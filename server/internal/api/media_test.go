@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -41,6 +42,9 @@ type mediaEnv struct {
 	*env
 	s3   *s3test.Server // nil with filesystem storage
 	root string         // filesystem storage root
+	// builtin are the object names of the built-in sticker pictures, read by
+	// the first objects call once they are all stored (waitBuiltinStickers).
+	builtin map[string]bool
 }
 
 // newMediaEnv is an env with media on a temporary directory (the
@@ -85,8 +89,25 @@ func newMediaEnv(t *testing.T, storage string, mod func(*config.Media), more ...
 	return me
 }
 
-// objects returns every stored object by key.
+// objects returns every stored object by key but the built-in sticker
+// pictures, which the server stores in the background once it starts.
 func (e *mediaEnv) objects(t *testing.T) map[string][]byte {
+	t.Helper()
+	if e.builtin == nil {
+		e.builtin = e.waitBuiltinStickers(t)
+	}
+	out := e.allObjects(t)
+	for k := range out {
+		// The filesystem storage puts an object key under a directory of its own (f/ab/abcd…).
+		if e.builtin[path.Base(k)] {
+			delete(out, k)
+		}
+	}
+	return out
+}
+
+// allObjects returns every stored object by key.
+func (e *mediaEnv) allObjects(t *testing.T) map[string][]byte {
 	t.Helper()
 	out := map[string][]byte{}
 	if e.s3 != nil {
@@ -451,8 +472,8 @@ func TestMediaRefusesSpoofingBombsAndQuota(t *testing.T) {
 	if _, err := e.upload(t, alice, appv1.MediaKind_MEDIA_KIND_PHOTO, "bomb.png", pngBomb(), nil); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("bomb: %v", err)
 	}
-	if n := e.s3.PendingUploads(); n != 0 || len(e.s3.Keys()) != 0 {
-		t.Fatalf("refused uploads left %d uploads, objects %v", n, e.s3.Keys())
+	if n, left := e.s3.PendingUploads(), e.objects(t); n != 0 || len(left) != 0 {
+		t.Fatalf("refused uploads left %d uploads, %d objects", n, len(left))
 	}
 	// HTML as a document is accepted but served as a binary attachment.
 	doc, err := e.upload(t, alice, appv1.MediaKind_MEDIA_KIND_DOCUMENT, "page.html", html, nil)
