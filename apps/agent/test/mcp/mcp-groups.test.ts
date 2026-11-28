@@ -44,7 +44,10 @@ describe("the tool groups", () => {
 		for (const tool of toolGroup("chat")?.internalTools ?? []) expect(toolGroup("chat")?.allowedTools).not.toContain(tool);
 		expect(toolGroup("chat")?.internalTools).toEqual(["start_media_upload", "complete_media_upload"]);
 		expect(toolGroup("localman")?.writeTools).toEqual(["send_request", "create_collection_node"]);
-		expect(toolGroup("kb")).toMatchObject({ writeTools: ["save_note"], twoStepTools: ["save_note"] });
+		expect(toolGroup("kb")).toMatchObject({ writeTools: ["save_note", "update_note"], twoStepTools: ["save_note", "update_note"] });
+		// The AI's memory writes at once (the panel shows it with an undo link): no write tool, no approval card by itself.
+		expect(toolGroup("kb")?.allowedTools).toContain("remember");
+		expect(toolGroup("kb")?.writeTools).not.toContain("remember");
 	});
 
 	test("the tunnel group allows exactly the tools the service runs", () => {
