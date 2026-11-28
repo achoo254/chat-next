@@ -56,6 +56,8 @@ type chatLink struct {
 	// Forum is true when the Chat chat is split into topics (the copy of a
 	// forum conversation made with an adapter that reads topics).
 	Forum bool
+	// Private is true when the Chat chat is one-to-one (a person or a bot).
+	Private bool
 }
 
 // messageKey is what the other app calls a message.
@@ -153,14 +155,15 @@ func saveState(ctx context.Context, q querier, accountID int64, state []byte) er
 func (d *db) links(ctx context.Context, accountID int64) ([]*chatLink, error) {
 	rows, err := d.pool.Query(ctx, `
 		SELECT id, account_id, external_chat_id, chat_id, history_window, backfill_done, title, direction,
-			coalesce((SELECT forum FROM chats WHERE id = external_chats.chat_id), false) FROM external_chats
+			coalesce((SELECT forum FROM chats WHERE id = external_chats.chat_id), false),
+			coalesce((SELECT type = 'private' FROM chats WHERE id = external_chats.chat_id), false) FROM external_chats
 		WHERE account_id = $1 ORDER BY id`, accountID)
 	if err != nil {
 		return nil, fmt.Errorf("bridge: list synced chats: %w", err)
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (*chatLink, error) {
 		l := &chatLink{}
-		err := r.Scan(&l.ID, &l.AccountID, &l.ExternalChat, &l.ChatID, &l.HistoryMax, &l.BackfillDone, &l.Title, &l.Direction, &l.Forum)
+		err := r.Scan(&l.ID, &l.AccountID, &l.ExternalChat, &l.ChatID, &l.HistoryMax, &l.BackfillDone, &l.Title, &l.Direction, &l.Forum, &l.Private)
 		return l, err
 	})
 }
@@ -169,9 +172,10 @@ func (d *db) link(ctx context.Context, accountID int64, externalChat string) (*c
 	l := &chatLink{}
 	err := d.pool.QueryRow(ctx, `
 		SELECT id, account_id, external_chat_id, chat_id, history_window, backfill_done, title, direction,
-			coalesce((SELECT forum FROM chats WHERE id = external_chats.chat_id), false) FROM external_chats
+			coalesce((SELECT forum FROM chats WHERE id = external_chats.chat_id), false),
+			coalesce((SELECT type = 'private' FROM chats WHERE id = external_chats.chat_id), false) FROM external_chats
 		WHERE account_id = $1 AND external_chat_id = $2`, accountID, externalChat).
-		Scan(&l.ID, &l.AccountID, &l.ExternalChat, &l.ChatID, &l.HistoryMax, &l.BackfillDone, &l.Title, &l.Direction, &l.Forum)
+		Scan(&l.ID, &l.AccountID, &l.ExternalChat, &l.ChatID, &l.HistoryMax, &l.BackfillDone, &l.Title, &l.Direction, &l.Forum, &l.Private)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

@@ -61,7 +61,9 @@ func (r *runner) pollInvites(ctx context.Context) error {
 	}
 	for _, conv := range r.inTurn("invites") {
 		l := r.links[conv]
-		if !l.BackfillDone {
+		// A chat with one person or a bot has no invite links: asking for them only
+		// earns a refusal (Telegram answers PEER_ID_INVALID) every round.
+		if !l.BackfillDone || l.Private {
 			continue
 		}
 		dir, err := r.e.db.featureDirection(ctx, r.account.ID, l.ExternalChat, feature.Invites)

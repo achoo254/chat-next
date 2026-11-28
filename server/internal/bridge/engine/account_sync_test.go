@@ -150,6 +150,24 @@ func TestAReadTheOtherAppRefusedIsNotAskedAgainEveryLook(t *testing.T) {
 	}
 }
 
+func TestTheInviteLinksOfAPrivateChatAreNeverAskedFor(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.group("g1")
+	e.fake.AddHistory("g1", e.msg("m1", lan, "nhóm một", 1))
+	e.fake.AddConversation(bridge.Conversation{ID: "dm1", Kind: bridge.ConvPrivate, Peer: &lan})
+	e.fake.AddHistory("dm1", e.msg("d1", lan, "chào", 1))
+	eng := e.start()
+	if err := eng.StartSync(ctx, e.owner, e.account); err != nil {
+		t.Fatal(err)
+	}
+	e.eventually(func() bool { return e.syncState() == engine.SyncLive }, func() string { return "state " + e.syncState() })
+	e.eventually(func() bool { return e.fake.InviteReads("g1") >= 3 }, func() string { return "the invites of the group are not read" })
+	if n := e.fake.InviteReads("dm1"); n != 0 {
+		t.Fatalf("the invite links of a private chat were asked for %d times, want never", n)
+	}
+}
+
 func (e *env) directionOf(conv string) string {
 	var d string
 	_ = e.st.Pool().QueryRow(context.Background(), `SELECT direction FROM external_chats WHERE account_id = $1 AND external_chat_id = $2`, e.account, conv).Scan(&d)
