@@ -5889,7 +5889,12 @@ func (x *GetMessageReactionsResponse) GetNextCursor() string {
 }
 
 type ListStickerPacksRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The pack the picker shows: its pictures not copied yet are copied first.
+	OpenSet string `protobuf:"bytes,1,opt,name=open_set,json=openSet,proto3" json:"open_set,omitempty"`
+	// ListStickerPacksResponse.version the client holds; the same version is
+	// answered with unchanged and no packs.
+	Version       string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5924,6 +5929,20 @@ func (*ListStickerPacksRequest) Descriptor() ([]byte, []int) {
 	return file_app_v1_messages_proto_rawDescGZIP(), []int{85}
 }
 
+func (x *ListStickerPacksRequest) GetOpenSet() string {
+	if x != nil {
+		return x.OpenSet
+	}
+	return ""
+}
+
+func (x *ListStickerPacksRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
 type StickerPack struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Short name of the pack in its app; addresses the pack in SendSticker and
@@ -5933,7 +5952,9 @@ type StickerPack struct {
 	// Every user has it; otherwise the caller installed it in a synced app.
 	BuiltIn bool `protobuf:"varint,3,opt,name=built_in,json=builtIn,proto3" json:"built_in,omitempty"`
 	// In the pack's order.
-	Stickers      []*PackSticker `protobuf:"bytes,4,rep,name=stickers,proto3" json:"stickers,omitempty"`
+	Stickers []*PackSticker `protobuf:"bytes,4,rep,name=stickers,proto3" json:"stickers,omitempty"`
+	// Stickers of the pack whose picture is not copied yet (not listed).
+	Pending       int32 `protobuf:"varint,5,opt,name=pending,proto3" json:"pending,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5996,12 +6017,20 @@ func (x *StickerPack) GetStickers() []*PackSticker {
 	return nil
 }
 
+func (x *StickerPack) GetPending() int32 {
+	if x != nil {
+		return x.Pending
+	}
+	return 0
+}
+
 type PackSticker struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Position   int32                  `protobuf:"varint,1,opt,name=position,proto3" json:"position,omitempty"`
 	DocumentId string                 `protobuf:"bytes,2,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
 	Emoji      string                 `protobuf:"bytes,3,opt,name=emoji,proto3" json:"emoji,omitempty"`
-	// The picture, fetched with GetFileUrlRequest.sticker_set = the pack.
+	// The picture, fetched with GetFileUrlRequest.sticker_set = the pack
+	// (the original only: no inline thumb or renditions).
 	Media         *MediaRef `protobuf:"bytes,4,opt,name=media,proto3" json:"media,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6066,8 +6095,12 @@ func (x *PackSticker) GetMedia() *MediaRef {
 }
 
 type ListStickerPacksResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Packs         []*StickerPack         `protobuf:"bytes,1,rep,name=packs,proto3" json:"packs,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Packs []*StickerPack         `protobuf:"bytes,1,rep,name=packs,proto3" json:"packs,omitempty"`
+	// Changes whenever what the picker shows changes.
+	Version string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	// The request's version is still current: packs is empty.
+	Unchanged     bool `protobuf:"varint,3,opt,name=unchanged,proto3" json:"unchanged,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6109,6 +6142,20 @@ func (x *ListStickerPacksResponse) GetPacks() []*StickerPack {
 	return nil
 }
 
+func (x *ListStickerPacksResponse) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *ListStickerPacksResponse) GetUnchanged() bool {
+	if x != nil {
+		return x.Unchanged
+	}
+	return false
+}
+
 type SendStickerRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	ChatId  int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
@@ -6118,7 +6165,9 @@ type SendStickerRequest struct {
 	ReplyToSeq int64 `protobuf:"varint,4,opt,name=reply_to_seq,json=replyToSeq,proto3" json:"reply_to_seq,omitempty"`
 	// Client-generated (< 2^53); retries with the same value never duplicate.
 	RandomId int64 `protobuf:"varint,5,opt,name=random_id,json=randomId,proto3" json:"random_id,omitempty"`
-	Silent   bool  `protobuf:"varint,6,opt,name=silent,proto3" json:"silent,omitempty"`
+	// PackSticker.document_id of the sticker at position: a pack that changed
+	// since the picker read it refuses (FAILED_PRECONDITION sticker_moved).
+	DocumentId string `protobuf:"bytes,6,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
 	// Forum groups: topic to post in; 0 = General.
 	TopicId       int64 `protobuf:"varint,7,opt,name=topic_id,json=topicId,proto3" json:"topic_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -6190,11 +6239,11 @@ func (x *SendStickerRequest) GetRandomId() int64 {
 	return 0
 }
 
-func (x *SendStickerRequest) GetSilent() bool {
+func (x *SendStickerRequest) GetDocumentId() string {
 	if x != nil {
-		return x.Silent
+		return x.DocumentId
 	}
-	return false
+	return ""
 }
 
 func (x *SendStickerRequest) GetTopicId() int64 {
@@ -6657,29 +6706,35 @@ const file_app_v1_messages_proto_rawDesc = "" +
 	"\breactors\x18\x01 \x03(\v2\x16.app.v1.MessageReactorR\breactors\x12\"\n" +
 	"\x05users\x18\x02 \x03(\v2\f.app.v1.UserR\x05users\x12\x1f\n" +
 	"\vnext_cursor\x18\x03 \x01(\tR\n" +
-	"nextCursor\"\x19\n" +
-	"\x17ListStickerPacksRequest\"\x8a\x01\n" +
+	"nextCursor\"N\n" +
+	"\x17ListStickerPacksRequest\x12\x19\n" +
+	"\bopen_set\x18\x01 \x01(\tR\aopenSet\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\"\xa4\x01\n" +
 	"\vStickerPack\x12\x19\n" +
 	"\bset_name\x18\x01 \x01(\tR\asetName\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x19\n" +
 	"\bbuilt_in\x18\x03 \x01(\bR\abuiltIn\x12/\n" +
-	"\bstickers\x18\x04 \x03(\v2\x13.app.v1.PackStickerR\bstickers\"\x88\x01\n" +
+	"\bstickers\x18\x04 \x03(\v2\x13.app.v1.PackStickerR\bstickers\x12\x18\n" +
+	"\apending\x18\x05 \x01(\x05R\apending\"\x88\x01\n" +
 	"\vPackSticker\x12\x1a\n" +
 	"\bposition\x18\x01 \x01(\x05R\bposition\x12\x1f\n" +
 	"\vdocument_id\x18\x02 \x01(\tR\n" +
 	"documentId\x12\x14\n" +
 	"\x05emoji\x18\x03 \x01(\tR\x05emoji\x12&\n" +
-	"\x05media\x18\x04 \x01(\v2\x10.app.v1.MediaRefR\x05media\"E\n" +
+	"\x05media\x18\x04 \x01(\v2\x10.app.v1.MediaRefR\x05media\"}\n" +
 	"\x18ListStickerPacksResponse\x12)\n" +
-	"\x05packs\x18\x01 \x03(\v2\x13.app.v1.StickerPackR\x05packs\"\xe6\x01\n" +
+	"\x05packs\x18\x01 \x03(\v2\x13.app.v1.StickerPackR\x05packs\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1c\n" +
+	"\tunchanged\x18\x03 \x01(\bR\tunchanged\"\xef\x01\n" +
 	"\x12SendStickerRequest\x12\x1b\n" +
 	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x19\n" +
 	"\bset_name\x18\x02 \x01(\tR\asetName\x12\x1a\n" +
 	"\bposition\x18\x03 \x01(\x05R\bposition\x12$\n" +
 	"\freply_to_seq\x18\x04 \x01(\x03B\x020\x02R\n" +
 	"replyToSeq\x12\x1f\n" +
-	"\trandom_id\x18\x05 \x01(\x03B\x020\x02R\brandomId\x12\x16\n" +
-	"\x06silent\x18\x06 \x01(\bR\x06silent\x12\x1d\n" +
+	"\trandom_id\x18\x05 \x01(\x03B\x020\x02R\brandomId\x12\x1f\n" +
+	"\vdocument_id\x18\x06 \x01(\tR\n" +
+	"documentId\x12\x1d\n" +
 	"\btopic_id\x18\a \x01(\x03B\x020\x02R\atopicId\"c\n" +
 	"\x13SendStickerResponse\x12)\n" +
 	"\amessage\x18\x01 \x01(\v2\x0f.app.v1.MessageR\amessage\x12!\n" +

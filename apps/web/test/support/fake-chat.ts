@@ -232,8 +232,16 @@ export class ChatFixture {
 	readonly pollVotes: { chatId: number; seq: number; options: number[] }[] = [];
 	readonly pollsClosed: { chatId: number; seq: number }[] = [];
 	/** The packs of the user's sticker picker (addStickerPack) and the stickers the client sent. */
-	readonly stickerPacks: { setName: string; title: string; builtIn: boolean; stickers: { position: number; emoji: string; media: WireMediaRef }[] }[] = [];
-	readonly stickersSent: { chatId: number; topicId: number; setName: string; position: number }[] = [];
+	readonly stickerPacks: {
+		setName: string;
+		title: string;
+		builtIn: boolean;
+		pending: number;
+		stickers: { position: number; documentId: string; emoji: string; media: WireMediaRef }[];
+	}[] = [];
+	readonly stickersSent: { chatId: number; topicId: number; setName: string; position: number; documentId: string; replyToSeq: number; randomId: number }[] = [];
+	/** The next sendSticker calls fail, one each. */
+	stickerSendFailures = 0;
 	readonly pins: { chatId: number; seq: number; pinned: boolean }[] = [];
 	readonly forwards: { from: number; seqs: number[]; to: number }[] = [];
 	readonly invites: { chatId: number; expiresAt: number; usageLimit: number }[] = [];
@@ -412,15 +420,19 @@ export class ChatFixture {
 	}
 
 	/** A pack of the sticker picker with one still sticker per emoji (media on). */
-	addStickerPack(setName: string, title: string, builtIn: boolean, emojis: readonly string[]): void {
+	addStickerPack(setName: string, title: string, builtIn: boolean, emojis: readonly string[], video = false): void {
 		this.stickerPacks.push({
 			setName,
 			title,
 			builtIn,
+			pending: 0,
 			stickers: emojis.map((emoji, i) => ({
 				position: i + 1,
 				emoji,
-				media: this.addFile(0, { kind: "photo", name: "sticker.webp", mimeType: "image/webp", bytes: new Uint8Array([82, 73, 70, 70, i]), width: 512, height: 512 }),
+				documentId: builtIn ? "" : String(9001 + i),
+				media: video
+					? this.addFile(0, { kind: "video", name: "sticker.webm", mimeType: "video/webm", bytes: new Uint8Array([26, 69, 223, 163, i]), width: 512, height: 512 })
+					: this.addFile(0, { kind: "photo", name: "sticker.webp", mimeType: "image/webp", bytes: new Uint8Array([82, 73, 70, 70, i]), width: 512, height: 512 }),
 			})),
 		});
 	}
@@ -989,14 +1001,27 @@ export class ChatFixture {
 				};
 			},
 			listStickerPacks: () => ({
-				packs: this.stickerPacks.map((p) => ({ setName: p.setName, title: p.title, builtIn: p.builtIn, stickers: p.stickers })),
+				version: "v1",
+				packs: this.stickerPacks.map((p) => ({ setName: p.setName, title: p.title, builtIn: p.builtIn, pending: p.pending, stickers: p.stickers })),
 			}),
 			sendSticker: (req) => {
 				const chatId = num(req.chatId);
 				const sticker = this.stickerPacks.find((p) => p.setName === req.setName)?.stickers.find((s) => s.position === req.position);
 				if (sticker === undefined) throw new ConnectError("sticker not found", Code.NotFound);
-				this.stickersSent.push({ chatId, topicId: num(req.topicId), setName: req.setName, position: req.position });
-				this.server.sendMessage(this.selfId, chatId, "", num(req.randomId), { media: sticker.media });
+				this.stickersSent.push({
+					chatId,
+					topicId: num(req.topicId),
+					setName: req.setName,
+					position: req.position,
+					documentId: req.documentId,
+					replyToSeq: num(req.replyToSeq),
+					randomId: num(req.randomId),
+				});
+				if (this.stickerSendFailures > 0) {
+					this.stickerSendFailures--;
+					throw new ConnectError("injected sticker failure", Code.Unavailable);
+				}
+				this.server.sendMessage(this.selfId, chatId, "", num(req.randomId), { media: sticker.media, replyToSeq: req.replyToSeq });
 				return {};
 			},
 			sendPoll: (req) => {

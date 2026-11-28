@@ -478,21 +478,36 @@ export function createRemoteClient(transport: Transport, onUnauthenticated: () =
 			call(async () => {
 				await messages.closePoll({ chatId: BigInt(chatId), seq: BigInt(seq) });
 			}),
-		stickerPacks: () =>
+		stickerPacks: (openSet, version) =>
 			call(async () => {
-				const response = await messages.listStickerPacks({});
-				return response.packs.map((pack) => ({
-					setName: pack.setName,
-					title: pack.title,
-					builtIn: pack.builtIn,
-					stickers: pack.stickers.flatMap((sticker) =>
-						sticker.media === undefined ? [] : [{ position: sticker.position, emoji: sticker.emoji, media: toMediaRef(sticker.media) }],
-					),
-				}));
+				const response = await messages.listStickerPacks({ openSet, version });
+				return {
+					version: response.version,
+					unchanged: response.unchanged,
+					packs: response.packs.map((pack) => ({
+						setName: pack.setName,
+						title: pack.title,
+						builtIn: pack.builtIn,
+						pending: pack.pending,
+						stickers: pack.stickers.flatMap((sticker) =>
+							sticker.media === undefined
+								? []
+								: [{ position: sticker.position, documentId: sticker.documentId, emoji: sticker.emoji, media: toMediaRef(sticker.media) }],
+						),
+					})),
+				};
 			}),
-		sendSticker: (chatId, topicId, setName, position, randomId) =>
+		sendSticker: (chatId, topicId, sticker, replyToSeq, randomId) =>
 			call(async () => {
-				await messages.sendSticker({ chatId: BigInt(chatId), topicId: BigInt(topicId), setName, position, randomId: BigInt(randomId) });
+				await messages.sendSticker({
+					chatId: BigInt(chatId),
+					topicId: BigInt(topicId),
+					setName: sticker.setName,
+					position: sticker.position,
+					documentId: sticker.documentId,
+					replyToSeq: BigInt(replyToSeq),
+					randomId: BigInt(randomId),
+				});
 			}),
 		pollVoters: (chatId, seq) =>
 			call(async () => {

@@ -17,7 +17,7 @@ import (
 func bridgeAdapters(cfg config.Config, logger *slog.Logger) map[string]bridge.Adapter {
 	adapters := map[string]bridge.Adapter{}
 	if cfg.TelegramAPIID != 0 {
-		adapters[telegram.Name] = telegram.New(telegram.Config{APIID: cfg.TelegramAPIID, APIHash: cfg.TelegramAPIHash})
+		adapters[telegram.Name] = telegram.New(telegram.Config{APIID: cfg.TelegramAPIID, APIHash: cfg.TelegramAPIHash, Logger: logger.With("source", telegram.Name)})
 	}
 	if cfg.ZaloSidecarBundle != "" {
 		runner, err := zalo.NewSandboxedRunner(zalo.SandboxConfig{

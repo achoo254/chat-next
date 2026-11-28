@@ -2,12 +2,16 @@ package chat
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"fmt"
 	"strings"
-	"sync"
+	"time"
 
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/internal/media"
+	"app.local/server/internal/ratelimit"
 	"app.local/server/internal/stickers"
 	"github.com/jackc/pgx/v5"
 )
@@ -16,23 +20,41 @@ import (
 // photo named sticker.* bare, without a bubble.
 const stickerFileName = "sticker.webp"
 
-// builtinStickerStore remembers that this process stored the built-in packs
-// (their pictures as server files, their rows in sticker_packs); a failure is
-// tried again at the next call.
-type builtinStickerStore struct {
-	mu   sync.Mutex
-	done bool
+// limitStickerPacks bounds the picker's reads (it asks again while a pack's
+// pictures are being copied).
+var limitStickerPacks = ratelimit.Rule{Rate: 1, Burst: 20}
+
+// startBuiltinStickers stores the built-in packs in the background once the
+// service starts, trying again with a growing pause until it works or the
+// service stops; no request waits for it.
+func (s *Service) startBuiltinStickers() {
+	if !s.mediaEnabled() {
+		return
+	}
+	s.background.Add(1)
+	go func() {
+		defer s.background.Done()
+		wait := time.Second
+		for {
+			err := s.storeBuiltinStickers(s.stopCtx)
+			if err == nil || s.stopCtx.Err() != nil {
+				return
+			}
+			s.logger.Warn("storing the built-in sticker packs failed; tried again", "reason", err.Error(), "in", wait.String())
+			select {
+			case <-s.stopCtx.Done():
+				return
+			case <-time.After(wait):
+			}
+			wait = min(wait*2, 5*time.Minute)
+		}
+	}()
 }
 
-// storeBuiltinStickers stores the built-in packs once per process: each
-// picture as a server-owned photo (the same bytes once per tenant) and the
-// packs and stickers as owner-0 rows every user's picker lists.
+// storeBuiltinStickers stores each picture of the built-in packs as a
+// server-owned photo (the same bytes once per tenant) and the packs and
+// stickers as owner-0 rows every user's picker lists.
 func (s *Service) storeBuiltinStickers(ctx context.Context) error {
-	s.builtinStickers.mu.Lock()
-	defer s.builtinStickers.mu.Unlock()
-	if s.builtinStickers.done {
-		return nil
-	}
 	packs, err := stickers.Builtin()
 	if err != nil {
 		return err
@@ -52,7 +74,7 @@ func (s *Service) storeBuiltinStickers(ctx context.Context) error {
 				INSERT INTO sticker_packs (tenant_id, owner_id, account_id, set_name, title, position)
 				VALUES ($1, 0, NULL, $2, $3, $4)
 				ON CONFLICT (tenant_id, owner_id, account_id, set_name)
-					DO UPDATE SET title = excluded.title, position = excluded.position, updated_at = now()
+					DO UPDATE SET title = excluded.title, position = excluded.position
 				RETURNING id`, s.cfg.TenantID, p.SetName, p.Title, i).Scan(&packID); err != nil {
 				return fmt.Errorf("chat: store built-in pack: %w", err)
 			}
@@ -78,7 +100,6 @@ func (s *Service) storeBuiltinStickers(ctx context.Context) error {
 			return err
 		}
 	}
-	s.builtinStickers.done = true
 	return nil
 }
 
@@ -86,97 +107,125 @@ func (s *Service) storeBuiltinStickers(ctx context.Context) error {
 // sees in tenant $1: the built-in ones and their own.
 const visiblePacks = `sp.tenant_id = $1 AND sp.owner_id IN (0, $2)`
 
+// pickerPack is a pack of me's picker before its stickers are read.
+type pickerPack struct {
+	id      int64
+	pack    *appv1.StickerPack
+	changed time.Time
+	copied  int64
+}
+
 // ListStickerPacks lists the packs of me's picker: the built-in packs first,
 // then the packs me's accounts read from other apps, in the order they keep
-// there. A pack of another app shows the stickers copied so far, and a pack
-// already listed (the same set through a second account) is not repeated.
-func (s *Service) ListStickerPacks(ctx context.Context, me int64) (*appv1.ListStickerPacksResponse, error) {
+// there; a pack already listed (the same set through a second account) is not
+// repeated. A pack of another app shows the stickers copied so far; open_set
+// has the pictures of that pack of me copied next (the engine copies only
+// packs opened in the last hour). The same version as the request's answers
+// unchanged.
+func (s *Service) ListStickerPacks(ctx context.Context, me int64, req *appv1.ListStickerPacksRequest) (*appv1.ListStickerPacksResponse, error) {
 	if !s.mediaEnabled() {
 		return nil, errMediaDisabled
 	}
-	if err := s.storeBuiltinStickers(ctx); err != nil {
+	if err := s.allow(ctx, limitStickerPacks, "sticker_packs", me); err != nil {
 		return nil, err
 	}
-	rows, err := s.pool.Query(ctx, `
-		SELECT sp.id, sp.set_name, sp.title, sp.owner_id = 0, si.position, si.document_id, si.emoji, `+media.FileColumns+`
-		FROM sticker_packs sp
-		JOIN sticker_pack_items si ON si.pack_id = sp.id
-		JOIN files f ON f.id = si.file_id
-		WHERE `+visiblePacks+`
-		ORDER BY sp.owner_id <> 0, sp.position, sp.id, si.position`, s.cfg.TenantID, me)
+	if open := req.GetOpenSet(); stickers.ValidSetName(open) {
+		if _, err := s.pool.Exec(ctx, `
+			UPDATE sticker_packs sp SET wanted_at = now()
+			WHERE sp.tenant_id = $1 AND sp.owner_id = $2 AND sp.set_name = $3
+				AND EXISTS (SELECT 1 FROM sticker_pack_items si WHERE si.pack_id = sp.id AND si.file_id IS NULL AND NOT si.copy_failed)`,
+			s.cfg.TenantID, me, open); err != nil {
+			return nil, fmt.Errorf("chat: open sticker pack: %w", err)
+		}
+	}
+	packs, version, err := s.pickerPacks(ctx, me)
 	if err != nil {
-		return nil, fmt.Errorf("chat: list sticker packs: %w", err)
+		return nil, err
+	}
+	if v := req.GetVersion(); v != "" && v == version {
+		return &appv1.ListStickerPacksResponse{Version: version, Unchanged: true}, nil
+	}
+	resp := &appv1.ListStickerPacksResponse{Version: version}
+	byID := make(map[int64]*appv1.StickerPack, len(packs))
+	ids := make([]int64, 0, len(packs))
+	for _, p := range packs {
+		resp.Packs = append(resp.Packs, p.pack)
+		byID[p.id] = p.pack
+		ids = append(ids, p.id)
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT si.pack_id, si.position, si.document_id, si.emoji, `+media.FileColumns+`
+		FROM sticker_pack_items si JOIN files f ON f.id = si.file_id
+		WHERE si.pack_id = ANY($1)
+		ORDER BY si.pack_id, si.position`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("chat: list stickers: %w", err)
 	}
 	defer rows.Close()
-	resp := &appv1.ListStickerPacksResponse{}
-	var (
-		current *appv1.StickerPack
-		curID   int64
-		skipID  int64
-		seen    = map[string]bool{}
-	)
 	for rows.Next() {
 		var (
 			packID, position int64
-			name, title      string
-			builtIn          bool
 			docID, emoji     string
 		)
-		f, err := media.ScanFile(prefixedRow{row: rows, head: []any{&packID, &name, &title, &builtIn, &position, &docID, &emoji}})
+		f, err := media.ScanFile(prefixedRow{row: rows, head: []any{&packID, &position, &docID, &emoji}})
 		if err != nil {
-			return nil, fmt.Errorf("chat: list sticker packs: %w", err)
+			return nil, fmt.Errorf("chat: list stickers: %w", err)
 		}
-		if packID == skipID {
-			continue
+		ref := f.Ref()
+		// The picker shows the original: no thumb or renditions to carry.
+		ref.InlineThumb, ref.Sizes = nil, nil
+		if p := byID[packID]; p != nil {
+			p.Stickers = append(p.Stickers, &appv1.PackSticker{Position: int32(position), DocumentId: docID, Emoji: emoji, Media: ref})
 		}
-		if packID != curID {
-			if seen[name] {
-				skipID = packID
-				continue
-			}
-			seen[name] = true
-			current = &appv1.StickerPack{SetName: name, Title: title, BuiltIn: builtIn}
-			curID = packID
-			resp.Packs = append(resp.Packs, current)
-		}
-		current.Stickers = append(current.Stickers, &appv1.PackSticker{
-			Position: int32(position), DocumentId: docID, Emoji: emoji, Media: f.Ref(),
-		})
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("chat: list sticker packs: %w", err)
+		return nil, fmt.Errorf("chat: list stickers: %w", err)
 	}
 	return resp, nil
 }
 
-// packSticker is a sticker of a pack me sees, with its stored picture.
-type packSticker struct {
-	ref     *appv1.StickerRef
-	builtIn bool
-	file    *media.File
-}
-
-// findPackSticker reads the sticker at position of the pack named set that
-// me sees, a built-in pack first; nil when there is none or its picture is
-// not copied yet.
-func (s *Service) findPackSticker(ctx context.Context, me int64, set string, position int32) (*packSticker, error) {
-	row := s.pool.QueryRow(ctx, `
-		SELECT sp.owner_id = 0, si.document_id, si.emoji, `+media.FileColumns+`
-		FROM sticker_packs sp
-		JOIN sticker_pack_items si ON si.pack_id = sp.id AND si.position = $4
-		JOIN files f ON f.id = si.file_id
-		WHERE `+visiblePacks+` AND sp.set_name = $3
-		ORDER BY sp.owner_id <> 0, sp.id LIMIT 1`, s.cfg.TenantID, me, set, position)
-	p := &packSticker{ref: &appv1.StickerRef{SetName: set, Position: position}}
-	f, err := media.ScanFile(prefixedRow{row: row, head: []any{&p.builtIn, &p.ref.DocumentId, &p.ref.Emoji}})
-	if isNoRows(err) {
-		return nil, nil
-	}
+// pickerPacks reads the packs of me's picker in order, without their stickers,
+// and the version of what the picker shows.
+func (s *Service) pickerPacks(ctx context.Context, me int64) ([]pickerPack, string, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT sp.id, sp.set_name, sp.title, sp.owner_id = 0, sp.updated_at,
+			count(si.file_id), count(si.position) FILTER (WHERE si.file_id IS NULL AND NOT si.copy_failed)
+		FROM sticker_packs sp LEFT JOIN sticker_pack_items si ON si.pack_id = sp.id
+		WHERE `+visiblePacks+`
+		GROUP BY sp.id
+		ORDER BY sp.owner_id <> 0, sp.position, sp.id`, s.cfg.TenantID, me)
 	if err != nil {
-		return nil, fmt.Errorf("chat: find sticker: %w", err)
+		return nil, "", fmt.Errorf("chat: list sticker packs: %w", err)
 	}
-	p.file = f
-	return p, nil
+	var (
+		out     []pickerPack
+		p       pickerPack
+		name    string
+		title   string
+		builtIn bool
+		pending int64
+		seen    = map[string]bool{}
+	)
+	if _, err := pgx.ForEachRow(rows, []any{&p.id, &name, &title, &builtIn, &p.changed, &p.copied, &pending}, func() error {
+		if seen[name] || (p.copied == 0 && pending == 0) {
+			return nil
+		}
+		seen[name] = true
+		p.pack = &appv1.StickerPack{SetName: name, Title: title, BuiltIn: builtIn, Pending: int32(pending)}
+		out = append(out, p)
+		return nil
+	}); err != nil {
+		return nil, "", fmt.Errorf("chat: list sticker packs: %w", err)
+	}
+	h := sha256.New()
+	var b [8]byte
+	for _, p := range out {
+		for _, n := range []int64{p.id, p.changed.UnixNano(), p.copied, int64(p.pack.GetPending())} {
+			binary.BigEndian.PutUint64(b[:], uint64(n))
+			h.Write(b[:])
+		}
+	}
+	return out, hex.EncodeToString(h.Sum(nil)[:12]), nil
 }
 
 // SendSticker posts a sticker of a pack me sees under the rules of SendMedia.
@@ -194,31 +243,22 @@ func (s *Service) SendSticker(ctx context.Context, me int64, req *appv1.SendStic
 	if req.GetPosition() <= 0 {
 		return nil, errInvalid("position must be positive")
 	}
+	if doc := req.GetDocumentId(); doc != "" && strings.Trim(doc, "0123456789") != "" {
+		return nil, errInvalid("document_id is not a document id")
+	}
 	if req.GetRandomId() < 0 {
 		return nil, errInvalid("random_id must not be negative")
 	}
 	if err := s.allow(ctx, limitSend, "send", me); err != nil {
 		return nil, err
 	}
-	if err := s.storeBuiltinStickers(ctx); err != nil {
-		return nil, err
-	}
-	st, err := s.findPackSticker(ctx, me, set, req.GetPosition())
+	ref, file, err := s.stickerToSend(ctx, me, req.GetChatId(), set, req.GetPosition(), req.GetDocumentId())
 	if err != nil {
 		return nil, err
 	}
-	if st == nil {
-		return nil, errNotFound("sticker")
-	}
-	file := st.file
-	if st.builtIn {
-		if file, err = s.ownBuiltinCopy(ctx, me, set, req.GetPosition()); err != nil {
-			return nil, err
-		}
-	}
 	resp, err := s.postMedia(ctx, me, mediaPost{
 		chatID: req.GetChatId(), topicID: req.GetTopicId(), replyTo: req.GetReplyToSeq(), randomID: req.GetRandomId(),
-		sticker: st.ref,
+		sticker: ref,
 		file:    func(t *txn) (*media.File, error) { return t.sendableFile(ctx, me, req.GetChatId(), file.PublicID) },
 	})
 	if err != nil {
@@ -227,24 +267,51 @@ func (s *Service) SendSticker(ctx context.Context, me int64, req *appv1.SendStic
 	return &appv1.SendStickerResponse{Message: resp.GetMessage(), Ack: resp.GetAck()}, nil
 }
 
-// ownBuiltinCopy returns me's file of the picture of a built-in sticker,
-// storing it for me the first time.
-func (s *Service) ownBuiltinCopy(ctx context.Context, me int64, set string, position int32) (*media.File, error) {
+// stickerToSend finds the sticker and the file of me that pictures it: a
+// built-in sticker comes from the embedded pack (its picture copied for me
+// once me is known to be in the chat), any other from me's own packs, where
+// the document must still be at that position.
+func (s *Service) stickerToSend(ctx context.Context, me, chatID int64, set string, position int32, documentID string) (*appv1.StickerRef, *media.File, error) {
 	packs, err := stickers.Builtin()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, p := range packs {
 		if p.SetName != set {
 			continue
 		}
 		st, ok := p.Sticker(int(position))
-		if !ok {
-			break
+		if !ok || documentID != "" {
+			return nil, nil, errNotFound("sticker")
 		}
-		return s.media.OwnCopy(ctx, me, appv1.MediaKind_MEDIA_KIND_PHOTO, stickerFileName, st.Picture)
+		if _, _, err := s.activeChatFor(ctx, s.pool, chatID, me, false); err != nil {
+			return nil, nil, err
+		}
+		f, err := s.media.OwnCopy(ctx, me, appv1.MediaKind_MEDIA_KIND_PHOTO, stickerFileName, st.Picture)
+		if err != nil {
+			return nil, nil, err
+		}
+		return &appv1.StickerRef{SetName: set, Position: position, Emoji: st.Emoji}, f, nil
 	}
-	return nil, errNotFound("sticker")
+	row := s.pool.QueryRow(ctx, `
+		SELECT si.document_id, si.emoji, `+media.FileColumns+`
+		FROM sticker_packs sp
+		JOIN sticker_pack_items si ON si.pack_id = sp.id AND si.position = $4
+		JOIN files f ON f.id = si.file_id
+		WHERE sp.tenant_id = $1 AND sp.owner_id = $2 AND sp.set_name = $3
+		ORDER BY sp.id LIMIT 1`, s.cfg.TenantID, me, set, position)
+	ref := &appv1.StickerRef{SetName: set, Position: position}
+	f, err := media.ScanFile(prefixedRow{row: row, head: []any{&ref.DocumentId, &ref.Emoji}})
+	if isNoRows(err) {
+		return nil, nil, errNotFound("sticker")
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("chat: find sticker: %w", err)
+	}
+	if documentID != ref.GetDocumentId() {
+		return nil, nil, errPrecondition("sticker_moved: the pack changed since the picker read it")
+	}
+	return ref, f, nil
 }
 
 // stickerFileAccess grants the pictures of the packs of the viewer's picker

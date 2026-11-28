@@ -205,8 +205,10 @@ type runner struct {
 	botsAnnounced bool
 	// ownPhoneDone: the owner's own number was read for this connection, or need not be (see recordOwnPhone).
 	ownPhoneDone bool
-	// stickerPacksDue is when the account's sticker packs are read next (see syncStickerPacks).
-	stickerPacksDue time.Time
+	// stickerPacksDue is when the account's sticker packs are read next (see syncStickerPacks);
+	// stickerPacksLoaded says it was read from the last full read stored.
+	stickerPacksDue    time.Time
+	stickerPacksLoaded bool
 }
 
 // run connects the account and syncs until ctx ends or something fails.

@@ -252,7 +252,9 @@ export class FakeMedia {
 					if (context?.case === "stickerSet") {
 						if (!this.files.has(r.fileId ?? "")) return { unavailable: true };
 						const expires = this.clock() + this.urlTtl;
-						return { url: `https://media.test/f/${r.fileId ?? ""}/sticker/${context.value}/${expires}`, expiresAt: BigInt(expires), size: r.size ?? MediaSizeType.UNSPECIFIED };
+						// Served like a message's file of chat 0 (no message to revoke it).
+						const size = r.size ?? MediaSizeType.UNSPECIFIED;
+						return { url: `https://media.test/f/${r.fileId ?? ""}/${size}/0/0/${expires}`, expiresAt: BigInt(expires), size };
 					}
 					if (context?.case !== "message" || !this.files.has(r.fileId ?? "")) return { unavailable: true };
 					const chatId = Number(context.value.chatId ?? 0n);

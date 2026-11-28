@@ -9,12 +9,13 @@
 package telegram
 
 import (
-	"app.local/server/internal/bridge/feature"
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
 	"app.local/server/internal/bridge"
+	"app.local/server/internal/bridge/feature"
 )
 
 // Name is the adapter's id in external accounts.
@@ -28,6 +29,9 @@ const connIdle = 20 * time.Second
 type Config struct {
 	APIID   int
 	APIHash string
+	// Logger receives what the adapter decides on its own (a sticker sent as
+	// its picture); nil discards it.
+	Logger *slog.Logger
 }
 
 // Adapter implements bridge.Adapter for Telegram.

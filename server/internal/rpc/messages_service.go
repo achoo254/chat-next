@@ -245,8 +245,8 @@ func (s *messagesService) GetPinnedMessages(ctx context.Context, req *connect.Re
 }
 
 func (s *messagesService) ListStickerPacks(ctx context.Context, req *connect.Request[appv1.ListStickerPacksRequest]) (*connect.Response[appv1.ListStickerPacksResponse], error) {
-	return call(ctx, s.logger, req, func(me int64, _ *appv1.ListStickerPacksRequest) (*appv1.ListStickerPacksResponse, error) {
-		return s.chat.ListStickerPacks(ctx, me)
+	return call(ctx, s.logger, req, func(me int64, m *appv1.ListStickerPacksRequest) (*appv1.ListStickerPacksResponse, error) {
+		return s.chat.ListStickerPacks(ctx, me, m)
 	})
 }
 

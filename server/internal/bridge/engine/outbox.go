@@ -485,7 +485,7 @@ func outSticker(st *appv1.StickerRef, files int) *bridge.OutSticker {
 	if st == nil || st.GetSetName() == "" || files != 1 {
 		return nil
 	}
-	return &bridge.OutSticker{SetName: st.GetSetName(), DocumentID: st.GetDocumentId(), Position: int(st.GetPosition())}
+	return &bridge.OutSticker{SetName: st.GetSetName(), DocumentID: st.GetDocumentId(), Position: int(st.GetPosition()), Emoji: st.GetEmoji()}
 }
 
 // outMediaKind names a stored file's kind the way an adapter's Media does.

@@ -10,5 +10,5 @@
 .sticker-grid button { display: grid; place-items: center; width: 76px; height: 76px; padding: var(--space-1); border: 0; border-radius: var(--radius-sm); background: none; font-size: 1.75rem; }
 .sticker-grid button:hover, .sticker-grid button:focus-visible { background: var(--c-hover); }
 .sticker-grid button:disabled { opacity: 0.5; }
-.sticker-grid img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.sticker-grid img, .sticker-grid video { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .sticker-note { margin: 0; padding: var(--space-3); font-size: 0.875rem; color: var(--c-text-muted); }

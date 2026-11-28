@@ -184,7 +184,8 @@ type MessagesServiceClient interface {
 	// The sticker packs of the caller's picker: the built-in packs every user
 	// has, then the packs the caller installed in a synced app (Telegram), which
 	// only the caller sees. A pack of a synced app lists the stickers copied into
-	// Chat so far; their pictures are fetched with GetFileUrlRequest.sticker_set.
+	// Chat so far; the pack the picker shows (open_set) has its other pictures
+	// copied soon after. Pictures are fetched with GetFileUrlRequest.sticker_set.
 	ListStickerPacks(context.Context, *connect.Request[v1.ListStickerPacksRequest]) (*connect.Response[v1.ListStickerPacksResponse], error)
 	// Posts a sticker of a pack the caller sees, under the rules of SendMedia:
 	// the message carries the sticker's picture as a file of the caller
@@ -603,7 +604,8 @@ type MessagesServiceHandler interface {
 	// The sticker packs of the caller's picker: the built-in packs every user
 	// has, then the packs the caller installed in a synced app (Telegram), which
 	// only the caller sees. A pack of a synced app lists the stickers copied into
-	// Chat so far; their pictures are fetched with GetFileUrlRequest.sticker_set.
+	// Chat so far; the pack the picker shows (open_set) has its other pictures
+	// copied soon after. Pictures are fetched with GetFileUrlRequest.sticker_set.
 	ListStickerPacks(context.Context, *connect.Request[v1.ListStickerPacksRequest]) (*connect.Response[v1.ListStickerPacksResponse], error)
 	// Posts a sticker of a pack the caller sees, under the rules of SendMedia:
 	// the message carries the sticker's picture as a file of the caller

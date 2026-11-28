@@ -364,6 +364,13 @@ func (e *Engine) Disconnect(ctx context.Context, owner, accountID int64, deleteC
 	if _, err = e.db.pool.Exec(ctx, `UPDATE external_chats SET direction = 'in' WHERE account_id = $1`, a.ID); err != nil {
 		return err
 	}
+	// The packs were read through the login that is gone: they leave the owner's picker.
+	if _, err = e.db.pool.Exec(ctx, `DELETE FROM sticker_packs WHERE account_id = $1`, a.ID); err != nil {
+		return err
+	}
+	if _, err = e.db.pool.Exec(ctx, `DELETE FROM sticker_pack_reads WHERE account_id = $1`, a.ID); err != nil {
+		return err
+	}
 	if _, err = e.db.pool.Exec(ctx, `
 		UPDATE external_outbox SET status = 'cancelled', updated_at = now()
 		WHERE account_id = $1 AND status IN ('pending', 'sending', 'failed', 'unknown')`, a.ID); err != nil {

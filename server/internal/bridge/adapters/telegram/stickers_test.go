@@ -3,6 +3,8 @@ package telegram
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"app.local/server/internal/bridge"
@@ -14,12 +16,25 @@ import (
 // stickerAPI answers the calls of sending a sticker as Telegram would, and
 // records what was asked.
 type stickerAPI struct {
-	set      *tg.MessagesStickerSet
+	set *tg.MessagesStickerSet
+	// byID answers a read of a set by its id (the listing); set otherwise.
+	byID     map[int64]*tg.MessagesStickerSet
 	setErr   error
+	setErrs  []error // one per read, before setErr
 	sendErr  error
+	sendErrs []error // one per send, before sendErr
 	all      *tg.MessagesAllStickers
 	setReads int
 	sent     []*tg.MessagesSendMediaRequest
+}
+
+func next(script *[]error, fallback error) error {
+	if len(*script) > 0 {
+		err := (*script)[0]
+		*script = (*script)[1:]
+		return err
+	}
+	return fallback
 }
 
 func (a *stickerAPI) Invoke(_ context.Context, input bin.Encoder, output bin.Decoder) error {
@@ -27,14 +42,17 @@ func (a *stickerAPI) Invoke(_ context.Context, input bin.Encoder, output bin.Dec
 	switch req := input.(type) {
 	case *tg.MessagesGetStickerSetRequest:
 		a.setReads++
-		if a.setErr != nil {
-			return a.setErr
+		if err := next(&a.setErrs, a.setErr); err != nil {
+			return err
 		}
 		answer = a.set
+		if in, ok := req.Stickerset.(*tg.InputStickerSetID); ok && a.byID != nil {
+			answer = a.byID[in.ID]
+		}
 	case *tg.MessagesSendMediaRequest:
 		a.sent = append(a.sent, req)
-		if a.sendErr != nil {
-			return a.sendErr
+		if err := next(&a.sendErrs, a.sendErr); err != nil {
+			return err
 		}
 		answer = &tg.UpdateShortSentMessage{ID: 501, Date: 1700000000}
 	case *tg.MessagesGetAllStickersRequest:
@@ -49,9 +67,10 @@ func (a *stickerAPI) Invoke(_ context.Context, input bin.Encoder, output bin.Dec
 	return output.Decode(&b)
 }
 
-func stickerDoc(id int64, mime string) *tg.Document {
+func stickerDoc(id int64, mime, alt string) *tg.Document {
 	return &tg.Document{ID: id, AccessHash: id * 10, FileReference: []byte{1}, MimeType: mime, Size: 1000,
-		Thumbs: []tg.PhotoSizeClass{}, VideoThumbs: []tg.VideoSizeClass{}, Attributes: []tg.DocumentAttributeClass{}}
+		Thumbs: []tg.PhotoSizeClass{}, VideoThumbs: []tg.VideoSizeClass{},
+		Attributes: []tg.DocumentAttributeClass{&tg.DocumentAttributeSticker{Alt: alt, Stickerset: &tg.InputStickerSetEmpty{}}}}
 }
 
 func testSet() *tg.MessagesStickerSet {
@@ -60,7 +79,7 @@ func testSet() *tg.MessagesStickerSet {
 		Packs:    []tg.StickerPack{{Emoticon: "👋", Documents: []int64{9001}}, {Emoticon: "👍", Documents: []int64{9002}}},
 		Keywords: []tg.StickerKeyword{},
 		Documents: []tg.DocumentClass{
-			stickerDoc(9001, "image/webp"), stickerDoc(9002, "video/webm"), stickerDoc(9003, tgsMime),
+			stickerDoc(9001, "image/webp", "👋"), stickerDoc(9002, "video/webm", "👍"), stickerDoc(9003, tgsMime, "😀"),
 		},
 	}
 }
@@ -167,7 +186,7 @@ func TestInstalledPacksListStillAndVideoStickersAndSkipWhatIsUnchanged(t *testin
 		{ID: 9, AccessHash: 10, Title: "Archived", ShortName: "Pack_arch", Archived: true, Thumbs: []tg.PhotoSizeClass{}},
 	}}}
 	c := &conn{}
-	packs, err := c.listStickerPacks(context.Background(), tg.NewClient(api), map[string]int64{"Pack_two": 44})
+	packs, err := c.listStickerPacks(context.Background(), tg.NewClient(api), map[string]int64{"Pack_two": 44}, 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,4 +205,114 @@ func TestInstalledPacksListStillAndVideoStickersAndSkipWhatIsUnchanged(t *testin
 	if _, err := c.stickerSet(context.Background(), tg.NewClient(api), "Pack_one"); err != nil || api.setReads != 1 {
 		t.Fatalf("err = %v, reads = %d; want the cached set", err, api.setReads)
 	}
+}
+
+func TestABuiltInStickerFoundByPositionGoesOutOnlyWithItsEmoji(t *testing.T) {
+	// The built-in pack names a sticker by position and its emoji: the set's own
+	// sticker goes out when they agree (the variation selector aside)...
+	api := &stickerAPI{set: testSet()}
+	pictures, err := sendWithFallback(t, api, outSticker(bridge.OutSticker{SetName: "Pack_one", Position: 2, Emoji: "👍️"}))
+	if err != nil || pictures != 0 || len(api.sent) != 1 {
+		t.Fatalf("err = %v, pictures = %d, sends = %d; want the sticker", err, pictures, len(api.sent))
+	}
+	// ...and the picture when the set changed under that position.
+	api = &stickerAPI{set: testSet()}
+	pictures, err = sendWithFallback(t, api, outSticker(bridge.OutSticker{SetName: "Pack_one", Position: 2, Emoji: "😺"}))
+	if err != nil || pictures != 1 || len(api.sent) != 0 {
+		t.Fatalf("err = %v, pictures = %d, sends = %d; want the picture and no sticker", err, pictures, len(api.sent))
+	}
+}
+
+func TestASendTelegramAlreadyTookIsNotSentAgainAsAPicture(t *testing.T) {
+	api := &stickerAPI{set: testSet(), sendErr: tgerr.New(500, "RANDOM_ID_DUPLICATE")}
+	pictures, err := sendWithFallback(t, api, outSticker(bridge.OutSticker{SetName: "Pack_one", Position: 1}))
+	if err == nil || pictures != 0 {
+		t.Fatalf("err = %v, pictures = %d; want the error back and no second copy", err, pictures)
+	}
+}
+
+func TestAStaleFileReferenceReadsTheSetAgainAndRetriesTheSticker(t *testing.T) {
+	api := &stickerAPI{set: testSet(), sendErrs: []error{tgerr.New(400, "FILE_REFERENCE_EXPIRED")}}
+	pictures, err := sendWithFallback(t, api, outSticker(bridge.OutSticker{SetName: "Pack_one", Position: 1}))
+	if err != nil || pictures != 0 {
+		t.Fatalf("err = %v, pictures = %d; want the sticker on the second try", err, pictures)
+	}
+	if len(api.sent) != 2 || api.setReads != 2 {
+		t.Fatalf("sends = %d, set reads = %d; want the set read again and one retry", len(api.sent), api.setReads)
+	}
+	// A second stale reference after the fresh read gives up on the sticker.
+	api = &stickerAPI{set: testSet(), sendErr: tgerr.New(400, "FILE_REFERENCE_INVALID")}
+	pictures, err = sendWithFallback(t, api, outSticker(bridge.OutSticker{SetName: "Pack_one", Position: 1}))
+	if err != nil || pictures != 1 || len(api.sent) != 2 {
+		t.Fatalf("err = %v, pictures = %d, sends = %d; want one retry then the picture", err, pictures, len(api.sent))
+	}
+}
+
+func installed(n int) *tg.MessagesAllStickers {
+	all := &tg.MessagesAllStickers{Hash: 1}
+	for i := 1; i <= n; i++ {
+		all.Sets = append(all.Sets, tg.StickerSet{ID: int64(i), AccessHash: 1, Title: fmt.Sprint("Set ", i), ShortName: fmt.Sprint("Set_", i),
+			Hash: 100 + i, Thumbs: []tg.PhotoSizeClass{}})
+	}
+	return all
+}
+
+func setsByID(n int) map[int64]*tg.MessagesStickerSet {
+	out := map[int64]*tg.MessagesStickerSet{}
+	for i := 1; i <= n; i++ {
+		set := testSet()
+		set.Set.ID, set.Set.ShortName = int64(i), fmt.Sprint("Set_", i)
+		out[int64(i)] = set
+	}
+	return out
+}
+
+func noSetGap(t *testing.T) {
+	t.Helper()
+	saved := stickerSetGap
+	stickerSetGap = 0
+	t.Cleanup(func() { stickerSetGap = saved })
+}
+
+func TestTheListingStopsAtTheCapOfUsableSets(t *testing.T) {
+	noSetGap(t)
+	all := installed(5)
+	all.Sets[0].Masks = true // not usable: does not count
+	api := &stickerAPI{all: all, byID: setsByID(5)}
+	packs, err := (&conn{}).listStickerPacks(context.Background(), tg.NewClient(api), nil, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(packs); got != "Set_2:read,Set_3:read,Set_4:read" || api.setReads != 3 {
+		t.Fatalf("packs = %s, reads = %d; want the first 3 usable sets read", got, api.setReads)
+	}
+}
+
+func TestAWaitPartWayKeepsWhatWasReadAndTheKnownSetsNotReadYet(t *testing.T) {
+	noSetGap(t)
+	api := &stickerAPI{all: installed(4), byID: setsByID(4), setErrs: []error{nil, tgerr.New(420, "FLOOD_WAIT_30")}}
+	known := map[string]int64{"Set_3": 1, "Set_4": 104}
+	packs, err := (&conn{}).listStickerPacks(context.Background(), tg.NewClient(api), known, 50)
+	var wait *bridge.RateLimitError
+	if !errors.As(err, &wait) {
+		t.Fatalf("err = %v, want the wait", err)
+	}
+	// Set_1 was read; Set_2 (unknown) hit the wait and is left out; Set_3 (known, changed)
+	// and Set_4 (known, unchanged) keep what is stored. Set_3 keeps its old hash, so it is
+	// read again next time.
+	if got := names(packs); got != "Set_1:read,Set_3:unchanged:1,Set_4:unchanged:104" {
+		t.Fatalf("packs = %s", got)
+	}
+}
+
+func names(packs []bridge.StickerPack) string {
+	var out []string
+	for _, p := range packs {
+		if p.Unchanged {
+			out = append(out, fmt.Sprintf("%s:unchanged:%d", p.Name, p.Hash))
+		} else {
+			out = append(out, p.Name+":read")
+		}
+	}
+	return strings.Join(out, ",")
 }

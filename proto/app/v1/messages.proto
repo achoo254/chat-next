@@ -85,7 +85,8 @@ service MessagesService {
   // The sticker packs of the caller's picker: the built-in packs every user
   // has, then the packs the caller installed in a synced app (Telegram), which
   // only the caller sees. A pack of a synced app lists the stickers copied into
-  // Chat so far; their pictures are fetched with GetFileUrlRequest.sticker_set.
+  // Chat so far; the pack the picker shows (open_set) has its other pictures
+  // copied soon after. Pictures are fetched with GetFileUrlRequest.sticker_set.
   rpc ListStickerPacks(ListStickerPacksRequest) returns (ListStickerPacksResponse);
   // Posts a sticker of a pack the caller sees, under the rules of SendMedia:
   // the message carries the sticker's picture as a file of the caller
@@ -834,7 +835,13 @@ message GetMessageReactionsResponse {
   string next_cursor = 3;
 }
 
-message ListStickerPacksRequest {}
+message ListStickerPacksRequest {
+  // The pack the picker shows: its pictures not copied yet are copied first.
+  string open_set = 1;
+  // ListStickerPacksResponse.version the client holds; the same version is
+  // answered with unchanged and no packs.
+  string version = 2;
+}
 
 message StickerPack {
   // Short name of the pack in its app; addresses the pack in SendSticker and
@@ -845,18 +852,25 @@ message StickerPack {
   bool built_in = 3;
   // In the pack's order.
   repeated PackSticker stickers = 4;
+  // Stickers of the pack whose picture is not copied yet (not listed).
+  int32 pending = 5;
 }
 
 message PackSticker {
   int32 position = 1;
   string document_id = 2;
   string emoji = 3;
-  // The picture, fetched with GetFileUrlRequest.sticker_set = the pack.
+  // The picture, fetched with GetFileUrlRequest.sticker_set = the pack
+  // (the original only: no inline thumb or renditions).
   MediaRef media = 4;
 }
 
 message ListStickerPacksResponse {
   repeated StickerPack packs = 1;
+  // Changes whenever what the picker shows changes.
+  string version = 2;
+  // The request's version is still current: packs is empty.
+  bool unchanged = 3;
 }
 
 message SendStickerRequest {
@@ -867,7 +881,9 @@ message SendStickerRequest {
   int64 reply_to_seq = 4 [jstype = JS_NUMBER];
   // Client-generated (< 2^53); retries with the same value never duplicate.
   int64 random_id = 5 [jstype = JS_NUMBER];
-  bool silent = 6;
+  // PackSticker.document_id of the sticker at position: a pack that changed
+  // since the picker read it refuses (FAILED_PRECONDITION sticker_moved).
+  string document_id = 6;
   // Forum groups: topic to post in; 0 = General.
   int64 topic_id = 7 [jstype = JS_NUMBER];
 }

@@ -466,6 +466,8 @@ export interface PollDraft {
 export interface PackSticker {
 	/** Place in the pack, from 1; SendSticker names the sticker by it. */
 	readonly position: number;
+	/** The sticker in its app ("" for a built-in one); SendSticker sends it back so a changed pack refuses. */
+	readonly documentId: string;
 	readonly emoji: string;
 	/** The picture, fetched with MediaRequest.stickerSet = the pack's setName. */
 	readonly media: MediaRef;
@@ -478,14 +480,30 @@ export interface StickerPack {
 	/** Every user has it; otherwise the user installed it in a synced app. */
 	readonly builtIn: boolean;
 	readonly stickers: readonly PackSticker[];
+	/** Stickers whose picture is still being copied (not in `stickers`). */
+	readonly pending: number;
+}
+
+/** The picker's packs; `unchanged` when the server still has the `version` asked with (packs then empty). */
+export interface StickerPacks {
+	readonly version: string;
+	readonly unchanged: boolean;
+	readonly packs: readonly StickerPack[];
+}
+
+/** A sticker to send, as the picker shows it. */
+export interface StickerToSend {
+	readonly setName: string;
+	readonly position: number;
+	readonly documentId: string;
 }
 
 export interface Remote {
 	limits(): Promise<Limits>;
-	/** The packs of the user's picker: the built-in ones, then their own from synced apps. */
-	stickerPacks(): Promise<StickerPack[]>;
-	/** Posts a sticker; it arrives in the history with the realtime update. The same `randomId` on a retry never posts it twice. */
-	sendSticker(chatId: number, topicId: number, setName: string, position: number, randomId: number): Promise<void>;
+	/** The packs of the user's picker: the built-in ones, then their own from synced apps. `openSet` has that pack's pictures copied next. */
+	stickerPacks(openSet: string, version: string): Promise<StickerPacks>;
+	/** Posts a sticker (answering `replyToSeq`, 0 for none); it arrives with the realtime update. The same `randomId` on a retry never posts it twice. */
+	sendSticker(chatId: number, topicId: number, sticker: StickerToSend, replyToSeq: number, randomId: number): Promise<void>;
 	setReaction(chatId: number, seq: number, emoji: string): Promise<void>;
 	/** Posts a poll; it arrives in the history with the realtime update. The same `randomId` on a retry never posts it twice. */
 	sendPoll(chatId: number, topicId: number, draft: PollDraft, randomId: number): Promise<void>;

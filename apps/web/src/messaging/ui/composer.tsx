@@ -710,7 +710,13 @@ export function Composer({
 						</button>
 						{stickersOpen && (
 							<Suspense fallback={null}>
-								<StickerPicker chatId={chatId} topicId={topicId} onClose={closeStickers} />
+								<StickerPicker
+									chatId={chatId}
+									topicId={topicId}
+									replyToSeq={intent?.mode === "reply" ? intent.seq : 0}
+									onSent={cancelIntent}
+									onClose={closeStickers}
+								/>
 							</Suspense>
 						)}
 					</div>

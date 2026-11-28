@@ -7,6 +7,8 @@
 --   app_hash: the app's version of the pack (Telegram's set hash); an unchanged pack
 --     is not read again.
 --   position: the order of the owner's packs, from 0.
+--   wanted_at: when the owner last opened the pack in the picker; only such a pack has
+--     its pictures copied (the most recently opened first), none are copied eagerly.
 -- sticker_pack_items: the stickers of a pack in the app's order (position from 1).
 --   document_id: the sticker in the app (Telegram's document id, decimal); '' when
 --     only its position is known (a built-in pack).
@@ -14,6 +16,8 @@
 --   file_id: the picture copied into Chat; NULL until copied. The media collector keeps
 --     a file a pack lists. copy_failed: the copy was tried and failed, not tried again
 --     until the pack changes.
+-- sticker_pack_reads: when the packs of an account were last read in full, so a restart
+--   does not read them again before they are due.
 -- Messages carry what they need (Message.sticker): nothing here is read to show one.
 --
 -- New tables only: the previous binary never reads them.
@@ -31,6 +35,7 @@ CREATE TABLE sticker_packs (
 	title text NOT NULL CHECK (octet_length(title) <= 256),
 	position integer NOT NULL DEFAULT 0,
 	app_hash bigint NOT NULL DEFAULT 0,
+	wanted_at timestamptz,
 	updated_at timestamptz NOT NULL DEFAULT now(),
 	CHECK ((owner_id = 0) = (account_id IS NULL)),
 	UNIQUE NULLS NOT DISTINCT (tenant_id, owner_id, account_id, set_name)
@@ -50,7 +55,14 @@ CREATE TABLE sticker_pack_items (
 );
 CREATE INDEX sticker_pack_items_file_idx ON sticker_pack_items (file_id) WHERE file_id IS NOT NULL;
 
+CREATE TABLE sticker_pack_reads (
+	account_id bigint PRIMARY KEY REFERENCES external_accounts (id) ON DELETE CASCADE,
+	read_at timestamptz NOT NULL
+);
+
 -- +goose Down
+
+DROP TABLE sticker_pack_reads;
 
 DROP TABLE sticker_pack_items;
 DROP TABLE sticker_packs;
