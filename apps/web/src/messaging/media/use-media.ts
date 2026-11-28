@@ -16,7 +16,7 @@ export type FileState =
 const LOADING: FileState = { status: "loading" };
 
 function requestKey(request: MediaRequest): string {
-	return `${request.chatId}:${request.seq}:${request.fileId}:${request.size ?? "original"}:${request.inlineQueryId ?? ""}:${request.userPhotoOf ?? 0}:${request.chatPhotoOf ?? 0}:${request.botDescriptionOf ?? 0}`;
+	return `${request.chatId}:${request.seq}:${request.fileId}:${request.size ?? "original"}:${request.inlineQueryId ?? ""}:${request.userPhotoOf ?? 0}:${request.chatPhotoOf ?? 0}:${request.botDescriptionOf ?? 0}:${request.stickerSet ?? ""}`;
 }
 
 /**
@@ -38,6 +38,7 @@ export function useMediaFile(request: MediaRequest | null, enabled = true): { re
 	const userPhotoOf = request?.userPhotoOf;
 	const chatPhotoOf = request?.chatPhotoOf;
 	const botDescriptionOf = request?.botDescriptionOf;
+	const stickerSet = request?.stickerSet;
 	useEffect(() => {
 		if (key === "" || !enabled) return;
 		let active = true;
@@ -53,6 +54,7 @@ export function useMediaFile(request: MediaRequest | null, enabled = true): { re
 			...(userPhotoOf === undefined ? {} : { userPhotoOf }),
 			...(chatPhotoOf === undefined ? {} : { chatPhotoOf }),
 			...(botDescriptionOf === undefined ? {} : { botDescriptionOf }),
+			...(stickerSet === undefined ? {} : { stickerSet }),
 		};
 		source.mediaFile(wanted).then(
 			(file) => {
@@ -73,7 +75,7 @@ export function useMediaFile(request: MediaRequest | null, enabled = true): { re
 			active = false;
 			if (url !== null) URL.revokeObjectURL(url);
 		};
-	}, [source, store, key, enabled, chatId, seq, fileId, size, kind, inlineQueryId, userPhotoOf, chatPhotoOf, botDescriptionOf]);
+	}, [source, store, key, enabled, chatId, seq, fileId, size, kind, inlineQueryId, userPhotoOf, chatPhotoOf, botDescriptionOf, stickerSet]);
 	const retry = useCallback(() => setAttempt((n) => n + 1), []);
 	const state = result !== null && result.key === key ? result.state : LOADING;
 	return { state, retry };

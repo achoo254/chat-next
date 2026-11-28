@@ -155,7 +155,8 @@ const InlineQueryTTL = time.Hour
 // viewer's inline query (chat 0) still lives and shows the file, or the
 // file is still the profile photo of the user named (chat PhotoChat) or
 // the photo of a chat the viewer is in (chat ChatPhotoChat) or the picture of a bot of another
-// app that the viewer's account met (chat BotDescriptionChat).
+// app that the viewer's account met (chat BotDescriptionChat) or a sticker of
+// a pack of the viewer's picker (chat StickerChat).
 func (s *Service) authorize(ctx context.Context, token string) (*target, int) {
 	now := s.now()
 	g, err := s.sign.openDownload(token, now)
@@ -204,6 +205,12 @@ func (s *Service) authorize(ctx context.Context, token string) (*target, int) {
 		through = `
 		JOIN external_users x ON x.user_id = $3 AND x.bot_photo_file_id = f.id AND x.is_bot AND $2::bigint > 0
 		JOIN external_accounts a ON a.id = x.account_id AND a.owner_id = $4`
+	case StickerChat:
+		// A sticker of a picker pack: a built-in pack (owner 0), or one the viewer's
+		// own account reads from another app.
+		through = `
+		JOIN sticker_pack_items si ON si.file_id = f.id AND $2::bigint > 0 AND $3::bigint = 0
+		JOIN sticker_packs sp ON sp.id = si.pack_id AND sp.tenant_id = $5 AND sp.owner_id IN (0, $4)`
 	case 0:
 		through = `
 		JOIN bot_inline_queries q ON q.num = $3 AND q.user_id = $4 AND q.tenant_id = $5 AND $2::bigint = 0

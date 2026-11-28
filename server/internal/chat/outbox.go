@@ -341,6 +341,8 @@ type Outbound struct {
 	// Poll is set for a poll (its question, answers and flags), with the right
 	// answer of a quiz in Poll.correct and Poll.explanation.
 	Poll *appv1.Poll
+	// Sticker is set when the file pictures a pack sticker (SendSticker).
+	Sticker *appv1.StickerRef
 }
 
 // OutboundMessage reads a message for the bridge to send, or nil when there
@@ -367,6 +369,7 @@ func (s *Service) OutboundMessage(ctx context.Context, chatID, seq int64) (*Outb
 		}
 		o.Entities = c.GetEntities()
 		o.FileID = c.GetMedia().GetFileId()
+		o.Sticker = c.GetSticker()
 		if p := c.GetPoll(); p != nil {
 			st, err := readPoll(ctx, s.pool, chatID, seq, "")
 			if err != nil {

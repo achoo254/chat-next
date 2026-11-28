@@ -82,6 +82,16 @@ service MessagesService {
   // members who see the message; in channels admins only. An anonymous poll
   // refuses (FAILED_PRECONDITION).
   rpc GetPollVoters(GetPollVotersRequest) returns (GetPollVotersResponse);
+  // The sticker packs of the caller's picker: the built-in packs every user
+  // has, then the packs the caller installed in a synced app (Telegram), which
+  // only the caller sees. A pack of a synced app lists the stickers copied into
+  // Chat so far; their pictures are fetched with GetFileUrlRequest.sticker_set.
+  rpc ListStickerPacks(ListStickerPacksRequest) returns (ListStickerPacksResponse);
+  // Posts a sticker of a pack the caller sees, under the rules of SendMedia:
+  // the message carries the sticker's picture as a file of the caller
+  // (Message.media) and Message.sticker. A synced app that knows the pack
+  // gets its own sticker; any other gets the picture.
+  rpc SendSticker(SendStickerRequest) returns (SendStickerResponse);
 }
 
 enum EntityType {
@@ -396,6 +406,21 @@ message Message {
   bool sent_via_ai = 23;
   // A poll instead of text and media.
   Poll poll = 24;
+  // The pack sticker that media pictures (SendSticker); media then holds the
+  // picture and the text is empty.
+  StickerRef sticker = 25;
+}
+
+// A sticker of a pack, as a message carries it.
+message StickerRef {
+  // Short name of the pack in its app (Telegram's sticker set short name).
+  string set_name = 1;
+  // The sticker in the pack's app, as text (a Telegram document id does not
+  // fit a JavaScript number); empty when only its position is known.
+  string document_id = 2;
+  string emoji = 3;
+  // Place of the sticker in its pack, from 1.
+  int32 position = 4;
 }
 
 // Position of the caller's update logs right after a mutation, so the client
@@ -807,4 +832,47 @@ message GetMessageReactionsResponse {
   repeated User users = 2;
   // Empty when there are no more reactions.
   string next_cursor = 3;
+}
+
+message ListStickerPacksRequest {}
+
+message StickerPack {
+  // Short name of the pack in its app; addresses the pack in SendSticker and
+  // GetFileUrlRequest.sticker_set.
+  string set_name = 1;
+  string title = 2;
+  // Every user has it; otherwise the caller installed it in a synced app.
+  bool built_in = 3;
+  // In the pack's order.
+  repeated PackSticker stickers = 4;
+}
+
+message PackSticker {
+  int32 position = 1;
+  string document_id = 2;
+  string emoji = 3;
+  // The picture, fetched with GetFileUrlRequest.sticker_set = the pack.
+  MediaRef media = 4;
+}
+
+message ListStickerPacksResponse {
+  repeated StickerPack packs = 1;
+}
+
+message SendStickerRequest {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  string set_name = 2;
+  // The sticker by its PackSticker.position.
+  int32 position = 3;
+  int64 reply_to_seq = 4 [jstype = JS_NUMBER];
+  // Client-generated (< 2^53); retries with the same value never duplicate.
+  int64 random_id = 5 [jstype = JS_NUMBER];
+  bool silent = 6;
+  // Forum groups: topic to post in; 0 = General.
+  int64 topic_id = 7 [jstype = JS_NUMBER];
+}
+
+message SendStickerResponse {
+  Message message = 1;
+  SyncAck ack = 2;
 }

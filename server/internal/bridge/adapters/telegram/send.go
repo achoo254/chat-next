@@ -55,6 +55,11 @@ func (a *Adapter) SendMessage(ctx context.Context, acct bridge.Account, m bridge
 			}
 			return u, []int64{m.RandomID}, nil
 		}
+		if m.Sticker != nil && len(m.Media) == 1 {
+			return c.sendStickerOrPicture(ctx, c.live.api(), peer, m, reply, func() (tg.UpdatesClass, []int64, error) {
+				return c.sendFiles(ctx, peer, m, ents, reply)
+			})
+		}
 		if len(m.Media) > 0 {
 			return c.sendFiles(ctx, peer, m, ents, reply)
 		}

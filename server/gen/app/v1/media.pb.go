@@ -982,6 +982,7 @@ type GetFileUrlRequest struct {
 	//	*GetFileUrlRequest_ChatPhotoOf
 	//	*GetFileUrlRequest_InlineQueryId
 	//	*GetFileUrlRequest_BotDescriptionOf
+	//	*GetFileUrlRequest_StickerSet
 	Context       isGetFileUrlRequest_Context `protobuf_oneof:"context"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1083,6 +1084,15 @@ func (x *GetFileUrlRequest) GetBotDescriptionOf() int64 {
 	return 0
 }
 
+func (x *GetFileUrlRequest) GetStickerSet() string {
+	if x != nil {
+		if x, ok := x.Context.(*GetFileUrlRequest_StickerSet); ok {
+			return x.StickerSet
+		}
+	}
+	return ""
+}
+
 type isGetFileUrlRequest_Context interface {
 	isGetFileUrlRequest_Context()
 }
@@ -1113,6 +1123,11 @@ type GetFileUrlRequest_BotDescriptionOf struct {
 	BotDescriptionOf int64 `protobuf:"varint,7,opt,name=bot_description_of,json=botDescriptionOf,proto3,oneof"`
 }
 
+type GetFileUrlRequest_StickerSet struct {
+	// A sticker of this pack of the caller's picker (ListStickerPacks).
+	StickerSet string `protobuf:"bytes,8,opt,name=sticker_set,json=stickerSet,proto3,oneof"`
+}
+
 func (*GetFileUrlRequest_Message) isGetFileUrlRequest_Context() {}
 
 func (*GetFileUrlRequest_UserPhotoOf) isGetFileUrlRequest_Context() {}
@@ -1122,6 +1137,8 @@ func (*GetFileUrlRequest_ChatPhotoOf) isGetFileUrlRequest_Context() {}
 func (*GetFileUrlRequest_InlineQueryId) isGetFileUrlRequest_Context() {}
 
 func (*GetFileUrlRequest_BotDescriptionOf) isGetFileUrlRequest_Context() {}
+
+func (*GetFileUrlRequest_StickerSet) isGetFileUrlRequest_Context() {}
 
 type GetFileUrlResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1412,7 +1429,7 @@ const file_app_v1_media_proto_rawDesc = "" +
 	"\x13AbortUploadResponse\"G\n" +
 	"\x12MessageFileContext\x12\x1b\n" +
 	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x14\n" +
-	"\x03seq\x18\x02 \x01(\x03B\x020\x02R\x03seq\"\xcc\x02\n" +
+	"\x03seq\x18\x02 \x01(\x03B\x020\x02R\x03seq\"\xef\x02\n" +
 	"\x11GetFileUrlRequest\x12\x17\n" +
 	"\afile_id\x18\x01 \x01(\tR\x06fileId\x12)\n" +
 	"\x04size\x18\x02 \x01(\x0e2\x15.app.v1.MediaSizeTypeR\x04size\x126\n" +
@@ -1420,7 +1437,9 @@ const file_app_v1_media_proto_rawDesc = "" +
 	"\ruser_photo_of\x18\x04 \x01(\x03B\x020\x02H\x00R\vuserPhotoOf\x12(\n" +
 	"\rchat_photo_of\x18\x05 \x01(\x03B\x020\x02H\x00R\vchatPhotoOf\x12(\n" +
 	"\x0finline_query_id\x18\x06 \x01(\tH\x00R\rinlineQueryId\x122\n" +
-	"\x12bot_description_of\x18\a \x01(\x03B\x020\x02H\x00R\x10botDescriptionOfB\t\n" +
+	"\x12bot_description_of\x18\a \x01(\x03B\x020\x02H\x00R\x10botDescriptionOf\x12!\n" +
+	"\vsticker_set\x18\b \x01(\tH\x00R\n" +
+	"stickerSetB\t\n" +
 	"\acontext\"t\n" +
 	"\x12GetFileUrlResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12!\n" +
@@ -1541,6 +1560,7 @@ func file_app_v1_media_proto_init() {
 		(*GetFileUrlRequest_ChatPhotoOf)(nil),
 		(*GetFileUrlRequest_InlineQueryId)(nil),
 		(*GetFileUrlRequest_BotDescriptionOf)(nil),
+		(*GetFileUrlRequest_StickerSet)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

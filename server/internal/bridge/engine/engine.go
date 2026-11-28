@@ -205,6 +205,8 @@ type runner struct {
 	botsAnnounced bool
 	// ownPhoneDone: the owner's own number was read for this connection, or need not be (see recordOwnPhone).
 	ownPhoneDone bool
+	// stickerPacksDue is when the account's sticker packs are read next (see syncStickerPacks).
+	stickerPacksDue time.Time
 }
 
 // run connects the account and syncs until ctx ends or something fails.
@@ -295,6 +297,9 @@ func (r *runner) run(ctx context.Context) error {
 			if err := r.skipBusy(r.pollAll(busyCtx), "sync", ""); err != nil {
 				return r.settle(runCtx, err)
 			}
+			if err := r.skipBusy(r.syncStickerPacks(busyCtx), "sync", ""); err != nil {
+				return r.settle(runCtx, err)
+			}
 			r.conversationsTick++
 			if r.conversationsTick%conversationsEvery == 0 || r.relist {
 				r.relist = false
@@ -310,6 +315,9 @@ func (r *runner) run(ctx context.Context) error {
 				return r.settle(runCtx, err)
 			}
 			if err := r.skipBusy(r.restoreStickersNext(busyCtx), "sync", ""); err != nil {
+				return r.settle(runCtx, err)
+			}
+			if err := r.skipBusy(r.copyStickerPicturesNext(busyCtx), "sync", ""); err != nil {
 				return r.settle(runCtx, err)
 			}
 		case <-r.syncNow:

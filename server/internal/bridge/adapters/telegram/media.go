@@ -27,6 +27,9 @@ func (a *Adapter) FetchMedia(ctx context.Context, acct bridge.Account, ref strin
 	if rest, ok := strings.CutPrefix(ref, botPhotoRef); ok {
 		return a.fetchBotPhoto(ctx, acct, rest)
 	}
+	if rest, ok := strings.CutPrefix(ref, stickerRef); ok {
+		return a.fetchSticker(ctx, acct, rest)
+	}
 	conv, rawID, ok := strings.Cut(ref, "/")
 	id, err := strconv.Atoi(rawID)
 	if !ok || err != nil {
@@ -46,13 +49,18 @@ func (a *Adapter) FetchMedia(ctx context.Context, acct bridge.Account, ref strin
 		release()
 		return nil, err
 	}
+	return c.download(loc, mime, size, release), nil
+}
+
+// download streams the file at loc; closing the stream stops it and calls release.
+func (c *conn) download(loc tg.InputFileLocationClass, mime string, size int64, release func()) bridge.MediaStream {
 	dlCtx, cancel := context.WithCancel(context.Background())
 	pr, pw := io.Pipe()
 	go func() {
 		_, err := downloader.NewDownloader().Download(c.live.api(), loc).Stream(dlCtx, pw)
 		_ = pw.CloseWithError(translate(err))
 	}()
-	return &mediaStream{r: pr, mime: mime, size: size, stop: func() { cancel(); release() }}, nil
+	return &mediaStream{r: pr, mime: mime, size: size, stop: func() { cancel(); release() }}
 }
 
 // mediaLocation reads one message and finds where its file is.

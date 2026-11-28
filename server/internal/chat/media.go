@@ -108,6 +108,8 @@ type mediaPost struct {
 	file                               func(t *txn) (*media.File, error)
 	markup                             *appv1.ReplyMarkup
 	viaBot                             int64
+	// sticker: the file pictures this pack sticker (SendSticker).
+	sticker *appv1.StickerRef
 }
 
 // postMedia posts a media message as me; a retry with the same random_id
@@ -138,7 +140,7 @@ func (s *Service) postMedia(ctx context.Context, me int64, p mediaPost) (*appv1.
 		ev := t.event(kindMessageNew, chatID, me)
 		posted, err = t.postMessage(ctx, ev, c, members, newMessage{
 			fromID: me, topicID: topicID, randomID: p.randomID, replyTo: p.replyTo, text: p.text,
-			content: &appv1.Message{Entities: p.ents, Media: f.Ref(), ReplyMarkup: p.markup, ViaBotId: p.viaBot},
+			content: &appv1.Message{Entities: p.ents, Media: f.Ref(), ReplyMarkup: p.markup, ViaBotId: p.viaBot, Sticker: p.sticker},
 			viaAI:   sentViaAI(ctx),
 		})
 		if err != nil {
@@ -345,6 +347,9 @@ func (s *Service) AuthorizeFiles(ctx context.Context, viewer int64, reqs []*appv
 		return nil, err
 	}
 	if err := s.photoFileAccess(ctx, viewer, reqs, out); err != nil {
+		return nil, err
+	}
+	if err := s.stickerFileAccess(ctx, viewer, reqs, out); err != nil {
 		return nil, err
 	}
 	if len(ids) == 0 {

@@ -1,7 +1,7 @@
 // Connect implementation of Remote (see remote.ts), with the protocol
 // mapping (ADR 0001: every int64 arrives as a bigint and leaves as a number).
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
-import { assertSafeId, fromWireEntity } from "@achoo254/chat-core";
+import { assertSafeId, fromWireEntity, toMediaRef } from "@achoo254/chat-core";
 import { cryptoRandomId } from "@achoo254/chat-platform";
 import {
 	AddMemberFailureReason,
@@ -477,6 +477,22 @@ export function createRemoteClient(transport: Transport, onUnauthenticated: () =
 		closePoll: (chatId, seq) =>
 			call(async () => {
 				await messages.closePoll({ chatId: BigInt(chatId), seq: BigInt(seq) });
+			}),
+		stickerPacks: () =>
+			call(async () => {
+				const response = await messages.listStickerPacks({});
+				return response.packs.map((pack) => ({
+					setName: pack.setName,
+					title: pack.title,
+					builtIn: pack.builtIn,
+					stickers: pack.stickers.flatMap((sticker) =>
+						sticker.media === undefined ? [] : [{ position: sticker.position, emoji: sticker.emoji, media: toMediaRef(sticker.media) }],
+					),
+				}));
+			}),
+		sendSticker: (chatId, topicId, setName, position, randomId) =>
+			call(async () => {
+				await messages.sendSticker({ chatId: BigInt(chatId), topicId: BigInt(topicId), setName, position, randomId: BigInt(randomId) });
 			}),
 		pollVoters: (chatId, seq) =>
 			call(async () => {

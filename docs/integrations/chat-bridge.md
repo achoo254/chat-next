@@ -15,9 +15,19 @@ Chat Bridge đồng bộ mọi cuộc trò chuyện của chính bạn ở một
 
 ## Gửi từ Chat sang Telegram
 
-Ô soạn tin của chat hai chiều ghi tên app ở chữ mờ, ví dụ "Nhập @ để nhắc tên, tin nhắn tới Nhóm A qua Telegram" (Zalo cũng vậy); không còn dòng ghi chú riêng trên ô soạn tin. Gửi được: văn bản có định dạng (đậm, nghiêng, mã, liên kết), trả lời, sửa, xoá cho mọi người, ảnh, tệp và album. Xoá chỉ cho tôi chỉ xoá ở Chat. Chuyển tiếp, bot, Bot API và thành viên khác không gửi sang Telegram được.
+Ô soạn tin của chat hai chiều ghi tên app ở chữ mờ, ví dụ "Nhập @ để nhắc tên, tin nhắn tới Nhóm A qua Telegram" (Zalo cũng vậy); không còn dòng ghi chú riêng trên ô soạn tin. Gửi được: văn bản có định dạng (đậm, nghiêng, mã, liên kết), trả lời, sửa, xoá cho mọi người, ảnh, tệp, album và nhãn dán (xem [Nhãn dán](#nhãn-dán-sticker)). Xoá chỉ cho tôi chỉ xoá ở Chat. Chuyển tiếp, bot, Bot API và thành viên khác không gửi sang Telegram được.
 
 Mỗi tin gửi đi có trạng thái ngay trên tin: đồng hồ là đang gửi (Chat xếp hàng và gửi từng tin, cách nhau chừng 0,7 giây, theo đúng thứ tự). Lỗi hiện thành dòng "Chưa gửi sang Telegram" kèm **Gửi lại** và **Xoá tin** (xoá là cách bỏ tin gửi hỏng). Tạm mất mạng hoặc Telegram bảo chờ thì Chat tự thử lại, không mất tin và không gửi trùng. Nếu server dừng đúng lúc đang gửi và quá 10 phút mới chạy lại, tin hiện "Chưa rõ đã gửi sang Telegram chưa": kiểm trong Telegram rồi chọn **Gửi lại** hoặc **Xoá tin**. Bản sửa không sang được (ví dụ Telegram không cho sửa tin cũ nữa) hiện "Bản sửa chưa sang Telegram" kèm **Gửi lại** và **Bỏ qua**.
+
+## Nhãn dán (sticker)
+
+Nút nhãn dán cạnh nút **Đính kèm** mở bảng chọn chia tab theo bộ; bấm một nhãn là gửi (`MessagesService.SendSticker`). Tin nhãn dán là một ảnh tên `sticker.webp` (hay `.webm`) nên app vẽ không khung bong bóng, kèm `Message.sticker` (`StickerRef`: tên ngắn của bộ, id tài liệu Telegram dạng chữ, emoji, vị trí từ 1) lưu trong nội dung tin.
+
+- **Bộ có sẵn cho mọi người:** bộ Tiểu Đệ (`tieude_by_TieuDeStickerBot`, 24 ảnh WebP tĩnh 512 px), nhúng trong server ở [`server/internal/stickers`](../../server/internal/stickers) (`pack.json` giữ thứ tự và emoji, khớp thứ tự của bộ trên Telegram). Lần đầu cần, server lưu ảnh thành tệp của server (chủ 0) và hàng `sticker_packs`/`sticker_pack_items` chủ 0 (migration `0076`). Gửi thì ảnh được chép thành tệp của người gửi, chép một lần theo băm.
+- **Bộ riêng của từng người:** các bộ sticker người dùng đã cài trên Telegram của chính họ, đọc qua phiên cầu nối của tài khoản đó (`messages.getAllStickers`, rồi `messages.getStickerSet` cho bộ đổi băm), 6 giờ một lần, tối đa 50 bộ, 200 nhãn mỗi bộ; bỏ bộ mặt nạ, emoji, bộ đã lưu trữ và nhãn động Lottie (`.tgs`). Ảnh được chép về kho tệp của chủ tài khoản 3 nhãn mỗi lượt, nhãn chép hỏng bị bỏ tới khi bộ đổi. Telegram bảo chờ thì lượt đó hoãn như mọi lượt đọc định kỳ. Chỉ chủ tài khoản thấy các bộ này: `ListStickerPacks` và ngữ cảnh `sticker_set` của `GetFileUrl` chỉ cho bộ có sẵn hoặc bộ của chính người hỏi. Bộ gỡ ở Telegram rời bảng chọn ở lượt đọc kế tiếp; ngắt kết nối thì xoá các bộ của tài khoản đó.
+- **Sang Telegram:** outbox mang `OutMessage.Sticker`; adapter đọc bộ theo tên ngắn (nhớ 30 phút), lấy tài liệu theo id hoặc theo vị trí, và gửi `messages.sendMedia` với `InputMediaDocument`, nên Telegram hiện đúng nhãn dán của bộ. Không tìm được bộ hay nhãn, hoặc Telegram từ chối, thì gửi ảnh như tin ảnh thường (cùng `RandomID`); Telegram bảo chờ hay phiên bị thu hồi thì không đổi sang ảnh mà theo luật chung.
+- **Sang Zalo:** đi như một ảnh (WebP có kích thước); nhãn video của bộ riêng không sang Zalo (Zalo không nhận video từ Chat).
+- **Từ Telegram vào Chat:** nhãn dán vẫn vào như trước (ảnh hay clip tên `sticker.*`), chưa gắn `StickerRef`.
 
 ## Bot của Telegram
 

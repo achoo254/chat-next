@@ -41,6 +41,7 @@ import { openAiPanel, useCell, useIntent, useUi } from "./ui-context.tsx";
 
 const AttachMenu = lazy(() => import("./attach-menu.tsx"));
 const EmojiPicker = lazy(() => import("./emoji-picker.tsx").then((m) => ({ default: m.EmojiPicker })));
+const StickerPicker = lazy(() => import("./sticker-picker.tsx").then((m) => ({ default: m.StickerPicker })));
 // The reply/edit and link preview bars load the first time one shows.
 const bars = () => import("./composer-bars.tsx");
 const ComposeBar = lazy(() => bars().then((m) => ({ default: m.ComposeBar })));
@@ -132,6 +133,7 @@ export function Composer({
 	const limits = useMediaLimits();
 	const files = useCell(attachments(chatId, topicId));
 	const [attachOpen, setAttachOpen] = useState(false);
+	const [stickersOpen, setStickersOpen] = useState(false);
 	const [recording, setRecording] = useState(false);
 	// The screen share being recorded, asked for in the attach menu's click.
 	const [screenShare, setScreenShare] = useState<Promise<MediaStream> | null>(null);
@@ -140,6 +142,7 @@ export function Composer({
 	const pickMedia = useRef<HTMLInputElement>(null);
 	const pickFiles = useRef<HTMLInputElement>(null);
 	const attachButton = useRef<HTMLButtonElement>(null);
+	const stickerButton = useRef<HTMLButtonElement>(null);
 	const attachAnchor = useRef<HTMLDivElement>(null);
 	// Media is off on the server (upload_size_max 0) or the chat does not allow it: no clip, no mic.
 	const mediaOn = media && limits !== null && limits.uploadSizeMax > 0 && !disabled;
@@ -519,6 +522,10 @@ export function Composer({
 		setPicker(false);
 		emojiButton.current?.focus();
 	};
+	const closeStickers = () => {
+		setStickersOpen(false);
+		stickerButton.current?.focus();
+	};
 
 	const offline = connection === "offline" || connection === "waiting";
 	const editing = intent?.mode === "edit";
@@ -684,6 +691,28 @@ export function Composer({
 						)}
 						<input ref={pickMedia} type="file" accept="image/*,video/*" multiple hidden tabIndex={-1} aria-hidden="true" onChange={onPicked} data-testid="pick-media" />
 						<input ref={pickFiles} type="file" multiple hidden tabIndex={-1} aria-hidden="true" onChange={onPicked} data-testid="pick-files" />
+					</div>
+				)}
+				{mediaOn && (
+					<div className="menu-anchor sticker-anchor">
+						<button
+							ref={stickerButton}
+							type="button"
+							className="icon-btn"
+							data-id="composer-sticker"
+							aria-label={copy.composer.sticker}
+							aria-expanded={stickersOpen}
+							aria-pressed={stickersOpen}
+							disabled={editing || disabled}
+							onClick={() => setStickersOpen((open) => !open)}
+						>
+							<Icon name="sticker" />
+						</button>
+						{stickersOpen && (
+							<Suspense fallback={null}>
+								<StickerPicker chatId={chatId} topicId={topicId} onClose={closeStickers} />
+							</Suspense>
+						)}
 					</div>
 				)}
 				<PlainTextBox

@@ -163,6 +163,9 @@ type Service struct {
 	background sync.WaitGroup
 	stopCtx    context.Context
 	stopAll    context.CancelFunc
+
+	// builtinStickers says the built-in sticker packs are stored (stickers.go).
+	builtinStickers builtinStickerStore
 }
 
 // Deps are the collaborators of the Service.

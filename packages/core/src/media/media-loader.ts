@@ -27,6 +27,8 @@ export interface MediaRequest {
 	readonly chatPhotoOf?: number;
 	/** The picture shown in the empty chat with this bot of another app (GetBotInfo's description_photo): the file's context instead of a message. */
 	readonly botDescriptionOf?: number;
+	/** A sticker of this pack of the user's picker (ListStickerPacks): the file's context instead of a message. */
+	readonly stickerSet?: string;
 	/** Rendition wanted; the original when absent. */
 	readonly size?: MediaSizeType;
 	/** Video counts against the large-file cache budget whatever its size. */
@@ -66,7 +68,7 @@ interface Pending {
 }
 
 function urlKey(r: MediaRequest): string {
-	return `${r.fileId}:${r.size ?? "original"}:${r.chatId}:${r.seq}:${r.inlineQueryId ?? ""}:${r.userPhotoOf ?? 0}:${r.chatPhotoOf ?? 0}:${r.botDescriptionOf ?? 0}`;
+	return `${r.fileId}:${r.size ?? "original"}:${r.chatId}:${r.seq}:${r.inlineQueryId ?? ""}:${r.userPhotoOf ?? 0}:${r.chatPhotoOf ?? 0}:${r.botDescriptionOf ?? 0}:${r.stickerSet ?? ""}`;
 }
 
 export class MediaLoader {
@@ -167,11 +169,12 @@ export class MediaLoader {
 	}
 }
 
-/** Where the file is seen: a message, an inline query's results, a profile photo, a chat's photo or a bot's picture. */
+/** Where the file is seen: a message, an inline query's results, a profile photo, a chat's photo, a bot's picture or a picker sticker. */
 function fileContext(request: MediaRequest): NonNullable<MessageInitShape<typeof GetFileUrlRequestSchema>["context"]> {
 	if (request.userPhotoOf !== undefined) return { case: "userPhotoOf", value: toWireId(request.userPhotoOf) };
 	if (request.chatPhotoOf !== undefined) return { case: "chatPhotoOf", value: toWireId(request.chatPhotoOf) };
 	if (request.botDescriptionOf !== undefined) return { case: "botDescriptionOf", value: toWireId(request.botDescriptionOf) };
 	if (request.inlineQueryId !== undefined) return { case: "inlineQueryId", value: request.inlineQueryId };
+	if (request.stickerSet !== undefined) return { case: "stickerSet", value: request.stickerSet };
 	return { case: "message", value: { chatId: toWireId(request.chatId), seq: toWireId(request.seq) } };
 }

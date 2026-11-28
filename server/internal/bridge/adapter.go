@@ -447,6 +447,9 @@ type OutMessage struct {
 	Media []OutMedia
 	// Poll is set for a poll: Text and Media are then empty.
 	Poll *OutPoll
+	// Sticker is set when the one item of Media pictures a pack sticker: an
+	// app that knows the pack may send its own sticker instead of the picture.
+	Sticker *OutSticker
 	// RandomID makes the send idempotent: the engine stores it before the
 	// call and repeats it when a retry follows a crash, so the other app can
 	// answer with the message it already took instead of creating a second.

@@ -181,6 +181,10 @@ const ChatPhotoChat = PhotoChat - 1
 // app shows in an empty chat (their seq is the bot's puppet user), next below ChatPhotoChat.
 const BotDescriptionChat = PhotoChat - 2
 
+// StickerChat is the chat id of download grants for a sticker of a pack of the
+// viewer's picker (their seq is unused, 0), next below BotDescriptionChat.
+const StickerChat = PhotoChat - 3
+
 // PhotoRef is a profile photo as clients see it: they fetch it with
 // GetFileUrl's user_photo_of context, in the size they show.
 func PhotoRef(fileID string) *appv1.MediaRef {

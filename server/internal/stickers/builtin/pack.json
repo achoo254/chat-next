@@ -1,0 +1,126 @@
+{
+	"set_name": "tieude_by_TieuDeStickerBot",
+	"title": "Tiểu Đệ",
+	"stickers": [
+		{
+			"position": 1,
+			"file": "01-chao.webp",
+			"emoji": "👋"
+		},
+		{
+			"position": 2,
+			"file": "02-cam-on.webp",
+			"emoji": "🙏"
+		},
+		{
+			"position": 3,
+			"file": "03-ok.webp",
+			"emoji": "👌"
+		},
+		{
+			"position": 4,
+			"file": "04-like.webp",
+			"emoji": "👍"
+		},
+		{
+			"position": 5,
+			"file": "05-haha.webp",
+			"emoji": "😂"
+		},
+		{
+			"position": 6,
+			"file": "06-khoc.webp",
+			"emoji": "😭"
+		},
+		{
+			"position": 7,
+			"file": "07-gian.webp",
+			"emoji": "😠"
+		},
+		{
+			"position": 8,
+			"file": "08-ngac-nhien.webp",
+			"emoji": "😲"
+		},
+		{
+			"position": 9,
+			"file": "09-suy-nghi.webp",
+			"emoji": "🤔"
+		},
+		{
+			"position": 10,
+			"file": "10-doi-xiu.webp",
+			"emoji": "⏳"
+		},
+		{
+			"position": 11,
+			"file": "11-dang-lam.webp",
+			"emoji": "💻"
+		},
+		{
+			"position": 12,
+			"file": "12-xong-roi.webp",
+			"emoji": "🏆"
+		},
+		{
+			"position": 13,
+			"file": "13-xin-loi.webp",
+			"emoji": "🙇"
+		},
+		{
+			"position": 14,
+			"file": "14-ngu.webp",
+			"emoji": "😴"
+		},
+		{
+			"position": 15,
+			"file": "15-yeu.webp",
+			"emoji": "😍"
+		},
+		{
+			"position": 16,
+			"file": "16-an-mung.webp",
+			"emoji": "🎉"
+		},
+		{
+			"position": 17,
+			"file": "17-nuoi-em.webp",
+			"emoji": "🐷"
+		},
+		{
+			"position": 18,
+			"file": "18-ca-phe.webp",
+			"emoji": "☕"
+		},
+		{
+			"position": 19,
+			"file": "19-deadline.webp",
+			"emoji": "😰"
+		},
+		{
+			"position": 20,
+			"file": "20-gai-dau.webp",
+			"emoji": "😅"
+		},
+		{
+			"position": 21,
+			"file": "21-facepalm.webp",
+			"emoji": "🤦"
+		},
+		{
+			"position": 22,
+			"file": "22-da-dai-ca.webp",
+			"emoji": "🫡"
+		},
+		{
+			"position": 23,
+			"file": "23-nhin-kia.webp",
+			"emoji": "👉"
+		},
+		{
+			"position": 24,
+			"file": "24-bye.webp",
+			"emoji": "👋"
+		}
+	]
+}

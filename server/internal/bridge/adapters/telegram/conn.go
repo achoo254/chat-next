@@ -28,6 +28,8 @@ type conn struct {
 	hashes map[int64]int64
 	convs  []bridge.Conversation
 	book   *peerBook
+	// stickerSets caches the sticker sets read by short name (stickers.go).
+	stickerSets map[string]cachedStickerSet
 }
 
 // handle gives live updates to the subscription, if there is one.

@@ -3,7 +3,7 @@
 // privacy, per-chat settings (mute, pinned chats, delete) and the moderation
 // queue. Their results reach the local database through the core's update
 // stream; these calls only return what the UI needs right away.
-import type { MessageEntity } from "@achoo254/chat-core";
+import type { MediaRef, MessageEntity } from "@achoo254/chat-core";
 import type { Transport } from "@connectrpc/connect";
 import type { Locale } from "../../i18n/i18n.tsx";
 import type { ReportReason, ReportTarget } from "./pending-backend.ts";
@@ -462,8 +462,30 @@ export interface PollDraft {
 	readonly explanation: string;
 }
 
+/** A sticker of a pack of the picker. */
+export interface PackSticker {
+	/** Place in the pack, from 1; SendSticker names the sticker by it. */
+	readonly position: number;
+	readonly emoji: string;
+	/** The picture, fetched with MediaRequest.stickerSet = the pack's setName. */
+	readonly media: MediaRef;
+}
+
+/** A pack of the composer's sticker picker. */
+export interface StickerPack {
+	readonly setName: string;
+	readonly title: string;
+	/** Every user has it; otherwise the user installed it in a synced app. */
+	readonly builtIn: boolean;
+	readonly stickers: readonly PackSticker[];
+}
+
 export interface Remote {
 	limits(): Promise<Limits>;
+	/** The packs of the user's picker: the built-in ones, then their own from synced apps. */
+	stickerPacks(): Promise<StickerPack[]>;
+	/** Posts a sticker; it arrives in the history with the realtime update. The same `randomId` on a retry never posts it twice. */
+	sendSticker(chatId: number, topicId: number, setName: string, position: number, randomId: number): Promise<void>;
 	setReaction(chatId: number, seq: number, emoji: string): Promise<void>;
 	/** Posts a poll; it arrives in the history with the realtime update. The same `randomId` on a retry never posts it twice. */
 	sendPoll(chatId: number, topicId: number, draft: PollDraft, randomId: number): Promise<void>;
@@ -577,6 +599,8 @@ export interface Remote {
 
 const METHODS = [
 	"limits",
+	"stickerPacks",
+	"sendSticker",
 	"setReaction",
 	"sendPoll",
 	"votePoll",

@@ -231,6 +231,9 @@ export class ChatFixture {
 	readonly pollsSent: { chatId: number; topicId: number; question: string; options: string[]; multiple: boolean; publicVoters: boolean; quiz: boolean; correct: number }[] = [];
 	readonly pollVotes: { chatId: number; seq: number; options: number[] }[] = [];
 	readonly pollsClosed: { chatId: number; seq: number }[] = [];
+	/** The packs of the user's sticker picker (addStickerPack) and the stickers the client sent. */
+	readonly stickerPacks: { setName: string; title: string; builtIn: boolean; stickers: { position: number; emoji: string; media: WireMediaRef }[] }[] = [];
+	readonly stickersSent: { chatId: number; topicId: number; setName: string; position: number }[] = [];
 	readonly pins: { chatId: number; seq: number; pinned: boolean }[] = [];
 	readonly forwards: { from: number; seqs: number[]; to: number }[] = [];
 	readonly invites: { chatId: number; expiresAt: number; usageLimit: number }[] = [];
@@ -406,6 +409,20 @@ export class ChatFixture {
 		});
 		media.files.set(fileId, { ref, bytes: file.bytes, owner });
 		return ref;
+	}
+
+	/** A pack of the sticker picker with one still sticker per emoji (media on). */
+	addStickerPack(setName: string, title: string, builtIn: boolean, emojis: readonly string[]): void {
+		this.stickerPacks.push({
+			setName,
+			title,
+			builtIn,
+			stickers: emojis.map((emoji, i) => ({
+				position: i + 1,
+				emoji,
+				media: this.addFile(0, { kind: "photo", name: "sticker.webp", mimeType: "image/webp", bytes: new Uint8Array([82, 73, 70, 70, i]), width: 512, height: 512 }),
+			})),
+		});
 	}
 
 	/** A message with a file (and caption) from `from`; `groupedId` puts it in an album. */
@@ -970,6 +987,17 @@ export class ChatFixture {
 					users: ids.map((id) => this.wireUser(id)),
 					readers: dates === undefined ? [] : ids.map((id) => ({ userId: BigInt(id), readAt: BigInt(dates.get(id) ?? 0) })),
 				};
+			},
+			listStickerPacks: () => ({
+				packs: this.stickerPacks.map((p) => ({ setName: p.setName, title: p.title, builtIn: p.builtIn, stickers: p.stickers })),
+			}),
+			sendSticker: (req) => {
+				const chatId = num(req.chatId);
+				const sticker = this.stickerPacks.find((p) => p.setName === req.setName)?.stickers.find((s) => s.position === req.position);
+				if (sticker === undefined) throw new ConnectError("sticker not found", Code.NotFound);
+				this.stickersSent.push({ chatId, topicId: num(req.topicId), setName: req.setName, position: req.position });
+				this.server.sendMessage(this.selfId, chatId, "", num(req.randomId), { media: sticker.media });
+				return {};
 			},
 			sendPoll: (req) => {
 				const chatId = num(req.chatId);

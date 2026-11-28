@@ -168,6 +168,8 @@ message GetFileUrlRequest {
     // The picture shown in the empty chat with this bot of another app (a puppet of
     // the Chat Bridge), for the owner of the account that met the bot.
     int64 bot_description_of = 7 [jstype = JS_NUMBER];
+    // A sticker of this pack of the caller's picker (ListStickerPacks).
+    string sticker_set = 8;
   }
 }
 

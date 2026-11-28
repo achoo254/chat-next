@@ -108,6 +108,12 @@ const (
 	// MessagesServiceGetPollVotersProcedure is the fully-qualified name of the MessagesService's
 	// GetPollVoters RPC.
 	MessagesServiceGetPollVotersProcedure = "/app.v1.MessagesService/GetPollVoters"
+	// MessagesServiceListStickerPacksProcedure is the fully-qualified name of the MessagesService's
+	// ListStickerPacks RPC.
+	MessagesServiceListStickerPacksProcedure = "/app.v1.MessagesService/ListStickerPacks"
+	// MessagesServiceSendStickerProcedure is the fully-qualified name of the MessagesService's
+	// SendSticker RPC.
+	MessagesServiceSendStickerProcedure = "/app.v1.MessagesService/SendSticker"
 )
 
 // MessagesServiceClient is a client for the app.v1.MessagesService service.
@@ -175,6 +181,16 @@ type MessagesServiceClient interface {
 	// members who see the message; in channels admins only. An anonymous poll
 	// refuses (FAILED_PRECONDITION).
 	GetPollVoters(context.Context, *connect.Request[v1.GetPollVotersRequest]) (*connect.Response[v1.GetPollVotersResponse], error)
+	// The sticker packs of the caller's picker: the built-in packs every user
+	// has, then the packs the caller installed in a synced app (Telegram), which
+	// only the caller sees. A pack of a synced app lists the stickers copied into
+	// Chat so far; their pictures are fetched with GetFileUrlRequest.sticker_set.
+	ListStickerPacks(context.Context, *connect.Request[v1.ListStickerPacksRequest]) (*connect.Response[v1.ListStickerPacksResponse], error)
+	// Posts a sticker of a pack the caller sees, under the rules of SendMedia:
+	// the message carries the sticker's picture as a file of the caller
+	// (Message.media) and Message.sticker. A synced app that knows the pack
+	// gets its own sticker; any other gets the picture.
+	SendSticker(context.Context, *connect.Request[v1.SendStickerRequest]) (*connect.Response[v1.SendStickerResponse], error)
 }
 
 // NewMessagesServiceClient constructs a client for the app.v1.MessagesService service. By default,
@@ -338,6 +354,18 @@ func NewMessagesServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(messagesServiceMethods.ByName("GetPollVoters")),
 			connect.WithClientOptions(opts...),
 		),
+		listStickerPacks: connect.NewClient[v1.ListStickerPacksRequest, v1.ListStickerPacksResponse](
+			httpClient,
+			baseURL+MessagesServiceListStickerPacksProcedure,
+			connect.WithSchema(messagesServiceMethods.ByName("ListStickerPacks")),
+			connect.WithClientOptions(opts...),
+		),
+		sendSticker: connect.NewClient[v1.SendStickerRequest, v1.SendStickerResponse](
+			httpClient,
+			baseURL+MessagesServiceSendStickerProcedure,
+			connect.WithSchema(messagesServiceMethods.ByName("SendSticker")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -368,6 +396,8 @@ type messagesServiceClient struct {
 	votePoll            *connect.Client[v1.VotePollRequest, v1.VotePollResponse]
 	closePoll           *connect.Client[v1.ClosePollRequest, v1.ClosePollResponse]
 	getPollVoters       *connect.Client[v1.GetPollVotersRequest, v1.GetPollVotersResponse]
+	listStickerPacks    *connect.Client[v1.ListStickerPacksRequest, v1.ListStickerPacksResponse]
+	sendSticker         *connect.Client[v1.SendStickerRequest, v1.SendStickerResponse]
 }
 
 // SendMessage calls app.v1.MessagesService.SendMessage.
@@ -495,6 +525,16 @@ func (c *messagesServiceClient) GetPollVoters(ctx context.Context, req *connect.
 	return c.getPollVoters.CallUnary(ctx, req)
 }
 
+// ListStickerPacks calls app.v1.MessagesService.ListStickerPacks.
+func (c *messagesServiceClient) ListStickerPacks(ctx context.Context, req *connect.Request[v1.ListStickerPacksRequest]) (*connect.Response[v1.ListStickerPacksResponse], error) {
+	return c.listStickerPacks.CallUnary(ctx, req)
+}
+
+// SendSticker calls app.v1.MessagesService.SendSticker.
+func (c *messagesServiceClient) SendSticker(ctx context.Context, req *connect.Request[v1.SendStickerRequest]) (*connect.Response[v1.SendStickerResponse], error) {
+	return c.sendSticker.CallUnary(ctx, req)
+}
+
 // MessagesServiceHandler is an implementation of the app.v1.MessagesService service.
 type MessagesServiceHandler interface {
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
@@ -560,6 +600,16 @@ type MessagesServiceHandler interface {
 	// members who see the message; in channels admins only. An anonymous poll
 	// refuses (FAILED_PRECONDITION).
 	GetPollVoters(context.Context, *connect.Request[v1.GetPollVotersRequest]) (*connect.Response[v1.GetPollVotersResponse], error)
+	// The sticker packs of the caller's picker: the built-in packs every user
+	// has, then the packs the caller installed in a synced app (Telegram), which
+	// only the caller sees. A pack of a synced app lists the stickers copied into
+	// Chat so far; their pictures are fetched with GetFileUrlRequest.sticker_set.
+	ListStickerPacks(context.Context, *connect.Request[v1.ListStickerPacksRequest]) (*connect.Response[v1.ListStickerPacksResponse], error)
+	// Posts a sticker of a pack the caller sees, under the rules of SendMedia:
+	// the message carries the sticker's picture as a file of the caller
+	// (Message.media) and Message.sticker. A synced app that knows the pack
+	// gets its own sticker; any other gets the picture.
+	SendSticker(context.Context, *connect.Request[v1.SendStickerRequest]) (*connect.Response[v1.SendStickerResponse], error)
 }
 
 // NewMessagesServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -719,6 +769,18 @@ func NewMessagesServiceHandler(svc MessagesServiceHandler, opts ...connect.Handl
 		connect.WithSchema(messagesServiceMethods.ByName("GetPollVoters")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagesServiceListStickerPacksHandler := connect.NewUnaryHandler(
+		MessagesServiceListStickerPacksProcedure,
+		svc.ListStickerPacks,
+		connect.WithSchema(messagesServiceMethods.ByName("ListStickerPacks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagesServiceSendStickerHandler := connect.NewUnaryHandler(
+		MessagesServiceSendStickerProcedure,
+		svc.SendSticker,
+		connect.WithSchema(messagesServiceMethods.ByName("SendSticker")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.MessagesService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessagesServiceSendMessageProcedure:
@@ -771,6 +833,10 @@ func NewMessagesServiceHandler(svc MessagesServiceHandler, opts ...connect.Handl
 			messagesServiceClosePollHandler.ServeHTTP(w, r)
 		case MessagesServiceGetPollVotersProcedure:
 			messagesServiceGetPollVotersHandler.ServeHTTP(w, r)
+		case MessagesServiceListStickerPacksProcedure:
+			messagesServiceListStickerPacksHandler.ServeHTTP(w, r)
+		case MessagesServiceSendStickerProcedure:
+			messagesServiceSendStickerHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -878,4 +944,12 @@ func (UnimplementedMessagesServiceHandler) ClosePoll(context.Context, *connect.R
 
 func (UnimplementedMessagesServiceHandler) GetPollVoters(context.Context, *connect.Request[v1.GetPollVotersRequest]) (*connect.Response[v1.GetPollVotersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MessagesService.GetPollVoters is not implemented"))
+}
+
+func (UnimplementedMessagesServiceHandler) ListStickerPacks(context.Context, *connect.Request[v1.ListStickerPacksRequest]) (*connect.Response[v1.ListStickerPacksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MessagesService.ListStickerPacks is not implemented"))
+}
+
+func (UnimplementedMessagesServiceHandler) SendSticker(context.Context, *connect.Request[v1.SendStickerRequest]) (*connect.Response[v1.SendStickerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MessagesService.SendSticker is not implemented"))
 }

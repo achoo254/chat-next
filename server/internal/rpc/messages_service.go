@@ -243,3 +243,20 @@ func (s *messagesService) GetPinnedMessages(ctx context.Context, req *connect.Re
 		return s.chat.GetPinnedMessages(ctx, me, m)
 	})
 }
+
+func (s *messagesService) ListStickerPacks(ctx context.Context, req *connect.Request[appv1.ListStickerPacksRequest]) (*connect.Response[appv1.ListStickerPacksResponse], error) {
+	return call(ctx, s.logger, req, func(me int64, _ *appv1.ListStickerPacksRequest) (*appv1.ListStickerPacksResponse, error) {
+		return s.chat.ListStickerPacks(ctx, me)
+	})
+}
+
+// SendSticker over /rpc is the composer's sticker picker (chat.FromComposer), like SendMedia.
+func (s *messagesService) SendSticker(ctx context.Context, req *connect.Request[appv1.SendStickerRequest]) (*connect.Response[appv1.SendStickerResponse], error) {
+	ctx = sentWith(ctx)
+	if !calledInProcess(ctx) {
+		ctx = chat.FromComposer(ctx)
+	}
+	return call(ctx, s.logger, req, func(me int64, m *appv1.SendStickerRequest) (*appv1.SendStickerResponse, error) {
+		return s.chat.SendSticker(ctx, me, m)
+	})
+}
