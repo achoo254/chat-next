@@ -4,7 +4,7 @@
 // lattice (sparks fly while it thinks, it stays calm while tools run);
 // subagents circling it; a trace from the model (or the subagent that makes
 // the call) to each module, its width by calls, red all along once a call failed,
-// dashes flowing while a call runs (amber once past the session's p95 of its
+// an energy beam (energy-beam.ts) flowing into it while a call runs (amber once past the session's p95 of its
 // kind), its label the runtime or the calls, p95 and failures; the modules
 // (files, terminal, testing, Git · CI/CD pipeline, MCP slots, the space
 // portal of the internet, memory, skills, the permission lock, the input
@@ -20,6 +20,7 @@ import type { LiveMapState } from "../live-map-state.ts";
 import type { ObservatoryCopy } from "../observatory-copy.ts";
 import type { StepStatus } from "../pipeline-model.ts";
 import type { MoveFrame } from "./animation-director.ts";
+import { paintEnergyBeam } from "./energy-beam.ts";
 import { clamp01, INK, rgba } from "./ink.ts";
 import { pathPoint, type SceneLook, type Tone } from "./prop-map.ts";
 import { roadWidth } from "./road-geometry.ts";
@@ -488,19 +489,14 @@ export class InteriorPainter {
 				c.lineWidth = 1.6;
 				c.stroke();
 			}
-			// Running: dashes flow from the caller to the module (no made-up progress); amber once past the session's p95.
-			for (const job of run) {
+			// Running: an energy beam carries the call from the caller into the module (no made-up progress); amber once past the session's p95.
+			run.forEach((job, k) => {
 				const over = job.overAt !== null && wall > job.overAt;
 				const drone = job.agentId === "" ? undefined : look.drones.find((d) => d.agentId === job.agentId);
 				const from: Point = drone === undefined ? [cx, cy] : this.subPos(drone.slot);
-				this.poly([from, ...r]);
-				c.setLineDash([10, 8]);
-				c.lineDashOffset = motion ? -wall / 18 : 0;
-				c.strokeStyle = over ? INK.warn : drone !== undefined ? PLACE_COLOR.orchestrator : col;
-				c.lineWidth = 3.2;
-				c.stroke();
-				c.setLineDash([]);
-			}
+				const colour = over ? INK.warn : drone !== undefined ? PLACE_COLOR.orchestrator : col;
+				paintEnergyBeam(c, [from, ...r], { colour, t: wall, motion, width: 2, flow: "out", seed: k + (drone?.slot ?? 0) * 7 + 1 });
+			});
 			if (road.waiting) {
 				this.poly(r);
 				c.setLineDash([10, 8]);
@@ -674,14 +670,8 @@ export class InteriorPainter {
 		const sub = PLACE_COLOR.orchestrator;
 		for (const d of look.drones) {
 			const [sx, sy] = this.subPos(d.slot);
-			c.beginPath();
-			c.moveTo(cx, cy);
-			c.lineTo(sx, sy);
-			c.setLineDash([3, 5]);
-			c.lineDashOffset = motion ? -t / 30 : 0;
-			c.strokeStyle = rgba(sub, 0.6);
-			c.stroke();
-			c.setLineDash([]);
+			// The model hands the task to the subagent and the result comes back: pulses run both ways.
+			paintEnergyBeam(c, [[cx, cy], [sx, sy]], { colour: sub, t, motion, width: 1.3, flow: "both", seed: d.slot + 11, pulseMs: 1_600 });
 			for (let q = 0; q < 6; q++) {
 				const aa = (q / 6) * Math.PI * 2 - t / 700;
 				c.beginPath();
