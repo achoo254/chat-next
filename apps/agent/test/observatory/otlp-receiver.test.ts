@@ -185,8 +185,10 @@ describe("the receiver's port and lifecycle", () => {
     agent.destroy();
     expect(got).toHaveLength(3_000);
     expect(r.stats.requests).toBe(1_000);
-    // The client's requests and the receiver share this event loop; one turn still stays within a few ms.
-    expect(longest).toBeLessThan(10);
+    // The client's requests and the receiver share this event loop; one turn still stays within a few ms. The bound
+    // leaves room for a garbage collection pause on a busy shared CI runner (12.5 ms seen there), while a receiver that
+    // did its work in one go (parsing or writing the whole queue at once) would hold the loop far longer than this.
+    expect(longest).toBeLessThan(25);
     console.log(`receiver: 1000 requests, longest event loop turn ${longest.toFixed(2)} ms`);
   }, 60_000);
 });
