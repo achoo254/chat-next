@@ -42,6 +42,8 @@ export interface Move {
 	readonly durationMs: number;
 	/** The event's station was worked out from a filtered target and may be wrong. */
 	readonly estimated: boolean;
+	/** The subagent a call's result goes back to; unset for the main agent and for every other move. */
+	readonly agentId?: string;
 }
 
 export const DURATION_MS: Readonly<Record<MotionKind, number>> = { "packet-out": 700, "packet-back": 700, pulse: 700, alarm: 1_000, batch: 1_200 };
@@ -84,9 +86,13 @@ export function movesOf(anim: Animation, event: LiveMapEvent | undefined, scene:
 		if (road.length >= 2) add("packet-out", place, road, tone);
 		else add("pulse", place, road, tone);
 	};
-	const back = (place: PlaceId, tone: Tone = "normal"): void => {
+	const back = (place: PlaceId, tone: Tone = "normal", agentId = ""): void => {
 		const road = roadOf(scene, place);
-		if (road.length >= 2) add("packet-back", place, [...road].reverse(), tone);
+		if (road.length >= 2) {
+			add("packet-back", place, [...road].reverse(), tone);
+			const last = moves[moves.length - 1];
+			if (agentId !== "" && last !== undefined) moves[moves.length - 1] = { ...last, agentId };
+		}
 		else add("pulse", place, road, tone);
 	};
 	const pulse = (place: PlaceId, tone: Tone = "normal"): void => add("pulse", place, [placeCentre(scene, place)], tone);
@@ -103,7 +109,7 @@ export function movesOf(anim: Animation, event: LiveMapEvent | undefined, scene:
 			if (event.kind !== "tool") break;
 			const place = STATION_PLACE[stationOf(event.station)];
 			if (anim.cue === "tool-start") out(place);
-			else back(place, event.success === false ? "error" : "normal");
+			else back(place, event.success === false ? "error" : "normal", event.agentId);
 			return moves;
 		}
 		case "subagent-start":

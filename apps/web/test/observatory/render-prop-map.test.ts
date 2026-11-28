@@ -41,6 +41,12 @@ describe("moves", () => {
 		expect(out).toEqual([expect.objectContaining({ kind: "packet-out", place: "files", tone: "normal", path: scene.places.files.road })]);
 		const back = moves([prompt(1, 0), tool("r1", 10, { station: "FILES" }), tool("r1", 20, { station: "FILES", success: false })]).filter((m) => m.eventId === "tool:r1");
 		expect(back.at(-1)).toMatchObject({ kind: "packet-back", tone: "error", path: [...scene.places.files.road].reverse() });
+		expect(back.at(-1)?.agentId).toBeUndefined();
+	});
+
+	it("a subagent's result goes back to that subagent", () => {
+		const back = moves([prompt(1, 0), subagent("ag", 5), tool("r1", 10, { agentId: "ag" }), tool("r1", 20, { agentId: "ag", success: true })]).filter((m) => m.eventId === "tool:r1");
+		expect(back.at(-1)).toMatchObject({ kind: "packet-back", agentId: "ag" });
 	});
 
 	it("every move names its source event", () => {

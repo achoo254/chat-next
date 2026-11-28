@@ -4,6 +4,7 @@
 // model to a subagent and the result back). With reduced motion it is a still,
 // glowing line: no flicker and no pulses.
 import { rgba } from "./ink.ts";
+import { pathPoint, pathSlice } from "./road-geometry.ts";
 import type { Point } from "./scene-table.ts";
 
 export interface BeamStyle {
@@ -14,8 +15,8 @@ export interface BeamStyle {
 	readonly motion: boolean;
 	/** The core's width in scene pixels; the halo and pulses scale with it. */
 	readonly width: number;
-	/** Pulses running from the route's start to its end (`out`), the other way (`in`), or both. */
-	readonly flow: "out" | "in" | "both";
+	/** Pulses running from the route's start to its end (`out`), the other way (`in`), both, or none. */
+	readonly flow: "out" | "in" | "both" | "none";
 	/** Keeps two beams on the same route from flickering in step. */
 	readonly seed: number;
 	/** How long a pulse takes over the whole route (ms). */
@@ -160,12 +161,69 @@ export function paintEnergyBeam(c: CanvasRenderingContext2D, path: readonly Poin
 	strokeRoute(c, pts);
 	// The pulses: which way the work flows.
 	const period = style.pulseMs ?? 1_100;
-	const ways: boolean[] = style.flow === "both" ? [false, true] : [style.flow === "in"];
+	const ways: boolean[] = style.flow === "none" ? [] : style.flow === "both" ? [false, true] : [style.flow === "in"];
 	for (const back of ways) {
 		for (let k = 0; k < PULSES; k++) {
 			const phase = (((t + seed * 137) / period + k / PULSES + (back ? 0.5 / PULSES : 0)) % 1 + 1) % 1;
 			paintPulse(c, pts, back ? 1 - phase : phase, back, style);
 		}
+	}
+	c.restore();
+}
+
+export interface BoltStyle {
+	readonly colour: string;
+	/** The animation clock (ms). */
+	readonly t: number;
+	readonly motion: boolean;
+	readonly width: number;
+	readonly seed: number;
+	/** How far the bolt has travelled along its route (0 to 1, eased). */
+	readonly progress: number;
+}
+
+/** The share of the route the bolt's crackling body covers behind its head. */
+const BOLT_LENGTH = 0.3;
+
+/**
+ * A call's result coming back: a short crackling bolt runs along `path` (from
+ * the module to whoever made the call), its head bright, and flashes where it
+ * lands. With reduced motion only the head is drawn where it is.
+ */
+export function paintEnergyBolt(c: CanvasRenderingContext2D, path: readonly Point[], style: BoltStyle): void {
+	if (path.length < 2) return;
+	const { colour, width, progress: p } = style;
+	// The bolt fades in as it leaves the module and out as it lands, so it never pops.
+	const life = Math.min(1, p / 0.12, (1 - p) / 0.12 + 0.35);
+	if (style.motion) {
+		const body = pathSlice(path, p - BOLT_LENGTH, p);
+		c.save();
+		c.globalAlpha *= Math.max(0, life);
+		paintEnergyBeam(c, body, { colour, t: style.t, motion: true, width, flow: "none", seed: style.seed });
+		c.restore();
+	}
+	const [hx, hy] = pathPoint(path, p);
+	c.save();
+	const glow = c.createRadialGradient(hx, hy, 0, hx, hy, width * 8);
+	glow.addColorStop(0, rgba(colour, 0.8));
+	glow.addColorStop(1, rgba(colour, 0));
+	c.fillStyle = glow;
+	c.beginPath();
+	c.arc(hx, hy, width * 8, 0, Math.PI * 2);
+	c.fill();
+	c.beginPath();
+	c.arc(hx, hy, width * 1.6, 0, Math.PI * 2);
+	c.fillStyle = "#ffffff";
+	c.fill();
+	// Landing: a ring opens where the result is taken in.
+	if (style.motion && p > 0.82) {
+		const k = (p - 0.82) / 0.18;
+		const [ex, ey] = path[path.length - 1] ?? [hx, hy];
+		c.beginPath();
+		c.arc(ex, ey, width * (3 + 9 * k), 0, Math.PI * 2);
+		c.strokeStyle = rgba(colour, 0.9 * (1 - k));
+		c.lineWidth = Math.max(1, width * 0.8);
+		c.stroke();
 	}
 	c.restore();
 }

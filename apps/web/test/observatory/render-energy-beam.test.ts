@@ -2,7 +2,7 @@
 // runs at: it stays on its route, crackles only with motion on, and its pulses
 // run the way the work flows. The canvas is a recorder of strokes and fills.
 import { describe, expect, it } from "vitest";
-import { paintEnergyBeam, type BeamStyle } from "../../src/machines/observatory/render/energy-beam.ts";
+import { paintEnergyBeam, paintEnergyBolt, type BeamStyle } from "../../src/machines/observatory/render/energy-beam.ts";
 import type { Point } from "../../src/machines/observatory/render/scene-table.ts";
 
 interface Mark {
@@ -68,5 +68,31 @@ describe("energy beam", () => {
 		for (const d of later("out")) expect(d).toBeGreaterThanOrEqual(0);
 		for (const d of later("in")) expect(d).toBeLessThanOrEqual(0);
 		expect(at(0, "both").length).toBe(2 * at(0, "out").length);
+		expect(at(0, "none")).toEqual([]);
+	});
+});
+
+describe("energy bolt (a result coming back)", () => {
+	const bolt = (progress: number, motion = true): Mark[] => {
+		const marks: Mark[] = [];
+		paintEnergyBolt(recorder(marks), ROUTE, { colour: "#70b8ff", t: 300, motion, width: 2, seed: 3, progress });
+		return marks;
+	};
+	/** The bright head: the last single-point fill before any landing ring. */
+	const headX = (marks: readonly Mark[]): number => marks.filter((m) => m.kind === "fill" && m.points.length === 1).at(-1)?.points[0]?.[0] ?? Number.NaN;
+
+	it("its head travels along the route as it progresses", () => {
+		expect(headX(bolt(0.2))).toBeCloseTo(40);
+		expect(headX(bolt(0.7))).toBeCloseTo(140);
+	});
+
+	it("its crackling body stays behind the head, never past it", () => {
+		for (const m of bolt(0.5).filter((m) => m.kind === "stroke")) for (const [x] of m.points) expect(x).toBeLessThanOrEqual(100 + 1e-6);
+	});
+
+	it("opens a ring where it lands, and with reduced motion draws only its head", () => {
+		const landing = bolt(0.95).filter((m) => m.kind === "stroke" && m.points.length === 1);
+		expect(landing.map((m) => m.points[0])).toContainEqual([200, 0]);
+		expect(bolt(0.95, false).filter((m) => m.kind === "stroke")).toEqual([]);
 	});
 });

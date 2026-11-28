@@ -20,7 +20,7 @@ import type { LiveMapState } from "../live-map-state.ts";
 import type { ObservatoryCopy } from "../observatory-copy.ts";
 import type { StepStatus } from "../pipeline-model.ts";
 import type { MoveFrame } from "./animation-director.ts";
-import { paintEnergyBeam } from "./energy-beam.ts";
+import { paintEnergyBeam, paintEnergyBolt } from "./energy-beam.ts";
 import { clamp01, INK, rgba } from "./ink.ts";
 import { pathPoint, type SceneLook, type Tone } from "./prop-map.ts";
 import { roadWidth } from "./road-geometry.ts";
@@ -548,7 +548,14 @@ export class InteriorPainter {
 			const move = m.active.move;
 			const col = toneColour(move.tone, PLACE_COLOR[move.place]);
 			const e = m.t < 0.5 ? 2 * m.t * m.t : 1 - (-2 * m.t + 2) ** 2 / 2;
-			if (move.path.length >= 2 && (move.kind === "packet-out" || move.kind === "packet-back")) {
+			// A result coming back: a bolt runs from the module into the model, or into the subagent that made the call while it still circles.
+			if (move.path.length >= 2 && move.kind === "packet-back") {
+				const drone = move.agentId === undefined ? undefined : this.i.look.drones.find((d) => d.agentId === move.agentId);
+				const to: Point = drone === undefined ? this.scene.core.centre : this.subPos(drone.slot);
+				paintEnergyBolt(c, [...move.path, to], { colour: col, t: this.i.t, motion: this.i.motion, width: 2, seed: m.active.start % 97, progress: e });
+				continue;
+			}
+			if (move.path.length >= 2 && move.kind === "packet-out") {
 				for (let k = 0; k < 6; k++) {
 					const [x, y] = pathPoint(move.path, Math.max(0, e - k * 0.025));
 					c.beginPath();
