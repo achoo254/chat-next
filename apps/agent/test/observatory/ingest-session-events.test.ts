@@ -120,6 +120,24 @@ describe("session events", () => {
     expect(r.store.sessionTimeline("s1").sessionEvents.map((e) => e.at)).toEqual([10, 20, 30, 40]);
   });
 
+  it("of a subagent failing on an API error end that subagent, not the main turn", async () => {
+    const r = await rig();
+    await r.feed([
+      hook("SubagentStart", 100, { prompt_id: "p1", agent_id: "ag1", agent_type: "fullstack-developer" }),
+      hook("SubagentStart", 110, { prompt_id: "p1", agent_id: "ag2", agent_type: "fullstack-developer" }),
+      // Claude Code sends no SubagentStop for a subagent that dies on a rate limit, only this.
+      hook("StopFailure", 200, { prompt_id: "p1", agent_id: "ag1", agent_type: "fullstack-developer", error: "rate_limit" }),
+    ]);
+    expect(r.store.sessionTimeline("s1").sessionEvents.filter((e) => e.kind === "stop_failure")).toEqual([]);
+    r.store.close();
+    const db = await openSqlite(r.path);
+    expect(db.all("SELECT agent_id, agent_type, started_at, ended_at FROM subagents ORDER BY agent_id")).toEqual([
+      { agent_id: "ag1", agent_type: "fullstack-developer", started_at: 100, ended_at: 200 },
+      { agent_id: "ag2", agent_type: "fullstack-developer", started_at: 110, ended_at: null },
+    ]);
+    db.close();
+  });
+
   it("hold no content, nor do bottleneck findings, though the project stores content", async () => {
     const r = await rig();
     await r.feed(eventful());

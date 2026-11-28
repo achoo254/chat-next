@@ -206,7 +206,10 @@ export function normalizeHookRecord(record: FilteredHookRecord, origin: RecordOr
       push(sessionEventOp("stop", { sessionId, at, station: "CORE" }, turnKey()));
       break;
     case "StopFailure":
-      push(sessionEventOp("stop_failure", { sessionId, at, station: "CORE", label: r.text("error") }, turnKey()));
+      // Inside a subagent (an API error, a rate limit) it is that subagent's end: Claude Code sends no SubagentStop
+      // then, and the main turn goes on. Only the main thread's failure ends the turn.
+      if (agentId) push({ kind: "subagent", row: { sessionId, agentId, promptId, agentType: r.text("agent_type"), startedAt: at, endedAt: at } });
+      else push(sessionEventOp("stop_failure", { sessionId, at, station: "CORE", label: r.text("error") }, turnKey()));
       break;
     case "Notification": {
       const type = r.text("notification_type");
