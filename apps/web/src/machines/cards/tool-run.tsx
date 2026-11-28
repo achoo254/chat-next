@@ -5,7 +5,8 @@
 // as a short status under it, the files a subagent edited, and its output
 // behind "Kết quả". A Localman request the AI sent shows as its own card
 // (localman-result.tsx), and the Knowledge Base documents a kb tool answered
-// with as source chips (kb-sources.tsx).
+// with as source chips (kb-sources.tsx). What the AI remembered (kb_remember)
+// shows as a chip under the whole card, outside the fold (kb-memory-chip.tsx).
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 import type { Item } from "@achoo254/chat-proto/remote/remote";
 import { useI18n } from "../../i18n/i18n.tsx";
@@ -14,6 +15,7 @@ import { clockText, toolTimeoutMs, useNow } from "../transcript/run-time.ts";
 import type { ToolRun } from "../transcript/tool-fold.ts";
 import { useMachinesCopy } from "../use-machines-copy.ts";
 import { approvalOutcome, toolIcon } from "./approval.tsx";
+import { KbMemoryChips, runMemories } from "./kb-memory-chip.tsx";
 import { isKbDocumentsTool, kbSources, KbSourceChips } from "./kb-sources.tsx";
 import { isLocalmanSend, LocalmanResultCard, parseLocalmanResult } from "./localman-result.tsx";
 import { PlainStepsContext, toolStep } from "./tool-step.ts";
@@ -42,36 +44,44 @@ export function ToolRunCard({ runs, full, onFetchFull, live }: ToolRunCardProps)
 			plain={plain}
 		/>
 	));
+	// Once per card, outside the fold: seen without opening the steps.
+	const memories = <KbMemoryChips memories={runMemories(runs, full)} t={t} />;
 	if (runs.length === 1 && !plain) {
 		return (
-			<div className="mx-tools single">
-				<ul>{rows}</ul>
-			</div>
+			<>
+				<div className="mx-tools single">
+					<ul>{rows}</ul>
+				</div>
+				{memories}
+			</>
 		);
 	}
 	// One icon per kind of tool: "☰ ☰" for two reads read as a glitch.
 	const icons = [...new Set(runs.map((r) => (r.call === null ? "cpu" : toolIcon(r.call.kind))))].slice(0, 4);
 	return (
-		<details className="mx-tools">
-			<summary>
-				<span className="icons">
-					{icons.map((icon) => (
-						<MachineIcon key={icon} name={icon} small />
-					))}
-				</span>
-				<span>
-					{plain
-						? running?.call
-							? t.transcript.runningStep(toolStep(running.call.name, t.transcript.step))
-							: t.transcript.ranSteps(runs.length)
-						: running?.call
-							? t.transcript.runningTool(running.call.name)
-							: t.transcript.ranTools(runs.length)}
-				</span>
-				{running !== undefined && <span className="spin" aria-hidden="true" />}
-			</summary>
-			<ul>{rows}</ul>
-		</details>
+		<>
+			<details className="mx-tools">
+				<summary>
+					<span className="icons">
+						{icons.map((icon) => (
+							<MachineIcon key={icon} name={icon} small />
+						))}
+					</span>
+					<span>
+						{plain
+							? running?.call
+								? t.transcript.runningStep(toolStep(running.call.name, t.transcript.step))
+								: t.transcript.ranSteps(runs.length)
+							: running?.call
+								? t.transcript.runningTool(running.call.name)
+								: t.transcript.ranTools(runs.length)}
+					</span>
+					{running !== undefined && <span className="spin" aria-hidden="true" />}
+				</summary>
+				<ul>{rows}</ul>
+			</details>
+			{memories}
+		</>
 	);
 }
 

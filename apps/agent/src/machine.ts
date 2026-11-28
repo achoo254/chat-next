@@ -69,6 +69,7 @@ import { InboxStore } from "./chat-inbox/inbox-store.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
+import { type MemoryIndex, parseMemoryIndex } from "./core/chat-memory.ts";
 
 const MAX_CONNECTIONS = 16;
 /** How long a macOS prompt for a protected folder may wait on the machine's screen before tunelo stops asking. */
@@ -361,6 +362,8 @@ export class Machine {
       // Read when an Advisor thread opens or is asked, long after both are built.
       isKnownFolder: (dir) => this.projects.projectOf(dir) !== undefined,
       gitFailure: (failureId) => this.workspaces.failures.get(failureId),
+      // The user's AI memory for a chat's new session, read with the machine's own Knowledge Base sign-in.
+      memoryIndex: (chatId) => this.memoryIndex(chatId),
       // Built after the core; read only when chat takes a thread back from its terminal.
       closeTerminal: async (session) => {
         try {
@@ -380,6 +383,7 @@ export class Machine {
       callChat: (tool, args) => (chatGroup ? this.chatRemote.call(chatGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "Chat's tools are unknown" }] })),
       account: () => access.account(),
       threads: this.core,
+      markFromOthers: (threadId) => this.core.markFromOthers(threadId),
       // The machine's first signed-in AI, as devices pick it for a chat's session (never one AI by name).
       provider: async () => (await this.machineInfo()).providers.find((p) => p.loginState !== LoginState.NEEDS_LOGIN)?.id ?? "",
       log: this.log,
@@ -817,6 +821,23 @@ export class Machine {
     const value = await p.detect(account ? { account } : {});
     this.detected.set(key, { at: Date.now(), value });
     return value;
+  }
+
+  /** The user's AI memory index for a chat session (kb memory_index); null when the Knowledge Base cannot say (no sign-in for it, offline). */
+  private async memoryIndex(chatId: string): Promise<MemoryIndex | null> {
+    const kb = toolGroup("kb");
+    const id = Number(chatId);
+    // The user turned the Knowledge Base tools off on this machine: no memory either.
+    const groups = this.config.get().mcpGroups;
+    if (!kb || (groups !== undefined && !groups.includes("kb")) || !Number.isSafeInteger(id) || id <= 0) return null;
+    const result = await this.chatRemote.call(kb, "memory_index", { chat_id: id });
+    const first = result.content[0];
+    if (result.isError || first?.type !== "text") return null;
+    try {
+      return parseMemoryIndex(JSON.parse(first.text));
+    } catch {
+      return null;
+    }
   }
 
   async machineInfo(): Promise<MachineInfo> {

@@ -14,6 +14,10 @@
 // tin»), replying to the message asked about: the user sends it. Nothing
 // here posts in the chat; the AI posts only through its own tool, which asks
 // the user to approve each message on the machine's side.
+// Before the chat has a session, «Ghi nhớ trong phiên này» (on by default,
+// kept for this panel only) says whether the AI may use the user's memory in
+// the session the next question opens; off, the session opens with
+// ChatLink.memory_off and says so while it shows.
 import { Suspense, lazy, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { Chat } from "@achoo254/chat-core";
 import { Icon } from "../../components/screen-icons.tsx";
@@ -31,6 +35,7 @@ import { AI_PHONE_QUERY, settleAiRequest, useUi, type AiPanelRequest, type AiQuo
 import { hasLocalmanRequest } from "./ai-localman-hints.ts";
 import { draftText } from "./ai-plain-text.ts";
 import { useChatAi, type ChatAi } from "./use-chat-ai.ts";
+import { useMachinesCopy } from "../../machines/use-machines-copy.ts";
 
 const AiPanelSession = lazy(() => import("./ai-panel-session.tsx"));
 
@@ -161,6 +166,8 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 		settleAiRequest(ui, seen, { quote: true });
 	};
 	const [busy, setBusy] = useState(false);
+	// Whether the session the next question opens may use the user's memory; only asked before it exists.
+	const [remember, setRemember] = useState(true);
 	const [statusShown, setStatusShown] = useState(false);
 	// The text waiting for «Thay» and the answer its reply's button waits for (true: it went into the composer).
 	const [confirm, setConfirm] = useState<{ readonly text: string; readonly done: (filled: boolean) => void } | null>(null);
@@ -173,7 +180,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 		if (ai.status !== "ready" || ai.target === null || question.trim() === "") return false;
 		setBusy(true);
 		try {
-			if (threadId === "") return (await ai.start(question)) !== null;
+			if (threadId === "") return (await ai.start(question, !remember)) !== null;
 			await ai.target.link.send(threadId, question);
 			return true;
 		} catch {
@@ -308,7 +315,8 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 			)}
 			{quote !== null && <QuoteCard quote={quote} locale={locale} copy={copy} disabled={!canAsk || busy} onChip={chip} onRemove={dropQuote} />}
 			<div className="ai-body">
-				<Availability ai={ai} copy={copy} />
+				<Availability ai={ai} copy={copy} remember={remember} onRemember={setRemember} />
+				{sessionShown && ai.memoryOff && <MemoryOffNote />}
 				{sessionShown ? (
 					<Suspense fallback={<div className="ai-loading" aria-busy="true" />}>
 						<AiPanelSession key={`${machine}:${threadId}`} machine={machine} threadId={threadId} embed={embed} />
@@ -360,8 +368,28 @@ function MachinePicker({ ai, copy }: { ai: ChatAi; copy: FullCopy }) {
 	);
 }
 
-/** Why the panel cannot ask yet, with the way to AI Agent; nothing once it can. */
-function Availability({ ai, copy }: { ai: ChatAi; copy: FullCopy }) {
+/** The session shown runs with memory off (the machine says so). */
+function MemoryOffNote() {
+	const t = useMachinesCopy();
+	return (
+		<div className="banner info ai-note" role="status">
+			<p>{t.chatAiMemory.off}</p>
+		</div>
+	);
+}
+
+/** Whether the session the next question opens may use the user's memory. */
+function RememberToggle({ remember, onChange }: { remember: boolean; onChange: (remember: boolean) => void }) {
+	const t = useMachinesCopy();
+	return (
+		<label className="muted" data-id="ai-panel-remember">
+			<input type="checkbox" checked={remember} onChange={(event) => onChange(event.target.checked)} /> {t.chatAiMemory.remember}
+		</label>
+	);
+}
+
+/** Why the panel cannot ask yet, with the way to AI Agent; before the first question, the intro and the memory toggle. */
+function Availability({ ai, copy, remember, onRemember }: { ai: ChatAi; copy: FullCopy; remember: boolean; onRemember: (remember: boolean) => void }) {
 	const name = ai.target?.entry.name ?? "";
 	let note: { title: string; body?: string } | null = null;
 	if (ai.status === "loading") note = { title: copy.aiPanel.loading };
@@ -370,7 +398,14 @@ function Availability({ ai, copy }: { ai: ChatAi; copy: FullCopy }) {
 	else if (ai.status === "connecting") note = { title: copy.aiPanel.connecting(name) };
 	else if (ai.outdated) note = { title: copy.aiPanel.outdated };
 	else if (ai.provider === "") note = { title: copy.aiPanel.noAi };
-	else if (ai.thread === null) return <p className="ai-intro">{copy.aiPanel.intro}</p>;
+	else if (ai.thread === null) {
+		return (
+			<div className="ai-intro">
+				<p>{copy.aiPanel.intro}</p>
+				<RememberToggle remember={remember} onChange={onRemember} />
+			</div>
+		);
+	}
 	if (note === null) return null;
 	const link = ai.status === "none" || ai.status === "offline" || ai.outdated || ai.provider === "";
 	return (

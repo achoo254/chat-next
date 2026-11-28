@@ -94,6 +94,7 @@ import type { GitFailure } from "../advisor/git-failure-memory.ts";
 import { imageType } from "../attachments/image-type.ts";
 import { ATTACHMENTS_FOLDER, saveInFolder } from "../attachments/project-files.ts";
 import { type Trash, systemTrash } from "../safety/trash.ts";
+import { MEMORY_INDEX_WAIT_MS, type MemoryIndex, hasChatContext, memoryBlock, withMemory } from "./chat-memory.ts";
 import { ProjectConfigStore } from "./project-config.ts";
 
 /** A refusal devices can say in the user's language: `reason` (+ `subject`) is stable, `message` is English. */
@@ -161,6 +162,10 @@ type ThreadMeta = {
   advisorQueue?: SavedQuestion[];
   /** The conversation of the Chat app this thread is the AI session of (ThreadCreate.chat), as a decimal string; unset for any other thread. */
   chatId?: string;
+  /** The user opened this chat's session with the AI's memory off (ChatLink.memory_off): no index, no remembering. */
+  memoryOff?: boolean;
+  /** The chat inbox brought other people's messages into this session: whatever it remembers needs the user's approval. */
+  fromOthers?: boolean;
   /**
    * The running totals the AI last reported for the session `sessionId`
    * (API time, cost at API prices): a turn's share is what they grew by.
@@ -202,7 +207,7 @@ const FOLDER_COMMANDS_MS = 5 * 60_000;
 export type ConsentGiven = { sensitive: boolean; projectSettings: boolean; trustProject?: boolean };
 
 /** The conversation of the Chat app a thread opens for (ChatLink in the protocol); app is "telegram", "zalo", or "" for Chat itself. */
-export type ChatLinkInput = { chatId: bigint; title: string; app: string };
+export type ChatLinkInput = { chatId: bigint; title: string; app: string; memoryOff?: boolean };
 
 /** How much of a call's input an approval card the core puts up itself shows. */
 const APPROVAL_INPUT_CHARS = 4_000;
@@ -485,6 +490,11 @@ export type CoreOptions = {
    * CLI there. Unset: such a message is refused as before.
    */
   closeTerminal?: (session: number) => Promise<void>;
+  /**
+   * The user's AI memory index (kb memory_index, with the machine's sign-in) for a chat's new session; null when it
+   * cannot be read (no Knowledge Base sign-in, offline, too slow). Unset: no memory goes into a session (tests).
+   */
+  memoryIndex?: (chatId: string) => Promise<MemoryIndex | null>;
   /** Where an Advisor thread opened without a folder works; advisorScratchDir when unset (tests). */
   advisorScratch?: () => string;
   /** How long an Advisor turn may run, and how long its AI may take to end it once stopped; ADVISOR_TURN_MS and ADVISOR_STOP_GRACE_MS when unset (tests). */
@@ -1262,7 +1272,7 @@ export class AgentCore {
     }
     const chatId = chat === undefined ? undefined : String(chat.chatId);
     const held = chatId === undefined ? undefined : this.chatThread(chatId);
-    if (held) return this.reopenChat(held, req.text);
+    if (held) return this.reopenChat(held, req.text, chat?.memoryOff === true);
     const dir = chatId !== undefined && req.dir.trim() === "" ? this.chatFolder(chatId) : resolve(req.dir);
     this.opts.assertMacFolder?.(dir);
     if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new AgentError(ErrorCode.INVALID, "folder not found", { reason: ErrorReason.FOLDER_NOT_FOUND, subject: dir });
@@ -1276,8 +1286,10 @@ export class AgentCore {
     }
     await this.admit(provider, dir, req.consent, req.device);
     // Another create for the same chat may have finished while this one was admitted.
+    // Read before the thread exists, so nothing else reaches it before its first message (a context the panel sent).
+    const first = chatId === undefined ? req.text : await this.withChatMemory(chatId, chat?.memoryOff === true, req.text);
     const raced = chatId === undefined ? undefined : this.chatThread(chatId);
-    if (raced) return this.reopenChat(raced, req.text);
+    if (raced) return this.reopenChat(raced, req.text, chat?.memoryOff === true);
     const t = this.addThread({
       title: firstLine(req.text) || (chat === undefined ? "" : chatTitle(chat.title)),
       dir,
@@ -1287,6 +1299,7 @@ export class AgentCore {
     });
     if (mode !== "" || effort !== "" || chatId !== undefined) {
       if (chatId !== undefined) t.meta.chatId = chatId;
+      if (chat?.memoryOff === true) t.meta.memoryOff = true;
       if (mode !== "") t.meta.permissionMode = mode;
       if (effort !== "") {
         t.meta.effort = effort;
@@ -1295,8 +1308,25 @@ export class AgentCore {
       this.saveMeta(t);
     }
     // No first message: the session waits, parked, for the one typed in it.
-    if (req.text.trim()) await this.send(t.meta.id, req.text, "");
+    if (req.text.trim()) await this.send(t.meta.id, first, "");
     return this.summary(t);
+  }
+
+  /** A chat session's first message with the user's memory (or that it is off) in its context; as it was when the index cannot be read in time. */
+  private async withChatMemory(chatId: string, memoryOff: boolean, text: string): Promise<string> {
+    const read = this.opts.memoryIndex;
+    // Only a first question the panel sent carries the chat's context to put memory in (not the chat inbox's turns).
+    if (read === undefined || !hasChatContext(text)) return text;
+    let index: MemoryIndex | null = null;
+    if (!memoryOff) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<null>((done) => {
+        timer = setTimeout(() => done(null), MEMORY_INDEX_WAIT_MS);
+      });
+      index = await Promise.race([read(chatId).catch(() => null), late]);
+      clearTimeout(timer);
+    }
+    return withMemory(text, memoryBlock(chatId, memoryOff, index));
   }
 
   /** The live (not archived, not deleted) thread of a Chat conversation, if there is one. */
@@ -1304,8 +1334,15 @@ export class AgentCore {
     return [...this.threads.values()].find((t) => !t.deleted && !t.meta.archived && t.meta.chatId === chatId);
   }
 
-  /** A chat's thread asked for again: a first message given with the request goes on in it rather than being lost. */
-  private async reopenChat(t: Thread, text: string): Promise<ThreadSummary> {
+  /**
+   * A chat's thread asked for again: a first message given with the request goes on in it rather than being lost. A
+   * device asking for it with memory off turns memory off for the session from now on (never back on).
+   */
+  private async reopenChat(t: Thread, text: string, memoryOff: boolean): Promise<ThreadSummary> {
+    if (memoryOff && t.meta.memoryOff !== true) {
+      t.meta.memoryOff = true;
+      this.saveMeta(t);
+    }
     if (text.trim()) await this.send(t.meta.id, text, "");
     return this.summary(t);
   }
@@ -2368,6 +2405,24 @@ export class AgentCore {
     return this.threads.get(threadId)?.meta.chatId === undefined && this.bypassed(threadId);
   }
 
+  /** The user opened the thread's chat session with the AI's memory off: its kb_remember and kb_memory_index are refused. */
+  memoryOff(threadId: string): boolean {
+    return this.threads.get(threadId)?.meta.memoryOff === true;
+  }
+
+  /** The chat inbox brings other people's messages into the thread: from now on its kb_remember asks the user first. */
+  markFromOthers(threadId: string): void {
+    const t = this.threads.get(threadId);
+    if (!t || t.meta.fromOthers === true) return;
+    t.meta.fromOthers = true;
+    this.saveMeta(t);
+  }
+
+  /** What the thread's AI remembers needs the user's approval: other people's messages came into it (markFromOthers). */
+  memoryNeedsApproval(threadId: string): boolean {
+    return this.threads.get(threadId)?.meta.fromOthers === true;
+  }
+
   /** The working folder of the thread's session (what chat_send_file may send from); undefined for an Advisor thread or one gone. */
   sessionDir(threadId: string): string | undefined {
     const t = this.threads.get(threadId);
@@ -3291,6 +3346,7 @@ export class AgentCore {
       gitRoot: gitRoot(t.meta.dir),
       kind: t.meta.kind === "advisor" ? ThreadKind.ADVISOR : ThreadKind.UNSPECIFIED,
       chatId: chatIdOf(t.meta),
+      memoryOff: t.meta.memoryOff === true,
     });
   }
 

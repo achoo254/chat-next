@@ -208,13 +208,14 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		serverQuery: { toolsets: "client,sharing" },
 	},
 	{
-		// kb-next apps/server/src/mcp: read the Knowledge Base as the user, save a private note
+		// kb-next apps/server/src/mcp: read the Knowledge Base as the user, save and change a private note,
+		// and the user's AI memory (remember writes at once, by design: the panel shows it with an undo link).
 		name: "kb",
 		app: "kb",
-		allowedTools: ["search", "get_document", "list_spaces", "recent", "save_note"],
-		writeTools: ["save_note"],
+		allowedTools: ["search", "get_document", "list_spaces", "recent", "save_note", "update_note", "remember", "memory_index"],
+		writeTools: ["save_note", "update_note"],
 		// The call without confirm_token only previews; the one with it saves.
-		twoStepTools: ["save_note"],
+		twoStepTools: ["save_note", "update_note"],
 	},
 ];
 

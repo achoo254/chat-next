@@ -528,6 +528,10 @@ message ChatLink {
   // the thread's name only.
   string title = 2;
   string app = 3;
+  // The user turned the AI's memory off for this session before its first
+  // question: the machine neither loads the memory index into it nor lets it
+  // remember anything. Machines that predate this field ignore it.
+  bool memory_off = 4;
 }
 
 // What a thread is for.
@@ -1890,6 +1894,10 @@ message ThreadSummary {
   ThreadKind kind = 19;
   // The Chat conversation of the thread (ThreadCreate.chat); 0 for none.
   int64 chat_id = 20;
+  // The chat's session runs with the AI's memory off (ChatLink.memory_off,
+  // from whichever device asked for it first or later). Machines that predate
+  // it leave it false.
+  bool memory_off = 21;
 }
 
 // What a turn the machine runs is doing right now (tunelo 2.5.0+), for a

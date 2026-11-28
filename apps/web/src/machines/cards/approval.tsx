@@ -126,17 +126,35 @@ export function writeWords(t: MachinesCopy, write: ApprovalWrite, knownTitle: st
 			const note = kbNote(t, write);
 			return { summary: note === null ? null : w.kbSave(note.title, note.space, note.isPrivate), reason: w.reason };
 		}
+		case "kb_update_note": {
+			const note = kbNote(t, write);
+			const mode = typeof args.mode === "string" ? args.mode : "";
+			return { summary: note === null ? null : w.kbUpdate(note.title, note.isPrivate, mode), reason: w.reason };
+		}
+		case "kb_remember": {
+			const topic = typeof write.title === "string" ? write.title : "";
+			return { summary: topic === "" ? null : w.kbRemember(topic, text), reason: w.reason };
+		}
 		default:
 			return { summary: null, reason: w.reason };
 	}
 }
 
-/** A note kb_save_note saves, as the card shows it; null from a machine that does not describe it. */
+/**
+ * A note kb_save_note saves or kb_update_note changes, as the card shows it; null from a machine that does not
+ * describe it. An update keeps its Space (`space` ""), and its title is the new one, "" when it keeps its own.
+ */
 export function kbNote(t: MachinesCopy, write: ApprovalWrite): { title: string; space: string; isPrivate: boolean; excerpt: string } | null {
 	const title = typeof write.title === "string" ? write.title : "";
-	if (write.tool !== "kb_save_note" || title === "") return null;
 	const w = t.approval.write;
-	const space = typeof write.space === "string" && write.space !== "" ? write.space : w.kbOwnSpace;
+	let space = "";
+	if (write.tool === "kb_save_note") {
+		if (title === "") return null;
+		space = typeof write.space === "string" && write.space !== "" ? write.space : w.kbOwnSpace;
+	} else if (write.tool !== "kb_update_note" || (title === "" && write.text === "" && write.visibility !== "private")) {
+		// An update card from a machine before these fields says nothing of the note: its own line stays.
+		return null;
+	}
 	const more = write.textLength > [...write.text].length ? w.more(write.textLength) : "";
 	return { title, space, isPrivate: write.visibility === "private", excerpt: write.text === "" ? "" : `${write.text}${more}` };
 }
@@ -204,21 +222,25 @@ function LocalmanDetails({ t, write }: { t: MachinesCopy; write: ApprovalWrite }
 	);
 }
 
-/** The note a kb_save_note card saves: title, Space, who reads it and the start of its text. */
+/** The note a kb_save_note card saves (or a kb_update_note card changes): title, Space, who reads it and the start of its text. */
 function KbNoteDetails({ t, write }: { t: MachinesCopy; write: ApprovalWrite }) {
 	const note = kbNote(t, write);
 	if (note === null) return null;
 	const w = t.approval.write;
 	return (
 		<dl className="mx-kb-note">
-			<div>
-				<dt>{w.kbTitle}</dt>
-				<dd>{note.title}</dd>
-			</div>
-			<div>
-				<dt>{w.kbSpace}</dt>
-				<dd>{note.space}</dd>
-			</div>
+			{note.title !== "" && (
+				<div>
+					<dt>{w.kbTitle}</dt>
+					<dd>{note.title}</dd>
+				</div>
+			)}
+			{note.space !== "" && (
+				<div>
+					<dt>{w.kbSpace}</dt>
+					<dd>{note.space}</dd>
+				</div>
+			)}
 			{note.isPrivate && (
 				<div>
 					<dt>{w.kbVisibility}</dt>
@@ -479,7 +501,7 @@ export function ApprovalCard({ approval, ai, sessionAllow, onDecide, compact = f
 			</h4>
 			{words.summary !== "" && <pre className="mx-pre">{words.summary}</pre>}
 			{approval.write?.tool === "chat_send_file" && Array.isArray(approval.write.files) && <SendFiles files={approval.write.files} t={t} />}
-			{approval.write?.tool === "kb_save_note" && <KbNoteDetails t={t} write={approval.write} />}
+			{(approval.write?.tool === "kb_save_note" || approval.write?.tool === "kb_update_note") && <KbNoteDetails t={t} write={approval.write} />}
 			{(approval.write?.tool === "localman_send_request" || approval.write?.tool === "localman_create_collection_node") && <LocalmanDetails t={t} write={approval.write} />}
 			{sites.length > 0 && (
 				<ul className="mx-secret-sites" aria-label={t.approval.secretSites}>

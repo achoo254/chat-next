@@ -447,9 +447,20 @@ export const enMachines: MachinesCopy = {
 		quickPrefix: (name: string) => `Message ${name}: `,
 		failed: "Could not open this chat's session on the machine. Try again later.",
 	},
+	chatAiMemory: {
+		remember: "Remember in this session",
+		off: "This session does not remember",
+	},
 	transcript: {
 		useText: "Put in the message box",
 		kbSources: "Sources from Knowledge Base",
+		memory: {
+			label: "Remembered by the AI",
+			created: (topic) => `Remembered: ${topic}`,
+			appended: (topic) => `Added to: ${topic}`,
+			view: "View",
+			undo: "Undo",
+		},
 		localman: {
 			label: "Localman request result",
 			headers: (n: number) => `Headers (${n})`,
@@ -479,6 +490,9 @@ export const enMachines: MachinesCopy = {
 			chatList: "Listing chats",
 			chatSend: "Drafting a message for you to approve",
 			chatSendFile: "Sending a file for you to approve",
+			kbRemember: "Remembering",
+			kbMemoryIndex: "Reading memory",
+			kbUpdateNote: "Editing a note",
 			shell: "Running a command",
 			readFile: "Reading a file",
 			editFile: "Editing a file",
@@ -557,6 +571,10 @@ export const enMachines: MachinesCopy = {
 			startPrivate: (userId: string): string => `Open a private chat with user ${userId}`,
 			kbSave: (title: string, space: string, isPrivate: boolean): string => `Save a${isPrivate ? " private" : ""} note «${title}» to ${space}`,
 			kbOwnSpace: "Your private Space",
+			kbUpdate: (title: string, isPrivate: boolean, mode: string): string =>
+				`Edit your${isPrivate ? " private" : ""} note${title === "" ? "" : ` «${title}»`}${mode === "append" ? ": add to the end" : mode === "replace" ? ": rewrite all of it" : ""}`,
+			/** kb_remember in a session holding other people's messages: what the AI wants to keep in the user's memory. */
+			kbRemember: (topic: string, fact: string): string => `Remember under «${topic}»: ${fact}`,
 			savedChat: "My Cloud",
 			kbPrivate: "Private — only you can read it",
 			kbTitle: "Title",

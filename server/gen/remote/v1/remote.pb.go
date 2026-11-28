@@ -7373,8 +7373,12 @@ type ChatLink struct {
 	ChatId int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
 	// The chat's title and app ("telegram", "zalo", "" for Chat itself), for
 	// the thread's name only.
-	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	App           string `protobuf:"bytes,3,opt,name=app,proto3" json:"app,omitempty"`
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	App   string `protobuf:"bytes,3,opt,name=app,proto3" json:"app,omitempty"`
+	// The user turned the AI's memory off for this session before its first
+	// question: the machine neither loads the memory index into it nor lets it
+	// remember anything. Machines that predate this field ignore it.
+	MemoryOff     bool `protobuf:"varint,4,opt,name=memory_off,json=memoryOff,proto3" json:"memory_off,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7428,6 +7432,13 @@ func (x *ChatLink) GetApp() string {
 		return x.App
 	}
 	return ""
+}
+
+func (x *ChatLink) GetMemoryOff() bool {
+	if x != nil {
+		return x.MemoryOff
+	}
+	return false
 }
 
 // What the user confirmed on A before opening the session.
@@ -13231,7 +13242,11 @@ type ThreadSummary struct {
 	// (ThreadList.advisor) get it. Such a thread is archived too.
 	Kind ThreadKind `protobuf:"varint,19,opt,name=kind,proto3,enum=remote.v1.ThreadKind" json:"kind,omitempty"`
 	// The Chat conversation of the thread (ThreadCreate.chat); 0 for none.
-	ChatId        int64 `protobuf:"varint,20,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	ChatId int64 `protobuf:"varint,20,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	// The chat's session runs with the AI's memory off (ChatLink.memory_off,
+	// from whichever device asked for it first or later). Machines that predate
+	// it leave it false.
+	MemoryOff     bool `protobuf:"varint,21,opt,name=memory_off,json=memoryOff,proto3" json:"memory_off,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13404,6 +13419,13 @@ func (x *ThreadSummary) GetChatId() int64 {
 		return x.ChatId
 	}
 	return 0
+}
+
+func (x *ThreadSummary) GetMemoryOff() bool {
+	if x != nil {
+		return x.MemoryOff
+	}
+	return false
 }
 
 // What a turn the machine runs is doing right now (tunelo 2.5.0+), for a
@@ -30035,11 +30057,13 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"\x0fpermission_mode\x18\x06 \x01(\tR\x0epermissionMode\x12)\n" +
 	"\x04kind\x18\a \x01(\x0e2\x15.remote.v1.ThreadKindR\x04kind\x12\x16\n" +
 	"\x06effort\x18\b \x01(\tR\x06effort\x12'\n" +
-	"\x04chat\x18\t \x01(\v2\x13.remote.v1.ChatLinkR\x04chat\"K\n" +
+	"\x04chat\x18\t \x01(\v2\x13.remote.v1.ChatLinkR\x04chat\"j\n" +
 	"\bChatLink\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\x03R\x06chatId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x10\n" +
-	"\x03app\x18\x03 \x01(\tR\x03app\"w\n" +
+	"\x03app\x18\x03 \x01(\tR\x03app\x12\x1d\n" +
+	"\n" +
+	"memory_off\x18\x04 \x01(\bR\tmemoryOff\"w\n" +
 	"\aConsent\x12\x1c\n" +
 	"\tsensitive\x18\x01 \x01(\bR\tsensitive\x12)\n" +
 	"\x10project_settings\x18\x02 \x01(\bR\x0fprojectSettings\x12#\n" +
@@ -30447,7 +30471,7 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"failure_id\x18\x05 \x01(\tR\tfailureId\"0\n" +
 	"\x06Cursor\x12\x14\n" +
 	"\x05epoch\x18\x01 \x01(\x04R\x05epoch\x12\x10\n" +
-	"\x03seq\x18\x02 \x01(\x04R\x03seq\"\x9f\x05\n" +
+	"\x03seq\x18\x02 \x01(\x04R\x03seq\"\xbe\x05\n" +
 	"\rThreadSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x10\n" +
@@ -30470,7 +30494,9 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"\bgit_root\x18\x11 \x01(\tR\agitRoot\x12)\n" +
 	"\x10background_tasks\x18\x12 \x01(\rR\x0fbackgroundTasks\x12)\n" +
 	"\x04kind\x18\x13 \x01(\x0e2\x15.remote.v1.ThreadKindR\x04kind\x12\x17\n" +
-	"\achat_id\x18\x14 \x01(\x03R\x06chatId\"\xd5\x01\n" +
+	"\achat_id\x18\x14 \x01(\x03R\x06chatId\x12\x1d\n" +
+	"\n" +
+	"memory_off\x18\x15 \x01(\bR\tmemoryOff\"\xd5\x01\n" +
 	"\x0eThreadActivity\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12.\n" +
 	"\x05phase\x18\x02 \x01(\x0e2\x18.remote.v1.ActivityPhaseR\x05phase\x12\x12\n" +

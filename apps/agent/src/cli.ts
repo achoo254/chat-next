@@ -81,6 +81,9 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   let askWrite: NonNullable<McpHostOptions["askWrite"]> = async () => false;
   // chat_send_file: the folder of a session's thread, and what it may never send (everything until the machine exists).
   let sessionDir: (threadId: string) => string | undefined = () => undefined;
+  // A chat session the user opened with memory off: its memory tools are refused.
+  let memoryOff: (threadId: string) => boolean = () => false;
+  let memoryNeedsApproval: (threadId: string) => boolean = () => true;
   let isSensitive: (path: string) => boolean = () => true;
   const mcp = new McpHost(dir, {
     log,
@@ -93,6 +96,8 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
     asksEveryWrite: (threadId) => asksEveryWrite(threadId),
     askWrite: (threadId, call, signal) => askWrite(threadId, call, signal),
     sessionDir: (threadId) => sessionDir(threadId),
+    memoryOff: (threadId) => memoryOff(threadId),
+    memoryNeedsApproval: (threadId) => memoryNeedsApproval(threadId),
     isSensitive: (path) => isSensitive(path),
   });
   // tunelo's MCP for the sessions this service opens, served here: no `tunelo mcp` process per session.
@@ -120,6 +125,8 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   asksEveryWrite = (threadId) => machine.core.asksEveryWrite(threadId);
   askWrite = (threadId, call, signal) => machine.core.askWrite(threadId, call, signal);
   sessionDir = (threadId) => machine.core.sessionDir(threadId);
+  memoryOff = (threadId) => machine.core.memoryOff(threadId);
+  memoryNeedsApproval = (threadId) => machine.core.memoryNeedsApproval(threadId);
   isSensitive = (path) => machine.isSensitive(path);
   const portIndex = args.indexOf("--port");
   const portArg = portIndex >= 0 ? args[portIndex + 1] : undefined;

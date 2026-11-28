@@ -457,11 +457,24 @@ export const viMachines = {
 		quickPrefix: (name: string) => `Nhắn cho ${name}: `,
 		failed: "Không mở được phiên của chat này trên máy. Thử lại sau.",
 	},
+	/** The Chat app's AI panel, before the chat's session exists: whether the AI may remember from it. */
+	chatAiMemory: {
+		remember: "Ghi nhớ trong phiên này",
+		off: "Phiên này không ghi nhớ",
+	},
 	transcript: {
 		/** Under each AI reply in the Chat app's AI panel: the text goes into the chat's composer, for the user to send. */
 		useText: "Đưa vào ô soạn tin",
 		/** The Knowledge Base documents a kb tool answered with. */
 		kbSources: "Nguồn từ Knowledge Base",
+		/** What the AI remembered (kb_remember), under its tool calls: the memory note and the page that takes it back. */
+		memory: {
+			label: "AI đã ghi nhớ",
+			created: (topic: string) => `Đã ghi nhớ: ${topic}`,
+			appended: (topic: string) => `Đã ghi thêm vào: ${topic}`,
+			view: "Xem",
+			undo: "Hoàn tác",
+		},
 		/** A Localman request the AI sent (localman_send_request), as a card. */
 		localman: {
 			label: "Kết quả request Localman",
@@ -499,6 +512,9 @@ export const viMachines = {
 			chatList: "Xem danh sách chat",
 			chatSend: "Soạn tin chờ bạn duyệt",
 			chatSendFile: "Gửi tệp chờ bạn duyệt",
+			kbRemember: "Ghi nhớ",
+			kbMemoryIndex: "Đọc trí nhớ",
+			kbUpdateNote: "Sửa ghi chú",
 			shell: "Chạy lệnh",
 			readFile: "Đọc tệp",
 			editFile: "Sửa tệp",
@@ -583,6 +599,11 @@ export const viMachines = {
 			/** kb_save_note: a note saved to the Knowledge Base. */
 			kbSave: (title: string, space: string, isPrivate: boolean): string => `Lưu ghi chú${isPrivate ? " riêng tư" : ""} «${title}» vào ${space}`,
 			kbOwnSpace: "Space riêng của bạn",
+			/** kb_update_note: a note of the user's changed, at its end (append) or as a whole (replace); mode "" when the call does not say. */
+			kbUpdate: (title: string, isPrivate: boolean, mode: string): string =>
+				`Sửa ghi chú${isPrivate ? " riêng tư" : ""}${title === "" ? "" : ` «${title}»`}${mode === "append" ? ": thêm vào cuối" : mode === "replace" ? ": viết lại toàn bộ" : ""}`,
+			/** kb_remember in a session holding other people's messages: what the AI wants to keep in the user's memory. */
+			kbRemember: (topic: string, fact: string): string => `Ghi nhớ vào chủ đề «${topic}»: ${fact}`,
 			/** The user's own chat with themselves, named as the chat list names it. */
 			savedChat: "Cloud của tôi",
 			kbPrivate: "Riêng tư — chỉ bạn đọc được",

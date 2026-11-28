@@ -167,7 +167,7 @@ describe("the chat's session on the machine", () => {
 					return [{ case: "threadListResult", value: { threads, openSessions: 0, maxSessions: 3 } }];
 				case "threadCreate": {
 					created.push(b.value);
-					const thread = { id: `chat-${created.length}`, title: b.value.chat?.title ?? "", dir: "/Users/me/.tunelo/chats/1", provider: b.value.provider, state: ThreadState.IDLE, chatId: knowsChats ? (b.value.chat?.chatId ?? 0n) : 0n } as ThreadSummary;
+					const thread = { id: `chat-${created.length}`, title: b.value.chat?.title ?? "", dir: "/Users/me/.tunelo/chats/1", provider: b.value.provider, state: ThreadState.IDLE, chatId: knowsChats ? (b.value.chat?.chatId ?? 0n) : 0n, memoryOff: knowsChats && b.value.chat?.memoryOff === true } as ThreadSummary;
 					threads = [...threads, thread];
 					const answer: Body = { case: "threadCreated", value: { thread } };
 					if (!holdCreate) return [answer];
@@ -225,6 +225,8 @@ describe("the chat's session on the machine", () => {
 		expect(request?.chat?.chatId).toBe(BigInt(chatId));
 		expect(request?.chat?.title).toBe("Lan");
 		expect(request?.dir).toBe("");
+		// «Ghi nhớ trong phiên này» is on unless the user turned it off.
+		expect(request?.chat?.memoryOff).toBe(false);
 		// The machine's own AI, never a fixed one.
 		expect(request?.provider).toBe("claude");
 		expect(request?.text).toContain(`chat_id: ${chatId}`);
@@ -428,6 +430,26 @@ describe("the chat's session on the machine", () => {
 		expect(await within(shown).findByRole("textbox", { name: "Hỏi AI về hội thoại này…" }, LONG)).toBeTruthy();
 	});
 
+	it("opens the session with memory off when the user turns «Ghi nhớ trong phiên này» off, and says so", async () => {
+		const { fixture, chatId } = lanChat();
+		const { machines, created } = await withMachine();
+		renderWith(fixture, machines, `/c/${chatId}`);
+		await userEvent.click(await screen.findByRole("button", { name: "Hỏi AI" }, LONG));
+		const shown = await panel();
+		const ask = await within(shown).findByRole("textbox", { name: "Hỏi AI về hội thoại này…" }, LONG);
+		await waitFor(() => expect((ask as HTMLTextAreaElement).disabled).toBe(false), LONG);
+		const remember = await within(shown).findByRole("checkbox", { name: "Ghi nhớ trong phiên này" }, LONG);
+		expect((remember as HTMLInputElement).checked).toBe(true);
+		await userEvent.click(remember);
+		await userEvent.type(ask, "chào{Enter}");
+		await waitFor(() => expect(created).toHaveLength(1), LONG);
+		expect(created[0]?.chat?.memoryOff).toBe(true);
+		await within(shown).findByRole("textbox", { name: "Tin nhắn" }, { timeout: 15_000 });
+		expect(within(shown).getByText("Phiên này không ghi nhớ")).toBeTruthy();
+		// Once the session exists, the choice is no longer offered.
+		expect(within(shown).queryByRole("checkbox", { name: "Ghi nhớ trong phiên này" })).toBeNull();
+	});
+
 	it("offers Localman's quick actions on a message with a request, and asks the session to run it", async () => {
 		const { fixture, chatId, lan } = lanChat();
 		fixture.send(lan, chatId, 'Gọi thử body này: {"user": "lan", "age": 3}');
@@ -516,6 +538,9 @@ describe("helpers", () => {
 		expect(toolStep("mcp__tunelo__chat_search_messages", step)).toBe("Tìm tin trong chat");
 		expect(toolStep("mcp__tunelo__chat_get_messages", step)).toBe("Đọc tin nhắn");
 		expect(toolStep("Bash", step)).toBe("Chạy lệnh");
+		expect(toolStep("mcp__tunelo__kb_remember", step)).toBe("Ghi nhớ");
+		expect(toolStep("mcp__tunelo__kb_memory_index", step)).toBe("Đọc trí nhớ");
+		expect(toolStep("mcp__tunelo__kb_update_note", step)).toBe("Sửa ghi chú");
 		expect(toolStep("mcp__other__send_message", step)).toBe("Dùng công cụ send message");
 		expect(toolStep("custom_tool", step)).toBe("Dùng công cụ custom tool");
 	});

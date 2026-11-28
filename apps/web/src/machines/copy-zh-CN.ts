@@ -444,9 +444,20 @@ export const zhCNMachines: MachinesCopy = {
 		quickPrefix: (name: string) => `发给 ${name}：`,
 		failed: "无法在电脑上打开此聊天的会话，请稍后重试。",
 	},
+	chatAiMemory: {
+		remember: "在此会话中记住",
+		off: "此会话不记住内容",
+	},
 	transcript: {
 		useText: "放入消息输入框",
 		kbSources: "来自 Knowledge Base 的来源",
+		memory: {
+			label: "AI 已记住",
+			created: (topic) => `已记住：${topic}`,
+			appended: (topic) => `已补充到：${topic}`,
+			view: "查看",
+			undo: "撤销",
+		},
 		localman: {
 			label: "Localman 请求结果",
 			headers: (n: number) => `请求头（${n}）`,
@@ -476,6 +487,9 @@ export const zhCNMachines: MachinesCopy = {
 			chatList: "查看聊天列表",
 			chatSend: "起草待你批准的消息",
 			chatSendFile: "发送待你批准的文件",
+			kbRemember: "记住",
+			kbMemoryIndex: "读取记忆",
+			kbUpdateNote: "编辑笔记",
 			shell: "运行命令",
 			readFile: "读取文件",
 			editFile: "编辑文件",
@@ -553,6 +567,10 @@ export const zhCNMachines: MachinesCopy = {
 			startPrivate: (userId: string): string => `与用户 ${userId} 开始私聊`,
 			kbSave: (title: string, space: string, isPrivate: boolean): string => `将${isPrivate ? "私人" : ""}笔记「${title}」保存到${space}`,
 			kbOwnSpace: "你的私人空间",
+			kbUpdate: (title: string, isPrivate: boolean, mode: string): string =>
+				`编辑${isPrivate ? "私人" : ""}笔记${title === "" ? "" : `「${title}」`}${mode === "append" ? "：追加到末尾" : mode === "replace" ? "：全部重写" : ""}`,
+			/** kb_remember in a session holding other people's messages: what the AI wants to keep in the user's memory. */
+			kbRemember: (topic: string, fact: string): string => `记入主题「${topic}」：${fact}`,
 			savedChat: "我的云端",
 			kbPrivate: "私有 —— 仅你可读",
 			kbTitle: "标题",

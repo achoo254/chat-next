@@ -77,6 +77,10 @@ const NO_SESSION =
 	"This MCP session ended (tunelo restarted); reconnect the MCP client.";
 const TICKET_ENDED =
 	"This claude session's access to tunelo ended; start a new session.";
+/** The kb tools of the user's AI memory: refused in a session the user opened with memory off. */
+const MEMORY_TOOLS = ["remember", "memory_index"];
+const MEMORY_NOT_APPROVED = "Other people's messages came into this session, so remembering needs the user's approval, and they did not approve it: nothing was remembered.";
+const MEMORY_OFF = "The user turned the AI's memory off for this session: nothing is remembered here and no memory index is loaded.";
 const ADVISOR_ONLY = "Advisor's session only has advisor_weigh, advisor_git and advisor_grep.";
 const WEIGH_ONLY = "In a terminal, tunelo's MCP only has advisor_weigh.";
 const NOT_APPROVED =
@@ -122,6 +126,10 @@ export interface McpHostOptions {
 	writeAskMs?: number;
 	/** The working folder of a session's thread (by the label of its ticket): chat_send_file sends files of it only. */
 	sessionDir?: (owner: string) => string | undefined;
+	/** A session (by the label of its ticket) the user opened with the AI's memory off: no kb_remember, no kb_memory_index. */
+	memoryOff?: (owner: string) => boolean;
+	/** A session (by the label of its ticket) holding other people's messages (the chat inbox): its kb_remember is asked about on the device. */
+	memoryNeedsApproval?: (owner: string) => boolean;
 	/** Paths a session may never send from (tunelo's own folders, the user's secrets). */
 	isSensitive?: (path: string) => boolean;
 	log?: (line: string) => void;
@@ -298,6 +306,19 @@ export class McpHost {
 		if (!group.allowedTools.includes(tool)) {
 			return failure(new Error(`${tool} is not a tool tunelo offers`));
 		}
+		if (group.name === "kb" && MEMORY_TOOLS.includes(tool) && entry.ticket && this.options.memoryOff?.(who) === true) {
+			this.log(`mcp ${who}: kb ${tool} refused (memory off for this session)`);
+			return failure(new Error(MEMORY_OFF));
+		}
+		// Other people's messages came into this session: a message could talk its AI into remembering something, so the user decides.
+		if (group.name === "kb" && tool === "remember" && entry.ticket && this.options.memoryNeedsApproval?.(who) === true) {
+			const ticket = entry.ticket;
+			const approved = this.approvals.consume(ticket, group.name, tool, args) || (await this.askOnDevice(ticket, who, group, tool, args));
+			if (!approved) {
+				this.log(`mcp ${who}: kb remember refused (not approved)`);
+				return failure(new Error(MEMORY_NOT_APPROVED));
+			}
+		}
 		const refusal = await this.writeRefusal(entry.ticket, who, group, tool, args);
 		if (refusal) {
 			this.log(redactMessage(`mcp ${who}: ${group.name} ${tool} refused (not approved)`));
@@ -441,7 +462,9 @@ export class McpHost {
 	 */
 	async describeWrite(exposed: string, input: Record<string, unknown>, ticket?: string): Promise<WriteCard | undefined> {
 		const found = sessionTool(exposed);
-		if (!found || !found.group.writeTools.includes(found.tool)) return undefined;
+		// kb_remember is no write tool, yet a session holding other people's messages asks about it (memoryNeedsApproval).
+		const remember = found?.group.name === "kb" && found.tool === "remember";
+		if (!found || (!found.group.writeTools.includes(found.tool) && !remember)) return undefined;
 		const text = (v: unknown) => (typeof v === "string" ? v : "");
 		if (found.group.name === "chat" && (found.tool === "send_message" || found.tool === "send_file")) {
 			const chatId = typeof input.chat_id === "number" ? input.chat_id : Number(input.chat_id);
@@ -468,6 +491,29 @@ export class McpHost {
 			if (ticket !== undefined) this.shownFiles.set(approvalKey(ticket, "chat", "send_file", input), stamps);
 			const listed = files.map((f) => (f.problem ? `${f.name} (cannot be sent: ${f.problem})` : `${f.name} (${f.size} bytes)`)).join(", ");
 			return { summary: redact(`Send ${files.length === 1 ? "1 file" : `${files.length} files`} to ${to}: ${listed}${preview ? ` — ${preview}` : ""}`), write: { ...write, files } };
+		}
+		if (found.group.name === "kb" && found.tool === "update_note") {
+			const title = redact(text(input.title));
+			const body = text(input.markdown);
+			const cut = redact(body.slice(0, PREVIEW_CHARS));
+			const preview = body.length > PREVIEW_CHARS ? `${cut}… (${body.length} characters)` : cut;
+			const replace = text(input.mode) === "replace";
+			// The note's current title, so the card names which note changes (the call may only carry its id).
+			const current = title === "" ? await this.noteTitle(found.group, text(input.id)) : undefined;
+			const named = title || redact(current ?? "");
+			// kb changes only the user's own private notes (update-note-tool.ts in kb-next).
+			return {
+				summary: redact(`${replace ? "Rewrite" : "Add to"} your private note ${named ? `«${named}»` : text(input.id)}: ${preview}`),
+				write: { tool: exposed, title: named, space: "", visibility: "private", text: cut, textLength: body.length },
+			};
+		}
+		if (found.group.name === "kb" && found.tool === "remember") {
+			const topic = redact(text(input.topic));
+			const fact = redact(text(input.fact).slice(0, PREVIEW_CHARS));
+			return {
+				summary: redact(`Remember under «${topic}» in your private memory: ${fact}`),
+				write: { tool: exposed, title: topic, space: "", visibility: "private", text: fact, textLength: text(input.fact).length },
+			};
 		}
 		if (found.group.name === "kb" && found.tool === "save_note") {
 			const title = redact(text(input.title));
@@ -523,6 +569,13 @@ export class McpHost {
 		if (!name) return undefined;
 		const count = answer?.chat?.member_count;
 		return { title: name, members: answer?.chat?.title && typeof count === "number" ? count : 0 };
+	}
+
+	/** A Knowledge Base note's title; undefined when it does not say in time. */
+	private async noteTitle(group: ToolGroup, id: string): Promise<string | undefined> {
+		if (id === "") return undefined;
+		const answer = (await this.readForCard(group, "get_document", { id })) as { title?: unknown } | undefined;
+		return typeof answer?.title === "string" && answer.title !== "" ? answer.title : undefined;
 	}
 
 	/** The name of a Localman collection; undefined when Localman does not say in time. */

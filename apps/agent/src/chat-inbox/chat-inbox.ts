@@ -84,6 +84,8 @@ export interface ChatInboxOptions {
 	/** Who is signed in to Chat on the machine; "" for nobody. */
 	account: () => string;
 	threads: InboxThreads;
+	/** The thread now holds other people's messages: what its AI remembers is asked about first (AgentCore.markFromOthers). */
+	markFromOthers?: (threadId: string) => void;
 	/** The AI a chat's new session opens with: the machine's first signed-in one; "" for none. */
 	provider: () => Promise<string>;
 	log?: (line: string) => void;
@@ -402,11 +404,13 @@ export class ChatInbox {
 		live.due = false;
 		const text = inboxTurn(sub, messages);
 		try {
-			if (thread) await this.opts.threads.send(thread.id, text, "");
-			else {
+			if (thread) {
+				this.opts.markFromOthers?.(thread.id);
+				await this.opts.threads.send(thread.id, text, "");
+			} else {
 				const provider = await this.opts.provider();
 				if (provider === "") throw new Error("no AI is signed in on this machine");
-				await this.opts.threads.create({
+				const created = await this.opts.threads.create({
 					provider,
 					model: "",
 					dir: "",
@@ -415,6 +419,7 @@ export class ChatInbox {
 					device: DEVICE,
 					chat: { chatId: BigInt(sub.chatId), title: sub.title, app: sub.app },
 				});
+				this.opts.markFromOthers?.(created.id);
 			}
 			const at = this.now();
 			live.delivered.push(at);

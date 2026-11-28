@@ -122,7 +122,7 @@ describe("the Knowledge Base tools", () => {
 		const s = await setup(false);
 		const offered = await s.host.remoteTools(s.ticket);
 		const kbTools = offered.tools.filter((t) => t.group === "kb");
-		expect(kbTools.map((t) => t.exposed).sort()).toEqual(["kb_get_document", "kb_list_spaces", "kb_recent", "kb_save_note", "kb_search"]);
+		expect(kbTools.map((t) => t.exposed).sort()).toEqual(["kb_get_document", "kb_list_spaces", "kb_memory_index", "kb_recent", "kb_remember", "kb_save_note", "kb_search", "kb_update_note"]);
 		expect(kbTools.every((t) => t.description.includes("tunelo login"))).toBe(true);
 		const answer = await s.host.call(s.id, "kb", "search", { query: "deploy" });
 		expect(answer.isError).toBe(true);

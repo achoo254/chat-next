@@ -20,6 +20,13 @@ const CHAT_TOOLS: Readonly<Record<string, StepKey>> = {
 	send_file: "chatSendFile",
 };
 
+/** The Knowledge Base's memory tools, by their name without the server's prefix. */
+const KB_TOOLS: Readonly<Record<string, StepKey>> = {
+	kb_remember: "kbRemember",
+	kb_memory_index: "kbMemoryIndex",
+	kb_update_note: "kbUpdateNote",
+};
+
 /** The AIs' own tools (Claude Code's names; others fall to "other"). */
 const OWN_TOOLS: Readonly<Record<string, StepKey>> = {
 	bash: "shell",
@@ -42,6 +49,8 @@ export function toolStep(name: string, copy: StepCopy): string {
 	const bare = name.startsWith("mcp__") ? name.split("__").slice(2).join("__") || name : name;
 	const chat = bare.startsWith("chat_") ? CHAT_TOOLS[bare.slice("chat_".length)] : undefined;
 	if (chat !== undefined) return copy[chat];
+	const kb = KB_TOOLS[bare];
+	if (kb !== undefined) return copy[kb];
 	const own = OWN_TOOLS[bare.toLowerCase()];
 	if (own !== undefined) return copy[own];
 	return copy.other(bare.replace(/_/g, " "));

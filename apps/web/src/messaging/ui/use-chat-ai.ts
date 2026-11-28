@@ -8,6 +8,9 @@
 // chat and open the session in its own working folder: nothing is created
 // there, the panel asks for an update. Should such a machine still answer with
 // a session that names no chat, the panel does not use it either.
+// The panel may open the session with memory off (ChatLink.memory_off): the
+// machine then loads no memory into it and refuses what its AI would remember;
+// the machine says so in ThreadSummary.memory_off, on every device.
 import { useState } from "react";
 import type { ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import type { Chat } from "@achoo254/chat-core";
@@ -99,8 +102,10 @@ export interface ChatAi {
 	readonly outdated: boolean;
 	/** The AI a new session opens with on that machine; "" when the machine has none signed in. */
 	readonly provider: string;
-	/** Opens the chat's session with the first question (context first); resolves to the session. */
-	readonly start: (question: string) => Promise<ThreadSummary | null>;
+	/** Opens the chat's session with the first question (context first), memory off when asked; resolves to the session. */
+	readonly start: (question: string, memoryOff?: boolean) => Promise<ThreadSummary | null>;
+	/** The session shown runs with memory off (the machine's ThreadSummary.memory_off). */
+	readonly memoryOff: boolean;
 	/**
 	 * Puts the chat's session away (archived on the machine): the panel shows no session until the next question
 	 * opens one. Resolves false when the machine refused.
@@ -116,8 +121,18 @@ function statusOf(directoryLoading: boolean, target: MachineView | null): ChatAi
 	return "offline";
 }
 
-/** Opens the chat's session on `link` with `text` as its first message; null when the machine answered with no session. */
-export async function createChatThread(link: MachineLink, state: LinkState, chat: Pick<Chat, "id" | "externalApp">, title: string, text: string): Promise<ThreadSummary | null> {
+/**
+ * Opens the chat's session on `link` with `text` as its first message; null when the machine answered with no session.
+ * `memoryOff`: the machine loads no memory into that session and refuses what its AI would remember.
+ */
+export async function createChatThread(
+	link: MachineLink,
+	state: LinkState,
+	chat: Pick<Chat, "id" | "externalApp">,
+	title: string,
+	text: string,
+	memoryOff = false,
+): Promise<ThreadSummary | null> {
 	const frame = await link.request({
 		case: "threadCreate",
 		value: {
@@ -125,7 +140,7 @@ export async function createChatThread(link: MachineLink, state: LinkState, chat
 			model: "",
 			dir: "",
 			text,
-			chat: { chatId: BigInt(chat.id), title, app: chat.externalApp ?? "" },
+			chat: { chatId: BigInt(chat.id), title, app: chat.externalApp ?? "", memoryOff },
 			consent: { sensitive: false, projectSettings: false, trustProject: false },
 		},
 	});
@@ -159,9 +174,9 @@ export function useChatAi(chat: Pick<Chat, "id" | "externalApp">, title: string,
 		rememberMachine(selfId, ref);
 	};
 
-	const start = async (question: string): Promise<ThreadSummary | null> => {
+	const start = async (question: string, memoryOff = false): Promise<ThreadSummary | null> => {
 		if (target === null || outdated || target.state.info === null) return null;
-		const opened = await createChatThread(target.link, target.state, chat, title, `${chatContext(chat, title)}\n\n${question}`);
+		const opened = await createChatThread(target.link, target.state, chat, title, `${chatContext(chat, title)}\n\n${question}`, memoryOff);
 		if (opened !== null) setCreated({ machine: target.entry.ref, thread: opened });
 		return opened !== null && opened.chatId !== 0n ? opened : null;
 	};
@@ -178,5 +193,7 @@ export function useChatAi(chat: Pick<Chat, "id" | "externalApp">, title: string,
 		return true;
 	};
 
-	return { status: statusOf(loading, target), machines: views, target, pickMachine, thread, outdated, provider, start, newSession };
+	const memoryOff = thread?.memoryOff === true;
+
+	return { status: statusOf(loading, target), machines: views, target, pickMachine, thread, outdated, provider, start, memoryOff, newSession };
 }
