@@ -78,6 +78,40 @@ func TestSystemLinesOfTheOtherAppBecomeChatsOwn(t *testing.T) {
 	e.waitTexts(chatID, []string{"tin 1", "tin 2"})
 }
 
+func TestAPinMadeInChatShowsOneLineWhenTheOtherAppsLineOfItComesBack(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	chatID := e.twoWay()
+	e.eventually(func() bool { return e.backfillDone(chatID) }, func() string { return "backfill not done" })
+	seq := e.seqOf(chatID, "m1")
+	if _, err := e.chat.PinMessage(ctx, e.owner, chatID, seq, false); err != nil {
+		t.Fatal(err)
+	}
+	e.waitOutbox(chatID, seq, "pin_message", "sent")
+	// The other app posts its own line of the owner's pin, seconds later.
+	echo := bridge.Message{Conversation: "g1", ID: "s-echo", From: me, Date: time.Now(), Service: &bridge.ServiceAction{Kind: bridge.ServiceMessagePinned, MessageID: "m1"}}
+	e.fake.Push(bridge.Event{Message: &echo})
+	// The line is linked to Chat's, so it counts as imported.
+	e.eventually(func() bool { return e.hasExternal(chatID, "s-echo") }, func() string { return "echo not linked" })
+	if got := fmt.Sprint(e.systemLines(chatID)); got != "[pinned]" {
+		t.Fatalf("system lines = %s, want one pinned line", got)
+	}
+	// A pin the owner makes in the other app has no line of Chat's: it comes in.
+	other := bridge.Message{Conversation: "g1", ID: "s-other", From: me, Date: time.Now(), Service: &bridge.ServiceAction{Kind: bridge.ServiceMessagePinned, MessageID: "m2"}}
+	e.fake.Push(bridge.Event{Message: &other})
+	e.eventually(func() bool { return fmt.Sprint(e.systemLines(chatID)) == "[pinned pinned]" },
+		func() string { return fmt.Sprintf("system lines = %v, want two pinned lines", e.systemLines(chatID)) })
+}
+
+// hasExternal reports whether the other app's message ext is linked to a message of chatID.
+func (e *env) hasExternal(chatID int64, ext string) bool {
+	var n int
+	if err := e.st.Pool().QueryRow(context.Background(), `SELECT count(*) FROM external_messages WHERE chat_id = $1 AND external_msg_id = $2`, chatID, ext).Scan(&n); err != nil {
+		e.t.Fatal(err)
+	}
+	return n > 0
+}
+
 func TestSystemLinesSwitchedOffDoNotComeIn(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

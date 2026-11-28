@@ -710,6 +710,10 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 	if len(fresh) == 0 {
 		return nil
 	}
+	fresh, err = r.linkOwnServiceEchoes(ctx, it, l, fresh, actions, senders)
+	if err != nil || len(fresh) == 0 {
+		return err
+	}
 	topicIDs, err := r.topicIDs(ctx, it, l, fresh)
 	if err != nil {
 		return err

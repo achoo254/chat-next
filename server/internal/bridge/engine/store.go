@@ -250,6 +250,27 @@ func knownMessages(ctx context.Context, q querier, account int64, chat string, i
 	return out, nil
 }
 
+// linkedSeqs reports which of seqs of chatID are already the copy of a message
+// of the other app.
+func linkedSeqs(ctx context.Context, q querier, chatID int64, seqs []int64) (map[int64]bool, error) {
+	out := map[int64]bool{}
+	if len(seqs) == 0 {
+		return out, nil
+	}
+	rows, err := q.Query(ctx, `SELECT seq FROM external_messages WHERE chat_id = $1 AND seq = ANY($2)`, chatID, seqs)
+	if err != nil {
+		return nil, fmt.Errorf("bridge: linked seqs: %w", err)
+	}
+	list, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, fmt.Errorf("bridge: linked seqs: %w", err)
+	}
+	for _, seq := range list {
+		out[seq] = true
+	}
+	return out, nil
+}
+
 func insertMessage(ctx context.Context, q querier, k messageKey, chatID, seq, version int64, replyTo string) error {
 	_, err := q.Exec(ctx, `
 		INSERT INTO external_messages (account_id, external_chat_id, external_msg_id, chat_id, seq, source_edit_version, external_reply_to)
