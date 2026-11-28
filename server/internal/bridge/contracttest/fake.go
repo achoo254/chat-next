@@ -158,24 +158,7 @@ func (f *Fake) FailBackfill(errs ...error) {
 // Name implements bridge.Adapter.
 func (f *Fake) Name() string { return f.name }
 
-// Capabilities implements bridge.Adapter. They follow the features the fake is
-// set to support, as a real adapter's do.
-func (f *Fake) Capabilities() bridge.Capabilities {
-	sup := f.Features()
-	caps := bridge.Capabilities{bridge.CapHistory: true, bridge.CapLive: true}
-	if sup[feature.Messages].Out {
-		caps[bridge.CapSend], caps[bridge.CapEdits], caps[bridge.CapDeletes] = true, true, true
-	}
-	if sup[feature.Topics].In {
-		caps[bridge.CapTopics] = true
-	}
-	if sup[feature.Pins].In || sup[feature.Pins].Out {
-		caps[bridge.CapPins] = true
-	}
-	return caps
-}
-
-// Features implements bridge.Featured: by default everything the contract has
+// Features implements bridge.Adapter: by default everything the contract has
 // except what acts on people, which no adapter here does.
 func (f *Fake) Features() map[feature.Feature]feature.Support {
 	f.mu.Lock()

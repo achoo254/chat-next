@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"app.local/server/internal/bridge"
+	"app.local/server/internal/bridge/feature"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 )
@@ -177,7 +178,7 @@ func TestOverlongTextIsRefusedBeforeAnythingIsSent(t *testing.T) {
 
 func TestSendsAnAdapterThatSaysSo(t *testing.T) {
 	a := New(Config{})
-	if !a.Capabilities().Has(bridge.CapSend) {
-		t.Fatal("the adapter implements Sender and must declare CapSend")
+	if !a.Features()[feature.Messages].Out {
+		t.Fatal("the adapter implements Sender and must declare messages out")
 	}
 }

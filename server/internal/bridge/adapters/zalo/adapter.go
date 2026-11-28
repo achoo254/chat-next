@@ -104,13 +104,7 @@ func newAdapter(runner Runner, logger *slog.Logger, now func() time.Time) *Adapt
 // Name implements bridge.Adapter.
 func (a *Adapter) Name() string { return Name }
 
-// Capabilities implements bridge.Adapter: live messages with the files they
-// carry, and text, photos and files sent out.
-func (a *Adapter) Capabilities() bridge.Capabilities {
-	return bridge.Capabilities{bridge.CapLive: true, bridge.CapMedia: true, bridge.CapSend: true}
-}
-
-// Features implements bridge.Featured: messages come in (with photos, files and
+// Features implements bridge.Adapter: messages come in (with photos, files and
 // videos) and go out (text, photos and files). A recall in Zalo removes the copy in Chat, and a message the owner deletes in Chat is recalled in Zalo; reactions go both ways.
 // A group's name, description and photo come in (GroupInfos). No edits, topics, pins or members.
 func (a *Adapter) Features() map[feature.Feature]feature.Support {

@@ -13,6 +13,7 @@ import (
 	"app.local/server/internal/bridge"
 	"app.local/server/internal/bridge/contracttest"
 	"app.local/server/internal/bridge/engine"
+	"app.local/server/internal/bridge/feature"
 	"app.local/server/internal/chat"
 	"app.local/server/internal/media"
 )
@@ -290,11 +291,16 @@ func TestAnAlbumGoesOutAsOneSendAndEachItemGetsItsKey(t *testing.T) {
 	}
 }
 
-// readOnlyApp is an app that cannot be written to.
+// readOnlyApp is an app that cannot be written to and reads neither topics nor
+// pins: messages only come in, the rest is what the fake it wraps supports.
 type readOnlyApp struct{ *contracttest.Fake }
 
-func (readOnlyApp) Capabilities() bridge.Capabilities {
-	return bridge.Capabilities{bridge.CapHistory: true, bridge.CapLive: true}
+func (r readOnlyApp) Features() map[feature.Feature]feature.Support {
+	sup := r.Fake.Features()
+	sup[feature.Messages] = feature.Support{In: true}
+	delete(sup, feature.Topics)
+	delete(sup, feature.Pins)
+	return sup
 }
 
 func (e *env) direction(chatID int64) string {

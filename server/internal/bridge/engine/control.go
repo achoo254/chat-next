@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"app.local/server/internal/bridge"
+	"app.local/server/internal/bridge/feature"
 	"app.local/server/internal/chat"
 	"app.local/server/internal/ratelimit"
 	"github.com/jackc/pgx/v5"
@@ -401,7 +402,7 @@ func (e *Engine) canSend(source string) bool {
 		return false
 	}
 	_, ok := adapter.(bridge.Sender)
-	return ok && adapter.Capabilities().Has(bridge.CapSend)
+	return ok && bridge.FeaturesOf(adapter)[feature.Messages].Out
 }
 
 // canTopics reports whether the adapter of source reads topics.
@@ -411,7 +412,7 @@ func (e *Engine) canTopics(source string) bool {
 		return false
 	}
 	_, ok := adapter.(bridge.TopicReader)
-	return ok && adapter.Capabilities().Has(bridge.CapTopics)
+	return ok && bridge.FeaturesOf(adapter)[feature.Topics].In
 }
 
 // SetDirection switches a synced chat of owner's account between receiving

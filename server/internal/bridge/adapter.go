@@ -11,36 +11,9 @@ import (
 	"fmt"
 	"io"
 	"time"
+
+	"app.local/server/internal/bridge/feature"
 )
-
-// Capability is a feature an adapter can offer. The engine asks before using
-// one, so an app without it degrades instead of failing.
-type Capability string
-
-const (
-	CapHistory Capability = "history"
-	CapLive    Capability = "live"
-	CapEdits   Capability = "edits"
-	CapDeletes Capability = "deletes"
-	CapMedia   Capability = "media"
-	// CapSend means the adapter also implements Sender: Chat can send,
-	// edit and delete messages in the other app.
-	CapSend Capability = "send"
-	// CapTopics means the adapter also implements TopicReader and tells the
-	// topic of each message of a conversation that has topics (a forum).
-	CapTopics Capability = "topics"
-	// CapPins means the adapter also implements PinReader: it lists the
-	// pinned messages of a conversation and tells when one is pinned or
-	// unpinned. Pinned topics need no capability of their own: Topic.Pinned
-	// and TopicChange carry them. With CapSend it may also implement Pinner.
-	CapPins Capability = "pins"
-)
-
-// Capabilities is the set an adapter declares.
-type Capabilities map[Capability]bool
-
-// Has reports whether c is offered.
-func (cs Capabilities) Has(c Capability) bool { return cs[c] }
 
 // StepKind is how a login step asks the user for something.
 type StepKind string
@@ -404,7 +377,11 @@ type Page struct {
 type Adapter interface {
 	// Name is the stable id of the app ("telegram"); it keys external rows.
 	Name() string
-	Capabilities() Capabilities
+	// Features says, feature by feature, what the adapter can read from the
+	// other app (In) and what Chat can change in it (Out). A feature that is
+	// not in the map is not supported in either direction. The engine asks
+	// before using one, so an app without it degrades instead of failing.
+	Features() map[feature.Feature]feature.Support
 	// Login advances a login. The first call has an empty prior token and
 	// an empty input.
 	Login(ctx context.Context, prior string, input map[string]string) (LoginStep, error)
@@ -515,7 +492,8 @@ type EditRequest struct {
 	Entities     []Entity
 }
 
-// TopicReader is implemented by an adapter that declares CapTopics.
+// TopicReader is implemented by an adapter whose Features has topics in: it
+// tells the topic of each message of a conversation that has topics (a forum).
 type TopicReader interface {
 	// ListTopics returns the topics of a forum conversation, in any order.
 	// A large forum is read page by page inside the call; a throttle comes
@@ -523,7 +501,10 @@ type TopicReader interface {
 	ListTopics(ctx context.Context, acct Account, conv string) ([]Topic, error)
 }
 
-// PinReader is implemented by an adapter that declares CapPins.
+// PinReader is implemented by an adapter whose Features has pins in: it lists
+// the pinned messages of a conversation and tells when one is pinned or
+// unpinned. Pinned topics need no pin support of their own: Topic.Pinned and
+// TopicChange carry them.
 type PinReader interface {
 	// ListPinned returns the ids of the pinned messages of a conversation,
 	// newest first. The list belongs to the whole conversation, a forum
@@ -531,7 +512,8 @@ type PinReader interface {
 	ListPinned(ctx context.Context, acct Account, conv string) ([]string, error)
 }
 
-// Pinner is implemented by an adapter that declares both CapSend and CapPins.
+// Pinner is implemented by an adapter whose Features has pins out (and so
+// messages out: a Pinner is also a Sender).
 // Without the right to pin the call returns ErrNotAllowed; pinning what is
 // already pinned, or unpinning what is not, succeeds without effect.
 type Pinner interface {
@@ -542,12 +524,13 @@ type Pinner interface {
 	PinTopic(ctx context.Context, acct Account, conv, topic string, pinned bool) error
 }
 
-// Sender is implemented by an adapter that declares CapSend. Calls follow
+// Sender is implemented by an adapter whose Features has messages out: Chat
+// can send, edit and delete messages in the other app. Calls follow
 // the Adapter rules: one account at a time, from one goroutine at a time.
 type Sender interface {
 	// SendMessage creates the message and returns its ids. A repeated
 	// RandomID must not create a second message; if the app cannot promise
-	// that, the adapter must not declare CapSend, unless it recognises a
+	// that, the adapter must not declare messages out, unless it recognises a
 	// repeat within limits of its own and implements RetryUnsafe.
 	SendMessage(ctx context.Context, acct Account, m OutMessage) (SentRef, error)
 	// EditMessage changes the text of a message the account owner sent.

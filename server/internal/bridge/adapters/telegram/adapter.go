@@ -49,13 +49,7 @@ func New(cfg Config) *Adapter {
 // Name implements bridge.Adapter.
 func (a *Adapter) Name() string { return Name }
 
-// Capabilities implements bridge.Adapter: history, live updates, edits,
-// deletes, media, sending and forum topics are all available.
-func (a *Adapter) Capabilities() bridge.Capabilities {
-	return bridge.Capabilities{bridge.CapHistory: true, bridge.CapLive: true, bridge.CapEdits: true, bridge.CapDeletes: true, bridge.CapMedia: true, bridge.CapSend: true, bridge.CapTopics: true, bridge.CapPins: true}
-}
-
-// Features implements bridge.Featured: what Telegram can do for each feature of
+// Features implements bridge.Adapter: what Telegram can do for each feature of
 // the bridge. Topics go out only as the pin of a topic; read marks only come in.
 func (a *Adapter) Features() map[feature.Feature]feature.Support {
 	return map[feature.Feature]feature.Support{

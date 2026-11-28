@@ -50,8 +50,8 @@ func TestTopicsAreListedPerConversationAndTravelOnMessages(t *testing.T) {
 	if err != nil || len(page.Messages) != 1 || page.Messages[0].Topic != "7" {
 		t.Fatalf("history = %+v, %v; want the message to keep its topic", page, err)
 	}
-	if !f.Capabilities().Has(bridge.CapTopics) {
-		t.Fatal("the fake implements TopicReader and must declare CapTopics")
+	if !f.Features()[feature.Topics].In {
+		t.Fatal("the fake implements TopicReader and must declare topics in")
 	}
 }
 
@@ -87,7 +87,7 @@ func (halfApp) Features() map[feature.Feature]feature.Support {
 
 func TestTheSuiteCatchesAnAdapterThatDeclaresMoreThanItImplements(t *testing.T) {
 	problems := declarationProblems(Subject{Adapter: halfApp{NewFake("half")}})
-	for _, want := range []string{"not both a bridge.Pinner and a bridge.Sender", "not a bridge.PinReader", "CapSend"} {
+	for _, want := range []string{"not both a bridge.Pinner and a bridge.Sender", "not a bridge.PinReader", "pins go out but messages do not go out"} {
 		if !slices.ContainsFunc(problems, func(p string) bool { return strings.Contains(p, want) }) {
 			t.Errorf("no problem mentions %q: %v", want, problems)
 		}

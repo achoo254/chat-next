@@ -57,7 +57,6 @@ func declarationProblems(s Subject) []string {
 		fail("Name is empty: it keys every external row")
 	}
 	sup := bridge.FeaturesOf(a)
-	caps := a.Capabilities()
 	for f := range sup {
 		if !feature.Valid(f) {
 			fail("feature %q is not in the list of features (internal/bridge/feature)", f)
@@ -70,26 +69,24 @@ func declarationProblems(s Subject) []string {
 	if sup[feature.Messages].Out && !sender {
 		fail("messages go out but the adapter is not a bridge.Sender")
 	}
-	if sup[feature.Messages].Out != caps.Has(bridge.CapSend) {
-		fail("messages out is %v but CapSend is %v", sup[feature.Messages].Out, caps.Has(bridge.CapSend))
-	}
 	if sup[feature.Pins].In && !pinReader {
 		fail("pins come in but the adapter is not a bridge.PinReader")
 	}
 	if sup[feature.Pins].Out && (!pinner || !sender) {
 		fail("pins go out but the adapter is not both a bridge.Pinner and a bridge.Sender")
 	}
-	if (sup[feature.Pins].In || sup[feature.Pins].Out) != caps.Has(bridge.CapPins) {
-		fail("pins are supported = %v but CapPins is %v", sup[feature.Pins].In || sup[feature.Pins].Out, caps.Has(bridge.CapPins))
-	}
 	if sup[feature.Topics].In && !topicReader {
 		fail("topics come in but the adapter is not a bridge.TopicReader")
 	}
-	if sup[feature.Topics].In != caps.Has(bridge.CapTopics) {
-		fail("topics in is %v but CapTopics is %v", sup[feature.Topics].In, caps.Has(bridge.CapTopics))
-	}
 	if sup[feature.Topics].Out && !pinner {
 		fail("topics go out (their pin) but the adapter is not a bridge.Pinner")
+	}
+	// A pin, of a message or of a topic, is written through the Sender's
+	// outbox, so it can go out only where messages go out.
+	for _, f := range []feature.Feature{feature.Pins, feature.Topics} {
+		if sup[f].Out && !sup[feature.Messages].Out {
+			fail("%s go out but messages do not go out", f)
+		}
 	}
 	_, dialogReader := a.(bridge.DialogReader)
 	_, dialogWriter := a.(bridge.DialogWriter)

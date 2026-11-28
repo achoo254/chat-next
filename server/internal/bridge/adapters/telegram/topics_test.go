@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"app.local/server/internal/bridge"
+	"app.local/server/internal/bridge/feature"
 	"github.com/gotd/td/tg"
 	"github.com/gotd/td/tgerr"
 )
@@ -243,7 +244,7 @@ func TestASendIntoAClosedOrDeletedTopicIsRefusedForGood(t *testing.T) {
 }
 
 func TestTheAdapterReadsTopics(t *testing.T) {
-	if !New(Config{}).Capabilities().Has(bridge.CapTopics) {
-		t.Fatal("the adapter implements TopicReader and must declare CapTopics")
+	if !New(Config{}).Features()[feature.Topics].In {
+		t.Fatal("the adapter implements TopicReader and must declare topics in")
 	}
 }

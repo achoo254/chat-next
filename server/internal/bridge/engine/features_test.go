@@ -16,8 +16,8 @@ import (
 // but the interface every adapter has, to stand for a platform with few features.
 type bareApp struct{ bridge.Adapter }
 
-func (b bareApp) Capabilities() bridge.Capabilities {
-	return bridge.Capabilities{bridge.CapHistory: true, bridge.CapLive: true}
+func (b bareApp) Features() map[feature.Feature]feature.Support {
+	return map[feature.Feature]feature.Support{feature.Messages: {In: true}, feature.Read: {In: true}}
 }
 
 func (e *env) enableWith(conv bridge.Conversation) (*engine.Engine, int64) {

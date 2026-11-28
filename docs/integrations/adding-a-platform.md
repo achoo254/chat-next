@@ -6,13 +6,13 @@ Hướng dẫn cho người viết adapter của một nền tảng khác (Zalo,
 
 Một adapter là một thư mục `server/internal/bridge/adapters/<tên>/` cài các interface của `server/internal/bridge/adapter.go`, rồi thêm vào bảng adapter ở nơi dựng server. **Không sửa engine, bảng cơ sở dữ liệu hay giao diện.** Giao diện đọc danh sách tính năng từ adapter nên tự có bảng đúng.
 
-1. **`bridge.Adapter` (bắt buộc):** `Name`, `Capabilities`, `Login`, `Logout`, `ListConversations`, `Backfill`, `Subscribe`, `FetchMedia`. `Name` là khoá của mọi dòng `external_*`, không đổi sau khi phát hành.
-2. **Khai báo tính năng bằng `bridge.Featured`:** `Features() map[feature.Feature]feature.Support`, với `In` là đọc được thay đổi của nền tảng và `Out` là Chat thay đổi được nền tảng. Tính năng không có thì **không ghi vào bản đồ** (đừng ghi cả hai `false`). Adapter không cài `Featured` thì tính năng được suy từ `Capabilities` và các interface cài (cho adapter cũ).
+1. **`bridge.Adapter` (bắt buộc):** `Name`, `Features`, `Login`, `Logout`, `ListConversations`, `Backfill`, `Subscribe`, `FetchMedia`. `Name` là khoá của mọi dòng `external_*`, không đổi sau khi phát hành.
+2. **Khai báo tính năng bằng `Features`:** `Features() map[feature.Feature]feature.Support` (phương thức của `bridge.Adapter`, là lời khai duy nhất), với `In` là đọc được thay đổi của nền tảng và `Out` là Chat thay đổi được nền tảng. Tính năng không có thì **không ghi vào bản đồ** (đừng ghi cả hai `false`).
 3. **Cài interface của từng tính năng khai báo:**
 
 | Tính năng | `In` cần | `Out` cần |
 |---|---|---|
-| `messages` | `Backfill`, `Subscribe` (sự kiện `Message`, `Edit`, `Delete`) | `bridge.Sender` (`SendMessage` idempotent theo `RandomID`, `EditMessage`, `DeleteMessages`) và `CapSend` |
+| `messages` | `Backfill`, `Subscribe` (sự kiện `Message`, `Edit`, `Delete`) | `bridge.Sender` (`SendMessage` idempotent theo `RandomID`, `EditMessage`, `DeleteMessages`) |
 | `pins` | `bridge.PinReader.ListPinned`, sự kiện `Pin` | `bridge.Pinner.PinMessage` và `bridge.Sender` |
 | `topics` | `bridge.TopicReader.ListTopics`, sự kiện `Topic`, `Conversation.Forum`, `Message.Topic` | `bridge.Pinner.PinTopic`, `bridge.TopicWriter` (đổi tên, đóng), `bridge.TopicCreator` (tạo topic, idempotent theo `randomID`) |
 | `read` | sự kiện `Read` (người kia đã đọc) và `Seen` (chủ đọc ở thiết bị khác) | `bridge.ReadWriter.MarkRead` |
@@ -26,7 +26,7 @@ Một adapter là một thư mục `server/internal/bridge/adapters/<tên>/` cà
 | `service` | sự kiện `Message` có `Service` (`bridge.ServiceAction`: vào, rời, bị xoá, vào bằng link, tạo nhóm, đổi tên, đổi ảnh, ghim tin) | không có |
 | `alerts` | không cần interface: Chat báo cho tin mới của `messages` khi tính năng này nhận | không có |
 
-`Capabilities` phải khớp: `CapSend` đúng khi `messages.Out`, `CapPins` đúng khi có ghim, `CapTopics` đúng khi `topics.In`. Bộ kiểm hợp đồng bắt chỗ lệch.
+`Features` phải khớp với interface cài: `messages.Out` cần `bridge.Sender`, `pins.In` cần `bridge.PinReader`, `pins.Out` cần `bridge.Pinner` và `bridge.Sender`, `topics.In` cần `bridge.TopicReader`; ghim (của tin hay của topic) chỉ đi ra khi `messages.Out`. Bộ kiểm hợp đồng bắt chỗ lệch.
 
 ## Quy tắc mọi tính năng phải theo
 
@@ -49,7 +49,7 @@ func TestMyAppConformance(t *testing.T) {
 }
 ```
 
-- Nhóm **declaration** không cần tài khoản: kiểm lời khai khớp với interface và `Capabilities`. Chạy được trong CI.
+- Nhóm **declaration** không cần tài khoản: kiểm lời khai `Features` khớp với interface cài. Chạy được trong CI.
 - Nhóm **messages** và **pins** cần một hội thoại thật hoặc giả; chạy khi `Subject` có `Conversation` và `MessageIDs`, và chỉ chạy phần adapter khai báo.
 - `contracttest.NewFake(tên)` là nền tảng giả: `.Support(feature, feature.Support{In, Out})` đổi bộ tính năng để thử engine với một nền tảng khác Telegram mà không viết adapter.
 

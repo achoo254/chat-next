@@ -6,13 +6,14 @@ import (
 	"time"
 
 	"app.local/server/internal/bridge"
+	"app.local/server/internal/bridge/feature"
 	"app.local/server/internal/chat"
 )
 
 // pinReader is the adapter's pin list when it offers one.
 func (r *runner) pinReader() (bridge.PinReader, bool) {
 	pr, ok := r.adapter.(bridge.PinReader)
-	if !ok || !r.adapter.Capabilities().Has(bridge.CapPins) {
+	if !ok || !bridge.FeaturesOf(r.adapter)[feature.Pins].In {
 		return nil, false
 	}
 	return pr, true
@@ -94,7 +95,12 @@ func (r *runner) onPin(ctx context.Context, ev bridge.Event, pc bridge.PinChange
 func (r *runner) doPin(ctx context.Context, sender bridge.Sender, h *outboxRow, topic bool) error {
 	db := r.e.db
 	pinner, ok := sender.(bridge.Pinner)
-	if !ok || !r.adapter.Capabilities().Has(bridge.CapPins) {
+	// A topic's pin goes out with the topics feature, a message's with pins.
+	goesOut := bridge.FeaturesOf(r.adapter)[feature.Pins].Out
+	if topic {
+		goesOut = bridge.FeaturesOf(r.adapter)[feature.Topics].Out
+	}
+	if !ok || !goesOut {
 		return r.failPin(ctx, h, topic, "pin_unsupported: this app cannot pin from Chat")
 	}
 	var conv, ext string

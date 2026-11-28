@@ -247,7 +247,7 @@ func (r *runner) dispatch(ctx context.Context, ev bridge.Event) (saved bool, err
 // cannot be written to.
 func (r *runner) withSender(ctx context.Context, h *outboxRow, op func(context.Context, bridge.Sender, *outboxRow) error) error {
 	sender, ok := r.adapter.(bridge.Sender)
-	if !ok || !r.adapter.Capabilities().Has(bridge.CapSend) {
+	if !ok || !bridge.FeaturesOf(r.adapter)[feature.Messages].Out {
 		return r.e.db.setOutbox(ctx, []int64{h.ID}, "failed", "send_unsupported: this app cannot be written to from Chat", time.Time{})
 	}
 	return op(ctx, sender, h)

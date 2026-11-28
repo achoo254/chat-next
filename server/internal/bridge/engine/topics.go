@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"app.local/server/internal/bridge"
+	"app.local/server/internal/bridge/feature"
 	"app.local/server/internal/chat"
 )
 
@@ -39,7 +40,7 @@ func (r *runner) convTopics(conv string) *convTopics {
 // topicReader is the adapter's topic reading, when this conversation uses it.
 func (r *runner) topicReader(l *chatLink) (bridge.TopicReader, bool) {
 	tr, ok := r.adapter.(bridge.TopicReader)
-	if !ok || !l.Forum || !r.adapter.Capabilities().Has(bridge.CapTopics) {
+	if !ok || !l.Forum || !bridge.FeaturesOf(r.adapter)[feature.Topics].In {
 		return nil, false
 	}
 	return tr, true
