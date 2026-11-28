@@ -219,10 +219,16 @@ func TestDeletingAGroupNeedsTheNameAndASecondConfirmationAfterAWaitAndIsLogged(t
 	if got := e.fake.LifecycleCalls()[0]; got != "delete:g1" {
 		t.Fatalf("call = %s", got)
 	}
-	// logged before it was sent, and again with the outcome
+	// logged before it was sent, and again with the outcome once the call returned
+	// (the fake records the call before it returns, so the outcome comes a moment later)
 	var started, sent int
-	if err := e.st.Pool().QueryRow(ctx, `SELECT count(*) FILTER (WHERE result = 'started'), count(*) FILTER (WHERE result = 'sent') FROM external_audit WHERE action = 'group_delete'`).Scan(&started, &sent); err != nil || started != 1 || sent != 1 {
-		t.Fatalf("audit: started %d, sent %d (%v)", started, sent, err)
+	var auditErr error
+	e.eventually(func() bool {
+		auditErr = e.st.Pool().QueryRow(ctx, `SELECT count(*) FILTER (WHERE result = 'started'), count(*) FILTER (WHERE result = 'sent') FROM external_audit WHERE action = 'group_delete'`).Scan(&started, &sent)
+		return auditErr == nil && sent == 1
+	}, func() string { return fmt.Sprintf("audit: started %d, sent %d (%v)", started, sent, auditErr) })
+	if started != 1 {
+		t.Fatalf("audit: started %d, want 1", started)
 	}
 	// a token is good once
 	if err := eng.DeleteGroup(ctx, e.owner, e.account, "g1", name, token); err == nil {
