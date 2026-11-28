@@ -344,11 +344,16 @@ export class InteriorPainter {
 		c.setLineDash([]);
 	}
 
-	/** Where a subagent circles the model now. */
+	/**
+	 * Where a subagent circles the model now: the running drones share the
+	 * orbit evenly, so no two sit on top of each other (a fixed step between
+	 * slots wraps round the circle and stacks the fourth drone on the first).
+	 */
 	private subPos(slot: number): Point {
 		const [cx, cy] = this.scene.core.centre;
 		const [rx, ry] = this.scene.core.orbit;
-		const a = this.i.t / 2600 + slot * 2.1;
+		const count = Math.max(1, this.i.look.drones.length);
+		const a = this.i.t / 2600 + (slot / count) * Math.PI * 2;
 		return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry];
 	}
 
@@ -691,8 +696,10 @@ export class InteriorPainter {
 			c.font = `400 ${11 * this.ts}px ${MONO}`;
 			c.fillStyle = sub;
 			c.textBaseline = "top";
-			c.textAlign = "left";
-			c.fillText(copy.subagent(d.agentType === "" ? copy.subagentShort : d.agentType), sx + 18, sy - 6);
+			// The label sits on the orbit's outer side, away from the model and the drones across it.
+			const left = sx < cx;
+			c.textAlign = left ? "right" : "left";
+			c.fillText(copy.subagent(d.agentType === "" ? copy.subagentShort : d.agentType), left ? sx - 18 : sx + 18, sy - 6);
 		}
 		const model = state.live?.mainModel || state.scene.model;
 		c.textAlign = "center";
