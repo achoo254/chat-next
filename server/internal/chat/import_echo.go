@@ -46,9 +46,19 @@ func (it *ImportTx) ServiceLinesNear(ctx context.Context, from int64, a *appv1.M
 		if proto.Unmarshal(l.content, &m) != nil || m.GetAction() == nil {
 			continue
 		}
-		if proto.Equal(m.GetAction(), a) {
+		if sameServiceAction(m.GetAction(), a) {
 			out = append(out, l.seq)
 		}
 	}
 	return out, nil
+}
+
+// sameServiceAction reports whether two system lines say the same change. A new
+// photo is the same change whatever photo each side names: Chat's line carries
+// the photo, the other app's line none.
+func sameServiceAction(stored, a *appv1.MessageAction) bool {
+	if stored.GetPhotoChanged() != nil && a.GetPhotoChanged() != nil {
+		return true
+	}
+	return proto.Equal(stored, a)
 }

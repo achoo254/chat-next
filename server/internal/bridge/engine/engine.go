@@ -710,9 +710,12 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 	if len(fresh) == 0 {
 		return nil
 	}
-	fresh, err = r.linkOwnServiceEchoes(ctx, it, l, fresh, actions, senders)
-	if err != nil || len(fresh) == 0 {
-		return err
+	// The echo of a change made in Chat arrives live, never in a history import, so
+	// an import of thousands of lines does not look for one each.
+	if live {
+		if fresh, err = r.linkOwnServiceEchoes(ctx, it, l, fresh, actions, senders); err != nil || len(fresh) == 0 {
+			return err
+		}
 	}
 	topicIDs, err := r.topicIDs(ctx, it, l, fresh)
 	if err != nil {

@@ -128,6 +128,16 @@ func (r *runner) linkOwnServiceEchoes(ctx context.Context, it *chat.ImportTx, l 
 		if err := insertMessage(ctx, it.Tx(), k, l.ChatID, echoOf, m.Version, ""); err != nil {
 			return nil, err
 		}
+		// A reply to the other app's line that came before it now finds Chat's line.
+		waiting, err := pendingReplies(ctx, it.Tx(), k)
+		if err != nil {
+			return nil, err
+		}
+		for _, seq := range waiting {
+			if err := it.SetReply(ctx, seq, echoOf); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return kept, nil
 }
