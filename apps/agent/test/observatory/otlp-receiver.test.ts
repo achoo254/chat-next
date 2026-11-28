@@ -47,6 +47,16 @@ function send(port: number, opts: { method?: string; path?: string; headers?: Ou
 const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 20));
 
 /** Waits until `done()` holds, checking every 10 ms, at most `ms`; fails naming `what` (a large body is filtered off the request, later under load). */
+/**
+ * Whether the stopped receiver still answers on `port`. Other test files run receivers in the same port range
+ * at the same time, and one of them may take the port the moment it is free; it does not know this file's
+ * token and answers 401. So only a 200 says the stopped receiver is still there.
+ */
+async function stillAnswers(port: number): Promise<boolean> {
+  const reply = await send(port, {}).catch(() => undefined);
+  return reply?.status === 200;
+}
+
 async function waitUntil(done: () => boolean, what: () => string, ms = 5_000): Promise<void> {
   const deadline = Date.now() + ms;
   while (!done()) {
@@ -150,7 +160,7 @@ describe("the receiver's port and lifecycle", () => {
     await new Promise<void>((res) => holder.close(() => res()));
     await new Promise((res) => setTimeout(res, 100));
     expect(r.state).toBe("stopped");
-    await expect(send(port, {})).rejects.toThrow();
+    expect(await stillAnswers(port)).toBe(false);
   });
 
   it("filters what waits when it stops, and closes the port", async () => {
@@ -160,7 +170,7 @@ describe("the receiver's port and lifecycle", () => {
     await r.stop();
     expect(got).toHaveLength(15);
     expect(r.queueDepth).toBe(0);
-    await expect(send(r.port, {})).rejects.toThrow();
+    expect(await stillAnswers(r.port)).toBe(false);
   });
 
   it("answers a thousand requests in a row without holding the event loop up more than a few ms", async () => {
