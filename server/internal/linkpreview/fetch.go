@@ -367,6 +367,24 @@ func finish(meta map[string]string, title string) Preview {
 	return p
 }
 
+// FromApp checks a preview another app made of a message's link (the bridge
+// carries Telegram's): the URL must be one Chat would preview, and the text is
+// cleaned and cut like a fetched page's. ok is false when nothing is left to
+// show. It has no image: the other app's photo is not copied.
+func FromApp(rawURL, siteName, title, description string) (p Preview, ok bool) {
+	u, err := NormalizeURL(rawURL)
+	if err != nil {
+		return Preview{}, false
+	}
+	p = Preview{
+		URL:         u,
+		SiteName:    truncateRunes(clean(siteName), maxSiteNameRunes),
+		Title:       truncateRunes(clean(title), maxTitleRunes),
+		Description: truncateRunes(clean(description), maxDescriptionRunes),
+	}
+	return p, !p.Empty()
+}
+
 // clean collapses white space and drops invalid UTF-8 and control
 // characters.
 func clean(s string) string {

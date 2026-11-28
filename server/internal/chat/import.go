@@ -10,6 +10,7 @@ import (
 
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/internal/entities"
+	"app.local/server/internal/linkpreview"
 	"app.local/server/internal/media"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
@@ -124,6 +125,12 @@ func (it *ImportTx) content(ctx context.Context, msg ImportMessage) (string, *ap
 	content := &appv1.Message{}
 	if msg.Content != nil {
 		content = &appv1.Message{Media: msg.Content.GetMedia(), ForwardFrom: msg.Content.GetForwardFrom(), Poll: pollDefinition(msg.Content.GetPoll())}
+		if lp := msg.Content.GetLinkPreview(); lp != nil {
+			// The other app's preview of the link, checked like a page Chat fetched; no image.
+			if p, ok := linkpreview.FromApp(lp.GetUrl(), lp.GetSiteName(), lp.GetTitle(), lp.GetDescription()); ok {
+				content.LinkPreview = &appv1.LinkPreview{Url: p.URL, SiteName: p.SiteName, Title: p.Title, Description: p.Description}
+			}
+		}
 	}
 	hasMedia := len(media.MessageFiles(content)) > 0 || content.Poll != nil
 	text, ents, err := it.t.s.validateEntities(msg.Text, msg.Entities, hasMedia)

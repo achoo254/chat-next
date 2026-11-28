@@ -238,6 +238,18 @@ type Message struct {
 	Mention Mention
 	// Poll is set for a poll; Text and Media are then empty.
 	Poll *Poll
+	// Preview is the other app's preview of the first link of the text, when it
+	// shows one.
+	Preview *LinkPreview
+}
+
+// LinkPreview is the other app's preview of a link in a message: the page's name,
+// title and summary. The page's image is not carried.
+type LinkPreview struct {
+	URL         string
+	SiteName    string
+	Title       string
+	Description string
 }
 
 // Mention is how a message mentions the owner, as the other app tells it.

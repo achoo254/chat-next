@@ -70,6 +70,11 @@ var mediaLabels = map[string]string{
 	"gif": "GIF", "document": "Tệp", "location": "Vị trí", "contact": "Danh bạ", "poll": "Bình chọn",
 }
 
+// previewContent is Chat's link preview of the other app's; Chat checks it on import.
+func previewContent(p *bridge.LinkPreview) *appv1.LinkPreview {
+	return &appv1.LinkPreview{Url: p.URL, SiteName: p.SiteName, Title: p.Title, Description: p.Description}
+}
+
 // labelFor is the line that tells a reader what was in a message but is not
 // shown: empty when the file was copied, or there was none.
 func labelFor(m bridge.Message, copied bool) string {

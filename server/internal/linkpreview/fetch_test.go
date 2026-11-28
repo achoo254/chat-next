@@ -229,3 +229,25 @@ func TestPublicAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestFromAppKeepsAPreviewChatWouldShowAndCleansIt(t *testing.T) {
+	p, ok := FromApp("HTTPS://Hoandat.com#top", " hoandat\n", "Trang\tchủ", strings.Repeat("a", 2000))
+	if !ok || p.URL != "https://hoandat.com/" || p.SiteName != "hoandat" || p.Title != "Trang chủ" {
+		t.Fatalf("preview = %+v, ok = %v", p, ok)
+	}
+	if n := len([]rune(p.Description)); n != maxDescriptionRunes {
+		t.Fatalf("description has %d runes, want it cut to %d", n, maxDescriptionRunes)
+	}
+	if p.ImageURL != "" {
+		t.Fatalf("image = %q, want none", p.ImageURL)
+	}
+	for _, bad := range []struct{ url, title string }{
+		{"javascript:alert(1)", "x"},
+		{"ftp://hoandat.com/", "x"},
+		{"https://hoandat.com/", ""}, // nothing to show
+	} {
+		if _, ok := FromApp(bad.url, "", bad.title, ""); ok {
+			t.Fatalf("FromApp(%q, %q) kept, want dropped", bad.url, bad.title)
+		}
+	}
+}

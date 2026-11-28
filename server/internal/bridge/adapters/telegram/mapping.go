@@ -227,6 +227,21 @@ func mapMedia(m tg.MessageMediaClass) []bridge.Media {
 	}
 }
 
+// mapPreview is Telegram's preview of the link of a message, once Telegram has
+// built it: a page still loading (WebPagePending) or one without a title or a
+// summary shows nothing, as in Telegram.
+func mapPreview(m tg.MessageMediaClass) *bridge.LinkPreview {
+	wp, ok := m.(*tg.MessageMediaWebPage)
+	if !ok {
+		return nil
+	}
+	page, ok := wp.Webpage.(*tg.WebPage)
+	if !ok || (page.Title == "" && page.Description == "") {
+		return nil
+	}
+	return &bridge.LinkPreview{URL: page.URL, SiteName: page.SiteName, Title: page.Title, Description: page.Description}
+}
+
 // documentMedia classifies a document by its attributes.
 func documentMedia(d *tg.Document) bridge.Media {
 	m := bridge.Media{Kind: "document", MimeType: d.MimeType, Size: d.Size}
@@ -292,6 +307,7 @@ func (b *peerBook) mapMessage(m tg.MessageClass, self int64) (bridge.Message, bo
 	if p, ok := msg.Media.(*tg.MessageMediaPoll); ok {
 		out.Poll = mapPoll(p)
 	}
+	out.Preview = mapPreview(msg.Media)
 	if h, ok := msg.GetReplyTo(); ok {
 		if rh, ok := h.(*tg.MessageReplyHeader); ok && rh.ReplyToMsgID != 0 && rh.ReplyToPeerID == nil && !startsTopic(rh) {
 			out.ReplyTo = strconv.Itoa(rh.ReplyToMsgID)

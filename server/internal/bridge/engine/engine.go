@@ -758,6 +758,12 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 			}
 			content.ForwardFrom = header
 		}
+		if m.Preview != nil {
+			if content == nil {
+				content = &appv1.Message{}
+			}
+			content.LinkPreview = previewContent(m.Preview)
+		}
 		if label == "" && m.Text == "" && files[m.ID] == nil && m.Poll == nil {
 			label = "[Tin nhắn không hỗ trợ]" // an empty message cannot be stored
 		}
@@ -926,6 +932,13 @@ func (r *runner) applyEdit(ctx context.Context, it *chat.ImportTx, k messageKey,
 	if m.Poll != nil {
 		// Answers added there after the poll came (an open-answer poll) come with the edit.
 		edit.Content = &appv1.Message{Poll: pollContent(m.Poll)}
+	}
+	if m.Preview != nil {
+		// An edit carries the preview of the link it now has; one without drops it.
+		if edit.Content == nil {
+			edit.Content = &appv1.Message{}
+		}
+		edit.Content.LinkPreview = previewContent(m.Preview)
 	}
 	if _, err := it.Edit(ctx, have.Seq, edit); err != nil {
 		return err

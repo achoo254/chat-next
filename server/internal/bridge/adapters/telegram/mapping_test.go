@@ -161,3 +161,24 @@ func TestMapMessageKeepsLinkButtonsOnly(t *testing.T) {
 		t.Fatalf("buttons = %+v", plain.Buttons)
 	}
 }
+
+func TestMapMessageCarriesTelegramsLinkPreviewOnceItIsBuilt(t *testing.T) {
+	b := book()
+	page := &tg.WebPage{URL: "https://hoandat.com/", SiteName: "hoandat", Title: "Trang chủ", Description: "Hệ sinh thái"}
+	in, _ := b.mapMessage(&tg.Message{ID: 5, PeerID: &tg.PeerUser{UserID: 7}, Message: "xem https://hoandat.com",
+		Media: &tg.MessageMediaWebPage{Webpage: page}}, selfID)
+	want := bridge.LinkPreview{URL: "https://hoandat.com/", SiteName: "hoandat", Title: "Trang chủ", Description: "Hệ sinh thái"}
+	if in.Preview == nil || *in.Preview != want {
+		t.Fatalf("preview = %+v, want %+v", in.Preview, want)
+	}
+	if len(in.Media) != 0 {
+		t.Fatalf("a link preview is not a file: media = %+v", in.Media)
+	}
+	// Still loading, or nothing to show: no preview, as Telegram shows none.
+	for _, wp := range []tg.WebPageClass{&tg.WebPagePending{ID: 1}, &tg.WebPage{URL: "https://hoandat.com/"}} {
+		in, _ := b.mapMessage(&tg.Message{ID: 6, PeerID: &tg.PeerUser{UserID: 7}, Message: "x", Media: &tg.MessageMediaWebPage{Webpage: wp}}, selfID)
+		if in.Preview != nil {
+			t.Fatalf("preview of %T = %+v, want none", wp, in.Preview)
+		}
+	}
+}
