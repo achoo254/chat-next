@@ -10,7 +10,8 @@
 // Policy loosened.
 //
 // Frames (frame-gate.ts): every display frame only while something animates
-// (a packet, the model thinking, the camera easing, a module's glow fading);
+// (a packet, the model thinking, the camera easing, a module's glow fading,
+// a running subagent's drone circling the model);
 // otherwise at most 20 per second for the steady motion (dashes flowing on a
 // busy trace, the idle scene breathing), and none at all under reduced motion
 // or save-data, where a timer still wakes the scene when a running call
@@ -206,8 +207,10 @@ export function mountLiveMap(o: LiveMapMountOptions): LiveMapHandle {
 		ctx.setTransform(dpr * placement.scale, 0, 0, dpr * placement.scale, dpr * placement.x, dpr * placement.y);
 		painter.paint(ctx, { look, state, wall: at, t, dt, moves, thinking: isThinking, selected: cameraDirector.selected, contentZone, hide, motion, copy: words.copy, duration: words.duration });
 		if (cam.wakeAt !== null) gate.wakeIn(cam.wakeAt - t);
-		// Packets, the camera easing, a glow fading, the model thinking: the full rate.
-		if (moves.length > 0 || !cam.settled || (motion && (painter.animating || isThinking))) return "moving";
+		// Packets, the camera easing, a glow fading, the model thinking, a subagent's drone
+		// circling the model (it sweeps several pixels a frame, so the ambient rate stutters): the full rate.
+		const dronesCircle = look.drones.length > 0;
+		if (moves.length > 0 || !cam.settled || (motion && (painter.animating || isThinking || dronesCircle))) return "moving";
 		// The steady motion of a busy or idle scene: the ambient rate (none under reduced motion or save-data).
 		const due = nextDue(at);
 		if (due !== null) gate.wakeIn(Math.max(0, due - at));

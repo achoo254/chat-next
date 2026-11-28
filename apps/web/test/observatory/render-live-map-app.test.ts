@@ -4,7 +4,8 @@
 // second at most and none at all with reduced motion or save-data, plays
 // animations with their source events in the log, stops the model thinking
 // on the scene when no event came for a while, never holds the full display
-// rate for a run of tool calls or a wait alone, moves the camera (a drag
+// rate for a run of tool calls or a wait alone but holds it while a subagent's
+// drone circles, moves the camera (a drag
 // switches to free and is reported), finds a packet and a module under a
 // click, and on destroy removes every listener and its canvas; without a 2D
 // canvas it throws.
@@ -13,7 +14,7 @@ import { OBSERVATORY_COPY } from "../../src/machines/observatory/observatory-cop
 import type { LiveMapMountOptions } from "../../src/machines/observatory/render/live-map-app.ts";
 import { CORE_SPIN_IDLE_MS } from "../../src/machines/observatory/render/prop-map.ts";
 import { INTERIOR } from "../../src/machines/observatory/render/scene-table.ts";
-import { api, lifecycle, prompt, tool } from "../machines/observatory/live-map-fixtures.ts";
+import { api, lifecycle, prompt, subagent, T0, tool } from "../machines/observatory/live-map-fixtures.ts";
 import { played } from "./render-fixtures.ts";
 
 /** A 2D context that records the text it fills and does nothing else. */
@@ -213,6 +214,26 @@ describe("mounting the Live Map", () => {
 			expect(handle.frames() - settled).toBeLessThanOrEqual(21);
 			handle.destroy();
 		}
+	});
+
+	it("holds the full display rate while a subagent's drone circles the model, and the ambient rate once it ended", () => {
+		reduce = false;
+		const handle = mountLiveMap(options());
+		frames.run(100);
+		const running = played([subagent("a1", 10)]);
+		handle.update({ ...running.state, live: null }, running.animations);
+		// Long after the glow of its start faded, the drone still moves every frame.
+		frames.run(8_000);
+		const circling = handle.frames();
+		frames.run(1_000);
+		expect(handle.frames() - circling).toBeGreaterThan(50);
+		const ended = played([subagent("a1", 10, T0 + 20)]);
+		handle.update({ ...ended.state, live: null }, ended.animations);
+		frames.run(8_000);
+		const settled = handle.frames();
+		frames.run(1_000);
+		expect(handle.frames() - settled).toBeLessThanOrEqual(21);
+		handle.destroy();
 	});
 
 	it("draws nothing while tool calls run under reduced motion, once settled", () => {
