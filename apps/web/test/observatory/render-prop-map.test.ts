@@ -44,7 +44,9 @@ describe("moves", () => {
 		expect(back.at(-1)?.agentId).toBeUndefined();
 	});
 
-	it("a subagent's result goes back to that subagent", () => {
+	it("a subagent's call leaves from that subagent and its result goes back to it", () => {
+		const out = moves([prompt(1, 0), subagent("ag", 5), tool("r1", 10, { agentId: "ag" })]).filter((m) => m.eventId === "tool:r1");
+		expect(out.at(-1)).toMatchObject({ kind: "packet-out", agentId: "ag" });
 		const back = moves([prompt(1, 0), subagent("ag", 5), tool("r1", 10, { agentId: "ag" }), tool("r1", 20, { agentId: "ag", success: true })]).filter((m) => m.eventId === "tool:r1");
 		expect(back.at(-1)).toMatchObject({ kind: "packet-back", agentId: "ag" });
 	});

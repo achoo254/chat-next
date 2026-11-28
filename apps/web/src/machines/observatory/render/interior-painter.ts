@@ -22,7 +22,7 @@ import type { StepStatus } from "../pipeline-model.ts";
 import type { MoveFrame } from "./animation-director.ts";
 import { paintEnergyBeam, paintEnergyBolt } from "./energy-beam.ts";
 import { clamp01, INK, rgba } from "./ink.ts";
-import { pathPoint, type SceneLook, type Tone } from "./prop-map.ts";
+import type { SceneLook, Tone } from "./prop-map.ts";
 import { roadWidth } from "./road-geometry.ts";
 import { MODEL_TITLE_WIDTH, PIPELINE_CELL, PLACE_IDS, pipelineCell, type PlaceId, type Point, type Rect, type SceneTable } from "./scene-table.ts";
 import {
@@ -548,21 +548,13 @@ export class InteriorPainter {
 			const move = m.active.move;
 			const col = toneColour(move.tone, PLACE_COLOR[move.place]);
 			const e = m.t < 0.5 ? 2 * m.t * m.t : 1 - (-2 * m.t + 2) ** 2 / 2;
-			// A result coming back: a bolt runs from the module into the model, or into the subagent that made the call while it still circles.
-			if (move.path.length >= 2 && move.kind === "packet-back") {
+			// A call going out and its result coming back are bolts between the caller (the model, or the subagent that made the call while it
+			// still circles) and the module: out from the caller into the module, back from the module into the caller.
+			if (move.path.length >= 2 && (move.kind === "packet-out" || move.kind === "packet-back")) {
 				const drone = move.agentId === undefined ? undefined : this.i.look.drones.find((d) => d.agentId === move.agentId);
-				const to: Point = drone === undefined ? this.scene.core.centre : this.subPos(drone.slot);
-				paintEnergyBolt(c, [...move.path, to], { colour: col, t: this.i.t, motion: this.i.motion, width: 2, seed: m.active.start % 97, progress: e });
-				continue;
-			}
-			if (move.path.length >= 2 && move.kind === "packet-out") {
-				for (let k = 0; k < 6; k++) {
-					const [x, y] = pathPoint(move.path, Math.max(0, e - k * 0.025));
-					c.beginPath();
-					c.arc(x, y, k === 0 ? 4 : 3.2 - k * 0.45, 0, 7);
-					c.fillStyle = rgba(col, k === 0 ? 1 : 0.55 - k * 0.08);
-					c.fill();
-				}
+				const caller: Point = drone === undefined ? this.scene.core.centre : this.subPos(drone.slot);
+				const route = move.kind === "packet-out" ? [caller, ...move.path] : [...move.path, caller];
+				paintEnergyBolt(c, route, { colour: col, t: this.i.t, motion: this.i.motion, width: 2, seed: m.active.start % 97, progress: e });
 				continue;
 			}
 			// A pulse, an alarm or a batch stays at its place: a ring that widens and fades.

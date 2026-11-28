@@ -186,9 +186,9 @@ export interface BoltStyle {
 const BOLT_LENGTH = 0.3;
 
 /**
- * A call's result coming back: a short crackling bolt runs along `path` (from
- * the module to whoever made the call), its head bright, and flashes where it
- * lands. With reduced motion only the head is drawn where it is.
+ * A call going out or its result coming back: a short crackling bolt runs
+ * along `path` (from the caller to the module, or back), its head bright, and
+ * flashes where it lands. With reduced motion only the head is drawn where it is.
  */
 export function paintEnergyBolt(c: CanvasRenderingContext2D, path: readonly Point[], style: BoltStyle): void {
 	if (path.length < 2) return;
