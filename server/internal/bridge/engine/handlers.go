@@ -229,6 +229,9 @@ func (r *runner) dispatch(ctx context.Context, ev bridge.Event) (saved bool, err
 		if !ok {
 			continue
 		}
+		if conv != "" && r.active != nil {
+			r.active[conv] = time.Now()
+		}
 		if l := r.links[conv]; conv != "" && l != nil {
 			dir, err := r.e.db.featureDirection(ctx, r.account.ID, l.ExternalChat, h.feature)
 			if err != nil {

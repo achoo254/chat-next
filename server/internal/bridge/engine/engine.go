@@ -191,6 +191,8 @@ type runner struct {
 	refusedUntil map[string]time.Time
 	// turn is where each look that reads conversation by conversation goes on next time.
 	turn map[string]int
+	// active is when each conversation last had a live event; the looks read those first.
+	active map[string]time.Time
 	// floodUntil is when the wait the other app last asked for ends (see holdFlood).
 	floodUntil time.Time
 	// windows are the history windows half read when the other app asked to wait, by link id.
@@ -1095,8 +1097,16 @@ func loggerFrom(ctx context.Context) *slog.Logger {
 // meanwhile; a budget spreads the reads over the looks, in turn.
 var pollBudget = 20
 
-// inTurn lists the conversations this look reads for what: the next pollBudget of the
-// imported chats, in a fixed order, going round.
+// activeWithin is how recent a live event of a conversation must be for the looks to
+// read it ahead of its turn.
+const activeWithin = 30 * time.Minute
+
+// inTurn lists the conversations this look reads for what: at most pollBudget of the
+// imported chats. Up to half are the chats something happened in lately, newest first:
+// what the other app does not push (a reaction to someone else's message, a group's new
+// description, a member come or gone) then reaches Chat within minutes where people
+// are talking, not after the whole round. The rest go round in a fixed order, so every
+// chat is still read.
 func (r *runner) inTurn(what string) []string {
 	var all []string
 	for conv, l := range r.links {
@@ -1108,11 +1118,36 @@ func (r *runner) inTurn(what string) []string {
 		return all
 	}
 	sort.Strings(all)
-	start := r.turn[what] % len(all)
+	picked := map[string]bool{}
 	out := make([]string, 0, pollBudget)
-	for i := 0; i < pollBudget; i++ {
-		out = append(out, all[(start+i)%len(all)])
+	for _, conv := range r.recentlyActive(all, pollBudget/2) {
+		picked[conv] = true
+		out = append(out, conv)
 	}
-	r.turn[what] = (start + pollBudget) % len(all)
+	start := r.turn[what] % len(all)
+	i := 0
+	for ; len(out) < pollBudget && i < len(all); i++ {
+		if conv := all[(start+i)%len(all)]; !picked[conv] {
+			out = append(out, conv)
+		}
+	}
+	r.turn[what] = (start + i) % len(all)
+	return out
+}
+
+// recentlyActive lists, newest first, at most n of convs with a live event within
+// activeWithin.
+func (r *runner) recentlyActive(convs []string, n int) []string {
+	since := time.Now().Add(-activeWithin)
+	var out []string
+	for _, conv := range convs {
+		if r.active[conv].After(since) {
+			out = append(out, conv)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return r.active[out[i]].After(r.active[out[j]]) })
+	if len(out) > n {
+		out = out[:n]
+	}
 	return out
 }
