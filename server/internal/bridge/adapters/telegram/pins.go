@@ -156,8 +156,8 @@ func (a *Adapter) PinMessage(ctx context.Context, acct bridge.Account, conv, id 
 	if err != nil {
 		return err
 	}
-	_, err = c.live.api().MessagesUpdatePinnedMessage(ctx, &tg.MessagesUpdatePinnedMessageRequest{Peer: peer, ID: mid, Unpin: !pinned, Silent: silent || !pinned})
-	return translatePin(err)
+	u, err := c.live.api().MessagesUpdatePinnedMessage(ctx, &tg.MessagesUpdatePinnedMessageRequest{Peer: peer, ID: mid, Unpin: !pinned, Silent: silent || !pinned})
+	return translatePin(c.applyResult(ctx, u, err))
 }
 
 // PinTopic implements bridge.Pinner.
@@ -175,6 +175,6 @@ func (a *Adapter) PinTopic(ctx context.Context, acct bridge.Account, conv, topic
 	if err != nil {
 		return err
 	}
-	_, err = c.live.api().MessagesUpdatePinnedForumTopic(ctx, &tg.MessagesUpdatePinnedForumTopicRequest{Peer: peer, TopicID: tid, Pinned: pinned})
-	return translatePin(err)
+	u, err := c.live.api().MessagesUpdatePinnedForumTopic(ctx, &tg.MessagesUpdatePinnedForumTopicRequest{Peer: peer, TopicID: tid, Pinned: pinned})
+	return translatePin(c.applyResult(ctx, u, err))
 }

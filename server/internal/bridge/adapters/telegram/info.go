@@ -103,14 +103,17 @@ func (a *Adapter) SetGroupInfo(ctx context.Context, acct bridge.Account, conv st
 		return fmt.Errorf("%w: %s has no title or description to set", bridge.ErrNotAllowed, conv)
 	}
 	if want.Title != "" && want.Title != have.Title {
-		var err error
+		var (
+			u   tg.UpdatesClass
+			err error
+		)
 		switch p := peer.(type) {
 		case *tg.InputPeerChannel:
-			_, err = c.live.api().ChannelsEditTitle(ctx, &tg.ChannelsEditTitleRequest{Channel: &tg.InputChannel{ChannelID: p.ChannelID, AccessHash: p.AccessHash}, Title: want.Title})
+			u, err = c.live.api().ChannelsEditTitle(ctx, &tg.ChannelsEditTitleRequest{Channel: &tg.InputChannel{ChannelID: p.ChannelID, AccessHash: p.AccessHash}, Title: want.Title})
 		case *tg.InputPeerChat:
-			_, err = c.live.api().MessagesEditChatTitle(ctx, &tg.MessagesEditChatTitleRequest{ChatID: p.ChatID, Title: want.Title})
+			u, err = c.live.api().MessagesEditChatTitle(ctx, &tg.MessagesEditChatTitleRequest{ChatID: p.ChatID, Title: want.Title})
 		}
-		if err = translatePin(err); err != nil {
+		if err = translatePin(c.applyResult(ctx, u, err)); err != nil {
 			return err
 		}
 	}

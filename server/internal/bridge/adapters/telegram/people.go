@@ -69,6 +69,10 @@ func (a *Adapter) AddMember(ctx context.Context, acct bridge.Account, conv, part
 	if err != nil {
 		return translatePin(err)
 	}
+	if res != nil {
+		// The invite's updates come wrapped in the answer; they carry the "added" line.
+		c.apply(ctx, res.Updates)
+	}
 	if res != nil && len(res.MissingInvitees) > 0 {
 		return fmt.Errorf("%w: the person does not allow being added to groups", bridge.ErrNotAllowed)
 	}
@@ -95,11 +99,11 @@ func (a *Adapter) SetMemberPerms(ctx context.Context, acct bridge.Account, conv,
 	if err != nil {
 		return err
 	}
-	_, err = c.live.api().ChannelsEditBanned(ctx, &tg.ChannelsEditBannedRequest{
+	u, err := c.live.api().ChannelsEditBanned(ctx, &tg.ChannelsEditBannedRequest{
 		Channel:      &tg.InputChannel{ChannelID: ch.ChannelID, AccessHash: ch.AccessHash},
 		Participant:  &tg.InputPeerUser{UserID: user.UserID, AccessHash: user.AccessHash},
 		BannedRights: bannedRightsOf(perms)})
-	return translatePin(err)
+	return translatePin(c.applyResult(ctx, u, err))
 }
 
 func inviteOf(raw tg.ExportedChatInviteClass) (bridge.InviteLink, bool) {

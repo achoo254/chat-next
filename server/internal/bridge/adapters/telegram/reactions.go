@@ -185,6 +185,6 @@ func (a *Adapter) SetReaction(ctx context.Context, acct bridge.Account, conv, id
 	if e := strings.ReplaceAll(emoji, "️", ""); e != "" {
 		reaction = []tg.ReactionClass{&tg.ReactionEmoji{Emoticon: e}}
 	}
-	_, err = c.live.api().MessagesSendReaction(ctx, &tg.MessagesSendReactionRequest{Peer: peer, MsgID: mid, Reaction: reaction})
-	return translateReaction(err)
+	u, err := c.live.api().MessagesSendReaction(ctx, &tg.MessagesSendReactionRequest{Peer: peer, MsgID: mid, Reaction: reaction})
+	return translateReaction(c.applyResult(ctx, u, err))
 }

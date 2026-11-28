@@ -190,14 +190,15 @@ func (a *Adapter) RemoveMember(ctx context.Context, acct bridge.Account, conv, p
 	case *tg.InputPeerChannel:
 		in := &tg.InputChannel{ChannelID: p.ChannelID, AccessHash: p.AccessHash}
 		who := &tg.InputPeerUser{UserID: user.UserID, AccessHash: user.AccessHash}
-		if _, err := c.live.api().ChannelsEditBanned(ctx, &tg.ChannelsEditBannedRequest{Channel: in, Participant: who, BannedRights: tg.ChatBannedRights{ViewMessages: true}}); err != nil {
+		u, err := c.live.api().ChannelsEditBanned(ctx, &tg.ChannelsEditBannedRequest{Channel: in, Participant: who, BannedRights: tg.ChatBannedRights{ViewMessages: true}})
+		if err := c.applyResult(ctx, u, err); err != nil {
 			return translatePin(err)
 		}
-		_, err := c.live.api().ChannelsEditBanned(ctx, &tg.ChannelsEditBannedRequest{Channel: in, Participant: who, BannedRights: tg.ChatBannedRights{}})
-		return translatePin(err)
+		u, err = c.live.api().ChannelsEditBanned(ctx, &tg.ChannelsEditBannedRequest{Channel: in, Participant: who, BannedRights: tg.ChatBannedRights{}})
+		return translatePin(c.applyResult(ctx, u, err))
 	case *tg.InputPeerChat:
-		_, err := c.live.api().MessagesDeleteChatUser(ctx, &tg.MessagesDeleteChatUserRequest{ChatID: p.ChatID, UserID: user})
-		return translatePin(err)
+		u, err := c.live.api().MessagesDeleteChatUser(ctx, &tg.MessagesDeleteChatUserRequest{ChatID: p.ChatID, UserID: user})
+		return translatePin(c.applyResult(ctx, u, err))
 	}
 	return fmt.Errorf("%w: %s has no members", bridge.ErrNotAllowed, conv)
 }
@@ -227,9 +228,9 @@ func (a *Adapter) SetMemberAdmin(ctx context.Context, acct bridge.Account, conv,
 		if admin {
 			rights = adminRights
 		}
-		_, err := c.live.api().ChannelsEditAdmin(ctx, &tg.ChannelsEditAdminRequest{
+		u, err := c.live.api().ChannelsEditAdmin(ctx, &tg.ChannelsEditAdminRequest{
 			Channel: &tg.InputChannel{ChannelID: p.ChannelID, AccessHash: p.AccessHash}, UserID: user, AdminRights: rights})
-		return translatePin(err)
+		return translatePin(c.applyResult(ctx, u, err))
 	case *tg.InputPeerChat:
 		_, err := c.live.api().MessagesEditChatAdmin(ctx, &tg.MessagesEditChatAdminRequest{ChatID: p.ChatID, UserID: user, IsAdmin: admin})
 		return translatePin(err)

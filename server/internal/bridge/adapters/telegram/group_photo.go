@@ -113,15 +113,16 @@ func (a *Adapter) SetGroupPhoto(ctx context.Context, acct bridge.Account, conv s
 		up.SetFile(file)
 		in = up
 	}
+	var u tg.UpdatesClass
 	switch v := peer.(type) {
 	case *tg.InputPeerChannel:
-		_, err = c.live.api().ChannelsEditPhoto(ctx, &tg.ChannelsEditPhotoRequest{Channel: &tg.InputChannel{ChannelID: v.ChannelID, AccessHash: v.AccessHash}, Photo: in})
+		u, err = c.live.api().ChannelsEditPhoto(ctx, &tg.ChannelsEditPhotoRequest{Channel: &tg.InputChannel{ChannelID: v.ChannelID, AccessHash: v.AccessHash}, Photo: in})
 	case *tg.InputPeerChat:
-		_, err = c.live.api().MessagesEditChatPhoto(ctx, &tg.MessagesEditChatPhotoRequest{ChatID: v.ChatID, Photo: in})
+		u, err = c.live.api().MessagesEditChatPhoto(ctx, &tg.MessagesEditChatPhotoRequest{ChatID: v.ChatID, Photo: in})
 	default:
 		return "", fmt.Errorf("%w: only a group has a photo to change", bridge.ErrNotAllowed)
 	}
-	if err := translatePin(err); err != nil {
+	if err := translatePin(c.applyResult(ctx, u, err)); err != nil {
 		return "", err
 	}
 	info, _, err := c.groupInfo(ctx, peer)

@@ -151,6 +151,17 @@ func (c *conn) apply(ctx context.Context, u tg.UpdatesClass) {
 	}()
 }
 
+// applyResult gives the updates a change answered with to the update manager
+// when the change worked, and returns err. Telegram tells the session that made
+// a change only in that answer: dropped, the system line of the change (pinned,
+// added, removed, renamed) reached Chat only with the next event of the chat.
+func (c *conn) applyResult(ctx context.Context, u tg.UpdatesClass, err error) error {
+	if err == nil && u != nil {
+		c.apply(ctx, u)
+	}
+	return err
+}
+
 // outEntities turns the entities of Chat into Telegram's. A kind Telegram
 // detects by itself (url, email, hashtag) is left out; a mention needs the
 // access hash of the person, which is known only for people seen in the

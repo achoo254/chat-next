@@ -27,7 +27,8 @@ func (a *Adapter) EditTopic(ctx context.Context, acct bridge.Account, conv, topi
 		return err
 	}
 	for _, req := range topicEditRequests(peer, id, edit) {
-		if _, err := c.live.api().MessagesEditForumTopic(ctx, req); err != nil {
+		u, err := c.live.api().MessagesEditForumTopic(ctx, req)
+		if err := c.applyResult(ctx, u, err); err != nil {
 			if err := translatePin(err); err != nil {
 				return err
 			}
