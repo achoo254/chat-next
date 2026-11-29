@@ -174,7 +174,8 @@ export async function serveSessionMcp(host: McpHost, opts: SessionMcpHttpOptions
 			}
 		};
 		try {
-			registerSessionTools(server, { mode, context: createMcpContext(url, opts.dir), offered: await offeredFor(ticket, mode), forward });
+			const runTables = mode === "readonly" ? host.readOnlyTables(ticket) : undefined;
+			registerSessionTools(server, { mode, context: createMcpContext(url, opts.dir), offered: await offeredFor(ticket, mode), forward, ...(runTables ? { runTables } : {}) });
 		} catch (err) {
 			host.end(hostSession);
 			throw err;
