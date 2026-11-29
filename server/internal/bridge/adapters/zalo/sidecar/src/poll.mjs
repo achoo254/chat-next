@@ -156,6 +156,14 @@ export function isNewPoll(command) {
 	);
 }
 
+/** Zalo took a createPoll request but its answer names no poll: the poll may exist (code "unclear"). */
+class NoPollInAnswerError extends Error {
+	constructor() {
+		super("no poll in the answer");
+		this.name = "NoPollInAnswerError";
+	}
+}
+
 /** Creates a poll in the group `groupId`; answers with it. */
 export async function createPoll(api, groupId, command) {
 	const detail = await api.createPoll(
@@ -163,7 +171,7 @@ export async function createPoll(api, groupId, command) {
 		groupId,
 	);
 	const view = pollView(detail);
-	if (view === null) throw new PollRefusedError("no poll in the answer");
+	if (view === null) throw new NoPollInAnswerError();
 	return view;
 }
 

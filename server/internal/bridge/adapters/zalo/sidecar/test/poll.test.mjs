@@ -16,7 +16,7 @@ import {
 	readPoll,
 	votePoll,
 } from "../src/poll.mjs";
-import { sendText } from "../src/send.mjs";
+import { sendFailure, sendText } from "../src/send.mjs";
 import { offlineApi, zaloAnswer } from "./offline-api.mjs";
 
 /** A poll detail as Zalo answers getPollDetail (zca-js PollDetail), answers out of order. */
@@ -181,4 +181,13 @@ test("a poll message of a history page names its poll", () => {
 	);
 	assert.equal(page.messages[0].pollId, "4242");
 	assert.equal("pollId" in page.messages[1], false);
+});
+
+test("an answer to createPoll that names no poll is not a refusal: the poll may exist", async () => {
+	const { api } = recording({ error_code: 0, data: {} });
+	await assert.rejects(createPoll(api, "9001", { question: "q", options: ["a", "b"] }), (error) => {
+		assert.equal(error instanceof PollRefusedError, false);
+		assert.equal(sendFailure(error).code, "unclear");
+		return true;
+	});
 });

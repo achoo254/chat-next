@@ -29350,13 +29350,19 @@ function isNewPoll(command) {
   const { question, options } = command;
   return typeof question === "string" && question.trim() !== "" && question.length <= 300 && Array.isArray(options) && options.length >= 2 && options.length <= MAX_POLL_OPTIONS && options.every((o) => typeof o === "string" && o.trim() !== "" && o.length <= 300);
 }
+var NoPollInAnswerError = class extends Error {
+  constructor() {
+    super("no poll in the answer");
+    this.name = "NoPollInAnswerError";
+  }
+};
 async function createPoll(api2, groupId, command) {
   const detail = await api2.createPoll(
     { question: command.question, options: command.options, allowMultiChoices: command.multiple === true, isAnonymous: command.anonymous === true },
     groupId
   );
   const view = pollView(detail);
-  if (view === null) throw new PollRefusedError("no poll in the answer");
+  if (view === null) throw new NoPollInAnswerError();
   return view;
 }
 function mentionsOf(raw) {

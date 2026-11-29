@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -70,7 +71,8 @@ func pollResults(p pollWire, ownerUID string) bridge.PollResults {
 	complete := true
 	for i, o := range p.Options {
 		r.Counts[i] = max(o.Votes, 0)
-		if o.Voted {
+		// The owner's answer: Zalo's own flag, or the owner among the voters it names.
+		if o.Voted || (ownerUID != "" && slices.Contains(o.VoterUIDs, looseString(ownerUID))) {
 			r.Chosen = append(r.Chosen, i)
 		}
 		if len(o.VoterUIDs) < o.Votes {

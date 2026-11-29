@@ -20,7 +20,9 @@ const mentionEveryone = "-1"
 // so Chat knows someone who has not written. ownerUID is the signed-in account: a mention of
 // it is one of the owner. A mention outside the text is dropped.
 func withMentions(m *bridge.Message, ev wireEvent, ownerUID string) {
-	if len(ev.Mentions) == 0 || m.Text == "" || m.Poll != nil {
+	// Only a text message's text is Zalo's own: a link card or a label is written by the adapter,
+	// where the places of the mentions mean nothing.
+	if len(ev.Mentions) == 0 || m.Text == "" || string(ev.MsgType) != msgTypeText {
 		return
 	}
 	units := utf16.Encode([]rune(m.Text))
