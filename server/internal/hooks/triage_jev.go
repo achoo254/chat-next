@@ -70,7 +70,7 @@ func (j JevJudge) Level(ctx context.Context, alert format.AlertInfo) (Level, flo
 	if err != nil {
 		return "", 0, fmt.Errorf("jev: %w", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
 		return "", 0, fmt.Errorf("jev: HTTP %d", res.StatusCode)
 	}
