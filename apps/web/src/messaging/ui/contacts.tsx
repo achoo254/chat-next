@@ -8,7 +8,7 @@
 // sections hold the user's contact profiles (contact-profiles-section.tsx);
 // a profile's row opens its own card (contact-profile-card.tsx).
 import { fold } from "@achoo254/chat-core";
-import { useState, type ReactNode } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 import { useLoader } from "../../components/delayed-loader.tsx";
 import { Icon } from "../../components/screen-icons.tsx";
 import { MiddleTruncate } from "../../components/middle-truncate.tsx";
@@ -16,17 +16,19 @@ import { useI18n } from "../../i18n/i18n.tsx";
 import { Link, navigate, paths } from "../../router.tsx";
 import { useScreensCopy } from "../copy/use-screens-copy.ts";
 import { contactsOf, useContacts } from "../data/contacts.ts";
-import { useContactProfiles } from "../data/contact-profiles.ts";
 import type { Contact } from "../data/remote.ts";
 import { useServices, useUser } from "../data/services.tsx";
 import { useCommonChats } from "./common-chats.tsx";
 import { ContactRow } from "./contact-row.tsx";
-import { ContactProfileCard } from "./contact-profile-card.tsx";
-import { ContactProfilesSection } from "./contact-profiles-section.tsx";
 import { ChatAvatar, CopyButton, useDomId } from "./parts.tsx";
 import { presenceText } from "./presence.tsx";
 import { useUi } from "./ui-context.tsx";
 import { usePrivateChatFailure } from "./private-chat-failure.ts";
+
+// The profile sections and card load after the list, with the reply assistant's client and copy.
+const profilesCode = () => import("./contact-profiles-section.tsx");
+const ContactProfilesSection = lazy(() => profilesCode().then((m) => ({ default: m.ContactProfilesSection })));
+const ProfileCardOr = lazy(() => profilesCode().then((m) => ({ default: m.ProfileCardOr })));
 
 export function ContactsView({ userId }: { userId: number }) {
 	const copy = useScreensCopy();
@@ -34,8 +36,6 @@ export function ContactsView({ userId }: { userId: number }) {
 	const { remote } = useServices();
 	const ui = useUi();
 	const contacts = useContacts(remote);
-	const [, profiles] = useContactProfiles();
-	const profile = profiles.byId.get(userId);
 	// One loader with the view's code (LoaderBoundary in chat-screen.tsx), which also starts the load.
 	const loader = useLoader(contacts.status === "idle" || contacts.status === "loading", copy.common.loading);
 	const [query, setQuery] = useState("");
@@ -138,7 +138,9 @@ export function ContactsView({ userId }: { userId: number }) {
 				)}
 				<div className="cp-scroll">
 					{body}
-					<ContactProfilesSection needle={needle} userId={userId} />
+					<Suspense fallback={null}>
+						<ContactProfilesSection needle={needle} userId={userId} />
+					</Suspense>
 				</div>
 			</section>
 			<section className="convo contact-main" aria-label={t.title}>
@@ -148,10 +150,13 @@ export function ContactsView({ userId }: { userId: number }) {
 						<strong>{t.pickTitle}</strong>
 						<span>{t.pickBody}</span>
 					</div>
-				) : profile !== undefined ? (
-					<ContactProfileCard key={userId} profile={profile} />
 				) : (
-					<ContactCard key={userId} userId={userId} listed={contacts.entries.find((entry) => entry.person.id === userId)} />
+					// A contact profile (Telegram, Zalo) has its own card; anyone else the contact's card.
+					<Suspense fallback={null}>
+						<ProfileCardOr key={userId} userId={userId}>
+							<ContactCard userId={userId} listed={contacts.entries.find((entry) => entry.person.id === userId)} />
+						</ProfileCardOr>
+					</Suspense>
 				)}
 			</section>
 		</>

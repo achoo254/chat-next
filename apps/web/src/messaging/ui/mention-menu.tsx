@@ -7,18 +7,20 @@
 // menu (email-menu.tsx): a portal kept inside the window, closed by a scroll,
 // with the keyboard of every PopupMenu. A person of the user's Telegram or
 // Zalo accounts also gets «Thêm vào danh bạ» (contact-profile-entry.tsx).
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../components/screen-icons.tsx";
 import { matchRoute, navigate, paths, usePathname } from "../../router.tsx";
 import { useCopy } from "../copy/use-copy.ts";
 import type { ChatStore } from "../data/store.ts";
 import { useServices, useUser } from "../data/services.tsx";
-import { AddProfileItem, isProfileApp } from "./contact-profile-entry.tsx";
 import { ChatAvatar } from "./parts.tsx";
 import { PopupMenu } from "./popup-menu.tsx";
 import { useUi } from "./ui-context.tsx";
 import "./mention-menu.css";
+
+/** «Thêm vào danh bạ», loaded only for a person seen in a synced chat. */
+const AddProfileItem = lazy(() => import("./contact-profile-entry.tsx").then((m) => ({ default: m.AddProfileItem })));
 
 /** Gap kept between the card and the edges of the window. */
 const EDGE_PX = 8;
@@ -90,8 +92,8 @@ export default function MentionMenu({ target, shown, x, y, host, onClose }: Ment
 	// The synced chat with them, or the synced chat open now (where they were mentioned).
 	const route = matchRoute(usePathname());
 	const openChatId = route?.name === "chat" ? route.chatId : 0;
-	const bridgePerson =
-		resolved !== 0 && resolved !== self.id && user?.isBot !== true && (isProfileApp(store.dialog(chatId)?.chat) || isProfileApp(store.dialog(openChatId)?.chat));
+	const syncedApps = [store.dialog(chatId)?.chat?.externalApp, store.dialog(openChatId)?.chat?.externalApp];
+	const maybeBridgePerson = resolved !== 0 && resolved !== self.id && user?.isBot !== true && syncedApps.some((app) => app !== undefined);
 
 	// Keep the card inside the window (measured after layout, before paint).
 	useLayoutEffect(() => {
@@ -162,7 +164,11 @@ export default function MentionMenu({ target, shown, x, y, host, onClose }: Ment
 					<Icon name="user" />
 					{copy.message.viewProfile}
 				</button>
-				{bridgePerson && <AddProfileItem userId={resolved} name={name} onDone={() => onClose(false)} />}
+				{maybeBridgePerson && (
+					<Suspense fallback={null}>
+						<AddProfileItem userId={resolved} name={name} apps={syncedApps} onDone={() => onClose(false)} />
+					</Suspense>
+				)}
 			</PopupMenu>
 		</div>,
 		host,

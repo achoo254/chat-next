@@ -22,7 +22,6 @@ import { Permission, type MuteFor } from "../data/remote.ts";
 import { useDialog, useListEntry, useServices, useUser } from "../data/services.tsx";
 import { CommonChatsSection } from "./common-chats.tsx";
 import { ContactRow } from "./contact-row.tsx";
-import { AddProfileRow, profileApp } from "./contact-profile-entry.tsx";
 import { hiddenPins, usePinHidden } from "./pinned-bar.tsx";
 import { MuteDurations, pinLimitReached, useMute } from "./dialog-settings.tsx";
 import { displayLink, inviteLinks, isActiveInvite, useInviteLinks, useMembers, useOnlineCount } from "./members.ts";
@@ -31,6 +30,8 @@ import { usePresence, usePresenceText } from "./presence.tsx";
 import { TopicIco } from "./topic-ico.tsx";
 import { useUi, type Ui } from "./ui-context.tsx";
 
+/** «Thêm vào danh bạ Telegram/Zalo» of a synced private chat, loaded only for such a chat. */
+const AddProfileRow = lazy(() => import("./contact-profile-entry.tsx").then((m) => ({ default: m.AddProfileRow })));
 const sharedChunk = () => import("../media/shared-media.tsx");
 const SharedMediaSection = lazy(() => sharedChunk().then((m) => ({ default: m.SharedMediaSection })));
 const SharedMediaView = lazy(() => sharedChunk().then((m) => ({ default: m.SharedMediaView })));
@@ -551,7 +552,6 @@ function UserInfo({ chat, peer, onShared }: { chat: Chat; peer: User | undefined
 		);
 	};
 	const title = bot ? copy.info.botTitle : copy.info.userTitle;
-	const profileOf = profileApp(chat);
 	return (
 		<aside className="info" aria-label={title}>
 			<InfoHead title={title} />
@@ -580,7 +580,11 @@ function UserInfo({ chat, peer, onShared }: { chat: Chat; peer: User | undefined
 				<div className="info-sec">
 					{peer !== undefined && !peer.isSelf && <ContactRow userId={peer.id} name={name} />}
 					{/* A Telegram or Zalo person: a contact profile for the reply assistant, apart from the contact list. */}
-					{peer !== undefined && !peer.isSelf && profileOf !== null && <AddProfileRow userId={peer.id} name={name} app={profileOf} />}
+					{peer !== undefined && !peer.isSelf && chat.externalApp !== undefined && (
+						<Suspense fallback={null}>
+							<AddProfileRow userId={peer.id} name={name} chat={chat} />
+						</Suspense>
+					)}
 					{peer !== undefined && peer.username !== "" && (
 						<div className="row">
 							<Icon name="user" />

@@ -4,11 +4,13 @@
 // Telegram, the open items; it opens the profile card on the right.
 // «Gợi ý danh bạ» lists the people the user writes with most to approve.
 import { fold } from "@achoo254/chat-core";
+import type { ReactNode } from "react";
 import { Icon } from "../../components/screen-icons.tsx";
 import { Link, paths } from "../../router.tsx";
 import { profilesOf, useContactProfiles } from "../data/contact-profiles.ts";
 import type { ContactApp, ContactProfile } from "../data/reply-assistant-api.ts";
 import type { ReplyCopy } from "./reply-copy-vi.ts";
+import { ContactProfileCard } from "./contact-profile-card.tsx";
 import { ChatAvatar } from "./parts.tsx";
 import { useUi } from "./ui-context.tsx";
 import { useReplyCopy } from "./use-reply-copy.ts";
@@ -26,6 +28,15 @@ export function profileLine(t: ReplyCopy, profile: ContactProfile): string {
 /** Whether a profile matches the search (`needle` folded already; "" matches all). */
 export function profileMatches(profile: ContactProfile, needle: string): boolean {
 	return needle === "" || fold(profile.displayName).includes(needle) || fold(profile.department).includes(needle) || profile.projects.some((p) => fold(p).includes(needle));
+}
+
+/** The profile's card when `userId` has a contact profile, else `children` (the contact's card). */
+export function ProfileCardOr({ userId, children }: { userId: number; children: ReactNode }) {
+	const [, snapshot] = useContactProfiles();
+	const profile = snapshot.byId.get(userId);
+	// Until the profiles are in, nothing: a profile's person would flash the contact's card first.
+	if (snapshot.status === "idle" || snapshot.status === "loading") return null;
+	return profile === undefined ? children : <ContactProfileCard profile={profile} />;
 }
 
 export function ContactProfilesSection({ needle, userId }: { needle: string; userId: number }) {

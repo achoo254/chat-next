@@ -45,7 +45,8 @@ export class ProfilesStore {
 			return this.loading;
 		}
 		if (!force && this.current.status === "ready") return Promise.resolve();
-		if (this.current.status !== "ready") this.set({ ...this.current, status: "loading" });
+		// Only a first load shows as loading: a retry after an error keeps what is shown until it answers.
+		if (this.current.status === "idle") this.set({ ...this.current, status: "loading" });
 		this.loading = (async () => {
 			try {
 				const list = await this.api.profiles();
