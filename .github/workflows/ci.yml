@@ -223,11 +223,22 @@ jobs:
       - run: cargo build --locked --release --bin tunelo-capture
 
   # Budgets live in apps/web/test/perf/budgets.ts; `pnpm perf` runs the same locally.
+  # Each CPU profile on its own runner: the gated laptop one with the bundle
+  # budget, the 4x-throttled one (reported, not gated, and the slowest) alone.
   web-perf:
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: laptop
+            only: ""
+          - profile: midrange-4x
+            only: browser
+    name: web-perf (${{ matrix.profile }})
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
@@ -255,7 +266,9 @@ jobs:
           echo 'Acquire::http::Timeout "15"; Acquire::https::Timeout "15"; Acquire::Retries "2";' | sudo tee /etc/apt/apt.conf.d/99-fast-fail >/dev/null
           sudo apt-get update || true
           pnpm --filter @app/web exec playwright install-deps chromium
-      - run: pnpm perf
+      - run: pnpm --filter @app/web exec node test/perf/perf-gate.ts ${{ matrix.only }}
+        env:
+          PERF_PROFILE: ${{ matrix.profile }}
 
   # The Zalo sidecar is built into one reviewed file that the server runs. CI builds it again
   # from the pinned packages and the file must be byte-identical to the committed one, so what

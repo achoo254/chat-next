@@ -5,6 +5,9 @@
 //   node test/perf/perf-gate.ts bundle     bundle budget only
 //   node test/perf/perf-gate.ts browser    browser run only
 //
+// PERF_PROFILE=<name> runs the browser under that one CPU profile of
+// budgets.ts instead of all of them (CI runs each profile on its own runner).
+//
 // The bundle check builds the app with a manifest into a temp directory and
 // sums the gzip size of what a signed-in start loads. The browser run builds
 // the visual harness, serves it with `vite preview`, and drives its perf page
@@ -183,13 +186,22 @@ function report(profile: Profile, open: OpenSample, list: ScrollSample, history:
 	if (history.travelled < PERF_SEED.scrolledMessages) throw new Error(`perf: history scroll travelled ${history.travelled} messages only`);
 }
 
-async function browserCheck(): Promise<void> {
+/** The profiles to run: all, or the one PERF_PROFILE names. */
+function selectedProfiles(): readonly Profile[] {
+	const name = process.env.PERF_PROFILE;
+	if (name === undefined || name === "") return PROFILES;
+	const profile = PROFILES.find((p) => p.name === name);
+	if (profile === undefined) throw new Error(`PERF_PROFILE=${name}: no such profile, have ${PROFILES.map((p) => p.name).join(", ")}`);
+	return [profile];
+}
+
+async function browserCheck(profiles: readonly Profile[]): Promise<void> {
 	await build({ configFile: HARNESS_CONFIG, logLevel: "warn" });
 	const server = await preview({ configFile: HARNESS_CONFIG, logLevel: "warn", preview: { port: HARNESS_PORT, strictPort: true } });
 	let browser: Browser | null = null;
 	try {
 		browser = await chromium.launch();
-		for (const profile of PROFILES) await runProfile(browser, `http://localhost:${HARNESS_PORT}`, profile);
+		for (const profile of profiles) await runProfile(browser, `http://localhost:${HARNESS_PORT}`, profile);
 	} finally {
 		await browser?.close();
 		await server.close();
@@ -214,8 +226,9 @@ async function printReport(): Promise<boolean> {
 async function main(): Promise<void> {
 	const only = process.argv[2];
 	if (only !== undefined && only !== "bundle" && only !== "browser") throw new Error(`usage: perf-gate.ts [bundle|browser], got ${only}`);
+	const profiles = selectedProfiles();
 	if (only !== "browser") await bundleCheck();
-	if (only !== "bundle") await browserCheck();
+	if (only !== "bundle") await browserCheck(profiles);
 	const passed = await printReport();
 	console.log(passed ? "\nperf gate: all budgets met" : "\nperf gate: budget exceeded");
 	process.exitCode = passed ? 0 : 1;
