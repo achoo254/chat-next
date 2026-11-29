@@ -32,8 +32,8 @@
 	$ErrorActionPreference = 'Stop'
 	$ProgressPreference = 'SilentlyContinue'
 
-	$TuneloVersion = '3.37.0'
-	$Sha256WindowsX64 = '80220516081afc44e8537c73eef6f796cc4d1936d4f6221776b22080787fc0f7'
+	$TuneloVersion = '3.38.0'
+	$Sha256WindowsX64 = '08c01e9b8220d04be288e8b24d3cdf64062272addaf5cb829ae15420775ed691'
 	$MinisignPubKey = 'RWRFawlh5bQHAM2aPa3OjWqc80YoE0B31Rzcvz5QpG6J5R4vdgnJhf6D'
 	$Releases = 'https://github.com/achoo254/chat-next/releases/download'
 	$Archive = 'tunelo-windows-x64.zip'
