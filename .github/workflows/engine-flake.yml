@@ -1,7 +1,7 @@
 name: engine-flake
 
-# Runs the Go tests (the bridge engine alone, or the whole module as ci.yml does) again and again on a runner, to catch a wait that now and then
-# runs out (the `go` job of ci.yml failed on different engine tests at times). Started by hand, never
+# Runs the Go tests (the bridge engine alone, or the whole module at once) again and again on a runner, to catch a wait that now and then
+# runs out (the Go tests of ci.yml failed on different engine tests at times). Started by hand, never
 # by a push: a failing test prints the engine's log, the rows it keeps its progress in and where
 # every goroutine waits (server/internal/bridge/engine/engine_test.go, dumpStall).
 on:
@@ -12,7 +12,7 @@ on:
         default: "8"
         required: true
       scope:
-        description: "engine = the engine package alone; module = the whole module as the go job of ci.yml runs it (packages in parallel, competing for CPU and Postgres)"
+        description: "engine = the engine package alone; module = the whole module at once (packages in parallel, competing for CPU and Postgres)"
         type: choice
         options: [engine, module]
         default: module

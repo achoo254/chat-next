@@ -339,7 +339,8 @@ jobs:
       - run: pnpm proto:gen
       - run: git diff --exit-code -- packages/proto-ts/src/gen server/gen
 
-  go:
+  # Go format, vet and golangci-lint, beside the tests.
+  go-lint:
     needs: changes
     if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
@@ -349,12 +350,40 @@ jobs:
         working-directory: server
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # No Go build cache here: the test jobs save it, with the race builds they need.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache: false
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.12.2
+          working-directory: server
+
+  # The race tests in two halves of about equal length: the three slowest
+  # packages after the bridge engine in one, the engine and every other
+  # package (new ones too) in the other.
+  go-test:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [engine-and-rest, chat-api-botupdates]
+    name: go-test (${{ matrix.part }})
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
-      - run: test -z "$(gofmt -l .)"
-      - run: go vet ./...
       # PostgreSQL binaries of the database tests (internal/store/testdb). A
       # failed download skips those tests and fails the Bot API contract
       # check, so a cached copy keeps the job off Maven Central's bad days.
@@ -362,8 +391,16 @@ jobs:
         with:
           path: ~/.embedded-postgres-go
           key: embedded-postgres-${{ runner.os }}-${{ hashFiles('server/go.sum', 'server/internal/store/testdb/testdb.go') }}
-      - run: go test -race -count=1 ./...
-      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
-        with:
-          version: v2.12.2
-          working-directory: server
+      - name: go test -race
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          heavy='/internal/(chat|api|botupdates)$'
+          if [ "$PART" = chat-api-botupdates ]; then
+            pkgs="$(go list ./... | grep -E "$heavy")"
+          else
+            pkgs="$(go list ./... | grep -vE "$heavy")"
+          fi
+          test -n "$pkgs"
+          # shellcheck disable=SC2086 # one package per word
+          go test -race -count=1 $pkgs
