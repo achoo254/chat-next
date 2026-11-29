@@ -196,28 +196,18 @@ function useMenuTrigger(chatId: number, itemKey: string) {
 
 /**
  * `fromId`: the sender, named in the external link confirmation. A tapped
- * @mention opens that user's or bot's profile; a #hashtag searches the
- * conversation for it.
+ * mention opens that person's card (mention-entity.tsx); a #hashtag searches
+ * the conversation for it.
  */
 function useRichContext(fromId: number): RichContext {
-	const copy = useCopy();
-	const { self, remote, toasts } = useServices();
+	const { self } = useServices();
 	const ui = useUi();
 	const searchChat = useContext(ChatSearchContext);
-	const openMention = (username: string) => {
-		remote.userIdByUsername(username).then(
-			(userId) => {
-				if (userId === null) toasts.show(copy.message.mentionNotFound(username));
-				else ui.dialog.set({ kind: "profile", userId });
-			},
-			() => toasts.show(copy.common.failed),
-		);
-	};
 	return {
 		selfId: self.id,
 		selfUsername: self.username,
 		openLink: linkOpener((url, text) => ui.dialog.set({ kind: "link", url, text, fromId })),
-		openMention,
+		personCards: true,
 		...(searchChat === null ? {} : { searchHashtag: searchChat }),
 	};
 }

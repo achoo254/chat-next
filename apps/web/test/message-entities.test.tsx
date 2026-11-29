@@ -47,16 +47,57 @@ describe("detected entities", () => {
 		expect(log.querySelector(".bubble p")?.textContent).toContain(TEXT);
 	});
 
-	it("opens the profile of a mentioned user and says when a username is unknown", async () => {
+	it("opens the card of a mentioned user, and says when a username is unknown", async () => {
 		const { log } = await openChat();
 		await userEvent.click(within(log).getByRole("button", { name: "@minh_nv" }));
+		const card = await screen.findByRole("menu", { name: "Thẻ của Minh Nguyễn" }, LONG);
+		// No private chat with Minh yet: the card does not start one.
+		const message = within(card).getByRole("menuitem", { name: /Nhắn tin riêng/ });
+		expect(message.getAttribute("aria-disabled")).toBe("true");
+		expect(message.textContent).toContain("Chưa có cuộc trò chuyện riêng");
+		await userEvent.click(message);
+		expect(screen.getByRole("menu", { name: "Thẻ của Minh Nguyễn" })).toBeTruthy();
+		await userEvent.click(within(card).getByRole("menuitem", { name: "Xem trang cá nhân" }));
 		expect(await screen.findByRole("dialog", { name: "Thông tin · Minh Nguyễn" }, LONG)).toBeTruthy();
+		expect(screen.queryByRole("menu")).toBeNull();
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), LONG);
 
 		await userEvent.click(within(log).getByRole("button", { name: "@khong_ai_ca" }));
 		await waitFor(() => expect(toastText()).toContain("Không tìm thấy @khong_ai_ca"), LONG);
+		expect(screen.queryByRole("menu")).toBeNull();
 		expect(screen.queryByRole("dialog")).toBeNull();
+	});
+
+	it("opens the private chat you have with a person tagged by name, as a synced Zalo or Telegram tag shows", async () => {
+		const tagged = "Chị Ngân xem giúp, cảm ơn Bạn nhé";
+		let ngan = 0;
+		let privateChat = 0;
+		const { log } = await openChat((fixture, from, chat) => {
+			ngan = fixture.addUser("Ngân");
+			privateChat = fixture.createChat(ChatType.PRIVATE, "", [fixture.selfId, ngan]);
+			fixture.send(ngan, privateChat, "Chào anh");
+			fixture.send(from, chat, tagged, {
+				entities: [
+					entity(EntityType.MENTION_NAME, tagged, "Ngân", { userId: BigInt(ngan) }),
+					entity(EntityType.MENTION_NAME, tagged, "Bạn", { userId: BigInt(fixture.selfId) }),
+				],
+			});
+		});
+		// Your own name is highlighted but is no control.
+		await waitFor(() => expect(log.querySelector("span.mention.me")?.textContent).toBe("Bạn"), LONG);
+		const tag = within(log).getByRole("button", { name: "Ngân" });
+		expect(tag.getAttribute("aria-haspopup")).toBe("menu");
+		await userEvent.click(tag);
+		const card = await screen.findByRole("menu", { name: "Thẻ của Ngân" }, LONG);
+		expect(document.activeElement).toBe(within(card).getByRole("menuitem", { name: "Nhắn tin riêng" }));
+		await userEvent.keyboard("{Escape}");
+		expect(screen.queryByRole("menu")).toBeNull();
+		expect(document.activeElement).toBe(tag);
+
+		await userEvent.click(tag);
+		await userEvent.click(within(await screen.findByRole("menu", { name: "Thẻ của Ngân" })).getByRole("menuitem", { name: "Nhắn tin riêng" }));
+		await waitFor(() => expect(window.location.pathname).toBe(`/c/${privateChat}`), LONG);
 	});
 
 	it("searches the chat for a tapped hashtag", async () => {

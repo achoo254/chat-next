@@ -170,6 +170,11 @@ export const vi = {
 		sendMail: "Gửi mail",
 		/** A tapped @username that the server does not know (or that hides from search). */
 		mentionNotFound: (username: string) => `Không tìm thấy @${username}`,
+		/** The card of a tapped mention: message them in a private chat you already have, or see their profile. */
+		personMenu: (name: string) => `Thẻ của ${name}`,
+		messagePrivately: "Nhắn tin riêng",
+		noPrivateChat: "Chưa có cuộc trò chuyện riêng",
+		viewProfile: "Xem trang cá nhân",
 		/** Tooltip of a #hashtag: tapping it searches the chat for it. */
 		searchHashtag: (tag: string) => `Tìm ${tag} trong chat`,
 		unsupportedTitle: "Tin này cần phiên bản mới hơn",

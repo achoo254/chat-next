@@ -14,6 +14,7 @@ import { useCopy } from "../copy/use-copy.ts";
 import { hostOf, isTrustedHost } from "../data/format.ts";
 import { useServices } from "../data/services.tsx";
 import { EmailEntity } from "./email-entity.tsx";
+import { MentionEntity } from "./mention-entity.tsx";
 import { copyText } from "./parts.tsx";
 import { withEmoji } from "./emoji-text.tsx";
 import { serverHost, serverOrigin } from "../../server-origin.ts";
@@ -101,8 +102,8 @@ export interface RichContext {
 	readonly selfUsername: string;
 	/** Opens a link, asking first when it leaves the tenant's sites; `shown` is the text the message shows for it. */
 	readonly openLink: (url: string, shown?: string) => void;
-	/** Opens the profile of the user or bot with this username (no "@"); without it a mention is not a control. */
-	readonly openMention?: (username: string) => void;
+	/** A tapped mention of someone else opens their card (mention-entity.tsx); without it a mention is not a control. */
+	readonly personCards?: boolean;
 	/** Searches the chat for a hashtag ("#tag"); without it a hashtag is not a control. */
 	readonly searchHashtag?: (tag: string) => void;
 }
@@ -238,17 +239,24 @@ function RichNode({ text, node, ctx, inControl }: { text: string; node: Node; ct
 		case "mention": {
 			const me = ctx.selfUsername !== "" && slice.toLowerCase() === `@${ctx.selfUsername.toLowerCase()}`;
 			const className = me ? "mention me" : "mention";
-			const open = ctx.openMention;
-			return open === undefined || !slice.startsWith("@") ? (
+			return ctx.personCards !== true || me || !slice.startsWith("@") ? (
 				<span className={className}>{inner}</span>
 			) : (
-				<button type="button" className={`${className} entity`} onClick={() => open(slice.slice(1))}>
+				<MentionEntity target={{ username: slice.slice(1) }} shown={slice} className={className}>
 					{inner}
-				</button>
+				</MentionEntity>
 			);
 		}
-		case "mention_name":
-			return <span className={entity.userId === ctx.selfId ? "mention me" : "mention"}>{inner}</span>;
+		case "mention_name": {
+			const userId = entity.userId ?? 0;
+			return ctx.personCards !== true || userId === 0 || userId === ctx.selfId ? (
+				<span className={userId === ctx.selfId ? "mention me" : "mention"}>{inner}</span>
+			) : (
+				<MentionEntity target={{ userId }} shown={slice} className="mention">
+					{inner}
+				</MentionEntity>
+			);
+		}
 		case "hashtag": {
 			const search = ctx.searchHashtag;
 			return search === undefined ? (
