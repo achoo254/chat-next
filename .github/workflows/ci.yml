@@ -350,13 +350,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - part: engine-1
-            cache: engine
-          - part: engine-2
-            cache: engine
-          - part: others
-            cache: others
+        part: [engine-1, engine-2, others]
     name: go-test (${{ matrix.part }})
     permissions:
       contents: read
@@ -370,18 +364,19 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache: false
-      # The race build cache of this part (both engine halves share one), saved after every run and restored
-      # from the newest one. setup-go's own cache is keyed on go.sum only, so it
-      # was saved once and every later run compiled almost everything again.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The build cache of this part, restored from its newest copy and saved
+      # again at the end of every run, also a failed or cancelled one (main is
+      # pushed often, so many runs are cancelled). setup-go's own cache is keyed
+      # on go.sum only: saved once, it left every run compiling almost all again.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-race-${{ matrix.cache }}-${{ runner.os }}-${{ hashFiles('server/go.sum') }}-${{ github.sha }}
+          key: go-race-${{ matrix.part }}-${{ runner.os }}-${{ hashFiles('server/go.sum') }}-${{ github.sha }}
           restore-keys: |
-            go-race-${{ matrix.cache }}-${{ runner.os }}-${{ hashFiles('server/go.sum') }}-
-            go-race-${{ matrix.cache }}-${{ runner.os }}-
+            go-race-${{ matrix.part }}-${{ runner.os }}-${{ hashFiles('server/go.sum') }}-
+            go-race-${{ matrix.part }}-${{ runner.os }}-
       # PostgreSQL binaries of the database tests (internal/store/testdb). A
       # failed download skips those tests and fails the Bot API contract
       # check, so a cached copy keeps the job off Maven Central's bad days.
@@ -419,13 +414,21 @@ jobs:
         with:
           version: v2.12.2
           working-directory: server
-      # A green run saves its own cache when the job ends: drop this part's older
-      # ones so they do not push the repo's other caches out of its 10 GB.
-      - name: Drop older race build caches of this part
-        if: success() && github.ref == 'refs/heads/main'
+      # Older copies of this part's cache are dropped before the new one is
+      # saved, on main only, so they do not push the repo's other caches out of
+      # its 10 GB.
+      - name: Drop older build caches of this part
+        if: always() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          PART: ${{ matrix.cache }}
+          PART: ${{ matrix.part }}
         run: |
           gh cache list -R "$GITHUB_REPOSITORY" --key "go-race-$PART-" --limit 100 --json id --jq '.[].id' |
             while read -r id; do gh cache delete -R "$GITHUB_REPOSITORY" "$id" || true; done
+      - if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-race-${{ matrix.part }}-${{ runner.os }}-${{ hashFiles('server/go.sum') }}-${{ github.sha }}
