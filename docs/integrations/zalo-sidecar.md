@@ -116,7 +116,7 @@ Một ảnh hay một tệp mỗi lần, chỉ chat 1-1 (`src/send-media.mjs`, c
 - **Lệnh:** `poll_read` `{"polls":[mã,…]}` (tối đa 20) trả `poll_read` `{"polls":{mã:poll}}` hoặc `poll_error`; `poll_vote` `{"poll","options":[chỉ số]}` (rỗng là rút phiếu; đọc chi tiết để đổi chỉ số sang `option_id`, từ chối trước khi gửi nếu đã đóng, chỉ số lạ, hay nhiều lựa chọn ở bình chọn một lựa chọn: `poll_refused`); `poll_lock` `{"poll"}`; `poll_create` `{"to","question","options","multiple","anonymous"}`. Ba lệnh ghi trả `poll_done` `{"poll"}` hoặc `send_error`. Đường dẫn trên host `group`: `/api/poll/detail`, `/api/poll/vote`, `/api/poll/end`, `/api/poll/create` (test chạy `zca-js` thật với `fetch` giả, `test/poll.test.mjs`).
 - **`send` có `mentions`** (chỉ nhóm, mỗi tag trỏ một người và nằm trong chữ; sai một cái thì `bad_request`) đi `POST <group>/api/group/mention` thay `sendmsg`.
 - **Lịch sử:** tin `group.poll` của trang lịch sử mang `pollId`, để tìm tin của bình chọn Chat vừa tạo khi listener chưa nghe thấy.
-- **Chưa thử với Zalo thật:** chỗ `pollId` nằm trong nội dung tin lấy từ kiểu `GroupTopicPollParams` của `zca-js` 2.3.0 (tiến trình phụ thử cả `params.pollId`, `params.poll_id`, `pollId`, `poll_id`); việc tạo bình chọn có sinh tin `group.poll` cho chính chủ chưa thấy tận mắt.
+- **Đã thấy trên tài khoản thật (29/11/2026):** nội dung tin `group.poll` có `action` và `params` (chuỗi JSON có `pollId`, `question`, `isAnonymous`, `uid`, `dName`…). `action: "create"` là tin đăng bình chọn; `action: "vote"` là thông báo có người bầu: adapter không nhập nó thành tin mà dùng chi tiết bình chọn đọc kèm để cập nhật số phiếu. Bình chọn tạo từ Chat sinh tin `create` cho chính chủ, listener nghe được (mã tin và mã bình chọn ghép đúng ngay lần đầu).
 
 ## Rủi ro đã biết
 

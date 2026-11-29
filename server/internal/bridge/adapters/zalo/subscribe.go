@@ -192,6 +192,10 @@ func (a *Adapter) deliverReaction(ctx context.Context, heard *heardAccount, owne
 // repeat, keeps it for ListConversations and Backfill (and, for the owner's own text,
 // for matching a repeated send), then hands it to the engine.
 func (a *Adapter) deliver(ctx context.Context, heard *heardAccount, own *sentLog, ownerUID string, ev wireEvent, out chan<- bridge.Event) error {
+	if ev.Thread == threadGroup && isPollNotice(ev) {
+		// Someone voted: the poll's results change, no message is added.
+		return a.deliverPoll(ctx, heard, ownerUID, ev, out)
+	}
 	m, conv, err := mapMessage(ev, a.now())
 	if err != nil {
 		a.logger.Debug("zalo message dropped", "reason", err.Error())

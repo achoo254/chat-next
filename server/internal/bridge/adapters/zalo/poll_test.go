@@ -277,3 +277,33 @@ func TestAPollEventOfAPollHeardHereIsTold(t *testing.T) {
 		t.Fatalf("unknown poll told: %v", err)
 	}
 }
+
+func TestAVoteNoticeOfAPollChangesItsResultsAndAddsNoMessage(t *testing.T) {
+	a, _ := newTestAdapter(t, nil)
+	heard := a.heardFor(testAccount.ID)
+	heard.rememberPoll("4242", "7000")
+	poll := zaloPoll("4242", false)
+	vote := wireEvent{Ev: evMessage, Thread: threadGroup, GroupID: "900", MsgID: "7100", UIDFrom: "502", IDTo: "900", DName: "Minh",
+		MsgType: msgTypePoll, Content: []byte(`{"action":"vote","params":"{\"pollId\":4242}"}`), PollID: "4242", Poll: &poll}
+	out := make(chan bridge.Event, 2)
+	if err := a.deliver(context.Background(), heard, a.sendStateFor(testAccount.ID).log, "999", vote, out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 {
+		t.Fatalf("events = %d, want the poll's results only", len(out))
+	}
+	ev := <-out
+	if ev.Message != nil || ev.Poll == nil || ev.Poll.ID != "7000" || !slices.Equal(ev.Poll.Counts, []int{2, 1}) {
+		t.Fatalf("event = %+v", ev)
+	}
+	// The poll itself ("create", or no action) is a message.
+	create := vote
+	create.MsgID, create.Content = "7000", []byte(`{"action":"create","params":"{\"pollId\":4242}"}`)
+	if isPollNotice(create) || !isPollNotice(vote) {
+		t.Fatal("create taken for a notice, or vote not")
+	}
+	create.Content = []byte(`{}`)
+	if isPollNotice(create) {
+		t.Fatal("a poll message without an action was taken for a notice")
+	}
+}

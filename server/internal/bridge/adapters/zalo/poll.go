@@ -2,6 +2,7 @@ package zalo
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -20,6 +21,32 @@ import (
 
 // msgTypePoll is the type of a poll message.
 const msgTypePoll = "group.poll"
+
+// Actions of a poll message (content.action, seen on a real account 29/11/2026): "create"
+// posts the poll; "vote" tells that someone voted in it, and is no message of its own.
+const pollActionCreate = "create"
+
+// pollAction is the action a poll message's content names, "" when it names none.
+func pollAction(content json.RawMessage) string {
+	var c struct {
+		Action string `json:"action"`
+	}
+	if json.Unmarshal(content, &c) != nil {
+		return ""
+	}
+	return c.Action
+}
+
+// isPollNotice reports whether a message only tells about a poll (a vote) rather than posting
+// one: Chat takes it as the poll's new results, not as a message. A poll message naming no
+// action is taken as the poll itself.
+func isPollNotice(ev wireEvent) bool {
+	if string(ev.MsgType) != msgTypePoll {
+		return false
+	}
+	a := pollAction(ev.Content)
+	return a != "" && a != pollActionCreate
+}
 
 // labelPoll stands in for a poll whose detail could not be read when it arrived.
 const labelPoll = "[Bình chọn]"
