@@ -71,6 +71,12 @@ const (
 	// MachineAgentServiceUnregisterMachineProcedure is the fully-qualified name of the
 	// MachineAgentService's UnregisterMachine RPC.
 	MachineAgentServiceUnregisterMachineProcedure = "/app.v1.MachineAgentService/UnregisterMachine"
+	// MachineAgentServiceListAlertsToTriageProcedure is the fully-qualified name of the
+	// MachineAgentService's ListAlertsToTriage RPC.
+	MachineAgentServiceListAlertsToTriageProcedure = "/app.v1.MachineAgentService/ListAlertsToTriage"
+	// MachineAgentServiceSubmitAlertTriageProcedure is the fully-qualified name of the
+	// MachineAgentService's SubmitAlertTriage RPC.
+	MachineAgentServiceSubmitAlertTriageProcedure = "/app.v1.MachineAgentService/SubmitAlertTriage"
 )
 
 // MachinesServiceClient is a client for the app.v1.MachinesService service.
@@ -391,6 +397,21 @@ type MachineAgentServiceClient interface {
 	// from the web (the IdP grant of its sign-in is revoked too): tunelo
 	// logout. Succeeds again for a machine already removed.
 	UnregisterMachine(context.Context, *connect.Request[v1.UnregisterMachineRequest]) (*connect.Response[v1.UnregisterMachineResponse], error)
+	// The alerts of the operators' group that wait for a level, oldest first
+	// (at most 20): the account's TypeSafe key stays on the machine, so the
+	// server asks a machine of the operator to have Jev level them. Only the
+	// tenant's owner or the owner of the operators' group may call; anyone
+	// else fails with permission_denied "not_operator", a revoked machine
+	// with permission_denied "machine_revoked". Each alert waits about 30 s;
+	// after that it is posted by its severity label alone.
+	ListAlertsToTriage(context.Context, *connect.Request[v1.ListAlertsToTriageRequest]) (*connect.Response[v1.ListAlertsToTriageResponse], error)
+	// The level Jev picked for an alert of ListAlertsToTriage, and how sure
+	// it is. The server keeps its own rule (a critical label stays urgent,
+	// an unsure pick is watch). applied is false when the alert no longer
+	// waits (posted by its label already, or levelled by another machine).
+	// Same permissions as ListAlertsToTriage; invalid_argument for an unknown
+	// level or a probability outside 0 to 1.
+	SubmitAlertTriage(context.Context, *connect.Request[v1.SubmitAlertTriageRequest]) (*connect.Response[v1.SubmitAlertTriageResponse], error)
 }
 
 // NewMachineAgentServiceClient constructs a client for the app.v1.MachineAgentService service. By
@@ -434,6 +455,18 @@ func NewMachineAgentServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(machineAgentServiceMethods.ByName("UnregisterMachine")),
 			connect.WithClientOptions(opts...),
 		),
+		listAlertsToTriage: connect.NewClient[v1.ListAlertsToTriageRequest, v1.ListAlertsToTriageResponse](
+			httpClient,
+			baseURL+MachineAgentServiceListAlertsToTriageProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("ListAlertsToTriage")),
+			connect.WithClientOptions(opts...),
+		),
+		submitAlertTriage: connect.NewClient[v1.SubmitAlertTriageRequest, v1.SubmitAlertTriageResponse](
+			httpClient,
+			baseURL+MachineAgentServiceSubmitAlertTriageProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("SubmitAlertTriage")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -444,6 +477,8 @@ type machineAgentServiceClient struct {
 	heartbeat              *connect.Client[v1.HeartbeatRequest, v1.HeartbeatResponse]
 	notifyNeedsInput       *connect.Client[v1.NotifyNeedsInputRequest, v1.NotifyNeedsInputResponse]
 	unregisterMachine      *connect.Client[v1.UnregisterMachineRequest, v1.UnregisterMachineResponse]
+	listAlertsToTriage     *connect.Client[v1.ListAlertsToTriageRequest, v1.ListAlertsToTriageResponse]
+	submitAlertTriage      *connect.Client[v1.SubmitAlertTriageRequest, v1.SubmitAlertTriageResponse]
 }
 
 // GetMachineKeyChallenge calls app.v1.MachineAgentService.GetMachineKeyChallenge.
@@ -469,6 +504,16 @@ func (c *machineAgentServiceClient) NotifyNeedsInput(ctx context.Context, req *c
 // UnregisterMachine calls app.v1.MachineAgentService.UnregisterMachine.
 func (c *machineAgentServiceClient) UnregisterMachine(ctx context.Context, req *connect.Request[v1.UnregisterMachineRequest]) (*connect.Response[v1.UnregisterMachineResponse], error) {
 	return c.unregisterMachine.CallUnary(ctx, req)
+}
+
+// ListAlertsToTriage calls app.v1.MachineAgentService.ListAlertsToTriage.
+func (c *machineAgentServiceClient) ListAlertsToTriage(ctx context.Context, req *connect.Request[v1.ListAlertsToTriageRequest]) (*connect.Response[v1.ListAlertsToTriageResponse], error) {
+	return c.listAlertsToTriage.CallUnary(ctx, req)
+}
+
+// SubmitAlertTriage calls app.v1.MachineAgentService.SubmitAlertTriage.
+func (c *machineAgentServiceClient) SubmitAlertTriage(ctx context.Context, req *connect.Request[v1.SubmitAlertTriageRequest]) (*connect.Response[v1.SubmitAlertTriageResponse], error) {
+	return c.submitAlertTriage.CallUnary(ctx, req)
 }
 
 // MachineAgentServiceHandler is an implementation of the app.v1.MachineAgentService service.
@@ -507,6 +552,21 @@ type MachineAgentServiceHandler interface {
 	// from the web (the IdP grant of its sign-in is revoked too): tunelo
 	// logout. Succeeds again for a machine already removed.
 	UnregisterMachine(context.Context, *connect.Request[v1.UnregisterMachineRequest]) (*connect.Response[v1.UnregisterMachineResponse], error)
+	// The alerts of the operators' group that wait for a level, oldest first
+	// (at most 20): the account's TypeSafe key stays on the machine, so the
+	// server asks a machine of the operator to have Jev level them. Only the
+	// tenant's owner or the owner of the operators' group may call; anyone
+	// else fails with permission_denied "not_operator", a revoked machine
+	// with permission_denied "machine_revoked". Each alert waits about 30 s;
+	// after that it is posted by its severity label alone.
+	ListAlertsToTriage(context.Context, *connect.Request[v1.ListAlertsToTriageRequest]) (*connect.Response[v1.ListAlertsToTriageResponse], error)
+	// The level Jev picked for an alert of ListAlertsToTriage, and how sure
+	// it is. The server keeps its own rule (a critical label stays urgent,
+	// an unsure pick is watch). applied is false when the alert no longer
+	// waits (posted by its label already, or levelled by another machine).
+	// Same permissions as ListAlertsToTriage; invalid_argument for an unknown
+	// level or a probability outside 0 to 1.
+	SubmitAlertTriage(context.Context, *connect.Request[v1.SubmitAlertTriageRequest]) (*connect.Response[v1.SubmitAlertTriageResponse], error)
 }
 
 // NewMachineAgentServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -546,6 +606,18 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 		connect.WithSchema(machineAgentServiceMethods.ByName("UnregisterMachine")),
 		connect.WithHandlerOptions(opts...),
 	)
+	machineAgentServiceListAlertsToTriageHandler := connect.NewUnaryHandler(
+		MachineAgentServiceListAlertsToTriageProcedure,
+		svc.ListAlertsToTriage,
+		connect.WithSchema(machineAgentServiceMethods.ByName("ListAlertsToTriage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	machineAgentServiceSubmitAlertTriageHandler := connect.NewUnaryHandler(
+		MachineAgentServiceSubmitAlertTriageProcedure,
+		svc.SubmitAlertTriage,
+		connect.WithSchema(machineAgentServiceMethods.ByName("SubmitAlertTriage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.MachineAgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MachineAgentServiceGetMachineKeyChallengeProcedure:
@@ -558,6 +630,10 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 			machineAgentServiceNotifyNeedsInputHandler.ServeHTTP(w, r)
 		case MachineAgentServiceUnregisterMachineProcedure:
 			machineAgentServiceUnregisterMachineHandler.ServeHTTP(w, r)
+		case MachineAgentServiceListAlertsToTriageProcedure:
+			machineAgentServiceListAlertsToTriageHandler.ServeHTTP(w, r)
+		case MachineAgentServiceSubmitAlertTriageProcedure:
+			machineAgentServiceSubmitAlertTriageHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -585,4 +661,12 @@ func (UnimplementedMachineAgentServiceHandler) NotifyNeedsInput(context.Context,
 
 func (UnimplementedMachineAgentServiceHandler) UnregisterMachine(context.Context, *connect.Request[v1.UnregisterMachineRequest]) (*connect.Response[v1.UnregisterMachineResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.UnregisterMachine is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) ListAlertsToTriage(context.Context, *connect.Request[v1.ListAlertsToTriageRequest]) (*connect.Response[v1.ListAlertsToTriageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.ListAlertsToTriage is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) SubmitAlertTriage(context.Context, *connect.Request[v1.SubmitAlertTriageRequest]) (*connect.Response[v1.SubmitAlertTriageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.SubmitAlertTriage is not implemented"))
 }

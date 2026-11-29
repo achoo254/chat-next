@@ -170,11 +170,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
-	var alertJudge hooks.Judge
-	if cfg.TypeSafeKey != "" {
-		alertJudge = hooks.JevJudge{Key: cfg.TypeSafeKey, Client: &http.Client{Timeout: 10 * time.Second}}
-	}
-	hookSvc, err := hooks.New(hooks.Config{TenantID: cfg.TenantID, PublicOrigin: publicOrigin, AppScheme: cfg.AppURLScheme, Judge: alertJudge},
+	hookSvc, err := hooks.New(hooks.Config{TenantID: cfg.TenantID, PublicOrigin: publicOrigin, AppScheme: cfg.AppURLScheme},
 		st.Pool(), chatSvc, limiter, logger)
 	if err != nil {
 		return nil, err
@@ -270,7 +266,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	machines, err := machineapi.New(machineapi.Config{
 		TenantID: cfg.TenantID, TenantDomain: cfg.TenantDomain, Resource: publicOrigin + "/mcp", AdmitNewUser: routes.AdmitSignup,
-		KeyProofs: keyProofs, Grants: grants,
+		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc,
 	},
 		st, idp, pushSvc, limiter, logger.With("component", "machineapi"))
 	if err != nil {

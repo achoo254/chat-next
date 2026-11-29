@@ -29,7 +29,9 @@ func TestWatchdogAlertsOperators(t *testing.T) {
 		})
 	}
 	w := newWatcher()
-	problems = []watch.Problem{{Key: "memory_low", Name: "MemoryLow", Severity: "warning", Summary: "Máy còn 20% RAM khả dụng"}}
+	// Critical: posted at once (a warning waits for an operator's machine to
+	// level it, see package hooks).
+	problems = []watch.Problem{{Key: "memory_low", Name: "MemoryLow", Severity: "critical", Summary: "Máy còn 20% RAM khả dụng"}}
 	if err := w.Once(ctx); err != nil {
 		t.Fatal(err)
 	}

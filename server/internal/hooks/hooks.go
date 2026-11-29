@@ -73,9 +73,6 @@ type Config struct {
 	PublicOrigin string
 	// AppScheme is the app's own URL scheme allowed in links (ADR 0004).
 	AppScheme string
-	// Judge levels the alerts of the operators' group (triage.go); nil
-	// levels them by their severity label alone.
-	Judge Judge
 }
 
 // Service manages hooks and serves their endpoint.
@@ -88,7 +85,10 @@ type Service struct {
 	logger   *slog.Logger
 	counters *counters
 	opts     format.Options
-	judge    Judge
+	// waitFor is how long a new alert waits for a machine's level
+	// (triage_wait.go); waitKick wakes the worker when a level arrives.
+	waitFor  time.Duration
+	waitKick chan struct{}
 }
 
 // New returns the Service; run Run in the background and Flush at shutdown.
@@ -102,7 +102,7 @@ func New(cfg Config, pool *pgxpool.Pool, chatSvc *chat.Service, limiter ratelimi
 	}
 	return &Service{
 		pool: pool, chat: chatSvc, cfg: cfg, host: strings.ToLower(u.Host), limiter: limiter, logger: logger,
-		counters: newCounters(), judge: cfg.Judge,
+		counters: newCounters(), waitFor: alertWait, waitKick: make(chan struct{}, 1),
 		opts: format.Options{
 			AppScheme: cfg.AppScheme, MaxLength: chatSvc.Config().MessageLengthMax, Location: alertLocation,
 		},

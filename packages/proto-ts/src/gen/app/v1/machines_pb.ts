@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/v1/machines.proto.
  */
 export const file_app_v1_machines: GenFile = /*@__PURE__*/
-  fileDesc("ChVhcHAvdjEvbWFjaGluZXMucHJvdG8SBmFwcC52MSLXAQoHTWFjaGluZRIOCgJpZBgBIAEoA0ICMAISDAoEbmFtZRgCIAEoCRIKCgJvcxgDIAEoCRIMCgRhcmNoGAQgASgJEhUKDWFnZW50X3ZlcnNpb24YBSABKAkSEgoKcHVibGljX2tleRgHIAEoDBISCgp0dW5uZWxfdXJsGAggASgJEhYKCmNyZWF0ZWRfYXQYCSABKANCAjACEhgKDGxhc3Rfc2Vlbl9hdBgKIAEoA0ICMAJKBAgGEAdKBAgLEAxSDmNsYXVkZV92ZXJzaW9uUgdjbGFpbWVkIkkKDEtleUNoYWxsZW5nZRISCgpzZXJ2ZXJfa2V5GAEgASgMEg0KBW5vbmNlGAIgASgMEhYKCmV4cGlyZXNfYXQYAyABKANCAjACIkAKCEtleVByb29mEicKCWNoYWxsZW5nZRgBIAEoCzIULmFwcC52MS5LZXlDaGFsbGVuZ2USCwoDbWFjGAIgASgMIp4BCg1BY2NvdW50RGV2aWNlEhIKCnB1YmxpY19rZXkYASABKAwSDAoEbmFtZRgCIAEoCRIQCghwbGF0Zm9ybRgDIAEoCRIWCgpjcmVhdGVkX2F0GAQgASgDQgIwAhIYCgxsYXN0X3NlZW5fYXQYBSABKANCAjACEhYKCnJldm9rZWRfYXQYBiABKANCAjACEg8KB2N1cnJlbnQYByABKAgiFQoTTGlzdE1hY2hpbmVzUmVxdWVzdCI5ChRMaXN0TWFjaGluZXNSZXNwb25zZRIhCghtYWNoaW5lcxgBIAMoCzIPLmFwcC52MS5NYWNoaW5lIjwKFFJlbmFtZU1hY2hpbmVSZXF1ZXN0EhYKCm1hY2hpbmVfaWQYASABKANCAjACEgwKBG5hbWUYAiABKAkiOQoVUmVuYW1lTWFjaGluZVJlc3BvbnNlEiAKB21hY2hpbmUYASABKAsyDy5hcHAudjEuTWFjaGluZSIuChRSZXZva2VNYWNoaW5lUmVxdWVzdBIWCgptYWNoaW5lX2lkGAEgASgDQgIwAiIXChVSZXZva2VNYWNoaW5lUmVzcG9uc2UiHgocR2V0RGV2aWNlS2V5Q2hhbGxlbmdlUmVxdWVzdCJICh1HZXREZXZpY2VLZXlDaGFsbGVuZ2VSZXNwb25zZRInCgljaGFsbGVuZ2UYASABKAsyFC5hcHAudjEuS2V5Q2hhbGxlbmdlImwKFVJlZ2lzdGVyRGV2aWNlUmVxdWVzdBISCgpwdWJsaWNfa2V5GAEgASgMEgwKBG5hbWUYAiABKAkSEAoIcGxhdGZvcm0YAyABKAkSHwoFcHJvb2YYBCABKAsyEC5hcHAudjEuS2V5UHJvb2YiPwoWUmVnaXN0ZXJEZXZpY2VSZXNwb25zZRIlCgZkZXZpY2UYASABKAsyFS5hcHAudjEuQWNjb3VudERldmljZSIUChJMaXN0RGV2aWNlc1JlcXVlc3QiPQoTTGlzdERldmljZXNSZXNwb25zZRImCgdkZXZpY2VzGAEgAygLMhUuYXBwLnYxLkFjY291bnREZXZpY2UiQgoTUmV2b2tlRGV2aWNlUmVxdWVzdBIZChFkZXZpY2VfcHVibGljX2tleRgCIAEoDEoECAEQAlIKbWFjaGluZV9pZCIWChRSZXZva2VEZXZpY2VSZXNwb25zZSIfCh1HZXRNYWNoaW5lS2V5Q2hhbGxlbmdlUmVxdWVzdCJJCh5HZXRNYWNoaW5lS2V5Q2hhbGxlbmdlUmVzcG9uc2USJwoJY2hhbGxlbmdlGAEgASgLMhQuYXBwLnYxLktleUNoYWxsZW5nZSKgAQoWUmVnaXN0ZXJNYWNoaW5lUmVxdWVzdBIMCgRuYW1lGAIgASgJEgoKAm9zGAMgASgJEgwKBGFyY2gYBCABKAkSFQoNYWdlbnRfdmVyc2lvbhgFIAEoCRISCgpwdWJsaWNfa2V5GAYgASgMEh8KBXByb29mGAcgASgLMhAuYXBwLnYxLktleVByb29mSgQIARACUgxpbnN0YWxsX2NvZGUiSQoXUmVnaXN0ZXJNYWNoaW5lUmVzcG9uc2USFgoKbWFjaGluZV9pZBgBIAEoA0ICMAISFgoObWFjaGluZV9zZWNyZXQYAiABKAkicgoQSGVhcnRiZWF0UmVxdWVzdBISCgp0dW5uZWxfdXJsGAEgASgJEhUKDWFnZW50X3ZlcnNpb24YAiABKAkSHQoVY29ubmVjdGVkX2RldmljZV9rZXlzGAQgAygMSgQIAxAEUg5jbGF1ZGVfdmVyc2lvbiJbCg1UcnVzdGVkRGV2aWNlEhIKCnB1YmxpY19rZXkYASABKAwSDAoEbmFtZRgCIAEoCRIQCghwbGF0Zm9ybRgDIAEoCRIWCgpjcmVhdGVkX2F0GAQgASgDQgIwAiKxAQoRSGVhcnRiZWF0UmVzcG9uc2USDwoHcmV2b2tlZBgBIAEoCBIZChFtaW5fYWdlbnRfdmVyc2lvbhgDIAEoCRIWCg50dW5uZWxfcmVmdXNlZBgFIAEoCBIuCg90cnVzdGVkX2RldmljZXMYBiADKAsyFS5hcHAudjEuVHJ1c3RlZERldmljZUoECAIQA0oECAQQBVITcmV2b2tlZF9kZXZpY2Vfa2V5c1IHY2xhaW1lZCJ/ChdOb3RpZnlOZWVkc0lucHV0UmVxdWVzdBIkCgRraW5kGAEgASgOMhYuYXBwLnYxLk5lZWRzSW5wdXRLaW5kEhUKDXBlbmRpbmdfY291bnQYAiABKAUSEgoKc2Vzc2lvbl9pZBgDIAEoCRITCgtwcm92aWRlcl9pZBgEIAEoCSIaChhOb3RpZnlOZWVkc0lucHV0UmVzcG9uc2UiGgoYVW5yZWdpc3Rlck1hY2hpbmVSZXF1ZXN0IhsKGVVucmVnaXN0ZXJNYWNoaW5lUmVzcG9uc2Uq3AEKDk5lZWRzSW5wdXRLaW5kEiAKHE5FRURTX0lOUFVUX0tJTkRfVU5TUEVDSUZJRUQQABIdChlORUVEU19JTlBVVF9LSU5EX0FQUFJPVkFMEAESHQoZTkVFRFNfSU5QVVRfS0lORF9RVUVTVElPThACEh8KG05FRURTX0lOUFVUX0tJTkRfVVNBR0VfSElOVBAEEiMKH05FRURTX0lOUFVUX0tJTkRfQURWSVNPUl9BTlNXRVIQBSIECAMQAyoeTkVFRFNfSU5QVVRfS0lORF9ERVZJQ0VfUEFJUkVEMsIECg9NYWNoaW5lc1NlcnZpY2USSQoMTGlzdE1hY2hpbmVzEhsuYXBwLnYxLkxpc3RNYWNoaW5lc1JlcXVlc3QaHC5hcHAudjEuTGlzdE1hY2hpbmVzUmVzcG9uc2USTAoNUmVuYW1lTWFjaGluZRIcLmFwcC52MS5SZW5hbWVNYWNoaW5lUmVxdWVzdBodLmFwcC52MS5SZW5hbWVNYWNoaW5lUmVzcG9uc2USTAoNUmV2b2tlTWFjaGluZRIcLmFwcC52MS5SZXZva2VNYWNoaW5lUmVxdWVzdBodLmFwcC52MS5SZXZva2VNYWNoaW5lUmVzcG9uc2USZAoVR2V0RGV2aWNlS2V5Q2hhbGxlbmdlEiQuYXBwLnYxLkdldERldmljZUtleUNoYWxsZW5nZVJlcXVlc3QaJS5hcHAudjEuR2V0RGV2aWNlS2V5Q2hhbGxlbmdlUmVzcG9uc2USTwoOUmVnaXN0ZXJEZXZpY2USHS5hcHAudjEuUmVnaXN0ZXJEZXZpY2VSZXF1ZXN0Gh4uYXBwLnYxLlJlZ2lzdGVyRGV2aWNlUmVzcG9uc2USRgoLTGlzdERldmljZXMSGi5hcHAudjEuTGlzdERldmljZXNSZXF1ZXN0GhsuYXBwLnYxLkxpc3REZXZpY2VzUmVzcG9uc2USSQoMUmV2b2tlRGV2aWNlEhsuYXBwLnYxLlJldm9rZURldmljZVJlcXVlc3QaHC5hcHAudjEuUmV2b2tlRGV2aWNlUmVzcG9uc2UyxQMKE01hY2hpbmVBZ2VudFNlcnZpY2USZwoWR2V0TWFjaGluZUtleUNoYWxsZW5nZRIlLmFwcC52MS5HZXRNYWNoaW5lS2V5Q2hhbGxlbmdlUmVxdWVzdBomLmFwcC52MS5HZXRNYWNoaW5lS2V5Q2hhbGxlbmdlUmVzcG9uc2USUgoPUmVnaXN0ZXJNYWNoaW5lEh4uYXBwLnYxLlJlZ2lzdGVyTWFjaGluZVJlcXVlc3QaHy5hcHAudjEuUmVnaXN0ZXJNYWNoaW5lUmVzcG9uc2USQAoJSGVhcnRiZWF0EhguYXBwLnYxLkhlYXJ0YmVhdFJlcXVlc3QaGS5hcHAudjEuSGVhcnRiZWF0UmVzcG9uc2USVQoQTm90aWZ5TmVlZHNJbnB1dBIfLmFwcC52MS5Ob3RpZnlOZWVkc0lucHV0UmVxdWVzdBogLmFwcC52MS5Ob3RpZnlOZWVkc0lucHV0UmVzcG9uc2USWAoRVW5yZWdpc3Rlck1hY2hpbmUSIC5hcHAudjEuVW5yZWdpc3Rlck1hY2hpbmVSZXF1ZXN0GiEuYXBwLnYxLlVucmVnaXN0ZXJNYWNoaW5lUmVzcG9uc2VCI1ohYXBwLmxvY2FsL3NlcnZlci9nZW4vYXBwL3YxO2FwcHYxYgZwcm90bzM");
+  fileDesc("ChVhcHAvdjEvbWFjaGluZXMucHJvdG8SBmFwcC52MSLXAQoHTWFjaGluZRIOCgJpZBgBIAEoA0ICMAISDAoEbmFtZRgCIAEoCRIKCgJvcxgDIAEoCRIMCgRhcmNoGAQgASgJEhUKDWFnZW50X3ZlcnNpb24YBSABKAkSEgoKcHVibGljX2tleRgHIAEoDBISCgp0dW5uZWxfdXJsGAggASgJEhYKCmNyZWF0ZWRfYXQYCSABKANCAjACEhgKDGxhc3Rfc2Vlbl9hdBgKIAEoA0ICMAJKBAgGEAdKBAgLEAxSDmNsYXVkZV92ZXJzaW9uUgdjbGFpbWVkIkkKDEtleUNoYWxsZW5nZRISCgpzZXJ2ZXJfa2V5GAEgASgMEg0KBW5vbmNlGAIgASgMEhYKCmV4cGlyZXNfYXQYAyABKANCAjACIkAKCEtleVByb29mEicKCWNoYWxsZW5nZRgBIAEoCzIULmFwcC52MS5LZXlDaGFsbGVuZ2USCwoDbWFjGAIgASgMIp4BCg1BY2NvdW50RGV2aWNlEhIKCnB1YmxpY19rZXkYASABKAwSDAoEbmFtZRgCIAEoCRIQCghwbGF0Zm9ybRgDIAEoCRIWCgpjcmVhdGVkX2F0GAQgASgDQgIwAhIYCgxsYXN0X3NlZW5fYXQYBSABKANCAjACEhYKCnJldm9rZWRfYXQYBiABKANCAjACEg8KB2N1cnJlbnQYByABKAgiFQoTTGlzdE1hY2hpbmVzUmVxdWVzdCI5ChRMaXN0TWFjaGluZXNSZXNwb25zZRIhCghtYWNoaW5lcxgBIAMoCzIPLmFwcC52MS5NYWNoaW5lIjwKFFJlbmFtZU1hY2hpbmVSZXF1ZXN0EhYKCm1hY2hpbmVfaWQYASABKANCAjACEgwKBG5hbWUYAiABKAkiOQoVUmVuYW1lTWFjaGluZVJlc3BvbnNlEiAKB21hY2hpbmUYASABKAsyDy5hcHAudjEuTWFjaGluZSIuChRSZXZva2VNYWNoaW5lUmVxdWVzdBIWCgptYWNoaW5lX2lkGAEgASgDQgIwAiIXChVSZXZva2VNYWNoaW5lUmVzcG9uc2UiHgocR2V0RGV2aWNlS2V5Q2hhbGxlbmdlUmVxdWVzdCJICh1HZXREZXZpY2VLZXlDaGFsbGVuZ2VSZXNwb25zZRInCgljaGFsbGVuZ2UYASABKAsyFC5hcHAudjEuS2V5Q2hhbGxlbmdlImwKFVJlZ2lzdGVyRGV2aWNlUmVxdWVzdBISCgpwdWJsaWNfa2V5GAEgASgMEgwKBG5hbWUYAiABKAkSEAoIcGxhdGZvcm0YAyABKAkSHwoFcHJvb2YYBCABKAsyEC5hcHAudjEuS2V5UHJvb2YiPwoWUmVnaXN0ZXJEZXZpY2VSZXNwb25zZRIlCgZkZXZpY2UYASABKAsyFS5hcHAudjEuQWNjb3VudERldmljZSIUChJMaXN0RGV2aWNlc1JlcXVlc3QiPQoTTGlzdERldmljZXNSZXNwb25zZRImCgdkZXZpY2VzGAEgAygLMhUuYXBwLnYxLkFjY291bnREZXZpY2UiQgoTUmV2b2tlRGV2aWNlUmVxdWVzdBIZChFkZXZpY2VfcHVibGljX2tleRgCIAEoDEoECAEQAlIKbWFjaGluZV9pZCIWChRSZXZva2VEZXZpY2VSZXNwb25zZSIfCh1HZXRNYWNoaW5lS2V5Q2hhbGxlbmdlUmVxdWVzdCJJCh5HZXRNYWNoaW5lS2V5Q2hhbGxlbmdlUmVzcG9uc2USJwoJY2hhbGxlbmdlGAEgASgLMhQuYXBwLnYxLktleUNoYWxsZW5nZSKgAQoWUmVnaXN0ZXJNYWNoaW5lUmVxdWVzdBIMCgRuYW1lGAIgASgJEgoKAm9zGAMgASgJEgwKBGFyY2gYBCABKAkSFQoNYWdlbnRfdmVyc2lvbhgFIAEoCRISCgpwdWJsaWNfa2V5GAYgASgMEh8KBXByb29mGAcgASgLMhAuYXBwLnYxLktleVByb29mSgQIARACUgxpbnN0YWxsX2NvZGUiSQoXUmVnaXN0ZXJNYWNoaW5lUmVzcG9uc2USFgoKbWFjaGluZV9pZBgBIAEoA0ICMAISFgoObWFjaGluZV9zZWNyZXQYAiABKAkicgoQSGVhcnRiZWF0UmVxdWVzdBISCgp0dW5uZWxfdXJsGAEgASgJEhUKDWFnZW50X3ZlcnNpb24YAiABKAkSHQoVY29ubmVjdGVkX2RldmljZV9rZXlzGAQgAygMSgQIAxAEUg5jbGF1ZGVfdmVyc2lvbiJbCg1UcnVzdGVkRGV2aWNlEhIKCnB1YmxpY19rZXkYASABKAwSDAoEbmFtZRgCIAEoCRIQCghwbGF0Zm9ybRgDIAEoCRIWCgpjcmVhdGVkX2F0GAQgASgDQgIwAiKxAQoRSGVhcnRiZWF0UmVzcG9uc2USDwoHcmV2b2tlZBgBIAEoCBIZChFtaW5fYWdlbnRfdmVyc2lvbhgDIAEoCRIWCg50dW5uZWxfcmVmdXNlZBgFIAEoCBIuCg90cnVzdGVkX2RldmljZXMYBiADKAsyFS5hcHAudjEuVHJ1c3RlZERldmljZUoECAIQA0oECAQQBVITcmV2b2tlZF9kZXZpY2Vfa2V5c1IHY2xhaW1lZCJ/ChdOb3RpZnlOZWVkc0lucHV0UmVxdWVzdBIkCgRraW5kGAEgASgOMhYuYXBwLnYxLk5lZWRzSW5wdXRLaW5kEhUKDXBlbmRpbmdfY291bnQYAiABKAUSEgoKc2Vzc2lvbl9pZBgDIAEoCRITCgtwcm92aWRlcl9pZBgEIAEoCSIaChhOb3RpZnlOZWVkc0lucHV0UmVzcG9uc2UiGgoYVW5yZWdpc3Rlck1hY2hpbmVSZXF1ZXN0IhsKGVVucmVnaXN0ZXJNYWNoaW5lUmVzcG9uc2UiGwoZTGlzdEFsZXJ0c1RvVHJpYWdlUmVxdWVzdCJ6Cg1BbGVydFRvVHJpYWdlEg4KAmlkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJEhAKCHNldmVyaXR5GAMgASgJEg8KB3N1bW1hcnkYBCABKAkSDAoEaG9zdBgFIAEoCRILCgNhcHAYBiABKAkSDQoFY291bnQYByABKAUiQwoaTGlzdEFsZXJ0c1RvVHJpYWdlUmVzcG9uc2USJQoGYWxlcnRzGAEgAygLMhUuYXBwLnYxLkFsZXJ0VG9UcmlhZ2UiYgoYU3VibWl0QWxlcnRUcmlhZ2VSZXF1ZXN0Eg4KAmlkGAEgASgDQgIwAhIhCgVsZXZlbBgCIAEoDjISLmFwcC52MS5BbGVydExldmVsEhMKC3Byb2JhYmlsaXR5GAMgASgBIiwKGVN1Ym1pdEFsZXJ0VHJpYWdlUmVzcG9uc2USDwoHYXBwbGllZBgBIAEoCCrcAQoOTmVlZHNJbnB1dEtpbmQSIAocTkVFRFNfSU5QVVRfS0lORF9VTlNQRUNJRklFRBAAEh0KGU5FRURTX0lOUFVUX0tJTkRfQVBQUk9WQUwQARIdChlORUVEU19JTlBVVF9LSU5EX1FVRVNUSU9OEAISHwobTkVFRFNfSU5QVVRfS0lORF9VU0FHRV9ISU5UEAQSIwofTkVFRFNfSU5QVVRfS0lORF9BRFZJU09SX0FOU1dFUhAFIgQIAxADKh5ORUVEU19JTlBVVF9LSU5EX0RFVklDRV9QQUlSRUQqbwoKQWxlcnRMZXZlbBIbChdBTEVSVF9MRVZFTF9VTlNQRUNJRklFRBAAEhYKEkFMRVJUX0xFVkVMX1VSR0VOVBABEhUKEUFMRVJUX0xFVkVMX1dBVENIEAISFQoRQUxFUlRfTEVWRUxfTUlOT1IQAzLCBAoPTWFjaGluZXNTZXJ2aWNlEkkKDExpc3RNYWNoaW5lcxIbLmFwcC52MS5MaXN0TWFjaGluZXNSZXF1ZXN0GhwuYXBwLnYxLkxpc3RNYWNoaW5lc1Jlc3BvbnNlEkwKDVJlbmFtZU1hY2hpbmUSHC5hcHAudjEuUmVuYW1lTWFjaGluZVJlcXVlc3QaHS5hcHAudjEuUmVuYW1lTWFjaGluZVJlc3BvbnNlEkwKDVJldm9rZU1hY2hpbmUSHC5hcHAudjEuUmV2b2tlTWFjaGluZVJlcXVlc3QaHS5hcHAudjEuUmV2b2tlTWFjaGluZVJlc3BvbnNlEmQKFUdldERldmljZUtleUNoYWxsZW5nZRIkLmFwcC52MS5HZXREZXZpY2VLZXlDaGFsbGVuZ2VSZXF1ZXN0GiUuYXBwLnYxLkdldERldmljZUtleUNoYWxsZW5nZVJlc3BvbnNlEk8KDlJlZ2lzdGVyRGV2aWNlEh0uYXBwLnYxLlJlZ2lzdGVyRGV2aWNlUmVxdWVzdBoeLmFwcC52MS5SZWdpc3RlckRldmljZVJlc3BvbnNlEkYKC0xpc3REZXZpY2VzEhouYXBwLnYxLkxpc3REZXZpY2VzUmVxdWVzdBobLmFwcC52MS5MaXN0RGV2aWNlc1Jlc3BvbnNlEkkKDFJldm9rZURldmljZRIbLmFwcC52MS5SZXZva2VEZXZpY2VSZXF1ZXN0GhwuYXBwLnYxLlJldm9rZURldmljZVJlc3BvbnNlMvwEChNNYWNoaW5lQWdlbnRTZXJ2aWNlEmcKFkdldE1hY2hpbmVLZXlDaGFsbGVuZ2USJS5hcHAudjEuR2V0TWFjaGluZUtleUNoYWxsZW5nZVJlcXVlc3QaJi5hcHAudjEuR2V0TWFjaGluZUtleUNoYWxsZW5nZVJlc3BvbnNlElIKD1JlZ2lzdGVyTWFjaGluZRIeLmFwcC52MS5SZWdpc3Rlck1hY2hpbmVSZXF1ZXN0Gh8uYXBwLnYxLlJlZ2lzdGVyTWFjaGluZVJlc3BvbnNlEkAKCUhlYXJ0YmVhdBIYLmFwcC52MS5IZWFydGJlYXRSZXF1ZXN0GhkuYXBwLnYxLkhlYXJ0YmVhdFJlc3BvbnNlElUKEE5vdGlmeU5lZWRzSW5wdXQSHy5hcHAudjEuTm90aWZ5TmVlZHNJbnB1dFJlcXVlc3QaIC5hcHAudjEuTm90aWZ5TmVlZHNJbnB1dFJlc3BvbnNlElgKEVVucmVnaXN0ZXJNYWNoaW5lEiAuYXBwLnYxLlVucmVnaXN0ZXJNYWNoaW5lUmVxdWVzdBohLmFwcC52MS5VbnJlZ2lzdGVyTWFjaGluZVJlc3BvbnNlElsKEkxpc3RBbGVydHNUb1RyaWFnZRIhLmFwcC52MS5MaXN0QWxlcnRzVG9UcmlhZ2VSZXF1ZXN0GiIuYXBwLnYxLkxpc3RBbGVydHNUb1RyaWFnZVJlc3BvbnNlElgKEVN1Ym1pdEFsZXJ0VHJpYWdlEiAuYXBwLnYxLlN1Ym1pdEFsZXJ0VHJpYWdlUmVxdWVzdBohLmFwcC52MS5TdWJtaXRBbGVydFRyaWFnZVJlc3BvbnNlQiNaIWFwcC5sb2NhbC9zZXJ2ZXIvZ2VuL2FwcC92MTthcHB2MWIGcHJvdG8z");
 
 /**
  * A machine of the directory.
@@ -769,6 +769,139 @@ export const UnregisterMachineResponseSchema: GenMessage<UnregisterMachineRespon
   messageDesc(file_app_v1_machines, 28);
 
 /**
+ * @generated from message app.v1.ListAlertsToTriageRequest
+ */
+export type ListAlertsToTriageRequest = Message<"app.v1.ListAlertsToTriageRequest"> & {
+};
+
+/**
+ * Describes the message app.v1.ListAlertsToTriageRequest.
+ * Use `create(ListAlertsToTriageRequestSchema)` to create a new message.
+ */
+export const ListAlertsToTriageRequestSchema: GenMessage<ListAlertsToTriageRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 29);
+
+/**
+ * What Jev reads of an alert group: plain words, no URLs, no labels beyond
+ * these.
+ *
+ * @generated from message app.v1.AlertToTriage
+ */
+export type AlertToTriage = Message<"app.v1.AlertToTriage"> & {
+  /**
+   * Opaque id of the waiting alert, for SubmitAlertTriage.
+   *
+   * @generated from field: int64 id = 1 [jstype = JS_NUMBER];
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * The group's severity label ("warning", "info", ...; never "critical",
+   * which is urgent without asking).
+   *
+   * @generated from field: string severity = 3;
+   */
+  severity: string;
+
+  /**
+   * @generated from field: string summary = 4;
+   */
+  summary: string;
+
+  /**
+   * @generated from field: string host = 5;
+   */
+  host: string;
+
+  /**
+   * @generated from field: string app = 6;
+   */
+  app: string;
+
+  /**
+   * How many alerts the group holds.
+   *
+   * @generated from field: int32 count = 7;
+   */
+  count: number;
+};
+
+/**
+ * Describes the message app.v1.AlertToTriage.
+ * Use `create(AlertToTriageSchema)` to create a new message.
+ */
+export const AlertToTriageSchema: GenMessage<AlertToTriage> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 30);
+
+/**
+ * @generated from message app.v1.ListAlertsToTriageResponse
+ */
+export type ListAlertsToTriageResponse = Message<"app.v1.ListAlertsToTriageResponse"> & {
+  /**
+   * @generated from field: repeated app.v1.AlertToTriage alerts = 1;
+   */
+  alerts: AlertToTriage[];
+};
+
+/**
+ * Describes the message app.v1.ListAlertsToTriageResponse.
+ * Use `create(ListAlertsToTriageResponseSchema)` to create a new message.
+ */
+export const ListAlertsToTriageResponseSchema: GenMessage<ListAlertsToTriageResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 31);
+
+/**
+ * @generated from message app.v1.SubmitAlertTriageRequest
+ */
+export type SubmitAlertTriageRequest = Message<"app.v1.SubmitAlertTriageRequest"> & {
+  /**
+   * @generated from field: int64 id = 1 [jstype = JS_NUMBER];
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: app.v1.AlertLevel level = 2;
+   */
+  level: AlertLevel;
+
+  /**
+   * Jev's probability of the level, 0 to 1.
+   *
+   * @generated from field: double probability = 3;
+   */
+  probability: number;
+};
+
+/**
+ * Describes the message app.v1.SubmitAlertTriageRequest.
+ * Use `create(SubmitAlertTriageRequestSchema)` to create a new message.
+ */
+export const SubmitAlertTriageRequestSchema: GenMessage<SubmitAlertTriageRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 32);
+
+/**
+ * @generated from message app.v1.SubmitAlertTriageResponse
+ */
+export type SubmitAlertTriageResponse = Message<"app.v1.SubmitAlertTriageResponse"> & {
+  /**
+   * @generated from field: bool applied = 1;
+   */
+  applied: boolean;
+};
+
+/**
+ * Describes the message app.v1.SubmitAlertTriageResponse.
+ * Use `create(SubmitAlertTriageResponseSchema)` to create a new message.
+ */
+export const SubmitAlertTriageResponseSchema: GenMessage<SubmitAlertTriageResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 33);
+
+/**
  * What the machine tells the user about: a waiting session, or an event of
  * the machine.
  *
@@ -822,6 +955,45 @@ export enum NeedsInputKind {
  */
 export const NeedsInputKindSchema: GenEnum<NeedsInputKind> = /*@__PURE__*/
   enumDesc(file_app_v1_machines, 0);
+
+/**
+ * How much an alert group needs the operator now.
+ *
+ * @generated from enum app.v1.AlertLevel
+ */
+export enum AlertLevel {
+  /**
+   * @generated from enum value: ALERT_LEVEL_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Posted with a notification.
+   *
+   * @generated from enum value: ALERT_LEVEL_URGENT = 1;
+   */
+  URGENT = 1,
+
+  /**
+   * Posted silently.
+   *
+   * @generated from enum value: ALERT_LEVEL_WATCH = 2;
+   */
+  WATCH = 2,
+
+  /**
+   * Not posted on its own: listed in the hourly digest.
+   *
+   * @generated from enum value: ALERT_LEVEL_MINOR = 3;
+   */
+  MINOR = 3,
+}
+
+/**
+ * Describes the enum app.v1.AlertLevel.
+ */
+export const AlertLevelSchema: GenEnum<AlertLevel> = /*@__PURE__*/
+  enumDesc(file_app_v1_machines, 1);
 
 /**
  * My machines (ADR 0013): the directory of the computers where the user runs
@@ -1018,6 +1190,37 @@ export const MachineAgentService: GenService<{
     methodKind: "unary";
     input: typeof UnregisterMachineRequestSchema;
     output: typeof UnregisterMachineResponseSchema;
+  },
+  /**
+   * The alerts of the operators' group that wait for a level, oldest first
+   * (at most 20): the account's TypeSafe key stays on the machine, so the
+   * server asks a machine of the operator to have Jev level them. Only the
+   * tenant's owner or the owner of the operators' group may call; anyone
+   * else fails with permission_denied "not_operator", a revoked machine
+   * with permission_denied "machine_revoked". Each alert waits about 30 s;
+   * after that it is posted by its severity label alone.
+   *
+   * @generated from rpc app.v1.MachineAgentService.ListAlertsToTriage
+   */
+  listAlertsToTriage: {
+    methodKind: "unary";
+    input: typeof ListAlertsToTriageRequestSchema;
+    output: typeof ListAlertsToTriageResponseSchema;
+  },
+  /**
+   * The level Jev picked for an alert of ListAlertsToTriage, and how sure
+   * it is. The server keeps its own rule (a critical label stays urgent,
+   * an unsure pick is watch). applied is false when the alert no longer
+   * waits (posted by its label already, or levelled by another machine).
+   * Same permissions as ListAlertsToTriage; invalid_argument for an unknown
+   * level or a probability outside 0 to 1.
+   *
+   * @generated from rpc app.v1.MachineAgentService.SubmitAlertTriage
+   */
+  submitAlertTriage: {
+    methodKind: "unary";
+    input: typeof SubmitAlertTriageRequestSchema;
+    output: typeof SubmitAlertTriageResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_app_v1_machines, 1);

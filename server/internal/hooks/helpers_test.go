@@ -93,6 +93,8 @@ type harness struct {
 	srv   *httptest.Server
 	logs  *syncBuffer
 	n     int
+	// tenantOwner is the first operator (newHarnessOwned), 0 otherwise.
+	tenantOwner int64
 }
 
 // allowAll disables rate limits outside the rate limit test.
@@ -102,16 +104,25 @@ func (allowAll) Allow(ratelimit.Rule, string) bool { return true }
 
 func newHarness(t testing.TB, limiter ratelimit.Limiter) *harness {
 	t.Helper()
-	return newHarnessJudged(t, limiter, nil)
+	return newHarnessOwned(t, limiter, false)
 }
 
-// newHarnessJudged is newHarness whose hooks level alerts with judge.
-func newHarnessJudged(t testing.TB, limiter ratelimit.Limiter, judge hooks.Judge) *harness {
+// newHarnessOwned is newHarness; withOwner makes a first user the tenant's
+// owner (the first operator), kept in tenantOwner.
+func newHarnessOwned(t testing.TB, limiter ratelimit.Limiter, withOwner bool) *harness {
 	t.Helper()
 	ctx := context.Background()
 	st := testdb.Open(t)
 	if err := st.EnsureTenant(ctx, tenant, "hoandat.com", "hoandat.com"); err != nil {
 		t.Fatal(err)
+	}
+	var operators []int64
+	if withOwner {
+		u, err := st.UpsertIdPUser(ctx, tenant, store.IdPProfile{Sub: "acc_tenant_owner", PreferredUsername: "chu", Name: "Chủ"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		operators = []int64{u.ID}
 	}
 	gen, err := ids.NewSnowflake(7)
 	if err != nil {
@@ -125,7 +136,7 @@ func newHarnessJudged(t testing.TB, limiter ratelimit.Limiter, judge hooks.Judge
 	t.Cleanup(srv.Close)
 	origin := srv.URL
 	previews := linkpreview.NewService(st.Pool(), linkpreview.NewFetcher(linkpreview.Options{}), logger)
-	chatSvc, err := chat.New(chat.Config{TenantID: tenant, PublicOrigin: origin, AppScheme: "com.example.chat"},
+	chatSvc, err := chat.New(chat.Config{TenantID: tenant, PublicOrigin: origin, AppScheme: "com.example.chat", Operators: operators},
 		chat.Deps{Pool: st.Pool(), IDs: gen, Previews: previews, Limiter: allowAll{}, Logger: logger})
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +147,7 @@ func newHarnessJudged(t testing.TB, limiter ratelimit.Limiter, judge hooks.Judge
 		t.Fatal(err)
 	}
 	t.Cleanup(chatSvc.Stop)
-	hookSvc, err := hooks.New(hooks.Config{TenantID: tenant, PublicOrigin: origin, AppScheme: "com.example.chat", Judge: judge},
+	hookSvc, err := hooks.New(hooks.Config{TenantID: tenant, PublicOrigin: origin, AppScheme: "com.example.chat"},
 		st.Pool(), chatSvc, limiter, logger)
 	if err != nil {
 		t.Fatal(err)
@@ -146,7 +157,11 @@ func newHarnessJudged(t testing.TB, limiter ratelimit.Limiter, judge hooks.Judge
 		mux.Handle(route, hookSvc)
 	}
 	srv.Config.Handler = mux
-	return &harness{t: t, st: st, chat: chatSvc, hooks: hookSvc, sink: sk, srv: srv, logs: logs}
+	h := &harness{t: t, st: st, chat: chatSvc, hooks: hookSvc, sink: sk, srv: srv, logs: logs}
+	if withOwner {
+		h.tenantOwner = operators[0]
+	}
+	return h
 }
 
 func (h *harness) user(name string) int64 {

@@ -3,8 +3,9 @@
 // Connect service app.v1.MachineAgentService: GetMachineKeyChallenge and
 // RegisterMachine (authenticated by an IdP access token of the owner, aud
 // the chat's MCP resource, scope machines:write), Heartbeat,
-// NotifyNeedsInput and UnregisterMachine (by the machine secret in
-// "Authorization: Bearer <secret>").
+// NotifyNeedsInput, UnregisterMachine, ListAlertsToTriage and
+// SubmitAlertTriage (by the machine secret in "Authorization: Bearer
+// <secret>").
 //
 // It is mounted beside /rpc, not inside it: the agent sends no Origin and
 // has no user session, so the Origin and session checks of /rpc do not
@@ -41,6 +42,7 @@ import (
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/gen/app/v1/appv1connect"
 	"app.local/server/internal/auth"
+	"app.local/server/internal/hooks"
 	"app.local/server/internal/keyproof"
 	"app.local/server/internal/protoids"
 	"app.local/server/internal/push"
@@ -109,6 +111,14 @@ type TokenVerifier interface {
 	VerifyAccessToken(ctx context.Context, raw, audience string) (auth.AccessToken, error)
 }
 
+// AlertTriager keeps the alerts of the operators' group that wait for a
+// level (hooks.Service): a machine of an operator has Jev level them with
+// the account's TypeSafe key, which never reaches the server.
+type AlertTriager interface {
+	AlertsToTriage(ctx context.Context, userID int64) ([]hooks.WaitingAlert, error)
+	SubmitAlertLevel(ctx context.Context, userID, id int64, level hooks.Level, sure float64) (bool, error)
+}
+
 // GrantRevoker revokes the IdP grants of removed machines
 // (agentgrant.Revoker); Kick asks it to work now.
 type GrantRevoker interface {
@@ -132,6 +142,9 @@ type Config struct {
 	KeyProofs *keyproof.Issuer
 	// Grants revokes the IdP grant of a machine that unregisters.
 	Grants GrantRevoker
+	// Alerts serves ListAlertsToTriage and SubmitAlertTriage; nil answers
+	// them unimplemented.
+	Alerts AlertTriager
 }
 
 // Service is the handler of MachineAgentService.
@@ -398,6 +411,80 @@ func (s *Service) NotifyNeedsInput(ctx context.Context, req *connect.Request[app
 		SessionID: m.GetSessionId(), Provider: provider,
 	})
 	return connect.NewResponse(&appv1.NotifyNeedsInputResponse{}), nil
+}
+
+// --------------------------------------------------------- alert triage
+
+// alertLevels maps the wire levels to the hooks' ones.
+var alertLevels = map[appv1.AlertLevel]hooks.Level{
+	appv1.AlertLevel_ALERT_LEVEL_URGENT: hooks.LevelUrgent,
+	appv1.AlertLevel_ALERT_LEVEL_WATCH:  hooks.LevelWatch,
+	appv1.AlertLevel_ALERT_LEVEL_MINOR:  hooks.LevelMinor,
+}
+
+// operatorMachine authenticates a live machine for the alert triage calls.
+func (s *Service) operatorMachine(ctx context.Context, req connect.AnyRequest) (store.AuthenticatedMachine, error) {
+	if s.cfg.Alerts == nil {
+		return store.AuthenticatedMachine{}, connect.NewError(connect.CodeUnimplemented, errors.New("alert triage is not served"))
+	}
+	machine, err := s.authenticate(ctx, req)
+	if err != nil {
+		return machine, err
+	}
+	if machine.Revoked {
+		return machine, connect.NewError(connect.CodePermissionDenied, errors.New("machine_revoked: the machine was removed from the account"))
+	}
+	return machine, nil
+}
+
+func (s *Service) triageError(ctx context.Context, procedure string, err error) error {
+	if errors.Is(err, hooks.ErrNotOperator) {
+		return connect.NewError(connect.CodePermissionDenied,
+			errors.New("not_operator: only the owner of the operators' group levels its alerts"))
+	}
+	return s.internal(ctx, procedure, err)
+}
+
+func (s *Service) ListAlertsToTriage(ctx context.Context, req *connect.Request[appv1.ListAlertsToTriageRequest]) (*connect.Response[appv1.ListAlertsToTriageResponse], error) {
+	machine, err := s.operatorMachine(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	list, err := s.cfg.Alerts.AlertsToTriage(ctx, machine.UserID)
+	if err != nil {
+		return nil, s.triageError(ctx, req.Spec().Procedure, err)
+	}
+	out := make([]*appv1.AlertToTriage, len(list))
+	for i, w := range list {
+		a := w.Alert
+		out[i] = &appv1.AlertToTriage{Id: w.ID, Name: a.Name, Severity: a.Severity, Summary: a.Summary, Host: a.Host, App: a.App,
+			Count: int32(min(a.Count, 1<<30))}
+	}
+	return connect.NewResponse(&appv1.ListAlertsToTriageResponse{Alerts: out}), nil
+}
+
+func (s *Service) SubmitAlertTriage(ctx context.Context, req *connect.Request[appv1.SubmitAlertTriageRequest]) (*connect.Response[appv1.SubmitAlertTriageResponse], error) {
+	machine, err := s.operatorMachine(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	m := req.Msg
+	level, ok := alertLevels[m.GetLevel()]
+	if !ok {
+		return nil, invalid("level must be URGENT, WATCH or MINOR")
+	}
+	// NaN fails both comparisons and is refused too.
+	if p := m.GetProbability(); !(p >= 0 && p <= 1) {
+		return nil, invalid("probability must be 0 to 1")
+	}
+	if m.GetId() <= 0 {
+		return nil, invalid("id must be an alert of ListAlertsToTriage")
+	}
+	applied, err := s.cfg.Alerts.SubmitAlertLevel(ctx, machine.UserID, m.GetId(), level, m.GetProbability())
+	if err != nil {
+		return nil, s.triageError(ctx, req.Spec().Procedure, err)
+	}
+	return connect.NewResponse(&appv1.SubmitAlertTriageResponse{Applied: applied}), nil
 }
 
 // --------------------------------------------------------------- pushes

@@ -110,13 +110,15 @@ Watchdog không báo được khi chính `chat-api` sập. Cảnh báo cấp má
 
 Mọi nguồn kiểu Alertmanager hay Grafana **trong nhóm này** (watchdog "Giám sát" và Alertmanager của Victoria) được xếp mức một lần cho mỗi nhóm cảnh báo (`groupKey`), nhớ ở bảng `alert_triage` (giữ 30 ngày) nên lần lặp lại hay lúc hết vẫn giữ mức cũ ([`server/internal/hooks/triage.go`](../server/internal/hooks/triage.go)). Nguồn ở chat khác không bị xếp và không gửi đi đâu.
 
+Server không giữ khoá TypeSafe nào: khoá là khoá Cố vấn của tài khoản, chỉ nằm trên máy. Nhóm cảnh báo mới không phải `critical` được nhận ngay (2xx) rồi chờ ở bảng `alert_triage_waiting` khoảng 30 giây ([`triage_wait.go`](../server/internal/hooks/triage_wait.go)). Máy tunelo của chủ tenant (người đầu tiên trong `CHAT_OPERATOR_USER_IDS`) hoặc chủ nhóm "Vận hành chat", khi có khoá Cố vấn, hỏi server mỗi 5 giây qua `ListAlertsToTriage`, nhờ Jev chọn mức rồi gửi về bằng `SubmitAlertTriage` ([`apps/agent/src/core/alert-triage.ts`](../apps/agent/src/core/alert-triage.ts)). Một worker trong `chat-api` đăng tin ngay khi có mức, hoặc theo nhãn khi hết hạn chờ. `critical` đăng ngay, không chờ.
+
 | Mức | Khi nào | Trong nhóm |
 |---|---|---|
 | Gấp | nhãn `severity=critical` (code quyết, không hỏi Jev), hoặc Jev chọn gấp | tin có rung, dòng "🔴 Mức: gấp" |
-| Theo dõi | Jev chọn theo dõi, hoặc Jev chọn nhẹ mà chưa chắc (dưới 60%); không có Jev thì `severity=warning` | tin im lặng, dòng "🟠 Mức: theo dõi" |
-| Nhẹ | Jev chọn nhẹ từ 60%; không có Jev thì nhãn khác | không thành tin riêng; mỗi giờ một tin im lặng "🟡 Cảnh báo nhẹ trong giờ qua" liệt kê nhóm mới hay đổi trạng thái |
+| Theo dõi | Jev chọn theo dõi, hoặc Jev chọn nhẹ mà chưa chắc (dưới 60%); không máy nào gửi mức kịp thì `severity=warning` | tin im lặng, dòng "🟠 Mức: theo dõi" |
+| Nhẹ | Jev chọn nhẹ từ 60%; không máy nào gửi mức kịp thì nhãn khác | không thành tin riêng; mỗi giờ một tin im lặng "🟡 Cảnh báo nhẹ trong giờ qua" liệt kê nhóm mới hay đổi trạng thái |
 
-Jev (TypeSafe) chỉ nhận tên cảnh báo, nhãn mức, tóm tắt, máy, app và số cảnh báo; bật bằng `TYPESAFE_API_KEY`. Jev lỗi hay quá 6 giây thì xếp theo nhãn. Bảng hỏng thì tin vẫn đăng như cũ (log Warn `alert triage failed`). Telegram dự phòng cho critical đi thẳng từ Alertmanager, không qua Chat (`infra/victoria/alertmanager/alertmanager.yml` của workspace).
+Máy chỉ nhận và chỉ gửi Jev (TypeSafe) tên cảnh báo, nhãn mức, tóm tắt, máy, app và số cảnh báo, qua cùng bộ lọc gửi ra của Cố vấn. Không máy nào có khoá, máy tắt, Jev lỗi hay quá 6 giây thì sau hạn chờ xếp theo nhãn; dòng "· Jev xếp" chỉ hiện khi mức do Jev chọn. Bảng hỏng thì tin vẫn đăng như cũ (log Warn `alert triage failed`). Telegram dự phòng cho critical đi thẳng từ Alertmanager, không qua Chat (`infra/victoria/alertmanager/alertmanager.yml` của workspace).
 
 ### Tín hiệu phản hồi trong nhóm "Vận hành chat"
 

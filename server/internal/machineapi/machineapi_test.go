@@ -109,6 +109,8 @@ type env struct {
 	idp      *idptest.Provider
 	userID   int64
 	grants   *kicker
+	// alerts stands in for the hooks' alert triage.
+	alerts *triager
 	// machineKey is the machine's X25519 key: registerRequest proves it.
 	machineKey *ecdh.PrivateKey
 
@@ -170,7 +172,9 @@ func newEnv(t *testing.T) *env {
 	}
 	e := &env{t: t, store: st, notifier: &notifier{}, idp: provider, userID: u.ID, clock: time.Unix(1_800_000_000, 0),
 		grants: &kicker{}, machineKey: newKey(t)}
-	e.svc, err = New(Config{TenantID: tenant, TenantDomain: "hoandat.com", Resource: resource, KeyProofs: proofs, Grants: e.grants},
+	e.alerts = &triager{operator: u.ID}
+	e.svc, err = New(Config{TenantID: tenant, TenantDomain: "hoandat.com", Resource: resource, KeyProofs: proofs, Grants: e.grants,
+		Alerts: e.alerts},
 		st, verifier, e.notifier, ratelimit.NewMemory(), quiet)
 	if err != nil {
 		t.Fatal(err)

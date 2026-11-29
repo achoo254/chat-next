@@ -172,7 +172,9 @@ func (s *Service) Flush(ctx context.Context) error {
 	return nil
 }
 
-// Run flushes the counters every few seconds and, every hour, drops what is
+// Run flushes the counters every few seconds, posts the waiting alerts of
+// the operators' group (triage_wait.go) when they got a level or their wait
+// ended, and, every hour, drops what is
 // past retention: idempotency keys after 24 hours; alert groups, counters
 // and dead letters after 30 days. It returns when ctx ends (call Flush
 // after the chat dispatcher drained, to keep the last counts).
@@ -183,10 +185,21 @@ func (s *Service) Run(ctx context.Context) {
 	defer clean.Stop()
 	digest := time.NewTicker(digestEvery)
 	defer digest.Stop()
+	waiting := time.NewTicker(waitTick)
+	defer waiting.Stop()
+	postWaiting := func() {
+		if err := s.postWaiting(ctx); err != nil && ctx.Err() == nil {
+			s.logger.Warn("waiting alerts not posted; retrying shortly", "err", err)
+		}
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-waiting.C:
+			postWaiting()
+		case <-s.waitKick:
+			postWaiting()
 		case <-flush.C:
 			if err := s.Flush(ctx); err != nil && ctx.Err() == nil {
 				s.logger.Warn("hook counters not flushed; retrying later", "err", err)

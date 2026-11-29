@@ -18,6 +18,11 @@ import (
 // with a notification, watch posts silently, minor is not posted on its own
 // and goes into one silent digest an hour. Only hooks of the operators'
 // group are triaged, so no other chat's alerts are ever sent to Jev.
+//
+// The server holds no TypeSafe key (owner, 29/11/2026): the key is the
+// account's and stays on the operator's machine. A new group that is not
+// critical waits (triage_wait.go) until a machine of the operator sends
+// Jev's level, or the wait ends and the label decides.
 
 // Level is how much an alert group needs the operator now.
 type Level string
@@ -38,23 +43,23 @@ const (
 const (
 	// jevSureMin: below it a Jev pick other than urgent counts as watch.
 	jevSureMin = 0.6
-	// jevTimeout bounds the call inside the hook request's own deadline.
-	jevTimeout = 6 * time.Second
 	// digestEvery is the time between two digests of minor alerts.
 	digestEvery = time.Hour
 	// digestShownMax bounds the groups listed in one digest.
 	digestShownMax = 20
 )
 
-// Judge picks the level of an alert group; Sure is the probability of the
-// pick. An error falls back to the severity label.
-type Judge interface {
-	Level(ctx context.Context, alert format.AlertInfo) (Level, float64, error)
+// Valid reports whether l is one of the three levels.
+func (l Level) Valid() bool {
+	return l == LevelUrgent || l == LevelWatch || l == LevelMinor
 }
+
+// errNoPick: no machine sent Jev's level in time.
+var errNoPick = errors.New("no level from a machine")
 
 // Decide is the triage policy: the critical label always wins; otherwise
 // Jev's pick when it is sure enough (an unsure pick is watch), or the
-// label alone when Jev is not set up or fails.
+// label alone when no machine sent a level.
 func Decide(alert format.AlertInfo, pick Level, sure float64, jevErr error) (Level, string) {
 	if alert.Severity == "critical" {
 		return LevelUrgent, decidedByLabel
@@ -96,8 +101,9 @@ func (s *Service) inOpsGroup(ctx context.Context, chatID int64) (bool, error) {
 }
 
 // triage levels an alert group of the operators' group and marks the
-// notification to match. post is false for a minor group: it waits for the
-// hourly digest instead of a message of its own.
+// notification to match. post is false for a minor group (it waits for the
+// hourly digest instead of a message of its own) and for a new group that
+// waits for a machine's level (posted later by the waiting worker).
 func (s *Service) triage(ctx context.Context, h *hookRow, n *format.Notification) (post bool, err error) {
 	if n.Alert == nil || n.GroupKey == "" {
 		return true, nil
@@ -106,16 +112,43 @@ func (s *Service) triage(ctx context.Context, h *hookRow, n *format.Notification
 	if err != nil || !ops {
 		return true, err
 	}
-	var level Level
-	var decidedBy string
+	level, decidedBy, known, err := s.knownLevel(ctx, h.ID, n.GroupKey)
+	switch {
+	case err != nil:
+		return true, err
+	case known:
+	case n.Alert.Severity == "critical":
+		level, decidedBy = Decide(*n.Alert, "", 0, errNoPick)
+	default:
+		if err := s.wait(ctx, h, n); err != nil {
+			return true, err
+		}
+		return false, nil
+	}
+	// Posted now: a wait of the group from before is over.
+	if err := s.forgetWaiting(ctx, h.ID, n.GroupKey); err != nil {
+		return true, err
+	}
+	return s.applyLevel(ctx, h, n, level, decidedBy)
+}
+
+// knownLevel is the level the group got earlier; known is false for a new
+// group.
+func (s *Service) knownLevel(ctx context.Context, hookID, groupKey string) (level Level, decidedBy string, known bool, err error) {
 	err = s.pool.QueryRow(ctx, `SELECT level, decided_by FROM alert_triage WHERE hook_id = $1 AND group_key = $2`,
-		h.ID, n.GroupKey).Scan(&level, &decidedBy)
+		hookID, groupKey).Scan(&level, &decidedBy)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		level, decidedBy = s.decide(ctx, *n.Alert)
+		return "", "", false, nil
 	case err != nil:
-		return true, fmt.Errorf("hooks: read triage: %w", err)
+		return "", "", false, fmt.Errorf("hooks: read triage: %w", err)
 	}
+	return level, decidedBy, true, nil
+}
+
+// applyLevel keeps the group's level and marks n to match; post is false
+// for a minor group.
+func (s *Service) applyLevel(ctx context.Context, h *hookRow, n *format.Notification, level Level, decidedBy string) (bool, error) {
 	if _, err := s.pool.Exec(ctx, `
 		INSERT INTO alert_triage (hook_id, group_key, level, decided_by, name, summary, status, pending)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -134,20 +167,6 @@ func (s *Service) triage(ctx context.Context, h *hookRow, n *format.Notification
 		n.Text += line
 	}
 	return true, nil
-}
-
-// decide asks Jev when it is set up; any failure falls back to the label.
-func (s *Service) decide(ctx context.Context, alert format.AlertInfo) (Level, string) {
-	if alert.Severity == "critical" || s.judge == nil {
-		return Decide(alert, "", 0, errors.New("no judge"))
-	}
-	ctx, cancel := context.WithTimeout(ctx, jevTimeout)
-	defer cancel()
-	pick, sure, err := s.judge.Level(ctx, alert)
-	if err != nil {
-		s.logger.Warn("alert triage: Jev failed, using the severity label", "err", err)
-	}
-	return Decide(alert, pick, sure, err)
 }
 
 // DigestRow is one minor group waiting for the digest.

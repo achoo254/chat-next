@@ -90,6 +90,62 @@ func (NeedsInputKind) EnumDescriptor() ([]byte, []int) {
 	return file_app_v1_machines_proto_rawDescGZIP(), []int{0}
 }
 
+// How much an alert group needs the operator now.
+type AlertLevel int32
+
+const (
+	AlertLevel_ALERT_LEVEL_UNSPECIFIED AlertLevel = 0
+	// Posted with a notification.
+	AlertLevel_ALERT_LEVEL_URGENT AlertLevel = 1
+	// Posted silently.
+	AlertLevel_ALERT_LEVEL_WATCH AlertLevel = 2
+	// Not posted on its own: listed in the hourly digest.
+	AlertLevel_ALERT_LEVEL_MINOR AlertLevel = 3
+)
+
+// Enum value maps for AlertLevel.
+var (
+	AlertLevel_name = map[int32]string{
+		0: "ALERT_LEVEL_UNSPECIFIED",
+		1: "ALERT_LEVEL_URGENT",
+		2: "ALERT_LEVEL_WATCH",
+		3: "ALERT_LEVEL_MINOR",
+	}
+	AlertLevel_value = map[string]int32{
+		"ALERT_LEVEL_UNSPECIFIED": 0,
+		"ALERT_LEVEL_URGENT":      1,
+		"ALERT_LEVEL_WATCH":       2,
+		"ALERT_LEVEL_MINOR":       3,
+	}
+)
+
+func (x AlertLevel) Enum() *AlertLevel {
+	p := new(AlertLevel)
+	*p = x
+	return p
+}
+
+func (x AlertLevel) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AlertLevel) Descriptor() protoreflect.EnumDescriptor {
+	return file_app_v1_machines_proto_enumTypes[1].Descriptor()
+}
+
+func (AlertLevel) Type() protoreflect.EnumType {
+	return &file_app_v1_machines_proto_enumTypes[1]
+}
+
+func (x AlertLevel) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AlertLevel.Descriptor instead.
+func (AlertLevel) EnumDescriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{1}
+}
+
 // A machine of the directory.
 type Machine struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1669,6 +1725,289 @@ func (*UnregisterMachineResponse) Descriptor() ([]byte, []int) {
 	return file_app_v1_machines_proto_rawDescGZIP(), []int{28}
 }
 
+type ListAlertsToTriageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAlertsToTriageRequest) Reset() {
+	*x = ListAlertsToTriageRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAlertsToTriageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAlertsToTriageRequest) ProtoMessage() {}
+
+func (x *ListAlertsToTriageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAlertsToTriageRequest.ProtoReflect.Descriptor instead.
+func (*ListAlertsToTriageRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{29}
+}
+
+// What Jev reads of an alert group: plain words, no URLs, no labels beyond
+// these.
+type AlertToTriage struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Opaque id of the waiting alert, for SubmitAlertTriage.
+	Id   int64  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The group's severity label ("warning", "info", ...; never "critical",
+	// which is urgent without asking).
+	Severity string `protobuf:"bytes,3,opt,name=severity,proto3" json:"severity,omitempty"`
+	Summary  string `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
+	Host     string `protobuf:"bytes,5,opt,name=host,proto3" json:"host,omitempty"`
+	App      string `protobuf:"bytes,6,opt,name=app,proto3" json:"app,omitempty"`
+	// How many alerts the group holds.
+	Count         int32 `protobuf:"varint,7,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AlertToTriage) Reset() {
+	*x = AlertToTriage{}
+	mi := &file_app_v1_machines_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AlertToTriage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AlertToTriage) ProtoMessage() {}
+
+func (x *AlertToTriage) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AlertToTriage.ProtoReflect.Descriptor instead.
+func (*AlertToTriage) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *AlertToTriage) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *AlertToTriage) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AlertToTriage) GetSeverity() string {
+	if x != nil {
+		return x.Severity
+	}
+	return ""
+}
+
+func (x *AlertToTriage) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *AlertToTriage) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *AlertToTriage) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+func (x *AlertToTriage) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type ListAlertsToTriageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Alerts        []*AlertToTriage       `protobuf:"bytes,1,rep,name=alerts,proto3" json:"alerts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAlertsToTriageResponse) Reset() {
+	*x = ListAlertsToTriageResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAlertsToTriageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAlertsToTriageResponse) ProtoMessage() {}
+
+func (x *ListAlertsToTriageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAlertsToTriageResponse.ProtoReflect.Descriptor instead.
+func (*ListAlertsToTriageResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ListAlertsToTriageResponse) GetAlerts() []*AlertToTriage {
+	if x != nil {
+		return x.Alerts
+	}
+	return nil
+}
+
+type SubmitAlertTriageRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Level AlertLevel             `protobuf:"varint,2,opt,name=level,proto3,enum=app.v1.AlertLevel" json:"level,omitempty"`
+	// Jev's probability of the level, 0 to 1.
+	Probability   float64 `protobuf:"fixed64,3,opt,name=probability,proto3" json:"probability,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitAlertTriageRequest) Reset() {
+	*x = SubmitAlertTriageRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitAlertTriageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitAlertTriageRequest) ProtoMessage() {}
+
+func (x *SubmitAlertTriageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitAlertTriageRequest.ProtoReflect.Descriptor instead.
+func (*SubmitAlertTriageRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *SubmitAlertTriageRequest) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *SubmitAlertTriageRequest) GetLevel() AlertLevel {
+	if x != nil {
+		return x.Level
+	}
+	return AlertLevel_ALERT_LEVEL_UNSPECIFIED
+}
+
+func (x *SubmitAlertTriageRequest) GetProbability() float64 {
+	if x != nil {
+		return x.Probability
+	}
+	return 0
+}
+
+type SubmitAlertTriageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Applied       bool                   `protobuf:"varint,1,opt,name=applied,proto3" json:"applied,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitAlertTriageResponse) Reset() {
+	*x = SubmitAlertTriageResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitAlertTriageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitAlertTriageResponse) ProtoMessage() {}
+
+func (x *SubmitAlertTriageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitAlertTriageResponse.ProtoReflect.Descriptor instead.
+func (*SubmitAlertTriageResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *SubmitAlertTriageResponse) GetApplied() bool {
+	if x != nil {
+		return x.Applied
+	}
+	return false
+}
+
 var File_app_v1_machines_proto protoreflect.FileDescriptor
 
 const file_app_v1_machines_proto_rawDesc = "" +
@@ -1782,13 +2121,36 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"providerId\"\x1a\n" +
 	"\x18NotifyNeedsInputResponse\"\x1a\n" +
 	"\x18UnregisterMachineRequest\"\x1b\n" +
-	"\x19UnregisterMachineResponse*\xdc\x01\n" +
+	"\x19UnregisterMachineResponse\"\x1b\n" +
+	"\x19ListAlertsToTriageRequest\"\xa9\x01\n" +
+	"\rAlertToTriage\x12\x12\n" +
+	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
+	"\bseverity\x18\x03 \x01(\tR\bseverity\x12\x18\n" +
+	"\asummary\x18\x04 \x01(\tR\asummary\x12\x12\n" +
+	"\x04host\x18\x05 \x01(\tR\x04host\x12\x10\n" +
+	"\x03app\x18\x06 \x01(\tR\x03app\x12\x14\n" +
+	"\x05count\x18\a \x01(\x05R\x05count\"K\n" +
+	"\x1aListAlertsToTriageResponse\x12-\n" +
+	"\x06alerts\x18\x01 \x03(\v2\x15.app.v1.AlertToTriageR\x06alerts\"z\n" +
+	"\x18SubmitAlertTriageRequest\x12\x12\n" +
+	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12(\n" +
+	"\x05level\x18\x02 \x01(\x0e2\x12.app.v1.AlertLevelR\x05level\x12 \n" +
+	"\vprobability\x18\x03 \x01(\x01R\vprobability\"5\n" +
+	"\x19SubmitAlertTriageResponse\x12\x18\n" +
+	"\aapplied\x18\x01 \x01(\bR\aapplied*\xdc\x01\n" +
 	"\x0eNeedsInputKind\x12 \n" +
 	"\x1cNEEDS_INPUT_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19NEEDS_INPUT_KIND_APPROVAL\x10\x01\x12\x1d\n" +
 	"\x19NEEDS_INPUT_KIND_QUESTION\x10\x02\x12\x1f\n" +
 	"\x1bNEEDS_INPUT_KIND_USAGE_HINT\x10\x04\x12#\n" +
-	"\x1fNEEDS_INPUT_KIND_ADVISOR_ANSWER\x10\x05\"\x04\b\x03\x10\x03*\x1eNEEDS_INPUT_KIND_DEVICE_PAIRED2\xc2\x04\n" +
+	"\x1fNEEDS_INPUT_KIND_ADVISOR_ANSWER\x10\x05\"\x04\b\x03\x10\x03*\x1eNEEDS_INPUT_KIND_DEVICE_PAIRED*o\n" +
+	"\n" +
+	"AlertLevel\x12\x1b\n" +
+	"\x17ALERT_LEVEL_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12ALERT_LEVEL_URGENT\x10\x01\x12\x15\n" +
+	"\x11ALERT_LEVEL_WATCH\x10\x02\x12\x15\n" +
+	"\x11ALERT_LEVEL_MINOR\x10\x032\xc2\x04\n" +
 	"\x0fMachinesService\x12I\n" +
 	"\fListMachines\x12\x1b.app.v1.ListMachinesRequest\x1a\x1c.app.v1.ListMachinesResponse\x12L\n" +
 	"\rRenameMachine\x12\x1c.app.v1.RenameMachineRequest\x1a\x1d.app.v1.RenameMachineResponse\x12L\n" +
@@ -1796,13 +2158,15 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x15GetDeviceKeyChallenge\x12$.app.v1.GetDeviceKeyChallengeRequest\x1a%.app.v1.GetDeviceKeyChallengeResponse\x12O\n" +
 	"\x0eRegisterDevice\x12\x1d.app.v1.RegisterDeviceRequest\x1a\x1e.app.v1.RegisterDeviceResponse\x12F\n" +
 	"\vListDevices\x12\x1a.app.v1.ListDevicesRequest\x1a\x1b.app.v1.ListDevicesResponse\x12I\n" +
-	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\xc5\x03\n" +
+	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\xfc\x04\n" +
 	"\x13MachineAgentService\x12g\n" +
 	"\x16GetMachineKeyChallenge\x12%.app.v1.GetMachineKeyChallengeRequest\x1a&.app.v1.GetMachineKeyChallengeResponse\x12R\n" +
 	"\x0fRegisterMachine\x12\x1e.app.v1.RegisterMachineRequest\x1a\x1f.app.v1.RegisterMachineResponse\x12@\n" +
 	"\tHeartbeat\x12\x18.app.v1.HeartbeatRequest\x1a\x19.app.v1.HeartbeatResponse\x12U\n" +
 	"\x10NotifyNeedsInput\x12\x1f.app.v1.NotifyNeedsInputRequest\x1a .app.v1.NotifyNeedsInputResponse\x12X\n" +
-	"\x11UnregisterMachine\x12 .app.v1.UnregisterMachineRequest\x1a!.app.v1.UnregisterMachineResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
+	"\x11UnregisterMachine\x12 .app.v1.UnregisterMachineRequest\x1a!.app.v1.UnregisterMachineResponse\x12[\n" +
+	"\x12ListAlertsToTriage\x12!.app.v1.ListAlertsToTriageRequest\x1a\".app.v1.ListAlertsToTriageResponse\x12X\n" +
+	"\x11SubmitAlertTriage\x12 .app.v1.SubmitAlertTriageRequest\x1a!.app.v1.SubmitAlertTriageResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
 
 var (
 	file_app_v1_machines_proto_rawDescOnce sync.Once
@@ -1816,81 +2180,93 @@ func file_app_v1_machines_proto_rawDescGZIP() []byte {
 	return file_app_v1_machines_proto_rawDescData
 }
 
-var file_app_v1_machines_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_app_v1_machines_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_app_v1_machines_proto_goTypes = []any{
 	(NeedsInputKind)(0),                    // 0: app.v1.NeedsInputKind
-	(*Machine)(nil),                        // 1: app.v1.Machine
-	(*KeyChallenge)(nil),                   // 2: app.v1.KeyChallenge
-	(*KeyProof)(nil),                       // 3: app.v1.KeyProof
-	(*AccountDevice)(nil),                  // 4: app.v1.AccountDevice
-	(*ListMachinesRequest)(nil),            // 5: app.v1.ListMachinesRequest
-	(*ListMachinesResponse)(nil),           // 6: app.v1.ListMachinesResponse
-	(*RenameMachineRequest)(nil),           // 7: app.v1.RenameMachineRequest
-	(*RenameMachineResponse)(nil),          // 8: app.v1.RenameMachineResponse
-	(*RevokeMachineRequest)(nil),           // 9: app.v1.RevokeMachineRequest
-	(*RevokeMachineResponse)(nil),          // 10: app.v1.RevokeMachineResponse
-	(*GetDeviceKeyChallengeRequest)(nil),   // 11: app.v1.GetDeviceKeyChallengeRequest
-	(*GetDeviceKeyChallengeResponse)(nil),  // 12: app.v1.GetDeviceKeyChallengeResponse
-	(*RegisterDeviceRequest)(nil),          // 13: app.v1.RegisterDeviceRequest
-	(*RegisterDeviceResponse)(nil),         // 14: app.v1.RegisterDeviceResponse
-	(*ListDevicesRequest)(nil),             // 15: app.v1.ListDevicesRequest
-	(*ListDevicesResponse)(nil),            // 16: app.v1.ListDevicesResponse
-	(*RevokeDeviceRequest)(nil),            // 17: app.v1.RevokeDeviceRequest
-	(*RevokeDeviceResponse)(nil),           // 18: app.v1.RevokeDeviceResponse
-	(*GetMachineKeyChallengeRequest)(nil),  // 19: app.v1.GetMachineKeyChallengeRequest
-	(*GetMachineKeyChallengeResponse)(nil), // 20: app.v1.GetMachineKeyChallengeResponse
-	(*RegisterMachineRequest)(nil),         // 21: app.v1.RegisterMachineRequest
-	(*RegisterMachineResponse)(nil),        // 22: app.v1.RegisterMachineResponse
-	(*HeartbeatRequest)(nil),               // 23: app.v1.HeartbeatRequest
-	(*TrustedDevice)(nil),                  // 24: app.v1.TrustedDevice
-	(*HeartbeatResponse)(nil),              // 25: app.v1.HeartbeatResponse
-	(*NotifyNeedsInputRequest)(nil),        // 26: app.v1.NotifyNeedsInputRequest
-	(*NotifyNeedsInputResponse)(nil),       // 27: app.v1.NotifyNeedsInputResponse
-	(*UnregisterMachineRequest)(nil),       // 28: app.v1.UnregisterMachineRequest
-	(*UnregisterMachineResponse)(nil),      // 29: app.v1.UnregisterMachineResponse
+	(AlertLevel)(0),                        // 1: app.v1.AlertLevel
+	(*Machine)(nil),                        // 2: app.v1.Machine
+	(*KeyChallenge)(nil),                   // 3: app.v1.KeyChallenge
+	(*KeyProof)(nil),                       // 4: app.v1.KeyProof
+	(*AccountDevice)(nil),                  // 5: app.v1.AccountDevice
+	(*ListMachinesRequest)(nil),            // 6: app.v1.ListMachinesRequest
+	(*ListMachinesResponse)(nil),           // 7: app.v1.ListMachinesResponse
+	(*RenameMachineRequest)(nil),           // 8: app.v1.RenameMachineRequest
+	(*RenameMachineResponse)(nil),          // 9: app.v1.RenameMachineResponse
+	(*RevokeMachineRequest)(nil),           // 10: app.v1.RevokeMachineRequest
+	(*RevokeMachineResponse)(nil),          // 11: app.v1.RevokeMachineResponse
+	(*GetDeviceKeyChallengeRequest)(nil),   // 12: app.v1.GetDeviceKeyChallengeRequest
+	(*GetDeviceKeyChallengeResponse)(nil),  // 13: app.v1.GetDeviceKeyChallengeResponse
+	(*RegisterDeviceRequest)(nil),          // 14: app.v1.RegisterDeviceRequest
+	(*RegisterDeviceResponse)(nil),         // 15: app.v1.RegisterDeviceResponse
+	(*ListDevicesRequest)(nil),             // 16: app.v1.ListDevicesRequest
+	(*ListDevicesResponse)(nil),            // 17: app.v1.ListDevicesResponse
+	(*RevokeDeviceRequest)(nil),            // 18: app.v1.RevokeDeviceRequest
+	(*RevokeDeviceResponse)(nil),           // 19: app.v1.RevokeDeviceResponse
+	(*GetMachineKeyChallengeRequest)(nil),  // 20: app.v1.GetMachineKeyChallengeRequest
+	(*GetMachineKeyChallengeResponse)(nil), // 21: app.v1.GetMachineKeyChallengeResponse
+	(*RegisterMachineRequest)(nil),         // 22: app.v1.RegisterMachineRequest
+	(*RegisterMachineResponse)(nil),        // 23: app.v1.RegisterMachineResponse
+	(*HeartbeatRequest)(nil),               // 24: app.v1.HeartbeatRequest
+	(*TrustedDevice)(nil),                  // 25: app.v1.TrustedDevice
+	(*HeartbeatResponse)(nil),              // 26: app.v1.HeartbeatResponse
+	(*NotifyNeedsInputRequest)(nil),        // 27: app.v1.NotifyNeedsInputRequest
+	(*NotifyNeedsInputResponse)(nil),       // 28: app.v1.NotifyNeedsInputResponse
+	(*UnregisterMachineRequest)(nil),       // 29: app.v1.UnregisterMachineRequest
+	(*UnregisterMachineResponse)(nil),      // 30: app.v1.UnregisterMachineResponse
+	(*ListAlertsToTriageRequest)(nil),      // 31: app.v1.ListAlertsToTriageRequest
+	(*AlertToTriage)(nil),                  // 32: app.v1.AlertToTriage
+	(*ListAlertsToTriageResponse)(nil),     // 33: app.v1.ListAlertsToTriageResponse
+	(*SubmitAlertTriageRequest)(nil),       // 34: app.v1.SubmitAlertTriageRequest
+	(*SubmitAlertTriageResponse)(nil),      // 35: app.v1.SubmitAlertTriageResponse
 }
 var file_app_v1_machines_proto_depIdxs = []int32{
-	2,  // 0: app.v1.KeyProof.challenge:type_name -> app.v1.KeyChallenge
-	1,  // 1: app.v1.ListMachinesResponse.machines:type_name -> app.v1.Machine
-	1,  // 2: app.v1.RenameMachineResponse.machine:type_name -> app.v1.Machine
-	2,  // 3: app.v1.GetDeviceKeyChallengeResponse.challenge:type_name -> app.v1.KeyChallenge
-	3,  // 4: app.v1.RegisterDeviceRequest.proof:type_name -> app.v1.KeyProof
-	4,  // 5: app.v1.RegisterDeviceResponse.device:type_name -> app.v1.AccountDevice
-	4,  // 6: app.v1.ListDevicesResponse.devices:type_name -> app.v1.AccountDevice
-	2,  // 7: app.v1.GetMachineKeyChallengeResponse.challenge:type_name -> app.v1.KeyChallenge
-	3,  // 8: app.v1.RegisterMachineRequest.proof:type_name -> app.v1.KeyProof
-	24, // 9: app.v1.HeartbeatResponse.trusted_devices:type_name -> app.v1.TrustedDevice
+	3,  // 0: app.v1.KeyProof.challenge:type_name -> app.v1.KeyChallenge
+	2,  // 1: app.v1.ListMachinesResponse.machines:type_name -> app.v1.Machine
+	2,  // 2: app.v1.RenameMachineResponse.machine:type_name -> app.v1.Machine
+	3,  // 3: app.v1.GetDeviceKeyChallengeResponse.challenge:type_name -> app.v1.KeyChallenge
+	4,  // 4: app.v1.RegisterDeviceRequest.proof:type_name -> app.v1.KeyProof
+	5,  // 5: app.v1.RegisterDeviceResponse.device:type_name -> app.v1.AccountDevice
+	5,  // 6: app.v1.ListDevicesResponse.devices:type_name -> app.v1.AccountDevice
+	3,  // 7: app.v1.GetMachineKeyChallengeResponse.challenge:type_name -> app.v1.KeyChallenge
+	4,  // 8: app.v1.RegisterMachineRequest.proof:type_name -> app.v1.KeyProof
+	25, // 9: app.v1.HeartbeatResponse.trusted_devices:type_name -> app.v1.TrustedDevice
 	0,  // 10: app.v1.NotifyNeedsInputRequest.kind:type_name -> app.v1.NeedsInputKind
-	5,  // 11: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
-	7,  // 12: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
-	9,  // 13: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
-	11, // 14: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
-	13, // 15: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
-	15, // 16: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
-	17, // 17: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
-	19, // 18: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
-	21, // 19: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
-	23, // 20: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
-	26, // 21: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
-	28, // 22: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
-	6,  // 23: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
-	8,  // 24: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
-	10, // 25: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
-	12, // 26: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
-	14, // 27: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
-	16, // 28: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
-	18, // 29: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
-	20, // 30: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
-	22, // 31: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
-	25, // 32: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
-	27, // 33: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
-	29, // 34: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
-	23, // [23:35] is the sub-list for method output_type
-	11, // [11:23] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	32, // 11: app.v1.ListAlertsToTriageResponse.alerts:type_name -> app.v1.AlertToTriage
+	1,  // 12: app.v1.SubmitAlertTriageRequest.level:type_name -> app.v1.AlertLevel
+	6,  // 13: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
+	8,  // 14: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
+	10, // 15: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
+	12, // 16: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
+	14, // 17: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
+	16, // 18: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
+	18, // 19: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
+	20, // 20: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
+	22, // 21: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
+	24, // 22: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
+	27, // 23: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
+	29, // 24: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
+	31, // 25: app.v1.MachineAgentService.ListAlertsToTriage:input_type -> app.v1.ListAlertsToTriageRequest
+	34, // 26: app.v1.MachineAgentService.SubmitAlertTriage:input_type -> app.v1.SubmitAlertTriageRequest
+	7,  // 27: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
+	9,  // 28: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
+	11, // 29: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
+	13, // 30: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
+	15, // 31: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
+	17, // 32: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
+	19, // 33: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
+	21, // 34: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
+	23, // 35: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
+	26, // 36: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
+	28, // 37: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
+	30, // 38: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
+	33, // 39: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
+	35, // 40: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
+	27, // [27:41] is the sub-list for method output_type
+	13, // [13:27] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_machines_proto_init() }
@@ -1903,8 +2279,8 @@ func file_app_v1_machines_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_machines_proto_rawDesc), len(file_app_v1_machines_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   29,
+			NumEnums:      2,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

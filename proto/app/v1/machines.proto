@@ -98,6 +98,21 @@ service MachineAgentService {
   // from the web (the IdP grant of its sign-in is revoked too): tunelo
   // logout. Succeeds again for a machine already removed.
   rpc UnregisterMachine(UnregisterMachineRequest) returns (UnregisterMachineResponse);
+  // The alerts of the operators' group that wait for a level, oldest first
+  // (at most 20): the account's TypeSafe key stays on the machine, so the
+  // server asks a machine of the operator to have Jev level them. Only the
+  // tenant's owner or the owner of the operators' group may call; anyone
+  // else fails with permission_denied "not_operator", a revoked machine
+  // with permission_denied "machine_revoked". Each alert waits about 30 s;
+  // after that it is posted by its severity label alone.
+  rpc ListAlertsToTriage(ListAlertsToTriageRequest) returns (ListAlertsToTriageResponse);
+  // The level Jev picked for an alert of ListAlertsToTriage, and how sure
+  // it is. The server keeps its own rule (a critical label stays urgent,
+  // an unsure pick is watch). applied is false when the alert no longer
+  // waits (posted by its label already, or levelled by another machine).
+  // Same permissions as ListAlertsToTriage; invalid_argument for an unknown
+  // level or a probability outside 0 to 1.
+  rpc SubmitAlertTriage(SubmitAlertTriageRequest) returns (SubmitAlertTriageResponse);
 }
 
 // A machine of the directory.
@@ -338,3 +353,47 @@ message NotifyNeedsInputResponse {}
 message UnregisterMachineRequest {}
 
 message UnregisterMachineResponse {}
+
+message ListAlertsToTriageRequest {}
+
+// What Jev reads of an alert group: plain words, no URLs, no labels beyond
+// these.
+message AlertToTriage {
+  // Opaque id of the waiting alert, for SubmitAlertTriage.
+  int64 id = 1 [jstype = JS_NUMBER];
+  string name = 2;
+  // The group's severity label ("warning", "info", ...; never "critical",
+  // which is urgent without asking).
+  string severity = 3;
+  string summary = 4;
+  string host = 5;
+  string app = 6;
+  // How many alerts the group holds.
+  int32 count = 7;
+}
+
+message ListAlertsToTriageResponse {
+  repeated AlertToTriage alerts = 1;
+}
+
+// How much an alert group needs the operator now.
+enum AlertLevel {
+  ALERT_LEVEL_UNSPECIFIED = 0;
+  // Posted with a notification.
+  ALERT_LEVEL_URGENT = 1;
+  // Posted silently.
+  ALERT_LEVEL_WATCH = 2;
+  // Not posted on its own: listed in the hourly digest.
+  ALERT_LEVEL_MINOR = 3;
+}
+
+message SubmitAlertTriageRequest {
+  int64 id = 1 [jstype = JS_NUMBER];
+  AlertLevel level = 2;
+  // Jev's probability of the level, 0 to 1.
+  double probability = 3;
+}
+
+message SubmitAlertTriageResponse {
+  bool applied = 1;
+}
