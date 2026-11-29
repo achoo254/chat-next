@@ -29,6 +29,16 @@ export interface OnedashSource {
 	token: string;
 }
 
+export interface MyinetSearch {
+	baseUrl: string;
+	path: string;
+	/** The `api` field of the body, when the portal wants one. */
+	apiName?: string;
+	account: string;
+	/** The Cookie header value. */
+	cookie: string;
+}
+
 export interface LocalRepoSource {
 	dir: string;
 	/** The GitLab project its remote points to. */
@@ -39,8 +49,8 @@ export interface LocalRepoSource {
 export interface WorkSources {
 	gitlab?: GitlabSource;
 	onedash: OnedashSource[];
-	/** Declared (the portal's label): its tool answers that it is not connected. */
-	myinet?: { label: string };
+	/** Declared (the portal's label); `search` set when its KPI search endpoint is configured with every cookie. */
+	myinet?: { label: string; search?: MyinetSearch };
 	localRepos: LocalRepoSource[];
 }
 
@@ -109,10 +119,19 @@ export async function loadWorkCredentials(configDir: string): Promise<WorkCreden
 		status.push({ source: `onedash ${server.name}`, ok: token !== undefined, detail: token ? "token found" : `${server.tokenEnv} is missing in the env files` });
 	}
 	if (manifest.myinet) {
-		const label = manifest.myinet.label ?? DEFAULT_PORTAL_LABEL;
-		sources.myinet = { label };
-		const missing = manifest.myinet.cookieEnvs.filter((name) => secret(name) === undefined);
-		status.push({ source: `myinet ${label}`, ok: false, detail: missing.length === 0 ? "cookies found; not connected yet" : `${missing.join(", ")} missing; not connected yet` });
+		const m = manifest.myinet;
+		const label = m.label ?? DEFAULT_PORTAL_LABEL;
+		const missing = m.cookieEnvs.filter((name) => secret(name) === undefined);
+		const endpoint = m.baseUrl !== undefined && m.kpiSearchPath !== undefined && m.account !== undefined;
+		const cookie = m.cookieEnvs.map((name) => `${name}=${secret(name) ?? ""}`).join("; ");
+		const search: MyinetSearch | undefined =
+			endpoint && missing.length === 0 && m.baseUrl && m.kpiSearchPath && m.account
+				? { baseUrl: m.baseUrl.replace(/\/+$/, ""), path: m.kpiSearchPath, account: m.account, cookie, ...(m.kpiApiName ? { apiName: m.kpiApiName } : {}) }
+				: undefined;
+		sources.myinet = { label, ...(search ? { search } : {}) };
+		// Never counted for the work credentials flag (ready): the portal's session expires on its own.
+		const detail = search ? "KPI search configured, cookies found (not counted for readiness)" : missing.length > 0 ? `${missing.join(", ")} missing; not connected` : "baseUrl, kpiSearchPath or account missing; not connected";
+		status.push({ source: `myinet ${label}`, ok: search !== undefined, detail });
 	}
 	const projects = manifest.gitlab?.projects ?? [];
 	for (const given of manifest.localRepos ?? []) {

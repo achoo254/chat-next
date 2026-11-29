@@ -44,8 +44,23 @@ export const workFactsManifestSchema = z.object({
 		.array(z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/), url: baseUrl, tokenEnv: envName }))
 		.max(10)
 		.optional(),
-	/** The KPI portal: what the user calls it, and the variables of its session cookies. */
-	myinet: z.object({ label: z.string().min(1).max(64).optional(), cookieEnvs: z.array(envName).min(1).max(10) }).optional(),
+	/**
+	 * The KPI portal: what the user calls it, the variables of its session
+	 * cookies (each sent under its variable's name), and its one KPI search
+	 * endpoint (POST): the address, the path, the `api` field its body echoes
+	 * and the account whose KPI it lists. Without the address, path and
+	 * account the portal is declared but not connected.
+	 */
+	myinet: z
+		.object({
+			label: z.string().min(1).max(64).optional(),
+			cookieEnvs: z.array(envName).min(1).max(10),
+			baseUrl: baseUrl.optional(),
+			kpiSearchPath: z.string().regex(/^(\/[\w.-]+)+$/, "must be a path such as /api/x/search").refine((p) => !p.split("/").includes(".."), "must not climb").optional(),
+			kpiApiName: z.string().regex(/^(\/[\w.-]+)+$/).max(200).optional(),
+			account: z.string().email().max(200).optional(),
+		})
+		.optional(),
 	/** Local clones of the GitLab projects (absolute paths). */
 	localRepos: z.array(z.string().min(1).max(1024)).max(20).optional(),
 });
