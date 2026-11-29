@@ -4,7 +4,9 @@
 // each person's privacy allows; the search matches names without accents. A
 // row opens the profile card on the right (full screen on narrow screens,
 // with a way back): message, new group with them, block, the date you added
-// them and the groups you share.
+// them and the groups you share. Below the list, the Telegram and Zalo
+// sections hold the user's contact profiles (contact-profiles-section.tsx);
+// a profile's row opens its own card (contact-profile-card.tsx).
 import { fold } from "@achoo254/chat-core";
 import { useState, type ReactNode } from "react";
 import { useLoader } from "../../components/delayed-loader.tsx";
@@ -14,10 +16,13 @@ import { useI18n } from "../../i18n/i18n.tsx";
 import { Link, navigate, paths } from "../../router.tsx";
 import { useScreensCopy } from "../copy/use-screens-copy.ts";
 import { contactsOf, useContacts } from "../data/contacts.ts";
+import { useContactProfiles } from "../data/contact-profiles.ts";
 import type { Contact } from "../data/remote.ts";
 import { useServices, useUser } from "../data/services.tsx";
 import { useCommonChats } from "./common-chats.tsx";
 import { ContactRow } from "./contact-row.tsx";
+import { ContactProfileCard } from "./contact-profile-card.tsx";
+import { ContactProfilesSection } from "./contact-profiles-section.tsx";
 import { ChatAvatar, CopyButton, useDomId } from "./parts.tsx";
 import { presenceText } from "./presence.tsx";
 import { useUi } from "./ui-context.tsx";
@@ -29,6 +34,8 @@ export function ContactsView({ userId }: { userId: number }) {
 	const { remote } = useServices();
 	const ui = useUi();
 	const contacts = useContacts(remote);
+	const [, profiles] = useContactProfiles();
+	const profile = profiles.byId.get(userId);
 	// One loader with the view's code (LoaderBoundary in chat-screen.tsx), which also starts the load.
 	const loader = useLoader(contacts.status === "idle" || contacts.status === "loading", copy.common.loading);
 	const [query, setQuery] = useState("");
@@ -129,7 +136,10 @@ export function ContactsView({ userId }: { userId: number }) {
 						<span>{t.byName}</span>
 					</div>
 				)}
-				{body}
+				<div className="cp-scroll">
+					{body}
+					<ContactProfilesSection needle={needle} userId={userId} />
+				</div>
 			</section>
 			<section className="convo contact-main" aria-label={t.title}>
 				{userId === 0 ? (
@@ -138,6 +148,8 @@ export function ContactsView({ userId }: { userId: number }) {
 						<strong>{t.pickTitle}</strong>
 						<span>{t.pickBody}</span>
 					</div>
+				) : profile !== undefined ? (
+					<ContactProfileCard key={userId} profile={profile} />
 				) : (
 					<ContactCard key={userId} userId={userId} listed={contacts.entries.find((entry) => entry.person.id === userId)} />
 				)}

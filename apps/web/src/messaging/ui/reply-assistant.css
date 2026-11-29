@@ -1,0 +1,44 @@
+/* The reply assistant's card in the AI box and the contact profiles (Danh bạ › Telegram, Zalo), loaded with them.
+   Only the app's own tokens; the rows, buttons and sections are the app's (info-sec, row, chip, btn). */
+
+/* Danh bạ: the Telegram and Zalo sections under the contact list. */
+.cp-section-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-1); color: var(--c-text-muted); font-size: 0.8125rem; font-weight: 600; text-transform: uppercase; }
+.cp-section-head .grow { flex: 1; }
+.cp-note { margin: 0; padding: 0 var(--space-3) var(--space-2); color: var(--c-text-muted); font-size: 0.75rem; }
+.cp-empty { margin: 0; padding: var(--space-1) var(--space-3) var(--space-2); color: var(--c-text-muted); font-size: 0.8125rem; }
+.cp-tag { padding: 0 var(--space-1); border-radius: var(--radius-sm); background: var(--c-surface-subtle); font-size: 0.75rem; }
+
+/* The profile card and its open items. */
+.cp-card .cp-fields { display: grid; gap: var(--space-2); margin: 0; }
+.cp-card .cp-fields dt { color: var(--c-text-muted); font-size: 0.75rem; }
+.cp-card .cp-fields dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cp-item { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-1) 0; }
+.cp-item .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cp-item small { display: block; color: var(--c-text-muted); }
+.cp-form select.input { width: 100%; }
+
+/* Suggested contacts: one row per person with a box and the role. */
+.cp-suggest { display: grid; gap: var(--space-1); max-height: 55dvh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.cp-suggest li { display: flex; align-items: center; gap: var(--space-2); }
+.cp-suggest li .grow { flex: 1; min-width: 0; }
+.cp-suggest li small { display: block; color: var(--c-text-muted); }
+.cp-suggest select { width: auto; }
+
+/* The AI box: the card above the session, its five parts and the drafts. */
+.ra-card { display: grid; flex: none; gap: var(--space-2); max-height: 60dvh; padding: var(--space-3); overflow-y: auto; border-bottom: 1px solid var(--c-border-subtle); }
+.ra-head { display: flex; align-items: center; gap: var(--space-2); }
+.ra-head h3 { flex: 1; margin: 0; font-size: 0.9375rem; }
+.ra-head select { max-width: 45%; }
+.ra-status { margin: 0; color: var(--c-text-muted); font-size: 0.8125rem; }
+.ra-status[data-tone="warn"] { color: var(--c-warning-text); }
+.ra-part { display: grid; gap: var(--space-1); }
+.ra-part h4 { margin: 0; color: var(--c-text-muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+.ra-part p, .ra-part ul { margin: 0; overflow-wrap: anywhere; }
+.ra-part ul { padding-left: var(--space-4); }
+.ra-draft { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--c-primary); border-radius: var(--radius-sm); background: var(--c-surface-subtle); }
+.ra-draft p { white-space: pre-wrap; }
+.ra-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+
+/* Danh bạ's list column: the contact list and the profile sections scroll as one. */
+.cp-scroll { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; }
+.cp-scroll .chats { flex: none; overflow: visible; }

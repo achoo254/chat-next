@@ -30,6 +30,8 @@ const AddContactDialog = lazy(() => import("./contact-add.tsx").then((m) => ({ d
 const EditChatDialog = lazy(() => import("./edit-chat-dialog.tsx"));
 const PollDialog = lazy(() => import("./poll-dialog.tsx"));
 const PollVotersDialog = lazy(() => import("./poll-voters-dialog.tsx"));
+const ContactProfileDialog = lazy(() => import("./contact-profile-dialog.tsx"));
+const ContactSuggestionsDialog = lazy(() => import("./contact-suggestions.tsx"));
 const BotAlertDialog = lazy(() => import("../bots/bot-chat.tsx").then((m) => ({ default: m.BotAlertDialog })));
 
 export default function Dialog({ request, close }: { request: DialogRequest; close: () => void }) {
@@ -90,5 +92,9 @@ export default function Dialog({ request, close }: { request: DialogRequest; clo
 			return <AddContactDialog onClose={close} />;
 		case "botAlert":
 			return <BotAlertDialog botId={request.botId} text={request.text} onClose={close} />;
+		case "contactProfile":
+			return <ContactProfileDialog userId={request.userId} prefill={request.prefill} onClose={close} />;
+		case "contactSuggestions":
+			return <ContactSuggestionsDialog onClose={close} />;
 	}
 }
