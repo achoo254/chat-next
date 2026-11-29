@@ -1775,7 +1775,8 @@ export class AgentCore {
     const attachments = (prepared?.attachments ?? []).map((a) => ({ ...a, size: BigInt(a.size) }));
     this.put(t, `user:${randomUUID()}`, { case: "text", value: { role: Role.USER, text, clientMsgId, attachments } });
     const images = prepared?.images ?? [];
-    await this.routeTurn(t, text);
+    // Only a routed session waits for Jev: any other message starts its turn in the same tick as before.
+    if (this.routes(t)) await this.routeTurn(t, text);
     await this.startTurn(t, { text: textForAi(text, prepared?.files ?? []), ...(images.length ? { images } : {}) }, clientMsgId);
   }
 
@@ -1783,9 +1784,14 @@ export class AgentCore {
    * The assistant's routing: a Chat conversation's session whose model the user never picked answers each message
    * with the model Jev picks for it. A switch shows in the session as a model change; any failure keeps the model.
    */
+  private routes(t: Thread): boolean {
+    return this.opts.routeModel !== undefined && t.meta.chatId !== undefined && !t.meta.modelPinned && !t.running;
+  }
+
   private async routeTurn(t: Thread, text: string): Promise<void> {
-    if (!this.opts.routeModel || t.meta.chatId === undefined || t.meta.modelPinned || t.running) return;
-    const model = await this.opts.routeModel(t.meta.provider, text).catch(() => undefined);
+    const route = this.opts.routeModel;
+    if (!route) return;
+    const model = await route(t.meta.provider, text).catch(() => undefined);
     if (!model || model === t.meta.model) return;
     await this.setModel(t.meta.id, model, "router").catch(() => undefined);
   }
