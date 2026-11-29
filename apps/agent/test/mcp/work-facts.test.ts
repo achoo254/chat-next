@@ -1,8 +1,8 @@
 // The work credentials folder and its sources: nothing is set by default,
 // the manifest names every source, secrets come from the folder's env files
 // and never show in a status, GitLab is read with GET only and only in the
-// declared projects, OneDash tools need both the fixed name list and the
-// server's readOnlyHint, the KPI portal answers that it is not connected.
+// declared projects, OneDash tools need the fixed name list and are dropped
+// when their server marks them not read-only, the KPI portal answers that it is not connected.
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -132,9 +132,10 @@ describe("the OneDash proxy", () => {
 	});
 	afterAll(() => app.close());
 
-	test("offers a tool only when its name is listed and its server marks it read-only", () => {
+	test("offers a tool only when its name is listed and its server does not mark it as a write", () => {
 		expect(readOnlyOffered({ name: "list_hosts", annotations: { readOnlyHint: true } })).toBe(true);
-		expect(readOnlyOffered({ name: "list_hosts" })).toBe(false);
+		expect(readOnlyOffered({ name: "list_hosts" })).toBe(true);
+		expect(readOnlyOffered({ name: "list_hosts", annotations: { destructiveHint: true } })).toBe(false);
 		expect(readOnlyOffered({ name: "list_hosts", annotations: { readOnlyHint: false } })).toBe(false);
 		expect(readOnlyOffered({ name: "delete_project", annotations: { readOnlyHint: true } })).toBe(false);
 		for (const name of ONEDASH_READ_TOOLS) expect(name).toMatch(/^(admin_)?(list|get|find|search)_/);

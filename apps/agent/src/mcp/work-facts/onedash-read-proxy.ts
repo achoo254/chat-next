@@ -1,8 +1,8 @@
 // OneDash facts for the reply assistant: every MCP server the manifest
 // declares (admin variants too), reached with its own token, but only a tool
-// that is in the fixed read-only name list below AND that its server marks
-// `readOnlyHint`. A tool a server adds later is never used until this list
-// names it; a listed tool a server stops marking read-only is dropped.
+// that is in the fixed read-only name list below. A tool a server adds later is
+// never used until this list names it; a listed tool its server marks as not
+// read-only is dropped.
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
@@ -36,9 +36,18 @@ export interface OfferedOnedashTool {
 	inputSchema: unknown;
 }
 
-/** A tool of a server's list passes when its name is listed and the server marks it read-only. */
-export function readOnlyOffered(tool: { name: string; annotations?: { readOnlyHint?: boolean | undefined } | undefined }): boolean {
-	return ONEDASH_READ_TOOLS.includes(tool.name) && tool.annotations?.readOnlyHint === true;
+/**
+ * A tool of a server's list passes when its name is listed and the server does
+ * not say otherwise. The name list is the guard: OneDash sends no annotations
+ * today, so a missing hint is accepted, but a listed tool the server marks
+ * `readOnlyHint: false` or `destructiveHint: true` is dropped.
+ */
+export function readOnlyOffered(tool: {
+	name: string;
+	annotations?: { readOnlyHint?: boolean | undefined; destructiveHint?: boolean | undefined } | undefined;
+}): boolean {
+	if (!ONEDASH_READ_TOOLS.includes(tool.name)) return false;
+	return tool.annotations?.readOnlyHint !== false && tool.annotations?.destructiveHint !== true;
 }
 
 /** The declared servers of one run, each connected on first use and closed with the run. */
