@@ -1,0 +1,107 @@
+// The source manifest of the work credentials folder (work-facts.json): which
+// read-only sources the reply assistant may look facts up in, and the names
+// of the variables that hold their secrets. Nothing of a source is known to
+// the code: every address, project and variable name comes from here, so
+// another person declares their own. Secret values live in env files of the
+// same folder (KEY=value lines) and are read at run time only.
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "zod";
+import { WORK_FACTS_MANIFEST } from "./work-credentials-setting.ts";
+
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/** https, or http to loopback only (a local stand-in); no credentials in the URL. */
+const baseUrl = z
+	.string()
+	.max(500)
+	.refine((value) => {
+		try {
+			const url = new URL(value);
+			if (url.username || url.password) return false;
+			return url.protocol === "https:" || (url.protocol === "http:" && LOOPBACK.has(url.hostname));
+		} catch {
+			return false;
+		}
+	}, "must be an https URL without credentials");
+const envName = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,127}$/, "must be an environment variable name");
+const project = z.string().regex(/^[\w.-]+(\/[\w.-]+)+$/, "must be a project path such as group/project");
+
+export const workFactsManifestSchema = z.object({
+	version: z.literal(1),
+	/** Env files of the folder holding the values (plain names); every *.env file of the folder when unset. */
+	envFiles: z.array(z.string().regex(/^[\w-][\w.-]{0,127}$/)).max(20).optional(),
+	gitlab: z
+		.object({
+			baseUrl,
+			tokenEnv: envName,
+			/** The only projects the tools reach. */
+			projects: z.array(project).min(1).max(20),
+		})
+		.optional(),
+	/** MCP servers proxied read-only (their admin variants too). */
+	onedash: z
+		.array(z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/), url: baseUrl, tokenEnv: envName }))
+		.max(10)
+		.optional(),
+	/** The KPI portal: what the user calls it, and the variables of its session cookies. */
+	myinet: z.object({ label: z.string().min(1).max(64).optional(), cookieEnvs: z.array(envName).min(1).max(10) }).optional(),
+	/** Local clones of the GitLab projects (absolute paths). */
+	localRepos: z.array(z.string().min(1).max(1024)).max(20).optional(),
+});
+
+export type WorkFactsManifest = z.infer<typeof workFactsManifestSchema>;
+
+/** The manifest of `folder`; throws a message naming what is wrong (never a value of an env file). */
+export function readWorkFactsManifest(folder: string): WorkFactsManifest {
+	let raw: unknown;
+	try {
+		raw = JSON.parse(readFileSync(join(folder, WORK_FACTS_MANIFEST), "utf8"));
+	} catch (err) {
+		const missing = (err as NodeJS.ErrnoException).code === "ENOENT";
+		throw new Error(missing ? `${WORK_FACTS_MANIFEST} is missing in the folder` : `${WORK_FACTS_MANIFEST} is not valid JSON`, { cause: err });
+	}
+	const parsed = workFactsManifestSchema.safeParse(raw);
+	if (!parsed.success) {
+		const first = parsed.error.issues[0];
+		throw new Error(`${WORK_FACTS_MANIFEST}: ${first ? `${first.path.join(".") || "(root)"} ${first.message}` : "invalid"}`);
+	}
+	return parsed.data;
+}
+
+/** One `KEY=value` line of an env file (`export KEY=value`, quotes and comments allowed). */
+function envLine(line: string): [string, string] | undefined {
+	const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
+	if (!m?.[1]) return undefined;
+	let value = m[2] ?? "";
+	const quote = value[0];
+	if ((quote === '"' || quote === "'") && value.length >= 2 && value.endsWith(quote)) value = value.slice(1, -1);
+	else value = value.replace(/\s+#.*$/, "");
+	return [m[1], value];
+}
+
+/** The variables of the folder's env files (later files win); unreadable files are named in `problems`. */
+export function readEnvFiles(folder: string, names: readonly string[] | undefined): { values: Map<string, string>; problems: string[] } {
+	const values = new Map<string, string>();
+	const problems: string[] = [];
+	let files: readonly string[];
+	try {
+		files = names ?? readdirSync(folder).filter((f) => f.endsWith(".env")).sort();
+	} catch {
+		return { values, problems: ["the folder cannot be read"] };
+	}
+	for (const file of files) {
+		let text: string;
+		try {
+			text = readFileSync(join(folder, file), "utf8");
+		} catch {
+			problems.push(`${file} cannot be read`);
+			continue;
+		}
+		for (const line of text.split(/\r?\n/)) {
+			const pair = envLine(line);
+			if (pair && pair[1] !== "") values.set(pair[0], pair[1]);
+		}
+	}
+	return { values, problems };
+}

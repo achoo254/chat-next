@@ -62,10 +62,11 @@ export const ADVISOR_WEIGH_MCP_ENV = "TUNELO_MCP_ADVISOR_WEIGH";
 
 /**
  * What a ticket offers: every tool of a session tunelo opened ("session"),
- * or advisor_weigh alone ("advisor-weigh": the AI's own CLI in a terminal,
- * which gets no secrets, browser, Chat or Localman tools).
+ * advisor_weigh alone ("advisor-weigh": the AI's own CLI in a terminal,
+ * which gets no secrets, browser, Chat or Localman tools), or the read tools
+ * of a reply analysis and nothing else ("read-only", read-only-scope.ts).
  */
-export type TicketScope = "session" | "advisor-weigh";
+export type TicketScope = "session" | "advisor-weigh" | "read-only";
 
 export class SessionTickets {
 	private readonly owners = new Map<string, { label: string; scope: TicketScope }>();
