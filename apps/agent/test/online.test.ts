@@ -107,6 +107,7 @@ function fakeMachine(config: ConfigStore): FakeMachine {
     },
 
     connectedDeviceKeys: () => [new Uint8Array(32).fill(9)],
+    workCredentialsReady: async () => false,
     applyTrustedDevices(list: TrustedDevice[]) {
       fake.applied.push(list);
       config.syncTrustedDevices(list);
