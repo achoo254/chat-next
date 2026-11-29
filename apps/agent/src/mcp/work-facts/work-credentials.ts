@@ -39,6 +39,11 @@ export interface MyinetSearch {
 	cookie: string;
 }
 
+export interface OnedashDirectSource {
+	name: string;
+	url: string;
+}
+
 export interface LocalRepoSource {
 	dir: string;
 	/** The GitLab project its remote points to. */
@@ -49,6 +54,8 @@ export interface LocalRepoSource {
 export interface WorkSources {
 	gitlab?: GitlabSource;
 	onedash: OnedashSource[];
+	/** OneDash servers the analysis's claude reaches itself, with its own sign-in (no token here). */
+	onedashDirect: OnedashDirectSource[];
 	/** Declared (the portal's label); `search` set when its KPI search endpoint is configured with every cookie. */
 	myinet?: { label: string; search?: MyinetSearch };
 	localRepos: LocalRepoSource[];
@@ -71,7 +78,7 @@ export interface WorkCredentials {
 	ready: boolean;
 }
 
-const EMPTY: WorkSources = { onedash: [], localRepos: [] };
+const EMPTY: WorkSources = { onedash: [], onedashDirect: [], localRepos: [] };
 const DEFAULT_PORTAL_LABEL = "KPI portal";
 
 /** The `origin` remote of a clone; "" when it has none or git cannot tell. */
@@ -105,7 +112,7 @@ export async function loadWorkCredentials(configDir: string): Promise<WorkCreden
 	const env = readEnvFiles(folder, manifest.envFiles);
 	for (const value of env.values.values()) rememberSecret(value);
 	const status: SourceStatus[] = env.problems.map((detail) => ({ source: "env files", ok: false, detail }));
-	const sources: WorkSources = { onedash: [], localRepos: [] };
+	const sources: WorkSources = { onedash: [], onedashDirect: [], localRepos: [] };
 	const secret = (name: string): string | undefined => env.values.get(name);
 
 	if (manifest.gitlab) {
@@ -114,6 +121,12 @@ export async function loadWorkCredentials(configDir: string): Promise<WorkCreden
 		status.push({ source: "gitlab", ok: token !== undefined, detail: token ? `${manifest.gitlab.projects.length} project(s)` : `${manifest.gitlab.tokenEnv} is missing in the env files` });
 	}
 	for (const server of manifest.onedash ?? []) {
+		if (server.tokenEnv === undefined) {
+			// Usable as declared: Claude's own sign-in is not checked here (no network).
+			sources.onedashDirect.push({ name: server.name, url: server.url });
+			status.push({ source: `onedash ${server.name}`, ok: true, detail: "dùng đăng nhập của Claude" });
+			continue;
+		}
 		const token = secret(server.tokenEnv);
 		if (token) sources.onedash.push({ name: server.name, url: server.url, token });
 		status.push({ source: `onedash ${server.name}`, ok: token !== undefined, detail: token ? "token found" : `${server.tokenEnv} is missing in the env files` });
@@ -139,7 +152,7 @@ export async function loadWorkCredentials(configDir: string): Promise<WorkCreden
 		if (typeof detail !== "string") sources.localRepos.push(detail);
 		status.push({ source: `local repo ${given}`, ok: typeof detail !== "string", detail: typeof detail === "string" ? detail : `clone of ${detail.project}` });
 	}
-	const ready = sources.gitlab !== undefined || sources.onedash.length > 0 || sources.localRepos.length > 0;
+	const ready = sources.gitlab !== undefined || sources.onedash.length > 0 || sources.onedashDirect.length > 0 || sources.localRepos.length > 0;
 	return { folder, sources, status, error: "", ready };
 }
 

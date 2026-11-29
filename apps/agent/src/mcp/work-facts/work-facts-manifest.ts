@@ -39,9 +39,23 @@ export const workFactsManifestSchema = z.object({
 			projects: z.array(project).min(1).max(20),
 		})
 		.optional(),
-	/** MCP servers proxied read-only (their admin variants too). */
+	/**
+	 * OneDash MCP servers (their admin variants too). With `tokenEnv`, tunelo
+	 * proxies the server read-only with that token; without it, the analysis's
+	 * claude reaches the server itself with its own sign-in (OAuth done once in
+	 * Claude Code), limited to the fixed read list by name.
+	 */
 	onedash: z
-		.array(z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/), url: baseUrl, tokenEnv: envName }))
+		.array(
+			z.object({
+				name: z
+					.string()
+					.regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
+					.refine((n) => n !== "tunelo", "is tunelo's own MCP server name"),
+				url: baseUrl,
+				tokenEnv: envName.optional(),
+			}),
+		)
 		.max(10)
 		.optional(),
 	/**

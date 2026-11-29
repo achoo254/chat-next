@@ -109,7 +109,7 @@ export class ReplyAssistant {
 			const outcome = await runReadOnlyTurn(this.deps, setup, {
 				label: `reply analysis ${chatId}`,
 				model: run.model,
-				prompt: (tools, missing) => analysisPrompt({ begin, chatId, chatTitle: window.title, self: window.self, messages: window.messages, tools, missing }),
+				prompt: (tools, missing, direct) => analysisPrompt({ begin, chatId, chatTitle: window.title, self: window.self, messages: window.messages, tools, missing, direct }),
 				schema: analysisResultSchema,
 			});
 			const durationMs = now() - started;

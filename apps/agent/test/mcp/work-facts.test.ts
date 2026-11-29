@@ -76,6 +76,19 @@ describe("the work credentials folder", () => {
 		expect(JSON.stringify(loaded.status)).not.toContain(GITLAB_TOKEN);
 	});
 
+	test("takes a OneDash server without a token as reached with Claude's own sign-in, and counts it", async () => {
+		const { config, creds } = folders({ version: 1, onedash: [{ name: "dash-prod", url: "https://dash.example.com/mcp" }] }, "OTHER=1\n");
+		await setWorkCredentialsFolder(config, creds);
+		const loaded = await loadWorkCredentials(config);
+		expect(loaded.ready).toBe(true);
+		expect(loaded.sources.onedash).toEqual([]);
+		expect(loaded.sources.onedashDirect).toEqual([{ name: "dash-prod", url: "https://dash.example.com/mcp" }]);
+		expect(loaded.status).toEqual([{ source: "onedash dash-prod", ok: true, detail: "dùng đăng nhập của Claude" }]);
+		const named = folders({ version: 1, onedash: [{ name: "tunelo", url: "https://dash.example.com/mcp" }] });
+		await setWorkCredentialsFolder(named.config, named.creds);
+		expect((await loadWorkCredentials(named.config)).error).toContain("tunelo's own MCP server name");
+	});
+
 	test("is not ready without a usable source, or with a manifest that is wrong", async () => {
 		const missing = folders(MANIFEST, "OTHER=1\n");
 		await setWorkCredentialsFolder(missing.config, missing.creds);

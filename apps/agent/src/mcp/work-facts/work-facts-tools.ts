@@ -44,7 +44,7 @@ export function workFactsTools(sources: WorkSources, deps: WorkFactsDeps): WorkF
 export function missingSources(sources: WorkSources): string[] {
 	const out: string[] = [];
 	if (!sources.gitlab) out.push("GitLab");
-	if (sources.onedash.length === 0) out.push("OneDash");
+	if (sources.onedash.length === 0 && sources.onedashDirect.length === 0) out.push("OneDash");
 	if (sources.myinet && !sources.myinet.search) out.push(sources.myinet.label);
 	return out;
 }

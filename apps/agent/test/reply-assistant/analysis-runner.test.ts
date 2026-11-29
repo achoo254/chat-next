@@ -2,7 +2,8 @@
 // tunelo's MCP with the named read tools; its JSON result read back; and the
 // stored analysis kept within its 64 KiB.
 import { describe, expect, test } from "vitest";
-import { analysisArgs, answerOf } from "../../src/providers/claude/analysis-runner.ts";
+import { analysisArgs, analysisMcpConfig, answerOf } from "../../src/providers/claude/analysis-runner.ts";
+import { ONEDASH_READ_TOOLS } from "../../src/mcp/work-facts/onedash-read-proxy.ts";
 import { RESULT_JSON_MAX_BYTES, resultJson } from "../../src/reply-assistant/analysis-result.ts";
 import { type AnalysisResult, analysisResultSchema, validate } from "../../src/reply-assistant/analysis-schema.ts";
 import { readOnlyExposedNames } from "../../src/mcp/read-only-scope.ts";
@@ -20,6 +21,24 @@ describe("the turn's claude", () => {
 		expect(value("--output-format")).toBe("json");
 		expect(value("--model")).toBe("sonnet");
 		expect(value("--allowedTools")).toBe("mcp__tunelo__chat_get_messages,mcp__tunelo__workfacts_gitlab_get_mr");
+	});
+
+	test("has a bound on its turns", () => {
+		expect(args[args.indexOf("--max-turns") + 1]).toBe("10");
+	});
+
+	test("reaches a OneDash server without a token itself, allowed only the fixed read list there", () => {
+		const direct = [{ name: "dash-prod", url: "https://dash.example.com/mcp" }];
+		const withDirect = analysisArgs("opus", "/tmp/mcp.json", ["chat_get_messages"], direct, 7);
+		const allowed = (withDirect[withDirect.indexOf("--allowedTools") + 1] ?? "").split(",");
+		expect(allowed).toEqual(["mcp__tunelo__chat_get_messages", ...ONEDASH_READ_TOOLS.map((t) => `mcp__dash-prod__${t}`)]);
+		expect(allowed.filter((t) => t.startsWith("mcp__dash-prod__")).every((t) => /^mcp__dash-prod__(admin_)?(list|get|find|search)_/.test(t))).toBe(true);
+		expect(withDirect[withDirect.indexOf("--max-turns") + 1]).toBe("7");
+		const tunelo = { type: "http", url: "http://127.0.0.1:1/mcp", headers: { Authorization: "Bearer ${TUNELO_MCP_HTTP_TICKET}" } };
+		expect(analysisMcpConfig(tunelo, direct)).toEqual({ mcpServers: { tunelo, "dash-prod": { type: "http", url: "https://dash.example.com/mcp" } } });
+		// Without a direct server in the manifest, only tunelo's MCP.
+		expect(analysisMcpConfig(tunelo)).toEqual({ mcpServers: { tunelo } });
+		expect(args[args.indexOf("--allowedTools") + 1]).not.toContain("dash");
 	});
 
 	test("may be allowed only read tools", () => {

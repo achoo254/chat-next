@@ -34,7 +34,7 @@ function begin(over: Partial<BeginAnalysis> = {}): BeginAnalysis {
 	};
 }
 
-const CREDS: WorkCredentials = { folder: "/creds", error: "", ready: true, status: [], sources: { gitlab: { baseUrl: "https://gitlab.example.com", token: GITLAB_TOKEN, projects: ["acme/app"] }, onedash: [], localRepos: [] } };
+const CREDS: WorkCredentials = { folder: "/creds", error: "", ready: true, status: [], sources: { gitlab: { baseUrl: "https://gitlab.example.com", token: GITLAB_TOKEN, projects: ["acme/app"] }, onedash: [], onedashDirect: [], localRepos: [] } };
 
 function chatAnswer(tool: string): CallToolResult {
 	const value =
@@ -122,6 +122,21 @@ describe("a reply analysis", () => {
 		expect(h.turns[0]?.prompt).not.toContain(GITLAB_TOKEN);
 		expect(h.released).toHaveLength(1);
 		expect(h.closed()).toBe(1);
+	});
+
+	test("hands claude the OneDash servers it reaches with its own sign-in, with a bound on its turns", async () => {
+		const h = harness({ creds: { ...CREDS, sources: { ...CREDS.sources, onedashDirect: [{ name: "dash-prod", url: "https://dash.example.com/mcp" }] } } });
+		h.run();
+		await h.settled();
+		expect(h.turns[0]?.direct).toEqual([{ name: "dash-prod", url: "https://dash.example.com/mcp" }]);
+		expect(h.turns[0]?.maxTurns).toBe(10);
+		expect(h.turns[0]?.prompt).toContain("máy chủ dash-prod");
+
+		const none = harness();
+		none.run();
+		await none.settled();
+		expect(none.turns[0]?.direct).toBeUndefined();
+		expect(none.turns[0]?.maxTurns).toBe(10);
 	});
 
 	test("tries once more with the error when the answer has the wrong shape, then gives up", async () => {

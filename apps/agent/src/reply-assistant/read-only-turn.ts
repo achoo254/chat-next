@@ -7,7 +7,7 @@
 // turn, whatever happens.
 import type { z } from "zod";
 import type { ToolTable } from "../mcp/groups.ts";
-import { READ_ONLY_APP_TOOLS } from "../mcp/read-only-scope.ts";
+import { READ_ONLY_APP_TOOLS, READ_ONLY_MAX_CALLS } from "../mcp/read-only-scope.ts";
 import type { WorkCredentials, WorkSources } from "../mcp/work-facts/work-credentials.ts";
 import { WORK_FACTS_GROUP, type WorkFactsTools, missingSources } from "../mcp/work-facts/work-facts-tools.ts";
 import type { AnalysisAnswer, AnalysisTurn } from "../providers/claude/analysis-runner.ts";
@@ -17,6 +17,12 @@ import { validate } from "./analysis-schema.ts";
 /** One turn's time; the run's whole deadline bounds both tries. */
 export const TURN_TIMEOUT_MS = 90_000;
 export const RUN_DEADLINE_MS = 150_000;
+/**
+ * Claude's agentic turns of one try: the ticket's call budget plus the
+ * answer and one spare. It bounds the direct OneDash calls (with claude's
+ * own sign-in), which do not pass the ticket's count.
+ */
+export const TURN_MAX_TURNS = READ_ONLY_MAX_CALLS + 2;
 /** A second try starts only with at least this much of the deadline left. */
 const RETRY_MIN_MS = 20_000;
 
@@ -69,8 +75,8 @@ export async function prepareTurn(deps: ReadOnlyTurnDeps): Promise<TurnSetup> {
 export interface TurnRequest<T> {
 	label: string;
 	model: string;
-	/** The prompt, from the tools the turn may call and the sources it lacks. */
-	prompt: (tools: readonly string[], missing: readonly string[]) => string;
+	/** The prompt, from the tools the turn may call, the sources it lacks and the OneDash servers claude reaches itself. */
+	prompt: (tools: readonly string[], missing: readonly string[], direct: readonly string[]) => string;
 	schema: z.ZodType<T>;
 }
 
@@ -91,7 +97,8 @@ export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, setup: TurnSetu
 		if (!mcpUrl) throw new Error("tunelo's MCP endpoint is not running");
 		const appTools = Object.entries(READ_ONLY_APP_TOOLS).flatMap(([group, tools]) => (tools ?? []).map((t) => `${group}_${t}`));
 		const tools = [...appTools, ...facts.table.entries().map(([name]) => `${WORK_FACTS_GROUP}_${name}`)];
-		const first = req.prompt(tools, missingSources(setup.sources));
+		const direct = setup.sources.onedashDirect;
+		const first = req.prompt(tools, missingSources(setup.sources), direct.map((s) => s.name));
 		let prompt = first;
 		let turns = 0;
 		for (let tries = 1; ; tries++) {
@@ -106,6 +113,8 @@ export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, setup: TurnSetu
 				tools,
 				scratchDir: deps.scratchDir,
 				timeoutMs: Math.max(1_000, Math.min(TURN_TIMEOUT_MS, left)),
+				...(direct.length > 0 ? { direct } : {}),
+				maxTurns: TURN_MAX_TURNS,
 			});
 			turns += answer.turns;
 			const checked = validate(req.schema, answer.text);

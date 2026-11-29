@@ -22,6 +22,8 @@ export interface PromptInput {
 	tools: readonly string[];
 	/** Sources the machine lacks or cannot reach. */
 	missing: readonly string[];
+	/** OneDash MCP servers reached with Claude's own sign-in (their tools are mcp__<name>__…). */
+	direct?: readonly string[];
 }
 
 function clip(text: string, max: number): string {
@@ -97,6 +99,9 @@ export function analysisPrompt(input: PromptInput): string {
 		"",
 		`Công cụ tra cứu (chỉ đọc, tối đa vài lượt, chỉ khi cần): ${input.tools.join(", ")}.`,
 		"Cần thêm tin cũ hơn thì dùng chat_get_messages; cần dữ kiện dự án thì dùng các công cụ workfacts_* (GitLab, OneDash, repo local) và kb_search.",
+		input.direct && input.direct.length > 0
+			? `OneDash (chỉ đọc, qua đăng nhập Claude): máy chủ ${input.direct.join(", ")}, tool dạng list_*/get_* của từng máy chủ. Máy chủ nào không có tool hoặc báo chưa xác thực thì ghi «OneDash <tên>» vào missing_sources.`
+			: "",
 		input.missing.length > 0 ? `Nguồn máy này không có: ${input.missing.join(", ")}.` : "",
 		"",
 		"Trả lời DUY NHẤT một đối tượng JSON đúng mẫu sau, không thêm chữ nào ngoài JSON:",

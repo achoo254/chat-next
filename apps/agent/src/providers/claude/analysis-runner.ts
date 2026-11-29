@@ -3,7 +3,12 @@
 // settings, hooks or CLAUDE.md), only tunelo's MCP over the service's
 // loopback endpoint with a read-only ticket (`--strict-mcp-config`), and only
 // the read tools allowed by name (`--allowedTools`; anything else is denied,
-// as print mode has nobody to ask). No slash command, no saved session; the
+// as print mode has nobody to ask). OneDash servers the manifest declares
+// without a token are added to the same config as they are: claude reaches
+// them with its own sign-in (OAuth done once in Claude Code, kept in the
+// account's config folder), and only their tools of the fixed read list are
+// allowed. Those calls do not pass tunelo's read-only ticket, so the turn
+// also has `--max-turns`. No slash command, no saved session; the
 // account picked on the machine, from the home folder; a hard timeout. The
 // prompt goes on stdin; the answer comes back as Claude's JSON result.
 import { spawn } from "node:child_process";
@@ -14,6 +19,8 @@ import { join } from "node:path";
 import { writePrivateFile } from "@tunelo/client";
 import { loopbackNoProxy, sessionMcpHttp } from "../../mcp/session-mcp-launch.ts";
 import { SESSION_MCP_SERVER } from "../../mcp/session-mcp-server.ts";
+import { ONEDASH_READ_TOOLS } from "../../mcp/work-facts/onedash-read-proxy.ts";
+import type { OnedashDirectSource } from "../../mcp/work-facts/work-credentials.ts";
 import { claudeEnv } from "./accounts/account.ts";
 
 const MAX_OUTPUT_CHARS = 256 * 1024;
@@ -33,6 +40,10 @@ export interface AnalysisTurn {
 	/** Where the turn's MCP config is written for the run (it names the ticket's variable, never the ticket). */
 	scratchDir: string;
 	timeoutMs: number;
+	/** OneDash servers claude reaches itself with its own sign-in; none when unset. */
+	direct?: readonly OnedashDirectSource[];
+	/** Claude's agentic turns, a bound for the calls that do not pass the ticket. */
+	maxTurns: number;
 }
 
 export interface AnalysisAnswer {
@@ -41,9 +52,21 @@ export interface AnalysisAnswer {
 	turns: number;
 }
 
+/** Every tool name the turn's claude may call: tunelo's read tools, and the read list of each direct server. */
+export function allowedToolNames(tools: readonly string[], direct: readonly OnedashDirectSource[] = []): string[] {
+	return [...tools.map((tool) => `mcp__${SESSION_MCP_SERVER}__${tool}`), ...direct.flatMap((server) => ONEDASH_READ_TOOLS.map((tool) => `mcp__${server.name}__${tool}`))];
+}
+
+/** The turn's MCP config: tunelo's endpoint, and each direct server as declared (no header: claude signs in itself). */
+export function analysisMcpConfig(tunelo: Record<string, unknown>, direct: readonly OnedashDirectSource[] = []): { mcpServers: Record<string, Record<string, unknown>> } {
+	const servers: Record<string, Record<string, unknown>> = { [SESSION_MCP_SERVER]: tunelo };
+	for (const server of direct) if (server.name !== SESSION_MCP_SERVER) servers[server.name] = { type: "http", url: server.url };
+	return { mcpServers: servers };
+}
+
 /** The arguments of the turn's claude. */
-export function analysisArgs(model: string, mcpConfigPath: string, tools: readonly string[]): string[] {
-	const allowed = tools.map((tool) => `mcp__${SESSION_MCP_SERVER}__${tool}`).join(",");
+export function analysisArgs(model: string, mcpConfigPath: string, tools: readonly string[], direct: readonly OnedashDirectSource[] = [], maxTurns = 10): string[] {
+	const allowed = allowedToolNames(tools, direct).join(",");
 	return [
 		"-p",
 		"--tools", "",
@@ -51,6 +74,7 @@ export function analysisArgs(model: string, mcpConfigPath: string, tools: readon
 		"--strict-mcp-config",
 		"--mcp-config", mcpConfigPath,
 		"--allowedTools", allowed,
+		"--max-turns", String(maxTurns),
 		"--disable-slash-commands",
 		"--no-session-persistence",
 		"--output-format", "json",
@@ -79,10 +103,10 @@ export async function runAnalysisTurn(turn: AnalysisTurn): Promise<AnalysisAnswe
 	if (!http) throw new Error("tunelo's MCP endpoint is not running");
 	mkdirSync(turn.scratchDir, { recursive: true, mode: 0o700 });
 	const configPath = join(turn.scratchDir, `mcp-${randomBytes(8).toString("hex")}.json`);
-	writePrivateFile(configPath, JSON.stringify({ mcpServers: { [SESSION_MCP_SERVER]: http.config } }));
+	writePrivateFile(configPath, JSON.stringify(analysisMcpConfig(http.config, turn.direct)));
 	try {
 		const env = claudeEnv(turn.accountDir, { ...http.env, ...loopbackNoProxy() });
-		return answerOf(await runOnce(turn.bin, analysisArgs(turn.model, configPath, turn.tools), env, turn.prompt, turn.timeoutMs));
+		return answerOf(await runOnce(turn.bin, analysisArgs(turn.model, configPath, turn.tools, turn.direct, turn.maxTurns), env, turn.prompt, turn.timeoutMs));
 	} finally {
 		rmSync(configPath, { force: true });
 	}
