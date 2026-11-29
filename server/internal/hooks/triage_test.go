@@ -242,7 +242,11 @@ func TestTriageLeavesOtherChatsAlone(t *testing.T) {
 	if seq := h.post(hookURL, "", warningAlert).seq(t); seq == 0 {
 		t.Fatal("an alert outside the operators' group was held back")
 	}
-	if got := h.waiting(owner); len(got) != 0 {
+	var waiting int
+	if err := h.st.Pool().QueryRow(context.Background(), `SELECT count(*) FROM alert_triage_waiting`).Scan(&waiting); err != nil {
+		t.Fatal(err)
+	}
+	if waiting != 0 {
 		t.Fatal("an alert outside the operators' group waits for Jev")
 	}
 }
