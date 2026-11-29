@@ -15,7 +15,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type PointerEvent }
 import type { SlashCommand } from "@achoo254/chat-proto/remote/remote";
 import { hasFinePointer } from "../components/fine-pointer.ts";
 import { Icon } from "../components/screen-icons.tsx";
-import { PlainTextBox, commandToken, type OpenToken, type PlainTextBoxHandle, type SuggestionTrigger, type TokenMatch } from "../components/plain-text-box.tsx";
+import { PlainTextBox, commandToken, mentionAt, type OpenToken, type PlainTextBoxHandle, type SuggestionTrigger } from "../components/plain-text-box.tsx";
 import { AttachButton, AttachTray } from "./attachment-tray.tsx";
 import { MachineIcon } from "./machine-icons.tsx";
 import { useHoverTips } from "./workspace/use-hover-tips.ts";
@@ -66,15 +66,6 @@ interface ComposerProps {
 }
 
 const MENTION_DELAY_MS = 150;
-
-/** The "@…" being typed right before the caret, at the start or after a space (not in an e-mail address); null when none. */
-export function mentionAt(text: string, caret: number): TokenMatch | null {
-	const before = text.slice(0, caret);
-	const match = /(?:^|\s)@([^\s@]*)$/.exec(before);
-	if (match === null) return null;
-	const query = match[1] ?? "";
-	return { start: caret - query.length - 1, end: caret, query };
-}
 
 type Option = { kind: "command"; command: SlashCommand } | { kind: "file"; path: string; dir: boolean };
 

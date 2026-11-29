@@ -13,7 +13,8 @@ import { ServicesContext, type Services } from "../../src/messaging/data/service
 import { setAgentNeeds } from "../../src/machines/agent-needs.ts";
 import { ApprovalCard } from "../../src/machines/cards/approval.tsx";
 import { diffLines } from "../../src/machines/cards/diff.tsx";
-import { Composer, mentionAt, type ListFiles } from "../../src/machines/composer.tsx";
+import { mentionAt } from "../../src/components/plain-text-box.tsx";
+import { Composer, type ListFiles } from "../../src/machines/composer.tsx";
 import { connOf, shouldConnect } from "../../src/machines/machine-status.ts";
 import { highlight, languageOfPath } from "../../src/machines/rich/highlight.ts";
 import Markdown, { safeHref } from "../../src/machines/rich/markdown.tsx";

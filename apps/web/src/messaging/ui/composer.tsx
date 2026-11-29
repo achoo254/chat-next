@@ -25,7 +25,7 @@ import { codePointLength } from "@achoo254/chat-core";
 import { Icon } from "../../components/screen-icons.tsx";
 import { AiMark } from "../../machines/ai-mark.tsx";
 import { hasFinePointer } from "../../components/fine-pointer.ts";
-import { PlainTextBox, commandToken, type OpenToken, type PlainTextBoxHandle, type SuggestionTrigger } from "../../components/plain-text-box.tsx";
+import { PlainTextBox, commandToken, mentionAt, type OpenToken, type PlainTextBoxHandle, type SuggestionTrigger } from "../../components/plain-text-box.tsx";
 import { advisorStore, useChatFill } from "../../advisor/advisor-store.ts";
 import { useI18n } from "../../i18n/i18n.tsx";
 import { inlineToken } from "../bots/inline-token.ts";
@@ -38,6 +38,7 @@ import type { CaptureTarget } from "../../machines/native-capture.ts";
 import { useHubSlot } from "../../machines/link/connection-provider.tsx";
 import { sizeLimitLabel } from "../media/size-limit-label.ts";
 import { openAiPanel, useCell, useIntent, useUi } from "./ui-context.tsx";
+import { mentionEntities, type PickedMention } from "./mention-entities.ts";
 
 const AttachMenu = lazy(() => import("./attach-menu.tsx"));
 const EmojiPicker = lazy(() => import("./emoji-picker.tsx").then((m) => ({ default: m.EmojiPicker })));
@@ -54,6 +55,8 @@ const ScreenshotRegion = lazy(() => import("../media/screenshot-region.tsx"));
 const BotLayer = lazy(() => import("../bots/bot-chat.tsx").then((m) => ({ default: m.BotLayer })));
 // The draft is "@bot_username query": inline mode of that bot.
 const InlineResults = lazy(() => import("../bots/inline-results.tsx"));
+// "@name" being typed in a group: its members to mention.
+const MentionList = lazy(() => import("./mention-list.tsx"));
 const GroupBotLayer = lazy(() => import("../bots/bot-chat.tsx").then((m) => ({ default: m.GroupBotLayer })));
 
 /** The bot layer's state for the composer's buttons (bots/bot-chat.tsx BotBar); empty until it loads. */
@@ -176,10 +179,32 @@ export function Composer({
 	const inlineKeys = useRef<((event: KeyboardEvent) => boolean) | null>(null);
 	const [inlineActive, setInlineActive] = useState<string | null>(null);
 	const inlineListId = `inline-results-${chatId}-${topicId}`;
+	// "@name" in a group, anywhere in the draft: the members to mention, and the ones picked (mention-entities.ts).
+	const mentions = group && !disabled;
+	const [mention, setMention] = useState<OpenToken | null>(null);
+	const mentionKeys = useRef<((event: KeyboardEvent) => boolean) | null>(null);
+	const [mentionActive, setMentionActive] = useState<string | null>(null);
+	const mentionListId = `mention-list-${chatId}-${topicId}`;
+	const picked = useRef<PickedMention[]>([]);
+	// One "@" token: an inline query has a space after the bot's username, a name being typed has none.
+	const followAt = (token: OpenToken | null) => {
+		const inlineQuery = token !== null && /\s/.test(token.query);
+		setInline(inlineQuery ? token : null);
+		setMention(token !== null && !inlineQuery ? token : null);
+	};
 	const suggestions: readonly SuggestionTrigger[] = [
 		{ char: "/", find: (value) => (withBots ? commandToken(value) : null), onChange: setCommand, onKeyDown: (event) => botActions.current?.onKey(event) ?? false },
-		{ char: "@", find: (value) => inlineToken(value), onChange: setInline, onKeyDown: (event) => inlineKeys.current?.(event) ?? false },
+		{
+			char: "@",
+			find: (value, caret) => inlineToken(value) ?? (mentions ? mentionAt(value, caret) : null),
+			onChange: followAt,
+			onKeyDown: (event) => (inlineKeys.current ?? mentionKeys.current)?.(event) ?? false,
+		},
 	];
+	const pickMention = (member: { readonly person: { readonly id: number; readonly name: string } }) => {
+		picked.current = [...picked.current, { name: member.person.name, userId: member.person.id }];
+		mention?.replace(`@${member.person.name} `);
+	};
 
 	// Starting an edit loads the message text; leaving it brings the draft back.
 	if (intent?.mode === "edit" && editTarget != null && editingSeq !== intent.seq) {
@@ -323,10 +348,12 @@ export function Composer({
 		}
 		const current = intent;
 		const editing = current?.mode === "edit";
+		// The members picked from the "@" list whose "@Name" is still in the text.
+		const entities = mentionEntities(value, picked.current);
 		const noLinkPreview = url !== "" && url === dismissed;
 		const deliver = async () => {
 			if (current?.mode === "edit") {
-				await source.editText(chatId, current.seq, value);
+				await source.editText(chatId, current.seq, value, entities);
 				setText(drafts.get(chatId, topicId));
 				return;
 			}
@@ -334,10 +361,16 @@ export function Composer({
 			setText("");
 			drafts.set(chatId, "", topicId);
 			if (topicId !== 0) await backend.sendToTopic(chatId, topicId, value, replyToSeq, noLinkPreview);
-			else await source.sendText(chatId, value, { ...(replyToSeq === 0 ? {} : { replyToSeq }), ...(noLinkPreview ? { noLinkPreview } : {}) });
+			else
+				await source.sendText(chatId, value, {
+					...(replyToSeq === 0 ? {} : { replyToSeq }),
+					...(noLinkPreview ? { noLinkPreview } : {}),
+					...(entities.length > 0 ? { entities } : {}),
+				});
 		};
 		try {
 			await deliver();
+			picked.current = [];
 			cancelIntent();
 			setPreview(null);
 			setDismissed("");
@@ -597,6 +630,18 @@ export function Composer({
 					/>
 				</Suspense>
 			)}
+			{mention !== null && mentions && !withFiles && (
+				<Suspense fallback={null}>
+					<MentionList
+						chatId={chatId}
+						query={mention.query}
+						listId={mentionListId}
+						keysRef={mentionKeys}
+						onActive={setMentionActive}
+						onPick={pickMention}
+					/>
+				</Suspense>
+			)}
 			{withFiles && limits !== null && (
 				<div className="compose-extras">
 					<Suspense fallback={null}>
@@ -736,8 +781,8 @@ export function Composer({
 					onPaste={onPaste}
 					aria-invalid={error !== ""}
 					aria-autocomplete="list"
-					aria-controls={inlineActive === null ? undefined : inlineListId}
-					aria-activedescendant={inlineActive ?? undefined}
+					aria-controls={inlineActive !== null ? inlineListId : mentionActive !== null ? mentionListId : undefined}
+					aria-activedescendant={inlineActive ?? mentionActive ?? undefined}
 				/>
 				<div className="emoji-anchor">
 					<button

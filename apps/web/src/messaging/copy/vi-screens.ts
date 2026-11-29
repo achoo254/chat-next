@@ -971,6 +971,9 @@ export const viScreens = {
 		noPreviewDone: "Tin sẽ gửi không kèm xem trước link",
 		tooLong: (max: number) => `Tin dài quá ${max} ký tự`,
 		sendFailed: "Không lưu được tin để gửi. Thử lại.",
+		/** The "@" list of a group's message box. */
+		mentionList: "Thành viên để nhắc tên",
+		mentionNone: "Không có thành viên nào khớp",
 		attach: "Đính kèm",
 		attachMenu: "Đính kèm",
 		attachMedia: "Ảnh hoặc video",

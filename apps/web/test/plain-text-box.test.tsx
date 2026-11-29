@@ -2,8 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { PlainTextBox, commandToken, type OpenToken, type PlainTextBoxHandle, type TextSelection } from "../src/components/plain-text-box.tsx";
-import { mentionAt } from "../src/machines/composer.tsx";
+import { PlainTextBox, commandToken, mentionAt, type OpenToken, type PlainTextBoxHandle, type TextSelection } from "../src/components/plain-text-box.tsx";
 import { boxPlaceholder, boxValue } from "./support/plain-text-box.ts";
 
 interface HostProps {

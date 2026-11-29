@@ -1468,7 +1468,9 @@ export class FakeServer {
 				sendMessage: (request) =>
 					this.rpc(userId, "sendMessage", () => {
 						const chatId = num(request.chatId ?? 0n);
-						const { seq, ack } = this.sendMessage(userId, chatId, request.text ?? "", num(request.randomId ?? 0n));
+						const { seq, ack } = this.sendMessage(userId, chatId, request.text ?? "", num(request.randomId ?? 0n), {
+							...(request.entities === undefined || request.entities.length === 0 ? {} : { entities: [...request.entities] }),
+						});
 						return create(SendMessageResponseSchema, {
 							message: this.view(this.record(chatId, seq), userId),
 							ack,

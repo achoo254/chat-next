@@ -112,6 +112,15 @@ export function commandToken(value: string): TokenMatch | null {
 	return { start: 0, end: value.length, query: value.slice(1) };
 }
 
+/** The "@…" being typed right before the caret, at the start or after a space (not in an e-mail address); null when none. */
+export function mentionAt(text: string, caret: number): TokenMatch | null {
+	const before = text.slice(0, caret);
+	const match = /(?:^|\s)@([^\s@]*)$/.exec(before);
+	if (match === null) return null;
+	const query = match[1] ?? "";
+	return { start: caret - query.length - 1, end: caret, query };
+}
+
 export function PlainTextBox(props: PlainTextBoxProps) {
 	const { ref, disabled = false } = props;
 	const host = useRef<HTMLDivElement>(null);

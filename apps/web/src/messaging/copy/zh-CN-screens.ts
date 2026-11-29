@@ -959,6 +959,8 @@ export const zhCNScreens: ScreensCopy = {
 		noPreviewDone: "消息将不带链接预览发送",
 		tooLong: (max: number) => `消息最多 ${max} 个字符`,
 		sendFailed: "无法将消息加入发送队列，请重试。",
+		mentionList: "可提及的成员",
+		mentionNone: "没有匹配的成员",
 		attach: "附件",
 		attachMenu: "附件",
 		attachMedia: "照片或视频",

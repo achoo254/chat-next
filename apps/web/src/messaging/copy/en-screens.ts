@@ -962,6 +962,8 @@ export const enScreens: ScreensCopy = {
 		noPreviewDone: "The message will be sent without a link preview",
 		tooLong: (max: number) => `Messages are limited to ${max} characters`,
 		sendFailed: "Could not queue the message. Try again.",
+		mentionList: "Members to mention",
+		mentionNone: "No member matches",
 		attach: "Attach",
 		attachMenu: "Attach",
 		attachMedia: "Photo or video",
