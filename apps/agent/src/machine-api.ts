@@ -3,7 +3,8 @@
 // machines:write) and a proof that it holds its key, then, with the machine
 // secret, heartbeat with the tunnel address (the answer lists the owner's
 // trusted devices), ask for a content-free "needs you" or "usage hint" push,
-// and remove the machine from the account (`tunelo logout`).
+// level the waiting alerts of the operators' group (alert-triage.ts), and
+// remove the machine from the account (`tunelo logout`).
 import { arch, hostname, platform } from "node:os";
 import { type KeyPair, proveKeyPossession, toBase64Url } from "@achoo254/chat-remote-protocol";
 import type { TrustedDevice } from "./config.ts";
@@ -180,4 +181,46 @@ export function notifyAdvisorAnswer(secret: string) {
  */
 export function notifyUsageHint(secret: string) {
   return call<Record<string, never>>("NotifyNeedsInput", { kind: "NEEDS_INPUT_KIND_USAGE_HINT", pendingCount: 1, sessionId: "" }, secret);
+}
+
+/** An alert of the operators' group waiting for a level: only what Jev reads. */
+export type AlertToTriage = { id: number; name: string; severity: string; summary: string; host: string; app: string; count: number };
+
+export type AlertLevel = "urgent" | "watch" | "minor";
+
+const ALERT_LEVEL_WIRE: Readonly<Record<AlertLevel, string>> = {
+  urgent: "ALERT_LEVEL_URGENT",
+  watch: "ALERT_LEVEL_WATCH",
+  minor: "ALERT_LEVEL_MINOR",
+};
+
+const text = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/**
+ * The alerts of the operators' group waiting for a level, for a machine of
+ * an operator. Another account's machine gets permission_denied
+ * "not_operator"; a server without the call answers unimplemented.
+ */
+export async function listAlertsToTriage(secret: string): Promise<AlertToTriage[]> {
+  const r = await call<{ alerts?: unknown }>("ListAlertsToTriage", {}, secret);
+  if (!Array.isArray(r.alerts)) return [];
+  const out: AlertToTriage[] = [];
+  for (const item of r.alerts as unknown[]) {
+    if (typeof item !== "object" || item === null) continue;
+    const a = item as Record<string, unknown>;
+    const id = int64(a.id);
+    if (!Number.isSafeInteger(id) || id <= 0) continue;
+    out.push({ id, name: text(a.name), severity: text(a.severity), summary: text(a.summary), host: text(a.host), app: text(a.app), count: int64(a.count) });
+  }
+  return out;
+}
+
+/** Sends Jev's level of a waiting alert; false when the alert no longer waited. */
+export async function submitAlertTriage(secret: string, body: { id: number; level: AlertLevel; probability: number }): Promise<boolean> {
+  const r = await call<{ applied?: unknown }>(
+    "SubmitAlertTriage",
+    { id: body.id, level: ALERT_LEVEL_WIRE[body.level], probability: Math.min(1, Math.max(0, body.probability)) },
+    secret,
+  );
+  return r.applied === true;
 }

@@ -116,4 +116,24 @@ describe("machine API", () => {
     await unregisterMachine("secret");
     expect(calls).toEqual([{ method: "UnregisterMachine", auth: "Bearer secret", body: {} }]);
   });
+
+  test("lists the alerts waiting for a level and sends one back", async () => {
+    const { listAlertsToTriage, submitAlertTriage } = await api();
+    answer = (method) =>
+      method === "ListAlertsToTriage"
+        ? {
+            status: 200,
+            json: { alerts: [{ id: "7", name: "AppSlow", severity: "warning", summary: "chậm", count: 2 }, { id: "x" }, "bad"] },
+          }
+        : { status: 200, json: { applied: true } };
+    calls.length = 0;
+    expect(await listAlertsToTriage("secret")).toEqual([{ id: 7, name: "AppSlow", severity: "warning", summary: "chậm", host: "", app: "", count: 2 }]);
+    expect(await submitAlertTriage("secret", { id: 7, level: "watch", probability: 0.8 })).toBe(true);
+    expect(calls.map((c) => [c.method, c.auth, c.body])).toEqual([
+      ["ListAlertsToTriage", "Bearer secret", {}],
+      ["SubmitAlertTriage", "Bearer secret", { id: 7, level: "ALERT_LEVEL_WATCH", probability: 0.8 }],
+    ]);
+    answer = () => ({ status: 403, json: { code: "permission_denied", message: "not_operator: no" } });
+    await expect(listAlertsToTriage("secret")).rejects.toMatchObject({ code: "permission_denied", reason: "not_operator" });
+  });
 });

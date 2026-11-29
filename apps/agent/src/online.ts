@@ -2,8 +2,9 @@
 // to the signed-in account), and once it has one, the machine tunnel, a
 // heartbeat every minute (and whenever the tunnel address changes, or a
 // device the machine does not know yet shakes hands), the account's trusted
-// devices from each heartbeat, removal from the web, "needs you" pushes and
-// usage hint pushes.
+// devices from each heartbeat, removal from the web, "needs you" pushes,
+// usage hint pushes, and the levels of the operators' alerts while the
+// machine keeps an Advisor key (core/alert-triage.ts).
 //
 // Chat, Localman and the tunnel fail apart: a heartbeat, registration or
 // Localman link that fails only changes that app's state, and the tunnel
@@ -13,10 +14,20 @@
 // The service also renews the sign-in about once a day
 // (identity/session-renewal.ts): a tunnel that stays connected asks for no
 // token, and the IdP ends a grant unused for 30 days.
+import { startAlertTriage } from "./core/alert-triage.ts";
 import { SessionRenewal } from "./identity/session-renewal.ts";
 import { identitySession } from "./identity/session.ts";
 import { LocalmanLink, deviceIdOf } from "./localman/self-link.ts";
-import { MachineApiError, heartbeat, notifyAdvisorAnswer, notifyNeedsInput, notifyUsageHint, registerMachine } from "./machine-api.ts";
+import {
+  MachineApiError,
+  heartbeat,
+  listAlertsToTriage,
+  notifyAdvisorAnswer,
+  notifyNeedsInput,
+  notifyUsageHint,
+  registerMachine,
+  submitAlertTriage,
+} from "./machine-api.ts";
 import type { Machine } from "./machine.ts";
 import { Registration } from "./registration-status.ts";
 import { TUNNEL_SERVER, isSignedIn, openTunnel } from "./tunnel.ts";
@@ -127,9 +138,20 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     }
   });
 
+  // The account's TypeSafe key stays here: the server asks this machine to level the operators' alerts.
+  const stopTriage = startAlertTriage({
+    keySet: () => m.advisorKeys.status().keySet,
+    key: () => m.advisorKeys.key(),
+    isSensitive: m.isSensitive,
+    list: () => listAlertsToTriage(secret()),
+    submit: (body) => submitAlertTriage(secret(), body),
+    log,
+  });
+
   const stop = (why: string) => {
     if (stopped) return;
     stopped = true;
+    stopTriage();
     m.trust.setRefresh(undefined);
     closeTunnel();
     m.localForward.tunnelDisconnected();
