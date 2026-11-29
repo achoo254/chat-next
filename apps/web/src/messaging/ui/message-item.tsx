@@ -197,9 +197,9 @@ function useMenuTrigger(chatId: number, itemKey: string) {
 /**
  * `fromId`: the sender, named in the external link confirmation. A tapped
  * mention opens that person's card (mention-entity.tsx); a #hashtag searches
- * the conversation for it.
+ * the conversation for it. `app`: the app the chat is synced with ("zalo"), if any.
  */
-function useRichContext(fromId: number): RichContext {
+function useRichContext(fromId: number, app: string | undefined): RichContext {
 	const { self } = useServices();
 	const ui = useUi();
 	const searchChat = useContext(ChatSearchContext);
@@ -208,6 +208,8 @@ function useRichContext(fromId: number): RichContext {
 		selfUsername: self.username,
 		openLink: linkOpener((url, text) => ui.dialog.set({ kind: "link", url, text, fromId })),
 		personCards: true,
+		// Zalo has no usernames: an "@word" there names nobody (its tag of everyone, "@All", is one).
+		...(app === "zalo" ? { noUsernames: true } : {}),
 		...(searchChat === null ? {} : { searchHashtag: searchChat }),
 	};
 }
@@ -506,7 +508,7 @@ export function MessageBubble({
 	const { store, self, backend, toasts } = useServices();
 	const ui = useUi();
 	const selection = useSelection(inert ? 0 : chatId);
-	const ctx = useRichContext(message.fromId);
+	const ctx = useRichContext(message.fromId, chat?.externalApp);
 	const intent = useIntent(chatId);
 	// A chat that sends on to another app (Chat Bridge): where this message is on its way.
 	const delivery = useDeliveryContext();
@@ -846,7 +848,7 @@ export function PendingBubble({
 	// Media sends show their upload state (progress, cancel, retry) on the file itself.
 	const hasMedia = pending.media !== undefined || albumKeys.length > 1;
 	const connection = useConnection();
-	const ctx = useRichContext(self.id);
+	const ctx = useRichContext(self.id, chat?.externalApp);
 	const trigger = useMenuTrigger(chatId, itemKey);
 	// A post being sent already reads as the channel's, like the posts around it.
 	const channel = chat?.type === "channel";

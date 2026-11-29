@@ -100,6 +100,17 @@ describe("detected entities", () => {
 		await waitFor(() => expect(window.location.pathname).toBe(`/c/${privateChat}`), LONG);
 	});
 
+	it("leaves an @word of a Zalo chat, such as its tag of everyone, as no control: Zalo has no usernames", async () => {
+		const fixture = new ChatFixture();
+		const minh = fixture.addUser("Minh Nguyễn", { username: "minh_nv" });
+		const chat = fixture.createChat(ChatType.GROUP, "Nhóm Zalo", [fixture.selfId, minh], { externalApp: "zalo" });
+		fixture.send(minh, chat, "@All họp lúc 9 giờ nhé");
+		renderMessaging(fixture, `/c/${chat}`);
+		const log = await screen.findByRole("log", { name: "Tin nhắn" }, LONG);
+		await waitFor(() => expect(log.querySelector("span.mention")?.textContent).toBe("@All"), LONG);
+		expect(within(log).queryByRole("button", { name: "@All" })).toBeNull();
+	});
+
 	it("searches the chat for a tapped hashtag", async () => {
 		const { log } = await openChat();
 		await userEvent.click(within(log).getByRole("button", { name: "#ĐàLạt" }));

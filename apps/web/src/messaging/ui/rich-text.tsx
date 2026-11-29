@@ -104,6 +104,8 @@ export interface RichContext {
 	readonly openLink: (url: string, shown?: string) => void;
 	/** A tapped mention of someone else opens their card (mention-entity.tsx); without it a mention is not a control. */
 	readonly personCards?: boolean;
+	/** The chat's other app has no usernames (Zalo): an "@username" is no control. */
+	readonly noUsernames?: boolean;
 	/** Searches the chat for a hashtag ("#tag"); without it a hashtag is not a control. */
 	readonly searchHashtag?: (tag: string) => void;
 }
@@ -239,7 +241,7 @@ function RichNode({ text, node, ctx, inControl }: { text: string; node: Node; ct
 		case "mention": {
 			const me = ctx.selfUsername !== "" && slice.toLowerCase() === `@${ctx.selfUsername.toLowerCase()}`;
 			const className = me ? "mention me" : "mention";
-			return ctx.personCards !== true || me || !slice.startsWith("@") ? (
+			return ctx.personCards !== true || ctx.noUsernames === true || me || !slice.startsWith("@") ? (
 				<span className={className}>{inner}</span>
 			) : (
 				<MentionEntity target={{ username: slice.slice(1) }} shown={slice} className={className}>
