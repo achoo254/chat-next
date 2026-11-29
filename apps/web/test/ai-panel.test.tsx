@@ -257,8 +257,7 @@ describe("the chat's session on the machine", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Hỏi AI" }));
 		const shown = await panel();
 		const ask = await within(shown).findByRole("textbox", { name: "Hỏi AI về hội thoại này…" }, LONG);
-		await waitFor(() => expect((ask as HTMLTextAreaElement).disabled).toBe(false), LONG);
-		await userEvent.type(ask, "soạn câu trả lời{Enter}");
+		await askOnceReady(shown, ask, "soạn câu trả lời");
 
 		await userEvent.click(await within(shown).findByRole("button", { name: "Đưa vào ô soạn tin" }, { timeout: 15_000 }));
 		const dialog = await screen.findByRole("dialog", { name: "Thay nội dung đang soạn?" }, LONG);
@@ -282,8 +281,7 @@ describe("the chat's session on the machine", () => {
 		await userEvent.click(await screen.findByRole("button", { name: "Hỏi AI" }, LONG));
 		const shown = await panel();
 		const ask = await within(shown).findByRole("textbox", { name: "Hỏi AI về hội thoại này…" }, LONG);
-		await waitFor(() => expect((ask as HTMLTextAreaElement).disabled).toBe(false), LONG);
-		await userEvent.type(ask, "tóm tắt{Enter}");
+		await askOnceReady(shown, ask, "tóm tắt");
 		expect(await within(shown).findByText("Cập nhật tunelo để dùng AI trong hội thoại", {}, LONG)).toBeTruthy();
 	});
 
@@ -333,8 +331,7 @@ describe("the chat's session on the machine", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Hỏi AI" }));
 		const shown = await panel();
 		const ask = await within(shown).findByRole("textbox", { name: "Hỏi AI về hội thoại này…" }, LONG);
-		await waitFor(() => expect((ask as HTMLTextAreaElement).disabled).toBe(false), LONG);
-		await userEvent.type(ask, "soạn câu trả lời{Enter}");
+		await askOnceReady(shown, ask, "soạn câu trả lời");
 		const use = await within(shown).findByRole("button", { name: "Đưa vào ô soạn tin" }, { timeout: 15_000 });
 
 		await userEvent.click(use);
@@ -350,17 +347,24 @@ describe("the chat's session on the machine", () => {
 		expect(fixture.server.expectedMessages(chatId, fixture.selfId).some((m) => m.text === "tin cũ của tôi")).toBe(true);
 	});
 
+	/**
+	 * Types a question in the panel's box and sends it once the panel can ask. The box takes typing while the
+	 * machine still connects; only its send button says the question can go, so Enter waits for that button.
+	 */
+	async function askOnceReady(shown: HTMLElement, ask: HTMLElement, question: string): Promise<void> {
+		await userEvent.type(ask, question);
+		const send = within(shown).getByRole("button", { name: "Gửi cho AI" });
+		await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false), LONG);
+		await userEvent.keyboard("{Enter}");
+	}
+
 	/** The chat's session open in the panel, its first question answered; resolves to the panel and the session's box. */
 	async function openSession(fixture: ChatFixture, chatId: number, machines: FakeMachines): Promise<{ shown: HTMLElement; sessionBox: HTMLElement }> {
 		renderWith(fixture, machines, `/c/${chatId}`);
 		await userEvent.click(await screen.findByRole("button", { name: "Hỏi AI" }, LONG));
 		const shown = await panel();
 		const ask = await within(shown).findByRole("textbox", { name: "Hỏi AI về hội thoại này…" }, LONG);
-		await userEvent.type(ask, "chào");
-		// The box takes typing while the machine still connects; only its send button says the question can go.
-		const send = within(shown).getByRole("button", { name: "Gửi cho AI" });
-		await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false), LONG);
-		await userEvent.keyboard("{Enter}");
+		await askOnceReady(shown, ask, "chào");
 		const sessionBox = await within(shown).findByRole("textbox", { name: "Tin nhắn" }, { timeout: 15_000 });
 		return { shown, sessionBox };
 	}
@@ -440,11 +444,10 @@ describe("the chat's session on the machine", () => {
 		await userEvent.click(await screen.findByRole("button", { name: "Hỏi AI" }, LONG));
 		const shown = await panel();
 		const ask = await within(shown).findByRole("textbox", { name: "Hỏi AI về hội thoại này…" }, LONG);
-		await waitFor(() => expect((ask as HTMLTextAreaElement).disabled).toBe(false), LONG);
 		const remember = await within(shown).findByRole("checkbox", { name: "Ghi nhớ trong phiên này" }, LONG);
 		expect((remember as HTMLInputElement).checked).toBe(true);
 		await userEvent.click(remember);
-		await userEvent.type(ask, "chào{Enter}");
+		await askOnceReady(shown, ask, "chào");
 		await waitFor(() => expect(created).toHaveLength(1), LONG);
 		expect(created[0]?.chat?.memoryOff).toBe(true);
 		await within(shown).findByRole("textbox", { name: "Tin nhắn" }, { timeout: 15_000 });
