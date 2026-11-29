@@ -3,9 +3,9 @@
 // Connect service app.v1.MachineAgentService: GetMachineKeyChallenge and
 // RegisterMachine (authenticated by an IdP access token of the owner, aud
 // the chat's MCP resource, scope machines:write), Heartbeat,
-// NotifyNeedsInput, UnregisterMachine, ListAlertsToTriage and
-// SubmitAlertTriage (by the machine secret in "Authorization: Bearer
-// <secret>").
+// NotifyNeedsInput, UnregisterMachine, ListAlertsToTriage,
+// SubmitAlertTriage and PostOpsReport (by the machine secret in
+// "Authorization: Bearer <secret>").
 //
 // It is mounted beside /rpc, not inside it: the agent sends no Origin and
 // has no user session, so the Origin and session checks of /rpc do not
@@ -38,6 +38,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/gen/app/v1/appv1connect"
@@ -73,6 +75,8 @@ const (
 	notifyWindow = 30 * time.Second
 	// notifyTimeout bounds queueing a merged push after its window.
 	notifyTimeout = 5 * time.Second
+	// opsReportTextMax bounds the text of one report, in characters.
+	opsReportTextMax = 2000
 	// sweepAbove: past this many machines the ended windows are forgotten.
 	sweepAbove   = 256
 	maxPending   = 1000
@@ -98,7 +102,11 @@ var (
 	sessionIDRE = regexp.MustCompile(`^[A-Za-z0-9_-]{0,64}$`)
 	// providerIDRE: an agent's provider id; anything else is dropped, never refused.
 	providerIDRE = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
-	versionRE    = regexp.MustCompile(`^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})(-[0-9A-Za-z.-]{1,16})?$`)
+	// A digest's day or week (its Monday), and a warning's account, window
+	// and reset time.
+	reportDayRE   = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
+	reportQuotaRE = regexp.MustCompile(`^[0-9a-f]{16}:(5h|7d):[0-9]{1,12}$`)
+	versionRE     = regexp.MustCompile(`^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})(-[0-9A-Za-z.-]{1,16})?$`)
 )
 
 // Notifier sends a machine's notice to its owner's devices (push.Service).
@@ -117,6 +125,12 @@ type TokenVerifier interface {
 type AlertTriager interface {
 	AlertsToTriage(ctx context.Context, userID int64) ([]hooks.WaitingAlert, error)
 	SubmitAlertLevel(ctx context.Context, userID, id int64, level hooks.Level, sure float64) (bool, error)
+}
+
+// OpsReporter posts the reports machines of an operator write from their
+// usage ledger into the operators' group (hooks.Service).
+type OpsReporter interface {
+	PostOpsReport(ctx context.Context, r hooks.OpsReport) (bool, error)
 }
 
 // GrantRevoker revokes the IdP grants of removed machines
@@ -145,6 +159,8 @@ type Config struct {
 	// Alerts serves ListAlertsToTriage and SubmitAlertTriage; nil answers
 	// them unimplemented.
 	Alerts AlertTriager
+	// Reports serves PostOpsReport; nil answers it unimplemented.
+	Reports OpsReporter
 }
 
 // Service is the handler of MachineAgentService.
@@ -427,6 +443,11 @@ func (s *Service) operatorMachine(ctx context.Context, req connect.AnyRequest) (
 	if s.cfg.Alerts == nil {
 		return store.AuthenticatedMachine{}, connect.NewError(connect.CodeUnimplemented, errors.New("alert triage is not served"))
 	}
+	return s.liveMachine(ctx, req)
+}
+
+// liveMachine authenticates a machine that was not removed.
+func (s *Service) liveMachine(ctx context.Context, req connect.AnyRequest) (store.AuthenticatedMachine, error) {
 	machine, err := s.authenticate(ctx, req)
 	if err != nil {
 		return machine, err
@@ -485,6 +506,75 @@ func (s *Service) SubmitAlertTriage(ctx context.Context, req *connect.Request[ap
 		return nil, s.triageError(ctx, req.Spec().Procedure, err)
 	}
 	return connect.NewResponse(&appv1.SubmitAlertTriageResponse{Applied: applied}), nil
+}
+
+// ---------------------------------------------------------- ops reports
+
+var opsReportKinds = map[appv1.OpsReportKind]hooks.OpsReportKind{
+	appv1.OpsReportKind_OPS_REPORT_KIND_DAILY:  hooks.OpsReportDaily,
+	appv1.OpsReportKind_OPS_REPORT_KIND_WEEKLY: hooks.OpsReportWeekly,
+	appv1.OpsReportKind_OPS_REPORT_KIND_QUOTA:  hooks.OpsReportQuota,
+}
+
+// checkReportText accepts 1 to opsReportTextMax characters of valid UTF-8
+// without control characters other than a line break.
+func checkReportText(text string) error {
+	n := utf8.RuneCountInString(text)
+	if !utf8.ValidString(text) || strings.TrimSpace(text) == "" || n > opsReportTextMax {
+		return invalid(fmt.Sprintf("text must have 1 to %d characters", opsReportTextMax))
+	}
+	if strings.IndexFunc(text, func(r rune) bool { return r != '\n' && unicode.IsControl(r) }) >= 0 {
+		return invalid("text must not hold control characters other than a line break")
+	}
+	return nil
+}
+
+func (s *Service) PostOpsReport(ctx context.Context, req *connect.Request[appv1.PostOpsReportRequest]) (*connect.Response[appv1.PostOpsReportResponse], error) {
+	if s.cfg.Reports == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("ops reports are not served"))
+	}
+	machine, err := s.liveMachine(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	m := req.Msg
+	kind, ok := opsReportKinds[m.GetKind()]
+	if !ok {
+		return nil, invalid("kind must be DAILY, WEEKLY or QUOTA")
+	}
+	if err := checkReportText(m.GetText()); err != nil {
+		return nil, err
+	}
+	keyRE := reportDayRE
+	if kind == hooks.OpsReportQuota {
+		keyRE = reportQuotaRE
+	}
+	if !keyRE.MatchString(m.GetKey()) {
+		return nil, invalid("key must be YYYY-MM-DD for a digest and <account>:<5h|7d>:<resets> for a warning")
+	}
+	posted, err := s.cfg.Reports.PostOpsReport(ctx, hooks.OpsReport{
+		UserID: machine.UserID, MachineID: machine.ID, Kind: kind, Text: m.GetText(), Key: m.GetKey(), Chosen: m.GetChosen(),
+	})
+	switch {
+	case errors.Is(err, hooks.ErrNotOperator):
+		return nil, connect.NewError(connect.CodePermissionDenied,
+			errors.New("not_operator: only an operator's machine posts into the operators' group"))
+	case errors.Is(err, hooks.ErrNoOpsGroup), connect.CodeOf(err) == connect.CodeNotFound:
+		return nil, connect.NewError(connect.CodeFailedPrecondition,
+			errors.New("no_ops_group: the operators' group is not there yet; retry later"))
+	case errors.Is(err, hooks.ErrTooManyOpsReports):
+		return nil, connect.NewError(connect.CodeResourceExhausted,
+			errors.New("too_many_reports: a machine posts at most 10 reports in 24 hours"))
+	case connect.CodeOf(err) == connect.CodeInvalidArgument:
+		// The chat refused the text (longer than its messages, a bad mention).
+		return nil, err
+	case err != nil:
+		return nil, s.internal(ctx, req.Spec().Procedure, err)
+	}
+	if posted {
+		s.logger.Info("ops report posted", "machine_id", machine.ID, "kind", string(kind))
+	}
+	return connect.NewResponse(&appv1.PostOpsReportResponse{Posted: posted}), nil
 }
 
 // --------------------------------------------------------------- pushes

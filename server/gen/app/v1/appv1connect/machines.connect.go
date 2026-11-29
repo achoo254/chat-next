@@ -77,6 +77,9 @@ const (
 	// MachineAgentServiceSubmitAlertTriageProcedure is the fully-qualified name of the
 	// MachineAgentService's SubmitAlertTriage RPC.
 	MachineAgentServiceSubmitAlertTriageProcedure = "/app.v1.MachineAgentService/SubmitAlertTriage"
+	// MachineAgentServicePostOpsReportProcedure is the fully-qualified name of the
+	// MachineAgentService's PostOpsReport RPC.
+	MachineAgentServicePostOpsReportProcedure = "/app.v1.MachineAgentService/PostOpsReport"
 )
 
 // MachinesServiceClient is a client for the app.v1.MachinesService service.
@@ -412,6 +415,20 @@ type MachineAgentServiceClient interface {
 	// Same permissions as ListAlertsToTriage; invalid_argument for an unknown
 	// level or a probability outside 0 to 1.
 	SubmitAlertTriage(context.Context, *connect.Request[v1.SubmitAlertTriageRequest]) (*connect.Response[v1.SubmitAlertTriageResponse], error)
+	// Posts a report the machine wrote from its usage ledger into the
+	// operators' group, under the name of its alert hook: the daily and the
+	// weekly digest of how AI was used (silent), or a plan usage warning
+	// (with a notification unless the hook is silent). Same permissions as
+	// ListAlertsToTriage. One report per key: posted is false when a report
+	// with the same key went out already, and for a digest of a machine the
+	// owner did not choose (chosen false) while another machine of the owner
+	// sends them (chosen in the last 2 days) or one registered earlier is
+	// still live. Fails with invalid_argument for an unknown kind, a text
+	// that is empty, too long or holds control characters other than a line
+	// break, or a malformed key; failed_precondition "no_ops_group" while the
+	// tenant has no operators' group; resource_exhausted "too_many_reports"
+	// past 10 reports of one machine in 24 hours.
+	PostOpsReport(context.Context, *connect.Request[v1.PostOpsReportRequest]) (*connect.Response[v1.PostOpsReportResponse], error)
 }
 
 // NewMachineAgentServiceClient constructs a client for the app.v1.MachineAgentService service. By
@@ -467,6 +484,12 @@ func NewMachineAgentServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(machineAgentServiceMethods.ByName("SubmitAlertTriage")),
 			connect.WithClientOptions(opts...),
 		),
+		postOpsReport: connect.NewClient[v1.PostOpsReportRequest, v1.PostOpsReportResponse](
+			httpClient,
+			baseURL+MachineAgentServicePostOpsReportProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("PostOpsReport")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -479,6 +502,7 @@ type machineAgentServiceClient struct {
 	unregisterMachine      *connect.Client[v1.UnregisterMachineRequest, v1.UnregisterMachineResponse]
 	listAlertsToTriage     *connect.Client[v1.ListAlertsToTriageRequest, v1.ListAlertsToTriageResponse]
 	submitAlertTriage      *connect.Client[v1.SubmitAlertTriageRequest, v1.SubmitAlertTriageResponse]
+	postOpsReport          *connect.Client[v1.PostOpsReportRequest, v1.PostOpsReportResponse]
 }
 
 // GetMachineKeyChallenge calls app.v1.MachineAgentService.GetMachineKeyChallenge.
@@ -514,6 +538,11 @@ func (c *machineAgentServiceClient) ListAlertsToTriage(ctx context.Context, req 
 // SubmitAlertTriage calls app.v1.MachineAgentService.SubmitAlertTriage.
 func (c *machineAgentServiceClient) SubmitAlertTriage(ctx context.Context, req *connect.Request[v1.SubmitAlertTriageRequest]) (*connect.Response[v1.SubmitAlertTriageResponse], error) {
 	return c.submitAlertTriage.CallUnary(ctx, req)
+}
+
+// PostOpsReport calls app.v1.MachineAgentService.PostOpsReport.
+func (c *machineAgentServiceClient) PostOpsReport(ctx context.Context, req *connect.Request[v1.PostOpsReportRequest]) (*connect.Response[v1.PostOpsReportResponse], error) {
+	return c.postOpsReport.CallUnary(ctx, req)
 }
 
 // MachineAgentServiceHandler is an implementation of the app.v1.MachineAgentService service.
@@ -567,6 +596,20 @@ type MachineAgentServiceHandler interface {
 	// Same permissions as ListAlertsToTriage; invalid_argument for an unknown
 	// level or a probability outside 0 to 1.
 	SubmitAlertTriage(context.Context, *connect.Request[v1.SubmitAlertTriageRequest]) (*connect.Response[v1.SubmitAlertTriageResponse], error)
+	// Posts a report the machine wrote from its usage ledger into the
+	// operators' group, under the name of its alert hook: the daily and the
+	// weekly digest of how AI was used (silent), or a plan usage warning
+	// (with a notification unless the hook is silent). Same permissions as
+	// ListAlertsToTriage. One report per key: posted is false when a report
+	// with the same key went out already, and for a digest of a machine the
+	// owner did not choose (chosen false) while another machine of the owner
+	// sends them (chosen in the last 2 days) or one registered earlier is
+	// still live. Fails with invalid_argument for an unknown kind, a text
+	// that is empty, too long or holds control characters other than a line
+	// break, or a malformed key; failed_precondition "no_ops_group" while the
+	// tenant has no operators' group; resource_exhausted "too_many_reports"
+	// past 10 reports of one machine in 24 hours.
+	PostOpsReport(context.Context, *connect.Request[v1.PostOpsReportRequest]) (*connect.Response[v1.PostOpsReportResponse], error)
 }
 
 // NewMachineAgentServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -618,6 +661,12 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 		connect.WithSchema(machineAgentServiceMethods.ByName("SubmitAlertTriage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	machineAgentServicePostOpsReportHandler := connect.NewUnaryHandler(
+		MachineAgentServicePostOpsReportProcedure,
+		svc.PostOpsReport,
+		connect.WithSchema(machineAgentServiceMethods.ByName("PostOpsReport")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.MachineAgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MachineAgentServiceGetMachineKeyChallengeProcedure:
@@ -634,6 +683,8 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 			machineAgentServiceListAlertsToTriageHandler.ServeHTTP(w, r)
 		case MachineAgentServiceSubmitAlertTriageProcedure:
 			machineAgentServiceSubmitAlertTriageHandler.ServeHTTP(w, r)
+		case MachineAgentServicePostOpsReportProcedure:
+			machineAgentServicePostOpsReportHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -669,4 +720,8 @@ func (UnimplementedMachineAgentServiceHandler) ListAlertsToTriage(context.Contex
 
 func (UnimplementedMachineAgentServiceHandler) SubmitAlertTriage(context.Context, *connect.Request[v1.SubmitAlertTriageRequest]) (*connect.Response[v1.SubmitAlertTriageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.SubmitAlertTriage is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) PostOpsReport(context.Context, *connect.Request[v1.PostOpsReportRequest]) (*connect.Response[v1.PostOpsReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.PostOpsReport is not implemented"))
 }

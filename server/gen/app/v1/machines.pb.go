@@ -146,6 +146,62 @@ func (AlertLevel) EnumDescriptor() ([]byte, []int) {
 	return file_app_v1_machines_proto_rawDescGZIP(), []int{1}
 }
 
+// What a report of PostOpsReport is.
+type OpsReportKind int32
+
+const (
+	OpsReportKind_OPS_REPORT_KIND_UNSPECIFIED OpsReportKind = 0
+	// The digest of one day (silent).
+	OpsReportKind_OPS_REPORT_KIND_DAILY OpsReportKind = 1
+	// The digest of one week against the week before (silent).
+	OpsReportKind_OPS_REPORT_KIND_WEEKLY OpsReportKind = 2
+	// A plan usage window of an AI account near its limit (notifies).
+	OpsReportKind_OPS_REPORT_KIND_QUOTA OpsReportKind = 3
+)
+
+// Enum value maps for OpsReportKind.
+var (
+	OpsReportKind_name = map[int32]string{
+		0: "OPS_REPORT_KIND_UNSPECIFIED",
+		1: "OPS_REPORT_KIND_DAILY",
+		2: "OPS_REPORT_KIND_WEEKLY",
+		3: "OPS_REPORT_KIND_QUOTA",
+	}
+	OpsReportKind_value = map[string]int32{
+		"OPS_REPORT_KIND_UNSPECIFIED": 0,
+		"OPS_REPORT_KIND_DAILY":       1,
+		"OPS_REPORT_KIND_WEEKLY":      2,
+		"OPS_REPORT_KIND_QUOTA":       3,
+	}
+)
+
+func (x OpsReportKind) Enum() *OpsReportKind {
+	p := new(OpsReportKind)
+	*p = x
+	return p
+}
+
+func (x OpsReportKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OpsReportKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_app_v1_machines_proto_enumTypes[2].Descriptor()
+}
+
+func (OpsReportKind) Type() protoreflect.EnumType {
+	return &file_app_v1_machines_proto_enumTypes[2]
+}
+
+func (x OpsReportKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OpsReportKind.Descriptor instead.
+func (OpsReportKind) EnumDescriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{2}
+}
+
 // A machine of the directory.
 type Machine struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2008,6 +2064,128 @@ func (x *SubmitAlertTriageResponse) GetApplied() bool {
 	return false
 }
 
+type PostOpsReportRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  OpsReportKind          `protobuf:"varint,1,opt,name=kind,proto3,enum=app.v1.OpsReportKind" json:"kind,omitempty"`
+	// Plain text, 1 to 2000 characters; line breaks allowed. Numbers,
+	// repository keys and rule codes only: no session title, path or content.
+	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	// DAILY: the local day, YYYY-MM-DD. WEEKLY: the Monday of the week,
+	// YYYY-MM-DD. QUOTA: <account>:<window>:<resets>, where account is 16
+	// lowercase hex digits the machine derives from the AI account (the same
+	// on every machine of that account), window is 5h or 7d and resets the
+	// window's reset time in Unix seconds.
+	Key string `protobuf:"bytes,3,opt,name=key,proto3" json:"key,omitempty"`
+	// DAILY and WEEKLY: the owner chose this machine to send the digests.
+	Chosen        bool `protobuf:"varint,4,opt,name=chosen,proto3" json:"chosen,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PostOpsReportRequest) Reset() {
+	*x = PostOpsReportRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PostOpsReportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PostOpsReportRequest) ProtoMessage() {}
+
+func (x *PostOpsReportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PostOpsReportRequest.ProtoReflect.Descriptor instead.
+func (*PostOpsReportRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *PostOpsReportRequest) GetKind() OpsReportKind {
+	if x != nil {
+		return x.Kind
+	}
+	return OpsReportKind_OPS_REPORT_KIND_UNSPECIFIED
+}
+
+func (x *PostOpsReportRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *PostOpsReportRequest) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *PostOpsReportRequest) GetChosen() bool {
+	if x != nil {
+		return x.Chosen
+	}
+	return false
+}
+
+type PostOpsReportResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False: not posted (same key already, or another machine sends the
+	// digests); the machine does not send it again.
+	Posted        bool `protobuf:"varint,1,opt,name=posted,proto3" json:"posted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PostOpsReportResponse) Reset() {
+	*x = PostOpsReportResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PostOpsReportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PostOpsReportResponse) ProtoMessage() {}
+
+func (x *PostOpsReportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PostOpsReportResponse.ProtoReflect.Descriptor instead.
+func (*PostOpsReportResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *PostOpsReportResponse) GetPosted() bool {
+	if x != nil {
+		return x.Posted
+	}
+	return false
+}
+
 var File_app_v1_machines_proto protoreflect.FileDescriptor
 
 const file_app_v1_machines_proto_rawDesc = "" +
@@ -2138,7 +2316,14 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x05level\x18\x02 \x01(\x0e2\x12.app.v1.AlertLevelR\x05level\x12 \n" +
 	"\vprobability\x18\x03 \x01(\x01R\vprobability\"5\n" +
 	"\x19SubmitAlertTriageResponse\x12\x18\n" +
-	"\aapplied\x18\x01 \x01(\bR\aapplied*\xdc\x01\n" +
+	"\aapplied\x18\x01 \x01(\bR\aapplied\"\x7f\n" +
+	"\x14PostOpsReportRequest\x12)\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x15.app.v1.OpsReportKindR\x04kind\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x10\n" +
+	"\x03key\x18\x03 \x01(\tR\x03key\x12\x16\n" +
+	"\x06chosen\x18\x04 \x01(\bR\x06chosen\"/\n" +
+	"\x15PostOpsReportResponse\x12\x16\n" +
+	"\x06posted\x18\x01 \x01(\bR\x06posted*\xdc\x01\n" +
 	"\x0eNeedsInputKind\x12 \n" +
 	"\x1cNEEDS_INPUT_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19NEEDS_INPUT_KIND_APPROVAL\x10\x01\x12\x1d\n" +
@@ -2150,7 +2335,12 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x17ALERT_LEVEL_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12ALERT_LEVEL_URGENT\x10\x01\x12\x15\n" +
 	"\x11ALERT_LEVEL_WATCH\x10\x02\x12\x15\n" +
-	"\x11ALERT_LEVEL_MINOR\x10\x032\xc2\x04\n" +
+	"\x11ALERT_LEVEL_MINOR\x10\x03*\x82\x01\n" +
+	"\rOpsReportKind\x12\x1f\n" +
+	"\x1bOPS_REPORT_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15OPS_REPORT_KIND_DAILY\x10\x01\x12\x1a\n" +
+	"\x16OPS_REPORT_KIND_WEEKLY\x10\x02\x12\x19\n" +
+	"\x15OPS_REPORT_KIND_QUOTA\x10\x032\xc2\x04\n" +
 	"\x0fMachinesService\x12I\n" +
 	"\fListMachines\x12\x1b.app.v1.ListMachinesRequest\x1a\x1c.app.v1.ListMachinesResponse\x12L\n" +
 	"\rRenameMachine\x12\x1c.app.v1.RenameMachineRequest\x1a\x1d.app.v1.RenameMachineResponse\x12L\n" +
@@ -2158,7 +2348,7 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x15GetDeviceKeyChallenge\x12$.app.v1.GetDeviceKeyChallengeRequest\x1a%.app.v1.GetDeviceKeyChallengeResponse\x12O\n" +
 	"\x0eRegisterDevice\x12\x1d.app.v1.RegisterDeviceRequest\x1a\x1e.app.v1.RegisterDeviceResponse\x12F\n" +
 	"\vListDevices\x12\x1a.app.v1.ListDevicesRequest\x1a\x1b.app.v1.ListDevicesResponse\x12I\n" +
-	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\xfc\x04\n" +
+	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\xca\x05\n" +
 	"\x13MachineAgentService\x12g\n" +
 	"\x16GetMachineKeyChallenge\x12%.app.v1.GetMachineKeyChallengeRequest\x1a&.app.v1.GetMachineKeyChallengeResponse\x12R\n" +
 	"\x0fRegisterMachine\x12\x1e.app.v1.RegisterMachineRequest\x1a\x1f.app.v1.RegisterMachineResponse\x12@\n" +
@@ -2166,7 +2356,8 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x10NotifyNeedsInput\x12\x1f.app.v1.NotifyNeedsInputRequest\x1a .app.v1.NotifyNeedsInputResponse\x12X\n" +
 	"\x11UnregisterMachine\x12 .app.v1.UnregisterMachineRequest\x1a!.app.v1.UnregisterMachineResponse\x12[\n" +
 	"\x12ListAlertsToTriage\x12!.app.v1.ListAlertsToTriageRequest\x1a\".app.v1.ListAlertsToTriageResponse\x12X\n" +
-	"\x11SubmitAlertTriage\x12 .app.v1.SubmitAlertTriageRequest\x1a!.app.v1.SubmitAlertTriageResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
+	"\x11SubmitAlertTriage\x12 .app.v1.SubmitAlertTriageRequest\x1a!.app.v1.SubmitAlertTriageResponse\x12L\n" +
+	"\rPostOpsReport\x12\x1c.app.v1.PostOpsReportRequest\x1a\x1d.app.v1.PostOpsReportResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
 
 var (
 	file_app_v1_machines_proto_rawDescOnce sync.Once
@@ -2180,93 +2371,99 @@ func file_app_v1_machines_proto_rawDescGZIP() []byte {
 	return file_app_v1_machines_proto_rawDescData
 }
 
-var file_app_v1_machines_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_app_v1_machines_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_app_v1_machines_proto_goTypes = []any{
 	(NeedsInputKind)(0),                    // 0: app.v1.NeedsInputKind
 	(AlertLevel)(0),                        // 1: app.v1.AlertLevel
-	(*Machine)(nil),                        // 2: app.v1.Machine
-	(*KeyChallenge)(nil),                   // 3: app.v1.KeyChallenge
-	(*KeyProof)(nil),                       // 4: app.v1.KeyProof
-	(*AccountDevice)(nil),                  // 5: app.v1.AccountDevice
-	(*ListMachinesRequest)(nil),            // 6: app.v1.ListMachinesRequest
-	(*ListMachinesResponse)(nil),           // 7: app.v1.ListMachinesResponse
-	(*RenameMachineRequest)(nil),           // 8: app.v1.RenameMachineRequest
-	(*RenameMachineResponse)(nil),          // 9: app.v1.RenameMachineResponse
-	(*RevokeMachineRequest)(nil),           // 10: app.v1.RevokeMachineRequest
-	(*RevokeMachineResponse)(nil),          // 11: app.v1.RevokeMachineResponse
-	(*GetDeviceKeyChallengeRequest)(nil),   // 12: app.v1.GetDeviceKeyChallengeRequest
-	(*GetDeviceKeyChallengeResponse)(nil),  // 13: app.v1.GetDeviceKeyChallengeResponse
-	(*RegisterDeviceRequest)(nil),          // 14: app.v1.RegisterDeviceRequest
-	(*RegisterDeviceResponse)(nil),         // 15: app.v1.RegisterDeviceResponse
-	(*ListDevicesRequest)(nil),             // 16: app.v1.ListDevicesRequest
-	(*ListDevicesResponse)(nil),            // 17: app.v1.ListDevicesResponse
-	(*RevokeDeviceRequest)(nil),            // 18: app.v1.RevokeDeviceRequest
-	(*RevokeDeviceResponse)(nil),           // 19: app.v1.RevokeDeviceResponse
-	(*GetMachineKeyChallengeRequest)(nil),  // 20: app.v1.GetMachineKeyChallengeRequest
-	(*GetMachineKeyChallengeResponse)(nil), // 21: app.v1.GetMachineKeyChallengeResponse
-	(*RegisterMachineRequest)(nil),         // 22: app.v1.RegisterMachineRequest
-	(*RegisterMachineResponse)(nil),        // 23: app.v1.RegisterMachineResponse
-	(*HeartbeatRequest)(nil),               // 24: app.v1.HeartbeatRequest
-	(*TrustedDevice)(nil),                  // 25: app.v1.TrustedDevice
-	(*HeartbeatResponse)(nil),              // 26: app.v1.HeartbeatResponse
-	(*NotifyNeedsInputRequest)(nil),        // 27: app.v1.NotifyNeedsInputRequest
-	(*NotifyNeedsInputResponse)(nil),       // 28: app.v1.NotifyNeedsInputResponse
-	(*UnregisterMachineRequest)(nil),       // 29: app.v1.UnregisterMachineRequest
-	(*UnregisterMachineResponse)(nil),      // 30: app.v1.UnregisterMachineResponse
-	(*ListAlertsToTriageRequest)(nil),      // 31: app.v1.ListAlertsToTriageRequest
-	(*AlertToTriage)(nil),                  // 32: app.v1.AlertToTriage
-	(*ListAlertsToTriageResponse)(nil),     // 33: app.v1.ListAlertsToTriageResponse
-	(*SubmitAlertTriageRequest)(nil),       // 34: app.v1.SubmitAlertTriageRequest
-	(*SubmitAlertTriageResponse)(nil),      // 35: app.v1.SubmitAlertTriageResponse
+	(OpsReportKind)(0),                     // 2: app.v1.OpsReportKind
+	(*Machine)(nil),                        // 3: app.v1.Machine
+	(*KeyChallenge)(nil),                   // 4: app.v1.KeyChallenge
+	(*KeyProof)(nil),                       // 5: app.v1.KeyProof
+	(*AccountDevice)(nil),                  // 6: app.v1.AccountDevice
+	(*ListMachinesRequest)(nil),            // 7: app.v1.ListMachinesRequest
+	(*ListMachinesResponse)(nil),           // 8: app.v1.ListMachinesResponse
+	(*RenameMachineRequest)(nil),           // 9: app.v1.RenameMachineRequest
+	(*RenameMachineResponse)(nil),          // 10: app.v1.RenameMachineResponse
+	(*RevokeMachineRequest)(nil),           // 11: app.v1.RevokeMachineRequest
+	(*RevokeMachineResponse)(nil),          // 12: app.v1.RevokeMachineResponse
+	(*GetDeviceKeyChallengeRequest)(nil),   // 13: app.v1.GetDeviceKeyChallengeRequest
+	(*GetDeviceKeyChallengeResponse)(nil),  // 14: app.v1.GetDeviceKeyChallengeResponse
+	(*RegisterDeviceRequest)(nil),          // 15: app.v1.RegisterDeviceRequest
+	(*RegisterDeviceResponse)(nil),         // 16: app.v1.RegisterDeviceResponse
+	(*ListDevicesRequest)(nil),             // 17: app.v1.ListDevicesRequest
+	(*ListDevicesResponse)(nil),            // 18: app.v1.ListDevicesResponse
+	(*RevokeDeviceRequest)(nil),            // 19: app.v1.RevokeDeviceRequest
+	(*RevokeDeviceResponse)(nil),           // 20: app.v1.RevokeDeviceResponse
+	(*GetMachineKeyChallengeRequest)(nil),  // 21: app.v1.GetMachineKeyChallengeRequest
+	(*GetMachineKeyChallengeResponse)(nil), // 22: app.v1.GetMachineKeyChallengeResponse
+	(*RegisterMachineRequest)(nil),         // 23: app.v1.RegisterMachineRequest
+	(*RegisterMachineResponse)(nil),        // 24: app.v1.RegisterMachineResponse
+	(*HeartbeatRequest)(nil),               // 25: app.v1.HeartbeatRequest
+	(*TrustedDevice)(nil),                  // 26: app.v1.TrustedDevice
+	(*HeartbeatResponse)(nil),              // 27: app.v1.HeartbeatResponse
+	(*NotifyNeedsInputRequest)(nil),        // 28: app.v1.NotifyNeedsInputRequest
+	(*NotifyNeedsInputResponse)(nil),       // 29: app.v1.NotifyNeedsInputResponse
+	(*UnregisterMachineRequest)(nil),       // 30: app.v1.UnregisterMachineRequest
+	(*UnregisterMachineResponse)(nil),      // 31: app.v1.UnregisterMachineResponse
+	(*ListAlertsToTriageRequest)(nil),      // 32: app.v1.ListAlertsToTriageRequest
+	(*AlertToTriage)(nil),                  // 33: app.v1.AlertToTriage
+	(*ListAlertsToTriageResponse)(nil),     // 34: app.v1.ListAlertsToTriageResponse
+	(*SubmitAlertTriageRequest)(nil),       // 35: app.v1.SubmitAlertTriageRequest
+	(*SubmitAlertTriageResponse)(nil),      // 36: app.v1.SubmitAlertTriageResponse
+	(*PostOpsReportRequest)(nil),           // 37: app.v1.PostOpsReportRequest
+	(*PostOpsReportResponse)(nil),          // 38: app.v1.PostOpsReportResponse
 }
 var file_app_v1_machines_proto_depIdxs = []int32{
-	3,  // 0: app.v1.KeyProof.challenge:type_name -> app.v1.KeyChallenge
-	2,  // 1: app.v1.ListMachinesResponse.machines:type_name -> app.v1.Machine
-	2,  // 2: app.v1.RenameMachineResponse.machine:type_name -> app.v1.Machine
-	3,  // 3: app.v1.GetDeviceKeyChallengeResponse.challenge:type_name -> app.v1.KeyChallenge
-	4,  // 4: app.v1.RegisterDeviceRequest.proof:type_name -> app.v1.KeyProof
-	5,  // 5: app.v1.RegisterDeviceResponse.device:type_name -> app.v1.AccountDevice
-	5,  // 6: app.v1.ListDevicesResponse.devices:type_name -> app.v1.AccountDevice
-	3,  // 7: app.v1.GetMachineKeyChallengeResponse.challenge:type_name -> app.v1.KeyChallenge
-	4,  // 8: app.v1.RegisterMachineRequest.proof:type_name -> app.v1.KeyProof
-	25, // 9: app.v1.HeartbeatResponse.trusted_devices:type_name -> app.v1.TrustedDevice
+	4,  // 0: app.v1.KeyProof.challenge:type_name -> app.v1.KeyChallenge
+	3,  // 1: app.v1.ListMachinesResponse.machines:type_name -> app.v1.Machine
+	3,  // 2: app.v1.RenameMachineResponse.machine:type_name -> app.v1.Machine
+	4,  // 3: app.v1.GetDeviceKeyChallengeResponse.challenge:type_name -> app.v1.KeyChallenge
+	5,  // 4: app.v1.RegisterDeviceRequest.proof:type_name -> app.v1.KeyProof
+	6,  // 5: app.v1.RegisterDeviceResponse.device:type_name -> app.v1.AccountDevice
+	6,  // 6: app.v1.ListDevicesResponse.devices:type_name -> app.v1.AccountDevice
+	4,  // 7: app.v1.GetMachineKeyChallengeResponse.challenge:type_name -> app.v1.KeyChallenge
+	5,  // 8: app.v1.RegisterMachineRequest.proof:type_name -> app.v1.KeyProof
+	26, // 9: app.v1.HeartbeatResponse.trusted_devices:type_name -> app.v1.TrustedDevice
 	0,  // 10: app.v1.NotifyNeedsInputRequest.kind:type_name -> app.v1.NeedsInputKind
-	32, // 11: app.v1.ListAlertsToTriageResponse.alerts:type_name -> app.v1.AlertToTriage
+	33, // 11: app.v1.ListAlertsToTriageResponse.alerts:type_name -> app.v1.AlertToTriage
 	1,  // 12: app.v1.SubmitAlertTriageRequest.level:type_name -> app.v1.AlertLevel
-	6,  // 13: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
-	8,  // 14: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
-	10, // 15: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
-	12, // 16: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
-	14, // 17: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
-	16, // 18: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
-	18, // 19: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
-	20, // 20: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
-	22, // 21: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
-	24, // 22: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
-	27, // 23: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
-	29, // 24: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
-	31, // 25: app.v1.MachineAgentService.ListAlertsToTriage:input_type -> app.v1.ListAlertsToTriageRequest
-	34, // 26: app.v1.MachineAgentService.SubmitAlertTriage:input_type -> app.v1.SubmitAlertTriageRequest
-	7,  // 27: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
-	9,  // 28: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
-	11, // 29: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
-	13, // 30: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
-	15, // 31: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
-	17, // 32: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
-	19, // 33: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
-	21, // 34: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
-	23, // 35: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
-	26, // 36: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
-	28, // 37: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
-	30, // 38: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
-	33, // 39: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
-	35, // 40: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
-	27, // [27:41] is the sub-list for method output_type
-	13, // [13:27] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	2,  // 13: app.v1.PostOpsReportRequest.kind:type_name -> app.v1.OpsReportKind
+	7,  // 14: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
+	9,  // 15: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
+	11, // 16: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
+	13, // 17: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
+	15, // 18: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
+	17, // 19: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
+	19, // 20: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
+	21, // 21: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
+	23, // 22: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
+	25, // 23: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
+	28, // 24: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
+	30, // 25: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
+	32, // 26: app.v1.MachineAgentService.ListAlertsToTriage:input_type -> app.v1.ListAlertsToTriageRequest
+	35, // 27: app.v1.MachineAgentService.SubmitAlertTriage:input_type -> app.v1.SubmitAlertTriageRequest
+	37, // 28: app.v1.MachineAgentService.PostOpsReport:input_type -> app.v1.PostOpsReportRequest
+	8,  // 29: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
+	10, // 30: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
+	12, // 31: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
+	14, // 32: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
+	16, // 33: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
+	18, // 34: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
+	20, // 35: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
+	22, // 36: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
+	24, // 37: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
+	27, // 38: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
+	29, // 39: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
+	31, // 40: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
+	34, // 41: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
+	36, // 42: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
+	38, // 43: app.v1.MachineAgentService.PostOpsReport:output_type -> app.v1.PostOpsReportResponse
+	29, // [29:44] is the sub-list for method output_type
+	14, // [14:29] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_machines_proto_init() }
@@ -2279,8 +2476,8 @@ func file_app_v1_machines_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_machines_proto_rawDesc), len(file_app_v1_machines_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   34,
+			NumEnums:      3,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

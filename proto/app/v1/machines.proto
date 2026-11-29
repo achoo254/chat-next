@@ -113,6 +113,20 @@ service MachineAgentService {
   // Same permissions as ListAlertsToTriage; invalid_argument for an unknown
   // level or a probability outside 0 to 1.
   rpc SubmitAlertTriage(SubmitAlertTriageRequest) returns (SubmitAlertTriageResponse);
+  // Posts a report the machine wrote from its usage ledger into the
+  // operators' group, under the name of its alert hook: the daily and the
+  // weekly digest of how AI was used (silent), or a plan usage warning
+  // (with a notification unless the hook is silent). Same permissions as
+  // ListAlertsToTriage. One report per key: posted is false when a report
+  // with the same key went out already, and for a digest of a machine the
+  // owner did not choose (chosen false) while another machine of the owner
+  // sends them (chosen in the last 2 days) or one registered earlier is
+  // still live. Fails with invalid_argument for an unknown kind, a text
+  // that is empty, too long or holds control characters other than a line
+  // break, or a malformed key; failed_precondition "no_ops_group" while the
+  // tenant has no operators' group; resource_exhausted "too_many_reports"
+  // past 10 reports of one machine in 24 hours.
+  rpc PostOpsReport(PostOpsReportRequest) returns (PostOpsReportResponse);
 }
 
 // A machine of the directory.
@@ -396,4 +410,36 @@ message SubmitAlertTriageRequest {
 
 message SubmitAlertTriageResponse {
   bool applied = 1;
+}
+
+// What a report of PostOpsReport is.
+enum OpsReportKind {
+  OPS_REPORT_KIND_UNSPECIFIED = 0;
+  // The digest of one day (silent).
+  OPS_REPORT_KIND_DAILY = 1;
+  // The digest of one week against the week before (silent).
+  OPS_REPORT_KIND_WEEKLY = 2;
+  // A plan usage window of an AI account near its limit (notifies).
+  OPS_REPORT_KIND_QUOTA = 3;
+}
+
+message PostOpsReportRequest {
+  OpsReportKind kind = 1;
+  // Plain text, 1 to 2000 characters; line breaks allowed. Numbers,
+  // repository keys and rule codes only: no session title, path or content.
+  string text = 2;
+  // DAILY: the local day, YYYY-MM-DD. WEEKLY: the Monday of the week,
+  // YYYY-MM-DD. QUOTA: <account>:<window>:<resets>, where account is 16
+  // lowercase hex digits the machine derives from the AI account (the same
+  // on every machine of that account), window is 5h or 7d and resets the
+  // window's reset time in Unix seconds.
+  string key = 3;
+  // DAILY and WEEKLY: the owner chose this machine to send the digests.
+  bool chosen = 4;
+}
+
+message PostOpsReportResponse {
+  // False: not posted (same key already, or another machine sends the
+  // digests); the machine does not send it again.
+  bool posted = 1;
 }

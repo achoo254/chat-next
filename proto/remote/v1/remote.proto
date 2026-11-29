@@ -4242,11 +4242,34 @@ message UsageSettingsGet {}
 // Answered with UsageSettings; B writes the change to the consent log.
 message UsageSettingsSet {
   repeated UsageRuleSwitch rules = 1;
+  // Turns the digests into the operators' group on or off (tunelo 3.37.0+;
+  // unset: unchanged). Switched on here, this machine is the one chosen to
+  // send them.
+  optional bool ops_digest = 2;
 }
 
 message UsageSettings {
   // Every rule B knows, in UsageRule order.
   repeated UsageRuleSwitch rules = 1;
+  // The digests into the operators' group (tunelo 3.37.0+); absent from an
+  // older B.
+  UsageOpsDigest ops_digest = 2;
+}
+
+// B's daily digest (21:00 local time, on a day with AI sessions) and weekly
+// digest (Sunday evening) of its usage ledger into the chat's operators'
+// group, and its plan usage warnings there.
+message UsageOpsDigest {
+  // On unless switched off; on by default for a machine of an operator.
+  bool enabled = 1;
+  // Switched on on this machine: it sends the digests even when the owner
+  // has other machines (otherwise the one registered first does).
+  bool chosen = 2;
+  // The chat server refused this machine's reports: its owner is not an
+  // operator.
+  bool refused = 3;
+  // When the last digest went out, Unix milliseconds; 0: none yet.
+  int64 last_sent_at = 4;
 }
 
 message UsageRuleSwitch {

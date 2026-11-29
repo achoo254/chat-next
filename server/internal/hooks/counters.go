@@ -228,6 +228,7 @@ func (s *Service) cleanup(ctx context.Context) error {
 		{`DELETE FROM hook_counters WHERE hour < $1`, "counters", now.Add(-retention)},
 		{`DELETE FROM hook_failures WHERE hour < $1`, "failure counts", now.Add(-retention)},
 		{`DELETE FROM hook_dead_letters WHERE created_at < $1`, "dead letters", now.Add(-retention)},
+		{`DELETE FROM ops_reports WHERE created_at < $1`, "report keys", now.Add(-opsReportRetention)},
 	} {
 		if _, err := s.pool.Exec(ctx, q.sql, q.before); err != nil {
 			return fmt.Errorf("hooks: drop old %s: %w", q.what, err)

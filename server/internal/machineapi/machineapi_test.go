@@ -174,7 +174,7 @@ func newEnv(t *testing.T) *env {
 		grants: &kicker{}, machineKey: newKey(t)}
 	e.alerts = &triager{operator: u.ID}
 	e.svc, err = New(Config{TenantID: tenant, TenantDomain: "hoandat.com", Resource: resource, KeyProofs: proofs, Grants: e.grants,
-		Alerts: e.alerts},
+		Alerts: e.alerts, Reports: e.alerts},
 		st, verifier, e.notifier, ratelimit.NewMemory(), quiet)
 	if err != nil {
 		t.Fatal(err)

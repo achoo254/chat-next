@@ -120,6 +120,19 @@ Server không giữ khoá TypeSafe nào: khoá là khoá Cố vấn của tài k
 
 Máy chỉ nhận và chỉ gửi Jev (TypeSafe) tên cảnh báo, nhãn mức, tóm tắt, máy, app và số cảnh báo, qua cùng bộ lọc gửi ra của Cố vấn. Không máy nào có khoá, máy tắt, Jev lỗi hay quá 6 giây thì sau hạn chờ xếp theo nhãn; dòng "· Jev xếp" chỉ hiện khi mức do Jev chọn. Bảng hỏng thì tin vẫn đăng như cũ (log Warn `alert triage failed`). Telegram dự phòng cho critical đi thẳng từ Alertmanager, không qua Chat (`infra/victoria/alertmanager/alertmanager.yml` của workspace).
 
+### Tóm tắt dùng AI và cảnh báo hạn mức trong nhóm "Vận hành chat"
+
+Máy tunelo (từ 3.37.0) của người vận hành tự soạn và gửi vào nhóm, dưới tên nguồn "Giám sát", qua `PostOpsReport` bằng machine secret ([`apps/agent/src/usage/ops-reports.ts`](../apps/agent/src/usage/ops-reports.ts), [`server/internal/hooks/ops_report.go`](../server/internal/hooks/ops_report.go)). Server không chạy AI và không giữ khoá nào; quyền gọi giống `ListAlertsToTriage` (khác thì `permission_denied "not_operator"`).
+
+| Tin | Khi nào | Trong nhóm |
+|---|---|---|
+| Bản ngày | từ 21 giờ giờ máy, chỉ ngày có phiên AI; máy tắt lúc 21 giờ thì gửi khi bật lại trong ngày, quá ngày thì bỏ | tin im lặng |
+| Bản tuần | tối Chủ nhật từ 21 giờ, so với tuần trước | tin im lặng |
+| Hạn mức 7 ngày | vượt 80%, một lần mỗi chu kỳ | tin có rung (trừ khi nguồn để im lặng) |
+| Hạn mức 5 giờ | sẽ đầy trước lúc đặt lại theo nhịp 3 giờ qua, một lần mỗi cửa sổ | tin có rung |
+
+Bản tóm tắt chỉ có số liệu, khoá repo và mã luật của trang Hiệu quả, không tên phiên, đường dẫn hay nội dung. Bảng `ops_reports` chỉ giữ khoá của từng tin 30 ngày (không giữ chữ): bản ngày/tuần theo người và kỳ, hạn mức theo tài khoản AI (băm email trên máy), cửa sổ và lúc đặt lại, nên hai máy cùng tài khoản chỉ ra một tin. Người có nhiều máy: bản tóm tắt lấy từ máy bật công tắc "Gửi tóm tắt vào nhóm vận hành" trong trang Hiệu quả (trong 2 ngày qua), chưa chọn thì máy đăng ký sớm nhất còn sống. Mỗi máy tối đa 10 tin trong 24 giờ (`resource_exhausted "too_many_reports"`); chưa có nhóm thì `failed_precondition "no_ops_group"` và máy thử lại sau 30 phút.
+
 ### Tín hiệu phản hồi trong nhóm "Vận hành chat"
 
 Cùng nhóm, cùng nguồn "Giám sát" (tin dạng native qua `hooks.PostNative`); không có operator thì bỏ qua, chỉ ghi log mức Info (`watch: no operators' group`). Không cần biến môi trường hay nginx mới.

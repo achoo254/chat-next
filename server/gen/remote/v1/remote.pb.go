@@ -25427,8 +25427,12 @@ func (*UsageSettingsGet) Descriptor() ([]byte, []int) {
 // A → B: switches rules on or off (rules not named stay as they are).
 // Answered with UsageSettings; B writes the change to the consent log.
 type UsageSettingsSet struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Rules         []*UsageRuleSwitch     `protobuf:"bytes,1,rep,name=rules,proto3" json:"rules,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Rules []*UsageRuleSwitch     `protobuf:"bytes,1,rep,name=rules,proto3" json:"rules,omitempty"`
+	// Turns the digests into the operators' group on or off (tunelo 3.37.0+;
+	// unset: unchanged). Switched on here, this machine is the one chosen to
+	// send them.
+	OpsDigest     *bool `protobuf:"varint,2,opt,name=ops_digest,json=opsDigest,proto3,oneof" json:"ops_digest,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -25470,10 +25474,20 @@ func (x *UsageSettingsSet) GetRules() []*UsageRuleSwitch {
 	return nil
 }
 
+func (x *UsageSettingsSet) GetOpsDigest() bool {
+	if x != nil && x.OpsDigest != nil {
+		return *x.OpsDigest
+	}
+	return false
+}
+
 type UsageSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Every rule B knows, in UsageRule order.
-	Rules         []*UsageRuleSwitch `protobuf:"bytes,1,rep,name=rules,proto3" json:"rules,omitempty"`
+	Rules []*UsageRuleSwitch `protobuf:"bytes,1,rep,name=rules,proto3" json:"rules,omitempty"`
+	// The digests into the operators' group (tunelo 3.37.0+); absent from an
+	// older B.
+	OpsDigest     *UsageOpsDigest `protobuf:"bytes,2,opt,name=ops_digest,json=opsDigest,proto3" json:"ops_digest,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -25515,6 +25529,90 @@ func (x *UsageSettings) GetRules() []*UsageRuleSwitch {
 	return nil
 }
 
+func (x *UsageSettings) GetOpsDigest() *UsageOpsDigest {
+	if x != nil {
+		return x.OpsDigest
+	}
+	return nil
+}
+
+// B's daily digest (21:00 local time, on a day with AI sessions) and weekly
+// digest (Sunday evening) of its usage ledger into the chat's operators'
+// group, and its plan usage warnings there.
+type UsageOpsDigest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// On unless switched off; on by default for a machine of an operator.
+	Enabled bool `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// Switched on on this machine: it sends the digests even when the owner
+	// has other machines (otherwise the one registered first does).
+	Chosen bool `protobuf:"varint,2,opt,name=chosen,proto3" json:"chosen,omitempty"`
+	// The chat server refused this machine's reports: its owner is not an
+	// operator.
+	Refused bool `protobuf:"varint,3,opt,name=refused,proto3" json:"refused,omitempty"`
+	// When the last digest went out, Unix milliseconds; 0: none yet.
+	LastSentAt    int64 `protobuf:"varint,4,opt,name=last_sent_at,json=lastSentAt,proto3" json:"last_sent_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UsageOpsDigest) Reset() {
+	*x = UsageOpsDigest{}
+	mi := &file_remote_v1_remote_proto_msgTypes[268]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsageOpsDigest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsageOpsDigest) ProtoMessage() {}
+
+func (x *UsageOpsDigest) ProtoReflect() protoreflect.Message {
+	mi := &file_remote_v1_remote_proto_msgTypes[268]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UsageOpsDigest.ProtoReflect.Descriptor instead.
+func (*UsageOpsDigest) Descriptor() ([]byte, []int) {
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{268}
+}
+
+func (x *UsageOpsDigest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *UsageOpsDigest) GetChosen() bool {
+	if x != nil {
+		return x.Chosen
+	}
+	return false
+}
+
+func (x *UsageOpsDigest) GetRefused() bool {
+	if x != nil {
+		return x.Refused
+	}
+	return false
+}
+
+func (x *UsageOpsDigest) GetLastSentAt() int64 {
+	if x != nil {
+		return x.LastSentAt
+	}
+	return 0
+}
+
 type UsageRuleSwitch struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Rule    UsageRule              `protobuf:"varint,1,opt,name=rule,proto3,enum=remote.v1.UsageRule" json:"rule,omitempty"`
@@ -25527,7 +25625,7 @@ type UsageRuleSwitch struct {
 
 func (x *UsageRuleSwitch) Reset() {
 	*x = UsageRuleSwitch{}
-	mi := &file_remote_v1_remote_proto_msgTypes[268]
+	mi := &file_remote_v1_remote_proto_msgTypes[269]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25539,7 +25637,7 @@ func (x *UsageRuleSwitch) String() string {
 func (*UsageRuleSwitch) ProtoMessage() {}
 
 func (x *UsageRuleSwitch) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[268]
+	mi := &file_remote_v1_remote_proto_msgTypes[269]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25552,7 +25650,7 @@ func (x *UsageRuleSwitch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageRuleSwitch.ProtoReflect.Descriptor instead.
 func (*UsageRuleSwitch) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{268}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{269}
 }
 
 func (x *UsageRuleSwitch) GetRule() UsageRule {
@@ -25587,7 +25685,7 @@ type UsageDelete struct {
 
 func (x *UsageDelete) Reset() {
 	*x = UsageDelete{}
-	mi := &file_remote_v1_remote_proto_msgTypes[269]
+	mi := &file_remote_v1_remote_proto_msgTypes[270]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25599,7 +25697,7 @@ func (x *UsageDelete) String() string {
 func (*UsageDelete) ProtoMessage() {}
 
 func (x *UsageDelete) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[269]
+	mi := &file_remote_v1_remote_proto_msgTypes[270]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25612,7 +25710,7 @@ func (x *UsageDelete) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UsageDelete.ProtoReflect.Descriptor instead.
 func (*UsageDelete) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{269}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{270}
 }
 
 // A → B: start (on) or stop watching the office of a thread for this
@@ -25638,7 +25736,7 @@ type OfficeWatch struct {
 
 func (x *OfficeWatch) Reset() {
 	*x = OfficeWatch{}
-	mi := &file_remote_v1_remote_proto_msgTypes[270]
+	mi := &file_remote_v1_remote_proto_msgTypes[271]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25650,7 +25748,7 @@ func (x *OfficeWatch) String() string {
 func (*OfficeWatch) ProtoMessage() {}
 
 func (x *OfficeWatch) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[270]
+	mi := &file_remote_v1_remote_proto_msgTypes[271]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25663,7 +25761,7 @@ func (x *OfficeWatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeWatch.ProtoReflect.Descriptor instead.
 func (*OfficeWatch) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{270}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{271}
 }
 
 func (x *OfficeWatch) GetThreadId() string {
@@ -25705,7 +25803,7 @@ type OfficeSnapshot struct {
 
 func (x *OfficeSnapshot) Reset() {
 	*x = OfficeSnapshot{}
-	mi := &file_remote_v1_remote_proto_msgTypes[271]
+	mi := &file_remote_v1_remote_proto_msgTypes[272]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25717,7 +25815,7 @@ func (x *OfficeSnapshot) String() string {
 func (*OfficeSnapshot) ProtoMessage() {}
 
 func (x *OfficeSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[271]
+	mi := &file_remote_v1_remote_proto_msgTypes[272]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25730,7 +25828,7 @@ func (x *OfficeSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeSnapshot.ProtoReflect.Descriptor instead.
 func (*OfficeSnapshot) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{271}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{272}
 }
 
 func (x *OfficeSnapshot) GetThreadId() string {
@@ -25777,7 +25875,7 @@ type OfficeEvents struct {
 
 func (x *OfficeEvents) Reset() {
 	*x = OfficeEvents{}
-	mi := &file_remote_v1_remote_proto_msgTypes[272]
+	mi := &file_remote_v1_remote_proto_msgTypes[273]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25789,7 +25887,7 @@ func (x *OfficeEvents) String() string {
 func (*OfficeEvents) ProtoMessage() {}
 
 func (x *OfficeEvents) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[272]
+	mi := &file_remote_v1_remote_proto_msgTypes[273]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25802,7 +25900,7 @@ func (x *OfficeEvents) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeEvents.ProtoReflect.Descriptor instead.
 func (*OfficeEvents) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{272}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{273}
 }
 
 func (x *OfficeEvents) GetThreadId() string {
@@ -25848,7 +25946,7 @@ type OfficeState struct {
 
 func (x *OfficeState) Reset() {
 	*x = OfficeState{}
-	mi := &file_remote_v1_remote_proto_msgTypes[273]
+	mi := &file_remote_v1_remote_proto_msgTypes[274]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25860,7 +25958,7 @@ func (x *OfficeState) String() string {
 func (*OfficeState) ProtoMessage() {}
 
 func (x *OfficeState) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[273]
+	mi := &file_remote_v1_remote_proto_msgTypes[274]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25873,7 +25971,7 @@ func (x *OfficeState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeState.ProtoReflect.Descriptor instead.
 func (*OfficeState) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{273}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{274}
 }
 
 func (x *OfficeState) GetActors() []*OfficeActor {
@@ -25927,7 +26025,7 @@ type OfficeResident struct {
 
 func (x *OfficeResident) Reset() {
 	*x = OfficeResident{}
-	mi := &file_remote_v1_remote_proto_msgTypes[274]
+	mi := &file_remote_v1_remote_proto_msgTypes[275]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25939,7 +26037,7 @@ func (x *OfficeResident) String() string {
 func (*OfficeResident) ProtoMessage() {}
 
 func (x *OfficeResident) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[274]
+	mi := &file_remote_v1_remote_proto_msgTypes[275]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25952,7 +26050,7 @@ func (x *OfficeResident) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeResident.ProtoReflect.Descriptor instead.
 func (*OfficeResident) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{274}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{275}
 }
 
 func (x *OfficeResident) GetId() string {
@@ -26032,7 +26130,7 @@ type OfficeSession struct {
 
 func (x *OfficeSession) Reset() {
 	*x = OfficeSession{}
-	mi := &file_remote_v1_remote_proto_msgTypes[275]
+	mi := &file_remote_v1_remote_proto_msgTypes[276]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26044,7 +26142,7 @@ func (x *OfficeSession) String() string {
 func (*OfficeSession) ProtoMessage() {}
 
 func (x *OfficeSession) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[275]
+	mi := &file_remote_v1_remote_proto_msgTypes[276]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26057,7 +26155,7 @@ func (x *OfficeSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeSession.ProtoReflect.Descriptor instead.
 func (*OfficeSession) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{275}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{276}
 }
 
 func (x *OfficeSession) GetBusy() bool {
@@ -26137,7 +26235,7 @@ type OfficeTodoCounts struct {
 
 func (x *OfficeTodoCounts) Reset() {
 	*x = OfficeTodoCounts{}
-	mi := &file_remote_v1_remote_proto_msgTypes[276]
+	mi := &file_remote_v1_remote_proto_msgTypes[277]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26149,7 +26247,7 @@ func (x *OfficeTodoCounts) String() string {
 func (*OfficeTodoCounts) ProtoMessage() {}
 
 func (x *OfficeTodoCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[276]
+	mi := &file_remote_v1_remote_proto_msgTypes[277]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26162,7 +26260,7 @@ func (x *OfficeTodoCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeTodoCounts.ProtoReflect.Descriptor instead.
 func (*OfficeTodoCounts) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{276}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{277}
 }
 
 func (x *OfficeTodoCounts) GetPending() uint32 {
@@ -26207,7 +26305,7 @@ type OfficeUsage struct {
 
 func (x *OfficeUsage) Reset() {
 	*x = OfficeUsage{}
-	mi := &file_remote_v1_remote_proto_msgTypes[277]
+	mi := &file_remote_v1_remote_proto_msgTypes[278]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26219,7 +26317,7 @@ func (x *OfficeUsage) String() string {
 func (*OfficeUsage) ProtoMessage() {}
 
 func (x *OfficeUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[277]
+	mi := &file_remote_v1_remote_proto_msgTypes[278]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26232,7 +26330,7 @@ func (x *OfficeUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeUsage.ProtoReflect.Descriptor instead.
 func (*OfficeUsage) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{277}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{278}
 }
 
 func (x *OfficeUsage) GetInputTokens() uint64 {
@@ -26286,7 +26384,7 @@ type OfficeChecks struct {
 
 func (x *OfficeChecks) Reset() {
 	*x = OfficeChecks{}
-	mi := &file_remote_v1_remote_proto_msgTypes[278]
+	mi := &file_remote_v1_remote_proto_msgTypes[279]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26298,7 +26396,7 @@ func (x *OfficeChecks) String() string {
 func (*OfficeChecks) ProtoMessage() {}
 
 func (x *OfficeChecks) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[278]
+	mi := &file_remote_v1_remote_proto_msgTypes[279]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26311,7 +26409,7 @@ func (x *OfficeChecks) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeChecks.ProtoReflect.Descriptor instead.
 func (*OfficeChecks) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{278}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{279}
 }
 
 func (x *OfficeChecks) GetPassed() uint32 {
@@ -26369,7 +26467,7 @@ type OfficeActor struct {
 
 func (x *OfficeActor) Reset() {
 	*x = OfficeActor{}
-	mi := &file_remote_v1_remote_proto_msgTypes[279]
+	mi := &file_remote_v1_remote_proto_msgTypes[280]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26381,7 +26479,7 @@ func (x *OfficeActor) String() string {
 func (*OfficeActor) ProtoMessage() {}
 
 func (x *OfficeActor) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[279]
+	mi := &file_remote_v1_remote_proto_msgTypes[280]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26394,7 +26492,7 @@ func (x *OfficeActor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeActor.ProtoReflect.Descriptor instead.
 func (*OfficeActor) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{279}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{280}
 }
 
 func (x *OfficeActor) GetId() string {
@@ -26494,7 +26592,7 @@ type OfficeService struct {
 
 func (x *OfficeService) Reset() {
 	*x = OfficeService{}
-	mi := &file_remote_v1_remote_proto_msgTypes[280]
+	mi := &file_remote_v1_remote_proto_msgTypes[281]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26506,7 +26604,7 @@ func (x *OfficeService) String() string {
 func (*OfficeService) ProtoMessage() {}
 
 func (x *OfficeService) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[280]
+	mi := &file_remote_v1_remote_proto_msgTypes[281]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26519,7 +26617,7 @@ func (x *OfficeService) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeService.ProtoReflect.Descriptor instead.
 func (*OfficeService) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{280}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{281}
 }
 
 func (x *OfficeService) GetKind() OfficeServiceKind {
@@ -26564,7 +26662,7 @@ type OfficeActivity struct {
 
 func (x *OfficeActivity) Reset() {
 	*x = OfficeActivity{}
-	mi := &file_remote_v1_remote_proto_msgTypes[281]
+	mi := &file_remote_v1_remote_proto_msgTypes[282]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26576,7 +26674,7 @@ func (x *OfficeActivity) String() string {
 func (*OfficeActivity) ProtoMessage() {}
 
 func (x *OfficeActivity) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[281]
+	mi := &file_remote_v1_remote_proto_msgTypes[282]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26589,7 +26687,7 @@ func (x *OfficeActivity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeActivity.ProtoReflect.Descriptor instead.
 func (*OfficeActivity) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{281}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{282}
 }
 
 func (x *OfficeActivity) GetId() string {
@@ -26657,7 +26755,7 @@ type OfficeEvent struct {
 
 func (x *OfficeEvent) Reset() {
 	*x = OfficeEvent{}
-	mi := &file_remote_v1_remote_proto_msgTypes[282]
+	mi := &file_remote_v1_remote_proto_msgTypes[283]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26669,7 +26767,7 @@ func (x *OfficeEvent) String() string {
 func (*OfficeEvent) ProtoMessage() {}
 
 func (x *OfficeEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[282]
+	mi := &file_remote_v1_remote_proto_msgTypes[283]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26682,7 +26780,7 @@ func (x *OfficeEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeEvent.ProtoReflect.Descriptor instead.
 func (*OfficeEvent) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{282}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{283}
 }
 
 func (x *OfficeEvent) GetSeq() uint64 {
@@ -26843,7 +26941,7 @@ type OfficeActorLeave struct {
 
 func (x *OfficeActorLeave) Reset() {
 	*x = OfficeActorLeave{}
-	mi := &file_remote_v1_remote_proto_msgTypes[283]
+	mi := &file_remote_v1_remote_proto_msgTypes[284]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26855,7 +26953,7 @@ func (x *OfficeActorLeave) String() string {
 func (*OfficeActorLeave) ProtoMessage() {}
 
 func (x *OfficeActorLeave) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[283]
+	mi := &file_remote_v1_remote_proto_msgTypes[284]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26868,7 +26966,7 @@ func (x *OfficeActorLeave) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeActorLeave.ProtoReflect.Descriptor instead.
 func (*OfficeActorLeave) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{283}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{284}
 }
 
 func (x *OfficeActorLeave) GetActorId() string {
@@ -26891,7 +26989,7 @@ type OfficeActivityStart struct {
 
 func (x *OfficeActivityStart) Reset() {
 	*x = OfficeActivityStart{}
-	mi := &file_remote_v1_remote_proto_msgTypes[284]
+	mi := &file_remote_v1_remote_proto_msgTypes[285]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26903,7 +27001,7 @@ func (x *OfficeActivityStart) String() string {
 func (*OfficeActivityStart) ProtoMessage() {}
 
 func (x *OfficeActivityStart) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[284]
+	mi := &file_remote_v1_remote_proto_msgTypes[285]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26916,7 +27014,7 @@ func (x *OfficeActivityStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeActivityStart.ProtoReflect.Descriptor instead.
 func (*OfficeActivityStart) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{284}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{285}
 }
 
 func (x *OfficeActivityStart) GetActorId() string {
@@ -26948,7 +27046,7 @@ type OfficeActivityEnd struct {
 
 func (x *OfficeActivityEnd) Reset() {
 	*x = OfficeActivityEnd{}
-	mi := &file_remote_v1_remote_proto_msgTypes[285]
+	mi := &file_remote_v1_remote_proto_msgTypes[286]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26960,7 +27058,7 @@ func (x *OfficeActivityEnd) String() string {
 func (*OfficeActivityEnd) ProtoMessage() {}
 
 func (x *OfficeActivityEnd) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[285]
+	mi := &file_remote_v1_remote_proto_msgTypes[286]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26973,7 +27071,7 @@ func (x *OfficeActivityEnd) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeActivityEnd.ProtoReflect.Descriptor instead.
 func (*OfficeActivityEnd) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{285}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{286}
 }
 
 func (x *OfficeActivityEnd) GetActorId() string {
@@ -27006,7 +27104,7 @@ type OfficeTurnStart struct {
 
 func (x *OfficeTurnStart) Reset() {
 	*x = OfficeTurnStart{}
-	mi := &file_remote_v1_remote_proto_msgTypes[286]
+	mi := &file_remote_v1_remote_proto_msgTypes[287]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27018,7 +27116,7 @@ func (x *OfficeTurnStart) String() string {
 func (*OfficeTurnStart) ProtoMessage() {}
 
 func (x *OfficeTurnStart) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[286]
+	mi := &file_remote_v1_remote_proto_msgTypes[287]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27031,7 +27129,7 @@ func (x *OfficeTurnStart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeTurnStart.ProtoReflect.Descriptor instead.
 func (*OfficeTurnStart) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{286}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{287}
 }
 
 // A permission prompt for the actor's tool: WAITING makes the actor
@@ -27049,7 +27147,7 @@ type OfficeApproval struct {
 
 func (x *OfficeApproval) Reset() {
 	*x = OfficeApproval{}
-	mi := &file_remote_v1_remote_proto_msgTypes[287]
+	mi := &file_remote_v1_remote_proto_msgTypes[288]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27061,7 +27159,7 @@ func (x *OfficeApproval) String() string {
 func (*OfficeApproval) ProtoMessage() {}
 
 func (x *OfficeApproval) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[287]
+	mi := &file_remote_v1_remote_proto_msgTypes[288]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27074,7 +27172,7 @@ func (x *OfficeApproval) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OfficeApproval.ProtoReflect.Descriptor instead.
 func (*OfficeApproval) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{287}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{288}
 }
 
 func (x *OfficeApproval) GetActorId() string {
@@ -27107,7 +27205,7 @@ type ObservatorySessionList struct {
 
 func (x *ObservatorySessionList) Reset() {
 	*x = ObservatorySessionList{}
-	mi := &file_remote_v1_remote_proto_msgTypes[288]
+	mi := &file_remote_v1_remote_proto_msgTypes[289]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27119,7 +27217,7 @@ func (x *ObservatorySessionList) String() string {
 func (*ObservatorySessionList) ProtoMessage() {}
 
 func (x *ObservatorySessionList) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[288]
+	mi := &file_remote_v1_remote_proto_msgTypes[289]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27132,7 +27230,7 @@ func (x *ObservatorySessionList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatorySessionList.ProtoReflect.Descriptor instead.
 func (*ObservatorySessionList) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{288}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{289}
 }
 
 func (x *ObservatorySessionList) GetLimit() uint32 {
@@ -27158,7 +27256,7 @@ type ObservatorySessionListResult struct {
 
 func (x *ObservatorySessionListResult) Reset() {
 	*x = ObservatorySessionListResult{}
-	mi := &file_remote_v1_remote_proto_msgTypes[289]
+	mi := &file_remote_v1_remote_proto_msgTypes[290]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27170,7 +27268,7 @@ func (x *ObservatorySessionListResult) String() string {
 func (*ObservatorySessionListResult) ProtoMessage() {}
 
 func (x *ObservatorySessionListResult) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[289]
+	mi := &file_remote_v1_remote_proto_msgTypes[290]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27183,7 +27281,7 @@ func (x *ObservatorySessionListResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatorySessionListResult.ProtoReflect.Descriptor instead.
 func (*ObservatorySessionListResult) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{289}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{290}
 }
 
 func (x *ObservatorySessionListResult) GetSessions() []*ObservatorySessionInfo {
@@ -27211,7 +27309,7 @@ type ObservatoryWatch struct {
 
 func (x *ObservatoryWatch) Reset() {
 	*x = ObservatoryWatch{}
-	mi := &file_remote_v1_remote_proto_msgTypes[290]
+	mi := &file_remote_v1_remote_proto_msgTypes[291]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27223,7 +27321,7 @@ func (x *ObservatoryWatch) String() string {
 func (*ObservatoryWatch) ProtoMessage() {}
 
 func (x *ObservatoryWatch) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[290]
+	mi := &file_remote_v1_remote_proto_msgTypes[291]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27236,7 +27334,7 @@ func (x *ObservatoryWatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryWatch.ProtoReflect.Descriptor instead.
 func (*ObservatoryWatch) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{290}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{291}
 }
 
 func (x *ObservatoryWatch) GetSessionId() string {
@@ -27282,7 +27380,7 @@ type ObservatorySnapshot struct {
 
 func (x *ObservatorySnapshot) Reset() {
 	*x = ObservatorySnapshot{}
-	mi := &file_remote_v1_remote_proto_msgTypes[291]
+	mi := &file_remote_v1_remote_proto_msgTypes[292]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27294,7 +27392,7 @@ func (x *ObservatorySnapshot) String() string {
 func (*ObservatorySnapshot) ProtoMessage() {}
 
 func (x *ObservatorySnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[291]
+	mi := &file_remote_v1_remote_proto_msgTypes[292]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27307,7 +27405,7 @@ func (x *ObservatorySnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatorySnapshot.ProtoReflect.Descriptor instead.
 func (*ObservatorySnapshot) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{291}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{292}
 }
 
 func (x *ObservatorySnapshot) GetSessionId() string {
@@ -27366,7 +27464,7 @@ type ObservatoryEvents struct {
 
 func (x *ObservatoryEvents) Reset() {
 	*x = ObservatoryEvents{}
-	mi := &file_remote_v1_remote_proto_msgTypes[292]
+	mi := &file_remote_v1_remote_proto_msgTypes[293]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27378,7 +27476,7 @@ func (x *ObservatoryEvents) String() string {
 func (*ObservatoryEvents) ProtoMessage() {}
 
 func (x *ObservatoryEvents) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[292]
+	mi := &file_remote_v1_remote_proto_msgTypes[293]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27391,7 +27489,7 @@ func (x *ObservatoryEvents) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryEvents.ProtoReflect.Descriptor instead.
 func (*ObservatoryEvents) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{292}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{293}
 }
 
 func (x *ObservatoryEvents) GetSessionId() string {
@@ -27430,7 +27528,7 @@ type ObservatoryEarlier struct {
 
 func (x *ObservatoryEarlier) Reset() {
 	*x = ObservatoryEarlier{}
-	mi := &file_remote_v1_remote_proto_msgTypes[293]
+	mi := &file_remote_v1_remote_proto_msgTypes[294]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27442,7 +27540,7 @@ func (x *ObservatoryEarlier) String() string {
 func (*ObservatoryEarlier) ProtoMessage() {}
 
 func (x *ObservatoryEarlier) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[293]
+	mi := &file_remote_v1_remote_proto_msgTypes[294]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27455,7 +27553,7 @@ func (x *ObservatoryEarlier) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryEarlier.ProtoReflect.Descriptor instead.
 func (*ObservatoryEarlier) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{293}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{294}
 }
 
 func (x *ObservatoryEarlier) GetSessionId() string {
@@ -27492,7 +27590,7 @@ type ObservatoryEarlierResult struct {
 
 func (x *ObservatoryEarlierResult) Reset() {
 	*x = ObservatoryEarlierResult{}
-	mi := &file_remote_v1_remote_proto_msgTypes[294]
+	mi := &file_remote_v1_remote_proto_msgTypes[295]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27504,7 +27602,7 @@ func (x *ObservatoryEarlierResult) String() string {
 func (*ObservatoryEarlierResult) ProtoMessage() {}
 
 func (x *ObservatoryEarlierResult) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[294]
+	mi := &file_remote_v1_remote_proto_msgTypes[295]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27517,7 +27615,7 @@ func (x *ObservatoryEarlierResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryEarlierResult.ProtoReflect.Descriptor instead.
 func (*ObservatoryEarlierResult) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{294}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{295}
 }
 
 func (x *ObservatoryEarlierResult) GetSessionId() string {
@@ -27555,7 +27653,7 @@ type ObservatorySessionState struct {
 
 func (x *ObservatorySessionState) Reset() {
 	*x = ObservatorySessionState{}
-	mi := &file_remote_v1_remote_proto_msgTypes[295]
+	mi := &file_remote_v1_remote_proto_msgTypes[296]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27567,7 +27665,7 @@ func (x *ObservatorySessionState) String() string {
 func (*ObservatorySessionState) ProtoMessage() {}
 
 func (x *ObservatorySessionState) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[295]
+	mi := &file_remote_v1_remote_proto_msgTypes[296]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27580,7 +27678,7 @@ func (x *ObservatorySessionState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatorySessionState.ProtoReflect.Descriptor instead.
 func (*ObservatorySessionState) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{295}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{296}
 }
 
 func (x *ObservatorySessionState) GetInfo() *ObservatorySessionInfo {
@@ -27641,7 +27739,7 @@ type ObservatoryLiveState struct {
 
 func (x *ObservatoryLiveState) Reset() {
 	*x = ObservatoryLiveState{}
-	mi := &file_remote_v1_remote_proto_msgTypes[296]
+	mi := &file_remote_v1_remote_proto_msgTypes[297]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27653,7 +27751,7 @@ func (x *ObservatoryLiveState) String() string {
 func (*ObservatoryLiveState) ProtoMessage() {}
 
 func (x *ObservatoryLiveState) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[296]
+	mi := &file_remote_v1_remote_proto_msgTypes[297]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27666,7 +27764,7 @@ func (x *ObservatoryLiveState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryLiveState.ProtoReflect.Descriptor instead.
 func (*ObservatoryLiveState) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{296}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{297}
 }
 
 func (x *ObservatoryLiveState) GetCore() ObservatoryCoreState {
@@ -27750,7 +27848,7 @@ type ObservatoryRunningSubagent struct {
 
 func (x *ObservatoryRunningSubagent) Reset() {
 	*x = ObservatoryRunningSubagent{}
-	mi := &file_remote_v1_remote_proto_msgTypes[297]
+	mi := &file_remote_v1_remote_proto_msgTypes[298]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27762,7 +27860,7 @@ func (x *ObservatoryRunningSubagent) String() string {
 func (*ObservatoryRunningSubagent) ProtoMessage() {}
 
 func (x *ObservatoryRunningSubagent) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[297]
+	mi := &file_remote_v1_remote_proto_msgTypes[298]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27775,7 +27873,7 @@ func (x *ObservatoryRunningSubagent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryRunningSubagent.ProtoReflect.Descriptor instead.
 func (*ObservatoryRunningSubagent) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{297}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{298}
 }
 
 func (x *ObservatoryRunningSubagent) GetAgentId() string {
@@ -27802,7 +27900,7 @@ type ObservatoryStationCount struct {
 
 func (x *ObservatoryStationCount) Reset() {
 	*x = ObservatoryStationCount{}
-	mi := &file_remote_v1_remote_proto_msgTypes[298]
+	mi := &file_remote_v1_remote_proto_msgTypes[299]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27814,7 +27912,7 @@ func (x *ObservatoryStationCount) String() string {
 func (*ObservatoryStationCount) ProtoMessage() {}
 
 func (x *ObservatoryStationCount) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[298]
+	mi := &file_remote_v1_remote_proto_msgTypes[299]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27827,7 +27925,7 @@ func (x *ObservatoryStationCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryStationCount.ProtoReflect.Descriptor instead.
 func (*ObservatoryStationCount) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{298}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{299}
 }
 
 func (x *ObservatoryStationCount) GetStation() string {
@@ -27871,7 +27969,7 @@ type ObservatorySessionInfo struct {
 
 func (x *ObservatorySessionInfo) Reset() {
 	*x = ObservatorySessionInfo{}
-	mi := &file_remote_v1_remote_proto_msgTypes[299]
+	mi := &file_remote_v1_remote_proto_msgTypes[300]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27883,7 +27981,7 @@ func (x *ObservatorySessionInfo) String() string {
 func (*ObservatorySessionInfo) ProtoMessage() {}
 
 func (x *ObservatorySessionInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[299]
+	mi := &file_remote_v1_remote_proto_msgTypes[300]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27896,7 +27994,7 @@ func (x *ObservatorySessionInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatorySessionInfo.ProtoReflect.Descriptor instead.
 func (*ObservatorySessionInfo) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{299}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{300}
 }
 
 func (x *ObservatorySessionInfo) GetSessionId() string {
@@ -27995,7 +28093,7 @@ type ObservatorySessionTotals struct {
 
 func (x *ObservatorySessionTotals) Reset() {
 	*x = ObservatorySessionTotals{}
-	mi := &file_remote_v1_remote_proto_msgTypes[300]
+	mi := &file_remote_v1_remote_proto_msgTypes[301]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28007,7 +28105,7 @@ func (x *ObservatorySessionTotals) String() string {
 func (*ObservatorySessionTotals) ProtoMessage() {}
 
 func (x *ObservatorySessionTotals) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[300]
+	mi := &file_remote_v1_remote_proto_msgTypes[301]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28020,7 +28118,7 @@ func (x *ObservatorySessionTotals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatorySessionTotals.ProtoReflect.Descriptor instead.
 func (*ObservatorySessionTotals) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{300}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{301}
 }
 
 func (x *ObservatorySessionTotals) GetPrompts() uint32 {
@@ -28152,7 +28250,7 @@ type ObservatoryEvent struct {
 
 func (x *ObservatoryEvent) Reset() {
 	*x = ObservatoryEvent{}
-	mi := &file_remote_v1_remote_proto_msgTypes[301]
+	mi := &file_remote_v1_remote_proto_msgTypes[302]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28164,7 +28262,7 @@ func (x *ObservatoryEvent) String() string {
 func (*ObservatoryEvent) ProtoMessage() {}
 
 func (x *ObservatoryEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[301]
+	mi := &file_remote_v1_remote_proto_msgTypes[302]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28177,7 +28275,7 @@ func (x *ObservatoryEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryEvent.ProtoReflect.Descriptor instead.
 func (*ObservatoryEvent) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{301}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{302}
 }
 
 func (x *ObservatoryEvent) GetSeq() uint64 {
@@ -28369,7 +28467,7 @@ type ObservatoryPrompt struct {
 
 func (x *ObservatoryPrompt) Reset() {
 	*x = ObservatoryPrompt{}
-	mi := &file_remote_v1_remote_proto_msgTypes[302]
+	mi := &file_remote_v1_remote_proto_msgTypes[303]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28381,7 +28479,7 @@ func (x *ObservatoryPrompt) String() string {
 func (*ObservatoryPrompt) ProtoMessage() {}
 
 func (x *ObservatoryPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[302]
+	mi := &file_remote_v1_remote_proto_msgTypes[303]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28394,7 +28492,7 @@ func (x *ObservatoryPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryPrompt.ProtoReflect.Descriptor instead.
 func (*ObservatoryPrompt) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{302}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{303}
 }
 
 func (x *ObservatoryPrompt) GetPromptId() string {
@@ -28443,7 +28541,7 @@ type ObservatoryToolCall struct {
 
 func (x *ObservatoryToolCall) Reset() {
 	*x = ObservatoryToolCall{}
-	mi := &file_remote_v1_remote_proto_msgTypes[303]
+	mi := &file_remote_v1_remote_proto_msgTypes[304]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28455,7 +28553,7 @@ func (x *ObservatoryToolCall) String() string {
 func (*ObservatoryToolCall) ProtoMessage() {}
 
 func (x *ObservatoryToolCall) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[303]
+	mi := &file_remote_v1_remote_proto_msgTypes[304]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28468,7 +28566,7 @@ func (x *ObservatoryToolCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryToolCall.ProtoReflect.Descriptor instead.
 func (*ObservatoryToolCall) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{303}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{304}
 }
 
 func (x *ObservatoryToolCall) GetToolUseId() string {
@@ -28600,7 +28698,7 @@ type ObservatorySubagent struct {
 
 func (x *ObservatorySubagent) Reset() {
 	*x = ObservatorySubagent{}
-	mi := &file_remote_v1_remote_proto_msgTypes[304]
+	mi := &file_remote_v1_remote_proto_msgTypes[305]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28612,7 +28710,7 @@ func (x *ObservatorySubagent) String() string {
 func (*ObservatorySubagent) ProtoMessage() {}
 
 func (x *ObservatorySubagent) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[304]
+	mi := &file_remote_v1_remote_proto_msgTypes[305]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28625,7 +28723,7 @@ func (x *ObservatorySubagent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatorySubagent.ProtoReflect.Descriptor instead.
 func (*ObservatorySubagent) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{304}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{305}
 }
 
 func (x *ObservatorySubagent) GetAgentId() string {
@@ -28705,7 +28803,7 @@ type ObservatoryApiRequest struct {
 
 func (x *ObservatoryApiRequest) Reset() {
 	*x = ObservatoryApiRequest{}
-	mi := &file_remote_v1_remote_proto_msgTypes[305]
+	mi := &file_remote_v1_remote_proto_msgTypes[306]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28717,7 +28815,7 @@ func (x *ObservatoryApiRequest) String() string {
 func (*ObservatoryApiRequest) ProtoMessage() {}
 
 func (x *ObservatoryApiRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[305]
+	mi := &file_remote_v1_remote_proto_msgTypes[306]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28730,7 +28828,7 @@ func (x *ObservatoryApiRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryApiRequest.ProtoReflect.Descriptor instead.
 func (*ObservatoryApiRequest) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{305}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{306}
 }
 
 func (x *ObservatoryApiRequest) GetPromptId() string {
@@ -28831,7 +28929,7 @@ type ObservatoryInstructionLoaded struct {
 
 func (x *ObservatoryInstructionLoaded) Reset() {
 	*x = ObservatoryInstructionLoaded{}
-	mi := &file_remote_v1_remote_proto_msgTypes[306]
+	mi := &file_remote_v1_remote_proto_msgTypes[307]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28843,7 +28941,7 @@ func (x *ObservatoryInstructionLoaded) String() string {
 func (*ObservatoryInstructionLoaded) ProtoMessage() {}
 
 func (x *ObservatoryInstructionLoaded) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[306]
+	mi := &file_remote_v1_remote_proto_msgTypes[307]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28856,7 +28954,7 @@ func (x *ObservatoryInstructionLoaded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryInstructionLoaded.ProtoReflect.Descriptor instead.
 func (*ObservatoryInstructionLoaded) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{306}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{307}
 }
 
 func (x *ObservatoryInstructionLoaded) GetFilePath() string {
@@ -28900,7 +28998,7 @@ type ObservatoryGitOp struct {
 
 func (x *ObservatoryGitOp) Reset() {
 	*x = ObservatoryGitOp{}
-	mi := &file_remote_v1_remote_proto_msgTypes[307]
+	mi := &file_remote_v1_remote_proto_msgTypes[308]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28912,7 +29010,7 @@ func (x *ObservatoryGitOp) String() string {
 func (*ObservatoryGitOp) ProtoMessage() {}
 
 func (x *ObservatoryGitOp) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[307]
+	mi := &file_remote_v1_remote_proto_msgTypes[308]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28925,7 +29023,7 @@ func (x *ObservatoryGitOp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryGitOp.ProtoReflect.Descriptor instead.
 func (*ObservatoryGitOp) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{307}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{308}
 }
 
 func (x *ObservatoryGitOp) GetPromptId() string {
@@ -28976,7 +29074,7 @@ type ObservatorySessionEvent struct {
 
 func (x *ObservatorySessionEvent) Reset() {
 	*x = ObservatorySessionEvent{}
-	mi := &file_remote_v1_remote_proto_msgTypes[308]
+	mi := &file_remote_v1_remote_proto_msgTypes[309]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28988,7 +29086,7 @@ func (x *ObservatorySessionEvent) String() string {
 func (*ObservatorySessionEvent) ProtoMessage() {}
 
 func (x *ObservatorySessionEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[308]
+	mi := &file_remote_v1_remote_proto_msgTypes[309]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29001,7 +29099,7 @@ func (x *ObservatorySessionEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatorySessionEvent.ProtoReflect.Descriptor instead.
 func (*ObservatorySessionEvent) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{308}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{309}
 }
 
 func (x *ObservatorySessionEvent) GetKind() string {
@@ -29081,7 +29179,7 @@ type ObservatoryBottleneck struct {
 
 func (x *ObservatoryBottleneck) Reset() {
 	*x = ObservatoryBottleneck{}
-	mi := &file_remote_v1_remote_proto_msgTypes[309]
+	mi := &file_remote_v1_remote_proto_msgTypes[310]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29093,7 +29191,7 @@ func (x *ObservatoryBottleneck) String() string {
 func (*ObservatoryBottleneck) ProtoMessage() {}
 
 func (x *ObservatoryBottleneck) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[309]
+	mi := &file_remote_v1_remote_proto_msgTypes[310]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29106,7 +29204,7 @@ func (x *ObservatoryBottleneck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryBottleneck.ProtoReflect.Descriptor instead.
 func (*ObservatoryBottleneck) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{309}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{310}
 }
 
 func (x *ObservatoryBottleneck) GetRule() string {
@@ -29209,7 +29307,7 @@ type ObservatoryContent struct {
 
 func (x *ObservatoryContent) Reset() {
 	*x = ObservatoryContent{}
-	mi := &file_remote_v1_remote_proto_msgTypes[310]
+	mi := &file_remote_v1_remote_proto_msgTypes[311]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29221,7 +29319,7 @@ func (x *ObservatoryContent) String() string {
 func (*ObservatoryContent) ProtoMessage() {}
 
 func (x *ObservatoryContent) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[310]
+	mi := &file_remote_v1_remote_proto_msgTypes[311]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29234,7 +29332,7 @@ func (x *ObservatoryContent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryContent.ProtoReflect.Descriptor instead.
 func (*ObservatoryContent) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{310}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{311}
 }
 
 func (x *ObservatoryContent) GetSessionId() string {
@@ -29264,7 +29362,7 @@ type ObservatoryContentResult struct {
 
 func (x *ObservatoryContentResult) Reset() {
 	*x = ObservatoryContentResult{}
-	mi := &file_remote_v1_remote_proto_msgTypes[311]
+	mi := &file_remote_v1_remote_proto_msgTypes[312]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29276,7 +29374,7 @@ func (x *ObservatoryContentResult) String() string {
 func (*ObservatoryContentResult) ProtoMessage() {}
 
 func (x *ObservatoryContentResult) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[311]
+	mi := &file_remote_v1_remote_proto_msgTypes[312]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29289,7 +29387,7 @@ func (x *ObservatoryContentResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryContentResult.ProtoReflect.Descriptor instead.
 func (*ObservatoryContentResult) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{311}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{312}
 }
 
 func (x *ObservatoryContentResult) GetSessionId() string {
@@ -29335,7 +29433,7 @@ type ObservatoryStation struct {
 
 func (x *ObservatoryStation) Reset() {
 	*x = ObservatoryStation{}
-	mi := &file_remote_v1_remote_proto_msgTypes[312]
+	mi := &file_remote_v1_remote_proto_msgTypes[313]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29347,7 +29445,7 @@ func (x *ObservatoryStation) String() string {
 func (*ObservatoryStation) ProtoMessage() {}
 
 func (x *ObservatoryStation) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[312]
+	mi := &file_remote_v1_remote_proto_msgTypes[313]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29360,7 +29458,7 @@ func (x *ObservatoryStation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryStation.ProtoReflect.Descriptor instead.
 func (*ObservatoryStation) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{312}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{313}
 }
 
 func (x *ObservatoryStation) GetSessionId() string {
@@ -29408,7 +29506,7 @@ type ObservatoryStationResult struct {
 
 func (x *ObservatoryStationResult) Reset() {
 	*x = ObservatoryStationResult{}
-	mi := &file_remote_v1_remote_proto_msgTypes[313]
+	mi := &file_remote_v1_remote_proto_msgTypes[314]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29420,7 +29518,7 @@ func (x *ObservatoryStationResult) String() string {
 func (*ObservatoryStationResult) ProtoMessage() {}
 
 func (x *ObservatoryStationResult) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[313]
+	mi := &file_remote_v1_remote_proto_msgTypes[314]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29433,7 +29531,7 @@ func (x *ObservatoryStationResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryStationResult.ProtoReflect.Descriptor instead.
 func (*ObservatoryStationResult) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{313}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{314}
 }
 
 func (x *ObservatoryStationResult) GetSessionId() string {
@@ -29527,7 +29625,7 @@ type ObservatoryStationNumbers struct {
 
 func (x *ObservatoryStationNumbers) Reset() {
 	*x = ObservatoryStationNumbers{}
-	mi := &file_remote_v1_remote_proto_msgTypes[314]
+	mi := &file_remote_v1_remote_proto_msgTypes[315]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29539,7 +29637,7 @@ func (x *ObservatoryStationNumbers) String() string {
 func (*ObservatoryStationNumbers) ProtoMessage() {}
 
 func (x *ObservatoryStationNumbers) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[314]
+	mi := &file_remote_v1_remote_proto_msgTypes[315]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29552,7 +29650,7 @@ func (x *ObservatoryStationNumbers) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryStationNumbers.ProtoReflect.Descriptor instead.
 func (*ObservatoryStationNumbers) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{314}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{315}
 }
 
 func (x *ObservatoryStationNumbers) GetCalls() uint32 {
@@ -29666,7 +29764,7 @@ type ObservatoryStationPart struct {
 
 func (x *ObservatoryStationPart) Reset() {
 	*x = ObservatoryStationPart{}
-	mi := &file_remote_v1_remote_proto_msgTypes[315]
+	mi := &file_remote_v1_remote_proto_msgTypes[316]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29678,7 +29776,7 @@ func (x *ObservatoryStationPart) String() string {
 func (*ObservatoryStationPart) ProtoMessage() {}
 
 func (x *ObservatoryStationPart) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[315]
+	mi := &file_remote_v1_remote_proto_msgTypes[316]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29691,7 +29789,7 @@ func (x *ObservatoryStationPart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryStationPart.ProtoReflect.Descriptor instead.
 func (*ObservatoryStationPart) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{315}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{316}
 }
 
 func (x *ObservatoryStationPart) GetKind() string {
@@ -29726,7 +29824,7 @@ type ObservatoryStationPrevious struct {
 
 func (x *ObservatoryStationPrevious) Reset() {
 	*x = ObservatoryStationPrevious{}
-	mi := &file_remote_v1_remote_proto_msgTypes[316]
+	mi := &file_remote_v1_remote_proto_msgTypes[317]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29738,7 +29836,7 @@ func (x *ObservatoryStationPrevious) String() string {
 func (*ObservatoryStationPrevious) ProtoMessage() {}
 
 func (x *ObservatoryStationPrevious) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[316]
+	mi := &file_remote_v1_remote_proto_msgTypes[317]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29751,7 +29849,7 @@ func (x *ObservatoryStationPrevious) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservatoryStationPrevious.ProtoReflect.Descriptor instead.
 func (*ObservatoryStationPrevious) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{316}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{317}
 }
 
 func (x *ObservatoryStationPrevious) GetSessionId() string {
@@ -31408,11 +31506,22 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"\tscheduled\x18\x03 \x01(\bR\tscheduled\x122\n" +
 	"\tfive_hour\x18\x04 \x01(\v2\x15.remote.v1.RateWindowR\bfiveHour\x122\n" +
 	"\tseven_day\x18\x05 \x01(\v2\x15.remote.v1.RateWindowR\bsevenDay\"\x12\n" +
-	"\x10UsageSettingsGet\"D\n" +
+	"\x10UsageSettingsGet\"w\n" +
 	"\x10UsageSettingsSet\x120\n" +
-	"\x05rules\x18\x01 \x03(\v2\x1a.remote.v1.UsageRuleSwitchR\x05rules\"A\n" +
+	"\x05rules\x18\x01 \x03(\v2\x1a.remote.v1.UsageRuleSwitchR\x05rules\x12\"\n" +
+	"\n" +
+	"ops_digest\x18\x02 \x01(\bH\x00R\topsDigest\x88\x01\x01B\r\n" +
+	"\v_ops_digest\"{\n" +
 	"\rUsageSettings\x120\n" +
-	"\x05rules\x18\x01 \x03(\v2\x1a.remote.v1.UsageRuleSwitchR\x05rules\"y\n" +
+	"\x05rules\x18\x01 \x03(\v2\x1a.remote.v1.UsageRuleSwitchR\x05rules\x128\n" +
+	"\n" +
+	"ops_digest\x18\x02 \x01(\v2\x19.remote.v1.UsageOpsDigestR\topsDigest\"~\n" +
+	"\x0eUsageOpsDigest\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x16\n" +
+	"\x06chosen\x18\x02 \x01(\bR\x06chosen\x12\x18\n" +
+	"\arefused\x18\x03 \x01(\bR\arefused\x12 \n" +
+	"\flast_sent_at\x18\x04 \x01(\x03R\n" +
+	"lastSentAt\"y\n" +
 	"\x0fUsageRuleSwitch\x12(\n" +
 	"\x04rule\x18\x01 \x01(\x0e2\x14.remote.v1.UsageRuleR\x04rule\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\"\n" +
@@ -32230,7 +32339,7 @@ func file_remote_v1_remote_proto_rawDescGZIP() []byte {
 }
 
 var file_remote_v1_remote_proto_enumTypes = make([]protoimpl.EnumInfo, 47)
-var file_remote_v1_remote_proto_msgTypes = make([]protoimpl.MessageInfo, 320)
+var file_remote_v1_remote_proto_msgTypes = make([]protoimpl.MessageInfo, 321)
 var file_remote_v1_remote_proto_goTypes = []any{
 	(HandshakeErrorCode)(0),              // 0: remote.v1.HandshakeErrorCode
 	(ChatInboxItemState)(0),              // 1: remote.v1.ChatInboxItemState
@@ -32547,58 +32656,59 @@ var file_remote_v1_remote_proto_goTypes = []any{
 	(*UsageSettingsGet)(nil),             // 312: remote.v1.UsageSettingsGet
 	(*UsageSettingsSet)(nil),             // 313: remote.v1.UsageSettingsSet
 	(*UsageSettings)(nil),                // 314: remote.v1.UsageSettings
-	(*UsageRuleSwitch)(nil),              // 315: remote.v1.UsageRuleSwitch
-	(*UsageDelete)(nil),                  // 316: remote.v1.UsageDelete
-	(*OfficeWatch)(nil),                  // 317: remote.v1.OfficeWatch
-	(*OfficeSnapshot)(nil),               // 318: remote.v1.OfficeSnapshot
-	(*OfficeEvents)(nil),                 // 319: remote.v1.OfficeEvents
-	(*OfficeState)(nil),                  // 320: remote.v1.OfficeState
-	(*OfficeResident)(nil),               // 321: remote.v1.OfficeResident
-	(*OfficeSession)(nil),                // 322: remote.v1.OfficeSession
-	(*OfficeTodoCounts)(nil),             // 323: remote.v1.OfficeTodoCounts
-	(*OfficeUsage)(nil),                  // 324: remote.v1.OfficeUsage
-	(*OfficeChecks)(nil),                 // 325: remote.v1.OfficeChecks
-	(*OfficeActor)(nil),                  // 326: remote.v1.OfficeActor
-	(*OfficeService)(nil),                // 327: remote.v1.OfficeService
-	(*OfficeActivity)(nil),               // 328: remote.v1.OfficeActivity
-	(*OfficeEvent)(nil),                  // 329: remote.v1.OfficeEvent
-	(*OfficeActorLeave)(nil),             // 330: remote.v1.OfficeActorLeave
-	(*OfficeActivityStart)(nil),          // 331: remote.v1.OfficeActivityStart
-	(*OfficeActivityEnd)(nil),            // 332: remote.v1.OfficeActivityEnd
-	(*OfficeTurnStart)(nil),              // 333: remote.v1.OfficeTurnStart
-	(*OfficeApproval)(nil),               // 334: remote.v1.OfficeApproval
-	(*ObservatorySessionList)(nil),       // 335: remote.v1.ObservatorySessionList
-	(*ObservatorySessionListResult)(nil), // 336: remote.v1.ObservatorySessionListResult
-	(*ObservatoryWatch)(nil),             // 337: remote.v1.ObservatoryWatch
-	(*ObservatorySnapshot)(nil),          // 338: remote.v1.ObservatorySnapshot
-	(*ObservatoryEvents)(nil),            // 339: remote.v1.ObservatoryEvents
-	(*ObservatoryEarlier)(nil),           // 340: remote.v1.ObservatoryEarlier
-	(*ObservatoryEarlierResult)(nil),     // 341: remote.v1.ObservatoryEarlierResult
-	(*ObservatorySessionState)(nil),      // 342: remote.v1.ObservatorySessionState
-	(*ObservatoryLiveState)(nil),         // 343: remote.v1.ObservatoryLiveState
-	(*ObservatoryRunningSubagent)(nil),   // 344: remote.v1.ObservatoryRunningSubagent
-	(*ObservatoryStationCount)(nil),      // 345: remote.v1.ObservatoryStationCount
-	(*ObservatorySessionInfo)(nil),       // 346: remote.v1.ObservatorySessionInfo
-	(*ObservatorySessionTotals)(nil),     // 347: remote.v1.ObservatorySessionTotals
-	(*ObservatoryEvent)(nil),             // 348: remote.v1.ObservatoryEvent
-	(*ObservatoryPrompt)(nil),            // 349: remote.v1.ObservatoryPrompt
-	(*ObservatoryToolCall)(nil),          // 350: remote.v1.ObservatoryToolCall
-	(*ObservatorySubagent)(nil),          // 351: remote.v1.ObservatorySubagent
-	(*ObservatoryApiRequest)(nil),        // 352: remote.v1.ObservatoryApiRequest
-	(*ObservatoryInstructionLoaded)(nil), // 353: remote.v1.ObservatoryInstructionLoaded
-	(*ObservatoryGitOp)(nil),             // 354: remote.v1.ObservatoryGitOp
-	(*ObservatorySessionEvent)(nil),      // 355: remote.v1.ObservatorySessionEvent
-	(*ObservatoryBottleneck)(nil),        // 356: remote.v1.ObservatoryBottleneck
-	(*ObservatoryContent)(nil),           // 357: remote.v1.ObservatoryContent
-	(*ObservatoryContentResult)(nil),     // 358: remote.v1.ObservatoryContentResult
-	(*ObservatoryStation)(nil),           // 359: remote.v1.ObservatoryStation
-	(*ObservatoryStationResult)(nil),     // 360: remote.v1.ObservatoryStationResult
-	(*ObservatoryStationNumbers)(nil),    // 361: remote.v1.ObservatoryStationNumbers
-	(*ObservatoryStationPart)(nil),       // 362: remote.v1.ObservatoryStationPart
-	(*ObservatoryStationPrevious)(nil),   // 363: remote.v1.ObservatoryStationPrevious
-	nil,                                  // 364: remote.v1.AdvisorContext.FieldsEntry
-	nil,                                  // 365: remote.v1.AccountListResult.SelectedByProviderEntry
-	nil,                                  // 366: remote.v1.AccountListResult.DamagedEntry
+	(*UsageOpsDigest)(nil),               // 315: remote.v1.UsageOpsDigest
+	(*UsageRuleSwitch)(nil),              // 316: remote.v1.UsageRuleSwitch
+	(*UsageDelete)(nil),                  // 317: remote.v1.UsageDelete
+	(*OfficeWatch)(nil),                  // 318: remote.v1.OfficeWatch
+	(*OfficeSnapshot)(nil),               // 319: remote.v1.OfficeSnapshot
+	(*OfficeEvents)(nil),                 // 320: remote.v1.OfficeEvents
+	(*OfficeState)(nil),                  // 321: remote.v1.OfficeState
+	(*OfficeResident)(nil),               // 322: remote.v1.OfficeResident
+	(*OfficeSession)(nil),                // 323: remote.v1.OfficeSession
+	(*OfficeTodoCounts)(nil),             // 324: remote.v1.OfficeTodoCounts
+	(*OfficeUsage)(nil),                  // 325: remote.v1.OfficeUsage
+	(*OfficeChecks)(nil),                 // 326: remote.v1.OfficeChecks
+	(*OfficeActor)(nil),                  // 327: remote.v1.OfficeActor
+	(*OfficeService)(nil),                // 328: remote.v1.OfficeService
+	(*OfficeActivity)(nil),               // 329: remote.v1.OfficeActivity
+	(*OfficeEvent)(nil),                  // 330: remote.v1.OfficeEvent
+	(*OfficeActorLeave)(nil),             // 331: remote.v1.OfficeActorLeave
+	(*OfficeActivityStart)(nil),          // 332: remote.v1.OfficeActivityStart
+	(*OfficeActivityEnd)(nil),            // 333: remote.v1.OfficeActivityEnd
+	(*OfficeTurnStart)(nil),              // 334: remote.v1.OfficeTurnStart
+	(*OfficeApproval)(nil),               // 335: remote.v1.OfficeApproval
+	(*ObservatorySessionList)(nil),       // 336: remote.v1.ObservatorySessionList
+	(*ObservatorySessionListResult)(nil), // 337: remote.v1.ObservatorySessionListResult
+	(*ObservatoryWatch)(nil),             // 338: remote.v1.ObservatoryWatch
+	(*ObservatorySnapshot)(nil),          // 339: remote.v1.ObservatorySnapshot
+	(*ObservatoryEvents)(nil),            // 340: remote.v1.ObservatoryEvents
+	(*ObservatoryEarlier)(nil),           // 341: remote.v1.ObservatoryEarlier
+	(*ObservatoryEarlierResult)(nil),     // 342: remote.v1.ObservatoryEarlierResult
+	(*ObservatorySessionState)(nil),      // 343: remote.v1.ObservatorySessionState
+	(*ObservatoryLiveState)(nil),         // 344: remote.v1.ObservatoryLiveState
+	(*ObservatoryRunningSubagent)(nil),   // 345: remote.v1.ObservatoryRunningSubagent
+	(*ObservatoryStationCount)(nil),      // 346: remote.v1.ObservatoryStationCount
+	(*ObservatorySessionInfo)(nil),       // 347: remote.v1.ObservatorySessionInfo
+	(*ObservatorySessionTotals)(nil),     // 348: remote.v1.ObservatorySessionTotals
+	(*ObservatoryEvent)(nil),             // 349: remote.v1.ObservatoryEvent
+	(*ObservatoryPrompt)(nil),            // 350: remote.v1.ObservatoryPrompt
+	(*ObservatoryToolCall)(nil),          // 351: remote.v1.ObservatoryToolCall
+	(*ObservatorySubagent)(nil),          // 352: remote.v1.ObservatorySubagent
+	(*ObservatoryApiRequest)(nil),        // 353: remote.v1.ObservatoryApiRequest
+	(*ObservatoryInstructionLoaded)(nil), // 354: remote.v1.ObservatoryInstructionLoaded
+	(*ObservatoryGitOp)(nil),             // 355: remote.v1.ObservatoryGitOp
+	(*ObservatorySessionEvent)(nil),      // 356: remote.v1.ObservatorySessionEvent
+	(*ObservatoryBottleneck)(nil),        // 357: remote.v1.ObservatoryBottleneck
+	(*ObservatoryContent)(nil),           // 358: remote.v1.ObservatoryContent
+	(*ObservatoryContentResult)(nil),     // 359: remote.v1.ObservatoryContentResult
+	(*ObservatoryStation)(nil),           // 360: remote.v1.ObservatoryStation
+	(*ObservatoryStationResult)(nil),     // 361: remote.v1.ObservatoryStationResult
+	(*ObservatoryStationNumbers)(nil),    // 362: remote.v1.ObservatoryStationNumbers
+	(*ObservatoryStationPart)(nil),       // 363: remote.v1.ObservatoryStationPart
+	(*ObservatoryStationPrevious)(nil),   // 364: remote.v1.ObservatoryStationPrevious
+	nil,                                  // 365: remote.v1.AdvisorContext.FieldsEntry
+	nil,                                  // 366: remote.v1.AccountListResult.SelectedByProviderEntry
+	nil,                                  // 367: remote.v1.AccountListResult.DamagedEntry
 }
 var file_remote_v1_remote_proto_depIdxs = []int32{
 	48,  // 0: remote.v1.Plain.hello:type_name -> remote.v1.Hello
@@ -32749,7 +32859,7 @@ var file_remote_v1_remote_proto_depIdxs = []int32{
 	304, // 145: remote.v1.Frame.usage_report_request:type_name -> remote.v1.UsageReportRequest
 	312, // 146: remote.v1.Frame.usage_settings_get:type_name -> remote.v1.UsageSettingsGet
 	313, // 147: remote.v1.Frame.usage_settings_set:type_name -> remote.v1.UsageSettingsSet
-	316, // 148: remote.v1.Frame.usage_delete:type_name -> remote.v1.UsageDelete
+	317, // 148: remote.v1.Frame.usage_delete:type_name -> remote.v1.UsageDelete
 	305, // 149: remote.v1.Frame.usage_report:type_name -> remote.v1.UsageReport
 	314, // 150: remote.v1.Frame.usage_settings:type_name -> remote.v1.UsageSettings
 	310, // 151: remote.v1.Frame.usage_suggestion:type_name -> remote.v1.UsageSuggestion
@@ -32763,9 +32873,9 @@ var file_remote_v1_remote_proto_depIdxs = []int32{
 	124, // 159: remote.v1.Frame.account_capture_current:type_name -> remote.v1.AccountCaptureCurrent
 	78,  // 160: remote.v1.Frame.thread_earlier:type_name -> remote.v1.ThreadEarlier
 	79,  // 161: remote.v1.Frame.thread_earlier_result:type_name -> remote.v1.ThreadEarlierResult
-	317, // 162: remote.v1.Frame.office_watch:type_name -> remote.v1.OfficeWatch
-	318, // 163: remote.v1.Frame.office_snapshot:type_name -> remote.v1.OfficeSnapshot
-	319, // 164: remote.v1.Frame.office_events:type_name -> remote.v1.OfficeEvents
+	318, // 162: remote.v1.Frame.office_watch:type_name -> remote.v1.OfficeWatch
+	319, // 163: remote.v1.Frame.office_snapshot:type_name -> remote.v1.OfficeSnapshot
+	320, // 164: remote.v1.Frame.office_events:type_name -> remote.v1.OfficeEvents
 	125, // 165: remote.v1.Frame.account_accept_current:type_name -> remote.v1.AccountAcceptCurrent
 	296, // 166: remote.v1.Frame.ws_git_rebase:type_name -> remote.v1.WsGitRebase
 	75,  // 167: remote.v1.Frame.thread_set_advisor:type_name -> remote.v1.ThreadSetAdvisor
@@ -32778,17 +32888,17 @@ var file_remote_v1_remote_proto_depIdxs = []int32{
 	207, // 174: remote.v1.Frame.advisor_key_sealed:type_name -> remote.v1.AdvisorKeySealed
 	208, // 175: remote.v1.Frame.advisor_key_share_open:type_name -> remote.v1.AdvisorKeyShareOpen
 	209, // 176: remote.v1.Frame.advisor_key_promote:type_name -> remote.v1.AdvisorKeyPromote
-	335, // 177: remote.v1.Frame.observatory_session_list:type_name -> remote.v1.ObservatorySessionList
-	336, // 178: remote.v1.Frame.observatory_session_list_result:type_name -> remote.v1.ObservatorySessionListResult
-	337, // 179: remote.v1.Frame.observatory_watch:type_name -> remote.v1.ObservatoryWatch
-	338, // 180: remote.v1.Frame.observatory_snapshot:type_name -> remote.v1.ObservatorySnapshot
-	339, // 181: remote.v1.Frame.observatory_events:type_name -> remote.v1.ObservatoryEvents
-	340, // 182: remote.v1.Frame.observatory_earlier:type_name -> remote.v1.ObservatoryEarlier
-	341, // 183: remote.v1.Frame.observatory_earlier_result:type_name -> remote.v1.ObservatoryEarlierResult
-	357, // 184: remote.v1.Frame.observatory_content:type_name -> remote.v1.ObservatoryContent
-	358, // 185: remote.v1.Frame.observatory_content_result:type_name -> remote.v1.ObservatoryContentResult
-	359, // 186: remote.v1.Frame.observatory_station:type_name -> remote.v1.ObservatoryStation
-	360, // 187: remote.v1.Frame.observatory_station_result:type_name -> remote.v1.ObservatoryStationResult
+	336, // 177: remote.v1.Frame.observatory_session_list:type_name -> remote.v1.ObservatorySessionList
+	337, // 178: remote.v1.Frame.observatory_session_list_result:type_name -> remote.v1.ObservatorySessionListResult
+	338, // 179: remote.v1.Frame.observatory_watch:type_name -> remote.v1.ObservatoryWatch
+	339, // 180: remote.v1.Frame.observatory_snapshot:type_name -> remote.v1.ObservatorySnapshot
+	340, // 181: remote.v1.Frame.observatory_events:type_name -> remote.v1.ObservatoryEvents
+	341, // 182: remote.v1.Frame.observatory_earlier:type_name -> remote.v1.ObservatoryEarlier
+	342, // 183: remote.v1.Frame.observatory_earlier_result:type_name -> remote.v1.ObservatoryEarlierResult
+	358, // 184: remote.v1.Frame.observatory_content:type_name -> remote.v1.ObservatoryContent
+	359, // 185: remote.v1.Frame.observatory_content_result:type_name -> remote.v1.ObservatoryContentResult
+	360, // 186: remote.v1.Frame.observatory_station:type_name -> remote.v1.ObservatoryStation
+	361, // 187: remote.v1.Frame.observatory_station_result:type_name -> remote.v1.ObservatoryStationResult
 	128, // 188: remote.v1.Frame.mac_folder_access_ask:type_name -> remote.v1.MacFolderAccessAsk
 	129, // 189: remote.v1.Frame.mac_folder_access_revoke:type_name -> remote.v1.MacFolderAccessRevoke
 	52,  // 190: remote.v1.Frame.chat_inbox_list:type_name -> remote.v1.ChatInboxList
@@ -32807,7 +32917,7 @@ var file_remote_v1_remote_proto_depIdxs = []int32{
 	62,  // 203: remote.v1.ThreadSend.advisor_attachments:type_name -> remote.v1.AdvisorAttachment
 	3,   // 204: remote.v1.ThreadSend.advisor_tone:type_name -> remote.v1.AdvisorTone
 	63,  // 205: remote.v1.AdvisorAttachment.context:type_name -> remote.v1.AdvisorContext
-	364, // 206: remote.v1.AdvisorContext.fields:type_name -> remote.v1.AdvisorContext.FieldsEntry
+	365, // 206: remote.v1.AdvisorContext.fields:type_name -> remote.v1.AdvisorContext.FieldsEntry
 	147, // 207: remote.v1.ThreadSubscribe.cursor:type_name -> remote.v1.Cursor
 	4,   // 208: remote.v1.ThreadRespond.decision:type_name -> remote.v1.Decision
 	66,  // 209: remote.v1.ThreadRespond.answers:type_name -> remote.v1.Answers
@@ -32837,9 +32947,9 @@ var file_remote_v1_remote_proto_depIdxs = []int32{
 	7,   // 233: remote.v1.AiAccount.status:type_name -> remote.v1.AccountStatus
 	136, // 234: remote.v1.AiAccount.usage:type_name -> remote.v1.RateLimits
 	138, // 235: remote.v1.AccountListResult.accounts:type_name -> remote.v1.AiAccount
-	365, // 236: remote.v1.AccountListResult.selected_by_provider:type_name -> remote.v1.AccountListResult.SelectedByProviderEntry
+	366, // 236: remote.v1.AccountListResult.selected_by_provider:type_name -> remote.v1.AccountListResult.SelectedByProviderEntry
 	139, // 237: remote.v1.AccountListResult.actions:type_name -> remote.v1.AccountActions
-	366, // 238: remote.v1.AccountListResult.damaged:type_name -> remote.v1.AccountListResult.DamagedEntry
+	367, // 238: remote.v1.AccountListResult.damaged:type_name -> remote.v1.AccountListResult.DamagedEntry
 	140, // 239: remote.v1.MachineAccounts.accounts:type_name -> remote.v1.AccountListResult
 	142, // 240: remote.v1.MachineAccounts.sessions:type_name -> remote.v1.SessionAccount
 	9,   // 241: remote.v1.Error.code:type_name -> remote.v1.ErrorCode
@@ -32957,69 +33067,70 @@ var file_remote_v1_remote_proto_depIdxs = []int32{
 	37,  // 353: remote.v1.UsageSuggestion.rule:type_name -> remote.v1.UsageRule
 	137, // 354: remote.v1.UsageQuotaPoint.five_hour:type_name -> remote.v1.RateWindow
 	137, // 355: remote.v1.UsageQuotaPoint.seven_day:type_name -> remote.v1.RateWindow
-	315, // 356: remote.v1.UsageSettingsSet.rules:type_name -> remote.v1.UsageRuleSwitch
-	315, // 357: remote.v1.UsageSettings.rules:type_name -> remote.v1.UsageRuleSwitch
-	37,  // 358: remote.v1.UsageRuleSwitch.rule:type_name -> remote.v1.UsageRule
-	320, // 359: remote.v1.OfficeSnapshot.state:type_name -> remote.v1.OfficeState
-	329, // 360: remote.v1.OfficeEvents.events:type_name -> remote.v1.OfficeEvent
-	326, // 361: remote.v1.OfficeState.actors:type_name -> remote.v1.OfficeActor
-	322, // 362: remote.v1.OfficeState.session:type_name -> remote.v1.OfficeSession
-	321, // 363: remote.v1.OfficeState.residents:type_name -> remote.v1.OfficeResident
-	323, // 364: remote.v1.OfficeSession.todo:type_name -> remote.v1.OfficeTodoCounts
-	324, // 365: remote.v1.OfficeSession.usage:type_name -> remote.v1.OfficeUsage
-	325, // 366: remote.v1.OfficeSession.checks:type_name -> remote.v1.OfficeChecks
-	38,  // 367: remote.v1.OfficeActor.role:type_name -> remote.v1.OfficeRole
-	39,  // 368: remote.v1.OfficeActor.state:type_name -> remote.v1.OfficeActorState
-	328, // 369: remote.v1.OfficeActor.activity:type_name -> remote.v1.OfficeActivity
-	327, // 370: remote.v1.OfficeActor.service:type_name -> remote.v1.OfficeService
-	42,  // 371: remote.v1.OfficeService.kind:type_name -> remote.v1.OfficeServiceKind
-	40,  // 372: remote.v1.OfficeActivity.group:type_name -> remote.v1.OfficeAnimGroup
-	41,  // 373: remote.v1.OfficeActivity.room:type_name -> remote.v1.OfficeRoom
-	326, // 374: remote.v1.OfficeEvent.actor_enter:type_name -> remote.v1.OfficeActor
-	326, // 375: remote.v1.OfficeEvent.actor_update:type_name -> remote.v1.OfficeActor
-	330, // 376: remote.v1.OfficeEvent.actor_leave:type_name -> remote.v1.OfficeActorLeave
-	331, // 377: remote.v1.OfficeEvent.activity_start:type_name -> remote.v1.OfficeActivityStart
-	332, // 378: remote.v1.OfficeEvent.activity_end:type_name -> remote.v1.OfficeActivityEnd
-	333, // 379: remote.v1.OfficeEvent.turn_start:type_name -> remote.v1.OfficeTurnStart
-	334, // 380: remote.v1.OfficeEvent.approval:type_name -> remote.v1.OfficeApproval
-	322, // 381: remote.v1.OfficeEvent.session:type_name -> remote.v1.OfficeSession
-	328, // 382: remote.v1.OfficeActivityStart.activity:type_name -> remote.v1.OfficeActivity
-	43,  // 383: remote.v1.OfficeApproval.state:type_name -> remote.v1.OfficeApprovalState
-	346, // 384: remote.v1.ObservatorySessionListResult.sessions:type_name -> remote.v1.ObservatorySessionInfo
-	342, // 385: remote.v1.ObservatorySnapshot.session:type_name -> remote.v1.ObservatorySessionState
-	348, // 386: remote.v1.ObservatorySnapshot.events:type_name -> remote.v1.ObservatoryEvent
-	348, // 387: remote.v1.ObservatoryEvents.events:type_name -> remote.v1.ObservatoryEvent
-	348, // 388: remote.v1.ObservatoryEarlierResult.events:type_name -> remote.v1.ObservatoryEvent
-	346, // 389: remote.v1.ObservatorySessionState.info:type_name -> remote.v1.ObservatorySessionInfo
-	347, // 390: remote.v1.ObservatorySessionState.totals:type_name -> remote.v1.ObservatorySessionTotals
-	343, // 391: remote.v1.ObservatorySessionState.live:type_name -> remote.v1.ObservatoryLiveState
-	44,  // 392: remote.v1.ObservatoryLiveState.core:type_name -> remote.v1.ObservatoryCoreState
-	345, // 393: remote.v1.ObservatoryLiveState.running:type_name -> remote.v1.ObservatoryStationCount
-	344, // 394: remote.v1.ObservatoryLiveState.subagents:type_name -> remote.v1.ObservatoryRunningSubagent
-	45,  // 395: remote.v1.ObservatorySessionInfo.source:type_name -> remote.v1.ObservatorySessionSource
-	349, // 396: remote.v1.ObservatoryEvent.prompt:type_name -> remote.v1.ObservatoryPrompt
-	350, // 397: remote.v1.ObservatoryEvent.tool_call:type_name -> remote.v1.ObservatoryToolCall
-	351, // 398: remote.v1.ObservatoryEvent.subagent:type_name -> remote.v1.ObservatorySubagent
-	352, // 399: remote.v1.ObservatoryEvent.api_request:type_name -> remote.v1.ObservatoryApiRequest
-	353, // 400: remote.v1.ObservatoryEvent.instruction_loaded:type_name -> remote.v1.ObservatoryInstructionLoaded
-	354, // 401: remote.v1.ObservatoryEvent.git_op:type_name -> remote.v1.ObservatoryGitOp
-	355, // 402: remote.v1.ObservatoryEvent.session_event:type_name -> remote.v1.ObservatorySessionEvent
-	342, // 403: remote.v1.ObservatoryEvent.session:type_name -> remote.v1.ObservatorySessionState
-	356, // 404: remote.v1.ObservatoryEvent.bottleneck:type_name -> remote.v1.ObservatoryBottleneck
-	46,  // 405: remote.v1.ObservatoryContentResult.state:type_name -> remote.v1.ObservatoryContentState
-	361, // 406: remote.v1.ObservatoryStationResult.numbers:type_name -> remote.v1.ObservatoryStationNumbers
-	362, // 407: remote.v1.ObservatoryStationResult.parts:type_name -> remote.v1.ObservatoryStationPart
-	348, // 408: remote.v1.ObservatoryStationResult.slowest:type_name -> remote.v1.ObservatoryEvent
-	348, // 409: remote.v1.ObservatoryStationResult.recent:type_name -> remote.v1.ObservatoryEvent
-	363, // 410: remote.v1.ObservatoryStationResult.previous:type_name -> remote.v1.ObservatoryStationPrevious
-	356, // 411: remote.v1.ObservatoryStationResult.bottlenecks:type_name -> remote.v1.ObservatoryBottleneck
-	361, // 412: remote.v1.ObservatoryStationPart.numbers:type_name -> remote.v1.ObservatoryStationNumbers
-	361, // 413: remote.v1.ObservatoryStationPrevious.numbers:type_name -> remote.v1.ObservatoryStationNumbers
-	414, // [414:414] is the sub-list for method output_type
-	414, // [414:414] is the sub-list for method input_type
-	414, // [414:414] is the sub-list for extension type_name
-	414, // [414:414] is the sub-list for extension extendee
-	0,   // [0:414] is the sub-list for field type_name
+	316, // 356: remote.v1.UsageSettingsSet.rules:type_name -> remote.v1.UsageRuleSwitch
+	316, // 357: remote.v1.UsageSettings.rules:type_name -> remote.v1.UsageRuleSwitch
+	315, // 358: remote.v1.UsageSettings.ops_digest:type_name -> remote.v1.UsageOpsDigest
+	37,  // 359: remote.v1.UsageRuleSwitch.rule:type_name -> remote.v1.UsageRule
+	321, // 360: remote.v1.OfficeSnapshot.state:type_name -> remote.v1.OfficeState
+	330, // 361: remote.v1.OfficeEvents.events:type_name -> remote.v1.OfficeEvent
+	327, // 362: remote.v1.OfficeState.actors:type_name -> remote.v1.OfficeActor
+	323, // 363: remote.v1.OfficeState.session:type_name -> remote.v1.OfficeSession
+	322, // 364: remote.v1.OfficeState.residents:type_name -> remote.v1.OfficeResident
+	324, // 365: remote.v1.OfficeSession.todo:type_name -> remote.v1.OfficeTodoCounts
+	325, // 366: remote.v1.OfficeSession.usage:type_name -> remote.v1.OfficeUsage
+	326, // 367: remote.v1.OfficeSession.checks:type_name -> remote.v1.OfficeChecks
+	38,  // 368: remote.v1.OfficeActor.role:type_name -> remote.v1.OfficeRole
+	39,  // 369: remote.v1.OfficeActor.state:type_name -> remote.v1.OfficeActorState
+	329, // 370: remote.v1.OfficeActor.activity:type_name -> remote.v1.OfficeActivity
+	328, // 371: remote.v1.OfficeActor.service:type_name -> remote.v1.OfficeService
+	42,  // 372: remote.v1.OfficeService.kind:type_name -> remote.v1.OfficeServiceKind
+	40,  // 373: remote.v1.OfficeActivity.group:type_name -> remote.v1.OfficeAnimGroup
+	41,  // 374: remote.v1.OfficeActivity.room:type_name -> remote.v1.OfficeRoom
+	327, // 375: remote.v1.OfficeEvent.actor_enter:type_name -> remote.v1.OfficeActor
+	327, // 376: remote.v1.OfficeEvent.actor_update:type_name -> remote.v1.OfficeActor
+	331, // 377: remote.v1.OfficeEvent.actor_leave:type_name -> remote.v1.OfficeActorLeave
+	332, // 378: remote.v1.OfficeEvent.activity_start:type_name -> remote.v1.OfficeActivityStart
+	333, // 379: remote.v1.OfficeEvent.activity_end:type_name -> remote.v1.OfficeActivityEnd
+	334, // 380: remote.v1.OfficeEvent.turn_start:type_name -> remote.v1.OfficeTurnStart
+	335, // 381: remote.v1.OfficeEvent.approval:type_name -> remote.v1.OfficeApproval
+	323, // 382: remote.v1.OfficeEvent.session:type_name -> remote.v1.OfficeSession
+	329, // 383: remote.v1.OfficeActivityStart.activity:type_name -> remote.v1.OfficeActivity
+	43,  // 384: remote.v1.OfficeApproval.state:type_name -> remote.v1.OfficeApprovalState
+	347, // 385: remote.v1.ObservatorySessionListResult.sessions:type_name -> remote.v1.ObservatorySessionInfo
+	343, // 386: remote.v1.ObservatorySnapshot.session:type_name -> remote.v1.ObservatorySessionState
+	349, // 387: remote.v1.ObservatorySnapshot.events:type_name -> remote.v1.ObservatoryEvent
+	349, // 388: remote.v1.ObservatoryEvents.events:type_name -> remote.v1.ObservatoryEvent
+	349, // 389: remote.v1.ObservatoryEarlierResult.events:type_name -> remote.v1.ObservatoryEvent
+	347, // 390: remote.v1.ObservatorySessionState.info:type_name -> remote.v1.ObservatorySessionInfo
+	348, // 391: remote.v1.ObservatorySessionState.totals:type_name -> remote.v1.ObservatorySessionTotals
+	344, // 392: remote.v1.ObservatorySessionState.live:type_name -> remote.v1.ObservatoryLiveState
+	44,  // 393: remote.v1.ObservatoryLiveState.core:type_name -> remote.v1.ObservatoryCoreState
+	346, // 394: remote.v1.ObservatoryLiveState.running:type_name -> remote.v1.ObservatoryStationCount
+	345, // 395: remote.v1.ObservatoryLiveState.subagents:type_name -> remote.v1.ObservatoryRunningSubagent
+	45,  // 396: remote.v1.ObservatorySessionInfo.source:type_name -> remote.v1.ObservatorySessionSource
+	350, // 397: remote.v1.ObservatoryEvent.prompt:type_name -> remote.v1.ObservatoryPrompt
+	351, // 398: remote.v1.ObservatoryEvent.tool_call:type_name -> remote.v1.ObservatoryToolCall
+	352, // 399: remote.v1.ObservatoryEvent.subagent:type_name -> remote.v1.ObservatorySubagent
+	353, // 400: remote.v1.ObservatoryEvent.api_request:type_name -> remote.v1.ObservatoryApiRequest
+	354, // 401: remote.v1.ObservatoryEvent.instruction_loaded:type_name -> remote.v1.ObservatoryInstructionLoaded
+	355, // 402: remote.v1.ObservatoryEvent.git_op:type_name -> remote.v1.ObservatoryGitOp
+	356, // 403: remote.v1.ObservatoryEvent.session_event:type_name -> remote.v1.ObservatorySessionEvent
+	343, // 404: remote.v1.ObservatoryEvent.session:type_name -> remote.v1.ObservatorySessionState
+	357, // 405: remote.v1.ObservatoryEvent.bottleneck:type_name -> remote.v1.ObservatoryBottleneck
+	46,  // 406: remote.v1.ObservatoryContentResult.state:type_name -> remote.v1.ObservatoryContentState
+	362, // 407: remote.v1.ObservatoryStationResult.numbers:type_name -> remote.v1.ObservatoryStationNumbers
+	363, // 408: remote.v1.ObservatoryStationResult.parts:type_name -> remote.v1.ObservatoryStationPart
+	349, // 409: remote.v1.ObservatoryStationResult.slowest:type_name -> remote.v1.ObservatoryEvent
+	349, // 410: remote.v1.ObservatoryStationResult.recent:type_name -> remote.v1.ObservatoryEvent
+	364, // 411: remote.v1.ObservatoryStationResult.previous:type_name -> remote.v1.ObservatoryStationPrevious
+	357, // 412: remote.v1.ObservatoryStationResult.bottlenecks:type_name -> remote.v1.ObservatoryBottleneck
+	362, // 413: remote.v1.ObservatoryStationPart.numbers:type_name -> remote.v1.ObservatoryStationNumbers
+	362, // 414: remote.v1.ObservatoryStationPrevious.numbers:type_name -> remote.v1.ObservatoryStationNumbers
+	415, // [415:415] is the sub-list for method output_type
+	415, // [415:415] is the sub-list for method input_type
+	415, // [415:415] is the sub-list for extension type_name
+	415, // [415:415] is the sub-list for extension extendee
+	0,   // [0:415] is the sub-list for field type_name
 }
 
 func init() { file_remote_v1_remote_proto_init() }
@@ -33257,7 +33368,8 @@ func file_remote_v1_remote_proto_init() {
 		(*BrowserInput_Key)(nil),
 		(*BrowserInput_Text)(nil),
 	}
-	file_remote_v1_remote_proto_msgTypes[282].OneofWrappers = []any{
+	file_remote_v1_remote_proto_msgTypes[266].OneofWrappers = []any{}
+	file_remote_v1_remote_proto_msgTypes[283].OneofWrappers = []any{
 		(*OfficeEvent_ActorEnter)(nil),
 		(*OfficeEvent_ActorUpdate)(nil),
 		(*OfficeEvent_ActorLeave)(nil),
@@ -33267,8 +33379,8 @@ func file_remote_v1_remote_proto_init() {
 		(*OfficeEvent_Approval)(nil),
 		(*OfficeEvent_Session)(nil),
 	}
-	file_remote_v1_remote_proto_msgTypes[296].OneofWrappers = []any{}
-	file_remote_v1_remote_proto_msgTypes[301].OneofWrappers = []any{
+	file_remote_v1_remote_proto_msgTypes[297].OneofWrappers = []any{}
+	file_remote_v1_remote_proto_msgTypes[302].OneofWrappers = []any{
 		(*ObservatoryEvent_Prompt)(nil),
 		(*ObservatoryEvent_ToolCall)(nil),
 		(*ObservatoryEvent_Subagent)(nil),
@@ -33279,20 +33391,20 @@ func file_remote_v1_remote_proto_init() {
 		(*ObservatoryEvent_Session)(nil),
 		(*ObservatoryEvent_Bottleneck)(nil),
 	}
-	file_remote_v1_remote_proto_msgTypes[302].OneofWrappers = []any{}
 	file_remote_v1_remote_proto_msgTypes[303].OneofWrappers = []any{}
 	file_remote_v1_remote_proto_msgTypes[304].OneofWrappers = []any{}
 	file_remote_v1_remote_proto_msgTypes[305].OneofWrappers = []any{}
-	file_remote_v1_remote_proto_msgTypes[308].OneofWrappers = []any{}
+	file_remote_v1_remote_proto_msgTypes[306].OneofWrappers = []any{}
 	file_remote_v1_remote_proto_msgTypes[309].OneofWrappers = []any{}
-	file_remote_v1_remote_proto_msgTypes[314].OneofWrappers = []any{}
+	file_remote_v1_remote_proto_msgTypes[310].OneofWrappers = []any{}
+	file_remote_v1_remote_proto_msgTypes[315].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_remote_v1_remote_proto_rawDesc), len(file_remote_v1_remote_proto_rawDesc)),
 			NumEnums:      47,
-			NumMessages:   320,
+			NumMessages:   321,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

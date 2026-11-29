@@ -17,6 +17,7 @@ type triager struct {
 	mu        sync.Mutex
 	operator  int64
 	submitted []string
+	reports   map[string]hooks.OpsReport
 }
 
 func (f *triager) isOperator(userID int64) bool {
