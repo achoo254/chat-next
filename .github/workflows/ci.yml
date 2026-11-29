@@ -362,9 +362,9 @@ jobs:
           version: v2.12.2
           working-directory: server
 
-  # The race tests in two halves of about equal length: the three slowest
-  # packages after the bridge engine in one, the engine and every other
-  # package (new ones too) in the other.
+  # The race tests on three runners: the bridge engine, the slowest package
+  # (about 2 minutes of tests that run one after another), split in two by
+  # test name, and every other package (new ones too) together.
   go-test:
     needs: changes
     if: needs.changes.outputs.go == 'true'
@@ -373,7 +373,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [engine-and-rest, chat-api-botupdates]
+        include:
+          - part: engine-1
+            cache: engine
+          - part: engine-2
+            cache: engine
+          - part: others
+            cache: others
     name: go-test (${{ matrix.part }})
     permissions:
       contents: read
@@ -387,7 +393,7 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache: false
-      # The race build cache of this half, saved after every run and restored
+      # The race build cache of this part (both engine halves share one), saved after every run and restored
       # from the newest one. setup-go's own cache is keyed on go.sum only, so it
       # was saved once and every later run compiled almost everything again.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -395,10 +401,10 @@ jobs:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-race-${{ matrix.part }}-${{ runner.os }}-${{ hashFiles('server/go.sum') }}-${{ github.sha }}
+          key: go-race-${{ matrix.cache }}-${{ runner.os }}-${{ hashFiles('server/go.sum') }}-${{ github.sha }}
           restore-keys: |
-            go-race-${{ matrix.part }}-${{ runner.os }}-${{ hashFiles('server/go.sum') }}-
-            go-race-${{ matrix.part }}-${{ runner.os }}-
+            go-race-${{ matrix.cache }}-${{ runner.os }}-${{ hashFiles('server/go.sum') }}-
+            go-race-${{ matrix.cache }}-${{ runner.os }}-
       # PostgreSQL binaries of the database tests (internal/store/testdb). A
       # failed download skips those tests and fails the Bot API contract
       # check, so a cached copy keeps the job off Maven Central's bad days.
@@ -410,22 +416,28 @@ jobs:
         env:
           PART: ${{ matrix.part }}
         run: |
-          heavy='/internal/(chat|api|botupdates)$'
-          if [ "$PART" = chat-api-botupdates ]; then
-            pkgs="$(go list ./... | grep -E "$heavy")"
-          else
-            pkgs="$(go list ./... | grep -vE "$heavy")"
+          engine=app.local/server/internal/bridge/engine
+          if [ "$PART" = others ]; then
+            pkgs="$(go list ./... | grep -vxF "$engine")"
+            test -n "$pkgs"
+            # shellcheck disable=SC2086 # one package per word
+            go test -race -count=1 $pkgs
+            exit 0
           fi
-          test -n "$pkgs"
-          # shellcheck disable=SC2086 # one package per word
-          go test -race -count=1 $pkgs
-      # A green run saves its own cache when the job ends: drop this half's older
+          # Every other test of the sorted list, so new tests spread over both
+          # halves. -list builds the same race binary the run then uses.
+          n="${PART#engine-}"
+          names="$(go test -race -list '.*' "$engine" | grep -E '^(Test|Example|Fuzz)' | sort | awk -v n="$n" 'NR % 2 == n % 2')"
+          test -n "$names"
+          echo "engine half $n: $(echo "$names" | wc -l) tests"
+          go test -race -count=1 -run "^($(echo "$names" | paste -sd'|'))\$" "$engine"
+      # A green run saves its own cache when the job ends: drop this part's older
       # ones so they do not push the repo's other caches out of its 10 GB.
-      - name: Drop older race build caches of this half
+      - name: Drop older race build caches of this part
         if: success() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          PART: ${{ matrix.part }}
+          PART: ${{ matrix.cache }}
         run: |
           gh cache list -R "$GITHUB_REPOSITORY" --key "go-race-$PART-" --limit 100 --json id --jq '.[].id' |
             while read -r id; do gh cache delete -R "$GITHUB_REPOSITORY" "$id" || true; done
