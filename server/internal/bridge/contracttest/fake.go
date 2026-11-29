@@ -60,6 +60,7 @@ type Fake struct {
 	reactionCalls                              []string
 	polls                                      map[string]*bridge.PollResults // conv/msg -> state
 	pollCalls                                  []string
+	pollKeys                                   []bridge.PollKey
 	failPin                                    []error
 	failTopicEdit                              error
 	topicCreates                               []string
@@ -76,6 +77,9 @@ type Fake struct {
 	gone                                       map[string]bool
 	goneRefs                                   map[string]string
 	topicByRandom                              map[int64]string
+	// PollRefPrefix, when set, makes the fake name a poll Chat sends apart from its message,
+	// as Zalo does: Poll.Ref and SentRef.PollRef are the prefix and the message id.
+	PollRefPrefix string
 	// DedupeRandomID makes a repeated RandomID answer with the message already
 	// sent, as the other app does; a test turns it off to see a duplicate.
 	DedupeRandomID bool
@@ -395,6 +399,10 @@ func (f *Fake) SendMessage(_ context.Context, _ bridge.Account, m bridge.OutMess
 			}
 			f.polls[reactionKey(m.Conversation, id)] = &results
 			msg.Poll = &bridge.Poll{Question: p.Question, Options: p.Options, Multiple: p.Multiple, Public: p.Public, Quiz: p.Quiz, Results: results}
+			if f.PollRefPrefix != "" {
+				msg.Poll.Ref = f.PollRefPrefix + id
+				ref.PollRef = msg.Poll.Ref
+			}
 		}
 		echoes = append(echoes, msg)
 	}

@@ -18,6 +18,28 @@ import (
 // moves, takes the list of unread ones from the app (syncMentions); seeing one in
 // Chat queues "read_mention", which tells the app (doReadMention).
 
+// ensureMentioned makes the people a message mentions known to mapContent (r.puppets), so
+// their mentions point at them: someone who has not written since Chat started, or never,
+// is otherwise unknown and the mention is dropped. ensurePuppet adds a person not in Chat
+// yet and never renames one there from a mention (Mentioned come NameUnknown or not, as
+// the adapter says).
+func (r *runner) ensureMentioned(ctx context.Context, m bridge.Message) error {
+	for _, p := range m.Mentioned {
+		if p.ID == "" {
+			continue
+		}
+		if _, ok := r.puppets[p.ID]; ok {
+			continue
+		}
+		id, err := r.e.db.ensurePuppet(ctx, r.account, p)
+		if err != nil {
+			return err
+		}
+		r.puppets[p.ID] = id
+	}
+	return nil
+}
+
 // ownerMention is the chat side of the app's word on a message.
 func ownerMention(m bridge.Mention) chat.MentionState {
 	switch m {

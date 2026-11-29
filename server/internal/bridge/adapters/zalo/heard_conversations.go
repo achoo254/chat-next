@@ -33,6 +33,10 @@ type heardAccount struct {
 	seen     *boundedSeenSet
 	cli      *boundedIDMap // client id Zalo gave a message, by message id (reacting needs it)
 	byCli    *boundedIDMap // message id by client id (a recall from a phone names only the client id)
+	// polls is the message that posted each poll heard, by poll id (poll.go); pollWaits the
+	// sends waiting for the message of the poll they made.
+	polls     *boundedIDMap
+	pollWaits map[string]chan string
 }
 
 type heardConversation struct {

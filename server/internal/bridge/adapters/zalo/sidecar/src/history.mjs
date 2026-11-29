@@ -8,6 +8,7 @@
 // size is Zalo's choice; `oldestTs` (over the whole page) says how far back it reaches.
 import { createHash } from "node:crypto";
 import { ThreadType } from "zca-js";
+import { POLL_MESSAGE_TYPE, pollIdOf } from "./poll.mjs";
 
 /** Most messages of the chat handed back from one page, the newest kept. */
 export const MAX_HISTORY_MESSAGES = 50;
@@ -84,6 +85,8 @@ export function pageFor(messages, peer) {
 			msgId: data.msgId,
 			cliMsgId: data.cliMsgId,
 			ts: data.ts,
+			// A poll message names its poll (protocol 14): a poll Chat created is found by it.
+			...(data.msgType === POLL_MESSAGE_TYPE ? { pollId: pollIdOf(data.content) } : {}),
 		});
 	}
 	// The page's order is Zalo's; keep the newest by time.

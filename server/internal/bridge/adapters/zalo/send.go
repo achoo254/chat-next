@@ -57,6 +57,9 @@ type sendState struct {
 	lastSend time.Time
 	peers    *boundedSeenSet // people proven through a history page
 	log      *sentLog
+	// polls are the poll sends tried, by RandomID, oldest first in pollOrder (poll.go).
+	polls     map[int64]pollTry
+	pollOrder []int64
 }
 
 // RetryUnsafe implements bridge.RetryUnsafe: the sent log lives in this process
@@ -117,9 +120,13 @@ func (a *Adapter) DeleteMessages(ctx context.Context, acct bridge.Account, d bri
 }
 
 // SendMessage implements bridge.Sender: one text message, or the photos and files
-// of one message or album, to one person. Entities are dropped (plain text) and a
-// reply goes as a plain message.
+// of one message or album, to one person or a group, or a poll in a group (poll.go).
+// Of the entities only the mentions of a text to a group go (mentions.go); the text
+// is plain otherwise, and a reply goes as a plain message.
 func (a *Adapter) SendMessage(ctx context.Context, acct bridge.Account, m bridge.OutMessage) (bridge.SentRef, error) {
+	if m.Poll != nil {
+		return a.sendPoll(ctx, acct, m)
+	}
 	if err := checkOutgoing(m); err != nil {
 		return bridge.SentRef{}, err
 	}
@@ -226,7 +233,8 @@ func (a *Adapter) sendNow(ctx context.Context, st *sendState, side *sidecar, m b
 	to, group, _ := target(m.Conversation) // checkOutgoing refused any other conversation
 	st.log.tried(m.RandomID, m.Conversation, text)
 	st.lastSend = a.now()
-	ev, err := side.request(ctx, command{Cmd: cmdSend, ID: a.nextRequestID(), To: to, Group: group, Text: m.Text}, a.timing.sendAnswer)
+	ev, err := side.request(ctx, command{Cmd: cmdSend, ID: a.nextRequestID(), To: to, Group: group, Text: m.Text, Mentions: outMentions(m)},
+		a.timing.sendAnswer)
 	return a.answered(st, m.RandomID, ev, err)
 }
 
@@ -282,6 +290,8 @@ func sendError(code, zaloCode string) (nothingCreated bool, err error) {
 		return true, fmt.Errorf("%w: Zalo refused the message (code %s)", bridge.ErrNotAllowed, zaloCode)
 	case "bad_request":
 		return true, fmt.Errorf("%w: the message was refused before it was sent", bridge.ErrNotAllowed)
+	case "poll_refused":
+		return true, fmt.Errorf("%w: %w", bridge.ErrNotAllowed, errPollRefused)
 	case "not_logged_in":
 		return true, errors.New("zalo: the sidecar is not logged in yet; nothing was sent")
 	case "too_large":

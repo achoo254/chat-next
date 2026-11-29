@@ -238,12 +238,13 @@ func (c *conn) pollMessage(ctx context.Context, conv string, id int) (*tg.Messag
 }
 
 // PollResults implements bridge.PollReader.
-func (a *Adapter) PollResults(ctx context.Context, acct bridge.Account, conv string, ids []string) ([]bridge.PollResults, error) {
-	nums := make([]int, 0, len(ids))
-	for _, id := range ids {
-		n, err := strconv.Atoi(id)
+// A Telegram poll is named by its message: PollKey.Ref is not used.
+func (a *Adapter) PollResults(ctx context.Context, acct bridge.Account, conv string, polls []bridge.PollKey) ([]bridge.PollResults, error) {
+	nums := make([]int, 0, len(polls))
+	for _, k := range polls {
+		n, err := strconv.Atoi(k.ID)
 		if err != nil {
-			return nil, fmt.Errorf("telegram: bad message id %q", id)
+			return nil, fmt.Errorf("telegram: bad message id %q", k.ID)
 		}
 		nums = append(nums, n)
 	}
@@ -316,13 +317,13 @@ func (c *conn) pollFor(ctx context.Context, conv, id string) (tg.InputPeerClass,
 }
 
 // VotePoll implements bridge.PollWriter.
-func (a *Adapter) VotePoll(ctx context.Context, acct bridge.Account, conv, id string, options []int) error {
+func (a *Adapter) VotePoll(ctx context.Context, acct bridge.Account, conv string, poll bridge.PollKey, options []int) error {
 	c, release, err := a.acquire(ctx, acct)
 	if err != nil {
 		return err
 	}
 	defer release()
-	peer, n, p, err := c.pollFor(ctx, conv, id)
+	peer, n, p, err := c.pollFor(ctx, conv, poll.ID)
 	if err != nil {
 		return err
 	}
@@ -342,13 +343,13 @@ func (a *Adapter) VotePoll(ctx context.Context, acct bridge.Account, conv, id st
 }
 
 // ClosePoll implements bridge.PollWriter: the poll is edited into a closed one.
-func (a *Adapter) ClosePoll(ctx context.Context, acct bridge.Account, conv, id string) error {
+func (a *Adapter) ClosePoll(ctx context.Context, acct bridge.Account, conv string, poll bridge.PollKey) error {
 	c, release, err := a.acquire(ctx, acct)
 	if err != nil {
 		return err
 	}
 	defer release()
-	peer, n, p, err := c.pollFor(ctx, conv, id)
+	peer, n, p, err := c.pollFor(ctx, conv, poll.ID)
 	if err != nil {
 		return err
 	}

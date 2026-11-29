@@ -51,10 +51,13 @@ class NoMessageIdError extends Error {
 
 /**
  * Sends `text` to the user (or, with `type` ThreadType.Group, the group) `to` and returns the id Zalo
- * gave the message and when it answered. To a group the request is POST <zpwServiceMap.group[0]>/api/group/sendmsg.
+ * gave the message and when it answered. To a group the request is POST <zpwServiceMap.group[0]>/api/group/sendmsg,
+ * or, with `mentions` ({uid, pos, len}, checked by poll.mjs outgoingMentions), POST
+ * <zpwServiceMap.group[0]>/api/group/mention with them as its mentionInfo.
  */
-export async function sendText(api, to, text, type = ThreadType.User) {
-	const result = await api.sendMessage({ msg: text }, to, type);
+export async function sendText(api, to, text, type = ThreadType.User, mentions = []) {
+	const message = mentions.length > 0 && type === ThreadType.Group ? { msg: text, mentions } : { msg: text };
+	const result = await api.sendMessage(message, to, type);
 	const id = result?.message?.msgId;
 	const msgId = typeof id === "number" || typeof id === "string" ? String(id) : "";
 	if (!/^[0-9]{1,30}$/.test(msgId)) throw new NoMessageIdError();

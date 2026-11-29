@@ -15,6 +15,7 @@ import (
 // subscription is the sidecar listening for one account.
 type subscription struct {
 	side      *sidecar
+	uid       string // the Zalo account it listens for
 	loggedOut atomic.Bool
 }
 
@@ -49,7 +50,7 @@ func (a *Adapter) Subscribe(ctx context.Context, acct bridge.Account, out chan<-
 	if err != nil {
 		return err
 	}
-	sub := &subscription{side: side}
+	sub := &subscription{side: side, uid: uid}
 	a.mu.Lock()
 	previous := a.subs[acct.ID]
 	a.subs[acct.ID] = sub
@@ -99,7 +100,11 @@ func (a *Adapter) listen(ctx context.Context, st *listening, sub *subscription, 
 		}
 		switch ev.Ev {
 		case evMessage:
-			if err := a.deliver(ctx, heard, own, ev, out); err != nil {
+			if err := a.deliver(ctx, heard, own, st.uid, ev, out); err != nil {
+				return err
+			}
+		case evPoll:
+			if err := a.deliverPoll(ctx, heard, st.uid, ev, out); err != nil {
 				return err
 			}
 		case evOther:
@@ -183,14 +188,21 @@ func (a *Adapter) deliverReaction(ctx context.Context, heard *heardAccount, owne
 	return nil
 }
 
-// deliver maps a 1-1 message, drops a repeat, keeps it for ListConversations
-// and Backfill (and, for the owner's own text, for matching a repeated send),
-// then hands it to the engine.
-func (a *Adapter) deliver(ctx context.Context, heard *heardAccount, own *sentLog, ev wireEvent, out chan<- bridge.Event) error {
+// deliver maps a 1-1 or group message (a group's with its poll and mentions), drops a
+// repeat, keeps it for ListConversations and Backfill (and, for the owner's own text,
+// for matching a repeated send), then hands it to the engine.
+func (a *Adapter) deliver(ctx context.Context, heard *heardAccount, own *sentLog, ownerUID string, ev wireEvent, out chan<- bridge.Event) error {
 	m, conv, err := mapMessage(ev, a.now())
 	if err != nil {
 		a.logger.Debug("zalo message dropped", "reason", err.Error())
 		return nil
+	}
+	if conv.Kind == bridge.ConvGroup {
+		withPoll(&m, ev, ownerUID)
+		withMentions(&m, ev, ownerUID)
+		if m.Poll != nil {
+			heard.rememberPoll(m.Poll.Ref, m.ID)
+		}
 	}
 	if !heard.firstSighting(m.ID) {
 		return nil
