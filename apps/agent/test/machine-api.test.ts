@@ -136,4 +136,17 @@ describe("machine API", () => {
     answer = () => ({ status: 403, json: { code: "permission_denied", message: "not_operator: no" } });
     await expect(listAlertsToTriage("secret")).rejects.toMatchObject({ code: "permission_denied", reason: "not_operator" });
   });
+
+  test("posts a report into the operators' group with the machine secret", async () => {
+    const { postOpsReport } = await api();
+    answer = () => ({ status: 200, json: { posted: true } });
+    calls.length = 0;
+    expect(await postOpsReport("secret", { kind: "quota", text: "Hạn mức", key: "0123456789abcdef:7d:1800000000", chosen: false })).toBe(true);
+    expect(calls.map((c) => [c.method, c.auth, c.body])).toEqual([
+      ["PostOpsReport", "Bearer secret", { kind: "OPS_REPORT_KIND_QUOTA", text: "Hạn mức", key: "0123456789abcdef:7d:1800000000", chosen: false }],
+    ]);
+    // Not posted (the same key went out already): the answer omits the field.
+    answer = () => ({ status: 200, json: {} });
+    expect(await postOpsReport("secret", { kind: "daily", text: "x", key: "2026-11-29", chosen: true })).toBe(false);
+  });
 });

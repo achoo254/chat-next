@@ -9,6 +9,7 @@ import { join, resolve, sep } from "node:path";
 import { toBase64Url } from "@achoo254/chat-remote-protocol";
 import { writePrivateFile } from "@tunelo/client";
 import type { ProjectRecord } from "./projects/projects.ts";
+import type { OpsReportsState } from "./usage/ops-reports.ts";
 
 /** A device key of the owner's account that Chat lists for this machine (base64url key, Unix ms). */
 export type TrustedDevice = { key: string; name: string; platform: string; createdAt: number };
@@ -66,6 +67,8 @@ export type AgentConfig = {
   projects?: ProjectRecord[];
   /** The usage rules switched on or off by the user (usage/rules.ts), by rule code; unset rules keep their default. */
   usageRules?: Record<string, boolean>;
+  /** The reports into the chat's operators' group (usage/ops-reports.ts). */
+  opsReports?: OpsReportsState;
   /**
    * macOS: what macOS answered when tunelo asked for a protected folder
    * (safety/mac-folders.ts), by the folder's path. Unset: never asked.

@@ -50,6 +50,7 @@ export type AuditAction =
   | "git_push"
   | "git_rebase"
   | "usage_rules"
+  | "usage_ops_digest"
   | "usage_delete"
   | "advisor_key_set"
   | "advisor_key_remove"

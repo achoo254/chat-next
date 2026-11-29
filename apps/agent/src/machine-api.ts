@@ -3,7 +3,8 @@
 // machines:write) and a proof that it holds its key, then, with the machine
 // secret, heartbeat with the tunnel address (the answer lists the owner's
 // trusted devices), ask for a content-free "needs you" or "usage hint" push,
-// level the waiting alerts of the operators' group (alert-triage.ts), and
+// level the waiting alerts of the operators' group (alert-triage.ts), post
+// usage digests and plan usage warnings there (usage/ops-reports.ts), and
 // remove the machine from the account (`tunelo logout`).
 import { arch, hostname, platform } from "node:os";
 import { type KeyPair, proveKeyPossession, toBase64Url } from "@achoo254/chat-remote-protocol";
@@ -223,4 +224,24 @@ export async function submitAlertTriage(secret: string, body: { id: number; leve
     secret,
   );
   return r.applied === true;
+}
+
+export type OpsReportKind = "daily" | "weekly" | "quota";
+
+const OPS_REPORT_WIRE: Readonly<Record<OpsReportKind, string>> = {
+  daily: "OPS_REPORT_KIND_DAILY",
+  weekly: "OPS_REPORT_KIND_WEEKLY",
+  quota: "OPS_REPORT_KIND_QUOTA",
+};
+
+/**
+ * Posts a report into the operators' group (usage/ops-reports.ts); false
+ * when the server did not post it (the same key went out already, or another
+ * machine of the owner sends the digests). A machine of someone else than an
+ * operator gets permission_denied "not_operator"; a server without the call
+ * answers unimplemented.
+ */
+export async function postOpsReport(secret: string, body: { kind: OpsReportKind; text: string; key: string; chosen: boolean }): Promise<boolean> {
+  const r = await call<{ posted?: unknown }>("PostOpsReport", { kind: OPS_REPORT_WIRE[body.kind], text: body.text, key: body.key, chosen: body.chosen }, secret);
+  return r.posted === true;
 }

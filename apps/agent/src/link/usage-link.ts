@@ -1,5 +1,6 @@
 // The usage requests of a device over the sealed link: the report of a range
-// of days, the rules' switches, deleting the ledger; and the hint frame sent
+// of days, the rules' switches and the digests into the operators' group
+// (usage/ops-reports.ts), deleting the ledger; and the hint frame sent
 // unasked while a session runs. Only numbers, rule codes, session ids,
 // repository keys and days go out (see usage/report.ts).
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -8,6 +9,7 @@ import type { ConfigStore } from "../config.ts";
 import type { AuditLog } from "../safety/audit-log.ts";
 import type { Catalogs } from "../usage/costs.ts";
 import type { Ledger, QuotaWindow } from "../usage/ledger.ts";
+import type { OpsReports } from "../usage/ops-reports.ts";
 import type { UsageHint } from "../usage/notify.ts";
 import { OutcomeReader, outcomeKey } from "../usage/outcomes.ts";
 import { type ReportQuery, type UsageReportData, usageReport } from "../usage/report.ts";
@@ -18,8 +20,13 @@ export type UsageApi = {
   report(q: ReportQuery): Promise<UsageReportData>;
   rules(): RuleSwitches;
   setRules(changes: Partial<RuleSwitches>, device: string): RuleSwitches;
+  /** The digests into the operators' group; undefined where the machine sends none. */
+  opsDigest?(): OpsDigestSettings | undefined;
+  setOpsDigest?(on: boolean, device: string): OpsDigestSettings | undefined;
   deleteLedger(device: string): Promise<void>;
 };
+
+export type OpsDigestSettings = ReturnType<OpsReports["settings"]>;
 
 /**
  * The machine's usage for the link: reports from `ledger`, the switches kept
@@ -38,6 +45,8 @@ export function usageApiOf(o: {
   catalogs?: Catalogs;
   /** Reads what the report's sessions left in git; absent: no outcomes. */
   outcomes?: OutcomeReader;
+  /** The reports into the operators' group; absent: none. */
+  opsReports?: OpsReports;
 }): UsageApi {
   const rules = () => ruleSwitches(o.config.get().usageRules);
   return {
@@ -64,6 +73,14 @@ export function usageApiOf(o: {
       });
       o.audit.write({ device, action: "usage_rules", path: "", detail });
       return rules();
+    },
+    opsDigest: () => o.opsReports?.settings(),
+    setOpsDigest: (on, device) => {
+      const ops = o.opsReports;
+      if (!ops) return undefined;
+      ops.setEnabled(on);
+      o.audit.write({ device, action: "usage_ops_digest", path: "", detail: on ? "on" : "off" });
+      return ops.settings();
     },
     deleteLedger: async (device) => {
       await o.deleteLedger();
@@ -173,8 +190,11 @@ export function usageReportBody(r: UsageReportData) {
   };
 }
 
-export function usageSettingsBody(on: RuleSwitches) {
-  return { rules: RULE_CODES.map((c) => ({ rule: RULE_WIRE[c], enabled: on[c], experimental: USAGE_RULES[c].experimental })) };
+export function usageSettingsBody(on: RuleSwitches, ops?: OpsDigestSettings) {
+  return {
+    rules: RULE_CODES.map((c) => ({ rule: RULE_WIRE[c], enabled: on[c], experimental: USAGE_RULES[c].experimental })),
+    ...(ops ? { opsDigest: { enabled: ops.enabled, chosen: ops.chosen, refused: ops.refused, lastSentAt: big(ops.lastSentAt) } } : {}),
+  };
 }
 
 /** Answers one usage request; errors go back to the caller (they become an Error frame). */
@@ -186,7 +206,7 @@ export async function handleUsage(api: UsageApi, id: string, b: UsageFrame, send
       return send(id, { case: "usageReport", value: usageReportBody(report) });
     }
     case "usageSettingsGet":
-      return send(id, { case: "usageSettings", value: usageSettingsBody(api.rules()) });
+      return send(id, { case: "usageSettings", value: usageSettingsBody(api.rules(), api.opsDigest?.()) });
     case "usageSettingsSet": {
       // Rules this machine does not know (a newer device) are left out.
       const changes: Partial<RuleSwitches> = {};
@@ -194,7 +214,10 @@ export async function handleUsage(api: UsageApi, id: string, b: UsageFrame, send
         const code = ruleCodeOf(r.rule);
         if (code) changes[code] = r.enabled;
       }
-      return send(id, { case: "usageSettings", value: usageSettingsBody(api.setRules(changes, device)) });
+      const rules = api.setRules(changes, device);
+      const v = b.value.opsDigest;
+      const ops = v === undefined ? api.opsDigest?.() : api.setOpsDigest?.(v, device);
+      return send(id, { case: "usageSettings", value: usageSettingsBody(rules, ops) });
     }
     case "usageDelete":
       await api.deleteLedger(device);

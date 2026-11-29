@@ -12,6 +12,7 @@ import { Machine } from "../../src/machine.ts";
 import type { UsageTurn } from "../../src/providers/types.ts";
 import { AuditLog } from "../../src/safety/audit-log.ts";
 import { Ledger } from "../../src/usage/ledger.ts";
+import { OpsReports } from "../../src/usage/ops-reports.ts";
 import { fakeProvider } from "../fake-provider.ts";
 import { makeCore, tempDir } from "../harness.ts";
 import { pairedDevice } from "../support/device-link.ts";
@@ -107,6 +108,29 @@ describe("usage over a device's link", () => {
     // A switched-off rule leaves the report too.
     const r = await device.request("3", { case: "usageReportRequest", value: { from: "2026-11-03", to: "2026-11-03", repoKey: "" } });
     expect(r.body.case === "usageReport" && r.body.value.suggestions).toEqual([]);
+    device.close();
+  });
+
+  it("gets and switches the digests into the operators' group, writing the change to the consent log", async () => {
+    const root = tempDir("usage-link-");
+    const config = new ConfigStore(join(root, "config"));
+    const audit = new AuditLog(join(root, "audit.jsonl"));
+    const ledger = new Ledger(join(root, "config", "usage"));
+    const opsReports = new OpsReports({ config, report: async () => Promise.reject(new Error("unused")), refresh: async () => undefined, quotaPoints: () => [], log: () => undefined });
+    const usage = usageApiOf({ ledger, config, audit, deleteLedger: () => ledger.delete(), opsReports });
+    const { core } = makeCore([fakeProvider()]);
+    const device = await pairedDevice({ core, config, audit, usage });
+    const got = await device.request("1", { case: "usageSettingsGet", value: {} });
+    expect(got.body.case === "usageSettings" && got.body.value.opsDigest).toMatchObject({ enabled: true, chosen: false, refused: false, lastSentAt: 0n });
+    const off = await device.request("2", { case: "usageSettingsSet", value: { rules: [], opsDigest: false } });
+    expect(off.body.case === "usageSettings" && off.body.value.opsDigest).toMatchObject({ enabled: false, chosen: false });
+    const on = await device.request("3", { case: "usageSettingsSet", value: { rules: [], opsDigest: true } });
+    expect(on.body.case === "usageSettings" && on.body.value.opsDigest).toMatchObject({ enabled: true, chosen: true });
+    // Rules alone leave the switch as it is.
+    const rules = await device.request("4", { case: "usageSettingsSet", value: { rules: [{ rule: UsageRule.CONTEXT, enabled: false }] } });
+    expect(rules.body.case === "usageSettings" && rules.body.value.opsDigest).toMatchObject({ enabled: true, chosen: true });
+    expect(new ConfigStore(config.dir).get().opsReports?.enabled).toBe(true);
+    expect(audit.list(10).map((e) => [e.action, e.detail])).toEqual(expect.arrayContaining([["usage_ops_digest", "off"], ["usage_ops_digest", "on"]]));
     device.close();
   });
 

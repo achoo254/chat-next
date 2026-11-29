@@ -57,6 +57,8 @@ import { redact } from "./mcp/redact.ts";
 import { SecretService } from "./sign-in-secrets/secret-service.ts";
 import { RemoteBrowser } from "./remote-browser/remote-browser.ts";
 import { ScreenShare } from "./screen-share/screen-share.ts";
+import type { QuotaVia, QuotaWindow } from "./usage/ledger.ts";
+import { OpsReports, opsAccountKey } from "./usage/ops-reports.ts";
 import { UsageScheduler } from "./usage/scheduler.ts";
 import { type UsageHint, UsageNotifier } from "./usage/notify.ts";
 import { OutcomeReader } from "./usage/outcomes.ts";
@@ -152,6 +154,8 @@ export class Machine {
   readonly usageNotifier: UsageNotifier;
   /** Usage for the devices' link. */
   private readonly usageApi: UsageApi;
+  /** The digests and plan usage warnings into the chat's operators' group. */
+  readonly opsReports: OpsReports;
   /** Claude Code's sessions as observed on this machine (hooks, OpenTelemetry), in its local store. */
   readonly observatory: ObservatoryService;
   /** Observatory's part in the Claude sessions and terminals this machine opens. */
@@ -268,7 +272,7 @@ export class Machine {
           busySessions: (provider) => this.core.openSessionsOf(provider).flatMap((s) => (s.busy ? [s.title] : [])),
           onUsage: (provider, id, usage) => {
             this.core.setAccountUsage(provider, id, usage);
-            if (this.providerById(provider)?.usage) this.usage.recordQuota(id, usage);
+            if (this.providerById(provider)?.usage) this.recordQuota(provider, id, usage);
           },
           log: this.log,
         },
@@ -302,6 +306,14 @@ export class Machine {
       log: this.log,
       catalogs: usageCatalogs,
     });
+    this.opsReports = new OpsReports({
+      config: this.config,
+      // The report the "Hiệu quả" page shows, built once usageApi is.
+      report: (q) => this.usageApi.report(q),
+      refresh: () => this.usage.run(),
+      quotaPoints: () => this.usage.ledger.snapshot().quota,
+      log: this.log,
+    });
     this.usageApi = usageApiOf({
       ledger: this.usage.ledger,
       config: this.config,
@@ -311,6 +323,7 @@ export class Machine {
       hiddenSessions: () => this.core.advisorSessionIds(),
       catalogs: usageCatalogs,
       outcomes: new OutcomeReader(),
+      opsReports: this.opsReports,
     });
     const c = this.config.get();
     this.trust = new DeviceTrust({ config: this.config });
@@ -353,7 +366,7 @@ export class Machine {
       onSessionAccount: () => this.announceAccounts(),
       onAccountUsage: (provider, id, usage) => {
         this.accountsOf(provider)?.recordUsage(id, usage);
-        if (this.providerById(provider)?.usage) this.usage.recordQuota(id, usage, "user");
+        if (this.providerById(provider)?.usage) this.recordQuota(provider, id, usage, "user");
       },
       onSessionId: (provider, sessionId) => this.usage.launched.add(provider, sessionId),
       ...(opts.mcp ? { sessionMcp: sessionMcpFor(opts.mcp, this.config, this.secrets, this.browser) } : {}),
@@ -474,6 +487,20 @@ export class Machine {
     return this.providerById(provider)?.accounts;
   }
 
+  /** Keeps a plan usage reading in the ledger and checks it for the operators' group's warnings. */
+  private recordQuota(provider: string, id: string, usage: { fiveHour?: QuotaWindow; sevenDay?: QuotaWindow }, via?: QuotaVia): void {
+    this.usage.recordQuota(id, usage, via);
+    const p = this.providerById(provider);
+    const account = this.accountsOf(provider)?.account(id);
+    const plan = account?.plan ? ` (${account.plan})` : "";
+    this.opsReports.quotaRead({
+      profile: id,
+      accountKey: opsAccountKey(provider, account, `${this.config.get().machineId ?? ""}:${id}`),
+      accountName: `${p?.name ?? provider}${plan}`,
+      usage,
+    });
+  }
+
   /** Reads the plan usage of every signed-in account of the AIs whose transcripts feed the usage ledger, one after another. */
   private async refreshAccountUsage(): Promise<void> {
     for (const p of this.providers) {
@@ -569,6 +596,7 @@ export class Machine {
     });
     for (const s of this.core.sessionIds()) this.usage.launched.add(s.provider, s.sessionId);
     this.usage.start();
+    this.opsReports.start();
     // Never rejects: a part of Observatory that cannot start stays off and its status says why.
     await this.observatory.start();
     this.log(`tunelo ${AGENT_VERSION} listening on ws://127.0.0.1:${actual}`);
@@ -592,6 +620,7 @@ export class Machine {
     await new Promise<void>((r) => (this.wss ? this.wss.close(() => r()) : r()));
     this.server?.closeAllConnections?.();
     await new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
+    this.opsReports.stop();
     await this.usage.stop();
     for (const p of this.providers) await p.accounts?.stop?.();
     clearTimeout(this.announcingProjects);

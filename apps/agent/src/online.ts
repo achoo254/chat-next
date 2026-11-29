@@ -3,8 +3,9 @@
 // heartbeat every minute (and whenever the tunnel address changes, or a
 // device the machine does not know yet shakes hands), the account's trusted
 // devices from each heartbeat, removal from the web, "needs you" pushes,
-// usage hint pushes, and the levels of the operators' alerts while the
-// machine keeps an Advisor key (core/alert-triage.ts).
+// usage hint pushes, the levels of the operators' alerts while the
+// machine keeps an Advisor key (core/alert-triage.ts), and the usage digests
+// and plan usage warnings into the operators' group (usage/ops-reports.ts).
 //
 // Chat, Localman and the tunnel fail apart: a heartbeat, registration or
 // Localman link that fails only changes that app's state, and the tunnel
@@ -25,6 +26,7 @@ import {
   notifyAdvisorAnswer,
   notifyNeedsInput,
   notifyUsageHint,
+  postOpsReport,
   registerMachine,
   submitAlertTriage,
 } from "./machine-api.ts";
@@ -148,10 +150,14 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     log,
   });
 
+  // The usage digests and plan usage warnings go into the operators' group with the machine secret.
+  m.opsReports.setPoster((body) => postOpsReport(secret(), body));
+
   const stop = (why: string) => {
     if (stopped) return;
     stopped = true;
     stopTriage();
+    m.opsReports.setPoster(undefined);
     m.trust.setRefresh(undefined);
     closeTunnel();
     m.localForward.tunnelDisconnected();

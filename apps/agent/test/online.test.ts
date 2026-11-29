@@ -98,6 +98,7 @@ function fakeMachine(config: ConfigStore): FakeMachine {
     setNotify: () => undefined,
     setNotifyUsage: () => undefined,
     setNotifyAdvisor: () => undefined,
+    opsReports: { setPoster: () => undefined },
 
     connectedDeviceKeys: () => [new Uint8Array(32).fill(9)],
     applyTrustedDevices(list: TrustedDevice[]) {
