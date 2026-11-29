@@ -171,6 +171,8 @@ export class Machine {
   readonly inboxTriage: InboxTriage;
   /** The newest heartbeat named this machine to sort the inbox. */
   private inboxNamed = false;
+  /** When the owner turned sorting on (Unix ms, the newest heartbeat); 0 when the server does not say. */
+  private inboxSince = 0;
   /** Sends a level to the chat server with the machine secret (online.ts); unset while the machine is offline. */
   private inboxPoster: InboxTriageDeps["submit"] | undefined;
   /** The composer's quick writes, through the MCP host (quick-write/quick-write.ts); absent without one (tests). */
@@ -410,6 +412,7 @@ export class Machine {
     // The account's TypeSafe key stays here: the chat server only names the machine and keeps the levels.
     this.inboxTriage = new InboxTriage({
       enabled: () => this.inboxNamed && this.inboxPoster !== undefined && this.advisorKeys.status().keySet,
+      since: () => this.inboxSince,
       key: () => this.advisorKeys.key(),
       isSensitive: this.isSensitive,
       submit: (body) => (this.inboxPoster ? this.inboxPoster(body) : Promise.reject(new Error("the machine is offline"))),
@@ -643,13 +646,15 @@ export class Machine {
 
   /**
    * What the newest heartbeat said of the inbox (online.ts): whether this
-   * machine sorts it, and how levels reach the server (undefined offline).
-   * Also run after each heartbeat, so an Advisor key set or removed meanwhile
-   * starts or stops the reads.
+   * machine sorts it, how levels reach the server (undefined offline), and
+   * since when the owner keeps it on (Unix ms; 0 unknown). Also run after
+   * each heartbeat, so an Advisor key set or removed meanwhile starts or
+   * stops the reads.
    */
-  setInboxTriage(named: boolean, poster: InboxTriageDeps["submit"] | undefined): void {
+  setInboxTriage(named: boolean, poster: InboxTriageDeps["submit"] | undefined, since = 0): void {
     this.inboxNamed = named;
     this.inboxPoster = poster;
+    this.inboxSince = since;
     this.chatInbox.refresh();
   }
 

@@ -188,7 +188,7 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
       registration.tunnelListed(!r.tunnelRefused);
       m.applyTrustedDevices(r.trustedDevices);
       // Only the machine the server names sorts the owner's inbox; the levels go with the machine secret.
-      m.setInboxTriage(r.inboxTriage, (body) => setChatInboxLevel(secret(), body));
+      m.setInboxTriage(r.inboxTriage, (body) => setChatInboxLevel(secret(), body), r.inboxTriageSince);
     } catch (err) {
       if (err instanceof MachineApiError && err.reason === "agent_update_required") {
         stop("this tunelo is too old for the server: run the install command on the chat's Machines page again");

@@ -95,6 +95,7 @@ describe("machine API", () => {
       tunnelRefused: false,
       trustedDevices: [{ key: toBase64Url(good), name: "phone", platform: "ios", createdAt: 1_731_400_000_000 }],
       inboxTriage: false,
+      inboxTriageSince: 0,
     });
     expect(calls[0]?.auth).toBe("Bearer secret");
     expect((calls[0]?.body.connectedDeviceKeys as string[]).length).toBe(50);
@@ -153,9 +154,10 @@ describe("machine API", () => {
 
   test("reads whether the machine sorts the inbox, and sends a chat's level with the machine secret", async () => {
     const { heartbeat, setChatInboxLevel } = await api();
-    answer = (method) => (method === "Heartbeat" ? { status: 200, json: { minAgentVersion: "3.3.0", inboxTriage: true } } : { status: 200, json: { applied: true } });
+    // protojson writes the int64 switch time (Unix seconds) as a string.
+    answer = (method) => (method === "Heartbeat" ? { status: 200, json: { minAgentVersion: "3.3.0", inboxTriage: true, inboxTriageSince: "1795000000" } } : { status: 200, json: { applied: true } });
     calls.length = 0;
-    expect((await heartbeat("secret", { tunnelUrl: "", agentVersion: "3.39.0", connectedDeviceKeys: [] })).inboxTriage).toBe(true);
+    expect(await heartbeat("secret", { tunnelUrl: "", agentVersion: "3.39.0", connectedDeviceKeys: [] })).toMatchObject({ inboxTriage: true, inboxTriageSince: 1_795_000_000_000 });
     expect(await setChatInboxLevel("secret", { chatId: 5, level: "later", probability: 1.4 })).toBe(true);
     expect(calls.at(-1)).toEqual({ method: "SetChatInboxLevel", auth: "Bearer secret", body: { chatId: 5, level: "INBOX_LEVEL_LATER", probability: 1 } });
     answer = () => ({ status: 403, json: { code: "permission_denied", message: "chat_hidden_from_ai: never level it" } });

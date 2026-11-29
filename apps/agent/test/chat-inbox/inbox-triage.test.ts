@@ -20,7 +20,9 @@ const KEY = "ts_live_0123456789abcdefABCDEF0123456789abcdef";
 const SECRET = "ghp_0123456789abcdefghijABCDEFGHIJ012345"; // secret-approved: fake fixture
 const GATHER = 30_000;
 
-type Msg = { seq: number; from_id: number; text: string; action?: Record<string, unknown>; media?: { kind: string; file_name?: string } };
+/** `date` in Unix seconds, as Chat writes it (an old fixed date when unset). */
+type Msg = { seq: number; from_id: number; text: string; date?: number; action?: Record<string, unknown>; media?: { kind: string; file_name?: string } };
+const OLD_DATE = 1764000000;
 type ChatSpec = { app: string; type: string; muteUntil?: number; hidden?: boolean; level?: string; read?: number; mentions?: number };
 
 /** Chat's MCP as the inbox calls it: protojson answers with proto names. */
@@ -48,7 +50,7 @@ function fakeChat() {
 				chats: list.map(([id, c]) => ({ id: String(id), type: c.spec.type, title: `Nhóm của Lan ${id}`, ...(c.spec.app ? { external_app: c.spec.app } : {}) })),
 				messages: list.flatMap(([id, c]) => {
 					const top = c.messages.at(-1);
-					return top ? [{ chat_id: String(id), seq: String(top.seq), from_id: String(top.from_id) }] : [];
+					return top ? [{ chat_id: String(id), seq: String(top.seq), from_id: String(top.from_id), date: String(top.date ?? OLD_DATE) }] : [];
 				}),
 			});
 		}
@@ -57,7 +59,7 @@ function fakeChat() {
 		const all = chats.get(id)?.messages ?? [];
 		const limit = Number(args.limit ?? 50);
 		return answer({
-			messages: all.slice(-limit).reverse().map((m) => ({ ...m, seq: String(m.seq), from_id: String(m.from_id), date: "1764000000" })),
+			messages: all.slice(-limit).reverse().map((m) => ({ ...m, seq: String(m.seq), from_id: String(m.from_id), date: String(m.date ?? OLD_DATE) })),
 			users: [
 				{ id: String(SELF), name: "Đạt Trần", username: "dat" },
 				{ id: String(LAN), name: "Lan Anh", username: "lananh" },
@@ -99,9 +101,11 @@ function setup(over: Partial<InboxTriageDeps> = {}, jev = answering("o1", 0.9)) 
 	let clock = 1_800_000_000_000;
 	const sent: { chatId: number; level: string; probability: number }[] = [];
 	const logs: string[] = [];
-	const state = { enabled: true };
+	/** `since`: when the owner turned sorting on (Unix ms), as the heartbeat says; 0 as an older server. */
+	const state = { enabled: true, since: 0 };
 	const triage = new InboxTriage({
 		enabled: () => state.enabled,
+		since: () => state.since,
 		key: async () => KEY,
 		isSensitive: () => false,
 		submit: async (body) => {
@@ -133,7 +137,9 @@ function setup(over: Partial<InboxTriageDeps> = {}, jev = answering("o1", 0.9)) 
 		await inbox.tick();
 		await triage.idle();
 	};
-	return { chat, triage, inbox, sent, logs, jev, state, advance, tick };
+	/** The clock now, in Unix seconds (a message's date). */
+	const seconds = () => Math.floor(clock / 1000);
+	return { chat, triage, inbox, sent, logs, jev, state, advance, seconds, tick };
 }
 
 describe("withRoles", () => {
@@ -336,5 +342,71 @@ describe("inbox triage", () => {
 		release();
 		await triage.idle();
 		expect(sent).toEqual([{ chatId: 5, level: "later", probability: 0.8 }]);
+	});
+
+	test("weighs a message that came after the owner turned sorting on, though the machine heard of the switch only later", async () => {
+		const { chat, inbox, state, sent, jev, logs, advance, seconds, tick } = setup();
+		state.enabled = false;
+		inbox.refresh();
+		chat.add(45, { app: "telegram", type: "CHAT_TYPE_GROUP", read: 1 });
+		chat.post(45, LAN, "tin đã đọc hôm qua");
+		// Came while sorting was off, never read: it never goes out.
+		chat.post(45, MINH, "tin lúc còn tắt", { date: seconds() - 600 });
+		// The owner turns sorting on; a message comes 44 s later, and the machine's next heartbeat 2 s after it.
+		state.since = seconds() * 1000 + 300;
+		advance(44_000);
+		chat.post(45, LAN, "anh xem giúp em bản build mới", { date: seconds() });
+		advance(2_000);
+		state.enabled = true;
+		inbox.refresh();
+		await tick();
+		expect(jev.bodies).toEqual([]); // still gathering
+		advance(GATHER);
+		await tick();
+		expect(sent).toEqual([{ chatId: 45, level: "now", probability: 0.9 }]);
+		expect(jev.bodies[0]).toContain("bản build mới");
+		expect(jev.bodies[0]).not.toContain("tin lúc còn tắt");
+		expect(logs.filter((l) => l.startsWith("inbox:"))).toEqual([]);
+	});
+
+	test("a chat first seen with only messages from before sorting was on, or levelled already, is left as it is and the log says so", async () => {
+		const { chat, state, jev, logs, advance, seconds, tick } = setup();
+		state.since = seconds() * 1000;
+		chat.add(5, { app: "zalo", type: "CHAT_TYPE_PRIVATE" });
+		chat.post(5, LAN, "tin trước khi bật", { date: seconds() - 60 });
+		chat.add(6, { app: "telegram", type: "CHAT_TYPE_PRIVATE", level: "INBOX_LEVEL_LATER" });
+		chat.post(6, LAN, "đã xếp rồi", { date: seconds() });
+		await tick();
+		advance(GATHER);
+		await tick();
+		expect(jev.bodies).toEqual([]);
+		expect(logs).toContain("inbox: sorting starts; 2 chats with unread messages from before are left as they are");
+	});
+
+	test("says why a chat it read was not weighed: nothing new of others above the read position", async () => {
+		const { chat, jev, logs, advance, tick } = setup();
+		chat.add(5, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
+		chat.post(5, LAN, "chào");
+		await tick();
+		const five = chat.chats.get(5);
+		if (five) five.spec.read = 1;
+		chat.post(5, LAN, "", { action: { title: "Nhóm mới" } });
+		await tick();
+		advance(GATHER);
+		await tick();
+		expect(jev.bodies).toEqual([]);
+		expect(logs).toContain("inbox: chat 5 not weighed: no new message of others above the read position");
+	});
+
+	test("says when the server kept no level because the owner read the chat meanwhile", async () => {
+		const { chat, logs, advance, tick } = setup({ submit: async () => false });
+		chat.add(5, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
+		chat.post(5, LAN, "chào");
+		await tick();
+		chat.post(5, LAN, "anh ơi");
+		await tick();
+		advance(GATHER);
+		await tick();
+		expect(logs).toContain("inbox: the server kept no level for chat 5 (read meanwhile)");
 	});
 });

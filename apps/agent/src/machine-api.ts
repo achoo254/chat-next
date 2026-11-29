@@ -106,6 +106,8 @@ export type HeartbeatReply = {
   trustedDevices: TrustedDevice[];
   /** This machine sorts the owner's inbox: the owner keeps "Xếp hộp thư bằng AI" on and picked this machine for it (an older server never says so). */
   inboxTriage: boolean;
+  /** When the owner turned "Xếp hộp thư bằng AI" on, Unix ms (whole seconds); 0 while it is off, or when the server does not say. */
+  inboxTriageSince: number;
 };
 
 function trustedDevicesOf(value: unknown): TrustedDevice[] {
@@ -148,6 +150,7 @@ export async function heartbeat(
     tunnelRefused: r.tunnelRefused === true,
     trustedDevices: trustedDevicesOf(r.trustedDevices),
     inboxTriage: r.inboxTriage === true,
+    inboxTriageSince: Math.max(0, Math.trunc(int64(r.inboxTriageSince))) * 1000,
   };
 }
 

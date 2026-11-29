@@ -133,6 +133,15 @@ export interface TriageDialog {
 	type: TriageChatType;
 	/** Who wrote the newest message (0 when list_chats did not include it). */
 	topFromId: number;
+	/** When the newest message was written, Unix ms (0 when list_chats did not include it). */
+	topDate: number;
+}
+
+/** A message's date as Unix ms: Chat writes Unix seconds; 0 when unknown. */
+function msOf(value: unknown): number {
+	const date = toInt(value) ?? 0;
+	if (date <= 0) return 0;
+	return date < 1e11 ? date * 1000 : date;
 }
 
 /** The chats of one list_chats page for the inbox triage; `nowSeconds` tells a mute that ended. */
@@ -144,12 +153,12 @@ export function triageDialogsOf(value: unknown, nowSeconds: number): TriageDialo
 		const id = toInt(c.id);
 		if (id !== undefined) chats.set(id, c);
 	}
-	const tops = new Map<string, number>();
+	const tops = new Map<string, { fromId: number; date: number }>();
 	for (const m of Array.isArray(value.messages) ? value.messages : []) {
 		if (!isRecord(m)) continue;
 		const chat = toInt(m.chat_id);
 		const seq = toInt(m.seq);
-		if (chat !== undefined && seq !== undefined) tops.set(`${chat}:${seq}`, toInt(m.from_id) ?? 0);
+		if (chat !== undefined && seq !== undefined) tops.set(`${chat}:${seq}`, { fromId: toInt(m.from_id) ?? 0, date: msOf(m.date) });
 	}
 	const out: TriageDialog[] = [];
 	for (const d of Array.isArray(value.dialogs) ? value.dialogs : []) {
@@ -158,6 +167,7 @@ export function triageDialogsOf(value: unknown, nowSeconds: number): TriageDialo
 		if (id === undefined || id <= 0) continue;
 		const chat = chats.get(id) ?? {};
 		const topSeq = toInt(d.top_seq) ?? 0;
+		const top = tops.get(`${id}:${topSeq}`);
 		out.push({
 			chatId: String(id),
 			topSeq,
@@ -169,7 +179,8 @@ export function triageDialogsOf(value: unknown, nowSeconds: number): TriageDialo
 			level: INBOX_LEVELS[typeof d.inbox_level === "string" ? d.inbox_level : ""] ?? "none",
 			app: typeof chat.external_app === "string" ? chat.external_app : "",
 			type: CHAT_TYPES[typeof chat.type === "string" ? chat.type : ""] ?? "other",
-			topFromId: tops.get(`${id}:${topSeq}`) ?? 0,
+			topFromId: top?.fromId ?? 0,
+			topDate: top?.date ?? 0,
 		});
 	}
 	return out;
@@ -229,13 +240,11 @@ export function historyOf(value: unknown): { messages: InboxMessage[]; hasNewer:
 		const seq = toInt(m.seq);
 		if (seq === undefined) continue;
 		const fromId = toInt(m.from_id) ?? 0;
-		const date = toInt(m.date) ?? 0;
 		messages.push({
 			seq,
 			fromId,
 			from: names.get(fromId) ?? "",
-			// Chat writes Unix seconds.
-			date: date > 0 && date < 1e11 ? date * 1000 : date,
+			date: msOf(m.date),
 			text: typeof m.text === "string" ? m.text : "",
 			media: mediaOf(m.media),
 			skip: m.recalled === true || isRecord(m.action),

@@ -14,8 +14,12 @@
  * questions a minute; Jev is asked one chat at a time off the tick, so the
  * chat inbox's own reads never wait for it. A chat hidden from AI, a muted chat, a chat of any
  * other app, one the user read or answered meanwhile and one already at
- * "now" are never weighed. What the machine knew before it started is not
- * weighed either: only messages that come while it runs.
+ * "now" are never weighed. Only messages written since the owner turned it
+ * on go out (the heartbeat says when, so a message that came before the
+ * machine heard of the switch is still weighed); a chat first seen at an
+ * inbox level already was weighed before and waits for its next message.
+ * With a server that does not say when, only messages that come while it
+ * runs are weighed.
  *
  * What goes out: the app, the kind of chat, whether the messages mention or
  * reply to the user, and the newest TRIAGE_MESSAGES messages of other people,
@@ -100,6 +104,8 @@ export interface InboxListener {
 export interface InboxTriageDeps {
 	/** The chat server names this machine to sort the inbox (the newest heartbeat), and an Advisor key is kept (cheap: no key is opened). */
 	enabled: () => boolean;
+	/** When the owner turned sorting on, Unix ms (the newest heartbeat); 0 when the server does not say. */
+	since?: () => number;
 	/** The key, opened only when a chat is weighed. */
 	key: () => Promise<string | undefined>;
 	isSensitive: (path: string) => boolean;
@@ -248,7 +254,11 @@ export class InboxTriage implements InboxListener {
 			return budget;
 		}
 		const at = this.now();
-		for (const dialog of triageDialogsOf(listing, Math.floor(at / 1000))) this.note(dialog, self, at);
+		const starting = this.seen.size === 0;
+		let before = 0;
+		for (const dialog of triageDialogsOf(listing, Math.floor(at / 1000))) if (this.note(dialog, self, at)) before++;
+		// Why the first round weighs fewer chats than are unread.
+		if (starting && before > 0) this.say(`inbox: sorting starts; ${before} chats with unread messages from before are left as they are`);
 		for (const [chatId, item] of [...this.pending]) {
 			if (budget <= 0) break;
 			if (at - item.since < this.gatherMs) continue;
@@ -273,8 +283,18 @@ export class InboxTriage implements InboxListener {
 		return budget;
 	}
 
-	/** One chat of the list: starts it, or keeps it for weighing when others wrote since. */
-	private note(dialog: TriageDialog, self: TriageSelf, at: number): void {
+	/** Messages written before this (Unix ms, whole seconds as Chat dates them) never go out; 0 when unknown. */
+	private sinceMs(): number {
+		const since = this.deps.since?.() ?? 0;
+		return since > 0 ? Math.floor(since / 1000) * 1000 : 0;
+	}
+
+	/**
+	 * One chat of the list: starts it, or keeps it for weighing when others
+	 * wrote since; true for a chat first seen unread whose messages are left
+	 * as they are (written before sorting was on, or levelled already).
+	 */
+	private note(dialog: TriageDialog, self: TriageSelf, at: number): boolean {
 		const { chatId } = dialog;
 		const last = this.seen.get(chatId);
 		this.seen.set(chatId, dialog.topSeq);
@@ -283,17 +303,21 @@ export class InboxTriage implements InboxListener {
 		if (skip) {
 			// Read, answered, hidden, muted or "now" already: nothing waits to be weighed.
 			this.pending.delete(chatId);
-			return;
-		}
-		// First seen: what was there before is not weighed.
-		if (last === undefined || dialog.topSeq <= last) {
-			const item = this.pending.get(chatId);
-			if (item) item.dialog = dialog;
-			return;
+			return false;
 		}
 		const item = this.pending.get(chatId);
-		if (item) item.dialog = dialog;
-		else this.pending.set(chatId, { since: at, dialog });
+		if (item) {
+			item.dialog = dialog;
+			return false;
+		}
+		if (last === undefined) {
+			// First seen (just started, or the chat just came onto the list's page): weighed
+			// when its newest message came after the owner turned sorting on, unless it has a level already.
+			const since = this.sinceMs();
+			if (since === 0 || dialog.level !== "none" || dialog.topDate < since) return true;
+		} else if (dialog.topSeq <= last) return false;
+		this.pending.set(chatId, { since: at, dialog });
+		return false;
 	}
 
 	/** What Jev is asked of one chat from its newest page; undefined when nothing of it may go out. */
@@ -304,8 +328,13 @@ export class InboxTriage implements InboxListener {
 			return undefined;
 		}
 		const { messages } = historyOf(page.value);
-		const others = messages.filter((m) => !m.skip && m.fromId !== self.id && m.seq > dialog.readSeq).slice(-TRIAGE_MESSAGES);
-		if (others.length === 0) return undefined;
+		// A message written while sorting was off never goes out, even unread.
+		const since = this.sinceMs();
+		const others = messages.filter((m) => !m.skip && m.fromId !== self.id && m.seq > dialog.readSeq && m.date >= since).slice(-TRIAGE_MESSAGES);
+		if (others.length === 0) {
+			this.say(`inbox: chat ${dialog.chatId} not weighed: no new message of others above the read position`);
+			return undefined;
+		}
 		const body = triageBody(dialog, others, usersOf(page.value), self, this.deps.isSensitive);
 		if (!body) {
 			this.say(`inbox: chat ${dialog.chatId} not weighed: its messages look like they hold a secret`);
@@ -356,7 +385,7 @@ export class InboxTriage implements InboxListener {
 		}
 		if (!pick) return false;
 		try {
-			await this.deps.submit({ chatId: Number(dialog.chatId), ...pick });
+			if (!(await this.deps.submit({ chatId: Number(dialog.chatId), ...pick }))) this.say(`inbox: the server kept no level for chat ${dialog.chatId} (read meanwhile)`);
 		} catch (err) {
 			const why = refusal(err);
 			if (why === "unsupported") {
