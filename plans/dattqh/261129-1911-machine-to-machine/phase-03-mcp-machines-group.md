@@ -10,7 +10,8 @@ Tier L · Phụ thuộc: pha 2
 - `machine_threads`: phiên AI trên B (thư mục, trạng thái, lần hoạt động cuối).
 - `machine_thread_read`: N mục cuối của một phiên trên B (chữ, thẻ tool tóm tắt), qua `ThreadFetchFull`/`ThreadEarlier`.
 
-Ghi (thẻ duyệt trên thiết bị, kể cả `bypassPermissions` ở A; lần cấp gắn vé + tool + hash tham số như `write-approvals.ts`):
+Ghi (đúng luật tool ghi hiện có ở `write-approvals.ts`: thẻ duyệt trên thiết bị, lần cấp gắn vé + tool + hash tham số;
+`bypassPermissions` ở A chạy không cần thẻ):
 
 - `machine_thread_start`: mở phiên AI trên B trong một thư mục đã tin của B, gửi tin đầu.
 - `machine_thread_send`: gửi tin vào phiên có sẵn; `machine_thread_interrupt`: dừng lượt đang chạy.
@@ -18,7 +19,7 @@ Ghi (thẻ duyệt trên thiết bị, kể cả `bypassPermissions` ở A; lầ
 
 ## Khung `Exec*` mới trên B (`proto/remote/v1/remote.proto`)
 
-- `ExecRequest {command, cwd?, timeout_ms}` → `ExecResult {exit_code, stdout, stderr, truncated, duration_ms}`.
+- `ExecRequest {command, cwd?, timeout_ms}` (mặc định 120 000, tối đa 600 000; đầu ra mỗi luồng tối đa 256 KiB, cắt phần giữa) → `ExecResult {exit_code, stdout, stderr, truncated, duration_ms}`.
 - Chạy bằng shell mặc định của user B (zsh/bash/PowerShell), không PTY, stdin đóng, env của dịch vụ tunelo. Hết giờ thì kill cả
   nhóm tiến trình. Một máy chạy tối đa 2 lệnh cùng lúc.
 - Chỉ khi `tunelo config remote-exec on` (terminal thật + `yes`, lưu như `mcp-local-writes.json`, ghi nhật ký đồng ý). Tắt thì
@@ -27,6 +28,6 @@ Ghi (thẻ duyệt trên thiết bị, kể cả `bypassPermissions` ở A; lầ
 
 ## Kiểm
 
-- Test agent: tool ghi không có lần cấp bị từ chối (có vé, không vé, `bypassPermissions`); `remote-exec` tắt bị từ chối; timeout
+- Test agent: tool ghi không có lần cấp bị từ chối (có vé, không vé); ở `bypassPermissions` chạy không cần lần cấp; `remote-exec` tắt bị từ chối; timeout
   giết đúng nhóm tiến trình; đầu ra lớn bị cắt đúng; redaction (`mcp/redact.ts`) chạy trên đầu ra.
 - Prompt injection: tin từ B đọc về A không tự kích hoạt tool ghi (đã có thẻ duyệt chặn) — test hồi quy.
