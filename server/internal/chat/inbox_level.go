@@ -16,7 +16,8 @@ import (
 // TypeSafe key, which never reaches the server, and sends the level here
 // (MachineAgentService.SetChatInboxLevel). The server keeps only the level
 // (chat_members.inbox_level), never text. Reading the chat to its newest
-// message or writing in it puts the level back to none. A chat hidden from
+// message (in a forum: every topic to its newest message of someone else) or
+// writing in it puts the level back to none. A chat hidden from
 // AI, a muted chat and a chat of any other app are never levelled.
 
 // Levels of chat_members.inbox_level.
@@ -88,7 +89,7 @@ func (s *Service) SetInboxLevel(ctx context.Context, me, chatID int64, level str
 	var out InboxLevelResult
 	_, err := s.inTx(ctx, func(t *txn) error {
 		out = InboxLevelResult{}
-		c, _, err := s.activeChatFor(ctx, t.tx, chatID, me, false)
+		c, m, err := s.activeChatFor(ctx, t.tx, chatID, me, false)
 		if err != nil {
 			return err
 		}
@@ -113,16 +114,14 @@ func (s *Service) SetInboxLevel(ctx context.Context, me, chatID int64, level str
 		case activeMute(muteUntil, time.Now()) != 0:
 			return ErrInboxMuted
 		}
-		// A statement of its own, after the lock: it sees a read committed
+		// Statements of their own, after the lock: they see a read committed
 		// while this one waited for the row.
-		var read, last int64
-		if err := t.tx.QueryRow(ctx, `
-			SELECT coalesce((SELECT read_inbox_max_seq FROM chat_read_states WHERE chat_id = $1 AND user_id = $2 AND topic_id = 0), 0),
-				(SELECT last_seq FROM chats WHERE id = $1)`, c.ID, me).Scan(&read, &last); err != nil {
-			return fmt.Errorf("chat: load inbox read position: %w", err)
+		waits, err := t.inboxUnread(ctx, c, m)
+		if err != nil {
+			return err
 		}
 		out.Level = old
-		if read >= last && !unreadMark {
+		if !waits && !unreadMark {
 			// Read while Jev weighed it: nothing waits for the user.
 			return nil
 		}
@@ -193,13 +192,9 @@ func levelled(c *chatRow) bool {
 // so a level being set meanwhile is cleared after it commits, or sees what
 // this transaction wrote.
 func (t *txn) clearInboxLevel(ctx context.Context, chatID, me int64) error {
-	var level string
-	err := t.tx.QueryRow(ctx, `SELECT inbox_level FROM chat_members WHERE chat_id = $1 AND user_id = $2 FOR UPDATE`, chatID, me).Scan(&level)
-	if isNoRows(err) || (err == nil && level == InboxNone) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("chat: lock inbox level: %w", err)
+	level, err := t.lockInboxLevel(ctx, chatID, me)
+	if err != nil || level == InboxNone {
+		return err
 	}
 	if _, err := t.tx.Exec(ctx, `UPDATE chat_members SET inbox_level = 'none', inbox_level_at = now() WHERE chat_id = $1 AND user_id = $2`,
 		chatID, me); err != nil {
@@ -207,6 +202,63 @@ func (t *txn) clearInboxLevel(ctx context.Context, chatID, me int64) error {
 	}
 	t.tellInboxLevel(chatID, me, InboxNone)
 	return nil
+}
+
+// lockInboxLevel locks my member row of a chat, as SetInboxLevel and
+// clearInboxLevel do, and returns my level of it (none when I am not in it).
+func (t *txn) lockInboxLevel(ctx context.Context, chatID, me int64) (string, error) {
+	var level string
+	err := t.tx.QueryRow(ctx, `SELECT inbox_level FROM chat_members WHERE chat_id = $1 AND user_id = $2 FOR UPDATE`, chatID, me).Scan(&level)
+	if isNoRows(err) {
+		return InboxNone, nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("chat: lock inbox level: %w", err)
+	}
+	return level, nil
+}
+
+// inboxUnread reports whether the chat still holds something I have not
+// read. A forum is read per topic: something is unread when a topic has a
+// message of someone else above my read position of that topic (the
+// chat-wide position counts for nothing there, as in the unread count);
+// any other chat is unread while my position is below its newest message.
+func (t *txn) inboxUnread(ctx context.Context, c *chatRow, m *memberRow) (bool, error) {
+	if c.Forum {
+		rs, err := t.s.readState(ctx, t.tx, c, m)
+		if err != nil {
+			return false, fmt.Errorf("chat: inbox read state: %w", err)
+		}
+		return rs.unread > 0, nil
+	}
+	var read, last int64
+	if err := t.tx.QueryRow(ctx, `
+		SELECT coalesce((SELECT read_inbox_max_seq FROM chat_read_states WHERE chat_id = $1 AND user_id = $2 AND topic_id = 0), 0),
+			(SELECT last_seq FROM chats WHERE id = $1)`, c.ID, m.UserID).Scan(&read, &last); err != nil {
+		return false, fmt.Errorf("chat: load inbox read position: %w", err)
+	}
+	return read < last, nil
+}
+
+// clearForumInboxLevelIfRead puts my level of a forum back to none once
+// every topic is read and the chat is not marked as unread; level is what
+// lockInboxLevel returned before my positions moved.
+func (t *txn) clearForumInboxLevelIfRead(ctx context.Context, c *chatRow, m *memberRow, level string) error {
+	if level == InboxNone {
+		return nil
+	}
+	unread, err := t.inboxUnread(ctx, c, m)
+	if err != nil || unread {
+		return err
+	}
+	var marked bool
+	if err := t.tx.QueryRow(ctx, `SELECT unread_mark FROM chat_members WHERE chat_id = $1 AND user_id = $2`, c.ID, m.UserID).Scan(&marked); err != nil {
+		return fmt.Errorf("chat: load unread mark: %w", err)
+	}
+	if marked {
+		return nil
+	}
+	return t.clearInboxLevel(ctx, c.ID, m.UserID)
 }
 
 // clearInboxLevels puts every level of my chats back to none (I turned "Xếp

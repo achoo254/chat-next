@@ -120,6 +120,15 @@ func (it *ImportTx) MarkOwnerTopicRead(ctx context.Context, topicID, upToSeq int
 	if upToSeq <= 0 || !it.c.Forum {
 		return false, nil
 	}
+	// The owner's member row first, as every read of a levelled chat locks
+	// it (the level may go below).
+	level := InboxNone
+	if levelled(it.c) {
+		var err error
+		if level, err = it.t.lockInboxLevel(ctx, it.c.ID, it.owner); err != nil {
+			return false, err
+		}
+	}
 	tag, err := it.t.tx.Exec(ctx, `
 		INSERT INTO chat_read_states (chat_id, user_id, topic_id, read_inbox_max_seq) VALUES ($1, $2, $3, $4)
 		ON CONFLICT (chat_id, user_id, topic_id) DO UPDATE
@@ -134,6 +143,10 @@ func (it *ImportTx) MarkOwnerTopicRead(ctx context.Context, topicID, upToSeq int
 	_, m, err := it.t.s.chatFor(ctx, it.t.tx, it.c.ID, it.owner, false)
 	if err != nil {
 		return false, fmt.Errorf("chat: import owner member: %w", err)
+	}
+	// Every topic read in the other app: the chat no longer waits for an answer.
+	if err := it.t.clearForumInboxLevelIfRead(ctx, it.c, m, level); err != nil {
+		return false, err
 	}
 	inbox := &appv1.UpdateRead{ChatId: it.c.ID, MaxSeq: upToSeq, TopicId: topicID}
 	ev := it.t.event(kindRead, it.c.ID, it.owner)
@@ -173,8 +186,9 @@ func (it *ImportTx) MarkOwnerRead(ctx context.Context, upToSeq int64) (bool, err
 	if tag.RowsAffected() == 0 {
 		return false, nil
 	}
-	// Read to the newest message in the other app: the chat no longer waits for an answer.
-	if upToSeq >= it.c.LastSeq {
+	// Read to the newest message in the other app: the chat no longer waits
+	// for an answer. A forum is read per topic, and this position moves none.
+	if upToSeq >= it.c.LastSeq && !it.c.Forum {
 		if err := it.t.clearInboxLevel(ctx, it.c.ID, it.owner); err != nil {
 			return false, err
 		}

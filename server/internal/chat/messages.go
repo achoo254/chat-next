@@ -1466,12 +1466,34 @@ func (t *txn) read(ctx context.Context, c *chatRow, m *memberRow, maxSeq, topicI
 			return err
 		}
 	}
-	// Read to the newest message: the chat no longer waits for an answer.
-	if levelled(c) && maxSeq >= c.LastSeq {
+	// Read to the newest message: the chat no longer waits for an answer. A
+	// forum is read per topic, so its level goes only once every topic is
+	// read, which is known after the positions move; my member row is locked
+	// first all the same, as SetInboxLevel locks it.
+	forumLevel := InboxNone
+	switch {
+	case levelled(c) && c.Forum:
+		level, err := t.lockInboxLevel(ctx, c.ID, me)
+		if err != nil {
+			return err
+		}
+		forumLevel = level
+	case levelled(c) && maxSeq >= c.LastSeq:
 		if err := t.clearInboxLevel(ctx, c.ID, me); err != nil {
 			return err
 		}
 	}
+	if err := t.moveRead(ctx, c, m, maxSeq, topicID); err != nil {
+		return err
+	}
+	return t.clearForumInboxLevelIfRead(ctx, c, m, forumLevel)
+}
+
+// moveRead moves my read position of the chat (of one topic, or of every
+// topic of a forum when topicID is 0) up to maxSeq, and tells my sessions
+// and the authors of the messages newly read.
+func (t *txn) moveRead(ctx context.Context, c *chatRow, m *memberRow, maxSeq, topicID int64) error {
+	me := m.UserID
 	// Topics whose position moves, with their old positions.
 	topics := []int64{0}
 	switch {
