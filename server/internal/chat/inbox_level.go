@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	appv1 "app.local/server/gen/app/v1"
+	"github.com/jackc/pgx/v5"
 )
 
 // The chat inbox (owner, 29/11/2026): the user's machine has Jev level the
@@ -86,29 +88,41 @@ func (s *Service) SetInboxLevel(ctx context.Context, me, chatID int64, level str
 	var out InboxLevelResult
 	_, err := s.inTx(ctx, func(t *txn) error {
 		out = InboxLevelResult{}
-		c, m, err := s.activeChatFor(ctx, t.tx, chatID, me, false)
+		c, _, err := s.activeChatFor(ctx, t.tx, chatID, me, false)
 		if err != nil {
 			return err
 		}
-		switch {
-		case m.HiddenFromAI:
-			return ErrInboxHidden
-		case !inboxApps[c.ExternalApp]:
+		if !inboxApps[c.ExternalApp] {
 			return ErrInboxNotBridged
-		case activeMute(m.MuteUntil, time.Now()) != 0:
-			return ErrInboxMuted
 		}
-		// The member's row, locked: two levels of one chat apply in turn.
+		// The member's row, locked first: a read, a message or a setting of
+		// the member that clears the level (clearInboxLevel locks the same
+		// row) commits before or after this one, never in between. The
+		// settings are read again under the lock.
 		var old string
-		var read int64
+		var hidden, unreadMark bool
+		var muteUntil int64
 		if err := t.tx.QueryRow(ctx, `
-			SELECT m.inbox_level, coalesce(r.read_inbox_max_seq, 0) FROM chat_members m
-			LEFT JOIN chat_read_states r ON r.chat_id = m.chat_id AND r.user_id = m.user_id AND r.topic_id = 0
-			WHERE m.chat_id = $1 AND m.user_id = $2 FOR UPDATE OF m`, c.ID, me).Scan(&old, &read); err != nil {
+			SELECT inbox_level, hidden_from_ai, mute_until, unread_mark FROM chat_members
+			WHERE chat_id = $1 AND user_id = $2 FOR UPDATE`, c.ID, me).Scan(&old, &hidden, &muteUntil, &unreadMark); err != nil {
 			return fmt.Errorf("chat: load inbox level: %w", err)
 		}
+		switch {
+		case hidden:
+			return ErrInboxHidden
+		case activeMute(muteUntil, time.Now()) != 0:
+			return ErrInboxMuted
+		}
+		// A statement of its own, after the lock: it sees a read committed
+		// while this one waited for the row.
+		var read, last int64
+		if err := t.tx.QueryRow(ctx, `
+			SELECT coalesce((SELECT read_inbox_max_seq FROM chat_read_states WHERE chat_id = $1 AND user_id = $2 AND topic_id = 0), 0),
+				(SELECT last_seq FROM chats WHERE id = $1)`, c.ID, me).Scan(&read, &last); err != nil {
+			return fmt.Errorf("chat: load inbox read position: %w", err)
+		}
 		out.Level = old
-		if read >= c.LastSeq && !m.UnreadMark {
+		if read >= last && !unreadMark {
 			// Read while Jev weighed it: nothing waits for the user.
 			return nil
 		}
@@ -167,17 +181,49 @@ func (t *txn) tellInboxLevel(chatID, me int64, level string) {
 	}}})
 }
 
+// levelled reports whether a chat of the app can hold an inbox level: the
+// clears below skip every other chat without a query.
+func levelled(c *chatRow) bool {
+	return inboxApps[c.ExternalApp]
+}
+
 // clearInboxLevel puts my level of a chat back to none (I read it to its
-// newest message or wrote in it); my sessions hear of it only when it had
-// one.
+// newest message, wrote in it, muted it or hid it from AI); my sessions hear
+// of it only when it had one. It locks my member row, as SetInboxLevel does,
+// so a level being set meanwhile is cleared after it commits, or sees what
+// this transaction wrote.
 func (t *txn) clearInboxLevel(ctx context.Context, chatID, me int64) error {
-	tag, err := t.tx.Exec(ctx, `
-		UPDATE chat_members SET inbox_level = 'none', inbox_level_at = now()
-		WHERE chat_id = $1 AND user_id = $2 AND inbox_level <> 'none'`, chatID, me)
+	var level string
+	err := t.tx.QueryRow(ctx, `SELECT inbox_level FROM chat_members WHERE chat_id = $1 AND user_id = $2 FOR UPDATE`, chatID, me).Scan(&level)
+	if isNoRows(err) || (err == nil && level == InboxNone) {
+		return nil
+	}
 	if err != nil {
+		return fmt.Errorf("chat: lock inbox level: %w", err)
+	}
+	if _, err := t.tx.Exec(ctx, `UPDATE chat_members SET inbox_level = 'none', inbox_level_at = now() WHERE chat_id = $1 AND user_id = $2`,
+		chatID, me); err != nil {
 		return fmt.Errorf("chat: clear inbox level: %w", err)
 	}
-	if tag.RowsAffected() > 0 {
+	t.tellInboxLevel(chatID, me, InboxNone)
+	return nil
+}
+
+// clearInboxLevels puts every level of my chats back to none (I turned "Xếp
+// hộp thư bằng AI" off); my sessions hear of each.
+func (t *txn) clearInboxLevels(ctx context.Context, me int64) error {
+	rows, err := t.tx.Query(ctx, `
+		UPDATE chat_members SET inbox_level = 'none', inbox_level_at = now()
+		WHERE user_id = $1 AND inbox_level <> 'none' RETURNING chat_id`, me)
+	if err != nil {
+		return fmt.Errorf("chat: clear inbox levels: %w", err)
+	}
+	chats, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return fmt.Errorf("chat: clear inbox levels: %w", err)
+	}
+	slices.Sort(chats)
+	for _, chatID := range chats {
 		t.tellInboxLevel(chatID, me, InboxNone)
 	}
 	return nil

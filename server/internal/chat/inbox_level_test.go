@@ -130,6 +130,58 @@ func TestInboxLevelIsSetByTheMachineAndClearedByReadingOrWriting(t *testing.T) {
 	}
 }
 
+func TestInboxLevelGoesWhenTheChatIsMutedHiddenOrTheSwitchTurnsOff(t *testing.T) {
+	h := newHarness(t, nil)
+	ctx := context.Background()
+	a := h.user("a")
+	level := func(chatID int64) appv1.InboxLevel {
+		t.Helper()
+		d, _ := h.dialogOf(a, chatID)
+		return d.GetInboxLevel()
+	}
+	newChat := func() int64 {
+		t.Helper()
+		chatID := h.group(a)
+		h.linkChat(a, chatID, "both")
+		h.arrive(chatID, a, h.puppet(chatID, "lan"), "Anh ơi")
+		if _, err := h.svc.SetInboxLevel(ctx, a, chatID, InboxNow, 0.9); err != nil {
+			t.Fatal(err)
+		}
+		return chatID
+	}
+	on := true
+	if _, err := h.svc.SetAdvisorProfile(ctx, a, &appv1.SetAdvisorProfileRequest{InboxTriage: &on}); err != nil {
+		t.Fatal(err)
+	}
+
+	muted := newChat()
+	if _, err := h.svc.SetDialogMute(ctx, a, muted, 3600, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := level(muted); got != appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED {
+		t.Fatalf("muted chat keeps %v", got)
+	}
+	hidden := newChat()
+	if _, err := h.svc.SetDialogHiddenFromAI(ctx, a, hidden, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := level(hidden); got != appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED {
+		t.Fatalf("hidden chat keeps %v", got)
+	}
+	first, second := newChat(), newChat()
+	off := false
+	if _, err := h.svc.SetAdvisorProfile(ctx, a, &appv1.SetAdvisorProfileRequest{InboxTriage: &off}); err != nil {
+		t.Fatal(err)
+	}
+	if level(first) != appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED || level(second) != appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED {
+		t.Fatalf("switch off keeps %v %v", level(first), level(second))
+	}
+	// Every clear reached the user's sessions.
+	if levels := h.inboxLevelsOf(a); len(levels) != 8 || levels[len(levels)-1] != appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED {
+		t.Fatalf("updates = %v", levels)
+	}
+}
+
 func TestInboxLevelIsRefusedForChatsThatAreNeverLevelled(t *testing.T) {
 	h := newHarness(t, nil)
 	ctx := context.Background()

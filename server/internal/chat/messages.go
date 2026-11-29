@@ -115,7 +115,7 @@ func (t *txn) postMessage(ctx context.Context, ev *Event, c *chatRow, members []
 		return nil, err
 	}
 	// The author wrote in the chat: it no longer waits for their answer.
-	if nm.fromID != 0 && nm.content.GetAction() == nil {
+	if nm.fromID != 0 && nm.content.GetAction() == nil && levelled(c) {
 		if err := t.clearInboxLevel(ctx, c.ID, nm.fromID); err != nil {
 			return nil, err
 		}
@@ -1467,7 +1467,7 @@ func (t *txn) read(ctx context.Context, c *chatRow, m *memberRow, maxSeq, topicI
 		}
 	}
 	// Read to the newest message: the chat no longer waits for an answer.
-	if m.InboxLevel != InboxNone && maxSeq >= c.LastSeq {
+	if levelled(c) && maxSeq >= c.LastSeq {
 		if err := t.clearInboxLevel(ctx, c.ID, me); err != nil {
 			return err
 		}

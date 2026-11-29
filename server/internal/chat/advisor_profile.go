@@ -153,6 +153,12 @@ func (s *Service) SetAdvisorProfile(ctx context.Context, me int64, req *appv1.Se
 		if a == before {
 			return nil
 		}
+		// "Xếp hộp thư bằng AI" turned off: the levels it gave go too.
+		if before.InboxTriage && !a.InboxTriage {
+			if err := t.clearInboxLevels(ctx, me); err != nil {
+				return err
+			}
+		}
 		if _, err := t.tx.Exec(ctx, `
 			INSERT INTO advisor_profiles (user_id, name, look_id, tone, auto_session, key_removed_at, inbox_triage, updated_at)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, now())

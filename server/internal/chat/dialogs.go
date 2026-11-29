@@ -62,6 +62,12 @@ func (s *Service) SetDialogMute(ctx context.Context, me, chatID int64, durationS
 		t.toUsers(ev, []int64{me}, &appv1.Update{Kind: &appv1.Update_DialogMute{DialogMute: &appv1.UpdateDialogMute{
 			ChatId: c.ID, MuteUntil: until,
 		}}})
+		// A muted chat is never levelled: what it had goes.
+		if until != 0 && levelled(c) {
+			if err := t.clearInboxLevel(ctx, c.ID, me); err != nil {
+				return err
+			}
+		}
 		return t.queueState(ctx, c.ID, me, feature.Notify, "set_mute", map[string]any{"until": until})
 	})
 	if err != nil {
@@ -94,6 +100,10 @@ func (s *Service) SetDialogHiddenFromAI(ctx context.Context, me, chatID int64, h
 		t.toUsers(ev, []int64{me}, &appv1.Update{Kind: &appv1.Update_DialogHiddenFromAi{DialogHiddenFromAi: &appv1.UpdateDialogHiddenFromAI{
 			ChatId: c.ID, Hidden: hidden,
 		}}})
+		// A chat hidden from AI is never levelled: what it had goes.
+		if hidden && levelled(c) {
+			return t.clearInboxLevel(ctx, c.ID, me)
+		}
 		return nil
 	})
 	if err != nil {
