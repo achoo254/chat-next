@@ -1539,9 +1539,14 @@ type HeartbeatResponse struct {
 	// is the one machine of the owner that does it (the machine chosen for
 	// the usage digests in the last 2 days, otherwise the earliest
 	// registered live one).
-	InboxTriage   bool `protobuf:"varint,7,opt,name=inbox_triage,json=inboxTriage,proto3" json:"inbox_triage,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	InboxTriage bool `protobuf:"varint,7,opt,name=inbox_triage,json=inboxTriage,proto3" json:"inbox_triage,omitempty"`
+	// When the owner last turned "Xếp hộp thư bằng AI" on (Unix seconds; 0
+	// while inbox_triage is false). Messages written since then are weighed,
+	// also those that came before the machine heard of the switch; none
+	// written before.
+	InboxTriageSince int64 `protobuf:"varint,8,opt,name=inbox_triage_since,json=inboxTriageSince,proto3" json:"inbox_triage_since,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *HeartbeatResponse) Reset() {
@@ -1607,6 +1612,13 @@ func (x *HeartbeatResponse) GetInboxTriage() bool {
 		return x.InboxTriage
 	}
 	return false
+}
+
+func (x *HeartbeatResponse) GetInboxTriageSince() int64 {
+	if x != nil {
+		return x.InboxTriageSince
+	}
+	return 0
 }
 
 type NotifyNeedsInputRequest struct {
@@ -2414,13 +2426,14 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\bplatform\x18\x03 \x01(\tR\bplatform\x12!\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\x03B\x020\x02R\tcreatedAt\"\x8d\x02\n" +
+	"created_at\x18\x04 \x01(\x03B\x020\x02R\tcreatedAt\"\xbf\x02\n" +
 	"\x11HeartbeatResponse\x12\x18\n" +
 	"\arevoked\x18\x01 \x01(\bR\arevoked\x12*\n" +
 	"\x11min_agent_version\x18\x03 \x01(\tR\x0fminAgentVersion\x12%\n" +
 	"\x0etunnel_refused\x18\x05 \x01(\bR\rtunnelRefused\x12>\n" +
 	"\x0ftrusted_devices\x18\x06 \x03(\v2\x15.app.v1.TrustedDeviceR\x0etrustedDevices\x12!\n" +
-	"\finbox_triage\x18\a \x01(\bR\vinboxTriageJ\x04\b\x02\x10\x03J\x04\b\x04\x10\x05R\x13revoked_device_keysR\aclaimed\"\xaa\x01\n" +
+	"\finbox_triage\x18\a \x01(\bR\vinboxTriage\x120\n" +
+	"\x12inbox_triage_since\x18\b \x01(\x03B\x020\x02R\x10inboxTriageSinceJ\x04\b\x02\x10\x03J\x04\b\x04\x10\x05R\x13revoked_device_keysR\aclaimed\"\xaa\x01\n" +
 	"\x17NotifyNeedsInputRequest\x12*\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x16.app.v1.NeedsInputKindR\x04kind\x12#\n" +
 	"\rpending_count\x18\x02 \x01(\x05R\fpendingCount\x12\x1d\n" +

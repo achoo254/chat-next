@@ -345,6 +345,11 @@ message HeartbeatResponse {
   // the usage digests in the last 2 days, otherwise the earliest
   // registered live one).
   bool inbox_triage = 7;
+  // When the owner last turned "Xếp hộp thư bằng AI" on (Unix seconds; 0
+  // while inbox_triage is false). Messages written since then are weighed,
+  // also those that came before the machine heard of the switch; none
+  // written before.
+  int64 inbox_triage_since = 8 [jstype = JS_NUMBER];
 }
 
 // What the machine tells the user about: a waiting session, or an event of

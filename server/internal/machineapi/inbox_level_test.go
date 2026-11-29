@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/internal/chat"
@@ -77,6 +78,44 @@ func (e *env) heartbeatInbox(secret string) bool {
 		e.t.Fatal(err)
 	}
 	return r.Msg.GetInboxTriage()
+}
+
+// The heartbeat tells the sorting machine since when the switch is on, so it
+// weighs a message that came before it heard of the switch; another machine,
+// or any machine while the switch is off, hears no time.
+func TestHeartbeatInboxTriageSince(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.svc.cfg.Inbox = &leveler{}
+	_, secret := e.register()
+	resp, err := e.client.RegisterMachine(ctx, withSecret(e.registerRequestFor(newKey(t)), e.token(ownerSub)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondSecret := resp.Msg.GetMachineSecret()
+	since := func(s string) int64 {
+		t.Helper()
+		r, err := e.client.Heartbeat(ctx, withSecret(&appv1.HeartbeatRequest{AgentVersion: "3.39.0"}, s))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Msg.GetInboxTriageSince()
+	}
+	if got := since(secret); got != 0 {
+		t.Fatalf("switch off: since = %d", got)
+	}
+	on := time.Date(2026, 11, 29, 11, 15, 4, 700_000_000, time.UTC)
+	if _, err := e.store.Pool().Exec(ctx, `
+		INSERT INTO advisor_profiles (user_id, inbox_triage, inbox_triage_at) VALUES ($1, true, $2)
+		ON CONFLICT (user_id) DO UPDATE SET inbox_triage = true, inbox_triage_at = excluded.inbox_triage_at`, e.userID, on); err != nil {
+		t.Fatal(err)
+	}
+	if got := since(secret); got != on.Unix() {
+		t.Fatalf("since = %d, want %d", got, on.Unix())
+	}
+	if got := since(secondSecret); got != 0 {
+		t.Fatalf("the other machine hears since = %d", got)
+	}
 }
 
 func TestSetChatInboxLevel(t *testing.T) {

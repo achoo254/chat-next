@@ -89,6 +89,39 @@ func TestAdvisorProfile(t *testing.T) {
 	if got, _ := h.svc.GetAdvisorProfile(ctx, a); !got.GetInboxTriage() {
 		t.Fatalf("inbox_triage stored = %v", got)
 	}
+	// When it was turned on is kept while it stays on, and goes when it is off.
+	triageAt := func() *time.Time {
+		t.Helper()
+		var at *time.Time
+		if err := h.st.Pool().QueryRow(ctx, `SELECT inbox_triage_at FROM advisor_profiles WHERE user_id = $1`, a).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	onAt := triageAt()
+	if onAt == nil || time.Since(*onAt) > time.Minute {
+		t.Fatalf("inbox_triage_at on = %v", onAt)
+	}
+	sixth := "Cú Sáu"
+	if _, err := h.svc.SetAdvisorProfile(ctx, a, &appv1.SetAdvisorProfileRequest{Name: &sixth, InboxTriage: &on}); err != nil {
+		t.Fatal(err)
+	}
+	if at := triageAt(); at == nil || !at.Equal(*onAt) {
+		t.Fatalf("inbox_triage_at moved while on: %v, was %v", at, onAt)
+	}
+	off := false
+	if _, err := h.svc.SetAdvisorProfile(ctx, a, &appv1.SetAdvisorProfileRequest{InboxTriage: &off}); err != nil {
+		t.Fatal(err)
+	}
+	if at := triageAt(); at != nil {
+		t.Fatalf("inbox_triage_at off = %v", at)
+	}
+	if _, err := h.svc.SetAdvisorProfile(ctx, a, &appv1.SetAdvisorProfileRequest{InboxTriage: &on}); err != nil {
+		t.Fatal(err)
+	}
+	if at := triageAt(); at == nil || at.Before(*onAt) {
+		t.Fatalf("inbox_triage_at on again = %v", at)
+	}
 	// An empty name goes back to the default name.
 	empty := ""
 	if resp, err = h.svc.SetAdvisorProfile(ctx, a, &appv1.SetAdvisorProfileRequest{Name: &empty}); err != nil || resp.GetProfile().GetName() != "" {

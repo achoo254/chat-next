@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/internal/chat"
@@ -44,14 +45,15 @@ var inboxLevels = map[appv1.InboxLevel]string{
 	appv1.InboxLevel_INBOX_LEVEL_INFO:  chat.InboxInfo,
 }
 
-// inboxTriage reports whether machine levels its owner's chats now: the
-// owner keeps the switch on and it is the owner's one machine that does it.
-func (s *Service) inboxTriage(ctx context.Context, machine store.AuthenticatedMachine) (bool, error) {
-	on, chosen, err := s.store.InboxTriageMachine(ctx, s.cfg.TenantID, machine.UserID)
-	if err != nil {
-		return false, err
+// inboxTriage reports whether machine levels its owner's chats now (the
+// owner keeps the switch on and it is the owner's one machine that does it)
+// and since when the switch is on (zero when the machine does not level).
+func (s *Service) inboxTriage(ctx context.Context, machine store.AuthenticatedMachine) (bool, time.Time, error) {
+	t, err := s.store.InboxTriageMachine(ctx, s.cfg.TenantID, machine.UserID)
+	if err != nil || !t.On || t.MachineID != machine.ID {
+		return false, time.Time{}, err
 	}
-	return on && chosen == machine.ID, nil
+	return true, t.Since, nil
 }
 
 func (s *Service) SetChatInboxLevel(ctx context.Context, req *connect.Request[appv1.SetChatInboxLevelRequest]) (*connect.Response[appv1.SetChatInboxLevelResponse], error) {
@@ -78,15 +80,15 @@ func (s *Service) SetChatInboxLevel(ctx context.Context, req *connect.Request[ap
 	if !s.limiter.Allow(limitInboxLevels, "inboxlevel:"+id) {
 		return nil, connect.NewError(connect.CodeResourceExhausted, errors.New("rate_limited: too many levels; retry later"))
 	}
-	on, chosen, err := s.store.InboxTriageMachine(ctx, s.cfg.TenantID, machine.UserID)
+	triage, err := s.store.InboxTriageMachine(ctx, s.cfg.TenantID, machine.UserID)
 	if err != nil {
 		return nil, s.internal(ctx, req.Spec().Procedure, err)
 	}
-	if !on {
+	if !triage.On {
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
 			errors.New("inbox_triage_off: the owner turned the AI inbox off"))
 	}
-	if chosen != machine.ID {
+	if triage.MachineID != machine.ID {
 		return nil, connect.NewError(connect.CodePermissionDenied,
 			errors.New("not_inbox_machine: another machine of the owner levels the inbox"))
 	}

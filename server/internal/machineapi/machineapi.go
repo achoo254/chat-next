@@ -379,14 +379,19 @@ func (s *Service) Heartbeat(ctx context.Context, req *connect.Request[appv1.Hear
 	// Whether this machine levels its owner's chats; a failed read only
 	// leaves it off until the next heartbeat.
 	inbox := false
+	var inboxSince int64
 	if s.cfg.Inbox != nil {
-		if inbox, err = s.inboxTriage(ctx, machine); err != nil {
+		var since time.Time
+		if inbox, since, err = s.inboxTriage(ctx, machine); err != nil {
 			s.logger.Warn("inbox triage machine not read", "machine_id", machine.ID, "err", err)
 			inbox = false
+		} else if inbox && !since.IsZero() {
+			inboxSince = since.Unix()
 		}
 	}
 	return connect.NewResponse(&appv1.HeartbeatResponse{
 		TrustedDevices: trusted, MinAgentVersion: MinAgentVersion, TunnelRefused: refused, InboxTriage: inbox,
+		InboxTriageSince: inboxSince,
 	}), nil
 }
 

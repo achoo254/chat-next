@@ -159,12 +159,19 @@ func (s *Service) SetAdvisorProfile(ctx context.Context, me int64, req *appv1.Se
 				return err
 			}
 		}
+		// inbox_triage_at is when the switch was last turned on (null while off): the
+		// sorting machine weighs only messages written since (store.InboxTriageMachine).
 		if _, err := t.tx.Exec(ctx, `
-			INSERT INTO advisor_profiles (user_id, name, look_id, tone, auto_session, key_removed_at, inbox_triage, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+			INSERT INTO advisor_profiles (user_id, name, look_id, tone, auto_session, key_removed_at, inbox_triage, inbox_triage_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $7 THEN now() END, now())
 			ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, look_id = excluded.look_id,
 				tone = excluded.tone, auto_session = excluded.auto_session,
-				key_removed_at = excluded.key_removed_at, inbox_triage = excluded.inbox_triage, updated_at = now()`,
+				key_removed_at = excluded.key_removed_at, inbox_triage = excluded.inbox_triage,
+				inbox_triage_at = CASE
+					WHEN NOT excluded.inbox_triage THEN NULL
+					WHEN advisor_profiles.inbox_triage THEN coalesce(advisor_profiles.inbox_triage_at, now())
+					ELSE now() END,
+				updated_at = now()`,
 			me, a.Name, a.LookID, a.Tone, a.AutoSession, a.KeyRemovedAt, a.InboxTriage); err != nil {
 			return fmt.Errorf("chat: set advisor profile: %w", err)
 		}
