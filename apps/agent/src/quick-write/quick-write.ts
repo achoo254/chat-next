@@ -35,7 +35,13 @@ export interface QuickWriteRequest {
 	target: QuickWriteTarget;
 	text: string;
 	title: string;
+	/** The device's id of the command: a repeat within REQUEST_TTL_MS gets the first answer; "" for none. */
+	requestId?: string;
 }
+
+/** How long the answer to a request id is kept for a repeat of it. */
+export const REQUEST_TTL_MS = 10 * 60_000;
+const MAX_REQUESTS = 200;
 
 export interface QuickWriteOutcome {
 	ok: boolean;
@@ -149,6 +155,7 @@ interface Undo {
 
 export class QuickWriter {
 	private readonly undos = new Map<string, Undo>();
+	private readonly requests = new Map<string, { answer: Promise<QuickWriteOutcome>; expires: number }>();
 
 	constructor(
 		private readonly host: QuickWriteHost,
@@ -159,7 +166,31 @@ export class QuickWriter {
 		return this.options.now?.() ?? new Date();
 	}
 
-	async write(req: QuickWriteRequest): Promise<QuickWriteOutcome> {
+	/**
+	 * Writes once per request id: a repeat (the device retrying after a timeout) waits for or gets the first answer.
+	 * A write that failed is not kept, so its retry writes for real.
+	 */
+	write(req: QuickWriteRequest): Promise<QuickWriteOutcome> {
+		const id = req.requestId ?? "";
+		if (id === "") return this.writeOnce(req);
+		const now = this.now().getTime();
+		for (const [key, kept] of this.requests) if (kept.expires <= now) this.requests.delete(key);
+		const kept = this.requests.get(id);
+		if (kept !== undefined) return kept.answer;
+		while (this.requests.size >= MAX_REQUESTS) {
+			const oldest = this.requests.keys().next().value;
+			if (oldest === undefined) break;
+			this.requests.delete(oldest);
+		}
+		const answer = this.writeOnce(req).then((out) => {
+			if (out.error === QuickWriteError.FAILED) this.requests.delete(id);
+			return out;
+		});
+		this.requests.set(id, { answer, expires: now + REQUEST_TTL_MS });
+		return answer;
+	}
+
+	private async writeOnce(req: QuickWriteRequest): Promise<QuickWriteOutcome> {
 		const base: QuickWriteOutcome = { ok: false, target: req.target, title: "", link: "", undoLink: "", undoToken: "", error: QuickWriteError.UNSPECIFIED, message: "" };
 		try {
 			const done = await this.run(req);
@@ -228,7 +259,8 @@ export class QuickWriter {
 	/** On the current job: the newest one without an end date, else the newest one. */
 	private async achievement(text: string): Promise<Partial<QuickWriteOutcome>> {
 		const summary = answerOf(await this.host.serviceCall("hanhtrinh", "get_profile_summary", {}));
-		const positions = Array.isArray(summary.positions) ? summary.positions.map(record) : [];
+		// Newest start first (ISO dates sort as text), whatever order the app lists them in.
+		const positions = (Array.isArray(summary.positions) ? summary.positions.map(record) : []).sort((a, b) => str(b.startDate).localeCompare(str(a.startDate)));
 		const job = positions.find((p) => p.endDate === null || p.endDate === undefined) ?? positions[0];
 		const positionId = str(job?.id);
 		if (positionId === "") throw new Refusal(QuickWriteError.NO_JOB, "Hành Trình has no job to add the achievement to");
@@ -266,6 +298,7 @@ export class QuickWriter {
 			this.undos.delete(token);
 			return { ...base, error: QuickWriteError.UNDO_GONE, message: "nothing to take back: the undo token is unknown, used or expired" };
 		}
+		// Taken while the delete runs, so a second click does not delete twice; given back when it fails.
 		this.undos.delete(token);
 		const target = undo.tool === "delete_journal_entry" ? QuickWriteTarget.JOURNAL : QuickWriteTarget.ACHIEVEMENT;
 		try {
@@ -274,6 +307,7 @@ export class QuickWriter {
 			return { ...base, ok: true, target };
 		} catch (err) {
 			const refusal = err instanceof Refusal ? err : new Refusal(QuickWriteError.FAILED, redactMessage(String(err)));
+			this.undos.set(token, undo);
 			this.options.log?.(`quick write: undo ${undo.tool} failed`);
 			return { ...base, target, error: refusal.error, message: refusal.message };
 		}

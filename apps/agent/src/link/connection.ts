@@ -1068,7 +1068,7 @@ export class Connection {
           const writer = this.ctx.quickWrite;
           if (!writer) return this.send(id, { case: "error", value: refusal("this machine makes no quick writes", ErrorReason.UNSUPPORTED_REQUEST) });
           // The app may take a moment: answered later, by id.
-          const run = b.case === "quickWrite" ? writer.write({ target: b.value.target, text: b.value.text, title: b.value.title }) : writer.undo(b.value.undoToken);
+          const run = b.case === "quickWrite" ? writer.write({ target: b.value.target, text: b.value.text, title: b.value.title, requestId: b.value.requestId }) : writer.undo(b.value.undoToken);
           void run.then(
             (value) => this.send(id, { case: "quickWriteResult", value }),
             (err: unknown) => this.sendError(id, err),

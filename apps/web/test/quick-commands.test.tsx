@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/app.tsx";
 import { brand } from "../src/brand.ts";
 import { ownLink, pickQuickMachine } from "../src/machines/quick-write.ts";
-import { foldCommand, parseQuickCommand, quickMatches } from "../src/messaging/ui/quick-commands.ts";
+import { foldCommand, parseQuickCommand, quickMatches, quickRequestId, settleQuickRequest } from "../src/messaging/ui/quick-commands.ts";
 import { MemorySqlFactory } from "../../../packages/core/test/support/node-sql.ts";
 import { defaultAnswer, FakeMachine, type Body } from "./machines/fake-machine.ts";
 import { ChatFixture, fixtureConnector } from "./support/fake-chat.ts";
@@ -59,11 +59,36 @@ describe("reading a draft", () => {
 		expect(foldCommand("ĐÃ")).toBe("da");
 	});
 
+	it("catches the spellings a keyboard or an input method makes, so none of them goes out as a message", () => {
+		const memory = { kind: "command", command: { target: "memory", text: "wifi pass", title: "" } };
+		for (const draft of ["/nho: wifi pass", "/nhớ, wifi pass", "/nho@bot wifi pass", "\uFF0Fnho wifi pass", "\u200B/nho wifi pass", "/ nho wifi pass", "/nho\u00A0wifi pass"]) {
+			expect(parseQuickCommand(draft)).toEqual(memory);
+		}
+		expect(parseQuickCommand("/nhật ký hôm nay")).toEqual({ kind: "command", command: { target: "journal", text: "hôm nay", title: "" } });
+		expect(parseQuickCommand("/thành tích Giảm chi phí")).toEqual({ kind: "command", command: { target: "achievement", text: "Giảm chi phí", title: "" } });
+		expect(parseQuickCommand("/nhatky.xong")).toMatchObject({ kind: "command", command: { target: "journal", text: "xong" } });
+		expect(parseQuickCommand("/nho thử")).toMatchObject({ kind: "command", command: { target: "memory", text: "thử" } });
+		expect(parseQuickCommand("/ghi: Checklist: tag")).toEqual({ kind: "command", command: { target: "note", title: "Checklist", text: "tag" } });
+		expect(parseQuickCommand("chào\n\uFF0Fnhật ký x")).toEqual({ kind: "misplaced" });
+		expect(parseQuickCommand("/nhatkyx")).toEqual({ kind: "none" });
+		expect(parseQuickCommand("/start")).toEqual({ kind: "none" });
+	});
+
 	it("/ghi takes «title: text», or the first line as the title", () => {
 		expect(parseQuickCommand("/ghi Checklist: tag rồi deploy")).toEqual({ kind: "command", command: { target: "note", title: "Checklist", text: "tag rồi deploy" } });
 		expect(parseQuickCommand("/ghi Checklist\n- tag\n- deploy")).toEqual({ kind: "command", command: { target: "note", title: "Checklist", text: "- tag\n- deploy" } });
 		expect(parseQuickCommand("/ghi chỉ có một dòng")).toEqual({ kind: "incomplete", target: "note" });
 		expect(parseQuickCommand("/ghi : thiếu tiêu đề")).toEqual({ kind: "incomplete", target: "note" });
+	});
+
+	it("sends the same request id again for the same text until the machine answered for sure", () => {
+		const first = quickRequestId(1, 0, "/nho a");
+		expect(quickRequestId(1, 0, "/nho a")).toBe(first);
+		expect(quickRequestId(2, 0, "/nho a")).not.toBe(first);
+		settleQuickRequest(1, 0);
+		expect(quickRequestId(1, 0, "/nho a")).not.toBe(first);
+		const other = quickRequestId(1, 0, "/nho b");
+		expect(quickRequestId(1, 0, "/nho b")).toBe(other);
 	});
 
 	it("lists the commands a typed «/…» may become", () => {
@@ -152,12 +177,13 @@ describe("a quick command in the composer", () => {
 		const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
 		await userEvent.type(box, "/nho thử lệnh nhanh{Enter}");
 
-		const chip = await screen.findByRole("status", { name: "Kết quả lệnh nhanh" }, LONG);
+		const chip = await screen.findByRole("group", { name: "Kết quả lệnh nhanh" }, LONG);
 		expect(within(chip).getByText("Đã ghi vào trí nhớ: Ghi nhanh")).toBeTruthy();
 		expect(within(chip).getByRole("link", { name: "Xem" }).getAttribute("href")).toBe(`${brand.kbOrigin}/d/m1`);
 		expect(within(chip).getByRole("link", { name: "Hoàn tác" }).getAttribute("href")).toBe(`${brand.kbOrigin}/memory?undo=u1`);
 		expect(writes).toHaveLength(1);
 		expect(writes[0]).toMatchObject({ target: QuickWriteTarget.MEMORY, text: "thử lệnh nhanh", title: "" });
+		expect(writes[0]?.requestId).toMatch(/^[0-9a-f-]{36}$/);
 		await waitFor(() => expect(boxValue(box)).toBe(""), LONG);
 		nothingSent(fixture, chatId);
 	});
@@ -171,7 +197,7 @@ describe("a quick command in the composer", () => {
 		renderWith(fixture, machines, `/c/${chatId}`);
 		const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
 		await userEvent.type(box, "/nhatky thử lệnh nhanh{Enter}");
-		const chip = await screen.findByRole("status", { name: "Kết quả lệnh nhanh" }, LONG);
+		const chip = await screen.findByRole("group", { name: "Kết quả lệnh nhanh" }, LONG);
 		expect(writes[0]?.target).toBe(QuickWriteTarget.JOURNAL);
 		expect(within(chip).getByRole("link", { name: "Xem" }).getAttribute("href")).toBe(`${brand.hanhtrinhOrigin}/journal`);
 		await userEvent.click(within(chip).getByRole("button", { name: "Hoàn tác" }));
@@ -187,9 +213,9 @@ describe("a quick command in the composer", () => {
 		const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
 		const typed = `/nho token ghp_${"a".repeat(36)}`; // secret-approved: fake fixture
 		await userEvent.type(box, `${typed}{Enter}`);
-		expect(await screen.findByText(/Nội dung có thông tin bí mật/, {}, LONG)).toBeTruthy();
+		expect(await screen.findByText(/Nội dung có thông tin bí mật/, { selector: ".composer-error" }, LONG)).toBeTruthy();
 		expect(boxValue(box)).toBe(typed);
-		expect(screen.queryByRole("status", { name: "Kết quả lệnh nhanh" })).toBeNull();
+		expect(screen.queryByRole("group", { name: "Kết quả lệnh nhanh" })).toBeNull();
 		nothingSent(fixture, chatId);
 	});
 
@@ -199,7 +225,7 @@ describe("a quick command in the composer", () => {
 		renderWith(fixture, machines, `/c/${chatId}`);
 		const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
 		await userEvent.type(box, "/thanhtich thử lệnh nhanh{Enter}");
-		expect(await screen.findByText("Mac mini cần cập nhật tunelo để dùng lệnh nhanh. Chữ vẫn giữ trong ô soạn.", {}, LONG)).toBeTruthy();
+		expect(await screen.findByText("Mac mini cần cập nhật tunelo để dùng lệnh nhanh. Chữ vẫn giữ trong ô soạn.", { selector: ".composer-error" }, LONG)).toBeTruthy();
 		expect(boxValue(box)).toBe("/thanhtich thử lệnh nhanh");
 		nothingSent(fixture, chatId);
 	});
@@ -209,7 +235,7 @@ describe("a quick command in the composer", () => {
 		renderWith(fixture, new FakeMachines(), `/c/${chatId}`);
 		const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
 		await userEvent.type(box, "/nho thử lệnh nhanh{Enter}");
-		expect(await screen.findByText(/^Máy đang tắt/, {}, LONG)).toBeTruthy();
+		expect(await screen.findByText(/^Máy đang tắt/, { selector: ".composer-error" }, LONG)).toBeTruthy();
 		expect(boxValue(box)).toBe("/nho thử lệnh nhanh");
 		nothingSent(fixture, chatId);
 	});
@@ -220,10 +246,10 @@ describe("a quick command in the composer", () => {
 		renderWith(fixture, machines, `/c/${chatId}`);
 		const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
 		await userEvent.type(box, "/ghi chỉ một dòng{Enter}");
-		expect(await screen.findByText("Viết theo dạng /ghi tiêu đề: nội dung.", {}, LONG)).toBeTruthy();
+		expect(await screen.findByText("Viết theo dạng /ghi tiêu đề: nội dung.", { selector: ".composer-error" }, LONG)).toBeTruthy();
 		await userEvent.clear(box);
 		await userEvent.type(box, "chào{Shift>}{Enter}{/Shift}/nho thử lệnh nhanh{Enter}");
-		expect(await screen.findByText(/Lệnh nhanh phải đứng đầu ô soạn/, {}, LONG)).toBeTruthy();
+		expect(await screen.findByText(/Lệnh nhanh phải đứng đầu ô soạn/, { selector: ".composer-error" }, LONG)).toBeTruthy();
 		expect(writes).toHaveLength(0);
 		nothingSent(fixture, chatId);
 	});

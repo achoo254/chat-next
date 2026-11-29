@@ -1016,6 +1016,8 @@ export const zhCNScreens: ScreensCopy = {
 		},
 		misplaced: "快捷命令必须位于输入框开头，每次一条。消息未发送。",
 		inEdit: "编辑消息时不能使用快捷命令。未保存。",
+		withFiles: "快捷命令不能附带文件：请单独发送文件，或将其从托盘中移除。未写入任何内容。",
+		notHere: "快捷命令只能在消息输入框中使用。未发送任何内容。",
 		offline: "电脑已关机：你没有在线的电脑可以写入。文字仍保留在输入框中。",
 		outdated: (machine: string) => `${machine} 需要更新 tunelo 才能使用快捷命令。文字仍保留在输入框中。`,
 		refused: {

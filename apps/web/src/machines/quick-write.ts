@@ -133,12 +133,12 @@ async function ask(hub: LinkHub, ref: string, body: Parameters<MachineLink["requ
 }
 
 /** Writes `command` on the account's machine (see pickQuickMachine). */
-export async function quickWrite(hub: LinkHub, selfId: number, command: QuickCommand, nowMs = Date.now()): Promise<QuickOutcome> {
+export async function quickWrite(hub: LinkHub, selfId: number, command: QuickCommand, requestId: string, nowMs = Date.now()): Promise<QuickOutcome> {
 	const machines = await hub.refresh().catch(() => hub.directory().machines);
 	const machine = pickQuickMachine(machines, rememberedMachine(selfId), nowMs);
 	if (machine === null) return { kind: "offline" };
 	try {
-		const answer = await ask(hub, machine.ref, { case: "quickWrite", value: { target: TARGETS[command.target], text: command.text, title: command.title } });
+		const answer = await ask(hub, machine.ref, { case: "quickWrite", value: { target: TARGETS[command.target], text: command.text, title: command.title, requestId } });
 		if (answer === "offline") return { kind: "offline" };
 		if (answer === "outdated") return { kind: "outdated", machine: machine.name };
 		return outcomeOf(answer, command.target, machine.ref);

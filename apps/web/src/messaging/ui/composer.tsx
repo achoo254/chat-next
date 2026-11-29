@@ -42,8 +42,8 @@ import { useHubSlot } from "../../machines/link/connection-provider.tsx";
 import { sizeLimitLabel } from "../media/size-limit-label.ts";
 import { openAiPanel, useCell, useIntent, useUi } from "./ui-context.tsx";
 import { mentionEntities, type PickedMention } from "./mention-entities.ts";
-import { parseQuickCommand, type QuickParse } from "./quick-commands.ts";
-import { QUICK_MENU_ID, QuickMenu, QuickResultChip, useQuickMenu, type QuickChip } from "./quick-command-bar.tsx";
+import { keepQuickChip, parseQuickCommand, quickChipOf, quickRequestId, settleQuickRequest, type QuickChip, type QuickParse } from "./quick-commands.ts";
+import { QUICK_MENU_ID, QUICK_OPTION_ID, QuickMenu, QuickResultChip, useQuickMenu } from "./quick-command-bar.tsx";
 
 const AttachMenu = lazy(() => import("./attach-menu.tsx"));
 const EmojiPicker = lazy(() => import("./emoji-picker.tsx").then((m) => ({ default: m.EmojiPicker })));
@@ -199,8 +199,17 @@ export function Composer({
 	};
 	// Without bots, "/…" lists the quick commands and /ai instead.
 	const quickMenu = useQuickMenu(!withBots && !disabled ? command : null);
+	/** The command the quick list has selected (the text box's active option); undefined while it is closed. */
+	const quickOption = withBots ? undefined : quickMenu.matches[quickMenu.index];
 	const [quickBusy, setQuickBusy] = useState(false);
-	const [quickChip, setQuickChip] = useState<QuickChip | null>(null);
+	// The chat's last write, kept outside the composer: it is built again for every chat.
+	const [quickChip, setQuickChipState] = useState<QuickChip | null>(() => quickChipOf(chatId, topicId));
+	const setQuickChip = (chip: QuickChip | null) => {
+		keepQuickChip(chatId, topicId, chip);
+		setQuickChipState(chip);
+	};
+	// What the composer's one live region says of quick writes.
+	const [quickSaid, setQuickSaid] = useState("");
 	const suggestions: readonly SuggestionTrigger[] = [
 		{
 			char: "/",
@@ -279,29 +288,44 @@ export function Composer({
 		if (editing) return setError(q.inEdit);
 		if (quick.kind === "misplaced") return setError(q.misplaced);
 		if (quick.kind === "incomplete") return setError(q.incomplete[quick.target]);
+		// The files would stay in the tray and go out on the next Enter without their caption.
+		if (files.length > 0) return setError(q.withFiles);
 		if (quickBusy) return;
 		setQuickBusy(true);
 		setError("");
 		setQuickChip(null);
+		setQuickSaid(q.writing);
 		const sent = text;
+		const requestId = quickRequestId(chatId, topicId, sent);
+		const fail = (message: string) => {
+			setError(message);
+			setQuickSaid(message);
+		};
 		void import("../../machines/quick-write.ts")
 			.then(async (m) => {
 				const hub = m.hubOf(slot, transport, "");
-				const outcome = await m.quickWrite(hub, self.id, quick.command);
-				if (outcome.kind === "offline") return setError(q.offline);
-				if (outcome.kind === "outdated") return setError(q.outdated(outcome.machine));
-				if (outcome.kind === "refused") return setError(q.refused[outcome.reason]);
+				const outcome = await m.quickWrite(hub, self.id, quick.command, requestId);
+				// Only a definite answer starts a new request; after a failure, sending the same text again is the same one.
+				if (outcome.kind === "done" || (outcome.kind === "refused" && outcome.reason !== "failed")) settleQuickRequest(chatId, topicId);
+				if (outcome.kind === "offline") return fail(q.offline);
+				if (outcome.kind === "outdated") return fail(q.outdated(outcome.machine));
+				if (outcome.kind === "refused") return fail(q.refused[outcome.reason]);
 				const token = outcome.undoToken;
-				setQuickChip({
+				const chip: QuickChip = {
 					text: q.done[outcome.target](outcome.title || quick.command.title || quick.command.text),
 					link: outcome.link,
 					undoLink: outcome.undoLink,
 					undo: token === "" ? null : async () => (await m.quickUndo(hub, outcome.machine, token)) === true,
-				});
-				// The box lets go of the command, unless the user typed something else meanwhile.
-				if (drafts.get(chatId, topicId) === sent) update("");
+				};
+				setQuickChip(chip);
+				setQuickSaid(chip.text);
+				// The box lets go of the command (also when the user left the chat meanwhile), unless it holds something else now.
+				if (drafts.get(chatId, topicId) === sent) {
+					drafts.set(chatId, "", topicId);
+					setText("");
+				}
 			})
-			.catch(() => setError(q.refused.failed))
+			.catch(() => fail(q.refused.failed))
 			.finally(() => setQuickBusy(false));
 	};
 
@@ -732,8 +756,11 @@ export function Composer({
 				</Suspense>
 			)}
 			{!withBots && <QuickMenu chatId={chatId} menu={quickMenu} copy={copy.quick} />}
+			<div className="sr-only" role="status" aria-live="polite">
+				{quickSaid}
+			</div>
 			{quickBusy && (
-				<div className="quick-chip" role="status">
+				<div className="quick-chip" aria-hidden="true">
 					<span className="quick-chip-text">{copy.quick.writing}</span>
 				</div>
 			)}
@@ -851,9 +878,9 @@ export function Composer({
 					aria-invalid={error !== ""}
 					aria-autocomplete="list"
 					aria-controls={
-						inlineActive !== null ? inlineListId : mentionActive !== null ? mentionListId : !withBots && quickMenu.matches.length > 0 ? QUICK_MENU_ID(chatId) : undefined
+						inlineActive !== null ? inlineListId : mentionActive !== null ? mentionListId : quickOption !== undefined ? QUICK_MENU_ID(chatId) : undefined
 					}
-					aria-activedescendant={inlineActive ?? mentionActive ?? undefined}
+					aria-activedescendant={inlineActive ?? mentionActive ?? (quickOption === undefined ? undefined : QUICK_OPTION_ID(chatId, quickOption))}
 				/>
 				<div className="emoji-anchor">
 					<button

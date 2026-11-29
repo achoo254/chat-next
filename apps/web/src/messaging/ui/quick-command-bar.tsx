@@ -7,9 +7,11 @@ import { useState } from "react";
 import type { OpenToken } from "../../components/plain-text-box.tsx";
 import { AiMark } from "../../machines/ai-mark.tsx";
 import type { ScreensCopy } from "../copy/vi-screens.ts";
-import { quickMatches } from "./quick-commands.ts";
+import { quickMatches, type QuickChip } from "./quick-commands.ts";
 
 export const QUICK_MENU_ID = (chatId: number) => `quick-cmds-${chatId}`;
+/** An option's id, for the text box's aria-activedescendant. */
+export const QUICK_OPTION_ID = (chatId: number, name: string) => `${QUICK_MENU_ID(chatId)}-${name}`;
 
 export interface QuickMenuState {
 	readonly matches: readonly string[];
@@ -54,6 +56,7 @@ export function QuickMenu({ chatId, menu, copy }: { chatId: number; menu: QuickM
 					// eslint-disable-next-line jsx-a11y/click-events-have-key-events -- options never take focus: the composer's text box handles the arrow keys, Tab and Enter for this listbox (onKey)
 					<li
 						key={name}
+						id={QUICK_OPTION_ID(chatId, name)}
 						role="option"
 						data-id={`composer-quick-menu-${name}`}
 						aria-selected={position === menu.index}
@@ -71,15 +74,6 @@ export function QuickMenu({ chatId, menu, copy }: { chatId: number; menu: QuickM
 	);
 }
 
-/** The last quick write of this composer, as its chip shows it. */
-export interface QuickChip {
-	readonly text: string;
-	readonly link: string;
-	readonly undoLink: string;
-	/** Takes the write back on the machine; null when it cannot. */
-	readonly undo: (() => Promise<boolean>) | null;
-}
-
 export function QuickResultChip({ chip, copy, onClose }: { chip: QuickChip; copy: ScreensCopy["quick"]; onClose: () => void }) {
 	const [state, setState] = useState<"idle" | "busy" | "undone" | "failed">("idle");
 	const undo = chip.undo;
@@ -92,8 +86,9 @@ export function QuickResultChip({ chip, copy, onClose }: { chip: QuickChip; copy
 		);
 	};
 	return (
-		<div className="quick-chip" role="status" aria-label={copy.label} data-id="composer-quick-chip">
-			<span className="quick-chip-text">{state === "undone" ? copy.undone : state === "failed" ? copy.undoFailed : chip.text}</span>
+		// Announced through the composer's one live region (its text there), not as a region of its own.
+		<div className="quick-chip" role="group" aria-label={copy.label} data-id="composer-quick-chip">
+			<span className="quick-chip-text" aria-live="polite">{state === "undone" ? copy.undone : state === "failed" ? copy.undoFailed : chip.text}</span>
 			{state !== "undone" && chip.link !== "" && (
 				<a href={chip.link} target="_blank" rel="noopener noreferrer" data-id="composer-quick-chip-view">
 					{copy.view}

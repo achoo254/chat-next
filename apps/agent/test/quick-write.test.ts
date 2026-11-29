@@ -153,6 +153,44 @@ describe("quick writes", () => {
 		expect(calls.map((c) => c.tool)).toEqual(["get_profile_summary"]);
 	});
 
+	test("a repeated request id gets the first answer without writing twice; a failed write is tried again", async () => {
+		let fail = true;
+		const { host, calls } = fakeHost({
+			add_journal_entry: () => (fail ? toolError("internal", "down") : json({ journalEntry: { id: "j-9" } })),
+		});
+		const writer = new QuickWriter(host, { now: () => NOW });
+		const req = { target: QuickWriteTarget.JOURNAL, text: "x", title: "", requestId: "r-1" };
+		expect((await writer.write(req)).error).toBe(QuickWriteError.FAILED);
+		fail = false;
+		const [first, again] = await Promise.all([writer.write(req), writer.write(req)]);
+		expect(first.ok).toBe(true);
+		expect(again).toEqual(first);
+		expect(await writer.write(req)).toEqual(first);
+		expect(calls.filter((c) => c.tool === "add_journal_entry")).toHaveLength(2);
+	});
+
+	test("an undo that fails can be tried again", async () => {
+		let down = true;
+		const { host } = fakeHost({
+			add_journal_entry: () => json({ journalEntry: { id: "j-3" } }),
+			delete_journal_entry: () => (down ? toolError("internal", "down") : json({ deleted: "j-3" })),
+		});
+		const writer = new QuickWriter(host, { now: () => NOW });
+		const out = await writer.write({ target: QuickWriteTarget.JOURNAL, text: "x", title: "" });
+		expect((await writer.undo(out.undoToken)).ok).toBe(false);
+		down = false;
+		expect((await writer.undo(out.undoToken)).ok).toBe(true);
+	});
+
+	test("/thanhtich takes the open job with the newest start, whatever the order listed", async () => {
+		const { host, calls } = fakeHost({
+			get_profile_summary: () => json({ positions: [{ id: "p-a", startDate: "2018-01-01", endDate: null }, { id: "p-b", startDate: "2023-05-01", endDate: null }, { id: "p-c", startDate: "2024-01-01", endDate: "2024-06-01" }] }),
+			add_achievement: () => json({ achievement: { id: "a-2" } }),
+		});
+		await new QuickWriter(host, { now: () => NOW }).write({ target: QuickWriteTarget.ACHIEVEMENT, text: "x", title: "" });
+		expect(calls[1]?.args).toMatchObject({ positionId: "p-b" });
+	});
+
 	test("localDay is the machine's calendar day", () => {
 		expect(localDay(new Date(2026, 0, 5, 23, 59))).toBe("2026-01-05");
 	});

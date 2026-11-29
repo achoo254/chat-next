@@ -547,11 +547,11 @@ describe("quick writes over the link", () => {
     const phone = await generateKeyPair();
     trustDevice(m.config, phone.publicKey, "phone");
     const l = await link(m, phone);
-    const done = await l.request("q1", { case: "quickWrite", value: { target: QuickWriteTarget.MEMORY, text: "thử lệnh nhanh", title: "" } });
+    const done = await l.request("q1", { case: "quickWrite", value: { target: QuickWriteTarget.MEMORY, text: "thử lệnh nhanh", title: "", requestId: "r-1" } });
     expect(done?.case === "quickWriteResult" && [done.value.ok, done.value.link]).toEqual([true, "https://kb.example/d/1"]);
     const undo = await l.request("q2", { case: "quickWriteUndo", value: { undoToken: "t-1" } });
     expect(undo?.case === "quickWriteResult" && undo.value.error).toBe(QuickWriteError.UNDO_GONE);
-    expect(asked).toEqual([{ target: QuickWriteTarget.MEMORY, text: "thử lệnh nhanh", title: "" }, "t-1"]);
+    expect(asked).toEqual([{ target: QuickWriteTarget.MEMORY, text: "thử lệnh nhanh", title: "", requestId: "r-1" }, "t-1"]);
 
     const bare = await machine();
     cores.push(bare.core);

@@ -1019,6 +1019,8 @@ export const enScreens: ScreensCopy = {
 		},
 		misplaced: "A quick command must start the message box, one at a time. Nothing was sent.",
 		inEdit: "Quick commands do not work while editing a message. Nothing was saved.",
+		withFiles: "A quick command takes no files: send the files on their own or remove them from the tray. Nothing was written.",
+		notHere: "Quick commands only run in the message box. Nothing was sent.",
 		offline: "Your machine is off: none of your machines is online to write it. The text stays in the box.",
 		outdated: (machine: string) => `${machine} needs a tunelo update for quick commands. The text stays in the box.`,
 		refused: {

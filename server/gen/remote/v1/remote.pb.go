@@ -7055,10 +7055,14 @@ func (*Frame_QuickWriteUndo) isFrame_Body() {}
 func (*Frame_QuickWriteResult) isFrame_Body() {}
 
 type QuickWrite struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        QuickWriteTarget       `protobuf:"varint,1,opt,name=target,proto3,enum=remote.v1.QuickWriteTarget" json:"target,omitempty"`
-	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	Title         string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Target QuickWriteTarget       `protobuf:"varint,1,opt,name=target,proto3,enum=remote.v1.QuickWriteTarget" json:"target,omitempty"`
+	Text   string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Title  string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// Chosen by A for one command; A sends the same id again when it retries
+	// (a timeout, the user leaving the chat), and B answers a repeat within ten
+	// minutes with the first result instead of writing twice.
+	RequestId     string `protobuf:"bytes,4,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7110,6 +7114,13 @@ func (x *QuickWrite) GetText() string {
 func (x *QuickWrite) GetTitle() string {
 	if x != nil {
 		return x.Title
+	}
+	return ""
+}
+
+func (x *QuickWrite) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
 	}
 	return ""
 }
@@ -30527,12 +30538,14 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"quickWrite\x12F\n" +
 	"\x10quick_write_undo\x18\xd0\x01 \x01(\v2\x19.remote.v1.QuickWriteUndoH\x00R\x0equickWriteUndo\x12L\n" +
 	"\x12quick_write_result\x18\xd1\x01 \x01(\v2\x1b.remote.v1.QuickWriteResultH\x00R\x10quickWriteResultB\x06\n" +
-	"\x04bodyJ\x04\bf\x10gJ\x04\bg\x10hJ\x04\bh\x10iR\btotp_setR\x13totp_status_requestR\vtotp_status\"k\n" +
+	"\x04bodyJ\x04\bf\x10gJ\x04\bg\x10hJ\x04\bh\x10iR\btotp_setR\x13totp_status_requestR\vtotp_status\"\x8a\x01\n" +
 	"\n" +
 	"QuickWrite\x123\n" +
 	"\x06target\x18\x01 \x01(\x0e2\x1b.remote.v1.QuickWriteTargetR\x06target\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\"/\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x04 \x01(\tR\trequestId\"/\n" +
 	"\x0eQuickWriteUndo\x12\x1d\n" +
 	"\n" +
 	"undo_token\x18\x01 \x01(\tR\tundoToken\"\x89\x02\n" +

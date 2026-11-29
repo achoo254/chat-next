@@ -439,6 +439,10 @@ message QuickWrite {
   QuickWriteTarget target = 1;
   string text = 2;
   string title = 3;
+  // Chosen by A for one command; A sends the same id again when it retries
+  // (a timeout, the user leaving the chat), and B answers a repeat within ten
+  // minutes with the first result instead of writing twice.
+  string request_id = 4;
 }
 
 // Takes back a write whose QuickWriteResult carried an undo_token (kept on

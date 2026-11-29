@@ -22,6 +22,7 @@ import { isOwnAccount, queryKind, usePeopleSearch } from "./people-search.ts";
 import { ContactsGlyph } from "./contacts-glyph.tsx";
 import { ChatAvatar, CopyButton, copyText, DialogHead, Modal, Switch, useDomId } from "./parts.tsx";
 import { useUi } from "./ui-context.tsx";
+import { parseQuickCommand } from "./quick-commands.ts";
 import { usePrivateChatFailure } from "./private-chat-failure.ts";
 import { usePhotoDraft, useUploadPhoto } from "./photo-crop.tsx";
 
@@ -590,6 +591,11 @@ export function ForwardDialog({ chatId, seq, seqs, onClose }: CloseProps & { cha
 		}
 	};
 	const send = async () => {
+		// A quick command never goes out as a message, here neither: it runs in the composer only (quick-commands.ts).
+		if (parseQuickCommand(comment).kind !== "none") {
+			toasts.show(copy.quick.notHere);
+			return;
+		}
 		setBusy(true);
 		try {
 			await forwardAll(comment.trim());
