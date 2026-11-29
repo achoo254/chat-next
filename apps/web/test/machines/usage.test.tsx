@@ -446,6 +446,42 @@ describe("the Hiệu quả page", () => {
 		await waitFor(() => expect(machine.sent("usageReportRequest")).toHaveLength(2), WAIT);
 	});
 
+	it("switches the digests into the operators' group without reading the report again", async () => {
+		const digest = { enabled: true, chosen: false, refused: false, lastSentAt: 0n };
+		const answer = usageSide();
+		usageAnswer = (frame) => {
+			const body = frame.body;
+			if (body.case === "usageSettingsSet" && body.value.opsDigest !== undefined) {
+				digest.enabled = body.value.opsDigest;
+				digest.chosen = body.value.opsDigest;
+			}
+			const out = answer(frame);
+			const first = out[0];
+			if (first?.case === "usageSettings") return [{ case: "usageSettings", value: { rules: first.value.rules ?? [], opsDigest: { ...digest } } }];
+			return out;
+		};
+		open({ page: "usage", machine: "1", key: KEY });
+		await unfold(u.controls);
+		const section = await screen.findByRole("region", { name: u.opsDigest.title }, WAIT);
+		const toggle = within(section).getByRole("checkbox", { name: u.opsDigest.label });
+		expect((toggle as HTMLInputElement).checked).toBe(true);
+		expect(section.textContent).toContain(u.opsDigest.fallback);
+		await waitFor(() => expect(machine.sent("usageReportRequest")).toHaveLength(1), WAIT);
+		await userEvent.click(toggle);
+		await waitFor(() => expect((toggle as HTMLInputElement).checked).toBe(false), WAIT);
+		await userEvent.click(toggle);
+		await waitFor(() => expect(section.textContent).toContain(u.opsDigest.chosen), WAIT);
+		expect(machine.sent("usageSettingsSet")).toEqual([expect.objectContaining({ rules: [], opsDigest: false }), expect.objectContaining({ rules: [], opsDigest: true })]);
+		expect(machine.sent("usageReportRequest")).toHaveLength(1);
+	});
+
+	it("an older machine shows no switch for the operators' group", async () => {
+		open({ page: "usage", machine: "1", key: KEY });
+		await unfold(u.controls);
+		await screen.findByRole("region", { name: u.settingsTitle }, WAIT);
+		expect(screen.queryByRole("region", { name: u.opsDigest.title })).toBeNull();
+	});
+
 	it("deletes the ledger only after the confirmation in the page", async () => {
 		const confirm = vi.spyOn(window, "confirm");
 		open({ page: "usage", machine: "1", key: KEY });
