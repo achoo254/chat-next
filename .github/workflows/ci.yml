@@ -339,29 +339,6 @@ jobs:
       - run: pnpm proto:gen
       - run: git diff --exit-code -- packages/proto-ts/src/gen server/gen
 
-  # Go format, vet and golangci-lint, beside the tests.
-  go-lint:
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: server
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # No Go build cache here: the test jobs save it, with the race builds they need.
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: server/go.mod
-          cache: false
-      - run: test -z "$(gofmt -l .)"
-      - run: go vet ./...
-      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
-        with:
-          version: v2.12.2
-          working-directory: server
-
   # The race tests on three runners: the bridge engine, the slowest package
   # (about 2 minutes of tests that run one after another), split in two by
   # test name, and every other package (new ones too) together.
@@ -431,6 +408,17 @@ jobs:
           test -n "$names"
           echo "engine half $n: $(echo "$names" | wc -l) tests"
           go test -race -count=1 -run "^($(echo "$names" | paste -sd'|'))\$" "$engine"
+      # Go format, vet and golangci-lint ride on the second engine half, the
+      # shortest Go job; they run even when its tests fail.
+      - if: matrix.part == 'engine-2' && (success() || failure())
+        run: test -z "$(gofmt -l .)"
+      - if: matrix.part == 'engine-2' && (success() || failure())
+        run: go vet ./...
+      - if: matrix.part == 'engine-2' && (success() || failure())
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.12.2
+          working-directory: server
       # A green run saves its own cache when the job ends: drop this part's older
       # ones so they do not push the repo's other caches out of its 10 GB.
       - name: Drop older race build caches of this part
