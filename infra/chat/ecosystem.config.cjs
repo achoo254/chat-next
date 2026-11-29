@@ -14,6 +14,8 @@ module.exports = {
 			gid: "chat",
 			instances: 1,
 			exec_mode: "fork",
+			// pm2 runs as root: no git metadata lookups (vizion) in the release directory.
+			vizion: false,
 			// Photos are decoded in-process within a 256 MiB budget
 			// (server/README.md, Media); GOMEMLIMIT makes the Go GC return
 			// that memory before pm2's cap is near.

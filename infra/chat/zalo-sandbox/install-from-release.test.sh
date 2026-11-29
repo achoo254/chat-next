@@ -130,6 +130,40 @@ make_release "$WORK/bad" zalo.me evil.com
 run install "$WORK/bad" >/dev/null
 if [ "$(snapshot)" = "$before" ]; then pass "a refused release leaves the last good files in place"; else fail "a refused release leaves the last good files in place"; fi
 
+# 13. A named pipe in place of the bundle is refused at once (nothing reads it, so nothing hangs); skipped
+# where pipes cannot be made.
+make_release "$WORK/bad" "${GOOD[@]}"
+rm "$WORK/bad/zalo-sidecar/zalo-sidecar.cjs"
+if mkfifo "$WORK/bad/zalo-sidecar/zalo-sidecar.cjs" 2>/dev/null && [ -p "$WORK/bad/zalo-sidecar/zalo-sidecar.cjs" ]; then
+	timeout 20 env ZALO_SIDECAR_DIR="$WORK/dest/sidecar" ZALO_HOSTS="$WORK/dest/etc/hosts.conf" ZALO_IPSET_REFRESH="$WORK/refresh.sh" \
+		bash "$SCRIPT" install "$WORK/bad" >"$WORK/out.txt" 2>&1
+	status=$?
+	if [ "$status" -eq 0 ]; then fail "refuses a named pipe"; elif [ "$status" -eq 124 ]; then fail "a named pipe hangs the install"; else pass "refuses a named pipe"; fi
+else
+	echo "skip - named pipes cannot be made here"
+fi
+
+# 14. A directory in place of the bundle is refused.
+make_release "$WORK/bad" "${GOOD[@]}"
+rm "$WORK/bad/zalo-sidecar/zalo-sidecar.cjs"
+mkdir "$WORK/bad/zalo-sidecar/zalo-sidecar.cjs"
+if run install "$WORK/bad"; then fail "refuses a directory as the bundle"; else pass "refuses a directory as the bundle"; fi
+
+# 15. What is installed is the private copy that was checked, and that copy is gone afterwards, after a
+# success as after a refusal.
+mkdir -p "$WORK/tmp"
+make_release "$WORK/r4" "${GOOD[@]}"
+if TMPDIR="$WORK/tmp" run install "$WORK/r4" && cmp -s "$WORK/r4/zalo-sidecar/zalo-sidecar.cjs" "$WORK/dest/sidecar/zalo-sidecar.cjs" &&
+	[ -z "$(ls -A "$WORK/tmp")" ]; then pass "installs from a private copy and removes it"; else fail "installs from a private copy and removes it"; fi
+make_release "$WORK/bad" zalo.me evil.com
+TMPDIR="$WORK/tmp" run install "$WORK/bad"
+if [ -z "$(ls -A "$WORK/tmp")" ]; then pass "a refusal removes the private copy"; else fail "a refusal removes the private copy"; fi
+
+# 16. The installed files are not linked to the release: changing the release afterwards changes nothing.
+before="$(cat "$WORK/dest/sidecar/zalo-sidecar.cjs")"
+echo changed >>"$WORK/r4/zalo-sidecar/zalo-sidecar.cjs"
+if [ "$(cat "$WORK/dest/sidecar/zalo-sidecar.cjs")" = "$before" ]; then pass "the installed bundle is independent of the release"; else fail "the installed bundle is independent of the release"; fi
+
 echo
 if [ "$fails" -eq 0 ]; then echo "all passed"; else echo "$fails failed"; fi
 exit "$fails"

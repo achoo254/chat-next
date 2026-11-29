@@ -45,7 +45,7 @@ khởi động lại), cài `activate-incoming.sh` thành `/usr/local/sbin/stun-
 sẵn dòng cho lệnh đó (`infra/chat/setup-deploy-user.sh`).
 
 **Dự phòng khi CI hỏng:** chạy trên máy dev (không build trên máy chủ). Script từ chối cây chưa sạch và commit chưa lên
-`origin/main`, chạy bước cài admin như trên, rồi đi qua cùng `stun-activate-incoming`. Cần `cargo` có target `x86_64-unknown-linux-musl` (hoặc `aarch64-…` theo máy chủ) và, ngoài Linux, `cargo-zigbuild` + `zig`.
+`origin/main`, chạy bước cài admin như trên, upload bằng user `chat-deploy` (root không ghi vào `/opt/chat/incoming`) rồi gọi `stun-activate-incoming` qua sudo của user đó, như workflow. Activate chép bản upload (đọc bằng `chat-deploy`) vào thư mục `mktemp -d` chỉ root vào được dưới `/opt` (không phải `/tmp`), `chmod` và kiểm trên bản chép đó. Cần `cargo` có target `x86_64-unknown-linux-musl` (hoặc `aarch64-…` theo máy chủ) và, ngoài Linux, `cargo-zigbuild` + `zig`.
 
 ```bash
 SSH_TARGET=<user>@<SERVER_65_IP> SSH_OPTS="-i <key> -p <SSH_PORT> -o IdentitiesOnly=yes" bash infra/stun/deploy.sh

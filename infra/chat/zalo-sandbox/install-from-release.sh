@@ -12,6 +12,8 @@
 # root deploy (infra/chat/deploy.sh):
 #   - the bundle must be a plain file of a bounded size whose SHA-256 matches its .sha256 file; it is
 #     code that runs as the sandbox user `zalo`, so `install` puts it in place like the rest of the release;
+#   - every check runs on a private copy of the three files (tar, in a mktemp directory), and `install`
+#     installs that same copy, never the release's files by path;
 #   - every host in hosts.conf must be a plain lower-case name under zalo.me, or one of the few exact
 #     hosts named in EXTRA_HOSTS below. Widening the firewall beyond zalo.me therefore needs a change
 #     to this script, which CI cannot make.
@@ -31,9 +33,9 @@ EXTRA_HOSTS=" jr.zaloapp.com "
 MAX_BUNDLE_BYTES=$((8 * 1024 * 1024))
 MAX_HOSTS=64
 
-BUNDLE="$DIR/zalo-sidecar/zalo-sidecar.cjs"
-DIGEST="$DIR/zalo-sidecar/zalo-sidecar.cjs.sha256"
-HOSTS="$DIR/zalo-sandbox/hosts.conf"
+REL_BUNDLE=zalo-sidecar/zalo-sidecar.cjs
+REL_DIGEST=zalo-sidecar/zalo-sidecar.cjs.sha256
+REL_HOSTS=zalo-sandbox/hosts.conf
 
 die() {
 	echo "install-from-release: $*" >&2
@@ -89,14 +91,30 @@ fi
 	exit 0
 }
 
+# Everything below reads and installs a private copy of the three files, never the release by path: a file of
+# the release swapped for a symbolic link after the check would otherwise be what `install` copies. tar copies
+# a link or a special file as itself (it neither follows nor reads it), and the checks then refuse it.
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/zalo-release.XXXXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+for f in "$REL_BUNDLE" "$REL_DIGEST" "$REL_HOSTS"; do
+	[ -f "$DIR/$f" ] && [ ! -L "$DIR/$f" ] || die "missing or not a plain file: $f"
+done
+# Bounded before the copy, and again on the copy below.
+[ "$(stat -c %s "$DIR/$REL_BUNDLE")" -le "$MAX_BUNDLE_BYTES" ] || die "bundle is larger than $MAX_BUNDLE_BYTES bytes"
+tar -C "$DIR" -cf - "$REL_BUNDLE" "$REL_DIGEST" "$REL_HOSTS" |
+	tar -C "$WORK" -xf - --no-same-owner --no-same-permissions || die "could not copy the Zalo files of the release"
+BUNDLE="$WORK/$REL_BUNDLE"
+DIGEST="$WORK/$REL_DIGEST"
+HOSTS="$WORK/$REL_HOSTS"
+
 validate() {
 	local f
 	for f in "$BUNDLE" "$DIGEST" "$HOSTS"; do
-		[ -f "$f" ] && [ ! -L "$f" ] || die "missing or not a plain file: ${f#"$DIR"/}"
+		[ -f "$f" ] && [ ! -L "$f" ] || die "missing or not a plain file: ${f#"$WORK"/}"
 	done
 	[ "$(stat -c %s "$BUNDLE")" -le "$MAX_BUNDLE_BYTES" ] || die "bundle is larger than $MAX_BUNDLE_BYTES bytes"
 	[ "$(wc -l <"$DIGEST")" -eq 1 ] && grep -Eq '^[0-9a-f]{64}  zalo-sidecar\.cjs$' "$DIGEST" || die "the .sha256 file is not '<64 hex>  zalo-sidecar.cjs'"
-	(cd "$DIR/zalo-sidecar" && sha256sum -c --status zalo-sidecar.cjs.sha256) || die "bundle does not match its .sha256 file"
+	(cd "$WORK/zalo-sidecar" && sha256sum -c --status zalo-sidecar.cjs.sha256) || die "bundle does not match its .sha256 file"
 	validate_hosts "$HOSTS"
 }
 
