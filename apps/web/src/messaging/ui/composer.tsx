@@ -43,9 +43,14 @@ import { sizeLimitLabel } from "../media/size-limit-label.ts";
 import { openAiPanel, useCell, useIntent, useUi } from "./ui-context.tsx";
 import { mentionEntities, type PickedMention } from "./mention-entities.ts";
 import { keepQuickChip, parseQuickCommand, quickChipOf, quickRequestId, settleQuickRequest, type QuickChip, type QuickParse } from "./quick-commands.ts";
-import { QUICK_MENU_ID, QUICK_OPTION_ID, QuickMenu, QuickResultChip, useQuickMenu } from "./quick-command-bar.tsx";
+import { QUICK_MENU_ID, QUICK_OPTION_ID, useQuickMenu } from "./quick-menu-state.ts";
 
 const AttachMenu = lazy(() => import("./attach-menu.tsx"));
+// The quick command list and chips load with the first "/" or quick write.
+const quickBar = () => import("./quick-command-bar.tsx");
+const QuickMenu = lazy(() => quickBar().then((m) => ({ default: m.QuickMenu })));
+const QuickBusy = lazy(() => quickBar().then((m) => ({ default: m.QuickBusy })));
+const QuickResultChip = lazy(() => quickBar().then((m) => ({ default: m.QuickResultChip })));
 const EmojiPicker = lazy(() => import("./emoji-picker.tsx").then((m) => ({ default: m.EmojiPicker })));
 const StickerPicker = lazy(() => import("./sticker-picker.tsx").then((m) => ({ default: m.StickerPicker })));
 // The reply/edit and link preview bars load the first time one shows.
@@ -755,16 +760,23 @@ export function Composer({
 					<ComposeBar chatId={chatId} onCancel={cancelByUser} />
 				</Suspense>
 			)}
-			{!withBots && <QuickMenu chatId={chatId} menu={quickMenu} copy={copy.quick} />}
+			{quickOption !== undefined && (
+				<Suspense fallback={null}>
+					<QuickMenu chatId={chatId} menu={quickMenu} copy={copy.quick} />
+				</Suspense>
+			)}
 			<div className="sr-only" role="status" aria-live="polite">
 				{quickSaid}
 			</div>
-			{quickBusy && (
-				<div className="quick-chip" aria-hidden="true">
-					<span className="quick-chip-text">{copy.quick.writing}</span>
-				</div>
+			{(quickBusy || quickChip !== null) && (
+				<Suspense fallback={null}>
+					{quickBusy ? (
+						<QuickBusy copy={copy.quick} />
+					) : (
+						quickChip !== null && <QuickResultChip key={quickChip.text + quickChip.link} chip={quickChip} copy={copy.quick} onClose={() => setQuickChip(null)} />
+					)}
+				</Suspense>
 			)}
-			{quickChip !== null && !quickBusy && <QuickResultChip key={quickChip.text + quickChip.link} chip={quickChip} copy={copy.quick} onClose={() => setQuickChip(null)} />}
 			{error !== "" && (
 				<div className="composer-error" role="alert">
 					{error}

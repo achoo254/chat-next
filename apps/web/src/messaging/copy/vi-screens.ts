@@ -1037,7 +1037,7 @@ export const viScreens = {
 		withFiles: "Lệnh nhanh không kèm tệp: gửi tệp riêng hoặc bỏ tệp khỏi khay. Chưa ghi gì.",
 		/** A quick command typed where it does not run (the forward dialog's comment). */
 		notHere: "Lệnh nhanh chỉ chạy trong ô soạn tin. Chưa gửi gì.",
-		offline: "Máy đang tắt: không có máy nào của bạn online để ghi. Chữ vẫn giữ trong ô soạn.",
+		offline: "Máy đang tắt: không có máy nào của bạn đang bật để ghi. Chữ vẫn giữ trong ô soạn.",
 		outdated: (machine: string) => `${machine} cần cập nhật tunelo để dùng lệnh nhanh. Chữ vẫn giữ trong ô soạn.`,
 		refused: {
 			secret: "Nội dung có thông tin bí mật (token, khoá, mật khẩu): không ghi.",
