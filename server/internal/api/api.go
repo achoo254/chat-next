@@ -345,7 +345,16 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	digest := watch.NewDigest(watch.DigestConfig{TenantID: cfg.TenantID, Pool: st.Pool(), Group: opsGroup, Logger: logger.With("component", "watch")})
 	loops = append(loops, bulk.Run, newWatcher(cfg, st, chatSvc, hookSvc, opsGroup, logger).Run, digest.Run)
 	if assistantSvc != nil {
-		loops = append(loops, assistantSvc.Run)
+		// Overdue open items and reply cap warnings go out through the
+		// assistant's chat; without the assistant there is nowhere to write.
+		reminders, err := replyassist.NewReminders(replies, replyassist.ReminderDeps{
+			Chats: chatSvc, Bot: botAPI, Push: pushSvc, Origin: publicOrigin,
+		})
+		if err != nil {
+			cancel()
+			return nil, err
+		}
+		loops = append(loops, assistantSvc.Run, reminders.Run)
 	}
 	if mediaSvc != nil {
 		app.Handler = byHost(cfg.Media.PublicURL.Host, withExportDownloads(privacySvc, mediaSvc.Handler()), mux)
