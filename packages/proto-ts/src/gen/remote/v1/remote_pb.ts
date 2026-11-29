@@ -1503,7 +1503,7 @@ export type Frame = Message<"remote.v1.Frame"> & {
     case: "agentServiceControl";
   } | {
     /**
-     * Quick commands of the Chat composer (/nho, /ghi, /nhatky, /thanhtich):
+     * Quick commands of the Chat composer (tunelo 3.38.0+; /nho, /ghi, /nhatky, /thanhtich):
      * a write to the Knowledge Base or Hành Trình the machine makes with its
      * own sign-in, no AI turn; see "quick writes" below. An older tunelo
      * answers these with ERROR_REASON_UNSUPPORTED_REQUEST.
