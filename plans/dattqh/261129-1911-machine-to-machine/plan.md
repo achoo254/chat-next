@@ -1,6 +1,6 @@
 # Máy → máy qua tunelo: AI trên máy này làm việc trên máy kia
 
-Trạng thái: chờ duyệt · Tier tổng: L (server Chat, tunelo, web, proto; đổi hợp đồng giữa các bên)
+Trạng thái: đã chốt 29/11/2026, chờ làm · Tier tổng: L (server Chat, tunelo, web, proto; đổi hợp đồng giữa các bên)
 
 ## Vì sao
 
@@ -18,13 +18,14 @@ Trong một phiên claude do tunelo mở trên máy A, claude:
 
 Mọi lời gọi đi qua relay có mã hoá đầu cuối như thiết bị hiện nay. Không mở cổng nào ra Internet.
 
-## Ranh giới an toàn (đề xuất, chờ chốt ở "Câu hỏi")
+## Ranh giới an toàn (chốt 29/11/2026)
 
 - Máy B **mặc định không nhận** máy khác. Chủ bật từng máy trên web (Quản lý máy › máy B › "Nhận việc từ máy khác của tôi"),
   có ghi nhật ký đồng ý và push như khi có thiết bị mới.
 - Chạy lệnh shell (mục 3) là bậc riêng, tắt mặc định, chỉ bật bằng `tunelo config remote-exec on` **trong terminal của chính máy
   B** (giống `mcp-local-writes`: cần terminal thật và gõ `yes`).
-- Phía A: mọi tool ghi máy → máy cần thẻ duyệt trên thiết bị, kể cả khi phiên A ở `bypassPermissions` (khác tool ghi hiện có).
+- Phía A: tool ghi máy → máy theo đúng luật tool ghi hiện có của tunelo: thẻ duyệt trên thiết bị ở default, acceptEdits, plan,
+  auto; phiên A ở `bypassPermissions` thì chạy không cần thẻ (người dùng chốt: chủ máy đã chấp nhận rủi ro khi đặt chế độ đó).
 - Phía B: AI trên B vẫn chạy theo chế độ quyền của chính B; câu hỏi duyệt của B về thiết bị của người dùng như hôm nay. Máy A
   **không** trả lời hộ được (`ThreadRespond`, đổi chế độ quyền bị từ chối với kết nối từ máy).
 - Không có tool chép file và không có shell tương tác (PTY) trong đợt này.
@@ -47,7 +48,8 @@ Phụ thuộc: 1 → 2 → 3; 4 làm song song với 3 sau khi 1 xong; 5 cuối.
   `ifconfig`, `traceroute` trên Mac và nhận đầu ra; giao cho AI trên Mac "kiểm dung lượng đĩa và báo lại" và đọc được câu trả lời.
 - Chiều ngược lại Mac → PC làm được như trên.
 - Máy B chưa bật công tắc: mọi lời gọi bị từ chối, lý do rõ. Tắt công tắc khi đang nối: kết nối bị cắt trong một heartbeat.
-- Không có thẻ duyệt trên thiết bị thì tool ghi không chạy (kể cả `bypassPermissions` ở A; kể cả Bash trong phiên A cầm vé).
+- Ngoài `bypassPermissions`, không có thẻ duyệt trên thiết bị thì tool ghi không chạy (kể cả Bash trong phiên A cầm vé);
+  ở `bypassPermissions` thì chạy ngay.
 - `remote-exec` tắt: lệnh shell bị từ chối dù công tắc web bật.
 - Lint, typecheck, test các gói liên quan xanh; CI xanh; deploy theo thứ tự ở pha 5.
 
@@ -56,10 +58,9 @@ Phụ thuộc: 1 → 2 → 3; 4 làm song song với 3 sau khi 1 xong; 5 cuối.
 - Chép file, rsync, shell tương tác, chuyển cổng tuỳ ý.
 - Gỡ Tailscale: chỉ làm sau nghiệm thu, và hỏi người dùng trước.
 
-## Câu hỏi chờ chốt
+## Quyết định (người dùng chốt 29/11/2026)
 
-1. Lệnh shell (mục 3) có làm trong đợt này không, hay chỉ giao việc cho AI trên máy kia? Đề xuất: **có**, vì thay được `ssh mac`
-   cho việc kiểm nhanh; giao việc cho AI chậm hơn nhiều với lệnh một dòng.
-2. Thẻ duyệt cho mỗi lời gọi ghi ở A, kể cả `bypassPermissions`? Đề xuất: **có**, có nút "cho phép máy B trong phiên này" cho
-   lệnh chỉ đọc (danh sách lệnh đọc định sẵn), còn lại duyệt từng lần.
-3. Giới hạn lệnh shell: thời gian tối đa và cỡ đầu ra. Đề xuất: 120 s mặc định, tối đa 10 phút; đầu ra 256 KiB, cắt phần giữa.
+1. Làm lệnh shell (mục 3) trong đợt này.
+2. Không thêm thẻ duyệt riêng cho máy → máy: theo luật tool ghi hiện có, `bypassPermissions` ở A không cần duyệt. Không làm nút
+   "cho phép máy B trong phiên này".
+3. Lệnh shell: 120 s mặc định, tối đa 10 phút; đầu ra tối đa 256 KiB, dài hơn thì cắt phần giữa.
