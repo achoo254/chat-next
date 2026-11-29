@@ -10,7 +10,9 @@
 // allowed. Those calls do not pass tunelo's read-only ticket, so the turn
 // also has `--max-turns`. No slash command, no saved session; the
 // account picked on the machine, from the home folder; a hard timeout. The
-// prompt goes on stdin; the answer comes back as Claude's JSON result.
+// prompt goes on stdin; the answer comes back as Claude's JSON result. Before
+// the run, the direct servers leave claude's needs-auth cache, which would
+// otherwise skip a server that once refused even with a valid sign-in.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
@@ -22,6 +24,8 @@ import { SESSION_MCP_SERVER } from "../../mcp/session-mcp-server.ts";
 import { ONEDASH_READ_TOOLS } from "../../mcp/work-facts/onedash-read-proxy.ts";
 import type { OnedashDirectSource } from "../../mcp/work-facts/work-credentials.ts";
 import { claudeEnv } from "./accounts/account.ts";
+import { defaultClaudeHome } from "./accounts/paths.ts";
+import { forgetNeedsAuth } from "./mcp-needs-auth-cache.ts";
 
 const MAX_OUTPUT_CHARS = 256 * 1024;
 
@@ -106,6 +110,8 @@ export async function runAnalysisTurn(turn: AnalysisTurn): Promise<AnalysisAnswe
 	writePrivateFile(configPath, JSON.stringify(analysisMcpConfig(http.config, turn.direct)));
 	try {
 		const env = claudeEnv(turn.accountDir, { ...http.env, ...loopbackNoProxy() });
+		// The config folder this claude runs with: a server it once cached as needing sign-in is tried again.
+		forgetNeedsAuth(defaultClaudeHome(env), (turn.direct ?? []).map((server) => server.name));
 		return answerOf(await runOnce(turn.bin, analysisArgs(turn.model, configPath, turn.tools, turn.direct, turn.maxTurns), env, turn.prompt, turn.timeoutMs));
 	} finally {
 		rmSync(configPath, { force: true });
