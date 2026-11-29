@@ -3,7 +3,9 @@ package chat
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	appv1 "app.local/server/gen/app/v1"
 	"connectrpc.com/connect"
@@ -22,13 +24,30 @@ func (h *harness) inboxLevelsOf(userID int64) []appv1.InboxLevel {
 	return out
 }
 
+// arrive imports a message of a person of the other app into a linked chat
+// of owner, as the bridge does when it arrives there; its seq.
+func (h *harness) arrive(chatID, owner, from int64, text string) int64 {
+	h.t.Helper()
+	var seqs []int64
+	err := h.importInto(chatID, owner, func(it *ImportTx) error {
+		var err error
+		seqs, err = it.Append(context.Background(), []ImportMessage{{FromID: from, Date: time.Now(), Text: text, Notify: true}})
+		return err
+	})
+	if err != nil || len(seqs) != 1 {
+		h.t.Fatalf("import: %v %v", seqs, err)
+	}
+	return seqs[0]
+}
+
 func TestInboxLevelIsSetByTheMachineAndClearedByReadingOrWriting(t *testing.T) {
 	h := newHarness(t, nil)
 	ctx := context.Background()
 	a, b := h.user("a"), h.user("b")
 	chatID := h.group(a, b)
 	h.linkChat(a, chatID, "both")
-	h.send(b, chatID, "Anh xem giúp em hợp đồng trước 5 giờ nhé?")
+	lan := h.puppet(chatID, "lan")
+	h.arrive(chatID, a, lan, "Anh xem giúp em hợp đồng trước 5 giờ nhé?")
 
 	got, err := h.svc.SetInboxLevel(ctx, a, chatID, InboxNow, 0.9)
 	if err != nil {
@@ -57,7 +76,7 @@ func TestInboxLevelIsSetByTheMachineAndClearedByReadingOrWriting(t *testing.T) {
 	}
 
 	// Reading the chat to its newest message clears it.
-	last := h.send(b, chatID, "Gấp lắm ạ").GetMessage().GetSeq()
+	last := h.arrive(chatID, a, lan, "Gấp lắm ạ")
 	if _, err := h.svc.SetInboxLevel(ctx, a, chatID, InboxNow, 0.9); err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +92,7 @@ func TestInboxLevelIsSetByTheMachineAndClearedByReadingOrWriting(t *testing.T) {
 	}
 
 	// Writing in the chat clears it too.
-	h.send(b, chatID, "Anh ơi?")
+	h.arrive(chatID, a, lan, "Anh ơi?")
 	if _, err := h.svc.SetInboxLevel(ctx, a, chatID, InboxLater, 0.9); err != nil {
 		t.Fatal(err)
 	}
@@ -82,19 +101,29 @@ func TestInboxLevelIsSetByTheMachineAndClearedByReadingOrWriting(t *testing.T) {
 		t.Fatalf("after writing = %v", d)
 	}
 
+	// So does reading it in the other app.
+	newest := h.arrive(chatID, a, lan, "Còn một việc nữa")
+	if _, err := h.svc.SetInboxLevel(ctx, a, chatID, InboxNow, 0.9); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.importInto(chatID, a, func(it *ImportTx) error {
+		_, err := it.MarkOwnerRead(ctx, newest)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := h.dialogOf(a, chatID); d.GetInboxLevel() != appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED {
+		t.Fatalf("after reading in the other app = %v", d)
+	}
+
 	want := []appv1.InboxLevel{
 		appv1.InboxLevel_INBOX_LEVEL_NOW, appv1.InboxLevel_INBOX_LEVEL_LATER, appv1.InboxLevel_INBOX_LEVEL_INFO,
 		appv1.InboxLevel_INBOX_LEVEL_NOW, appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED,
 		appv1.InboxLevel_INBOX_LEVEL_LATER, appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED,
+		appv1.InboxLevel_INBOX_LEVEL_NOW, appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED,
 	}
-	if levels := h.inboxLevelsOf(a); len(levels) != len(want) {
+	if levels := h.inboxLevelsOf(a); !slices.Equal(levels, want) {
 		t.Fatalf("updates = %v, want %v", levels, want)
-	} else {
-		for i := range want {
-			if levels[i] != want[i] {
-				t.Fatalf("updates = %v, want %v", levels, want)
-			}
-		}
 	}
 	if levels := h.inboxLevelsOf(b); len(levels) != 0 {
 		t.Fatalf("other member got %v", levels)
@@ -108,7 +137,7 @@ func TestInboxLevelIsRefusedForChatsThatAreNeverLevelled(t *testing.T) {
 
 	bridged := h.group(a, b)
 	h.linkChatTo("zalo", a, bridged, "both")
-	h.send(b, bridged, "Chào anh")
+	h.arrive(bridged, a, h.puppet(bridged, "lan"), "Chào anh")
 	if got, err := h.svc.SetInboxLevel(ctx, a, bridged, InboxLater, 0.7); err != nil || !got.Applied {
 		t.Fatalf("a Zalo chat: %+v, %v", got, err)
 	}
@@ -117,7 +146,7 @@ func TestInboxLevelIsRefusedForChatsThatAreNeverLevelled(t *testing.T) {
 	if _, err := h.svc.SetInboxLevel(ctx, stranger, bridged, InboxNow, 0.9); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a stranger's level: %v", err)
 	}
-	// Hidden from AI: refused, and the level it had stays untouched by the machine.
+	// Hidden from AI: refused, and the machine's level never lands.
 	if _, err := h.svc.SetDialogHiddenFromAI(ctx, a, bridged, true); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +165,7 @@ func TestInboxLevelIsRefusedForChatsThatAreNeverLevelled(t *testing.T) {
 	}
 	other := h.group(a, b)
 	h.linkChatTo("slack", a, other, "both")
-	h.send(b, other, "Chào anh")
+	h.arrive(other, a, h.puppet(other, "minh"), "Chào anh")
 	if _, err := h.svc.SetInboxLevel(ctx, a, other, InboxNow, 0.9); !errors.Is(err, ErrInboxNotBridged) {
 		t.Fatalf("a chat of another app: %v", err)
 	}
@@ -144,7 +173,7 @@ func TestInboxLevelIsRefusedForChatsThatAreNeverLevelled(t *testing.T) {
 	// Muted.
 	muted := h.group(a, b)
 	h.linkChat(a, muted, "both")
-	h.send(b, muted, "Chào anh")
+	h.arrive(muted, a, h.puppet(muted, "tom"), "Chào anh")
 	if _, err := h.svc.SetDialogMute(ctx, a, muted, 0, true); err != nil {
 		t.Fatal(err)
 	}
