@@ -6,10 +6,13 @@
 # reach, checks it, moves it to /opt/chat/releases/<id>, replaces its nginx
 # conf with the reviewed copy from the root-owned /opt/chat/infra/nginx (so an
 # upload cannot change nginx), and runs /opt/chat/infra/activate-release.sh.
-# The Zalo sidecar bundle and firewall host list in the release are checked first and
-# installed after activation (infra/chat/zalo-sandbox/install-from-release.sh).
-# Infra scripts themselves change only through a root deploy
-# (infra/chat/deploy.sh).
+# The Zalo sidecar bundle and firewall host list in the release are checked first; after
+# activation the bundle (code run as the sandbox user `zalo`) is installed and the host
+# list is only compared with the installed one, with a warning when they differ
+# (infra/chat/zalo-sandbox/install-from-release.sh).
+# The release never changes the host: infra scripts, the nginx conf, the firewall host
+# list and this script itself change only through a root deploy (infra/chat/deploy.sh,
+# then setup-deploy-user.sh for this command).
 set -euo pipefail
 ROOT=/opt/chat
 ID="${1:?usage: chat-activate-incoming <release-id>}"
@@ -50,7 +53,7 @@ chmod 755 "$STAGE/$ID/server"
 
 # The Zalo sidecar bundle and the firewall host list travel with the release. They are checked here,
 # before anything is activated: a release whose host list reaches outside zalo.me, or whose bundle
-# does not match its digest, is refused. They are installed only after the release is active.
+# does not match its digest, is refused. Only the bundle is installed, after the release is active.
 ZALO_INSTALL="$ROOT/infra/zalo-sandbox/install-from-release.sh"
 if [ -f "$ZALO_INSTALL" ]; then
 	if ! bash "$ZALO_INSTALL" validate "$STAGE/$ID"; then

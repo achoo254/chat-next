@@ -13,10 +13,23 @@
 # Optional: STUN_BIN=<prebuilt linux binary> skips the build.
 # Needs cargo with the <arch>-unknown-linux-musl target and, on a non-Linux
 # machine, cargo-zigbuild (zig as the linker). Never builds on the server.
+#
+# This is also the admin path for what a release cannot change: before the
+# install it runs infra/stun/install-on-server.sh on the server (user `stun`,
+# the systemd unit, the activation command /usr/local/sbin/stun-activate-incoming).
+# `--setup-only` runs just that step, without a build or an install:
+#   SSH_TARGET=... SSH_OPTS=... bash infra/stun/deploy.sh --setup-only
 # The script never changes firewall rules, nginx or DNS: it only reports the
 # state of UDP 3478. Rollback is in infra/stun/README.md.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+
+setup_only=0
+case "${1:-}" in
+  "") ;;
+  --setup-only) setup_only=1 ;;
+  *) echo "usage: deploy.sh [--setup-only]" >&2; exit 2 ;;
+esac
 
 # The release must be exactly a commit that is already on origin/main.
 if [ -n "$(git status --porcelain)" ]; then
@@ -37,6 +50,16 @@ else
   : "${SSH_TARGET:?set SSH_TARGET (with SSH_OPTS) or REMOTE_SHELL}"
   # shellcheck disable=SC2206
   remote=(ssh ${SSH_OPTS:-} "$SSH_TARGET")
+fi
+
+# Admin setup from this commit's infra/stun, in a throwaway directory on the server (not in the deploy user's
+# incoming directory). The remote command is expanded on the server, hence the quoting.
+echo "== admin setup (user stun, systemd unit, activation command)"
+COPYFILE_DISABLE=1 tar --no-xattrs -C infra/stun -czf - stun-responder.service activate-incoming.sh install-on-server.sh |
+  "${remote[@]}" "set -e; s=\$(mktemp -d); trap 'rm -rf \"\$s\"' EXIT; tar -xzf - --no-same-owner -C \"\$s\"; bash \"\$s/install-on-server.sh\" \"\$s\""
+if [ "$setup_only" = 1 ]; then
+  echo "== done (setup only)"
+  exit 0
 fi
 
 # TMPDIR picks where the throwaway build lands (it is deleted on exit).
@@ -65,14 +88,13 @@ else
   cp "$CARGO_TARGET_DIR/$target/release/stun-responder" "$bundle/stun-responder"
 fi
 chmod 755 "$bundle/stun-responder"
-cp infra/stun/stun-responder.service infra/stun/install-on-server.sh "$bundle/"
+cp infra/stun/stun-responder.service "$bundle/"
 ls -l "$bundle/stun-responder"
 
 echo "== upload and install (the same step as the stun-deploy workflow; it waits for any other install)"
 id="$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short=12 HEAD)"
-cp infra/stun/activate-incoming.sh "$bundle/"
-# One SSH session: the bundle travels on stdin into /opt/chat/incoming/stun-<id>, the install command is refreshed
-# from it, then runs. The command is expanded on the server except for the id, hence the quoting.
+# One SSH session: the bundle travels on stdin into /opt/chat/incoming/stun-<id>, then the activation installed by
+# the setup step above runs. The command is expanded on the server except for the id, hence the quoting.
 COPYFILE_DISABLE=1 tar --no-xattrs -C "$bundle" -czf - . | "${remote[@]}" \
-  "set -e; d=/opt/chat/incoming/stun-$id; mkdir -p \"\$d\"; tar -xzf - -C \"\$d\"; install -m 755 -o root -g root \"\$d/activate-incoming.sh\" /usr/local/sbin/stun-activate-incoming; /usr/local/sbin/stun-activate-incoming $id"
+  "set -e; d=/opt/chat/incoming/stun-$id; mkdir -p \"\$d\"; tar -xzf - -C \"\$d\"; /usr/local/sbin/stun-activate-incoming $id"
 echo "== done"

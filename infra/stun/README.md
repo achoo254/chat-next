@@ -26,12 +26,26 @@ tường lửa máy chủ và nhà cung cấp để UDP 3478 đi vào.
 nhất của quy tắc deploy mỗi lần push (`docs/deploy-standard.md` của workspace `hoandat-app`), vì stun ít đổi và không có
 app phía sau. Workflow build binary musl x86_64 trên CI, upload bằng user `chat-deploy` vào
 `/opt/chat/incoming/stun-<id>` rồi chạy `sudo /usr/local/sbin/stun-activate-incoming <id>`
-([`activate-incoming.sh`](activate-incoming.sh): `flock` trên `/run/stun-activate.lock`, kiểm bundle, rồi
-`install-on-server.sh` như dưới). Cài lệnh đó một lần bằng root: `install -m 755 infra/stun/activate-incoming.sh
-/usr/local/sbin/stun-activate-incoming`; sudoers của `chat-deploy` có sẵn dòng cho nó (`infra/chat/setup-deploy-user.sh`).
+([`activate-incoming.sh`](activate-incoming.sh): `flock` trên `/run/stun-activate.lock`, kiểm bundle, chạy thử
+`--version` **bằng user `stun`** (không bao giờ bằng root), cài binary vào `/usr/local/bin/stun-responder`, `restart`, rồi
+in trạng thái dịch vụ, cổng, tường lửa và `free -m` trước/sau). Từ chối nếu UDP 3478 đã bị chương trình khác giữ.
+
+Bản upload **không đổi được máy chủ**: không file nào của bản upload chạy bằng root; user `stun`, unit systemd và chính
+lệnh `stun-activate-incoming` chỉ cài bằng [`install-on-server.sh`](install-on-server.sh) từ máy dev qua SSH admin.
+Activate chỉ so sánh: unit của bundle khác bản đang cài thì in cảnh báo và vẫn cài binary. Lý do: khoá deploy nằm trên
+GitHub; nếu lộ, bản upload không được là đường lên root. Đổi unit hay `activate-incoming.sh` thì sau khi push chạy bước
+cài admin, rồi mới chạy workflow:
+
+```bash
+SSH_TARGET=<user>@<SERVER_65_IP> SSH_OPTS="-i <key> -p <SSH_PORT> -o IdentitiesOnly=yes" bash infra/stun/deploy.sh --setup-only
+```
+
+Bước đó (chạy lại an toàn) tạo user `stun` nếu chưa có, cài unit khi đổi (`daemon-reload`, `enable`, dịch vụ đang chạy thì
+khởi động lại), cài `activate-incoming.sh` thành `/usr/local/sbin/stun-activate-incoming`; sudoers của `chat-deploy` có
+sẵn dòng cho lệnh đó (`infra/chat/setup-deploy-user.sh`).
 
 **Dự phòng khi CI hỏng:** chạy trên máy dev (không build trên máy chủ). Script từ chối cây chưa sạch và commit chưa lên
-`origin/main`, rồi đi qua cùng `stun-activate-incoming`. Cần `cargo` có target `x86_64-unknown-linux-musl` (hoặc `aarch64-…` theo máy chủ) và, ngoài Linux, `cargo-zigbuild` + `zig`.
+`origin/main`, chạy bước cài admin như trên, rồi đi qua cùng `stun-activate-incoming`. Cần `cargo` có target `x86_64-unknown-linux-musl` (hoặc `aarch64-…` theo máy chủ) và, ngoài Linux, `cargo-zigbuild` + `zig`.
 
 ```bash
 SSH_TARGET=<user>@<SERVER_65_IP> SSH_OPTS="-i <key> -p <SSH_PORT> -o IdentitiesOnly=yes" bash infra/stun/deploy.sh
@@ -39,9 +53,8 @@ SSH_TARGET=<user>@<SERVER_65_IP> SSH_OPTS="-i <key> -p <SSH_PORT> -o IdentitiesO
 REMOTE_SHELL="<đường dẫn>/lab-ssh.sh 65" bash infra/stun/deploy.sh
 ```
 
-Script hỏi kiến trúc máy chủ (`uname -m`), build vào thư mục tạm (đặt `TMPDIR` để chọn chỗ, xoá khi xong), gửi binary, unit và
-[`install-on-server.sh`](install-on-server.sh) qua một phiên SSH. Phía máy chủ: từ chối nếu UDP 3478 đã bị chương trình khác giữ, tạo người dùng `stun` nếu chưa có,
-chạy thử `--version`, cài, `enable` + `restart`, rồi in trạng thái dịch vụ, cổng, tường lửa và `free -m` trước/sau. Chạy lại an toàn (chỉ khởi động lại chính dịch vụ này).
+Script hỏi kiến trúc máy chủ (`uname -m`), build vào thư mục tạm (đặt `TMPDIR` để chọn chỗ, xoá khi xong), rồi gửi binary
+và unit qua một phiên SSH cho `stun-activate-incoming`. Chạy lại an toàn (chỉ khởi động lại chính dịch vụ này).
 `STUN_BIN=<binary linux có sẵn>` để bỏ bước build.
 
 ## Kiểm tra

@@ -5,6 +5,11 @@
 # builds on the server. The release id is <UTC time>-<commit 12 chars>; the
 # commit must be clean and already on origin/main. The server activates
 # it with infra/chat/activate-release.sh, which rolls back on failure.
+# This is the admin path for what a CI release cannot change: it syncs
+# infra/chat/ to the root-owned /opt/chat/infra (scripts, the reviewed nginx
+# conf) and installs the Zalo firewall host list. After it, when
+# activate-incoming.sh changed, reinstall the sudo command:
+#   bash /opt/chat/infra/setup-deploy-user.sh < /dev/null
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -55,3 +60,5 @@ $SSH "$SSH_TARGET" "chmod 755 $ROOT/releases/$id/server"
 echo "== activate"
 $SSH "$SSH_TARGET" "bash $ROOT/infra/activate-release.sh '$id'"
 $SSH "$SSH_TARGET" "bash $ROOT/infra/zalo-sandbox/install-from-release.sh install $ROOT/releases/$id"
+# The firewall host list is host configuration: only this root deploy installs it, from the synced infra copy.
+$SSH "$SSH_TARGET" "bash $ROOT/infra/zalo-sandbox/install-from-release.sh install-hosts $ROOT/infra/zalo-sandbox/hosts.conf"

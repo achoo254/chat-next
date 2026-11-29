@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prepares the shared server for the Zalo sidecar: its OS user, the firewall around that user, the
-# DNS-driven address list and the place for the reviewed bundle. Nothing here starts the sidecar
+# DNS-driven address list (and its host list hosts.conf) and the place for the reviewed bundle. Nothing here starts the sidecar
 # or turns the adapter on (that is the ZALO_* settings of chat-api, a separate step). Run as root,
 # from this directory:  bash setup-zalo-sandbox.sh
 # Idempotent. Only the Zalo user's own outgoing traffic is ever filtered.
@@ -28,7 +28,9 @@ install -m 755 "$HERE/zalo-sandboxctl" /usr/local/sbin/zalo-sandboxctl
 install -m 755 "$HERE/zalo-ipset-refresh" /usr/local/sbin/zalo-ipset-refresh
 install -m 644 "$HERE/zalo-ipset-refresh.service" "$HERE/zalo-ipset-refresh.timer" "$HERE/zalo-sandbox.service" /etc/systemd/system/
 install -d -m 755 /etc/zalo-sandbox /var/lib/zalo-sandbox
-[ -e /etc/zalo-sandbox/hosts.conf ] || install -m 644 "$HERE/hosts.conf" /etc/zalo-sandbox/hosts.conf
+# The host list changes only here and in a root deploy (infra/chat/deploy.sh), never from a CI release: the
+# same checks as a release's list (names under zalo.me), installed when it differs, then the addresses refreshed.
+bash "$HERE/install-from-release.sh" install-hosts "$HERE/hosts.conf"
 [ -e /etc/zalo-sandbox/mode ] || echo enforce >/etc/zalo-sandbox/mode
 # Root-owned, nobody else writes: the reviewed bundle is copied here by the deploy (or by hand).
 install -d -m 755 -o root -g root /opt/chat/zalo-sidecar
