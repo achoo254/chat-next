@@ -363,6 +363,35 @@ export class McpHost {
 		return this.clean(group, tool, result);
 	}
 
+	/** The owner left a group's tools on on this machine. */
+	groupOn(groupName: GroupName): boolean {
+		return this.enabled(groupName);
+	}
+
+	/**
+	 * A tool of an app's server, called by the service itself for the user (a
+	 * quick write typed on one of their devices): the machine's sign-in, the
+	 * group's switch and the tool list as for a session, the result redacted;
+	 * no session, no ticket, no approval card. Never a tool run in the service.
+	 */
+	async serviceCall(groupName: GroupName, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
+		const group = toolGroup(groupName);
+		if (!group || !this.enabled(group.name)) return failure(new Error(`The ${groupName} tools are off on this machine`));
+		if (!group.allowedTools.includes(tool) || runsInService(group, tool)) return failure(new Error(`${tool} is not a tool of ${groupName}'s server`));
+		const result = await this.remote.call(group, tool, args);
+		this.log(redactMessage(`mcp service: ${group.name} ${tool} ${result.isError ? "failed" : "ok"}`));
+		return this.clean(group, tool, result);
+	}
+
+	/** One of a group's internal tools (ToolGroup.internalTools), for the service itself; its answer stays in the service. */
+	async serviceCallInternal(groupName: GroupName, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
+		const group = toolGroup(groupName);
+		if (!group || !this.enabled(group.name)) return failure(new Error(`The ${groupName} tools are off on this machine`));
+		const result = await this.remote.callInternal(group, tool, args);
+		this.log(redactMessage(`mcp service: ${group.name} ${tool} ${result.isError ? "failed" : "ok"}`));
+		return result;
+	}
+
 	/** A sign-in secret or browser tool: only for a session tunelo opened; its result never holds a secret value (redact). */
 	private async callTicketTool(entry: Entry, who: string, group: string, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
 		if (!TICKET_GROUPS[group]?.includes(tool)) return failure(new Error(`${tool} is not a tool tunelo offers`));

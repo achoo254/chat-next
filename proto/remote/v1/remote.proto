@@ -399,7 +399,89 @@ message Frame {
     // service process" below. A → B.
     AgentRestart agent_restart = 205;
     AgentServiceControl agent_service_control = 206;
+    // Quick commands of the Chat composer (/nho, /ghi, /nhatky, /thanhtich):
+    // a write to the Knowledge Base or Hành Trình the machine makes with its
+    // own sign-in, no AI turn; see "quick writes" below. An older tunelo
+    // answers these with ERROR_REASON_UNSUPPORTED_REQUEST.
+    // A → B, answered with QuickWriteResult
+    QuickWrite quick_write = 207;
+    // A → B, answered with QuickWriteResult
+    QuickWriteUndo quick_write_undo = 208;
+    // B → A
+    QuickWriteResult quick_write_result = 209;
   }
+}
+
+// --- quick writes -------------------------------------------------------------
+//
+// The user typed the command themselves, so there is no approval card: the
+// machine calls the app's own MCP tool through the service's MCP host, with
+// the account's sign-in on the machine, its secret redaction and its secret
+// check (a text holding a credential is refused before anything leaves the
+// machine). No AI session opens and nothing goes into the chat.
+
+enum QuickWriteTarget {
+  QUICK_WRITE_TARGET_UNSPECIFIED = 0;
+  // kb `remember`: the user's AI memory (title: the topic; empty: the
+  // machine's default topic).
+  QUICK_WRITE_TARGET_MEMORY = 1;
+  // kb `save_note` (both of its calls, on the machine): a private note
+  // (title required).
+  QUICK_WRITE_TARGET_NOTE = 2;
+  // Hành Trình `add_journal_entry`, dated today on the machine.
+  QUICK_WRITE_TARGET_JOURNAL = 3;
+  // Hành Trình `add_achievement` (kind achievement, dated today), on the
+  // user's current job: the newest one without an end date, else the newest.
+  QUICK_WRITE_TARGET_ACHIEVEMENT = 4;
+}
+
+message QuickWrite {
+  QuickWriteTarget target = 1;
+  string text = 2;
+  string title = 3;
+}
+
+// Takes back a write whose QuickWriteResult carried an undo_token (kept on
+// the machine for an hour, used once).
+message QuickWriteUndo {
+  string undo_token = 1;
+}
+
+enum QuickWriteError {
+  QUICK_WRITE_ERROR_UNSPECIFIED = 0;
+  // The text holds a secret (a token, a key, a password value) or a number
+  // never kept (an identity or bank account number): nothing was written.
+  QUICK_WRITE_ERROR_SECRET = 1;
+  // The machine's sign-in does not cover the app yet (`tunelo login`).
+  QUICK_WRITE_ERROR_SIGNED_OUT = 2;
+  // The owner turned the app's tools off on the machine.
+  QUICK_WRITE_ERROR_OFF = 3;
+  // An achievement needs a job, and Hành Trình has none.
+  QUICK_WRITE_ERROR_NO_JOB = 4;
+  // Empty, too long, a note without a title, an unknown target.
+  QUICK_WRITE_ERROR_INVALID = 5;
+  // The undo token is unknown, used or expired.
+  QUICK_WRITE_ERROR_UNDO_GONE = 6;
+  // The app refused or could not be reached (message: why, in English).
+  QUICK_WRITE_ERROR_FAILED = 7;
+}
+
+message QuickWriteResult {
+  bool ok = 1;
+  QuickWriteTarget target = 2;
+  // What was written, as the app named it: the memory's topic, the note's
+  // title, the start of the journal entry or achievement.
+  string title = 3;
+  // Opens what was written (https of the app's own origin); empty when the
+  // app gave none.
+  string link = 4;
+  // The Knowledge Base's page that takes a memory back; empty otherwise.
+  string undo_link = 5;
+  // For QuickWriteUndo, when the machine can take the write back itself.
+  string undo_token = 6;
+  QuickWriteError error = 7;
+  // In English, for logs and devices that do not know the error.
+  string message = 8;
 }
 
 // --- chat inbox (tunelo 3.28.0+) ----------------------------------------------

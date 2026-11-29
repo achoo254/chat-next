@@ -270,6 +270,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"save_assessment",
 		],
 		twoStepTools: [],
+		// The undo of a quick write (quick-write/quick-write.ts): the service deletes only the record it wrote itself.
+		internalTools: ["delete_journal_entry", "delete_achievement"],
 	},
 ];
 

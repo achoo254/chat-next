@@ -60,6 +60,7 @@ import { type UsageApi, type UsageFrame, handleUsage } from "./usage-link.ts";
 import { LedgerUnreadable } from "../usage/ledger.ts";
 import type { ObservatoryEventSink, ObservatoryHub } from "../observatory/hub/observatory-hub.ts";
 import type { ChatInbox } from "../chat-inbox/chat-inbox.ts";
+import type { QuickWriter } from "../quick-write/quick-write.ts";
 import type { CaptureService } from "../capture/capture-service.ts";
 import { captureLangOf } from "../capture/capture-settings.ts";
 import { chatInboxStateBody } from "../chat-inbox/inbox-wire.ts";
@@ -123,6 +124,8 @@ export type LinkContext = {
   observatory?: Pick<ObservatoryHub, "listSessions" | "watch" | "unwatch" | "forget" | "earlier" | "content" | "station">;
   /** Chats whose new messages go into their AI session (ChatInboxList and the requests beside it); absent where the machine has none (tests). */
   chatInbox?: Pick<ChatInbox, "list" | "set" | "remove">;
+  /** The composer's quick writes to the Knowledge Base and Hành Trình (QuickWrite); absent where the machine has no MCP host (tests). */
+  quickWrite?: Pick<QuickWriter, "write" | "undo">;
   /** Screenshots of the machine's screens (tunelo-capture, ADR 0031); absent where the machine has none (tests). */
   capture?: Pick<CaptureService, "request" | "forget">;
 };
@@ -1059,6 +1062,18 @@ export class Connection {
                 ? inbox.remove(b.value.chatId)
                 : inbox.list();
           return this.send(id, { case: "chatInboxState", value: chatInboxStateBody(items) });
+        }
+        case "quickWrite":
+        case "quickWriteUndo": {
+          const writer = this.ctx.quickWrite;
+          if (!writer) return this.send(id, { case: "error", value: refusal("this machine makes no quick writes", ErrorReason.UNSUPPORTED_REQUEST) });
+          // The app may take a moment: answered later, by id.
+          const run = b.case === "quickWrite" ? writer.write({ target: b.value.target, text: b.value.text, title: b.value.title }) : writer.undo(b.value.undoToken);
+          void run.then(
+            (value) => this.send(id, { case: "quickWriteResult", value }),
+            (err: unknown) => this.sendError(id, err),
+          );
+          return;
         }
         case "projectConfigGet": {
           const dir = b.value.dir;

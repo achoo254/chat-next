@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type MessageInitShape, create, toBinary } from "@bufbuild/protobuf";
-import { ErrorCode, ErrorReason, type Frame, FrameSchema, HandshakeErrorCode, MachineInfoSchema, ThreadState } from "@achoo254/chat-proto/remote/remote";
+import { ErrorCode, ErrorReason, type Frame, FrameSchema, HandshakeErrorCode, MachineInfoSchema, QuickWriteError, QuickWriteTarget, ThreadState } from "@achoo254/chat-proto/remote/remote";
 import { HandshakeFailure, type KeyPair, type Session, generateKeyPair, startHandshake, toBase64Url } from "@achoo254/chat-remote-protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConfigStore, TRUST_MAX_AGE_MS } from "../src/config.ts";
@@ -526,5 +526,38 @@ describe("folders macOS protects", () => {
     const again = await l.request("9", { case: "dirList", value: { path: join(documents, "repo"), showHidden: false } });
     expect(again?.case === "error" && again.value.reason).toBe(ErrorReason.MAC_FOLDER_ACCESS);
     expect(m.audit.list(10).map((e) => [e.action, e.detail])).toContainEqual(["mac_folder_access", "revoke"]);
+  });
+});
+
+describe("quick writes over the link", () => {
+  it("hands QuickWrite and QuickWriteUndo to the machine's writer and answers its result; without one they are unsupported", async () => {
+    const asked: unknown[] = [];
+    const writer = {
+      write: async (req: { target: QuickWriteTarget; text: string; title: string }) => {
+        asked.push(req);
+        return { ok: true, target: req.target, title: "Ghi nhanh", link: "https://kb.example/d/1", undoLink: "", undoToken: "", error: QuickWriteError.UNSPECIFIED, message: "" };
+      },
+      undo: async (token: string) => {
+        asked.push(token);
+        return { ok: false, target: QuickWriteTarget.UNSPECIFIED, title: "", link: "", undoLink: "", undoToken: "", error: QuickWriteError.UNDO_GONE, message: "gone" };
+      },
+    };
+    const m = await machine([fakeProvider()], { quickWrite: writer });
+    cores.push(m.core);
+    const phone = await generateKeyPair();
+    trustDevice(m.config, phone.publicKey, "phone");
+    const l = await link(m, phone);
+    const done = await l.request("q1", { case: "quickWrite", value: { target: QuickWriteTarget.MEMORY, text: "thử lệnh nhanh", title: "" } });
+    expect(done?.case === "quickWriteResult" && [done.value.ok, done.value.link]).toEqual([true, "https://kb.example/d/1"]);
+    const undo = await l.request("q2", { case: "quickWriteUndo", value: { undoToken: "t-1" } });
+    expect(undo?.case === "quickWriteResult" && undo.value.error).toBe(QuickWriteError.UNDO_GONE);
+    expect(asked).toEqual([{ target: QuickWriteTarget.MEMORY, text: "thử lệnh nhanh", title: "" }, "t-1"]);
+
+    const bare = await machine();
+    cores.push(bare.core);
+    trustDevice(bare.config, phone.publicKey, "phone");
+    const old = await link(bare, phone);
+    const refused = await old.request("q3", { case: "quickWrite", value: { target: QuickWriteTarget.MEMORY, text: "x", title: "" } });
+    expect(refused?.case === "error" && refused.value.reason).toBe(ErrorReason.UNSUPPORTED_REQUEST);
   });
 });

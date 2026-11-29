@@ -72,6 +72,7 @@ import { InboxStore } from "./chat-inbox/inbox-store.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
+import { QuickWriter } from "./quick-write/quick-write.ts";
 import { type MemoryIndex, parseMemoryIndex } from "./core/chat-memory.ts";
 
 const MAX_CONNECTIONS = 16;
@@ -165,6 +166,8 @@ export class Machine {
   private readonly observatorySwitch: ObservatorySwitch;
   /** Chats whose new messages go into their AI session (chat-inbox/chat-inbox.ts). */
   readonly chatInbox: ChatInbox;
+  /** The composer's quick writes, through the MCP host (quick-write/quick-write.ts); absent without one (tests). */
+  private readonly quickWriter: QuickWriter | undefined;
   /** The inbox's client of Chat's MCP, with the machine's sign-in. */
   private readonly chatRemote: RemoteProxy;
   private announcingProjects: ReturnType<typeof setTimeout> | undefined;
@@ -408,6 +411,25 @@ export class Machine {
       provider: async () => (await this.machineInfo()).providers.find((p) => p.loginState !== LoginState.NEEDS_LOGIN)?.id ?? "",
       log: this.log,
     });
+    const mcp = opts.mcp;
+    this.quickWriter = mcp
+      ? new QuickWriter(
+          {
+            groupOn: (group) => mcp.groupOn(group),
+            serviceCall: (group, tool, args) => mcp.serviceCall(group, tool, args),
+            serviceCallInternal: (group, tool, args) => mcp.serviceCallInternal(group, tool, args),
+            appOrigin: (group) => {
+              try {
+                return new URL(access.endpoint(group)).origin;
+              } catch {
+                // Not signed in yet: no links.
+                return undefined;
+              }
+            },
+          },
+          { log: this.log },
+        )
+      : undefined;
     this.chatInbox.onChange((items) => {
       const value = chatInboxStateBody(items);
       for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatInboxState", value });
@@ -800,6 +822,7 @@ export class Machine {
         macFolders: this.macFolders,
         observatory: this.observatory.hub,
         chatInbox: this.chatInbox,
+        ...(this.quickWriter ? { quickWrite: this.quickWriter } : {}),
         onPing: () => (this.lastPing = Date.now()),
       },
     );
