@@ -82,7 +82,7 @@ describe("the digest texts", () => {
     expect(text).toContain("Phiên: 2 (hôm trước 1)");
     expect(text).toContain("Token: 2,5 Tr (+25% so với hôm trước)");
     expect(text).toContain("Commit: 3 (hôm trước 1)");
-    expect(text).toContain("• achoo254/chat-next: 2 Tr token, 30 lượt, ngữ cảnh trung vị 40 N");
+    expect(text).toContain("• achoo254/chat-next: 2 Tr token, 30 lượt chính, ngữ cảnh trung vị 40 N");
     expect(text).toContain("context 1 lần; thói quen tốn nhất: context (~$1,5 giá API)");
     expect(text).not.toMatch(/secret-project|s1|s2/);
     const week = weeklyText("2026-11-23", "2026-11-29", digestNumbers(r), digestNumbers(report(q, [])));
