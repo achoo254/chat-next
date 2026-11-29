@@ -39,6 +39,7 @@ describe("app switcher", () => {
 		const panel = within(rail).getByRole("dialog", { name: "Ứng dụng" });
 		expect(within(panel).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
 			`https://webnhanh.hoandat.com/?${UTM}`,
+			`https://hanhtrinh.hoandat.com/?${UTM}`,
 			`https://tieude.hoandat.com/?${UTM}`,
 			`https://scribe.hoandat.com/?${UTM}`,
 			`https://localman.hoandat.com/?${UTM}`,
