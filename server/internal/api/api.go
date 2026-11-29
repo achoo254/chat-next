@@ -401,7 +401,8 @@ func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Ori
 	return chatmcp.New(chatmcp.Config{
 		Resource: cfg.PublicOrigin() + "/mcp", Issuer: cfg.OIDCIssuer, ResourceName: names.AppName + " MCP",
 		TenantID: cfg.TenantID, IdP: idp, Store: st, Services: services, Limiter: limiter,
-		AllowOrigin: origins.Allowed, SessionKey: cfg.SessionKey, Logger: logger.With("component", "mcp"),
+		AllowOrigin: origins.Allowed, SessionKey: cfg.SessionKey, Operators: cfg.OperatorUserIDs,
+		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, Logger: logger.With("component", "mcp"),
 	})
 }
 

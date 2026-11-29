@@ -50,7 +50,13 @@ type Config struct {
 	AllowOrigin func(origin string) bool
 	// SessionKey keys the confirm tokens of the two-call tools.
 	SessionKey []byte
-	Logger     *slog.Logger
+	// Operators (CHAT_OPERATOR_USER_IDS) may use the infrastructure tools.
+	Operators []int64
+	// VictoriaMetricsURL and VictoriaLogsURL are the loopback origins the
+	// infrastructure tools read; both empty turns those tools off.
+	VictoriaMetricsURL string
+	VictoriaLogsURL    string
+	Logger             *slog.Logger
 }
 
 // Handler serves /mcp and its Protected Resource Metadata.
@@ -60,6 +66,7 @@ type Handler struct {
 	confirm     *confirmTokens
 	toolScopes  map[string]string
 	schemas     *mcp.SchemaCache
+	victoria    *victoria
 	mcp         http.Handler
 }
 
@@ -75,6 +82,10 @@ func New(cfg Config) (*Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	vic, err := newVictoria(cfg.VictoriaMetricsURL, cfg.VictoriaLogsURL)
+	if err != nil {
+		return nil, err
+	}
 	origin := strings.TrimSuffix(cfg.Resource, "/mcp")
 	h := &Handler{
 		cfg:         cfg,
@@ -82,6 +93,7 @@ func New(cfg Config) (*Handler, error) {
 		confirm:     confirm,
 		toolScopes:  map[string]string{},
 		schemas:     mcp.NewSchemaCache(),
+		victoria:    vic,
 	}
 	for _, t := range allTools() {
 		h.toolScopes[t.name] = t.scope

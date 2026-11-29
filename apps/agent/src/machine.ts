@@ -4,6 +4,7 @@
 // (device-trust.ts; a device dropped from the list loses its links at once),
 // the "needs you" push decision, and the usage hints (usage/notify.ts) to
 // connected devices and as a push.
+import { CLAUDE_TIER_MODEL, ROUTER_TIMEOUT_MS, routeTier } from "./core/model-router.ts";
 import { type IncomingMessage, type Server, createServer } from "node:http";
 import type { Duplex } from "node:stream";
 import { arch, homedir, hostname, platform } from "node:os";
@@ -358,6 +359,12 @@ export class Machine {
       ...(opts.mcp ? { sessionMcp: sessionMcpFor(opts.mcp, this.config, this.secrets, this.browser) } : {}),
       sessionMcpEnabled: () => this.sessionMcpEnabled(),
       advisorKeySet: () => this.advisorKeys.status().keySet,
+      // The assistant's routing: Claude sessions of a chat only, with the user's own Advisor key.
+      routeModel: async (provider, text) => {
+        if (provider !== "claude") return undefined;
+        const tier = await routeTier(text, await this.advisorKeys.key(), this.isSensitive, AbortSignal.timeout(ROUTER_TIMEOUT_MS + 500));
+        return tier === undefined ? undefined : CLAUDE_TIER_MODEL[tier];
+      },
       advisorAuto: () => this.config.get().advisorAuto === true,
       // Read when an Advisor thread opens or is asked, long after both are built.
       isKnownFolder: (dir) => this.projects.projectOf(dir) !== undefined,

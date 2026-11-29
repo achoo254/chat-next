@@ -329,6 +329,7 @@ describe("identity session", () => {
 			chat: "https://chat.example/mcp",
 			localman: "https://localman.example/mcp",
 			kb: "https://kb.example/mcp",
+			hanhtrinh: "https://hanhtrinh.example/mcp",
 		});
 		await session.replace(
 			issuer,
@@ -337,13 +338,13 @@ describe("identity session", () => {
 			AGENT_CLIENT_ID,
 			Object.values(resources),
 		);
-		for (const app of ["chat", "localman", "tunnel", "kb"] as const) {
+		for (const app of ["chat", "localman", "tunnel", "kb", "hanhtrinh"] as const) {
 			expect(session.covers(app)).toBe(true);
 			await session.getAppToken(app);
 		}
-		expect(fake.used.map((u) => u.resource)).toEqual([resources.chat, resources.localman, resources.tunnel, resources.kb]);
+		expect(fake.used.map((u) => u.resource)).toEqual([resources.chat, resources.localman, resources.tunnel, resources.kb, resources.hanhtrinh]);
 		expect(fake.used.every((u) => u.clientId === AGENT_CLIENT_ID)).toBe(true);
-		expect(JSON.parse(sessionText()).resources).toEqual([resources.tunnel, resources.chat, resources.localman, resources.kb]);
+		expect(JSON.parse(sessionText()).resources).toEqual([resources.tunnel, resources.chat, resources.localman, resources.kb, resources.hanhtrinh]);
 	});
 
 	test("a sign-in from before the Knowledge Base refreshes its own apps and never asks for kb", async () => {

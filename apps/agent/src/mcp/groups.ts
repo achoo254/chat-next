@@ -101,7 +101,7 @@ export interface McpSession {
 	chatFiles?: ChatFileSession;
 }
 
-export const GROUP_NAMES = ["tunnel", "chat", "localman", "kb"] as const;
+export const GROUP_NAMES = ["tunnel", "chat", "localman", "kb", "hanhtrinh"] as const;
 export type GroupName = (typeof GROUP_NAMES)[number];
 
 export interface ToolGroup {
@@ -173,6 +173,10 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"forward_messages",
 			"start_private_chat",
 			"send_file",
+			// Read-only monitoring of the server (VictoriaMetrics, VictoriaLogs); the Chat server answers its operators only.
+			"infra_status",
+			"query_metrics",
+			"query_logs",
 		],
 		writeTools: ["send_message", "send_media", "forward_messages", "start_private_chat", "send_file"],
 		twoStepTools: [],
@@ -216,6 +220,48 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		writeTools: ["save_note", "update_note"],
 		// The call without confirm_token only previews; the one with it saves.
 		twoStepTools: ["save_note", "update_note"],
+	},
+	{
+		// hanhtrinh-next apps/server/src/mcp: the user's career journey (jobs, income, skills, goals, journal).
+		// Every write goes through an approval card: the app has no two-step tools.
+		name: "hanhtrinh",
+		app: "hanhtrinh",
+		allowedTools: [
+			"get_profile_summary",
+			"compare_income_years",
+			"search_history",
+			"get_plan_progress",
+			"get_artwork_status",
+			"get_assessment_context",
+			"get_public_cv_link",
+			"upsert_position",
+			"add_achievement",
+			"set_income_year",
+			"add_salary_change",
+			"upsert_skill",
+			"add_certification",
+			"add_journal_entry",
+			"update_profile",
+			"upsert_goal",
+			"set_milestone_status",
+			"request_artwork",
+			"save_assessment",
+		],
+		writeTools: [
+			"upsert_position",
+			"add_achievement",
+			"set_income_year",
+			"add_salary_change",
+			"upsert_skill",
+			"add_certification",
+			"add_journal_entry",
+			"update_profile",
+			"upsert_goal",
+			"set_milestone_status",
+			"request_artwork",
+			"save_assessment",
+		],
+		twoStepTools: [],
 	},
 ];
 

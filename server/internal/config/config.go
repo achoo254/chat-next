@@ -36,6 +36,10 @@ const (
 	DefaultTenantDomain = "hoandat.com"
 	// DefaultAppURLScheme matches urlScheme in brand.config.json.
 	DefaultAppURLScheme = "com.hoandat.chat"
+	// DefaultVictoriaMetricsURL and DefaultVictoriaLogsURL are the Victoria
+	// stack on the same server (loopback only).
+	DefaultVictoriaMetricsURL = "http://127.0.0.1:8428"
+	DefaultVictoriaLogsURL    = "http://127.0.0.1:9428"
 )
 
 // SessionKeyMinLen is the minimum decoded length of SESSION_KEY.
@@ -127,6 +131,12 @@ type Config struct {
 	// cannot call other sites hosted on the same machine. The public
 	// addresses of the host's interfaces are refused as well (api role).
 	OutboundDeny []netip.Prefix
+	// VictoriaMetricsURL (VICTORIA_METRICS_URL) and VictoriaLogsURL
+	// (VICTORIA_LOGS_URL) are the origins the operators' read-only MCP
+	// infrastructure tools query. Only http(s) loopback origins are
+	// accepted: these tools must never reach another host.
+	VictoriaMetricsURL string
+	VictoriaLogsURL    string
 	// Media is nil when MEDIA_S3_ENDPOINT is unset: media RPCs then answer
 	// failed_precondition and AppConfig.upload_size_max_bytes is 0.
 	Media *Media
@@ -489,6 +499,21 @@ func Load(lookup Lookup) (Config, error) {
 		c.OutboundDeny = deny
 	}
 
+	for _, v := range []struct {
+		name, def string
+		dst       *string
+	}{
+		{"VICTORIA_METRICS_URL", DefaultVictoriaMetricsURL, &c.VictoriaMetricsURL},
+		{"VICTORIA_LOGS_URL", DefaultVictoriaLogsURL, &c.VictoriaLogsURL},
+	} {
+		origin, err := parseLoopbackOrigin(orDefault(v.name, v.def))
+		if err != nil {
+			errs = append(errs, invalid(v.name, err.Error()))
+			continue
+		}
+		*v.dst = origin
+	}
+
 	media, mediaErrs := loadMedia(get, production, c.PublicURL)
 	errs = append(errs, mediaErrs...)
 	c.Media = media
@@ -596,6 +621,23 @@ func parseOrigin(raw string) (*url.URL, error) {
 		return nil, errors.New("must not have a path, query or fragment")
 	}
 	return &url.URL{Scheme: u.Scheme, Host: strings.ToLower(u.Host)}, nil
+}
+
+// parseLoopbackOrigin accepts an http(s) origin whose host is localhost or
+// a loopback address, and returns it as scheme://host[:port].
+func parseLoopbackOrigin(raw string) (string, error) {
+	u, err := parseOrigin(raw)
+	if err != nil {
+		return "", err
+	}
+	host := u.Hostname()
+	if host != "localhost" {
+		addr, err := netip.ParseAddr(host)
+		if err != nil || !addr.IsLoopback() || addr.Zone() != "" {
+			return "", errors.New("must be a loopback origin like http://127.0.0.1:8428")
+		}
+	}
+	return u.Scheme + "://" + u.Host, nil
 }
 
 // decodeKey accepts standard or URL-safe base64, padded or not.

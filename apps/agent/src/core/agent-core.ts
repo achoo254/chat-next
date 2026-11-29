@@ -162,6 +162,8 @@ type ThreadMeta = {
   advisorQueue?: SavedQuestion[];
   /** The conversation of the Chat app this thread is the AI session of (ThreadCreate.chat), as a decimal string; unset for any other thread. */
   chatId?: string;
+  /** The user picked the model on a device: the router (model-router.ts) leaves it alone from then on. */
+  modelPinned?: boolean;
   /** The user opened this chat's session with the AI's memory off (ChatLink.memory_off): no index, no remembering. */
   memoryOff?: boolean;
   /** The chat inbox brought other people's messages into this session: whatever it remembers needs the user's approval. */
@@ -478,6 +480,11 @@ export type CoreOptions = {
   sessionMcp?: (threadId: string, scope?: TicketScope) => SessionMcpLease | undefined;
   /** The machine keeps a key for Advisor (a turn that never asked it is flagged only then). */
   advisorKeySet?: () => boolean;
+  /**
+   * The model a Chat conversation's session should answer `text` with (model-router.ts), or undefined to keep its
+   * model. Unset: no routing (tests, a machine without it).
+   */
+  routeModel?: (provider: string, text: string) => Promise<string | undefined>;
   /** Automatic Advisor is on for every session of the machine (AdvisorSetAuto), besides the sessions turned on one by one. */
   advisorAuto?: () => boolean;
   /** A folder the machine knows (one of its projects): an Advisor thread opens only in such a folder or one of a session. */
@@ -1299,6 +1306,8 @@ export class AgentCore {
     });
     if (mode !== "" || effort !== "" || chatId !== undefined) {
       if (chatId !== undefined) t.meta.chatId = chatId;
+      // A model picked when the chat's session opens is the user's: the router leaves it.
+      if (chatId !== undefined && req.model !== "") t.meta.modelPinned = true;
       if (chat?.memoryOff === true) t.meta.memoryOff = true;
       if (mode !== "") t.meta.permissionMode = mode;
       if (effort !== "") {
@@ -1766,7 +1775,19 @@ export class AgentCore {
     const attachments = (prepared?.attachments ?? []).map((a) => ({ ...a, size: BigInt(a.size) }));
     this.put(t, `user:${randomUUID()}`, { case: "text", value: { role: Role.USER, text, clientMsgId, attachments } });
     const images = prepared?.images ?? [];
+    await this.routeTurn(t, text);
     await this.startTurn(t, { text: textForAi(text, prepared?.files ?? []), ...(images.length ? { images } : {}) }, clientMsgId);
+  }
+
+  /**
+   * The assistant's routing: a Chat conversation's session whose model the user never picked answers each message
+   * with the model Jev picks for it. A switch shows in the session as a model change; any failure keeps the model.
+   */
+  private async routeTurn(t: Thread, text: string): Promise<void> {
+    if (!this.opts.routeModel || t.meta.chatId === undefined || t.meta.modelPinned || t.running) return;
+    const model = await this.opts.routeModel(t.meta.provider, text).catch(() => undefined);
+    if (!model || model === t.meta.model) return;
+    await this.setModel(t.meta.id, model, "router").catch(() => undefined);
   }
 
   /**
@@ -2146,8 +2167,13 @@ export class AgentCore {
     return out;
   }
 
-  async setModel(threadId: string, model: string): Promise<void> {
+  /** `by` "user": picked on a device, which also stops the router for the thread; "router": model-router.ts. */
+  async setModel(threadId: string, model: string, by: "user" | "router" = "user"): Promise<void> {
     const t = this.thread(threadId);
+    if (by === "user" && t.meta.chatId !== undefined && !t.meta.modelPinned) {
+      t.meta.modelPinned = true;
+      this.saveMeta(t);
+    }
     const from = t.meta.model;
     if (from === model) return;
     if (t.session?.setModel) await t.session.setModel(model);

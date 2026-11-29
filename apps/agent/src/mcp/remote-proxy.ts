@@ -89,7 +89,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** What an agent should read when a call fails before the tool ran. */
 /** What the user calls each app, for the one message a person is told to act on. */
-const PRODUCT: Readonly<Record<AppName, string>> = { tunnel: "Tunelo", chat: "the Chat app", localman: "Localman", kb: "Knowledge Base" };
+const PRODUCT: Readonly<Record<AppName, string>> = { tunnel: "Tunelo", chat: "the Chat app", localman: "Localman", kb: "Knowledge Base", hanhtrinh: "Hành Trình" };
 
 /**
  * The machine's sign-in does not hold the app's resource (signed in before

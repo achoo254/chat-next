@@ -32,8 +32,8 @@ const CHAT_TOKEN = "eyJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJjaGF0In0.c2lnY2hhdA";
 const LOCALMAN_TOKEN = "eyJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJsbSJ9.c2lnbG0";
 
 describe("the tool groups", () => {
-	test("are tunnel, chat, localman and kb, each write tool allowed, each two-step tool a write tool", () => {
-		expect(TOOL_GROUPS.map((g) => g.name)).toEqual(["tunnel", "chat", "localman", "kb"]);
+	test("are tunnel, chat, localman, kb and hanhtrinh, each write tool allowed, each two-step tool a write tool", () => {
+		expect(TOOL_GROUPS.map((g) => g.name)).toEqual(["tunnel", "chat", "localman", "kb", "hanhtrinh"]);
 		for (const group of TOOL_GROUPS) {
 			expect(group.app).toBe(group.name);
 			for (const tool of group.writeTools) expect(group.allowedTools).toContain(tool);

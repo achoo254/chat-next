@@ -27,6 +27,7 @@ Files: start_media_upload, PUT the bytes to its URLs, complete_media_upload, the
 Groups and channels: create_group, create_channel, add_members, update_chat_info, export_invite_link, get_forum_topics, create_forum_topic, set_admin; set_dialog_mute, set_dialog_pinned and set_dialog_unread_mark change only the user's own chat list.
 Contacts: get_contacts, add_contact, block_user, get_common_chats. Incoming webhooks of chats the user administers: list_incoming_hooks, get_incoming_hook_stats, list_incoming_hook_dead_letters, get_incoming_hook_audit.
 Bots: list_bots, get_bot_delivery (webhook and delivery state), list_bot_dead_letters.
+Server monitoring, for the chat's operators only (others get operator_only): infra_status, then query_metrics (PromQL/MetricsQL) and query_logs (LogsQL) to look deeper.
 Tools that say "two calls" (bot webhook, token and deletion, which also need bots:admin; incoming webhook creation, secret rotation, take-over and deletion) work like this:
 the first returns a preview and a confirm_token; show the preview to the user, and only after the user agrees call the tool again with the same arguments plus confirm_token.`
 
@@ -40,7 +41,7 @@ type toolDef struct {
 
 func allTools() []toolDef {
 	var all []toolDef
-	for _, group := range [][]toolDef{chatTools(), messageTools(), mediaTools(), groupTools(), contactTools(), hookTools(), botTools()} {
+	for _, group := range [][]toolDef{chatTools(), messageTools(), mediaTools(), groupTools(), contactTools(), hookTools(), botTools(), infraTools()} {
 		all = append(all, group...)
 	}
 	return all

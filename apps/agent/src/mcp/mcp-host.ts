@@ -553,6 +553,15 @@ export class McpHost {
 				write: { tool: exposed, title, method, url, headers: cardHeaders(headerList(enabled, "key")), collectionId, collectionName: redact(collectionName) },
 			};
 		}
+		if (found.group.name === "hanhtrinh") {
+			// The card names the change and shows its fields, so the owner sees what goes into the career record.
+			const fields = redact(JSON.stringify(input));
+			const cut = fields.length > PREVIEW_CHARS ? `${fields.slice(0, PREVIEW_CHARS)}… (${fields.length} characters)` : fields;
+			return {
+				summary: redact(`Change your Hành Trình record (${found.tool}): ${cut}`),
+				write: { tool: exposed, text: fields.slice(0, PREVIEW_CHARS), textLength: fields.length },
+			};
+		}
 		return { summary: "", write: { tool: exposed } };
 	}
 

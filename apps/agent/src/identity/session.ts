@@ -5,7 +5,8 @@
  * short-lived access tokens per resource, sealed beside it.
  *
  * `tunelo login` signs in as the client `tunelo-agent` for every resource
- * at once (a sign-in before the Knowledge Base holds the first three only). A session of the client `tunelo-cli` (taken over from an
+ * at once (a sign-in before the Knowledge Base holds the first three only, one before Hành Trình
+ * the first four: each asks `tunelo login` again for the app it lacks). A session of the client `tunelo-cli` (taken over from an
  * older install) holds the tunnel only and stays in use until such a sign-in
  * replaces it. The session records the resources its grant holds, and a
  * token is never asked for another one: the IdP answers that with
@@ -47,14 +48,14 @@ export { SessionExpiredError } from "@tunelo/client";
 
 export const SESSION_FILE = "session.json";
 
-/** The OAuth client of `tunelo login`: one grant for the tunnel, Chat, Localman and the Knowledge Base. */
+/** The OAuth client of `tunelo login`: one grant for the tunnel, Chat, Localman, the Knowledge Base and Hành Trình. */
 export const AGENT_CLIENT_ID = "tunelo-agent";
 /** Everything `tunelo-agent` asks for (the IdP grants this client no more). */
 export const AGENT_SCOPE =
-	"openid offline_access email tunnels:open tunnels:read chat:read chat:write machines:write mock:read mock:write client:read client:write client:send kb:read kb:write";
+	"openid offline_access email tunnels:open tunnels:read chat:read chat:write machines:write mock:read mock:write client:read client:write client:send kb:read kb:write ht:read ht:write";
 
 /** The apps of the one sign-in. */
-export const APPS = ["tunnel", "chat", "localman", "kb"] as const;
+export const APPS = ["tunnel", "chat", "localman", "kb", "hanhtrinh"] as const;
 export type AppName = (typeof APPS)[number];
 
 /**
@@ -66,7 +67,7 @@ const FIRST_AGENT_APPS: readonly AppName[] = ["tunnel", "chat", "localman"];
 /**
  * The resource (token `aud`) of each app for the IdP `issuer`:
  * `https://auth.<d>` signs in for `https://tunnel.<d>`, `https://chat.<d>/mcp`,
- * `https://localman.<d>/mcp` and `https://kb.<d>/mcp`. Another issuer (a local or staging IdP)
+ * `https://localman.<d>/mcp`, `https://kb.<d>/mcp` and `https://hanhtrinh.<d>/mcp`. Another issuer (a local or staging IdP)
  * keeps the domain of the default tunnel resource, as resourceOfIssuer does.
  */
 export function appResources(issuer: string): Record<AppName, string> {
@@ -76,6 +77,7 @@ export function appResources(issuer: string): Record<AppName, string> {
 		chat: `https://chat.${domain}/mcp`,
 		localman: `https://localman.${domain}/mcp`,
 		kb: `https://kb.${domain}/mcp`,
+		hanhtrinh: `https://hanhtrinh.${domain}/mcp`,
 	};
 }
 

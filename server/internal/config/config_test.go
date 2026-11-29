@@ -240,6 +240,37 @@ func TestLoadOperatorUserIDs(t *testing.T) {
 	}
 }
 
+func TestLoadVictoriaURLs(t *testing.T) {
+	env := validEnv()
+	c, err := Load(lookupFrom(env))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.VictoriaMetricsURL != DefaultVictoriaMetricsURL || c.VictoriaLogsURL != DefaultVictoriaLogsURL {
+		t.Fatalf("defaults = %q, %q", c.VictoriaMetricsURL, c.VictoriaLogsURL)
+	}
+	env["VICTORIA_METRICS_URL"] = "http://LOCALHOST:18428/"
+	env["VICTORIA_LOGS_URL"] = "https://[::1]:19428"
+	if c, err = Load(lookupFrom(env)); err != nil {
+		t.Fatal(err)
+	}
+	if c.VictoriaMetricsURL != "http://localhost:18428" || c.VictoriaLogsURL != "https://[::1]:19428" {
+		t.Fatalf("urls = %q, %q", c.VictoriaMetricsURL, c.VictoriaLogsURL)
+	}
+	for _, bad := range []string{
+		"http://10.0.0.5:8428", "http://example.com:8428", "ftp://127.0.0.1:8428",
+		"http://127.0.0.1:8428/api", "http://127.0.0.1:8428?x=1", "http://user@127.0.0.1:8428", "127.0.0.1:8428",
+	} {
+		env := validEnv()
+		env["VICTORIA_LOGS_URL"] = bad
+		_, err := Load(lookupFrom(env))
+		var ve *VarError
+		if !errors.As(err, &ve) || ve.Name != "VICTORIA_LOGS_URL" {
+			t.Fatalf("%q: err = %v", bad, err)
+		}
+	}
+}
+
 func TestLoadBotWebhookAllowLocal(t *testing.T) {
 	env := validEnv()
 	env["BOT_WEBHOOK_ALLOW_LOCAL"] = "true"
