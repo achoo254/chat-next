@@ -266,7 +266,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	machines, err := machineapi.New(machineapi.Config{
 		TenantID: cfg.TenantID, TenantDomain: cfg.TenantDomain, Resource: publicOrigin + "/mcp", AdmitNewUser: routes.AdmitSignup,
-		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc,
+		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc, Inbox: chatSvc,
 	},
 		st, idp, pushSvc, limiter, logger.With("component", "machineapi"))
 	if err != nil {

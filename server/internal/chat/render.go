@@ -142,18 +142,21 @@ type memberRow struct {
 	UnreadMark bool
 	// The member hid the chat from AI (the MCP endpoint).
 	HiddenFromAI bool
+	// InboxLevel: how much the chat needs an answer from the member
+	// (InboxNone, InboxNow, InboxLater, InboxInfo; inbox_level.go).
+	InboxLevel string
 }
 
 const memberColumns = `m.chat_id, m.user_id, m.role, m.permissions, m.inviter_id, m.joined_at, m.joined_seq,
 	m.visible_from_seq, m.read_outbox_max_seq, m.left_at IS NOT NULL, m.left_at, coalesce(m.left_seq, 0),
-	m.banned_at IS NOT NULL, m.mute_until, coalesce(m.pin_rank, 0), m.unread_mark, m.hidden_from_ai, m.rank`
+	m.banned_at IS NOT NULL, m.mute_until, coalesce(m.pin_rank, 0), m.unread_mark, m.hidden_from_ai, m.rank, m.inbox_level`
 
 func scanMember(row pgx.Row) (*memberRow, error) {
 	m := &memberRow{}
 	var perms *int32
 	err := row.Scan(&m.ChatID, &m.UserID, &m.Role, &perms, &m.InviterID, &m.JoinedAt, &m.JoinedSeq,
 		&m.VisibleFrom, &m.ReadOutbox, &m.Left, &m.LeftAt, &m.LeftSeq, &m.Banned, &m.MuteUntil, &m.PinRank,
-		&m.UnreadMark, &m.HiddenFromAI, &m.Rank)
+		&m.UnreadMark, &m.HiddenFromAI, &m.Rank, &m.InboxLevel)
 	if perms != nil {
 		p := uint32(*perms)
 		m.Perms = &p

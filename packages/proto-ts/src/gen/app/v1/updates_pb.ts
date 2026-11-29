@@ -8,7 +8,7 @@ import type { AdvisorProfile } from "./advisor_pb.ts";
 import { file_app_v1_advisor } from "./advisor_pb.ts";
 import type { SessionRevokeReason } from "./auth_pb.ts";
 import { file_app_v1_auth } from "./auth_pb.ts";
-import type { Chat, ForumTopic, MemberRole, NotificationSettings, SyncMode } from "./chats_pb.ts";
+import type { Chat, ForumTopic, InboxLevel, MemberRole, NotificationSettings, SyncMode } from "./chats_pb.ts";
 import { file_app_v1_chats } from "./chats_pb.ts";
 import type { Message as Message$1, Poll, ReactionCount } from "./messages_pb.ts";
 import { file_app_v1_messages } from "./messages_pb.ts";
@@ -20,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/v1/updates.proto.
  */
 export const file_app_v1_updates: GenFile = /*@__PURE__*/
-  fileDesc("ChRhcHAvdjEvdXBkYXRlcy5wcm90bxIGYXBwLnYxIkQKBVN0YXRlEg8KA3B0cxgBIAEoA0ICMAISGAoMc2VydmVyX2Vwb2NoGAIgASgDQgIwAhIQCgRkYXRlGAMgASgDQgIwAiJQCglDaGF0U3RhdGUSEwoHY2hhdF9pZBgBIAEoA0ICMAISFAoIY2hhdF9wdHMYAiABKANCAjACEhgKDHNlcnZlcl9lcG9jaBgDIAEoA0ICMAIi2QsKBlVwZGF0ZRIPCgNwdHMYASABKANCAjACEhEKCXB0c19jb3VudBgCIAEoBRIUCghjaGF0X3B0cxgDIAEoA0ICMAISFgoOY2hhdF9wdHNfY291bnQYBCABKAUSEwoHY2hhdF9pZBgFIAEoA0ICMAISGAoMc2VydmVyX2Vwb2NoGAYgASgDQgIwAhIQCgRkYXRlGAcgASgDQgIwAhIvCgttZXNzYWdlX25ldxgKIAEoCzIYLmFwcC52MS5VcGRhdGVNZXNzYWdlTmV3SAASMQoMbWVzc2FnZV9lZGl0GAsgASgLMhkuYXBwLnYxLlVwZGF0ZU1lc3NhZ2VFZGl0SAASNQoObWVzc2FnZV9kZWxldGUYDCABKAsyGy5hcHAudjEuVXBkYXRlTWVzc2FnZURlbGV0ZUgAEjUKDm1lc3NhZ2VfaGlkZGVuGA0gASgLMhsuYXBwLnYxLlVwZGF0ZU1lc3NhZ2VIaWRkZW5IABIqCghyZWFjdGlvbhgOIAEoCzIWLmFwcC52MS5VcGRhdGVSZWFjdGlvbkgAEiIKBHJlYWQYDyABKAsyEi5hcHAudjEuVXBkYXRlUmVhZEgAEiAKA3BpbhgQIAEoCzIRLmFwcC52MS5VcGRhdGVQaW5IABIxCgxtZW1iZXJfYWRkZWQYESABKAsyGS5hcHAudjEuVXBkYXRlTWVtYmVyQWRkZWRIABI1Cg5tZW1iZXJfcmVtb3ZlZBgSIAEoCzIbLmFwcC52MS5VcGRhdGVNZW1iZXJSZW1vdmVkSAASPQoSbWVtYmVyX3Blcm1pc3Npb25zGBMgASgLMh8uYXBwLnYxLlVwZGF0ZU1lbWJlclBlcm1pc3Npb25zSAASOgoRY2hhdF9tb2RlX2NoYW5nZWQYFCABKAsyHS5hcHAudjEuVXBkYXRlQ2hhdE1vZGVDaGFuZ2VkSAASMQoMY2hhdF91cGRhdGVkGBUgASgLMhkuYXBwLnYxLlVwZGF0ZUNoYXRVcGRhdGVkSAASMwoNY2hhdF9hY3Rpdml0eRgWIAEoCzIaLmFwcC52MS5VcGRhdGVDaGF0QWN0aXZpdHlIABI3Cg9zZXNzaW9uX3Jldm9rZWQYFyABKAsyHC5hcHAudjEuVXBkYXRlU2Vzc2lvblJldm9rZWRIABIzCg10b3BpY19jaGFuZ2VkGBggASgLMhouYXBwLnYxLlVwZGF0ZVRvcGljQ2hhbmdlZEgAEi8KC2RpYWxvZ19tdXRlGBkgASgLMhguYXBwLnYxLlVwZGF0ZURpYWxvZ011dGVIABI1Cg5waW5uZWRfZGlhbG9ncxgaIAEoCzIbLmFwcC52MS5VcGRhdGVQaW5uZWREaWFsb2dzSAASMQoMY2hhdF9kZWxldGVkGBsgASgLMhkuYXBwLnYxLlVwZGF0ZUNoYXREZWxldGVkSAASPAoSZGlhbG9nX3VucmVhZF9tYXJrGBwgASgLMh4uYXBwLnYxLlVwZGF0ZURpYWxvZ1VucmVhZE1hcmtIABJDChVub3RpZmljYXRpb25fc2V0dGluZ3MYHSABKAsyIi5hcHAudjEuVXBkYXRlTm90aWZpY2F0aW9uU2V0dGluZ3NIABIxCgx1c2VyX2NoYW5nZWQYHiABKAsyGS5hcHAudjEuVXBkYXRlVXNlckNoYW5nZWRIABJEChZhZ2VudF9wcm9qZWN0c19jaGFuZ2VkGB8gASgLMiIuYXBwLnYxLlVwZGF0ZUFnZW50UHJvamVjdHNDaGFuZ2VkSAASNwoPYWR2aXNvcl9wcm9maWxlGCAgASgLMhwuYXBwLnYxLlVwZGF0ZUFkdmlzb3JQcm9maWxlSAASQQoVZGlhbG9nX2hpZGRlbl9mcm9tX2FpGCIgASgLMiAuYXBwLnYxLlVwZGF0ZURpYWxvZ0hpZGRlbkZyb21BSUgAEiIKBHBvbGwYIyABKAsyEi5hcHAudjEuVXBkYXRlUG9sbEgAQgYKBGtpbmQiNAoQVXBkYXRlTWVzc2FnZU5ldxIgCgdtZXNzYWdlGAEgASgLMg8uYXBwLnYxLk1lc3NhZ2UiRQoRVXBkYXRlTWVzc2FnZUVkaXQSIAoHbWVzc2FnZRgBIAEoCzIPLmFwcC52MS5NZXNzYWdlEg4KBm5vdGlmeRgCIAEoCCJOChNVcGRhdGVNZXNzYWdlRGVsZXRlEhMKB2NoYXRfaWQYASABKANCAjACEhAKBHNlcXMYAiADKANCAjACEhAKCHJlY2FsbGVkGAMgASgIIjwKE1VwZGF0ZU1lc3NhZ2VIaWRkZW4SEwoHY2hhdF9pZBgBIAEoA0ICMAISEAoEc2VxcxgCIAMoA0ICMAIiYAoOVXBkYXRlUmVhY3Rpb24SEwoHY2hhdF9pZBgBIAEoA0ICMAISDwoDc2VxGAIgASgDQgIwAhIoCglyZWFjdGlvbnMYAyADKAsyFS5hcHAudjEuUmVhY3Rpb25Db3VudCJOCgpVcGRhdGVQb2xsEhMKB2NoYXRfaWQYASABKANCAjACEg8KA3NlcRgCIAEoA0ICMAISGgoEcG9sbBgDIAEoCzIMLmFwcC52MS5Qb2xsItgBCgpVcGRhdGVSZWFkEhMKB2NoYXRfaWQYASABKANCAjACEhMKB21heF9zZXEYAiABKANCAjACEg4KBm91dGJveBgDIAEoCBIUCgx1bnJlYWRfY291bnQYBCABKAUSFAoIdG9waWNfaWQYBSABKANCAjACEhQKCGNoYXRfcHRzGAYgASgDQgIwAhIaChJ0b3BpY191bnJlYWRfY291bnQYByABKAUSEwoHdG9wX3NlcRgIIAEoA0ICMAISHQoVdW5yZWFkX21lbnRpb25zX2NvdW50GAkgASgFIlMKCVVwZGF0ZVBpbhITCgdjaGF0X2lkGAEgASgDQgIwAhIPCgNzZXEYAiABKANCAjACEg4KBnBpbm5lZBgDIAEoCBIQCgRzZXFzGAQgAygDQgIwAiJWChFVcGRhdGVNZW1iZXJBZGRlZBITCgdjaGF0X2lkGAEgASgDQgIwAhIUCgh1c2VyX2lkcxgCIAMoA0ICMAISFgoKaW52aXRlcl9pZBgDIAEoA0ICMAIiVQoTVXBkYXRlTWVtYmVyUmVtb3ZlZBITCgdjaGF0X2lkGAEgASgDQgIwAhITCgd1c2VyX2lkGAIgASgDQgIwAhIUCghhY3Rvcl9pZBgDIAEoA0ICMAIiegoXVXBkYXRlTWVtYmVyUGVybWlzc2lvbnMSEwoHY2hhdF9pZBgBIAEoA0ICMAISEwoHdXNlcl9pZBgCIAEoA0ICMAISIAoEcm9sZRgDIAEoDjISLmFwcC52MS5NZW1iZXJSb2xlEhMKC3Blcm1pc3Npb25zGAQgASgNImcKFVVwZGF0ZUNoYXRNb2RlQ2hhbmdlZBITCgdjaGF0X2lkGAEgASgDQgIwAhIjCglzeW5jX21vZGUYAiABKA4yEC5hcHAudjEuU3luY01vZGUSFAoIY2hhdF9wdHMYAyABKANCAjACIi8KEVVwZGF0ZUNoYXRVcGRhdGVkEhoKBGNoYXQYASABKAsyDC5hcHAudjEuQ2hhdCJUChJVcGRhdGVDaGF0QWN0aXZpdHkSEwoHY2hhdF9pZBgBIAEoA0ICMAISFAoIY2hhdF9wdHMYAiABKANCAjACEhMKB3RvcF9zZXEYAyABKANCAjACIjcKElVwZGF0ZVRvcGljQ2hhbmdlZBIhCgV0b3BpYxgBIAEoCzISLmFwcC52MS5Gb3J1bVRvcGljIj8KEFVwZGF0ZURpYWxvZ011dGUSEwoHY2hhdF9pZBgBIAEoA0ICMAISFgoKbXV0ZV91bnRpbBgCIAEoA0ICMAIiPwoYVXBkYXRlRGlhbG9nSGlkZGVuRnJvbUFJEhMKB2NoYXRfaWQYASABKANCAjACEg4KBmhpZGRlbhgCIAEoCCIrChNVcGRhdGVQaW5uZWREaWFsb2dzEhQKCGNoYXRfaWRzGAEgAygDQgIwAiI+ChFVcGRhdGVDaGF0RGVsZXRlZBITCgdjaGF0X2lkGAEgASgDQgIwAhIUCgxmb3JfZXZlcnlvbmUYAiABKAgiPQoWVXBkYXRlRGlhbG9nVW5yZWFkTWFyaxITCgdjaGF0X2lkGAEgASgDQgIwAhIOCgZ1bnJlYWQYAiABKAgiKAoRVXBkYXRlVXNlckNoYW5nZWQSEwoHdXNlcl9pZBgBIAEoA0ICMAIiHAoaVXBkYXRlQWdlbnRQcm9qZWN0c0NoYW5nZWQiPwoUVXBkYXRlQWR2aXNvclByb2ZpbGUSJwoHcHJvZmlsZRgBIAEoCzIWLmFwcC52MS5BZHZpc29yUHJvZmlsZSJMChpVcGRhdGVOb3RpZmljYXRpb25TZXR0aW5ncxIuCghzZXR0aW5ncxgBIAEoCzIcLmFwcC52MS5Ob3RpZmljYXRpb25TZXR0aW5ncyJbChRVcGRhdGVTZXNzaW9uUmV2b2tlZBIWCgpzZXNzaW9uX2lkGAEgASgDQgIwAhIrCgZyZWFzb24YAiABKA4yGy5hcHAudjEuU2Vzc2lvblJldm9rZVJlYXNvbiIRCg9EaWZmZXJlbmNlRW1wdHkiUAoOTGFyZ2VDaGF0U3RhdGUSEwoHY2hhdF9pZBgBIAEoA0ICMAISFAoIY2hhdF9wdHMYAiABKANCAjACEhMKB3RvcF9zZXEYAyABKANCAjACIpsBChFEaWZmZXJlbmNlVXBkYXRlcxIfCgd1cGRhdGVzGAEgAygLMg4uYXBwLnYxLlVwZGF0ZRIbCgV1c2VycxgCIAMoCzIMLmFwcC52MS5Vc2VyEhsKBWNoYXRzGAMgAygLMgwuYXBwLnYxLkNoYXQSKwoLbGFyZ2VfY2hhdHMYBCADKAsyFi5hcHAudjEuTGFyZ2VDaGF0U3RhdGUiEwoRRGlmZmVyZW5jZVRvb0xvbmciEQoPR2V0U3RhdGVSZXF1ZXN0IjAKEEdldFN0YXRlUmVzcG9uc2USHAoFc3RhdGUYASABKAsyDS5hcHAudjEuU3RhdGUiUAoUR2V0RGlmZmVyZW5jZVJlcXVlc3QSDwoDcHRzGAEgASgDQgIwAhIYCgxzZXJ2ZXJfZXBvY2gYAiABKANCAjACEg0KBWxpbWl0GAMgASgFIu8BChVHZXREaWZmZXJlbmNlUmVzcG9uc2USHAoFc3RhdGUYASABKAsyDS5hcHAudjEuU3RhdGUSKAoFZW1wdHkYAiABKAsyFy5hcHAudjEuRGlmZmVyZW5jZUVtcHR5SAASKgoFc2xpY2UYAyABKAsyGS5hcHAudjEuRGlmZmVyZW5jZVVwZGF0ZXNIABIpCgRmdWxsGAQgASgLMhkuYXBwLnYxLkRpZmZlcmVuY2VVcGRhdGVzSAASLQoIdG9vX2xvbmcYBSABKAsyGS5hcHAudjEuRGlmZmVyZW5jZVRvb0xvbmdIAEIICgZyZXN1bHQibgoYR2V0Q2hhdERpZmZlcmVuY2VSZXF1ZXN0EhMKB2NoYXRfaWQYASABKANCAjACEhQKCGNoYXRfcHRzGAIgASgDQgIwAhIYCgxzZXJ2ZXJfZXBvY2gYAyABKANCAjACEg0KBWxpbWl0GAQgASgFIvcBChlHZXRDaGF0RGlmZmVyZW5jZVJlc3BvbnNlEiAKBXN0YXRlGAEgASgLMhEuYXBwLnYxLkNoYXRTdGF0ZRIoCgVlbXB0eRgCIAEoCzIXLmFwcC52MS5EaWZmZXJlbmNlRW1wdHlIABIqCgVzbGljZRgDIAEoCzIZLmFwcC52MS5EaWZmZXJlbmNlVXBkYXRlc0gAEikKBGZ1bGwYBCABKAsyGS5hcHAudjEuRGlmZmVyZW5jZVVwZGF0ZXNIABItCgh0b29fbG9uZxgFIAEoCzIZLmFwcC52MS5EaWZmZXJlbmNlVG9vTG9uZ0gAQggKBnJlc3VsdDL3AQoOVXBkYXRlc1NlcnZpY2USPQoIR2V0U3RhdGUSFy5hcHAudjEuR2V0U3RhdGVSZXF1ZXN0GhguYXBwLnYxLkdldFN0YXRlUmVzcG9uc2USTAoNR2V0RGlmZmVyZW5jZRIcLmFwcC52MS5HZXREaWZmZXJlbmNlUmVxdWVzdBodLmFwcC52MS5HZXREaWZmZXJlbmNlUmVzcG9uc2USWAoRR2V0Q2hhdERpZmZlcmVuY2USIC5hcHAudjEuR2V0Q2hhdERpZmZlcmVuY2VSZXF1ZXN0GiEuYXBwLnYxLkdldENoYXREaWZmZXJlbmNlUmVzcG9uc2VCI1ohYXBwLmxvY2FsL3NlcnZlci9nZW4vYXBwL3YxO2FwcHYxYgZwcm90bzM", [file_app_v1_advisor, file_app_v1_auth, file_app_v1_chats, file_app_v1_messages, file_app_v1_users]);
+  fileDesc("ChRhcHAvdjEvdXBkYXRlcy5wcm90bxIGYXBwLnYxIkQKBVN0YXRlEg8KA3B0cxgBIAEoA0ICMAISGAoMc2VydmVyX2Vwb2NoGAIgASgDQgIwAhIQCgRkYXRlGAMgASgDQgIwAiJQCglDaGF0U3RhdGUSEwoHY2hhdF9pZBgBIAEoA0ICMAISFAoIY2hhdF9wdHMYAiABKANCAjACEhgKDHNlcnZlcl9lcG9jaBgDIAEoA0ICMAIilwwKBlVwZGF0ZRIPCgNwdHMYASABKANCAjACEhEKCXB0c19jb3VudBgCIAEoBRIUCghjaGF0X3B0cxgDIAEoA0ICMAISFgoOY2hhdF9wdHNfY291bnQYBCABKAUSEwoHY2hhdF9pZBgFIAEoA0ICMAISGAoMc2VydmVyX2Vwb2NoGAYgASgDQgIwAhIQCgRkYXRlGAcgASgDQgIwAhIvCgttZXNzYWdlX25ldxgKIAEoCzIYLmFwcC52MS5VcGRhdGVNZXNzYWdlTmV3SAASMQoMbWVzc2FnZV9lZGl0GAsgASgLMhkuYXBwLnYxLlVwZGF0ZU1lc3NhZ2VFZGl0SAASNQoObWVzc2FnZV9kZWxldGUYDCABKAsyGy5hcHAudjEuVXBkYXRlTWVzc2FnZURlbGV0ZUgAEjUKDm1lc3NhZ2VfaGlkZGVuGA0gASgLMhsuYXBwLnYxLlVwZGF0ZU1lc3NhZ2VIaWRkZW5IABIqCghyZWFjdGlvbhgOIAEoCzIWLmFwcC52MS5VcGRhdGVSZWFjdGlvbkgAEiIKBHJlYWQYDyABKAsyEi5hcHAudjEuVXBkYXRlUmVhZEgAEiAKA3BpbhgQIAEoCzIRLmFwcC52MS5VcGRhdGVQaW5IABIxCgxtZW1iZXJfYWRkZWQYESABKAsyGS5hcHAudjEuVXBkYXRlTWVtYmVyQWRkZWRIABI1Cg5tZW1iZXJfcmVtb3ZlZBgSIAEoCzIbLmFwcC52MS5VcGRhdGVNZW1iZXJSZW1vdmVkSAASPQoSbWVtYmVyX3Blcm1pc3Npb25zGBMgASgLMh8uYXBwLnYxLlVwZGF0ZU1lbWJlclBlcm1pc3Npb25zSAASOgoRY2hhdF9tb2RlX2NoYW5nZWQYFCABKAsyHS5hcHAudjEuVXBkYXRlQ2hhdE1vZGVDaGFuZ2VkSAASMQoMY2hhdF91cGRhdGVkGBUgASgLMhkuYXBwLnYxLlVwZGF0ZUNoYXRVcGRhdGVkSAASMwoNY2hhdF9hY3Rpdml0eRgWIAEoCzIaLmFwcC52MS5VcGRhdGVDaGF0QWN0aXZpdHlIABI3Cg9zZXNzaW9uX3Jldm9rZWQYFyABKAsyHC5hcHAudjEuVXBkYXRlU2Vzc2lvblJldm9rZWRIABIzCg10b3BpY19jaGFuZ2VkGBggASgLMhouYXBwLnYxLlVwZGF0ZVRvcGljQ2hhbmdlZEgAEi8KC2RpYWxvZ19tdXRlGBkgASgLMhguYXBwLnYxLlVwZGF0ZURpYWxvZ011dGVIABI1Cg5waW5uZWRfZGlhbG9ncxgaIAEoCzIbLmFwcC52MS5VcGRhdGVQaW5uZWREaWFsb2dzSAASMQoMY2hhdF9kZWxldGVkGBsgASgLMhkuYXBwLnYxLlVwZGF0ZUNoYXREZWxldGVkSAASPAoSZGlhbG9nX3VucmVhZF9tYXJrGBwgASgLMh4uYXBwLnYxLlVwZGF0ZURpYWxvZ1VucmVhZE1hcmtIABJDChVub3RpZmljYXRpb25fc2V0dGluZ3MYHSABKAsyIi5hcHAudjEuVXBkYXRlTm90aWZpY2F0aW9uU2V0dGluZ3NIABIxCgx1c2VyX2NoYW5nZWQYHiABKAsyGS5hcHAudjEuVXBkYXRlVXNlckNoYW5nZWRIABJEChZhZ2VudF9wcm9qZWN0c19jaGFuZ2VkGB8gASgLMiIuYXBwLnYxLlVwZGF0ZUFnZW50UHJvamVjdHNDaGFuZ2VkSAASNwoPYWR2aXNvcl9wcm9maWxlGCAgASgLMhwuYXBwLnYxLlVwZGF0ZUFkdmlzb3JQcm9maWxlSAASQQoVZGlhbG9nX2hpZGRlbl9mcm9tX2FpGCIgASgLMiAuYXBwLnYxLlVwZGF0ZURpYWxvZ0hpZGRlbkZyb21BSUgAEiIKBHBvbGwYIyABKAsyEi5hcHAudjEuVXBkYXRlUG9sbEgAEjwKEmRpYWxvZ19pbmJveF9sZXZlbBgkIAEoCzIeLmFwcC52MS5VcGRhdGVEaWFsb2dJbmJveExldmVsSABCBgoEa2luZCI0ChBVcGRhdGVNZXNzYWdlTmV3EiAKB21lc3NhZ2UYASABKAsyDy5hcHAudjEuTWVzc2FnZSJFChFVcGRhdGVNZXNzYWdlRWRpdBIgCgdtZXNzYWdlGAEgASgLMg8uYXBwLnYxLk1lc3NhZ2USDgoGbm90aWZ5GAIgASgIIk4KE1VwZGF0ZU1lc3NhZ2VEZWxldGUSEwoHY2hhdF9pZBgBIAEoA0ICMAISEAoEc2VxcxgCIAMoA0ICMAISEAoIcmVjYWxsZWQYAyABKAgiPAoTVXBkYXRlTWVzc2FnZUhpZGRlbhITCgdjaGF0X2lkGAEgASgDQgIwAhIQCgRzZXFzGAIgAygDQgIwAiJgCg5VcGRhdGVSZWFjdGlvbhITCgdjaGF0X2lkGAEgASgDQgIwAhIPCgNzZXEYAiABKANCAjACEigKCXJlYWN0aW9ucxgDIAMoCzIVLmFwcC52MS5SZWFjdGlvbkNvdW50Ik4KClVwZGF0ZVBvbGwSEwoHY2hhdF9pZBgBIAEoA0ICMAISDwoDc2VxGAIgASgDQgIwAhIaCgRwb2xsGAMgASgLMgwuYXBwLnYxLlBvbGwi2AEKClVwZGF0ZVJlYWQSEwoHY2hhdF9pZBgBIAEoA0ICMAISEwoHbWF4X3NlcRgCIAEoA0ICMAISDgoGb3V0Ym94GAMgASgIEhQKDHVucmVhZF9jb3VudBgEIAEoBRIUCgh0b3BpY19pZBgFIAEoA0ICMAISFAoIY2hhdF9wdHMYBiABKANCAjACEhoKEnRvcGljX3VucmVhZF9jb3VudBgHIAEoBRITCgd0b3Bfc2VxGAggASgDQgIwAhIdChV1bnJlYWRfbWVudGlvbnNfY291bnQYCSABKAUiUwoJVXBkYXRlUGluEhMKB2NoYXRfaWQYASABKANCAjACEg8KA3NlcRgCIAEoA0ICMAISDgoGcGlubmVkGAMgASgIEhAKBHNlcXMYBCADKANCAjACIlYKEVVwZGF0ZU1lbWJlckFkZGVkEhMKB2NoYXRfaWQYASABKANCAjACEhQKCHVzZXJfaWRzGAIgAygDQgIwAhIWCgppbnZpdGVyX2lkGAMgASgDQgIwAiJVChNVcGRhdGVNZW1iZXJSZW1vdmVkEhMKB2NoYXRfaWQYASABKANCAjACEhMKB3VzZXJfaWQYAiABKANCAjACEhQKCGFjdG9yX2lkGAMgASgDQgIwAiJ6ChdVcGRhdGVNZW1iZXJQZXJtaXNzaW9ucxITCgdjaGF0X2lkGAEgASgDQgIwAhITCgd1c2VyX2lkGAIgASgDQgIwAhIgCgRyb2xlGAMgASgOMhIuYXBwLnYxLk1lbWJlclJvbGUSEwoLcGVybWlzc2lvbnMYBCABKA0iZwoVVXBkYXRlQ2hhdE1vZGVDaGFuZ2VkEhMKB2NoYXRfaWQYASABKANCAjACEiMKCXN5bmNfbW9kZRgCIAEoDjIQLmFwcC52MS5TeW5jTW9kZRIUCghjaGF0X3B0cxgDIAEoA0ICMAIiLwoRVXBkYXRlQ2hhdFVwZGF0ZWQSGgoEY2hhdBgBIAEoCzIMLmFwcC52MS5DaGF0IlQKElVwZGF0ZUNoYXRBY3Rpdml0eRITCgdjaGF0X2lkGAEgASgDQgIwAhIUCghjaGF0X3B0cxgCIAEoA0ICMAISEwoHdG9wX3NlcRgDIAEoA0ICMAIiNwoSVXBkYXRlVG9waWNDaGFuZ2VkEiEKBXRvcGljGAEgASgLMhIuYXBwLnYxLkZvcnVtVG9waWMiPwoQVXBkYXRlRGlhbG9nTXV0ZRITCgdjaGF0X2lkGAEgASgDQgIwAhIWCgptdXRlX3VudGlsGAIgASgDQgIwAiI/ChhVcGRhdGVEaWFsb2dIaWRkZW5Gcm9tQUkSEwoHY2hhdF9pZBgBIAEoA0ICMAISDgoGaGlkZGVuGAIgASgIIlAKFlVwZGF0ZURpYWxvZ0luYm94TGV2ZWwSEwoHY2hhdF9pZBgBIAEoA0ICMAISIQoFbGV2ZWwYAiABKA4yEi5hcHAudjEuSW5ib3hMZXZlbCIrChNVcGRhdGVQaW5uZWREaWFsb2dzEhQKCGNoYXRfaWRzGAEgAygDQgIwAiI+ChFVcGRhdGVDaGF0RGVsZXRlZBITCgdjaGF0X2lkGAEgASgDQgIwAhIUCgxmb3JfZXZlcnlvbmUYAiABKAgiPQoWVXBkYXRlRGlhbG9nVW5yZWFkTWFyaxITCgdjaGF0X2lkGAEgASgDQgIwAhIOCgZ1bnJlYWQYAiABKAgiKAoRVXBkYXRlVXNlckNoYW5nZWQSEwoHdXNlcl9pZBgBIAEoA0ICMAIiHAoaVXBkYXRlQWdlbnRQcm9qZWN0c0NoYW5nZWQiPwoUVXBkYXRlQWR2aXNvclByb2ZpbGUSJwoHcHJvZmlsZRgBIAEoCzIWLmFwcC52MS5BZHZpc29yUHJvZmlsZSJMChpVcGRhdGVOb3RpZmljYXRpb25TZXR0aW5ncxIuCghzZXR0aW5ncxgBIAEoCzIcLmFwcC52MS5Ob3RpZmljYXRpb25TZXR0aW5ncyJbChRVcGRhdGVTZXNzaW9uUmV2b2tlZBIWCgpzZXNzaW9uX2lkGAEgASgDQgIwAhIrCgZyZWFzb24YAiABKA4yGy5hcHAudjEuU2Vzc2lvblJldm9rZVJlYXNvbiIRCg9EaWZmZXJlbmNlRW1wdHkiUAoOTGFyZ2VDaGF0U3RhdGUSEwoHY2hhdF9pZBgBIAEoA0ICMAISFAoIY2hhdF9wdHMYAiABKANCAjACEhMKB3RvcF9zZXEYAyABKANCAjACIpsBChFEaWZmZXJlbmNlVXBkYXRlcxIfCgd1cGRhdGVzGAEgAygLMg4uYXBwLnYxLlVwZGF0ZRIbCgV1c2VycxgCIAMoCzIMLmFwcC52MS5Vc2VyEhsKBWNoYXRzGAMgAygLMgwuYXBwLnYxLkNoYXQSKwoLbGFyZ2VfY2hhdHMYBCADKAsyFi5hcHAudjEuTGFyZ2VDaGF0U3RhdGUiEwoRRGlmZmVyZW5jZVRvb0xvbmciEQoPR2V0U3RhdGVSZXF1ZXN0IjAKEEdldFN0YXRlUmVzcG9uc2USHAoFc3RhdGUYASABKAsyDS5hcHAudjEuU3RhdGUiUAoUR2V0RGlmZmVyZW5jZVJlcXVlc3QSDwoDcHRzGAEgASgDQgIwAhIYCgxzZXJ2ZXJfZXBvY2gYAiABKANCAjACEg0KBWxpbWl0GAMgASgFIu8BChVHZXREaWZmZXJlbmNlUmVzcG9uc2USHAoFc3RhdGUYASABKAsyDS5hcHAudjEuU3RhdGUSKAoFZW1wdHkYAiABKAsyFy5hcHAudjEuRGlmZmVyZW5jZUVtcHR5SAASKgoFc2xpY2UYAyABKAsyGS5hcHAudjEuRGlmZmVyZW5jZVVwZGF0ZXNIABIpCgRmdWxsGAQgASgLMhkuYXBwLnYxLkRpZmZlcmVuY2VVcGRhdGVzSAASLQoIdG9vX2xvbmcYBSABKAsyGS5hcHAudjEuRGlmZmVyZW5jZVRvb0xvbmdIAEIICgZyZXN1bHQibgoYR2V0Q2hhdERpZmZlcmVuY2VSZXF1ZXN0EhMKB2NoYXRfaWQYASABKANCAjACEhQKCGNoYXRfcHRzGAIgASgDQgIwAhIYCgxzZXJ2ZXJfZXBvY2gYAyABKANCAjACEg0KBWxpbWl0GAQgASgFIvcBChlHZXRDaGF0RGlmZmVyZW5jZVJlc3BvbnNlEiAKBXN0YXRlGAEgASgLMhEuYXBwLnYxLkNoYXRTdGF0ZRIoCgVlbXB0eRgCIAEoCzIXLmFwcC52MS5EaWZmZXJlbmNlRW1wdHlIABIqCgVzbGljZRgDIAEoCzIZLmFwcC52MS5EaWZmZXJlbmNlVXBkYXRlc0gAEikKBGZ1bGwYBCABKAsyGS5hcHAudjEuRGlmZmVyZW5jZVVwZGF0ZXNIABItCgh0b29fbG9uZxgFIAEoCzIZLmFwcC52MS5EaWZmZXJlbmNlVG9vTG9uZ0gAQggKBnJlc3VsdDL3AQoOVXBkYXRlc1NlcnZpY2USPQoIR2V0U3RhdGUSFy5hcHAudjEuR2V0U3RhdGVSZXF1ZXN0GhguYXBwLnYxLkdldFN0YXRlUmVzcG9uc2USTAoNR2V0RGlmZmVyZW5jZRIcLmFwcC52MS5HZXREaWZmZXJlbmNlUmVxdWVzdBodLmFwcC52MS5HZXREaWZmZXJlbmNlUmVzcG9uc2USWAoRR2V0Q2hhdERpZmZlcmVuY2USIC5hcHAudjEuR2V0Q2hhdERpZmZlcmVuY2VSZXF1ZXN0GiEuYXBwLnYxLkdldENoYXREaWZmZXJlbmNlUmVzcG9uc2VCI1ohYXBwLmxvY2FsL3NlcnZlci9nZW4vYXBwL3YxO2FwcHYxYgZwcm90bzM", [file_app_v1_advisor, file_app_v1_auth, file_app_v1_chats, file_app_v1_messages, file_app_v1_users]);
 
 /**
  * @generated from message app.v1.State
@@ -280,6 +280,12 @@ export type Update = Message<"app.v1.Update"> & {
      */
     value: UpdatePoll;
     case: "poll";
+  } | {
+    /**
+     * @generated from field: app.v1.UpdateDialogInboxLevel dialog_inbox_level = 36;
+     */
+    value: UpdateDialogInboxLevel;
+    case: "dialogInboxLevel";
   } | { case: undefined; value?: undefined };
 };
 
@@ -810,6 +816,31 @@ export const UpdateDialogHiddenFromAISchema: GenMessage<UpdateDialogHiddenFromAI
   messageDesc(file_app_v1_updates, 19);
 
 /**
+ * The level of a chat in the user's inbox changed (Dialog.inbox_level): the
+ * user's machine levelled it, or the user read the chat or wrote in it.
+ *
+ * @generated from message app.v1.UpdateDialogInboxLevel
+ */
+export type UpdateDialogInboxLevel = Message<"app.v1.UpdateDialogInboxLevel"> & {
+  /**
+   * @generated from field: int64 chat_id = 1 [jstype = JS_NUMBER];
+   */
+  chatId: bigint;
+
+  /**
+   * @generated from field: app.v1.InboxLevel level = 2;
+   */
+  level: InboxLevel;
+};
+
+/**
+ * Describes the message app.v1.UpdateDialogInboxLevel.
+ * Use `create(UpdateDialogInboxLevelSchema)` to create a new message.
+ */
+export const UpdateDialogInboxLevelSchema: GenMessage<UpdateDialogInboxLevel> = /*@__PURE__*/
+  messageDesc(file_app_v1_updates, 20);
+
+/**
  * The user's pinned chats changed: the complete list, top first.
  *
  * @generated from message app.v1.UpdatePinnedDialogs
@@ -826,7 +857,7 @@ export type UpdatePinnedDialogs = Message<"app.v1.UpdatePinnedDialogs"> & {
  * Use `create(UpdatePinnedDialogsSchema)` to create a new message.
  */
 export const UpdatePinnedDialogsSchema: GenMessage<UpdatePinnedDialogs> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 20);
+  messageDesc(file_app_v1_updates, 21);
 
 /**
  * The chat left the user's list: its owner deleted it for every member
@@ -854,7 +885,7 @@ export type UpdateChatDeleted = Message<"app.v1.UpdateChatDeleted"> & {
  * Use `create(UpdateChatDeletedSchema)` to create a new message.
  */
 export const UpdateChatDeletedSchema: GenMessage<UpdateChatDeleted> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 21);
+  messageDesc(file_app_v1_updates, 22);
 
 /**
  * The user marked a chat as unread, or the mark went away (cleared by hand
@@ -879,7 +910,7 @@ export type UpdateDialogUnreadMark = Message<"app.v1.UpdateDialogUnreadMark"> & 
  * Use `create(UpdateDialogUnreadMarkSchema)` to create a new message.
  */
 export const UpdateDialogUnreadMarkSchema: GenMessage<UpdateDialogUnreadMark> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 22);
+  messageDesc(file_app_v1_updates, 23);
 
 /**
  * A user changed in a way others see (their account waits for deletion,
@@ -900,7 +931,7 @@ export type UpdateUserChanged = Message<"app.v1.UpdateUserChanged"> & {
  * Use `create(UpdateUserChangedSchema)` to create a new message.
  */
 export const UpdateUserChangedSchema: GenMessage<UpdateUserChanged> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 23);
+  messageDesc(file_app_v1_updates, 24);
 
 /**
  * The user's AI Agent projects or their workspaces changed on one of their
@@ -917,7 +948,7 @@ export type UpdateAgentProjectsChanged = Message<"app.v1.UpdateAgentProjectsChan
  * Use `create(UpdateAgentProjectsChangedSchema)` to create a new message.
  */
 export const UpdateAgentProjectsChangedSchema: GenMessage<UpdateAgentProjectsChanged> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 24);
+  messageDesc(file_app_v1_updates, 25);
 
 /**
  * The user's Advisor profile after a change (AdvisorService), complete.
@@ -936,7 +967,7 @@ export type UpdateAdvisorProfile = Message<"app.v1.UpdateAdvisorProfile"> & {
  * Use `create(UpdateAdvisorProfileSchema)` to create a new message.
  */
 export const UpdateAdvisorProfileSchema: GenMessage<UpdateAdvisorProfile> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 25);
+  messageDesc(file_app_v1_updates, 26);
 
 /**
  * The user's notification settings after a change, complete.
@@ -955,7 +986,7 @@ export type UpdateNotificationSettings = Message<"app.v1.UpdateNotificationSetti
  * Use `create(UpdateNotificationSettingsSchema)` to create a new message.
  */
 export const UpdateNotificationSettingsSchema: GenMessage<UpdateNotificationSettings> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 26);
+  messageDesc(file_app_v1_updates, 27);
 
 /**
  * @generated from message app.v1.UpdateSessionRevoked
@@ -977,7 +1008,7 @@ export type UpdateSessionRevoked = Message<"app.v1.UpdateSessionRevoked"> & {
  * Use `create(UpdateSessionRevokedSchema)` to create a new message.
  */
 export const UpdateSessionRevokedSchema: GenMessage<UpdateSessionRevoked> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 27);
+  messageDesc(file_app_v1_updates, 28);
 
 /**
  * No updates since the given position. GetDifference returns it only when no
@@ -994,7 +1025,7 @@ export type DifferenceEmpty = Message<"app.v1.DifferenceEmpty"> & {
  * Use `create(DifferenceEmptySchema)` to create a new message.
  */
 export const DifferenceEmptySchema: GenMessage<DifferenceEmpty> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 28);
+  messageDesc(file_app_v1_updates, 29);
 
 /**
  * Position of a sync_mode=large chat the user belongs to.
@@ -1023,7 +1054,7 @@ export type LargeChatState = Message<"app.v1.LargeChatState"> & {
  * Use `create(LargeChatStateSchema)` to create a new message.
  */
 export const LargeChatStateSchema: GenMessage<LargeChatState> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 29);
+  messageDesc(file_app_v1_updates, 30);
 
 /**
  * Updates plus every user and chat they reference, so clients never render an
@@ -1065,7 +1096,7 @@ export type DifferenceUpdates = Message<"app.v1.DifferenceUpdates"> & {
  * Use `create(DifferenceUpdatesSchema)` to create a new message.
  */
 export const DifferenceUpdatesSchema: GenMessage<DifferenceUpdates> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 30);
+  messageDesc(file_app_v1_updates, 31);
 
 /**
  * The log no longer reaches back to the given position (retention passed or
@@ -1083,7 +1114,7 @@ export type DifferenceTooLong = Message<"app.v1.DifferenceTooLong"> & {
  * Use `create(DifferenceTooLongSchema)` to create a new message.
  */
 export const DifferenceTooLongSchema: GenMessage<DifferenceTooLong> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 31);
+  messageDesc(file_app_v1_updates, 32);
 
 /**
  * @generated from message app.v1.GetStateRequest
@@ -1096,7 +1127,7 @@ export type GetStateRequest = Message<"app.v1.GetStateRequest"> & {
  * Use `create(GetStateRequestSchema)` to create a new message.
  */
 export const GetStateRequestSchema: GenMessage<GetStateRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 32);
+  messageDesc(file_app_v1_updates, 33);
 
 /**
  * @generated from message app.v1.GetStateResponse
@@ -1113,7 +1144,7 @@ export type GetStateResponse = Message<"app.v1.GetStateResponse"> & {
  * Use `create(GetStateResponseSchema)` to create a new message.
  */
 export const GetStateResponseSchema: GenMessage<GetStateResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 33);
+  messageDesc(file_app_v1_updates, 34);
 
 /**
  * @generated from message app.v1.GetDifferenceRequest
@@ -1144,7 +1175,7 @@ export type GetDifferenceRequest = Message<"app.v1.GetDifferenceRequest"> & {
  * Use `create(GetDifferenceRequestSchema)` to create a new message.
  */
 export const GetDifferenceRequestSchema: GenMessage<GetDifferenceRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 34);
+  messageDesc(file_app_v1_updates, 35);
 
 /**
  * @generated from message app.v1.GetDifferenceResponse
@@ -1196,7 +1227,7 @@ export type GetDifferenceResponse = Message<"app.v1.GetDifferenceResponse"> & {
  * Use `create(GetDifferenceResponseSchema)` to create a new message.
  */
 export const GetDifferenceResponseSchema: GenMessage<GetDifferenceResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 35);
+  messageDesc(file_app_v1_updates, 36);
 
 /**
  * @generated from message app.v1.GetChatDifferenceRequest
@@ -1228,7 +1259,7 @@ export type GetChatDifferenceRequest = Message<"app.v1.GetChatDifferenceRequest"
  * Use `create(GetChatDifferenceRequestSchema)` to create a new message.
  */
 export const GetChatDifferenceRequestSchema: GenMessage<GetChatDifferenceRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 36);
+  messageDesc(file_app_v1_updates, 37);
 
 /**
  * @generated from message app.v1.GetChatDifferenceResponse
@@ -1274,7 +1305,7 @@ export type GetChatDifferenceResponse = Message<"app.v1.GetChatDifferenceRespons
  * Use `create(GetChatDifferenceResponseSchema)` to create a new message.
  */
 export const GetChatDifferenceResponseSchema: GenMessage<GetChatDifferenceResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_updates, 37);
+  messageDesc(file_app_v1_updates, 38);
 
 /**
  * Catching up on missed updates.

@@ -83,6 +83,7 @@ message Update {
     // 33 was people_changed (linking users into one person), removed.
     UpdateDialogHiddenFromAI dialog_hidden_from_ai = 34;
     UpdatePoll poll = 35;
+    UpdateDialogInboxLevel dialog_inbox_level = 36;
   }
 }
 
@@ -228,6 +229,13 @@ message UpdateDialogMute {
 message UpdateDialogHiddenFromAI {
   int64 chat_id = 1 [jstype = JS_NUMBER];
   bool hidden = 2;
+}
+
+// The level of a chat in the user's inbox changed (Dialog.inbox_level): the
+// user's machine levelled it, or the user read the chat or wrote in it.
+message UpdateDialogInboxLevel {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  InboxLevel level = 2;
 }
 
 // The user's pinned chats changed: the complete list, top first.

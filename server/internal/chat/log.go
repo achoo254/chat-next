@@ -41,6 +41,8 @@ const (
 	kindAdvisorProfile = "advisor_profile"
 	// kindDialogHiddenFromAI: a member hid a chat from AI or showed it again.
 	kindDialogHiddenFromAI = "dialog_hidden_from_ai"
+	// kindDialogInboxLevel: the level of a chat in a member's inbox changed.
+	kindDialogInboxLevel = "dialog_inbox_level"
 	// kindInlineButton: a user pressed a bot's callback button; the row
 	// carries no log entries, the press is in bot_callbacks.
 	kindInlineButton = "inline_button"
@@ -390,6 +392,8 @@ func updateChatID(u *appv1.Update) int64 {
 		return k.DialogUnreadMark.GetChatId()
 	case *appv1.Update_DialogHiddenFromAi:
 		return k.DialogHiddenFromAi.GetChatId()
+	case *appv1.Update_DialogInboxLevel:
+		return k.DialogInboxLevel.GetChatId()
 	default:
 		return 0
 	}

@@ -1265,6 +1265,7 @@ func (s *Service) dialogs(ctx context.Context, me int64, chatIDs []int64) (*appv
 			PinnedMessageSeq:    pins[c.ID].newest,
 			UnreadMark:          m.UnreadMark,
 			HiddenFromAi:        m.HiddenFromAI,
+			InboxLevel:          InboxLevelWire(m.InboxLevel),
 			SortDate:            c.LastMessageAt.Unix(),
 		}
 		if top := tops[c.ID]; top != nil {

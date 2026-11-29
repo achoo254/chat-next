@@ -365,6 +365,63 @@ func (ChatPermission) EnumDescriptor() ([]byte, []int) {
 	return file_app_v1_chats_proto_rawDescGZIP(), []int{5}
 }
 
+// How much a chat needs an answer from the user (Dialog.inbox_level).
+type InboxLevel int32
+
+const (
+	// Not levelled, or read or answered since.
+	InboxLevel_INBOX_LEVEL_UNSPECIFIED InboxLevel = 0
+	// Needs an answer now: listed and counted in "Cần trả lời", pushed once.
+	InboxLevel_INBOX_LEVEL_NOW InboxLevel = 1
+	// Can wait: listed in "Cần trả lời", not counted.
+	InboxLevel_INBOX_LEVEL_LATER InboxLevel = 2
+	// Only a notice: nothing to answer.
+	InboxLevel_INBOX_LEVEL_INFO InboxLevel = 3
+)
+
+// Enum value maps for InboxLevel.
+var (
+	InboxLevel_name = map[int32]string{
+		0: "INBOX_LEVEL_UNSPECIFIED",
+		1: "INBOX_LEVEL_NOW",
+		2: "INBOX_LEVEL_LATER",
+		3: "INBOX_LEVEL_INFO",
+	}
+	InboxLevel_value = map[string]int32{
+		"INBOX_LEVEL_UNSPECIFIED": 0,
+		"INBOX_LEVEL_NOW":         1,
+		"INBOX_LEVEL_LATER":       2,
+		"INBOX_LEVEL_INFO":        3,
+	}
+)
+
+func (x InboxLevel) Enum() *InboxLevel {
+	p := new(InboxLevel)
+	*p = x
+	return p
+}
+
+func (x InboxLevel) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (InboxLevel) Descriptor() protoreflect.EnumDescriptor {
+	return file_app_v1_chats_proto_enumTypes[6].Descriptor()
+}
+
+func (InboxLevel) Type() protoreflect.EnumType {
+	return &file_app_v1_chats_proto_enumTypes[6]
+}
+
+func (x InboxLevel) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use InboxLevel.Descriptor instead.
+func (InboxLevel) EnumDescriptor() ([]byte, []int) {
+	return file_app_v1_chats_proto_rawDescGZIP(), []int{6}
+}
+
 // Notification sound of the user's devices.
 type NotificationSound int32
 
@@ -402,11 +459,11 @@ func (x NotificationSound) String() string {
 }
 
 func (NotificationSound) Descriptor() protoreflect.EnumDescriptor {
-	return file_app_v1_chats_proto_enumTypes[6].Descriptor()
+	return file_app_v1_chats_proto_enumTypes[7].Descriptor()
 }
 
 func (NotificationSound) Type() protoreflect.EnumType {
-	return &file_app_v1_chats_proto_enumTypes[6]
+	return &file_app_v1_chats_proto_enumTypes[7]
 }
 
 func (x NotificationSound) Number() protoreflect.EnumNumber {
@@ -415,7 +472,7 @@ func (x NotificationSound) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use NotificationSound.Descriptor instead.
 func (NotificationSound) EnumDescriptor() ([]byte, []int) {
-	return file_app_v1_chats_proto_rawDescGZIP(), []int{6}
+	return file_app_v1_chats_proto_rawDescGZIP(), []int{7}
 }
 
 type AddMemberFailure struct {
@@ -788,7 +845,12 @@ type Dialog struct {
 	SortDate int64 `protobuf:"varint,13,opt,name=sort_date,json=sortDate,proto3" json:"sort_date,omitempty"`
 	// The caller hid the chat from AI tools (SetDialogHiddenFromAI): the MCP
 	// endpoint neither lists, searches, reads nor posts in it.
-	HiddenFromAi  bool `protobuf:"varint,14,opt,name=hidden_from_ai,json=hiddenFromAi,proto3" json:"hidden_from_ai,omitempty"`
+	HiddenFromAi bool `protobuf:"varint,14,opt,name=hidden_from_ai,json=hiddenFromAi,proto3" json:"hidden_from_ai,omitempty"`
+	// How much the chat needs an answer from the caller, as the caller's
+	// machine had Jev level its newest messages (MachineAgentService
+	// .SetChatInboxLevel). UNSPECIFIED when not levelled, and again once the
+	// caller read the chat to its newest message or wrote in it.
+	InboxLevel    InboxLevel `protobuf:"varint,15,opt,name=inbox_level,json=inboxLevel,proto3,enum=app.v1.InboxLevel" json:"inbox_level,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -919,6 +981,13 @@ func (x *Dialog) GetHiddenFromAi() bool {
 		return x.HiddenFromAi
 	}
 	return false
+}
+
+func (x *Dialog) GetInboxLevel() InboxLevel {
+	if x != nil {
+		return x.InboxLevel
+	}
+	return InboxLevel_INBOX_LEVEL_UNSPECIFIED
 }
 
 type InviteLink struct {
@@ -5391,7 +5460,7 @@ const file_app_v1_chats_proto_rawDesc = "" +
 	"\tjoined_at\x18\x04 \x01(\x03B\x020\x02R\bjoinedAt\x12!\n" +
 	"\n" +
 	"inviter_id\x18\x05 \x01(\x03B\x020\x02R\tinviterId\x12\x12\n" +
-	"\x04rank\x18\x06 \x01(\tR\x04rank\"\xa3\x04\n" +
+	"\x04rank\x18\x06 \x01(\tR\x04rank\"\xd8\x04\n" +
 	"\x06Dialog\x12\x1b\n" +
 	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x1b\n" +
 	"\atop_seq\x18\x02 \x01(\x03B\x020\x02R\x06topSeq\x12/\n" +
@@ -5409,7 +5478,9 @@ const file_app_v1_chats_proto_rawDesc = "" +
 	"\vunread_mark\x18\f \x01(\bR\n" +
 	"unreadMark\x12\x1f\n" +
 	"\tsort_date\x18\r \x01(\x03B\x020\x02R\bsortDate\x12$\n" +
-	"\x0ehidden_from_ai\x18\x0e \x01(\bR\fhiddenFromAi\"\xc2\x01\n" +
+	"\x0ehidden_from_ai\x18\x0e \x01(\bR\fhiddenFromAi\x123\n" +
+	"\vinbox_level\x18\x0f \x01(\x0e2\x12.app.v1.InboxLevelR\n" +
+	"inboxLevel\"\xc2\x01\n" +
 	"\n" +
 	"InviteLink\x12\x12\n" +
 	"\x04link\x18\x01 \x01(\tR\x04link\x12!\n" +
@@ -5765,7 +5836,13 @@ const file_app_v1_chats_proto_rawDesc = "" +
 	"\x1bCHAT_PERMISSION_ADD_MEMBERS\x10\x04\x12 \n" +
 	"\x1cCHAT_PERMISSION_PIN_MESSAGES\x10\b\x12\x1f\n" +
 	"\x1bCHAT_PERMISSION_CHANGE_INFO\x10\x10\x12!\n" +
-	"\x1dCHAT_PERMISSION_MANAGE_TOPICS\x10 *\x90\x01\n" +
+	"\x1dCHAT_PERMISSION_MANAGE_TOPICS\x10 *k\n" +
+	"\n" +
+	"InboxLevel\x12\x1b\n" +
+	"\x17INBOX_LEVEL_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fINBOX_LEVEL_NOW\x10\x01\x12\x15\n" +
+	"\x11INBOX_LEVEL_LATER\x10\x02\x12\x14\n" +
+	"\x10INBOX_LEVEL_INFO\x10\x03*\x90\x01\n" +
 	"\x11NotificationSound\x12\"\n" +
 	"\x1eNOTIFICATION_SOUND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aNOTIFICATION_SOUND_DEFAULT\x10\x01\x12\x1b\n" +
@@ -5825,7 +5902,7 @@ func file_app_v1_chats_proto_rawDescGZIP() []byte {
 	return file_app_v1_chats_proto_rawDescData
 }
 
-var file_app_v1_chats_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_app_v1_chats_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
 var file_app_v1_chats_proto_msgTypes = make([]protoimpl.MessageInfo, 80)
 var file_app_v1_chats_proto_goTypes = []any{
 	(AddMemberFailureReason)(0),             // 0: app.v1.AddMemberFailureReason
@@ -5834,242 +5911,244 @@ var file_app_v1_chats_proto_goTypes = []any{
 	(HistoryVisibility)(0),                  // 3: app.v1.HistoryVisibility
 	(MemberRole)(0),                         // 4: app.v1.MemberRole
 	(ChatPermission)(0),                     // 5: app.v1.ChatPermission
-	(NotificationSound)(0),                  // 6: app.v1.NotificationSound
-	(*AddMemberFailure)(nil),                // 7: app.v1.AddMemberFailure
-	(*Chat)(nil),                            // 8: app.v1.Chat
-	(*ChatMember)(nil),                      // 9: app.v1.ChatMember
-	(*Dialog)(nil),                          // 10: app.v1.Dialog
-	(*InviteLink)(nil),                      // 11: app.v1.InviteLink
-	(*ForumTopic)(nil),                      // 12: app.v1.ForumTopic
-	(*BannedMember)(nil),                    // 13: app.v1.BannedMember
-	(*CreatePrivateRequest)(nil),            // 14: app.v1.CreatePrivateRequest
-	(*CreatePrivateResponse)(nil),           // 15: app.v1.CreatePrivateResponse
-	(*CreateGroupRequest)(nil),              // 16: app.v1.CreateGroupRequest
-	(*CreateGroupResponse)(nil),             // 17: app.v1.CreateGroupResponse
-	(*CreateChannelRequest)(nil),            // 18: app.v1.CreateChannelRequest
-	(*CreateChannelResponse)(nil),           // 19: app.v1.CreateChannelResponse
-	(*GetDialogsRequest)(nil),               // 20: app.v1.GetDialogsRequest
-	(*GetDialogsResponse)(nil),              // 21: app.v1.GetDialogsResponse
-	(*GetChatRequest)(nil),                  // 22: app.v1.GetChatRequest
-	(*GetChatResponse)(nil),                 // 23: app.v1.GetChatResponse
-	(*GetMembersRequest)(nil),               // 24: app.v1.GetMembersRequest
-	(*GetMembersResponse)(nil),              // 25: app.v1.GetMembersResponse
-	(*AddMembersRequest)(nil),               // 26: app.v1.AddMembersRequest
-	(*AddMembersResponse)(nil),              // 27: app.v1.AddMembersResponse
-	(*RemoveMemberRequest)(nil),             // 28: app.v1.RemoveMemberRequest
-	(*RemoveMemberResponse)(nil),            // 29: app.v1.RemoveMemberResponse
-	(*LeaveChatRequest)(nil),                // 30: app.v1.LeaveChatRequest
-	(*LeaveChatResponse)(nil),               // 31: app.v1.LeaveChatResponse
-	(*SetMemberPermissionsRequest)(nil),     // 32: app.v1.SetMemberPermissionsRequest
-	(*SetMemberPermissionsResponse)(nil),    // 33: app.v1.SetMemberPermissionsResponse
-	(*SetAdminRequest)(nil),                 // 34: app.v1.SetAdminRequest
-	(*SetAdminResponse)(nil),                // 35: app.v1.SetAdminResponse
-	(*ExportInviteLinkRequest)(nil),         // 36: app.v1.ExportInviteLinkRequest
-	(*ExportInviteLinkResponse)(nil),        // 37: app.v1.ExportInviteLinkResponse
-	(*JoinByInviteRequest)(nil),             // 38: app.v1.JoinByInviteRequest
-	(*JoinByInviteResponse)(nil),            // 39: app.v1.JoinByInviteResponse
-	(*SetHistoryVisibilityRequest)(nil),     // 40: app.v1.SetHistoryVisibilityRequest
-	(*SetHistoryVisibilityResponse)(nil),    // 41: app.v1.SetHistoryVisibilityResponse
-	(*UpdateChatInfoRequest)(nil),           // 42: app.v1.UpdateChatInfoRequest
-	(*UpdateChatInfoResponse)(nil),          // 43: app.v1.UpdateChatInfoResponse
-	(*GetPeerDialogsRequest)(nil),           // 44: app.v1.GetPeerDialogsRequest
-	(*GetPeerDialogsResponse)(nil),          // 45: app.v1.GetPeerDialogsResponse
-	(*CheckInviteRequest)(nil),              // 46: app.v1.CheckInviteRequest
-	(*CheckInviteResponse)(nil),             // 47: app.v1.CheckInviteResponse
-	(*GetInviteLinksRequest)(nil),           // 48: app.v1.GetInviteLinksRequest
-	(*GetInviteLinksResponse)(nil),          // 49: app.v1.GetInviteLinksResponse
-	(*RevokeInviteLinkRequest)(nil),         // 50: app.v1.RevokeInviteLinkRequest
-	(*RevokeInviteLinkResponse)(nil),        // 51: app.v1.RevokeInviteLinkResponse
-	(*GetForumTopicsRequest)(nil),           // 52: app.v1.GetForumTopicsRequest
-	(*GetForumTopicsResponse)(nil),          // 53: app.v1.GetForumTopicsResponse
-	(*CreateForumTopicRequest)(nil),         // 54: app.v1.CreateForumTopicRequest
-	(*CreateForumTopicResponse)(nil),        // 55: app.v1.CreateForumTopicResponse
-	(*EditForumTopicRequest)(nil),           // 56: app.v1.EditForumTopicRequest
-	(*EditForumTopicResponse)(nil),          // 57: app.v1.EditForumTopicResponse
-	(*CloseForumTopicRequest)(nil),          // 58: app.v1.CloseForumTopicRequest
-	(*CloseForumTopicResponse)(nil),         // 59: app.v1.CloseForumTopicResponse
-	(*HideForumTopicRequest)(nil),           // 60: app.v1.HideForumTopicRequest
-	(*HideForumTopicResponse)(nil),          // 61: app.v1.HideForumTopicResponse
-	(*UnbanMemberRequest)(nil),              // 62: app.v1.UnbanMemberRequest
-	(*UnbanMemberResponse)(nil),             // 63: app.v1.UnbanMemberResponse
-	(*GetBannedMembersRequest)(nil),         // 64: app.v1.GetBannedMembersRequest
-	(*GetBannedMembersResponse)(nil),        // 65: app.v1.GetBannedMembersResponse
-	(*SetDialogMuteRequest)(nil),            // 66: app.v1.SetDialogMuteRequest
-	(*SetDialogMuteResponse)(nil),           // 67: app.v1.SetDialogMuteResponse
-	(*SetDialogHiddenFromAIRequest)(nil),    // 68: app.v1.SetDialogHiddenFromAIRequest
-	(*SetDialogHiddenFromAIResponse)(nil),   // 69: app.v1.SetDialogHiddenFromAIResponse
-	(*SetDialogPinnedRequest)(nil),          // 70: app.v1.SetDialogPinnedRequest
-	(*SetDialogPinnedResponse)(nil),         // 71: app.v1.SetDialogPinnedResponse
-	(*ReorderPinnedDialogsRequest)(nil),     // 72: app.v1.ReorderPinnedDialogsRequest
-	(*ReorderPinnedDialogsResponse)(nil),    // 73: app.v1.ReorderPinnedDialogsResponse
-	(*DeleteChatRequest)(nil),               // 74: app.v1.DeleteChatRequest
-	(*DeleteChatResponse)(nil),              // 75: app.v1.DeleteChatResponse
-	(*SetDialogUnreadMarkRequest)(nil),      // 76: app.v1.SetDialogUnreadMarkRequest
-	(*SetDialogUnreadMarkResponse)(nil),     // 77: app.v1.SetDialogUnreadMarkResponse
-	(*GetChatOnlineCountRequest)(nil),       // 78: app.v1.GetChatOnlineCountRequest
-	(*GetChatOnlineCountResponse)(nil),      // 79: app.v1.GetChatOnlineCountResponse
-	(*NotificationSettings)(nil),            // 80: app.v1.NotificationSettings
-	(*GetNotificationSettingsRequest)(nil),  // 81: app.v1.GetNotificationSettingsRequest
-	(*GetNotificationSettingsResponse)(nil), // 82: app.v1.GetNotificationSettingsResponse
-	(*SetNotificationSettingsRequest)(nil),  // 83: app.v1.SetNotificationSettingsRequest
-	(*SetNotificationSettingsResponse)(nil), // 84: app.v1.SetNotificationSettingsResponse
-	(*GetCommonChatsRequest)(nil),           // 85: app.v1.GetCommonChatsRequest
-	(*GetCommonChatsResponse)(nil),          // 86: app.v1.GetCommonChatsResponse
-	(*MediaRef)(nil),                        // 87: app.v1.MediaRef
-	(*User)(nil),                            // 88: app.v1.User
-	(*SyncAck)(nil),                         // 89: app.v1.SyncAck
-	(*Message)(nil),                         // 90: app.v1.Message
+	(InboxLevel)(0),                         // 6: app.v1.InboxLevel
+	(NotificationSound)(0),                  // 7: app.v1.NotificationSound
+	(*AddMemberFailure)(nil),                // 8: app.v1.AddMemberFailure
+	(*Chat)(nil),                            // 9: app.v1.Chat
+	(*ChatMember)(nil),                      // 10: app.v1.ChatMember
+	(*Dialog)(nil),                          // 11: app.v1.Dialog
+	(*InviteLink)(nil),                      // 12: app.v1.InviteLink
+	(*ForumTopic)(nil),                      // 13: app.v1.ForumTopic
+	(*BannedMember)(nil),                    // 14: app.v1.BannedMember
+	(*CreatePrivateRequest)(nil),            // 15: app.v1.CreatePrivateRequest
+	(*CreatePrivateResponse)(nil),           // 16: app.v1.CreatePrivateResponse
+	(*CreateGroupRequest)(nil),              // 17: app.v1.CreateGroupRequest
+	(*CreateGroupResponse)(nil),             // 18: app.v1.CreateGroupResponse
+	(*CreateChannelRequest)(nil),            // 19: app.v1.CreateChannelRequest
+	(*CreateChannelResponse)(nil),           // 20: app.v1.CreateChannelResponse
+	(*GetDialogsRequest)(nil),               // 21: app.v1.GetDialogsRequest
+	(*GetDialogsResponse)(nil),              // 22: app.v1.GetDialogsResponse
+	(*GetChatRequest)(nil),                  // 23: app.v1.GetChatRequest
+	(*GetChatResponse)(nil),                 // 24: app.v1.GetChatResponse
+	(*GetMembersRequest)(nil),               // 25: app.v1.GetMembersRequest
+	(*GetMembersResponse)(nil),              // 26: app.v1.GetMembersResponse
+	(*AddMembersRequest)(nil),               // 27: app.v1.AddMembersRequest
+	(*AddMembersResponse)(nil),              // 28: app.v1.AddMembersResponse
+	(*RemoveMemberRequest)(nil),             // 29: app.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),            // 30: app.v1.RemoveMemberResponse
+	(*LeaveChatRequest)(nil),                // 31: app.v1.LeaveChatRequest
+	(*LeaveChatResponse)(nil),               // 32: app.v1.LeaveChatResponse
+	(*SetMemberPermissionsRequest)(nil),     // 33: app.v1.SetMemberPermissionsRequest
+	(*SetMemberPermissionsResponse)(nil),    // 34: app.v1.SetMemberPermissionsResponse
+	(*SetAdminRequest)(nil),                 // 35: app.v1.SetAdminRequest
+	(*SetAdminResponse)(nil),                // 36: app.v1.SetAdminResponse
+	(*ExportInviteLinkRequest)(nil),         // 37: app.v1.ExportInviteLinkRequest
+	(*ExportInviteLinkResponse)(nil),        // 38: app.v1.ExportInviteLinkResponse
+	(*JoinByInviteRequest)(nil),             // 39: app.v1.JoinByInviteRequest
+	(*JoinByInviteResponse)(nil),            // 40: app.v1.JoinByInviteResponse
+	(*SetHistoryVisibilityRequest)(nil),     // 41: app.v1.SetHistoryVisibilityRequest
+	(*SetHistoryVisibilityResponse)(nil),    // 42: app.v1.SetHistoryVisibilityResponse
+	(*UpdateChatInfoRequest)(nil),           // 43: app.v1.UpdateChatInfoRequest
+	(*UpdateChatInfoResponse)(nil),          // 44: app.v1.UpdateChatInfoResponse
+	(*GetPeerDialogsRequest)(nil),           // 45: app.v1.GetPeerDialogsRequest
+	(*GetPeerDialogsResponse)(nil),          // 46: app.v1.GetPeerDialogsResponse
+	(*CheckInviteRequest)(nil),              // 47: app.v1.CheckInviteRequest
+	(*CheckInviteResponse)(nil),             // 48: app.v1.CheckInviteResponse
+	(*GetInviteLinksRequest)(nil),           // 49: app.v1.GetInviteLinksRequest
+	(*GetInviteLinksResponse)(nil),          // 50: app.v1.GetInviteLinksResponse
+	(*RevokeInviteLinkRequest)(nil),         // 51: app.v1.RevokeInviteLinkRequest
+	(*RevokeInviteLinkResponse)(nil),        // 52: app.v1.RevokeInviteLinkResponse
+	(*GetForumTopicsRequest)(nil),           // 53: app.v1.GetForumTopicsRequest
+	(*GetForumTopicsResponse)(nil),          // 54: app.v1.GetForumTopicsResponse
+	(*CreateForumTopicRequest)(nil),         // 55: app.v1.CreateForumTopicRequest
+	(*CreateForumTopicResponse)(nil),        // 56: app.v1.CreateForumTopicResponse
+	(*EditForumTopicRequest)(nil),           // 57: app.v1.EditForumTopicRequest
+	(*EditForumTopicResponse)(nil),          // 58: app.v1.EditForumTopicResponse
+	(*CloseForumTopicRequest)(nil),          // 59: app.v1.CloseForumTopicRequest
+	(*CloseForumTopicResponse)(nil),         // 60: app.v1.CloseForumTopicResponse
+	(*HideForumTopicRequest)(nil),           // 61: app.v1.HideForumTopicRequest
+	(*HideForumTopicResponse)(nil),          // 62: app.v1.HideForumTopicResponse
+	(*UnbanMemberRequest)(nil),              // 63: app.v1.UnbanMemberRequest
+	(*UnbanMemberResponse)(nil),             // 64: app.v1.UnbanMemberResponse
+	(*GetBannedMembersRequest)(nil),         // 65: app.v1.GetBannedMembersRequest
+	(*GetBannedMembersResponse)(nil),        // 66: app.v1.GetBannedMembersResponse
+	(*SetDialogMuteRequest)(nil),            // 67: app.v1.SetDialogMuteRequest
+	(*SetDialogMuteResponse)(nil),           // 68: app.v1.SetDialogMuteResponse
+	(*SetDialogHiddenFromAIRequest)(nil),    // 69: app.v1.SetDialogHiddenFromAIRequest
+	(*SetDialogHiddenFromAIResponse)(nil),   // 70: app.v1.SetDialogHiddenFromAIResponse
+	(*SetDialogPinnedRequest)(nil),          // 71: app.v1.SetDialogPinnedRequest
+	(*SetDialogPinnedResponse)(nil),         // 72: app.v1.SetDialogPinnedResponse
+	(*ReorderPinnedDialogsRequest)(nil),     // 73: app.v1.ReorderPinnedDialogsRequest
+	(*ReorderPinnedDialogsResponse)(nil),    // 74: app.v1.ReorderPinnedDialogsResponse
+	(*DeleteChatRequest)(nil),               // 75: app.v1.DeleteChatRequest
+	(*DeleteChatResponse)(nil),              // 76: app.v1.DeleteChatResponse
+	(*SetDialogUnreadMarkRequest)(nil),      // 77: app.v1.SetDialogUnreadMarkRequest
+	(*SetDialogUnreadMarkResponse)(nil),     // 78: app.v1.SetDialogUnreadMarkResponse
+	(*GetChatOnlineCountRequest)(nil),       // 79: app.v1.GetChatOnlineCountRequest
+	(*GetChatOnlineCountResponse)(nil),      // 80: app.v1.GetChatOnlineCountResponse
+	(*NotificationSettings)(nil),            // 81: app.v1.NotificationSettings
+	(*GetNotificationSettingsRequest)(nil),  // 82: app.v1.GetNotificationSettingsRequest
+	(*GetNotificationSettingsResponse)(nil), // 83: app.v1.GetNotificationSettingsResponse
+	(*SetNotificationSettingsRequest)(nil),  // 84: app.v1.SetNotificationSettingsRequest
+	(*SetNotificationSettingsResponse)(nil), // 85: app.v1.SetNotificationSettingsResponse
+	(*GetCommonChatsRequest)(nil),           // 86: app.v1.GetCommonChatsRequest
+	(*GetCommonChatsResponse)(nil),          // 87: app.v1.GetCommonChatsResponse
+	(*MediaRef)(nil),                        // 88: app.v1.MediaRef
+	(*User)(nil),                            // 89: app.v1.User
+	(*SyncAck)(nil),                         // 90: app.v1.SyncAck
+	(*Message)(nil),                         // 91: app.v1.Message
 }
 var file_app_v1_chats_proto_depIdxs = []int32{
 	0,   // 0: app.v1.AddMemberFailure.reason:type_name -> app.v1.AddMemberFailureReason
 	1,   // 1: app.v1.Chat.type:type_name -> app.v1.ChatType
-	87,  // 2: app.v1.Chat.photo:type_name -> app.v1.MediaRef
+	88,  // 2: app.v1.Chat.photo:type_name -> app.v1.MediaRef
 	2,   // 3: app.v1.Chat.sync_mode:type_name -> app.v1.SyncMode
 	3,   // 4: app.v1.Chat.history_visibility:type_name -> app.v1.HistoryVisibility
 	4,   // 5: app.v1.Chat.my_role:type_name -> app.v1.MemberRole
 	4,   // 6: app.v1.ChatMember.role:type_name -> app.v1.MemberRole
-	8,   // 7: app.v1.CreatePrivateResponse.chat:type_name -> app.v1.Chat
-	88,  // 8: app.v1.CreatePrivateResponse.users:type_name -> app.v1.User
-	8,   // 9: app.v1.CreateGroupResponse.chat:type_name -> app.v1.Chat
-	88,  // 10: app.v1.CreateGroupResponse.users:type_name -> app.v1.User
-	89,  // 11: app.v1.CreateGroupResponse.ack:type_name -> app.v1.SyncAck
-	7,   // 12: app.v1.CreateGroupResponse.failures:type_name -> app.v1.AddMemberFailure
-	8,   // 13: app.v1.CreateChannelResponse.chat:type_name -> app.v1.Chat
-	89,  // 14: app.v1.CreateChannelResponse.ack:type_name -> app.v1.SyncAck
-	10,  // 15: app.v1.GetDialogsResponse.dialogs:type_name -> app.v1.Dialog
-	90,  // 16: app.v1.GetDialogsResponse.messages:type_name -> app.v1.Message
-	8,   // 17: app.v1.GetDialogsResponse.chats:type_name -> app.v1.Chat
-	88,  // 18: app.v1.GetDialogsResponse.users:type_name -> app.v1.User
-	8,   // 19: app.v1.GetChatResponse.chat:type_name -> app.v1.Chat
-	88,  // 20: app.v1.GetChatResponse.users:type_name -> app.v1.User
-	9,   // 21: app.v1.GetMembersResponse.members:type_name -> app.v1.ChatMember
-	88,  // 22: app.v1.GetMembersResponse.users:type_name -> app.v1.User
-	89,  // 23: app.v1.AddMembersResponse.ack:type_name -> app.v1.SyncAck
-	7,   // 24: app.v1.AddMembersResponse.failures:type_name -> app.v1.AddMemberFailure
-	89,  // 25: app.v1.RemoveMemberResponse.ack:type_name -> app.v1.SyncAck
-	89,  // 26: app.v1.LeaveChatResponse.ack:type_name -> app.v1.SyncAck
-	89,  // 27: app.v1.SetMemberPermissionsResponse.ack:type_name -> app.v1.SyncAck
-	89,  // 28: app.v1.SetAdminResponse.ack:type_name -> app.v1.SyncAck
-	11,  // 29: app.v1.ExportInviteLinkResponse.invite:type_name -> app.v1.InviteLink
-	8,   // 30: app.v1.JoinByInviteResponse.chat:type_name -> app.v1.Chat
-	88,  // 31: app.v1.JoinByInviteResponse.users:type_name -> app.v1.User
-	89,  // 32: app.v1.JoinByInviteResponse.ack:type_name -> app.v1.SyncAck
-	3,   // 33: app.v1.SetHistoryVisibilityRequest.history_visibility:type_name -> app.v1.HistoryVisibility
-	89,  // 34: app.v1.SetHistoryVisibilityResponse.ack:type_name -> app.v1.SyncAck
-	8,   // 35: app.v1.UpdateChatInfoResponse.chat:type_name -> app.v1.Chat
-	89,  // 36: app.v1.UpdateChatInfoResponse.ack:type_name -> app.v1.SyncAck
-	10,  // 37: app.v1.GetPeerDialogsResponse.dialogs:type_name -> app.v1.Dialog
-	90,  // 38: app.v1.GetPeerDialogsResponse.messages:type_name -> app.v1.Message
-	8,   // 39: app.v1.GetPeerDialogsResponse.chats:type_name -> app.v1.Chat
-	88,  // 40: app.v1.GetPeerDialogsResponse.users:type_name -> app.v1.User
-	1,   // 41: app.v1.CheckInviteResponse.type:type_name -> app.v1.ChatType
-	8,   // 42: app.v1.CheckInviteResponse.chat:type_name -> app.v1.Chat
-	88,  // 43: app.v1.CheckInviteResponse.users:type_name -> app.v1.User
-	3,   // 44: app.v1.CheckInviteResponse.history_visibility:type_name -> app.v1.HistoryVisibility
-	11,  // 45: app.v1.GetInviteLinksResponse.invites:type_name -> app.v1.InviteLink
-	11,  // 46: app.v1.RevokeInviteLinkResponse.invite:type_name -> app.v1.InviteLink
-	12,  // 47: app.v1.GetForumTopicsResponse.topics:type_name -> app.v1.ForumTopic
-	90,  // 48: app.v1.GetForumTopicsResponse.messages:type_name -> app.v1.Message
-	88,  // 49: app.v1.GetForumTopicsResponse.users:type_name -> app.v1.User
-	12,  // 50: app.v1.CreateForumTopicResponse.topic:type_name -> app.v1.ForumTopic
-	89,  // 51: app.v1.CreateForumTopicResponse.ack:type_name -> app.v1.SyncAck
-	12,  // 52: app.v1.EditForumTopicResponse.topic:type_name -> app.v1.ForumTopic
-	89,  // 53: app.v1.EditForumTopicResponse.ack:type_name -> app.v1.SyncAck
-	12,  // 54: app.v1.CloseForumTopicResponse.topic:type_name -> app.v1.ForumTopic
-	89,  // 55: app.v1.CloseForumTopicResponse.ack:type_name -> app.v1.SyncAck
-	12,  // 56: app.v1.HideForumTopicResponse.topic:type_name -> app.v1.ForumTopic
-	89,  // 57: app.v1.HideForumTopicResponse.ack:type_name -> app.v1.SyncAck
-	13,  // 58: app.v1.GetBannedMembersResponse.members:type_name -> app.v1.BannedMember
-	88,  // 59: app.v1.GetBannedMembersResponse.users:type_name -> app.v1.User
-	89,  // 60: app.v1.SetDialogMuteResponse.ack:type_name -> app.v1.SyncAck
-	89,  // 61: app.v1.SetDialogHiddenFromAIResponse.ack:type_name -> app.v1.SyncAck
-	89,  // 62: app.v1.SetDialogPinnedResponse.ack:type_name -> app.v1.SyncAck
-	89,  // 63: app.v1.ReorderPinnedDialogsResponse.ack:type_name -> app.v1.SyncAck
-	89,  // 64: app.v1.DeleteChatResponse.ack:type_name -> app.v1.SyncAck
-	89,  // 65: app.v1.SetDialogUnreadMarkResponse.ack:type_name -> app.v1.SyncAck
-	6,   // 66: app.v1.NotificationSettings.sound:type_name -> app.v1.NotificationSound
-	80,  // 67: app.v1.GetNotificationSettingsResponse.settings:type_name -> app.v1.NotificationSettings
-	6,   // 68: app.v1.SetNotificationSettingsRequest.sound:type_name -> app.v1.NotificationSound
-	80,  // 69: app.v1.SetNotificationSettingsResponse.settings:type_name -> app.v1.NotificationSettings
-	89,  // 70: app.v1.SetNotificationSettingsResponse.ack:type_name -> app.v1.SyncAck
-	8,   // 71: app.v1.GetCommonChatsResponse.chats:type_name -> app.v1.Chat
-	14,  // 72: app.v1.ChatsService.CreatePrivate:input_type -> app.v1.CreatePrivateRequest
-	16,  // 73: app.v1.ChatsService.CreateGroup:input_type -> app.v1.CreateGroupRequest
-	18,  // 74: app.v1.ChatsService.CreateChannel:input_type -> app.v1.CreateChannelRequest
-	20,  // 75: app.v1.ChatsService.GetDialogs:input_type -> app.v1.GetDialogsRequest
-	22,  // 76: app.v1.ChatsService.GetChat:input_type -> app.v1.GetChatRequest
-	24,  // 77: app.v1.ChatsService.GetMembers:input_type -> app.v1.GetMembersRequest
-	26,  // 78: app.v1.ChatsService.AddMembers:input_type -> app.v1.AddMembersRequest
-	28,  // 79: app.v1.ChatsService.RemoveMember:input_type -> app.v1.RemoveMemberRequest
-	30,  // 80: app.v1.ChatsService.LeaveChat:input_type -> app.v1.LeaveChatRequest
-	62,  // 81: app.v1.ChatsService.UnbanMember:input_type -> app.v1.UnbanMemberRequest
-	64,  // 82: app.v1.ChatsService.GetBannedMembers:input_type -> app.v1.GetBannedMembersRequest
-	32,  // 83: app.v1.ChatsService.SetMemberPermissions:input_type -> app.v1.SetMemberPermissionsRequest
-	34,  // 84: app.v1.ChatsService.SetAdmin:input_type -> app.v1.SetAdminRequest
-	36,  // 85: app.v1.ChatsService.ExportInviteLink:input_type -> app.v1.ExportInviteLinkRequest
-	38,  // 86: app.v1.ChatsService.JoinByInvite:input_type -> app.v1.JoinByInviteRequest
-	40,  // 87: app.v1.ChatsService.SetHistoryVisibility:input_type -> app.v1.SetHistoryVisibilityRequest
-	42,  // 88: app.v1.ChatsService.UpdateChatInfo:input_type -> app.v1.UpdateChatInfoRequest
-	44,  // 89: app.v1.ChatsService.GetPeerDialogs:input_type -> app.v1.GetPeerDialogsRequest
-	46,  // 90: app.v1.ChatsService.CheckInvite:input_type -> app.v1.CheckInviteRequest
-	48,  // 91: app.v1.ChatsService.GetInviteLinks:input_type -> app.v1.GetInviteLinksRequest
-	50,  // 92: app.v1.ChatsService.RevokeInviteLink:input_type -> app.v1.RevokeInviteLinkRequest
-	52,  // 93: app.v1.ChatsService.GetForumTopics:input_type -> app.v1.GetForumTopicsRequest
-	54,  // 94: app.v1.ChatsService.CreateForumTopic:input_type -> app.v1.CreateForumTopicRequest
-	56,  // 95: app.v1.ChatsService.EditForumTopic:input_type -> app.v1.EditForumTopicRequest
-	58,  // 96: app.v1.ChatsService.CloseForumTopic:input_type -> app.v1.CloseForumTopicRequest
-	60,  // 97: app.v1.ChatsService.HideForumTopic:input_type -> app.v1.HideForumTopicRequest
-	66,  // 98: app.v1.ChatsService.SetDialogMute:input_type -> app.v1.SetDialogMuteRequest
-	68,  // 99: app.v1.ChatsService.SetDialogHiddenFromAI:input_type -> app.v1.SetDialogHiddenFromAIRequest
-	70,  // 100: app.v1.ChatsService.SetDialogPinned:input_type -> app.v1.SetDialogPinnedRequest
-	72,  // 101: app.v1.ChatsService.ReorderPinnedDialogs:input_type -> app.v1.ReorderPinnedDialogsRequest
-	74,  // 102: app.v1.ChatsService.DeleteChat:input_type -> app.v1.DeleteChatRequest
-	85,  // 103: app.v1.ChatsService.GetCommonChats:input_type -> app.v1.GetCommonChatsRequest
-	76,  // 104: app.v1.ChatsService.SetDialogUnreadMark:input_type -> app.v1.SetDialogUnreadMarkRequest
-	78,  // 105: app.v1.ChatsService.GetChatOnlineCount:input_type -> app.v1.GetChatOnlineCountRequest
-	81,  // 106: app.v1.ChatsService.GetNotificationSettings:input_type -> app.v1.GetNotificationSettingsRequest
-	83,  // 107: app.v1.ChatsService.SetNotificationSettings:input_type -> app.v1.SetNotificationSettingsRequest
-	15,  // 108: app.v1.ChatsService.CreatePrivate:output_type -> app.v1.CreatePrivateResponse
-	17,  // 109: app.v1.ChatsService.CreateGroup:output_type -> app.v1.CreateGroupResponse
-	19,  // 110: app.v1.ChatsService.CreateChannel:output_type -> app.v1.CreateChannelResponse
-	21,  // 111: app.v1.ChatsService.GetDialogs:output_type -> app.v1.GetDialogsResponse
-	23,  // 112: app.v1.ChatsService.GetChat:output_type -> app.v1.GetChatResponse
-	25,  // 113: app.v1.ChatsService.GetMembers:output_type -> app.v1.GetMembersResponse
-	27,  // 114: app.v1.ChatsService.AddMembers:output_type -> app.v1.AddMembersResponse
-	29,  // 115: app.v1.ChatsService.RemoveMember:output_type -> app.v1.RemoveMemberResponse
-	31,  // 116: app.v1.ChatsService.LeaveChat:output_type -> app.v1.LeaveChatResponse
-	63,  // 117: app.v1.ChatsService.UnbanMember:output_type -> app.v1.UnbanMemberResponse
-	65,  // 118: app.v1.ChatsService.GetBannedMembers:output_type -> app.v1.GetBannedMembersResponse
-	33,  // 119: app.v1.ChatsService.SetMemberPermissions:output_type -> app.v1.SetMemberPermissionsResponse
-	35,  // 120: app.v1.ChatsService.SetAdmin:output_type -> app.v1.SetAdminResponse
-	37,  // 121: app.v1.ChatsService.ExportInviteLink:output_type -> app.v1.ExportInviteLinkResponse
-	39,  // 122: app.v1.ChatsService.JoinByInvite:output_type -> app.v1.JoinByInviteResponse
-	41,  // 123: app.v1.ChatsService.SetHistoryVisibility:output_type -> app.v1.SetHistoryVisibilityResponse
-	43,  // 124: app.v1.ChatsService.UpdateChatInfo:output_type -> app.v1.UpdateChatInfoResponse
-	45,  // 125: app.v1.ChatsService.GetPeerDialogs:output_type -> app.v1.GetPeerDialogsResponse
-	47,  // 126: app.v1.ChatsService.CheckInvite:output_type -> app.v1.CheckInviteResponse
-	49,  // 127: app.v1.ChatsService.GetInviteLinks:output_type -> app.v1.GetInviteLinksResponse
-	51,  // 128: app.v1.ChatsService.RevokeInviteLink:output_type -> app.v1.RevokeInviteLinkResponse
-	53,  // 129: app.v1.ChatsService.GetForumTopics:output_type -> app.v1.GetForumTopicsResponse
-	55,  // 130: app.v1.ChatsService.CreateForumTopic:output_type -> app.v1.CreateForumTopicResponse
-	57,  // 131: app.v1.ChatsService.EditForumTopic:output_type -> app.v1.EditForumTopicResponse
-	59,  // 132: app.v1.ChatsService.CloseForumTopic:output_type -> app.v1.CloseForumTopicResponse
-	61,  // 133: app.v1.ChatsService.HideForumTopic:output_type -> app.v1.HideForumTopicResponse
-	67,  // 134: app.v1.ChatsService.SetDialogMute:output_type -> app.v1.SetDialogMuteResponse
-	69,  // 135: app.v1.ChatsService.SetDialogHiddenFromAI:output_type -> app.v1.SetDialogHiddenFromAIResponse
-	71,  // 136: app.v1.ChatsService.SetDialogPinned:output_type -> app.v1.SetDialogPinnedResponse
-	73,  // 137: app.v1.ChatsService.ReorderPinnedDialogs:output_type -> app.v1.ReorderPinnedDialogsResponse
-	75,  // 138: app.v1.ChatsService.DeleteChat:output_type -> app.v1.DeleteChatResponse
-	86,  // 139: app.v1.ChatsService.GetCommonChats:output_type -> app.v1.GetCommonChatsResponse
-	77,  // 140: app.v1.ChatsService.SetDialogUnreadMark:output_type -> app.v1.SetDialogUnreadMarkResponse
-	79,  // 141: app.v1.ChatsService.GetChatOnlineCount:output_type -> app.v1.GetChatOnlineCountResponse
-	82,  // 142: app.v1.ChatsService.GetNotificationSettings:output_type -> app.v1.GetNotificationSettingsResponse
-	84,  // 143: app.v1.ChatsService.SetNotificationSettings:output_type -> app.v1.SetNotificationSettingsResponse
-	108, // [108:144] is the sub-list for method output_type
-	72,  // [72:108] is the sub-list for method input_type
-	72,  // [72:72] is the sub-list for extension type_name
-	72,  // [72:72] is the sub-list for extension extendee
-	0,   // [0:72] is the sub-list for field type_name
+	6,   // 7: app.v1.Dialog.inbox_level:type_name -> app.v1.InboxLevel
+	9,   // 8: app.v1.CreatePrivateResponse.chat:type_name -> app.v1.Chat
+	89,  // 9: app.v1.CreatePrivateResponse.users:type_name -> app.v1.User
+	9,   // 10: app.v1.CreateGroupResponse.chat:type_name -> app.v1.Chat
+	89,  // 11: app.v1.CreateGroupResponse.users:type_name -> app.v1.User
+	90,  // 12: app.v1.CreateGroupResponse.ack:type_name -> app.v1.SyncAck
+	8,   // 13: app.v1.CreateGroupResponse.failures:type_name -> app.v1.AddMemberFailure
+	9,   // 14: app.v1.CreateChannelResponse.chat:type_name -> app.v1.Chat
+	90,  // 15: app.v1.CreateChannelResponse.ack:type_name -> app.v1.SyncAck
+	11,  // 16: app.v1.GetDialogsResponse.dialogs:type_name -> app.v1.Dialog
+	91,  // 17: app.v1.GetDialogsResponse.messages:type_name -> app.v1.Message
+	9,   // 18: app.v1.GetDialogsResponse.chats:type_name -> app.v1.Chat
+	89,  // 19: app.v1.GetDialogsResponse.users:type_name -> app.v1.User
+	9,   // 20: app.v1.GetChatResponse.chat:type_name -> app.v1.Chat
+	89,  // 21: app.v1.GetChatResponse.users:type_name -> app.v1.User
+	10,  // 22: app.v1.GetMembersResponse.members:type_name -> app.v1.ChatMember
+	89,  // 23: app.v1.GetMembersResponse.users:type_name -> app.v1.User
+	90,  // 24: app.v1.AddMembersResponse.ack:type_name -> app.v1.SyncAck
+	8,   // 25: app.v1.AddMembersResponse.failures:type_name -> app.v1.AddMemberFailure
+	90,  // 26: app.v1.RemoveMemberResponse.ack:type_name -> app.v1.SyncAck
+	90,  // 27: app.v1.LeaveChatResponse.ack:type_name -> app.v1.SyncAck
+	90,  // 28: app.v1.SetMemberPermissionsResponse.ack:type_name -> app.v1.SyncAck
+	90,  // 29: app.v1.SetAdminResponse.ack:type_name -> app.v1.SyncAck
+	12,  // 30: app.v1.ExportInviteLinkResponse.invite:type_name -> app.v1.InviteLink
+	9,   // 31: app.v1.JoinByInviteResponse.chat:type_name -> app.v1.Chat
+	89,  // 32: app.v1.JoinByInviteResponse.users:type_name -> app.v1.User
+	90,  // 33: app.v1.JoinByInviteResponse.ack:type_name -> app.v1.SyncAck
+	3,   // 34: app.v1.SetHistoryVisibilityRequest.history_visibility:type_name -> app.v1.HistoryVisibility
+	90,  // 35: app.v1.SetHistoryVisibilityResponse.ack:type_name -> app.v1.SyncAck
+	9,   // 36: app.v1.UpdateChatInfoResponse.chat:type_name -> app.v1.Chat
+	90,  // 37: app.v1.UpdateChatInfoResponse.ack:type_name -> app.v1.SyncAck
+	11,  // 38: app.v1.GetPeerDialogsResponse.dialogs:type_name -> app.v1.Dialog
+	91,  // 39: app.v1.GetPeerDialogsResponse.messages:type_name -> app.v1.Message
+	9,   // 40: app.v1.GetPeerDialogsResponse.chats:type_name -> app.v1.Chat
+	89,  // 41: app.v1.GetPeerDialogsResponse.users:type_name -> app.v1.User
+	1,   // 42: app.v1.CheckInviteResponse.type:type_name -> app.v1.ChatType
+	9,   // 43: app.v1.CheckInviteResponse.chat:type_name -> app.v1.Chat
+	89,  // 44: app.v1.CheckInviteResponse.users:type_name -> app.v1.User
+	3,   // 45: app.v1.CheckInviteResponse.history_visibility:type_name -> app.v1.HistoryVisibility
+	12,  // 46: app.v1.GetInviteLinksResponse.invites:type_name -> app.v1.InviteLink
+	12,  // 47: app.v1.RevokeInviteLinkResponse.invite:type_name -> app.v1.InviteLink
+	13,  // 48: app.v1.GetForumTopicsResponse.topics:type_name -> app.v1.ForumTopic
+	91,  // 49: app.v1.GetForumTopicsResponse.messages:type_name -> app.v1.Message
+	89,  // 50: app.v1.GetForumTopicsResponse.users:type_name -> app.v1.User
+	13,  // 51: app.v1.CreateForumTopicResponse.topic:type_name -> app.v1.ForumTopic
+	90,  // 52: app.v1.CreateForumTopicResponse.ack:type_name -> app.v1.SyncAck
+	13,  // 53: app.v1.EditForumTopicResponse.topic:type_name -> app.v1.ForumTopic
+	90,  // 54: app.v1.EditForumTopicResponse.ack:type_name -> app.v1.SyncAck
+	13,  // 55: app.v1.CloseForumTopicResponse.topic:type_name -> app.v1.ForumTopic
+	90,  // 56: app.v1.CloseForumTopicResponse.ack:type_name -> app.v1.SyncAck
+	13,  // 57: app.v1.HideForumTopicResponse.topic:type_name -> app.v1.ForumTopic
+	90,  // 58: app.v1.HideForumTopicResponse.ack:type_name -> app.v1.SyncAck
+	14,  // 59: app.v1.GetBannedMembersResponse.members:type_name -> app.v1.BannedMember
+	89,  // 60: app.v1.GetBannedMembersResponse.users:type_name -> app.v1.User
+	90,  // 61: app.v1.SetDialogMuteResponse.ack:type_name -> app.v1.SyncAck
+	90,  // 62: app.v1.SetDialogHiddenFromAIResponse.ack:type_name -> app.v1.SyncAck
+	90,  // 63: app.v1.SetDialogPinnedResponse.ack:type_name -> app.v1.SyncAck
+	90,  // 64: app.v1.ReorderPinnedDialogsResponse.ack:type_name -> app.v1.SyncAck
+	90,  // 65: app.v1.DeleteChatResponse.ack:type_name -> app.v1.SyncAck
+	90,  // 66: app.v1.SetDialogUnreadMarkResponse.ack:type_name -> app.v1.SyncAck
+	7,   // 67: app.v1.NotificationSettings.sound:type_name -> app.v1.NotificationSound
+	81,  // 68: app.v1.GetNotificationSettingsResponse.settings:type_name -> app.v1.NotificationSettings
+	7,   // 69: app.v1.SetNotificationSettingsRequest.sound:type_name -> app.v1.NotificationSound
+	81,  // 70: app.v1.SetNotificationSettingsResponse.settings:type_name -> app.v1.NotificationSettings
+	90,  // 71: app.v1.SetNotificationSettingsResponse.ack:type_name -> app.v1.SyncAck
+	9,   // 72: app.v1.GetCommonChatsResponse.chats:type_name -> app.v1.Chat
+	15,  // 73: app.v1.ChatsService.CreatePrivate:input_type -> app.v1.CreatePrivateRequest
+	17,  // 74: app.v1.ChatsService.CreateGroup:input_type -> app.v1.CreateGroupRequest
+	19,  // 75: app.v1.ChatsService.CreateChannel:input_type -> app.v1.CreateChannelRequest
+	21,  // 76: app.v1.ChatsService.GetDialogs:input_type -> app.v1.GetDialogsRequest
+	23,  // 77: app.v1.ChatsService.GetChat:input_type -> app.v1.GetChatRequest
+	25,  // 78: app.v1.ChatsService.GetMembers:input_type -> app.v1.GetMembersRequest
+	27,  // 79: app.v1.ChatsService.AddMembers:input_type -> app.v1.AddMembersRequest
+	29,  // 80: app.v1.ChatsService.RemoveMember:input_type -> app.v1.RemoveMemberRequest
+	31,  // 81: app.v1.ChatsService.LeaveChat:input_type -> app.v1.LeaveChatRequest
+	63,  // 82: app.v1.ChatsService.UnbanMember:input_type -> app.v1.UnbanMemberRequest
+	65,  // 83: app.v1.ChatsService.GetBannedMembers:input_type -> app.v1.GetBannedMembersRequest
+	33,  // 84: app.v1.ChatsService.SetMemberPermissions:input_type -> app.v1.SetMemberPermissionsRequest
+	35,  // 85: app.v1.ChatsService.SetAdmin:input_type -> app.v1.SetAdminRequest
+	37,  // 86: app.v1.ChatsService.ExportInviteLink:input_type -> app.v1.ExportInviteLinkRequest
+	39,  // 87: app.v1.ChatsService.JoinByInvite:input_type -> app.v1.JoinByInviteRequest
+	41,  // 88: app.v1.ChatsService.SetHistoryVisibility:input_type -> app.v1.SetHistoryVisibilityRequest
+	43,  // 89: app.v1.ChatsService.UpdateChatInfo:input_type -> app.v1.UpdateChatInfoRequest
+	45,  // 90: app.v1.ChatsService.GetPeerDialogs:input_type -> app.v1.GetPeerDialogsRequest
+	47,  // 91: app.v1.ChatsService.CheckInvite:input_type -> app.v1.CheckInviteRequest
+	49,  // 92: app.v1.ChatsService.GetInviteLinks:input_type -> app.v1.GetInviteLinksRequest
+	51,  // 93: app.v1.ChatsService.RevokeInviteLink:input_type -> app.v1.RevokeInviteLinkRequest
+	53,  // 94: app.v1.ChatsService.GetForumTopics:input_type -> app.v1.GetForumTopicsRequest
+	55,  // 95: app.v1.ChatsService.CreateForumTopic:input_type -> app.v1.CreateForumTopicRequest
+	57,  // 96: app.v1.ChatsService.EditForumTopic:input_type -> app.v1.EditForumTopicRequest
+	59,  // 97: app.v1.ChatsService.CloseForumTopic:input_type -> app.v1.CloseForumTopicRequest
+	61,  // 98: app.v1.ChatsService.HideForumTopic:input_type -> app.v1.HideForumTopicRequest
+	67,  // 99: app.v1.ChatsService.SetDialogMute:input_type -> app.v1.SetDialogMuteRequest
+	69,  // 100: app.v1.ChatsService.SetDialogHiddenFromAI:input_type -> app.v1.SetDialogHiddenFromAIRequest
+	71,  // 101: app.v1.ChatsService.SetDialogPinned:input_type -> app.v1.SetDialogPinnedRequest
+	73,  // 102: app.v1.ChatsService.ReorderPinnedDialogs:input_type -> app.v1.ReorderPinnedDialogsRequest
+	75,  // 103: app.v1.ChatsService.DeleteChat:input_type -> app.v1.DeleteChatRequest
+	86,  // 104: app.v1.ChatsService.GetCommonChats:input_type -> app.v1.GetCommonChatsRequest
+	77,  // 105: app.v1.ChatsService.SetDialogUnreadMark:input_type -> app.v1.SetDialogUnreadMarkRequest
+	79,  // 106: app.v1.ChatsService.GetChatOnlineCount:input_type -> app.v1.GetChatOnlineCountRequest
+	82,  // 107: app.v1.ChatsService.GetNotificationSettings:input_type -> app.v1.GetNotificationSettingsRequest
+	84,  // 108: app.v1.ChatsService.SetNotificationSettings:input_type -> app.v1.SetNotificationSettingsRequest
+	16,  // 109: app.v1.ChatsService.CreatePrivate:output_type -> app.v1.CreatePrivateResponse
+	18,  // 110: app.v1.ChatsService.CreateGroup:output_type -> app.v1.CreateGroupResponse
+	20,  // 111: app.v1.ChatsService.CreateChannel:output_type -> app.v1.CreateChannelResponse
+	22,  // 112: app.v1.ChatsService.GetDialogs:output_type -> app.v1.GetDialogsResponse
+	24,  // 113: app.v1.ChatsService.GetChat:output_type -> app.v1.GetChatResponse
+	26,  // 114: app.v1.ChatsService.GetMembers:output_type -> app.v1.GetMembersResponse
+	28,  // 115: app.v1.ChatsService.AddMembers:output_type -> app.v1.AddMembersResponse
+	30,  // 116: app.v1.ChatsService.RemoveMember:output_type -> app.v1.RemoveMemberResponse
+	32,  // 117: app.v1.ChatsService.LeaveChat:output_type -> app.v1.LeaveChatResponse
+	64,  // 118: app.v1.ChatsService.UnbanMember:output_type -> app.v1.UnbanMemberResponse
+	66,  // 119: app.v1.ChatsService.GetBannedMembers:output_type -> app.v1.GetBannedMembersResponse
+	34,  // 120: app.v1.ChatsService.SetMemberPermissions:output_type -> app.v1.SetMemberPermissionsResponse
+	36,  // 121: app.v1.ChatsService.SetAdmin:output_type -> app.v1.SetAdminResponse
+	38,  // 122: app.v1.ChatsService.ExportInviteLink:output_type -> app.v1.ExportInviteLinkResponse
+	40,  // 123: app.v1.ChatsService.JoinByInvite:output_type -> app.v1.JoinByInviteResponse
+	42,  // 124: app.v1.ChatsService.SetHistoryVisibility:output_type -> app.v1.SetHistoryVisibilityResponse
+	44,  // 125: app.v1.ChatsService.UpdateChatInfo:output_type -> app.v1.UpdateChatInfoResponse
+	46,  // 126: app.v1.ChatsService.GetPeerDialogs:output_type -> app.v1.GetPeerDialogsResponse
+	48,  // 127: app.v1.ChatsService.CheckInvite:output_type -> app.v1.CheckInviteResponse
+	50,  // 128: app.v1.ChatsService.GetInviteLinks:output_type -> app.v1.GetInviteLinksResponse
+	52,  // 129: app.v1.ChatsService.RevokeInviteLink:output_type -> app.v1.RevokeInviteLinkResponse
+	54,  // 130: app.v1.ChatsService.GetForumTopics:output_type -> app.v1.GetForumTopicsResponse
+	56,  // 131: app.v1.ChatsService.CreateForumTopic:output_type -> app.v1.CreateForumTopicResponse
+	58,  // 132: app.v1.ChatsService.EditForumTopic:output_type -> app.v1.EditForumTopicResponse
+	60,  // 133: app.v1.ChatsService.CloseForumTopic:output_type -> app.v1.CloseForumTopicResponse
+	62,  // 134: app.v1.ChatsService.HideForumTopic:output_type -> app.v1.HideForumTopicResponse
+	68,  // 135: app.v1.ChatsService.SetDialogMute:output_type -> app.v1.SetDialogMuteResponse
+	70,  // 136: app.v1.ChatsService.SetDialogHiddenFromAI:output_type -> app.v1.SetDialogHiddenFromAIResponse
+	72,  // 137: app.v1.ChatsService.SetDialogPinned:output_type -> app.v1.SetDialogPinnedResponse
+	74,  // 138: app.v1.ChatsService.ReorderPinnedDialogs:output_type -> app.v1.ReorderPinnedDialogsResponse
+	76,  // 139: app.v1.ChatsService.DeleteChat:output_type -> app.v1.DeleteChatResponse
+	87,  // 140: app.v1.ChatsService.GetCommonChats:output_type -> app.v1.GetCommonChatsResponse
+	78,  // 141: app.v1.ChatsService.SetDialogUnreadMark:output_type -> app.v1.SetDialogUnreadMarkResponse
+	80,  // 142: app.v1.ChatsService.GetChatOnlineCount:output_type -> app.v1.GetChatOnlineCountResponse
+	83,  // 143: app.v1.ChatsService.GetNotificationSettings:output_type -> app.v1.GetNotificationSettingsResponse
+	85,  // 144: app.v1.ChatsService.SetNotificationSettings:output_type -> app.v1.SetNotificationSettingsResponse
+	109, // [109:145] is the sub-list for method output_type
+	73,  // [73:109] is the sub-list for method input_type
+	73,  // [73:73] is the sub-list for extension type_name
+	73,  // [73:73] is the sub-list for extension extendee
+	0,   // [0:73] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_chats_proto_init() }
@@ -6089,7 +6168,7 @@ func file_app_v1_chats_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_chats_proto_rawDesc), len(file_app_v1_chats_proto_rawDesc)),
-			NumEnums:      7,
+			NumEnums:      8,
 			NumMessages:   80,
 			NumExtensions: 0,
 			NumServices:   1,

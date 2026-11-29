@@ -57,6 +57,10 @@ message AdvisorProfile {
   // next links to it, and never handed on; a new account key counts as set
   // after it. Only moves forward.
   int64 key_removed_at = 5 [jstype = JS_NUMBER];
+  // "Xếp hộp thư bằng AI": one machine of the user that keeps an Advisor key
+  // has Jev level the new messages of the user's Telegram and Zalo chats
+  // (Dialog.inbox_level). Off by default.
+  bool inbox_triage = 6;
 }
 
 message GetAdvisorProfileRequest {}
@@ -78,6 +82,7 @@ message SetAdvisorProfileRequest {
   optional bool auto_session = 4;
   // 0 to 2^53 - 1; a value earlier than the kept one leaves it unchanged.
   optional int64 key_removed_at = 5 [jstype = JS_NUMBER];
+  optional bool inbox_triage = 6;
 }
 
 message SetAdvisorProfileResponse {

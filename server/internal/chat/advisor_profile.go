@@ -38,6 +38,9 @@ type advisorProfileRow struct {
 	// (Unix ms, never before the server's clock at that moment; 0 when
 	// never). No secret: only a time.
 	KeyRemovedAt int64
+	// InboxTriage is "Xếp hộp thư bằng AI": one machine of the user levels
+	// the user's Telegram and Zalo chats with Jev (inbox_level.go).
+	InboxTriage bool
 }
 
 // defaultAdvisorProfile is the profile of a user without a row.
@@ -46,14 +49,15 @@ func defaultAdvisorProfile() advisorProfileRow {
 }
 
 func (a advisorProfileRow) render() *appv1.AdvisorProfile {
-	return &appv1.AdvisorProfile{Name: a.Name, LookId: a.LookID, Tone: appv1.AdvisorTone(a.Tone), AutoSession: a.AutoSession, KeyRemovedAt: a.KeyRemovedAt}
+	return &appv1.AdvisorProfile{Name: a.Name, LookId: a.LookID, Tone: appv1.AdvisorTone(a.Tone), AutoSession: a.AutoSession, KeyRemovedAt: a.KeyRemovedAt,
+		InboxTriage: a.InboxTriage}
 }
 
 // loadAdvisorProfile reads a user's profile; the defaults without a row.
 func loadAdvisorProfile(ctx context.Context, q querier, me int64) (advisorProfileRow, error) {
 	a := defaultAdvisorProfile()
-	err := q.QueryRow(ctx, `SELECT name, look_id, tone, auto_session, key_removed_at FROM advisor_profiles WHERE user_id = $1`, me).
-		Scan(&a.Name, &a.LookID, &a.Tone, &a.AutoSession, &a.KeyRemovedAt)
+	err := q.QueryRow(ctx, `SELECT name, look_id, tone, auto_session, key_removed_at, inbox_triage FROM advisor_profiles WHERE user_id = $1`, me).
+		Scan(&a.Name, &a.LookID, &a.Tone, &a.AutoSession, &a.KeyRemovedAt, &a.InboxTriage)
 	if err != nil && !isNoRows(err) {
 		return a, fmt.Errorf("chat: load advisor profile: %w", err)
 	}
@@ -135,6 +139,9 @@ func (s *Service) SetAdvisorProfile(ctx context.Context, me int64, req *appv1.Se
 		if req.AutoSession != nil {
 			a.AutoSession = req.GetAutoSession()
 		}
+		if req.InboxTriage != nil {
+			a.InboxTriage = req.GetInboxTriage()
+		}
 		// Only moves forward: a device with an older time (or a slower clock)
 		// never brings back a key removed later. A removal is never before the
 		// server's clock, so a key a device with a slow clock removes stays
@@ -147,12 +154,12 @@ func (s *Service) SetAdvisorProfile(ctx context.Context, me int64, req *appv1.Se
 			return nil
 		}
 		if _, err := t.tx.Exec(ctx, `
-			INSERT INTO advisor_profiles (user_id, name, look_id, tone, auto_session, key_removed_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, now())
+			INSERT INTO advisor_profiles (user_id, name, look_id, tone, auto_session, key_removed_at, inbox_triage, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, now())
 			ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, look_id = excluded.look_id,
 				tone = excluded.tone, auto_session = excluded.auto_session,
-				key_removed_at = excluded.key_removed_at, updated_at = now()`,
-			me, a.Name, a.LookID, a.Tone, a.AutoSession, a.KeyRemovedAt); err != nil {
+				key_removed_at = excluded.key_removed_at, inbox_triage = excluded.inbox_triage, updated_at = now()`,
+			me, a.Name, a.LookID, a.Tone, a.AutoSession, a.KeyRemovedAt, a.InboxTriage); err != nil {
 			return fmt.Errorf("chat: set advisor profile: %w", err)
 		}
 		t.toUsers(t.event(kindAdvisorProfile, 0, me), []int64{me}, &appv1.Update{Kind: &appv1.Update_AdvisorProfile{

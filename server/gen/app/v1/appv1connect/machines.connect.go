@@ -80,6 +80,9 @@ const (
 	// MachineAgentServicePostOpsReportProcedure is the fully-qualified name of the
 	// MachineAgentService's PostOpsReport RPC.
 	MachineAgentServicePostOpsReportProcedure = "/app.v1.MachineAgentService/PostOpsReport"
+	// MachineAgentServiceSetChatInboxLevelProcedure is the fully-qualified name of the
+	// MachineAgentService's SetChatInboxLevel RPC.
+	MachineAgentServiceSetChatInboxLevelProcedure = "/app.v1.MachineAgentService/SetChatInboxLevel"
 )
 
 // MachinesServiceClient is a client for the app.v1.MachinesService service.
@@ -429,6 +432,23 @@ type MachineAgentServiceClient interface {
 	// tenant has no operators' group; resource_exhausted "too_many_reports"
 	// past 10 reports of one machine in 24 hours.
 	PostOpsReport(context.Context, *connect.Request[v1.PostOpsReportRequest]) (*connect.Response[v1.PostOpsReportResponse], error)
+	// The level Jev picked for a chat of the machine's owner from its newest
+	// messages (the account's TypeSafe key stays on the machine). Only the
+	// machine HeartbeatResponse.inbox_triage names may call, while the owner
+	// keeps "Xếp hộp thư bằng AI" on (AdvisorProfile.inbox_triage). The chat
+	// must be one the owner is in, synced with Telegram or Zalo, not hidden
+	// from AI and not muted. The server keeps its own rule: a pick with a
+	// probability under 0.6 is LATER. applied is false when the owner read
+	// the chat to its newest message already. A chat that goes up to NOW
+	// pushes "Cần trả lời: <chat>" to the owner's devices (no message text),
+	// at most a few times a minute per machine. Fails with
+	// failed_precondition "inbox_triage_off" while the switch is off,
+	// permission_denied "not_inbox_machine" for another machine of the owner,
+	// "chat_hidden_from_ai", "chat_not_bridged" or "chat_muted" for such a
+	// chat, not_found for a chat the owner is not in, invalid_argument for an
+	// unknown level or a probability outside 0 to 1, and resource_exhausted
+	// "rate_limited" past the machine's budget.
+	SetChatInboxLevel(context.Context, *connect.Request[v1.SetChatInboxLevelRequest]) (*connect.Response[v1.SetChatInboxLevelResponse], error)
 }
 
 // NewMachineAgentServiceClient constructs a client for the app.v1.MachineAgentService service. By
@@ -490,6 +510,12 @@ func NewMachineAgentServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(machineAgentServiceMethods.ByName("PostOpsReport")),
 			connect.WithClientOptions(opts...),
 		),
+		setChatInboxLevel: connect.NewClient[v1.SetChatInboxLevelRequest, v1.SetChatInboxLevelResponse](
+			httpClient,
+			baseURL+MachineAgentServiceSetChatInboxLevelProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("SetChatInboxLevel")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -503,6 +529,7 @@ type machineAgentServiceClient struct {
 	listAlertsToTriage     *connect.Client[v1.ListAlertsToTriageRequest, v1.ListAlertsToTriageResponse]
 	submitAlertTriage      *connect.Client[v1.SubmitAlertTriageRequest, v1.SubmitAlertTriageResponse]
 	postOpsReport          *connect.Client[v1.PostOpsReportRequest, v1.PostOpsReportResponse]
+	setChatInboxLevel      *connect.Client[v1.SetChatInboxLevelRequest, v1.SetChatInboxLevelResponse]
 }
 
 // GetMachineKeyChallenge calls app.v1.MachineAgentService.GetMachineKeyChallenge.
@@ -543,6 +570,11 @@ func (c *machineAgentServiceClient) SubmitAlertTriage(ctx context.Context, req *
 // PostOpsReport calls app.v1.MachineAgentService.PostOpsReport.
 func (c *machineAgentServiceClient) PostOpsReport(ctx context.Context, req *connect.Request[v1.PostOpsReportRequest]) (*connect.Response[v1.PostOpsReportResponse], error) {
 	return c.postOpsReport.CallUnary(ctx, req)
+}
+
+// SetChatInboxLevel calls app.v1.MachineAgentService.SetChatInboxLevel.
+func (c *machineAgentServiceClient) SetChatInboxLevel(ctx context.Context, req *connect.Request[v1.SetChatInboxLevelRequest]) (*connect.Response[v1.SetChatInboxLevelResponse], error) {
+	return c.setChatInboxLevel.CallUnary(ctx, req)
 }
 
 // MachineAgentServiceHandler is an implementation of the app.v1.MachineAgentService service.
@@ -610,6 +642,23 @@ type MachineAgentServiceHandler interface {
 	// tenant has no operators' group; resource_exhausted "too_many_reports"
 	// past 10 reports of one machine in 24 hours.
 	PostOpsReport(context.Context, *connect.Request[v1.PostOpsReportRequest]) (*connect.Response[v1.PostOpsReportResponse], error)
+	// The level Jev picked for a chat of the machine's owner from its newest
+	// messages (the account's TypeSafe key stays on the machine). Only the
+	// machine HeartbeatResponse.inbox_triage names may call, while the owner
+	// keeps "Xếp hộp thư bằng AI" on (AdvisorProfile.inbox_triage). The chat
+	// must be one the owner is in, synced with Telegram or Zalo, not hidden
+	// from AI and not muted. The server keeps its own rule: a pick with a
+	// probability under 0.6 is LATER. applied is false when the owner read
+	// the chat to its newest message already. A chat that goes up to NOW
+	// pushes "Cần trả lời: <chat>" to the owner's devices (no message text),
+	// at most a few times a minute per machine. Fails with
+	// failed_precondition "inbox_triage_off" while the switch is off,
+	// permission_denied "not_inbox_machine" for another machine of the owner,
+	// "chat_hidden_from_ai", "chat_not_bridged" or "chat_muted" for such a
+	// chat, not_found for a chat the owner is not in, invalid_argument for an
+	// unknown level or a probability outside 0 to 1, and resource_exhausted
+	// "rate_limited" past the machine's budget.
+	SetChatInboxLevel(context.Context, *connect.Request[v1.SetChatInboxLevelRequest]) (*connect.Response[v1.SetChatInboxLevelResponse], error)
 }
 
 // NewMachineAgentServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -667,6 +716,12 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 		connect.WithSchema(machineAgentServiceMethods.ByName("PostOpsReport")),
 		connect.WithHandlerOptions(opts...),
 	)
+	machineAgentServiceSetChatInboxLevelHandler := connect.NewUnaryHandler(
+		MachineAgentServiceSetChatInboxLevelProcedure,
+		svc.SetChatInboxLevel,
+		connect.WithSchema(machineAgentServiceMethods.ByName("SetChatInboxLevel")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.MachineAgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MachineAgentServiceGetMachineKeyChallengeProcedure:
@@ -685,6 +740,8 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 			machineAgentServiceSubmitAlertTriageHandler.ServeHTTP(w, r)
 		case MachineAgentServicePostOpsReportProcedure:
 			machineAgentServicePostOpsReportHandler.ServeHTTP(w, r)
+		case MachineAgentServiceSetChatInboxLevelProcedure:
+			machineAgentServiceSetChatInboxLevelHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -724,4 +781,8 @@ func (UnimplementedMachineAgentServiceHandler) SubmitAlertTriage(context.Context
 
 func (UnimplementedMachineAgentServiceHandler) PostOpsReport(context.Context, *connect.Request[v1.PostOpsReportRequest]) (*connect.Response[v1.PostOpsReportResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.PostOpsReport is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) SetChatInboxLevel(context.Context, *connect.Request[v1.SetChatInboxLevelRequest]) (*connect.Response[v1.SetChatInboxLevelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.SetChatInboxLevel is not implemented"))
 }

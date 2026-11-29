@@ -78,6 +78,17 @@ func TestAdvisorProfile(t *testing.T) {
 	if resp, err = h.svc.SetAdvisorProfile(ctx, a, &appv1.SetAdvisorProfileRequest{Tone: &serious}); err != nil || !resp.GetProfile().GetAutoSession() {
 		t.Fatalf("auto_session kept by a later change: %v, %v", resp, err)
 	}
+	// "Xếp hộp thư bằng AI" is off by default, kept with the profile, and changes only when given.
+	if resp.GetProfile().GetInboxTriage() {
+		t.Fatal("inbox_triage on by default")
+	}
+	want.InboxTriage = true
+	if resp, err = h.svc.SetAdvisorProfile(ctx, a, &appv1.SetAdvisorProfileRequest{InboxTriage: &on}); err != nil || !proto.Equal(resp.GetProfile(), want) {
+		t.Fatalf("inbox_triage set: %v, %v", resp, err)
+	}
+	if got, _ := h.svc.GetAdvisorProfile(ctx, a); !got.GetInboxTriage() {
+		t.Fatalf("inbox_triage stored = %v", got)
+	}
 	// An empty name goes back to the default name.
 	empty := ""
 	if resp, err = h.svc.SetAdvisorProfile(ctx, a, &appv1.SetAdvisorProfileRequest{Name: &empty}); err != nil || resp.GetProfile().GetName() != "" {

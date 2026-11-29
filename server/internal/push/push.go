@@ -260,6 +260,25 @@ func (s *Service) NotifyAccountDevice(ctx context.Context, userID int64, n Accou
 	return len(targets), nil
 }
 
+// NotifyInbox queues the "needs an answer" push of a chat to every push
+// registration of the user whose session is still usable, as NotifyUser.
+func (s *Service) NotifyInbox(ctx context.Context, userID int64, n InboxNotice) (int, error) {
+	if s.queue == nil {
+		return 0, nil
+	}
+	targets, err := s.userTargets(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("push: notify inbox: %w", err)
+	}
+	if n.At.IsZero() {
+		n.At = s.now()
+	}
+	for _, t := range targets {
+		s.queue.add(job{target: t, notification: s.inboxNotification(n, t.Locale)})
+	}
+	return len(targets), nil
+}
+
 // userTargets are the push registrations of the user whose session is still
 // usable (the conditions of chat.PushTargets: not revoked, idle less than
 // SessionIdleTimeout, younger than SessionMaxAge).

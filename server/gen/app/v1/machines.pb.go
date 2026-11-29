@@ -1534,8 +1534,14 @@ type HeartbeatResponse struct {
 	// Every live device key of the owner, oldest first. The machine accepts
 	// these devices only: a connected device missing from the list is dropped.
 	TrustedDevices []*TrustedDevice `protobuf:"bytes,6,rep,name=trusted_devices,json=trustedDevices,proto3" json:"trusted_devices,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// This machine levels its owner's Telegram and Zalo chats
+	// (SetChatInboxLevel): the owner keeps "Xếp hộp thư bằng AI" on and this
+	// is the one machine of the owner that does it (the machine chosen for
+	// the usage digests in the last 2 days, otherwise the earliest
+	// registered live one).
+	InboxTriage   bool `protobuf:"varint,7,opt,name=inbox_triage,json=inboxTriage,proto3" json:"inbox_triage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HeartbeatResponse) Reset() {
@@ -1594,6 +1600,13 @@ func (x *HeartbeatResponse) GetTrustedDevices() []*TrustedDevice {
 		return x.TrustedDevices
 	}
 	return nil
+}
+
+func (x *HeartbeatResponse) GetInboxTriage() bool {
+	if x != nil {
+		return x.InboxTriage
+	}
+	return false
 }
 
 type NotifyNeedsInputRequest struct {
@@ -2186,11 +2199,128 @@ func (x *PostOpsReportResponse) GetPosted() bool {
 	return false
 }
 
+type SetChatInboxLevelRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	ChatId int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	// NOW, LATER or INFO.
+	Level InboxLevel `protobuf:"varint,2,opt,name=level,proto3,enum=app.v1.InboxLevel" json:"level,omitempty"`
+	// Jev's probability of the level, 0 to 1.
+	Probability   float64 `protobuf:"fixed64,3,opt,name=probability,proto3" json:"probability,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetChatInboxLevelRequest) Reset() {
+	*x = SetChatInboxLevelRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetChatInboxLevelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetChatInboxLevelRequest) ProtoMessage() {}
+
+func (x *SetChatInboxLevelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetChatInboxLevelRequest.ProtoReflect.Descriptor instead.
+func (*SetChatInboxLevelRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *SetChatInboxLevelRequest) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+func (x *SetChatInboxLevelRequest) GetLevel() InboxLevel {
+	if x != nil {
+		return x.Level
+	}
+	return InboxLevel_INBOX_LEVEL_UNSPECIFIED
+}
+
+func (x *SetChatInboxLevelRequest) GetProbability() float64 {
+	if x != nil {
+		return x.Probability
+	}
+	return 0
+}
+
+type SetChatInboxLevelResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False: the owner read the chat to its newest message already, so it
+	// keeps no level.
+	Applied bool `protobuf:"varint,1,opt,name=applied,proto3" json:"applied,omitempty"`
+	// The level the chat has now (LATER for an unsure NOW).
+	Level         InboxLevel `protobuf:"varint,2,opt,name=level,proto3,enum=app.v1.InboxLevel" json:"level,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetChatInboxLevelResponse) Reset() {
+	*x = SetChatInboxLevelResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetChatInboxLevelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetChatInboxLevelResponse) ProtoMessage() {}
+
+func (x *SetChatInboxLevelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetChatInboxLevelResponse.ProtoReflect.Descriptor instead.
+func (*SetChatInboxLevelResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *SetChatInboxLevelResponse) GetApplied() bool {
+	if x != nil {
+		return x.Applied
+	}
+	return false
+}
+
+func (x *SetChatInboxLevelResponse) GetLevel() InboxLevel {
+	if x != nil {
+		return x.Level
+	}
+	return InboxLevel_INBOX_LEVEL_UNSPECIFIED
+}
+
 var File_app_v1_machines_proto protoreflect.FileDescriptor
 
 const file_app_v1_machines_proto_rawDesc = "" +
 	"\n" +
-	"\x15app/v1/machines.proto\x12\x06app.v1\"\xa6\x02\n" +
+	"\x15app/v1/machines.proto\x12\x06app.v1\x1a\x12app/v1/chats.proto\"\xa6\x02\n" +
 	"\aMachine\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
@@ -2284,12 +2414,13 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\bplatform\x18\x03 \x01(\tR\bplatform\x12!\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\x03B\x020\x02R\tcreatedAt\"\xea\x01\n" +
+	"created_at\x18\x04 \x01(\x03B\x020\x02R\tcreatedAt\"\x8d\x02\n" +
 	"\x11HeartbeatResponse\x12\x18\n" +
 	"\arevoked\x18\x01 \x01(\bR\arevoked\x12*\n" +
 	"\x11min_agent_version\x18\x03 \x01(\tR\x0fminAgentVersion\x12%\n" +
 	"\x0etunnel_refused\x18\x05 \x01(\bR\rtunnelRefused\x12>\n" +
-	"\x0ftrusted_devices\x18\x06 \x03(\v2\x15.app.v1.TrustedDeviceR\x0etrustedDevicesJ\x04\b\x02\x10\x03J\x04\b\x04\x10\x05R\x13revoked_device_keysR\aclaimed\"\xaa\x01\n" +
+	"\x0ftrusted_devices\x18\x06 \x03(\v2\x15.app.v1.TrustedDeviceR\x0etrustedDevices\x12!\n" +
+	"\finbox_triage\x18\a \x01(\bR\vinboxTriageJ\x04\b\x02\x10\x03J\x04\b\x04\x10\x05R\x13revoked_device_keysR\aclaimed\"\xaa\x01\n" +
 	"\x17NotifyNeedsInputRequest\x12*\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x16.app.v1.NeedsInputKindR\x04kind\x12#\n" +
 	"\rpending_count\x18\x02 \x01(\x05R\fpendingCount\x12\x1d\n" +
@@ -2323,7 +2454,14 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x03key\x18\x03 \x01(\tR\x03key\x12\x16\n" +
 	"\x06chosen\x18\x04 \x01(\bR\x06chosen\"/\n" +
 	"\x15PostOpsReportResponse\x12\x16\n" +
-	"\x06posted\x18\x01 \x01(\bR\x06posted*\xdc\x01\n" +
+	"\x06posted\x18\x01 \x01(\bR\x06posted\"\x83\x01\n" +
+	"\x18SetChatInboxLevelRequest\x12\x1b\n" +
+	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12(\n" +
+	"\x05level\x18\x02 \x01(\x0e2\x12.app.v1.InboxLevelR\x05level\x12 \n" +
+	"\vprobability\x18\x03 \x01(\x01R\vprobability\"_\n" +
+	"\x19SetChatInboxLevelResponse\x12\x18\n" +
+	"\aapplied\x18\x01 \x01(\bR\aapplied\x12(\n" +
+	"\x05level\x18\x02 \x01(\x0e2\x12.app.v1.InboxLevelR\x05level*\xdc\x01\n" +
 	"\x0eNeedsInputKind\x12 \n" +
 	"\x1cNEEDS_INPUT_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19NEEDS_INPUT_KIND_APPROVAL\x10\x01\x12\x1d\n" +
@@ -2348,7 +2486,7 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x15GetDeviceKeyChallenge\x12$.app.v1.GetDeviceKeyChallengeRequest\x1a%.app.v1.GetDeviceKeyChallengeResponse\x12O\n" +
 	"\x0eRegisterDevice\x12\x1d.app.v1.RegisterDeviceRequest\x1a\x1e.app.v1.RegisterDeviceResponse\x12F\n" +
 	"\vListDevices\x12\x1a.app.v1.ListDevicesRequest\x1a\x1b.app.v1.ListDevicesResponse\x12I\n" +
-	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\xca\x05\n" +
+	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\xa4\x06\n" +
 	"\x13MachineAgentService\x12g\n" +
 	"\x16GetMachineKeyChallenge\x12%.app.v1.GetMachineKeyChallengeRequest\x1a&.app.v1.GetMachineKeyChallengeResponse\x12R\n" +
 	"\x0fRegisterMachine\x12\x1e.app.v1.RegisterMachineRequest\x1a\x1f.app.v1.RegisterMachineResponse\x12@\n" +
@@ -2357,7 +2495,8 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x11UnregisterMachine\x12 .app.v1.UnregisterMachineRequest\x1a!.app.v1.UnregisterMachineResponse\x12[\n" +
 	"\x12ListAlertsToTriage\x12!.app.v1.ListAlertsToTriageRequest\x1a\".app.v1.ListAlertsToTriageResponse\x12X\n" +
 	"\x11SubmitAlertTriage\x12 .app.v1.SubmitAlertTriageRequest\x1a!.app.v1.SubmitAlertTriageResponse\x12L\n" +
-	"\rPostOpsReport\x12\x1c.app.v1.PostOpsReportRequest\x1a\x1d.app.v1.PostOpsReportResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
+	"\rPostOpsReport\x12\x1c.app.v1.PostOpsReportRequest\x1a\x1d.app.v1.PostOpsReportResponse\x12X\n" +
+	"\x11SetChatInboxLevel\x12 .app.v1.SetChatInboxLevelRequest\x1a!.app.v1.SetChatInboxLevelResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
 
 var (
 	file_app_v1_machines_proto_rawDescOnce sync.Once
@@ -2372,7 +2511,7 @@ func file_app_v1_machines_proto_rawDescGZIP() []byte {
 }
 
 var file_app_v1_machines_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_app_v1_machines_proto_goTypes = []any{
 	(NeedsInputKind)(0),                    // 0: app.v1.NeedsInputKind
 	(AlertLevel)(0),                        // 1: app.v1.AlertLevel
@@ -2413,6 +2552,9 @@ var file_app_v1_machines_proto_goTypes = []any{
 	(*SubmitAlertTriageResponse)(nil),      // 36: app.v1.SubmitAlertTriageResponse
 	(*PostOpsReportRequest)(nil),           // 37: app.v1.PostOpsReportRequest
 	(*PostOpsReportResponse)(nil),          // 38: app.v1.PostOpsReportResponse
+	(*SetChatInboxLevelRequest)(nil),       // 39: app.v1.SetChatInboxLevelRequest
+	(*SetChatInboxLevelResponse)(nil),      // 40: app.v1.SetChatInboxLevelResponse
+	(InboxLevel)(0),                        // 41: app.v1.InboxLevel
 }
 var file_app_v1_machines_proto_depIdxs = []int32{
 	4,  // 0: app.v1.KeyProof.challenge:type_name -> app.v1.KeyChallenge
@@ -2429,41 +2571,45 @@ var file_app_v1_machines_proto_depIdxs = []int32{
 	33, // 11: app.v1.ListAlertsToTriageResponse.alerts:type_name -> app.v1.AlertToTriage
 	1,  // 12: app.v1.SubmitAlertTriageRequest.level:type_name -> app.v1.AlertLevel
 	2,  // 13: app.v1.PostOpsReportRequest.kind:type_name -> app.v1.OpsReportKind
-	7,  // 14: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
-	9,  // 15: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
-	11, // 16: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
-	13, // 17: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
-	15, // 18: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
-	17, // 19: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
-	19, // 20: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
-	21, // 21: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
-	23, // 22: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
-	25, // 23: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
-	28, // 24: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
-	30, // 25: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
-	32, // 26: app.v1.MachineAgentService.ListAlertsToTriage:input_type -> app.v1.ListAlertsToTriageRequest
-	35, // 27: app.v1.MachineAgentService.SubmitAlertTriage:input_type -> app.v1.SubmitAlertTriageRequest
-	37, // 28: app.v1.MachineAgentService.PostOpsReport:input_type -> app.v1.PostOpsReportRequest
-	8,  // 29: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
-	10, // 30: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
-	12, // 31: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
-	14, // 32: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
-	16, // 33: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
-	18, // 34: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
-	20, // 35: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
-	22, // 36: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
-	24, // 37: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
-	27, // 38: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
-	29, // 39: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
-	31, // 40: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
-	34, // 41: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
-	36, // 42: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
-	38, // 43: app.v1.MachineAgentService.PostOpsReport:output_type -> app.v1.PostOpsReportResponse
-	29, // [29:44] is the sub-list for method output_type
-	14, // [14:29] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	41, // 14: app.v1.SetChatInboxLevelRequest.level:type_name -> app.v1.InboxLevel
+	41, // 15: app.v1.SetChatInboxLevelResponse.level:type_name -> app.v1.InboxLevel
+	7,  // 16: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
+	9,  // 17: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
+	11, // 18: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
+	13, // 19: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
+	15, // 20: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
+	17, // 21: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
+	19, // 22: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
+	21, // 23: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
+	23, // 24: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
+	25, // 25: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
+	28, // 26: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
+	30, // 27: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
+	32, // 28: app.v1.MachineAgentService.ListAlertsToTriage:input_type -> app.v1.ListAlertsToTriageRequest
+	35, // 29: app.v1.MachineAgentService.SubmitAlertTriage:input_type -> app.v1.SubmitAlertTriageRequest
+	37, // 30: app.v1.MachineAgentService.PostOpsReport:input_type -> app.v1.PostOpsReportRequest
+	39, // 31: app.v1.MachineAgentService.SetChatInboxLevel:input_type -> app.v1.SetChatInboxLevelRequest
+	8,  // 32: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
+	10, // 33: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
+	12, // 34: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
+	14, // 35: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
+	16, // 36: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
+	18, // 37: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
+	20, // 38: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
+	22, // 39: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
+	24, // 40: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
+	27, // 41: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
+	29, // 42: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
+	31, // 43: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
+	34, // 44: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
+	36, // 45: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
+	38, // 46: app.v1.MachineAgentService.PostOpsReport:output_type -> app.v1.PostOpsReportResponse
+	40, // 47: app.v1.MachineAgentService.SetChatInboxLevel:output_type -> app.v1.SetChatInboxLevelResponse
+	32, // [32:48] is the sub-list for method output_type
+	16, // [16:32] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_machines_proto_init() }
@@ -2471,13 +2617,14 @@ func file_app_v1_machines_proto_init() {
 	if File_app_v1_machines_proto != nil {
 		return
 	}
+	file_app_v1_chats_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_machines_proto_rawDesc), len(file_app_v1_machines_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   36,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

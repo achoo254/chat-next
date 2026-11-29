@@ -263,6 +263,23 @@ message Dialog {
   // The caller hid the chat from AI tools (SetDialogHiddenFromAI): the MCP
   // endpoint neither lists, searches, reads nor posts in it.
   bool hidden_from_ai = 14;
+  // How much the chat needs an answer from the caller, as the caller's
+  // machine had Jev level its newest messages (MachineAgentService
+  // .SetChatInboxLevel). UNSPECIFIED when not levelled, and again once the
+  // caller read the chat to its newest message or wrote in it.
+  InboxLevel inbox_level = 15;
+}
+
+// How much a chat needs an answer from the user (Dialog.inbox_level).
+enum InboxLevel {
+  // Not levelled, or read or answered since.
+  INBOX_LEVEL_UNSPECIFIED = 0;
+  // Needs an answer now: listed and counted in "Cần trả lời", pushed once.
+  INBOX_LEVEL_NOW = 1;
+  // Can wait: listed in "Cần trả lời", not counted.
+  INBOX_LEVEL_LATER = 2;
+  // Only a notice: nothing to answer.
+  INBOX_LEVEL_INFO = 3;
 }
 
 message InviteLink {

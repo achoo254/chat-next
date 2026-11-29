@@ -49,6 +49,8 @@ type notifier struct {
 	mu   sync.Mutex
 	sent []push.MachineNotice
 	user []int64
+	// inbox: the "needs an answer" pushes (inbox_level_test.go).
+	inbox []push.InboxNotice
 }
 
 func (n *notifier) NotifyUser(_ context.Context, userID int64, notice push.MachineNotice) (int, error) {

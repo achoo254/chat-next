@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	appv1 "app.local/server/gen/app/v1"
@@ -33,6 +34,9 @@ const (
 	// answered" push: the answer waits in the machine's journal, but the
 	// question was asked minutes ago.
 	advisorAnswerTTL = time.Hour
+	// inboxTTL is how long a push service keeps a "needs an answer" push:
+	// the chat still waits for the user a few hours later.
+	inboxTTL = 6 * time.Hour
 )
 
 // copyText is the server-written text of notifications, per locale.
@@ -50,6 +54,9 @@ type copyText struct {
 	// accountDevice: a device key was added to the account (fmt format: the
 	// device's name and platform).
 	accountDevice string
+	// inboxNow: a chat needs an answer (fmt format: the chat's name);
+	// inboxNowUnnamed when the chat has no name.
+	inboxNow, inboxNowUnnamed string
 }
 
 var copies = map[string]copyText{
@@ -58,19 +65,22 @@ var copies = map[string]copyText{
 		machinePending: "%s trên %s có %d việc cần bạn", anyAI: "AI",
 		usageHint:     "Có gợi ý dùng AI tiết kiệm hơn cho một phiên trên %s",
 		advisorAnswer: "Cố vấn đã trả lời trên %s",
-		accountDevice: "Thiết bị mới được thêm vào tài khoản: %s (%s). Không phải bạn? Thu hồi ngay trong AI Agent"},
+		accountDevice: "Thiết bị mới được thêm vào tài khoản: %s (%s). Không phải bạn? Thu hồi ngay trong AI Agent",
+		inboxNow:      "Cần trả lời: %s", inboxNowUnnamed: "Có một chat cần bạn trả lời"},
 	LocaleEN: {hidden: "You have a new message", photo: "Photo", video: "Video", audio: "Audio", voice: "Voice message", file: "File",
 		machineApproval: "%s on %s needs your approval", machineQuestion: "%s on %s needs your answer",
 		machinePending: "%s on %s has %d requests waiting for you", anyAI: "AI",
 		usageHint:     "A tip to use the AI more efficiently in a session on %s",
 		advisorAnswer: "Advisor answered on %s",
-		accountDevice: "A new device was added to your account: %s (%s). Not you? Revoke it in AI Agent"},
+		accountDevice: "A new device was added to your account: %s (%s). Not you? Revoke it in AI Agent",
+		inboxNow:      "Needs an answer: %s", inboxNowUnnamed: "A chat needs your answer"},
 	LocaleZhCN: {hidden: "你有一条新消息", photo: "照片", video: "视频", audio: "音频", voice: "语音消息", file: "文件",
 		machineApproval: "%[2]s 上的 %[1]s 需要你批准", machineQuestion: "%[2]s 上的 %[1]s 需要你回答",
 		machinePending: "%[2]s 上的 %[1]s 有 %[3]d 个请求等你处理", anyAI: "AI",
 		usageHint:     "%s 上的一个会话有更省用量的建议",
 		advisorAnswer: "%s 上的顾问已回答",
-		accountDevice: "你的账号添加了新设备：%s（%s）。不是你？请在 AI Agent 中撤销"},
+		accountDevice: "你的账号添加了新设备：%s（%s）。不是你？请在 AI Agent 中撤销",
+		inboxNow:      "需要回复：%s", inboxNowUnnamed: "有一个聊天需要你回复"},
 }
 
 // Payload is the JSON the service worker receives (apps/web/src/sw). A
@@ -281,4 +291,49 @@ func (s *Service) accountDeviceNotification(n AccountDeviceNotice, locale string
 	// fail and the payload stays well below webpush.PayloadMax.
 	payload, _ := json.Marshal(p)
 	return webpush.Message{Payload: payload, TTL: accountDeviceTTL, Urgency: webpush.UrgencyHigh, Topic: "accountdevice" + id}
+}
+
+// KindInbox is Payload.Kind of the push telling the user that a chat needs
+// an answer (Dialog.inbox_level went up to now). The service worker shows it
+// as the chat's notification (tag "chat:<id>"), which a newer message of
+// the chat replaces.
+const KindInbox = "inbox"
+
+// inboxTitleMax bounds the chat name in an inbox push, in characters.
+const inboxTitleMax = 64
+
+// InboxNotice is what the "needs an answer" push says: the chat's name,
+// never a message.
+type InboxNotice struct {
+	ChatID int64
+	Title  string
+	At     time.Time
+}
+
+// inboxNotification is the push message of n in locale.
+func (s *Service) inboxNotification(n InboxNotice, locale string) webpush.Message {
+	text, ok := copies[locale]
+	if !ok {
+		text = copies[LocaleVI]
+	}
+	id := strconv.FormatInt(n.ChatID, 10)
+	body := text.inboxNowUnnamed
+	if title := cutName(strings.TrimSpace(n.Title)); title != "" {
+		body = fmt.Sprintf(text.inboxNow, title)
+	}
+	p := Payload{Kind: KindInbox, ChatID: n.ChatID, Title: s.cfg.AppName, Body: body, Tag: "chat:" + id, URL: "/c/" + id,
+		Timestamp: n.At.UnixMilli()}
+	// The name is cut to inboxTitleMax characters: Marshal cannot fail and
+	// the payload stays well below webpush.PayloadMax.
+	payload, _ := json.Marshal(p)
+	return webpush.Message{Payload: payload, TTL: inboxTTL, Urgency: webpush.UrgencyHigh, Topic: "inbox" + id}
+}
+
+// cutName cuts a chat name to inboxTitleMax characters, marking a cut with "…".
+func cutName(name string) string {
+	runes := []rune(name)
+	if len(runes) <= inboxTitleMax {
+		return name
+	}
+	return string(runes[:inboxTitleMax-1]) + "…"
 }

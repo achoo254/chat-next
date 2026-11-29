@@ -114,6 +114,12 @@ func (t *txn) postMessage(ctx context.Context, ev *Event, c *chatRow, members []
 	if err := t.recordMentions(ctx, c, m, nm.content, false); err != nil {
 		return nil, err
 	}
+	// The author wrote in the chat: it no longer waits for their answer.
+	if nm.fromID != 0 && nm.content.GetAction() == nil {
+		if err := t.clearInboxLevel(ctx, c.ID, nm.fromID); err != nil {
+			return nil, err
+		}
+	}
 	if len(media.MessageFiles(nm.content)) > 0 {
 		if err := media.IndexMessage(ctx, t.tx, t.s.cfg.TenantID, m.ChatID, m.Seq, nm.content, false); err != nil {
 			return nil, err
@@ -1457,6 +1463,12 @@ func (t *txn) read(ctx context.Context, c *chatRow, m *memberRow, maxSeq, topicI
 	// does not move.
 	if m.UnreadMark {
 		if err := t.setUnreadMark(ctx, c.ID, me, false); err != nil {
+			return err
+		}
+	}
+	// Read to the newest message: the chat no longer waits for an answer.
+	if m.InboxLevel != InboxNone && maxSeq >= c.LastSeq {
+		if err := t.clearInboxLevel(ctx, c.ID, me); err != nil {
 			return err
 		}
 	}

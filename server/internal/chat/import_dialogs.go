@@ -167,5 +167,11 @@ func (it *ImportTx) MarkOwnerRead(ctx context.Context, upToSeq int64) (bool, err
 	if tag.RowsAffected() == 0 {
 		return false, nil
 	}
+	// Read to the newest message in the other app: the chat no longer waits for an answer.
+	if upToSeq >= it.c.LastSeq {
+		if err := it.t.clearInboxLevel(ctx, it.c.ID, it.owner); err != nil {
+			return false, err
+		}
+	}
 	return true, it.tellOwnerRead(ctx)
 }

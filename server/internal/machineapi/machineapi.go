@@ -4,8 +4,8 @@
 // RegisterMachine (authenticated by an IdP access token of the owner, aud
 // the chat's MCP resource, scope machines:write), Heartbeat,
 // NotifyNeedsInput, UnregisterMachine, ListAlertsToTriage,
-// SubmitAlertTriage and PostOpsReport (by the machine secret in
-// "Authorization: Bearer <secret>").
+// SubmitAlertTriage, PostOpsReport and SetChatInboxLevel (by the machine
+// secret in "Authorization: Bearer <secret>").
 //
 // It is mounted beside /rpc, not inside it: the agent sends no Origin and
 // has no user session, so the Origin and session checks of /rpc do not
@@ -161,6 +161,9 @@ type Config struct {
 	Alerts AlertTriager
 	// Reports serves PostOpsReport; nil answers it unimplemented.
 	Reports OpsReporter
+	// Inbox serves SetChatInboxLevel (inbox_level.go); nil answers it
+	// unimplemented and no machine is told to level chats.
+	Inbox InboxLeveler
 }
 
 // Service is the handler of MachineAgentService.
@@ -170,10 +173,13 @@ type Service struct {
 	store    *store.Store
 	tokens   TokenVerifier
 	notifier Notifier
-	limiter  ratelimit.Limiter
-	logger   *slog.Logger
-	tunnelRE *regexp.Regexp
-	now      func() time.Time
+	// inboxPush is the notifier when it also sends "needs an answer"
+	// pushes (push.Service does); nil sends none.
+	inboxPush InboxNotifier
+	limiter   ratelimit.Limiter
+	logger    *slog.Logger
+	tunnelRE  *regexp.Regexp
+	now       func() time.Time
 	// after runs f after d (time.AfterFunc; tests run it by hand).
 	after func(d time.Duration, f func()) stopper
 
@@ -207,8 +213,9 @@ func New(cfg Config, st *store.Store, tokens TokenVerifier, notifier Notifier, l
 	if err != nil {
 		return nil, fmt.Errorf("machineapi: tunnel pattern: %w", err)
 	}
+	inboxPush, _ := notifier.(InboxNotifier)
 	return &Service{
-		cfg: cfg, store: st, tokens: tokens, notifier: notifier, limiter: limiter, logger: logger, tunnelRE: tunnelRE, now: time.Now,
+		cfg: cfg, store: st, tokens: tokens, notifier: notifier, inboxPush: inboxPush, limiter: limiter, logger: logger, tunnelRE: tunnelRE, now: time.Now,
 		after:   func(d time.Duration, f func()) stopper { return time.AfterFunc(d, f) },
 		notices: map[int64]*noticeState{},
 	}, nil
@@ -369,8 +376,17 @@ func (s *Service) Heartbeat(ctx context.Context, req *connect.Request[appv1.Hear
 	for i, d := range devices {
 		trusted[i] = &appv1.TrustedDevice{PublicKey: d.PublicKey, Name: d.Name, Platform: d.Platform, CreatedAt: d.CreatedAt.Unix()}
 	}
+	// Whether this machine levels its owner's chats; a failed read only
+	// leaves it off until the next heartbeat.
+	inbox := false
+	if s.cfg.Inbox != nil {
+		if inbox, err = s.inboxTriage(ctx, machine); err != nil {
+			s.logger.Warn("inbox triage machine not read", "machine_id", machine.ID, "err", err)
+			inbox = false
+		}
+	}
 	return connect.NewResponse(&appv1.HeartbeatResponse{
-		TrustedDevices: trusted, MinAgentVersion: MinAgentVersion, TunnelRefused: refused,
+		TrustedDevices: trusted, MinAgentVersion: MinAgentVersion, TunnelRefused: refused, InboxTriage: inbox,
 	}), nil
 }
 

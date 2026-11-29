@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package app.v1;
 
+import "app/v1/chats.proto";
+
 option go_package = "app.local/server/gen/app/v1;appv1";
 
 // ID convention (ADR 0001): every int64 field marked [jstype = JS_NUMBER]
@@ -127,6 +129,23 @@ service MachineAgentService {
   // tenant has no operators' group; resource_exhausted "too_many_reports"
   // past 10 reports of one machine in 24 hours.
   rpc PostOpsReport(PostOpsReportRequest) returns (PostOpsReportResponse);
+  // The level Jev picked for a chat of the machine's owner from its newest
+  // messages (the account's TypeSafe key stays on the machine). Only the
+  // machine HeartbeatResponse.inbox_triage names may call, while the owner
+  // keeps "Xếp hộp thư bằng AI" on (AdvisorProfile.inbox_triage). The chat
+  // must be one the owner is in, synced with Telegram or Zalo, not hidden
+  // from AI and not muted. The server keeps its own rule: a pick with a
+  // probability under 0.6 is LATER. applied is false when the owner read
+  // the chat to its newest message already. A chat that goes up to NOW
+  // pushes "Cần trả lời: <chat>" to the owner's devices (no message text),
+  // at most a few times a minute per machine. Fails with
+  // failed_precondition "inbox_triage_off" while the switch is off,
+  // permission_denied "not_inbox_machine" for another machine of the owner,
+  // "chat_hidden_from_ai", "chat_not_bridged" or "chat_muted" for such a
+  // chat, not_found for a chat the owner is not in, invalid_argument for an
+  // unknown level or a probability outside 0 to 1, and resource_exhausted
+  // "rate_limited" past the machine's budget.
+  rpc SetChatInboxLevel(SetChatInboxLevelRequest) returns (SetChatInboxLevelResponse);
 }
 
 // A machine of the directory.
@@ -320,6 +339,12 @@ message HeartbeatResponse {
   // Every live device key of the owner, oldest first. The machine accepts
   // these devices only: a connected device missing from the list is dropped.
   repeated TrustedDevice trusted_devices = 6;
+  // This machine levels its owner's Telegram and Zalo chats
+  // (SetChatInboxLevel): the owner keeps "Xếp hộp thư bằng AI" on and this
+  // is the one machine of the owner that does it (the machine chosen for
+  // the usage digests in the last 2 days, otherwise the earliest
+  // registered live one).
+  bool inbox_triage = 7;
 }
 
 // What the machine tells the user about: a waiting session, or an event of
@@ -442,4 +467,20 @@ message PostOpsReportResponse {
   // False: not posted (same key already, or another machine sends the
   // digests); the machine does not send it again.
   bool posted = 1;
+}
+
+message SetChatInboxLevelRequest {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  // NOW, LATER or INFO.
+  InboxLevel level = 2;
+  // Jev's probability of the level, 0 to 1.
+  double probability = 3;
+}
+
+message SetChatInboxLevelResponse {
+  // False: the owner read the chat to its newest message already, so it
+  // keeps no level.
+  bool applied = 1;
+  // The level the chat has now (LATER for an unsure NOW).
+  InboxLevel level = 2;
 }

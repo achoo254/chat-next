@@ -1,0 +1,184 @@
+package chat
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	appv1 "app.local/server/gen/app/v1"
+)
+
+// The chat inbox (owner, 29/11/2026): the user's machine has Jev level the
+// newest messages of the user's Telegram and Zalo chats with the account's
+// TypeSafe key, which never reaches the server, and sends the level here
+// (MachineAgentService.SetChatInboxLevel). The server keeps only the level
+// (chat_members.inbox_level), never text. Reading the chat to its newest
+// message or writing in it puts the level back to none. A chat hidden from
+// AI, a muted chat and a chat of any other app are never levelled.
+
+// Levels of chat_members.inbox_level.
+const (
+	InboxNone  = "none"
+	InboxNow   = "now"
+	InboxLater = "later"
+	InboxInfo  = "info"
+)
+
+// inboxSureMin: a pick Jev is less sure of than this is "later".
+const inboxSureMin = 0.6
+
+// inboxApps are the apps whose chats are levelled.
+var inboxApps = map[string]bool{"telegram": true, "zalo": true}
+
+var (
+	// ErrInboxHidden: the user hid the chat from AI.
+	ErrInboxHidden = errors.New("chat: chat hidden from AI")
+	// ErrInboxNotBridged: the chat is not synced with Telegram or Zalo.
+	ErrInboxNotBridged = errors.New("chat: chat not synced with Telegram or Zalo")
+	// ErrInboxMuted: the user muted the chat.
+	ErrInboxMuted = errors.New("chat: chat muted")
+)
+
+var inboxWire = map[string]appv1.InboxLevel{
+	InboxNone:  appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED,
+	InboxNow:   appv1.InboxLevel_INBOX_LEVEL_NOW,
+	InboxLater: appv1.InboxLevel_INBOX_LEVEL_LATER,
+	InboxInfo:  appv1.InboxLevel_INBOX_LEVEL_INFO,
+}
+
+// InboxLevelWire is Dialog.inbox_level of a stored level (unknown reads as none).
+func InboxLevelWire(level string) appv1.InboxLevel {
+	return inboxWire[level]
+}
+
+// InboxLevelResult is what SetInboxLevel did.
+type InboxLevelResult struct {
+	// Applied is false when the user had read the chat to its newest
+	// message already: it keeps no level.
+	Applied bool
+	// Level is the chat's level now.
+	Level string
+	// Raised: the chat went up to now; Title names it for the push.
+	Raised bool
+	Title  string
+}
+
+// SetInboxLevel stores the level the user's machine picked for a chat of
+// the user, with Jev's probability sure (0 to 1): an unsure pick is later.
+// The user's sessions get dialog_inbox_level when it changes. NotFound for a
+// chat the user was never in, PermissionDenied for one they left;
+// ErrInboxHidden, ErrInboxNotBridged and ErrInboxMuted for a chat that is
+// never levelled.
+func (s *Service) SetInboxLevel(ctx context.Context, me, chatID int64, level string, sure float64) (InboxLevelResult, error) {
+	switch level {
+	case InboxNow, InboxLater, InboxInfo:
+	default:
+		return InboxLevelResult{}, errInvalid("level must be now, later or info")
+	}
+	// NaN fails both comparisons and is refused too.
+	if !(sure >= 0 && sure <= 1) {
+		return InboxLevelResult{}, errInvalid("probability must be 0 to 1")
+	}
+	if sure < inboxSureMin {
+		level = InboxLater
+	}
+	var out InboxLevelResult
+	_, err := s.inTx(ctx, func(t *txn) error {
+		out = InboxLevelResult{}
+		c, m, err := s.activeChatFor(ctx, t.tx, chatID, me, false)
+		if err != nil {
+			return err
+		}
+		switch {
+		case m.HiddenFromAI:
+			return ErrInboxHidden
+		case !inboxApps[c.ExternalApp]:
+			return ErrInboxNotBridged
+		case activeMute(m.MuteUntil, time.Now()) != 0:
+			return ErrInboxMuted
+		}
+		// The member's row, locked: two levels of one chat apply in turn.
+		var old string
+		var read int64
+		if err := t.tx.QueryRow(ctx, `
+			SELECT m.inbox_level, coalesce(r.read_inbox_max_seq, 0) FROM chat_members m
+			LEFT JOIN chat_read_states r ON r.chat_id = m.chat_id AND r.user_id = m.user_id AND r.topic_id = 0
+			WHERE m.chat_id = $1 AND m.user_id = $2 FOR UPDATE OF m`, c.ID, me).Scan(&old, &read); err != nil {
+			return fmt.Errorf("chat: load inbox level: %w", err)
+		}
+		out.Level = old
+		if read >= c.LastSeq && !m.UnreadMark {
+			// Read while Jev weighed it: nothing waits for the user.
+			return nil
+		}
+		out.Applied = true
+		if old == level {
+			return nil
+		}
+		if err := t.writeInboxLevel(ctx, c.ID, me, level); err != nil {
+			return err
+		}
+		out.Level = level
+		if level == InboxNow {
+			out.Raised = true
+			title, err := s.inboxTitle(ctx, t, c, me)
+			if err != nil {
+				return err
+			}
+			out.Title = title
+		}
+		return nil
+	})
+	if err != nil {
+		return InboxLevelResult{}, err
+	}
+	return out, nil
+}
+
+// inboxTitle is the chat's name as the user sees it: its title, or the
+// other person of a private chat.
+func (s *Service) inboxTitle(ctx context.Context, t *txn, c *chatRow, me int64) (string, error) {
+	if c.Title != "" || c.Type != typePrivate {
+		return c.Title, nil
+	}
+	var name string
+	err := t.tx.QueryRow(ctx, `SELECT name FROM users WHERE id = $1`, c.peerOf(me)).Scan(&name)
+	if err != nil && !isNoRows(err) {
+		return "", fmt.Errorf("chat: inbox chat name: %w", err)
+	}
+	return name, nil
+}
+
+// writeInboxLevel stores my level of a chat and tells my sessions.
+func (t *txn) writeInboxLevel(ctx context.Context, chatID, me int64, level string) error {
+	if _, err := t.tx.Exec(ctx, `UPDATE chat_members SET inbox_level = $3, inbox_level_at = now() WHERE chat_id = $1 AND user_id = $2`,
+		chatID, me, level); err != nil {
+		return fmt.Errorf("chat: set inbox level: %w", err)
+	}
+	t.tellInboxLevel(chatID, me, level)
+	return nil
+}
+
+func (t *txn) tellInboxLevel(chatID, me int64, level string) {
+	ev := t.event(kindDialogInboxLevel, chatID, me)
+	t.toUsers(ev, []int64{me}, &appv1.Update{Kind: &appv1.Update_DialogInboxLevel{DialogInboxLevel: &appv1.UpdateDialogInboxLevel{
+		ChatId: chatID, Level: InboxLevelWire(level),
+	}}})
+}
+
+// clearInboxLevel puts my level of a chat back to none (I read it to its
+// newest message or wrote in it); my sessions hear of it only when it had
+// one.
+func (t *txn) clearInboxLevel(ctx context.Context, chatID, me int64) error {
+	tag, err := t.tx.Exec(ctx, `
+		UPDATE chat_members SET inbox_level = 'none', inbox_level_at = now()
+		WHERE chat_id = $1 AND user_id = $2 AND inbox_level <> 'none'`, chatID, me)
+	if err != nil {
+		return fmt.Errorf("chat: clear inbox level: %w", err)
+	}
+	if tag.RowsAffected() > 0 {
+		t.tellInboxLevel(chatID, me, InboxNone)
+	}
+	return nil
+}
