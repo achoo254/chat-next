@@ -35,9 +35,10 @@ func (h *harness) report(r hooks.OpsReport) bool {
 }
 
 func TestOpsReportsPostOncePerKeyIntoTheOperatorsGroup(t *testing.T) {
-	h := newHarness(t, allowAll{})
+	// The tenant's owner is an operator before the operators' group exists.
+	h := newHarnessOwned(t, allowAll{}, true)
 	ctx := context.Background()
-	owner := h.user("owner")
+	owner := h.tenantOwner
 	chatID := h.group(owner)
 	hook, _ := h.create(owner, chatID, "Giám sát", appv1.IncomingHookFormat_INCOMING_HOOK_FORMAT_ALERTMANAGER)
 	machine := h.machine(owner, 1)
