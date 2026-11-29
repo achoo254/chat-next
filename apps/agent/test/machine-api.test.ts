@@ -94,6 +94,7 @@ describe("machine API", () => {
       minAgentVersion: "3.0.0",
       tunnelRefused: false,
       trustedDevices: [{ key: toBase64Url(good), name: "phone", platform: "ios", createdAt: 1_731_400_000_000 }],
+      inboxTriage: false,
     });
     expect(calls[0]?.auth).toBe("Bearer secret");
     expect((calls[0]?.body.connectedDeviceKeys as string[]).length).toBe(50);
@@ -148,5 +149,16 @@ describe("machine API", () => {
     // Not posted (the same key went out already): the answer omits the field.
     answer = () => ({ status: 200, json: {} });
     expect(await postOpsReport("secret", { kind: "daily", text: "x", key: "2026-11-29", chosen: true })).toBe(false);
+  });
+
+  test("reads whether the machine sorts the inbox, and sends a chat's level with the machine secret", async () => {
+    const { heartbeat, setChatInboxLevel } = await api();
+    answer = (method) => (method === "Heartbeat" ? { status: 200, json: { minAgentVersion: "3.3.0", inboxTriage: true } } : { status: 200, json: { applied: true } });
+    calls.length = 0;
+    expect((await heartbeat("secret", { tunnelUrl: "", agentVersion: "3.39.0", connectedDeviceKeys: [] })).inboxTriage).toBe(true);
+    expect(await setChatInboxLevel("secret", { chatId: 5, level: "later", probability: 1.4 })).toBe(true);
+    expect(calls.at(-1)).toEqual({ method: "SetChatInboxLevel", auth: "Bearer secret", body: { chatId: 5, level: "INBOX_LEVEL_LATER", probability: 1 } });
+    answer = () => ({ status: 403, json: { code: "permission_denied", message: "chat_hidden_from_ai: never level it" } });
+    await expect(setChatInboxLevel("secret", { chatId: 5, level: "now", probability: 0.9 })).rejects.toMatchObject({ code: "permission_denied", reason: "chat_hidden_from_ai" });
   });
 });

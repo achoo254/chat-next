@@ -68,6 +68,7 @@ import { ObservatoryService, type ObservatoryServiceOptions } from "./observator
 import { observatoryDataDirFor } from "./observatory/spool/observatory-data-dir.ts";
 import { ObservatorySessionObserver } from "./observatory/session-observer.ts";
 import { ChatInbox } from "./chat-inbox/chat-inbox.ts";
+import { InboxTriage, type InboxTriageDeps } from "./chat-inbox/inbox-triage.ts";
 import { InboxStore } from "./chat-inbox/inbox-store.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
 import { toolGroup } from "./mcp/groups.ts";
@@ -166,6 +167,12 @@ export class Machine {
   private readonly observatorySwitch: ObservatorySwitch;
   /** Chats whose new messages go into their AI session (chat-inbox/chat-inbox.ts). */
   readonly chatInbox: ChatInbox;
+  /** Sorts the owner's Telegram and Zalo chats with Jev, from the inbox's own reads (chat-inbox/inbox-triage.ts). */
+  readonly inboxTriage: InboxTriage;
+  /** The newest heartbeat named this machine to sort the inbox. */
+  private inboxNamed = false;
+  /** Sends a level to the chat server with the machine secret (online.ts); unset while the machine is offline. */
+  private inboxPoster: InboxTriageDeps["submit"] | undefined;
   /** The composer's quick writes, through the MCP host (quick-write/quick-write.ts); absent without one (tests). */
   private readonly quickWriter: QuickWriter | undefined;
   /** The inbox's client of Chat's MCP, with the machine's sign-in. */
@@ -400,6 +407,14 @@ export class Machine {
     const access = identityAccess(dir);
     this.chatRemote = new RemoteProxy(access);
     const chatGroup = toolGroup("chat");
+    // The account's TypeSafe key stays here: the chat server only names the machine and keeps the levels.
+    this.inboxTriage = new InboxTriage({
+      enabled: () => this.inboxNamed && this.inboxPoster !== undefined && this.advisorKeys.status().keySet,
+      key: () => this.advisorKeys.key(),
+      isSensitive: this.isSensitive,
+      submit: (body) => (this.inboxPoster ? this.inboxPoster(body) : Promise.reject(new Error("the machine is offline"))),
+      log: this.log,
+    });
     this.chatInbox = new ChatInbox({
       store: new InboxStore(dataDir, this.log),
       // The service's own reads, with the machine's sign-in: no agent lists or runs them.
@@ -410,6 +425,7 @@ export class Machine {
       // The machine's first signed-in AI, as devices pick it for a chat's session (never one AI by name).
       provider: async () => (await this.machineInfo()).providers.find((p) => p.loginState !== LoginState.NEEDS_LOGIN)?.id ?? "",
       log: this.log,
+      listener: this.inboxTriage,
     });
     const mcp = opts.mcp;
     this.quickWriter = mcp
@@ -625,7 +641,20 @@ export class Machine {
     return actual;
   }
 
+  /**
+   * What the newest heartbeat said of the inbox (online.ts): whether this
+   * machine sorts it, and how levels reach the server (undefined offline).
+   * Also run after each heartbeat, so an Advisor key set or removed meanwhile
+   * starts or stops the reads.
+   */
+  setInboxTriage(named: boolean, poster: InboxTriageDeps["submit"] | undefined): void {
+    this.inboxNamed = named;
+    this.inboxPoster = poster;
+    this.chatInbox.refresh();
+  }
+
   async stop(): Promise<void> {
+    this.inboxTriage.stop();
     this.chatInbox.stop();
     await this.chatRemote.close();
     this.secrets.close();

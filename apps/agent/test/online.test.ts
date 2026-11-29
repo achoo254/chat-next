@@ -86,7 +86,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-type FakeMachine = Machine & { applied: TrustedDevice[][]; left: number };
+type FakeMachine = Machine & { applied: TrustedDevice[][]; left: number; inbox: boolean[] };
 
 function fakeMachine(config: ConfigStore): FakeMachine {
   const fake = {
@@ -99,6 +99,10 @@ function fakeMachine(config: ConfigStore): FakeMachine {
     setNotifyUsage: () => undefined,
     setNotifyAdvisor: () => undefined,
     opsReports: { setPoster: () => undefined },
+    inbox: [] as boolean[],
+    setInboxTriage(named: boolean) {
+      fake.inbox.push(named);
+    },
 
     connectedDeviceKeys: () => [new Uint8Array(32).fill(9)],
     applyTrustedDevices(list: TrustedDevice[]) {
@@ -181,13 +185,16 @@ describe("heartbeats", () => {
       c.machineId = "5";
       c.machineSecret = "o".repeat(43);
     });
-    state.reply = { revoked: false, minAgentVersion: "3.0.0", tunnelRefused: false, trustedDevices: [device] };
+    state.reply = { revoked: false, minAgentVersion: "3.0.0", tunnelRefused: false, trustedDevices: [device], inboxTriage: true };
     const m = fakeMachine(config);
     const online = goOnline(m, 1234, () => undefined);
     await settle();
     expect(m.applied.at(-1)).toEqual([device]);
     expect(state.beats.at(-1)).toEqual({ secret: "o".repeat(43), connected: 1 });
+    // The heartbeat says whether this machine sorts the inbox; going offline stops it.
+    expect(m.inbox.at(-1)).toBe(true);
     online.stop();
+    expect(m.inbox.at(-1)).toBe(false);
   });
 
   test("a device the machine does not know makes it beat at once", async () => {

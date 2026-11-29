@@ -19,11 +19,17 @@
  * it. A chat subscribed (or turned on again) starts after its newest
  * message: nothing older is pushed. What came while the service was off is
  * counted as missed, never pushed when it starts again.
+ *
+ * The same list_chats of each tick also feeds a listener (inbox-triage.ts,
+ * sorting the inbox with Jev) while it is active: it reads only within the
+ * calls the tick has left, so the two never call Chat more than one tick
+ * allows, and Chat is read while either one wants it.
  */
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { ErrorCode, ErrorReason, ThreadKind, ThreadState, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { AgentError, type AgentCore } from "../core/agent-core.ts";
-import { type InboxMessage, answerOf, historyOf, inboxTurn, isHiddenError, listedChatsOf, selfIdOf } from "./inbox-messages.ts";
+import { type InboxMessage, answerOf, historyOf, inboxTurn, isHiddenError, listedChatsOf, selfIdOf, selfNamesOf } from "./inbox-messages.ts";
+import type { InboxListener, TriageSelf } from "./inbox-triage.ts";
 import { DEFAULT_PER_HOUR_LIMIT, type InboxStore, type InboxSubscription, MAX_PER_HOUR_LIMIT } from "./inbox-store.ts";
 
 /** How often Chat is read, how long a chat stays quiet before its messages go in, and the longest they wait. */
@@ -92,6 +98,8 @@ export interface ChatInboxOptions {
 	now?: () => number;
 	/** INBOX_TIMING when unset (tests shorten it). */
 	timing?: Partial<InboxTiming>;
+	/** Hears every list_chats of a tick while it is active (the inbox triage); call refresh when that may have changed. */
+	listener?: InboxListener;
 }
 
 /** What only the running service knows of a subscription. */
@@ -130,9 +138,10 @@ export class ChatInbox {
 	private readonly timing: InboxTiming;
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private started = false;
-	private ticking = false;
+	/** The tick under way: another tick waits for it instead of overlapping. */
+	private running: Promise<void> | undefined;
 	private lastTickAt = 0;
-	private self: { account: string; id: number } | undefined;
+	private self: ({ account: string } & TriageSelf) | undefined;
 	private lastEmitted = "";
 	private unsubscribeStatus: (() => void) | undefined;
 
@@ -161,9 +170,14 @@ export class ChatInbox {
 		for (const live of this.live.values()) clearTimeout(live.flushTimer);
 	}
 
-	/** Whether the inbox reads Chat now (a subscription is on and the service started). */
+	/** Whether the inbox reads Chat now (a subscription is on, or the listener is active, and the service started). */
 	get polling(): boolean {
 		return this.timer !== undefined;
+	}
+
+	/** Reads Chat or stops after the listener turned on or off (the heartbeat, an Advisor key set or removed). */
+	refresh(): void {
+		this.syncTimer();
 	}
 
 	/** Calls `fn` with every item each time a subscription, its state or its counters change; returns how to stop. */
@@ -247,24 +261,33 @@ export class ChatInbox {
 		return this.list();
 	}
 
-	/** One look at Chat; ticks never overlap. Public for the timer and tests. */
-	async tick(): Promise<void> {
-		if (this.ticking) return;
-		this.ticking = true;
+	/**
+	 * One look at Chat; ticks never overlap: a tick asked for while one runs
+	 * waits for that one (so a caller knows Chat was read when it returns).
+	 * Public for the timer and tests.
+	 */
+	tick(): Promise<void> {
+		this.running ??= this.runTick().finally(() => {
+			this.running = undefined;
+		});
+		return this.running;
+	}
+
+	private async runTick(): Promise<void> {
 		this.lastTickAt = this.now();
 		try {
 			await this.look();
 		} catch (err) {
 			this.log(`chat inbox: ${(err as Error).message}`);
 		} finally {
-			this.ticking = false;
 			this.emit();
 		}
 	}
 
 	private async look(): Promise<void> {
 		const enabled = this.subs.filter((s) => s.enabled);
-		if (enabled.length === 0) return;
+		const listener = this.opts.listener?.active() === true ? this.opts.listener : undefined;
+		if (enabled.length === 0 && !listener) return;
 		const account = this.opts.account();
 		if (account === "") {
 			for (const sub of enabled) this.liveOf(sub).state = "signed-out";
@@ -276,12 +299,21 @@ export class ChatInbox {
 			const me = answerOf(await this.opts.callChat("get_me", {}));
 			const id = me.ok ? selfIdOf(me.value) : undefined;
 			if (id === undefined) return this.failAll(enabled, me.ok ? "get_me named no user" : me.error);
-			this.self = { account, id };
+			this.self = { account, id, names: selfNamesOf(me.ok ? me.value : undefined) };
 		}
+		const self = this.self;
 		budget--;
 		const listed = answerOf(await this.opts.callChat("list_chats", { limit: 100 }));
 		if (!listed.ok) return this.failAll(enabled, listed.error);
-		const tops = new Map(listedChatsOf(listed.value).chats.map((c) => [c.chatId, c.topSeq]));
+		budget = await this.subscriptions(enabled, listed.value, budget);
+		// The inbox triage reads with the calls left, from the same list.
+		if (listener) await listener.heard(listed.value, self, (tool, args) => this.opts.callChat(tool, args), budget);
+	}
+
+	/** The subscriptions' part of a tick, from its list_chats answer; the calls left. */
+	private async subscriptions(enabled: readonly InboxSubscription[], value: unknown, budget: number): Promise<number> {
+		if (enabled.length === 0) return budget;
+		const tops = new Map(listedChatsOf(value).chats.map((c) => [c.chatId, c.topSeq]));
 		const missing: InboxSubscription[] = [];
 		for (const sub of enabled) {
 			const live = this.liveOf(sub);
@@ -309,6 +341,7 @@ export class ChatInbox {
 		}
 		// Turns that waited for their session, or failed to go in: tried again.
 		for (const sub of enabled) void this.deliver(sub);
+		return budget;
 	}
 
 	/** The chat's newest message is `top`: starts it there, or reads what came since the last one seen. */
@@ -497,9 +530,9 @@ export class ChatInbox {
 		return live;
 	}
 
-	/** Polls while the service runs and a subscription is on; stops otherwise. */
+	/** Polls while the service runs and a subscription is on or the listener is active; stops otherwise. */
 	private syncTimer(): void {
-		const want = this.started && this.subs.some((s) => s.enabled);
+		const want = this.started && (this.subs.some((s) => s.enabled) || this.opts.listener?.active() === true);
 		if (want && !this.timer) {
 			this.timer = setInterval(() => void this.tick(), this.timing.pollMs);
 			this.timer.unref?.();

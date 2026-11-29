@@ -65,6 +65,116 @@ export function selfIdOf(value: unknown): number | undefined {
 	return toInt(value.user.id);
 }
 
+/** A person's name and @username as Chat lists them ("" for none). */
+export interface PersonNames {
+	name: string;
+	username: string;
+}
+
+function personOf(user: Record<string, unknown>): PersonNames {
+	return {
+		name: typeof user.name === "string" ? user.name.trim() : "",
+		username: typeof user.username === "string" ? user.username.trim() : "",
+	};
+}
+
+/** The signed-in user's names from get_me ("" for none). */
+export function selfNamesOf(value: unknown): PersonNames {
+	if (!isRecord(value) || !isRecord(value.user)) return { name: "", username: "" };
+	return personOf(value.user);
+}
+
+/** The names of the users a get_messages page lists, by id. */
+export function usersOf(value: unknown): Map<number, PersonNames> {
+	const out = new Map<number, PersonNames>();
+	if (!isRecord(value)) return out;
+	for (const u of Array.isArray(value.users) ? value.users : []) {
+		if (!isRecord(u)) continue;
+		const id = toInt(u.id);
+		if (id !== undefined) out.set(id, personOf(u));
+	}
+	return out;
+}
+
+/** A chat's level in the user's inbox as list_chats gives it (Dialog.inbox_level). */
+export type ListedInboxLevel = "none" | "now" | "later" | "info";
+
+const INBOX_LEVELS: Readonly<Record<string, ListedInboxLevel>> = {
+	INBOX_LEVEL_NOW: "now",
+	INBOX_LEVEL_LATER: "later",
+	INBOX_LEVEL_INFO: "info",
+};
+
+const CHAT_TYPES: Readonly<Record<string, TriageChatType>> = {
+	CHAT_TYPE_PRIVATE: "private",
+	CHAT_TYPE_GROUP: "group",
+	CHAT_TYPE_CHANNEL: "channel",
+};
+
+export type TriageChatType = "private" | "group" | "channel" | "other";
+
+/** A chat of list_chats as the inbox triage needs it. */
+export interface TriageDialog {
+	chatId: string;
+	topSeq: number;
+	/** The highest seq the user read. */
+	readSeq: number;
+	/** Marked as unread by the user. */
+	unreadMark: boolean;
+	/** Notifications muted now. */
+	muted: boolean;
+	/** Hidden from AI (the server never lists such a chat; checked again here). */
+	hidden: boolean;
+	/** Unread messages that mention or reply to the user. */
+	mentions: number;
+	level: ListedInboxLevel;
+	/** The app the chat is synced with ("" for a chat of Chat itself). */
+	app: string;
+	type: TriageChatType;
+	/** Who wrote the newest message (0 when list_chats did not include it). */
+	topFromId: number;
+}
+
+/** The chats of one list_chats page for the inbox triage; `nowSeconds` tells a mute that ended. */
+export function triageDialogsOf(value: unknown, nowSeconds: number): TriageDialog[] {
+	if (!isRecord(value)) return [];
+	const chats = new Map<number, Record<string, unknown>>();
+	for (const c of Array.isArray(value.chats) ? value.chats : []) {
+		if (!isRecord(c)) continue;
+		const id = toInt(c.id);
+		if (id !== undefined) chats.set(id, c);
+	}
+	const tops = new Map<string, number>();
+	for (const m of Array.isArray(value.messages) ? value.messages : []) {
+		if (!isRecord(m)) continue;
+		const chat = toInt(m.chat_id);
+		const seq = toInt(m.seq);
+		if (chat !== undefined && seq !== undefined) tops.set(`${chat}:${seq}`, toInt(m.from_id) ?? 0);
+	}
+	const out: TriageDialog[] = [];
+	for (const d of Array.isArray(value.dialogs) ? value.dialogs : []) {
+		if (!isRecord(d)) continue;
+		const id = toInt(d.chat_id);
+		if (id === undefined || id <= 0) continue;
+		const chat = chats.get(id) ?? {};
+		const topSeq = toInt(d.top_seq) ?? 0;
+		out.push({
+			chatId: String(id),
+			topSeq,
+			readSeq: toInt(d.read_inbox_max_seq) ?? 0,
+			unreadMark: d.unread_mark === true,
+			muted: (toInt(d.mute_until) ?? 0) > nowSeconds,
+			hidden: d.hidden_from_ai === true,
+			mentions: toInt(d.unread_mentions_count) ?? 0,
+			level: INBOX_LEVELS[typeof d.inbox_level === "string" ? d.inbox_level : ""] ?? "none",
+			app: typeof chat.external_app === "string" ? chat.external_app : "",
+			type: CHAT_TYPES[typeof chat.type === "string" ? chat.type : ""] ?? "other",
+			topFromId: tops.get(`${id}:${topSeq}`) ?? 0,
+		});
+	}
+	return out;
+}
+
 /** The chats of one list_chats page, and whether the page is the whole list. */
 export function listedChatsOf(value: unknown): { chats: ListedChat[]; complete: boolean } {
 	if (!isRecord(value)) return { chats: [], complete: false };

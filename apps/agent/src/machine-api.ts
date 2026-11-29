@@ -4,8 +4,10 @@
 // secret, heartbeat with the tunnel address (the answer lists the owner's
 // trusted devices), ask for a content-free "needs you" or "usage hint" push,
 // level the waiting alerts of the operators' group (alert-triage.ts), post
-// usage digests and plan usage warnings there (usage/ops-reports.ts), and
-// remove the machine from the account (`tunelo logout`).
+// usage digests and plan usage warnings there (usage/ops-reports.ts), send
+// the levels Jev gave the owner's Telegram and Zalo chats
+// (chat-inbox/inbox-triage.ts), and remove the machine from the account
+// (`tunelo logout`).
 import { arch, hostname, platform } from "node:os";
 import { type KeyPair, proveKeyPossession, toBase64Url } from "@achoo254/chat-remote-protocol";
 import type { TrustedDevice } from "./config.ts";
@@ -102,6 +104,8 @@ export type HeartbeatReply = {
   tunnelRefused: boolean;
   /** The owner's live device keys (base64url keys, Unix ms); keys that are not 32 bytes are left out. */
   trustedDevices: TrustedDevice[];
+  /** This machine sorts the owner's inbox: the owner keeps "Xếp hộp thư bằng AI" on and picked this machine for it (an older server never says so). */
+  inboxTriage: boolean;
 };
 
 function trustedDevicesOf(value: unknown): TrustedDevice[] {
@@ -143,6 +147,7 @@ export async function heartbeat(
     minAgentVersion: typeof r.minAgentVersion === "string" ? r.minAgentVersion : "",
     tunnelRefused: r.tunnelRefused === true,
     trustedDevices: trustedDevicesOf(r.trustedDevices),
+    inboxTriage: r.inboxTriage === true,
   };
 }
 
@@ -244,4 +249,29 @@ const OPS_REPORT_WIRE: Readonly<Record<OpsReportKind, string>> = {
 export async function postOpsReport(secret: string, body: { kind: OpsReportKind; text: string; key: string; chosen: boolean }): Promise<boolean> {
   const r = await call<{ posted?: unknown }>("PostOpsReport", { kind: OPS_REPORT_WIRE[body.kind], text: body.text, key: body.key, chosen: body.chosen }, secret);
   return r.posted === true;
+}
+
+export type ChatInboxLevel = "now" | "later" | "info";
+
+const INBOX_LEVEL_WIRE: Readonly<Record<ChatInboxLevel, string>> = {
+  now: "INBOX_LEVEL_NOW",
+  later: "INBOX_LEVEL_LATER",
+  info: "INBOX_LEVEL_INFO",
+};
+
+/**
+ * Sends the level Jev gave a chat of the owner; false when the server kept
+ * none (the owner read the chat meanwhile). Refused with
+ * failed_precondition "inbox_triage_off" while the owner keeps the switch
+ * off, permission_denied "not_inbox_machine" for another machine of the
+ * owner, "chat_hidden_from_ai", "chat_not_bridged" or "chat_muted" for such
+ * a chat; a server without the call answers unimplemented.
+ */
+export async function setChatInboxLevel(secret: string, body: { chatId: number; level: ChatInboxLevel; probability: number }): Promise<boolean> {
+  const r = await call<{ applied?: unknown }>(
+    "SetChatInboxLevel",
+    { chatId: body.chatId, level: INBOX_LEVEL_WIRE[body.level], probability: Math.min(1, Math.max(0, body.probability)) },
+    secret,
+  );
+  return r.applied === true;
 }

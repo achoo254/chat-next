@@ -4,8 +4,10 @@
 // device the machine does not know yet shakes hands), the account's trusted
 // devices from each heartbeat, removal from the web, "needs you" pushes,
 // usage hint pushes, the levels of the operators' alerts while the
-// machine keeps an Advisor key (core/alert-triage.ts), and the usage digests
-// and plan usage warnings into the operators' group (usage/ops-reports.ts).
+// machine keeps an Advisor key (core/alert-triage.ts), the usage digests
+// and plan usage warnings into the operators' group (usage/ops-reports.ts),
+// and whether this machine sorts the owner's inbox, from each heartbeat
+// (chat-inbox/inbox-triage.ts).
 //
 // Chat, Localman and the tunnel fail apart: a heartbeat, registration or
 // Localman link that fails only changes that app's state, and the tunnel
@@ -28,6 +30,7 @@ import {
   notifyUsageHint,
   postOpsReport,
   registerMachine,
+  setChatInboxLevel,
   submitAlertTriage,
 } from "./machine-api.ts";
 import type { Machine } from "./machine.ts";
@@ -158,6 +161,7 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     stopped = true;
     stopTriage();
     m.opsReports.setPoster(undefined);
+    m.setInboxTriage(false, undefined);
     m.trust.setRefresh(undefined);
     closeTunnel();
     m.localForward.tunnelDisconnected();
@@ -183,6 +187,8 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
       }
       registration.tunnelListed(!r.tunnelRefused);
       m.applyTrustedDevices(r.trustedDevices);
+      // Only the machine the server names sorts the owner's inbox; the levels go with the machine secret.
+      m.setInboxTriage(r.inboxTriage, (body) => setChatInboxLevel(secret(), body));
     } catch (err) {
       if (err instanceof MachineApiError && err.reason === "agent_update_required") {
         stop("this tunelo is too old for the server: run the install command on the chat's Machines page again");

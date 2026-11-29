@@ -1,0 +1,329 @@
+/**
+ * Sorts the user's inbox (owner, 29/11/2026): while the chat server names
+ * this machine to do it (the heartbeat's inbox_triage: the user keeps "Xếp
+ * hộp thư bằng AI" on and this is their one machine for it) and the machine
+ * keeps an Advisor key, the Telegram and Zalo chats with new messages of
+ * other people are weighed by Jev (TypeSafe, with that key) as "needs an
+ * answer now", "later" or "only a notice", and the level goes to the server
+ * (SetChatInboxLevel). The server holds no key and runs no AI.
+ *
+ * It hears Chat through the chat inbox's own list_chats of every tick
+ * (chat-inbox.ts), never a call of its own; a chat with new messages is read
+ * once (get_messages) after they gathered for 30 s, within the tick's calls
+ * and at most TRIAGE_READS_PER_MINUTE reads and TRIAGE_JEV_PER_MINUTE
+ * questions a minute. A chat hidden from AI, a muted chat, a chat of any
+ * other app, one the user read or answered meanwhile and one already at
+ * "now" are never weighed. What the machine knew before it started is not
+ * weighed either: only messages that come while it runs.
+ *
+ * What goes out: the app, the kind of chat, whether the messages mention or
+ * reply to the user, and the newest TRIAGE_MESSAGES messages of other people,
+ * each cut to TRIAGE_MESSAGE_CHARS characters, with the people's names
+ * replaced by roles ("bạn", "người gửi", "người khác"), through the same
+ * guard as Advisor's questions (advisor-outbound.ts): held secrets, JWTs and
+ * Bearer values hidden, and a message still shaped like a secret, or naming a
+ * sensitive path, left out. The chat's title and ids never go out.
+ */
+import { outboundBody } from "../advisor/advisor-outbound.ts";
+import { type JevClientOptions, type WeighBody, weigh } from "../advisor/jev-client.ts";
+import { MachineApiError } from "../machine-api.ts";
+import {
+	type Answer,
+	type InboxMessage,
+	type PersonNames,
+	type TriageDialog,
+	answerOf,
+	historyOf,
+	isHiddenError,
+	triageDialogsOf,
+	usersOf,
+} from "./inbox-messages.ts";
+import type { CallToolResult } from "@modelcontextprotocol/server";
+
+export type InboxLevelPick = "now" | "later" | "info";
+
+/** New messages of a chat gather this long before Jev weighs them once. */
+export const TRIAGE_GATHER_MS = 30_000;
+/** Reads of Chat (get_messages) the triage makes in a minute at most. */
+export const TRIAGE_READS_PER_MINUTE = 12;
+/** Questions to Jev in a minute at most. */
+export const TRIAGE_JEV_PER_MINUTE = 6;
+/** The newest messages of other people Jev reads, and the characters of each. */
+export const TRIAGE_MESSAGES = 5;
+export const TRIAGE_MESSAGE_CHARS = 300;
+/** One chat is never weighed longer than this. */
+export const TRIAGE_JEV_TIMEOUT_MS = 8_000;
+/** The server does not know the call (an older server): asked again this much later. */
+export const TRIAGE_UNSUPPORTED_BACKOFF_MS = 6 * 60 * 60_000;
+/** The server says the switch is off or another machine sorts: asked again after this (the heartbeat tells sooner). */
+export const TRIAGE_REFUSED_BACKOFF_MS = 5 * 60_000;
+
+/** The apps whose chats are sorted. */
+const APPS = new Set(["telegram", "zalo"]);
+const LEVELS: readonly InboxLevelPick[] = ["now", "later", "info"];
+const MINUTE_MS = 60_000;
+/** Messages one read asks for: enough for the newest of others after the user's own. */
+const READ_LIMIT = 20;
+
+const QUESTION =
+	"New messages arrived in a chat of a busy solo developer (context: the app, private chat, group or channel, whether they mention or reply to him, " +
+	"and the newest messages of other people, oldest first, names replaced by roles: 'bạn' is him, 'người gửi' wrote the newest message, 'người khác' anyone else). " +
+	"How soon does he need to answer?";
+
+const OPTIONS = [
+	"now: someone waits for his answer or decision soon: a direct question or request to him, a problem, something due today",
+	"later: worth an answer, but it can wait a few hours or until tomorrow",
+	"info: nothing to answer: a notice, news, an ad, an automatic message, small talk he only needs to read",
+] as const;
+
+/** Calls a tool of Chat's MCP with the machine's sign-in (the chat inbox's). */
+export type CallChat = (tool: "get_messages", args: Record<string, unknown>) => Promise<CallToolResult>;
+
+/** Who is signed in to Chat: the user the roles are about. */
+export interface TriageSelf {
+	id: number;
+	names: PersonNames;
+}
+
+/** The chat inbox's second listener (chat-inbox.ts): it hears every list_chats page. */
+export interface InboxListener {
+	/** Whether it wants Chat read now. */
+	active(): boolean;
+	/** One list_chats answer of this tick, who is signed in, and the calls the tick has left; returns the calls left. */
+	heard(listing: unknown, self: TriageSelf, call: CallChat, budget: number): Promise<number>;
+}
+
+export interface InboxTriageDeps {
+	/** The chat server names this machine to sort the inbox (the newest heartbeat), and an Advisor key is kept (cheap: no key is opened). */
+	enabled: () => boolean;
+	/** The key, opened only when a chat is weighed. */
+	key: () => Promise<string | undefined>;
+	isSensitive: (path: string) => boolean;
+	/** Sends the level; false when the server kept none (the user read the chat meanwhile). */
+	submit: (body: { chatId: number; level: InboxLevelPick; probability: number }) => Promise<boolean>;
+	log: (line: string) => void;
+	/** Jev's client options (tests). */
+	jev?: JevClientOptions;
+	now?: () => number;
+	/** TRIAGE_GATHER_MS when unset (tests shorten it). */
+	gatherMs?: number;
+}
+
+/** A chat with new messages waiting to be weighed. */
+interface Pending {
+	since: number;
+	dialog: TriageDialog;
+}
+
+/** A role for each person a chat's messages name. */
+function rolesOf(messages: readonly InboxMessage[], self: TriageSelf): (id: number) => string {
+	const newest = messages.at(-1)?.fromId ?? 0;
+	return (id) => (id === self.id ? "bạn" : id === newest ? "người gửi" : "người khác");
+}
+
+function escapeRegExp(text: string): string {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * The message text with every known name of a person replaced by their role
+ * (longer names first, so "Lan Anh" goes before "Lan"). Names under two
+ * characters are left: they would hit ordinary words.
+ */
+export function withRoles(text: string, names: readonly { name: string; role: string }[]): string {
+	let out = text;
+	for (const { name, role } of [...names].sort((a, b) => b.name.length - a.name.length)) {
+		if ([...name].length < 2) continue;
+		out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${escapeRegExp(name)}(?![\\p{L}\\p{N}_])`, "giu"), role);
+	}
+	return out;
+}
+
+/** Cuts `text` to `max` characters, marking a cut with "…". */
+function cut(text: string, max: number): string {
+	const chars = [...text];
+	return chars.length <= max ? text : `${chars.slice(0, max - 1).join("")}…`;
+}
+
+/**
+ * What Jev reads of a chat: the newest messages of other people (oldest
+ * first), names replaced by roles, each cut; undefined when nothing is left
+ * to send. Exported for tests.
+ */
+export function triageBody(dialog: TriageDialog, messages: readonly InboxMessage[], users: ReadonlyMap<number, PersonNames>, self: TriageSelf, isSensitive: (path: string) => boolean): WeighBody | undefined {
+	const role = rolesOf(messages, self);
+	const names: { name: string; role: string }[] = [];
+	const add = (person: PersonNames | undefined, r: string) => {
+		if (!person) return;
+		if (person.name) names.push({ name: person.name, role: r });
+		if (person.username) names.push({ name: `@${person.username}`, role: r }, { name: person.username, role: r });
+	};
+	add(self.names, "bạn");
+	for (const [id, person] of users) add(person, role(id));
+	for (const m of messages) if (m.from) names.push({ name: m.from, role: role(m.fromId) });
+	const lines = messages
+		.map((m) => ({ from: role(m.fromId), text: cut(withRoles([m.media, m.text].filter((p) => p !== "").join(" "), names), TRIAGE_MESSAGE_CHARS) }))
+		.filter((line) => line.text.trim() !== "");
+	const ask = (kept: typeof lines): WeighBody => ({
+		kind: "decision",
+		question: QUESTION,
+		options: [...OPTIONS],
+		context: JSON.stringify({
+			app: dialog.app,
+			chat: dialog.type,
+			mentions_or_replies_you: dialog.mentions > 0,
+			messages: kept,
+		}),
+	});
+	// A message shaped like a secret (or naming a sensitive path) is left out; the others still go.
+	const safe = lines.filter((line) => outboundBody(ask([line]), isSensitive).ok);
+	if (safe.length === 0) return undefined;
+	const out = outboundBody(ask(safe), isSensitive);
+	return out.ok ? out.body : undefined;
+}
+
+/** The server refused the call: why, as the reason before ":" of its message. */
+function refusal(err: unknown): string {
+	if (!(err instanceof MachineApiError)) return "";
+	if (err.code === "unimplemented" || err.code === "404") return "unsupported";
+	return err.code === "permission_denied" || err.code === "failed_precondition" || err.code === "not_found" ? err.reason || err.code : "";
+}
+
+export class InboxTriage implements InboxListener {
+	/** The newest seq of each chat the triage accounted for. */
+	private readonly seen = new Map<string, number>();
+	private readonly pending = new Map<string, Pending>();
+	private readonly readsAt: number[] = [];
+	private readonly jevAt: number[] = [];
+	private pausedUntil = 0;
+	private readonly now: () => number;
+	private readonly gatherMs: number;
+	private readonly stopper = new AbortController();
+	private lastLog = "";
+
+	constructor(private readonly deps: InboxTriageDeps) {
+		this.now = deps.now ?? Date.now;
+		this.gatherMs = deps.gatherMs ?? TRIAGE_GATHER_MS;
+	}
+
+	active(): boolean {
+		return !this.stopper.signal.aborted && this.now() >= this.pausedUntil && this.deps.enabled();
+	}
+
+	/** Stops weighing; a question under way is dropped. */
+	stop(): void {
+		this.stopper.abort();
+	}
+
+	async heard(listing: unknown, self: TriageSelf, call: CallChat, budget: number): Promise<number> {
+		if (!this.active()) {
+			// Off (or paused): starts over from what Chat holds then, never from what came meanwhile.
+			this.seen.clear();
+			this.pending.clear();
+			return budget;
+		}
+		const at = this.now();
+		for (const dialog of triageDialogsOf(listing, Math.floor(at / 1000))) this.note(dialog, self, at);
+		for (const [chatId, item] of [...this.pending]) {
+			if (budget <= 0 || at - item.since < this.gatherMs) continue;
+			if (!this.within(this.readsAt, TRIAGE_READS_PER_MINUTE, at) || !this.within(this.jevAt, TRIAGE_JEV_PER_MINUTE, at)) break;
+			budget--;
+			this.readsAt.push(at);
+			this.pending.delete(chatId);
+			const page = answerOf(await call("get_messages", { chat_id: Number(chatId), limit: READ_LIMIT }));
+			const stopped = await this.weighChat(item.dialog, page, self);
+			if (stopped) break;
+		}
+		return budget;
+	}
+
+	/** One chat of the list: starts it, or keeps it for weighing when others wrote since. */
+	private note(dialog: TriageDialog, self: TriageSelf, at: number): void {
+		const { chatId } = dialog;
+		const last = this.seen.get(chatId);
+		this.seen.set(chatId, dialog.topSeq);
+		const read = dialog.readSeq >= dialog.topSeq && !dialog.unreadMark;
+		const skip = !APPS.has(dialog.app) || dialog.hidden || dialog.muted || read || dialog.topFromId === self.id || dialog.level === "now";
+		if (skip) {
+			// Read, answered, hidden, muted or "now" already: nothing waits to be weighed.
+			this.pending.delete(chatId);
+			return;
+		}
+		// First seen: what was there before is not weighed.
+		if (last === undefined || dialog.topSeq <= last) {
+			const item = this.pending.get(chatId);
+			if (item) item.dialog = dialog;
+			return;
+		}
+		const item = this.pending.get(chatId);
+		if (item) item.dialog = dialog;
+		else this.pending.set(chatId, { since: at, dialog });
+	}
+
+	/** Weighs one chat from its newest page; true when the triage must stop for now. */
+	private async weighChat(dialog: TriageDialog, page: Answer, self: TriageSelf): Promise<boolean> {
+		if (!page.ok) {
+			// A chat hidden from AI meanwhile: nothing of it goes out.
+			this.say(isHiddenError(page.error) ? `inbox: chat ${dialog.chatId} is hidden from AI, not weighed` : `inbox: chat ${dialog.chatId} not read (${page.error.slice(0, 200)})`);
+			return false;
+		}
+		const { messages } = historyOf(page.value);
+		const others = messages.filter((m) => !m.skip && m.fromId !== self.id && m.seq > dialog.readSeq).slice(-TRIAGE_MESSAGES);
+		if (others.length === 0) return false;
+		const body = triageBody(dialog, others, usersOf(page.value), self, this.deps.isSensitive);
+		if (!body) {
+			this.say(`inbox: chat ${dialog.chatId} not weighed: its messages look like they hold a secret`);
+			return false;
+		}
+		let key: string | undefined;
+		try {
+			key = await this.deps.key();
+		} catch {
+			key = undefined;
+		}
+		if (!key) {
+			this.say("inbox: the Advisor key could not be opened");
+			return true;
+		}
+		this.jevAt.push(this.now());
+		let pick: { level: InboxLevelPick; probability: number } | undefined;
+		try {
+			const answer = await weigh(body, key, this.stopper.signal, { timeoutMs: TRIAGE_JEV_TIMEOUT_MS, ...this.deps.jev });
+			const level = LEVELS[answer.choice];
+			if (level) pick = { level, probability: answer.probabilities[answer.choice] ?? 0 };
+		} catch (err) {
+			this.say(`inbox: Jev did not weigh chat ${dialog.chatId} (${(err as Error).message})`);
+			return false;
+		}
+		if (!pick) return false;
+		try {
+			await this.deps.submit({ chatId: Number(dialog.chatId), ...pick });
+		} catch (err) {
+			const why = refusal(err);
+			if (why === "unsupported") {
+				this.pausedUntil = this.now() + TRIAGE_UNSUPPORTED_BACKOFF_MS;
+				this.say("inbox: the chat server does not take inbox levels; asking again in 6 hours");
+				return true;
+			}
+			if (why === "inbox_triage_off" || why === "not_inbox_machine") {
+				this.pausedUntil = this.now() + TRIAGE_REFUSED_BACKOFF_MS;
+				this.say(`inbox: the chat server does not ask this machine to sort the inbox (${why})`);
+				return true;
+			}
+			this.say(`inbox: the level of chat ${dialog.chatId} was not sent (${(err as Error).message.slice(0, 200)})`);
+		}
+		return false;
+	}
+
+	/** Drops the times older than a minute; whether another fits under `max`. */
+	private within(times: number[], max: number, at: number): boolean {
+		while (times.length > 0 && at - (times[0] ?? 0) >= MINUTE_MS) times.shift();
+		return times.length < max;
+	}
+
+	/** A line that repeats every round (the server offline) is logged once. */
+	private say(line: string): void {
+		if (line !== this.lastLog) this.deps.log(line);
+		this.lastLog = line;
+	}
+}

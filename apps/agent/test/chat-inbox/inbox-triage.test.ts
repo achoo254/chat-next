@@ -1,0 +1,276 @@
+// Sorting the inbox: with the machine named by the server and an Advisor key,
+// the Telegram and Zalo chats with new messages of other people are weighed
+// by Jev (a fake fetch here, never the real service) once their messages
+// gathered, and the level goes to the server. It hears Chat through the chat
+// inbox's one list_chats a tick; it never sends a chat hidden from AI, a
+// muted chat, a chat of another app, or anyone's name or a secret.
+import type { CallToolResult } from "@modelcontextprotocol/server";
+import { afterEach, describe, expect, test } from "vitest";
+import { ChatInbox, type ChatInboxOptions, type InboxThreads } from "../../src/chat-inbox/chat-inbox.ts";
+import { InboxStore } from "../../src/chat-inbox/inbox-store.ts";
+import { InboxTriage, type InboxTriageDeps, TRIAGE_JEV_PER_MINUTE, withRoles } from "../../src/chat-inbox/inbox-triage.ts";
+import { MachineApiError } from "../../src/machine-api.ts";
+import { tempDir } from "../harness.ts";
+
+const SELF = 1;
+const LAN = 22;
+const MINH = 23;
+const KEY = "ts_live_0123456789abcdefABCDEF0123456789abcdef";
+/** A secret the guard recognises by its shape (a GitHub token). */
+const SECRET = "ghp_0123456789abcdefghijABCDEFGHIJ012345"; // secret-approved: fake fixture
+const GATHER = 30_000;
+
+type Msg = { seq: number; from_id: number; text: string; action?: Record<string, unknown> };
+type ChatSpec = { app: string; type: string; muteUntil?: number; hidden?: boolean; level?: string; read?: number; mentions?: number };
+
+/** Chat's MCP as the inbox calls it: protojson answers with proto names. */
+function fakeChat() {
+	const chats = new Map<number, { spec: ChatSpec; messages: Msg[] }>();
+	const refused = new Set<number>();
+	const calls: { tool: string; args: Record<string, unknown> }[] = [];
+	const answer = (value: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
+	const call: ChatInboxOptions["callChat"] = async (tool, args) => {
+		calls.push({ tool, args });
+		if (tool === "get_me") return answer({ user: { id: String(SELF), name: "Đạt Trần", username: "dat" } });
+		if (tool === "list_chats") {
+			// A chat hidden from AI is listed here with its flag, so the triage is seen to skip it itself.
+			const list = [...chats];
+			return answer({
+				dialogs: list.map(([id, c]) => ({
+					chat_id: String(id),
+					top_seq: String(c.messages.at(-1)?.seq ?? 0),
+					read_inbox_max_seq: String(c.spec.read ?? 0),
+					...(c.spec.muteUntil ? { mute_until: String(c.spec.muteUntil) } : {}),
+					...(c.spec.hidden ? { hidden_from_ai: true } : {}),
+					...(c.spec.level ? { inbox_level: c.spec.level } : {}),
+					...(c.spec.mentions ? { unread_mentions_count: c.spec.mentions } : {}),
+				})),
+				chats: list.map(([id, c]) => ({ id: String(id), type: c.spec.type, title: `Nhóm của Lan ${id}`, ...(c.spec.app ? { external_app: c.spec.app } : {}) })),
+				messages: list.flatMap(([id, c]) => {
+					const top = c.messages.at(-1);
+					return top ? [{ chat_id: String(id), seq: String(top.seq), from_id: String(top.from_id) }] : [];
+				}),
+			});
+		}
+		const id = Number(args.chat_id);
+		if (refused.has(id)) return { isError: true, content: [{ type: "text", text: "chat_hidden_from_ai: the user hid this chat from AI" }] };
+		const all = chats.get(id)?.messages ?? [];
+		const limit = Number(args.limit ?? 50);
+		return answer({
+			messages: all.slice(-limit).reverse().map((m) => ({ ...m, seq: String(m.seq), from_id: String(m.from_id), date: "1764000000" })),
+			users: [
+				{ id: String(SELF), name: "Đạt Trần", username: "dat" },
+				{ id: String(LAN), name: "Lan Anh", username: "lananh" },
+				{ id: String(MINH), name: "Minh" },
+			],
+		});
+	};
+	const add = (id: number, spec: ChatSpec) => chats.set(id, { spec, messages: [] });
+	const post = (id: number, from: number, text: string) => {
+		const c = chats.get(id);
+		if (!c) throw new Error("no chat");
+		c.messages.push({ seq: (c.messages.at(-1)?.seq ?? 0) + 1, from_id: from, text });
+	};
+	const count = (tool: string) => calls.filter((c) => c.tool === tool).length;
+	return { chats, refused, calls, call, add, post, count };
+}
+
+function answering(choice: string, p: number) {
+	const bodies: string[] = [];
+	const keys: string[] = [];
+	const fetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+		bodies.push(String(init?.body ?? ""));
+		keys.push(new Headers(init?.headers).get("authorization") ?? "");
+		const probabilities = { o1: 0, o2: 0, o3: 0, [choice]: p };
+		return new Response(JSON.stringify({ answers: { q: { type: "choice", choice, probabilities, confidence: p } } }), { status: 200 });
+	}) as typeof globalThis.fetch;
+	return { fetch, bodies, keys };
+}
+
+const noThreads: InboxThreads = { list: () => [], send: async () => undefined, create: async () => Promise.reject(new Error("no session")), onStatus: () => () => undefined };
+
+const stops: (() => void)[] = [];
+afterEach(() => {
+	for (const stop of stops.splice(0)) stop();
+});
+
+function setup(over: Partial<InboxTriageDeps> = {}, jev = answering("o1", 0.9)) {
+	const chat = fakeChat();
+	let clock = 1_800_000_000_000;
+	const sent: { chatId: number; level: string; probability: number }[] = [];
+	const logs: string[] = [];
+	const state = { enabled: true };
+	const triage = new InboxTriage({
+		enabled: () => state.enabled,
+		key: async () => KEY,
+		isSensitive: () => false,
+		submit: async (body) => {
+			sent.push(body);
+			return true;
+		},
+		log: (line) => logs.push(line),
+		jev: { fetch: jev.fetch },
+		now: () => clock,
+		...over,
+	});
+	const inbox = new ChatInbox({
+		store: new InboxStore(tempDir("inbox-triage-")),
+		callChat: chat.call,
+		account: () => "https://auth.example dat",
+		threads: noThreads,
+		provider: async () => "fake",
+		now: () => clock,
+		timing: { pollMs: 3_600_000 },
+		listener: triage,
+	});
+	inbox.start();
+	stops.push(() => inbox.stop(), () => triage.stop());
+	const advance = (ms: number) => {
+		clock += ms;
+	};
+	return { chat, triage, inbox, sent, logs, jev, state, advance };
+}
+
+describe("withRoles", () => {
+	test("replaces whole names only, longer ones first, in any case", () => {
+		const names = [
+			{ name: "Lan", role: "người khác" },
+			{ name: "Lan Anh", role: "người gửi" },
+			{ name: "@dat", role: "bạn" },
+		];
+		expect(withRoles("lan anh nhờ @dat xem, Lan nói Landmark", names)).toBe("người gửi nhờ bạn xem, người khác nói Landmark");
+	});
+});
+
+describe("inbox triage", () => {
+	test("weighs a Telegram chat once its new messages gathered, and sends no name, title or secret to Jev", async () => {
+		const { chat, inbox, sent, jev, advance } = setup();
+		chat.add(5, { app: "telegram", type: "CHAT_TYPE_GROUP", mentions: 1 });
+		chat.post(5, LAN, "tin cũ trước khi máy chạy");
+		await inbox.tick();
+		// What was there before is never weighed, and a message the user read never goes out.
+		expect(jev.bodies).toEqual([]);
+		const five = chat.chats.get(5);
+		if (five) five.spec.read = 1;
+
+		chat.post(5, MINH, "Minh hỏi: Lan Anh ơi, Đạt Trần có ở đó không?");
+		chat.post(5, LAN, `@dat anh duyệt giúp em hợp đồng trước 5 giờ nhé, mật khẩu là ${SECRET}`);
+		chat.post(5, LAN, `Gấp lắm anh ${"ạ ".repeat(400)}`);
+		await inbox.tick();
+		expect(jev.bodies).toEqual([]); // still gathering
+		advance(GATHER);
+		await inbox.tick();
+
+		expect(sent).toEqual([{ chatId: 5, level: "now", probability: 0.9 }]);
+		expect(jev.keys).toEqual([`Bearer ${KEY}`]);
+		const all = jev.bodies.join("\n");
+		for (const leak of ["Lan Anh", "lananh", "Minh", "Đạt Trần", "@dat", "Nhóm của Lan", SECRET, "tin cũ"]) expect(all).not.toContain(leak);
+		const body = JSON.parse(jev.bodies[0] ?? "{}") as { state: { context: string } };
+		const context = JSON.parse(body.state.context) as { app: string; chat: string; mentions_or_replies_you: boolean; messages: { from: string; text: string }[] };
+		expect(context).toMatchObject({ app: "telegram", chat: "group", mentions_or_replies_you: true });
+		// The message holding the secret is left out; names became roles; each message is cut.
+		expect(context.messages.map((m) => m.from)).toEqual(["người khác", "người gửi"]);
+		expect(context.messages[0]?.text).toBe("người khác hỏi: người gửi ơi, bạn có ở đó không?");
+		expect([...(context.messages[1]?.text ?? "")].length).toBeLessThanOrEqual(300);
+		// One list_chats a tick, shared with the inbox; one read for the chat.
+		expect(chat.count("list_chats")).toBe(3);
+		expect(chat.count("get_me")).toBe(1);
+		expect(chat.count("get_messages")).toBe(1);
+	});
+
+	test("never sends a chat hidden from AI, muted, of another app, read, answered or at now already", async () => {
+		const { chat, inbox, sent, jev, advance, logs } = setup();
+		chat.add(1, { app: "telegram", type: "CHAT_TYPE_PRIVATE", hidden: true });
+		chat.add(2, { app: "zalo", type: "CHAT_TYPE_PRIVATE", muteUntil: 2_000_000_000 });
+		chat.add(3, { app: "", type: "CHAT_TYPE_PRIVATE" });
+		chat.add(4, { app: "slack", type: "CHAT_TYPE_GROUP" });
+		chat.add(6, { app: "telegram", type: "CHAT_TYPE_PRIVATE", level: "INBOX_LEVEL_NOW" });
+		chat.add(7, { app: "zalo", type: "CHAT_TYPE_PRIVATE" });
+		chat.add(8, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
+		chat.add(9, { app: "zalo", type: "CHAT_TYPE_PRIVATE" });
+		for (const id of [1, 2, 3, 4, 6, 7, 8, 9]) chat.post(id, LAN, "chào");
+		await inbox.tick();
+		for (const id of [1, 2, 3, 4, 6, 7, 8, 9]) chat.post(id, LAN, "anh ơi trả lời em với");
+		// Read meanwhile; answered by the user; hidden from AI when it is read.
+		const seven = chat.chats.get(7);
+		if (seven) seven.spec.read = 2;
+		chat.post(8, SELF, "ừ anh đây");
+		chat.refused.add(9);
+		await inbox.tick();
+		advance(GATHER);
+		await inbox.tick();
+		expect(jev.bodies).toEqual([]);
+		expect(sent).toEqual([]);
+		// Only the chat refused as hidden was read, and nothing of it went out.
+		expect(chat.calls.filter((c) => c.tool === "get_messages").map((c) => c.args.chat_id)).toEqual([9]);
+		expect(logs.some((l) => l.includes("hidden from AI"))).toBe(true);
+	});
+
+	test("reads nothing while the server does not name the machine or no key is kept", async () => {
+		const { chat, inbox, state, sent } = setup();
+		state.enabled = false;
+		inbox.refresh();
+		expect(inbox.polling).toBe(false);
+		chat.add(5, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
+		chat.post(5, LAN, "chào");
+		await inbox.tick();
+		expect(chat.calls).toEqual([]);
+
+		state.enabled = true;
+		inbox.refresh();
+		expect(inbox.polling).toBe(true);
+		await inbox.tick();
+		expect(chat.count("list_chats")).toBe(1);
+		expect(sent).toEqual([]);
+	});
+
+	test("an unsure pick still goes to the server, which keeps it as later; Jev is asked a bounded number of times a minute", async () => {
+		const { chat, inbox, sent, jev, advance } = setup({}, answering("o1", 0.4));
+		const ids = Array.from({ length: TRIAGE_JEV_PER_MINUTE + 2 }, (_, i) => 100 + i);
+		for (const id of ids) chat.add(id, { app: "zalo", type: "CHAT_TYPE_PRIVATE" });
+		for (const id of ids) chat.post(id, LAN, "chào");
+		await inbox.tick();
+		for (const id of ids) chat.post(id, LAN, "anh rảnh không?");
+		await inbox.tick();
+		advance(GATHER);
+		await inbox.tick();
+		await inbox.tick();
+		expect(jev.bodies.length).toBeLessThanOrEqual(TRIAGE_JEV_PER_MINUTE);
+		expect(sent[0]).toEqual({ chatId: 100, level: "now", probability: 0.4 });
+		advance(60_000);
+		await inbox.tick();
+		expect(jev.bodies).toHaveLength(ids.length);
+	});
+
+	test("stops asking for a while when the server says the switch is off", async () => {
+		const submit = async (): Promise<boolean> => {
+			throw new MachineApiError("failed_precondition", "inbox_triage_off: the owner turned the AI inbox off");
+		};
+		const { chat, inbox, triage, jev, advance, logs } = setup({ submit });
+		chat.add(5, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
+		chat.post(5, LAN, "chào");
+		await inbox.tick();
+		chat.post(5, LAN, "anh ơi");
+		await inbox.tick();
+		advance(GATHER);
+		await inbox.tick();
+		expect(jev.bodies).toHaveLength(1);
+		expect(triage.active()).toBe(false);
+		expect(logs.some((l) => l.includes("inbox_triage_off"))).toBe(true);
+	});
+
+	test("weighs nothing whose every new message looks like a secret", async () => {
+		const { chat, inbox, jev, advance, sent } = setup();
+		chat.add(5, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
+		chat.post(5, LAN, "chào");
+		await inbox.tick();
+		const five = chat.chats.get(5);
+		if (five) five.spec.read = 1;
+		chat.post(5, LAN, `token: ${SECRET}`);
+		await inbox.tick();
+		advance(GATHER);
+		await inbox.tick();
+		expect(jev.bodies).toEqual([]);
+		expect(sent).toEqual([]);
+	});
+});
