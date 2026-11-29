@@ -177,6 +177,8 @@ export class ChatInbox {
 
 	/** Reads Chat or stops after the listener turned on or off (the heartbeat, an Advisor key set or removed). */
 	refresh(): void {
+		// Off: what it kept goes, so nothing that comes meanwhile is weighed once it is on again.
+		if (this.opts.listener && !this.opts.listener.active()) this.opts.listener.reset();
 		this.syncTimer();
 	}
 
@@ -287,6 +289,7 @@ export class ChatInbox {
 	private async look(): Promise<void> {
 		const enabled = this.subs.filter((s) => s.enabled);
 		const listener = this.opts.listener?.active() === true ? this.opts.listener : undefined;
+		if (this.opts.listener && !listener) this.opts.listener.reset();
 		if (enabled.length === 0 && !listener) return;
 		const account = this.opts.account();
 		if (account === "") {

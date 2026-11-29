@@ -11,7 +11,8 @@
  * (chat-inbox.ts), never a call of its own; a chat with new messages is read
  * once (get_messages) after they gathered for 30 s, within the tick's calls
  * and at most TRIAGE_READS_PER_MINUTE reads and TRIAGE_JEV_PER_MINUTE
- * questions a minute. A chat hidden from AI, a muted chat, a chat of any
+ * questions a minute; Jev is asked one chat at a time off the tick, so the
+ * chat inbox's own reads never wait for it. A chat hidden from AI, a muted chat, a chat of any
  * other app, one the user read or answered meanwhile and one already at
  * "now" are never weighed. What the machine knew before it started is not
  * weighed either: only messages that come while it runs.
@@ -22,7 +23,8 @@
  * replaced by roles ("bạn", "người gửi", "người khác"), through the same
  * guard as Advisor's questions (advisor-outbound.ts): held secrets, JWTs and
  * Bearer values hidden, and a message still shaped like a secret, or naming a
- * sensitive path, left out. The chat's title and ids never go out.
+ * sensitive path, left out. The chat's title, ids and file names never go
+ * out. Turned off, paused or refused, it forgets what it kept.
  */
 import { outboundBody } from "../advisor/advisor-outbound.ts";
 import { type JevClientOptions, type WeighBody, weigh } from "../advisor/jev-client.ts";
@@ -89,6 +91,8 @@ export interface TriageSelf {
 export interface InboxListener {
 	/** Whether it wants Chat read now. */
 	active(): boolean;
+	/** It stopped being active: whatever it kept of Chat is dropped, so nothing that came meanwhile is weighed later. */
+	reset(): void;
 	/** One list_chats answer of this tick, who is signed in, and the calls the tick has left; returns the calls left. */
 	heard(listing: unknown, self: TriageSelf, call: CallChat, budget: number): Promise<number>;
 }
@@ -162,7 +166,8 @@ export function triageBody(dialog: TriageDialog, messages: readonly InboxMessage
 	for (const [id, person] of users) add(person, role(id));
 	for (const m of messages) if (m.from) names.push({ name: m.from, role: role(m.fromId) });
 	const lines = messages
-		.map((m) => ({ from: role(m.fromId), text: cut(withRoles([m.media, m.text].filter((p) => p !== "").join(" "), names), TRIAGE_MESSAGE_CHARS) }))
+		// A file goes as "[tệp]": its name may name a person.
+		.map((m) => ({ from: role(m.fromId), text: cut(withRoles([m.media.startsWith("[tệp") ? "[tệp]" : m.media, m.text].filter((p) => p !== "").join(" "), names), TRIAGE_MESSAGE_CHARS) }))
 		.filter((line) => line.text.trim() !== "");
 	const ask = (kept: typeof lines): WeighBody => ({
 		kind: "decision",
@@ -189,10 +194,19 @@ function refusal(err: unknown): string {
 	return err.code === "permission_denied" || err.code === "failed_precondition" || err.code === "not_found" ? err.reason || err.code : "";
 }
 
+/** A chat read and ready for Jev. */
+interface Question {
+	dialog: TriageDialog;
+	body: WeighBody;
+}
+
 export class InboxTriage implements InboxListener {
 	/** The newest seq of each chat the triage accounted for. */
 	private readonly seen = new Map<string, number>();
 	private readonly pending = new Map<string, Pending>();
+	/** Chats read and waiting for Jev, asked one at a time off the chat inbox's tick. */
+	private readonly questions: Question[] = [];
+	private asking: Promise<void> | undefined;
 	private readonly readsAt: number[] = [];
 	private readonly jevAt: number[] = [];
 	private pausedUntil = 0;
@@ -210,30 +224,52 @@ export class InboxTriage implements InboxListener {
 		return !this.stopper.signal.aborted && this.now() >= this.pausedUntil && this.deps.enabled();
 	}
 
+	reset(): void {
+		this.seen.clear();
+		this.pending.clear();
+		this.questions.length = 0;
+	}
+
 	/** Stops weighing; a question under way is dropped. */
 	stop(): void {
 		this.stopper.abort();
+		this.reset();
+	}
+
+	/** Resolves once every chat read so far was weighed (tests). */
+	async idle(): Promise<void> {
+		while (this.asking) await this.asking;
 	}
 
 	async heard(listing: unknown, self: TriageSelf, call: CallChat, budget: number): Promise<number> {
 		if (!this.active()) {
 			// Off (or paused): starts over from what Chat holds then, never from what came meanwhile.
-			this.seen.clear();
-			this.pending.clear();
+			this.reset();
 			return budget;
 		}
 		const at = this.now();
 		for (const dialog of triageDialogsOf(listing, Math.floor(at / 1000))) this.note(dialog, self, at);
 		for (const [chatId, item] of [...this.pending]) {
-			if (budget <= 0 || at - item.since < this.gatherMs) continue;
-			if (!this.within(this.readsAt, TRIAGE_READS_PER_MINUTE, at) || !this.within(this.jevAt, TRIAGE_JEV_PER_MINUTE, at)) break;
+			if (budget <= 0) break;
+			if (at - item.since < this.gatherMs) continue;
+			// The questions waiting count against the minute's questions, so nothing is read that cannot be asked.
+			const room = TRIAGE_JEV_PER_MINUTE - this.questions.length;
+			if (!this.within(this.readsAt, TRIAGE_READS_PER_MINUTE, at) || !this.within(this.jevAt, room, at)) break;
+			let page: Answer;
+			try {
+				page = answerOf(await call("get_messages", { chat_id: Number(chatId), limit: READ_LIMIT }));
+			} catch (err) {
+				// Chat could not be reached: the chat stays waiting for the next tick.
+				this.say(`inbox: chat ${chatId} not read (${(err as Error).message.slice(0, 200)})`);
+				break;
+			}
 			budget--;
 			this.readsAt.push(at);
 			this.pending.delete(chatId);
-			const page = answerOf(await call("get_messages", { chat_id: Number(chatId), limit: READ_LIMIT }));
-			const stopped = await this.weighChat(item.dialog, page, self);
-			if (stopped) break;
+			const question = this.question(item.dialog, page, self);
+			if (question) this.questions.push(question);
 		}
+		if (this.questions.length > 0) this.ask();
 		return budget;
 	}
 
@@ -260,21 +296,41 @@ export class InboxTriage implements InboxListener {
 		else this.pending.set(chatId, { since: at, dialog });
 	}
 
-	/** Weighs one chat from its newest page; true when the triage must stop for now. */
-	private async weighChat(dialog: TriageDialog, page: Answer, self: TriageSelf): Promise<boolean> {
+	/** What Jev is asked of one chat from its newest page; undefined when nothing of it may go out. */
+	private question(dialog: TriageDialog, page: Answer, self: TriageSelf): Question | undefined {
 		if (!page.ok) {
 			// A chat hidden from AI meanwhile: nothing of it goes out.
 			this.say(isHiddenError(page.error) ? `inbox: chat ${dialog.chatId} is hidden from AI, not weighed` : `inbox: chat ${dialog.chatId} not read (${page.error.slice(0, 200)})`);
-			return false;
+			return undefined;
 		}
 		const { messages } = historyOf(page.value);
 		const others = messages.filter((m) => !m.skip && m.fromId !== self.id && m.seq > dialog.readSeq).slice(-TRIAGE_MESSAGES);
-		if (others.length === 0) return false;
+		if (others.length === 0) return undefined;
 		const body = triageBody(dialog, others, usersOf(page.value), self, this.deps.isSensitive);
 		if (!body) {
 			this.say(`inbox: chat ${dialog.chatId} not weighed: its messages look like they hold a secret`);
-			return false;
+			return undefined;
 		}
+		return { dialog, body };
+	}
+
+	/** Asks Jev the waiting questions one at a time, off the tick, so the chat inbox's reads never wait for it. */
+	private ask(): void {
+		this.asking ??= this.askAll().finally(() => {
+			this.asking = undefined;
+		});
+	}
+
+	private async askAll(): Promise<void> {
+		for (let q = this.questions.shift(); q; q = this.questions.shift()) {
+			if (!this.active()) return this.reset();
+			const stop = await this.weighChat(q);
+			if (stop) return;
+		}
+	}
+
+	/** Weighs one chat and sends its level; true when the triage must stop for now. */
+	private async weighChat({ dialog, body }: Question): Promise<boolean> {
 		let key: string | undefined;
 		try {
 			key = await this.deps.key();
@@ -283,6 +339,9 @@ export class InboxTriage implements InboxListener {
 		}
 		if (!key) {
 			this.say("inbox: the Advisor key could not be opened");
+			// Weighed again at the next tick, with what came meanwhile.
+			for (const q of [{ dialog, body }, ...this.questions]) this.pending.set(q.dialog.chatId, { since: 0, dialog: q.dialog });
+			this.questions.length = 0;
 			return true;
 		}
 		this.jevAt.push(this.now());
@@ -301,18 +360,23 @@ export class InboxTriage implements InboxListener {
 		} catch (err) {
 			const why = refusal(err);
 			if (why === "unsupported") {
-				this.pausedUntil = this.now() + TRIAGE_UNSUPPORTED_BACKOFF_MS;
+				this.pause(TRIAGE_UNSUPPORTED_BACKOFF_MS);
 				this.say("inbox: the chat server does not take inbox levels; asking again in 6 hours");
 				return true;
 			}
 			if (why === "inbox_triage_off" || why === "not_inbox_machine") {
-				this.pausedUntil = this.now() + TRIAGE_REFUSED_BACKOFF_MS;
+				this.pause(TRIAGE_REFUSED_BACKOFF_MS);
 				this.say(`inbox: the chat server does not ask this machine to sort the inbox (${why})`);
 				return true;
 			}
 			this.say(`inbox: the level of chat ${dialog.chatId} was not sent (${(err as Error).message.slice(0, 200)})`);
 		}
 		return false;
+	}
+
+	private pause(ms: number): void {
+		this.pausedUntil = this.now() + ms;
+		this.reset();
 	}
 
 	/** Drops the times older than a minute; whether another fits under `max`. */

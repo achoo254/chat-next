@@ -20,7 +20,7 @@ const KEY = "ts_live_0123456789abcdefABCDEF0123456789abcdef";
 const SECRET = "ghp_0123456789abcdefghijABCDEFGHIJ012345"; // secret-approved: fake fixture
 const GATHER = 30_000;
 
-type Msg = { seq: number; from_id: number; text: string; action?: Record<string, unknown> };
+type Msg = { seq: number; from_id: number; text: string; action?: Record<string, unknown>; media?: { kind: string; file_name?: string } };
 type ChatSpec = { app: string; type: string; muteUntil?: number; hidden?: boolean; level?: string; read?: number; mentions?: number };
 
 /** Chat's MCP as the inbox calls it: protojson answers with proto names. */
@@ -66,10 +66,10 @@ function fakeChat() {
 		});
 	};
 	const add = (id: number, spec: ChatSpec) => chats.set(id, { spec, messages: [] });
-	const post = (id: number, from: number, text: string) => {
+	const post = (id: number, from: number, text: string, extra: Partial<Msg> = {}) => {
 		const c = chats.get(id);
 		if (!c) throw new Error("no chat");
-		c.messages.push({ seq: (c.messages.at(-1)?.seq ?? 0) + 1, from_id: from, text });
+		c.messages.push({ seq: (c.messages.at(-1)?.seq ?? 0) + 1, from_id: from, text, ...extra });
 	};
 	const count = (tool: string) => calls.filter((c) => c.tool === tool).length;
 	return { chats, refused, calls, call, add, post, count };
@@ -128,7 +128,12 @@ function setup(over: Partial<InboxTriageDeps> = {}, jev = answering("o1", 0.9)) 
 	const advance = (ms: number) => {
 		clock += ms;
 	};
-	return { chat, triage, inbox, sent, logs, jev, state, advance };
+	/** One tick, then every question it led to answered (Jev is asked off the tick). */
+	const tick = async () => {
+		await inbox.tick();
+		await triage.idle();
+	};
+	return { chat, triage, inbox, sent, logs, jev, state, advance, tick };
 }
 
 describe("withRoles", () => {
@@ -144,10 +149,10 @@ describe("withRoles", () => {
 
 describe("inbox triage", () => {
 	test("weighs a Telegram chat once its new messages gathered, and sends no name, title or secret to Jev", async () => {
-		const { chat, inbox, sent, jev, advance } = setup();
+		const { chat, sent, jev, advance, tick } = setup();
 		chat.add(5, { app: "telegram", type: "CHAT_TYPE_GROUP", mentions: 1 });
 		chat.post(5, LAN, "tin cũ trước khi máy chạy");
-		await inbox.tick();
+		await tick();
 		// What was there before is never weighed, and a message the user read never goes out.
 		expect(jev.bodies).toEqual([]);
 		const five = chat.chats.get(5);
@@ -156,10 +161,10 @@ describe("inbox triage", () => {
 		chat.post(5, MINH, "Minh hỏi: Lan Anh ơi, Đạt Trần có ở đó không?");
 		chat.post(5, LAN, `@dat anh duyệt giúp em hợp đồng trước 5 giờ nhé, mật khẩu là ${SECRET}`);
 		chat.post(5, LAN, `Gấp lắm anh ${"ạ ".repeat(400)}`);
-		await inbox.tick();
+		await tick();
 		expect(jev.bodies).toEqual([]); // still gathering
 		advance(GATHER);
-		await inbox.tick();
+		await tick();
 
 		expect(sent).toEqual([{ chatId: 5, level: "now", probability: 0.9 }]);
 		expect(jev.keys).toEqual([`Bearer ${KEY}`]);
@@ -179,7 +184,7 @@ describe("inbox triage", () => {
 	});
 
 	test("never sends a chat hidden from AI, muted, of another app, read, answered or at now already", async () => {
-		const { chat, inbox, sent, jev, advance, logs } = setup();
+		const { chat, sent, jev, advance, logs, tick } = setup();
 		chat.add(1, { app: "telegram", type: "CHAT_TYPE_PRIVATE", hidden: true });
 		chat.add(2, { app: "zalo", type: "CHAT_TYPE_PRIVATE", muteUntil: 2_000_000_000 });
 		chat.add(3, { app: "", type: "CHAT_TYPE_PRIVATE" });
@@ -189,16 +194,16 @@ describe("inbox triage", () => {
 		chat.add(8, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
 		chat.add(9, { app: "zalo", type: "CHAT_TYPE_PRIVATE" });
 		for (const id of [1, 2, 3, 4, 6, 7, 8, 9]) chat.post(id, LAN, "chào");
-		await inbox.tick();
+		await tick();
 		for (const id of [1, 2, 3, 4, 6, 7, 8, 9]) chat.post(id, LAN, "anh ơi trả lời em với");
 		// Read meanwhile; answered by the user; hidden from AI when it is read.
 		const seven = chat.chats.get(7);
 		if (seven) seven.spec.read = 2;
 		chat.post(8, SELF, "ừ anh đây");
 		chat.refused.add(9);
-		await inbox.tick();
+		await tick();
 		advance(GATHER);
-		await inbox.tick();
+		await tick();
 		expect(jev.bodies).toEqual([]);
 		expect(sent).toEqual([]);
 		// Only the chat refused as hidden was read, and nothing of it went out.
@@ -207,38 +212,38 @@ describe("inbox triage", () => {
 	});
 
 	test("reads nothing while the server does not name the machine or no key is kept", async () => {
-		const { chat, inbox, state, sent } = setup();
+		const { chat, inbox, state, sent, tick } = setup();
 		state.enabled = false;
 		inbox.refresh();
 		expect(inbox.polling).toBe(false);
 		chat.add(5, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
 		chat.post(5, LAN, "chào");
-		await inbox.tick();
+		await tick();
 		expect(chat.calls).toEqual([]);
 
 		state.enabled = true;
 		inbox.refresh();
 		expect(inbox.polling).toBe(true);
-		await inbox.tick();
+		await tick();
 		expect(chat.count("list_chats")).toBe(1);
 		expect(sent).toEqual([]);
 	});
 
 	test("an unsure pick still goes to the server, which keeps it as later; Jev is asked a bounded number of times a minute", async () => {
-		const { chat, inbox, sent, jev, advance } = setup({}, answering("o1", 0.4));
+		const { chat, sent, jev, advance, tick } = setup({}, answering("o1", 0.4));
 		const ids = Array.from({ length: TRIAGE_JEV_PER_MINUTE + 2 }, (_, i) => 100 + i);
 		for (const id of ids) chat.add(id, { app: "zalo", type: "CHAT_TYPE_PRIVATE" });
 		for (const id of ids) chat.post(id, LAN, "chào");
-		await inbox.tick();
+		await tick();
 		for (const id of ids) chat.post(id, LAN, "anh rảnh không?");
-		await inbox.tick();
+		await tick();
 		advance(GATHER);
-		await inbox.tick();
-		await inbox.tick();
+		await tick();
+		await tick();
 		expect(jev.bodies.length).toBeLessThanOrEqual(TRIAGE_JEV_PER_MINUTE);
 		expect(sent[0]).toEqual({ chatId: 100, level: "now", probability: 0.4 });
 		advance(60_000);
-		await inbox.tick();
+		await tick();
 		expect(jev.bodies).toHaveLength(ids.length);
 	});
 
@@ -246,31 +251,90 @@ describe("inbox triage", () => {
 		const submit = async (): Promise<boolean> => {
 			throw new MachineApiError("failed_precondition", "inbox_triage_off: the owner turned the AI inbox off");
 		};
-		const { chat, inbox, triage, jev, advance, logs } = setup({ submit });
+		const { chat, triage, jev, advance, logs, tick } = setup({ submit });
 		chat.add(5, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
 		chat.post(5, LAN, "chào");
-		await inbox.tick();
+		await tick();
 		chat.post(5, LAN, "anh ơi");
-		await inbox.tick();
+		await tick();
 		advance(GATHER);
-		await inbox.tick();
+		await tick();
 		expect(jev.bodies).toHaveLength(1);
 		expect(triage.active()).toBe(false);
 		expect(logs.some((l) => l.includes("inbox_triage_off"))).toBe(true);
 	});
 
 	test("weighs nothing whose every new message looks like a secret", async () => {
-		const { chat, inbox, jev, advance, sent } = setup();
+		const { chat, jev, advance, sent, tick } = setup();
 		chat.add(5, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
 		chat.post(5, LAN, "chào");
-		await inbox.tick();
+		await tick();
 		const five = chat.chats.get(5);
 		if (five) five.spec.read = 1;
 		chat.post(5, LAN, `token: ${SECRET}`);
-		await inbox.tick();
+		await tick();
 		advance(GATHER);
-		await inbox.tick();
+		await tick();
 		expect(jev.bodies).toEqual([]);
 		expect(sent).toEqual([]);
+	});
+
+	test("forgets what came while it was off: only messages after it is on again are weighed", async () => {
+		const { chat, inbox, state, jev, advance, tick } = setup();
+		chat.add(5, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
+		chat.post(5, LAN, "chào");
+		await tick();
+		chat.post(5, LAN, "tin khi máy còn bật");
+		await tick();
+		state.enabled = false;
+		inbox.refresh();
+		chat.post(5, LAN, "tin lúc tắt");
+		state.enabled = true;
+		inbox.refresh();
+		advance(GATHER);
+		await tick();
+		advance(GATHER);
+		await tick();
+		expect(jev.bodies).toEqual([]);
+	});
+
+	test("sends a file as [tệp], never its name", async () => {
+		const { chat, jev, advance, tick } = setup();
+		chat.add(5, { app: "zalo", type: "CHAT_TYPE_PRIVATE" });
+		chat.post(5, LAN, "chào");
+		await tick();
+		const five = chat.chats.get(5);
+		if (five) five.spec.read = 1;
+		chat.post(5, LAN, "CV em gửi anh", { media: { kind: "MEDIA_KIND_DOCUMENT", file_name: "CV_Lan_Anh_2026.pdf" } });
+		await tick();
+		advance(GATHER);
+		await tick();
+		expect(jev.bodies).toHaveLength(1);
+		expect(jev.bodies[0]).toContain("[tệp] CV em gửi anh");
+		expect(jev.bodies[0]).not.toContain("CV_Lan");
+	});
+
+	test("the chat inbox's tick never waits for Jev", async () => {
+		let release: () => void = () => undefined;
+		const answered = answering("o2", 0.8);
+		const slow = (async (url: string | URL | Request, init?: RequestInit) => {
+			await new Promise<void>((r) => {
+				release = r;
+			});
+			return answered.fetch(url, init);
+		}) as typeof globalThis.fetch;
+		const { chat, inbox, triage, sent, advance } = setup({}, { ...answered, fetch: slow });
+		chat.add(5, { app: "telegram", type: "CHAT_TYPE_PRIVATE" });
+		chat.post(5, LAN, "chào");
+		await inbox.tick();
+		chat.post(5, LAN, "anh ơi");
+		await inbox.tick();
+		advance(GATHER);
+		// The tick returns while Jev is still weighing the chat.
+		await inbox.tick();
+		expect(sent).toEqual([]);
+		release();
+		await triage.idle();
+		expect(sent).toEqual([{ chatId: 5, level: "later", probability: 0.8 }]);
 	});
 });
