@@ -226,6 +226,12 @@ func (r *runner) run(ctx context.Context) error {
 	defer e.db.releaseLease(context.WithoutCancel(ctx), r.account.ID, e.cfg.Holder)
 	go r.keepLease(runCtx, cancel)
 
+	// The switch is read again now that this runner can be nudged: StartSync writes it first and
+	// nudges the runner it finds, so a StartSync that came after the supervisor read the account but
+	// before it registered this runner found none, and only this read sees what it turned on.
+	if err := r.reloadSyncState(runCtx); err != nil {
+		return err
+	}
 	links, err := e.db.links(runCtx, r.account.ID)
 	if err != nil {
 		return err

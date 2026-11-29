@@ -144,6 +144,10 @@ func (e *Engine) start(ctx context.Context, id int64) {
 	}()
 }
 
+// accountRead runs after the supervisor read an account and before it registers the account's runner;
+// only a test sets it, to hold that moment open.
+var accountRead func()
+
 func (e *Engine) superviseAccount(ctx context.Context, id int64, h *runnerHandle) {
 	backoff := e.cfg.BackoffMin
 	for ctx.Err() == nil {
@@ -165,6 +169,9 @@ func (e *Engine) superviseAccount(ctx context.Context, id int64, h *runnerHandle
 		}
 		r := &runner{e: e, account: a, adapter: adapter, logger: logger, cmds: make(chan *chatLink, 8), syncNow: make(chan struct{}, 1), refusedUntil: map[string]time.Time{}, turn: map[string]int{}, active: map[string]time.Time{}, puppets: map[string]int64{}, mentionsAt: map[string]mentionCounts{},
 			acct: bridge.Account{ID: fmt.Sprint(a.ID), Session: session, State: a.UpdateState}}
+		if accountRead != nil {
+			accountRead()
+		}
 		e.mu.Lock()
 		h.r = r
 		e.mu.Unlock()

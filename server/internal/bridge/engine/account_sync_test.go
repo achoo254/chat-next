@@ -130,6 +130,38 @@ func TestAnImportedConversationRefusedLaterDoesNotKeepTheAccountReconnecting(t *
 	e.waitTexts(chatID, []string{"tin 1", "tin 2", "tin mới"})
 }
 
+func TestASyncTurnedOnWhileTheAccountConnectsIsNotLost(t *testing.T) {
+	// The engine reads the account (the sync still off), then the sync is turned on before the
+	// engine has a runner for the account to nudge: the runner it then starts still syncs.
+	read, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	t.Cleanup(engine.SetAccountRead(func() {
+		once.Do(func() {
+			close(read)
+			<-release
+		})
+	})) // first cleanup: runs after the engine stopped
+	e := newEnv(t)
+	var releaseOnce sync.Once
+	letGo := func() { releaseOnce.Do(func() { close(release) }) }
+	t.Cleanup(letGo)
+	ctx := context.Background()
+	e.group("g1")
+	e.fake.AddHistory("g1", e.msg("m1", lan, "nhóm một", 1))
+	eng := e.start()
+	select {
+	case <-read:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the engine never read the account")
+	}
+	if err := eng.StartSync(ctx, e.owner, e.account); err != nil {
+		t.Fatal(err)
+	}
+	letGo()
+	e.eventually(func() bool { return e.syncState() == engine.SyncLive }, func() string { return "state " + e.syncState() })
+	e.waitTexts(e.chatOf("g1"), []string{"nhóm một"})
+}
+
 func TestAReadTheOtherAppRefusedIsNotAskedAgainEveryLook(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
