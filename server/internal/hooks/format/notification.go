@@ -88,6 +88,21 @@ type Notification struct {
 	// Ignored: the payload is valid but carries nothing to post (an event
 	// kind the format skips).
 	Ignored bool
+	// Alert describes an Alertmanager or Grafana group, for triage; nil for
+	// every other format.
+	Alert *AlertInfo
+}
+
+// AlertInfo is what triage reads of an alert group: plain words, no URLs.
+type AlertInfo struct {
+	Name string
+	// Severity is the group's severity label ("critical", "warning", ...).
+	Severity string
+	Summary  string
+	Host     string
+	App      string
+	// Count is the number of alerts in the group.
+	Count int
 }
 
 // Options are the server settings the mappers need.

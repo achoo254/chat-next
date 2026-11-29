@@ -77,6 +77,9 @@ type Config struct {
 	// OperatorUserIDs may use the moderation queue (CHAT_OPERATOR_USER_IDS);
 	// empty by default, so nobody can.
 	OperatorUserIDs []int64
+	// TypeSafeKey (TYPESAFE_API_KEY) lets Jev level the alerts of the
+	// operators' group; empty levels them by their severity label alone.
+	TypeSafeKey string
 	// MaxOnlineUsers caps the people with an open realtime socket in this
 	// process (CHAT_MAX_ONLINE_USERS, default DefaultMaxOnlineUsers; 0: no
 	// cap). Someone over it keeps "connecting" and retries; RPC still works.
@@ -388,6 +391,7 @@ func Load(lookup Lookup) (Config, error) {
 		}
 	}
 
+	c.TypeSafeKey = strings.TrimSpace(get("TYPESAFE_API_KEY"))
 	if raw := get("CHAT_OPERATOR_USER_IDS"); raw != "" {
 		ids, err := parseUserIDs(raw)
 		if err != nil {

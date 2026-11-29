@@ -170,7 +170,11 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
-	hookSvc, err := hooks.New(hooks.Config{TenantID: cfg.TenantID, PublicOrigin: publicOrigin, AppScheme: cfg.AppURLScheme},
+	var alertJudge hooks.Judge
+	if cfg.TypeSafeKey != "" {
+		alertJudge = hooks.JevJudge{Key: cfg.TypeSafeKey, Client: &http.Client{Timeout: 10 * time.Second}}
+	}
+	hookSvc, err := hooks.New(hooks.Config{TenantID: cfg.TenantID, PublicOrigin: publicOrigin, AppScheme: cfg.AppURLScheme, Judge: alertJudge},
 		st.Pool(), chatSvc, limiter, logger)
 	if err != nil {
 		return nil, err

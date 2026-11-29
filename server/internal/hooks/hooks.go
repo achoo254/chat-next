@@ -73,6 +73,9 @@ type Config struct {
 	PublicOrigin string
 	// AppScheme is the app's own URL scheme allowed in links (ADR 0004).
 	AppScheme string
+	// Judge levels the alerts of the operators' group (triage.go); nil
+	// levels them by their severity label alone.
+	Judge Judge
 }
 
 // Service manages hooks and serves their endpoint.
@@ -85,6 +88,7 @@ type Service struct {
 	logger   *slog.Logger
 	counters *counters
 	opts     format.Options
+	judge    Judge
 }
 
 // New returns the Service; run Run in the background and Flush at shutdown.
@@ -98,7 +102,7 @@ func New(cfg Config, pool *pgxpool.Pool, chatSvc *chat.Service, limiter ratelimi
 	}
 	return &Service{
 		pool: pool, chat: chatSvc, cfg: cfg, host: strings.ToLower(u.Host), limiter: limiter, logger: logger,
-		counters: newCounters(),
+		counters: newCounters(), judge: cfg.Judge,
 		opts: format.Options{
 			AppScheme: cfg.AppScheme, MaxLength: chatSvc.Config().MessageLengthMax, Location: alertLocation,
 		},
@@ -308,6 +312,14 @@ func (s *Service) postAs(ctx context.Context, id string, kind format.Kind, body 
 	}
 	if h == nil {
 		return errNotFound()
+	}
+	post, err := s.triage(ctx, h, n)
+	if err != nil {
+		s.logger.Warn("alert triage failed; posting as is", "hook_id", h.ID, "err", err)
+		post = true
+	}
+	if !post {
+		return nil
 	}
 	_, err = s.deliver(ctx, h, n)
 	return err

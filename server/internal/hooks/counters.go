@@ -181,6 +181,8 @@ func (s *Service) Run(ctx context.Context) {
 	defer flush.Stop()
 	clean := time.NewTicker(maintenanceEvery)
 	defer clean.Stop()
+	digest := time.NewTicker(digestEvery)
+	defer digest.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -188,6 +190,10 @@ func (s *Service) Run(ctx context.Context) {
 		case <-flush.C:
 			if err := s.Flush(ctx); err != nil && ctx.Err() == nil {
 				s.logger.Warn("hook counters not flushed; retrying later", "err", err)
+			}
+		case <-digest.C:
+			if err := s.postMinorDigests(ctx); err != nil && ctx.Err() == nil {
+				s.logger.Warn("minor alert digest not posted; retrying next hour", "err", err)
 			}
 		case <-clean.C:
 			if err := s.cleanup(ctx); err != nil && ctx.Err() == nil {
@@ -205,6 +211,7 @@ func (s *Service) cleanup(ctx context.Context) error {
 	}{
 		{`DELETE FROM hook_idempotency WHERE created_at < $1`, "idempotency keys", now.Add(-idempotencyTTL)},
 		{`DELETE FROM notify_groups WHERE updated_at < $1`, "alert groups", now.Add(-retention)},
+		{`DELETE FROM alert_triage WHERE updated_at < $1 AND NOT pending`, "alert triage", now.Add(-retention)},
 		{`DELETE FROM hook_counters WHERE hour < $1`, "counters", now.Add(-retention)},
 		{`DELETE FROM hook_failures WHERE hour < $1`, "failure counts", now.Add(-retention)},
 		{`DELETE FROM hook_dead_letters WHERE created_at < $1`, "dead letters", now.Add(-retention)},

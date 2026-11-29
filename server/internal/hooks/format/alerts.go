@@ -119,6 +119,11 @@ func parseAlertmanager(body []byte, opts Options, grafana bool) (*Notification, 
 	return &Notification{
 		Text: text, Entities: ents, Buttons: keepButtons(alertButtons(g, grafana), opts),
 		GroupKey: g.GroupKey, Status: status, SourceTime: alertSourceTime(g, status),
+		Alert: &AlertInfo{
+			Name: cleanText(alertTitle(g, grafana)), Severity: strings.ToLower(g.CommonLabels["severity"]),
+			Summary: cleanText(firstNonEmpty(g.CommonAnnotations["summary"], g.CommonAnnotations["description"], g.Message)),
+			Host:    cleanText(commonHost(g)), App: cleanText(g.CommonLabels["app"]), Count: len(g.Alerts),
+		},
 	}, nil
 }
 

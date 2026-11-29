@@ -102,6 +102,17 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if n.Priority == format.PriorityAlert && !h.AllowAlert {
 		n.Priority = format.PriorityTransactional
 	}
+	post, err := s.triage(ctx, h, n)
+	if err != nil {
+		// Triage is advice: a broken table never stops an alert.
+		s.logger.Warn("alert triage failed; posting as is", "hook_id", h.ID, "err", err)
+		post = true
+	}
+	if !post {
+		s.counters.accepted(h.ID)
+		writeResult(w, kind, h.ChatID, 0)
+		return
+	}
 
 	seq, err := s.deliver(ctx, h, n)
 	switch {

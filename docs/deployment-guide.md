@@ -106,6 +106,18 @@ Luật bot chạy 10 phút một lần trong `chat-api`: bot có ít nhất 20 n
 
 Watchdog không báo được khi chính `chat-api` sập. Cảnh báo cấp máy và "chat không trả lời" từ bên ngoài đặt trong OneDash (máy đã có `onedash-agent`, `vmagent`). Trạng thái cảnh báo nằm ở bảng `ops_alerts`, nguồn cảnh báo ở `ops_alert_hooks`.
 
+### Xếp mức cảnh báo trong nhóm "Vận hành chat"
+
+Mọi nguồn kiểu Alertmanager hay Grafana **trong nhóm này** (watchdog "Giám sát" và Alertmanager của Victoria) được xếp mức một lần cho mỗi nhóm cảnh báo (`groupKey`), nhớ ở bảng `alert_triage` (giữ 30 ngày) nên lần lặp lại hay lúc hết vẫn giữ mức cũ ([`server/internal/hooks/triage.go`](../server/internal/hooks/triage.go)). Nguồn ở chat khác không bị xếp và không gửi đi đâu.
+
+| Mức | Khi nào | Trong nhóm |
+|---|---|---|
+| Gấp | nhãn `severity=critical` (code quyết, không hỏi Jev), hoặc Jev chọn gấp | tin có rung, dòng "🔴 Mức: gấp" |
+| Theo dõi | Jev chọn theo dõi, hoặc Jev chọn nhẹ mà chưa chắc (dưới 60%); không có Jev thì `severity=warning` | tin im lặng, dòng "🟠 Mức: theo dõi" |
+| Nhẹ | Jev chọn nhẹ từ 60%; không có Jev thì nhãn khác | không thành tin riêng; mỗi giờ một tin im lặng "🟡 Cảnh báo nhẹ trong giờ qua" liệt kê nhóm mới hay đổi trạng thái |
+
+Jev (TypeSafe) chỉ nhận tên cảnh báo, nhãn mức, tóm tắt, máy, app và số cảnh báo; bật bằng `TYPESAFE_API_KEY`. Jev lỗi hay quá 6 giây thì xếp theo nhãn. Bảng hỏng thì tin vẫn đăng như cũ (log Warn `alert triage failed`). Telegram dự phòng cho critical đi thẳng từ Alertmanager, không qua Chat (`infra/victoria/alertmanager/alertmanager.yml` của workspace).
+
 ### Tín hiệu phản hồi trong nhóm "Vận hành chat"
 
 Cùng nhóm, cùng nguồn "Giám sát" (tin dạng native qua `hooks.PostNative`); không có operator thì bỏ qua, chỉ ghi log mức Info (`watch: no operators' group`). Không cần biến môi trường hay nginx mới.

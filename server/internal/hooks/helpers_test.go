@@ -102,6 +102,12 @@ func (allowAll) Allow(ratelimit.Rule, string) bool { return true }
 
 func newHarness(t testing.TB, limiter ratelimit.Limiter) *harness {
 	t.Helper()
+	return newHarnessJudged(t, limiter, nil)
+}
+
+// newHarnessJudged is newHarness whose hooks level alerts with judge.
+func newHarnessJudged(t testing.TB, limiter ratelimit.Limiter, judge hooks.Judge) *harness {
+	t.Helper()
 	ctx := context.Background()
 	st := testdb.Open(t)
 	if err := st.EnsureTenant(ctx, tenant, "hoandat.com", "hoandat.com"); err != nil {
@@ -130,7 +136,7 @@ func newHarness(t testing.TB, limiter ratelimit.Limiter) *harness {
 		t.Fatal(err)
 	}
 	t.Cleanup(chatSvc.Stop)
-	hookSvc, err := hooks.New(hooks.Config{TenantID: tenant, PublicOrigin: origin, AppScheme: "com.example.chat"},
+	hookSvc, err := hooks.New(hooks.Config{TenantID: tenant, PublicOrigin: origin, AppScheme: "com.example.chat", Judge: judge},
 		st.Pool(), chatSvc, limiter, logger)
 	if err != nil {
 		t.Fatal(err)
