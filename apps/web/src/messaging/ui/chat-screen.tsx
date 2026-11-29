@@ -50,6 +50,8 @@ const TopicListColumn = lazy(() => import("./topic-list.tsx").then((m) => ({ def
 const InfoPanel = lazy(() => import("./info-panel.tsx").then((m) => ({ default: m.InfoPanel })));
 // The chat's AI panel (its AI Agent session on the user's machine), loaded when first opened.
 const AiPanel = lazy(() => import("./ai-panel.tsx"));
+/** Opening a Telegram chat asks for its reply analysis; loaded only for such a chat. */
+const ReplyAssistantTrigger = lazy(() => import("./reply-assistant-trigger.tsx"));
 const ChatAdmin = lazy(() => import("./chat-admin.tsx").then((m) => ({ default: m.ChatAdmin })));
 const BannedList = lazy(() => import("./banned-list.tsx").then((m) => ({ default: m.BannedList })));
 const integrationsCode = preloadable(() => import("../integrations/integrations-page.tsx"));
@@ -276,6 +278,11 @@ export function ChatScreen({ self, route, folder, app: pickedApp, onFolder: setF
 						{showInfo && chat != null && (
 							<Suspense fallback={<aside className="info" aria-busy="true" />}>
 								<InfoPanel chat={chat} peer={view?.peer ?? peer} topic={topic} title={title} />
+							</Suspense>
+						)}
+						{chat?.externalApp === "telegram" && (
+							<Suspense fallback={null}>
+								<ReplyAssistantTrigger chat={chat} />
 							</Suspense>
 						)}
 						{showAi && chat != null && aiRequest !== null && (

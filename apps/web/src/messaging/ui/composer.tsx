@@ -456,6 +456,12 @@ export function Composer({
 		};
 		try {
 			await deliver();
+			// A reply assistant's draft that became this message: recorded as sent or edited (loaded on use, off the first screen).
+			if (!editing) {
+				import("../data/reply-draft-source.ts")
+					.then((drafted) => drafted.noteSent({ transport, source, selfId: self.id }, chatId, topicId, value))
+					.catch(() => undefined);
+			}
 			picked.current = [];
 			cancelIntent();
 			setPreview(null);
