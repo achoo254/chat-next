@@ -1,4 +1,5 @@
-# Quality gates for every push to main and every pull request: TS lint,
+# Quality gates for every push to main and every pull request, each job only
+# when the commit touches what it checks (see `changes`): TS lint,
 # typecheck and tests (the agent's also under the release's Bun, and its
 # Windows-only parts on Windows); the web perf gate (startup bundle size and UI timings
 # in Chromium, see apps/web/test/perf); Go format, vet, race tests and
@@ -16,15 +17,101 @@ on:
 permissions:
   contents: read
 
-# A newer push cancels the older run of a pull request, but never of main: the
-# deploy follows a finished green run, and a run cancelled by the next push
-# would leave main without a deploy for as long as pushes keep coming.
+# A newer push cancels the older run, on main too: deploy.yml runs on demand and
+# does not wait for ci (docs/deploy-standard.md in the workspace), so only the
+# newest commit needs a verdict. A cancelled run is not lost: `changes` compares
+# against the last green run, so what it would have checked is checked next.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 
 jobs:
+  # Which jobs this commit needs. Files are compared with the commit of the last
+  # green ci run on main (a pull request: with its merge base), not with the
+  # previous push, so a run cancelled by a newer push leaves nothing unchecked.
+  # No usable base (first run, history rewritten) or a change to this workflow
+  # runs everything. A job that is skipped counts as passed.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      typescript: ${{ steps.pick.outputs.typescript }}
+      agent-windows: ${{ steps.pick.outputs.agent-windows }}
+      capture-windows: ${{ steps.pick.outputs.capture-windows }}
+      web-perf: ${{ steps.pick.outputs.web-perf }}
+      zalo-sidecar: ${{ steps.pick.outputs.zalo-sidecar }}
+      proto: ${{ steps.pick.outputs.proto }}
+      go: ${{ steps.pick.outputs.go }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base=""
+          if [ -n "$PR_BASE" ]; then
+            base="$(git merge-base "$PR_BASE" HEAD || true)"
+          else
+            base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)"
+          fi
+          if [ -n "$base" ] && git merge-base --is-ancestor "$base" HEAD 2>/dev/null; then
+            git diff --name-only "$base" HEAD > "$RUNNER_TEMP/changed"
+            echo "changed since ${base:0:12}: $(wc -l < "$RUNNER_TEMP/changed") files"
+          else
+            echo "no usable base ('$base'): running every job"
+            base=""
+          fi
+          # Changed files a job reads: any match runs it. TypeScript is the
+          # exception: it runs unless every change sits where it reads nothing.
+          deps='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|patches/)'
+          pick() {
+            local name="$1" include="$2" exclude="${3:-}" hit=false
+            if [ -z "$base" ] || grep -qE '^\.github/(workflows/ci\.yml|actions/)' "$RUNNER_TEMP/changed"; then
+              hit=true
+            elif [ -n "$exclude" ]; then
+              grep -vqE "$exclude" "$RUNNER_TEMP/changed" && hit=true
+            elif grep -qE "$include" "$RUNNER_TEMP/changed"; then
+              hit=true
+            fi
+            echo "$name=$hit" | tee -a "$GITHUB_OUTPUT"
+          }
+          touch "$RUNNER_TEMP/changed"
+          pick typescript "" '^(server/|apps/capture/|docs/|plans/|deploy/|\.github/|[^/]+\.md$)'
+          pick agent-windows "$deps|^(apps/agent/|packages/)"
+          pick capture-windows '^apps/capture/'
+          pick web-perf "$deps|^(apps/web/|packages/|brand/)"
+          pick zalo-sidecar '^(server/internal/bridge/adapters/zalo/sidecar/|infra/chat/zalo-sandbox/)'
+          pick proto "$deps|^(proto/|packages/proto-ts/|server/gen/|server/go\.(mod|sum)$)"
+          pick go '^(server/|spec/|sdk/)'
+
+  # Repo-wide checks on every commit, whatever it touches: ESLint, the brand
+  # names, and check:forbidden, strings this public repo must not hold, listed
+  # in a repo secret (empty on fork pull requests, where the check skips).
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+        env:
+          FORBIDDEN_PATTERNS: ${{ secrets.FORBIDDEN_PATTERNS }}
+
   typescript:
+    needs: changes
+    if: needs.changes.outputs.typescript == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -37,11 +124,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The agent's tests that need the release's runtime (Bun) run, not skip.
       - uses: ./.github/actions/setup-bun
-      # Includes check:forbidden: strings this public repo must not hold, listed
-      # in a repo secret (empty on fork pull requests, where the check skips).
-      - run: pnpm lint
-        env:
-          FORBIDDEN_PATTERNS: ${{ secrets.FORBIDDEN_PATTERNS }}
       - run: pnpm typecheck
       - run: pnpm test
       # The agent's Observatory store (bun:sqlite) inside a compiled Bun
@@ -58,6 +140,8 @@ jobs:
   # netstat/tasklist/PowerShell listings (apps/agent/test/os-integration.test.ts).
   # The rest of the agent's suite is POSIX-minded and runs on Linux above.
   agent-windows:
+    needs: changes
+    if: needs.changes.outputs.agent-windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -75,6 +159,8 @@ jobs:
   # release build, on Windows where it ships first (ADR 0031). The overlay
   # itself needs a screen and is checked by hand on a real machine.
   capture-windows:
+    needs: changes
+    if: needs.changes.outputs.capture-windows == 'true'
     runs-on: windows-2022
     timeout-minutes: 25
     env:
@@ -98,6 +184,8 @@ jobs:
 
   # Budgets live in apps/web/test/perf/budgets.ts; `pnpm perf` runs the same locally.
   web-perf:
+    needs: changes
+    if: needs.changes.outputs.web-perf == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -133,6 +221,8 @@ jobs:
   # from the pinned packages and the file must be byte-identical to the committed one, so what
   # was reviewed is what runs; its in-process egress guard is tested too.
   zalo-sidecar:
+    needs: changes
+    if: needs.changes.outputs.zalo-sidecar == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -163,6 +253,8 @@ jobs:
           bash infra/chat/zalo-sandbox/install-from-release.sh validate "$rel"
 
   proto:
+    needs: changes
+    if: needs.changes.outputs.proto == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -195,6 +287,8 @@ jobs:
       - run: git diff --exit-code -- packages/proto-ts/src/gen server/gen
 
   go:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
