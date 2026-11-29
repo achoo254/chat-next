@@ -1,0 +1,91 @@
+package replyassist
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+
+	appv1 "app.local/server/gen/app/v1"
+	"github.com/jackc/pgx/v5"
+)
+
+// lightEdit: an edited draft with at most this edit ratio counts as a
+// light edit.
+const lightEdit = 0.3
+
+// RecordDraftOutcome keeps what owner did with a draft of an analysis.
+func (s *Service) RecordDraftOutcome(ctx context.Context, owner int64, m *appv1.RecordDraftOutcomeRequest) error {
+	outcome, ok := outcomeNames[m.GetOutcome()]
+	if !ok {
+		return invalid("outcome must be SENT, EDITED or DISCARDED")
+	}
+	if m.GetDraftIndex() < 0 || m.GetDraftIndex() > 2 {
+		return invalid("draft_index must be 0 to 2")
+	}
+	ratio := float64(m.GetEditRatio())
+	draft, sentSeq := "", int64(0)
+	if outcome != "discarded" {
+		if math.IsNaN(ratio) || ratio < 0 || ratio > 1 {
+			return invalid("edit_ratio must be 0 to 1")
+		}
+		if outcome == "sent" {
+			ratio = 0
+		}
+		if draft, ok = cleanText(m.GetDraftText(), maxDraftText, true); !ok {
+			return invalid("draft_text must be up to 4000 characters")
+		}
+		if sentSeq = m.GetSentSeq(); sentSeq <= 0 {
+			return invalid("sent_seq is required for a sent draft")
+		}
+	} else {
+		ratio = 0
+	}
+	var chatID int64
+	err := s.pool.QueryRow(ctx, `SELECT chat_id FROM chat_reply_analyses WHERE id = $1 AND owner_id = $2`,
+		m.GetAnalysisId(), owner).Scan(&chatID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrAnalysisNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("replyassist: load analysis: %w", err)
+	}
+	if sentSeq > 0 {
+		var mine bool
+		if err := s.pool.QueryRow(ctx, `
+			SELECT EXISTS (SELECT 1 FROM messages WHERE chat_id = $1 AND seq = $2 AND from_id = $3)`,
+			chatID, sentSeq, owner).Scan(&mine); err != nil {
+			return fmt.Errorf("replyassist: load sent message: %w", err)
+		}
+		if !mine {
+			return invalid("sent_seq must be a message the user sent in the analysed chat")
+		}
+	}
+	if _, err := s.pool.Exec(ctx, `
+		INSERT INTO reply_draft_outcomes (owner_id, chat_id, analysis_id, draft_index, outcome, edit_ratio, draft_text, sent_seq)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT (analysis_id, draft_index) DO UPDATE SET outcome = excluded.outcome, edit_ratio = excluded.edit_ratio,
+			draft_text = excluded.draft_text, sent_seq = excluded.sent_seq, created_at = now()`,
+		owner, chatID, m.GetAnalysisId(), m.GetDraftIndex(), outcome, ratio, draft, sentSeq); err != nil {
+		return fmt.Errorf("replyassist: record draft outcome: %w", err)
+	}
+	return nil
+}
+
+// GetReplyStats counts how owner used the drafts of the last 7 days.
+func (s *Service) GetReplyStats(ctx context.Context, owner int64) (*appv1.GetReplyStatsResponse, error) {
+	var out appv1.GetReplyStatsResponse
+	err := s.pool.QueryRow(ctx, `
+		SELECT
+			count(*) FILTER (WHERE outcome = 'sent'),
+			count(*) FILTER (WHERE outcome = 'edited' AND edit_ratio <= $2),
+			count(*) FILTER (WHERE outcome = 'edited' AND edit_ratio > $2),
+			count(*) FILTER (WHERE outcome = 'discarded'),
+			(SELECT count(*) FROM reply_analysis_runs WHERE owner_id = $1 AND created_at > now() - interval '7 days')
+		FROM reply_draft_outcomes WHERE owner_id = $1 AND created_at > now() - interval '7 days'`,
+		owner, lightEdit).Scan(&out.Sent, &out.EditedLight, &out.EditedHeavy, &out.Discarded, &out.Runs)
+	if err != nil {
+		return nil, fmt.Errorf("replyassist: reply stats: %w", err)
+	}
+	return &out, nil
+}

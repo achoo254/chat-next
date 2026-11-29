@@ -50,6 +50,7 @@ import (
 	"app.local/server/internal/privacy"
 	"app.local/server/internal/push"
 	"app.local/server/internal/ratelimit"
+	"app.local/server/internal/replyassist"
 	"app.local/server/internal/rpc"
 	"app.local/server/internal/safehttp"
 	"app.local/server/internal/store"
@@ -255,10 +256,14 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 			bridgeengine.Deps{Pool: st.Pool(), Chat: chatSvc, Box: box, Adapters: adapters, Media: mediaSvc, Limiter: limiter, Logger: logger.With("component", "bridge"),
 				PhoneKey: cfg.BridgePhoneKey})
 	}
+	replies, err := replyassist.New(st.Pool(), cfg.TenantID, chatSvc, logger.With("component", "replyassist"))
+	if err != nil {
+		return nil, err
+	}
 	rpcDeps := rpc.Deps{
 		Store: st, IdP: idp, Sessions: sessions, Origins: origins, SignIn: routes, Chat: chatSvc, Hooks: hookSvc, Media: mediaSvc,
 		Bots: botAdmin, BotUpdates: botUpdates, MiniApp: miniAppSigner, Push: pushSvc, Privacy: privacySvc, Feedback: feedback, Announcer: announcer, TenantID: cfg.TenantID,
-		TenantName: cfg.TenantDomain, Logger: logger, KeyProofs: keyProofs, MachineGrants: grants, Bridge: bridgeEngine,
+		TenantName: cfg.TenantDomain, Logger: logger, KeyProofs: keyProofs, MachineGrants: grants, Bridge: bridgeEngine, Replies: replies,
 	}
 	rpcHandler, err := rpc.NewHandler(rpcDeps)
 	if err != nil {
@@ -266,7 +271,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	machines, err := machineapi.New(machineapi.Config{
 		TenantID: cfg.TenantID, TenantDomain: cfg.TenantDomain, Resource: publicOrigin + "/mcp", AdmitNewUser: routes.AdmitSignup,
-		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc, Inbox: chatSvc,
+		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc, Inbox: chatSvc, Replies: replies,
 	},
 		st, idp, pushSvc, limiter, logger.With("component", "machineapi"))
 	if err != nil {

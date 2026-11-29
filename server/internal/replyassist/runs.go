@@ -1,0 +1,138 @@
+package replyassist
+
+import (
+	"context"
+	"fmt"
+
+	appv1 "app.local/server/gen/app/v1"
+	"github.com/jackc/pgx/v5"
+)
+
+// maxVoiceExamples bounds the earlier drafts handed to a run.
+const maxVoiceExamples = 10
+
+// inboxLevels maps chat_members.inbox_level to the wire.
+var inboxLevels = map[string]appv1.InboxLevel{
+	"now":   appv1.InboxLevel_INBOX_LEVEL_NOW,
+	"later": appv1.InboxLevel_INBOX_LEVEL_LATER,
+	"info":  appv1.InboxLevel_INBOX_LEVEL_INFO,
+}
+
+// Begin is a checked BeginChatAnalysis of a machine of owner.
+type Begin struct {
+	MachineID int64
+	// WorkCredentials: the machine reported them (machines.work_credentials).
+	WorkCredentials bool
+	ChatID          int64
+	Deep            bool
+}
+
+// BeginChatAnalysis starts a run: it applies the machine and chat rules and
+// the day's caps, counts the run and returns what the machine needs.
+func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (*appv1.BeginChatAnalysisResponse, error) {
+	if !b.WorkCredentials {
+		return nil, ErrNoCredentials
+	}
+	if b.ChatID <= 0 {
+		return nil, invalid("chat_id is required")
+	}
+	var out *appv1.BeginChatAnalysisResponse
+	err := s.inTx(ctx, owner, func(tx pgx.Tx) error {
+		c, err := s.eligibleChat(ctx, tx, owner, b.ChatID)
+		if err != nil {
+			return err
+		}
+		day := s.today()
+		u, err := loadUsage(ctx, tx, owner, day)
+		if err != nil {
+			return err
+		}
+		if u.runsLeft() == 0 {
+			return ErrCapReached
+		}
+		from, err := latestThroughSeq(ctx, tx, owner, c.ID)
+		if err != nil {
+			return err
+		}
+		seqs, err := pendingSeqs(ctx, tx, owner, c, from)
+		if err != nil {
+			return err
+		}
+		profiles, items, err := chatProfiles(ctx, tx, owner, c.ID)
+		if err != nil {
+			return err
+		}
+		voice, err := voiceExamples(ctx, tx, owner)
+		if err != nil {
+			return err
+		}
+		boss, err := bossWaits(ctx, tx, owner, c.ID, seqs)
+		if err != nil {
+			return err
+		}
+		opus := (b.Deep || boss || c.InboxLevel == "now") && u.opusLeft() > 0
+		if _, err := tx.Exec(ctx, `
+			DELETE FROM reply_analysis_runs WHERE owner_id = $1 AND day < $2::date - 8`, owner, day); err != nil {
+			return fmt.Errorf("replyassist: prune runs: %w", err)
+		}
+		var runID int64
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO reply_analysis_runs (owner_id, chat_id, machine_id, day, opus, deep) VALUES ($1, $2, $3, $4, $5, $6)
+			RETURNING id`, owner, c.ID, b.MachineID, day, opus, b.Deep).Scan(&runID); err != nil {
+			return fmt.Errorf("replyassist: begin run: %w", err)
+		}
+		u.Runs++
+		if opus {
+			u.OpusRuns++
+		}
+		out = &appv1.BeginChatAnalysisResponse{
+			RunId: runID, FromSeq: from, ThroughSeq: c.LastSeq, PendingSeqs: seqs, Private: c.Private, PeerUserId: c.PeerID,
+			Profiles: profiles, OpenItems: items, VoiceExamples: voice, InboxLevel: inboxLevels[c.InboxLevel], Opus: opus,
+			RunsLeft: u.runsLeft(), OpusRunsLeft: u.opusLeft(),
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// bossWaits reports whether a waiting message is from a person owner keeps
+// as their boss.
+func bossWaits(ctx context.Context, q querier, owner, chatID int64, seqs []int64) (bool, error) {
+	if len(seqs) == 0 {
+		return false, nil
+	}
+	var boss bool
+	err := q.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM messages msg JOIN contact_profiles p ON p.owner_id = $1 AND p.user_id = msg.from_id
+			WHERE msg.chat_id = $2 AND msg.seq = ANY($3) AND p.role = 'boss')`, owner, chatID, seqs).Scan(&boss)
+	if err != nil {
+		return false, fmt.Errorf("replyassist: boss waits: %w", err)
+	}
+	return boss, nil
+}
+
+// voiceExamples lists owner's recent drafts with what they sent, from
+// chats they are in and did not hide from AI, newest first.
+func voiceExamples(ctx context.Context, q querier, owner int64) ([]*appv1.VoiceExample, error) {
+	rows, err := q.Query(ctx, `
+		SELECT o.draft_text, msg.text FROM reply_draft_outcomes o
+		JOIN messages msg ON msg.chat_id = o.chat_id AND msg.seq = o.sent_seq AND msg.from_id = o.owner_id AND msg.deleted_at IS NULL
+		JOIN chat_members m ON m.chat_id = o.chat_id AND m.user_id = o.owner_id AND m.left_at IS NULL AND NOT m.hidden_from_ai
+		WHERE o.owner_id = $1 AND o.outcome IN ('sent', 'edited') AND o.draft_text <> '' AND msg.text <> ''
+		ORDER BY o.created_at DESC, o.id DESC LIMIT $2`, owner, maxVoiceExamples)
+	if err != nil {
+		return nil, fmt.Errorf("replyassist: voice examples: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*appv1.VoiceExample, error) {
+		var v appv1.VoiceExample
+		err := row.Scan(&v.Draft, &v.Sent)
+		return &v, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("replyassist: voice examples: %w", err)
+	}
+	return out, nil
+}
