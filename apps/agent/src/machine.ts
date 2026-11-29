@@ -74,6 +74,9 @@ import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
 import { QuickWriter } from "./quick-write/quick-write.ts";
+import { type ReplyAssistantParts, createReplyAssistant } from "./reply-assistant/reply-assistant-service.ts";
+import { findClaude } from "./providers/claude/index.ts";
+import { CLAUDE_PROVIDER_ID } from "./providers/claude/accounts/paths.ts";
 import { type MemoryIndex, parseMemoryIndex } from "./core/chat-memory.ts";
 
 const MAX_CONNECTIONS = 16;
@@ -177,6 +180,8 @@ export class Machine {
   private inboxPoster: InboxTriageDeps["submit"] | undefined;
   /** The composer's quick writes, through the MCP host (quick-write/quick-write.ts); absent without one (tests). */
   private readonly quickWriter: QuickWriter | undefined;
+  /** The reply assistant (reply-assistant/), through the MCP host; absent without one (tests). */
+  private readonly replyAssistant: ReplyAssistantParts | undefined;
   /** The inbox's client of Chat's MCP, with the machine's sign-in. */
   private readonly chatRemote: RemoteProxy;
   private announcingProjects: ReturnType<typeof setTimeout> | undefined;
@@ -448,6 +453,19 @@ export class Machine {
           },
           { log: this.log },
         )
+      : undefined;
+    this.replyAssistant = mcp
+      ? createReplyAssistant({
+          mcp,
+          configDir: dir,
+          dataDir,
+          isSensitive: this.isSensitive,
+          // The machine's own reads of Chat, as the inbox's.
+          chat: (tool, args) => (chatGroup ? this.chatRemote.call(chatGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "Chat's tools are unknown" }] })),
+          claude: () => this.claudeAccess(),
+          secret: () => this.config.get().machineSecret ?? "",
+          log: this.log,
+        })
       : undefined;
     this.chatInbox.onChange((items) => {
       const value = chatInboxStateBody(items);
@@ -857,6 +875,7 @@ export class Machine {
         observatory: this.observatory.hub,
         chatInbox: this.chatInbox,
         ...(this.quickWriter ? { quickWrite: this.quickWriter } : {}),
+        ...(this.replyAssistant ? { replyAssistant: this.replyAssistant.assistant } : {}),
         onPing: () => (this.lastPing = Date.now()),
       },
     );
@@ -903,6 +922,23 @@ export class Machine {
       this.log(`terminal: ${providerId} account not prepared (${(err as Error).message})`);
       return this.selectedScope(providerId);
     }
+  }
+
+  /** The machine has work credentials for reply analyses (the heartbeat's flag); never without the MCP host. */
+  async workCredentialsReady(): Promise<boolean> {
+    return (await this.replyAssistant?.workCredentialsReady()) ?? false;
+  }
+
+  /** Claude and its account picked on the machine, for a reply analysis; undefined when it is not installed or nobody is signed in. */
+  private async claudeAccess(): Promise<{ bin: string; accountDir?: string } | undefined> {
+    const provider = this.providerById(CLAUDE_PROVIDER_ID);
+    if (!provider) return undefined;
+    const detected = await this.detect(provider);
+    if (!detected.installed || detected.loginState === "needs-login") return undefined;
+    const bin = await findClaude();
+    if (!bin) return undefined;
+    const dir = this.selectedScope(CLAUDE_PROVIDER_ID)?.dir;
+    return { bin, ...(dir ? { accountDir: dir } : {}) };
   }
 
   /** What a provider reports, for the account picked on the machine; cached a minute. */

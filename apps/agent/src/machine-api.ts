@@ -7,7 +7,8 @@
 // usage digests and plan usage warnings there (usage/ops-reports.ts), send
 // the levels Jev gave the owner's Telegram and Zalo chats
 // (chat-inbox/inbox-triage.ts), and remove the machine from the account
-// (`tunelo logout`).
+// (`tunelo logout`). The reply assistant's calls are in
+// reply-assistant/reply-machine-api.ts.
 import { arch, hostname, platform } from "node:os";
 import { type KeyPair, proveKeyPossession, toBase64Url } from "@achoo254/chat-remote-protocol";
 import type { TrustedDevice } from "./config.ts";
@@ -31,7 +32,8 @@ export class MachineApiError extends Error {
   }
 }
 
-async function call<T>(method: string, body: unknown, bearer?: string): Promise<T> {
+/** One call of MachineAgentService (Connect, JSON); a refusal as MachineApiError. */
+export async function call<T>(method: string, body: unknown, bearer?: string): Promise<T> {
   const headers: Record<string, string> = { "content-type": "application/json", "connect-protocol-version": "1" };
   if (bearer) headers.authorization = `Bearer ${bearer}`;
   const res = await fetch(new URL(BASE + method, CHAT_SERVER), { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
@@ -133,7 +135,7 @@ export const MAX_CONNECTED_KEYS = 50;
 
 export async function heartbeat(
   secret: string,
-  body: { tunnelUrl: string; agentVersion: string; connectedDeviceKeys: Uint8Array[] },
+  body: { tunnelUrl: string; agentVersion: string; connectedDeviceKeys: Uint8Array[]; workCredentials?: boolean },
 ): Promise<HeartbeatReply> {
   const r = await call<Record<string, unknown>>(
     "Heartbeat",
@@ -141,6 +143,8 @@ export async function heartbeat(
       tunnelUrl: body.tunnelUrl,
       agentVersion: body.agentVersion,
       connectedDeviceKeys: body.connectedDeviceKeys.slice(0, MAX_CONNECTED_KEYS).map(toStd64),
+      // The folder is set and checked (never a credential): the machine may run reply analyses.
+      workCredentials: body.workCredentials === true,
     },
     secret,
   );

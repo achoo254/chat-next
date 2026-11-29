@@ -1,0 +1,67 @@
+// The read-only turn's claude: no built-in tool, no setting source, only
+// tunelo's MCP with the named read tools; its JSON result read back; and the
+// stored analysis kept within its 64 KiB.
+import { describe, expect, test } from "vitest";
+import { analysisArgs, answerOf } from "../../src/providers/claude/analysis-runner.ts";
+import { RESULT_JSON_MAX_BYTES, resultJson } from "../../src/reply-assistant/analysis-result.ts";
+import { type AnalysisResult, analysisResultSchema, validate } from "../../src/reply-assistant/analysis-schema.ts";
+import { readOnlyExposedNames } from "../../src/mcp/read-only-scope.ts";
+
+describe("the turn's claude", () => {
+	const args = analysisArgs("sonnet", "/tmp/mcp.json", ["chat_get_messages", "workfacts_gitlab_get_mr"]);
+
+	test("has no built-in tool, no setting source and only tunelo's MCP", () => {
+		const value = (flag: string) => args[args.indexOf(flag) + 1];
+		expect(value("--tools")).toBe("");
+		expect(value("--setting-sources")).toBe("");
+		expect(args).toContain("--strict-mcp-config");
+		expect(value("--mcp-config")).toBe("/tmp/mcp.json");
+		expect(args).toContain("--no-session-persistence");
+		expect(value("--output-format")).toBe("json");
+		expect(value("--model")).toBe("sonnet");
+		expect(value("--allowedTools")).toBe("mcp__tunelo__chat_get_messages,mcp__tunelo__workfacts_gitlab_get_mr");
+	});
+
+	test("may be allowed only read tools", () => {
+		const names = readOnlyExposedNames();
+		expect(names).toContain("chat_get_messages");
+		expect(names).toContain("workfacts_onedash_call");
+		for (const write of ["chat_send_message", "chat_send_file", "kb_remember", "kb_save_note", "hanhtrinh_upsert_position", "chat_search_sessions"]) expect(names).not.toContain(write);
+	});
+
+	test("answers with its result text, or says why it did not", () => {
+		expect(answerOf(JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "{}", num_turns: 3 }))).toEqual({ text: "{}", turns: 3 });
+		expect(() => answerOf(JSON.stringify({ type: "result", subtype: "error_max_turns", is_error: true }))).toThrow("error_max_turns");
+		expect(() => answerOf("plain text")).toThrow("JSON result");
+	});
+});
+
+describe("the stored analysis", () => {
+	const base: AnalysisResult = {
+		asker: { name: "Lan", role: "đồng nghiệp" },
+		intent: "Hỏi tiến độ",
+		context: "",
+		facts: [],
+		missing_sources: ["OneDash"],
+		drafts: [{ text: "Xong rồi", tone: "ngắn" }, { text: "Chiều nay xong", tone: "hẹn" }],
+		open_items: [],
+		profile_updates: [],
+	};
+
+	test("needs two or three drafts and real links", () => {
+		expect(validate(analysisResultSchema, `\`\`\`json\n${JSON.stringify(base)}\n\`\`\``).ok).toBe(true);
+		expect(validate(analysisResultSchema, JSON.stringify({ ...base, drafts: [base.drafts[0]] })).ok).toBe(false);
+		const badLink = validate(analysisResultSchema, JSON.stringify({ ...base, facts: [{ text: "x", source: "gitlab", ref: "!1", url: "javascript:alert(1)" }] }));
+		expect(badLink).toMatchObject({ ok: false });
+	});
+
+	test("drops facts from the end until it fits in 64 KiB", () => {
+		const fact = { text: "ữ".repeat(1000), source: "gitlab" as const, ref: "!1" };
+		const big: AnalysisResult = { ...base, context: "ữ".repeat(3000), drafts: Array.from({ length: 3 }, () => ({ text: "ữ".repeat(4000), tone: "" })), facts: Array.from({ length: 12 }, () => fact) };
+		const json = resultJson(big);
+		expect(Buffer.byteLength(json, "utf8")).toBeLessThanOrEqual(RESULT_JSON_MAX_BYTES);
+		const facts = (JSON.parse(json) as { facts: unknown[] }).facts;
+		expect(facts.length).toBeGreaterThan(0);
+		expect(facts.length).toBeLessThan(12);
+	});
+});
