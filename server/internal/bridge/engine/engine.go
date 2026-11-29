@@ -762,6 +762,14 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 				return err
 			}
 		}
+		// Someone the message mentions is a member there too: Chat keeps a mention only of a member.
+		for _, p := range m.Mentioned {
+			if id, ok := r.puppets[p.ID]; ok && id != r.account.OwnerID {
+				if err := it.AddMember(ctx, id); err != nil {
+					return err
+				}
+			}
+		}
 		if a := actions[m.ID]; a != nil {
 			imports[i] = chat.ImportMessage{FromID: from, Date: m.Date, Content: &appv1.Message{Action: a}, TopicID: topicIDs[m.Topic]}
 			continue

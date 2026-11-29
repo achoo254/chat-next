@@ -200,8 +200,9 @@ func (a *Adapter) deliver(ctx context.Context, heard *heardAccount, own *sentLog
 	if conv.Kind == bridge.ConvGroup {
 		withPoll(&m, ev, ownerUID)
 		withMentions(&m, ev, ownerUID)
-		if m.Poll != nil {
-			heard.rememberPoll(m.Poll.Ref, m.ID)
+		if string(ev.MsgType) == msgTypePoll {
+			// Kept by the poll id the message names, read or not: a send waits for it, an event names it.
+			heard.rememberPoll(string(ev.PollID), m.ID)
 		}
 	}
 	if !heard.firstSighting(m.ID) {
