@@ -36,7 +36,6 @@ import { useScreensCopy } from "../copy/use-screens-copy.ts";
 import type { LinkPreview } from "../data/pending-backend.ts";
 import { useConnection, useMediaLimits, useMessage, useServices } from "../data/services.tsx";
 import { addAttachments, attachments, sendAsFiles } from "../media/media-state.ts";
-import { noteSent } from "../data/reply-draft-source.ts";
 import { canRecordScreen, canShareScreen, requestScreen, screenKey } from "../media/screen-share.ts";
 import type { CaptureTarget } from "../../machines/native-capture.ts";
 import { useHubSlot } from "../../machines/link/connection-provider.tsx";
@@ -457,8 +456,12 @@ export function Composer({
 		};
 		try {
 			await deliver();
-			// A reply assistant's draft that became this message: recorded as sent or edited.
-			if (!editing) noteSent({ transport, source, selfId: self.id }, chatId, topicId, value);
+			// A reply assistant's draft that became this message: recorded as sent or edited (loaded on use, off the first screen).
+			if (!editing) {
+				import("../data/reply-draft-source.ts")
+					.then((drafted) => drafted.noteSent({ transport, source, selfId: self.id }, chatId, topicId, value))
+					.catch(() => undefined);
+			}
 			picked.current = [];
 			cancelIntent();
 			setPreview(null);
