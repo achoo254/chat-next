@@ -83,6 +83,15 @@ const (
 	// MachineAgentServiceSetChatInboxLevelProcedure is the fully-qualified name of the
 	// MachineAgentService's SetChatInboxLevel RPC.
 	MachineAgentServiceSetChatInboxLevelProcedure = "/app.v1.MachineAgentService/SetChatInboxLevel"
+	// MachineAgentServiceBeginChatAnalysisProcedure is the fully-qualified name of the
+	// MachineAgentService's BeginChatAnalysis RPC.
+	MachineAgentServiceBeginChatAnalysisProcedure = "/app.v1.MachineAgentService/BeginChatAnalysis"
+	// MachineAgentServicePutChatAnalysisProcedure is the fully-qualified name of the
+	// MachineAgentService's PutChatAnalysis RPC.
+	MachineAgentServicePutChatAnalysisProcedure = "/app.v1.MachineAgentService/PutChatAnalysis"
+	// MachineAgentServicePutContactSuggestionsProcedure is the fully-qualified name of the
+	// MachineAgentService's PutContactSuggestions RPC.
+	MachineAgentServicePutContactSuggestionsProcedure = "/app.v1.MachineAgentService/PutContactSuggestions"
 )
 
 // MachinesServiceClient is a client for the app.v1.MachinesService service.
@@ -449,6 +458,33 @@ type MachineAgentServiceClient interface {
 	// unknown level or a probability outside 0 to 1, and resource_exhausted
 	// "rate_limited" past the machine's budget.
 	SetChatInboxLevel(context.Context, *connect.Request[v1.SetChatInboxLevelRequest]) (*connect.Response[v1.SetChatInboxLevelResponse], error)
+	// Starts one reply analysis of a chat of the machine's owner (the owner
+	// opened it, or asked again): counts the run against the owner's daily
+	// caps and returns what the machine needs to run it. The machine reads
+	// the messages itself, with its own sign-in. Only a machine that reports
+	// the work credentials (HeartbeatRequest.work_credentials) may call. The
+	// chat must be one the owner is in, synced with Telegram by the owner's
+	// own bridge account and not hidden from AI. Fails with
+	// permission_denied "no_work_credentials" for a machine without them,
+	// "chat_not_telegram" or "chat_hidden_from_ai" for such a chat, not_found
+	// for a chat the owner is not in, resource_exhausted "reply_cap_reached"
+	// once the day's cap is spent, and "rate_limited" past the machine's
+	// budget.
+	BeginChatAnalysis(context.Context, *connect.Request[v1.BeginChatAnalysisRequest]) (*connect.Response[v1.BeginChatAnalysisResponse], error)
+	// Stores the result of a run of BeginChatAnalysis and tells the owner's
+	// devices (UpdateChatAnalysis). A result that read no newer message than
+	// the stored one is dropped (stored false): through_seq only moves
+	// forward. AI fields and open items are written only for people the owner
+	// keeps a profile of; the others are dropped. The same chat rules as
+	// BeginChatAnalysis apply again. Fails with not_found "run_not_found" for
+	// a run that is not this machine's, already finished or older than 15
+	// minutes, and invalid_argument for a malformed result.
+	PutChatAnalysis(context.Context, *connect.Request[v1.PutChatAnalysisRequest]) (*connect.Response[v1.PutChatAnalysisResponse], error)
+	// The roles a machine guessed for the candidates of
+	// ReplyAssistantService.ListContactCandidates. Guesses for people that
+	// are no candidate of the owner are dropped. Same machine rules as
+	// BeginChatAnalysis.
+	PutContactSuggestions(context.Context, *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error)
 }
 
 // NewMachineAgentServiceClient constructs a client for the app.v1.MachineAgentService service. By
@@ -516,6 +552,24 @@ func NewMachineAgentServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(machineAgentServiceMethods.ByName("SetChatInboxLevel")),
 			connect.WithClientOptions(opts...),
 		),
+		beginChatAnalysis: connect.NewClient[v1.BeginChatAnalysisRequest, v1.BeginChatAnalysisResponse](
+			httpClient,
+			baseURL+MachineAgentServiceBeginChatAnalysisProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("BeginChatAnalysis")),
+			connect.WithClientOptions(opts...),
+		),
+		putChatAnalysis: connect.NewClient[v1.PutChatAnalysisRequest, v1.PutChatAnalysisResponse](
+			httpClient,
+			baseURL+MachineAgentServicePutChatAnalysisProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("PutChatAnalysis")),
+			connect.WithClientOptions(opts...),
+		),
+		putContactSuggestions: connect.NewClient[v1.PutContactSuggestionsRequest, v1.PutContactSuggestionsResponse](
+			httpClient,
+			baseURL+MachineAgentServicePutContactSuggestionsProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("PutContactSuggestions")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -530,6 +584,9 @@ type machineAgentServiceClient struct {
 	submitAlertTriage      *connect.Client[v1.SubmitAlertTriageRequest, v1.SubmitAlertTriageResponse]
 	postOpsReport          *connect.Client[v1.PostOpsReportRequest, v1.PostOpsReportResponse]
 	setChatInboxLevel      *connect.Client[v1.SetChatInboxLevelRequest, v1.SetChatInboxLevelResponse]
+	beginChatAnalysis      *connect.Client[v1.BeginChatAnalysisRequest, v1.BeginChatAnalysisResponse]
+	putChatAnalysis        *connect.Client[v1.PutChatAnalysisRequest, v1.PutChatAnalysisResponse]
+	putContactSuggestions  *connect.Client[v1.PutContactSuggestionsRequest, v1.PutContactSuggestionsResponse]
 }
 
 // GetMachineKeyChallenge calls app.v1.MachineAgentService.GetMachineKeyChallenge.
@@ -575,6 +632,21 @@ func (c *machineAgentServiceClient) PostOpsReport(ctx context.Context, req *conn
 // SetChatInboxLevel calls app.v1.MachineAgentService.SetChatInboxLevel.
 func (c *machineAgentServiceClient) SetChatInboxLevel(ctx context.Context, req *connect.Request[v1.SetChatInboxLevelRequest]) (*connect.Response[v1.SetChatInboxLevelResponse], error) {
 	return c.setChatInboxLevel.CallUnary(ctx, req)
+}
+
+// BeginChatAnalysis calls app.v1.MachineAgentService.BeginChatAnalysis.
+func (c *machineAgentServiceClient) BeginChatAnalysis(ctx context.Context, req *connect.Request[v1.BeginChatAnalysisRequest]) (*connect.Response[v1.BeginChatAnalysisResponse], error) {
+	return c.beginChatAnalysis.CallUnary(ctx, req)
+}
+
+// PutChatAnalysis calls app.v1.MachineAgentService.PutChatAnalysis.
+func (c *machineAgentServiceClient) PutChatAnalysis(ctx context.Context, req *connect.Request[v1.PutChatAnalysisRequest]) (*connect.Response[v1.PutChatAnalysisResponse], error) {
+	return c.putChatAnalysis.CallUnary(ctx, req)
+}
+
+// PutContactSuggestions calls app.v1.MachineAgentService.PutContactSuggestions.
+func (c *machineAgentServiceClient) PutContactSuggestions(ctx context.Context, req *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error) {
+	return c.putContactSuggestions.CallUnary(ctx, req)
 }
 
 // MachineAgentServiceHandler is an implementation of the app.v1.MachineAgentService service.
@@ -659,6 +731,33 @@ type MachineAgentServiceHandler interface {
 	// unknown level or a probability outside 0 to 1, and resource_exhausted
 	// "rate_limited" past the machine's budget.
 	SetChatInboxLevel(context.Context, *connect.Request[v1.SetChatInboxLevelRequest]) (*connect.Response[v1.SetChatInboxLevelResponse], error)
+	// Starts one reply analysis of a chat of the machine's owner (the owner
+	// opened it, or asked again): counts the run against the owner's daily
+	// caps and returns what the machine needs to run it. The machine reads
+	// the messages itself, with its own sign-in. Only a machine that reports
+	// the work credentials (HeartbeatRequest.work_credentials) may call. The
+	// chat must be one the owner is in, synced with Telegram by the owner's
+	// own bridge account and not hidden from AI. Fails with
+	// permission_denied "no_work_credentials" for a machine without them,
+	// "chat_not_telegram" or "chat_hidden_from_ai" for such a chat, not_found
+	// for a chat the owner is not in, resource_exhausted "reply_cap_reached"
+	// once the day's cap is spent, and "rate_limited" past the machine's
+	// budget.
+	BeginChatAnalysis(context.Context, *connect.Request[v1.BeginChatAnalysisRequest]) (*connect.Response[v1.BeginChatAnalysisResponse], error)
+	// Stores the result of a run of BeginChatAnalysis and tells the owner's
+	// devices (UpdateChatAnalysis). A result that read no newer message than
+	// the stored one is dropped (stored false): through_seq only moves
+	// forward. AI fields and open items are written only for people the owner
+	// keeps a profile of; the others are dropped. The same chat rules as
+	// BeginChatAnalysis apply again. Fails with not_found "run_not_found" for
+	// a run that is not this machine's, already finished or older than 15
+	// minutes, and invalid_argument for a malformed result.
+	PutChatAnalysis(context.Context, *connect.Request[v1.PutChatAnalysisRequest]) (*connect.Response[v1.PutChatAnalysisResponse], error)
+	// The roles a machine guessed for the candidates of
+	// ReplyAssistantService.ListContactCandidates. Guesses for people that
+	// are no candidate of the owner are dropped. Same machine rules as
+	// BeginChatAnalysis.
+	PutContactSuggestions(context.Context, *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error)
 }
 
 // NewMachineAgentServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -722,6 +821,24 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 		connect.WithSchema(machineAgentServiceMethods.ByName("SetChatInboxLevel")),
 		connect.WithHandlerOptions(opts...),
 	)
+	machineAgentServiceBeginChatAnalysisHandler := connect.NewUnaryHandler(
+		MachineAgentServiceBeginChatAnalysisProcedure,
+		svc.BeginChatAnalysis,
+		connect.WithSchema(machineAgentServiceMethods.ByName("BeginChatAnalysis")),
+		connect.WithHandlerOptions(opts...),
+	)
+	machineAgentServicePutChatAnalysisHandler := connect.NewUnaryHandler(
+		MachineAgentServicePutChatAnalysisProcedure,
+		svc.PutChatAnalysis,
+		connect.WithSchema(machineAgentServiceMethods.ByName("PutChatAnalysis")),
+		connect.WithHandlerOptions(opts...),
+	)
+	machineAgentServicePutContactSuggestionsHandler := connect.NewUnaryHandler(
+		MachineAgentServicePutContactSuggestionsProcedure,
+		svc.PutContactSuggestions,
+		connect.WithSchema(machineAgentServiceMethods.ByName("PutContactSuggestions")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.MachineAgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MachineAgentServiceGetMachineKeyChallengeProcedure:
@@ -742,6 +859,12 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 			machineAgentServicePostOpsReportHandler.ServeHTTP(w, r)
 		case MachineAgentServiceSetChatInboxLevelProcedure:
 			machineAgentServiceSetChatInboxLevelHandler.ServeHTTP(w, r)
+		case MachineAgentServiceBeginChatAnalysisProcedure:
+			machineAgentServiceBeginChatAnalysisHandler.ServeHTTP(w, r)
+		case MachineAgentServicePutChatAnalysisProcedure:
+			machineAgentServicePutChatAnalysisHandler.ServeHTTP(w, r)
+		case MachineAgentServicePutContactSuggestionsProcedure:
+			machineAgentServicePutContactSuggestionsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -785,4 +908,16 @@ func (UnimplementedMachineAgentServiceHandler) PostOpsReport(context.Context, *c
 
 func (UnimplementedMachineAgentServiceHandler) SetChatInboxLevel(context.Context, *connect.Request[v1.SetChatInboxLevelRequest]) (*connect.Response[v1.SetChatInboxLevelResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.SetChatInboxLevel is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) BeginChatAnalysis(context.Context, *connect.Request[v1.BeginChatAnalysisRequest]) (*connect.Response[v1.BeginChatAnalysisResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.BeginChatAnalysis is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) PutChatAnalysis(context.Context, *connect.Request[v1.PutChatAnalysisRequest]) (*connect.Response[v1.PutChatAnalysisResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.PutChatAnalysis is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) PutContactSuggestions(context.Context, *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.PutContactSuggestions is not implemented"))
 }

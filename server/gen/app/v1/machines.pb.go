@@ -221,10 +221,14 @@ type Machine struct {
 	// wss://<subdomain>.tunnel.<domain>, empty while the tunnel is down.
 	TunnelUrl string `protobuf:"bytes,8,opt,name=tunnel_url,json=tunnelUrl,proto3" json:"tunnel_url,omitempty"`
 	// Unix seconds.
-	CreatedAt     int64 `protobuf:"varint,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	LastSeenAt    int64 `protobuf:"varint,10,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	CreatedAt  int64 `protobuf:"varint,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	LastSeenAt int64 `protobuf:"varint,10,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
+	// The machine reported its work credentials configured and checked
+	// (HeartbeatRequest.work_credentials): only such a machine runs reply
+	// analyses.
+	WorkCredentials bool `protobuf:"varint,12,opt,name=work_credentials,json=workCredentials,proto3" json:"work_credentials,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Machine) Reset() {
@@ -318,6 +322,13 @@ func (x *Machine) GetLastSeenAt() int64 {
 		return x.LastSeenAt
 	}
 	return 0
+}
+
+func (x *Machine) GetWorkCredentials() bool {
+	if x != nil {
+		return x.WorkCredentials
+	}
+	return false
 }
 
 // Proof that a caller holds the X25519 private key of the public key it
@@ -1395,8 +1406,12 @@ type HeartbeatRequest struct {
 	// Public keys (32 bytes each, at most 50) of the devices connected to the
 	// machine now: their last_seen_at moves to now.
 	ConnectedDeviceKeys [][]byte `protobuf:"bytes,4,rep,name=connected_device_keys,json=connectedDeviceKeys,proto3" json:"connected_device_keys,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// The owner configured a folder of work credentials on this machine and
+	// the machine checked it (never the credentials themselves): it may run
+	// reply analyses (BeginChatAnalysis).
+	WorkCredentials bool `protobuf:"varint,5,opt,name=work_credentials,json=workCredentials,proto3" json:"work_credentials,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *HeartbeatRequest) Reset() {
@@ -1448,6 +1463,13 @@ func (x *HeartbeatRequest) GetConnectedDeviceKeys() [][]byte {
 		return x.ConnectedDeviceKeys
 	}
 	return nil
+}
+
+func (x *HeartbeatRequest) GetWorkCredentials() bool {
+	if x != nil {
+		return x.WorkCredentials
+	}
+	return false
 }
 
 // A device the machine accepts: a live key of the owner's account.
@@ -2328,11 +2350,711 @@ func (x *SetChatInboxLevelResponse) GetLevel() InboxLevel {
 	return InboxLevel_INBOX_LEVEL_UNSPECIFIED
 }
 
+type BeginChatAnalysisRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	ChatId int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	// "Phân tích kỹ": the owner asked for the strong model.
+	Deep          bool `protobuf:"varint,2,opt,name=deep,proto3" json:"deep,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginChatAnalysisRequest) Reset() {
+	*x = BeginChatAnalysisRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginChatAnalysisRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginChatAnalysisRequest) ProtoMessage() {}
+
+func (x *BeginChatAnalysisRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginChatAnalysisRequest.ProtoReflect.Descriptor instead.
+func (*BeginChatAnalysisRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *BeginChatAnalysisRequest) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+func (x *BeginChatAnalysisRequest) GetDeep() bool {
+	if x != nil {
+		return x.Deep
+	}
+	return false
+}
+
+// An earlier draft of the owner and the message they sent from it.
+type VoiceExample struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Draft         string                 `protobuf:"bytes,1,opt,name=draft,proto3" json:"draft,omitempty"`
+	Sent          string                 `protobuf:"bytes,2,opt,name=sent,proto3" json:"sent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoiceExample) Reset() {
+	*x = VoiceExample{}
+	mi := &file_app_v1_machines_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoiceExample) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoiceExample) ProtoMessage() {}
+
+func (x *VoiceExample) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoiceExample.ProtoReflect.Descriptor instead.
+func (*VoiceExample) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *VoiceExample) GetDraft() string {
+	if x != nil {
+		return x.Draft
+	}
+	return ""
+}
+
+func (x *VoiceExample) GetSent() string {
+	if x != nil {
+		return x.Sent
+	}
+	return ""
+}
+
+type BeginChatAnalysisResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names the run for PutChatAnalysis.
+	RunId int64 `protobuf:"varint,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// The newest message the stored analysis read (0 for none): what came
+	// after it is new.
+	FromSeq int64 `protobuf:"varint,2,opt,name=from_seq,json=fromSeq,proto3" json:"from_seq,omitempty"`
+	// The chat's newest message now: analyse up to it and put it back as
+	// PutChatAnalysisRequest.through_seq.
+	ThroughSeq int64 `protobuf:"varint,3,opt,name=through_seq,json=throughSeq,proto3" json:"through_seq,omitempty"`
+	// The messages that wait for an answer (GetChatAnalysisResponse
+	// .pending_seqs), oldest first.
+	PendingSeqs []int64 `protobuf:"varint,4,rep,packed,name=pending_seqs,json=pendingSeqs,proto3" json:"pending_seqs,omitempty"`
+	// A one-to-one chat, and its other person.
+	Private    bool  `protobuf:"varint,5,opt,name=private,proto3" json:"private,omitempty"`
+	PeerUserId int64 `protobuf:"varint,6,opt,name=peer_user_id,json=peerUserId,proto3" json:"peer_user_id,omitempty"`
+	// The profiles of the chat's people the owner keeps, and their open
+	// items (as GetChatAnalysis).
+	Profiles  []*ContactProfile `protobuf:"bytes,7,rep,name=profiles,proto3" json:"profiles,omitempty"`
+	OpenItems []*OpenItem       `protobuf:"bytes,8,rep,name=open_items,json=openItems,proto3" json:"open_items,omitempty"`
+	// Up to 10 recent drafts of the owner with what they sent, newest first,
+	// from Telegram chats the owner is in and did not hide from AI.
+	VoiceExamples []*VoiceExample `protobuf:"bytes,9,rep,name=voice_examples,json=voiceExamples,proto3" json:"voice_examples,omitempty"`
+	// The chat's level in the owner's inbox.
+	InboxLevel InboxLevel `protobuf:"varint,10,opt,name=inbox_level,json=inboxLevel,proto3,enum=app.v1.InboxLevel" json:"inbox_level,omitempty"`
+	// Run the strong model: deep was asked, a person whose message waits is
+	// the owner's boss, or the chat is at NOW, and the strong model's cap is
+	// not spent. The run is counted as such.
+	Opus bool `protobuf:"varint,11,opt,name=opus,proto3" json:"opus,omitempty"`
+	// Runs left today after this one.
+	RunsLeft      int32 `protobuf:"varint,12,opt,name=runs_left,json=runsLeft,proto3" json:"runs_left,omitempty"`
+	OpusRunsLeft  int32 `protobuf:"varint,13,opt,name=opus_runs_left,json=opusRunsLeft,proto3" json:"opus_runs_left,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeginChatAnalysisResponse) Reset() {
+	*x = BeginChatAnalysisResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginChatAnalysisResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginChatAnalysisResponse) ProtoMessage() {}
+
+func (x *BeginChatAnalysisResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginChatAnalysisResponse.ProtoReflect.Descriptor instead.
+func (*BeginChatAnalysisResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *BeginChatAnalysisResponse) GetRunId() int64 {
+	if x != nil {
+		return x.RunId
+	}
+	return 0
+}
+
+func (x *BeginChatAnalysisResponse) GetFromSeq() int64 {
+	if x != nil {
+		return x.FromSeq
+	}
+	return 0
+}
+
+func (x *BeginChatAnalysisResponse) GetThroughSeq() int64 {
+	if x != nil {
+		return x.ThroughSeq
+	}
+	return 0
+}
+
+func (x *BeginChatAnalysisResponse) GetPendingSeqs() []int64 {
+	if x != nil {
+		return x.PendingSeqs
+	}
+	return nil
+}
+
+func (x *BeginChatAnalysisResponse) GetPrivate() bool {
+	if x != nil {
+		return x.Private
+	}
+	return false
+}
+
+func (x *BeginChatAnalysisResponse) GetPeerUserId() int64 {
+	if x != nil {
+		return x.PeerUserId
+	}
+	return 0
+}
+
+func (x *BeginChatAnalysisResponse) GetProfiles() []*ContactProfile {
+	if x != nil {
+		return x.Profiles
+	}
+	return nil
+}
+
+func (x *BeginChatAnalysisResponse) GetOpenItems() []*OpenItem {
+	if x != nil {
+		return x.OpenItems
+	}
+	return nil
+}
+
+func (x *BeginChatAnalysisResponse) GetVoiceExamples() []*VoiceExample {
+	if x != nil {
+		return x.VoiceExamples
+	}
+	return nil
+}
+
+func (x *BeginChatAnalysisResponse) GetInboxLevel() InboxLevel {
+	if x != nil {
+		return x.InboxLevel
+	}
+	return InboxLevel_INBOX_LEVEL_UNSPECIFIED
+}
+
+func (x *BeginChatAnalysisResponse) GetOpus() bool {
+	if x != nil {
+		return x.Opus
+	}
+	return false
+}
+
+func (x *BeginChatAnalysisResponse) GetRunsLeft() int32 {
+	if x != nil {
+		return x.RunsLeft
+	}
+	return 0
+}
+
+func (x *BeginChatAnalysisResponse) GetOpusRunsLeft() int32 {
+	if x != nil {
+		return x.OpusRunsLeft
+	}
+	return 0
+}
+
+// What an analysis learnt about a person the owner keeps a profile of.
+type ContactAIUpdate struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Up to 2000 characters; empty keeps the stored one.
+	AiSummary string `protobuf:"bytes,2,opt,name=ai_summary,json=aiSummary,proto3" json:"ai_summary,omitempty"`
+	// At most 20 of up to 64 characters; empty keeps the stored ones.
+	AiTopics      []string `protobuf:"bytes,3,rep,name=ai_topics,json=aiTopics,proto3" json:"ai_topics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContactAIUpdate) Reset() {
+	*x = ContactAIUpdate{}
+	mi := &file_app_v1_machines_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContactAIUpdate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContactAIUpdate) ProtoMessage() {}
+
+func (x *ContactAIUpdate) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContactAIUpdate.ProtoReflect.Descriptor instead.
+func (*ContactAIUpdate) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *ContactAIUpdate) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *ContactAIUpdate) GetAiSummary() string {
+	if x != nil {
+		return x.AiSummary
+	}
+	return ""
+}
+
+func (x *ContactAIUpdate) GetAiTopics() []string {
+	if x != nil {
+		return x.AiTopics
+	}
+	return nil
+}
+
+// An open item an analysis found.
+type FoundOpenItem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The person (one the owner keeps a profile of).
+	UserId int64 `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// 1 to 500 characters. An open item of the person with the same text in
+	// the same chat is not added again.
+	Text      string            `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Direction OpenItemDirection `protobuf:"varint,3,opt,name=direction,proto3,enum=app.v1.OpenItemDirection" json:"direction,omitempty"`
+	// Unix seconds; 0 without one.
+	DueAt         int64 `protobuf:"varint,4,opt,name=due_at,json=dueAt,proto3" json:"due_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FoundOpenItem) Reset() {
+	*x = FoundOpenItem{}
+	mi := &file_app_v1_machines_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FoundOpenItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FoundOpenItem) ProtoMessage() {}
+
+func (x *FoundOpenItem) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FoundOpenItem.ProtoReflect.Descriptor instead.
+func (*FoundOpenItem) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *FoundOpenItem) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *FoundOpenItem) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *FoundOpenItem) GetDirection() OpenItemDirection {
+	if x != nil {
+		return x.Direction
+	}
+	return OpenItemDirection_OPEN_ITEM_DIRECTION_UNSPECIFIED
+}
+
+func (x *FoundOpenItem) GetDueAt() int64 {
+	if x != nil {
+		return x.DueAt
+	}
+	return 0
+}
+
+type PutChatAnalysisRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	RunId  int64                  `protobuf:"varint,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	ChatId int64                  `protobuf:"varint,2,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	// The newest message read: at most the chat's newest. Not above the
+	// stored analysis's: the result is dropped.
+	ThroughSeq int64 `protobuf:"varint,3,opt,name=through_seq,json=throughSeq,proto3" json:"through_seq,omitempty"`
+	// The model run: 1 to 64 characters of a-z, 0-9, ".", "_" and "-".
+	Model string `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
+	// A JSON object of at most 64 KiB (ChatAnalysis.result_json).
+	ResultJson string `protobuf:"bytes,5,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"`
+	// 0 to one hour.
+	DurationMs int32 `protobuf:"varint,6,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	// At most 50 each.
+	ProfileUpdates []*ContactAIUpdate `protobuf:"bytes,7,rep,name=profile_updates,json=profileUpdates,proto3" json:"profile_updates,omitempty"`
+	OpenItems      []*FoundOpenItem   `protobuf:"bytes,8,rep,name=open_items,json=openItems,proto3" json:"open_items,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *PutChatAnalysisRequest) Reset() {
+	*x = PutChatAnalysisRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutChatAnalysisRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutChatAnalysisRequest) ProtoMessage() {}
+
+func (x *PutChatAnalysisRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutChatAnalysisRequest.ProtoReflect.Descriptor instead.
+func (*PutChatAnalysisRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *PutChatAnalysisRequest) GetRunId() int64 {
+	if x != nil {
+		return x.RunId
+	}
+	return 0
+}
+
+func (x *PutChatAnalysisRequest) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+func (x *PutChatAnalysisRequest) GetThroughSeq() int64 {
+	if x != nil {
+		return x.ThroughSeq
+	}
+	return 0
+}
+
+func (x *PutChatAnalysisRequest) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *PutChatAnalysisRequest) GetResultJson() string {
+	if x != nil {
+		return x.ResultJson
+	}
+	return ""
+}
+
+func (x *PutChatAnalysisRequest) GetDurationMs() int32 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *PutChatAnalysisRequest) GetProfileUpdates() []*ContactAIUpdate {
+	if x != nil {
+		return x.ProfileUpdates
+	}
+	return nil
+}
+
+func (x *PutChatAnalysisRequest) GetOpenItems() []*FoundOpenItem {
+	if x != nil {
+		return x.OpenItems
+	}
+	return nil
+}
+
+type PutChatAnalysisResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False: a stored analysis read as far already; nothing changed.
+	Stored        bool  `protobuf:"varint,1,opt,name=stored,proto3" json:"stored,omitempty"`
+	AnalysisId    int64 `protobuf:"varint,2,opt,name=analysis_id,json=analysisId,proto3" json:"analysis_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutChatAnalysisResponse) Reset() {
+	*x = PutChatAnalysisResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutChatAnalysisResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutChatAnalysisResponse) ProtoMessage() {}
+
+func (x *PutChatAnalysisResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutChatAnalysisResponse.ProtoReflect.Descriptor instead.
+func (*PutChatAnalysisResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *PutChatAnalysisResponse) GetStored() bool {
+	if x != nil {
+		return x.Stored
+	}
+	return false
+}
+
+func (x *PutChatAnalysisResponse) GetAnalysisId() int64 {
+	if x != nil {
+		return x.AnalysisId
+	}
+	return 0
+}
+
+type ContactSuggestion struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Role          ContactRole            `protobuf:"varint,2,opt,name=role,proto3,enum=app.v1.ContactRole" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ContactSuggestion) Reset() {
+	*x = ContactSuggestion{}
+	mi := &file_app_v1_machines_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ContactSuggestion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ContactSuggestion) ProtoMessage() {}
+
+func (x *ContactSuggestion) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ContactSuggestion.ProtoReflect.Descriptor instead.
+func (*ContactSuggestion) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *ContactSuggestion) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
+func (x *ContactSuggestion) GetRole() ContactRole {
+	if x != nil {
+		return x.Role
+	}
+	return ContactRole_CONTACT_ROLE_UNSPECIFIED
+}
+
+type PutContactSuggestionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most 50.
+	Suggestions   []*ContactSuggestion `protobuf:"bytes,1,rep,name=suggestions,proto3" json:"suggestions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutContactSuggestionsRequest) Reset() {
+	*x = PutContactSuggestionsRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutContactSuggestionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutContactSuggestionsRequest) ProtoMessage() {}
+
+func (x *PutContactSuggestionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutContactSuggestionsRequest.ProtoReflect.Descriptor instead.
+func (*PutContactSuggestionsRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *PutContactSuggestionsRequest) GetSuggestions() []*ContactSuggestion {
+	if x != nil {
+		return x.Suggestions
+	}
+	return nil
+}
+
+type PutContactSuggestionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// How many were kept.
+	Stored        int32 `protobuf:"varint,1,opt,name=stored,proto3" json:"stored,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutContactSuggestionsResponse) Reset() {
+	*x = PutContactSuggestionsResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutContactSuggestionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutContactSuggestionsResponse) ProtoMessage() {}
+
+func (x *PutContactSuggestionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutContactSuggestionsResponse.ProtoReflect.Descriptor instead.
+func (*PutContactSuggestionsResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *PutContactSuggestionsResponse) GetStored() int32 {
+	if x != nil {
+		return x.Stored
+	}
+	return 0
+}
+
 var File_app_v1_machines_proto protoreflect.FileDescriptor
 
 const file_app_v1_machines_proto_rawDesc = "" +
 	"\n" +
-	"\x15app/v1/machines.proto\x12\x06app.v1\x1a\x12app/v1/chats.proto\"\xa6\x02\n" +
+	"\x15app/v1/machines.proto\x12\x06app.v1\x1a\x12app/v1/chats.proto\x1a\x1capp/v1/reply_assistant.proto\"\xd1\x02\n" +
 	"\aMachine\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
@@ -2347,7 +3069,8 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"created_at\x18\t \x01(\x03B\x020\x02R\tcreatedAt\x12$\n" +
 	"\flast_seen_at\x18\n" +
 	" \x01(\x03B\x020\x02R\n" +
-	"lastSeenAtJ\x04\b\x06\x10\aJ\x04\b\v\x10\fR\x0eclaude_versionR\aclaimed\"f\n" +
+	"lastSeenAt\x12)\n" +
+	"\x10work_credentials\x18\f \x01(\bR\x0fworkCredentialsJ\x04\b\x06\x10\aJ\x04\b\v\x10\fR\x0eclaude_versionR\aclaimed\"f\n" +
 	"\fKeyChallenge\x12\x1d\n" +
 	"\n" +
 	"server_key\x18\x01 \x01(\fR\tserverKey\x12\x14\n" +
@@ -2414,12 +3137,13 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x17RegisterMachineResponse\x12!\n" +
 	"\n" +
 	"machine_id\x18\x01 \x01(\x03B\x020\x02R\tmachineId\x12%\n" +
-	"\x0emachine_secret\x18\x02 \x01(\tR\rmachineSecret\"\xa0\x01\n" +
+	"\x0emachine_secret\x18\x02 \x01(\tR\rmachineSecret\"\xcb\x01\n" +
 	"\x10HeartbeatRequest\x12\x1d\n" +
 	"\n" +
 	"tunnel_url\x18\x01 \x01(\tR\ttunnelUrl\x12#\n" +
 	"\ragent_version\x18\x02 \x01(\tR\fagentVersion\x122\n" +
-	"\x15connected_device_keys\x18\x04 \x03(\fR\x13connectedDeviceKeysJ\x04\b\x03\x10\x04R\x0eclaude_version\"\x81\x01\n" +
+	"\x15connected_device_keys\x18\x04 \x03(\fR\x13connectedDeviceKeys\x12)\n" +
+	"\x10work_credentials\x18\x05 \x01(\bR\x0fworkCredentialsJ\x04\b\x03\x10\x04R\x0eclaude_version\"\x81\x01\n" +
 	"\rTrustedDevice\x12\x1d\n" +
 	"\n" +
 	"public_key\x18\x01 \x01(\fR\tpublicKey\x12\x12\n" +
@@ -2474,7 +3198,66 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\vprobability\x18\x03 \x01(\x01R\vprobability\"_\n" +
 	"\x19SetChatInboxLevelResponse\x12\x18\n" +
 	"\aapplied\x18\x01 \x01(\bR\aapplied\x12(\n" +
-	"\x05level\x18\x02 \x01(\x0e2\x12.app.v1.InboxLevelR\x05level*\xdc\x01\n" +
+	"\x05level\x18\x02 \x01(\x0e2\x12.app.v1.InboxLevelR\x05level\"K\n" +
+	"\x18BeginChatAnalysisRequest\x12\x1b\n" +
+	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x12\n" +
+	"\x04deep\x18\x02 \x01(\bR\x04deep\"8\n" +
+	"\fVoiceExample\x12\x14\n" +
+	"\x05draft\x18\x01 \x01(\tR\x05draft\x12\x12\n" +
+	"\x04sent\x18\x02 \x01(\tR\x04sent\"\x8f\x04\n" +
+	"\x19BeginChatAnalysisResponse\x12\x19\n" +
+	"\x06run_id\x18\x01 \x01(\x03B\x020\x02R\x05runId\x12\x1d\n" +
+	"\bfrom_seq\x18\x02 \x01(\x03B\x020\x02R\afromSeq\x12#\n" +
+	"\vthrough_seq\x18\x03 \x01(\x03B\x020\x02R\n" +
+	"throughSeq\x12%\n" +
+	"\fpending_seqs\x18\x04 \x03(\x03B\x020\x02R\vpendingSeqs\x12\x18\n" +
+	"\aprivate\x18\x05 \x01(\bR\aprivate\x12$\n" +
+	"\fpeer_user_id\x18\x06 \x01(\x03B\x020\x02R\n" +
+	"peerUserId\x122\n" +
+	"\bprofiles\x18\a \x03(\v2\x16.app.v1.ContactProfileR\bprofiles\x12/\n" +
+	"\n" +
+	"open_items\x18\b \x03(\v2\x10.app.v1.OpenItemR\topenItems\x12;\n" +
+	"\x0evoice_examples\x18\t \x03(\v2\x14.app.v1.VoiceExampleR\rvoiceExamples\x123\n" +
+	"\vinbox_level\x18\n" +
+	" \x01(\x0e2\x12.app.v1.InboxLevelR\n" +
+	"inboxLevel\x12\x12\n" +
+	"\x04opus\x18\v \x01(\bR\x04opus\x12\x1b\n" +
+	"\truns_left\x18\f \x01(\x05R\brunsLeft\x12$\n" +
+	"\x0eopus_runs_left\x18\r \x01(\x05R\fopusRunsLeft\"j\n" +
+	"\x0fContactAIUpdate\x12\x1b\n" +
+	"\auser_id\x18\x01 \x01(\x03B\x020\x02R\x06userId\x12\x1d\n" +
+	"\n" +
+	"ai_summary\x18\x02 \x01(\tR\taiSummary\x12\x1b\n" +
+	"\tai_topics\x18\x03 \x03(\tR\baiTopics\"\x94\x01\n" +
+	"\rFoundOpenItem\x12\x1b\n" +
+	"\auser_id\x18\x01 \x01(\x03B\x020\x02R\x06userId\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x127\n" +
+	"\tdirection\x18\x03 \x01(\x0e2\x19.app.v1.OpenItemDirectionR\tdirection\x12\x19\n" +
+	"\x06due_at\x18\x04 \x01(\x03B\x020\x02R\x05dueAt\"\xc5\x02\n" +
+	"\x16PutChatAnalysisRequest\x12\x19\n" +
+	"\x06run_id\x18\x01 \x01(\x03B\x020\x02R\x05runId\x12\x1b\n" +
+	"\achat_id\x18\x02 \x01(\x03B\x020\x02R\x06chatId\x12#\n" +
+	"\vthrough_seq\x18\x03 \x01(\x03B\x020\x02R\n" +
+	"throughSeq\x12\x14\n" +
+	"\x05model\x18\x04 \x01(\tR\x05model\x12\x1f\n" +
+	"\vresult_json\x18\x05 \x01(\tR\n" +
+	"resultJson\x12\x1f\n" +
+	"\vduration_ms\x18\x06 \x01(\x05R\n" +
+	"durationMs\x12@\n" +
+	"\x0fprofile_updates\x18\a \x03(\v2\x17.app.v1.ContactAIUpdateR\x0eprofileUpdates\x124\n" +
+	"\n" +
+	"open_items\x18\b \x03(\v2\x15.app.v1.FoundOpenItemR\topenItems\"V\n" +
+	"\x17PutChatAnalysisResponse\x12\x16\n" +
+	"\x06stored\x18\x01 \x01(\bR\x06stored\x12#\n" +
+	"\vanalysis_id\x18\x02 \x01(\x03B\x020\x02R\n" +
+	"analysisId\"Y\n" +
+	"\x11ContactSuggestion\x12\x1b\n" +
+	"\auser_id\x18\x01 \x01(\x03B\x020\x02R\x06userId\x12'\n" +
+	"\x04role\x18\x02 \x01(\x0e2\x13.app.v1.ContactRoleR\x04role\"[\n" +
+	"\x1cPutContactSuggestionsRequest\x12;\n" +
+	"\vsuggestions\x18\x01 \x03(\v2\x19.app.v1.ContactSuggestionR\vsuggestions\"7\n" +
+	"\x1dPutContactSuggestionsResponse\x12\x16\n" +
+	"\x06stored\x18\x01 \x01(\x05R\x06stored*\xdc\x01\n" +
 	"\x0eNeedsInputKind\x12 \n" +
 	"\x1cNEEDS_INPUT_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19NEEDS_INPUT_KIND_APPROVAL\x10\x01\x12\x1d\n" +
@@ -2499,7 +3282,7 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x15GetDeviceKeyChallenge\x12$.app.v1.GetDeviceKeyChallengeRequest\x1a%.app.v1.GetDeviceKeyChallengeResponse\x12O\n" +
 	"\x0eRegisterDevice\x12\x1d.app.v1.RegisterDeviceRequest\x1a\x1e.app.v1.RegisterDeviceResponse\x12F\n" +
 	"\vListDevices\x12\x1a.app.v1.ListDevicesRequest\x1a\x1b.app.v1.ListDevicesResponse\x12I\n" +
-	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\xa4\x06\n" +
+	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\xb8\b\n" +
 	"\x13MachineAgentService\x12g\n" +
 	"\x16GetMachineKeyChallenge\x12%.app.v1.GetMachineKeyChallengeRequest\x1a&.app.v1.GetMachineKeyChallengeResponse\x12R\n" +
 	"\x0fRegisterMachine\x12\x1e.app.v1.RegisterMachineRequest\x1a\x1f.app.v1.RegisterMachineResponse\x12@\n" +
@@ -2509,7 +3292,10 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x12ListAlertsToTriage\x12!.app.v1.ListAlertsToTriageRequest\x1a\".app.v1.ListAlertsToTriageResponse\x12X\n" +
 	"\x11SubmitAlertTriage\x12 .app.v1.SubmitAlertTriageRequest\x1a!.app.v1.SubmitAlertTriageResponse\x12L\n" +
 	"\rPostOpsReport\x12\x1c.app.v1.PostOpsReportRequest\x1a\x1d.app.v1.PostOpsReportResponse\x12X\n" +
-	"\x11SetChatInboxLevel\x12 .app.v1.SetChatInboxLevelRequest\x1a!.app.v1.SetChatInboxLevelResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
+	"\x11SetChatInboxLevel\x12 .app.v1.SetChatInboxLevelRequest\x1a!.app.v1.SetChatInboxLevelResponse\x12X\n" +
+	"\x11BeginChatAnalysis\x12 .app.v1.BeginChatAnalysisRequest\x1a!.app.v1.BeginChatAnalysisResponse\x12R\n" +
+	"\x0fPutChatAnalysis\x12\x1e.app.v1.PutChatAnalysisRequest\x1a\x1f.app.v1.PutChatAnalysisResponse\x12d\n" +
+	"\x15PutContactSuggestions\x12$.app.v1.PutContactSuggestionsRequest\x1a%.app.v1.PutContactSuggestionsResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
 
 var (
 	file_app_v1_machines_proto_rawDescOnce sync.Once
@@ -2524,7 +3310,7 @@ func file_app_v1_machines_proto_rawDescGZIP() []byte {
 }
 
 var file_app_v1_machines_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_app_v1_machines_proto_goTypes = []any{
 	(NeedsInputKind)(0),                    // 0: app.v1.NeedsInputKind
 	(AlertLevel)(0),                        // 1: app.v1.AlertLevel
@@ -2567,7 +3353,21 @@ var file_app_v1_machines_proto_goTypes = []any{
 	(*PostOpsReportResponse)(nil),          // 38: app.v1.PostOpsReportResponse
 	(*SetChatInboxLevelRequest)(nil),       // 39: app.v1.SetChatInboxLevelRequest
 	(*SetChatInboxLevelResponse)(nil),      // 40: app.v1.SetChatInboxLevelResponse
-	(InboxLevel)(0),                        // 41: app.v1.InboxLevel
+	(*BeginChatAnalysisRequest)(nil),       // 41: app.v1.BeginChatAnalysisRequest
+	(*VoiceExample)(nil),                   // 42: app.v1.VoiceExample
+	(*BeginChatAnalysisResponse)(nil),      // 43: app.v1.BeginChatAnalysisResponse
+	(*ContactAIUpdate)(nil),                // 44: app.v1.ContactAIUpdate
+	(*FoundOpenItem)(nil),                  // 45: app.v1.FoundOpenItem
+	(*PutChatAnalysisRequest)(nil),         // 46: app.v1.PutChatAnalysisRequest
+	(*PutChatAnalysisResponse)(nil),        // 47: app.v1.PutChatAnalysisResponse
+	(*ContactSuggestion)(nil),              // 48: app.v1.ContactSuggestion
+	(*PutContactSuggestionsRequest)(nil),   // 49: app.v1.PutContactSuggestionsRequest
+	(*PutContactSuggestionsResponse)(nil),  // 50: app.v1.PutContactSuggestionsResponse
+	(InboxLevel)(0),                        // 51: app.v1.InboxLevel
+	(*ContactProfile)(nil),                 // 52: app.v1.ContactProfile
+	(*OpenItem)(nil),                       // 53: app.v1.OpenItem
+	(OpenItemDirection)(0),                 // 54: app.v1.OpenItemDirection
+	(ContactRole)(0),                       // 55: app.v1.ContactRole
 }
 var file_app_v1_machines_proto_depIdxs = []int32{
 	4,  // 0: app.v1.KeyProof.challenge:type_name -> app.v1.KeyChallenge
@@ -2584,45 +3384,60 @@ var file_app_v1_machines_proto_depIdxs = []int32{
 	33, // 11: app.v1.ListAlertsToTriageResponse.alerts:type_name -> app.v1.AlertToTriage
 	1,  // 12: app.v1.SubmitAlertTriageRequest.level:type_name -> app.v1.AlertLevel
 	2,  // 13: app.v1.PostOpsReportRequest.kind:type_name -> app.v1.OpsReportKind
-	41, // 14: app.v1.SetChatInboxLevelRequest.level:type_name -> app.v1.InboxLevel
-	41, // 15: app.v1.SetChatInboxLevelResponse.level:type_name -> app.v1.InboxLevel
-	7,  // 16: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
-	9,  // 17: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
-	11, // 18: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
-	13, // 19: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
-	15, // 20: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
-	17, // 21: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
-	19, // 22: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
-	21, // 23: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
-	23, // 24: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
-	25, // 25: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
-	28, // 26: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
-	30, // 27: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
-	32, // 28: app.v1.MachineAgentService.ListAlertsToTriage:input_type -> app.v1.ListAlertsToTriageRequest
-	35, // 29: app.v1.MachineAgentService.SubmitAlertTriage:input_type -> app.v1.SubmitAlertTriageRequest
-	37, // 30: app.v1.MachineAgentService.PostOpsReport:input_type -> app.v1.PostOpsReportRequest
-	39, // 31: app.v1.MachineAgentService.SetChatInboxLevel:input_type -> app.v1.SetChatInboxLevelRequest
-	8,  // 32: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
-	10, // 33: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
-	12, // 34: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
-	14, // 35: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
-	16, // 36: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
-	18, // 37: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
-	20, // 38: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
-	22, // 39: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
-	24, // 40: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
-	27, // 41: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
-	29, // 42: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
-	31, // 43: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
-	34, // 44: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
-	36, // 45: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
-	38, // 46: app.v1.MachineAgentService.PostOpsReport:output_type -> app.v1.PostOpsReportResponse
-	40, // 47: app.v1.MachineAgentService.SetChatInboxLevel:output_type -> app.v1.SetChatInboxLevelResponse
-	32, // [32:48] is the sub-list for method output_type
-	16, // [16:32] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	51, // 14: app.v1.SetChatInboxLevelRequest.level:type_name -> app.v1.InboxLevel
+	51, // 15: app.v1.SetChatInboxLevelResponse.level:type_name -> app.v1.InboxLevel
+	52, // 16: app.v1.BeginChatAnalysisResponse.profiles:type_name -> app.v1.ContactProfile
+	53, // 17: app.v1.BeginChatAnalysisResponse.open_items:type_name -> app.v1.OpenItem
+	42, // 18: app.v1.BeginChatAnalysisResponse.voice_examples:type_name -> app.v1.VoiceExample
+	51, // 19: app.v1.BeginChatAnalysisResponse.inbox_level:type_name -> app.v1.InboxLevel
+	54, // 20: app.v1.FoundOpenItem.direction:type_name -> app.v1.OpenItemDirection
+	44, // 21: app.v1.PutChatAnalysisRequest.profile_updates:type_name -> app.v1.ContactAIUpdate
+	45, // 22: app.v1.PutChatAnalysisRequest.open_items:type_name -> app.v1.FoundOpenItem
+	55, // 23: app.v1.ContactSuggestion.role:type_name -> app.v1.ContactRole
+	48, // 24: app.v1.PutContactSuggestionsRequest.suggestions:type_name -> app.v1.ContactSuggestion
+	7,  // 25: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
+	9,  // 26: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
+	11, // 27: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
+	13, // 28: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
+	15, // 29: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
+	17, // 30: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
+	19, // 31: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
+	21, // 32: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
+	23, // 33: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
+	25, // 34: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
+	28, // 35: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
+	30, // 36: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
+	32, // 37: app.v1.MachineAgentService.ListAlertsToTriage:input_type -> app.v1.ListAlertsToTriageRequest
+	35, // 38: app.v1.MachineAgentService.SubmitAlertTriage:input_type -> app.v1.SubmitAlertTriageRequest
+	37, // 39: app.v1.MachineAgentService.PostOpsReport:input_type -> app.v1.PostOpsReportRequest
+	39, // 40: app.v1.MachineAgentService.SetChatInboxLevel:input_type -> app.v1.SetChatInboxLevelRequest
+	41, // 41: app.v1.MachineAgentService.BeginChatAnalysis:input_type -> app.v1.BeginChatAnalysisRequest
+	46, // 42: app.v1.MachineAgentService.PutChatAnalysis:input_type -> app.v1.PutChatAnalysisRequest
+	49, // 43: app.v1.MachineAgentService.PutContactSuggestions:input_type -> app.v1.PutContactSuggestionsRequest
+	8,  // 44: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
+	10, // 45: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
+	12, // 46: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
+	14, // 47: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
+	16, // 48: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
+	18, // 49: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
+	20, // 50: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
+	22, // 51: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
+	24, // 52: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
+	27, // 53: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
+	29, // 54: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
+	31, // 55: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
+	34, // 56: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
+	36, // 57: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
+	38, // 58: app.v1.MachineAgentService.PostOpsReport:output_type -> app.v1.PostOpsReportResponse
+	40, // 59: app.v1.MachineAgentService.SetChatInboxLevel:output_type -> app.v1.SetChatInboxLevelResponse
+	43, // 60: app.v1.MachineAgentService.BeginChatAnalysis:output_type -> app.v1.BeginChatAnalysisResponse
+	47, // 61: app.v1.MachineAgentService.PutChatAnalysis:output_type -> app.v1.PutChatAnalysisResponse
+	50, // 62: app.v1.MachineAgentService.PutContactSuggestions:output_type -> app.v1.PutContactSuggestionsResponse
+	44, // [44:63] is the sub-list for method output_type
+	25, // [25:44] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_machines_proto_init() }
@@ -2631,13 +3446,14 @@ func file_app_v1_machines_proto_init() {
 		return
 	}
 	file_app_v1_chats_proto_init()
+	file_app_v1_reply_assistant_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_machines_proto_rawDesc), len(file_app_v1_machines_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   38,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
