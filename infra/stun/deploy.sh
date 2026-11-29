@@ -93,8 +93,11 @@ ls -l "$bundle/stun-responder"
 
 echo "== upload and install (the same step as the stun-deploy workflow; it waits for any other install)"
 id="$(date -u +%Y%m%d-%H%M%S)-$(git rev-parse --short=12 HEAD)"
-# One SSH session: the bundle travels on stdin into /opt/chat/incoming/stun-<id>, then the activation installed by
-# the setup step above runs. The command is expanded on the server except for the id, hence the quoting.
+# One SSH session: the bundle travels on stdin and is unpacked by `chat-deploy` (as CI uploads it) into
+# /opt/chat/incoming/stun-<id>, a directory that user creates (mkdir fails on one that already exists): root never
+# writes into that user's directory, where a link placed in advance could redirect it. Then the activation installed
+# by the setup step above runs through that user's sudo rule, as in the workflow. The command is expanded on the
+# server except for the id, hence the quoting.
 COPYFILE_DISABLE=1 tar --no-xattrs -C "$bundle" -czf - . | "${remote[@]}" \
-  "set -e; d=/opt/chat/incoming/stun-$id; mkdir -p \"\$d\"; tar -xzf - -C \"\$d\"; /usr/local/sbin/stun-activate-incoming $id"
+  "set -e; cd /; d=/opt/chat/incoming/stun-$id; sudo -n -u chat-deploy -- sh -c \"umask 022 && mkdir \$d && tar -xzf - -C \$d\"; sudo -n -u chat-deploy -- sudo -n /usr/local/sbin/stun-activate-incoming $id </dev/null"
 echo "== done"

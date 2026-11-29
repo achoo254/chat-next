@@ -183,7 +183,7 @@ export function dailyText(day: string, today: DigestNumbers, yesterday: DigestNu
   ];
   if (today.repos.length > 0) lines.push("Repo tốn token nhất:");
   for (const r of today.repos.slice(0, TOP_REPOS)) {
-    lines.push(`• ${repoLabel(r.key)}: ${short(r.tokens)} token, ${whole(r.mainTurns)} lượt, ngữ cảnh trung vị ${short(r.medianContext)}`);
+    lines.push(`• ${repoLabel(r.key)}: ${short(r.tokens)} token, ${whole(r.mainTurns)} lượt chính, ngữ cảnh trung vị ${short(r.medianContext)}`);
   }
   const rules = rulesLine(today);
   if (rules) lines.push(rules);

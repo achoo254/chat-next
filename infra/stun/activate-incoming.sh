@@ -3,14 +3,18 @@
 # `chat-deploy`, or by infra/stun/deploy.sh). Installed as root at /usr/local/sbin/stun-activate-incoming by
 # infra/stun/install-on-server.sh; `chat-deploy` may run it through sudo (infra/chat/setup-deploy-user.sh).
 #   stun-activate-incoming <release-id>
-# One install at a time (flock). The upload moves to a root-owned temporary directory and is rejected if it holds
-# links or special files or misses the binary. The new binary must run here first (`--version`, as the service user
+# One install at a time (flock). The upload is copied (read as `chat-deploy`) into a fresh root-only directory under
+# /opt and the upload removed; the copy is rejected if it holds links or special files or misses the binary. The new binary must run here first (`--version`, as the service user
 # `stun`, never as root), then replaces /usr/local/bin/stun-responder and the service restarts and must come up.
 # Firewall, nginx and DNS are only reported, never changed.
 # The release never changes the host: nothing from the upload runs as root, and the user `stun`, the systemd unit and
 # this script itself are installed only by infra/stun/install-on-server.sh from an admin login. A bundle whose unit
 # differs from the installed one gets a warning, and its binary is installed anyway.
 set -euo pipefail
+umask 022
+# The deploy user's tar runs from here; root's own working directory may be closed to it.
+cd /
+DEPLOY_USER=chat-deploy
 ID="${1:?usage: stun-activate-incoming <release-id>}"
 [[ "$ID" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{12}$ ]] || { echo "bad release id" >&2; exit 2; }
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
@@ -25,12 +29,26 @@ flock -w 600 9 || { echo "another install still holds /run/stun-activate.lock" >
 
 SRC="/opt/chat/incoming/stun-$ID"
 [ -d "$SRC" ] && [ ! -L "$SRC" ] || { echo "incoming stun bundle $ID missing" >&2; exit 2; }
-work="$(mktemp -d)"
+# The upload is copied, never moved: a process of the deploy user could keep a working directory or an open directory
+# inside a moved tree and swap a file for a symlink while root works on it. Its tar reads the upload with that user's
+# rights; root only extracts into a directory of its own under /opt (not /tmp) that nobody else can enter, and works
+# on that copy only.
+work="$(mktemp -d /opt/.stun-activate.XXXXXXXX)"
 trap 'rm -rf "$work"; rm -f "$BIN.new"' EXIT
-mv "$SRC" "$work/bundle"
-chown -R root:root "$work/bundle"
+mkdir "$work/bundle"
+if ! runuser -u "$DEPLOY_USER" -- tar -C "$SRC" -cf - . 9>&- |
+	tar -C "$work/bundle" -xf - --no-same-owner --no-same-permissions --no-overwrite-dir; then
+	rm -rf -- "$SRC"
+	echo "stun bundle $ID could not be copied" >&2
+	exit 2
+fi
+rm -rf -- "$SRC"
 [ -z "$(find "$work/bundle" ! -type f ! -type d -print -quit)" ] || { echo "stun bundle $ID has links or special files" >&2; exit 2; }
 [ -s "$work/bundle/stun-responder" ] || { echo "stun bundle $ID has no stun-responder" >&2; exit 2; }
+chmod -R u=rwX,go=rX "$work/bundle"
+chmod 755 "$work/bundle/stun-responder"
+[ -z "$(find "$work" \( ! -user root -o ! -group root -o -perm /022 \) -print -quit)" ] ||
+	{ echo "stun bundle $ID is not root-owned and closed to others after the copy" >&2; exit 2; }
 
 # What only the admin setup installs must already be there.
 id stun >/dev/null 2>&1 || { echo "no system user stun: $SETUP_HINT" >&2; exit 1; }
