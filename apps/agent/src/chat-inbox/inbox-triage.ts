@@ -14,7 +14,9 @@
  * questions a minute; Jev is asked one chat at a time off the tick, so the
  * chat inbox's own reads never wait for it. A chat hidden from AI, a muted chat, a chat of any
  * other app, one the user read or answered meanwhile and one already at
- * "now" are never weighed. Only messages written since the owner turned it
+ * "now" are never weighed. A forum is read per topic: it is read when Chat
+ * counts no unread topic, and is read with its topics (get_forum_topics) so
+ * only messages above their own topic's read position go out. Only messages written since the owner turned it
  * on go out (the heartbeat says when, so a message that came before the
  * machine heard of the switch is still weighed); a chat first seen at an
  * inbox level already was weighed before and waits for its next message.
@@ -41,6 +43,7 @@ import {
 	answerOf,
 	historyOf,
 	isHiddenError,
+	topicReadsOf,
 	triageDialogsOf,
 	usersOf,
 } from "./inbox-messages.ts";
@@ -70,6 +73,8 @@ const LEVELS: readonly InboxLevelPick[] = ["now", "later", "info"];
 const MINUTE_MS = 60_000;
 /** Messages one read asks for: enough for the newest of others after the user's own. */
 const READ_LIMIT = 20;
+/** Topics of a forum read with its messages (newest first): those of READ_LIMIT messages fit unless many are pinned. */
+const TOPICS_LIMIT = 100;
 
 const QUESTION =
 	"New messages arrived in a chat of a busy solo developer (context: the app, private chat, group or channel, whether they mention or reply to him, " +
@@ -83,7 +88,7 @@ const OPTIONS = [
 ] as const;
 
 /** Calls a tool of Chat's MCP with the machine's sign-in (the chat inbox's). */
-export type CallChat = (tool: "get_messages", args: Record<string, unknown>) => Promise<CallToolResult>;
+export type CallChat = (tool: "get_messages" | "get_forum_topics", args: Record<string, unknown>) => Promise<CallToolResult>;
 
 /** Who is signed in to Chat: the user the roles are about. */
 export interface TriageSelf {
@@ -260,23 +265,33 @@ export class InboxTriage implements InboxListener {
 		// Why the first round weighs fewer chats than are unread.
 		if (starting && before > 0) this.say(`inbox: sorting starts; ${before} chats with unread messages from before are left as they are`);
 		for (const [chatId, item] of [...this.pending]) {
-			if (budget <= 0) break;
+			// A forum is read with its topics' read positions too: two calls.
+			const cost = item.dialog.forum ? 2 : 1;
+			if (budget < cost) break;
 			if (at - item.since < this.gatherMs) continue;
 			// The questions waiting count against the minute's questions, so nothing is read that cannot be asked.
 			const room = TRIAGE_JEV_PER_MINUTE - this.questions.length;
 			if (!this.within(this.readsAt, TRIAGE_READS_PER_MINUTE, at) || !this.within(this.jevAt, room, at)) break;
 			let page: Answer;
+			let topics: Answer | undefined;
 			try {
 				page = answerOf(await call("get_messages", { chat_id: Number(chatId), limit: READ_LIMIT }));
+				if (item.dialog.forum && page.ok) topics = answerOf(await call("get_forum_topics", { chat_id: Number(chatId), limit: TOPICS_LIMIT }));
 			} catch (err) {
 				// Chat could not be reached: the chat stays waiting for the next tick.
 				this.say(`inbox: chat ${chatId} not read (${(err as Error).message.slice(0, 200)})`);
 				break;
 			}
-			budget--;
+			budget -= topics ? 2 : 1;
 			this.readsAt.push(at);
+			if (topics && !topics.ok) {
+				// Without the topics' positions nothing of the forum is known to be unread: read again after the next gathering.
+				this.say(`inbox: the topics of chat ${chatId} not read (${topics.error.slice(0, 200)})`);
+				item.since = at;
+				continue;
+			}
 			this.pending.delete(chatId);
-			const question = this.question(item.dialog, page, self);
+			const question = this.question(item.dialog, page, self, topics?.ok ? topicReadsOf(topics.value) : undefined);
 			if (question) this.questions.push(question);
 		}
 		if (this.questions.length > 0) this.ask();
@@ -298,7 +313,8 @@ export class InboxTriage implements InboxListener {
 		const { chatId } = dialog;
 		const last = this.seen.get(chatId);
 		this.seen.set(chatId, dialog.topSeq);
-		const read = dialog.readSeq >= dialog.topSeq && !dialog.unreadMark;
+		// A forum is read per topic: its chat-wide position need not move when a topic is read.
+		const read = (dialog.forum ? dialog.unread === 0 : dialog.readSeq >= dialog.topSeq) && !dialog.unreadMark;
 		const skip = !APPS.has(dialog.app) || dialog.hidden || dialog.muted || read || dialog.topFromId === self.id || dialog.level === "now";
 		if (skip) {
 			// Read, answered, hidden, muted or "now" already: nothing waits to be weighed.
@@ -321,7 +337,7 @@ export class InboxTriage implements InboxListener {
 	}
 
 	/** What Jev is asked of one chat from its newest page; undefined when nothing of it may go out. */
-	private question(dialog: TriageDialog, page: Answer, self: TriageSelf): Question | undefined {
+	private question(dialog: TriageDialog, page: Answer, self: TriageSelf, topicReads?: ReadonlyMap<number, number>): Question | undefined {
 		if (!page.ok) {
 			// A chat hidden from AI meanwhile: nothing of it goes out.
 			this.say(isHiddenError(page.error) ? `inbox: chat ${dialog.chatId} is hidden from AI, not weighed` : `inbox: chat ${dialog.chatId} not read (${page.error.slice(0, 200)})`);
@@ -330,7 +346,9 @@ export class InboxTriage implements InboxListener {
 		const { messages } = historyOf(page.value);
 		// A message written while sorting was off never goes out, even unread.
 		const since = this.sinceMs();
-		const others = messages.filter((m) => !m.skip && m.fromId !== self.id && m.seq > dialog.readSeq && m.date >= since).slice(-TRIAGE_MESSAGES);
+		// In a forum a message is unread above its own topic's position; one of a topic not listed is never sent.
+		const unread = (m: InboxMessage) => (dialog.forum ? m.seq > (topicReads?.get(m.topicId) ?? Number.POSITIVE_INFINITY) : m.seq > dialog.readSeq);
+		const others = messages.filter((m) => !m.skip && m.fromId !== self.id && unread(m) && m.date >= since).slice(-TRIAGE_MESSAGES);
 		if (others.length === 0) {
 			this.say(`inbox: chat ${dialog.chatId} not weighed: no new message of others above the read position`);
 			return undefined;

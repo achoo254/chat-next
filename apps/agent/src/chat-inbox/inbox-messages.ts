@@ -8,6 +8,8 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 /** A new message of a subscribed chat, as the turn needs it. */
 export interface InboxMessage {
 	seq: number;
+	/** The forum topic it is in; 0 outside forums. */
+	topicId: number;
 	fromId: number;
 	/** Sender's name ("" when Chat did not list the sender). */
 	from: string;
@@ -117,8 +119,12 @@ export type TriageChatType = "private" | "group" | "channel" | "other";
 export interface TriageDialog {
 	chatId: string;
 	topSeq: number;
-	/** The highest seq the user read. */
+	/** The highest seq the user read (in a forum the chat-wide position, which a read of one topic need not move). */
 	readSeq: number;
+	/** A forum: read per topic, so `unread` and each topic's own position tell what is unread. */
+	forum: boolean;
+	/** Unread messages of others as Chat counts them (in a forum: the topics holding one). */
+	unread: number;
 	/** Marked as unread by the user. */
 	unreadMark: boolean;
 	/** Notifications muted now. */
@@ -172,6 +178,8 @@ export function triageDialogsOf(value: unknown, nowSeconds: number): TriageDialo
 			chatId: String(id),
 			topSeq,
 			readSeq: toInt(d.read_inbox_max_seq) ?? 0,
+			forum: chat.forum === true,
+			unread: toInt(d.unread_count) ?? 0,
 			unreadMark: d.unread_mark === true,
 			muted: (toInt(d.mute_until) ?? 0) > nowSeconds,
 			hidden: d.hidden_from_ai === true,
@@ -242,6 +250,7 @@ export function historyOf(value: unknown): { messages: InboxMessage[]; hasNewer:
 		const fromId = toInt(m.from_id) ?? 0;
 		messages.push({
 			seq,
+			topicId: toInt(m.topic_id) ?? 0,
 			fromId,
 			from: names.get(fromId) ?? "",
 			date: msOf(m.date),
@@ -252,6 +261,18 @@ export function historyOf(value: unknown): { messages: InboxMessage[]; hasNewer:
 	}
 	messages.sort((a, b) => a.seq - b.seq);
 	return { messages, hasNewer: value.has_newer === true };
+}
+
+/** The user's read position of each topic a get_forum_topics page lists, by topic id. */
+export function topicReadsOf(value: unknown): Map<number, number> {
+	const out = new Map<number, number>();
+	if (!isRecord(value)) return out;
+	for (const t of Array.isArray(value.topics) ? value.topics : []) {
+		if (!isRecord(t)) continue;
+		const id = toInt(t.id);
+		if (id !== undefined) out.set(id, toInt(t.read_inbox_max_seq) ?? 0);
+	}
+	return out;
 }
 
 const PLATFORMS: Readonly<Record<string, string>> = { telegram: "Telegram", zalo: "Zalo", "": "ứng dụng Chat" };

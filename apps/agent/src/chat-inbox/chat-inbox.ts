@@ -86,7 +86,7 @@ export type InboxThreads = Pick<AgentCore, "list" | "send" | "create" | "onStatu
 export interface ChatInboxOptions {
 	store: InboxStore;
 	/** Calls a tool of Chat's MCP with the machine's sign-in (never one an agent lists). */
-	callChat: (tool: "get_me" | "list_chats" | "get_messages", args: Record<string, unknown>) => Promise<CallToolResult>;
+	callChat: (tool: "get_me" | "list_chats" | "get_messages" | "get_forum_topics", args: Record<string, unknown>) => Promise<CallToolResult>;
 	/** Who is signed in to Chat on the machine; "" for nobody. */
 	account: () => string;
 	threads: InboxThreads;

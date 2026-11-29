@@ -21,9 +21,22 @@ const SECRET = "ghp_0123456789abcdefghijABCDEFGHIJ012345"; // secret-approved: f
 const GATHER = 30_000;
 
 /** `date` in Unix seconds, as Chat writes it (an old fixed date when unset). */
-type Msg = { seq: number; from_id: number; text: string; date?: number; action?: Record<string, unknown>; media?: { kind: string; file_name?: string } };
+type Msg = { seq: number; from_id: number; text: string; date?: number; topic_id?: number; action?: Record<string, unknown>; media?: { kind: string; file_name?: string } };
 const OLD_DATE = 1764000000;
-type ChatSpec = { app: string; type: string; muteUntil?: number; hidden?: boolean; level?: string; read?: number; mentions?: number };
+/**
+ * `forum`: read per topic, as Chat keeps it: `topics` holds the user's read
+ * position of each topic, `read` stays the chat-wide one, and the dialog's
+ * unread_count is the topics with a message of others above their position.
+ */
+type ChatSpec = { app: string; type: string; muteUntil?: number; hidden?: boolean; level?: string; read?: number; mentions?: number; forum?: boolean; topics?: Record<number, number> };
+
+/** A dialog's unread_count as Chat computes it. */
+function unreadOf(spec: ChatSpec, messages: readonly Msg[]): number {
+	const others = messages.filter((m) => m.from_id !== SELF && !m.action);
+	if (!spec.forum) return others.filter((m) => m.seq > (spec.read ?? 0)).length;
+	const topics = new Set(others.filter((m) => m.seq > (spec.topics?.[m.topic_id ?? 0] ?? 0)).map((m) => m.topic_id ?? 0));
+	return topics.size;
+}
 
 /** Chat's MCP as the inbox calls it: protojson answers with proto names. */
 function fakeChat() {
@@ -42,12 +55,19 @@ function fakeChat() {
 					chat_id: String(id),
 					top_seq: String(c.messages.at(-1)?.seq ?? 0),
 					read_inbox_max_seq: String(c.spec.read ?? 0),
+					unread_count: unreadOf(c.spec, c.messages),
 					...(c.spec.muteUntil ? { mute_until: String(c.spec.muteUntil) } : {}),
 					...(c.spec.hidden ? { hidden_from_ai: true } : {}),
 					...(c.spec.level ? { inbox_level: c.spec.level } : {}),
 					...(c.spec.mentions ? { unread_mentions_count: c.spec.mentions } : {}),
 				})),
-				chats: list.map(([id, c]) => ({ id: String(id), type: c.spec.type, title: `Nhóm của Lan ${id}`, ...(c.spec.app ? { external_app: c.spec.app } : {}) })),
+				chats: list.map(([id, c]) => ({
+					id: String(id),
+					type: c.spec.type,
+					title: `Nhóm của Lan ${id}`,
+					...(c.spec.app ? { external_app: c.spec.app } : {}),
+					...(c.spec.forum ? { forum: true } : {}),
+				})),
 				messages: list.flatMap(([id, c]) => {
 					const top = c.messages.at(-1);
 					return top ? [{ chat_id: String(id), seq: String(top.seq), from_id: String(top.from_id), date: String(top.date ?? OLD_DATE) }] : [];
@@ -57,6 +77,12 @@ function fakeChat() {
 		const id = Number(args.chat_id);
 		if (refused.has(id)) return { isError: true, content: [{ type: "text", text: "chat_hidden_from_ai: the user hid this chat from AI" }] };
 		const all = chats.get(id)?.messages ?? [];
+		if (tool === "get_forum_topics") {
+			const spec = chats.get(id)?.spec;
+			if (!spec?.forum) return { isError: true, content: [{ type: "text", text: "invalid_argument: this chat has no topics" }] };
+			const ids = new Set([...Object.keys(spec.topics ?? {}).map(Number), ...all.map((m) => m.topic_id ?? 0)]);
+			return answer({ topics: [...ids].map((t) => ({ chat_id: String(id), id: String(t), read_inbox_max_seq: String(spec.topics?.[t] ?? 0) })) });
+		}
 		const limit = Number(args.limit ?? 50);
 		return answer({
 			messages: all.slice(-limit).reverse().map((m) => ({ ...m, seq: String(m.seq), from_id: String(m.from_id), date: String(m.date ?? OLD_DATE) })),
@@ -408,5 +434,41 @@ describe("inbox triage", () => {
 		advance(GATHER);
 		await tick();
 		expect(logs).toContain("inbox: the server kept no level for chat 5 (read meanwhile)");
+	});
+
+	test("a forum read in its topic is not weighed, though its chat-wide read position stays behind", async () => {
+		const { chat, jev, sent, advance, tick } = setup();
+		chat.add(45, { app: "telegram", type: "CHAT_TYPE_GROUP", forum: true, read: 1, topics: { 1: 1 } });
+		chat.post(45, LAN, "chào", { topic_id: 1 });
+		await tick();
+		chat.post(45, LAN, "anh xem giúp em bản build mới", { topic_id: 1 });
+		// The user read topic 1 to its newest message (in the other app): only that topic's position moved.
+		const forum = chat.chats.get(45);
+		if (forum) forum.spec.topics = { 1: 2 };
+		await tick();
+		advance(GATHER);
+		await tick();
+		expect(jev.bodies).toEqual([]);
+		expect(sent).toEqual([]);
+		expect(chat.count("get_messages")).toBe(0);
+	});
+
+	test("in a forum only the messages above their own topic's read position go to Jev", async () => {
+		const { chat, jev, sent, advance, tick } = setup();
+		chat.add(45, { app: "telegram", type: "CHAT_TYPE_GROUP", forum: true, read: 1, topics: { 1: 1, 2: 0 } });
+		chat.post(45, LAN, "chào", { topic_id: 1 });
+		await tick();
+		chat.post(45, LAN, "tin đã đọc trong topic hạ tầng", { topic_id: 1 });
+		chat.post(45, MINH, "máy chủ đầy ổ rồi anh ơi", { topic_id: 2 });
+		const forum = chat.chats.get(45);
+		if (forum) forum.spec.topics = { 1: 2, 2: 0 };
+		await tick();
+		advance(GATHER);
+		await tick();
+		expect(sent).toEqual([{ chatId: 45, level: "now", probability: 0.9 }]);
+		expect(jev.bodies).toHaveLength(1);
+		expect(jev.bodies[0]).toContain("máy chủ đầy ổ");
+		expect(jev.bodies[0]).not.toContain("tin đã đọc");
+		expect(chat.count("get_forum_topics")).toBe(1);
 	});
 });
