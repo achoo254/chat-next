@@ -4,7 +4,7 @@ Tier S · Phụ thuộc: pha 1–4
 
 ## Thứ tự (đổi hợp đồng giữa các bên)
 
-1. Server Chat (proto, migration, RPC, heartbeat) — chỉ kèm khoá máy cho tunelo đủ mới.
+1. Server Chat (proto, migration, RPC, heartbeat) — `trusted_machines` là trường riêng nên tunelo cũ không bị ảnh hưởng.
 2. Phát hành tunelo (tag `tunelo-v*`), cập nhật PC và Mac bằng `tunelo update`.
 3. Web Chat.
 

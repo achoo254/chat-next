@@ -20,8 +20,10 @@ Ghi (đúng luật tool ghi hiện có ở `write-approvals.ts`: thẻ duyệt t
 ## Khung `Exec*` mới trên B (`proto/remote/v1/remote.proto`)
 
 - `ExecRequest {command, cwd?, timeout_ms}` (mặc định 120 000, tối đa 600 000; đầu ra mỗi luồng tối đa 256 KiB, cắt phần giữa) → `ExecResult {exit_code, stdout, stderr, truncated, duration_ms}`.
-- Chạy bằng shell mặc định của user B (zsh/bash/PowerShell), không PTY, stdin đóng, env của dịch vụ tunelo. Hết giờ thì kill cả
-  nhóm tiến trình. Một máy chạy tối đa 2 lệnh cùng lúc.
+<!-- Updated: Validation Session 1 - login shell; Windows job object -->
+- Chạy bằng **login shell** của user B (`zsh -lc` / `bash -lc`; Windows `powershell -NoProfile -Command`) ở thư mục home (hoặc
+  `cwd`), không PTY, stdin đóng, để giống gõ qua ssh. Hết giờ: macOS/Linux kill cả process group; Windows chạy lệnh trong một
+  **job object** và đóng job để dừng cả cây tiến trình. Một máy chạy tối đa 2 lệnh cùng lúc.
 - Chỉ khi `tunelo config remote-exec on` (terminal thật + `yes`, lưu như `mcp-local-writes.json`, ghi nhật ký đồng ý). Tắt thì
   trả lỗi có hướng dẫn bật.
 - Thẻ duyệt ở A hiện: máy đích, thư mục, lệnh đầy đủ (cắt 4000 ký tự có ghi rõ).
@@ -29,5 +31,5 @@ Ghi (đúng luật tool ghi hiện có ở `write-approvals.ts`: thẻ duyệt t
 ## Kiểm
 
 - Test agent: tool ghi không có lần cấp bị từ chối (có vé, không vé); ở `bypassPermissions` chạy không cần lần cấp; `remote-exec` tắt bị từ chối; timeout
-  giết đúng nhóm tiến trình; đầu ra lớn bị cắt đúng; redaction (`mcp/redact.ts`) chạy trên đầu ra.
+  giết đúng nhóm tiến trình (cả tiến trình con, kiểm trên Windows ở CI hoặc PC); đầu ra lớn bị cắt đúng; redaction (`mcp/redact.ts`) chạy trên đầu ra.
 - Prompt injection: tin từ B đọc về A không tự kích hoạt tool ghi (đã có thẻ duyệt chặn) — test hồi quy.
