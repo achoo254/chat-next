@@ -356,8 +356,11 @@ describe("the chat's session on the machine", () => {
 		await userEvent.click(await screen.findByRole("button", { name: "Hỏi AI" }, LONG));
 		const shown = await panel();
 		const ask = await within(shown).findByRole("textbox", { name: "Hỏi AI về hội thoại này…" }, LONG);
-		await waitFor(() => expect((ask as HTMLTextAreaElement).disabled).toBe(false), LONG);
-		await userEvent.type(ask, "chào{Enter}");
+		await userEvent.type(ask, "chào");
+		// The box takes typing while the machine still connects; only its send button says the question can go.
+		const send = within(shown).getByRole("button", { name: "Gửi cho AI" });
+		await waitFor(() => expect((send as HTMLButtonElement).disabled).toBe(false), LONG);
+		await userEvent.keyboard("{Enter}");
 		const sessionBox = await within(shown).findByRole("textbox", { name: "Tin nhắn" }, { timeout: 15_000 });
 		return { shown, sessionBox };
 	}
