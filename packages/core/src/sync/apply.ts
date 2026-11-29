@@ -10,6 +10,7 @@ import {
 	putChat,
 	putChatPts,
 	putHiddenFromAi,
+	putInboxLevel,
 	putMessage,
 	putNewMessage,
 	putMute,
@@ -212,6 +213,9 @@ export function applyBody(body: UpdateBody, ctx: ApplyContext): void {
 			return;
 		case "dialog_hidden_from_ai":
 			putHiddenFromAi(w, body.chatId, body.hidden);
+			return;
+		case "dialog_inbox_level":
+			putInboxLevel(w, body.chatId, body.level);
 			return;
 		case "pinned_dialogs":
 			for (const chatId of body.chatIds) ensureDialog(w, chatId);

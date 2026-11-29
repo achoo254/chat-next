@@ -382,6 +382,15 @@ export const MIGRATIONS: readonly Migration[] = [
 			"ALTER TABLE messages ADD COLUMN poll TEXT",
 		],
 	},
+	{
+		version: 20,
+		statements: [
+			// How much the chat needs an answer (Dialog.inbox_level): none, now, later or info.
+			"ALTER TABLE dialogs ADD COLUMN inbox_level TEXT NOT NULL DEFAULT 'none'",
+			// Dialogs already stored lack it: the next start takes a fresh snapshot.
+			"DELETE FROM sync_state",
+		],
+	},
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.reduce((max, migration) => Math.max(max, migration.version), 0);

@@ -16,6 +16,7 @@ import {
 	GetDialogsResponseSchema,
 	GetNotificationSettingsResponseSchema,
 	GetPeerDialogsResponseSchema,
+	InboxLevel,
 	NotificationSettingsSchema,
 	NotificationSound,
 	SetDialogUnreadMarkResponseSchema,
@@ -134,6 +135,8 @@ interface UserRecord {
 	readonly unreadMarks: Set<number>;
 	/** Chats the user hid from their AI tools. */
 	readonly hiddenFromAi: Set<number>;
+	/** Dialog.inbox_level of each levelled chat. */
+	readonly inboxLevels: Map<number, InboxLevel>;
 	notify: WireNotificationSettings;
 	advisor: WireAdvisorProfile;
 }
@@ -254,6 +257,7 @@ export class FakeServer {
 			pins: [],
 			unreadMarks: new Set(),
 			hiddenFromAi: new Set(),
+			inboxLevels: new Map(),
 			notify: defaultNotify(),
 			advisor: create(AdvisorProfileSchema, { lookId: "owl", tone: AdvisorTone.SHORT }),
 		});
@@ -524,6 +528,7 @@ export class FakeServer {
 			pinnedMessageSeq: pinned[pinned.length - 1]?.message.seq ?? 0n,
 			unreadMark: this.user(viewer).unreadMarks.has(chatId),
 			hiddenFromAi: this.user(viewer).hiddenFromAi.has(chatId),
+			inboxLevel: this.user(viewer).inboxLevels.get(chatId) ?? InboxLevel.UNSPECIFIED,
 			// The newest message, hidden ones too (the server's last_message_at).
 			sortDate: [...chat.messages.values()].reduce((newest, r) => (r.message.date > newest ? r.message.date : newest), 0n),
 		});
@@ -964,6 +969,14 @@ export class FakeServer {
 		if (hidden) user.hiddenFromAi.add(chatId);
 		else user.hiddenFromAi.delete(chatId);
 		this.pushUser(userId, { case: "dialogHiddenFromAi", value: { chatId: big(chatId), hidden } }, chatId);
+	}
+
+	/** The user's machine levelled a chat, or the user read or answered it (UNSPECIFIED). */
+	setInboxLevel(userId: number, chatId: number, level: InboxLevel): void {
+		const user = this.user(userId);
+		if (level === InboxLevel.UNSPECIFIED) user.inboxLevels.delete(chatId);
+		else user.inboxLevels.set(chatId, level);
+		this.pushUser(userId, { case: "dialogInboxLevel", value: { chatId: big(chatId), level } }, chatId);
 	}
 
 	/** The user's pinned chats changed on another session. */

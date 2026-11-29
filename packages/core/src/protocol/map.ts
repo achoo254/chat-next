@@ -13,6 +13,7 @@ import type {
 import {
 	ChatType as WireChatType,
 	HistoryVisibility,
+	InboxLevel as WireInboxLevel,
 	MemberRole as WireRole,
 	NotificationSound as WireSound,
 	SyncMode as WireSyncMode,
@@ -52,6 +53,7 @@ import { toBase64 } from "../media/codec.ts";
 import type {
 	AdvisorProfile,
 	AdvisorTone,
+	InboxLevel,
 	Chat,
 	ChatDifference,
 	ChatSyncState,
@@ -351,7 +353,19 @@ export function toDialog(dialog: WireDialog): Dialog {
 		unreadMark: dialog.unreadMark,
 		sortDate: id(dialog.sortDate),
 		hiddenFromAi: dialog.hiddenFromAi,
+		inboxLevel: toInboxLevel(dialog.inboxLevel),
 	};
+}
+
+const INBOX_LEVELS: Readonly<Partial<Record<WireInboxLevel, InboxLevel>>> = {
+	[WireInboxLevel.NOW]: "now",
+	[WireInboxLevel.LATER]: "later",
+	[WireInboxLevel.INFO]: "info",
+};
+
+/** A level this client does not know reads as not levelled. */
+export function toInboxLevel(level: WireInboxLevel): InboxLevel {
+	return INBOX_LEVELS[level] ?? "none";
 }
 
 const SOUNDS: Record<number, NotificationSound> = {
@@ -406,6 +420,7 @@ export function toAdvisorProfile(profile: WireAdvisorProfile): AdvisorProfile {
 		tone: ADVISOR_TONES[profile.tone] ?? "short",
 		autoSession: profile.autoSession,
 		keyRemovedAt: Number(profile.keyRemovedAt),
+		inboxTriage: profile.inboxTriage,
 	};
 }
 
@@ -671,6 +686,8 @@ function toBody(update: WireUpdate): UpdateBody {
 			return { kind: "dialog_mute", chatId: id(kind.value.chatId), muteUntil: id(kind.value.muteUntil) };
 		case "dialogHiddenFromAi":
 			return { kind: "dialog_hidden_from_ai", chatId: id(kind.value.chatId), hidden: kind.value.hidden };
+		case "dialogInboxLevel":
+			return { kind: "dialog_inbox_level", chatId: id(kind.value.chatId), level: toInboxLevel(kind.value.level) };
 		case "pinnedDialogs":
 			return { kind: "pinned_dialogs", chatIds: kind.value.chatIds.map(id) };
 		case "chatDeleted":

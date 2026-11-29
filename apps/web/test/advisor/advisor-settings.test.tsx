@@ -58,7 +58,7 @@ beforeEach(async () => {
 	known = true;
 	setKeys = [];
 	removed = 0;
-	profile = { name: "", lookId: "owl", tone: "short", autoSession: false, keyRemovedAt: 0 };
+	profile = { name: "", lookId: "owl", tone: "short", autoSession: false, keyRemovedAt: 0, inboxTriage: false };
 	profileLoaded = true;
 	machineAuto = false;
 	setAutos = [];
@@ -137,6 +137,14 @@ describe("Settings › Cố vấn", () => {
 		await userEvent.click(screen.getByRole("switch", { name: t.settings.show }));
 		expect(advisorStore.snapshot().hidden).toBe(true);
 		expect(save).toHaveBeenCalledTimes(3);
+	});
+
+	it("turns the AI inbox on with the account's profile, off by default", async () => {
+		const save = open();
+		const toggle = screen.getByRole("switch", { name: t.settings.inboxTriage });
+		expect(toggle.getAttribute("aria-checked")).toBe("false");
+		await userEvent.click(toggle);
+		expect(save).toHaveBeenLastCalledWith({ inboxTriage: true });
 	});
 
 	it("saves the account's automatic Advisor switch, not a per-session one", async () => {

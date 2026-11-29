@@ -10,6 +10,7 @@ import type {
 	Dialog,
 	Message,
 	NotificationSettings,
+	InboxLevel,
 	Poll,
 	ReactionCount,
 	ReplyKeyboard,
@@ -254,6 +255,11 @@ export function putHiddenFromAi(w: WriteBatch, chatId: number, hidden: boolean):
 	w.emit(EventKeys.dialogs, EventKeys.dialog(chatId));
 }
 
+export function putInboxLevel(w: WriteBatch, chatId: number, level: InboxLevel): void {
+	w.add("UPDATE dialogs SET inbox_level = ? WHERE chat_id = ?", [level, chatId]);
+	w.emit(EventKeys.dialogs, EventKeys.dialog(chatId));
+}
+
 /** Makes `chatIds` (top first) the pinned dialogs, unpinning every other. */
 export function putPinnedOrder(w: WriteBatch, chatIds: readonly number[]): void {
 	if (chatIds.length === 0) {
@@ -290,9 +296,9 @@ export function ensureDialog(w: WriteBatch, chatId: number): void {
 export function putDialog(w: WriteBatch, dialog: Dialog, topDate: number, selfId: number): void {
 	w.add(
 		`INSERT INTO dialogs (chat_id, top_seq, top_date, mute_until, pin_rank, unread_mark, pinned_message_count,
-			pinned_message_seq, hidden_from_ai) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+			pinned_message_seq, hidden_from_ai, inbox_level) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
 		ON CONFLICT (chat_id) DO UPDATE SET top_seq = excluded.top_seq, top_date = excluded.top_date,
-			mute_until = excluded.mute_until, hidden_from_ai = excluded.hidden_from_ai,
+			mute_until = excluded.mute_until, hidden_from_ai = excluded.hidden_from_ai, inbox_level = excluded.inbox_level,
 			pin_rank = CASE WHEN ?5 = 0 THEN 0 WHEN dialogs.pin_rank > 0 THEN dialogs.pin_rank ELSE 1 END,
 			unread_mark = excluded.unread_mark, pinned_message_count = excluded.pinned_message_count,
 			pinned_message_seq = excluded.pinned_message_seq`,
@@ -306,6 +312,7 @@ export function putDialog(w: WriteBatch, dialog: Dialog, topDate: number, selfId
 			dialog.pinnedMessageCount,
 			dialog.pinnedMessageSeq,
 			flag(dialog.hiddenFromAi),
+			dialog.inboxLevel,
 		],
 	);
 	putReadState(w, dialog, selfId);

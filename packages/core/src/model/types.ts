@@ -146,7 +146,16 @@ export interface Dialog {
 	readonly sortDate: number;
 	/** The user hid the chat from their AI tools: the MCP endpoint neither lists, reads nor posts in it. */
 	readonly hiddenFromAi: boolean;
+	/**
+	 * How much the chat needs an answer, as the user's machine had Jev level
+	 * its newest messages ("Xếp hộp thư bằng AI"); "none" when not levelled,
+	 * and again once the user read the chat to its newest message or wrote in it.
+	 */
+	readonly inboxLevel: InboxLevel;
 }
+
+/** Dialog.inboxLevel: needs an answer now, can wait, only a notice, or not levelled. */
+export type InboxLevel = "none" | "now" | "later" | "info";
 
 /** Dialog.muteUntil of a chat muted until unmuted. */
 export const MUTE_FOREVER = 2147483647;
@@ -225,10 +234,12 @@ export interface AdvisorProfile {
 	 * removed from every machine and never handed on. Only moves forward.
 	 */
 	readonly keyRemovedAt: number;
+	/** "Xếp hộp thư bằng AI": one machine of the user levels the user's Telegram and Zalo chats with Jev. Off by default. */
+	readonly inboxTriage: boolean;
 }
 
 /** The profile of a user who never changed it (the server's defaults). */
-export const DEFAULT_ADVISOR_PROFILE: AdvisorProfile = { name: "", lookId: "owl", tone: "short", autoSession: false, keyRemovedAt: 0 };
+export const DEFAULT_ADVISOR_PROFILE: AdvisorProfile = { name: "", lookId: "owl", tone: "short", autoSession: false, keyRemovedAt: 0, inboxTriage: false };
 
 export type EntityType =
 	| "bold"
@@ -529,6 +540,8 @@ export type UpdateBody =
 	| { readonly kind: "dialog_mute"; readonly chatId: number; readonly muteUntil: number }
 	/** The user hid a chat from their AI tools or showed it again. */
 	| { readonly kind: "dialog_hidden_from_ai"; readonly chatId: number; readonly hidden: boolean }
+	/** The level of a chat in the user's inbox changed (the machine levelled it, or the user read or answered it). */
+	| { readonly kind: "dialog_inbox_level"; readonly chatId: number; readonly level: InboxLevel }
 	/** The user's pinned chats, top first, after a change. */
 	| { readonly kind: "pinned_dialogs"; readonly chatIds: readonly number[] }
 	/**

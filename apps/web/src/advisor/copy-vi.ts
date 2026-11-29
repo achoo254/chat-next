@@ -113,6 +113,9 @@ export const viAdvisor = {
 		show: "Hiện mascot trên thiết bị này",
 		auto: "Tự theo dõi mọi phiên",
 		autoHint: "AI tự hỏi Cố vấn khi phân vân và cuối mỗi lượt, ở mọi phiên trên mọi máy của bạn.",
+		inboxTriage: "Xếp hộp thư bằng AI",
+		inboxTriageHint:
+			"Một máy tunelo có khoá TypeSafe đọc vài tin mới nhất của chat Telegram và Zalo (đã che bí mật, tên người thay bằng vai) rồi nhờ Jev xếp vào Cần trả lời. Chat ẩn với AI hoặc đã tắt thông báo không bao giờ được gửi.",
 		autoNotApplied: (names: string) => `Chưa áp dụng được trên: ${names} (máy đang tắt, đã tắt MCP của tunelo hoặc cần cập nhật tunelo).`,
 		saveFailed: "Không lưu được. Thử lại sau.",
 	},

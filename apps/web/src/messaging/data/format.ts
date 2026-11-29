@@ -1,15 +1,23 @@
 // Pure presentation helpers: chat kinds, names, avatar tones, times and
 // one-line previews. No React, so they are unit-tested directly.
-import { toBase64, type Chat, type DialogView, type Message, type MessageAction, type User } from "@achoo254/chat-core";
+import { toBase64, type Chat, type DialogView, type InboxLevel, type Message, type MessageAction, type User } from "@achoo254/chat-core";
 import type { MessagingCopy } from "../copy/vi.ts";
 import type { Tone } from "./pending-backend.ts";
 
 export type ChatKind = "private" | "bot" | "group" | "forum" | "channel";
-/** Built-in folders (R1): client-side filters over the chat kind, and "unread" over the read state. */
-export type Folder = "all" | "private" | "group" | "bot" | "unread";
+/**
+ * Built-in folders (R1): client-side filters over the chat kind, "unread" over the read state,
+ * and "reply" ("Cần trả lời") over the level the user's machine gave the chat (Dialog.inboxLevel).
+ */
+export type Folder = "all" | "private" | "group" | "bot" | "unread" | "reply";
 
-/** In rail order; Ctrl/⌘+1…5 picks them by position. */
-export const FOLDERS: readonly Folder[] = ["all", "private", "group", "bot", "unread"];
+/** In rail order; Ctrl/⌘+1…6 picks them by position. */
+export const FOLDERS: readonly Folder[] = ["all", "private", "group", "bot", "unread", "reply"];
+
+/** A chat waits for an answer (now or later) in "Cần trả lời". */
+export function waitsForAnswer(inbox: InboxLevel): boolean {
+	return inbox === "now" || inbox === "later";
+}
 
 /** The name of an app a chat is synced with (Chat Bridge), as shown on a row and as a folder. */
 const APP_NAMES: Readonly<Record<string, string>> = { telegram: "Telegram", zalo: "Zalo" };
@@ -49,13 +57,18 @@ export function chatKind(chat: Chat | null, peer: User | null, forum: boolean): 
 	}
 }
 
-/** Whether a chat of `kind` belongs in `folder`. Channels show under "all" and, when unread, "unread". */
-export function inFolder(kind: ChatKind, folder: Folder, unread: boolean): boolean {
+/**
+ * Whether a chat of `kind` belongs in `folder`. Channels show under "all" and, when unread, "unread";
+ * any chat its level `inbox` says waits for an answer shows under "reply".
+ */
+export function inFolder(kind: ChatKind, folder: Folder, unread: boolean, inbox: InboxLevel = "none"): boolean {
 	switch (folder) {
 		case "all":
 			return true;
 		case "unread":
 			return unread;
+		case "reply":
+			return waitsForAnswer(inbox);
 		case "private":
 			return kind === "private";
 		case "group":

@@ -13,6 +13,7 @@ import {
 	type ChatTyping,
 	type ConnectionState,
 	type DialogView,
+	type InboxLevel,
 	type FailureKind,
 	type HistoryRequest,
 	type MediaLimits,
@@ -72,6 +73,11 @@ export interface ListEntry {
 	readonly pinned: boolean;
 	/** The app the chat is synced with, whatever the direction (Chat Bridge); "" for other chats. */
 	readonly app: string;
+	/**
+	 * How much the chat needs an answer (Dialog.inboxLevel), while something in it is unread: reading it
+	 * here drops the label at once, before the server's update comes.
+	 */
+	readonly inbox: InboxLevel;
 }
 
 export interface UnreadTotals {
@@ -224,7 +230,7 @@ export class ChatStore {
 	private order: readonly number[] = [];
 	private entries: readonly ListEntry[] = [];
 	private readonly entryById = new Map<number, ListEntry>();
-	private folderUnread: Readonly<Record<Folder, number>> = { all: 0, private: 0, group: 0, bot: 0, unread: 0 };
+	private folderUnread: Readonly<Record<Folder, number>> = { all: 0, private: 0, group: 0, bot: 0, unread: 0, reply: 0 };
 	private appUnread: ReadonlyMap<string, number> = withKnownApps(new Map());
 	private settings: NotificationSettings = DEFAULT_NOTIFICATION_SETTINGS;
 	private totals: UnreadTotals = { messages: 0, chats: 0 };
@@ -630,7 +636,8 @@ export class ChatStore {
 			profile.lookId === a.lookId &&
 			profile.tone === a.tone &&
 			profile.autoSession === a.autoSession &&
-			profile.keyRemovedAt === a.keyRemovedAt
+			profile.keyRemovedAt === a.keyRemovedAt &&
+			profile.inboxTriage === a.inboxTriage
 		)
 			return;
 		this.advisor = profile;
@@ -642,7 +649,7 @@ export class ChatStore {
 		const now = Math.floor(Date.now() / 1000);
 		let nextMuteEnd = 0;
 		const entries: ListEntry[] = [];
-		const counts: Record<Folder, number> = { all: 0, private: 0, group: 0, bot: 0, unread: 0 };
+		const counts: Record<Folder, number> = { all: 0, private: 0, group: 0, bot: 0, unread: 0, reply: 0 };
 		const appCounts = new Map<string, number>();
 		const changed: number[] = [];
 		const seen = new Set<number>();
@@ -653,15 +660,17 @@ export class ChatStore {
 			const muted = isMuted(dialog, now);
 			if (muted && dialog.muteUntil !== MUTE_FOREVER && (nextMuteEnd === 0 || dialog.muteUntil < nextMuteEnd)) nextMuteEnd = dialog.muteUntil;
 			const forum = view.chat?.forum === true;
+			const unread = dialog.unreadCount > 0 || dialog.unreadMentionsCount > 0 || dialog.unreadMark;
 			const fresh: ListEntry = {
 				chatId,
 				kind: chatKind(view.chat, view.peer, forum),
 				saved: isSavedChat(view.chat, view.peer),
 				forum,
-				unread: dialog.unreadCount > 0 || dialog.unreadMentionsCount > 0 || dialog.unreadMark,
+				unread,
 				muted,
 				pinned: dialog.pinned,
 				app: view.chat?.externalApp ?? "",
+				inbox: unread ? dialog.inboxLevel : "none",
 			};
 			const previous = this.entryById.get(chatId);
 			const same =
@@ -672,7 +681,8 @@ export class ChatStore {
 				previous.unread === fresh.unread &&
 				previous.muted === fresh.muted &&
 				previous.pinned === fresh.pinned &&
-				previous.app === fresh.app;
+				previous.app === fresh.app &&
+				previous.inbox === fresh.inbox;
 			const entry = same ? previous : fresh;
 			if (!same) {
 				this.entryById.set(chatId, entry);
@@ -682,7 +692,8 @@ export class ChatStore {
 			entries.push(entry);
 			if (entry.app !== "" && !appCounts.has(entry.app)) appCounts.set(entry.app, 0);
 			if (!entry.unread || (muted && !this.settings.badgeMuted)) continue;
-			for (const folder of FOLDERS) if (inFolder(entry.kind, folder, true)) counts[folder]++;
+			// "Cần trả lời" counts the chats that need an answer now; "later" ones are listed, not counted.
+			for (const folder of FOLDERS) if (folder === "reply" ? entry.inbox === "now" : inFolder(entry.kind, folder, true)) counts[folder]++;
 			if (entry.app !== "") appCounts.set(entry.app, (appCounts.get(entry.app) ?? 0) + 1);
 		}
 		for (const chatId of [...this.entryById.keys()]) {

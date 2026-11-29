@@ -114,6 +114,9 @@ export const enAdvisor: AdvisorCopy = {
 		show: "Show the mascot on this device",
 		auto: "Watch every session",
 		autoHint: "The AI asks Advisor when unsure and at the end of each turn, in every session on every machine of yours.",
+		inboxTriage: "Sort the inbox with AI",
+		inboxTriageHint:
+			"One tunelo machine with a TypeSafe key reads the few newest messages of your Telegram and Zalo chats (secrets hidden, names replaced by roles) and has Jev sort them into Needs reply. Chats hidden from AI or muted are never sent.",
 		autoNotApplied: (names: string) => `Not applied yet on: ${names} (the machine is off, has tunelo's MCP turned off or needs a tunelo update).`,
 		saveFailed: "Could not save. Try again later.",
 	},

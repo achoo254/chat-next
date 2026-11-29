@@ -264,6 +264,11 @@ export const ChatRow = memo(function ChatRow({ chatId, current, style, position,
 									{appName(externalApp)}
 								</span>
 							))}
+						{entry !== undefined && entry.inbox !== "none" && (
+							<span className={`tag inbox-${entry.inbox}`} title={copy.list.inboxHint} data-id={`chat-row-inbox-${chatId}`}>
+								{copy.list.inbox[entry.inbox]}
+							</span>
+						)}
 						{muted && <LabelledIcon name="bell-off" label={copy.list.muted} />}
 					</span>
 					<Preview view={view} kind={kind} saved={saved} draft={draft} topics={topics} />

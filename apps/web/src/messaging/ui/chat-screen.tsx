@@ -3,7 +3,7 @@
 // width handle, conversation and the info column. On narrow screens one
 // column shows at a time (#narrow); the info column handles its overlay and
 // narrow behaviour itself (info-panel.tsx). Screen-wide shortcuts
-// (settings.html#shortcuts): ⌘/Ctrl+K or F search, ⌘/Ctrl+1…5 pick a folder,
+// (settings.html#shortcuts): ⌘/Ctrl+K or F search, ⌘/Ctrl+1…6 pick a folder,
 // ⌘/Ctrl+/ opens the shortcut list, ⌥/Alt+P opens or closes the compact window.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SelfUser } from "../../api/adapters.ts";

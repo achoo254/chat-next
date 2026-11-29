@@ -117,6 +117,7 @@ export class DirectActions {
 			...(change.lookId === undefined ? {} : { lookId: change.lookId }),
 			...(change.tone === undefined ? {} : { tone: toWireAdvisorTone(change.tone) }),
 			...(change.autoSession === undefined ? {} : { autoSession: change.autoSession }),
+			...(change.inboxTriage === undefined ? {} : { inboxTriage: change.inboxTriage }),
 			...(change.keyRemovedAt === undefined ? {} : { keyRemovedAt: BigInt(change.keyRemovedAt) }),
 		});
 		if (response.profile === undefined) throw new Error("SetAdvisorProfile returned no profile");

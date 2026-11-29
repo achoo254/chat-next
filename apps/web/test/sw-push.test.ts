@@ -124,6 +124,12 @@ describe("push", () => {
 		expect(parsePayload({ ...payload, title: 1 })).toBeNull();
 		expect(parsePayload(null)).toBeNull();
 	});
+
+	it("shows a chat's 'needs an answer' push as that chat's notification, which opens the chat", () => {
+		const inbox = { kind: "inbox", chat_id: 12, title: "Chat", body: "Cần trả lời: Nhóm thử", tag: "chat:12", url: "/c/12", silent: false, ts: 1000 };
+		expect(parsePayload(inbox)).toEqual({ chatId: 12, title: "Chat", body: "Cần trả lời: Nhóm thử", tag: "chat:12", silent: false, timestamp: 1000 });
+		expect(parseMachinePayload(inbox)).toBeNull();
+	});
 });
 
 describe("notificationclick", () => {

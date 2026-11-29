@@ -748,7 +748,7 @@ describe("appearance and shortcuts", () => {
 		const search = screen.getByText("Tìm kiếm", { selector: "dt" }).closest(".key-row");
 		expect(search?.textContent).toContain("CtrlK");
 		expect(search?.textContent).toContain("CtrlF");
-		expect(screen.getByText("Bộ lọc Tất cả, Cá nhân, Nhóm, Bot, Chưa đọc")).toBeTruthy();
+		expect(screen.getByText("Bộ lọc Tất cả, Cá nhân, Nhóm, Bot, Chưa đọc, Cần trả lời")).toBeTruthy();
 	});
 });
 

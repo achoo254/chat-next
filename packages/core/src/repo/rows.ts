@@ -17,6 +17,7 @@ import type {
 	HookStopReason,
 	MessageAction,
 	MessageButton,
+	InboxLevel,
 	MessageEntity,
 	NotificationSettings,
 	Poll,
@@ -369,7 +370,13 @@ export function rowToDialog(row: SqlRow): Dialog {
 		unreadMark: bool(row, "unread_mark"),
 		sortDate: num(row, "top_date"),
 		hiddenFromAi: bool(row, "hidden_from_ai"),
+		inboxLevel: inboxLevelOf(str(row, "inbox_level")),
 	};
+}
+
+/** A stored inbox level; anything else reads as not levelled. */
+function inboxLevelOf(value: string): InboxLevel {
+	return value === "now" || value === "later" || value === "info" ? value : "none";
 }
 
 /** Decodes stored notification settings; missing or corrupt fields take the defaults. */
@@ -407,6 +414,7 @@ export function parseAdvisorProfile(json: string | null): AdvisorProfile {
 		autoSession: typeof value.autoSession === "boolean" ? value.autoSession : d.autoSession,
 		keyRemovedAt:
 			typeof value.keyRemovedAt === "number" && Number.isSafeInteger(value.keyRemovedAt) && value.keyRemovedAt >= 0 ? value.keyRemovedAt : d.keyRemovedAt,
+		inboxTriage: typeof value.inboxTriage === "boolean" ? value.inboxTriage : d.inboxTriage,
 	};
 }
 

@@ -15,6 +15,7 @@ import {
 	ChatType,
 	HistoryVisibility,
 	MemberRole,
+	type InboxLevel,
 	type Chat as WireChat,
 	type Dialog as WireDialog,
 } from "@achoo254/chat-proto/chats";
@@ -532,6 +533,11 @@ export class ChatFixture {
 	/** Mutes a chat for the signed-in user until `until` (0 unmutes), as another session would. */
 	mute(chatId: number, until: number): void {
 		this.server.muteDialog(this.selfId, chatId, until);
+	}
+
+	/** The signed-in user's machine levels a chat (Dialog.inbox_level), or the level goes away (UNSPECIFIED). */
+	setInboxLevel(chatId: number, level: InboxLevel): void {
+		this.server.setInboxLevel(this.selfId, chatId, level);
 	}
 
 	/** Pins chats for the signed-in user, top first, as another session would. */

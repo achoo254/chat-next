@@ -430,7 +430,7 @@ export const viScreens = {
 		search: "Tìm kiếm",
 		or: "hoặc",
 		upDown: "Chat phía trên / phía dưới trong danh sách",
-		folders: "Bộ lọc Tất cả, Cá nhân, Nhóm, Bot, Chưa đọc",
+		folders: "Bộ lọc Tất cả, Cá nhân, Nhóm, Bot, Chưa đọc, Cần trả lời",
 		list: "Danh sách phím tắt",
 		compactWindow: "Mở hoặc đóng cửa sổ nhỏ luôn nổi",
 		screenshot: "Chụp màn hình vào khay gửi",

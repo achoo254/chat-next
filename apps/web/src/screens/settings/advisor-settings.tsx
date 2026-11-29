@@ -1,6 +1,8 @@
 // Settings › Cố vấn: the Advisor profile kept with the account (name, look,
-// tone: every device follows it), whether the mascot shows on
-// this device, and the TypeSafe key (advisor-key-section.tsx).
+// tone: every device follows it), "Xếp hộp thư bằng AI" (one machine with
+// the key has Jev sort the Telegram and Zalo chats into "Cần trả lời"),
+// whether the mascot shows on this device, and the TypeSafe key
+// (advisor-key-section.tsx).
 import { useRef, useState, type FormEvent } from "react";
 import type { AdvisorTone } from "@achoo254/chat-core";
 import { Icon } from "../../components/screen-icons.tsx";
@@ -92,6 +94,13 @@ export default function AdvisorSettings() {
 					<Choice<AdvisorTone> label={t.settings.tone} value={profile.tone} options={tones} onChange={(tone) => save({ tone })} />
 				</div>
 				<AutoRow value={profile.autoSession} save={(on) => save({ autoSession: on })} />
+				<div className="row pad-x" data-id="advisor-inbox-triage">
+					<span className="grow">
+						<span>{t.settings.inboxTriage}</span>
+						<small className="muted">{t.settings.inboxTriageHint}</small>
+					</span>
+					<Switch checked={profile.inboxTriage} label={t.settings.inboxTriage} onChange={(on) => save({ inboxTriage: on })} />
+				</div>
 				<div className="row pad-x">
 					<span className="grow">{t.settings.show}</span>
 					<Switch checked={!hidden} label={t.settings.show} onChange={(on) => advisorStore.setHidden(!on)} />

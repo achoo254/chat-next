@@ -46,16 +46,18 @@ describe("chat list", () => {
 		await waitFor(() => expect(within(rail).getByRole("button", { name: /^Nhóm/ }).querySelector(".badge")?.getAttribute("aria-label")).toBe("2 chat chưa đọc"), LONG);
 	});
 
-	it("picks folders with Ctrl+1…5 and resizes the list with the arrow keys", async () => {
+	it("picks folders with Ctrl+1…6 and resizes the list with the arrow keys", async () => {
 		const demo = seedDemo();
 		renderMessaging(demo.fixture);
 		await screen.findByRole("list", { name: "Danh sách chat" }, LONG);
 		const tabs = screen.getByRole("tablist", { name: "Lọc chat" });
 		// The folders, Telegram and Zalo (always listed), then AI Agent, which opens its own screen.
-		expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Tất cả", "Cá nhân", "Nhóm", "Bot", "Chưa đọc", "Telegram", "Zalo", "AI Agent"]);
+		expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Tất cả", "Cá nhân", "Nhóm", "Bot", "Chưa đọc", "Cần trả lời", "Telegram", "Zalo", "AI Agent"]);
 		expect(within(tabs).getByRole("tab", { name: "AI Agent" }).getAttribute("href")).toBe("/ai");
 		fireEvent.keyDown(document, { key: "5", ctrlKey: true });
 		await waitFor(() => expect(within(tabs).getByRole("tab", { name: "Chưa đọc" }).getAttribute("aria-selected")).toBe("true"));
+		fireEvent.keyDown(document, { key: "6", ctrlKey: true });
+		await waitFor(() => expect(within(tabs).getByRole("tab", { name: "Cần trả lời" }).getAttribute("aria-selected")).toBe("true"));
 		fireEvent.keyDown(document, { key: "4", metaKey: true });
 		await waitFor(() => expect(within(tabs).getByRole("tab", { name: "Bot" }).getAttribute("aria-selected")).toBe("true"));
 

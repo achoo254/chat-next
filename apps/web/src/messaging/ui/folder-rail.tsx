@@ -6,7 +6,7 @@
 // the admin pages so the frame does not change under the user; narrow screens
 // the tab row inside the list (mockups/chat.html#app, #contacts, #narrow) and
 // the compact top bar elsewhere (screens/shell.tsx). Badges count
-// chats with unread messages, muted chats left out. ⌘/Ctrl+1…5 pick a folder.
+// chats with unread messages, muted chats left out (Cần trả lời counts the chats that need an answer now). ⌘/Ctrl+1…6 pick a folder.
 // Each app chats are synced with (Chat Bridge) has a folder after Chưa đọc, with its
 // logo, holding that app's chats; Telegram and Zalo are always there, empty or not,
 // and the shortcuts keep their positions.
@@ -23,7 +23,7 @@ import { AccountMenuSlot } from "./account-menu-slot.tsx";
 import { AgentIcon } from "../../machines/cpu-icon.tsx";
 import { useAgentNeeds } from "../../machines/agent-needs.ts";
 
-const FOLDER_ICONS: Record<Folder, IconName> = { all: "message", private: "user", group: "users", bot: "robot", unread: "message-dot" };
+const FOLDER_ICONS: Record<Folder, IconName> = { all: "message", private: "user", group: "users", bot: "robot", unread: "message-dot", reply: "reply" };
 
 interface FolderProps {
 	folder: Folder;
@@ -65,7 +65,7 @@ export function FolderRail({ self, folder, settings = false, machines = false, a
 					<Icon name={FOLDER_ICONS[item]} />
 					{copy.folders[item]}
 					{item !== "unread" && counts[item] > 0 && (
-						<span className="badge" aria-label={copy.folders.unreadChats(counts[item])}>
+						<span className="badge" aria-label={item === "reply" ? copy.folders.replyNow(counts[item]) : copy.folders.unreadChats(counts[item])}>
 							{countLabel(counts[item])}
 						</span>
 					)}

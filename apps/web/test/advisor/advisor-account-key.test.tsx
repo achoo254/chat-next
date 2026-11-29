@@ -50,7 +50,7 @@ beforeEach(async () => {
 	window.localStorage.clear();
 	window.sessionStorage.clear();
 	device = await generateKeyPair();
-	profile = { name: "", lookId: "owl", tone: "short", autoSession: false, keyRemovedAt: 0 };
+	profile = { name: "", lookId: "owl", tone: "short", autoSession: false, keyRemovedAt: 0, inboxTriage: false };
 	toasts = [];
 	machines = [];
 	window.WebSocket = function (url: string) {

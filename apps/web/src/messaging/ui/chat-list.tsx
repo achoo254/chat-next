@@ -27,7 +27,10 @@ const OVERSCAN_PX = 320;
 
 const SearchResults = lazy(() => import("./search-results.tsx"));
 
-/** Chats kept in the "Chưa đọc" filter after they were read, until the filter changes. */
+/** The folders that keep a chat read (or answered) there until the folder changes. */
+const KEEPING: ReadonlySet<Folder> = new Set<Folder>(["unread", "reply"]);
+
+/** Chats kept in the "Chưa đọc" or "Cần trả lời" filter after they were read, until the filter changes. */
 interface Kept {
 	readonly folder: Folder;
 	readonly ids: ReadonlySet<number>;
@@ -193,8 +196,10 @@ function Dialogs({ folder, app, onFolder, currentChatId, onVisibleChats }: Dialo
 		const offsets: number[] = [];
 		let total = 0;
 		for (const entry of entries) {
-			const unread = entry.unread || (kept.folder === folder && kept.ids.has(entry.chatId)) || (folder === "unread" && entry.chatId === currentChatId);
-			if (!inFolder(entry.kind, folder, unread) || (app !== null && entry.app !== app)) continue;
+			// A chat read (or answered) here stays in "Chưa đọc" or "Cần trả lời" until the folder changes.
+			const keep = (kept.folder === folder && kept.ids.has(entry.chatId)) || (KEEPING.has(folder) && entry.chatId === currentChatId);
+			const unread = entry.unread || keep;
+			if (!(inFolder(entry.kind, folder, unread, entry.inbox) || (folder === "reply" && keep)) || (app !== null && entry.app !== app)) continue;
 			ids.push(entry.chatId);
 			offsets.push(total);
 			total += tall.has(entry.chatId) ? TWO_LINE_ROW_HEIGHT : ROW_HEIGHT;
@@ -203,7 +208,7 @@ function Dialogs({ folder, app, onFolder, currentChatId, onVisibleChats }: Dialo
 	}, [entries, folder, app, kept, currentChatId, twoLine]);
 
 	// Remember what the "Chưa đọc" filter showed, so reading a chat does not drop it.
-	if (folder === "unread" && kept.folder === folder && rows.ids.some((id) => !kept.ids.has(id))) {
+	if (KEEPING.has(folder) && kept.folder === folder && rows.ids.some((id) => !kept.ids.has(id))) {
 		setKept({ folder, ids: new Set([...kept.ids, ...rows.ids]) });
 	}
 
@@ -251,7 +256,7 @@ function Dialogs({ folder, app, onFolder, currentChatId, onVisibleChats }: Dialo
 		return (
 			<div className="empty">
 				<Icon name="checks" />
-				<strong>{folder === "unread" ? copy.folders.emptyTitleUnread : copy.folders.emptyTitle}</strong>
+				<strong>{folder === "unread" ? copy.folders.emptyTitleUnread : folder === "reply" ? copy.folders.emptyTitleReply : copy.folders.emptyTitle}</strong>
 				<span>{copy.folders.emptyBody[folder]}</span>
 				{(folder !== "all" || app !== null) && (
 					<button type="button" className="btn btn-sm" onClick={() => onFolder("all")}>

@@ -600,7 +600,7 @@ function ShortcutSettings() {
 					{rows([
 						{ label: t.search, keys: [["mod", "K"], ["mod", "F"]] },
 						{ label: t.upDown, keys: [["alt", "↑"], ["alt", "↓"]], joiner: "/" },
-						{ label: t.folders, keys: [["mod", "1"], ["5"]], joiner: "…" },
+						{ label: t.folders, keys: [["mod", "1"], ["6"]], joiner: "…" },
 						{ label: t.list, keys: [["mod", "/"]] },
 						...(isPictureInPictureSupported() ? [{ label: t.compactWindow, keys: [["alt", "P"]] }] : []),
 					])}

@@ -114,6 +114,9 @@ export const zhCNAdvisor: AdvisorCopy = {
 		show: "在此设备上显示吉祥物",
 		auto: "自动关注所有会话",
 		autoHint: "AI 在拿不准时以及每轮结束前自动询问顾问，适用于你所有机器上的所有会话。",
+		inboxTriage: "用 AI 整理收件箱",
+		inboxTriageHint:
+			"一台有 TypeSafe 密钥的 tunelo 机器读取你 Telegram 和 Zalo 聊天中最新的几条消息（已隐藏机密，人名替换为角色），由 Jev 归入待回复。对 AI 隐藏或已静音的聊天永远不会发送。",
 		autoNotApplied: (names: string) => `尚未应用于：${names}（机器已关机、已关闭 tunelo 的 MCP，或需要更新 tunelo）。`,
 		saveFailed: "无法保存，请稍后再试。",
 	},

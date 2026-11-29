@@ -63,6 +63,10 @@
 .tag.grey { background: var(--c-bar-track); color: var(--c-text-muted); }
 .tag-logo { flex: none; display: inline-flex; align-items: center; }
 .tag.ok { background: color-mix(in srgb, var(--c-success) 14%, transparent); color: var(--c-success-text); }
+/* The level the user's machine gave a chat (Dialog.inboxLevel), on its row. */
+.tag.inbox-now { background: color-mix(in srgb, var(--c-error) 14%, transparent); color: var(--c-error-text); }
+.tag.inbox-later { background: color-mix(in srgb, var(--c-warning) 14%, transparent); color: var(--c-warning-text); }
+.tag.inbox-info { background: var(--c-bar-track); color: var(--c-text-muted); }
 .role { font-size: 0.75rem; color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
 /* Compact button for rows: smaller type and padding, still a 44px target. */
 .btn-compact { padding: 0 var(--space-3); font-size: 0.875rem; }
