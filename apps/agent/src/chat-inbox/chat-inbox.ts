@@ -80,13 +80,17 @@ export interface InboxSetInput {
 	perHourLimit: number;
 }
 
+/** The tools of Chat's MCP the inbox reads with: each must be one the chat group allows (mcp/groups.ts). */
+export const INBOX_CHAT_TOOLS = ["get_me", "list_chats", "get_messages", "get_forum_topics"] as const;
+export type InboxChatTool = (typeof INBOX_CHAT_TOOLS)[number];
+
 /** The sessions the turns go into: the core's own methods. */
 export type InboxThreads = Pick<AgentCore, "list" | "send" | "create" | "onStatus">;
 
 export interface ChatInboxOptions {
 	store: InboxStore;
 	/** Calls a tool of Chat's MCP with the machine's sign-in (never one an agent lists). */
-	callChat: (tool: "get_me" | "list_chats" | "get_messages" | "get_forum_topics", args: Record<string, unknown>) => Promise<CallToolResult>;
+	callChat: (tool: InboxChatTool, args: Record<string, unknown>) => Promise<CallToolResult>;
 	/** Who is signed in to Chat on the machine; "" for nobody. */
 	account: () => string;
 	threads: InboxThreads;

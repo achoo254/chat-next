@@ -166,6 +166,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"list_chats",
 			"get_chat",
 			"get_messages",
+			// Read-only: the chat inbox reads each forum topic's read position with it (chat-inbox/inbox-triage.ts).
+			"get_forum_topics",
 			"search_messages",
 			"search_users",
 			"resolve_username",

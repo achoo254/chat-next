@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { AppName } from "../../src/identity/session.ts";
 import { SessionExpiredError } from "../../src/identity/session.ts";
+import { INBOX_CHAT_TOOLS } from "../../src/chat-inbox/chat-inbox.ts";
 import { type ToolGroup, toolGroup } from "../../src/mcp/groups.ts";
 import { RemoteProxy, type RemoteAccess } from "../../src/mcp/remote-proxy.ts";
 import { type FakeMcpApp, startFakeMcpApp } from "../support/fake-mcp-app.ts";
@@ -100,6 +101,16 @@ describe("remote MCP proxy", () => {
     expect(text(result)).not.toMatch(JWT);
     expect(JSON.stringify(result)).not.toContain(tokens.chat);
     expect(apps.chat.calls).toEqual([{ name: "send_message", args: { chat_id: 7, text: "hi" } }]);
+    await p.close();
+  });
+
+  test("every tool the chat inbox reads with reaches Chat's server", async () => {
+    const p = proxy();
+    for (const tool of INBOX_CHAT_TOOLS) {
+      const asked = apps.chat.seen.length;
+      expect(textOf(await p.call(chat, tool, { chat_id: 7 }))).not.toMatch(/not a tool tunelo offers/);
+      expect(apps.chat.seen.length).toBeGreaterThan(asked);
+    }
     await p.close();
   });
 
