@@ -657,6 +657,11 @@ func (r *runner) importBatch(ctx context.Context, l *chatLink, batch []bridge.Me
 		senders[m.From.ID] = id
 		r.puppets[m.From.ID] = id
 	}
+	for _, m := range batch {
+		if err := r.ensureMentioned(ctx, m); err != nil {
+			return err
+		}
+	}
 	files, waitsAt, err := r.copyFiles(ctx, l, batch)
 	if err != nil {
 		if waitsAt > 0 {
@@ -811,6 +816,9 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 			if _, err := it.SetPoll(ctx, seqs[i], importedPoll(m.Poll.Results), false, false); err != nil {
 				return err
 			}
+			if err := keepPollRef(ctx, it.Tx(), it.ChatID(), seqs[i], m.Poll.Ref); err != nil {
+				return err
+			}
 		}
 	}
 	for i, m := range fresh {
@@ -886,6 +894,9 @@ func (r *runner) upsert(ctx context.Context, ev bridge.Event, m bridge.Message, 
 		return false, err
 	}
 	r.puppets[m.From.ID] = from
+	if err := r.ensureMentioned(ctx, m); err != nil {
+		return false, err
+	}
 	if m.Peer != nil {
 		// The owner's own message names the other side: a chat met nameless takes its name.
 		if _, err := r.e.db.ensurePuppet(ctx, r.account, *m.Peer); err != nil {
@@ -962,6 +973,9 @@ func (r *runner) applyEdit(ctx context.Context, it *chat.ImportTx, k messageKey,
 		return err
 	}
 	if m.Poll != nil {
+		if err := keepPollRef(ctx, it.Tx(), it.ChatID(), have.Seq, m.Poll.Ref); err != nil {
+			return err
+		}
 		if err := r.setPoll(ctx, it, have.Seq, m.Poll.Results, nil); err != nil {
 			return err
 		}

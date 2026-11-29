@@ -41,6 +41,8 @@ type zaloSim struct {
 	sendCmds    []command         // send commands, in order
 	groupInfos  []command         // group_info commands, in order
 	groups      map[string]string // name of each group Zalo knows, by group id
+	// pollCmd, when set, answers the poll commands (poll_read, poll_vote, poll_lock, poll_create).
+	pollCmd func(p *fakeProcess, c command)
 }
 
 // simKey is the conversation a command names: the person's id, or the group's conversation.
@@ -149,6 +151,13 @@ func (z *zaloSim) script(p *fakeProcess) {
 				p.emit(fmt.Sprintf(`{"ev":"send_error","id":%q,"code":%q}`, c.ID, fail))
 			} else {
 				p.emit(fmt.Sprintf(`{"ev":"undone","id":%q}`, c.ID))
+			}
+		case cmdPollRead, cmdPollVote, cmdPollLock, cmdPollCreate:
+			z.mu.Lock()
+			handle := z.pollCmd
+			z.mu.Unlock()
+			if handle != nil {
+				handle(p, c)
 			}
 		case cmdGroupInfo:
 			z.mu.Lock()

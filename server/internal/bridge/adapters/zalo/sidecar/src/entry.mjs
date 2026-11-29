@@ -26,6 +26,14 @@
 //                                            then the id of a group the account is in, not of a person
 //   {"cmd":"group_info","id":"<req id>","groups":["<group id digits>",..]}  (protocol 13) the name and photo
 //                                            of up to 50 groups (src/group-info.mjs); `group_info` or `group_info_error`
+//   (protocol 14) send takes "mentions":[{"uid":"<digits>","pos":<utf-16 index>,"len":<n>}] for a group
+//   {"cmd":"poll_read","id":"<req id>","polls":["<poll id>",..]}  up to 20 polls (src/poll.mjs);
+//                                            `poll_read` {"polls":{"<poll id>":<poll>}} or `poll_error`
+//   {"cmd":"poll_vote","id":"<req id>","poll":"<poll id>","options":[<index>,..]}  the owner's answers by index
+//                                            ([] takes the vote back); `poll_done` {"poll":<poll>} or `send_error`
+//   {"cmd":"poll_lock","id":"<req id>","poll":"<poll id>"}  close a poll the owner made; `poll_done` or `send_error`
+//   {"cmd":"poll_create","id":"<req id>","to":"<group id>","question":"..","options":[".."],"multiple":bool,
+//    "anonymous":bool}                      a poll in a group; `poll_done` or `send_error`
 //   {"cmd":"stop"}                           stop listening and exit
 // stdout : one JSON event per line, and nothing else (the library's own logging is off).
 //   {"ev":"ready","protocol":7}
@@ -40,6 +48,10 @@
 //                                     the phone number of their profile is not passed on (protocol 12)
 //    | for a group (protocol 13): "groupId","groupName","groupAvatar" (looked up, "" when unknown), and
 //     peerAvatar/peerSeen of the sender when the owner did not send it; dName is the sender's name
+//    | (protocol 14) a group message carries "mentions":[{uid,pos,len}] ("-1" is everyone), and a
+//     "group.poll" message "pollId" and "poll" (its detail, src/poll.mjs pollView; null when unread)
+//   {"ev":"poll","groupId":..,"pollId":..,"poll":<poll>}  (protocol 14) a poll of a group changed (the
+//                                     group's board said so); its detail read again
 //   {"ev":"event","name":"typing"|"reaction"|"undo"|"seen"|"delivered"|..,"payload":..}
 //   {"ev":"listener","state":"connected"|"disconnected"|"closed","code":..}
 //   {"ev":"sent","id":..,"msgId":"<digits>","ts":<ms>}    ts is this process's clock when Zalo answered
@@ -56,7 +68,8 @@
 //     network_error, bad_session, login_failed; message is only the error's class name.
 // Never called: sendSeenEvent, sendDeliveredEvent, sendTypingEvent, findUser, getMultiUsersByPhones,
 // nor anything that joins, leaves or changes a group. A group gets only what a person gets: a text,
-// photo or file the owner typed, a reaction, a recall.
+// photo or file the owner typed, a reaction, a recall, and (protocol 14) the owner's vote, a poll the
+// owner made in Chat and its closing.
 // stderr : operational lines only: `host <name>` once per Zalo host connected to (the firewall's
 //          learning run reads them), `blocked ...` for a refused connection. No message text,
 //          cookie, imei, name, phone number or id is ever written here. `lookup ok|empty|failed` says only how a
@@ -78,6 +91,20 @@ import { BAD_REQUEST, isRequestId, isUserId, NOT_LOGGED_IN, sendFailure, sendTex
 import { sendUndo } from "./undo.mjs";
 import { isMessageId, isReactionCode, sendReaction } from "./reaction.mjs";
 import { createUploads, fileOf, guardUploads, sendMedia, sendMediaFailure } from "./send-media.mjs";
+import {
+	createPoll,
+	isNewPoll,
+	isPollId,
+	lockPoll,
+	MAX_POLLS_PER_READ,
+	mentionsOf,
+	outgoingMentions,
+	POLL_MESSAGE_TYPE,
+	PollRefusedError,
+	pollIdOf,
+	readPoll,
+	votePoll,
+} from "./poll.mjs";
 
 // 2: adds the `account` event (the engine needs the account id to finish a QR login).
 // 3: login_qr can skip the listener; login failures carry a reason code; the uid is checked.
@@ -91,7 +118,15 @@ import { createUploads, fileOf, guardUploads, sendMedia, sendMediaFailure } from
 // 11: a 1-1 message carries when the other person was last online (peerSeen, ms; 0 when unknown).
 // 12: a 1-1 message no longer carries the other person's phone number (peerPhone is gone).
 // 13: group messages carry the group's id, name and photo; commands take "group"; group_info.
-const PROTOCOL = 13;
+// 14: group messages carry their mentions, a poll message its poll; send takes mentions; poll_read,
+//     poll_vote, poll_lock, poll_create; the poll event; a history message names its poll.
+const PROTOCOL = 14;
+
+/** Board topics of a group whose type is a poll (zca-js GroupTopicType.Poll). */
+const TOPIC_POLL = 3;
+
+/** The code of a poll action refused before any request (closed, unknown answer). */
+const POLL_REFUSED = "poll_refused";
 
 /** How long a history request waits for its page. */
 const HISTORY_TIMEOUT_MS = 10_000;
@@ -181,14 +216,17 @@ function listen(loggedIn) {
 		// In a group the person looked up is the sender (never the owner); in a 1-1 chat the other person.
 		const peerUid = String(isGroup ? (self ? "" : (data.uidFrom ?? "")) : self ? (data.idTo ?? "") : (data.uidFrom ?? ""));
 		const groupId = isGroup ? String(message.threadId ?? "") : "";
-		const [peer, group] = await Promise.all([
+		const pollId = isGroup && data.msgType === POLL_MESSAGE_TYPE ? pollIdOf(data.content) : "";
+		const [peer, group, poll] = await Promise.all([
 			/^[0-9]{1,20}$/.test(peerUid) ? lookupPeer(peerUid) : { name: "", avatar: "", seen: 0 },
 			isGroupId(groupId) ? lookupGroup(groupId) : { name: "", avatar: "" },
+			pollId !== "" ? readPoll(loggedIn, pollId).catch(() => null) : null,
 		]);
 		emit({
 			ev: "message",
 			thread: isGroup ? "group" : "user",
-			...(isGroup ? { groupId, groupName: group.name, groupAvatar: group.avatar } : {}),
+			...(isGroup ? { groupId, groupName: group.name, groupAvatar: group.avatar, mentions: mentionsOf(data.mentions) } : {}),
+			...(pollId !== "" ? { pollId, poll } : {}),
 			self,
 			peerName: self && !isGroup ? peer.name : "",
 			peerAvatar: peer.avatar,
@@ -205,6 +243,17 @@ function listen(loggedIn) {
 		});
 	});
 	for (const [name, label] of Object.entries(FORWARDED)) api.listener.on(name, (payload) => emit({ ev: "event", name: label, payload }));
+	// A poll's board topic changes when the poll is made, voted in or closed: its detail is read again.
+	api.listener.on("group_event", (event) => {
+		const topic = event?.data?.groupTopic;
+		if (event?.type !== "update_board" || topic?.type !== TOPIC_POLL) return;
+		const pollId = pollIdOf({ params: topic.params });
+		const groupId = String(event.threadId ?? "");
+		if (pollId === "" || !isGroupId(groupId)) return;
+		readPoll(loggedIn, pollId)
+			.then((poll) => poll !== null && emit({ ev: "poll", groupId, pollId, poll }))
+			.catch(() => process.stderr.write("poll read failed\n"));
+	});
 	history = createHistory(api.listener, { isConnected: () => connected, timeoutMs: HISTORY_TIMEOUT_MS });
 	api.listener.on("connected", () => {
 		connected = true;
@@ -263,8 +312,10 @@ async function send(command) {
 	if (!isUserId(command.to) || typeof command.text !== "string" || command.text === "") {
 		return emit({ ev: "send_error", id, code: BAD_REQUEST });
 	}
+	const mentions = outgoingMentions(command.mentions, command.text, threadOf(command));
+	if (mentions === null) return emit({ ev: "send_error", id, code: BAD_REQUEST });
 	try {
-		const { msgId, ts } = await sendText(api, command.to, command.text, threadOf(command));
+		const { msgId, ts } = await sendText(api, command.to, command.text, threadOf(command), mentions);
 		emit({ ev: "sent", id, msgId, ts });
 	} catch (error) {
 		emit({ ev: "send_error", id, ...sendFailure(error) });
@@ -345,6 +396,54 @@ async function groupInfo(command) {
 	}
 }
 
+/** Reads a few polls; a poll Zalo does not answer for is left out. */
+async function pollRead(command) {
+	const id = command.id;
+	const polls = command.polls;
+	if (api === null || !Array.isArray(polls) || polls.length === 0 || polls.length > MAX_POLLS_PER_READ || !polls.every(isPollId)) {
+		return emit({ ev: "poll_error", id });
+	}
+	const out = {};
+	let failed = 0;
+	for (const pollId of polls) {
+		try {
+			const poll = await readPoll(api, pollId);
+			if (poll !== null) out[pollId] = poll;
+		} catch {
+			failed++;
+		}
+	}
+	// Every read failing is an error (the engine tries again later); a part is what was read.
+	if (failed === polls.length) return emit({ ev: "poll_error", id });
+	emit({ ev: "poll_read", id, polls: out });
+}
+
+/** The owner's vote, the closing of the owner's poll, or a new poll in a group. */
+async function pollWrite(command) {
+	const id = command.id;
+	if (api === null) return emit({ ev: "send_error", id, code: NOT_LOGGED_IN });
+	let run;
+	if (command.cmd === "poll_create") {
+		if (!isGroupId(command.to) || !isNewPoll(command)) return emit({ ev: "send_error", id, code: BAD_REQUEST });
+		run = () => createPoll(api, command.to, command);
+	} else if (!isPollId(command.poll)) {
+		return emit({ ev: "send_error", id, code: BAD_REQUEST });
+	} else if (command.cmd === "poll_lock") {
+		run = () => lockPoll(api, command.poll);
+	} else {
+		const options = command.options;
+		if (!Array.isArray(options) || options.length > 10 || !options.every((o) => Number.isInteger(o) && o >= 0)) {
+			return emit({ ev: "send_error", id, code: BAD_REQUEST });
+		}
+		run = () => votePoll(api, command.poll, options);
+	}
+	try {
+		emit({ ev: "poll_done", id, poll: await run() });
+	} catch (error) {
+		emit({ ev: "send_error", id, ...(error instanceof PollRefusedError ? { code: POLL_REFUSED } : sendFailure(error)) });
+	}
+}
+
 async function handle(line) {
 	let command;
 	try {
@@ -369,7 +468,13 @@ async function handle(line) {
 			case "react":
 			case "undo":
 			case "group_info":
+			case "poll_read":
+			case "poll_vote":
+			case "poll_lock":
+			case "poll_create":
 				if (!isRequestId(command.id)) return fail("bad_command", new Error("bad id"));
+				if (command.cmd === "poll_read") return await pollRead(command);
+				if (command.cmd.startsWith("poll_")) return await pollWrite(command);
 				if (command.cmd === "group_info") return await groupInfo(command);
 				if (command.cmd === "send") return await send(command);
 				if (command.cmd === "react") return await react(command);

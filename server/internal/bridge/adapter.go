@@ -211,6 +211,11 @@ type Message struct {
 	Mention Mention
 	// Poll is set for a poll; Text and Media are then empty.
 	Poll *Poll
+	// Mentioned are the people the "mention" entities point at, so Chat knows them even
+	// when they have not written since it last started (a mention of someone unknown is
+	// dropped, its text kept). A person not yet in Chat is added under this name; one
+	// already there keeps theirs. The owner comes as IsSelf.
+	Mentioned []Participant
 	// Preview is the other app's preview of the first link of the text, when it
 	// shows one.
 	Preview *LinkPreview
@@ -485,6 +490,9 @@ type OutMedia struct {
 type SentRef struct {
 	IDs  []string
 	Date time.Time
+	// PollRef is the Poll.Ref of a poll sent (OutMessage.Poll), when the app names its
+	// polls apart from their messages.
+	PollRef string
 }
 
 // EditRequest replaces the text of a message sent by the account owner.

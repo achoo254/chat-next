@@ -109,6 +109,15 @@ Một ảnh hay một tệp mỗi lần, chỉ chat 1-1 (`src/send-media.mjs`, c
 - **Không gọi:** mọi API tạo, rời, giải tán nhóm, thêm hay xoá thành viên, đổi tên, ảnh hay cài đặt nhóm, link mời, đã xem, đang gõ.
 - **Tường lửa:** host `group` của bản đồ dịch vụ là `tt-group-wpa.chat.zalo.me`, `group_poll` là `tt-group-cm.chat.zalo.me` (tra DNS trên máy chủ 27/11/2026). Cả hai được thêm vào `hosts.conf`; một phần địa chỉ của chúng trùng với host chat nên trước đó có thể đi lọt một phần.
 
+## Bình chọn và tag tên (phiên bản 14)
+
+- **Tin nhóm** mang `mentions` `[{uid,pos,len}]` (vị trí theo đơn vị UTF-16 như chuỗi JavaScript, `uid` `-1` là tất cả); tin `group.poll` mang `pollId` (đọc từ `params.pollId` của nội dung) và `poll`, chi tiết đọc bằng `getPollDetail` (`src/poll.mjs`, `null` khi đọc lỗi).
+- **`poll`** `{groupId,pollId,poll}`: khi nhóm báo `group_event` `update_board` có chủ đề kiểu bình chọn (3), chi tiết được đọc lại và gửi lên.
+- **Lệnh:** `poll_read` `{"polls":[mã,…]}` (tối đa 20) trả `poll_read` `{"polls":{mã:poll}}` hoặc `poll_error`; `poll_vote` `{"poll","options":[chỉ số]}` (rỗng là rút phiếu; đọc chi tiết để đổi chỉ số sang `option_id`, từ chối trước khi gửi nếu đã đóng, chỉ số lạ, hay nhiều lựa chọn ở bình chọn một lựa chọn: `poll_refused`); `poll_lock` `{"poll"}`; `poll_create` `{"to","question","options","multiple","anonymous"}`. Ba lệnh ghi trả `poll_done` `{"poll"}` hoặc `send_error`. Đường dẫn trên host `group`: `/api/poll/detail`, `/api/poll/vote`, `/api/poll/end`, `/api/poll/create` (test chạy `zca-js` thật với `fetch` giả, `test/poll.test.mjs`).
+- **`send` có `mentions`** (chỉ nhóm, mỗi tag trỏ một người và nằm trong chữ; sai một cái thì `bad_request`) đi `POST <group>/api/group/mention` thay `sendmsg`.
+- **Lịch sử:** tin `group.poll` của trang lịch sử mang `pollId`, để tìm tin của bình chọn Chat vừa tạo khi listener chưa nghe thấy.
+- **Chưa thử với Zalo thật:** chỗ `pollId` nằm trong nội dung tin lấy từ kiểu `GroupTopicPollParams` của `zca-js` 2.3.0 (tiến trình phụ thử cả `params.pollId`, `params.poll_id`, `pollId`, `poll_id`); việc tạo bình chọn có sinh tin `group.poll` cho chính chủ chưa thấy tận mắt.
+
 ## Rủi ro đã biết
 
 Zalo cấm phần mềm bên thứ ba trong điều khoản (Điều 4.7, 14.2); tài khoản có thể bị hạn chế. Đã chấp nhận cho tài khoản chính của chủ (quyết định trong kho kế hoạch riêng). Zalo đổi giao thức thì thư viện vỡ cho tới khi nâng phiên bản và rà soát lại.

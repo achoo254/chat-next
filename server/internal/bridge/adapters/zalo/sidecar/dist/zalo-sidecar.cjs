@@ -12282,8 +12282,8 @@ var require_prerelease = __commonJS({
     "use strict";
     var parse = require_parse2();
     var prerelease = (version, options) => {
-      const parsed = parse(version, options);
-      return parsed && parsed.prerelease.length ? parsed.prerelease : null;
+      const parsed2 = parse(version, options);
+      return parsed2 && parsed2.prerelease.length ? parsed2.prerelease : null;
     };
     module2.exports = prerelease;
   }
@@ -22523,8 +22523,8 @@ function decryptResp(key, data) {
   let n = null;
   try {
     n = decodeRespAES(key, data);
-    const parsed = JSON.parse(n);
-    return parsed;
+    const parsed2 = JSON.parse(n);
+    return parsed2;
   } catch (_a) {
     return n;
   }
@@ -22624,10 +22624,10 @@ async function request(ctx, url, options, raw = false) {
       cookieStrings = setCookieRaw.split(", ");
     }
     for (const cookie of cookieStrings) {
-      const parsed = import_tough_cookie.default.Cookie.parse(cookie);
+      const parsed2 = import_tough_cookie.default.Cookie.parse(cookie);
       try {
-        if (parsed)
-          await ctx.cookie.setCookie(parsed, parsed.domain != "zalo.me" ? `https://${parsed.domain}` : origin);
+        if (parsed2)
+          await ctx.cookie.setCookie(parsed2, parsed2.domain != "zalo.me" ? `https://${parsed2.domain}` : origin);
       } catch (error) {
         logger(ctx).error(error);
       }
@@ -22680,15 +22680,15 @@ async function getGifMetaData(ctx, filePath) {
     height: gifData.height
   };
 }
-async function decodeEventData(parsed, cipherKey) {
-  if (typeof parsed.data !== "string")
-    throw new ZaloApiError(`Invalid data, expected string but got ${typeof parsed.data}`);
-  if (typeof parsed.encrypt !== "number")
-    throw new ZaloApiError(`Invalid encrypt type, expected number but got ${typeof parsed.encrypt}`);
-  if (parsed.encrypt < 0 || parsed.encrypt > 3)
-    throw new ZaloApiError(`Invalid encrypt type, expected 0-3 but got ${parsed.encrypt}`);
-  const rawData = parsed.data;
-  const encryptType = parsed.encrypt;
+async function decodeEventData(parsed2, cipherKey) {
+  if (typeof parsed2.data !== "string")
+    throw new ZaloApiError(`Invalid data, expected string but got ${typeof parsed2.data}`);
+  if (typeof parsed2.encrypt !== "number")
+    throw new ZaloApiError(`Invalid encrypt type, expected number but got ${typeof parsed2.encrypt}`);
+  if (parsed2.encrypt < 0 || parsed2.encrypt > 3)
+    throw new ZaloApiError(`Invalid encrypt type, expected 0-3 but got ${parsed2.encrypt}`);
+  const rawData = parsed2.data;
+  const encryptType = parsed2.encrypt;
   if (encryptType === 0)
     return JSON.parse(rawData);
   const decodedBuffer = decodeBase64ToBuffer(encryptType === 1 ? rawData : decodeURIComponent(rawData));
@@ -23608,10 +23608,10 @@ var Listener = class extends import_events.default {
         const decodedData = new TextDecoder("utf-8").decode(dataToDecode);
         if (decodedData.length == 0)
           return;
-        const parsed = JSON.parse(decodedData);
-        if (version == 1 && cmd == 1 && subCmd == 1 && hasOwn(parsed, "key")) {
-          this.cipherKey = parsed.key;
-          this.emit("cipher_key", parsed.key);
+        const parsed2 = JSON.parse(decodedData);
+        if (version == 1 && cmd == 1 && subCmd == 1 && hasOwn(parsed2, "key")) {
+          this.cipherKey = parsed2.key;
+          this.emit("cipher_key", parsed2.key);
           if (this.pingInterval)
             clearInterval(this.pingInterval);
           const ping = () => {
@@ -23628,7 +23628,7 @@ var Listener = class extends import_events.default {
           }, this.ctx.settings.features.socket.ping_interval);
         }
         if (version == 1 && [501, 551].includes(cmd) && subCmd == 0) {
-          const parsedData = (await decodeEventData(parsed, this.cipherKey)).data;
+          const parsedData = (await decodeEventData(parsed2, this.cipherKey)).data;
           const { msgs } = parsedData;
           for (const msg of msgs) {
             if (typeof msg.content == "object" && hasOwn(msg.content, "deleteMsg")) {
@@ -23646,7 +23646,7 @@ var Listener = class extends import_events.default {
           }
         }
         if (version == 1 && cmd == 521 && subCmd == 0) {
-          const parsedData = (await decodeEventData(parsed, this.cipherKey)).data;
+          const parsedData = (await decodeEventData(parsed2, this.cipherKey)).data;
           const { groupMsgs } = parsedData;
           for (const msg of groupMsgs) {
             if (typeof msg.content == "object" && hasOwn(msg.content, "deleteMsg")) {
@@ -23664,7 +23664,7 @@ var Listener = class extends import_events.default {
           }
         }
         if (version == 1 && cmd == 601 && subCmd == 0) {
-          const parsedData = (await decodeEventData(parsed, this.cipherKey)).data;
+          const parsedData = (await decodeEventData(parsed2, this.cipherKey)).data;
           const { controls } = parsedData;
           for (const control of controls) {
             if (control.content.act_type == "file_done") {
@@ -23700,7 +23700,7 @@ var Listener = class extends import_events.default {
           }
         }
         if (cmd == 612) {
-          const parsedData = (await decodeEventData(parsed, this.cipherKey)).data;
+          const parsedData = (await decodeEventData(parsed2, this.cipherKey)).data;
           const { reacts, reactGroups } = parsedData;
           for (const react2 of reacts) {
             react2.content = JSON.parse(react2.content);
@@ -23718,26 +23718,26 @@ var Listener = class extends import_events.default {
           }
         }
         if (cmd == 610 || cmd == 611) {
-          const parsedData = (await decodeEventData(parsed, this.cipherKey)).data;
+          const parsedData = (await decodeEventData(parsed2, this.cipherKey)).data;
           const isGroup = cmd == 611;
           const reacts = parsedData[isGroup ? "reactGroups" : "reacts"];
           const reactionObjects = reacts.map((react2) => new Reaction(this.ctx.uid, react2, isGroup));
           this.emit("old_reactions", reactionObjects, isGroup);
         }
         if (cmd == 510 && subCmd == 1) {
-          const parsedData = (await decodeEventData(parsed, this.cipherKey)).data;
+          const parsedData = (await decodeEventData(parsed2, this.cipherKey)).data;
           const msgs = parsedData.msgs;
           const responseMsgs = msgs.map((msg) => new UserMessage(this.ctx.uid, msg));
           this.emit("old_messages", responseMsgs, ThreadType.User);
         }
         if (cmd == 511 && subCmd == 1) {
-          const parsedData = (await decodeEventData(parsed, this.cipherKey)).data;
+          const parsedData = (await decodeEventData(parsed2, this.cipherKey)).data;
           const groupMsgs = parsedData.groupMsgs;
           const responseMsgs = groupMsgs.map((msg) => new GroupMessage(this.ctx.uid, msg));
           this.emit("old_messages", responseMsgs, ThreadType.Group);
         }
         if (cmd == 602 && subCmd == 0) {
-          const parsedData = (await decodeEventData(parsed, this.cipherKey)).data;
+          const parsedData = (await decodeEventData(parsed2, this.cipherKey)).data;
           const { actions } = parsedData;
           for (const action of actions) {
             if (action.act_type == "typing") {
@@ -23753,7 +23753,7 @@ var Listener = class extends import_events.default {
           }
         }
         if (cmd == 502 && subCmd == 0) {
-          const parsedData = (await decodeEventData(parsed, this.cipherKey)).data;
+          const parsedData = (await decodeEventData(parsed2, this.cipherKey)).data;
           const { delivereds: deliveredMsgs, seens: seenMsgs } = parsedData;
           if (Array.isArray(deliveredMsgs) && deliveredMsgs.length > 0) {
             const deliveredObjects = deliveredMsgs.map((delivered) => new UserDeliveredMessage(delivered));
@@ -23765,7 +23765,7 @@ var Listener = class extends import_events.default {
           }
         }
         if (cmd == 522 && subCmd == 0) {
-          const parsedData = (await decodeEventData(parsed, this.cipherKey)).data;
+          const parsedData = (await decodeEventData(parsed2, this.cipherKey)).data;
           const { delivereds: deliveredMsgs, groupSeens: groupSeenMsgs } = parsedData;
           if (Array.isArray(deliveredMsgs) && deliveredMsgs.length > 0) {
             let deliveredObjects = deliveredMsgs.map((delivered) => new GroupDeliveredMessage(this.ctx.uid, delivered));
@@ -24715,7 +24715,7 @@ var createNoteFactory = apiFactory()((api2, ctx, utils) => {
 // node_modules/.pnpm/zca-js@2.3.0/node_modules/zca-js/dist/apis/createPoll.js
 var createPollFactory = apiFactory()((api2, ctx, utils) => {
   const serviceURL = utils.makeURL(`${api2.zpwServiceMap.group[0]}/api/poll/create`);
-  return async function createPoll(options, groupId) {
+  return async function createPoll2(options, groupId) {
     var _a;
     const params = {
       group_id: groupId,
@@ -25632,9 +25632,9 @@ var getFriendOnlinesFactory = apiFactory()((api2, ctx, utils) => {
       if (Array.isArray(data.onlines)) {
         for (const online of data.onlines) {
           if (typeof online.status === "string") {
-            const parsed = JSON.parse(online.status);
-            if (parsed && typeof parsed.status === "string") {
-              online.status = parsed.status;
+            const parsed2 = JSON.parse(online.status);
+            if (parsed2 && typeof parsed2.status === "string") {
+              online.status = parsed2.status;
             }
           }
         }
@@ -26571,7 +26571,7 @@ var leaveGroupFactory = apiFactory()((api2, ctx, utils) => {
 // node_modules/.pnpm/zca-js@2.3.0/node_modules/zca-js/dist/apis/lockPoll.js
 var lockPollFactory = apiFactory()((api2, ctx, utils) => {
   const serviceURL = utils.makeURL(`${api2.zpwServiceMap.group[0]}/api/poll/end`);
-  return async function lockPoll(pollId) {
+  return async function lockPoll2(pollId) {
     const params = {
       poll_id: pollId,
       imei: ctx.imei
@@ -28805,7 +28805,7 @@ var uploadProductPhotoFactory = apiFactory()((api2, ctx, utils) => {
 // node_modules/.pnpm/zca-js@2.3.0/node_modules/zca-js/dist/apis/votePoll.js
 var votePollFactory = apiFactory()((api2, ctx, utils) => {
   const serviceURL = utils.makeURL(`${api2.zpwServiceMap.group[0]}/api/poll/vote`);
-  return async function votePoll(pollId, optionId) {
+  return async function votePoll2(pollId, optionId) {
     if (!Array.isArray(optionId))
       optionId = [optionId];
     const params = {
@@ -29258,6 +29258,136 @@ function createGroupLookup({ getGroupInfo, log = () => {
 
 // src/history.mjs
 var import_node_crypto3 = require("node:crypto");
+
+// src/poll.mjs
+var POLL_MESSAGE_TYPE = "group.poll";
+var MAX_POLL_OPTIONS = 10;
+var MAX_POLLS_PER_READ = 20;
+var MAX_VOTERS = 500;
+var MAX_MENTIONS = 50;
+function isPollId(value) {
+  return typeof value === "string" && /^[0-9]{1,15}$/.test(value) && Number(value) > 0;
+}
+function idOf(value) {
+  const text = typeof value === "number" || typeof value === "string" ? String(value) : "";
+  return /^[0-9]{1,20}$/.test(text) ? text : "";
+}
+function parsed(value) {
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+function pollIdOf(content) {
+  const c = parsed(content);
+  if (c === null || typeof c !== "object") return "";
+  const params = parsed(c.params);
+  for (const candidate of [params?.pollId, params?.poll_id, c.pollId, c.poll_id]) {
+    const id = typeof candidate === "number" || typeof candidate === "string" ? String(candidate) : "";
+    if (isPollId(id)) return id;
+  }
+  return "";
+}
+function textOf(value, max) {
+  return typeof value === "string" ? value.slice(0, max) : "";
+}
+function pollView(detail, nowMs = Date.now()) {
+  if (detail === null || typeof detail !== "object") return null;
+  const id = idOf(detail.poll_id);
+  if (id === "" || !Array.isArray(detail.options)) return null;
+  const options = detail.options.filter((o) => o !== null && typeof o === "object" && idOf(o.option_id) !== "").sort((a, b) => Number(a.option_id) - Number(b.option_id)).slice(0, MAX_POLL_OPTIONS).map((o) => ({
+    id: idOf(o.option_id),
+    text: textOf(o.content, 300),
+    votes: Number.isInteger(o.votes) && o.votes >= 0 ? o.votes : 0,
+    voted: o.voted === true,
+    voters: Array.isArray(o.voters) ? o.voters.map(idOf).filter((v) => v !== "").slice(0, MAX_VOTERS) : []
+  }));
+  const expires = Number(detail.expired_time);
+  const voters = new Set(options.flatMap((o) => o.voters));
+  const numVote = Number.isInteger(detail.num_vote) && detail.num_vote >= 0 ? detail.num_vote : 0;
+  return {
+    id,
+    question: textOf(detail.question, 300),
+    options,
+    multiple: detail.allow_multi_choices === true,
+    anonymous: detail.is_anonymous === true,
+    closed: detail.closed === true || Number.isFinite(expires) && expires > 0 && expires <= nowMs,
+    creator: idOf(detail.creator),
+    // num_vote counts the people who voted; the voters named (when the poll is not anonymous)
+    // tell it too, and the larger is taken.
+    voters: Math.max(numVote, voters.size)
+  };
+}
+async function readPoll(api2, pollId) {
+  return pollView(await api2.getPollDetail(Number(pollId)));
+}
+var PollRefusedError = class extends Error {
+  constructor(reason) {
+    super(reason);
+    this.name = "PollRefusedError";
+  }
+};
+async function votePoll(api2, pollId, indexes) {
+  const before = await readPoll(api2, pollId);
+  if (before === null) throw new PollRefusedError("not a poll");
+  if (before.closed) throw new PollRefusedError("closed");
+  if (indexes.length > 1 && !before.multiple) throw new PollRefusedError("one answer only");
+  const ids = indexes.map((i) => {
+    const option = before.options[i];
+    if (option === void 0) throw new PollRefusedError("no such answer");
+    return Number(option.id);
+  });
+  await api2.votePoll(Number(pollId), ids);
+  return await readPoll(api2, pollId) ?? before;
+}
+async function lockPoll(api2, pollId) {
+  await api2.lockPoll(Number(pollId));
+  return readPoll(api2, pollId);
+}
+function isNewPoll(command) {
+  const { question, options } = command;
+  return typeof question === "string" && question.trim() !== "" && question.length <= 300 && Array.isArray(options) && options.length >= 2 && options.length <= MAX_POLL_OPTIONS && options.every((o) => typeof o === "string" && o.trim() !== "" && o.length <= 300);
+}
+async function createPoll(api2, groupId, command) {
+  const detail = await api2.createPoll(
+    { question: command.question, options: command.options, allowMultiChoices: command.multiple === true, isAnonymous: command.anonymous === true },
+    groupId
+  );
+  const view = pollView(detail);
+  if (view === null) throw new PollRefusedError("no poll in the answer");
+  return view;
+}
+function mentionsOf(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const m of raw) {
+    if (m === null || typeof m !== "object") continue;
+    const uid = m.uid === "-1" || m.uid === -1 ? "-1" : idOf(m.uid);
+    if (uid === "" || !Number.isInteger(m.pos) || !Number.isInteger(m.len) || m.pos < 0 || m.len <= 0) continue;
+    out.push({ uid, pos: m.pos, len: m.len });
+    if (out.length === MAX_MENTIONS) break;
+  }
+  return out;
+}
+function outgoingMentions(raw, text, type) {
+  if (raw === void 0 || raw === null) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_MENTIONS) return null;
+  if (type !== ThreadType.Group) return [];
+  const out = [];
+  for (const m of raw) {
+    if (m === null || typeof m !== "object") return null;
+    const uid = idOf(m.uid);
+    if (uid === "" || !Number.isInteger(m.pos) || !Number.isInteger(m.len) || m.pos < 0 || m.len <= 0 || m.pos + m.len > text.length) {
+      return null;
+    }
+    out.push({ uid, pos: m.pos, len: m.len });
+  }
+  return out;
+}
+
+// src/history.mjs
 var MAX_HISTORY_MESSAGES = 50;
 var LISTENER_DOWN = "listener_down";
 var BUSY = "busy";
@@ -29312,7 +29442,9 @@ function pageFor(messages2, peer) {
       textHash: typeof data.content === "string" && data.content !== "" ? textHash(data.content) : null,
       msgId: data.msgId,
       cliMsgId: data.cliMsgId,
-      ts: data.ts
+      ts: data.ts,
+      // A poll message names its poll (protocol 14): a poll Chat created is found by it.
+      ...data.msgType === POLL_MESSAGE_TYPE ? { pollId: pollIdOf(data.content) } : {}
     });
   }
   own.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
@@ -29384,8 +29516,9 @@ var NoMessageIdError = class extends Error {
     this.name = "NoMessageIdError";
   }
 };
-async function sendText(api2, to, text, type = ThreadType.User) {
-  const result = await api2.sendMessage({ msg: text }, to, type);
+async function sendText(api2, to, text, type = ThreadType.User, mentions = []) {
+  const message = mentions.length > 0 && type === ThreadType.Group ? { msg: text, mentions } : { msg: text };
+  const result = await api2.sendMessage(message, to, type);
   const id = result?.message?.msgId;
   const msgId = typeof id === "number" || typeof id === "string" ? String(id) : "";
   if (!/^[0-9]{1,30}$/.test(msgId)) throw new NoMessageIdError();
@@ -29558,7 +29691,9 @@ function sendMediaFailure(error) {
 }
 
 // src/entry.mjs
-var PROTOCOL = 13;
+var PROTOCOL = 14;
+var TOPIC_POLL = 3;
+var POLL_REFUSED = "poll_refused";
 var HISTORY_TIMEOUT_MS = 1e4;
 installEgressGuard({
   onHost: (host) => process.stderr.write(`host ${host}
@@ -29625,14 +29760,17 @@ function listen(loggedIn) {
     const self2 = Boolean(message.isSelf);
     const peerUid = String(isGroup ? self2 ? "" : data.uidFrom ?? "" : self2 ? data.idTo ?? "" : data.uidFrom ?? "");
     const groupId = isGroup ? String(message.threadId ?? "") : "";
-    const [peer, group] = await Promise.all([
+    const pollId = isGroup && data.msgType === POLL_MESSAGE_TYPE ? pollIdOf(data.content) : "";
+    const [peer, group, poll] = await Promise.all([
       /^[0-9]{1,20}$/.test(peerUid) ? lookupPeer(peerUid) : { name: "", avatar: "", seen: 0 },
-      isGroupId(groupId) ? lookupGroup(groupId) : { name: "", avatar: "" }
+      isGroupId(groupId) ? lookupGroup(groupId) : { name: "", avatar: "" },
+      pollId !== "" ? readPoll(loggedIn, pollId).catch(() => null) : null
     ]);
     emit({
       ev: "message",
       thread: isGroup ? "group" : "user",
-      ...isGroup ? { groupId, groupName: group.name, groupAvatar: group.avatar } : {},
+      ...isGroup ? { groupId, groupName: group.name, groupAvatar: group.avatar, mentions: mentionsOf(data.mentions) } : {},
+      ...pollId !== "" ? { pollId, poll } : {},
       self: self2,
       peerName: self2 && !isGroup ? peer.name : "",
       peerAvatar: peer.avatar,
@@ -29649,6 +29787,14 @@ function listen(loggedIn) {
     });
   });
   for (const [name, label] of Object.entries(FORWARDED)) api.listener.on(name, (payload) => emit({ ev: "event", name: label, payload }));
+  api.listener.on("group_event", (event) => {
+    const topic = event?.data?.groupTopic;
+    if (event?.type !== "update_board" || topic?.type !== TOPIC_POLL) return;
+    const pollId = pollIdOf({ params: topic.params });
+    const groupId = String(event.threadId ?? "");
+    if (pollId === "" || !isGroupId(groupId)) return;
+    readPoll(loggedIn, pollId).then((poll) => poll !== null && emit({ ev: "poll", groupId, pollId, poll })).catch(() => process.stderr.write("poll read failed\n"));
+  });
   history = createHistory(api.listener, { isConnected: () => connected, timeoutMs: HISTORY_TIMEOUT_MS });
   api.listener.on("connected", () => {
     connected = true;
@@ -29702,8 +29848,10 @@ async function send(command) {
   if (!isUserId(command.to) || typeof command.text !== "string" || command.text === "") {
     return emit({ ev: "send_error", id, code: BAD_REQUEST });
   }
+  const mentions = outgoingMentions(command.mentions, command.text, threadOf(command));
+  if (mentions === null) return emit({ ev: "send_error", id, code: BAD_REQUEST });
   try {
-    const { msgId, ts } = await sendText(api, command.to, command.text, threadOf(command));
+    const { msgId, ts } = await sendText(api, command.to, command.text, threadOf(command), mentions);
     emit({ ev: "sent", id, msgId, ts });
   } catch (error) {
     emit({ ev: "send_error", id, ...sendFailure(error) });
@@ -29773,6 +29921,49 @@ async function groupInfo(command) {
     emit({ ev: "group_info_error", id });
   }
 }
+async function pollRead(command) {
+  const id = command.id;
+  const polls = command.polls;
+  if (api === null || !Array.isArray(polls) || polls.length === 0 || polls.length > MAX_POLLS_PER_READ || !polls.every(isPollId)) {
+    return emit({ ev: "poll_error", id });
+  }
+  const out = {};
+  let failed = 0;
+  for (const pollId of polls) {
+    try {
+      const poll = await readPoll(api, pollId);
+      if (poll !== null) out[pollId] = poll;
+    } catch {
+      failed++;
+    }
+  }
+  if (failed === polls.length) return emit({ ev: "poll_error", id });
+  emit({ ev: "poll_read", id, polls: out });
+}
+async function pollWrite(command) {
+  const id = command.id;
+  if (api === null) return emit({ ev: "send_error", id, code: NOT_LOGGED_IN });
+  let run;
+  if (command.cmd === "poll_create") {
+    if (!isGroupId(command.to) || !isNewPoll(command)) return emit({ ev: "send_error", id, code: BAD_REQUEST });
+    run = () => createPoll(api, command.to, command);
+  } else if (!isPollId(command.poll)) {
+    return emit({ ev: "send_error", id, code: BAD_REQUEST });
+  } else if (command.cmd === "poll_lock") {
+    run = () => lockPoll(api, command.poll);
+  } else {
+    const options = command.options;
+    if (!Array.isArray(options) || options.length > 10 || !options.every((o) => Number.isInteger(o) && o >= 0)) {
+      return emit({ ev: "send_error", id, code: BAD_REQUEST });
+    }
+    run = () => votePoll(api, command.poll, options);
+  }
+  try {
+    emit({ ev: "poll_done", id, poll: await run() });
+  } catch (error) {
+    emit({ ev: "send_error", id, ...error instanceof PollRefusedError ? { code: POLL_REFUSED } : sendFailure(error) });
+  }
+}
 async function handle(line) {
   let command;
   try {
@@ -29796,7 +29987,13 @@ async function handle(line) {
       case "react":
       case "undo":
       case "group_info":
+      case "poll_read":
+      case "poll_vote":
+      case "poll_lock":
+      case "poll_create":
         if (!isRequestId(command.id)) return fail("bad_command", new Error("bad id"));
+        if (command.cmd === "poll_read") return await pollRead(command);
+        if (command.cmd.startsWith("poll_")) return await pollWrite(command);
         if (command.cmd === "group_info") return await groupInfo(command);
         if (command.cmd === "send") return await send(command);
         if (command.cmd === "react") return await react(command);

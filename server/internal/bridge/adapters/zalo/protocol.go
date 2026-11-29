@@ -23,8 +23,11 @@ import (
 // message when the other person was last online (peerSeen); version 10 recalls a
 // message the owner sent (undo); version 12 no longer carries the phone number of the other person (peerPhone);
 // version 13 delivers group messages with the group's id, name and photo, lets send, send_media, react,
-// undo and history name a group (group), and reads the name and photo of groups (group_info).
-const protocolVersion = 13
+// undo and history name a group (group), and reads the name and photo of groups (group_info); version 14
+// gives a group message its mentions and a poll message its poll, lets send carry mentions, reads, votes in,
+// closes and creates polls (poll_read, poll_vote, poll_lock, poll_create), tells a poll that changed (poll),
+// and names the poll of a poll message of a history page.
+const protocolVersion = 14
 
 // maxLineBytes bounds one line of the sidecar's stdout. A QR image is about
 // 10 KiB and a text message far less; a longer line is a broken sidecar.
@@ -38,11 +41,15 @@ const (
 	cmdHistory      = "history"
 	// cmdFileChunk carries a piece of the file of the send_media command with the
 	// same id; it has no answer.
-	cmdFileChunk = "file_chunk"
-	cmdSendMedia = "send_media"
-	cmdReact     = "react"
-	cmdUndo      = "undo"
-	cmdGroupInfo = "group_info"
+	cmdFileChunk  = "file_chunk"
+	cmdSendMedia  = "send_media"
+	cmdReact      = "react"
+	cmdUndo       = "undo"
+	cmdGroupInfo  = "group_info"
+	cmdPollRead   = "poll_read"
+	cmdPollVote   = "poll_vote"
+	cmdPollLock   = "poll_lock"
+	cmdPollCreate = "poll_create"
 )
 
 // Events the sidecar writes on stdout.
@@ -68,12 +75,17 @@ const (
 	evHistoryError   = "history_error"
 	evGroupInfo      = "group_info"
 	evGroupInfoError = "group_info_error"
+	evPollRead       = "poll_read"
+	evPollDone       = "poll_done"
+	evPollError      = "poll_error"
+	// evPoll tells a poll of a group that changed; it is not an answer.
+	evPoll = "poll"
 )
 
 // isAnswer reports whether an event answers a command with an id.
 func isAnswer(ev string) bool {
 	return ev == evSent || ev == evReacted || ev == evUndone || ev == evSendError || ev == evHistory || ev == evHistoryError ||
-		ev == evGroupInfo || ev == evGroupInfoError
+		ev == evGroupInfo || ev == evGroupInfoError || ev == evPollRead || ev == evPollDone || ev == evPollError
 }
 
 // command is one line written to the sidecar.
@@ -105,6 +117,47 @@ type command struct {
 	Group bool `json:"group,omitempty"`
 	// group_info: the ids of the groups to read.
 	Groups []string `json:"groups,omitempty"`
+	// send to a group: the people the text mentions.
+	Mentions []mentionWire `json:"mentions,omitempty"`
+	// poll_read: the poll ids to read; poll_vote and poll_lock: the poll.
+	Polls []string `json:"polls,omitempty"`
+	Poll  string   `json:"poll,omitempty"`
+	// poll_vote: the owner's answers by index ([]int, empty takes the vote back);
+	// poll_create: the answers' texts ([]string).
+	Options any `json:"options,omitempty"`
+	// poll_create: the question and how the poll is answered.
+	Question  string `json:"question,omitempty"`
+	Multiple  bool   `json:"multiple,omitempty"`
+	Anonymous bool   `json:"anonymous,omitempty"`
+}
+
+// mentionWire is a mention of a group message: the person (Zalo id, "-1" for everyone)
+// and where the name is in the text, in UTF-16 code units.
+type mentionWire struct {
+	UID looseString `json:"uid"`
+	Pos int         `json:"pos"`
+	Len int         `json:"len"`
+}
+
+// pollWire is a poll as the sidecar reads it (src/poll.mjs pollView).
+type pollWire struct {
+	ID        looseString      `json:"id"`
+	Question  string           `json:"question"`
+	Options   []pollOptionWire `json:"options"`
+	Multiple  bool             `json:"multiple"`
+	Anonymous bool             `json:"anonymous"`
+	Closed    bool             `json:"closed"`
+	Creator   looseString      `json:"creator"`
+	Voters    int              `json:"voters"`
+}
+
+// pollOptionWire is one answer of a poll: its votes, the Zalo ids of who chose it (empty
+// for an anonymous poll) and whether the owner did.
+type pollOptionWire struct {
+	Text      string        `json:"text"`
+	Votes     int           `json:"votes"`
+	Voted     bool          `json:"voted"`
+	VoterUIDs []looseString `json:"voters"`
 }
 
 // errCodeSessionRejected is the error code of a login Zalo refused (sidecar
@@ -144,6 +197,11 @@ type wireEvent struct {
 	GroupID     looseString `json:"groupId"`
 	GroupName   string      `json:"groupName"`
 	GroupAvatar string      `json:"groupAvatar"`
+	// Mentions of a group message; PollID and Poll of a poll message (Poll nil when the
+	// sidecar could not read it), and of a poll event.
+	Mentions []mentionWire `json:"mentions"`
+	PollID   looseString   `json:"pollId"`
+	Poll     *pollWire     `json:"poll"`
 	// event, listener, error
 	Name    string          `json:"name"`
 	Payload json.RawMessage `json:"payload"`
@@ -158,6 +216,8 @@ type wireEvent struct {
 	Messages []historyMessage `json:"messages"`
 	// group_info: the name and photo of each group Zalo told about, by id.
 	Groups map[string]groupWire `json:"groups"`
+	// poll_read: each poll read, by poll id.
+	Polls map[string]pollWire `json:"polls"`
 }
 
 // groupWire is what group_info says about one group.
@@ -178,6 +238,8 @@ type historyMessage struct {
 	MsgID    looseString `json:"msgId"`
 	CliMsgID looseString `json:"cliMsgId"`
 	TS       looseString `json:"ts"`
+	// PollID names the poll of a poll message.
+	PollID looseString `json:"pollId"`
 }
 
 // decodeEvent parses one stdout line. A line that is not a JSON object with an

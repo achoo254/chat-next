@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"app.local/server/internal/bridge"
 	"app.local/server/internal/bridge/feature"
 	"app.local/server/internal/chat"
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -200,7 +202,7 @@ func (r *runner) pollPolls(ctx context.Context) error {
 		if !dir.Receives() {
 			continue
 		}
-		if err := r.readPolls(ctx, reader, l, conv, ""); err != nil {
+		if err := r.readPolls(ctx, reader, l, conv, nil); err != nil {
 			return err
 		}
 	}
@@ -208,22 +210,24 @@ func (r *runner) pollPolls(ctx context.Context) error {
 }
 
 // readPolls asks the other app for the results of the newest open polls of a chat (or of
-// the one message id when it is set) and applies them.
-func (r *runner) readPolls(ctx context.Context, reader bridge.PollReader, l *chatLink, conv, id string) error {
+// the one poll when one is set) and applies them.
+func (r *runner) readPolls(ctx context.Context, reader bridge.PollReader, l *chatLink, conv string, one *bridge.PollKey) error {
 	if r.stillRefused("polls", conv) {
 		return nil
 	}
-	ids := []string{id}
-	if id == "" {
+	var keys []bridge.PollKey
+	if one != nil {
+		keys = []bridge.PollKey{*one}
+	} else {
 		var err error
-		if ids, err = openPolls(ctx, r.e.db.pool, r.account.ID, l.ChatID, conv); err != nil {
+		if keys, err = openPolls(ctx, r.e.db.pool, r.account.ID, l.ChatID, conv); err != nil {
 			return err
 		}
 	}
-	if len(ids) == 0 {
+	if len(keys) == 0 {
 		return nil
 	}
-	list, err := retryRateLimit(ctx, func() ([]bridge.PollResults, error) { return reader.PollResults(ctx, r.acct, conv, ids) })
+	list, err := retryRateLimit(ctx, func() ([]bridge.PollResults, error) { return reader.PollResults(ctx, r.acct, conv, keys) })
 	if err != nil {
 		return r.skipRefused(err, "polls", conv)
 	}
@@ -254,11 +258,11 @@ func chatsWithOpenPolls(ctx context.Context, q querier, account int64) ([]string
 	return out, rows.Err()
 }
 
-// openPolls lists the external ids of the newest imported polls of a chat still open,
-// posted within pollsMaxAge.
-func openPolls(ctx context.Context, q querier, account, chatID int64, conv string) ([]string, error) {
+// openPolls lists the keys of the newest imported polls of a chat still open, posted
+// within pollsMaxAge.
+func openPolls(ctx context.Context, q querier, account, chatID int64, conv string) ([]bridge.PollKey, error) {
 	rows, err := q.Query(ctx, `
-		SELECT x.external_msg_id FROM message_polls p
+		SELECT x.external_msg_id, p.external_ref FROM message_polls p
 		JOIN external_messages x ON x.chat_id = p.chat_id AND x.seq = p.seq AND x.account_id = $1 AND x.external_chat_id = $3
 		JOIN messages m ON m.chat_id = p.chat_id AND m.seq = p.seq AND m.deleted_at IS NULL
 		WHERE p.chat_id = $2 AND NOT p.closed AND m.date > now() - make_interval(secs => $4)
@@ -267,15 +271,41 @@ func openPolls(ctx context.Context, q querier, account, chatID int64, conv strin
 		return nil, fmt.Errorf("bridge: open polls: %w", err)
 	}
 	defer rows.Close()
-	var out []string
+	var out []bridge.PollKey
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
+		var k bridge.PollKey
+		if err := rows.Scan(&k.ID, &k.Ref); err != nil {
 			return nil, fmt.Errorf("bridge: open polls: %w", err)
 		}
-		out = append(out, id)
+		out = append(out, k)
 	}
 	return out, rows.Err()
+}
+
+// pollRef is the Poll.Ref kept for the poll at seq of a chat, "" when it has none.
+func pollRef(ctx context.Context, q querier, chatID, seq int64) (string, error) {
+	var ref string
+	err := q.QueryRow(ctx, `SELECT external_ref FROM message_polls WHERE chat_id = $1 AND seq = $2`, chatID, seq).Scan(&ref)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("bridge: poll ref: %w", err)
+	}
+	return ref, nil
+}
+
+// keepPollRef records the Poll.Ref of the poll at seq of a chat; an empty ref keeps the one
+// recorded (an app that names its polls never takes the name back).
+func keepPollRef(ctx context.Context, q querier, chatID, seq int64, ref string) error {
+	if ref == "" {
+		return nil
+	}
+	if _, err := q.Exec(ctx, `UPDATE message_polls SET external_ref = $3 WHERE chat_id = $1 AND seq = $2 AND external_ref <> $3`,
+		chatID, seq, ref); err != nil {
+		return fmt.Errorf("bridge: keep poll ref: %w", err)
+	}
+	return nil
 }
 
 // doPollOp sends the owner's vote (poll_vote) or the closing of the owner's poll
@@ -297,11 +327,16 @@ func (r *runner) doPollOp(ctx context.Context, h *outboxRow) error {
 		}
 		return db.setOutbox(ctx, []int64{h.ID}, "cancelled", "", time.Time{})
 	}
+	ref, err := pollRef(ctx, db.pool, h.ChatID, h.Seq)
+	if err != nil {
+		return err
+	}
+	key := bridge.PollKey{ID: k.msg, Ref: ref}
 	if err := db.startSendingState(ctx, h); err != nil {
 		return err
 	}
 	if h.Op == "poll_close" {
-		err = writer.ClosePoll(ctx, r.acct, k.chat, k.msg)
+		err = writer.ClosePoll(ctx, r.acct, k.chat, key)
 	} else {
 		var p struct {
 			Options []int `json:"options"`
@@ -309,7 +344,7 @@ func (r *runner) doPollOp(ctx context.Context, h *outboxRow) error {
 		if jerr := json.Unmarshal(h.Payload, &p); jerr != nil {
 			return db.setOutbox(ctx, []int64{h.ID}, "failed", "bad payload", time.Time{})
 		}
-		err = writer.VotePoll(ctx, r.acct, k.chat, k.msg, p.Options)
+		err = writer.VotePoll(ctx, r.acct, k.chat, key, p.Options)
 	}
 	if err != nil {
 		if serr := r.settleCall(ctx, []*outboxRow{h}, err); serr != nil {
@@ -324,7 +359,7 @@ func (r *runner) doPollOp(ctx context.Context, h *outboxRow) error {
 		if status != "failed" || !ok || l == nil {
 			return nil
 		}
-		return r.readPolls(ctx, reader, l, k.chat, k.msg)
+		return r.readPolls(ctx, reader, l, k.chat, &key)
 	}
 	// No read back here: right after the call the other app may still answer with the
 	// results before it (seen on Telegram for about two minutes), which would undo the

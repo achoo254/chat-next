@@ -34,6 +34,13 @@ func (f *Fake) PollCalls() []string {
 	return append([]string(nil), f.pollCalls...)
 }
 
+// PollKeys lists the keys of the polls Chat named in PollResults and ClosePoll calls, in order.
+func (f *Fake) PollKeys() []bridge.PollKey {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]bridge.PollKey(nil), f.pollKeys...)
+}
+
 // pollOf is the state of a poll of the history, or nil when the message is not a
 // poll; f.mu is held.
 func (f *Fake) pollOf(conv, id string) *bridge.PollResults {
@@ -53,12 +60,13 @@ func (f *Fake) pollOf(conv, id string) *bridge.PollResults {
 }
 
 // PollResults implements bridge.PollReader.
-func (f *Fake) PollResults(_ context.Context, _ bridge.Account, conv string, ids []string) ([]bridge.PollResults, error) {
+func (f *Fake) PollResults(_ context.Context, _ bridge.Account, conv string, polls []bridge.PollKey) ([]bridge.PollResults, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []bridge.PollResults
-	for _, id := range ids {
-		if p := f.pollOf(conv, id); p != nil {
+	for _, k := range polls {
+		f.pollKeys = append(f.pollKeys, k)
+		if p := f.pollOf(conv, k.ID); p != nil {
 			out = append(out, *p)
 		}
 	}
@@ -66,7 +74,8 @@ func (f *Fake) PollResults(_ context.Context, _ bridge.Account, conv string, ids
 }
 
 // VotePoll implements bridge.PollWriter: the counts follow the owner's change.
-func (f *Fake) VotePoll(_ context.Context, _ bridge.Account, conv, id string, options []int) error {
+func (f *Fake) VotePoll(_ context.Context, _ bridge.Account, conv string, poll bridge.PollKey, options []int) error {
+	id := poll.ID
 	if !f.canWrite(feature.Messages) {
 		return fmt.Errorf("%w: this app does not take votes from Chat", bridge.ErrNotAllowed)
 	}
@@ -80,6 +89,7 @@ func (f *Fake) VotePoll(_ context.Context, _ bridge.Account, conv, id string, op
 		names[i] = fmt.Sprint(o)
 	}
 	f.pollCalls = append(f.pollCalls, reactionKey(conv, id)+":vote:"+strings.Join(names, ","))
+	f.pollKeys = append(f.pollKeys, poll)
 	p := f.pollOf(conv, id)
 	if p == nil || p.Closed {
 		return fmt.Errorf("%w: no open poll", bridge.ErrNotAllowed)
@@ -102,9 +112,11 @@ func (f *Fake) VotePoll(_ context.Context, _ bridge.Account, conv, id string, op
 }
 
 // ClosePoll implements bridge.PollWriter. It fails like a pin (FailPin).
-func (f *Fake) ClosePoll(_ context.Context, _ bridge.Account, conv, id string) error {
+func (f *Fake) ClosePoll(_ context.Context, _ bridge.Account, conv string, poll bridge.PollKey) error {
+	id := poll.ID
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.pollKeys = append(f.pollKeys, poll)
 	if err := f.nextPinFailure(); err != nil {
 		return err
 	}

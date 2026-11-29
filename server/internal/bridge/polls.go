@@ -11,6 +11,10 @@ type Poll struct {
 	// Public: members of the other app see who chose what.
 	Public bool
 	Quiz   bool
+	// Ref is the other app's own id of the poll when it is not the message's (a Zalo poll
+	// has a poll id of its own); Chat keeps it and hands it back in PollKey.Ref. Empty
+	// for an app whose polls are named by their message.
+	Ref string
 	// Results are the poll's state when the message was read (their Conversation
 	// and ID may be empty there: the message names them).
 	Results PollResults
@@ -56,13 +60,20 @@ type OutPoll struct {
 	Explanation string
 }
 
+// PollKey names a poll of a conversation to the adapter: its message (Message.ID) and
+// the Ref the adapter gave the poll, empty when it gave none.
+type PollKey struct {
+	ID  string
+	Ref string
+}
+
 // PollReader is implemented by an adapter that tells the results of polls. Changes
 // may also arrive as events; the engine reads the open polls of a chat on a timer for
 // what the other app did not tell.
 type PollReader interface {
-	// PollResults returns the state of the polls among ids of a conversation, one entry
-	// per poll it knows; an id that is gone or not a poll is left out.
-	PollResults(ctx context.Context, acct Account, conv string, ids []string) ([]PollResults, error)
+	// PollResults returns the state of the polls among polls of a conversation, one entry
+	// per poll it knows; a poll that is gone, or a message that is not a poll, is left out.
+	PollResults(ctx context.Context, acct Account, conv string, polls []PollKey) ([]PollResults, error)
 }
 
 // PollWriter is implemented by an adapter that takes the owner's votes and closings.
@@ -70,7 +81,7 @@ type PollWriter interface {
 	// VotePoll makes the owner's answers to a poll options (indexes), or takes the vote
 	// back when options is empty. A closed poll, or one the owner may not vote in,
 	// returns ErrNotAllowed.
-	VotePoll(ctx context.Context, acct Account, conv, id string, options []int) error
+	VotePoll(ctx context.Context, acct Account, conv string, poll PollKey, options []int) error
 	// ClosePoll closes a poll the owner sent; closing a closed poll succeeds.
-	ClosePoll(ctx context.Context, acct Account, conv, id string) error
+	ClosePoll(ctx context.Context, acct Account, conv string, poll PollKey) error
 }

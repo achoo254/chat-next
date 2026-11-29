@@ -409,6 +409,9 @@ func (r *runner) recordSent(ctx context.Context, h *outboxRow, rows []*outboxRow
 				if err := insertMessage(ctx, tx, messageKey{r.account.ID, h.ExternalChat, ref.IDs[i]}, row.ChatID, row.Seq, 0, ""); err != nil {
 					return err
 				}
+				if err := keepPollRef(ctx, tx, row.ChatID, row.Seq, ref.PollRef); err != nil {
+					return err
+				}
 			}
 		}
 		_, err := tx.Exec(ctx, `UPDATE external_outbox SET status = 'sent', last_error = '', updated_at = now() WHERE id = ANY($1)`, ids)
