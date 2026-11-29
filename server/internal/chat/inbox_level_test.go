@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -143,7 +144,7 @@ func TestInboxLevelGoesWhenTheChatIsMutedHiddenOrTheSwitchTurnsOff(t *testing.T)
 		t.Helper()
 		chatID := h.group(a)
 		h.linkChat(a, chatID, "both")
-		h.arrive(chatID, a, h.puppet(chatID, "lan"), "Anh ơi")
+		h.arrive(chatID, a, h.puppet(chatID, "lan"+strconv.FormatInt(chatID, 10)), "Anh ơi")
 		if _, err := h.svc.SetInboxLevel(ctx, a, chatID, InboxNow, 0.9); err != nil {
 			t.Fatal(err)
 		}
