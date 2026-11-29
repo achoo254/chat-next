@@ -485,6 +485,7 @@ export const enMachines: MachinesCopy = {
 		runningStep: (step) => `${step}…`,
 		step: {
 			chatSearch: "Searching the chat",
+			chatSearchSessions: "Searching earlier AI sessions",
 			chatRead: "Reading messages",
 			chatInfo: "Looking at the chat's details",
 			chatList: "Listing chats",
@@ -575,6 +576,7 @@ export const enMachines: MachinesCopy = {
 				`Edit your${isPrivate ? " private" : ""} note${title === "" ? "" : ` «${title}»`}${mode === "append" ? ": add to the end" : mode === "replace" ? ": rewrite all of it" : ""}`,
 			/** kb_remember in a session holding other people's messages: what the AI wants to keep in the user's memory. */
 			kbRemember: (topic: string, fact: string): string => `Remember under «${topic}»: ${fact}`,
+			searchSessions: (query: string): string => `Search your earlier AI sessions on this machine for «${query}»`,
 			savedChat: "My Cloud",
 			kbPrivate: "Private — only you can read it",
 			kbTitle: "Title",

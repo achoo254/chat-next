@@ -18,6 +18,7 @@ const CHAT_TOOLS: Readonly<Record<string, StepKey>> = {
 	list_chats: "chatList",
 	send_message: "chatSend",
 	send_file: "chatSendFile",
+	search_sessions: "chatSearchSessions",
 };
 
 /** The Knowledge Base's memory tools, by their name without the server's prefix. */

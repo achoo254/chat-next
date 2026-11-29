@@ -507,6 +507,7 @@ export const viMachines = {
 		runningStep: (step: string) => `Đang ${step.charAt(0).toLowerCase()}${step.slice(1)}`,
 		step: {
 			chatSearch: "Tìm tin trong chat",
+			chatSearchSessions: "Tìm phiên AI cũ",
 			chatRead: "Đọc tin nhắn",
 			chatInfo: "Xem thông tin chat",
 			chatList: "Xem danh sách chat",
@@ -604,6 +605,7 @@ export const viMachines = {
 				`Sửa ghi chú${isPrivate ? " riêng tư" : ""}${title === "" ? "" : ` «${title}»`}${mode === "append" ? ": thêm vào cuối" : mode === "replace" ? ": viết lại toàn bộ" : ""}`,
 			/** kb_remember in a session holding other people's messages: what the AI wants to keep in the user's memory. */
 			kbRemember: (topic: string, fact: string): string => `Ghi nhớ vào chủ đề «${topic}»: ${fact}`,
+			searchSessions: (query: string): string => `Tìm trong các phiên AI cũ trên máy: «${query}»`,
 			/** The user's own chat with themselves, named as the chat list names it. */
 			savedChat: "Cloud của tôi",
 			kbPrivate: "Riêng tư — chỉ bạn đọc được",

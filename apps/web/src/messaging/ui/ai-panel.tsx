@@ -236,10 +236,12 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	};
 
 	const [starting, setStarting] = useState(false);
-	/** «Phiên mới» and "/clear": the session goes to the archive, the next question opens the chat's next one. */
+	/** «Phiên mới» and "/clear": the session goes to the archive, the next question opens the chat's next one,
+	 *  which remembers again unless the user turns that off for it too. */
 	const newSession = () => {
 		if (starting) return;
 		setStarting(true);
+		setRemember(true);
 		void ai.newSession().then((done) => {
 			setStarting(false);
 			if (!done) toasts.show(copy.aiPanel.newSessionFailed);

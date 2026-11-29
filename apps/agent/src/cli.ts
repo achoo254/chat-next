@@ -18,6 +18,7 @@ import { status } from "./commands/status.ts";
 import { uninstall } from "./commands/uninstall.ts";
 import { importLegacySignIns } from "./identity/legacy-import.ts";
 import { Machine } from "./machine.ts";
+import { CHAT_SERVER } from "./machine-api.ts";
 import { logFile, tailLog } from "./log-tail.ts";
 import { registerMcpCommand } from "./mcp/cli-mcp-command.js";
 import { McpHost, type McpHostOptions } from "./mcp/mcp-host.js";
@@ -85,6 +86,9 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   let memoryOff: (threadId: string) => boolean = () => false;
   let memoryNeedsApproval: (threadId: string) => boolean = () => true;
   let isSensitive: (path: string) => boolean = () => true;
+  // chat_search_sessions: the machine's other sessions, and the link that opens one in AI Agent.
+  let searchSessions: NonNullable<McpHostOptions["searchSessions"]> = () => undefined;
+  let sessionUrl: (threadId: string) => string | undefined = () => undefined;
   const mcp = new McpHost(dir, {
     log,
     enabledGroups: () => config.get().mcpGroups,
@@ -99,6 +103,8 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
     memoryOff: (threadId) => memoryOff(threadId),
     memoryNeedsApproval: (threadId) => memoryNeedsApproval(threadId),
     isSensitive: (path) => isSensitive(path),
+    searchSessions: (owner, query, opts) => searchSessions(owner, query, opts),
+    sessionUrl: (threadId) => sessionUrl(threadId),
   });
   // tunelo's MCP for the sessions this service opens, served here: no `tunelo mcp` process per session.
   // Without it (the port could not be opened) the sessions fall back to `tunelo mcp` over stdio.
@@ -128,6 +134,11 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   memoryOff = (threadId) => machine.core.memoryOff(threadId);
   memoryNeedsApproval = (threadId) => machine.core.memoryNeedsApproval(threadId);
   isSensitive = (path) => machine.isSensitive(path);
+  searchSessions = (owner, query, opts) => (machine.core.sessionDir(owner) === undefined ? undefined : machine.core.searchSessions(owner, query, opts));
+  sessionUrl = (threadId) => {
+    const machineId = config.get().machineId;
+    return machineId ? `${CHAT_SERVER}/ai/${machineId}/s/${threadId}` : undefined;
+  };
   const portIndex = args.indexOf("--port");
   const portArg = portIndex >= 0 ? args[portIndex + 1] : undefined;
   const port = await machine.start(portArg ? Number(portArg) : undefined);

@@ -96,6 +96,8 @@ import { ATTACHMENTS_FOLDER, saveInFolder } from "../attachments/project-files.t
 import { type Trash, systemTrash } from "../safety/trash.ts";
 import { MEMORY_INDEX_WAIT_MS, type MemoryIndex, hasChatContext, memoryBlock, withMemory } from "./chat-memory.ts";
 import { ProjectConfigStore } from "./project-config.ts";
+import { type SessionHit, searchSessions } from "./session-search.ts";
+import { redact } from "../mcp/redact.ts";
 
 /** A refusal devices can say in the user's language: `reason` (+ `subject`) is stable, `message` is English. */
 export class AgentError extends Error {
@@ -2453,6 +2455,27 @@ export class AgentCore {
   /** What the thread's AI remembers needs the user's approval: other people's messages came into it (markFromOthers). */
   memoryNeedsApproval(threadId: string): boolean {
     return this.threads.get(threadId)?.meta.fromOthers === true;
+  }
+
+  /**
+   * chat_search_sessions of the thread's session: the other sessions kept on this machine whose messages hold the
+   * query's words. Never its own, an Advisor thread, one opened with memory off, or one working in a folder tunelo
+   * keeps the AI out of. `chatId`: only that conversation's sessions. The caller hides chats hidden from AI.
+   */
+  searchSessions(threadId: string, query: string, opts: { chatId?: string; limit: number }): SessionHit[] {
+    const sessions = [...this.threads.values()]
+      .filter((t) => t.meta.id !== threadId && !t.deleted && t.meta.kind !== "advisor" && t.meta.memoryOff !== true)
+      .filter((t) => opts.chatId === undefined || t.meta.chatId === opts.chatId)
+      .filter((t) => !this.opts.isSensitive(t.meta.dir))
+      .map((t) => ({
+        id: t.meta.id,
+        title: t.meta.title,
+        ...(t.meta.chatId !== undefined ? { chatId: t.meta.chatId } : {}),
+        updatedAt: t.meta.updatedAt,
+        ...(t.meta.fromOthers === true ? { fromOthers: true } : {}),
+        items: t.journal.all(),
+      }));
+    return searchSessions(sessions, query, opts.limit, (text) => redact(text));
   }
 
   /** The working folder of the thread's session (what chat_send_file may send from); undefined for an Advisor thread or one gone. */

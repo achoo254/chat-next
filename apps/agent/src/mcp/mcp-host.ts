@@ -25,6 +25,8 @@ import { randomUUID } from "node:crypto";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { WriteCard } from "../providers/types.ts";
 import { type ChatFileSession, type FileStamp, describeFiles } from "./chat-file-tools.js";
+import type { SessionSearchSession } from "./session-search-tools.js";
+import type { SessionHit } from "../core/session-search.ts";
 import { bodyExcerpt, cardHeaders, reachesLocal } from "./localman-cards.js";
 import {
 	GROUP_NAMES,
@@ -79,8 +81,16 @@ const TICKET_ENDED =
 	"This claude session's access to tunelo ended; start a new session.";
 /** The kb tools of the user's AI memory: refused in a session the user opened with memory off. */
 const MEMORY_TOOLS = ["remember", "memory_index"];
+/** Searching the machine's other sessions is recall too: a session with memory off does not reach them. */
+const MEMORY_RECALL_TOOLS = ["search_sessions"];
+const SEARCH_NOT_APPROVED = "Other people's messages came into this session, so searching the user's earlier sessions needs the user's approval, and they did not approve it.";
+
+/** Not writes, yet asked about on the device in a session holding other people's messages (memoryNeedsApproval). */
+function asksWithOthers(group: string, tool: string): boolean {
+	return (group === "kb" && tool === "remember") || (group === "chat" && tool === "search_sessions");
+}
 const MEMORY_NOT_APPROVED = "Other people's messages came into this session, so remembering needs the user's approval, and they did not approve it: nothing was remembered.";
-const MEMORY_OFF = "The user turned the AI's memory off for this session: nothing is remembered here and no memory index is loaded.";
+const MEMORY_OFF = "The user turned the AI's memory off for this session: nothing is remembered here, no memory index is loaded and earlier sessions are not searched.";
 const ADVISOR_ONLY = "Advisor's session only has advisor_weigh, advisor_git and advisor_grep.";
 const WEIGH_ONLY = "In a terminal, tunelo's MCP only has advisor_weigh.";
 const NOT_APPROVED =
@@ -130,6 +140,10 @@ export interface McpHostOptions {
 	memoryOff?: (owner: string) => boolean;
 	/** A session (by the label of its ticket) holding other people's messages (the chat inbox): its kb_remember is asked about on the device. */
 	memoryNeedsApproval?: (owner: string) => boolean;
+	/** chat_search_sessions of a session (by the label of its ticket): the other sessions' matches; undefined once its thread is gone. */
+	searchSessions?: (owner: string, query: string, opts: { chatId?: string; limit: number }) => SessionHit[] | undefined;
+	/** Where the user opens a session (by thread id) in AI Agent; undefined before the machine is registered. */
+	sessionUrl?: (threadId: string) => string | undefined;
 	/** Paths a session may never send from (tunelo's own folders, the user's secrets). */
 	isSensitive?: (path: string) => boolean;
 	log?: (line: string) => void;
@@ -208,7 +222,7 @@ export class McpHost {
 		if (ticket !== undefined && !this.tickets.owner(ticket)) throw new Error(TICKET_ENDED);
 		const id = randomUUID();
 		const context = createMcpContext(serverUrl, this.dir);
-		const session: McpSession = { context, tunnels: new LocalTunnels(context), ...(ticket ? { ticketed: true, chatFiles: this.chatFiles(ticket) } : {}) };
+		const session: McpSession = { context, tunnels: new LocalTunnels(context), ...(ticket ? { ticketed: true, chatFiles: this.chatFiles(ticket), sessionSearch: this.sessionSearch(ticket) } : {}) };
 		this.sessions.set(id, { session, tables: toolTables(session), ...(ticket ? { ticket, ticketTools: this.ticketTools(ticket) } : {}) });
 		return id;
 	}
@@ -232,6 +246,19 @@ export class McpHost {
 				if (waiting && waiting.length === 0) this.approvedFiles.delete(key);
 				return stamps;
 			},
+		};
+	}
+
+	/** What chat_search_sessions needs of the session with `ticket`: the core's search for its thread, and Chat's server. */
+	private sessionSearch(ticket: string): SessionSearchSession {
+		const chat = toolGroup("chat");
+		return {
+			search: (query, opts) => {
+				const owner = this.tickets.owner(ticket);
+				return owner === undefined ? undefined : this.options.searchSessions?.(owner, query, opts);
+			},
+			url: (threadId) => this.options.sessionUrl?.(threadId),
+			callApp: (tool, args) => (chat ? this.remote.call(chat, tool, args) : Promise.resolve(failure(new Error("The chat tools are not available")))),
 		};
 	}
 
@@ -306,17 +333,19 @@ export class McpHost {
 		if (!group.allowedTools.includes(tool)) {
 			return failure(new Error(`${tool} is not a tool tunelo offers`));
 		}
-		if (group.name === "kb" && MEMORY_TOOLS.includes(tool) && entry.ticket && this.options.memoryOff?.(who) === true) {
-			this.log(`mcp ${who}: kb ${tool} refused (memory off for this session)`);
+		const memoryTool = (group.name === "kb" && MEMORY_TOOLS.includes(tool)) || (group.name === "chat" && MEMORY_RECALL_TOOLS.includes(tool));
+		if (memoryTool && entry.ticket && this.options.memoryOff?.(who) === true) {
+			this.log(`mcp ${who}: ${group.name} ${tool} refused (memory off for this session)`);
 			return failure(new Error(MEMORY_OFF));
 		}
-		// Other people's messages came into this session: a message could talk its AI into remembering something, so the user decides.
-		if (group.name === "kb" && tool === "remember" && entry.ticket && this.options.memoryNeedsApproval?.(who) === true) {
+		// Other people's messages came into this session: a message could talk its AI into remembering something, or into
+		// reading the user's other sessions, so the user decides.
+		if (asksWithOthers(group.name, tool) && entry.ticket && this.options.memoryNeedsApproval?.(who) === true) {
 			const ticket = entry.ticket;
 			const approved = this.approvals.consume(ticket, group.name, tool, args) || (await this.askOnDevice(ticket, who, group, tool, args));
 			if (!approved) {
-				this.log(`mcp ${who}: kb remember refused (not approved)`);
-				return failure(new Error(MEMORY_NOT_APPROVED));
+				this.log(`mcp ${who}: ${group.name} ${tool} refused (not approved)`);
+				return failure(new Error(tool === "remember" ? MEMORY_NOT_APPROVED : SEARCH_NOT_APPROVED));
 			}
 		}
 		const refusal = await this.writeRefusal(entry.ticket, who, group, tool, args);
@@ -462,9 +491,8 @@ export class McpHost {
 	 */
 	async describeWrite(exposed: string, input: Record<string, unknown>, ticket?: string): Promise<WriteCard | undefined> {
 		const found = sessionTool(exposed);
-		// kb_remember is no write tool, yet a session holding other people's messages asks about it (memoryNeedsApproval).
-		const remember = found?.group.name === "kb" && found.tool === "remember";
-		if (!found || (!found.group.writeTools.includes(found.tool) && !remember)) return undefined;
+		// kb_remember and chat_search_sessions are no write tools, yet a session holding other people's messages asks about them (memoryNeedsApproval).
+		if (!found || (!found.group.writeTools.includes(found.tool) && !asksWithOthers(found.group.name, found.tool))) return undefined;
 		const text = (v: unknown) => (typeof v === "string" ? v : "");
 		if (found.group.name === "chat" && (found.tool === "send_message" || found.tool === "send_file")) {
 			const chatId = typeof input.chat_id === "number" ? input.chat_id : Number(input.chat_id);
@@ -506,6 +534,10 @@ export class McpHost {
 				summary: redact(`${replace ? "Rewrite" : "Add to"} your private note ${named ? `«${named}»` : text(input.id)}: ${preview}`),
 				write: { tool: exposed, title: named, space: "", visibility: "private", text: cut, textLength: body.length },
 			};
+		}
+		if (found.group.name === "chat" && found.tool === "search_sessions") {
+			const query = redact(text(input.query).slice(0, PREVIEW_CHARS));
+			return { summary: redact(`Search your earlier AI sessions on this machine for «${query}»`), write: { tool: exposed, text: query, textLength: text(input.query).length } };
 		}
 		if (found.group.name === "kb" && found.tool === "remember") {
 			const topic = redact(text(input.topic));

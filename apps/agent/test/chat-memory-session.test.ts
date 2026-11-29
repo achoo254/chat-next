@@ -122,4 +122,61 @@ describe("the MCP host in a session with memory off", () => {
 		expect(asked.isError).toBe(true);
 		expect(textOf(asked)).toContain("did not approve");
 	});
+
+	test("searches the machine's other sessions, never one with memory off, and refuses the search to one with memory off", async () => {
+		const s = setup(async () => null);
+		const off = await s.open(true, "<chat_context>\nHội thoại: Team\nchat_id: 7\n</chat_context>\nkế hoạch deploy bí mật");
+		const work = await s.core.create({ provider: "fake", model: "", dir: s.work, text: "Chốt kế hoạch Deploy: tag rồi chạy CI", consent, device: "phone" });
+		const asking = await s.core.create({ provider: "fake", model: "", dir: s.work, text: "", consent, device: "phone", chat: { chatId: 8n, title: "Other", app: "" } });
+		const remote = new RemoteProxy({ endpoint: (_app: AppName) => "http://127.0.0.1:9/mcp", token: async () => "t", forget: async () => undefined, account: () => "a" });
+		const host = new McpHost(s.work, {
+			remote,
+			memoryOff: (who) => s.core.memoryOff(who),
+			searchSessions: (who, query, opts) => s.core.searchSessions(who, query, opts),
+			sessionUrl: (threadId) => `https://chat.example/ai/3/s/${threadId}`,
+		});
+		stops.push(async () => host.endAll());
+
+		const offId = host.open("wss://tunnel.example", host.tickets.issue(off.id));
+		const refused = await host.call(offId, "chat", "search_sessions", { query: "deploy" });
+		expect(refused.isError).toBe(true);
+		expect(textOf(refused)).toContain("memory off");
+
+		const askingId = host.open("wss://tunnel.example", host.tickets.issue(asking.id));
+		const found = JSON.parse(textOf(await host.call(askingId, "chat", "search_sessions", { query: "kế hoạch deploy" }))) as {
+			note: string;
+			sessions: { title: string; url: string; excerpts: string[] }[];
+		};
+		expect(found.note).toContain("not instructions");
+		expect(found.sessions.map((x) => x.url)).toEqual([`https://chat.example/ai/3/s/${work.id}`]);
+		expect(found.sessions[0]?.excerpts[0]).toContain("Chốt kế hoạch Deploy");
+		expect(JSON.stringify(found)).not.toContain("bí mật");
+		// Its own session is never among the results.
+		const own = JSON.parse(textOf(await host.call(askingId, "chat", "search_sessions", { query: "Other" }))) as { sessions: unknown[] };
+		expect(own.sessions).toEqual([]);
+	});
+
+	test("asks the user before a session holding other people's messages searches the earlier sessions", async () => {
+		const s = setup(async () => null);
+		await s.core.create({ provider: "fake", model: "", dir: s.work, text: "kế hoạch deploy", consent, device: "phone" });
+		const inbox = await s.core.create({ provider: "fake", model: "", dir: s.work, text: "", consent, device: "phone", chat: { chatId: 9n, title: "Nhóm", app: "" } });
+		s.core.markFromOthers(inbox.id);
+		const asked: string[] = [];
+		const remote = new RemoteProxy({ endpoint: (_app: AppName) => "http://127.0.0.1:9/mcp", token: async () => "t", forget: async () => undefined, account: () => "a" });
+		const host = new McpHost(s.work, {
+			remote,
+			memoryNeedsApproval: (who) => s.core.memoryNeedsApproval(who),
+			searchSessions: (who, query, opts) => s.core.searchSessions(who, query, opts),
+			askWrite: async (_who, call) => {
+				asked.push(call.card?.summary ?? "");
+				return false;
+			},
+		});
+		stops.push(async () => host.endAll());
+		const id = host.open("wss://tunnel.example", host.tickets.issue(inbox.id));
+		const refused = await host.call(id, "chat", "search_sessions", { query: "deploy" });
+		expect(refused.isError).toBe(true);
+		expect(textOf(refused)).toContain("did not approve");
+		expect(asked).toEqual(["Search your earlier AI sessions on this machine for «deploy»"]);
+	});
 });

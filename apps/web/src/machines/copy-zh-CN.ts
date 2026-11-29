@@ -482,6 +482,7 @@ export const zhCNMachines: MachinesCopy = {
 		runningStep: (step) => `正在${step}`,
 		step: {
 			chatSearch: "搜索聊天消息",
+			chatSearchSessions: "搜索以前的 AI 会话",
 			chatRead: "读取消息",
 			chatInfo: "查看聊天信息",
 			chatList: "查看聊天列表",
@@ -571,6 +572,7 @@ export const zhCNMachines: MachinesCopy = {
 				`编辑${isPrivate ? "私人" : ""}笔记${title === "" ? "" : `「${title}」`}${mode === "append" ? "：追加到末尾" : mode === "replace" ? "：全部重写" : ""}`,
 			/** kb_remember in a session holding other people's messages: what the AI wants to keep in the user's memory. */
 			kbRemember: (topic: string, fact: string): string => `记入主题「${topic}」：${fact}`,
+			searchSessions: (query: string): string => `在本机以前的 AI 会话中搜索「${query}」`,
 			savedChat: "我的云端",
 			kbPrivate: "私有 —— 仅你可读",
 			kbTitle: "标题",

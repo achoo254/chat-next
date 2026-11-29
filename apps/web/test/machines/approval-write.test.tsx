@@ -32,6 +32,13 @@ const approval = (write: ApprovalWrite | undefined, input = '{"chat_id":48,"text
 	});
 
 describe("the words of a tool acting as the user", () => {
+	it("asks to search the earlier AI sessions with the words the AI looks for, in every language", () => {
+		const search = send({ tool: "chat_search_sessions", chatId: 0n, chatTitle: "", chatMembers: 0, text: "kế hoạch deploy", textLength: 15 });
+		expect(writeWords(viMachines, search, "").summary).toBe("Tìm trong các phiên AI cũ trên máy: «kế hoạch deploy»");
+		expect(writeWords(enMachines, search, "").summary).toBe("Search your earlier AI sessions on this machine for «kế hoạch deploy»");
+		expect(writeWords(zhCNMachines, search, "").summary).toBe("在本机以前的 AI 会话中搜索「kế hoạch deploy」");
+	});
+
 	it("says where a message goes, in every language", () => {
 		expect(writeWords(viMachines, send(), "")).toEqual({ summary: "Gửi vào «Nhóm dự án» (5 thành viên): Mai họp lúc 9 giờ", reason: viMachines.approval.write.reason });
 		expect(writeWords(enMachines, send(), "").summary).toBe("Send to «Nhóm dự án» (5 members): Mai họp lúc 9 giờ");

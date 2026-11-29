@@ -8,7 +8,8 @@
  * - `chat`, `localman`, `kb`: a few tools of the Chat, Localman and
  *   Knowledge Base MCP servers, which the service calls with the account's
  *   token for that app. `chat`
- *   also has `send_file`, run in the service (chat-file-tools.ts): it
+ *   also has `search_sessions` (session-search-tools.ts), which looks in the
+ *   machine's other AI sessions, and `send_file`, run in the service (chat-file-tools.ts): it
  *   uploads files of the session's folder with the server's internal upload
  *   tools, which no agent sees.
  *
@@ -26,6 +27,7 @@ import { registerTunnelTools } from "./mcp-server.js";
 import type { McpContext } from "./mcp-context.js";
 import type { LocalTunnels } from "./local-tunnels.js";
 import { type ChatFileSession, registerChatFileTools } from "./chat-file-tools.js";
+import { type SessionSearchSession, registerSessionSearchTools } from "./session-search-tools.js";
 
 export interface ToolAnnotations {
 	readOnlyHint?: boolean;
@@ -99,6 +101,8 @@ export interface McpSession {
 	 */
 	ticketed?: boolean;
 	chatFiles?: ChatFileSession;
+	/** Runs chat_search_sessions (the machine's other AI sessions); absent where the tools are only listed. */
+	sessionSearch?: SessionSearchSession;
 }
 
 export const GROUP_NAMES = ["tunnel", "chat", "localman", "kb", "hanhtrinh"] as const;
@@ -173,6 +177,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"forward_messages",
 			"start_private_chat",
 			"send_file",
+			// Searches the machine's other AI sessions, run in the service (session-search-tools.ts).
+			"search_sessions",
 			// Read-only monitoring of the server (VictoriaMetrics, VictoriaLogs); the Chat server answers its operators only.
 			"infra_status",
 			"query_metrics",
@@ -181,9 +187,11 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		writeTools: ["send_message", "send_media", "forward_messages", "start_private_chat", "send_file"],
 		twoStepTools: [],
 		register: (tools, session) => {
-			if (session.ticketed) registerChatFileTools(tools, session.chatFiles);
+			if (!session.ticketed) return;
+			registerChatFileTools(tools, session.chatFiles);
+			registerSessionSearchTools(tools, session.sessionSearch);
 		},
-		localTools: ["send_file"],
+		localTools: ["send_file", "search_sessions"],
 		// Bytes never travel in a tool call: send_file PUTs them to the URLs these answer.
 		internalTools: ["start_media_upload", "complete_media_upload"],
 	},

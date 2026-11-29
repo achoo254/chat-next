@@ -135,6 +135,8 @@ export function writeWords(t: MachinesCopy, write: ApprovalWrite, knownTitle: st
 			const topic = typeof write.title === "string" ? write.title : "";
 			return { summary: topic === "" ? null : w.kbRemember(topic, text), reason: w.reason };
 		}
+		case "chat_search_sessions":
+			return { summary: text === "" ? null : w.searchSessions(text), reason: w.reason };
 		default:
 			return { summary: null, reason: w.reason };
 	}

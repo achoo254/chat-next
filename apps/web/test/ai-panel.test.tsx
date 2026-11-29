@@ -448,6 +448,10 @@ describe("the chat's session on the machine", () => {
 		expect(within(shown).getByText("Phiên này không ghi nhớ")).toBeTruthy();
 		// Once the session exists, the choice is no longer offered.
 		expect(within(shown).queryByRole("checkbox", { name: "Ghi nhớ trong phiên này" })).toBeNull();
+		// The chat's next session remembers again: the choice was for that one session.
+		await userEvent.click(within(shown).getByRole("button", { name: "Bắt đầu phiên mới, phiên cũ vào lưu trữ" }));
+		const again = await within(shown).findByRole("checkbox", { name: "Ghi nhớ trong phiên này" }, LONG);
+		expect((again as HTMLInputElement).checked).toBe(true);
 	});
 
 	it("offers Localman's quick actions on a message with a request, and asks the session to run it", async () => {
@@ -540,6 +544,7 @@ describe("helpers", () => {
 		expect(toolStep("Bash", step)).toBe("Chạy lệnh");
 		expect(toolStep("mcp__tunelo__kb_remember", step)).toBe("Ghi nhớ");
 		expect(toolStep("mcp__tunelo__kb_memory_index", step)).toBe("Đọc trí nhớ");
+		expect(toolStep("mcp__tunelo__chat_search_sessions", step)).toBe("Tìm phiên AI cũ");
 		expect(toolStep("mcp__tunelo__kb_update_note", step)).toBe("Sửa ghi chú");
 		expect(toolStep("mcp__other__send_message", step)).toBe("Dùng công cụ send message");
 		expect(toolStep("custom_tool", step)).toBe("Dùng công cụ custom tool");

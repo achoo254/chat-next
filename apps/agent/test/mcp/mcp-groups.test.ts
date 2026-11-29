@@ -75,7 +75,7 @@ describe("the tool groups", () => {
 			chat?.register?.(table, { context, tunnels: new LocalTunnels(context), ...(ticketed ? { ticketed } : {}) });
 			return table.entries().map(([name]) => name);
 		};
-		expect(listed(true)).toEqual(["send_file"]);
+		expect(listed(true)).toEqual(["send_file", "search_sessions"]);
 		expect(listed(false)).toEqual([]);
 	});
 
