@@ -9,9 +9,10 @@ import { TermSignalKind } from "@achoo254/chat-proto/remote/remote";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MachineLink, type Timers } from "../../src/machines/link/machine-link.ts";
 import { BUSY_RETRY_MS, HISTORY_TIMEOUT_MS, type HistoryReply } from "../../src/terminal/terminal-history-requests.ts";
-import { ACK_MS, DIRECT_WAIT_MS, TerminalLink, type LiveScreen, type TerminalSink, type TerminalStatus } from "../../src/terminal/terminal-link.ts";
+import { ACK_MS, DIRECT_WAIT_MS, PING_MS, RELAY_PROBE_TICKS, TerminalLink, type LiveScreen, type TerminalSink, type TerminalStatus } from "../../src/terminal/terminal-link.ts";
 import { defaultAnswer, FakeMachine, until } from "./fake-machine.ts";
-import { FakePeers, FakeTerminalHost, serverFrames } from "./fake-terminal.ts";
+import { MIN_PATH_SAMPLES, SLOWER_MARGIN_MS } from "../../src/terminal/terminal-path-choice.ts";
+import { decodeClientFrame, FakePeers, FakeTerminalHost, serverFrames } from "./fake-terminal.ts";
 
 const URL_A = "wss://abc.tunnel.hoandat.com";
 const dec = new TextDecoder();
@@ -106,6 +107,8 @@ let peers: FakePeers;
 let timers: ManualTimers;
 let carrier: MachineLink;
 let link: TerminalLink;
+/** Added to the link's clock: how a test makes a path take longer. */
+let lag = 0;
 
 async function setup(options: { direct: boolean }): Promise<void> {
 	machine = await FakeMachine.create();
@@ -124,8 +127,9 @@ async function setup(options: { direct: boolean }): Promise<void> {
 		purpose: "terminal",
 	});
 	timers = new ManualTimers();
+	lag = 0;
 	let draw = 0;
-	link = new TerminalLink({ carrier, peers: options.direct ? peers.factory : null, iceServers: [], timers, clock: () => timers.now(), random: () => (draw++ * 0.37) % 1 });
+	link = new TerminalLink({ carrier, peers: options.direct ? peers.factory : null, iceServers: [], timers, clock: () => timers.now() + lag, random: () => (draw++ * 0.37) % 1 });
 }
 
 afterEach(() => {
@@ -363,6 +367,121 @@ describe("the direct path", () => {
 		await until(() => status().kind === "open" && (status() as { rttMs: number | null }).rttMs === 12, "rtt");
 		expect(status()).toEqual({ kind: "open", path: "direct", rttMs: 12, directIssue: "" });
 		expect(host.frames.filter((f) => f.frame.type === "attach").length).toBe(attaches);
+	});
+
+	/**
+	 * Round trips of both paths while direct: the relay's answer comes with no lag, then the direct path's Pongs
+	 * after `directMs` (its Pings are held until every relay probe was answered, so the lag never falls inside a
+	 * relay round trip). With `output`, the program prints while each Ping is in flight. Returns the relay probes.
+	 */
+	async function measurePaths(directMs: number, options: { output?: number } = {}): Promise<number> {
+		const tin = peers.last.channel("term-in");
+		const deliver = tin.deliverTo;
+		const held: Uint8Array[] = [];
+		tin.deliverTo = (frame) => {
+			if (decodeClientFrame(frame)?.type === "ping") held.push(frame);
+			else deliver?.(frame);
+		};
+		const request = carrier.request.bind(carrier);
+		const probes: Promise<unknown>[] = [];
+		carrier.request = (body) => {
+			const answer = request(body);
+			if (body.case === "ping") probes.push(answer);
+			return answer;
+		};
+		for (let i = 0; i < MIN_PATH_SAMPLES * RELAY_PROBE_TICKS; i++) {
+			timers.advance(PING_MS);
+			await Promise.all(probes);
+			await new Promise((r) => setTimeout(r, 0));
+			lag += directMs;
+			if (options.output !== undefined) host.print(options.output, ".");
+			for (const frame of held.splice(0)) deliver?.(frame);
+			await new Promise((r) => setTimeout(r, 0));
+		}
+		tin.deliverTo = deliver;
+		carrier.request = request;
+		return probes.length;
+	}
+
+	it("leaves a direct path slower than the relay, says why, and tells the machine to drop the peer", async () => {
+		const session = host.open();
+		const screen = new Screen();
+		await openDirect(session, screen);
+		host.print(session, "one ");
+		await until(() => screen.text === "one ", "one");
+		await measurePaths(SLOWER_MARGIN_MS + 80);
+		await until(() => path() === "relay", "relay");
+		expect(status()).toMatchObject({ kind: "open", path: "relay", directIssue: "slower" });
+		await until(() => machine.sent("termSignal").some((s) => s.kind === TermSignalKind.END), "end");
+		expect(peers.last.closed).toBe(true);
+		host.print(session, "two");
+		await until(() => screen.text === "one two", "no byte lost or shown twice");
+		type(session, "ls\r");
+		await until(() => host.keystrokes.some((k) => k.text === "ls\r"), "keystroke");
+		expect(host.keystrokes.at(-1)).toEqual({ session, text: "ls\r", path: "relay" });
+	});
+
+	it("keeps a direct path that is not clearly slower than the relay", async () => {
+		const session = host.open();
+		await openDirect(session, new Screen());
+		expect(await measurePaths(SLOWER_MARGIN_MS - 5)).toBeGreaterThanOrEqual(MIN_PATH_SAMPLES);
+		await new Promise((r) => setTimeout(r, 20));
+		expect(status()).toMatchObject({ kind: "open", path: "direct", directIssue: "" });
+		expect(machine.sent("termSignal").some((s) => s.kind === TermSignalKind.END)).toBe(false);
+	});
+
+	it("does not count a Pong that waited behind output: a busy terminal keeps its direct path", async () => {
+		const session = host.open();
+		const screen = new Screen();
+		await openDirect(session, screen);
+		// Every Pong comes late, but each one came after output on the ordered channel: queueing, not the path.
+		expect(await measurePaths(SLOWER_MARGIN_MS + 80, { output: session })).toBeGreaterThanOrEqual(MIN_PATH_SAMPLES);
+		await new Promise((r) => setTimeout(r, 20));
+		expect(status()).toMatchObject({ kind: "open", path: "direct", directIssue: "" });
+		expect(screen.text.endsWith("......")).toBe(true);
+	});
+
+	it("goes back to the usual retry schedule once a reopened direct path is kept", async () => {
+		const session = host.open();
+		await openDirect(session, new Screen());
+		await measurePaths(SLOWER_MARGIN_MS + 80);
+		await until(() => path() === "relay", "relay");
+		timers.advance(15_000);
+		await until(() => peers.made.length === 2 && peers.last.remoteSdp !== "", "second offer");
+		host.connectDirect(peers.last);
+		await until(() => path() === "direct", "direct again");
+		// This time the direct path is not slower: kept.
+		await measurePaths(SLOWER_MARGIN_MS - 5);
+		expect(path()).toBe("direct");
+		// It drops for another reason: the next try comes after 15 s again, not 30 s.
+		host.dropDirect(peers.last);
+		await until(() => path() === "relay", "relay after the drop");
+		expect(status()).toMatchObject({ directIssue: "ice_disconnected" });
+		timers.advance(15_000);
+		await until(() => peers.made.length === 3, "third offer after 15 s");
+	});
+
+	it("opens a direct path dropped for being slower again later and later", async () => {
+		const session = host.open();
+		await openDirect(session, new Screen());
+		await measurePaths(SLOWER_MARGIN_MS + 80);
+		await until(() => path() === "relay", "relay");
+		// First retry after 15 s: the path is still slower.
+		timers.advance(15_000);
+		await until(() => peers.made.length === 2 && peers.last.remoteSdp !== "", "second offer");
+		host.connectDirect(peers.last);
+		await until(() => path() === "direct", "direct again");
+		await measurePaths(SLOWER_MARGIN_MS + 80);
+		await until(() => path() === "relay", "relay again");
+		// The next try does not start over at 15 s.
+		timers.advance(15_000);
+		await new Promise((r) => setTimeout(r, 20));
+		expect(peers.made.length).toBe(2);
+		timers.advance(15_000);
+		await until(() => peers.made.length === 3, "third offer after 30 s");
+		// A try that does not open says it timed out, not that the path is slower.
+		timers.advance(DIRECT_WAIT_MS);
+		await until(() => status().kind === "open" && (status() as { directIssue: string }).directIssue === "timeout", "timeout");
 	});
 
 	it("waits 5 s for the direct path, then uses the relay and tells the machine to drop the peer", async () => {

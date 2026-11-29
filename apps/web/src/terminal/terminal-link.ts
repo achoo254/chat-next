@@ -2,10 +2,12 @@
 // docs/terminal-wire.md section 8), shared by every terminal tab of the
 // machine. Terminal frames go straight to the machine's terminal process over
 // WebRTC (two data channels, term-in and term-out) when a direct path opens
-// within 5 s; otherwise, and whenever that path drops, they go as TermData
-// over a second end-to-end connection that carries nothing but the terminal
-// (the carrier). The carrier also carries the WebRTC signaling, so the DTLS
-// fingerprints in the SDP are the ones the paired machine sent.
+// within 5 s; otherwise, whenever that path drops, and when it is slower than
+// the relay (both are measured while direct: terminal Pings on the data
+// channel, end-to-end pings on the carrier), they go as TermData over a second
+// end-to-end connection that carries nothing but the terminal (the carrier).
+// The carrier also carries the WebRTC signaling, so the DTLS fingerprints in
+// the SDP are the ones the paired machine sent.
 //
 // Output is applied strictly by offset: a frame past what is applied is a gap
 // (dropped, then asked again with Attach), bytes before it are duplicates
@@ -41,6 +43,7 @@ import {
 	validDim,
 	type ServerFrame,
 } from "./terminal-wire.ts";
+import { addSample, directSlower, judged } from "./terminal-path-choice.ts";
 
 type FrameBody = NonNullable<MessageInitShape<typeof FrameSchema>["body"]>;
 
@@ -51,6 +54,8 @@ export const ACK_BYTES = 16 * 1024;
 /** ...or this long after the first byte not acknowledged. */
 export const ACK_MS = 50;
 export const PING_MS = 500;
+/** While direct, the relay's round trip is measured every this many Pings (once a second). */
+export const RELAY_PROBE_TICKS = 2;
 /** The barrier's Pong never came (the relay died meanwhile): go direct anyway. */
 export const BARRIER_MS = 2_000;
 /** A gap asks again at most this often per session. */
@@ -268,6 +273,20 @@ interface Generation {
 	retryTimer: unknown;
 	retries: number;
 	directIssue: string;
+	/** Pings sent on the direct path, not answered yet: their Pongs are the direct path's round trips. */
+	readonly directPings: Map<number, number>;
+	/**
+	 * Frames other than Pong received in this generation. A direct Ping whose Pong came after other frames waited
+	 * behind them on the ordered channel (queueing, not the path), so it is no sample.
+	 */
+	framesIn: number;
+	/** The direct path was dropped for being slower: its retries keep growing until a reopened one is kept. */
+	slowerBackoff: boolean;
+	/** Round trips of the direct path and of the relay while direct, to judge which is shorter. */
+	directRtts: number[];
+	relayRtts: number[];
+	/** Pings sent while direct, to probe the relay every RELAY_PROBE_TICKS of them. */
+	directTicks: number;
 }
 
 const systemTimers: Timers = {
@@ -529,6 +548,12 @@ export class TerminalLink {
 			retryTimer: null,
 			retries: 0,
 			directIssue: "",
+			directPings: new Map(),
+			framesIn: 0,
+			slowerBackoff: false,
+			directRtts: [],
+			relayRtts: [],
+			directTicks: 0,
 		};
 		this.gen = gen;
 		if (this.deps.peers === null) {
@@ -718,7 +743,8 @@ export class TerminalLink {
 		gen.fallbackTimer = null;
 		this.timers.clearTimeout(gen.retryTimer);
 		gen.retryTimer = null;
-		gen.retries = 0;
+		// A direct path dropped for being slower opens again later and later, until one is measured and kept.
+		if (!gen.slowerBackoff) gen.retries = 0;
 		gen.directIssue = "";
 		if (gen.sendPath === null) {
 			this.startPath(gen, "direct");
@@ -804,7 +830,7 @@ export class TerminalLink {
 			if (this.gen !== gen || gen.direct !== null || gen.sendPath !== "relay") return;
 			this.startDirect(gen);
 			if (this.gen === gen && gen.direct !== null) {
-				gen.fallbackTimer = this.timers.setTimeout(() => this.giveUpDirect(gen, gen.directIssue || "timeout"), DIRECT_WAIT_MS);
+				gen.fallbackTimer = this.timers.setTimeout(() => this.giveUpDirect(gen, gen.directIssue === "slower" ? "timeout" : gen.directIssue || "timeout"), DIRECT_WAIT_MS);
 			}
 		}, delay);
 	}
@@ -813,6 +839,10 @@ export class TerminalLink {
 		const attempt = gen.direct;
 		if (attempt === null) return;
 		gen.direct = null;
+		gen.directPings.clear();
+		gen.directRtts = [];
+		gen.relayRtts = [];
+		gen.directTicks = 0;
 		this.timers.clearTimeout(attempt.disconnectTimer);
 		attempt.tin.onopen = attempt.tin.onclose = attempt.tout.onopen = attempt.tout.onclose = null;
 		attempt.tout.onmessage = null;
@@ -888,6 +918,7 @@ export class TerminalLink {
 		if (this.gen !== gen) return;
 		const frame = decodeServerFrame(bytes);
 		if (frame === null) return;
+		if (frame.type !== "pong") gen.framesIn += 1;
 		switch (frame.type) {
 			case "hello":
 				if (frame.version !== WIRE_VERSION) return this.fail("unsupported");
@@ -939,6 +970,15 @@ export class TerminalLink {
 				if (gen.barrier?.token === frame.micros) return this.finishBarrier(gen);
 				if (gen.standbyPing === frame.micros) return;
 				this.showRtt(this.clock() - frame.micros / 1000, false);
+				{
+					const framesAtSend = gen.directPings.get(frame.micros);
+					if (framesAtSend === undefined) return;
+					gen.directPings.delete(frame.micros);
+					// Only a Pong that came with nothing before it measures the path.
+					if (framesAtSend !== gen.framesIn) return;
+					addSample(gen.directRtts, this.clock() - frame.micros / 1000);
+					this.judgePaths(gen);
+				}
 				return;
 			case "error":
 				return this.machineError(gen, frame.session, frame.code);
@@ -1101,7 +1141,41 @@ export class TerminalLink {
 	private tick(): void {
 		const gen = this.gen;
 		if (gen === null || gen.sendPath === null || gen.barrier !== null) return;
-		this.transmit(gen, gen.sendPath, encodePing(this.nextPing()));
+		const micros = this.nextPing();
+		if (!this.transmit(gen, gen.sendPath, encodePing(micros)) || gen.sendPath !== "direct") return;
+		gen.directPings.set(micros, gen.framesIn);
+		// A Ping never answered (the frame was lost) is not kept for ever.
+		if (gen.directPings.size > 20) gen.directPings.delete(gen.directPings.keys().next().value ?? micros);
+		gen.directTicks += 1;
+		if (gen.directTicks % RELAY_PROBE_TICKS === 0) this.probeRelay(gen);
+	}
+
+	/** One round trip of the relay: an end-to-end ping on the carrier, answered by the machine's agent. */
+	private probeRelay(gen: Generation): void {
+		const attempt = gen.direct;
+		const start = this.clock();
+		this.deps.carrier.request({ case: "ping", value: {} }).then(
+			() => {
+				// Samples of an earlier direct attempt do not count for this one.
+				if (this.gen !== gen || gen.direct !== attempt) return;
+				addSample(gen.relayRtts, this.clock() - start);
+				this.judgePaths(gen);
+			},
+			() => undefined,
+		);
+	}
+
+	/** On the direct path and it is clearly slower than the relay: the relay carries the link (tried direct again later). */
+	private judgePaths(gen: Generation): void {
+		if (this.gen !== gen || gen.sendPath !== "direct" || gen.barrier !== null || gen.direct?.open !== true) return;
+		if (directSlower(gen.directRtts, gen.relayRtts)) {
+			gen.slowerBackoff = true;
+			this.directEnded(gen, "slower", true);
+		} else if (gen.slowerBackoff && judged(gen.directRtts, gen.relayRtts)) {
+			// Measured and kept: a later drop retries on the usual schedule again.
+			gen.slowerBackoff = false;
+			gen.retries = 0;
+		}
 	}
 
 	/** A Ping value (microseconds of the clock) never used before. */

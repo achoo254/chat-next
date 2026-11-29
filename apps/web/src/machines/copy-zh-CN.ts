@@ -937,6 +937,7 @@ export const zhCNMachines: MachinesCopy = {
 		directHint: "直接连到机器（WebRTC，端到端加密）",
 		relayHint: "经过中继，仍是端到端加密",
 		fellBack: "暂时无法直连机器，终端正经过中继。页面会自动重试。",
+		slowerDirect: "直连机器比中继更慢，终端正经过中继。页面稍后会重新测量。",
 		failedShort: "无法打开",
 		failed: {
 			refused: "电脑尚未接受此设备，因此无法打开终端。请几秒后再试。",

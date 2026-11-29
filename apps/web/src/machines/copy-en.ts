@@ -945,6 +945,7 @@ export const enMachines: MachinesCopy = {
 		directHint: "Straight to the machine (WebRTC, end-to-end encrypted)",
 		relayHint: "Through the relay, still end-to-end encrypted",
 		fellBack: "No direct path to the machine yet, so the terminal goes through the relay. The page keeps trying.",
+		slowerDirect: "The direct path to the machine is slower than the relay, so the terminal goes through the relay. The page measures again later.",
 		failedShort: "Could not open",
 		failed: {
 			refused: "The machine has not accepted this device, so the terminal cannot open. Try again in a few seconds.",

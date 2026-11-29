@@ -996,7 +996,7 @@ export function TerminalDock({
 			)}
 			{(notice !== "" || relayNote) && (
 				<p className={notice !== "" ? "tx-note" : "tx-note relay"} role="status">
-					{notice !== "" ? notice : tt.fellBack}
+					{notice !== "" ? notice : status.kind === "open" && status.directIssue === "slower" ? tt.slowerDirect : tt.fellBack}
 				</p>
 			)}
 			{fileNote !== "" && (

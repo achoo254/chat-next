@@ -310,6 +310,29 @@ Peer cũ ấy bị agent mới đóng sau thời gian chờ (xem "Kết nối m�
 - `conn_state direct` có thể đến nhiều hơn hai lần (ví dụ khi ICE chọn lại cặp ứng viên). Client xử lý mỗi lần là idempotent: chỉ cập nhật nhãn và `rttMs`.
 - `Pong` của rào `Ping`/`Pong` khi đổi đường có thể quay về trên đường **kia**, không nhất thiết đường đã gửi `Ping`. Client khớp theo `clientMicros`, bất kể `Pong` đến bằng đường nào.
 
+### Chọn đường (client)
+
+Đường thẳng không phải lúc nào cũng ngắn hơn: giữa hai máy ở hai nhà mạng khác nhau, mỗi bên gần máy chủ relay nhưng xa
+nhau (đo 29/11/2026: thẳng khoảng 112 ms khứ hồi, relay khoảng 60 ms). Daemon gửi trên đường thẳng mỗi khi nó mở, nên
+muốn đi relay thì client phải bỏ hẳn peer. Client web ([`terminal-link.ts`](../apps/web/src/terminal/terminal-link.ts),
+ngưỡng ở [`terminal-path-choice.ts`](../apps/web/src/terminal/terminal-path-choice.ts)):
+
+- Khi đang gửi trên đường thẳng, đo cả hai đường: khứ hồi `Ping`/`Pong` terminal đã gửi trên đường thẳng (mỗi 500 ms),
+  và khứ hồi `ping` E2E trên chính kết nối terminal (đi relay tới agent của máy, mỗi giây). Giữ 5 mẫu mới nhất mỗi đường.
+  `ping` E2E do agent trả lời nên thiếu chặng agent ⟷ daemon cục bộ (dưới vài ms), nằm trong ngưỡng 20 ms.
+- `Term-out` có thứ tự nên `Pong` phải xếp sau đầu ra đang chờ. Mẫu đường thẳng bị bỏ khi có khung nào khác `Pong` tới
+  trong lúc `Ping` của nó đang bay (đó là thời gian xếp hàng, không phải độ dài đường). Mỗi đường lấy **khứ hồi nhỏ nhất**
+  trong các mẫu, không lấy trung vị, cũng vì lý do đó.
+- Có ít nhất 3 mẫu mỗi đường mà khứ hồi nhỏ nhất của đường thẳng lớn hơn của relay quá **20 ms** thì client bỏ đường thẳng
+  như khi nó rớt: gửi `TermSignal END`, `Attach` lại trên relay theo mục 4 (không mất, không lặp byte). Lý do hiện cho
+  người dùng là `slower`.
+- Thử lại đường thẳng theo lịch thường (15 s, 30 s, 1, 2, 5 phút). Sau `slower`, lịch không đặt lại khi đường thẳng mở lại,
+  nên các lần thử giãn dần tới 5 phút; mỗi lần đường thẳng được đo lại từ đầu. Khi một lần mở lại đo đủ mẫu mà không chậm
+  hơn, đường thẳng được giữ và lịch về lại 15 s cho lần rớt sau. Lần thử không mở được thì báo `timeout`, không báo `slower`.
+- Ở mức trần, cứ 5 phút đường thẳng mở lại vài giây để đo (qua rào `Ping`/`Pong`, `Attach` lại), rồi quay về relay nếu
+  vẫn chậm; trong mấy giây đó phím đi đường chậm.
+- Không đổi gì ở agent hay daemon: đây chỉ là quyết định của client.
+
 ### Agent giám sát daemon
 
 - Binary: `TUNELO_TERM_HOST_BIN`, rồi `<thư mục cấu hình>/term-host/bin/current/tunelo-term-host[.exe]`, rồi thư mục chứa binary agent. Bản mới được đặt sẵn ở `term-host/bin/next/` (bước tải của phase phát hành); agent chuyển `next` → `current` chỉ khi không có daemon nào chạy (trước khi khởi động daemon), nên cập nhật không cắt shell đang mở. Daemon đang chạy được thay sớm hơn khi mọi phiên còn sống trong nó đều là AI của một thread và AI đó nghỉ: AI báo không có lượt nào đang chạy, và transcript không đổi trong 10 phút. Khi đó agent gửi `shutdown`, khởi động bản mới, rồi mở lại từng AI với `--resume` theo đúng kích thước cũ. Phiên không thuộc thread nào (ví dụ CLI của AI vẫn chạy sau khi thread bị xoá) cũng được kết thúc trong lần thay đó, với điều kiện agent đọc được các chương trình con của daemon (`ps`, `lsof`), mỗi chương trình là CLI của một AI, và không phiên nào của AI đó trong thư mục làm việc của nó được ghi trong 10 phút; bản ghi cuộc trò chuyện vẫn còn để mở lại. Còn một shell thường, một chương trình không AI nào nhận, một AI đang chạy lượt, hoặc không đọc được các chương trình thì daemon cũ vẫn giữ nguyên; lý do còn chờ được ghi vào log agent mỗi lần đổi lý do.

@@ -980,6 +980,7 @@ export const viMachines = {
 		directHint: "Nối thẳng tới máy (WebRTC, mã hoá đầu cuối)",
 		relayHint: "Đi qua relay, vẫn mã hoá đầu cuối",
 		fellBack: "Chưa nối thẳng được tới máy nên terminal đang đi qua relay. Trang sẽ tự thử lại.",
+		slowerDirect: "Đường nối thẳng tới máy chậm hơn relay nên terminal đang đi qua relay. Trang sẽ tự đo lại sau.",
 		failedShort: "Không mở được",
 		failed: {
 			refused: "Máy chưa nhận thiết bị này nên chưa mở terminal được. Thử lại sau ít giây.",
