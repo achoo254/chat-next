@@ -339,9 +339,10 @@ jobs:
       - run: pnpm proto:gen
       - run: git diff --exit-code -- packages/proto-ts/src/gen server/gen
 
-  # The race tests on three runners: the bridge engine, the slowest package
-  # (about 2 minutes of tests that run one after another), split in two by
-  # test name, and every other package (new ones too) together.
+  # The race tests in two halves of about equal length: the three slowest
+  # packages after the bridge engine in one, the engine and every other
+  # package (new ones too) in the other. (Splitting the engine itself onto a
+  # third runner made the rest slower than the engine half had been.)
   go-test:
     needs: changes
     if: needs.changes.outputs.go == 'true'
@@ -350,7 +351,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [engine-1, engine-2, others]
+        part: [engine-and-rest, chat-api-botupdates]
     name: go-test (${{ matrix.part }})
     permissions:
       contents: read
@@ -388,28 +389,22 @@ jobs:
         env:
           PART: ${{ matrix.part }}
         run: |
-          engine=app.local/server/internal/bridge/engine
-          if [ "$PART" = others ]; then
-            pkgs="$(go list ./... | grep -vxF "$engine")"
-            test -n "$pkgs"
-            # shellcheck disable=SC2086 # one package per word
-            go test -race -count=1 $pkgs
-            exit 0
+          heavy='/internal/(chat|api|botupdates)$'
+          if [ "$PART" = chat-api-botupdates ]; then
+            pkgs="$(go list ./... | grep -E "$heavy")"
+          else
+            pkgs="$(go list ./... | grep -vE "$heavy")"
           fi
-          # Every other test of the sorted list, so new tests spread over both
-          # halves. -list builds the same race binary the run then uses.
-          n="${PART#engine-}"
-          names="$(go test -race -list '.*' "$engine" | grep -E '^(Test|Example|Fuzz)' | sort | awk -v n="$n" 'NR % 2 == n % 2')"
-          test -n "$names"
-          echo "engine half $n: $(echo "$names" | wc -l) tests"
-          go test -race -count=1 -run "^($(echo "$names" | paste -sd'|'))\$" "$engine"
-      # Go format, vet and golangci-lint ride on the second engine half, the
-      # shortest Go job; they run even when its tests fail.
-      - if: matrix.part == 'engine-2' && (success() || failure())
+          test -n "$pkgs"
+          # shellcheck disable=SC2086 # one package per word
+          go test -race -count=1 $pkgs
+      # Go format, vet and golangci-lint ride on the engine half; they run even
+      # when its tests fail.
+      - if: matrix.part == 'engine-and-rest' && (success() || failure())
         run: test -z "$(gofmt -l .)"
-      - if: matrix.part == 'engine-2' && (success() || failure())
+      - if: matrix.part == 'engine-and-rest' && (success() || failure())
         run: go vet ./...
-      - if: matrix.part == 'engine-2' && (success() || failure())
+      - if: matrix.part == 'engine-and-rest' && (success() || failure())
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.12.2
