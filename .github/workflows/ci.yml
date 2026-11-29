@@ -39,9 +39,9 @@ jobs:
       actions: read
     outputs:
       typescript: ${{ steps.pick.outputs.typescript }}
-      agent-windows: ${{ steps.pick.outputs.agent-windows }}
+      agent: ${{ steps.pick.outputs.agent }}
       capture-windows: ${{ steps.pick.outputs.capture-windows }}
-      web-perf: ${{ steps.pick.outputs.web-perf }}
+      web: ${{ steps.pick.outputs.web }}
       zalo-sidecar: ${{ steps.pick.outputs.zalo-sidecar }}
       proto: ${{ steps.pick.outputs.proto }}
       go: ${{ steps.pick.outputs.go }}
@@ -84,9 +84,10 @@ jobs:
           }
           touch "$RUNNER_TEMP/changed"
           pick typescript "" '^(server/|apps/capture/|docs/|plans/|deploy/|\.github/|[^/]+\.md$)'
-          pick agent-windows "$deps|^(apps/agent/|packages/)"
+          pick agent "$deps|^(apps/agent/|packages/)"
           pick capture-windows '^apps/capture/'
-          pick web-perf "$deps|^(apps/web/|packages/|brand/)"
+          # The web tests also read the nginx config and the shared vectors.
+          pick web "$deps|^(apps/web/|packages/|brand/|infra/chat/nginx/|spec/)"
           pick zalo-sidecar '^(server/internal/bridge/adapters/zalo/sidecar/|infra/chat/zalo-sandbox/)'
           pick proto "$deps|^(proto/|packages/proto-ts/|server/gen/|server/go\.(mod|sum)$)"
           pick go '^(server/|spec/|sdk/)'
@@ -122,26 +123,65 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      # `pnpm test` without its two long suites, which run in parallel below
+      # (web split in two, agent on its own): the same tests, on more runners.
+      - run: pnpm -r --if-present --filter '!@app/web' --filter '!@achoo254/tunelo-agent' test
+      - run: pnpm test:scripts
+      # The SDK packages: @achoo254/chat-client assembles
+      # its dist/ from the workspace packages, the Bot SDK compiles its own.
+      - run: pnpm build:packages
+
+  # The web app's suite, the longest (about 5 minutes alone), in two halves.
+  test-web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    name: test-web (${{ matrix.shard }}/2)
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @app/web exec vitest run --shard=${{ matrix.shard }}/2
+
+  test-agent:
+    needs: changes
+    if: needs.changes.outputs.agent == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       # The agent's tests that need the release's runtime (Bun) run, not skip.
       - uses: ./.github/actions/setup-bun
-      - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm --filter @achoo254/tunelo-agent test
       # The agent's Observatory store (bun:sqlite) inside a compiled Bun
       # executable, built for Linux as agent-release.yml builds tunelo.
       - name: Observatory store in a compiled Bun executable
         run: |
           bun build --compile --target=bun-linux-x64 apps/agent/test/support/observatory-store-compiled-smoke.ts --outfile "$RUNNER_TEMP/observatory-smoke"
           "$RUNNER_TEMP/observatory-smoke"
-      # The SDK packages: @achoo254/chat-client assembles
-      # its dist/ from the workspace packages, the Bot SDK compiles its own.
-      - run: pnpm build:packages
 
   # What only Windows shows of the background agent: DPAPI, junctions,
   # netstat/tasklist/PowerShell listings (apps/agent/test/os-integration.test.ts).
-  # The rest of the agent's suite is POSIX-minded and runs on Linux above.
+  # The rest of the agent's suite is POSIX-minded and runs on Linux (test-agent).
   agent-windows:
     needs: changes
-    if: needs.changes.outputs.agent-windows == 'true'
+    if: needs.changes.outputs.agent == 'true'
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -185,7 +225,7 @@ jobs:
   # Budgets live in apps/web/test/perf/budgets.ts; `pnpm perf` runs the same locally.
   web-perf:
     needs: changes
-    if: needs.changes.outputs.web-perf == 'true'
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
