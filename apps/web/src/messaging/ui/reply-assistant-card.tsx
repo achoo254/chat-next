@@ -109,6 +109,7 @@ export default function ReplyAssistantCard({ chat, topicId, onUseDraft }: ReplyA
 					{result.drafts.map((draft, index) =>
 						dropped.has(`${analysisId}:${index}`) ? null : (
 							<div className="ra-draft" key={`${analysisId}:${index}`} aria-label={t.reply.draftLabel(index + 1)} role="group">
+								{draft.tone !== "" && <p className="muted ra-tone">{draft.tone}</p>}
 								<p>{draft.text}</p>
 								<div className="ra-actions">
 									<button type="button" className="btn btn-sm btn-primary" onClick={() => offerDraft(index, draft.text, draft.replyToSeq)}>

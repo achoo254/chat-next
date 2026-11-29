@@ -1,7 +1,7 @@
 // The read-only parts of the reply card (reply-assistant-card.tsx): who asks
 // (from the contact profile at once, before any analysis), what they need
 // and mean, the context, and the facts looked up with their sources.
-import type { AnalysisResult } from "../data/reply-analysis.ts";
+import type { AnalysisFact, AnalysisResult } from "../data/reply-analysis.ts";
 import type { ContactProfile, OpenItem, ProfilePrefill } from "../data/reply-assistant-api.ts";
 import type { ReplyCopy } from "./reply-copy-vi.ts";
 
@@ -53,6 +53,11 @@ export function AskerPart({ t, profile, items, name, summary, onAdd }: { t: Repl
 	);
 }
 
+/** Where a fact without a link was read: its source and what was read there. */
+function sourceLabel(fact: AnalysisFact): string {
+	return [fact.source, fact.ref].filter((part) => part !== "").join(" · ");
+}
+
 /** Parts 2 to 4 of the card; "Chưa có" in a part the analysis left empty. */
 export function ResultParts({ t, result }: { t: ReplyCopy; result: AnalysisResult }) {
 	const empty = <p className="muted">{t.reply.empty}</p>;
@@ -79,22 +84,24 @@ export function ResultParts({ t, result }: { t: ReplyCopy; result: AnalysisResul
 				) : (
 					<ul>
 						{result.facts.map((fact) => (
-							<li key={`${fact.text}\n${fact.url}`}>
+							<li key={`${fact.text}
+${fact.url}`}>
 								{fact.text}
 								{fact.url !== "" ? (
 									<>
 										{" "}
 										<a href={fact.url} target="_blank" rel="noopener noreferrer">
-											{fact.source === "" ? fact.url : fact.source}
+											{fact.ref || fact.source || fact.url}
 										</a>
 									</>
 								) : (
-									fact.source !== "" && <span className="muted"> ({fact.source})</span>
+									sourceLabel(fact) !== "" && <span className="muted"> ({sourceLabel(fact)})</span>
 								)}
 							</li>
 						))}
 					</ul>
 				)}
+				{result.missingSources.length > 0 && <p className="muted" data-id="reply-missing-sources">{t.reply.missingSources(result.missingSources.join(", "))}</p>}
 			</section>
 		</>
 	);

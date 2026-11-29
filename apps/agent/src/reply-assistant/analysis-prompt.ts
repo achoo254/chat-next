@@ -51,13 +51,14 @@ function messageLine(m: InboxMessage, selfId: number, pending: ReadonlySet<numbe
 }
 
 const SHAPE = `{
-  "asker": { "user_id": <số, người cần trả lời>, "name": "<tên>", "role": "<vai/bộ phận/dự án, ngắn>" },
-  "intent": "<họ cần gì, và ẩn ý nếu có>",
-  "context": "<bối cảnh: việc đang dở, cam kết trước, quan hệ>",
+  "asker": { "user_id": "<user_id của người cần trả lời, dạng chuỗi số>", "name": "<tên>", "role": "<vai/bộ phận/dự án, ngắn>", "projects": [ "<dự án>" ], "summary": "<họ là ai với chủ sở hữu, một câu>" },
+  "intent": { "need": "<họ cần gì>", "subtext": "<ẩn ý nếu có, không có thì chuỗi rỗng>" },
+  "context": { "summary": "<bối cảnh: việc đang dở, cam kết trước, quan hệ>", "dm": "<chat riêng với họ nói gì về việc này>", "groups": "<các nhóm chung nói gì về việc này>" },
   "facts": [ { "text": "<dữ kiện tra được>", "source": "chat|kb|hanhtrinh|gitlab|onedash|kpi|local_repo|other", "ref": "<đã đọc gì: MR !12, tệp, seq, ghi chú>", "url": "<liên kết nếu có>" } ],
   "missing_sources": [ "<nguồn không dùng được>" ],
   "drafts": [ { "text": "<nháp trả lời>", "tone": "<ngắn gọn|chi tiết|hoãn lại…>" } ],
-  "open_items": [ { "user_id": <số>, "text": "<việc còn nợ>", "direction": "owner_owes|they_owe", "due_at": <unix giây hoặc 0> } ],
+  "reply_to_seq": <seq của tin mà các nháp trả lời>,
+  "open_items": [ { "user_id": "<chuỗi số>", "text": "<việc còn nợ>", "direction": "owner_owes|they_owe", "due_at": "<hạn YYYY-MM-DD, bỏ khoá này nếu không có hạn>" } ],
   "profile_updates": [ { "user_id": <số>, "ai_summary": "<quan hệ trong vài câu>", "ai_topics": [ "<chủ đề>" ] } ]
 }`;
 
@@ -106,7 +107,7 @@ export function analysisPrompt(input: PromptInput): string {
 		"",
 		"Trả lời DUY NHẤT một đối tượng JSON đúng mẫu sau, không thêm chữ nào ngoài JSON:",
 		SHAPE,
-		"drafts có 2 hoặc 3 phần tử. Mảng không có gì thì để [].",
+		"drafts có 2 hoặc 3 phần tử; facts tối đa 12. reply_to_seq là seq của tin cần trả lời (thường là tin CHỜ TRẢ LỜI mới nhất). dm, groups, projects, summary, ref, url không có thì bỏ khoá. Mảng không có gì thì để [].",
 	);
 	return lines.filter((line, i, all) => line !== "" || all[i - 1] !== "").join("\n");
 }

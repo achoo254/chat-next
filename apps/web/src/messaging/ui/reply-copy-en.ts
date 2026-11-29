@@ -83,6 +83,7 @@ export const enReply: ReplyCopy = {
 		subtext: "Between the lines",
 		context: "Context",
 		facts: "Facts looked up",
+		missingSources: (sources) => `Could not check: ${sources}`,
 		drafts: "Drafts",
 		openItems: (n) => (n === 1 ? "1 open item" : `${n} open items`),
 		notInContacts: "Not in contacts yet",

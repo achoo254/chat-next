@@ -83,6 +83,7 @@ export const zhCNReply: ReplyCopy = {
 		subtext: "言外之意",
 		context: "背景",
 		facts: "查询到的事实",
+		missingSources: (sources) => `无法查询：${sources}`,
 		drafts: "草稿",
 		openItems: (n) => `${n} 项待办`,
 		notInContacts: "尚未在联系人中",

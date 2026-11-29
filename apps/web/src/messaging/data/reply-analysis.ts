@@ -1,8 +1,10 @@
 // The result of a reply analysis as the AI box shows it. The machine writes it
-// as a JSON object (ChatAnalysis.result_json) whose keys the machine and the
-// clients share: asker, intent, context, facts (with sources), drafts. Read
-// leniently: a key missing or of another shape leaves its section empty, never
-// fails the card, so an older or newer machine still shows what it can.
+// as a JSON object (ChatAnalysis.result_json) of the shared ReplyAnalysisJson
+// contract (@achoo254/chat-remote-protocol): asker, intent {need, subtext},
+// context {summary, dm, groups}, facts with sources, missing_sources, drafts
+// with their tone, reply_to_seq. Read leniently: a key missing or of another
+// type leaves its part empty, never fails the card.
+import type { ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
 import type { ContactRole } from "./reply-assistant-api.ts";
 
 export interface AnalysisAsker {
@@ -15,13 +17,16 @@ export interface AnalysisAsker {
 
 export interface AnalysisFact {
 	readonly text: string;
-	/** Where it comes from ("MR !42", "OneDash"), and its link when it has one (http/https only). */
+	/** Where it was read ("gitlab", "onedash"), what was read ("MR !42"), and its link (http/https only). */
 	readonly source: string;
+	readonly ref: string;
 	readonly url: string;
 }
 
 export interface AnalysisDraft {
 	readonly text: string;
+	/** Short, detailed, putting off…; "" when the analysis names none. */
+	readonly tone: string;
 	/** The message the draft answers; 0 when the analysis names none. */
 	readonly replyToSeq: number;
 }
@@ -31,9 +36,11 @@ export interface AnalysisResult {
 	/** What they need, and what they mean without saying it. */
 	readonly intent: string;
 	readonly subtext: string;
-	/** The private chat and the shared groups around the question. */
+	/** The summary, then the private chat and the shared groups around the question. */
 	readonly context: readonly string[];
 	readonly facts: readonly AnalysisFact[];
+	/** Sources the run could not use. */
+	readonly missingSources: readonly string[];
 	readonly drafts: readonly AnalysisDraft[];
 }
 
@@ -44,29 +51,35 @@ const ROLES: Readonly<Record<string, ContactRole>> = {
 	family: "family",
 };
 
-type Json = Readonly<Record<string, unknown>>;
+const MAX_FACTS = 12;
+const MAX_DRAFTS = 3;
 
-function isObject(value: unknown): value is Json {
+/** A contract object as it may arrive: every key unknown until checked. */
+type Loose<T> = { readonly [K in keyof T]?: unknown };
+
+function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The first string among `keys` of an object (or the value itself when it is a string). */
-function pick(value: unknown, keys: readonly string[]): string {
-	if (typeof value === "string") return value.trim();
-	if (!isObject(value)) return "";
-	for (const key of keys) {
-		const found = value[key];
-		if (typeof found === "string" && found.trim() !== "") return found.trim();
-	}
-	return "";
+function text(value: unknown): string {
+	return typeof value === "string" ? value.trim() : "";
 }
 
 function whole(value: unknown): number {
 	return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : 0;
 }
 
+/** A user id written as decimal digits. */
+function userIdOf(value: unknown): number {
+	return typeof value === "string" && /^[1-9]\d{0,15}$/.test(value) ? whole(Number(value)) : 0;
+}
+
 function strings(value: unknown): string[] {
-	return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.trim() !== "").map((v) => v.trim()) : [];
+	return Array.isArray(value) ? value.map(text).filter((v) => v !== "") : [];
+}
+
+function list(value: unknown): Loose<Record<string, unknown>>[] {
+	return Array.isArray(value) ? value.filter(isObject) : [];
 }
 
 /** Only links a browser opens as pages: a result never makes a javascript: or data: link. */
@@ -80,66 +93,45 @@ export function safeUrl(value: string): string {
 }
 
 function asker(value: unknown): AnalysisAsker {
-	const o = isObject(value) ? value : {};
-	return {
-		userId: whole(o.user_id ?? o.userId),
-		name: pick(o, ["name", "display_name"]),
-		role: ROLES[pick(o, ["role"])] ?? "",
-		projects: strings(o.projects),
-		summary: pick(value, ["summary", "who", "text"]),
-	};
+	const o: Loose<ReplyAnalysisJson["asker"]> = isObject(value) ? value : {};
+	return { userId: userIdOf(o.user_id), name: text(o.name), role: ROLES[text(o.role)] ?? "", projects: strings(o.projects), summary: text(o.summary) };
 }
 
-function fact(value: unknown): AnalysisFact | null {
-	const text = pick(value, ["text", "fact", "claim"]);
-	if (text === "") return null;
-	const source = isObject(value) ? value.source : undefined;
-	const sourceObject = isObject(source) ? source : null;
-	return {
-		text,
-		source: sourceObject !== null ? pick(sourceObject, ["title", "name", "label"]) : pick(isObject(value) ? value : {}, ["source", "source_title"]),
-		url: safeUrl(sourceObject !== null ? pick(sourceObject, ["url", "link"]) : pick(isObject(value) ? value : {}, ["url", "link", "source_url"])),
-	};
+function fact(o: Loose<ReplyAnalysisJson["facts"][number]>): AnalysisFact {
+	return { text: text(o.text), source: text(o.source), ref: text(o.ref), url: safeUrl(text(o.url)) };
 }
 
-function draft(value: unknown, fallbackReply: number): AnalysisDraft | null {
-	const text = pick(value, ["text", "draft"]);
-	if (text === "") return null;
-	const own = isObject(value) ? whole(value.reply_to_seq ?? value.replyToSeq) : 0;
-	return { text, replyToSeq: own || fallbackReply };
-}
-
-/** The context as lines: one text, a list, or an object with a summary, the private chat and the groups. */
-function contextLines(value: unknown): string[] {
-	if (typeof value === "string") return value.trim() === "" ? [] : [value.trim()];
-	if (!isObject(value)) return strings(value);
-	return ["summary", "dm", "private", "groups", "group"]
-		.flatMap((key) => (Array.isArray(value[key]) ? strings(value[key]) : [pick(value, [key])]))
-		.filter((line) => line !== "");
+function draft(o: Loose<ReplyAnalysisJson["drafts"][number]>, replyToSeq: number): AnalysisDraft {
+	return { text: text(o.text), tone: text(o.tone), replyToSeq };
 }
 
 /** The result of `json`; null when it is no JSON object at all. */
 export function parseAnalysis(json: string): AnalysisResult | null {
-	let root: unknown;
+	let parsed: unknown;
 	try {
-		root = JSON.parse(json);
+		parsed = JSON.parse(json);
 	} catch {
 		return null;
 	}
-	if (!isObject(root)) return null;
-	const intent = root.intent;
-	const context = root.context;
-	const replyTo = whole(root.reply_to_seq ?? root.replyToSeq ?? (isObject(root.asker) ? root.asker.seq : undefined));
+	if (!isObject(parsed)) return null;
+	const root: Loose<ReplyAnalysisJson> = parsed;
+	const intent: Loose<ReplyAnalysisJson["intent"]> = isObject(root.intent) ? root.intent : {};
+	const context: Loose<ReplyAnalysisJson["context"]> = isObject(root.context) ? root.context : {};
+	const replyTo = whole(root.reply_to_seq);
 	return {
 		asker: asker(root.asker),
-		intent: pick(intent, ["need", "summary", "text", "intent"]),
-		subtext: isObject(intent) ? pick(intent, ["subtext", "hidden", "implicit", "between_the_lines"]) : "",
-		context: contextLines(context),
-		facts: (Array.isArray(root.facts) ? root.facts : []).map(fact).filter((f): f is AnalysisFact => f !== null),
-		drafts: (Array.isArray(root.drafts) ? root.drafts : [])
+		intent: text(intent.need),
+		subtext: text(intent.subtext),
+		context: [text(context.summary), text(context.dm), text(context.groups)].filter((line) => line !== ""),
+		facts: list(root.facts)
+			.map(fact)
+			.filter((f) => f.text !== "")
+			.slice(0, MAX_FACTS),
+		missingSources: strings(root.missing_sources),
+		drafts: list(root.drafts)
 			.map((d) => draft(d, replyTo))
-			.filter((d): d is AnalysisDraft => d !== null)
-			.slice(0, 3),
+			.filter((d) => d.text !== "")
+			.slice(0, MAX_DRAFTS),
 	};
 }
 

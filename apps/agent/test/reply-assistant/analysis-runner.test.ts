@@ -4,7 +4,7 @@
 import { describe, expect, test } from "vitest";
 import { analysisArgs, analysisMcpConfig, answerOf } from "../../src/providers/claude/analysis-runner.ts";
 import { ONEDASH_READ_TOOLS } from "../../src/mcp/work-facts/onedash-read-proxy.ts";
-import { RESULT_JSON_MAX_BYTES, resultJson } from "../../src/reply-assistant/analysis-result.ts";
+import { RESULT_JSON_MAX_BYTES, replyToSeqOf, resultJson } from "../../src/reply-assistant/analysis-result.ts";
 import { type AnalysisResult, analysisResultSchema, validate } from "../../src/reply-assistant/analysis-schema.ts";
 import { readOnlyExposedNames } from "../../src/mcp/read-only-scope.ts";
 
@@ -58,8 +58,8 @@ describe("the turn's claude", () => {
 describe("the stored analysis", () => {
 	const base: AnalysisResult = {
 		asker: { name: "Lan", role: "đồng nghiệp" },
-		intent: "Hỏi tiến độ",
-		context: "",
+		intent: { need: "Hỏi tiến độ", subtext: "" },
+		context: { summary: "" },
 		facts: [],
 		missing_sources: ["OneDash"],
 		drafts: [{ text: "Xong rồi", tone: "ngắn" }, { text: "Chiều nay xong", tone: "hẹn" }],
@@ -74,9 +74,34 @@ describe("the stored analysis", () => {
 		expect(badLink).toMatchObject({ ok: false });
 	});
 
+	test("keeps the shared contract: user ids as digits, intent and context as objects, due dates as ISO dates", () => {
+		const checked = validate(
+			analysisResultSchema,
+			JSON.stringify({
+				...base,
+				asker: { user_id: 22, name: "Lan", role: "đồng nghiệp" },
+				reply_to_seq: 3,
+				open_items: [{ user_id: "22", text: "Gửi build", direction: "they_owe", due_at: "2026-12-01" }, { user_id: 22, text: "Không hạn", direction: "owner_owes", due_at: 0 }],
+			}),
+		);
+		if (!checked.ok) throw new Error(checked.error);
+		expect(checked.value.asker.user_id).toBe("22");
+		expect(checked.value.open_items.map((i) => [i.user_id, i.due_at])).toEqual([["22", "2026-12-01"], ["22", undefined]]);
+		expect(validate(analysisResultSchema, JSON.stringify({ ...base, intent: "Hỏi tiến độ" })).ok).toBe(false);
+		expect(validate(analysisResultSchema, JSON.stringify({ ...base, open_items: [{ user_id: "22", text: "x", direction: "they_owe", due_at: "mai" }] })).ok).toBe(false);
+	});
+
+	test("answers the message the AI names when it is one of the run's, else the newest waiting one", () => {
+		const run = { throughSeq: 9, pendingSeqs: [4, 7] } as const;
+		const of = (picked: number | undefined) => replyToSeqOf({ ...run, runId: 1, fromSeq: 0, private: true, peerUserId: 2, profiles: [], openItems: [], voiceExamples: [], inboxLevel: "", opus: false, runsLeft: 1, opusRunsLeft: 1, pendingSeqs: [...run.pendingSeqs] }, picked);
+		expect(of(5)).toBe(5);
+		expect(of(12)).toBe(7);
+		expect(of(undefined)).toBe(7);
+	});
+
 	test("drops facts from the end until it fits in 64 KiB", () => {
 		const fact = { text: "ữ".repeat(1000), source: "gitlab" as const, ref: "!1" };
-		const big: AnalysisResult = { ...base, context: "ữ".repeat(3000), drafts: Array.from({ length: 3 }, () => ({ text: "ữ".repeat(4000), tone: "" })), facts: Array.from({ length: 12 }, () => fact) };
+		const big: AnalysisResult = { ...base, context: { summary: "ữ".repeat(3000) }, drafts: Array.from({ length: 3 }, () => ({ text: "ữ".repeat(4000), tone: "" })), facts: Array.from({ length: 12 }, () => fact) };
 		const json = resultJson(big);
 		expect(Buffer.byteLength(json, "utf8")).toBeLessThanOrEqual(RESULT_JSON_MAX_BYTES);
 		const facts = (JSON.parse(json) as { facts: unknown[] }).facts;

@@ -83,6 +83,7 @@ export const viReply = {
 		subtext: "Ẩn ý",
 		context: "Bối cảnh",
 		facts: "Dữ kiện tra cứu",
+		missingSources: (sources: string) => `Chưa tra được: ${sources}`,
 		drafts: "Bản nháp",
 		openItems: (n: number) => `${n} việc còn mở`,
 		notInContacts: "Chưa có trong danh bạ",

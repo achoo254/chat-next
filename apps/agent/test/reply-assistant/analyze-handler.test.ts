@@ -17,12 +17,12 @@ const GITLAB_TOKEN = ["glpat", "NeverSentToTheServer"].join("-");
 
 const GOOD = JSON.stringify({
 	asker: { user_id: 22, name: "Lan", role: "đồng nghiệp" },
-	intent: "Hỏi tiến độ MR",
-	context: "Đang chờ review",
+	intent: { need: "Hỏi tiến độ MR", subtext: "" },
+	context: { summary: "Đang chờ review" },
 	facts: [{ text: "MR !12 đã merge", source: "gitlab", ref: "!12", url: "https://gitlab.example.com/acme/app/-/merge_requests/12" }],
 	missing_sources: [],
 	drafts: [{ text: "Đã merge rồi em nhé", tone: "ngắn" }, { text: "MR !12 merge sáng nay, em kiểm tra giúp anh", tone: "chi tiết" }],
-	open_items: [{ user_id: 22, text: "Kiểm tra bản build", direction: "they_owe", due_at: 0 }, { user_id: 99, text: "x", direction: "owner_owes", due_at: 0 }],
+	open_items: [{ user_id: "22", text: "Kiểm tra bản build", direction: "they_owe", due_at: "2026-12-01T10:00:00Z" }, { user_id: "99", text: "x", direction: "owner_owes" }],
 	profile_updates: [{ user_id: 22, ai_summary: "Làm cùng dự án", ai_topics: ["MR"] }],
 });
 
@@ -114,7 +114,9 @@ describe("a reply analysis", () => {
 		await h.settled();
 		const put = h.puts[0];
 		expect(put).toMatchObject({ runId: 5, chatId: 7, throughSeq: 3, model: "sonnet" });
-		expect(put?.openItems.map((i) => i.userId)).toEqual([22]);
+		expect(put?.openItems).toEqual([{ userId: 22, text: "Kiểm tra bản build", direction: "they_owe", dueAt: Date.UTC(2026, 11, 1, 10) / 1000 }]);
+		// The drafts answer the newest waiting message when the AI names none.
+		expect(JSON.parse(put?.resultJson ?? "{}")).toMatchObject({ asker: { user_id: "22" }, intent: { need: "Hỏi tiến độ MR" }, reply_to_seq: 3 });
 		expect(put?.profileUpdates).toEqual([{ userId: 22, aiSummary: "Làm cùng dự án", aiTopics: ["MR"] }]);
 		expect(JSON.parse(put?.resultJson ?? "{}")).not.toHaveProperty("profile_updates");
 		expect(JSON.stringify(h.puts)).not.toContain(GITLAB_TOKEN);

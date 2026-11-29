@@ -8,7 +8,7 @@ import type { ConnectRouter } from "@connectrpc/connect";
 import { ChatType } from "@achoo254/chat-proto/chats";
 import { ChatAnalysisSchema, ContactApp, ContactProfileSchema, ContactRole, DraftOutcome, ReplyAssistantService, type RecordDraftOutcomeRequest } from "@achoo254/chat-proto/reply_assistant";
 import { ChatAnalyzeStatus, LoginState, type ChatAnalyze } from "@achoo254/chat-proto/remote/remote";
-import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
+import { generateKeyPair, type KeyPair, type ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -72,7 +72,16 @@ async function workMachine() {
 }
 
 function replyService(router: ConnectRouter, nam: number, outcomes: RecordDraftOutcomeRequest[], asked: number[]): void {
-	const result = { asker: { user_id: nam }, intent: { need: "Hỏi tiến độ MR", subtext: "Cần trước 5 giờ" }, context: "Hôm qua đã hứa gửi", facts: [], drafts: [DRAFT, "Dạ MR đã duyệt rồi anh"] };
+	const result: ReplyAnalysisJson = {
+		asker: { user_id: String(nam), name: "Nam", role: "boss" },
+		intent: { need: "Hỏi tiến độ MR", subtext: "Cần trước 5 giờ" },
+		context: { summary: "Hôm qua đã hứa gửi" },
+		facts: [{ text: "MR !12 đã merge", source: "gitlab", ref: "MR !12" }],
+		missing_sources: ["KPI"],
+		drafts: [{ text: DRAFT, tone: "ngắn gọn" }, { text: "Dạ MR đã duyệt rồi anh", tone: "chi tiết" }],
+		reply_to_seq: 1,
+		open_items: [],
+	};
 	router.service(ReplyAssistantService, {
 		getChatAnalysis: (req) => {
 			asked.push(Number(req.chatId));
@@ -128,10 +137,14 @@ describe("the reply assistant", () => {
 		expect(analyses[0]).toMatchObject({ chatId: BigInt(chatId), deep: false });
 		expect(await within(card).findByText("PC đang phân tích (sonnet)…", {}, LONG)).toBeTruthy();
 
+		expect(within(card).getByText("Chưa tra được: KPI")).toBeTruthy();
+		expect(within(card).getByText("(gitlab · MR !12)")).toBeTruthy();
 		const draft = within(card).getByRole("group", { name: "Nháp 1" });
 		await userEvent.click(within(draft).getByRole("button", { name: "Đưa vào ô soạn tin" }));
 		const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
 		await waitFor(() => expect(boxValue(box)).toBe(DRAFT));
+		// It replies to the message the analysis answers.
+		expect(await screen.findByRole("button", { name: "Huỷ trả lời (Esc)" }, LONG)).toBeTruthy();
 		await userEvent.type(box, " nhé{Enter}");
 
 		await waitFor(() => expect(outcomes).toHaveLength(1), LONG);

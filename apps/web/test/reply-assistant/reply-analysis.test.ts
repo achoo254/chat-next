@@ -1,47 +1,68 @@
 // Reading a reply analysis's result, the edit ratio of a sent draft and
 // finding the message a sent draft became.
+import type { ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
 import { describe, expect, it } from "vitest";
 import { editRatio, parseAnalysis, safeUrl } from "../../src/messaging/data/reply-analysis.ts";
 import { sentSeqIn } from "../../src/messaging/data/reply-outcome.ts";
 import { askerId, prefillOf } from "../../src/messaging/ui/reply-analysis-parts.tsx";
 
-const FULL = JSON.stringify({
-	asker: { user_id: 42, name: "Anh Nam", role: "boss", projects: ["OneDash"], summary: "Trưởng nhóm" },
+const CONTRACT: ReplyAnalysisJson = {
+	asker: { user_id: "42", name: "Anh Nam", role: "boss", projects: ["OneDash"], summary: "Trưởng nhóm" },
 	intent: { need: "Hỏi tiến độ MR", subtext: "Cần trước 5 giờ chiều" },
-	context: { dm: "Hôm qua đã hứa gửi", groups: ["Nhóm Dev nhắc deadline"] },
-	facts: [{ text: "MR !42 đã duyệt", source: { title: "MR !42", url: "https://git.example/mr/42" } }, { text: "Không có link", source: "OneDash" }, { text: "Link xấu", url: "javascript:alert(1)" }],
-	drafts: ["Dạ em gửi chiều nay ạ", { text: "Dạ MR đã duyệt rồi anh", reply_to_seq: 77 }, { text: "" }, "nháp 4", "nháp 5"],
+	context: { summary: "Đang chờ review", dm: "Hôm qua đã hứa gửi", groups: "Nhóm Dev nhắc deadline" },
+	facts: [
+		{ text: "MR !42 đã duyệt", source: "gitlab", ref: "MR !42", url: "https://git.example/mr/42" },
+		{ text: "Không có link", source: "onedash", ref: "đơn 7" },
+		{ text: "Link xấu", source: "other", url: "javascript:alert(1)" },
+	],
+	missing_sources: ["KPI", "OneDash prod"],
+	drafts: [
+		{ text: "Dạ em gửi chiều nay ạ", tone: "ngắn gọn" },
+		{ text: "Dạ MR đã duyệt rồi anh", tone: "chi tiết" },
+		{ text: "nháp 3", tone: "hoãn lại" },
+	],
 	reply_to_seq: 70,
-});
+	open_items: [{ user_id: "42", text: "Gửi bản build", direction: "owner_owes", due_at: "2026-12-01" }],
+};
+const FULL = JSON.stringify(CONTRACT);
 
 describe("parseAnalysis", () => {
-	it("reads every part of a full result", () => {
+	it("reads every part of the shared contract", () => {
 		const result = parseAnalysis(FULL);
 		expect(result?.asker).toEqual({ userId: 42, name: "Anh Nam", role: "boss", projects: ["OneDash"], summary: "Trưởng nhóm" });
 		expect(result?.intent).toBe("Hỏi tiến độ MR");
 		expect(result?.subtext).toBe("Cần trước 5 giờ chiều");
-		expect(result?.context).toEqual(["Hôm qua đã hứa gửi", "Nhóm Dev nhắc deadline"]);
+		expect(result?.context).toEqual(["Đang chờ review", "Hôm qua đã hứa gửi", "Nhóm Dev nhắc deadline"]);
 		expect(result?.facts).toEqual([
-			{ text: "MR !42 đã duyệt", source: "MR !42", url: "https://git.example/mr/42" },
-			{ text: "Không có link", source: "OneDash", url: "" },
-			{ text: "Link xấu", source: "", url: "" },
+			{ text: "MR !42 đã duyệt", source: "gitlab", ref: "MR !42", url: "https://git.example/mr/42" },
+			{ text: "Không có link", source: "onedash", ref: "đơn 7", url: "" },
+			{ text: "Link xấu", source: "other", ref: "", url: "" },
 		]);
+		expect(result?.missingSources).toEqual(["KPI", "OneDash prod"]);
 	});
 
-	it("keeps at most three drafts, each replying to its own message or the analysed one", () => {
-		expect(parseAnalysis(FULL)?.drafts).toEqual([
-			{ text: "Dạ em gửi chiều nay ạ", replyToSeq: 70 },
-			{ text: "Dạ MR đã duyệt rồi anh", replyToSeq: 77 },
-			{ text: "nháp 4", replyToSeq: 70 },
+	it("keeps at most three drafts with their tone, each replying to the message the analysis answers", () => {
+		const drafts = [...CONTRACT.drafts, { text: "", tone: "x" }, { text: "nháp 5", tone: "" }];
+		expect(parseAnalysis(JSON.stringify({ ...CONTRACT, drafts }))?.drafts).toEqual([
+			{ text: "Dạ em gửi chiều nay ạ", tone: "ngắn gọn", replyToSeq: 70 },
+			{ text: "Dạ MR đã duyệt rồi anh", tone: "chi tiết", replyToSeq: 70 },
+			{ text: "nháp 3", tone: "hoãn lại", replyToSeq: 70 },
 		]);
+		const { reply_to_seq: _none, ...withoutReply } = CONTRACT;
+		expect(parseAnalysis(JSON.stringify(withoutReply))?.drafts[0]?.replyToSeq).toBe(0);
 	});
 
-	it("leaves a part empty when its key is missing or of another shape, and refuses what is no object", () => {
-		const result = parseAnalysis(JSON.stringify({ intent: 5, context: "Một dòng", drafts: "không phải danh sách" }));
-		expect(result?.intent).toBe("");
-		expect(result?.context).toEqual(["Một dòng"]);
-		expect(result?.drafts).toEqual([]);
-		expect(result?.asker.role).toBe("");
+	it("leaves a part empty when its key is missing or of another type, and refuses what is no object", () => {
+		const result = parseAnalysis(JSON.stringify({ asker: { user_id: 42, role: 7 }, intent: "Hỏi", context: ["Một dòng"], facts: [5, { text: 3 }], missing_sources: "KPI", drafts: "không phải danh sách", reply_to_seq: "70" }));
+		expect(result).toEqual({
+			asker: { userId: 0, name: "", role: "", projects: [], summary: "" },
+			intent: "",
+			subtext: "",
+			context: [],
+			facts: [],
+			missingSources: [],
+			drafts: [],
+		});
 		expect(parseAnalysis("[1,2]")).toBeNull();
 		expect(parseAnalysis("not json")).toBeNull();
 	});

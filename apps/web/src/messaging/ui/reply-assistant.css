@@ -37,6 +37,7 @@
 .ra-part ul { padding-left: var(--space-4); }
 .ra-draft { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--c-primary); border-radius: var(--radius-sm); background: var(--c-surface-subtle); }
 .ra-draft p { white-space: pre-wrap; }
+.ra-draft .ra-tone { font-size: 0.75rem; }
 .ra-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
 /* Danh bạ's list column: the contact list and the profile sections scroll as one. */
