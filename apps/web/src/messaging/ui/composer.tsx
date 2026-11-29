@@ -19,7 +19,10 @@
 // a list attached to the box (bots/inline-results.tsx). "/ai question" sent
 // opens the chat's AI panel with the question instead: nothing goes into the
 // chat. Text the AI panel puts in the box («Đưa vào ô soạn tin») replaces
-// the draft.
+// the draft. A quick command (/nho, /ghi, /nhatky, /thanhtich;
+// quick-commands.ts) is caught before every way out to the chat (send,
+// caption, edit, a bot's command): the user's machine writes it to the
+// Knowledge Base or Hành Trình, and the box shows the result's chip.
 import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { codePointLength } from "@achoo254/chat-core";
 import { Icon } from "../../components/screen-icons.tsx";
@@ -39,6 +42,8 @@ import { useHubSlot } from "../../machines/link/connection-provider.tsx";
 import { sizeLimitLabel } from "../media/size-limit-label.ts";
 import { openAiPanel, useCell, useIntent, useUi } from "./ui-context.tsx";
 import { mentionEntities, type PickedMention } from "./mention-entities.ts";
+import { parseQuickCommand, type QuickParse } from "./quick-commands.ts";
+import { QUICK_MENU_ID, QuickMenu, QuickResultChip, useQuickMenu, type QuickChip } from "./quick-command-bar.tsx";
 
 const AttachMenu = lazy(() => import("./attach-menu.tsx"));
 const EmojiPicker = lazy(() => import("./emoji-picker.tsx").then((m) => ({ default: m.EmojiPicker })));
@@ -149,7 +154,7 @@ export function Composer({
 	const attachAnchor = useRef<HTMLDivElement>(null);
 	// Media is off on the server (upload_size_max 0) or the chat does not allow it: no clip, no mic.
 	const mediaOn = media && limits !== null && limits.uploadSizeMax > 0 && !disabled;
-	const { source, remote, backend, drafts, store, toasts, transport } = useServices();
+	const { source, remote, backend, drafts, store, toasts, transport, self } = useServices();
 	const ui = useUi();
 	const connection = useConnection();
 	const intent = useIntent(chatId);
@@ -192,8 +197,17 @@ export function Composer({
 		setInline(inlineQuery ? token : null);
 		setMention(token !== null && !inlineQuery ? token : null);
 	};
+	// Without bots, "/…" lists the quick commands and /ai instead.
+	const quickMenu = useQuickMenu(!withBots && !disabled ? command : null);
+	const [quickBusy, setQuickBusy] = useState(false);
+	const [quickChip, setQuickChip] = useState<QuickChip | null>(null);
 	const suggestions: readonly SuggestionTrigger[] = [
-		{ char: "/", find: (value) => (withBots ? commandToken(value) : null), onChange: setCommand, onKeyDown: (event) => botActions.current?.onKey(event) ?? false },
+		{
+			char: "/",
+			find: (value) => commandToken(value),
+			onChange: setCommand,
+			onKeyDown: (event) => (withBots ? (botActions.current?.onKey(event) ?? false) : quickMenu.onKey(event)),
+		},
 		{
 			char: "@",
 			find: (value, caret) => inlineToken(value) ?? (mentions ? mentionAt(value, caret) : null),
@@ -250,8 +264,45 @@ export function Composer({
 		setError("");
 		if (intent?.mode === "edit") return;
 		drafts.set(chatId, value, topicId);
-		// Channels post without "đang gõ…"; clearing the draft ends it at once.
-		if (!channel) void source.sendTyping(chatId, topicId, value.trim() === "" ? "cancel" : "typing").catch(() => undefined);
+		// Channels post without "đang gõ…"; clearing the draft ends it at once. A command for the AI panel or a
+		// quick write is no message: the chat's people do not see it being typed either.
+		const quiet = value.trim() === "" || aiQuestion(value) !== null || parseQuickCommand(value).kind !== "none";
+		if (!channel) void source.sendTyping(chatId, topicId, quiet ? "cancel" : "typing").catch(() => undefined);
+	};
+
+	/**
+	 * A draft that is a quick command: written by the user's machine, never sent. Anything short of a whole command
+	 * stays in the box with what is missing; a write that did not happen keeps the text too.
+	 */
+	const runQuick = (quick: Exclude<QuickParse, { kind: "none" }>, editing: boolean) => {
+		const q = copy.quick;
+		if (editing) return setError(q.inEdit);
+		if (quick.kind === "misplaced") return setError(q.misplaced);
+		if (quick.kind === "incomplete") return setError(q.incomplete[quick.target]);
+		if (quickBusy) return;
+		setQuickBusy(true);
+		setError("");
+		setQuickChip(null);
+		const sent = text;
+		void import("../../machines/quick-write.ts")
+			.then(async (m) => {
+				const hub = m.hubOf(slot, transport, "");
+				const outcome = await m.quickWrite(hub, self.id, quick.command);
+				if (outcome.kind === "offline") return setError(q.offline);
+				if (outcome.kind === "outdated") return setError(q.outdated(outcome.machine));
+				if (outcome.kind === "refused") return setError(q.refused[outcome.reason]);
+				const token = outcome.undoToken;
+				setQuickChip({
+					text: q.done[outcome.target](outcome.title || quick.command.title || quick.command.text),
+					link: outcome.link,
+					undoLink: outcome.undoLink,
+					undo: token === "" ? null : async () => (await m.quickUndo(hub, outcome.machine, token)) === true,
+				});
+				// The box lets go of the command, unless the user typed something else meanwhile.
+				if (drafts.get(chatId, topicId) === sent) update("");
+			})
+			.catch(() => setError(q.refused.failed))
+			.finally(() => setQuickBusy(false));
 	};
 
 	// The chat open here is where Advisor's answer can be put (nothing of it leaves the page).
@@ -329,6 +380,12 @@ export function Composer({
 		event?.preventDefault();
 		const value = text.trim();
 		if (disabled) return;
+		// A quick command never leaves as a message, a caption or an edit: checked before every one of them.
+		const quick = parseQuickCommand(text);
+		if (quick.kind !== "none") {
+			runQuick(quick, intent?.mode === "edit");
+			return;
+		}
 		// "/ai …": the question goes to the chat's AI panel; the box lets go of the command.
 		const question = intent?.mode === "edit" ? null : aiQuestion(value);
 		if (question !== null) {
@@ -385,6 +442,11 @@ export function Composer({
 
 	/** A bot command or reply keyboard button: sent as typed by the user, the draft left alone. */
 	const sendBotText = (value: string) => {
+		// A bot's own "/nho" is never sent either: the quick command owns the name.
+		if (parseQuickCommand(value).kind !== "none") {
+			setError(copy.quick.misplaced);
+			return;
+		}
 		// A command picked in a forum group goes to the open topic.
 		const sent = topicId !== 0 ? backend.sendToTopic(chatId, topicId, value, 0, false) : source.sendText(chatId, value);
 		sent.catch(() => toasts.show(copy.composer.sendFailed));
@@ -669,6 +731,13 @@ export function Composer({
 					<ComposeBar chatId={chatId} onCancel={cancelByUser} />
 				</Suspense>
 			)}
+			{!withBots && <QuickMenu chatId={chatId} menu={quickMenu} copy={copy.quick} />}
+			{quickBusy && (
+				<div className="quick-chip" role="status">
+					<span className="quick-chip-text">{copy.quick.writing}</span>
+				</div>
+			)}
+			{quickChip !== null && !quickBusy && <QuickResultChip key={quickChip.text + quickChip.link} chip={quickChip} copy={copy.quick} onClose={() => setQuickChip(null)} />}
 			{error !== "" && (
 				<div className="composer-error" role="alert">
 					{error}
@@ -781,7 +850,9 @@ export function Composer({
 					onPaste={onPaste}
 					aria-invalid={error !== ""}
 					aria-autocomplete="list"
-					aria-controls={inlineActive !== null ? inlineListId : mentionActive !== null ? mentionListId : undefined}
+					aria-controls={
+						inlineActive !== null ? inlineListId : mentionActive !== null ? mentionListId : !withBots && quickMenu.matches.length > 0 ? QUICK_MENU_ID(chatId) : undefined
+					}
 					aria-activedescendant={inlineActive ?? mentionActive ?? undefined}
 				/>
 				<div className="emoji-anchor">

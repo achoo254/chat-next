@@ -484,6 +484,28 @@ a.lp:hover { background: color-mix(in srgb, var(--c-primary-solid) 12%, transpar
 .composer-wrap { background: var(--c-surface); border-top: 1px solid var(--c-border-subtle); }
 .compose-extras { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-4) 0; }
 .composer-error { padding: var(--space-2) var(--space-4) 0; font-size: 0.8125rem; color: var(--c-error); }
+/* Quick commands (messaging/ui/quick-command-bar.tsx): the list while "/…" is typed, as the bots' command menu looks, and the chip of the last write. */
+.composer-wrap:has(> .quick-menu) { position: relative; }
+.quick-menu {
+	position: absolute; left: var(--space-4); right: var(--space-4); bottom: calc(100% + var(--space-2)); max-width: 560px; z-index: 3;
+	background: var(--c-surface); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); box-shadow: var(--shadow-md); overflow: hidden;
+}
+.quick-menu .menu-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); font-size: 0.75rem; font-weight: 600; color: var(--c-text-muted); border-bottom: 1px solid var(--c-border-subtle); }
+.quick-menu ul { list-style: none; margin: 0; padding: var(--space-1); }
+.quick-menu li[role="option"] { display: block; min-height: 44px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); cursor: pointer; }
+.quick-menu li[role="option"]:hover { background: var(--c-hover); }
+.quick-menu li[aria-selected="true"] { background: var(--c-selected); }
+.quick-menu .cmd { font-family: var(--font-mono); font-size: 0.875rem; font-weight: 500; }
+.quick-menu .desc { display: block; font-size: 0.8125rem; color: var(--c-text-muted); overflow-wrap: anywhere; }
+.quick-chip {
+	display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) var(--space-4) 0; padding: 2px var(--space-1) 2px var(--space-3);
+	border: 1px solid var(--c-border-subtle); border-radius: var(--radius-full); background: var(--c-surface-subtle); color: var(--c-text); font-size: 0.8125rem; width: fit-content; max-width: calc(100% - 2 * var(--space-4));
+}
+.quick-chip-text { min-width: 0; overflow-wrap: anywhere; }
+.quick-chip a, .quick-chip .quick-chip-undo { color: var(--c-primary); }
+.quick-chip .quick-chip-undo { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; text-decoration: underline; }
+.quick-chip .quick-chip-undo:disabled { opacity: 0.6; cursor: default; }
+.quick-chip .quick-chip-close { width: 28px; height: 28px; min-height: 28px; }
 .composer { display: flex; align-items: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 /* A filled field, no outline (placeholder 5.4 / 7.0:1 on the fill); focus draws the ring. */
 /* The placeholder stays on one line, cut with "…" (mockups/bots.html#reply-keyboard; app.css .plain-text-box). */

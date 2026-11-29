@@ -15,6 +15,8 @@ export const brand = {
 	webHost: brandConfig.hostTemplates.web.replace("{domain}", domain),
 	/** The Knowledge Base of the same account domain, kb.<domain>: AI answers link its documents. */
 	kbOrigin: `https://kb.${domain}`,
+	/** Hành Trình of the same account domain, hanhtrinh.<domain>: quick writes link its pages. */
+	hanhtrinhOrigin: `https://hanhtrinh.${domain}`,
 	/** Host of the IdP sign-in page, e.g. auth.<domain>. */
 	idpHost: idp.host,
 	/** IdP account page: sign-in methods, app grants, devices. */

@@ -734,6 +734,10 @@ export const viScreens = {
 	menu: {
 		/** Opens the chat's AI panel about this message. */
 		askAi: "Hỏi AI",
+		/** Puts "/nho <the message's text>" in the composer, to edit before it goes to the user's memory. */
+		saveToMemory: "Lưu vào trí nhớ",
+		/** Puts "/nhatky <the message's text>" in the composer, for Hành Trình's journal. */
+		writeJournal: "Ghi nhật ký",
 		/** Starts selecting messages, with this one selected. */
 		select: "Chọn",
 		label: "Thao tác với tin",
@@ -996,6 +1000,51 @@ export const viScreens = {
 		record: "Ghi âm tin thoại",
 		caption: "Thêm chú thích…",
 		mediaFailed: "Chưa gửi được file, thử lại sau ít phút.",
+	},
+	/** Quick commands of the composer: writes to the Knowledge Base and Hành Trình by the user's machine, never a message. */
+	quick: {
+		/** The suggestion list's head and each command's line. */
+		menu: "Lệnh nhanh",
+		describe: {
+			ai: "Hỏi AI về hội thoại này",
+			nho: "Lưu vào trí nhớ (Knowledge Base)",
+			ghi: "Ghi chú riêng: tiêu đề: nội dung",
+			nhatky: "Ghi nhật ký hôm nay (Hành Trình)",
+			thanhtich: "Thêm thành tích (Hành Trình)",
+		} as Record<string, string>,
+		writing: "Đang ghi qua máy của bạn…",
+		done: {
+			memory: (title: string) => `Đã ghi vào trí nhớ: ${title}`,
+			note: (title: string) => `Đã ghi chú riêng: ${title}`,
+			journal: (title: string) => `Đã ghi nhật ký: ${title}`,
+			achievement: (title: string) => `Đã thêm thành tích: ${title}`,
+		},
+		view: "Xem",
+		undo: "Hoàn tác",
+		undone: "Đã hoàn tác",
+		undoFailed: "Không hoàn tác được. Xoá trên web của app.",
+		close: "Đóng",
+		/** The chip as a region, for screen readers. */
+		label: "Kết quả lệnh nhanh",
+		incomplete: {
+			memory: "Gõ nội dung sau /nho.",
+			note: "Viết theo dạng /ghi tiêu đề: nội dung.",
+			journal: "Gõ nội dung sau /nhatky.",
+			achievement: "Gõ nội dung sau /thanhtich.",
+		},
+		misplaced: "Lệnh nhanh phải đứng đầu ô soạn, một lệnh mỗi lần. Tin chưa được gửi.",
+		inEdit: "Không dùng lệnh nhanh khi đang sửa tin. Tin chưa được lưu.",
+		offline: "Máy đang tắt: không có máy nào của bạn online để ghi. Chữ vẫn giữ trong ô soạn.",
+		outdated: (machine: string) => `${machine} cần cập nhật tunelo để dùng lệnh nhanh. Chữ vẫn giữ trong ô soạn.`,
+		refused: {
+			secret: "Nội dung có thông tin bí mật (token, khoá, mật khẩu): không ghi.",
+			signedOut: "Máy chưa đăng nhập app này: chạy «tunelo login» trên máy rồi thử lại.",
+			off: "Nhóm công cụ của app này đang tắt trên máy.",
+			noJob: "Hành Trình chưa có công việc nào để gắn thành tích.",
+			invalid: "Nội dung không hợp lệ hoặc quá dài.",
+			undoGone: "Đã quá hạn hoàn tác.",
+			failed: "Không ghi được. Thử lại sau.",
+		},
 	},
 	pollView: {
 		anonymous: "Bình chọn ẩn danh",

@@ -27,6 +27,7 @@ import { MessageBubble, PendingBubble } from "./message-item.tsx";
 import { copyText } from "./parts.tsx";
 import { albumSeqs, startSelection } from "./selection-actions.ts";
 import { openAiPanel, useUi, type MenuAnchor } from "./ui-context.tsx";
+import { putQuickCommand } from "./quick-commands.ts";
 
 // The quick reaction row rides in this chunk, so a message loads no extra chunk for it.
 export { default as ReactionBar } from "./reaction-bar.tsx";
@@ -132,7 +133,7 @@ function selectedTextIn(itemKey: string): string {
 export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readOutboxMaxSeq }: MenuLayerProps) {
 	const copy = useScreensCopy();
 	const ui = useUi();
-	const { store, source, remote, backend, toasts, self } = useServices();
+	const { store, source, remote, backend, toasts, self, drafts } = useServices();
 	const pins = pinnedLists(store);
 	const item = useItem(chatId, itemKey);
 	// The text selected inside this message when the menu opened (a right click keeps it).
@@ -276,6 +277,14 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readO
 					},
 				}),
 		});
+		// The message's text into the composer behind a quick command, for the user to edit before it is written
+		// (quick-commands.ts): nothing is written, nor sent, until they press Enter.
+		const said = quoteText(message).trim();
+		if (said !== "") {
+			const fill = (command: string) => () => putQuickCommand(drafts, ui, chatId, backend.messageTopic(message), `/${command} ${said}`);
+			entries.push({ label: copy.menu.saveToMemory, icon: "file", run: fill("nho") });
+			entries.push({ label: copy.menu.writeJournal, icon: "edit", run: fill("nhatky") });
+		}
 		// An album goes on as a whole, as from its quick Forward button.
 		const seqs = albumSeqs(store.items(chatId), message);
 		entries.push({ label: copy.menu.forward, icon: "forward", run: () => ui.dialog.set({ kind: "forward", chatId, seq: message.seq, seqs }) });
