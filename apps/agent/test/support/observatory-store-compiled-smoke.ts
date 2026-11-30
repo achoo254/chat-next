@@ -6,6 +6,7 @@
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { SCHEMA_VERSION } from "../../src/observatory/store/migrate.ts";
 import { ObservatoryStore } from "../../src/observatory/store/observatory-store.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "tunelo-observatory-smoke-"));
@@ -22,7 +23,7 @@ try {
   await store.wipe();
   const left = readdirSync(join(dir, "observatory"));
   console.log(JSON.stringify({ ...result, filesLeft: left.length }));
-  ok = result.runtime === "bun" && result.schemaVersion === 2 && result.sessions === 1 && result.prompts === 1 && left.length === 0;
+  ok = result.runtime === "bun" && result.schemaVersion === SCHEMA_VERSION && result.sessions === 1 && result.prompts === 1 && left.length === 0;
 } catch (err) {
   console.error(err);
 } finally {
