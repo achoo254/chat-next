@@ -66,6 +66,8 @@ export interface TurnRequest<T> {
 	/** The prompt, from the tools the turn may call. */
 	prompt: (tools: readonly string[]) => string;
 	schema: z.ZodType<T>;
+	/** Puts right what an answer can do without: takes it when no try gives one `schema` takes. */
+	lastSchema?: z.ZodType<T>;
 }
 
 export interface TurnOutcome<T> {
@@ -78,24 +80,45 @@ export interface TurnOutcome<T> {
 /**
  * The checked answer of at most two tries, all before `deadline`. Each try
  * has a ticket, and so a call budget, of its own: the second can still look
- * things up. The second one carries the shape error of the first.
+ * things up. The second one carries the shape error of the first. When it
+ * fails too, or cannot be made, the newest answer `lastSchema` takes is kept.
  */
 export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, claude: ClaudeAccess, req: TurnRequest<T>, deadline: RunDeadline): Promise<TurnOutcome<T>> {
 	const tools = readOnlyExposedNames();
 	const prompt = req.prompt(tools);
 	const outcome = { toolCalls: 0, turns: 0 };
 	let error: string | undefined;
+	let kept: { value: T } | undefined;
 	for (let tries = 1; ; tries++) {
-		if (deadline.left() < TURN_MIN_MS) throw new DeadlinePassed("no time left for the turn");
-		const ticket = deps.issueTicket(req.label);
 		let answer: AnalysisAnswer;
 		try {
+			answer = await oneTry(error === undefined ? prompt : retryPrompt(prompt, error));
+		} catch (err) {
+			if (kept) return { value: kept.value, ...outcome, tries };
+			throw err;
+		}
+		outcome.turns += answer.turns;
+		const checked = validate(req.schema, answer.text);
+		if (checked.ok) return { value: checked.value, ...outcome, tries };
+		const mended = req.lastSchema && validate(req.lastSchema, answer.text);
+		if (mended?.ok) kept = { value: mended.value };
+		if (tries >= 2 || deadline.left() < RETRY_MIN_MS) {
+			if (kept) return { value: kept.value, ...outcome, tries };
+			throw new BadAnswer("bad-answer");
+		}
+		error = checked.error;
+	}
+
+	async function oneTry(text: string): Promise<AnalysisAnswer> {
+		if (deadline.left() < TURN_MIN_MS) throw new DeadlinePassed("no time left for the turn");
+		const ticket = deps.issueTicket(req.label);
+		try {
 			if (!ticket.mcpUrl) throw new TurnFailed("mcp-off");
-			answer = await deps.runTurn({
+			return await deps.runTurn({
 				bin: claude.bin,
 				...(claude.accountDir ? { accountDir: claude.accountDir } : {}),
 				model: req.model,
-				prompt: error === undefined ? prompt : retryPrompt(prompt, error),
+				prompt: text,
 				mcpUrl: ticket.mcpUrl,
 				ticket: ticket.ticket,
 				tools,
@@ -107,10 +130,5 @@ export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, claude: ClaudeA
 			outcome.toolCalls += ticket.calls();
 			ticket.release();
 		}
-		outcome.turns += answer.turns;
-		const checked = validate(req.schema, answer.text);
-		if (checked.ok) return { value: checked.value, ...outcome, tries };
-		if (tries >= 2 || deadline.left() < RETRY_MIN_MS) throw new BadAnswer("bad-answer");
-		error = checked.error;
 	}
 }

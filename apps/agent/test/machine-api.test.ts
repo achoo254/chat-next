@@ -163,4 +163,12 @@ describe("machine API", () => {
     answer = () => ({ status: 403, json: { code: "permission_denied", message: "chat_hidden_from_ai: never level it" } });
     await expect(setChatInboxLevel("secret", { chatId: 5, level: "now", probability: 0.9 })).rejects.toMatchObject({ code: "permission_denied", reason: "chat_hidden_from_ai" });
   });
+
+  test("begins a reply analysis saying it knows name marks", async () => {
+    const { beginChatAnalysis } = await import("../src/reply-assistant/reply-machine-api.ts");
+    answer = () => ({ status: 200, json: { runId: "5", nameMarks: true, nameMarksKey: "0123456789abcdef" } });
+    calls.length = 0;
+    expect(await beginChatAnalysis("secret", 7, false)).toMatchObject({ runId: 5, marksKey: "0123456789abcdef" });
+    expect(calls).toEqual([{ method: "BeginChatAnalysis", auth: "Bearer secret", body: { chatId: 7, deep: false, nameMarks: true } }]);
+  });
 });
