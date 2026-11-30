@@ -1,10 +1,9 @@
-// Settings › Kết nối ứng dụng › «Trợ lý trả lời»: how many reply analyses the
+// Settings › Trợ lý AI › «Trợ lý trả lời»: how many reply analyses the
 // user's machines may run a day (60 by default) and how many of those on the
-// strong model (15), with today's count (days in Asia/Saigon). Shown once a
-// Telegram account is connected; loaded with that page.
-import { useEffect, useState, type FormEvent } from "react";
-import type { ReplySettingsState } from "../data/reply-assistant-api.ts";
-import { replyAssistantClient } from "../data/reply-assistant-client.ts";
+// strong model (15), with today's count (days in Asia/Saigon). The page holds
+// the settings (assistant-settings.tsx).
+import { useState, type FormEvent } from "react";
+import type { ReplyCaps, ReplySettingsState } from "../data/reply-assistant-api.ts";
 import { useServices } from "../data/services.tsx";
 import { useDomId } from "../ui/parts.tsx";
 import { useReplyCopy } from "../ui/use-reply-copy.ts";
@@ -20,44 +19,24 @@ export function validCaps(daily: string, opus: string): { dailyCap: number; opus
 	return { dailyCap, opusCap };
 }
 
-export default function ReplySettingsCard() {
+/** `onSave` keeps the caps; rejects when the server did not. */
+export function ReplySettingsCard({ state, onSave }: { state: ReplySettingsState; onSave: (caps: ReplyCaps) => Promise<void> }) {
 	const t = useReplyCopy();
-	const { transport, toasts } = useServices();
-	const api = replyAssistantClient(transport);
-	const [state, setState] = useState<ReplySettingsState | null>(null);
-	const [daily, setDaily] = useState("");
-	const [opus, setOpus] = useState("");
+	const { toasts } = useServices();
+	const [daily, setDaily] = useState(String(state.settings.dailyCap));
+	const [opus, setOpus] = useState(String(state.settings.opusCap));
 	const [busy, setBusy] = useState(false);
 	const [invalid, setInvalid] = useState(false);
 	const id = useDomId("reply-settings");
 
-	useEffect(() => {
-		let live = true;
-		api.settings().then(
-			(value) => {
-				if (!live) return;
-				setState(value);
-				setDaily(String(value.settings.dailyCap));
-				setOpus(String(value.settings.opusCap));
-			},
-			() => undefined,
-		);
-		return () => {
-			live = false;
-		};
-	}, [api]);
-
-	// Not loaded (or the server has no reply assistant): the page shows nothing of it.
-	if (state === null) return null;
 	const save = (event: FormEvent) => {
 		event.preventDefault();
 		const caps = validCaps(daily, opus);
 		setInvalid(caps === null);
 		if (caps === null || busy) return;
 		setBusy(true);
-		api.setSettings(caps).then(
-			(settings) => {
-				setState({ ...state, settings });
+		onSave(caps).then(
+			() => {
 				toasts.show(t.settings.saved);
 				setBusy(false);
 			},
@@ -70,10 +49,10 @@ export default function ReplySettingsCard() {
 
 	return (
 		<section className="card br-account" data-id="reply-settings" aria-labelledby={id}>
-			<h2 className="br-title" id={id}>
+			<h2 className="br-title br-title-first" id={id}>
 				{t.settings.title}
 			</h2>
-			<form className="pad-x stack" onSubmit={save}>
+			<form className="pad-x stack as-body" onSubmit={save}>
 				<p className="note">{t.settings.lede}</p>
 				<div className="field">
 					<label htmlFor={`${id}-daily`}>{t.settings.dailyCap}</label>

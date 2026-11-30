@@ -10,10 +10,14 @@ import {
 	OpenItemDirection as WireDirection,
 	OpenItemStatus as WireStatus,
 	ReplyAssistantService,
+	ReplyModel as WireModel,
+	ReplyTrigger as WireTrigger,
+	type ChatAiSettings as WireChatSettings,
 	type ContactProfile as WireProfile,
 	type OpenItem as WireItem,
+	type ReplySettings as WireSettings,
 } from "@achoo254/chat-proto/reply_assistant";
-import type { AnalysisRefusal, ContactApp, ContactProfile, ContactRole, DraftOutcome, OpenItem, OpenItemStatus, ReplyAssistantApi } from "./reply-assistant-api.ts";
+import type { AnalysisRefusal, ChatAiSettings, ContactApp, ContactProfile, ContactRole, DraftOutcome, OpenItem, OpenItemStatus, ReplyAssistantApi, ReplyModel, ReplySettings, ReplyTrigger } from "./reply-assistant-api.ts";
 
 const APPS: Partial<Record<WireApp, ContactApp>> = { [WireApp.TELEGRAM]: "telegram", [WireApp.ZALO]: "zalo" };
 
@@ -40,6 +44,38 @@ const STATUSES: Partial<Record<WireStatus, OpenItemStatus>> = {
 const WIRE_STATUSES: Record<OpenItemStatus, WireStatus> = { open: WireStatus.OPEN, done: WireStatus.DONE, dismissed: WireStatus.DISMISSED };
 
 const WIRE_OUTCOMES: Record<DraftOutcome, WireOutcome> = { sent: WireOutcome.SENT, edited: WireOutcome.EDITED, discarded: WireOutcome.DISCARDED };
+
+const WIRE_TRIGGERS: Record<ReplyTrigger | "", WireTrigger> = { "": WireTrigger.UNSPECIFIED, open: WireTrigger.OPEN, manual: WireTrigger.MANUAL };
+const WIRE_MODELS: Record<ReplyModel | "", WireModel> = { "": WireModel.UNSPECIFIED, auto: WireModel.AUTO, sonnet: WireModel.SONNET, opus: WireModel.OPUS };
+
+function toTrigger(trigger: WireTrigger): ReplyTrigger | "" {
+	return trigger === WireTrigger.OPEN ? "open" : trigger === WireTrigger.MANUAL ? "manual" : "";
+}
+
+function toModel(model: WireModel): ReplyModel | "" {
+	return model === WireModel.AUTO ? "auto" : model === WireModel.SONNET ? "sonnet" : model === WireModel.OPUS ? "opus" : "";
+}
+
+/** What a server before these defaults leaves out is what it does: every chat when opened, the model picked per run. */
+function toSettings(s: WireSettings | undefined): ReplySettings {
+	return {
+		dailyCap: s?.dailyCap ?? 60,
+		opusCap: s?.opusCap ?? 15,
+		privateTrigger: toTrigger(s?.privateTrigger ?? WireTrigger.UNSPECIFIED) || "open",
+		groupTrigger: toTrigger(s?.groupTrigger ?? WireTrigger.UNSPECIFIED) || "open",
+		model: toModel(s?.model ?? WireModel.UNSPECIFIED) || "auto",
+	};
+}
+
+function toChatSettings(s: WireChatSettings | undefined): ChatAiSettings {
+	if (s === undefined) throw new Error("the server returned no chat settings");
+	return { chatId: assertSafeId(s.chatId), trigger: toTrigger(s.trigger), model: toModel(s.model), instructions: s.instructions };
+}
+
+/** A server before per-chat settings does not know these calls. */
+function unknownCall(err: unknown): boolean {
+	return ConnectError.from(err).code === Code.Unimplemented;
+}
 
 export function toRole(role: WireRole): ContactRole {
 	return ROLES[role] ?? "";
@@ -133,6 +169,7 @@ function createReplyAssistantClient(transport: Transport): ReplyAssistantApi {
 				pendingSeqs: r.pendingSeqs.map((seq) => assertSafeId(seq)),
 				runsLeft: r.runsLeft,
 				opusRunsLeft: r.opusRunsLeft,
+				trigger: toTrigger(r.trigger) || "open",
 			};
 		},
 		profiles: async () => (await rpc.listContactProfiles({ app: WireApp.UNSPECIFIED })).profiles.map(toProfile),
@@ -181,14 +218,39 @@ function createReplyAssistantClient(transport: Transport): ReplyAssistantApi {
 		settings: async () => {
 			const r = await rpc.getReplySettings({});
 			return {
-				settings: { dailyCap: r.settings?.dailyCap ?? 60, opusCap: r.settings?.opusCap ?? 15 },
+				settings: toSettings(r.settings),
 				runsToday: r.runsToday,
 				opusRunsToday: r.opusRunsToday,
 			};
 		},
 		setSettings: async (settings) => {
-			const r = await rpc.setReplySettings({ settings: { dailyCap: settings.dailyCap, opusCap: settings.opusCap } });
-			return { dailyCap: r.settings?.dailyCap ?? settings.dailyCap, opusCap: r.settings?.opusCap ?? settings.opusCap };
+			const r = await rpc.setReplySettings({
+				settings: {
+					dailyCap: settings.dailyCap,
+					opusCap: settings.opusCap,
+					privateTrigger: WIRE_TRIGGERS[settings.privateTrigger],
+					groupTrigger: WIRE_TRIGGERS[settings.groupTrigger],
+					model: WIRE_MODELS[settings.model],
+				},
+			});
+			return toSettings(r.settings);
 		},
+		chatSettings: async (chatId) => {
+			try {
+				return toChatSettings((await rpc.getChatAiSettings({ chatId: BigInt(chatId) })).settings);
+			} catch (err) {
+				if (unknownCall(err)) return { chatId, trigger: "", model: "", instructions: "" };
+				throw err;
+			}
+		},
+		setChatSettings: async (settings) =>
+			toChatSettings(
+				(
+					await rpc.setChatAiSettings({
+						settings: { chatId: BigInt(settings.chatId), trigger: WIRE_TRIGGERS[settings.trigger], model: WIRE_MODELS[settings.model], instructions: settings.instructions },
+					})
+				).settings,
+			),
+		listChatSettings: async () => (await rpc.listChatAiSettings({})).settings.map(toChatSettings),
 	};
 }

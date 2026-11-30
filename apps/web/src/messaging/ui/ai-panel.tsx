@@ -35,15 +35,19 @@ import { Link, paths } from "../../router.tsx";
 import { useScreensCopy, type FullCopy } from "../copy/use-screens-copy.ts";
 import { clock, fullDate } from "../data/format.ts";
 import type { Drafts } from "../data/drafts.ts";
+import { replyAssistantClient } from "../data/reply-assistant-client.ts";
 import { forgetDraft } from "../data/reply-draft-source.ts";
 import { useDialog, useServices } from "../data/services.tsx";
 import { DialogHead, Modal, useDomId } from "./parts.tsx";
 import { AI_PHONE_QUERY, settleAiRequest, useUi, type AiPanelRequest, type AiQuote, type Ui } from "./ui-context.tsx";
+import { requestChatAiForm } from "./chat-ai-form-request.ts";
 import { hasLocalmanRequest } from "./ai-localman-hints.ts";
 import { draftText } from "./ai-plain-text.ts";
-import { useChatAi, type ChatAi } from "./use-chat-ai.ts";
+import { useChatAi, withInstructions, type ChatAi } from "./use-chat-ai.ts";
+import { useReplyCopy } from "./use-reply-copy.ts";
 import { useReplyPanel } from "./use-reply-panel.ts";
 import { useMachinesCopy } from "../../machines/use-machines-copy.ts";
+import "./reply-assistant.css";
 
 const AiPanelSession = lazy(() => import("./ai-panel-session.tsx"));
 const ReplyAssistantBar = lazy(() => import("./reply-assistant-bar.tsx"));
@@ -151,7 +155,8 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	const copy = useScreensCopy();
 	const { locale } = useI18n();
 	const ui = useUi();
-	const { drafts, toasts, self, remote } = useServices();
+	const { drafts, toasts, self, remote, transport } = useServices();
+	const replyCopy = useReplyCopy();
 	const ai = useChatAi(chat, title, self.id);
 	const dialog = useDialog(chat.id)?.dialog;
 	const hidden = dialog?.hiddenFromAi === true;
@@ -199,6 +204,23 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	const threadId = ai.thread?.id ?? "";
 	const withQuote = (question: string) => (quote === null ? question : aboutQuote(copy, quote, locale, question));
 
+	// The user's instructions for the chat, read before each question: another device may have changed them. When they
+	// cannot be read now, those read last are used; none was ever read: the question is not sent without them.
+	const instructions = useRef<string | null>(null);
+	const readInstructions = async (): Promise<string> => {
+		try {
+			instructions.current = (await replyAssistantClient(transport).chatSettings(chat.id)).instructions;
+		} catch (err) {
+			if (instructions.current === null) {
+				toasts.show(replyCopy.assistant.instructionsUnread);
+				throw err;
+			}
+		}
+		return instructions.current;
+	};
+	/** A question of the open session, after the instructions. A command of the AI's ("/compact") is one only on its own. */
+	const told = async (question: string): Promise<string> => (question.startsWith("/") ? question : withInstructions(await readInstructions(), question));
+
 	/** Sends a question: the session's first opens it, the others go to it. */
 	const ask = async (question: string): Promise<boolean> => {
 		if (ai.status !== "ready" || ai.target === null || question.trim() === "") return false;
@@ -206,8 +228,8 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 		showConversation();
 		try {
 			if (threadId === "") {
-				if ((await ai.start(question, !remember)) === null) return false;
-			} else await ai.target.link.send(threadId, question);
+				if ((await ai.start(question, await readInstructions(), !remember)) === null) return false;
+			} else await ai.target.link.send(threadId, await told(question));
 			asked();
 			return true;
 		} catch {
@@ -312,7 +334,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	const asksToRemember = !hidden && canAsk && ai.thread === null;
 	const embed: SessionEmbed = {
 		onUseText: offerText,
-		compose: withQuote,
+		compose: (text) => told(withQuote(text)),
 		onSending: showConversation,
 		onSent: () => {
 			asked();
@@ -333,6 +355,18 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 					{copy.aiPanel.titleFor(title)}
 				</h2>
 				<MachinePicker ai={ai} copy={copy} />
+				<button
+					type="button"
+					className="icon-btn"
+					aria-label={replyCopy.assistant.open}
+					title={replyCopy.assistant.open}
+					onClick={() => {
+						requestChatAiForm(chat.id);
+						ui.toggleInfo(true);
+					}}
+				>
+					<Icon name="settings" />
+				</button>
 				{sessionShown && (
 					<>
 						<button type="button" className="icon-btn" aria-pressed={statusShown} aria-label={copy.aiPanel.details} title={copy.aiPanel.details} onClick={() => setStatusShown((v) => !v)}>

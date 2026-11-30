@@ -1,7 +1,8 @@
 // Keeps the opened chat's stored analysis current (read when the chat opens,
 // and again when an analysis is stored on any device or a contact profile
 // changes) and asks the user's machine for one reply
-// analysis when something waits for an answer: once per opening, and not again
+// analysis when something waits for an answer, unless the chat's analyses run
+// only when the user asks (its setting or the default): once per opening, and not again
 // when the chat is opened anew within 30 seconds. What an earlier opening read
 // shows at once, but only what this one read decides: another device may have
 // analysed the chat meanwhile. Draws nothing.
@@ -46,7 +47,7 @@ export default function ReplyAssistantRunner({ chatId }: { chatId: number }) {
 			store.leave(chatId);
 		};
 	}, [store, events, chatId]);
-	const pending = opened && chat.load.status === "ready" && chat.load.value.pending;
+	const pending = opened && chat.load.status === "ready" && chat.load.value.pending && chat.load.value.trigger === "open";
 	return pending ? <PendingRunner chatId={chatId} wanted={current && !asked} onAsked={() => setAsked(true)} /> : null;
 }
 

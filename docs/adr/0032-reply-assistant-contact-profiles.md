@@ -28,6 +28,13 @@ nơi. Server không trả phí AI thay người dùng.
   `ChatAnalyze.context`, được coi là dữ liệu không tin cậy như tin nhắn, và lưu trong kết quả (`pasted_context`) để thiết bị khác thấy.
 - **Chọn model theo mức cần thiết:** Opus cho "Phân tích kỹ", người hỏi là sếp hoặc chat mức `now`, khi còn lượt; còn lại dùng Sonnet. Mặc định
   60 lượt mỗi ngày (giờ Asia/Saigon), trong đó tối đa 15 lượt Opus; sửa được trong cài đặt và do server đếm.
+- **Cài đặt theo chat** (bổ sung 30/11/2026). Mặc định (riêng cho chat cá nhân và nhóm) và từng chat chọn «Tự động khi mở chat» hoặc «Chỉ khi tôi bấm»,
+  cùng model: tự chọn như trên, luôn Sonnet, hoặc ưu tiên Opus; «Phân tích kỹ» luôn yêu cầu Opus. Server tính giá trị áp dụng và chọn model; web không
+  tự gọi máy khi chat đặt «Chỉ khi tôi bấm». Giá trị `UNSPECIFIED` khi lưu mặc định nghĩa là giữ nguyên, để web cũ lưu trần không xoá cài đặt mới.
+- **Lời dặn của chat không cấp quyền.** Trong prompt của thẻ, lời dặn đứng dưới luật bắt buộc và trên Danh bạ, giọng mẫu; mỗi dòng đều được trích dẫn.
+  Trong khung AI (mọi app), mỗi câu hỏi kèm lời dặn đọc từ server ngay lúc gửi và chỉ áp dụng cho câu đó, nên sửa hay xoá ở thiết bị khác có tác dụng
+  ngay. Lệnh bắt đầu bằng `/` đi một mình. Chưa đọc được lời dặn lần nào thì không gửi câu hỏi; đọc lỗi về sau thì dùng bản đọc gần nhất. Phiên mở
+  từ AI Agent và tin được đẩy vào phiên không kèm lời dặn.
 - **Hồ sơ Danh bạ tách khỏi `contacts`.** `contacts` quyết định quyền riêng tư; `contact_profiles` là ghi chú riêng của chủ, gắn với từng tài khoản
   Telegram hoặc Zalo. Không nối danh tính giữa hai app. AI chỉ bổ sung hồ sơ và việc còn mở cho người Telegram đã có trong Danh bạ.
 - **Ẩn chat với AI có tác dụng cả với những gì AI đã rút ra từ chat đó.** Phân tích và kết quả nháp bị xoá. Hồ sơ ghi các chat nguồn của tóm tắt và
