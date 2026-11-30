@@ -5,7 +5,7 @@
  * when a server or a proxy in front of it echoes them back. A JWT the user
  * really wrote in a message is hidden too: the rule cannot tell them apart.
  *
- * Sign-in secrets the user gave (request_secret) are hidden too, in this
+ * Secret values tunelo holds (Advisor's key) are hidden too, in this
  * process, from the moment tunelo holds their value: as typed, and in the
  * simple forms a page or a command echoes them in (base64, base64url,
  * URL-encoded, JSON-escaped). redactDeep applies the same to every string of

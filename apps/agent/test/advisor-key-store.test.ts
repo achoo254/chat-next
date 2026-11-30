@@ -1,17 +1,13 @@
-// Advisor's TypeSafe key: sealed in a store of its own, apart from the sign-in
-// secrets, so no AI session reaches it through request_secret or a command's
-// environment; devices only ever see its fingerprint, and no refusal, log line
+// Advisor's TypeSafe key: sealed in a store of its own; devices only ever see its fingerprint, and no refusal, log line
 // or file next to it carries the key.
 import { createHash } from "node:crypto";
 import { chmodSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ADVISOR_KEY_ORIGIN, ADVISOR_SECRETS_FILE, AdvisorKeyError, AdvisorKeyStore, MIN_KEY_CHARS } from "../src/advisor/advisor-key-store.ts";
+import { ADVISOR_SECRETS_FILE, AdvisorKeyError, AdvisorKeyStore, MIN_KEY_CHARS } from "../src/advisor/advisor-key-store.ts";
 import { type KeyTerminal, NEEDS_TERMINAL, runAdvisorCommand } from "../src/advisor/cli-advisor-command.ts";
 import { forgetSecrets, redact, secretVariants } from "../src/mcp/redact.ts";
 import { AuditLog } from "../src/safety/audit-log.ts";
-import { SecretService } from "../src/sign-in-secrets/secret-service.ts";
-import { SECRETS_FILE } from "../src/sign-in-secrets/secret-store.ts";
 import { tempDir } from "./harness.ts";
 
 // A read-only folder via chmod is not enforced on Windows.
@@ -127,31 +123,6 @@ describe("Advisor's key store", () => {
     expect(store.status().keySet).toBe(false);
     expect(logs.some((l) => l.startsWith("advisor: the key store cannot be read"))).toBe(true);
     expect(readFileSync(join(dir, ADVISOR_SECRETS_FILE), "utf8")).toBe("{ not json");
-  });
-
-  it("request_secret and a command's environment never reach it", async () => {
-    const { dir, store, audit } = setup();
-    await store.set(KEY, "phone");
-    const prompts: string[] = [];
-    const service = new SecretService({ configDir: dir, audit });
-    service.onEvent((e) => {
-      if (e.type === "prompt") prompts.push(e.prompt.name);
-    });
-    const session = { key: "ticket-a", threadId: "thread-a" };
-
-    // The sign-in secrets know nothing of it: listing, finding and asking all come up empty.
-    expect(service.list()).toEqual([]);
-    expect(service.store.findSaved(ADVISOR_KEY_ORIGIN, "TYPESAFE_API_KEY")).toBeUndefined();
-    const asked = service.request(session, { name: "TYPESAFE_API_KEY", purpose: "call TypeSafe", origin: ADVISOR_KEY_ORIGIN });
-    // Not handed over: the user is asked instead, as for any secret the machine does not keep.
-    expect(prompts).toEqual(["TYPESAFE_API_KEY"]);
-    expect(await service.envFor(session, ["TYPESAFE_API_KEY"])).toEqual({ env: {}, missing: ["TYPESAFE_API_KEY"] });
-    service.close();
-    await asked.catch(() => undefined);
-
-    // Two files, each its own: the sign-in secrets' file never gets the advisor entry.
-    const signIn = readdirSync(dir).includes(SECRETS_FILE) ? readFileSync(join(dir, SECRETS_FILE), "utf8") : "";
-    expect(signIn).not.toContain("TYPESAFE_API_KEY");
   });
 });
 

@@ -15,7 +15,6 @@ const DOCS = `${HOME}/Documents`;
 function stateFor(access: MacFolderAccess | undefined, over: Partial<LinkState> = {}): LinkState {
 	const info = create(MachineInfoSchema, {
 		home: HOME,
-		screenShare: true,
 		macFolders: access === undefined ? [] : [{ path: DOCS, access }],
 	});
 	return { status: { kind: "open" }, info, macFolderAsk: DOCS, ...over } as unknown as LinkState;
@@ -75,14 +74,13 @@ describe("MacFolderAccessDialog", () => {
 		fireEvent.click(screen.getByText("Xin quyền"));
 		expect(sent).toEqual([{ case: "macFolderAccessAsk", value: { path: DOCS } }]);
 		await waitFor(() => expect(screen.getByText(/Đang chờ macOS/)).toBeTruthy());
-		// The machine's next info carries the prompt on its screen: the screen is one tap away.
+		// The machine's next info carries the prompt on its screen.
 		view.rerender(
 			<I18nProvider>
 				<MacFolderAccessDialog link={link as never} state={stateFor(MacFolderAccess.ASKING)} />
 			</I18nProvider>,
 		);
 		expect(screen.getByText(/Đang chờ macOS/)).toBeTruthy();
-		expect(document.querySelector('[data-id="mac-folder-screen"]')).toBeTruthy();
 		view.rerender(
 			<I18nProvider>
 				<MacFolderAccessDialog link={link as never} state={stateFor(MacFolderAccess.GRANTED)} />

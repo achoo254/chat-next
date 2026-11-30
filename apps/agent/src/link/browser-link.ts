@@ -50,7 +50,7 @@ const NAVIGATE: Partial<Record<BrowserNavigateAction, NavigateAction>> = {
 };
 
 export function takeoverBody(t: TakeoverInfo) {
-	return { takeoverId: t.takeoverId, threadId: t.threadId, reason: t.reason, url: t.url, expiresAt: BigInt(t.expiresAt), osDialog: t.osDialog };
+	return { takeoverId: t.takeoverId, threadId: t.threadId, reason: t.reason, url: t.url, expiresAt: BigInt(t.expiresAt) };
 }
 
 export class BrowserLink {

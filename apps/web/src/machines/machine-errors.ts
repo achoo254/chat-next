@@ -124,24 +124,12 @@ function reasonText(r: Reasons, observe: MachinesCopy["observe"], err: RemoteErr
 			return r.gitNotInstalled;
 		case ErrorReason.NAME_INVALID:
 			return r.nameInvalid;
-		case ErrorReason.SECRET_PROMPT_GONE:
-			return r.secretPromptGone;
-		case ErrorReason.SECRET_INVALID:
-			return r.secretInvalid;
-		case ErrorReason.SECRET_NOT_FOUND:
-			return r.secretNotFound;
 		case ErrorReason.BROWSER_UNAVAILABLE:
 			return r.browserUnavailable;
 		case ErrorReason.TAKEOVER_GONE:
 			return r.takeoverGone;
 		case ErrorReason.BROWSER_NOT_RUNNING:
 			return r.browserNotRunning(ai);
-		case ErrorReason.SCREEN_SHARING_OFF:
-			return r.screenSharingOff;
-		case ErrorReason.SCREEN_SHARE_BUSY:
-			return r.screenShareBusy;
-		case ErrorReason.SCREEN_SHARE_GONE:
-			return r.screenShareGone;
 		case ErrorReason.UPDATE_UNAVAILABLE:
 			return r.updateUnavailable;
 		case ErrorReason.UPDATE_BUSY:

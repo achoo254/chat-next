@@ -219,12 +219,6 @@ export function sessionProvider(info: MachineInfo | null, preferred: string): st
 	return providers.find((p) => p.loginState !== LoginState.NEEDS_LOGIN)?.id ?? "";
 }
 
-/** The names of the AIs whose sessions take tunelo's own MCP (browser, saved sign-in secrets); "AI" when none says. */
-export function mcpAiName(info: MachineInfo | null): string {
-	const names = (info?.providers ?? []).filter((p) => p.capabilities?.sessionMcp === true).map((p) => p.name || p.id);
-	return names.length === 0 ? "AI" : names.join(", ");
-}
-
 /** A model's display name from the provider's list, else its id. */
 export function modelName(info: MachineInfo | null, provider: string, model: string): string {
 	const found = providerOf(info, provider)?.capabilities?.models.find((m) => m.id === model);

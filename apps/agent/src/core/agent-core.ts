@@ -250,7 +250,7 @@ type Thread = {
   turnCount: number;
   lastActive: number;
   pending: Map<string, Pending>;
-  /** Prompts outside the transcript the thread waits on (sign-in secrets). */
+  /** Prompts outside the transcript the thread waits on (the browser). */
   outsidePrompts?: number;
   textItems: Map<string, string>;
   dirtyText: Set<string>;
@@ -1077,7 +1077,7 @@ export class AgentCore {
   }
 
   /**
-   * How many prompts outside the transcript (sign-in secrets) a thread waits
+   * How many prompts outside the transcript (the browser) a thread waits
    * on: it shows as waiting while there are any, and a new one may push.
    */
   setOutsidePrompts(threadId: string, count: number): void {
@@ -2684,7 +2684,6 @@ export class AgentCore {
             advisorAllowed,
             ...(advisorSession ? {} : { advisorStop }),
             ...(advisorSession ? { advisorSession: true } : {}),
-            ...(lease.secrets && !advisorSession ? { secrets: lease.secrets } : {}),
             ...(lease.browserNotices && !advisorSession ? { browserNotices: lease.browserNotices } : {}),
           },
         }
@@ -3158,7 +3157,6 @@ export class AgentCore {
           sensitive: req.sensitive,
           reason: req.reason ?? "",
           state: PromptState.PENDING,
-          secrets: req.secrets ?? [],
           macFolder: req.macFolder ?? "",
           ...(req.write ? { write: req.write } : {}),
         },

@@ -50,8 +50,8 @@ mã hoá đầu cuối (ADR 0013), không AI nào được gắn cứng (ADR 001
 - **Gửi ra ngoài: chỉ câu hỏi, phương án và bối cảnh tóm tắt do AI viết, đã che.** `advisor-outbound.ts` che bí mật đã biết, JWT, Bearer; còn
   chuỗi khớp bộ mẫu bí mật thì từ chối cả lời gọi, không gửi gì. Tool hiện nguyên body đã gửi trong kết quả, và thẻ chỉ hiện body đó, không bao
   giờ hiện đầu vào thô của lời gọi bị từ chối. Jev có 8 giây (`JEV_TIMEOUT_MS`); hết giờ, lỗi, hay lượt bị Dừng thì thẻ ghi lý do, không gợi ý.
-- **Khoá TypeSafe BYOK trên máy B.** Kho riêng `advisor-secrets.json` (seal như bí mật đăng nhập, một `SecretStore` riêng) mà `request_secret` và
-  env lệnh của phiên không đọc, nên AI không xin hay thấy được khoá. Khoá đặt từ thiết bị qua kênh mã hoá đầu cuối (`AdvisorSetKey`) hoặc
+- **Khoá TypeSafe BYOK trên máy B.** Kho riêng `advisor-secrets.json` (seal bằng kho khoá của hệ điều hành, `SecretStore`) mà không tool nào của
+  phiên đọc, nên AI không xin hay thấy được khoá. Khoá đặt từ thiết bị qua kênh mã hoá đầu cuối (`AdvisorSetKey`) hoặc
   `tunelo advisor set-key` (chỉ trong terminal thật, không qua pipe); khoá ngắn hơn 32 ký tự bị từ chối mà không được nhớ để che (che một chữ ngắn
   như "test" sẽ xoá nó khỏi mọi đầu ra). Thiết bị chỉ thấy dấu vân tay, thiết bị đặt và thời điểm; đặt/xoá ghi audit trên máy. Từ 18/11/2026
   (tunelo 3.23.0+) có thêm khoá chung của tài khoản: dán một lần, rồi máy niêm phong khoá cho khoá X25519 tạm của máy nhận (thiết bị lấy khoá

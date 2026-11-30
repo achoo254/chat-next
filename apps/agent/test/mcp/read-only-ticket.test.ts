@@ -61,7 +61,7 @@ describe("a read-only ticket", () => {
 		return { id: host.open("wss://tunnel.example", ticket), ticket };
 	}
 
-	test("refuses every write tool of every group, kb remember, secrets, browser and Advisor, before any app hears it", async () => {
+	test("refuses every write tool of every group, kb remember, browser and Advisor, before any app hears it", async () => {
 		const { id, ticket } = open();
 		expect(host.toolMode(ticket)).toBe("readonly");
 		expect(host.maySeeWrites(ticket)).toBe(false);
@@ -69,7 +69,6 @@ describe("a read-only ticket", () => {
 			...TOOL_GROUPS.flatMap((g) => g.writeTools.map((tool): [string, string] => [g.name, tool])),
 			["kb", "remember"],
 			["chat", "search_sessions"],
-			["secrets", "request_secret"],
 			["browser", "open_browser"],
 			["advisor", "advisor_weigh"],
 		];

@@ -15,8 +15,7 @@
  * longer live is refused. Every call is logged on the machine (group, tool,
  * outcome; never its arguments). Nothing leaves without redact().
  *
- * A session with a ticket also has the sign-in secret tools (request_secret,
- * fill_secret; sign-in-secrets/secret-tools.ts), the tunelo browser tools
+ * A session with a ticket also has the tunelo browser tools
  * (open_browser, request_takeover, virtual_authenticator;
  * remote-browser/browser-tools.ts) and Advisor (advisor_weigh;
  * advisor/advisor-tools.ts), bound to that ticket and its thread.
@@ -55,8 +54,6 @@ import { CALLS_SPENT, NOT_READ_ONLY, ReadOnlyRuns, limitResult, readOnlyAllows }
 import { WORK_FACTS_GROUP } from "./work-facts/work-facts-tools.ts";
 import type { ToolMode } from "./session-tool-registry.ts";
 import { WriteApprovals, approvalKey } from "./write-approvals.js";
-import { SECRETS_GROUP, SECRET_TOOLS, registerSecretTools } from "../sign-in-secrets/secret-tools.ts";
-import type { SecretService } from "../sign-in-secrets/secret-service.ts";
 import { BROWSER_GROUP, BROWSER_TOOLS, registerBrowserTools } from "../remote-browser/browser-tools.ts";
 import type { RemoteBrowser } from "../remote-browser/remote-browser.ts";
 import { ADVISOR_GROUP, ADVISOR_TOOLS, type AdvisorHooks, registerAdvisorTools } from "../advisor/advisor-tools.ts";
@@ -66,13 +63,12 @@ interface Entry {
 	tables: Map<GroupName, ToolTable>;
 	/** The ticket the client presented, if any. */
 	ticket?: string;
-	/** The tools only a session with a ticket has, by group (secrets, browser). */
+	/** The tools only a session with a ticket has, by group (browser, Advisor). */
 	ticketTools?: Map<string, ToolTable>;
 }
 
 /** The groups of tools only a session tunelo opened has, and their tools. */
 const TICKET_GROUPS: Readonly<Record<string, readonly string[]>> = {
-	[SECRETS_GROUP]: SECRET_TOOLS,
 	[BROWSER_GROUP]: BROWSER_TOOLS,
 	[ADVISOR_GROUP]: ADVISOR_TOOLS,
 };
@@ -113,8 +109,6 @@ export interface McpHostOptions {
 	sessionBypassed?: (owner: string) => boolean;
 	/** Whether a client without a ticket may run write tools; mcp-local-writes.json when unset. */
 	localWrites?: () => boolean;
-	/** The machine's sign-in secrets; without them a session has no secret tools. */
-	secrets?: () => SecretService | undefined;
 	/** The tunelo browser; without it a session has no browser tools. */
 	browser?: () => RemoteBrowser | undefined;
 	/** Advisor (its threads' state, the key, calls the core can stop); without it a session has no Advisor tools. */
@@ -270,11 +264,11 @@ export class McpHost {
 	private ticketTools(ticket: string): Map<string, ToolTable> {
 		const tables = new Map<string, ToolTable>();
 		const threadId = this.tickets.owner(ticket);
-		// A reply analysis reads only: no secrets, browser or Advisor (its work facts are the run's own).
+		// A reply analysis reads only: no browser or Advisor (its work facts are the run's own).
 		if (!threadId || this.tickets.scope(ticket) === "read-only") return tables;
 		const session = { key: ticket, threadId };
 		const advisor = this.options.advisor?.();
-		// The AI's own CLI in a terminal asks Advisor and nothing else: no secrets, no browser.
+		// The AI's own CLI in a terminal asks Advisor and nothing else: no browser.
 		if (this.tickets.scope(ticket) === "advisor-weigh") {
 			if (advisor && !this.advisorThread(threadId)) {
 				const table = new ToolTable();
@@ -291,12 +285,6 @@ export class McpHost {
 				tables.set(ADVISOR_GROUP, table);
 			}
 			return tables;
-		}
-		const service = this.options.secrets?.();
-		if (service) {
-			const table = new ToolTable();
-			registerSecretTools(table, { service, session });
-			tables.set(SECRETS_GROUP, table);
 		}
 		const browser = this.options.browser?.();
 		if (browser) {
@@ -323,7 +311,7 @@ export class McpHost {
 		const who = entry.ticket ? this.tickets.owner(entry.ticket) : "local";
 		if (!who) return failure(new Error(TICKET_ENDED));
 		if (entry.ticket && this.tickets.scope(entry.ticket) === "read-only") return this.callReadOnly(entry.ticket, who, groupName, tool, args);
-		// Advisor's own session reads only: none of Chat's, Localman's, the tunnels', the secrets' or the browser's tools.
+		// Advisor's own session reads only: none of Chat's, Localman's, the tunnels' or the browser's tools.
 		if (entry.ticket && groupName !== ADVISOR_GROUP && this.advisorThread(who)) {
 			this.log(`mcp ${who}: ${groupName} ${tool} refused (Advisor's session)`);
 			return failure(new Error(ADVISOR_ONLY));
@@ -439,7 +427,7 @@ export class McpHost {
 		return new Map(table ? [[WORK_FACTS_GROUP, table]] : []);
 	}
 
-	/** A sign-in secret or browser tool: only for a session tunelo opened; its result never holds a secret value (redact). */
+	/** A browser or Advisor tool: only for a session tunelo opened; its result never holds a secret value (redact). */
 	private async callTicketTool(entry: Entry, who: string, group: string, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
 		if (!TICKET_GROUPS[group]?.includes(tool)) return failure(new Error(`${tool} is not a tool tunelo offers`));
 		const table = entry.ticketTools?.get(group);
@@ -555,7 +543,6 @@ export class McpHost {
 		}
 		for (const listener of this.releaseListeners) listener(ticket);
 		this.approvals.forget(ticket);
-		this.options.secrets?.()?.endSession(ticket);
 		this.options.browser?.()?.endSession(ticket);
 	}
 

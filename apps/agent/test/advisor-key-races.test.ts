@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdvisorKeyStore, MAX_SET_AHEAD_MS } from "../src/advisor/advisor-key-store.ts";
 import { forgetSecrets } from "../src/mcp/redact.ts";
 import { AuditLog } from "../src/safety/audit-log.ts";
-import { SecretStore } from "../src/sign-in-secrets/secret-store.ts";
+import { SecretStore } from "../src/advisor/secret-store.ts";
 import { tempDir } from "./harness.ts";
 
 process.env.TUNELO_KEYSTORE = "file";

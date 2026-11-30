@@ -616,7 +616,6 @@ describe("tunelo's MCP of the CLI in the terminal", () => {
     expect(weigh.content).toEqual([{ type: "text", text: expect.stringContaining('"error": "off"') }]);
     for (const [group, tool] of [
       ["advisor", "advisor_git"],
-      ["secrets", "request_secret"],
       ["browser", "browser_open"],
       ["tunnel", "list_local_tunnels"],
       ["chat", "send_message"],

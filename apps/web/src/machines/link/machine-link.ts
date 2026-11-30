@@ -31,7 +31,6 @@ import {
 	type AgentUpdateProgress,
 	type ProjectCloneProgress,
 	type ProjectListResult,
-	type SecretPrompt,
 	type ThreadActivity,
 	ThreadKind,
 	type ThreadInfo,
@@ -129,11 +128,6 @@ export interface LinkState {
 	readonly clones: ReadonlyMap<string, ProjectCloneProgress>;
 	/** The newest step of an update of tunelo the machine reported (tunelo 2.3.0+); null before any. */
 	readonly agentUpdate: AgentUpdateProgress | null;
-	/**
-	 * Sign-in secrets the AI waits for (tunelo 2.0.8+), by request id. They are
-	 * no thread items: never in a journal, and dropped when answered anywhere.
-	 */
-	readonly secretPrompts: ReadonlyMap<string, SecretPrompt>;
 	/**
 	 * Takeovers of the machine's browser open now (tunelo 2.0.12+), by id: the
 	 * AI waits for the user on a page, or a device opened the browser itself.
@@ -245,7 +239,6 @@ const INITIAL: LinkState = {
 	chatInbox: null,
 	clones: new Map(),
 	agentUpdate: null,
-	secretPrompts: new Map(),
 	takeovers: new Map(),
 	passkeyNotices: [],
 	macFolderAsk: null,
@@ -631,7 +624,7 @@ export class MachineLink {
 		const key = this.expected;
 		if (key !== null) this.deps.rememberKey?.(key).catch(() => undefined);
 		// The machine sends every prompt and takeover still open again on this connection.
-		this.set({ status: { kind: "open" }, secretPrompts: new Map(), takeovers: new Map() });
+		this.set({ status: { kind: "open" }, takeovers: new Map() });
 		this.timers.clearInterval(this.pingTimer);
 		this.pingTimer = this.timers.setInterval(() => this.tick(), PING_MS);
 		if (this.deps.purpose === "terminal") return;
@@ -873,15 +866,6 @@ export class MachineLink {
 			case "threadDeleted":
 				this.dropThread(b.value.threadId);
 				break;
-			case "secretPrompt": {
-				const secretPrompts = new Map(this.current.secretPrompts);
-				secretPrompts.set(b.value.requestId, b.value);
-				this.set({ secretPrompts });
-				break;
-			}
-			case "secretPromptEnded":
-				this.dropSecretPrompt(b.value.requestId);
-				break;
 			case "browserTakeover": {
 				const takeovers = new Map(this.current.takeovers);
 				takeovers.set(b.value.takeoverId, b.value);
@@ -936,13 +920,6 @@ export class MachineLink {
 	}
 
 	/** A prompt this device answered or the machine closed. */
-	dropSecretPrompt(requestId: string): void {
-		if (!this.current.secretPrompts.has(requestId)) return;
-		const secretPrompts = new Map(this.current.secretPrompts);
-		secretPrompts.delete(requestId);
-		this.set({ secretPrompts });
-	}
-
 	/** A takeover this device gave back, or the machine ended. */
 	dropTakeover(takeoverId: string): void {
 		if (!this.current.takeovers.has(takeoverId)) return;

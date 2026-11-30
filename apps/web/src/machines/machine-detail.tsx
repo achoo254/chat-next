@@ -18,9 +18,6 @@ import { LOCAL_REF, setLocalMachine } from "./link/link-hub.ts";
 import { cachedProviders } from "./link/provider-cache.ts";
 import { MacFolderAccessDialog, MacFoldersCard } from "./mac-folder-access.tsx";
 import { LinkBanner } from "./link-banner.tsx";
-import { SavedSecrets } from "./saved-secrets.tsx";
-import { MachineBrowser } from "./browser/machine-browser.tsx";
-import { MachineScreen } from "./screen/machine-screen.tsx";
 import { MachineTerminalSessions } from "./machine-terminal-sessions.tsx";
 import { terminalGate } from "./agent-version.ts";
 import { PageHead } from "./page-head.tsx";
@@ -28,7 +25,7 @@ import { AgentUpdateSetting } from "./agent-update-setting.tsx";
 import { AgentRuntimeRows } from "./agent-runtime-rows.tsx";
 import { AgentServicesPanel } from "./agent-services-panel.tsx";
 import { connOf } from "./machine-status.ts";
-import { aiName, mcpAiName, useEntry, useHub, useLink, useNow } from "./use-machines.ts";
+import { aiName, useEntry, useHub, useLink, useNow } from "./use-machines.ts";
 import { useMachinesCopy } from "./use-machines-copy.ts";
 
 const AUDIT_FIRST = 20;
@@ -115,7 +112,6 @@ export function MachineDetail({ machine }: { machine: string }) {
 	const ais = providerVersions(machine, state);
 	/** Some AI of the machine keeps several accounts: "Tài khoản AI" has a block for it. */
 	const hasAccounts = state.info?.providers.some((p) => p.capabilities?.accounts === true) === true;
-	const mcpAi = mcpAiName(state.info);
 	return (
 		<div className="mx-scroll" role="region" aria-label={t.agent.infoOf(name)}>
 			<PageHead
@@ -142,10 +138,6 @@ export function MachineDetail({ machine }: { machine: string }) {
 						</div>
 					</section>
 				)}
-				{/* What the AI uses on the machine (its browser, the web sign-ins it fills there, the screen). */}
-				{state.info?.browser?.available === true && <MachineBrowser link={link} state={state} ai={mcpAi} />}
-				{state.info?.secrets === true && <SavedSecrets link={link} online={online} ai={mcpAi} />}
-				{state.info?.screenShare === true && <MachineScreen link={link} state={state} ai={mcpAi} />}
 				<section className="card pad mx-card">
 					<h3>{t.detail.audit}</h3>
 					<p className="note">{t.detail.auditNote(name)}</p>

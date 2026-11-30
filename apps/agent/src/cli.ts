@@ -38,7 +38,6 @@ import { Display } from "./tunnels/display.js";
 import { TunnelService } from "./tunnels/tunnel-service.ts";
 import { checkForUpdate, rollback, update } from "./update.ts";
 import { AGENT_VERSION } from "./version.ts";
-import type { SecretService } from "./sign-in-secrets/secret-service.ts";
 import type { RemoteBrowser } from "./remote-browser/remote-browser.ts";
 import type { AdvisorHooks } from "./advisor/advisor-tools.ts";
 
@@ -73,7 +72,6 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   const config = new ConfigStore(dir);
   // A session's writes need the device's approval, except in its AI's bypass mode (set on the machine only) outside a Chat conversation's AI thread.
   let sessionBypassed: (threadId: string) => boolean = () => false;
-  let secrets: () => SecretService | undefined = () => undefined;
   let browser: () => RemoteBrowser | undefined = () => undefined;
   let advisor: () => AdvisorHooks | undefined = () => undefined;
   // Until the machine exists no session runs; fail closed meanwhile all the same.
@@ -94,7 +92,6 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
     log,
     enabledGroups: () => config.get().mcpGroups,
     sessionBypassed: (threadId) => sessionBypassed(threadId),
-    secrets: () => secrets(),
     browser: () => browser(),
     advisor: () => advisor(),
     isAdvisorThread: (threadId) => isAdvisorThread(threadId),
@@ -114,7 +111,6 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
     return undefined;
   });
   const machine = new Machine({ config, mcp });
-  secrets = () => machine.secrets;
   browser = () => machine.browser;
   // Advisor runs in this service: the key stays in its own store, the core stops a call when the turn ends.
   const advisorHooks: AdvisorHooks = {

@@ -12,9 +12,7 @@ import type { AgentProvider } from "../../src/providers/types.ts";
 import { trustDevice } from "./trusted-devices.ts";
 import type { AuditLog } from "../../src/safety/audit-log.ts";
 import type { LocalForward } from "../../src/tunnels/forward.ts";
-import type { SecretService } from "../../src/sign-in-secrets/secret-service.ts";
 import type { RemoteBrowser } from "../../src/remote-browser/remote-browser.ts";
-import type { ScreenShare } from "../../src/screen-share/screen-share.ts";
 import type { Workspaces } from "../../src/workspace/workspaces.ts";
 import type { UsageApi } from "../../src/link/usage-link.ts";
 import type { AdvisorKeyStore } from "../../src/advisor/advisor-key-store.ts";
@@ -37,9 +35,7 @@ export async function pairedDevice(ctx: {
   /** The machine's AIs; those with accounts answer the account requests. */
   providers?: readonly AgentProvider[];
   localForward?: LocalForward;
-  secrets?: SecretService;
   browser?: RemoteBrowser;
-  screenShare?: ScreenShare;
   workspaces?: Workspaces;
   usage?: UsageApi;
   advisorKeys?: AdvisorKeyStore;
@@ -67,9 +63,7 @@ export async function pairedDevice(ctx: {
       audit: ctx.audit,
       ...(ctx.providers ? { providers: ctx.providers } : {}),
       ...(ctx.localForward ? { localForward: ctx.localForward } : {}),
-      ...(ctx.secrets ? { secrets: ctx.secrets } : {}),
       ...(ctx.browser ? { browser: ctx.browser } : {}),
-      ...(ctx.screenShare ? { screenShare: ctx.screenShare } : {}),
       ...(ctx.workspaces ? { workspaces: ctx.workspaces } : {}),
       ...(ctx.usage ? { usage: ctx.usage } : {}),
       ...(ctx.advisorKeys ? { advisorKeys: ctx.advisorKeys } : {}),

@@ -83,27 +83,18 @@ export const PAGES: Readonly<Record<string, string>> = {
 	"machine-markdown": "?at=machine-chat&open=markdown",
 	"machine-account": "?at=machine-chat&open=account-menu",
 	"machine-limit": "?at=machine-limit",
-	"machine-secret": "?at=machine-secret&open=secret-card",
-	"machine-info-secrets": "?at=machine-info&open=saved-secrets",
 	// "Terminal đang chạy trên máy" on the machine's page: shells and AIs, open on a device, unwatched and exited.
 	"machine-info-terminals": "?at=machine-info&open=terminal-sessions",
 	"machine-info-terminals-stop": "?at=machine-info&open=terminal-stop-idle",
 	// The terminal's "+" menu with the machine's sessions no tab shows, one stop button armed ("Dừng?").
 	"machine-terminal-menu": "?at=machine-terminal&open=terminal-menu-stop",
 	// The machine's browser: Claude's takeover card, the live view (desktop: over the session; phone: full screen),
-	// a page asking for a passkey, and the view opened from the machine's page.
+	// and a page asking for a passkey.
 	"machine-takeover": "?at=machine-takeover&open=takeover-card",
 	"machine-takeover-view": "?at=machine-takeover&open=takeover-view",
 	"machine-passkey": "?at=machine-passkey&open=passkey-card",
-	"machine-info-browser": "?at=machine-info&open=machine-browser-view",
-	// Claude says a dialog of the operating system waits; the machine's whole screen (off, sign-in, live); deleting the browser's profile.
-	"machine-os-dialog": "?at=machine-os-dialog&open=os-dialog-card",
-	"machine-screen-off": "?at=machine-screen-off&open=screen-off",
-	"machine-screen-signin": "?at=machine-screen-signin&open=screen-signin",
-	"machine-screen-live": "?at=machine-screen-live&open=screen-live",
-	"machine-info-browser-clear": "?at=machine-info&open=browser-clear",
 	"machine-details": "?at=machine-chat&open=status-details",
-	// A turn's numbers; a command reading secrets.
+	// A turn's numbers.
 	"machine-turn-details": "?at=machine-chat&open=turn-details",
 	// The workspace panel (Explorer and Source Control, as in Orca): the tree, a preview, git, a diff, the secret-file confirmation.
 	"machine-workspace-explorer": "?at=machine-chat&open=workspace-explorer",
@@ -112,7 +103,6 @@ export const PAGES: Readonly<Record<string, string>> = {
 	"machine-workspace-branch-menu": "?at=machine-chat&open=workspace-branch-menu",
 	"machine-workspace-diff": "?at=machine-chat&open=workspace-diff",
 	"machine-workspace-confirm": "?at=machine-chat&open=workspace-confirm",
-	"machine-secret-command": "?at=machine-chat&open=secret-command",
 	"machine-mention": "?at=machine-chat&open=mention",
 	"machine-slash": "?at=machine-chat&open=slash",
 	// Attachments: the drop zone while files are dragged, the tray with an image and a document, an upload in progress.

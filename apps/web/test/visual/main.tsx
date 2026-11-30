@@ -313,16 +313,9 @@ const SCREENS: Record<string, string> = {
 	// A session its terminal holds: chat still writes (sending moves it back), the bar above the composer says so.
 	"machine-held": paths.machineSession("1", "demo-held"),
 	"machine-limit": paths.machineSession("1", "demo-running"),
-	// Claude asks for a sign-in secret: the card above the composer, outside the transcript.
-	"machine-secret": paths.machineSession("1", "demo-idle"),
 	// Claude waits for the user on the machine's browser; a page asked for a passkey.
 	"machine-takeover": paths.machineSession("1", "demo-idle"),
 	"machine-passkey": paths.machineSession("1", "demo-idle"),
-	// Claude says a dialog of the operating system waits; the machine's Screen Sharing: off, open to the network (Apple's sign-in), on.
-	"machine-os-dialog": paths.machineSession("1", "demo-idle"),
-	"machine-screen-off": paths.machineInfo("1"),
-	"machine-screen-signin": paths.machineInfo("1"),
-	"machine-screen-live": paths.machineInfo("1"),
 	"machine-home": paths.machines(),
 	// A chat opened cold with the demo machine paired: Advisor's mascot asks it from outside the AI Agent screens.
 	"machine-in-chat": `/c/${demo.ids.ops}`,
@@ -627,10 +620,6 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
 		await find(() => document.querySelector(".modal .mx-add-project .mx-dirs button"));
 	},
 	// The session's menu with Lưu trữ and Xoá phiên.
-	// Claude waits for a sign-in secret: the card is in place above the composer.
-	"secret-card": async () => {
-		await find(() => document.querySelector(".mx-secret input[type=password]"));
-	},
 	// The machine's browser waits for the user: the card above the composer.
 	"takeover-card": async () => {
 		await find(() => document.querySelector("[data-id=takeover-card]"));
@@ -644,39 +633,6 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
 	},
 	"passkey-card": async () => {
 		await find(() => document.querySelector("[data-id=passkey-card]"));
-	},
-	// The machine's whole screen from the machine's page: the two steps to turn Screen Sharing on, the sign-in, the screen.
-	"screen-off": async () => {
-		const open = await find(() => document.querySelector<HTMLButtonElement>("[data-id=machine-screen-open]:not(:disabled)"));
-		open.click();
-		await find(() => document.querySelector("[data-id=screen-view-off]"));
-	},
-	"screen-signin": async () => {
-		const open = await find(() => document.querySelector<HTMLButtonElement>("[data-id=machine-screen-open]:not(:disabled)"));
-		open.click();
-		const connect = await find(() => document.querySelector<HTMLButtonElement>("[data-id=screen-view-connect]"));
-		connect.click();
-		await find(() => document.querySelector("[data-id=screen-view-password]"));
-	},
-	"screen-live": async () => {
-		const open = await find(() => document.querySelector<HTMLButtonElement>("[data-id=machine-screen-open]:not(:disabled)"));
-		open.click();
-		await find(() => document.querySelector(".mx-screen-surface[data-live] canvas"));
-	},
-	"os-dialog-card": async () => {
-		await find(() => document.querySelector("[data-id=takeover-card-screen]"));
-	},
-	"browser-clear": async () => {
-		const clear = await find(() => document.querySelector<HTMLButtonElement>("[data-id=machine-browser-clear]:not(:disabled)"));
-		clear.closest(".mx-card")?.scrollIntoView({ block: "center" });
-		clear.click();
-		await find(() => document.querySelector(".modal .btn-danger"));
-	},
-	// "Xem trình duyệt của máy" on the machine's page, opened.
-	"machine-browser-view": async () => {
-		const open = await find(() => document.querySelector<HTMLButtonElement>("[data-id=machine-browser-open]:not(:disabled)"));
-		open.click();
-		await find(() => document.querySelector(".mx-browser-surface img"));
 	},
 	// "Terminal đang chạy trên máy" on the machine's page: the fake machine runs a few sessions, then the list is asked again.
 	"terminal-sessions": async () => {
@@ -700,11 +656,6 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
 		(await find(() => document.querySelector<HTMLButtonElement>("[data-id=terminal-new]"))).click();
 		(await find(() => document.querySelector<HTMLButtonElement>(".tx-new-row .tx-new-stop"))).click();
 		await find(() => document.querySelector(".tx-new-stop[data-armed]"));
-	},
-	// "Bí mật đã lưu" on the machine's page, scrolled into view.
-	"saved-secrets": async () => {
-		const list = await find(() => document.querySelector(".mx-secrets-list"));
-		list.closest(".mx-card")?.scrollIntoView({ block: "center" });
 	},
 	"thread-menu": async () => {
 		await click(".mx-head button.icon-btn", "Tuỳ chọn phiên");
@@ -818,10 +769,6 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
 		summary.click();
 		await find(() => document.querySelector(".mx-turn[open] dl"));
 		summary.scrollIntoView({ block: "start" });
-	},
-	// The pending approval of a command reading sign-in secrets: their sites stand out.
-	"secret-command": async () => {
-		await find(() => document.querySelector(".mx-dock .mx-secret-sites"));
 	},
 	// "@" in the composer: the session folder's files.
 	mention: async () => {

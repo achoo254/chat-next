@@ -4,8 +4,7 @@
 // commands, an answered and a pending permission prompt, a grouped run, a
 // markdown answer (list, tasks, table, a code block wider than a phone),
 // diffs of two files (one more edited by a subagent), the turn's numbers
-// (tunelo 2.0.11), the folder's uncommitted changes as git sees them, a
-// command reading a sign-in secret (?open=secret-command), and the
+// (tunelo 2.0.11), the folder's uncommitted changes as git sees them, and the
 // statusline data (ThreadInfo) with commands and
 // skills; the machine's Claude profiles announced unasked, the session
 // switching account after its turn, a running session out of usage with a
@@ -23,7 +22,6 @@ import { AgentWorkspaceKind } from "../../src/machines/agent-projects-client.ts"
 import { deviceKeyStore } from "../../src/machines/link/device-keys.ts";
 import { defaultAnswer, FakeMachine, type Body as FrameBody } from "../machines/fake-machine.ts";
 import { FakeTerminalHost } from "../machines/fake-terminal.ts";
-import { FakeRfb } from "./fake-rfb.ts";
 import { FakeAdvisor } from "./fake-advisor.ts";
 import { FakeUsage } from "./fake-usage.ts";
 import { FakeWorkspace } from "./fake-workspace.ts";
@@ -92,53 +90,6 @@ async function demoBrowserPicture(): Promise<Uint8Array> {
 	c.fillText("Đăng nhập bằng passkey", 500, 575);
 	const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.6));
 	return blob === null ? new Uint8Array() : new Uint8Array(await blob.arrayBuffer());
-}
-
-/** The machine's screen in the demo: a desktop with a passkey sheet waiting, as RGBA. */
-function demoScreen(): { width: number; height: number; rgba: Uint8ClampedArray } {
-	const width = 1280;
-	const height = 800;
-	const canvas = document.createElement("canvas");
-	canvas.width = width;
-	canvas.height = height;
-	const c = canvas.getContext("2d");
-	if (c === null) return { width, height, rgba: new Uint8ClampedArray(width * height * 4) };
-	const sky = c.createLinearGradient(0, 0, width, height);
-	sky.addColorStop(0, "#3a5f9e");
-	sky.addColorStop(1, "#8a6fb3");
-	c.fillStyle = sky;
-	c.fillRect(0, 0, width, height);
-	c.fillStyle = "rgba(255,255,255,0.85)";
-	c.fillRect(0, 0, width, 26);
-	c.fillStyle = "#1d1d1f";
-	c.font = "600 14px sans-serif";
-	c.fillText("Google Chrome   Tệp   Sửa   Xem", 40, 18);
-	c.fillStyle = "#f5f5f7";
-	c.fillRect(120, 70, 1040, 640);
-	c.fillStyle = "#e3e3e8";
-	c.fillRect(120, 70, 1040, 40);
-	c.fillStyle = "rgba(0,0,0,0.35)";
-	c.fillRect(120, 110, 1040, 600);
-	c.fillStyle = "#ffffff";
-	c.fillRect(440, 230, 400, 320);
-	c.fillStyle = "#1d1d1f";
-	c.font = "600 20px sans-serif";
-	c.fillText("Đăng nhập bằng passkey", 520, 290);
-	c.font = "15px sans-serif";
-	c.fillText("accounts.example.com muốn xác minh danh tính.", 470, 330);
-	c.fillText("Nhập mật khẩu của máy để cho phép.", 500, 355);
-	c.strokeStyle = "#0a84ff";
-	c.lineWidth = 3;
-	c.strokeRect(480, 385, 320, 40);
-	c.fillStyle = "#e5e5ea";
-	c.fillRect(480, 470, 150, 40);
-	c.fillStyle = "#0a84ff";
-	c.fillRect(650, 470, 150, 40);
-	c.fillStyle = "#1d1d1f";
-	c.fillText("Huỷ", 540, 496);
-	c.fillStyle = "#ffffff";
-	c.fillText("Tiếp tục", 695, 496);
-	return { width, height, rgba: c.getImageData(0, 0, width, height).data };
 }
 
 const TUNNEL = `wss://demo.tunnel.${brand.domain}`;
@@ -286,27 +237,9 @@ function transcript(now: number): Item[] {
 		item("turn2", { case: "turn", value: { state: TurnState.RUNNING } }),
 		item("a2", { case: "text", value: { role: Role.ASSISTANT, text: "Mình xoá thư mục build cũ rồi chạy lại." } }),
 		item("t5", bash("5", "rm -rf apps/web/dist apps/web/test/visual/dist && pnpm --filter @app/web build")),
-		new URLSearchParams(window.location.search).get("open") === "secret-command"
-			? item("p5", {
-					case: "approval",
-					value: {
-						toolId: "5",
-						kind: ToolKind.SHELL,
-						name: "Bash",
-						summary: SECRET_COMMAND,
-						input: JSON.stringify({ command: SECRET_COMMAND }),
-						state: PromptState.PENDING,
-						secrets: [
-							{ name: "GITHUB_TOKEN", origin: "https://api.github.com" },
-							{ name: "STAGING_ADMIN", origin: "" },
-						],
-					},
-				})
-			: item("p5", { case: "approval", value: { toolId: "5", kind: ToolKind.SHELL, name: "Bash", summary: "rm -rf apps/web/dist apps/web/test/visual/dist && pnpm --filter @app/web build", reason: "Xoá thư mục build", state: PromptState.PENDING } }),
+		item("p5", { case: "approval", value: { toolId: "5", kind: ToolKind.SHELL, name: "Bash", summary: "rm -rf apps/web/dist apps/web/test/visual/dist && pnpm --filter @app/web build", reason: "Xoá thư mục build", state: PromptState.PENDING } }),
 	];
 }
-
-const SECRET_COMMAND = 'curl -sf -H "Authorization: Bearer $TUNELO_SECRET_GITHUB_TOKEN" https://api.github.com/user && echo ${TUNELO_SECRET_STAGING_ADMIN:+set}';
 
 /** The demo session's folder as git sees it: an edit by a shell command, a new file, a deleted one, a sensitive one. */
 function gitFiles() {
@@ -358,10 +291,7 @@ export async function installRemoteMachineDemo(machines: FakeMachines): Promise<
 		{ targetId: "T1", url: "https://accounts.example.com/login?next=%2Fsettings%2Fsecurity", title: "Đăng nhập · Example" },
 		{ targetId: "T2", url: "http://localhost:5173/settings", title: "Cài đặt · ứng dụng của bạn" },
 	];
-	/** The machine's Screen Sharing in the demo (?at=machine-screen-…): off, open to the network with Apple's sign-in, or on. */
-	let rfb: FakeRfb | null = null;
 	const takeover = {
-		osDialog: at === "machine-os-dialog",
 		takeoverId: "demo-takeover",
 		threadId: "demo-idle",
 		reason: "Đăng nhập tài khoản Example giúp mình (trang đòi mã 2 bước), rồi bấm Trả lại để mình chạy tiếp test e2e.",
@@ -448,26 +378,8 @@ export async function installRemoteMachineDemo(machines: FakeMachines): Promise<
 			case "usageRefresh":
 				return [{ case: "accountListResult", value: accounts }];
 			case "machineInfoRequest":
-				// Claude waits for a sign-in secret in the idle demo session (?at=machine-secret).
-				if (new URLSearchParams(window.location.search).get("at") === "machine-secret") {
-					setTimeout(
-						() =>
-							machine.send(socket, {
-								case: "secretPrompt",
-								value: {
-									requestId: "demo-secret",
-									threadId: "demo-idle",
-									name: "GITHUB_PASSWORD",
-									purpose: "Đăng nhập GitHub trong trình duyệt để chạy test e2e của trang cài đặt.",
-									origin: "https://github.com",
-									expiresAt: BigInt(now + 5 * 60_000),
-								},
-							}),
-						0,
-					);
-				}
 				// Claude waits for the user on the machine's browser (?at=machine-takeover), or a page asked for a passkey (?at=machine-passkey).
-				if (at === "machine-takeover" || at === "machine-os-dialog") setTimeout(() => machine.send(socket, { case: "browserTakeover", value: takeover }), 0);
+				if (at === "machine-takeover") setTimeout(() => machine.send(socket, { case: "browserTakeover", value: takeover }), 0);
 				if (at === "machine-passkey") {
 					setTimeout(
 						() => machine.send(socket, { case: "passkeyNotice", value: { origin: "https://accounts.example.com", create: false, threadId: "demo-idle", at: BigInt(now) } }),
@@ -497,10 +409,8 @@ export async function installRemoteMachineDemo(machines: FakeMachines): Promise<
 							name: "DIEUVY-LAPTOP",
 							os: "win32",
 							agentVersion: "2.0.11",
-							secrets: true,
 							gitChanges: true,
 							browser: { available: true, running: true, clearable: true },
-							screenShare: true,
 							advisor: { available: true, keySet: true, keyFingerprint: "a1b2c3", setByDevice: "Chrome · Windows", setAt: BigInt(now - 86_400_000) },
 							terminal: TerminalAvailability.AVAILABLE,
 							maxSessions: 3,
@@ -625,21 +535,6 @@ export async function installRemoteMachineDemo(machines: FakeMachines): Promise<
 				const whole = file.truncated ? { ...file, truncated: false, unified: `${file.unified}\n+\n+Đã chụp lại ảnh 375 và 1440.` } : file;
 				return [{ case: "gitFileDiffResult", value: { threadId, file: whole } }];
 			}
-			case "screenShareStatusRequest":
-				return [{ case: "screenShareStatus", value: { supported: true, enabled: at !== "machine-screen-off", exposed: at === "machine-screen-signin", firewallOn: false } }];
-			case "screenShareOpen": {
-				const streamId = "demo-screen";
-				rfb = new FakeRfb(at === "machine-screen-signin" ? 30 : 1, demoScreen(), (data) => machine.send(socket, { case: "screenShareData", value: { streamId, data: data.slice() } }));
-				const started = rfb;
-				setTimeout(() => started.start(), 0);
-				return [{ case: "screenShareOpened", value: { streamId, idleMs: 600_000 } }];
-			}
-			case "screenShareData":
-				rfb?.receive(frame.body.value.data);
-				return [{ case: "ack", value: {} }];
-			case "screenShareClose":
-				rfb = null;
-				return [{ case: "ack", value: {} }];
 			case "browserClear":
 				return [{ case: "ack", value: {} }];
 			case "browserControl":
@@ -659,19 +554,6 @@ export async function installRemoteMachineDemo(machines: FakeMachines): Promise<
 			case "browserTakeoverEnd":
 				setTimeout(() => machine.send(socket, { case: "browserTakeoverEnded", value: { takeoverId: frame.body.case === "browserTakeoverEnd" ? frame.body.value.takeoverId : "" } }), 0);
 				return [{ case: "ack", value: {} }];
-			case "secretList":
-				return [
-					{
-						case: "secretListResult",
-						value: {
-							secrets: [
-								{ id: "s1", name: "API_TOKEN", origin: "https://api.staging.hoandat.io.vn", createdAt: BigInt(now - 86_400_000), lastUsedAt: 0n },
-								{ id: "s2", name: "GITHUB_PASSWORD", origin: "https://github.com", createdAt: BigInt(now - 3 * 86_400_000), lastUsedAt: BigInt(now - 12 * 60_000) },
-								{ id: "s3", name: "LOCALMAN_ADMIN", origin: "http://localhost:5173", createdAt: BigInt(now - 7 * 86_400_000), lastUsedAt: BigInt(now - 2 * 86_400_000) },
-							],
-						},
-					},
-				];
 			case "attachmentUpload": {
 				const v = frame.body.value;
 				if (v.offset === 0n && v.name.startsWith("stall-")) stalled.set(v.uploadId, Math.floor(Number(v.size) * 0.4));

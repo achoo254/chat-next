@@ -31,8 +31,6 @@ import { redactDeep } from "../../mcp/redact.ts";
 import { ADVISOR_OFF_REFUSAL } from "../../advisor/advisor-tools.ts";
 import { ADVISOR_GIT_ONLY, ADVISOR_ONLY_TOOLS, CLAUDE_ADVISOR_DISALLOWED, CLAUDE_ADVISOR_TOOLS, advisorGuard, claudeOwnTool } from "../../advisor/advisor-guard.ts";
 import { hideSecretShapes } from "../../advisor/scrub-git-output.ts";
-import type { SessionSecretHooks } from "../../sign-in-secrets/secret-env.ts";
-import { envName, envNamesIn } from "../../sign-in-secrets/secret-names.ts";
 import type { AccountsStore } from "../../accounts/store.ts";
 import type { AuditLog } from "../../safety/audit-log.ts";
 import { claudeEnv, readAccount } from "./accounts/account.ts";
@@ -524,10 +522,10 @@ export function tuneloTool(claudeName: string): string {
 }
 
 /** Tools whose own card on the device is the question to the user: no approval card before them. */
-const ASKS_ON_DEVICE = new Set(["request_secret", "request_takeover"].map((tool) => `mcp__${SESSION_MCP_SERVER}__${tool}`));
+const ASKS_ON_DEVICE = new Set([`mcp__${SESSION_MCP_SERVER}__request_takeover`]);
 
-/** request_secret and request_takeover ask the user on the device itself: no approval card before them. */
-export const secretRequestHook: HookCallback = async (input) => {
+/** request_takeover asks the user on the device itself: no approval card before it. */
+export const asksOnDeviceHook: HookCallback = async (input) => {
   if (input.hook_event_name !== "PreToolUse" || !ASKS_ON_DEVICE.has(input.tool_name)) return {};
   return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } };
 };
@@ -676,52 +674,13 @@ export function browserNoticeHook(take: () => string[]): HookCallback {
   };
 }
 
-const commandOf = (input: unknown): string => {
-  const command = (input as { command?: unknown } | null)?.command;
-  return typeof command === "string" ? command : "";
+/** After every tool: no secret value this process holds reaches Claude (or its transcript) in a tool's output. */
+export const secretOutputHook: HookCallback = async (input) => {
+  if (input.hook_event_name !== "PostToolUse") return {};
+  const output = redactDeep(input.tool_response);
+  if (output === input.tool_response) return {};
+  return { hookSpecificOutput: { hookEventName: "PostToolUse", updatedToolOutput: output } };
 };
-
-/**
- * PreToolUse of Bash: a command that names `$TUNELO_SECRET_<NAME>` goes to
- * the device for approval (unless the session runs in bypassPermissions,
- * where it gets its secrets at once); names the session was not given are
- * pointed out to Claude.
- */
-export function secretCommandHook(secrets: SessionSecretHooks): HookCallback {
-  return async (input) => {
-    if (input.hook_event_name !== "PreToolUse" || input.tool_name !== "Bash") return {};
-    const command = commandOf(input.tool_input);
-    const { given, missing } = secrets.namesIn(command);
-    if (given.length === 0 && missing.length === 0) return {};
-    const note = missing.length
-      ? { additionalContext: `${missing.map(envName).join(", ")} ${missing.length > 1 ? "are" : "is"} not set: get the secret with request_secret first.` }
-      : {};
-    if (given.length > 0 && input.permission_mode !== BYPASS_MODE) {
-      // No reason in words: the device says it in the user's language, from the command itself.
-      return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", ...note } };
-    }
-    if (given.length > 0) await secrets.beforeCommand(input.tool_use_id, command);
-    return missing.length ? { hookSpecificOutput: { hookEventName: "PreToolUse", ...note } } : {};
-  };
-}
-
-/**
- * After every tool: a command's secrets leave its environment file, and no
- * secret value reaches Claude (or its transcript) in a tool's output.
- */
-export function secretOutputHook(secrets: SessionSecretHooks | undefined): HookCallback {
-  return async (input) => {
-    if (input.hook_event_name === "PostToolUseFailure") {
-      secrets?.afterCommand(input.tool_use_id);
-      return {};
-    }
-    if (input.hook_event_name !== "PostToolUse") return {};
-    secrets?.afterCommand(input.tool_use_id);
-    const output = redactDeep(input.tool_response);
-    if (output === input.tool_response) return {};
-    return { hookSpecificOutput: { hookEventName: "PostToolUse", updatedToolOutput: output } };
-  };
-}
 
 /** A permission rule as Claude writes it: `Tool` or `Tool(content)`, parentheses in the content escaped. */
 export function ruleString(rule: { toolName: string; ruleContent?: string }): string {
@@ -765,9 +724,8 @@ export function userMessage(text: string, images: readonly ImageInput[] = []): S
 function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askUser: AskUser, resumeId?: string, observer?: SessionObserver): ProviderSession {
   const inbox = new Channel<SDKUserMessage>();
   const events = new Channel<ProviderEvent>();
-  // No sign-in secret value goes to the devices or the journal.
+  // No secret value this process holds goes to the devices or the journal.
   const emit = (e: ProviderEvent) => events.push(redactDeep(e));
-  const secrets = policy.sessionMcp?.secrets;
   const browserNotices = policy.sessionMcp?.browserNotices;
   const notices = browserNotices ? [browserNoticeHook(browserNotices)] : [];
   const advisorAllowed = policy.sessionMcp?.advisorAllowed;
@@ -814,9 +772,7 @@ function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askU
     const summary = card?.summary || toolSummary(toolName, input, policy.dir);
     const full = JSON.stringify(input);
     const cut = full.length > CARD_INPUT_CHARS ? `The input shown is cut: ${full.length} characters in all.` : "";
-    // A command reading a sign-in secret: the device words why it asks (from $TUNELO_SECRET_* in the input).
-    const usesSecret = toolName === "Bash" && envNamesIn(command).length > 0;
-    const reason = [usesSecret ? "" : (opts.decisionReason ?? ""), cut].filter(Boolean).join(" ");
+    const reason = [opts.decisionReason ?? "", cut].filter(Boolean).join(" ");
     const req = {
       kind: "approval" as const,
       toolId: opts.toolUseID ?? "",
@@ -826,8 +782,6 @@ function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askU
       input: full.slice(0, CARD_INPUT_CHARS),
       sensitive,
       ...(reason ? { reason } : {}),
-      // Named with their sites, so the card shows where each one belongs.
-      ...(usesSecret ? { secrets: secrets ? secrets.sitesIn(command) : envNamesIn(command).map((name) => ({ name, origin: "" })) } : {}),
       ...(macFolder !== undefined ? { macFolder } : {}),
       ...(card ? { write: card.write } : {}),
     };
@@ -843,11 +797,8 @@ function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askU
     }
     const { decision } = answer;
     write?.approveWrite(ownTool, input);
-    // Approved: the secrets the command names go where its shell loads them, until it ends.
-    if (secrets && toolName === "Bash" && opts.toolUseID) await secrets.beforeCommand(opts.toolUseID, command);
     // A write tool of tunelo's MCP is asked about every time: no rule for the session.
-    // A command reading a sign-in secret is asked about every time: an older device's "allow for the session" counts once.
-    if (decision === "allow-session" && !sensitive && macFolder === undefined && !isWriteTool(ownTool) && !usesSecret) {
+    if (decision === "allow-session" && !sensitive && macFolder === undefined && !isWriteTool(ownTool)) {
       // Only allow rules for this session: a remote "allow for the session"
       // must never switch the permission mode or add directories.
       const suggested = (opts.suggestions ?? []).filter((s) => s.type === "addRules" && s.behavior === "allow");
@@ -899,14 +850,13 @@ function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askU
         hooks: withObservedHooks(
           {
             PreToolUse: [
-              { matcher: `^mcp__${SESSION_MCP_SERVER}__`, hooks: [writeApprovalHookFor(policy.askEveryWrite === true), secretRequestHook, ...advisorHooks] },
-              ...(secrets ? [{ matcher: "^Bash$", hooks: [secretCommandHook(secrets)] }] : []),
+              { matcher: `^mcp__${SESSION_MCP_SERVER}__`, hooks: [writeApprovalHookFor(policy.askEveryWrite === true), asksOnDeviceHook, ...advisorHooks] },
               { hooks: [macFolderHook(policy)] },
             ],
             UserPromptSubmit: [{ hooks: [promptNotes.hook] }],
             ...(advisorStop ? { Stop: [{ hooks: [advisorStopHook(advisorStop)] }] } : {}),
-            PostToolUse: [{ hooks: [secretOutputHook(secrets), ...notices] }],
-            PostToolUseFailure: [{ hooks: [secretOutputHook(secrets), ...notices] }],
+            PostToolUse: [{ hooks: [secretOutputHook, ...notices] }],
+            ...(notices.length > 0 ? { PostToolUseFailure: [{ hooks: notices }] } : {}),
           },
           observer,
           OBSERVED_SDK_EVENTS,
@@ -920,8 +870,6 @@ function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askU
   // given (the service's own, or the profile's), with the OTel variables of the agent's receiver when it listens.
   const otelEnv = observer ? withoutFailing(() => observer.otelEnv(policy.account?.dir ?? defaultClaudeHome())) : undefined;
   if (policy.account || observer) options.env = claudeEnv(policy.account?.dir, otelEnv ?? {});
-  // Claude Code runs this before every Bash command: the secrets a running command may read (secret-env.ts).
-  if (secrets) options.env = { ...(options.env ?? claudeEnv(undefined)), CLAUDE_ENV_FILE: secrets.loader };
   // tunelo's MCP over HTTP: its config names the ticket, the environment holds it (never argv).
   const baseEnv = options.env ?? claudeEnv(undefined);
   const mcpEnv = sessionMcpEnv(policy.sessionMcp, baseEnv);

@@ -1,9 +1,7 @@
 // Advisor's TypeSafe key on the machine: one value in `advisor-secrets.json`
-// of tunelo's config folder (0600), sealed with the user's key store like the
-// sign-in secrets, by a SecretStore of its own. It is kept apart from those on
-// purpose: request_secret and the environment of a session's commands
-// (SecretService) only ever read `secrets.json`, so no AI session can ask for
-// this key or get it in a command. Only tunelo itself opens it, to ask
+// of tunelo's config folder (0600), sealed with the user's key store
+// (secret-store.ts). No tool of a session reads this file, so no AI session can
+// ask for this key or get it in a command. Only tunelo itself opens it, to ask
 // TypeSafe for Advisor.
 //
 // The key never leaves in clear: it is hidden from every output of this
@@ -14,8 +12,7 @@
 import { createHash } from "node:crypto";
 import { redact, rememberSecret } from "../mcp/redact.ts";
 import type { AuditLog } from "../safety/audit-log.ts";
-import { MAX_SECRET_CHARS } from "../sign-in-secrets/secret-names.ts";
-import { type SavedSecretInfo, SecretStore } from "../sign-in-secrets/secret-store.ts";
+import { type SavedSecretInfo, SecretStore } from "./secret-store.ts";
 
 /** The file of Advisor's store in tunelo's config folder. */
 export const ADVISOR_SECRETS_FILE = "advisor-secrets.json";
@@ -30,6 +27,7 @@ const KEY_NAME = "TYPESAFE_API_KEY";
  * blank it out everywhere until a restart).
  */
 export const MIN_KEY_CHARS = 32;
+const MAX_KEY_CHARS = 4096;
 /** Characters of the SHA-256 (hex) shown for a key. */
 const FINGERPRINT_CHARS = 6;
 /**
@@ -241,7 +239,7 @@ export class AdvisorKeyStore {
   }
 
   private async save(key: string, how: SaveHow): Promise<AdvisorKeyStatus> {
-    if (key.length < MIN_KEY_CHARS || key.length > MAX_SECRET_CHARS || !KEY_SHAPE.test(key)) throw new AdvisorKeyError("invalid");
+    if (key.length < MIN_KEY_CHARS || key.length > MAX_KEY_CHARS || !KEY_SHAPE.test(key)) throw new AdvisorKeyError("invalid");
     const account = how.source === "account";
     const held = account && how.action !== "advisor_key_promote" ? this.held() : undefined;
     // The account's key never replaces the machine's own (a promotion replaces it with itself).

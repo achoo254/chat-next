@@ -28,7 +28,7 @@ export function registerBrowserTools(server: ToolRegistrar, bound?: { browser: R
 		{
 			title: "Open the tunelo browser",
 			description:
-				"Start (or reuse) tunelo's own Chrome profile on this machine, kept apart from the user's browsers: what you sign in to in it stays signed in for later sessions. With `url`, the page opens in the blank tab or a new one. Returns { cdp_url, ws_endpoint, tab, tabs, headless }. Drive it with Playwright: `const browser = await chromium.connectOverCDP(cdp_url); const context = browser.contexts()[0];` (use that context, a new one has no sign-ins; do not close the browser, disconnect). fill_secret fills into its pages without a cdp_url. When a page needs the user (a sign-in you cannot do, a captcha, a passkey), call request_takeover.",
+				"Start (or reuse) tunelo's own Chrome profile on this machine, kept apart from the user's browsers: what you sign in to in it stays signed in for later sessions. With `url`, the page opens in the blank tab or a new one. Returns { cdp_url, ws_endpoint, tab, tabs, headless }. Drive it with Playwright: `const browser = await chromium.connectOverCDP(cdp_url); const context = browser.contexts()[0];` (use that context, a new one has no sign-ins; do not close the browser, disconnect). When a page needs the user (a sign-in you cannot do, a captcha, a passkey), call request_takeover.",
 			inputSchema: z.object({ url: url.optional().describe("An http or https page to open") }),
 			annotations: { openWorldHint: true },
 		},
@@ -44,21 +44,17 @@ export function registerBrowserTools(server: ToolRegistrar, bound?: { browser: R
 		{
 			title: "Hand the browser to the user",
 			description:
-				"Pause and let the user act on the tunelo browser themselves from their device (they see the tab live, click, type and scroll): to sign in, solve a captcha, pick a passkey or another way to sign in. Waits until they give it back, then returns { url, title, tabs } of the tab shown last (no picture; never what they typed), with passkey_requests when a page asked for a passkey meanwhile. Fails when nobody acts for 10 minutes or the session ends. For a password you can type yourself, use request_secret instead.",
+				"Pause and let the user act on the tunelo browser themselves from their device (they see the tab live, click, type and scroll): to sign in, solve a captcha, pick a passkey or another way to sign in. Waits until they give it back, then returns { url, title, tabs } of the tab shown last (no picture; never what they typed), with passkey_requests when a page asked for a passkey meanwhile. Fails when nobody acts for 10 minutes or the session ends.",
 			inputSchema: z.object({
 				reason: z.string().min(1).max(300).describe("One sentence the user reads: what to do on the page"),
 				url: url.optional().describe("An http or https page to open first; the current tab otherwise"),
-				os_dialog: z
-					.boolean()
-					.optional()
-					.describe("true when a dialog of the operating system (a passkey sheet, a Keychain prompt) waits on the machine's screen, outside the page: the user is offered the machine's whole screen"),
 			}),
 			annotations: { openWorldHint: true },
 		},
 		(args) =>
 			attempt(async () => {
 				const { browser, session } = service();
-				return browser.requestTakeover(session, { reason: args.reason, ...(args.url ? { url: args.url } : {}), ...(args.os_dialog ? { osDialog: true } : {}) });
+				return browser.requestTakeover(session, { reason: args.reason, ...(args.url ? { url: args.url } : {}) });
 			}),
 	);
 

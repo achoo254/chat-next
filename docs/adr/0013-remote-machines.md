@@ -84,7 +84,6 @@ Khoá lạ chưa có trong danh sách làm máy hỏi Chat ngay (một heartbeat
   - Dịch vụ là systemd **user unit** `~/.config/systemd/user/tunelo.service` (`Restart=always`), không cần root; tunelo không bao giờ tự gọi `sudo`.
   - Chạy khi chưa đăng nhập cần `loginctl enable-linger`: tunelo thử không cần mật khẩu; không được thì vẫn cài và chạy, rồi in `sudo loginctl enable-linger <user>` để chủ máy chạy một lần.
   - Kho khoá là tệp 0600 trong thư mục cấu hình; không dùng libsecret/secret-service. Giới hạn: ai đọc được thư mục cấu hình là đọc được khoá máy.
-  - Chia sẻ màn hình của máy chỉ có trên macOS.
 
 ## MCP của tunelo trong phiên claude (09/11/2026)
 

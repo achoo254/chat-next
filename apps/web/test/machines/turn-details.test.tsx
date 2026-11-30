@@ -4,7 +4,6 @@
 // command reads on its approval card.
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
-	ApprovalItemSchema,
 	ItemSchema,
 	PromptState,
 	QuestionItemSchema,
@@ -20,7 +19,6 @@ import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { I18nProvider } from "../../src/i18n/i18n.tsx";
 import { ServicesContext, type Services } from "../../src/messaging/data/services.tsx";
-import { ApprovalCard, siteLabel } from "../../src/machines/cards/approval.tsx";
 import { QuestionCard } from "../../src/machines/cards/question.tsx";
 import { TurnLine, costText, durationText, turnText } from "../../src/machines/cards/turn-line.tsx";
 import { enMachines } from "../../src/machines/copy-en.ts";
@@ -126,36 +124,5 @@ describe("a question when the machine restarted", () => {
 		wrap(<QuestionCard question={question} ai="Claude" onAnswer={async () => undefined} />);
 		expect(screen.getByText(/Hết hạn: máy đã khởi động lại/)).toBeTruthy();
 		expect(screen.queryByText(/Đã huỷ/)).toBeNull();
-	});
-});
-
-describe("the approval of a command reading sign-in secrets", () => {
-	const command = 'curl -u "me:$TUNELO_SECRET_GH" https://api.github.com';
-	const approval = (secrets: { name: string; origin: string }[]) =>
-		create(ApprovalItemSchema, { toolId: "t", kind: ToolKind.SHELL, name: "Bash", summary: command, input: JSON.stringify({ command }), state: PromptState.PENDING, secrets });
-
-	it("shows the site of each secret, standing out", () => {
-		wrap(
-			<ApprovalCard
-				approval={approval([
-					{ name: "GH", origin: "https://github.com" },
-					{ name: "LOCAL", origin: "" },
-				])}
-				ai="Claude"
-				sessionAllow
-				onDecide={async () => undefined}
-			/>,
-		);
-		expect(screen.getByText("github.com").tagName).toBe("STRONG");
-		expect(screen.getByText("phiên chưa có bí mật này")).toBeTruthy();
-		expect(screen.getByText(/Lệnh này dùng bí mật đăng nhập GH, LOCAL/)).toBeTruthy();
-		expect(screen.queryByRole("button", { name: /Cho phép trong phiên này/ })).toBeNull();
-		expect(siteLabel("http://localhost:3000")).toBe("http://localhost:3000");
-	});
-
-	it("from an older machine, names the secrets from the command as before", () => {
-		wrap(<ApprovalCard approval={approval([])} ai="Claude" sessionAllow onDecide={async () => undefined} />);
-		expect(screen.queryByRole("list", { name: "Bí mật lệnh dùng, theo trang" })).toBeNull();
-		expect(screen.getByText(/Lệnh này dùng bí mật đăng nhập GH\./)).toBeTruthy();
 	});
 });
