@@ -1,4 +1,6 @@
 import { FeatureList, Hero } from "@achoo254/app-shell";
+import { SupportCard } from "@achoo254/support-card";
+import "@achoo254/support-card/support-card.css";
 import { ChatPublicPage } from "../components/chat-public-page.tsx";
 import { Icon, type IconName } from "../components/icon.tsx";
 import { AiMark } from "../machines/ai-mark.tsx";
@@ -17,10 +19,12 @@ const FEATURES: readonly { id: keyof WelcomeCopy["features"]; icon: IconName }[]
 /**
  * Signed-out start, on the web and in the iPhone and Android apps: what the
  * app does beside the shared sign-in card (the page's one call to action),
- * then its features, in the shared frame of every hoandat.com app.
+ * then its features and the ecosystem's quiet coffee card, in the shared
+ * frame of every hoandat.com app.
  */
 function Welcome() {
-	const t = WELCOME_COPY[useI18n().locale];
+	const { locale } = useI18n();
+	const t = WELCOME_COPY[locale];
 	const { features } = t;
 	return (
 		<ChatPublicPage>
@@ -34,6 +38,7 @@ function Welcome() {
 					icon: id === "sync" ? <AiMark name="sync" small /> : <Icon name={icon} small />,
 				}))}
 			/>
+			<SupportCard app="chat" locale={locale} className="welcome-support" />
 		</ChatPublicPage>
 	);
 }

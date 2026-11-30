@@ -106,6 +106,8 @@ button { cursor: pointer; }
 	font-size: 0.8125rem; color: var(--c-text-muted);
 }
 .welcome-hint .icon { margin-top: 1px; }
+/* The coffee card (@achoo254/support-card) under the welcome page's features: as far from the footer as the features are from it. */
+.welcome-support { margin-block-end: var(--space-7); }
 .boot-error { width: min(100%, 440px); display: grid; gap: var(--space-3); }
 
 /* ---------- App shell: rail + content ---------- */

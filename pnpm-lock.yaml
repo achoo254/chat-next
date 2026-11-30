@@ -154,6 +154,9 @@ importers:
       '@achoo254/chat-remote-protocol':
         specifier: workspace:*
         version: link:../../packages/remote-protocol
+      '@achoo254/support-card':
+        specifier: github:achoo254/shared-next#v0.25.0&path:/packages/support-card
+        version: https://codeload.github.com/achoo254/shared-next/tar.gz/701070babd77177078ddf882d377942133fe4390#path:/packages/support-card(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand)(react@19.3.0)
       '@aparajita/capacitor-secure-storage':
         specifier: 8.0.1
         version: 8.0.1
@@ -377,6 +380,17 @@ packages:
     version: 0.2.0
     peerDependencies:
       '@capacitor/core': ^8.0.0
+
+  '@achoo254/support-card@https://codeload.github.com/achoo254/shared-next/tar.gz/701070babd77177078ddf882d377942133fe4390#path:/packages/support-card':
+    resolution: {gitHosted: true, integrity: sha512-EZJxyqwAr9reBWTqNzQJorqE9Qw6G2BPYkzm80iW6jhXvoI95a/ZljHIYcPG94K/I1aTc8Xg/5o45bZZ8nr/HQ==, path: /packages/support-card, tarball: https://codeload.github.com/achoo254/shared-next/tar.gz/701070babd77177078ddf882d377942133fe4390}
+    version: 0.1.0
+    engines: {node: '>=22.12'}
+    peerDependencies:
+      '@achoo254/brand': '>=0.3.0 <1'
+      react: ^19.0.0
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.319':
     resolution: {integrity: sha512-rNiAbMbRhgOM2CELsDTIq7q++sFVIZukTkgeswcncGbcX8STIgtf0XaZzKdRXtKK+v9ez+mQn8P4pb2Ka17wGA==}
@@ -3146,6 +3160,12 @@ snapshots:
   '@achoo254/capacitor-system-auth@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/capacitor-system-auth(@capacitor/core@8.5.3)':
     dependencies:
       '@capacitor/core': 8.5.3
+
+  '@achoo254/support-card@https://codeload.github.com/achoo254/shared-next/tar.gz/701070babd77177078ddf882d377942133fe4390#path:/packages/support-card(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand)(react@19.3.0)':
+    dependencies:
+      '@achoo254/brand': https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand
+    optionalDependencies:
+      react: 19.3.0
 
   '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.319':
     optional: true
