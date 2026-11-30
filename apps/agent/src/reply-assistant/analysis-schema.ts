@@ -87,7 +87,12 @@ const repoPrompt = z.preprocess(
  * checked as the stored text is: trimmed, line breaks made "\n", no other
  * control character, at most REPLY_ANALYSIS_MAX_CONTEXT characters.
  */
-export const pastedContextSchema = text(REPLY_ANALYSIS_MAX_CONTEXT);
+/** What the owner pasted: Unicode line and paragraph separators are line breaks (each line is quoted), and known secrets are hidden. */
+export const pastedContextSchema = z
+	.string()
+	.transform((v) => v.replace(/[\u2028\u2029\u0085]/g, "\n"))
+	.pipe(text(REPLY_ANALYSIS_MAX_CONTEXT))
+	.transform((v) => redact(v));
 
 export const analysisResultSchema = z.object({
 	asker: z.object({

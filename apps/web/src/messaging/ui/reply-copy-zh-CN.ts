@@ -116,7 +116,7 @@ export const zhCNReply: ReplyCopy = {
 		copyPrompt: "复制提示词",
 		promptCopied: "已复制",
 		copyFailed: "无法复制",
-		repoHint: (project) => (project === "" ? "请在该项目代码库中工作的 AI 里运行此提示词，然后把回答粘贴到下方。" : `请在 ${project} 代码库中工作的 AI 里运行此提示词，然后把回答粘贴到下方。`),
+		repoHint: (project) => (project === "" ? "请在该项目代码库中工作的 AI 里运行此提示词，然后把回答粘贴到下方。运行前请先读一遍提示词。" : `请在 ${project} 代码库中工作的 AI 里运行此提示词，然后把回答粘贴到下方。运行前请先读一遍提示词。`),
 		addContext: "添加背景",
 		pasteBox: "粘贴代码库 AI 的结果",
 		pasteCount: (n, max) => `${n}/${max} 个字符`,

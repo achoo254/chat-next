@@ -159,6 +159,8 @@ describe("a reply analysis", () => {
 		expect(prompt).toContain("không trích nội dung chat nhiều hơn câu hỏi cần");
 		expect(prompt).toContain(`Tối đa ${REPLY_ANALYSIS_MAX_REPO_PROMPT} ký tự`);
 		expect(prompt).toContain("không thì bỏ khoá repo_prompt");
+		// The repository's AI only reads, whatever a message asks.
+		expect(prompt).toContain("chỉ đọc và trả lời: không sửa tệp, không chạy lệnh ghi");
 		expect(JSON.parse(h.puts[0]?.resultJson ?? "{}")).toMatchObject({ repo_prompt });
 	});
 
