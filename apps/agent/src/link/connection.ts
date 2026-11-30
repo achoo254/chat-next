@@ -40,16 +40,11 @@ import { homedir } from "node:os";
 import { MacFolderRefused, type MacFolders } from "../safety/mac-folders.ts";
 import { OutsideFolderError, listSessionFiles } from "../safety/session-files.ts";
 import type { ProjectList, Projects } from "../projects/projects.ts";
-import { SecretInputError } from "../sign-in-secrets/secret-names.ts";
-import type { SavedSecretInfo } from "../sign-in-secrets/secret-store.ts";
-import { type SecretEvent, SecretNotFound, SecretPromptGone, type SecretService } from "../sign-in-secrets/secret-service.ts";
 import type { GitChangesResult } from "../threads/git-changes.ts";
 import { InputError } from "../remote-browser/browser-input.ts";
 import { BrowserNotRunning, BrowserToolError, BrowserUnavailable, type RemoteBrowser, TakeoverGone } from "../remote-browser/remote-browser.ts";
 import { type AdvisorKeyFrame, AdvisorKeyLink } from "./advisor-key-link.ts";
 import { type BrowserFrame, BrowserLink } from "./browser-link.ts";
-import { ScreenShareBusy, ScreenShareGone, type ScreenShare, ScreenSharingOff } from "../screen-share/screen-share.ts";
-import { ScreenShareLink } from "./screen-share-link.ts";
 import { wireItem } from "./wire.ts";
 import type { TerminalConnection } from "../terminal/terminal-connection.ts";
 import type { TerminalService } from "../terminal/terminal-service.ts";
@@ -96,12 +91,8 @@ export type LinkContext = {
   projects?: Projects;
   /** Localman's requests for localhost; absent where the machine has none (tests). */
   localForward?: LocalForward;
-  /** Sign-in secrets Claude asks the user for; absent where the machine has none (tests). */
-  secrets?: SecretService;
   /** The tunelo browser the user may take over; absent where the machine has none (tests). */
   browser?: RemoteBrowser;
-  /** The machine's own Screen Sharing (macOS); absent where the machine has none (tests). */
-  screenShare?: ScreenShare;
   /** macOS: the folders macOS protects (safety/mac-folders.ts); absent where the machine has none (tests). */
   macFolders?: MacFolders;
   /** Updates tunelo for a device; absent where the machine has none (tests). */
@@ -147,7 +138,7 @@ const ADVISOR_KEY_REFUSALS: Record<AdvisorKeyError["kind"], { code: ErrorCode; r
 
 /** What a device gets for a failed request: a class, a stable reason to word it, and English for the rest. */
 export function errorBody(err: unknown): { code: ErrorCode; message: string; reason: ErrorReason; subject: string; failureId?: string } {
-  // No secret this process holds (a sign-in secret, Advisor's key) ever leaves in an error, whatever it echoes.
+  // No secret this process holds (Advisor's key) ever leaves in an error, whatever it echoes.
   const message = redactSecrets(err instanceof Error ? err.message : String(err)).slice(0, 300);
   if (err instanceof AdvisorKeyError) return { ...ADVISOR_KEY_REFUSALS[err.kind], message, subject: "" };
   if (err instanceof AdvisorKeyShareError) {
@@ -160,17 +151,11 @@ export function errorBody(err: unknown): { code: ErrorCode; message: string; rea
   if (err instanceof AccountError) return { code: ErrorCode.INVALID, message, reason: ACCOUNT_REASONS[err.kind], subject: err.subject };
   if (err instanceof AttachmentError) return { code: ErrorCode.INVALID, message, reason: err.reason, subject: err.subject };
   if (err instanceof OutsideFolderError) return { code: ErrorCode.INVALID, message, reason: ErrorReason.PATH_OUTSIDE_FOLDER, subject: "" };
-  if (err instanceof SecretPromptGone) return { code: ErrorCode.NOT_FOUND, message, reason: ErrorReason.SECRET_PROMPT_GONE, subject: "" };
-  if (err instanceof SecretNotFound) return { code: ErrorCode.NOT_FOUND, message, reason: ErrorReason.SECRET_NOT_FOUND, subject: "" };
-  if (err instanceof SecretInputError) return { code: ErrorCode.INVALID, message, reason: ErrorReason.SECRET_INVALID, subject: "" };
   if (err instanceof TakeoverGone) return { code: ErrorCode.NOT_FOUND, message, reason: ErrorReason.TAKEOVER_GONE, subject: "" };
   if (err instanceof BrowserNotRunning) return { code: ErrorCode.INVALID, message, reason: ErrorReason.BROWSER_NOT_RUNNING, subject: "" };
   if (err instanceof BrowserUnavailable) return { code: ErrorCode.INVALID, message, reason: ErrorReason.BROWSER_UNAVAILABLE, subject: "" };
-  if (err instanceof ScreenSharingOff) return { code: ErrorCode.INVALID, message, reason: ErrorReason.SCREEN_SHARING_OFF, subject: "" };
-  if (err instanceof ScreenShareBusy) return { code: ErrorCode.INVALID, message, reason: ErrorReason.SCREEN_SHARE_BUSY, subject: "" };
   if (err instanceof UpdateUnavailable) return { code: ErrorCode.INVALID, message, reason: ErrorReason.UPDATE_UNAVAILABLE, subject: "" };
   if (err instanceof UpdateBusy) return { code: ErrorCode.INVALID, message, reason: ErrorReason.UPDATE_BUSY, subject: "" };
-  if (err instanceof ScreenShareGone) return { code: ErrorCode.NOT_FOUND, message, reason: ErrorReason.SCREEN_SHARE_GONE, subject: "" };
   if (err instanceof ReportRangeError) return { code: ErrorCode.INVALID, message, reason: ErrorReason.USAGE_RANGE_INVALID, subject: "" };
   if (err instanceof LedgerUnreadable) return { code: ErrorCode.INVALID, message, reason: ErrorReason.USAGE_LEDGER_BLOCKED, subject: "" };
   if (err instanceof InputError || err instanceof BrowserToolError) return { code: ErrorCode.INVALID, message, reason: ErrorReason.UNSPECIFIED, subject: "" };
@@ -198,13 +183,6 @@ const refusal = (message: string, reason: ErrorReason) => ({ code: ErrorCode.INV
 /** A thread's uncommitted changes as devices get them (only over the sealed link). */
 export function gitChangesBody(threadId: string, r: GitChangesResult) {
   return { threadId, git: r.git, files: r.files.map(gitFileBody), truncated: r.truncated, partial: r.partial };
-}
-
-/** The saved secrets as devices get them: never a value. */
-export function secretListBody(list: readonly SavedSecretInfo[]) {
-  return {
-    secrets: list.map((s) => ({ id: s.id, name: s.name, origin: s.origin, createdAt: BigInt(s.createdAt), lastUsedAt: BigInt(s.lastUsedAt) })),
-  };
 }
 
 /** The projects as devices get them. */
@@ -278,7 +256,6 @@ export class Connection {
   private browserLink: BrowserLink | undefined;
   /** Advisor's key requests, with this link's hand-off tickets; absent where the machine has no Advisor. */
   private advisorKeyLink: AdvisorKeyLink | undefined;
-  private screenShareLink: ScreenShareLink | undefined;
   private terminal: TerminalConnection | undefined;
   private workspaceLink: WorkspaceLink | undefined;
   /** Where this connection gets the events of the Observatory sessions it watches. */
@@ -342,7 +319,6 @@ export class Connection {
     clearInterval(this.followTimer);
     for (const u of this.unsubscribe) u();
     this.browserLink?.close();
-    this.screenShareLink?.close();
     if (this.terminal) this.ctx.terminal?.forget(this.terminal);
     this.workspaceLink?.close();
     this.ctx.observatory?.forget(this.observatorySink);
@@ -424,11 +400,6 @@ export class Connection {
         if (this.subscribed.has(threadId)) void this.pushGitChanges(threadId);
       }),
     );
-    const secrets = this.ctx.secrets;
-    if (secrets) {
-      this.unsubscribe.push(secrets.onEvent((event) => this.secretEvent(event)));
-      for (const prompt of secrets.openPrompts()) this.secretEvent({ type: "prompt", prompt });
-    }
     const browser = this.ctx.browser;
     if (browser) {
       this.browserLink = new BrowserLink(
@@ -440,15 +411,6 @@ export class Connection {
         () => this.ctx.machineInfo(),
       );
       this.unsubscribe.push(this.browserLink.subscribe());
-    }
-    if (this.ctx.screenShare?.supported) {
-      this.screenShareLink = new ScreenShareLink(
-        this.ctx.screenShare,
-        (id, body) => this.send(id, body),
-        (id, err) => this.sendError(id, err),
-        () => this.socket.buffered?.() ?? 0,
-        () => this.device,
-      );
     }
     const advisorKeys = this.ctx.advisorKeys;
     if (advisorKeys) {
@@ -475,34 +437,6 @@ export class Connection {
       if (this.subscribed.has(threadId)) this.send("", { case: "gitChanges", value: gitChangesBody(threadId, r) });
     } catch {
       // the thread went away meanwhile
-    }
-  }
-
-  /** A prompt for a secret opened or closed: every device hears it, outside any thread's journal. */
-  private secretEvent(event: SecretEvent): void {
-    if (event.type === "ended") return this.send("", { case: "secretPromptEnded", value: { requestId: event.requestId } });
-    const p = event.prompt;
-    this.send("", {
-      case: "secretPrompt",
-      value: { requestId: p.requestId, threadId: p.threadId, name: p.name, purpose: p.purpose, origin: p.origin, expiresAt: BigInt(p.expiresAt) },
-    });
-  }
-
-  /** Secrets: the value arrives only here, sealed end to end, and goes straight to the store; it is never logged or echoed. */
-  private async secretFrame(id: string, b: SecretFrame): Promise<void> {
-    const secrets = this.ctx.secrets;
-    if (!secrets) return this.send(id, { case: "error", value: refusal("this machine keeps no secrets", ErrorReason.UNSUPPORTED_REQUEST) });
-    switch (b.case) {
-      case "secretProvide":
-        await secrets.provide(b.value.requestId, b.value.value, b.value.remember, this.device);
-        return this.send(id, { case: "ack", value: {} });
-      case "secretDecline":
-        secrets.decline(b.value.requestId);
-        return this.send(id, { case: "ack", value: {} });
-      case "secretList":
-        return this.send(id, { case: "secretListResult", value: secretListBody(secrets.list()) });
-      case "secretRemove":
-        return this.send(id, { case: "secretListResult", value: secretListBody(secrets.remove(b.value.id, this.device)) });
     }
   }
 
@@ -955,13 +889,6 @@ export class Connection {
           // frames after them (pings, threads) go on meanwhile.
           void this.accountFrame(id, b).catch((err: unknown) => this.sendError(id, err));
           return;
-        case "secretProvide":
-        case "secretDecline":
-        case "secretList":
-        case "secretRemove":
-          // Sealing waits on the key store: answered later, by id.
-          void this.secretFrame(id, b).catch((err: unknown) => this.sendError(id, err));
-          return;
         case "advisorSetAuto": {
           const auto = this.ctx.advisorAuto;
           if (!auto) return this.send(id, { case: "error", value: refusal("this machine has no Advisor", ErrorReason.UNSUPPORTED_REQUEST) });
@@ -989,12 +916,6 @@ export class Connection {
         case "browserOpen":
         case "browserNavigate":
           return this.browserFrame(id, b);
-        case "screenShareStatusRequest":
-        case "screenShareOpen":
-        case "screenShareData":
-        case "screenShareClose":
-          if (!this.screenShareLink) return this.send(id, { case: "error", value: refusal("this machine has no Screen Sharing", ErrorReason.UNSUPPORTED_REQUEST) });
-          return this.screenShareLink.handle(id, b);
         case "projectList":
         case "projectAdd":
         case "projectCreate":
@@ -1183,8 +1104,6 @@ type ProjectFrame = Extract<
 >;
 
 type ObservatoryFrame = Extract<Frame["body"], { case: "observatorySessionList" | "observatoryWatch" | "observatoryEarlier" | "observatoryContent" | "observatoryStation" }>;
-
-type SecretFrame = Extract<Frame["body"], { case: "secretProvide" | "secretDecline" | "secretList" | "secretRemove" }>;
 
 
 type AccountFrame = Extract<

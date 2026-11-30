@@ -99,32 +99,6 @@ describe("a subagent's edits", () => {
   });
 });
 
-describe("an approval naming sign-in secrets", () => {
-  it("carries each secret with its site to the devices", async () => {
-    const provider = scripted(async (turn, events, askUser) => {
-      await askUser(
-        {
-          kind: "approval",
-          toolId: `b${turn}`,
-          toolKind: "shell",
-          name: "Bash",
-          summary: "curl",
-          input: "{}",
-          sensitive: false,
-          secrets: [{ name: "GH", origin: "https://github.com" }],
-        },
-        new AbortController().signal,
-      );
-      events.push({ type: "turn-end", state: "completed", durationMs: 1 });
-    });
-    const { core, work } = makeCore([provider]);
-    const t = await core.create({ provider: "scripted", model: "", dir: work, text: "go", consent, device: "d" });
-    const items = await until(core, t.id, (i) => byCase(i, "approval").length > 0);
-    expect(byCase(items, "approval")[0]?.body.value.secrets.map((s) => [s.name, s.origin])).toEqual([["GH", "https://github.com"]]);
-    await core.stop();
-  });
-});
-
 describe("a question waiting when the service stops", () => {
   async function askedThenStopped(crash = false) {
     const provider = fakeProvider();

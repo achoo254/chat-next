@@ -12,7 +12,7 @@
 // (session-mode.tsx); while the CLI holds it, the chat is read-only.
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "@bufbuild/protobuf";
-import { AnswersSchema, Decision, PromptState, ThreadState, type MachineInfo, type SecretPrompt, type SlashCommand, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
+import { AnswersSchema, Decision, PromptState, ThreadState, type MachineInfo, type SlashCommand, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { Icon } from "../components/screen-icons.tsx";
 import { useI18n } from "../i18n/i18n.tsx";
 import { Link, navigate, paths, useSearch } from "../router.tsx";
@@ -21,7 +21,6 @@ import { AdvisorVerdictCard } from "./cards/advisor-verdict.tsx";
 import { ApprovalCard } from "./cards/approval.tsx";
 import { DiffCard } from "./cards/diff.tsx";
 import { QuestionCard } from "./cards/question.tsx";
-import { SecretCard } from "./cards/secret-request.tsx";
 import { TodoCard } from "./cards/todo.tsx";
 import { ToolRunCard } from "./cards/tool-run.tsx";
 import { TurnLine } from "./cards/turn-line.tsx";
@@ -56,7 +55,7 @@ import { useMachinesCopy } from "./use-machines-copy.ts";
 import { usePopover } from "./use-popover.ts";
 import { AGENT_LIVE_ACTIVITY, versionAtLeast } from "./agent-version.ts";
 import { ActivityLine, type ActivitySource } from "./activity-line.tsx";
-import { BrowserDock, BrowserViewHost, ScreenViewHost } from "./browser/takeover-card.tsx";
+import { BrowserDock, BrowserViewHost } from "./browser/takeover-card.tsx";
 import { ModeIcon, ModeSwitch, TerminalHeldBar, observeOffered, openSessionIn, rememberSessionMode, sessionModes, terminalOffered, type SessionMode } from "./session-mode.tsx";
 import { PanelToggle, useWorkspacePanel, WorkspacePanelHost } from "./workspace/panel-toggle.tsx";
 import { SessionPathPill, TerminalScreen } from "./terminal-screen.ts";
@@ -183,18 +182,14 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 	/** The takeover whose live view shows over the session. */
 	const [viewing, setViewing] = useState<string | null>(null);
 	const viewed = viewing === null ? undefined : state.takeovers.get(viewing);
-	/** The machine's whole screen shows over the session. */
-	const [screenOpen, setScreenOpen] = useState(false);
-	const openScreen = state.info?.screenShare === true ? () => setScreenOpen(true) : undefined;
 	const provider = thread?.provider ?? items.at(-1)?.provider ?? "";
 	const ai = aiName(state.info, provider);
 	const caps = providerOf(state.info, provider)?.capabilities;
-	// Sign-in secrets, browser takeovers and passkey notices come from tunelo's own MCP: only for an AI whose sessions take it.
+	// Browser takeovers and passkey notices come from tunelo's own MCP: only for an AI whose sessions take it.
 	const mcp = caps?.sessionMcp === true;
-	const secretPrompts = mcp ? [...state.secretPrompts.values()].filter((p) => p.threadId === threadId) : [];
 	const takeovers = mcp ? [...state.takeovers.values()].filter((x) => x.threadId === threadId) : [];
 	const passkeys = mcp ? state.passkeyNotices.filter((n) => n.threadId === threadId) : [];
-	const outside = secretPrompts.length + takeovers.length;
+	const outside = takeovers.length;
 	const online = state.status.kind === "open";
 	const running = turnRunning(items) || thread?.state === ThreadState.RUNNING || thread?.state === ThreadState.WAITING || thread?.state === ThreadState.QUEUED;
 	// What keeps the machine from opening the AI in a terminal: a turn (an approval waits inside one) or a queued
@@ -503,8 +498,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 							ai={ai}
 						/>
 					)}
-					{secretPrompts.length > 0 && <SecretDock prompts={secretPrompts} ai={ai} link={link} />}
-					{(takeovers.length > 0 || passkeys.length > 0) && <BrowserDock link={link} takeovers={takeovers} notices={passkeys} ai={ai} onView={setViewing} onScreen={openScreen} />}
+					{(takeovers.length > 0 || passkeys.length > 0) && <BrowserDock link={link} takeovers={takeovers} notices={passkeys} ai={ai} onView={setViewing} />}
 					{prompts.length > 0 && (
 						<Dock prompts={prompts} ai={ai} sessionAllow={caps?.sessionAllow ?? false} decide={decide} answer={answer} />
 					)}
@@ -563,7 +557,6 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 					)}
 					</div>
 				</div>
-				{screenOpen && <ScreenViewHost link={link} ai={ai} online={online} inSession onClose={() => setScreenOpen(false)} />}
 				{viewed !== undefined && <BrowserViewHost link={link} takeover={viewed} ai={ai} online={online} inSession onMinimize={() => setViewing(null)} />}
 				{workspacePanel}
 			</div>
@@ -713,37 +706,6 @@ interface DockProps {
 	sessionAllow: boolean;
 	decide: (itemId: string, revision: number) => (decision: Decision, message?: string) => Promise<void>;
 	answer: (itemId: string, revision: number) => (answers: string[][]) => Promise<void>;
-}
-
-/**
- * The AI waits for a sign-in secret: the oldest request, above the composer,
- * outside the transcript. The value goes to the machine in one frame.
- */
-function SecretDock({ prompts, ai, link }: { prompts: readonly SecretPrompt[]; ai: string; link: MachineLink }) {
-	const t = useMachinesCopy();
-	const first = prompts[0];
-	if (first === undefined) return null;
-	const requestId = first.requestId;
-	return (
-		<section className="mx-dock" aria-label={t.secrets.title(ai)}>
-			<div className="mx-dock-inner">
-				<SecretCard
-					key={requestId}
-					prompt={first}
-					ai={ai}
-					onProvide={async (value, remember) => {
-						await link.request({ case: "secretProvide", value: { requestId, value, remember } });
-						link.dropSecretPrompt(requestId);
-					}}
-					onDecline={async () => {
-						await link.request({ case: "secretDecline", value: { requestId } });
-						link.dropSecretPrompt(requestId);
-					}}
-				/>
-				{prompts.length > 1 && <p className="note">{t.secrets.more(prompts.length - 1)}</p>}
-			</div>
-		</section>
-	);
 }
 
 /** The oldest prompt waiting for the user, above the composer; the count of those after it. */

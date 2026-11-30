@@ -51,12 +51,9 @@ import { attachmentLimitsBody } from "./attachments/uploads.ts";
 import { Projects } from "./projects/projects.ts";
 import { writeCommitMessage } from "./workspace/commit-message.ts";
 import { Workspaces } from "./workspace/workspaces.ts";
-import { SessionSecretEnv } from "./sign-in-secrets/secret-env.ts";
 import { type AdvisorKeySourceName, AdvisorKeyStore } from "./advisor/advisor-key-store.ts";
 import { redact } from "./mcp/redact.ts";
-import { SecretService } from "./sign-in-secrets/secret-service.ts";
 import { RemoteBrowser } from "./remote-browser/remote-browser.ts";
-import { ScreenShare } from "./screen-share/screen-share.ts";
 import type { QuotaVia, QuotaWindow } from "./usage/ledger.ts";
 import { OpsReports, opsAccountKey } from "./usage/ops-reports.ts";
 import { UsageScheduler } from "./usage/scheduler.ts";
@@ -120,12 +117,8 @@ export type MachineOptions = {
   log?: (line: string) => void;
   /** tunelo's MCP for the sessions this machine opens (its tickets); absent in tests. */
   mcp?: McpHost;
-  /** Sign-in secrets; built from the config folder when not given. */
-  secrets?: SecretService;
   /** The tunelo browser; built from the config folder when not given. */
   browser?: RemoteBrowser;
-  /** The machine's own Screen Sharing (macOS); built when not given. */
-  screenShare?: ScreenShare;
   /**
    * The terminal process's supervised unit; the OS one (launchd, systemd,
    * Run entry) when not given. Tests start the terminal process directly.
@@ -145,11 +138,9 @@ export class Machine {
   /** macOS: the folders macOS protects, entered only once the user agreed on a device. */
   readonly macFolders: MacFolders;
   readonly projects: Projects;
-  readonly secrets: SecretService;
-  /** Advisor's TypeSafe key, apart from the sign-in secrets (no session reaches it). */
+  /** Advisor's TypeSafe key (no session reaches it). */
   readonly advisorKeys: AdvisorKeyStore;
   readonly browser: RemoteBrowser;
-  readonly screenShare: ScreenShare;
   readonly capture: CaptureService;
   private unwatchCapture: (() => void) | undefined;
   readonly terminal: TerminalService;
@@ -244,10 +235,8 @@ export class Machine {
       log: (line) => this.log(line),
     });
     this.audit = new AuditLog(join(dir, "audit.jsonl"));
-    this.secrets = opts.secrets ?? new SecretService({ configDir: dir, audit: this.audit });
     this.advisorKeys = new AdvisorKeyStore({ configDir: dir, audit: this.audit, log: this.log });
     this.browser = opts.browser ?? new RemoteBrowser({ configDir: dir, audit: this.audit, log: this.log });
-    this.screenShare = opts.screenShare ?? new ScreenShare({ audit: this.audit, log: this.log });
     this.capture = new CaptureService({
       configDir: dir,
       outDir: join(dataDir, "captures"),
@@ -308,7 +297,7 @@ export class Machine {
       config: this.config,
       dataDir: opts.observatory?.dataDir ?? observatoryDataDirFor(dir),
       log: this.log,
-      // The sign-in secrets and Advisor's key are hidden too, once loaded (mcp/redact.ts remembers them).
+      // Advisor's key is hidden too, once loaded (mcp/redact.ts remembers them).
       knownSecrets: () => [this.config.get().machineSecret ?? ""],
       ...(opts.observatory?.ingest ? { ingest: opts.observatory.ingest } : {}),
       ...(opts.observatory?.openStore ? { openStore: opts.observatory.openStore } : {}),
@@ -387,7 +376,7 @@ export class Machine {
         if (this.providerById(provider)?.usage) this.recordQuota(provider, id, usage, "user");
       },
       onSessionId: (provider, sessionId) => this.usage.launched.add(provider, sessionId),
-      ...(opts.mcp ? { sessionMcp: sessionMcpFor(opts.mcp, this.config, this.secrets, this.browser) } : {}),
+      ...(opts.mcp ? { sessionMcp: sessionMcpFor(opts.mcp, this.config, this.browser) } : {}),
       sessionMcpEnabled: () => this.sessionMcpEnabled(),
       advisorKeySet: () => this.advisorKeys.status().keySet,
       // The assistant's routing: Claude sessions of a chat only, with the user's own Advisor key.
@@ -524,9 +513,8 @@ export class Machine {
       // git's hooks folder for the right panel: absolute, the agent's own, always empty.
       hooksDir: join(dir, "git-empty-hooks"),
     });
-    // A session waiting for a secret or for the user on the browser shows as waiting for the user,
+    // A session waiting for the user on the browser shows as waiting for the user,
     // like a prompt in its transcript.
-    this.secrets.onEvent((event) => this.outsidePrompts(event.type === "prompt" ? event.prompt.threadId : event.threadId));
     this.browser.onEvent((event) => {
       if (event.type === "takeover") this.outsidePrompts(event.takeover.threadId);
       else if (event.type === "ended") this.outsidePrompts(event.threadId);
@@ -583,8 +571,7 @@ export class Machine {
 
   private outsidePrompts(threadId: string): void {
     if (!threadId) return;
-    const secrets = this.secrets.openPrompts().filter((p) => p.threadId === threadId).length;
-    this.core.setOutsidePrompts(threadId, secrets + this.browser.waitingIn(threadId));
+    this.core.setOutsidePrompts(threadId, this.browser.waitingIn(threadId));
   }
 
   /** Every connected device gets the projects again; changes that come together go out as one. */
@@ -608,7 +595,6 @@ export class Machine {
     this.core.start();
     this.chatInbox.start();
     // Saved values are hidden from every output from the start, not only once used.
-    void this.secrets.store.loadForRedaction().catch((err: unknown) => this.log(`secrets: ${(err as Error).message}`));
     void this.advisorKeys.loadForRedaction().catch((err: unknown) => this.log(`advisor: ${redact((err as Error).message)}`));
     for (const p of this.providers) void p.accounts?.cleanLeftovers?.();
     for (const p of this.providers) p.accounts?.watch?.();
@@ -683,9 +669,7 @@ export class Machine {
     this.inboxTriage.stop();
     this.chatInbox.stop();
     await this.chatRemote.close();
-    this.secrets.close();
     await this.browser.close();
-    this.screenShare.stop();
     this.unwatchCapture?.();
     this.capture.close();
     this.updater.stop();
@@ -857,9 +841,7 @@ export class Machine {
         providers: this.providers,
         projects: this.projects,
         localForward: this.localForward,
-        secrets: this.secrets,
         browser: this.browser,
-        screenShare: this.screenShare,
         capture: this.capture,
         updater: this.updater,
         services: this.services(),
@@ -1011,10 +993,8 @@ export class Machine {
       settings: { localForward: forward.enabled, localForwardAvailable: forward.available },
       macFolders: this.macFolders.list().map((f) => ({ path: f.path, access: MAC_ACCESS[f.access] })),
       attachments: attachmentLimitsBody(this.core.attachmentLimits),
-      secrets: true,
       gitChanges: true,
       browser: { available: this.browser.available(), running: this.browser.running(), clearable: true, tabs: true },
-      screenShare: this.screenShare.supported,
       capture: this.capture.info(),
       agentUpdate: this.updater.info(),
       terminal: this.terminal.availability(),
@@ -1164,15 +1144,13 @@ function portOf(url: string | undefined): number | undefined {
 /**
  * A new session's MCP: a ticket of `mcp` for the thread, ended with the
  * session; none when the machine turned tunelo's MCP off (`sessionMcp: false`).
- * With `secrets`, the session's commands can read the secrets it was given;
- * with `browser`, it hears what happened in the tunelo browser. A ticket of
+ * With `browser`, it hears what happened in the tunelo browser. A ticket of
  * scope "advisor-weigh" (the AI's CLI in a terminal) offers advisor_weigh
- * only: no secrets in its commands, no browser notices.
+ * only: no browser notices.
  */
 export function sessionMcpFor(
   mcp: McpHost,
   config: ConfigStore,
-  secrets?: SecretService,
   browser?: RemoteBrowser,
 ): (threadId: string, scope?: TicketScope) => SessionMcpLease | undefined {
   return (threadId, scope = "session") => {
@@ -1194,24 +1172,14 @@ export function sessionMcpFor(
     }
     // The Chat and Localman tool lists, ready by the time claude asks for them.
     mcp.warm();
-    let env: SessionSecretEnv | undefined;
-    try {
-      env = secrets ? new SessionSecretEnv(secrets, { key: ticket, threadId }, join(config.dir, "data")) : undefined;
-    } catch {
-      // The data folder cannot be written: the session runs without secrets in its commands.
-    }
     return {
       ticket,
       configDir: config.dir,
       ...url,
       approveWrite: (exposed, input) => mcp.approve(ticket, exposed, input),
       describeWrite: (exposed, input) => mcp.describeWrite(exposed, input, ticket),
-      ...(env ? { secrets: env } : {}),
       ...(browser ? { browserNotices: () => browser.takeNotices(ticket) } : {}),
-      release: () => {
-        env?.dispose();
-        mcp.release(ticket);
-      },
+      release: () => mcp.release(ticket),
     };
   };
 }

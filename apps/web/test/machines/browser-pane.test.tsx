@@ -13,7 +13,7 @@ import { MachineLink, type Timers } from "../../src/machines/link/machine-link.t
 import { defaultAnswer, FakeMachine, until } from "./fake-machine.ts";
 
 const URL_A = "wss://abc.tunnel.hoandat.com";
-const OPEN = { takeoverId: "tab1", threadId: "", reason: "", url: "https://example.com/", expiresAt: 0n, osDialog: false };
+const OPEN = { takeoverId: "tab1", threadId: "", reason: "", url: "https://example.com/", expiresAt: 0n };
 
 const timers: Timers = {
 	setTimeout: (fn) => setTimeout(fn, 0),

@@ -38,7 +38,7 @@ describe("the guard", () => {
   it("refuses writing, running, fetching, subagents, other tools of tunelo and other MCP servers", () => {
     for (const kind of ["edit", "shell", "web", "subagent", "other", "mcp"] as const) expect(advisorGuard({ kind, own: "", paths: [] }, ctx)).toBe(REFUSED_TOOL);
     expect(advisorGuard({ kind: "mcp", own: "chat_send_message", paths: [] }, ctx)).toBe(REFUSED_OWN_TOOL);
-    expect(advisorGuard({ kind: "mcp", own: "request_secret", paths: [] }, ctx)).toBe(REFUSED_OWN_TOOL);
+    expect(advisorGuard({ kind: "mcp", own: "request_takeover", paths: [] }, ctx)).toBe(REFUSED_OWN_TOOL);
   });
 
   it("refuses reading outside the folder, a secret file, or a sensitive folder", () => {

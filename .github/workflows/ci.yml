@@ -70,7 +70,7 @@ jobs:
           fi
           # Changed files a job reads: any match runs it. TypeScript is the
           # exception: it runs unless every change sits where it reads nothing.
-          deps='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|patches/)'
+          deps='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)'
           pick() {
             local name="$1" include="$2" exclude="${3:-}" hit=false
             if [ -z "$base" ] || grep -qE '^\.github/(workflows/ci\.yml|actions/)' "$RUNNER_TEMP/changed"; then

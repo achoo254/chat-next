@@ -5,7 +5,7 @@ import { BrowserMouseType, BrowserNavigateAction, ErrorReason, type Frame, Frame
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ConfigStore } from "../src/config.ts";
 import { McpHost } from "../src/mcp/mcp-host.ts";
-import { browserNoticeHook, secretRequestHook } from "../src/providers/claude/index.ts";
+import { asksOnDeviceHook, browserNoticeHook } from "../src/providers/claude/index.ts";
 import { InputError, inputCommands } from "../src/remote-browser/browser-input.ts";
 import { browserArgs, findBrowser } from "../src/remote-browser/browser-profile.ts";
 import { PASSKEY_BINDING, PASSKEY_SCRIPT } from "../src/remote-browser/passkey-watch.ts";
@@ -495,11 +495,11 @@ describe("Claude's side", () => {
 
 	it("request_takeover needs no approval card; notices reach Claude once, after a tool", async () => {
 		const signal = new AbortController().signal;
-		type Hook = typeof secretRequestHook;
+		type Hook = typeof asksOnDeviceHook;
 		const pre = { hook_event_name: "PreToolUse", tool_name: "mcp__tunelo__request_takeover", tool_input: {}, tool_use_id: "t", session_id: "s", transcript_path: "", cwd: "", permission_mode: "default" };
-		expect(await secretRequestHook(pre as Parameters<Hook>[0], undefined, { signal })).toMatchObject({ hookSpecificOutput: { permissionDecision: "allow" } });
+		expect(await asksOnDeviceHook(pre as Parameters<Hook>[0], undefined, { signal })).toMatchObject({ hookSpecificOutput: { permissionDecision: "allow" } });
 		const open = { ...pre, tool_name: "mcp__tunelo__open_browser" };
-		expect(await secretRequestHook(open as Parameters<Hook>[0], undefined, { signal })).toEqual({});
+		expect(await asksOnDeviceHook(open as Parameters<Hook>[0], undefined, { signal })).toEqual({});
 
 		const queue = ["tunelo: the page https://x.example asked for a passkey"];
 		const hook = browserNoticeHook(() => queue.splice(0));

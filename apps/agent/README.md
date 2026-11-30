@@ -233,32 +233,6 @@ Phiên AI Agent là phiên Claude Code bình thường của máy, không phải
 Phiên đang xem trên một thiết bị theo sát lượt gõ ở terminal (tunelo 2.2.1 trở lên): máy đọc lại nhật ký mỗi 1,5 giây và gửi phần mới, thay vì chỉ
 khi mở phiên hay gửi tin. Máy chạy bản cũ chỉ thấy lượt mới khi mở lại phiên: chạy `tunelo update`.
 
-## Đăng nhập khi điều khiển từ xa: bí mật (2.0.8)
-
-Trong phiên tunelo mở, Claude xin mật khẩu/token bằng tool MCP `request_secret(name, purpose, origin)`. Claude chỉ nhận **tham
-chiếu** (`secret://…`), không bao giờ nhận giá trị.
-
-- Máy đã lưu bí mật cho đúng (origin, name): trả tham chiếu ngay. Chưa có: mọi thiết bị đang kết nối hiện thẻ "Claude cần thông tin
-  đăng nhập" phía trên ô nhập, **ngoài transcript** (không vào lịch sử phiên, không vào journal), phiên hiện "Cần bạn" và có thể
-  đẩy thông báo. Người dùng nhập ở một thiết bị; giá trị đi một khung E2E tới máy, trình duyệt xoá khỏi ô nhập ngay khi gửi. Chờ tối
-  đa 5 phút; từ chối/hết hạn/phiên dừng thì Claude nhận lỗi nói rõ.
-- "Lưu cho lần sau" (mặc định bật): niêm phong bằng khoá trong Keychain/DPAPI (Linux: tệp 0600, xem mục Linux), cùng origin và tên (chuyển sang trang khác thì không
-  mở được), ghi vào `secrets.json` (0600) trong thư mục cấu hình. Bỏ chọn: chỉ giữ trong bộ nhớ cho phiên đó.
-- `fill_secret(ref, selector?, cdp_url?)`: tunelo điền vào ô của một trang **cùng origin** trong trình duyệt Claude điều khiển, qua
-  Chrome DevTools Protocol (trình duyệt mở bằng `--remote-debugging-port`; tunelo tự tìm cổng từ tiến trình đang chạy và
-  `DevToolsActivePort`, hoặc nhận `cdp_url` loopback). Trang tự kiểm lại origin của nó trong cùng đoạn script điền, nên trang vừa
-  chuyển đi nơi khác không bị điền. Trình duyệt chạy qua pipe (mặc định của Playwright) thì không gắn được: lỗi nói rõ để Claude
-  dùng cách env.
-- Lệnh Bash: Claude viết `$TUNELO_SECRET_<NAME>`. Lệnh dùng bí mật luôn hiện thẻ duyệt (trừ `bypassPermissions`); duyệt xong tunelo
-  ghi giá trị vào một file 0600 mà loader `CLAUDE_ENV_FILE` của phiên nạp trước lệnh, rồi làm rỗng file khi lệnh xong/lỗi. Giá trị
-  không có trong nội dung lệnh, argv hay transcript.
-- Che: hook PostToolUse thay output mọi tool trước khi Claude đọc (giá trị, base64, base64url, URL-encode, JSON-escape thành
-  `[hidden]`; giá trị dưới 3 ký tự không che), sự kiện gửi web/journal, kết quả tool MCP, log đều qua cùng bộ che.
-- Trang cài đặt máy có "Bí mật đã lưu" (trang, tên, lần dùng cuối, nút xoá). Nhật ký đồng ý ghi
-  `secret_add` / `secret_use` (fill hoặc env) / `secret_remove`, không bao giờ ghi giá trị. Máy cũ hơn 2.0.8: web ẩn cả hai.
-- Giới hạn: bảo vệ khỏi lộ tình cờ và khỏi lưu vào lịch sử, không chống được một phiên cố ý xấu (Claude điều khiển trình duyệt
-  có thể đọc lại ô đã điền, lệnh được duyệt có thể gửi biến đi nơi khác). Vì vậy lệnh dùng bí mật luôn hỏi.
-
 ## Trình duyệt của máy: điều khiển từ xa và passkey (2.0.12)
 
 Phiên tunelo mở có thêm 3 tool MCP. Không tool nào trả hình của trang hay thứ người dùng gõ.
@@ -266,7 +240,7 @@ Phiên tunelo mở có thêm 3 tool MCP. Không tool nào trả hình của tran
 - `open_browser(url?)`: mở (hoặc dùng lại) **hồ sơ Chrome riêng của tunelo** (`browser-profile/` trong thư mục cấu hình, 0700), tách
   khỏi hồ sơ Chrome của người dùng; đăng nhập (cookie) trong đó được giữ giữa các phiên. Chrome mở với cổng debug ngẫu nhiên trên
   127.0.0.1 (`--remote-debugging-port=0`), trả `{ cdp_url, ws_endpoint, tab, tabs, headless }` để Claude dùng Playwright
-  `chromium.connectOverCDP(cdp_url)` (dùng `browser.contexts()[0]`), và `fill_secret` tự tìm ra nó. Tìm Chrome, Chromium, Edge, Brave
+  `chromium.connectOverCDP(cdp_url)` (dùng `browser.contexts()[0]`). Tìm Chrome, Chromium, Edge, Brave
   (hoặc `TUNELO_BROWSER`). Không có màn hình (không ai đăng nhập desktop) thì chạy headless. macOS: hồ sơ dùng keychain giả
   (`--use-mock-keychain`) để Chrome không bao giờ hỏi Keychain trên máy không người; cookie vì vậy chỉ được bảo vệ bằng quyền thư mục.
   Cửa sổ bị che hay ẩn vẫn vẽ và nhận thao tác (`--disable-backgrounding-occluded-windows`…). tunelo dừng thì Chrome đóng theo.
@@ -279,7 +253,6 @@ Phiên tunelo mở có thêm 3 tool MCP. Không tool nào trả hình của tran
   tiêu đề, số tab (và `passkey_requests` nếu có), không có hình. Thao tác chỉ được nhận khi takeover đang mở; không ai thao tác 10
   phút thì tự kết thúc và Claude nhận lỗi. Hình và thao tác chỉ đi qua kênh E2E, không lưu, không ghi log, không vào journal.
   Nhật ký đồng ý ghi `browser_control` (thiết bị, site) khi trả lại.
-- Trang máy có "Trình duyệt của máy" và nút "Xem trình duyệt của máy" khi hồ sơ đang chạy (takeover của chính người dùng).
 - Menu "+" của dock có mục **Trình duyệt** (tunelo 3.27.0+, máy cần có Chrome/Edge/Brave): thiết bị gửi `BrowserOpen` (mở trình duyệt nếu chưa chạy,
   mở `url` nếu có) và nhận một takeover của chính người dùng, **không hết hạn** (`expires_at` 0, không ai chờ nó); nó kết thúc khi trình duyệt đóng.
   Thanh địa chỉ và các nút tab đi qua `BrowserNavigate` (đi tới địa chỉ, quay lại, đi tiếp, tải lại, tab mới, đóng tab; tab cuối chỉ bị làm trống). Chỉ nhận
@@ -291,27 +264,7 @@ Phiên tunelo mở có thêm 3 tool MCP. Không tool nào trả hình của tran
   `mediation: "conditional"`). Trang đòi passkey khi không bật passkey ảo: web hiện "Trang cần passkey" (mở điều khiển từ xa, chọn
   cách khác, hoặc chờ ở máy), và Claude nhận thông báo kèm kết quả tool kế tiếp (hook PostToolUse). Hộp thoại passkey của hệ điều
   hành vẫn cần người ở máy.
-- Nút "Xoá hồ sơ trình duyệt" trên trang máy xoá hồ sơ (đăng xuất mọi trang).
-
-## Màn hình của máy qua Chia sẻ màn hình của macOS (2.0.13)
-
-Chỉ có trên macOS. Cho các hộp thoại của hệ điều hành mà trình duyệt không thấy (sheet passkey, hộp mật khẩu Keychain).
-
-- tunelo **không bao giờ** bật hay đổi cài đặt hệ thống. Thiết bị hỏi trạng thái (`ScreenShareStatusRequest`): có dịch vụ VNC trả lời
-  trên `127.0.0.1:5900` không (đọc lời chào `RFB `), có nghe ngoài loopback không (`netstat -an -p tcp`), tường lửa có bật và chặn
-  mọi kết nối đến không (`socketfilterfw --getglobalstate`, `--getblockall`). Chưa bật: web hướng dẫn 2 bước (Cài đặt hệ thống →
-  Cài đặt chung → Chia sẻ → Chia sẻ màn hình; chỉ cho tài khoản của mình). Mở ra mạng: web cảnh báo, không tự sửa.
-- Chỉ khi người dùng bấm "Điều khiển toàn màn hình", tunelo mở **một** luồng TCP tới `127.0.0.1:5900` và chuyển byte hai chiều qua
-  kênh E2E sẵn có (`ScreenShareData`, tối đa 256 KiB mỗi khung, tạm dừng đọc khi kết nối thiết bị nghẽn). Một phiên một lúc; hết
-  khi thiết bị đóng, 10 phút không có gì từ thiết bị (web cũng tự đóng sau 10 phút không thao tác), dịch vụ đóng, link thiết bị
-  đóng, hoặc tunelo dừng. Nhật ký đồng ý ghi `screen_share`; log chỉ có "opened by …"/"closed (…)", không nội dung.
-- Xác thực VNC của Apple (ARD, kiểu 30) diễn ra giữa noVNC trên thiết bị và dịch vụ của Apple: tên và mật khẩu Mac chỉ đi qua tunelo
-  dưới dạng byte mã hoá, tunelo không đọc, không lưu, không log.
-- Web dùng noVNC 1.7.0 (MPL-2.0, mã nguồn <https://github.com/novnc/noVNC>), nạp lười; một file được vá, xem
-  [`patches/README.md`](../../patches/README.md).
-- Trang máy có nút "Xoá hồ sơ trình duyệt" (có xác nhận, ghi `browser_clear`).
-- `request_takeover(…, os_dialog: true)`: Claude báo hộp thoại hệ điều hành đang chờ; thẻ trên web đưa "Điều khiển toàn màn hình"
-  lên đầu.
+- Xoá hồ sơ (đăng xuất mọi trang): đóng tab trình duyệt trong dock, rồi xoá thư mục `browser-profile/` trong thư mục cấu hình.
 
 ## Chụp màn hình (`tunelo-capture`, 3.31.0)
 
@@ -539,8 +492,8 @@ Cần Linux dùng glibc (Ubuntu, Debian, Fedora…; Alpine/musl chưa hỗ trợ
 - `claude` phải cài cho **chính người dùng chạy tunelo** (thường ở `~/.local/bin`, đã có trong PATH của unit). `claude` cài riêng cho
   root (link `/usr/local/bin/claude` trỏ vào `/root/.local`) thì người dùng khác không chạy được, tunelo không thấy provider.
 - Kho khoá: Linux không có Keychain/DPAPI, nên khoá máy và khoá niêm phong là tệp 0600 trong thư mục cấu hình (không dùng
-  libsecret/secret-service). Giới hạn: ai đọc được thư mục cấu hình là đọc được khoá máy, mở được token và bí mật đã lưu.
-- Khác macOS: không có Chia sẻ màn hình của máy, không có thư mục được macOS bảo vệ (`MachineInfo.mac_folders` rỗng).
+  libsecret/secret-service). Giới hạn: ai đọc được thư mục cấu hình là đọc được khoá máy, mở được token và khoá Cố vấn đã lưu.
+- Khác macOS: không có thư mục được macOS bảo vệ (`MachineInfo.mac_folders` rỗng).
   Trình duyệt của máy tìm Chrome/Chromium như hệ khác. Thùng rác dùng `gio trash`. Cổng đang nghe (cho chuyển tiếp `localhost` của
   Localman) đọc bằng `lsof`, máy thiếu `lsof` thì dùng `ss -Hltnp`.
 

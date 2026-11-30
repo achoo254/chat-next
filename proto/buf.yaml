@@ -10,18 +10,24 @@ breaking:
   use:
     - FILE
   # Removed on purpose: the per-account Zalo send switch (Zalo is two-way on connect, like Telegram) and
-  # People (linking users into one person, ADR 0025). Drop these entries once the release that removes
+  # People (linking users into one person, ADR 0025); a machine's saved web passwords and
+  # whole-screen control (numbers and names reserved in remote.proto). Drop these entries once the release that removes
   # them is the baseline.
   ignore_only:
     FIELD_NO_DELETE:
       - app/v1/bridge.proto
       - app/v1/updates.proto
+      - remote/v1/remote.proto
     MESSAGE_NO_DELETE:
       - app/v1/bridge.proto
       - app/v1/updates.proto
       - app/v1/users.proto
+      - remote/v1/remote.proto
     RPC_NO_DELETE:
       - app/v1/bridge.proto
       - app/v1/users.proto
     ENUM_NO_DELETE:
       - app/v1/users.proto
+      - remote/v1/remote.proto
+    ENUM_VALUE_NO_DELETE:
+      - remote/v1/remote.proto

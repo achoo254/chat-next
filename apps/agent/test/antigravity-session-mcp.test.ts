@@ -97,7 +97,7 @@ describe("a write of tunelo's MCP in an Antigravity session", () => {
 
   it("a tool whose own card on the device is the question goes on without a card here", async () => {
     const { ctx, cards, approved } = context("deny");
-    const out = await answerPermission(call("mcp_tunelo_request_secret", { name: "github" }), ctx, new AbortController().signal);
+    const out = await answerPermission(call("mcp_tunelo_request_takeover", { reason: "sign in" }), ctx, new AbortController().signal);
     expect(out).toEqual({ outcome: { outcome: "selected", optionId: "allow" } });
     expect(cards).toEqual([]);
     expect(approved).toEqual([]);

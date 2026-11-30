@@ -19,12 +19,12 @@
  *   result, to the sessions that used the browser.
  *
  * One controlling DevTools connection to the browser attaches to every tab
- * (flat sessions), so Playwright or fill_secret may drive the same tabs over
+ * (flat sessions), so Playwright may drive the same tabs over
  * their own connections meanwhile.
  */
 import { randomBytes } from "node:crypto";
 import type { AuditLog } from "../safety/audit-log.ts";
-import { originOf } from "../sign-in-secrets/secret-names.ts";
+import { originOf } from "./page-origin.ts";
 import { type InputAction, inputCommands } from "./browser-input.ts";
 import { type BrowserEndpoint, BrowserUnavailable, clearProfile, findBrowser, launchBrowser, profileDir, runningBrowser, stopBrowser } from "./browser-profile.ts";
 import { CdpConnection, type CdpEvent } from "./cdp-connection.ts";
@@ -73,7 +73,6 @@ export interface TakeoverInfo {
 	url: string;
 	expiresAt: number;
 	/** Claude says a dialog of the operating system waits on the machine's screen. */
-	osDialog: boolean;
 }
 
 export interface TabInfo {
@@ -494,7 +493,7 @@ export class RemoteBrowser {
 	}
 
 	/** request_takeover: resolves when the user gives the tab back; rejects when it ends otherwise. */
-	async requestTakeover(session: BrowserSession, input: { reason: string; url?: string; osDialog?: boolean }): Promise<TakeoverResult> {
+	async requestTakeover(session: BrowserSession, input: { reason: string; url?: string }): Promise<TakeoverResult> {
 		if ([...this.takeovers.values()].some((t) => t.key === session.key)) {
 			throw new BrowserToolError("this session already waits for the user on the browser");
 		}
@@ -504,7 +503,7 @@ export class RemoteBrowser {
 		this.used(session);
 		const page = target ? await this.show(ctl, target) : await this.currentPage(ctl);
 		return new Promise<TakeoverResult>((resolve, reject) => {
-			this.openTakeover({ threadId: session.threadId, key: session.key, reason, url: page.url, targetId: page.targetId, osDialog: input.osDialog === true, resolve, reject });
+			this.openTakeover({ threadId: session.threadId, key: session.key, reason, url: page.url, targetId: page.targetId, resolve, reject });
 		});
 	}
 
@@ -658,7 +657,7 @@ export class RemoteBrowser {
 			return infoOf(mine);
 		}
 		const page = await this.currentPage(ctl);
-		return infoOf(this.openTakeover({ threadId: "", key: "", reason: "", url: page.url, targetId: page.targetId, osDialog: false }));
+		return infoOf(this.openTakeover({ threadId: "", key: "", reason: "", url: page.url, targetId: page.targetId }));
 	}
 
 	/**
@@ -682,7 +681,7 @@ export class RemoteBrowser {
 			}
 			return infoOf(mine);
 		}
-		return infoOf(this.openTakeover({ threadId: "", key: "", reason: "", url: page.url, targetId: page.targetId, osDialog: false, persistent: true }));
+		return infoOf(this.openTakeover({ threadId: "", key: "", reason: "", url: page.url, targetId: page.targetId, persistent: true }));
 	}
 
 	/**
@@ -892,7 +891,7 @@ export class RemoteBrowser {
 	}
 
 	/**
-	 * A device (or `tunelo browser clear`) deletes the profile: every takeover
+	 * A device deletes the profile: every takeover
 	 * ends, the browser closes, every sign-in in it is gone. Logged.
 	 */
 	async clear(device: string): Promise<void> {
@@ -919,5 +918,5 @@ export class RemoteBrowser {
 }
 
 function infoOf(t: Takeover): TakeoverInfo {
-	return { takeoverId: t.takeoverId, threadId: t.threadId, reason: t.reason, url: t.url, expiresAt: t.persistent === true ? 0 : t.expiresAt, osDialog: t.osDialog };
+	return { takeoverId: t.takeoverId, threadId: t.threadId, reason: t.reason, url: t.url, expiresAt: t.persistent === true ? 0 : t.expiresAt };
 }

@@ -9,7 +9,6 @@
  */
 import { randomBytes } from "node:crypto";
 import type { WriteCard } from "../providers/types.ts";
-import type { SessionSecretHooks } from "../sign-in-secrets/secret-env.ts";
 
 /** What a session needs to start tunelo's MCP, and to have its writes approved. */
 export interface SessionMcp {
@@ -25,8 +24,6 @@ export interface SessionMcp {
 	approveWrite(exposed: string, input: Record<string, unknown>): void;
 	/** What a write's approval card shows (recipient, URL); undefined for a call that is no write of tunelo's MCP. */
 	describeWrite(exposed: string, input: Record<string, unknown>): Promise<WriteCard | undefined>;
-	/** The session's sign-in secrets in its commands; absent when the machine keeps none. */
-	secrets?: SessionSecretHooks;
 	/** What happened in the tunelo browser that the AI hears with its next tool result, taken once. */
 	browserNotices?: () => string[];
 	/** Advisor may be asked in this session now: its advisor_weigh calls go on without an approval card. */
@@ -63,7 +60,7 @@ export const ADVISOR_WEIGH_MCP_ENV = "TUNELO_MCP_ADVISOR_WEIGH";
 /**
  * What a ticket offers: every tool of a session tunelo opened ("session"),
  * advisor_weigh alone ("advisor-weigh": the AI's own CLI in a terminal,
- * which gets no secrets, browser, Chat or Localman tools), or the read tools
+ * which gets no browser, Chat or Localman tools), or the read tools
  * of a reply analysis and nothing else ("read-only", read-only-scope.ts).
  */
 export type TicketScope = "session" | "advisor-weigh" | "read-only";

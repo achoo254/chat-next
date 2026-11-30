@@ -169,8 +169,6 @@ export type ApprovalRequest = {
   /** Touches a sensitive path; never offered "allow for the session". */
   sensitive: boolean;
   reason?: string;
-  /** Sign-in secrets the command reads, with the site each belongs to ("" when the session holds none of that name). */
-  secrets?: { name: string; origin: string }[];
   /**
    * A folder macOS protects that the call names and tunelo may not enter yet:
    * allowing also asks macOS for it (macFolderBeforeCall). Never "allow for the session".

@@ -8,7 +8,7 @@
 // asked about every time, with what it does on the card, and once allowed
 // the service may run that exact call once (approveWrite). The arguments
 // are agy's input without the `toolSummary` it adds. A tool whose own card
-// on the device is the question (request_secret, request_takeover) goes on
+// on the device is the question (request_takeover) goes on
 // without a card here, and so does advisor_weigh: allowed while Advisor may
 // be asked in the session, refused otherwise. When agy runs
 // a tool of tunelo's MCP without asking at all, nothing here is needed.
@@ -41,7 +41,7 @@ const CARD_INPUT_CHARS = 4_000;
 const OWN_PREFIX = `mcp_${SESSION_MCP_SERVER}_`;
 
 /** Tools whose own card on the device is the question to the user. */
-const ASKS_ON_DEVICE = new Set(["request_secret", "request_takeover"]);
+const ASKS_ON_DEVICE = new Set(["request_takeover"]);
 
 /** The tool as tunelo's MCP serves it (`chat_send_message`); "" for any other tool. */
 export function tuneloTool(agyName: string): string {

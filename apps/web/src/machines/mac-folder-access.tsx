@@ -5,7 +5,7 @@
 // the user agrees here. When the machine refuses work in one, this asks
 // whether tunelo may ask macOS for that folder; once agreed, it follows the
 // machine's answer (MachineInfo.mac_folders): macOS asking on the Mac's
-// screen (with the machine's screen one tap away), allowed, or refused (with
+// screen, allowed, or refused (with
 // where to allow it again).
 import { MacFolderAccess, type MacFolder } from "@achoo254/chat-proto/remote/remote";
 import { useState } from "react";
@@ -13,10 +13,8 @@ import { ConfirmDialog } from "../messaging/bots/dialogs.tsx";
 import { DialogHead, Modal, useDomId } from "../messaging/ui/parts.tsx";
 import { AGENT_MAC_FOLDER_REVOKE, versionAtLeast } from "./agent-version.ts";
 import { Link, paths } from "../router.tsx";
-import { ScreenViewHost } from "./browser/takeover-card.tsx";
 import { MachineIcon } from "./machine-icons.tsx";
 import type { LinkState, MachineLink } from "./link/machine-link.ts";
-import { mcpAiName } from "./use-machines.ts";
 import { useMachinesCopy } from "./use-machines-copy.ts";
 
 /** `~/Documents` for a folder in the home folder, the path itself otherwise. */
@@ -37,7 +35,6 @@ export function MacFolderAccessDialog({ link, state }: { link: Pick<MachineLink,
 	const [sending, setSending] = useState(false);
 	const [waitingFrom, setWaitingFrom] = useState<LinkState["info"] | undefined>(undefined);
 	const [failed, setFailed] = useState(false);
-	const [screen, setScreen] = useState(false);
 	if (waitingFrom !== undefined && state.info !== waitingFrom) setWaitingFrom(undefined);
 	const folder = state.macFolderAsk;
 	if (folder === null) return null;
@@ -62,7 +59,6 @@ export function MacFolderAccessDialog({ link, state }: { link: Pick<MachineLink,
 			},
 		);
 	};
-	if (screen) return <ScreenViewHost link={link as MachineLink} ai={mcpAiName(state.info)} online={online} inSession={false} onClose={() => setScreen(false)} />;
 	const asking = access === MacFolderAccess.ASKING || sending || waitingFrom !== undefined;
 	return (
 		<Modal labelledBy={id} onClose={close}>
@@ -103,11 +99,6 @@ export function MacFolderAccessDialog({ link, state }: { link: Pick<MachineLink,
 						<button type="button" className="btn" onClick={close}>
 							{asking ? c.close : c.later}
 						</button>
-						{asking && state.info?.screenShare === true && (
-							<button type="button" className="btn" disabled={!online} onClick={() => setScreen(true)} data-id="mac-folder-screen">
-								{c.openScreen}
-							</button>
-						)}
 						{!asking && (
 							<button type="button" className="btn btn-primary" disabled={!online} onClick={ask} data-id="mac-folder-ask">
 								{access === MacFolderAccess.DENIED ? c.retry : c.ask}

@@ -6,7 +6,6 @@
 import type { CallToolResult, McpServer, StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import { ADVISOR_GROUP, registerAdvisorTools } from "../advisor/advisor-tools.ts";
 import { BROWSER_GROUP, registerBrowserTools } from "../remote-browser/browser-tools.ts";
-import { SECRETS_GROUP, registerSecretTools } from "../sign-in-secrets/secret-tools.ts";
 import { TOOL_GROUPS, ToolTable, exposedToolName } from "./groups.ts";
 import { LocalTunnels } from "./local-tunnels.ts";
 import { readOnlyAllows } from "./read-only-scope.ts";
@@ -20,7 +19,7 @@ export type ForwardCall = (group: string, tool: string, args: ToolArgs) => Promi
 
 /**
  * Which tools a client sees: "local" without a ticket (tunnels and the app
- * servers' tools), "session" for a session tunelo opened (also secrets, the
+ * servers' tools), "session" for a session tunelo opened (also the
  * browser and Advisor), "advisor" for an Advisor thread's session (Advisor's
  * tools only), "weigh" for the AI's CLI in a terminal (advisor_weigh only)
  * and "readonly" for a reply analysis (the read tools of read-only-scope.ts
@@ -103,10 +102,9 @@ export function registerSessionTools(server: McpServer, opts: SessionToolOptions
 		}
 	}
 
-	// Sign-in secrets, the tunelo browser and Advisor: only a session tunelo opened has a device to ask and a thread.
+	// The tunelo browser and Advisor: only a session tunelo opened has a device to ask and a thread.
 	if (mode !== "local") {
 		const all: [string, (t: ToolTable) => void][] = [
-			[SECRETS_GROUP, (t) => registerSecretTools(t)],
 			[BROWSER_GROUP, (t) => registerBrowserTools(t)],
 			[ADVISOR_GROUP, (t) => registerAdvisorTools(t, undefined, mode === "advisor" ? "advisor-session" : "work-session")],
 		];

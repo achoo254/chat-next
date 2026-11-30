@@ -688,19 +688,8 @@ p.mx-group-note { margin: 0 var(--space-2) var(--space-2) calc(var(--space-2) + 
 .mx-dock .mx-action { box-shadow: var(--shadow-sm); }
 .mx-dock .note { margin: 0; text-align: right; }
 .mx-dock .mx-pre { max-height: 120px; }
-.mx-dock .mx-secret .note, .mx-secret .note { margin: 0; text-align: left; }
-.mx-secret-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; font-size: 0.875rem; }
-.mx-secret-facts dt { color: var(--c-text-muted); }
-.mx-secret-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .mx-origin strong { font-weight: 700; color: var(--c-text); }
-.mx-secret-field { display: flex; align-items: center; gap: var(--space-1); }
-.mx-secret-field .input { flex: 1; min-width: 0; }
-.mx-secret-expires { margin-left: auto; align-self: center; font-size: 0.75rem; }
-.mx-secrets-list { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.mx-secrets-list li { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: var(--space-1) 0; border-top: 1px solid var(--c-border-subtle); }
-.mx-secrets-list li:first-child { border-top: 0; }
-.mx-secrets-list .mx-secret-what { display: grid; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.mx-secrets-list small { color: var(--c-text-muted); font-size: 0.75rem; }
+.mx-takeover-expires { margin-left: auto; align-self: center; font-size: 0.75rem; }
 .mx-kbd { display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 4px; margin-right: var(--space-1); border-radius: var(--radius-xs); border: 1px solid currentColor; font-family: var(--font-mono); font-size: 0.6875rem; opacity: 0.7; }
 .mx-tell { display: grid; gap: var(--space-2); }
 .mx-tell .mx-field { min-height: 64px; }
@@ -822,7 +811,7 @@ button.mx-mode:disabled { cursor: default; opacity: 0.6; }
 	.mx-usage .mx-bar, .mx-st-btn > span + .icon, .mx-mode > span + .icon { display: none; }
 	.mx-status-row .mx-mode .ai-mark:first-child { display: none; }
 	.mx-dock .acts { display: grid; grid-template-columns: 1fr 1fr; }
-	.mx-dock .mx-secret-expires { grid-column: 1 / -1; margin-left: 0; }
+	.mx-dock .mx-takeover-expires { grid-column: 1 / -1; margin-left: 0; }
 	.mx-status-row { gap: var(--space-1); }
 	.mx-limit-inner { grid-template-areas: "icon text" "icon acts" "icon err"; grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); }
 	.mx-limit-inner > .icon { margin-top: 2px; }
@@ -919,10 +908,6 @@ button.mx-mode:disabled { cursor: default; opacity: 0.6; }
 .mx-turn dd small { display: block; color: var(--c-text-muted); }
 
 
-/* The sites of the sign-in secrets a command reads. */
-.mx-secret-sites { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
-.mx-secret-sites li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
-.mx-secret-sites strong { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
 /* The machine's files a chat_send_file card sends: a thumbnail for a photo, else a file icon; a file that will not go in red. */
 /* A Localman request a card sends or saves: the badge when it runs through the user's machine, headers one per line. */
 .mx-lm-write { display: grid; gap: var(--space-1); justify-items: start; }
@@ -939,7 +924,6 @@ button.mx-mode:disabled { cursor: default; opacity: 0.6; }
 .mx-send-file .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-send-file.bad { color: var(--c-error-text); }
 .mx-send-problem { overflow-wrap: anywhere; }
-.mx-secret-sites code { font-family: var(--font-mono); font-size: 0.75rem; color: var(--c-text-muted); }
 .mx-first { max-width: 520px; margin-inline: auto; }
 .mx-first .btn-lg { min-height: 48px; padding-inline: var(--space-5); font-size: 1rem; }
 .mx-first.compact { padding: var(--space-5) var(--space-3); }

@@ -10,7 +10,7 @@
 // chat named as this device knows it; older machines send only English.
 import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { PlainTextBox, type PlainTextBoxHandle } from "../../components/plain-text-box.tsx";
-import { Decision, PromptState, ToolKind, type ApprovalFile, type ApprovalHeader, type ApprovalItem, type ApprovalSecret, type ApprovalWrite } from "@achoo254/chat-proto/remote/remote";
+import { Decision, PromptState, ToolKind, type ApprovalFile, type ApprovalHeader, type ApprovalItem, type ApprovalWrite } from "@achoo254/chat-proto/remote/remote";
 import { Icon } from "../../components/screen-icons.tsx";
 import { useI18n } from "../../i18n/i18n.tsx";
 import { formatBytes } from "../../messaging/media/media-format.ts";
@@ -369,38 +369,6 @@ export function approvalOutcome(t: MachinesCopy, approval: ApprovalItem): string
 	}
 }
 
-/** `$TUNELO_SECRET_X` / `${TUNELO_SECRET_X}` in a command: tunelo hands it a sign-in secret. */
-const SECRET_REFERENCE = /\$\{?TUNELO_SECRET_([A-Z][A-Z0-9_]{0,47})\b/g;
-
-/**
- * The sign-in secrets a shell command reads, from its input as the card
- * shows it. The machine asks about such a command every time and never
- * allows it for the session.
- */
-export function secretsInCommand(approval: Pick<ApprovalItem, "kind" | "input">): string[] {
-	if (approval.kind !== ToolKind.SHELL) return [];
-	// Items built by hand (tests, older journals) may lack the input.
-	const input: string = typeof approval.input === "string" ? approval.input : "";
-	return [...new Set([...input.matchAll(SECRET_REFERENCE)].map((m) => m[1] ?? "").filter(Boolean))];
-}
-
-/**
- * The site of a secret as the card shows it: the host for https (the part a
- * user checks), the whole origin otherwise (http on loopback).
- */
-export function siteLabel(origin: string): string {
-	return origin.startsWith("https://") ? origin.slice("https://".length) : origin;
-}
-
-/**
- * The secrets a command reads with their sites, from the machine (tunelo
- * 2.0.11+); older machines send none and the card names them from the input.
- * Items built by hand (tests, older journals) may lack the list.
- */
-export function secretSites(approval: Pick<ApprovalItem, "secrets">): readonly ApprovalSecret[] {
-	return Array.isArray(approval.secrets) ? approval.secrets : [];
-}
-
 /** At most this long, as the machine accepts it. */
 export const DENY_MESSAGE_MAX = 4000;
 
@@ -438,10 +406,8 @@ export function ApprovalCard({ approval, ai, sessionAllow, onDecide, compact = f
 	const field = useRef<PlainTextBoxHandle>(null);
 	const pending = approval.state === PromptState.PENDING;
 	const words = useApprovalWords(t, approval);
-	const sites = secretSites(approval);
-	const secrets = sites.length > 0 ? sites.map((s) => s.name) : secretsInCommand(approval);
 	// Asking macOS for a protected folder is never allowed for the session.
-	const canSession = !approval.sensitive && sessionAllow && !compact && secrets.length === 0 && !approval.macFolder;
+	const canSession = !approval.sensitive && sessionAllow && !compact && !approval.macFolder;
 	const decide = (decision: Decision, note?: string) => {
 		if (busy) return;
 		setBusy(true);
@@ -505,24 +471,11 @@ export function ApprovalCard({ approval, ai, sessionAllow, onDecide, compact = f
 			{approval.write?.tool === "chat_send_file" && Array.isArray(approval.write.files) && <SendFiles files={approval.write.files} t={t} />}
 			{(approval.write?.tool === "kb_save_note" || approval.write?.tool === "kb_update_note") && <KbNoteDetails t={t} write={approval.write} />}
 			{(approval.write?.tool === "localman_send_request" || approval.write?.tool === "localman_create_collection_node") && <LocalmanDetails t={t} write={approval.write} />}
-			{sites.length > 0 && (
-				<ul className="mx-secret-sites" aria-label={t.approval.secretSites}>
-					{sites.map((s) => (
-						<li key={s.name}>
-							{s.origin === "" ? <span className="muted">{t.approval.secretNoSite}</span> : <strong title={s.origin}>{siteLabel(s.origin)}</strong>}
-							<code>{s.name}</code>
-						</li>
-					))}
-				</ul>
-			)}
 			{approval.macFolder ? (
 				// Worded here: the machine's English reason says the same.
 				<p className="mx-warn mx-reason" data-id="approval-mac-folder">
 					{t.approval.macFolder(approval.macFolder)}
 				</p>
-			) : secrets.length > 0 ? (
-				// Worded here: tunelo 2.0.8 sent its own English reason for these, which is left out.
-				<p className="muted mx-reason">{t.approval.secretCommand(secrets.join(", "))}</p>
 			) : (
 				!compact && words.reason !== "" && <p className="muted mx-reason">{words.reason}</p>
 			)}
