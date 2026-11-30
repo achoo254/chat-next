@@ -73,7 +73,7 @@ async function runHooks(o: Options, event: keyof NonNullable<Options["hooks"]>, 
 describe("an SDK session", () => {
   it("adds Observatory's callbacks after tunelo's own while on, and none while off", async () => {
     const off = await startSession(undefined);
-    expect(hookEvents(off.options)).toEqual(["PostToolUse", "PostToolUseFailure", "PreToolUse", "UserPromptSubmit"]);
+    expect(hookEvents(off.options)).toEqual(["PostToolUse", "PreToolUse", "UserPromptSubmit"]);
     await off.session.close();
     const { observer, observed } = stubObserver();
     const on = await startSession(observer);
