@@ -25,19 +25,27 @@ const candidateFilter = `
 // Only messages owner can see, in chats they are in and did not hide from
 // AI, are counted: a machine guesses the roles of these people.
 func (s *Service) ListContactCandidates(ctx context.Context, owner int64) ([]*appv1.ContactCandidate, error) {
+	// Messages are counted per sender first, so the person checks below run
+	// once per sender instead of once per message.
 	rows, err := s.pool.Query(ctx, `
-		SELECT u.id, a.source, u.name, count(*)::int, coalesce(s.role, '')
-		FROM external_accounts a
-		JOIN external_chats x ON x.account_id = a.id
-		JOIN chat_members cm ON cm.chat_id = x.chat_id AND cm.user_id = a.owner_id AND cm.left_at IS NULL AND NOT cm.hidden_from_ai
-		JOIN messages msg ON msg.chat_id = x.chat_id AND msg.date > now() - interval '30 days'
-			AND msg.seq >= cm.visible_from_seq AND msg.from_id <> a.owner_id AND msg.deleted_at IS NULL
-		JOIN external_users eu ON eu.user_id = msg.from_id AND eu.account_id = a.id
-		JOIN users u ON u.id = msg.from_id AND u.tenant_id = $2
+		WITH counts AS (
+			SELECT x.account_id, msg.from_id, count(*) AS n
+			FROM external_accounts a
+			JOIN external_chats x ON x.account_id = a.id
+			JOIN chat_members cm ON cm.chat_id = x.chat_id AND cm.user_id = a.owner_id AND cm.left_at IS NULL AND NOT cm.hidden_from_ai
+			JOIN messages msg ON msg.chat_id = x.chat_id AND msg.date > now() - interval '30 days'
+				AND msg.seq >= cm.visible_from_seq AND msg.from_id <> a.owner_id AND msg.deleted_at IS NULL
+			WHERE a.owner_id = $1 AND a.source IN ('telegram', 'zalo')
+			GROUP BY x.account_id, msg.from_id)
+		SELECT u.id, a.source, u.name, sum(c.n)::int, coalesce(s.role, '')
+		FROM counts c
+		JOIN external_accounts a ON a.id = c.account_id
+		JOIN external_users eu ON eu.user_id = c.from_id AND eu.account_id = a.id
+		JOIN users u ON u.id = c.from_id AND u.tenant_id = $2
 		LEFT JOIN contact_role_suggestions s ON s.owner_id = a.owner_id AND s.user_id = u.id
 		WHERE `+candidateFilter+`
 		GROUP BY u.id, a.source, u.name, s.role
-		ORDER BY count(*) DESC, u.id LIMIT $3`, owner, s.tenantID, maxCandidates)
+		ORDER BY sum(c.n) DESC, u.id LIMIT $3`, owner, s.tenantID, maxCandidates)
 	if err != nil {
 		return nil, fmt.Errorf("replyassist: contact candidates: %w", err)
 	}
