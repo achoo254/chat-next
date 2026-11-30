@@ -2,13 +2,14 @@
 // on a day with sessions, once (also across a restart), never for a day
 // gone by; the weekly digest on Sunday; the plan usage warnings once per
 // window; a machine the server refuses or that was switched off sends
-// nothing. The texts carry numbers, repository keys and rule codes only.
+// nothing. The texts carry numbers, repository keys and rule codes, and a
+// warning the AI account's masked email.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ConfigStore } from "../../src/config.ts";
 import { MachineApiError } from "../../src/machine-api.ts";
 import type { QuotaPoint } from "../../src/usage/ledger.ts";
-import { change, dailyText, digestNumbers, fillsAt, repoLabel, short, weeklyText } from "../../src/usage/ops-digest-text.ts";
+import { change, dailyText, digestNumbers, fillsAt, maskedEmail, repoLabel, short, weeklyText } from "../../src/usage/ops-digest-text.ts";
 import { OpsReports, type OpsPoster, opsAccountKey } from "../../src/usage/ops-reports.ts";
 import type { DayRow, ReportQuery, ReportSession, UsageReportData } from "../../src/usage/report.ts";
 import { tempDir } from "../harness.ts";
@@ -165,7 +166,7 @@ describe("the daily and weekly digests", () => {
     const off = setup({ now: () => now, reports: busyToday });
     off.ops.setEnabled(false);
     await off.ops.tick();
-    off.ops.quotaRead({ profile: "", accountKey: "0123456789abcdef", accountName: "Claude", usage: { sevenDay: { utilization: 95, resetsAt: now + 48 * H } } });
+    off.ops.quotaRead({ profile: "", accountKey: "0123456789abcdef", accountName: "Claude", accountEmail: "", usage: { sevenDay: { utilization: 95, resetsAt: now + 48 * H } } });
     expect(off.sent).toEqual([]);
     expect(off.ops.settings()).toMatchObject({ enabled: false, chosen: false });
   });
@@ -195,7 +196,7 @@ describe("the plan usage warnings", () => {
   it("warn once when the 7-day window passes 80%", async () => {
     const now = at(27, 10);
     const { ops, config, sent } = setup({ now: () => now });
-    const reading = (u: number) => ({ profile: "", accountKey: "0123456789abcdef", accountName: "Claude (max)", usage: { sevenDay: { utilization: u, resetsAt: now + 50 * H + 17_000 } } });
+    const reading = (u: number) => ({ profile: "", accountKey: "0123456789abcdef", accountName: "Claude (max)", accountEmail: "nguyenan@example.com", usage: { sevenDay: { utilization: u, resetsAt: now + 50 * H + 17_000 } } });
     ops.quotaRead(reading(79));
     await flush();
     expect(sent).toEqual([]);
@@ -207,6 +208,8 @@ describe("the plan usage warnings", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ kind: "quota", chosen: false, key: `0123456789abcdef:7d:${Math.round((now + 50 * H) / 60_000) * 60}` });
     expect(sent[0]?.text).toContain("Hạn mức 7 ngày của Claude (max) đã dùng 83%");
+    expect(sent[0]?.text).toContain("\nTài khoản: ng…an@\u2060example\u2060.com");
+    expect(sent[0]?.text).not.toContain("nguyenan");
     // After a restart too.
     const again = setup({ now: () => now, config });
     again.ops.quotaRead(reading(90));
@@ -219,12 +222,21 @@ describe("the plan usage warnings", () => {
     const resets = at(27, 17);
     const points: QuotaPoint[] = [{ profile: "", at: at(27, 13), via: "scheduled", fiveHour: { utilization: 40, resetsAt: resets } }];
     const { ops, sent } = setup({ now: () => now, points });
-    ops.quotaRead({ profile: "", accountKey: "0123456789abcdef", accountName: "Claude", usage: { fiveHour: { utilization: 60, resetsAt: resets } } });
+    ops.quotaRead({ profile: "", accountKey: "0123456789abcdef", accountName: "Claude", accountEmail: "", usage: { fiveHour: { utilization: 60, resetsAt: resets } } });
     await flush();
-    ops.quotaRead({ profile: "", accountKey: "0123456789abcdef", accountName: "Claude", usage: { fiveHour: { utilization: 61, resetsAt: resets } } });
+    ops.quotaRead({ profile: "", accountKey: "0123456789abcdef", accountName: "Claude", accountEmail: "", usage: { fiveHour: { utilization: 61, resetsAt: resets } } });
     await flush();
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.text).toBe("⚠️ Hạn mức 5 giờ của Claude sẽ đầy khoảng 16:00 theo nhịp 3 giờ qua (đang 60%), trước lúc đặt lại 17:00.");
+    expect(sent[0]?.text).toBe("⚠️ Hạn mức 5 giờ của Claude sẽ đầy khoảng 16:00 theo nhịp 3 giờ qua (đang 60%), trước lúc đặt lại 17:00.\nTài khoản: chưa rõ");
+  });
+
+  it("mask the account's email and tell similar accounts apart", () => {
+    const shown = (email: string) => maskedEmail(email).replaceAll("\u2060", "");
+    expect(shown("nguyenan@example.com")).toBe("ng…an@example.com");
+    expect(shown("tranbinh@example.com")).toBe("tr…nh@example.com");
+    expect(shown(" dat@mail.example.com ")).toBe("d…@mail.example.com");
+    expect(shown("a@b.vn")).toBe("a…@b.vn");
+    for (const none of ["", "no-email", "@example.com", "dat@"]) expect(maskedEmail(none)).toBe("");
   });
 
   it("key an AI account the same on every machine, without its email", () => {

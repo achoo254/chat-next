@@ -558,6 +558,7 @@ export class Machine {
       profile: id,
       accountKey: opsAccountKey(provider, account, `${this.config.get().machineId ?? ""}:${id}`),
       accountName: `${p?.name ?? provider}${plan}`,
+      accountEmail: account?.email ?? "",
       usage,
     });
   }

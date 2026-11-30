@@ -13,7 +13,8 @@
 // machines, takes the digests from the one the owner switched on on the
 // "Hiệu quả" page (`enabled` true), else from the one registered first.
 // The texts (ops-digest-text.ts) hold numbers, repository keys and rule
-// codes only. No AI runs for any of it.
+// codes; a warning also names the AI account by its masked email. The
+// server adds the machine's name to every report. No AI runs for any of it.
 import { createHash } from "node:crypto";
 import type { ConfigStore } from "../config.ts";
 import { MachineApiError, type OpsReportKind } from "../machine-api.ts";
@@ -72,13 +73,15 @@ export type QuotaReading = {
   accountKey: string;
   /** How a warning names the account: "Claude", "Claude (Max)". */
   accountName: string;
+  /** The account's email, masked in the warning; "" when unknown. */
+  accountEmail: string;
   usage: { fiveHour?: QuotaWindow; sevenDay?: QuotaWindow };
 };
 
 /**
  * The key of an AI account for the server's warnings: 16 hex digits of a
  * hash of the AI and the account's email and organization, so two machines
- * of one account agree, and the email never leaves the machine. Without an
+ * of one account agree, and the full email never leaves the machine. Without an
  * email the machine's own profile stands in (warnings of that account are
  * then not merged across machines).
  */
@@ -268,7 +271,7 @@ export class OpsReports {
       due.push({
         key: `${reading.accountKey}:7d:${minuteSeconds(week.resetsAt)}`,
         resetsAt: week.resetsAt,
-        text: weekQuotaText(reading.accountName, week.utilization, week.resetsAt),
+        text: weekQuotaText(reading.accountName, reading.accountEmail, week.utilization, week.resetsAt),
       });
     }
     const five = reading.usage.fiveHour;
@@ -279,7 +282,7 @@ export class OpsReports {
         due.push({
           key: `${reading.accountKey}:5h:${minuteSeconds(five.resetsAt)}`,
           resetsAt: five.resetsAt,
-          text: fiveHourQuotaText(reading.accountName, five.utilization, fills, five.resetsAt),
+          text: fiveHourQuotaText(reading.accountName, reading.accountEmail, five.utilization, fills, five.resetsAt),
         });
       }
     }

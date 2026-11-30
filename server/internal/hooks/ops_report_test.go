@@ -44,12 +44,17 @@ func TestOpsReportsPostOncePerKeyIntoTheOperatorsGroup(t *testing.T) {
 	machine := h.machine(owner, 1)
 
 	// No operators' group yet.
-	quota := hooks.OpsReport{UserID: owner, MachineID: machine, Kind: hooks.OpsReportQuota, Text: "Claude 7 ngày: 83%",
-		Key: "0123456789abcdef:7d:1800000000"}
+	quota := hooks.OpsReport{UserID: owner, MachineID: machine, Kind: hooks.OpsReportQuota,
+		// As the agent masks nguyenan@example.com (maskedEmail in ops-digest-text.ts).
+		Text: "Claude 7 ngày: 83%\nTài khoản: ng…an@\u2060example\u2060.com",
+		Key:  "0123456789abcdef:7d:1800000000"}
 	if _, err := h.hooks.PostOpsReport(ctx, quota); !errors.Is(err, hooks.ErrNoOpsGroup) {
 		t.Fatalf("without a group: %v", err)
 	}
 	h.opsGroup(hook.GetId())
+	if _, err := h.st.RenameMachine(ctx, tenant, owner, machine, "Mac mini ở nhà"); err != nil {
+		t.Fatal(err)
+	}
 
 	before := len(h.history(owner, chatID))
 	if !h.report(quota) {
@@ -74,10 +79,14 @@ func TestOpsReportsPostOncePerKeyIntoTheOperatorsGroup(t *testing.T) {
 		t.Fatalf("%d messages, want %d", len(list), before+2)
 	}
 	warning, digest := list[len(list)-2], list[len(list)-1]
-	if warning.GetText() != quota.Text || warning.GetSilent() || warning.GetIntegrationLabel() != "Giám sát" {
+	if warning.GetText() != quota.Text+"\nMáy báo: Mac mini ở nhà" || warning.GetSilent() || warning.GetIntegrationLabel() != "Giám sát" {
 		t.Fatalf("warning %q silent %v label %q", warning.GetText(), warning.GetSilent(), warning.GetIntegrationLabel())
 	}
-	if digest.GetText() != daily.Text || !digest.GetSilent() {
+	// Neither "an@example.com", someone else's address, nor "@example".
+	if len(warning.GetEntities()) != 0 {
+		t.Fatalf("the masked email became %v", warning.GetEntities())
+	}
+	if digest.GetText() != daily.Text+"\nMáy: Mac mini ở nhà" || !digest.GetSilent() {
 		t.Fatalf("digest %q silent %v", digest.GetText(), digest.GetSilent())
 	}
 }

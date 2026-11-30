@@ -955,7 +955,9 @@ export type PostOpsReportRequest = Message<"app.v1.PostOpsReportRequest"> & {
 
   /**
    * Plain text, 1 to 2000 characters; line breaks allowed. Numbers,
-   * repository keys and rule codes only: no session title, path or content.
+   * repository keys and rule codes only, and for QUOTA the AI, its plan and
+   * the account's masked email: no full email, session title, path or
+   * content. The server ends every message with the machine's name.
    *
    * @generated from field: string text = 2;
    */

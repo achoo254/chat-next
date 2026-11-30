@@ -1,8 +1,9 @@
 // The texts this machine posts into the chat's operators' group
 // (ops-reports.ts): the daily and weekly digest of the usage report, and the
 // plan usage warnings. Vietnamese, plain text. Numbers, repository keys and
-// rule codes only: never a session's title or id, a path, a model's answer
-// or a message. Pure.
+// rule codes, and in a warning the AI, its plan and the account's masked
+// email: never a full email, a session's title or id, a path, a model's
+// answer or a message. Pure.
 import type { QuotaPoint } from "./ledger.ts";
 import { SCRATCH_KEY } from "./repo-key.ts";
 import { SESSIONS_MAX, type UsageReportData } from "./report.ts";
@@ -210,15 +211,41 @@ export function weeklyText(monday: string, sunday: string, week: DigestNumbers, 
   return fit(lines);
 }
 
+/** Takes no space; keeps the chat from linking what it joins. */
+const WORD_JOINER = "\u2060";
+
+/**
+ * An email with the middle of its name left out: "ng…an@example.com"; a name of
+ * 4 characters or fewer keeps only its first. A word joiner follows the "@"
+ * and precedes each dot of the domain: without them the chat would link
+ * "an@example.com", someone else's address, or mention "@example".
+ */
+export function maskedEmail(email: string): string {
+  const trimmed = email.trim();
+  const at = trimmed.lastIndexOf("@");
+  if (at <= 0 || at === trimmed.length - 1) return "";
+  const name = Array.from(trimmed.slice(0, at));
+  const masked = name.length <= 4 ? `${name[0]}…` : `${name.slice(0, 2).join("")}…${name.slice(-2).join("")}`;
+  return `${masked}@${WORD_JOINER}${trimmed.slice(at + 1).replaceAll(".", `${WORD_JOINER}.`)}`;
+}
+
+/** The line of a warning that tells the AI account; the chat server adds the machine's name below it. */
+function accountLine(email: string): string {
+  return `Tài khoản: ${maskedEmail(email) || "chưa rõ"}`;
+}
+
 /** The warning of a 7-day window past the threshold. */
-export function weekQuotaText(account: string, utilization: number, resetsAt: number): string {
-  return `⚠️ Hạn mức 7 ngày của ${account} đã dùng ${Math.round(utilization)}%, đặt lại ${momentLabel(resetsAt)}.`;
+export function weekQuotaText(account: string, email: string, utilization: number, resetsAt: number): string {
+  return `⚠️ Hạn mức 7 ngày của ${account} đã dùng ${Math.round(utilization)}%, đặt lại ${momentLabel(resetsAt)}.\n${accountLine(email)}`;
 }
 
 /** The warning of a 5-hour window that fills before it resets. */
-export function fiveHourQuotaText(account: string, utilization: number, fillsAt: number, resetsAt: number): string {
-  if (utilization >= 100) return `⚠️ Hạn mức 5 giờ của ${account} đã đầy, đặt lại lúc ${clockLabel(resetsAt)}.`;
-  return `⚠️ Hạn mức 5 giờ của ${account} sẽ đầy khoảng ${clockLabel(fillsAt)} theo nhịp 3 giờ qua (đang ${Math.round(utilization)}%), trước lúc đặt lại ${clockLabel(resetsAt)}.`;
+export function fiveHourQuotaText(account: string, email: string, utilization: number, fillsAt: number, resetsAt: number): string {
+  const warning =
+    utilization >= 100
+      ? `⚠️ Hạn mức 5 giờ của ${account} đã đầy, đặt lại lúc ${clockLabel(resetsAt)}.`
+      : `⚠️ Hạn mức 5 giờ của ${account} sẽ đầy khoảng ${clockLabel(fillsAt)} theo nhịp 3 giờ qua (đang ${Math.round(utilization)}%), trước lúc đặt lại ${clockLabel(resetsAt)}.`;
+  return `${warning}\n${accountLine(email)}`;
 }
 
 /**
