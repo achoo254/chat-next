@@ -151,6 +151,7 @@ export const zhCNReply: ReplyCopy = {
 		unnamed: "聊天",
 		hasInstructions: "有说明",
 		section: "AI 助手",
+		wholeGroup: (title) => `这些设置（包括对 AI 隐藏）适用于 ${title} 的所有话题。`,
 		hiddenNote: "此聊天已对 AI 隐藏：以下设置会保留，但不生效。",
 		instructions: "此聊天给 AI 的说明",
 		instructionsHint: "用于回复助手（Telegram 聊天）和 AI 面板中的提问。保存在服务器上，运行时会发送给 AI：请勿填写密码或密钥。说明不会给 AI 更多权限。",

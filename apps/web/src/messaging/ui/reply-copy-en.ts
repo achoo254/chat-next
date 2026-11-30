@@ -152,6 +152,7 @@ export const enReply: ReplyCopy = {
 		unnamed: "Conversation",
 		hasInstructions: "Has instructions",
 		section: "AI assistant",
+		wholeGroup: (title) => `These settings, hiding from AI included, apply to every topic of ${title}.`,
 		hiddenNote: "This chat is hidden from AI: the settings below are kept but have no effect.",
 		instructions: "Instructions for the AI in this chat",
 		instructionsHint: "Used by the reply assistant (Telegram chats) and by questions in the AI panel. Kept on the server and sent to the AI when it runs: no passwords or keys. They give the AI no extra access.",

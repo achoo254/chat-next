@@ -231,9 +231,9 @@ function PinnedBarRow({ chat }: { chat: Chat }) {
 
 /**
  * «Trợ lý AI»: "Ẩn với AI" (the user's AI tools, the MCP endpoint, neither read nor post in the chat while it is on)
- * and the chat's own AI settings.
+ * and the chat's own AI settings. `groupTitle`: shown in the info of one of its topics, which all share them.
  */
-function AiSection({ chat }: { chat: Chat }) {
+function AiSection({ chat, groupTitle = "" }: { chat: Chat; groupTitle?: string }) {
 	const chatId = chat.id;
 	const copy = useScreensCopy();
 	const { t } = useI18n();
@@ -268,7 +268,7 @@ function AiSection({ chat }: { chat: Chat }) {
 				<Switch checked={checked} label={copy.info.hiddenFromAi} onChange={change} />
 			</div>
 			<Suspense fallback={null}>
-				<ChatAiForm key={chatId} chat={chat} hidden={checked} />
+				<ChatAiForm key={chatId} chat={chat} groupTitle={groupTitle} hidden={checked} />
 			</Suspense>
 		</div>
 	);
@@ -685,6 +685,7 @@ function TopicInfo({ chat, topic, groupTitle }: { chat: Chat; topic: Topic; grou
 					</span>
 				</div>
 			</div>
+			{!chat.left && <AiSection chat={chat} groupTitle={groupTitle} />}
 		</aside>
 	);
 }

@@ -162,6 +162,7 @@ export const viReply = {
 		unnamed: "Cuộc trò chuyện",
 		hasInstructions: "Có lời dặn",
 		section: "Trợ lý AI",
+		wholeGroup: (title: string) => `Mục này, kể cả «Ẩn với AI», áp dụng cho mọi chủ đề trong ${title}.`,
 		hiddenNote: "Chat đang ẩn với AI: các cài đặt dưới đây được giữ nhưng không có tác dụng.",
 		instructions: "Lời dặn cho AI trong chat này",
 		instructionsHint: "Dùng cho thẻ trợ lý (chat Telegram) và câu hỏi trong khung AI. Lưu trên server và gửi cho AI khi chạy: không ghi mật khẩu hay khoá. Lời dặn không cho AI thêm quyền.",

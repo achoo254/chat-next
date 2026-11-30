@@ -27,7 +27,8 @@ export function instructionsProblem(t: ReplyCopy, text: string): string {
 	return secretShapeIn(text) === undefined ? "" : t.assistant.instructionsSecret;
 }
 
-export default function ChatAiForm({ chat, hidden }: { chat: Pick<Chat, "id" | "type" | "externalApp">; hidden: boolean }) {
+/** `groupTitle`: the group of the topic whose info shows them ("" elsewhere): they are the whole group's. */
+export default function ChatAiForm({ chat, groupTitle, hidden }: { chat: Pick<Chat, "id" | "type" | "externalApp">; groupTitle: string; hidden: boolean }) {
 	const t = useReplyCopy();
 	const services = useServices();
 	const { transport, toasts } = services;
@@ -113,6 +114,7 @@ export default function ChatAiForm({ chat, hidden }: { chat: Pick<Chat, "id" | "
 
 	return (
 		<div className="ca-form" ref={top} tabIndex={-1} role="group" aria-label={t.assistant.section} data-id="chat-ai-form">
+			{groupTitle !== "" && <p className="ra-status">{t.assistant.wholeGroup(groupTitle)}</p>}
 			{hidden && <p className="ra-status">{t.assistant.hiddenNote}</p>}
 			{telegram && (
 				<>
