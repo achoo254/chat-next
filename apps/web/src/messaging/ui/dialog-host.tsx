@@ -15,6 +15,7 @@ const Dialog = dialogCode.Component;
 export const dialogPreload = dialogCode.preload;
 
 export function DialogHost() {
+	"use no memo";
 	const ui = useUi();
 	const request = useCell(ui.dialog);
 	if (request === null) return null;
