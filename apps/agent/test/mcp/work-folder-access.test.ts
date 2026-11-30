@@ -91,7 +91,8 @@ describe.skipIf(!posix)("a folder macOS protects, spelled otherwise", () => {
 		for (const path of [typed, typed.toUpperCase(), `/System/Volumes/Data${typed}`]) {
 			expect(() => assertWorkFolder(path, real)).toThrow(WorkFolderRefused);
 			await expect(setWorkCredentialsFolder(config, path, real)).rejects.toThrow(WorkFolderRefused);
-			await expect(realWorkPath(path, real)).rejects.toThrow(WorkFolderRefused);
+			// It looks at the folders above the protected one, which only a Mac's disk has under these other spellings.
+			if (path === typed || process.platform === "darwin") await expect(realWorkPath(path, real)).rejects.toThrow(WorkFolderRefused);
 		}
 		saved[join(homedir(), "Documents")] = "granted";
 		expect(() => assertWorkFolder(typed, real)).not.toThrow();
