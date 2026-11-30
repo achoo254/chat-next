@@ -74,6 +74,7 @@ import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
 import { QuickWriter } from "./quick-write/quick-write.ts";
+import type { ClaudeAccess } from "./reply-assistant/read-only-turn.ts";
 import { type ReplyAssistantParts, createReplyAssistant } from "./reply-assistant/reply-assistant-service.ts";
 import { findClaude } from "./providers/claude/index.ts";
 import { CLAUDE_PROVIDER_ID } from "./providers/claude/accounts/paths.ts";
@@ -460,6 +461,7 @@ export class Machine {
           configDir: dir,
           dataDir,
           isSensitive: this.isSensitive,
+          folders: this.macFolders,
           // The machine's own reads of Chat, as the inbox's.
           chat: (tool, args) => (chatGroup ? this.chatRemote.call(chatGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "Chat's tools are unknown" }] })),
           claude: () => this.claudeAccess(),
@@ -925,12 +927,17 @@ export class Machine {
   }
 
   /** The machine has work credentials for reply analyses (the heartbeat's flag); never without the MCP host. */
-  async workCredentialsReady(): Promise<boolean> {
-    return (await this.replyAssistant?.workCredentialsReady()) ?? false;
+  workCredentialsReady(): boolean {
+    return this.replyAssistant?.workCredentialsReady() ?? false;
+  }
+
+  /** Calls `onChange` when workCredentialsReady() changes (the folder was set, or its sources changed); undefined to stop. */
+  watchWorkCredentials(onChange: (() => void) | undefined): void {
+    this.replyAssistant?.watchWorkCredentials(onChange);
   }
 
   /** Claude and its account picked on the machine, for a reply analysis; undefined when it is not installed or nobody is signed in. */
-  private async claudeAccess(): Promise<{ bin: string; accountDir?: string } | undefined> {
+  private async claudeAccess(): Promise<ClaudeAccess | undefined> {
     const provider = this.providerById(CLAUDE_PROVIDER_ID);
     if (!provider) return undefined;
     const detected = await this.detect(provider);
@@ -938,7 +945,7 @@ export class Machine {
     const bin = await findClaude();
     if (!bin) return undefined;
     const dir = this.selectedScope(CLAUDE_PROVIDER_ID)?.dir;
-    return { bin, ...(dir ? { accountDir: dir } : {}) };
+    return { bin, ...(dir ? { accountDir: dir } : {}), ...(detected.version ? { version: detected.version } : {}) };
   }
 
   /** What a provider reports, for the account picked on the machine; cached a minute. */

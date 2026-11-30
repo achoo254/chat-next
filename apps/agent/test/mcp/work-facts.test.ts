@@ -4,10 +4,14 @@
 // declared projects, OneDash tools need the fixed name list and are dropped
 // when their server marks them not read-only, the KPI portal answers that it is not connected.
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/server";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { forgetSecrets, redact } from "../../src/mcp/redact.ts";
+import { isSecretProjectPath } from "../../src/mcp/work-facts/secret-file-names.ts";
 import { runWorkCredentials } from "../../src/commands/work-credentials.ts";
 import { ToolTable } from "../../src/mcp/groups.ts";
 import { type FetchLike, GitlabReader, registerGitlabTools } from "../../src/mcp/work-facts/gitlab-read-tools.ts";
@@ -100,6 +104,30 @@ describe("the work credentials folder", () => {
 		expect(loaded.error).toContain("gitlab.baseUrl");
 	});
 
+	test("hides the declared credentials only: an ordinary value of the folder changes nothing anywhere", async () => {
+		forgetSecrets();
+		const SID = "sid-SecretValueOfTheTest03";
+		const { config, creds } = folders(MANIFEST, `APP_ENV=dev\nDB_USER=root\nFLAG=true\nOTHER_TOKEN=undeclared-value-0004\nGITLAB_TOKEN=${GITLAB_TOKEN}\nDASH_TOKEN=${DASH_TOKEN}\nsid=${SID}\n`);
+		await setWorkCredentialsFolder(config, creds);
+		await loadWorkCredentials(config);
+		const ordinary = "run as root in dev: true (undeclared-value-0004)";
+		expect(redact(ordinary)).toBe(ordinary);
+		expect(redact(`a ${GITLAB_TOKEN} b ${DASH_TOKEN} c ${SID} d`)).toBe("a [hidden] b [hidden] c [hidden] d");
+	});
+
+	test("refuses a declared value too short to be a credential, without showing or hiding it", async () => {
+		forgetSecrets();
+		const { config, creds } = folders(MANIFEST, "GITLAB_TOKEN=devel01\nDASH_TOKEN=root\nsid=true\n");
+		await setWorkCredentialsFolder(config, creds);
+		const loaded = await loadWorkCredentials(config);
+		expect(loaded.ready).toBe(false);
+		expect(loaded.sources.gitlab).toBeUndefined();
+		expect(loaded.sources.onedash).toEqual([]);
+		expect(loaded.status.find((s) => s.source === "gitlab")?.detail).toBe("GITLAB_TOKEN is too short to be a credential (at least 8 characters)");
+		expect(JSON.stringify(loaded.status)).not.toContain("devel01");
+		expect(redact("devel01 root true")).toBe("devel01 root true");
+	});
+
 	test("matches a clone's remote to a declared project", () => {
 		const projects = ["acme/app"];
 		expect(projectOfRemote("git@gitlab.example.com:acme/app.git", projects)).toBe("acme/app");
@@ -135,6 +163,74 @@ describe("the GitLab tools", () => {
 		expect(text(result)).toContain("not one of the projects");
 		expect(calls).toEqual([]);
 	});
+});
+
+describe("the GitLab tools and secrets", () => {
+	const servers: http.Server[] = [];
+	afterEach(() => {
+		for (const server of servers.splice(0)) server.close();
+	});
+	async function serve(handler: http.RequestListener): Promise<string> {
+		const server = http.createServer(handler);
+		servers.push(server);
+		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+		return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+	}
+	const tableAt = (baseUrl: string, fetcher?: FetchLike): ToolTable => {
+		const tools = new ToolTable();
+		registerGitlabTools(tools, new GitlabReader({ baseUrl, token: GITLAB_TOKEN, projects: ["acme/app"] }, fetcher), ["acme/app"]);
+		return tools;
+	};
+
+	test.each([301, 302, 303, 307, 308])("a %i redirect is refused, and its target gets no request", async (status) => {
+		const reached: http.IncomingHttpHeaders[] = [];
+		const target = await serve((req, res) => {
+			reached.push(req.headers);
+			res.end("{}");
+		});
+		const gitlab = await serve((_req, res) => res.writeHead(status, { location: `${target}/steal` }).end());
+		const result = await tableAt(gitlab).call("gitlab_get_mr", { project: "acme/app", iid: 12 });
+		expect(result.isError).toBe(true);
+		expect(text(result)).toContain("redirect");
+		expect(reached).toEqual([]);
+	});
+
+	test.each([".env", "config/.env.production", ".npmrc", "certs/server.key", ".ssh/config", "config/credentials.yml"])("never asks for %s", async (path) => {
+		const asked: string[] = [];
+		const result = await tableAt("https://gitlab.example.com", async (url) => {
+			asked.push(url);
+			return new Response("x");
+		}).call("gitlab_get_file", { project: "acme/app", path });
+		expect(result.isError).toBe(true);
+		expect(text(result)).toContain("secret file");
+		expect(asked).toEqual([]);
+	});
+
+	test("drop every code search hit in a secret file, or without a file name; a merge request comes without its changes", async () => {
+		const hits = [
+			{ path: "src/a.ts", filename: "src/a.ts", data: "kept" },
+			{ path: "deploy/.env.production", filename: "deploy/.env.production", data: "hidden1" },
+			{ path: "src/b.ts", filename: "keys/id_rsa", data: "hidden2" },
+			{ data: "hidden3" },
+		];
+		const blobs = await tableAt("https://gitlab.example.com", async () => Response.json(hits)).call("gitlab_search", { project: "acme/app", scope: "blobs", query: "xy" });
+		expect(text(blobs)).toContain("kept");
+		expect(text(blobs)).not.toContain("hidden");
+		const mr = await tableAt("https://gitlab.example.com", async () => Response.json({ iid: 1, title: "t", changes: [{ diff: "+SECRET=1" }], diffs: ["+SECRET=1"] })).call("gitlab_get_mr", { project: "acme/app", iid: 1 });
+		expect(text(mr)).not.toContain("SECRET");
+	});
+});
+
+describe("secret files by name", () => {
+	test.each([
+		".env", ".env.local", "app/.env.production", "prod.env", ".npmrc", ".netrc", ".pypirc", "tls/server.pem", "a.key", "a.p12", "a.pfx",
+		"id_rsa", "keys/id_ed25519", "id_ecdsa.bak", "credentials", ".aws/credentials", "credentials.json", "config/credentials.yml", "secrets.yaml",
+		"app.secrets.toml", "client_secret.json", "config/secrets/db", "Config\\.ENV",
+	])("%s is secret", (path) => expect(isSecretProjectPath(path)).toBe(true));
+
+	test.each([".env.example", ".env.sample", "app/.env.template", "src/secrets.ts", "src/credentials.go", "id_rsa.pub", "src/environment.ts", "docs/keys.md"])("%s is not", (path) =>
+		expect(isSecretProjectPath(path)).toBe(false),
+	);
 });
 
 describe("the OneDash proxy", () => {

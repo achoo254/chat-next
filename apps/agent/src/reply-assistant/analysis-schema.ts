@@ -2,10 +2,13 @@
 // (ReplyAnalysisJson of @achoo254/chat-remote-protocol, ChatAnalysis.result_json,
 // read back by the clients) plus what the run learnt about the people the
 // owner keeps (profile_updates, sent apart and never stored in the result).
-// Also the shape of a role guess for candidates.
+// Text follows the server's rules (internal/replyassist/wire.go): trimmed, no
+// control characters but line breaks and tabs, lengths in characters. Also
+// the shape of a role guess for candidates.
 import type { ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
 import { REPLY_ANALYSIS_MAX_DRAFTS, REPLY_ANALYSIS_MAX_FACTS, REPLY_ANALYSIS_MIN_DRAFTS } from "@achoo254/chat-remote-protocol";
 import { z } from "zod";
+import { redact } from "../mcp/redact.ts";
 
 const userId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 /** A user id in the stored result: decimal digits; a number from the AI is taken too. */
@@ -13,6 +16,31 @@ const storedUserId = z
 	.union([userId, z.string().regex(/^[1-9]\d{0,15}$/, "must be a user id")])
 	.transform(String)
 	.refine((v) => Number.isSafeInteger(Number(v)), "must be a user id");
+/** A control character, or half of a character pair (no valid UTF-8). */
+const FORBIDDEN = /[\p{Cc}\p{Cs}]/u;
+const FORBIDDEN_IN_LINES = /[^\P{Cc}\n\t]|\p{Cs}/u;
+
+/** Trimmed text of at most `max` characters (code points), over several lines unless `oneLine`. */
+function text(max: number, opts: { required?: boolean; oneLine?: boolean } = {}) {
+	return z
+		.string()
+		.transform((v) => (opts.oneLine ? v : v.replace(/\r\n?/g, "\n")).trim())
+		.refine((v) => !(opts.oneLine ? FORBIDDEN : FORBIDDEN_IN_LINES).test(v), "must not hold control characters")
+		.refine((v) => [...v].length <= max, `must be at most ${max} characters`)
+		.refine((v) => !opts.required || v !== "", "must not be empty");
+}
+
+/** At most 20 short entries, the empty ones dropped. */
+function shortList(max: number) {
+	return z
+		.array(text(max, { oneLine: true }))
+		.transform((entries) => entries.filter((entry) => entry !== ""))
+		.refine((entries) => entries.length <= 20, "must hold at most 20 entries");
+}
+
+/** 2100-01-01T00:00:00Z in Unix seconds: the latest due date the server takes. */
+export const MAX_DUE_AT = 4_102_444_800;
+
 const httpUrl = z
 	.string()
 	.max(1000)
@@ -24,6 +52,7 @@ const dueAt = z.preprocess(
 		.string()
 		.max(40)
 		.refine((v) => /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v)), "must be an ISO 8601 date")
+		.refine((v) => !(Date.parse(v) / 1000 > MAX_DUE_AT), "must not be after 2100-01-01")
 		.optional(),
 );
 
@@ -32,26 +61,26 @@ export const FACT_SOURCES = ["chat", "kb", "hanhtrinh", "gitlab", "onedash", "kp
 export const analysisResultSchema = z.object({
 	asker: z.object({
 		user_id: storedUserId.optional(),
-		name: z.string().max(200),
-		role: z.string().max(200),
-		projects: z.array(z.string().min(1).max(100)).max(20).optional(),
-		summary: z.string().max(1000).optional(),
+		name: text(200),
+		role: text(200),
+		projects: shortList(100).optional(),
+		summary: text(1000).optional(),
 	}),
-	intent: z.object({ need: z.string().min(1).max(2000), subtext: z.string().max(2000) }),
-	context: z.object({ summary: z.string().max(3000), dm: z.string().max(2000).optional(), groups: z.string().max(2000).optional() }),
+	intent: z.object({ need: text(2000, { required: true }), subtext: text(2000) }),
+	context: z.object({ summary: text(3000), dm: text(2000).optional(), groups: text(2000).optional() }),
 	facts: z
 		.array(
 			z.object({
-				text: z.string().min(1).max(1000),
+				text: text(1000, { required: true }),
 				source: z.enum(FACT_SOURCES),
-				ref: z.string().max(300).optional(),
+				ref: text(300).optional(),
 				url: httpUrl.optional(),
 			}),
 		)
 		.max(REPLY_ANALYSIS_MAX_FACTS),
-	missing_sources: z.array(z.string().max(100)).max(10),
+	missing_sources: z.array(text(100)).max(10),
 	drafts: z
-		.array(z.object({ text: z.string().min(1).max(4000), tone: z.string().max(60) }))
+		.array(z.object({ text: text(4000, { required: true }), tone: text(60) }))
 		.min(REPLY_ANALYSIS_MIN_DRAFTS)
 		.max(REPLY_ANALYSIS_MAX_DRAFTS),
 	reply_to_seq: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
@@ -59,14 +88,14 @@ export const analysisResultSchema = z.object({
 		.array(
 			z.object({
 				user_id: storedUserId,
-				text: z.string().min(1).max(500),
+				text: text(500, { required: true }),
 				direction: z.enum(["owner_owes", "they_owe"]),
 				due_at: dueAt,
 			}),
 		)
 		.max(20),
 	profile_updates: z
-		.array(z.object({ user_id: userId, ai_summary: z.string().max(2000), ai_topics: z.array(z.string().min(1).max(64)).max(20) }))
+		.array(z.object({ user_id: userId, ai_summary: text(2000), ai_topics: shortList(64) }))
 		.max(20),
 });
 
@@ -93,7 +122,19 @@ export function jsonObjectOf(text: string): unknown {
 	return JSON.parse(text.slice(start, end + 1)) as unknown;
 }
 
-/** `text` checked against `schema`: the value, or a short reason the AI can fix. */
+/** `value` with every secret in its strings hidden. On the parsed value: hiding in the JSON text could break it, or miss an escaped secret. */
+function redactStrings(value: unknown): unknown {
+	if (typeof value === "string") return redact(value);
+	if (Array.isArray(value)) return value.map(redactStrings);
+	if (typeof value !== "object" || value === null) return value;
+	return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, redactStrings(child)]));
+}
+
+/**
+ * `text` checked against `schema`, with every secret hidden: the value, or a
+ * short reason the AI can fix (for its next try only: it may quote the
+ * answer). Hiding changes lengths, so the shape is checked again after it.
+ */
 export function validate<T>(schema: z.ZodType<T>, text: string): { ok: true; value: T } | { ok: false; error: string } {
 	let raw: unknown;
 	try {
@@ -101,7 +142,8 @@ export function validate<T>(schema: z.ZodType<T>, text: string): { ok: true; val
 	} catch (err) {
 		return { ok: false, error: err instanceof Error ? err.message : "not JSON" };
 	}
-	const parsed = schema.safeParse(raw);
+	const first = schema.safeParse(raw);
+	const parsed = first.success ? schema.safeParse(redactStrings(first.data)) : first;
 	if (parsed.success) return { ok: true, value: parsed.data };
 	const issues = parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`);
 	return { ok: false, error: issues.join("; ") };

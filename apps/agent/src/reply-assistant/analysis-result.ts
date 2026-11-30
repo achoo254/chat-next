@@ -2,24 +2,44 @@
 // object of at most 64 KiB, the shared ReplyAnalysisJson contract: the shape
 // of analysis-schema.ts without the profile updates, which go apart), and the
 // profile updates and open items of the people the owner keeps a profile of
-// only (the server drops any other; sending none spares it).
+// only (the server drops any other; sending none spares it). The whole
+// request fits the server's bound, measured as it is sent: the stored JSON is
+// a string inside it, so its quotes and line breaks count twice.
+import { REPLY_ANALYSIS_MIN_DRAFTS } from "@achoo254/chat-remote-protocol";
 import type { AnalysisResult, StoredAnalysis } from "./analysis-schema.ts";
-import type { BeginAnalysis, PutAnalysis } from "./reply-machine-api.ts";
+import { type BeginAnalysis, type PutAnalysis, putBody } from "./reply-machine-api.ts";
 
 /** ChatAnalysis.result_json's bound. */
 export const RESULT_JSON_MAX_BYTES = 64 * 1024;
+/** The bound of a machine request's body (server internal/machineapi maxRequestBytes). */
+export const PUT_MAX_BYTES = 96 * 1024;
 const MAX_UPDATES = 50;
 
-/** The stored JSON: the whole result but its profile updates; facts dropped from the end while it is too big. */
+/** The stored JSON: the whole result but its profile updates. */
 export function resultJson(result: AnalysisResult): string {
 	const { profile_updates: _kept, ...stored } = result;
-	const facts = [...stored.facts];
-	for (;;) {
-		const json = JSON.stringify({ ...stored, facts } satisfies StoredAnalysis);
-		if (Buffer.byteLength(json, "utf8") <= RESULT_JSON_MAX_BYTES) return json;
-		if (facts.length === 0) throw new Error("the analysis is too large to store");
-		facts.pop();
-	}
+	return JSON.stringify(stored satisfies StoredAnalysis);
+}
+
+function bytes(text: string): number {
+	return Buffer.byteLength(text, "utf8");
+}
+
+/**
+ * `result` with one thing less, the least needed first: a fact, an open
+ * item, then what only adds to the answer. What is never dropped (who asks,
+ * what they need, the summary, two drafts) always fits, at 4 bytes a
+ * character or an escape. Undefined when nothing is left to drop.
+ */
+function withLess(result: AnalysisResult): AnalysisResult | undefined {
+	if (result.facts.length > 0) return { ...result, facts: result.facts.slice(0, -1) };
+	if (result.open_items.length > 0) return { ...result, open_items: result.open_items.slice(0, -1) };
+	if (result.missing_sources.length > 0) return { ...result, missing_sources: [] };
+	const { asker, context } = result;
+	if (asker.projects || asker.summary) return { ...result, asker: { ...asker, projects: undefined, summary: undefined } };
+	if (context.dm || context.groups) return { ...result, context: { summary: context.summary } };
+	if (result.drafts.length > REPLY_ANALYSIS_MIN_DRAFTS) return { ...result, drafts: result.drafts.slice(0, -1) };
+	return undefined;
 }
 
 /** The message the drafts answer: the AI's pick when it is one of this run's, else the newest waiting one, else none. */
@@ -41,7 +61,20 @@ export interface RunFacts {
 	durationMs: number;
 }
 
+/** The request that stores `result`, within every bound: profile updates are dropped first when the whole is too big, then as withLess() says. */
 export function putOf(begin: BeginAnalysis, result: AnalysisResult, run: RunFacts): PutAnalysis {
+	let kept = result;
+	for (;;) {
+		const put = fullPut(begin, kept, run);
+		const storedFits = bytes(put.resultJson) <= RESULT_JSON_MAX_BYTES;
+		if (storedFits && bytes(JSON.stringify(putBody(put))) <= PUT_MAX_BYTES) return put;
+		const less = storedFits && put.profileUpdates.length > 0 ? { ...kept, profile_updates: kept.profile_updates.slice(0, -1) } : withLess(kept);
+		if (!less) throw new Error("the analysis is too large to store");
+		kept = less;
+	}
+}
+
+function fullPut(begin: BeginAnalysis, result: AnalysisResult, run: RunFacts): PutAnalysis {
 	const kept = new Set(begin.profiles.map((p) => p.userId));
 	const replyTo = replyToSeqOf(begin, result.reply_to_seq);
 	const { reply_to_seq: _picked, ...rest } = result;

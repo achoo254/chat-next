@@ -10,6 +10,7 @@ import { LOCAL_REPO_TOOLS, LocalRepoReader, registerLocalRepoTools } from "./loc
 import { MYINET_TOOLS, type PostFetch, registerMyinetTools } from "./myinet-read-tools.ts";
 import { ONEDASH_TOOLS, OnedashReader, registerOnedashTools } from "./onedash-read-proxy.ts";
 import type { WorkSources } from "./work-credentials.ts";
+import type { FolderGate } from "./work-folder-access.ts";
 
 export const WORK_FACTS_GROUP = "workfacts";
 
@@ -24,6 +25,8 @@ export interface WorkFactsTools {
 
 export interface WorkFactsDeps {
 	isSensitive: (path: string) => boolean;
+	/** Where tunelo may enter (the local clones). */
+	folders: FolderGate;
 	/** GitLab's requests (tests); the global fetch when unset. */
 	fetch?: FetchLike;
 	/** The KPI portal's search request (tests); the global fetch when unset. */
@@ -36,7 +39,7 @@ export function workFactsTools(sources: WorkSources, deps: WorkFactsDeps): WorkF
 	const onedash = sources.onedash.length > 0 ? new OnedashReader(sources.onedash) : undefined;
 	if (onedash) registerOnedashTools(table, onedash);
 	if (sources.myinet) registerMyinetTools(table, sources.myinet.label, sources.myinet.search, deps.kpiFetch);
-	if (sources.localRepos.length > 0) registerLocalRepoTools(table, new LocalRepoReader(sources.localRepos, deps.isSensitive));
+	if (sources.localRepos.length > 0) registerLocalRepoTools(table, new LocalRepoReader(sources.localRepos, deps.isSensitive, deps.folders));
 	return { table, close: async () => onedash?.close() };
 }
 

@@ -2,22 +2,24 @@
 // asks (ChatAnalyze), the machine runs one analysis and tells that device how
 // it goes (ChatAnalyzeState); the result itself reaches every device from the
 // server. Only on demand, never in the background; one run per chat at a
-// time (a second ask of a running chat joins it). Order: work credentials and
+// time. A second ask of a running chat joins it when it asks for the same
+// (deep or not), else it runs after it (run-lanes.ts). Order: work credentials and
 // Claude's sign-in first (nothing is counted without them), then
 // BeginChatAnalysis (the server applies the chat rules and the daily caps and
 // picks the model), the chat read with the machine's sign-in, one read-only
-// turn, PutChatAnalysis. The log names the chat, the model, the time and the
-// tool calls, never content.
+// turn, PutChatAnalysis. The log names the chat, the model, the time, the
+// tool calls and a failure's fixed code (run-failure.ts), never content.
 import { CLAUDE_TIER_MODEL } from "../core/model-router.ts";
-import { MachineApiError } from "../machine-api.ts";
-import { redactMessage } from "../mcp/redact.ts";
 import { putOf } from "./analysis-result.ts";
 import { analysisPrompt } from "./analysis-prompt.ts";
 import { analysisResultSchema } from "./analysis-schema.ts";
-import { type ChatCall, ChatRefused, readChatWindow } from "./chat-window.ts";
+import { type ChatCall, readChatWindow } from "./chat-window.ts";
 import { type BeginAnalysis, type ContactRole, type PutAnalysis } from "./reply-machine-api.ts";
-import { BadAnswer, NoCredentials, type ReadOnlyTurnDeps, SignedOut, prepareTurn, runReadOnlyTurn } from "./read-only-turn.ts";
-import { runContactSuggest } from "./contact-suggest.ts";
+import { type ReadOnlyTurnDeps, prepareTurn, runReadOnlyTurn } from "./read-only-turn.ts";
+import { candidateIds, runContactSuggest } from "./contact-suggest.ts";
+import { RunDeadline } from "./run-deadline.ts";
+import { failureOf } from "./run-failure.ts";
+import { RunLanes } from "./run-lanes.ts";
 
 export type AnalyzeStatus = "running" | "done" | "failed" | "cap-reached" | "no-credentials" | "not-allowed" | "signed-out";
 export type SuggestStatus = "running" | "done" | "failed" | "no-credentials" | "signed-out";
@@ -51,29 +53,14 @@ export interface ReplyAssistantDeps extends ReadOnlyTurnDeps {
 	log(line: string): void;
 }
 
-/** What a failure tells the device: the status, and a short reason for "failed". */
-export function stateOfError(err: unknown): { status: Exclude<AnalyzeStatus, "running" | "done">; error: string } {
-	if (err instanceof NoCredentials) return { status: "no-credentials", error: "" };
-	if (err instanceof SignedOut) return { status: "signed-out", error: "" };
-	if (err instanceof ChatRefused) return { status: "not-allowed", error: "" };
-	if (err instanceof BadAnswer) return { status: "failed", error: "the AI's answer did not match the expected shape" };
-	if (err instanceof MachineApiError) {
-		const reason = err.reason;
-		if (reason === "no_work_credentials") return { status: "no-credentials", error: "" };
-		if (reason === "reply_cap_reached") return { status: "cap-reached", error: "" };
-		if (reason === "chat_not_telegram" || reason === "chat_hidden_from_ai" || err.code === "not_found" || err.code === "permission_denied") return { status: "not-allowed", error: "" };
-		if (reason === "rate_limited") return { status: "failed", error: "too many analyses just now; try again in a minute" };
-		if (reason === "run_not_found") return { status: "failed", error: "the run expired before its result was stored" };
-		return { status: "failed", error: "the chat server could not be reached" };
-	}
-	const message = err instanceof Error ? err.message : "";
-	if (message === "claude took too long") return { status: "failed", error: "the AI took too long" };
-	return { status: "failed", error: "the analysis failed on this machine" };
-}
+/** The lane of role guesses; chats' lanes are named by their id. */
+const SUGGEST_LANE = "suggest";
+const SUGGEST_BUSY = "other role guesses are running; try again in a minute";
+const ANALYZE_BUSY = "other analyses of this chat are running; try again in a minute";
 
 export class ReplyAssistant {
-	private readonly running = new Map<number, { listeners: Set<(s: AnalyzeState) => void>; model: string }>();
-	private suggesting: Set<(s: SuggestState) => void> | undefined;
+	private readonly analyses = new RunLanes<AnalyzeState>();
+	private readonly guesses = new RunLanes<SuggestState>();
 
 	constructor(private readonly deps: ReplyAssistantDeps) {}
 
@@ -81,75 +68,62 @@ export class ReplyAssistant {
 	analyze(chatId: number, deep: boolean, report: (state: AnalyzeState) => void): void {
 		const state = (s: Partial<AnalyzeState> & { status: AnalyzeStatus }): AnalyzeState => ({ chatId, error: "", analysisId: 0, model: "", ...s });
 		if (!Number.isSafeInteger(chatId) || chatId <= 0) return report(state({ status: "failed", error: "not a chat id" }));
-		const live = this.running.get(chatId);
-		if (live) {
-			live.listeners.add(report);
-			return report(state({ status: "running", model: live.model }));
-		}
-		const run = { listeners: new Set([report]), model: "" };
-		this.running.set(chatId, run);
-		const emit = (s: AnalyzeState) => {
-			for (const listener of run.listeners) listener(s);
-		};
-		void this.run(chatId, deep, run, (s) => emit(state(s))).finally(() => this.running.delete(chatId));
+		const taken = this.analyses.ask(String(chatId), deep ? "deep" : "standard", report, state({ status: "running" }), (emit) => this.run(chatId, deep, (s) => emit(state(s))));
+		if (!taken) report(state({ status: "failed", error: ANALYZE_BUSY }));
 	}
 
-	private async run(chatId: number, deep: boolean, run: { model: string }, emit: (s: Partial<AnalyzeState> & { status: AnalyzeStatus }) => void): Promise<void> {
+	private async run(chatId: number, deep: boolean, emit: (s: Partial<AnalyzeState> & { status: AnalyzeStatus }) => void): Promise<void> {
 		const now = this.deps.now ?? Date.now;
 		const started = now();
+		const deadline = new RunDeadline(now);
+		let model = "";
 		try {
-			const setup = await prepareTurn(this.deps);
+			const setup = await deadline.within(prepareTurn(this.deps));
 			const secret = this.deps.secret();
 			if (secret === "") throw new Error("this machine is not registered");
 			const begin = await this.deps.api.begin(secret, chatId, deep);
 			// The server picks the model (deep, the boss, NOW, within the cap): never decided here.
-			run.model = begin.opus ? CLAUDE_TIER_MODEL.strong : CLAUDE_TIER_MODEL.standard;
-			emit({ status: "running", model: run.model });
-			const window = await readChatWindow(this.deps.chat, chatId, begin.throughSeq);
-			const outcome = await runReadOnlyTurn(this.deps, setup, {
+			model = begin.opus ? CLAUDE_TIER_MODEL.strong : CLAUDE_TIER_MODEL.standard;
+			emit({ status: "running", model });
+			const window = await deadline.within(readChatWindow(this.deps.chat, chatId, begin.throughSeq));
+			const request = {
 				label: `reply analysis ${chatId}`,
-				model: run.model,
-				prompt: (tools, missing, direct) => analysisPrompt({ begin, chatId, chatTitle: window.title, self: window.self, messages: window.messages, tools, missing, direct }),
+				model,
+				prompt: (tools: readonly string[], missing: readonly string[], direct: readonly string[]) =>
+					analysisPrompt({ begin, chatId, chatTitle: window.title, self: window.self, messages: window.messages, tools, missing, direct }),
 				schema: analysisResultSchema,
-			});
+			};
+			const outcome = await runReadOnlyTurn(this.deps, setup, request, deadline);
 			const durationMs = now() - started;
-			const analysisId = await this.deps.api.put(secret, putOf(begin, outcome.value, { chatId, model: run.model, durationMs }));
-			this.deps.log(`reply assistant: chat ${chatId} ${run.model} done in ${durationMs} ms, ${outcome.toolCalls} tool calls, ${outcome.tries} tries${analysisId === 0 ? " (a newer analysis was stored)" : ""}`);
-			emit({ status: "done", analysisId, model: run.model });
+			const analysisId = await this.deps.api.put(secret, putOf(begin, outcome.value, { chatId, model, durationMs }));
+			this.deps.log(`reply assistant: chat ${chatId} ${model} done in ${durationMs} ms, ${outcome.toolCalls} tool calls, ${outcome.tries} tries${analysisId === 0 ? " (a newer analysis was stored)" : ""}`);
+			emit({ status: "done", analysisId, model });
 		} catch (err) {
-			const failed = stateOfError(err);
-			this.deps.log(redactMessage(`reply assistant: chat ${chatId} ${run.model || "-"} ${failed.status} after ${now() - started} ms (${err instanceof Error ? err.message : String(err)})`));
-			emit({ ...failed, model: run.model });
+			const { status, error, code } = failureOf(err);
+			this.deps.log(`reply assistant: chat ${chatId} ${model || "-"} ${status} after ${now() - started} ms (${code})`);
+			emit({ status, error, model });
 		}
 	}
 
-	/** Guesses the roles of the candidates `userIds` for the device that asked; one guess at a time (a second ask joins it). */
+	/** Guesses the roles of the candidates `userIds` for the device that asked; one list at a time. */
 	suggest(userIds: readonly number[], report: (state: SuggestState) => void): void {
-		if (this.suggesting) {
-			this.suggesting.add(report);
-			return report({ status: "running", error: "" });
+		const ids = candidateIds(userIds);
+		if (ids.length === 0) return report({ status: "failed", error: "no candidate to guess" });
+		const params = [...ids].sort((a, b) => a - b).join(",");
+		const taken = this.guesses.ask(SUGGEST_LANE, params, report, { status: "running", error: "" }, (emit) => this.guess(ids, emit));
+		if (!taken) report({ status: "failed", error: SUGGEST_BUSY });
+	}
+
+	private async guess(ids: readonly number[], emit: (state: SuggestState) => void): Promise<void> {
+		try {
+			const stored = await runContactSuggest(this.deps, ids);
+			this.deps.log(`reply assistant: ${stored} role guesses stored`);
+			emit({ status: "done", error: "" });
+		} catch (err) {
+			const { status, error, code } = failureOf(err);
+			this.deps.log(`reply assistant: role guesses ${status} (${code})`);
+			if (status === "no-credentials" || status === "signed-out") return emit({ status, error: "" });
+			emit({ status: "failed", error: error || "the guesses failed" });
 		}
-		const listeners = new Set([report]);
-		this.suggesting = listeners;
-		const emit = (s: SuggestState) => {
-			for (const listener of listeners) listener(s);
-		};
-		emit({ status: "running", error: "" });
-		void runContactSuggest(this.deps, userIds)
-			.then(
-				(stored) => {
-					this.deps.log(`reply assistant: ${stored} role guesses stored`);
-					emit({ status: "done", error: "" });
-				},
-				(err: unknown) => {
-					const failed = stateOfError(err);
-					this.deps.log(redactMessage(`reply assistant: role guesses ${failed.status} (${err instanceof Error ? err.message : String(err)})`));
-					const status: SuggestStatus = failed.status === "no-credentials" || failed.status === "signed-out" ? failed.status : "failed";
-					emit({ status, error: status === "failed" ? failed.error || "the guesses failed" : "" });
-				},
-			)
-			.finally(() => {
-				this.suggesting = undefined;
-			});
 	}
 }

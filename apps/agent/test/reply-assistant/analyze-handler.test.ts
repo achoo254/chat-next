@@ -1,16 +1,18 @@
 // The reply assistant's run on the machine, with the server, Chat, Claude and
 // the MCP host stood in: the model is the server's pick, a wrong answer is
-// tried again once with its error, two asks of one chat make one run, a
-// machine without work credentials or sign-in spends nothing, and no
-// credential reaches the server.
+// tried again once with its error and a call budget of its own, two asks of
+// one chat for the same make one run and others follow it, a machine without
+// work credentials or sign-in spends nothing, the whole run has a deadline,
+// and no credential reaches the server, no content the log.
 import type { CallToolResult } from "@modelcontextprotocol/server";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { MachineApiError } from "../../src/machine-api.ts";
 import { ToolTable } from "../../src/mcp/groups.ts";
 import type { WorkCredentials } from "../../src/mcp/work-facts/work-credentials.ts";
-import type { AnalysisTurn } from "../../src/providers/claude/analysis-runner.ts";
+import { type AnalysisTurn, TurnFailed } from "../../src/providers/claude/analysis-runner.ts";
 import { type AnalyzeState, ReplyAssistant, type ReplyAssistantDeps, type SuggestState } from "../../src/reply-assistant/analyze-handler.ts";
 import type { BeginAnalysis, PutAnalysis } from "../../src/reply-assistant/reply-machine-api.ts";
+import { RUN_DEADLINE_MS } from "../../src/reply-assistant/run-deadline.ts";
 
 // A stand-in put together here, so no token-shaped text sits in the source.
 const GITLAB_TOKEN = ["glpat", "NeverSentToTheServer"].join("-");
@@ -46,8 +48,10 @@ function chatAnswer(tool: string): CallToolResult {
 	return { content: [{ type: "text", text: JSON.stringify(value) }] };
 }
 
-function harness(opts: { answers?: string[]; begin?: BeginAnalysis | Error; creds?: WorkCredentials; signedIn?: boolean } = {}) {
-	const answers = [...(opts.answers ?? [GOOD])];
+function harness(opts: { answers?: (string | Error)[]; begin?: BeginAnalysis | Error; creds?: WorkCredentials; signedIn?: boolean; version?: string; chat?: ReplyAssistantDeps["chat"]; put?: Error } = {}) {
+	const answers: (string | Error)[] = [...(opts.answers ?? [GOOD])];
+	const tickets: { direct: readonly string[]; released: boolean }[] = [];
+	const logs: string[] = [];
 	const turns: AnalysisTurn[] = [];
 	const puts: PutAnalysis[] = [];
 	const begins: { chatId: number; deep: boolean }[] = [];
@@ -57,17 +61,27 @@ function harness(opts: { answers?: string[]; begin?: BeginAnalysis | Error; cred
 	let gate: (() => void) | undefined;
 	const deps: ReplyAssistantDeps = {
 		credentials: async () => opts.creds ?? CREDS,
-		claude: async () => (opts.signedIn === false ? undefined : { bin: "claude" }),
+		claude: async () => (opts.signedIn === false ? undefined : { bin: "claude", version: opts.version ?? "2.1.332" }),
 		workFacts: () => ({ table: new ToolTable(), close: async () => void closed++ }),
-		issueTicket: (label) => ({ ticket: `t-${label}`, mcpUrl: "http://127.0.0.1:1/mcp", calls: () => 2, release: () => void released.push(label) }),
+		issueTicket: (label, _table, direct) => {
+			const issued = { direct, released: false };
+			tickets.push(issued);
+			const release = () => {
+				issued.released = true;
+				released.push(label);
+			};
+			return { ticket: `t-${tickets.length}`, mcpUrl: "http://127.0.0.1:1/mcp", calls: () => 2, release };
+		},
 		runTurn: async (turn) => {
 			turns.push(turn);
 			if (gate) await new Promise<void>((resolve) => (gate = resolve));
-			return { text: answers.shift() ?? GOOD, turns: 1 };
+			const answer = answers.shift() ?? GOOD;
+			if (answer instanceof Error) throw answer;
+			return { text: answer, turns: 1 };
 		},
 		scratchDir: "/scratch",
 		secret: () => "machine-secret",
-		chat: async (tool) => chatAnswer(tool),
+		chat: opts.chat ?? (async (tool) => chatAnswer(tool)),
 		api: {
 			begin: async (_secret, chatId, deep) => {
 				begins.push({ chatId, deep });
@@ -75,6 +89,7 @@ function harness(opts: { answers?: string[]; begin?: BeginAnalysis | Error; cred
 				return opts.begin ?? begin();
 			},
 			put: async (_secret, put) => {
+				if (opts.put) throw opts.put;
 				puts.push(put);
 				return 41;
 			},
@@ -83,13 +98,13 @@ function harness(opts: { answers?: string[]; begin?: BeginAnalysis | Error; cred
 				return list.length;
 			},
 		},
-		log: () => undefined,
+		log: (line) => void logs.push(line),
 	};
 	const assistant = new ReplyAssistant(deps);
 	const states: AnalyzeState[] = [];
 	const run = (chatId = 7, deep = false) => assistant.analyze(chatId, deep, (s) => states.push(s));
 	const settled = () => vi.waitFor(() => expect(states.some((s) => s.status !== "running")).toBe(true));
-	return { assistant, states, run, settled, turns, puts, begins, released, suggested, closed: () => closed, hold: () => (gate = () => undefined), release: () => gate?.() };
+	return { assistant, states, run, settled, tickets, logs, turns, puts, begins, released, suggested, closed: () => closed, hold: () => (gate = () => undefined), release: () => gate?.() };
 }
 
 describe("a reply analysis", () => {
@@ -147,6 +162,10 @@ describe("a reply analysis", () => {
 		await retried.settled();
 		expect(retried.turns).toHaveLength(2);
 		expect(retried.turns[1]?.prompt).toContain("không đúng mẫu JSON");
+		// The second try has a ticket, and so a call budget, of its own; each ends with its try.
+		expect(retried.turns.map((t) => t.ticket)).toEqual(["t-1", "t-2"]);
+		expect(retried.tickets.every((t) => t.released)).toBe(true);
+		expect(retried.logs.at(-1)).toContain("4 tool calls, 2 tries");
 		expect(retried.states.at(-1)?.status).toBe("done");
 
 		const failed = harness({ answers: ["{}", "{}"] });
@@ -155,7 +174,7 @@ describe("a reply analysis", () => {
 		expect(failed.turns).toHaveLength(2);
 		expect(failed.puts).toEqual([]);
 		expect(failed.states.at(-1)).toMatchObject({ status: "failed", error: "the AI's answer did not match the expected shape" });
-		expect(failed.released).toHaveLength(1);
+		expect(failed.released).toHaveLength(2);
 	});
 
 	test("runs once for two asks of the same chat, and both devices hear the end", async () => {
@@ -171,6 +190,31 @@ describe("a reply analysis", () => {
 		await vi.waitFor(() => expect(other.at(-1)?.status).toBe("done"));
 		expect(h.begins).toHaveLength(1);
 		expect(h.turns).toHaveLength(1);
+	});
+
+	test("a deeper ask during a run gets its own run after it, once, and every device hears the end of its run", async () => {
+		const h = harness();
+		h.hold();
+		const deep: AnalyzeState[][] = [[], []];
+		h.run(7, false);
+		await vi.waitFor(() => expect(h.turns).toHaveLength(1));
+		for (const states of deep) h.assistant.analyze(7, true, (s) => states.push(s));
+		// A device that is gone never keeps the others from hearing.
+		h.assistant.analyze(7, true, () => {
+			throw new Error("closed");
+		});
+		expect(deep.map((states) => states.at(-1)?.status)).toEqual(["running", "running"]);
+		expect(h.begins).toEqual([{ chatId: 7, deep: false }]);
+		h.release();
+		await vi.waitFor(() => expect(h.turns).toHaveLength(2));
+		expect(h.states.at(-1)?.status).toBe("done");
+		expect(deep.map((states) => states.at(-1)?.status)).toEqual(["running", "running"]);
+		h.release();
+		await vi.waitFor(() => expect(deep.map((states) => states.at(-1)?.status)).toEqual(["done", "done"]));
+		expect(h.begins).toEqual([{ chatId: 7, deep: false }, { chatId: 7, deep: true }]);
+		// The lane is free again.
+		h.assistant.analyze(7, false, () => undefined);
+		await vi.waitFor(() => expect(h.begins).toHaveLength(3));
 	});
 
 	test("spends nothing without work credentials or a signed-in Claude", async () => {
@@ -201,7 +245,108 @@ describe("a reply analysis", () => {
 	});
 });
 
+describe("the servers claude reaches itself", () => {
+	const DIRECT: WorkCredentials = { ...CREDS, sources: { ...CREDS.sources, onedashDirect: [{ name: "dash-prod", url: "https://dash.example.com/mcp" }] } };
+
+	test("a turn ended because an answer could not be filtered is tried again without them", async () => {
+		const h = harness({ creds: DIRECT, answers: [new TurnFailed("unfiltered-answer"), GOOD] });
+		h.run();
+		await h.settled();
+		expect(h.states.at(-1)?.status).toBe("done");
+		expect(h.turns.map((t) => t.direct?.length ?? 0)).toEqual([1, 0]);
+		expect(h.tickets[0]?.direct).toContain("mcp__dash-prod__list_hosts");
+		expect(h.tickets[1]?.direct).toEqual([]);
+		expect(h.turns[1]?.prompt).toContain("Nguồn máy này không có: OneDash dash-prod.");
+	});
+
+	test.each(["2.1.329", "1.0.0", "unknown"])("are left out, and named missing, with a claude whose hooks are not known to hold (%s)", async (version) => {
+		const h = harness({ creds: DIRECT, version });
+		h.run();
+		await h.settled();
+		expect(h.turns[0]?.direct).toBeUndefined();
+		expect(h.tickets[0]?.direct).toEqual([]);
+		expect(h.turns[0]?.prompt).toContain("Nguồn máy này không có: OneDash dash-prod.");
+	});
+});
+
+describe("a run that fails", () => {
+	afterEach(() => void vi.useRealTimers());
+
+	test.each([
+		{ why: "an answer that is no JSON", opts: { answers: ["{bí mật của Lan}", "{bí mật của Lan}"] }, code: "bad-answer" },
+		{ why: "claude's own error", opts: { answers: [new Error("bí mật của Lan")] }, code: "other" },
+		{ why: "a server's message", opts: { put: new MachineApiError("internal", "bí mật của Lan") }, code: "server-internal" },
+		{ why: "a server's odd code", opts: { put: new MachineApiError("bí mật của Lan", "x") }, code: "server-unknown" },
+	])("logs a fixed code, never content: $why", async ({ opts, code }) => {
+		const h = harness(opts);
+		h.run();
+		await h.settled();
+		expect(h.logs).toHaveLength(1);
+		expect(h.logs[0]).toContain(`(${code})`);
+		expect(`${h.logs.join("")}${JSON.stringify(h.states)}`).not.toContain("bí mật");
+	});
+
+	test("says the answer did not fit when the server refuses its fields, not that the server is away", async () => {
+		const h = harness({ put: new MachineApiError("invalid_argument", "profile_updates: ai_topics") });
+		h.run();
+		await h.settled();
+		expect(h.states.at(-1)).toMatchObject({ status: "failed", error: "the AI's answer did not match the expected shape" });
+	});
+
+	test.each(["get_me", "get_chat", "get_messages"])("ends at the run's deadline when %s never answers", async (stuck) => {
+		vi.useFakeTimers();
+		const h = harness({ chat: async (tool) => (tool === stuck ? new Promise<never>(() => undefined) : chatAnswer(tool)) });
+		h.run();
+		await vi.advanceTimersByTimeAsync(RUN_DEADLINE_MS - 1);
+		expect(h.states.at(-1)?.status).toBe("running");
+		await vi.advanceTimersByTimeAsync(2);
+		expect(h.states.at(-1)).toMatchObject({ status: "failed", error: "the AI took too long" });
+		expect(h.turns).toEqual([]);
+	});
+
+	test("leaves the turn only the time the reads left", async () => {
+		vi.useFakeTimers();
+		const slow = async (tool: string) => {
+			await new Promise((r) => setTimeout(r, 40_000));
+			return chatAnswer(tool);
+		};
+		const h = harness({ chat: slow });
+		h.run();
+		await vi.advanceTimersByTimeAsync(125_000);
+		expect(h.turns[0]?.timeoutMs).toBe(RUN_DEADLINE_MS - 120_000);
+	});
+});
+
 describe("role guesses", () => {
+	test("for another list wait their turn, one list at most, and no list is told another's end", async () => {
+		const guess = (id: number) => JSON.stringify({ suggestions: [{ user_id: id, role: "boss" }] });
+		const h = harness({ answers: [guess(22), guess(33)] });
+		h.hold();
+		const heard: Record<string, SuggestState[]> = { first: [], same: [], other: [], third: [] };
+		const ask = (who: string, ids: number[]) => h.assistant.suggest(ids, (s) => heard[who]?.push(s));
+		ask("first", [22, 23]);
+		ask("same", [23, 22, 22]);
+		ask("other", [33]);
+		ask("third", [44]);
+		expect(heard.third).toEqual([{ status: "failed", error: "other role guesses are running; try again in a minute" }]);
+		await vi.waitFor(() => expect(h.turns).toHaveLength(1));
+		h.release();
+		await vi.waitFor(() => expect(heard.same?.at(-1)?.status).toBe("done"));
+		expect(heard.first?.at(-1)?.status).toBe("done");
+		expect(heard.other?.at(-1)?.status).toBe("running");
+		await vi.waitFor(() => expect(h.turns).toHaveLength(2));
+		h.release();
+		await vi.waitFor(() => expect(heard.other?.at(-1)?.status).toBe("done"));
+		expect(h.suggested).toEqual([[{ userId: 22, role: "boss" }], [{ userId: 33, role: "boss" }]]);
+	});
+
+	test("without a candidate fail at once", () => {
+		const states: SuggestState[] = [];
+		harness().assistant.suggest([0, -1], (s) => states.push(s));
+		expect(states).toEqual([{ status: "failed", error: "no candidate to guess" }]);
+	});
+
+
 	test("store the known guesses of the asked candidates only", async () => {
 		const answer = JSON.stringify({ suggestions: [{ user_id: 22, role: "boss" }, { user_id: 23, role: "unknown" }, { user_id: 99, role: "family" }] });
 		const h = harness({ answers: [answer] });

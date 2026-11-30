@@ -4,8 +4,10 @@
 // (kb's remember), no recall of the user's other AI sessions, no secrets,
 // browser or Advisor. The list is written out on purpose instead of derived
 // from `writeTools`, so a tool an app adds later stays out until it is named
-// here. Each run also has a budget of tool calls, and every result is cut to
-// a size, so one turn cannot read without end.
+// here. Each ticket also has a budget of tool calls, and every result is cut
+// to a size, so one turn cannot read without end. A turn gets a ticket of its
+// own; calls that go straight to another MCP server count in the same budget
+// (read-only-hooks.ts).
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { exposedToolName, type GroupName } from "./groups.ts";
 import type { ToolTable } from "./groups.ts";
@@ -18,7 +20,7 @@ export const READ_ONLY_APP_TOOLS: Readonly<Partial<Record<GroupName, readonly st
 	hanhtrinh: ["get_profile_summary", "compare_income_years", "search_history", "get_plan_progress", "get_artwork_status", "get_assessment_context"],
 };
 
-/** Tool calls one run may make. */
+/** Tool calls one ticket (one turn) may make, those to another MCP server included. */
 export const READ_ONLY_MAX_CALLS = 8;
 /** Characters of one result an AI turn reads; the rest is cut with a note. */
 export const READ_ONLY_RESULT_MAX_CHARS = 16 * 1024;
@@ -39,13 +41,18 @@ export function readOnlyExposedNames(): string[] {
 	return [...app, ...WORK_FACTS_TOOLS.map((tool) => `${WORK_FACTS_GROUP}_${tool}`)];
 }
 
+/** `text` cut to `max` characters, saying so. */
+export function cutText(text: string, max = READ_ONLY_RESULT_MAX_CHARS): string {
+	return text.length > max ? `${text.slice(0, max)}\n… (cut at ${READ_ONLY_RESULT_MAX_CHARS} characters: ask for less)` : text;
+}
+
 /** A result cut to READ_ONLY_RESULT_MAX_CHARS of text overall. */
 export function limitResult(result: CallToolResult): CallToolResult {
 	let left = READ_ONLY_RESULT_MAX_CHARS;
 	const content = result.content.flatMap((item) => {
 		if (item.type !== "text") return [];
 		if (left <= 0) return [];
-		const text = item.text.length > left ? `${item.text.slice(0, left)}\n… (cut at ${READ_ONLY_RESULT_MAX_CHARS} characters: ask for less)` : item.text;
+		const text = cutText(item.text, left);
 		left -= item.text.length;
 		return [{ ...item, text }];
 	});
@@ -56,17 +63,25 @@ interface Run {
 	calls: number;
 	maxCalls: number;
 	workFacts?: ToolTable;
+	/** The tools of other MCP servers the turn may call, by the AI's name for them (`mcp__<server>__<tool>`). */
+	direct: ReadonlySet<string>;
+	/** The filtered answers of those tools the turn was given. */
+	filtered: Set<string>;
 }
 
-/** The live read-only tickets: their call budget and their work facts tools. */
+/** The live read-only tickets: their call budget, their work facts tools and the direct tools they may call. */
 export class ReadOnlyRuns {
 	private readonly runs = new Map<string, Run>();
 
-	start(ticket: string, opts: { workFacts?: ToolTable; maxCalls?: number } = {}): void {
-		this.runs.set(ticket, { calls: 0, maxCalls: opts.maxCalls ?? READ_ONLY_MAX_CALLS, ...(opts.workFacts ? { workFacts: opts.workFacts } : {}) });
+	start(ticket: string, opts: { workFacts?: ToolTable; maxCalls?: number; direct?: readonly string[] } = {}): void {
+		this.runs.set(ticket, { calls: 0, maxCalls: opts.maxCalls ?? READ_ONLY_MAX_CALLS, direct: new Set(opts.direct ?? []), filtered: new Set(), ...(opts.workFacts ? { workFacts: opts.workFacts } : {}) });
 	}
 
-	/** Counts one call; false once the run's budget is spent (or the ticket is no run). */
+	/**
+	 * Counts one call; false once the run's budget is spent (or the ticket is
+	 * no run). It checks and counts in one step of the one service process, so
+	 * calls made at the same time never pass the budget together.
+	 */
 	take(ticket: string): boolean {
 		const run = this.runs.get(ticket);
 		if (!run || run.calls >= run.maxCalls) return false;
@@ -76,6 +91,20 @@ export class ReadOnlyRuns {
 
 	calls(ticket: string): number {
 		return this.runs.get(ticket)?.calls ?? 0;
+	}
+
+	/** The turn may call this tool of another MCP server. */
+	allowsDirect(ticket: string, tool: string): boolean {
+		return this.runs.get(ticket)?.direct.has(tool) ?? false;
+	}
+
+	/** Keeps a filtered answer the turn is given. */
+	keepFiltered(ticket: string, text: string): void {
+		this.runs.get(ticket)?.filtered.add(text);
+	}
+
+	wasFiltered(ticket: string, text: string): boolean {
+		return this.runs.get(ticket)?.filtered.has(text) ?? false;
 	}
 
 	workFacts(ticket: string): ToolTable | undefined {

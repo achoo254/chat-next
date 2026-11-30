@@ -2,18 +2,26 @@
 // tunelo's MCP host, its work facts from the work credentials folder (read
 // again at every run), its turns with the machine's Claude, its server calls
 // with the machine secret. Also whether the machine has work credentials for
-// the heartbeat, checked at most once a minute.
+// the heartbeat (work-credentials-flag.ts).
+//
+// The service never looks into that folder before a copy of tunelo, which can
+// be killed, found it ready. Only then does a run read the values here, as the
+// copy never prints one: asynchronously and for a bounded time, so a folder
+// that stops answering in between fails the run and holds up nothing else.
 import { join } from "node:path";
 import type { McpHost } from "../mcp/mcp-host.ts";
-import { loadWorkCredentials } from "../mcp/work-facts/work-credentials.ts";
+import { statusInChild } from "../mcp/work-facts/work-credentials-status.ts";
+import { readWorkCredentialsFolder, WORK_CREDENTIALS_FILE } from "../mcp/work-facts/work-credentials-setting.ts";
+import { type WorkCredentials, loadWorkCredentials } from "../mcp/work-facts/work-credentials.ts";
+import type { FolderGate } from "../mcp/work-facts/work-folder-access.ts";
 import { workFactsTools } from "../mcp/work-facts/work-facts-tools.ts";
+import { watchFiles } from "../providers/claude/accounts/settings-watch.ts";
 import { runAnalysisTurn } from "../providers/claude/analysis-runner.ts";
 import { ReplyAssistant } from "./analyze-handler.ts";
 import type { ChatCall } from "./chat-window.ts";
 import type { ClaudeAccess } from "./read-only-turn.ts";
 import { beginChatAnalysis, putChatAnalysis, putContactSuggestions } from "./reply-machine-api.ts";
-
-const READY_TTL_MS = 60_000;
+import { WorkCredentialsFlag } from "./work-credentials-flag.ts";
 
 export interface ReplyAssistantSetup {
 	mcp: McpHost;
@@ -21,6 +29,8 @@ export interface ReplyAssistantSetup {
 	configDir: string;
 	dataDir: string;
 	isSensitive: (path: string) => boolean;
+	/** Where tunelo may enter (MacFolders). */
+	folders: FolderGate;
 	chat: ChatCall;
 	claude: () => Promise<ClaudeAccess | undefined>;
 	secret: () => string;
@@ -29,18 +39,26 @@ export interface ReplyAssistantSetup {
 
 export interface ReplyAssistantParts {
 	assistant: ReplyAssistant;
-	/** The machine has work credentials now (HeartbeatRequest.work_credentials). */
-	workCredentialsReady: () => Promise<boolean>;
+	/** The machine has work credentials (HeartbeatRequest.work_credentials): the answer kept, without waiting. */
+	workCredentialsReady: () => boolean;
+	/** Watches the folder set and calls `onChange` when workCredentialsReady() changes; undefined to stop. */
+	watchWorkCredentials: (onChange: (() => void) | undefined) => void;
 }
 
 export function createReplyAssistant(setup: ReplyAssistantSetup): ReplyAssistantParts {
 	const { mcp } = setup;
+	const flag = new WorkCredentialsFlag({ folder: () => readWorkCredentialsFolder(setup.configDir), check: () => statusInChild(setup.configDir) });
+	const credentials = async (): Promise<WorkCredentials> => {
+		const checked = await flag.current();
+		if (checked.ready) return loadWorkCredentials(setup.configDir, setup.folders);
+		return { folder: checked.folder, sources: { onedash: [], onedashDirect: [], localRepos: [] }, status: checked.sources, error: checked.error, ready: false };
+	};
 	const assistant = new ReplyAssistant({
-		credentials: () => loadWorkCredentials(setup.configDir),
+		credentials,
 		claude: setup.claude,
-		workFacts: (sources) => workFactsTools(sources, { isSensitive: setup.isSensitive }),
-		issueTicket: (label, table) => {
-			const ticket = mcp.issueReadOnly(label, table);
+		workFacts: (sources) => workFactsTools(sources, { isSensitive: setup.isSensitive, folders: setup.folders }),
+		issueTicket: (label, table, direct) => {
+			const ticket = mcp.issueReadOnly(label, table, direct);
 			return { ticket, mcpUrl: mcp.httpUrl, calls: () => mcp.readOnly.calls(ticket), release: () => mcp.release(ticket) };
 		},
 		runTurn: runAnalysisTurn,
@@ -50,12 +68,11 @@ export function createReplyAssistant(setup: ReplyAssistantSetup): ReplyAssistant
 		api: { begin: beginChatAnalysis, put: putChatAnalysis, suggest: putContactSuggestions },
 		log: setup.log,
 	});
-	let cached: { at: number; ready: boolean } | undefined;
-	const workCredentialsReady = async (): Promise<boolean> => {
-		if (cached && Date.now() - cached.at < READY_TTL_MS) return cached.ready;
-		const ready = (await loadWorkCredentials(setup.configDir).catch(() => undefined))?.ready === true;
-		cached = { at: Date.now(), ready };
-		return ready;
+	let unwatch: (() => void) | undefined;
+	const watchWorkCredentials = (onChange: (() => void) | undefined): void => {
+		unwatch?.();
+		unwatch = onChange ? watchFiles(setup.configDir, [WORK_CREDENTIALS_FILE], () => void flag.refresh(), setup.log) : undefined;
+		flag.onChange(onChange);
 	};
-	return { assistant, workCredentialsReady };
+	return { assistant, workCredentialsReady: () => flag.ready(), watchWorkCredentials };
 }

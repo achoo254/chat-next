@@ -4,10 +4,11 @@
 // the code: every address, project and variable name comes from here, so
 // another person declares their own. Secret values live in env files of the
 // same folder (KEY=value lines) and are read at run time only.
-import { readFileSync, readdirSync } from "node:fs";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { WORK_FACTS_MANIFEST } from "./work-credentials-setting.ts";
+import { type FolderGate, WorkFolderRefused, realWorkPath } from "./work-folder-access.ts";
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -82,11 +83,12 @@ export const workFactsManifestSchema = z.object({
 export type WorkFactsManifest = z.infer<typeof workFactsManifestSchema>;
 
 /** The manifest of `folder`; throws a message naming what is wrong (never a value of an env file). */
-export function readWorkFactsManifest(folder: string): WorkFactsManifest {
+export async function readWorkFactsManifest(folder: string, gate: FolderGate): Promise<WorkFactsManifest> {
 	let raw: unknown;
 	try {
-		raw = JSON.parse(readFileSync(join(folder, WORK_FACTS_MANIFEST), "utf8"));
+		raw = JSON.parse(await readFile(await realWorkPath(join(folder, WORK_FACTS_MANIFEST), gate), "utf8"));
 	} catch (err) {
+		if (err instanceof WorkFolderRefused) throw err;
 		const missing = (err as NodeJS.ErrnoException).code === "ENOENT";
 		throw new Error(missing ? `${WORK_FACTS_MANIFEST} is missing in the folder` : `${WORK_FACTS_MANIFEST} is not valid JSON`, { cause: err });
 	}
@@ -110,21 +112,21 @@ function envLine(line: string): [string, string] | undefined {
 }
 
 /** The variables of the folder's env files (later files win); unreadable files are named in `problems`. */
-export function readEnvFiles(folder: string, names: readonly string[] | undefined): { values: Map<string, string>; problems: string[] } {
+export async function readEnvFiles(folder: string, names: readonly string[] | undefined, gate: FolderGate): Promise<{ values: Map<string, string>; problems: string[] }> {
 	const values = new Map<string, string>();
 	const problems: string[] = [];
 	let files: readonly string[];
 	try {
-		files = names ?? readdirSync(folder).filter((f) => f.endsWith(".env")).sort();
+		files = names ?? (await readdir(folder)).filter((f) => f.endsWith(".env")).sort();
 	} catch {
 		return { values, problems: ["the folder cannot be read"] };
 	}
 	for (const file of files) {
 		let text: string;
 		try {
-			text = readFileSync(join(folder, file), "utf8");
-		} catch {
-			problems.push(`${file} cannot be read`);
+			text = await readFile(await realWorkPath(join(folder, file), gate), "utf8");
+		} catch (err) {
+			problems.push(err instanceof WorkFolderRefused ? `${file}: ${err.message}` : `${file} cannot be read`);
 			continue;
 		}
 		for (const line of text.split(/\r?\n/)) {

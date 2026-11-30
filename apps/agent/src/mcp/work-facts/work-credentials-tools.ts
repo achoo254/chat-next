@@ -2,22 +2,17 @@
 // it up for the owner: the same as `tunelo work-credentials show|check|set`.
 // Setting it is a write (an approval card in a session tunelo opened, the
 // local writes switch elsewhere); the status reads it and checks each
-// source, naming only whether it is usable, never a value.
+// source, naming only whether it is usable, never a value. These tools run in
+// the service, so a copy of tunelo reads the folder (work-credentials-status.ts).
 import { z } from "zod";
 import type { ToolRegistrar } from "../groups.ts";
 import { attempt } from "../mcp-result.ts";
-import { loadWorkCredentials } from "./work-credentials.ts";
+import { type WorkCredentialsStatus, statusInChild } from "./work-credentials-status.ts";
 import { WORK_FACTS_MANIFEST, setWorkCredentialsFolder } from "./work-credentials-setting.ts";
 
 export const WORK_CREDENTIALS_TOOLS = ["work_credentials_status", "set_work_credentials_folder"] as const;
 
-/** The status as both the CLI and the tool report it: the folder, and each source usable or not. */
-export async function workCredentialsStatus(configDir: string): Promise<{ folder: string; ready: boolean; error: string; sources: { source: string; ok: boolean; detail: string }[] }> {
-	const creds = await loadWorkCredentials(configDir);
-	return { folder: creds.folder, ready: creds.ready, error: creds.error, sources: creds.status };
-}
-
-export function registerWorkCredentialsTools(tools: ToolRegistrar, configDir: string): void {
+export function registerWorkCredentialsTools(tools: ToolRegistrar, configDir: string, status: (configDir: string) => Promise<WorkCredentialsStatus> = statusInChild): void {
 	tools.registerTool(
 		"work_credentials_status",
 		{
@@ -25,7 +20,7 @@ export function registerWorkCredentialsTools(tools: ToolRegistrar, configDir: st
 			description: `The work credentials folder of this machine (used by the chat reply assistant for read-only work facts), whether its ${WORK_FACTS_MANIFEST} is valid and which declared sources are usable. Never shows a secret value.`,
 			annotations: { readOnlyHint: true, openWorldHint: false },
 		},
-		() => attempt(() => workCredentialsStatus(configDir)),
+		() => attempt(() => status(configDir)),
 	);
 	tools.registerTool(
 		"set_work_credentials_folder",
@@ -38,7 +33,7 @@ export function registerWorkCredentialsTools(tools: ToolRegistrar, configDir: st
 		(args) =>
 			attempt(async () => {
 				await setWorkCredentialsFolder(configDir, args.folder);
-				return workCredentialsStatus(configDir);
+				return status(configDir);
 			}),
 	);
 }

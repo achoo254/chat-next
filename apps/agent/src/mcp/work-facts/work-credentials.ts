@@ -1,21 +1,27 @@
 // The work credentials of this machine, as one run of the reply assistant
 // uses them: the folder set (work-credentials-setting.ts), its manifest
-// (work-facts-manifest.ts) and the secret values its env files hold, read
-// now and kept only in memory for the run. Every value read is remembered
-// by redact() at once, so it never leaves the service in a result, an error
-// or a log. `checkWorkCredentials` reports each source as usable or not,
-// never a value.
+// (work-facts-manifest.ts) and the secret values it declares, read now and
+// kept only in memory for the run. Only the declared values are remembered by
+// redact() at once, so they never leave the service in a result, an error or
+// a log. The folder's ordinary variables (an environment name, a user, a
+// flag) are not remembered: redact() hides its values everywhere tunelo
+// works. Each source is reported as usable or not, never a value.
+//
+// Nothing is read before tunelo may enter the folder, and no access is
+// waited for without end (work-folder-access.ts). The service first checks
+// the folder in a child process (work-credentials-status.ts).
 //
 // The machine has work credentials (HeartbeatRequest.work_credentials) when
 // the folder is set, its manifest is valid and at least one source is usable:
 // GitLab, a OneDash server or a local clone. The KPI portal never counts: its
 // tool is not connected.
 import { execFile } from "node:child_process";
-import { statSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import { rememberSecret } from "../redact.ts";
 import { type WorkFactsManifest, readEnvFiles, readWorkFactsManifest } from "./work-facts-manifest.ts";
+import { cloneRoot } from "./clone-folder.ts";
 import { readWorkCredentialsFolder } from "./work-credentials-setting.ts";
+import { type FolderGate, WorkFolderRefused, WorkFolderTimeout, assertWorkFolder, inTime, realWorkPath, savedFolderGate } from "./work-folder-access.ts";
 
 export interface GitlabSource {
 	baseUrl: string;
@@ -80,11 +86,19 @@ export interface WorkCredentials {
 
 const EMPTY: WorkSources = { onedash: [], onedashDirect: [], localRepos: [] };
 const DEFAULT_PORTAL_LABEL = "KPI portal";
+/**
+ * A declared value shorter than this is no credential and is refused: hiding
+ * it everywhere would hide ordinary words (GitLab tokens, OneDash tokens and
+ * session cookies are all far longer).
+ */
+export const MIN_CREDENTIAL_CHARS = 8;
+const READ_TIMEOUT_MS = 8_000;
+const GIT_TIMEOUT_MS = 5_000;
 
 /** The `origin` remote of a clone; "" when it has none or git cannot tell. */
 function originOf(dir: string): Promise<string> {
 	return new Promise((done) => {
-		execFile("git", ["-C", dir, "remote", "get-url", "origin"], { timeout: 5_000, windowsHide: true }, (err, stdout) => done(err ? "" : String(stdout).trim()));
+		execFile("git", ["-C", dir, "remote", "get-url", "origin"], { timeout: GIT_TIMEOUT_MS, killSignal: "SIGKILL", windowsHide: true }, (err, stdout) => done(err ? "" : String(stdout).trim()));
 	});
 }
 
@@ -99,26 +113,37 @@ export function projectOfRemote(remote: string, projects: readonly string[]): st
 }
 
 /** Reads the work credentials now. Never throws: a problem is reported in `error` or a source's status. */
-export async function loadWorkCredentials(configDir: string): Promise<WorkCredentials> {
+export async function loadWorkCredentials(configDir: string, gate: FolderGate = savedFolderGate(configDir)): Promise<WorkCredentials> {
 	const folder = readWorkCredentialsFolder(configDir);
 	const none = (error: string): WorkCredentials => ({ folder, sources: EMPTY, status: [], error, ready: false });
 	if (folder === "") return none("no work credentials folder is set: run `tunelo work-credentials set <folder>`");
 	let manifest: WorkFactsManifest;
+	let env: Awaited<ReturnType<typeof readEnvFiles>>;
 	try {
-		manifest = readWorkFactsManifest(folder);
+		assertWorkFolder(folder, gate);
+		({ manifest, env } = await inTime(folder, READ_TIMEOUT_MS, () => readFolder(folder, gate)));
 	} catch (err) {
+		if (err instanceof WorkFolderTimeout) return none(`the work credentials folder cannot be read: ${err.message}`);
+		if ((err as NodeJS.ErrnoException).code === "ENOENT") return none(`${folder} is not there`);
 		return none(err instanceof Error ? err.message : String(err));
 	}
-	const env = readEnvFiles(folder, manifest.envFiles);
-	for (const value of env.values.values()) rememberSecret(value);
 	const status: SourceStatus[] = env.problems.map((detail) => ({ source: "env files", ok: false, detail }));
 	const sources: WorkSources = { onedash: [], onedashDirect: [], localRepos: [] };
-	const secret = (name: string): string | undefined => env.values.get(name);
+	const secret = (name: string): string | undefined => {
+		const value = env.values.get(name);
+		return value !== undefined && value.length >= MIN_CREDENTIAL_CHARS ? value : undefined;
+	};
+	const problem = (name: string): string =>
+		env.values.has(name) ? `${name} is too short to be a credential (at least ${MIN_CREDENTIAL_CHARS} characters)` : `${name} is missing in the env files`;
+	for (const name of declaredNames(manifest)) {
+		const value = secret(name);
+		if (value !== undefined) rememberSecret(value);
+	}
 
 	if (manifest.gitlab) {
 		const token = secret(manifest.gitlab.tokenEnv);
 		if (token) sources.gitlab = { baseUrl: manifest.gitlab.baseUrl.replace(/\/+$/, ""), token, projects: manifest.gitlab.projects };
-		status.push({ source: "gitlab", ok: token !== undefined, detail: token ? `${manifest.gitlab.projects.length} project(s)` : `${manifest.gitlab.tokenEnv} is missing in the env files` });
+		status.push({ source: "gitlab", ok: token !== undefined, detail: token ? `${manifest.gitlab.projects.length} project(s)` : problem(manifest.gitlab.tokenEnv) });
 	}
 	for (const server of manifest.onedash ?? []) {
 		if (server.tokenEnv === undefined) {
@@ -129,7 +154,7 @@ export async function loadWorkCredentials(configDir: string): Promise<WorkCreden
 		}
 		const token = secret(server.tokenEnv);
 		if (token) sources.onedash.push({ name: server.name, url: server.url, token });
-		status.push({ source: `onedash ${server.name}`, ok: token !== undefined, detail: token ? "token found" : `${server.tokenEnv} is missing in the env files` });
+		status.push({ source: `onedash ${server.name}`, ok: token !== undefined, detail: token ? "token found" : problem(server.tokenEnv) });
 	}
 	if (manifest.myinet) {
 		const m = manifest.myinet;
@@ -143,12 +168,13 @@ export async function loadWorkCredentials(configDir: string): Promise<WorkCreden
 				: undefined;
 		sources.myinet = { label, ...(search ? { search } : {}) };
 		// Never counted for the work credentials flag (ready): the portal's session expires on its own.
-		const detail = search ? "KPI search configured, cookies found (not counted for readiness)" : missing.length > 0 ? `${missing.join(", ")} missing; not connected` : "baseUrl, kpiSearchPath or account missing; not connected";
+		const detail = search ? "KPI search configured, cookies found (not counted for readiness)" : missing.length > 0 ? `${missing.map(problem).join(", ")}; not connected` : "baseUrl, kpiSearchPath or account missing; not connected";
 		status.push({ source: `myinet ${label}`, ok: search !== undefined, detail });
 	}
 	const projects = manifest.gitlab?.projects ?? [];
-	for (const given of manifest.localRepos ?? []) {
-		const detail = await localRepoProblem(given, projects);
+	// All at once: a clone on a drive that does not answer holds up none of the others.
+	const clones = await Promise.all((manifest.localRepos ?? []).map(async (given) => ({ given, detail: await localRepo(given, projects, gate) })));
+	for (const { given, detail } of clones) {
 		if (typeof detail !== "string") sources.localRepos.push(detail);
 		status.push({ source: `local repo ${given}`, ok: typeof detail !== "string", detail: typeof detail === "string" ? detail : `clone of ${detail.project}` });
 	}
@@ -156,15 +182,28 @@ export async function loadWorkCredentials(configDir: string): Promise<WorkCreden
 	return { folder, sources, status, error: "", ready };
 }
 
+async function readFolder(folder: string, gate: FolderGate): Promise<{ manifest: WorkFactsManifest; env: Awaited<ReturnType<typeof readEnvFiles>> }> {
+	const dir = await realWorkPath(folder, gate);
+	const manifest = await readWorkFactsManifest(dir, gate);
+	return { manifest, env: await readEnvFiles(dir, manifest.envFiles, gate) };
+}
+
+/** The variables whose values are credentials: the only ones used, and hidden by redact(). */
+function declaredNames(manifest: WorkFactsManifest): string[] {
+	const servers = (manifest.onedash ?? []).flatMap((server) => (server.tokenEnv === undefined ? [] : [server.tokenEnv]));
+	return [...(manifest.gitlab ? [manifest.gitlab.tokenEnv] : []), ...servers, ...(manifest.myinet?.cookieEnvs ?? [])];
+}
+
 /** The clone at `given` as a source, or why it is not one. */
-async function localRepoProblem(given: string, projects: readonly string[]): Promise<LocalRepoSource | string> {
+async function localRepo(given: string, projects: readonly string[], gate: FolderGate): Promise<LocalRepoSource | string> {
 	if (!isAbsolute(given)) return "not an absolute path";
 	const dir = resolve(given);
 	try {
-		if (!statSync(dir).isDirectory()) return "not a folder";
-	} catch {
-		return "not found";
+		const root = await inTime(dir, READ_TIMEOUT_MS, () => cloneRoot(dir, gate));
+		if (root === undefined) return "not a folder";
+		const project = projectOfRemote(await originOf(root), projects);
+		return project ? { dir, project } : "its origin remote is none of the GitLab projects";
+	} catch (err) {
+		return err instanceof WorkFolderRefused || err instanceof WorkFolderTimeout ? err.message : "not found";
 	}
-	const project = projectOfRemote(await originOf(dir), projects);
-	return project ? { dir, project } : "its origin remote is none of the GitLab projects";
 }

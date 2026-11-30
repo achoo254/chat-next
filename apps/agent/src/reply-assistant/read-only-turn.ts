@@ -1,26 +1,30 @@
 // One read-only AI turn of the reply assistant, shared by the chat analysis
 // and the role guesses: the work credentials and Claude's sign-in checked
 // first, the run's work facts tools built from the credentials read now, a
-// read-only ticket for tunelo's MCP (read-only-scope.ts), the turn under a
-// hard deadline, and its answer checked against the shape, with one more try
-// carrying the error. The ticket and the work facts connections end with the
-// turn, whatever happens.
+// read-only ticket for tunelo's MCP per try (read-only-scope.ts), the tries
+// under the run's deadline, and the answer checked against the shape with
+// every secret hidden. Each ticket ends with its try and the work facts
+// connections with the run, whatever happens.
 import type { z } from "zod";
 import type { ToolTable } from "../mcp/groups.ts";
+import { MIN_GUARDED_CLAUDE_VERSION } from "../mcp/read-only-hooks.ts";
 import { READ_ONLY_APP_TOOLS, READ_ONLY_MAX_CALLS } from "../mcp/read-only-scope.ts";
-import type { WorkCredentials, WorkSources } from "../mcp/work-facts/work-credentials.ts";
+import type { OnedashDirectSource, WorkCredentials, WorkSources } from "../mcp/work-facts/work-credentials.ts";
 import { WORK_FACTS_GROUP, type WorkFactsTools, missingSources } from "../mcp/work-facts/work-facts-tools.ts";
-import type { AnalysisAnswer, AnalysisTurn } from "../providers/claude/analysis-runner.ts";
+import { versionAtLeast } from "../observatory/install/observatory-install-checks.ts";
+import { type AnalysisAnswer, type AnalysisTurn, TurnFailed, directToolNames } from "../providers/claude/analysis-runner.ts";
 import { retryPrompt } from "./analysis-prompt.ts";
 import { validate } from "./analysis-schema.ts";
+import { DeadlinePassed, type RunDeadline } from "./run-deadline.ts";
 
-/** One turn's time; the run's whole deadline bounds both tries. */
+/** One try's time; the run's deadline bounds it too. */
 export const TURN_TIMEOUT_MS = 90_000;
-export const RUN_DEADLINE_MS = 150_000;
+/** A try needs at least this much of the deadline. */
+const TURN_MIN_MS = 1_000;
 /**
- * Claude's agentic turns of one try: the ticket's call budget plus the
- * answer and one spare. It bounds the direct OneDash calls (with claude's
- * own sign-in), which do not pass the ticket's count.
+ * Claude's agentic turns of one try: the call budget plus the answer and one
+ * spare. The budget itself is counted call by call (several calls may share
+ * one turn).
  */
 export const TURN_MAX_TURNS = READ_ONLY_MAX_CALLS + 2;
 /** A second try starts only with at least this much of the deadline left. */
@@ -29,9 +33,11 @@ const RETRY_MIN_MS = 20_000;
 export interface ClaudeAccess {
 	bin: string;
 	accountDir?: string;
+	/** Claude Code's version, as it says it; unset when unknown. */
+	version?: string;
 }
 
-/** A read-only ticket of tunelo's MCP for one turn. */
+/** A read-only ticket of tunelo's MCP for one try. */
 export interface TurnTicket {
 	ticket: string;
 	/** The service's MCP endpoint; undefined while it does not listen. */
@@ -46,9 +52,10 @@ export interface ReadOnlyTurnDeps {
 	/** The machine's Claude and the account picked for it; undefined when nobody is signed in (or it is not installed). */
 	claude(): Promise<ClaudeAccess | undefined>;
 	workFacts(sources: WorkSources): WorkFactsTools;
-	issueTicket(label: string, workFacts: ToolTable): TurnTicket;
+	/** `direct`: the tools of other servers the try may call, by claude's names for them. */
+	issueTicket(label: string, workFacts: ToolTable, direct: readonly string[]): TurnTicket;
 	runTurn(turn: AnalysisTurn): Promise<AnalysisAnswer>;
-	/** Where a turn's MCP config is written for its run. */
+	/** Where a turn's MCP config and hooks are written for its run. */
 	scratchDir: string;
 	now?: () => number;
 }
@@ -61,6 +68,8 @@ export class BadAnswer extends Error {}
 export interface TurnSetup {
 	claude: ClaudeAccess;
 	sources: WorkSources;
+	/** The OneDash servers claude reaches itself: none on a Claude Code too old for the turn's hooks. */
+	direct: readonly OnedashDirectSource[];
 }
 
 /** The credentials and the sign-in a turn needs; throws NoCredentials or SignedOut. */
@@ -69,7 +78,8 @@ export async function prepareTurn(deps: ReadOnlyTurnDeps): Promise<TurnSetup> {
 	if (!creds.ready) throw new NoCredentials(creds.error || "no work source is usable");
 	const claude = await deps.claude();
 	if (!claude) throw new SignedOut("no Claude account is signed in on this machine");
-	return { claude, sources: creds.sources };
+	const guarded = claude.version !== undefined && versionAtLeast(claude.version, MIN_GUARDED_CLAUDE_VERSION);
+	return { claude, sources: creds.sources, direct: guarded ? creds.sources.onedashDirect : [] };
 }
 
 export interface TurnRequest<T> {
@@ -87,43 +97,68 @@ export interface TurnOutcome<T> {
 	tries: number;
 }
 
-export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, setup: TurnSetup, req: TurnRequest<T>): Promise<TurnOutcome<T>> {
-	const now = deps.now ?? Date.now;
-	const deadline = now() + RUN_DEADLINE_MS;
+/** A turn that is tried again: what its prompt adds, and the servers claude reaches itself. */
+interface Try {
+	error?: string;
+	direct: readonly OnedashDirectSource[];
+}
+
+/**
+ * The checked answer of at most two tries, all before `deadline`. Each try
+ * has a ticket, and so a call budget, of its own: the second can still look
+ * things up. The second one carries the shape error of the first or, when an
+ * answer of a direct server could not be filtered, goes without those servers.
+ */
+export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, setup: TurnSetup, req: TurnRequest<T>, deadline: RunDeadline): Promise<TurnOutcome<T>> {
 	const facts = deps.workFacts(setup.sources);
-	const ticket = deps.issueTicket(req.label, facts.table);
 	try {
-		const mcpUrl = ticket.mcpUrl;
-		if (!mcpUrl) throw new Error("tunelo's MCP endpoint is not running");
 		const appTools = Object.entries(READ_ONLY_APP_TOOLS).flatMap(([group, tools]) => (tools ?? []).map((t) => `${group}_${t}`));
 		const tools = [...appTools, ...facts.table.entries().map(([name]) => `${WORK_FACTS_GROUP}_${name}`)];
-		const direct = setup.sources.onedashDirect;
-		const first = req.prompt(tools, missingSources(setup.sources), direct.map((s) => s.name));
-		let prompt = first;
-		let turns = 0;
+		const outcome = { toolCalls: 0, turns: 0 };
+		let next: Try = { direct: setup.direct };
 		for (let tries = 1; ; tries++) {
-			const left = deadline - now();
-			const answer = await deps.runTurn({
-				bin: setup.claude.bin,
-				...(setup.claude.accountDir ? { accountDir: setup.claude.accountDir } : {}),
-				model: req.model,
-				prompt,
-				mcpUrl,
-				ticket: ticket.ticket,
-				tools,
-				scratchDir: deps.scratchDir,
-				timeoutMs: Math.max(1_000, Math.min(TURN_TIMEOUT_MS, left)),
-				...(direct.length > 0 ? { direct } : {}),
-				maxTurns: TURN_MAX_TURNS,
-			});
-			turns += answer.turns;
+			const { direct, error } = next;
+			const prompt = req.prompt(tools, missingFor(setup.sources, direct), direct.map((s) => s.name));
+			const mayRetry = () => tries < 2 && deadline.left() >= RETRY_MIN_MS;
+			if (deadline.left() < TURN_MIN_MS) throw new DeadlinePassed("no time left for the turn");
+			const ticket = deps.issueTicket(req.label, facts.table, directToolNames(direct));
+			let answer: AnalysisAnswer;
+			try {
+				if (!ticket.mcpUrl) throw new TurnFailed("mcp-off");
+				answer = await deps.runTurn({
+					bin: setup.claude.bin,
+					...(setup.claude.accountDir ? { accountDir: setup.claude.accountDir } : {}),
+					model: req.model,
+					prompt: error === undefined ? prompt : retryPrompt(prompt, error),
+					mcpUrl: ticket.mcpUrl,
+					ticket: ticket.ticket,
+					tools,
+					scratchDir: deps.scratchDir,
+					timeoutMs: Math.min(TURN_TIMEOUT_MS, deadline.left()),
+					...(direct.length > 0 ? { direct } : {}),
+					maxTurns: TURN_MAX_TURNS,
+				});
+			} catch (err) {
+				if (!(err instanceof TurnFailed) || err.code !== "unfiltered-answer" || direct.length === 0 || !mayRetry()) throw err;
+				next = { direct: [] };
+				continue;
+			} finally {
+				outcome.toolCalls += ticket.calls();
+				ticket.release();
+			}
+			outcome.turns += answer.turns;
 			const checked = validate(req.schema, answer.text);
-			if (checked.ok) return { value: checked.value, toolCalls: ticket.calls(), turns, tries };
-			if (tries >= 2 || deadline - now() < RETRY_MIN_MS) throw new BadAnswer(`the answer did not match the shape (${checked.error.slice(0, 200)})`);
-			prompt = retryPrompt(first, checked.error);
+			if (checked.ok) return { value: checked.value, ...outcome, tries };
+			if (!mayRetry()) throw new BadAnswer("bad-answer");
+			next = { direct, error: checked.error };
 		}
 	} finally {
-		ticket.release();
 		await facts.close().catch(() => undefined);
 	}
+}
+
+/** The sources the turn lacks: those the machine lacks, and the declared direct servers it goes without. */
+function missingFor(sources: WorkSources, direct: readonly OnedashDirectSource[]): string[] {
+	const left = sources.onedashDirect.filter((s) => !direct.includes(s));
+	return [...missingSources(sources), ...left.map((s) => `OneDash ${s.name}`)];
 }

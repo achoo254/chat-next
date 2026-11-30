@@ -129,24 +129,23 @@ export interface PutAnalysis {
 	openItems: { userId: number; text: string; direction: OpenItemDirection; dueAt: number }[];
 }
 
+/** The body of PutChatAnalysis as it is sent. */
+export function putBody(put: PutAnalysis): Record<string, unknown> {
+	return {
+		runId: put.runId,
+		chatId: put.chatId,
+		throughSeq: put.throughSeq,
+		model: put.model,
+		resultJson: put.resultJson,
+		durationMs: put.durationMs,
+		profileUpdates: put.profileUpdates,
+		openItems: put.openItems.map((i) => ({ userId: i.userId, text: i.text, direction: DIRECTION_WIRE[i.direction], dueAt: i.dueAt })),
+	};
+}
+
 /** Stores a run's result; the stored analysis id, 0 when a newer one was stored already. */
 export async function putChatAnalysis(secret: string, put: PutAnalysis): Promise<number> {
-	const r = rec(
-		await call<unknown>(
-			"PutChatAnalysis",
-			{
-				runId: put.runId,
-				chatId: put.chatId,
-				throughSeq: put.throughSeq,
-				model: put.model,
-				resultJson: put.resultJson,
-				durationMs: put.durationMs,
-				profileUpdates: put.profileUpdates,
-				openItems: put.openItems.map((i) => ({ userId: i.userId, text: i.text, direction: DIRECTION_WIRE[i.direction], dueAt: i.dueAt })),
-			},
-			secret,
-		),
-	);
+	const r = rec(await call<unknown>("PutChatAnalysis", putBody(put), secret));
 	return r.stored === true ? num(r.analysisId) : 0;
 }
 

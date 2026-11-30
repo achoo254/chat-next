@@ -1,13 +1,17 @@
 // GitLab facts for the reply assistant: REST v4, GET only, and only in the
 // projects the manifest declares (any other is refused before a request).
-// The token goes in the PRIVATE-TOKEN header and never into a result: the
-// host redacts every result and the token is a remembered secret.
+// The token goes in the PRIVATE-TOKEN header, only to the declared address (a
+// redirect is refused, never followed, as it could lead the header to another
+// host), and never into a result: the host redacts every result and the token
+// is a remembered secret. Secret files (secret-file-names.ts) are never read
+// or found; merge requests and issues come without their diffs.
 import { z } from "zod";
 import type { ToolRegistrar } from "../groups.ts";
 import { attempt } from "../mcp-result.ts";
+import { SECRET_FILE, isSecretProjectPath } from "./secret-file-names.ts";
 import type { GitlabSource } from "./work-credentials.ts";
 
-export type FetchLike = (url: string, init: { method: "GET"; headers: Record<string, string>; signal: AbortSignal }) => Promise<Response>;
+export type FetchLike = (url: string, init: { method: "GET"; headers: Record<string, string>; redirect: "manual"; signal: AbortSignal }) => Promise<Response>;
 
 const REQUEST_TIMEOUT_MS = 15_000;
 /** Bytes of a raw file read; the host cuts every result further. */
@@ -26,6 +30,13 @@ function pick(value: unknown, keys: readonly string[]): Record<string, unknown> 
 	const out: Record<string, unknown> = {};
 	for (const key of keys) if (row[key] !== undefined) out[key] = key === "author" || key === "assignee" ? pick(row[key], ["username", "name"]) : row[key];
 	return out;
+}
+
+/** A code search hit whose file is named and is no secret file. */
+function isReadableBlob(hit: unknown): boolean {
+	const { path, filename } = pick(hit, ["path", "filename"]);
+	const names = [path, filename].filter((name) => name !== undefined);
+	return names.length > 0 && names.every((name) => typeof name === "string" && !isSecretProjectPath(name));
 }
 
 const ITEM_KEYS = ["iid", "title", "state", "web_url", "author", "assignee", "labels", "milestone", "created_at", "updated_at", "merged_at", "closed_at", "due_date", "source_branch", "target_branch", "description", "detailed_merge_status", "draft"];
@@ -48,7 +59,9 @@ export class GitlabReader {
 	async get(project: string, path: string, query: Record<string, string> = {}, raw = false): Promise<unknown> {
 		const url = new URL(`${this.source.baseUrl}/api/v4/projects/${encodeURIComponent(this.project(project))}${path}`);
 		for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-		const res = await this.fetcher(url.toString(), { method: "GET", headers: { "PRIVATE-TOKEN": this.source.token, accept: raw ? "text/plain" : "application/json" }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+		const headers = { "PRIVATE-TOKEN": this.source.token, accept: raw ? "text/plain" : "application/json" };
+		const res = await this.fetcher(url.toString(), { method: "GET", headers, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+		if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) throw new Error("GitLab answered with a redirect, which is not followed: check the baseUrl of the manifest");
 		if (res.status === 401) throw new Error("GitLab refused the token: it may have expired");
 		if (res.status === 404) throw new Error("not found in GitLab");
 		if (!res.ok) throw new Error(`GitLab answered ${res.status}`);
@@ -76,7 +89,8 @@ export function registerGitlabTools(tools: ToolRegistrar, reader: GitlabReader, 
 		(args) =>
 			attempt(async () => {
 				const found = await reader.get(args.project, "/search", { scope: args.scope, search: args.query, per_page: String(PER_PAGE) });
-				if (!Array.isArray(found) || args.scope === "blobs" || args.scope === "commits") return found;
+				if (!Array.isArray(found) || args.scope === "commits") return found;
+				if (args.scope === "blobs") return found.filter(isReadableBlob);
 				return found.map((item) => pick(item, ITEM_KEYS.filter((k) => k !== "description")));
 			}),
 	);
@@ -88,7 +102,11 @@ export function registerGitlabTools(tools: ToolRegistrar, reader: GitlabReader, 
 			inputSchema: z.object({ project: projectArg, path: z.string().min(1).max(500), ref: z.string().min(1).max(200).optional() }),
 			annotations: { readOnlyHint: true, openWorldHint: true },
 		},
-		(args) => attempt(() => reader.get(args.project, `/repository/files/${encodeURIComponent(args.path)}/raw`, args.ref ? { ref: args.ref } : {}, true)),
+		(args) =>
+			attempt(() => {
+				if (isSecretProjectPath(args.path)) throw new Error(SECRET_FILE);
+				return reader.get(args.project, `/repository/files/${encodeURIComponent(args.path)}/raw`, args.ref ? { ref: args.ref } : {}, true);
+			}),
 	);
 	tools.registerTool(
 		"gitlab_get_mr",

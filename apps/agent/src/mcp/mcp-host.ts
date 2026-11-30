@@ -402,11 +402,12 @@ export class McpHost {
 	/**
 	 * A ticket for one reply analysis (`label` names it in the log): it may
 	 * call only the read-only tools (read-only-scope.ts), plus `workFacts`,
-	 * the run's own work facts tools. Released like any ticket.
+	 * the run's own work facts tools, and `direct`, the tools of other MCP
+	 * servers its AI calls itself (read-only-hooks.ts). Released like any ticket.
 	 */
-	issueReadOnly(label: string, workFacts?: ToolTable): string {
+	issueReadOnly(label: string, workFacts?: ToolTable, direct: readonly string[] = []): string {
 		const ticket = this.tickets.issue(label, "read-only");
-		this.readOnly.start(ticket, workFacts ? { workFacts } : {});
+		this.readOnly.start(ticket, { direct, ...(workFacts ? { workFacts } : {}) });
 		return ticket;
 	}
 

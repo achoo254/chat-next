@@ -1,13 +1,15 @@
 // `tunelo work-credentials set <folder> | show | check`: the folder holding
 // the reply assistant's source manifest (work-facts.json) and the env files
 // with its secrets (mcp/work-facts/). The command writes the setting itself;
-// the running service reads it again at every analysis and heartbeat. `check`
+// the running service sees the change and checks the folder again. `check`
 // names each declared source as usable or not, never a value. Every change
-// goes to the consent log.
+// goes to the consent log. A folder macOS protects is not touched until the
+// owner let tunelo in. The service runs the hidden `work-credentials-status`
+// to check the folder in a process it can kill.
 import { join } from "node:path";
 import type { Command } from "commander";
 import { configDir } from "../config.ts";
-import { workCredentialsStatus } from "../mcp/work-facts/work-credentials-tools.ts";
+import { STATUS_COMMAND, workCredentialsStatus } from "../mcp/work-facts/work-credentials-status.ts";
 import { readWorkCredentialsFolder, setWorkCredentialsFolder } from "../mcp/work-facts/work-credentials-setting.ts";
 import { AuditLog } from "../safety/audit-log.ts";
 
@@ -44,10 +46,21 @@ export async function runWorkCredentials(action: string, folder: string | undefi
 	}
 }
 
-/** Adds `tunelo work-credentials`. */
+/** Adds `tunelo work-credentials`, and the check the service runs. */
 export function registerWorkCredentialsCommand(program: Command, exits: Exits): void {
 	program
 		.command("work-credentials <action> [folder]", { hidden: true })
 		.description("the folder of the reply assistant's work credentials: set <folder> (\"\" clears it), show, check")
 		.action(exits((action: string, folder: string | undefined) => runWorkCredentials(action.toLowerCase(), folder, configDir(), (line) => console.log(line))));
+	program
+		.command(STATUS_COMMAND, { hidden: true })
+		.description("check the work credentials folder and print its status as JSON, never a value")
+		.action(
+			exits(async () => {
+				const status = JSON.stringify(await workCredentialsStatus(configDir()));
+				// Written out before the process ends, whatever the pipe's size.
+				await new Promise<void>((written) => process.stdout.write(`${status}\n`, () => written()));
+				return 0;
+			}),
+		);
 }

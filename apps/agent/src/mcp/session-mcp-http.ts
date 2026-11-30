@@ -7,7 +7,9 @@
 // runs in McpHost exactly as one from `tunelo mcp` does, approvals and
 // refusals included. The ticket reaches the AI through its environment, never
 // argv (session-mcp-launch.ts). An MCP session ends when the client deletes
-// it or its ticket ends; the tunnels it opened close with it.
+// it or its ticket ends; the tunnels it opened close with it. The hooks of a
+// reply analysis's AI turn come here too, with its read-only ticket
+// (read-only-hooks.ts).
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
 import { type CallToolResult, McpServer, WebStandardStreamableHTTPServerTransport, isInitializeRequest } from "@modelcontextprotocol/server";
@@ -16,6 +18,7 @@ import { AGENT_VERSION } from "../version.ts";
 import { createMcpContext } from "./mcp-context.ts";
 import type { McpHost } from "./mcp-host.ts";
 import { failure } from "./mcp-result.ts";
+import { READ_ONLY_HOOK_PATH, readOnlyHookAnswer } from "./read-only-hooks.ts";
 import { redactMessage } from "./redact.ts";
 import { type ToolMode, registerSessionTools } from "./session-tool-registry.ts";
 
@@ -211,12 +214,21 @@ export async function serveSessionMcp(host: McpHost, opts: SessionMcpHttpOptions
 
 	const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
 		const origin = `http://127.0.0.1:${port}`;
-		if ((req.url ?? "").split("?")[0] !== SESSION_MCP_PATH) return void res.writeHead(404).end();
+		const path = (req.url ?? "").split("?")[0];
+		if (path !== SESSION_MCP_PATH && path !== READ_ONLY_HOOK_PATH) return void res.writeHead(404).end();
 		// Only a client that dialed this address by number: no page reaches it through a name it controls.
 		if (req.headers.host !== `127.0.0.1:${port}`) return void res.writeHead(403).end();
 		const ticket = BEARER.exec(String(req.headers.authorization ?? ""))?.[1];
 		const mode = ticket ? host.toolMode(ticket) : undefined;
 		if (!ticket || !mode) return jsonError(res, 401, NO_TICKET, { "www-authenticate": "Bearer" });
+		if (path === READ_ONLY_HOOK_PATH) {
+			if (mode !== "readonly" || req.method !== "POST") return jsonError(res, 403, "not a hook of a read-only turn");
+			const input = await readBody(req);
+			// An input that cannot be read is an error, and the turn's hooks block on any error.
+			if (!input) return jsonError(res, 413, "request too large", { connection: "close" });
+			const answer = JSON.stringify(readOnlyHookAnswer(host.readOnly, ticket, input.toString("utf8")));
+			return void res.writeHead(200, { "content-type": "application/json" }).end(answer);
+		}
 		// No stream of server-initiated messages: tunelo sends none.
 		if (req.method === "GET") return jsonError(res, 405, "no event stream", { allow: "POST, DELETE" });
 		const body = await readBody(req);

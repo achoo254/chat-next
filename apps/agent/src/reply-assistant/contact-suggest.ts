@@ -10,6 +10,7 @@ import { contactSuggestSchema } from "./analysis-schema.ts";
 import { readSelf } from "./chat-window.ts";
 import type { ContactRole } from "./reply-machine-api.ts";
 import { prepareTurn, runReadOnlyTurn } from "./read-only-turn.ts";
+import { RunDeadline } from "./run-deadline.ts";
 
 /** Candidates one ask may name (ContactSuggest.user_ids). */
 export const MAX_CANDIDATES = 50;
@@ -28,24 +29,23 @@ export function suggestPrompt(self: { id: number; name: string }, userIds: reado
 
 /** Validated candidate ids: positive, safe, unique, at most MAX_CANDIDATES. */
 export function candidateIds(userIds: readonly number[]): number[] {
-	const ids = [...new Set(userIds.filter((id) => Number.isSafeInteger(id) && id > 0))];
-	if (ids.length === 0) throw new Error("no candidate to guess");
-	return ids.slice(0, MAX_CANDIDATES);
+	return [...new Set(userIds.filter((id) => Number.isSafeInteger(id) && id > 0))].slice(0, MAX_CANDIDATES);
 }
 
-/** Runs the guesses and stores them; how many the server kept. */
-export async function runContactSuggest(deps: ReplyAssistantDeps, userIds: readonly number[]): Promise<number> {
-	const ids = candidateIds(userIds);
-	const setup = await prepareTurn(deps);
+/** Runs the guesses of `ids` (candidateIds) and stores them; how many the server kept. */
+export async function runContactSuggest(deps: ReplyAssistantDeps, ids: readonly number[]): Promise<number> {
+	const deadline = new RunDeadline(deps.now);
+	const setup = await deadline.within(prepareTurn(deps));
 	const secret = deps.secret();
 	if (secret === "") throw new Error("this machine is not registered");
-	const self = await readSelf(deps.chat);
-	const outcome = await runReadOnlyTurn(deps, setup, {
+	const self = await deadline.within(readSelf(deps.chat));
+	const request = {
 		label: "reply assistant role guesses",
 		model: CLAUDE_TIER_MODEL.standard,
-		prompt: (tools) => suggestPrompt(self, ids, tools),
+		prompt: (tools: readonly string[]) => suggestPrompt(self, ids, tools),
 		schema: contactSuggestSchema,
-	});
+	};
+	const outcome = await runReadOnlyTurn(deps, setup, request, deadline);
 	const asked = new Set(ids);
 	const guesses: { userId: number; role: ContactRole }[] = [];
 	for (const s of outcome.value.suggestions) {
