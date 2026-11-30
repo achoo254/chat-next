@@ -5,12 +5,16 @@
 # release's nginx conf, switch /opt/chat/current, start or reload pm2
 # `chat-api`, wait for /healthz, the realtime route /ws, the webhook route
 # /hook/, the Bot API /bot/ and (when configured) the media host. Any failure after the switch restores the
-# previous release and nginx conf. Migrations are expand-only (backward
+# previous release and nginx conf, but only a previous release whose whole tree
+# is root-only (root-only-tree.sh); otherwise the failed release stays and the
+# script stops for an admin. Migrations are expand-only (backward
 # compatible), so the previous binary keeps working on the migrated schema.
 # Keeps the newest 5 releases.
 set -euo pipefail
 
 ROOT=/opt/chat
+# shellcheck source=infra/chat/root-only-tree.sh
+. "$ROOT/infra/root-only-tree.sh"
 ID="${1:?usage: activate-release.sh <release-id>}"
 [[ "$ID" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{12}(-dirty)?$ ]] || { echo "bad release id" >&2; exit 2; }
 NEW="$ROOT/releases/$ID"
@@ -91,6 +95,12 @@ start_api() { pm2 startOrReload "$ROOT/infra/ecosystem.config.cjs" --only chat-a
 
 rollback() {
 	echo "!! activation failed, restoring ${PREV:-nothing}" >&2
+	# Root installs nginx files from the previous release: refused unless nobody but root could have
+	# placed or changed anything in that tree.
+	if [ -n "$PREV" ] && ! trusted_release "$PREV" "$ROOT"; then
+		echo "!! $PREV is not a root-only release under $ROOT/releases; not restored, fix it from an admin login" >&2
+		exit 1
+	fi
 	if [ -n "$PREV" ]; then
 		ln -sfn "$PREV" "$ROOT/current"
 		[ -f "$PREV/nginx/chat.hoandat.com.conf" ] && install -m 644 "$PREV/nginx/chat.hoandat.com.conf" "$CONF"
