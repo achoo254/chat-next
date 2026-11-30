@@ -14,7 +14,7 @@ mã hoá đầu cuối (ADR 0013), không AI nào được gắn cứng (ADR 001
 ## Quyết định
 
 - **Mascot trên mọi màn của Chat.** Gắn bên trong `MachineLinksProvider` nên chỉ có sau khi đăng nhập và có cả ở màn chat thường; tải lười qua
-  `apps/web/src/advisor/advisor-loader.tsx` để không làm nặng bundle khởi động. Kéo được, hít mép, vị trí nhớ theo thiết bị. Kết nối tới máy
+  `apps/web/src/messaging/after-start.tsx` để không làm nặng bundle khởi động. Kéo được, hít mép, vị trí nhớ theo thiết bị. Kết nối tới máy
   đích chỉ mở khi mở bong bóng hoặc còn câu hỏi đang chờ. Người dùng tuỳ chỉnh tên, 4 ngoại hình mẫu và giọng văn; hồ sơ lưu theo tài khoản trên
   server chat (`AdvisorService`, bảng `advisor_profiles`), không chứa bí mật, máy hay AI. Chữ "Jev"/"TypeSafe" chỉ xuất hiện ở mục nhập khoá.
 - **Ngữ cảnh copy do màn khai báo, chỉ trong bộ nhớ, chỉ gửi khi người dùng gửi câu hỏi; đoạn vừa copy tự nằm trong ô hỏi (18/11/2026: bỏ bước bấm "Đính kèm", đỡ một thao tác).** Mỗi màn gắn ngữ cảnh có cấu trúc lên phần tử gốc của nó
