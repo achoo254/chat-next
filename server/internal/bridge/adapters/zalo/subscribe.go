@@ -114,6 +114,8 @@ func (a *Adapter) listen(ctx context.Context, st *listening, sub *subscription, 
 				err = a.deliverUndo(ctx, heard, ev, out)
 			case "reaction":
 				err = a.deliverReaction(ctx, heard, st.uid, ev, out)
+			case "group_event", "friend_event":
+				err = a.deliverPin(ctx, heard, ev, out)
 			}
 			if err != nil {
 				return err
@@ -218,6 +220,7 @@ func (a *Adapter) deliver(ctx context.Context, heard *heardAccount, own *sentLog
 		a.logger.Info("zalo message type not supported", "msg_type", safeCode(strings.ReplaceAll(string(ev.MsgType), ".", "_")),
 			"action", action, "fields", fields, "params", params)
 	}
+	pin := a.withNotice(&m, ev, heard)
 	if host, refused := refusedFileHost(ev); refused {
 		fields, params, _ := contentShape(ev.Content)
 		a.logger.Warn("zalo file is not on a known host; the message is imported with a label",
@@ -232,6 +235,14 @@ func (a *Adapter) deliver(ctx context.Context, heard *heardAccount, own *sentLog
 	case <-ctx.Done():
 		return ctx.Err()
 	case out <- bridge.Event{Message: &m}:
+	}
+	if pin == nil {
+		return nil
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case out <- bridge.Event{Pin: pin}:
 		return nil
 	}
 }

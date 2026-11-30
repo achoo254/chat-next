@@ -106,10 +106,11 @@ func (a *Adapter) Name() string { return Name }
 
 // Features implements bridge.Adapter: messages come in (with photos, files and
 // videos) and go out (text, photos and files). A recall in Zalo removes the copy in Chat, and a message the owner deletes in Chat is recalled in Zalo; reactions go both ways.
-// A group's name, description and photo come in (GroupInfos). No edits, topics, pins or members.
+// A group's name, description and photo come in (GroupInfos), and so do pins and the lines
+// about them (notice.go). No edits, topics or members.
 func (a *Adapter) Features() map[feature.Feature]feature.Support {
 	return map[feature.Feature]feature.Support{feature.Messages: {In: true, Out: true}, feature.Reactions: {In: true, Out: true},
-		feature.Info: {In: true}}
+		feature.Info: {In: true}, feature.Pins: {In: true}, feature.Service: {In: true}}
 }
 
 // Close stops every login and subscription sidecar.

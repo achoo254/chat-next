@@ -714,7 +714,7 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 	if err != nil {
 		return err
 	}
-	// A system line becomes Chat's action; one that cannot be shown is left out.
+	// A system line becomes Chat's action; one that cannot be shown is its fallback text, or left out.
 	actions := map[string]*appv1.MessageAction{}
 	kept := fresh[:0:0]
 	for _, m := range fresh {
@@ -728,6 +728,9 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 		}
 		if ok {
 			actions[m.ID] = a
+			kept = append(kept, m)
+		} else if m.Service.Fallback != "" {
+			m.Text, m.Service = m.Service.Fallback, nil
 			kept = append(kept, m)
 		}
 	}

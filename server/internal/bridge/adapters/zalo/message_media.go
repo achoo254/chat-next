@@ -144,6 +144,11 @@ func plainContent(ev wireEvent) (string, []bridge.Media) {
 		if text, ok := textContent(ev.Content); ok {
 			return text, nil
 		}
+		if n, ok := readNotice(ev); ok {
+			if text := n.text(); text != "" {
+				return text, nil
+			}
+		}
 	case msgTypeSticker:
 		return stickerContent(ev.Content)
 	case msgTypePhoto:

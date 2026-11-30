@@ -78,6 +78,15 @@ func TestSystemLinesOfTheOtherAppBecomeChatsOwn(t *testing.T) {
 	e.waitTexts(chatID, []string{"tin 1", "tin 2"})
 }
 
+func TestAPinLineOfAMessageChatDoesNotHaveIsShownInTheOtherAppsWords(t *testing.T) {
+	e := newEnv(t)
+	chatID := e.twoWay()
+	e.eventually(func() bool { return e.backfillDone(chatID) }, func() string { return "backfill not done" })
+	m := service("s1", lan, 10, bridge.ServiceAction{Kind: bridge.ServiceMessagePinned, MessageID: "404", Fallback: "Lan đã ghim một tin nhắn"})
+	e.fake.Push(bridge.Event{Message: &m})
+	e.waitTexts(chatID, []string{"tin 1", "tin 2", "Lan đã ghim một tin nhắn"})
+}
+
 func TestAPinMadeInChatShowsOneLineWhenTheOtherAppsLineOfItComesBack(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
