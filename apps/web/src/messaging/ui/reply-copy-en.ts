@@ -149,7 +149,7 @@ export const enReply: ReplyCopy = {
 		byDefault: (value) => (value === "" ? "Default" : `Default (${value})`),
 		own: "Chats with their own settings",
 		ownNone: "None yet. Set them in the chat's info › AI assistant.",
-		unnamed: "Chat",
+		unnamed: "Conversation",
 		hasInstructions: "Has instructions",
 		section: "AI assistant",
 		hiddenNote: "This chat is hidden from AI: the settings below are kept but have no effect.",
