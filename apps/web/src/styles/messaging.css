@@ -130,10 +130,11 @@
 	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .app.folders, .app-frame.folders { --rail-w: 4.75rem; }
-/* Settings and admin pages keep the chat screen's folder rail (screens/shell.tsx);
-   the icon rail is only their top bar on narrow screens, where the folder rail hides. */
+/* Every screen has the folder rail, and on narrow screens the top bar (messaging/ui/top-bar.tsx) in its place. */
 .app-frame.folders { position: relative; }
-.app-frame.folders > .rail { display: none; }
+.app > .rail, .app-frame.folders > .rail { display: none; }
+.rail .icon-btn { position: relative; }
+.rail .badge { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 0.6875rem; }
 .app.no-info { grid-template-columns: var(--rail-w) var(--list-w) minmax(0, 1fr); }
 .app > * { min-height: 0; }
 .app .list, .app .convo { overflow: hidden; }
@@ -546,13 +547,17 @@ a.lp:hover { background: color-mix(in srgb, var(--c-primary-solid) 12%, transpar
 
 /* Message popover: opens at the pointer or the button that asked for it (placed by message-menu.tsx), no dimming. */
 /* Lifted message (phones, Telegram-style): the screen blurs, a copy of the message floats from its place with the reaction row above and the menu below. */
-.ctx-layer { position: fixed; inset: 0; z-index: 50; background: transparent; transition: background var(--dur-base) var(--ease-standard), backdrop-filter var(--dur-base) var(--ease-standard); }
+.ctx-layer { position: fixed; inset: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); z-index: 50; background: transparent; transition: background var(--dur-base) var(--ease-standard), backdrop-filter var(--dur-base) var(--ease-standard); }
 .ctx-layer[data-phase="open"] { background: color-mix(in srgb, var(--c-backdrop) 62%, transparent); backdrop-filter: blur(14px); }
 .ctx-stack { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); max-width: calc(100vw - 2 * var(--space-2)); transform: translateY(0); transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1); }
 .ctx-stack.mine { align-items: flex-end; }
 .ctx-layer[data-phase="open"] .ctx-stack { transform: translateY(var(--lift, 0px)); }
 .ctx-message { display: flex; flex-direction: column; max-width: 100%; }
-.ctx-message .msg { max-width: 100%; }
+.ctx-message.clipped { overflow-y: clip; border-radius: var(--radius-md); }
+.ctx-message .msg { flex: none; max-width: 100%; }
+/* The parts keep their height; the actions alone scroll, inside their card, in a window shorter than the menu. */
+.ctx-message, :is(.ctx-pop, .ctx-stack) > .react-picker { flex: none; }
+:is(.ctx-pop, .ctx-stack) > :is(.menu, .emoji-pop) { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .ctx-stack > :is(.react-picker, .menu, .emoji-pop) { opacity: 0; transform: scale(0.88); transition: opacity 160ms var(--ease-standard), transform 240ms cubic-bezier(0.22, 1, 0.36, 1); }
 .ctx-stack > .react-picker { transform-origin: bottom left; }
 .ctx-stack.mine > .react-picker { transform-origin: bottom right; }
@@ -561,7 +566,7 @@ a.lp:hover { background: color-mix(in srgb, var(--c-primary-solid) 12%, transpar
 .ctx-layer[data-phase="open"] .ctx-stack > :is(.react-picker, .menu, .emoji-pop) { opacity: 1; transform: scale(1); }
 .ctx-pop { animation: ctx-pop-in 120ms var(--ease-standard); }
 @keyframes ctx-pop-in { from { opacity: 0; transform: scale(0.96); } }
-.ctx-pop { position: fixed; z-index: 50; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); max-width: calc(100vw - 2 * var(--space-2)); }
+.ctx-pop { position: fixed; z-index: 50; max-height: calc(100dvh - 2 * var(--space-2)); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); max-width: calc(100vw - 2 * var(--space-2)); }
 .react-picker { position: relative; display: flex; gap: 2px; padding: var(--space-1); border-radius: var(--radius-full); background: var(--c-surface); border: 1px solid var(--c-border-subtle); box-shadow: var(--shadow-md); }
 .react-picker button, .react-picker .emoji-anchor > button { display: grid; place-items: center; width: 40px; min-height: 40px; border: 0; border-radius: var(--radius-full); background: none; font-size: 1.25rem; color: var(--c-icon-muted); }
 .react-picker button:hover { background: var(--c-hover); }
@@ -578,6 +583,10 @@ a.lp:hover { background: color-mix(in srgb, var(--c-primary-solid) 12%, transpar
 .list-menu { position: fixed; z-index: 50; max-width: calc(100vw - 2 * var(--space-2)); }
 .list-menu .menu { min-width: 200px; }
 .menu hr { border: 0; border-top: 1px solid var(--c-border-subtle); margin: var(--space-1) 0; }
+/* A short window with a mouse: closer rows, so the message's actions fit without a scroll. */
+@media (max-height: 660px) and (min-width: 761px) and (pointer: fine) {
+	.ctx-pop .menu button { min-height: 32px; }
+}
 .menu-anchor .menu { position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: 50; }
 
 /* ---------- Topics ---------- */
@@ -941,12 +950,10 @@ fieldset.acts { margin: 0; padding: var(--space-1) 0; }
 /* Marked unread on this device: a dot instead of a count. */
 .badge.dot { min-width: 12px; width: 12px; height: 12px; padding: 0; }
 
-/* Five built-in filters fit one row of a 280px list: compact, never broken inside a label. */
-.list .tabs { flex-wrap: wrap; gap: 0; justify-content: space-between; padding-left: var(--space-3); padding-right: var(--space-3); }
-.list .tabs button { min-width: 44px; white-space: nowrap; padding-left: var(--space-1); padding-right: var(--space-1); font-size: 0.875rem; }
-/* AI Agent sits in the folder row but opens its own screen. */
-.folder-tabs .folder-tab-link { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; padding: var(--space-2) var(--space-1); border-bottom: 2px solid transparent; color: var(--c-text-muted); font-size: 0.875rem; font-weight: 500; white-space: nowrap; text-decoration: none; }
-.folder-tabs .folder-tab-link .badge { min-width: 18px; height: 18px; padding: 0 5px; font-size: 0.6875rem; }
+/* The filters of narrow screens keep to one row: it scrolls sideways under a finger, the wheel or the keyboard (folder-rail.tsx). */
+.folder-tabs { position: relative; flex: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; justify-content: space-between; padding: 0 var(--space-2); }
+.folder-tabs::-webkit-scrollbar { display: none; }
+.folder-tabs button { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--space-1); min-width: 44px; font-size: 0.875rem; }
 
 /* Message text follows the chosen size (Cài đặt › Giao diện). */
 .messages .bubble, .size-preview .bubble { font-size: var(--msg-font, 0.9375rem); }
@@ -1114,27 +1121,15 @@ dialog.modal.ai-sheet[open] { display: flex; flex-direction: column; height: 92d
 /* Narrow: one column at a time; the filter tabs stand in for the folder rail. */
 @media (max-width: 760px) {
 	.narrow-only { display: inline-grid; }
-	.n-head.narrow-only { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2); min-height: var(--topbar-h); border-bottom: 1px solid var(--c-border-subtle); }
-	/* The app switcher's panel opens under this bar at its right edge: aligned
-	   to the button, with Danh bạ and the new-chat button after it, it would
-	   run off the left of a phone screen. */
-	.n-head.narrow-only { position: relative; }
-	.n-head .sn-app-switcher.n-head-switcher { position: static; }
-	.sn-app-switcher.n-head-switcher[data-placement] .sn-app-switcher__panel { right: var(--space-2); }
-	/* The account menu at the bar's left edge opens under it, from the left. */
-	.n-head .chat-account .shell-account { position: static; }
-	.n-head .shell-account-panel { top: calc(100% + var(--space-1)); left: var(--space-2); right: auto; }
-	.n-head h2 { flex: 1; margin: 0 0 0 var(--space-1); font-size: 1.125rem; font-weight: 600; }
 	.app .list .list-head { max-height: 80px; overflow: hidden; padding: var(--space-3) var(--space-3) var(--space-2); transition: max-height var(--dur-base) var(--ease-standard), padding var(--dur-base) var(--ease-standard), opacity var(--dur-fast) var(--ease-standard); }
-	/* Scrolled down (chat-list.tsx collapseHead): the search box folds away and the header slims to one small title row. */
+	/* Scrolled down (chat-list.tsx collapseHead): the search box folds away; the top bar stays as it is. */
 	.app .list.scrolled .list-head { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; visibility: hidden; }
-	.n-head.narrow-only { transition: min-height var(--dur-base) var(--ease-standard); }
-	.list.scrolled .n-head.narrow-only { min-height: 48px; padding-block: 0; }
-	.list.scrolled .n-head h2 { font-size: 1rem; }
 	.app, .app.no-info, .app.ai-open { grid-template-columns: minmax(0, 1fr); }
 	.folder-rail { display: none; }
-	.app-frame.folders > .rail { display: flex; }
-	.app .list .folder-tabs { display: flex; overflow-x: auto; }
+	/* An open chat has its own bar with a way back; every other screen keeps the top bar. */
+	.app:not(.in-chat) { grid-template-rows: auto minmax(0, 1fr); }
+	.app:not(.in-chat) > .rail, .app-frame.folders > .rail { display: flex; min-height: var(--topbar-h); }
+	.app .list .folder-tabs { display: flex; }
 	.app .list { border-right: 0; }
 	.app.has-chat > .list { display: none; }
 	.app:not(.has-chat) > .convo { display: none; }
@@ -1172,6 +1167,10 @@ dialog.modal.ai-sheet[open] { display: flex; flex-direction: column; height: 92d
 	/* The sender's avatar keeps its drawn size; the padding makes the target 44px. */
 	.avatar-btn { padding: 6px; margin: -6px; }
 	.icon-btn { min-width: 44px; }
+}
+/* A tapped button keeps its hover on touch screens: in the top bar only the current screen looks picked. */
+@media (hover: none) {
+	.rail .icon-btn:not([aria-current]):hover { background: transparent; color: var(--c-icon-muted); }
 }
 /* Touch and narrow screens: no hover affordances (long press opens the menus); one column, no width handle. */
 @media (max-width: 760px), (pointer: coarse) {

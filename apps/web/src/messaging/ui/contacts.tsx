@@ -1,5 +1,5 @@
 // Contacts (mockups/chat.html#contacts): the list you curate yourself, opened
-// from "Danh bạ" in the folder rail (narrow screens: the list header), A–Z
+// from "Danh bạ" in the folder rail (narrow screens: the top bar), A–Z
 // with a letter over each group. Rows show the @username and presence as
 // each person's privacy allows; the search matches names without accents. A
 // row opens the profile card on the right (full screen on narrow screens,
@@ -118,9 +118,6 @@ export function ContactsView({ userId }: { userId: number }) {
 		<>
 			<section className="list" aria-label={t.title}>
 				<div className="list-head">
-					<Link to={paths.home} className="icon-btn narrow-only" aria-label={copy.convo.backToList}>
-						<Icon name="back" />
-					</Link>
 					<label className="search-field">
 						<Icon name="search" small />
 						<span className="sr-only">{t.search}</span>

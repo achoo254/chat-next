@@ -51,9 +51,9 @@ describe("chat list", () => {
 		renderMessaging(demo.fixture);
 		await screen.findByRole("list", { name: "Danh sách chat" }, LONG);
 		const tabs = screen.getByRole("tablist", { name: "Lọc chat" });
-		// The folders, Telegram and Zalo (always listed), then AI Agent, which opens its own screen.
-		expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Tất cả", "Cá nhân", "Nhóm", "Bot", "Chưa đọc", "Cần trả lời", "Telegram", "Zalo", "AI Agent"]);
-		expect(within(tabs).getByRole("tab", { name: "AI Agent" }).getAttribute("href")).toBe("/ai");
+		// The folders, then Telegram and Zalo (always listed); AI Agent is in the top bar.
+		expect(within(tabs).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Tất cả", "Cá nhân", "Nhóm", "Bot", "Chưa đọc", "Cần trả lời", "Telegram", "Zalo"]);
+		expect(within(screen.getByRole("navigation", { name: "Điều hướng" })).getByRole("link", { name: "AI Agent" }).getAttribute("href")).toBe("/ai");
 		fireEvent.keyDown(document, { key: "5", ctrlKey: true });
 		await waitFor(() => expect(within(tabs).getByRole("tab", { name: "Chưa đọc" }).getAttribute("aria-selected")).toBe("true"));
 		fireEvent.keyDown(document, { key: "6", ctrlKey: true });

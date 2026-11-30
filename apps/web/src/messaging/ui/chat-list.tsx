@@ -1,6 +1,5 @@
-// The chat list column: search box, filter tabs and the header with the
-// account menu, Settings, Contacts and New chat (narrow screens, mockups/chat.html#narrow)
-// and the dialog list. Rows have a fixed height per kind and are absolutely
+// The chat list column: search box with New chat beside it, filter tabs
+// (narrow screens) and the dialog list. Rows have a fixed height per kind and are absolutely
 // positioned, and only the rows in view (plus a margin) are mounted. The
 // "Chưa đọc" filter keeps a chat you just read until you change filters, so
 // the list does not jump (#list-states). Alt+↑/↓ opens the chat above/below.
@@ -9,18 +8,13 @@
 // for this file) and changed no timing in test/perf.
 "use no memo";
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from "react";
-import type { SelfUser } from "../../api/adapters.ts";
-import { brand } from "../../brand.ts";
-import { EcosystemAppSwitcher } from "../../components/ecosystem-app-switcher.tsx";
 import { Icon } from "../../components/icon.tsx";
-import { Link, navigate, paths } from "../../router.tsx";
+import { navigate, paths } from "../../router.tsx";
 import { useCopy } from "../copy/use-copy.ts";
 import { inFolder, type Folder } from "../data/format.ts";
 import { useBackendValue, useListEntries, useListStatus } from "../data/services.tsx";
-import { AccountMenuSlot } from "./account-menu-slot.tsx";
 import { ChatRow, ROW_HEIGHT, TWO_LINE_ROW_HEIGHT } from "./chat-row.tsx";
 import { FolderTabs } from "./folder-rail.tsx";
-import { ContactsGlyph } from "./contacts-glyph.tsx";
 import { useUi } from "./ui-context.tsx";
 
 const OVERSCAN_PX = 320;
@@ -37,7 +31,6 @@ interface Kept {
 }
 
 interface ChatListProps {
-	self: SelfUser;
 	folder: Folder;
 	/** The app folder picked (Chat Bridge), or null when a built-in folder is. */
 	app: string | null;
@@ -51,7 +44,7 @@ interface ChatListProps {
 /** The search shortcut as this platform writes it (⌘K on Apple, Ctrl K elsewhere). */
 const SEARCH_SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K";
 
-export function ChatListColumn({ self, folder, app, onFolder, onApp, currentChatId, searchRef, onVisibleChats }: ChatListProps) {
+export function ChatListColumn({ folder, app, onFolder, onApp, currentChatId, searchRef, onVisibleChats }: ChatListProps) {
 	const copy = useCopy();
 	const ui = useUi();
 	const [query, setQuery] = useState("");
@@ -66,20 +59,6 @@ export function ChatListColumn({ self, folder, app, onFolder, onApp, currentChat
 
 	return (
 		<section className="list" aria-label={copy.list.label}>
-			<header className="n-head narrow-only">
-				<AccountMenuSlot self={self} />
-				<Link to={paths.settingsList} className="icon-btn" aria-label={copy.folders.settings}>
-					<Icon name="settings" />
-				</Link>
-				<h2>{brand.appName}</h2>
-				<EcosystemAppSwitcher placement="bottom-end" className="n-head-switcher" />
-				<Link to={paths.contacts()} className="icon-btn" aria-label={copy.folders.contacts}>
-					<ContactsGlyph />
-				</Link>
-				<button type="button" className="icon-btn" aria-label={copy.list.newChat} onClick={() => ui.dialog.set({ kind: "newChat" })}>
-					<Icon name="plus" />
-				</button>
-			</header>
 			<div className="list-head">
 				<label className="search-field">
 					<Icon name="search" small />
@@ -97,7 +76,7 @@ export function ChatListColumn({ self, folder, app, onFolder, onApp, currentChat
 						{SEARCH_SHORTCUT}
 					</span>
 				</label>
-				<button type="button" className="icon-btn hide-narrow" aria-label={copy.list.newChat} onClick={() => ui.dialog.set({ kind: "newChat" })}>
+				<button type="button" className="icon-btn" aria-label={copy.list.newChat} onClick={() => ui.dialog.set({ kind: "newChat" })}>
 					<Icon name="plus" />
 				</button>
 			</div>
@@ -157,8 +136,7 @@ interface DialogsProps {
 
 /**
  * Phones (mockups/mobile.html#list): scrolling the chats down folds the
- * search box and shrinks the header (styles: .list.scrolled); back at the
- * top it unfolds. It folds only when the chats still overflow once the
+ * search box (styles: .list.scrolled); back at the top it unfolds. It folds only when the chats still overflow once the
  * search box is gone, so the list never jumps back to the top.
  */
 function collapseHead(chats: HTMLElement): void {

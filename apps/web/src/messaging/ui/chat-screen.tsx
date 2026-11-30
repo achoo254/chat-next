@@ -22,6 +22,7 @@ import { CompactWindow } from "./compact-window.tsx";
 import { Conversation, EmptyConversation, preloadComposer } from "./conversation.tsx";
 import { DialogHost, dialogPreload } from "./dialog-host.tsx";
 import { FolderRail } from "./folder-rail.tsx";
+import { TopBar } from "./top-bar.tsx";
 import { ListResizer } from "./list-resizer.tsx";
 import { MiniAppChipSlot, MiniAppLayer } from "./mini-app-slot.tsx";
 import {
@@ -235,7 +236,7 @@ export function ChatScreen({ self, route, folder, app: pickedApp, onFolder: setF
 
 	const open = chatId !== 0 || (contacts && route.userId !== 0);
 	const adminMode = panel !== "chat";
-	const classes = ["app", "folders", showInfo || miniAppDocked || showAi ? "" : "no-info", showAi ? "ai-open" : "", open ? "has-chat" : "", adminMode ? "admin-mode" : ""]
+	const classes = ["app", "folders", showInfo || miniAppDocked || showAi ? "" : "no-info", showAi ? "ai-open" : "", open ? "has-chat" : "", chatId !== 0 ? "in-chat" : "", adminMode ? "admin-mode" : ""]
 		.filter(Boolean)
 		.join(" ");
 
@@ -243,6 +244,7 @@ export function ChatScreen({ self, route, folder, app: pickedApp, onFolder: setF
 		<UiContext value={ui}>
 			<div className={classes} ref={appRef}>
 				<FolderRail self={self} folder={contacts ? null : folder} app={app} onFolder={pickFolder} onApp={pickApp} />
+				<TopBar self={self} route={route} />
 				{contacts ? (
 					<LoaderBoundary frame={(loader) => <section className="list">{loader}</section>}>
 						<ContactsView userId={route.userId} />
@@ -254,7 +256,7 @@ export function ChatScreen({ self, route, folder, app: pickedApp, onFolder: setF
 								<TopicListColumn chat={chat} title={title} topics={topics} currentTopicId={topic?.id ?? 0} />
 							</Suspense>
 						) : (
-							<ChatListColumn self={self} folder={folder} app={app} onFolder={setFolder} onApp={setApp} currentChatId={chatId} searchRef={searchRef} onVisibleChats={onVisibleChats} />
+							<ChatListColumn folder={folder} app={app} onFolder={setFolder} onApp={setApp} currentChatId={chatId} searchRef={searchRef} onVisibleChats={onVisibleChats} />
 						)}
 						{chatId === 0 ? (
 							<EmptyConversation />

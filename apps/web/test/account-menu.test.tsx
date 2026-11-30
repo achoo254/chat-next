@@ -100,10 +100,10 @@ describe("account menu", () => {
 		expect(drawsChatAvatar({ idpPicture: "http://example.com/p.png" })).toBe(true);
 	});
 
-	it("heads the narrow chat list's top bar", async () => {
+	it("heads the top bar of narrow screens", async () => {
 		renderSignedIn(SELF);
 		await folderRail();
-		const bar = document.querySelector<HTMLElement>("section.list header.n-head");
+		const bar = document.querySelector<HTMLElement>(".app > nav.rail");
 		if (!bar) throw new Error("no top bar");
 		const { menu } = await accountMenu(bar);
 		expect(bar.firstElementChild?.contains(menu)).toBe(true);
