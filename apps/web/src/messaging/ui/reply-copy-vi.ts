@@ -159,7 +159,7 @@ export const viReply = {
 		byDefault: (value: string) => (value === "" ? "Theo mặc định" : `Theo mặc định (${value})`),
 		own: "Chat có cài đặt riêng",
 		ownNone: "Chưa có chat nào. Đặt trong Thông tin chat › Trợ lý AI.",
-		unnamed: "Chat",
+		unnamed: "Cuộc trò chuyện",
 		hasInstructions: "Có lời dặn",
 		section: "Trợ lý AI",
 		hiddenNote: "Chat đang ẩn với AI: các cài đặt dưới đây được giữ nhưng không có tác dụng.",
