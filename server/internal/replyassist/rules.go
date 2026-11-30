@@ -24,25 +24,40 @@ type chatInfo struct {
 	InboxLevel string
 	// Floor: the owner sees no message at or below it.
 	Floor int64
+	// VisibleFrom is the owner's chat_members.visible_from_seq: it grows when
+	// they clear the history.
+	VisibleFrom int64
 }
 
 // eligibleChat applies the chat rules for owner: an active member, the chat
 // synced with Telegram by the owner's own bridge account, not hidden from
-// AI. ErrChatNotFound, ErrNotTelegram or ErrHidden otherwise.
+// AI. ErrChatNotFound, ErrNotTelegram or ErrHidden otherwise. See
+// lockedEligibleChat for a caller that writes.
 func (s *Service) eligibleChat(ctx context.Context, q querier, owner, chatID int64) (chatInfo, error) {
+	return s.loadEligibleChat(ctx, q, owner, chatID, "")
+}
+
+// lockedEligibleChat is eligibleChat holding the owner's member row until
+// the transaction ends: hiding, leaving or clearing the chat (which forget
+// its analyses) commits before this reads or after the caller's writes.
+func (s *Service) lockedEligibleChat(ctx context.Context, tx pgx.Tx, owner, chatID int64) (chatInfo, error) {
+	return s.loadEligibleChat(ctx, tx, owner, chatID, " FOR SHARE OF m")
+}
+
+func (s *Service) loadEligibleChat(ctx context.Context, q querier, owner, chatID int64, lock string) (chatInfo, error) {
 	c := chatInfo{ID: chatID}
 	var hidden, telegram bool
 	err := q.QueryRow(ctx, `
 		SELECT c.last_seq, c.type = 'private',
 			coalesce(CASE WHEN p.user_low = $2 THEN p.user_high ELSE p.user_low END, 0),
-			m.hidden_from_ai, m.inbox_level, greatest(m.joined_seq, m.visible_from_seq - 1),
+			m.hidden_from_ai, m.inbox_level, greatest(m.joined_seq, m.visible_from_seq - 1), m.visible_from_seq,
 			EXISTS (SELECT 1 FROM external_chats x JOIN external_accounts a ON a.id = x.account_id
 				WHERE x.chat_id = c.id AND a.owner_id = $2 AND a.source = 'telegram')
 		FROM chats c
 		JOIN chat_members m ON m.chat_id = c.id AND m.user_id = $2 AND m.left_at IS NULL AND m.banned_at IS NULL
 		LEFT JOIN private_chats p ON p.chat_id = c.id
-		WHERE c.id = $1 AND c.tenant_id = $3 AND c.deleted_at IS NULL`,
-		chatID, owner, s.tenantID).Scan(&c.LastSeq, &c.Private, &c.PeerID, &hidden, &c.InboxLevel, &c.Floor, &telegram)
+		WHERE c.id = $1 AND c.tenant_id = $3 AND c.deleted_at IS NULL`+lock,
+		chatID, owner, s.tenantID).Scan(&c.LastSeq, &c.Private, &c.PeerID, &hidden, &c.InboxLevel, &c.Floor, &c.VisibleFrom, &telegram)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return chatInfo{}, ErrChatNotFound

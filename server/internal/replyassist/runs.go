@@ -58,7 +58,7 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 		if err != nil {
 			return err
 		}
-		profiles, items, err := chatProfiles(ctx, tx, owner, c.ID)
+		profiles, items, err := chatProfilesForAI(ctx, tx, owner, c.ID)
 		if err != nil {
 			return err
 		}
@@ -77,8 +77,8 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 		}
 		var runID int64
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO reply_analysis_runs (owner_id, chat_id, machine_id, day, opus, deep) VALUES ($1, $2, $3, $4, $5, $6)
-			RETURNING id`, owner, c.ID, b.MachineID, day, opus, b.Deep).Scan(&runID); err != nil {
+			INSERT INTO reply_analysis_runs (owner_id, chat_id, machine_id, day, visible_from_seq, opus, deep)
+			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, owner, c.ID, b.MachineID, day, c.VisibleFrom, opus, b.Deep).Scan(&runID); err != nil {
 			return fmt.Errorf("replyassist: begin run: %w", err)
 		}
 		u.Runs++
@@ -114,15 +114,15 @@ func bossWaits(ctx context.Context, q querier, owner, chatID int64, seqs []int64
 	return boss, nil
 }
 
-// voiceExamples lists owner's recent drafts with what they sent, from
-// chats they are in and did not hide from AI, newest first.
+// voiceExamples lists owner's recent drafts with what they sent, as they
+// were or lightly edited (a heavy edit may be another message), from chats they are in and did not hide from AI, newest first.
 func voiceExamples(ctx context.Context, q querier, owner int64) ([]*appv1.VoiceExample, error) {
 	rows, err := q.Query(ctx, `
 		SELECT o.draft_text, msg.text FROM reply_draft_outcomes o
 		JOIN messages msg ON msg.chat_id = o.chat_id AND msg.seq = o.sent_seq AND msg.from_id = o.owner_id AND msg.deleted_at IS NULL
 		JOIN chat_members m ON m.chat_id = o.chat_id AND m.user_id = o.owner_id AND m.left_at IS NULL AND NOT m.hidden_from_ai
-		WHERE o.owner_id = $1 AND o.outcome IN ('sent', 'edited') AND o.draft_text <> '' AND msg.text <> ''
-		ORDER BY o.created_at DESC, o.id DESC LIMIT $2`, owner, maxVoiceExamples)
+		WHERE o.owner_id = $1 AND o.outcome IN ('sent', 'edited') AND o.edit_ratio <= $3 AND o.draft_text <> '' AND msg.text <> ''
+		ORDER BY o.created_at DESC, o.id DESC LIMIT $2`, owner, maxVoiceExamples, lightEdit)
 	if err != nil {
 		return nil, fmt.Errorf("replyassist: voice examples: %w", err)
 	}

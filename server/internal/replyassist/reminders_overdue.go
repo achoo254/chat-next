@@ -101,16 +101,20 @@ func (r *Reminders) remindOwner(ctx context.Context, owner int64, items []overdu
 			keep[id] = true
 		}
 		due := items[:0:0]
+		// The due time is part of what caused the message: an item put off
+		// and overdue again is not the message sent the first time.
+		var cause []int64
 		for _, it := range items {
 			if keep[it.ID] {
 				due = append(due, it)
+				cause = append(cause, it.ID, it.Due.Unix())
 			}
 		}
 		c, err := r.copyFor(ctx, owner)
 		if err != nil {
 			return err
 		}
-		_, err = r.deliver(ctx, owner, overdueText(c, r.deps.Origin, due), noticeRandomID("overdue", marked...))
+		_, err = r.deliver(ctx, owner, overdueText(c, r.deps.Origin, due), noticeRandomID("overdue", cause...))
 		return err
 	})
 }

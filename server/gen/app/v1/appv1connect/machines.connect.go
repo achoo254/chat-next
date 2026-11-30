@@ -472,10 +472,13 @@ type MachineAgentServiceClient interface {
 	// budget.
 	BeginChatAnalysis(context.Context, *connect.Request[v1.BeginChatAnalysisRequest]) (*connect.Response[v1.BeginChatAnalysisResponse], error)
 	// Stores the result of a run of BeginChatAnalysis and tells the owner's
-	// devices (UpdateChatAnalysis). A result that read no newer message than
-	// the stored one is dropped (stored false): through_seq only moves
-	// forward. AI fields and open items are written only for people the owner
-	// keeps a profile of; the others are dropped. The same chat rules as
+	// devices (UpdateChatAnalysis). A result is dropped (stored false) when a
+	// stored one read further, or read as far, was stored after this run
+	// began and is at least as deep, or when the owner cleared the history
+	// since the run began. A run asked again with no new message replaces
+	// the stored one. AI fields and open items are written only for people the owner
+	// keeps a profile of; the others, and findings out of their bounds, are
+	// dropped. The same chat rules as
 	// BeginChatAnalysis apply again. Fails with not_found "run_not_found" for
 	// a run that is not this machine's, already finished or older than 15
 	// minutes, and invalid_argument for a malformed result.
@@ -745,10 +748,13 @@ type MachineAgentServiceHandler interface {
 	// budget.
 	BeginChatAnalysis(context.Context, *connect.Request[v1.BeginChatAnalysisRequest]) (*connect.Response[v1.BeginChatAnalysisResponse], error)
 	// Stores the result of a run of BeginChatAnalysis and tells the owner's
-	// devices (UpdateChatAnalysis). A result that read no newer message than
-	// the stored one is dropped (stored false): through_seq only moves
-	// forward. AI fields and open items are written only for people the owner
-	// keeps a profile of; the others are dropped. The same chat rules as
+	// devices (UpdateChatAnalysis). A result is dropped (stored false) when a
+	// stored one read further, or read as far, was stored after this run
+	// began and is at least as deep, or when the owner cleared the history
+	// since the run began. A run asked again with no new message replaces
+	// the stored one. AI fields and open items are written only for people the owner
+	// keeps a profile of; the others, and findings out of their bounds, are
+	// dropped. The same chat rules as
 	// BeginChatAnalysis apply again. Fails with not_found "run_not_found" for
 	// a run that is not this machine's, already finished or older than 15
 	// minutes, and invalid_argument for a malformed result.

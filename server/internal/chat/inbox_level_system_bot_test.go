@@ -10,7 +10,7 @@ import (
 
 // The server raises the chat with the assistant to now after a reminder;
 // writing in it or reading it to its newest message puts it back to none,
-// and a muted chat keeps none.
+// and a chat already read or muted keeps none.
 func TestSystemBotInboxLevelIsRaisedByTheServerAndClearedByReadingOrWriting(t *testing.T) {
 	h := newHarness(t, nil)
 	ctx := context.Background()
@@ -27,6 +27,9 @@ func TestSystemBotInboxLevelIsRaisedByTheServerAndClearedByReadingOrWriting(t *t
 		return d.GetInboxLevel()
 	}
 
+	// The first message of the user lets the bot write.
+	h.send(user, chatID, "chào")
+	h.send(bot, chatID, "nhắc việc")
 	got, err := h.svc.RaiseSystemBotInbox(ctx, user, chatID)
 	if err != nil {
 		t.Fatal(err)
@@ -42,11 +45,12 @@ func TestSystemBotInboxLevelIsRaisedByTheServerAndClearedByReadingOrWriting(t *t
 	}
 
 	// Writing in it clears it.
-	sent := h.send(user, chatID, "cảm ơn")
+	h.send(user, chatID, "cảm ơn")
 	if level() != appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED {
 		t.Fatal("writing kept the level")
 	}
 	// So does reading it to its newest message.
+	sent := h.send(bot, chatID, "nhắc nữa")
 	if _, err := h.svc.RaiseSystemBotInbox(ctx, user, chatID); err != nil {
 		t.Fatal(err)
 	}
@@ -56,8 +60,16 @@ func TestSystemBotInboxLevelIsRaisedByTheServerAndClearedByReadingOrWriting(t *t
 	if level() != appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED {
 		t.Fatal("reading kept the level")
 	}
+	// Read before the server raises it (the user had it open): stays none.
+	if read, err := h.svc.RaiseSystemBotInbox(ctx, user, chatID); err != nil || read.Applied || read.Raised {
+		t.Fatalf("already read = %+v, %v", read, err)
+	}
+	if level() != appv1.InboxLevel_INBOX_LEVEL_UNSPECIFIED {
+		t.Fatal("a read chat got a level")
+	}
 
 	// A muted chat keeps none.
+	h.send(bot, chatID, "nhắc lần ba")
 	if _, err := h.svc.SetDialogMute(ctx, user, chatID, 0, true); err != nil {
 		t.Fatal(err)
 	}

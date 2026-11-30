@@ -10,8 +10,12 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// maxOpenPerProfile bounds the open items of one person.
-const maxOpenPerProfile = 100
+const (
+	// maxOpenPerProfile bounds the open items of one person.
+	maxOpenPerProfile = 100
+	// maxDueAt bounds a due time (2100-01-01 UTC).
+	maxDueAt = 4_102_444_800
+)
 
 const itemColumns = `o.id, o.profile_user_id, o.chat_id, o.text, o.direction, o.due_at, o.status,
 	coalesce(o.source_analysis_id, 0), o.reminded_at, o.created_at, o.updated_at`
@@ -55,7 +59,8 @@ func (s *Service) ListOpenItems(ctx context.Context, owner, profileUserID int64,
 		AND (o.status = 'open' OR ($3 AND o.updated_at > now() - interval '30 days'))`, 200, owner, profileUserID, includeClosed)
 }
 
-// UpdateOpenItem changes the status, text or due time of owner's item.
+// UpdateOpenItem changes the status, text or due time of owner's item. A
+// new due time is reminded anew.
 func (s *Service) UpdateOpenItem(ctx context.Context, owner int64, m *appv1.UpdateOpenItemRequest) (*appv1.OpenItem, error) {
 	status := ""
 	if m.GetStatus() != appv1.OpenItemStatus_OPEN_ITEM_STATUS_UNSPECIFIED {
@@ -72,14 +77,15 @@ func (s *Service) UpdateOpenItem(ctx context.Context, owner int64, m *appv1.Upda
 		}
 		text = &t
 	}
-	if m.DueAt != nil && m.GetDueAt() < 0 {
-		return nil, invalid("due_at must be Unix seconds or 0")
+	if m.DueAt != nil && (m.GetDueAt() < 0 || m.GetDueAt() > maxDueAt) {
+		return nil, invalid("due_at must be Unix seconds before the year 2100, or 0")
 	}
 	rows, err := s.pool.Query(ctx, `
 		UPDATE contact_open_items o SET
 			status = CASE WHEN $3 = '' THEN o.status ELSE $3 END,
 			text = coalesce($4, o.text),
-			due_at = CASE WHEN $5 THEN $6 ELSE o.due_at END,
+			due_at = CASE WHEN $5 THEN $6::timestamptz ELSE o.due_at END,
+			reminded_at = CASE WHEN $5 AND o.due_at IS DISTINCT FROM $6::timestamptz THEN NULL ELSE o.reminded_at END,
 			updated_at = now()
 		WHERE o.id = $1 AND o.owner_id = $2
 		RETURNING `+itemColumns,
@@ -99,14 +105,15 @@ func (s *Service) UpdateOpenItem(ctx context.Context, owner int64, m *appv1.Upda
 }
 
 // addFoundItem adds an item an analysis found, for a Telegram person owner
-// keeps a profile of who is in the chat, unless an open item of theirs in
-// the chat has the same text or they hold maxOpenPerProfile open items;
-// added reports whether it was.
+// keeps a profile of who is in the chat, unless it is out of its bounds, an
+// item of theirs in the chat that is open or was closed in the last 30 days
+// has the same text (a later run reads the same messages again), or they
+// hold maxOpenPerProfile open items; added reports whether it was.
 func addFoundItem(ctx context.Context, q querier, owner, chatID, analysisID int64, f *appv1.FoundOpenItem) (bool, error) {
 	text, ok := cleanText(f.GetText(), maxItemText, true)
 	direction, okDir := directionNames[f.GetDirection()]
-	if !ok || text == "" || !okDir || f.GetDueAt() < 0 {
-		return false, invalid("open_items: text of 1 to 500 characters, a direction and a due_at of 0 or more are required")
+	if !ok || text == "" || !okDir || f.GetDueAt() < 0 || f.GetDueAt() > maxDueAt {
+		return false, nil
 	}
 	tag, err := q.Exec(ctx, `
 		INSERT INTO contact_open_items (owner_id, profile_user_id, chat_id, text, direction, due_at, source_analysis_id)
@@ -114,7 +121,8 @@ func addFoundItem(ctx context.Context, q querier, owner, chatID, analysisID int6
 		WHERE p.owner_id = $1 AND p.user_id = $2 AND p.app = 'telegram'
 			AND EXISTS (SELECT 1 FROM chat_members m WHERE m.chat_id = $3 AND m.user_id = $2 AND m.left_at IS NULL)
 			AND NOT EXISTS (SELECT 1 FROM contact_open_items o WHERE o.owner_id = $1 AND o.profile_user_id = $2
-				AND o.chat_id = $3 AND o.status = 'open' AND o.text = $4)
+				AND o.chat_id = $3 AND o.text = $4
+				AND (o.status = 'open' OR o.updated_at > now() - interval '30 days'))
 			AND (SELECT count(*) FROM contact_open_items o WHERE o.owner_id = $1 AND o.profile_user_id = $2 AND o.status = 'open') < $8`,
 		owner, f.GetUserId(), chatID, text, direction, timeOrNil(f.GetDueAt()), analysisID, maxOpenPerProfile)
 	if err != nil {

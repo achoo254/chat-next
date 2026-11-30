@@ -44,27 +44,25 @@ func checkPut(m *appv1.PutChatAnalysisRequest) error {
 
 // applyFindings writes the AI fields and open items of a stored analysis,
 // only for Telegram people owner keeps a profile of who are members of the
-// chat; the others are dropped. It returns the people whose profile changed.
+// chat; the others are dropped, and so is a finding out of its bounds (one
+// bad finding must not lose a run's whole result). AI fields with a source
+// chat the owner hides from AI stay as they are, for when it is shown
+// again. It returns the people whose profile changed.
 func applyFindings(ctx context.Context, q querier, owner, chatID, analysisID int64, m *appv1.PutChatAnalysisRequest) ([]int64, error) {
 	var touched []int64
 	for _, u := range m.GetProfileUpdates() {
 		summary, ok := cleanText(u.GetAiSummary(), maxSummary, true)
-		if !ok {
-			return nil, invalid("profile_updates: ai_summary must be up to 2000 characters")
-		}
-		topics, ok := cleanList(u.GetAiTopics())
-		if !ok {
-			return nil, invalid("profile_updates: ai_topics holds at most 20 topics of up to 64 characters")
-		}
-		if summary == "" && len(topics) == 0 {
+		topics, okTopics := cleanList(u.GetAiTopics())
+		if !ok || !okTopics || summary == "" && len(topics) == 0 {
 			continue
 		}
 		tag, err := q.Exec(ctx, `
 			UPDATE contact_profiles p SET
 				ai_summary = CASE WHEN $3 = '' THEN p.ai_summary ELSE $3 END,
 				ai_topics = CASE WHEN cardinality($4::text[]) = 0 THEN p.ai_topics ELSE $4 END,
+				ai_source_chats = CASE WHEN $5 = ANY(p.ai_source_chats) THEN p.ai_source_chats ELSE p.ai_source_chats || $5::bigint END,
 				ai_updated_at = now(), updated_at = now()
-			WHERE p.owner_id = $1 AND p.user_id = $2 AND p.app = 'telegram'
+			WHERE p.owner_id = $1 AND p.user_id = $2 AND p.app = 'telegram' AND NOT `+sourceHidden+`
 				AND EXISTS (SELECT 1 FROM chat_members m WHERE m.chat_id = $5 AND m.user_id = $2 AND m.left_at IS NULL)`,
 			owner, u.GetUserId(), summary, topics, chatID)
 		if err != nil {

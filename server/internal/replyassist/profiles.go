@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	appv1 "app.local/server/gen/app/v1"
@@ -103,6 +104,9 @@ func (s *Service) UpsertContactProfile(ctx context.Context, owner int64, m *appv
 				address_form = excluded.address_form, role = excluded.role, department = excluded.department,
 				projects = excluded.projects, notes = excluded.notes,
 				ai_summary = coalesce($10, contact_profiles.ai_summary), ai_topics = coalesce($11, contact_profiles.ai_topics),
+				-- Emptied AI fields come from no chat any more.
+				ai_source_chats = CASE WHEN coalesce($10, contact_profiles.ai_summary) = ''
+					AND cardinality(coalesce($11, contact_profiles.ai_topics)) = 0 THEN '{}' ELSE contact_profiles.ai_source_chats END,
 				updated_at = now()`,
 			owner, m.GetUserId(), app, in.displayName, in.addressForm, in.role, in.department, in.projects, in.notes,
 			in.summaryArg(), in.topicsArg()); err != nil {
@@ -138,9 +142,45 @@ func (s *Service) DeleteContactProfile(ctx context.Context, owner, userID int64)
 	return nil
 }
 
+// sourceHidden: owner hides from AI a chat that wrote the AI fields of
+// profile p.
+const sourceHidden = `EXISTS (SELECT 1 FROM chat_members h
+	WHERE h.user_id = p.owner_id AND h.chat_id = ANY(p.ai_source_chats) AND h.hidden_from_ai)`
+
+// chatProfilesForAI is chatProfiles as a run may read it: no AI fields
+// with a source chat the owner hides from AI, and no open items of a chat
+// they hide or left. The owner still sees both (chatProfiles).
+func chatProfilesForAI(ctx context.Context, q querier, owner, chatID int64) ([]*appv1.ContactProfile, []*appv1.OpenItem, error) {
+	profiles, items, err := loadChatProfiles(ctx, q, owner, chatID, ` AND EXISTS (SELECT 1 FROM chat_members v
+		WHERE v.chat_id = o.chat_id AND v.user_id = o.owner_id AND v.left_at IS NULL AND NOT v.hidden_from_ai)`)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err := q.Query(ctx, `SELECT p.user_id FROM contact_profiles p WHERE p.owner_id = $1 AND `+sourceHidden, owner)
+	if err != nil {
+		return nil, nil, fmt.Errorf("replyassist: hidden profile sources: %w", err)
+	}
+	withheld, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, nil, fmt.Errorf("replyassist: hidden profile sources: %w", err)
+	}
+	for _, p := range profiles {
+		if slices.Contains(withheld, p.GetUserId()) {
+			p.AiSummary, p.AiTopics, p.AiUpdatedAt = "", nil, 0
+		}
+	}
+	return profiles, items, nil
+}
+
 // chatProfiles lists owner's profiles of the chat's active members (at
 // most 50) and their open items (at most 50, oldest due first).
 func chatProfiles(ctx context.Context, q querier, owner, chatID int64) ([]*appv1.ContactProfile, []*appv1.OpenItem, error) {
+	return loadChatProfiles(ctx, q, owner, chatID, "")
+}
+
+// loadChatProfiles is chatProfiles with itemFilter added to the condition
+// on the open items (alias o).
+func loadChatProfiles(ctx context.Context, q querier, owner, chatID int64, itemFilter string) ([]*appv1.ContactProfile, []*appv1.OpenItem, error) {
 	rows, err := q.Query(ctx, `
 		SELECT `+profileColumns+` FROM contact_profiles p
 		JOIN chat_members m ON m.chat_id = $2 AND m.user_id = p.user_id AND m.left_at IS NULL
@@ -156,7 +196,7 @@ func chatProfiles(ctx context.Context, q querier, owner, chatID int64) ([]*appv1
 	for i, p := range profiles {
 		ids[i] = p.GetUserId()
 	}
-	items, err := listItems(ctx, q, `o.owner_id = $1 AND o.profile_user_id = ANY($2) AND o.status = 'open'`, 50, owner, ids)
+	items, err := listItems(ctx, q, `o.owner_id = $1 AND o.profile_user_id = ANY($2) AND o.status = 'open'`+itemFilter, 50, owner, ids)
 	if err != nil {
 		return nil, nil, err
 	}

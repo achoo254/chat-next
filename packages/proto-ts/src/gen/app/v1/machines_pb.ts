@@ -1162,7 +1162,9 @@ export type BeginChatAnalysisResponse = Message<"app.v1.BeginChatAnalysisRespons
 
   /**
    * The profiles of the chat's people the owner keeps, and their open
-   * items (as GetChatAnalysis).
+   * items, as GetChatAnalysis without what comes from chats hidden from
+   * AI: no AI fields an analysis of such a chat wrote, no open items of
+   * such a chat or of one the owner left.
    *
    * @generated from field: repeated app.v1.ContactProfile profiles = 7;
    */
@@ -1264,8 +1266,9 @@ export type FoundOpenItem = Message<"app.v1.FoundOpenItem"> & {
   userId: bigint;
 
   /**
-   * 1 to 500 characters. An open item of the person with the same text in
-   * the same chat is not added again.
+   * 1 to 500 characters. An item of the person with the same text in the
+   * same chat that is open or was closed in the last 30 days is not added
+   * again.
    *
    * @generated from field: string text = 2;
    */
@@ -1277,7 +1280,7 @@ export type FoundOpenItem = Message<"app.v1.FoundOpenItem"> & {
   direction: OpenItemDirection;
 
   /**
-   * Unix seconds; 0 without one.
+   * Unix seconds before the year 2100; 0 without one.
    *
    * @generated from field: int64 due_at = 4 [jstype = JS_NUMBER];
    */
@@ -1306,8 +1309,8 @@ export type PutChatAnalysisRequest = Message<"app.v1.PutChatAnalysisRequest"> & 
   chatId: bigint;
 
   /**
-   * The newest message read: at most the chat's newest. Not above the
-   * stored analysis's: the result is dropped.
+   * The newest message read: at most the chat's newest. Below the stored
+   * analysis's: the result is dropped.
    *
    * @generated from field: int64 through_seq = 3 [jstype = JS_NUMBER];
    */
@@ -1868,10 +1871,13 @@ export const MachineAgentService: GenService<{
   },
   /**
    * Stores the result of a run of BeginChatAnalysis and tells the owner's
-   * devices (UpdateChatAnalysis). A result that read no newer message than
-   * the stored one is dropped (stored false): through_seq only moves
-   * forward. AI fields and open items are written only for people the owner
-   * keeps a profile of; the others are dropped. The same chat rules as
+   * devices (UpdateChatAnalysis). A result is dropped (stored false) when a
+   * stored one read further, or read as far, was stored after this run
+   * began and is at least as deep, or when the owner cleared the history
+   * since the run began. A run asked again with no new message replaces
+   * the stored one. AI fields and open items are written only for people the owner
+   * keeps a profile of; the others, and findings out of their bounds, are
+   * dropped. The same chat rules as
    * BeginChatAnalysis apply again. Fails with not_found "run_not_found" for
    * a run that is not this machine's, already finished or older than 15
    * minutes, and invalid_argument for a malformed result.

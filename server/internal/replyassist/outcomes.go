@@ -41,35 +41,54 @@ func (s *Service) RecordDraftOutcome(ctx context.Context, owner int64, m *appv1.
 	} else {
 		ratio = 0
 	}
+	return s.inTx(ctx, owner, func(tx pgx.Tx) error {
+		chatID, err := lockAnalysis(ctx, tx, owner, m.GetAnalysisId())
+		if err != nil {
+			return err
+		}
+		if sentSeq > 0 {
+			var mine bool
+			if err := tx.QueryRow(ctx, `
+				SELECT EXISTS (SELECT 1 FROM messages WHERE chat_id = $1 AND seq = $2 AND from_id = $3)`,
+				chatID, sentSeq, owner).Scan(&mine); err != nil {
+				return fmt.Errorf("replyassist: load sent message: %w", err)
+			}
+			if !mine {
+				return invalid("sent_seq must be a message the user sent in the analysed chat")
+			}
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO reply_draft_outcomes (owner_id, chat_id, analysis_id, draft_index, outcome, edit_ratio, draft_text, sent_seq)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			ON CONFLICT (analysis_id, draft_index) DO UPDATE SET outcome = excluded.outcome, edit_ratio = excluded.edit_ratio,
+				draft_text = excluded.draft_text, sent_seq = excluded.sent_seq, created_at = now()`,
+			owner, chatID, m.GetAnalysisId(), m.GetDraftIndex(), outcome, ratio, draft, sentSeq); err != nil {
+			return fmt.Errorf("replyassist: record draft outcome: %w", err)
+		}
+		return nil
+	})
+}
+
+// lockAnalysis returns the chat of owner's analysis, with the owner's
+// member row and then the analysis held until the transaction ends, in the
+// order hiding, leaving or clearing the chat takes them (it forgets both
+// the analysis and its outcomes). ErrAnalysisNotFound once it is gone.
+func lockAnalysis(ctx context.Context, tx pgx.Tx, owner, analysisID int64) (int64, error) {
 	var chatID int64
-	err := s.pool.QueryRow(ctx, `SELECT chat_id FROM chat_reply_analyses WHERE id = $1 AND owner_id = $2`,
-		m.GetAnalysisId(), owner).Scan(&chatID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrAnalysisNotFound
-	}
-	if err != nil {
-		return fmt.Errorf("replyassist: load analysis: %w", err)
-	}
-	if sentSeq > 0 {
-		var mine bool
-		if err := s.pool.QueryRow(ctx, `
-			SELECT EXISTS (SELECT 1 FROM messages WHERE chat_id = $1 AND seq = $2 AND from_id = $3)`,
-			chatID, sentSeq, owner).Scan(&mine); err != nil {
-			return fmt.Errorf("replyassist: load sent message: %w", err)
+	for _, sql := range []string{
+		`SELECT m.chat_id FROM chat_members m JOIN chat_reply_analyses a ON a.chat_id = m.chat_id AND a.owner_id = m.user_id
+			WHERE a.id = $1 AND m.user_id = $2 AND m.left_at IS NULL AND NOT m.hidden_from_ai FOR SHARE OF m`,
+		`SELECT chat_id FROM chat_reply_analyses WHERE id = $1 AND owner_id = $2 FOR KEY SHARE`,
+	} {
+		err := tx.QueryRow(ctx, sql, analysisID, owner).Scan(&chatID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, ErrAnalysisNotFound
 		}
-		if !mine {
-			return invalid("sent_seq must be a message the user sent in the analysed chat")
+		if err != nil {
+			return 0, fmt.Errorf("replyassist: load analysis: %w", err)
 		}
 	}
-	if _, err := s.pool.Exec(ctx, `
-		INSERT INTO reply_draft_outcomes (owner_id, chat_id, analysis_id, draft_index, outcome, edit_ratio, draft_text, sent_seq)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		ON CONFLICT (analysis_id, draft_index) DO UPDATE SET outcome = excluded.outcome, edit_ratio = excluded.edit_ratio,
-			draft_text = excluded.draft_text, sent_seq = excluded.sent_seq, created_at = now()`,
-		owner, chatID, m.GetAnalysisId(), m.GetDraftIndex(), outcome, ratio, draft, sentSeq); err != nil {
-		return fmt.Errorf("replyassist: record draft outcome: %w", err)
-	}
-	return nil
+	return chatID, nil
 }
 
 // GetReplyStats counts how owner used the drafts of the last 7 days.

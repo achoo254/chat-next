@@ -2473,7 +2473,9 @@ type BeginChatAnalysisResponse struct {
 	Private    bool  `protobuf:"varint,5,opt,name=private,proto3" json:"private,omitempty"`
 	PeerUserId int64 `protobuf:"varint,6,opt,name=peer_user_id,json=peerUserId,proto3" json:"peer_user_id,omitempty"`
 	// The profiles of the chat's people the owner keeps, and their open
-	// items (as GetChatAnalysis).
+	// items, as GetChatAnalysis without what comes from chats hidden from
+	// AI: no AI fields an analysis of such a chat wrote, no open items of
+	// such a chat or of one the owner left.
 	Profiles  []*ContactProfile `protobuf:"bytes,7,rep,name=profiles,proto3" json:"profiles,omitempty"`
 	OpenItems []*OpenItem       `protobuf:"bytes,8,rep,name=open_items,json=openItems,proto3" json:"open_items,omitempty"`
 	// Up to 10 recent drafts of the owner with what they sent, newest first,
@@ -2681,11 +2683,12 @@ type FoundOpenItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The person (one the owner keeps a profile of).
 	UserId int64 `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	// 1 to 500 characters. An open item of the person with the same text in
-	// the same chat is not added again.
+	// 1 to 500 characters. An item of the person with the same text in the
+	// same chat that is open or was closed in the last 30 days is not added
+	// again.
 	Text      string            `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	Direction OpenItemDirection `protobuf:"varint,3,opt,name=direction,proto3,enum=app.v1.OpenItemDirection" json:"direction,omitempty"`
-	// Unix seconds; 0 without one.
+	// Unix seconds before the year 2100; 0 without one.
 	DueAt         int64 `protobuf:"varint,4,opt,name=due_at,json=dueAt,proto3" json:"due_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2753,8 +2756,8 @@ type PutChatAnalysisRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	RunId  int64                  `protobuf:"varint,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	ChatId int64                  `protobuf:"varint,2,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
-	// The newest message read: at most the chat's newest. Not above the
-	// stored analysis's: the result is dropped.
+	// The newest message read: at most the chat's newest. Below the stored
+	// analysis's: the result is dropped.
 	ThroughSeq int64 `protobuf:"varint,3,opt,name=through_seq,json=throughSeq,proto3" json:"through_seq,omitempty"`
 	// The model run: 1 to 64 characters of a-z, 0-9, ".", "_" and "-".
 	Model string `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`

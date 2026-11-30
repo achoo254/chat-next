@@ -5,6 +5,9 @@
 -- contact_profiles: what the user keeps of a person of their Telegram or
 -- Zalo bridge accounts ("Danh bạ" sections). Not the privacy contacts
 -- (contacts): no audience reads it. The AI fields are Telegram only.
+-- ai_source_chats are the chats whose analyses wrote the AI fields: while
+-- the user hides one of them from AI, the fields are neither handed to an
+-- AI nor changed by one.
 -- contact_open_items: what the user or the person still owes, found by an
 -- analysis, for people with a profile only; gone with the profile.
 -- chat_reply_analyses: the 5 newest results per (owner, chat); result is
@@ -12,7 +15,8 @@
 -- reply_draft_outcomes: what the user did with each draft; the draft text
 -- of sent drafts is the voice example of later runs.
 -- reply_analysis_runs: one row per BeginChatAnalysis, for the daily caps
--- (Asia/Saigon days) and to bind a result to its run; kept 2 days.
+-- (Asia/Saigon days) and to bind a result to its run; rows older than 8
+-- days go when the owner's next run begins.
 -- contact_role_suggestions: a machine's guess of a candidate's role.
 -- advisor_profiles gets the caps, machines the work credentials flag.
 --
@@ -40,6 +44,8 @@ CREATE TABLE contact_profiles (
 	notes text NOT NULL DEFAULT '' CHECK (char_length(notes) <= 2000),
 	ai_summary text NOT NULL DEFAULT '' CHECK (char_length(ai_summary) <= 2000),
 	ai_topics text[] NOT NULL DEFAULT '{}' CHECK (cardinality(ai_topics) <= 20),
+	-- No foreign keys: an id whose chat is gone matches no member row.
+	ai_source_chats bigint[] NOT NULL DEFAULT '{}',
 	ai_updated_at timestamptz,
 	created_at timestamptz NOT NULL DEFAULT now(),
 	updated_at timestamptz NOT NULL DEFAULT now(),
@@ -103,10 +109,13 @@ CREATE INDEX reply_draft_outcomes_chat_idx ON reply_draft_outcomes (owner_id, ch
 CREATE TABLE reply_analysis_runs (
 	id bigserial PRIMARY KEY,
 	owner_id bigint NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-	-- No foreign keys: a run is kept 2 days, only for counting.
+	-- No foreign keys: runs are pruned and only counted.
 	chat_id bigint NOT NULL,
 	machine_id bigint NOT NULL,
 	day date NOT NULL,
+	-- The owner's chat_members.visible_from_seq when the run began: a result
+	-- of a history cleared since is dropped.
+	visible_from_seq bigint NOT NULL,
 	opus boolean NOT NULL,
 	deep boolean NOT NULL,
 	created_at timestamptz NOT NULL DEFAULT now(),

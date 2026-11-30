@@ -8,10 +8,13 @@
 //   - A run is counted when it starts, against the owner's daily caps
 //     (Asia/Saigon days; 60 runs, 15 of them on the strong model, by
 //     default, changed in the settings).
-//   - A result is stored only when it read further than the stored one
-//     (through_seq only moves forward); the 5 newest per chat are kept.
+//   - A result is stored unless a stored one read further, or read as far
+//     and was stored after its run began (through_seq never moves back, and
+//     a run asked again replaces the stored one); the 5 newest per chat are
+//     kept.
 //   - AI fields and open items are written only for people the owner keeps
-//     a profile of, on Telegram, who are members of the analysed chat.
+//     a profile of, on Telegram, who are members of the analysed chat. A run
+//     reads none that come from a chat the owner hides from AI.
 //
 // The server never runs an AI and keeps no key: machines read the chat with
 // their own sign-in and send the result. Data lifecycle (hiding a chat from

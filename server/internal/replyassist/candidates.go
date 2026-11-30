@@ -22,15 +22,16 @@ const candidateFilter = `
 
 // ListContactCandidates lists the people who wrote the most in owner's
 // Telegram and Zalo chats in the last 30 days and have no profile yet.
-// Only chats owner is in are counted.
+// Only messages owner can see, in chats they are in and did not hide from
+// AI, are counted: a machine guesses the roles of these people.
 func (s *Service) ListContactCandidates(ctx context.Context, owner int64) ([]*appv1.ContactCandidate, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT u.id, a.source, u.name, count(*)::int, coalesce(s.role, '')
 		FROM external_accounts a
 		JOIN external_chats x ON x.account_id = a.id
-		JOIN chat_members cm ON cm.chat_id = x.chat_id AND cm.user_id = a.owner_id AND cm.left_at IS NULL
+		JOIN chat_members cm ON cm.chat_id = x.chat_id AND cm.user_id = a.owner_id AND cm.left_at IS NULL AND NOT cm.hidden_from_ai
 		JOIN messages msg ON msg.chat_id = x.chat_id AND msg.date > now() - interval '30 days'
-			AND msg.from_id <> a.owner_id AND msg.deleted_at IS NULL
+			AND msg.seq >= cm.visible_from_seq AND msg.from_id <> a.owner_id AND msg.deleted_at IS NULL
 		JOIN external_users eu ON eu.user_id = msg.from_id AND eu.account_id = a.id
 		JOIN users u ON u.id = msg.from_id AND u.tenant_id = $2
 		LEFT JOIN contact_role_suggestions s ON s.owner_id = a.owner_id AND s.user_id = u.id

@@ -13,8 +13,8 @@ import (
 // clock, strong-model runs when opus.
 func (f *fixture) runs(n int, opus bool) {
 	f.t.Helper()
-	f.exec(`INSERT INTO reply_analysis_runs (owner_id, chat_id, machine_id, day, opus, deep)
-		SELECT $1::bigint, $2::bigint, 1, $3::date, $4::boolean, false FROM generate_series(1, $5::int)`, f.owner, dmChat, f.svc.today(), opus, n)
+	f.exec(`INSERT INTO reply_analysis_runs (owner_id, chat_id, machine_id, day, visible_from_seq, opus, deep)
+		SELECT $1::bigint, $2::bigint, 1, $3::date, 0, $4::boolean, false FROM generate_series(1, $5::int)`, f.owner, dmChat, f.svc.today(), opus, n)
 }
 
 // Each level of each cap is warned of once per Asia/Saigon day, at 80% and
