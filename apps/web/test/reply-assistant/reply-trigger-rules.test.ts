@@ -14,7 +14,7 @@ import { eligibleMachines, pickWorkMachine, workMachineStatus } from "../../src/
 function machine(ref: string, lastSeenAt: number, options: { work?: boolean; conn?: "on" | "offline" | "connecting"; version?: string; info?: boolean } = {}) {
 	const kind = options.conn ?? "on";
 	const conn: Conn = kind === "offline" ? { kind, lastSeenMs: 0 } : { kind };
-	const version = options.version ?? "3.44.0";
+	const version = options.version ?? "3.45.0";
 	return {
 		entry: { ref, name: `Máy ${ref}`, lastSeenAt, agentVersion: version, workCredentials: options.work ?? true },
 		conn,
@@ -57,8 +57,8 @@ describe("pickWorkMachine", () => {
 
 	it("else the newest online one whose tunelo runs analyses, else the newest online", () => {
 		expect(pickWorkMachine([machine("1", 100), machine("2", 900), machine("3", 1000, { conn: "offline" })], [""])?.entry.ref).toBe("2");
-		expect(pickWorkMachine([machine("1", 100), machine("2", 900, { version: "3.43.0" })], [""])?.entry.ref).toBe("1");
-		expect(pickWorkMachine([machine("2", 900, { version: "3.43.0" })], [""])?.entry.ref).toBe("2");
+		expect(pickWorkMachine([machine("1", 100), machine("2", 900, { version: "3.44.0" })], [""])?.entry.ref).toBe("1");
+		expect(pickWorkMachine([machine("2", 900, { version: "3.44.0" })], [""])?.entry.ref).toBe("2");
 		expect(pickWorkMachine([machine("1", 100, { conn: "offline" })], [""])).toBeNull();
 	});
 
@@ -70,7 +70,7 @@ describe("pickWorkMachine", () => {
 	it("says why it cannot ask", () => {
 		expect(workMachineStatus(true, null)).toBe("loading");
 		expect(workMachineStatus(false, null)).toBe("none");
-		expect(workMachineStatus(false, machine("1", 1, { version: "3.43.0" }))).toBe("outdated");
+		expect(workMachineStatus(false, machine("1", 1, { version: "3.44.0" }))).toBe("outdated");
 		expect(workMachineStatus(false, machine("1", 1, { conn: "connecting" }))).toBe("connecting");
 		expect(workMachineStatus(false, machine("1", 1, { info: false }))).toBe("connecting");
 		expect(workMachineStatus(false, machine("1", 1))).toBe("ready");

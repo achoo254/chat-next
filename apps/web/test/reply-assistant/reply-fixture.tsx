@@ -29,7 +29,7 @@ export async function workMachine(device: KeyPair) {
 	const analyses: ChatAnalyze[] = [];
 	machine.handler = (frame) => {
 		const b = frame.body;
-		if (b.case === "machineInfoRequest") return [{ case: "machineInfo", value: { name: "PC", os: "win32", agentVersion: "3.44.0", maxSessions: 3, providers: [{ id: "claude", name: "Claude Code", loginState: LoginState.OK }] } }];
+		if (b.case === "machineInfoRequest") return [{ case: "machineInfo", value: { name: "PC", os: "win32", agentVersion: "3.45.0", maxSessions: 3, providers: [{ id: "claude", name: "Claude Code", loginState: LoginState.OK }] } }];
 		if (b.case === "chatAnalyze") {
 			analyses.push(b.value);
 			return [{ case: "chatAnalyzeState", value: { chatId: b.value.chatId, state: ChatAnalyzeStatus.RUNNING, model: "sonnet" } }];
@@ -40,7 +40,7 @@ export async function workMachine(device: KeyPair) {
 		return machine.factory(url);
 	} as unknown as typeof WebSocket;
 	const machines = new FakeMachines();
-	machines.add({ name: "PC", tunnelUrl: `wss://m-1.tunnel.${brand.domain}`, lastSeenAt: BigInt(Math.floor(Date.now() / 1000)), publicKey: machine.keys.publicKey, agentVersion: "3.44.0", workCredentials: true });
+	machines.add({ name: "PC", tunnelUrl: `wss://m-1.tunnel.${brand.domain}`, lastSeenAt: BigInt(Math.floor(Date.now() / 1000)), publicKey: machine.keys.publicKey, agentVersion: "3.45.0", workCredentials: true });
 	return { machine, machines, analyses };
 }
 

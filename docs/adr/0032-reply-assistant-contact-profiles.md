@@ -12,7 +12,7 @@ nơi (GitLab, hệ thống quản trị, ghi chú). Server không được giữ
 - **Chỉ chạy khi chủ mở chat, và chỉ với Telegram.** Không có hàng đợi hay vòng chạy nền gọi AI. Chat Zalo và chat ẩn với AI bị server từ chối
   (`server/internal/replyassist/rules.go`), không chỉ bị web ẩn nút.
 - **AI chạy ở máy tunelo mà web chọn, bằng tài khoản Claude của máy đó.** Web gửi frame `ChatAnalyze` mã hoá đầu cuối; máy gọi `BeginChatAnalysis`,
-  chạy một lượt `claude -p`, rồi gọi `PutChatAnalysis`. Server giữ kết quả để mọi thiết bị xem lại được khi máy tắt. Bản máy tối thiểu là tunelo 3.44.0.
+  chạy một lượt `claude -p`, rồi gọi `PutChatAnalysis`. Server giữ kết quả để mọi thiết bị xem lại được khi máy tắt. Bản máy tối thiểu là tunelo 3.45.0.
 - **AI không bao giờ gửi tin.** Bấm nháp chỉ đưa chữ vào ô soạn; người dùng tự gửi.
 - **Lượt chạy chỉ có công cụ đọc, theo danh sách tên cố định.** Vé MCP chỉ đọc của tunelo từ chối mọi tool ngoài danh sách (không suy từ danh sách
   tool ghi); Claude Code chạy không có tool sẵn có, không nạp cấu hình người dùng hay dự án, và chỉ dùng MCP của lượt đó. Tin nhắn là dữ liệu không
