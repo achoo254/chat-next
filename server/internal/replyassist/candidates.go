@@ -58,11 +58,8 @@ func (s *Service) ListContactCandidates(ctx context.Context, owner int64) ([]*ap
 
 // PutContactSuggestions keeps the roles a machine of owner guessed, for
 // people of owner's bridge accounts without a profile; it returns how many
-// it kept. A machine without work credentials is refused.
-func (s *Service) PutContactSuggestions(ctx context.Context, owner int64, workCredentials bool, list []*appv1.ContactSuggestion) (int32, error) {
-	if !workCredentials {
-		return 0, ErrNoCredentials
-	}
+// it kept.
+func (s *Service) PutContactSuggestions(ctx context.Context, owner int64, list []*appv1.ContactSuggestion) (int32, error) {
 	if len(list) > maxSuggestions {
 		return 0, invalid("suggestions holds at most 50")
 	}

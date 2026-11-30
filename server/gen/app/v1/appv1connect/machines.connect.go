@@ -461,11 +461,10 @@ type MachineAgentServiceClient interface {
 	// Starts one reply analysis of a chat of the machine's owner (the owner
 	// opened it, or asked again): counts the run against the owner's daily
 	// caps and returns what the machine needs to run it. The machine reads
-	// the messages itself, with its own sign-in. Only a machine that reports
-	// the work credentials (HeartbeatRequest.work_credentials) may call. The
+	// the messages itself, with its own sign-in. Any machine of the owner may
+	// call (work credentials are no longer needed since tunelo 3.46.0). The
 	// chat must be one the owner is in, synced with Telegram by the owner's
-	// own bridge account and not hidden from AI. Fails with
-	// permission_denied "no_work_credentials" for a machine without them,
+	// own bridge account and not hidden from AI. Fails with permission_denied
 	// "chat_not_telegram" or "chat_hidden_from_ai" for such a chat, not_found
 	// for a chat the owner is not in, resource_exhausted "reply_cap_reached"
 	// once the day's cap is spent, and "rate_limited" past the machine's
@@ -737,11 +736,10 @@ type MachineAgentServiceHandler interface {
 	// Starts one reply analysis of a chat of the machine's owner (the owner
 	// opened it, or asked again): counts the run against the owner's daily
 	// caps and returns what the machine needs to run it. The machine reads
-	// the messages itself, with its own sign-in. Only a machine that reports
-	// the work credentials (HeartbeatRequest.work_credentials) may call. The
+	// the messages itself, with its own sign-in. Any machine of the owner may
+	// call (work credentials are no longer needed since tunelo 3.46.0). The
 	// chat must be one the owner is in, synced with Telegram by the owner's
-	// own bridge account and not hidden from AI. Fails with
-	// permission_denied "no_work_credentials" for a machine without them,
+	// own bridge account and not hidden from AI. Fails with permission_denied
 	// "chat_not_telegram" or "chat_hidden_from_ai" for such a chat, not_found
 	// for a chat the owner is not in, resource_exhausted "reply_cap_reached"
 	// once the day's cap is spent, and "rate_limited" past the machine's

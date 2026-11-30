@@ -83,9 +83,9 @@ export type Machine = Message<"app.v1.Machine"> & {
   lastSeenAt: bigint;
 
   /**
-   * The machine reported its work credentials configured and checked
-   * (HeartbeatRequest.work_credentials): only such a machine runs reply
-   * analyses.
+   * What the machine last said in HeartbeatRequest.work_credentials. Webs
+   * before tunelo 3.46.0 offered only such machines for reply analyses;
+   * nothing requires it any more.
    *
    * @generated from field: bool work_credentials = 12;
    */
@@ -610,9 +610,10 @@ export type HeartbeatRequest = Message<"app.v1.HeartbeatRequest"> & {
   connectedDeviceKeys: Uint8Array[];
 
   /**
-   * The owner configured a folder of work credentials on this machine and
-   * the machine checked it (never the credentials themselves): it may run
-   * reply analyses (BeginChatAnalysis).
+   * tunelo 3.46.0 and later: true when the machine can run reply analyses,
+   * so webs that still read MachineInfo.work_credentials list it. Before,
+   * it meant a checked folder of work credentials. The server no longer
+   * requires it.
    *
    * @generated from field: bool work_credentials = 5;
    */
@@ -1854,11 +1855,10 @@ export const MachineAgentService: GenService<{
    * Starts one reply analysis of a chat of the machine's owner (the owner
    * opened it, or asked again): counts the run against the owner's daily
    * caps and returns what the machine needs to run it. The machine reads
-   * the messages itself, with its own sign-in. Only a machine that reports
-   * the work credentials (HeartbeatRequest.work_credentials) may call. The
+   * the messages itself, with its own sign-in. Any machine of the owner may
+   * call (work credentials are no longer needed since tunelo 3.46.0). The
    * chat must be one the owner is in, synced with Telegram by the owner's
-   * own bridge account and not hidden from AI. Fails with
-   * permission_denied "no_work_credentials" for a machine without them,
+   * own bridge account and not hidden from AI. Fails with permission_denied
    * "chat_not_telegram" or "chat_hidden_from_ai" for such a chat, not_found
    * for a chat the owner is not in, resource_exhausted "reply_cap_reached"
    * once the day's cap is spent, and "rate_limited" past the machine's

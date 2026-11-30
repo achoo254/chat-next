@@ -15,25 +15,23 @@ import (
 func TestBeginRefusesChatsOutsideTheRules(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	begin := func(chatID int64, creds bool) error {
-		_, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, WorkCredentials: creds, ChatID: chatID})
+	begin := func(chatID int64) error {
+		_, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, ChatID: chatID})
 		return err
 	}
 	f.exec(`UPDATE chat_members SET hidden_from_ai = true WHERE chat_id = $1 AND user_id = $2`, groupChat, f.owner)
 	for _, c := range []struct {
-		name  string
-		chat  int64
-		creds bool
-		want  error
+		name string
+		chat int64
+		want error
 	}{
-		{"no credentials", dmChat, false, ErrNoCredentials},
-		{"zalo", zaloChat, true, ErrNotTelegram},
-		{"another owner's bridge", foreignChat, true, ErrNotTelegram},
-		{"not a member", plainChat, true, ErrChatNotFound},
-		{"unknown", 99, true, ErrChatNotFound},
-		{"hidden from AI", groupChat, true, ErrHidden},
+		{"zalo", zaloChat, ErrNotTelegram},
+		{"another owner's bridge", foreignChat, ErrNotTelegram},
+		{"not a member", plainChat, ErrChatNotFound},
+		{"unknown", 99, ErrChatNotFound},
+		{"hidden from AI", groupChat, ErrHidden},
 	} {
-		if err := begin(c.chat, c.creds); !errors.Is(err, c.want) {
+		if err := begin(c.chat); !errors.Is(err, c.want) {
 			t.Errorf("%s: err = %v, want %v", c.name, err, c.want)
 		}
 	}
@@ -80,7 +78,7 @@ func TestThroughSeqOnlyMovesForward(t *testing.T) {
 	f.post(dmChat, f.peer, "1", 0)
 	run := func() *appv1.BeginChatAnalysisResponse {
 		t.Helper()
-		b, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 7, WorkCredentials: true, ChatID: dmChat})
+		b, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 7, ChatID: dmChat})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -145,7 +143,7 @@ func TestDailyCaps(t *testing.T) {
 		t.Fatal(err)
 	}
 	begin := func(chatID int64, deep bool) (*appv1.BeginChatAnalysisResponse, error) {
-		return f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, WorkCredentials: true, ChatID: chatID, Deep: deep})
+		return f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, ChatID: chatID, Deep: deep})
 	}
 	f.post(groupChat, f.mate, "chào", 0)
 	if b, err := begin(groupChat, false); err != nil || b.GetOpus() {

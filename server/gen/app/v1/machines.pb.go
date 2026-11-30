@@ -223,9 +223,9 @@ type Machine struct {
 	// Unix seconds.
 	CreatedAt  int64 `protobuf:"varint,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	LastSeenAt int64 `protobuf:"varint,10,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
-	// The machine reported its work credentials configured and checked
-	// (HeartbeatRequest.work_credentials): only such a machine runs reply
-	// analyses.
+	// What the machine last said in HeartbeatRequest.work_credentials. Webs
+	// before tunelo 3.46.0 offered only such machines for reply analyses;
+	// nothing requires it any more.
 	WorkCredentials bool `protobuf:"varint,12,opt,name=work_credentials,json=workCredentials,proto3" json:"work_credentials,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -1406,9 +1406,10 @@ type HeartbeatRequest struct {
 	// Public keys (32 bytes each, at most 50) of the devices connected to the
 	// machine now: their last_seen_at moves to now.
 	ConnectedDeviceKeys [][]byte `protobuf:"bytes,4,rep,name=connected_device_keys,json=connectedDeviceKeys,proto3" json:"connected_device_keys,omitempty"`
-	// The owner configured a folder of work credentials on this machine and
-	// the machine checked it (never the credentials themselves): it may run
-	// reply analyses (BeginChatAnalysis).
+	// tunelo 3.46.0 and later: true when the machine can run reply analyses,
+	// so webs that still read MachineInfo.work_credentials list it. Before,
+	// it meant a checked folder of work credentials. The server no longer
+	// requires it.
 	WorkCredentials bool `protobuf:"varint,5,opt,name=work_credentials,json=workCredentials,proto3" json:"work_credentials,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache

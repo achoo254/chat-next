@@ -21,18 +21,13 @@ var inboxLevels = map[string]appv1.InboxLevel{
 // Begin is a checked BeginChatAnalysis of a machine of owner.
 type Begin struct {
 	MachineID int64
-	// WorkCredentials: the machine reported them (machines.work_credentials).
-	WorkCredentials bool
-	ChatID          int64
-	Deep            bool
+	ChatID    int64
+	Deep      bool
 }
 
 // BeginChatAnalysis starts a run: it applies the machine and chat rules and
 // the day's caps, counts the run and returns what the machine needs.
 func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (*appv1.BeginChatAnalysisResponse, error) {
-	if !b.WorkCredentials {
-		return nil, ErrNoCredentials
-	}
 	if b.ChatID <= 0 {
 		return nil, invalid("chat_id is required")
 	}

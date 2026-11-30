@@ -9,7 +9,7 @@ option go_package = "app.local/server/gen/app/v1;appv1";
 
 // The reply assistant and the profiles of the user's Telegram and Zalo
 // contacts (owner, 29/11/2026). When the user opens a Telegram chat that is
-// not hidden from AI, a machine of theirs that keeps the work credentials
+// not hidden from AI, a machine of theirs (tunelo 3.46.0 or later)
 // reads it with its own sign-in (MachineAgentService.BeginChatAnalysis),
 // runs one read-only AI turn and stores the result here
 // (PutChatAnalysis): who asks, what they need, the context, facts with
