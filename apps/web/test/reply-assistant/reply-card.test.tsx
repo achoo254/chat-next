@@ -1,5 +1,5 @@
 // The reply assistant in a Telegram chat's AI box: opening the chat asks the
-// machine with the work credentials for one analysis when something waits
+// user's machine for one analysis when something waits
 // (never for a Zalo chat), who asks shows from the profile, a draft goes into
 // the composer replying to the message it answers, and sending it after an
 // edit, or as a file's caption, records the outcome with how much changed;

@@ -59,10 +59,11 @@ export const AGENT_CHAT_THREADS = [3, 27, 0] as const;
 export const AGENT_CHAT_INBOX = [3, 28, 0] as const;
 
 /**
- * The first tunelo that runs reply analyses (ChatAnalyze, ContactSuggest); older ones answer
- * ERROR_REASON_UNSUPPORTED_REQUEST, so the reply card asks for an update instead.
+ * The first tunelo that runs reply analyses (ChatAnalyze, ContactSuggest) with no work credentials and
+ * reads ChatAnalyze.context; older ones answer ERROR_REASON_UNSUPPORTED_REQUEST or want credentials, so
+ * the reply card asks for an update instead.
  */
-export const AGENT_REPLY_ASSISTANT = [3, 45, 0] as const;
+export const AGENT_REPLY_ASSISTANT = [3, 46, 0] as const;
 
 /** The first tunelo that refuses ThreadClose while anything goes on in the session, so a device may offer "close session". */
 export const AGENT_SAFE_CLOSE = [3, 3, 5] as const;

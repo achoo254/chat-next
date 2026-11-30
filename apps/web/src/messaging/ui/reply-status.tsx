@@ -1,6 +1,6 @@
 // The reply card's status line: the run under way and on which machine, when
-// the analysis shown was made, why none can run (no machine online with the
-// work credentials, a tunelo too old, the day's cap spent, …), and the runs
+// the analysis shown was made, why none can run (no machine online, a tunelo
+// too old, the day's cap spent, …), and the runs
 // left today. The stored analysis shows whatever the line says.
 import type { ReplyLoad, ReplyRun } from "../data/reply-analyses-store.ts";
 import type { ReplyCopy } from "./reply-copy-vi.ts";
@@ -12,7 +12,13 @@ export interface StatusLine {
 }
 
 /** What the line says, the run first, then the machine, then the stored analysis. */
-export function statusLine(t: ReplyCopy, load: ReplyLoad, run: ReplyRun | null, machine: Pick<WorkMachine, "status" | "target">, done: string): StatusLine {
+/** What the line reads of the machine: where it stands and its name. */
+interface LineMachine {
+	readonly status: WorkMachine["status"];
+	readonly target: { readonly entry: { readonly name: string } } | null;
+}
+
+export function statusLine(t: ReplyCopy, load: ReplyLoad, run: ReplyRun | null, machine: LineMachine, done: string): StatusLine {
 	const name = machine.target?.entry.name ?? "";
 	if (run !== null) {
 		switch (run.kind) {
@@ -24,8 +30,6 @@ export function statusLine(t: ReplyCopy, load: ReplyLoad, run: ReplyRun | null, 
 				return { text: t.reply.failed(run.error), warn: true };
 			case "cap":
 				return { text: t.reply.cap, warn: true };
-			case "no_credentials":
-				return { text: t.reply.noCredentials, warn: true };
 			case "not_allowed":
 				return { text: t.reply.notAllowed, warn: true };
 			case "signed_out":

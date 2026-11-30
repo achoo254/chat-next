@@ -24,8 +24,9 @@ export function runOf(body: Frame["body"], chatId: number, machine: RunMachine):
 			return null;
 		case ChatAnalyzeStatus.CAP_REACHED:
 			return { kind: "cap" };
+		// Only a tunelo before 3.46.0 wants work credentials: the newer one needs none.
 		case ChatAnalyzeStatus.NO_CREDENTIALS:
-			return { kind: "no_credentials" };
+			return { kind: "outdated" };
 		case ChatAnalyzeStatus.NOT_ALLOWED:
 			return { kind: "not_allowed" };
 		case ChatAnalyzeStatus.SIGNED_OUT:
@@ -42,8 +43,11 @@ export interface RunTarget {
 	readonly hold: () => () => void;
 }
 
-/** Asks the machine to analyse the chat and follows the run until it ends. */
-export function startRun(store: ReplyAnalyses, chatId: number, target: RunTarget, deep: boolean): void {
+/**
+ * Asks the machine to analyse the chat and follows the run until it ends;
+ * `context` is what the owner pasted back from a repository's AI ("" for none).
+ */
+export function startRun(store: ReplyAnalyses, chatId: number, target: RunTarget, deep: boolean, context = ""): void {
 	const { machine, link } = target;
 	let followed = true;
 	const release = target.hold();
@@ -69,7 +73,7 @@ export function startRun(store: ReplyAnalyses, chatId: number, target: RunTarget
 		release();
 	});
 	// The first state comes only once the machine prepared the run: it may take as long as the run may.
-	link.request({ case: "chatAnalyze", value: { chatId: BigInt(chatId), deep } }, RUN_DEADLINE_MS).catch((err: unknown) => {
+	link.request({ case: "chatAnalyze", value: { chatId: BigInt(chatId), deep, context } }, RUN_DEADLINE_MS).catch((err: unknown) => {
 		// Let go meanwhile (the connection was lost, another run began): what it says is over.
 		if (!followed) return;
 		const outdated = err instanceof RemoteError && err.reason === ErrorReason.UNSUPPORTED_REQUEST;

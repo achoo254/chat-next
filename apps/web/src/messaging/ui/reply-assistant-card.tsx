@@ -5,8 +5,10 @@
 // it answers; the user sends it, never the AI. What became of a draft (sent,
 // edited, dropped) is recorded. «Phân tích kỹ» asks for the strong model,
 // «Phân tích lại» for a new run, «Thêm vào danh bạ» opens the profile dialog
-// filled from the analysis. The machine is the one with the work credentials
-// picked on this device, else the newest online one.
+// filled from the analysis. When only a project's repository can tell, the
+// card hands a prompt for that repository's AI and takes its answer back for a
+// new run (reply-repo-context.tsx). The machine is the one picked on this
+// device, else the newest online one with a new enough tunelo.
 import type { Chat } from "@achoo254/chat-core";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../i18n/i18n.tsx";
@@ -16,6 +18,7 @@ import { recordDiscarded } from "../data/reply-outcome.ts";
 import { draftIn, followDraft, forgetDraft } from "../data/reply-draft-source.ts";
 import { useMessage, useServices, useUser } from "../data/services.tsx";
 import { AskerPart, ResultParts, askerId, prefillOf } from "./reply-analysis-parts.tsx";
+import { ContextBox, PastedContextPart, RepoPromptPart } from "./reply-repo-context.tsx";
 import { ReplyStatus } from "./reply-status.tsx";
 import { useUi } from "./ui-context.tsx";
 import { useReplyAssistant } from "./use-reply-assistant.ts";
@@ -40,6 +43,7 @@ export default function ReplyAssistantCard({ chat, topicId, onUseDraft }: ReplyA
 	const state = load.status === "ready" ? load.value : null;
 	const analysis = state?.analysis ?? null;
 	const result = analysis === null ? null : parseAnalysis(analysis.resultJson);
+	const repo = result?.repoPrompt ?? null;
 	const newestPending = state?.pendingSeqs.at(-1) ?? 0;
 	const pendingMessage = useMessage(chat.id, newestPending);
 	const asker = askerId(pendingMessage?.fromId ?? 0, result, chat.type === "private" ? chat.peerUserId : 0);
@@ -108,6 +112,7 @@ export default function ReplyAssistantCard({ chat, topicId, onUseDraft }: ReplyA
 				/>
 			)}
 			{result !== null && <ResultParts t={t} result={result} />}
+			{result !== null && result.pastedContext !== "" && <PastedContextPart t={t} text={result.pastedContext} />}
 			{result !== null && result.drafts.length > 0 && (
 				<section className="ra-part" data-id="reply-drafts">
 					<h4>{t.reply.drafts}</h4>
@@ -129,6 +134,8 @@ export default function ReplyAssistantCard({ chat, topicId, onUseDraft }: ReplyA
 					)}
 				</section>
 			)}
+			{repo !== null && <RepoPromptPart t={t} repo={repo} />}
+			<ContextBox key={chat.id} t={t} chatId={chat.id} offered={repo !== null} canRun={canRun} onSend={assistant.analyze} />
 			<div className="ra-actions">
 				<button type="button" className="chip" disabled={!canRun} onClick={() => assistant.analyze(false)}>
 					{t.reply.again}
