@@ -1,7 +1,9 @@
 // Message actions (mockups/chat.html#context-menu): a popover that opens right
 // where it was asked for (the pointer, or the message's "…" / "Thả cảm xúc"
-// button) with the "Thả cảm xúc" row over the menu. It opens below that spot
-// and flips above it when the messages area has no room below. Opened by right
+// button) with the "Thả cảm xúc" row over the menu. It opens below that spot,
+// above it when there is no room below, and otherwise moves up as far as it
+// must to show every action; only in a window shorter than the menu do the
+// actions scroll, inside the menu. Opened by right
 // click, long press, the keyboard or the message's buttons; Esc or a click
 // outside closes it. The + at the end of the reaction row (or the message's
 // emoji button) shows the full emoji panel (#emoji-picker). Your own messages
@@ -75,25 +77,20 @@ const GAP_PX = 4;
 const EDGE_PX = 8;
 
 /**
- * Places the popover at `anchor`: below it, or above it when it would pass the
- * bottom of the messages area; kept inside the window sideways. A button's
- * popover lines up with the button's start edge (end edge on your own messages).
+ * Places the popover at `anchor`: below it, above it when it would pass the
+ * bottom of the window, and when neither side fits, against the bottom edge,
+ * so no action is cut off. Kept inside the window sideways. A button's popover
+ * lines up with the button's start edge (end edge on your own messages).
  */
 function place(element: HTMLElement, anchor: MenuAnchor, mine: boolean): void {
-	element.style.maxHeight = "";
 	const width = element.offsetWidth;
 	const height = element.offsetHeight;
-	const area = document.querySelector(".convo .messages")?.getBoundingClientRect();
-	const floor = Math.min(area?.bottom ?? window.innerHeight, window.innerHeight) - EDGE_PX;
-	const ceiling = Math.max(area?.top ?? 0, 0) + EDGE_PX;
-	const roomBelow = floor - (anchor.bottom + GAP_PX);
-	const roomAbove = anchor.top - GAP_PX - ceiling;
-	// Below the spot unless it does not fit there and the other side has more room; when neither fits, the larger side with a scroll.
-	const flip = height > roomBelow && roomAbove > roomBelow;
-	const room = flip ? roomAbove : roomBelow;
-	const shown = Math.min(height, Math.max(room, 0));
-	if (shown < height) element.style.maxHeight = `${shown}px`;
-	element.style.top = `${flip ? anchor.top - GAP_PX - shown : anchor.bottom + GAP_PX}px`;
+	const below = anchor.bottom + GAP_PX;
+	const above = anchor.top - GAP_PX - height;
+	const lowest = window.innerHeight - height - EDGE_PX;
+	let top = below;
+	if (below > lowest) top = above >= EDGE_PX ? above : Math.max(EDGE_PX, lowest);
+	element.style.top = `${top}px`;
 	const button = anchor.left !== anchor.right;
 	const left = button && mine ? anchor.right - width : anchor.left;
 	element.style.left = `${Math.max(EDGE_PX, Math.min(left, window.innerWidth - width - EDGE_PX))}px`;
@@ -104,17 +101,37 @@ const TOUCH_QUERY = "(max-width: 760px), (pointer: coarse)";
 /** How long the lifted message takes to settle back; matches the transition in messaging.css. */
 const LEAVE_MS = 200;
 
+/** The least of a long message still shown when it gives up height to the menu. */
+const LIFTED_MESSAGE_MIN_PX = 72;
+
 /**
  * Places the lifted stack so the message copy sits exactly over the original,
  * and sets --lift: how far the stack floats (vertically) to keep the reaction
- * row and the menu inside the window.
+ * row and the menu inside the window, clear of the status bar and the home
+ * indicator (the layer's padding). A message too long to leave the menu room
+ * shows its start only; past that, the actions scroll inside the menu.
  */
 function placeLifted(stack: HTMLElement, from: DOMRect, mine: boolean): void {
-	const copyTop = stack.querySelector<HTMLElement>(".ctx-message")?.offsetTop ?? 0;
+	const message = stack.querySelector<HTMLElement>(".ctx-message");
+	const layer = stack.parentElement === null ? null : getComputedStyle(stack.parentElement);
+	const ceiling = EDGE_PX + (Number.parseFloat(layer?.paddingTop ?? "") || 0);
+	const floor = window.innerHeight - EDGE_PX - (Number.parseFloat(layer?.paddingBottom ?? "") || 0);
+	stack.style.maxHeight = "";
+	if (message !== null) {
+		message.style.maxHeight = "";
+		message.classList.remove("clipped");
+		const over = stack.offsetHeight - (floor - ceiling);
+		if (over > 0 && message.offsetHeight > LIFTED_MESSAGE_MIN_PX) {
+			message.style.maxHeight = `${Math.max(LIFTED_MESSAGE_MIN_PX, message.offsetHeight - over)}px`;
+			message.classList.add("clipped");
+		}
+	}
+	stack.style.maxHeight = `${floor - ceiling}px`;
+	const copyTop = message?.offsetTop ?? 0;
 	const width = stack.offsetWidth;
 	const height = stack.offsetHeight;
 	const top = from.top - copyTop;
-	const floating = Math.max(EDGE_PX, Math.min(top, window.innerHeight - height - EDGE_PX));
+	const floating = Math.max(ceiling, Math.min(top, floor - height));
 	const left = mine ? from.right - width : from.left;
 	stack.style.left = `${Math.max(EDGE_PX, Math.min(left, window.innerWidth - width - EDGE_PX))}px`;
 	stack.style.top = `${top}px`;

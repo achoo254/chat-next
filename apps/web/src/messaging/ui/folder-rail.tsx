@@ -4,17 +4,18 @@
 // sessions that need the user) beside them; then Danh bạ, the app switcher
 // and Cài đặt. Wide screens show the labelled rail, the same one on Settings and
 // the admin pages so the frame does not change under the user; narrow screens
-// the tab row inside the list (mockups/chat.html#app, #contacts, #narrow) and
-// the compact top bar elsewhere (screens/shell.tsx). Badges count
+// the top bar (top-bar.tsx) with the folders as a tab row inside the list
+// (mockups/chat.html#app, #contacts, #narrow). Badges count
 // chats with unread messages, muted chats left out (Cần trả lời counts the chats that need an answer now). ⌘/Ctrl+1…6 pick a folder.
 // Each app chats are synced with (Chat Bridge) has a folder after Chưa đọc, with its
 // logo, holding that app's chats; Telegram and Zalo are always there, empty or not,
 // and the shortcuts keep their positions.
+import { useEffect, useRef } from "react";
 import type { SelfUser } from "../../api/adapters.ts";
 import { AppLogo, hasAppLogo } from "../../components/app-logo.tsx";
 import { EcosystemAppSwitcher } from "../../components/ecosystem-app-switcher.tsx";
 import { Icon, type IconName } from "../../components/icon.tsx";
-import { followInApp, Link, paths } from "../../router.tsx";
+import { Link, paths } from "../../router.tsx";
 import { useCopy } from "../copy/use-copy.ts";
 import { appName, countLabel, FOLDERS, type Folder } from "../data/format.ts";
 import { useAppFolders, useFolderCounts } from "../data/services.tsx";
@@ -101,14 +102,29 @@ export function FolderRail({ self, folder, settings = false, machines = false, a
 	);
 }
 
-/** The compact filter row that stands in for the rail on narrow screens; AI Agent opens its own screen. */
+/** The filters that stand in for the rail on narrow screens: one row that scrolls sideways, as in Telegram; the picked one stays in view. */
 export function FolderTabs({ folder, app, onFolder, onApp }: FolderProps) {
 	"use no memo";
 	const copy = useCopy();
 	const apps = useAppFolders();
-	const agent = paths.machines();
+	const row = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const tabs = row.current;
+		const picked = tabs?.querySelector<HTMLElement>('[aria-selected="true"]');
+		if (tabs && picked) tabs.scrollLeft = picked.offsetLeft - (tabs.clientWidth - picked.offsetWidth) / 2;
+	}, [folder, app]);
 	return (
-		<div className="tabs folder-tabs" role="tablist" aria-label={copy.folders.filterTabs}>
+		<div
+			className="tabs folder-tabs"
+			role="tablist"
+			data-scroll-x=""
+			aria-label={copy.folders.filterTabs}
+			ref={row}
+			onWheel={(event) => {
+				// A mouse wheel turns one way only: it moves the row sideways.
+				if (event.deltaX === 0) event.currentTarget.scrollLeft += event.deltaY;
+			}}
+		>
 			{FOLDERS.map((item) => (
 				<button key={item} type="button" role="tab" aria-selected={item === folder && app === null} onClick={() => onFolder(item)}>
 					{copy.folders[item]}
@@ -120,16 +136,12 @@ export function FolderTabs({ folder, app, onFolder, onApp }: FolderProps) {
 					{appName(name)}
 				</button>
 			))}
-			<a href={agent} role="tab" aria-selected={false} className="folder-tab-link" onClick={(event) => followInApp(event, agent)}>
-				{copy.folders.machines}
-				<AgentBadge />
-			</a>
 		</div>
 	);
 }
 
 /** AI sessions waiting for the user on any machine (agent-needs.ts). */
-function AgentBadge() {
+export function AgentBadge() {
 	"use no memo";
 	const copy = useCopy();
 	const needs = useAgentNeeds();

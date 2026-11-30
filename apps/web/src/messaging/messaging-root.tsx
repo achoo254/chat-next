@@ -11,9 +11,8 @@ import { LoaderBoundary, Ready } from "../components/delayed-loader.tsx";
 import { prefetchWhenIdle, preloadable, warm } from "../components/preload.ts";
 import { Icon } from "../components/icon.tsx";
 import { useI18n } from "../i18n/i18n.tsx";
-import { inSettingsFrame, Link, navigate, paths, type Route, type SettingsTab } from "../router.tsx";
+import { inSettingsFrame, navigate, paths, type Route, type SettingsTab } from "../router.tsx";
 import type { MessagingSettings, SettingsSection } from "../screens/settings/settings.tsx";
-import { Shell } from "../screens/shell.tsx";
 import "../styles/messaging.css";
 import { useCopy } from "./copy/use-copy.ts";
 import { countLabel, type Folder } from "./data/format.ts";
@@ -32,11 +31,9 @@ import { ServicesContext, Toasts, useServices, useUnreadTotals, type Services } 
 import { ChatStore } from "./data/store.ts";
 import type { ModerationView } from "./moderation/moderation.tsx";
 import { ChatScreen, chatPanePreloads } from "./ui/chat-screen.tsx";
-import { AccountMenuSlot } from "./ui/account-menu-slot.tsx";
 import { FolderRail } from "./ui/folder-rail.tsx";
-import { ContactsGlyph } from "./ui/contacts-glyph.tsx";
+import { TopBar } from "./ui/top-bar.tsx";
 import { MachineLinksProvider } from "../machines/link/connection-provider.tsx";
-import { AgentIcon } from "../machines/cpu-icon.tsx";
 import { messageExtrasPreloads } from "./ui/message-item.tsx";
 import { ChatAvatar, Toast } from "./ui/parts.tsx";
 import { forgetSelf } from "../api/offline-self.ts";
@@ -391,21 +388,13 @@ function Screen({ self, route, onSelfChange, onSignOut, moderator }: ScreenProps
 			break;
 	}
 	return (
-		<Shell
-			route={route}
-			nav={
-				<>
-					<ContactsLink />
-					<MachinesLink current={route.name === "machines"} />
-				</>
-			}
-			account={<AccountMenuSlot self={self} />}
-			rail={<FolderRail self={self} folder={null} app={null} settings={inSettingsFrame(route)} machines={route.name === "machines"} onFolder={openFolder} onApp={openApp} />}
-		>
+		<div className="app-frame folders">
+			<FolderRail self={self} folder={null} app={null} settings={inSettingsFrame(route)} machines={route.name === "machines"} onFolder={openFolder} onApp={openApp} />
+			<TopBar self={self} route={route} />
 			<LoaderBoundary key={route.name}>
 				<Ready parts={parts}>{screen}</Ready>
 			</LoaderBoundary>
-		</Shell>
+		</div>
 	);
 }
 
@@ -433,28 +422,6 @@ function AppBadge() {
 		};
 	}, []);
 	return null;
-}
-
-/** The contacts link of the compact top bar on narrow screens. */
-function ContactsLink() {
-	"use no memo";
-	const copy = useCopy();
-	return (
-		<Link to={paths.contacts()} className="icon-btn" aria-label={copy.folders.contacts}>
-			<ContactsGlyph />
-		</Link>
-	);
-}
-
-/** "Máy của tôi" in the compact top bar on narrow screens. */
-function MachinesLink({ current }: { current: boolean }) {
-	"use no memo";
-	const copy = useCopy();
-	return (
-		<Link to={paths.machines()} className="icon-btn" current={current} aria-label={copy.folders.machines}>
-			<AgentIcon />
-		</Link>
-	);
 }
 
 function StartFailed({ onRetry }: { onRetry: () => void }) {
