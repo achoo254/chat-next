@@ -37,7 +37,10 @@
 .ra-tools { display: grid; flex: none; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--c-border-subtle); }
 .ra-tools .btn { gap: var(--space-2); }
 .ra-tools .btn .ra-elapsed { color: inherit; }
-.ra-tools select { flex: 0 1 auto; width: auto; min-width: 0; max-width: 45%; margin-left: auto; }
+/* Beside the buttons, taking what they leave: a row of its own would take the drafts' room. */
+.ra-tools > .ra-actions { flex-wrap: nowrap; }
+.ra-tools .btn { flex: none; }
+.ra-tools select { flex: 1 1 0; width: 0; min-width: 4rem; max-width: 12rem; margin-left: auto; text-overflow: ellipsis; }
 .ra-scroll { display: flex; flex: 1; flex-direction: column; gap: var(--space-3); min-height: 0; padding: var(--space-3); overflow-y: auto; }
 .ra-scroll > * { flex: none; }
 .ra-status { margin: 0; color: var(--c-text-muted); font-size: 0.8125rem; }
