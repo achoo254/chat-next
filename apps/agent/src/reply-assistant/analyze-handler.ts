@@ -3,16 +3,19 @@
 // it goes (ChatAnalyzeState); the result itself reaches every device from the
 // server. Only on demand, never in the background; one run per chat at a
 // time. A second ask of a running chat joins it when it asks for the same
-// (deep or not), else it runs after it (run-lanes.ts). Order: work credentials and
-// Claude's sign-in first (nothing is counted without them), then
-// BeginChatAnalysis (the server applies the chat rules and the daily caps and
-// picks the model), the chat read with the machine's sign-in, one read-only
-// turn, PutChatAnalysis. The log names the chat, the model, the time, the
-// tool calls and a failure's fixed code (run-failure.ts), never content.
+// (deep or not, the same pasted context), else it runs after it
+// (run-lanes.ts). Order: the pasted context checked and Claude's sign-in
+// first (nothing is counted without them), then BeginChatAnalysis (the
+// server applies the chat rules and the daily caps and picks the model), the
+// chat read with the machine's sign-in, one read-only turn, PutChatAnalysis
+// with the pasted context echoed as given. The log names the chat, the model,
+// the time, the tool calls and a failure's fixed code (run-failure.ts), never
+// content.
+import { REPLY_ANALYSIS_MAX_CONTEXT } from "@achoo254/chat-remote-protocol";
 import { CLAUDE_TIER_MODEL } from "../core/model-router.ts";
-import { putOf, withMissing } from "./analysis-result.ts";
+import { putOf } from "./analysis-result.ts";
 import { analysisPrompt } from "./analysis-prompt.ts";
-import { analysisResultSchema } from "./analysis-schema.ts";
+import { analysisResultSchema, pastedContextSchema } from "./analysis-schema.ts";
 import { type ChatCall, readChatWindow } from "./chat-window.ts";
 import { type BeginAnalysis, type ContactRole, type PutAnalysis } from "./reply-machine-api.ts";
 import { type ReadOnlyTurnDeps, prepareTurn, runReadOnlyTurn } from "./read-only-turn.ts";
@@ -21,8 +24,8 @@ import { RunDeadline } from "./run-deadline.ts";
 import { failureOf } from "./run-failure.ts";
 import { RunLanes } from "./run-lanes.ts";
 
-export type AnalyzeStatus = "running" | "done" | "failed" | "cap-reached" | "no-credentials" | "not-allowed" | "signed-out";
-export type SuggestStatus = "running" | "done" | "failed" | "no-credentials" | "signed-out";
+export type AnalyzeStatus = "running" | "done" | "failed" | "cap-reached" | "not-allowed" | "signed-out";
+export type SuggestStatus = "running" | "done" | "failed" | "signed-out";
 
 export interface AnalyzeState {
 	chatId: number;
@@ -57,6 +60,7 @@ export interface ReplyAssistantDeps extends ReadOnlyTurnDeps {
 const SUGGEST_LANE = "suggest";
 const SUGGEST_BUSY = "other role guesses are running; try again in a minute";
 const ANALYZE_BUSY = "other analyses of this chat are running; try again in a minute";
+const PASTED_REFUSED = `the pasted context must be at most ${REPLY_ANALYSIS_MAX_CONTEXT} characters, without control characters`;
 
 export class ReplyAssistant {
 	private readonly analyses = new RunLanes<AnalyzeState>();
@@ -64,21 +68,28 @@ export class ReplyAssistant {
 
 	constructor(private readonly deps: ReplyAssistantDeps) {}
 
-	/** Analyses a chat for the device that asked (`report` hears every state of the run). */
-	analyze(chatId: number, deep: boolean, report: (state: AnalyzeState) => void): void {
+	/**
+	 * Analyses a chat for the device that asked (`report` hears every state of
+	 * the run), with `context`, what the owner pasted back from a repository's
+	 * AI ("" for none).
+	 */
+	analyze(chatId: number, deep: boolean, context: string, report: (state: AnalyzeState) => void): void {
 		const state = (s: Partial<AnalyzeState> & { status: AnalyzeStatus }): AnalyzeState => ({ chatId, error: "", analysisId: 0, model: "", ...s });
 		if (!Number.isSafeInteger(chatId) || chatId <= 0) return report(state({ status: "failed", error: "not a chat id" }));
-		const taken = this.analyses.ask(String(chatId), deep ? "deep" : "standard", report, state({ status: "running" }), (emit) => this.run(chatId, deep, (s) => emit(state(s))));
+		const pasted = pastedContextSchema.safeParse(context);
+		if (!pasted.success) return report(state({ status: "failed", error: PASTED_REFUSED }));
+		const params = JSON.stringify([deep, pasted.data]);
+		const taken = this.analyses.ask(String(chatId), params, report, state({ status: "running" }), (emit) => this.run(chatId, deep, pasted.data, (s) => emit(state(s))));
 		if (!taken) report(state({ status: "failed", error: ANALYZE_BUSY }));
 	}
 
-	private async run(chatId: number, deep: boolean, emit: (s: Partial<AnalyzeState> & { status: AnalyzeStatus }) => void): Promise<void> {
+	private async run(chatId: number, deep: boolean, pastedContext: string, emit: (s: Partial<AnalyzeState> & { status: AnalyzeStatus }) => void): Promise<void> {
 		const now = this.deps.now ?? Date.now;
 		const started = now();
 		const deadline = new RunDeadline(now);
 		let model = "";
 		try {
-			const setup = await deadline.within(prepareTurn(this.deps));
+			const claude = await deadline.within(prepareTurn(this.deps));
 			const secret = this.deps.secret();
 			if (secret === "") throw new Error("this machine is not registered");
 			const begin = await this.deps.api.begin(secret, chatId, deep);
@@ -89,13 +100,13 @@ export class ReplyAssistant {
 			const request = {
 				label: `reply analysis ${chatId}`,
 				model,
-				prompt: (tools: readonly string[], missing: readonly string[], direct: readonly string[]) =>
-					analysisPrompt({ begin, chatId, chatTitle: window.title, self: window.self, messages: window.messages, tools, missing, direct }),
+				prompt: (tools: readonly string[]) =>
+					analysisPrompt({ begin, chatId, chatTitle: window.title, self: window.self, messages: window.messages, tools, pastedContext }),
 				schema: analysisResultSchema,
 			};
-			const outcome = await runReadOnlyTurn(this.deps, setup, request, deadline);
+			const outcome = await runReadOnlyTurn(this.deps, claude, request, deadline);
 			const durationMs = now() - started;
-			const analysisId = await this.deps.api.put(secret, putOf(begin, withMissing(outcome.value, outcome.unused), { chatId, model, durationMs }));
+			const analysisId = await this.deps.api.put(secret, putOf(begin, outcome.value, { chatId, model, durationMs, pastedContext }));
 			this.deps.log(`reply assistant: chat ${chatId} ${model} done in ${durationMs} ms, ${outcome.toolCalls} tool calls, ${outcome.tries} tries${analysisId === 0 ? " (a newer analysis was stored)" : ""}`);
 			emit({ status: "done", analysisId, model });
 		} catch (err) {
@@ -122,7 +133,7 @@ export class ReplyAssistant {
 		} catch (err) {
 			const { status, error, code } = failureOf(err);
 			this.deps.log(`reply assistant: role guesses ${status} (${code})`);
-			if (status === "no-credentials" || status === "signed-out") return emit({ status, error: "" });
+			if (status === "signed-out") return emit({ status, error: "" });
 			emit({ status: "failed", error: error || "the guesses failed" });
 		}
 	}

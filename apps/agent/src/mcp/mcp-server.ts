@@ -8,7 +8,6 @@ import type { McpContext } from "./mcp-context.js";
 import { attempt } from "./mcp-result.js";
 import { listTunnelProcesses, registerProcessTools } from "./process-tools.js";
 import { registerRequestTools } from "./request-tools.js";
-import { registerWorkCredentialsTools } from "./work-facts/work-credentials-tools.ts";
 
 const port = z.number().int().min(1).max(65535).describe("Local port");
 const MAX_HTTP_TTL_S = 24 * 60 * 60;
@@ -158,5 +157,4 @@ export function registerTunnelTools(
 	registerRequestTools(server, tunnels);
 	registerProcessTools(server);
 	registerLinkTools(server, context);
-	registerWorkCredentialsTools(server, context.dir);
 }

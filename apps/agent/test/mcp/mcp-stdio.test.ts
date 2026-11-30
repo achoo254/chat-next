@@ -28,14 +28,12 @@ const TOOLS = [
 	"open_http_tunnel",
 	"open_tcp_tunnel",
 	"revoke_linked_machine",
-	"set_work_credentials_folder",
 	"tunnel_status",
 	"whoami",
-	"work_credentials_status",
 ];
 
 /** The tunnel tools a client that may not write sees. */
-const READ_TOOLS = ["get_tunnel_request", "list_linked_machines", "list_local_tunnels", "list_tunnel_requests", "tunnel_status", "whoami", "work_credentials_status"];
+const READ_TOOLS = ["get_tunnel_request", "list_linked_machines", "list_local_tunnels", "list_tunnel_requests", "tunnel_status", "whoami"];
 
 let bundle: string;
 let serviceBundle: string;

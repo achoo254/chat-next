@@ -51,7 +51,6 @@ import { AppNotGrantedError, RemoteProxy, type RemoteTool, identityAccess } from
 import { hideSensitiveHeaders, redact, redactMessage } from "./redact.js";
 import { SessionTickets } from "./session-tickets.js";
 import { CALLS_SPENT, NOT_READ_ONLY, ReadOnlyRuns, limitResult, readOnlyAllows } from "./read-only-scope.ts";
-import { WORK_FACTS_GROUP } from "./work-facts/work-facts-tools.ts";
 import type { ToolMode } from "./session-tool-registry.ts";
 import { WriteApprovals, approvalKey } from "./write-approvals.js";
 import { BROWSER_GROUP, BROWSER_TOOLS, registerBrowserTools } from "../remote-browser/browser-tools.ts";
@@ -164,7 +163,7 @@ export class McpHost {
 	private readonly sessions = new Map<string, Entry>();
 	readonly tickets: SessionTickets;
 	readonly approvals: WriteApprovals;
-	/** The read-only tickets of reply analyses: their call budget and work facts tools. */
+	/** The read-only tickets of reply analyses: their call budget. */
 	readonly readOnly = new ReadOnlyRuns();
 	private readonly remote: RemoteProxy;
 	private readonly localWrites: () => boolean;
@@ -264,7 +263,7 @@ export class McpHost {
 	private ticketTools(ticket: string): Map<string, ToolTable> {
 		const tables = new Map<string, ToolTable>();
 		const threadId = this.tickets.owner(ticket);
-		// A reply analysis reads only: no browser or Advisor (its work facts are the run's own).
+		// A reply analysis reads only: no browser or Advisor.
 		if (!threadId || this.tickets.scope(ticket) === "read-only") return tables;
 		const session = { key: ticket, threadId };
 		const advisor = this.options.advisor?.();
@@ -389,42 +388,30 @@ export class McpHost {
 
 	/**
 	 * A ticket for one reply analysis (`label` names it in the log): it may
-	 * call only the read-only tools (read-only-scope.ts), plus `workFacts`,
-	 * the run's own work facts tools, and `direct`, the tools of other MCP
-	 * servers its AI calls itself (read-only-hooks.ts). Released like any ticket.
+	 * call only the read-only tools (read-only-scope.ts). Released like any ticket.
 	 */
-	issueReadOnly(label: string, workFacts?: ToolTable, direct: readonly string[] = []): string {
+	issueReadOnly(label: string): string {
 		const ticket = this.tickets.issue(label, "read-only");
-		this.readOnly.start(ticket, { direct, ...(workFacts ? { workFacts } : {}) });
+		this.readOnly.start(ticket);
 		return ticket;
 	}
 
-	/** A call of a read-only ticket: an allowed read within the run's budget, its result redacted and cut. */
+	/**
+	 * A call of a read-only ticket: an allowed read within the run's budget,
+	 * its result cleaned as any session's (secrets hidden, Localman's request
+	 * headers masked) and cut.
+	 */
 	private async callReadOnly(ticket: string, who: string, groupName: string, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
 		if (!readOnlyAllows(groupName, tool)) {
 			this.log(`mcp ${who}: ${groupName} ${tool} refused (read-only analysis)`);
 			return failure(new Error(NOT_READ_ONLY));
 		}
 		if (!this.readOnly.take(ticket)) return failure(new Error(CALLS_SPENT));
-		let result: CallToolResult;
-		if (groupName === WORK_FACTS_GROUP) {
-			const table = this.readOnly.workFacts(ticket);
-			result = table ? await table.call(tool, args) : failure(new Error("This machine has no work sources for this analysis"));
-			result = { ...result, content: result.content.map((item) => (item.type === "text" ? { ...item, text: redact(item.text) } : item)) };
-		} else {
-			const group = toolGroup(groupName);
-			if (!group || !this.enabled(group.name)) return failure(new Error(`The ${groupName} tools are off on this machine`));
-			result = this.clean(group, tool, await this.remote.call(group, tool, args));
-		}
+		const group = toolGroup(groupName);
+		if (!group || !this.enabled(group.name)) return failure(new Error(`The ${groupName} tools are off on this machine`));
+		const result = this.clean(group, tool, await this.remote.call(group, tool, args));
 		this.log(redactMessage(`mcp ${who}: ${groupName} ${tool} ${result.isError ? "failed" : "ok"}`));
 		return limitResult(result);
-	}
-
-	/** The work facts tools a read-only ticket lists (session-tool-registry.ts); undefined for any other ticket. */
-	readOnlyTables(ticket: string): Map<string, ToolTable> | undefined {
-		if (this.tickets.scope(ticket) !== "read-only") return undefined;
-		const table = this.readOnly.workFacts(ticket);
-		return new Map(table ? [[WORK_FACTS_GROUP, table]] : []);
 	}
 
 	/** A browser or Advisor tool: only for a session tunelo opened; its result never holds a secret value (redact). */

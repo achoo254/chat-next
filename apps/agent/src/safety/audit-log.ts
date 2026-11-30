@@ -63,8 +63,7 @@ export type AuditAction =
   | "observatory_delete"
   | "observatory_install"
   | "observatory_thresholds"
-  | "observatory_uninstall"
-  | "work_credentials";
+  | "observatory_uninstall";
 
 export type AuditEntry = { at: number; device: string; action: AuditAction; path: string; detail: string };
 

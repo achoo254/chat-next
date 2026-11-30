@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
   openedWith: [] as Record<string, unknown>[],
   registerFails: true,
   links: [] as string[],
-  beats: [] as { secret: string; connected: number }[],
+  beats: [] as { secret: string; connected: number; workCredentials: boolean | undefined }[],
   reply: undefined as undefined | Record<string, unknown>,
 }));
 
@@ -61,8 +61,8 @@ vi.mock("../src/machine-api.ts", async (importOriginal) => {
       if (state.registerFails) throw new real.MachineApiError("failed_precondition", "chat_account_missing: open the chat first");
       return { machineId: "12", machineSecret: "n".repeat(43) };
     },
-    heartbeat: async (secret: string, body: { connectedDeviceKeys: Uint8Array[] }) => {
-      state.beats.push({ secret, connected: body.connectedDeviceKeys.length });
+    heartbeat: async (secret: string, body: { connectedDeviceKeys: Uint8Array[]; workCredentials?: boolean }) => {
+      state.beats.push({ secret, connected: body.connectedDeviceKeys.length, workCredentials: body.workCredentials });
       if (!state.reply) throw new Error("Chat is down");
       return state.reply;
     },
@@ -86,7 +86,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-type FakeMachine = Machine & { applied: TrustedDevice[][]; left: number; inbox: boolean[]; inboxSinces: number[] };
+type FakeMachine = Machine & { applied: TrustedDevice[][]; left: number; inbox: boolean[]; inboxSinces: number[]; analyzes: boolean };
 
 function fakeMachine(config: ConfigStore): FakeMachine {
   const fake = {
@@ -107,8 +107,8 @@ function fakeMachine(config: ConfigStore): FakeMachine {
     },
 
     connectedDeviceKeys: () => [new Uint8Array(32).fill(9)],
-    workCredentialsReady: () => false,
-    watchWorkCredentials: () => undefined,
+    analyzes: false,
+    canAnalyze: async () => fake.analyzes,
     applyTrustedDevices(list: TrustedDevice[]) {
       fake.applied.push(list);
       config.syncTrustedDevices(list);
@@ -194,12 +194,27 @@ describe("heartbeats", () => {
     const online = goOnline(m, 1234, () => undefined);
     await settle();
     expect(m.applied.at(-1)).toEqual([device]);
-    expect(state.beats.at(-1)).toEqual({ secret: "o".repeat(43), connected: 1 });
+    expect(state.beats.at(-1)).toEqual({ secret: "o".repeat(43), connected: 1, workCredentials: false });
     // The heartbeat says whether this machine sorts the inbox; going offline stops it.
     expect(m.inbox.at(-1)).toBe(true);
     expect(m.inboxSinces.at(-1)).toBe(1_795_000_000_000);
     online.stop();
     expect(m.inbox.at(-1)).toBe(false);
+  });
+
+  test("say the machine can run reply analyses whenever a Claude account is signed in, as older webs list machines by it", async () => {
+    const config = new ConfigStore(dir);
+    config.update((c) => {
+      c.machineId = "5";
+      c.machineSecret = "o".repeat(43);
+    });
+    state.reply = { revoked: false, minAgentVersion: "3.0.0", tunnelRefused: false, trustedDevices: [device] };
+    const m = fakeMachine(config);
+    m.analyzes = true;
+    const online = goOnline(m, 1234, () => undefined);
+    await settle();
+    expect(state.beats.at(-1)?.workCredentials).toBe(true);
+    online.stop();
   });
 
   test("a device the machine does not know makes it beat at once", async () => {

@@ -13,7 +13,6 @@ import { callControl, controlPid, serveControl } from "./control-socket.ts";
 import { registerLocalForwardCommand } from "./commands/config.ts";
 import { logout } from "./commands/logout.ts";
 import { registerMcpLocalWritesCommand } from "./commands/mcp-local-writes.ts";
-import { registerWorkCredentialsCommand } from "./commands/work-credentials.ts";
 import { registerObservatoryCommand } from "./commands/observatory-command.ts";
 import { status } from "./commands/status.ts";
 import { uninstall } from "./commands/uninstall.ts";
@@ -327,7 +326,6 @@ export function buildProgram(): Command {
   registerMcpCommand(program);
   registerAdvisorCommand(program, exits);
   registerObservatoryCommand(program, exits);
-  registerWorkCredentialsCommand(program, exits);
 
   // Tunnels.
   registerHttpCommand(program, display);

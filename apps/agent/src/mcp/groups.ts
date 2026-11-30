@@ -144,9 +144,6 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"close_local_tunnel_process",
 			"list_linked_machines",
 			"revoke_linked_machine",
-			// The work credentials folder of the reply assistant (work-facts/work-credentials-tools.ts).
-			"work_credentials_status",
-			"set_work_credentials_folder",
 		],
 		// Opening a tunnel puts a local port on the internet.
 		writeTools: [
@@ -155,7 +152,6 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"close_tunnel",
 			"close_local_tunnel_process",
 			"revoke_linked_machine",
-			"set_work_credentials_folder",
 		],
 		twoStepTools: ["revoke_linked_machine"],
 		register: (tools, session) =>

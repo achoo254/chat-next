@@ -6,7 +6,13 @@
 // control characters but line breaks and tabs, lengths in characters. Also
 // the shape of a role guess for candidates.
 import type { ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
-import { REPLY_ANALYSIS_MAX_DRAFTS, REPLY_ANALYSIS_MAX_FACTS, REPLY_ANALYSIS_MIN_DRAFTS } from "@achoo254/chat-remote-protocol";
+import {
+	REPLY_ANALYSIS_MAX_CONTEXT,
+	REPLY_ANALYSIS_MAX_DRAFTS,
+	REPLY_ANALYSIS_MAX_FACTS,
+	REPLY_ANALYSIS_MAX_REPO_PROMPT,
+	REPLY_ANALYSIS_MIN_DRAFTS,
+} from "@achoo254/chat-remote-protocol";
 import { z } from "zod";
 import { redact } from "../mcp/redact.ts";
 
@@ -58,7 +64,30 @@ const dueAt = z.preprocess(
 		.optional(),
 );
 
-export const FACT_SOURCES = ["chat", "kb", "hanhtrinh", "gitlab", "onedash", "kpi", "local_repo", "other"] as const;
+export const FACT_SOURCES = ["chat", "kb", "hanhtrinh", "localman", "other"] as const;
+
+/**
+ * The prompt for the AI of a project's repository, when the reply needs what
+ * only that repository holds: the project as the chat names it, why, and the
+ * prompt itself. Null from the AI means none.
+ */
+const repoPrompt = z.preprocess(
+	(v) => (v === null ? undefined : v),
+	z
+		.object({
+			project: text(100, { oneLine: true }),
+			why: text(300, { required: true }),
+			prompt: text(REPLY_ANALYSIS_MAX_REPO_PROMPT, { required: true }),
+		})
+		.optional(),
+);
+
+/**
+ * What the owner pasted back from a repository's AI (ChatAnalyze.context),
+ * checked as the stored text is: trimmed, line breaks made "\n", no other
+ * control character, at most REPLY_ANALYSIS_MAX_CONTEXT characters.
+ */
+export const pastedContextSchema = text(REPLY_ANALYSIS_MAX_CONTEXT);
 
 export const analysisResultSchema = z.object({
 	asker: z.object({
@@ -96,6 +125,7 @@ export const analysisResultSchema = z.object({
 			}),
 		)
 		.max(20),
+	repo_prompt: repoPrompt,
 	profile_updates: z
 		.array(z.object({ user_id: userId, ai_summary: text(2000), ai_topics: shortList(64) }))
 		.max(20),
@@ -103,8 +133,13 @@ export const analysisResultSchema = z.object({
 
 export type AnalysisResult = z.infer<typeof analysisResultSchema>;
 
-/** What is stored: the result but its profile updates, held to the shared contract at compile time. */
-export type StoredAnalysis = Omit<AnalysisResult, "profile_updates">;
+/**
+ * What is stored: the result but its profile updates, and what the owner
+ * pasted for the run (set by the machine, never by the AI: a pasted_context
+ * in the AI's answer is dropped as any unknown key), held to the shared
+ * contract at compile time.
+ */
+export type StoredAnalysis = Omit<AnalysisResult, "profile_updates"> & { pasted_context?: string };
 const _matchesContract: (stored: StoredAnalysis) => ReplyAnalysisJson = (stored) => stored;
 void _matchesContract;
 

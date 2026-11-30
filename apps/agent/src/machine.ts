@@ -447,10 +447,7 @@ export class Machine {
     this.replyAssistant = mcp
       ? createReplyAssistant({
           mcp,
-          configDir: dir,
           dataDir,
-          isSensitive: this.isSensitive,
-          folders: this.macFolders,
           // The machine's own reads of Chat, as the inbox's.
           chat: (tool, args) => (chatGroup ? this.chatRemote.call(chatGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "Chat's tools are unknown" }] })),
           claude: () => this.claudeAccess(),
@@ -909,14 +906,13 @@ export class Machine {
     }
   }
 
-  /** The machine has work credentials for reply analyses (the heartbeat's flag); never without the MCP host. */
-  workCredentialsReady(): boolean {
-    return this.replyAssistant?.workCredentialsReady() ?? false;
-  }
-
-  /** Calls `onChange` when workCredentialsReady() changes (the folder was set, or its sources changed); undefined to stop. */
-  watchWorkCredentials(onChange: (() => void) | undefined): void {
-    this.replyAssistant?.watchWorkCredentials(onChange);
+  /**
+   * The machine can run reply analyses now: it has the MCP host and a Claude
+   * account is signed in. The heartbeat sends it as its work_credentials
+   * flag, which older webs still filter machines on.
+   */
+  canAnalyze(): Promise<boolean> {
+    return this.replyAssistant?.canAnalyze() ?? Promise.resolve(false);
   }
 
   /** Claude and its account picked on the machine, for a reply analysis; undefined when it is not installed or nobody is signed in. */
@@ -928,7 +924,7 @@ export class Machine {
     const bin = await findClaude();
     if (!bin) return undefined;
     const dir = this.selectedScope(CLAUDE_PROVIDER_ID)?.dir;
-    return { bin, ...(dir ? { accountDir: dir } : {}), ...(detected.version ? { version: detected.version } : {}) };
+    return { bin, ...(dir ? { accountDir: dir } : {}) };
   }
 
   /** What a provider reports, for the account picked on the machine; cached a minute. */

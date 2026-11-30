@@ -1,6 +1,7 @@
 // A checked analysis as PutChatAnalysis takes it: the stored result (a JSON
 // object of at most 64 KiB as Postgres writes it, the shared ReplyAnalysisJson contract: the shape
-// of analysis-schema.ts without the profile updates, which go apart), and the
+// of analysis-schema.ts without the profile updates, which go apart, with
+// what the owner pasted for the run echoed as pasted_context), and the
 // profile updates and open items of the people the owner keeps a profile of
 // only (the server drops any other; sending none spares it). The whole
 // request fits the server's bound, measured as it is sent: the stored JSON is
@@ -11,16 +12,18 @@ import { type BeginAnalysis, type PutAnalysis, putBody } from "./reply-machine-a
 
 /** The bound of a stored result, in the text form Postgres gives its jsonb (chat_analyses.result). */
 export const RESULT_JSON_MAX_BYTES = 64 * 1024;
-/** Sources a result names as missing, at most (analysis-schema.ts). */
-const MAX_MISSING = 10;
 /** The bound of a machine request's body (server internal/machineapi maxRequestBytes). */
 export const PUT_MAX_BYTES = 96 * 1024;
 const MAX_UPDATES = 50;
 
-/** The stored JSON: the whole result but its profile updates. */
-export function resultJson(result: AnalysisResult): string {
-	const { profile_updates: _kept, ...stored } = result;
-	return JSON.stringify(stored satisfies StoredAnalysis);
+/** The result cannot be stored even with everything that may go dropped. */
+export class TooLarge extends Error {}
+
+/** The stored JSON: the whole result but its profile updates, and the pasted context as it was given ("" for none). */
+export function resultJson(result: AnalysisResult, pastedContext = ""): string {
+	const { profile_updates: _kept, ...rest } = result;
+	const stored: StoredAnalysis = pastedContext === "" ? rest : { ...rest, pasted_context: pastedContext };
+	return JSON.stringify(stored);
 }
 
 function bytes(text: string): number {
@@ -48,9 +51,10 @@ export function jsonbTextBytes(json: string): number {
 /**
  * `result` with one thing less, the least needed first: a fact, an open
  * item, what only adds to the answer, and last a source named as missing.
- * What is never dropped (who asks, what they need, the summary, two drafts)
- * always fits, at 4 bytes a character or an escape. Undefined when nothing
- * is left to drop.
+ * Never dropped: who asks, what they need, the summary, two drafts, the
+ * repository prompt, and the pasted context (resultJson), as the owner would
+ * not know it was cut. Undefined when nothing is left to drop: the run then
+ * fails, saying so (TooLarge).
  */
 function withLess(result: AnalysisResult): AnalysisResult | undefined {
 	if (result.facts.length > 0) return { ...result, facts: result.facts.slice(0, -1) };
@@ -61,13 +65,6 @@ function withLess(result: AnalysisResult): AnalysisResult | undefined {
 	if (result.drafts.length > REPLY_ANALYSIS_MIN_DRAFTS) return { ...result, drafts: result.drafts.slice(0, -1) };
 	if (result.missing_sources.length > 0) return { ...result, missing_sources: result.missing_sources.slice(0, -1) };
 	return undefined;
-}
-
-/** `result` naming the sources it was made without, whether the AI named them or not; those come first. */
-export function withMissing(result: AnalysisResult, unused: readonly string[]): AnalysisResult {
-	const known = new Set(unused.map((name) => name.toLowerCase()));
-	const named = result.missing_sources.filter((name) => !known.has(name.toLowerCase()));
-	return { ...result, missing_sources: [...unused, ...named].slice(0, MAX_MISSING) };
 }
 
 /** The message the drafts answer: the AI's pick when it is one of this run's, else the newest waiting one, else none. */
@@ -87,6 +84,8 @@ export interface RunFacts {
 	chatId: number;
 	model: string;
 	durationMs: number;
+	/** What the owner pasted for the run (checked, trimmed); "" for none. */
+	pastedContext: string;
 }
 
 /** The request that stores `result`, within every bound: profile updates are dropped first when the whole is too big, then as withLess() says. */
@@ -97,7 +96,7 @@ export function putOf(begin: BeginAnalysis, result: AnalysisResult, run: RunFact
 		const storedFits = jsonbTextBytes(put.resultJson) <= RESULT_JSON_MAX_BYTES;
 		if (storedFits && bytes(JSON.stringify(putBody(put))) <= PUT_MAX_BYTES) return put;
 		const less = storedFits && put.profileUpdates.length > 0 ? { ...kept, profile_updates: kept.profile_updates.slice(0, -1) } : withLess(kept);
-		if (!less) throw new Error("the analysis is too large to store");
+		if (!less) throw new TooLarge("the analysis is too large to store");
 		kept = less;
 	}
 }
@@ -111,7 +110,7 @@ function fullPut(begin: BeginAnalysis, result: AnalysisResult, run: RunFacts): P
 		chatId: run.chatId,
 		throughSeq: begin.throughSeq,
 		model: run.model,
-		resultJson: resultJson(replyTo === undefined ? rest : { ...rest, reply_to_seq: replyTo }),
+		resultJson: resultJson(replyTo === undefined ? rest : { ...rest, reply_to_seq: replyTo }, run.pastedContext),
 		durationMs: Math.min(Math.max(0, Math.round(run.durationMs)), 3_600_000),
 		profileUpdates: result.profile_updates
 			.filter((u) => kept.has(u.user_id))

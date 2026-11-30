@@ -163,7 +163,6 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     m.opsReports.setPoster(undefined);
     m.setInboxTriage(false, undefined);
     m.trust.setRefresh(undefined);
-    m.watchWorkCredentials(undefined);
     closeTunnel();
     m.localForward.tunnelDisconnected();
     clearInterval(timer);
@@ -177,7 +176,7 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
         tunnelUrl,
         agentVersion: AGENT_VERSION,
         connectedDeviceKeys: m.connectedDeviceKeys(),
-        workCredentials: m.workCredentialsReady(),
+        workCredentials: await m.canAnalyze(),
       });
       if (r.revoked) {
         stop("this machine was removed on the web; tunnel closed");
@@ -202,8 +201,6 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
   };
   // A device the machine does not know yet asks Chat at once (device-trust.ts limits how often).
   m.trust.setRefresh(beat);
-  // The server learns at once that this machine may run reply analyses, or no longer may.
-  m.watchWorkCredentials(() => void beat());
 
   closeTunnel = openTunnel(
     { dir: m.config.dir, localPort, deviceId: deviceIdOf(machineId) },
