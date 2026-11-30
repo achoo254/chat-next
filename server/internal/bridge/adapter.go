@@ -270,6 +270,10 @@ type ServiceAction struct {
 	People []Participant
 	// MessageID is the message pinned (ServiceMessagePinned).
 	MessageID string
+	// Fallback is the line as the other app words it: Chat shows it as an ordinary message
+	// when it cannot show its own line (the pinned message is not in Chat). Empty leaves
+	// such a line out.
+	Fallback string
 }
 
 // ServiceKind is what a system line says.

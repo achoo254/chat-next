@@ -37,6 +37,8 @@ type heardAccount struct {
 	// sends waiting for the message of the poll they made.
 	polls     *boundedIDMap
 	pollWaits map[string]chan string
+	// pinTopics is the message each board topic heard pins, by conversation and topic id (notice.go).
+	pinTopics *boundedIDMap
 	// cloud is the account's own storage conversation, "" until Zalo named it.
 	cloud string
 }
