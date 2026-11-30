@@ -287,6 +287,7 @@ const SCREENS: Record<string, string> = {
 	cafe: `/c/${cafe}`,
 	forum: `/c/${demo.ids.forum}`,
 	lan: `/c/${demo.ids.lanAnh}`,
+	"bridge-media": `/c/${demo.ids.lanAnh}`,
 	admin: `/c/${demo.ids.ops}/admin`,
 	banned: `/c/${demo.ids.ops}/admin/banned`,
 	contact: `/contacts/${demo.ids.users.lan}`,
@@ -364,6 +365,29 @@ if (at === "bridge-chat") {
 		attempts: 1,
 	});
 	f.bridge.outbox.set(demo.ids.lanAnh, [item(failed, BridgeOutboxStatus.FAILED, "not allowed"), item(waiting, BridgeOutboxStatus.PENDING, "")]);
+}
+if (at === "bridge-media") {
+	// Nothing beside a picture may widen its bubble: a failed-send note, a long caption, a quote, reactions.
+	const chatId = demo.ids.lanAnh;
+	f.bridge.seedTwoWay(chatId, "zalo");
+	const long = "Một chú thích dài hơn bề ngang của ảnh để xem chữ có xuống dòng theo ảnh hay không.";
+	const quoted = f.send(demo.ids.users.lan, chatId, long);
+	const tall = f.sendFile(f.selfId, chatId, picture(1, 900, 1600), long);
+	const narrow = f.sendFile(f.selfId, chatId, picture(3, 400, 1800));
+	f.react(demo.ids.users.lan, chatId, narrow, "👍");
+	const theirs = f.sendFile(demo.ids.users.lan, chatId, picture(0), long, 0, { replyToSeq: BigInt(quoted) });
+	f.react(f.selfId, chatId, theirs, "❤️");
+	const first = f.sendFile(f.selfId, chatId, picture(2), "", 4343);
+	f.sendFile(f.selfId, chatId, { ...picture(3), kind: "video", mimeType: "video/mp4", duration: 2000, sizes: ["m"] }, "", 4343);
+	const failed = (seq: number): BridgeOutboxItem => ({
+		$typeName: "app.v1.BridgeOutboxItem",
+		seq: BigInt(seq),
+		op: "send",
+		status: BridgeOutboxStatus.FAILED,
+		lastError: "file_not_sendable",
+		attempts: 1,
+	});
+	f.bridge.outbox.set(chatId, [failed(tall), failed(narrow), failed(first)]);
 }
 if (at === "settings-app") {
 	// The browser offers to install (beforeinstallprompt); the harness has no manifest to make it do so.

@@ -67,6 +67,8 @@ export const PAGES: Readonly<Record<string, string>> = {
 	"settings-mcp": "?at=settings-mcp",
 	"settings-bridge": "?at=settings-bridge",
 	"bridge-chat": "?at=bridge-chat",
+	// Pictures with a failed-send note, a long caption, a quote and reactions: each bubble is as wide as its picture.
+	"bridge-media": "?at=bridge-media",
 	"settings-bridge-list": "?at=settings-bridge&open=bridge-list",
 	"settings-bridge-pick": "?at=settings-bridge&open=bridge-pick",
 	// AI Agent: the sessions of every machine, the "Cần bạn" board, an unpaired machine, the machines page;
