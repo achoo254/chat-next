@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SCHEMA_VERSION } from "../../src/observatory/store/migrate.ts";
 import { ObservatoryStore } from "../../src/observatory/store/observatory-store.ts";
 import type { SessionTimeline } from "../../src/observatory/store/observatory-store.ts";
 import { sessionOps, tempDbPath } from "./store-fixture.ts";
@@ -33,7 +34,7 @@ describe.skipIf(version === "")(`the Observatory store under Bun ${version || "(
     if (run.status !== 0) throw new Error(`bun failed: ${run.stderr}`);
     const result = JSON.parse(run.stdout.trim().split("\n").at(-1) ?? "{}") as Result;
     expect(result.runtime).toBe("bun");
-    expect(result.schemaVersion).toBe(2);
+    expect(result.schemaVersion).toBe(SCHEMA_VERSION);
     expect(result.timeline).toEqual(written);
 
     const again = await ObservatoryStore.open({ path });

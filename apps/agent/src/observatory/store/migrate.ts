@@ -13,13 +13,14 @@
 // refuses the database before writing a byte (ObservatorySchemaTooNew).
 import { META_TABLE, SCHEMA_V1 } from "./schema-v1.ts";
 import { SCHEMA_V2 } from "./schema-v2.ts";
+import { SCHEMA_V3 } from "./schema-v3.ts";
 import type { SqliteConnection } from "./sqlite-driver.ts";
 import { ObservatorySchemaTooNew, ObservatoryStoreError } from "./store-errors.ts";
 
 /** The schema version this agent writes. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
-/** The lowest schema version that can read and write a database at SCHEMA_VERSION (version 2 only adds). */
+/** The lowest schema version that can read and write a database at SCHEMA_VERSION (versions 2 and 3 only add). */
 export const MIN_READER_VERSION = 1;
 
 const MIN_READER_KEY = "min_reader_version";
@@ -28,6 +29,7 @@ const MIN_READER_KEY = "min_reader_version";
 const MIGRATIONS: readonly { version: number; statements: readonly string[] }[] = [
   { version: 1, statements: SCHEMA_V1 },
   { version: 2, statements: SCHEMA_V2 },
+  { version: 3, statements: SCHEMA_V3 },
 ];
 
 /**

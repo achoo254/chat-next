@@ -57,6 +57,8 @@ chạy được trên điện thoại (web, PWA, app Capacitor); CSP prod không
   `thư mục/tên`.
 - **Schema v2 chỉ thêm** (cột của `tool_calls`, bảng `session_events` và `bottlenecks`, chỉ mục); bảng `meta` giữ `min_reader_version` = 1. Agent bản
   trước mở được DB v2 và chỉ ghi bảng nó biết, nên lùi agent không cần `wipe` và không mất dữ liệu.
+- **Schema v3 (30/11/2026) chỉ thêm chỉ mục** `tool_calls (session_id, station, at)`: số liệu của một trạm chỉ đọc lượt gọi của trạm đó, không quét cả
+  phiên. `min_reader_version` vẫn là 1.
 - **Khung sự kiện không bao giờ mang nội dung**, dù đọc từ DB hay từ đuôi spool: chỉ nhãn, số, id và đích đã lọc của tool (`thư mục/tên`, tên
   miền, tên chương trình, `server › tool`). Hai trường là đường dẫn đầy đủ, chỉ đổi thư mục nhà thành `~` (ngoài thư mục nhà thì vẫn tuyệt đối):
   `cwd` của phiên và `file_path` của tệp hướng dẫn đã nạp (cũng nằm trong id sự kiện `instruction:…`). Nội dung (lệnh, đường dẫn, kết quả) thiết bị xin
