@@ -240,6 +240,12 @@ export function applyBody(body: UpdateBody, ctx: ApplyContext): void {
 		case "advisor_profile":
 			putAdvisorProfile(w, body.profile);
 			return;
+		case "chat_analysis":
+			w.emit(EventKeys.chatAnalysis(body.chatId));
+			return;
+		case "contact_profile":
+			w.emit(EventKeys.contactProfiles);
+			return;
 		case "unknown":
 			// A kind newer than this build; the next release knows how to apply it.
 			return;

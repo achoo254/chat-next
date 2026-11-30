@@ -37,7 +37,7 @@ func (it *ImportTx) SetOwnerMute(ctx context.Context, until int64) (bool, error)
 	ev := it.t.event(kindDialogMute, it.c.ID, it.owner)
 	it.t.toUsers(ev, []int64{it.owner}, &appv1.Update{Kind: &appv1.Update_DialogMute{DialogMute: &appv1.UpdateDialogMute{ChatId: it.c.ID, MuteUntil: until}}})
 	// Muted in the other app: the chat is never levelled, what it had goes.
-	if activeMute(until, now) != 0 && levelled(it.c) {
+	if activeMute(until, now) != 0 && it.t.levelled(it.c) {
 		if err := it.t.clearInboxLevel(ctx, it.c.ID, it.owner); err != nil {
 			return false, err
 		}
@@ -147,7 +147,7 @@ func (it *ImportTx) MarkOwnerTopicRead(ctx context.Context, topicID, upToSeq int
 	// The owner's member row first, as every read of a levelled chat locks
 	// it (the level may go below).
 	level := InboxNone
-	if levelled(it.c) {
+	if it.t.levelled(it.c) {
 		var err error
 		if level, err = it.t.lockInboxLevel(ctx, it.c.ID, it.owner); err != nil {
 			return false, err

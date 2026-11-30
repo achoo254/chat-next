@@ -3,6 +3,7 @@ syntax = "proto3";
 package app.v1;
 
 import "app/v1/chats.proto";
+import "app/v1/reply_assistant.proto";
 
 option go_package = "app.local/server/gen/app/v1;appv1";
 
@@ -146,6 +147,36 @@ service MachineAgentService {
   // unknown level or a probability outside 0 to 1, and resource_exhausted
   // "rate_limited" past the machine's budget.
   rpc SetChatInboxLevel(SetChatInboxLevelRequest) returns (SetChatInboxLevelResponse);
+  // Starts one reply analysis of a chat of the machine's owner (the owner
+  // opened it, or asked again): counts the run against the owner's daily
+  // caps and returns what the machine needs to run it. The machine reads
+  // the messages itself, with its own sign-in. Only a machine that reports
+  // the work credentials (HeartbeatRequest.work_credentials) may call. The
+  // chat must be one the owner is in, synced with Telegram by the owner's
+  // own bridge account and not hidden from AI. Fails with
+  // permission_denied "no_work_credentials" for a machine without them,
+  // "chat_not_telegram" or "chat_hidden_from_ai" for such a chat, not_found
+  // for a chat the owner is not in, resource_exhausted "reply_cap_reached"
+  // once the day's cap is spent, and "rate_limited" past the machine's
+  // budget.
+  rpc BeginChatAnalysis(BeginChatAnalysisRequest) returns (BeginChatAnalysisResponse);
+  // Stores the result of a run of BeginChatAnalysis and tells the owner's
+  // devices (UpdateChatAnalysis). A result is dropped (stored false) when a
+  // stored one read further, or read as far, was stored after this run
+  // began and is at least as deep, or when the owner cleared the history
+  // since the run began. A run asked again with no new message replaces
+  // the stored one. AI fields and open items are written only for people the owner
+  // keeps a profile of; the others, and findings out of their bounds, are
+  // dropped. The same chat rules as
+  // BeginChatAnalysis apply again. Fails with not_found "run_not_found" for
+  // a run that is not this machine's, already finished or older than 15
+  // minutes, and invalid_argument for a malformed result.
+  rpc PutChatAnalysis(PutChatAnalysisRequest) returns (PutChatAnalysisResponse);
+  // The roles a machine guessed for the candidates of
+  // ReplyAssistantService.ListContactCandidates. Guesses for people that
+  // are no candidate of the owner are dropped. Same machine rules as
+  // BeginChatAnalysis.
+  rpc PutContactSuggestions(PutContactSuggestionsRequest) returns (PutContactSuggestionsResponse);
 }
 
 // A machine of the directory.
@@ -170,6 +201,10 @@ message Machine {
   // Unix seconds.
   int64 created_at = 9 [jstype = JS_NUMBER];
   int64 last_seen_at = 10 [jstype = JS_NUMBER];
+  // The machine reported its work credentials configured and checked
+  // (HeartbeatRequest.work_credentials): only such a machine runs reply
+  // analyses.
+  bool work_credentials = 12;
 }
 
 // Proof that a caller holds the X25519 private key of the public key it
@@ -313,6 +348,10 @@ message HeartbeatRequest {
   // Public keys (32 bytes each, at most 50) of the devices connected to the
   // machine now: their last_seen_at moves to now.
   repeated bytes connected_device_keys = 4;
+  // The owner configured a folder of work credentials on this machine and
+  // the machine checked it (never the credentials themselves): it may run
+  // reply analyses (BeginChatAnalysis).
+  bool work_credentials = 5;
 }
 
 // A device the machine accepts: a live key of the owner's account.
@@ -490,4 +529,111 @@ message SetChatInboxLevelResponse {
   bool applied = 1;
   // The level the chat has now (LATER for an unsure NOW).
   InboxLevel level = 2;
+}
+
+message BeginChatAnalysisRequest {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  // "Phân tích kỹ": the owner asked for the strong model.
+  bool deep = 2;
+}
+
+// An earlier draft of the owner and the message they sent from it.
+message VoiceExample {
+  string draft = 1;
+  string sent = 2;
+}
+
+message BeginChatAnalysisResponse {
+  // Names the run for PutChatAnalysis.
+  int64 run_id = 1 [jstype = JS_NUMBER];
+  // The newest message the stored analysis read (0 for none): what came
+  // after it is new.
+  int64 from_seq = 2 [jstype = JS_NUMBER];
+  // The chat's newest message now: analyse up to it and put it back as
+  // PutChatAnalysisRequest.through_seq.
+  int64 through_seq = 3 [jstype = JS_NUMBER];
+  // The messages that wait for an answer (GetChatAnalysisResponse
+  // .pending_seqs), oldest first.
+  repeated int64 pending_seqs = 4 [jstype = JS_NUMBER];
+  // A one-to-one chat, and its other person.
+  bool private = 5;
+  int64 peer_user_id = 6 [jstype = JS_NUMBER];
+  // The profiles of the chat's people the owner keeps, and their open
+  // items, as GetChatAnalysis without what comes from chats hidden from
+  // AI: no AI fields an analysis of such a chat wrote, no open items of
+  // such a chat or of one the owner left.
+  repeated ContactProfile profiles = 7;
+  repeated OpenItem open_items = 8;
+  // Up to 10 recent drafts of the owner with what they sent, newest first,
+  // from Telegram chats the owner is in and did not hide from AI.
+  repeated VoiceExample voice_examples = 9;
+  // The chat's level in the owner's inbox.
+  InboxLevel inbox_level = 10;
+  // Run the strong model: deep was asked, a person whose message waits is
+  // the owner's boss, or the chat is at NOW, and the strong model's cap is
+  // not spent. The run is counted as such.
+  bool opus = 11;
+  // Runs left today after this one.
+  int32 runs_left = 12;
+  int32 opus_runs_left = 13;
+}
+
+// What an analysis learnt about a person the owner keeps a profile of.
+message ContactAIUpdate {
+  int64 user_id = 1 [jstype = JS_NUMBER];
+  // Up to 2000 characters; empty keeps the stored one.
+  string ai_summary = 2;
+  // At most 20 of up to 64 characters; empty keeps the stored ones.
+  repeated string ai_topics = 3;
+}
+
+// An open item an analysis found.
+message FoundOpenItem {
+  // The person (one the owner keeps a profile of).
+  int64 user_id = 1 [jstype = JS_NUMBER];
+  // 1 to 500 characters. An item of the person with the same text in the
+  // same chat that is open or was closed in the last 30 days is not added
+  // again.
+  string text = 2;
+  OpenItemDirection direction = 3;
+  // Unix seconds before the year 2100; 0 without one.
+  int64 due_at = 4 [jstype = JS_NUMBER];
+}
+
+message PutChatAnalysisRequest {
+  int64 run_id = 1 [jstype = JS_NUMBER];
+  int64 chat_id = 2 [jstype = JS_NUMBER];
+  // The newest message read: at most the chat's newest. Below the stored
+  // analysis's: the result is dropped.
+  int64 through_seq = 3 [jstype = JS_NUMBER];
+  // The model run: 1 to 64 characters of a-z, 0-9, ".", "_" and "-".
+  string model = 4;
+  // A JSON object of at most 64 KiB (ChatAnalysis.result_json).
+  string result_json = 5;
+  // 0 to one hour.
+  int32 duration_ms = 6;
+  // At most 50 each.
+  repeated ContactAIUpdate profile_updates = 7;
+  repeated FoundOpenItem open_items = 8;
+}
+
+message PutChatAnalysisResponse {
+  // False: a stored analysis read as far already; nothing changed.
+  bool stored = 1;
+  int64 analysis_id = 2 [jstype = JS_NUMBER];
+}
+
+message ContactSuggestion {
+  int64 user_id = 1 [jstype = JS_NUMBER];
+  ContactRole role = 2;
+}
+
+message PutContactSuggestionsRequest {
+  // At most 50.
+  repeated ContactSuggestion suggestions = 1;
+}
+
+message PutContactSuggestionsResponse {
+  // How many were kept.
+  int32 stored = 1;
 }

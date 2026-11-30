@@ -43,6 +43,10 @@ const (
 	kindDialogHiddenFromAI = "dialog_hidden_from_ai"
 	// kindDialogInboxLevel: the level of a chat in a member's inbox changed.
 	kindDialogInboxLevel = "dialog_inbox_level"
+	// kindChatAnalysis: a reply analysis of a chat of the user was stored.
+	kindChatAnalysis = "chat_analysis"
+	// kindContactProfile: a contact profile of the user or its open items changed.
+	kindContactProfile = "contact_profile"
 	// kindInlineButton: a user pressed a bot's callback button; the row
 	// carries no log entries, the press is in bot_callbacks.
 	kindInlineButton = "inline_button"

@@ -52,7 +52,7 @@ const ICLOUD = ["Library", "Mobile Documents"];
 const CLOUD_STORAGE = ["Library", "CloudStorage"];
 
 /** The fixed protected folders under home, in the order devices show them. */
-function fixedFolders(home: string): string[] {
+export function fixedFolders(home: string): string[] {
   return [
     join(home, "Desktop"),
     join(home, "Documents"),

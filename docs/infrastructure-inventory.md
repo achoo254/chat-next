@@ -46,7 +46,7 @@ Quyết định hiện hành (2026-10-15): server `.65` là nơi lưu trung tâm
 
 | App | Lệnh | Ghi chú |
 |---|---|---|
-| `chat-api` | `/opt/chat/current/server -role api -env-file /opt/chat/.env` | Một instance, uid `chat`, nghe `127.0.0.1:4600`; gồm cả gateway WebSocket, webhook, Bot API (`/bot/v1/`, consumer outbox `bots`), media, worker media và dọn rác; `kill_timeout` 70 s, restart khi vượt 700 MB, `GOMEMLIMIT=450MiB` |
+| `chat-api` | `/opt/chat/current/server -role api -env-file /opt/chat/.env` | Một instance, uid `chat`, nghe `127.0.0.1:4600`; gồm cả gateway WebSocket, webhook, Bot API (`/bot/v1/`, consumer outbox `bots`), media, worker media và dọn rác, vòng 10 phút của trợ lý trả lời (nhắc việc quá hạn, cảnh báo trần, không gọi AI); `kill_timeout` 70 s, restart khi vượt 700 MB, `GOMEMLIMIT=450MiB` |
 
 Chỉ có một process `chat-api` (`ecosystem.config.cjs`). Ngày 24/10/2026 bỏ đa tenant: đã `pm2 delete chat-api-inetdev`, xoá `/opt/chat/tenants` và `chat.tenants.conf` (backup ở `/root/backup-261024-single-tenant/`, `/root/nginx-bak-261024/`).
 

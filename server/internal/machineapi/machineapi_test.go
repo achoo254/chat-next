@@ -538,8 +538,9 @@ func TestRegisteredMachineTunnelIsChecked(t *testing.T) {
 // end-to-end link. Any new field fails here first, to be weighed.
 func TestAgentCallFields(t *testing.T) {
 	for msg, want := range map[proto.Message][]string{
-		&appv1.RegisterMachineRequest{}:   {"name", "os", "arch", "agent_version", "public_key", "proof"},
-		&appv1.HeartbeatRequest{}:         {"tunnel_url", "agent_version", "connected_device_keys"},
+		&appv1.RegisterMachineRequest{}: {"name", "os", "arch", "agent_version", "public_key", "proof"},
+		// work_credentials is a yes/no flag: the machine never sends the credentials themselves.
+		&appv1.HeartbeatRequest{}:         {"tunnel_url", "agent_version", "connected_device_keys", "work_credentials"},
 		&appv1.NotifyNeedsInputRequest{}:  {"kind", "pending_count", "session_id", "provider_id"},
 		&appv1.UnregisterMachineRequest{}: nil,
 	} {

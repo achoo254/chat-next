@@ -185,6 +185,8 @@ type Update struct {
 	//	*Update_DialogHiddenFromAi
 	//	*Update_Poll
 	//	*Update_DialogInboxLevel
+	//	*Update_ChatAnalysis
+	//	*Update_ContactProfile
 	Kind          isUpdate_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -510,6 +512,24 @@ func (x *Update) GetDialogInboxLevel() *UpdateDialogInboxLevel {
 	return nil
 }
 
+func (x *Update) GetChatAnalysis() *UpdateChatAnalysis {
+	if x != nil {
+		if x, ok := x.Kind.(*Update_ChatAnalysis); ok {
+			return x.ChatAnalysis
+		}
+	}
+	return nil
+}
+
+func (x *Update) GetContactProfile() *UpdateContactProfile {
+	if x != nil {
+		if x, ok := x.Kind.(*Update_ContactProfile); ok {
+			return x.ContactProfile
+		}
+	}
+	return nil
+}
+
 type isUpdate_Kind interface {
 	isUpdate_Kind()
 }
@@ -619,6 +639,14 @@ type Update_DialogInboxLevel struct {
 	DialogInboxLevel *UpdateDialogInboxLevel `protobuf:"bytes,36,opt,name=dialog_inbox_level,json=dialogInboxLevel,proto3,oneof"`
 }
 
+type Update_ChatAnalysis struct {
+	ChatAnalysis *UpdateChatAnalysis `protobuf:"bytes,37,opt,name=chat_analysis,json=chatAnalysis,proto3,oneof"`
+}
+
+type Update_ContactProfile struct {
+	ContactProfile *UpdateContactProfile `protobuf:"bytes,38,opt,name=contact_profile,json=contactProfile,proto3,oneof"`
+}
+
 func (*Update_MessageNew) isUpdate_Kind() {}
 
 func (*Update_MessageEdit) isUpdate_Kind() {}
@@ -670,6 +698,10 @@ func (*Update_DialogHiddenFromAi) isUpdate_Kind() {}
 func (*Update_Poll) isUpdate_Kind() {}
 
 func (*Update_DialogInboxLevel) isUpdate_Kind() {}
+
+func (*Update_ChatAnalysis) isUpdate_Kind() {}
+
+func (*Update_ContactProfile) isUpdate_Kind() {}
 
 type UpdateMessageNew struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1773,6 +1805,99 @@ func (x *UpdateDialogInboxLevel) GetLevel() InboxLevel {
 	return InboxLevel_INBOX_LEVEL_UNSPECIFIED
 }
 
+// A reply analysis of a chat was stored or removed
+// (ReplyAssistantService.GetChatAnalysis has the new state). A hint without
+// content, to the owner's sessions only.
+type UpdateChatAnalysis struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChatId        int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateChatAnalysis) Reset() {
+	*x = UpdateChatAnalysis{}
+	mi := &file_app_v1_updates_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateChatAnalysis) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateChatAnalysis) ProtoMessage() {}
+
+func (x *UpdateChatAnalysis) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_updates_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateChatAnalysis.ProtoReflect.Descriptor instead.
+func (*UpdateChatAnalysis) Descriptor() ([]byte, []int) {
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *UpdateChatAnalysis) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+// A contact profile of the user, or its open items, changed or went away
+// (ReplyAssistantService.ListContactProfiles). A hint without content.
+type UpdateContactProfile struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateContactProfile) Reset() {
+	*x = UpdateContactProfile{}
+	mi := &file_app_v1_updates_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateContactProfile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateContactProfile) ProtoMessage() {}
+
+func (x *UpdateContactProfile) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_updates_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateContactProfile.ProtoReflect.Descriptor instead.
+func (*UpdateContactProfile) Descriptor() ([]byte, []int) {
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *UpdateContactProfile) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
 // The user's pinned chats changed: the complete list, top first.
 type UpdatePinnedDialogs struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1783,7 +1908,7 @@ type UpdatePinnedDialogs struct {
 
 func (x *UpdatePinnedDialogs) Reset() {
 	*x = UpdatePinnedDialogs{}
-	mi := &file_app_v1_updates_proto_msgTypes[21]
+	mi := &file_app_v1_updates_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1795,7 +1920,7 @@ func (x *UpdatePinnedDialogs) String() string {
 func (*UpdatePinnedDialogs) ProtoMessage() {}
 
 func (x *UpdatePinnedDialogs) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[21]
+	mi := &file_app_v1_updates_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1808,7 +1933,7 @@ func (x *UpdatePinnedDialogs) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdatePinnedDialogs.ProtoReflect.Descriptor instead.
 func (*UpdatePinnedDialogs) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{21}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *UpdatePinnedDialogs) GetChatIds() []int64 {
@@ -1833,7 +1958,7 @@ type UpdateChatDeleted struct {
 
 func (x *UpdateChatDeleted) Reset() {
 	*x = UpdateChatDeleted{}
-	mi := &file_app_v1_updates_proto_msgTypes[22]
+	mi := &file_app_v1_updates_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1845,7 +1970,7 @@ func (x *UpdateChatDeleted) String() string {
 func (*UpdateChatDeleted) ProtoMessage() {}
 
 func (x *UpdateChatDeleted) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[22]
+	mi := &file_app_v1_updates_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1858,7 +1983,7 @@ func (x *UpdateChatDeleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateChatDeleted.ProtoReflect.Descriptor instead.
 func (*UpdateChatDeleted) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{22}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *UpdateChatDeleted) GetChatId() int64 {
@@ -1887,7 +2012,7 @@ type UpdateDialogUnreadMark struct {
 
 func (x *UpdateDialogUnreadMark) Reset() {
 	*x = UpdateDialogUnreadMark{}
-	mi := &file_app_v1_updates_proto_msgTypes[23]
+	mi := &file_app_v1_updates_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1899,7 +2024,7 @@ func (x *UpdateDialogUnreadMark) String() string {
 func (*UpdateDialogUnreadMark) ProtoMessage() {}
 
 func (x *UpdateDialogUnreadMark) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[23]
+	mi := &file_app_v1_updates_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1912,7 +2037,7 @@ func (x *UpdateDialogUnreadMark) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateDialogUnreadMark.ProtoReflect.Descriptor instead.
 func (*UpdateDialogUnreadMark) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{23}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UpdateDialogUnreadMark) GetChatId() int64 {
@@ -1941,7 +2066,7 @@ type UpdateUserChanged struct {
 
 func (x *UpdateUserChanged) Reset() {
 	*x = UpdateUserChanged{}
-	mi := &file_app_v1_updates_proto_msgTypes[24]
+	mi := &file_app_v1_updates_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1953,7 +2078,7 @@ func (x *UpdateUserChanged) String() string {
 func (*UpdateUserChanged) ProtoMessage() {}
 
 func (x *UpdateUserChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[24]
+	mi := &file_app_v1_updates_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1966,7 +2091,7 @@ func (x *UpdateUserChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateUserChanged.ProtoReflect.Descriptor instead.
 func (*UpdateUserChanged) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{24}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UpdateUserChanged) GetUserId() int64 {
@@ -1987,7 +2112,7 @@ type UpdateAgentProjectsChanged struct {
 
 func (x *UpdateAgentProjectsChanged) Reset() {
 	*x = UpdateAgentProjectsChanged{}
-	mi := &file_app_v1_updates_proto_msgTypes[25]
+	mi := &file_app_v1_updates_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1999,7 +2124,7 @@ func (x *UpdateAgentProjectsChanged) String() string {
 func (*UpdateAgentProjectsChanged) ProtoMessage() {}
 
 func (x *UpdateAgentProjectsChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[25]
+	mi := &file_app_v1_updates_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2012,7 +2137,7 @@ func (x *UpdateAgentProjectsChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAgentProjectsChanged.ProtoReflect.Descriptor instead.
 func (*UpdateAgentProjectsChanged) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{25}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{27}
 }
 
 // The user's Advisor profile after a change (AdvisorService), complete.
@@ -2025,7 +2150,7 @@ type UpdateAdvisorProfile struct {
 
 func (x *UpdateAdvisorProfile) Reset() {
 	*x = UpdateAdvisorProfile{}
-	mi := &file_app_v1_updates_proto_msgTypes[26]
+	mi := &file_app_v1_updates_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2037,7 +2162,7 @@ func (x *UpdateAdvisorProfile) String() string {
 func (*UpdateAdvisorProfile) ProtoMessage() {}
 
 func (x *UpdateAdvisorProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[26]
+	mi := &file_app_v1_updates_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2050,7 +2175,7 @@ func (x *UpdateAdvisorProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAdvisorProfile.ProtoReflect.Descriptor instead.
 func (*UpdateAdvisorProfile) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{26}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *UpdateAdvisorProfile) GetProfile() *AdvisorProfile {
@@ -2070,7 +2195,7 @@ type UpdateNotificationSettings struct {
 
 func (x *UpdateNotificationSettings) Reset() {
 	*x = UpdateNotificationSettings{}
-	mi := &file_app_v1_updates_proto_msgTypes[27]
+	mi := &file_app_v1_updates_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2082,7 +2207,7 @@ func (x *UpdateNotificationSettings) String() string {
 func (*UpdateNotificationSettings) ProtoMessage() {}
 
 func (x *UpdateNotificationSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[27]
+	mi := &file_app_v1_updates_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2095,7 +2220,7 @@ func (x *UpdateNotificationSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNotificationSettings.ProtoReflect.Descriptor instead.
 func (*UpdateNotificationSettings) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{27}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UpdateNotificationSettings) GetSettings() *NotificationSettings {
@@ -2115,7 +2240,7 @@ type UpdateSessionRevoked struct {
 
 func (x *UpdateSessionRevoked) Reset() {
 	*x = UpdateSessionRevoked{}
-	mi := &file_app_v1_updates_proto_msgTypes[28]
+	mi := &file_app_v1_updates_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2127,7 +2252,7 @@ func (x *UpdateSessionRevoked) String() string {
 func (*UpdateSessionRevoked) ProtoMessage() {}
 
 func (x *UpdateSessionRevoked) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[28]
+	mi := &file_app_v1_updates_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2140,7 +2265,7 @@ func (x *UpdateSessionRevoked) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSessionRevoked.ProtoReflect.Descriptor instead.
 func (*UpdateSessionRevoked) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{28}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UpdateSessionRevoked) GetSessionId() int64 {
@@ -2168,7 +2293,7 @@ type DifferenceEmpty struct {
 
 func (x *DifferenceEmpty) Reset() {
 	*x = DifferenceEmpty{}
-	mi := &file_app_v1_updates_proto_msgTypes[29]
+	mi := &file_app_v1_updates_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2180,7 +2305,7 @@ func (x *DifferenceEmpty) String() string {
 func (*DifferenceEmpty) ProtoMessage() {}
 
 func (x *DifferenceEmpty) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[29]
+	mi := &file_app_v1_updates_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2193,7 +2318,7 @@ func (x *DifferenceEmpty) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DifferenceEmpty.ProtoReflect.Descriptor instead.
 func (*DifferenceEmpty) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{29}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{31}
 }
 
 // Position of a sync_mode=large chat the user belongs to.
@@ -2208,7 +2333,7 @@ type LargeChatState struct {
 
 func (x *LargeChatState) Reset() {
 	*x = LargeChatState{}
-	mi := &file_app_v1_updates_proto_msgTypes[30]
+	mi := &file_app_v1_updates_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2220,7 +2345,7 @@ func (x *LargeChatState) String() string {
 func (*LargeChatState) ProtoMessage() {}
 
 func (x *LargeChatState) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[30]
+	mi := &file_app_v1_updates_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2233,7 +2358,7 @@ func (x *LargeChatState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LargeChatState.ProtoReflect.Descriptor instead.
 func (*LargeChatState) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{30}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *LargeChatState) GetChatId() int64 {
@@ -2277,7 +2402,7 @@ type DifferenceUpdates struct {
 
 func (x *DifferenceUpdates) Reset() {
 	*x = DifferenceUpdates{}
-	mi := &file_app_v1_updates_proto_msgTypes[31]
+	mi := &file_app_v1_updates_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2289,7 +2414,7 @@ func (x *DifferenceUpdates) String() string {
 func (*DifferenceUpdates) ProtoMessage() {}
 
 func (x *DifferenceUpdates) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[31]
+	mi := &file_app_v1_updates_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2302,7 +2427,7 @@ func (x *DifferenceUpdates) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DifferenceUpdates.ProtoReflect.Descriptor instead.
 func (*DifferenceUpdates) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{31}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *DifferenceUpdates) GetUpdates() []*Update {
@@ -2345,7 +2470,7 @@ type DifferenceTooLong struct {
 
 func (x *DifferenceTooLong) Reset() {
 	*x = DifferenceTooLong{}
-	mi := &file_app_v1_updates_proto_msgTypes[32]
+	mi := &file_app_v1_updates_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2357,7 +2482,7 @@ func (x *DifferenceTooLong) String() string {
 func (*DifferenceTooLong) ProtoMessage() {}
 
 func (x *DifferenceTooLong) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[32]
+	mi := &file_app_v1_updates_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2370,7 +2495,7 @@ func (x *DifferenceTooLong) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DifferenceTooLong.ProtoReflect.Descriptor instead.
 func (*DifferenceTooLong) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{32}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{34}
 }
 
 type GetStateRequest struct {
@@ -2381,7 +2506,7 @@ type GetStateRequest struct {
 
 func (x *GetStateRequest) Reset() {
 	*x = GetStateRequest{}
-	mi := &file_app_v1_updates_proto_msgTypes[33]
+	mi := &file_app_v1_updates_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2393,7 +2518,7 @@ func (x *GetStateRequest) String() string {
 func (*GetStateRequest) ProtoMessage() {}
 
 func (x *GetStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[33]
+	mi := &file_app_v1_updates_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2406,7 +2531,7 @@ func (x *GetStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStateRequest.ProtoReflect.Descriptor instead.
 func (*GetStateRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{33}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{35}
 }
 
 type GetStateResponse struct {
@@ -2418,7 +2543,7 @@ type GetStateResponse struct {
 
 func (x *GetStateResponse) Reset() {
 	*x = GetStateResponse{}
-	mi := &file_app_v1_updates_proto_msgTypes[34]
+	mi := &file_app_v1_updates_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2430,7 +2555,7 @@ func (x *GetStateResponse) String() string {
 func (*GetStateResponse) ProtoMessage() {}
 
 func (x *GetStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[34]
+	mi := &file_app_v1_updates_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2443,7 +2568,7 @@ func (x *GetStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStateResponse.ProtoReflect.Descriptor instead.
 func (*GetStateResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{34}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetStateResponse) GetState() *State {
@@ -2466,7 +2591,7 @@ type GetDifferenceRequest struct {
 
 func (x *GetDifferenceRequest) Reset() {
 	*x = GetDifferenceRequest{}
-	mi := &file_app_v1_updates_proto_msgTypes[35]
+	mi := &file_app_v1_updates_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2478,7 +2603,7 @@ func (x *GetDifferenceRequest) String() string {
 func (*GetDifferenceRequest) ProtoMessage() {}
 
 func (x *GetDifferenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[35]
+	mi := &file_app_v1_updates_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2491,7 +2616,7 @@ func (x *GetDifferenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDifferenceRequest.ProtoReflect.Descriptor instead.
 func (*GetDifferenceRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{35}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GetDifferenceRequest) GetPts() int64 {
@@ -2532,7 +2657,7 @@ type GetDifferenceResponse struct {
 
 func (x *GetDifferenceResponse) Reset() {
 	*x = GetDifferenceResponse{}
-	mi := &file_app_v1_updates_proto_msgTypes[36]
+	mi := &file_app_v1_updates_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2544,7 +2669,7 @@ func (x *GetDifferenceResponse) String() string {
 func (*GetDifferenceResponse) ProtoMessage() {}
 
 func (x *GetDifferenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[36]
+	mi := &file_app_v1_updates_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2557,7 +2682,7 @@ func (x *GetDifferenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDifferenceResponse.ProtoReflect.Descriptor instead.
 func (*GetDifferenceResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{36}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GetDifferenceResponse) GetState() *State {
@@ -2652,7 +2777,7 @@ type GetChatDifferenceRequest struct {
 
 func (x *GetChatDifferenceRequest) Reset() {
 	*x = GetChatDifferenceRequest{}
-	mi := &file_app_v1_updates_proto_msgTypes[37]
+	mi := &file_app_v1_updates_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2664,7 +2789,7 @@ func (x *GetChatDifferenceRequest) String() string {
 func (*GetChatDifferenceRequest) ProtoMessage() {}
 
 func (x *GetChatDifferenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[37]
+	mi := &file_app_v1_updates_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2677,7 +2802,7 @@ func (x *GetChatDifferenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChatDifferenceRequest.ProtoReflect.Descriptor instead.
 func (*GetChatDifferenceRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{37}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetChatDifferenceRequest) GetChatId() int64 {
@@ -2724,7 +2849,7 @@ type GetChatDifferenceResponse struct {
 
 func (x *GetChatDifferenceResponse) Reset() {
 	*x = GetChatDifferenceResponse{}
-	mi := &file_app_v1_updates_proto_msgTypes[38]
+	mi := &file_app_v1_updates_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2736,7 +2861,7 @@ func (x *GetChatDifferenceResponse) String() string {
 func (*GetChatDifferenceResponse) ProtoMessage() {}
 
 func (x *GetChatDifferenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_updates_proto_msgTypes[38]
+	mi := &file_app_v1_updates_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2749,7 +2874,7 @@ func (x *GetChatDifferenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChatDifferenceResponse.ProtoReflect.Descriptor instead.
 func (*GetChatDifferenceResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_updates_proto_rawDescGZIP(), []int{38}
+	return file_app_v1_updates_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *GetChatDifferenceResponse) GetState() *ChatState {
@@ -2842,7 +2967,7 @@ const file_app_v1_updates_proto_rawDesc = "" +
 	"\tChatState\x12\x1b\n" +
 	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x1d\n" +
 	"\bchat_pts\x18\x02 \x01(\x03B\x020\x02R\achatPts\x12%\n" +
-	"\fserver_epoch\x18\x03 \x01(\x03B\x020\x02R\vserverEpoch\"\xcc\x0f\n" +
+	"\fserver_epoch\x18\x03 \x01(\x03B\x020\x02R\vserverEpoch\"\xd8\x10\n" +
 	"\x06Update\x12\x14\n" +
 	"\x03pts\x18\x01 \x01(\x03B\x020\x02R\x03pts\x12\x1b\n" +
 	"\tpts_count\x18\x02 \x01(\x05R\bptsCount\x12\x1d\n" +
@@ -2879,7 +3004,9 @@ const file_app_v1_updates_proto_rawDesc = "" +
 	"\x0fadvisor_profile\x18  \x01(\v2\x1c.app.v1.UpdateAdvisorProfileH\x00R\x0eadvisorProfile\x12U\n" +
 	"\x15dialog_hidden_from_ai\x18\" \x01(\v2 .app.v1.UpdateDialogHiddenFromAIH\x00R\x12dialogHiddenFromAi\x12(\n" +
 	"\x04poll\x18# \x01(\v2\x12.app.v1.UpdatePollH\x00R\x04poll\x12N\n" +
-	"\x12dialog_inbox_level\x18$ \x01(\v2\x1e.app.v1.UpdateDialogInboxLevelH\x00R\x10dialogInboxLevelB\x06\n" +
+	"\x12dialog_inbox_level\x18$ \x01(\v2\x1e.app.v1.UpdateDialogInboxLevelH\x00R\x10dialogInboxLevel\x12A\n" +
+	"\rchat_analysis\x18% \x01(\v2\x1a.app.v1.UpdateChatAnalysisH\x00R\fchatAnalysis\x12G\n" +
+	"\x0fcontact_profile\x18& \x01(\v2\x1c.app.v1.UpdateContactProfileH\x00R\x0econtactProfileB\x06\n" +
 	"\x04kind\"=\n" +
 	"\x10UpdateMessageNew\x12)\n" +
 	"\amessage\x18\x01 \x01(\v2\x0f.app.v1.MessageR\amessage\"V\n" +
@@ -2953,7 +3080,11 @@ const file_app_v1_updates_proto_rawDesc = "" +
 	"\x06hidden\x18\x02 \x01(\bR\x06hidden\"_\n" +
 	"\x16UpdateDialogInboxLevel\x12\x1b\n" +
 	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12(\n" +
-	"\x05level\x18\x02 \x01(\x0e2\x12.app.v1.InboxLevelR\x05level\"4\n" +
+	"\x05level\x18\x02 \x01(\x0e2\x12.app.v1.InboxLevelR\x05level\"1\n" +
+	"\x12UpdateChatAnalysis\x12\x1b\n" +
+	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\"3\n" +
+	"\x14UpdateContactProfile\x12\x1b\n" +
+	"\auser_id\x18\x01 \x01(\x03B\x020\x02R\x06userId\"4\n" +
 	"\x13UpdatePinnedDialogs\x12\x1d\n" +
 	"\bchat_ids\x18\x01 \x03(\x03B\x020\x02R\achatIds\"S\n" +
 	"\x11UpdateChatDeleted\x12\x1b\n" +
@@ -3028,7 +3159,7 @@ func file_app_v1_updates_proto_rawDescGZIP() []byte {
 	return file_app_v1_updates_proto_rawDescData
 }
 
-var file_app_v1_updates_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_app_v1_updates_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_app_v1_updates_proto_goTypes = []any{
 	(*State)(nil),                      // 0: app.v1.State
 	(*ChatState)(nil),                  // 1: app.v1.ChatState
@@ -3051,36 +3182,38 @@ var file_app_v1_updates_proto_goTypes = []any{
 	(*UpdateDialogMute)(nil),           // 18: app.v1.UpdateDialogMute
 	(*UpdateDialogHiddenFromAI)(nil),   // 19: app.v1.UpdateDialogHiddenFromAI
 	(*UpdateDialogInboxLevel)(nil),     // 20: app.v1.UpdateDialogInboxLevel
-	(*UpdatePinnedDialogs)(nil),        // 21: app.v1.UpdatePinnedDialogs
-	(*UpdateChatDeleted)(nil),          // 22: app.v1.UpdateChatDeleted
-	(*UpdateDialogUnreadMark)(nil),     // 23: app.v1.UpdateDialogUnreadMark
-	(*UpdateUserChanged)(nil),          // 24: app.v1.UpdateUserChanged
-	(*UpdateAgentProjectsChanged)(nil), // 25: app.v1.UpdateAgentProjectsChanged
-	(*UpdateAdvisorProfile)(nil),       // 26: app.v1.UpdateAdvisorProfile
-	(*UpdateNotificationSettings)(nil), // 27: app.v1.UpdateNotificationSettings
-	(*UpdateSessionRevoked)(nil),       // 28: app.v1.UpdateSessionRevoked
-	(*DifferenceEmpty)(nil),            // 29: app.v1.DifferenceEmpty
-	(*LargeChatState)(nil),             // 30: app.v1.LargeChatState
-	(*DifferenceUpdates)(nil),          // 31: app.v1.DifferenceUpdates
-	(*DifferenceTooLong)(nil),          // 32: app.v1.DifferenceTooLong
-	(*GetStateRequest)(nil),            // 33: app.v1.GetStateRequest
-	(*GetStateResponse)(nil),           // 34: app.v1.GetStateResponse
-	(*GetDifferenceRequest)(nil),       // 35: app.v1.GetDifferenceRequest
-	(*GetDifferenceResponse)(nil),      // 36: app.v1.GetDifferenceResponse
-	(*GetChatDifferenceRequest)(nil),   // 37: app.v1.GetChatDifferenceRequest
-	(*GetChatDifferenceResponse)(nil),  // 38: app.v1.GetChatDifferenceResponse
-	(*Message)(nil),                    // 39: app.v1.Message
-	(*ReactionCount)(nil),              // 40: app.v1.ReactionCount
-	(*Poll)(nil),                       // 41: app.v1.Poll
-	(MemberRole)(0),                    // 42: app.v1.MemberRole
-	(SyncMode)(0),                      // 43: app.v1.SyncMode
-	(*Chat)(nil),                       // 44: app.v1.Chat
-	(*ForumTopic)(nil),                 // 45: app.v1.ForumTopic
-	(InboxLevel)(0),                    // 46: app.v1.InboxLevel
-	(*AdvisorProfile)(nil),             // 47: app.v1.AdvisorProfile
-	(*NotificationSettings)(nil),       // 48: app.v1.NotificationSettings
-	(SessionRevokeReason)(0),           // 49: app.v1.SessionRevokeReason
-	(*User)(nil),                       // 50: app.v1.User
+	(*UpdateChatAnalysis)(nil),         // 21: app.v1.UpdateChatAnalysis
+	(*UpdateContactProfile)(nil),       // 22: app.v1.UpdateContactProfile
+	(*UpdatePinnedDialogs)(nil),        // 23: app.v1.UpdatePinnedDialogs
+	(*UpdateChatDeleted)(nil),          // 24: app.v1.UpdateChatDeleted
+	(*UpdateDialogUnreadMark)(nil),     // 25: app.v1.UpdateDialogUnreadMark
+	(*UpdateUserChanged)(nil),          // 26: app.v1.UpdateUserChanged
+	(*UpdateAgentProjectsChanged)(nil), // 27: app.v1.UpdateAgentProjectsChanged
+	(*UpdateAdvisorProfile)(nil),       // 28: app.v1.UpdateAdvisorProfile
+	(*UpdateNotificationSettings)(nil), // 29: app.v1.UpdateNotificationSettings
+	(*UpdateSessionRevoked)(nil),       // 30: app.v1.UpdateSessionRevoked
+	(*DifferenceEmpty)(nil),            // 31: app.v1.DifferenceEmpty
+	(*LargeChatState)(nil),             // 32: app.v1.LargeChatState
+	(*DifferenceUpdates)(nil),          // 33: app.v1.DifferenceUpdates
+	(*DifferenceTooLong)(nil),          // 34: app.v1.DifferenceTooLong
+	(*GetStateRequest)(nil),            // 35: app.v1.GetStateRequest
+	(*GetStateResponse)(nil),           // 36: app.v1.GetStateResponse
+	(*GetDifferenceRequest)(nil),       // 37: app.v1.GetDifferenceRequest
+	(*GetDifferenceResponse)(nil),      // 38: app.v1.GetDifferenceResponse
+	(*GetChatDifferenceRequest)(nil),   // 39: app.v1.GetChatDifferenceRequest
+	(*GetChatDifferenceResponse)(nil),  // 40: app.v1.GetChatDifferenceResponse
+	(*Message)(nil),                    // 41: app.v1.Message
+	(*ReactionCount)(nil),              // 42: app.v1.ReactionCount
+	(*Poll)(nil),                       // 43: app.v1.Poll
+	(MemberRole)(0),                    // 44: app.v1.MemberRole
+	(SyncMode)(0),                      // 45: app.v1.SyncMode
+	(*Chat)(nil),                       // 46: app.v1.Chat
+	(*ForumTopic)(nil),                 // 47: app.v1.ForumTopic
+	(InboxLevel)(0),                    // 48: app.v1.InboxLevel
+	(*AdvisorProfile)(nil),             // 49: app.v1.AdvisorProfile
+	(*NotificationSettings)(nil),       // 50: app.v1.NotificationSettings
+	(SessionRevokeReason)(0),           // 51: app.v1.SessionRevokeReason
+	(*User)(nil),                       // 52: app.v1.User
 }
 var file_app_v1_updates_proto_depIdxs = []int32{
 	3,  // 0: app.v1.Update.message_new:type_name -> app.v1.UpdateMessageNew
@@ -3096,57 +3229,59 @@ var file_app_v1_updates_proto_depIdxs = []int32{
 	14, // 10: app.v1.Update.chat_mode_changed:type_name -> app.v1.UpdateChatModeChanged
 	15, // 11: app.v1.Update.chat_updated:type_name -> app.v1.UpdateChatUpdated
 	16, // 12: app.v1.Update.chat_activity:type_name -> app.v1.UpdateChatActivity
-	28, // 13: app.v1.Update.session_revoked:type_name -> app.v1.UpdateSessionRevoked
+	30, // 13: app.v1.Update.session_revoked:type_name -> app.v1.UpdateSessionRevoked
 	17, // 14: app.v1.Update.topic_changed:type_name -> app.v1.UpdateTopicChanged
 	18, // 15: app.v1.Update.dialog_mute:type_name -> app.v1.UpdateDialogMute
-	21, // 16: app.v1.Update.pinned_dialogs:type_name -> app.v1.UpdatePinnedDialogs
-	22, // 17: app.v1.Update.chat_deleted:type_name -> app.v1.UpdateChatDeleted
-	23, // 18: app.v1.Update.dialog_unread_mark:type_name -> app.v1.UpdateDialogUnreadMark
-	27, // 19: app.v1.Update.notification_settings:type_name -> app.v1.UpdateNotificationSettings
-	24, // 20: app.v1.Update.user_changed:type_name -> app.v1.UpdateUserChanged
-	25, // 21: app.v1.Update.agent_projects_changed:type_name -> app.v1.UpdateAgentProjectsChanged
-	26, // 22: app.v1.Update.advisor_profile:type_name -> app.v1.UpdateAdvisorProfile
+	23, // 16: app.v1.Update.pinned_dialogs:type_name -> app.v1.UpdatePinnedDialogs
+	24, // 17: app.v1.Update.chat_deleted:type_name -> app.v1.UpdateChatDeleted
+	25, // 18: app.v1.Update.dialog_unread_mark:type_name -> app.v1.UpdateDialogUnreadMark
+	29, // 19: app.v1.Update.notification_settings:type_name -> app.v1.UpdateNotificationSettings
+	26, // 20: app.v1.Update.user_changed:type_name -> app.v1.UpdateUserChanged
+	27, // 21: app.v1.Update.agent_projects_changed:type_name -> app.v1.UpdateAgentProjectsChanged
+	28, // 22: app.v1.Update.advisor_profile:type_name -> app.v1.UpdateAdvisorProfile
 	19, // 23: app.v1.Update.dialog_hidden_from_ai:type_name -> app.v1.UpdateDialogHiddenFromAI
 	8,  // 24: app.v1.Update.poll:type_name -> app.v1.UpdatePoll
 	20, // 25: app.v1.Update.dialog_inbox_level:type_name -> app.v1.UpdateDialogInboxLevel
-	39, // 26: app.v1.UpdateMessageNew.message:type_name -> app.v1.Message
-	39, // 27: app.v1.UpdateMessageEdit.message:type_name -> app.v1.Message
-	40, // 28: app.v1.UpdateReaction.reactions:type_name -> app.v1.ReactionCount
-	41, // 29: app.v1.UpdatePoll.poll:type_name -> app.v1.Poll
-	42, // 30: app.v1.UpdateMemberPermissions.role:type_name -> app.v1.MemberRole
-	43, // 31: app.v1.UpdateChatModeChanged.sync_mode:type_name -> app.v1.SyncMode
-	44, // 32: app.v1.UpdateChatUpdated.chat:type_name -> app.v1.Chat
-	45, // 33: app.v1.UpdateTopicChanged.topic:type_name -> app.v1.ForumTopic
-	46, // 34: app.v1.UpdateDialogInboxLevel.level:type_name -> app.v1.InboxLevel
-	47, // 35: app.v1.UpdateAdvisorProfile.profile:type_name -> app.v1.AdvisorProfile
-	48, // 36: app.v1.UpdateNotificationSettings.settings:type_name -> app.v1.NotificationSettings
-	49, // 37: app.v1.UpdateSessionRevoked.reason:type_name -> app.v1.SessionRevokeReason
-	2,  // 38: app.v1.DifferenceUpdates.updates:type_name -> app.v1.Update
-	50, // 39: app.v1.DifferenceUpdates.users:type_name -> app.v1.User
-	44, // 40: app.v1.DifferenceUpdates.chats:type_name -> app.v1.Chat
-	30, // 41: app.v1.DifferenceUpdates.large_chats:type_name -> app.v1.LargeChatState
-	0,  // 42: app.v1.GetStateResponse.state:type_name -> app.v1.State
-	0,  // 43: app.v1.GetDifferenceResponse.state:type_name -> app.v1.State
-	29, // 44: app.v1.GetDifferenceResponse.empty:type_name -> app.v1.DifferenceEmpty
-	31, // 45: app.v1.GetDifferenceResponse.slice:type_name -> app.v1.DifferenceUpdates
-	31, // 46: app.v1.GetDifferenceResponse.full:type_name -> app.v1.DifferenceUpdates
-	32, // 47: app.v1.GetDifferenceResponse.too_long:type_name -> app.v1.DifferenceTooLong
-	1,  // 48: app.v1.GetChatDifferenceResponse.state:type_name -> app.v1.ChatState
-	29, // 49: app.v1.GetChatDifferenceResponse.empty:type_name -> app.v1.DifferenceEmpty
-	31, // 50: app.v1.GetChatDifferenceResponse.slice:type_name -> app.v1.DifferenceUpdates
-	31, // 51: app.v1.GetChatDifferenceResponse.full:type_name -> app.v1.DifferenceUpdates
-	32, // 52: app.v1.GetChatDifferenceResponse.too_long:type_name -> app.v1.DifferenceTooLong
-	33, // 53: app.v1.UpdatesService.GetState:input_type -> app.v1.GetStateRequest
-	35, // 54: app.v1.UpdatesService.GetDifference:input_type -> app.v1.GetDifferenceRequest
-	37, // 55: app.v1.UpdatesService.GetChatDifference:input_type -> app.v1.GetChatDifferenceRequest
-	34, // 56: app.v1.UpdatesService.GetState:output_type -> app.v1.GetStateResponse
-	36, // 57: app.v1.UpdatesService.GetDifference:output_type -> app.v1.GetDifferenceResponse
-	38, // 58: app.v1.UpdatesService.GetChatDifference:output_type -> app.v1.GetChatDifferenceResponse
-	56, // [56:59] is the sub-list for method output_type
-	53, // [53:56] is the sub-list for method input_type
-	53, // [53:53] is the sub-list for extension type_name
-	53, // [53:53] is the sub-list for extension extendee
-	0,  // [0:53] is the sub-list for field type_name
+	21, // 26: app.v1.Update.chat_analysis:type_name -> app.v1.UpdateChatAnalysis
+	22, // 27: app.v1.Update.contact_profile:type_name -> app.v1.UpdateContactProfile
+	41, // 28: app.v1.UpdateMessageNew.message:type_name -> app.v1.Message
+	41, // 29: app.v1.UpdateMessageEdit.message:type_name -> app.v1.Message
+	42, // 30: app.v1.UpdateReaction.reactions:type_name -> app.v1.ReactionCount
+	43, // 31: app.v1.UpdatePoll.poll:type_name -> app.v1.Poll
+	44, // 32: app.v1.UpdateMemberPermissions.role:type_name -> app.v1.MemberRole
+	45, // 33: app.v1.UpdateChatModeChanged.sync_mode:type_name -> app.v1.SyncMode
+	46, // 34: app.v1.UpdateChatUpdated.chat:type_name -> app.v1.Chat
+	47, // 35: app.v1.UpdateTopicChanged.topic:type_name -> app.v1.ForumTopic
+	48, // 36: app.v1.UpdateDialogInboxLevel.level:type_name -> app.v1.InboxLevel
+	49, // 37: app.v1.UpdateAdvisorProfile.profile:type_name -> app.v1.AdvisorProfile
+	50, // 38: app.v1.UpdateNotificationSettings.settings:type_name -> app.v1.NotificationSettings
+	51, // 39: app.v1.UpdateSessionRevoked.reason:type_name -> app.v1.SessionRevokeReason
+	2,  // 40: app.v1.DifferenceUpdates.updates:type_name -> app.v1.Update
+	52, // 41: app.v1.DifferenceUpdates.users:type_name -> app.v1.User
+	46, // 42: app.v1.DifferenceUpdates.chats:type_name -> app.v1.Chat
+	32, // 43: app.v1.DifferenceUpdates.large_chats:type_name -> app.v1.LargeChatState
+	0,  // 44: app.v1.GetStateResponse.state:type_name -> app.v1.State
+	0,  // 45: app.v1.GetDifferenceResponse.state:type_name -> app.v1.State
+	31, // 46: app.v1.GetDifferenceResponse.empty:type_name -> app.v1.DifferenceEmpty
+	33, // 47: app.v1.GetDifferenceResponse.slice:type_name -> app.v1.DifferenceUpdates
+	33, // 48: app.v1.GetDifferenceResponse.full:type_name -> app.v1.DifferenceUpdates
+	34, // 49: app.v1.GetDifferenceResponse.too_long:type_name -> app.v1.DifferenceTooLong
+	1,  // 50: app.v1.GetChatDifferenceResponse.state:type_name -> app.v1.ChatState
+	31, // 51: app.v1.GetChatDifferenceResponse.empty:type_name -> app.v1.DifferenceEmpty
+	33, // 52: app.v1.GetChatDifferenceResponse.slice:type_name -> app.v1.DifferenceUpdates
+	33, // 53: app.v1.GetChatDifferenceResponse.full:type_name -> app.v1.DifferenceUpdates
+	34, // 54: app.v1.GetChatDifferenceResponse.too_long:type_name -> app.v1.DifferenceTooLong
+	35, // 55: app.v1.UpdatesService.GetState:input_type -> app.v1.GetStateRequest
+	37, // 56: app.v1.UpdatesService.GetDifference:input_type -> app.v1.GetDifferenceRequest
+	39, // 57: app.v1.UpdatesService.GetChatDifference:input_type -> app.v1.GetChatDifferenceRequest
+	36, // 58: app.v1.UpdatesService.GetState:output_type -> app.v1.GetStateResponse
+	38, // 59: app.v1.UpdatesService.GetDifference:output_type -> app.v1.GetDifferenceResponse
+	40, // 60: app.v1.UpdatesService.GetChatDifference:output_type -> app.v1.GetChatDifferenceResponse
+	58, // [58:61] is the sub-list for method output_type
+	55, // [55:58] is the sub-list for method input_type
+	55, // [55:55] is the sub-list for extension type_name
+	55, // [55:55] is the sub-list for extension extendee
+	0,  // [0:55] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_updates_proto_init() }
@@ -3186,14 +3321,16 @@ func file_app_v1_updates_proto_init() {
 		(*Update_DialogHiddenFromAi)(nil),
 		(*Update_Poll)(nil),
 		(*Update_DialogInboxLevel)(nil),
+		(*Update_ChatAnalysis)(nil),
+		(*Update_ContactProfile)(nil),
 	}
-	file_app_v1_updates_proto_msgTypes[36].OneofWrappers = []any{
+	file_app_v1_updates_proto_msgTypes[38].OneofWrappers = []any{
 		(*GetDifferenceResponse_Empty)(nil),
 		(*GetDifferenceResponse_Slice)(nil),
 		(*GetDifferenceResponse_Full)(nil),
 		(*GetDifferenceResponse_TooLong)(nil),
 	}
-	file_app_v1_updates_proto_msgTypes[38].OneofWrappers = []any{
+	file_app_v1_updates_proto_msgTypes[40].OneofWrappers = []any{
 		(*GetChatDifferenceResponse_Empty)(nil),
 		(*GetChatDifferenceResponse_Slice)(nil),
 		(*GetChatDifferenceResponse_Full)(nil),
@@ -3205,7 +3342,7 @@ func file_app_v1_updates_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_updates_proto_rawDesc), len(file_app_v1_updates_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   39,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

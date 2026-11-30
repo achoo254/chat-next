@@ -63,7 +63,7 @@ func (s *Service) SetDialogMute(ctx context.Context, me, chatID int64, durationS
 			ChatId: c.ID, MuteUntil: until,
 		}}})
 		// A muted chat is never levelled: what it had goes.
-		if until != 0 && levelled(c) {
+		if until != 0 && t.levelled(c) {
 			if err := t.clearInboxLevel(ctx, c.ID, me); err != nil {
 				return err
 			}
@@ -101,7 +101,7 @@ func (s *Service) SetDialogHiddenFromAI(ctx context.Context, me, chatID int64, h
 			ChatId: c.ID, Hidden: hidden,
 		}}})
 		// A chat hidden from AI is never levelled: what it had goes.
-		if hidden && levelled(c) {
+		if hidden && t.levelled(c) {
 			return t.clearInboxLevel(ctx, c.ID, me)
 		}
 		return nil

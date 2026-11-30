@@ -557,6 +557,10 @@ export type UpdateBody =
 	| { readonly kind: "agent_projects_changed" }
 	/** The user's Advisor profile after a change. */
 	| { readonly kind: "advisor_profile"; readonly profile: AdvisorProfile }
+	/** A reply analysis of a chat was stored (content-free: read it again). */
+	| { readonly kind: "chat_analysis"; readonly chatId: number }
+	/** A contact profile of the user or its open items changed (content-free). */
+	| { readonly kind: "contact_profile"; readonly userId: number }
 	/** A kind added to the protocol after this client was built. */
 	| { readonly kind: "unknown" };
 

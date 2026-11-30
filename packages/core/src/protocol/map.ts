@@ -707,6 +707,10 @@ function toBody(update: WireUpdate): UpdateBody {
 			const profile = kind.value.profile;
 			return profile === undefined ? { kind: "unknown" } : { kind: "advisor_profile", profile: toAdvisorProfile(profile) };
 		}
+		case "chatAnalysis":
+			return { kind: "chat_analysis", chatId: id(kind.value.chatId) };
+		case "contactProfile":
+			return { kind: "contact_profile", userId: id(kind.value.userId) };
 		case "userChanged":
 		case undefined:
 			// userChanged: the changed user comes with the frame's users, which every frame stores.

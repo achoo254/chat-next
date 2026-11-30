@@ -6,7 +6,7 @@ const PREFIX = "chat:draft:";
 
 export class Drafts {
 	private readonly cache = new Map<string, string>();
-	private readonly listeners = new Map<string, Set<() => void>>();
+	private readonly listeners = new Map<string, Set<(sent: string) => void>>();
 
 	constructor(
 		private readonly userId: number,
@@ -26,7 +26,8 @@ export class Drafts {
 		return value;
 	}
 
-	set(chatId: number, text: string, topicId = 0): void {
+	/** `sent`: the text just sent, when that is why the draft changes; the listeners hear it at once. */
+	set(chatId: number, text: string, topicId = 0, sent = ""): void {
 		const key = this.key(chatId, topicId);
 		const value = text.trim() === "" ? "" : text;
 		if (this.get(chatId, topicId) === value) return;
@@ -37,10 +38,10 @@ export class Drafts {
 		} catch {
 			// Quota or blocked storage: the draft lives for this page only.
 		}
-		for (const listener of this.listeners.get(`${chatId}`) ?? []) listener();
+		for (const listener of this.listeners.get(`${chatId}`) ?? []) listener(sent);
 	}
 
-	subscribe(chatId: number, listener: () => void): () => void {
+	subscribe(chatId: number, listener: (sent: string) => void): () => void {
 		const id = `${chatId}`;
 		let set = this.listeners.get(id);
 		if (set === undefined) {

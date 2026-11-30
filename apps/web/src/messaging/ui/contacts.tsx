@@ -4,9 +4,11 @@
 // each person's privacy allows; the search matches names without accents. A
 // row opens the profile card on the right (full screen on narrow screens,
 // with a way back): message, new group with them, block, the date you added
-// them and the groups you share.
+// them and the groups you share. Below the list, the Telegram and Zalo
+// sections hold the user's contact profiles (contact-profiles-section.tsx);
+// a profile's row opens its own card (contact-profile-card.tsx).
 import { fold } from "@achoo254/chat-core";
-import { useState, type ReactNode } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 import { useLoader } from "../../components/delayed-loader.tsx";
 import { Icon } from "../../components/screen-icons.tsx";
 import { MiddleTruncate } from "../../components/middle-truncate.tsx";
@@ -22,6 +24,11 @@ import { ChatAvatar, CopyButton, useDomId } from "./parts.tsx";
 import { presenceText } from "./presence.tsx";
 import { useUi } from "./ui-context.tsx";
 import { usePrivateChatFailure } from "./private-chat-failure.ts";
+
+// The profile sections and card load after the list, with the reply assistant's client and copy.
+const profilesCode = () => import("./contact-profiles-section.tsx");
+const ContactProfilesSection = lazy(() => profilesCode().then((m) => ({ default: m.ContactProfilesSection })));
+const ProfileCardOr = lazy(() => profilesCode().then((m) => ({ default: m.ProfileCardOr })));
 
 export function ContactsView({ userId }: { userId: number }) {
 	const copy = useScreensCopy();
@@ -129,7 +136,12 @@ export function ContactsView({ userId }: { userId: number }) {
 						<span>{t.byName}</span>
 					</div>
 				)}
-				{body}
+				<div className="cp-scroll">
+					{body}
+					<Suspense fallback={null}>
+						<ContactProfilesSection needle={needle} userId={userId} />
+					</Suspense>
+				</div>
 			</section>
 			<section className="convo contact-main" aria-label={t.title}>
 				{userId === 0 ? (
@@ -139,7 +151,12 @@ export function ContactsView({ userId }: { userId: number }) {
 						<span>{t.pickBody}</span>
 					</div>
 				) : (
-					<ContactCard key={userId} userId={userId} listed={contacts.entries.find((entry) => entry.person.id === userId)} />
+					// A contact profile (Telegram, Zalo) has its own card; anyone else the contact's card.
+					<Suspense fallback={null}>
+						<ProfileCardOr key={userId} userId={userId}>
+							<ContactCard userId={userId} listed={contacts.entries.find((entry) => entry.person.id === userId)} />
+						</ProfileCardOr>
+					</Suspense>
 				)}
 			</section>
 		</>

@@ -36,6 +36,8 @@ import (
 //	blocked.json            the users they blocked
 //	sessions.json           devices signed in (user agent, IP, dates)
 //	bots.json               bots they own (never a token)
+//	reply_assistant.json    contact profiles, open items, reply analyses
+//	                        and what they did with the drafts
 //	chats.json              every chat they are or were in
 //	messages/<chat>.json    the messages they sent there (saved chat:
 //	                        "Cloud của tôi", everything in it)
@@ -361,9 +363,10 @@ func (w *exportWriter) write() error {
 	if err != nil {
 		return err
 	}
-	// README, profile, contacts, blocked, sessions, bots, chats, index; two
-	// per chat (JSON and HTML); files are counted once known.
-	w.steps = 8 + 2*len(chats)
+	// README, profile, contacts, blocked, sessions, bots, reply assistant,
+	// chats, index; two per chat (JSON and HTML); files are counted once
+	// known.
+	w.steps = 9 + 2*len(chats)
 
 	if err := w.writeReadme(); err != nil {
 		return err
@@ -407,6 +410,9 @@ func (w *exportWriter) write() error {
 	if err := w.writeJSON("bots.json", botList); err != nil {
 		return err
 	}
+	if err := w.writeReplyAssistant(); err != nil {
+		return err
+	}
 	for i := range chats {
 		n, err := w.writeMessagesJSON(&chats[i])
 		if err != nil {
@@ -441,6 +447,7 @@ func (w *exportWriter) writeReadme() error {
 		"contacts.json, blocked.json: danh bạ và người bạn đã chặn.",
 		"sessions.json: các thiết bị đã đăng nhập.",
 		"bots.json: bot của bạn (không có token).",
+		"reply_assistant.json: hồ sơ Danh bạ Telegram/Zalo, việc còn mở, bản phân tích trả lời và nháp bạn đã dùng.",
 		"chats.json: các chat bạn đang hoặc đã tham gia.",
 		"messages/<chat>.json và chats/<chat>.html: tin bạn đã gửi trong từng chat.",
 		"media/: file đính kèm tin bạn gửi (file vượt giới hạn dung lượng có included=false).",

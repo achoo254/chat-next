@@ -50,6 +50,10 @@ type Machine struct {
 	// token); only rows from the install-code era are unclaimed, and they
 	// become claimed when tunelo registers the same key again.
 	Claimed bool
+	// WorkCredentials: the machine reported its work credentials configured
+	// and checked (HeartbeatRequest.work_credentials); only such a machine
+	// runs reply analyses.
+	WorkCredentials bool
 }
 
 // AuthenticatedMachine is the machine of a secret with its owner's IdP
@@ -73,12 +77,12 @@ type NewMachine struct {
 }
 
 const machineColumns = `m.id, m.tenant_id, m.user_id, m.name, m.os, m.arch, m.agent_version,
-	m.public_key, m.tunnel_url, m.created_at, m.last_seen_at, m.revoked_at IS NOT NULL, m.claimed_at IS NOT NULL`
+	m.public_key, m.tunnel_url, m.created_at, m.last_seen_at, m.revoked_at IS NOT NULL, m.claimed_at IS NOT NULL, m.work_credentials`
 
 func scanMachine(row pgx.Row) (Machine, error) {
 	var m Machine
 	err := row.Scan(&m.ID, &m.TenantID, &m.UserID, &m.Name, &m.OS, &m.Arch, &m.AgentVersion,
-		&m.PublicKey, &m.TunnelURL, &m.CreatedAt, &m.LastSeenAt, &m.Revoked, &m.Claimed)
+		&m.PublicKey, &m.TunnelURL, &m.CreatedAt, &m.LastSeenAt, &m.Revoked, &m.Claimed, &m.WorkCredentials)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Machine{}, ErrNotFound
 	}
@@ -181,7 +185,7 @@ func (s *Store) AuthenticateMachine(ctx context.Context, tenantID, secret string
 		SELECT `+machineColumns+`, u.idp_sub FROM machines m JOIN users u ON u.id = m.user_id
 		WHERE m.tenant_id = $1 AND m.secret_hash = $2 AND u.deleted_at IS NULL`,
 		tenantID, machineTokenHash(secret)).Scan(&a.ID, &a.TenantID, &a.UserID, &a.Name, &a.OS, &a.Arch, &a.AgentVersion,
-		&a.PublicKey, &a.TunnelURL, &a.CreatedAt, &a.LastSeenAt, &a.Revoked, &a.Claimed, &sub)
+		&a.PublicKey, &a.TunnelURL, &a.CreatedAt, &a.LastSeenAt, &a.Revoked, &a.Claimed, &a.WorkCredentials, &sub)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AuthenticatedMachine{}, ErrNotFound
 	}
@@ -233,6 +237,17 @@ func (s *Store) MachineHeartbeat(ctx context.Context, tenantID string, machineID
 		return nil, fmt.Errorf("store: machine heartbeat: %w", err)
 	}
 	return trusted, nil
+}
+
+// SetMachineWorkCredentials records whether a machine that is not revoked
+// keeps work credentials (what its heartbeat reported).
+func (s *Store) SetMachineWorkCredentials(ctx context.Context, tenantID string, machineID int64, on bool) error {
+	if _, err := s.pool.Exec(ctx, `
+		UPDATE machines SET work_credentials = $3 WHERE id = $1 AND tenant_id = $2 AND revoked_at IS NULL`,
+		machineID, tenantID, on); err != nil {
+		return fmt.Errorf("store: machine work credentials: %w", err)
+	}
+	return nil
 }
 
 // ListMachines returns the user's machines that are not revoked, oldest

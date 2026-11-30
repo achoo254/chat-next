@@ -23,6 +23,10 @@ export const EventKeys = {
 	agentProjects: "agent_projects",
 	/** The user's Advisor profile changed. */
 	advisorProfile: "advisor_profile",
+	/** A reply analysis of a chat was stored (read GetChatAnalysis again). */
+	chatAnalysis: (chatId: number): string => `chat_analysis:${chatId}`,
+	/** The user's contact profiles or their open items changed (list them again). */
+	contactProfiles: "contact_profiles",
 	outbox: "outbox",
 	connection: "connection",
 	/** Who is typing changed (ChatCore.typing). */

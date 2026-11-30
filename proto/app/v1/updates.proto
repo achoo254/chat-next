@@ -84,6 +84,8 @@ message Update {
     UpdateDialogHiddenFromAI dialog_hidden_from_ai = 34;
     UpdatePoll poll = 35;
     UpdateDialogInboxLevel dialog_inbox_level = 36;
+    UpdateChatAnalysis chat_analysis = 37;
+    UpdateContactProfile contact_profile = 38;
   }
 }
 
@@ -236,6 +238,19 @@ message UpdateDialogHiddenFromAI {
 message UpdateDialogInboxLevel {
   int64 chat_id = 1 [jstype = JS_NUMBER];
   InboxLevel level = 2;
+}
+
+// A reply analysis of a chat was stored or removed
+// (ReplyAssistantService.GetChatAnalysis has the new state). A hint without
+// content, to the owner's sessions only.
+message UpdateChatAnalysis {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+}
+
+// A contact profile of the user, or its open items, changed or went away
+// (ReplyAssistantService.ListContactProfiles). A hint without content.
+message UpdateContactProfile {
+  int64 user_id = 1 [jstype = JS_NUMBER];
 }
 
 // The user's pinned chats changed: the complete list, top first.

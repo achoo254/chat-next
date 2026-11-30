@@ -28,6 +28,8 @@ export interface MachineEntry {
 	readonly lastSeenAt: number;
 	/** The machine's X25519 key the handshake must meet (32 bytes; empty when the server has none). */
 	readonly publicKey: Uint8Array;
+	/** The machine reported its work credentials configured (Machine.work_credentials): only such a machine runs reply analyses. Absent reads as false. */
+	readonly workCredentials?: boolean;
 }
 
 /** A device key of the account, as ListDevices returns it. */
@@ -77,6 +79,7 @@ export function toEntry(m: Machine): MachineEntry {
 		createdAt: Number(m.createdAt),
 		lastSeenAt: Number(m.lastSeenAt),
 		publicKey: m.publicKey,
+		workCredentials: m.workCredentials,
 	};
 }
 

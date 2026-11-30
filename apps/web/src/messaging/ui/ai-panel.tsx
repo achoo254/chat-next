@@ -18,6 +18,8 @@
 // kept for this panel only) says whether the AI may use the user's memory in
 // the session the next question opens; off, the session opens with
 // ChatLink.memory_off and says so while it shows.
+// A Telegram chat not hidden from AI also shows the reply assistant's card at
+// the top (reply-assistant-card.tsx); its drafts go into the composer the same way.
 import { Suspense, lazy, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { Chat } from "@achoo254/chat-core";
 import { Icon } from "../../components/screen-icons.tsx";
@@ -29,6 +31,7 @@ import { Link, paths } from "../../router.tsx";
 import { useScreensCopy, type FullCopy } from "../copy/use-screens-copy.ts";
 import { clock, fullDate } from "../data/format.ts";
 import type { Drafts } from "../data/drafts.ts";
+import { forgetDraft } from "../data/reply-draft-source.ts";
 import { useDialog, useServices } from "../data/services.tsx";
 import { DialogHead, Modal, useDomId } from "./parts.tsx";
 import { AI_PHONE_QUERY, settleAiRequest, useUi, type AiPanelRequest, type AiQuote, type Ui } from "./ui-context.tsx";
@@ -38,6 +41,7 @@ import { useChatAi, type ChatAi } from "./use-chat-ai.ts";
 import { useMachinesCopy } from "../../machines/use-machines-copy.ts";
 
 const AiPanelSession = lazy(() => import("./ai-panel-session.tsx"));
+const ReplyAssistantCard = lazy(() => import("./reply-assistant-card.tsx"));
 
 const WIDTH_KEY = "chat:ai-width";
 export const AI_MIN = 320;
@@ -59,6 +63,8 @@ let nextFill = 0;
  * it at once.
  */
 export function putInComposer(drafts: Drafts, ui: Ui, target: { readonly chatId: number; readonly topicId: number; readonly replyToSeq: number }, text: string): void {
+	// A reply assistant's draft there gives way to this text (its card remembers the one it puts in).
+	forgetDraft(drafts, target.chatId, target.topicId);
 	drafts.set(target.chatId, text, target.topicId);
 	const intent = ui.intents.cell(target.chatId);
 	if (target.replyToSeq !== 0) intent.set({ mode: "reply", seq: target.replyToSeq });
@@ -170,7 +176,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	const [remember, setRemember] = useState(true);
 	const [statusShown, setStatusShown] = useState(false);
 	// The text waiting for «Thay» and the answer its reply's button waits for (true: it went into the composer).
-	const [confirm, setConfirm] = useState<{ readonly text: string; readonly done: (filled: boolean) => void } | null>(null);
+	const [confirm, setConfirm] = useState<{ readonly text: string; readonly reply: number; readonly done: (filled: boolean) => void } | null>(null);
 	const machine = ai.target?.entry.ref ?? "";
 	const threadId = ai.thread?.id ?? "";
 	const withQuote = (question: string) => (quote === null ? question : aboutQuote(copy, quote, locale, question));
@@ -251,20 +257,21 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	// The chat gets plain text: its people (Telegram, Zalo) would see the markdown's marks as typed.
 	// Resolves true once the text is in the composer (the reply's button says so), false when the user kept their own.
 	// `plain`: the text is plain already (a result card's short copy), not the AI's markdown.
-	const offerText = (markdown: string, plain = false): Promise<boolean> => {
+	// `reply`: the message the text answers (a reply card's draft names its own).
+	const offerText = (markdown: string, plain = false, reply = replyTo): Promise<boolean> => {
 		// The reply's draft only (set apart as a quote), not the summary or note around it.
 		const text = plain ? markdown : draftText(markdown);
 		// An edit in progress is not in the draft: putting the text in would end it, so the user is asked first too.
 		const editing = ui.intents.cell(chat.id).get()?.mode === "edit";
 		const current = drafts.get(chat.id, topicId);
 		if (editing || (current.trim() !== "" && current.trim() !== text.trim())) {
-			return new Promise((resolve) => setConfirm({ text, done: resolve }));
+			return new Promise((resolve) => setConfirm({ text, reply, done: resolve }));
 		}
-		fill(text);
+		fill(text, reply);
 		return Promise.resolve(true);
 	};
-	const fill = (text: string) => {
-		putInComposer(drafts, ui, { chatId: chat.id, topicId, replyToSeq: replyTo }, text);
+	const fill = (text: string, reply: number) => {
+		putInComposer(drafts, ui, { chatId: chat.id, topicId, replyToSeq: reply }, text);
 		// On a phone the sheet covers the conversation: it gives way to the composer, not to the chat's info.
 		if (phone) {
 			onClose();
@@ -315,6 +322,11 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 					</button>
 				</div>
 			)}
+			{chat.externalApp === "telegram" && !hidden && (
+				<Suspense fallback={null}>
+					<ReplyAssistantCard chat={chat} topicId={topicId} onUseDraft={(text, seq) => offerText(text, true, seq === 0 ? replyTo : seq)} />
+				</Suspense>
+			)}
 			{quote !== null && <QuoteCard quote={quote} locale={locale} copy={copy} disabled={!canAsk || busy} onChip={chip} onRemove={dropQuote} />}
 			<div className="ai-body">
 				<Availability ai={ai} copy={copy} remember={remember} onRemember={setRemember} />
@@ -346,7 +358,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 						setConfirm(null);
 					}}
 					onConfirm={() => {
-						fill(confirm.text);
+						fill(confirm.text, confirm.reply);
 						confirm.done(true);
 						setConfirm(null);
 					}}
