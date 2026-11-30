@@ -505,6 +505,23 @@ func (it *ImportTx) Delete(ctx context.Context, seqs []int64) error {
 	return it.t.deleteMessages(ctx, it.c, true, 0, seqs)
 }
 
+// DeleteForOwner removes the messages at seqs like Delete, but leaves no placeholder
+// for the owner: they are hidden from the owner first, so a client drops the row
+// before the delete reaches it.
+func (it *ImportTx) DeleteForOwner(ctx context.Context, seqs []int64) error {
+	if len(seqs) == 0 {
+		return nil
+	}
+	_, m, err := it.t.s.chatFor(ctx, it.t.tx, it.c.ID, it.owner, false)
+	if err != nil {
+		return fmt.Errorf("chat: import owner member: %w", err)
+	}
+	if err := it.t.hideMessages(ctx, it.c, m, it.owner, seqs); err != nil {
+		return err
+	}
+	return it.Delete(ctx, seqs)
+}
+
 // SetReply points the message at seq to the message at replyTo, for a reply
 // whose original arrived later. It changes nothing else (no edit mark).
 func (it *ImportTx) SetReply(ctx context.Context, seq, replyTo int64) error {

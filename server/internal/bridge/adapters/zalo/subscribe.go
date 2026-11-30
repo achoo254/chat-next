@@ -140,7 +140,7 @@ func (a *Adapter) listen(ctx context.Context, st *listening, sub *subscription, 
 // deliverUndo hands the engine the recall of a 1-1 or group message, so Chat removes
 // the copy it holds; a recall of a message Chat has not copied yet is kept as a
 // tombstone by the engine. A recall naming only the client id finds the message
-// among those heard; one heard before this process started cannot be found.
+// among those heard, else the engine looks it up among those it imported.
 func (a *Adapter) deliverUndo(ctx context.Context, heard *heardAccount, ev wireEvent, out chan<- bridge.Event) error {
 	r, err := mapUndo(ev.Payload)
 	if err != nil {
@@ -151,15 +151,17 @@ func (a *Adapter) deliverUndo(ctx context.Context, heard *heardAccount, ev wireE
 	if id == "" {
 		id = heard.messageByClientID(r.cli)
 	}
+	d := bridge.Delete{Conversation: r.conv}
 	if id == "" {
-		a.logger.Info("zalo recall of a message not heard here dropped")
-		return nil
+		d.ClientIDs = []string{r.cli}
+	} else {
+		d.IDs = []string{id}
+		heard.forget(r.conv, id)
 	}
-	heard.forget(r.conv, id)
 	select {
 	case <-ctx.Done():
 		return ctx.Err()
-	case out <- bridge.Event{Delete: &bridge.Delete{Conversation: r.conv, IDs: []string{id}}}:
+	case out <- bridge.Event{Delete: &d}:
 		return nil
 	}
 }
@@ -204,6 +206,10 @@ func (a *Adapter) deliver(ctx context.Context, heard *heardAccount, own *sentLog
 		a.logger.Debug("zalo message dropped", "reason", err.Error())
 		return nil
 	}
+	if string(ev.MsgType) == msgTypeDelete {
+		return a.deliverDeleteForMe(ctx, heard, conv.ID, ev, out)
+	}
+	m.ClientID = usableID(ev.CliMsgID)
 	if conv.Kind == bridge.ConvGroup {
 		withPoll(&m, ev, ownerUID)
 		withMentions(&m, ev, ownerUID)

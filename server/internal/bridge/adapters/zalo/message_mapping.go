@@ -112,17 +112,21 @@ func mapUndo(raw json.RawMessage) (recall, error) {
 	if !zaloID.MatchString(conv) {
 		return recall{}, errors.New("zalo: recall without a valid conversation")
 	}
-	r := recall{conv: conv}
-	if id := string(p.Data.Content.GlobalMsgID); messageID.MatchString(id) && strings.Trim(id, "0") != "" {
-		r.id = id
-	}
-	if cli := string(p.Data.Content.CliMsgID); messageID.MatchString(cli) && strings.Trim(cli, "0") != "" {
-		r.cli = cli
-	}
+	r := recall{conv: conv, id: usableID(p.Data.Content.GlobalMsgID), cli: usableID(p.Data.Content.CliMsgID)}
 	if r.id == "" && r.cli == "" {
 		return recall{}, errors.New("zalo: recall without valid ids")
 	}
 	return r, nil
+}
+
+// usableID is a message id or client id as Zalo gave it, "" when it is not one: an
+// id of 0 counts as absent.
+func usableID(raw looseString) string {
+	id := string(raw)
+	if !messageID.MatchString(id) || strings.Trim(id, "0") == "" {
+		return ""
+	}
+	return id
 }
 
 // withSeen gives a participant the time Zalo says they were last online (milliseconds

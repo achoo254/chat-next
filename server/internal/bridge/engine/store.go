@@ -285,6 +285,42 @@ func insertMessage(ctx context.Context, q querier, k messageKey, chatID, seq, ve
 	return nil
 }
 
+// keepClientID records the client id of an imported message, once; "" changes nothing.
+func keepClientID(ctx context.Context, q querier, k messageKey, clientID string) error {
+	if clientID == "" {
+		return nil
+	}
+	_, err := q.Exec(ctx, `
+		UPDATE external_messages SET external_client_id = $4
+		WHERE account_id = $1 AND external_chat_id = $2 AND external_msg_id = $3 AND external_client_id = ''`,
+		k.account, k.chat, k.msg, clientID)
+	if err != nil {
+		return fmt.Errorf("bridge: record client id: %w", err)
+	}
+	return nil
+}
+
+// messageByClientID is the id of the imported message of chat with that client id,
+// "" when there is none. Client ids are made by each sender's device, so two messages
+// may share one: which is meant is then not known, and it is "" too.
+func messageByClientID(ctx context.Context, q querier, account int64, chat, clientID string) (string, error) {
+	rows, err := q.Query(ctx, `
+		SELECT external_msg_id FROM external_messages
+		WHERE account_id = $1 AND external_chat_id = $2 AND external_client_id = $3 AND external_client_id <> '' LIMIT 2`,
+		account, chat, clientID)
+	if err != nil {
+		return "", fmt.Errorf("bridge: look up client id: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return "", fmt.Errorf("bridge: look up client id: %w", err)
+	}
+	if len(ids) != 1 {
+		return "", nil
+	}
+	return ids[0], nil
+}
+
 func setVersion(ctx context.Context, q querier, k messageKey, version int64) error {
 	_, err := q.Exec(ctx, `UPDATE external_messages SET source_edit_version = $4 WHERE account_id = $1 AND external_chat_id = $2 AND external_msg_id = $3`,
 		k.account, k.chat, k.msg, version)
