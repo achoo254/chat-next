@@ -86,7 +86,7 @@ func TestOpsReportsPostOncePerKeyIntoTheOperatorsGroup(t *testing.T) {
 	if len(warning.GetEntities()) != 0 {
 		t.Fatalf("the masked email became %v", warning.GetEntities())
 	}
-	if digest.GetText() != daily.Text || !digest.GetSilent() {
+	if digest.GetText() != daily.Text+"\nMáy: Mac mini ở nhà" || !digest.GetSilent() {
 		t.Fatalf("digest %q silent %v", digest.GetText(), digest.GetSilent())
 	}
 }

@@ -160,7 +160,7 @@ export const viMachines = {
 		opsDigest: {
 			title: "Nhóm vận hành",
 			label: "Gửi tóm tắt vào nhóm vận hành",
-			note: "Mỗi tối 21 giờ một bản ngắn cho ngày có phiên AI, tối Chủ nhật thêm bản tuần; hạn mức 7 ngày quá 80% hay 5 giờ sắp đầy thì báo có rung. Bản tóm tắt chỉ có số liệu, khoá repo và mã luật; tin hạn mức có thêm tên AI, gói, email đã che bớt và tên máy. Không gửi tên phiên, đường dẫn hay nội dung.",
+			note: "Mỗi tối 21 giờ một bản ngắn cho ngày có phiên AI, tối Chủ nhật thêm bản tuần; hạn mức 7 ngày quá 80% hay 5 giờ sắp đầy thì báo có rung. Bản tóm tắt chỉ có số liệu, khoá repo, mã luật và tên máy; tin hạn mức có số liệu, tên AI, gói, email đã che bớt và tên máy. Không gửi tên phiên, đường dẫn hay nội dung.",
 			chosen: "Máy này là máy gửi tóm tắt, kể cả khi bạn có máy khác.",
 			fallback: "Có nhiều máy thì máy đăng ký sớm nhất gửi tóm tắt; bật lại công tắc ở đây để chọn máy này.",
 			refused: "Máy chủ chat không nhận tin từ máy này: chỉ máy của người vận hành mới gửi vào nhóm vận hành.",

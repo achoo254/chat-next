@@ -2095,7 +2095,7 @@ type PostOpsReportRequest struct {
 	// Plain text, 1 to 2000 characters; line breaks allowed. Numbers,
 	// repository keys and rule codes only, and for QUOTA the AI, its plan and
 	// the account's masked email: no full email, session title, path or
-	// content. The server ends a QUOTA message with the machine's name.
+	// content. The server ends every message with the machine's name.
 	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
 	// DAILY: the local day, YYYY-MM-DD. WEEKLY: the Monday of the week,
 	// YYYY-MM-DD. QUOTA: <account>:<window>:<resets>, where account is 16

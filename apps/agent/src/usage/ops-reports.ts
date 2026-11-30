@@ -13,8 +13,8 @@
 // machines, takes the digests from the one the owner switched on on the
 // "Hiệu quả" page (`enabled` true), else from the one registered first.
 // The texts (ops-digest-text.ts) hold numbers, repository keys and rule
-// codes; a warning also names the AI account by its masked email, and the
-// server adds the machine's name. No AI runs for any of it.
+// codes; a warning also names the AI account by its masked email. The
+// server adds the machine's name to every report. No AI runs for any of it.
 import { createHash } from "node:crypto";
 import type { ConfigStore } from "../config.ts";
 import { MachineApiError, type OpsReportKind } from "../machine-api.ts";
