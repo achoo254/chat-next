@@ -27,6 +27,10 @@ var entityTypes = map[string]appv1.EntityType{
 	"mention":   appv1.EntityType_ENTITY_TYPE_MENTION_NAME,
 }
 
+// languageMax is the longest name of a code block's language Chat keeps (its
+// own limit); a longer one is dropped, the block stays.
+const languageMax = 32
+
 // linkSchemes are the schemes of a hidden link kept as a link; others (a
 // Telegram deep link, javascript:) are dropped.
 var linkSchemes = []string{"http://", "https://", "mailto:"}
@@ -73,6 +77,10 @@ func mapContent(text string, ents []bridge.Entity, maxChars int, user func(parti
 				continue
 			}
 			me.UserId = id
+		case appv1.EntityType_ENTITY_TYPE_PRE:
+			if utf8.RuneCountInString(e.Language) <= languageMax {
+				me.Language = e.Language
+			}
 		default:
 		}
 		out = append(out, me)

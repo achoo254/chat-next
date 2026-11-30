@@ -160,7 +160,7 @@ func mapEntities(ents []tg.MessageEntityClass) []bridge.Entity {
 		case *tg.MessageEntityCode:
 			base.Kind = "code"
 		case *tg.MessageEntityPre:
-			base.Kind = "pre"
+			base.Kind, base.Language = "pre", v.Language
 		case *tg.MessageEntityTextURL:
 			base.Kind, base.URL = "link", v.URL
 		case *tg.MessageEntityURL:

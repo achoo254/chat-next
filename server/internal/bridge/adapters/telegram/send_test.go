@@ -22,7 +22,7 @@ func TestOutEntitiesMapsTheKindsTelegramTakes(t *testing.T) {
 		{Kind: "strike", Offset: 9, Length: 1},
 		{Kind: "spoiler", Offset: 10, Length: 1},
 		{Kind: "code", Offset: 11, Length: 3},
-		{Kind: "pre", Offset: 14, Length: 5},
+		{Kind: "pre", Offset: 14, Length: 5, Language: "go"},
 		{Kind: "link", Offset: 20, Length: 4, URL: "https://example.com"},
 		{Kind: "url", Offset: 25, Length: 10},    // found by Telegram itself
 		{Kind: "hashtag", Offset: 36, Length: 5}, // found by Telegram itself
@@ -40,6 +40,9 @@ func TestOutEntitiesMapsTheKindsTelegramTakes(t *testing.T) {
 		if name := typeName(e); name != want[i] {
 			t.Fatalf("entity %d = %s, want %s", i, name, want[i])
 		}
+	}
+	if pre := got[6].(*tg.MessageEntityPre); pre.Language != "go" {
+		t.Fatalf("pre = %+v, want its language", pre)
 	}
 	link := got[7].(*tg.MessageEntityTextURL)
 	if link.URL != "https://example.com" || link.Offset != 20 || link.Length != 4 {
