@@ -67,6 +67,10 @@ export const DERIVED_HOOK_FIELDS: Readonly<Record<string, "label" | "number" | "
   git_branch: "label",
   tool_use_ids: "ids",
   prompt_length: "number",
+  /** A prompt that is Claude Code's notice of an ended background task: the call that started it, its status, its exit code. */
+  task_tool_use_id: "id",
+  task_status: "label",
+  task_exit_code: "number",
   project_key: "label",
   station: "label",
   station_flags: "number",

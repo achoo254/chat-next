@@ -144,6 +144,14 @@ export function normalizeHookRecord(record: FilteredHookRecord, origin: RecordOr
     case "UserPromptSubmit": {
       if (!promptId) out.outcome = "missing-key";
       else push({ kind: "prompt", row: { promptId, sessionId, at, length: r.number("prompt_length"), excerpt: c?.prompt, projectKey } });
+      const ended = r.text("task_tool_use_id");
+      if (ended) {
+        const status = r.text("task_status");
+        const code = r.number("task_exit_code");
+        // Known to have passed only when it completed with exit code 0; a status without a code says nothing of it.
+        const flag = code !== undefined ? status !== "failed" && status !== "killed" && code === 0 : status === "failed" || status === "killed" ? false : undefined;
+        push(sessionEventOp("shell_finished", { sessionId, at, toolUseId: ended, label: status, number: code, flag }, [ended]));
+      }
       break;
     }
     case "PreToolUse": {

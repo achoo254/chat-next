@@ -174,7 +174,7 @@ export function mountLiveMap(o: LiveMapMountOptions): LiveMapHandle {
 
 	/** The next moment the picture changes by itself (a call past its p95, a CI run turning unknown), machine ms; null: none. */
 	const nextDue = (at: number): number | null => {
-		let due = look.pipeline.ciStaleAt;
+		let due = look.pipeline.staleAt;
 		for (const road of look.roads) for (const job of road.running) if (job.overAt !== null && job.overAt > at && (due === null || job.overAt < due)) due = job.overAt;
 		return due;
 	};
@@ -184,7 +184,7 @@ export function mountLiveMap(o: LiveMapMountOptions): LiveMapHandle {
 		const at = wall();
 		const dt = lastT === null ? 16 : Math.min(64, Math.max(0, t - lastT));
 		lastT = t;
-		if (look.pipeline.ciStaleAt !== null && at >= look.pipeline.ciStaleAt) look = lookOf(state, scene, at, dimOthers);
+		if (look.pipeline.staleAt !== null && at >= look.pipeline.staleAt) look = lookOf(state, scene, at, dimOthers);
 		const before = cameraDirector.view;
 		const cam = cameraDirector.step(activity, t, !motion);
 		if (cam.view !== before) place();

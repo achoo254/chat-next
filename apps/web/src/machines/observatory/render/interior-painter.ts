@@ -969,7 +969,7 @@ export class InteriorPainter {
 		const pipe = look.pipeline;
 		const { h, w: cw, gap } = PIPELINE_CELL;
 		const { x: x0, y } = pipelineCell(p, 0);
-		const colourOf = (s: StepStatus): string => (s === "ok" ? INK.ok : s === "err" ? INK.err : s === "run" ? PLACE_COLOR.git : s === "unknown" || s === "cancelled" ? INK.muted : INK.edge);
+		const colourOf = (s: StepStatus): string => (s === "ok" ? INK.ok : s === "err" ? INK.err : s === "run" || s === "background" ? PLACE_COLOR.git : s === "unknown" || s === "cancelled" ? INK.muted : INK.edge);
 		STAGES.forEach((k, idx) => {
 			const x = x0 + idx * (cw + gap);
 			const st = pipe.steps[k];
@@ -977,6 +977,8 @@ export class InteriorPainter {
 			// A release that ran without following CI (deploy does not wait for it): not a failure, not pending.
 			const untracked = k === "ci" && st.status === "idle" && pipe.steps.push.status !== "idle";
 			const started = st.startedAt ?? wall;
+			// A call moved to the background still runs: drawn running, its time marked as in the background.
+			const running = st.status === "run" || st.status === "background";
 			if (idx > 0) {
 				const before = pipe.steps[STAGES[idx - 1] ?? "commit"];
 				const lx = x - gap;
@@ -985,7 +987,7 @@ export class InteriorPainter {
 				c.moveTo(lx, y + h / 2);
 				c.lineTo(x, y + h / 2);
 				c.stroke();
-				if (st.status === "run" && motion) {
+				if (running && motion) {
 					const f = ((wall - started) % 700) / 700;
 					c.beginPath();
 					c.arc(lx + f * gap, y + h / 2, 2.5, 0, 7);
@@ -994,7 +996,7 @@ export class InteriorPainter {
 				}
 			}
 			this.rr(x, y, cw, h, 5);
-			c.fillStyle = st.status === "run" ? rgba(PLACE_COLOR.git, 0.14 + 0.1 * Math.sin(wall / 160)) : "#151c26";
+			c.fillStyle = running ? rgba(PLACE_COLOR.git, 0.14 + 0.1 * Math.sin(wall / 160)) : "#151c26";
 			c.fill();
 			c.strokeStyle = col;
 			c.lineWidth = st.status === "idle" ? 1 : 1.6;
@@ -1002,7 +1004,7 @@ export class InteriorPainter {
 			c.stroke();
 			c.setLineDash([]);
 			c.lineWidth = 1;
-			if (st.status === "run") {
+			if (running) {
 				// No percent is known: an indeterminate sweep.
 				const f = ((wall - started) / 1100) % 1;
 				c.fillStyle = PLACE_COLOR.git;
@@ -1016,7 +1018,7 @@ export class InteriorPainter {
 			c.font = `400 ${10 * this.ts}px ${MONO}`;
 			c.fillStyle = col;
 			const value =
-				st.status === "run" ? duration(Math.max(0, wall - started)) : st.status === "ok" ? `✓ ${duration(st.durationMs ?? 0)}` : st.status === "err" ? copy.stepFailed : st.status === "unknown" ? copy.stepUnknown : st.status === "cancelled" ? copy.stepCancelled : untracked ? copy.stepUntracked : "–";
+				st.status === "run" ? duration(Math.max(0, wall - started)) : st.status === "background" ? copy.stepBackground(duration(Math.max(0, wall - started))) : st.status === "ok" ? `✓ ${duration(st.durationMs ?? 0)}` : st.status === "err" ? copy.stepFailed : st.status === "unknown" ? copy.stepUnknown : st.status === "cancelled" ? copy.stepCancelled : untracked ? copy.stepUntracked : "–";
 			c.fillText(value, x + cw / 2, y + 21);
 			c.textAlign = "left";
 		});

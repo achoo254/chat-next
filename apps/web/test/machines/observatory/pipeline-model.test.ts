@@ -7,7 +7,7 @@
 // without a flag, or a run too long without one, is unknown; a cancelled run is
 // neither passed nor failed.
 import { describe, expect, it } from "vitest";
-import { CI_STALE_MS, pipelineAt, pipelineOf } from "../../../src/machines/observatory/pipeline-model.ts";
+import { STALE_MS, pipelineAt, pipelineOf } from "../../../src/machines/observatory/pipeline-model.ts";
 import { played } from "../../observatory/render-fixtures.ts";
 import { lifecycle, prompt, tool } from "./live-map-fixtures.ts";
 
@@ -68,7 +68,7 @@ describe("the release pipeline", () => {
 		const unknown = pipe([...base, ci("ci_finished", "u", 30 * 60_000, "web")]);
 		expect(unknown.steps.ci).toMatchObject({ status: "unknown", durationMs: null });
 		expect(unknown.ci).toEqual({ total: 1, running: 0, failed: 0 });
-		expect(unknown.ciStaleAt).toBeNull();
+		expect(unknown.staleAt).toBeNull();
 		// The real outcome, read after the machine gave up, wins either way round.
 		const known = pipe([...base, ci("ci_finished", "c", 5_000, "web", { flag: true, number: 4_800 }), ci("ci_finished", "u", 30 * 60_000, "web")]);
 		expect(known.steps.ci.status).toBe("ok");
@@ -79,16 +79,16 @@ describe("the release pipeline", () => {
 		expect(pipe(two).steps.ci.status).toBe("unknown");
 	});
 
-	it("ages a CI run with no outcome CI_STALE_MS after it started into unknown, by the machine's now", () => {
+	it("ages a CI run with no outcome STALE_MS after it started into unknown, by the machine's now", () => {
 		const { state } = played([prompt(1, 0), git("p", 10, 2, { ok: true, took: 100 }), ci("ci_started", "a", 200, "web")]);
 		const started = state.log.find((e) => e.id === "event:a")?.at ?? 0;
-		const fresh = pipelineOf(state.log, started + CI_STALE_MS - 1);
+		const fresh = pipelineOf(state.log, started + STALE_MS - 1);
 		expect(fresh.steps.ci.status).toBe("run");
-		expect(fresh.ciStaleAt).toBe(started + CI_STALE_MS);
-		expect(pipelineAt(fresh, state.log, started + CI_STALE_MS - 1)).toBe(fresh);
-		const stale = pipelineAt(fresh, state.log, started + CI_STALE_MS);
+		expect(fresh.staleAt).toBe(started + STALE_MS);
+		expect(pipelineAt(fresh, state.log, started + STALE_MS - 1)).toBe(fresh);
+		const stale = pipelineAt(fresh, state.log, started + STALE_MS);
 		expect(stale.steps.ci.status).toBe("unknown");
-		expect(stale.ciStaleAt).toBeNull();
+		expect(stale.staleAt).toBeNull();
 		// Without a now (the look's own), nothing ages.
 		expect(pipelineOf(state.log).steps.ci.status).toBe("run");
 	});
@@ -140,5 +140,30 @@ describe("a cancelled CI run", () => {
 		const cancelled = [ci("ci_started", "a", 200, "web"), ci("ci_cancelled", "b", 900, "web", { number: 700 })];
 		expect(pipe([...base, ...cancelled, ci("ci_started", "c", 210, "agent"), ci("ci_finished", "d", 5_000, "agent", { flag: true, number: 4_790 })]).steps.ci.status).toBe("ok");
 		expect(pipe([...base, ...cancelled, ci("ci_started", "c", 210, "agent"), ci("ci_finished", "d", 5_000, "agent", { flag: false, number: 4_790 })]).steps.ci.status).toBe("err");
+	});
+
+	it("reads a release call moved to the background as running there until its shell_finished, then passed or failed", () => {
+		// deploy 4 | background 64: the call returned after 600 s, its shell still runs.
+		const moved = [prompt(1, 0), git("d", 10, 4 | 64, { ok: true, took: 600_000 }), lifecycle("stop", "s", 600_100), prompt(2, 700_000)];
+		const running = pipe(moved);
+		expect(running.steps.deploy).toMatchObject({ status: "background", durationMs: null });
+		expect(running.prod).toBe(false);
+		const ended = (flag: boolean | undefined, ms: number) => lifecycle("shell_finished", "f", ms, { toolUseId: "d", label: "completed", ...(flag === undefined ? {} : { flag }) });
+		const passed = pipe([...moved, prompt(3, 800_000), ended(true, 800_000)]);
+		expect(passed.steps.deploy).toMatchObject({ status: "ok", durationMs: 799_990 });
+		expect(passed.prod).toBe(true);
+		expect(pipe([...moved, ended(false, 800_000)]).steps.deploy.status).toBe("err");
+		expect(pipe([...moved, ended(undefined, 800_000)]).steps.deploy.status).toBe("unknown");
+		// The end of another background shell changes nothing.
+		expect(pipe([...moved, lifecycle("shell_finished", "g", 800_000, { toolUseId: "other", flag: true })]).steps.deploy.status).toBe("background");
+	});
+
+	it("ages a background shell with no end STALE_MS after it started into unknown", () => {
+		const { state } = played([prompt(1, 0), git("d", 10, 4 | 64, { ok: true, took: 600_000 })]);
+		const started = pipelineOf(state.log).steps.deploy.startedAt ?? 0;
+		const fresh = pipelineOf(state.log, started + STALE_MS - 1);
+		expect(fresh.steps.deploy.status).toBe("background");
+		expect(fresh.staleAt).toBe(started + STALE_MS);
+		expect(pipelineAt(fresh, state.log, started + STALE_MS).steps.deploy.status).toBe("unknown");
 	});
 });

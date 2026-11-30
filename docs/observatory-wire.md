@@ -112,10 +112,10 @@ cache_write_tokens=9, cost_usd_estimate=10, has_cost=11, git_ops=12, session_eve
 
 - Trường số kiểu `optional` không đặt nghĩa là DB không có giá trị (khác 0).
 - `station` là trạm Live Map (`CORE`, `FILES`, `MEMORY`, `TESTING`, `GIT`, `SANDBOX`, `MCP`, `EXTERNAL`, `SKILLS`, `ORCHESTRATOR`); `station_flags` là các bit
-  `commit` 1, `push` 2, `deploy` 4, `write` 8, `memory` 16, `estimated` 32 (đặt theo nhãn đã lọc, có thể sai), `background` 64 (lệnh Bash/PowerShell chạy với `run_in_background`), `ci` 128 (lệnh theo dõi CI: `gh run watch|view|list|rerun`, `gh pr checks`,
+  `commit` 1, `push` 2, `deploy` 4, `write` 8, `memory` 16, `estimated` 32 (đặt theo nhãn đã lọc, có thể sai), `background` 64 (lệnh Bash/PowerShell chạy với `run_in_background`, hoặc bị Claude Code chuyển sang chạy nền khi hết thời gian chờ: `tool_response` có `backgroundTaskId`, đặt ở `PostToolUse`), `ci` 128 (lệnh theo dõi CI: `gh run watch|view|list|rerun`, `gh pr checks`,
   `glab ci …`, `glab pipeline …`; trạm vẫn `GIT`). Nguồn: `apps/agent/src/observatory/live-map/station-map.ts`.
 - `session_event.kind`: `permission_request`, `permission_decision`, `permission_denied`, `hook_block`, `compact_start`, `compact_end`, `stop`, `stop_failure`,
-  `notification`, `model_change`, `permission_mode`, `todo_counts`, `api_error`, `mcp_connection`, `ci_started`, `ci_finished`, `ci_cancelled` (`SESSION_EVENT_KINDS` trong
+  `notification`, `model_change`, `permission_mode`, `todo_counts`, `api_error`, `mcp_connection`, `ci_started`, `ci_finished`, `ci_cancelled`, `shell_finished` (`SESSION_EVENT_KINDS` trong
   `apps/agent/src/observatory/store/observatory-rows.ts`). Loại lạ: thiết bị bỏ qua.
 - `ci_started` / `ci_finished`: một lượt chạy GitHub Actions sau `git push` của phiên (agent theo dõi bằng `gh run list` mỗi 15 giây, chỉ khi `project_key` là
   remote GitHub, `gh` đã đăng nhập và công tắc `observatory.ci.enabled` bật; `apps/agent/src/observatory/ci/ci-watcher.ts`). `label` là tên workflow,
@@ -126,6 +126,11 @@ cache_write_tokens=9, cost_usd_estimate=10, has_cost=11, git_ops=12, session_eve
   agent bỏ theo dõi; khoá trùng riêng (id lượt chạy kèm `unknown`), nên kết quả thật đọc được sau vẫn được lưu và thắng. Thiết bị hiện `flag` không đặt là "không
   rõ" (không ✓ cũng không ✗), và coi một lượt `ci_started` chưa có `ci_finished` quá 45 phút là không rõ (agent khởi động lại giữa chừng, hoặc người dùng tắt
   công tắc: khi đã tắt, agent không ghi thêm dòng nào).
+- `shell_finished`: một lệnh shell chạy nền (cờ `background`) đã kết thúc. Claude Code báo việc này bằng một prompt `<task-notification>`; bộ lọc chỉ giữ
+  `tool-use-id`, `status` và mã thoát trong `<summary>` (trường dẫn xuất `task_tool_use_id`, `task_status`, `task_exit_code`), không giữ câu lệnh. `tool_use_id` là
+  lời gọi đã chạy nền, `label` là trạng thái (`completed`, `failed`, `killed`…), `number` là mã thoát nếu biết, `flag` là `true` khi mã thoát 0, `false` khi
+  lỗi hoặc bị dừng, không đặt khi không rõ. Khoá trùng theo `tool_use_id`. Đường ống Git · CI/CD hiện bước của lời gọi chạy nền là "chạy nền" (không ✓) tới khi có
+  `shell_finished` của nó, quá 45 phút không có thì "không rõ".
 - Một dòng được ghi lại y hệt (đọc lại spool, nguồn thứ hai) không gửi sự kiện mới. Agent nhớ bản gửi cuối của 2 000 dòng gần nhất mỗi phiên; dòng cũ hơn ghi lại
   thì gửi lại cùng `id`, vô hại.
 
