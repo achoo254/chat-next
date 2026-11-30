@@ -26,8 +26,11 @@
 
 /* The AI box: the card above the session, its five parts and the drafts. */
 .ra-card { display: grid; flex: none; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--c-border-subtle); }
-/* Inside the AI's transcript the card is its first item: the transcript's padding stands for the card's own. */
-.mx-messages > .ra-card { padding: 0 0 var(--space-3); }
+/* After the AI's newest message (or under the intro): a line above it instead of below; inside the transcript, the
+   transcript's padding stands for the card's own. */
+.mx-trailing > .ra-card, .ai-scroll > .ra-card { border-top: 1px solid var(--c-border-subtle); border-bottom: none; }
+.mx-trailing > .ra-card { padding: var(--space-3) 0 0; }
+.ai-scroll > .ra-card { margin-top: auto; }
 .ra-head { display: flex; align-items: center; gap: var(--space-2); }
 .ra-head h3 { flex: 1; margin: 0; font-size: 0.9375rem; }
 .ra-head select { max-width: 45%; }
