@@ -1,9 +1,9 @@
-// The machine that runs reply analyses and guesses contact roles: only a
-// machine that reported its work credentials (Machine.work_credentials) is
-// eligible or listed. The one picked on this device for this (or, before any
-// such pick, for the AI box) wins while it is online; else the eligible
-// machine online with the newest heartbeat and a tunelo new enough. No such
-// machine online: nothing is asked, the stored analysis still shows.
+// The machine that runs reply analyses and guesses contact roles: any of the
+// user's machines (it needs no work credentials since tunelo 3.46.0). The one
+// picked on this device for this (or, before any such pick, for the AI box)
+// wins while it is online; else the machine online with the newest heartbeat
+// and a tunelo new enough, else the newest online one (which then asks for an
+// update). No machine online: nothing is asked, the stored analysis still shows.
 import type { MachineInfo } from "@achoo254/chat-proto/remote/remote";
 import { useState } from "react";
 import { AGENT_REPLY_ASSISTANT, versionAtLeast } from "../../machines/agent-version.ts";
@@ -14,7 +14,7 @@ import { rememberedMachine } from "./use-chat-ai.ts";
 
 /** What the choice reads of a machine. */
 interface View {
-	readonly entry: Pick<MachineEntry, "ref" | "lastSeenAt" | "agentVersion" | "workCredentials">;
+	readonly entry: Pick<MachineEntry, "ref" | "lastSeenAt" | "agentVersion">;
 	readonly conn: Conn;
 	readonly state: { readonly info: Pick<MachineInfo, "agentVersion"> | null };
 }
@@ -40,10 +40,6 @@ function rememberWorkMachine(selfId: number, ref: string): void {
 	}
 }
 
-export function eligibleMachines<T extends View>(views: readonly T[]): T[] {
-	return views.filter((v) => v.entry.workCredentials === true);
-}
-
 function online(view: View): boolean {
 	return view.conn.kind === "on" || view.conn.kind === "connecting" || view.conn.kind === "retrying";
 }
@@ -54,9 +50,9 @@ export function canAnalyze(view: View): boolean {
 	return versionAtLeast(version, AGENT_REPLY_ASSISTANT);
 }
 
-/** The machine to ask: a picked one (in order) that is eligible and online, else the newest online with a new enough tunelo, else the newest online. */
+/** The machine to ask: a picked one (in order) that is online, else the newest online with a new enough tunelo, else the newest online. */
 export function pickWorkMachine<T extends View>(views: readonly T[], picked: readonly string[]): T | null {
-	const live = eligibleMachines(views).filter(online);
+	const live = views.filter(online);
 	for (const ref of picked) {
 		const found = ref === "" ? undefined : live.find((v) => v.entry.ref === ref);
 		if (found !== undefined) return found;
@@ -67,7 +63,7 @@ export function pickWorkMachine<T extends View>(views: readonly T[], picked: rea
 
 /**
  * - loading: the machine list has not come yet;
- * - none: no eligible machine is online;
+ * - none: no machine is online;
  * - outdated: the machine's tunelo predates reply analyses;
  * - connecting: the link is opening;
  * - ready: frames can go to it.
@@ -76,7 +72,7 @@ export type WorkMachineStatus = "loading" | "none" | "outdated" | "connecting" |
 
 export interface WorkMachine {
 	readonly status: WorkMachineStatus;
-	/** Eligible machines, for the picker. */
+	/** The user's machines, for the picker. */
 	readonly machines: readonly MachineView[];
 	readonly target: MachineView | null;
 	readonly pick: (ref: string) => void;
@@ -88,7 +84,7 @@ export function workMachineStatus(directoryLoading: boolean, target: View | null
 	return target.conn.kind === "on" && target.state.info !== null ? "ready" : "connecting";
 }
 
-/** `running`: the machine a run goes on, kept before any pick while it is online and eligible ("": none). */
+/** `running`: the machine a run goes on, kept before any pick while it is online ("": none). */
 export function useWorkMachine(selfId: number, running = ""): WorkMachine {
 	const hub = useHub();
 	useHubPresence(hub);
@@ -100,5 +96,5 @@ export function useWorkMachine(selfId: number, running = ""): WorkMachine {
 		setPicked(ref);
 		rememberWorkMachine(selfId, ref);
 	};
-	return { status: workMachineStatus(hub.directory().status === "loading", target), machines: eligibleMachines(views), target, pick };
+	return { status: workMachineStatus(hub.directory().status === "loading", target), machines: views, target, pick };
 }

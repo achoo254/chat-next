@@ -1,6 +1,7 @@
 // What the reply assistant's tests share: a Telegram (or Zalo) chat with a
-// question in it, a machine with the work credentials that records what it is
-// asked, and a ReplyAssistantService whose stored analysis the test changes.
+// question in it, a machine with a tunelo that runs reply analyses and records
+// what it is asked, and a ReplyAssistantService whose stored analysis the test
+// changes.
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import type { EventBus } from "@achoo254/chat-core";
@@ -22,14 +23,14 @@ export const QUESTION = "Em ơi MR xong chưa?";
 export const DRAFT = "Dạ em gửi chiều nay ạ";
 export const OTHER_DRAFT = "Anh xem giúp MR đã duyệt rồi nhé";
 
-/** A machine with the work credentials and a tunelo that runs reply analyses; it records ChatAnalyze. Replaces window.WebSocket. */
+/** A machine whose tunelo runs reply analyses; it records ChatAnalyze. Replaces window.WebSocket. */
 export async function workMachine(device: KeyPair) {
 	const machine = await FakeMachine.create();
 	machine.trusted = [device.publicKey];
 	const analyses: ChatAnalyze[] = [];
 	machine.handler = (frame) => {
 		const b = frame.body;
-		if (b.case === "machineInfoRequest") return [{ case: "machineInfo", value: { name: "PC", os: "win32", agentVersion: "3.45.0", maxSessions: 3, providers: [{ id: "claude", name: "Claude Code", loginState: LoginState.OK }] } }];
+		if (b.case === "machineInfoRequest") return [{ case: "machineInfo", value: { name: "PC", os: "win32", agentVersion: "3.46.0", maxSessions: 3, providers: [{ id: "claude", name: "Claude Code", loginState: LoginState.OK }] } }];
 		if (b.case === "chatAnalyze") {
 			analyses.push(b.value);
 			return [{ case: "chatAnalyzeState", value: { chatId: b.value.chatId, state: ChatAnalyzeStatus.RUNNING, model: "sonnet" } }];
@@ -40,7 +41,7 @@ export async function workMachine(device: KeyPair) {
 		return machine.factory(url);
 	} as unknown as typeof WebSocket;
 	const machines = new FakeMachines();
-	machines.add({ name: "PC", tunnelUrl: `wss://m-1.tunnel.${brand.domain}`, lastSeenAt: BigInt(Math.floor(Date.now() / 1000)), publicKey: machine.keys.publicKey, agentVersion: "3.45.0", workCredentials: true });
+	machines.add({ name: "PC", tunnelUrl: `wss://m-1.tunnel.${brand.domain}`, lastSeenAt: BigInt(Math.floor(Date.now() / 1000)), publicKey: machine.keys.publicKey, agentVersion: "3.46.0" });
 	return { machine, machines, analyses };
 }
 
@@ -54,6 +55,10 @@ export class ReplyServer {
 	inContacts = true;
 	/** GetChatAnalysis fails. */
 	down = false;
+	/** What the stored analysis asks of a repository's AI, if anything. */
+	repoPrompt: ReplyAnalysisJson["repo_prompt"] = undefined;
+	/** What the owner pasted back for the stored analysis, if anything. */
+	pastedContext: string | undefined = undefined;
 	/** Chats asked for, in order. */
 	readonly asked: number[] = [];
 	readonly outcomes: RecordDraftOutcomeRequest[] = [];
@@ -74,6 +79,8 @@ export class ReplyServer {
 					drafts: [{ text: this.draft, tone: "ngắn gọn" }, { text: OTHER_DRAFT, tone: "chi tiết" }],
 					reply_to_seq: 1,
 					open_items: [],
+					repo_prompt: this.repoPrompt,
+					pasted_context: this.pastedContext,
 				};
 				return {
 					// Every analysis read as far: only its id tells them apart.

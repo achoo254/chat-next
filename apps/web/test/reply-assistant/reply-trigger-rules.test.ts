@@ -1,7 +1,8 @@
 // When a chat is analysed and on which machine: only Telegram chats not
 // hidden from AI, once when something waits and not again within 30 seconds;
-// only machines with the work credentials, the one picked here first, else
-// the newest online one with a new enough tunelo.
+// any machine (work credentials or not), the one picked here first, else the
+// newest online one with a tunelo of 3.46.0 or newer; an older one asks for an
+// update, also when it still says it has no work credentials.
 import { create } from "@bufbuild/protobuf";
 import { ChatAnalyzeStateSchema, ChatAnalyzeStatus } from "@achoo254/chat-proto/remote/remote";
 import { describe, expect, it } from "vitest";
@@ -9,14 +10,16 @@ import type { Conn } from "../../src/machines/machine-status.ts";
 import { ANALYZE_DEBOUNCE_MS, shouldAnalyze } from "../../src/messaging/data/reply-analyses-store.ts";
 import { runOf } from "../../src/messaging/data/reply-run.ts";
 import { analysable } from "../../src/messaging/ui/reply-assistant-trigger.tsx";
-import { eligibleMachines, pickWorkMachine, workMachineStatus } from "../../src/messaging/ui/use-work-machine.ts";
+import { viReply } from "../../src/messaging/ui/reply-copy-vi.ts";
+import { statusLine } from "../../src/messaging/ui/reply-status.tsx";
+import { pickWorkMachine, workMachineStatus } from "../../src/messaging/ui/use-work-machine.ts";
 
 function machine(ref: string, lastSeenAt: number, options: { work?: boolean; conn?: "on" | "offline" | "connecting"; version?: string; info?: boolean } = {}) {
 	const kind = options.conn ?? "on";
 	const conn: Conn = kind === "offline" ? { kind, lastSeenMs: 0 } : { kind };
-	const version = options.version ?? "3.45.0";
+	const version = options.version ?? "3.46.0";
 	return {
-		entry: { ref, name: `Máy ${ref}`, lastSeenAt, agentVersion: version, workCredentials: options.work ?? true },
+		entry: { ref, name: `Máy ${ref}`, lastSeenAt, agentVersion: version, workCredentials: options.work ?? false },
 		conn,
 		state: { info: options.info === false ? null : { agentVersion: version } },
 	};
@@ -42,10 +45,11 @@ describe("shouldAnalyze", () => {
 });
 
 describe("pickWorkMachine", () => {
-	it("lists and picks only machines with the work credentials", () => {
-		const views = [machine("1", 900, { work: false }), machine("2", 100)];
-		expect(eligibleMachines(views).map((v) => v.entry.ref)).toEqual(["2"]);
-		expect(pickWorkMachine(views, ["1"])?.entry.ref).toBe("2");
+	it("ignores whether a machine has work credentials", () => {
+		const views = [machine("1", 900, { work: false }), machine("2", 100, { work: true })];
+		expect(pickWorkMachine(views, ["1"])?.entry.ref).toBe("1");
+		expect(pickWorkMachine(views, [""])?.entry.ref).toBe("1");
+		expect(workMachineStatus(false, machine("1", 1, { work: false }))).toBe("ready");
 	});
 
 	it("takes the machine picked on this device while it is online, then the AI box's pick", () => {
@@ -57,8 +61,8 @@ describe("pickWorkMachine", () => {
 
 	it("else the newest online one whose tunelo runs analyses, else the newest online", () => {
 		expect(pickWorkMachine([machine("1", 100), machine("2", 900), machine("3", 1000, { conn: "offline" })], [""])?.entry.ref).toBe("2");
-		expect(pickWorkMachine([machine("1", 100), machine("2", 900, { version: "3.44.0" })], [""])?.entry.ref).toBe("1");
-		expect(pickWorkMachine([machine("2", 900, { version: "3.44.0" })], [""])?.entry.ref).toBe("2");
+		expect(pickWorkMachine([machine("1", 100), machine("2", 900, { version: "3.45.0" })], [""])?.entry.ref).toBe("1");
+		expect(pickWorkMachine([machine("2", 900, { version: "3.45.0" })], [""])?.entry.ref).toBe("2");
 		expect(pickWorkMachine([machine("1", 100, { conn: "offline" })], [""])).toBeNull();
 	});
 
@@ -70,7 +74,8 @@ describe("pickWorkMachine", () => {
 	it("says why it cannot ask", () => {
 		expect(workMachineStatus(true, null)).toBe("loading");
 		expect(workMachineStatus(false, null)).toBe("none");
-		expect(workMachineStatus(false, machine("1", 1, { version: "3.44.0" }))).toBe("outdated");
+		expect(workMachineStatus(false, machine("1", 1, { version: "3.45.0" }))).toBe("outdated");
+		expect(workMachineStatus(false, machine("1", 1, { version: "3.46.0" }))).toBe("ready");
 		expect(workMachineStatus(false, machine("1", 1, { conn: "connecting" }))).toBe("connecting");
 		expect(workMachineStatus(false, machine("1", 1, { info: false }))).toBe("connecting");
 		expect(workMachineStatus(false, machine("1", 1))).toBe("ready");
@@ -86,5 +91,22 @@ describe("runOf", () => {
 		expect(runOf(state(ChatAnalyzeStatus.CAP_REACHED), 7, pc)).toEqual({ kind: "cap" });
 		expect(runOf(state(ChatAnalyzeStatus.FAILED, { error: "timeout" }), 7, pc)).toEqual({ kind: "failed", error: "timeout" });
 		expect(runOf(state(ChatAnalyzeStatus.RUNNING), 8, pc)).toBeUndefined();
+	});
+
+	it("reads an old machine's missing work credentials as a tunelo to update", () => {
+		expect(runOf(state(ChatAnalyzeStatus.NO_CREDENTIALS), 7, pc)).toEqual({ kind: "outdated" });
+	});
+});
+
+describe("statusLine", () => {
+	const load = { status: "loading" } as const;
+	it("asks to update an old machine's tunelo", () => {
+		const old = machine("1", 1, { version: "3.45.0" });
+		expect(statusLine(viReply, load, null, { status: workMachineStatus(false, old), target: old }, "")).toEqual({ text: "Máy 1 cần cập nhật tunelo để phân tích.", warn: true });
+		expect(statusLine(viReply, load, { kind: "outdated" }, { status: "ready", target: old }, "").text).toBe("Máy 1 cần cập nhật tunelo để phân tích.");
+	});
+
+	it("says no machine is online without naming work credentials", () => {
+		expect(statusLine(viReply, load, null, { status: "none", target: null }, "")).toEqual({ text: "Chưa có máy nào online để phân tích.", warn: true });
 	});
 });

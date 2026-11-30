@@ -53,7 +53,7 @@ describe("parseAnalysis", () => {
 	});
 
 	it("leaves a part empty when its key is missing or of another type, and refuses what is no object", () => {
-		const result = parseAnalysis(JSON.stringify({ asker: { user_id: 42, role: 7 }, intent: "Hỏi", context: ["Một dòng"], facts: [5, { text: 3 }], missing_sources: "KPI", drafts: "không phải danh sách", reply_to_seq: "70" }));
+		const result = parseAnalysis(JSON.stringify({ asker: { user_id: 42, role: 7 }, intent: "Hỏi", context: ["Một dòng"], facts: [5, { text: 3 }], missing_sources: "KPI", drafts: "không phải danh sách", reply_to_seq: "70", repo_prompt: "x", pasted_context: 5 }));
 		expect(result).toEqual({
 			asker: { userId: 0, name: "", role: "", projects: [], summary: "" },
 			intent: "",
@@ -62,9 +62,21 @@ describe("parseAnalysis", () => {
 			facts: [],
 			missingSources: [],
 			drafts: [],
+			repoPrompt: null,
+			pastedContext: "",
 		});
 		expect(parseAnalysis("[1,2]")).toBeNull();
 		expect(parseAnalysis("not json")).toBeNull();
+	});
+
+	it("reads the repository prompt and what was pasted back, and drops a prompt with nothing to copy", () => {
+		const repo_prompt = { project: "billing", why: "Cần biết MR đã lên prod chưa", prompt: "  MR !12 đã lên prod chưa?\nTrả lời ngắn.  " };
+		const result = parseAnalysis(JSON.stringify({ ...CONTRACT, repo_prompt, pasted_context: " Đã lên lúc 15:00 " }));
+		expect(result?.repoPrompt).toEqual({ project: "billing", why: "Cần biết MR đã lên prod chưa", prompt: "MR !12 đã lên prod chưa?\nTrả lời ngắn." });
+		expect(result?.pastedContext).toBe("Đã lên lúc 15:00");
+		expect(parseAnalysis(FULL)?.repoPrompt).toBeNull();
+		expect(parseAnalysis(JSON.stringify({ ...CONTRACT, repo_prompt: { project: "billing", why: "x", prompt: " " } }))?.repoPrompt).toBeNull();
+		expect(parseAnalysis(JSON.stringify({ ...CONTRACT, repo_prompt: { why: 3, prompt: "p" } }))?.repoPrompt).toEqual({ project: "", why: "", prompt: "p" });
 	});
 
 	it("only links pages", () => {

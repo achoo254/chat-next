@@ -2,9 +2,11 @@
 // as a JSON object (ChatAnalysis.result_json) of the shared ReplyAnalysisJson
 // contract (@achoo254/chat-remote-protocol): asker, intent {need, subtext},
 // context {summary, dm, groups}, facts with sources, missing_sources, drafts
-// with their tone, reply_to_seq. Read leniently: a key missing or of another
-// type leaves its part empty, never fails the card.
-import type { ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
+// with their tone, reply_to_seq, the prompt for a repository's AI and what
+// the owner pasted back from it. Read leniently: a key missing or of another
+// type leaves its part empty, never fails the card. Every text is shown as
+// plain text, never as HTML.
+import { REPLY_ANALYSIS_MAX_CONTEXT, REPLY_ANALYSIS_MAX_REPO_PROMPT, type ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
 import type { ContactRole } from "./reply-assistant-api.ts";
 
 export interface AnalysisAsker {
@@ -31,6 +33,14 @@ export interface AnalysisDraft {
 	readonly replyToSeq: number;
 }
 
+/** What to ask the AI working in a project's repository, when only that repository can tell. */
+export interface AnalysisRepoPrompt {
+	/** The project as the chat names it; "" when it does not. */
+	readonly project: string;
+	readonly why: string;
+	readonly prompt: string;
+}
+
 export interface AnalysisResult {
 	readonly asker: AnalysisAsker;
 	/** What they need, and what they mean without saying it. */
@@ -42,6 +52,10 @@ export interface AnalysisResult {
 	/** Sources the run could not use. */
 	readonly missingSources: readonly string[];
 	readonly drafts: readonly AnalysisDraft[];
+	/** Null when the reply needs nothing only a repository holds. */
+	readonly repoPrompt: AnalysisRepoPrompt | null;
+	/** What the owner pasted back for this run; "" for none. */
+	readonly pastedContext: string;
 }
 
 const ROLES: Readonly<Record<string, ContactRole>> = {
@@ -105,6 +119,14 @@ function draft(o: Loose<ReplyAnalysisJson["drafts"][number]>, replyToSeq: number
 	return { text: text(o.text), tone: text(o.tone), replyToSeq };
 }
 
+/** The repository prompt; null without a prompt to copy. */
+function repoPrompt(value: unknown): AnalysisRepoPrompt | null {
+	if (!isObject(value)) return null;
+	const o: Loose<NonNullable<ReplyAnalysisJson["repo_prompt"]>> = value;
+	const prompt = text(o.prompt).slice(0, REPLY_ANALYSIS_MAX_REPO_PROMPT);
+	return prompt === "" ? null : { project: text(o.project), why: text(o.why), prompt };
+}
+
 /** The result of `json`; null when it is no JSON object at all. */
 export function parseAnalysis(json: string): AnalysisResult | null {
 	let parsed: unknown;
@@ -132,6 +154,8 @@ export function parseAnalysis(json: string): AnalysisResult | null {
 			.map((d) => draft(d, replyTo))
 			.filter((d) => d.text !== "")
 			.slice(0, MAX_DRAFTS),
+		repoPrompt: repoPrompt(root.repo_prompt),
+		pastedContext: text(root.pasted_context).slice(0, REPLY_ANALYSIS_MAX_CONTEXT),
 	};
 }
 

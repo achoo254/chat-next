@@ -1,7 +1,6 @@
 // The live side of the reply assistant for one Telegram chat: the stored
 // analysis (kept current by reply-assistant-runner.tsx while the chat is
-// open), the machine with the work credentials that runs one, and how its run
-// goes. `analyze` asks for a run, followed apart from any component
+// open), the machine that runs one, and how its run goes. `analyze` asks for a run, followed apart from any component
 // (reply-run.ts); nothing of the result goes through the machine's link: once
 // stored, every device reads it from the server.
 import { useEffect, useSyncExternalStore } from "react";
@@ -26,8 +25,11 @@ export interface ReplyAssistant {
 	readonly store: ReplyAnalyses;
 	readonly chat: ReplyChat;
 	readonly machine: WorkMachine;
-	/** Asks the machine for a run; `deep` asks for the strong model. Does nothing without a ready machine. */
-	readonly analyze: (deep: boolean) => void;
+	/**
+	 * Asks the machine for a run; `deep` asks for the strong model, `context` is what the owner pasted
+	 * back from a repository's AI ("" for none). False, and nothing asked, without a ready machine.
+	 */
+	readonly analyze: (deep: boolean, context?: string) => boolean;
 }
 
 export function useReplyAssistant(chatId: number): ReplyAssistant {
@@ -37,7 +39,7 @@ export function useReplyAssistant(chatId: number): ReplyAssistant {
 	const running = runningOn(chat.run)?.ref ?? "";
 	const work = useWorkMachine(self.id, running);
 
-	// The run's machine went offline or lost its work credentials: its run is no longer waited for.
+	// The run's machine went offline: its run is no longer waited for.
 	const target = work.target;
 	const ref = target?.entry.ref ?? "";
 	useEffect(() => {
@@ -49,9 +51,10 @@ export function useReplyAssistant(chatId: number): ReplyAssistant {
 		if (picked !== ref) store.setRun(chatId, null);
 		work.pick(picked);
 	};
-	const analyze = (deep: boolean) => {
-		if (target === null || work.status !== "ready") return;
-		startRun(store, chatId, { machine: { ref, name: target.entry.name }, link: target.link, hold: () => hub.hold(ref) }, deep);
+	const analyze = (deep: boolean, context = "") => {
+		if (target === null || work.status !== "ready") return false;
+		startRun(store, chatId, { machine: { ref, name: target.entry.name }, link: target.link, hold: () => hub.hold(ref) }, deep, context);
+		return true;
 	};
 
 	return { store, chat, machine: { ...work, pick }, analyze };

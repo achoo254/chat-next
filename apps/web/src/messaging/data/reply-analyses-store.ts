@@ -29,7 +29,7 @@ export type ReplyRun =
 	| { readonly kind: "asking"; readonly machine: RunMachine }
 	| { readonly kind: "running"; readonly machine: RunMachine; readonly model: string }
 	| { readonly kind: "failed"; readonly error: string }
-	| { readonly kind: "cap" | "no_credentials" | "not_allowed" | "signed_out" | "outdated" };
+	| { readonly kind: "cap" | "not_allowed" | "signed_out" | "outdated" };
 
 export interface ReplyChat {
 	readonly load: ReplyLoad;

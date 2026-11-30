@@ -1,9 +1,9 @@
 // «Gợi ý danh bạ»: up to 20 people of the user's Telegram and Zalo chats who
-// wrote the most lately and have no profile (ListContactCandidates). A
-// machine with the work credentials guesses their roles (ContactSuggest; it
-// stores the guesses, and the list is read again); the user ticks who to add,
-// changes a role if needed and approves. Without such a machine online the
-// list is approved with roles chosen by hand.
+// wrote the most lately and have no profile (ListContactCandidates). One of
+// the user's machines guesses their roles (ContactSuggest; it stores the
+// guesses, and the list is read again); the user ticks who to add, changes a
+// role if needed and approves. Without a machine online, or with a tunelo too
+// old, the list is approved with roles chosen by hand.
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ContactSuggestStatus, type Frame } from "@achoo254/chat-proto/remote/remote";
 import { useContactProfiles } from "../data/contact-profiles.ts";
@@ -114,7 +114,8 @@ export default function ContactSuggestionsDialog({ onClose }: { onClose: () => v
 	if (guess === "running") status = t.suggest.guessing(machine.target?.entry.name ?? "");
 	else if (guess === "done") status = t.suggest.guessed;
 	else if (guess === "failed") status = t.suggest.guessFailed;
-	else if (machine.status === "none" || machine.status === "outdated") status = t.suggest.noMachine;
+	else if (machine.status === "none") status = t.suggest.noMachine;
+	else if (machine.status === "outdated") status = t.suggest.outdated(machine.target?.entry.name ?? "");
 
 	return (
 		<Modal labelledBy={id} onClose={onClose}>
