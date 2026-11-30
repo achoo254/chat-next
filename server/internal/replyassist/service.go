@@ -44,7 +44,7 @@ const (
 // nameMarksEnabled gives name marks (package namemarks) to the runs of
 // machines that know them. Off, marks already stored are still shown, and a
 // run that was given them still stores its own.
-const nameMarksEnabled = false
+const nameMarksEnabled = true
 
 // announceTimeout bounds telling the owner's sessions about a change.
 const announceTimeout = 5 * time.Second
