@@ -46,7 +46,7 @@ describe("the migration from version 1", () => {
   it("adds the columns, tables and indexes and keeps every row", async () => {
     const path = await versionOneDb();
     const store = await ObservatoryStore.open({ path });
-    expect(store.schemaVersion).toBe(2);
+    expect(store.schemaVersion).toBe(SCHEMA_VERSION);
     const t = store.sessionTimeline("s1");
     expect(t.prompts.map((p) => p.excerpt)).toEqual(["fix it"]);
     // The old row: its office room kept, its station read from its target, estimated.
@@ -78,9 +78,8 @@ describe("the migration from version 1", () => {
   });
 });
 
-describe("a version 2 database used by an agent of version 1", () => {
+describe("a database of the current version used by an agent of version 1", () => {
   it("is open to it by the minimum reader rule, and takes its writes as version 1 wrote them", async () => {
-    expect(SCHEMA_VERSION).toBe(2);
     expect(MIN_READER_VERSION).toBe(1);
     const path = tempDbPath();
     const store = await ObservatoryStore.open({ path });

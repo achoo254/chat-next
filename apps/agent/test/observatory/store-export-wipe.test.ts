@@ -6,6 +6,7 @@ import { chmodSync, existsSync, readFileSync, readdirSync, statSync, writeFileSy
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { deleteObservatoryDb } from "../../src/observatory/store/observatory-db-files.ts";
+import { SCHEMA_VERSION } from "../../src/observatory/store/migrate.ts";
 import { ObservatoryStore } from "../../src/observatory/store/observatory-store.ts";
 import { OBSERVATORY_TABLES } from "../../src/observatory/store/schema-tables.ts";
 import { openSqlite } from "../../src/observatory/store/sqlite-driver.ts";
@@ -32,7 +33,7 @@ describe("ObservatoryStore export", () => {
     expect(summary.rows).toBe(13 + 1);
     expect(out.tables.meta).toEqual([{ key: "min_reader_version", value: "1" }]);
     expect(Object.keys(out)).toEqual(["schemaVersion", "tables"]);
-    expect(out.schemaVersion).toBe(2);
+    expect(out.schemaVersion).toBe(SCHEMA_VERSION);
     expect(Object.keys(out.tables)).toEqual([...OBSERVATORY_TABLES]);
     expect(out.tables.sessions).toEqual([
       {
