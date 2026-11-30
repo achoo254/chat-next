@@ -1,7 +1,7 @@
 # ADR 0034: Mã người trong chữ AI viết, và ai được nêu tên cho AI
 
 Trạng thái: **đã chấp nhận** (30/11/2026). Bổ sung cho [ADR 0032](./0032-reply-assistant-contact-profiles.md) và
-[ADR 0033](./0033-contact-profile-versions.md). Server đã đọc được mã nhưng **chưa cấp mã** cho lượt nào (`nameMarksEnabled = false`).
+[ADR 0033](./0033-contact-profile-versions.md). Mã đã **bật trên prod từ 01/12/2026** (`nameMarksEnabled = true`, commit `656130c0`); cần tunelo 3.51.0 trở lên, bản cũ hơn vẫn chạy bằng chữ thường.
 
 ## Bối cảnh
 
@@ -38,10 +38,11 @@ cho AI ở chat khác, kể cả khi nó nhắc tới người mà chủ đã �
 
 ## Hệ quả
 
-- **Thứ tự bật:** server đọc được mã phải chạy ổn trước, rồi tới tunelo hỗ trợ mã, sau đó mới bật `nameMarksEnabled`. Khi đã có dữ liệu chứa mã, **không
-  quay về bản server không đọc được mã**. Tắt hằng số chỉ ngừng cấp mã cho lượt mới.
-- Nếu quay về binary trước ADR này khi chưa bật mã, binary đó không đọc `name_refs`, nên đoạn chỉ bị giữ nhờ cột này có thể được gửi lại cho AI. Tin nhắc
-  cũng có thể bị gửi trùng một lần. Binary đó không ghi mốc lịch sử, nên việc mới của nó được tính là 0.
+- **Không quay về bản server cũ hơn `8c73b6f1`:** dữ liệu đã có mã, và bản cũ sẽ hiện mã thô. Tắt hằng số chỉ ngừng cấp mã cho lượt mới. Cách quay về
+  an toàn nằm trong [hướng dẫn deploy](../deployment-guide.md#rollback).
+- Chữ cũ không được sửa hàng loạt: việc và tóm tắt ghi từ trước vẫn giữ tên và từ cũ tới khi AI viết lại hoặc chủ sửa.
+- AI chọn mã theo hướng dẫn trong prompt, nên server không bảo đảm AI luôn chọn đúng người trong danh sách. Khi đổi prompt hay model, hãy chạy lại bộ thử
+  bằng dữ liệu giả (chat riêng, nhóm, trùng tên và người ngoài chat). Nếu gọi nhầm người hoặc lọt mã thì không phát hành.
 - `name_refs` có thể bỏ sót: tên AI lấy từ tin nhắn hay công cụ, tên viết khác, tên đổi trong lúc chạy, và tên chủ tự gõ. Nó cũng có thể ghi nhầm (một
   từ trùng tên); khi đó chủ có thể làm theo cách gỡ trên thẻ.
 - Ghi chú, lời dặn, phần dán, mẫu giọng văn, tiêu đề chat, tin nhắn và kết quả công cụ không thuộc luật này. AI đã đọc gì thì không rút lại được.
