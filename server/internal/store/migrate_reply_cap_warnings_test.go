@@ -43,13 +43,13 @@ func TestReplyCapWarningsMigration(t *testing.T) {
 	if !present() {
 		t.Fatal("not migrated")
 	}
-	if _, err := provider.DownTo(ctx, 87); err != nil {
+	if _, err := provider.DownTo(ctx, 88); err != nil {
 		t.Fatalf("down: %v", err)
 	}
 	if present() {
 		t.Fatal("still there after down")
 	}
-	if _, err := provider.UpTo(ctx, 88); err != nil {
+	if _, err := provider.UpTo(ctx, 89); err != nil {
 		t.Fatalf("up: %v", err)
 	}
 	if !present() {

@@ -63,13 +63,13 @@ func TestReplyAssistantMigrations(t *testing.T) {
 	if got := read(); got != up {
 		t.Fatalf("migrated = %+v", got)
 	}
-	if _, err := provider.DownTo(ctx, 85); err != nil {
+	if _, err := provider.DownTo(ctx, 86); err != nil {
 		t.Fatalf("down: %v", err)
 	}
 	if got := read(); got != (state{outboxValid: true}) {
 		t.Fatalf("after down = %+v", got)
 	}
-	if _, err := provider.UpTo(ctx, 87); err != nil {
+	if _, err := provider.UpTo(ctx, 88); err != nil {
 		t.Fatalf("up: %v", err)
 	}
 	if got := read(); got != up {
