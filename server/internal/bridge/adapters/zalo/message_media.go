@@ -43,9 +43,9 @@ const mediaURLMax = 2048
 // mediaFileNameMax bounds the name of a file, in bytes.
 const mediaFileNameMax = 255
 
-// mediaTimeout bounds one file download, body included (25 MiB at least
+// mediaTimeout bounds one file download, body included (100 MiB at least
 // ~1.7 Mbit/s); the engine also gives up a download idle for a minute.
-const mediaTimeout = 2 * time.Minute
+const mediaTimeout = 8 * time.Minute
 
 // mediaHostSuffixes are the only hosts a file of a message is downloaded from.
 // Zalo puts the href on its own CDN; this list is the one an independent zca-js

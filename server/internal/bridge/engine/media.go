@@ -15,10 +15,6 @@ import (
 	"app.local/server/internal/media"
 )
 
-// defaultMediaMax is the largest file the bridge copies, in bytes: bigger
-// ones stay in the other app and the message says so.
-const defaultMediaMax = 25 << 20
-
 // tgsMime is the type of Telegram's animated stickers: gzipped Lottie JSON.
 const tgsMime = "application/x-tgsticker"
 

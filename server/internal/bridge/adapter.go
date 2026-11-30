@@ -402,6 +402,11 @@ type Adapter interface {
 	FetchMedia(ctx context.Context, acct Account, ref string) (MediaStream, error)
 }
 
+// CopyMaxBytes is the largest file copied from another app into Chat: a bigger
+// one stays there and the message says so. What Chat sends to an app has that
+// app's own limit.
+const CopyMaxBytes = 100 << 20
+
 // MediaStream is a downloadable file.
 type MediaStream interface {
 	Read(p []byte) (int, error)

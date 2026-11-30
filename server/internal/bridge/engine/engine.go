@@ -48,7 +48,7 @@ type Config struct {
 	// out are looked for.
 	ReconcileEvery time.Duration
 	// MediaMaxBytes is the largest file copied from the other app (default
-	// 25 MiB); a bigger one is left there and the message says so.
+	// bridge.CopyMaxBytes); a bigger one is left there and the message says so.
 	MediaMaxBytes int64
 	// OutboxPoll is how often the outbox of a connected account is looked at.
 	OutboxPoll time.Duration
@@ -104,7 +104,7 @@ func (c Config) withDefaults() Config {
 		c.BackoffMax = 5 * time.Minute
 	}
 	if c.MediaMaxBytes <= 0 {
-		c.MediaMaxBytes = defaultMediaMax
+		c.MediaMaxBytes = bridge.CopyMaxBytes
 	}
 	if c.ReconcileEvery <= 0 {
 		c.ReconcileEvery = 10 * time.Second

@@ -18,9 +18,8 @@ import (
 	"app.local/server/internal/bridge"
 )
 
-// cdnMaxBytes is the most a download from Zalo's CDN may bring, the engine's
-// cap on a copied file (engine defaultMediaMax): a bigger file stays in Zalo.
-const cdnMaxBytes = 25 << 20
+// cdnMaxBytes is the most a download from Zalo's CDN may bring.
+const cdnMaxBytes = bridge.CopyMaxBytes
 
 // cdnMaxRedirects bounds the redirects of one download; each must stay on the
 // hosts the download was allowed for.
