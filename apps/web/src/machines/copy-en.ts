@@ -739,7 +739,7 @@ export const enMachines: MachinesCopy = {
 		more: "More",
 		audit: "Consent log",
 		auditNote: (machine) =>
-			`Kept on ${machine}. Written when a session opens in a sensitive folder, project settings load, a tool touching a sensitive folder is approved, the account adds or revokes a device, an AI account is added, picked or removed, forwarding to localhost is turned on or off, a sign-in secret is entered, used or removed (never its value), the machine's browser is controlled (never the keys typed) or its profile deleted.`,
+			`Kept on ${machine}. Written when a session opens in a sensitive folder, project settings load, a tool touching a sensitive folder is approved, the account adds or revokes a device, an AI account is added, picked or removed, forwarding to localhost is turned on or off or the machine's browser is controlled (never the keys typed).`,
 		auditEmpty: "Nothing yet.",
 		auditAll: "Show all",
 		auditActions: {
@@ -1173,7 +1173,7 @@ export const enMachines: MachinesCopy = {
 				ifOff: "Every device loses its connection to the machine.",
 			},
 			mcp: {
-				purpose: "tunelo's tools for AI sessions opened from Chat: browser, secrets, tunnels, Advisor.",
+				purpose: "tunelo's tools for AI sessions opened from Chat: browser, tunnels, Advisor.",
 				why: "The AI uses them to act on the machine for you.",
 				ifOff: "AI sessions lose those tools; chatting with the AI still works.",
 			},

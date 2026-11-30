@@ -774,7 +774,7 @@ export const viMachines = {
 		more: "Thêm",
 		audit: "Nhật ký đồng ý",
 		auditNote: (machine: string) =>
-			`Lưu trên ${machine}. Ghi khi mở phiên ở thư mục nhạy cảm, nạp cấu hình dự án, duyệt việc chạm thư mục nhạy cảm, tài khoản thêm hay thu hồi thiết bị, thêm, chọn hay xoá tài khoản AI, bật hay tắt chuyển tiếp localhost, nhập, dùng hay xoá bí mật đăng nhập (không bao giờ ghi giá trị), điều khiển trình duyệt của máy (không ghi phím gõ) hay xoá hồ sơ của nó.`,
+			`Lưu trên ${machine}. Ghi khi mở phiên ở thư mục nhạy cảm, nạp cấu hình dự án, duyệt việc chạm thư mục nhạy cảm, tài khoản thêm hay thu hồi thiết bị, thêm, chọn hay xoá tài khoản AI, bật hay tắt chuyển tiếp localhost hay điều khiển trình duyệt của máy (không ghi phím gõ).`,
 		auditEmpty: "Chưa có mục nào.",
 		auditAll: "Xem tất cả",
 		auditActions: {
@@ -1211,7 +1211,7 @@ export const viMachines = {
 				ifOff: "Mọi thiết bị mất kết nối tới máy.",
 			},
 			mcp: {
-				purpose: "Công cụ của tunelo cho phiên AI mở từ Chat: trình duyệt, bí mật, tunnel, Cố vấn.",
+				purpose: "Công cụ của tunelo cho phiên AI mở từ Chat: trình duyệt, tunnel, Cố vấn.",
 				why: "AI dùng nó để thao tác trên máy thay bạn.",
 				ifOff: "Phiên AI mất các công cụ đó; trò chuyện với AI vẫn chạy.",
 			},

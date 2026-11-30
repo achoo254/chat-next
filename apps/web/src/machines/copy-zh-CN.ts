@@ -732,7 +732,7 @@ export const zhCNMachines: MachinesCopy = {
 	detail: {
 		more: "更多",
 		audit: "同意记录",
-		auditNote: (machine) => `保存在 ${machine} 上。在敏感文件夹中打开会话、加载项目配置、批准涉及敏感文件夹的操作、账号添加或撤销设备、添加、选择或移除 AI 账号、开启或关闭 localhost 转发、输入、使用或删除登录密钥（从不记录其值）、控制机器的浏览器（从不记录按键）或删除其配置文件时记录。`,
+		auditNote: (machine) => `保存在 ${machine} 上。在敏感文件夹中打开会话、加载项目配置、批准涉及敏感文件夹的操作、账号添加或撤销设备、添加、选择或移除 AI 账号、开启或关闭 localhost 转发或控制机器的浏览器（从不记录按键）时记录。`,
 		auditEmpty: "暂无记录。",
 		auditAll: "查看全部",
 		auditActions: {
@@ -1165,7 +1165,7 @@ export const zhCNMachines: MachinesCopy = {
 				ifOff: "所有设备都会与本机断开连接。",
 			},
 			mcp: {
-				purpose: "tunelo 为 Chat 打开的 AI 会话提供的工具：浏览器、密钥、隧道、顾问。",
+				purpose: "tunelo 为 Chat 打开的 AI 会话提供的工具：浏览器、隧道、顾问。",
 				why: "AI 用它们代你在本机上操作。",
 				ifOff: "AI 会话失去这些工具；与 AI 聊天仍可用。",
 			},
