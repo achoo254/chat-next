@@ -55,6 +55,8 @@ export interface BeginAnalysis {
 	opus: boolean;
 	runsLeft: number;
 	opusRunsLeft: number;
+	/** What the owner tells the AI about this chat; "" for nothing (also from older servers). */
+	instructions: string;
 }
 
 function rec(value: unknown): Record<string, unknown> {
@@ -111,6 +113,7 @@ export function beginOf(json: unknown): BeginAnalysis {
 		opus: r.opus === true,
 		runsLeft: num(r.runsLeft),
 		opusRunsLeft: num(r.opusRunsLeft),
+		instructions: str(r.instructions),
 	};
 }
 
