@@ -37,6 +37,7 @@ export const vi = {
 		moderation: "Kiểm duyệt",
 		console: "Developer Console",
 		mcp: "Kết nối AI (MCP)",
+		assistant: "Trợ lý AI",
 		advisor: "Cố vấn",
 		bridge: "Kết nối ứng dụng",
 		account: "Tài khoản",

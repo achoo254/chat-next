@@ -39,6 +39,7 @@ export const en: Messages = {
 		moderation: "Moderation",
 		console: "Developer Console",
 		mcp: "AI tools (MCP)",
+		assistant: "AI assistant",
 		advisor: "Advisor",
 		bridge: "Connected apps",
 		account: "Account",

@@ -101,8 +101,8 @@ export type { UseText };
 export interface SessionEmbed {
 	/** «Đưa vào ô soạn tin» under each of the AI's replies. */
 	readonly onUseText: UseText;
-	/** What the user typed, as the AI reads it: the panel puts the message asked about before it. */
-	readonly compose: (text: string) => string;
+	/** What the user typed, as the AI reads it: the panel puts the chat's instructions and the message asked about before it. Rejects when it must not be sent. */
+	readonly compose: (text: string) => string | Promise<string>;
 	/** The composed message went: the message asked about is asked already. */
 	readonly onSent: () => void;
 	/** "/clear": the panel opens its chat's next session itself, instead of an empty one with no chat. */
@@ -297,7 +297,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 				return;
 			}
 			embed.onSending();
-			await link.send(threadId, embed.compose(text), files);
+			await link.send(threadId, await embed.compose(text), files);
 			embed.onSent();
 			return;
 		}

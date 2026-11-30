@@ -36,6 +36,7 @@ const SharedMediaView = lazy(() => sharedChunk().then((m) => ({ default: m.Share
 // "Quản lý bot" for the bot's owner comes with the bot chat's code.
 const BotManageRow = lazy(() => import("../bots/bot-chat.tsx").then((m) => ({ default: m.BotManageRow })));
 const BotDescriptionSection = lazy(() => import("../bots/bot-chat.tsx").then((m) => ({ default: m.BotDescriptionSection })));
+const ChatAiForm = lazy(() => import("./chat-ai-form.tsx"));
 const BridgeChatTools = lazy(() => import("../settings/bridge-chat-tools.tsx").then((m) => ({ default: m.BridgeChatTools })));
 
 /** Members shown in the column; "Xem tất cả" opens the rest. */
@@ -228,9 +229,14 @@ function PinnedBarRow({ chat }: { chat: Chat }) {
 	);
 }
 
-/** "Ẩn với AI": the user's AI tools (the MCP endpoint) neither read nor post in the chat while it is on. */
-function AiHiddenRow({ chatId }: { chatId: number }) {
+/**
+ * «Trợ lý AI»: "Ẩn với AI" (the user's AI tools, the MCP endpoint, neither read nor post in the chat while it is on)
+ * and the chat's own AI settings.
+ */
+function AiSection({ chat }: { chat: Chat }) {
+	const chatId = chat.id;
 	const copy = useScreensCopy();
+	const { t } = useI18n();
 	const { remote, toasts } = useServices();
 	const hidden = useDialog(chatId)?.dialog.hiddenFromAi === true;
 	// The switch follows the tap at once; the server's update confirms it (or the failure puts it back).
@@ -252,6 +258,7 @@ function AiHiddenRow({ chatId }: { chatId: number }) {
 	};
 	return (
 		<div className="info-sec">
+			<h3>{t.settings.assistant}</h3>
 			<div className="row">
 				<Icon name="eye-off" />
 				<span className="grow">
@@ -260,6 +267,9 @@ function AiHiddenRow({ chatId }: { chatId: number }) {
 				</span>
 				<Switch checked={checked} label={copy.info.hiddenFromAi} onChange={change} />
 			</div>
+			<Suspense fallback={null}>
+				<ChatAiForm key={chatId} chat={chat} hidden={checked} />
+			</Suspense>
 		</div>
 	);
 }
@@ -451,7 +461,7 @@ function GroupInfo({ chat, onShared }: { chat: Chat; onShared: (tab: SharedTab) 
 			)}
 			{!chat.left && <SharedRows chatId={chat.id} onShared={onShared} />}
 			{!chat.left && <PinnedBarRow chat={chat} />}
-			{!chat.left && <AiHiddenRow chatId={chat.id} />}
+			{!chat.left && <AiSection chat={chat} />}
 			{chat.externalApp !== undefined && !chat.left && (
 				<Suspense fallback={null}>
 					<BridgeChatTools chatId={chat.id} title={chat.title} />
@@ -516,7 +526,7 @@ function SavedInfo({ chat, onShared }: { chat: Chat; onShared: (tab: SharedTab) 
 			<QuickActions chatId={chat.id} title={name} mute={false} />
 			<SharedRows chatId={chat.id} onShared={onShared} />
 			<PinnedBarRow chat={chat} />
-			<AiHiddenRow chatId={chat.id} />
+			<AiSection chat={chat} />
 			<div className="info-sec">
 				<button type="button" className="row link-row danger" onClick={() => ui.dialog.set({ kind: "deleteChat", chatId: chat.id })}>
 					<Icon name="trash" />
@@ -597,7 +607,7 @@ function UserInfo({ chat, peer, onShared }: { chat: Chat; peer: User | undefined
 				</Suspense>
 			)}
 			<PinnedBarRow chat={chat} />
-			<AiHiddenRow chatId={chat.id} />
+			<AiSection chat={chat} />
 			<div className="info-sec">
 				<button type="button" className="row link-row danger" onClick={toggleBlock}>
 					<Icon name="ban" />

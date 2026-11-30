@@ -95,6 +95,8 @@ export interface ChatAnalysisState {
 	readonly pendingSeqs: readonly number[];
 	readonly runsLeft: number;
 	readonly opusRunsLeft: number;
+	/** When this chat's analysis runs, by its own setting or the default. */
+	readonly trigger: ReplyTrigger;
 }
 
 export type DraftOutcome = "sent" | "edited" | "discarded";
@@ -108,10 +110,34 @@ export interface DraftOutcomeInput {
 	readonly draftText: string;
 }
 
-export interface ReplySettings {
+/** Once something waits and the user opens the chat, or only when the user asks. */
+export type ReplyTrigger = "open" | "manual";
+/** "auto": the strong model for the boss and urgent chats. */
+export type ReplyModel = "auto" | "sonnet" | "opus";
+
+export interface ReplyCaps {
 	readonly dailyCap: number;
 	readonly opusCap: number;
 }
+
+/** The caps, and what every chat follows until it has a setting of its own. */
+export interface ReplySettings extends ReplyCaps {
+	readonly privateTrigger: ReplyTrigger;
+	readonly groupTrigger: ReplyTrigger;
+	readonly model: ReplyModel;
+}
+
+/** The user's AI settings of one chat; "" follows the default. */
+export interface ChatAiSettings {
+	readonly chatId: number;
+	readonly trigger: ReplyTrigger | "";
+	readonly model: ReplyModel | "";
+	/** What the user tells the AI about this chat; at most INSTRUCTIONS_MAX characters. */
+	readonly instructions: string;
+}
+
+/** Characters of a chat's instructions the server keeps (Unicode code points). */
+export const INSTRUCTIONS_MAX = 2000;
 
 export interface ReplySettingsState {
 	readonly settings: ReplySettings;
@@ -133,4 +159,9 @@ export interface ReplyAssistantApi {
 	recordOutcome(input: DraftOutcomeInput): Promise<void>;
 	settings(): Promise<ReplySettingsState>;
 	setSettings(settings: ReplySettings): Promise<ReplySettings>;
+	chatSettings(chatId: number): Promise<ChatAiSettings>;
+	/** Replaces them; all at their defaults removes them. */
+	setChatSettings(settings: ChatAiSettings): Promise<ChatAiSettings>;
+	/** The chats with settings of their own, the last changed first. */
+	listChatSettings(): Promise<ChatAiSettings[]>;
 }

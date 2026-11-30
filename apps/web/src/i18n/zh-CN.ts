@@ -39,6 +39,7 @@ export const zhCN: Messages = {
 		moderation: "内容审核",
 		console: "开发者控制台",
 		mcp: "AI 工具 (MCP)",
+		assistant: "AI 助手",
 		advisor: "顾问",
 		bridge: "连接应用",
 		account: "账号",

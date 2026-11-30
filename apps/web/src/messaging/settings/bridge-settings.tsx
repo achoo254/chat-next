@@ -19,7 +19,6 @@ import { useBridgeCopy } from "./use-bridge-copy.ts";
 import "./bridge-settings.css";
 
 /** The reply assistant's daily caps, once a Telegram account is connected. */
-const ReplySettingsCard = lazy(() => import("./reply-settings-card.tsx"));
 const BridgeAccountTools = lazy(() => import("./bridge-account-tools.tsx").then((m) => ({ default: m.BridgeAccountTools })));
 
 /** How often the progress of an import is read while one runs. */
@@ -128,11 +127,6 @@ export default function BridgeSettings() {
 						</p>
 					)}
 				</section>
-			)}
-			{accounts.some((account) => account.source === "telegram") && (
-				<Suspense fallback={null}>
-					<ReplySettingsCard />
-				</Suspense>
 			)}
 		</div>
 	);

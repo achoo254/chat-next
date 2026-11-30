@@ -34,6 +34,8 @@ import "../../styles/settings-extra.css";
 
 /** Advisor's settings load with the machines' link code (each machine's key), only when opened. */
 const AdvisorSettings = lazy(() => import("../../screens/settings/advisor-settings.tsx"));
+/** The AI assistant's settings load with the Connect client of ReplyAssistantService, only when opened. */
+const AssistantSettings = lazy(() => import("./assistant-settings.tsx"));
 /** Connected apps load with the Connect client of BridgeService, only when opened. */
 const BridgeSettings = lazy(() => import("./bridge-settings.tsx"));
 
@@ -58,6 +60,8 @@ export default function SettingsExtra({ tab, self, onSelfChange }: { tab: Settin
 			return <AccountSettings />;
 		case "mcp":
 			return <McpSettings />;
+		case "assistant":
+			return <AssistantSettings />;
 		case "advisor":
 			return <AdvisorSettings />;
 		case "bridge":

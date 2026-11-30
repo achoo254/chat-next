@@ -6,7 +6,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import type { EventBus } from "@achoo254/chat-core";
 import { ChatType } from "@achoo254/chat-proto/chats";
-import { ChatAnalysisSchema, ContactApp, ContactProfileSchema, ContactRole, ReplyAssistantService, type ContactProfile, type RecordDraftOutcomeRequest } from "@achoo254/chat-proto/reply_assistant";
+import { ChatAnalysisSchema, ContactApp, ContactProfileSchema, ContactRole, ChatAiSettingsSchema, ReplyAssistantService, ReplyModel, ReplySettingsSchema, ReplyTrigger, type ChatAiSettings, type ContactProfile, type RecordDraftOutcomeRequest } from "@achoo254/chat-proto/reply_assistant";
 import { ChatAnalyzeStatus, LoginState, type ChatAnalyze } from "@achoo254/chat-proto/remote/remote";
 import type { KeyPair, ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
 import { render } from "@testing-library/react";
@@ -52,6 +52,14 @@ export class ReplyServer {
 	need = "Hỏi tiến độ MR";
 	draft = DRAFT;
 	pending = true;
+	/** When the chat's analysis runs, as the server works it out. */
+	trigger = ReplyTrigger.OPEN;
+	/** The settings as the server keeps them, and the calls that changed them. */
+	settings = create(ReplySettingsSchema, { dailyCap: 60, opusCap: 15, privateTrigger: ReplyTrigger.OPEN, groupTrigger: ReplyTrigger.OPEN, model: ReplyModel.AUTO });
+	chatSettings = new Map<number, ChatAiSettings>();
+	readonly saved: ChatAiSettings[] = [];
+	/** GetChatAiSettings fails. */
+	settingsDown = false;
 	runsLeft = 59;
 	opusRunsLeft = 15;
 	inContacts = true;
@@ -94,8 +102,26 @@ export class ReplyServer {
 					pendingSeqs: this.pending ? [1n] : [],
 					runsLeft: this.runsLeft,
 					opusRunsLeft: this.opusRunsLeft,
+					trigger: this.trigger,
 				};
 			},
+			getReplySettings: () => ({ settings: this.settings, runsToday: 3, opusRunsToday: 1 }),
+			setReplySettings: (req) => {
+				if (req.settings !== undefined) this.settings = req.settings;
+				return { settings: this.settings };
+			},
+			getChatAiSettings: (req) => {
+				if (this.settingsDown) throw new ConnectError("down", Code.Unavailable);
+				return { settings: this.chatSettings.get(Number(req.chatId)) ?? create(ChatAiSettingsSchema, { chatId: req.chatId }) };
+			},
+			setChatAiSettings: (req) => {
+				if (req.settings !== undefined) {
+					this.saved.push(req.settings);
+					this.chatSettings.set(Number(req.settings.chatId), req.settings);
+				}
+				return { settings: req.settings };
+			},
+			listChatAiSettings: () => ({ settings: [...this.chatSettings.values()] }),
 			listContactProfiles: async () => ({ profiles: await this.listed }),
 			recordDraftOutcome: (req) => {
 				this.outcomes.push(req);

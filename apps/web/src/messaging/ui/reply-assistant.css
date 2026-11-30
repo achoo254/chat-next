@@ -62,3 +62,16 @@
 /* Danh bạ's list column: the contact list and the profile sections scroll as one. */
 .cp-scroll { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; }
 .cp-scroll .chats { flex: none; overflow: visible; }
+
+/* The chat's info › «Trợ lý AI»: its own settings under "Ẩn với AI". */
+.ca-form { display: grid; gap: var(--space-3); padding-top: var(--space-2); outline: none; }
+.ca-form .input { width: 100%; }
+.ca-form textarea.input { resize: vertical; font: inherit; }
+
+/* The AI sheet's header on a phone: with a session, its buttons leave no room for the machine's list, which takes the
+   row below (and shows its whole name); «Đóng» stays on screen. */
+@media (max-width: 760px) {
+	.ai-sheet .ai-head { flex-wrap: wrap; }
+	.ai-sheet .ai-head h2 { flex: 1 1 0; }
+	.ai-sheet .ai-head .ai-machine { order: 1; flex: 1 0 100%; max-width: none; }
+}
