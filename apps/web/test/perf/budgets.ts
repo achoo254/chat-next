@@ -73,6 +73,9 @@ export const BUNDLE_BUDGET = {
 	 * message list and the conversation grew less (1.2 and 1.5 KB) but are left memoized:
 	 * without it the history scroll dropped 23 frames on the 4x-throttled run (1 before).
 	 * The budget is 153 KB since 26/11/2026, lowered by the owner to keep the gain (about 1 KB of room).
+	 * 152.98 KB on 30/11/2026, 21 bytes under: the same commit passed on a Mac and failed on CI. 152.56 KB
+	 * once four leaves (the app badge, the waiting composer, an app's logo, the app switcher's slot) skip
+	 * the memoization too; the timings kept their budgets.
 	 */
 	startupJsGzip: 153 * 1024,
 	/**

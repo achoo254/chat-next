@@ -416,6 +416,7 @@ function Screen({ self, route, onSelfChange, onSignOut, moderator }: ScreenProps
  * dialogs as the chat list and folder badges, so they always agree.
  */
 function AppBadge() {
+	"use no memo";
 	const { messages } = useUnreadTotals();
 	const base = useRef(document.title.replace(/^\(\d+\+?\) /, ""));
 	useEffect(() => {

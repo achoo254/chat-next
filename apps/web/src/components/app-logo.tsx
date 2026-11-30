@@ -17,6 +17,7 @@ export function hasAppLogo(app: string): boolean {
 
 /** The logo of `app`, sized to the text around it; nothing when none is drawn. */
 export function AppLogo({ app, size = 16 }: { app: string; size?: number }) {
+	"use no memo";
 	const logo = LOGOS[app];
 	if (logo === undefined) return null;
 	return (

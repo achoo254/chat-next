@@ -25,6 +25,7 @@ interface EcosystemAppSwitcherProps {
  * not shift.
  */
 export function EcosystemAppSwitcher({ placement, className }: EcosystemAppSwitcherProps) {
+	"use no memo";
 	const { locale } = useI18n();
 	return (
 		<Suspense
