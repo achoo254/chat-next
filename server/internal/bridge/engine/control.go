@@ -12,6 +12,7 @@ import (
 	"app.local/server/internal/bridge/feature"
 	"app.local/server/internal/chat"
 	"app.local/server/internal/ratelimit"
+	"app.local/server/internal/replylock"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -386,6 +387,10 @@ func (e *Engine) Disconnect(ctx context.Context, owner, accountID int64, deleteC
 // imported for it lose their names like those of an erased owner.
 func (e *Engine) removeAccount(ctx context.Context, a *accountRow) error {
 	return pgx.BeginFunc(ctx, e.db.pool, func(tx pgx.Tx) error {
+		// Erasing the contacts removes the owner's profiles of them.
+		if err := replylock.Erasing(ctx, tx, a.OwnerID); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE users u SET username = 'deleted_' || u.id, name = '', bio = '', photo_file_id = NULL, deleted_at = now(), updated_at = now()
 			FROM external_users eu WHERE eu.account_id = $1 AND u.id = eu.user_id AND u.deleted_at IS NULL`, a.ID); err != nil {

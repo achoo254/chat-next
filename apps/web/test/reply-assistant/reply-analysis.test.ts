@@ -4,7 +4,7 @@ import type { ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
 import { describe, expect, it } from "vitest";
 import { editRatio, parseAnalysis, safeUrl } from "../../src/messaging/data/reply-analysis.ts";
 import { sentSeqIn } from "../../src/messaging/data/reply-outcome.ts";
-import { askerId, prefillOf } from "../../src/messaging/ui/reply-analysis-parts.tsx";
+import { prefillOf, replyPeopleIds } from "../../src/messaging/ui/reply-analysis-parts.tsx";
 
 const CONTRACT: ReplyAnalysisJson = {
 	asker: { user_id: "42", name: "Anh Nam", role: "boss", projects: ["OneDash"], summary: "Trưởng nhóm" },
@@ -118,10 +118,20 @@ describe("sentSeqIn", () => {
 
 describe("who asks", () => {
 	const result = parseAnalysis(FULL);
-	it("is the sender of the newest waiting message, else the person the analysis names, else the private chat's other person", () => {
-		expect(askerId(9, result, 5)).toBe(9);
-		expect(askerId(0, result, 5)).toBe(42);
-		expect(askerId(0, null, 5)).toBe(5);
+	it("is who waits while something does, never whoever an earlier analysis named; a private chat has one other person", () => {
+		const ids = (pending: boolean, sender: number, privatePeer: number, of = result) => replyPeopleIds({ pending, sender, result: of, privatePeer });
+		expect(ids(true, 9, 0)).toEqual({ asker: 9, analysed: 42 });
+		expect(ids(true, 0, 0)).toEqual({ asker: 0, analysed: 42 });
+		expect(ids(false, 0, 0)).toEqual({ asker: 42, analysed: 42 });
+		expect(ids(true, 9, 0, null)).toEqual({ asker: 9, analysed: 0 });
+		expect(ids(false, 0, 0, null)).toEqual({ asker: 0, analysed: 0 });
+		// The AI may say the question is another person's: a private chat does not make it the other side's.
+		expect(ids(true, 0, 5)).toEqual({ asker: 5, analysed: 42 });
+		expect(ids(false, 0, 5)).toEqual({ asker: 5, analysed: 42 });
+		const unnamed = result === null ? null : { ...result, asker: { ...result.asker, userId: 0 } };
+		expect(ids(false, 0, 5, unnamed)).toEqual({ asker: 5, analysed: 5 });
+		expect(ids(false, 0, 0, unnamed)).toEqual({ asker: 0, analysed: 0 });
+		expect(ids(false, 0, 5, null)).toEqual({ asker: 5, analysed: 0 });
 	});
 
 	it("fills «Thêm vào danh bạ» from the analysis", () => {

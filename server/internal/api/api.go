@@ -327,7 +327,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		cancel: cancel}
 	loops := []func(context.Context){
 		ids.Run, chatSvc.RunOutboxSweeper, chatSvc.RunMaintenance, hub.RunActivity, ws.RunSweeps, hookSvc.Run, botUpdates.Run,
-		pushSvc.Run, privacySvc.Run, grants.Run,
+		pushSvc.Run, privacySvc.Run, grants.Run, replies.CleanContexts,
 		func(ctx context.Context) { runEvery(ctx, time.Minute, func() { limiter.Sweep(10 * time.Minute) }) },
 		func(ctx context.Context) {
 			runEvery(ctx, botAbuseRuleEvery, func() {

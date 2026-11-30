@@ -17,7 +17,7 @@ func (w *exportWriter) writeReplyAssistant() error {
 	var profiles, items, roles, analyses, outcomes, chatSettings []byte
 	err := w.s.pool.QueryRow(w.ctx, `
 		SELECT
-			coalesce((SELECT jsonb_agg(to_jsonb(p) - 'owner_id' ORDER BY p.created_at, p.user_id)
+			coalesce((SELECT jsonb_agg(to_jsonb(p) - 'owner_id' - 'revision' - 'incarnation' ORDER BY p.created_at, p.user_id)
 				FROM contact_profiles p WHERE p.owner_id = $1), '[]'),
 			coalesce((SELECT jsonb_agg(to_jsonb(o) - 'owner_id' ORDER BY o.created_at, o.id)
 				FROM contact_open_items o WHERE o.owner_id = $1), '[]'),

@@ -3,7 +3,7 @@ import { create } from "@bufbuild/protobuf";
 import { ChatType } from "@achoo254/chat-proto/chats";
 import { MessageSchema } from "@achoo254/chat-proto/messages";
 import { UpdateSchema } from "@achoo254/chat-proto/updates";
-import { EventBus } from "../src/events/bus.ts";
+import { EventBus, EventKeys } from "../src/events/bus.ts";
 import type { UpdateBatch } from "../src/model/types.ts";
 import { toUpdate } from "../src/protocol/map.ts";
 import { migrate } from "../src/repo/migrations.ts";
@@ -169,6 +169,36 @@ describe("large chats", () => {
 		await settle(core);
 		expect(seqs()).toEqual([1, 2, 3, 4]);
 		await core.close();
+	});
+
+	it("says the account was synced anew once that is stored, not for an ordinary catch-up", async () => {
+		const server = new FakeServer();
+		const self = server.addUser("Tôi");
+		const a = server.addUser("An");
+		const chat = server.createChat(ChatType.PRIVATE, "", [self, a]);
+		const sql = new MemorySqlFactory();
+		const { core } = await startTestApp(server, self, sql);
+		await settle(core);
+		await core.close();
+
+		server.sendMessage(a, chat, "bắt kịp thường");
+		const { core: caughtUp } = await startTestApp(server, self, sql, { userIdHint: self });
+		const ordinary = vi.fn();
+		caughtUp.events.subscribe(EventKeys.accountReset, ordinary);
+		await settle(caughtUp);
+		expect(ordinary).not.toHaveBeenCalled();
+		await caughtUp.close();
+
+		server.sendMessage(a, chat, "đã lỡ");
+		server.truncateLogs();
+		const { core: next } = await startTestApp(server, self, sql, { userIdHint: self });
+		const stored: unknown[] = [];
+		next.events.subscribe(EventKeys.accountReset, () => {
+			stored.push(sql.db(dbName(self)).prepare("SELECT text FROM messages WHERE chat_id = ? AND text = 'đã lỡ'").get(chat)?.text);
+		});
+		await settle(next);
+		expect(stored).toEqual(["đã lỡ"]);
+		await next.close();
 	});
 
 	it("reloads the visible window on chat too_long and revalidates older stale cache on scroll", async () => {

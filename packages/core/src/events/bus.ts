@@ -27,6 +27,8 @@ export const EventKeys = {
 	chatAnalysis: (chatId: number): string => `chat_analysis:${chatId}`,
 	/** The user's contact profiles or their open items changed (list them again). */
 	contactProfiles: "contact_profiles",
+	/** The account was synced anew (too much was missed): hints were lost, read again what they tell of. */
+	accountReset: "account_reset",
 	outbox: "outbox",
 	connection: "connection",
 	/** Who is typing changed (ChatCore.typing). */

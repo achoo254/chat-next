@@ -11,6 +11,7 @@
 //   sees and mark the rest of the cache stale instead of deleting it;
 // - an update that references a user or chat the client does not have waits
 //   until that entity is fetched.
+import { EventKeys } from "../events/bus.ts";
 import type { Timers } from "@achoo254/chat-platform";
 import { HistoryDirection } from "@achoo254/chat-proto/messages";
 import type {
@@ -852,6 +853,7 @@ export class SyncEngine {
 			this.chatPts = chatPts;
 			this.dirtyChatPts.clear();
 			putSyncState(w, this.syncState());
+			w.emit(EventKeys.accountReset);
 			await this.commit(w);
 			for (const chatId of effects.purgedChats) this.forgetChat(chatId);
 		});

@@ -6,7 +6,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import type { EventBus } from "@achoo254/chat-core";
 import { ChatType } from "@achoo254/chat-proto/chats";
-import { ChatAnalysisSchema, ContactApp, ContactProfileSchema, ContactRole, ChatAiSettingsSchema, ReplyAssistantService, ReplyModel, ReplySettingsSchema, ReplyTrigger, type ChatAiSettings, type ContactProfile, type RecordDraftOutcomeRequest } from "@achoo254/chat-proto/reply_assistant";
+import { ChatAnalysisSchema, ContactApp, ContactProfileSchema, ContactRole, ChatAiSettingsSchema, ReplyAssistantService, ReplyModel, ReplySettingsSchema, ReplyTrigger, type ChatAiSettings, type ContactProfile, type RecordDraftOutcomeRequest, type UpsertContactProfileRequest } from "@achoo254/chat-proto/reply_assistant";
 import { ChatAnalyzeStatus, LoginState, type ChatAnalyze } from "@achoo254/chat-proto/remote/remote";
 import type { KeyPair, ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
 import { render } from "@testing-library/react";
@@ -52,6 +52,14 @@ export class ReplyServer {
 	need = "Hỏi tiến độ MR";
 	draft = DRAFT;
 	pending = true;
+	/** The messages that wait, and who sent the newest (0: a server that does not say). */
+	pendingSeqs = [1n];
+	pendingFrom = 0;
+	/** Reading the analysis waits for this. */
+	read: Promise<void> = Promise.resolve();
+	/** The person the analysis names (0: none). */
+	asker: number;
+	askerName = "Nam";
 	/** When the chat's analysis runs, as the server works it out. */
 	trigger = ReplyTrigger.OPEN;
 	/** The settings as the server keeps them, and the calls that changed them. */
@@ -65,6 +73,10 @@ export class ReplyServer {
 	inContacts = true;
 	/** The stored profiles, as listed. */
 	listed: Promise<ContactProfile[]> = Promise.resolve([]);
+	/** Saving a profile answers with this. */
+	upserted: (req: UpsertContactProfileRequest) => ContactProfile = () => {
+		throw new ConnectError("not expected", Code.Internal);
+	};
 	/** GetChatAnalysis fails. */
 	down = false;
 	/** What the stored analysis asks of a repository's AI, if anything. */
@@ -75,15 +87,20 @@ export class ReplyServer {
 	readonly asked: number[] = [];
 	readonly outcomes: RecordDraftOutcomeRequest[] = [];
 
-	constructor(private readonly nam: number) {}
+	constructor(private readonly nam: number) {
+		this.asker = nam;
+	}
 
 	routes(router: ConnectRouter): void {
 		router.service(ReplyAssistantService, {
-			getChatAnalysis: (req) => {
+			getChatAnalysis: async (req) => {
 				this.asked.push(Number(req.chatId));
+				const pendingSeqs = this.pending ? this.pendingSeqs : [];
+				const newestPendingFromId = this.pending ? BigInt(this.pendingFrom) : 0n;
+				await this.read;
 				if (this.down) throw new ConnectError("down", Code.Unavailable);
 				const result: ReplyAnalysisJson = {
-					asker: { user_id: String(this.nam), name: "Nam", role: "boss" },
+					asker: { user_id: this.asker === 0 ? undefined : String(this.asker), name: this.askerName, role: "boss", projects: ["Dự án của Nam"], summary: "Sếp của nhóm" },
 					intent: { need: this.need, subtext: "Cần trước 5 giờ" },
 					context: { summary: "Hôm qua đã hứa gửi" },
 					facts: [{ text: "MR !12 đã merge", source: "gitlab", ref: "MR !12" }],
@@ -98,8 +115,9 @@ export class ReplyServer {
 					// Every analysis read as far: only its id tells them apart.
 					analysis: create(ChatAnalysisSchema, { id: this.analysisId, chatId: req.chatId, throughSeq: 1n, model: "sonnet", resultJson: JSON.stringify(result), createdAt: BigInt(Math.floor(Date.now() / 1000)) }),
 					profiles: this.inContacts ? [create(ContactProfileSchema, { userId: BigInt(this.nam), app: ContactApp.TELEGRAM, displayName: "Anh Nam", role: ContactRole.BOSS, department: "Kỹ thuật" })] : [],
-					pending: this.pending,
-					pendingSeqs: this.pending ? [1n] : [],
+					pending: pendingSeqs.length > 0,
+					pendingSeqs,
+					newestPendingFromId,
 					runsLeft: this.runsLeft,
 					opusRunsLeft: this.opusRunsLeft,
 					trigger: this.trigger,
@@ -123,6 +141,7 @@ export class ReplyServer {
 			},
 			listChatAiSettings: () => ({ settings: [...this.chatSettings.values()] }),
 			listContactProfiles: async () => ({ profiles: await this.listed }),
+			upsertContactProfile: (req) => ({ profile: this.upserted(req) }),
 			recordDraftOutcome: (req) => {
 				this.outcomes.push(req);
 				return {};

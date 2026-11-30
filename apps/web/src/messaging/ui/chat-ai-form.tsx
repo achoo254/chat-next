@@ -63,10 +63,10 @@ export default function ChatAiForm({ chat, groupTitle, hidden }: { chat: Pick<Ch
 	});
 	useEffect(() => {
 		load();
-		const off = events?.subscribe(EventKeys.chatAnalysis(chat.id), () => load());
+		const offs = [EventKeys.chatAnalysis(chat.id), EventKeys.accountReset].map((key) => events?.subscribe(key, () => load()));
 		return () => {
 			reads.current = -1;
-			off?.();
+			for (const off of offs) off?.();
 		};
 	}, [events, chat.id]);
 	// Asked for from the AI panel: shown, with the focus in it.

@@ -64,9 +64,14 @@ func (s *Service) GetChatAnalysis(ctx context.Context, owner, chatID int64) (*ap
 		if err != nil {
 			return err
 		}
+		sender, err := newestSender(ctx, tx, c.ID, seqs)
+		if err != nil {
+			return err
+		}
 		out = &appv1.GetChatAnalysisResponse{
 			Analysis: analysis, Profiles: profiles, OpenItems: items, Pending: len(seqs) > 0, PendingSeqs: seqs,
 			RunsLeft: u.runsLeft(), OpusRunsLeft: u.opusLeft(), Trigger: triggers[settings.Trigger],
+			NewestPendingFromId: sender,
 		}
 		return nil
 	})
@@ -74,6 +79,19 @@ func (s *Service) GetChatAnalysis(ctx context.Context, owner, chatID int64) (*ap
 		return nil, err
 	}
 	return out, nil
+}
+
+// newestSender is who sent the newest of seqs (oldest first); 0 without one.
+func newestSender(ctx context.Context, q querier, chatID int64, seqs []int64) (int64, error) {
+	if len(seqs) == 0 {
+		return 0, nil
+	}
+	var from int64
+	if err := q.QueryRow(ctx, `SELECT from_id FROM messages WHERE chat_id = $1 AND seq = $2`,
+		chatID, seqs[len(seqs)-1]).Scan(&from); err != nil {
+		return 0, fmt.Errorf("replyassist: newest pending sender: %w", err)
+	}
+	return from, nil
 }
 
 // PutResult is a checked PutChatAnalysisRequest of a machine.
@@ -84,38 +102,75 @@ type PutResult struct {
 
 // PutChatAnalysis stores the result of a run; stored is false when it is
 // superseded (see superseded) or the owner cleared the history since the run
-// began. The run ends either way.
+// began. The run ends either way, and when the result is refused for good;
+// any other error leaves it open for another try.
 func (s *Service) PutChatAnalysis(ctx context.Context, owner int64, r PutResult) (*appv1.PutChatAnalysisResponse, error) {
+	out, touched, err := s.storeResult(ctx, owner, r)
+	if err != nil {
+		if refusedForGood(err) {
+			s.finishRefused(ctx, owner, r)
+		}
+		return nil, err
+	}
+	if out.GetStored() {
+		s.analysisChanged(ctx, owner, r.Request.GetChatId())
+		for _, id := range touched {
+			s.profileChanged(ctx, owner, id)
+		}
+	}
+	return out, nil
+}
+
+// storeResult is PutChatAnalysis in its transaction; it also returns the
+// people whose profile or items changed.
+func (s *Service) storeResult(ctx context.Context, owner int64, r PutResult) (*appv1.PutChatAnalysisResponse, []int64, error) {
 	m := r.Request
 	if err := checkPut(m); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := &appv1.PutChatAnalysisResponse{}
 	var touched []int64
 	err := s.inTx(ctx, owner, func(tx pgx.Tx) error {
 		out, touched = &appv1.PutChatAnalysisResponse{}, nil
-		var deep bool
-		var began time.Time
-		var visibleFrom int64
-		err := tx.QueryRow(ctx, `
-			UPDATE reply_analysis_runs SET finished_at = now()
-			WHERE id = $1 AND owner_id = $2 AND machine_id = $3 AND chat_id = $4 AND finished_at IS NULL
-				AND created_at > now() - interval '15 minutes'
-			RETURNING deep, created_at, visible_from_seq`, m.GetRunId(), owner, r.MachineID, m.GetChatId()).Scan(&deep, &began, &visibleFrom)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrRunNotFound
-		}
-		if err != nil {
-			return fmt.Errorf("replyassist: finish run: %w", err)
-		}
+		// The chat before the run: hiding it locks it, then forgets what its
+		// runs were handed.
 		c, err := s.lockedEligibleChat(ctx, tx, owner, m.GetChatId())
 		if err != nil {
 			return err
 		}
+		var deep, hasContext bool
+		var began time.Time
+		var visibleFrom int64
+		err = tx.QueryRow(ctx, `
+			SELECT deep, created_at, visible_from_seq, has_context FROM reply_analysis_runs
+			WHERE id = $1 AND owner_id = $2 AND machine_id = $3 AND chat_id = $4 AND finished_at IS NULL
+				AND created_at > now() - interval '15 minutes' FOR UPDATE`,
+			m.GetRunId(), owner, r.MachineID, m.GetChatId()).Scan(&deep, &began, &visibleFrom, &hasContext)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrRunNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("replyassist: load run: %w", err)
+		}
 		if m.GetThroughSeq() > c.LastSeq {
 			return invalid("through_seq is past the chat's newest message")
 		}
-		if c.VisibleFrom > visibleFrom {
+		// Clearing the history also removed what the run was handed: that is
+		// no error, the result is dropped.
+		cleared := c.VisibleFrom > visibleFrom
+		// Nothing of a run the previous binary began: its result brings the
+		// analysis only.
+		var given handed
+		if hasContext && !cleared {
+			// Read before the run is finished, which removes it.
+			if given, err = loadHanded(ctx, tx, m.GetRunId()); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `UPDATE reply_analysis_runs SET finished_at = now() WHERE id = $1`, m.GetRunId()); err != nil {
+			return fmt.Errorf("replyassist: finish run: %w", err)
+		}
+		if cleared {
 			return nil
 		}
 		old, err := superseded(ctx, tx, owner, m, deep, began)
@@ -138,19 +193,13 @@ func (s *Service) PutChatAnalysis(ctx context.Context, owner int64, r PutResult)
 			owner, c.ID, keptAnalyses); err != nil {
 			return fmt.Errorf("replyassist: prune analyses: %w", err)
 		}
-		touched, err = applyFindings(ctx, tx, owner, c.ID, out.GetAnalysisId(), m)
+		touched, err = s.applyFindings(ctx, tx, owner, c.ID, out.GetAnalysisId(), given, m)
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if out.GetStored() {
-		s.analysisChanged(ctx, owner, m.GetChatId())
-		for _, id := range touched {
-			s.profileChanged(ctx, owner, id)
-		}
-	}
-	return out, nil
+	return out, touched, nil
 }
 
 // superseded reports whether a stored analysis makes this result old: it

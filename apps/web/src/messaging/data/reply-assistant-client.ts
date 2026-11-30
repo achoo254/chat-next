@@ -96,6 +96,7 @@ export function toProfile(p: WireProfile): ContactProfile {
 		aiTopics: p.aiTopics,
 		aiUpdatedAt: assertSafeId(p.aiUpdatedAt),
 		updatedAt: assertSafeId(p.updatedAt),
+		revision: p.revision === undefined ? undefined : assertSafeId(p.revision),
 		openItemCount: p.openItemCount,
 	};
 }
@@ -124,6 +125,12 @@ export function analysisRefusal(err: unknown): AnalysisRefusal {
 export function isNotBridgePerson(err: unknown): boolean {
 	const e = ConnectError.from(err);
 	return e.code === Code.NotFound && e.rawMessage.includes("contact_not_found");
+}
+
+/** The profile is not the one the change was made from any more. */
+export function isProfileChanged(err: unknown): boolean {
+	const e = ConnectError.from(err);
+	return e.code === Code.Aborted && e.rawMessage.includes("profile_changed");
 }
 
 /** The 500 profiles are kept already. */
@@ -167,6 +174,7 @@ function createReplyAssistantClient(transport: Transport): ReplyAssistantApi {
 				openItems: r.openItems.map(toOpenItem),
 				pending: r.pending,
 				pendingSeqs: r.pendingSeqs.map((seq) => assertSafeId(seq)),
+				newestPendingFromId: assertSafeId(r.newestPendingFromId),
 				runsLeft: r.runsLeft,
 				opusRunsLeft: r.opusRunsLeft,
 				trigger: toTrigger(r.trigger) || "open",
@@ -184,6 +192,7 @@ function createReplyAssistantClient(transport: Transport): ReplyAssistantApi {
 				notes: input.notes,
 				...(input.aiSummary === undefined ? {} : { aiSummary: input.aiSummary }),
 				...(input.aiTopics === undefined ? {} : { aiTopics: { topics: [...input.aiTopics] } }),
+				...(input.expectedRevision === undefined ? {} : { expectedRevision: BigInt(input.expectedRevision) }),
 			});
 			if (profile === undefined) throw new Error("the server returned no profile");
 			return toProfile(profile);

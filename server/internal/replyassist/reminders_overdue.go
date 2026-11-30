@@ -82,6 +82,11 @@ func (r *Reminders) remindOwner(ctx context.Context, owner int64, items []overdu
 		ids[i] = it.ID
 	}
 	return pgx.BeginFunc(ctx, r.s.pool, func(tx pgx.Tx) error {
+		// In the order everything locks several items; the update alone
+		// would take them in any.
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM contact_open_items WHERE id = ANY($1) ORDER BY id FOR UPDATE`, ids); err != nil {
+			return fmt.Errorf("replyassist: lock overdue items: %w", err)
+		}
 		// Items closed, put off or reminded meanwhile drop out here.
 		rows, err := tx.Query(ctx, `
 			UPDATE contact_open_items SET reminded_at = $2

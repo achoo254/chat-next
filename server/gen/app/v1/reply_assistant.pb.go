@@ -426,6 +426,10 @@ type ContactProfile struct {
 	UpdatedAt   int64 `protobuf:"varint,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// How many of the person's items are open.
 	OpenItemCount int32 `protobuf:"varint,14,opt,name=open_item_count,json=openItemCount,proto3" json:"open_item_count,omitempty"`
+	// Changes with every write of the profile, also an analysis's; send it
+	// back as UpsertContactProfileRequest.expected_revision. Unset from older
+	// servers.
+	Revision      *int64 `protobuf:"varint,15,opt,name=revision,proto3,oneof" json:"revision,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -554,6 +558,13 @@ func (x *ContactProfile) GetUpdatedAt() int64 {
 func (x *ContactProfile) GetOpenItemCount() int32 {
 	if x != nil {
 		return x.OpenItemCount
+	}
+	return 0
+}
+
+func (x *ContactProfile) GetRevision() int64 {
+	if x != nil && x.Revision != nil {
+		return *x.Revision
 	}
 	return 0
 }
@@ -868,9 +879,12 @@ type GetChatAnalysisResponse struct {
 	OpusRunsLeft int32 `protobuf:"varint,7,opt,name=opus_runs_left,json=opusRunsLeft,proto3" json:"opus_runs_left,omitempty"`
 	// When this chat's analysis runs, by its own setting or the default:
 	// OPEN or MANUAL. UNSPECIFIED from older servers: OPEN.
-	Trigger       ReplyTrigger `protobuf:"varint,8,opt,name=trigger,proto3,enum=app.v1.ReplyTrigger" json:"trigger,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Trigger ReplyTrigger `protobuf:"varint,8,opt,name=trigger,proto3,enum=app.v1.ReplyTrigger" json:"trigger,omitempty"`
+	// Who sent the newest of pending_seqs; 0 when nothing waits (and from
+	// older servers).
+	NewestPendingFromId int64 `protobuf:"varint,9,opt,name=newest_pending_from_id,json=newestPendingFromId,proto3" json:"newest_pending_from_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GetChatAnalysisResponse) Reset() {
@@ -957,6 +971,13 @@ func (x *GetChatAnalysisResponse) GetTrigger() ReplyTrigger {
 		return x.Trigger
 	}
 	return ReplyTrigger_REPLY_TRIGGER_UNSPECIFIED
+}
+
+func (x *GetChatAnalysisResponse) GetNewestPendingFromId() int64 {
+	if x != nil {
+		return x.NewestPendingFromId
+	}
+	return 0
 }
 
 type ListContactProfilesRequest struct {
@@ -1104,10 +1125,15 @@ type UpsertContactProfileRequest struct {
 	Projects   []string    `protobuf:"bytes,6,rep,name=projects,proto3" json:"projects,omitempty"`
 	Notes      string      `protobuf:"bytes,7,opt,name=notes,proto3" json:"notes,omitempty"`
 	// Telegram only. Unset keeps what the profile holds.
-	AiSummary     *string        `protobuf:"bytes,8,opt,name=ai_summary,json=aiSummary,proto3,oneof" json:"ai_summary,omitempty"`
-	AiTopics      *ContactTopics `protobuf:"bytes,9,opt,name=ai_topics,json=aiTopics,proto3" json:"ai_topics,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AiSummary *string        `protobuf:"bytes,8,opt,name=ai_summary,json=aiSummary,proto3,oneof" json:"ai_summary,omitempty"`
+	AiTopics  *ContactTopics `protobuf:"bytes,9,opt,name=ai_topics,json=aiTopics,proto3" json:"ai_topics,omitempty"`
+	// The profile this change was made from (ContactProfile.revision), 0 when
+	// there was none. When it is another one now, or gone, or there is one
+	// after all: aborted "profile_changed", nothing is written. Unset (older
+	// clients) writes over any.
+	ExpectedRevision *int64 `protobuf:"varint,10,opt,name=expected_revision,json=expectedRevision,proto3,oneof" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *UpsertContactProfileRequest) Reset() {
@@ -1201,6 +1227,13 @@ func (x *UpsertContactProfileRequest) GetAiTopics() *ContactTopics {
 		return x.AiTopics
 	}
 	return nil
+}
+
+func (x *UpsertContactProfileRequest) GetExpectedRevision() int64 {
+	if x != nil && x.ExpectedRevision != nil {
+		return *x.ExpectedRevision
+	}
+	return 0
 }
 
 type UpsertContactProfileResponse struct {
@@ -2537,7 +2570,7 @@ var File_app_v1_reply_assistant_proto protoreflect.FileDescriptor
 
 const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\n" +
-	"\x1capp/v1/reply_assistant.proto\x12\x06app.v1\"\xe6\x03\n" +
+	"\x1capp/v1/reply_assistant.proto\x12\x06app.v1\"\x98\x04\n" +
 	"\x0eContactProfile\x12\x1b\n" +
 	"\auser_id\x18\x01 \x01(\x03B\x020\x02R\x06userId\x12$\n" +
 	"\x03app\x18\x02 \x01(\x0e2\x12.app.v1.ContactAppR\x03app\x12!\n" +
@@ -2558,7 +2591,9 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"created_at\x18\f \x01(\x03B\x020\x02R\tcreatedAt\x12!\n" +
 	"\n" +
 	"updated_at\x18\r \x01(\x03B\x020\x02R\tupdatedAt\x12&\n" +
-	"\x0fopen_item_count\x18\x0e \x01(\x05R\ropenItemCount\"\x9c\x03\n" +
+	"\x0fopen_item_count\x18\x0e \x01(\x05R\ropenItemCount\x12#\n" +
+	"\brevision\x18\x0f \x01(\x03B\x020\x02H\x00R\brevision\x88\x01\x01B\v\n" +
+	"\t_revision\"\x9c\x03\n" +
 	"\bOpenItem\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12*\n" +
 	"\x0fprofile_user_id\x18\x02 \x01(\x03B\x020\x02R\rprofileUserId\x12\x1b\n" +
@@ -2591,7 +2626,7 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\t \x01(\x03B\x020\x02R\tcreatedAt\"5\n" +
 	"\x16GetChatAnalysisRequest\x12\x1b\n" +
-	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\"\xe4\x02\n" +
+	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\"\x9d\x03\n" +
 	"\x17GetChatAnalysisResponse\x120\n" +
 	"\banalysis\x18\x01 \x01(\v2\x14.app.v1.ChatAnalysisR\banalysis\x122\n" +
 	"\bprofiles\x18\x02 \x03(\v2\x16.app.v1.ContactProfileR\bprofiles\x12/\n" +
@@ -2601,13 +2636,14 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\fpending_seqs\x18\x05 \x03(\x03B\x020\x02R\vpendingSeqs\x12\x1b\n" +
 	"\truns_left\x18\x06 \x01(\x05R\brunsLeft\x12$\n" +
 	"\x0eopus_runs_left\x18\a \x01(\x05R\fopusRunsLeft\x12.\n" +
-	"\atrigger\x18\b \x01(\x0e2\x14.app.v1.ReplyTriggerR\atrigger\"B\n" +
+	"\atrigger\x18\b \x01(\x0e2\x14.app.v1.ReplyTriggerR\atrigger\x127\n" +
+	"\x16newest_pending_from_id\x18\t \x01(\x03B\x020\x02R\x13newestPendingFromId\"B\n" +
 	"\x1aListContactProfilesRequest\x12$\n" +
 	"\x03app\x18\x01 \x01(\x0e2\x12.app.v1.ContactAppR\x03app\"Q\n" +
 	"\x1bListContactProfilesResponse\x122\n" +
 	"\bprofiles\x18\x01 \x03(\v2\x16.app.v1.ContactProfileR\bprofiles\"'\n" +
 	"\rContactTopics\x12\x16\n" +
-	"\x06topics\x18\x01 \x03(\tR\x06topics\"\xe2\x02\n" +
+	"\x06topics\x18\x01 \x03(\tR\x06topics\"\xae\x03\n" +
 	"\x1bUpsertContactProfileRequest\x12\x1b\n" +
 	"\auser_id\x18\x01 \x01(\x03B\x020\x02R\x06userId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12!\n" +
@@ -2620,8 +2656,11 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\x05notes\x18\a \x01(\tR\x05notes\x12\"\n" +
 	"\n" +
 	"ai_summary\x18\b \x01(\tH\x00R\taiSummary\x88\x01\x01\x122\n" +
-	"\tai_topics\x18\t \x01(\v2\x15.app.v1.ContactTopicsR\baiTopicsB\r\n" +
-	"\v_ai_summary\"P\n" +
+	"\tai_topics\x18\t \x01(\v2\x15.app.v1.ContactTopicsR\baiTopics\x124\n" +
+	"\x11expected_revision\x18\n" +
+	" \x01(\x03B\x020\x02H\x01R\x10expectedRevision\x88\x01\x01B\r\n" +
+	"\v_ai_summaryB\x14\n" +
+	"\x12_expected_revision\"P\n" +
 	"\x1cUpsertContactProfileResponse\x120\n" +
 	"\aprofile\x18\x01 \x01(\v2\x16.app.v1.ContactProfileR\aprofile\":\n" +
 	"\x1bDeleteContactProfileRequest\x12\x1b\n" +
@@ -2886,6 +2925,7 @@ func file_app_v1_reply_assistant_proto_init() {
 	if File_app_v1_reply_assistant_proto != nil {
 		return
 	}
+	file_app_v1_reply_assistant_proto_msgTypes[0].OneofWrappers = []any{}
 	file_app_v1_reply_assistant_proto_msgTypes[8].OneofWrappers = []any{}
 	file_app_v1_reply_assistant_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
