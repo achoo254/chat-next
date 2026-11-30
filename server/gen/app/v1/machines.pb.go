@@ -2486,13 +2486,17 @@ type BeginChatAnalysisResponse struct {
 	VoiceExamples []*VoiceExample `protobuf:"bytes,9,rep,name=voice_examples,json=voiceExamples,proto3" json:"voice_examples,omitempty"`
 	// The chat's level in the owner's inbox.
 	InboxLevel InboxLevel `protobuf:"varint,10,opt,name=inbox_level,json=inboxLevel,proto3,enum=app.v1.InboxLevel" json:"inbox_level,omitempty"`
-	// Run the strong model: deep was asked, a person whose message waits is
-	// the owner's boss, or the chat is at NOW, and the strong model's cap is
-	// not spent. The run is counted as such.
+	// Run the strong model: deep was asked, the chat's model is OPUS, or it
+	// is AUTO and a person whose message waits is the owner's boss or the
+	// chat is at NOW; and the strong model's cap is not spent. The run is
+	// counted as such.
 	Opus bool `protobuf:"varint,11,opt,name=opus,proto3" json:"opus,omitempty"`
 	// Runs left today after this one.
-	RunsLeft      int32 `protobuf:"varint,12,opt,name=runs_left,json=runsLeft,proto3" json:"runs_left,omitempty"`
-	OpusRunsLeft  int32 `protobuf:"varint,13,opt,name=opus_runs_left,json=opusRunsLeft,proto3" json:"opus_runs_left,omitempty"`
+	RunsLeft     int32 `protobuf:"varint,12,opt,name=runs_left,json=runsLeft,proto3" json:"runs_left,omitempty"`
+	OpusRunsLeft int32 `protobuf:"varint,13,opt,name=opus_runs_left,json=opusRunsLeft,proto3" json:"opus_runs_left,omitempty"`
+	// What the owner tells the AI about this chat (ChatAiSettings
+	// .instructions); "" for nothing.
+	Instructions  string `protobuf:"bytes,14,opt,name=instructions,proto3" json:"instructions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2616,6 +2620,13 @@ func (x *BeginChatAnalysisResponse) GetOpusRunsLeft() int32 {
 		return x.OpusRunsLeft
 	}
 	return 0
+}
+
+func (x *BeginChatAnalysisResponse) GetInstructions() string {
+	if x != nil {
+		return x.Instructions
+	}
+	return ""
 }
 
 // What an analysis learnt about a person the owner keeps a profile of.
@@ -3210,7 +3221,7 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x04deep\x18\x02 \x01(\bR\x04deep\"8\n" +
 	"\fVoiceExample\x12\x14\n" +
 	"\x05draft\x18\x01 \x01(\tR\x05draft\x12\x12\n" +
-	"\x04sent\x18\x02 \x01(\tR\x04sent\"\x8f\x04\n" +
+	"\x04sent\x18\x02 \x01(\tR\x04sent\"\xb3\x04\n" +
 	"\x19BeginChatAnalysisResponse\x12\x19\n" +
 	"\x06run_id\x18\x01 \x01(\x03B\x020\x02R\x05runId\x12\x1d\n" +
 	"\bfrom_seq\x18\x02 \x01(\x03B\x020\x02R\afromSeq\x12#\n" +
@@ -3229,7 +3240,8 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"inboxLevel\x12\x12\n" +
 	"\x04opus\x18\v \x01(\bR\x04opus\x12\x1b\n" +
 	"\truns_left\x18\f \x01(\x05R\brunsLeft\x12$\n" +
-	"\x0eopus_runs_left\x18\r \x01(\x05R\fopusRunsLeft\"j\n" +
+	"\x0eopus_runs_left\x18\r \x01(\x05R\fopusRunsLeft\x12\"\n" +
+	"\finstructions\x18\x0e \x01(\tR\finstructions\"j\n" +
 	"\x0fContactAIUpdate\x12\x1b\n" +
 	"\auser_id\x18\x01 \x01(\x03B\x020\x02R\x06userId\x12\x1d\n" +
 	"\n" +

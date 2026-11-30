@@ -447,7 +447,7 @@ func (w *exportWriter) writeReadme() error {
 		"contacts.json, blocked.json: danh bạ và người bạn đã chặn.",
 		"sessions.json: các thiết bị đã đăng nhập.",
 		"bots.json: bot của bạn (không có token).",
-		"reply_assistant.json: hồ sơ Danh bạ Telegram/Zalo, việc còn mở, bản phân tích trả lời và nháp bạn đã dùng.",
+		"reply_assistant.json: hồ sơ Danh bạ Telegram/Zalo, việc còn mở, bản phân tích trả lời, nháp bạn đã dùng, cài đặt và lời dặn cho AI của từng chat.",
 		"chats.json: các chat bạn đang hoặc đã tham gia.",
 		"messages/<chat>.json và chats/<chat>.html: tin bạn đã gửi trong từng chat.",
 		"media/: file đính kèm tin bạn gửi (file vượt giới hạn dung lượng có included=false).",

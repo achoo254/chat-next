@@ -569,13 +569,17 @@ message BeginChatAnalysisResponse {
   repeated VoiceExample voice_examples = 9;
   // The chat's level in the owner's inbox.
   InboxLevel inbox_level = 10;
-  // Run the strong model: deep was asked, a person whose message waits is
-  // the owner's boss, or the chat is at NOW, and the strong model's cap is
-  // not spent. The run is counted as such.
+  // Run the strong model: deep was asked, the chat's model is OPUS, or it
+  // is AUTO and a person whose message waits is the owner's boss or the
+  // chat is at NOW; and the strong model's cap is not spent. The run is
+  // counted as such.
   bool opus = 11;
   // Runs left today after this one.
   int32 runs_left = 12;
   int32 opus_runs_left = 13;
+  // What the owner tells the AI about this chat (ChatAiSettings
+  // .instructions); "" for nothing.
+  string instructions = 14;
 }
 
 // What an analysis learnt about a person the owner keeps a profile of.

@@ -61,9 +61,42 @@ service ReplyAssistantService {
   rpc GetReplyStats(GetReplyStatsRequest) returns (GetReplyStatsResponse);
   // The caller's daily caps and today's runs (days in Asia/Saigon).
   rpc GetReplySettings(GetReplySettingsRequest) returns (GetReplySettingsResponse);
-  // Changes the daily caps. invalid_argument for daily_cap outside 1 to
-  // 500 or opus_cap outside 0 to daily_cap.
+  // Changes the daily caps and the defaults of every chat. invalid_argument
+  // for daily_cap outside 1 to 500 or opus_cap outside 0 to daily_cap.
   rpc SetReplySettings(SetReplySettingsRequest) returns (SetReplySettingsResponse);
+  // The caller's AI settings of one of their chats, of any app, also while
+  // it is hidden from AI. not_found when they are not in it.
+  rpc GetChatAiSettings(GetChatAiSettingsRequest) returns (GetChatAiSettingsResponse);
+  // Replaces them; all at their defaults removes them. Every device of the
+  // caller gets UpdateChatAnalysis. not_found as above; invalid_argument
+  // for instructions over 2000 characters.
+  rpc SetChatAiSettings(SetChatAiSettingsRequest) returns (SetChatAiSettingsResponse);
+  // The caller's chats whose settings differ from the defaults, the last
+  // changed first (at most 200).
+  rpc ListChatAiSettings(ListChatAiSettingsRequest) returns (ListChatAiSettingsResponse);
+}
+
+// When a chat's reply analysis runs.
+enum ReplyTrigger {
+  // Follows the default; in a request for the defaults, keeps the one set.
+  REPLY_TRIGGER_UNSPECIFIED = 0;
+  // Once something waits and the user opens the chat.
+  REPLY_TRIGGER_OPEN = 1;
+  // Only when the user asks.
+  REPLY_TRIGGER_MANUAL = 2;
+}
+
+// The model of a reply analysis. A deep run always asks for the strong one;
+// without a run of it left, the others use the standard one.
+enum ReplyModel {
+  // Follows the default; in a request for the defaults, keeps the one set.
+  REPLY_MODEL_UNSPECIFIED = 0;
+  // The strong model for the boss and chats at NOW, else the standard one.
+  REPLY_MODEL_AUTO = 1;
+  // The standard model.
+  REPLY_MODEL_SONNET = 2;
+  // The strong model.
+  REPLY_MODEL_OPUS = 3;
 }
 
 // The app a profile's person comes from.
@@ -199,6 +232,9 @@ message GetChatAnalysisResponse {
   // Runs left today under the caps (Asia/Saigon days).
   int32 runs_left = 6;
   int32 opus_runs_left = 7;
+  // When this chat's analysis runs, by its own setting or the default:
+  // OPEN or MANUAL. UNSPECIFIED from older servers: OPEN.
+  ReplyTrigger trigger = 8;
 }
 
 message ListContactProfilesRequest {
@@ -315,6 +351,46 @@ message ReplySettings {
   int32 daily_cap = 1;
   // Of those, runs on the strong model, 0 to daily_cap (15 by default).
   int32 opus_cap = 2;
+  // The defaults of one-to-one chats and of groups (both OPEN at first),
+  // and of the model (AUTO at first). Set in every answer; left UNSPECIFIED
+  // in a request, as older apps do, each keeps its value.
+  ReplyTrigger private_trigger = 3;
+  ReplyTrigger group_trigger = 4;
+  ReplyModel model = 5;
+}
+
+// The user's AI settings of one chat.
+message ChatAiSettings {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  // Reply analyses, so Telegram chats only; UNSPECIFIED follows the default.
+  ReplyTrigger trigger = 2;
+  ReplyModel model = 3;
+  // What the user tells the AI about this chat, for its reply analyses and
+  // its AI panel; up to 2000 characters. Never handed to an AI while the
+  // chat is hidden from AI.
+  string instructions = 4;
+}
+
+message GetChatAiSettingsRequest {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+}
+
+message GetChatAiSettingsResponse {
+  ChatAiSettings settings = 1;
+}
+
+message SetChatAiSettingsRequest {
+  ChatAiSettings settings = 1;
+}
+
+message SetChatAiSettingsResponse {
+  ChatAiSettings settings = 1;
+}
+
+message ListChatAiSettingsRequest {}
+
+message ListChatAiSettingsResponse {
+  repeated ChatAiSettings settings = 1;
 }
 
 message GetReplySettingsRequest {}

@@ -21,6 +21,117 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// When a chat's reply analysis runs.
+type ReplyTrigger int32
+
+const (
+	// Follows the default; in a request for the defaults, keeps the one set.
+	ReplyTrigger_REPLY_TRIGGER_UNSPECIFIED ReplyTrigger = 0
+	// Once something waits and the user opens the chat.
+	ReplyTrigger_REPLY_TRIGGER_OPEN ReplyTrigger = 1
+	// Only when the user asks.
+	ReplyTrigger_REPLY_TRIGGER_MANUAL ReplyTrigger = 2
+)
+
+// Enum value maps for ReplyTrigger.
+var (
+	ReplyTrigger_name = map[int32]string{
+		0: "REPLY_TRIGGER_UNSPECIFIED",
+		1: "REPLY_TRIGGER_OPEN",
+		2: "REPLY_TRIGGER_MANUAL",
+	}
+	ReplyTrigger_value = map[string]int32{
+		"REPLY_TRIGGER_UNSPECIFIED": 0,
+		"REPLY_TRIGGER_OPEN":        1,
+		"REPLY_TRIGGER_MANUAL":      2,
+	}
+)
+
+func (x ReplyTrigger) Enum() *ReplyTrigger {
+	p := new(ReplyTrigger)
+	*p = x
+	return p
+}
+
+func (x ReplyTrigger) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReplyTrigger) Descriptor() protoreflect.EnumDescriptor {
+	return file_app_v1_reply_assistant_proto_enumTypes[0].Descriptor()
+}
+
+func (ReplyTrigger) Type() protoreflect.EnumType {
+	return &file_app_v1_reply_assistant_proto_enumTypes[0]
+}
+
+func (x ReplyTrigger) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReplyTrigger.Descriptor instead.
+func (ReplyTrigger) EnumDescriptor() ([]byte, []int) {
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{0}
+}
+
+// The model of a reply analysis. A deep run always asks for the strong one;
+// without a run of it left, the others use the standard one.
+type ReplyModel int32
+
+const (
+	// Follows the default; in a request for the defaults, keeps the one set.
+	ReplyModel_REPLY_MODEL_UNSPECIFIED ReplyModel = 0
+	// The strong model for the boss and chats at NOW, else the standard one.
+	ReplyModel_REPLY_MODEL_AUTO ReplyModel = 1
+	// The standard model.
+	ReplyModel_REPLY_MODEL_SONNET ReplyModel = 2
+	// The strong model.
+	ReplyModel_REPLY_MODEL_OPUS ReplyModel = 3
+)
+
+// Enum value maps for ReplyModel.
+var (
+	ReplyModel_name = map[int32]string{
+		0: "REPLY_MODEL_UNSPECIFIED",
+		1: "REPLY_MODEL_AUTO",
+		2: "REPLY_MODEL_SONNET",
+		3: "REPLY_MODEL_OPUS",
+	}
+	ReplyModel_value = map[string]int32{
+		"REPLY_MODEL_UNSPECIFIED": 0,
+		"REPLY_MODEL_AUTO":        1,
+		"REPLY_MODEL_SONNET":      2,
+		"REPLY_MODEL_OPUS":        3,
+	}
+)
+
+func (x ReplyModel) Enum() *ReplyModel {
+	p := new(ReplyModel)
+	*p = x
+	return p
+}
+
+func (x ReplyModel) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReplyModel) Descriptor() protoreflect.EnumDescriptor {
+	return file_app_v1_reply_assistant_proto_enumTypes[1].Descriptor()
+}
+
+func (ReplyModel) Type() protoreflect.EnumType {
+	return &file_app_v1_reply_assistant_proto_enumTypes[1]
+}
+
+func (x ReplyModel) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReplyModel.Descriptor instead.
+func (ReplyModel) EnumDescriptor() ([]byte, []int) {
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{1}
+}
+
 // The app a profile's person comes from.
 type ContactApp int32
 
@@ -55,11 +166,11 @@ func (x ContactApp) String() string {
 }
 
 func (ContactApp) Descriptor() protoreflect.EnumDescriptor {
-	return file_app_v1_reply_assistant_proto_enumTypes[0].Descriptor()
+	return file_app_v1_reply_assistant_proto_enumTypes[2].Descriptor()
 }
 
 func (ContactApp) Type() protoreflect.EnumType {
-	return &file_app_v1_reply_assistant_proto_enumTypes[0]
+	return &file_app_v1_reply_assistant_proto_enumTypes[2]
 }
 
 func (x ContactApp) Number() protoreflect.EnumNumber {
@@ -68,7 +179,7 @@ func (x ContactApp) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ContactApp.Descriptor instead.
 func (ContactApp) EnumDescriptor() ([]byte, []int) {
-	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{0}
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{2}
 }
 
 // Who the person is to the user.
@@ -112,11 +223,11 @@ func (x ContactRole) String() string {
 }
 
 func (ContactRole) Descriptor() protoreflect.EnumDescriptor {
-	return file_app_v1_reply_assistant_proto_enumTypes[1].Descriptor()
+	return file_app_v1_reply_assistant_proto_enumTypes[3].Descriptor()
 }
 
 func (ContactRole) Type() protoreflect.EnumType {
-	return &file_app_v1_reply_assistant_proto_enumTypes[1]
+	return &file_app_v1_reply_assistant_proto_enumTypes[3]
 }
 
 func (x ContactRole) Number() protoreflect.EnumNumber {
@@ -125,7 +236,7 @@ func (x ContactRole) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ContactRole.Descriptor instead.
 func (ContactRole) EnumDescriptor() ([]byte, []int) {
-	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{1}
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{3}
 }
 
 // Who owes the other an answer or a piece of work.
@@ -164,11 +275,11 @@ func (x OpenItemDirection) String() string {
 }
 
 func (OpenItemDirection) Descriptor() protoreflect.EnumDescriptor {
-	return file_app_v1_reply_assistant_proto_enumTypes[2].Descriptor()
+	return file_app_v1_reply_assistant_proto_enumTypes[4].Descriptor()
 }
 
 func (OpenItemDirection) Type() protoreflect.EnumType {
-	return &file_app_v1_reply_assistant_proto_enumTypes[2]
+	return &file_app_v1_reply_assistant_proto_enumTypes[4]
 }
 
 func (x OpenItemDirection) Number() protoreflect.EnumNumber {
@@ -177,7 +288,7 @@ func (x OpenItemDirection) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OpenItemDirection.Descriptor instead.
 func (OpenItemDirection) EnumDescriptor() ([]byte, []int) {
-	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{2}
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{4}
 }
 
 type OpenItemStatus int32
@@ -216,11 +327,11 @@ func (x OpenItemStatus) String() string {
 }
 
 func (OpenItemStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_app_v1_reply_assistant_proto_enumTypes[3].Descriptor()
+	return file_app_v1_reply_assistant_proto_enumTypes[5].Descriptor()
 }
 
 func (OpenItemStatus) Type() protoreflect.EnumType {
-	return &file_app_v1_reply_assistant_proto_enumTypes[3]
+	return &file_app_v1_reply_assistant_proto_enumTypes[5]
 }
 
 func (x OpenItemStatus) Number() protoreflect.EnumNumber {
@@ -229,7 +340,7 @@ func (x OpenItemStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OpenItemStatus.Descriptor instead.
 func (OpenItemStatus) EnumDescriptor() ([]byte, []int) {
-	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{3}
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{5}
 }
 
 type DraftOutcome int32
@@ -271,11 +382,11 @@ func (x DraftOutcome) String() string {
 }
 
 func (DraftOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_app_v1_reply_assistant_proto_enumTypes[4].Descriptor()
+	return file_app_v1_reply_assistant_proto_enumTypes[6].Descriptor()
 }
 
 func (DraftOutcome) Type() protoreflect.EnumType {
-	return &file_app_v1_reply_assistant_proto_enumTypes[4]
+	return &file_app_v1_reply_assistant_proto_enumTypes[6]
 }
 
 func (x DraftOutcome) Number() protoreflect.EnumNumber {
@@ -284,7 +395,7 @@ func (x DraftOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DraftOutcome.Descriptor instead.
 func (DraftOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{4}
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{6}
 }
 
 // A person the user keeps a profile of.
@@ -753,8 +864,11 @@ type GetChatAnalysisResponse struct {
 	// The seqs of those messages, oldest first (at most 60, the newest ones).
 	PendingSeqs []int64 `protobuf:"varint,5,rep,packed,name=pending_seqs,json=pendingSeqs,proto3" json:"pending_seqs,omitempty"`
 	// Runs left today under the caps (Asia/Saigon days).
-	RunsLeft      int32 `protobuf:"varint,6,opt,name=runs_left,json=runsLeft,proto3" json:"runs_left,omitempty"`
-	OpusRunsLeft  int32 `protobuf:"varint,7,opt,name=opus_runs_left,json=opusRunsLeft,proto3" json:"opus_runs_left,omitempty"`
+	RunsLeft     int32 `protobuf:"varint,6,opt,name=runs_left,json=runsLeft,proto3" json:"runs_left,omitempty"`
+	OpusRunsLeft int32 `protobuf:"varint,7,opt,name=opus_runs_left,json=opusRunsLeft,proto3" json:"opus_runs_left,omitempty"`
+	// When this chat's analysis runs, by its own setting or the default:
+	// OPEN or MANUAL. UNSPECIFIED from older servers: OPEN.
+	Trigger       ReplyTrigger `protobuf:"varint,8,opt,name=trigger,proto3,enum=app.v1.ReplyTrigger" json:"trigger,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -836,6 +950,13 @@ func (x *GetChatAnalysisResponse) GetOpusRunsLeft() int32 {
 		return x.OpusRunsLeft
 	}
 	return 0
+}
+
+func (x *GetChatAnalysisResponse) GetTrigger() ReplyTrigger {
+	if x != nil {
+		return x.Trigger
+	}
+	return ReplyTrigger_REPLY_TRIGGER_UNSPECIFIED
 }
 
 type ListContactProfilesRequest struct {
@@ -1823,9 +1944,15 @@ type ReplySettings struct {
 	// Analyses a day, 1 to 500 (60 by default).
 	DailyCap int32 `protobuf:"varint,1,opt,name=daily_cap,json=dailyCap,proto3" json:"daily_cap,omitempty"`
 	// Of those, runs on the strong model, 0 to daily_cap (15 by default).
-	OpusCap       int32 `protobuf:"varint,2,opt,name=opus_cap,json=opusCap,proto3" json:"opus_cap,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	OpusCap int32 `protobuf:"varint,2,opt,name=opus_cap,json=opusCap,proto3" json:"opus_cap,omitempty"`
+	// The defaults of one-to-one chats and of groups (both OPEN at first),
+	// and of the model (AUTO at first). Set in every answer; left UNSPECIFIED
+	// in a request, as older apps do, each keeps its value.
+	PrivateTrigger ReplyTrigger `protobuf:"varint,3,opt,name=private_trigger,json=privateTrigger,proto3,enum=app.v1.ReplyTrigger" json:"private_trigger,omitempty"`
+	GroupTrigger   ReplyTrigger `protobuf:"varint,4,opt,name=group_trigger,json=groupTrigger,proto3,enum=app.v1.ReplyTrigger" json:"group_trigger,omitempty"`
+	Model          ReplyModel   `protobuf:"varint,5,opt,name=model,proto3,enum=app.v1.ReplyModel" json:"model,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ReplySettings) Reset() {
@@ -1872,6 +1999,356 @@ func (x *ReplySettings) GetOpusCap() int32 {
 	return 0
 }
 
+func (x *ReplySettings) GetPrivateTrigger() ReplyTrigger {
+	if x != nil {
+		return x.PrivateTrigger
+	}
+	return ReplyTrigger_REPLY_TRIGGER_UNSPECIFIED
+}
+
+func (x *ReplySettings) GetGroupTrigger() ReplyTrigger {
+	if x != nil {
+		return x.GroupTrigger
+	}
+	return ReplyTrigger_REPLY_TRIGGER_UNSPECIFIED
+}
+
+func (x *ReplySettings) GetModel() ReplyModel {
+	if x != nil {
+		return x.Model
+	}
+	return ReplyModel_REPLY_MODEL_UNSPECIFIED
+}
+
+// The user's AI settings of one chat.
+type ChatAiSettings struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	ChatId int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	// Reply analyses, so Telegram chats only; UNSPECIFIED follows the default.
+	Trigger ReplyTrigger `protobuf:"varint,2,opt,name=trigger,proto3,enum=app.v1.ReplyTrigger" json:"trigger,omitempty"`
+	Model   ReplyModel   `protobuf:"varint,3,opt,name=model,proto3,enum=app.v1.ReplyModel" json:"model,omitempty"`
+	// What the user tells the AI about this chat, for its reply analyses and
+	// its AI panel; up to 2000 characters. Never handed to an AI while the
+	// chat is hidden from AI.
+	Instructions  string `protobuf:"bytes,4,opt,name=instructions,proto3" json:"instructions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatAiSettings) Reset() {
+	*x = ChatAiSettings{}
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatAiSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatAiSettings) ProtoMessage() {}
+
+func (x *ChatAiSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatAiSettings.ProtoReflect.Descriptor instead.
+func (*ChatAiSettings) Descriptor() ([]byte, []int) {
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ChatAiSettings) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+func (x *ChatAiSettings) GetTrigger() ReplyTrigger {
+	if x != nil {
+		return x.Trigger
+	}
+	return ReplyTrigger_REPLY_TRIGGER_UNSPECIFIED
+}
+
+func (x *ChatAiSettings) GetModel() ReplyModel {
+	if x != nil {
+		return x.Model
+	}
+	return ReplyModel_REPLY_MODEL_UNSPECIFIED
+}
+
+func (x *ChatAiSettings) GetInstructions() string {
+	if x != nil {
+		return x.Instructions
+	}
+	return ""
+}
+
+type GetChatAiSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChatId        int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetChatAiSettingsRequest) Reset() {
+	*x = GetChatAiSettingsRequest{}
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetChatAiSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetChatAiSettingsRequest) ProtoMessage() {}
+
+func (x *GetChatAiSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetChatAiSettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetChatAiSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GetChatAiSettingsRequest) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+type GetChatAiSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *ChatAiSettings        `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetChatAiSettingsResponse) Reset() {
+	*x = GetChatAiSettingsResponse{}
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetChatAiSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetChatAiSettingsResponse) ProtoMessage() {}
+
+func (x *GetChatAiSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetChatAiSettingsResponse.ProtoReflect.Descriptor instead.
+func (*GetChatAiSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *GetChatAiSettingsResponse) GetSettings() *ChatAiSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type SetChatAiSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *ChatAiSettings        `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetChatAiSettingsRequest) Reset() {
+	*x = SetChatAiSettingsRequest{}
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetChatAiSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetChatAiSettingsRequest) ProtoMessage() {}
+
+func (x *SetChatAiSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetChatAiSettingsRequest.ProtoReflect.Descriptor instead.
+func (*SetChatAiSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *SetChatAiSettingsRequest) GetSettings() *ChatAiSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type SetChatAiSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *ChatAiSettings        `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetChatAiSettingsResponse) Reset() {
+	*x = SetChatAiSettingsResponse{}
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetChatAiSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetChatAiSettingsResponse) ProtoMessage() {}
+
+func (x *SetChatAiSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetChatAiSettingsResponse.ProtoReflect.Descriptor instead.
+func (*SetChatAiSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *SetChatAiSettingsResponse) GetSettings() *ChatAiSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type ListChatAiSettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChatAiSettingsRequest) Reset() {
+	*x = ListChatAiSettingsRequest{}
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChatAiSettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChatAiSettingsRequest) ProtoMessage() {}
+
+func (x *ListChatAiSettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChatAiSettingsRequest.ProtoReflect.Descriptor instead.
+func (*ListChatAiSettingsRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{29}
+}
+
+type ListChatAiSettingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      []*ChatAiSettings      `protobuf:"bytes,1,rep,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListChatAiSettingsResponse) Reset() {
+	*x = ListChatAiSettingsResponse{}
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListChatAiSettingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListChatAiSettingsResponse) ProtoMessage() {}
+
+func (x *ListChatAiSettingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListChatAiSettingsResponse.ProtoReflect.Descriptor instead.
+func (*ListChatAiSettingsResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ListChatAiSettingsResponse) GetSettings() []*ChatAiSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
 type GetReplySettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1880,7 +2357,7 @@ type GetReplySettingsRequest struct {
 
 func (x *GetReplySettingsRequest) Reset() {
 	*x = GetReplySettingsRequest{}
-	mi := &file_app_v1_reply_assistant_proto_msgTypes[24]
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1892,7 +2369,7 @@ func (x *GetReplySettingsRequest) String() string {
 func (*GetReplySettingsRequest) ProtoMessage() {}
 
 func (x *GetReplySettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_reply_assistant_proto_msgTypes[24]
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1905,7 +2382,7 @@ func (x *GetReplySettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReplySettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetReplySettingsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{24}
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{31}
 }
 
 type GetReplySettingsResponse struct {
@@ -1919,7 +2396,7 @@ type GetReplySettingsResponse struct {
 
 func (x *GetReplySettingsResponse) Reset() {
 	*x = GetReplySettingsResponse{}
-	mi := &file_app_v1_reply_assistant_proto_msgTypes[25]
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1931,7 +2408,7 @@ func (x *GetReplySettingsResponse) String() string {
 func (*GetReplySettingsResponse) ProtoMessage() {}
 
 func (x *GetReplySettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_reply_assistant_proto_msgTypes[25]
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1944,7 +2421,7 @@ func (x *GetReplySettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReplySettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetReplySettingsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{25}
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetReplySettingsResponse) GetSettings() *ReplySettings {
@@ -1977,7 +2454,7 @@ type SetReplySettingsRequest struct {
 
 func (x *SetReplySettingsRequest) Reset() {
 	*x = SetReplySettingsRequest{}
-	mi := &file_app_v1_reply_assistant_proto_msgTypes[26]
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1989,7 +2466,7 @@ func (x *SetReplySettingsRequest) String() string {
 func (*SetReplySettingsRequest) ProtoMessage() {}
 
 func (x *SetReplySettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_reply_assistant_proto_msgTypes[26]
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2002,7 +2479,7 @@ func (x *SetReplySettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReplySettingsRequest.ProtoReflect.Descriptor instead.
 func (*SetReplySettingsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{26}
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SetReplySettingsRequest) GetSettings() *ReplySettings {
@@ -2021,7 +2498,7 @@ type SetReplySettingsResponse struct {
 
 func (x *SetReplySettingsResponse) Reset() {
 	*x = SetReplySettingsResponse{}
-	mi := &file_app_v1_reply_assistant_proto_msgTypes[27]
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2033,7 +2510,7 @@ func (x *SetReplySettingsResponse) String() string {
 func (*SetReplySettingsResponse) ProtoMessage() {}
 
 func (x *SetReplySettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_reply_assistant_proto_msgTypes[27]
+	mi := &file_app_v1_reply_assistant_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2046,7 +2523,7 @@ func (x *SetReplySettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReplySettingsResponse.ProtoReflect.Descriptor instead.
 func (*SetReplySettingsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{27}
+	return file_app_v1_reply_assistant_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SetReplySettingsResponse) GetSettings() *ReplySettings {
@@ -2114,7 +2591,7 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\t \x01(\x03B\x020\x02R\tcreatedAt\"5\n" +
 	"\x16GetChatAnalysisRequest\x12\x1b\n" +
-	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\"\xb4\x02\n" +
+	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\"\xe4\x02\n" +
 	"\x17GetChatAnalysisResponse\x120\n" +
 	"\banalysis\x18\x01 \x01(\v2\x14.app.v1.ChatAnalysisR\banalysis\x122\n" +
 	"\bprofiles\x18\x02 \x03(\v2\x16.app.v1.ContactProfileR\bprofiles\x12/\n" +
@@ -2123,7 +2600,8 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\apending\x18\x04 \x01(\bR\apending\x12%\n" +
 	"\fpending_seqs\x18\x05 \x03(\x03B\x020\x02R\vpendingSeqs\x12\x1b\n" +
 	"\truns_left\x18\x06 \x01(\x05R\brunsLeft\x12$\n" +
-	"\x0eopus_runs_left\x18\a \x01(\x05R\fopusRunsLeft\"B\n" +
+	"\x0eopus_runs_left\x18\a \x01(\x05R\fopusRunsLeft\x12.\n" +
+	"\atrigger\x18\b \x01(\x0e2\x14.app.v1.ReplyTriggerR\atrigger\"B\n" +
 	"\x1aListContactProfilesRequest\x12$\n" +
 	"\x03app\x18\x01 \x01(\x0e2\x12.app.v1.ContactAppR\x03app\"Q\n" +
 	"\x1bListContactProfilesResponse\x122\n" +
@@ -2192,10 +2670,29 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\fedited_light\x18\x02 \x01(\x05R\veditedLight\x12!\n" +
 	"\fedited_heavy\x18\x03 \x01(\x05R\veditedHeavy\x12\x1c\n" +
 	"\tdiscarded\x18\x04 \x01(\x05R\tdiscarded\x12\x12\n" +
-	"\x04runs\x18\x05 \x01(\x05R\x04runs\"G\n" +
+	"\x04runs\x18\x05 \x01(\x05R\x04runs\"\xeb\x01\n" +
 	"\rReplySettings\x12\x1b\n" +
 	"\tdaily_cap\x18\x01 \x01(\x05R\bdailyCap\x12\x19\n" +
-	"\bopus_cap\x18\x02 \x01(\x05R\aopusCap\"\x19\n" +
+	"\bopus_cap\x18\x02 \x01(\x05R\aopusCap\x12=\n" +
+	"\x0fprivate_trigger\x18\x03 \x01(\x0e2\x14.app.v1.ReplyTriggerR\x0eprivateTrigger\x129\n" +
+	"\rgroup_trigger\x18\x04 \x01(\x0e2\x14.app.v1.ReplyTriggerR\fgroupTrigger\x12(\n" +
+	"\x05model\x18\x05 \x01(\x0e2\x12.app.v1.ReplyModelR\x05model\"\xab\x01\n" +
+	"\x0eChatAiSettings\x12\x1b\n" +
+	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12.\n" +
+	"\atrigger\x18\x02 \x01(\x0e2\x14.app.v1.ReplyTriggerR\atrigger\x12(\n" +
+	"\x05model\x18\x03 \x01(\x0e2\x12.app.v1.ReplyModelR\x05model\x12\"\n" +
+	"\finstructions\x18\x04 \x01(\tR\finstructions\"7\n" +
+	"\x18GetChatAiSettingsRequest\x12\x1b\n" +
+	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\"O\n" +
+	"\x19GetChatAiSettingsResponse\x122\n" +
+	"\bsettings\x18\x01 \x01(\v2\x16.app.v1.ChatAiSettingsR\bsettings\"N\n" +
+	"\x18SetChatAiSettingsRequest\x122\n" +
+	"\bsettings\x18\x01 \x01(\v2\x16.app.v1.ChatAiSettingsR\bsettings\"O\n" +
+	"\x19SetChatAiSettingsResponse\x122\n" +
+	"\bsettings\x18\x01 \x01(\v2\x16.app.v1.ChatAiSettingsR\bsettings\"\x1b\n" +
+	"\x19ListChatAiSettingsRequest\"P\n" +
+	"\x1aListChatAiSettingsResponse\x122\n" +
+	"\bsettings\x18\x01 \x03(\v2\x16.app.v1.ChatAiSettingsR\bsettings\"\x19\n" +
 	"\x17GetReplySettingsRequest\"\x94\x01\n" +
 	"\x18GetReplySettingsResponse\x121\n" +
 	"\bsettings\x18\x01 \x01(\v2\x15.app.v1.ReplySettingsR\bsettings\x12\x1d\n" +
@@ -2205,7 +2702,17 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\x17SetReplySettingsRequest\x121\n" +
 	"\bsettings\x18\x01 \x01(\v2\x15.app.v1.ReplySettingsR\bsettings\"M\n" +
 	"\x18SetReplySettingsResponse\x121\n" +
-	"\bsettings\x18\x01 \x01(\v2\x15.app.v1.ReplySettingsR\bsettings*Y\n" +
+	"\bsettings\x18\x01 \x01(\v2\x15.app.v1.ReplySettingsR\bsettings*_\n" +
+	"\fReplyTrigger\x12\x1d\n" +
+	"\x19REPLY_TRIGGER_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12REPLY_TRIGGER_OPEN\x10\x01\x12\x18\n" +
+	"\x14REPLY_TRIGGER_MANUAL\x10\x02*m\n" +
+	"\n" +
+	"ReplyModel\x12\x1b\n" +
+	"\x17REPLY_MODEL_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10REPLY_MODEL_AUTO\x10\x01\x12\x16\n" +
+	"\x12REPLY_MODEL_SONNET\x10\x02\x12\x14\n" +
+	"\x10REPLY_MODEL_OPUS\x10\x03*Y\n" +
 	"\n" +
 	"ContactApp\x12\x1b\n" +
 	"\x17CONTACT_APP_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -2230,7 +2737,8 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\x19DRAFT_OUTCOME_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12DRAFT_OUTCOME_SENT\x10\x01\x12\x18\n" +
 	"\x14DRAFT_OUTCOME_EDITED\x10\x02\x12\x1b\n" +
-	"\x17DRAFT_OUTCOME_DISCARDED\x10\x032\xef\a\n" +
+	"\x17DRAFT_OUTCOME_DISCARDED\x10\x032\x80\n" +
+	"\n" +
 	"\x15ReplyAssistantService\x12R\n" +
 	"\x0fGetChatAnalysis\x12\x1e.app.v1.GetChatAnalysisRequest\x1a\x1f.app.v1.GetChatAnalysisResponse\x12^\n" +
 	"\x13ListContactProfiles\x12\".app.v1.ListContactProfilesRequest\x1a#.app.v1.ListContactProfilesResponse\x12a\n" +
@@ -2242,7 +2750,10 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\x12RecordDraftOutcome\x12!.app.v1.RecordDraftOutcomeRequest\x1a\".app.v1.RecordDraftOutcomeResponse\x12L\n" +
 	"\rGetReplyStats\x12\x1c.app.v1.GetReplyStatsRequest\x1a\x1d.app.v1.GetReplyStatsResponse\x12U\n" +
 	"\x10GetReplySettings\x12\x1f.app.v1.GetReplySettingsRequest\x1a .app.v1.GetReplySettingsResponse\x12U\n" +
-	"\x10SetReplySettings\x12\x1f.app.v1.SetReplySettingsRequest\x1a .app.v1.SetReplySettingsResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
+	"\x10SetReplySettings\x12\x1f.app.v1.SetReplySettingsRequest\x1a .app.v1.SetReplySettingsResponse\x12X\n" +
+	"\x11GetChatAiSettings\x12 .app.v1.GetChatAiSettingsRequest\x1a!.app.v1.GetChatAiSettingsResponse\x12X\n" +
+	"\x11SetChatAiSettings\x12 .app.v1.SetChatAiSettingsRequest\x1a!.app.v1.SetChatAiSettingsResponse\x12[\n" +
+	"\x12ListChatAiSettings\x12!.app.v1.ListChatAiSettingsRequest\x1a\".app.v1.ListChatAiSettingsResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
 
 var (
 	file_app_v1_reply_assistant_proto_rawDescOnce sync.Once
@@ -2256,93 +2767,118 @@ func file_app_v1_reply_assistant_proto_rawDescGZIP() []byte {
 	return file_app_v1_reply_assistant_proto_rawDescData
 }
 
-var file_app_v1_reply_assistant_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_app_v1_reply_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_app_v1_reply_assistant_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_app_v1_reply_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_app_v1_reply_assistant_proto_goTypes = []any{
-	(ContactApp)(0),                       // 0: app.v1.ContactApp
-	(ContactRole)(0),                      // 1: app.v1.ContactRole
-	(OpenItemDirection)(0),                // 2: app.v1.OpenItemDirection
-	(OpenItemStatus)(0),                   // 3: app.v1.OpenItemStatus
-	(DraftOutcome)(0),                     // 4: app.v1.DraftOutcome
-	(*ContactProfile)(nil),                // 5: app.v1.ContactProfile
-	(*OpenItem)(nil),                      // 6: app.v1.OpenItem
-	(*ChatAnalysis)(nil),                  // 7: app.v1.ChatAnalysis
-	(*GetChatAnalysisRequest)(nil),        // 8: app.v1.GetChatAnalysisRequest
-	(*GetChatAnalysisResponse)(nil),       // 9: app.v1.GetChatAnalysisResponse
-	(*ListContactProfilesRequest)(nil),    // 10: app.v1.ListContactProfilesRequest
-	(*ListContactProfilesResponse)(nil),   // 11: app.v1.ListContactProfilesResponse
-	(*ContactTopics)(nil),                 // 12: app.v1.ContactTopics
-	(*UpsertContactProfileRequest)(nil),   // 13: app.v1.UpsertContactProfileRequest
-	(*UpsertContactProfileResponse)(nil),  // 14: app.v1.UpsertContactProfileResponse
-	(*DeleteContactProfileRequest)(nil),   // 15: app.v1.DeleteContactProfileRequest
-	(*DeleteContactProfileResponse)(nil),  // 16: app.v1.DeleteContactProfileResponse
-	(*ListOpenItemsRequest)(nil),          // 17: app.v1.ListOpenItemsRequest
-	(*ListOpenItemsResponse)(nil),         // 18: app.v1.ListOpenItemsResponse
-	(*UpdateOpenItemRequest)(nil),         // 19: app.v1.UpdateOpenItemRequest
-	(*UpdateOpenItemResponse)(nil),        // 20: app.v1.UpdateOpenItemResponse
-	(*ListContactCandidatesRequest)(nil),  // 21: app.v1.ListContactCandidatesRequest
-	(*ContactCandidate)(nil),              // 22: app.v1.ContactCandidate
-	(*ListContactCandidatesResponse)(nil), // 23: app.v1.ListContactCandidatesResponse
-	(*RecordDraftOutcomeRequest)(nil),     // 24: app.v1.RecordDraftOutcomeRequest
-	(*RecordDraftOutcomeResponse)(nil),    // 25: app.v1.RecordDraftOutcomeResponse
-	(*GetReplyStatsRequest)(nil),          // 26: app.v1.GetReplyStatsRequest
-	(*GetReplyStatsResponse)(nil),         // 27: app.v1.GetReplyStatsResponse
-	(*ReplySettings)(nil),                 // 28: app.v1.ReplySettings
-	(*GetReplySettingsRequest)(nil),       // 29: app.v1.GetReplySettingsRequest
-	(*GetReplySettingsResponse)(nil),      // 30: app.v1.GetReplySettingsResponse
-	(*SetReplySettingsRequest)(nil),       // 31: app.v1.SetReplySettingsRequest
-	(*SetReplySettingsResponse)(nil),      // 32: app.v1.SetReplySettingsResponse
+	(ReplyTrigger)(0),                     // 0: app.v1.ReplyTrigger
+	(ReplyModel)(0),                       // 1: app.v1.ReplyModel
+	(ContactApp)(0),                       // 2: app.v1.ContactApp
+	(ContactRole)(0),                      // 3: app.v1.ContactRole
+	(OpenItemDirection)(0),                // 4: app.v1.OpenItemDirection
+	(OpenItemStatus)(0),                   // 5: app.v1.OpenItemStatus
+	(DraftOutcome)(0),                     // 6: app.v1.DraftOutcome
+	(*ContactProfile)(nil),                // 7: app.v1.ContactProfile
+	(*OpenItem)(nil),                      // 8: app.v1.OpenItem
+	(*ChatAnalysis)(nil),                  // 9: app.v1.ChatAnalysis
+	(*GetChatAnalysisRequest)(nil),        // 10: app.v1.GetChatAnalysisRequest
+	(*GetChatAnalysisResponse)(nil),       // 11: app.v1.GetChatAnalysisResponse
+	(*ListContactProfilesRequest)(nil),    // 12: app.v1.ListContactProfilesRequest
+	(*ListContactProfilesResponse)(nil),   // 13: app.v1.ListContactProfilesResponse
+	(*ContactTopics)(nil),                 // 14: app.v1.ContactTopics
+	(*UpsertContactProfileRequest)(nil),   // 15: app.v1.UpsertContactProfileRequest
+	(*UpsertContactProfileResponse)(nil),  // 16: app.v1.UpsertContactProfileResponse
+	(*DeleteContactProfileRequest)(nil),   // 17: app.v1.DeleteContactProfileRequest
+	(*DeleteContactProfileResponse)(nil),  // 18: app.v1.DeleteContactProfileResponse
+	(*ListOpenItemsRequest)(nil),          // 19: app.v1.ListOpenItemsRequest
+	(*ListOpenItemsResponse)(nil),         // 20: app.v1.ListOpenItemsResponse
+	(*UpdateOpenItemRequest)(nil),         // 21: app.v1.UpdateOpenItemRequest
+	(*UpdateOpenItemResponse)(nil),        // 22: app.v1.UpdateOpenItemResponse
+	(*ListContactCandidatesRequest)(nil),  // 23: app.v1.ListContactCandidatesRequest
+	(*ContactCandidate)(nil),              // 24: app.v1.ContactCandidate
+	(*ListContactCandidatesResponse)(nil), // 25: app.v1.ListContactCandidatesResponse
+	(*RecordDraftOutcomeRequest)(nil),     // 26: app.v1.RecordDraftOutcomeRequest
+	(*RecordDraftOutcomeResponse)(nil),    // 27: app.v1.RecordDraftOutcomeResponse
+	(*GetReplyStatsRequest)(nil),          // 28: app.v1.GetReplyStatsRequest
+	(*GetReplyStatsResponse)(nil),         // 29: app.v1.GetReplyStatsResponse
+	(*ReplySettings)(nil),                 // 30: app.v1.ReplySettings
+	(*ChatAiSettings)(nil),                // 31: app.v1.ChatAiSettings
+	(*GetChatAiSettingsRequest)(nil),      // 32: app.v1.GetChatAiSettingsRequest
+	(*GetChatAiSettingsResponse)(nil),     // 33: app.v1.GetChatAiSettingsResponse
+	(*SetChatAiSettingsRequest)(nil),      // 34: app.v1.SetChatAiSettingsRequest
+	(*SetChatAiSettingsResponse)(nil),     // 35: app.v1.SetChatAiSettingsResponse
+	(*ListChatAiSettingsRequest)(nil),     // 36: app.v1.ListChatAiSettingsRequest
+	(*ListChatAiSettingsResponse)(nil),    // 37: app.v1.ListChatAiSettingsResponse
+	(*GetReplySettingsRequest)(nil),       // 38: app.v1.GetReplySettingsRequest
+	(*GetReplySettingsResponse)(nil),      // 39: app.v1.GetReplySettingsResponse
+	(*SetReplySettingsRequest)(nil),       // 40: app.v1.SetReplySettingsRequest
+	(*SetReplySettingsResponse)(nil),      // 41: app.v1.SetReplySettingsResponse
 }
 var file_app_v1_reply_assistant_proto_depIdxs = []int32{
-	0,  // 0: app.v1.ContactProfile.app:type_name -> app.v1.ContactApp
-	1,  // 1: app.v1.ContactProfile.role:type_name -> app.v1.ContactRole
-	2,  // 2: app.v1.OpenItem.direction:type_name -> app.v1.OpenItemDirection
-	3,  // 3: app.v1.OpenItem.status:type_name -> app.v1.OpenItemStatus
-	7,  // 4: app.v1.GetChatAnalysisResponse.analysis:type_name -> app.v1.ChatAnalysis
-	5,  // 5: app.v1.GetChatAnalysisResponse.profiles:type_name -> app.v1.ContactProfile
-	6,  // 6: app.v1.GetChatAnalysisResponse.open_items:type_name -> app.v1.OpenItem
-	0,  // 7: app.v1.ListContactProfilesRequest.app:type_name -> app.v1.ContactApp
-	5,  // 8: app.v1.ListContactProfilesResponse.profiles:type_name -> app.v1.ContactProfile
-	1,  // 9: app.v1.UpsertContactProfileRequest.role:type_name -> app.v1.ContactRole
-	12, // 10: app.v1.UpsertContactProfileRequest.ai_topics:type_name -> app.v1.ContactTopics
-	5,  // 11: app.v1.UpsertContactProfileResponse.profile:type_name -> app.v1.ContactProfile
-	6,  // 12: app.v1.ListOpenItemsResponse.items:type_name -> app.v1.OpenItem
-	3,  // 13: app.v1.UpdateOpenItemRequest.status:type_name -> app.v1.OpenItemStatus
-	6,  // 14: app.v1.UpdateOpenItemResponse.item:type_name -> app.v1.OpenItem
-	0,  // 15: app.v1.ContactCandidate.app:type_name -> app.v1.ContactApp
-	1,  // 16: app.v1.ContactCandidate.suggested_role:type_name -> app.v1.ContactRole
-	22, // 17: app.v1.ListContactCandidatesResponse.candidates:type_name -> app.v1.ContactCandidate
-	4,  // 18: app.v1.RecordDraftOutcomeRequest.outcome:type_name -> app.v1.DraftOutcome
-	28, // 19: app.v1.GetReplySettingsResponse.settings:type_name -> app.v1.ReplySettings
-	28, // 20: app.v1.SetReplySettingsRequest.settings:type_name -> app.v1.ReplySettings
-	28, // 21: app.v1.SetReplySettingsResponse.settings:type_name -> app.v1.ReplySettings
-	8,  // 22: app.v1.ReplyAssistantService.GetChatAnalysis:input_type -> app.v1.GetChatAnalysisRequest
-	10, // 23: app.v1.ReplyAssistantService.ListContactProfiles:input_type -> app.v1.ListContactProfilesRequest
-	13, // 24: app.v1.ReplyAssistantService.UpsertContactProfile:input_type -> app.v1.UpsertContactProfileRequest
-	15, // 25: app.v1.ReplyAssistantService.DeleteContactProfile:input_type -> app.v1.DeleteContactProfileRequest
-	17, // 26: app.v1.ReplyAssistantService.ListOpenItems:input_type -> app.v1.ListOpenItemsRequest
-	19, // 27: app.v1.ReplyAssistantService.UpdateOpenItem:input_type -> app.v1.UpdateOpenItemRequest
-	21, // 28: app.v1.ReplyAssistantService.ListContactCandidates:input_type -> app.v1.ListContactCandidatesRequest
-	24, // 29: app.v1.ReplyAssistantService.RecordDraftOutcome:input_type -> app.v1.RecordDraftOutcomeRequest
-	26, // 30: app.v1.ReplyAssistantService.GetReplyStats:input_type -> app.v1.GetReplyStatsRequest
-	29, // 31: app.v1.ReplyAssistantService.GetReplySettings:input_type -> app.v1.GetReplySettingsRequest
-	31, // 32: app.v1.ReplyAssistantService.SetReplySettings:input_type -> app.v1.SetReplySettingsRequest
-	9,  // 33: app.v1.ReplyAssistantService.GetChatAnalysis:output_type -> app.v1.GetChatAnalysisResponse
-	11, // 34: app.v1.ReplyAssistantService.ListContactProfiles:output_type -> app.v1.ListContactProfilesResponse
-	14, // 35: app.v1.ReplyAssistantService.UpsertContactProfile:output_type -> app.v1.UpsertContactProfileResponse
-	16, // 36: app.v1.ReplyAssistantService.DeleteContactProfile:output_type -> app.v1.DeleteContactProfileResponse
-	18, // 37: app.v1.ReplyAssistantService.ListOpenItems:output_type -> app.v1.ListOpenItemsResponse
-	20, // 38: app.v1.ReplyAssistantService.UpdateOpenItem:output_type -> app.v1.UpdateOpenItemResponse
-	23, // 39: app.v1.ReplyAssistantService.ListContactCandidates:output_type -> app.v1.ListContactCandidatesResponse
-	25, // 40: app.v1.ReplyAssistantService.RecordDraftOutcome:output_type -> app.v1.RecordDraftOutcomeResponse
-	27, // 41: app.v1.ReplyAssistantService.GetReplyStats:output_type -> app.v1.GetReplyStatsResponse
-	30, // 42: app.v1.ReplyAssistantService.GetReplySettings:output_type -> app.v1.GetReplySettingsResponse
-	32, // 43: app.v1.ReplyAssistantService.SetReplySettings:output_type -> app.v1.SetReplySettingsResponse
-	33, // [33:44] is the sub-list for method output_type
-	22, // [22:33] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	2,  // 0: app.v1.ContactProfile.app:type_name -> app.v1.ContactApp
+	3,  // 1: app.v1.ContactProfile.role:type_name -> app.v1.ContactRole
+	4,  // 2: app.v1.OpenItem.direction:type_name -> app.v1.OpenItemDirection
+	5,  // 3: app.v1.OpenItem.status:type_name -> app.v1.OpenItemStatus
+	9,  // 4: app.v1.GetChatAnalysisResponse.analysis:type_name -> app.v1.ChatAnalysis
+	7,  // 5: app.v1.GetChatAnalysisResponse.profiles:type_name -> app.v1.ContactProfile
+	8,  // 6: app.v1.GetChatAnalysisResponse.open_items:type_name -> app.v1.OpenItem
+	0,  // 7: app.v1.GetChatAnalysisResponse.trigger:type_name -> app.v1.ReplyTrigger
+	2,  // 8: app.v1.ListContactProfilesRequest.app:type_name -> app.v1.ContactApp
+	7,  // 9: app.v1.ListContactProfilesResponse.profiles:type_name -> app.v1.ContactProfile
+	3,  // 10: app.v1.UpsertContactProfileRequest.role:type_name -> app.v1.ContactRole
+	14, // 11: app.v1.UpsertContactProfileRequest.ai_topics:type_name -> app.v1.ContactTopics
+	7,  // 12: app.v1.UpsertContactProfileResponse.profile:type_name -> app.v1.ContactProfile
+	8,  // 13: app.v1.ListOpenItemsResponse.items:type_name -> app.v1.OpenItem
+	5,  // 14: app.v1.UpdateOpenItemRequest.status:type_name -> app.v1.OpenItemStatus
+	8,  // 15: app.v1.UpdateOpenItemResponse.item:type_name -> app.v1.OpenItem
+	2,  // 16: app.v1.ContactCandidate.app:type_name -> app.v1.ContactApp
+	3,  // 17: app.v1.ContactCandidate.suggested_role:type_name -> app.v1.ContactRole
+	24, // 18: app.v1.ListContactCandidatesResponse.candidates:type_name -> app.v1.ContactCandidate
+	6,  // 19: app.v1.RecordDraftOutcomeRequest.outcome:type_name -> app.v1.DraftOutcome
+	0,  // 20: app.v1.ReplySettings.private_trigger:type_name -> app.v1.ReplyTrigger
+	0,  // 21: app.v1.ReplySettings.group_trigger:type_name -> app.v1.ReplyTrigger
+	1,  // 22: app.v1.ReplySettings.model:type_name -> app.v1.ReplyModel
+	0,  // 23: app.v1.ChatAiSettings.trigger:type_name -> app.v1.ReplyTrigger
+	1,  // 24: app.v1.ChatAiSettings.model:type_name -> app.v1.ReplyModel
+	31, // 25: app.v1.GetChatAiSettingsResponse.settings:type_name -> app.v1.ChatAiSettings
+	31, // 26: app.v1.SetChatAiSettingsRequest.settings:type_name -> app.v1.ChatAiSettings
+	31, // 27: app.v1.SetChatAiSettingsResponse.settings:type_name -> app.v1.ChatAiSettings
+	31, // 28: app.v1.ListChatAiSettingsResponse.settings:type_name -> app.v1.ChatAiSettings
+	30, // 29: app.v1.GetReplySettingsResponse.settings:type_name -> app.v1.ReplySettings
+	30, // 30: app.v1.SetReplySettingsRequest.settings:type_name -> app.v1.ReplySettings
+	30, // 31: app.v1.SetReplySettingsResponse.settings:type_name -> app.v1.ReplySettings
+	10, // 32: app.v1.ReplyAssistantService.GetChatAnalysis:input_type -> app.v1.GetChatAnalysisRequest
+	12, // 33: app.v1.ReplyAssistantService.ListContactProfiles:input_type -> app.v1.ListContactProfilesRequest
+	15, // 34: app.v1.ReplyAssistantService.UpsertContactProfile:input_type -> app.v1.UpsertContactProfileRequest
+	17, // 35: app.v1.ReplyAssistantService.DeleteContactProfile:input_type -> app.v1.DeleteContactProfileRequest
+	19, // 36: app.v1.ReplyAssistantService.ListOpenItems:input_type -> app.v1.ListOpenItemsRequest
+	21, // 37: app.v1.ReplyAssistantService.UpdateOpenItem:input_type -> app.v1.UpdateOpenItemRequest
+	23, // 38: app.v1.ReplyAssistantService.ListContactCandidates:input_type -> app.v1.ListContactCandidatesRequest
+	26, // 39: app.v1.ReplyAssistantService.RecordDraftOutcome:input_type -> app.v1.RecordDraftOutcomeRequest
+	28, // 40: app.v1.ReplyAssistantService.GetReplyStats:input_type -> app.v1.GetReplyStatsRequest
+	38, // 41: app.v1.ReplyAssistantService.GetReplySettings:input_type -> app.v1.GetReplySettingsRequest
+	40, // 42: app.v1.ReplyAssistantService.SetReplySettings:input_type -> app.v1.SetReplySettingsRequest
+	32, // 43: app.v1.ReplyAssistantService.GetChatAiSettings:input_type -> app.v1.GetChatAiSettingsRequest
+	34, // 44: app.v1.ReplyAssistantService.SetChatAiSettings:input_type -> app.v1.SetChatAiSettingsRequest
+	36, // 45: app.v1.ReplyAssistantService.ListChatAiSettings:input_type -> app.v1.ListChatAiSettingsRequest
+	11, // 46: app.v1.ReplyAssistantService.GetChatAnalysis:output_type -> app.v1.GetChatAnalysisResponse
+	13, // 47: app.v1.ReplyAssistantService.ListContactProfiles:output_type -> app.v1.ListContactProfilesResponse
+	16, // 48: app.v1.ReplyAssistantService.UpsertContactProfile:output_type -> app.v1.UpsertContactProfileResponse
+	18, // 49: app.v1.ReplyAssistantService.DeleteContactProfile:output_type -> app.v1.DeleteContactProfileResponse
+	20, // 50: app.v1.ReplyAssistantService.ListOpenItems:output_type -> app.v1.ListOpenItemsResponse
+	22, // 51: app.v1.ReplyAssistantService.UpdateOpenItem:output_type -> app.v1.UpdateOpenItemResponse
+	25, // 52: app.v1.ReplyAssistantService.ListContactCandidates:output_type -> app.v1.ListContactCandidatesResponse
+	27, // 53: app.v1.ReplyAssistantService.RecordDraftOutcome:output_type -> app.v1.RecordDraftOutcomeResponse
+	29, // 54: app.v1.ReplyAssistantService.GetReplyStats:output_type -> app.v1.GetReplyStatsResponse
+	39, // 55: app.v1.ReplyAssistantService.GetReplySettings:output_type -> app.v1.GetReplySettingsResponse
+	41, // 56: app.v1.ReplyAssistantService.SetReplySettings:output_type -> app.v1.SetReplySettingsResponse
+	33, // 57: app.v1.ReplyAssistantService.GetChatAiSettings:output_type -> app.v1.GetChatAiSettingsResponse
+	35, // 58: app.v1.ReplyAssistantService.SetChatAiSettings:output_type -> app.v1.SetChatAiSettingsResponse
+	37, // 59: app.v1.ReplyAssistantService.ListChatAiSettings:output_type -> app.v1.ListChatAiSettingsResponse
+	46, // [46:60] is the sub-list for method output_type
+	32, // [32:46] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_reply_assistant_proto_init() }
@@ -2357,8 +2893,8 @@ func file_app_v1_reply_assistant_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_reply_assistant_proto_rawDesc), len(file_app_v1_reply_assistant_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   28,
+			NumEnums:      7,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

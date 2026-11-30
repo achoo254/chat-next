@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/v1/reply_assistant.proto.
  */
 export const file_app_v1_reply_assistant: GenFile = /*@__PURE__*/
-  fileDesc("ChxhcHAvdjEvcmVwbHlfYXNzaXN0YW50LnByb3RvEgZhcHAudjEi1QIKDkNvbnRhY3RQcm9maWxlEhMKB3VzZXJfaWQYASABKANCAjACEh8KA2FwcBgCIAEoDjISLmFwcC52MS5Db250YWN0QXBwEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIUCgxhZGRyZXNzX2Zvcm0YBCABKAkSIQoEcm9sZRgFIAEoDjITLmFwcC52MS5Db250YWN0Um9sZRISCgpkZXBhcnRtZW50GAYgASgJEhAKCHByb2plY3RzGAcgAygJEg0KBW5vdGVzGAggASgJEhIKCmFpX3N1bW1hcnkYCSABKAkSEQoJYWlfdG9waWNzGAogAygJEhkKDWFpX3VwZGF0ZWRfYXQYCyABKANCAjACEhYKCmNyZWF0ZWRfYXQYDCABKANCAjACEhYKCnVwZGF0ZWRfYXQYDSABKANCAjACEhcKD29wZW5faXRlbV9jb3VudBgOIAEoBSKtAgoIT3Blbkl0ZW0SDgoCaWQYASABKANCAjACEhsKD3Byb2ZpbGVfdXNlcl9pZBgCIAEoA0ICMAISEwoHY2hhdF9pZBgDIAEoA0ICMAISDAoEdGV4dBgEIAEoCRIsCglkaXJlY3Rpb24YBSABKA4yGS5hcHAudjEuT3Blbkl0ZW1EaXJlY3Rpb24SEgoGZHVlX2F0GAYgASgDQgIwAhImCgZzdGF0dXMYByABKA4yFi5hcHAudjEuT3Blbkl0ZW1TdGF0dXMSHgoSc291cmNlX2FuYWx5c2lzX2lkGAggASgDQgIwAhIXCgtyZW1pbmRlZF9hdBgJIAEoA0ICMAISFgoKY3JlYXRlZF9hdBgKIAEoA0ICMAISFgoKdXBkYXRlZF9hdBgLIAEoA0ICMAIiwwEKDENoYXRBbmFseXNpcxIOCgJpZBgBIAEoA0ICMAISEwoHY2hhdF9pZBgCIAEoA0ICMAISFwoLdGhyb3VnaF9zZXEYAyABKANCAjACEgwKBGRlZXAYBCABKAgSDQoFbW9kZWwYBSABKAkSFgoKbWFjaGluZV9pZBgGIAEoA0ICMAISEwoLcmVzdWx0X2pzb24YByABKAkSEwoLZHVyYXRpb25fbXMYCCABKAUSFgoKY3JlYXRlZF9hdBgJIAEoA0ICMAIiLQoWR2V0Q2hhdEFuYWx5c2lzUmVxdWVzdBITCgdjaGF0X2lkGAEgASgDQgIwAiLnAQoXR2V0Q2hhdEFuYWx5c2lzUmVzcG9uc2USJgoIYW5hbHlzaXMYASABKAsyFC5hcHAudjEuQ2hhdEFuYWx5c2lzEigKCHByb2ZpbGVzGAIgAygLMhYuYXBwLnYxLkNvbnRhY3RQcm9maWxlEiQKCm9wZW5faXRlbXMYAyADKAsyEC5hcHAudjEuT3Blbkl0ZW0SDwoHcGVuZGluZxgEIAEoCBIYCgxwZW5kaW5nX3NlcXMYBSADKANCAjACEhEKCXJ1bnNfbGVmdBgGIAEoBRIWCg5vcHVzX3J1bnNfbGVmdBgHIAEoBSI9ChpMaXN0Q29udGFjdFByb2ZpbGVzUmVxdWVzdBIfCgNhcHAYASABKA4yEi5hcHAudjEuQ29udGFjdEFwcCJHChtMaXN0Q29udGFjdFByb2ZpbGVzUmVzcG9uc2USKAoIcHJvZmlsZXMYASADKAsyFi5hcHAudjEuQ29udGFjdFByb2ZpbGUiHwoNQ29udGFjdFRvcGljcxIOCgZ0b3BpY3MYASADKAkiiAIKG1Vwc2VydENvbnRhY3RQcm9maWxlUmVxdWVzdBITCgd1c2VyX2lkGAEgASgDQgIwAhIUCgxkaXNwbGF5X25hbWUYAiABKAkSFAoMYWRkcmVzc19mb3JtGAMgASgJEiEKBHJvbGUYBCABKA4yEy5hcHAudjEuQ29udGFjdFJvbGUSEgoKZGVwYXJ0bWVudBgFIAEoCRIQCghwcm9qZWN0cxgGIAMoCRINCgVub3RlcxgHIAEoCRIXCgphaV9zdW1tYXJ5GAggASgJSACIAQESKAoJYWlfdG9waWNzGAkgASgLMhUuYXBwLnYxLkNvbnRhY3RUb3BpY3NCDQoLX2FpX3N1bW1hcnkiRwocVXBzZXJ0Q29udGFjdFByb2ZpbGVSZXNwb25zZRInCgdwcm9maWxlGAEgASgLMhYuYXBwLnYxLkNvbnRhY3RQcm9maWxlIjIKG0RlbGV0ZUNvbnRhY3RQcm9maWxlUmVxdWVzdBITCgd1c2VyX2lkGAEgASgDQgIwAiIeChxEZWxldGVDb250YWN0UHJvZmlsZVJlc3BvbnNlIksKFExpc3RPcGVuSXRlbXNSZXF1ZXN0EhsKD3Byb2ZpbGVfdXNlcl9pZBgBIAEoA0ICMAISFgoOaW5jbHVkZV9jbG9zZWQYAiABKAgiOAoVTGlzdE9wZW5JdGVtc1Jlc3BvbnNlEh8KBWl0ZW1zGAEgAygLMhAuYXBwLnYxLk9wZW5JdGVtIo8BChVVcGRhdGVPcGVuSXRlbVJlcXVlc3QSDgoCaWQYASABKANCAjACEiYKBnN0YXR1cxgCIAEoDjIWLmFwcC52MS5PcGVuSXRlbVN0YXR1cxIRCgR0ZXh0GAMgASgJSACIAQESFwoGZHVlX2F0GAQgASgDQgIwAkgBiAEBQgcKBV90ZXh0QgkKB19kdWVfYXQiOAoWVXBkYXRlT3Blbkl0ZW1SZXNwb25zZRIeCgRpdGVtGAEgASgLMhAuYXBwLnYxLk9wZW5JdGVtIh4KHExpc3RDb250YWN0Q2FuZGlkYXRlc1JlcXVlc3QimgEKEENvbnRhY3RDYW5kaWRhdGUSEwoHdXNlcl9pZBgBIAEoA0ICMAISHwoDYXBwGAIgASgOMhIuYXBwLnYxLkNvbnRhY3RBcHASDAoEbmFtZRgDIAEoCRIVCg1tZXNzYWdlX2NvdW50GAQgASgFEisKDnN1Z2dlc3RlZF9yb2xlGAUgASgOMhMuYXBwLnYxLkNvbnRhY3RSb2xlIk0KHUxpc3RDb250YWN0Q2FuZGlkYXRlc1Jlc3BvbnNlEiwKCmNhbmRpZGF0ZXMYASADKAsyGC5hcHAudjEuQ29udGFjdENhbmRpZGF0ZSKuAQoZUmVjb3JkRHJhZnRPdXRjb21lUmVxdWVzdBIXCgthbmFseXNpc19pZBgBIAEoA0ICMAISEwoLZHJhZnRfaW5kZXgYAiABKAUSJQoHb3V0Y29tZRgDIAEoDjIULmFwcC52MS5EcmFmdE91dGNvbWUSEgoKZWRpdF9yYXRpbxgEIAEoAhIUCghzZW50X3NlcRgFIAEoA0ICMAISEgoKZHJhZnRfdGV4dBgGIAEoCSIcChpSZWNvcmREcmFmdE91dGNvbWVSZXNwb25zZSIWChRHZXRSZXBseVN0YXRzUmVxdWVzdCJyChVHZXRSZXBseVN0YXRzUmVzcG9uc2USDAoEc2VudBgBIAEoBRIUCgxlZGl0ZWRfbGlnaHQYAiABKAUSFAoMZWRpdGVkX2hlYXZ5GAMgASgFEhEKCWRpc2NhcmRlZBgEIAEoBRIMCgRydW5zGAUgASgFIjQKDVJlcGx5U2V0dGluZ3MSEQoJZGFpbHlfY2FwGAEgASgFEhAKCG9wdXNfY2FwGAIgASgFIhkKF0dldFJlcGx5U2V0dGluZ3NSZXF1ZXN0InAKGEdldFJlcGx5U2V0dGluZ3NSZXNwb25zZRInCghzZXR0aW5ncxgBIAEoCzIVLmFwcC52MS5SZXBseVNldHRpbmdzEhIKCnJ1bnNfdG9kYXkYAiABKAUSFwoPb3B1c19ydW5zX3RvZGF5GAMgASgFIkIKF1NldFJlcGx5U2V0dGluZ3NSZXF1ZXN0EicKCHNldHRpbmdzGAEgASgLMhUuYXBwLnYxLlJlcGx5U2V0dGluZ3MiQwoYU2V0UmVwbHlTZXR0aW5nc1Jlc3BvbnNlEicKCHNldHRpbmdzGAEgASgLMhUuYXBwLnYxLlJlcGx5U2V0dGluZ3MqWQoKQ29udGFjdEFwcBIbChdDT05UQUNUX0FQUF9VTlNQRUNJRklFRBAAEhgKFENPTlRBQ1RfQVBQX1RFTEVHUkFNEAESFAoQQ09OVEFDVF9BUFBfWkFMTxACKpQBCgtDb250YWN0Um9sZRIcChhDT05UQUNUX1JPTEVfVU5TUEVDSUZJRUQQABIVChFDT05UQUNUX1JPTEVfQk9TUxABEhoKFkNPTlRBQ1RfUk9MRV9DT0xMRUFHVUUQAhIbChdDT05UQUNUX1JPTEVfT1RIRVJfREVQVBADEhcKE0NPTlRBQ1RfUk9MRV9GQU1JTFkQBCp+ChFPcGVuSXRlbURpcmVjdGlvbhIjCh9PUEVOX0lURU1fRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIgoeT1BFTl9JVEVNX0RJUkVDVElPTl9PV05FUl9PV0VTEAESIAocT1BFTl9JVEVNX0RJUkVDVElPTl9USEVZX09XRRACKogBCg5PcGVuSXRlbVN0YXR1cxIgChxPUEVOX0lURU1fU1RBVFVTX1VOU1BFQ0lGSUVEEAASGQoVT1BFTl9JVEVNX1NUQVRVU19PUEVOEAESGQoVT1BFTl9JVEVNX1NUQVRVU19ET05FEAISHgoaT1BFTl9JVEVNX1NUQVRVU19ESVNNSVNTRUQQAyp8CgxEcmFmdE91dGNvbWUSHQoZRFJBRlRfT1VUQ09NRV9VTlNQRUNJRklFRBAAEhYKEkRSQUZUX09VVENPTUVfU0VOVBABEhgKFERSQUZUX09VVENPTUVfRURJVEVEEAISGwoXRFJBRlRfT1VUQ09NRV9ESVNDQVJERUQQAzLvBwoVUmVwbHlBc3Npc3RhbnRTZXJ2aWNlElIKD0dldENoYXRBbmFseXNpcxIeLmFwcC52MS5HZXRDaGF0QW5hbHlzaXNSZXF1ZXN0Gh8uYXBwLnYxLkdldENoYXRBbmFseXNpc1Jlc3BvbnNlEl4KE0xpc3RDb250YWN0UHJvZmlsZXMSIi5hcHAudjEuTGlzdENvbnRhY3RQcm9maWxlc1JlcXVlc3QaIy5hcHAudjEuTGlzdENvbnRhY3RQcm9maWxlc1Jlc3BvbnNlEmEKFFVwc2VydENvbnRhY3RQcm9maWxlEiMuYXBwLnYxLlVwc2VydENvbnRhY3RQcm9maWxlUmVxdWVzdBokLmFwcC52MS5VcHNlcnRDb250YWN0UHJvZmlsZVJlc3BvbnNlEmEKFERlbGV0ZUNvbnRhY3RQcm9maWxlEiMuYXBwLnYxLkRlbGV0ZUNvbnRhY3RQcm9maWxlUmVxdWVzdBokLmFwcC52MS5EZWxldGVDb250YWN0UHJvZmlsZVJlc3BvbnNlEkwKDUxpc3RPcGVuSXRlbXMSHC5hcHAudjEuTGlzdE9wZW5JdGVtc1JlcXVlc3QaHS5hcHAudjEuTGlzdE9wZW5JdGVtc1Jlc3BvbnNlEk8KDlVwZGF0ZU9wZW5JdGVtEh0uYXBwLnYxLlVwZGF0ZU9wZW5JdGVtUmVxdWVzdBoeLmFwcC52MS5VcGRhdGVPcGVuSXRlbVJlc3BvbnNlEmQKFUxpc3RDb250YWN0Q2FuZGlkYXRlcxIkLmFwcC52MS5MaXN0Q29udGFjdENhbmRpZGF0ZXNSZXF1ZXN0GiUuYXBwLnYxLkxpc3RDb250YWN0Q2FuZGlkYXRlc1Jlc3BvbnNlElsKElJlY29yZERyYWZ0T3V0Y29tZRIhLmFwcC52MS5SZWNvcmREcmFmdE91dGNvbWVSZXF1ZXN0GiIuYXBwLnYxLlJlY29yZERyYWZ0T3V0Y29tZVJlc3BvbnNlEkwKDUdldFJlcGx5U3RhdHMSHC5hcHAudjEuR2V0UmVwbHlTdGF0c1JlcXVlc3QaHS5hcHAudjEuR2V0UmVwbHlTdGF0c1Jlc3BvbnNlElUKEEdldFJlcGx5U2V0dGluZ3MSHy5hcHAudjEuR2V0UmVwbHlTZXR0aW5nc1JlcXVlc3QaIC5hcHAudjEuR2V0UmVwbHlTZXR0aW5nc1Jlc3BvbnNlElUKEFNldFJlcGx5U2V0dGluZ3MSHy5hcHAudjEuU2V0UmVwbHlTZXR0aW5nc1JlcXVlc3QaIC5hcHAudjEuU2V0UmVwbHlTZXR0aW5nc1Jlc3BvbnNlQiNaIWFwcC5sb2NhbC9zZXJ2ZXIvZ2VuL2FwcC92MTthcHB2MWIGcHJvdG8z");
+  fileDesc("ChxhcHAvdjEvcmVwbHlfYXNzaXN0YW50LnByb3RvEgZhcHAudjEi1QIKDkNvbnRhY3RQcm9maWxlEhMKB3VzZXJfaWQYASABKANCAjACEh8KA2FwcBgCIAEoDjISLmFwcC52MS5Db250YWN0QXBwEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIUCgxhZGRyZXNzX2Zvcm0YBCABKAkSIQoEcm9sZRgFIAEoDjITLmFwcC52MS5Db250YWN0Um9sZRISCgpkZXBhcnRtZW50GAYgASgJEhAKCHByb2plY3RzGAcgAygJEg0KBW5vdGVzGAggASgJEhIKCmFpX3N1bW1hcnkYCSABKAkSEQoJYWlfdG9waWNzGAogAygJEhkKDWFpX3VwZGF0ZWRfYXQYCyABKANCAjACEhYKCmNyZWF0ZWRfYXQYDCABKANCAjACEhYKCnVwZGF0ZWRfYXQYDSABKANCAjACEhcKD29wZW5faXRlbV9jb3VudBgOIAEoBSKtAgoIT3Blbkl0ZW0SDgoCaWQYASABKANCAjACEhsKD3Byb2ZpbGVfdXNlcl9pZBgCIAEoA0ICMAISEwoHY2hhdF9pZBgDIAEoA0ICMAISDAoEdGV4dBgEIAEoCRIsCglkaXJlY3Rpb24YBSABKA4yGS5hcHAudjEuT3Blbkl0ZW1EaXJlY3Rpb24SEgoGZHVlX2F0GAYgASgDQgIwAhImCgZzdGF0dXMYByABKA4yFi5hcHAudjEuT3Blbkl0ZW1TdGF0dXMSHgoSc291cmNlX2FuYWx5c2lzX2lkGAggASgDQgIwAhIXCgtyZW1pbmRlZF9hdBgJIAEoA0ICMAISFgoKY3JlYXRlZF9hdBgKIAEoA0ICMAISFgoKdXBkYXRlZF9hdBgLIAEoA0ICMAIiwwEKDENoYXRBbmFseXNpcxIOCgJpZBgBIAEoA0ICMAISEwoHY2hhdF9pZBgCIAEoA0ICMAISFwoLdGhyb3VnaF9zZXEYAyABKANCAjACEgwKBGRlZXAYBCABKAgSDQoFbW9kZWwYBSABKAkSFgoKbWFjaGluZV9pZBgGIAEoA0ICMAISEwoLcmVzdWx0X2pzb24YByABKAkSEwoLZHVyYXRpb25fbXMYCCABKAUSFgoKY3JlYXRlZF9hdBgJIAEoA0ICMAIiLQoWR2V0Q2hhdEFuYWx5c2lzUmVxdWVzdBITCgdjaGF0X2lkGAEgASgDQgIwAiKOAgoXR2V0Q2hhdEFuYWx5c2lzUmVzcG9uc2USJgoIYW5hbHlzaXMYASABKAsyFC5hcHAudjEuQ2hhdEFuYWx5c2lzEigKCHByb2ZpbGVzGAIgAygLMhYuYXBwLnYxLkNvbnRhY3RQcm9maWxlEiQKCm9wZW5faXRlbXMYAyADKAsyEC5hcHAudjEuT3Blbkl0ZW0SDwoHcGVuZGluZxgEIAEoCBIYCgxwZW5kaW5nX3NlcXMYBSADKANCAjACEhEKCXJ1bnNfbGVmdBgGIAEoBRIWCg5vcHVzX3J1bnNfbGVmdBgHIAEoBRIlCgd0cmlnZ2VyGAggASgOMhQuYXBwLnYxLlJlcGx5VHJpZ2dlciI9ChpMaXN0Q29udGFjdFByb2ZpbGVzUmVxdWVzdBIfCgNhcHAYASABKA4yEi5hcHAudjEuQ29udGFjdEFwcCJHChtMaXN0Q29udGFjdFByb2ZpbGVzUmVzcG9uc2USKAoIcHJvZmlsZXMYASADKAsyFi5hcHAudjEuQ29udGFjdFByb2ZpbGUiHwoNQ29udGFjdFRvcGljcxIOCgZ0b3BpY3MYASADKAkiiAIKG1Vwc2VydENvbnRhY3RQcm9maWxlUmVxdWVzdBITCgd1c2VyX2lkGAEgASgDQgIwAhIUCgxkaXNwbGF5X25hbWUYAiABKAkSFAoMYWRkcmVzc19mb3JtGAMgASgJEiEKBHJvbGUYBCABKA4yEy5hcHAudjEuQ29udGFjdFJvbGUSEgoKZGVwYXJ0bWVudBgFIAEoCRIQCghwcm9qZWN0cxgGIAMoCRINCgVub3RlcxgHIAEoCRIXCgphaV9zdW1tYXJ5GAggASgJSACIAQESKAoJYWlfdG9waWNzGAkgASgLMhUuYXBwLnYxLkNvbnRhY3RUb3BpY3NCDQoLX2FpX3N1bW1hcnkiRwocVXBzZXJ0Q29udGFjdFByb2ZpbGVSZXNwb25zZRInCgdwcm9maWxlGAEgASgLMhYuYXBwLnYxLkNvbnRhY3RQcm9maWxlIjIKG0RlbGV0ZUNvbnRhY3RQcm9maWxlUmVxdWVzdBITCgd1c2VyX2lkGAEgASgDQgIwAiIeChxEZWxldGVDb250YWN0UHJvZmlsZVJlc3BvbnNlIksKFExpc3RPcGVuSXRlbXNSZXF1ZXN0EhsKD3Byb2ZpbGVfdXNlcl9pZBgBIAEoA0ICMAISFgoOaW5jbHVkZV9jbG9zZWQYAiABKAgiOAoVTGlzdE9wZW5JdGVtc1Jlc3BvbnNlEh8KBWl0ZW1zGAEgAygLMhAuYXBwLnYxLk9wZW5JdGVtIo8BChVVcGRhdGVPcGVuSXRlbVJlcXVlc3QSDgoCaWQYASABKANCAjACEiYKBnN0YXR1cxgCIAEoDjIWLmFwcC52MS5PcGVuSXRlbVN0YXR1cxIRCgR0ZXh0GAMgASgJSACIAQESFwoGZHVlX2F0GAQgASgDQgIwAkgBiAEBQgcKBV90ZXh0QgkKB19kdWVfYXQiOAoWVXBkYXRlT3Blbkl0ZW1SZXNwb25zZRIeCgRpdGVtGAEgASgLMhAuYXBwLnYxLk9wZW5JdGVtIh4KHExpc3RDb250YWN0Q2FuZGlkYXRlc1JlcXVlc3QimgEKEENvbnRhY3RDYW5kaWRhdGUSEwoHdXNlcl9pZBgBIAEoA0ICMAISHwoDYXBwGAIgASgOMhIuYXBwLnYxLkNvbnRhY3RBcHASDAoEbmFtZRgDIAEoCRIVCg1tZXNzYWdlX2NvdW50GAQgASgFEisKDnN1Z2dlc3RlZF9yb2xlGAUgASgOMhMuYXBwLnYxLkNvbnRhY3RSb2xlIk0KHUxpc3RDb250YWN0Q2FuZGlkYXRlc1Jlc3BvbnNlEiwKCmNhbmRpZGF0ZXMYASADKAsyGC5hcHAudjEuQ29udGFjdENhbmRpZGF0ZSKuAQoZUmVjb3JkRHJhZnRPdXRjb21lUmVxdWVzdBIXCgthbmFseXNpc19pZBgBIAEoA0ICMAISEwoLZHJhZnRfaW5kZXgYAiABKAUSJQoHb3V0Y29tZRgDIAEoDjIULmFwcC52MS5EcmFmdE91dGNvbWUSEgoKZWRpdF9yYXRpbxgEIAEoAhIUCghzZW50X3NlcRgFIAEoA0ICMAISEgoKZHJhZnRfdGV4dBgGIAEoCSIcChpSZWNvcmREcmFmdE91dGNvbWVSZXNwb25zZSIWChRHZXRSZXBseVN0YXRzUmVxdWVzdCJyChVHZXRSZXBseVN0YXRzUmVzcG9uc2USDAoEc2VudBgBIAEoBRIUCgxlZGl0ZWRfbGlnaHQYAiABKAUSFAoMZWRpdGVkX2hlYXZ5GAMgASgFEhEKCWRpc2NhcmRlZBgEIAEoBRIMCgRydW5zGAUgASgFIrMBCg1SZXBseVNldHRpbmdzEhEKCWRhaWx5X2NhcBgBIAEoBRIQCghvcHVzX2NhcBgCIAEoBRItCg9wcml2YXRlX3RyaWdnZXIYAyABKA4yFC5hcHAudjEuUmVwbHlUcmlnZ2VyEisKDWdyb3VwX3RyaWdnZXIYBCABKA4yFC5hcHAudjEuUmVwbHlUcmlnZ2VyEiEKBW1vZGVsGAUgASgOMhIuYXBwLnYxLlJlcGx5TW9kZWwihQEKDkNoYXRBaVNldHRpbmdzEhMKB2NoYXRfaWQYASABKANCAjACEiUKB3RyaWdnZXIYAiABKA4yFC5hcHAudjEuUmVwbHlUcmlnZ2VyEiEKBW1vZGVsGAMgASgOMhIuYXBwLnYxLlJlcGx5TW9kZWwSFAoMaW5zdHJ1Y3Rpb25zGAQgASgJIi8KGEdldENoYXRBaVNldHRpbmdzUmVxdWVzdBITCgdjaGF0X2lkGAEgASgDQgIwAiJFChlHZXRDaGF0QWlTZXR0aW5nc1Jlc3BvbnNlEigKCHNldHRpbmdzGAEgASgLMhYuYXBwLnYxLkNoYXRBaVNldHRpbmdzIkQKGFNldENoYXRBaVNldHRpbmdzUmVxdWVzdBIoCghzZXR0aW5ncxgBIAEoCzIWLmFwcC52MS5DaGF0QWlTZXR0aW5ncyJFChlTZXRDaGF0QWlTZXR0aW5nc1Jlc3BvbnNlEigKCHNldHRpbmdzGAEgASgLMhYuYXBwLnYxLkNoYXRBaVNldHRpbmdzIhsKGUxpc3RDaGF0QWlTZXR0aW5nc1JlcXVlc3QiRgoaTGlzdENoYXRBaVNldHRpbmdzUmVzcG9uc2USKAoIc2V0dGluZ3MYASADKAsyFi5hcHAudjEuQ2hhdEFpU2V0dGluZ3MiGQoXR2V0UmVwbHlTZXR0aW5nc1JlcXVlc3QicAoYR2V0UmVwbHlTZXR0aW5nc1Jlc3BvbnNlEicKCHNldHRpbmdzGAEgASgLMhUuYXBwLnYxLlJlcGx5U2V0dGluZ3MSEgoKcnVuc190b2RheRgCIAEoBRIXCg9vcHVzX3J1bnNfdG9kYXkYAyABKAUiQgoXU2V0UmVwbHlTZXR0aW5nc1JlcXVlc3QSJwoIc2V0dGluZ3MYASABKAsyFS5hcHAudjEuUmVwbHlTZXR0aW5ncyJDChhTZXRSZXBseVNldHRpbmdzUmVzcG9uc2USJwoIc2V0dGluZ3MYASABKAsyFS5hcHAudjEuUmVwbHlTZXR0aW5ncypfCgxSZXBseVRyaWdnZXISHQoZUkVQTFlfVFJJR0dFUl9VTlNQRUNJRklFRBAAEhYKElJFUExZX1RSSUdHRVJfT1BFThABEhgKFFJFUExZX1RSSUdHRVJfTUFOVUFMEAIqbQoKUmVwbHlNb2RlbBIbChdSRVBMWV9NT0RFTF9VTlNQRUNJRklFRBAAEhQKEFJFUExZX01PREVMX0FVVE8QARIWChJSRVBMWV9NT0RFTF9TT05ORVQQAhIUChBSRVBMWV9NT0RFTF9PUFVTEAMqWQoKQ29udGFjdEFwcBIbChdDT05UQUNUX0FQUF9VTlNQRUNJRklFRBAAEhgKFENPTlRBQ1RfQVBQX1RFTEVHUkFNEAESFAoQQ09OVEFDVF9BUFBfWkFMTxACKpQBCgtDb250YWN0Um9sZRIcChhDT05UQUNUX1JPTEVfVU5TUEVDSUZJRUQQABIVChFDT05UQUNUX1JPTEVfQk9TUxABEhoKFkNPTlRBQ1RfUk9MRV9DT0xMRUFHVUUQAhIbChdDT05UQUNUX1JPTEVfT1RIRVJfREVQVBADEhcKE0NPTlRBQ1RfUk9MRV9GQU1JTFkQBCp+ChFPcGVuSXRlbURpcmVjdGlvbhIjCh9PUEVOX0lURU1fRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIgoeT1BFTl9JVEVNX0RJUkVDVElPTl9PV05FUl9PV0VTEAESIAocT1BFTl9JVEVNX0RJUkVDVElPTl9USEVZX09XRRACKogBCg5PcGVuSXRlbVN0YXR1cxIgChxPUEVOX0lURU1fU1RBVFVTX1VOU1BFQ0lGSUVEEAASGQoVT1BFTl9JVEVNX1NUQVRVU19PUEVOEAESGQoVT1BFTl9JVEVNX1NUQVRVU19ET05FEAISHgoaT1BFTl9JVEVNX1NUQVRVU19ESVNNSVNTRUQQAyp8CgxEcmFmdE91dGNvbWUSHQoZRFJBRlRfT1VUQ09NRV9VTlNQRUNJRklFRBAAEhYKEkRSQUZUX09VVENPTUVfU0VOVBABEhgKFERSQUZUX09VVENPTUVfRURJVEVEEAISGwoXRFJBRlRfT1VUQ09NRV9ESVNDQVJERUQQAzKACgoVUmVwbHlBc3Npc3RhbnRTZXJ2aWNlElIKD0dldENoYXRBbmFseXNpcxIeLmFwcC52MS5HZXRDaGF0QW5hbHlzaXNSZXF1ZXN0Gh8uYXBwLnYxLkdldENoYXRBbmFseXNpc1Jlc3BvbnNlEl4KE0xpc3RDb250YWN0UHJvZmlsZXMSIi5hcHAudjEuTGlzdENvbnRhY3RQcm9maWxlc1JlcXVlc3QaIy5hcHAudjEuTGlzdENvbnRhY3RQcm9maWxlc1Jlc3BvbnNlEmEKFFVwc2VydENvbnRhY3RQcm9maWxlEiMuYXBwLnYxLlVwc2VydENvbnRhY3RQcm9maWxlUmVxdWVzdBokLmFwcC52MS5VcHNlcnRDb250YWN0UHJvZmlsZVJlc3BvbnNlEmEKFERlbGV0ZUNvbnRhY3RQcm9maWxlEiMuYXBwLnYxLkRlbGV0ZUNvbnRhY3RQcm9maWxlUmVxdWVzdBokLmFwcC52MS5EZWxldGVDb250YWN0UHJvZmlsZVJlc3BvbnNlEkwKDUxpc3RPcGVuSXRlbXMSHC5hcHAudjEuTGlzdE9wZW5JdGVtc1JlcXVlc3QaHS5hcHAudjEuTGlzdE9wZW5JdGVtc1Jlc3BvbnNlEk8KDlVwZGF0ZU9wZW5JdGVtEh0uYXBwLnYxLlVwZGF0ZU9wZW5JdGVtUmVxdWVzdBoeLmFwcC52MS5VcGRhdGVPcGVuSXRlbVJlc3BvbnNlEmQKFUxpc3RDb250YWN0Q2FuZGlkYXRlcxIkLmFwcC52MS5MaXN0Q29udGFjdENhbmRpZGF0ZXNSZXF1ZXN0GiUuYXBwLnYxLkxpc3RDb250YWN0Q2FuZGlkYXRlc1Jlc3BvbnNlElsKElJlY29yZERyYWZ0T3V0Y29tZRIhLmFwcC52MS5SZWNvcmREcmFmdE91dGNvbWVSZXF1ZXN0GiIuYXBwLnYxLlJlY29yZERyYWZ0T3V0Y29tZVJlc3BvbnNlEkwKDUdldFJlcGx5U3RhdHMSHC5hcHAudjEuR2V0UmVwbHlTdGF0c1JlcXVlc3QaHS5hcHAudjEuR2V0UmVwbHlTdGF0c1Jlc3BvbnNlElUKEEdldFJlcGx5U2V0dGluZ3MSHy5hcHAudjEuR2V0UmVwbHlTZXR0aW5nc1JlcXVlc3QaIC5hcHAudjEuR2V0UmVwbHlTZXR0aW5nc1Jlc3BvbnNlElUKEFNldFJlcGx5U2V0dGluZ3MSHy5hcHAudjEuU2V0UmVwbHlTZXR0aW5nc1JlcXVlc3QaIC5hcHAudjEuU2V0UmVwbHlTZXR0aW5nc1Jlc3BvbnNlElgKEUdldENoYXRBaVNldHRpbmdzEiAuYXBwLnYxLkdldENoYXRBaVNldHRpbmdzUmVxdWVzdBohLmFwcC52MS5HZXRDaGF0QWlTZXR0aW5nc1Jlc3BvbnNlElgKEVNldENoYXRBaVNldHRpbmdzEiAuYXBwLnYxLlNldENoYXRBaVNldHRpbmdzUmVxdWVzdBohLmFwcC52MS5TZXRDaGF0QWlTZXR0aW5nc1Jlc3BvbnNlElsKEkxpc3RDaGF0QWlTZXR0aW5ncxIhLmFwcC52MS5MaXN0Q2hhdEFpU2V0dGluZ3NSZXF1ZXN0GiIuYXBwLnYxLkxpc3RDaGF0QWlTZXR0aW5nc1Jlc3BvbnNlQiNaIWFwcC5sb2NhbC9zZXJ2ZXIvZ2VuL2FwcC92MTthcHB2MWIGcHJvdG8z");
 
 /**
  * A person the user keeps a profile of.
@@ -336,6 +336,14 @@ export type GetChatAnalysisResponse = Message<"app.v1.GetChatAnalysisResponse"> 
    * @generated from field: int32 opus_runs_left = 7;
    */
   opusRunsLeft: number;
+
+  /**
+   * When this chat's analysis runs, by its own setting or the default:
+   * OPEN or MANUAL. UNSPECIFIED from older servers: OPEN.
+   *
+   * @generated from field: app.v1.ReplyTrigger trigger = 8;
+   */
+  trigger: ReplyTrigger;
 };
 
 /**
@@ -814,6 +822,25 @@ export type ReplySettings = Message<"app.v1.ReplySettings"> & {
    * @generated from field: int32 opus_cap = 2;
    */
   opusCap: number;
+
+  /**
+   * The defaults of one-to-one chats and of groups (both OPEN at first),
+   * and of the model (AUTO at first). Set in every answer; left UNSPECIFIED
+   * in a request, as older apps do, each keeps its value.
+   *
+   * @generated from field: app.v1.ReplyTrigger private_trigger = 3;
+   */
+  privateTrigger: ReplyTrigger;
+
+  /**
+   * @generated from field: app.v1.ReplyTrigger group_trigger = 4;
+   */
+  groupTrigger: ReplyTrigger;
+
+  /**
+   * @generated from field: app.v1.ReplyModel model = 5;
+   */
+  model: ReplyModel;
 };
 
 /**
@@ -822,6 +849,144 @@ export type ReplySettings = Message<"app.v1.ReplySettings"> & {
  */
 export const ReplySettingsSchema: GenMessage<ReplySettings> = /*@__PURE__*/
   messageDesc(file_app_v1_reply_assistant, 23);
+
+/**
+ * The user's AI settings of one chat.
+ *
+ * @generated from message app.v1.ChatAiSettings
+ */
+export type ChatAiSettings = Message<"app.v1.ChatAiSettings"> & {
+  /**
+   * @generated from field: int64 chat_id = 1 [jstype = JS_NUMBER];
+   */
+  chatId: bigint;
+
+  /**
+   * Reply analyses, so Telegram chats only; UNSPECIFIED follows the default.
+   *
+   * @generated from field: app.v1.ReplyTrigger trigger = 2;
+   */
+  trigger: ReplyTrigger;
+
+  /**
+   * @generated from field: app.v1.ReplyModel model = 3;
+   */
+  model: ReplyModel;
+
+  /**
+   * What the user tells the AI about this chat, for its reply analyses and
+   * its AI panel; up to 2000 characters. Never handed to an AI while the
+   * chat is hidden from AI.
+   *
+   * @generated from field: string instructions = 4;
+   */
+  instructions: string;
+};
+
+/**
+ * Describes the message app.v1.ChatAiSettings.
+ * Use `create(ChatAiSettingsSchema)` to create a new message.
+ */
+export const ChatAiSettingsSchema: GenMessage<ChatAiSettings> = /*@__PURE__*/
+  messageDesc(file_app_v1_reply_assistant, 24);
+
+/**
+ * @generated from message app.v1.GetChatAiSettingsRequest
+ */
+export type GetChatAiSettingsRequest = Message<"app.v1.GetChatAiSettingsRequest"> & {
+  /**
+   * @generated from field: int64 chat_id = 1 [jstype = JS_NUMBER];
+   */
+  chatId: bigint;
+};
+
+/**
+ * Describes the message app.v1.GetChatAiSettingsRequest.
+ * Use `create(GetChatAiSettingsRequestSchema)` to create a new message.
+ */
+export const GetChatAiSettingsRequestSchema: GenMessage<GetChatAiSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_reply_assistant, 25);
+
+/**
+ * @generated from message app.v1.GetChatAiSettingsResponse
+ */
+export type GetChatAiSettingsResponse = Message<"app.v1.GetChatAiSettingsResponse"> & {
+  /**
+   * @generated from field: app.v1.ChatAiSettings settings = 1;
+   */
+  settings?: ChatAiSettings | undefined;
+};
+
+/**
+ * Describes the message app.v1.GetChatAiSettingsResponse.
+ * Use `create(GetChatAiSettingsResponseSchema)` to create a new message.
+ */
+export const GetChatAiSettingsResponseSchema: GenMessage<GetChatAiSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_reply_assistant, 26);
+
+/**
+ * @generated from message app.v1.SetChatAiSettingsRequest
+ */
+export type SetChatAiSettingsRequest = Message<"app.v1.SetChatAiSettingsRequest"> & {
+  /**
+   * @generated from field: app.v1.ChatAiSettings settings = 1;
+   */
+  settings?: ChatAiSettings | undefined;
+};
+
+/**
+ * Describes the message app.v1.SetChatAiSettingsRequest.
+ * Use `create(SetChatAiSettingsRequestSchema)` to create a new message.
+ */
+export const SetChatAiSettingsRequestSchema: GenMessage<SetChatAiSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_reply_assistant, 27);
+
+/**
+ * @generated from message app.v1.SetChatAiSettingsResponse
+ */
+export type SetChatAiSettingsResponse = Message<"app.v1.SetChatAiSettingsResponse"> & {
+  /**
+   * @generated from field: app.v1.ChatAiSettings settings = 1;
+   */
+  settings?: ChatAiSettings | undefined;
+};
+
+/**
+ * Describes the message app.v1.SetChatAiSettingsResponse.
+ * Use `create(SetChatAiSettingsResponseSchema)` to create a new message.
+ */
+export const SetChatAiSettingsResponseSchema: GenMessage<SetChatAiSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_reply_assistant, 28);
+
+/**
+ * @generated from message app.v1.ListChatAiSettingsRequest
+ */
+export type ListChatAiSettingsRequest = Message<"app.v1.ListChatAiSettingsRequest"> & {
+};
+
+/**
+ * Describes the message app.v1.ListChatAiSettingsRequest.
+ * Use `create(ListChatAiSettingsRequestSchema)` to create a new message.
+ */
+export const ListChatAiSettingsRequestSchema: GenMessage<ListChatAiSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_reply_assistant, 29);
+
+/**
+ * @generated from message app.v1.ListChatAiSettingsResponse
+ */
+export type ListChatAiSettingsResponse = Message<"app.v1.ListChatAiSettingsResponse"> & {
+  /**
+   * @generated from field: repeated app.v1.ChatAiSettings settings = 1;
+   */
+  settings: ChatAiSettings[];
+};
+
+/**
+ * Describes the message app.v1.ListChatAiSettingsResponse.
+ * Use `create(ListChatAiSettingsResponseSchema)` to create a new message.
+ */
+export const ListChatAiSettingsResponseSchema: GenMessage<ListChatAiSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_reply_assistant, 30);
 
 /**
  * @generated from message app.v1.GetReplySettingsRequest
@@ -834,7 +999,7 @@ export type GetReplySettingsRequest = Message<"app.v1.GetReplySettingsRequest"> 
  * Use `create(GetReplySettingsRequestSchema)` to create a new message.
  */
 export const GetReplySettingsRequestSchema: GenMessage<GetReplySettingsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 24);
+  messageDesc(file_app_v1_reply_assistant, 31);
 
 /**
  * @generated from message app.v1.GetReplySettingsResponse
@@ -861,7 +1026,7 @@ export type GetReplySettingsResponse = Message<"app.v1.GetReplySettingsResponse"
  * Use `create(GetReplySettingsResponseSchema)` to create a new message.
  */
 export const GetReplySettingsResponseSchema: GenMessage<GetReplySettingsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 25);
+  messageDesc(file_app_v1_reply_assistant, 32);
 
 /**
  * @generated from message app.v1.SetReplySettingsRequest
@@ -878,7 +1043,7 @@ export type SetReplySettingsRequest = Message<"app.v1.SetReplySettingsRequest"> 
  * Use `create(SetReplySettingsRequestSchema)` to create a new message.
  */
 export const SetReplySettingsRequestSchema: GenMessage<SetReplySettingsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 26);
+  messageDesc(file_app_v1_reply_assistant, 33);
 
 /**
  * @generated from message app.v1.SetReplySettingsResponse
@@ -895,7 +1060,83 @@ export type SetReplySettingsResponse = Message<"app.v1.SetReplySettingsResponse"
  * Use `create(SetReplySettingsResponseSchema)` to create a new message.
  */
 export const SetReplySettingsResponseSchema: GenMessage<SetReplySettingsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 27);
+  messageDesc(file_app_v1_reply_assistant, 34);
+
+/**
+ * When a chat's reply analysis runs.
+ *
+ * @generated from enum app.v1.ReplyTrigger
+ */
+export enum ReplyTrigger {
+  /**
+   * Follows the default; in a request for the defaults, keeps the one set.
+   *
+   * @generated from enum value: REPLY_TRIGGER_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Once something waits and the user opens the chat.
+   *
+   * @generated from enum value: REPLY_TRIGGER_OPEN = 1;
+   */
+  OPEN = 1,
+
+  /**
+   * Only when the user asks.
+   *
+   * @generated from enum value: REPLY_TRIGGER_MANUAL = 2;
+   */
+  MANUAL = 2,
+}
+
+/**
+ * Describes the enum app.v1.ReplyTrigger.
+ */
+export const ReplyTriggerSchema: GenEnum<ReplyTrigger> = /*@__PURE__*/
+  enumDesc(file_app_v1_reply_assistant, 0);
+
+/**
+ * The model of a reply analysis. A deep run always asks for the strong one;
+ * without a run of it left, the others use the standard one.
+ *
+ * @generated from enum app.v1.ReplyModel
+ */
+export enum ReplyModel {
+  /**
+   * Follows the default; in a request for the defaults, keeps the one set.
+   *
+   * @generated from enum value: REPLY_MODEL_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The strong model for the boss and chats at NOW, else the standard one.
+   *
+   * @generated from enum value: REPLY_MODEL_AUTO = 1;
+   */
+  AUTO = 1,
+
+  /**
+   * The standard model.
+   *
+   * @generated from enum value: REPLY_MODEL_SONNET = 2;
+   */
+  SONNET = 2,
+
+  /**
+   * The strong model.
+   *
+   * @generated from enum value: REPLY_MODEL_OPUS = 3;
+   */
+  OPUS = 3,
+}
+
+/**
+ * Describes the enum app.v1.ReplyModel.
+ */
+export const ReplyModelSchema: GenEnum<ReplyModel> = /*@__PURE__*/
+  enumDesc(file_app_v1_reply_assistant, 1);
 
 /**
  * The app a profile's person comes from.
@@ -923,7 +1164,7 @@ export enum ContactApp {
  * Describes the enum app.v1.ContactApp.
  */
 export const ContactAppSchema: GenEnum<ContactApp> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 0);
+  enumDesc(file_app_v1_reply_assistant, 2);
 
 /**
  * Who the person is to the user.
@@ -963,7 +1204,7 @@ export enum ContactRole {
  * Describes the enum app.v1.ContactRole.
  */
 export const ContactRoleSchema: GenEnum<ContactRole> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 1);
+  enumDesc(file_app_v1_reply_assistant, 3);
 
 /**
  * Who owes the other an answer or a piece of work.
@@ -995,7 +1236,7 @@ export enum OpenItemDirection {
  * Describes the enum app.v1.OpenItemDirection.
  */
 export const OpenItemDirectionSchema: GenEnum<OpenItemDirection> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 2);
+  enumDesc(file_app_v1_reply_assistant, 4);
 
 /**
  * @generated from enum app.v1.OpenItemStatus
@@ -1026,7 +1267,7 @@ export enum OpenItemStatus {
  * Describes the enum app.v1.OpenItemStatus.
  */
 export const OpenItemStatusSchema: GenEnum<OpenItemStatus> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 3);
+  enumDesc(file_app_v1_reply_assistant, 5);
 
 /**
  * @generated from enum app.v1.DraftOutcome
@@ -1063,7 +1304,7 @@ export enum DraftOutcome {
  * Describes the enum app.v1.DraftOutcome.
  */
 export const DraftOutcomeSchema: GenEnum<DraftOutcome> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 4);
+  enumDesc(file_app_v1_reply_assistant, 6);
 
 /**
  * The reply assistant and the profiles of the user's Telegram and Zalo
@@ -1204,8 +1445,8 @@ export const ReplyAssistantService: GenService<{
     output: typeof GetReplySettingsResponseSchema;
   },
   /**
-   * Changes the daily caps. invalid_argument for daily_cap outside 1 to
-   * 500 or opus_cap outside 0 to daily_cap.
+   * Changes the daily caps and the defaults of every chat. invalid_argument
+   * for daily_cap outside 1 to 500 or opus_cap outside 0 to daily_cap.
    *
    * @generated from rpc app.v1.ReplyAssistantService.SetReplySettings
    */
@@ -1213,6 +1454,40 @@ export const ReplyAssistantService: GenService<{
     methodKind: "unary";
     input: typeof SetReplySettingsRequestSchema;
     output: typeof SetReplySettingsResponseSchema;
+  },
+  /**
+   * The caller's AI settings of one of their chats, of any app, also while
+   * it is hidden from AI. not_found when they are not in it.
+   *
+   * @generated from rpc app.v1.ReplyAssistantService.GetChatAiSettings
+   */
+  getChatAiSettings: {
+    methodKind: "unary";
+    input: typeof GetChatAiSettingsRequestSchema;
+    output: typeof GetChatAiSettingsResponseSchema;
+  },
+  /**
+   * Replaces them; all at their defaults removes them. Every device of the
+   * caller gets UpdateChatAnalysis. not_found as above; invalid_argument
+   * for instructions over 2000 characters.
+   *
+   * @generated from rpc app.v1.ReplyAssistantService.SetChatAiSettings
+   */
+  setChatAiSettings: {
+    methodKind: "unary";
+    input: typeof SetChatAiSettingsRequestSchema;
+    output: typeof SetChatAiSettingsResponseSchema;
+  },
+  /**
+   * The caller's chats whose settings differ from the defaults, the last
+   * changed first (at most 200).
+   *
+   * @generated from rpc app.v1.ReplyAssistantService.ListChatAiSettings
+   */
+  listChatAiSettings: {
+    methodKind: "unary";
+    input: typeof ListChatAiSettingsRequestSchema;
+    output: typeof ListChatAiSettingsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_app_v1_reply_assistant, 0);

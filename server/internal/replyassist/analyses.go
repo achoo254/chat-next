@@ -60,9 +60,13 @@ func (s *Service) GetChatAnalysis(ctx context.Context, owner, chatID int64) (*ap
 		if err != nil {
 			return err
 		}
+		settings, err := loadEffective(ctx, tx, owner, c)
+		if err != nil {
+			return err
+		}
 		out = &appv1.GetChatAnalysisResponse{
 			Analysis: analysis, Profiles: profiles, OpenItems: items, Pending: len(seqs) > 0, PendingSeqs: seqs,
-			RunsLeft: u.runsLeft(), OpusRunsLeft: u.opusLeft(),
+			RunsLeft: u.runsLeft(), OpusRunsLeft: u.opusLeft(), Trigger: triggers[settings.Trigger],
 		}
 		return nil
 	})
