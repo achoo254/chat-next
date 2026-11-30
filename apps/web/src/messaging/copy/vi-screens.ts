@@ -986,6 +986,7 @@ export const viScreens = {
 		attachScreenshot: "Chụp màn hình",
 		attachScreenshotOn: (machine: string) => `Chụp màn hình trên ${machine}`,
 		attachScreenshotBrowser: "Chụp màn hình bằng trình duyệt",
+		shotOnClipboard: "Ảnh đã được chép. Mở một chat rồi dán vào.",
 		nativeShotFailed: "Không gọi được tunelo trên máy này. Bấm lại để chụp bằng trình duyệt.",
 		attachRecordScreen: "Quay màn hình",
 		attachPoll: "Bình chọn",

@@ -7,6 +7,8 @@
 // shortcut opens the same overlay by itself; its picture stays on the
 // clipboard. The shortcut is `capture.hotkey` of the config (Ctrl+Alt+A by
 // default), changed with `tunelo config capture-hotkey` while tunelo runs.
+// An open Chat holds a second one (CaptureShortcut): what the user adds to the
+// tray there goes to the Chat that asked last, and it is let go with the last one.
 //
 // Which binary: TUNELO_CAPTURE_BIN, else `<config>/capture/bin/current/`,
 // else the agent's own folder (as tunelo-term-host). None: no capture, and the
@@ -18,6 +20,10 @@ import { createInterface } from "node:readline";
 
 export const CAPTURE_BINARY = process.platform === "win32" ? "tunelo-capture.exe" : "tunelo-capture";
 export const DEFAULT_HOTKEY = "Ctrl+Alt+A";
+/** The only shortcut an open Chat may hold: a device cannot take the machine's other keys. */
+export const CHAT_HOTKEY = "Alt+S";
+/** The wire version of the tunelo-capture that knows set_chat_hotkey. */
+const CHAT_HOTKEY_WIRE = 2;
 /** A piece of a picture sent to a device. */
 export const PIECE_BYTES = 1024 * 1024;
 /** The overlay must be up this fast after a device asked. */
@@ -48,7 +54,8 @@ type CaptureEvent =
   | { event: "captured"; id: string; origin: string; action: string; file: string; width: number; height: number }
   | { event: "cancelled"; id: string }
   | { event: "error"; id: string; code: string; message: string }
-  | { event: "displays"; id: string };
+  | { event: "displays"; id: string }
+  | { event: "chat_hotkey"; hotkey: string };
 
 export class CaptureUnavailable extends Error {
   constructor(message: string) {
@@ -90,13 +97,16 @@ export class CaptureService {
   private restartMs = RESTART_MIN_MS;
   private restartTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly pending = new Map<string, Pending>();
+  private chatShortcut = false;
+  /** The open Chats holding CHAT_HOTKEY, by their request id, the one that asked last at the end. */
+  private readonly holders = new Map<string, (piece: CapturePiece) => void>();
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly opts: CaptureServiceOptions) {}
 
   /** What MachineInfo.capture says: tunelo-capture runs and its shortcut. */
-  info(): { available: boolean; hotkey: string } {
-    return { available: this.running, hotkey: this.readyHotkey };
+  info(): { available: boolean; hotkey: string; chatShortcut: boolean } {
+    return { available: this.running, hotkey: this.readyHotkey, chatShortcut: this.running && this.chatShortcut };
   }
 
   /** Availability or shortcut changed (devices hear it with the machine's info). */
@@ -164,6 +174,9 @@ export class CaptureService {
         this.running = true;
         this.readyHotkey = event.hotkey;
         this.restartMs = RESTART_MIN_MS;
+        this.chatShortcut = event.wire >= CHAT_HOTKEY_WIRE;
+        // Started again: the open Chats still hold their shortcut.
+        if (this.holders.size > 0) this.writeChatHotkey();
         return this.changed();
       case "opened": {
         const p = this.pending.get(event.id);
@@ -174,7 +187,7 @@ export class CaptureService {
         return;
       }
       case "captured":
-        return this.deliver(event.id, event.file);
+        return this.deliver(event);
       case "cancelled":
         return this.finish(event.id, { outcome: "cancelled", last: true });
       case "error":
@@ -182,6 +195,9 @@ export class CaptureService {
           this.opts.log(`capture: the shortcut could not be registered (${event.message})`);
           this.readyHotkey = "";
           this.changed();
+        } else if (!event.id) {
+          // A shortcut's capture has no device waiting for its error.
+          this.opts.log(`capture: ${event.code} (${event.message})`);
         }
         if (event.id) {
           const p = this.pending.get(event.id);
@@ -189,6 +205,9 @@ export class CaptureService {
           p?.opened(new CaptureUnavailable(event.message));
           this.finish(event.id, { outcome: "failed", message: event.message, last: true });
         }
+        return;
+      case "chat_hotkey":
+        if (event.hotkey === "" && this.holders.size > 0) this.opts.log(`capture: another app has ${CHAT_HOTKEY}, it only works inside Chat`);
         return;
       default:
         return;
@@ -203,20 +222,22 @@ export class CaptureService {
   }
 
   /** The picture to the device that asked, in pieces; the file is deleted after (a shortcut's stays only on the clipboard). */
-  private deliver(id: string, file: string): void {
-    const p = this.pending.get(id);
+  private deliver({ id, origin, action, file }: Extract<CaptureEvent, { event: "captured" }>): void {
+    // Chat's shortcut: only what goes to the tray, to the Chat that asked last.
+    const holder = id === "" && origin === "chat" && action === "main" ? [...this.holders.values()].at(-1) : undefined;
+    const send = this.pending.get(id)?.send ?? holder;
     try {
-      if (!p) return;
+      if (!send) return;
       this.pending.delete(id);
       const bytes = readFileSync(file);
       const name = file.split(/[\\/]/).pop() ?? "screenshot.png";
       for (let offset = 0; offset < bytes.length || offset === 0; offset += PIECE_BYTES) {
         const data = bytes.subarray(offset, Math.min(bytes.length, offset + PIECE_BYTES));
-        p.send({ outcome: "captured", name, mimeType: "image/png", size: bytes.length, offset, data, last: offset + PIECE_BYTES >= bytes.length });
+        send({ outcome: "captured", name, mimeType: "image/png", size: bytes.length, offset, data, last: offset + PIECE_BYTES >= bytes.length });
         if (bytes.length === 0) break;
       }
     } catch (err) {
-      p?.send({ outcome: "failed", message: err instanceof Error ? err.message : String(err), last: true });
+      send?.({ outcome: "failed", message: err instanceof Error ? err.message : String(err), last: true });
     } finally {
       // Only the user's own Save goes outside the out folder; that copy is theirs.
       if (file.startsWith(this.opts.outDir)) rmSync(file, { force: true });
@@ -248,9 +269,31 @@ export class CaptureService {
     });
   }
 
-  /** The device's link closed: its captures still open are forgotten (their pictures are deleted when they come). */
+  /**
+   * An open Chat holds CHAT_HOTKEY until release() or forget(); asking again
+   * (its window came to the front) makes it the one that gets the pictures.
+   */
+  hold(id: string, send: (piece: CapturePiece) => void, lang = ""): void {
+    if (!this.running || !this.chatShortcut) throw new CaptureUnavailable("this machine cannot hold Chat's shortcut");
+    if (lang !== "" && this.write({ cmd: "set_lang", lang })) this.opts.rememberLang?.(lang);
+    const first = this.holders.size === 0;
+    this.holders.delete(id);
+    this.holders.set(id, send);
+    if (first) this.writeChatHotkey();
+  }
+
+  release(id: string): void {
+    if (this.holders.delete(id) && this.holders.size === 0) this.writeChatHotkey();
+  }
+
+  private writeChatHotkey(): void {
+    if (this.chatShortcut) this.write({ cmd: "set_chat_hotkey", capture: this.holders.size > 0 ? CHAT_HOTKEY : "" });
+  }
+
+  /** The device's link closed: its captures still open are forgotten (their pictures are deleted when they come), its shortcut let go. */
   forget(ids: Iterable<string>): void {
     for (const id of ids) {
+      this.release(id);
       const p = this.pending.get(id);
       if (!p) continue;
       clearTimeout(p.timer);

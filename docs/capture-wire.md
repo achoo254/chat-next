@@ -24,6 +24,7 @@ tunelo-capture --out <thư mục ảnh> [--lang vi|en|zh-CN] [--hotkey "Ctrl+Alt
 | `capture_screen` | `id`, `display`: số hoặc `null` (màn hình chính) | Chụp nguyên một màn hình, không giao diện. `tunelo` phải hỏi người dùng trước (chính sách MCP). |
 | `list_displays` | `id` | Danh sách màn hình. |
 | `set_hotkey` | `capture` | Đổi phím tắt (`"Ctrl+Alt+A"`; rỗng là tắt). |
+| `set_chat_hotkey` | `capture` | Phím tắt toàn cục thứ hai, giữ khi có trang Chat đang mở (`"Alt+S"`; rỗng là nhả). Mở lớp phủ với `origin` là `chat`, `id` rỗng. Trả lời bằng `chat_hotkey`. |
 | `set_lang` | `lang`: `vi` \| `en` \| `zh-CN` | Ngôn ngữ lớp phủ từ lần mở sau, kể cả phím tắt. `tunelo` gửi trước `capture_interactive` khi `CaptureRequest` có `lang` (ngôn ngữ Chat đang hiển thị) và lưu vào `capture.json`. |
 | `quit` | | Thoát. |
 
@@ -31,11 +32,12 @@ tunelo-capture --out <thư mục ảnh> [--lang vi|en|zh-CN] [--hotkey "Ctrl+Alt
 
 | Sự kiện | Trường | Khi nào |
 |---|---|---|
-| `ready` | `version` (của tunelo-capture), `wire` (số phiên bản giao thức, hiện là 1), `hotkey` (đã đăng ký, rỗng nếu không) | Ngay khi khởi chạy. |
+| `ready` | `version` (của tunelo-capture), `wire` (số phiên bản giao thức, hiện là 2; từ 2 có `set_chat_hotkey`), `hotkey` (đã đăng ký, rỗng nếu không) | Ngay khi khởi chạy. |
 | `opened` | `id` (rỗng nếu do phím tắt) | Lớp phủ đã hiện trên các màn hình (sau `capture_interactive` hoặc phím tắt). |
 | `captured` | `id` (rỗng nếu do phím tắt), `origin`, `action`: `main` \| `ask_ai` \| `copy` \| `save`, `file`, `width`, `height` | Có ảnh. Ảnh luôn đã nằm trong clipboard; `save` thì `file` nằm trong thư mục Pictures. |
 | `cancelled` | `id` | Người dùng đóng lớp phủ (Esc, chuột phải, nút ×). |
 | `displays` | `id`, `displays`: `[{index, name, width, height, primary}]` | Trả lời `list_displays`. |
+| `chat_hotkey` | `hotkey` (đang giữ; rỗng nếu đã nhả hoặc ứng dụng khác chiếm) | Trả lời `set_chat_hotkey`. |
 | `error` | `id`, `code`, `message` | `code`: `hotkey_taken`, `no_display`, `busy` (đang có lớp phủ), `capture_failed`, `bad_command`. Dòng lệnh sai không được lặp lại trong `message`. |
 
 ## Lớp phủ

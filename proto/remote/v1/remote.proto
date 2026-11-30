@@ -406,6 +406,9 @@ message Frame {
     ContactSuggest contact_suggest = 212;
     // B → A: to the device that asked.
     ContactSuggestState contact_suggest_state = 213;
+    // A → B: an open Chat holds (or lets go) its screenshot shortcut on this
+    // machine, from any app (CaptureInfo.chat_shortcut). Answered with Ack.
+    CaptureShortcut capture_shortcut = 214;
   }
 }
 
@@ -2627,6 +2630,21 @@ message CaptureInfo {
   bool available = 1;
   // The global shortcut that opens it, as "Ctrl+Alt+A"; empty when none.
   string hotkey = 2;
+  // It can hold an open Chat's shortcut too (CaptureShortcut).
+  bool chat_shortcut = 3;
+}
+
+// Held from this request until the empty hotkey or the end of the link. The
+// shortcut opens the overlay at once; what the user adds to the tray goes, as
+// CaptureResult with this request_id (once per picture), only to the device
+// that asked last.
+message CaptureShortcut {
+  // As CaptureRequest's; the same one lets the shortcut go.
+  string request_id = 1;
+  // Only "Alt+S"; empty lets it go.
+  string hotkey = 2;
+  // As CaptureRequest's.
+  string lang = 3;
 }
 
 message CaptureRequest {

@@ -28,6 +28,7 @@ import { pushOnDevice } from "./push/push-device.ts";
 import { createWebPush, loadWebPushClient } from "./push/web-push.ts";
 import { loadPrivacyClient } from "./settings/privacy-api.ts";
 import { accountData, blockedData, myBotsData, notificationSettingsData, privacyData } from "./data/screen-data.ts";
+import { canShareScreen } from "./media/screen-share.ts";
 import { ServicesContext, Toasts, useServices, useUnreadTotals, type Services } from "./data/services.tsx";
 import { ChatStore } from "./data/store.ts";
 import type { ModerationView } from "./moderation/moderation.tsx";
@@ -57,6 +58,7 @@ const MachinesScreen = machinesCode.Component;
 const FeedbackPage = feedbackPageCode.Component;
 /** Advisor's mascot, shown on every screen once loaded: only its loader's chunk is named here (advisor/advisor-loader.tsx). */
 const AdvisorMascot = lazy(() => import("../advisor/advisor-loader.tsx"));
+const CaptureShortcut = lazy(() => import("../machines/capture-shortcut.tsx"));
 
 /**
  * Secondary screens (and the rarer parts of messages) whose code is fetched
@@ -314,6 +316,11 @@ export default function MessagingRoot({ self, route, transport, onSelfChange, on
 				<Suspense fallback={null}>
 					<AdvisorMascot route={route} />
 				</Suspense>
+				{canShareScreen() && (
+					<Suspense fallback={null}>
+						<CaptureShortcut />
+					</Suspense>
+				)}
 			</MachineLinksProvider>
 			<Toast />
 			<AppBadge />

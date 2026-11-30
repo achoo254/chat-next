@@ -27,6 +27,10 @@ màn hình, chú thích) thì phải có một tiến trình chạy ở máy, v�
 - **Bản web (getDisplayMedia + chọn vùng trên trang) giữ lại**: nút trong ô soạn tin dùng `tunelo` khi máy đang mở trang có `tunelo` mới, ngược lại
   dùng bản web như hiện nay.
 
+- **Phím của Chat (⌥S / Alt+S) chạy từ mọi ứng dụng khi Chat đang mở** (30/11/2026): trang Chat nhờ `tunelo` giữ phím, `tunelo-capture` mở lớp phủ
+  ngay, ảnh về khay của chat đang xem; trang cuối cùng đóng thì nhả phím, để ứng dụng khác dùng lại được. Không giữ phím này cả khi Chat đóng.
+  ⌥R chưa làm được vì trình duyệt chỉ cho quay khi người dùng thao tác trong trang: cần bộ quay native.
+
 ## Hệ quả
 
 - CI có job `capture-windows` (fmt, clippy `-D warnings`, test, build release) trên `windows-2022`. Lớp phủ và phím tắt không tự động kiểm được trong CI;

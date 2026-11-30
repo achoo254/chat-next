@@ -81,10 +81,58 @@ describe("tunelo-capture under tunelo", () => {
   it("is available once it says ready, with the shortcut it registered", async () => {
     const { service, children } = setup();
     service.start();
-    expect(service.info()).toEqual({ available: false, hotkey: "" });
+    expect(service.info()).toEqual({ available: false, hotkey: "", chatShortcut: false });
     children[0]?.say({ event: "ready", version: "0.1.0", wire: 1, hotkey: "Ctrl+Alt+A" });
     await until(() => service.info().available);
     expect(service.info().hotkey).toBe("Ctrl+Alt+A");
+    service.close();
+  });
+
+  it("holds Chat's shortcut while a Chat is open and sends its tray pictures to the one that asked last", async () => {
+    const { service, children, outDir } = setup();
+    service.start();
+    const child = children[0] as FakeChild;
+    child.say({ event: "ready", version: "0.1.0", wire: 2, hotkey: "" });
+    await until(() => service.info().chatShortcut);
+    const first: CapturePiece[] = [];
+    const second: CapturePiece[] = [];
+    service.hold("hold-0001", (p) => first.push(p));
+    service.hold("hold-0002", (p) => second.push(p));
+    await until(() => child.commands.length === 1);
+    expect(child.commands).toEqual([{ cmd: "set_chat_hotkey", capture: "Alt+S" }]);
+    const shot = (action: string, origin = "chat") => {
+      const file = join(outDir, `capture-${action}-${origin}.png`);
+      writeFileSync(file, "png");
+      child.say({ event: "captured", id: "", origin, action, file, width: 1, height: 1 });
+      return file;
+    };
+    const tray = shot("main");
+    await until(() => !existsSync(tray));
+    expect([first.length, second.length]).toEqual([0, 1]);
+    // Copied only, or taken with the machine's own shortcut: nothing goes to a Chat.
+    const copied = shot("copy");
+    const own = shot("main", "hotkey");
+    await until(() => !existsSync(copied) && !existsSync(own));
+    expect([first.length, second.length]).toEqual([0, 1]);
+    // The first one came to the front again.
+    service.hold("hold-0001", (p) => first.push(p));
+    const again = shot("main");
+    await until(() => !existsSync(again));
+    expect([first.length, second.length]).toEqual([1, 1]);
+    service.release("hold-0001");
+    service.forget(["hold-0002"]);
+    await until(() => child.commands.length === 2);
+    expect(child.commands[1]).toEqual({ cmd: "set_chat_hotkey", capture: "" });
+    service.close();
+  });
+
+  it("does not hold Chat's shortcut with an older tunelo-capture", async () => {
+    const { service, children } = setup();
+    service.start();
+    children[0]?.say({ event: "ready", version: "0.1.0", wire: 1, hotkey: "" });
+    await until(() => service.info().available);
+    expect(service.info().chatShortcut).toBe(false);
+    expect(() => service.hold("hold-0001", () => undefined)).toThrow(/cannot hold/);
     service.close();
   });
 

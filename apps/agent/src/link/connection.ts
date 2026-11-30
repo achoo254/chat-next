@@ -58,7 +58,7 @@ import type { ChatInbox } from "../chat-inbox/chat-inbox.ts";
 import type { QuickWriter } from "../quick-write/quick-write.ts";
 import type { ReplyAssistant } from "../reply-assistant/analyze-handler.ts";
 import { chatAnalyzeStateBody, contactSuggestStateBody, wireId } from "../reply-assistant/reply-wire.ts";
-import type { CaptureService } from "../capture/capture-service.ts";
+import { CHAT_HOTKEY, type CapturePiece, type CaptureService } from "../capture/capture-service.ts";
 import { captureLangOf } from "../capture/capture-settings.ts";
 import { chatInboxStateBody } from "../chat-inbox/inbox-wire.ts";
 import { CLAUDE_PROVIDER_ID } from "../providers/claude/accounts/paths.ts";
@@ -122,7 +122,7 @@ export type LinkContext = {
   /** The reply assistant's analyses and role guesses (ChatAnalyze, ContactSuggest); absent where the machine has no MCP host (tests). */
   replyAssistant?: Pick<ReplyAssistant, "analyze" | "suggest">;
   /** Screenshots of the machine's screens (tunelo-capture, ADR 0031); absent where the machine has none (tests). */
-  capture?: Pick<CaptureService, "request" | "forget">;
+  capture?: Pick<CaptureService, "request" | "forget" | "hold" | "release">;
 };
 
 /** A capture's id as the device chose it (CaptureRequest). */
@@ -259,7 +259,7 @@ export class Connection {
   private terminal: TerminalConnection | undefined;
   private workspaceLink: WorkspaceLink | undefined;
   /** Where this connection gets the events of the Observatory sessions it watches. */
-  /** Captures this device asked for and has not got yet. */
+  /** Captures this device asked for and has not got yet, and the shortcuts it holds. */
   private readonly captures = new Set<string>();
   private readonly observatorySink: ObservatoryEventSink = (events) => {
     if ((this.socket.buffered?.() ?? 0) > OBSERVATORY_BUFFERED_MAX) return;
@@ -461,20 +461,44 @@ export class Connection {
     if (!capture) return this.send(id, { case: "error", value: refusal("screenshots are not available on this machine", ErrorReason.UNSUPPORTED_REQUEST) });
     if (!CAPTURE_ID.test(requestId)) return this.send(id, { case: "error", value: refusal("not a capture id", ErrorReason.UNSUPPORTED_REQUEST) });
     this.captures.add(requestId);
-    const outcomes = { captured: CaptureOutcome.CAPTURED, cancelled: CaptureOutcome.CANCELLED, failed: CaptureOutcome.FAILED } as const;
     try {
       await capture.request(requestId, (piece) => {
         if (piece.last) this.captures.delete(requestId);
-        const value =
-          piece.outcome === "captured"
-            ? { requestId, outcome: outcomes.captured, name: piece.name, mimeType: piece.mimeType, size: BigInt(piece.size), offset: BigInt(piece.offset), data: piece.data, last: piece.last }
-            : { requestId, outcome: outcomes[piece.outcome], last: true, message: piece.outcome === "failed" ? piece.message : "" };
-        this.send("", { case: "captureResult", value });
+        this.sendCapture(requestId, piece);
       }, captureLangOf(lang) ?? "");
       this.send(id, { case: "ack", value: {} });
     } catch (err) {
       this.captures.delete(requestId);
       this.send(id, { case: "error", value: refusal(err instanceof Error ? err.message : String(err), ErrorReason.UNSUPPORTED_REQUEST) });
+    }
+  }
+
+  private sendCapture(requestId: string, piece: CapturePiece): void {
+    const outcomes = { captured: CaptureOutcome.CAPTURED, cancelled: CaptureOutcome.CANCELLED, failed: CaptureOutcome.FAILED } as const;
+    const value =
+      piece.outcome === "captured"
+        ? { requestId, outcome: outcomes.captured, name: piece.name, mimeType: piece.mimeType, size: BigInt(piece.size), offset: BigInt(piece.offset), data: piece.data, last: piece.last }
+        : { requestId, outcome: outcomes[piece.outcome], last: true, message: piece.outcome === "failed" ? piece.message : "" };
+    this.send("", { case: "captureResult", value });
+  }
+
+  /** An open Chat holds its screenshot shortcut on the machine, or lets it go; the end of the link lets it go too. */
+  private captureShortcutFrame(id: string, requestId: string, hotkey: string, lang: string): void {
+    const refuse = (message: string) => this.send(id, { case: "error", value: refusal(message, ErrorReason.UNSUPPORTED_REQUEST) });
+    const capture = this.ctx.capture;
+    if (!capture) return refuse("screenshots are not available on this machine");
+    if (!CAPTURE_ID.test(requestId)) return refuse("not a capture id");
+    if (hotkey === "") {
+      if (this.captures.delete(requestId)) capture.release(requestId);
+      return this.send(id, { case: "ack", value: {} });
+    }
+    if (hotkey !== CHAT_HOTKEY) return refuse("not a shortcut Chat may hold");
+    try {
+      capture.hold(requestId, (piece) => this.sendCapture(requestId, piece), captureLangOf(lang) ?? "");
+      this.captures.add(requestId);
+      this.send(id, { case: "ack", value: {} });
+    } catch (err) {
+      refuse(err instanceof Error ? err.message : String(err));
     }
   }
 
@@ -975,6 +999,8 @@ export class Connection {
           return this.observatoryFrame(id, b);
         case "captureRequest":
           return this.captureFrame(id, b.value.requestId, b.value.lang);
+        case "captureShortcut":
+          return this.captureShortcutFrame(id, b.value.requestId, b.value.hotkey, b.value.lang);
         case "chatInboxList":
         case "chatInboxSet":
         case "chatInboxRemove": {

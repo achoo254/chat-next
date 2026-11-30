@@ -5,8 +5,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Bumped when a command or an event changes shape; tunelo checks it in `ready`.
-pub const WIRE_VERSION: u32 = 1;
+/// Bumped when commands or events are added or change shape; tunelo reads it in `ready` (2: `set_chat_hotkey`).
+pub const WIRE_VERSION: u32 = 2;
 
 /// Where an interactive capture was asked from: it decides the main button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -14,7 +14,7 @@ pub const WIRE_VERSION: u32 = 1;
 pub enum Origin {
     /// The capture's own shortcut: the main button sends to a chat.
     Hotkey,
-    /// The Chat composer's button: the main button puts the picture in its tray.
+    /// The Chat composer's button, or the shortcut of an open Chat: the main button puts the picture in its tray.
     Chat,
     /// An AI tool (capture_interactive): the main button gives the picture to the AI.
     Ai,
@@ -39,6 +39,10 @@ pub enum Command {
     },
     /// The global shortcut, as "Ctrl+Alt+A"; empty turns it off.
     SetHotkey {
+        capture: String,
+    },
+    /// The second global shortcut, held while a Chat page is open; empty lets it go. Answered with `chat_hotkey`.
+    SetChatHotkey {
         capture: String,
     },
     /// The overlay's language from the next capture on ("vi", "en", "zh-CN").
@@ -101,6 +105,10 @@ pub enum Event {
         id: String,
         displays: Vec<Display>,
     },
+    /// Chat's shortcut as registered now; empty when let go or taken by another app.
+    ChatHotkey {
+        hotkey: String,
+    },
     /// `code`: hotkey_taken, no_display, busy, capture_failed, bad_command.
     Error {
         id: String,
@@ -159,6 +167,10 @@ mod tests {
         assert_eq!(
             parse_command(r#"{"cmd":"set_hotkey","capture":"Ctrl+Alt+A"}"#),
             Ok(Command::SetHotkey { capture: "Ctrl+Alt+A".into() })
+        );
+        assert_eq!(
+            parse_command(r#"{"cmd":"set_chat_hotkey","capture":"Alt+S"}"#),
+            Ok(Command::SetChatHotkey { capture: "Alt+S".into() })
         );
         assert_eq!(
             parse_command(r#"{"cmd":"set_lang","lang":"zh-CN"}"#),

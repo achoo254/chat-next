@@ -8,7 +8,7 @@ import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { LinkHub } from "../../src/machines/link/link-hub.ts";
 import { MachineLink, type Timers } from "../../src/machines/link/machine-link.ts";
-import { captureOn, osOfBrowser, rememberCaptureMachine, resolveCaptureTarget } from "../../src/machines/native-capture.ts";
+import { captureOn, holdCaptureShortcut, osOfBrowser, rememberCaptureMachine, resolveCaptureTarget } from "../../src/machines/native-capture.ts";
 import { defaultAnswer, FakeMachine, until } from "./fake-machine.ts";
 
 const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/158.0 Safari/537.36";
@@ -134,6 +134,31 @@ describe("a screenshot from the machine", () => {
 		expect(file?.type).toBe("image/png");
 		expect(new Uint8Array(await (file as File).arrayBuffer())).toEqual(png);
 		expect(machine.received.some((f) => f.body.case === "captureRequest" && /^cap-/.test(f.body.value.requestId))).toBe(true);
+	});
+
+	it("comes from the shortcut this page holds, again when it comes to the front, until it is let go", async () => {
+		machine.handler = (frame, socket) => {
+			if (frame.body.case === "machineInfoRequest") return [{ case: "machineInfo", value: { name: "Mac mini", capture: { available: true, hotkey: "", chatShortcut: true } } }];
+			if (frame.body.case !== "captureShortcut") return defaultAnswer(frame);
+			const { requestId, hotkey } = frame.body.value;
+			if (hotkey !== "") {
+				const value = { requestId, outcome: CaptureOutcome.CAPTURED, name: "capture-2.png", mimeType: "image/png", size: 3n, offset: 0n, data: Uint8Array.of(1, 2, 3), last: true };
+				setTimeout(() => machine.send(socket, { case: "captureResult", value }), 5);
+			}
+			return [{ case: "ack", value: {} }];
+		};
+		const { hub } = await linkedHub();
+		const asked = () => machine.received.flatMap((f) => (f.body.case === "captureShortcut" ? [f.body.value] : []));
+		const files: (File | null)[] = [];
+		const release = holdCaptureShortcut(hub, "1", (file) => files.push(file));
+		await until(() => files.length === 1, "the first picture");
+		window.dispatchEvent(new Event("focus"));
+		await until(() => files.length === 2, "a second picture with the same id");
+		expect(files.map((f) => f?.name)).toEqual(["capture-2.png", "capture-2.png"]);
+		release();
+		await until(() => asked().length === 3, "let go");
+		expect(asked().map((v) => v.hotkey)).toEqual(["Alt+S", "Alt+S", ""]);
+		expect(new Set(asked().map((v) => v.requestId)).size).toBe(1);
 	});
 
 	it("is nothing when the user closed the overlay, and an error when the machine refuses", async () => {
