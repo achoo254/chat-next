@@ -50,3 +50,24 @@ func TestGifIsStoredAsLoopingClip(t *testing.T) {
 		t.Fatalf("file name = %q, want old.gif", got)
 	}
 }
+
+// A GIF whose type only its bytes tell is a clip or an image the apps play; anything else is not kept.
+func TestGifOfAnUnstatedTypeIsStoredByItsBytes(t *testing.T) {
+	cases := map[string]struct {
+		kind appv1.MediaKind
+		name string
+		ok   bool
+	}{
+		"video/mp4":                {appv1.MediaKind_MEDIA_KIND_VIDEO, "gif.mp4", true},
+		"video/webm":               {appv1.MediaKind_MEDIA_KIND_VIDEO, "gif.webm", true},
+		"image/gif":                {appv1.MediaKind_MEDIA_KIND_PHOTO, "gif.gif", true},
+		"image/webp":               {appv1.MediaKind_MEDIA_KIND_PHOTO, "gif.webp", true},
+		"image/jpeg":               {0, "", false},
+		"application/octet-stream": {0, "", false},
+	}
+	for mime, want := range cases {
+		if kind, name, ok := gifOfType(mime); kind != want.kind || name != want.name || ok != want.ok {
+			t.Errorf("%s: got (%v, %q, %v), want %+v", mime, kind, name, ok, want)
+		}
+	}
+}

@@ -3,7 +3,7 @@
 // fixed picture boxes, album rows of the message list and shared media.
 import type { StoredMessage } from "@achoo254/chat-core";
 import { describe, expect, it } from "vitest";
-import { albumBox, isGif, isSticker, mediaBox } from "../src/messaging/media/box.ts";
+import { albumBox, isGif, isGifImage, isSticker, mediaBox } from "../src/messaging/media/box.ts";
 import {
 	encodeWaveform,
 	fileExt,
@@ -184,5 +184,15 @@ describe("isGif", () => {
 		expect(isGif({ kind: "video", mimeType: "video/mp4", fileName: "holiday.mp4" })).toBe(false);
 		expect(isGif({ kind: "document", mimeType: "video/mp4", fileName: "gif.mp4" })).toBe(false);
 		expect(isGif({ kind: "video", mimeType: "video/webm", fileName: "gif.mp4" })).toBe(false);
+	});
+});
+
+describe("isGifImage", () => {
+	it("tells a GIF the bridge copied as an image from other pictures", () => {
+		expect(isGifImage({ kind: "photo", fileName: "gif.gif" })).toBe(true);
+		expect(isGifImage({ kind: "photo", fileName: "gif.webp" })).toBe(true);
+		expect(isGifImage({ kind: "photo", fileName: "cat.gif" })).toBe(false);
+		expect(isGifImage({ kind: "photo", fileName: "photo.jpg" })).toBe(false);
+		expect(isGifImage({ kind: "document", fileName: "gif.gif" })).toBe(false);
 	});
 });

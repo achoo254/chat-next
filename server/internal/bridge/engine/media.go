@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -142,6 +143,26 @@ func (r *runner) copyFile(ctx context.Context, m bridge.Message) (*appv1.Message
 	return r.storeStream(ctx, med, kind, stream)
 }
 
+// gifHeadLen is how many leading bytes tell the type of a GIF.
+const gifHeadLen = 512
+
+// gifOfType is how a GIF is stored when the other app does not say its type and its
+// bytes do: a clip or an image, under a name the apps tell a GIF by (gif.mp4, gif.gif,
+// gif.webp). ok is false for anything else, such as an error page.
+func gifOfType(mime string) (kind appv1.MediaKind, name string, ok bool) {
+	switch mime {
+	case gifMime:
+		return appv1.MediaKind_MEDIA_KIND_VIDEO, "gif.mp4", true
+	case "video/webm":
+		return appv1.MediaKind_MEDIA_KIND_VIDEO, "gif.webm", true
+	case "image/gif":
+		return appv1.MediaKind_MEDIA_KIND_PHOTO, "gif.gif", true
+	case "image/webp":
+		return appv1.MediaKind_MEDIA_KIND_PHOTO, "gif.webp", true
+	}
+	return 0, "", false
+}
+
 // logTooLarge tells that a file stays in the other app because of its size.
 func (r *runner) logTooLarge(med bridge.Media, size int64) {
 	r.logger.Info("a file over the copy limit is imported as a label", "kind", med.Kind, "size", size, "limit", r.e.cfg.MediaMaxBytes)
@@ -159,8 +180,21 @@ func (r *runner) storeStream(ctx context.Context, med bridge.Media, kind appv1.M
 	}
 	body, unwatch := watched(ctx, stream)
 	defer unwatch()
+	name := fileNameOf(med)
+	if med.Kind == "gif" && med.MimeType == "" {
+		buffered := bufio.NewReader(body)
+		// A file shorter than this, or one that fails, shows again in the upload's own read.
+		head, _ := buffered.Peek(gifHeadLen)
+		mime := media.Sniff(head)
+		var ok bool
+		if kind, name, ok = gifOfType(mime); !ok {
+			r.logger.Warn("a GIF of an unknown type is imported as a label", "mime", mime)
+			return nil, nil
+		}
+		body = buffered
+	}
 	file, err := r.uploadPaced(ctx, media.StreamUpload{
-		Kind: kind, FileName: fileNameOf(med), Body: io.LimitReader(body, limit+1), MaxBytes: limit,
+		Kind: kind, FileName: name, Body: io.LimitReader(body, limit+1), MaxBytes: limit,
 	})
 	if err != nil {
 		r.logger.Warn("storing a file failed; the message is imported with a label", "kind", med.Kind, "reason", err.Error())

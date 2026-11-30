@@ -12,7 +12,7 @@ import { useI18n } from "../../i18n/i18n.tsx";
 import { inlineThumbUrl } from "../data/format.ts";
 import { useConnection, useItem, useServices } from "../data/services.tsx";
 import { AnimatedSticker } from "./animated-sticker.tsx";
-import { boxStyle, isGif, isSticker, isVisual, mediaBox } from "./box.ts";
+import { boxStyle, isGif, isGifImage, isSticker, isVisual, mediaBox } from "./box.ts";
 import { downloadMedia } from "./download.ts";
 import { VideoFrame, FRAME_MAX_BYTES } from "./video-frame.tsx";
 import { fileExt, formatBytes, isAnimatedSticker, isVideoSticker, formatDuration, formatProgress, percent, waveformBars } from "./media-format.ts";
@@ -24,8 +24,9 @@ import "./media.css";
 
 const VOICE_BARS = 40;
 
-/** Rendition of a picture in a bubble: M (800px) when the server made one, else the original. */
+/** Rendition of a picture in a bubble: M (800px) when the server made one, else the original. A GIF that is not too big plays its original. */
 function bubbleSize(media: MediaRef): MediaSizeType | undefined {
+	if (isGifImage(media) && media.size <= FRAME_MAX_BYTES) return undefined;
 	return media.sizes.some((size) => size.type === "m") ? "m" : undefined;
 }
 
@@ -109,6 +110,11 @@ export function PictureView({ chatId, seq, media, size: wantedSize, cell = false
 					<button type="button" className="btn btn-sm" onClick={retry}>
 						{copy.media.retry}
 					</button>
+				</span>
+			)}
+			{isGifImage(media) && (
+				<span className="chip-on-media" aria-hidden="true">
+					GIF
 				</span>
 			)}
 			{video && (

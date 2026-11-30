@@ -11,10 +11,14 @@ import (
 	"app.local/server/internal/bridge"
 )
 
-// Message types that carry a file. The sidecar forwards zca-js's message
+// Message types that carry a file, copied into Chat. The sidecar forwards zca-js's message
 // content as is; for these it is an attachment object (zca-js TAttachmentContent:
 // title, description, href, thumb, childnumber, action, params, type), href being
-// the file on Zalo's CDN. Not yet seen on a real account.
+// the file on Zalo's CDN. Other clients also found the object as JSON text in a
+// string (readAttachment). A voice message is AAC, sometimes with an M4A copy
+// named in params; a GIF is an image or a clip, its type known only from its
+// bytes. Photos, files and videos were seen on a real account (30/11/2026),
+// voice messages and GIFs not yet: their shape is the one other zca-js clients read.
 const (
 	msgTypePhoto = "chat.photo"
 	msgTypeFile  = "share.file"
@@ -72,6 +76,49 @@ type attachment struct {
 // attachmentParams is what the adapter reads of an attachment's params.
 type attachmentParams struct {
 	FileSize looseString `json:"fileSize"`
+	// M4A and M4AURL name the M4A copy of a voice message; clients disagree on the field.
+	M4A    looseString `json:"m4a"`
+	M4AURL looseString `json:"m4aUrl"`
+}
+
+// unquoted is the JSON inside raw when raw is a string holding JSON text, else raw.
+func unquoted(raw json.RawMessage) json.RawMessage {
+	var text string
+	if err := json.Unmarshal(raw, &text); err == nil {
+		return json.RawMessage(text)
+	}
+	return raw
+}
+
+// readAttachment reads the attachment object of a message's content.
+func readAttachment(content json.RawMessage) (attachment, error) {
+	var att attachment
+	err := json.Unmarshal(unquoted(content), &att)
+	return att, err
+}
+
+// readParams reads an attachment's params; what cannot be read is left empty.
+func (att attachment) readParams() attachmentParams {
+	var p attachmentParams
+	if err := json.Unmarshal(unquoted(att.Params), &p); err != nil {
+		return attachmentParams{}
+	}
+	return p
+}
+
+// fileURL is the URL of the file of a message of msgType: href, or for a voice
+// message whose href cannot be fetched, its M4A copy when that can.
+func (att attachment) fileURL(msgType string) string {
+	if msgType != msgTypeVoice || mediaAllowed(att.Href) {
+		return att.Href
+	}
+	p := att.readParams()
+	for _, u := range []string{string(p.M4A), string(p.M4AURL)} {
+		if mediaAllowed(u) {
+			return u
+		}
+	}
+	return att.Href
 }
 
 // messageContent is the text, the files and the entities of a message: a text, a
@@ -100,15 +147,15 @@ func plainContent(ev wireEvent) (string, []bridge.Media) {
 	case msgTypeSticker:
 		return stickerContent(ev.Content)
 	case msgTypePhoto:
-		return fileContent(ev.Content, "photo", labelPhoto)
+		return fileContent(ev, "photo", labelPhoto)
 	case msgTypeFile:
-		return fileContent(ev.Content, "document", labelFile)
+		return fileContent(ev, "document", labelFile)
 	case msgTypeVideo:
-		return fileContent(ev.Content, "video", labelVideo)
+		return fileContent(ev, "video", labelVideo)
 	case msgTypeVoice:
-		return labelVoice, nil
+		return fileContent(ev, "voice", labelVoice)
 	case msgTypeGIF:
-		return labelGIF, nil
+		return fileContent(ev, "gif", labelGIF)
 	}
 	return labelUnsupported, nil
 }
@@ -140,9 +187,9 @@ func stickerContent(content json.RawMessage) (string, []bridge.Media) {
 // fileContent turns an attachment into the file the engine copies. Without a URL
 // on Zalo's CDN there is nothing to fetch: the message is the label instead (with
 // the name of a file, as the engine words a file it did not copy).
-func fileContent(content json.RawMessage, kind, label string) (string, []bridge.Media) {
-	var att attachment
-	if err := json.Unmarshal(content, &att); err != nil {
+func fileContent(ev wireEvent, kind, label string) (string, []bridge.Media) {
+	att, err := readAttachment(ev.Content)
+	if err != nil {
 		return label, nil
 	}
 	name := ""
@@ -152,13 +199,14 @@ func fileContent(content json.RawMessage, kind, label string) (string, []bridge.
 			name = truncateUTF8(name, mediaFileNameMax)
 		}
 	}
-	if !mediaAllowed(att.Href) {
+	url := att.fileURL(string(ev.MsgType))
+	if !mediaAllowed(url) {
 		if name != "" {
 			return strings.TrimSuffix(label, "]") + ": " + name + "]", nil
 		}
 		return label, nil
 	}
-	return "", []bridge.Media{{Ref: mediaRef + att.Href, Kind: kind, Name: name, Size: paramsFileSize(att.Params)}}
+	return "", []bridge.Media{{Ref: mediaRef + url, Kind: kind, Name: name, Size: att.fileSize()}}
 }
 
 // refusedFileHost reports whether ev carries a file whose URL is not one the adapter
@@ -166,28 +214,21 @@ func fileContent(content json.RawMessage, kind, label string) (string, []bridge.
 // log has to tell which host to look into.
 func refusedFileHost(ev wireEvent) (string, bool) {
 	switch string(ev.MsgType) {
-	case msgTypePhoto, msgTypeFile, msgTypeVideo:
+	case msgTypePhoto, msgTypeFile, msgTypeVideo, msgTypeVoice, msgTypeGIF:
 	default:
 		return "", false
 	}
-	var att attachment
-	if err := json.Unmarshal(ev.Content, &att); err != nil || mediaAllowed(att.Href) {
-		return "", false
+	att, err := readAttachment(ev.Content)
+	if err != nil {
+		return "unreadable", true
 	}
-	return logHost(att.Href), true
+	url := att.fileURL(string(ev.MsgType))
+	return logHost(url), !mediaAllowed(url)
 }
 
-// paramsFileSize is the size an attachment's params state, 0 when unknown.
-func paramsFileSize(raw json.RawMessage) int64 {
-	var text string
-	if err := json.Unmarshal(raw, &text); err == nil {
-		raw = json.RawMessage(text)
-	}
-	var p attachmentParams
-	if err := json.Unmarshal(raw, &p); err != nil {
-		return 0
-	}
-	n, err := strconv.ParseInt(string(p.FileSize), 10, 64)
+// fileSize is the size an attachment's params state, 0 when unknown.
+func (att attachment) fileSize() int64 {
+	n, err := strconv.ParseInt(string(att.readParams().FileSize), 10, 64)
 	if err != nil || n < 0 {
 		return 0
 	}

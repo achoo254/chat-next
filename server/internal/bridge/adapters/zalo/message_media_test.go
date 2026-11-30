@@ -99,8 +99,6 @@ func TestMapMessageFileOffTheCDNIsALabel(t *testing.T) {
 // Kinds no real payload shows a downloadable file for stay a label.
 func TestMapMessageUnsupportedKindsStayLabels(t *testing.T) {
 	cases := map[string]string{
-		mediaEvent("chat.voice", `{"href":"`+testFileURL+`"}`):   labelVoice,
-		mediaEvent("chat.gif", `{"href":"`+testPhotoURL+`"}`):    labelGIF,
 		mediaEvent("chat.doodle", `{"href":"`+testPhotoURL+`"}`): labelUnsupported,
 		mediaEvent("chat.location.new", `{"lat":1}`):             labelUnsupported,
 		mediaEvent("chat.recommended", `{"href":"https://a.b"}`): labelUnsupported,
@@ -136,6 +134,45 @@ func TestMapMessageStickerWithoutAUsableIDIsALabel(t *testing.T) {
 		m, _, err := mapMessage(mustEvent(t, mediaEvent("chat.sticker", content)), time.Now())
 		if err != nil || m.Text != labelSticker || len(m.Media) != 0 {
 			t.Errorf("%s: message = %+v, err = %v", content, m, err)
+		}
+	}
+}
+
+func TestMapMessageVoiceAndGIFBecomeFilesToCopy(t *testing.T) {
+	const aac, m4a, off = "https://voice-aac-dl.zdn.vn/v/a.aac", "https://voice-aac-dl.zdn.vn/v/a.m4a", "https://evil.example/a.aac"
+	cases := map[string]struct {
+		event string
+		want  bridge.Media
+	}{
+		"voice": {mediaEvent("chat.voice", `{"href":"`+aac+`","params":"{\"duration\":3500,\"fileSize\":\"2048\",\"m4a\":\"`+m4a+`\"}"}`),
+			bridge.Media{Ref: mediaRef + aac, Kind: "voice", Size: 2048}},
+		"voice without a usable href": {mediaEvent("chat.voice", `{"href":"`+off+`","params":"{\"m4aUrl\":\"`+m4a+`\"}"}`),
+			bridge.Media{Ref: mediaRef + m4a, Kind: "voice"}},
+		"voice as JSON text": {mediaEvent("chat.voice", `"{\"href\":\"`+aac+`\"}"`),
+			bridge.Media{Ref: mediaRef + aac, Kind: "voice"}},
+		// Its type is not known here: the engine reads it from the bytes.
+		"gif": {mediaEvent("chat.gif", `{"href":"https://zalo-gif.zadn.vn/anim/cat.gif","params":"{\"width\":498}"}`),
+			bridge.Media{Ref: mediaRef + "https://zalo-gif.zadn.vn/anim/cat.gif", Kind: "gif"}},
+	}
+	for name, c := range cases {
+		m, _, err := mapMessage(mustEvent(t, c.event), time.Now())
+		if err != nil || m.Text != "" || len(m.Media) != 1 || m.Media[0] != c.want {
+			t.Errorf("%s: message = %+v, err = %v, want media %+v", name, m, err, c.want)
+		}
+	}
+	labels := map[string]string{
+		mediaEvent("chat.voice", `{"href":"`+off+`","params":"{\"m4a\":\"`+off+`\"}"}`): labelVoice,
+		mediaEvent("chat.voice", `"just text"`):                                         labelVoice,
+		mediaEvent("chat.gif", `{"href":"`+off+`"}`):                                    labelGIF,
+	}
+	for event, want := range labels {
+		ev := mustEvent(t, event)
+		m, _, err := mapMessage(ev, time.Now())
+		if err != nil || m.Text != want || len(m.Media) != 0 {
+			t.Errorf("%.100s: message = %+v, err = %v, want %q", event, m, err, want)
+		}
+		if _, refused := refusedFileHost(ev); !refused {
+			t.Errorf("%.100s: the refusal is not logged", event)
 		}
 	}
 }

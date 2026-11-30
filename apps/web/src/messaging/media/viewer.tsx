@@ -14,6 +14,7 @@ import { useItem, useMessage, useServices, useUser, useWindow } from "../data/se
 import { messageKey } from "../data/store.ts";
 import { Modal } from "../ui/parts.tsx";
 import { useUi } from "../ui/ui-context.tsx";
+import { isGifImage } from "./box.ts";
 import { downloadMedia } from "./download.ts";
 import { MediaIcon } from "./media-icons.tsx";
 import { useMediaFile } from "./use-media.ts";
@@ -47,7 +48,8 @@ function frameStyle(media: MediaRef, zoom: number, pan: { x: number; y: number }
 
 function Photo({ message, media, zoom, pan }: { message: StoredMessage; media: MediaRef; zoom: number; pan: { x: number; y: number } }) {
 	const copy = useMediaCopy();
-	const size = media.sizes.some((s) => s.type === "x") ? "x" : undefined;
+	// A GIF moves only as its original.
+	const size = !isGifImage(media) && media.sizes.some((s) => s.type === "x") ? "x" : undefined;
 	const { state, retry } = useMediaFile({ chatId: message.chatId, seq: message.seq, fileId: media.fileId, kind: media.kind, ...(size === undefined ? {} : { size }) });
 	if (state.status === "gone") return <GoneView message={message} />;
 	const thumb = inlineThumbUrl(media.inlineThumb);

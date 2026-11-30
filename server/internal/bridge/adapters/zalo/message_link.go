@@ -147,7 +147,7 @@ func cardContent(content json.RawMessage) (text string, media []bridge.Media, en
 // message type not yet supported shows how to support it.
 func contentShape(content json.RawMessage) (fields, params []string, action string) {
 	var obj map[string]json.RawMessage
-	if err := json.Unmarshal(content, &obj); err != nil {
+	if err := json.Unmarshal(unquoted(content), &obj); err != nil {
 		return nil, nil, ""
 	}
 	fields = fieldNames(obj)
@@ -155,12 +155,8 @@ func contentShape(content json.RawMessage) (fields, params []string, action stri
 	if json.Unmarshal(obj["action"], &raw) == nil && codeWord.MatchString(strings.ReplaceAll(raw, ".", "_")) {
 		action = raw
 	}
-	paramsRaw := obj["params"]
-	if json.Unmarshal(paramsRaw, &raw) == nil {
-		paramsRaw = json.RawMessage(raw)
-	}
 	var p map[string]json.RawMessage
-	if json.Unmarshal(paramsRaw, &p) == nil {
+	if json.Unmarshal(unquoted(obj["params"]), &p) == nil {
 		params = fieldNames(p)
 	}
 	return fields, params, action
