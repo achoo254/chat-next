@@ -65,7 +65,12 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 		if err != nil {
 			return err
 		}
-		opus := (b.Deep || boss || c.InboxLevel == "now") && u.opusLeft() > 0
+		settings, err := loadEffective(ctx, tx, owner, c)
+		if err != nil {
+			return err
+		}
+		strong := b.Deep || settings.Model == "opus" || (settings.Model == "auto" && (boss || c.InboxLevel == "now"))
+		opus := strong && u.opusLeft() > 0
 		if _, err := tx.Exec(ctx, `
 			DELETE FROM reply_analysis_runs WHERE owner_id = $1 AND day < $2::date - 8`, owner, day); err != nil {
 			return fmt.Errorf("replyassist: prune runs: %w", err)
@@ -83,7 +88,7 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 		out = &appv1.BeginChatAnalysisResponse{
 			RunId: runID, FromSeq: from, ThroughSeq: c.LastSeq, PendingSeqs: seqs, Private: c.Private, PeerUserId: c.PeerID,
 			Profiles: profiles, OpenItems: items, VoiceExamples: voice, InboxLevel: inboxLevels[c.InboxLevel], Opus: opus,
-			RunsLeft: u.runsLeft(), OpusRunsLeft: u.opusLeft(),
+			RunsLeft: u.runsLeft(), OpusRunsLeft: u.opusLeft(), Instructions: settings.Instructions,
 		}
 		return nil
 	})

@@ -66,6 +66,15 @@ const (
 	// ReplyAssistantServiceSetReplySettingsProcedure is the fully-qualified name of the
 	// ReplyAssistantService's SetReplySettings RPC.
 	ReplyAssistantServiceSetReplySettingsProcedure = "/app.v1.ReplyAssistantService/SetReplySettings"
+	// ReplyAssistantServiceGetChatAiSettingsProcedure is the fully-qualified name of the
+	// ReplyAssistantService's GetChatAiSettings RPC.
+	ReplyAssistantServiceGetChatAiSettingsProcedure = "/app.v1.ReplyAssistantService/GetChatAiSettings"
+	// ReplyAssistantServiceSetChatAiSettingsProcedure is the fully-qualified name of the
+	// ReplyAssistantService's SetChatAiSettings RPC.
+	ReplyAssistantServiceSetChatAiSettingsProcedure = "/app.v1.ReplyAssistantService/SetChatAiSettings"
+	// ReplyAssistantServiceListChatAiSettingsProcedure is the fully-qualified name of the
+	// ReplyAssistantService's ListChatAiSettings RPC.
+	ReplyAssistantServiceListChatAiSettingsProcedure = "/app.v1.ReplyAssistantService/ListChatAiSettings"
 )
 
 // ReplyAssistantServiceClient is a client for the app.v1.ReplyAssistantService service.
@@ -105,9 +114,19 @@ type ReplyAssistantServiceClient interface {
 	GetReplyStats(context.Context, *connect.Request[v1.GetReplyStatsRequest]) (*connect.Response[v1.GetReplyStatsResponse], error)
 	// The caller's daily caps and today's runs (days in Asia/Saigon).
 	GetReplySettings(context.Context, *connect.Request[v1.GetReplySettingsRequest]) (*connect.Response[v1.GetReplySettingsResponse], error)
-	// Changes the daily caps. invalid_argument for daily_cap outside 1 to
-	// 500 or opus_cap outside 0 to daily_cap.
+	// Changes the daily caps and the defaults of every chat. invalid_argument
+	// for daily_cap outside 1 to 500 or opus_cap outside 0 to daily_cap.
 	SetReplySettings(context.Context, *connect.Request[v1.SetReplySettingsRequest]) (*connect.Response[v1.SetReplySettingsResponse], error)
+	// The caller's AI settings of one of their chats, of any app, also while
+	// it is hidden from AI. not_found when they are not in it.
+	GetChatAiSettings(context.Context, *connect.Request[v1.GetChatAiSettingsRequest]) (*connect.Response[v1.GetChatAiSettingsResponse], error)
+	// Replaces them; all at their defaults removes them. Every device of the
+	// caller gets UpdateChatAnalysis. not_found as above; invalid_argument
+	// for instructions over 2000 characters.
+	SetChatAiSettings(context.Context, *connect.Request[v1.SetChatAiSettingsRequest]) (*connect.Response[v1.SetChatAiSettingsResponse], error)
+	// The caller's chats whose settings differ from the defaults, the last
+	// changed first (at most 200).
+	ListChatAiSettings(context.Context, *connect.Request[v1.ListChatAiSettingsRequest]) (*connect.Response[v1.ListChatAiSettingsResponse], error)
 }
 
 // NewReplyAssistantServiceClient constructs a client for the app.v1.ReplyAssistantService service.
@@ -187,6 +206,24 @@ func NewReplyAssistantServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(replyAssistantServiceMethods.ByName("SetReplySettings")),
 			connect.WithClientOptions(opts...),
 		),
+		getChatAiSettings: connect.NewClient[v1.GetChatAiSettingsRequest, v1.GetChatAiSettingsResponse](
+			httpClient,
+			baseURL+ReplyAssistantServiceGetChatAiSettingsProcedure,
+			connect.WithSchema(replyAssistantServiceMethods.ByName("GetChatAiSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		setChatAiSettings: connect.NewClient[v1.SetChatAiSettingsRequest, v1.SetChatAiSettingsResponse](
+			httpClient,
+			baseURL+ReplyAssistantServiceSetChatAiSettingsProcedure,
+			connect.WithSchema(replyAssistantServiceMethods.ByName("SetChatAiSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		listChatAiSettings: connect.NewClient[v1.ListChatAiSettingsRequest, v1.ListChatAiSettingsResponse](
+			httpClient,
+			baseURL+ReplyAssistantServiceListChatAiSettingsProcedure,
+			connect.WithSchema(replyAssistantServiceMethods.ByName("ListChatAiSettings")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -203,6 +240,9 @@ type replyAssistantServiceClient struct {
 	getReplyStats         *connect.Client[v1.GetReplyStatsRequest, v1.GetReplyStatsResponse]
 	getReplySettings      *connect.Client[v1.GetReplySettingsRequest, v1.GetReplySettingsResponse]
 	setReplySettings      *connect.Client[v1.SetReplySettingsRequest, v1.SetReplySettingsResponse]
+	getChatAiSettings     *connect.Client[v1.GetChatAiSettingsRequest, v1.GetChatAiSettingsResponse]
+	setChatAiSettings     *connect.Client[v1.SetChatAiSettingsRequest, v1.SetChatAiSettingsResponse]
+	listChatAiSettings    *connect.Client[v1.ListChatAiSettingsRequest, v1.ListChatAiSettingsResponse]
 }
 
 // GetChatAnalysis calls app.v1.ReplyAssistantService.GetChatAnalysis.
@@ -260,6 +300,21 @@ func (c *replyAssistantServiceClient) SetReplySettings(ctx context.Context, req 
 	return c.setReplySettings.CallUnary(ctx, req)
 }
 
+// GetChatAiSettings calls app.v1.ReplyAssistantService.GetChatAiSettings.
+func (c *replyAssistantServiceClient) GetChatAiSettings(ctx context.Context, req *connect.Request[v1.GetChatAiSettingsRequest]) (*connect.Response[v1.GetChatAiSettingsResponse], error) {
+	return c.getChatAiSettings.CallUnary(ctx, req)
+}
+
+// SetChatAiSettings calls app.v1.ReplyAssistantService.SetChatAiSettings.
+func (c *replyAssistantServiceClient) SetChatAiSettings(ctx context.Context, req *connect.Request[v1.SetChatAiSettingsRequest]) (*connect.Response[v1.SetChatAiSettingsResponse], error) {
+	return c.setChatAiSettings.CallUnary(ctx, req)
+}
+
+// ListChatAiSettings calls app.v1.ReplyAssistantService.ListChatAiSettings.
+func (c *replyAssistantServiceClient) ListChatAiSettings(ctx context.Context, req *connect.Request[v1.ListChatAiSettingsRequest]) (*connect.Response[v1.ListChatAiSettingsResponse], error) {
+	return c.listChatAiSettings.CallUnary(ctx, req)
+}
+
 // ReplyAssistantServiceHandler is an implementation of the app.v1.ReplyAssistantService service.
 type ReplyAssistantServiceHandler interface {
 	// The newest stored analysis of a chat, the profiles of its people that
@@ -297,9 +352,19 @@ type ReplyAssistantServiceHandler interface {
 	GetReplyStats(context.Context, *connect.Request[v1.GetReplyStatsRequest]) (*connect.Response[v1.GetReplyStatsResponse], error)
 	// The caller's daily caps and today's runs (days in Asia/Saigon).
 	GetReplySettings(context.Context, *connect.Request[v1.GetReplySettingsRequest]) (*connect.Response[v1.GetReplySettingsResponse], error)
-	// Changes the daily caps. invalid_argument for daily_cap outside 1 to
-	// 500 or opus_cap outside 0 to daily_cap.
+	// Changes the daily caps and the defaults of every chat. invalid_argument
+	// for daily_cap outside 1 to 500 or opus_cap outside 0 to daily_cap.
 	SetReplySettings(context.Context, *connect.Request[v1.SetReplySettingsRequest]) (*connect.Response[v1.SetReplySettingsResponse], error)
+	// The caller's AI settings of one of their chats, of any app, also while
+	// it is hidden from AI. not_found when they are not in it.
+	GetChatAiSettings(context.Context, *connect.Request[v1.GetChatAiSettingsRequest]) (*connect.Response[v1.GetChatAiSettingsResponse], error)
+	// Replaces them; all at their defaults removes them. Every device of the
+	// caller gets UpdateChatAnalysis. not_found as above; invalid_argument
+	// for instructions over 2000 characters.
+	SetChatAiSettings(context.Context, *connect.Request[v1.SetChatAiSettingsRequest]) (*connect.Response[v1.SetChatAiSettingsResponse], error)
+	// The caller's chats whose settings differ from the defaults, the last
+	// changed first (at most 200).
+	ListChatAiSettings(context.Context, *connect.Request[v1.ListChatAiSettingsRequest]) (*connect.Response[v1.ListChatAiSettingsResponse], error)
 }
 
 // NewReplyAssistantServiceHandler builds an HTTP handler from the service implementation. It
@@ -375,6 +440,24 @@ func NewReplyAssistantServiceHandler(svc ReplyAssistantServiceHandler, opts ...c
 		connect.WithSchema(replyAssistantServiceMethods.ByName("SetReplySettings")),
 		connect.WithHandlerOptions(opts...),
 	)
+	replyAssistantServiceGetChatAiSettingsHandler := connect.NewUnaryHandler(
+		ReplyAssistantServiceGetChatAiSettingsProcedure,
+		svc.GetChatAiSettings,
+		connect.WithSchema(replyAssistantServiceMethods.ByName("GetChatAiSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	replyAssistantServiceSetChatAiSettingsHandler := connect.NewUnaryHandler(
+		ReplyAssistantServiceSetChatAiSettingsProcedure,
+		svc.SetChatAiSettings,
+		connect.WithSchema(replyAssistantServiceMethods.ByName("SetChatAiSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	replyAssistantServiceListChatAiSettingsHandler := connect.NewUnaryHandler(
+		ReplyAssistantServiceListChatAiSettingsProcedure,
+		svc.ListChatAiSettings,
+		connect.WithSchema(replyAssistantServiceMethods.ByName("ListChatAiSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.ReplyAssistantService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ReplyAssistantServiceGetChatAnalysisProcedure:
@@ -399,6 +482,12 @@ func NewReplyAssistantServiceHandler(svc ReplyAssistantServiceHandler, opts ...c
 			replyAssistantServiceGetReplySettingsHandler.ServeHTTP(w, r)
 		case ReplyAssistantServiceSetReplySettingsProcedure:
 			replyAssistantServiceSetReplySettingsHandler.ServeHTTP(w, r)
+		case ReplyAssistantServiceGetChatAiSettingsProcedure:
+			replyAssistantServiceGetChatAiSettingsHandler.ServeHTTP(w, r)
+		case ReplyAssistantServiceSetChatAiSettingsProcedure:
+			replyAssistantServiceSetChatAiSettingsHandler.ServeHTTP(w, r)
+		case ReplyAssistantServiceListChatAiSettingsProcedure:
+			replyAssistantServiceListChatAiSettingsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -450,4 +539,16 @@ func (UnimplementedReplyAssistantServiceHandler) GetReplySettings(context.Contex
 
 func (UnimplementedReplyAssistantServiceHandler) SetReplySettings(context.Context, *connect.Request[v1.SetReplySettingsRequest]) (*connect.Response[v1.SetReplySettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.SetReplySettings is not implemented"))
+}
+
+func (UnimplementedReplyAssistantServiceHandler) GetChatAiSettings(context.Context, *connect.Request[v1.GetChatAiSettingsRequest]) (*connect.Response[v1.GetChatAiSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.GetChatAiSettings is not implemented"))
+}
+
+func (UnimplementedReplyAssistantServiceHandler) SetChatAiSettings(context.Context, *connect.Request[v1.SetChatAiSettingsRequest]) (*connect.Response[v1.SetChatAiSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.SetChatAiSettings is not implemented"))
+}
+
+func (UnimplementedReplyAssistantServiceHandler) ListChatAiSettings(context.Context, *connect.Request[v1.ListChatAiSettingsRequest]) (*connect.Response[v1.ListChatAiSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.ListChatAiSettings is not implemented"))
 }

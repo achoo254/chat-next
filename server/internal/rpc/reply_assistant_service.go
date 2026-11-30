@@ -103,3 +103,24 @@ func (s *replyAssistantService) SetReplySettings(ctx context.Context, req *conne
 		return &appv1.SetReplySettingsResponse{Settings: settings}, err
 	})
 }
+
+func (s *replyAssistantService) GetChatAiSettings(ctx context.Context, req *connect.Request[appv1.GetChatAiSettingsRequest]) (*connect.Response[appv1.GetChatAiSettingsResponse], error) {
+	return replyCall(ctx, s, req, func(me int64, m *appv1.GetChatAiSettingsRequest) (*appv1.GetChatAiSettingsResponse, error) {
+		settings, err := s.replies.GetChatAiSettings(ctx, me, m.GetChatId())
+		return &appv1.GetChatAiSettingsResponse{Settings: settings}, err
+	})
+}
+
+func (s *replyAssistantService) SetChatAiSettings(ctx context.Context, req *connect.Request[appv1.SetChatAiSettingsRequest]) (*connect.Response[appv1.SetChatAiSettingsResponse], error) {
+	return replyCall(ctx, s, req, func(me int64, m *appv1.SetChatAiSettingsRequest) (*appv1.SetChatAiSettingsResponse, error) {
+		settings, err := s.replies.SetChatAiSettings(ctx, me, m.GetSettings())
+		return &appv1.SetChatAiSettingsResponse{Settings: settings}, err
+	})
+}
+
+func (s *replyAssistantService) ListChatAiSettings(ctx context.Context, req *connect.Request[appv1.ListChatAiSettingsRequest]) (*connect.Response[appv1.ListChatAiSettingsResponse], error) {
+	return replyCall(ctx, s, req, func(me int64, _ *appv1.ListChatAiSettingsRequest) (*appv1.ListChatAiSettingsResponse, error) {
+		list, err := s.replies.ListChatAiSettings(ctx, me)
+		return &appv1.ListChatAiSettingsResponse{Settings: list}, err
+	})
+}
