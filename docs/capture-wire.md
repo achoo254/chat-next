@@ -44,6 +44,7 @@ tunelo-capture --out <thư mục ảnh> [--lang vi|en|zh-CN] [--hotkey "Ctrl+Alt
 
 - Kéo theo hướng bất kỳ để chọn vùng (nhỏ hơn 6 px là bấm, không phải vùng); kéo ra ngoài vùng là chọn lại, khi chưa vẽ gì.
 - Con trỏ là dấu chữ thập khi chưa có vùng và trong lúc đang kéo (chọn vùng hoặc vẽ); thả chuột ra là về mũi tên thường.
-- Thanh công cụ dưới vùng (biến thể A; lên trên khi không đủ chỗ): Khung, Mũi tên, Bút, Chữ, Làm mờ · 4 màu · Hoàn tác · Sao chép, Lưu, Hỏi AI
-  (trừ khi AI tự chụp), nút chính, ×.
+- Hai thanh quanh vùng chọn. **Cột bên phải** (căn đáy vùng): Khung, Mũi tên, Bút, Chữ, Làm mờ · 4 màu · Hoàn tác. **Thanh dưới** (lên trên khi
+  không đủ chỗ): Sao chép, Lưu, Hỏi AI (trừ khi AI tự chụp), nút chính, ×. Cột hết chỗ bên phải thì sang trái, rồi cạnh thanh dưới, cuối cùng mới
+  nằm trong vùng; hai thanh không đè nhau. Bấm vào khe giữa các nút không làm gì.
 - Phím: Esc bỏ vùng rồi mới đóng; Enter là nút chính (đang gõ chữ thì Enter kết thúc chữ); Ctrl/⌘+Z hoàn tác; Ctrl/⌘+C sao chép.

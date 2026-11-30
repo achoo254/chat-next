@@ -1,6 +1,7 @@
 //! Rectangles of a frozen screen frame, in its own pixels: the region a drag
-//! picks (any direction, clamped to the frame) and where the toolbar goes
-//! under it (variant A of the design), flipped above when there is no room.
+//! picks (any direction, clamped to the frame), where the action bar goes
+//! (under it, flipped above when there is no room) and where the tool column
+//! goes (beside it).
 
 /// A rectangle in pixels of a captured monitor (origin at its top left).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,6 +27,10 @@ impl Rect {
 
     pub fn contains(&self, px: i32, py: i32) -> bool {
         px >= self.x && px < self.right() && py >= self.y && py < self.bottom()
+    }
+
+    pub fn overlaps(&self, other: &Rect) -> bool {
+        self.x < other.right() && other.x < self.right() && self.y < other.bottom() && other.y < self.bottom()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -66,9 +71,65 @@ pub fn toolbar_rect(region: Rect, bar_w: u32, bar_h: u32, gap: u32, width: u32, 
     Rect::new(x, y, bar_w, bar_h)
 }
 
+/// Where a `w` × `h` tool column goes for a region whose action bar is `bar`:
+/// on its right, else its left, else beside the bar, its bottom on the
+/// region's where it fits; inside the region's right when there is no room
+/// around it. Within the frame and never on the bar, unless the frame is too
+/// small for both.
+pub fn column_rect(region: Rect, bar: Rect, w: u32, h: u32, gap: u32, width: u32, height: u32) -> Rect {
+    let (cw, ch, gap) = (w as i32, h as i32, gap as i32);
+    let max_y = (height as i32 - ch).max(0);
+    let aligned = (region.bottom() - ch).clamp(0, max_y);
+    let ys = [aligned, bar.y - gap - ch, bar.bottom() + gap];
+    let frame = Rect::new(0, 0, width, height);
+    let free = |x: i32, y: i32| {
+        let r = Rect::new(x, y, w, h);
+        (x >= 0 && y >= 0 && r.right() <= frame.right() && r.bottom() <= frame.bottom() && !r.overlaps(&bar)).then_some(r)
+    };
+    let around = [region.right() + gap, region.x - gap - cw, bar.right() + gap, bar.x - gap - cw];
+    let inside = region.right() - gap - cw;
+    around
+        .iter()
+        .flat_map(|x| ys.iter().map(move |y| (*x, *y)))
+        .filter_map(|(x, y)| free(x, y))
+        .find(|r| !r.overlaps(&region))
+        .or_else(|| ys.iter().find_map(|y| free(inside, *y)))
+        .unwrap_or_else(|| Rect::new(inside.clamp(0, (width as i32 - cw).max(0)), aligned, w, h))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The column for a region, with the bar the overlay gives it.
+    fn column(region: Rect) -> (Rect, Rect) {
+        let bar = toolbar_rect(region, 400, 40, 8, 1920, 1080);
+        (column_rect(region, bar, 42, 330, 8, 1920, 1080), bar)
+    }
+
+    #[test]
+    fn the_column_goes_right_of_the_region_then_left_then_inside() {
+        assert_eq!(column(Rect::new(800, 500, 300, 200)).0, Rect::new(1108, 370, 42, 330));
+        assert_eq!(column(Rect::new(1600, 500, 320, 200)).0, Rect::new(1550, 370, 42, 330));
+        let (inside, bar) = column(Rect::new(0, 0, 1920, 1080));
+        assert_eq!(inside, Rect::new(1870, bar.y - 8 - 330, 42, 330));
+    }
+
+    #[test]
+    fn the_column_is_in_the_frame_and_off_the_bar_and_the_region_wherever_a_small_region_is() {
+        let frame = Rect::new(0, 0, 1920, 1080);
+        for x in (0..=1860).step_by(60) {
+            for y in (0..=1020).step_by(60) {
+                let region = Rect::new(x, y, 60, 60);
+                let (c, bar) = column(region);
+                assert!(
+                    c.x >= 0 && c.y >= 0 && c.right() <= frame.right() && c.bottom() <= frame.bottom(),
+                    "{region:?} {c:?}"
+                );
+                assert!(!c.overlaps(&bar) && !c.overlaps(&region), "{region:?} {bar:?} {c:?}");
+            }
+        }
+    }
 
     #[test]
     fn a_drag_in_any_direction_is_the_same_region() {
