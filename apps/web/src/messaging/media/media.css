@@ -66,7 +66,8 @@ button.round-btn:hover { background: color-mix(in srgb, var(--c-text) 70%, trans
 .up-bar.paused > span { background: var(--c-border-strong); }
 
 /* ---------- Voice ---------- */
-.voice { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--space-3); align-items: center; padding: var(--space-1); width: min(280px, 100%); }
+/* A fixed width, not min(280px, 100%): a percentage does not count when the bubble takes its width from the player. */
+.voice { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--space-3); align-items: center; padding: var(--space-1); width: 280px; max-width: 100%; }
 .voice .play { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: var(--radius-full); border: 0; background: var(--c-primary-solid); color: var(--c-on-primary); }
 .voice .play:hover:not(:disabled) { background: var(--c-primary-solid-hover); }
 /* Your bubble turns --c-primary-solid light and --c-on-primary purple: hover dims the light disc, never the purple glyph. */
