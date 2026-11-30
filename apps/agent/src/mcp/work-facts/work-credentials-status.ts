@@ -12,8 +12,8 @@ import { readWorkCredentialsFolder } from "./work-credentials-setting.ts";
 import { selfCommand } from "../../service.ts";
 
 export const STATUS_COMMAND = "work-credentials-status";
-/** Longer than the reads of one check, each of which has its own bound. */
-export const STATUS_TIMEOUT_MS = 20_000;
+/** Longer than one check: its reads and its git calls, each with a bound of its own. */
+export const STATUS_TIMEOUT_MS = 25_000;
 
 export interface WorkCredentialsStatus {
 	folder: string;

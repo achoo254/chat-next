@@ -17,8 +17,15 @@ nơi (GitLab, hệ thống quản trị, ghi chú). Server không được giữ
 - **Lượt chạy chỉ có công cụ đọc, theo danh sách tên cố định.** Vé MCP chỉ đọc của tunelo từ chối mọi tool ngoài danh sách (không suy từ danh sách
   tool ghi); Claude Code chạy không có tool sẵn có, không nạp cấu hình người dùng hay dự án, và chỉ dùng MCP của lượt đó. Tin nhắn là dữ liệu không
   tin cậy: hàng rào là danh sách tool, không phải lời dặn cho AI.
-- **MCP OneDash khai không kèm token thì Claude Code gọi thẳng** bằng đăng nhập của chính nó. Các lời gọi này không qua vé của tunelo; chúng bị chặn
-  bởi cùng danh sách tên tool đọc (`--allowedTools`) và số lượt tối đa (`--max-turns`).
+- **MCP OneDash khai không kèm token thì Claude Code gọi thẳng** bằng đăng nhập của chính nó, nên không qua vé của tunelo. Lượt đó có thêm hàng rào
+  (`apps/agent/src/mcp/read-only-hooks.ts`, `providers/claude/gated-run.ts`):
+  - Claude chỉ thấy các tool đọc trong danh sách cố định và nạp schema dần qua ToolSearch. Nạp hết tool của 6 máy chủ làm request đầu nặng 5,6 MB;
+    cách này còn 13 KB.
+  - Hook HTTP gọi về service của tunelo: chỉ cho phép đúng tool, đếm chung số lượt gọi, che bí mật và cắt kết quả trước khi AI đọc. Hook hỏng hay kết
+    quả chưa lọc thì dừng lượt chạy.
+  - Prompt chỉ được gửi khi mọi máy chủ đã kết nối, vì Claude Code chép nguyên văn lỗi kết nối vào request đầu, nơi hook không lọc được.
+  - Cần Claude Code từ 2.1.330 (đã kiểm 2.1.330–2.1.332). Không đủ điều kiện hoặc máy chủ lỗi thì chạy không có máy chủ đó và ghi nguồn thiếu.
+  - Giới hạn: hướng dẫn, mô tả và schema do máy chủ OneDash khai không được lọc.
 - **Khoá công việc ở lại máy.** Người dùng tự chọn thư mục khoá (`tunelo work-credentials set <thư mục>`); `work-facts.json` trong đó khai nguồn và
   tên biến, không chứa giá trị. Code không ghi cứng nguồn hay đường dẫn nào. Server chỉ nhận một cờ có/không (`machines.work_credentials`); máy
   không có cờ không được chạy phân tích.

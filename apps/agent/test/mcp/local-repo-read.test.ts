@@ -65,25 +65,36 @@ describe("local clones", () => {
 	test("never show a tracked secret file, by its name or through a link, and read any file name right", async () => {
 		const dir = clone("https://gitlab.example.com/acme/app.git");
 		mkdirSync(join(dir, "deploy"));
+		mkdirSync(join(dir, "modules", "credentials", "service"), { recursive: true });
 		const files: [string, string][] = [
 			[".env.production", "NEEDLE=hidden"],
 			[".env.example", "NEEDLE="],
 			["deploy/server.key", "needle hidden"],
 			["deploy/secrets.yml", "needle: hidden"],
+			["deploy/secrets.prod.yaml", "needle: hidden"],
+			["modules/credentials/service/login.ts", "const needle = 2;"],
+			["modules/credentials/seed.json", '{"needle":"hidden"}'],
+			["modules/credentials/token", "needle hidden"],
 			["src/crlf.ts", "const needle = 1;\r"],
 			// Names Windows does not allow.
 			...(process.platform === "win32" ? [] : ([["src/a:9:b.ts", "needle colon"], ["src/new\nline.ts", "needle newline"], ["src/new\n.env", "needle hidden"]] satisfies [string, string][])),
 		];
 		for (const [name, body] of files) writeFileSync(join(dir, name), `${body}\n`);
-		if (process.platform !== "win32") symlinkSync("../.env.production", join(dir, "src", "link.ts"));
+		if (process.platform !== "win32") {
+			symlinkSync("../.env.production", join(dir, "src", "link.ts"));
+			// Source by the link's name, data of a credentials folder by its target; and the other way round.
+			symlinkSync("../modules/credentials/seed.json", join(dir, "src", "seed.ts"));
+			symlinkSync("../modules/credentials/service/login.ts", join(dir, "src", "secrets.json"));
+		}
 		execFileSync("git", ["-C", dir, "-c", "core.autocrlf=false", "add", "-A", "-f"]);
 		const reader = new LocalRepoReader([{ dir, project: "acme/app" }], () => false, OPEN_GATE);
 		const { matches } = await reader.search("acme/app", "needle");
 		expect(matches.join("\n")).not.toContain("hidden");
-		expect(matches).toEqual(expect.arrayContaining([".env.example:1:NEEDLE=", "src/crlf.ts:1:const needle = 1;\r"]));
+		expect(matches).toEqual(expect.arrayContaining([".env.example:1:NEEDLE=", "modules/credentials/service/login.ts:1:const needle = 2;", "src/crlf.ts:1:const needle = 1;\r"]));
 		if (process.platform !== "win32") expect(matches).toEqual(expect.arrayContaining(["src/a:9:b.ts:1:needle colon", "src/new\nline.ts:1:needle newline"]));
-		for (const path of [".env.production", "deploy/server.key", "deploy/../.env.production", "deploy/secrets.yml"]) await expect(reader.read("acme/app", path)).rejects.toThrow("secret file");
-		if (process.platform !== "win32") await expect(reader.read("acme/app", "src/link.ts")).rejects.toThrow("secret file");
+		for (const path of [".env.production", "deploy/server.key", "deploy/../.env.production", "deploy/secrets.yml", "deploy/secrets.prod.yaml", "modules/credentials/seed.json", "modules/credentials/token"]) await expect(reader.read("acme/app", path)).rejects.toThrow("secret file");
+		if (process.platform !== "win32") for (const path of ["src/link.ts", "src/seed.ts", "src/secrets.json"]) await expect(reader.read("acme/app", path)).rejects.toThrow("secret file");
+		expect(await reader.read("acme/app", "modules/credentials/service/login.ts")).toContain("needle = 2");
 		expect(await reader.read("acme/app", ".env.example")).toContain("NEEDLE=");
 	});
 

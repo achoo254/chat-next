@@ -25,8 +25,10 @@ export async function serveLoopback(handler: (req: http.IncomingMessage, body: s
 	};
 }
 
-/** One scripted answer of the model: tools it calls, or its last words. */
-export type ModelTurn = { tools: string[] } | { text: string };
+/** A tool the model calls, with its input ({} when only named). */
+export type ModelCall = string | { name: string; input: object };
+/** One scripted answer of the model: tools it calls, its last words, or the API's refusal. */
+export type ModelTurn = { tools: ModelCall[] } | { text: string } | { status: number; message: string };
 
 export interface FakeAnthropicApi extends LoopbackServer {
 	/** Every request's path and body. */
@@ -42,15 +44,20 @@ export async function startFakeAnthropicApi(script: readonly ModelTurn[]): Promi
 		if (path !== "/v1/messages") return void res.writeHead(200, { "content-type": "application/json" }).end('{"input_tokens":10}');
 		const turn = script[Math.min(next, script.length - 1)] ?? { text: "" };
 		const id = next++;
-		const calls = "tools" in turn;
+		if ("status" in turn) {
+			const error = { type: "invalid_request_error", message: turn.message };
+			return void res.writeHead(turn.status, { "content-type": "application/json", "x-should-retry": "false" }).end(JSON.stringify({ type: "error", error }));
+		}
+		const called = "tools" in turn ? turn.tools.map((call) => (typeof call === "string" ? { name: call, input: {} } : call)) : [];
+		const calls = called.length > 0;
 		const usage = { input_tokens: 1, output_tokens: 1 };
-		const blocks = calls ? turn.tools.map((name, i) => ({ type: "tool_use", id: `toolu_${id}_${i}`, name, input: {} })) : [{ type: "text", text: "" }];
+		const blocks = calls ? called.map(({ name }, i) => ({ type: "tool_use", id: `toolu_${id}_${i}`, name, input: {} })) : [{ type: "text", text: "" }];
 		const send = (type: string, data: object) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
 		res.writeHead(200, { "content-type": "text/event-stream" });
 		send("message_start", { message: { id: `msg_${id}`, type: "message", role: "assistant", model: "fake", content: [], stop_reason: null, stop_sequence: null, usage } });
 		for (const [index, block] of blocks.entries()) {
 			send("content_block_start", { index, content_block: block });
-			send("content_block_delta", { index, delta: "text" in turn ? { type: "text_delta", text: turn.text } : { type: "input_json_delta", partial_json: "{}" } });
+			send("content_block_delta", { index, delta: "text" in turn ? { type: "text_delta", text: turn.text } : { type: "input_json_delta", partial_json: JSON.stringify(called[index]?.input ?? {}) } });
 			send("content_block_stop", { index });
 		}
 		send("message_delta", { delta: { stop_reason: calls ? "tool_use" : "end_turn", stop_sequence: null }, usage });
@@ -67,8 +74,26 @@ export interface FakeDirectMcp extends LoopbackServer {
 	authorizations: string[];
 }
 
+export interface FakeTool {
+	name: string;
+	description: string;
+	inputSchema: object;
+}
+
+/** `total` tools the size of a real server's (schemas of 1,000 to 5,500 characters): the named ones, then others. */
+export function realisticTools(names: readonly string[], total: number): FakeTool[] {
+	const verbs = ["create", "update", "delete", "restart", "deploy", "list", "get"];
+	const others = Array.from({ length: Math.max(0, total - names.length) }, (_, i) => `${verbs[i % verbs.length] ?? ""}_thing_${i}`);
+	return [...names, ...others].map((name, i) => {
+		const size = 1000 + ((i * 977) % 4500);
+		const properties: Record<string, object> = {};
+		for (let k = 0; JSON.stringify({ type: "object", properties }).length < size; k++) properties[`field_${k}`] = { type: "string", description: "A field of the tool, to keep only what matches it in the system the server runs." };
+		return { name, description: `${name}: ${"what the tool is for, in the words of its server. ".repeat(5)}`, inputSchema: { type: "object", properties } };
+	});
+}
+
 /** An MCP server at `<url>/mcp` offering `tools`, each answering `result`. */
-export async function startFakeDirectMcp(tools: readonly string[], result: object): Promise<FakeDirectMcp> {
+export async function startFakeDirectMcp(tools: readonly (string | FakeTool)[], result: object): Promise<FakeDirectMcp> {
 	const calls: string[] = [];
 	const authorizations: string[] = [];
 	const server = await serveLoopback((req, body, res) => {
@@ -79,7 +104,7 @@ export async function startFakeDirectMcp(tools: readonly string[], result: objec
 		if (message.id === undefined) return void res.writeHead(202).end();
 		const answer = (value: object) => void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: value }));
 		if (message.method === "initialize") return answer({ protocolVersion: message.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "fake", version: "0" } });
-		if (message.method === "tools/list") return answer({ tools: tools.map((name) => ({ name, description: name, inputSchema: { type: "object" } })) });
+		if (message.method === "tools/list") return answer({ tools: tools.map((tool) => (typeof tool === "string" ? { name: tool, description: tool, inputSchema: { type: "object" } } : tool)) });
 		if (message.method !== "tools/call") return answer({});
 		calls.push(message.params?.name ?? "");
 		answer(result);

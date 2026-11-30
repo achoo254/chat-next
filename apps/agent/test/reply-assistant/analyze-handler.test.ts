@@ -9,7 +9,9 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { MachineApiError } from "../../src/machine-api.ts";
 import { ToolTable } from "../../src/mcp/groups.ts";
 import type { WorkCredentials } from "../../src/mcp/work-facts/work-credentials.ts";
-import { type AnalysisTurn, TurnFailed } from "../../src/providers/claude/analysis-runner.ts";
+import type { AnalysisTurn } from "../../src/providers/claude/analysis-runner.ts";
+import { ServersUnavailable } from "../../src/providers/claude/gated-run.ts";
+import { TurnFailed } from "../../src/providers/claude/turn-failure.ts";
 import { type AnalyzeState, ReplyAssistant, type ReplyAssistantDeps, type SuggestState } from "../../src/reply-assistant/analyze-handler.ts";
 import type { BeginAnalysis, PutAnalysis } from "../../src/reply-assistant/reply-machine-api.ts";
 import { RUN_DEADLINE_MS } from "../../src/reply-assistant/run-deadline.ts";
@@ -146,8 +148,10 @@ describe("a reply analysis", () => {
 		h.run();
 		await h.settled();
 		expect(h.turns[0]?.direct).toEqual([{ name: "dash-prod", url: "https://dash.example.com/mcp" }]);
-		expect(h.turns[0]?.maxTurns).toBe(10);
+		// Three more than without them: a search for tools is a turn too.
+		expect(h.turns[0]?.maxTurns).toBe(13);
 		expect(h.turns[0]?.prompt).toContain("máy chủ dash-prod");
+		expect(h.turns[0]?.prompt).toContain("«select:mcp__dash-prod__list_hosts»");
 
 		const none = harness();
 		none.run();
@@ -248,8 +252,49 @@ describe("a reply analysis", () => {
 describe("the servers claude reaches itself", () => {
 	const DIRECT: WorkCredentials = { ...CREDS, sources: { ...CREDS.sources, onedashDirect: [{ name: "dash-prod", url: "https://dash.example.com/mcp" }] } };
 
-	test("a turn ended because an answer could not be filtered is tried again without them", async () => {
-		const h = harness({ creds: DIRECT, answers: [new TurnFailed("unfiltered-answer"), GOOD] });
+	const missing = (h: ReturnType<typeof harness>): unknown => (JSON.parse(h.puts[0]?.resultJson ?? "{}") as { missing_sources?: unknown }).missing_sources;
+
+	test.each(["claude-refused", "claude-start", "mcp-off"] as const)("are not the cause of %s: nothing is tried again", async (code) => {
+		const h = harness({ creds: DIRECT, answers: [new TurnFailed(code), GOOD] });
+		h.run();
+		await h.settled();
+		expect(h.turns).toHaveLength(1);
+		expect(h.states.at(-1)?.status).toBe("failed");
+	});
+
+	test("a failure is tried again once, and only when there were any", async () => {
+		const twice = harness({ creds: DIRECT, answers: [new TurnFailed("claude-error"), new TurnFailed("claude-error"), GOOD] });
+		twice.run();
+		await twice.settled();
+		expect(twice.turns).toHaveLength(2);
+		expect(twice.states.at(-1)?.status).toBe("failed");
+		const none = harness({ answers: [new TurnFailed("claude-error"), GOOD] });
+		none.run();
+		await none.settled();
+		expect(none.turns).toHaveLength(1);
+	});
+
+	test("those not connected are left out before anything is spent, then all of them, and the result names them", async () => {
+		const three: WorkCredentials = { ...CREDS, sources: { ...CREDS.sources, onedashDirect: ["a", "b", "c"].map((n) => ({ name: `dash-${n}`, url: `https://${n}.example.com/mcp` })) } };
+		const one = harness({ creds: three, answers: [new ServersUnavailable(["dash-b"]), "not json", GOOD] });
+		one.run();
+		await one.settled();
+		expect(one.turns.map((t) => t.direct?.map((s) => s.name))).toEqual([["dash-a", "dash-b", "dash-c"], ["dash-a", "dash-c"], ["dash-a", "dash-c"]]);
+		// Starting again is no try: the wrong answer still got its second one.
+		expect(one.logs.at(-1)).toContain("2 tries");
+		expect(missing(one)).toEqual(["OneDash dash-b"]);
+
+		const more = harness({ creds: three, answers: [new ServersUnavailable(["dash-b"]), new ServersUnavailable(["dash-a"]), GOOD] });
+		more.run();
+		await more.settled();
+		expect(more.turns.map((t) => t.direct?.length ?? 0)).toEqual([3, 2, 0]);
+		expect(more.begins).toHaveLength(1);
+		expect(missing(more)).toEqual(["OneDash dash-a", "OneDash dash-b", "OneDash dash-c"]);
+		expect(more.tickets.every((t) => t.released)).toBe(true);
+	});
+
+	test.each(["unfiltered-answer", "claude-error", "claude-exit", "claude-output", "claude-empty", "claude-timeout"] as const)("a turn that failed with them (%s) is tried again without them, and the result names them", async (code) => {
+		const h = harness({ creds: DIRECT, answers: [new TurnFailed(code), GOOD] });
 		h.run();
 		await h.settled();
 		expect(h.states.at(-1)?.status).toBe("done");
@@ -257,6 +302,8 @@ describe("the servers claude reaches itself", () => {
 		expect(h.tickets[0]?.direct).toContain("mcp__dash-prod__list_hosts");
 		expect(h.tickets[1]?.direct).toEqual([]);
 		expect(h.turns[1]?.prompt).toContain("Nguồn máy này không có: OneDash dash-prod.");
+		expect(missing(h)).toEqual(["OneDash dash-prod"]);
+		expect(h.begins).toHaveLength(1);
 	});
 
 	test.each(["2.1.329", "1.0.0", "unknown"])("are left out, and named missing, with a claude whose hooks are not known to hold (%s)", async (version) => {

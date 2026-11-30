@@ -20,11 +20,21 @@
 //   filtered, or text filtering would not change (a short error). Otherwise
 //   the turn ends there. `onFailure: "block"` ends it too when this hook
 //   fails, and so when the service is gone.
+// - ToolSearch, the one built-in tool, loads the schemas of direct tools. It
+//   can load every tool at once (a large or negative max_results, many names,
+//   a short name that fits every server), so PreToolUse takes a whole
+//   max_results of at most READ_ONLY_SEARCH_TOOLS, or that many full names
+//   the turn may call, and counts each search. PostToolBatch lets through
+//   only that many references to tools the turn may call, or text that needs
+//   no filtering. The schemas themselves, and what a
+//   server says about itself as it connects (its instructions), come as the
+//   server wrote them: no hook sees them. What a server that fails to connect
+//   says never comes: the prompt waits for every server (gated-run.ts).
 // The environment (guardedTurnEnv) keeps Claude Code from sending a long raw
 // answer to its token count, or writing it to a file, before the hooks see it.
 import { SESSION_MCP_SERVER } from "./session-mcp-server.ts";
 import { HTTP_TICKET_ENV } from "./session-tickets.ts";
-import { CALLS_SPENT, NOT_READ_ONLY, READ_ONLY_RESULT_MAX_CHARS, type ReadOnlyRuns, cutText, readOnlyExposedNames } from "./read-only-scope.ts";
+import { CALLS_SPENT, NOT_READ_ONLY, READ_ONLY_MAX_SEARCHES, READ_ONLY_RESULT_MAX_CHARS, READ_ONLY_SEARCH_TOOLS, type ReadOnlyRuns, cutText, readOnlyExposedNames } from "./read-only-scope.ts";
 import { redact } from "./redact.ts";
 
 export const READ_ONLY_HOOK_PATH = "/read-only-hook";
@@ -32,6 +42,10 @@ export const READ_ONLY_HOOK_PATH = "/read-only-hook";
 export const MIN_GUARDED_CLAUDE_VERSION = "2.1.330";
 /** Seconds; far above what the service needs, and bounded by the turn's own timeout. */
 const HOOK_TIMEOUT_S = 10;
+/** Claude Code's tool that loads other tools' schemas. */
+export const TOOL_SEARCH = "ToolSearch";
+export const SEARCH_TOO_WIDE = `Load at most ${READ_ONLY_SEARCH_TOOLS} tools in one search: "select:" with full tool names of the list, or keywords with max_results from 1 to ${READ_ONLY_SEARCH_TOOLS}.`;
+export const SEARCHES_SPENT = `This analysis has used its ${READ_ONLY_MAX_SEARCHES} searches: use the tools already loaded.`;
 const OWN_PREFIX = `mcp__${SESSION_MCP_SERVER}__`;
 const OWN_TOOLS: ReadonlySet<string> = new Set(readOnlyExposedNames().map((name) => `${OWN_PREFIX}${name}`));
 
@@ -57,10 +71,11 @@ export function readOnlyHookSettings(mcpUrl: string): { hooks: Record<string, un
 /**
  * A guarded turn's environment: every MCP answer stays whole for the hooks.
  * Past its default limit, Claude Code would first send the raw answer to the
- * API's token count, then write it to a file.
+ * API's token count, then write it to a file. Tools are loaded on demand,
+ * whatever the machine's own setting.
  */
 export function guardedTurnEnv(): Record<string, string> {
-	return { MAX_MCP_OUTPUT_TOKENS: "100000000", ENABLE_MCP_LARGE_OUTPUT_FILES: "false" };
+	return { MAX_MCP_OUTPUT_TOKENS: "100000000", ENABLE_MCP_LARGE_OUTPUT_FILES: "false", ENABLE_TOOL_SEARCH: "true" };
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -75,26 +90,55 @@ function textOf(response: unknown): string | undefined {
 	return texts.every((text) => text !== undefined) ? texts.join("\n") : undefined;
 }
 
-function beforeTool(runs: ReadOnlyRuns, ticket: string, tool: string): HookAnswer {
+const ALLOW: HookAnswer = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } };
+
+/** The search can load at most READ_ONLY_SEARCH_TOOLS tools. */
+function isNarrowSearch(runs: ReadOnlyRuns, ticket: string, input: Record<string, unknown>): boolean {
+	const { query, max_results: max = READ_ONLY_SEARCH_TOOLS } = input;
+	if (typeof query !== "string" || typeof max !== "number" || !Number.isInteger(max) || max < 1 || max > READ_ONLY_SEARCH_TOOLS) return false;
+	const select = /^\s*select\s*:(.*)$/is.exec(query);
+	if (!select) return true;
+	const names = (select[1] ?? "").split(",").map((name) => name.trim());
+	return names.length <= READ_ONLY_SEARCH_TOOLS && names.every((name) => OWN_TOOLS.has(name) || runs.allowsDirect(ticket, name));
+}
+
+function beforeSearch(runs: ReadOnlyRuns, ticket: string, input: Record<string, unknown>): HookAnswer {
+	if (!isNarrowSearch(runs, ticket, input)) return deny(SEARCH_TOO_WIDE);
+	return runs.takeSearch(ticket) ? ALLOW : deny(SEARCHES_SPENT);
+}
+
+function beforeTool(runs: ReadOnlyRuns, ticket: string, tool: string, input: Record<string, unknown>): HookAnswer {
 	if (OWN_TOOLS.has(tool)) return {};
+	if (tool === TOOL_SEARCH) return beforeSearch(runs, ticket, input);
 	if (!runs.allowsDirect(ticket, tool)) return deny(NOT_READ_ONLY);
 	if (!runs.take(ticket)) return deny(CALLS_SPENT);
-	return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } };
+	return ALLOW;
 }
 
 function afterTool(runs: ReadOnlyRuns, ticket: string, tool: string, response: unknown): HookAnswer {
-	if (OWN_TOOLS.has(tool)) return {};
+	// A search's answer is references, which the batch checks: there is no text to filter.
+	if (OWN_TOOLS.has(tool) || tool === TOOL_SEARCH) return {};
 	const text = textOf(response);
 	const filtered = text === undefined ? "(this answer is not text, so it was left out)" : cutText(redact(text));
 	runs.keepFiltered(ticket, filtered);
 	return { hookSpecificOutput: { hookEventName: "PostToolUse", updatedToolOutput: filtered } };
 }
 
-/** Every direct answer the model is about to get is filtered, or needs no filtering. */
+/** Only references to tools the turn may call, no more than one search may load. */
+function isSafeReferences(runs: ReadOnlyRuns, ticket: string, response: unknown): boolean {
+	if (!Array.isArray(response) || response.length > READ_ONLY_SEARCH_TOOLS) return false;
+	return response.map(record).every(({ type, tool_name: name, ...rest }) => {
+		if (type !== "tool_reference" || typeof name !== "string" || Object.keys(rest).length > 0) return false;
+		return OWN_TOOLS.has(name) || runs.allowsDirect(ticket, name);
+	});
+}
+
+/** Every direct answer the model is about to get is filtered, or needs no filtering; a search's is safe references. */
 function safeBatch(runs: ReadOnlyRuns, ticket: string, calls: unknown): boolean {
 	if (!Array.isArray(calls)) return false;
 	return calls.map(record).every((call) => {
 		if (typeof call.tool_name === "string" && OWN_TOOLS.has(call.tool_name)) return true;
+		if (call.tool_name === TOOL_SEARCH && isSafeReferences(runs, ticket, call.tool_response)) return true;
 		const text = textOf(call.tool_response);
 		if (text === undefined) return false;
 		return runs.wasFiltered(ticket, text) || (text.length <= READ_ONLY_RESULT_MAX_CHARS && redact(text) === text);
@@ -108,7 +152,7 @@ export function readOnlyHookAnswer(runs: ReadOnlyRuns, ticket: string, input: st
 		const tool = typeof event.tool_name === "string" ? event.tool_name : "";
 		switch (event.hook_event_name) {
 			case "PreToolUse":
-				return beforeTool(runs, ticket, tool);
+				return beforeTool(runs, ticket, tool, record(event.tool_input));
 			case "PostToolUse":
 				return afterTool(runs, ticket, tool, event.tool_response);
 			case "PostToolBatch":

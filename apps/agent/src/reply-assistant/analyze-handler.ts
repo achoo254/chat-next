@@ -10,7 +10,7 @@
 // turn, PutChatAnalysis. The log names the chat, the model, the time, the
 // tool calls and a failure's fixed code (run-failure.ts), never content.
 import { CLAUDE_TIER_MODEL } from "../core/model-router.ts";
-import { putOf } from "./analysis-result.ts";
+import { putOf, withMissing } from "./analysis-result.ts";
 import { analysisPrompt } from "./analysis-prompt.ts";
 import { analysisResultSchema } from "./analysis-schema.ts";
 import { type ChatCall, readChatWindow } from "./chat-window.ts";
@@ -95,7 +95,7 @@ export class ReplyAssistant {
 			};
 			const outcome = await runReadOnlyTurn(this.deps, setup, request, deadline);
 			const durationMs = now() - started;
-			const analysisId = await this.deps.api.put(secret, putOf(begin, outcome.value, { chatId, model, durationMs }));
+			const analysisId = await this.deps.api.put(secret, putOf(begin, withMissing(outcome.value, outcome.unused), { chatId, model, durationMs }));
 			this.deps.log(`reply assistant: chat ${chatId} ${model} done in ${durationMs} ms, ${outcome.toolCalls} tool calls, ${outcome.tries} tries${analysisId === 0 ? " (a newer analysis was stored)" : ""}`);
 			emit({ status: "done", analysisId, model });
 		} catch (err) {

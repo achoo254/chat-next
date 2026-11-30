@@ -22,6 +22,14 @@ export const READ_ONLY_APP_TOOLS: Readonly<Partial<Record<GroupName, readonly st
 
 /** Tool calls one ticket (one turn) may make, those to another MCP server included. */
 export const READ_ONLY_MAX_CALLS = 8;
+/**
+ * Schemas of direct tools are loaded by searching: at most this many searches
+ * a turn, of at most this many tools each. They read no data, so they are
+ * counted apart from the calls; together they bound what they add to every
+ * later request (a schema is a few KB).
+ */
+export const READ_ONLY_MAX_SEARCHES = 3;
+export const READ_ONLY_SEARCH_TOOLS = 5;
 /** Characters of one result an AI turn reads; the rest is cut with a note. */
 export const READ_ONLY_RESULT_MAX_CHARS = 16 * 1024;
 
@@ -65,6 +73,8 @@ interface Run {
 	workFacts?: ToolTable;
 	/** The tools of other MCP servers the turn may call, by the AI's name for them (`mcp__<server>__<tool>`). */
 	direct: ReadonlySet<string>;
+	/** Searches for those tools' schemas made so far. */
+	searches: number;
 	/** The filtered answers of those tools the turn was given. */
 	filtered: Set<string>;
 }
@@ -74,7 +84,7 @@ export class ReadOnlyRuns {
 	private readonly runs = new Map<string, Run>();
 
 	start(ticket: string, opts: { workFacts?: ToolTable; maxCalls?: number; direct?: readonly string[] } = {}): void {
-		this.runs.set(ticket, { calls: 0, maxCalls: opts.maxCalls ?? READ_ONLY_MAX_CALLS, direct: new Set(opts.direct ?? []), filtered: new Set(), ...(opts.workFacts ? { workFacts: opts.workFacts } : {}) });
+		this.runs.set(ticket, { calls: 0, maxCalls: opts.maxCalls ?? READ_ONLY_MAX_CALLS, direct: new Set(opts.direct ?? []), searches: 0, filtered: new Set(), ...(opts.workFacts ? { workFacts: opts.workFacts } : {}) });
 	}
 
 	/**
@@ -91,6 +101,14 @@ export class ReadOnlyRuns {
 
 	calls(ticket: string): number {
 		return this.runs.get(ticket)?.calls ?? 0;
+	}
+
+	/** Counts one search, as take() counts a call; false for a turn without direct tools. */
+	takeSearch(ticket: string): boolean {
+		const run = this.runs.get(ticket);
+		if (!run || run.direct.size === 0 || run.searches >= READ_ONLY_MAX_SEARCHES) return false;
+		run.searches++;
+		return true;
 	}
 
 	/** The turn may call this tool of another MCP server. */

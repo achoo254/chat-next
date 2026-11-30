@@ -111,22 +111,26 @@ function envLine(line: string): [string, string] | undefined {
 	return [m[1], value];
 }
 
-/** The variables of the folder's env files (later files win); unreadable files are named in `problems`. */
-export async function readEnvFiles(folder: string, names: readonly string[] | undefined, gate: FolderGate): Promise<{ values: Map<string, string>; problems: string[] }> {
+/** The variables of the folder's env files but those of `skip` (later files win); `problems` says why a file could not be read. */
+export async function readEnvFiles(folder: string, names: readonly string[] | undefined, gate: FolderGate, skip: ReadonlySet<string> = new Set()): Promise<{ values: Map<string, string>; problems: Map<string, string> }> {
 	const values = new Map<string, string>();
-	const problems: string[] = [];
+	const problems = new Map<string, string>();
 	let files: readonly string[];
 	try {
 		files = names ?? (await readdir(folder)).filter((f) => f.endsWith(".env")).sort();
 	} catch {
-		return { values, problems: ["the folder cannot be read"] };
+		return { values, problems: new Map([["", "the folder cannot be read"]]) };
 	}
 	for (const file of files) {
+		if (skip.has(file)) {
+			problems.set(file, "cannot be read");
+			continue;
+		}
 		let text: string;
 		try {
 			text = await readFile(await realWorkPath(join(folder, file), gate), "utf8");
 		} catch (err) {
-			problems.push(err instanceof WorkFolderRefused ? `${file}: ${err.message}` : `${file} cannot be read`);
+			problems.set(file, err instanceof WorkFolderRefused ? err.message : "cannot be read");
 			continue;
 		}
 		for (const line of text.split(/\r?\n/)) {

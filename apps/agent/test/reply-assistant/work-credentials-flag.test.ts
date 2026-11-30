@@ -62,15 +62,13 @@ describe("the work credentials flag", () => {
 		expect(state.most).toBe(1);
 	});
 
-	test("a run starts from a fresh ready answer, or a new check", async () => {
-		const { flag, check, finish, state } = setup();
-		const first = flag.current();
-		await finish();
-		expect((await first).ready).toBe(true);
-		expect((await flag.current()).ready).toBe(true);
+	test("a run's own check joins one that runs, and is not skipped for a fresh answer", async () => {
+		const { flag, check, finish } = setup();
+		const both = [flag.refresh(), flag.refresh()];
 		expect(check).toHaveBeenCalledTimes(1);
-		state.now += FLAG_TTL_MS;
-		const again = flag.current();
+		await finish();
+		expect((await Promise.all(both)).map((s) => s.ready)).toEqual([true, true]);
+		const again = flag.refresh();
 		expect(check).toHaveBeenCalledTimes(2);
 		await finish();
 		await again;

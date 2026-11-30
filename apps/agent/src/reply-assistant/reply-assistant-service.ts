@@ -5,9 +5,11 @@
 // the heartbeat (work-credentials-flag.ts).
 //
 // The service never looks into that folder before a copy of tunelo, which can
-// be killed, found it ready. Only then does a run read the values here, as the
-// copy never prints one: asynchronously and for a bounded time, so a folder
-// that stops answering in between fails the run and holds up nothing else.
+// be killed, found it ready; every run starts with a check of its own. Only
+// then does the run read the values here, as the copy never prints one, and
+// only from what that check found usable: asynchronously, a few files at once
+// and for a bounded time, so a folder that stops answering in between fails
+// the run and holds up nothing else.
 import { join } from "node:path";
 import type { McpHost } from "../mcp/mcp-host.ts";
 import { statusInChild } from "../mcp/work-facts/work-credentials-status.ts";
@@ -49,8 +51,8 @@ export function createReplyAssistant(setup: ReplyAssistantSetup): ReplyAssistant
 	const { mcp } = setup;
 	const flag = new WorkCredentialsFlag({ folder: () => readWorkCredentialsFolder(setup.configDir), check: () => statusInChild(setup.configDir) });
 	const credentials = async (): Promise<WorkCredentials> => {
-		const checked = await flag.current();
-		if (checked.ready) return loadWorkCredentials(setup.configDir, setup.folders);
+		const checked = await flag.refresh();
+		if (checked.ready) return loadWorkCredentials(setup.configDir, setup.folders, checked.sources);
 		return { folder: checked.folder, sources: { onedash: [], onedashDirect: [], localRepos: [] }, status: checked.sources, error: checked.error, ready: false };
 	};
 	const assistant = new ReplyAssistant({

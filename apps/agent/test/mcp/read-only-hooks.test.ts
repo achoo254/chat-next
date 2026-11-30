@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { McpHost } from "../../src/mcp/mcp-host.ts";
-import { MIN_GUARDED_CLAUDE_VERSION, READ_ONLY_HOOK_PATH, readOnlyHookSettings } from "../../src/mcp/read-only-hooks.ts";
-import { CALLS_SPENT, NOT_READ_ONLY, READ_ONLY_MAX_CALLS, READ_ONLY_RESULT_MAX_CHARS } from "../../src/mcp/read-only-scope.ts";
+import { MIN_GUARDED_CLAUDE_VERSION, READ_ONLY_HOOK_PATH, SEARCHES_SPENT, SEARCH_TOO_WIDE, readOnlyHookSettings } from "../../src/mcp/read-only-hooks.ts";
+import { CALLS_SPENT, NOT_READ_ONLY, READ_ONLY_MAX_CALLS, READ_ONLY_MAX_SEARCHES, READ_ONLY_RESULT_MAX_CHARS, READ_ONLY_SEARCH_TOOLS } from "../../src/mcp/read-only-scope.ts";
 import { forgetSecrets, rememberSecret } from "../../src/mcp/redact.ts";
 import { type SessionMcpHttp, serveSessionMcp } from "../../src/mcp/session-mcp-http.ts";
 
@@ -93,6 +93,47 @@ describe("the read-only hooks", () => {
 		for (const raw of [`error: ${SECRET}`, "z".repeat(READ_ONLY_RESULT_MAX_CHARS + 1), [{ type: "text", text: SECRET }], [{ type: "image" }], { a: 1 }, undefined]) expect(await batch(raw)).toEqual(STOPPED);
 		// A tool named after tunelo's, but not one of its read tools, is checked as any other.
 		expect(await batch(SECRET, "mcp__tunelo__unknown")).toEqual(STOPPED);
+	});
+
+	const search = (tool_input: unknown, bearer = ticket) => post(JSON.stringify({ hook_event_name: "PreToolUse", tool_name: "ToolSearch", tool_input }), bearer).then((res) => res.json() as Promise<unknown>);
+
+	test.each([
+		{ query: "host", max_results: 500 }, { query: "host", max_results: 0 }, { query: "host", max_results: -5 }, { query: "host", max_results: 2.5 }, { query: "host", max_results: "5" }, { query: "host", max_results: null },
+		{ query: 7 }, {}, "select:x", null,
+		// A short name fits every server that has the tool, and any case of "select:" is one.
+		{ query: "select:list_hosts" }, { query: `select:${LIST},list_hosts` }, { query: " Select : list_hosts" }, { query: "select:" }, { query: `select:${LIST},` },
+		{ query: "select:mcp__dash__delete_project" },
+		{ query: `select:${Array.from({ length: READ_ONLY_SEARCH_TOOLS + 1 }, () => LIST).join(",")}` },
+	])("refuse a search that may load too much, uncounted: %j", async (input) => {
+		for (let i = 0; i <= READ_ONLY_MAX_SEARCHES; i++) expect(await search(input)).toEqual(denied(SEARCH_TOO_WIDE));
+		expect(await search({ query: "host" })).toEqual(ALLOWED);
+	});
+
+	test("allow a few narrow searches, counted apart from the calls, in a turn with direct tools only", async () => {
+		const narrow = [{ query: "host", max_results: 5 }, { query: `select:${LIST}, mcp__tunelo__chat_get_messages` }, { query: "+dash host", max_results: 1 }];
+		expect(narrow).toHaveLength(READ_ONLY_MAX_SEARCHES);
+		for (const input of narrow) expect(await search(input)).toEqual(ALLOWED);
+		expect(await search({ query: "host" })).toEqual(denied(SEARCHES_SPENT));
+		expect(host.readOnly.calls(ticket)).toBe(0);
+		expect(await before(LIST)).toEqual(ALLOWED);
+		const atOnce = host.issueReadOnly("test", undefined, [LIST]);
+		const answers = await Promise.all(Array.from({ length: 20 }, () => search({ query: "host" }, atOnce)));
+		expect(answers.filter((a) => JSON.stringify(a) === JSON.stringify(ALLOWED))).toHaveLength(READ_ONLY_MAX_SEARCHES);
+		expect(await search({ query: "host" }, host.issueReadOnly("test"))).toEqual(denied(SEARCHES_SPENT));
+	});
+
+	test("let through only a few references to the turn's tools from a search, or clean text", async () => {
+		const ref = (tool_name: unknown, more = {}) => ({ type: "tool_reference", tool_name, ...more });
+		const found = (response: unknown) => batch(response, "ToolSearch");
+		expect(await found([ref(LIST), ref("mcp__tunelo__chat_get_me")])).toEqual({});
+		expect(await found("No matching deferred tools found")).toEqual({});
+		expect(await ask({ hook_event_name: "PostToolUse", tool_name: "ToolSearch", tool_response: { matches: [LIST] } })).toEqual({});
+		for (const unsafe of [
+			Array.from({ length: READ_ONLY_SEARCH_TOOLS + 1 }, () => ref(LIST)),
+			[ref("mcp__dash__delete_project")], [ref("Bash")], [ref(7)], [ref(LIST, { note: "x" })], [ref(LIST), { type: "text", text: SECRET }], `failed: ${SECRET}`, { matches: [LIST] },
+		]) expect(await found(unsafe), JSON.stringify(unsafe)).toEqual(STOPPED);
+		// References count as such from a search only.
+		expect(await batch([ref(LIST)])).toEqual(STOPPED);
 	});
 
 	test("stop the turn on what they cannot read, and refuse an input past the limit", async () => {

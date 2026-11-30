@@ -9,7 +9,9 @@
 //
 // Nothing is read before tunelo may enter the folder, and no access is
 // waited for without end (work-folder-access.ts). The service first checks
-// the folder in a child process (work-credentials-status.ts).
+// the folder in a child process (work-credentials-status.ts), then loads
+// only what that check found usable: it never goes near a clone or a file
+// the check could not read.
 //
 // The machine has work credentials (HeartbeatRequest.work_credentials) when
 // the folder is set, its manifest is valid and at least one source is usable:
@@ -112,8 +114,17 @@ export function projectOfRemote(remote: string, projects: readonly string[]): st
 	return projects.find((p) => path === p.toLowerCase());
 }
 
-/** Reads the work credentials now. Never throws: a problem is reported in `error` or a source's status. */
-export async function loadWorkCredentials(configDir: string, gate: FolderGate = savedFolderGate(configDir)): Promise<WorkCredentials> {
+const ENV_FILE = "env file ";
+const envFileSource = (file: string): string => (file === "" ? "env files" : `${ENV_FILE}${file}`);
+const localRepoSource = (given: string): string => `local repo ${given}`;
+
+/**
+ * Reads the work credentials now. Never throws: a problem is reported in
+ * `error` or a source's status. With the sources a check just reported
+ * (`checked`), the clones it did not find usable and the env files it could
+ * not read are left alone.
+ */
+export async function loadWorkCredentials(configDir: string, gate: FolderGate = savedFolderGate(configDir), checked?: readonly SourceStatus[]): Promise<WorkCredentials> {
 	const folder = readWorkCredentialsFolder(configDir);
 	const none = (error: string): WorkCredentials => ({ folder, sources: EMPTY, status: [], error, ready: false });
 	if (folder === "") return none("no work credentials folder is set: run `tunelo work-credentials set <folder>`");
@@ -121,13 +132,13 @@ export async function loadWorkCredentials(configDir: string, gate: FolderGate = 
 	let env: Awaited<ReturnType<typeof readEnvFiles>>;
 	try {
 		assertWorkFolder(folder, gate);
-		({ manifest, env } = await inTime(folder, READ_TIMEOUT_MS, () => readFolder(folder, gate)));
+		({ manifest, env } = await inTime(folder, READ_TIMEOUT_MS, () => readFolder(folder, gate, checked)));
 	} catch (err) {
 		if (err instanceof WorkFolderTimeout) return none(`the work credentials folder cannot be read: ${err.message}`);
 		if ((err as NodeJS.ErrnoException).code === "ENOENT") return none(`${folder} is not there`);
 		return none(err instanceof Error ? err.message : String(err));
 	}
-	const status: SourceStatus[] = env.problems.map((detail) => ({ source: "env files", ok: false, detail }));
+	const status: SourceStatus[] = [...env.problems].map(([file, detail]) => ({ source: envFileSource(file), ok: false, detail }));
 	const sources: WorkSources = { onedash: [], onedashDirect: [], localRepos: [] };
 	const secret = (name: string): string | undefined => {
 		const value = env.values.get(name);
@@ -172,20 +183,24 @@ export async function loadWorkCredentials(configDir: string, gate: FolderGate = 
 		status.push({ source: `myinet ${label}`, ok: search !== undefined, detail });
 	}
 	const projects = manifest.gitlab?.projects ?? [];
-	// All at once: a clone on a drive that does not answer holds up none of the others.
-	const clones = await Promise.all((manifest.localRepos ?? []).map(async (given) => ({ given, detail: await localRepo(given, projects, gate) })));
+	const usable = (given: string): boolean => !checked || checked.some((s) => s.ok && s.source === localRepoSource(given));
+	const clones = await Promise.all(
+		(manifest.localRepos ?? []).map(async (given) => ({ given, detail: usable(given) ? await localRepo(given, projects, gate) : "not usable when it was checked" })),
+	);
 	for (const { given, detail } of clones) {
 		if (typeof detail !== "string") sources.localRepos.push(detail);
-		status.push({ source: `local repo ${given}`, ok: typeof detail !== "string", detail: typeof detail === "string" ? detail : `clone of ${detail.project}` });
+		status.push({ source: localRepoSource(given), ok: typeof detail !== "string", detail: typeof detail === "string" ? detail : `clone of ${detail.project}` });
 	}
 	const ready = sources.gitlab !== undefined || sources.onedash.length > 0 || sources.onedashDirect.length > 0 || sources.localRepos.length > 0;
 	return { folder, sources, status, error: "", ready };
 }
 
-async function readFolder(folder: string, gate: FolderGate): Promise<{ manifest: WorkFactsManifest; env: Awaited<ReturnType<typeof readEnvFiles>> }> {
+async function readFolder(folder: string, gate: FolderGate, checked: readonly SourceStatus[] = []): Promise<{ manifest: WorkFactsManifest; env: Awaited<ReturnType<typeof readEnvFiles>> }> {
 	const dir = await realWorkPath(folder, gate);
 	const manifest = await readWorkFactsManifest(dir, gate);
-	return { manifest, env: await readEnvFiles(dir, manifest.envFiles, gate) };
+	const failed = new Set(checked.filter((s) => !s.ok).map((s) => s.source));
+	const skip = new Set([...failed].filter((s) => s.startsWith(ENV_FILE)).map((s) => s.slice(ENV_FILE.length)));
+	return { manifest, env: await readEnvFiles(dir, manifest.envFiles, gate, skip) };
 }
 
 /** The variables whose values are credentials: the only ones used, and hidden by redact(). */

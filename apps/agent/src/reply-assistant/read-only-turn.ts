@@ -8,11 +8,13 @@
 import type { z } from "zod";
 import type { ToolTable } from "../mcp/groups.ts";
 import { MIN_GUARDED_CLAUDE_VERSION } from "../mcp/read-only-hooks.ts";
-import { READ_ONLY_APP_TOOLS, READ_ONLY_MAX_CALLS } from "../mcp/read-only-scope.ts";
+import { READ_ONLY_APP_TOOLS, READ_ONLY_MAX_CALLS, READ_ONLY_MAX_SEARCHES } from "../mcp/read-only-scope.ts";
 import type { OnedashDirectSource, WorkCredentials, WorkSources } from "../mcp/work-facts/work-credentials.ts";
 import { WORK_FACTS_GROUP, type WorkFactsTools, missingSources } from "../mcp/work-facts/work-facts-tools.ts";
 import { versionAtLeast } from "../observatory/install/observatory-install-checks.ts";
-import { type AnalysisAnswer, type AnalysisTurn, TurnFailed, directToolNames } from "../providers/claude/analysis-runner.ts";
+import { type AnalysisAnswer, type AnalysisTurn, directToolNames } from "../providers/claude/analysis-runner.ts";
+import { ServersUnavailable } from "../providers/claude/gated-run.ts";
+import { TurnFailed, type TurnFailure } from "../providers/claude/turn-failure.ts";
 import { retryPrompt } from "./analysis-prompt.ts";
 import { validate } from "./analysis-schema.ts";
 import { DeadlinePassed, type RunDeadline } from "./run-deadline.ts";
@@ -27,6 +29,13 @@ const TURN_MIN_MS = 1_000;
  * one turn).
  */
 export const TURN_MAX_TURNS = READ_ONLY_MAX_CALLS + 2;
+/**
+ * Failures of a try that its direct servers may have caused (too much for the
+ * model, a server that holds it up, an answer that cannot be filtered): the
+ * next try goes without them. Not the API refusing the account or its limits,
+ * nor a claude that does not start: another try would end the same.
+ */
+const DIRECT_MAY_CAUSE: ReadonlySet<TurnFailure> = new Set(["unfiltered-answer", "claude-error", "claude-exit", "claude-output", "claude-empty", "claude-timeout"]);
 /** A second try starts only with at least this much of the deadline left. */
 const RETRY_MIN_MS = 20_000;
 
@@ -95,6 +104,8 @@ export interface TurnOutcome<T> {
 	toolCalls: number;
 	turns: number;
 	tries: number;
+	/** The declared OneDash servers the answer was made without, as the sources a result misses. */
+	unused: string[];
 }
 
 /** A turn that is tried again: what its prompt adds, and the servers claude reaches itself. */
@@ -106,8 +117,10 @@ interface Try {
 /**
  * The checked answer of at most two tries, all before `deadline`. Each try
  * has a ticket, and so a call budget, of its own: the second can still look
- * things up. The second one carries the shape error of the first or, when an
- * answer of a direct server could not be filtered, goes without those servers.
+ * things up. The second one carries the shape error of the first or, when
+ * the direct servers may have made it fail, goes without them. A try that
+ * ended before any request, as some of them were not connected, spent
+ * nothing: it starts again without those, then without any.
  */
 export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, setup: TurnSetup, req: TurnRequest<T>, deadline: RunDeadline): Promise<TurnOutcome<T>> {
 	const facts = deps.workFacts(setup.sources);
@@ -116,9 +129,11 @@ export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, setup: TurnSetu
 		const tools = [...appTools, ...facts.table.entries().map(([name]) => `${WORK_FACTS_GROUP}_${name}`)];
 		const outcome = { toolCalls: 0, turns: 0 };
 		let next: Try = { direct: setup.direct };
+		let restarts = 0;
 		for (let tries = 1; ; tries++) {
 			const { direct, error } = next;
-			const prompt = req.prompt(tools, missingFor(setup.sources, direct), direct.map((s) => s.name));
+			const unused = unusedServers(setup.sources, direct);
+			const prompt = req.prompt(tools, [...missingSources(setup.sources), ...unused], direct.map((s) => s.name));
 			const mayRetry = () => tries < 2 && deadline.left() >= RETRY_MIN_MS;
 			if (deadline.left() < TURN_MIN_MS) throw new DeadlinePassed("no time left for the turn");
 			const ticket = deps.issueTicket(req.label, facts.table, directToolNames(direct));
@@ -136,10 +151,16 @@ export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, setup: TurnSetu
 					scratchDir: deps.scratchDir,
 					timeoutMs: Math.min(TURN_TIMEOUT_MS, deadline.left()),
 					...(direct.length > 0 ? { direct } : {}),
-					maxTurns: TURN_MAX_TURNS,
+					maxTurns: direct.length > 0 ? TURN_MAX_TURNS + READ_ONLY_MAX_SEARCHES : TURN_MAX_TURNS,
 				});
 			} catch (err) {
-				if (!(err instanceof TurnFailed) || err.code !== "unfiltered-answer" || direct.length === 0 || !mayRetry()) throw err;
+				if (err instanceof ServersUnavailable && direct.length > 0) {
+					const connected = restarts++ === 0 ? direct.filter((s) => !err.servers.includes(s.name)) : [];
+					next = { ...next, direct: connected };
+					tries--;
+					continue;
+				}
+				if (!(err instanceof TurnFailed) || !DIRECT_MAY_CAUSE.has(err.code) || direct.length === 0 || !mayRetry()) throw err;
 				next = { direct: [] };
 				continue;
 			} finally {
@@ -148,7 +169,7 @@ export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, setup: TurnSetu
 			}
 			outcome.turns += answer.turns;
 			const checked = validate(req.schema, answer.text);
-			if (checked.ok) return { value: checked.value, ...outcome, tries };
+			if (checked.ok) return { value: checked.value, ...outcome, tries, unused };
 			if (!mayRetry()) throw new BadAnswer("bad-answer");
 			next = { direct, error: checked.error };
 		}
@@ -157,8 +178,7 @@ export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, setup: TurnSetu
 	}
 }
 
-/** The sources the turn lacks: those the machine lacks, and the declared direct servers it goes without. */
-function missingFor(sources: WorkSources, direct: readonly OnedashDirectSource[]): string[] {
-	const left = sources.onedashDirect.filter((s) => !direct.includes(s));
-	return [...missingSources(sources), ...left.map((s) => `OneDash ${s.name}`)];
+/** The declared direct servers a try goes without, as sources it misses. */
+function unusedServers(sources: WorkSources, direct: readonly OnedashDirectSource[]): string[] {
+	return sources.onedashDirect.filter((s) => !direct.includes(s)).map((s) => `OneDash ${s.name}`);
 }

@@ -4,6 +4,7 @@
 // machine itself, newest last, those waiting for an answer marked), the
 // rules (read only, never send, drafts in the owner's voice) and the exact
 // JSON to answer with. Nothing here is sent anywhere but to the AI turn.
+import { READ_ONLY_MAX_SEARCHES, READ_ONLY_SEARCH_TOOLS } from "../mcp/read-only-scope.ts";
 import type { InboxMessage } from "../chat-inbox/inbox-messages.ts";
 import type { BeginAnalysis, BeginProfile } from "./reply-machine-api.ts";
 
@@ -101,7 +102,7 @@ export function analysisPrompt(input: PromptInput): string {
 		`Công cụ tra cứu (chỉ đọc, tối đa vài lượt, chỉ khi cần): ${input.tools.join(", ")}.`,
 		"Cần thêm tin cũ hơn thì dùng chat_get_messages; cần dữ kiện dự án thì dùng các công cụ workfacts_* (GitLab, OneDash, repo local) và kb_search.",
 		input.direct && input.direct.length > 0
-			? `OneDash (chỉ đọc, qua đăng nhập Claude): máy chủ ${input.direct.join(", ")}, tool dạng list_*/get_* của từng máy chủ. Máy chủ nào không có tool hoặc báo chưa xác thực thì ghi «OneDash <tên>» vào missing_sources.`
+			? `OneDash (chỉ đọc, qua đăng nhập Claude): máy chủ ${input.direct.join(", ")}, tool dạng list_*/get_* của từng máy chủ. Tool OneDash chỉ mới có tên: trước khi gọi, nạp bằng ToolSearch với query «select:» rồi các tên đầy đủ, như «select:mcp__${input.direct[0] ?? ""}__list_hosts» (tối đa ${READ_ONLY_SEARCH_TOOLS} tên mỗi lần, ${READ_ONLY_MAX_SEARCHES} lần), nên nạp một lần cho đủ. Máy chủ nào không có tool hoặc báo chưa xác thực thì ghi «OneDash <tên>» vào missing_sources.`
 			: "",
 		input.missing.length > 0 ? `Nguồn máy này không có: ${input.missing.join(", ")}.` : "",
 		"",

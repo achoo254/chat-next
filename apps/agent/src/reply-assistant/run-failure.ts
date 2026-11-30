@@ -2,7 +2,7 @@
 // to the log as a fixed code. Neither ever holds what an error says, which may
 // quote the chat or the AI's answer.
 import { MachineApiError } from "../machine-api.ts";
-import { TurnFailed } from "../providers/claude/analysis-runner.ts";
+import { TurnFailed } from "../providers/claude/turn-failure.ts";
 import { ChatRefused } from "./chat-window.ts";
 import { BadAnswer, NoCredentials, SignedOut } from "./read-only-turn.ts";
 import { DeadlinePassed } from "./run-deadline.ts";

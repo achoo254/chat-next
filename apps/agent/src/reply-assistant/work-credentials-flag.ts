@@ -34,11 +34,6 @@ export class WorkCredentialsFlag {
 		return (this.told = this.answer());
 	}
 
-	/** The status a run starts from: a fresh one that is ready, else a new check. */
-	async current(): Promise<WorkCredentialsStatus> {
-		return this.last && this.fresh() && this.last.status.ready ? this.last.status : this.refresh();
-	}
-
 	/** Checks now, or joins the check running; one for another folder is followed by a check of the folder set now. */
 	refresh(): Promise<WorkCredentialsStatus> {
 		this.checking ??= this.check().finally(() => {

@@ -195,7 +195,7 @@ describe("the GitLab tools and secrets", () => {
 		expect(reached).toEqual([]);
 	});
 
-	test.each([".env", "config/.env.production", ".npmrc", "certs/server.key", ".ssh/config", "config/credentials.yml"])("never asks for %s", async (path) => {
+	test.each([".env", "config/.env.production", ".npmrc", "certs/server.key", ".ssh/config", "config/credentials.yml", "deploy/secrets.prod.yaml", "modules/user/credentials/seed.json", "secrets/token"])("never asks for %s", async (path) => {
 		const asked: string[] = [];
 		const result = await tableAt("https://gitlab.example.com", async (url) => {
 			asked.push(url);
@@ -211,10 +211,16 @@ describe("the GitLab tools and secrets", () => {
 			{ path: "src/a.ts", filename: "src/a.ts", data: "kept" },
 			{ path: "deploy/.env.production", filename: "deploy/.env.production", data: "hidden1" },
 			{ path: "src/b.ts", filename: "keys/id_rsa", data: "hidden2" },
+			{ path: "modules/user/credentials/service/login.ts", filename: "modules/user/credentials/service/login.ts", data: "shown" },
+			{ path: "modules/user/credentials/fixtures.json", filename: "modules/user/credentials/fixtures.json", data: "hidden4" },
+			{ path: "deploy/credentials.production.json", filename: "deploy/credentials.production.json", data: "hidden5" },
 			{ data: "hidden3" },
 		];
 		const blobs = await tableAt("https://gitlab.example.com", async () => Response.json(hits)).call("gitlab_search", { project: "acme/app", scope: "blobs", query: "xy" });
 		expect(text(blobs)).toContain("kept");
+		expect(text(blobs)).toContain("shown");
+		const source = await tableAt("https://gitlab.example.com", async () => new Response("export class Login {}")).call("gitlab_get_file", { project: "acme/app", path: "modules/user/credentials/service/login.ts" });
+		expect(text(source)).toContain("class Login");
 		expect(text(blobs)).not.toContain("hidden");
 		const mr = await tableAt("https://gitlab.example.com", async () => Response.json({ iid: 1, title: "t", changes: [{ diff: "+SECRET=1" }], diffs: ["+SECRET=1"] })).call("gitlab_get_mr", { project: "acme/app", iid: 1 });
 		expect(text(mr)).not.toContain("SECRET");
@@ -226,9 +232,17 @@ describe("secret files by name", () => {
 		".env", ".env.local", "app/.env.production", "prod.env", ".npmrc", ".netrc", ".pypirc", "tls/server.pem", "a.key", "a.p12", "a.pfx",
 		"id_rsa", "keys/id_ed25519", "id_ecdsa.bak", "credentials", ".aws/credentials", "credentials.json", "config/credentials.yml", "secrets.yaml",
 		"app.secrets.toml", "client_secret.json", "config/secrets/db", "Config\\.ENV",
+		// With a suffix, of an environment or a copy.
+		"secrets.prod.yaml", "credentials.production.json", "secrets-staging.yml", "credentials_dev.toml", "Secrets.Prod.YAML", "credentials.json.bak", "secrets.prod", "clientsecrets.csv",
+		// In a folder of them: data, files without an extension, scripts, notes.
+		"modules/credentials/seed.json", "modules/Credentials/db.yaml", "secrets/token", "secrets/prod/api.txt", "credentials/README.md", "credentials/load.sh", "secrets-prod/db.yml", "credentials/.ts",
+		// Stores and keys at any depth, whatever the file, also below such a folder.
+		"a/.ssh/x.ts", "a/.aws/x.ts", "x/.docker/y.js", "secrets/.ssh/a.ts", "credentials/tls.key", "credentials/.env", "src/.secrets/a.ts", "credentials/", "credentials/credentials",
 	])("%s is secret", (path) => expect(isSecretProjectPath(path)).toBe(true));
 
-	test.each([".env.example", ".env.sample", "app/.env.template", "src/secrets.ts", "src/credentials.go", "id_rsa.pub", "src/environment.ts", "docs/keys.md"])("%s is not", (path) =>
+	test.each([".env.example", ".env.sample", "app/.env.template", "src/secrets.ts", "src/credentials.go",
+		"modules/user/credentials/service/login.service.ts", "modules/user/credentials/index.js", "src/Secrets/Store.php", "pkg/credentials/aws/provider.go", "web/credentials/form.vue", "src/secrets/rotate.py", "secrets-manager/client.ts",
+		"docs/secret-rotation.md", "web/credentials-form.css", "id_rsa.pub", "src/environment.ts", "docs/keys.md"])("%s is not", (path) =>
 		expect(isSecretProjectPath(path)).toBe(false),
 	);
 });
