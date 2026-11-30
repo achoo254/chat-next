@@ -154,7 +154,7 @@ export const enMachines: MachinesCopy = {
 		opsDigest: {
 			title: "Operators' group",
 			label: "Send digests to the operators' group",
-			note: "Every evening at 21:00 a short digest of a day with AI sessions, plus a weekly one on Sunday evening; a 7-day limit past 80% or a 5-hour limit about to fill is reported with a notification. Only numbers, repository keys and rule codes go out, never session titles, paths or content.",
+			note: "Every evening at 21:00 a short digest of a day with AI sessions, plus a weekly one on Sunday evening; a 7-day limit past 80% or a 5-hour limit about to fill is reported with a notification. Digests hold only numbers, repository keys and rule codes; a limit warning also shows the AI, its plan, the partly hidden account email and the machine's name. Session titles, paths and content never go out.",
 			chosen: "This machine sends the digests, even when you have other machines.",
 			fallback: "With several machines, the one registered first sends the digests; switch this on again here to pick this machine.",
 			refused: "The chat server does not take messages from this machine: only an operator's machine posts to the operators' group.",

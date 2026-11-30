@@ -15,9 +15,11 @@ import (
 // into the operators' group (owner, 29/11/2026): the daily and weekly digest
 // of how AI was used, posted silently, and plan usage warnings, posted with
 // a notification. The server runs no AI and keeps no key: the text is the
-// machine's, checked for size only. ops_reports keeps the key of each report
-// (never its text) so a report goes out once, even when two machines of one
-// AI account see the same window fill.
+// machine's, checked for size only; a warning ends with the machine's name
+// as its owner sees it in the app (only the server knows a renamed one).
+// ops_reports keeps the key of each report (never its text) so a report goes
+// out once, even when two machines of one AI account see the same window
+// fill.
 
 // OpsReportKind is what a report is.
 type OpsReportKind string
@@ -121,9 +123,19 @@ func (s *Service) PostOpsReport(ctx context.Context, r OpsReport) (bool, error) 
 		if tag.RowsAffected() == 0 {
 			return nil
 		}
+		text := r.Text
+		if r.Kind == OpsReportQuota {
+			var name string
+			if err := tx.QueryRow(ctx, `SELECT name FROM machines WHERE tenant_id = $1 AND id = $2`,
+				s.cfg.TenantID, r.MachineID).Scan(&name); err != nil {
+				return fmt.Errorf("hooks: machine name: %w", err)
+			}
+			// The machine that saw it first: the usage is the account's, on any machine.
+			text += "\nMáy báo: " + name
+		}
 		// A warning notifies unless the hook posts silently; a digest never does.
 		silent := r.Kind != OpsReportQuota || h.Silent
-		if _, err := it.Post(ctx, chat.IntegrationMessage{Label: h.Name, Text: r.Text, Silent: silent, HookID: h.ID}); err != nil {
+		if _, err := it.Post(ctx, chat.IntegrationMessage{Label: h.Name, Text: text, Silent: silent, HookID: h.ID}); err != nil {
 			return err
 		}
 		posted = true
