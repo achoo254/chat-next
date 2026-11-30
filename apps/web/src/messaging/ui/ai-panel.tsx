@@ -18,8 +18,12 @@
 // kept for this panel only) says whether the AI may use the user's memory in
 // the session the next question opens; off, the session opens with
 // ChatLink.memory_off and says so while it shows.
-// A Telegram chat not hidden from AI also shows the reply assistant's card at
-// the top (reply-assistant-card.tsx); its drafts go into the composer the same way.
+// A Telegram chat not hidden from AI also has the reply assistant's bar above
+// the conversation (reply-assistant-bar.tsx). It opens the suggestions
+// (reply-assistant-card.tsx) in place of the conversation, so the panel never
+// has two scrolls and an answer is never pushed out of view; a question sent
+// folds them and shows the end of the conversation. Their drafts go into the
+// composer the same way as the AI's replies.
 import { Suspense, lazy, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { Chat } from "@achoo254/chat-core";
 import { Icon } from "../../components/screen-icons.tsx";
@@ -38,9 +42,11 @@ import { AI_PHONE_QUERY, settleAiRequest, useUi, type AiPanelRequest, type AiQuo
 import { hasLocalmanRequest } from "./ai-localman-hints.ts";
 import { draftText } from "./ai-plain-text.ts";
 import { useChatAi, type ChatAi } from "./use-chat-ai.ts";
+import { useReplyPanel } from "./use-reply-panel.ts";
 import { useMachinesCopy } from "../../machines/use-machines-copy.ts";
 
 const AiPanelSession = lazy(() => import("./ai-panel-session.tsx"));
+const ReplyAssistantBar = lazy(() => import("./reply-assistant-bar.tsx"));
 const ReplyAssistantCard = lazy(() => import("./reply-assistant-card.tsx"));
 
 const WIDTH_KEY = "chat:ai-width";
@@ -147,7 +153,18 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	const ui = useUi();
 	const { drafts, toasts, self, remote } = useServices();
 	const ai = useChatAi(chat, title, self.id);
-	const hidden = useDialog(chat.id)?.dialog.hiddenFromAi === true;
+	const dialog = useDialog(chat.id)?.dialog;
+	const hidden = dialog?.hiddenFromAi === true;
+	const reply = useReplyPanel(chat.id, chat.externalApp === "telegram" && !hidden, request !== null && (request.quote !== null || request.ask !== ""));
+	const coverId = useDomId("reply-suggestions");
+	// Grows with each question sent: the conversation shows its end again.
+	const [followKey, setFollowKey] = useState(0);
+	/** A question goes to the AI: its answer is what the panel shows. */
+	const showConversation = () => {
+		reply.fold();
+		setFollowKey((n) => n + 1);
+	};
+	const asked = () => reply.asked(dialog?.topSeq ?? 0);
 	// The message asked about, and the one the AI's text replies to once put in the composer.
 	const [quote, setQuote] = useState<AiQuote | null>(request?.quote ?? null);
 	const [replyTo, setReplyTo] = useState(request?.quote?.seq ?? 0);
@@ -165,6 +182,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 			setReplyTo(request.quote.seq);
 		}
 		if (request.ask !== "") setWaiting({ id: request.id, text: request.ask });
+		if (request.quote !== null || request.ask !== "") reply.fold();
 	}
 	/** The quote is asked or dropped: gone here, and from the request, so a panel built again does not bring it back. */
 	const dropQuote = () => {
@@ -185,9 +203,12 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	const ask = async (question: string): Promise<boolean> => {
 		if (ai.status !== "ready" || ai.target === null || question.trim() === "") return false;
 		setBusy(true);
+		showConversation();
 		try {
-			if (threadId === "") return (await ai.start(question, !remember)) !== null;
-			await ai.target.link.send(threadId, question);
+			if (threadId === "") {
+				if ((await ai.start(question, !remember)) === null) return false;
+			} else await ai.target.link.send(threadId, question);
+			asked();
 			return true;
 		} catch {
 			toasts.show(copy.aiPanel.failed);
@@ -279,23 +300,29 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 		}
 	};
 	const sessionShown = !hidden && ai.status === "ready" && !ai.outdated && threadId !== "";
-	// The reply assistant scrolls with the AI's conversation, after its newest message (before the first question:
-	// under the intro), never in a scroll of its own.
-	const replyCard =
-		chat.externalApp === "telegram" && !hidden ? (
+	// Kept mounted while folded: it watches the machine's run and the draft waiting in the composer.
+	const suggestions = reply.available ? (
+		<div id={coverId} className="ra-pane">
 			<Suspense fallback={null}>
-				<ReplyAssistantCard chat={chat} topicId={topicId} onUseDraft={(text, seq) => offerText(text, true, seq === 0 ? replyTo : seq)} />
+				<ReplyAssistantCard chat={chat} topicId={topicId} panel={reply} onUseDraft={(text, seq) => offerText(text, true, seq === 0 ? replyTo : seq)} />
 			</Suspense>
-		) : null;
+		</div>
+	) : null;
+	// Asked before the first question only, beside its box: it must be seen whatever shows above.
+	const asksToRemember = !hidden && canAsk && ai.thread === null;
 	const embed: SessionEmbed = {
 		onUseText: offerText,
 		compose: withQuote,
+		onSending: showConversation,
 		onSent: () => {
+			asked();
 			if (quote !== null) dropQuote();
 		},
 		onClear: newSession,
 		statusShown,
-		trailing: replyCard,
+		cover: suggestions,
+		covered: reply.open,
+		followKey,
 	};
 
 	return (
@@ -333,20 +360,32 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 			)}
 			{quote !== null && <QuoteCard quote={quote} locale={locale} copy={copy} disabled={!canAsk || busy} onChip={chip} onRemove={dropQuote} />}
 			<div className="ai-body">
+				{reply.available && (
+					<Suspense fallback={null}>
+						<ReplyAssistantBar chat={chat} panel={reply} controls={coverId} />
+					</Suspense>
+				)}
 				{sessionShown ? (
 					<>
-						<Availability ai={ai} copy={copy} remember={remember} onRemember={setRemember} />
+						<Availability ai={ai} copy={copy} />
 						{ai.memoryOff && <MemoryOffNote />}
 						<Suspense fallback={<div className="ai-loading" aria-busy="true" />}>
 							<AiPanelSession key={`${machine}:${threadId}`} machine={machine} threadId={threadId} embed={embed} />
 						</Suspense>
 					</>
 				) : (
-					<div className="ai-scroll">
-						<Availability ai={ai} copy={copy} remember={remember} onRemember={setRemember} />
-						{replyCard}
-					</div>
+					<>
+						<div className="ai-scroll" hidden={reply.open}>
+							<Availability ai={ai} copy={copy} />
+						</div>
+						{suggestions !== null && (
+							<div className="ra-pane" hidden={!reply.open}>
+								{suggestions}
+							</div>
+						)}
+					</>
 				)}
+				{asksToRemember && <RememberToggle remember={remember} onChange={setRemember} />}
 				{!sessionShown && !hidden && (
 					<StartComposer
 						key={`${waiting?.id ?? 0}\n${unsent}`}
@@ -408,14 +447,14 @@ function MemoryOffNote() {
 function RememberToggle({ remember, onChange }: { remember: boolean; onChange: (remember: boolean) => void }) {
 	const t = useMachinesCopy();
 	return (
-		<label className="muted" data-id="ai-panel-remember">
+		<label className="muted ai-remember" data-id="ai-panel-remember">
 			<input type="checkbox" checked={remember} onChange={(event) => onChange(event.target.checked)} /> {t.chatAiMemory.remember}
 		</label>
 	);
 }
 
-/** Why the panel cannot ask yet, with the way to AI Agent; before the first question, the intro and the memory toggle. */
-function Availability({ ai, copy, remember, onRemember }: { ai: ChatAi; copy: FullCopy; remember: boolean; onRemember: (remember: boolean) => void }) {
+/** Why the panel cannot ask yet, with the way to AI Agent; before the first question, the intro. */
+function Availability({ ai, copy }: { ai: ChatAi; copy: FullCopy }) {
 	const name = ai.target?.entry.name ?? "";
 	let note: { title: string; body?: string } | null = null;
 	if (ai.status === "loading") note = { title: copy.aiPanel.loading };
@@ -428,7 +467,6 @@ function Availability({ ai, copy, remember, onRemember }: { ai: ChatAi; copy: Fu
 		return (
 			<div className="ai-intro">
 				<p>{copy.aiPanel.intro}</p>
-				<RememberToggle remember={remember} onChange={onRemember} />
 			</div>
 		);
 	}

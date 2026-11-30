@@ -43,6 +43,7 @@ export default function ReplyAssistantRunner({ chatId }: { chatId: number }) {
 		return () => {
 			open = false;
 			for (const off of offs) off?.();
+			store.leave(chatId);
 		};
 	}, [store, events, chatId]);
 	const pending = opened && chat.load.status === "ready" && chat.load.value.pending;

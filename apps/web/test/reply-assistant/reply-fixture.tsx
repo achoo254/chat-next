@@ -52,6 +52,8 @@ export class ReplyServer {
 	need = "Hỏi tiến độ MR";
 	draft = DRAFT;
 	pending = true;
+	runsLeft = 59;
+	opusRunsLeft = 15;
 	inContacts = true;
 	/** The stored profiles, as listed. */
 	listed: Promise<ContactProfile[]> = Promise.resolve([]);
@@ -90,8 +92,8 @@ export class ReplyServer {
 					profiles: this.inContacts ? [create(ContactProfileSchema, { userId: BigInt(this.nam), app: ContactApp.TELEGRAM, displayName: "Anh Nam", role: ContactRole.BOSS, department: "Kỹ thuật" })] : [],
 					pending: this.pending,
 					pendingSeqs: this.pending ? [1n] : [],
-					runsLeft: 59,
-					opusRunsLeft: 15,
+					runsLeft: this.runsLeft,
+					opusRunsLeft: this.opusRunsLeft,
 				};
 			},
 			listContactProfiles: async () => ({ profiles: await this.listed }),

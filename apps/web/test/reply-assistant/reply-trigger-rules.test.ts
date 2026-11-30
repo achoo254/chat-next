@@ -11,7 +11,7 @@ import { ANALYZE_DEBOUNCE_MS, shouldAnalyze } from "../../src/messaging/data/rep
 import { runOf } from "../../src/messaging/data/reply-run.ts";
 import { analysable } from "../../src/messaging/ui/reply-assistant-trigger.tsx";
 import { viReply } from "../../src/messaging/ui/reply-copy-vi.ts";
-import { statusLine } from "../../src/messaging/ui/reply-status.tsx";
+import { statusLines } from "../../src/messaging/ui/reply-status.tsx";
 import { pickWorkMachine, workMachineStatus } from "../../src/messaging/ui/use-work-machine.ts";
 
 function machine(ref: string, lastSeenAt: number, options: { work?: boolean; conn?: "on" | "offline" | "connecting"; version?: string; info?: boolean } = {}) {
@@ -84,10 +84,10 @@ describe("pickWorkMachine", () => {
 
 describe("runOf", () => {
 	const state = (status: ChatAnalyzeStatus, extra: { model?: string; error?: string } = {}) => ({ case: "chatAnalyzeState" as const, value: create(ChatAnalyzeStateSchema, { chatId: 7n, state: status, ...extra }) });
-	const pc = { ref: "1", name: "PC" };
+	const pc = { machine: { ref: "1", name: "PC" }, deep: true, startedAt: 1 };
 	it("reads the machine's word on the run of that chat only", () => {
-		expect(runOf(state(ChatAnalyzeStatus.RUNNING, { model: "opus" }), 7, pc)).toEqual({ kind: "running", machine: pc, model: "opus" });
-		expect(runOf(state(ChatAnalyzeStatus.DONE), 7, pc)).toBeNull();
+		expect(runOf(state(ChatAnalyzeStatus.RUNNING, { model: "opus" }), 7, pc)).toEqual({ kind: "running", ...pc, model: "opus" });
+		expect(runOf(state(ChatAnalyzeStatus.DONE), 7, pc)).toEqual({ kind: "superseded" });
 		expect(runOf(state(ChatAnalyzeStatus.CAP_REACHED), 7, pc)).toEqual({ kind: "cap" });
 		expect(runOf(state(ChatAnalyzeStatus.FAILED, { error: "timeout" }), 7, pc)).toEqual({ kind: "failed", error: "timeout" });
 		expect(runOf(state(ChatAnalyzeStatus.RUNNING), 8, pc)).toBeUndefined();
@@ -98,15 +98,25 @@ describe("runOf", () => {
 	});
 });
 
-describe("statusLine", () => {
+describe("statusLines", () => {
 	const load = { status: "loading" } as const;
 	it("asks to update an old machine's tunelo", () => {
 		const old = machine("1", 1, { version: "3.45.0" });
-		expect(statusLine(viReply, load, null, { status: workMachineStatus(false, old), target: old }, "")).toEqual({ text: "Máy 1 cần cập nhật tunelo để phân tích.", warn: true });
-		expect(statusLine(viReply, load, { kind: "outdated" }, { status: "ready", target: old }, "").text).toBe("Máy 1 cần cập nhật tunelo để phân tích.");
+		expect(statusLines(viReply, load, null, { status: workMachineStatus(false, old), target: old }, "")).toEqual([{ text: "Máy 1 cần cập nhật tunelo để phân tích.", warn: true }]);
+		expect(statusLines(viReply, load, { kind: "outdated" }, { status: "ready", target: old }, "")[0]?.text).toBe("Máy 1 cần cập nhật tunelo để phân tích.");
 	});
 
 	it("says no machine is online without naming work credentials", () => {
-		expect(statusLine(viReply, load, null, { status: "none", target: null }, "")).toEqual({ text: "Chưa có máy nào online để phân tích.", warn: true });
+		expect(statusLines(viReply, load, null, { status: "none", target: null }, "")).toEqual([{ text: "Chưa có máy nào online để phân tích.", warn: true }]);
+	});
+
+	// The buttons are off then: the reason shows though an analysis is stored.
+	it("says why no run can be asked for, above when the stored analysis was made", () => {
+		const pc = machine("1", 1);
+		const stored = { analysis: null, profiles: [], openItems: [], pending: false, pendingSeqs: [], runsLeft: 0, opusRunsLeft: 0 };
+		const done = "Phân tích lúc 15:30 · sonnet";
+		expect(statusLines(viReply, load, null, { status: "connecting", target: pc }, done).map((line) => line.text)).toEqual(["Đang kết nối Máy 1…", done]);
+		expect(statusLines(viReply, { status: "ready", value: stored }, null, { status: "ready", target: pc }, done).map((line) => line.text)).toEqual([viReply.reply.cap, done]);
+		expect(statusLines(viReply, load, { kind: "lost" }, { status: "none", target: null }, done).map((line) => line.text)).toEqual(["Mất kết nối, chưa rõ kết quả.", "Chưa có máy nào online để phân tích.", done]);
 	});
 });

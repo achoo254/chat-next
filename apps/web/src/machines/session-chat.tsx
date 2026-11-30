@@ -109,8 +109,13 @@ export interface SessionEmbed {
 	readonly onClear: () => void;
 	/** The model, permissions and usage under the composer show (the panel's ⓘ). */
 	readonly statusShown: boolean;
-	/** What the panel shows after the newest message, in the conversation's own scroll (the reply assistant), so the panel scrolls once. */
-	readonly trailing?: ReactNode;
+	/** Called as a question is sent, before the machine has it. */
+	readonly onSending: () => void;
+	/** What the panel shows in place of the messages while `covered` (the reply assistant's suggestions); kept mounted. */
+	readonly cover?: ReactNode;
+	readonly covered?: boolean;
+	/** Changes when the panel sends a question: the messages follow their end again, wherever the user was reading. */
+	readonly followKey?: number;
 }
 
 /** How long the reply's button says the text went in. */
@@ -291,6 +296,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 				embed.onClear();
 				return;
 			}
+			embed.onSending();
 			await link.send(threadId, embed.compose(text), files);
 			embed.onSent();
 			return;
@@ -460,7 +466,9 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 			) : (
 			<div className="mx-chat-body">
 				<div className="mx-chat-main">
-					{missing ? (
+					{missing && embed?.covered === true ? (
+						embed.cover
+					) : missing ? (
 						<div className="empty">
 							<p>{t.chat.notFound}</p>
 						</div>
@@ -487,7 +495,9 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 							commands={threadInfo?.commands}
 							onUseText={onUseText}
 							embedded={embed !== undefined}
-							trailing={embed?.trailing}
+							cover={embed?.cover}
+							covered={embed?.covered}
+							followKey={embed?.followKey}
 						/>
 						</UseTextContext>
 						</PlainStepsContext>
@@ -777,8 +787,11 @@ interface TranscriptProps {
 	onUseText?: UseText | undefined;
 	/** In the Chat app's AI panel: the context and quote of a question fold away, tools read as plain steps. */
 	embedded?: boolean | undefined;
-	/** Shown after the newest message, inside the transcript's scroll; a following transcript stays at its bottom as it grows. */
-	trailing?: ReactNode;
+	/** Laid over the messages while `covered`; they keep their size and place under it. */
+	cover?: ReactNode;
+	covered?: boolean | undefined;
+	/** A change takes the messages to their end and follows it. */
+	followKey?: number | undefined;
 }
 
 /**
@@ -822,7 +835,7 @@ const EARLIER_PX = 600;
 /** The messages of the session, then the activity line while a turn runs (its clock ticks there, not here). */
 const NO_COMMANDS: readonly SlashCommand[] = [];
 
-export function Transcript({ blocks, previous = null, state, running, startedAt, waiting, fetchFull, link, threadId, thread, live, older = false, loadOlder, breakId, onSend, sendLocked = false, commands = NO_COMMANDS, onUseText, embedded = false, trailing = null }: TranscriptProps) {
+export function Transcript({ blocks, previous = null, state, running, startedAt, waiting, fetchFull, link, threadId, thread, live, older = false, loadOlder, breakId, onSend, sendLocked = false, commands = NO_COMMANDS, onUseText, embedded = false, cover = null, covered = false, followKey = 0 }: TranscriptProps) {
 	const t = useMachinesCopy();
 	const scroller = useRef<HTMLDivElement>(null);
 	const stick = useRef(true);
@@ -931,20 +944,16 @@ export function Transcript({ blocks, previous = null, state, running, startedAt,
 		observer.observe(el);
 		return () => observer.disconnect();
 	}, []);
-	// What comes after the newest message (the reply assistant) grows on its own, its drafts arriving: a following
-	// transcript keeps it in view.
-	const trailingRef = useRef<HTMLDivElement>(null);
-	const hasTrailing = trailing !== null;
+	// The user asked something: its question and the answer show, even when they were reading further up.
+	const followed = useRef(followKey);
 	useEffect(() => {
+		if (followed.current === followKey) return;
+		followed.current = followKey;
+		stick.current = true;
+		setSeenAt(null);
 		const el = scroller.current;
-		const end = trailingRef.current;
-		if (el === null || end === null || typeof ResizeObserver === "undefined") return;
-		const observer = new ResizeObserver(() => {
-			if (stick.current) el.scrollTop = el.scrollHeight;
-		});
-		observer.observe(end);
-		return () => observer.disconnect();
-	}, [hasTrailing]);
+		if (el !== null) el.scrollTop = el.scrollHeight;
+	}, [followKey]);
 	const newer = seenAt === null ? 0 : Math.max(0, blocks.length - seenAt);
 	const toBottom = () => {
 		const el = scroller.current;
@@ -959,6 +968,7 @@ export function Transcript({ blocks, previous = null, state, running, startedAt,
 			<div
 				ref={scroller}
 				className="mx-messages"
+				inert={covered}
 				onScroll={(event) => {
 					const el = event.currentTarget;
 					const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < STICK_PX;
@@ -1026,13 +1036,13 @@ export function Transcript({ blocks, previous = null, state, running, startedAt,
 					streaming={last?.kind === "text" && last.partial}
 					ai={aiName(state.info, thread?.provider ?? "")}
 				/>
-				{trailing !== null && (
-					<div className="mx-trailing" ref={trailingRef}>
-						{trailing}
-					</div>
-				)}
 			</div>
-			{seenAt !== null && (
+			{cover !== null && (
+				<div className="mx-cover" hidden={!covered}>
+					{cover}
+				</div>
+			)}
+			{seenAt !== null && !covered && (
 				<button type="button" className="mx-jump" onClick={toBottom}>
 					<Icon name="arrow-down" small />
 					{t.agent.jump.newer}

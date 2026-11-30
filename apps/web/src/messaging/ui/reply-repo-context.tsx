@@ -63,6 +63,8 @@ interface ContextBoxProps {
 	readonly offered: boolean;
 	/** A run may be asked for now (a ready machine, none under way). */
 	readonly canRun: boolean;
+	/** Runs on the strong model are left today. */
+	readonly deepLeft: boolean;
 	/** Asks for a run with the pasted context; false when none was asked. */
 	readonly onSend: (deep: boolean, context: string) => boolean;
 }
@@ -72,7 +74,7 @@ interface ContextBoxProps {
  * «Thêm bối cảnh» unless the analysis offered a prompt or something is typed.
  * Render it keyed by the chat: what is typed is kept per chat until it is sent.
  */
-export function ContextBox({ t, chatId, offered, canRun, onSend }: ContextBoxProps) {
+export function ContextBox({ t, chatId, offered, canRun, deepLeft, onSend }: ContextBoxProps) {
 	const id = useDomId("reply-context");
 	const [text, setText] = useState(() => typed.get(chatId) ?? "");
 	const [opened, setOpened] = useState(false);
@@ -95,7 +97,7 @@ export function ContextBox({ t, chatId, offered, canRun, onSend }: ContextBoxPro
 	};
 	const context = text.trim();
 	const send = () => {
-		if (context === "" || !onSend(deep, context)) return;
+		if (context === "" || !onSend(deep && deepLeft, context)) return;
 		change("");
 		setOpened(false);
 	};
@@ -118,7 +120,7 @@ export function ContextBox({ t, chatId, offered, canRun, onSend }: ContextBoxPro
 			</p>
 			<div className="ra-actions">
 				<label className="ra-check">
-					<input type="checkbox" checked={deep} onChange={(event) => setDeep(event.target.checked)} /> {t.reply.pasteDeep}
+					<input type="checkbox" checked={deep && deepLeft} disabled={!deepLeft} onChange={(event) => setDeep(event.target.checked)} /> {t.reply.pasteDeep}
 				</label>
 				<button type="button" className="btn btn-sm btn-primary" disabled={!canRun || context === ""} onClick={send}>
 					{t.reply.againWithContext}
