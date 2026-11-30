@@ -24,6 +24,9 @@ export const PAGES: Readonly<Record<string, string>> = {
 	channel: "?at=channel",
 	// The owner's report: own short posts, a link preview and the info column, hover actions on.
 	"channel-hover": "?at=channel&open=hover-all",
+	// Posts with a picture or voice message: as wide as it, their hover actions inside the list.
+	"channel-media": "?at=channel-media",
+	"channel-media-hover": "?at=channel-media&open=hover-all",
 	"ops-hover": "?at=ops&open=hover-all",
 	"channel-bare": "?at=channel&open=hover-bare",
 	// Reaction pills on short own and others' messages in a small group (faces), info open and closed.

@@ -292,6 +292,7 @@ const SCREENS: Record<string, string> = {
 	banned: `/c/${demo.ids.ops}/admin/banned`,
 	contact: `/contacts/${demo.ids.users.lan}`,
 	channel: `/c/${announcements}`,
+	"channel-media": `/c/${announcements}`,
 	"channel-admin": `/c/${announcements}/admin`,
 	bot: `/c/${demo.ids.bot}`,
 	alerts: `/c/${alerts}`,
@@ -367,7 +368,7 @@ if (at === "bridge-chat") {
 	f.bridge.outbox.set(demo.ids.lanAnh, [item(failed, BridgeOutboxStatus.FAILED, "not allowed"), item(waiting, BridgeOutboxStatus.PENDING, "")]);
 }
 if (at === "bridge-media") {
-	// Nothing beside a picture may widen its bubble: a failed-send note, a long caption, a quote, reactions.
+	// Nothing beside a picture or voice message may widen its bubble: a failed-send note, a long caption, a quote, reactions.
 	const chatId = demo.ids.lanAnh;
 	f.bridge.seedTwoWay(chatId, "zalo");
 	const long = "Một chú thích dài hơn bề ngang của ảnh để xem chữ có xuống dòng theo ảnh hay không.";
@@ -379,6 +380,7 @@ if (at === "bridge-media") {
 	f.react(f.selfId, chatId, theirs, "❤️");
 	const first = f.sendFile(f.selfId, chatId, picture(2), "", 4343);
 	f.sendFile(f.selfId, chatId, { ...picture(3), kind: "video", mimeType: "video/mp4", duration: 2000, sizes: ["m"] }, "", 4343);
+	const voice = f.sendFile(f.selfId, chatId, { kind: "voice", mimeType: "audio/ogg", bytes: new Uint8Array(4000), duration: 27_000, waveform: wave });
 	const failed = (seq: number): BridgeOutboxItem => ({
 		$typeName: "app.v1.BridgeOutboxItem",
 		seq: BigInt(seq),
@@ -387,7 +389,15 @@ if (at === "bridge-media") {
 		lastError: "file_not_sendable",
 		attempts: 1,
 	});
-	f.bridge.outbox.set(chatId, [failed(tall), failed(narrow), failed(first)]);
+	f.bridge.outbox.set(chatId, [failed(tall), failed(narrow), failed(first), failed(voice)]);
+}
+if (at === "channel-media") {
+	// Posts with a picture or voice message are as wide as it; a text post keeps its column.
+	const long = "Một bài có chú thích dài hơn bề ngang của ảnh để xem chữ có xuống dòng theo ảnh hay không.";
+	f.send(f.selfId, announcements, long);
+	const post = f.sendFile(f.selfId, announcements, picture(1, 900, 1600), long);
+	for (const emoji of ["👍", "❤️"]) f.react(demo.ids.users.minh, announcements, post, emoji);
+	f.sendFile(f.selfId, announcements, { kind: "voice", mimeType: "audio/ogg", bytes: new Uint8Array(4000), duration: 27_000, waveform: wave }, long);
 }
 if (at === "settings-app") {
 	// The browser offers to install (beforeinstallprompt); the harness has no manifest to make it do so.
