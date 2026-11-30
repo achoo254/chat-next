@@ -15,7 +15,9 @@ import { REPLY_ANALYSIS_MAX_CONTEXT } from "@achoo254/chat-remote-protocol";
 import { CLAUDE_TIER_MODEL } from "../core/model-router.ts";
 import { putOf } from "./analysis-result.ts";
 import { analysisPrompt } from "./analysis-prompt.ts";
-import { analysisResultSchema, pastedContextSchema } from "./analysis-schema.ts";
+import { withoutRepeats } from "./analysis-items.ts";
+import { analysisSchema, pastedContextSchema } from "./analysis-schema.ts";
+import { NameMarks } from "./name-marks.ts";
 import { type ChatCall, readChatWindow } from "./chat-window.ts";
 import { type BeginAnalysis, type ContactRole, type PutAnalysis } from "./reply-machine-api.ts";
 import { type ReadOnlyTurnDeps, prepareTurn, runReadOnlyTurn } from "./read-only-turn.ts";
@@ -97,16 +99,18 @@ export class ReplyAssistant {
 			model = begin.opus ? CLAUDE_TIER_MODEL.strong : CLAUDE_TIER_MODEL.standard;
 			emit({ status: "running", model });
 			const window = await deadline.within(readChatWindow(this.deps.chat, chatId, begin.throughSeq));
+			const marks = begin.marksKey === "" ? undefined : new NameMarks(begin.marksKey, window.self.id, new Set(begin.people.map((p) => p.userId)));
 			const request = {
 				label: `reply analysis ${chatId}`,
 				model,
 				prompt: (tools: readonly string[]) =>
-					analysisPrompt({ begin, chatId, chatTitle: window.title, self: window.self, messages: window.messages, tools, pastedContext }),
-				schema: analysisResultSchema,
+					analysisPrompt({ begin, chatId, chatTitle: window.title, self: window.self, messages: window.messages, tools, pastedContext, marks }),
+				schema: analysisSchema({ marks }),
+				...(marks ? { lastSchema: analysisSchema({ marks, repair: true }) } : {}),
 			};
 			const outcome = await runReadOnlyTurn(this.deps, claude, request, deadline);
 			const durationMs = now() - started;
-			const analysisId = await this.deps.api.put(secret, putOf(begin, outcome.value, { chatId, model, durationMs, pastedContext }));
+			const analysisId = await this.deps.api.put(secret, putOf(begin, withoutRepeats(begin, chatId, window.messages, outcome.value), { chatId, model, durationMs, pastedContext }));
 			this.deps.log(`reply assistant: chat ${chatId} ${model} done in ${durationMs} ms, ${outcome.toolCalls} tool calls, ${outcome.tries} tries${analysisId === 0 ? " (a newer analysis was stored)" : ""}`);
 			emit({ status: "done", analysisId, model });
 		} catch (err) {

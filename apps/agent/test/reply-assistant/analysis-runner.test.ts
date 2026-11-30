@@ -165,7 +165,7 @@ describe("the stored analysis", () => {
 
 	test("answers the message the AI names when it is one of the run's, else the newest waiting one", () => {
 		const run = { throughSeq: 9, pendingSeqs: [4, 7] } as const;
-		const of = (picked: number | undefined) => replyToSeqOf({ ...run, runId: 1, fromSeq: 0, private: true, peerUserId: 2, profiles: [], openItems: [], voiceExamples: [], inboxLevel: "", opus: false, runsLeft: 1, opusRunsLeft: 1, instructions: "", pendingSeqs: [...run.pendingSeqs] }, picked);
+		const of = (picked: number | undefined) => replyToSeqOf({ ...run, runId: 1, fromSeq: 0, private: true, peerUserId: 2, profiles: [], openItems: [], closedItems: [], people: [], marksKey: "", voiceExamples: [], inboxLevel: "", opus: false, runsLeft: 1, opusRunsLeft: 1, instructions: "", pendingSeqs: [...run.pendingSeqs] }, picked);
 		expect(of(5)).toBe(5);
 		expect(of(12)).toBe(7);
 		expect(of(undefined)).toBe(7);
@@ -225,7 +225,7 @@ describe("the stored analysis", () => {
 	});
 
 	const begin: BeginAnalysis = {
-		runId: 1, fromSeq: 0, throughSeq: 9, pendingSeqs: [], private: true, peerUserId: 2, openItems: [], voiceExamples: [], inboxLevel: "", opus: false, runsLeft: 1, opusRunsLeft: 1, instructions: "",
+		runId: 1, fromSeq: 0, throughSeq: 9, pendingSeqs: [], private: true, peerUserId: 2, openItems: [], closedItems: [], people: [], marksKey: "", voiceExamples: [], inboxLevel: "", opus: false, runsLeft: 1, opusRunsLeft: 1, instructions: "",
 		profiles: Array.from({ length: 20 }, (_, i) => ({ userId: i + 1, displayName: "", addressForm: "", role: "" as const, department: "", projects: [], notes: "", aiSummary: "", aiTopics: [] })),
 	};
 	const size = (text: string) => Buffer.byteLength(text, "utf8");

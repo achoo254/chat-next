@@ -3,6 +3,7 @@
 // PutContactSuggestions), in Connect JSON. Only the result of a run goes up:
 // never a credential, a source's address or a tool's raw answer.
 import { call } from "../machine-api.ts";
+import { isMarksKey } from "./name-marks.ts";
 
 export type ContactRole = "boss" | "colleague" | "other_dept" | "family";
 export type OpenItemDirection = "owner_owes" | "they_owe";
@@ -32,11 +33,23 @@ export interface BeginProfile {
 }
 
 export interface BeginOpenItem {
+	id: number;
 	userId: number;
+	/** The chat it came from. */
+	chatId: number;
 	text: string;
 	direction: OpenItemDirection | "";
 	/** Unix seconds; 0 without one. */
 	dueAt: number;
+	/** Unix seconds. */
+	createdAt: number;
+}
+
+/** Someone the run may name in what the owner reads, and nothing else. */
+export interface BeginPerson {
+	userId: number;
+	name: string;
+	inChat: boolean;
 }
 
 export interface BeginAnalysis {
@@ -48,6 +61,12 @@ export interface BeginAnalysis {
 	peerUserId: number;
 	profiles: BeginProfile[];
 	openItems: BeginOpenItem[];
+	/** Closed in the last 30 days; none from older servers. */
+	closedItems: BeginOpenItem[];
+	/** None from older servers. */
+	people: BeginPerson[];
+	/** The key of the run's name marks (name-marks.ts); "" for a run without them. */
+	marksKey: string;
 	voiceExamples: { draft: string; sent: string }[];
 	/** "now", "later", "info" or "" (none). */
 	inboxLevel: string;
@@ -80,6 +99,19 @@ function fromWire<T extends string>(table: Readonly<Record<T, string>>, value: u
 	return found ?? "";
 }
 
+function itemOf(json: unknown): BeginOpenItem {
+	const x = rec(json);
+	return {
+		id: num(x.id),
+		userId: num(x.profileUserId),
+		chatId: num(x.chatId),
+		text: str(x.text),
+		direction: fromWire(DIRECTION_WIRE, x.direction),
+		dueAt: num(x.dueAt),
+		createdAt: num(x.createdAt),
+	};
+}
+
 /** The answer of BeginChatAnalysis, from its JSON. */
 export function beginOf(json: unknown): BeginAnalysis {
 	const r = rec(json);
@@ -104,10 +136,15 @@ export function beginOf(json: unknown): BeginAnalysis {
 				aiTopics: strings(x.aiTopics),
 			};
 		}),
-		openItems: list(r.openItems).map((i) => {
-			const x = rec(i);
-			return { userId: num(x.profileUserId), text: str(x.text), direction: fromWire(DIRECTION_WIRE, x.direction), dueAt: num(x.dueAt) };
-		}),
+		openItems: list(r.openItems).map(itemOf),
+		closedItems: list(r.closedItems).map(itemOf),
+		people: list(r.people)
+			.map((p) => {
+				const x = rec(p);
+				return { userId: num(x.userId), name: str(x.name), inChat: x.inChat === true };
+			})
+			.filter((p) => p.userId > 0 && p.name !== ""),
+		marksKey: r.nameMarks === true && isMarksKey(str(r.nameMarksKey)) ? str(r.nameMarksKey) : "",
 		voiceExamples: list(r.voiceExamples).map((v) => ({ draft: str(rec(v).draft), sent: str(rec(v).sent) })),
 		inboxLevel: str(r.inboxLevel).replace(/^INBOX_LEVEL_/, "").replace("UNSPECIFIED", "").toLowerCase(),
 		opus: r.opus === true,
@@ -118,7 +155,7 @@ export function beginOf(json: unknown): BeginAnalysis {
 }
 
 export async function beginChatAnalysis(secret: string, chatId: number, deep: boolean): Promise<BeginAnalysis> {
-	return beginOf(await call<unknown>("BeginChatAnalysis", { chatId, deep }, secret));
+	return beginOf(await call<unknown>("BeginChatAnalysis", { chatId, deep, nameMarks: true }, secret));
 }
 
 export interface PutAnalysis {

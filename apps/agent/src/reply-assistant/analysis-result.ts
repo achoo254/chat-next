@@ -19,10 +19,12 @@ const MAX_UPDATES = 50;
 /** The result cannot be stored even with everything that may go dropped. */
 export class TooLarge extends Error {}
 
-/** The stored JSON: the whole result but its profile updates, and the pasted context as it was given ("" for none). */
+/** The stored JSON: the whole result but its profile updates and what only tells repeated items, and the pasted context as it was given ("" for none). */
 export function resultJson(result: AnalysisResult, pastedContext = ""): string {
 	const { profile_updates: _kept, ...rest } = result;
-	const stored: StoredAnalysis = pastedContext === "" ? rest : { ...rest, pasted_context: pastedContext };
+	const items = rest.open_items.map(({ existing_id: _id, source_seq: _seq, ...item }) => item);
+	const kept = { ...rest, open_items: items };
+	const stored: StoredAnalysis = pastedContext === "" ? kept : { ...kept, pasted_context: pastedContext };
 	return JSON.stringify(stored);
 }
 

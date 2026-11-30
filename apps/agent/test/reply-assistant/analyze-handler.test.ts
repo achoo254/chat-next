@@ -13,6 +13,7 @@ import { MachineApiError } from "../../src/machine-api.ts";
 import type { AnalysisTurn } from "../../src/providers/claude/analysis-runner.ts";
 import { TurnFailed } from "../../src/providers/claude/turn-failure.ts";
 import { type AnalyzeState, type AnalyzeStatus, ReplyAssistant, type ReplyAssistantDeps, type SuggestState, type SuggestStatus } from "../../src/reply-assistant/analyze-handler.ts";
+import { RESULT_JSON_MAX_BYTES, jsonbTextBytes } from "../../src/reply-assistant/analysis-result.ts";
 import type { BeginAnalysis, PutAnalysis } from "../../src/reply-assistant/reply-machine-api.ts";
 import { chatAnalyzeStateBody, contactSuggestStateBody } from "../../src/reply-assistant/reply-wire.ts";
 import { RUN_DEADLINE_MS } from "../../src/reply-assistant/run-deadline.ts";
@@ -32,7 +33,7 @@ function begin(over: Partial<BeginAnalysis> = {}): BeginAnalysis {
 	return {
 		runId: 5, fromSeq: 0, throughSeq: 3, pendingSeqs: [3], private: true, peerUserId: 22,
 		profiles: [{ userId: 22, displayName: "Lan", addressForm: "em", role: "colleague", department: "", projects: [], notes: "", aiSummary: "", aiTopics: [] }],
-		openItems: [], voiceExamples: [], inboxLevel: "", opus: false, runsLeft: 10, opusRunsLeft: 2, instructions: "", ...over,
+		openItems: [], closedItems: [], people: [], marksKey: "", voiceExamples: [], inboxLevel: "", opus: false, runsLeft: 10, opusRunsLeft: 2, instructions: "", ...over,
 	};
 }
 
@@ -116,6 +117,180 @@ describe("a reply analysis", () => {
 		expect(h.begins).toEqual([{ chatId: 7, deep }]);
 		expect(h.turns[0]?.model).toBe(model);
 		expect(h.states.at(-1)).toMatchObject({ status: "done", analysisId: 41, model });
+	});
+
+	describe("with name marks", () => {
+		const KEY = "0123456789abcdef";
+		const LAN = `{{u:22:${KEY}}}`;
+		const marked = begin({ marksKey: KEY, people: [{ userId: 22, name: "Chị Lan", inChat: true }] });
+		const good = JSON.parse(GOOD) as Record<string, object> & { drafts: object[]; asker: object; profile_updates: object[] };
+		const answer = (over: object) => JSON.stringify({ ...good, ...over });
+
+		test("keeps those of the people it was given in what the owner reads, and breaks up what only looks like one", async () => {
+			const need = `${LAN} hỏi {{u:11:${KEY}}}, {{u:99:${KEY}}}, {{u:22}}, {{u:22:fedcba9876543210}}`;
+			const h = harness({ begin: marked, answers: [answer({ intent: { need, subtext: "" }, profile_updates: [{ user_id: 22, ai_summary: LAN, ai_topics: [] }], drafts: [{ text: "{{u:22}}", tone: "" }, { text: "b", tone: "" }] })] });
+			h.run();
+			await h.settled();
+			const stored = JSON.parse(h.puts[0]?.resultJson ?? "{}") as { intent: { need: string }; drafts: { text: string }[] };
+			expect(stored.intent.need).toBe(`${LAN} hỏi bạn, người chưa rõ, { {u:22}}, { {u:22:fedcba9876543210}}`);
+			expect(stored.drafts[0]?.text).toBe("{{u:22}}");
+			expect(h.puts[0]?.profileUpdates[0]?.aiSummary).toBe(LAN);
+			expect(h.turns).toHaveLength(1);
+			expect(h.logs.join()).not.toContain(KEY);
+		});
+
+		test("asks once more for an answer with one elsewhere, then puts right what it can", async () => {
+			const wrong = answer({
+				asker: { ...good.asker, name: LAN, role: `với ${LAN}`, projects: [LAN] },
+				facts: [{ text: LAN, source: "kb", ref: LAN, url: `https://a.example/${LAN}` }],
+				missing_sources: [LAN],
+				profile_updates: [{ user_id: 22, ai_summary: "", ai_topics: [LAN, "MR"] }],
+			});
+			const h = harness({ begin: marked, answers: [wrong, wrong] });
+			h.run();
+			await h.settled();
+			expect(h.turns).toHaveLength(2);
+			expect(h.turns[1]?.prompt).toContain("must not hold a name mark");
+			const unknown = "người chưa rõ";
+			expect(JSON.parse(h.puts[0]?.resultJson ?? "{}")).toMatchObject({
+				asker: { name: unknown, role: `với ${unknown}`, projects: [unknown] },
+				facts: [{ text: LAN, ref: unknown }],
+				missing_sources: [unknown],
+			});
+			expect(h.puts[0]?.resultJson).not.toContain("a.example");
+			expect(h.puts[0]?.profileUpdates[0]?.aiTopics).toEqual(["MR"]);
+		});
+
+		// Written wrong, but with the run's key: no mark, and nothing to send or keep.
+		const WRONG = [`{{u:<user_id>:${KEY}}}`, `{{u:22:${KEY}}`, `{{u: 22 :${KEY}}}`, `{{U:22:${KEY}}}`, `{{u22:${KEY}}}`, KEY, KEY.toUpperCase()];
+
+		test.each(WRONG)("never sends a draft with %s", async (wrong) => {
+			const bad = answer({ drafts: [{ text: `chào ${wrong}`, tone: "" }, { text: "b", tone: "" }] });
+			const h = harness({ begin: marked, answers: [bad, bad] });
+			h.run();
+			await h.settled();
+			expect(h.turns).toHaveLength(2);
+			expect(h.puts).toEqual([]);
+		});
+
+		test.each(WRONG)("asks once more for an answer with %s, then keeps the rest of it", async (wrong) => {
+			const text = `${LAN} chờ ${wrong} ký`;
+			const bad = answer({
+				asker: { ...good.asker, name: text, summary: text },
+				intent: { need: text, subtext: text },
+				context: { summary: text, dm: text, groups: text },
+				facts: [{ text, source: "kb", ref: text, url: `https://a.example/${wrong.replace(/\s/g, "")}` }],
+				missing_sources: [wrong],
+				open_items: [{ user_id: "22", text, direction: "they_owe", due_at: `2026-12-01 (${wrong})` }],
+				repo_prompt: { project: "p", why: text, prompt: "q" },
+				profile_updates: [{ user_id: 22, ai_summary: text, ai_topics: [wrong, "MR"] }],
+			});
+			const h = harness({ begin: marked, answers: [bad, bad] });
+			h.run();
+			await h.settled();
+			expect(h.turns).toHaveLength(2);
+			const kept = `${LAN} chờ người chưa rõ ký`;
+			expect(JSON.parse(h.puts[0]?.resultJson ?? "{}")).toMatchObject({
+				asker: { name: "người chưa rõ chờ người chưa rõ ký", summary: kept },
+				intent: { need: kept, subtext: kept },
+				context: { summary: kept, dm: kept, groups: kept },
+				facts: [{ text: kept, ref: "người chưa rõ chờ người chưa rõ ký" }],
+				open_items: [{ text: kept }],
+				repo_prompt: { why: kept },
+			});
+			expect(h.puts[0]?.profileUpdates).toEqual([{ userId: 22, aiSummary: kept, aiTopics: ["MR"] }]);
+			expect(h.puts[0]?.openItems).toEqual([{ userId: 22, text: kept, direction: "they_owe", dueAt: 0 }]);
+			// The key is nowhere but in the marks.
+			expect(JSON.stringify(h.puts).replaceAll(LAN, "").toLowerCase()).not.toContain(KEY);
+		});
+
+		test("says how a mark is counted when a text is too long", async () => {
+			const long = answer({ repo_prompt: { project: "p", why: LAN.repeat(5), prompt: "q" } });
+			const h = harness({ begin: marked, answers: [long] });
+			h.run();
+			await h.settled();
+			expect(h.turns[1]?.prompt).toContain("must be at most 300 characters, each name mark counting as 64");
+			expect(h.puts).toHaveLength(1);
+		});
+
+		test.each<[string, string | Error]>([
+			["fails", new TurnFailed("claude-timeout")],
+			["is not JSON", "xin lỗi"],
+		])("keeps a first answer it can put right when the second %s", async (_what, second) => {
+			const h = harness({ begin: marked, answers: [answer({ asker: { ...good.asker, name: LAN } }), second] });
+			h.run();
+			await h.settled();
+			expect(JSON.parse(h.puts[0]?.resultJson ?? "{}")).toMatchObject({ asker: { name: "người chưa rõ" } });
+		});
+
+		test.each([
+			["fails", new TurnFailed("claude-timeout")],
+			["is not JSON", "xin lỗi"],
+		])("stores nothing when the first has a mark in a draft and the second %s", async (_what, second) => {
+			const h = harness({ begin: marked, answers: [answer({ drafts: [{ text: LAN, tone: "" }, { text: "b", tone: "" }] }), second] });
+			h.run();
+			await h.settled();
+			expect(h.puts).toEqual([]);
+		});
+
+		test("fits an answer near the size limit with many broken marks", async () => {
+			const broken = `{{u:99:${KEY}}} {{u:22}} `;
+			const facts = Array.from({ length: 12 }, () => ({ text: broken.repeat(11), source: "kb", ref: "" }));
+			const drafts = [{ text: "{{u:22}}".repeat(490), tone: "" }, { text: "ệ".repeat(4000), tone: "" }, { text: "ệ".repeat(4000), tone: "" }];
+			const h = harness({ begin: marked, answers: [answer({ facts, drafts, context: { summary: "ệ".repeat(3000), dm: "ệ".repeat(2000), groups: "ệ".repeat(2000) }, intent: { need: "ệ".repeat(2000), subtext: "ệ".repeat(2000) } })] });
+			h.run();
+			await h.settled();
+			const stored = h.puts[0]?.resultJson ?? "";
+			expect(jsonbTextBytes(stored)).toBeLessThanOrEqual(RESULT_JSON_MAX_BYTES);
+			expect(jsonbTextBytes(stored)).toBeGreaterThan(RESULT_JSON_MAX_BYTES * 0.9);
+			const facts0 = (JSON.parse(stored) as { facts: { text: string }[] }).facts;
+			for (const fact of facts0) expect(fact.text).not.toContain("{{u:");
+		});
+
+		test("a summary of many marks comes back whole in the next run", async () => {
+			const summary = `${LAN} `.repeat(30).trim();
+			const profile = { ...(marked.profiles[0] as BeginAnalysis["profiles"][number]), aiSummary: summary };
+			for (let run = 0; run < 2; run++) {
+				const h = harness({ begin: { ...marked, profiles: [profile] }, answers: [answer({ profile_updates: [{ user_id: 22, ai_summary: summary, ai_topics: [] }] })] });
+				h.run();
+				await h.settled();
+				expect(h.turns[0]?.prompt).toContain(`tóm tắt trước: ${summary}`);
+				expect(h.puts[0]?.profileUpdates[0]?.aiSummary).toBe(summary);
+			}
+		});
+
+		test.each([
+			["a draft", { drafts: [{ text: `chào ${LAN}`, tone: "" }, { text: "b", tone: "" }] }],
+			["a draft's tone", { drafts: [{ text: "a", tone: LAN }, { text: "b", tone: "" }] }],
+			["the repository prompt", { repo_prompt: { project: "p", why: "w", prompt: LAN } }],
+			["the repository's name", { repo_prompt: { project: LAN, why: "w", prompt: "q" } }],
+		])("stores nothing when the second answer still has one in %s", async (_where, over) => {
+			const h = harness({ begin: marked, answers: [answer(over), answer(over)] });
+			h.run();
+			await h.settled();
+			expect(h.turns).toHaveLength(2);
+			expect(h.puts).toEqual([]);
+			expect(h.states.at(-1)?.status).toBe("failed");
+			expect(JSON.stringify([h.logs, h.states])).not.toContain(KEY);
+		});
+	});
+
+	test("leaves out an open item the AI says it repeats, and never stores how it says so", async () => {
+		const created = 1_764_000_100; // after the message of the fixture
+		const old = { id: 8, userId: 22, chatId: 7, text: "Kiểm tra bản build", direction: "they_owe" as const, dueAt: Date.UTC(2026, 11, 1, 3) / 1000, createdAt: created };
+		const items = [
+			{ user_id: "22", text: "Kiểm tra lại", direction: "they_owe", due_at: "2026-12-01", existing_id: 8, source_seq: 3 },
+			{ user_id: "22", text: "Việc mới", direction: "they_owe", existing_id: "không rõ", source_seq: null },
+			{ user_id: "22", text: "Việc giữ", direction: "they_owe", existing_id: 99, source_seq: 3 },
+		];
+		const h = harness({ begin: begin({ fromSeq: 3, closedItems: [old] }), answers: [JSON.stringify({ ...JSON.parse(GOOD), open_items: items })] });
+		h.run();
+		await h.settled();
+		expect(h.puts[0]?.openItems.map((i) => i.text)).toEqual(["Việc mới", "Việc giữ"]);
+		expect((JSON.parse(h.puts[0]?.resultJson ?? "{}") as { open_items: object[] }).open_items).toEqual([
+			{ user_id: "22", text: "Việc mới", direction: "they_owe" },
+			{ user_id: "22", text: "Việc giữ", direction: "they_owe" },
+		]);
 	});
 
 	test("stores the result with the profile updates and open items of kept people only", async () => {
@@ -352,6 +527,21 @@ describe("a run that fails", () => {
 		await vi.advanceTimersByTimeAsync(2);
 		expect(h.states.at(-1)).toMatchObject({ status: "failed", error: "the AI took too long" });
 		expect(h.turns).toEqual([]);
+	});
+
+	test("keeps a first answer it can put right when no time is left for another", async () => {
+		vi.useFakeTimers();
+		const KEY = "0123456789abcdef";
+		const slow = async (tool: string) => {
+			await new Promise((r) => setTimeout(r, 45_000));
+			return chatAnswer(tool);
+		};
+		const answer = { ...JSON.parse(GOOD), missing_sources: [`{{u:22:${KEY}}}`] };
+		const h = harness({ chat: slow, begin: begin({ marksKey: KEY, people: [{ userId: 22, name: "Lan", inChat: true }] }), answers: [JSON.stringify(answer)] });
+		h.run();
+		await vi.advanceTimersByTimeAsync(RUN_DEADLINE_MS - 1);
+		expect(h.turns).toHaveLength(1);
+		expect(JSON.parse(h.puts[0]?.resultJson ?? "{}")).toMatchObject({ missing_sources: ["người chưa rõ"] });
 	});
 
 	test("leaves the turn only the time the reads left", async () => {
