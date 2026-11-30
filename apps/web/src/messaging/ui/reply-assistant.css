@@ -68,10 +68,9 @@
 .ca-form .input { width: 100%; }
 .ca-form textarea.input { resize: vertical; font: inherit; }
 
-/* The AI sheet's header on a phone: with a session, its buttons leave no room for the machine's list, which takes the
-   row below (and shows its whole name); «Đóng» stays on screen. */
-@media (max-width: 760px) {
-	.ai-sheet .ai-head { flex-wrap: wrap; }
-	.ai-sheet .ai-head h2 { flex: 1 1 0; }
-	.ai-sheet .ai-head .ai-machine { order: 1; flex: 1 0 100%; max-width: none; }
-}
+/* The AI panel's header: with a session, its five buttons leave no room for the machine's list, at any width the panel
+   can have or text size. The list takes the row below (and shows its whole name); the title gives way to the buttons,
+   so «Đóng» stays on screen and the page never scrolls sideways. */
+:is(.ai-panel, .ai-sheet) .ai-head { flex-wrap: wrap; }
+:is(.ai-panel, .ai-sheet) .ai-head h2 { flex: 1 1 0; min-width: 0; }
+:is(.ai-panel, .ai-sheet) .ai-head .ai-machine { order: 1; flex: 1 0 100%; max-width: none; }
