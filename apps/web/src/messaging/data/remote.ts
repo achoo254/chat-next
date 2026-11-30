@@ -564,7 +564,7 @@ export interface Remote {
 	pinTopic(chatId: number, topicId: number, pinned: boolean): Promise<void>;
 	closeTopic(chatId: number, topicId: number, closed: boolean): Promise<void>;
 	hideTopic(chatId: number, topicId: number, hidden: boolean): Promise<void>;
-	sendToTopic(chatId: number, topicId: number, text: string, replyToSeq: number, noLinkPreview?: boolean): Promise<void>;
+	sendToTopic(chatId: number, topicId: number, text: string, replyToSeq: number, noLinkPreview?: boolean, entities?: readonly MessageEntity[]): Promise<void>;
 	readTopic(chatId: number, topicId: number, maxSeq: number): Promise<void>;
 	/** Messages that mention you and that you have not seen, oldest first (the "@" button). */
 	unreadMentions(chatId: number, topicId: number): Promise<number[]>;

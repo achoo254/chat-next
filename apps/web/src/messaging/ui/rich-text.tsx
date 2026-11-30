@@ -145,10 +145,48 @@ function MessageLink({ url, shown = "", ctx, children }: { url: string; shown?: 
 	);
 }
 
-export function CodeBlock({ code, language }: { code: string; language: string }) {
+/** Copies code and says so. */
+function useCopyCode(code: string): () => Promise<boolean> {
 	"use no memo";
 	const copy = useCopy();
 	const { toasts } = useServices();
+	return async () => {
+		const ok = await copyText(code);
+		toasts.show(ok ? copy.message.codeCopied : copy.common.failed);
+		return ok;
+	};
+}
+
+/** Code inside a line: a tap copies it. A <span>, not a <button>, so long code still wraps. */
+function InlineCode({ code }: { code: string }) {
+	"use no memo";
+	const copy = useCopy();
+	const copyCode = useCopyCode(code);
+	return (
+		<span
+			className="tap"
+			role="button"
+			tabIndex={0}
+			title={copy.message.copyCode}
+			onClick={() => {
+				// The end of a drag that selects text is no tap.
+				if (window.getSelection()?.isCollapsed !== false) void copyCode();
+			}}
+			onKeyDown={(event) => {
+				if (event.key !== "Enter" && event.key !== " ") return;
+				event.preventDefault();
+				void copyCode();
+			}}
+		>
+			<code>{code}</code>
+		</span>
+	);
+}
+
+export function CodeBlock({ code, language }: { code: string; language: string }) {
+	"use no memo";
+	const copy = useCopy();
+	const copyCode = useCopyCode(code);
 	const [copied, setCopied] = useState(false);
 	useEffect(() => {
 		if (!copied) return;
@@ -157,22 +195,15 @@ export function CodeBlock({ code, language }: { code: string; language: string }
 	}, [copied]);
 	return (
 		<div className="code-block">
-			<div className="cb-head">
+			<button
+				type="button"
+				className="cb-head"
+				aria-label={copied ? copy.message.codeCopied : copy.message.copyCode}
+				onClick={() => void copyCode().then(setCopied)}
+			>
 				<span>{language || copy.message.copyCodeLabel}</span>
-				<button
-					type="button"
-					className="icon-btn cb-copy"
-					aria-label={copied ? copy.message.codeCopied : copy.message.copyCode}
-					onClick={() => {
-						void copyText(code).then((ok) => {
-							setCopied(ok);
-							toasts.show(ok ? copy.message.codeCopied : copy.common.failed);
-						});
-					}}
-				>
-					<Icon name={copied ? "check" : "copy"} small />
-				</button>
-			</div>
+				<Icon name={copied ? "check" : "copy"} small />
+			</button>
 			<pre>
 				<code>{code}</code>
 			</pre>
@@ -217,7 +248,7 @@ function RichNode({ text, node, ctx, inControl }: { text: string; node: Node; ct
 			return <Spoiler>{inner}</Spoiler>;
 		case "code":
 		case "pre":
-			return <code>{slice}</code>;
+			return inControl ? <code>{slice}</code> : <InlineCode code={slice} />;
 		case "text_link":
 			return entity.url !== undefined && isAllowedUrl(entity.url, APP_SCHEME) ? (
 				<MessageLink url={entity.url} shown={slice} ctx={ctx}>
@@ -336,6 +367,8 @@ export function RichText({ text, entities, ctx, tail }: RichTextProps) {
 			inline.push(<RichNode key={`${child.start}-${index}`} text={text} node={child} ctx={ctx} inControl={false} />);
 		}
 		cursor = child.end;
+		// The line break after a block only ends it.
+		if (child.entity?.type === "pre" && text[cursor] === "\n") cursor++;
 	});
 	if (cursor < text.length) inline.push(withEmoji(text.slice(cursor)));
 	flush(true);

@@ -1,0 +1,19 @@
+/* Rules that only expression-picker.tsx uses; the stylesheet loads with it, not at startup. */
+
+/* One panel for emoji and stickers above the composer. One height for both tabs, so switching moves nothing. */
+.expression-pop { display: grid; grid-template-rows: auto minmax(0, 1fr); width: min(400px, calc(100vw - 2 * var(--space-4))); height: min(440px, 60dvh); border-radius: var(--radius-md); background: var(--c-surface); border: 1px solid var(--c-border-subtle); box-shadow: var(--shadow-lg); overflow: hidden; }
+/* Placed in the composer, not at its button: the button is not at the edge, and on a phone the panel would run off the left. */
+.composer:has(.expression-pop) { position: relative; }
+.emoji-anchor:has(> .expression-pop) { position: static; }
+.composer .expression-pop { position: absolute; right: var(--space-4); bottom: calc(100% + var(--space-2)); z-index: 50; }
+.expression-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--c-border-subtle); }
+.expression-tabs button { min-height: 44px; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 0.875rem; font-weight: 500; color: var(--c-text-muted); }
+.expression-tabs button:hover { color: var(--c-text); }
+.expression-tabs button[aria-selected="true"] { border-bottom-color: var(--c-primary-solid); color: var(--c-primary); }
+.expression-tabs button:focus-visible { outline-offset: -2px; }
+.expression-panel { display: grid; grid-row: -2 / -1; min-height: 0; }
+/* The emoji fill the panel instead of being a panel of their own. */
+.expression-panel .emoji-pop { display: flex; flex-direction: column; width: auto; min-height: 0; padding: var(--space-3) 0 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.expression-panel .search-field { flex: none; }
+.expression-panel .emoji-scroll { flex: 1; min-height: 0; max-height: none; }
+.expression-panel .emoji-cats { justify-content: space-around; border-top: 1px solid var(--c-border-subtle); border-bottom: 0; }

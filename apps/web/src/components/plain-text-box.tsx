@@ -7,7 +7,8 @@
 // screen's code, and mounts on the element rendered here; until it is there
 // the element shows the value or the placeholder and is marked busy. The box
 // reports what the user types with onValueChange and takes `value` from
-// outside only when it differs from what is shown.
+// outside only when it differs from what is shown. With `formats` it also
+// shows and reports formatting (text-formats.ts); the value stays plain text.
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 import type { Editor } from "@tiptap/core";
 import type { EditorProps, Live, TextSelection, TokenMatch } from "./plain-text-editor.ts";
@@ -132,6 +133,7 @@ export function PlainTextBox(props: PlainTextBoxProps) {
 		props,
 		attributes: () => attributesOf(props),
 		shown: props.value,
+		shownFormats: [],
 		pending: null,
 		composing: false,
 		composedAt: Number.NEGATIVE_INFINITY,

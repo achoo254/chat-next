@@ -642,7 +642,7 @@ export function MessageBubble({
 				inert || reply === null || selection !== null
 					? undefined
 					: (event) => {
-							if ((event.target as Element).closest("a, button, .spoiler") !== null) return;
+							if ((event.target as Element).closest("a, button, .spoiler, .tap") !== null) return;
 							window.getSelection()?.removeAllRanges();
 							reply();
 						}

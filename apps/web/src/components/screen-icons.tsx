@@ -6,7 +6,6 @@ import { iconSvg, PATHS as STARTUP_PATHS } from "./icon.tsx";
 
 export const SCREEN_PATHS = {
 	poll: <path d="M5 6h9M5 12h14M5 18h6" />,
-	sticker: <path d="M20 12V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6M20 12l-8 8M20 12h-5a3 3 0 0 0-3 3v5M9 10h.01M15 10h.01" />,
 	bulb: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3" />,
 	shield: <path d="M12 3a12 12 0 0 0 8.5 3A12 12 0 0 1 12 21 12 12 0 0 1 3.5 6 12 12 0 0 0 12 3" />,
 	laptop: (

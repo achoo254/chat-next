@@ -209,6 +209,16 @@ const picture = (index: number, width = 1200, height = 900): FixtureFile => {
 	const [full = "", thumb = ""] = PICS[index % PICS.length] ?? [];
 	return { kind: "photo", mimeType: "image/png", bytes: decode(full), inlineThumb: decode(thumb), width, height, sizes: ["s", "m", "x"] };
 };
+// Two sticker packs, and one whose pictures are not copied yet.
+for (const [setName, title, count] of [["tieude_dev", "Tiểu Đệ dân dev · hoandat", 22], ["MyCats", "Mèo", 4], ["Waiting", "Đang chờ", 0]] as const) {
+	f.stickerPacks.push({
+		setName,
+		title,
+		builtIn: setName === "tieude_dev",
+		pending: 0,
+		stickers: Array.from({ length: count }, (_, i) => ({ position: i + 1, documentId: "", emoji: "👋", media: f.addFile(0, picture(i + count, 512, 384)) })),
+	});
+}
 const design = f.createChat(ChatType.GROUP, "Thiết kế sản phẩm", [f.selfId, demo.ids.users.lan, demo.ids.users.huy, demo.ids.users.minh], { myRole: MemberRole.ADMIN });
 f.send(demo.ids.users.lan, design, "Gửi mọi người ảnh chụp màn đăng nhập mới nhé.");
 f.sendFile(demo.ids.users.lan, design, picture(0), "Dashboard sau nâng cấp.");
@@ -866,9 +876,30 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
 		await find(() => document.querySelector("dialog .why"));
 	},
 	emoji: async () => {
-		await click("button", "Emoji");
+		await click("button", "Emoji và nhãn dán");
 		await type(".emoji-pop input", "cuoi");
 		await find(() => document.querySelector(".emoji-pop .emoji-grid button"));
+	},
+	"emoji-all": async () => {
+		await click("button", "Emoji và nhãn dán");
+		await find(() => document.querySelector(".emoji-pop .emoji-grid button"));
+	},
+	stickers: async () => {
+		await click("button", "Emoji và nhãn dán");
+		await click(".expression-tabs [role=tab]", "Nhãn dán");
+		await find(() => document.querySelector(".sticker-grid img"));
+	},
+	// Markdown shown as formatting in the message box, over several lines.
+	"compose-formats": async () => {
+		const box = await find(() => document.querySelector<HTMLElement>(".composer .plain-text-box[contenteditable=true]"));
+		box.focus();
+		const data = new DataTransfer();
+		data.setData(
+			"text/plain",
+			"Chạy `pnpm test` **trước khi** __đẩy__, ~~bỏ qua~~ ||mã 482|| [tài liệu](https://docs.example.com)\n```sql\nselect id, owner\nfrom alerts;\n```\nrồi báo lại nhé",
+		);
+		box.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+		await find(() => box.querySelector("code[data-language=sql]"));
 	},
 	"emoji-reaction": async () => {
 		await contextMenu(".messages .msg", "Dashboard ổn định.");
