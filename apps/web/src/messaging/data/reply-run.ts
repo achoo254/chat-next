@@ -2,26 +2,27 @@
 // followed on the machine's link (ChatAnalyzeState) into the store, not by
 // what shows it: the result is announced before the machine's DONE, and the
 // user may leave the chat meanwhile. The machine answers only on the
-// connection that asked, so the run is let go when that connection is lost,
-// and after a deadline whatever happened. It is also let go when it ends or
+// connection that asked, so the run is let go when that connection is lost
+// (its result may still come: the store says so), and after a deadline
+// whatever happened. It is also let go when it ends or
 // when the machine changes (use-reply-assistant.ts), and nothing listens then.
 import { ChatAnalyzeStatus, ErrorReason, type Frame } from "@achoo254/chat-proto/remote/remote";
 import { RemoteError, type MachineLink } from "../../machines/link/machine-link.ts";
-import type { ReplyAnalyses, ReplyRun, RunMachine } from "./reply-analyses-store.ts";
+import type { ReplyAnalyses, ReplyRun, RunMachine, RunStart } from "./reply-analyses-store.ts";
 
 /** The machine stops preparing and running the AI after 150 seconds; the rest is for reading the chat and storing the result. */
 export const RUN_DEADLINE_MS = 240_000;
 
-/** What a ChatAnalyzeState of a run on `machine` says; undefined for a frame of another chat or kind. */
-export function runOf(body: Frame["body"], chatId: number, machine: RunMachine): ReplyRun | null | undefined {
+/** What a ChatAnalyzeState of the run `start` says; undefined for a frame of another chat or kind. */
+export function runOf(body: Frame["body"], chatId: number, start: RunStart): ReplyRun | undefined {
 	if (body.case !== "chatAnalyzeState" || body.value.chatId !== BigInt(chatId)) return undefined;
 	const state = body.value;
 	switch (state.state) {
 		case ChatAnalyzeStatus.RUNNING:
-			return { kind: "running", machine, model: state.model };
-		// Also with no analysis id: a newer result was stored already, and the run ended all the same.
+			return { kind: "running", ...start, model: state.model };
+		// With no analysis id a newer result was stored already, and the run ended all the same.
 		case ChatAnalyzeStatus.DONE:
-			return null;
+			return state.analysisId === 0n ? { kind: "superseded" } : { kind: "done", analysisId: Number(state.analysisId) };
 		case ChatAnalyzeStatus.CAP_REACHED:
 			return { kind: "cap" };
 		// Only a tunelo before 3.46.0 wants work credentials: the newer one needs none.
@@ -49,23 +50,25 @@ export interface RunTarget {
  */
 export function startRun(store: ReplyAnalyses, chatId: number, target: RunTarget, deep: boolean, context = ""): void {
 	const { machine, link } = target;
+	const start: RunStart = { machine, deep, startedAt: Date.now() };
 	let followed = true;
 	const release = target.hold();
 	const offFrames = link.onFrame((body) => {
-		const run = runOf(body, chatId, machine);
+		const run = runOf(body, chatId, start);
 		if (run === undefined) return;
 		store.setRun(chatId, run);
-		if (run === null) void store.refresh(chatId);
+		// Ended: what is stored, and the runs left (a failed one is counted too).
+		if (run.kind !== "running") void store.refresh(chatId);
 	});
 	const offLink = link.subscribe(() => {
-		if (link.snapshot().status.kind !== "open") store.setRun(chatId, null);
+		if (link.snapshot().status.kind !== "open") store.loseRun(chatId);
 	});
 	const deadline = setTimeout(() => {
 		store.setRun(chatId, { kind: "failed", error: "" });
 		void store.refresh(chatId);
 	}, RUN_DEADLINE_MS);
-	store.markAsked(chatId, Date.now());
-	store.beginRun(chatId, machine, () => {
+	store.markAsked(chatId, start.startedAt);
+	store.beginRun(chatId, start, () => {
 		followed = false;
 		offFrames();
 		offLink();

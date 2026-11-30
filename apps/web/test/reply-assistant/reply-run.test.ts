@@ -87,17 +87,17 @@ describe("startRun", () => {
 		const { store, reads } = storeWith();
 		const link = fakeLink();
 		startRun(store, CHAT, link.target, false);
-		expect(store.get(CHAT).run).toEqual({ kind: "asking", machine: PC });
+		expect(store.get(CHAT).run).toEqual({ kind: "asking", machine: PC, deep: false, startedAt: Date.now() });
 		link.say(ChatAnalyzeStatus.RUNNING);
 		// A new analysis is announced: it may be another machine's, so the run goes on.
 		void store.refresh(CHAT);
 		reads[0]?.answer({ ...PENDING, pending: false });
-		expect(store.get(CHAT).run).toEqual({ kind: "running", machine: PC, model: "sonnet" });
+		expect(store.get(CHAT).run).toEqual({ kind: "running", machine: PC, deep: false, startedAt: Date.now(), model: "sonnet" });
 		expect(link.held.count).toBe(1);
 		expect(wouldAsk(store)).toBe(false);
 
 		link.say(ChatAnalyzeStatus.DONE, 5n);
-		expect(store.get(CHAT).run).toBeNull();
+		expect(store.get(CHAT).run).toEqual({ kind: "done", analysisId: 5 });
 		expect(link.listeners()).toBe(0);
 		expect(link.held.count).toBe(0);
 		expect(vi.getTimerCount()).toBe(0);
@@ -109,21 +109,42 @@ describe("startRun", () => {
 		const link = fakeLink();
 		startRun(store, CHAT, link.target, false);
 		link.say(ChatAnalyzeStatus.DONE, 0n);
+		expect(store.get(CHAT).run).toEqual({ kind: "superseded" });
+		expect(reads).toHaveLength(1);
+		// Told once: leaving the chat ends it.
+		store.leave(CHAT);
 		expect(store.get(CHAT).run).toBeNull();
+	});
+
+	it("reads the runs left again after a run that failed", () => {
+		const { store, reads } = storeWith();
+		const link = fakeLink();
+		startRun(store, CHAT, link.target, true);
+		link.say(ChatAnalyzeStatus.FAILED);
+		expect(store.get(CHAT).run).toEqual({ kind: "failed", error: "" });
 		expect(reads).toHaveLength(1);
 	});
 
-	it("lets the run go when the connection is lost", async () => {
-		const { store } = storeWith();
+	it("says the outcome is unknown when the connection is lost, until another result is read", async () => {
+		const { store, reads } = storeWith();
 		const link = fakeLink();
 		startRun(store, CHAT, link.target, false);
 		link.say(ChatAnalyzeStatus.RUNNING);
 		link.lose();
 		await vi.advanceTimersByTimeAsync(0);
-		expect(store.get(CHAT).run).toBeNull();
+		expect(store.get(CHAT).run).toEqual({ kind: "lost" });
 		expect(link.listeners()).toBe(0);
 		expect(link.held.count).toBe(0);
 		expect(wouldAsk(store)).toBe(true);
+
+		// Read at once: nothing new yet, so it is still unknown.
+		reads[0]?.answer(PENDING);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(store.get(CHAT).run).toEqual({ kind: "lost" });
+		void store.refresh(CHAT);
+		reads[1]?.answer({ ...PENDING, analysis: { id: 9, chatId: CHAT, throughSeq: 1, deep: false, model: "sonnet", machineId: 1, resultJson: "{}", durationMs: 1, createdAt: 1 } });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(store.get(CHAT).run).toBeNull();
 	});
 
 	it("lets the run go after the deadline, and reads what was stored", async () => {

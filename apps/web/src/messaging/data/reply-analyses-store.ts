@@ -24,23 +24,47 @@ export interface RunMachine {
 	readonly name: string;
 }
 
-/** What the machine said of the run it does for the chat (ChatAnalyzeState), or why none could start. */
+/** A run as it was asked for: on which machine, on the strong model or not, and when (this device's clock, ms). */
+export interface RunStart {
+	readonly machine: RunMachine;
+	readonly deep: boolean;
+	readonly startedAt: number;
+}
+
+/**
+ * What the machine said of the run it does for the chat (ChatAnalyzeState), how it ended, or why none could start.
+ * - done: its result is stored as `analysisId`; superseded: a newer one was stored already, its own was not kept;
+ * - lost: the connection was lost meanwhile; the machine may still store a result.
+ */
 export type ReplyRun =
-	| { readonly kind: "asking"; readonly machine: RunMachine }
-	| { readonly kind: "running"; readonly machine: RunMachine; readonly model: string }
+	| ({ readonly kind: "asking" } & RunStart)
+	| ({ readonly kind: "running"; readonly model: string } & RunStart)
+	| { readonly kind: "done"; readonly analysisId: number }
 	| { readonly kind: "failed"; readonly error: string }
-	| { readonly kind: "cap" | "not_allowed" | "signed_out" | "outdated" };
+	| { readonly kind: "superseded" | "lost" | "cap" | "not_allowed" | "signed_out" | "outdated" };
 
 export interface ReplyChat {
 	readonly load: ReplyLoad;
 	readonly run: ReplyRun | null;
+	/** The stored analysis was read since the chat was last opened. */
+	readonly current: boolean;
 }
 
-const EMPTY: ReplyChat = { load: { status: "loading" }, run: null };
+const EMPTY: ReplyChat = { load: { status: "loading" }, run: null, current: false };
+
+/** The stored analysis's id; 0 when there is none, or none was read. */
+export function analysisIdOf(load: ReplyLoad): number {
+	return load.status === "ready" ? (load.value.analysis?.id ?? 0) : 0;
+}
+
+/** The run asked for or going on; null when none is. */
+export function activeRun(run: ReplyRun | null): RunStart | null {
+	return run?.kind === "asking" || run?.kind === "running" ? run : null;
+}
 
 /** The machine a run asked for or going on is on; null when none is. */
 export function runningOn(run: ReplyRun | null): RunMachine | null {
-	return run?.kind === "asking" || run?.kind === "running" ? run.machine : null;
+	return activeRun(run)?.machine ?? null;
 }
 
 /** Whether the opened chat should ask a machine for an analysis now. */
@@ -101,7 +125,10 @@ export class ReplyAnalyses {
 	private async read(chatId: number): Promise<boolean> {
 		try {
 			const value = await this.api.chatAnalysis(chatId);
-			this.update(chatId, { load: { status: "ready", value } });
+			const before = this.get(chatId);
+			// A run whose connection was lost: another result came, so what became of it is no longer a question.
+			const settled = before.run?.kind === "lost" && (value.analysis?.id ?? 0) !== analysisIdOf(before.load);
+			this.update(chatId, { load: { status: "ready", value }, current: true, ...(settled ? { run: null } : {}) });
 			return true;
 		} catch (err) {
 			const reason = analysisRefusal(err);
@@ -120,14 +147,27 @@ export class ReplyAnalyses {
 		this.asked.set(chatId, at);
 	}
 
-	/** A run asked of `machine` begins; `stop` stops following that machine once the run ends or another begins. */
-	beginRun(chatId: number, machine: RunMachine, stop: () => void): void {
+	/** A run begins; `stop` stops following its machine once the run ends or another begins. */
+	beginRun(chatId: number, start: RunStart, stop: () => void): void {
 		this.follows.get(chatId)?.();
 		this.follows.set(chatId, stop);
-		this.update(chatId, { run: { kind: "asking", machine } });
+		this.update(chatId, { run: { kind: "asking", ...start } });
 	}
 
-	/** What became of the chat's run; null: it ended, or nothing more will be heard of it. */
+	/** The connection to the machine of the run under way was lost: nothing more is heard of it, what it stores is read. */
+	loseRun(chatId: number): void {
+		if (activeRun(this.get(chatId).run) === null) return;
+		this.setRun(chatId, { kind: "lost" });
+		void this.refresh(chatId);
+	}
+
+	/** The user left the chat: how its last run ended was told, and the next opening reads the stored analysis anew. */
+	leave(chatId: number): void {
+		const { run } = this.get(chatId);
+		this.update(chatId, { current: false, ...(run?.kind === "done" || run?.kind === "superseded" ? { run: null } : {}) });
+	}
+
+	/** What became of the chat's run; null: there is none to tell of (another machine was picked). */
 	setRun(chatId: number, run: ReplyRun | null): void {
 		if (runningOn(run) === null) {
 			this.follows.get(chatId)?.();

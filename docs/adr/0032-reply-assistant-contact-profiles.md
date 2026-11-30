@@ -13,6 +13,10 @@ nơi. Server không trả phí AI thay người dùng.
   (`server/internal/replyassist/rules.go`), không chỉ bị web ẩn nút.
 - **AI chạy ở máy tunelo mà web chọn, bằng tài khoản Claude của máy đó.** Web gửi frame `ChatAnalyze` mã hoá đầu cuối; máy gọi `BeginChatAnalysis`,
   chạy một lượt `claude -p`, rồi gọi `PutChatAnalysis`. Server giữ kết quả để mọi thiết bị xem lại được khi máy tắt. Bản máy tối thiểu là tunelo 3.46.0.
+- **Gợi ý nằm ngoài vùng cuộn của cuộc trò chuyện với AI** (sửa 30/11/2026). Panel có một thanh gợi ý cố định; mở ra thì gợi ý tạm thay cuộc trò
+  chuyện, nên không có hai vùng cuộn lồng nhau. Gợi ý tự mở khi mở panel nếu có tin mà chủ chưa trả lời và chưa hỏi AI từ lúc tin đến (thiết bị tự
+  nhớ lần hỏi); gửi câu hỏi thì thu lại, kết quả mới chỉ đánh dấu trên thanh. Nút phân tích và trạng thái nằm cố định trên đầu gợi ý; nút không bấm
+  được luôn có lý do bên cạnh. Mất kết nối giữa chừng thì báo chưa rõ kết quả.
 - **AI không bao giờ gửi tin.** Bấm nháp chỉ đưa chữ vào ô soạn; người dùng tự gửi.
 - **Lượt chạy chỉ có công cụ đọc, theo danh sách tên cố định.** Vé MCP chỉ đọc của tunelo từ chối mọi tool ngoài danh sách (không suy từ danh sách
   tool ghi); Claude Code chạy không có tool sẵn có, không nạp cấu hình người dùng hay dự án, và chỉ dùng MCP của lượt đó. Tin nhắn là dữ liệu không

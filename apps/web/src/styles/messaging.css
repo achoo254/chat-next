@@ -1053,9 +1053,11 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 28px; 
 .ai-chips .chip { padding: 0 var(--space-3); }
 .ai-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .ai-body > .mx-chat, .ai-loading { flex: 1; }
-/* Before the first question: the reply assistant and the intro scroll together above the composer. */
+/* Before the first question: the intro above the composer. */
 .ai-scroll { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; }
 .ai-state, .ai-intro { display: grid; justify-items: center; gap: var(--space-2); margin: auto var(--space-4); text-align: center; color: var(--c-text-muted); }
+/* Beside the first question's box, whatever shows above it. */
+.ai-remember { flex: none; padding: var(--space-2) var(--space-3) 0; font-size: 0.8125rem; }
 .ai-state strong { color: var(--c-text); }
 .ai-compose { display: flex; flex: none; align-items: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--c-border-subtle); }
 .ai-compose textarea { flex: 1; resize: none; }

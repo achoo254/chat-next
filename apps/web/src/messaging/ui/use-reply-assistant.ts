@@ -39,11 +39,11 @@ export function useReplyAssistant(chatId: number): ReplyAssistant {
 	const running = runningOn(chat.run)?.ref ?? "";
 	const work = useWorkMachine(self.id, running);
 
-	// The run's machine went offline: its run is no longer waited for.
+	// The run's machine went offline: its run is no longer waited for, and what became of it is not known.
 	const target = work.target;
 	const ref = target?.entry.ref ?? "";
 	useEffect(() => {
-		if (running !== "" && ref !== "" && ref !== running) store.setRun(chatId, null);
+		if (running !== "" && ref !== "" && ref !== running) store.loseRun(chatId);
 	}, [store, chatId, running, ref]);
 
 	const pick = (picked: string) => {
