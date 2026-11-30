@@ -1,0 +1,8 @@
+/* The formatting a message box shows (components/text-marks.ts), as a message shows it; loaded with the composer. */
+.plain-text-box strong { font-weight: 600; }
+.plain-text-box code { font-family: var(--font-mono); font-size: 0.875em; padding: 0 var(--space-1); border-radius: var(--radius-xs); background: color-mix(in srgb, var(--c-text) 9%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+/* A code block is part of the one paragraph: its lines stand out by their edge. */
+.plain-text-box code[data-language] { border-radius: 0; padding: 2px var(--space-2); box-shadow: inset 2px 0 0 var(--c-primary-solid); }
+.plain-text-box span[data-url] { color: var(--c-primary); text-decoration: underline; text-underline-offset: 2px; }
+/* A spoiler stays readable while it is written. */
+.plain-text-box mark { border-radius: var(--radius-xs); color: inherit; background: color-mix(in srgb, var(--c-text) 18%, transparent); text-decoration: underline dotted; text-underline-offset: 3px; }

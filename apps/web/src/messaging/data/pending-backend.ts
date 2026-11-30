@@ -4,7 +4,7 @@
 // simply hidden. Everything else (contacts, bans, mute, pinned chats, the
 // blocked list, moderation) is a plain RPC on Remote, on every R1 server;
 // mute and pinned chats reach the dialog list through the client core.
-import type { Message } from "@achoo254/chat-core";
+import type { Message, MessageEntity } from "@achoo254/chat-core";
 
 export type PendingFeature = "topics" | "linkPreview" | "report" | "invitePreview";
 
@@ -88,7 +88,7 @@ export interface PendingBackend {
 	/** Topic of a message in a group with topics; 0 elsewhere. */
 	messageTopic(message: Message): number;
 	setTopic(chatId: number, topicId: number, change: TopicChange): Promise<void>;
-	sendToTopic(chatId: number, topicId: number, text: string, replyToSeq: number, noLinkPreview?: boolean): Promise<void>;
+	sendToTopic(chatId: number, topicId: number, text: string, replyToSeq: number, noLinkPreview?: boolean, entities?: readonly MessageEntity[]): Promise<void>;
 	readTopic(chatId: number, topicId: number, maxSeq: number): Promise<void>;
 	/** Preview the server attached to a message, if any. */
 	linkPreview(message: Message): LinkPreview | null;

@@ -10,6 +10,14 @@ export interface PickedMention {
 	readonly userId: number;
 }
 
+/** The members a message mentions by "@Name", for an edit of it to keep. */
+export function mentionsOf(message: { readonly text: string; readonly entities: readonly MessageEntity[] }): PickedMention[] {
+	return message.entities.flatMap(({ type, offset, length, userId }) => {
+		const shown = message.text.slice(offset, offset + length);
+		return type === "mention_name" && userId !== undefined && shown.startsWith("@") ? [{ name: shown.slice(1), userId }] : [];
+	});
+}
+
 /** A letter, a digit or "_": the name goes on, so "@An" is not a mention inside "@Anh". */
 const WORD = /[\p{L}\p{N}_]/u;
 

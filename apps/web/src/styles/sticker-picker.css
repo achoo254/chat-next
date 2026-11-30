@@ -1,14 +1,16 @@
 /* Rules that only sticker-picker.tsx uses; the stylesheet loads with it, not at startup. */
 
-/* Sticker panel above the composer, opened from the button next to "Đính kèm". */
-.sticker-pop { display: grid; gap: var(--space-1); width: min(352px, calc(100vw - 2 * var(--space-4))); padding: var(--space-2) 0; border-radius: var(--radius-md); background: var(--c-surface); border: 1px solid var(--c-border-subtle); box-shadow: var(--shadow-lg); }
-.composer .sticker-pop { position: absolute; left: 0; bottom: calc(100% + var(--space-2)); z-index: 50; }
-.sticker-tabs { display: flex; gap: 2px; padding: 0 var(--space-2); overflow-x: auto; border-bottom: 1px solid var(--c-border-subtle); }
-.sticker-tabs button { flex: none; min-height: 40px; padding: 0 var(--space-3); border: 0; border-bottom: 2px solid transparent; background: none; font-size: 0.875rem; color: var(--c-text-muted); white-space: nowrap; }
-.sticker-tabs button[aria-selected="true"] { border-bottom-color: var(--c-primary-solid); color: var(--c-primary); }
-.sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, 76px); gap: var(--space-1); justify-content: center; max-height: 296px; padding: var(--space-1) var(--space-2); overflow-y: auto; overscroll-behavior: contain; }
-.sticker-grid button { display: grid; place-items: center; width: 76px; height: 76px; padding: var(--space-1); border: 0; border-radius: var(--radius-sm); background: none; font-size: 1.75rem; }
-.sticker-grid button:hover, .sticker-grid button:focus-visible { background: var(--c-hover); }
+/* Stickers in the composer's panel: the pack's name, its stickers, and the packs along the bottom. */
+.sticker-panel { display: flex; flex-direction: column; min-height: 0; }
+.sticker-title { margin: 0; padding: var(--space-2) var(--space-3) var(--space-1); font-size: 0.8125rem; font-weight: 600; color: var(--c-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sticker-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sticker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: var(--space-1); padding: 0 var(--space-2) var(--space-2); }
+.sticker-grid button { display: grid; place-items: center; width: 100%; aspect-ratio: 1; padding: var(--space-1); border: 0; border-radius: var(--radius-sm); background: none; font-size: 1.75rem; }
+.sticker-grid button:hover, .sticker-grid button:focus-visible, .sticker-packs button:hover { background: var(--c-hover); }
+.sticker-grid button:focus-visible, .sticker-packs button:focus-visible { outline-offset: -2px; }
 .sticker-grid button:disabled { opacity: 0.5; }
-.sticker-grid img, .sticker-grid video { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.sticker-panel img, .sticker-panel video { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; pointer-events: none; }
+.sticker-packs { display: flex; flex: none; gap: 2px; padding: var(--space-1) var(--space-2); overflow-x: auto; overscroll-behavior: contain; border-top: 1px solid var(--c-border-subtle); }
+.sticker-packs button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 6px; border: 0; border-radius: var(--radius-sm); background: none; font-weight: 600; color: var(--c-text-muted); }
+.sticker-packs button[aria-selected="true"] { background: var(--c-selected); color: var(--c-primary); }
 .sticker-note { margin: 0; padding: var(--space-3); font-size: 0.875rem; color: var(--c-text-muted); }

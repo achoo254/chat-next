@@ -1,5 +1,5 @@
 // Stickers through the real client core and the in-memory server: the button
-// next to "Đính kèm" opens a panel with one tab per pack, a tap sends the
+// of emoji opens one panel for both; its sticker tab has one tab per pack, a tap sends the
 // sticker (answering the message being replied to), and the message is drawn
 // bare, without a bubble.
 import { ChatType } from "@achoo254/chat-proto/chats";
@@ -28,8 +28,10 @@ async function open(f: ChatFixture, chat: number) {
 }
 
 async function openPanel() {
-	await userEvent.click(screen.getByRole("button", { name: "Nhãn dán" }));
-	return screen.findByRole("dialog", { name: "Nhãn dán" }, LONG);
+	await userEvent.click(screen.getByRole("button", { name: "Emoji và nhãn dán" }));
+	const panel = await screen.findByRole("dialog", { name: "Emoji và nhãn dán" }, LONG);
+	await userEvent.click(within(panel).getByRole("tab", { name: "Nhãn dán" }));
+	return panel;
 }
 
 describe("stickers", () => {
@@ -40,8 +42,9 @@ describe("stickers", () => {
 		const log = await open(f, chat);
 
 		const panel = await openPanel();
-		const tabs = await within(panel).findAllByRole("tab", {}, LONG);
-		expect(tabs.map((t) => t.textContent)).toEqual(["Tiểu Đệ", "Mèo"]);
+		const packs = await within(panel).findByRole("tablist", { name: "Bộ nhãn dán" }, LONG);
+		const tabs = within(packs).getAllByRole("tab");
+		expect(tabs.map((t) => t.getAttribute("aria-label"))).toEqual(["Tiểu Đệ", "Mèo"]);
 		expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
 		// The pictures come through the media flow with the pack as their context.
 		await waitFor(() => expect(panel.querySelectorAll(".sticker-grid img")).toHaveLength(2), LONG);
@@ -49,7 +52,7 @@ describe("stickers", () => {
 		await userEvent.click(within(panel).getByRole("tab", { name: "Mèo" }));
 		await userEvent.click(await within(panel).findByRole("button", { name: "😺" }, LONG));
 		await waitFor(() => expect(f.stickersSent.map((s) => [s.setName, s.position, s.documentId, s.replyToSeq])).toEqual([["MyCats", 1, "9001", 0]]), LONG);
-		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nhãn dán" })).toBeNull(), LONG);
+		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Emoji và nhãn dán" })).toBeNull(), LONG);
 		await waitFor(() => expect(log.querySelector(".sticker-pic")).not.toBeNull(), LONG);
 	});
 
@@ -101,11 +104,28 @@ describe("stickers", () => {
 	it("says so when there is no pack, and closes with Escape", async () => {
 		const { f, chat } = setup();
 		await open(f, chat);
-		const button = screen.getByRole("button", { name: "Nhãn dán" });
+		const button = screen.getByRole("button", { name: "Emoji và nhãn dán" });
 		const panel = await openPanel();
 		await within(panel).findByText("Chưa có nhãn dán nào", {}, LONG);
 		await userEvent.keyboard("{Escape}");
-		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nhãn dán" })).toBeNull(), LONG);
+		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Emoji và nhãn dán" })).toBeNull(), LONG);
 		expect(document.activeElement).toBe(button);
+	});
+
+	it("switches between emoji and stickers, opens on the tab used last, and its button closes it", async () => {
+		const { f, chat } = setup();
+		await open(f, chat);
+		const panel = await openPanel();
+		await userEvent.click(within(panel).getByRole("tab", { name: "Emoji" }));
+		const emoji = within(panel).getByRole("group", { name: "Chèn emoji" });
+		expect(emoji.contains(document.activeElement)).toBe(true);
+		await userEvent.click(within(panel).getByRole("tab", { name: "Nhãn dán" }));
+		await within(panel).findByText("Chưa có nhãn dán nào", {}, LONG);
+		const button = screen.getByRole("button", { name: "Emoji và nhãn dán" });
+		await userEvent.click(button);
+		expect(screen.queryByRole("dialog", { name: "Emoji và nhãn dán" })).toBeNull();
+		await userEvent.click(button);
+		const again = await screen.findByRole("dialog", { name: "Emoji và nhãn dán" }, LONG);
+		expect(within(again).getByRole("tab", { name: "Nhãn dán" }).getAttribute("aria-selected")).toBe("true");
 	});
 });

@@ -4,7 +4,10 @@
 //
 // The document is one paragraph of text and hard breaks: a hard break is a
 // "\n" of the value, so a value offset is a ProseMirror position minus one.
-// There are no marks: paste and drop only take text/plain. A value set from
+// Paste and drop only take text/plain. A box given `formats` also has marks
+// (text-marks.ts): its formatting, reported and set beside the value, which
+// stays plain text. Markdown becomes formatting as its closing marker is
+// typed (undo brings the markers back) and on a paste. A value set from
 // outside is written only when it differs from the document, never while an
 // IME composes (Telex, VNI, CJK); Vietnamese input methods that fix a word
 // by erasing and retyping it (Unikey, EVKey, Gboard Telex) reach ProseMirror
@@ -25,6 +28,9 @@ import type { Node as PmNode, Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection as PmTextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { Suggestion, exitSuggestion, type SuggestionMatch } from "@tiptap/suggestion";
+import type { MessageEntity } from "@achoo254/chat-core";
+import { closedMarkdown, readMarkdown } from "./text-formats.ts";
+import { FORMAT_MARKS, FormatKeys, addFormat, docFormats, sameFormats } from "./text-marks.ts";
 
 /** Offsets in the plain text value; start <= end. */
 export interface TextSelection {
@@ -70,7 +76,12 @@ export interface EditorProps {
 	readonly suggestions?: readonly SuggestionTrigger[] | undefined;
 	/** A part of the value to mark (a "/command" it starts with); null for none. Read on each change of the box. */
 	readonly highlight?: ((value: string) => TextSelection | null) | undefined;
-	readonly onValueChange: (value: string, selection: TextSelection) => void;
+	/** The value's formatting; a box without it is plain. Whether a box has it is fixed for its life. */
+	readonly formats?: readonly MessageEntity[] | undefined;
+	/** A value whose markdown stays as typed (a command, not a message). */
+	readonly verbatim?: ((value: string) => boolean) | undefined;
+	/** `formats` is given by a box that has them; pass it back as it is. */
+	readonly onValueChange: (value: string, selection: TextSelection, formats?: readonly MessageEntity[]) => void;
 	readonly onKeyDown?: ((event: KeyboardEvent) => void) | undefined;
 	readonly onPaste?: ((event: ClipboardEvent) => void) | undefined;
 }
@@ -84,13 +95,20 @@ const OUTSIDE = "plainTextOutside";
 /** One paragraph only: the value has line breaks, not blocks. */
 const OneParagraph = Document.extend({ content: "paragraph" });
 
-/** Enter, when the composer leaves it alone, breaks the line as in a textarea. */
+/** Enter, when the composer leaves it alone, breaks the line as in a textarea; a break inside a formatted part is part of it. */
 const EnterBreaks = Extension.create({
 	name: "plainTextEnter",
 	// Before the core keymap, whose Enter splits the paragraph.
 	priority: 1000,
 	addKeyboardShortcuts() {
-		return { Enter: () => this.editor.commands.setHardBreak() };
+		const breakLine = () => {
+			const { view } = this.editor;
+			const hardBreak = view.state.schema.nodes.hardBreak;
+			if (hardBreak === undefined) return false;
+			view.dispatch(view.state.tr.replaceSelectionWith(hardBreak.create()).scrollIntoView());
+			return true;
+		};
+		return { Enter: breakLine, "Shift-Enter": breakLine };
 	},
 });
 
@@ -135,12 +153,27 @@ function fitting(text: string, room: number): string {
 	return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
 }
 
-/** Replaces the selection of `tr` with plain text, cut to `maxLength` as a textarea cuts a paste; the caret after it. */
-export function insertPlain(view: EditorView, text: string, maxLength?: number, tr: Transaction = view.state.tr): void {
-	const { from, to } = tr.selection;
+/**
+ * Replaces the selection of `tr` with plain text, cut to `maxLength` as a textarea cuts a paste; the caret after it.
+ * The text takes the formatting it goes into, as typing would, plus its own `formats`.
+ */
+export function insertPlain(
+	view: EditorView,
+	text: string,
+	maxLength?: number,
+	tr: Transaction = view.state.tr,
+	formats: readonly MessageEntity[] = [],
+): void {
+	const { from, to, $from } = tr.selection;
 	const normal = text.replace(/\r\n?/g, "\n");
 	const fitted = maxLength === undefined ? normal : fitting(normal, maxLength - (valueLength(tr.doc) - (to - from)));
-	tr.replaceWith(from, to, inlineNodes(view.state.schema, fitted));
+	const marks = tr.storedMarks ?? $from.marks();
+	tr.replaceWith(
+		from,
+		to,
+		inlineNodes(view.state.schema, fitted).map((node) => node.mark(marks)),
+	);
+	for (const format of formats) addFormat(tr, from, format);
 	tr.setSelection(PmTextSelection.create(tr.doc, Math.min(from + fitted.length, tr.doc.content.size - 1)));
 	view.dispatch(tr.scrollIntoView());
 }
@@ -152,6 +185,8 @@ export interface Live {
 	attributes: () => Record<string, string>;
 	/** The value last reported or shown, so one change is reported once. */
 	shown: string;
+	/** The formatting last reported or shown (the same list, not only an equal one). */
+	shownFormats: readonly MessageEntity[];
 	/** A selection asked for while the value being set is not shown yet. */
 	pending: TextSelection | null;
 	composing: boolean;
@@ -180,6 +215,62 @@ function highlightPlugin(live: Live): Plugin {
 				const range = live.props.highlight?.(plainText(state.doc)) ?? null;
 				if (range === null || range.end <= range.start) return DecorationSet.empty;
 				return DecorationSet.create(state.doc, [Decoration.inline(range.start + 1, range.end + 1, { class: "plain-text-mark" })]);
+			},
+		},
+	});
+}
+
+// --------------------------------------------------------------- markdown
+
+/** Whether the caret's surroundings take markdown: a box with formatting, not in code, not a command. */
+function readsMarkdown(live: Live, state: EditorState, text: string): boolean {
+	if (live.props.formats === undefined || live.props.verbatim?.(text) === true) return false;
+	return !state.selection.$from.marks().some((mark) => mark.type.spec.code === true);
+}
+
+/** The change that turns the markdown just closed before the caret into formatting; null when none was. */
+function closeMarkdown(live: Live, state: EditorState): Transaction | null {
+	const caret = state.selection.from;
+	const value = plainText(state.doc);
+	if (!state.selection.empty || !readsMarkdown(live, state, value)) return null;
+	const found = closedMarkdown(value.slice(0, caret - 1));
+	if (found === null) return null;
+	// A marker that is part of code is code.
+	const inCode = (start: number, end: number) =>
+		[state.schema.marks.code, state.schema.marks.pre].some((type) => type !== undefined && state.doc.rangeHasMark(start + 1, end + 1, type));
+	if (inCode(found.open, found.start) || inCode(found.end, found.close)) return null;
+	// Its own undo step: undo brings the markers back.
+	const tr = closeHistory(state.tr);
+	tr.delete(found.end + 1, found.close + 1).delete(found.open + 1, found.start + 1);
+	addFormat(tr, found.open + 1, { ...found.format, offset: 0, length: found.end - found.start });
+	const type = state.schema.marks[found.format.type];
+	// What is typed next is after the closing marker.
+	if (type !== undefined && type.spec.inclusive !== false) tr.removeStoredMark(type);
+	return tr;
+}
+
+/** Turns markdown into formatting as its closing marker is typed, or once the IME that typed it is done. */
+function markdownPlugin(live: Live): Plugin {
+	return new Plugin({
+		props: {
+			handleTextInput: (view, from, to, text) => {
+				if (live.composing || view.composing || !/[`)*_~|]$/.test(text)) return false;
+				const typed = view.state.tr.insertText(text, from, to);
+				if (closeMarkdown(live, view.state.apply(typed)) === null) return false;
+				view.dispatch(typed);
+				const change = closeMarkdown(live, view.state);
+				if (change !== null) view.dispatch(change);
+				return true;
+			},
+			handleDOMEvents: {
+				compositionend: (view) => {
+					setTimeout(() => {
+						if (view.isDestroyed || live.composing || view.composing) return;
+						const change = closeMarkdown(live, view.state);
+						if (change !== null) view.dispatch(change);
+					}, 0);
+					return false;
+				},
 			},
 		},
 	});
@@ -307,6 +398,7 @@ export function reopenTokens(editor: Editor): void {
 /** The editor on the element React renders (`mount`), as Telegram Web mounts it on its own input. */
 export function createEditor(element: HTMLDivElement, live: Live): Editor {
 	const initial = live.props.value;
+	const formatted = live.props.formats !== undefined;
 	const editor: Editor = new Editor({
 		element: { mount: element },
 		injectCSS: false,
@@ -319,13 +411,14 @@ export function createEditor(element: HTMLDivElement, live: Live): Editor {
 			Text,
 			HardBreak.configure({ keepMarks: false }),
 			EnterBreaks,
+			...(formatted ? [...FORMAT_MARKS, FormatKeys] : []),
 			UndoRedo,
 			// A disabled box still says what it is for, as a disabled textarea did.
 			Placeholder.configure({ placeholder: () => live.props.placeholder ?? "", showOnlyWhenEditable: false }),
 			Extension.create({
 				name: "plainTextLimits",
 				addProseMirrorPlugins() {
-					return [maxLengthPlugin(live), highlightPlugin(live), ...suggestionPlugins(this.editor, live)];
+					return [maxLengthPlugin(live), highlightPlugin(live), ...(formatted ? [markdownPlugin(live)] : []), ...suggestionPlugins(this.editor, live)];
 				},
 			}),
 		],
@@ -343,8 +436,11 @@ export function createEditor(element: HTMLDivElement, live: Live): Editor {
 			handlePaste: (view, event) => {
 				live.props.onPaste?.(event);
 				if (event.defaultPrevented) return true;
-				const text = event.clipboardData?.getData("text/plain") ?? "";
-				if (text !== "" && view.editable) insertPlain(view, text, live.props.maxLength);
+				const text = event.clipboardData?.getData("text/plain").replace(/\r\n?/g, "\n") ?? "";
+				if (text === "" || !view.editable) return true;
+				const reads = readsMarkdown(live, view.state, plainText(view.state.doc)) && live.props.verbatim?.(text) !== true;
+				const pasted = reads ? readMarkdown(text) : { text, entities: [] };
+				insertPlain(view, pasted.text, live.props.maxLength, undefined, pasted.entities);
 				return true;
 			},
 			handleDrop: (view, event, _slice, moved) => {
@@ -387,28 +483,43 @@ export function createEditor(element: HTMLDivElement, live: Live): Editor {
 		onUpdate: ({ editor: current, transaction }) => {
 			if (transaction.getMeta(OUTSIDE) === true) return;
 			const text = plainText(current.state.doc);
-			if (text === live.shown) return;
+			const formats = formatted ? docFormats(current.state.doc) : live.shownFormats;
+			const same = sameFormats(formats, live.shownFormats);
+			if (text === live.shown && same) return;
 			live.shown = text;
+			if (!same) live.shownFormats = formats;
 			const { from, to } = current.state.selection;
-			live.props.onValueChange(text, valueSelection(current.state.doc, from, to));
+			const selection = valueSelection(current.state.doc, from, to);
+			if (formatted) live.props.onValueChange(text, selection, live.shownFormats);
+			else live.props.onValueChange(text, selection);
 		},
 	});
 	live.shown = "";
+	live.shownFormats = [];
 	if (initial !== "") writeOutside(editor, live);
 	return editor;
 }
 
-/** Writes the value set from outside when it differs from the document, the caret where asked or at the end. */
+/**
+ * Writes the value set from outside, and its formatting, when they differ from the document: the caret where
+ * asked, or at the end (where it was when only the formatting changes).
+ */
 export function writeOutside(editor: Editor, live: Live): void {
 	if (editor.isDestroyed || isComposing(editor, live)) return;
 	const value = live.props.value;
 	const wanted = live.pending;
 	live.pending = null;
 	live.shown = value;
+	const formats = live.props.formats ?? live.shownFormats;
+	const formatsKept = formats === live.shownFormats;
+	live.shownFormats = formats;
 	const doc = editor.state.doc;
-	if (plainText(doc) === value) return;
+	const textKept = plainText(doc) === value;
+	if (textKept && (formatsKept || sameFormats(docFormats(doc), formats))) return;
+	const before = selectionOf(editor);
 	const tr = editor.state.tr.replaceWith(1, doc.content.size - 1, inlineNodes(editor.schema, value));
-	tr.setSelection(pmSelection(tr.doc, wanted ?? { start: value.length, end: value.length }));
+	for (const format of formats) addFormat(tr, 1, format);
+	tr.setSelection(pmSelection(tr.doc, wanted ?? (textKept ? before : { start: value.length, end: value.length })));
 	editor.view.dispatch(tr.setMeta(OUTSIDE, true).setMeta("addToHistory", false));
 }
 

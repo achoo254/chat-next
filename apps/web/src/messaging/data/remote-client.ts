@@ -1,7 +1,7 @@
 // Connect implementation of Remote (see remote.ts), with the protocol
 // mapping (ADR 0001: every int64 arrives as a bigint and leaves as a number).
 import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
-import { assertSafeId, fromWireEntity, toMediaRef } from "@achoo254/chat-core";
+import { assertSafeId, fromWireEntity, toMediaRef, toWireEntity } from "@achoo254/chat-core";
 import { cryptoRandomId } from "@achoo254/chat-platform";
 import {
 	AddMemberFailureReason,
@@ -719,7 +719,7 @@ export function createRemoteClient(transport: Transport, onUnauthenticated: () =
 			call(async () => {
 				await chats.hideForumTopic({ chatId: BigInt(chatId), topicId: BigInt(topicId), hidden });
 			}),
-		sendToTopic: (chatId, topicId, text, replyToSeq, noLinkPreview = false) =>
+		sendToTopic: (chatId, topicId, text, replyToSeq, noLinkPreview = false, entities = []) =>
 			call(async () => {
 				await messages.sendMessage({
 					chatId: BigInt(chatId),
@@ -728,6 +728,7 @@ export function createRemoteClient(transport: Transport, onUnauthenticated: () =
 					topicId: BigInt(topicId),
 					randomId: BigInt(cryptoRandomId()),
 					noLinkPreview,
+					entities: entities.flatMap((entity) => toWireEntity(entity) ?? []),
 				});
 			}),
 		readTopic: (chatId, topicId, maxSeq) =>

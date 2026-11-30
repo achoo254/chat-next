@@ -1,10 +1,9 @@
-// The composer's sticker panel: one tab per pack (the built-in packs every
-// user has, then the user's own from a synced app), a grid of the pack's
-// stickers, and a tap sends one, answering the message being replied to. The
-// server copies the pictures of the user's own pack when the panel shows it,
-// so the panel asks again while some are still coming. Esc or a press outside
-// closes it and the caller returns focus to the button that opened it.
-// Loaded when first opened.
+// The stickers of the composer's panel (expression-picker.tsx): a grid of one
+// pack's stickers over a strip of the packs, each by its first sticker (the
+// built-in packs every user has, then the user's own from a synced app). A
+// tap sends a sticker, answering the message being replied to. The server
+// copies the pictures of the user's own pack when the panel shows it, so the
+// panel asks again while some are still coming. Loaded when first shown.
 import { cryptoRandomId } from "@achoo254/chat-platform";
 import { useEffect, useRef, useState } from "react";
 import { useScreensCopy } from "../copy/use-screens-copy.ts";
@@ -18,30 +17,62 @@ type Packs = { readonly status: "loading" } | { readonly status: "failed" } | { 
 /** How often the panel asks again while the shown pack has pictures coming. */
 const PENDING_POLL_MS = 3000;
 
-interface StickerPickerProps {
+/** Where a picked sticker goes. */
+export interface StickerTarget {
 	chatId: number;
 	topicId: number;
 	/** The message being answered; 0 for none. */
 	replyToSeq: number;
 	/** The sticker was sent. */
 	onSent: () => void;
+}
+
+interface StickerPickerProps extends StickerTarget {
 	onClose: () => void;
 }
 
-/** One sticker of the grid: its picture (a still image, or a clip that loops in place) once near the viewport. */
-function StickerCell({ setName, sticker, disabled, onPick }: { setName: string; sticker: PackSticker; disabled: boolean; onPick: () => void }) {
-	const [ref, near] = useNearViewport();
+/** A sticker's picture (a still image, or a clip that loops in place) once `near` the viewport; its emoji until then. */
+function StickerPicture({ setName, sticker, near }: { setName: string; sticker: PackSticker; near: boolean }) {
 	const video = sticker.media.kind === "video";
 	const { state } = useMediaFile({ chatId: 0, seq: 0, fileId: sticker.media.fileId, stickerSet: setName, kind: video ? "video" : "photo" }, near);
+	if (state.status !== "ok") return <span aria-hidden="true">{sticker.emoji}</span>;
+	return video ? (
+		<video src={state.url} muted loop autoPlay playsInline aria-hidden="true" />
+	) : (
+		<img src={state.url} alt="" decoding="async" />
+	);
+}
+
+/** A pack in the strip: its first sticker, or its first letter while no picture of it is copied. */
+function PackTab({ pack, selected, onSelect }: { pack: StickerPack; selected: boolean; onSelect: () => void }) {
+	const [ref, near] = useNearViewport();
+	const cover = pack.stickers[0];
+	return (
+		<button
+			ref={ref}
+			type="button"
+			role="tab"
+			data-id={`sticker-pack-${pack.setName}`}
+			aria-label={pack.title}
+			title={pack.title}
+			aria-selected={selected}
+			onClick={onSelect}
+		>
+			{cover === undefined ? (
+				<span aria-hidden="true">{[...pack.title][0]?.toUpperCase()}</span>
+			) : (
+				<StickerPicture setName={pack.setName} sticker={cover} near={near} />
+			)}
+		</button>
+	);
+}
+
+/** One sticker of the grid. */
+function StickerCell({ setName, sticker, disabled, onPick }: { setName: string; sticker: PackSticker; disabled: boolean; onPick: () => void }) {
+	const [ref, near] = useNearViewport();
 	return (
 		<button ref={ref} type="button" data-id={`sticker-${setName}-${sticker.position}`} aria-label={sticker.emoji} title={sticker.emoji} disabled={disabled} onClick={onPick}>
-			{state.status !== "ok" ? (
-				<span aria-hidden="true">{sticker.emoji}</span>
-			) : video ? (
-				<video src={state.url} muted loop autoPlay playsInline aria-hidden="true" />
-			) : (
-				<img src={state.url} alt="" decoding="async" />
-			)}
+			<StickerPicture setName={setName} sticker={sticker} near={near} />
 		</button>
 	);
 }
@@ -57,7 +88,6 @@ export function StickerPicker({ chatId, topicId, replyToSeq, onSent, onClose }: 
 	const [attempt, setAttempt] = useState(0);
 	// The random id of a sticker whose send failed: sending it again cannot post it twice.
 	const retryIds = useRef(new Map<string, number>());
-	const box = useRef<HTMLDivElement>(null);
 
 	const list = packs.status === "ok" ? packs.packs : [];
 	const current = list.find((p) => p.setName === tab) ?? list[0];
@@ -94,25 +124,6 @@ export function StickerPicker({ chatId, topicId, replyToSeq, onSent, onClose }: 
 		setAttempt((n) => n + 1);
 	};
 
-	// Escape, or a press outside the panel and its button, closes it.
-	useEffect(() => {
-		const onPointer = (event: PointerEvent) => {
-			const anchor = box.current?.parentElement;
-			if (anchor !== null && anchor !== undefined && event.target instanceof Node && !anchor.contains(event.target)) onClose();
-		};
-		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== "Escape") return;
-			event.stopPropagation();
-			onClose();
-		};
-		document.addEventListener("pointerdown", onPointer);
-		document.addEventListener("keydown", onKey);
-		return () => {
-			document.removeEventListener("pointerdown", onPointer);
-			document.removeEventListener("keydown", onKey);
-		};
-	}, [onClose]);
-
 	const send = (pack: StickerPack, sticker: PackSticker) => {
 		const key = `${chatId}:${pack.setName}:${sticker.position}:${replyToSeq}`;
 		const randomId = retryIds.current.get(key) ?? cryptoRandomId();
@@ -132,7 +143,7 @@ export function StickerPicker({ chatId, topicId, replyToSeq, onSent, onClose }: 
 	};
 
 	return (
-		<div ref={box} className="sticker-pop" role="dialog" aria-label={copy.sticker} data-id="sticker-picker">
+		<div className="sticker-panel" data-id="sticker-picker">
 			{packs.status === "loading" && <p className="sticker-note">{copy.stickerLoading}</p>}
 			{packs.status === "failed" && (
 				<p className="sticker-note">
@@ -145,28 +156,23 @@ export function StickerPicker({ chatId, topicId, replyToSeq, onSent, onClose }: 
 			{packs.status === "ok" && current === undefined && <p className="sticker-note">{copy.stickerEmpty}</p>}
 			{current !== undefined && (
 				<>
+					<h4 className="sticker-title">{current.title}</h4>
+					{/* Each pack starts at its top. */}
+					<div key={current.setName} className="sticker-scroll">
+						<div className="sticker-grid" role="group" aria-label={current.title}>
+							{current.stickers.map((s) => (
+								<StickerCell key={s.position} setName={current.setName} sticker={s} disabled={sending} onPick={() => send(current, s)} />
+							))}
+						</div>
+						{current.pending > 0 && <p className="sticker-note">{copy.stickerLoading}</p>}
+					</div>
 					{list.length > 1 && (
-						<div className="sticker-tabs" role="tablist" aria-label={copy.stickerPacks}>
+						<div className="sticker-packs" role="tablist" aria-label={copy.stickerPacks}>
 							{list.map((p) => (
-								<button
-									key={p.setName}
-									type="button"
-									role="tab"
-									data-id={`sticker-pack-${p.setName}`}
-									aria-selected={p.setName === current.setName}
-									onClick={() => setTab(p.setName)}
-								>
-									{p.title}
-								</button>
+								<PackTab key={p.setName} pack={p} selected={p.setName === current.setName} onSelect={() => setTab(p.setName)} />
 							))}
 						</div>
 					)}
-					<div className="sticker-grid" role="group" aria-label={current.title}>
-						{current.stickers.map((s) => (
-							<StickerCell key={s.position} setName={current.setName} sticker={s} disabled={sending} onPick={() => send(current, s)} />
-						))}
-					</div>
-					{current.pending > 0 && <p className="sticker-note">{copy.stickerLoading}</p>}
 				</>
 			)}
 		</div>

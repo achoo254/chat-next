@@ -4,6 +4,10 @@
 // settings.html#shortcuts). The placeholder says where the message goes; the
 // send button's tooltip names the keys.
 // Sending is optimistic: the core shows the message at once with a clock.
+// Markdown typed or pasted shows as formatting in the box, as in Telegram
+// (components/text-formats.ts), and goes out as the message's entities; a
+// command's text stays as typed. One button opens emoji and stickers
+// (expression-picker.tsx).
 // Dropping the link preview sends the message with no_link_preview, so the
 // server attaches none. The paper clip (shown when the server takes media)
 // picks photos and videos or any file, or — where the browser can share the
@@ -28,6 +32,7 @@ import { codePointLength } from "@achoo254/chat-core";
 import { Icon } from "../../components/screen-icons.tsx";
 import { AiMark } from "../../machines/ai-mark.tsx";
 import { hasFinePointer } from "../../components/fine-pointer.ts";
+import { formatsOf, outgoingText, type FormattedText } from "../../components/text-formats.ts";
 import { PlainTextBox, commandToken, mentionAt, type OpenToken, type PlainTextBoxHandle, type SuggestionTrigger } from "../../components/plain-text-box.tsx";
 import { advisorStore, useChatFill } from "../../advisor/advisor-store.ts";
 import { useI18n } from "../../i18n/i18n.tsx";
@@ -41,9 +46,11 @@ import type { CaptureTarget } from "../../machines/native-capture.ts";
 import { useHubSlot } from "../../machines/link/connection-provider.tsx";
 import { sizeLimitLabel } from "../media/size-limit-label.ts";
 import { openAiPanel, useCell, useIntent, useUi } from "./ui-context.tsx";
-import { mentionEntities, type PickedMention } from "./mention-entities.ts";
+import { draftFormats, keepDraftFormats } from "./draft-formats.ts";
+import { mentionEntities, mentionsOf, type PickedMention } from "./mention-entities.ts";
 import { keepQuickChip, parseQuickCommand, quickChipOf, quickRequestId, settleQuickRequest, type QuickChip, type QuickParse } from "./quick-commands.ts";
 import { QUICK_MENU_ID, QUICK_OPTION_ID, useQuickMenu } from "./quick-menu-state.ts";
+import "../../styles/message-formats.css";
 
 const AttachMenu = lazy(() => import("./attach-menu.tsx"));
 // The quick command list and chips load with the first "/" or quick write.
@@ -51,8 +58,7 @@ const quickBar = () => import("./quick-command-bar.tsx");
 const QuickMenu = lazy(() => quickBar().then((m) => ({ default: m.QuickMenu })));
 const QuickBusy = lazy(() => quickBar().then((m) => ({ default: m.QuickBusy })));
 const QuickResultChip = lazy(() => quickBar().then((m) => ({ default: m.QuickResultChip })));
-const EmojiPicker = lazy(() => import("./emoji-picker.tsx").then((m) => ({ default: m.EmojiPicker })));
-const StickerPicker = lazy(() => import("./sticker-picker.tsx").then((m) => ({ default: m.StickerPicker })));
+const ExpressionPicker = lazy(() => import("./expression-picker.tsx"));
 // The reply/edit and link preview bars load the first time one shows.
 const bars = () => import("./composer-bars.tsx");
 const ComposeBar = lazy(() => bars().then((m) => ({ default: m.ComposeBar })));
@@ -110,6 +116,15 @@ export function aiQuestion(text: string): string | null {
 	const match = AI_COMMAND.exec(text.trim());
 	return match === null ? null : (match[1] ?? "").trim();
 }
+
+/** A command for the AI panel or a quick write: no message, so its markdown stays as typed. */
+function isCommand(text: string): boolean {
+	return aiQuestion(text) !== null || parseQuickCommand(text).kind !== "none";
+}
+
+const NO_FORMATS: FormattedText["entities"] = [];
+const EMPTY: FormattedText = { text: "", entities: NO_FORMATS };
+
 interface ComposerProps {
 	chatId: number;
 	topicId: number;
@@ -146,7 +161,6 @@ export function Composer({
 	const limits = useMediaLimits();
 	const files = useCell(attachments(chatId, topicId));
 	const [attachOpen, setAttachOpen] = useState(false);
-	const [stickersOpen, setStickersOpen] = useState(false);
 	const [recording, setRecording] = useState(false);
 	// The screen share being recorded, asked for in the attach menu's click.
 	const [screenShare, setScreenShare] = useState<Promise<MediaStream> | null>(null);
@@ -155,7 +169,6 @@ export function Composer({
 	const pickMedia = useRef<HTMLInputElement>(null);
 	const pickFiles = useRef<HTMLInputElement>(null);
 	const attachButton = useRef<HTMLButtonElement>(null);
-	const stickerButton = useRef<HTMLButtonElement>(null);
 	const attachAnchor = useRef<HTMLDivElement>(null);
 	// Media is off on the server (upload_size_max 0) or the chat does not allow it: no clip, no mic.
 	const mediaOn = media && limits !== null && limits.uploadSizeMax > 0 && !disabled;
@@ -164,7 +177,19 @@ export function Composer({
 	const connection = useConnection();
 	const intent = useIntent(chatId);
 	const editTarget = useMessage(chatId, intent?.mode === "edit" ? intent.seq : 0);
-	const [text, setText] = useState(() => drafts.get(chatId, topicId));
+	/** This chat's draft and its formatting. */
+	const savedDraft = (): FormattedText => {
+		const saved = drafts.get(chatId, topicId);
+		return { text: saved, entities: draftFormats(self.id, chatId, topicId, saved) };
+	};
+	const [draft, setDraft] = useState(savedDraft);
+	const { text, entities: formats } = draft;
+	const setText = (value: string, entities = NO_FORMATS) => setDraft({ text: value, entities });
+	/** `sent`: the text just sent, when that is why the draft is emptied (Drafts.set). */
+	const keepDraft = ({ text: value, entities }: FormattedText, sent = "") => {
+		drafts.set(chatId, value, topicId, sent);
+		keepDraftFormats(self.id, chatId, topicId, value, entities);
+	};
 	const [picker, setPicker] = useState(false);
 	const [preview, setPreview] = useState<LinkPreview | null>(null);
 	const [dismissed, setDismissed] = useState("");
@@ -237,10 +262,10 @@ export function Composer({
 	// Starting an edit loads the message text; leaving it brings the draft back.
 	if (intent?.mode === "edit" && editTarget != null && editingSeq !== intent.seq) {
 		setEditingSeq(intent.seq);
-		setText(editTarget.text);
+		setText(editTarget.text, formatsOf(editTarget.entities));
 	} else if (intent?.mode !== "edit" && editingSeq !== 0) {
 		setEditingSeq(0);
-		setText(drafts.get(chatId, topicId));
+		setDraft(savedDraft());
 	}
 
 	useEffect(() => {
@@ -273,14 +298,14 @@ export function Composer({
 	}, [backend, url, dismissed]);
 	const shownPreview = preview !== null && url !== "" && url !== dismissed && preview.url === url ? preview : null;
 
-	const update = (value: string) => {
-		setText(value);
+	const update = (value: string, entities = NO_FORMATS) => {
+		setText(value, entities);
 		setError("");
 		if (intent?.mode === "edit") return;
-		drafts.set(chatId, value, topicId);
+		keepDraft({ text: value, entities });
 		// Channels post without "đang gõ…"; clearing the draft ends it at once. A command for the AI panel or a
 		// quick write is no message: the chat's people do not see it being typed either.
-		const quiet = value.trim() === "" || aiQuestion(value) !== null || parseQuickCommand(value).kind !== "none";
+		const quiet = value.trim() === "" || isCommand(value);
 		if (!channel) void source.sendTyping(chatId, topicId, quiet ? "cancel" : "typing").catch(() => undefined);
 	};
 
@@ -326,7 +351,7 @@ export function Composer({
 				setQuickSaid(chip.text);
 				// The box lets go of the command (also when the user left the chat meanwhile), unless it holds something else now.
 				if (drafts.get(chatId, topicId) === sent) {
-					drafts.set(chatId, "", topicId);
+					keepDraft(EMPTY);
 					setText("");
 				}
 			})
@@ -343,7 +368,8 @@ export function Composer({
 	// Advisor's answer goes in after what is typed, for the user to read and send; the box takes the caret.
 	const advisorFill = useChatFill(chatId, topicId);
 	const takeAdvisorFill = useEffectEvent((fill: { readonly text: string; readonly id: number }) => {
-		update(text.trim() === "" ? fill.text : `${text}\n${fill.text}`);
+		if (text.trim() === "") update(fill.text);
+		else update(`${text}\n${fill.text}`, formats);
 		advisorStore.takeChatFill(chatId, topicId, fill.id);
 		area.current?.focus();
 	});
@@ -357,7 +383,7 @@ export function Composer({
 	const composerFill = useCell(ui.composerFill);
 	const takeComposerFill = useEffectEvent(() => {
 		ui.composerFill.set(null);
-		setText(drafts.get(chatId, topicId));
+		setDraft(savedDraft());
 		setError("");
 		area.current?.focus();
 	});
@@ -379,7 +405,14 @@ export function Composer({
 		area.current?.focus();
 	};
 
-	const sendAttached = async (caption: string) => {
+	/** What could not be sent is the draft again. */
+	const putBack = ({ text: value, entities }: FormattedText) => {
+		const restored = { text: value, entities: formatsOf(entities) };
+		setDraft(restored);
+		keepDraft(restored);
+	};
+
+	const sendAttached = async (caption: FormattedText) => {
 		if (limits === null) return;
 		const current = intent;
 		const replyToSeq = current?.mode === "reply" ? current.seq : 0;
@@ -388,10 +421,10 @@ export function Composer({
 		const asFiles = sendAsFiles(chatId, topicId);
 		cell.set([]);
 		setText("");
-		drafts.set(chatId, "", topicId, caption);
+		keepDraft(EMPTY, caption.text);
 		try {
 			const [{ sendFiles }, { releasePreviews }] = await Promise.all([import("../media/send-media.ts"), import("../media/attach-tray.tsx")]);
-			const outcome = await sendFiles(source, { chatId, topicId, replyToSeq }, picked, caption, limits, asFiles.get(), captionOnPhotoOnly);
+			const outcome = await sendFiles(source, { chatId, topicId, replyToSeq }, picked, caption.text, limits, asFiles.get(), captionOnPhotoOnly, caption.entities);
 			releasePreviews(picked);
 			asFiles.set(false);
 			// Refused files stay in the tray with their reason.
@@ -399,15 +432,13 @@ export function Composer({
 			cancelIntent();
 		} catch {
 			cell.set(picked);
-			setText(caption);
-			drafts.set(chatId, caption, topicId);
+			putBack(caption);
 			toasts.show(copy.composer.mediaFailed);
 		}
 	};
 
 	const submit = async (event?: FormEvent) => {
 		event?.preventDefault();
-		const value = text.trim();
 		if (disabled) return;
 		// A quick command never leaves as a message, a caption or an edit: checked before every one of them.
 		const quick = parseQuickCommand(text);
@@ -416,14 +447,19 @@ export function Composer({
 			return;
 		}
 		// "/ai …": the question goes to the chat's AI panel; the box lets go of the command.
-		const question = intent?.mode === "edit" ? null : aiQuestion(value);
+		const question = intent?.mode === "edit" ? null : aiQuestion(text);
 		if (question !== null) {
 			openAiPanel(ui, chatId, { ask: question });
 			update("");
 			return;
 		}
+		// The markdown, the formatting and the members picked from the "@" list whose "@Name" is still in the text
+		// (an edit keeps those the message has).
+		const mentioned = intent?.mode === "edit" && editTarget != null ? [...picked.current, ...mentionsOf(editTarget)] : picked.current;
+		const outgoing = outgoingText(text, formats, (sent) => mentionEntities(sent, mentioned));
+		const { text: value, entities } = outgoing;
 		if (files.length > 0 && intent?.mode !== "edit") {
-			await sendAttached(value);
+			await sendAttached(outgoing);
 			return;
 		}
 		if (value === "") return;
@@ -434,19 +470,17 @@ export function Composer({
 		}
 		const current = intent;
 		const editing = current?.mode === "edit";
-		// The members picked from the "@" list whose "@Name" is still in the text.
-		const entities = mentionEntities(value, picked.current);
 		const noLinkPreview = url !== "" && url === dismissed;
 		const deliver = async () => {
 			if (current?.mode === "edit") {
 				await source.editText(chatId, current.seq, value, entities);
-				setText(drafts.get(chatId, topicId));
+				setDraft(savedDraft());
 				return;
 			}
 			const replyToSeq = current?.mode === "reply" ? current.seq : 0;
 			setText("");
-			drafts.set(chatId, "", topicId, value);
-			if (topicId !== 0) await backend.sendToTopic(chatId, topicId, value, replyToSeq, noLinkPreview);
+			keepDraft(EMPTY, value);
+			if (topicId !== 0) await backend.sendToTopic(chatId, topicId, value, replyToSeq, noLinkPreview, entities);
 			else
 				await source.sendText(chatId, value, {
 					...(replyToSeq === 0 ? {} : { replyToSeq }),
@@ -461,10 +495,7 @@ export function Composer({
 			setPreview(null);
 			setDismissed("");
 		} catch {
-			if (!editing) {
-				setText(value);
-				drafts.set(chatId, value, topicId);
-			}
+			if (!editing) putBack(outgoing);
 			toasts.show(copy.composer.sendFailed);
 		}
 	};
@@ -649,17 +680,13 @@ export function Composer({
 	// The picker stays open to pick more (the focus stays in it); each emoji goes in at the caret.
 	const insertEmoji = (emoji: string) => {
 		const box = area.current;
-		if (box === null) update(text + emoji);
+		if (box === null) update(text + emoji, formats);
 		else box.insertText(emoji);
 	};
 	const emojiButton = useRef<HTMLButtonElement>(null);
 	const closePicker = () => {
 		setPicker(false);
 		emojiButton.current?.focus();
-	};
-	const closeStickers = () => {
-		setStickersOpen(false);
-		stickerButton.current?.focus();
 	};
 
 	const offline = connection === "offline" || connection === "waiting";
@@ -793,7 +820,7 @@ export function Composer({
 					{error}
 				</div>
 			)}
-		<form className={botBar.keyboard === null ? "composer" : "composer with-bot-kb"} onSubmit={(event) => void submit(event)}>
+		<form className="composer" onSubmit={(event) => void submit(event)}>
 				{botBar.menu !== null && (
 					<button
 						type="button"
@@ -857,34 +884,6 @@ export function Composer({
 						<input ref={pickFiles} type="file" multiple hidden tabIndex={-1} aria-hidden="true" onChange={onPicked} data-testid="pick-files" />
 					</div>
 				)}
-				{mediaOn && (
-					<div className="menu-anchor sticker-anchor">
-						<button
-							ref={stickerButton}
-							type="button"
-							className="icon-btn"
-							data-id="composer-sticker"
-							aria-label={copy.composer.sticker}
-							aria-expanded={stickersOpen}
-							aria-pressed={stickersOpen}
-							disabled={editing || disabled}
-							onClick={() => setStickersOpen((open) => !open)}
-						>
-							<Icon name="sticker" />
-						</button>
-						{stickersOpen && (
-							<Suspense fallback={null}>
-								<StickerPicker
-									chatId={chatId}
-									topicId={topicId}
-									replyToSeq={intent?.mode === "reply" ? intent.seq : 0}
-									onSent={cancelIntent}
-									onClose={closeStickers}
-								/>
-							</Suspense>
-						)}
-					</div>
-				)}
 				<PlainTextBox
 					ref={area}
 					id={`draft-${chatId}-${topicId}`}
@@ -893,9 +892,11 @@ export function Composer({
 					enterKeyHint="send"
 					placeholder={botBar.placeholder ?? shownPlaceholder}
 					value={text}
+					formats={formats}
+					verbatim={isCommand}
 					disabled={disabled}
 					suggestions={suggestions}
-					onValueChange={update}
+					onValueChange={(value, _selection, changed) => update(value, changed)}
 					onKeyDown={onKeyDown}
 					onPaste={onPaste}
 					aria-invalid={error !== ""}
@@ -910,7 +911,7 @@ export function Composer({
 						ref={emojiButton}
 						type="button"
 						className="icon-btn"
-						aria-label={copy.composer.emoji}
+						aria-label={mediaOn && !editing ? copy.composer.emojiAndStickers : copy.composer.emoji}
 						aria-expanded={picker}
 						aria-pressed={picker}
 						disabled={disabled}
@@ -920,7 +921,13 @@ export function Composer({
 					</button>
 					{picker && (
 						<Suspense fallback={null}>
-							<EmojiPicker mode="insert" onPick={insertEmoji} onClose={closePicker} />
+							<ExpressionPicker
+								onEmoji={insertEmoji}
+								stickers={
+									mediaOn && !editing ? { chatId, topicId, replyToSeq: intent?.mode === "reply" ? intent.seq : 0, onSent: cancelIntent } : null
+								}
+								onClose={closePicker}
+							/>
 						</Suspense>
 					)}
 				</div>

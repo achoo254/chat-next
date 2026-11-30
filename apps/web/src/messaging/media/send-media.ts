@@ -5,7 +5,7 @@
 // poster only when it has ffmpeg), and each send goes to the outbox with a
 // random_id chosen here, so a topic view can show it while it uploads.
 // Photos are measured by the core (off the main thread).
-import type { MediaInput, MediaLimits } from "@achoo254/chat-core";
+import type { MediaInput, MediaLimits, MessageEntity } from "@achoo254/chat-core";
 import { cryptoRandomId } from "@achoo254/chat-platform";
 import type { ChatSource } from "../data/source.ts";
 import { encodeWaveform, mediaInput, planSends, type FileProblem, type PlannedItem } from "./media-format.ts";
@@ -138,7 +138,8 @@ function newRandomId(target: SendTarget): number {
  * photos and videos as plain files. `captionOnPhotoOnly` is for a chat that
  * sends on to an app taking a caption only with a photo (Zalo): when the
  * first send does not start with a photo, the caption goes first as its own
- * message (with the reply). Rejects when the outbox refused a send; the
+ * message (with the reply). `captionEntities` are the caption's formatting
+ * and mentions. Rejects when the outbox refused a send; the
  * sends before it stay queued.
  */
 export async function sendFiles(
@@ -149,14 +150,16 @@ export async function sendFiles(
 	limits: Pick<MediaLimits, "uploadSizeMax" | "albumSizeMax">,
 	asFiles = false,
 	captionOnPhotoOnly = false,
+	captionEntities: readonly MessageEntity[] = [],
 ): Promise<SendOutcome> {
 	const plan = planSends(files, limits, asFiles);
 	let text = caption;
+	const entities = captionEntities.length === 0 ? {} : { entities: captionEntities };
 	let replyToSeq = target.replyToSeq;
 	let sent = 0;
 	const opening = plan.groups[0]?.[0];
 	if (captionOnPhotoOnly && text !== "" && opening !== undefined && opening.kind !== "photo") {
-		await source.sendText(target.chatId, text, { randomId: newRandomId(target), ...(replyToSeq === 0 ? {} : { replyToSeq }) });
+		await source.sendText(target.chatId, text, { randomId: newRandomId(target), ...entities, ...(replyToSeq === 0 ? {} : { replyToSeq }) });
 		text = "";
 		replyToSeq = 0;
 	}
@@ -171,12 +174,12 @@ export async function sendFiles(
 			await source.sendMedia(target.chatId, first.file, await inputOf(first), {
 				...common,
 				randomId: newRandomId(target),
-				...(text === "" ? {} : { text }),
+				...(text === "" ? {} : { text, ...entities }),
 			});
 		} else {
 			const items = [];
 			for (const [index, item] of group.entries()) {
-				items.push({ file: item.file, media: await inputOf(item), randomId: newRandomId(target), ...(index === 0 && text !== "" ? { text } : {}) });
+				items.push({ file: item.file, media: await inputOf(item), randomId: newRandomId(target), ...(index === 0 && text !== "" ? { text, ...entities } : {}) });
 			}
 			await source.sendAlbum(target.chatId, items, common);
 		}

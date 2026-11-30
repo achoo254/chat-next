@@ -2,7 +2,9 @@
 // a search box (Vietnamese names, accents optional), "Dùng gần đây", category
 // tabs and a grid. Arrow keys move between cells, Enter picks, Esc closes and
 // the caller returns focus to the button that opened it. A reaction closes
-// the panel; the composer keeps it open to pick more.
+// the panel; the composer keeps it open to pick more, inside its panel of
+// emoji and stickers (expression-picker.tsx), which closes itself and has its
+// categories along the bottom, as its sticker packs.
 import { fold } from "@achoo254/chat-core";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../components/icon.tsx";
@@ -88,7 +90,7 @@ interface EmojiPickerProps {
 	onPick: (emoji: string) => void;
 	/** Offer only the emoji this says are taken (a chat synced with an app that takes some). */
 	taken?: (emoji: string) => boolean;
-	/** Called on Esc and on a click outside; the caller moves focus back. */
+	/** Called on Esc and, for a reaction, on a click outside; the caller moves focus back. */
 	onClose: () => void;
 }
 
@@ -108,12 +110,13 @@ export function EmojiPicker({ mode, onPick, taken, onClose }: EmojiPickerProps) 
 
 	useEffect(() => {
 		ref.current?.querySelector<HTMLInputElement>("input")?.focus();
+		if (mode === "insert") return undefined;
 		const onDown = (event: PointerEvent) => {
 			if (ref.current !== null && event.target instanceof Node && !ref.current.contains(event.target)) closeRef.current();
 		};
 		document.addEventListener("pointerdown", onDown);
 		return () => document.removeEventListener("pointerdown", onDown);
-	}, []);
+	}, [mode]);
 
 	const needle = fold(query.trim());
 	const sections = useMemo<readonly Section[]>(() => {
@@ -169,6 +172,19 @@ export function EmojiPicker({ mode, onPick, taken, onClose }: EmojiPickerProps) 
 		if (scroller != null && section != null) scroller.scrollTop = section.offsetTop;
 	};
 
+	const categories = needle === "" && (
+		<div className="emoji-cats" role="tablist" aria-label={t.categories}>
+			<button type="button" role="tab" aria-selected={tab === "recent"} aria-label={t.recent} onClick={() => jump("recent")}>
+				<Icon name="clock" />
+			</button>
+			{CATEGORIES.map((category) => (
+				<button key={category} type="button" role="tab" aria-selected={tab === category} aria-label={t[category]} onClick={() => jump(category)}>
+					<span aria-hidden="true">{TAB_GLYPHS[category]}</span>
+				</button>
+			))}
+		</div>
+	);
+
 	return (
 		// eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Esc pressed on the search field or an emoji bubbles here to close the picker
 		<div
@@ -207,18 +223,7 @@ export function EmojiPicker({ mode, onPick, taken, onClose }: EmojiPickerProps) 
 					}}
 				/>
 			</label>
-			{needle === "" && (
-				<div className="emoji-cats" role="tablist" aria-label={t.categories}>
-					<button type="button" role="tab" aria-selected={tab === "recent"} aria-label={t.recent} onClick={() => jump("recent")}>
-						<Icon name="clock" />
-					</button>
-					{CATEGORIES.map((category) => (
-						<button key={category} type="button" role="tab" aria-selected={tab === category} aria-label={t[category]} onClick={() => jump(category)}>
-							<span aria-hidden="true">{TAB_GLYPHS[category]}</span>
-						</button>
-					))}
-				</div>
-			)}
+			{mode === "reaction" && categories}
 			<div className="emoji-scroll" role="presentation" onKeyDown={onGridKey}>
 				{sections.map((section, sectionIndex) => {
 					const start = starts[sectionIndex] ?? 0;
@@ -247,6 +252,7 @@ export function EmojiPicker({ mode, onPick, taken, onClose }: EmojiPickerProps) 
 					);
 				})}
 			</div>
+			{mode === "insert" && categories}
 		</div>
 	);
 }

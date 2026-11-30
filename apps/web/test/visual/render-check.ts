@@ -38,6 +38,10 @@ export const PAGES: Readonly<Record<string, string>> = {
 	profile: "?at=ops&open=profile",
 	// Inline mode: a bot's results as a list attached to the composer, one highlighted by the arrows.
 	"inline-bot": "?at=ops&open=inline-bot",
+	// The message box: one panel for emoji and stickers, markdown shown as formatting.
+	"compose-emoji": "?at=ops&open=emoji-all",
+	"compose-stickers": "?at=ops&open=stickers",
+	"compose-formats": "?at=ops&open=compose-formats",
 	media: "?at=media",
 	"media-info": "?at=media&open=info",
 	"media-shared": "?at=media&open=shared-media",

@@ -1,7 +1,7 @@
 // PendingBackend on the R1 server: forum topics (GetForumTopics, paged, and
 // the topic RPCs), link previews (stored by the core on each message, and
 // GetLinkPreview while typing), reports and invite previews (CheckInvite).
-import type { Message } from "@achoo254/chat-core";
+import type { Message, MessageEntity } from "@achoo254/chat-core";
 import type {
 	InvitePreview,
 	LinkPreview,
@@ -131,8 +131,15 @@ export class ServerBackend implements PendingBackend {
 		await this.fetchTopics(chatId, this.cache.get(chatId)?.pages ?? 1);
 	}
 
-	async sendToTopic(chatId: number, topicId: number, text: string, replyToSeq: number, noLinkPreview = false): Promise<void> {
-		await this.remote.sendToTopic(chatId, topicId, text, replyToSeq, noLinkPreview);
+	async sendToTopic(
+		chatId: number,
+		topicId: number,
+		text: string,
+		replyToSeq: number,
+		noLinkPreview = false,
+		entities: readonly MessageEntity[] = [],
+	): Promise<void> {
+		await this.remote.sendToTopic(chatId, topicId, text, replyToSeq, noLinkPreview, entities);
 	}
 
 	async readTopic(chatId: number, topicId: number, maxSeq: number): Promise<void> {
