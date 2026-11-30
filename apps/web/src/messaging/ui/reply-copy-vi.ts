@@ -117,7 +117,7 @@ export const viReply = {
 		promptCopied: "Đã chép",
 		copyFailed: "Không chép được",
 		repoHint: (project: string) =>
-			project === "" ? "Chạy prompt này trong AI làm việc ở repo của dự án, rồi dán câu trả lời vào ô bên dưới." : `Chạy prompt này trong AI làm việc ở repo ${project}, rồi dán câu trả lời vào ô bên dưới.`,
+			project === "" ? "Chạy prompt này trong AI làm việc ở repo của dự án, rồi dán câu trả lời vào ô bên dưới. Đọc lại prompt trước khi chạy." : `Chạy prompt này trong AI làm việc ở repo ${project}, rồi dán câu trả lời vào ô bên dưới. Đọc lại prompt trước khi chạy.`,
 		addContext: "Thêm bối cảnh",
 		pasteBox: "Dán kết quả từ AI của repo",
 		pasteCount: (n: number, max: number) => `${n}/${max} ký tự`,

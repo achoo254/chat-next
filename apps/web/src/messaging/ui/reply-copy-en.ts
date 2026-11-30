@@ -117,7 +117,7 @@ export const enReply: ReplyCopy = {
 		promptCopied: "Copied",
 		copyFailed: "Could not copy",
 		repoHint: (project) =>
-			project === "" ? "Run this prompt in the AI working in the project's repository, then paste its answer below." : `Run this prompt in the AI working in the ${project} repository, then paste its answer below.`,
+			project === "" ? "Run this prompt in the AI working in the project's repository, then paste its answer below. Read the prompt before you run it." : `Run this prompt in the AI working in the ${project} repository, then paste its answer below. Read the prompt before you run it.`,
 		addContext: "Add context",
 		pasteBox: "Paste the answer from the repository's AI",
 		pasteCount: (n, max) => `${n}/${max} characters`,

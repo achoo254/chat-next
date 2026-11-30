@@ -19,7 +19,7 @@ export interface AnalysisAsker {
 
 export interface AnalysisFact {
 	readonly text: string;
-	/** Where it was read ("gitlab", "onedash"), what was read ("MR !42"), and its link (http/https only). */
+	/** Where it was read ("chat", "kb", "localman"; older results may say "gitlab"), what was read, and its link (http/https only). */
 	readonly source: string;
 	readonly ref: string;
 	readonly url: string;

@@ -17,7 +17,7 @@ func (replyAnnouncer) AnnounceContactProfile(context.Context, int64, int64) erro
 
 // The heartbeat records whether the machine keeps work credentials, and only
 // such a machine begins a reply analysis.
-func TestBeginChatAnalysisNeedsWorkCredentials(t *testing.T) {
+func TestBeginChatAnalysisIgnoresWorkCredentials(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	_, secret := e.register()
