@@ -1,9 +1,10 @@
 // The read-only parts of the reply card (reply-assistant-card.tsx): who asks
 // (from the contact profile at once, before any analysis), whose an older
-// result is, what they need and mean, the context, and the facts looked up
+// result is, which profiles AI leaves alone, what they need and mean, the context, and the facts looked up
 // with their sources.
 import type { AnalysisFact, AnalysisResult } from "../data/reply-analysis.ts";
 import type { ContactProfile, OpenItem, ProfilePrefill } from "../data/reply-assistant-api.ts";
+import { useUser } from "../data/services.tsx";
 import type { ReplyCopy } from "./reply-copy-vi.ts";
 
 /**
@@ -29,6 +30,39 @@ export function prefillOf(name: string, result: AnalysisResult | null): ProfileP
 export function unreadNotice(t: ReplyCopy, people: { readonly unread: boolean; readonly asker: { readonly name: string } }): string {
 	if (!people.unread) return "";
 	return people.asker.name === "" ? t.reply.unreadUnknown : t.reply.unread(people.asker.name);
+}
+
+function WithheldRow({ t, id, profile, onOpen }: { t: ReplyCopy; id: number; profile: ContactProfile | undefined; onOpen: (userId: number) => void }) {
+	const user = useUser(id);
+	const name = profile?.displayName || (user?.name ?? "");
+	return (
+		<div className="ra-withheld">
+			<p>{t.reply.withheld(name)}</p>
+			<button type="button" className="btn btn-sm" aria-label={t.reply.openProfileOf(name)} onClick={() => onOpen(id)}>
+				{t.reply.openProfile}
+			</button>
+		</div>
+	);
+}
+
+/** The profiles in the chat whose summary and topics AI leaves alone, whoever waits, and what the user can do. Whom they name is not said. */
+export function WithheldPart({ t, ids, profiles, onOpen }: { t: ReplyCopy; ids: readonly number[]; profiles: readonly ContactProfile[]; onOpen: (userId: number) => void }) {
+	return (
+		<section className="ra-part" data-id="reply-withheld">
+			<h4>{t.reply.withheldTitle}</h4>
+			{ids.map((id) => (
+				<WithheldRow key={id} t={t} id={id} profile={profiles.find((p) => p.userId === id)} onOpen={onOpen} />
+			))}
+			<details className="ra-pasted">
+				<summary>{t.reply.withheldHow}</summary>
+				<p>{t.reply.withheldWhy}</p>
+				<ul>
+					<li>{t.reply.withheldShow}</li>
+					<li>{t.reply.withheldRewrite}</li>
+				</ul>
+			</details>
+		</section>
+	);
 }
 
 /** Over a result that is not about whom to answer: whose it is, and who they are; `old` when messages wait that it has not read. */

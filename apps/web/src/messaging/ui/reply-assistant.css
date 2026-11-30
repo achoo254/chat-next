@@ -51,6 +51,9 @@
 .ra-pasted p { white-space: pre-wrap; }
 .ra-part textarea.input { width: 100%; resize: vertical; font: inherit; }
 .ra-part .ra-prompt { font-family: var(--font-mono, monospace); font-size: 0.8125rem; }
+.ra-withheld { display: flex; align-items: flex-start; gap: var(--space-2); }
+.ra-withheld p { flex: 1; min-width: 0; }
+.ra-withheld .btn { flex: none; }
 .ra-check { display: inline-flex; align-items: center; gap: var(--space-1); font-size: 0.8125rem; }
 .ra-part p, .ra-part ul { margin: 0; overflow-wrap: anywhere; }
 .ra-part ul { padding-left: var(--space-4); }

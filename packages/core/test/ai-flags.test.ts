@@ -7,7 +7,7 @@ import { systemTimers } from "@achoo254/chat-platform";
 import { ChatType, DialogSchema } from "@achoo254/chat-proto/chats";
 import { MessageSchema } from "@achoo254/chat-proto/messages";
 import { UpdateSchema } from "@achoo254/chat-proto/updates";
-import { EventBus } from "../src/events/bus.ts";
+import { EventBus, EventKeys } from "../src/events/bus.ts";
 import { createRemoteApi } from "../src/protocol/api.ts";
 import { toDialog, toMessage, toUpdate } from "../src/protocol/map.ts";
 import { migrate } from "../src/repo/migrations.ts";
@@ -26,14 +26,15 @@ afterEach(() => {
 
 const big = BigInt;
 
-async function engineOn(server: FakeServer, self: number): Promise<{ engine: SyncEngine; repo: Repository }> {
+async function engineOn(server: FakeServer, self: number): Promise<{ engine: SyncEngine; repo: Repository; events: EventBus }> {
 	const sql = new MemorySqlFactory();
 	const driver = await sql.open("engine.sqlite3");
 	await migrate(driver);
-	const repo = new Repository(driver, new EventBus((cb) => queueMicrotask(cb)));
+	const events = new EventBus((cb) => queueMicrotask(cb));
+	const repo = new Repository(driver, events);
 	const engine = new SyncEngine({ repo, api: server.apiFor(self), timers: systemTimers, selfId: self, onSessionEnded: () => undefined });
 	await engine.load();
-	return { engine, repo };
+	return { engine, repo, events };
 }
 
 async function idle(engine: SyncEngine): Promise<void> {
@@ -66,16 +67,23 @@ describe("the AI flags in the local cache", () => {
 		server.sendMessage(lan, hidden, "a");
 		server.sendMessage(lan, shown, "b");
 		server.hideDialogFromAi(self, hidden, true);
-		const { engine, repo } = await engineOn(server, self);
+		const { engine, repo, events } = await engineOn(server, self);
 		engine.requestDifference();
 		await idle(engine);
 		expect((await repo.dialog(hidden))?.hiddenFromAi).toBe(true);
 		expect((await repo.dialog(shown))?.hiddenFromAi).toBe(false);
 
+		const changed = vi.fn();
+		events.subscribe(EventKeys.hiddenFromAi, changed);
+		server.sendMessage(lan, shown, "c");
+		engine.requestDifference();
+		await idle(engine);
+		expect(changed).not.toHaveBeenCalled();
 		server.hideDialogFromAi(self, shown, true);
 		server.hideDialogFromAi(self, hidden, false);
 		engine.requestDifference();
 		await idle(engine);
+		expect(changed).toHaveBeenCalled();
 		expect((await repo.dialog(shown))?.hiddenFromAi).toBe(true);
 		expect((await repo.dialog(hidden))?.hiddenFromAi).toBe(false);
 		const views = await repo.dialogViews(10);

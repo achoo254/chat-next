@@ -20,7 +20,7 @@ import { activeRun, type RunStart } from "../data/reply-analyses-store.ts";
 import { recordDiscarded } from "../data/reply-outcome.ts";
 import { draftIn, followDraft, forgetDraft } from "../data/reply-draft-source.ts";
 import { useServices } from "../data/services.tsx";
-import { AskerPart, ResultOwnerPart, ResultParts, prefillOf, unreadNotice } from "./reply-analysis-parts.tsx";
+import { AskerPart, ResultOwnerPart, ResultParts, WithheldPart, prefillOf, unreadNotice } from "./reply-analysis-parts.tsx";
 import { ContextBox, PastedContextPart, RepoPromptPart } from "./reply-repo-context.tsx";
 import { Elapsed, ReplyStatus } from "./reply-status.tsx";
 import { useUi } from "./ui-context.tsx";
@@ -141,6 +141,9 @@ export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }:
 					/>
 				)}
 				{result !== null && !same && <ResultOwnerPart t={t} name={analysed.name} summary={result.asker.summary} old={people.unread} />}
+				{state !== null && state.withheldSummaryIds.length > 0 && (
+					<WithheldPart t={t} ids={state.withheldSummaryIds} profiles={state.profiles} onOpen={(userId) => ui.dialog.set({ kind: "contactProfile", userId })} />
+				)}
 				{result !== null && <ResultParts t={t} result={result} />}
 				{result !== null && result.pastedContext !== "" && <PastedContextPart t={t} text={result.pastedContext} />}
 				{result !== null && result.drafts.length > 0 && (

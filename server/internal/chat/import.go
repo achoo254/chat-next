@@ -679,6 +679,15 @@ func (s *Service) DeleteImportedChat(ctx context.Context, owner, chatID int64) e
 			return fmt.Errorf("chat: load chat: %w", err)
 		}
 		if err == nil {
+			// The pair row of a private chat stays with a deleted chat, and keeps AI from being told of
+			// the other person. That is right for a chat hidden from AI; one the owner showed hides no
+			// one, so its row goes with it. Hiding a chat locks it too: this sees it or comes first.
+			if _, err := t.tx.Exec(ctx, `
+				DELETE FROM private_chats p USING chat_members m
+				WHERE p.chat_id = $1 AND m.chat_id = p.chat_id AND m.user_id = $2
+					AND m.left_at IS NULL AND m.banned_at IS NULL AND NOT m.hidden_from_ai`, chatID, owner); err != nil {
+				return fmt.Errorf("chat: free the private chat pair: %w", err)
+			}
 			if err := t.deleteChat(ctx, c, owner); err != nil {
 				return err
 			}

@@ -111,20 +111,23 @@ func listedBy(ctx context.Context, q querier, viewer int64, owners []int64) (map
 	return out, nil
 }
 
-// relatedTo returns which of others me may look up by id: users who share
-// a chat me is a current member of (in any membership state, so authors of
-// past messages stay resolvable), users in me's contacts and users who have
-// me in theirs.
+// RelatedUsers selects which of the users $2 the user $1 may look up by id:
+// users who share a chat they are a current member of (in any membership
+// state, so authors of past messages stay resolvable), users in their
+// contacts and users who have them in theirs.
+const RelatedUsers = `
+	SELECT y.user_id FROM chat_members x JOIN chat_members y ON y.chat_id = x.chat_id AND y.user_id = ANY($2)
+	WHERE x.user_id = $1 AND x.left_at IS NULL
+	UNION SELECT contact_id FROM contacts WHERE owner_id = $1 AND contact_id = ANY($2)
+	UNION SELECT owner_id FROM contacts WHERE contact_id = $1 AND owner_id = ANY($2)`
+
+// relatedTo returns which of others me may look up by id (RelatedUsers).
 func relatedTo(ctx context.Context, q querier, me int64, others []int64) (map[int64]bool, error) {
 	out := map[int64]bool{}
 	if len(others) == 0 {
 		return out, nil
 	}
-	rows, err := q.Query(ctx, `
-		SELECT y.user_id FROM chat_members x JOIN chat_members y ON y.chat_id = x.chat_id AND y.user_id = ANY($2)
-		WHERE x.user_id = $1 AND x.left_at IS NULL
-		UNION SELECT contact_id FROM contacts WHERE owner_id = $1 AND contact_id = ANY($2)
-		UNION SELECT owner_id FROM contacts WHERE contact_id = $1 AND owner_id = ANY($2)`, me, others)
+	rows, err := q.Query(ctx, RelatedUsers, me, others)
 	if err != nil {
 		return nil, fmt.Errorf("chat: related users: %w", err)
 	}

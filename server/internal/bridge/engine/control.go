@@ -386,10 +386,17 @@ func (e *Engine) Disconnect(ctx context.Context, owner, accountID int64, deleteC
 // removeAccount deletes the account row and what hangs on it; the contacts
 // imported for it lose their names like those of an erased owner.
 func (e *Engine) removeAccount(ctx context.Context, a *accountRow) error {
-	return pgx.BeginFunc(ctx, e.db.pool, func(tx pgx.Tx) error {
+	// One of the people removed, 0 without any.
+	var person int64
+	err := pgx.BeginFunc(ctx, e.db.pool, func(tx pgx.Tx) error {
 		// Erasing the contacts removes the owner's profiles of them.
 		if err := replylock.Erasing(ctx, tx, a.OwnerID); err != nil {
 			return err
+		}
+		if err := tx.QueryRow(ctx, `
+			SELECT coalesce(min(eu.user_id), 0) FROM external_users eu JOIN users u ON u.id = eu.user_id AND u.deleted_at IS NULL
+			WHERE eu.account_id = $1`, a.ID).Scan(&person); err != nil {
+			return fmt.Errorf("bridge: contacts to erase: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE users u SET username = 'deleted_' || u.id, name = '', bio = '', photo_file_id = NULL, deleted_at = now(), updated_at = now()
@@ -405,6 +412,10 @@ func (e *Engine) removeAccount(ctx context.Context, a *accountRow) error {
 		}
 		return nil
 	})
+	if err == nil && person != 0 {
+		e.db.people.changed(a.OwnerID, person)
+	}
+	return err
 }
 
 // canSend reports whether the adapter of source can be written to.

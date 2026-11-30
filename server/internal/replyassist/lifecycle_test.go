@@ -412,19 +412,12 @@ func TestRemindingLocksItemsInOrder(t *testing.T) {
 	// The first item's row last on disk.
 	f.exec(`UPDATE contact_open_items SET text = 'x' WHERE id = (SELECT min(id) FROM contact_open_items)`)
 	f.exec(`ANALYZE contact_open_items`)
-	var first, last int64
-	if err := f.st.Pool().QueryRow(ctx, `SELECT min(id), max(id) FROM contact_open_items`).Scan(&first, &last); err != nil {
-		t.Fatal(err)
-	}
-	items := make([]overdueItem, 0, 5)
-	for id := first; id <= last; id++ {
-		items = append(items, overdueItem{ID: id, Owner: f.owner, ChatID: dmChat})
-	}
+	first := f.count(`SELECT min(id) FROM contact_open_items`)
 	pin := f.tx()
 	f.in(pin, `SELECT 1 FROM contact_open_items WHERE id = $1 FOR UPDATE`, first)
 	reminding, cancel := context.WithCancel(ctx)
 	r := &Reminders{s: f.svc}
-	done := async(func() error { return r.remindOwner(reminding, f.owner, items) })
+	done := async(func() error { return r.remindOwner(reminding, f.owner) })
 	f.waitBlocked(1)
 	probe := f.tx()
 	f.in(probe, `SELECT 1 FROM contact_open_items WHERE id > $1 FOR UPDATE NOWAIT`, first)

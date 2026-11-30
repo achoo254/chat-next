@@ -2,11 +2,14 @@ package replyassist
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
+	"app.local/server/internal/namemarks"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -32,6 +35,41 @@ type profileVersion struct {
 // only to the profiles in it.
 type handed struct {
 	Profiles map[int64]profileVersion
+	// Marks: the run uses name marks, with Key.
+	Marks bool
+	Key   string
+	// People are those whose names it was handed, and with Marks the only
+	// ones its marks may stand for; Refs are those named in the texts it was
+	// handed, whose names it may copy.
+	People, Refs []int64
+	Items        []sentItem
+}
+
+// run is what the marks of the run's result may be.
+func (h handed) run(owner int64) namemarks.Run {
+	r := namemarks.Run{Key: h.Key, Owner: owner, Allowed: make(map[int64]bool, len(h.People))}
+	for _, id := range h.People {
+		r.Allowed[id] = true
+	}
+	return r
+}
+
+// sentItem is an open or closed item as a run was handed it.
+type sentItem struct {
+	ID        int64  `json:"id"`
+	User      int64  `json:"user"`
+	Chat      int64  `json:"chat"`
+	Direction string `json:"direction"`
+	// Due is in Unix seconds, 0 without one.
+	Due int64 `json:"due"`
+	// Hash is textHash of the text as it would be stored if copied back.
+	Hash string `json:"hash"`
+}
+
+// textHash tells a copied text, whatever its white space.
+func textHash(text string) string {
+	sum := sha256.Sum256([]byte(namemarks.Normal(text, false)))
+	return hex.EncodeToString(sum[:])
 }
 
 // keepHanded stores what run runID of owner's chat was handed.
@@ -40,10 +78,15 @@ func keepHanded(ctx context.Context, tx pgx.Tx, owner, chatID, runID int64, h ha
 	if err != nil {
 		return fmt.Errorf("replyassist: encode run context: %w", err)
 	}
+	items, err := json.Marshal(append([]sentItem{}, h.Items...))
+	if err != nil {
+		return fmt.Errorf("replyassist: encode run context: %w", err)
+	}
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO reply_run_contexts (run_id, owner_id, chat_id, expires_at, profiles)
-		VALUES ($1, $2, $3, clock_timestamp() + interval '15 minutes', $4::jsonb)`,
-		runID, owner, chatID, string(profiles)); err != nil {
+		INSERT INTO reply_run_contexts (run_id, owner_id, chat_id, expires_at, profiles,
+			name_marks, name_marks_key, people, ref_people, sent_items)
+		VALUES ($1, $2, $3, clock_timestamp() + interval '15 minutes', $4::jsonb, $5, $6, $7, $8, $9::jsonb)`,
+		runID, owner, chatID, string(profiles), h.Marks, h.Key, union(h.People), union(h.Refs), string(items)); err != nil {
 		return fmt.Errorf("replyassist: store run context: %w", err)
 	}
 	return nil
@@ -55,17 +98,17 @@ func keepHanded(ctx context.Context, tx pgx.Tx, owner, chatID, runID int64, h ha
 // long.
 func loadHanded(ctx context.Context, tx pgx.Tx, runID int64) (handed, error) {
 	var h handed
-	var profiles []byte
+	var profiles, items []byte
 	err := tx.QueryRow(ctx, `
-		SELECT profiles FROM reply_run_contexts WHERE run_id = $1 AND expires_at > clock_timestamp() FOR UPDATE`,
-		runID).Scan(&profiles)
+		SELECT profiles, name_marks, name_marks_key, people, ref_people, sent_items FROM reply_run_contexts WHERE run_id = $1 AND expires_at > clock_timestamp() FOR UPDATE`,
+		runID).Scan(&profiles, &h.Marks, &h.Key, &h.People, &h.Refs, &items)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, ErrRunNotFound
 	}
 	if err != nil {
 		return h, fmt.Errorf("replyassist: load run context: %w", err)
 	}
-	if err := json.Unmarshal(profiles, &h.Profiles); err != nil {
+	if err := errors.Join(json.Unmarshal(profiles, &h.Profiles), json.Unmarshal(items, &h.Items)); err != nil {
 		return h, fmt.Errorf("replyassist: decode run context: %w", err)
 	}
 	return h, nil

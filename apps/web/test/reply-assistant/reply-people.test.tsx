@@ -232,6 +232,28 @@ describe("an open chat", () => {
 		await waitFor(() => expect(card.querySelector('[data-id="reply-asker"]')?.textContent).toContain("Lan TG"), LONG);
 	});
 
+	it("says whose summary AI leaves alone, whoever waits, and follows what is hidden from AI without a run", async () => {
+		const { reply, analyses, part, events, lan } = await openGroup((r) => {
+			r.pending = false;
+			r.trigger = ReplyTrigger.OPEN;
+		});
+		expect(part("reply-asker")?.textContent).toContain("Anh Nam");
+		expect(part("reply-withheld")).toBeNull();
+		reply.withheld = [{ id: lan, name: "Chị Lan" }];
+		reply.pending = true;
+		act(() => events().emit(EventKeys.hiddenFromAi));
+		await waitFor(() => expect(part("reply-withheld")).not.toBeNull(), LONG);
+		const notice = within(part("reply-withheld") as HTMLElement);
+		expect(notice.getByText("Chị Lan: AI chưa dùng và chưa cập nhật tóm tắt và chủ đề.")).toBeTruthy();
+		expect(part("reply-withheld")?.textContent).not.toContain("Nam");
+		expect(part("reply-withheld")?.textContent).toContain("AI sẽ đọc phần vừa nhập");
+		await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+		expect(analyses).toEqual([]);
+		await userEvent.click(notice.getByRole("button", { name: "Mở hồ sơ Chị Lan" }));
+		expect(await screen.findByRole("dialog", {}, LONG)).toBeTruthy();
+		reply.withheld = [];
+	});
+
 	it("does not keep reading while messages keep coming: one read at a time, and one after the last", async () => {
 		const { chatId, nam, reply, part, events } = await openGroup(() => undefined);
 		await act(() => new Promise((resolve) => setTimeout(resolve, 1000)));

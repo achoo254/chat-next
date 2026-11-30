@@ -82,6 +82,8 @@ type db struct {
 	tenantID string
 	// phones hashes the owner's own phone number; nil when no key is configured.
 	phones *phone.Hasher
+	// people is told of people renamed; nil tells no one.
+	people *peopleNotice
 }
 
 func (d *db) loadAccount(ctx context.Context, id int64) (*accountRow, error) {
@@ -402,8 +404,12 @@ func (d *db) ensurePuppet(ctx context.Context, a *accountRow, p bridge.Participa
 				}
 			}
 			if current != name && !p.NameUnknown {
-				if _, err := d.pool.Exec(ctx, `UPDATE users SET name = $2, updated_at = now() WHERE id = $1 AND deleted_at IS NULL`, id, name); err != nil {
+				tag, err := d.pool.Exec(ctx, `UPDATE users SET name = $2, updated_at = now() WHERE id = $1 AND deleted_at IS NULL`, id, name)
+				if err != nil {
 					return 0, fmt.Errorf("bridge: rename puppet: %w", err)
+				}
+				if tag.RowsAffected() > 0 && d.people != nil {
+					d.people.changed(a.OwnerID, id)
 				}
 			}
 			// A new ref for the same photo is kept too: the one stored may no longer work.

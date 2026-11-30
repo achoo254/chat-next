@@ -7,6 +7,7 @@ import (
 	"time"
 
 	appv1 "app.local/server/gen/app/v1"
+	"app.local/server/internal/namemarks"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -14,14 +15,25 @@ import (
 // keptAnalyses is how many analyses of a chat are kept.
 const keptAnalyses = 5
 
+// maxItemsShown bounds the open items of a response with a chat's profiles.
+const maxItemsShown = 50
+
+// storedAnalysis is an analysis with what never leaves the server.
+type storedAnalysis struct {
+	*appv1.ChatAnalysis
+	// marks: the result holds name marks.
+	marks bool
+}
+
 // latestAnalysis reads the newest analysis of a chat; nil when none.
-func latestAnalysis(ctx context.Context, q querier, owner, chatID int64) (*appv1.ChatAnalysis, error) {
+func latestAnalysis(ctx context.Context, q querier, owner, chatID int64) (*storedAnalysis, error) {
 	var a appv1.ChatAnalysis
+	var marks bool
 	var created time.Time
 	err := q.QueryRow(ctx, `
-		SELECT id, chat_id, through_seq, deep, model, machine_id, result::text, duration_ms, created_at
+		SELECT id, chat_id, through_seq, deep, model, machine_id, result::text, duration_ms, created_at, name_marks
 		FROM chat_reply_analyses WHERE owner_id = $1 AND chat_id = $2 ORDER BY through_seq DESC, id DESC LIMIT 1`,
-		owner, chatID).Scan(&a.Id, &a.ChatId, &a.ThroughSeq, &a.Deep, &a.Model, &a.MachineId, &a.ResultJson, &a.DurationMs, &created)
+		owner, chatID).Scan(&a.Id, &a.ChatId, &a.ThroughSeq, &a.Deep, &a.Model, &a.MachineId, &a.ResultJson, &a.DurationMs, &created, &marks)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -29,13 +41,13 @@ func latestAnalysis(ctx context.Context, q querier, owner, chatID int64) (*appv1
 		return nil, fmt.Errorf("replyassist: latest analysis: %w", err)
 	}
 	a.CreatedAt = created.Unix()
-	return &a, nil
+	return &storedAnalysis{ChatAnalysis: &a, marks: marks}, nil
 }
 
 // GetChatAnalysis is what the owner's device shows when it opens a chat.
 func (s *Service) GetChatAnalysis(ctx context.Context, owner, chatID int64) (*appv1.GetChatAnalysisResponse, error) {
 	var out *appv1.GetChatAnalysisResponse
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
+	err := pgx.BeginTxFunc(ctx, s.pool, readOnly, func(tx pgx.Tx) error {
 		c, err := s.eligibleChat(ctx, tx, owner, chatID)
 		if err != nil {
 			return err
@@ -52,8 +64,19 @@ func (s *Service) GetChatAnalysis(ctx context.Context, owner, chatID int64) (*ap
 		if err != nil {
 			return err
 		}
-		profiles, items, err := chatProfiles(ctx, tx, owner, chatID)
+		profiles, err := chatProfiles(ctx, tx, owner, chatID)
 		if err != nil {
+			return err
+		}
+		items, err := profileItems(ctx, tx, owner, profiles, maxItemsShown)
+		if err != nil {
+			return err
+		}
+		access, err := s.accessForAI(ctx, tx, owner, chatID, profiles, nil)
+		if err != nil {
+			return err
+		}
+		if _, err := s.showNames(ctx, tx, owner, profiles, items, analysis); err != nil {
 			return err
 		}
 		u, err := loadUsage(ctx, tx, owner, s.today())
@@ -69,9 +92,12 @@ func (s *Service) GetChatAnalysis(ctx context.Context, owner, chatID int64) (*ap
 			return err
 		}
 		out = &appv1.GetChatAnalysisResponse{
-			Analysis: analysis, Profiles: profiles, OpenItems: items, Pending: len(seqs) > 0, PendingSeqs: seqs,
+			Profiles: contactProfiles(profiles), OpenItems: openItems(items), Pending: len(seqs) > 0, PendingSeqs: seqs,
 			RunsLeft: u.runsLeft(), OpusRunsLeft: u.opusLeft(), Trigger: triggers[settings.Trigger],
-			NewestPendingFromId: sender,
+			NewestPendingFromId: sender, WithheldSummaryUserIds: access.withheldSummaries(profiles),
+		}
+		if analysis != nil {
+			out.Analysis = analysis.ChatAnalysis
 		}
 		return nil
 	})
@@ -177,10 +203,24 @@ func (s *Service) storeResult(ctx context.Context, owner int64, r PutResult) (*a
 		if err != nil || old {
 			return err
 		}
+		result := m.GetResultJson()
+		if given.Marks {
+			stored, err := given.run(owner).StoreResult([]byte(result))
+			if errors.Is(err, namemarks.ErrMarkSent) {
+				return invalid("a draft or a repository prompt holds a name mark")
+			}
+			if err != nil {
+				return invalid("result_json cannot be stored: " + err.Error())
+			}
+			if len(stored) > maxResultBytes {
+				return invalid("result_json is larger than 64 KiB once its name marks are stored")
+			}
+			result = string(stored)
+		}
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO chat_reply_analyses (owner_id, chat_id, through_seq, deep, model, machine_id, result, duration_ms)
-			VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8) RETURNING id`,
-			owner, c.ID, m.GetThroughSeq(), deep, m.GetModel(), r.MachineID, m.GetResultJson(), m.GetDurationMs()).Scan(&out.AnalysisId); err != nil {
+			INSERT INTO chat_reply_analyses (owner_id, chat_id, through_seq, deep, model, machine_id, result, duration_ms, name_marks)
+			VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9) RETURNING id`,
+			owner, c.ID, m.GetThroughSeq(), deep, m.GetModel(), r.MachineID, result, m.GetDurationMs(), given.Marks).Scan(&out.AnalysisId); err != nil {
 			if rejectedJSON(err) {
 				return invalid("result_json cannot be stored: too large, or a text or number the database refuses")
 			}
@@ -193,7 +233,7 @@ func (s *Service) storeResult(ctx context.Context, owner int64, r PutResult) (*a
 			owner, c.ID, keptAnalyses); err != nil {
 			return fmt.Errorf("replyassist: prune analyses: %w", err)
 		}
-		touched, err = s.applyFindings(ctx, tx, owner, c.ID, out.GetAnalysisId(), given, m)
+		touched, err = s.applyFindings(ctx, tx, owner, c, out.GetAnalysisId(), given, m)
 		return err
 	})
 	if err != nil {

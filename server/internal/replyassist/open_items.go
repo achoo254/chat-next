@@ -7,6 +7,7 @@ import (
 	"time"
 
 	appv1 "app.local/server/gen/app/v1"
+	"app.local/server/internal/peoplenames"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -18,29 +19,36 @@ const (
 )
 
 const itemColumns = `o.id, o.profile_user_id, o.chat_id, o.text, o.direction, o.due_at, o.status,
-	coalesce(o.source_analysis_id, 0), o.reminded_at, o.created_at, o.updated_at`
+	coalesce(o.source_analysis_id, 0), o.reminded_at, o.created_at, o.updated_at, o.closed_at, o.name_marks, o.name_refs`
 
-func scanItem(row pgx.CollectableRow) (*appv1.OpenItem, error) {
+// Orders of a list of items.
+const (
+	byDue    = `o.due_at NULLS LAST, o.created_at, o.id`
+	byClosed = `o.closed_at DESC, o.id DESC`
+)
+
+func scanItem(row pgx.CollectableRow) (storedItem, error) {
 	var it appv1.OpenItem
+	var n naming
 	var direction, status string
-	var due, reminded *time.Time
+	var due, reminded, closed *time.Time
 	var created, updated time.Time
 	if err := row.Scan(&it.Id, &it.ProfileUserId, &it.ChatId, &it.Text, &direction, &due, &status,
-		&it.SourceAnalysisId, &reminded, &created, &updated); err != nil {
-		return nil, err
+		&it.SourceAnalysisId, &reminded, &created, &updated, &closed, &n.Marks, &n.Refs); err != nil {
+		return storedItem{}, err
 	}
 	it.Direction, it.Status = reverse(directionNames, direction), reverse(statusNames, status)
 	it.DueAt, it.RemindedAt, it.CreatedAt, it.UpdatedAt = unixOrZero(due), unixOrZero(reminded), created.Unix(), updated.Unix()
-	return &it, nil
+	it.ClosedAt = unixOrZero(closed)
+	return storedItem{OpenItem: &it, naming: n}, nil
 }
 
-// listItems lists the items matching where (over alias o), oldest due
-// first, then oldest.
-func listItems(ctx context.Context, q querier, where string, limit int, args ...any) ([]*appv1.OpenItem, error) {
+// listItems lists the items matching where (over alias o) in order.
+func listItems(ctx context.Context, q querier, where, order string, limit int, args ...any) ([]storedItem, error) {
 	args = append(args, limit)
 	rows, err := q.Query(ctx, `
 		SELECT `+itemColumns+` FROM contact_open_items o WHERE `+where+`
-		ORDER BY o.due_at NULLS LAST, o.created_at, o.id LIMIT $`+fmt.Sprint(len(args)), args...)
+		ORDER BY `+order+` LIMIT $`+fmt.Sprint(len(args)), args...)
 	if err != nil {
 		return nil, fmt.Errorf("replyassist: list open items: %w", err)
 	}
@@ -55,8 +63,23 @@ func listItems(ctx context.Context, q querier, where string, limit int, args ...
 // profileUserID > 0), with those closed in the last 30 days when
 // includeClosed.
 func (s *Service) ListOpenItems(ctx context.Context, owner, profileUserID int64, includeClosed bool) ([]*appv1.OpenItem, error) {
-	return listItems(ctx, s.pool, `o.owner_id = $1 AND ($2 = 0 OR o.profile_user_id = $2)
-		AND (o.status = 'open' OR ($3 AND o.updated_at > now() - interval '30 days'))`, 200, owner, profileUserID, includeClosed)
+	var out []*appv1.OpenItem
+	err := pgx.BeginTxFunc(ctx, s.pool, readOnly, func(tx pgx.Tx) error {
+		stored, err := listItems(ctx, tx, `o.owner_id = $1 AND ($2 = 0 OR o.profile_user_id = $2)
+			AND (o.status = 'open' OR ($3 AND o.updated_at > now() - interval '30 days'))`, byDue, 200, owner, profileUserID, includeClosed)
+		if err != nil {
+			return err
+		}
+		if _, err := s.showNames(ctx, tx, owner, nil, stored, nil); err != nil {
+			return err
+		}
+		out = openItems(stored)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // UpdateOpenItem changes the status, text or due time of owner's item. A
@@ -80,54 +103,54 @@ func (s *Service) UpdateOpenItem(ctx context.Context, owner int64, m *appv1.Upda
 	if m.DueAt != nil && (m.GetDueAt() < 0 || m.GetDueAt() > maxDueAt) {
 		return nil, invalid("due_at must be Unix seconds before the year 2100, or 0")
 	}
-	rows, err := s.pool.Query(ctx, `
-		UPDATE contact_open_items o SET
-			status = CASE WHEN $3 = '' THEN o.status ELSE $3 END,
-			text = coalesce($4, o.text),
-			due_at = CASE WHEN $5 THEN $6::timestamptz ELSE o.due_at END,
-			reminded_at = CASE WHEN $5 AND o.due_at IS DISTINCT FROM $6::timestamptz THEN NULL ELSE o.reminded_at END,
-			updated_at = now()
-		WHERE o.id = $1 AND o.owner_id = $2
-		RETURNING `+itemColumns,
-		m.GetId(), owner, status, text, m.DueAt != nil, timeOrNil(m.GetDueAt()))
+	var item storedItem
+	err := s.inTx(ctx, owner, func(tx pgx.Tx) error {
+		// Locked before its marks are read, so none is lost to another write.
+		var old naming
+		var stored string
+		err := tx.QueryRow(ctx, `SELECT text, name_marks, name_refs FROM contact_open_items WHERE id = $1 AND owner_id = $2 FOR UPDATE`,
+			m.GetId(), owner).Scan(&stored, &old.Marks, &old.Refs)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrOpenItemNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("replyassist: lock open item: %w", err)
+		}
+		text, named := text, naming{Marks: old.Marks, Refs: union(old.Refs)}
+		if text != nil {
+			names, err := peoplenames.Load(ctx, tx, s.tenantID, owner, old.marked(stored))
+			if err != nil {
+				return err
+			}
+			if old.Marks && *text == old.show(stored, names) {
+				text = nil // what was shown, sent back: the marks stay
+			} else {
+				named = old.edited(stored)
+			}
+		}
+		rows, err := tx.Query(ctx, `
+			UPDATE contact_open_items o SET
+				status = CASE WHEN $3 = '' THEN o.status ELSE $3 END,
+				text = coalesce($4, o.text), name_marks = $7, name_refs = $8,
+				due_at = CASE WHEN $5 THEN $6::timestamptz ELSE o.due_at END,
+				reminded_at = CASE WHEN $5 AND o.due_at IS DISTINCT FROM $6::timestamptz THEN NULL ELSE o.reminded_at END,
+				closed_at = CASE WHEN $3 = '' THEN o.closed_at WHEN $3 = 'open' THEN NULL WHEN o.status = 'open' THEN now() ELSE o.closed_at END,
+				updated_at = now()
+			WHERE o.id = $1 AND o.owner_id = $2
+			RETURNING `+itemColumns,
+			m.GetId(), owner, status, text, m.DueAt != nil, timeOrNil(m.GetDueAt()), named.Marks, named.Refs)
+		if err != nil {
+			return fmt.Errorf("replyassist: update open item: %w", err)
+		}
+		if item, err = pgx.CollectExactlyOneRow(rows, scanItem); err != nil {
+			return fmt.Errorf("replyassist: update open item: %w", err)
+		}
+		_, err = s.showNames(ctx, tx, owner, nil, []storedItem{item}, nil)
+		return err
+	})
 	if err != nil {
-		return nil, fmt.Errorf("replyassist: update open item: %w", err)
-	}
-	item, err := pgx.CollectExactlyOneRow(rows, scanItem)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, ErrOpenItemNotFound
-	}
-	if err != nil {
-		return nil, fmt.Errorf("replyassist: update open item: %w", err)
+		return nil, err
 	}
 	s.profileChanged(ctx, owner, item.GetProfileUserId())
-	return item, nil
-}
-
-// addFoundItem adds an item an analysis found, for a Telegram person owner
-// keeps a profile of who is in the chat, unless it is out of its bounds, an
-// item of theirs in the chat that is open or was closed in the last 30 days
-// has the same text (a later run reads the same messages again), or they
-// hold maxOpenPerProfile open items; added reports whether it was. The
-// profile must still be the one of incarnation; a changed one will do.
-func addFoundItem(ctx context.Context, q querier, owner, chatID, analysisID, incarnation int64, f *appv1.FoundOpenItem) (bool, error) {
-	text, ok := cleanText(f.GetText(), maxItemText, true)
-	direction, okDir := directionNames[f.GetDirection()]
-	if !ok || text == "" || !okDir || f.GetDueAt() < 0 || f.GetDueAt() > maxDueAt {
-		return false, nil
-	}
-	tag, err := q.Exec(ctx, `
-		INSERT INTO contact_open_items (owner_id, profile_user_id, chat_id, text, direction, due_at, source_analysis_id)
-		SELECT $1::bigint, p.user_id, $3::bigint, $4::text, $5::text, $6::timestamptz, $7::bigint FROM contact_profiles p
-		WHERE p.owner_id = $1 AND p.user_id = $2 AND p.app = 'telegram' AND p.incarnation = $9
-			AND EXISTS (SELECT 1 FROM chat_members m WHERE m.chat_id = $3 AND m.user_id = $2 AND m.left_at IS NULL)
-			AND NOT EXISTS (SELECT 1 FROM contact_open_items o WHERE o.owner_id = $1 AND o.profile_user_id = $2
-				AND o.chat_id = $3 AND o.text = $4
-				AND (o.status = 'open' OR o.updated_at > now() - interval '30 days'))
-			AND (SELECT count(*) FROM contact_open_items o WHERE o.owner_id = $1 AND o.profile_user_id = $2 AND o.status = 'open') < $8`,
-		owner, f.GetUserId(), chatID, text, direction, timeOrNil(f.GetDueAt()), analysisID, maxOpenPerProfile, incarnation)
-	if err != nil {
-		return false, fmt.Errorf("replyassist: add open item: %w", err)
-	}
-	return tag.RowsAffected() > 0, nil
+	return item.OpenItem, nil
 }

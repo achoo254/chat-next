@@ -79,6 +79,7 @@ export default function ReplyAssistantRunner({ chatId }: { chatId: number }) {
 		const offs = [
 			events?.subscribe(EventKeys.chatAnalysis(chatId), readAgain),
 			events?.subscribe(EventKeys.contactProfiles, readAgain),
+			events?.subscribe(EventKeys.hiddenFromAi, show),
 			events?.subscribe(EventKeys.accountReset, showAnew),
 			events?.subscribeBatches(followMessages),
 			profiles.onWrite(show),

@@ -41,6 +41,11 @@ const (
 	MaxDailyCap     = 500
 )
 
+// nameMarksEnabled gives name marks (package namemarks) to the runs of
+// machines that know them. Off, marks already stored are still shown, and a
+// run that was given them still stores its own.
+const nameMarksEnabled = false
+
 // announceTimeout bounds telling the owner's sessions about a change.
 const announceTimeout = 5 * time.Second
 
@@ -68,6 +73,8 @@ type Service struct {
 	announce Announcer
 	logger   *slog.Logger
 	now      func() time.Time
+	// nameMarks is nameMarksEnabled, for tests to change.
+	nameMarks bool
 }
 
 // New returns the service of tenantID.
@@ -75,7 +82,7 @@ func New(pool *pgxpool.Pool, tenantID string, announce Announcer, logger *slog.L
 	if pool == nil || announce == nil || logger == nil || tenantID == "" {
 		return nil, errors.New("replyassist: missing dependency")
 	}
-	return &Service{pool: pool, tenantID: tenantID, announce: announce, logger: logger, now: time.Now}, nil
+	return &Service{pool: pool, tenantID: tenantID, announce: announce, logger: logger, now: time.Now, nameMarks: nameMarksEnabled}, nil
 }
 
 // today is the Asia/Saigon date of now, as a date column holds it.

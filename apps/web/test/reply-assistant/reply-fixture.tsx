@@ -55,6 +55,8 @@ export class ReplyServer {
 	/** The messages that wait, and who sent the newest (0: a server that does not say). */
 	pendingSeqs = [1n];
 	pendingFrom = 0;
+	/** People whose summary AI leaves alone, with their names in the contacts. */
+	withheld: readonly { id: number; name: string }[] = [];
 	/** Reading the analysis waits for this. */
 	read: Promise<void> = Promise.resolve();
 	/** The person the analysis names (0: none). */
@@ -114,10 +116,14 @@ export class ReplyServer {
 				return {
 					// Every analysis read as far: only its id tells them apart.
 					analysis: create(ChatAnalysisSchema, { id: this.analysisId, chatId: req.chatId, throughSeq: 1n, model: "sonnet", resultJson: JSON.stringify(result), createdAt: BigInt(Math.floor(Date.now() / 1000)) }),
-					profiles: this.inContacts ? [create(ContactProfileSchema, { userId: BigInt(this.nam), app: ContactApp.TELEGRAM, displayName: "Anh Nam", role: ContactRole.BOSS, department: "Kỹ thuật" })] : [],
+					profiles: [
+						...(this.inContacts ? [create(ContactProfileSchema, { userId: BigInt(this.nam), app: ContactApp.TELEGRAM, displayName: "Anh Nam", role: ContactRole.BOSS, department: "Kỹ thuật" })] : []),
+						...this.withheld.map((p) => create(ContactProfileSchema, { userId: BigInt(p.id), app: ContactApp.TELEGRAM, displayName: p.name, role: ContactRole.COLLEAGUE })),
+					],
 					pending: pendingSeqs.length > 0,
 					pendingSeqs,
 					newestPendingFromId,
+					withheldSummaryUserIds: this.withheld.map((p) => BigInt(p.id)),
 					runsLeft: this.runsLeft,
 					opusRunsLeft: this.opusRunsLeft,
 					trigger: this.trigger,

@@ -99,6 +99,8 @@ export interface ChatAnalysisState {
 	readonly pendingSeqs: readonly number[];
 	/** Who sent the newest of them; 0 when nothing waits, or an older server does not say. */
 	readonly newestPendingFromId: number;
+	/** Whose summary and topics an analysis of this chat neither reads nor changes; empty from an older server. */
+	readonly withheldSummaryIds: readonly number[];
 	readonly runsLeft: number;
 	readonly opusRunsLeft: number;
 	/** When this chat's analysis runs, by its own setting or the default. */
