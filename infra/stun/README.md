@@ -27,8 +27,11 @@ nhất của quy tắc deploy mỗi lần push (`docs/deploy-standard.md` của 
 app phía sau. Workflow build binary musl x86_64 trên CI, upload bằng user `chat-deploy` vào
 `/opt/chat/incoming/stun-<id>` rồi chạy `sudo /usr/local/sbin/stun-activate-incoming <id>`
 ([`activate-incoming.sh`](activate-incoming.sh): `flock` trên `/run/stun-activate.lock`, kiểm bundle, chạy thử
-`--version` **bằng user `stun`** (không bao giờ bằng root), cài binary vào `/usr/local/bin/stun-responder`, `restart`, rồi
-in trạng thái dịch vụ, cổng, tường lửa và `free -m` trước/sau). Từ chối nếu UDP 3478 đã bị chương trình khác giữ.
+`--version` trong một unit tạm của `systemd-run` (user động, không mạng, không ghi được gì, tối đa 10 giây; không bao giờ
+bằng root), giữ binary đang chạy thành `/usr/local/bin/stun-responder.prev`, cài binary mới, `restart`, chờ dịch vụ
+`active` và giữ UDP 3478 (không lên thì tự cài lại `.prev` và khởi động lại), rồi in trạng thái dịch vụ, cổng, tường lửa
+và `free -m` trước/sau). Từ chối nếu UDP 3478 đã bị chương trình khác giữ, nếu bản upload quá 256 MiB hoặc chép quá
+300 giây, hoặc có symlink, hard link hay file đặc biệt.
 
 Bản upload **không đổi được máy chủ**: không file nào của bản upload chạy bằng root; user `stun`, unit systemd và chính
 lệnh `stun-activate-incoming` chỉ cài bằng [`install-on-server.sh`](install-on-server.sh) từ máy dev qua SSH admin.
@@ -68,9 +71,19 @@ In địa chỉ được ánh xạ và thời gian khứ hồi từng yêu cầu
 
 ## Quay lui
 
+Về binary trước (bản mà lần cài gần nhất đã thay):
+
+```bash
+install -o root -g root -m 755 /usr/local/bin/stun-responder.prev /usr/local/bin/stun-responder.new
+mv -f /usr/local/bin/stun-responder.new /usr/local/bin/stun-responder
+systemctl restart stun-responder
+```
+
+Gỡ hẳn:
+
 ```bash
 systemctl disable --now stun-responder
-rm -f /usr/local/bin/stun-responder /etc/systemd/system/stun-responder.service
+rm -f /usr/local/bin/stun-responder /usr/local/bin/stun-responder.prev /etc/systemd/system/stun-responder.service
 systemctl daemon-reload
 userdel stun   # tuỳ chọn
 ```

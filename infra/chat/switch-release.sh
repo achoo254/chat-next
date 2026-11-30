@@ -7,6 +7,11 @@ ROOT=/opt/chat
 ID="${1:?usage: switch-release.sh <release-id>; see ls /opt/chat/releases}"
 [[ "$ID" =~ ^[0-9]{8}-[0-9]{6}-[0-9a-f]{12}(-dirty)?$ ]] || { echo "bad release id" >&2; exit 2; }
 [ -x "$ROOT/releases/$ID/server" ] || { echo "release $ID not found" >&2; exit 2; }
+# Root installs the nginx conf of that release: only from a tree nobody but root could have changed.
+# shellcheck source=infra/chat/root-only-tree.sh
+. "$ROOT/infra/root-only-tree.sh"
+trusted_release "$ROOT/releases/$ID" "$ROOT" ||
+	{ echo "release $ID is not root-owned and closed to others (or $ROOT, $ROOT/releases is not); refusing" >&2; exit 2; }
 install -m 644 "$ROOT/releases/$ID/nginx/chat.hoandat.com.conf" /etc/nginx/conf.d/chat.hoandat.com.conf
 nginx -t
 ln -sfn "$ROOT/releases/$ID" "$ROOT/current"
