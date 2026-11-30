@@ -18,6 +18,7 @@ import (
 	"app.local/server/internal/media/s3test"
 	"app.local/server/internal/ratelimit"
 	"app.local/server/internal/store/testdb"
+	"github.com/jackc/pgx/v5"
 )
 
 func TestMain(m *testing.M) {
@@ -93,6 +94,67 @@ func TestCollectFilesKeepsReferenced(t *testing.T) {
 	}
 	if n, err := s.CollectFiles(ctx); err != nil || n != 1 {
 		t.Fatalf("second pass %d, %v", n, err)
+	}
+}
+
+func TestCollectFilesWaitsForABackup(t *testing.T) {
+	s, fake := newTestService(t)
+	ctx := t.Context()
+	gone := s.storeTestFile(t, 1)
+	if _, err := s.pool.Exec(ctx, `UPDATE files SET created_at = now() - interval '2 days'`); err != nil {
+		t.Fatal(err)
+	}
+	// The backup's own session, as infra/chat/offsite-backup/make-set.py opens it.
+	backup, err := pgx.ConnectConfig(ctx, s.pool.Config().ConnConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = backup.Close(context.WithoutCancel(ctx)) }()
+	if _, err := backup.Exec(ctx, `SELECT pg_advisory_lock(hashtextextended('media:object-removal', 0))`); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.CollectFiles(ctx); err != nil || n != 0 {
+		t.Fatalf("collected %d during a backup, %v", n, err)
+	}
+	for _, k := range gone.keys() {
+		if _, ok := fake.Object(k); !ok {
+			t.Fatalf("object %s removed during a backup", k)
+		}
+	}
+	// The backup dies without unlocking: the server ends its session and the
+	// lock goes with it.
+	if err := backup.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		n, err := s.CollectFiles(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the lock of a dead backup still blocks the collection")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestBackupWaitsForARunningRemoval(t *testing.T) {
+	s, _ := newTestService(t)
+	ctx := t.Context()
+	var during bool
+	ran, err := WhileRemovalAllowed(ctx, s.pool, func() error {
+		return s.pool.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))`, removalLockKey).Scan(&during)
+	})
+	if err != nil || !ran || during {
+		t.Fatalf("ran %v, backup lock during a removal %v, %v", ran, during, err)
+	}
+	var after bool
+	if err := s.pool.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0))`, removalLockKey).Scan(&after); err != nil || !after {
+		t.Fatalf("backup lock after the removal %v, %v", after, err)
 	}
 }
 

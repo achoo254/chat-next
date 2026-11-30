@@ -196,7 +196,7 @@ Vận hành:
 - Dọn trong app mỗi 10 phút: upload dở quá 24 giờ bị huỷ (xoá part và file staging), file tạm sót lại quá 24 giờ bị xoá, file không còn tin nào và không còn xem trước link nào tham chiếu quá 24 giờ bị xoá cả bản gốc lẫn các cỡ. Tra cứu qua [`psql.sh`](../infra/chat/psql.sh): `SELECT count(*), pg_size_pretty(sum(size)) FROM files;`, `SELECT count(*) FROM uploads WHERE completed_at IS NULL;`, `SELECT * FROM media_jobs;`.
 - Thu hồi: xoá tin cho mọi người làm URL tải của file trong tin đó trả 404 trong vòng 5 giây (app) và tối đa 50 giây nếu CDN đã cache (`s-maxage=50`). Cloudflare chỉ cache khi có Cache Rule cho host media (mặc định không cache vì URL không có đuôi file); bật thì giữ "Respect origin TTL".
 - Người dùng báo "ảnh không tải được": URL hết hạn sau khoảng một giờ (403, client tự xin URL mới); 404 là tin đã bị xoá hoặc người xem không còn quyền. Log của app ghi `media storage unreachable` khi thư mục media không ghi được.
-- Backup: dump DB hằng đêm như cũ; sao lưu media ra ngoài server để sau, khi có người dùng thật (Jev quyết 2026-10-15).
+- Backup: dump DB hằng đêm như cũ; DB và media cùng được sao lưu ra ngoài server theo mục [Sao lưu ra ngoài máy chủ](#sao-lưu-ra-ngoài-máy-chủ). Trong lúc tạo bộ sao lưu, việc dọn file tạm dừng và log `file collection waits for a running backup`.
 - Chuyển sang S3 sau này: `MEDIA_STORAGE=s3` cùng `MEDIA_S3_ENDPOINT`, `MEDIA_S3_REGION`, `MEDIA_S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` (mẫu trong env). Identity chỉ cần `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket`, `s3:AbortMultipartUpload`. `MEDIA_UPLOAD_MODE=proxy` chạy ngay; `direct` (trình duyệt PUT thẳng tới storage) cần người có quyền cấu hình bucket đặt CORS (`AllowedOrigins` `https://chat.hoandat.com`, `AllowedMethods` `PUT`, `AllowedHeaders` `*`, `ExposeHeaders` `ETag`) và thêm origin storage vào CSP `connect-src`. File đã có trên đĩa phải được chép sang bucket trước khi đổi: `objects/<p>/<xx>/<tên>` thành key `<p>/<tên>` (bỏ thư mục chia nhỏ `<xx>`, hai ký tự đầu của tên).
 
 ## Xuất và xoá dữ liệu (Phase 12, R9)
@@ -269,6 +269,43 @@ Khi một worker lỗi đã tới trình duyệt (trang trắng, file cũ, khôn
 - Media: release trước R3 bỏ qua các bảng media; file trong `/opt/chat/media` giữ nguyên. Tắt media mà không rollback: xoá `MEDIA_PUBLIC_URL` khỏi `/opt/chat/.env` rồi reload (tin có media vẫn hiển thị thumb trong tin, nhưng không tải được bản đầy đủ).
 - Code: `bash /opt/chat/infra/switch-release.sh <release-id>` (danh sách: `ls /opt/chat/releases`). Script (và bước tự trở lại release trước của `activate-release.sh`) chỉ cài conf nginx từ release mà cả cây thuộc `root:root`, không ai khác ghi được, không link hay bit setuid/setgid ([`root-only-tree.sh`](../infra/chat/root-only-tree.sh)); release không đạt thì từ chối và dừng để admin xử lý. Không đảo ngược dữ liệu. Về release trước migration `0037_account_devices.sql`: binary cũ luôn tạo dòng máy mới khi `RegisterMachine`, nên một máy 2.x chạy `tunelo login` lại trong lúc dòng cũ cùng khoá máy còn sống gặp lỗi 500 (chỉ một dòng sống mỗi khoá máy); xoá máy cũ trên web rồi đăng nhập lại. Về release không có `sw.js` (trước bản mở app khi offline) thì đặt kill switch ngay sau đó ([Service worker: kill switch](#service-worker-kill-switch)).
 - Dữ liệu: dừng `chat-api`, `pg_restore --clean --if-exists` từ bản trong `/opt/chat/backups` với kết nối từ `pg-env.sh`, **tăng `server_epoch`** (`UPDATE server_meta SET server_epoch = server_epoch + 1;` qua [`psql.sh`](../infra/chat/psql.sh)), rồi chạy lại. Bản restore làm `pts`/`seq` lùi về lúc backup; epoch mới báo cho client rằng vị trí đồng bộ của nó không còn đúng, để client tự đồng bộ lại thay vì bỏ sót tin (ADR 0002). Process đang chạy đọc lại epoch mỗi 30 giây và yêu cầu mọi socket kết nối lại.
+
+## Sao lưu ra ngoài máy chủ
+
+Script ở [`infra/chat/offsite-backup/`](../infra/chat/offsite-backup/), dùng chung cho Chat và Knowledge Base. **Đã viết và có test; chỉ chạy sau khi được cài theo các bước dưới (xem [infrastructure-inventory.md](infrastructure-inventory.md)).**
+
+```text
+server: make-set.py (cron 03:20) ──► bộ sao lưu trong /srv/offsite-backup/sets (giữ 2 bộ)
+Mac:    pull.py (04:10) ──SSH, khoá chỉ chạy được serve.py──► ~/backups/offsite (bộ trong 13 ngày, luôn giữ bộ mới nhất)
+Mac:    restore.py ──► thư mục tạm và PostgreSQL tạm, so với danh sách trong bộ
+```
+
+- **Một bộ** gồm bản dump, danh sách object, số dòng và checksum từng bảng, tất cả lấy từ **cùng một snapshot** của DB. Object được hard link vào bộ (object không bao giờ bị sửa), rồi tính SHA-256. Server có thể thay object bằng **tệp mới** (ví dụ tạo lại ảnh thu nhỏ), nhưng cùng một tệp mà nội dung khác là hỏng. Thiếu object, object hỏng hoặc khác hash trong DB đều làm hỏng cả bộ; bộ hỏng không được đưa ra. Nếu bộ mới nhất có ngày sau giờ hiện tại thì script dừng: sửa đồng hồ rồi chuyển bộ đó đi nơi khác.
+- **Khoá dọn tệp:** `make-set.py` giữ advisory lock `media:object-removal` trước khi mở snapshot và nhả sau khi link xong mọi object và đếm xong bảng. Server lấy khoá này ở chế độ chia sẻ khi dọn (`WhileRemovalAllowed` trong `server/internal/media/removal_lock.go`); mọi việc xoá object đã lưu phải đi qua hàm đó. Khoá nằm trong phiên DB. PostgreSQL tự kết thúc phiên muộn nhất 30 phút sau khi khoá được lấy (`hold_seconds`), kể cả khi script chết hoặc treo. Mất khoá giữa chừng thì bỏ bộ. KB cũ không có khoá này; nếu đúng lúc chạy có người xoá tệp thì bộ bị bỏ và phải chạy lại.
+- **Quyền DB:** script kết nối bằng chính role sở hữu bảng (`chat`, `kb`) và từ chối superuser. Lý do: chủ bảng quyết định mã nào chạy khi có người đọc bảng.
+- **Mã hoá:** dump và danh sách được mã hoá khi tạo bộ, object được mã hoá lúc gửi. Server chỉ có khoá công khai; mọi thứ rời server đều là bản mã. Mỗi bộ giữ một bản khoá công khai riêng, nên đổi khoá giữa chừng không làm lẫn hai khoá trong một bộ. Tên object trên Mac là hash có gắn với khoá mã hoá, không lộ khoá lưu trữ hay nội dung.
+- **Tăng dần:** Mac chỉ tải object chưa có, tối đa 8 MB/giây. Trước khi tải, `pull.py` kiểm tra chỗ trống: nếu sau khi tải Mac còn dưới 15 GiB thì dừng, không tự xoá bớt bản nào. Bộ chỉ xuất hiện trong `sets/` khi đã đủ.
+- **Kiểm tra mỗi ngày:** `pull.py` đọc lại **mọi** bản sao và so với SHA-256 lúc nhận. Phần hỏng mà bộ mới nhất cần được tải lại. Bộ cũ hỏng thì không sửa được: script dừng trước khi xoá bất cứ thứ gì. Mac chỉ `ack` bộ mới nhất khi mọi bộ còn giữ đều nguyên vẹn, nên có lỗi là cảnh báo sẽ kêu. Khi đã xem xét và chấp nhận mất bộ cũ, chuyển bộ đó ra khỏi `sets/` rồi chạy lại.
+- **Không có trong bộ:** upload dở, tệp xuất dữ liệu, `.env` (lưu riêng), chỉ mục Meilisearch của KB (dựng lại được) và `/etc/kb-keys/`.
+
+### Cài (một lần, cần chủ sở hữu đồng ý)
+
+1. **Trước tiên** cập nhật và deploy câu về sao lưu ngoài máy chủ trong trang quyền riêng tư (`apps/web/src/screens/legal/legal-copy.ts`, đủ ba ngôn ngữ) và `docs/privacy/data-inventory.md`. Deploy cả bản server có khoá dọn tệp.
+2. Trên Mac: tạo cặp khoá OpenPGP chỉ để mã hoá bản sao, rồi xuất khoá công khai. Khoá bí mật để ở nơi riêng, **không** nằm trên server hay trong `~/backups`, và phải có ít nhất một bản ở ngoài Mac. Mất khoá này là mất mọi bản sao. Tạo thêm khoá SSH ed25519 riêng và khai báo host `offsite-backup` trong `~/.ssh/config`, ghim host key như host `victoria-backup`.
+3. Đưa `infra/chat/offsite-backup/` (trừ file test) lên `/opt/chat/infra/offsite-backup/`, thuộc root. Chạy `setup-server.sh <recipient.asc> <khoá-ssh.pub>` bằng root, rồi chạy lệnh tạo bộ đầu tiên mà script in ra.
+4. Trên Mac: chép `common.py`, `pull.py`, `restore.py` vào `~/.local/lib/offsite-backup/` và chạy `pull.py` lần đầu. Chép file plist vào `~/Library/LaunchAgents/`, thay `HOME_DIR` bằng thư mục home, rồi `launchctl bootstrap gui/$(id -u) <plist>`. Gỡ: `launchctl bootout gui/$(id -u)/vn.hoandat.offsite-backup-pull`, rồi xoá file plist.
+5. Chạy `restore.py` (mục dưới) và lưu báo cáo. Sau khi Mac `ack` lần đầu mới nạp bốn luật `OffsiteBackup*` của vmalert; nạp trước thì `OffsiteBackupMissing` báo ngay. Thử cảnh báo bằng cách làm hỏng **bản thử**, không làm hỏng bộ thật.
+
+Đổi khoá mã hoá: `setup-server.sh` từ chối khoá khác. Chuyển `recipient.asc` cũ sang tên khác, chạy lại script với khoá mới, rồi tạo bộ, kéo về và chạy `restore.py` bằng khoá mới. Lần kéo này tải lại mọi object. Giữ khoá bí mật cũ tới khi các bộ dùng khoá đó đã hết hạn. Mất khoá bí mật thì tạo khoá mới ngay, vì các bộ cũ không mở được nữa.
+
+### Thử khôi phục và khôi phục thật
+
+```bash
+PG_BIN=<thư mục bin của PostgreSQL 16, có pg_trgm> \
+  python3 ~/.local/lib/offsite-backup/restore.py --key <file khoá bí mật, hoặc - để đọc từ stdin> [--set <bộ>] [--report <file>]
+```
+
+Script không kết nối tới server. Nó giải mã từng object và so với danh sách, khôi phục dump vào một PostgreSQL tạm (không mở cổng mạng), rồi so số dòng và checksum của mọi bảng. Báo cáo chỉ có số đếm và hash. Kết quả là `PASS` hoặc `FAIL`; bản khôi phục bị xoá khi xong, kể cả khi script bị yêu cầu dừng. Nếu script bị `kill -9` hoặc máy mất điện, lần chạy sau sẽ dọn phần còn lại. Kéo về và khôi phục không chạy cùng lúc. Cần chỗ trống khoảng gấp đôi tổng dung lượng object. Thêm `--keep <thư mục mới>` để giữ lại dump và object khi khôi phục thật. Đưa dữ liệu trở lại prod là thao tác riêng, **phải hỏi trước**; khôi phục riêng KB trong Chat sẽ có hướng dẫn riêng.
 
 ## Dữ liệu đồng bộ
 
