@@ -137,7 +137,6 @@ export const enReply: ReplyCopy = {
 	},
 	person: {
 		add: "Add to contacts",
-		addTo: (app) => `Add to ${app} contacts`,
 		open: "View profile in contacts",
 	},
 	failed: "Something went wrong. Try again later.",

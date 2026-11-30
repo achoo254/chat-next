@@ -51,7 +51,31 @@ export function profileInput(userId: number, form: ProfileForm, withAi: boolean)
 	};
 }
 
-export default function ContactProfileDialog({ userId, prefill, onClose }: { userId: number; prefill?: ProfilePrefill | undefined; onClose: () => void }) {
+interface DialogProps {
+	readonly userId: number;
+	readonly prefill?: ProfilePrefill | undefined;
+	readonly onClose: () => void;
+}
+
+/**
+ * The form starts from the stored profile and saving replaces all of it, so
+ * it waits for the profiles: started without them, it would empty the
+ * profile of someone already added.
+ */
+export default function ContactProfileDialog(props: DialogProps) {
+	const t = useReplyCopy();
+	const id = useDomId("contact-profile-wait");
+	const [, profiles] = useContactProfiles();
+	if (profiles.status === "ready") return <ProfileFormDialog {...props} />;
+	return (
+		<Modal labelledBy={id} onClose={props.onClose}>
+			<DialogHead id={id} title={t.dialog.addTitle} onClose={props.onClose} />
+			<div className="dlg-body">{profiles.status === "error" ? <p className="error-text" role="alert">{t.failed}</p> : <p role="status">{t.loading}</p>}</div>
+		</Modal>
+	);
+}
+
+function ProfileFormDialog({ userId, prefill, onClose }: DialogProps) {
 	const t = useReplyCopy();
 	const { toasts } = useServices();
 	const user = useUser(userId);

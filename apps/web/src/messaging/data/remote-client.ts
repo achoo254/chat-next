@@ -131,6 +131,7 @@ export function toPerson(user: WireUser): Person {
 		isBlocked: user.isBlocked,
 		presence: presenceOf(user),
 		...(user.photo !== undefined && user.photo.fileId !== "" ? { photoId: user.photo.fileId } : {}),
+		...(user.externalSource !== "" ? { externalSource: user.externalSource } : {}),
 	};
 }
 

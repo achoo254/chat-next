@@ -32,6 +32,9 @@ class FakeReplyAssistant {
 	readonly upserts: UpsertContactProfileRequest[] = [];
 	readonly deleted: number[] = [];
 	candidates: { userId: number; name: string; role: ContactRole }[] = [];
+	/** Listing the profiles waits for this. */
+	listed: Promise<void> = Promise.resolve();
+	lists = 0;
 
 	profile(userId: number, app: ContactApp, displayName: string, role: ContactRole, extra: { department?: string; openItemCount?: number; aiSummary?: string } = {}): void {
 		this.profiles.set(userId, create(ContactProfileSchema, { userId: BigInt(userId), app, displayName, role, ...extra }));
@@ -39,7 +42,11 @@ class FakeReplyAssistant {
 
 	routes(router: ConnectRouter): void {
 		router.service(ReplyAssistantService, {
-			listContactProfiles: () => ({ profiles: [...this.profiles.values()] }),
+			listContactProfiles: async () => {
+				this.lists++;
+				await this.listed;
+				return { profiles: [...this.profiles.values()] };
+			},
 			upsertContactProfile: (req) => {
 				this.upserts.push(req);
 				const profile = create(ContactProfileSchema, { userId: req.userId, app: ContactApp.TELEGRAM, displayName: req.displayName, role: req.role, projects: req.projects });
@@ -141,7 +148,7 @@ describe("Danh bạ › Telegram and Zalo", () => {
 		renderWith(fixture, fake, `/c/${chatId}`);
 
 		const info = await screen.findByRole("complementary", { name: "Thông tin" }, LONG);
-		await userEvent.click(await within(info).findByRole("button", { name: /Thêm vào danh bạ Telegram/ }, LONG));
+		await userEvent.click(await within(info).findByRole("button", { name: "Thêm vào danh bạ" }, LONG));
 		const dialog = await screen.findByRole("dialog", { name: "Thêm vào danh bạ" }, LONG);
 		expect(within(dialog).getByLabelText<HTMLInputElement>("Tên hiển thị").value).toBe("Nam TG");
 		await userEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
@@ -152,6 +159,60 @@ describe("Danh bạ › Telegram and Zalo", () => {
 		await waitFor(() => expect(fake.upserts).toHaveLength(1));
 		expect(fake.upserts[0]).toMatchObject({ userId: BigInt(nam), displayName: "Nam TG", role: ContactRole.BOSS, projects: ["OneDash", "Chat"] });
 		expect(fake.upserts[0]?.aiSummary).toBeUndefined();
+
+		// Saved: the same line now says so.
+		expect(await within(info).findByRole("button", { name: /Trong danh bạ của bạn/ }, LONG)).toBeTruthy();
+		expect(within(info).queryByRole("button", { name: "Thêm vào danh bạ" })).toBeNull();
+	});
+
+	it("says a Telegram person is already in Danh bạ, in one line that opens their profile", async () => {
+		const fixture = new ChatFixture();
+		const nam = fixture.addUser("Nam TG");
+		const chatId = fixture.createChat(ChatType.PRIVATE, "", [fixture.selfId, nam], { externalApp: "telegram" });
+		fixture.send(nam, chatId, "Em ơi MR xong chưa?");
+		const fake = new FakeReplyAssistant();
+		fake.profile(nam, ContactApp.TELEGRAM, "Anh Nam", ContactRole.BOSS);
+		renderWith(fixture, fake, `/c/${chatId}`);
+
+		const info = await screen.findByRole("complementary", { name: "Thông tin" }, LONG);
+		const line = await within(info).findByRole("button", { name: /Trong danh bạ của bạn/ }, LONG);
+		expect(within(info).queryByText("Chưa có trong danh bạ")).toBeNull();
+		expect(within(info).queryByRole("button", { name: /Thêm vào danh bạ/ })).toBeNull();
+		await userEvent.click(line);
+		expect(window.location.pathname).toBe(`/contacts/${nam}`);
+		expect(await screen.findByRole("group", { name: "Anh Nam" }, LONG)).toBeTruthy();
+	});
+
+	it("offers no «add» before the profiles are in: it could be for someone already added", async () => {
+		const fixture = new ChatFixture();
+		const nam = fixture.addUser("Nam TG");
+		const chatId = fixture.createChat(ChatType.PRIVATE, "", [fixture.selfId, nam], { externalApp: "telegram" });
+		const fake = new FakeReplyAssistant();
+		fake.profile(nam, ContactApp.TELEGRAM, "Anh Nam", ContactRole.BOSS);
+		let answer = (): void => undefined;
+		fake.listed = new Promise((resolve) => {
+			answer = resolve;
+		});
+		renderWith(fixture, fake, `/c/${chatId}`);
+
+		const info = await screen.findByRole("complementary", { name: "Thông tin" }, LONG);
+		await within(info).findByRole("button", { name: "Báo cáo" }, LONG);
+		await waitFor(() => expect(fake.lists).toBeGreaterThan(0), LONG);
+		expect(within(info).queryByRole("button", { name: /Thêm vào danh bạ/ })).toBeNull();
+		answer();
+		expect(await within(info).findByRole("button", { name: /Trong danh bạ của bạn/ }, LONG)).toBeTruthy();
+	});
+
+	it("asks the server who a person with no chat open is from: a Telegram person gets the profile's line, not the contact list's", async () => {
+		const fixture = new ChatFixture();
+		const nam = fixture.addUser("Nam TG", { externalSource: "telegram" });
+		renderWith(fixture, new FakeReplyAssistant(), `/contacts/${nam}`);
+
+		const card = await screen.findByRole("group", { name: "Nam TG" }, LONG);
+		await userEvent.click(await within(card).findByRole("button", { name: "Thêm vào danh bạ" }, LONG));
+		expect(await screen.findByRole("dialog", { name: "Thêm vào danh bạ" }, LONG)).toBeTruthy();
+		expect(within(card).queryByText("Chưa có trong danh bạ")).toBeNull();
+		expect(fixture.contacts.has(nam)).toBe(false);
 	});
 
 	it("approves the suggested people with their roles", async () => {

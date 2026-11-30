@@ -136,7 +136,6 @@ export const zhCNReply: ReplyCopy = {
 	},
 	person: {
 		add: "添加到联系人",
-		addTo: (app) => `添加到 ${app} 联系人`,
 		open: "在联系人中查看档案",
 	},
 	failed: "操作失败，请稍后重试。",

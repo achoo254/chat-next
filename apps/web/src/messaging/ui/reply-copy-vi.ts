@@ -137,8 +137,6 @@ export const viReply = {
 	},
 	person: {
 		add: "Thêm vào danh bạ",
-		/** In a synced chat's info column, apart from the contact list's own «Thêm vào danh bạ». */
-		addTo: (app: string) => `Thêm vào danh bạ ${app}`,
 		open: "Xem hồ sơ trong danh bạ",
 	},
 	failed: "Không thực hiện được. Thử lại sau.",
