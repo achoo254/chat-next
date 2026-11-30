@@ -132,6 +132,8 @@ export const SESSION_EVENT_KINDS = [
   /** That run done: flag whether it succeeded, number how long it ran (ms). */
   "ci_finished",
   "ci_cancelled",
+  /** A shell Claude Code moved to the background ended (its notice): tool_use_id the call, label its status, number its exit code, flag whether it exited 0. */
+  "shell_finished",
 ] as const;
 
 export type SessionEventKind = (typeof SESSION_EVENT_KINDS)[number];

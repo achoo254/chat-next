@@ -12,7 +12,7 @@ import { type PathContext, baseName, idValue, isSecretPath, keptPath, labelValue
 import { hideAccountNames, hideHomePaths } from "./home-and-account.ts";
 import { finalExcerpt, windowExcerpt } from "./content-excerpt.ts";
 import { REDACT_WINDOW_CHARS, approxJsonBytes, boundedJson } from "./privacy-text.ts";
-import { stationOf } from "../live-map/station-map.ts";
+import { StationFlag, stationOf } from "../live-map/station-map.ts";
 import { targetKeyOf } from "./target-key-salt.ts";
 import { toolTarget } from "./tool-target.ts";
 
@@ -71,6 +71,39 @@ function toolInputFields(toolName: string, toolInput: unknown, path: PathContext
     }
     Object.assign(f, counts);
   }
+  return f;
+}
+
+const SHELL_TOOLS = new Set(["Bash", "PowerShell"]);
+
+/**
+ * A shell call Claude Code moved to the background (started with
+ * `run_in_background`, or past its timeout): its response names the
+ * background task. The call returned; its shell still runs.
+ */
+function movedToBackground(toolName: string, response: unknown): boolean {
+  return SHELL_TOOLS.has(toolName) && typeof record(response).backgroundTaskId === "string";
+}
+
+/** Claude Code's notice that a background task ended, sent as a prompt; the prompt is read this far for it. */
+const TASK_NOTICE_CHARS = 4096;
+
+/**
+ * What the notice of an ended background task tells without content: the
+ * call that started it, its status (`completed`, `failed`, `killed`) and the
+ * exit code its summary names. Nothing for any other prompt.
+ */
+function taskNoticeFields(prompt: string): Record<string, HookFieldValue> {
+  const head = prompt.slice(0, TASK_NOTICE_CHARS);
+  if (!head.trimStart().startsWith("<task-notification>")) return {};
+  const id = idValue(/<tool-use-id>([^<]*)<\/tool-use-id>/.exec(head)?.[1]);
+  if (!id) return {};
+  const f: Record<string, HookFieldValue> = { task_tool_use_id: id };
+  const status = /<status>([a-z_]{1,32})<\/status>/.exec(head)?.[1];
+  if (status) f.task_status = status;
+  // `… completed (exit code 0)`, `… completed (exit code 1: reason)`, `… failed with exit code 2`: at the summary's end.
+  const code = /(?:\(exit code |with exit code )(\d{1,5})(?::[^<]*)?\)?<\/summary>/.exec(head)?.[1];
+  if (code !== undefined) f.task_exit_code = Number(code);
   return f;
 }
 
@@ -148,9 +181,15 @@ export function filterHookEvent(event: string, payload: unknown, ctx: HookFilter
   if (event === "PostToolUse" && input.tool_response !== undefined) {
     f.output_bytes = approxJsonBytes(input.tool_response);
     Object.assign(f, gitFields(input.tool_response, known, ctx.home));
+    if (typeof input.tool_name === "string" && movedToBackground(input.tool_name, input.tool_response)) {
+      f.station_flags = (typeof f.station_flags === "number" ? f.station_flags : 0) | StationFlag.background;
+    }
   }
   if (event === "PostToolBatch") f.tool_use_ids = batchIds(input.tool_calls);
-  if (event === "UserPromptSubmit" && typeof input.prompt === "string") f.prompt_length = input.prompt.length;
+  if (event === "UserPromptSubmit" && typeof input.prompt === "string") {
+    f.prompt_length = input.prompt.length;
+    Object.assign(f, taskNoticeFields(input.prompt));
+  }
   if (ctx.projectKey) f.project_key = ctx.projectKey;
 
   const truncated: Record<string, boolean> = {};

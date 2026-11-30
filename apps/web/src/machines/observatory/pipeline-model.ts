@@ -6,7 +6,7 @@
 // after a push (`ci_started` / `ci_finished`: label = the workflow's name,
 // flag = success, number = duration ms). A `ci_finished` without a flag is an
 // outcome the machine does not know (it stopped following the run), and a run
-// with no `ci_finished` CI_STALE_MS after it started is taken as unknown too
+// with no `ci_finished` STALE_MS after it started is taken as unknown too
 // (the agent restarted meanwhile): neither ✓ nor ✗. An unknown outcome never
 // replaces a known one of the same workflow. Several workflows fold into one
 // CI step: running while one still runs, failed when one failed, unknown when
@@ -16,21 +16,33 @@
 // neither a pass nor a failure: it reads "cancelled" when it is all there is,
 // and never takes the place of a run of the same workflow that started later.
 //
+// A release call Claude Code moved to the background (started with
+// `run_in_background`, or past its timeout: station flag `background`) has
+// not ended when its call returns: it reads "in the background" until the
+// machine's `shell_finished` for that call (Claude Code's notice that the
+// shell ended: flag = exit code 0, number = the exit code), then passed or
+// failed. One with no `shell_finished` STALE_MS after it started reads
+// unknown.
+//
 // Which events: the turn of the latest release call (from the prompt before
-// it), and the CI lifecycle events after that prompt even when they land in
-// a later turn (CI ends after Claude's turn often). A session with no release
+// it), and the CI and background-shell lifecycle events after that prompt
+// even when they land in a later turn (CI and background shells end after
+// Claude's turn often). A session with no release
 // call shows the CI it was told about, if any.
-import { RELEASE_STEPS, stepsOf, type ReleaseStep } from "./call-history.ts";
+import { FLAG, RELEASE_STEPS, stepsOf, type ReleaseStep } from "./call-history.ts";
 import type { LiveMapEvent } from "./live-map-types.ts";
 
 export const CI_STARTED = "ci_started";
 export const CI_FINISHED = "ci_finished";
 export const CI_CANCELLED = "ci_cancelled";
+/** A shell Claude Code moved to the background ended (the machine reads Claude Code's notice). */
+export const SHELL_FINISHED = "shell_finished";
 
-export type StepStatus = "idle" | "run" | "ok" | "err" | "unknown" | "cancelled";
+/** `background`: the call returned but its shell still runs (moved to the background). */
+export type StepStatus = "idle" | "run" | "background" | "ok" | "err" | "unknown" | "cancelled";
 
-/** A CI run with no outcome this long after it started reads as unknown. */
-export const CI_STALE_MS = 45 * 60_000;
+/** A CI run or a background shell with no outcome this long after it started reads as unknown. */
+export const STALE_MS = 45 * 60_000;
 
 export interface PipelineStep {
 	readonly status: StepStatus;
@@ -54,8 +66,8 @@ export interface Pipeline {
 	readonly ci: CiWorkflows;
 	/** A deploy succeeded. */
 	readonly prod: boolean;
-	/** When the oldest CI run still running turns unknown (machine ms); null when none runs. */
-	readonly ciStaleAt: number | null;
+	/** When the oldest CI run or background shell still running turns unknown (machine ms); null when none runs. */
+	readonly staleAt: number | null;
 }
 
 const IDLE: PipelineStep = { status: "idle", startedAt: null, durationMs: null, eventId: null };
@@ -67,8 +79,15 @@ interface Entry {
 	eventId: string | null;
 }
 
-function isCi(e: LiveMapEvent): e is Extract<LiveMapEvent, { kind: "lifecycle" }> {
+type Lifecycle = Extract<LiveMapEvent, { kind: "lifecycle" }>;
+
+function isCi(e: LiveMapEvent): e is Lifecycle {
 	return e.kind === "lifecycle" && (e.name === CI_STARTED || e.name === CI_FINISHED || e.name === CI_CANCELLED);
+}
+
+/** An event that may land after the release call's turn: CI, or a background shell's end. */
+function isLate(e: LiveMapEvent): boolean {
+	return e.kind === "lifecycle" && (e.name === SHELL_FINISHED || isCi(e));
 }
 
 function releaseSteps(e: LiveMapEvent): ReleaseStep[] {
@@ -93,12 +112,12 @@ function scope(log: readonly LiveMapEvent[]): readonly LiveMapEvent[] {
 			break;
 		}
 	}
-	return log.slice(start).filter((e, i) => isCi(e) || start + i <= anchor);
+	return log.slice(start).filter((e, i) => isLate(e) || start + i <= anchor);
 }
 
 /**
  * The pipeline of a session's ordered log; with `now` (machine ms), the CI
- * runs older than CI_STALE_MS that still run are unknown.
+ * runs and background shells older than STALE_MS that still run are unknown.
  */
 export function pipelineOf(log: readonly LiveMapEvent[], now?: number): Pipeline {
 	const tools = new Map<ReleaseStep, Map<string, Entry>>(RELEASE_STEPS.map((s) => [s, new Map()]));
@@ -113,13 +132,21 @@ export function pipelineOf(log: readonly LiveMapEvent[], now?: number): Pipeline
 			// A new commit starts a new release: the steps of the one before go.
 			if (steps.includes("commit")) reset(0);
 			for (const step of steps) {
+				const background = e.success === true && (e.stationFlags & FLAG.background) !== 0;
 				const entry: Entry = {
-					status: e.success === undefined ? "run" : e.success ? "ok" : "err",
+					status: e.success === undefined ? "run" : background ? "background" : e.success ? "ok" : "err",
 					startedAt: e.at,
 					durationMs: e.durationMs ?? null,
 					eventId: e.id,
 				};
 				tools.get(step)?.set(e.toolUseId, entry);
+			}
+		} else if (e.kind === "lifecycle" && e.name === SHELL_FINISHED) {
+			for (const calls of tools.values()) {
+				const call = calls.get(e.toolUseId);
+				if (call?.status !== "background") continue;
+				const status = e.flag === undefined ? "unknown" : e.flag ? "ok" : "err";
+				calls.set(e.toolUseId, { ...call, status, durationMs: Math.max(0, e.at - call.startedAt) });
 			}
 		} else if (isCi(e)) {
 			const name = e.label === "" ? "CI" : e.label;
@@ -139,12 +166,16 @@ export function pipelineOf(log: readonly LiveMapEvent[], now?: number): Pipeline
 			}
 		}
 	}
-	let ciStaleAt: number | null = null;
-	for (const [name, w] of workflows) {
-		if (w.status !== "run") continue;
-		if (now !== undefined && now >= w.startedAt + CI_STALE_MS) workflows.set(name, { ...w, status: "unknown" });
-		else ciStaleAt = Math.min(ciStaleAt ?? Infinity, w.startedAt + CI_STALE_MS);
-	}
+	let staleAt: number | null = null;
+	const ageOut = (entries: Map<string, Entry>, still: Entry["status"]): void => {
+		for (const [key, entry] of entries) {
+			if (entry.status !== still) continue;
+			if (now !== undefined && now >= entry.startedAt + STALE_MS) entries.set(key, { ...entry, status: "unknown" });
+			else staleAt = Math.min(staleAt ?? Infinity, entry.startedAt + STALE_MS);
+		}
+	};
+	ageOut(workflows, "run");
+	for (const calls of tools.values()) ageOut(calls, "background");
 	const steps = {} as Record<ReleaseStep, PipelineStep>;
 	for (const step of RELEASE_STEPS) {
 		const entries = [...(tools.get(step)?.values() ?? [])];
@@ -156,23 +187,23 @@ export function pipelineOf(log: readonly LiveMapEvent[], now?: number): Pipeline
 		steps,
 		ci: { total: flows.length, running: flows.filter((w) => w.status === "run").length, failed: flows.filter((w) => w.status === "err").length },
 		prod: steps.deploy.status === "ok",
-		ciStaleAt,
+		staleAt,
 	};
 }
 
-/** `pipeline` (of `log`) as it reads at `now` (machine ms): itself until a CI run turns stale, then worked out again. */
+/** `pipeline` (of `log`) as it reads at `now` (machine ms): itself until a CI run or background shell turns stale, then worked out again. */
 export function pipelineAt(pipeline: Pipeline, log: readonly LiveMapEvent[], now: number): Pipeline {
-	return pipeline.ciStaleAt !== null && now >= pipeline.ciStaleAt ? pipelineOf(log, now) : pipeline;
+	return pipeline.staleAt !== null && now >= pipeline.staleAt ? pipelineOf(log, now) : pipeline;
 }
 
-/** Several runs of one step as one: running while one runs, failed when one failed, unknown when one is, else done. */
+/** Several runs of one step as one: running while one runs, in the background while one is, failed when one failed, unknown when one is, else done. */
 function fold(entries: readonly Entry[]): PipelineStep {
 	if (entries.length === 0) return IDLE;
 	const has = (status: Entry["status"]): boolean => entries.some((e) => e.status === status);
-	const status: StepStatus = has("run") ? "run" : has("err") ? "err" : has("unknown") ? "unknown" : has("ok") ? "ok" : "cancelled";
+	const status: StepStatus = has("run") ? "run" : has("background") ? "background" : has("err") ? "err" : has("unknown") ? "unknown" : has("ok") ? "ok" : "cancelled";
 	const startedAt = Math.min(...entries.map((e) => e.startedAt));
 	const ends = entries.map((e) => (e.durationMs === null ? null : e.startedAt + e.durationMs));
-	const durationMs = status === "run" || ends.some((x) => x === null) ? null : Math.max(...ends.map((x) => x ?? 0)) - startedAt;
+	const durationMs = status === "run" || status === "background" || ends.some((x) => x === null) ? null : Math.max(...ends.map((x) => x ?? 0)) - startedAt;
 	const newest = [...entries].reverse().find((e) => e.eventId !== null);
 	return { status, startedAt, durationMs, eventId: newest?.eventId ?? null };
 }
