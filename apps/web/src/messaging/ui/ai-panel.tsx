@@ -279,6 +279,13 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 		}
 	};
 	const sessionShown = !hidden && ai.status === "ready" && !ai.outdated && threadId !== "";
+	// The reply assistant scrolls with the AI's conversation (or the intro before it), never in a scroll of its own.
+	const replyCard =
+		chat.externalApp === "telegram" && !hidden ? (
+			<Suspense fallback={null}>
+				<ReplyAssistantCard chat={chat} topicId={topicId} onUseDraft={(text, seq) => offerText(text, true, seq === 0 ? replyTo : seq)} />
+			</Suspense>
+		) : null;
 	const embed: SessionEmbed = {
 		onUseText: offerText,
 		compose: withQuote,
@@ -287,6 +294,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 		},
 		onClear: newSession,
 		statusShown,
+		lead: replyCard,
 	};
 
 	return (
@@ -322,20 +330,23 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 					</button>
 				</div>
 			)}
-			{chat.externalApp === "telegram" && !hidden && (
-				<Suspense fallback={null}>
-					<ReplyAssistantCard chat={chat} topicId={topicId} onUseDraft={(text, seq) => offerText(text, true, seq === 0 ? replyTo : seq)} />
-				</Suspense>
-			)}
 			{quote !== null && <QuoteCard quote={quote} locale={locale} copy={copy} disabled={!canAsk || busy} onChip={chip} onRemove={dropQuote} />}
 			<div className="ai-body">
-				<Availability ai={ai} copy={copy} remember={remember} onRemember={setRemember} />
-				{sessionShown && ai.memoryOff && <MemoryOffNote />}
 				{sessionShown ? (
-					<Suspense fallback={<div className="ai-loading" aria-busy="true" />}>
-						<AiPanelSession key={`${machine}:${threadId}`} machine={machine} threadId={threadId} embed={embed} />
-					</Suspense>
-				) : hidden ? null : (
+					<>
+						<Availability ai={ai} copy={copy} remember={remember} onRemember={setRemember} />
+						{ai.memoryOff && <MemoryOffNote />}
+						<Suspense fallback={<div className="ai-loading" aria-busy="true" />}>
+							<AiPanelSession key={`${machine}:${threadId}`} machine={machine} threadId={threadId} embed={embed} />
+						</Suspense>
+					</>
+				) : (
+					<div className="ai-scroll">
+						{replyCard}
+						<Availability ai={ai} copy={copy} remember={remember} onRemember={setRemember} />
+					</div>
+				)}
+				{!sessionShown && !hidden && (
 					<StartComposer
 						key={`${waiting?.id ?? 0}\n${unsent}`}
 						copy={copy}

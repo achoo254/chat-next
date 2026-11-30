@@ -25,7 +25,9 @@
 .cp-suggest select { width: auto; }
 
 /* The AI box: the card above the session, its five parts and the drafts. */
-.ra-card { display: grid; flex: none; gap: var(--space-2); max-height: 60dvh; padding: var(--space-3); overflow-y: auto; border-bottom: 1px solid var(--c-border-subtle); }
+.ra-card { display: grid; flex: none; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--c-border-subtle); }
+/* Inside the AI's transcript the card is its first item: the transcript's padding stands for the card's own. */
+.mx-messages > .ra-card { padding: 0 0 var(--space-3); }
 .ra-head { display: flex; align-items: center; gap: var(--space-2); }
 .ra-head h3 { flex: 1; margin: 0; font-size: 0.9375rem; }
 .ra-head select { max-width: 45%; }

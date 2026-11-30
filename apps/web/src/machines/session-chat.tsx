@@ -109,6 +109,8 @@ export interface SessionEmbed {
 	readonly onClear: () => void;
 	/** The model, permissions and usage under the composer show (the panel's ⓘ). */
 	readonly statusShown: boolean;
+	/** What the panel shows first in the conversation's own scroll (the reply assistant), so the panel scrolls once. */
+	readonly lead?: ReactNode;
 }
 
 /** How long the reply's button says the text went in. */
@@ -485,6 +487,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 							commands={threadInfo?.commands}
 							onUseText={onUseText}
 							embedded={embed !== undefined}
+							lead={embed?.lead}
 						/>
 						</UseTextContext>
 						</PlainStepsContext>
@@ -774,6 +777,8 @@ interface TranscriptProps {
 	onUseText?: UseText | undefined;
 	/** In the Chat app's AI panel: the context and quote of a question fold away, tools read as plain steps. */
 	embedded?: boolean | undefined;
+	/** Shown above the first message, inside the transcript's scroll. */
+	lead?: ReactNode;
 }
 
 /**
@@ -817,7 +822,7 @@ const EARLIER_PX = 600;
 /** The messages of the session, then the activity line while a turn runs (its clock ticks there, not here). */
 const NO_COMMANDS: readonly SlashCommand[] = [];
 
-export function Transcript({ blocks, previous = null, state, running, startedAt, waiting, fetchFull, link, threadId, thread, live, older = false, loadOlder, breakId, onSend, sendLocked = false, commands = NO_COMMANDS, onUseText, embedded = false }: TranscriptProps) {
+export function Transcript({ blocks, previous = null, state, running, startedAt, waiting, fetchFull, link, threadId, thread, live, older = false, loadOlder, breakId, onSend, sendLocked = false, commands = NO_COMMANDS, onUseText, embedded = false, lead = null }: TranscriptProps) {
 	const t = useMachinesCopy();
 	const scroller = useRef<HTMLDivElement>(null);
 	const stick = useRef(true);
@@ -960,6 +965,7 @@ export function Transcript({ blocks, previous = null, state, running, startedAt,
 					if (up && el.scrollTop < EARLIER_PX) showEarlier();
 				}}
 			>
+				{lead}
 				{start > 0 ? (
 					<button type="button" className="btn btn-sm mx-earlier" onClick={showEarlier} data-id="transcript-earlier">
 						{t.transcript.earlier(Math.min(start, TRANSCRIPT_PAGE))}
