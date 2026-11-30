@@ -277,6 +277,9 @@ Phiên tunelo mở có thêm 3 tool MCP. Không tool nào trả hình của tran
   không đối số thì in phím hiện tại. `tunelo` đang chạy nhận thay đổi trong vài giây (tệp `capture.json` trong thư mục cấu hình).
 - **Nút Chụp màn hình trong ô soạn tin của Chat** gọi `tunelo-capture` của máy đang dùng (trình duyệt nhớ máy; tự chọn khi chỉ một máy cùng hệ
   điều hành đang online), ảnh về khay của chat qua kết nối mã hoá. Máy không có `tunelo-capture` thì Chat dùng chụp của trình duyệt.
+- **⌥S / Alt+S từ mọi ứng dụng khi Chat đang mở** (`CaptureShortcut`): trang Chat nhờ máy đang dùng giữ phím; "Thêm vào khay" đưa ảnh vào chat
+  đang xem ở cửa sổ Chat được chọn gần nhất, chưa mở chat nào thì ảnh ở clipboard. Đóng trang Chat cuối cùng (hoặc mất kết nối) thì máy nhả phím.
+  Thiết bị chỉ được giữ đúng phím này. Ứng dụng khác đã chiếm phím thì phím chỉ chạy trong trang Chat. Quay màn hình (⌥R) vẫn chỉ chạy trong trang.
 - **macOS**: lần chụp đầu macOS hỏi quyền **Ghi màn hình** cho `tunelo` (Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Ghi màn hình và âm thanh
   hệ thống). Binary ký Developer ID với identifier `com.hoandat.tunelo.capture` (ghim trong `macos/designated-requirements.txt`), nên quyền giữ
   nguyên qua các bản cập nhật. Gõ tiếng Việt bằng bộ gõ của macOS (Telex, VNI) trong công cụ Chữ.

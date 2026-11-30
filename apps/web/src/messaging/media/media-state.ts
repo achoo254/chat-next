@@ -31,6 +31,9 @@ export function addAttachments(chatId: number, topicId: number, files: readonly 
 	cell.set([...cell.get(), ...files]);
 }
 
+/** Puts a picture in the open chat's tray (its composer sets it); null where no chat takes one. */
+export const captureTray = new Cell<((file: File) => void) | null>(null);
+
 /** random_id of a media send → its forum topic, so topic views show it while it uploads. */
 export const pendingTopics = new Map<number, number>();
 

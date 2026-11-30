@@ -35,7 +35,7 @@ import { inlineToken } from "../bots/inline-token.ts";
 import { useScreensCopy } from "../copy/use-screens-copy.ts";
 import type { LinkPreview } from "../data/pending-backend.ts";
 import { useConnection, useMediaLimits, useMessage, useServices } from "../data/services.tsx";
-import { addAttachments, attachments, sendAsFiles } from "../media/media-state.ts";
+import { addAttachments, attachments, captureTray, sendAsFiles } from "../media/media-state.ts";
 import { canRecordScreen, canShareScreen, requestScreen, screenKey } from "../media/screen-share.ts";
 import type { CaptureTarget } from "../../machines/native-capture.ts";
 import { useHubSlot } from "../../machines/link/connection-provider.tsx";
@@ -579,6 +579,17 @@ export function Composer({
 			webScreenshot();
 		} else nativeScreenshot(ref);
 	};
+
+	// Where a picture taken with the shortcut from another app goes (machines/capture-shortcut.tsx).
+	const takesCapture = mediaOn && intent?.mode !== "edit";
+	useEffect(() => {
+		if (!takesCapture) return;
+		const add = (file: File) => addAttachments(chatId, topicId, [file]);
+		captureTray.set(add);
+		return () => {
+			if (captureTray.get() === add) captureTray.set(null);
+		};
+	}, [takesCapture, chatId, topicId]);
 
 	const takeScreenshot = () => {
 		if (captureTarget?.kind === "native") return nativeScreenshot(captureTarget.machine.ref);

@@ -971,6 +971,7 @@ export const zhCNScreens: ScreensCopy = {
 		attachScreenshot: "截屏",
 		attachScreenshotOn: (machine: string) => `在 ${machine} 上截屏`,
 		attachScreenshotBrowser: "用浏览器截屏",
+		shotOnClipboard: "截图已复制。打开一个聊天即可粘贴。",
 		nativeShotFailed: "无法连接此电脑上的 tunelo。再点一次将用浏览器截屏。",
 		attachRecordScreen: "录屏",
 		attachPoll: "投票",

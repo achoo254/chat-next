@@ -4,8 +4,8 @@
 //! monitor, covers each with a borderless window showing its frame, lets the
 //! user pick a region and mark it (overlay.rs), then writes the picture to
 //! the folder as a PNG, copies it to the clipboard and tells tunelo. The
-//! global shortcut starts the same capture by itself. Closing stdin (tunelo
-//! gone) ends the process.
+//! global shortcut starts the same capture by itself, and so does the second
+//! one an open Chat holds. Closing stdin (tunelo gone) ends the process.
 
 mod overlay;
 mod platform;
@@ -33,7 +33,8 @@ use winit::window::{CursorIcon, Window, WindowId, WindowLevel};
 
 enum UserEvent {
     Command(Command),
-    Hotkey,
+    /// The id of the global shortcut pressed.
+    Hotkey(u32),
     /// stdin closed: tunelo is gone.
     Eof,
 }
@@ -60,6 +61,8 @@ struct App {
     hotkeys: Option<GlobalHotKeyManager>,
     hotkey: Option<HotKey>,
     hotkey_text: String,
+    /// The shortcut of an open Chat (its picture goes to the chat's tray).
+    chat_hotkey: Option<HotKey>,
     session: Option<Session>,
     modifiers: ModifiersState,
 }
@@ -162,6 +165,24 @@ impl App {
             }
             Err(e) => error("", "hotkey_taken", e),
         }
+    }
+
+    /// Chat's shortcut: held while one of its pages is open, let go with an empty text.
+    fn set_chat_hotkey(&mut self, text: &str) {
+        let mut held = String::new();
+        if let Some(manager) = &self.hotkeys {
+            if let Some(old) = self.chat_hotkey.take() {
+                let _ = manager.unregister(old);
+            }
+            if !text.trim().is_empty() {
+                // Taken by another app: the answer is empty and Chat's own key press still works in its page.
+                if let Some(key) = hotkey_of(text).ok().filter(|k| manager.register(*k).is_ok()) {
+                    self.chat_hotkey = Some(key);
+                    held = text.to_string();
+                }
+            }
+        }
+        emit(&Event::ChatHotkey { hotkey: held });
     }
 
     fn start(&mut self, event_loop: &ActiveEventLoop, id: String, origin: Origin) {
@@ -346,8 +367,12 @@ impl ApplicationHandler<UserEvent> for App {
             UserEvent::Command(Command::CaptureScreen { id, display }) => self.capture_screen(id, display),
             UserEvent::Command(Command::ListDisplays { id }) => self.list_displays(id),
             UserEvent::Command(Command::SetHotkey { capture }) => self.set_hotkey(&capture),
+            UserEvent::Command(Command::SetChatHotkey { capture }) => self.set_chat_hotkey(&capture),
             UserEvent::Command(Command::SetLang { lang }) => self.words = words_for(&lang),
-            UserEvent::Hotkey => self.start(event_loop, String::new(), Origin::Hotkey),
+            UserEvent::Hotkey(id) => {
+                let chat = self.chat_hotkey.is_some_and(|k| k.id() == id);
+                self.start(event_loop, String::new(), if chat { Origin::Chat } else { Origin::Hotkey });
+            }
             UserEvent::Command(Command::Quit) | UserEvent::Eof => event_loop.exit(),
         }
     }
@@ -497,7 +522,7 @@ fn main() {
     let pressed = proxy.clone();
     GlobalHotKeyEvent::set_event_handler(Some(move |e: GlobalHotKeyEvent| {
         if e.state == HotKeyState::Pressed {
-            let _ = pressed.send_event(UserEvent::Hotkey);
+            let _ = pressed.send_event(UserEvent::Hotkey(e.id));
         }
     }));
 
@@ -508,6 +533,7 @@ fn main() {
         hotkeys,
         hotkey: None,
         hotkey_text: String::new(),
+        chat_hotkey: None,
         session: None,
         modifiers: ModifiersState::empty(),
     };
@@ -528,7 +554,7 @@ mod hotkey_tests {
 
     #[test]
     fn the_shortcuts_tunelo_writes_are_understood() {
-        for text in ["Ctrl+Alt+A", "Ctrl+Shift+4", "Super+Shift+S", "Ctrl+Alt+F2"] {
+        for text in ["Ctrl+Alt+A", "Alt+S", "Ctrl+Shift+4", "Super+Shift+S", "Ctrl+Alt+F2"] {
             assert!(hotkey_of(text).is_ok(), "{text}");
         }
         assert!(hotkey_of("Ctrl+Alt+").is_err());

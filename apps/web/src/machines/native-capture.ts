@@ -7,7 +7,7 @@
 // when exactly one machine of the account runs the browser's system, is
 // online and has tunelo-capture, that one; several such machines are offered
 // once and the pick is remembered. None: the browser's own capture.
-import { CaptureOutcome } from "@achoo254/chat-proto/remote/remote";
+import { CaptureOutcome, type CaptureResult } from "@achoo254/chat-proto/remote/remote";
 import { readStoredLocale } from "../i18n/i18n.tsx";
 import type { HubSlot } from "./link/connection-provider.tsx";
 import type { LinkHub } from "./link/link-hub.ts";
@@ -113,6 +113,84 @@ function newRequestId(): string {
 	return `cap-${crypto.randomUUID()}`;
 }
 
+/** Puts a picture's pieces together: the file with its last one, null before; throws when one was lost. */
+function pictureReader(): (r: CaptureResult) => File | null {
+	let parts: Uint8Array[] = [];
+	let meta = { name: "screenshot.png", mime: "image/png" };
+	let received = 0;
+	return (r) => {
+		if (r.offset === 0n) {
+			parts = [];
+			received = 0;
+			meta = { name: r.name || "screenshot.png", mime: r.mimeType || "image/png" };
+		}
+		if (Number(r.offset) !== received) throw new Error("a piece of the picture was lost");
+		parts.push(r.data);
+		received += r.data.length;
+		return r.last ? new File(parts as BlobPart[], meta.name, { type: meta.mime }) : null;
+	};
+}
+
+/** The shortcut an open Chat holds on the machine (as screenKey in messaging/media/screen-share.ts). */
+const CHAT_HOTKEY = "Alt+S";
+
+/**
+ * Holds Chat's screenshot shortcut on `ref` from any app until the returned
+ * function runs, again after each reconnect and each time this page comes to
+ * the front (the page in front last gets the pictures). `onPicture` gets each
+ * picture added to the tray, null for one that did not arrive whole. A tunelo
+ * that cannot hold it is left alone: the key then works inside Chat only.
+ */
+export function holdCaptureShortcut(hub: LinkHub, ref: string, onPicture: (file: File | null) => void): () => void {
+	const link = hub.link(ref);
+	link.start();
+	const unhold = hub.hold(ref);
+	const requestId = newRequestId();
+	const read = pictureReader();
+	const able = () => link.snapshot().status.kind === "open" && link.snapshot().info?.capture?.chatShortcut === true;
+	const ask = (hotkey: string) => link.request({ case: "captureShortcut", value: { requestId, hotkey, lang: readStoredLocale() } });
+	let asked = false;
+	const hold = () => {
+		asked = true;
+		ask(CHAT_HOTKEY).then(
+			(frame) => {
+				if (frame.body.case === "error") asked = false;
+			},
+			() => {
+				asked = false;
+			},
+		);
+	};
+	const follow = () => {
+		if (!able()) asked = false;
+		else if (!asked) hold();
+	};
+	const onFocus = () => {
+		if (able()) hold();
+	};
+	const stops = [
+		link.subscribe(follow),
+		link.onFrame((body) => {
+			if (body.case !== "captureResult" || body.value.requestId !== requestId) return;
+			if (body.value.outcome !== CaptureOutcome.CAPTURED) return onPicture(null);
+			try {
+				const file = read(body.value);
+				if (file !== null) onPicture(file);
+			} catch {
+				if (body.value.last) onPicture(null);
+			}
+		}),
+	];
+	window.addEventListener("focus", onFocus);
+	follow();
+	return () => {
+		for (const stop of stops) stop();
+		window.removeEventListener("focus", onFocus);
+		if (able()) ask("").catch(() => undefined);
+		unhold();
+	};
+}
+
 /**
  * Opens tunelo-capture's overlay on `ref` and waits for the user: the
  * picture as a file for the tray, or null when they closed the overlay.
@@ -125,9 +203,7 @@ export async function captureOn(hub: LinkHub, ref: string): Promise<File | null>
 	const requestId = newRequestId();
 	try {
 		return await new Promise<File | null>((resolve, reject) => {
-			const parts: Uint8Array[] = [];
-			let meta = { name: "screenshot.png", mime: "image/png", size: 0 };
-			let received = 0;
+			const read = pictureReader();
 			const stop = link.onFrame((body) => {
 				if (body.case !== "captureResult" || body.value.requestId !== requestId) return;
 				const r = body.value;
@@ -139,16 +215,14 @@ export async function captureOn(hub: LinkHub, ref: string): Promise<File | null>
 					stop();
 					return reject(new Error(r.message || "the screenshot failed"));
 				}
-				if (r.offset === 0n) meta = { name: r.name || meta.name, mime: r.mimeType || meta.mime, size: Number(r.size) };
-				if (Number(r.offset) !== received) {
+				try {
+					const file = read(r);
+					if (file === null) return;
 					stop();
-					return reject(new Error("a piece of the picture was lost"));
-				}
-				parts.push(r.data);
-				received += r.data.length;
-				if (r.last) {
+					resolve(file);
+				} catch (err) {
 					stop();
-					resolve(new File(parts as BlobPart[], meta.name, { type: meta.mime }));
+					reject(err instanceof Error ? err : new Error(String(err)));
 				}
 			});
 			// The overlay speaks the language Chat shows, and the machine keeps it for its shortcut.

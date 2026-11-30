@@ -974,6 +974,7 @@ export const enScreens: ScreensCopy = {
 		attachScreenshot: "Screenshot",
 		attachScreenshotOn: (machine: string) => `Screenshot on ${machine}`,
 		attachScreenshotBrowser: "Screenshot with the browser",
+		shotOnClipboard: "Screenshot copied. Open a chat and paste it.",
 		nativeShotFailed: "Could not reach tunelo on this computer. Click again to take it with the browser.",
 		attachRecordScreen: "Record screen",
 		attachPoll: "Poll",
