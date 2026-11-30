@@ -424,6 +424,11 @@ message ChatAnalyze {
   int64 chat_id = 1;
   // "Phân tích kỹ": the strong model, if the day's cap allows.
   bool deep = 2;
+  // What the owner pasted back from the AI of a project's repository, after
+  // the analysis handed it a prompt (ReplyAnalysisJson.repo_prompt): the run
+  // reads it as context and keeps it in its result (pasted_context). At most
+  // 8000 characters; "" for none. Older machines ignore it.
+  string context = 3;
 }
 
 enum ChatAnalyzeStatus {
@@ -434,7 +439,7 @@ enum ChatAnalyzeStatus {
   CHAT_ANALYZE_STATUS_FAILED = 3;
   // The day's cap is spent (reply_cap_reached).
   CHAT_ANALYZE_STATUS_CAP_REACHED = 4;
-  // The machine keeps no work credentials.
+  // Not sent since tunelo 3.46.0, which needs no work credentials.
   CHAT_ANALYZE_STATUS_NO_CREDENTIALS = 5;
   // The server refused the chat (not Telegram, hidden from AI, not the
   // user's).
@@ -468,6 +473,7 @@ enum ContactSuggestStatus {
   // Stored: list the candidates again.
   CONTACT_SUGGEST_STATUS_DONE = 2;
   CONTACT_SUGGEST_STATUS_FAILED = 3;
+  // Not sent since tunelo 3.46.0, which needs no work credentials.
   CONTACT_SUGGEST_STATUS_NO_CREDENTIALS = 4;
   CONTACT_SUGGEST_STATUS_SIGNED_OUT = 5;
 }

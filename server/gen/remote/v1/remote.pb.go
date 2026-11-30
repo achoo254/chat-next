@@ -101,7 +101,7 @@ const (
 	ChatAnalyzeStatus_CHAT_ANALYZE_STATUS_FAILED ChatAnalyzeStatus = 3
 	// The day's cap is spent (reply_cap_reached).
 	ChatAnalyzeStatus_CHAT_ANALYZE_STATUS_CAP_REACHED ChatAnalyzeStatus = 4
-	// The machine keeps no work credentials.
+	// Not sent since tunelo 3.46.0, which needs no work credentials.
 	ChatAnalyzeStatus_CHAT_ANALYZE_STATUS_NO_CREDENTIALS ChatAnalyzeStatus = 5
 	// The server refused the chat (not Telegram, hidden from AI, not the
 	// user's).
@@ -167,8 +167,9 @@ const (
 	ContactSuggestStatus_CONTACT_SUGGEST_STATUS_UNSPECIFIED ContactSuggestStatus = 0
 	ContactSuggestStatus_CONTACT_SUGGEST_STATUS_RUNNING     ContactSuggestStatus = 1
 	// Stored: list the candidates again.
-	ContactSuggestStatus_CONTACT_SUGGEST_STATUS_DONE           ContactSuggestStatus = 2
-	ContactSuggestStatus_CONTACT_SUGGEST_STATUS_FAILED         ContactSuggestStatus = 3
+	ContactSuggestStatus_CONTACT_SUGGEST_STATUS_DONE   ContactSuggestStatus = 2
+	ContactSuggestStatus_CONTACT_SUGGEST_STATUS_FAILED ContactSuggestStatus = 3
+	// Not sent since tunelo 3.46.0, which needs no work credentials.
 	ContactSuggestStatus_CONTACT_SUGGEST_STATUS_NO_CREDENTIALS ContactSuggestStatus = 4
 	ContactSuggestStatus_CONTACT_SUGGEST_STATUS_SIGNED_OUT     ContactSuggestStatus = 5
 )
@@ -6947,7 +6948,12 @@ type ChatAnalyze struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	ChatId int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
 	// "Phân tích kỹ": the strong model, if the day's cap allows.
-	Deep          bool `protobuf:"varint,2,opt,name=deep,proto3" json:"deep,omitempty"`
+	Deep bool `protobuf:"varint,2,opt,name=deep,proto3" json:"deep,omitempty"`
+	// What the owner pasted back from the AI of a project's repository, after
+	// the analysis handed it a prompt (ReplyAnalysisJson.repo_prompt): the run
+	// reads it as context and keeps it in its result (pasted_context). At most
+	// 8000 characters; "" for none. Older machines ignore it.
+	Context       string `protobuf:"bytes,3,opt,name=context,proto3" json:"context,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6994,6 +7000,13 @@ func (x *ChatAnalyze) GetDeep() bool {
 		return x.Deep
 	}
 	return false
+}
+
+func (x *ChatAnalyze) GetContext() string {
+	if x != nil {
+		return x.Context
+	}
+	return ""
 }
 
 type ChatAnalyzeState struct {
@@ -29747,10 +29760,11 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"\x12chat_analyze_state\x18\xd3\x01 \x01(\v2\x1b.remote.v1.ChatAnalyzeStateH\x00R\x10chatAnalyzeState\x12E\n" +
 	"\x0fcontact_suggest\x18\xd4\x01 \x01(\v2\x19.remote.v1.ContactSuggestH\x00R\x0econtactSuggest\x12U\n" +
 	"\x15contact_suggest_state\x18\xd5\x01 \x01(\v2\x1e.remote.v1.ContactSuggestStateH\x00R\x13contactSuggestStateB\x06\n" +
-	"\x04bodyJ\x04\b?\x10BJ\x04\bQ\x10UJ\x04\b^\x10bJ\x04\bc\x10iR\btotp_setR\x13totp_status_requestR\vtotp_statusR\rsecret_promptR\x13secret_prompt_endedR\x12secret_list_resultR\x0esecret_provideR\x0esecret_declineR\vsecret_listR\rsecret_removeR\x1bscreen_share_status_requestR\x11screen_share_openR\x11screen_share_dataR\x12screen_share_closeR\x13screen_share_statusR\x13screen_share_openedR\x13screen_share_closed\":\n" +
+	"\x04bodyJ\x04\b?\x10BJ\x04\bQ\x10UJ\x04\b^\x10bJ\x04\bc\x10iR\btotp_setR\x13totp_status_requestR\vtotp_statusR\rsecret_promptR\x13secret_prompt_endedR\x12secret_list_resultR\x0esecret_provideR\x0esecret_declineR\vsecret_listR\rsecret_removeR\x1bscreen_share_status_requestR\x11screen_share_openR\x11screen_share_dataR\x12screen_share_closeR\x13screen_share_statusR\x13screen_share_openedR\x13screen_share_closed\"T\n" +
 	"\vChatAnalyze\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\x03R\x06chatId\x12\x12\n" +
-	"\x04deep\x18\x02 \x01(\bR\x04deep\"\xac\x01\n" +
+	"\x04deep\x18\x02 \x01(\bR\x04deep\x12\x18\n" +
+	"\acontext\x18\x03 \x01(\tR\acontext\"\xac\x01\n" +
 	"\x10ChatAnalyzeState\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\x03R\x06chatId\x122\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x1c.remote.v1.ChatAnalyzeStatusR\x05state\x12\x14\n" +
