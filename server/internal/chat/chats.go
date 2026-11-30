@@ -1188,12 +1188,13 @@ func (s *Service) GetDialogs(ctx context.Context, me int64, cursor string, limit
 	}, nil
 }
 
-// pinnedDialogs returns the user's pinned chats, top first.
+// pinnedDialogs returns the user's pinned chats, top first: the storage chat of
+// another app (external_chats.cloud), then the others in the user's order.
 func pinnedDialogs(ctx context.Context, q querier, tenantID string, me int64) ([]int64, error) {
 	rows, err := q.Query(ctx, `
 		SELECT c.id FROM chat_members m JOIN chats c ON c.id = m.chat_id
 		WHERE m.user_id = $1 AND `+dialogListed+` AND m.pin_rank IS NOT NULL AND c.tenant_id = $2
-		ORDER BY m.pin_rank DESC, c.id`, me, tenantID)
+		ORDER BY EXISTS (SELECT 1 FROM external_chats x WHERE x.chat_id = c.id AND x.cloud) DESC, m.pin_rank DESC, c.id`, me, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("chat: pinned dialogs: %w", err)
 	}

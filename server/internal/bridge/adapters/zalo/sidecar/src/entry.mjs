@@ -40,7 +40,9 @@
 //   {"ev":"qr","image":"<base64 png>"} | {"ev":"qr_scanned"} | {"ev":"qr_expired"} | {"ev":"qr_declined"}
 //   {"ev":"logged_in","session":{cookie,imei,userAgent}}   the engine keeps it (encrypted), never this process
 //   {"ev":"account","uid":"<digits>"}                the signed-in account, once logged in (both ways);
-//                                                    an id that is not 1-20 digits is error no_account
+//                                                    an id that is not 1-20 digits is error no_account;
+//                                                    (protocol 15) "cloudId" is the account's own storage
+//                                                    conversation (src/cloud.mjs), "" when unknown
 //   {"ev":"message","thread":"user"|"group","self":bool,"msgType":..,"content":..,"msgId":..,"cliMsgId":..,"uidFrom":..,"idTo":..,"dName":..,"ts":..,"ttl":..,
 //    "peerName":..,"peerAvatar":..,"peerSeen":..}   1-1 only: peerName is the other person's name for a
 //                                     message the owner sent; peerAvatar (protocol 6) the https URL of their
@@ -82,6 +84,7 @@ import "./ws-env.mjs";
 import readline from "node:readline";
 import { setTimeout } from "node:timers";
 import { LoginQRCallbackEventType, ThreadType, Zalo } from "zca-js";
+import { cloudIdOf } from "./cloud.mjs";
 import { installEgressGuard } from "./egress-guard.mjs";
 import { createGroupLookup, isGroupId, MAX_GROUPS_PER_READ, readGroups } from "./group-info.mjs";
 import { createHistory, HistoryError, readGroupPage } from "./history.mjs";
@@ -120,7 +123,7 @@ import {
 // 13: group messages carry the group's id, name and photo; commands take "group"; group_info.
 // 14: group messages carry their mentions, a poll message its poll; send takes mentions; poll_read,
 //     poll_vote, poll_lock, poll_create; the poll event; a history message names its poll.
-const PROTOCOL = 14;
+const PROTOCOL = 15;
 
 /** Board topics of a group whose type is a poll (zca-js GroupTopicType.Poll). */
 const TOPIC_POLL = 3;
@@ -177,7 +180,7 @@ function announce(loggedIn) {
 		emit({ ev: "error", code: "no_account", message: "error" });
 		return false;
 	}
-	emit({ ev: "account", uid: text });
+	emit({ ev: "account", uid: text, cloudId: cloudIdOf(loggedIn) });
 	return true;
 }
 

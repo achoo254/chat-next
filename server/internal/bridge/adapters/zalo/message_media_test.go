@@ -139,3 +139,30 @@ func TestMapMessageStickerWithoutAUsableIDIsALabel(t *testing.T) {
 		}
 	}
 }
+
+func TestTheFileHostsOfZalosOwnClientAreAllowed(t *testing.T) {
+	for _, host := range []string{"file-stal-8.dlfl.vn", "file-stal-8.flchat.vn", "v1.dlmd.me", "v1.mdchat.me", "f1.pchat.vn", "f1.dlfl.me", "f1.dlfl.info", "f1.z-cdn.me"} {
+		if !mediaAllowed("https://" + host + "/x") {
+			t.Errorf("%s is refused", host)
+		}
+	}
+	for _, host := range []string{"mdchat.me", "evilmdchat.me", "mdchat.me.evil.example"} {
+		if mediaAllowed("https://" + host + "/x") {
+			t.Errorf("%s is allowed", host)
+		}
+	}
+}
+
+func TestAFileOffTheKnownHostsIsLoggedByItsHostOnly(t *testing.T) {
+	lines := []string{accountLine, connectedLine,
+		mediaEvent("share.file", `{"title":"private-name.pdf","href":"https://new-cdn.example/private-path?sig=private"}`),
+		`{"ev":"listener","state":"closed","code":1006}`}
+	a, logs := newTestAdapter(t, &fakeRunner{script: scriptedSession(t, lines, false)})
+	if got, _ := runSubscribe(t, a, testAccount); len(got) != 1 || got[0].Message == nil || got[0].Message.Text != "[Tệp: private-name.pdf]" {
+		t.Fatalf("events = %+v", got)
+	}
+	all := strings.Join(logs.all(), "\n")
+	if !strings.Contains(all, "msg_type=share_file host=https://new-cdn.example") || strings.Contains(all, "private") {
+		t.Fatalf("log = %s", all)
+	}
+}

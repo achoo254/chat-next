@@ -86,6 +86,33 @@ func TestFetchMediaFollowsRedirectsOnlyOnTheCDN(t *testing.T) {
 	}
 }
 
+// The log has to tell which host a redirect went to, and nothing else of the URL.
+func TestARefusedRedirectNamesOnlyItsHost(t *testing.T) {
+	a := cdnTestServer(t, anyAddress, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "https://Files.example/private/name.pdf?sig=abc", http.StatusFound)
+	})
+	_, _, err := fetch(t, a, mediaRef+testFileURL)
+	if err == nil || !strings.HasSuffix(err.Error(), " to https://files.example") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestLogHostIsNeverMoreThanSchemeAndHost(t *testing.T) {
+	cases := map[string]string{
+		"https://F1.zdn.vn/a/b.pdf?sig=1": "https://f1.zdn.vn",
+		"http://f1.zdn.vn:8080/a":         "http://f1.zdn.vn:8080",
+		"https://someone@f1.zdn.vn/a":     "https://f1.zdn.vn",
+		"https://tệp.example/a":           "unreadable",
+		"ftp://f1.zdn.vn/a":               "unreadable",
+		"":                                "unreadable",
+	}
+	for raw, want := range cases {
+		if got := logHost(raw); got != want {
+			t.Errorf("logHost(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
 func TestFetchMediaRefusesAFileOverTheCap(t *testing.T) {
 	big := bytes.Repeat([]byte{7}, cdnMaxBytes+1)
 	a := cdnTestServer(t, anyAddress, func(w http.ResponseWriter, r *http.Request) {

@@ -205,6 +205,8 @@ type runner struct {
 	botsAnnounced bool
 	// ownPhoneDone: the owner's own number was read for this connection, or need not be (see recordOwnPhone).
 	ownPhoneDone bool
+	// cloudLink is the link whose chat was seen to as the account's storage conversation (see pinCloud).
+	cloudLink int64
 	// stickerPacksDue is when the account's sticker packs are read next (see syncStickerPacks);
 	// stickerPacksLoaded says it was read from the last full read stored.
 	stickerPacksDue    time.Time

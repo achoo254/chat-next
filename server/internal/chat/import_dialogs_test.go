@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -132,5 +133,65 @@ func TestMuteUnreadMarkAndPinSetInChatAreQueuedForTheAppAsTheStateWantedUnderThe
 	}
 	if got := h.queuedOps(chatID); !equalStrings(got, []string{"set_mute:notify:pending", "set_dialog_pin:dialog:cancelled", "set_unread_mark:dialog:cancelled"}) {
 		t.Fatalf("queued = %v, want the dialog rows cancelled and no new one", got)
+	}
+}
+
+func TestTheStorageChatOfAnotherAppIsPinnedOnceAboveTheOtherPins(t *testing.T) {
+	h := newHarness(t, nil)
+	ctx := context.Background()
+	owner := h.user("owner")
+	cloud := h.group(owner)
+	h.linkChatTo("zalo", owner, cloud, DirectionBoth)
+	pin := func(chatID int64, pinned bool) {
+		t.Helper()
+		if _, err := h.svc.SetDialogPinned(ctx, owner, chatID, pinned); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var others []int64 // top first
+	for range pinnedDialogsMax {
+		c := h.group(owner)
+		pin(c, true)
+		others = append([]int64{c}, others...)
+	}
+	mark := func() {
+		t.Helper()
+		if err := h.importInto(cloud, owner, func(it *ImportTx) error { return it.PinOwnerCloud(ctx) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pins := func() []int64 {
+		t.Helper()
+		page, err := h.svc.GetDialogs(ctx, owner, "", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page.GetPinnedChatIds()
+	}
+	// The limit of pinned chats does not keep it out.
+	mark()
+	if got := pins(); !slices.Equal(got, append([]int64{cloud}, others...)) {
+		t.Fatalf("pinned = %v, want %d first, then %v", got, cloud, others)
+	}
+	if rows := h.queuedOps(cloud); len(rows) != 0 {
+		t.Fatalf("the pin was queued for the other app: %v", rows)
+	}
+	// A chat pinned later comes under it (two unpinned first: the storage chat counts as a pin).
+	last, second := others[len(others)-1], others[len(others)-2]
+	pin(last, false)
+	pin(second, false)
+	pin(last, true)
+	if got := pins(); len(got) != pinnedDialogsMax || got[0] != cloud || got[1] != last {
+		t.Fatalf("after a later pin = %v, want %d, then %d", got, cloud, last)
+	}
+	// Unpinned by the owner, it stays unpinned; pinned again, it is first again.
+	pin(cloud, false)
+	mark()
+	if got := pins(); slices.Contains(got, cloud) {
+		t.Fatalf("pinned again after the owner unpinned it: %v", got)
+	}
+	pin(cloud, true)
+	if got := pins(); got[0] != cloud {
+		t.Fatalf("pinned by the owner = %v, want %d first", got, cloud)
 	}
 }

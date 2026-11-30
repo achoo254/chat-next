@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -45,13 +46,31 @@ func cdnURLAllowed(raw string, maxLen int, suffixes []string) bool {
 	return false
 }
 
-// Why a download was refused before or while it ran. They never name the URL: the
-// engine logs the error, and a CDN URL can carry a token.
+// Why a download was refused before or while it ran. They never name the URL, only
+// its host (offCDNError): the engine logs the error, and a CDN URL can carry a token.
 var (
 	errOffCDN        = errors.New("zalo: download left Zalo's CDN")
 	errPrivateTarget = errors.New("zalo: download target is not a public address")
 	errTooLarge      = errors.New("zalo: download is larger than the copy limit")
 )
+
+// offCDNError is errOffCDN with the host that was refused.
+type offCDNError struct{ host string }
+
+func (e *offCDNError) Error() string { return errOffCDN.Error() + " to " + e.host }
+func (e *offCDNError) Unwrap() error { return errOffCDN }
+
+// logHost is the scheme and host of a URL for the log, never its path or query, and
+// "unreadable" for anything but a plain host name.
+func logHost(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || !loggableHost.MatchString(u.Host) {
+		return "unreadable"
+	}
+	return u.Scheme + "://" + strings.ToLower(u.Host)
+}
+
+var loggableHost = regexp.MustCompile(`^[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$`)
 
 // cdnClient downloads from Zalo's CDN. Every connection is checked where it is
 // dialled, after DNS: only TCP to port 443 of a public address (dialAllowed), so a
@@ -141,14 +160,14 @@ func dialAllowed(ap netip.AddrPort) bool {
 // body included. A file over cdnMaxBytes is refused before or while it streams.
 func (c *cdnClient) get(ctx context.Context, raw string, allowed func(string) bool, timeout time.Duration) (bridge.MediaStream, error) {
 	if !allowed(raw) {
-		return nil, fmt.Errorf("%w: %w", bridge.ErrNotAllowed, errOffCDN)
+		return nil, fmt.Errorf("%w: %w", bridge.ErrNotAllowed, &offCDNError{host: logHost(raw)})
 	}
 	client := &http.Client{
 		Transport: c.transport,
 		Timeout:   timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) > cdnMaxRedirects || !allowed(req.URL.String()) {
-				return errOffCDN
+				return &offCDNError{host: logHost(req.URL.String())}
 			}
 			return nil
 		},
@@ -176,9 +195,10 @@ func (c *cdnClient) get(ctx context.Context, raw string, allowed func(string) bo
 // downloadError says why a request failed without the URL the HTTP client puts in
 // its errors.
 func downloadError(err error) error {
+	var off *offCDNError
 	switch {
-	case errors.Is(err, errOffCDN):
-		return fmt.Errorf("%w: %w", bridge.ErrNotAllowed, errOffCDN)
+	case errors.As(err, &off):
+		return fmt.Errorf("%w: %w", bridge.ErrNotAllowed, off)
 	case errors.Is(err, errPrivateTarget):
 		return fmt.Errorf("%w: %w", bridge.ErrNotAllowed, errPrivateTarget)
 	case errors.Is(err, context.Canceled):
