@@ -9,7 +9,8 @@ import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { askedSeq, rememberAsked } from "../../src/messaging/ui/use-reply-panel.ts";
+import type { WindowItem } from "../../src/messaging/data/store.ts";
+import { askedSeq, ownNewestSeq, rememberAsked } from "../../src/messaging/ui/use-reply-panel.ts";
 import { LONG, renderReply, setup, workMachine } from "./reply-fixture.tsx";
 
 let device: KeyPair;
@@ -148,6 +149,20 @@ describe("the suggestions", () => {
 		const { panel } = await openPanel();
 		await within(panel).findByRole("region", { name: "Trợ lý trả lời" }, LONG);
 		expect(await within(panel).findByRole("checkbox", { name: "Ghi nhớ trong phiên này" }, LONG)).toBeTruthy();
+	});
+});
+
+describe("ownNewestSeq", () => {
+	const message = (seq: number, fromId: number, topicId: number) => ({ kind: "message", message: { seq, fromId, topicId } }) as WindowItem;
+	it("counts the user's messages in the waiting message's topic only", () => {
+		const items = [message(1, 2, 7), message(2, 1, 8)];
+		expect(ownNewestSeq(items, 1, 1)).toBe(0);
+		expect(ownNewestSeq([...items, message(3, 1, 7)], 1, 1)).toBe(3);
+	});
+
+	it("counts every topic while the waiting message is not loaded", () => {
+		expect(ownNewestSeq([message(12, 1, 8)], 1, 5)).toBe(12);
+		expect(ownNewestSeq([], 1, 5)).toBe(0);
 	});
 });
 

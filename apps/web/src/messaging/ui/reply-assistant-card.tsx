@@ -114,7 +114,8 @@ export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }:
 				<div className="ra-actions">
 					<RunButton label={t.reply.again} busyLabel={t.reply.analysing} run={active?.deep === false ? active : null} disabled={!canRun} onClick={() => assistant.analyze(false)} />
 					<RunButton label={t.reply.deep} busyLabel={t.reply.analysing} run={active?.deep === true ? active : null} disabled={!canRun || !deepLeft} onClick={() => assistant.analyze(true)} />
-					{assistant.machine.machines.length > 1 && assistant.machine.target !== null && (
+					{/* Picking another machine stops following the run, so it waits for the run to end (the status names the machine). */}
+					{active === null && assistant.machine.machines.length > 1 && assistant.machine.target !== null && (
 						<select className="input" aria-label={t.reply.machine} value={assistant.machine.target.entry.ref} onChange={(event) => assistant.machine.pick(event.target.value)}>
 							{assistant.machine.machines.map((m) => (
 								<option key={m.entry.ref} value={m.entry.ref}>

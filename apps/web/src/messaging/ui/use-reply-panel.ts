@@ -56,9 +56,14 @@ export function waitingSeq(state: ChatAnalysisState, result: AnalysisResult | nu
 	return Math.max(state.pendingSeqs.at(-1) ?? 0, ...(result?.drafts.map((draft) => draft.replyToSeq) ?? []));
 }
 
-/** The user's newest message among those loaded; 0 for none. */
-export function ownNewestSeq(items: readonly WindowItem[], selfId: number): number {
-	return items.reduce((newest, item) => (item.kind === "message" && item.message.fromId === selfId ? Math.max(newest, item.message.seq) : newest), 0);
+/**
+ * The user's newest message among those loaded, in the topic of message `waiting` (a group with topics: what they
+ * wrote in another one answers nothing here; every topic counts while that message is not loaded); 0 for none.
+ */
+export function ownNewestSeq(items: readonly WindowItem[], selfId: number, waiting: number): number {
+	const messages = items.flatMap((item) => (item.kind === "message" ? [item.message] : []));
+	const topic = messages.find((message) => message.seq === waiting)?.topicId;
+	return Math.max(0, ...messages.filter((message) => message.fromId === selfId && (topic === undefined || message.topicId === topic)).map((message) => message.seq));
 }
 
 export interface ReplyAsker {
@@ -112,7 +117,7 @@ export function useReplyPanel(chatId: number, enabled: boolean, asking: boolean)
 		if (mode === "undecided" && messagesReady) {
 			const state = reply.load.value;
 			const waiting = waitingSeq(state, state.analysis === null ? null : parseAnalysis(state.analysis.resultJson));
-			const dealtWith = Math.max(askedSeq(self.id, chatId), ownNewestSeq(store.items(chatId), self.id));
+			const dealtWith = Math.max(askedSeq(self.id, chatId), ownNewestSeq(store.items(chatId), self.id, waiting));
 			setMode(waiting > dealtWith ? "open" : "folded");
 		}
 		if (seen === null || (open && seen !== analysisId)) setSeen(analysisId);
