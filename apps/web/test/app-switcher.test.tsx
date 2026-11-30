@@ -43,14 +43,10 @@ describe("app switcher", () => {
 			`https://scribe.hoandat.com/?${UTM}`,
 			`https://localman.hoandat.com/?${UTM}`,
 			`https://tunnel.hoandat.com/?${UTM}`,
-			`https://tuvi.hoandat.com/?${UTM}`,
-			`https://clip.hoandat.com/?${CROSS_SELL_UTM}`,
-			`https://chuanho.hoandat.com/?${UTM}`,
-			`https://kb.hoandat.com/?${UTM}`,
+			`https://kb.hoandat.com/?${CROSS_SELL_UTM}`,
 			`https://auth.hoandat.com/account?${UTM}`,
 		]);
 		expect(within(panel).getByText("Công cụ")).toBeTruthy();
-		expect(within(panel).getByText("Giải trí")).toBeTruthy();
 		expect(within(panel).getByText("Học tập")).toBeTruthy();
 
 		await userEvent.keyboard("{Escape}");
