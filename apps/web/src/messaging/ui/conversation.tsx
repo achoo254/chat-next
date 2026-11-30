@@ -87,6 +87,7 @@ function useComposerCode(): ComposerCode | null {
 
 /** The composer's text box, busy, with its placeholder: while its code or its words load. */
 function ComposerWaiting({ label, placeholder }: { label: string; placeholder: string }) {
+	"use no memo";
 	return (
 		<div className="composer-wrap">
 			<div className="composer">
