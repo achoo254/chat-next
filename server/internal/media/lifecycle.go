@@ -109,8 +109,21 @@ func (s *Service) AbortExpiredUploads(ctx context.Context) (int, error) {
 // CollectFiles deletes files older than the grace period that no message,
 // no link preview, no profile or chat photo and no sticker pack references. The row goes first, in a statement that
 // skips rows locked by a send (LockFile) and re-checks the references; its
-// objects are deleted after.
+// objects are deleted after. Nothing is collected while a backup runs.
 func (s *Service) CollectFiles(ctx context.Context) (int, error) {
+	collected := 0
+	ran, err := WhileRemovalAllowed(ctx, s.pool, func() error {
+		var err error
+		collected, err = s.collectFiles(ctx)
+		return err
+	})
+	if err == nil && !ran {
+		s.logger.Info("file collection waits for a running backup")
+	}
+	return collected, err
+}
+
+func (s *Service) collectFiles(ctx context.Context) (int, error) {
 	rows, err := s.pool.Query(ctx, `
 		WITH doomed AS (
 			SELECT f.id FROM files f
