@@ -72,10 +72,12 @@ export function readOnlyHookSettings(mcpUrl: string): { hooks: Record<string, un
  * A guarded turn's environment: every MCP answer stays whole for the hooks.
  * Past its default limit, Claude Code would first send the raw answer to the
  * API's token count, then write it to a file. Tools are loaded on demand,
- * whatever the machine's own setting.
+ * and servers connected to rather than read from a cache of their tools
+ * (which never counts as connected, gated-run.ts), whatever the machine's
+ * own setting.
  */
 export function guardedTurnEnv(): Record<string, string> {
-	return { MAX_MCP_OUTPUT_TOKENS: "100000000", ENABLE_MCP_LARGE_OUTPUT_FILES: "false", ENABLE_TOOL_SEARCH: "true" };
+	return { MAX_MCP_OUTPUT_TOKENS: "100000000", ENABLE_MCP_LARGE_OUTPUT_FILES: "false", ENABLE_TOOL_SEARCH: "true", MCP_DISCOVERY_CACHE: "false" };
 }
 
 function record(value: unknown): Record<string, unknown> {

@@ -163,6 +163,30 @@ describe.skipIf(process.platform === "win32")("a turn's run", () => {
 		expect(readdirSync(c.scratchDir)).toEqual(["empty"]);
 	});
 
+	test.each(["pending", "failed"])("ends without the prompt when tunelo's own server is %s, and leaves no direct server out", async (own) => {
+		const heard = join(mkdtempSync(join(tmpdir(), "tunelo-heard-")), "prompt");
+		const servers = ["dash-a", "dash-b"].map((name) => ({ name, status: "connected" }));
+		const c = fakeClaude(gatedBody([{ mcpServers: [{ name: "tunelo", status: own }, ...servers] }], heard));
+		const failure: unknown = await runAnalysisTurn(c.turn({ direct: DIRECT, connectTimeoutMs: 300 })).catch((err: unknown) => err);
+		expect(failure).toMatchObject({ code: "mcp-off" });
+		expect(failure).not.toBeInstanceOf(ServersUnavailable);
+		expect(existsSync(heard)).toBe(false);
+	});
+
+	test.skipIf(process.platform === "win32").each([{ direct: DIRECT }, { direct: [] }])("ends in time though a process claude started holds its output open (%o)", async ({ direct }) => {
+		const dir = mkdtempSync(join(tmpdir(), "tunelo-wrapper-"));
+		const bin = join(dir, "claude");
+		writeFileSync(bin, "#!/bin/sh\nsleep 8\n", { mode: 0o755 });
+		const started = Date.now();
+		await expect(runAnalysisTurn({ ...fakeClaude().turn({ direct }), bin, timeoutMs: 500 })).rejects.toBeInstanceOf(Error);
+		expect(Date.now() - started).toBeLessThan(4_000);
+	});
+
+	test.each([{ direct: DIRECT }, { direct: [] }])("fails with its code when claude cannot start (%o)", async ({ direct }) => {
+		const bin = join(mkdtempSync(join(tmpdir(), "tunelo-no-claude-")), "claude");
+		await expect(runAnalysisTurn({ ...fakeClaude().turn({ direct }), bin })).rejects.toMatchObject({ code: "claude-start" });
+	});
+
 	test("does not start with direct servers where claude would load every tool at once", async () => {
 		vi.stubEnv("CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS", "1");
 		const c = fakeClaude();
@@ -173,12 +197,12 @@ describe.skipIf(process.platform === "win32")("a turn's run", () => {
 
 	test("gives the ticket only in the environment, and the hooks and the tools to a turn with direct servers", async () => {
 		const heard = join(mkdtempSync(join(tmpdir(), "tunelo-heard-")), "prompt");
-		const c = fakeClaude(gatedBody([{ mcpServers: [{ name: "dash-prod", status: "connected" }] }], heard));
+		const c = fakeClaude(gatedBody([{ mcpServers: [{ name: "tunelo", status: "connected" }, { name: "dash-prod", status: "connected" }] }], heard));
 		await runAnalysisTurn(c.turn({ direct: [{ name: "dash-prod", url: "https://dash.example.com/mcp" }] }));
 		const seen = c.seen();
 		expect(JSON.stringify([seen.args, seen.mcp, seen.settings, seen.agents])).not.toContain(TICKET);
 		expect(seen.env.TUNELO_MCP_HTTP_TICKET).toBe(TICKET);
-		expect(seen.env).toMatchObject({ MAX_MCP_OUTPUT_TOKENS: "100000000", ENABLE_MCP_LARGE_OUTPUT_FILES: "false", ENABLE_TOOL_SEARCH: "true" });
+		expect(seen.env).toMatchObject({ MAX_MCP_OUTPUT_TOKENS: "100000000", ENABLE_MCP_LARGE_OUTPUT_FILES: "false", ENABLE_TOOL_SEARCH: "true", MCP_DISCOVERY_CACHE: "false" });
 		expect(seen.agents).toContain("mcp__dash-prod__list_hosts");
 		const { hooks } = JSON.parse(seen.settings) as { hooks: Record<string, { hooks: Record<string, unknown>[] }[]> };
 		expect(Object.keys(hooks)).toEqual(["PreToolUse", "PostToolUse", "PostToolBatch"]);
@@ -262,6 +286,9 @@ describe("the stored analysis", () => {
 			item("a\u0085b"),
 			item("a\ud800b"),
 			item("x".repeat(501)),
+			{ facts: [{ text: "x", source: "gitlab", ref: "!1", url: "https://a\u0000b" }] },
+			{ facts: [{ text: "x", source: "gitlab", ref: "!1", url: "https://a\ud800b" }] },
+			{ open_items: [{ user_id: "22", text: "x", direction: "they_owe", due_at: "2026-12-01 (\u0000)" }] },
 			topics("hai\ndòng"),
 			topics("x".repeat(65)),
 			topics(...Array.from({ length: 21 }, (_, i) => `t${i}`)),

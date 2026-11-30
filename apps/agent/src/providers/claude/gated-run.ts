@@ -6,12 +6,13 @@
 // Agent SDK asks it), and gets the prompt when they are all connected, in the
 // same process. Otherwise its input ends: it leaves on its own, with no
 // request made and nothing spent, and the servers that are not connected are
-// named. It is left to leave by itself, as it may be saving a renewed
+// named. It also waits for tunelo's own server (`own`), whose tools the first
+// request must hold, but that one is never left out. It is left to leave by itself, as it may be saving a renewed
 // sign-in; it is killed only when it stays too long.
 //
 // Checked with Claude Code 2.1.330 to 2.1.332. Its output may hold the chat:
 // only its final result is kept.
-import { spawn } from "node:child_process";
+import { killClaude, startClaude } from "./start-claude.ts";
 import { TurnFailed } from "./turn-failure.ts";
 
 /** How long the servers may take to connect. */
@@ -31,6 +32,8 @@ export interface GatedRun {
 	timeoutMs: number;
 	/** The servers to wait for, by their names in the MCP config. */
 	servers: readonly string[];
+	/** tunelo's own server there: waited for too, and the turn fails with "mcp-off" without it. */
+	own: string;
 	connectTimeoutMs?: number;
 }
 
@@ -58,7 +61,8 @@ function statusesOf(message: Record<string, unknown>): Map<string, unknown> | un
 /** Claude's final result, as its stream gives it. */
 export function runGated(run: GatedRun): Promise<unknown> {
 	return new Promise((resolve, reject) => {
-		const child = spawn(run.bin, run.args, { cwd: run.cwd, env: run.env, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+		const claude = startClaude(run.bin, run.args, run.cwd, run.env);
+		const { child, stdin, stdout } = claude;
 		const connectMs = run.connectTimeoutMs ?? CONNECT_TIMEOUT_MS;
 		const connectBy = Date.now() + connectMs;
 		let outcome: { result: unknown } | { failure: TurnFailed } | undefined;
@@ -67,18 +71,23 @@ export function runGated(run: GatedRun): Promise<unknown> {
 		let poll: ReturnType<typeof setTimeout> | undefined;
 		let leave: ReturnType<typeof setTimeout> | undefined;
 
-		const send = (message: object) => child.stdin.write(`${JSON.stringify(message)}\n`);
+		const send = (message: object) => stdin.write(`${JSON.stringify(message)}\n`);
 		const askStatus = () => send({ type: "control_request", request_id: "servers", request: { subtype: "mcp_status" } });
+		/** Not waiting for its "close": a process claude started may hold its output open for long. */
+		const kill = () => {
+			killClaude(claude);
+			finish(new TurnFailed("claude-exit"));
+		};
 		/** The first outcome stands; claude then leaves. */
 		const end = (first: NonNullable<typeof outcome>) => {
 			outcome ??= first;
 			clearTimeout(poll);
-			child.stdin.end();
-			leave ??= setTimeout(() => child.kill("SIGKILL"), LEAVE_MS);
+			stdin.end();
+			leave ??= setTimeout(kill, LEAVE_MS);
 		};
 		const timer = setTimeout(() => {
 			outcome ??= { failure: sent ? new TurnFailed("claude-timeout") : new ServersUnavailable(run.servers) };
-			child.kill("SIGKILL");
+			kill();
 		}, run.timeoutMs);
 
 		// Past the servers' own bound: claude did not even say how they are.
@@ -91,14 +100,17 @@ export function runGated(run: GatedRun): Promise<unknown> {
 			const statuses = statusesOf(message);
 			// An answer that cannot be read says nothing about any server: none is trusted.
 			if (!statuses) return end({ failure: new ServersUnavailable(run.servers) });
-			const unconnected = run.servers.filter((name) => statuses.get(name) !== "connected");
+			const unconnected = [...run.servers, run.own].filter((name) => statuses.get(name) !== "connected");
 			if (unconnected.length === 0) {
 				sent = true;
 				return void send({ type: "user", message: { role: "user", content: run.prompt }, parent_tool_use_id: null, session_id: "" });
 			}
 			const waiting = unconnected.some((name) => !statuses.has(name) || statuses.get(name) === "pending");
 			if (waiting && Date.now() < connectBy) poll = setTimeout(askStatus, STATUS_POLL_MS);
-			else end({ failure: new ServersUnavailable(unconnected) });
+			else {
+				const others = unconnected.filter((name) => name !== run.own);
+				end({ failure: others.length > 0 ? new ServersUnavailable(others) : new TurnFailed("mcp-off") });
+			}
 		};
 		const onLine = (line: string) => {
 			let message: Record<string, unknown>;
@@ -111,7 +123,7 @@ export function runGated(run: GatedRun): Promise<unknown> {
 			else if (message.type === "result") end({ result: message });
 		};
 
-		child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+		stdout.setEncoding("utf8").on("data", (chunk: string) => {
 			const lines = (buffered + chunk).split("\n");
 			buffered = lines.pop() ?? "";
 			for (const line of lines) onLine(line);
@@ -128,7 +140,6 @@ export function runGated(run: GatedRun): Promise<unknown> {
 		};
 		child.on("error", () => finish(new TurnFailed("claude-start")));
 		child.on("close", () => finish(new TurnFailed("claude-exit")));
-		child.stdin.on("error", () => undefined);
 		askStatus();
 	});
 }

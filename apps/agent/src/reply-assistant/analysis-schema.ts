@@ -44,6 +44,7 @@ export const MAX_DUE_AT = 4_102_444_800;
 const httpUrl = z
 	.string()
 	.max(1000)
+	.refine((v) => !FORBIDDEN.test(v), "must not hold control characters")
 	.refine((v) => /^https?:\/\//i.test(v), "must be an http(s) link");
 /** An ISO 8601 date or date-time; 0, "" or null from the AI mean none. */
 const dueAt = z.preprocess(
@@ -51,6 +52,7 @@ const dueAt = z.preprocess(
 	z
 		.string()
 		.max(40)
+		.refine((v) => !FORBIDDEN.test(v), "must not hold control characters")
 		.refine((v) => /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v)), "must be an ISO 8601 date")
 		.refine((v) => !(Date.parse(v) / 1000 > MAX_DUE_AT), "must not be after 2100-01-01")
 		.optional(),

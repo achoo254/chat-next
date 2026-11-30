@@ -21,7 +21,6 @@
 // otherwise skip a server that once refused even with a valid sign-in.
 //
 // A turn that fails says so with a fixed code (turn-failure.ts).
-import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -35,6 +34,7 @@ import { claudeEnv } from "./accounts/account.ts";
 import { defaultClaudeHome } from "./accounts/paths.ts";
 import { GATED_ARGS, ServersUnavailable, runGated } from "./gated-run.ts";
 import { forgetNeedsAuth } from "./mcp-needs-auth-cache.ts";
+import { killClaude, startClaude } from "./start-claude.ts";
 import { TurnFailed } from "./turn-failure.ts";
 
 const MAX_OUTPUT_CHARS = 256 * 1024;
@@ -196,7 +196,7 @@ export async function runAnalysisTurn(turn: AnalysisTurn): Promise<AnalysisAnswe
 		const { bin, prompt, timeoutMs } = turn;
 		if (guarded) {
 			const wait = turn.connectTimeoutMs === undefined ? {} : { connectTimeoutMs: turn.connectTimeoutMs };
-			return answerOf(await runGated({ bin, args, cwd, env, prompt, timeoutMs, servers: direct.map((server) => server.name), ...wait }));
+			return answerOf(await runGated({ bin, args, cwd, env, prompt, timeoutMs, servers: direct.map((server) => server.name), own: SESSION_MCP_SERVER, ...wait }));
 		}
 		return answerOf(resultOf(await runOnce(turn, args, cwd, env)));
 	} finally {
@@ -208,7 +208,8 @@ export async function runAnalysisTurn(turn: AnalysisTurn): Promise<AnalysisAnswe
 
 function runOnce(turn: Pick<AnalysisTurn, "bin" | "prompt" | "timeoutMs">, args: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<string> {
 	return new Promise((resolve, reject) => {
-		const child = spawn(turn.bin, args, { cwd, env, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+		const claude = startClaude(turn.bin, args, cwd, env);
+		const { child, stdin, stdout } = claude;
 		let out = "";
 		let done = false;
 		const finish = (fn: () => void) => {
@@ -218,10 +219,10 @@ function runOnce(turn: Pick<AnalysisTurn, "bin" | "prompt" | "timeoutMs">, args:
 			fn();
 		};
 		const timer = setTimeout(() => {
-			child.kill("SIGKILL");
+			killClaude(claude);
 			finish(() => reject(new TurnFailed("claude-timeout")));
 		}, turn.timeoutMs);
-		child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+		stdout.setEncoding("utf8").on("data", (chunk: string) => {
 			if (out.length < MAX_OUTPUT_CHARS) out += chunk;
 		});
 		child.on("error", () => finish(() => reject(new TurnFailed("claude-start"))));
@@ -229,7 +230,6 @@ function runOnce(turn: Pick<AnalysisTurn, "bin" | "prompt" | "timeoutMs">, args:
 			// A failed turn still prints its JSON result on stdout, whatever its exit code.
 			finish(() => (out.trim() !== "" ? resolve(out) : reject(new TurnFailed("claude-exit"))));
 		});
-		child.stdin.on("error", () => undefined);
-		child.stdin.end(turn.prompt);
+		stdin.end(turn.prompt);
 	});
 }
