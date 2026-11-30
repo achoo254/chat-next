@@ -6,6 +6,7 @@
 // AI changes one default and keeps the others.
 import { create } from "@bufbuild/protobuf";
 import { EventKeys } from "@achoo254/chat-core";
+import { ChatType } from "@achoo254/chat-proto/chats";
 import { ChatAiSettingsSchema, ReplyModel, ReplyTrigger } from "@achoo254/chat-proto/reply_assistant";
 import { ThreadState, type ThreadCreate, type ThreadSend, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
@@ -110,6 +111,24 @@ describe("a chat's own settings", () => {
 		await userEvent.click(await within(form).findByRole("button", { name: "Về mặc định" }, LONG));
 		await waitFor(() => expect(reply.saved).toHaveLength(2), LONG);
 		expect(reply.saved[1]).toMatchObject({ trigger: ReplyTrigger.UNSPECIFIED, instructions: "Ngắn gọn" });
+	});
+
+	it("open from the AI panel in a topic too, as the whole group's", async () => {
+		const { chatId, reply, panel } = await openChat({
+			before: (chat) => {
+				chat.chatId = chat.fixture.createChat(ChatType.GROUP, "Nhóm dự án", [chat.fixture.selfId, chat.nam], { forum: true, externalApp: "telegram" });
+				chat.fixture.topics.set(chat.chatId, [{ id: 1, title: "General", iconColor: 0x8e8e93, creatorId: chat.nam, pinned: false, closed: false, hidden: false, unreadCount: 0 }]);
+				chat.fixture.send(chat.nam, chat.chatId, "Tiến độ sao rồi?");
+			},
+		});
+		expect(await screen.findByRole("button", { name: "Thông tin chủ đề" }, LONG)).toBeTruthy();
+		await userEvent.click(within(panel).getByRole("button", { name: "Cài đặt AI của chat này" }));
+		const form = await screen.findByRole("group", { name: "Trợ lý AI" }, LONG);
+		await waitFor(() => expect(document.activeElement).toBe(form), LONG);
+		expect(within(form).getByText("Mục này, kể cả «Ẩn với AI», áp dụng cho mọi chủ đề trong Nhóm dự án.")).toBeTruthy();
+		await userEvent.selectOptions(within(form).getByRole("combobox", { name: "Khi nào phân tích" }), "manual");
+		await waitFor(() => expect(reply.saved).toHaveLength(1), LONG);
+		expect(reply.saved[0]).toMatchObject({ chatId: BigInt(chatId), trigger: ReplyTrigger.MANUAL });
 	});
 
 	it("keep the instructions when saved, never a secret or a text too long, and no typing is lost to another device", async () => {
