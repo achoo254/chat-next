@@ -109,8 +109,8 @@ export interface SessionEmbed {
 	readonly onClear: () => void;
 	/** The model, permissions and usage under the composer show (the panel's ⓘ). */
 	readonly statusShown: boolean;
-	/** What the panel shows first in the conversation's own scroll (the reply assistant), so the panel scrolls once. */
-	readonly lead?: ReactNode;
+	/** What the panel shows after the newest message, in the conversation's own scroll (the reply assistant), so the panel scrolls once. */
+	readonly trailing?: ReactNode;
 }
 
 /** How long the reply's button says the text went in. */
@@ -487,7 +487,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 							commands={threadInfo?.commands}
 							onUseText={onUseText}
 							embedded={embed !== undefined}
-							lead={embed?.lead}
+							trailing={embed?.trailing}
 						/>
 						</UseTextContext>
 						</PlainStepsContext>
@@ -777,8 +777,8 @@ interface TranscriptProps {
 	onUseText?: UseText | undefined;
 	/** In the Chat app's AI panel: the context and quote of a question fold away, tools read as plain steps. */
 	embedded?: boolean | undefined;
-	/** Shown above the first message, inside the transcript's scroll. */
-	lead?: ReactNode;
+	/** Shown after the newest message, inside the transcript's scroll; a following transcript stays at its bottom as it grows. */
+	trailing?: ReactNode;
 }
 
 /**
@@ -822,7 +822,7 @@ const EARLIER_PX = 600;
 /** The messages of the session, then the activity line while a turn runs (its clock ticks there, not here). */
 const NO_COMMANDS: readonly SlashCommand[] = [];
 
-export function Transcript({ blocks, previous = null, state, running, startedAt, waiting, fetchFull, link, threadId, thread, live, older = false, loadOlder, breakId, onSend, sendLocked = false, commands = NO_COMMANDS, onUseText, embedded = false, lead = null }: TranscriptProps) {
+export function Transcript({ blocks, previous = null, state, running, startedAt, waiting, fetchFull, link, threadId, thread, live, older = false, loadOlder, breakId, onSend, sendLocked = false, commands = NO_COMMANDS, onUseText, embedded = false, trailing = null }: TranscriptProps) {
 	const t = useMachinesCopy();
 	const scroller = useRef<HTMLDivElement>(null);
 	const stick = useRef(true);
@@ -931,6 +931,20 @@ export function Transcript({ blocks, previous = null, state, running, startedAt,
 		observer.observe(el);
 		return () => observer.disconnect();
 	}, []);
+	// What comes after the newest message (the reply assistant) grows on its own, its drafts arriving: a following
+	// transcript keeps it in view.
+	const trailingRef = useRef<HTMLDivElement>(null);
+	const hasTrailing = trailing !== null;
+	useEffect(() => {
+		const el = scroller.current;
+		const end = trailingRef.current;
+		if (el === null || end === null || typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(() => {
+			if (stick.current) el.scrollTop = el.scrollHeight;
+		});
+		observer.observe(end);
+		return () => observer.disconnect();
+	}, [hasTrailing]);
 	const newer = seenAt === null ? 0 : Math.max(0, blocks.length - seenAt);
 	const toBottom = () => {
 		const el = scroller.current;
@@ -965,7 +979,6 @@ export function Transcript({ blocks, previous = null, state, running, startedAt,
 					if (up && el.scrollTop < EARLIER_PX) showEarlier();
 				}}
 			>
-				{lead}
 				{start > 0 ? (
 					<button type="button" className="btn btn-sm mx-earlier" onClick={showEarlier} data-id="transcript-earlier">
 						{t.transcript.earlier(Math.min(start, TRANSCRIPT_PAGE))}
@@ -1013,6 +1026,11 @@ export function Transcript({ blocks, previous = null, state, running, startedAt,
 					streaming={last?.kind === "text" && last.partial}
 					ai={aiName(state.info, thread?.provider ?? "")}
 				/>
+				{trailing !== null && (
+					<div className="mx-trailing" ref={trailingRef}>
+						{trailing}
+					</div>
+				)}
 			</div>
 			{seenAt !== null && (
 				<button type="button" className="mx-jump" onClick={toBottom}>

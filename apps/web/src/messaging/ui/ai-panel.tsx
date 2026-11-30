@@ -279,7 +279,8 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 		}
 	};
 	const sessionShown = !hidden && ai.status === "ready" && !ai.outdated && threadId !== "";
-	// The reply assistant scrolls with the AI's conversation (or the intro before it), never in a scroll of its own.
+	// The reply assistant scrolls with the AI's conversation, after its newest message (before the first question:
+	// under the intro), never in a scroll of its own.
 	const replyCard =
 		chat.externalApp === "telegram" && !hidden ? (
 			<Suspense fallback={null}>
@@ -294,7 +295,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 		},
 		onClear: newSession,
 		statusShown,
-		lead: replyCard,
+		trailing: replyCard,
 	};
 
 	return (
@@ -342,8 +343,8 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 					</>
 				) : (
 					<div className="ai-scroll">
-						{replyCard}
 						<Availability ai={ai} copy={copy} remember={remember} onRemember={setRemember} />
+						{replyCard}
 					</div>
 				)}
 				{!sessionShown && !hidden && (
