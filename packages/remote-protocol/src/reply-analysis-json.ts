@@ -32,7 +32,7 @@ export interface ReplyAnalysisContext {
 
 export interface ReplyAnalysisFact {
 	text: string;
-	/** Where it was read: chat, kb, gitlab, onedash… */
+	/** Where it was read: chat, kb, hanhtrinh, localman (older results may name gitlab, onedash…). */
 	source: string;
 	/** What was read: an MR, a file, a message seq, a note title. */
 	ref?: string | undefined;
@@ -56,6 +56,20 @@ export interface ReplyAnalysisOpenItem {
 	due_at?: string | undefined;
 }
 
+/**
+ * What only a project's repository can tell (its code, logs, history): a
+ * prompt the owner copies to the AI working in that repository, and pastes
+ * its answer back (ChatAnalyze.context).
+ */
+export interface ReplyAnalysisRepoPrompt {
+	/** The project as the chat names it; "" when it does not. */
+	project: string;
+	/** Why the answer needs it, in one sentence. */
+	why: string;
+	/** The prompt itself, complete on its own: it reaches an AI with none of this chat. */
+	prompt: string;
+}
+
 export interface ReplyAnalysisJson {
 	asker: ReplyAnalysisAsker;
 	intent: ReplyAnalysisIntent;
@@ -67,8 +81,16 @@ export interface ReplyAnalysisJson {
 	/** The seq of the message the drafts answer. */
 	reply_to_seq?: number | undefined;
 	open_items: ReplyAnalysisOpenItem[];
+	/** Set when the reply needs what only a project's repository holds. */
+	repo_prompt?: ReplyAnalysisRepoPrompt | undefined;
+	/** What the owner pasted back for this run (ChatAnalyze.context), as it was given. */
+	pasted_context?: string | undefined;
 }
 
 export const REPLY_ANALYSIS_MAX_FACTS = 12;
 export const REPLY_ANALYSIS_MIN_DRAFTS = 2;
 export const REPLY_ANALYSIS_MAX_DRAFTS = 3;
+/** Characters of ChatAnalyze.context, and of pasted_context. */
+export const REPLY_ANALYSIS_MAX_CONTEXT = 8000;
+/** Characters of a repo prompt. */
+export const REPLY_ANALYSIS_MAX_REPO_PROMPT = 4000;
