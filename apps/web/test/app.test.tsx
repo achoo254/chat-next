@@ -9,6 +9,8 @@ import { renderApp, SELF } from "./render-app.tsx";
 
 // The shared header's guest button: "Đăng ký miễn phí", with the short "Đăng ký" for phones beside it (CSS picks one).
 const SIGN_UP = /^Đăng ký miễn phí/;
+// The coffee card's link from Chat's guest page in Vietnamese.
+const SUPPORT_HREF_VI = "https://hoandat.com/ung-ho?utm_source=chat&utm_medium=support_card&lang=vi";
 
 /** A server whose GetSelf answers signed out. */
 function signedOutRoutes(router: ConnectRouter): void {
@@ -34,12 +36,15 @@ describe("boot", () => {
 		expect(signIn.getAttribute("href")).toBe("/auth/login?locale=vi");
 		expect(document.querySelectorAll('a[href^="/auth/login"]')).toHaveLength(1);
 		expect(screen.queryByRole("link", { name: /Tạo tài khoản/ })).toBeNull();
+		// The ecosystem's coffee card, on the guest page only, in the page's language.
+		expect(screen.getByRole("link", { name: "Mời ly cà phê" }).getAttribute("href")).toBe(SUPPORT_HREF_VI);
 
 		await userEvent.click(screen.getByRole("button", { name: "English" }));
 
 		// English copy loads on first use, so the switch lands a moment later.
 		expect((await screen.findByRole("link", { name: "Sign in with hoandat.com" })).getAttribute("href")).toBe("/auth/login?locale=en");
 		expect(screen.getByRole("heading", { level: 1, name: "Fast messaging on every device" })).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Buy a coffee" }).getAttribute("href")).toContain("&lang=en");
 		await waitFor(() => expect(document.documentElement.lang).toBe("en"));
 		// The shared choice of every hoandat.com app.
 		expect(document.cookie).toContain("hd_lang=en");
@@ -68,6 +73,7 @@ describe("boot", () => {
 		expect(screen.getByRole("link", { name: SIGN_UP }).getAttribute("aria-current")).toBe("page");
 		expect(screen.getByRole("link", { name: "Đăng nhập bằng hoandat.com" }).getAttribute("href")).toBe("/auth/login?locale=vi");
 		expect(screen.queryByRole("heading", { level: 1, name: "Nhắn tin nhanh trên mọi thiết bị" })).toBeNull();
+		expect(document.querySelector(".sn-support-card")).toBeNull();
 	});
 
 	it("opens the chats on /login when already signed in", async () => {
@@ -141,6 +147,8 @@ describe("boot", () => {
 		// The empty state says "bấm +": the new-chat button must be there.
 		expect(screen.getAllByRole("button", { name: "Tạo chat mới" }).length).toBeGreaterThan(0);
 		expect(screen.queryByText(/Sửa thư mục/)).toBeNull();
+		// The coffee card stays on the guest page, never inside the app.
+		expect(document.querySelector(".sn-support-card")).toBeNull();
 	});
 
 	it("offers a retry when the server cannot be reached", async () => {
