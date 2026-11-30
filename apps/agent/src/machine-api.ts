@@ -143,7 +143,7 @@ export async function heartbeat(
       tunnelUrl: body.tunnelUrl,
       agentVersion: body.agentVersion,
       connectedDeviceKeys: body.connectedDeviceKeys.slice(0, MAX_CONNECTED_KEYS).map(toStd64),
-      // The folder is set and checked (never a credential): the machine may run reply analyses.
+      // The machine can run reply analyses (a Claude account is signed in); older webs list machines by it.
       workCredentials: body.workCredentials === true,
     },
     secret,

@@ -6,11 +6,7 @@
  *   "claude-error", "claude-empty": what went wrong with claude;
  * - "claude-refused": the API refused the account or its rate (sign-in,
  *   limits) or was down, whatever the turn asked;
- * - "direct-unavailable": a direct server cannot be used; nothing was spent;
- * - "unfiltered-answer": the hooks ended the turn, as a direct server's
- *   answer could not be filtered;
- * - "mcp-off": tunelo's MCP endpoint is not running, or claude could not
- *   connect to it in time; nothing was spent.
+ * - "mcp-off": tunelo's MCP endpoint is not running; nothing was spent.
  */
 export type TurnFailure =
 	| "claude-timeout"
@@ -20,8 +16,6 @@ export type TurnFailure =
 	| "claude-error"
 	| "claude-empty"
 	| "claude-refused"
-	| "direct-unavailable"
-	| "unfiltered-answer"
 	| "mcp-off";
 
 /** A turn without an answer; its message is the code alone. */

@@ -1,6 +1,6 @@
 // What a real `claude` needs to run a turn with nothing real behind it: a
 // stand-in for the Anthropic API that answers with scripted turns and keeps
-// every request body, and a stand-in for an MCP server claude calls itself.
+// every request body.
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -65,49 +65,4 @@ export async function startFakeAnthropicApi(script: readonly ModelTurn[]): Promi
 		res.end();
 	});
 	return { ...server, requests };
-}
-
-export interface FakeDirectMcp extends LoopbackServer {
-	/** The tools it ran, in order. */
-	calls: string[];
-	/** The Authorization header of each request. */
-	authorizations: string[];
-}
-
-export interface FakeTool {
-	name: string;
-	description: string;
-	inputSchema: object;
-}
-
-/** `total` tools the size of a real server's (schemas of 1,000 to 5,500 characters): the named ones, then others. */
-export function realisticTools(names: readonly string[], total: number): FakeTool[] {
-	const verbs = ["create", "update", "delete", "restart", "deploy", "list", "get"];
-	const others = Array.from({ length: Math.max(0, total - names.length) }, (_, i) => `${verbs[i % verbs.length] ?? ""}_thing_${i}`);
-	return [...names, ...others].map((name, i) => {
-		const size = 1000 + ((i * 977) % 4500);
-		const properties: Record<string, object> = {};
-		for (let k = 0; JSON.stringify({ type: "object", properties }).length < size; k++) properties[`field_${k}`] = { type: "string", description: "A field of the tool, to keep only what matches it in the system the server runs." };
-		return { name, description: `${name}: ${"what the tool is for, in the words of its server. ".repeat(5)}`, inputSchema: { type: "object", properties } };
-	});
-}
-
-/** An MCP server at `<url>/mcp` offering `tools`, each answering `result`. */
-export async function startFakeDirectMcp(tools: readonly (string | FakeTool)[], result: object): Promise<FakeDirectMcp> {
-	const calls: string[] = [];
-	const authorizations: string[] = [];
-	const server = await serveLoopback((req, body, res) => {
-		if (req.url !== "/mcp") return void res.writeHead(404).end();
-		if (req.method !== "POST") return void res.writeHead(405).end();
-		authorizations.push(req.headers.authorization ?? "");
-		const message = JSON.parse(body) as { id?: number; method: string; params?: { name?: string; protocolVersion?: string } };
-		if (message.id === undefined) return void res.writeHead(202).end();
-		const answer = (value: object) => void res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: value }));
-		if (message.method === "initialize") return answer({ protocolVersion: message.params?.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "fake", version: "0" } });
-		if (message.method === "tools/list") return answer({ tools: tools.map((tool) => (typeof tool === "string" ? { name: tool, description: tool, inputSchema: { type: "object" } } : tool)) });
-		if (message.method !== "tools/call") return answer({});
-		calls.push(message.params?.name ?? "");
-		answer(result);
-	});
-	return { ...server, url: `${server.url}/mcp`, calls, authorizations };
 }

@@ -1,4 +1,8 @@
-/** The reply assistant's states as devices get them (ChatAnalyzeState, ContactSuggestState). */
+/**
+ * The reply assistant's states as devices get them (ChatAnalyzeState,
+ * ContactSuggestState). NO_CREDENTIALS is never sent: a machine needs no
+ * work credentials (the value stays in the proto for older clients).
+ */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { ChatAnalyzeStatus, type ChatAnalyzeStateSchema, ContactSuggestStatus, type ContactSuggestStateSchema } from "@achoo254/chat-proto/remote/remote";
 import type { AnalyzeState, AnalyzeStatus, SuggestState, SuggestStatus } from "./analyze-handler.ts";
@@ -8,7 +12,6 @@ const ANALYZE: Readonly<Record<AnalyzeStatus, ChatAnalyzeStatus>> = {
 	done: ChatAnalyzeStatus.DONE,
 	failed: ChatAnalyzeStatus.FAILED,
 	"cap-reached": ChatAnalyzeStatus.CAP_REACHED,
-	"no-credentials": ChatAnalyzeStatus.NO_CREDENTIALS,
 	"not-allowed": ChatAnalyzeStatus.NOT_ALLOWED,
 	"signed-out": ChatAnalyzeStatus.SIGNED_OUT,
 };
@@ -17,7 +20,6 @@ const SUGGEST: Readonly<Record<SuggestStatus, ContactSuggestStatus>> = {
 	running: ContactSuggestStatus.RUNNING,
 	done: ContactSuggestStatus.DONE,
 	failed: ContactSuggestStatus.FAILED,
-	"no-credentials": ContactSuggestStatus.NO_CREDENTIALS,
 	"signed-out": ContactSuggestStatus.SIGNED_OUT,
 };
 

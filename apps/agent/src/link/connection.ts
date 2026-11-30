@@ -1004,7 +1004,7 @@ export class Connection {
           const assistant = this.ctx.replyAssistant;
           if (!assistant) return this.send(id, { case: "error", value: refusal("this machine runs no reply analyses", ErrorReason.UNSUPPORTED_REQUEST) });
           // Every state of the run goes back to this device, by id.
-          assistant.analyze(wireId(b.value.chatId), b.value.deep, (state) => this.send(id, { case: "chatAnalyzeState", value: chatAnalyzeStateBody(state) }));
+          assistant.analyze(wireId(b.value.chatId), b.value.deep, b.value.context, (state) => this.send(id, { case: "chatAnalyzeState", value: chatAnalyzeStateBody(state) }));
           return;
         }
         case "contactSuggest": {

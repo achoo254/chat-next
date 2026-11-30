@@ -2,8 +2,8 @@
 // read-only turn reads who each person is (their name, what they write, the
 // owner's notes) and answers boss, colleague, other department, family or
 // unknown; the known guesses go to the server (PutContactSuggestions), which
-// keeps them for its candidates only. Same checks as an analysis: work
-// credentials and Claude's sign-in first.
+// keeps them for its candidates only. Same check as an analysis: Claude's
+// sign-in first.
 import { CLAUDE_TIER_MODEL } from "../core/model-router.ts";
 import type { ReplyAssistantDeps } from "./analyze-handler.ts";
 import { contactSuggestSchema } from "./analysis-schema.ts";
@@ -35,7 +35,7 @@ export function candidateIds(userIds: readonly number[]): number[] {
 /** Runs the guesses of `ids` (candidateIds) and stores them; how many the server kept. */
 export async function runContactSuggest(deps: ReplyAssistantDeps, ids: readonly number[]): Promise<number> {
 	const deadline = new RunDeadline(deps.now);
-	const setup = await deadline.within(prepareTurn(deps));
+	const claude = await deadline.within(prepareTurn(deps));
 	const secret = deps.secret();
 	if (secret === "") throw new Error("this machine is not registered");
 	const self = await deadline.within(readSelf(deps.chat));
@@ -45,7 +45,7 @@ export async function runContactSuggest(deps: ReplyAssistantDeps, ids: readonly 
 		prompt: (tools: readonly string[]) => suggestPrompt(self, ids, tools),
 		schema: contactSuggestSchema,
 	};
-	const outcome = await runReadOnlyTurn(deps, setup, request, deadline);
+	const outcome = await runReadOnlyTurn(deps, claude, request, deadline);
 	const asked = new Set(ids);
 	const guesses: { userId: number; role: ContactRole }[] = [];
 	for (const s of outcome.value.suggestions) {

@@ -22,9 +22,8 @@ export type ForwardCall = (group: string, tool: string, args: ToolArgs) => Promi
  * servers' tools), "session" for a session tunelo opened (also the
  * browser and Advisor), "advisor" for an Advisor thread's session (Advisor's
  * tools only), "weigh" for the AI's CLI in a terminal (advisor_weigh only)
- * and "readonly" for a reply analysis (the read tools of read-only-scope.ts
- * and its work facts tools). The service refuses anything else whatever is
- * listed.
+ * and "readonly" for a reply analysis (the read tools of read-only-scope.ts).
+ * The service refuses anything else whatever is listed.
  */
 export type ToolMode = "local" | "session" | "advisor" | "weigh" | "readonly";
 
@@ -35,8 +34,6 @@ export interface SessionToolOptions {
 	/** The app servers' tools the service offers now, and whether this client may write. */
 	offered: { tools: OfferedTool[]; writes: boolean };
 	forward: ForwardCall;
-	/** "readonly": the run's own tools by group (work facts), listed beside the app servers' read tools. */
-	runTables?: ReadonlyMap<string, ToolTable>;
 }
 
 /** Arguments as the server's JSON Schema advertises them; the server itself validates them. */
@@ -83,9 +80,6 @@ function registerTable(
 export function registerSessionTools(server: McpServer, opts: SessionToolOptions): void {
 	const { mode, context, offered, forward } = opts;
 	if (mode === "readonly") {
-		for (const [group, table] of opts.runTables ?? []) {
-			registerTable(server, group, table, forward, (name) => !readOnlyAllows(group, name), false, (name) => `${group}_${name}`);
-		}
 		for (const tool of offered.tools) if (readOnlyAllows(tool.group, tool.name)) registerOffered(server, tool, forward);
 		return;
 	}
