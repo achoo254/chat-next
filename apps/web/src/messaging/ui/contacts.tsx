@@ -19,7 +19,7 @@ import { contactsOf, useContacts } from "../data/contacts.ts";
 import type { Contact } from "../data/remote.ts";
 import { useServices, useUser } from "../data/services.tsx";
 import { useCommonChats } from "./common-chats.tsx";
-import { ContactRow } from "./contact-row.tsx";
+import { ContactLine } from "./contact-row.tsx";
 import { ChatAvatar, CopyButton, useDomId } from "./parts.tsx";
 import { presenceText } from "./presence.tsx";
 import { useUi } from "./ui-context.tsx";
@@ -236,7 +236,7 @@ function ContactCard({ userId, listed }: { userId: number; listed: Contact | und
 				</button>
 			</div>
 			<div className="info-sec">
-				<ContactRow userId={userId} name={name} />
+				<ContactLine userId={userId} name={name} />
 			</div>
 			<div className="info-sec">
 				{username !== "" && (

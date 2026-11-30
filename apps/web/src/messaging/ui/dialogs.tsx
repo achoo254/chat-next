@@ -15,7 +15,7 @@ import type { Reader } from "../data/remote.ts";
 import { useChat, useMessage, useServices, useUser } from "../data/services.tsx";
 import { useNameOf } from "./chat-row.tsx";
 import { CommonChatsSection } from "./common-chats.tsx";
-import { ContactRow } from "./contact-row.tsx";
+import { ContactLine } from "./contact-row.tsx";
 import { Glyph } from "./glyphs.tsx";
 import { ChatAvatar, copyText, CopyButton, DialogHead, Modal, useDomId } from "./parts.tsx";
 import { usePresence, usePresenceText } from "./presence.tsx";
@@ -423,7 +423,7 @@ export function ProfileDialog({ userId, onClose }: CloseProps & { userId: number
 					)}
 					{!self && user !== undefined && !user.isBot && (
 						<div className="profile-sec">
-							<ContactRow userId={userId} name={name} />
+							<ContactLine userId={userId} name={name} />
 						</div>
 					)}
 				</div>

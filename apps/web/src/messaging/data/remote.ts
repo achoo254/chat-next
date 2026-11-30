@@ -25,6 +25,8 @@ export interface Person {
 	readonly presence: Presence;
 	/** file_id of the profile photo the viewer may see; absent without one. */
 	readonly photoId?: string;
+	/** The app a person of a synced chat is from ("telegram", "zalo"); absent for a Chat user. */
+	readonly externalSource?: string;
 }
 
 export type Role = "member" | "admin" | "owner";

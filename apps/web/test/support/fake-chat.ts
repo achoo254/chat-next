@@ -68,7 +68,7 @@ type MessageExtras = Pick<
 	| "silent"
 	| "sentViaAi"
 >;
-type UserExtras = { isBot?: boolean; username?: string; bio?: string; name?: string; deleted?: boolean; botInlinePlaceholder?: string };
+type UserExtras = { isBot?: boolean; username?: string; bio?: string; name?: string; deleted?: boolean; botInlinePlaceholder?: string; externalSource?: string };
 type ChatExtras = {
 	myRole?: MemberRole;
 	myPermissions?: number;

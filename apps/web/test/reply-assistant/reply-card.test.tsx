@@ -5,8 +5,9 @@
 // edit, or as a file's caption, records the outcome with how much changed;
 // a message that only followed a cleared draft records nothing. A newer
 // analysis that read as far shows in place of the old one.
+import { create } from "@bufbuild/protobuf";
 import { EventKeys } from "@achoo254/chat-core";
-import { DraftOutcome } from "@achoo254/chat-proto/reply_assistant";
+import { ContactApp, ContactProfileSchema, ContactRole, DraftOutcome, type ContactProfile } from "@achoo254/chat-proto/reply_assistant";
 import { ChatAnalyzeStatus } from "@achoo254/chat-proto/remote/remote";
 import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -172,5 +173,25 @@ describe("the reply assistant", () => {
 		events().emit(EventKeys.contactProfiles);
 		expect(await within(card).findByText("Anh Nam", {}, LONG)).toBeTruthy();
 		expect(within(card).queryByRole("button", { name: "Thêm vào danh bạ" })).toBeNull();
+	});
+
+	it("opens the profile form only with the stored profile in it, so saving keeps what it holds", async () => {
+		const { fixture, nam, chatId, reply } = setup("telegram");
+		const { machines } = await workMachine(device);
+		reply.inContacts = false;
+		let answer: (profiles: ContactProfile[]) => void = () => undefined;
+		reply.listed = new Promise((resolve) => {
+			answer = resolve;
+		});
+		renderReply(fixture, machines, reply, `/c/${chatId}`);
+		const card = await screen.findByRole("region", { name: "Trợ lý trả lời" }, LONG);
+		await userEvent.click(await within(card).findByRole("button", { name: "Thêm vào danh bạ" }, LONG));
+		const waiting = await screen.findByRole("dialog", { name: "Thêm vào danh bạ" }, LONG);
+		expect(within(waiting).getByRole("status").textContent).toBe("Đang tải…");
+		expect(within(waiting).queryByRole("button", { name: "Lưu" })).toBeNull();
+
+		answer([create(ContactProfileSchema, { userId: BigInt(nam), app: ContactApp.TELEGRAM, displayName: "Anh Nam", role: ContactRole.BOSS, department: "Kỹ thuật", aiSummary: "Hay hỏi tiến độ" })]);
+		expect(await screen.findByDisplayValue("Kỹ thuật", {}, LONG)).toBeTruthy();
+		expect(screen.getByDisplayValue("Hay hỏi tiến độ")).toBeTruthy();
 	});
 });

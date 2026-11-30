@@ -6,7 +6,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import type { EventBus } from "@achoo254/chat-core";
 import { ChatType } from "@achoo254/chat-proto/chats";
-import { ChatAnalysisSchema, ContactApp, ContactProfileSchema, ContactRole, ReplyAssistantService, type RecordDraftOutcomeRequest } from "@achoo254/chat-proto/reply_assistant";
+import { ChatAnalysisSchema, ContactApp, ContactProfileSchema, ContactRole, ReplyAssistantService, type ContactProfile, type RecordDraftOutcomeRequest } from "@achoo254/chat-proto/reply_assistant";
 import { ChatAnalyzeStatus, LoginState, type ChatAnalyze } from "@achoo254/chat-proto/remote/remote";
 import type { KeyPair, ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
 import { render } from "@testing-library/react";
@@ -53,6 +53,8 @@ export class ReplyServer {
 	draft = DRAFT;
 	pending = true;
 	inContacts = true;
+	/** The stored profiles, as listed. */
+	listed: Promise<ContactProfile[]> = Promise.resolve([]);
 	/** GetChatAnalysis fails. */
 	down = false;
 	/** What the stored analysis asks of a repository's AI, if anything. */
@@ -92,7 +94,7 @@ export class ReplyServer {
 					opusRunsLeft: 15,
 				};
 			},
-			listContactProfiles: () => ({ profiles: [] }),
+			listContactProfiles: async () => ({ profiles: await this.listed }),
 			recordDraftOutcome: (req) => {
 				this.outcomes.push(req);
 				return {};
