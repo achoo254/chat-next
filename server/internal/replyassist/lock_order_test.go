@@ -95,19 +95,6 @@ func TestReplyAssistantCallsAtOnce(t *testing.T) {
 	for round := range 25 {
 		f.exec(`DELETE FROM contact_profiles`)
 		f.people(6)
-		var items []overdueItem
-		rows, err := f.st.Pool().Query(ctx, `SELECT id, owner_id, chat_id FROM contact_open_items ORDER BY id DESC`)
-		if err != nil {
-			t.Fatal(err)
-		}
-		items, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (overdueItem, error) {
-			var it overdueItem
-			err := row.Scan(&it.ID, &it.Owner, &it.ChatID)
-			return it, err
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
 		group, dm := f.begin(groupChat, false), f.begin(dmChat, false)
 		result := func(chatID int64, b *appv1.BeginChatAnalysisResponse) func() error {
 			return func() error {
@@ -134,7 +121,7 @@ func TestReplyAssistantCallsAtOnce(t *testing.T) {
 					return err
 				})
 			},
-			func() error { return reminders.remindOwner(ctx, f.owner, items) },
+			func() error { return reminders.remindOwner(ctx, f.owner) },
 			func() error {
 				_, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, ChatID: dmChat})
 				return err

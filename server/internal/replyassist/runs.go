@@ -23,6 +23,8 @@ type Begin struct {
 	MachineID int64
 	ChatID    int64
 	Deep      bool
+	// NameMarks: the machine knows name marks, people and closed items.
+	NameMarks bool
 }
 
 // BeginChatAnalysis starts a run: it applies the machine and chat rules and
@@ -55,7 +57,7 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 		if err != nil {
 			return err
 		}
-		profiles, items, versions, err := chatProfilesForAI(ctx, tx, owner, c.ID)
+		texts, err := s.textsForAI(ctx, tx, owner, c, b.NameMarks)
 		if err != nil {
 			return err
 		}
@@ -83,7 +85,7 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 			VALUES ($1, $2, $3, $4, $5, $6, $7, true) RETURNING id`, owner, c.ID, b.MachineID, day, c.VisibleFrom, opus, b.Deep).Scan(&runID); err != nil {
 			return fmt.Errorf("replyassist: begin run: %w", err)
 		}
-		if err := keepHanded(ctx, tx, owner, c.ID, runID, handed{Profiles: versions}); err != nil {
+		if err := keepHanded(ctx, tx, owner, c.ID, runID, texts.handed); err != nil {
 			return err
 		}
 		u.Runs++
@@ -92,8 +94,9 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 		}
 		out = &appv1.BeginChatAnalysisResponse{
 			RunId: runID, FromSeq: from, ThroughSeq: c.LastSeq, PendingSeqs: seqs, Private: c.Private, PeerUserId: c.PeerID,
-			Profiles: profiles, OpenItems: items, VoiceExamples: voice, InboxLevel: inboxLevels[c.InboxLevel], Opus: opus,
+			Profiles: contactProfiles(texts.profiles), OpenItems: openItems(texts.items), VoiceExamples: voice, InboxLevel: inboxLevels[c.InboxLevel], Opus: opus,
 			RunsLeft: u.runsLeft(), OpusRunsLeft: u.opusLeft(), Instructions: settings.Instructions,
+			NameMarks: texts.handed.Marks, NameMarksKey: texts.handed.Key, People: texts.people, ClosedItems: openItems(texts.closed),
 		}
 		return nil
 	})

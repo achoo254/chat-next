@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	appv1 "app.local/server/gen/app/v1"
+	"app.local/server/internal/namemarks"
 )
 
 // Field bounds, in characters.
@@ -62,16 +63,31 @@ func reverse[E comparable](m map[E]string, name string) E {
 // multiline).
 func cleanText(s string, limit int, multiline bool) (string, bool) {
 	s = strings.TrimSpace(s)
-	if !utf8.ValidString(s) || utf8.RuneCountInString(s) > limit {
+	if utf8.RuneCountInString(s) > limit {
 		return "", false
+	}
+	return s, plainText(s, multiline)
+}
+
+// cleanMarked is cleanText of many lines for a text to store with name
+// marks, each counted as the longest name.
+func cleanMarked(s string, limit int) (string, bool) {
+	s = strings.TrimSpace(s)
+	return s, namemarks.Length(s) <= limit && plainText(s, true)
+}
+
+// plainText reports whether s is valid UTF-8 without control characters.
+func plainText(s string, multiline bool) bool {
+	if !utf8.ValidString(s) {
+		return false
 	}
 	for _, r := range s {
 		allowed := multiline && (r == '\n' || r == '\t')
 		if unicode.IsControl(r) && !allowed {
-			return "", false
+			return false
 		}
 	}
-	return s, true
+	return true
 }
 
 // cleanList trims each entry, drops empty ones and checks the bounds.

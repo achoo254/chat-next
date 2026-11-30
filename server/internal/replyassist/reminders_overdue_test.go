@@ -125,6 +125,10 @@ func TestOverdueRemindersRetryAfterAFailedSend(t *testing.T) {
 		t.Fatal("a failed send marked the item")
 	}
 	n.sendErr = nil
+	if err := r.RemindOverdue(ctx); err != nil || f.reminded(first) {
+		t.Fatalf("its claim was taken before its time: %v", err)
+	}
+	f.late()
 	if err := r.RemindOverdue(ctx); err != nil || !f.reminded(first) || len(n.take()) != 1 {
 		t.Fatalf("retry: %v", err)
 	}

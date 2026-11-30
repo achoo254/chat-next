@@ -585,9 +585,12 @@ type OpenItem struct {
 	// The analysis that found it; 0 when that analysis is gone.
 	SourceAnalysisId int64 `protobuf:"varint,8,opt,name=source_analysis_id,json=sourceAnalysisId,proto3" json:"source_analysis_id,omitempty"`
 	// When the overdue reminder went out; 0 before.
-	RemindedAt    int64 `protobuf:"varint,9,opt,name=reminded_at,json=remindedAt,proto3" json:"reminded_at,omitempty"`
-	CreatedAt     int64 `protobuf:"varint,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     int64 `protobuf:"varint,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	RemindedAt int64 `protobuf:"varint,9,opt,name=reminded_at,json=remindedAt,proto3" json:"reminded_at,omitempty"`
+	CreatedAt  int64 `protobuf:"varint,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt  int64 `protobuf:"varint,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// When it was closed; 0 while open, for items closed before the server
+	// kept it, and from older servers.
+	ClosedAt      int64 `protobuf:"varint,12,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -695,6 +698,13 @@ func (x *OpenItem) GetCreatedAt() int64 {
 func (x *OpenItem) GetUpdatedAt() int64 {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return 0
+}
+
+func (x *OpenItem) GetClosedAt() int64 {
+	if x != nil {
+		return x.ClosedAt
 	}
 	return 0
 }
@@ -883,8 +893,13 @@ type GetChatAnalysisResponse struct {
 	// Who sent the newest of pending_seqs; 0 when nothing waits (and from
 	// older servers).
 	NewestPendingFromId int64 `protobuf:"varint,9,opt,name=newest_pending_from_id,json=newestPendingFromId,proto3" json:"newest_pending_from_id,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// People of profiles whose ai_summary and ai_topics a run of this chat
+	// neither reads nor changes: they come from a chat the user hides from
+	// AI, or name a person AI may not be told of. Who that is, is not said.
+	// Empty from older servers.
+	WithheldSummaryUserIds []int64 `protobuf:"varint,10,rep,packed,name=withheld_summary_user_ids,json=withheldSummaryUserIds,proto3" json:"withheld_summary_user_ids,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *GetChatAnalysisResponse) Reset() {
@@ -978,6 +993,13 @@ func (x *GetChatAnalysisResponse) GetNewestPendingFromId() int64 {
 		return x.NewestPendingFromId
 	}
 	return 0
+}
+
+func (x *GetChatAnalysisResponse) GetWithheldSummaryUserIds() []int64 {
+	if x != nil {
+		return x.WithheldSummaryUserIds
+	}
+	return nil
 }
 
 type ListContactProfilesRequest struct {
@@ -2593,7 +2615,7 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"updated_at\x18\r \x01(\x03B\x020\x02R\tupdatedAt\x12&\n" +
 	"\x0fopen_item_count\x18\x0e \x01(\x05R\ropenItemCount\x12#\n" +
 	"\brevision\x18\x0f \x01(\x03B\x020\x02H\x00R\brevision\x88\x01\x01B\v\n" +
-	"\t_revision\"\x9c\x03\n" +
+	"\t_revision\"\xbd\x03\n" +
 	"\bOpenItem\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12*\n" +
 	"\x0fprofile_user_id\x18\x02 \x01(\x03B\x020\x02R\rprofileUserId\x12\x1b\n" +
@@ -2609,7 +2631,8 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"created_at\x18\n" +
 	" \x01(\x03B\x020\x02R\tcreatedAt\x12!\n" +
 	"\n" +
-	"updated_at\x18\v \x01(\x03B\x020\x02R\tupdatedAt\"\x96\x02\n" +
+	"updated_at\x18\v \x01(\x03B\x020\x02R\tupdatedAt\x12\x1f\n" +
+	"\tclosed_at\x18\f \x01(\x03B\x020\x02R\bclosedAt\"\x96\x02\n" +
 	"\fChatAnalysis\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12\x1b\n" +
 	"\achat_id\x18\x02 \x01(\x03B\x020\x02R\x06chatId\x12#\n" +
@@ -2626,7 +2649,7 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\t \x01(\x03B\x020\x02R\tcreatedAt\"5\n" +
 	"\x16GetChatAnalysisRequest\x12\x1b\n" +
-	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\"\x9d\x03\n" +
+	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\"\xdc\x03\n" +
 	"\x17GetChatAnalysisResponse\x120\n" +
 	"\banalysis\x18\x01 \x01(\v2\x14.app.v1.ChatAnalysisR\banalysis\x122\n" +
 	"\bprofiles\x18\x02 \x03(\v2\x16.app.v1.ContactProfileR\bprofiles\x12/\n" +
@@ -2637,7 +2660,9 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\truns_left\x18\x06 \x01(\x05R\brunsLeft\x12$\n" +
 	"\x0eopus_runs_left\x18\a \x01(\x05R\fopusRunsLeft\x12.\n" +
 	"\atrigger\x18\b \x01(\x0e2\x14.app.v1.ReplyTriggerR\atrigger\x127\n" +
-	"\x16newest_pending_from_id\x18\t \x01(\x03B\x020\x02R\x13newestPendingFromId\"B\n" +
+	"\x16newest_pending_from_id\x18\t \x01(\x03B\x020\x02R\x13newestPendingFromId\x12=\n" +
+	"\x19withheld_summary_user_ids\x18\n" +
+	" \x03(\x03B\x020\x02R\x16withheldSummaryUserIds\"B\n" +
 	"\x1aListContactProfilesRequest\x12$\n" +
 	"\x03app\x18\x01 \x01(\x0e2\x12.app.v1.ContactAppR\x03app\"Q\n" +
 	"\x1bListContactProfilesResponse\x122\n" +

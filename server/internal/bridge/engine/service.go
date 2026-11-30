@@ -69,7 +69,8 @@ type runnerHandle struct {
 // New builds the engine; Run starts it.
 func New(cfg Config, d Deps) *Engine {
 	cfg = cfg.withDefaults()
-	return &Engine{cfg: cfg, db: &db{pool: d.Pool, tenantID: cfg.TenantID, phones: phone.NewHasher(d.PhoneKey)}, chat: d.Chat, box: d.Box,
+	people := &peopleNotice{tell: d.Chat.AnnounceContactProfile, logger: d.Logger}
+	return &Engine{cfg: cfg, db: &db{pool: d.Pool, tenantID: cfg.TenantID, phones: phone.NewHasher(d.PhoneKey), people: people}, chat: d.Chat, box: d.Box,
 		adapters: d.Adapters, logger: d.Logger, limiter: d.Limiter, mediaSvc: d.Media, runners: map[int64]*runnerHandle{}}
 }
 

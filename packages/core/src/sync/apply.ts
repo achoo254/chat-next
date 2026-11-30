@@ -213,6 +213,7 @@ export function applyBody(body: UpdateBody, ctx: ApplyContext): void {
 			return;
 		case "dialog_hidden_from_ai":
 			putHiddenFromAi(w, body.chatId, body.hidden);
+			w.emit(EventKeys.hiddenFromAi);
 			return;
 		case "dialog_inbox_level":
 			putInboxLevel(w, body.chatId, body.level);

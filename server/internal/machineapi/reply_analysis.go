@@ -65,7 +65,7 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, req *connect.Request[ap
 		return nil, err
 	}
 	out, err := s.cfg.Replies.BeginChatAnalysis(ctx, machine.UserID, replyassist.Begin{
-		MachineID: machine.ID, ChatID: req.Msg.GetChatId(), Deep: req.Msg.GetDeep(),
+		MachineID: machine.ID, ChatID: req.Msg.GetChatId(), Deep: req.Msg.GetDeep(), NameMarks: req.Msg.GetNameMarks(),
 	})
 	if err != nil {
 		return nil, s.replyError(ctx, req.Spec().Procedure, err)

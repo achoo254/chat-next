@@ -193,6 +193,9 @@ message OpenItem {
   int64 reminded_at = 9 [jstype = JS_NUMBER];
   int64 created_at = 10 [jstype = JS_NUMBER];
   int64 updated_at = 11 [jstype = JS_NUMBER];
+  // When it was closed; 0 while open, for items closed before the server
+  // kept it, and from older servers.
+  int64 closed_at = 12 [jstype = JS_NUMBER];
 }
 
 // One stored analysis of a chat. The server keeps the 5 newest per chat.
@@ -242,6 +245,11 @@ message GetChatAnalysisResponse {
   // Who sent the newest of pending_seqs; 0 when nothing waits (and from
   // older servers).
   int64 newest_pending_from_id = 9 [jstype = JS_NUMBER];
+  // People of profiles whose ai_summary and ai_topics a run of this chat
+  // neither reads nor changes: they come from a chat the user hides from
+  // AI, or name a person AI may not be told of. Who that is, is not said.
+  // Empty from older servers.
+  repeated int64 withheld_summary_user_ids = 10 [jstype = JS_NUMBER];
 }
 
 message ListContactProfilesRequest {

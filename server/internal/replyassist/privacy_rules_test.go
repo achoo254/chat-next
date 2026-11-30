@@ -245,17 +245,20 @@ func TestItemPutOffWhileRemindingWaits(t *testing.T) {
 	ctx := context.Background()
 	r, n := f.newReminders(t)
 	f.profile(f.peer)
-	old := f.clock.Add(-time.Hour)
-	id := f.item(f.peer, dmChat, "Gửi báo cáo", f.clock.Add(time.Hour), "open")
-	stale := []overdueItem{{ID: id, Owner: f.owner, ChatID: dmChat, Text: "Gửi báo cáo", Name: "peer", Due: old}}
-	if err := r.remindOwner(ctx, f.owner, stale); err != nil {
+	id := f.item(f.peer, dmChat, "Gửi báo cáo", f.clock.Add(-time.Hour), "open")
+	putOff := f.tx()
+	f.in(putOff, `UPDATE contact_open_items SET due_at = $1`, f.clock.Add(time.Hour))
+	reminding := async(func() error { return r.remindOwner(ctx, f.owner) })
+	f.waitBlocked(1)
+	if err := putOff.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
+	finished(t, "the reminder", reminding)
 	if sent := n.take(); len(sent) != 0 || f.reminded(id) {
 		t.Fatalf("reminded of the old due time: %q", sent)
 	}
 	f.clock = f.clock.Add(2 * time.Hour)
-	if err := r.remindOwner(ctx, f.owner, stale); err != nil {
+	if err := r.remindOwner(ctx, f.owner); err != nil {
 		t.Fatal(err)
 	}
 	if sent := n.take(); len(sent) != 1 || !strings.Contains(sent[0], "hạn 11:00 29/11/2026") {

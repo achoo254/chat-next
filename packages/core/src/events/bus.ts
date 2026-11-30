@@ -27,6 +27,8 @@ export const EventKeys = {
 	chatAnalysis: (chatId: number): string => `chat_analysis:${chatId}`,
 	/** The user's contact profiles or their open items changed (list them again). */
 	contactProfiles: "contact_profiles",
+	/** A chat was hidden from the user's AI or shown to it: what AI may use of other chats and people changed too. */
+	hiddenFromAi: "hidden_from_ai",
 	/** The account was synced anew (too much was missed): hints were lost, read again what they tell of. */
 	accountReset: "account_reset",
 	outbox: "outbox",
