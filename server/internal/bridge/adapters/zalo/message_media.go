@@ -43,16 +43,19 @@ const mediaURLMax = 2048
 // mediaFileNameMax bounds the name of a file, in bytes.
 const mediaFileNameMax = 255
 
-// mediaTimeout bounds one file download, body included (25 MiB at least
+// mediaTimeout bounds one file download, body included (100 MiB at least
 // ~1.7 Mbit/s); the engine also gives up a download idle for a minute.
-const mediaTimeout = 2 * time.Minute
+const mediaTimeout = 8 * time.Minute
 
 // mediaHostSuffixes are the only hosts a file of a message is downloaded from.
 // Zalo puts the href on its own CDN; this list is the one an independent zca-js
 // client downloads from without the session (OpenClaw zalouser, monitor.ts:
 // "*.zdn.vn", "*.dlfl.vn", "*.flchat.vn", "*.dlmd.me"), plus zadn.vn, the image
-// CDN of profile photos (avatarHostSuffix).
-var mediaHostSuffixes = []string{".zdn.vn", ".zadn.vn", ".dlfl.vn", ".flchat.vn", ".dlmd.me"}
+// CDN of profile photos (avatarHostSuffix), and the other file hosts Zalo's own
+// web and desktop client may connect to (its Content-Security-Policy; a file on
+// dlfl.vn is redirected to flchat.vn). Each of those domains is served by Zalo's own name servers (zadns, checked 30/11/2026).
+var mediaHostSuffixes = []string{".zdn.vn", ".zadn.vn", ".dlfl.vn", ".flchat.vn", ".dlmd.me",
+	".mdchat.me", ".pchat.vn", ".dlfl.me", ".dlfl.info", ".z-cdn.me"}
 
 // mediaAllowed reports whether a file URL may be kept and fetched.
 func mediaAllowed(raw string) bool {
@@ -156,6 +159,22 @@ func fileContent(content json.RawMessage, kind, label string) (string, []bridge.
 		return label, nil
 	}
 	return "", []bridge.Media{{Ref: mediaRef + att.Href, Kind: kind, Name: name, Size: paramsFileSize(att.Params)}}
+}
+
+// refusedFileHost reports whether ev carries a file whose URL is not one the adapter
+// fetches, and the host it names (logHost): the message is then only a label, and the
+// log has to tell which host to look into.
+func refusedFileHost(ev wireEvent) (string, bool) {
+	switch string(ev.MsgType) {
+	case msgTypePhoto, msgTypeFile, msgTypeVideo:
+	default:
+		return "", false
+	}
+	var att attachment
+	if err := json.Unmarshal(ev.Content, &att); err != nil || mediaAllowed(att.Href) {
+		return "", false
+	}
+	return logHost(att.Href), true
 }
 
 // paramsFileSize is the size an attachment's params state, 0 when unknown.

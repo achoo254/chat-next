@@ -15,10 +15,6 @@ import (
 	"app.local/server/internal/media"
 )
 
-// defaultMediaMax is the largest file the bridge copies, in bytes: bigger
-// ones stay in the other app and the message says so.
-const defaultMediaMax = 25 << 20
-
 // tgsMime is the type of Telegram's animated stickers: gzipped Lottie JSON.
 const tgsMime = "application/x-tgsticker"
 
@@ -127,6 +123,7 @@ func (r *runner) copyFile(ctx context.Context, m bridge.Message) (*appv1.Message
 	}
 	limit := r.e.cfg.MediaMaxBytes
 	if med.Size > limit {
+		r.logTooLarge(med, med.Size)
 		return nil, nil
 	}
 	stream, err := retryRateLimit(ctx, func() (bridge.MediaStream, error) {
@@ -145,6 +142,11 @@ func (r *runner) copyFile(ctx context.Context, m bridge.Message) (*appv1.Message
 	return r.storeStream(ctx, med, kind, stream)
 }
 
+// logTooLarge tells that a file stays in the other app because of its size.
+func (r *runner) logTooLarge(med bridge.Media, size int64) {
+	r.logger.Info("a file over the copy limit is imported as a label", "kind", med.Kind, "size", size, "limit", r.e.cfg.MediaMaxBytes)
+}
+
 // storeStream stores the file of stream as a file of the account's owner and
 // closes the stream. It returns nil, nil for a file over the cap and for a
 // failed store (the caller then keeps its label).
@@ -152,6 +154,7 @@ func (r *runner) storeStream(ctx context.Context, med bridge.Media, kind appv1.M
 	limit := r.e.cfg.MediaMaxBytes
 	defer func() { _ = stream.Close() }()
 	if size := stream.Size(); size > limit {
+		r.logTooLarge(med, size)
 		return nil, nil
 	}
 	body, unwatch := watched(ctx, stream)

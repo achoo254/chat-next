@@ -112,6 +112,30 @@ func (it *ImportTx) SetOwnerDialogPinned(ctx context.Context, pinned bool) (bool
 	return true, nil
 }
 
+// PinOwnerCloud marks the chat as the owner's storage conversation in the other app
+// (external_chats.cloud), which lists it above the owner's other pins, and pins it
+// whatever the limit of pinned chats. Once marked it changes nothing: the owner may
+// have unpinned the chat since.
+func (it *ImportTx) PinOwnerCloud(ctx context.Context) error {
+	if err := lockPins(ctx, it.t, it.owner); err != nil {
+		return err
+	}
+	tag, err := it.t.tx.Exec(ctx, `UPDATE external_chats SET cloud = true WHERE chat_id = $1 AND NOT cloud`, it.c.ID)
+	if err != nil {
+		return fmt.Errorf("chat: mark cloud chat: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return nil
+	}
+	if _, err := it.t.tx.Exec(ctx, `
+		UPDATE chat_members SET pin_rank = (SELECT coalesce(max(pin_rank), 0) + 1 FROM chat_members WHERE user_id = $2 AND left_at IS NULL)
+		WHERE chat_id = $1 AND user_id = $2 AND left_at IS NULL AND pin_rank IS NULL`, it.c.ID, it.owner); err != nil {
+		return fmt.Errorf("chat: pin cloud chat: %w", err)
+	}
+	_, err = it.t.s.announcePins(ctx, it.t, it.owner)
+	return err
+}
+
 // MarkOwnerTopicRead moves the owner's read position of one topic of a forum up to upToSeq,
 // as the other app says they read that topic there. It never moves back. It reports whether
 // the position moved; the owner's sessions then get the topic's new count.

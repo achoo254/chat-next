@@ -1,39 +1,33 @@
-// The Observe tab and "Phiên Claude Code trên máy": an older tunelo gets a
+// The Observe tab: an older tunelo gets a
 // note to update and no request; a thread with no session says so; a watched
 // session shows its frame with the repository's usage link, a refusal offers
-// to try again, and leaving the tab stops watching. The machine's list shows
-// the user's 20 newest sessions and opens each in its thread's tab or by its
-// own id. The station table and its names in every language.
+// to try again, and leaving the tab stops watching. The station table and its
+// names in every language.
 import { create } from "@bufbuild/protobuf";
 import {
 	ErrorCode,
 	ErrorReason,
-	LocalSessionSchema,
 	MachineInfoSchema,
 	ObservatoryContentResultSchema,
 	ObservatoryContentState,
 	ObservatorySessionInfoSchema,
 	ObservatoryStationResultSchema,
 	ObservatorySessionListResultSchema,
-	ObservatorySessionSource,
-	SessionListResultSchema,
 } from "@achoo254/chat-proto/remote/remote";
-import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { I18nProvider } from "../../../src/i18n/i18n.tsx";
 import { enMachines } from "../../../src/machines/copy-en.ts";
 import { viMachines } from "../../../src/machines/copy-vi.ts";
 import { zhCNMachines } from "../../../src/machines/copy-zh-CN.ts";
 import { RemoteError } from "../../../src/machines/link/machine-link.ts";
 import LiveMapView from "../../../src/machines/observatory/live-map-view.tsx";
-import { MachineClaudeSessions, shownSessions, SESSIONS_SHOWN } from "../../../src/machines/observatory/machine-claude-sessions.tsx";
 import { orderedStations, STATION_CATALOG, STATION_CODES, stationOf } from "../../../src/machines/observatory/station-catalog.ts";
 import { sessionSink, useEventContent, useStationDrill, useThreadSessions, type Held } from "../../../src/machines/observatory/use-observatory-session.ts";
 import { snapshotFromWire } from "../../../src/machines/observatory/live-map-types.ts";
 import { FakeLink, wireEvents, wireSnapshot } from "./fake-observatory-link.ts";
-import { info as sessionInfo } from "./live-map-fixtures.ts";
 
 const wrap = (node: ReactNode) => render(<I18nProvider>{node}</I18nProvider>);
 const machineInfo = (agentVersion: string) => create(MachineInfoSchema, { agentVersion });
@@ -169,58 +163,6 @@ describe("what the viewer asks of a session", () => {
 		rerender({ online: false });
 		rerender({ online: true });
 		expect(fake.sent.filter((b) => b.case === "observatorySessionList")).toHaveLength(2);
-	});
-});
-
-describe("Claude Code sessions on the machine", () => {
-	beforeEach(() => {
-		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(Date.UTC(2026, 10, 23, 4, 0));
-	});
-	afterEach(() => vi.useRealTimers());
-
-	it("keeps the user's own sessions, newest first, at most 20", () => {
-		const many = Array.from({ length: 30 }, (_, i) => sessionInfo({ sessionId: `s${i}`, startedAt: i }));
-		const shown = shownSessions([...many, sessionInfo({ sessionId: "advisor", internalLabel: "advisor", startedAt: 100 })]);
-		expect(shown).toHaveLength(SESSIONS_SHOWN);
-		expect(shown[0]?.sessionId).toBe("s29");
-		expect(shown.some((s) => s.sessionId === "advisor")).toBe(false);
-	});
-
-	it("lists each session's repository, kind, start and state, and opens it in its thread or by its id", async () => {
-		const fake = new FakeLink();
-		wrap(<MachineClaudeSessions machine="1" link={fake.link} online />);
-		expect(fake.sent.map((b) => b.case)).toEqual(["observatorySessionList", "sessionList"]);
-		fake.answer({
-			case: "observatorySessionListResult",
-			value: create(ObservatorySessionListResultSchema, {
-				sessions: [
-					create(ObservatorySessionInfoSchema, { sessionId: "cli-1", projectKey: "github.com/acme/app", source: ObservatorySessionSource.CLI, startedAt: BigInt(Date.UTC(2026, 10, 23, 3, 0)) }),
-					create(ObservatorySessionInfoSchema, { sessionId: "sdk-1", projectKey: "scratch", source: ObservatorySessionSource.SDK, startedAt: 1n, endedAt: 2n }),
-				],
-			}),
-		});
-		fake.answer({ case: "sessionListResult", value: create(SessionListResultSchema, { sessions: [create(LocalSessionSchema, { sessionId: "sdk-1", threadId: "thr" })] }) });
-		await flush();
-		const rows = screen.getAllByRole("listitem");
-		expect(rows).toHaveLength(2);
-		const cli = within(rows[0] ?? document.body);
-		expect(cli.getByText("github.com/acme/app")).toBeTruthy();
-		expect(cli.getByText(t.sessions.running)).toBeTruthy();
-		expect(cli.getByText(/^CLI · bắt đầu /)).toBeTruthy();
-		expect(cli.getByRole("link").getAttribute("href")).toBe("/ai/1/observe/cli-1");
-		const sdk = within(rows[1] ?? document.body);
-		expect(sdk.getByText(t.sessions.noRepo)).toBeTruthy();
-		expect(sdk.getByText(t.sessions.ended)).toBeTruthy();
-		expect(sdk.getByRole("link").getAttribute("href")).toBe("/ai/1/s/thr/observe");
-	});
-
-	it("asks an older tunelo to update", async () => {
-		const fake = new FakeLink();
-		wrap(<MachineClaudeSessions machine="1" link={fake.link} online />);
-		fake.reject(new RemoteError(ErrorCode.INVALID, "unknown", ErrorReason.UNSUPPORTED_REQUEST));
-		fake.reject(new RemoteError(ErrorCode.INVALID, "unknown", ErrorReason.UNSUPPORTED_REQUEST));
-		await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(t.needsUpdate));
 	});
 });
 

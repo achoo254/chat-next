@@ -1721,20 +1721,6 @@ export const viMachines = {
 			TESTING: "Kiểm thử",
 			GIT: "Git · CI/CD",
 		},
-		/** "Phiên Claude Code trên máy" on a machine's page (machine-claude-sessions.tsx). */
-		sessions: {
-			title: "Phiên Claude Code trên máy",
-			note: "Các phiên gần đây Observatory ghi lại trên máy, kể cả phiên mở ngoài ứng dụng. Chọn một phiên để quan sát.",
-			empty: "Chưa có phiên Claude Code nào được ghi lại trên máy.",
-			refresh: "Tải lại danh sách",
-			running: "Đang chạy",
-			ended: "Đã xong",
-			source: { sdk: "Ứng dụng", terminal: "Terminal", cli: "CLI", unknown: "Không rõ" },
-			startedAt: (time: string) => `bắt đầu ${time}`,
-			noRepo: "Thư mục tạm",
-			open: "Quan sát",
-			openOf: (repo: string) => `Quan sát phiên ở ${repo}`,
-		},
 	},
 };
 

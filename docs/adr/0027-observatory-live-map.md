@@ -20,7 +20,7 @@ chạy được trên điện thoại (web, PWA, app Capacitor); CSP prod không
 ### Cảnh
 
 - **Tab thứ ba "Quan sát" thay "Văn phòng".** Đường dẫn `…/office` cũ và chế độ "office" đã nhớ trên thiết bị mở Quan sát. Web bật tab khi máy đủ bản
-  (`AGENT_LIVE_MAP` trong `apps/web/src/machines/agent-version.ts`). Phiên CLI mở từ danh sách "Phiên Claude Code trên máy" ở trang máy.
+  (`AGENT_LIVE_MAP` trong `apps/web/src/machines/agent-version.ts`). Phiên CLI mở theo địa chỉ `/ai/<máy>/observe/<mã phiên>` (danh sách phiên ở trang máy đã bỏ 30/11/2026).
 - **Live Map 2D bằng PixiJS v8** (phiên bản ghim chính xác trong `apps/web/package.json`): một tấm nền 2560×1920 (bản 1280×960 khi khung hẹp, GPU
   không nhận ảnh 2560 hoặc người dùng tiết kiệm dữ liệu) với mười trạm (Lõi AI, Điều phối agent, Hệ thống tệp, Kho bộ nhớ, Thư viện kỹ năng, Trạm MCP, API bên ngoài, Sandbox,
   Phòng kiểm thử, Git và CI/CD), bàn của người dùng, cổng bảo mật và màn giám sát. Bảng trạm ở một chỗ

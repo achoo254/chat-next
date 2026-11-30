@@ -29099,6 +29099,13 @@ var Zalo = class {
   }
 };
 
+// src/cloud.mjs
+function cloudIdOf(api2) {
+  const id = api2.getContext().loginInfo?.send2me_id;
+  const text = typeof id === "number" || typeof id === "string" ? String(id) : "";
+  return /^[1-9][0-9]{0,19}$/.test(text) ? text : "";
+}
+
 // src/egress-guard.mjs
 var import_node_net = __toESM(require("node:net"), 1);
 var ALLOWED = /(^|\.)zalo\.me$/i;
@@ -29697,7 +29704,7 @@ function sendMediaFailure(error) {
 }
 
 // src/entry.mjs
-var PROTOCOL = 14;
+var PROTOCOL = 15;
 var TOPIC_POLL = 3;
 var POLL_REFUSED = "poll_refused";
 var HISTORY_TIMEOUT_MS = 1e4;
@@ -29735,7 +29742,7 @@ function announce(loggedIn) {
     emit({ ev: "error", code: "no_account", message: "error" });
     return false;
   }
-  emit({ ev: "account", uid: text });
+  emit({ ev: "account", uid: text, cloudId: cloudIdOf(loggedIn) });
   return true;
 }
 var lookupPeer = null;

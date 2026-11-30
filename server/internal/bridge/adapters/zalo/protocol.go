@@ -26,8 +26,9 @@ import (
 // undo and history name a group (group), and reads the name and photo of groups (group_info); version 14
 // gives a group message its mentions and a poll message its poll, lets send carry mentions, reads, votes in,
 // closes and creates polls (poll_read, poll_vote, poll_lock, poll_create), tells a poll that changed (poll),
-// and names the poll of a poll message of a history page.
-const protocolVersion = 14
+// and names the poll of a poll message of a history page; version 15 gives the account event the id of the
+// account's own storage conversation (cloudId).
+const protocolVersion = 15
 
 // maxLineBytes bounds one line of the sidecar's stdout. A QR image is about
 // 10 KiB and a text message far less; a longer line is a broken sidecar.
@@ -173,6 +174,8 @@ type wireEvent struct {
 	Image    string          `json:"image"`
 	Session  json.RawMessage `json:"session"`
 	UID      looseString     `json:"uid"`
+	// CloudID is the account's own storage conversation (account event), "" when unknown.
+	CloudID looseString `json:"cloudId"`
 	// message
 	Thread   string          `json:"thread"`
 	Self     bool            `json:"self"`

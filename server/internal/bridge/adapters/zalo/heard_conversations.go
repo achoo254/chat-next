@@ -37,6 +37,8 @@ type heardAccount struct {
 	// sends waiting for the message of the poll they made.
 	polls     *boundedIDMap
 	pollWaits map[string]chan string
+	// cloud is the account's own storage conversation, "" until Zalo named it.
+	cloud string
 }
 
 type heardConversation struct {

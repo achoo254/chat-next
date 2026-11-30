@@ -6,7 +6,6 @@ import { create } from "@bufbuild/protobuf";
 import {
 	ErrorCode,
 	ErrorReason,
-	LocalSessionSchema,
 	ObservatoryBottleneckSchema,
 	ObservatoryContentResultSchema,
 	ObservatoryContentState,
@@ -17,7 +16,6 @@ import {
 	ObservatorySessionInfoSchema,
 	ObservatorySessionListResultSchema,
 	ObservatorySessionSource,
-	SessionListResultSchema,
 } from "@achoo254/chat-proto/remote/remote";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OfflineError, RemoteError } from "../../../src/machines/link/machine-link.ts";
@@ -33,7 +31,6 @@ import {
 	eventContent,
 	stationDrill,
 	threadSessions,
-	threadsBySession,
 	watchSession,
 	WATCH_RETRY_MS,
 	type WatchSink,
@@ -125,26 +122,6 @@ describe("Observatory's requests", () => {
 		});
 		expect((await listed).map((s) => s.sessionId)).toEqual(["after-clear", "before-clear"]);
 		expect(fake.sent[0]).toEqual({ case: "observatorySessionList", value: { limit: 50, threadId: "t1" } });
-	});
-
-	it("finds the thread holding each session from the machine's transcripts", async () => {
-		const fake = new FakeLink();
-		const byId = threadsBySession(fake.link, "claude");
-		fake.answer({
-			case: "sessionListResult",
-			value: create(SessionListResultSchema, {
-				sessions: [
-					create(LocalSessionSchema, { sessionId: "old", threadId: "t1", updatedAt: 1n }),
-					create(LocalSessionSchema, { sessionId: "new", threadId: "t1", updatedAt: 9n }),
-					create(LocalSessionSchema, { sessionId: "free", threadId: "", updatedAt: 5n }),
-				],
-			}),
-		});
-		expect([...(await byId)]).toEqual([
-			["new", "t1"],
-			["old", "t1"],
-		]);
-		expect(fake.sent[0]).toEqual({ case: "sessionList", value: { provider: "claude", dir: "", limit: 100 } });
 	});
 
 	it("asks an event's content by id, and gives no text unless it is stored", async () => {

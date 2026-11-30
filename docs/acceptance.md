@@ -63,7 +63,7 @@ Cột "Kết quả" để người nghiệm thu ghi Đạt / Không đạt kèm 
 ### Quan sát (Live Map)
 
 Cần một máy chạy `tunelo` 3.26.0 trở lên có Observatory bật (`tunelo observatory status`). Mở AI Agent › một phiên Claude Code › tab "Quan sát"; phiên
-terminal hay CLI mở ngoài app thì chọn ở trang máy › "Phiên Claude Code trên máy". Quyết định: [ADR 0027](adr/0027-observatory-live-map.md); khung và cam
+terminal hay CLI mở ngoài app thì mở địa chỉ `/ai/<máy>/observe/<mã phiên>`. Quyết định: [ADR 0027](adr/0027-observatory-live-map.md); khung và cam
 kết dữ liệu: [`observatory-wire.md`](observatory-wire.md); dữ liệu trên máy: [`privacy/data-inventory.md`](privacy/data-inventory.md) mục "Observatory
 trên máy". Bật `localStorage["observe.animationLog"] = "1"` để có nhật ký hoạt ảnh (`window.__liveMap`) khi đo độ trễ và đếm khung hình. Ghi số đo
 vào báo cáo nghiệm thu.

@@ -122,6 +122,7 @@ func (a *Adapter) listen(ctx context.Context, st *listening, sub *subscription, 
 			if err := a.checkAccount(st, string(ev.UID)); err != nil {
 				return err
 			}
+			heard.rememberCloud(string(ev.CloudID))
 		case evListener:
 			if err := a.listenerState(st, ev); err != nil {
 				return err
@@ -216,6 +217,10 @@ func (a *Adapter) deliver(ctx context.Context, heard *heardAccount, own *sentLog
 		fields, params, action := contentShape(ev.Content)
 		a.logger.Info("zalo message type not supported", "msg_type", safeCode(strings.ReplaceAll(string(ev.MsgType), ".", "_")),
 			"action", action, "fields", fields, "params", params)
+	}
+	if host, refused := refusedFileHost(ev); refused {
+		a.logger.Warn("zalo file is not on a known host; the message is imported with a label",
+			"msg_type", safeCode(strings.ReplaceAll(string(ev.MsgType), ".", "_")), "host", host)
 	}
 	heard.record(conv, m)
 	heard.rememberClientID(m.ID, string(ev.CliMsgID))
