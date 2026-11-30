@@ -1669,18 +1669,5 @@ export const zhCNMachines: MachinesCopy = {
 			TESTING: "测试",
 			GIT: "Git · CI/CD",
 		},
-		sessions: {
-			title: "机器上的 Claude Code 会话",
-			note: "Observatory 在机器上记录的近期会话，包括在应用外打开的会话。选择一个进行观察。",
-			empty: "机器上还没有记录任何 Claude Code 会话。",
-			refresh: "重新加载列表",
-			running: "运行中",
-			ended: "已结束",
-			source: { sdk: "应用", terminal: "终端", cli: "CLI", unknown: "未知" },
-			startedAt: (time: string) => `${time} 开始`,
-			noRepo: "临时文件夹",
-			open: "观察",
-			openOf: (repo: string) => `观察 ${repo} 中的会话`,
-		},
 	},
 };

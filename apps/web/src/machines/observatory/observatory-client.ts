@@ -86,19 +86,6 @@ export async function earlierEvents(link: Pick<ObservatoryLink, "request">, sess
 	return { events: frame.body.value.events.map(eventFromWire), earlier: frame.body.value.earlier };
 }
 
-/** Transcripts looked at when matching sessions to threads (the machine's list of sessions carries no thread). */
-const HELD_SESSIONS_LIMIT = 100;
-
-/** The machine's transcripts of `provider` that a thread holds, most recently changed first, as its session list (SessionList) says. */
-async function heldSessions(link: Pick<ObservatoryLink, "request">, provider: string): Promise<{ sessionId: string; threadId: string }[]> {
-	const frame = await link.request({ case: "sessionList", value: { provider, dir: "", limit: HELD_SESSIONS_LIMIT } }, OBSERVATORY_TIMEOUT_MS);
-	if (frame.body.case !== "sessionListResult") throw new Error(`unexpected answer ${String(frame.body.case)}`);
-	return frame.body.value.sessions
-		.filter((s) => s.threadId !== "")
-		.sort((a, b) => Number(b.updatedAt - a.updatedAt))
-		.map((s) => ({ sessionId: s.sessionId, threadId: s.threadId }));
-}
-
 /** A thread's sessions asked at most: its segments and the sessions /clear chained to them. */
 export const THREAD_SESSIONS_LIMIT = 50;
 
@@ -119,12 +106,6 @@ export async function stationDrill(link: Pick<ObservatoryLink, "request">, sessi
 	const frame = await link.request({ case: "observatoryStation", value: { sessionId, station, at: BigInt(at) } }, OBSERVATORY_TIMEOUT_MS);
 	if (frame.body.case !== "observatoryStationResult") throw new Error(`unexpected answer ${String(frame.body.case)}`);
 	return stationDrillFromWire(frame.body.value);
-}
-
-/** The thread holding each of the machine's sessions of `provider` that one holds (by session id). */
-export async function threadsBySession(link: Pick<ObservatoryLink, "request">, provider: string): Promise<ReadonlyMap<string, string>> {
-	const held = await heldSessions(link, provider);
-	return new Map(held.map((s) => [s.sessionId, s.threadId]));
 }
 
 /** What to tell the viewer about a failed request (`copy` is `observe` of the AI Agent copy). */

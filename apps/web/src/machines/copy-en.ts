@@ -1678,18 +1678,5 @@ export const enMachines: MachinesCopy = {
 			TESTING: "Testing",
 			GIT: "Git · CI/CD",
 		},
-		sessions: {
-			title: "Claude Code sessions on the machine",
-			note: "Recent sessions Observatory recorded on the machine, including ones opened outside the app. Pick one to observe.",
-			empty: "No Claude Code session has been recorded on the machine yet.",
-			refresh: "Reload the list",
-			running: "Running",
-			ended: "Ended",
-			source: { sdk: "App", terminal: "Terminal", cli: "CLI", unknown: "Unknown" },
-			startedAt: (time: string) => `started ${time}`,
-			noRepo: "Temporary folder",
-			open: "Observe",
-			openOf: (repo: string) => `Observe the session in ${repo}`,
-		},
 	},
 };
