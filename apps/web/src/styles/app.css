@@ -214,7 +214,8 @@ button { cursor: pointer; }
 
 /* ---------- Settings: category list + content ---------- */
 .set { display: grid; grid-template-columns: var(--set-nav-w) minmax(0, 1fr); min-height: 0; }
-.set > * { min-height: 0; }
+/* Positioned, so the hidden labels inside (.sr-only) scroll with their column: placed against the frame they made the whole page scroll, and the top bar with it. */
+.set > * { position: relative; min-height: 0; }
 .set-nav { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-2); overflow-y: auto; border-right: 1px solid var(--c-border-subtle); background: var(--c-surface); }
 .set-nav h2 { margin: var(--space-2) var(--space-3) var(--space-3); font-size: 1.125rem; font-weight: 600; }
 .set-nav a, .set-nav button { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 44px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: none; color: var(--c-text); text-decoration: none; text-align: left; font-size: 0.9375rem; }
