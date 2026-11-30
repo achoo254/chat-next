@@ -391,6 +391,40 @@ func TestDeleteWithoutChatAndDeleteBeforeMessage(t *testing.T) {
 	e.waitTexts(chatID, []string{"tin 2", "tin 4"})
 }
 
+func TestDeleteByClientIDSurvivesARestart(t *testing.T) {
+	e := newEnv(t)
+	conv := e.group("g1")
+	history := numbered(e, lan, 2)
+	history[0].ClientID = "c1"
+	e.fake.AddHistory("g1", history...)
+	chatID := e.enable(conv, 100)
+	e.waitTexts(chatID, []string{"tin 1", "tin 2"})
+	// The app tells the client id of a message already in Chat (its echo).
+	echo := history[1]
+	echo.ClientID = "c2"
+	e.fake.Push(bridge.Event{Message: &echo})
+	// Two messages with the same client id: neither can be told apart.
+	for i, id := range []string{"3", "4"} {
+		m := e.msg(id, minh, "tin "+id, 3+i)
+		m.ClientID = "same"
+		e.fake.Push(bridge.Event{Message: &m})
+	}
+	e.waitTexts(chatID, []string{"tin 1", "tin 2", "tin 3", "tin 4"})
+	e.stop()
+	e.start()
+	e.fake.Push(bridge.Event{Delete: &bridge.Delete{Conversation: "g2", ClientIDs: []string{"c1"}, ForMe: true}})
+	e.fake.Push(bridge.Event{Delete: &bridge.Delete{Conversation: "g1", ClientIDs: []string{"same", "unknown"}, ForMe: true}})
+	e.fake.Push(bridge.Event{Delete: &bridge.Delete{Conversation: "g1", ClientIDs: []string{"c2"}, ForMe: true}})
+	e.waitTexts(chatID, []string{"tin 1", "tin 3", "tin 4"})
+	e.fake.Push(bridge.Event{Delete: &bridge.Delete{Conversation: "g1", ClientIDs: []string{"c1"}}})
+	e.waitTexts(chatID, []string{"tin 3", "tin 4"})
+	// Only the messages deleted for the owner are hidden; a recall keeps its placeholder.
+	var hidden int
+	if err := e.st.Pool().QueryRow(context.Background(), `SELECT count(*) FROM user_hidden_messages WHERE chat_id = $1 AND user_id = $2`, chatID, e.owner).Scan(&hidden); err != nil || hidden != 1 {
+		t.Fatalf("hidden rows = %d, %v, want 1", hidden, err)
+	}
+}
+
 func TestReplyBeforeOriginalIsWiredWhenItArrives(t *testing.T) {
 	e := newEnv(t)
 	conv := e.group("g1")

@@ -189,6 +189,59 @@ func TestImportEditDeleteAndReply(t *testing.T) {
 	}
 }
 
+func TestImportDeleteForOwnerLeavesNoPlaceholder(t *testing.T) {
+	h := newHarness(t, nil)
+	ctx := context.Background()
+	owner := h.user("owner")
+	chatID := h.group(owner)
+	var seqs []int64
+	if err := h.importInto(chatID, owner, func(it *ImportTx) error {
+		var err error
+		seqs, err = it.Append(ctx, []ImportMessage{
+			{FromID: owner, Date: time.Now(), Text: "giữ"},
+			{FromID: owner, Date: time.Now(), Text: "xoá"},
+		})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // a repeat changes nothing
+		if err := h.importInto(chatID, owner, func(it *ImportTx) error {
+			return it.DeleteForOwner(ctx, []int64{seqs[1], 9999})
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	history := historyOf(t, h, owner, chatID)
+	if m, ok := history[seqs[1]]; ok {
+		t.Fatalf("deleted message still in history: %v", m)
+	}
+	if history[seqs[0]].GetText() != "giữ" {
+		t.Fatalf("other message = %v", history[seqs[0]])
+	}
+	var text string
+	var gone bool
+	if err := h.st.Pool().QueryRow(ctx, `SELECT text, deleted_at IS NOT NULL FROM messages WHERE chat_id = $1 AND seq = $2`, chatID, seqs[1]).Scan(&text, &gone); err != nil {
+		t.Fatal(err)
+	}
+	if text != "" || !gone {
+		t.Fatalf("content kept: %q, deleted=%v", text, gone)
+	}
+	// Clients drop the row first, so the recall that follows finds nothing to turn into a placeholder.
+	var order []string
+	for _, u := range h.logOf(owner) {
+		switch {
+		case u.GetMessageHidden() != nil:
+			order = append(order, "hidden")
+		case u.GetMessageDelete() != nil:
+			order = append(order, "deleted")
+		}
+	}
+	if len(order) != 2 || order[0] != "hidden" || order[1] != "deleted" {
+		t.Fatalf("updates = %v, want hidden then deleted, once", order)
+	}
+}
+
 func TestImportDropsMentionsOfNonMembers(t *testing.T) {
 	h := newHarness(t, nil)
 	ctx := context.Background()

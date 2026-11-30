@@ -183,11 +183,14 @@ type Button struct {
 type Message struct {
 	Conversation string
 	ID           string
-	From         Participant
-	Date         time.Time // original send time
-	Text         string
-	Entities     []Entity
-	Media        []Media
+	// ClientID is the second id some apps give a message, by which a Delete may name it;
+	// empty when there is none.
+	ClientID string
+	From     Participant
+	Date     time.Time // original send time
+	Text     string
+	Entities []Entity
+	Media    []Media
 	// Buttons are the link buttons under the message, one slice per row.
 	Buttons [][]Button
 	ReplyTo string // Message.ID in the same conversation
@@ -332,9 +335,18 @@ type Edit struct {
 // Delete removes messages. Conversation may be empty when the other app
 // reports a delete without a chat; the engine then looks the id up across
 // the account's conversations.
+//
+// ClientIDs name, by Message.ClientID, messages whose ID the adapter does not know;
+// they need a Conversation, and one the engine cannot find there is skipped.
+//
+// ForMe is a delete the owner made only for themselves: Chat then shows nothing in
+// place of the messages, where a recall leaves a placeholder. It is never set on
+// what the engine asks of a Sender, and neither is ClientIDs.
 type Delete struct {
 	Conversation string
 	IDs          []string
+	ClientIDs    []string
+	ForMe        bool
 }
 
 // Read tells that the other side of a conversation read the owner's

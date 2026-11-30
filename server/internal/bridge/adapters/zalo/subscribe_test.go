@@ -3,6 +3,7 @@ package zalo
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -321,18 +322,57 @@ func TestSubscribeRecallFromAPhoneFindsTheMessageByItsClientID(t *testing.T) {
 		`{"ev":"message","thread":"user","self":false,"msgType":"webchat","content":"xin chào","msgId":"1001","cliMsgId":"77","uidFrom":"500","idTo":"0","dName":"Lan","ts":"1763700000000"}`,
 		// as seen on a real account: a recall made on a phone has globalMsgId 0
 		`{"ev":"event","name":"undo","payload":{"data":{"msgId":"1005","content":{"globalMsgId":0,"cliMsgId":77,"deleteMsg":0}},"threadId":"500","isSelf":false,"isGroup":false}}`,
-		// a client id never heard: nothing to remove, and never message 0
+		// a client id not heard by this process: the engine may know it, and never message 0
 		`{"ev":"event","name":"undo","payload":{"data":{"content":{"globalMsgId":0,"cliMsgId":88}},"threadId":"500","isGroup":false}}`,
 		`{"ev":"listener","state":"closed","code":1006}`,
 	}
 	r := &fakeRunner{script: scriptedSession(t, lines, false)}
 	a, _ := newTestAdapter(t, r)
 	got, _ := runSubscribe(t, a, testAccount)
-	if len(got) != 2 || got[1].Delete == nil {
-		t.Fatalf("events = %+v, want the message then one delete", got)
+	if len(got) != 3 || got[1].Delete == nil || got[2].Delete == nil {
+		t.Fatalf("events = %+v, want the message then two deletes", got)
 	}
-	if d := got[1].Delete; d.Conversation != "500" || len(d.IDs) != 1 || d.IDs[0] != "1001" {
-		t.Errorf("delete = %+v, want message 1001 of conversation 500", d)
+	if d := got[1].Delete; d.Conversation != "500" || len(d.IDs) != 1 || d.IDs[0] != "1001" || d.ForMe {
+		t.Errorf("delete = %+v, want message 1001 of conversation 500, for everyone", d)
+	}
+	if d := got[2].Delete; d.Conversation != "500" || len(d.IDs) != 0 || len(d.ClientIDs) != 1 || d.ClientIDs[0] != "88" {
+		t.Errorf("delete = %+v, want client id 88 left to the engine", d)
+	}
+}
+
+func TestSubscribeDeleteForMeIsNotAMessage(t *testing.T) {
+	lines := []string{
+		accountLine,
+		connectedLine,
+		`{"ev":"message","thread":"user","self":true,"msgType":"webchat","content":"ghi chú","msgId":"1001","cliMsgId":"77","uidFrom":"999","idTo":"500","peerName":"My Documents","ts":"1763700000000"}`,
+		// several messages at once: one named by its id, one only by a client id heard, one by a client id
+		// not heard, one by nothing
+		`{"ev":"message","thread":"user","self":true,"msgType":"chat.delete","content":[{"type":1,"actionType":0,"uidFrom":"0","uidTo":"500","globalDelMsgId":1002,"clientDelMsgId":78},{"type":1,"globalDelMsgId":0,"clientDelMsgId":77},{"type":1,"globalDelMsgId":"0","clientDelMsgId":"79"},{"type":1,"globalDelMsgId":0,"clientDelMsgId":0}],"msgId":"1003","cliMsgId":"80","uidFrom":"999","idTo":"500","ts":"1763700001000"}`,
+		// the list as JSON text, in a group
+		`{"ev":"message","thread":"group","groupId":"900","self":true,"msgType":"chat.delete","content":"[{\"type\":3,\"globalDelMsgId\":\"2001\"}]","msgId":"2002","uidFrom":"999","idTo":"900","ts":"1763700002000"}`,
+		// unreadable: still never a message
+		`{"ev":"message","thread":"user","self":true,"msgType":"chat.delete","content":"","msgId":"1004","uidFrom":"999","idTo":"500","ts":"1763700003000"}`,
+		`{"ev":"listener","state":"closed","code":1006}`,
+	}
+	r := &fakeRunner{script: scriptedSession(t, lines, false)}
+	a, _ := newTestAdapter(t, r)
+	got, _ := runSubscribe(t, a, testAccount)
+	if len(got) != 3 || got[0].Message == nil || got[1].Delete == nil || got[2].Delete == nil {
+		t.Fatalf("events = %+v, want the message then two deletes", got)
+	}
+	if got[0].Message.ClientID != "77" {
+		t.Errorf("client id = %q, want 77", got[0].Message.ClientID)
+	}
+	want := bridge.Delete{Conversation: "500", IDs: []string{"1002", "1001"}, ClientIDs: []string{"79"}, ForMe: true}
+	if d := *got[1].Delete; !reflect.DeepEqual(d, want) {
+		t.Errorf("delete = %+v, want %+v", d, want)
+	}
+	want = bridge.Delete{Conversation: "g900", IDs: []string{"2001"}, ForMe: true}
+	if d := *got[2].Delete; !reflect.DeepEqual(d, want) {
+		t.Errorf("group delete = %+v, want %+v", d, want)
+	}
+	if page, _ := a.Backfill(context.Background(), testAccount, "500", bridge.Cursor{}, 50); len(page.Messages) != 0 {
+		t.Errorf("backfill handed %d messages, want the deleted one forgotten and no delete", len(page.Messages))
 	}
 }
 

@@ -839,6 +839,9 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 		if err := insertMessage(ctx, it.Tx(), k, l.ChatID, seqs[i], m.Version, replyTo[i]); err != nil {
 			return err
 		}
+		if err := keepClientID(ctx, it.Tx(), k, m.ClientID); err != nil {
+			return err
+		}
 	}
 	for i, m := range fresh {
 		k := messageKey{r.account.ID, l.ExternalChat, m.ID}
@@ -932,7 +935,11 @@ func (r *runner) upsert(ctx context.Context, ev bridge.Event, m bridge.Message, 
 				return err
 			}
 		case have != nil:
-			// A repeat of what is imported.
+			// A repeat of what is imported, or the echo of what Chat sent, which is the
+			// first to tell its client id.
+			if err := keepClientID(ctx, it.Tx(), k, m.ClientID); err != nil {
+				return err
+			}
 		default:
 			ok, err := r.mayImport(ctx, it, k, l, m, isEdit)
 			if err != nil {
@@ -1023,7 +1030,19 @@ func (r *runner) onDelete(ctx context.Context, ev bridge.Event, d bridge.Delete)
 	byChat := map[int64][]int64{}
 	links := map[int64]*chatLink{}
 	var missing []messageKey
-	for _, id := range d.IDs {
+	ids := slices.Clone(d.IDs)
+	for _, clientID := range d.ClientIDs {
+		id, err := messageByClientID(ctx, r.e.db.pool, r.account.ID, d.Conversation, clientID)
+		if err != nil {
+			return false, err
+		}
+		if id == "" {
+			r.logger.Info("a delete names a message by a client id Chat does not have; skipped")
+			continue
+		}
+		ids = append(ids, id)
+	}
+	for _, id := range ids {
 		have, err := lookupMessage(ctx, r.e.db.pool, r.account.ID, d.Conversation, id)
 		if err != nil {
 			return false, err
@@ -1042,7 +1061,13 @@ func (r *runner) onDelete(ctx context.Context, ev bridge.Event, d bridge.Delete)
 		if l == nil {
 			continue
 		}
-		if err := r.withLink(ctx, l, func(it *chat.ImportTx) error { return it.Delete(ctx, seqs) }); err != nil {
+		err := r.withLink(ctx, l, func(it *chat.ImportTx) error {
+			if d.ForMe {
+				return it.DeleteForOwner(ctx, seqs)
+			}
+			return it.Delete(ctx, seqs)
+		})
+		if err != nil {
 			return false, err
 		}
 	}

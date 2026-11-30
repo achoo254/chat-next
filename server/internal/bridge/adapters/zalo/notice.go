@@ -160,7 +160,7 @@ func (n notice) actionTypes() []string {
 // messageOf is the id of the message p names: its own, or that of the message heard
 // with its client id. "" when neither is known. Ids of 0 count as absent.
 func (h *heardAccount) messageOf(p pinnedMessage) string {
-	if id := string(p.GlobalMsgID); messageID.MatchString(id) && strings.Trim(id, "0") != "" {
+	if id := usableID(p.GlobalMsgID); id != "" {
 		return id
 	}
 	if cli := string(p.ClientMsgID); strings.Trim(cli, "0") != "" {
