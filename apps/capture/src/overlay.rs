@@ -1,15 +1,15 @@
 //! One monitor's part of an interactive capture: its frozen frame filling a
 //! borderless window on top of everything, dimmed except the region being
-//! picked; the region's size above it; the toolbar under it (variant A); and
-//! the marks drawn live. Pure state and drawing into an RGBA picture: the
+//! picked; the region's size above it; the tools beside it and the actions
+//! under it; and the marks drawn live. Pure state and drawing into an RGBA picture: the
 //! window and its buffer belong to `main.rs`.
 
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, PixmapPaint, Rect as SkRect, Stroke, Transform};
 use tunelo_capture::annotate::{Mark, Tool, COLORS};
 use tunelo_capture::compose::{crop, Frame, TEXT_SIZE};
-use tunelo_capture::geometry::{drag_rect, toolbar_rect, Rect};
+use tunelo_capture::geometry::{column_rect, drag_rect, toolbar_rect, Rect};
 use tunelo_capture::text::{draw_text, measure, Fonts};
-use tunelo_capture::toolbar::{hit, layout, Button, Slot, Words, BAR_H};
+use tunelo_capture::toolbar::{action_bar, tool_column, Button, Panel, Words};
 use tunelo_capture::wire::{Action, Origin};
 
 /// The page around the region: the frame darkened this much.
@@ -55,8 +55,8 @@ pub struct Overlay {
     /// Letters the input method is still composing (Telex "a" before "aa" makes "â").
     preedit: String,
     words: &'static Words,
-    slots: Vec<Slot>,
-    bar_w: f32,
+    tools: Panel,
+    actions: Panel,
     dimmed: Vec<u8>,
 }
 
@@ -66,7 +66,7 @@ impl Overlay {
             frame.width as f32 / window_size.0.max(1) as f32,
             frame.height as f32 / window_size.1.max(1) as f32,
         );
-        let (slots, bar_w) = layout(origin, words, |s| font.map_or(s.chars().count() as f32 * 8.0, |f| measure(f, s, 14.0)));
+        let actions = action_bar(origin, words, |s| font.map_or(s.chars().count() as f32 * 8.0, |f| measure(f, s, 14.0)));
         let k = 1.0 - DIM;
         let dimmed = frame
             .rgba
@@ -85,8 +85,8 @@ impl Overlay {
             typing: None,
             preedit: String::new(),
             words,
-            slots,
-            bar_w,
+            tools: tool_column(),
+            actions,
             dimmed,
         }
     }
@@ -145,27 +145,24 @@ impl Overlay {
         ((x as f32 * self.to_frame.0) as i32, (y as f32 * self.to_frame.1) as i32)
     }
 
-    /// The toolbar's place, in frame pixels.
-    fn bar(&self) -> Option<Rect> {
+    /// The tools' and the actions' panels with their places, in frame pixels; none without a region.
+    fn panels(&self) -> Option<[(&Panel, Rect); 2]> {
         let region = self.region?;
         let s = self.scale * self.to_frame.0;
-        Some(toolbar_rect(
-            region,
-            (self.bar_w * s) as u32,
-            (BAR_H * s) as u32,
-            (8.0 * s) as u32,
-            self.frame.width,
-            self.frame.height,
-        ))
+        let (width, height, gap) = (self.frame.width, self.frame.height, (8.0 * s) as u32);
+        let size = |p: &Panel| ((p.w * s) as u32, (p.h * s) as u32);
+        let (w, h) = size(&self.actions);
+        let bar = toolbar_rect(region, w, h, gap, width, height);
+        let (w, h) = size(&self.tools);
+        let column = column_rect(region, bar, w, h, gap, width, height);
+        Some([(&self.tools, column), (&self.actions, bar)])
     }
 
-    fn bar_button(&self, p: (i32, i32)) -> Option<Button> {
-        let bar = self.bar()?;
-        if !bar.contains(p.0, p.1) {
-            return None;
-        }
+    /// The panel under a frame point: its button there, or none between two of them.
+    fn panel_hit(&self, p: (i32, i32)) -> Option<Option<Button>> {
         let s = self.scale * self.to_frame.0;
-        hit(&self.slots, (p.0 - bar.x) as f32 / s, (p.1 - bar.y) as f32 / s)
+        let (panel, at) = self.panels()?.into_iter().find(|(_, at)| at.contains(p.0, p.1))?;
+        Some(panel.hit((p.0 - at.x) as f32 / s, (p.1 - at.y) as f32 / s))
     }
 
     /// A region point of a frame point.
@@ -176,8 +173,9 @@ impl Overlay {
 
     pub fn press(&mut self, x: f64, y: f64) -> Outcome {
         let p = self.to_frame_point(x, y);
-        if let Some(button) = self.bar_button(p) {
-            return self.click(button);
+        // A press between two buttons does nothing: it must not start a new region.
+        if let Some(button) = self.panel_hit(p) {
+            return button.map_or(Outcome::Pending, |b| self.click(b));
         }
         self.commit_text();
         match self.region {
@@ -328,17 +326,17 @@ impl Overlay {
         if self.drag != Drag::None && matches!(self.drag, Drag::Region(_)) {
             return out;
         }
-        if let Some(bar) = self.bar() {
-            self.draw_bar(&mut out, bar, s, font);
+        for (panel, at) in self.panels().into_iter().flatten() {
+            self.draw_panel(&mut out, panel, at, s, font);
         }
         out
     }
 
-    fn draw_bar(&self, out: &mut Pixmap, bar: Rect, s: f32, font: Option<&Fonts>) {
-        let (bx, by) = (bar.x as f32, bar.y as f32);
-        fill_round(out, (bx, by, bar.w as f32, bar.h as f32), 10.0 * s, BAR_BG, 0.97);
-        for slot in &self.slots {
-            let (x, y, w, hgt) = (bx + slot.x * s, by + 4.0 * s, slot.w * s, (BAR_H - 8.0) * s);
+    fn draw_panel(&self, out: &mut Pixmap, panel: &Panel, at: Rect, s: f32, font: Option<&Fonts>) {
+        let (px, py) = (at.x as f32, at.y as f32);
+        fill_round(out, (px, py, at.w as f32, at.h as f32), 10.0 * s, BAR_BG, 0.97);
+        for slot in &panel.slots {
+            let (x, y, w, hgt) = (px + slot.x * s, py + slot.y * s, slot.w * s, slot.h * s);
             let on = match slot.button {
                 Button::Tool(t) => t == self.tool,
                 Button::Color(i) => i == self.color,
@@ -568,15 +566,25 @@ mod tests {
         o.press(100.0, 100.0);
         o.moved(700.0, 400.0);
         o.released();
-        let bar = o.bar().unwrap();
-        let main = o.slots.iter().find(|s| s.button == Button::Act(Action::Main)).unwrap().clone();
-        let at = |slot: &Slot| ((bar.x as f32 + slot.x + slot.w / 2.0) as f64, (bar.y as f32 + BAR_H / 2.0) as f64);
-        let arrow = o.slots[1].clone();
-        let (ax, ay) = at(&arrow);
-        assert_eq!(o.press(ax, ay), Outcome::Pending);
+        let region = o.region;
+        let at = |o: &Overlay, button: Button| {
+            let panels = o.panels().unwrap();
+            let find = |(panel, at): &(&Panel, Rect)| {
+                let slot = panel.slots.iter().find(|s| s.button == button)?;
+                Some(((at.x as f32 + slot.x + slot.w / 2.0) as f64, (at.y as f32 + slot.y + slot.h / 2.0) as f64))
+            };
+            panels.iter().find_map(find).unwrap()
+        };
+        let (x, y) = at(&o, Button::Tool(Tool::Arrow));
+        assert_eq!(o.press(x, y), Outcome::Pending);
         assert_eq!(o.tool, Tool::Arrow);
-        let (mx, my) = at(&main);
-        assert_eq!(o.press(mx, my), Outcome::Done(Action::Main));
+        // The panel's edge, beside its first button.
+        let column = o.panels().unwrap()[0].1;
+        assert_eq!(o.press(column.x as f64 + 1.0, column.y as f64 + 1.0), Outcome::Pending);
+        o.released();
+        assert_eq!(o.region, region, "a press between buttons keeps the region");
+        let (x, y) = at(&o, Button::Act(Action::Main));
+        assert_eq!(o.press(x, y), Outcome::Done(Action::Main));
     }
 
     #[test]

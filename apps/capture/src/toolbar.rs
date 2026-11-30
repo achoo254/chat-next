@@ -1,8 +1,9 @@
-//! The toolbar under the picked region (variant A of the design): the five
-//! tools, the four colours, undo, then copy, save, ask AI, the main button and
-//! close. The main button's words follow where the capture was asked from.
-//! Laid out in toolbar pixels from its left edge; the overlay places it with
-//! `geometry::toolbar_rect` and asks `hit` which button a click is on.
+//! The two panels around the picked region: a column beside it with the five
+//! tools, the four colours and undo, and a bar under it with copy, save, ask
+//! AI, the main button and close. The main button's words follow where the
+//! capture was asked from. Each is laid out in its own pixels from its top
+//! left; the overlay places them with `geometry::column_rect` and
+//! `geometry::toolbar_rect`, and asks `Panel::hit` which button a click is on.
 
 use crate::annotate::{Tool, COLORS};
 use crate::wire::{Action, Origin};
@@ -79,73 +80,99 @@ impl Words {
     }
 }
 
-/// Height of the bar and of an icon button, in toolbar pixels at scale 1.
-pub const BAR_H: f32 = 40.0;
+/// Sizes in panel pixels at scale 1: a bar button's height, the column's
+/// shorter one (it stays short beside a small region), and the space between.
+pub const BAR_BUTTON_H: f32 = 32.0;
+pub const COLUMN_BUTTON_H: f32 = 28.0;
 pub const ICON_W: f32 = 34.0;
 pub const GAP: f32 = 4.0;
-pub const SEP: f32 = 10.0;
-pub const PAD: f32 = 6.0;
+pub const COLUMN_GAP: f32 = 2.0;
+pub const SEP: f32 = 8.0;
+pub const PAD: f32 = 4.0;
 
-/// One laid-out button: where it is in the bar and what it shows.
+/// One laid-out button: where it is in its panel and what it shows.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Slot {
     pub button: Button,
     pub x: f32,
+    pub y: f32,
     pub w: f32,
+    pub h: f32,
     /// The words of a text button; none for an icon.
     pub label: Option<&'static str>,
 }
 
-/// The buttons from left to right; `measure` gives a label's width at scale 1.
-pub fn layout(origin: Origin, words: &Words, measure: impl Fn(&str) -> f32) -> (Vec<Slot>, f32) {
-    let mut slots = Vec::new();
-    let mut x = PAD;
-    let icon = |slots: &mut Vec<Slot>, x: &mut f32, button| {
-        slots.push(Slot {
-            button,
-            x: *x,
-            w: ICON_W,
-            label: None,
-        });
-        *x += ICON_W + GAP;
-    };
-    for tool in Tool::ALL {
-        icon(&mut slots, &mut x, Button::Tool(tool));
-    }
-    x += SEP;
-    for i in 0..COLORS.len() {
-        icon(&mut slots, &mut x, Button::Color(i));
-    }
-    x += SEP;
-    icon(&mut slots, &mut x, Button::Undo);
-    x += SEP;
-    let text = |slots: &mut Vec<Slot>, x: &mut f32, button, label: &'static str| {
-        let w = (measure(label) + 24.0).max(ICON_W);
-        slots.push(Slot {
-            button,
-            x: *x,
-            w,
-            label: Some(label),
-        });
-        *x += w + GAP;
-    };
-    text(&mut slots, &mut x, Button::Act(Action::Copy), words.copy);
-    text(&mut slots, &mut x, Button::Act(Action::Save), words.save);
-    // The AI's own capture has no "ask AI": the picture goes to it anyway.
-    if origin != Origin::Ai {
-        text(&mut slots, &mut x, Button::Act(Action::AskAi), words.ask_ai);
-    }
-    text(&mut slots, &mut x, Button::Act(Action::Main), words.main_label(origin));
-    icon(&mut slots, &mut x, Button::Close);
-    (slots, x - GAP + PAD)
+/// Buttons on one background, with its size.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Panel {
+    pub slots: Vec<Slot>,
+    pub w: f32,
+    pub h: f32,
 }
 
-/// The button under a point given in toolbar pixels.
-pub fn hit(slots: &[Slot], x: f32, y: f32) -> Option<Button> {
-    if !(0.0..BAR_H).contains(&y) {
-        return None;
+impl Panel {
+    /// The button under a point given in panel pixels.
+    pub fn hit(&self, x: f32, y: f32) -> Option<Button> {
+        let on = |s: &&Slot| x >= s.x && x < s.x + s.w && y >= s.y && y < s.y + s.h;
+        self.slots.iter().find(on).map(|s| s.button)
     }
-    slots.iter().find(|s| x >= s.x && x < s.x + s.w).map(|s| s.button)
+}
+
+/// What to draw with, from top to bottom: the tools, the colours, undo.
+pub fn tool_column() -> Panel {
+    let tools = Tool::ALL.map(Button::Tool).to_vec();
+    let colors = (0..COLORS.len()).map(Button::Color).collect();
+    let mut slots = Vec::new();
+    let mut y = PAD;
+    for group in [tools, colors, vec![Button::Undo]] {
+        for button in group {
+            slots.push(Slot {
+                button,
+                x: PAD,
+                y,
+                w: ICON_W,
+                h: COLUMN_BUTTON_H,
+                label: None,
+            });
+            y += COLUMN_BUTTON_H + COLUMN_GAP;
+        }
+        y += SEP;
+    }
+    Panel {
+        slots,
+        w: ICON_W + 2.0 * PAD,
+        h: y - SEP - COLUMN_GAP + PAD,
+    }
+}
+
+/// What to do with the picture, from left to right; `measure` gives a label's width at scale 1.
+pub fn action_bar(origin: Origin, words: &Words, measure: impl Fn(&str) -> f32) -> Panel {
+    let mut buttons = vec![(Button::Act(Action::Copy), Some(words.copy)), (Button::Act(Action::Save), Some(words.save))];
+    // The AI's own capture has no "ask AI": the picture goes to it anyway.
+    if origin != Origin::Ai {
+        buttons.push((Button::Act(Action::AskAi), Some(words.ask_ai)));
+    }
+    buttons.push((Button::Act(Action::Main), Some(words.main_label(origin))));
+    buttons.push((Button::Close, None));
+    let mut slots = Vec::new();
+    let mut x = PAD;
+    for (button, label) in buttons {
+        let w = label.map_or(ICON_W, |l| (measure(l) + 24.0).max(ICON_W));
+        slots.push(Slot {
+            button,
+            x,
+            y: PAD,
+            w,
+            h: BAR_BUTTON_H,
+            label,
+        });
+        x += w + GAP;
+    }
+    Panel {
+        slots,
+        w: x - GAP + PAD,
+        h: BAR_BUTTON_H + 2.0 * PAD,
+    }
 }
 
 #[cfg(test)]
@@ -154,16 +181,27 @@ mod tests {
 
     const MEASURE: fn(&str) -> f32 = |s| s.chars().count() as f32 * 8.0;
 
+    fn buttons(panel: &Panel) -> Vec<Button> {
+        panel.slots.iter().map(|s| s.button).collect()
+    }
+
     #[test]
-    fn the_bar_has_the_five_tools_four_colours_undo_and_the_actions_in_order() {
-        let (slots, width) = layout(Origin::Hotkey, &VI, MEASURE);
-        let buttons: Vec<Button> = slots.iter().map(|s| s.button).collect();
-        assert_eq!(&buttons[..5], &Tool::ALL.map(Button::Tool));
-        assert_eq!(&buttons[5..9], &[Button::Color(0), Button::Color(1), Button::Color(2), Button::Color(3)]);
-        assert_eq!(buttons[9], Button::Undo);
+    fn the_column_has_the_five_tools_four_colours_and_undo_in_order() {
+        let column = tool_column();
+        let all = buttons(&column);
+        assert_eq!(&all[..5], &Tool::ALL.map(Button::Tool));
+        assert_eq!(&all[5..9], &[Button::Color(0), Button::Color(1), Button::Color(2), Button::Color(3)]);
+        assert_eq!(&all[9..], &[Button::Undo]);
+        let last = column.slots.last().unwrap();
+        assert!((column.h - (last.y + last.h + PAD)).abs() < 0.01);
+    }
+
+    #[test]
+    fn the_bar_has_the_actions_in_order() {
+        let bar = action_bar(Origin::Hotkey, &VI, MEASURE);
         assert_eq!(
-            &buttons[10..],
-            &[
+            buttons(&bar),
+            [
                 Button::Act(Action::Copy),
                 Button::Act(Action::Save),
                 Button::Act(Action::AskAi),
@@ -171,15 +209,15 @@ mod tests {
                 Button::Close
             ]
         );
-        let last = slots.last().unwrap();
-        assert!((width - (last.x + last.w + PAD)).abs() < 0.01);
+        let last = bar.slots.last().unwrap();
+        assert!((bar.w - (last.x + last.w + PAD)).abs() < 0.01);
     }
 
     #[test]
     fn the_main_button_says_where_the_picture_goes() {
         let label = |o| {
-            layout(o, &VI, MEASURE)
-                .0
+            action_bar(o, &VI, MEASURE)
+                .slots
                 .into_iter()
                 .find(|s| s.button == Button::Act(Action::Main))
                 .and_then(|s| s.label)
@@ -187,19 +225,22 @@ mod tests {
         assert_eq!(label(Origin::Hotkey), Some("Gửi"));
         assert_eq!(label(Origin::Chat), Some("Thêm vào khay"));
         assert_eq!(label(Origin::Ai), Some("Gửi cho AI"));
-        let ai = layout(Origin::Ai, &VI, MEASURE).0;
-        assert!(!ai.iter().any(|s| s.button == Button::Act(Action::AskAi)));
+        let ai = action_bar(Origin::Ai, &VI, MEASURE);
+        assert!(!ai.slots.iter().any(|s| s.button == Button::Act(Action::AskAi)));
     }
 
     #[test]
     fn a_click_finds_its_button_and_the_gaps_find_none() {
-        let (slots, _) = layout(Origin::Chat, &EN, MEASURE);
-        let first = &slots[0];
-        assert_eq!(hit(&slots, first.x + 1.0, 10.0), Some(Button::Tool(Tool::Frame)));
-        assert_eq!(hit(&slots, first.x + first.w + GAP / 2.0, 10.0), None);
-        assert_eq!(hit(&slots, first.x + 1.0, BAR_H + 1.0), None);
-        let close = slots.last().unwrap();
-        assert_eq!(hit(&slots, close.x + 2.0, 20.0), Some(Button::Close));
+        let column = tool_column();
+        let first = &column.slots[0];
+        assert_eq!(column.hit(first.x + 1.0, first.y + 1.0), Some(Button::Tool(Tool::Frame)));
+        assert_eq!(column.hit(first.x + 1.0, first.y + first.h + COLUMN_GAP / 2.0), None);
+        let bar = action_bar(Origin::Chat, &EN, MEASURE);
+        let copy = &bar.slots[0];
+        assert_eq!(bar.hit(copy.x + copy.w + GAP / 2.0, 20.0), None);
+        assert_eq!(bar.hit(copy.x + 1.0, bar.h + 1.0), None);
+        let close = bar.slots.last().unwrap();
+        assert_eq!(bar.hit(close.x + 2.0, 20.0), Some(Button::Close));
     }
 
     #[test]
