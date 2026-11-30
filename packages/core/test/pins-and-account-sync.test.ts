@@ -48,6 +48,16 @@ describe("protocol mapping", () => {
 		// The AI Agent's projects changed on another device: a content-free hint the screens list again on.
 		expect(toUpdate(create(UpdateSchema, { kind: { case: "agentProjectsChanged", value: {} } })).body).toEqual({ kind: "agent_projects_changed" });
 		expect(EventKeys.agentProjects).toBe("agent_projects");
+		// The reply assistant's hints: a stored analysis of a chat, a changed contact profile.
+		expect(toUpdate(create(UpdateSchema, { kind: { case: "chatAnalysis", value: { chatId: big(7) } } })).body).toEqual({
+			kind: "chat_analysis",
+			chatId: 7,
+		});
+		expect(toUpdate(create(UpdateSchema, { kind: { case: "contactProfile", value: { userId: big(9) } } })).body).toEqual({
+			kind: "contact_profile",
+			userId: 9,
+		});
+		expect(EventKeys.chatAnalysis(7)).toBe("chat_analysis:7");
 	});
 
 	it("reads stored settings defensively", () => {

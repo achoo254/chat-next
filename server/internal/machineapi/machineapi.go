@@ -4,8 +4,9 @@
 // RegisterMachine (authenticated by an IdP access token of the owner, aud
 // the chat's MCP resource, scope machines:write), Heartbeat,
 // NotifyNeedsInput, UnregisterMachine, ListAlertsToTriage,
-// SubmitAlertTriage, PostOpsReport and SetChatInboxLevel (by the machine
-// secret in "Authorization: Bearer <secret>").
+// SubmitAlertTriage, PostOpsReport, SetChatInboxLevel, BeginChatAnalysis,
+// PutChatAnalysis and PutContactSuggestions (by the machine secret in
+// "Authorization: Bearer <secret>").
 //
 // It is mounted beside /rpc, not inside it: the agent sends no Origin and
 // has no user session, so the Origin and session checks of /rpc do not
@@ -70,7 +71,9 @@ const MachinesScope = "machines:write"
 
 // Limits and timings.
 const (
-	maxRequestBytes = 16 << 10
+	// maxRequestBytes fits a reply analysis (a 64 KiB result and its
+	// findings); nginx keeps every other path at 16 KiB.
+	maxRequestBytes = 96 << 10
 	// notifyWindow: at most one push per machine in this time.
 	notifyWindow = 30 * time.Second
 	// notifyTimeout bounds queueing a merged push after its window.
@@ -164,6 +167,10 @@ type Config struct {
 	// Inbox serves SetChatInboxLevel (inbox_level.go); nil answers it
 	// unimplemented and no machine is told to level chats.
 	Inbox InboxLeveler
+	// Replies serves BeginChatAnalysis, PutChatAnalysis and
+	// PutContactSuggestions (reply_analysis.go); nil answers them
+	// unimplemented.
+	Replies ReplyAnalyzer
 }
 
 // Service is the handler of MachineAgentService.
@@ -371,6 +378,11 @@ func (s *Service) Heartbeat(ctx context.Context, req *connect.Request[appv1.Hear
 	}
 	if err != nil {
 		return nil, s.internal(ctx, req.Spec().Procedure, err)
+	}
+	if m.GetWorkCredentials() != machine.WorkCredentials {
+		if err := s.store.SetMachineWorkCredentials(ctx, s.cfg.TenantID, machine.ID, m.GetWorkCredentials()); err != nil {
+			return nil, s.internal(ctx, req.Spec().Procedure, err)
+		}
 	}
 	trusted := make([]*appv1.TrustedDevice, len(devices))
 	for i, d := range devices {

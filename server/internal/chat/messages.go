@@ -115,7 +115,7 @@ func (t *txn) postMessage(ctx context.Context, ev *Event, c *chatRow, members []
 		return nil, err
 	}
 	// The author wrote in the chat: it no longer waits for their answer.
-	if nm.fromID != 0 && nm.content.GetAction() == nil && levelled(c) {
+	if nm.fromID != 0 && nm.content.GetAction() == nil && t.levelled(c) {
 		if err := t.clearInboxLevel(ctx, c.ID, nm.fromID); err != nil {
 			return nil, err
 		}
@@ -1472,13 +1472,13 @@ func (t *txn) read(ctx context.Context, c *chatRow, m *memberRow, maxSeq, topicI
 	// first all the same, as SetInboxLevel locks it.
 	forumLevel := InboxNone
 	switch {
-	case levelled(c) && c.Forum:
+	case t.levelled(c) && c.Forum:
 		level, err := t.lockInboxLevel(ctx, c.ID, me)
 		if err != nil {
 			return err
 		}
 		forumLevel = level
-	case levelled(c) && maxSeq >= c.LastSeq:
+	case t.levelled(c) && maxSeq >= c.LastSeq:
 		if err := t.clearInboxLevel(ctx, c.ID, me); err != nil {
 			return err
 		}

@@ -5,11 +5,12 @@
 // synced Zalo or Telegram conversation is one); it never starts a new one, so
 // without such a chat it is dimmed and says why. It floats like the e-mail
 // menu (email-menu.tsx): a portal kept inside the window, closed by a scroll,
-// with the keyboard of every PopupMenu.
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
+// with the keyboard of every PopupMenu. A person of the user's Telegram or
+// Zalo accounts also gets «Thêm vào danh bạ» (contact-profile-entry.tsx).
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../../components/screen-icons.tsx";
-import { navigate, paths } from "../../router.tsx";
+import { matchRoute, navigate, paths, usePathname } from "../../router.tsx";
 import { useCopy } from "../copy/use-copy.ts";
 import type { ChatStore } from "../data/store.ts";
 import { useServices, useUser } from "../data/services.tsx";
@@ -17,6 +18,9 @@ import { ChatAvatar } from "./parts.tsx";
 import { PopupMenu } from "./popup-menu.tsx";
 import { useUi } from "./ui-context.tsx";
 import "./mention-menu.css";
+
+/** «Thêm vào danh bạ», loaded only for a person seen in a synced chat. */
+const AddProfileItem = lazy(() => import("./contact-profile-entry.tsx").then((m) => ({ default: m.AddProfileItem })));
 
 /** Gap kept between the card and the edges of the window. */
 const EDGE_PX = 8;
@@ -49,7 +53,7 @@ export function privateChatWith(store: Pick<ChatStore, "listSnapshot" | "dialog"
 export default function MentionMenu({ target, shown, x, y, host, onClose }: MentionMenuProps) {
 	"use no memo";
 	const copy = useCopy();
-	const { remote, store, toasts } = useServices();
+	const { remote, store, toasts, self } = useServices();
 	const ui = useUi();
 	const floating = useRef<HTMLDivElement>(null);
 	const closeRef = useRef(onClose);
@@ -85,6 +89,11 @@ export default function MentionMenu({ target, shown, x, y, host, onClose }: Ment
 	const user = useUser(resolved);
 	const name = user?.name ?? shown.replace(/^@/, "");
 	const chatId = resolved === 0 ? 0 : privateChatWith(store, resolved);
+	// The synced chat with them, or the synced chat open now (where they were mentioned).
+	const route = matchRoute(usePathname());
+	const openChatId = route?.name === "chat" ? route.chatId : 0;
+	const syncedApps = [store.dialog(chatId)?.chat?.externalApp, store.dialog(openChatId)?.chat?.externalApp];
+	const maybeBridgePerson = resolved !== 0 && resolved !== self.id && user?.isBot !== true && syncedApps.some((app) => app !== undefined);
 
 	// Keep the card inside the window (measured after layout, before paint).
 	useLayoutEffect(() => {
@@ -155,6 +164,11 @@ export default function MentionMenu({ target, shown, x, y, host, onClose }: Ment
 					<Icon name="user" />
 					{copy.message.viewProfile}
 				</button>
+				{maybeBridgePerson && (
+					<Suspense fallback={null}>
+						<AddProfileItem userId={resolved} name={name} apps={syncedApps} onDone={() => onClose(false)} />
+					</Suspense>
+				)}
 			</PopupMenu>
 		</div>,
 		host,

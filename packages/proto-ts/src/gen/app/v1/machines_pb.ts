@@ -6,13 +6,15 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { InboxLevel } from "./chats_pb.ts";
 import { file_app_v1_chats } from "./chats_pb.ts";
+import type { ContactProfile, ContactRole, OpenItem, OpenItemDirection } from "./reply_assistant_pb.ts";
+import { file_app_v1_reply_assistant } from "./reply_assistant_pb.ts";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file app/v1/machines.proto.
  */
 export const file_app_v1_machines: GenFile = /*@__PURE__*/
-  fileDesc("ChVhcHAvdjEvbWFjaGluZXMucHJvdG8SBmFwcC52MSLXAQoHTWFjaGluZRIOCgJpZBgBIAEoA0ICMAISDAoEbmFtZRgCIAEoCRIKCgJvcxgDIAEoCRIMCgRhcmNoGAQgASgJEhUKDWFnZW50X3ZlcnNpb24YBSABKAkSEgoKcHVibGljX2tleRgHIAEoDBISCgp0dW5uZWxfdXJsGAggASgJEhYKCmNyZWF0ZWRfYXQYCSABKANCAjACEhgKDGxhc3Rfc2Vlbl9hdBgKIAEoA0ICMAJKBAgGEAdKBAgLEAxSDmNsYXVkZV92ZXJzaW9uUgdjbGFpbWVkIkkKDEtleUNoYWxsZW5nZRISCgpzZXJ2ZXJfa2V5GAEgASgMEg0KBW5vbmNlGAIgASgMEhYKCmV4cGlyZXNfYXQYAyABKANCAjACIkAKCEtleVByb29mEicKCWNoYWxsZW5nZRgBIAEoCzIULmFwcC52MS5LZXlDaGFsbGVuZ2USCwoDbWFjGAIgASgMIp4BCg1BY2NvdW50RGV2aWNlEhIKCnB1YmxpY19rZXkYASABKAwSDAoEbmFtZRgCIAEoCRIQCghwbGF0Zm9ybRgDIAEoCRIWCgpjcmVhdGVkX2F0GAQgASgDQgIwAhIYCgxsYXN0X3NlZW5fYXQYBSABKANCAjACEhYKCnJldm9rZWRfYXQYBiABKANCAjACEg8KB2N1cnJlbnQYByABKAgiFQoTTGlzdE1hY2hpbmVzUmVxdWVzdCI5ChRMaXN0TWFjaGluZXNSZXNwb25zZRIhCghtYWNoaW5lcxgBIAMoCzIPLmFwcC52MS5NYWNoaW5lIjwKFFJlbmFtZU1hY2hpbmVSZXF1ZXN0EhYKCm1hY2hpbmVfaWQYASABKANCAjACEgwKBG5hbWUYAiABKAkiOQoVUmVuYW1lTWFjaGluZVJlc3BvbnNlEiAKB21hY2hpbmUYASABKAsyDy5hcHAudjEuTWFjaGluZSIuChRSZXZva2VNYWNoaW5lUmVxdWVzdBIWCgptYWNoaW5lX2lkGAEgASgDQgIwAiIXChVSZXZva2VNYWNoaW5lUmVzcG9uc2UiHgocR2V0RGV2aWNlS2V5Q2hhbGxlbmdlUmVxdWVzdCJICh1HZXREZXZpY2VLZXlDaGFsbGVuZ2VSZXNwb25zZRInCgljaGFsbGVuZ2UYASABKAsyFC5hcHAudjEuS2V5Q2hhbGxlbmdlImwKFVJlZ2lzdGVyRGV2aWNlUmVxdWVzdBISCgpwdWJsaWNfa2V5GAEgASgMEgwKBG5hbWUYAiABKAkSEAoIcGxhdGZvcm0YAyABKAkSHwoFcHJvb2YYBCABKAsyEC5hcHAudjEuS2V5UHJvb2YiPwoWUmVnaXN0ZXJEZXZpY2VSZXNwb25zZRIlCgZkZXZpY2UYASABKAsyFS5hcHAudjEuQWNjb3VudERldmljZSIUChJMaXN0RGV2aWNlc1JlcXVlc3QiPQoTTGlzdERldmljZXNSZXNwb25zZRImCgdkZXZpY2VzGAEgAygLMhUuYXBwLnYxLkFjY291bnREZXZpY2UiQgoTUmV2b2tlRGV2aWNlUmVxdWVzdBIZChFkZXZpY2VfcHVibGljX2tleRgCIAEoDEoECAEQAlIKbWFjaGluZV9pZCIWChRSZXZva2VEZXZpY2VSZXNwb25zZSIfCh1HZXRNYWNoaW5lS2V5Q2hhbGxlbmdlUmVxdWVzdCJJCh5HZXRNYWNoaW5lS2V5Q2hhbGxlbmdlUmVzcG9uc2USJwoJY2hhbGxlbmdlGAEgASgLMhQuYXBwLnYxLktleUNoYWxsZW5nZSKgAQoWUmVnaXN0ZXJNYWNoaW5lUmVxdWVzdBIMCgRuYW1lGAIgASgJEgoKAm9zGAMgASgJEgwKBGFyY2gYBCABKAkSFQoNYWdlbnRfdmVyc2lvbhgFIAEoCRISCgpwdWJsaWNfa2V5GAYgASgMEh8KBXByb29mGAcgASgLMhAuYXBwLnYxLktleVByb29mSgQIARACUgxpbnN0YWxsX2NvZGUiSQoXUmVnaXN0ZXJNYWNoaW5lUmVzcG9uc2USFgoKbWFjaGluZV9pZBgBIAEoA0ICMAISFgoObWFjaGluZV9zZWNyZXQYAiABKAkicgoQSGVhcnRiZWF0UmVxdWVzdBISCgp0dW5uZWxfdXJsGAEgASgJEhUKDWFnZW50X3ZlcnNpb24YAiABKAkSHQoVY29ubmVjdGVkX2RldmljZV9rZXlzGAQgAygMSgQIAxAEUg5jbGF1ZGVfdmVyc2lvbiJbCg1UcnVzdGVkRGV2aWNlEhIKCnB1YmxpY19rZXkYASABKAwSDAoEbmFtZRgCIAEoCRIQCghwbGF0Zm9ybRgDIAEoCRIWCgpjcmVhdGVkX2F0GAQgASgDQgIwAiLnAQoRSGVhcnRiZWF0UmVzcG9uc2USDwoHcmV2b2tlZBgBIAEoCBIZChFtaW5fYWdlbnRfdmVyc2lvbhgDIAEoCRIWCg50dW5uZWxfcmVmdXNlZBgFIAEoCBIuCg90cnVzdGVkX2RldmljZXMYBiADKAsyFS5hcHAudjEuVHJ1c3RlZERldmljZRIUCgxpbmJveF90cmlhZ2UYByABKAgSHgoSaW5ib3hfdHJpYWdlX3NpbmNlGAggASgDQgIwAkoECAIQA0oECAQQBVITcmV2b2tlZF9kZXZpY2Vfa2V5c1IHY2xhaW1lZCJ/ChdOb3RpZnlOZWVkc0lucHV0UmVxdWVzdBIkCgRraW5kGAEgASgOMhYuYXBwLnYxLk5lZWRzSW5wdXRLaW5kEhUKDXBlbmRpbmdfY291bnQYAiABKAUSEgoKc2Vzc2lvbl9pZBgDIAEoCRITCgtwcm92aWRlcl9pZBgEIAEoCSIaChhOb3RpZnlOZWVkc0lucHV0UmVzcG9uc2UiGgoYVW5yZWdpc3Rlck1hY2hpbmVSZXF1ZXN0IhsKGVVucmVnaXN0ZXJNYWNoaW5lUmVzcG9uc2UiGwoZTGlzdEFsZXJ0c1RvVHJpYWdlUmVxdWVzdCJ6Cg1BbGVydFRvVHJpYWdlEg4KAmlkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJEhAKCHNldmVyaXR5GAMgASgJEg8KB3N1bW1hcnkYBCABKAkSDAoEaG9zdBgFIAEoCRILCgNhcHAYBiABKAkSDQoFY291bnQYByABKAUiQwoaTGlzdEFsZXJ0c1RvVHJpYWdlUmVzcG9uc2USJQoGYWxlcnRzGAEgAygLMhUuYXBwLnYxLkFsZXJ0VG9UcmlhZ2UiYgoYU3VibWl0QWxlcnRUcmlhZ2VSZXF1ZXN0Eg4KAmlkGAEgASgDQgIwAhIhCgVsZXZlbBgCIAEoDjISLmFwcC52MS5BbGVydExldmVsEhMKC3Byb2JhYmlsaXR5GAMgASgBIiwKGVN1Ym1pdEFsZXJ0VHJpYWdlUmVzcG9uc2USDwoHYXBwbGllZBgBIAEoCCJmChRQb3N0T3BzUmVwb3J0UmVxdWVzdBIjCgRraW5kGAEgASgOMhUuYXBwLnYxLk9wc1JlcG9ydEtpbmQSDAoEdGV4dBgCIAEoCRILCgNrZXkYAyABKAkSDgoGY2hvc2VuGAQgASgIIicKFVBvc3RPcHNSZXBvcnRSZXNwb25zZRIOCgZwb3N0ZWQYASABKAgiZwoYU2V0Q2hhdEluYm94TGV2ZWxSZXF1ZXN0EhMKB2NoYXRfaWQYASABKANCAjACEiEKBWxldmVsGAIgASgOMhIuYXBwLnYxLkluYm94TGV2ZWwSEwoLcHJvYmFiaWxpdHkYAyABKAEiTwoZU2V0Q2hhdEluYm94TGV2ZWxSZXNwb25zZRIPCgdhcHBsaWVkGAEgASgIEiEKBWxldmVsGAIgASgOMhIuYXBwLnYxLkluYm94TGV2ZWwq3AEKDk5lZWRzSW5wdXRLaW5kEiAKHE5FRURTX0lOUFVUX0tJTkRfVU5TUEVDSUZJRUQQABIdChlORUVEU19JTlBVVF9LSU5EX0FQUFJPVkFMEAESHQoZTkVFRFNfSU5QVVRfS0lORF9RVUVTVElPThACEh8KG05FRURTX0lOUFVUX0tJTkRfVVNBR0VfSElOVBAEEiMKH05FRURTX0lOUFVUX0tJTkRfQURWSVNPUl9BTlNXRVIQBSIECAMQAyoeTkVFRFNfSU5QVVRfS0lORF9ERVZJQ0VfUEFJUkVEKm8KCkFsZXJ0TGV2ZWwSGwoXQUxFUlRfTEVWRUxfVU5TUEVDSUZJRUQQABIWChJBTEVSVF9MRVZFTF9VUkdFTlQQARIVChFBTEVSVF9MRVZFTF9XQVRDSBACEhUKEUFMRVJUX0xFVkVMX01JTk9SEAMqggEKDU9wc1JlcG9ydEtpbmQSHwobT1BTX1JFUE9SVF9LSU5EX1VOU1BFQ0lGSUVEEAASGQoVT1BTX1JFUE9SVF9LSU5EX0RBSUxZEAESGgoWT1BTX1JFUE9SVF9LSU5EX1dFRUtMWRACEhkKFU9QU19SRVBPUlRfS0lORF9RVU9UQRADMsIECg9NYWNoaW5lc1NlcnZpY2USSQoMTGlzdE1hY2hpbmVzEhsuYXBwLnYxLkxpc3RNYWNoaW5lc1JlcXVlc3QaHC5hcHAudjEuTGlzdE1hY2hpbmVzUmVzcG9uc2USTAoNUmVuYW1lTWFjaGluZRIcLmFwcC52MS5SZW5hbWVNYWNoaW5lUmVxdWVzdBodLmFwcC52MS5SZW5hbWVNYWNoaW5lUmVzcG9uc2USTAoNUmV2b2tlTWFjaGluZRIcLmFwcC52MS5SZXZva2VNYWNoaW5lUmVxdWVzdBodLmFwcC52MS5SZXZva2VNYWNoaW5lUmVzcG9uc2USZAoVR2V0RGV2aWNlS2V5Q2hhbGxlbmdlEiQuYXBwLnYxLkdldERldmljZUtleUNoYWxsZW5nZVJlcXVlc3QaJS5hcHAudjEuR2V0RGV2aWNlS2V5Q2hhbGxlbmdlUmVzcG9uc2USTwoOUmVnaXN0ZXJEZXZpY2USHS5hcHAudjEuUmVnaXN0ZXJEZXZpY2VSZXF1ZXN0Gh4uYXBwLnYxLlJlZ2lzdGVyRGV2aWNlUmVzcG9uc2USRgoLTGlzdERldmljZXMSGi5hcHAudjEuTGlzdERldmljZXNSZXF1ZXN0GhsuYXBwLnYxLkxpc3REZXZpY2VzUmVzcG9uc2USSQoMUmV2b2tlRGV2aWNlEhsuYXBwLnYxLlJldm9rZURldmljZVJlcXVlc3QaHC5hcHAudjEuUmV2b2tlRGV2aWNlUmVzcG9uc2UypAYKE01hY2hpbmVBZ2VudFNlcnZpY2USZwoWR2V0TWFjaGluZUtleUNoYWxsZW5nZRIlLmFwcC52MS5HZXRNYWNoaW5lS2V5Q2hhbGxlbmdlUmVxdWVzdBomLmFwcC52MS5HZXRNYWNoaW5lS2V5Q2hhbGxlbmdlUmVzcG9uc2USUgoPUmVnaXN0ZXJNYWNoaW5lEh4uYXBwLnYxLlJlZ2lzdGVyTWFjaGluZVJlcXVlc3QaHy5hcHAudjEuUmVnaXN0ZXJNYWNoaW5lUmVzcG9uc2USQAoJSGVhcnRiZWF0EhguYXBwLnYxLkhlYXJ0YmVhdFJlcXVlc3QaGS5hcHAudjEuSGVhcnRiZWF0UmVzcG9uc2USVQoQTm90aWZ5TmVlZHNJbnB1dBIfLmFwcC52MS5Ob3RpZnlOZWVkc0lucHV0UmVxdWVzdBogLmFwcC52MS5Ob3RpZnlOZWVkc0lucHV0UmVzcG9uc2USWAoRVW5yZWdpc3Rlck1hY2hpbmUSIC5hcHAudjEuVW5yZWdpc3Rlck1hY2hpbmVSZXF1ZXN0GiEuYXBwLnYxLlVucmVnaXN0ZXJNYWNoaW5lUmVzcG9uc2USWwoSTGlzdEFsZXJ0c1RvVHJpYWdlEiEuYXBwLnYxLkxpc3RBbGVydHNUb1RyaWFnZVJlcXVlc3QaIi5hcHAudjEuTGlzdEFsZXJ0c1RvVHJpYWdlUmVzcG9uc2USWAoRU3VibWl0QWxlcnRUcmlhZ2USIC5hcHAudjEuU3VibWl0QWxlcnRUcmlhZ2VSZXF1ZXN0GiEuYXBwLnYxLlN1Ym1pdEFsZXJ0VHJpYWdlUmVzcG9uc2USTAoNUG9zdE9wc1JlcG9ydBIcLmFwcC52MS5Qb3N0T3BzUmVwb3J0UmVxdWVzdBodLmFwcC52MS5Qb3N0T3BzUmVwb3J0UmVzcG9uc2USWAoRU2V0Q2hhdEluYm94TGV2ZWwSIC5hcHAudjEuU2V0Q2hhdEluYm94TGV2ZWxSZXF1ZXN0GiEuYXBwLnYxLlNldENoYXRJbmJveExldmVsUmVzcG9uc2VCI1ohYXBwLmxvY2FsL3NlcnZlci9nZW4vYXBwL3YxO2FwcHYxYgZwcm90bzM", [file_app_v1_chats]);
+  fileDesc("ChVhcHAvdjEvbWFjaGluZXMucHJvdG8SBmFwcC52MSLxAQoHTWFjaGluZRIOCgJpZBgBIAEoA0ICMAISDAoEbmFtZRgCIAEoCRIKCgJvcxgDIAEoCRIMCgRhcmNoGAQgASgJEhUKDWFnZW50X3ZlcnNpb24YBSABKAkSEgoKcHVibGljX2tleRgHIAEoDBISCgp0dW5uZWxfdXJsGAggASgJEhYKCmNyZWF0ZWRfYXQYCSABKANCAjACEhgKDGxhc3Rfc2Vlbl9hdBgKIAEoA0ICMAISGAoQd29ya19jcmVkZW50aWFscxgMIAEoCEoECAYQB0oECAsQDFIOY2xhdWRlX3ZlcnNpb25SB2NsYWltZWQiSQoMS2V5Q2hhbGxlbmdlEhIKCnNlcnZlcl9rZXkYASABKAwSDQoFbm9uY2UYAiABKAwSFgoKZXhwaXJlc19hdBgDIAEoA0ICMAIiQAoIS2V5UHJvb2YSJwoJY2hhbGxlbmdlGAEgASgLMhQuYXBwLnYxLktleUNoYWxsZW5nZRILCgNtYWMYAiABKAwingEKDUFjY291bnREZXZpY2USEgoKcHVibGljX2tleRgBIAEoDBIMCgRuYW1lGAIgASgJEhAKCHBsYXRmb3JtGAMgASgJEhYKCmNyZWF0ZWRfYXQYBCABKANCAjACEhgKDGxhc3Rfc2Vlbl9hdBgFIAEoA0ICMAISFgoKcmV2b2tlZF9hdBgGIAEoA0ICMAISDwoHY3VycmVudBgHIAEoCCIVChNMaXN0TWFjaGluZXNSZXF1ZXN0IjkKFExpc3RNYWNoaW5lc1Jlc3BvbnNlEiEKCG1hY2hpbmVzGAEgAygLMg8uYXBwLnYxLk1hY2hpbmUiPAoUUmVuYW1lTWFjaGluZVJlcXVlc3QSFgoKbWFjaGluZV9pZBgBIAEoA0ICMAISDAoEbmFtZRgCIAEoCSI5ChVSZW5hbWVNYWNoaW5lUmVzcG9uc2USIAoHbWFjaGluZRgBIAEoCzIPLmFwcC52MS5NYWNoaW5lIi4KFFJldm9rZU1hY2hpbmVSZXF1ZXN0EhYKCm1hY2hpbmVfaWQYASABKANCAjACIhcKFVJldm9rZU1hY2hpbmVSZXNwb25zZSIeChxHZXREZXZpY2VLZXlDaGFsbGVuZ2VSZXF1ZXN0IkgKHUdldERldmljZUtleUNoYWxsZW5nZVJlc3BvbnNlEicKCWNoYWxsZW5nZRgBIAEoCzIULmFwcC52MS5LZXlDaGFsbGVuZ2UibAoVUmVnaXN0ZXJEZXZpY2VSZXF1ZXN0EhIKCnB1YmxpY19rZXkYASABKAwSDAoEbmFtZRgCIAEoCRIQCghwbGF0Zm9ybRgDIAEoCRIfCgVwcm9vZhgEIAEoCzIQLmFwcC52MS5LZXlQcm9vZiI/ChZSZWdpc3RlckRldmljZVJlc3BvbnNlEiUKBmRldmljZRgBIAEoCzIVLmFwcC52MS5BY2NvdW50RGV2aWNlIhQKEkxpc3REZXZpY2VzUmVxdWVzdCI9ChNMaXN0RGV2aWNlc1Jlc3BvbnNlEiYKB2RldmljZXMYASADKAsyFS5hcHAudjEuQWNjb3VudERldmljZSJCChNSZXZva2VEZXZpY2VSZXF1ZXN0EhkKEWRldmljZV9wdWJsaWNfa2V5GAIgASgMSgQIARACUgptYWNoaW5lX2lkIhYKFFJldm9rZURldmljZVJlc3BvbnNlIh8KHUdldE1hY2hpbmVLZXlDaGFsbGVuZ2VSZXF1ZXN0IkkKHkdldE1hY2hpbmVLZXlDaGFsbGVuZ2VSZXNwb25zZRInCgljaGFsbGVuZ2UYASABKAsyFC5hcHAudjEuS2V5Q2hhbGxlbmdlIqABChZSZWdpc3Rlck1hY2hpbmVSZXF1ZXN0EgwKBG5hbWUYAiABKAkSCgoCb3MYAyABKAkSDAoEYXJjaBgEIAEoCRIVCg1hZ2VudF92ZXJzaW9uGAUgASgJEhIKCnB1YmxpY19rZXkYBiABKAwSHwoFcHJvb2YYByABKAsyEC5hcHAudjEuS2V5UHJvb2ZKBAgBEAJSDGluc3RhbGxfY29kZSJJChdSZWdpc3Rlck1hY2hpbmVSZXNwb25zZRIWCgptYWNoaW5lX2lkGAEgASgDQgIwAhIWCg5tYWNoaW5lX3NlY3JldBgCIAEoCSKMAQoQSGVhcnRiZWF0UmVxdWVzdBISCgp0dW5uZWxfdXJsGAEgASgJEhUKDWFnZW50X3ZlcnNpb24YAiABKAkSHQoVY29ubmVjdGVkX2RldmljZV9rZXlzGAQgAygMEhgKEHdvcmtfY3JlZGVudGlhbHMYBSABKAhKBAgDEARSDmNsYXVkZV92ZXJzaW9uIlsKDVRydXN0ZWREZXZpY2USEgoKcHVibGljX2tleRgBIAEoDBIMCgRuYW1lGAIgASgJEhAKCHBsYXRmb3JtGAMgASgJEhYKCmNyZWF0ZWRfYXQYBCABKANCAjACIucBChFIZWFydGJlYXRSZXNwb25zZRIPCgdyZXZva2VkGAEgASgIEhkKEW1pbl9hZ2VudF92ZXJzaW9uGAMgASgJEhYKDnR1bm5lbF9yZWZ1c2VkGAUgASgIEi4KD3RydXN0ZWRfZGV2aWNlcxgGIAMoCzIVLmFwcC52MS5UcnVzdGVkRGV2aWNlEhQKDGluYm94X3RyaWFnZRgHIAEoCBIeChJpbmJveF90cmlhZ2Vfc2luY2UYCCABKANCAjACSgQIAhADSgQIBBAFUhNyZXZva2VkX2RldmljZV9rZXlzUgdjbGFpbWVkIn8KF05vdGlmeU5lZWRzSW5wdXRSZXF1ZXN0EiQKBGtpbmQYASABKA4yFi5hcHAudjEuTmVlZHNJbnB1dEtpbmQSFQoNcGVuZGluZ19jb3VudBgCIAEoBRISCgpzZXNzaW9uX2lkGAMgASgJEhMKC3Byb3ZpZGVyX2lkGAQgASgJIhoKGE5vdGlmeU5lZWRzSW5wdXRSZXNwb25zZSIaChhVbnJlZ2lzdGVyTWFjaGluZVJlcXVlc3QiGwoZVW5yZWdpc3Rlck1hY2hpbmVSZXNwb25zZSIbChlMaXN0QWxlcnRzVG9UcmlhZ2VSZXF1ZXN0InoKDUFsZXJ0VG9UcmlhZ2USDgoCaWQYASABKANCAjACEgwKBG5hbWUYAiABKAkSEAoIc2V2ZXJpdHkYAyABKAkSDwoHc3VtbWFyeRgEIAEoCRIMCgRob3N0GAUgASgJEgsKA2FwcBgGIAEoCRINCgVjb3VudBgHIAEoBSJDChpMaXN0QWxlcnRzVG9UcmlhZ2VSZXNwb25zZRIlCgZhbGVydHMYASADKAsyFS5hcHAudjEuQWxlcnRUb1RyaWFnZSJiChhTdWJtaXRBbGVydFRyaWFnZVJlcXVlc3QSDgoCaWQYASABKANCAjACEiEKBWxldmVsGAIgASgOMhIuYXBwLnYxLkFsZXJ0TGV2ZWwSEwoLcHJvYmFiaWxpdHkYAyABKAEiLAoZU3VibWl0QWxlcnRUcmlhZ2VSZXNwb25zZRIPCgdhcHBsaWVkGAEgASgIImYKFFBvc3RPcHNSZXBvcnRSZXF1ZXN0EiMKBGtpbmQYASABKA4yFS5hcHAudjEuT3BzUmVwb3J0S2luZBIMCgR0ZXh0GAIgASgJEgsKA2tleRgDIAEoCRIOCgZjaG9zZW4YBCABKAgiJwoVUG9zdE9wc1JlcG9ydFJlc3BvbnNlEg4KBnBvc3RlZBgBIAEoCCJnChhTZXRDaGF0SW5ib3hMZXZlbFJlcXVlc3QSEwoHY2hhdF9pZBgBIAEoA0ICMAISIQoFbGV2ZWwYAiABKA4yEi5hcHAudjEuSW5ib3hMZXZlbBITCgtwcm9iYWJpbGl0eRgDIAEoASJPChlTZXRDaGF0SW5ib3hMZXZlbFJlc3BvbnNlEg8KB2FwcGxpZWQYASABKAgSIQoFbGV2ZWwYAiABKA4yEi5hcHAudjEuSW5ib3hMZXZlbCI9ChhCZWdpbkNoYXRBbmFseXNpc1JlcXVlc3QSEwoHY2hhdF9pZBgBIAEoA0ICMAISDAoEZGVlcBgCIAEoCCIrCgxWb2ljZUV4YW1wbGUSDQoFZHJhZnQYASABKAkSDAoEc2VudBgCIAEoCSKDAwoZQmVnaW5DaGF0QW5hbHlzaXNSZXNwb25zZRISCgZydW5faWQYASABKANCAjACEhQKCGZyb21fc2VxGAIgASgDQgIwAhIXCgt0aHJvdWdoX3NlcRgDIAEoA0ICMAISGAoMcGVuZGluZ19zZXFzGAQgAygDQgIwAhIPCgdwcml2YXRlGAUgASgIEhgKDHBlZXJfdXNlcl9pZBgGIAEoA0ICMAISKAoIcHJvZmlsZXMYByADKAsyFi5hcHAudjEuQ29udGFjdFByb2ZpbGUSJAoKb3Blbl9pdGVtcxgIIAMoCzIQLmFwcC52MS5PcGVuSXRlbRIsCg52b2ljZV9leGFtcGxlcxgJIAMoCzIULmFwcC52MS5Wb2ljZUV4YW1wbGUSJwoLaW5ib3hfbGV2ZWwYCiABKA4yEi5hcHAudjEuSW5ib3hMZXZlbBIMCgRvcHVzGAsgASgIEhEKCXJ1bnNfbGVmdBgMIAEoBRIWCg5vcHVzX3J1bnNfbGVmdBgNIAEoBSJNCg9Db250YWN0QUlVcGRhdGUSEwoHdXNlcl9pZBgBIAEoA0ICMAISEgoKYWlfc3VtbWFyeRgCIAEoCRIRCglhaV90b3BpY3MYAyADKAkidAoNRm91bmRPcGVuSXRlbRITCgd1c2VyX2lkGAEgASgDQgIwAhIMCgR0ZXh0GAIgASgJEiwKCWRpcmVjdGlvbhgDIAEoDjIZLmFwcC52MS5PcGVuSXRlbURpcmVjdGlvbhISCgZkdWVfYXQYBCABKANCAjACIvABChZQdXRDaGF0QW5hbHlzaXNSZXF1ZXN0EhIKBnJ1bl9pZBgBIAEoA0ICMAISEwoHY2hhdF9pZBgCIAEoA0ICMAISFwoLdGhyb3VnaF9zZXEYAyABKANCAjACEg0KBW1vZGVsGAQgASgJEhMKC3Jlc3VsdF9qc29uGAUgASgJEhMKC2R1cmF0aW9uX21zGAYgASgFEjAKD3Byb2ZpbGVfdXBkYXRlcxgHIAMoCzIXLmFwcC52MS5Db250YWN0QUlVcGRhdGUSKQoKb3Blbl9pdGVtcxgIIAMoCzIVLmFwcC52MS5Gb3VuZE9wZW5JdGVtIkIKF1B1dENoYXRBbmFseXNpc1Jlc3BvbnNlEg4KBnN0b3JlZBgBIAEoCBIXCgthbmFseXNpc19pZBgCIAEoA0ICMAIiSwoRQ29udGFjdFN1Z2dlc3Rpb24SEwoHdXNlcl9pZBgBIAEoA0ICMAISIQoEcm9sZRgCIAEoDjITLmFwcC52MS5Db250YWN0Um9sZSJOChxQdXRDb250YWN0U3VnZ2VzdGlvbnNSZXF1ZXN0Ei4KC3N1Z2dlc3Rpb25zGAEgAygLMhkuYXBwLnYxLkNvbnRhY3RTdWdnZXN0aW9uIi8KHVB1dENvbnRhY3RTdWdnZXN0aW9uc1Jlc3BvbnNlEg4KBnN0b3JlZBgBIAEoBSrcAQoOTmVlZHNJbnB1dEtpbmQSIAocTkVFRFNfSU5QVVRfS0lORF9VTlNQRUNJRklFRBAAEh0KGU5FRURTX0lOUFVUX0tJTkRfQVBQUk9WQUwQARIdChlORUVEU19JTlBVVF9LSU5EX1FVRVNUSU9OEAISHwobTkVFRFNfSU5QVVRfS0lORF9VU0FHRV9ISU5UEAQSIwofTkVFRFNfSU5QVVRfS0lORF9BRFZJU09SX0FOU1dFUhAFIgQIAxADKh5ORUVEU19JTlBVVF9LSU5EX0RFVklDRV9QQUlSRUQqbwoKQWxlcnRMZXZlbBIbChdBTEVSVF9MRVZFTF9VTlNQRUNJRklFRBAAEhYKEkFMRVJUX0xFVkVMX1VSR0VOVBABEhUKEUFMRVJUX0xFVkVMX1dBVENIEAISFQoRQUxFUlRfTEVWRUxfTUlOT1IQAyqCAQoNT3BzUmVwb3J0S2luZBIfChtPUFNfUkVQT1JUX0tJTkRfVU5TUEVDSUZJRUQQABIZChVPUFNfUkVQT1JUX0tJTkRfREFJTFkQARIaChZPUFNfUkVQT1JUX0tJTkRfV0VFS0xZEAISGQoVT1BTX1JFUE9SVF9LSU5EX1FVT1RBEAMywgQKD01hY2hpbmVzU2VydmljZRJJCgxMaXN0TWFjaGluZXMSGy5hcHAudjEuTGlzdE1hY2hpbmVzUmVxdWVzdBocLmFwcC52MS5MaXN0TWFjaGluZXNSZXNwb25zZRJMCg1SZW5hbWVNYWNoaW5lEhwuYXBwLnYxLlJlbmFtZU1hY2hpbmVSZXF1ZXN0Gh0uYXBwLnYxLlJlbmFtZU1hY2hpbmVSZXNwb25zZRJMCg1SZXZva2VNYWNoaW5lEhwuYXBwLnYxLlJldm9rZU1hY2hpbmVSZXF1ZXN0Gh0uYXBwLnYxLlJldm9rZU1hY2hpbmVSZXNwb25zZRJkChVHZXREZXZpY2VLZXlDaGFsbGVuZ2USJC5hcHAudjEuR2V0RGV2aWNlS2V5Q2hhbGxlbmdlUmVxdWVzdBolLmFwcC52MS5HZXREZXZpY2VLZXlDaGFsbGVuZ2VSZXNwb25zZRJPCg5SZWdpc3RlckRldmljZRIdLmFwcC52MS5SZWdpc3RlckRldmljZVJlcXVlc3QaHi5hcHAudjEuUmVnaXN0ZXJEZXZpY2VSZXNwb25zZRJGCgtMaXN0RGV2aWNlcxIaLmFwcC52MS5MaXN0RGV2aWNlc1JlcXVlc3QaGy5hcHAudjEuTGlzdERldmljZXNSZXNwb25zZRJJCgxSZXZva2VEZXZpY2USGy5hcHAudjEuUmV2b2tlRGV2aWNlUmVxdWVzdBocLmFwcC52MS5SZXZva2VEZXZpY2VSZXNwb25zZTK4CAoTTWFjaGluZUFnZW50U2VydmljZRJnChZHZXRNYWNoaW5lS2V5Q2hhbGxlbmdlEiUuYXBwLnYxLkdldE1hY2hpbmVLZXlDaGFsbGVuZ2VSZXF1ZXN0GiYuYXBwLnYxLkdldE1hY2hpbmVLZXlDaGFsbGVuZ2VSZXNwb25zZRJSCg9SZWdpc3Rlck1hY2hpbmUSHi5hcHAudjEuUmVnaXN0ZXJNYWNoaW5lUmVxdWVzdBofLmFwcC52MS5SZWdpc3Rlck1hY2hpbmVSZXNwb25zZRJACglIZWFydGJlYXQSGC5hcHAudjEuSGVhcnRiZWF0UmVxdWVzdBoZLmFwcC52MS5IZWFydGJlYXRSZXNwb25zZRJVChBOb3RpZnlOZWVkc0lucHV0Eh8uYXBwLnYxLk5vdGlmeU5lZWRzSW5wdXRSZXF1ZXN0GiAuYXBwLnYxLk5vdGlmeU5lZWRzSW5wdXRSZXNwb25zZRJYChFVbnJlZ2lzdGVyTWFjaGluZRIgLmFwcC52MS5VbnJlZ2lzdGVyTWFjaGluZVJlcXVlc3QaIS5hcHAudjEuVW5yZWdpc3Rlck1hY2hpbmVSZXNwb25zZRJbChJMaXN0QWxlcnRzVG9UcmlhZ2USIS5hcHAudjEuTGlzdEFsZXJ0c1RvVHJpYWdlUmVxdWVzdBoiLmFwcC52MS5MaXN0QWxlcnRzVG9UcmlhZ2VSZXNwb25zZRJYChFTdWJtaXRBbGVydFRyaWFnZRIgLmFwcC52MS5TdWJtaXRBbGVydFRyaWFnZVJlcXVlc3QaIS5hcHAudjEuU3VibWl0QWxlcnRUcmlhZ2VSZXNwb25zZRJMCg1Qb3N0T3BzUmVwb3J0EhwuYXBwLnYxLlBvc3RPcHNSZXBvcnRSZXF1ZXN0Gh0uYXBwLnYxLlBvc3RPcHNSZXBvcnRSZXNwb25zZRJYChFTZXRDaGF0SW5ib3hMZXZlbBIgLmFwcC52MS5TZXRDaGF0SW5ib3hMZXZlbFJlcXVlc3QaIS5hcHAudjEuU2V0Q2hhdEluYm94TGV2ZWxSZXNwb25zZRJYChFCZWdpbkNoYXRBbmFseXNpcxIgLmFwcC52MS5CZWdpbkNoYXRBbmFseXNpc1JlcXVlc3QaIS5hcHAudjEuQmVnaW5DaGF0QW5hbHlzaXNSZXNwb25zZRJSCg9QdXRDaGF0QW5hbHlzaXMSHi5hcHAudjEuUHV0Q2hhdEFuYWx5c2lzUmVxdWVzdBofLmFwcC52MS5QdXRDaGF0QW5hbHlzaXNSZXNwb25zZRJkChVQdXRDb250YWN0U3VnZ2VzdGlvbnMSJC5hcHAudjEuUHV0Q29udGFjdFN1Z2dlc3Rpb25zUmVxdWVzdBolLmFwcC52MS5QdXRDb250YWN0U3VnZ2VzdGlvbnNSZXNwb25zZUIjWiFhcHAubG9jYWwvc2VydmVyL2dlbi9hcHAvdjE7YXBwdjFiBnByb3RvMw", [file_app_v1_chats, file_app_v1_reply_assistant]);
 
 /**
  * A machine of the directory.
@@ -79,6 +81,15 @@ export type Machine = Message<"app.v1.Machine"> & {
    * @generated from field: int64 last_seen_at = 10 [jstype = JS_NUMBER];
    */
   lastSeenAt: bigint;
+
+  /**
+   * The machine reported its work credentials configured and checked
+   * (HeartbeatRequest.work_credentials): only such a machine runs reply
+   * analyses.
+   *
+   * @generated from field: bool work_credentials = 12;
+   */
+  workCredentials: boolean;
 };
 
 /**
@@ -597,6 +608,15 @@ export type HeartbeatRequest = Message<"app.v1.HeartbeatRequest"> & {
    * @generated from field: repeated bytes connected_device_keys = 4;
    */
   connectedDeviceKeys: Uint8Array[];
+
+  /**
+   * The owner configured a folder of work credentials on this machine and
+   * the machine checked it (never the credentials themselves): it may run
+   * reply analyses (BeginChatAnalysis).
+   *
+   * @generated from field: bool work_credentials = 5;
+   */
+  workCredentials: boolean;
 };
 
 /**
@@ -1048,6 +1068,382 @@ export const SetChatInboxLevelResponseSchema: GenMessage<SetChatInboxLevelRespon
   messageDesc(file_app_v1_machines, 37);
 
 /**
+ * @generated from message app.v1.BeginChatAnalysisRequest
+ */
+export type BeginChatAnalysisRequest = Message<"app.v1.BeginChatAnalysisRequest"> & {
+  /**
+   * @generated from field: int64 chat_id = 1 [jstype = JS_NUMBER];
+   */
+  chatId: bigint;
+
+  /**
+   * "Phân tích kỹ": the owner asked for the strong model.
+   *
+   * @generated from field: bool deep = 2;
+   */
+  deep: boolean;
+};
+
+/**
+ * Describes the message app.v1.BeginChatAnalysisRequest.
+ * Use `create(BeginChatAnalysisRequestSchema)` to create a new message.
+ */
+export const BeginChatAnalysisRequestSchema: GenMessage<BeginChatAnalysisRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 38);
+
+/**
+ * An earlier draft of the owner and the message they sent from it.
+ *
+ * @generated from message app.v1.VoiceExample
+ */
+export type VoiceExample = Message<"app.v1.VoiceExample"> & {
+  /**
+   * @generated from field: string draft = 1;
+   */
+  draft: string;
+
+  /**
+   * @generated from field: string sent = 2;
+   */
+  sent: string;
+};
+
+/**
+ * Describes the message app.v1.VoiceExample.
+ * Use `create(VoiceExampleSchema)` to create a new message.
+ */
+export const VoiceExampleSchema: GenMessage<VoiceExample> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 39);
+
+/**
+ * @generated from message app.v1.BeginChatAnalysisResponse
+ */
+export type BeginChatAnalysisResponse = Message<"app.v1.BeginChatAnalysisResponse"> & {
+  /**
+   * Names the run for PutChatAnalysis.
+   *
+   * @generated from field: int64 run_id = 1 [jstype = JS_NUMBER];
+   */
+  runId: bigint;
+
+  /**
+   * The newest message the stored analysis read (0 for none): what came
+   * after it is new.
+   *
+   * @generated from field: int64 from_seq = 2 [jstype = JS_NUMBER];
+   */
+  fromSeq: bigint;
+
+  /**
+   * The chat's newest message now: analyse up to it and put it back as
+   * PutChatAnalysisRequest.through_seq.
+   *
+   * @generated from field: int64 through_seq = 3 [jstype = JS_NUMBER];
+   */
+  throughSeq: bigint;
+
+  /**
+   * The messages that wait for an answer (GetChatAnalysisResponse
+   * .pending_seqs), oldest first.
+   *
+   * @generated from field: repeated int64 pending_seqs = 4 [jstype = JS_NUMBER];
+   */
+  pendingSeqs: bigint[];
+
+  /**
+   * A one-to-one chat, and its other person.
+   *
+   * @generated from field: bool private = 5;
+   */
+  private: boolean;
+
+  /**
+   * @generated from field: int64 peer_user_id = 6 [jstype = JS_NUMBER];
+   */
+  peerUserId: bigint;
+
+  /**
+   * The profiles of the chat's people the owner keeps, and their open
+   * items, as GetChatAnalysis without what comes from chats hidden from
+   * AI: no AI fields an analysis of such a chat wrote, no open items of
+   * such a chat or of one the owner left.
+   *
+   * @generated from field: repeated app.v1.ContactProfile profiles = 7;
+   */
+  profiles: ContactProfile[];
+
+  /**
+   * @generated from field: repeated app.v1.OpenItem open_items = 8;
+   */
+  openItems: OpenItem[];
+
+  /**
+   * Up to 10 recent drafts of the owner with what they sent, newest first,
+   * from Telegram chats the owner is in and did not hide from AI.
+   *
+   * @generated from field: repeated app.v1.VoiceExample voice_examples = 9;
+   */
+  voiceExamples: VoiceExample[];
+
+  /**
+   * The chat's level in the owner's inbox.
+   *
+   * @generated from field: app.v1.InboxLevel inbox_level = 10;
+   */
+  inboxLevel: InboxLevel;
+
+  /**
+   * Run the strong model: deep was asked, a person whose message waits is
+   * the owner's boss, or the chat is at NOW, and the strong model's cap is
+   * not spent. The run is counted as such.
+   *
+   * @generated from field: bool opus = 11;
+   */
+  opus: boolean;
+
+  /**
+   * Runs left today after this one.
+   *
+   * @generated from field: int32 runs_left = 12;
+   */
+  runsLeft: number;
+
+  /**
+   * @generated from field: int32 opus_runs_left = 13;
+   */
+  opusRunsLeft: number;
+};
+
+/**
+ * Describes the message app.v1.BeginChatAnalysisResponse.
+ * Use `create(BeginChatAnalysisResponseSchema)` to create a new message.
+ */
+export const BeginChatAnalysisResponseSchema: GenMessage<BeginChatAnalysisResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 40);
+
+/**
+ * What an analysis learnt about a person the owner keeps a profile of.
+ *
+ * @generated from message app.v1.ContactAIUpdate
+ */
+export type ContactAIUpdate = Message<"app.v1.ContactAIUpdate"> & {
+  /**
+   * @generated from field: int64 user_id = 1 [jstype = JS_NUMBER];
+   */
+  userId: bigint;
+
+  /**
+   * Up to 2000 characters; empty keeps the stored one.
+   *
+   * @generated from field: string ai_summary = 2;
+   */
+  aiSummary: string;
+
+  /**
+   * At most 20 of up to 64 characters; empty keeps the stored ones.
+   *
+   * @generated from field: repeated string ai_topics = 3;
+   */
+  aiTopics: string[];
+};
+
+/**
+ * Describes the message app.v1.ContactAIUpdate.
+ * Use `create(ContactAIUpdateSchema)` to create a new message.
+ */
+export const ContactAIUpdateSchema: GenMessage<ContactAIUpdate> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 41);
+
+/**
+ * An open item an analysis found.
+ *
+ * @generated from message app.v1.FoundOpenItem
+ */
+export type FoundOpenItem = Message<"app.v1.FoundOpenItem"> & {
+  /**
+   * The person (one the owner keeps a profile of).
+   *
+   * @generated from field: int64 user_id = 1 [jstype = JS_NUMBER];
+   */
+  userId: bigint;
+
+  /**
+   * 1 to 500 characters. An item of the person with the same text in the
+   * same chat that is open or was closed in the last 30 days is not added
+   * again.
+   *
+   * @generated from field: string text = 2;
+   */
+  text: string;
+
+  /**
+   * @generated from field: app.v1.OpenItemDirection direction = 3;
+   */
+  direction: OpenItemDirection;
+
+  /**
+   * Unix seconds before the year 2100; 0 without one.
+   *
+   * @generated from field: int64 due_at = 4 [jstype = JS_NUMBER];
+   */
+  dueAt: bigint;
+};
+
+/**
+ * Describes the message app.v1.FoundOpenItem.
+ * Use `create(FoundOpenItemSchema)` to create a new message.
+ */
+export const FoundOpenItemSchema: GenMessage<FoundOpenItem> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 42);
+
+/**
+ * @generated from message app.v1.PutChatAnalysisRequest
+ */
+export type PutChatAnalysisRequest = Message<"app.v1.PutChatAnalysisRequest"> & {
+  /**
+   * @generated from field: int64 run_id = 1 [jstype = JS_NUMBER];
+   */
+  runId: bigint;
+
+  /**
+   * @generated from field: int64 chat_id = 2 [jstype = JS_NUMBER];
+   */
+  chatId: bigint;
+
+  /**
+   * The newest message read: at most the chat's newest. Below the stored
+   * analysis's: the result is dropped.
+   *
+   * @generated from field: int64 through_seq = 3 [jstype = JS_NUMBER];
+   */
+  throughSeq: bigint;
+
+  /**
+   * The model run: 1 to 64 characters of a-z, 0-9, ".", "_" and "-".
+   *
+   * @generated from field: string model = 4;
+   */
+  model: string;
+
+  /**
+   * A JSON object of at most 64 KiB (ChatAnalysis.result_json).
+   *
+   * @generated from field: string result_json = 5;
+   */
+  resultJson: string;
+
+  /**
+   * 0 to one hour.
+   *
+   * @generated from field: int32 duration_ms = 6;
+   */
+  durationMs: number;
+
+  /**
+   * At most 50 each.
+   *
+   * @generated from field: repeated app.v1.ContactAIUpdate profile_updates = 7;
+   */
+  profileUpdates: ContactAIUpdate[];
+
+  /**
+   * @generated from field: repeated app.v1.FoundOpenItem open_items = 8;
+   */
+  openItems: FoundOpenItem[];
+};
+
+/**
+ * Describes the message app.v1.PutChatAnalysisRequest.
+ * Use `create(PutChatAnalysisRequestSchema)` to create a new message.
+ */
+export const PutChatAnalysisRequestSchema: GenMessage<PutChatAnalysisRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 43);
+
+/**
+ * @generated from message app.v1.PutChatAnalysisResponse
+ */
+export type PutChatAnalysisResponse = Message<"app.v1.PutChatAnalysisResponse"> & {
+  /**
+   * False: a stored analysis read as far already; nothing changed.
+   *
+   * @generated from field: bool stored = 1;
+   */
+  stored: boolean;
+
+  /**
+   * @generated from field: int64 analysis_id = 2 [jstype = JS_NUMBER];
+   */
+  analysisId: bigint;
+};
+
+/**
+ * Describes the message app.v1.PutChatAnalysisResponse.
+ * Use `create(PutChatAnalysisResponseSchema)` to create a new message.
+ */
+export const PutChatAnalysisResponseSchema: GenMessage<PutChatAnalysisResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 44);
+
+/**
+ * @generated from message app.v1.ContactSuggestion
+ */
+export type ContactSuggestion = Message<"app.v1.ContactSuggestion"> & {
+  /**
+   * @generated from field: int64 user_id = 1 [jstype = JS_NUMBER];
+   */
+  userId: bigint;
+
+  /**
+   * @generated from field: app.v1.ContactRole role = 2;
+   */
+  role: ContactRole;
+};
+
+/**
+ * Describes the message app.v1.ContactSuggestion.
+ * Use `create(ContactSuggestionSchema)` to create a new message.
+ */
+export const ContactSuggestionSchema: GenMessage<ContactSuggestion> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 45);
+
+/**
+ * @generated from message app.v1.PutContactSuggestionsRequest
+ */
+export type PutContactSuggestionsRequest = Message<"app.v1.PutContactSuggestionsRequest"> & {
+  /**
+   * At most 50.
+   *
+   * @generated from field: repeated app.v1.ContactSuggestion suggestions = 1;
+   */
+  suggestions: ContactSuggestion[];
+};
+
+/**
+ * Describes the message app.v1.PutContactSuggestionsRequest.
+ * Use `create(PutContactSuggestionsRequestSchema)` to create a new message.
+ */
+export const PutContactSuggestionsRequestSchema: GenMessage<PutContactSuggestionsRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 46);
+
+/**
+ * @generated from message app.v1.PutContactSuggestionsResponse
+ */
+export type PutContactSuggestionsResponse = Message<"app.v1.PutContactSuggestionsResponse"> & {
+  /**
+   * How many were kept.
+   *
+   * @generated from field: int32 stored = 1;
+   */
+  stored: number;
+};
+
+/**
+ * Describes the message app.v1.PutContactSuggestionsResponse.
+ * Use `create(PutContactSuggestionsResponseSchema)` to create a new message.
+ */
+export const PutContactSuggestionsResponseSchema: GenMessage<PutContactSuggestionsResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_machines, 47);
+
+/**
  * What the machine tells the user about: a waiting session, or an event of
  * the machine.
  *
@@ -1453,6 +1849,60 @@ export const MachineAgentService: GenService<{
     methodKind: "unary";
     input: typeof SetChatInboxLevelRequestSchema;
     output: typeof SetChatInboxLevelResponseSchema;
+  },
+  /**
+   * Starts one reply analysis of a chat of the machine's owner (the owner
+   * opened it, or asked again): counts the run against the owner's daily
+   * caps and returns what the machine needs to run it. The machine reads
+   * the messages itself, with its own sign-in. Only a machine that reports
+   * the work credentials (HeartbeatRequest.work_credentials) may call. The
+   * chat must be one the owner is in, synced with Telegram by the owner's
+   * own bridge account and not hidden from AI. Fails with
+   * permission_denied "no_work_credentials" for a machine without them,
+   * "chat_not_telegram" or "chat_hidden_from_ai" for such a chat, not_found
+   * for a chat the owner is not in, resource_exhausted "reply_cap_reached"
+   * once the day's cap is spent, and "rate_limited" past the machine's
+   * budget.
+   *
+   * @generated from rpc app.v1.MachineAgentService.BeginChatAnalysis
+   */
+  beginChatAnalysis: {
+    methodKind: "unary";
+    input: typeof BeginChatAnalysisRequestSchema;
+    output: typeof BeginChatAnalysisResponseSchema;
+  },
+  /**
+   * Stores the result of a run of BeginChatAnalysis and tells the owner's
+   * devices (UpdateChatAnalysis). A result is dropped (stored false) when a
+   * stored one read further, or read as far, was stored after this run
+   * began and is at least as deep, or when the owner cleared the history
+   * since the run began. A run asked again with no new message replaces
+   * the stored one. AI fields and open items are written only for people the owner
+   * keeps a profile of; the others, and findings out of their bounds, are
+   * dropped. The same chat rules as
+   * BeginChatAnalysis apply again. Fails with not_found "run_not_found" for
+   * a run that is not this machine's, already finished or older than 15
+   * minutes, and invalid_argument for a malformed result.
+   *
+   * @generated from rpc app.v1.MachineAgentService.PutChatAnalysis
+   */
+  putChatAnalysis: {
+    methodKind: "unary";
+    input: typeof PutChatAnalysisRequestSchema;
+    output: typeof PutChatAnalysisResponseSchema;
+  },
+  /**
+   * The roles a machine guessed for the candidates of
+   * ReplyAssistantService.ListContactCandidates. Guesses for people that
+   * are no candidate of the owner are dropped. Same machine rules as
+   * BeginChatAnalysis.
+   *
+   * @generated from rpc app.v1.MachineAgentService.PutContactSuggestions
+   */
+  putContactSuggestions: {
+    methodKind: "unary";
+    input: typeof PutContactSuggestionsRequestSchema;
+    output: typeof PutContactSuggestionsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_app_v1_machines, 1);

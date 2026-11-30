@@ -51,6 +51,8 @@ import { failure } from "./mcp-result.js";
 import { AppNotGrantedError, RemoteProxy, type RemoteTool, identityAccess } from "./remote-proxy.js";
 import { hideSensitiveHeaders, redact, redactMessage } from "./redact.js";
 import { SessionTickets } from "./session-tickets.js";
+import { CALLS_SPENT, NOT_READ_ONLY, ReadOnlyRuns, limitResult, readOnlyAllows } from "./read-only-scope.ts";
+import { WORK_FACTS_GROUP } from "./work-facts/work-facts-tools.ts";
 import type { ToolMode } from "./session-tool-registry.ts";
 import { WriteApprovals, approvalKey } from "./write-approvals.js";
 import { SECRETS_GROUP, SECRET_TOOLS, registerSecretTools } from "../sign-in-secrets/secret-tools.ts";
@@ -168,6 +170,8 @@ export class McpHost {
 	private readonly sessions = new Map<string, Entry>();
 	readonly tickets: SessionTickets;
 	readonly approvals: WriteApprovals;
+	/** The read-only tickets of reply analyses: their call budget and work facts tools. */
+	readonly readOnly = new ReadOnlyRuns();
 	private readonly remote: RemoteProxy;
 	private readonly localWrites: () => boolean;
 	private readonly log: (line: string) => void;
@@ -205,7 +209,8 @@ export class McpHost {
 
 	/** Whether a client presenting `ticket` (or none) may run write tools at all. */
 	maySeeWrites(ticket?: string): boolean {
-		if (ticket !== undefined && this.tickets.scope(ticket) === "advisor-weigh") return false;
+		const scope = ticket === undefined ? undefined : this.tickets.scope(ticket);
+		if (scope === "advisor-weigh" || scope === "read-only") return false;
 		return (ticket !== undefined && this.tickets.owner(ticket) !== undefined) || this.localWrites();
 	}
 
@@ -265,7 +270,8 @@ export class McpHost {
 	private ticketTools(ticket: string): Map<string, ToolTable> {
 		const tables = new Map<string, ToolTable>();
 		const threadId = this.tickets.owner(ticket);
-		if (!threadId) return tables;
+		// A reply analysis reads only: no secrets, browser or Advisor (its work facts are the run's own).
+		if (!threadId || this.tickets.scope(ticket) === "read-only") return tables;
 		const session = { key: ticket, threadId };
 		const advisor = this.options.advisor?.();
 		// The AI's own CLI in a terminal asks Advisor and nothing else: no secrets, no browser.
@@ -316,6 +322,7 @@ export class McpHost {
 		if (!entry) return failure(new Error(NO_SESSION));
 		const who = entry.ticket ? this.tickets.owner(entry.ticket) : "local";
 		if (!who) return failure(new Error(TICKET_ENDED));
+		if (entry.ticket && this.tickets.scope(entry.ticket) === "read-only") return this.callReadOnly(entry.ticket, who, groupName, tool, args);
 		// Advisor's own session reads only: none of Chat's, Localman's, the tunnels', the secrets' or the browser's tools.
 		if (entry.ticket && groupName !== ADVISOR_GROUP && this.advisorThread(who)) {
 			this.log(`mcp ${who}: ${groupName} ${tool} refused (Advisor's session)`);
@@ -390,6 +397,46 @@ export class McpHost {
 		const result = await this.remote.callInternal(group, tool, args);
 		this.log(redactMessage(`mcp service: ${group.name} ${tool} ${result.isError ? "failed" : "ok"}`));
 		return result;
+	}
+
+	/**
+	 * A ticket for one reply analysis (`label` names it in the log): it may
+	 * call only the read-only tools (read-only-scope.ts), plus `workFacts`,
+	 * the run's own work facts tools, and `direct`, the tools of other MCP
+	 * servers its AI calls itself (read-only-hooks.ts). Released like any ticket.
+	 */
+	issueReadOnly(label: string, workFacts?: ToolTable, direct: readonly string[] = []): string {
+		const ticket = this.tickets.issue(label, "read-only");
+		this.readOnly.start(ticket, { direct, ...(workFacts ? { workFacts } : {}) });
+		return ticket;
+	}
+
+	/** A call of a read-only ticket: an allowed read within the run's budget, its result redacted and cut. */
+	private async callReadOnly(ticket: string, who: string, groupName: string, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
+		if (!readOnlyAllows(groupName, tool)) {
+			this.log(`mcp ${who}: ${groupName} ${tool} refused (read-only analysis)`);
+			return failure(new Error(NOT_READ_ONLY));
+		}
+		if (!this.readOnly.take(ticket)) return failure(new Error(CALLS_SPENT));
+		let result: CallToolResult;
+		if (groupName === WORK_FACTS_GROUP) {
+			const table = this.readOnly.workFacts(ticket);
+			result = table ? await table.call(tool, args) : failure(new Error("This machine has no work sources for this analysis"));
+			result = { ...result, content: result.content.map((item) => (item.type === "text" ? { ...item, text: redact(item.text) } : item)) };
+		} else {
+			const group = toolGroup(groupName);
+			if (!group || !this.enabled(group.name)) return failure(new Error(`The ${groupName} tools are off on this machine`));
+			result = this.clean(group, tool, await this.remote.call(group, tool, args));
+		}
+		this.log(redactMessage(`mcp ${who}: ${groupName} ${tool} ${result.isError ? "failed" : "ok"}`));
+		return limitResult(result);
+	}
+
+	/** The work facts tools a read-only ticket lists (session-tool-registry.ts); undefined for any other ticket. */
+	readOnlyTables(ticket: string): Map<string, ToolTable> | undefined {
+		if (this.tickets.scope(ticket) !== "read-only") return undefined;
+		const table = this.readOnly.workFacts(ticket);
+		return new Map(table ? [[WORK_FACTS_GROUP, table]] : []);
 	}
 
 	/** A sign-in secret or browser tool: only for a session tunelo opened; its result never holds a secret value (redact). */
@@ -485,6 +532,7 @@ export class McpHost {
 		const threadId = this.tickets.owner(ticket);
 		if (threadId === undefined) return undefined;
 		if (this.tickets.scope(ticket) === "advisor-weigh") return "weigh";
+		if (this.tickets.scope(ticket) === "read-only") return "readonly";
 		return this.advisorThread(threadId) ? "advisor" : "session";
 	}
 
@@ -499,6 +547,7 @@ export class McpHost {
 	/** Ends a session's ticket and its approvals not spent. */
 	release(ticket: string): void {
 		this.tickets.revoke(ticket);
+		this.readOnly.end(ticket);
 		for (const controller of this.asking.get(ticket) ?? []) controller.abort();
 		this.asking.delete(ticket);
 		for (const files of [this.shownFiles, this.approvedFiles]) {

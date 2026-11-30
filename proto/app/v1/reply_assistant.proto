@@ -1,0 +1,334 @@
+syntax = "proto3";
+
+package app.v1;
+
+option go_package = "app.local/server/gen/app/v1;appv1";
+
+// ID convention (ADR 0001): every int64 field marked [jstype = JS_NUMBER]
+// always holds a value < 2^53; the server asserts the bound when serializing.
+
+// The reply assistant and the profiles of the user's Telegram and Zalo
+// contacts (owner, 29/11/2026). When the user opens a Telegram chat that is
+// not hidden from AI, a machine of theirs that keeps the work credentials
+// reads it with its own sign-in (MachineAgentService.BeginChatAnalysis),
+// runs one read-only AI turn and stores the result here
+// (PutChatAnalysis): who asks, what they need, the context, facts with
+// their sources and two or three drafts. The AI never sends anything.
+//
+// Profiles ("Danh bạ" sections Telegram and Zalo) belong to the user and
+// are kept per user of a bridge account of theirs: nothing links a Telegram
+// person to a Zalo one. They are not the privacy contacts
+// (UsersService.AddContact) and change no audience. The AI part of a
+// profile (summary, topics) and open items are written only for people the
+// user put in the profiles, and only from Telegram chats.
+//
+// Every change reaches the user's sessions as UpdateChatAnalysis or
+// UpdateContactProfile. Served under /rpc with the user's session like
+// every user service; every call is scoped to the caller.
+service ReplyAssistantService {
+  // The newest stored analysis of a chat, the profiles of its people that
+  // the user keeps, their open items, and whether something waits for an
+  // analysis (pending). Fails with not_found for a chat the caller is not
+  // in, permission_denied "chat_not_telegram" for a chat not synced with
+  // Telegram by the caller's own bridge account and "chat_hidden_from_ai"
+  // for a chat the caller hid from AI.
+  rpc GetChatAnalysis(GetChatAnalysisRequest) returns (GetChatAnalysisResponse);
+  // The caller's profiles, newest change first (at most 500).
+  rpc ListContactProfiles(ListContactProfilesRequest) returns (ListContactProfilesResponse);
+  // Adds or changes the profile of a person of one of the caller's
+  // Telegram or Zalo bridge accounts. invalid_argument for a field out of
+  // its bounds or an AI field on a Zalo profile; not_found
+  // "contact_not_found" for a user that is no such person;
+  // resource_exhausted "too_many_profiles" past 500 profiles.
+  rpc UpsertContactProfile(UpsertContactProfileRequest) returns (UpsertContactProfileResponse);
+  // Removes a profile with its open items. Succeeds when there is none.
+  rpc DeleteContactProfile(DeleteContactProfileRequest) returns (DeleteContactProfileResponse);
+  // Open items of the caller, oldest due first (at most 200).
+  rpc ListOpenItems(ListOpenItemsRequest) returns (ListOpenItemsResponse);
+  // Marks an open item done or dismissed, opens it again, or changes its
+  // text or due time. not_found for an item that is not the caller's.
+  rpc UpdateOpenItem(UpdateOpenItemRequest) returns (UpdateOpenItemResponse);
+  // Up to 20 people of the caller's Telegram and Zalo chats who wrote the
+  // most in the last 30 days and have no profile yet, with the role a
+  // machine guessed (PutContactSuggestions) when there is one.
+  rpc ListContactCandidates(ListContactCandidatesRequest) returns (ListContactCandidatesResponse);
+  // What the user did with a draft of an analysis: sent it as is, sent it
+  // after editing, or dropped it. One outcome per draft; a second call
+  // replaces it. not_found for an analysis that is not the caller's (or
+  // was replaced and removed); invalid_argument for bad fields.
+  rpc RecordDraftOutcome(RecordDraftOutcomeRequest) returns (RecordDraftOutcomeResponse);
+  // How the drafts of the last 7 days were used.
+  rpc GetReplyStats(GetReplyStatsRequest) returns (GetReplyStatsResponse);
+  // The caller's daily caps and today's runs (days in Asia/Saigon).
+  rpc GetReplySettings(GetReplySettingsRequest) returns (GetReplySettingsResponse);
+  // Changes the daily caps. invalid_argument for daily_cap outside 1 to
+  // 500 or opus_cap outside 0 to daily_cap.
+  rpc SetReplySettings(SetReplySettingsRequest) returns (SetReplySettingsResponse);
+}
+
+// The app a profile's person comes from.
+enum ContactApp {
+  CONTACT_APP_UNSPECIFIED = 0;
+  CONTACT_APP_TELEGRAM = 1;
+  CONTACT_APP_ZALO = 2;
+}
+
+// Who the person is to the user.
+enum ContactRole {
+  CONTACT_ROLE_UNSPECIFIED = 0;
+  CONTACT_ROLE_BOSS = 1;
+  CONTACT_ROLE_COLLEAGUE = 2;
+  // Someone of another department.
+  CONTACT_ROLE_OTHER_DEPT = 3;
+  CONTACT_ROLE_FAMILY = 4;
+}
+
+// Who owes the other an answer or a piece of work.
+enum OpenItemDirection {
+  OPEN_ITEM_DIRECTION_UNSPECIFIED = 0;
+  // The user owes it to the person.
+  OPEN_ITEM_DIRECTION_OWNER_OWES = 1;
+  // The person owes it to the user.
+  OPEN_ITEM_DIRECTION_THEY_OWE = 2;
+}
+
+enum OpenItemStatus {
+  OPEN_ITEM_STATUS_UNSPECIFIED = 0;
+  OPEN_ITEM_STATUS_OPEN = 1;
+  OPEN_ITEM_STATUS_DONE = 2;
+  OPEN_ITEM_STATUS_DISMISSED = 3;
+}
+
+enum DraftOutcome {
+  DRAFT_OUTCOME_UNSPECIFIED = 0;
+  // Sent without a change.
+  DRAFT_OUTCOME_SENT = 1;
+  // Sent after the user edited it.
+  DRAFT_OUTCOME_EDITED = 2;
+  // Dropped: a newer analysis replaced it, or the user threw it away.
+  DRAFT_OUTCOME_DISCARDED = 3;
+}
+
+// A person the user keeps a profile of.
+message ContactProfile {
+  // The person's user in Chat (a user of the bridge account).
+  int64 user_id = 1 [jstype = JS_NUMBER];
+  ContactApp app = 2;
+  // What the user calls them; up to 64 characters.
+  string display_name = 3;
+  // How the user addresses them ("anh", "chị Lan"); up to 64 characters.
+  string address_form = 4;
+  ContactRole role = 5;
+  // Up to 64 characters.
+  string department = 6;
+  // At most 20 names of up to 64 characters each.
+  repeated string projects = 7;
+  // Up to 2000 characters.
+  string notes = 8;
+  // Telegram only, written by the analyses and editable by the user: the
+  // relationship in a few sentences (up to 2000 characters) and the recent
+  // topics (at most 20 of up to 64 characters).
+  string ai_summary = 9;
+  repeated string ai_topics = 10;
+  // Unix seconds; 0 when the AI never wrote.
+  int64 ai_updated_at = 11 [jstype = JS_NUMBER];
+  int64 created_at = 12 [jstype = JS_NUMBER];
+  int64 updated_at = 13 [jstype = JS_NUMBER];
+  // How many of the person's items are open.
+  int32 open_item_count = 14;
+}
+
+// Something the user or the person still owes the other.
+message OpenItem {
+  int64 id = 1 [jstype = JS_NUMBER];
+  int64 profile_user_id = 2 [jstype = JS_NUMBER];
+  // The chat the item came from.
+  int64 chat_id = 3 [jstype = JS_NUMBER];
+  // Up to 500 characters.
+  string text = 4;
+  OpenItemDirection direction = 5;
+  // Unix seconds; 0 without a due time.
+  int64 due_at = 6 [jstype = JS_NUMBER];
+  OpenItemStatus status = 7;
+  // The analysis that found it; 0 when that analysis is gone.
+  int64 source_analysis_id = 8 [jstype = JS_NUMBER];
+  // When the overdue reminder went out; 0 before.
+  int64 reminded_at = 9 [jstype = JS_NUMBER];
+  int64 created_at = 10 [jstype = JS_NUMBER];
+  int64 updated_at = 11 [jstype = JS_NUMBER];
+}
+
+// One stored analysis of a chat. The server keeps the 5 newest per chat.
+message ChatAnalysis {
+  int64 id = 1 [jstype = JS_NUMBER];
+  int64 chat_id = 2 [jstype = JS_NUMBER];
+  // The newest message the analysis read.
+  int64 through_seq = 3 [jstype = JS_NUMBER];
+  // "Phân tích kỹ" was asked for.
+  bool deep = 4;
+  // The model the machine ran, such as "sonnet" or "opus".
+  string model = 5;
+  // The machine that ran it (it may have been removed since).
+  int64 machine_id = 6 [jstype = JS_NUMBER];
+  // The result as the machine wrote it: a JSON object of at most 64 KiB
+  // whose shape the machine and the clients share (asker, intent, context,
+  // facts, drafts). The server checks only that it is an object.
+  string result_json = 7;
+  int32 duration_ms = 8;
+  int64 created_at = 9 [jstype = JS_NUMBER];
+}
+
+message GetChatAnalysisRequest {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+}
+
+message GetChatAnalysisResponse {
+  // Unset when the chat has none.
+  ChatAnalysis analysis = 1;
+  // The profiles of the chat's people the user keeps: the other person of
+  // a private chat, the members of a group (at most 50).
+  repeated ContactProfile profiles = 2;
+  // The open items of those people (at most 50, oldest due first).
+  repeated OpenItem open_items = 3;
+  // Something waits for an analysis: in a private chat a message of the
+  // other person after the newest analysis, in a group a message after it
+  // that mentions or answers the user.
+  bool pending = 4;
+  // The seqs of those messages, oldest first (at most 60, the newest ones).
+  repeated int64 pending_seqs = 5 [jstype = JS_NUMBER];
+  // Runs left today under the caps (Asia/Saigon days).
+  int32 runs_left = 6;
+  int32 opus_runs_left = 7;
+}
+
+message ListContactProfilesRequest {
+  // UNSPECIFIED lists both apps.
+  ContactApp app = 1;
+}
+
+message ListContactProfilesResponse {
+  repeated ContactProfile profiles = 1;
+}
+
+// A list of topics, so an update can tell "leave as is" from "clear".
+message ContactTopics {
+  repeated string topics = 1;
+}
+
+message UpsertContactProfileRequest {
+  int64 user_id = 1 [jstype = JS_NUMBER];
+  string display_name = 2;
+  string address_form = 3;
+  // Required: UNSPECIFIED is invalid_argument.
+  ContactRole role = 4;
+  string department = 5;
+  repeated string projects = 6;
+  string notes = 7;
+  // Telegram only. Unset keeps what the profile holds.
+  optional string ai_summary = 8;
+  ContactTopics ai_topics = 9;
+}
+
+message UpsertContactProfileResponse {
+  ContactProfile profile = 1;
+}
+
+message DeleteContactProfileRequest {
+  int64 user_id = 1 [jstype = JS_NUMBER];
+}
+
+message DeleteContactProfileResponse {}
+
+message ListOpenItemsRequest {
+  // 0 for every person.
+  int64 profile_user_id = 1 [jstype = JS_NUMBER];
+  // Also the items done or dismissed in the last 30 days.
+  bool include_closed = 2;
+}
+
+message ListOpenItemsResponse {
+  repeated OpenItem items = 1;
+}
+
+message UpdateOpenItemRequest {
+  int64 id = 1 [jstype = JS_NUMBER];
+  // UNSPECIFIED keeps the status.
+  OpenItemStatus status = 2;
+  // Unset keeps the text; 1 to 500 characters.
+  optional string text = 3;
+  // Unset keeps the due time; 0 clears it (Unix seconds).
+  optional int64 due_at = 4 [jstype = JS_NUMBER];
+}
+
+message UpdateOpenItemResponse {
+  OpenItem item = 1;
+}
+
+message ListContactCandidatesRequest {}
+
+message ContactCandidate {
+  int64 user_id = 1 [jstype = JS_NUMBER];
+  ContactApp app = 2;
+  // The person's name in Chat.
+  string name = 3;
+  // Their messages in the user's chats of that app in the last 30 days.
+  int32 message_count = 4;
+  // The role a machine guessed; UNSPECIFIED when none did.
+  ContactRole suggested_role = 5;
+}
+
+message ListContactCandidatesResponse {
+  repeated ContactCandidate candidates = 1;
+}
+
+message RecordDraftOutcomeRequest {
+  int64 analysis_id = 1 [jstype = JS_NUMBER];
+  // 0 to 2.
+  int32 draft_index = 2;
+  DraftOutcome outcome = 3;
+  // SENT and EDITED: how much the user changed (edit distance over the
+  // draft's length, 0 to 1), and the message they sent in the analysed
+  // chat.
+  float edit_ratio = 4;
+  int64 sent_seq = 5 [jstype = JS_NUMBER];
+  // SENT and EDITED: the draft as offered, up to 4000 characters; kept with
+  // the sent message as an example of the user's voice for later analyses.
+  string draft_text = 6;
+}
+
+message RecordDraftOutcomeResponse {}
+
+message GetReplyStatsRequest {}
+
+message GetReplyStatsResponse {
+  int32 sent = 1;
+  // EDITED with an edit ratio of at most 0.3, and above it.
+  int32 edited_light = 2;
+  int32 edited_heavy = 3;
+  int32 discarded = 4;
+  // Analyses run in the same days.
+  int32 runs = 5;
+}
+
+message ReplySettings {
+  // Analyses a day, 1 to 500 (60 by default).
+  int32 daily_cap = 1;
+  // Of those, runs on the strong model, 0 to daily_cap (15 by default).
+  int32 opus_cap = 2;
+}
+
+message GetReplySettingsRequest {}
+
+message GetReplySettingsResponse {
+  ReplySettings settings = 1;
+  int32 runs_today = 2;
+  int32 opus_runs_today = 3;
+}
+
+message SetReplySettingsRequest {
+  ReplySettings settings = 1;
+}
+
+message SetReplySettingsResponse {
+  ReplySettings settings = 1;
+}

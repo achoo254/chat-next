@@ -9,6 +9,7 @@ import { BROWSER_GROUP, registerBrowserTools } from "../remote-browser/browser-t
 import { SECRETS_GROUP, registerSecretTools } from "../sign-in-secrets/secret-tools.ts";
 import { TOOL_GROUPS, ToolTable, exposedToolName } from "./groups.ts";
 import { LocalTunnels } from "./local-tunnels.ts";
+import { readOnlyAllows } from "./read-only-scope.ts";
 import type { McpContext } from "./mcp-context.ts";
 import type { OfferedTool } from "./mcp-host.ts";
 
@@ -21,10 +22,12 @@ export type ForwardCall = (group: string, tool: string, args: ToolArgs) => Promi
  * Which tools a client sees: "local" without a ticket (tunnels and the app
  * servers' tools), "session" for a session tunelo opened (also secrets, the
  * browser and Advisor), "advisor" for an Advisor thread's session (Advisor's
- * tools only) and "weigh" for the AI's CLI in a terminal (advisor_weigh only).
- * The service refuses anything else whatever is listed.
+ * tools only), "weigh" for the AI's CLI in a terminal (advisor_weigh only)
+ * and "readonly" for a reply analysis (the read tools of read-only-scope.ts
+ * and its work facts tools). The service refuses anything else whatever is
+ * listed.
  */
-export type ToolMode = "local" | "session" | "advisor" | "weigh";
+export type ToolMode = "local" | "session" | "advisor" | "weigh" | "readonly";
 
 export interface SessionToolOptions {
 	mode: ToolMode;
@@ -33,6 +36,8 @@ export interface SessionToolOptions {
 	/** The app servers' tools the service offers now, and whether this client may write. */
 	offered: { tools: OfferedTool[]; writes: boolean };
 	forward: ForwardCall;
+	/** "readonly": the run's own tools by group (work facts), listed beside the app servers' read tools. */
+	runTables?: ReadonlyMap<string, ToolTable>;
 }
 
 /** Arguments as the server's JSON Schema advertises them; the server itself validates them. */
@@ -78,6 +83,13 @@ function registerTable(
 /** Lists tunelo's tools on `server` for a client of `mode`. */
 export function registerSessionTools(server: McpServer, opts: SessionToolOptions): void {
 	const { mode, context, offered, forward } = opts;
+	if (mode === "readonly") {
+		for (const [group, table] of opts.runTables ?? []) {
+			registerTable(server, group, table, forward, (name) => !readOnlyAllows(group, name), false, (name) => `${group}_${name}`);
+		}
+		for (const tool of offered.tools) if (readOnlyAllows(tool.group, tool.name)) registerOffered(server, tool, forward);
+		return;
+	}
 	const advisorOnly = mode === "advisor" || mode === "weigh";
 	if (!advisorOnly) {
 		// The tunnel tools come from the same table the service runs; a client that may not write does not see write tools.
@@ -107,16 +119,19 @@ export function registerSessionTools(server: McpServer, opts: SessionToolOptions
 	}
 
 	if (advisorOnly) return;
-	for (const tool of offered.tools) {
-		server.registerTool(
-			tool.exposed,
-			{
-				...(tool.title ? { title: tool.title } : {}),
-				description: tool.description,
-				inputSchema: advertisedSchema(tool.inputSchema),
-				...(tool.annotations ? { annotations: tool.annotations } : {}),
-			},
-			(args: ToolArgs) => forward(tool.group, tool.name, args),
-		);
-	}
+	for (const tool of offered.tools) registerOffered(server, tool, forward);
+}
+
+/** One tool of an app's server, forwarded to its group in the service. */
+function registerOffered(server: McpServer, tool: OfferedTool, forward: ForwardCall): void {
+	server.registerTool(
+		tool.exposed,
+		{
+			...(tool.title ? { title: tool.title } : {}),
+			description: tool.description,
+			inputSchema: advertisedSchema(tool.inputSchema),
+			...(tool.annotations ? { annotations: tool.annotations } : {}),
+		},
+		(args: ToolArgs) => forward(tool.group, tool.name, args),
+	);
 }

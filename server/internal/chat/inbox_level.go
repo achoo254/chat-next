@@ -180,10 +180,12 @@ func (t *txn) tellInboxLevel(chatID, me int64, level string) {
 	}}})
 }
 
-// levelled reports whether a chat of the app can hold an inbox level: the
-// clears below skip every other chat without a query.
-func levelled(c *chatRow) bool {
-	return inboxApps[c.ExternalApp]
+// levelled reports whether a chat can hold an inbox level: a chat of an app
+// the machine levels, or the chat with the assistant, which the server's
+// reminders raise (RaiseSystemBotInbox). The clears below skip every other
+// chat without a query.
+func (t *txn) levelled(c *chatRow) bool {
+	return inboxApps[c.ExternalApp] || t.s.isSystemBotChat(c)
 }
 
 // clearInboxLevel puts my level of a chat back to none (I read it to its
