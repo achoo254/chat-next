@@ -439,8 +439,9 @@ export class ChatFixture {
 	}
 
 	/** A message with a file (and caption) from `from`; `groupedId` puts it in an album. */
-	sendFile(from: number, chatId: number, file: FixtureFile, caption = "", groupedId = 0): number {
+	sendFile(from: number, chatId: number, file: FixtureFile, caption = "", groupedId = 0, extras: MessageExtras = {}): number {
 		const seq = this.peekSeq(chatId);
+		if (Object.keys(extras).length > 0) this.messageExtras.set(`${chatId}:${seq}`, extras);
 		const sent = this.server.sendMessage(from, chatId, caption, 0, {
 			media: this.addFile(from, file),
 			...(groupedId === 0 ? {} : { groupedId: BigInt(groupedId) }),
