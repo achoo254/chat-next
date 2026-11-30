@@ -4,6 +4,7 @@
 // name filled in, and approving suggested people with their roles.
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
+import { EventKeys, type EventBus } from "@achoo254/chat-core";
 import { ChatType } from "@achoo254/chat-proto/chats";
 import {
 	ContactApp,
@@ -16,7 +17,7 @@ import {
 	type ContactProfile,
 	type UpsertContactProfileRequest,
 } from "@achoo254/chat-proto/reply_assistant";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,10 +35,18 @@ class FakeReplyAssistant {
 	candidates: { userId: number; name: string; role: ContactRole }[] = [];
 	/** Listing the profiles waits for this. */
 	listed: Promise<void> = Promise.resolve();
+	/** Saving one waits for this. */
+	saving: Promise<void> = Promise.resolve();
 	lists = 0;
 
-	profile(userId: number, app: ContactApp, displayName: string, role: ContactRole, extra: { department?: string; openItemCount?: number; aiSummary?: string } = {}): void {
-		this.profiles.set(userId, create(ContactProfileSchema, { userId: BigInt(userId), app, displayName, role, ...extra }));
+	/** The open items, and what each reading of them waits for. */
+	items: { id: bigint; text: string }[] = [{ id: 1n, text: "Gửi báo cáo tuần" }];
+	readonly itemReads: Promise<void>[] = [];
+	/** Each write of a profile gives it the next one. */
+	private revision = 0n;
+
+	profile(userId: number, app: ContactApp, displayName: string, role: ContactRole, extra: { department?: string; openItemCount?: number; aiSummary?: string; notes?: string } = {}): void {
+		this.profiles.set(userId, create(ContactProfileSchema, { userId: BigInt(userId), app, displayName, role, revision: ++this.revision, ...extra }));
 	}
 
 	routes(router: ConnectRouter): void {
@@ -47,9 +56,12 @@ class FakeReplyAssistant {
 				await this.listed;
 				return { profiles: [...this.profiles.values()] };
 			},
-			upsertContactProfile: (req) => {
+			upsertContactProfile: async (req) => {
 				this.upserts.push(req);
-				const profile = create(ContactProfileSchema, { userId: req.userId, app: ContactApp.TELEGRAM, displayName: req.displayName, role: req.role, projects: req.projects });
+				await this.saving;
+				const stored = this.profiles.get(Number(req.userId));
+				if (req.expectedRevision !== undefined && req.expectedRevision !== (stored?.revision ?? 0n)) throw new ConnectError("profile_changed: read it again", Code.Aborted);
+				const profile = create(ContactProfileSchema, { userId: req.userId, app: ContactApp.TELEGRAM, displayName: req.displayName, role: req.role, projects: req.projects, notes: req.notes, aiSummary: req.aiSummary ?? stored?.aiSummary ?? "", revision: ++this.revision });
 				this.profiles.set(Number(req.userId), profile);
 				return { profile };
 			},
@@ -58,9 +70,15 @@ class FakeReplyAssistant {
 				this.profiles.delete(Number(req.userId));
 				return {};
 			},
-			listOpenItems: (req) => ({
-				items: Number(req.profileUserId) === 0 ? [] : [create(OpenItemSchema, { id: 1n, profileUserId: req.profileUserId, text: "Gửi báo cáo tuần", status: OpenItemStatus.OPEN })],
-			}),
+			listOpenItems: async (req) => {
+				const items = this.items.map((item) => create(OpenItemSchema, { ...item, profileUserId: req.profileUserId, status: OpenItemStatus.OPEN }));
+				await this.itemReads.shift();
+				return { items };
+			},
+			updateOpenItem: (req) => {
+				this.items = this.items.filter((item) => item.id !== req.id);
+				return { item: create(OpenItemSchema, { id: req.id, status: req.status }) };
+			},
 			listContactCandidates: () => ({
 				candidates: this.candidates.map((c) => create(ContactCandidateSchema, { userId: BigInt(c.userId), app: ContactApp.TELEGRAM, name: c.name, messageCount: 12, suggestedRole: c.role })),
 			}),
@@ -71,14 +89,24 @@ class FakeReplyAssistant {
 	}
 }
 
-function renderWith(fixture: ChatFixture, fake: FakeReplyAssistant, path: string) {
+function renderWith(fixture: ChatFixture, fake: FakeReplyAssistant, path: string, onEvents: (events: EventBus) => void = () => undefined) {
 	window.history.replaceState(null, "", path);
 	const sql = new MemorySqlFactory();
 	const rpcFetch = routerFetch((router) => {
 		fixture.routes(router);
 		fake.routes(router);
 	});
-	return render(<App rpcFetch={rpcFetch} messagingConnector={fixtureConnector(fixture, async () => sql)} />);
+	const connect = fixtureConnector(fixture, async () => sql);
+	return render(
+		<App
+			rpcFetch={rpcFetch}
+			messagingConnector={async (options) => {
+				const client = await connect(options);
+				onEvents(client.source.events);
+				return client;
+			}}
+		/>,
+	);
 }
 
 let device: KeyPair;
@@ -236,5 +264,121 @@ describe("Danh bạ › Telegram and Zalo", () => {
 			["Lan", ContactRole.COLLEAGUE],
 			["Hùng", ContactRole.COLLEAGUE],
 		]);
+	});
+});
+
+/** The profile card of Nam, with the edit dialog open. */
+async function openEdit(prepare: (fake: FakeReplyAssistant, nam: number) => void = () => undefined) {
+	const fixture = new ChatFixture();
+	const nam = fixture.addUser("Nam TG");
+	const fake = new FakeReplyAssistant();
+	fake.profile(nam, ContactApp.TELEGRAM, "Nam", ContactRole.BOSS, { aiSummary: "AI viết", notes: "ghi chú" });
+	prepare(fake, nam);
+	renderWith(fixture, fake, `/contacts/${nam}`);
+	await userEvent.click(await screen.findByRole("button", { name: "Sửa" }, LONG));
+	const dialog = await screen.findByRole("dialog", { name: "Sửa hồ sơ" }, LONG);
+	const input = (name: string | RegExp) => within(dialog).getByLabelText<HTMLInputElement>(name);
+	const save = within(dialog).getByRole<HTMLButtonElement>("button", { name: "Lưu" });
+	const type = async (name: string | RegExp, text: string) => {
+		await userEvent.clear(input(name));
+		await userEvent.type(input(name), text);
+	};
+	return { fixture, nam, fake, dialog, input, save, type };
+}
+
+describe("a profile changed elsewhere while it is edited", () => {
+	it("is not written over: the change is brought in, and saving again keeps both", async () => {
+		const { nam, fake, dialog, input, save, type } = await openEdit();
+		await type("Tên hiển thị", "Anh Nam");
+		fake.profile(nam, ContactApp.TELEGRAM, "Nam", ContactRole.BOSS, { aiSummary: "AI viết lại", notes: "máy khác ghi" });
+		await userEvent.click(save);
+		expect(await within(dialog).findByText("Hồ sơ này vừa được đổi ở nơi khác. Kiểm tra lại rồi lưu.", {}, LONG)).toBeTruthy();
+		expect(input("Tên hiển thị").value).toBe("Anh Nam");
+		expect(input(/^Ghi chú/).value).toBe("máy khác ghi");
+		expect(fake.upserts).toHaveLength(1);
+		await userEvent.click(save);
+		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sửa hồ sơ" })).toBeNull(), LONG);
+		expect(fake.upserts[1]).toMatchObject({ displayName: "Anh Nam", notes: "máy khác ghi" });
+		expect(fake.upserts[1]?.aiSummary).toBeUndefined();
+		expect(fake.profiles.get(nam)?.aiSummary).toBe("AI viết lại");
+	});
+
+	it("asks which to keep of a field changed on both sides before it can be saved", async () => {
+		for (const [action, kept] of [["Giữ bản của tôi", "tôi ghi"], ["Dùng bản mới", "máy khác ghi"]] as const) {
+			const { nam, fake, dialog, input, save, type } = await openEdit();
+			await type(/^Ghi chú/, "tôi ghi");
+			fake.profile(nam, ContactApp.TELEGRAM, "Nam", ContactRole.BOSS, { notes: "máy khác ghi" });
+			await userEvent.click(save);
+			expect(await within(dialog).findByText("Bản mới: máy khác ghi", {}, LONG)).toBeTruthy();
+			expect(input(/^Ghi chú/).value).toBe("tôi ghi");
+			expect(save.disabled).toBe(true);
+			await userEvent.click(within(dialog).getByRole("button", { name: `${action}: Ghi chú` }));
+			expect(input(/^Ghi chú/).value).toBe(kept);
+			await userEvent.click(save);
+			await waitFor(() => expect(fake.profiles.get(nam)?.notes).toBe(kept), LONG);
+			cleanup();
+		}
+	});
+
+	it("keeps what is typed while it is being saved, and picks with it", async () => {
+		const { nam, fake, dialog, input, save, type } = await openEdit();
+		await type(/^Ghi chú/, "tôi ghi");
+		let answer = (): void => undefined;
+		fake.saving = new Promise((resolve) => (answer = resolve));
+		await userEvent.click(save);
+		await userEvent.type(input(/^Ghi chú/), " thêm");
+		await userEvent.type(input(/^Phòng ban/), "Kỹ thuật");
+		fake.profile(nam, ContactApp.TELEGRAM, "Nam", ContactRole.BOSS, { notes: "máy khác ghi" });
+		await act(async () => answer());
+		const keep = await within(dialog).findByRole("button", { name: "Giữ bản của tôi: Ghi chú" }, LONG);
+		expect(input(/^Ghi chú/).value).toBe("tôi ghi thêm");
+		expect(input(/^Phòng ban/).value).toBe("Kỹ thuật");
+		await userEvent.click(keep);
+		// The button went: the field it was about has the focus.
+		expect(document.activeElement).toBe(input(/^Ghi chú/));
+	});
+
+	it("is not added again when it was removed, and what was entered stays", async () => {
+		const { nam, fake, dialog, input, save, type } = await openEdit();
+		await type("Tên hiển thị", "Anh Nam");
+		fake.profiles.delete(nam);
+		await userEvent.click(save);
+		expect(await within(dialog).findByText(/đã bị xoá ở nơi khác/, {}, LONG)).toBeTruthy();
+		expect(input("Tên hiển thị").value).toBe("Anh Nam");
+		expect(save.disabled).toBe(true);
+		expect(fake.profiles.has(nam)).toBe(false);
+	});
+});
+
+describe("open items of a profile", () => {
+	it("do not come back when an older answer arrives after one is closed", async () => {
+		const fixture = new ChatFixture();
+		const nam = fixture.addUser("Nam TG");
+		const fake = new FakeReplyAssistant();
+		fake.profile(nam, ContactApp.TELEGRAM, "Nam", ContactRole.BOSS);
+		fake.items = [
+			{ id: 1n, text: "Gửi báo cáo tuần" },
+			{ id: 2n, text: "Gọi lại" },
+		];
+		let bus: EventBus | null = null;
+		renderWith(fixture, fake, `/contacts/${nam}`, (events) => (bus = events));
+		const item = await screen.findByText("Gửi báo cáo tuần", {}, LONG);
+		// Asked for before it is closed, answered after.
+		let late = (): void => undefined;
+		fake.itemReads.push(new Promise((resolve) => (late = resolve)));
+		act(() => bus?.emit(EventKeys.contactProfiles));
+		await waitFor(() => expect(fake.itemReads).toHaveLength(0), LONG);
+		await userEvent.click(within(item.closest("li") as HTMLElement).getByRole("button", { name: "Xong" }));
+		await waitFor(() => expect(screen.queryByText("Gửi báo cáo tuần")).toBeNull(), LONG);
+		await act(async () => {
+			late();
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		});
+		expect(screen.queryByText("Gửi báo cáo tuần")).toBeNull();
+		expect(screen.getByText("Gọi lại")).toBeTruthy();
+
+		fake.items = [];
+		act(() => bus?.emit(EventKeys.accountReset));
+		expect(await screen.findByText("Không có việc nào còn mở.", {}, LONG)).toBeTruthy();
 	});
 });

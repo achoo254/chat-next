@@ -74,3 +74,7 @@
 :is(.ai-panel, .ai-sheet) .ai-head { flex-wrap: wrap; }
 :is(.ai-panel, .ai-sheet) .ai-head h2 { flex: 1 1 0; min-width: 0; }
 :is(.ai-panel, .ai-sheet) .ai-head .ai-machine { order: 1; flex: 1 0 100%; max-width: none; }
+
+/* A field of the profile dialog changed elsewhere too: the new version, and which one to keep. */
+.cp-conflict { display: grid; gap: var(--space-1); padding: var(--space-2); border: 1px solid var(--c-border); border-radius: var(--radius-sm); }
+.cp-conflict p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8125rem; }

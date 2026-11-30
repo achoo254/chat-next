@@ -169,6 +169,10 @@ message ContactProfile {
   int64 updated_at = 13 [jstype = JS_NUMBER];
   // How many of the person's items are open.
   int32 open_item_count = 14;
+  // Changes with every write of the profile, also an analysis's; send it
+  // back as UpsertContactProfileRequest.expected_revision. Unset from older
+  // servers.
+  optional int64 revision = 15 [jstype = JS_NUMBER];
 }
 
 // Something the user or the person still owes the other.
@@ -235,6 +239,9 @@ message GetChatAnalysisResponse {
   // When this chat's analysis runs, by its own setting or the default:
   // OPEN or MANUAL. UNSPECIFIED from older servers: OPEN.
   ReplyTrigger trigger = 8;
+  // Who sent the newest of pending_seqs; 0 when nothing waits (and from
+  // older servers).
+  int64 newest_pending_from_id = 9 [jstype = JS_NUMBER];
 }
 
 message ListContactProfilesRequest {
@@ -263,6 +270,11 @@ message UpsertContactProfileRequest {
   // Telegram only. Unset keeps what the profile holds.
   optional string ai_summary = 8;
   ContactTopics ai_topics = 9;
+  // The profile this change was made from (ContactProfile.revision), 0 when
+  // there was none. When it is another one now, or gone, or there is one
+  // after all: aborted "profile_changed", nothing is written. Unset (older
+  // clients) writes over any.
+  optional int64 expected_revision = 10 [jstype = JS_NUMBER];
 }
 
 message UpsertContactProfileResponse {

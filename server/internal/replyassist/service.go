@@ -28,6 +28,7 @@ import (
 	"log/slog"
 	"time"
 
+	"app.local/server/internal/replylock"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -84,14 +85,34 @@ func (s *Service) today() time.Time {
 }
 
 // inTx runs fn in a transaction that holds the owner's lock: runs, caps and
-// results of one owner are decided one at a time.
+// results of one owner are decided one at a time. Rows are locked in the
+// order of package replylock. READ COMMITTED on purpose: a snapshot taken
+// with the first statement would be older than what the lock waited for.
+// fn may run again (retryDeadlock).
 func (s *Service) inTx(ctx context.Context, owner int64, fn func(tx pgx.Tx) error) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('replyassist:' || $1::bigint, 0))`, owner); err != nil {
+	return s.retryDeadlock(ctx, func(tx pgx.Tx) error {
+		if err := replylock.Owner(ctx, tx, owner); err != nil {
 			return err
 		}
 		return fn(tx)
 	})
+}
+
+// retryDeadlock runs fn in a transaction, again when PostgreSQL ended it to
+// resolve a deadlock: a safety net, the lock order is what avoids them. fn
+// sets anew, each time, whatever it leaves outside.
+func (s *Service) retryDeadlock(ctx context.Context, fn func(tx pgx.Tx) error) error {
+	const attempts = 3
+	var err error
+	for range attempts {
+		err = pgx.BeginFunc(ctx, s.pool, fn)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != "40P01" {
+			return err
+		}
+		s.logger.Warn("replyassist: transaction retried after a deadlock")
+	}
+	return err
 }
 
 // analysisChanged tells the owner's sessions; a failure is only logged (the

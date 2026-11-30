@@ -33,7 +33,9 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 	}
 	var out *appv1.BeginChatAnalysisResponse
 	err := s.inTx(ctx, owner, func(tx pgx.Tx) error {
-		c, err := s.eligibleChat(ctx, tx, owner, b.ChatID)
+		// Locked: hiding, leaving or clearing the chat forgets what its runs
+		// were handed, before this run begins or after.
+		c, err := s.lockedEligibleChat(ctx, tx, owner, b.ChatID)
 		if err != nil {
 			return err
 		}
@@ -53,7 +55,7 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 		if err != nil {
 			return err
 		}
-		profiles, items, err := chatProfilesForAI(ctx, tx, owner, c.ID)
+		profiles, items, versions, err := chatProfilesForAI(ctx, tx, owner, c.ID)
 		if err != nil {
 			return err
 		}
@@ -77,9 +79,12 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 		}
 		var runID int64
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO reply_analysis_runs (owner_id, chat_id, machine_id, day, visible_from_seq, opus, deep)
-			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`, owner, c.ID, b.MachineID, day, c.VisibleFrom, opus, b.Deep).Scan(&runID); err != nil {
+			INSERT INTO reply_analysis_runs (owner_id, chat_id, machine_id, day, visible_from_seq, opus, deep, has_context)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, true) RETURNING id`, owner, c.ID, b.MachineID, day, c.VisibleFrom, opus, b.Deep).Scan(&runID); err != nil {
 			return fmt.Errorf("replyassist: begin run: %w", err)
+		}
+		if err := keepHanded(ctx, tx, owner, c.ID, runID, handed{Profiles: versions}); err != nil {
+			return err
 		}
 		u.Runs++
 		if opus {

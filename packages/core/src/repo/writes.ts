@@ -531,7 +531,10 @@ export function setHistoryStart(w: WriteBatch, chatId: number): void {
 	w.add("UPDATE dialogs SET history_start = 1 WHERE chat_id = ?", [chatId]);
 }
 
-/** Drops cached messages in [fromSeq, toSeq] that the server no longer returns. */
+/**
+ * Drops cached messages in [fromSeq, toSeq] that the server no longer returns. Which ones is not known here: the newest
+ * of the range is announced for those who follow the newest messages one by one.
+ */
 export function dropMissingInRange(
 	w: WriteBatch,
 	chatId: number,
@@ -546,11 +549,11 @@ export function dropMissingInRange(
 		toSeq,
 		...keep,
 	]);
-	w.emit(EventKeys.history(chatId));
+	w.emit(EventKeys.history(chatId), EventKeys.message(chatId, toSeq));
 }
 
 /** Drops stale rows above `seq`: the server's latest page showed they are gone. */
 export function dropStaleAbove(w: WriteBatch, chatId: number, seq: number): void {
 	w.add("DELETE FROM messages WHERE chat_id = ? AND seq > ? AND stale = 1", [chatId, seq]);
-	w.emit(EventKeys.history(chatId));
+	w.emit(EventKeys.history(chatId), EventKeys.message(chatId, seq + 1));
 }

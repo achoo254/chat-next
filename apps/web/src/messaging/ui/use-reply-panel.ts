@@ -14,7 +14,7 @@ import type { ChatAnalysisState, ContactProfile } from "../data/reply-assistant-
 import { analysisIdOf, type ReplyChat } from "../data/reply-analyses-store.ts";
 import { useMessage, useServices, useUser, useWindow } from "../data/services.tsx";
 import type { WindowItem } from "../data/store.ts";
-import { askerId } from "./reply-analysis-parts.tsx";
+import { replyPeopleIds } from "./reply-analysis-parts.tsx";
 import { useReplyChat } from "./use-reply-assistant.ts";
 
 /** Chats whose last asked message this device keeps. */
@@ -66,22 +66,56 @@ export function ownNewestSeq(items: readonly WindowItem[], selfId: number, waiti
 	return Math.max(0, ...messages.filter((message) => message.fromId === selfId && (topic === undefined || message.topicId === topic)).map((message) => message.seq));
 }
 
-export interface ReplyAsker {
+export interface ReplyPerson {
+	/** 0 when not known. */
 	readonly id: number;
-	/** The name in the user's contacts, else the account's, else the analysis's. */
+	/** The name in the user's contacts, else the account's; "" when not known. */
 	readonly name: string;
 	readonly profile: ContactProfile | undefined;
 }
 
-/** Who asks, and the stored analysis's result. */
-export function useReplyAsker(chat: Pick<Chat, "id" | "type" | "peerUserId">, reply: ReplyChat): { readonly asker: ReplyAsker; readonly result: AnalysisResult | null } {
+export interface ReplyPeople {
+	/** Whom to answer: who waits, else whose analysis it is, else the private chat's other person. */
+	readonly asker: ReplyPerson;
+	/** Who the analysis is about; its words are about nobody else. The name may be the analysis's own. */
+	readonly analysed: ReplyPerson;
+	/** Messages wait that the analysis has not read. */
+	readonly unread: boolean;
+	/** The analysis is about `asker`. */
+	readonly same: boolean;
+	readonly result: AnalysisResult | null;
+}
+
+function usePerson(id: number, state: ChatAnalysisState | null): ReplyPerson {
+	const user = useUser(id);
+	const profile = id === 0 ? undefined : state?.profiles.find((p) => p.userId === id);
+	return { id, name: profile?.displayName ?? user?.name ?? "", profile };
+}
+
+/** Who waits and whose analysis is stored, kept apart, and the analysis's result. */
+export function useReplyPeople(chat: Pick<Chat, "id" | "type" | "peerUserId">, reply: ReplyChat): ReplyPeople {
 	const state = reply.load.status === "ready" ? reply.load.value : null;
 	const result = state?.analysis ? parseAnalysis(state.analysis.resultJson) : null;
-	const pendingMessage = useMessage(chat.id, state?.pendingSeqs.at(-1) ?? 0);
-	const id = askerId(pendingMessage?.fromId ?? 0, result, chat.type === "private" ? chat.peerUserId : 0);
-	const user = useUser(id);
-	const profile = state?.profiles.find((p) => p.userId === id);
-	return { asker: { id, name: profile?.displayName ?? user?.name ?? result?.asker.name ?? "", profile }, result };
+	const newest = state?.pendingSeqs.at(-1) ?? 0;
+	const said = state?.newestPendingFromId ?? 0;
+	// An older server does not say who sent it: the message does, once loaded.
+	const message = useMessage(chat.id, said === 0 ? newest : 0);
+	const ids = replyPeopleIds({
+		pending: newest !== 0,
+		// Read before messages changed, or by an earlier opening of the chat: someone else may wait by now.
+		sender: reply.outdated || !reply.current ? 0 : said || (message?.fromId ?? 0),
+		result,
+		privatePeer: chat.type === "private" ? chat.peerUserId : 0,
+	});
+	const asker = usePerson(ids.asker, state);
+	const analysed = usePerson(ids.analysed, state);
+	return {
+		asker,
+		analysed: { ...analysed, name: analysed.name || (result?.asker.name ?? "") },
+		unread: newest !== 0,
+		same: ids.asker !== 0 && ids.asker === ids.analysed,
+		result,
+	};
 }
 
 export interface ReplyPanel {

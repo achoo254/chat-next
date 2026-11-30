@@ -108,8 +108,9 @@ func (s *Service) UpdateOpenItem(ctx context.Context, owner int64, m *appv1.Upda
 // keeps a profile of who is in the chat, unless it is out of its bounds, an
 // item of theirs in the chat that is open or was closed in the last 30 days
 // has the same text (a later run reads the same messages again), or they
-// hold maxOpenPerProfile open items; added reports whether it was.
-func addFoundItem(ctx context.Context, q querier, owner, chatID, analysisID int64, f *appv1.FoundOpenItem) (bool, error) {
+// hold maxOpenPerProfile open items; added reports whether it was. The
+// profile must still be the one of incarnation; a changed one will do.
+func addFoundItem(ctx context.Context, q querier, owner, chatID, analysisID, incarnation int64, f *appv1.FoundOpenItem) (bool, error) {
 	text, ok := cleanText(f.GetText(), maxItemText, true)
 	direction, okDir := directionNames[f.GetDirection()]
 	if !ok || text == "" || !okDir || f.GetDueAt() < 0 || f.GetDueAt() > maxDueAt {
@@ -118,13 +119,13 @@ func addFoundItem(ctx context.Context, q querier, owner, chatID, analysisID int6
 	tag, err := q.Exec(ctx, `
 		INSERT INTO contact_open_items (owner_id, profile_user_id, chat_id, text, direction, due_at, source_analysis_id)
 		SELECT $1::bigint, p.user_id, $3::bigint, $4::text, $5::text, $6::timestamptz, $7::bigint FROM contact_profiles p
-		WHERE p.owner_id = $1 AND p.user_id = $2 AND p.app = 'telegram'
+		WHERE p.owner_id = $1 AND p.user_id = $2 AND p.app = 'telegram' AND p.incarnation = $9
 			AND EXISTS (SELECT 1 FROM chat_members m WHERE m.chat_id = $3 AND m.user_id = $2 AND m.left_at IS NULL)
 			AND NOT EXISTS (SELECT 1 FROM contact_open_items o WHERE o.owner_id = $1 AND o.profile_user_id = $2
 				AND o.chat_id = $3 AND o.text = $4
 				AND (o.status = 'open' OR o.updated_at > now() - interval '30 days'))
 			AND (SELECT count(*) FROM contact_open_items o WHERE o.owner_id = $1 AND o.profile_user_id = $2 AND o.status = 'open') < $8`,
-		owner, f.GetUserId(), chatID, text, direction, timeOrNil(f.GetDueAt()), analysisID, maxOpenPerProfile)
+		owner, f.GetUserId(), chatID, text, direction, timeOrNil(f.GetDueAt()), analysisID, maxOpenPerProfile, incarnation)
 	if err != nil {
 		return false, fmt.Errorf("replyassist: add open item: %w", err)
 	}

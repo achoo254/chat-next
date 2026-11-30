@@ -20,13 +20,13 @@ import { activeRun, type RunStart } from "../data/reply-analyses-store.ts";
 import { recordDiscarded } from "../data/reply-outcome.ts";
 import { draftIn, followDraft, forgetDraft } from "../data/reply-draft-source.ts";
 import { useServices } from "../data/services.tsx";
-import { AskerPart, ResultParts, prefillOf } from "./reply-analysis-parts.tsx";
+import { AskerPart, ResultOwnerPart, ResultParts, prefillOf, unreadNotice } from "./reply-analysis-parts.tsx";
 import { ContextBox, PastedContextPart, RepoPromptPart } from "./reply-repo-context.tsx";
 import { Elapsed, ReplyStatus } from "./reply-status.tsx";
 import { useUi } from "./ui-context.tsx";
 import { useReplyAssistant } from "./use-reply-assistant.ts";
 import { useReplyCopy } from "./use-reply-copy.ts";
-import { useReplyAsker, type ReplyPanel } from "./use-reply-panel.ts";
+import { useReplyPeople, type ReplyPanel } from "./use-reply-panel.ts";
 import "./reply-assistant.css";
 
 interface ReplyAssistantCardProps {
@@ -69,7 +69,8 @@ export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }:
 	const { load, run } = assistant.chat;
 	const state = load.status === "ready" ? load.value : null;
 	const analysis = state?.analysis ?? null;
-	const { asker, result } = useReplyAsker(chat, assistant.chat);
+	const people = useReplyPeople(chat, assistant.chat);
+	const { asker, analysed, same, result } = people;
 	const { profile } = asker;
 	const repo = result?.repoPrompt ?? null;
 	const api = assistant.store.api;
@@ -101,7 +102,7 @@ export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }:
 		recordDiscarded(api, analysisId, index).catch(() => undefined);
 	};
 	const addContact =
-		profile === undefined && asker.id !== 0 ? () => ui.dialog.set({ kind: "contactProfile", userId: asker.id, prefill: prefillOf(asker.name, result) }) : null;
+		profile === undefined && asker.id !== 0 ? () => ui.dialog.set({ kind: "contactProfile", userId: asker.id, prefill: prefillOf(asker.name, same ? result : null) }) : null;
 	const active = activeRun(run);
 	const canRun = assistant.machine.status === "ready" && active === null && state?.runsLeft !== 0;
 	const deepLeft = state?.opusRunsLeft !== 0;
@@ -126,7 +127,7 @@ export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }:
 					)}
 				</div>
 				<ReplyStatus t={t} load={load} run={run} machine={assistant.machine} done={done} onRetry={() => void assistant.store.refresh(chat.id)} />
-				{active !== null && result !== null && <p className="ra-status">{t.reply.replacing}</p>}
+				{result !== null && (active !== null || people.unread) && <p className="ra-status">{active !== null ? t.reply.replacing : unreadNotice(t, people)}</p>}
 			</div>
 			<div className="ra-scroll">
 				{(asker.id !== 0 || profile !== undefined) && (
@@ -135,10 +136,11 @@ export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }:
 						profile={profile}
 						items={state?.openItems.filter((item) => item.profileUserId === asker.id) ?? []}
 						name={asker.name}
-						summary={profile?.aiSummary ?? result?.asker.summary ?? ""}
+						summary={profile?.aiSummary ?? (same ? (result?.asker.summary ?? "") : "")}
 						onAdd={addContact}
 					/>
 				)}
+				{result !== null && !same && <ResultOwnerPart t={t} name={analysed.name} summary={result.asker.summary} old={people.unread} />}
 				{result !== null && <ResultParts t={t} result={result} />}
 				{result !== null && result.pastedContext !== "" && <PastedContextPart t={t} text={result.pastedContext} />}
 				{result !== null && result.drafts.length > 0 && (

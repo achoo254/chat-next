@@ -48,9 +48,11 @@ export interface ReplyChat {
 	readonly run: ReplyRun | null;
 	/** The stored analysis was read since the chat was last opened. */
 	readonly current: boolean;
+	/** Messages changed since it was read: who waits may be someone else. */
+	readonly outdated: boolean;
 }
 
-const EMPTY: ReplyChat = { load: { status: "loading" }, run: null, current: false };
+const EMPTY: ReplyChat = { load: { status: "loading" }, run: null, current: false, outdated: false };
 
 /** The stored analysis's id; 0 when there is none, or none was read. */
 export function analysisIdOf(load: ReplyLoad): number {
@@ -101,9 +103,10 @@ export class ReplyAnalyses {
 
 	/**
 	 * Reads the chat's stored analysis; what is shown stays while it loads again. Resolves true once a read that
-	 * started after this call succeeded, false when it failed.
+	 * started after this call succeeded, false when it failed. `messagesChanged`: who waits is not known until then.
 	 */
-	refresh(chatId: number): Promise<boolean> {
+	refresh(chatId: number, messagesChanged = false): Promise<boolean> {
+		if (messagesChanged && !this.get(chatId).outdated) this.update(chatId, { outdated: true });
 		const running = this.loads.get(chatId);
 		if (running !== undefined) {
 			this.stale.add(chatId);
@@ -128,7 +131,7 @@ export class ReplyAnalyses {
 			const before = this.get(chatId);
 			// A run whose connection was lost: another result came, so what became of it is no longer a question.
 			const settled = before.run?.kind === "lost" && (value.analysis?.id ?? 0) !== analysisIdOf(before.load);
-			this.update(chatId, { load: { status: "ready", value }, current: true, ...(settled ? { run: null } : {}) });
+			this.update(chatId, { load: { status: "ready", value }, current: true, ...(this.stale.has(chatId) ? {} : { outdated: false }), ...(settled ? { run: null } : {}) });
 			return true;
 		} catch (err) {
 			const reason = analysisRefusal(err);

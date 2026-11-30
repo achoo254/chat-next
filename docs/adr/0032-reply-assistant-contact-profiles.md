@@ -1,6 +1,6 @@
 # ADR 0032: Trợ lý trả lời và hồ sơ Danh bạ
 
-Trạng thái: **đã chấp nhận** (29/11/2026).
+Trạng thái: **đã chấp nhận** (29/11/2026). Cách ghi kết quả và hồ sơ mà không đè lên nhau: [ADR 0033](./0033-contact-profile-versions.md).
 
 ## Bối cảnh
 

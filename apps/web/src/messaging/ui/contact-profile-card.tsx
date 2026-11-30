@@ -5,7 +5,7 @@
 // the person). «Xoá» asks first; it removes the profile and its open items,
 // never a message or a contact.
 import { EventKeys } from "@achoo254/chat-core";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Icon } from "../../components/screen-icons.tsx";
 import { useI18n } from "../../i18n/i18n.tsx";
 import { Link, navigate, paths } from "../../router.tsx";
@@ -21,32 +21,46 @@ import { useUi } from "./ui-context.tsx";
 import { useReplyCopy } from "./use-reply-copy.ts";
 import "./reply-assistant.css";
 
-/** The open items of a Telegram profile, read again when the server says the profile changed. */
-function useOpenItems(profile: ContactProfile): [readonly OpenItem[] | null, (items: readonly OpenItem[]) => void] {
+/**
+ * The open items of a Telegram profile (null until read), read again when the server says the profile changed, after
+ * the account was synced anew and after one is closed here; `close` takes one off at once. Only the answer to the
+ * newest read shows: an older one could bring back an item closed meanwhile.
+ */
+function useOpenItems(profile: ContactProfile): { readonly items: readonly OpenItem[] | null; readonly close: (id: number) => void } {
 	const services = useServices();
 	const [store] = useContactProfiles();
-	const [items, setItems] = useState<readonly OpenItem[] | null>(null);
+	const { userId } = profile;
+	const [shown, setShown] = useState<{ readonly userId: number; readonly items: readonly OpenItem[] } | null>(null);
+	const reads = useRef(0);
 	const events = eventsOf(services);
 	const telegram = profile.app === "telegram";
+	const load = useEffectEvent(() => {
+		const read = ++reads.current;
+		store.api.openItems(userId).then(
+			(list) => {
+				if (read === reads.current) setShown({ userId, items: list.filter((item) => item.status === "open") });
+			},
+			() => undefined,
+		);
+	});
 	useEffect(() => {
 		if (!telegram) return;
-		let live = true;
-		const load = () => {
-			store.api.openItems(profile.userId).then(
-				(list) => {
-					if (live) setItems(list.filter((item) => item.status === "open"));
-				},
-				() => undefined,
-			);
-		};
 		load();
-		const off = events?.subscribe(EventKeys.contactProfiles, load);
+		const offs = [EventKeys.contactProfiles, EventKeys.accountReset].map((key) => events?.subscribe(key, () => load()));
 		return () => {
-			live = false;
-			off?.();
+			for (const off of offs) off?.();
 		};
-	}, [store, events, profile.userId, telegram]);
-	return [items, setItems];
+	}, [store, events, userId, telegram]);
+	const [closed, setClosed] = useState(0);
+	useEffect(() => {
+		if (closed > 0) load();
+	}, [closed]);
+	const close = (id: number) => {
+		reads.current++;
+		setShown((current) => (current === null ? null : { ...current, items: current.items.filter((item) => item.id !== id) }));
+		setClosed((n) => n + 1);
+	};
+	return { items: shown?.userId === userId ? shown.items : null, close };
 }
 
 function ItemRow({ item, t, locale, onSet }: { item: OpenItem; t: ReplyCopy; locale: string; onSet: (item: OpenItem, status: OpenItemStatus) => void }) {
@@ -74,7 +88,7 @@ export function ContactProfileCard({ profile }: { profile: ContactProfile }) {
 	const services = useServices();
 	const ui = useUi();
 	const [store] = useContactProfiles();
-	const [items, setItems] = useOpenItems(profile);
+	const { items, close } = useOpenItems(profile);
 	const [confirming, setConfirming] = useState(false);
 	const id = useDomId("profile");
 	const chatId = privateChatWith(services.store, profile.userId);
@@ -83,7 +97,7 @@ export function ContactProfileCard({ profile }: { profile: ContactProfile }) {
 
 	const setStatus = (item: OpenItem, status: OpenItemStatus) => {
 		store.api.setOpenItemStatus(item.id, status).then(
-			() => setItems((items ?? []).filter((other) => other.id !== item.id)),
+			() => close(item.id),
 			() => services.toasts.show(t.card.itemFailed),
 		);
 	};

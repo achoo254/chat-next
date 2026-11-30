@@ -27,6 +27,8 @@ export interface ContactProfile {
 	/** Unix seconds; 0 when the AI never wrote. */
 	readonly aiUpdatedAt: number;
 	readonly updatedAt: number;
+	/** Changes with every write; undefined from an older server (never 0: that means no profile). */
+	readonly revision: number | undefined;
 	readonly openItemCount: number;
 }
 
@@ -56,6 +58,8 @@ export interface ProfileInput {
 	/** Unset keeps what the profile holds (and must stay unset for Zalo). */
 	readonly aiSummary?: string;
 	readonly aiTopics?: readonly string[];
+	/** The revision this was made from (0: there was no profile): another one now is refused (isProfileChanged). Unset writes over any. */
+	readonly expectedRevision?: number;
 }
 
 /** Values a new profile's form starts with (the person card, the AI box). */
@@ -93,6 +97,8 @@ export interface ChatAnalysisState {
 	readonly openItems: readonly OpenItem[];
 	readonly pending: boolean;
 	readonly pendingSeqs: readonly number[];
+	/** Who sent the newest of them; 0 when nothing waits, or an older server does not say. */
+	readonly newestPendingFromId: number;
 	readonly runsLeft: number;
 	readonly opusRunsLeft: number;
 	/** When this chat's analysis runs, by its own setting or the default. */

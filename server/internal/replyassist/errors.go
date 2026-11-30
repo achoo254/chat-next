@@ -24,6 +24,9 @@ var (
 	ErrContactNotFound = errors.New("replyassist: contact not found")
 	// ErrTooManyProfiles: the owner keeps MaxProfiles profiles.
 	ErrTooManyProfiles = errors.New("replyassist: too many profiles")
+	// ErrProfileChanged: the profile is not the one the change was made
+	// from.
+	ErrProfileChanged = errors.New("replyassist: profile changed")
 	// ErrAnalysisNotFound: no such analysis of the owner.
 	ErrAnalysisNotFound = errors.New("replyassist: analysis not found")
 	// ErrOpenItemNotFound: no such open item of the owner.
@@ -49,6 +52,7 @@ var wire = []struct {
 	{ErrRunNotFound, connect.CodeNotFound, "run_not_found: no open run of this machine for the chat; begin a new one"},
 	{ErrContactNotFound, connect.CodeNotFound, "contact_not_found: not a person of your Telegram or Zalo accounts"},
 	{ErrTooManyProfiles, connect.CodeResourceExhausted, "too_many_profiles: remove a profile first"},
+	{ErrProfileChanged, connect.CodeAborted, "profile_changed: the profile changed since it was read; read it again"},
 	{ErrAnalysisNotFound, connect.CodeNotFound, "analysis_not_found: analysis not found"},
 	{ErrOpenItemNotFound, connect.CodeNotFound, "open_item_not_found: open item not found"},
 }

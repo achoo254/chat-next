@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ContactSuggestStatus, type Frame } from "@achoo254/chat-proto/remote/remote";
 import { useContactProfiles } from "../data/contact-profiles.ts";
 import { CONTACT_ROLES, type ContactCandidate, type ContactRole } from "../data/reply-assistant-api.ts";
+import { isProfileChanged } from "../data/reply-assistant-client.ts";
 import { useServices } from "../data/services.tsx";
 import { DialogHead, Modal, useDomId } from "./parts.tsx";
 import { useReplyCopy } from "./use-reply-copy.ts";
@@ -101,10 +102,13 @@ export default function ContactSuggestionsDialog({ onClose }: { onClose: () => v
 	const approve = async () => {
 		if (toAdd.length === 0 || busy) return;
 		setBusy(true);
-		const results = await Promise.allSettled(toAdd.map(({ candidate, role }) => store.save({ userId: candidate.userId, displayName: candidate.name, addressForm: "", role, department: "", projects: [], notes: "" })));
+		const results = await Promise.allSettled(toAdd.map(({ candidate, role }) => store.save({ userId: candidate.userId, displayName: candidate.name, addressForm: "", role, department: "", projects: [], notes: "", expectedRevision: 0 })));
 		const added = results.filter((r) => r.status === "fulfilled").length;
-		const lost = results.length - added;
-		toasts.show(lost === 0 ? t.suggest.added(added) : t.suggest.partly(added, lost));
+		// Added elsewhere meanwhile: that profile stays as it is.
+		const had = results.filter((r) => r.status === "rejected" && isProfileChanged(r.reason)).length;
+		const lost = results.length - added - had;
+		if (had > 0) void store.load(true);
+		toasts.show(lost > 0 ? t.suggest.partly(added, lost) : had > 0 ? t.suggest.alreadyIn(added, had) : t.suggest.added(added));
 		setBusy(false);
 		if (lost === 0) onClose();
 		else list();

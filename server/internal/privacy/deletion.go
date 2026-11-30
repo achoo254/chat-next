@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"app.local/server/internal/replylock"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -177,6 +178,11 @@ func (s *Service) Erase(ctx context.Context, userID int64) error {
 		return err
 	}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// Erasing the user and their bridge contacts removes the contact
+		// profiles of both.
+		if err := replylock.Erasing(ctx, tx, userID); err != nil {
+			return err
+		}
 		for _, sql := range personalRows {
 			if _, err := tx.Exec(ctx, sql, userID); err != nil {
 				return fmt.Errorf("privacy: erase personal data: %w", err)
