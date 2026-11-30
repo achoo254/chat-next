@@ -2,27 +2,18 @@
 // machine with the work credentials for one analysis when something waits
 // (never for a Zalo chat), who asks shows from the profile, a draft goes into
 // the composer replying to the message it answers, and sending it after an
-// edit records the outcome with how much changed.
-import { create } from "@bufbuild/protobuf";
-import type { ConnectRouter } from "@connectrpc/connect";
-import { ChatType } from "@achoo254/chat-proto/chats";
-import { ChatAnalysisSchema, ContactApp, ContactProfileSchema, ContactRole, DraftOutcome, ReplyAssistantService, type RecordDraftOutcomeRequest } from "@achoo254/chat-proto/reply_assistant";
-import { ChatAnalyzeStatus, LoginState, type ChatAnalyze } from "@achoo254/chat-proto/remote/remote";
-import { generateKeyPair, type KeyPair, type ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
-import { render, screen, waitFor, within } from "@testing-library/react";
+// edit, or as a file's caption, records the outcome with how much changed;
+// a message that only followed a cleared draft records nothing. A newer
+// analysis that read as far shows in place of the old one.
+import { EventKeys } from "@achoo254/chat-core";
+import { DraftOutcome } from "@achoo254/chat-proto/reply_assistant";
+import { ChatAnalyzeStatus } from "@achoo254/chat-proto/remote/remote";
+import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { App } from "../../src/app.tsx";
-import { MemorySqlFactory } from "../../../../packages/core/test/support/node-sql.ts";
-import { defaultAnswer, FakeMachine } from "../machines/fake-machine.ts";
-import { ChatFixture, fixtureConnector } from "../support/fake-chat.ts";
-import { FakeMachines } from "../support/fake-machines.ts";
 import { boxValue } from "../support/plain-text-box.ts";
-import { routerFetch } from "../support/router-fetch.ts";
-
-const LONG = { timeout: 8000 };
-const QUESTION = "Em ơi MR xong chưa?";
-const DRAFT = "Dạ em gửi chiều nay ạ";
+import { DRAFT, LONG, OTHER_DRAFT, renderReply, setup, workMachine } from "./reply-fixture.tsx";
 
 let device: KeyPair;
 
@@ -49,86 +40,30 @@ afterEach(() => {
 	window.WebSocket = NativeWebSocket;
 });
 
-/** A machine with the work credentials and a tunelo that runs reply analyses; it records ChatAnalyze. */
-async function workMachine() {
-	const machine = await FakeMachine.create();
-	machine.trusted = [device.publicKey];
-	const analyses: ChatAnalyze[] = [];
-	machine.handler = (frame) => {
-		const b = frame.body;
-		if (b.case === "machineInfoRequest") return [{ case: "machineInfo", value: { name: "PC", os: "win32", agentVersion: "3.43.0", maxSessions: 3, providers: [{ id: "claude", name: "Claude Code", loginState: LoginState.OK }] } }];
-		if (b.case === "chatAnalyze") {
-			analyses.push(b.value);
-			return [{ case: "chatAnalyzeState", value: { chatId: b.value.chatId, state: ChatAnalyzeStatus.RUNNING, model: "sonnet" } }];
-		}
-		return defaultAnswer(frame);
-	};
-	window.WebSocket = function (url: string) {
-		return machine.factory(url);
-	} as unknown as typeof WebSocket;
-	const machines = new FakeMachines();
-	machines.add({ name: "PC", tunnelUrl: "wss://m-1.tunnel.hoandat.com", lastSeenAt: BigInt(Math.floor(Date.now() / 1000)), publicKey: machine.keys.publicKey, agentVersion: "3.43.0", workCredentials: true });
-	return { machine, machines, analyses };
+/** The chat open with its card, once the analysis shows. */
+async function openCard() {
+	const chat = setup("telegram");
+	const work = await workMachine(device);
+	chat.fixture.enableMedia();
+	const app = renderReply(chat.fixture, work.machines, chat.reply, `/c/${chat.chatId}`);
+	const card = await screen.findByRole("region", { name: "Trợ lý trả lời" }, LONG);
+	await within(card).findByText("Hỏi tiến độ MR", {}, LONG);
+	const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
+	return { ...chat, ...work, ...app, card, box };
 }
 
-function replyService(router: ConnectRouter, nam: number, outcomes: RecordDraftOutcomeRequest[], asked: number[]): void {
-	const result: ReplyAnalysisJson = {
-		asker: { user_id: String(nam), name: "Nam", role: "boss" },
-		intent: { need: "Hỏi tiến độ MR", subtext: "Cần trước 5 giờ" },
-		context: { summary: "Hôm qua đã hứa gửi" },
-		facts: [{ text: "MR !12 đã merge", source: "gitlab", ref: "MR !12" }],
-		missing_sources: ["KPI"],
-		drafts: [{ text: DRAFT, tone: "ngắn gọn" }, { text: "Dạ MR đã duyệt rồi anh", tone: "chi tiết" }],
-		reply_to_seq: 1,
-		open_items: [],
-	};
-	router.service(ReplyAssistantService, {
-		getChatAnalysis: (req) => {
-			asked.push(Number(req.chatId));
-			return {
-				analysis: create(ChatAnalysisSchema, { id: 5n, chatId: req.chatId, throughSeq: 1n, model: "sonnet", resultJson: JSON.stringify(result), createdAt: BigInt(Math.floor(Date.now() / 1000)) }),
-				profiles: [create(ContactProfileSchema, { userId: BigInt(nam), app: ContactApp.TELEGRAM, displayName: "Anh Nam", role: ContactRole.BOSS, department: "Kỹ thuật" })],
-				pending: true,
-				pendingSeqs: [1n],
-				runsLeft: 59,
-				opusRunsLeft: 15,
-			};
-		},
-		listContactProfiles: () => ({ profiles: [] }),
-		recordDraftOutcome: (req) => {
-			outcomes.push(req);
-			return {};
-		},
-	});
-}
-
-function setup(app: "telegram" | "zalo") {
-	const fixture = new ChatFixture();
-	const nam = fixture.addUser("Nam TG");
-	const chatId = fixture.createChat(ChatType.PRIVATE, "", [fixture.selfId, nam], { externalApp: app });
-	fixture.send(nam, chatId, QUESTION);
-	return { fixture, nam, chatId };
-}
-
-function renderWith(fixture: ChatFixture, routes: (router: ConnectRouter) => void, path: string) {
-	window.history.replaceState(null, "", path);
-	const sql = new MemorySqlFactory();
-	const rpcFetch = routerFetch((router) => {
-		fixture.routes(router);
-		routes(router);
-	});
-	return render(<App rpcFetch={rpcFetch} messagingConnector={fixtureConnector(fixture, async () => sql)} />);
+/** Puts draft `n` of the card, whose text is `text`, in the composer. */
+async function takeDraft(card: HTMLElement, box: HTMLElement, n: number, text: string): Promise<void> {
+	await userEvent.click(within(within(card).getByRole("group", { name: `Nháp ${n}` })).getByRole("button", { name: "Đưa vào ô soạn tin" }));
+	await waitFor(() => expect(boxValue(box)).toBe(text));
 }
 
 describe("the reply assistant", () => {
 	it("asks once on opening, shows who asks from the profile, and records a draft sent after an edit", async () => {
-		const { fixture, nam, chatId } = setup("telegram");
-		const { machine, machines, analyses } = await workMachine();
-		const outcomes: RecordDraftOutcomeRequest[] = [];
-		renderWith(fixture, (router) => {
-			machines.routes(router);
-			replyService(router, nam, outcomes, []);
-		}, `/c/${chatId}`);
+		const { fixture, chatId, reply } = setup("telegram");
+		const { machine, machines, analyses } = await workMachine(device);
+		const { outcomes } = reply;
+		renderReply(fixture, machines, reply, `/c/${chatId}`);
 
 		const card = await screen.findByRole("region", { name: "Trợ lý trả lời" }, LONG);
 		expect(await within(card).findByText("Anh Nam", {}, LONG)).toBeTruthy();
@@ -162,19 +97,80 @@ describe("the reply assistant", () => {
 	});
 
 	it("never asks for a Zalo chat", async () => {
-		const { fixture, nam, chatId } = setup("zalo");
-		const { machines, analyses } = await workMachine();
-		const asked: number[] = [];
-		renderWith(fixture, (router) => {
-			machines.routes(router);
-			replyService(router, nam, [], asked);
-		}, `/c/${chatId}`);
+		const { fixture, chatId, reply } = setup("zalo");
+		const { machines, analyses } = await workMachine(device);
+		renderReply(fixture, machines, reply, `/c/${chatId}`);
 
 		await screen.findByRole("log", { name: "Tin nhắn" }, LONG);
 		await screen.findByRole("complementary", { name: /^AI/ }, LONG);
 		await new Promise((resolve) => setTimeout(resolve, 300));
 		expect(screen.queryByRole("region", { name: "Trợ lý trả lời" })).toBeNull();
-		expect(asked).toEqual([]);
+		expect(reply.asked).toEqual([]);
 		expect(analyses).toEqual([]);
+	});
+
+	it("records nothing for another message sent after the draft was cleared", async () => {
+		const { fixture, chatId, reply, card, box } = await openCard();
+		await takeDraft(card, box, 1, DRAFT);
+		await userEvent.clear(box);
+		await userEvent.type(box, "Mai họp lúc mấy giờ anh?{Enter}");
+		await waitFor(() => expect(fixture.server.expectedMessages(chatId, fixture.selfId)).toHaveLength(2), LONG);
+
+		// The next draft sent is recorded alone, with its own message.
+		await takeDraft(card, box, 2, OTHER_DRAFT);
+		await userEvent.type(box, "{Enter}");
+		await waitFor(() => expect(reply.outcomes).toHaveLength(1), LONG);
+		expect(reply.outcomes[0]).toMatchObject({ draftIndex: 1, outcome: DraftOutcome.SENT, sentSeq: 3n });
+	});
+
+	it("records a draft sent as a file's caption with the file's message", async () => {
+		const { reply, card, box } = await openCard();
+		await takeDraft(card, box, 1, DRAFT);
+		fireEvent.change(await screen.findByTestId("pick-files", {}, LONG), { target: { files: [new File([new Uint8Array(2000)], "bao-cao.pdf", { type: "application/pdf" })] } });
+		await screen.findByRole("group", { name: "File sắp gửi" }, LONG);
+		await userEvent.type(box, " nhé{Enter}");
+		await waitFor(() => expect(reply.outcomes).toHaveLength(1), LONG);
+		expect(reply.outcomes[0]).toMatchObject({ analysisId: 5n, draftIndex: 0, outcome: DraftOutcome.EDITED, draftText: DRAFT, sentSeq: 2n });
+	});
+
+	it("shows a newer analysis that read as far, drops the old one's draft and records the new one's", async () => {
+		const { chatId, reply, machine, analyses, card, box, events } = await openCard();
+		await waitFor(() => expect(analyses).toHaveLength(1), LONG);
+		await takeDraft(card, box, 1, DRAFT);
+		const newDraft = "Tối nay bên em đưa lên nhé";
+		reply.analysisId = 6n;
+		reply.need = "Hỏi ngày lên prod";
+		reply.draft = newDraft;
+		events().emit(EventKeys.chatAnalysis(chatId));
+		expect(await within(card).findByText("Hỏi ngày lên prod", {}, LONG)).toBeTruthy();
+		await waitFor(() => expect(reply.outcomes).toHaveLength(1), LONG);
+		expect(reply.outcomes[0]).toMatchObject({ analysisId: 5n, draftIndex: 0, outcome: DraftOutcome.DISCARDED });
+
+		await userEvent.clear(box);
+		await takeDraft(card, box, 1, newDraft);
+		await userEvent.type(box, "{Enter}");
+		await waitFor(() => expect(reply.outcomes).toHaveLength(2), LONG);
+		expect(reply.outcomes[1]).toMatchObject({ analysisId: 6n, draftIndex: 0, outcome: DraftOutcome.SENT });
+
+		// A run whose result was superseded (no id) ends all the same, and what is stored is read.
+		const deep = within(card).getByRole<HTMLButtonElement>("button", { name: "Phân tích kỹ" });
+		expect(deep.disabled).toBe(true);
+		reply.need = "Hỏi bản mới nhất";
+		machine.send(machine.socket, { case: "chatAnalyzeState", value: { chatId: BigInt(chatId), state: ChatAnalyzeStatus.DONE, analysisId: 0n } });
+		expect(await within(card).findByText("Hỏi bản mới nhất", {}, LONG)).toBeTruthy();
+		expect(deep.disabled).toBe(false);
+	});
+
+	it("stops offering to add the asker once they are in the contacts", async () => {
+		const { fixture, chatId, reply } = setup("telegram");
+		const { machines } = await workMachine(device);
+		reply.inContacts = false;
+		const { events } = renderReply(fixture, machines, reply, `/c/${chatId}`);
+		const card = await screen.findByRole("region", { name: "Trợ lý trả lời" }, LONG);
+		expect(await within(card).findByRole("button", { name: "Thêm vào danh bạ" }, LONG)).toBeTruthy();
+		reply.inContacts = true;
+		events().emit(EventKeys.contactProfiles);
+		expect(await within(card).findByText("Anh Nam", {}, LONG)).toBeTruthy();
+		expect(within(card).queryByRole("button", { name: "Thêm vào danh bạ" })).toBeNull();
 	});
 });

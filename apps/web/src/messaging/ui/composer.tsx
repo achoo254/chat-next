@@ -388,7 +388,7 @@ export function Composer({
 		const asFiles = sendAsFiles(chatId, topicId);
 		cell.set([]);
 		setText("");
-		drafts.set(chatId, "", topicId);
+		drafts.set(chatId, "", topicId, caption);
 		try {
 			const [{ sendFiles }, { releasePreviews }] = await Promise.all([import("../media/send-media.ts"), import("../media/attach-tray.tsx")]);
 			const outcome = await sendFiles(source, { chatId, topicId, replyToSeq }, picked, caption, limits, asFiles.get(), captionOnPhotoOnly);
@@ -445,7 +445,7 @@ export function Composer({
 			}
 			const replyToSeq = current?.mode === "reply" ? current.seq : 0;
 			setText("");
-			drafts.set(chatId, "", topicId);
+			drafts.set(chatId, "", topicId, value);
 			if (topicId !== 0) await backend.sendToTopic(chatId, topicId, value, replyToSeq, noLinkPreview);
 			else
 				await source.sendText(chatId, value, {
@@ -456,12 +456,6 @@ export function Composer({
 		};
 		try {
 			await deliver();
-			// A reply assistant's draft that became this message: recorded as sent or edited (loaded on use, off the first screen).
-			if (!editing) {
-				import("../data/reply-draft-source.ts")
-					.then((drafted) => drafted.noteSent({ transport, source, selfId: self.id }, chatId, topicId, value))
-					.catch(() => undefined);
-			}
 			picked.current = [];
 			cancelIntent();
 			setPreview(null);

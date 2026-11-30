@@ -13,8 +13,8 @@ import { useI18n } from "../../i18n/i18n.tsx";
 import { clock } from "../data/format.ts";
 import { parseAnalysis } from "../data/reply-analysis.ts";
 import { recordDiscarded } from "../data/reply-outcome.ts";
-import { peekDraftSource, setDraftSource, takeDraftSource } from "../data/reply-draft-source.ts";
-import { useMessage, useUser } from "../data/services.tsx";
+import { draftIn, followDraft, forgetDraft } from "../data/reply-draft-source.ts";
+import { useMessage, useServices, useUser } from "../data/services.tsx";
 import { AskerPart, ResultParts, askerId, prefillOf } from "./reply-analysis-parts.tsx";
 import { ReplyStatus } from "./reply-status.tsx";
 import { useUi } from "./ui-context.tsx";
@@ -33,6 +33,8 @@ export default function ReplyAssistantCard({ chat, topicId, onUseDraft }: ReplyA
 	const t = useReplyCopy();
 	const { locale } = useI18n();
 	const ui = useUi();
+	const services = useServices();
+	const { drafts } = services;
 	const assistant = useReplyAssistant(chat.id);
 	const { load, run } = assistant.chat;
 	const state = load.status === "ready" ? load.value : null;
@@ -51,24 +53,27 @@ export default function ReplyAssistantCard({ chat, topicId, onUseDraft }: ReplyA
 	// A newer analysis replaces the one whose draft waits in the composer: that draft is dropped.
 	const analysisId = analysis?.id ?? 0;
 	useEffect(() => {
-		const waiting = peekDraftSource(chat.id, topicId);
+		const waiting = draftIn(drafts, chat.id, topicId);
 		if (analysisId === 0 || waiting === null || waiting.analysisId === analysisId) return;
-		takeDraftSource(chat.id, topicId);
+		forgetDraft(drafts, chat.id, topicId);
 		recordDiscarded(api, waiting.analysisId, waiting.draftIndex).catch(() => undefined);
-	}, [analysisId, chat.id, topicId, api]);
+	}, [analysisId, chat.id, topicId, api, drafts]);
 
 	if (load.status === "refused") return null;
 	const offerDraft = (index: number, text: string, replyToSeq: number) => {
+		// Read first: putting the text in the composer forgets the draft it takes the place of.
+		const before = draftIn(drafts, chat.id, topicId);
 		void onUseDraft(text, replyToSeq).then((filled) => {
 			if (!filled || analysisId === 0) return;
-			const replaced = setDraftSource({ chatId: chat.id, topicId, analysisId, draftIndex: index, text });
-			if (replaced !== null) recordDiscarded(api, replaced.analysisId, replaced.draftIndex).catch(() => undefined);
+			followDraft(services, { chatId: chat.id, topicId, analysisId, draftIndex: index, text });
+			if (before === null || (before.analysisId === analysisId && before.draftIndex === index)) return;
+			recordDiscarded(api, before.analysisId, before.draftIndex).catch(() => undefined);
 		});
 	};
 	const drop = (index: number) => {
 		setDropped((current) => new Set(current).add(`${analysisId}:${index}`));
-		const waiting = peekDraftSource(chat.id, topicId);
-		if (waiting?.analysisId === analysisId && waiting.draftIndex === index) takeDraftSource(chat.id, topicId);
+		const waiting = draftIn(drafts, chat.id, topicId);
+		if (waiting?.analysisId === analysisId && waiting.draftIndex === index) forgetDraft(drafts, chat.id, topicId);
 		recordDiscarded(api, analysisId, index).catch(() => undefined);
 	};
 	const addContact =

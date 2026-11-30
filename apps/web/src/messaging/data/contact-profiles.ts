@@ -2,7 +2,7 @@
 // first use and again whenever the server says one changed
 // (UpdateContactProfile, EventKeys.contactProfiles), so the contacts screen,
 // the person card, the info column and the AI box agree. One store per
-// transport (per session). Separate from the privacy contacts (contacts.ts).
+// transport and user. Separate from the privacy contacts (contacts.ts).
 import { EventKeys, type EventBus } from "@achoo254/chat-core";
 import type { Transport } from "@connectrpc/connect";
 import { useEffect, useSyncExternalStore } from "react";
@@ -91,14 +91,14 @@ export class ProfilesStore {
 	}
 }
 
-const stores = new WeakMap<Transport, ProfilesStore>();
+const stores = new WeakMap<Transport, { readonly userId: number; readonly store: ProfilesStore }>();
 
-export function profilesStore(transport: Transport, api: ReplyAssistantApi = replyAssistantClient(transport)): ProfilesStore {
-	let store = stores.get(transport);
-	if (store === undefined) {
-		store = new ProfilesStore(api);
-		stores.set(transport, store);
-	}
+/** The store of `userId`: the transport outlives a change of the signed-in user, what one user saw does not. */
+export function profilesStore(transport: Transport, userId: number): ProfilesStore {
+	const held = stores.get(transport);
+	if (held?.userId === userId) return held.store;
+	const store = new ProfilesStore(replyAssistantClient(transport));
+	stores.set(transport, { userId, store });
 	return store;
 }
 
@@ -110,7 +110,7 @@ export function eventsOf(services: ReturnType<typeof useServices>): EventBus | n
 /** The profiles, listed on first use and kept current while shown. */
 export function useContactProfiles(): [ProfilesStore, ProfilesSnapshot] {
 	const services = useServices();
-	const store = profilesStore(services.transport);
+	const store = profilesStore(services.transport, services.self.id);
 	const events = eventsOf(services);
 	useEffect(() => {
 		void store.load();

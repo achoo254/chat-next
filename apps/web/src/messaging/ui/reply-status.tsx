@@ -17,9 +17,9 @@ export function statusLine(t: ReplyCopy, load: ReplyLoad, run: ReplyRun | null, 
 	if (run !== null) {
 		switch (run.kind) {
 			case "asking":
-				return { text: t.reply.asking(run.machine), warn: false };
+				return { text: t.reply.asking(run.machine.name), warn: false };
 			case "running":
-				return { text: t.reply.running(run.machine === "" ? name : run.machine, run.model), warn: false };
+				return { text: t.reply.running(run.machine.name, run.model), warn: false };
 			case "failed":
 				return { text: t.reply.failed(run.error), warn: true };
 			case "cap":

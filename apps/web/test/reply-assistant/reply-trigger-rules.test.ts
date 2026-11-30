@@ -7,8 +7,8 @@ import { ChatAnalyzeStateSchema, ChatAnalyzeStatus } from "@achoo254/chat-proto/
 import { describe, expect, it } from "vitest";
 import type { Conn } from "../../src/machines/machine-status.ts";
 import { ANALYZE_DEBOUNCE_MS, shouldAnalyze } from "../../src/messaging/data/reply-analyses-store.ts";
+import { runOf } from "../../src/messaging/data/reply-run.ts";
 import { analysable } from "../../src/messaging/ui/reply-assistant-trigger.tsx";
-import { runOf } from "../../src/messaging/ui/use-reply-assistant.ts";
 import { eligibleMachines, pickWorkMachine, workMachineStatus } from "../../src/messaging/ui/use-work-machine.ts";
 
 function machine(ref: string, lastSeenAt: number, options: { work?: boolean; conn?: "on" | "offline" | "connecting"; version?: string; info?: boolean } = {}) {
@@ -62,6 +62,11 @@ describe("pickWorkMachine", () => {
 		expect(pickWorkMachine([machine("1", 100, { conn: "offline" })], [""])).toBeNull();
 	});
 
+	it("keeps the machine a run goes on before any pick, until it goes offline", () => {
+		expect(pickWorkMachine([machine("1", 100), machine("2", 900)], ["1", "2"])?.entry.ref).toBe("1");
+		expect(pickWorkMachine([machine("1", 100, { conn: "offline" }), machine("2", 900)], ["1", "2"])?.entry.ref).toBe("2");
+	});
+
 	it("says why it cannot ask", () => {
 		expect(workMachineStatus(true, null)).toBe("loading");
 		expect(workMachineStatus(false, null)).toBe("none");
@@ -74,11 +79,12 @@ describe("pickWorkMachine", () => {
 
 describe("runOf", () => {
 	const state = (status: ChatAnalyzeStatus, extra: { model?: string; error?: string } = {}) => ({ case: "chatAnalyzeState" as const, value: create(ChatAnalyzeStateSchema, { chatId: 7n, state: status, ...extra }) });
+	const pc = { ref: "1", name: "PC" };
 	it("reads the machine's word on the run of that chat only", () => {
-		expect(runOf(state(ChatAnalyzeStatus.RUNNING, { model: "opus" }), 7)).toEqual({ kind: "running", machine: "", model: "opus" });
-		expect(runOf(state(ChatAnalyzeStatus.DONE), 7)).toBeNull();
-		expect(runOf(state(ChatAnalyzeStatus.CAP_REACHED), 7)).toEqual({ kind: "cap" });
-		expect(runOf(state(ChatAnalyzeStatus.FAILED, { error: "timeout" }), 7)).toEqual({ kind: "failed", error: "timeout" });
-		expect(runOf(state(ChatAnalyzeStatus.RUNNING), 8)).toBeUndefined();
+		expect(runOf(state(ChatAnalyzeStatus.RUNNING, { model: "opus" }), 7, pc)).toEqual({ kind: "running", machine: pc, model: "opus" });
+		expect(runOf(state(ChatAnalyzeStatus.DONE), 7, pc)).toBeNull();
+		expect(runOf(state(ChatAnalyzeStatus.CAP_REACHED), 7, pc)).toEqual({ kind: "cap" });
+		expect(runOf(state(ChatAnalyzeStatus.FAILED, { error: "timeout" }), 7, pc)).toEqual({ kind: "failed", error: "timeout" });
+		expect(runOf(state(ChatAnalyzeStatus.RUNNING), 8, pc)).toBeUndefined();
 	});
 });

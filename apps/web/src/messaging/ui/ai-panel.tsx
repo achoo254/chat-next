@@ -31,6 +31,7 @@ import { Link, paths } from "../../router.tsx";
 import { useScreensCopy, type FullCopy } from "../copy/use-screens-copy.ts";
 import { clock, fullDate } from "../data/format.ts";
 import type { Drafts } from "../data/drafts.ts";
+import { forgetDraft } from "../data/reply-draft-source.ts";
 import { useDialog, useServices } from "../data/services.tsx";
 import { DialogHead, Modal, useDomId } from "./parts.tsx";
 import { AI_PHONE_QUERY, settleAiRequest, useUi, type AiPanelRequest, type AiQuote, type Ui } from "./ui-context.tsx";
@@ -62,6 +63,8 @@ let nextFill = 0;
  * it at once.
  */
 export function putInComposer(drafts: Drafts, ui: Ui, target: { readonly chatId: number; readonly topicId: number; readonly replyToSeq: number }, text: string): void {
+	// A reply assistant's draft there gives way to this text (its card remembers the one it puts in).
+	forgetDraft(drafts, target.chatId, target.topicId);
 	drafts.set(target.chatId, text, target.topicId);
 	const intent = ui.intents.cell(target.chatId);
 	if (target.replyToSeq !== 0) intent.set({ mode: "reply", seq: target.replyToSeq });

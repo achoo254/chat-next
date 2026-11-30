@@ -88,13 +88,14 @@ export function workMachineStatus(directoryLoading: boolean, target: View | null
 	return target.conn.kind === "on" && target.state.info !== null ? "ready" : "connecting";
 }
 
-export function useWorkMachine(selfId: number): WorkMachine {
+/** `running`: the machine a run goes on, kept before any pick while it is online and eligible ("": none). */
+export function useWorkMachine(selfId: number, running = ""): WorkMachine {
 	const hub = useHub();
 	useHubPresence(hub);
 	const now = useNow();
 	const views = useMachineViews(hub, now);
 	const [picked, setPicked] = useState(() => rememberedWorkMachine(selfId));
-	const target = pickWorkMachine(views, [picked, rememberedMachine(selfId)]);
+	const target = pickWorkMachine(views, [running, picked, rememberedMachine(selfId)]);
 	const pick = (ref: string) => {
 		setPicked(ref);
 		rememberWorkMachine(selfId, ref);

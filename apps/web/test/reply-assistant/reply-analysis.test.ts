@@ -88,11 +88,19 @@ describe("sentSeqIn", () => {
 		{ seq: 10, fromId: 1, text: "Dạ em gửi ạ", date: 100 },
 		{ seq: 11, fromId: 2, text: "Dạ em gửi ạ", date: 200 },
 		{ seq: 12, fromId: 1, text: "Dạ em gửi ạ", date: 200 },
+		{ seq: 13, fromId: 1, text: "Dạ em gửi ạ", date: 200 },
 	];
-	it("finds the user's own newest message with that text sent since then", () => {
-		expect(sentSeqIn(messages, 1, "Dạ em gửi ạ", 150)).toBe(12);
-		expect(sentSeqIn(messages, 1, "khác", 0)).toBe(0);
-		expect(sentSeqIn(messages, 1, "Dạ em gửi ạ", 300)).toBe(0);
+	const text = "Dạ em gửi ạ";
+	it("finds the user's own message with that text sent since then", () => {
+		expect(sentSeqIn(messages, 1, { text, afterSeq: 0, since: 150 })).toBe(12);
+		expect(sentSeqIn(messages, 1, { text: "khác", afterSeq: 0, since: 0 })).toBe(0);
+		expect(sentSeqIn(messages, 1, { text, afterSeq: 0, since: 300 })).toBe(0);
+	});
+
+	it("takes the first one after the chat's newest message when it was sent, never an older one with the same text", () => {
+		expect(sentSeqIn(messages, 1, { text, afterSeq: 10, since: 0 })).toBe(12);
+		expect(sentSeqIn(messages, 1, { text, afterSeq: 12, since: 0 })).toBe(13);
+		expect(sentSeqIn(messages, 1, { text, afterSeq: 13, since: 0 })).toBe(0);
 	});
 });
 
