@@ -7,7 +7,9 @@
 -- (contacts): no audience reads it. The AI fields are Telegram only.
 -- ai_source_chats are the chats whose analyses wrote the AI fields: while
 -- the user hides one of them from AI, the fields are neither handed to an
--- AI nor changed by one.
+-- AI nor changed by one. Deleting such a chat removes the member row that
+-- says it is hidden, so ai_withheld keeps it so until the user empties the
+-- AI fields.
 -- contact_open_items: what the user or the person still owes, found by an
 -- analysis, for people with a profile only; gone with the profile.
 -- chat_reply_analyses: the 5 newest results per (owner, chat); result is
@@ -46,6 +48,7 @@ CREATE TABLE contact_profiles (
 	ai_topics text[] NOT NULL DEFAULT '{}' CHECK (cardinality(ai_topics) <= 20),
 	-- No foreign keys: an id whose chat is gone matches no member row.
 	ai_source_chats bigint[] NOT NULL DEFAULT '{}',
+	ai_withheld boolean NOT NULL DEFAULT false,
 	ai_updated_at timestamptz,
 	created_at timestamptz NOT NULL DEFAULT now(),
 	updated_at timestamptz NOT NULL DEFAULT now(),
@@ -146,6 +149,10 @@ LANGUAGE plpgsql AS $$
 BEGIN
 	DELETE FROM chat_reply_analyses WHERE owner_id = OLD.user_id AND chat_id = OLD.chat_id;
 	DELETE FROM reply_draft_outcomes WHERE owner_id = OLD.user_id AND chat_id = OLD.chat_id;
+	IF TG_OP = 'DELETE' AND OLD.hidden_from_ai THEN
+		UPDATE contact_profiles SET ai_withheld = true
+		WHERE owner_id = OLD.user_id AND OLD.chat_id = ANY (ai_source_chats);
+	END IF;
 	RETURN NULL;
 END
 $$;

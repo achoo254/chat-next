@@ -27,7 +27,8 @@ nơi (GitLab, hệ thống quản trị, ghi chú). Server không được giữ
 - **Hồ sơ Danh bạ tách khỏi `contacts`.** `contacts` quyết định quyền riêng tư; `contact_profiles` là ghi chú riêng của chủ, gắn với từng tài khoản
   Telegram hoặc Zalo. Không nối danh tính giữa hai app. AI chỉ bổ sung hồ sơ và việc còn mở cho người Telegram đã có trong Danh bạ.
 - **Ẩn chat với AI có tác dụng cả với những gì AI đã rút ra từ chat đó.** Phân tích và kết quả nháp bị xoá. Hồ sơ ghi các chat nguồn của tóm tắt và
-  chủ đề: khi một chat nguồn đang ẩn, chúng không được gửi cho AI và AI không sửa chúng; chủ vẫn xem được, bỏ ẩn thì dùng lại. Việc còn mở của chat
+  chủ đề: khi một chat nguồn đang ẩn, chúng không được gửi cho AI và AI không sửa chúng; chủ vẫn xem được, bỏ ẩn thì dùng lại. Xoá một chat đang ẩn
+  không mở lại chúng cho AI. Việc còn mở của chat
   đã ẩn cũng không được gửi. Không truy được chat khác mà AI đọc thêm trong một lượt.
 - **Yêu cầu phân tích lại khi chưa có tin mới sẽ thay bản cũ.** Lượt bắt đầu trước khi bản đang lưu được ghi thì bị bỏ khi về muộn, trừ khi nó là
   lượt phân tích kỹ và bản đang lưu thì không.

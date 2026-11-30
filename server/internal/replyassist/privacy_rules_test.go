@@ -138,7 +138,9 @@ func TestHiddenSourcesAreKeptFromOtherChatsRuns(t *testing.T) {
 }
 
 // Hiding a chat while a result or a draft outcome is being stored leaves
-// nothing behind: the write waits for it and is refused.
+// nothing behind: the write waits for it and is refused. The chat row is
+// locked before the member row, as package chat does; a write that took
+// them the other way round would deadlock here.
 func TestHidingWhileWritingLeavesNothing(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
@@ -166,7 +168,7 @@ func TestHidingWhileWritingLeavesNothing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := tx.Exec(ctx, `UPDATE chat_members SET hidden_from_ai = true WHERE chat_id = $1 AND user_id = $2`, dmChat, f.owner); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM chats WHERE id = $1 FOR UPDATE`, dmChat); err != nil {
 			t.Fatal(err)
 		}
 		done := make(chan error, 1)
@@ -177,6 +179,9 @@ func TestHidingWhileWritingLeavesNothing(t *testing.T) {
 			done <- err
 		case <-time.After(300 * time.Millisecond):
 		}
+		if _, err := tx.Exec(ctx, `UPDATE chat_members SET hidden_from_ai = true WHERE chat_id = $1 AND user_id = $2`, dmChat, f.owner); err != nil {
+			t.Fatalf("%s: hiding the chat: %v", c.name, err)
+		}
 		if err := tx.Commit(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -186,6 +191,75 @@ func TestHidingWhileWritingLeavesNothing(t *testing.T) {
 	}
 	if n := f.count(`SELECT (SELECT count(*) FROM chat_reply_analyses) + (SELECT count(*) FROM reply_draft_outcomes)`); n != 0 {
 		t.Fatalf("%d rows left of a hidden chat", n)
+	}
+}
+
+// Deleting a chat hidden from AI does not give what it wrote back to AI;
+// the owner still sees it until they empty it. A chat that was not hidden
+// changes nothing when it is deleted.
+func TestDeletedHiddenSourceStaysWithheld(t *testing.T) {
+	for _, hidden := range []bool{true, false} {
+		f := newFixture(t)
+		ctx := context.Background()
+		f.profile(f.peer)
+		f.post(groupChat, f.peer, "hỏi", 0)
+		if _, err := f.put(groupChat, f.begin(groupChat, false), func(m *appv1.PutChatAnalysisRequest) {
+			m.ProfileUpdates = []*appv1.ContactAIUpdate{{UserId: f.peer, AiSummary: "từ nhóm"}}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		f.hide(groupChat, hidden)
+		f.exec(`DELETE FROM chat_members WHERE chat_id = $1`, groupChat)
+		f.exec(`UPDATE chats SET deleted_at = now() WHERE id = $1`, groupChat)
+		want := "từ nhóm"
+		if hidden {
+			want = ""
+		}
+		if got := f.begin(dmChat, false).GetProfiles()[0].GetAiSummary(); got != want {
+			t.Fatalf("hidden %v: a run reads %q after the chat was deleted", hidden, got)
+		}
+		list, err := f.svc.ListContactProfiles(ctx, f.owner, appv1.ContactApp_CONTACT_APP_TELEGRAM)
+		if err != nil || len(list) != 1 || list[0].GetAiSummary() != "từ nhóm" {
+			t.Fatalf("hidden %v: the owner sees %v, %v", hidden, list, err)
+		}
+		if _, err := f.svc.UpsertContactProfile(ctx, f.owner, &appv1.UpsertContactProfileRequest{UserId: f.peer,
+			Role: appv1.ContactRole_CONTACT_ROLE_COLLEAGUE, AiSummary: new("")}); err != nil {
+			t.Fatal(err)
+		}
+		f.post(dmChat, f.peer, "hỏi", 0)
+		if _, err := f.put(dmChat, f.begin(dmChat, false), func(m *appv1.PutChatAnalysisRequest) {
+			m.ProfileUpdates = []*appv1.ContactAIUpdate{{UserId: f.peer, AiSummary: "từ chat riêng"}}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.begin(dmChat, false).GetProfiles()[0].GetAiSummary(); got != "từ chat riêng" {
+			t.Fatalf("hidden %v: after emptying the field a run reads %q", hidden, got)
+		}
+	}
+}
+
+// An item put off between being read and being marked is not reminded, and
+// is when its new due time comes.
+func TestItemPutOffWhileRemindingWaits(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	r, n := f.newReminders(t)
+	f.profile(f.peer)
+	old := f.clock.Add(-time.Hour)
+	id := f.item(f.peer, dmChat, "Gửi báo cáo", f.clock.Add(time.Hour), "open")
+	stale := []overdueItem{{ID: id, Owner: f.owner, ChatID: dmChat, Text: "Gửi báo cáo", Name: "peer", Due: old}}
+	if err := r.remindOwner(ctx, f.owner, stale); err != nil {
+		t.Fatal(err)
+	}
+	if sent := n.take(); len(sent) != 0 || f.reminded(id) {
+		t.Fatalf("reminded of the old due time: %q", sent)
+	}
+	f.clock = f.clock.Add(2 * time.Hour)
+	if err := r.remindOwner(ctx, f.owner, stale); err != nil {
+		t.Fatal(err)
+	}
+	if sent := n.take(); len(sent) != 1 || !strings.Contains(sent[0], "hạn 11:00 29/11/2026") {
+		t.Fatalf("at the new due time: %q", sent)
 	}
 }
 

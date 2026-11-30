@@ -107,6 +107,8 @@ func (s *Service) UpsertContactProfile(ctx context.Context, owner int64, m *appv
 				-- Emptied AI fields come from no chat any more.
 				ai_source_chats = CASE WHEN coalesce($10, contact_profiles.ai_summary) = ''
 					AND cardinality(coalesce($11, contact_profiles.ai_topics)) = 0 THEN '{}' ELSE contact_profiles.ai_source_chats END,
+				ai_withheld = contact_profiles.ai_withheld AND (coalesce($10, contact_profiles.ai_summary) <> ''
+					OR cardinality(coalesce($11, contact_profiles.ai_topics)) > 0),
 				updated_at = now()`,
 			owner, m.GetUserId(), app, in.displayName, in.addressForm, in.role, in.department, in.projects, in.notes,
 			in.summaryArg(), in.topicsArg()); err != nil {
@@ -143,9 +145,9 @@ func (s *Service) DeleteContactProfile(ctx context.Context, owner, userID int64)
 }
 
 // sourceHidden: owner hides from AI a chat that wrote the AI fields of
-// profile p.
-const sourceHidden = `EXISTS (SELECT 1 FROM chat_members h
-	WHERE h.user_id = p.owner_id AND h.chat_id = ANY(p.ai_source_chats) AND h.hidden_from_ai)`
+// profile p, or hid it when it was deleted.
+const sourceHidden = `(p.ai_withheld OR EXISTS (SELECT 1 FROM chat_members h
+	WHERE h.user_id = p.owner_id AND h.chat_id = ANY(p.ai_source_chats) AND h.hidden_from_ai))`
 
 // chatProfilesForAI is chatProfiles as a run may read it: no AI fields
 // with a source chat the owner hides from AI, and no open items of a chat

@@ -82,30 +82,33 @@ func (r *Reminders) remindOwner(ctx context.Context, owner int64, items []overdu
 		ids[i] = it.ID
 	}
 	return pgx.BeginFunc(ctx, r.s.pool, func(tx pgx.Tx) error {
-		// Items closed or reminded meanwhile drop out here.
+		// Items closed, put off or reminded meanwhile drop out here.
 		rows, err := tx.Query(ctx, `
 			UPDATE contact_open_items SET reminded_at = $2
-			WHERE id = ANY($1) AND status = 'open' AND reminded_at IS NULL RETURNING id`, ids, r.s.now())
+			WHERE id = ANY($1) AND status = 'open' AND reminded_at IS NULL AND due_at < $2 RETURNING id, due_at`, ids, r.s.now())
 		if err != nil {
 			return fmt.Errorf("replyassist: mark reminded: %w", err)
 		}
-		marked, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-		if err != nil {
+		// The due time as it is now: it may have moved since the item was read.
+		marked := map[int64]time.Time{}
+		var id int64
+		var dueAt time.Time
+		if _, err := pgx.ForEachRow(rows, []any{&id, &dueAt}, func() error {
+			marked[id] = dueAt
+			return nil
+		}); err != nil {
 			return fmt.Errorf("replyassist: mark reminded: %w", err)
 		}
 		if len(marked) == 0 {
 			return nil
-		}
-		keep := make(map[int64]bool, len(marked))
-		for _, id := range marked {
-			keep[id] = true
 		}
 		due := items[:0:0]
 		// The due time is part of what caused the message: an item put off
 		// and overdue again is not the message sent the first time.
 		var cause []int64
 		for _, it := range items {
-			if keep[it.ID] {
+			if at, ok := marked[it.ID]; ok {
+				it.Due = at
 				due = append(due, it)
 				cause = append(cause, it.ID, it.Due.Unix())
 			}

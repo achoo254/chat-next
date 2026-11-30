@@ -69,23 +69,36 @@ func (s *Service) RecordDraftOutcome(ctx context.Context, owner int64, m *appv1.
 	})
 }
 
-// lockAnalysis returns the chat of owner's analysis, with the owner's
-// member row and then the analysis held until the transaction ends, in the
-// order hiding, leaving or clearing the chat takes them (it forgets both
-// the analysis and its outcomes). ErrAnalysisNotFound once it is gone.
+// lockAnalysis returns the chat of owner's analysis, with the chat, the
+// owner's member row and then the analysis held until the transaction
+// ends, in the order hiding, leaving or clearing the chat takes them (it
+// forgets both the analysis and its outcomes). ErrAnalysisNotFound once it
+// is gone.
 func lockAnalysis(ctx context.Context, tx pgx.Tx, owner, analysisID int64) (int64, error) {
 	var chatID int64
+	load := func(sql string) error {
+		err := tx.QueryRow(ctx, sql, analysisID, owner).Scan(&chatID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrAnalysisNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("replyassist: load analysis: %w", err)
+		}
+		return nil
+	}
+	if err := load(`SELECT chat_id FROM chat_reply_analyses WHERE id = $1 AND owner_id = $2`); err != nil {
+		return 0, err
+	}
+	if err := lockChat(ctx, tx, chatID); err != nil {
+		return 0, err
+	}
 	for _, sql := range []string{
 		`SELECT m.chat_id FROM chat_members m JOIN chat_reply_analyses a ON a.chat_id = m.chat_id AND a.owner_id = m.user_id
 			WHERE a.id = $1 AND m.user_id = $2 AND m.left_at IS NULL AND NOT m.hidden_from_ai FOR SHARE OF m`,
 		`SELECT chat_id FROM chat_reply_analyses WHERE id = $1 AND owner_id = $2 FOR KEY SHARE`,
 	} {
-		err := tx.QueryRow(ctx, sql, analysisID, owner).Scan(&chatID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, ErrAnalysisNotFound
-		}
-		if err != nil {
-			return 0, fmt.Errorf("replyassist: load analysis: %w", err)
+		if err := load(sql); err != nil {
+			return 0, err
 		}
 	}
 	return chatID, nil

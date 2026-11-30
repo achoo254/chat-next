@@ -41,7 +41,21 @@ func (s *Service) eligibleChat(ctx context.Context, q querier, owner, chatID int
 // the transaction ends: hiding, leaving or clearing the chat (which forget
 // its analyses) commits before this reads or after the caller's writes.
 func (s *Service) lockedEligibleChat(ctx context.Context, tx pgx.Tx, owner, chatID int64) (chatInfo, error) {
+	if err := lockChat(ctx, tx, chatID); err != nil {
+		return chatInfo{}, err
+	}
 	return s.loadEligibleChat(ctx, tx, owner, chatID, " FOR SHARE OF m")
+}
+
+// lockChat takes the chat row in the mode the foreign keys of this package's
+// rows take it, before any member row: package chat locks the chat first
+// too, and the other order would deadlock with it. A statement of its own,
+// so what is read next sees what a transaction waited for committed.
+func lockChat(ctx context.Context, tx pgx.Tx, chatID int64) error {
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM chats WHERE id = $1 FOR KEY SHARE`, chatID); err != nil {
+		return fmt.Errorf("replyassist: lock chat: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) loadEligibleChat(ctx context.Context, q querier, owner, chatID int64, lock string) (chatInfo, error) {
