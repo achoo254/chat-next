@@ -28,7 +28,7 @@ import { useMemberRank } from "./member-ranks.ts";
 import { jumboCount } from "./emoji-text.tsx";
 import { useSelection } from "./selection.ts";
 import { ChatSearchContext, pointAnchor, useIntent, useUi, type MenuAnchor } from "./ui-context.tsx";
-import { albumBox, boxStyle, isGif, isSticker, isVisual, mediaBox } from "../media/box.ts";
+import { albumBox, boxStyle, isGif, isGifImage, isSticker, isVisual, mediaBox } from "../media/box.ts";
 
 // Photos, files, voice and uploads render with the media chunk, loaded the
 // first time a chat shows one; until then their box is reserved (box.ts).
@@ -546,7 +546,7 @@ export function MessageBubble({
 	const bare =
 		!album &&
 		message.media !== undefined &&
-		(isSticker(message.media) || isGif(message.media)) &&
+		(isSticker(message.media) || isGif(message.media) || isGifImage(message.media)) &&
 		message.text === "" &&
 		message.replyToSeq === 0 &&
 		message.forward === null &&

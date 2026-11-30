@@ -56,6 +56,11 @@ export function isGif(media: Pick<MediaRef, "kind" | "mimeType" | "fileName">): 
 	return media.kind === "video" && media.mimeType === "video/mp4" && media.fileName.toLowerCase() === "gif.mp4";
 }
 
+/** A GIF the bridge copied as an image (gif.gif, gif.webp): only the original moves, its renditions are still. */
+export function isGifImage(media: Pick<MediaRef, "kind" | "fileName">): boolean {
+	return media.kind === "photo" && /^gif\.(gif|webp)$/i.test(media.fileName);
+}
+
 /**
  * Inline style of a picture box: a fixed width that shrinks with the
  * bubble on narrow screens, the height following the aspect ratio.

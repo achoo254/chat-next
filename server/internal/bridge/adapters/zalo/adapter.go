@@ -7,7 +7,7 @@
 // files and videos copied from Zalo's CDN, see message_media.go) and lists the
 // conversations heard since the process started; it sends text, photos and files
 // to one person the account talks with or into a group it is in (send.go,
-// send_media.go, group.go). Stickers and voice are a label, group members are
+// send_media.go, group.go). Voice messages, GIFs and stickers are copied too; group members are
 // not listed, and there is no history beyond what this process heard (see Backfill).
 package zalo
 

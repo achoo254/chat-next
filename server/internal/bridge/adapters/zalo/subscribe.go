@@ -219,8 +219,9 @@ func (a *Adapter) deliver(ctx context.Context, heard *heardAccount, own *sentLog
 			"action", action, "fields", fields, "params", params)
 	}
 	if host, refused := refusedFileHost(ev); refused {
+		fields, params, _ := contentShape(ev.Content)
 		a.logger.Warn("zalo file is not on a known host; the message is imported with a label",
-			"msg_type", safeCode(strings.ReplaceAll(string(ev.MsgType), ".", "_")), "host", host)
+			"msg_type", safeCode(strings.ReplaceAll(string(ev.MsgType), ".", "_")), "host", host, "fields", fields, "params", params)
 	}
 	heard.record(conv, m)
 	heard.rememberClientID(m.ID, string(ev.CliMsgID))

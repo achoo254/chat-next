@@ -254,6 +254,29 @@ describe("viewer", () => {
 	});
 });
 
+describe("a GIF copied from another app as an image", () => {
+	it("plays its original in the bubble and in the viewer, never a still rendition", async () => {
+		const { f, lan, chat, server } = setup(true);
+		// Files are named fx1, fx2… in order; a URL is /f/<file>/<rendition>/…, rendition 0 being the original.
+		const asked = (): string[] => [...new Set((server?.gets ?? []).map((url) => url.split("/").slice(4, 6).join("/")))].sort();
+		f.sendFile(lan, chat, { ...photo(5), name: "gif.gif", mimeType: "image/gif", sizes: ["s", "m", "x"] });
+		f.sendFile(lan, chat, { ...photo(6), name: "photo.jpg", sizes: ["s", "m", "x"] });
+		const log = await open(f, chat);
+		await waitFor(() => expect(log.querySelectorAll(".pic-full")).toHaveLength(2), LONG);
+		const inBubbles = asked();
+		expect(inBubbles).toHaveLength(2);
+		const [gif = "", still = ""] = inBubbles;
+		expect(gif.endsWith("/0")).toBe(true);
+		expect(still.endsWith("/0")).toBe(false);
+		expect(within(log).getAllByText("GIF")).toHaveLength(1);
+		const [openGif] = within(log).getAllByRole("button", { name: "Xem ảnh" });
+		await userEvent.click(openGif ?? document.body);
+		const viewer = await screen.findByRole("dialog", { name: "Lan Anh" }, LONG);
+		await waitFor(() => expect(viewer.querySelector(".v-frame > img:not(.pic-thumb)")).toBeTruthy(), LONG);
+		expect(asked().filter((path) => path.startsWith(`${gif.split("/")[0] ?? ""}/`))).toEqual([gif]);
+	});
+});
+
 describe("voice, files and link previews", () => {
 	it("plays a voice message with its waveform and length", async () => {
 		const { f, lan, chat } = setup(true);
