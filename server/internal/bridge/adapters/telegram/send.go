@@ -189,7 +189,7 @@ func (c *conn) outEntities(ents []bridge.Entity) []tg.MessageEntityClass {
 		case "code":
 			out = append(out, &tg.MessageEntityCode{Offset: off, Length: n})
 		case "pre":
-			out = append(out, &tg.MessageEntityPre{Offset: off, Length: n})
+			out = append(out, &tg.MessageEntityPre{Offset: off, Length: n, Language: e.Language})
 		case "link":
 			out = append(out, &tg.MessageEntityTextURL{Offset: off, Length: n, URL: e.URL})
 		case "mention":

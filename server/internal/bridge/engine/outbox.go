@@ -222,7 +222,7 @@ func outContent(ctx context.Context, q querier, accountID int64, text string, en
 		if !ok {
 			continue
 		}
-		be := bridge.Entity{Kind: kind, Offset: int(e.GetOffset()), Length: int(e.GetLength()), URL: e.GetUrl()}
+		be := bridge.Entity{Kind: kind, Offset: int(e.GetOffset()), Length: int(e.GetLength()), URL: e.GetUrl(), Language: e.GetLanguage()}
 		if e.GetType() == appv1.EntityType_ENTITY_TYPE_MENTION_NAME {
 			id, known := participantOf(ctx, q, accountID, e.GetUserId())
 			if !known {

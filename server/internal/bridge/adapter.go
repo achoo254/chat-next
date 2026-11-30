@@ -154,6 +154,8 @@ type Entity struct {
 	Offset int    // UTF-16 code units, as Chat entities
 	Length int
 	URL    string
+	// Language is the programming language of a code block ("pre"), if given.
+	Language string
 	// Mention is the Participant.ID a mention points at.
 	Mention string
 }

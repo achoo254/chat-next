@@ -72,8 +72,9 @@ func TestMapEntitiesKeepsKnownKindsOnly(t *testing.T) {
 		&tg.MessageEntityMentionName{Offset: 3, Length: 2, UserID: 7},
 		&tg.MessageEntityBotCommand{Offset: 5, Length: 3},
 		&tg.MessageEntityPhone{Offset: 8, Length: 3},
+		&tg.MessageEntityPre{Offset: 11, Length: 3, Language: "sql"},
 	})
-	if len(got) != 3 || got[0].Kind != "bold" || got[1].Kind != "link" || got[2].Mention != "7" {
+	if len(got) != 4 || got[3].Kind != "pre" || got[3].Language != "sql" || got[0].Kind != "bold" || got[1].Kind != "link" || got[2].Mention != "7" {
 		t.Fatalf("entities = %+v", got)
 	}
 }
