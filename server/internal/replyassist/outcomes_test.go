@@ -14,7 +14,7 @@ func TestDraftOutcomes(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	f.post(dmChat, f.peer, "xong chưa em", 0)
-	b, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, WorkCredentials: true, ChatID: dmChat})
+	b, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, ChatID: dmChat})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,12 +54,12 @@ func TestDraftOutcomes(t *testing.T) {
 		t.Fatalf("stats: %v, %v", stats, err)
 	}
 	f.post(groupChat, f.peer, "hỏi", 0)
-	b, err = f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, WorkCredentials: true, ChatID: groupChat})
+	b, err = f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, ChatID: groupChat})
 	if err != nil || len(b.GetVoiceExamples()) != 1 || b.GetVoiceExamples()[0].GetSent() != "Dạ em gửi chiều nay ạ" {
 		t.Fatalf("voice examples: %v, %v", b.GetVoiceExamples(), err)
 	}
 	f.exec(`UPDATE chat_members SET hidden_from_ai = true WHERE chat_id = $1 AND user_id = $2`, dmChat, f.owner)
-	if b, err = f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, WorkCredentials: true, ChatID: groupChat}); err != nil ||
+	if b, err = f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, ChatID: groupChat}); err != nil ||
 		len(b.GetVoiceExamples()) != 0 {
 		t.Fatalf("voice examples of a hidden chat: %v, %v", b.GetVoiceExamples(), err)
 	}
@@ -80,16 +80,13 @@ func TestContactCandidates(t *testing.T) {
 		UserId: f.peer, Role: appv1.ContactRole_CONTACT_ROLE_COLLEAGUE}); err != nil {
 		t.Fatal(err)
 	}
-	n, err := f.svc.PutContactSuggestions(ctx, f.owner, true, []*appv1.ContactSuggestion{
+	n, err := f.svc.PutContactSuggestions(ctx, f.owner, []*appv1.ContactSuggestion{
 		{UserId: f.mate, Role: appv1.ContactRole_CONTACT_ROLE_BOSS},
 		{UserId: f.peer, Role: appv1.ContactRole_CONTACT_ROLE_BOSS},
 		{UserId: f.stranger, Role: appv1.ContactRole_CONTACT_ROLE_BOSS},
 	})
 	if err != nil || n != 1 {
 		t.Fatalf("suggestions kept: %d, %v", n, err)
-	}
-	if _, err := f.svc.PutContactSuggestions(ctx, f.owner, false, nil); !errors.Is(err, ErrNoCredentials) {
-		t.Fatalf("a machine without credentials: %v", err)
 	}
 	list, err := f.svc.ListContactCandidates(ctx, f.owner)
 	if err != nil || len(list) != 2 {

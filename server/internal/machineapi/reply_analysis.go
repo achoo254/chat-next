@@ -24,7 +24,7 @@ import (
 type ReplyAnalyzer interface {
 	BeginChatAnalysis(ctx context.Context, owner int64, b replyassist.Begin) (*appv1.BeginChatAnalysisResponse, error)
 	PutChatAnalysis(ctx context.Context, owner int64, r replyassist.PutResult) (*appv1.PutChatAnalysisResponse, error)
-	PutContactSuggestions(ctx context.Context, owner int64, workCredentials bool, list []*appv1.ContactSuggestion) (int32, error)
+	PutContactSuggestions(ctx context.Context, owner int64, list []*appv1.ContactSuggestion) (int32, error)
 }
 
 var (
@@ -65,7 +65,7 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, req *connect.Request[ap
 		return nil, err
 	}
 	out, err := s.cfg.Replies.BeginChatAnalysis(ctx, machine.UserID, replyassist.Begin{
-		MachineID: machine.ID, WorkCredentials: machine.WorkCredentials, ChatID: req.Msg.GetChatId(), Deep: req.Msg.GetDeep(),
+		MachineID: machine.ID, ChatID: req.Msg.GetChatId(), Deep: req.Msg.GetDeep(),
 	})
 	if err != nil {
 		return nil, s.replyError(ctx, req.Spec().Procedure, err)
@@ -90,7 +90,7 @@ func (s *Service) PutContactSuggestions(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, err
 	}
-	stored, err := s.cfg.Replies.PutContactSuggestions(ctx, machine.UserID, machine.WorkCredentials, req.Msg.GetSuggestions())
+	stored, err := s.cfg.Replies.PutContactSuggestions(ctx, machine.UserID, req.Msg.GetSuggestions())
 	if err != nil {
 		return nil, s.replyError(ctx, req.Spec().Procedure, err)
 	}

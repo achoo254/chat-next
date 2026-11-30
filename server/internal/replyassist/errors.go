@@ -15,8 +15,6 @@ var (
 	ErrNotTelegram = errors.New("replyassist: chat not synced with Telegram")
 	// ErrHidden: the owner hid the chat from AI.
 	ErrHidden = errors.New("replyassist: chat hidden from AI")
-	// ErrNoCredentials: the machine keeps no work credentials.
-	ErrNoCredentials = errors.New("replyassist: machine without work credentials")
 	// ErrCapReached: the day's cap is spent.
 	ErrCapReached = errors.New("replyassist: daily cap reached")
 	// ErrRunNotFound: no open run of this machine and chat.
@@ -47,7 +45,6 @@ var wire = []struct {
 	{ErrChatNotFound, connect.CodeNotFound, "chat not found"},
 	{ErrNotTelegram, connect.CodePermissionDenied, "chat_not_telegram: only chats synced with Telegram by your own account are analysed"},
 	{ErrHidden, connect.CodePermissionDenied, "chat_hidden_from_ai: the owner hid this chat from AI; never analyse it"},
-	{ErrNoCredentials, connect.CodePermissionDenied, "no_work_credentials: this machine keeps no work credentials; configure them first"},
 	{ErrCapReached, connect.CodeResourceExhausted, "reply_cap_reached: the day's analyses are spent"},
 	{ErrRunNotFound, connect.CodeNotFound, "run_not_found: no open run of this machine for the chat; begin a new one"},
 	{ErrContactNotFound, connect.CodeNotFound, "contact_not_found: not a person of your Telegram or Zalo accounts"},

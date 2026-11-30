@@ -68,7 +68,7 @@ func TestFindingsOnlyForProfiledPeople(t *testing.T) {
 	f.post(groupChat, f.peer, "gửi báo cáo nhé", 0)
 	store := func(throughSeq int64) {
 		t.Helper()
-		b, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, WorkCredentials: true, ChatID: groupChat})
+		b, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, ChatID: groupChat})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +116,7 @@ func TestDataLifecycle(t *testing.T) {
 	analyse := func(chatID int64) {
 		t.Helper()
 		f.post(chatID, f.peer, "hỏi", 0)
-		b, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, WorkCredentials: true, ChatID: chatID})
+		b, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, ChatID: chatID})
 		if err != nil {
 			t.Fatal(err)
 		}

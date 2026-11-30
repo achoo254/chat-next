@@ -12,7 +12,7 @@ import (
 
 func (f *fixture) begin(chatID int64, deep bool) *appv1.BeginChatAnalysisResponse {
 	f.t.Helper()
-	b, err := f.svc.BeginChatAnalysis(context.Background(), f.owner, Begin{MachineID: 1, WorkCredentials: true, ChatID: chatID, Deep: deep})
+	b, err := f.svc.BeginChatAnalysis(context.Background(), f.owner, Begin{MachineID: 1, ChatID: chatID, Deep: deep})
 	if err != nil {
 		f.t.Fatal(err)
 	}

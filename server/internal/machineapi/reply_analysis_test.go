@@ -2,7 +2,6 @@ package machineapi
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	appv1 "app.local/server/gen/app/v1"
@@ -34,9 +33,6 @@ func TestBeginChatAnalysisNeedsWorkCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.svc.cfg.Replies = replies
-	if err := begin(); connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "no_work_credentials") {
-		t.Fatalf("without credentials: %v", err)
-	}
 	heartbeat := func(creds bool) {
 		t.Helper()
 		if _, err := e.client.Heartbeat(ctx, withSecret(&appv1.HeartbeatRequest{AgentVersion: "3.43.0", WorkCredentials: creds}, secret)); err != nil {
@@ -48,13 +44,12 @@ func TestBeginChatAnalysisNeedsWorkCredentials(t *testing.T) {
 	if err != nil || len(machines) != 1 || !machines[0].WorkCredentials {
 		t.Fatalf("machines: %+v, %v", machines, err)
 	}
-	// With credentials the chat rules apply: the owner is in no chat 42.
-	if err := begin(); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("with credentials, unknown chat: %v", err)
-	}
-	heartbeat(false)
-	if err := begin(); connect.CodeOf(err) != connect.CodePermissionDenied {
-		t.Fatalf("after the credentials went: %v", err)
+	// The flag is kept for older clients, but no longer needed: the chat rules apply either way.
+	for _, creds := range []bool{true, false} {
+		heartbeat(creds)
+		if err := begin(); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Fatalf("work credentials %v, unknown chat: %v", creds, err)
+		}
 	}
 	if _, err := e.client.PutChatAnalysis(ctx, withSecret(&appv1.PutChatAnalysisRequest{RunId: 1, ChatId: 42, ThroughSeq: 1,
 		Model: "sonnet", ResultJson: "[]"}, secret)); connect.CodeOf(err) != connect.CodeInvalidArgument {
