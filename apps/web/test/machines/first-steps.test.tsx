@@ -4,14 +4,14 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../../src/i18n/i18n.tsx";
-import { FirstSteps, stepsPending } from "../../src/machines/first-steps.tsx";
+import { FirstSteps, SessionsOutOfReach, sessionsOutOfReach, stepsPending } from "../../src/machines/first-steps.tsx";
 
 afterEach(cleanup);
 
-const view = (progress: { machines: number; projects: number; sessions: number }) =>
+const view = (counts: { machines: number; projects: number; sessions: number }) =>
 	render(
 		<I18nProvider>
-			<FirstSteps progress={progress} addProject={<button type="button">Thêm dự án</button>} />
+			<FirstSteps progress={{ ...counts, unreachable: [] }} addProject={<button type="button">Thêm dự án</button>} />
 		</I18nProvider>,
 	);
 
@@ -52,8 +52,24 @@ describe("first steps", () => {
 	});
 
 	it("steps are pending until a machine, a project and a session all exist", () => {
-		expect(stepsPending({ machines: 0, projects: 0, sessions: 0 })).toBe(true);
-		expect(stepsPending({ machines: 1, projects: 1, sessions: 0 })).toBe(true);
-		expect(stepsPending({ machines: 1, projects: 1, sessions: 1 })).toBe(false);
+		expect(stepsPending({ machines: 0, projects: 0, sessions: 0, unreachable: [] })).toBe(true);
+		expect(stepsPending({ machines: 1, projects: 1, sessions: 0, unreachable: [] })).toBe(true);
+		expect(stepsPending({ machines: 1, projects: 1, sessions: 1, unreachable: [] })).toBe(false);
+	});
+
+	it("no session seen while the machines are out of reach is not a new account: no steps, the reason instead", () => {
+		const offline = { machines: 2, projects: 5, sessions: 0, unreachable: ["Hoans-Mac-mini", "HOANDAT-PC"] };
+		expect(stepsPending(offline)).toBe(false);
+		expect(sessionsOutOfReach(offline)).toBe(true);
+		expect(sessionsOutOfReach({ ...offline, sessions: 3 })).toBe(false);
+		// Machines and projects are known without the machines: those steps still show.
+		expect(stepsPending({ ...offline, projects: 0 })).toBe(true);
+		expect(sessionsOutOfReach({ ...offline, projects: 0 })).toBe(false);
+		render(
+			<I18nProvider>
+				<SessionsOutOfReach machines={offline.unreachable} />
+			</I18nProvider>,
+		);
+		expect(screen.getByRole("status").textContent).toMatch(/Hoans-Mac-mini, HOANDAT-PC đang mất kết nối/);
 	});
 });

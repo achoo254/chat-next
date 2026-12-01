@@ -1310,6 +1310,7 @@ export const viMachines = {
 				body: "Trong dự án, thêm workspace (một thư mục trên máy), rồi bấm Phiên mới để chat với AI.",
 				locked: "Cần có dự án trước",
 			},
+			outOfReach: (machines: string) => `Chưa thấy phiên vì ${machines} đang mất kết nối. Phiên sẽ hiện lại khi máy nối lại.`,
 			done: "Xong",
 			more: "Thêm tuỳ chọn",
 		},

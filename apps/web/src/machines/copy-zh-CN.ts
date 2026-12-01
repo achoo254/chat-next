@@ -1264,6 +1264,7 @@ export const zhCNMachines: MachinesCopy = {
 				body: "在项目中添加工作区（电脑上的一个文件夹），然后点击新会话与 AI 对话。",
 				locked: "请先添加项目",
 			},
+			outOfReach: (machines: string) => `${machines} 已断开连接，暂时看不到会话。重新连接后会话会再次显示。`,
 			done: "完成",
 			more: "更多选项",
 		},
