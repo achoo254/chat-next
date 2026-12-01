@@ -15,7 +15,7 @@ import { RUN_DEADLINE_MS, startRun } from "../../src/messaging/data/reply-run.ts
 
 const CHAT = 7;
 const PC = { ref: "1", name: "PC" };
-const PENDING: ChatAnalysisState = { analysis: null, profiles: [], openItems: [], pending: true, pendingSeqs: [1], newestPendingFromId: 0, withheldSummaryIds: [], unread: null, ownerWroteSince: false, runsLeft: 5, opusRunsLeft: 1, trigger: "open" };
+const PENDING: ChatAnalysisState = { analysis: null, profiles: [], openItems: [], pending: true, pendingSeqs: [1], newestPendingFromId: 0, withheldSummaryIds: [], unread: null, ownerWroteSince: false, sentDrafts: new Map(), runsLeft: 5, opusRunsLeft: 1, trigger: "open" };
 
 /** A store whose reads the test answers, in order. */
 function storeWith() {

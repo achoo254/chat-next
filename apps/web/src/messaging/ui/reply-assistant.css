@@ -60,6 +60,11 @@
 .ra-draft { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--c-primary); border-radius: var(--radius-sm); background: var(--c-surface-subtle); }
 .ra-draft p { white-space: pre-wrap; }
 .ra-draft .ra-tone { font-size: 0.75rem; }
+.ra-draft[data-state="composer"] { border-left-color: var(--c-warning-text); }
+.ra-draft[data-state="sent"] { border-left-color: var(--c-success-text); }
+.ra-draft-state { display: flex; align-items: center; gap: var(--space-1); margin: 0; font-size: 0.75rem; font-weight: 600; color: var(--c-warning-text); }
+.ra-draft-state[data-state="sent"], .ra-draft-state[data-state="edited"] { color: var(--c-success-text); }
+.ra-draft-state::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; }
 .ra-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 
 /* Danh bạ's list column: the contact list and the profile sections scroll as one. */

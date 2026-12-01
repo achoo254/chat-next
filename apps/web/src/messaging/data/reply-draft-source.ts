@@ -47,6 +47,23 @@ interface Followed {
 }
 
 const followed = new WeakMap<Drafts, Map<string, Followed>>();
+/** Who is told when the draft in a composer changes. */
+const watchers = new WeakMap<Drafts, Set<() => void>>();
+
+function changed(drafts: Drafts): void {
+	for (const watcher of watchers.get(drafts) ?? []) watcher();
+}
+
+/** Calls `watcher` whenever the draft in a composer changes; returns how to stop. */
+export function watchDrafts(drafts: Drafts, watcher: () => void): () => void {
+	let set = watchers.get(drafts);
+	if (set === undefined) {
+		set = new Set();
+		watchers.set(drafts, set);
+	}
+	set.add(watcher);
+	return () => set.delete(watcher);
+}
 
 function keyOf(chatId: number, topicId: number): string {
 	return `${chatId}:${topicId}`;
@@ -69,8 +86,11 @@ function replaced(before: string, after: string): boolean {
 /** Forgets the draft in that composer, if any: its text gives way to another, or the caller recorded what became of it. */
 export function forgetDraft(drafts: Drafts, chatId: number, topicId: number): void {
 	const key = keyOf(chatId, topicId);
-	followed.get(drafts)?.get(key)?.stop();
+	const entry = followed.get(drafts)?.get(key);
+	if (entry === undefined) return;
+	entry.stop();
 	followed.get(drafts)?.delete(key);
+	changed(drafts);
 }
 
 /** The draft in that composer; null when it holds none. */
@@ -96,9 +116,11 @@ export function followDraft(deps: DraftDeps, source: DraftSource): void {
 			sending.abort.abort();
 			sending = null;
 			entry.source = source;
+			changed(drafts);
 		} else if (sent !== "") {
 			sending = { text: sent, abort: new AbortController() };
 			entry.source = null;
+			changed(drafts);
 			record(deps, source, sent, sending.abort.signal);
 		} else if (text === "" || replaced(before, text)) forgetDraft(drafts, chatId, topicId);
 	});
@@ -109,6 +131,7 @@ export function followDraft(deps: DraftDeps, source: DraftSource): void {
 		followed.set(drafts, entries);
 	}
 	entries.set(keyOf(chatId, topicId), entry);
+	changed(drafts);
 }
 
 /** Records the draft as sent or edited once the message is confirmed. */

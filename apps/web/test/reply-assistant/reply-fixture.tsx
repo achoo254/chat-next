@@ -6,7 +6,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import type { EventBus } from "@achoo254/chat-core";
 import { ChatType } from "@achoo254/chat-proto/chats";
-import { ChatAnalysisSchema, ContactApp, ContactProfileSchema, ContactRole, ChatAiSettingsSchema, ReplyAssistantService, ReplyModel, ReplySettingsSchema, ReplyTrigger, type ChatAiSettings, type ContactProfile, type RecordDraftOutcomeRequest, type UpsertContactProfileRequest } from "@achoo254/chat-proto/reply_assistant";
+import { ChatAnalysisSchema, ContactApp, DraftOutcome, ContactProfileSchema, ContactRole, ChatAiSettingsSchema, ReplyAssistantService, ReplyModel, ReplySettingsSchema, ReplyTrigger, type ChatAiSettings, type ContactProfile, type RecordDraftOutcomeRequest, type UpsertContactProfileRequest } from "@achoo254/chat-proto/reply_assistant";
 import { ChatAnalyzeStatus, LoginState, type ChatAnalyze } from "@achoo254/chat-proto/remote/remote";
 import type { KeyPair, ReplyAnalysisJson } from "@achoo254/chat-remote-protocol";
 import { render } from "@testing-library/react";
@@ -60,6 +60,8 @@ export class ReplyServer {
 	/** What the analyses did not all read, and whether the owner wrote since. */
 	unread: { count: number; firstDate: bigint; lastDate: bigint } | undefined = undefined;
 	ownerWroteSince = false;
+	/** The drafts the user sent, by index, as the server keeps them. */
+	sentDrafts = new Map<number, DraftOutcome>();
 	/** Reading the analysis waits for this. */
 	read: Promise<void> = Promise.resolve();
 	/** The person the analysis names (0: none). */
@@ -129,6 +131,7 @@ export class ReplyServer {
 					withheldSummaryUserIds: this.withheld.map((p) => BigInt(p.id)),
 					unread: this.unread,
 					ownerWroteSince: this.ownerWroteSince,
+					sentDrafts: [...this.sentDrafts].map(([draftIndex, outcome]) => ({ draftIndex, outcome })),
 					runsLeft: this.runsLeft,
 					opusRunsLeft: this.opusRunsLeft,
 					trigger: this.trigger,

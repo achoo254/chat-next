@@ -104,6 +104,9 @@ func (s *Service) GetChatAnalysis(ctx context.Context, owner, chatID int64) (*ap
 			if out.Unread, err = unreadMessages(ctx, tx, owner, c, analysis.unread); err != nil {
 				return err
 			}
+			if out.SentDrafts, err = sentDrafts(ctx, tx, owner, analysis.GetId()); err != nil {
+				return err
+			}
 			if out.OwnerWroteSince, err = ownerWroteAfter(ctx, tx, owner, c, analysis.GetThroughSeq()); err != nil {
 				return err
 			}
