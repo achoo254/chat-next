@@ -1,0 +1,193 @@
+package kb
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// Retention of what the knowledge base keeps for a while.
+const (
+	// TrashDays is how long a document stays in the trash before it is
+	// deleted for good.
+	TrashDays = 30
+	// operationDays is how long an operation id is remembered.
+	operationDays = 30
+	// purgeBatch is how many documents one purge transaction deletes.
+	purgeBatch = 100
+)
+
+const day = 24 * time.Hour
+
+// TrashDocument moves v's document to the trash. Its live share links stop
+// for good (restoring it does not bring them back); its scope stays.
+func (s *Service) TrashDocument(ctx context.Context, v Viewer, id, opID string) (Document, error) {
+	req := struct {
+		ID string `json:"id"`
+	}{id}
+	return writeOnce(ctx, s, v, opID, "trash_document", req, func(tx pgx.Tx) (Document, error) {
+		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
+		if err != nil {
+			return Document{}, err
+		}
+		now := s.now()
+		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET deleted_at = $2 WHERE id = $1`, d.ID, now); err != nil {
+			return Document{}, fmt.Errorf("kb: trash document: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE kb.share_links SET revoked_at = $2 WHERE document_id = $1 AND revoked_at IS NULL`, d.ID, now); err != nil {
+			return Document{}, fmt.Errorf("kb: trash document: %w", err)
+		}
+		return s.reload(ctx, tx, d.ID)
+	})
+}
+
+// RestoreFromTrash takes v's document out of the trash, as it was (scope,
+// collection and publication unchanged; share links stay revoked).
+func (s *Service) RestoreFromTrash(ctx context.Context, v Viewer, id, opID string) (Document, error) {
+	req := struct {
+		ID string `json:"id"`
+	}{id}
+	return writeOnce(ctx, s, v, opID, "restore_from_trash", req, func(tx pgx.Tx) (Document, error) {
+		d, err := s.ownDocument(ctx, tx, v, id, trashed)
+		if err != nil {
+			return Document{}, err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET deleted_at = NULL WHERE id = $1`, d.ID); err != nil {
+			return Document{}, fmt.Errorf("kb: restore document: %w", err)
+		}
+		return s.reload(ctx, tx, d.ID)
+	})
+}
+
+// ListTrash returns v's own documents in the trash, the latest first.
+func (s *Service) ListTrash(ctx context.Context, v Viewer) ([]Document, error) {
+	if v.guest() {
+		return nil, ErrForbidden
+	}
+	var out []Document
+	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
+		rows, err := tx.Query(ctx, `SELECT `+documentColumns+` FROM kb.documents d
+			WHERE d.tenant_id = $1 AND d.owner_id = $2 AND d.deleted_at IS NOT NULL
+			ORDER BY d.deleted_at DESC, d.id`, sc.tenantID, sc.viewer)
+		if err != nil {
+			return fmt.Errorf("kb: list trash: %w", err)
+		}
+		out, err = scanDocuments(rows)
+		return err
+	})
+	return out, err
+}
+
+// PurgeFromTrash deletes v's document in the trash for good, before its 30
+// days are up: its versions, tags, pins, links, sources and reading
+// positions go with it.
+func (s *Service) PurgeFromTrash(ctx context.Context, v Viewer, id, opID string) error {
+	req := struct {
+		ID string `json:"id"`
+	}{id}
+	_, err := writeOnce(ctx, s, v, opID, "purge_document", req, func(tx pgx.Tx) (bool, error) {
+		d, err := s.ownDocument(ctx, tx, v, id, trashed)
+		if err != nil {
+			return false, err
+		}
+		return true, deleteDocuments(ctx, tx, []string{d.ID})
+	})
+	return err
+}
+
+// deleteDocuments deletes documents ids and everything that refers to
+// them. The foreign keys cascade too; the explicit deletes keep the purge
+// independent of them.
+func deleteDocuments(ctx context.Context, tx pgx.Tx, ids []string) error {
+	for _, q := range []string{
+		`DELETE FROM kb.links WHERE source_id = ANY($1::uuid[]) OR target_id = ANY($1::uuid[])`,
+		`DELETE FROM kb.versions WHERE document_id = ANY($1::uuid[])`,
+		`DELETE FROM kb.tags WHERE document_id = ANY($1::uuid[])`,
+		`DELETE FROM kb.pins WHERE document_id = ANY($1::uuid[])`,
+		`DELETE FROM kb.reading_progress WHERE document_id = ANY($1::uuid[])`,
+		`DELETE FROM kb.chat_sources WHERE document_id = ANY($1::uuid[])`,
+		`DELETE FROM kb.memory_undos WHERE document_id = ANY($1::uuid[])`,
+		`DELETE FROM kb.share_links WHERE document_id = ANY($1::uuid[])`,
+		`DELETE FROM kb.documents WHERE id = ANY($1::uuid[])`,
+	} {
+		if _, err := tx.Exec(ctx, q, ids); err != nil {
+			return fmt.Errorf("kb: purge: %w", err)
+		}
+	}
+	return nil
+}
+
+// PurgeResult counts what one run of PurgeExpired deleted.
+type PurgeResult struct {
+	Documents  int
+	Undos      int
+	Operations int
+}
+
+// purgeHook is called after each committed purge batch (tests).
+var purgeHook = func(int) error { return nil }
+
+// PurgeExpired is the daily housekeeping: it deletes for good the documents
+// in the trash for TrashDays or more, in batches of their own transactions,
+// then the memory undo tokens past their time and the operation ids past
+// theirs. Interrupted, it leaves whole batches done and the next run goes on
+// from there. It writes only while the switch accepts content writes.
+func (s *Service) PurgeExpired(ctx context.Context) (PurgeResult, error) {
+	var res PurgeResult
+	now := s.now()
+	cutoff := now.Add(-TrashDays * day)
+	for {
+		var n int
+		err := s.write(ctx, OpContent, func(tx pgx.Tx) error {
+			rows, err := tx.Query(ctx, `
+				SELECT id::text FROM kb.documents
+				WHERE tenant_id = $1 AND deleted_at IS NOT NULL AND deleted_at <= $2
+				ORDER BY deleted_at, id LIMIT $3 FOR UPDATE SKIP LOCKED`, s.tenantID, cutoff, purgeBatch)
+			if err != nil {
+				return fmt.Errorf("kb: purge: %w", err)
+			}
+			ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			if err != nil {
+				return fmt.Errorf("kb: purge: %w", err)
+			}
+			n = len(ids)
+			if n == 0 {
+				return nil
+			}
+			return deleteDocuments(ctx, tx, ids)
+		})
+		if err != nil {
+			return res, err
+		}
+		res.Documents += n
+		if n == 0 {
+			break
+		}
+		if err := purgeHook(res.Documents); err != nil {
+			return res, err
+		}
+		if n < purgeBatch {
+			break
+		}
+	}
+	err := s.write(ctx, OpContent, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
+			DELETE FROM kb.memory_undos u USING kb.documents d
+			WHERE u.document_id = d.id AND d.tenant_id = $1 AND u.expires_at <= $2`, s.tenantID, now)
+		if err != nil {
+			return fmt.Errorf("kb: purge undos: %w", err)
+		}
+		res.Undos = int(tag.RowsAffected())
+		tag, err = tx.Exec(ctx, `
+			DELETE FROM kb.operations o USING public.users u
+			WHERE o.user_id = u.id AND u.tenant_id = $1 AND o.created_at <= $2`, s.tenantID, now.Add(-operationDays*day))
+		if err != nil {
+			return fmt.Errorf("kb: purge operations: %w", err)
+		}
+		res.Operations = int(tag.RowsAffected())
+		return nil
+	})
+	return res, err
+}

@@ -21,6 +21,7 @@ import (
 
 	"app.local/server/internal/api"
 	"app.local/server/internal/config"
+	"app.local/server/internal/kb"
 	"app.local/server/internal/logging/redact"
 	"app.local/server/internal/store"
 	"app.local/server/internal/watch"
@@ -77,6 +78,12 @@ func run(args []string, stderr io.Writer) int {
 		}
 		if err := store.Migrate(ctx, url, logger); err != nil {
 			logger.Error("migration failed", "err", err)
+			return 1
+		}
+		// Schema kb comes from the chat set above; its own tables follow
+		// with their own version table (ADR 0035).
+		if err := kb.Migrate(ctx, url, logger); err != nil {
+			logger.Error("knowledge base migration failed", "err", err)
 			return 1
 		}
 		logger.Info("migrations up to date")
