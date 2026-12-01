@@ -385,8 +385,8 @@ func TestExtractedTextHasNoHiddenContent(t *testing.T) {
 		t.Fatalf("suggestion %q %v", page.Suggestion, err)
 	}
 	doc, err := e.svc.GetDocument(ctx, me, ids[0])
-	if err != nil || doc.Document.File == nil || doc.Document.File.Extraction == nil || doc.Document.File.Extraction.State != "done" {
-		t.Fatalf("extraction state not shown: %+v %v", doc.Document.File, err)
+	if err != nil || doc.File == nil || doc.File.Extraction == nil || doc.File.Extraction.State != "done" {
+		t.Fatalf("extraction state not shown: %+v %v", doc.File, err)
 	}
 }
 

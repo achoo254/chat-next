@@ -407,16 +407,16 @@ func (x *extractor) tika(ctx context.Context, body io.Reader, size int64, mime s
 	if len(raw) > maxTikaResponse {
 		return extractResult{status: ExtractTooComplex}
 	}
-	switch {
-	case resp.StatusCode == http.StatusOK:
-	case resp.StatusCode == http.StatusUnprocessableEntity:
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusUnprocessableEntity:
 		if strings.Contains(string(raw), "Encrypted") {
 			return extractResult{status: ExtractEncrypted}
 		}
 		return extractResult{status: ExtractCorrupt}
-	case resp.StatusCode == http.StatusUnsupportedMediaType:
+	case http.StatusUnsupportedMediaType:
 		return extractResult{status: ExtractCorrupt}
-	case resp.StatusCode == http.StatusServiceUnavailable || resp.StatusCode == http.StatusTooManyRequests:
+	case http.StatusServiceUnavailable, http.StatusTooManyRequests:
 		return extractResult{status: ExtractUnavailable}
 	default:
 		// A 500 is what an out-of-memory parser answers.
