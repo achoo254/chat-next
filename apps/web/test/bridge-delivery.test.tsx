@@ -21,7 +21,7 @@ function item(seq: number, op: string, status: BridgeOutboxStatus, lastError = "
 /** A two-way chat (with `source`) with one message of mine, and what its outbox holds. */
 function twoWay(items: (seq: number) => BridgeOutboxItem[], source = "telegram"): { fixture: ChatFixture; chatId: number; seq: number } {
 	const fixture = new ChatFixture();
-	const partner = fixture.addUser("Anh Đô");
+	const partner = fixture.addUser("Anh Bảo");
 	const chatId = fixture.createChat(ChatType.PRIVATE, "", [fixture.selfId, partner]);
 	fixture.send(partner, chatId, "chào bạn");
 	const seq = fixture.send(fixture.selfId, chatId, "tin của tôi");

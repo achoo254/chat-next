@@ -13,7 +13,7 @@ const selfID = 100
 func book() *peerBook {
 	b := newPeerBook()
 	b.add([]tg.UserClass{
-		&tg.User{ID: 7, FirstName: "Anh", LastName: "Đô", Username: "donvinet"},
+		&tg.User{ID: 7, FirstName: "Anh", LastName: "Bảo", Username: "bao_test"},
 		&tg.User{ID: 8, Username: "onlyname"},
 		&tg.User{ID: 9, Bot: true, FirstName: "Helper"},
 	}, []tg.ChatClass{&tg.Channel{ID: 55, Title: "Tin tức", Broadcast: true}})
@@ -24,7 +24,7 @@ func TestMapMessagePrivateChat(t *testing.T) {
 	b := book()
 	in, ok := b.mapMessage(&tg.Message{ID: 5, PeerID: &tg.PeerUser{UserID: 7}, Date: 1_700_000_000, Message: "chào", EditDate: 1_700_000_100,
 		Entities: []tg.MessageEntityClass{&tg.MessageEntityBold{Offset: 0, Length: 4}}}, selfID)
-	if !ok || in.Conversation != "user:7" || in.ID != "5" || in.From.IsSelf || in.From.Name != "Anh Đô" || in.Version != 1_700_000_100 {
+	if !ok || in.Conversation != "user:7" || in.ID != "5" || in.From.IsSelf || in.From.Name != "Anh Bảo" || in.Version != 1_700_000_100 {
 		t.Fatalf("incoming = %+v", in)
 	}
 	if !in.Date.Equal(time.Unix(1_700_000_000, 0)) || len(in.Entities) != 1 || in.Entities[0].Kind != "bold" {

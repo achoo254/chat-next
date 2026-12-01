@@ -29,7 +29,7 @@ export class FakeBridge {
 	apps = ["telegram"];
 	accounts: BridgeAccount[] = [];
 	conversations: BridgeConversation[] = [
-		{ $typeName: "app.v1.BridgeConversation", id: "user:7", kind: BridgeConversationKind.PRIVATE, title: "Anh Đô CEO", chatId: 0n, forum: false, topicsSplit: false },
+		{ $typeName: "app.v1.BridgeConversation", id: "user:7", kind: BridgeConversationKind.PRIVATE, title: "Anh Bảo CEO", chatId: 0n, forum: false, topicsSplit: false },
 		{ $typeName: "app.v1.BridgeConversation", id: "chat:3", kind: BridgeConversationKind.GROUP, title: "Nhóm dự án", chatId: 0n, forum: false, topicsSplit: false },
 		{ $typeName: "app.v1.BridgeConversation", id: "forum:1", kind: BridgeConversationKind.GROUP, title: "Diễn đàn nhóm", chatId: 0n, forum: true, topicsSplit: false },
 	];
@@ -59,7 +59,7 @@ export class FakeBridge {
 	invites: BridgeInvite[] = [];
 	candidates: BridgeCandidate[] = [{ $typeName: "app.v1.BridgeCandidate", participantId: "88", name: "Giang" }];
 	/** The name the chat must be confirmed with, and how long the second confirmation of a delete waits (seconds). */
-	chatName = "Anh Đô CEO";
+	chatName = "Anh Bảo CEO";
 	deleteWait = 1;
 	private tokens = new Set<string>();
 	/** The next call that sends on (switching to both, retrying) fails with send_unsupported. */
@@ -99,7 +99,7 @@ export class FakeBridge {
 						chatId: BigInt(chatId),
 						caughtUp: true,
 						historyWindow: 2000,
-						title: "Anh Đô CEO",
+						title: "Anh Bảo CEO",
 						direction: BridgeDirection.BOTH,
 						topicsSplit: false,
 					},
@@ -129,7 +129,7 @@ export class FakeBridge {
 				syncState: BridgeSyncState.LIVE,
 				lastError: "",
 				chats: [
-					synced("user:7", 900n, "Anh Đô CEO", 2000, true, BridgeDirection.BOTH),
+					synced("user:7", 900n, "Anh Bảo CEO", 2000, true, BridgeDirection.BOTH),
 					synced("chat:9", 901n, "Work - OneDash Audit Logs", 500, false),
 				],
 			},
@@ -144,7 +144,7 @@ export class FakeBridge {
 			topicsSplit,
 		});
 		this.conversations = [
-			conv("user:7", BridgeConversationKind.PRIVATE, "Anh Đô CEO", 900n),
+			conv("user:7", BridgeConversationKind.PRIVATE, "Anh Bảo CEO", 900n),
 			conv("chat:9", BridgeConversationKind.GROUP, "Work - OneDash Audit Logs", 901n, true, false),
 			conv("bot:1", BridgeConversationKind.BOT, "tg_cloudpanel_staging_bot"),
 			conv("chat:10", BridgeConversationKind.GROUP, "Anh em đoàn kết 🙈"),

@@ -13,7 +13,7 @@ const LONG = { timeout: 8000 };
 
 async function openTools(fixture: ChatFixture): Promise<HTMLElement> {
 	const other = fixture.addUser("Lan");
-	const chatId = fixture.createChat(ChatType.GROUP, "Anh Đô CEO", [fixture.selfId, other], { externalApp: "telegram" });
+	const chatId = fixture.createChat(ChatType.GROUP, "Anh Bảo CEO", [fixture.selfId, other], { externalApp: "telegram" });
 	fixture.bridge.seedTwoWay(chatId);
 	// Every feature follows the chat, two-way here.
 	fixture.bridge.features = fixture.bridge.features.map((f) => ({ ...f, direction: f.canSend ? "both" : "in" }));
@@ -58,7 +58,7 @@ describe("people and the group in the other app, from the info panel", () => {
 
 	it("leaves the group in the other app and in Chat from the one leave button, only with the name typed again", async () => {
 		const fixture = new ChatFixture();
-		fixture.bridge.chatName = "Anh Đô CEO";
+		fixture.bridge.chatName = "Anh Bảo CEO";
 		const info = await openInfo(fixture);
 		// One leave and one delete in the panel, and no second pair among the group tools.
 		expect(within(info).getAllByRole("button", { name: "Rời nhóm" })).toHaveLength(1);
@@ -69,7 +69,7 @@ describe("people and the group in the other app, from the info panel", () => {
 		expect(await within(dialog).findByText(/Cũng rời nhóm ở Telegram/, {}, LONG)).toBeTruthy();
 		const leave = within(dialog).getByRole("button", { name: "Rời nhóm" }) as HTMLButtonElement;
 		expect(leave.disabled).toBe(true);
-		await userEvent.type(within(dialog).getByLabelText("Gõ lại tên nhóm"), "Anh Đô CEO");
+		await userEvent.type(within(dialog).getByLabelText("Gõ lại tên nhóm"), "Anh Bảo CEO");
 		await waitFor(() => expect(leave.disabled).toBe(false), LONG);
 		await userEvent.click(leave);
 		await waitFor(() => expect(fixture.bridge.calls).toContain("group:leave"), LONG);
@@ -77,12 +77,12 @@ describe("people and the group in the other app, from the info panel", () => {
 
 	it("deletes the group in the other app after a second confirmation that waits, from the one delete button", async () => {
 		const fixture = new ChatFixture();
-		fixture.bridge.chatName = "Anh Đô CEO";
+		fixture.bridge.chatName = "Anh Bảo CEO";
 		const info = await openInfo(fixture);
 		await userEvent.click(within(info).getByRole("button", { name: "Xoá nhóm" }));
 		const dialog = await openedDialog();
 		expect(await within(dialog).findByText(/Nhóm sẽ bị xoá cho mọi người ở Telegram/, {}, LONG)).toBeTruthy();
-		await userEvent.type(within(dialog).getByLabelText(/Gõ/), "Anh Đô CEO");
+		await userEvent.type(within(dialog).getByLabelText(/Gõ/), "Anh Bảo CEO");
 		await userEvent.click(within(dialog).getByRole("button", { name: "Xoá nhóm" }));
 		const confirm = await within(dialog).findByRole("button", { name: /Chờ|Xoá vĩnh viễn/ }, LONG);
 		expect((confirm as HTMLButtonElement).disabled).toBe(true);
@@ -98,7 +98,7 @@ describe("people and the group in the other app, from the info panel", () => {
 		const info = await openInfo(fixture);
 		await userEvent.click(within(info).getByRole("button", { name: "Xoá nhóm" }));
 		const dialog = await openedDialog();
-		await userEvent.type(within(dialog).getByLabelText(/Gõ/), "Anh Đô CEO");
+		await userEvent.type(within(dialog).getByLabelText(/Gõ/), "Anh Bảo CEO");
 		await userEvent.click(within(dialog).getByRole("button", { name: "Xoá nhóm" }));
 		const banner = await within(dialog).findByRole("alert", {}, LONG);
 		expect(within(banner).getByText("Thao tác này cần đăng nhập trong 10 phút gần đây.")).toBeTruthy();

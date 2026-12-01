@@ -30,7 +30,7 @@ describe("the bell-off mark of a silent message", () => {
 
 	it("does not show in a chat synced two ways with Telegram", async () => {
 		const fixture = new ChatFixture();
-		const partner = fixture.addUser("Anh Đô");
+		const partner = fixture.addUser("Anh Bảo");
 		const chatId = fixture.createChat(ChatType.PRIVATE, "", [fixture.selfId, partner], { externalApp: "telegram" });
 		fixture.send(partner, chatId, "tin hai chiều từ Telegram", { silent: true });
 		fixture.bridge.seedTwoWay(chatId);
@@ -41,7 +41,7 @@ describe("the bell-off mark of a silent message", () => {
 
 	it("does not show in a copy of a Telegram chat", async () => {
 		const fixture = new ChatFixture();
-		const partner = fixture.addUser("Anh Đô");
+		const partner = fixture.addUser("Anh Bảo");
 		const chatId = fixture.createChat(ChatType.PRIVATE, "", [fixture.selfId, partner], { externalSource: "telegram" });
 		fixture.send(partner, chatId, "tin nhập từ Telegram", { silent: true });
 		renderMessaging(fixture, `/c/${chatId}`);
