@@ -10,7 +10,7 @@
 // Each app chats are synced with (Chat Bridge) has a folder after Chưa đọc, with its
 // logo, holding that app's chats; Telegram and Zalo are always there, empty or not,
 // and the shortcuts keep their positions.
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import type { SelfUser } from "../../api/adapters.ts";
 import { AppLogo, hasAppLogo } from "../../components/app-logo.tsx";
 import { EcosystemAppSwitcher } from "../../components/ecosystem-app-switcher.tsx";
@@ -23,8 +23,9 @@ import { ContactsGlyph } from "./contacts-glyph.tsx";
 import { AccountMenuSlot } from "./account-menu-slot.tsx";
 import { AgentIcon } from "../../machines/cpu-icon.tsx";
 import { useAgentNeeds } from "../../machines/agent-needs.ts";
-import { useKbAccess } from "../../kb/kb-gate.ts";
-import { KbIcon } from "../../kb/kb-icon.tsx";
+
+/** Knowledge's entry loads after the first screen (kb-nav-entry.tsx). */
+const KbNavEntry = lazy(() => import("../../kb/kb-nav-entry.tsx"));
 
 const FOLDER_ICONS: Record<Folder, IconName> = { all: "message", private: "user", group: "users", bot: "robot", unread: "message-dot", reply: "reply" };
 
@@ -55,7 +56,6 @@ export function FolderRail({ self, folder, settings = false, machines = false, k
 	"use no memo";
 	const copy = useCopy();
 	const { transport } = useServices();
-	const kbAccess = useKbAccess(transport, self.id);
 	const counts = useFolderCounts();
 	const apps = useAppFolders();
 	return (
@@ -94,12 +94,9 @@ export function FolderRail({ self, folder, settings = false, machines = false, k
 				{copy.folders.machines}
 				<AgentBadge />
 			</Link>
-			{kbAccess.visible && (
-				<Link to={paths.kb()} className="folder" current={kb}>
-					<KbIcon />
-					{copy.folders.kb}
-				</Link>
-			)}
+			<Suspense fallback={null}>
+				<KbNavEntry transport={transport} userId={self.id} current={kb} label={copy.folders.kb} rail />
+			</Suspense>
 			<span className="spacer" />
 			<Link to={paths.contacts()} className="folder" current={folder === null && !settings && !machines && !kb}>
 				<ContactsGlyph />

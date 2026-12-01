@@ -4,10 +4,11 @@
 // hidden from the moment it exists. A file the user already stores is not
 // stored twice unless they say so. Under it, the stored files with how much
 // of their text search can find.
+import { kbPaths } from "./kb-paths.ts";
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { Icon } from "../components/screen-icons.tsx";
 import { useDomId } from "../messaging/ui/parts.tsx";
-import { Link, paths } from "../router.tsx";
+import { Link } from "../router.tsx";
 import { kbErrorKind, newOpId, type KbDocument, type KbErrorKind, type KbFile } from "./kb-api.ts";
 import { KEYS, useCollections, useDocuments, useKb } from "./kb-data.ts";
 import { CollectionSelect } from "./kb-dialogs.tsx";
@@ -119,7 +120,7 @@ export function UploadsPage() {
 					{files.map((d) => (
 						<li key={d.id} className="kb-upload-row">
 							<div>
-								<Link to={paths.kbDoc(d.id)}>
+								<Link to={kbPaths.doc(d.id)}>
 									<strong>{d.title}</strong>
 								</Link>
 								<span className="muted">
@@ -224,7 +225,7 @@ function UploadRow({ upload, maxMb, onKeepBoth, onDismiss }: { upload: Upload; m
 		case "saved":
 			text = state.document.file === null ? copy.uploads.saved : `${copy.uploads.saved} ${fileTextLabel(state.document.file, copy)}`;
 			actions = (
-				<Link to={paths.kbDoc(state.document.id)} className="btn btn-sm">
+				<Link to={kbPaths.doc(state.document.id)} className="btn btn-sm">
 					{copy.common.open}
 				</Link>
 			);
@@ -236,7 +237,7 @@ function UploadRow({ upload, maxMb, onKeepBoth, onDismiss }: { upload: Upload; m
 			actions = (
 				<>
 					{first !== undefined && (
-						<Link to={paths.kbDoc(first.documentId)} className="btn btn-sm">
+						<Link to={kbPaths.doc(first.documentId)} className="btn btn-sm">
 							{copy.uploads.openExisting}
 						</Link>
 					)}

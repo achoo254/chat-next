@@ -55,25 +55,6 @@ export type MachinesView =
 	 */
 	| { readonly page: "usage"; readonly machine: string; readonly key: string };
 
-/**
- * Knowledge pages (ADR 0035), at /kb. A document's address /kb/d/<uuid> keeps
- * the UUID it had in the previous knowledge base; /kb/m/<chat>/<seq> is the
- * message a document was saved from.
- */
-export type KbView =
-	/** "Gần đây"; phones show it as Knowledge's first page. */
-	| { readonly page: "recent" }
-	/** The query is read from ?q=. */
-	| { readonly page: "search" }
-	| { readonly page: "pinned" }
-	| { readonly page: "collections" }
-	| { readonly page: "collection"; readonly id: string }
-	| { readonly page: "library" }
-	| { readonly page: "uploads" }
-	| { readonly page: "trash" }
-	| { readonly page: "doc"; readonly id: string }
-	| { readonly page: "source"; readonly chatId: number; readonly seq: number };
-
 export type Route =
 	| { name: "home" }
 	/** list: "/settings" itself, which phones show as the category list (desktop shows the tab). */
@@ -94,7 +75,8 @@ export type Route =
 	| { name: "moderationBot"; botId: number }
 	| { name: "console"; view: ConsolePage }
 	| { name: "machines"; view: MachinesView }
-	| { name: "kb"; view: KbView }
+	/** Knowledge (ADR 0035): the path after /kb, read by kb/kb-paths.ts (parseKbView) with its own code. */
+	| { name: "kb"; rest: readonly string[] }
 	/** A bot deep link (/b/<username>?start=<param>); the start parameter is read from the query. */
 	| { name: "bot"; username: string };
 
@@ -141,17 +123,8 @@ export const paths = {
 	machineAccounts: (machine: string) => `/ai/${machine}/accounts`,
 	machineTerminal: (machine: string) => `/ai/${machine}/terminal`,
 	machineSession: (machine: string, threadId: string) => `/ai/${machine}/s/${encodeURIComponent(threadId)}`,
-	kb: () => "/kb",
-	kbSearch: (query = "") => (query === "" ? "/kb/search" : `/kb/search?q=${encodeURIComponent(query)}`),
-	kbPinned: () => "/kb/pinned",
-	kbCollections: () => "/kb/collections",
-	kbCollection: (id: string) => `/kb/c/${id}`,
-	kbLibrary: () => "/kb/library",
-	kbUploads: () => "/kb/uploads",
-	kbTrash: () => "/kb/trash",
-	/** A document; `anchor` jumps to one of its passages. */
-	kbDoc: (id: string, anchor = "") => (anchor === "" ? `/kb/d/${id}` : `/kb/d/${id}#${encodeURIComponent(anchor)}`),
-	kbSource: (chatId: number, seq: number) => `/kb/m/${chatId}/${seq}`,
+	/** Knowledge; its pages are built by kbPaths (kb/kb-paths.ts) so their code stays out of startup. */
+	kb: (rest = "") => `/kb${rest}`,
 	/** The sign-in card alone, for visitors (the header's "Đăng nhập"); signed in, it opens the chats. */
 	login: "/login",
 	privacy: "/privacy",
@@ -243,7 +216,7 @@ function matchMessaging(path: string): Route | null {
 		if (parts.length === 3 && tab !== undefined) return { name: "console", view: { page: "bot", botId, tab } };
 		return null;
 	}
-	if (parts[0] === "kb") return matchKb(parts.slice(1));
+	if (parts[0] === "kb") return { name: "kb", rest: parts.slice(1) };
 	// AI Agent lives at /ai; /machines is where it was, still opened (and redirected by the screen).
 	if (parts[0] === "ai" || parts[0] === "machines") return matchMachines(parts.slice(1));
 	if (parts[0] === "moderation") {
@@ -259,26 +232,6 @@ function matchMessaging(path: string): Route | null {
 		if (!REPORT_ID.test(reportId)) return null;
 		if (parts.length === 2) return { name: "moderation", reportId, actions: false };
 		if (parts.length === 3 && parts[2] === "actions") return { name: "moderation", reportId, actions: true };
-	}
-	return null;
-}
-
-/** Documents and collections keep the UUIDs of the previous knowledge base. */
-const KB_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KB_PAGES = { search: "search", pinned: "pinned", collections: "collections", library: "library", uploads: "uploads", trash: "trash" } as const;
-
-function matchKb(parts: readonly string[]): Route | null {
-	const route = (view: KbView): Route => ({ name: "kb", view });
-	if (parts.length === 0) return route({ page: "recent" });
-	const head = parts[0] ?? "";
-	if (parts.length === 1 && Object.hasOwn(KB_PAGES, head)) return route({ page: KB_PAGES[head as keyof typeof KB_PAGES] });
-	const id = parts[1] ?? "";
-	if (parts.length === 2 && head === "d" && KB_UUID.test(id)) return route({ page: "doc", id: id.toLowerCase() });
-	if (parts.length === 2 && head === "c" && KB_UUID.test(id)) return route({ page: "collection", id: id.toLowerCase() });
-	if (parts.length === 3 && head === "m") {
-		const chatId = parseId(parts[1]);
-		const seq = parseId(parts[2]);
-		if (chatId !== null && seq !== null) return route({ page: "source", chatId, seq });
 	}
 	return null;
 }

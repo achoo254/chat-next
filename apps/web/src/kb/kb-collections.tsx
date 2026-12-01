@@ -4,11 +4,12 @@
 // with one switch, selects documents to move them or put them in the trash,
 // and adds sub-collections. The Library shows the topic collections the
 // public articles moved into, each with its crystal.
+import { kbPaths } from "./kb-paths.ts";
 import { useState } from "react";
 import { Icon } from "../components/screen-icons.tsx";
 import { Switch, useDomId } from "../messaging/ui/parts.tsx";
 import { useServices } from "../messaging/data/services.tsx";
-import { Link, paths } from "../router.tsx";
+import { Link } from "../router.tsx";
 import { kbErrorKind, newOpId, type KbCollection, type KbDocument } from "./kb-api.ts";
 import { crystalFor } from "./kb-art.ts";
 import { DocRow, stateLabel } from "./kb-doc-row.tsx";
@@ -69,7 +70,7 @@ export function CollectionsPage() {
 				<ul className="kb-tree">
 					{rows.map(({ collection, depth }) => (
 						<li key={collection.id} style={{ paddingInlineStart: `${depth * 24}px` }}>
-							<Link to={paths.kbCollection(collection.id)} className="kb-tree-row">
+							<Link to={kbPaths.collection(collection.id)} className="kb-tree-row">
 								<strong>{collection.name}</strong>
 								<span className="muted">
 									{copy.common.count(documentsUnder(ready.tree, ready.documents, collection.id))}
@@ -155,11 +156,11 @@ export function CollectionPage({ id }: { id: string }) {
 	};
 	const crumbs = (
 		<nav className="kb-crumbs" aria-label={copy.collections.breadcrumb}>
-			<Link to={inLibrary ? paths.kbLibrary() : paths.kbCollections()}>{inLibrary ? copy.library.title : copy.collections.title}</Link>
+			<Link to={inLibrary ? kbPaths.library() : kbPaths.collections()}>{inLibrary ? copy.library.title : copy.collections.title}</Link>
 			{path.slice(0, -1).map((c) => (
 				<span key={c.id}>
 					{" / "}
-					<Link to={paths.kbCollection(c.id)}>{c.name}</Link>
+					<Link to={kbPaths.collection(c.id)}>{c.name}</Link>
 				</span>
 			))}
 		</nav>
@@ -223,7 +224,7 @@ export function CollectionPage({ id }: { id: string }) {
 								<tr key={c.id}>
 									<td />
 									<td>
-										<Link to={paths.kbCollection(c.id)}>{c.name}</Link>
+										<Link to={kbPaths.collection(c.id)}>{c.name}</Link>
 									</td>
 									<td>{copy.collections.childKind(documentsUnder(ready.tree, ready.documents, c.id))}</td>
 									<td>{ready.tree.hiddenAbove(c.id) !== undefined ? copy.badge.hidden : ""}</td>
@@ -243,7 +244,7 @@ export function CollectionPage({ id }: { id: string }) {
 										)}
 									</td>
 									<td>
-										<Link to={paths.kbDoc(d.id)}>{d.title}</Link>
+										<Link to={kbPaths.doc(d.id)}>{d.title}</Link>
 									</td>
 									<td>{kindLabel(d, copy)}</td>
 									<td>{stateLabel(d, ready.tree, copy)}</td>
@@ -289,7 +290,7 @@ export function LibraryPage() {
 						{collections.map((c) => {
 							const art = crystalFor(c.name);
 							return (
-								<Link key={c.id} to={paths.kbCollection(c.id)} className="kb-space">
+								<Link key={c.id} to={kbPaths.collection(c.id)} className="kb-space">
 									{art === null ? <span className="kb-space-art" aria-hidden="true" /> : <img src={art} alt="" width={48} height={48} />}
 									<strong>{c.name}</strong>
 									<span className="muted">{documentsUnder(ready.tree, ready.documents, c.id)}</span>

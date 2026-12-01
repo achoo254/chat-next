@@ -3,9 +3,11 @@
 // Tải lên, Thùng rác, with their counts; the + opens uploading or a new
 // collection. «Trí nhớ» comes with the AI tools, not here. Wide screens only;
 // phones reach the same pages from Knowledge's first page.
+import { kbPaths } from "./kb-paths.ts";
 import { useState } from "react";
 import { Icon } from "../components/screen-icons.tsx";
-import { Link, navigate, paths, type KbView } from "../router.tsx";
+import { Link, navigate, paths } from "../router.tsx";
+import type { KbView } from "./kb-paths.ts";
 import { CollectionTree, libraryRoots } from "./kb-model.ts";
 import { useCollections, useDocuments, useKb, usePins, useTrash } from "./kb-data.ts";
 import { NewCollectionDialog, PopMenu } from "./kb-dialogs.tsx";
@@ -36,39 +38,39 @@ export function KbNav({ view }: { view: KbView }) {
 				<h1>{copy.title}</h1>
 				{status.writable && (
 					<CreateMenu
-						onUpload={() => navigate(paths.kbUploads())}
+						onUpload={() => navigate(kbPaths.uploads())}
 						onCollection={() => setCreating(true)}
 					/>
 				)}
 			</div>
-			<Link to={paths.kbSearch()} className="kb-nav-item" current={(page === "search")}>
+			<Link to={kbPaths.search()} className="kb-nav-item" current={(page === "search")}>
 				<span>{copy.nav.search}</span>
 			</Link>
 			<Link to={paths.kb()} className="kb-nav-item" current={(page === "recent")}>
 				<span>{copy.nav.recent}</span>
 			</Link>
-			<Link to={paths.kbPinned()} className="kb-nav-item" current={(page === "pinned")}>
+			<Link to={kbPaths.pinned()} className="kb-nav-item" current={(page === "pinned")}>
 				<span>{copy.nav.pinned}</span>
 				<span className="kb-count">{countOf(pins)}</span>
 			</Link>
-			<Link to={paths.kbCollections()} className="kb-nav-item kb-nav-group" current={(page === "collections")}>
+			<Link to={kbPaths.collections()} className="kb-nav-item kb-nav-group" current={(page === "collections")}>
 				<span>{copy.nav.collections}</span>
 				<span className="kb-count">{collections.status === "ready" ? String(shelf.length) : ""}</span>
 			</Link>
 			{shelf.map((c) => (
-				<Link key={c.id} to={paths.kbCollection(c.id)} className="kb-nav-item kb-nav-sub" current={(openCollection === c.id)}>
+				<Link key={c.id} to={kbPaths.collection(c.id)} className="kb-nav-item kb-nav-sub" current={(openCollection === c.id)}>
 					<span>{c.name}</span>
 					<span className="kb-count">{docs.filter((d) => tree.root(d.collectionId)?.id === c.id).length || ""}</span>
 				</Link>
 			))}
-			<Link to={paths.kbLibrary()} className="kb-nav-item kb-nav-group" current={(page === "library" || library.has(openCollection))}>
+			<Link to={kbPaths.library()} className="kb-nav-item kb-nav-group" current={(page === "library" || library.has(openCollection))}>
 				<span>{copy.nav.library}</span>
 				<span className="kb-count">{documents.status === "ready" ? String(libraryCount) : ""}</span>
 			</Link>
-			<Link to={paths.kbUploads()} className="kb-nav-item kb-nav-group" current={(page === "uploads")}>
+			<Link to={kbPaths.uploads()} className="kb-nav-item kb-nav-group" current={(page === "uploads")}>
 				<span>{copy.nav.uploads}</span>
 			</Link>
-			<Link to={paths.kbTrash()} className="kb-nav-item" current={(page === "trash")}>
+			<Link to={kbPaths.trash()} className="kb-nav-item" current={(page === "trash")}>
 				<span>{copy.nav.trash}</span>
 				<span className="kb-count">{countOf(trash) === "0" ? "" : countOf(trash)}</span>
 			</Link>

@@ -3,9 +3,10 @@
 // own page, and its hundreds of articles would bury the user's notes), with a search box that looks in
 // «Của tôi». On phones it is Knowledge's first page, with the other pages as
 // a row of links above the list; "Đã ghim" lists the pinned documents.
+import { kbPaths } from "./kb-paths.ts";
 import { useState, type FormEvent } from "react";
 import { Icon } from "../components/screen-icons.tsx";
-import { Link, navigate, paths } from "../router.tsx";
+import { Link, navigate } from "../router.tsx";
 import { DocRow } from "./kb-doc-row.tsx";
 import { CollectionTree, byRecent } from "./kb-model.ts";
 import { useCollections, useDocuments, useKb, usePins } from "./kb-data.ts";
@@ -22,7 +23,7 @@ export function RecentColumn({ selected }: { selected: string }) {
 	const [query, setQuery] = useState("");
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
-		navigate(paths.kbSearch(query.trim()));
+		navigate(kbPaths.search(query.trim()));
 	};
 	const tree = new CollectionTree(collections.status === "ready" ? collections.value : []);
 	let list;
@@ -37,7 +38,7 @@ export function RecentColumn({ selected }: { selected: string }) {
 				id="kb-empty"
 				action={
 					status.writable && status.filesEnabled ? (
-						<Link to={paths.kbUploads()} className="btn btn-primary">
+						<Link to={kbPaths.uploads()} className="btn btn-primary">
 							{copy.states.emptyAction}
 						</Link>
 					) : undefined
@@ -58,7 +59,7 @@ export function RecentColumn({ selected }: { selected: string }) {
 			<div className="kb-phone-head">
 				<h1>{copy.title}</h1>
 				{status.writable && status.filesEnabled && (
-					<Link to={paths.kbUploads()} className="icon-btn kb-create" aria-label={copy.nav.createUpload} title={copy.nav.createUpload}>
+					<Link to={kbPaths.uploads()} className="icon-btn kb-create" aria-label={copy.nav.createUpload} title={copy.nav.createUpload}>
 						<Icon name="plus" />
 					</Link>
 				)}
@@ -71,19 +72,19 @@ export function RecentColumn({ selected }: { selected: string }) {
 				</label>
 			</form>
 			<nav className="kb-chips" aria-label={copy.nav.label}>
-				<Link to={paths.kbPinned()} className="kb-chip">
+				<Link to={kbPaths.pinned()} className="kb-chip">
 					{copy.nav.pinned}
 				</Link>
-				<Link to={paths.kbCollections()} className="kb-chip">
+				<Link to={kbPaths.collections()} className="kb-chip">
 					{copy.nav.collections}
 				</Link>
-				<Link to={paths.kbLibrary()} className="kb-chip">
+				<Link to={kbPaths.library()} className="kb-chip">
 					{copy.nav.library}
 				</Link>
-				<Link to={paths.kbUploads()} className="kb-chip">
+				<Link to={kbPaths.uploads()} className="kb-chip">
 					{copy.nav.uploads}
 				</Link>
-				<Link to={paths.kbTrash()} className="kb-chip">
+				<Link to={kbPaths.trash()} className="kb-chip">
 					{copy.nav.trash}
 				</Link>
 			</nav>

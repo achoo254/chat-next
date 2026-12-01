@@ -4,6 +4,7 @@
 // (a new chat, a new contact) sits beside its own search box. Wide screens
 // show the folder rail instead (folder-rail.tsx), and an open chat or AI
 // session its own bar with a way back.
+import { lazy, Suspense } from "react";
 import type { SelfUser } from "../../api/adapters.ts";
 import { EcosystemAppSwitcher } from "../../components/ecosystem-app-switcher.tsx";
 import { Icon } from "../../components/icon.tsx";
@@ -15,8 +16,9 @@ import { ContactsGlyph } from "./contacts-glyph.tsx";
 import { AgentBadge } from "./folder-rail.tsx";
 import { useCopy } from "../copy/use-copy.ts";
 import { useServices } from "../data/services.tsx";
-import { useKbAccess } from "../../kb/kb-gate.ts";
-import { KbIcon } from "../../kb/kb-icon.tsx";
+
+/** Knowledge's entry loads after the first screen (kb-nav-entry.tsx). */
+const KbNavEntry = lazy(() => import("../../kb/kb-nav-entry.tsx"));
 
 export function TopBar({ self, route }: { self: SelfUser; route: Route }) {
 	"use no memo";
@@ -27,7 +29,6 @@ export function TopBar({ self, route }: { self: SelfUser; route: Route }) {
 	const kb = route.name === "kb";
 	const settings = inSettingsFrame(route);
 	const { transport } = useServices();
-	const kbAccess = useKbAccess(transport, self.id);
 	return (
 		<nav className="rail" aria-label={t.shell.nav}>
 			<AccountMenuSlot self={self} />
@@ -42,11 +43,9 @@ export function TopBar({ self, route }: { self: SelfUser; route: Route }) {
 				<span className="sr-only">{copy.folders.machines}</span>
 				<AgentBadge />
 			</Link>
-			{kbAccess.visible && (
-				<Link to={paths.kb()} className="icon-btn" current={kb} aria-label={copy.folders.kb}>
-					<KbIcon />
-				</Link>
-			)}
+			<Suspense fallback={null}>
+				<KbNavEntry transport={transport} userId={self.id} current={kb} label={copy.folders.kb} rail={false} />
+			</Suspense>
 			<span className="spacer" />
 			<EcosystemAppSwitcher placement="bottom-end" className="rail-switcher" />
 			<Link to={paths.settingsList} className="icon-btn" current={settings} aria-label={t.shell.settings}>
