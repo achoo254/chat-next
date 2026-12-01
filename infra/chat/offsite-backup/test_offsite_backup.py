@@ -16,11 +16,15 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 PG_BIN = os.environ.get("PG_BIN", "/opt/homebrew/opt/postgresql@16/bin")
 CHAT_SQL = """CREATE TABLE files (object_key text, sizes jsonb);
+CREATE SCHEMA kb; CREATE TABLE kb.files (object_key text, sha256 text, state text);
 CREATE TABLE messages (id bigint PRIMARY KEY, body text, data bytea, at timestamptz DEFAULT now());
 CREATE SCHEMA other; CREATE TABLE other.notes (id int, score float8);
 INSERT INTO messages SELECT n, 'tin nhắn ' || n, decode('00ff', 'hex') FROM generate_series(1, 500) n;
 INSERT INTO other.notes SELECT n, n / 3.0 FROM generate_series(1, 20) n"""
 LOCK = "hashtextextended('media:object-removal', 0)"
+with open(os.path.join(HERE, "config.json")) as config_file:
+    # The chat's list of objects as deployed: its media and the Knowledge Base files in it.
+    CHAT_OBJECTS_SQL = next(s for s in json.load(config_file)["sources"] if s["name"] == "chat")["objects_sql"]
 KB_SQL = "CREATE TABLE files (storage_key text, sha256 text)"
 
 
@@ -85,9 +89,7 @@ wait_here() {{ touch "{self.dir}/$2"; while [ -e "{self.dir}/$1" ]; do sleep 0.0
                 "env_file": f"{self.dir}/env", "keep": 2, "hold_seconds": 60, "min_free_bytes": 0, "bytes_per_second": 1 << 30,
                 "sources": [
                     {"name": "chat", "run": [runner, "chat"], "dir": "${STORE}/objects", "layout": "sharded",
-                     "removal_lock": True,
-                     "objects_sql": "SELECT object_key FROM public.files UNION SELECT s->>'k' FROM public.files, "
-                                    "jsonb_array_elements(sizes) s"},
+                     "removal_lock": True, "objects_sql": CHAT_OBJECTS_SQL},
                     {"name": "kb", "run": [runner, "kb"], "dir": f"{self.dir}/kb", "layout": "flat",
                      "removal_lock": False, "objects_sql": "SELECT storage_key, sha256 FROM public.files"},
                 ]}, f)
@@ -264,7 +266,7 @@ wait_here() {{ touch "{self.dir}/$2"; while [ -e "{self.dir}/$1" ]; do sleep 0.0
             self.assertEqual(f.read(), b"first")
         with open(f"{self.dir}/report.json") as f:
             report = json.load(f)["sources"]
-        self.assertEqual((report["chat"]["tables"], report["chat"]["rows"], report["chat"]["objects"]), (3, 521, 2))
+        self.assertEqual((report["chat"]["tables"], report["chat"]["rows"], report["chat"]["objects"]), (4, 521, 2))
         self.assertEqual((report["kb"]["rows"], report["kb"]["objects"]), (1, 1))
         self.assertNotIn("Aa-first", json.dumps(report))
         # Without --keep nothing restored stays behind.
@@ -314,6 +316,18 @@ wait_here() {{ touch "{self.dir}/$2"; while [ -e "{self.dir}/$1" ]; do sleep 0.0
         self.sql("kb", "CREATE VIEW files AS SELECT public.planted() AS storage_key, sha256 FROM real_files")
         self.fails(self.start(), "backup failed")
         self.assertFalse(os.path.exists(f"{self.dir}/planted"))
+
+    def test_ready_knowledge_base_files_travel_with_the_chat(self):
+        kb = hashlib.sha256(b"kb file").hexdigest()
+        self.put("chat/objects/kb/ab/ab12-ready", b"kb file")
+        self.sql("chat", f"INSERT INTO kb.files VALUES ('kb/ab12-ready', '{kb}', 'ready'), "
+                         f"('kb/cd34-pending', '{kb}', 'pending')")
+        name = self.make_ok()
+        self.assertTrue(os.path.isfile(f"{self.dir}/server/sets/{name}/objects/chat/kb/ab/ab12-ready"))
+        # A file still being written is not in the set, and its missing object fails nothing.
+        self.assertFalse(os.path.exists(f"{self.dir}/server/sets/{name}/objects/chat/kb/cd"))
+        self.put("chat/objects/kb/ab/ab12-ready", b"kb fiIe")
+        self.assertIn("differs from its hash in the database", self.make().stderr)
 
     def test_a_missing_object_fails_the_set(self):
         self.sql("chat", "INSERT INTO files VALUES ('f/Bb-gone', '[]')")

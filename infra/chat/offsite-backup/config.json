@@ -14,7 +14,7 @@
       "dir": "${MEDIA_ROOT}/objects",
       "layout": "sharded",
       "removal_lock": true,
-      "objects_sql": "SELECT object_key FROM public.files UNION SELECT s->>'k' FROM public.files, jsonb_array_elements(sizes) s"
+      "objects_sql": "SELECT object_key, '' FROM public.files UNION SELECT s->>'k', '' FROM public.files, jsonb_array_elements(sizes) s UNION SELECT object_key, sha256 FROM kb.files WHERE state = 'ready'"
     },
     {
       "name": "kb",

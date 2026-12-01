@@ -85,6 +85,9 @@ type Service struct {
 	tenantID  string
 	statePath string
 	now       func() time.Time
+	// files is the object storage of stored files (EnableFiles); nil
+	// while it is not configured.
+	files *fileStore
 }
 
 // New returns the knowledge base of tenantID, gated by the switch in the

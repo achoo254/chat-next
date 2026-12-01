@@ -740,15 +740,23 @@ func (s *Service) checkDisk(size int64) error {
 // diskLow reports whether writing extra bytes would go under the free
 // space threshold (never for remote storage).
 func (s *Service) diskLow(extra int64) (free int64, low bool, err error) {
-	r, ok := s.objects.(spaceReporter)
-	if !ok || s.cfg.MinFreeBytes <= 0 {
+	return FreeSpaceLow(s.objects, s.cfg.MinFreeBytes, extra)
+}
+
+// FreeSpaceLow reports whether writing extra bytes to objects would leave
+// less than minFree bytes on its local disk: never for remote storage, or
+// when minFree is not positive. Every store on the same objects (the chat's
+// media, the knowledge base) refuses writes by this one rule.
+func FreeSpaceLow(objects Objects, minFree, extra int64) (free int64, low bool, err error) {
+	r, ok := objects.(spaceReporter)
+	if !ok || minFree <= 0 {
 		return 0, false, nil
 	}
 	free, err = r.FreeBytes()
 	if err != nil {
 		return 0, false, err
 	}
-	return free, free-extra < s.cfg.MinFreeBytes, nil
+	return free, free-extra < minFree, nil
 }
 
 // ------------------------------------------------------------------ URLs

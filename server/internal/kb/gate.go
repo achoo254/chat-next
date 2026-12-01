@@ -139,11 +139,10 @@ func once[Req, Res any](ctx context.Context, tx pgx.Tx, userID int64, opID, kind
 	if !opIDPattern.MatchString(opID) {
 		return zero, invalid("operation id must be 1 to 128 letters, digits or . _ : -")
 	}
-	body, err := json.Marshal(req)
+	hash, err := opHash(kind, req)
 	if err != nil {
-		return zero, fmt.Errorf("kb: operation request: %w", err)
+		return zero, err
 	}
-	hash := sha256.Sum256(append([]byte(kind+"\n"), body...))
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO kb.operations (user_id, op_id, kind, request_hash) VALUES ($1, $2, $3, $4)
 		ON CONFLICT (user_id, op_id) DO NOTHING`, userID, opID, kind, hash[:])
@@ -178,6 +177,54 @@ func once[Req, Res any](ctx context.Context, tx pgx.Tx, userID int64, opID, kind
 		return zero, fmt.Errorf("kb: operation result: %w", err)
 	}
 	return res, nil
+}
+
+// opHash is the fingerprint of a request sent with an operation id: its
+// kind and its JSON.
+func opHash[Req any](kind string, req Req) ([32]byte, error) {
+	body, err := json.Marshal(req)
+	if err != nil {
+		return [32]byte{}, fmt.Errorf("kb: operation request: %w", err)
+	}
+	return sha256.Sum256(append([]byte(kind+"\n"), body...)), nil
+}
+
+// replayed returns the stored result of the operation id when the same
+// request already completed under it (done true), ErrOpReused when another
+// request used it, and done false when it was never used or is still
+// running. A write that does work before its transaction (a file upload)
+// asks first, so a retry gets the first answer instead of doing it again.
+func replayed[Req, Res any](ctx context.Context, tx pgx.Tx, userID int64, opID, kind string, req Req) (res Res, done bool, err error) {
+	if opID == "" {
+		return res, false, nil
+	}
+	if !opIDPattern.MatchString(opID) {
+		return res, false, invalid("operation id must be 1 to 128 letters, digits or . _ : -")
+	}
+	hash, err := opHash(kind, req)
+	if err != nil {
+		return res, false, err
+	}
+	var storedKind string
+	var storedHash, result []byte
+	err = tx.QueryRow(ctx, `SELECT kind, request_hash, result FROM kb.operations WHERE user_id = $1 AND op_id = $2`,
+		userID, opID).Scan(&storedKind, &storedHash, &result)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return res, false, nil
+	}
+	if err != nil {
+		return res, false, fmt.Errorf("kb: operation: %w", err)
+	}
+	if storedKind != kind || string(storedHash) != string(hash[:]) {
+		return res, false, ErrOpReused
+	}
+	if result == nil {
+		return res, false, nil
+	}
+	if err := json.Unmarshal(result, &res); err != nil {
+		return res, false, fmt.Errorf("kb: operation result: %w", err)
+	}
+	return res, true, nil
 }
 
 // writeOnce is a write of op by v, run at most once per operation id.
