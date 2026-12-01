@@ -12,6 +12,7 @@ import (
 	"os"
 	"slices"
 	"syscall"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -257,6 +258,19 @@ func Change(ctx context.Context, connect Connect, path string, next func(Switch)
 	}
 	if want.State != cur.State && !slices.Contains(moves[cur.State], want.State) {
 		return fmt.Errorf("kb: %s to %s is not allowed", cur.State, want.State)
+	}
+	// An import is void once the switch is back in legacy, and only a done,
+	// verified import may be served: both are settled before the file
+	// changes, under the exclusive lock.
+	switch {
+	case want.State == StateLegacy && cur.State != StateLegacy:
+		if err := voidImport(ctx, conn, time.Now()); err != nil {
+			return err
+		}
+	case cur.State == StateFrozen && want.State == StateChatRead:
+		if err := importReady(ctx, conn); err != nil {
+			return err
+		}
 	}
 	want.Epoch = cur.Epoch + 1
 	if err := writeSwitch(path, want); err != nil {
