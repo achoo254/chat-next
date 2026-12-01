@@ -306,6 +306,57 @@ Khôi phục **cả DB**: sau đó chạy `server -role kb-restore -replay-only 
 
 `server -role kb-switch` đổi trạng thái (`-state`), cờ `hold` (`-hold true|false`) hoặc chỉ đồng bộ mốc trong DB theo tệp (`-sync`).
 
+## Nhập KB cũ vào Chat (phải hỏi trước)
+
+Chuyển dữ liệu của `kb-next` (DB `kb`, thư mục tệp, ảnh `/content-img/` của bản web) vào schema `kb` một lần, bằng `kbimport`
+(`server/cmd/kbimport`). Nhập vào prod là ghi dữ liệu tay: chỉ làm khi chủ sở hữu đồng ý ngay ở bước đó. Workflow deploy hiện chưa
+đóng gói `kbimport`; phải thêm vào bản phát hành trước lần chạy trên server.
+
+- **Nguồn chỉ đọc:** URL của DB nguồn đặt trong biến `KB_IMPORT_SOURCE_URL` (không bao giờ ở cờ dòng lệnh), dùng role chỉ đọc;
+  lệnh đọc trong một transaction `REPEATABLE READ READ ONLY`. Cấu hình Chat lấy từ env như `server` (`-env-file`, cần `KB_ENABLED=true`).
+- **Bản chụp:** `dry-run` in ID bản chụp (SHA-256 của mọi dòng được nhập, SHA-256 từng tệp và ảnh). `import` chỉ chạy với đúng ID
+  đó (`-snapshot`): nguồn đổi một byte thì dừng.
+- **Chỉ ở `frozen`, chỉ vào schema trống:** `import` từ chối khi trạng thái khác `frozen` hoặc đang `hold`, khi schema `kb` đã có
+  bất kỳ dòng nào. Tệp ghi dòng `pending` trước, rồi object, rồi mọi thứ khác trong một transaction; hỏng giữa chừng thì dòng
+  `pending` và lần chạy bị xoá, object vào hàng chờ xoá.
+- **Tài khoản:** khớp theo `sub`. Ngoại lệ duy nhất là `system:hoc-cloud` với đúng 33 bài đã đăng, không ẩn: bài về chủ sở hữu
+  (`-owner-sub`), không ghi tên tác giả cũ. Mọi trường hợp khác (tài khoản lạ, khác số bài) dừng với mã thoát `3`.
+- **Quy tắc:** Space cá nhân → `personal`, Space công khai → `library` (thành bộ sưu tập giữ tên và thứ tự, bộ sưu tập con nằm
+  dưới). Bài đã đăng, không ẩn → công khai và cho Google tìm; còn lại không công khai, kể cả bài đã đăng mà bị ẩn hoặc nằm trong
+  Space ẩn. Link chia sẻ còn hạn mà sau khi chuyển mở được nhiều hơn trước thì bị thu hồi. Lối đi thành ghi chú. Ngoại lệ chỉ theo
+  danh sách chủ sở hữu duyệt: `-keep-public <tệp>` (ID bài), `-keep-links <tệp>` (ID link), mỗi dòng một ID. ID không đúng loại
+  thì dừng.
+- **Ảnh:** mỗi bài một bản của mỗi ảnh nó dùng (cả phiên bản cũ). Bản mới nhất dùng ảnh thiếu, hoặc ảnh ở site khác, thì dừng.
+  `-image-sums <tệp>` là danh sách `sha256sum` của `content-img` lấy trên prod; có thì từng ảnh phải khớp.
+- **Không gọi AI.** Chỉ mục tìm kiếm ghi ngay trong transaction nhập; chữ của tệp vào hàng đợi trích chữ. Hàng đợi này chỉ chạy
+  khi KB ở `chat`, nên trước đó tìm kiếm chưa thấy chữ trong tệp.
+
+```bash
+export KB_IMPORT_SOURCE_URL=...   # role chỉ đọc của DB kb
+F="-owner-sub <sub> -files /var/lib/kb/files -images <content-img của commit đang chạy>"
+kbimport dry-run -env-file <env> $F -image-sums <tệp> -report dry.json -review review.json
+kbimport import  -env-file <env> $F -image-sums <tệp> -snapshot <ID trong dry.json> -report import.json
+kbimport verify  -env-file <env> -files /var/lib/kb/files -images <content-img> -report verify.json
+server -role kb-switch -env-file <env> -state chat-read
+```
+
+1. Khoá ghi ở KB cũ (`KB_WRITE_MODE=frozen` của `kb-next`, thu quyền ghi theo bảng), chờ việc đang chạy, rồi
+   `server -role kb-switch -state frozen` (từ `legacy`).
+2. `dry-run`. Báo cáo (`-report`) chỉ có số đếm và hash; `-review` (quyền 0600) có tiêu đề bài bị đổi sang không công khai, link bị
+   thu hồi, quan hệ giữa bài, câu hỏi Copilot và bước của lối đi (không chuyển). Không để `-review` trong repo nào. Chủ sở hữu duyệt.
+3. `import -snapshot <ID>`, rồi `verify`. `verify` so từng bảng (số dòng, UUID, chủ, nhóm, trạng thái, phiên bản, hash nội dung, tệp,
+   liên kết, link chia sẻ) với bản chụp đọc lại từ nguồn, đọc lại SHA-256 từng object, kiểm chỉ mục và hàng đợi. Một sai lệch là
+   thoát `1`. Đạt ở `frozen` thì lần nhập được đánh dấu đã kiểm.
+4. `kb-switch -state chat-read` chỉ nhận lần nhập đã xong và đã kiểm.
+
+**Quay lại KB cũ** (`kb-switch -state legacy` từ `frozen` hoặc `chat-read`): lần nhập thành `void` trước khi tệp trạng thái đổi.
+Bản `void` không bao giờ được phục vụ (`chat-read` từ chối), không nhập chồng hay kiểm tiếp được. Lần sau: khoá ghi ở KB cũ, `frozen`,
+`kbimport set-aside` (đổi tên schema thành `kb_void_<giây unix>`, tạo schema sạch; chỉ ở `legacy` hoặc `frozen`), rồi lại từ bước 2.
+Schema cất đi không bị xoá ở bước này; việc dọn hằng ngày xoá nó sau `VoidRetentionDays` (30 ngày), và xoá tài khoản xoá cả dữ liệu
+trong đó.
+
+Mã thoát: `0` đạt, `1` lỗi hoặc kiểm không đạt, `2` sai cách gọi, `3` dừng để chủ sở hữu quyết định.
+
 ## Dữ liệu đồng bộ
 
 - Nhật ký update theo người dùng (`user_updates`), theo chat lớn (`chat_updates`) và `outbox` chia partition theo ngày UTC. `chat-api` tạo trước partition cho 30 ngày tới khi khởi động và mỗi giờ (hàm SQL `chat_create_day_partitions`, transaction riêng, `lock_timeout` 5 giây) và log `Warn` `log partitions cover fewer days ahead than expected` khi còn dưới 7 ngày phía trước: thấy dòng này là phải xử lý trước khi ghi tin bị lỗi. Partition cũ hơn 30 ngày được tách bằng `DETACH PARTITION … CONCURRENTLY` rồi `DROP TABLE`, mỗi câu một transaction (không giữ khoá chặn ghi trên bảng cha). Nếu `chat-api` dừng quá 30 ngày thì phải chạy `SELECT chat_create_day_partitions(30);` (qua `psql.sh`) trước khi ghi tin.
