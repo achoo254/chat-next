@@ -18,6 +18,8 @@ export interface KbStatus {
 	readonly filesEnabled: boolean;
 	readonly maxFileBytes: number;
 	readonly trashDays: number;
+	/** Origin of the Office editor embedded to view and edit Office files; "" when none is configured. */
+	readonly officeOrigin: string;
 }
 
 export interface KbFileText {
@@ -36,6 +38,27 @@ export interface KbFile {
 	readonly size: number;
 	readonly createdAt: number;
 	readonly text: KbFileText | null;
+	/**
+	 * For a PDF, whether the browser may show it itself: "safe" (nothing in it
+	 * runs or starts by itself), "active" or "unknown"; "" for any other file
+	 * and for a PDF the server has not checked yet.
+	 */
+	readonly pdfCheck: string;
+}
+
+/** The text extracted from a file, read where the file itself is not shown. */
+export interface KbFileTextView {
+	readonly text: string;
+	readonly state: KbFileText | null;
+}
+
+/** The Office editor's save of a stored file, as the next version of its document. */
+export interface KbFileVersion {
+	readonly documentId: string;
+	/** The version the editor opened. */
+	readonly baseVersion: number;
+	readonly file: File;
+	readonly opId: string;
 }
 
 export interface KbDocument {
@@ -229,6 +252,7 @@ export type KbErrorKind =
 	| "undo_expired"
 	| "undo_used"
 	| "undo_stale"
+	| "pdf_blocked"
 	| "network"
 	| "canceled"
 	| "other";
@@ -270,7 +294,11 @@ export interface KbApi {
 	setCollectionHidden(id: string, hidden: boolean, opId: string): Promise<KbCollection>;
 	saveFromMessage(request: SaveFromMessage): Promise<KbSaved>;
 	upload(request: UploadRequest): Promise<KbSaved>;
-	fileUrl(fileId: string): Promise<string>;
+	/** A short-lived URL of a file; `inline`, one the browser shows in place (a PDF checked safe only, pdf_blocked otherwise). */
+	fileUrl(fileId: string, inline?: boolean): Promise<string>;
+	fileText(fileId: string): Promise<KbFileTextView>;
+	/** Stores the editor's file as the next version of its document (conflict when another version came since). */
+	uploadVersion(request: KbFileVersion): Promise<KbSaved>;
 	versions(id: string): Promise<readonly KbVersionInfo[]>;
 	version(id: string, version: number): Promise<KbVersion>;
 	createDocument(request: KbNewDocument): Promise<KbDocument>;

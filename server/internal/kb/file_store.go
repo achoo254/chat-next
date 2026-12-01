@@ -125,6 +125,9 @@ type FileInfo struct {
 	// Extraction says how much of the file's text could be read (set on a
 	// document's file).
 	Extraction *Extraction `json:"extraction,omitempty"`
+	// PDFCheck is checkPDF's verdict on a PDF (PDFSafe, PDFActive,
+	// PDFUnknown); empty for any other file and for a PDF not checked yet.
+	PDFCheck string `json:"pdf_check,omitempty"`
 }
 
 // Extraction is the state of a file's text: State queued, running, done
@@ -137,11 +140,12 @@ type Extraction struct {
 }
 
 // fileColumns are the columns scanFile reads, from the files row alias f.
-const fileColumns = `f.id::text, COALESCE(f.document_id::text, ''), f.original_name, f.mime, f.size, f.sha256, f.created_at`
+const fileColumns = `f.id::text, COALESCE(f.document_id::text, ''), f.original_name, f.mime, f.size, f.sha256, f.created_at,
+	COALESCE(f.pdf_check, '')`
 
 func scanFile(row pgx.Row, extra ...any) (FileInfo, error) {
 	var fi FileInfo
-	dest := append([]any{&fi.ID, &fi.DocumentID, &fi.Name, &fi.MIME, &fi.Size, &fi.SHA256, &fi.CreatedAt}, extra...)
+	dest := append([]any{&fi.ID, &fi.DocumentID, &fi.Name, &fi.MIME, &fi.Size, &fi.SHA256, &fi.CreatedAt, &fi.PDFCheck}, extra...)
 	return fi, row.Scan(dest...)
 }
 
@@ -244,8 +248,8 @@ type storeSpec[R any] struct {
 	opReq  any
 	// finish runs in the final transaction once the file is ready: it
 	// attaches the file (its document, version, source) and returns the
-	// result.
-	finish func(tx pgx.Tx, f FileInfo) (R, error)
+	// result. What it records goes to the privacy log before the commit.
+	finish func(tx pgx.Tx, rec *recorder, f FileInfo) (R, error)
 }
 
 // storeFile stores a checked, spooled file as a new object under kb/:
@@ -268,6 +272,8 @@ func storeFile[R any](ctx context.Context, s *Service, nf newFile, spec storeSpe
 	if err := fs.checkSpace(2 * nf.sp.size); err != nil {
 		return zero, err
 	}
+	// Checked before any row exists: the verdict is stored with the file.
+	pdfCheck := pdfCheckOf(nf.mime, nf.sp)
 	id := newUUID()
 	key := "kb/" + id
 	uploadID, err := fs.objects.CreateMultipart(ctx, key)
@@ -291,9 +297,9 @@ func storeFile[R any](ctx context.Context, s *Service, nf newFile, spec storeSpe
 			}
 		}
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO kb.files (id, tenant_id, owner_id, object_key, sha256, original_name, mime, size, state, upload_id, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9, $10)`,
-			id, s.tenantID, nf.owner, key, nf.sp.sha256, nf.name, nf.mime, nf.sp.size, uploadID, s.now()); err != nil {
+			INSERT INTO kb.files (id, tenant_id, owner_id, object_key, sha256, original_name, mime, size, state, upload_id, created_at, pdf_check)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9, $10, $11)`,
+			id, s.tenantID, nf.owner, key, nf.sp.sha256, nf.name, nf.mime, nf.sp.size, uploadID, s.now(), pdfCheck); err != nil {
 			return fmt.Errorf("kb: record file: %w", err)
 		}
 		return nil
@@ -309,7 +315,7 @@ func storeFile[R any](ctx context.Context, s *Service, nf newFile, spec storeSpe
 	}
 
 	var res R
-	err = s.write(ctx, nf.op, func(tx pgx.Tx) error {
+	err = s.writeLogged(ctx, nf.op, func(tx pgx.Tx, rec *recorder) error {
 		if err := activeUser(ctx, tx, s.tenantID, nf.owner, true); err != nil {
 			return err
 		}
@@ -328,7 +334,7 @@ func storeFile[R any](ctx context.Context, s *Service, nf newFile, spec storeSpe
 			if err != nil {
 				return zero, fmt.Errorf("kb: read file: %w", err)
 			}
-			return spec.finish(tx, f)
+			return spec.finish(tx, rec, f)
 		})
 		if err != nil || ran {
 			return err

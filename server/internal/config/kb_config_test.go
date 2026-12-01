@@ -44,6 +44,8 @@ func TestLoadKnowledgeBase(t *testing.T) {
 		"Tika over https":              {"KB_TIKA_URL", "https://127.0.0.1:9998", "KB_TIKA_URL"},
 		"log kept less than the dumps": {"KB_PRIVACY_LOG_KEEP_DAYS", "13", "KB_PRIVACY_LOG_KEEP_DAYS"},
 		"log retention not a number":   {"KB_PRIVACY_LOG_KEEP_DAYS", "ninety", "KB_PRIVACY_LOG_KEEP_DAYS"},
+		"Office editor over http":      {"KB_OFFICE_ORIGIN", "http://office.example", "KB_OFFICE_ORIGIN"},
+		"Office editor with a path":    {"KB_OFFICE_ORIGIN", "https://office.example/editor", "KB_OFFICE_ORIGIN"},
 	} {
 		env := enabled()
 		env[c.variable] = c.value
@@ -67,6 +69,11 @@ func TestLoadKnowledgeBase(t *testing.T) {
 	withTika["KB_TIKA_URL"] = "http://127.0.0.1:9998"
 	if cfg, err := Load(lookupFrom(withTika)); err != nil || cfg.KBTikaURL != "http://127.0.0.1:9998" {
 		t.Fatalf("Tika: %q %v", cfg.KBTikaURL, err)
+	}
+	withOffice := enabled()
+	withOffice["KB_OFFICE_ORIGIN"] = "https://office.example"
+	if cfg, err := Load(lookupFrom(withOffice)); err != nil || cfg.KBOfficeOrigin != "https://office.example" {
+		t.Fatalf("Office editor: %q %v", cfg.KBOfficeOrigin, err)
 	}
 	// Off, a bad path is still refused; a missing one is fine.
 	env := validEnv()

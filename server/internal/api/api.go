@@ -276,7 +276,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		Store: st, IdP: idp, Sessions: sessions, Origins: origins, SignIn: routes, Chat: chatSvc, Hooks: hookSvc, Media: mediaSvc,
 		Bots: botAdmin, BotUpdates: botUpdates, MiniApp: miniAppSigner, Push: pushSvc, Privacy: privacySvc, Feedback: feedback, Announcer: announcer, TenantID: cfg.TenantID,
 		TenantName: cfg.TenantDomain, Logger: logger, KeyProofs: keyProofs, MachineGrants: grants, Bridge: bridgeEngine, Replies: replies,
-		KB: kbSvc, KBTransfers: kbTransfers,
+		KB: kbSvc, KBTransfers: kbTransfers, KBOfficeOrigin: cfg.KBOfficeOrigin,
 	}
 	rpcHandler, err := rpc.NewHandler(rpcDeps)
 	if err != nil {

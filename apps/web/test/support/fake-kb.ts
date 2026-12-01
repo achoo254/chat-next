@@ -62,6 +62,12 @@ export class FakeKb {
 	writable = true;
 	hold = false;
 	filesEnabled = true;
+	/** The Office editor GetKbStatus names; "" for none. */
+	officeOrigin = "";
+	/** Where a PDF checked safe is shown from (GetKbFileUrl inline). */
+	inlinePdfUrl = (fileId: string) => `https://media.example/kb/v/${fileId}`;
+	/** Text read from each file, by file id (GetKbFileText). */
+	readonly fileTexts = new Map<string, string>();
 	selfId = 0;
 	readonly docs = new Map<string, StoredDoc>();
 	readonly collections = new Map<string, KbCollection>();
@@ -106,7 +112,7 @@ export class FakeKb {
 			tags?: string[];
 			lang?: string;
 			translationGroupId?: string;
-			file?: { name: string; size: number; textState?: string; textStatus?: string; missing?: string[] };
+			file?: { name: string; size: number; textState?: string; textStatus?: string; missing?: string[]; pdfCheck?: string };
 			sources?: { chatId: number; seq: number }[];
 		} = {},
 	): KbDocument {
@@ -124,6 +130,7 @@ export class FakeKb {
 						sha256: "ab".repeat(32),
 						createdAt: BigInt(updated),
 						text: { state: init.file.textState ?? "done", status: init.file.textStatus ?? "complete", missing: init.file.missing ?? [] },
+						pdfCheck: init.file.pdfCheck ?? (/\.pdf$/i.test(init.file.name) ? "safe" : ""),
 					});
 		const doc = create(KbDocumentSchema, {
 			id,
@@ -250,6 +257,7 @@ export class FakeKb {
 					filesEnabled: this.filesEnabled,
 					maxFileBytes: BigInt(25 * 1024 * 1024),
 					trashDays: 30,
+					officeOrigin: this.officeOrigin,
 				};
 			},
 			listKbDocuments: () => {
@@ -438,7 +446,19 @@ export class FakeKb {
 			},
 			getKbFileUrl: (req) => {
 				this.gate();
+				this.calls.push(`fileUrl:${req.fileId}:${req.inline ? "inline" : "download"}`);
+				if (req.inline) {
+					const file = [...this.docs.values()].find((d) => d.doc.file?.id === req.fileId)?.doc.file;
+					if (file?.pdfCheck !== "safe") throw new ConnectError("kb_pdf_blocked: this PDF is not shown in the browser", Code.FailedPrecondition);
+					return { url: this.inlinePdfUrl(req.fileId), expiresAt: BigInt(FAKE_NOW + 300) };
+				}
 				return { url: `https://media.example/kb/d/${req.fileId}`, expiresAt: BigInt(FAKE_NOW + 300) };
+			},
+			getKbFileText: (req) => {
+				this.gate();
+				this.calls.push(`fileText:${req.fileId}`);
+				const text = this.fileTexts.get(req.fileId) ?? "";
+				return { text, state: { state: "done", status: text === "" ? "no-text" : "complete", missing: [] } };
 			},
 		});
 	}

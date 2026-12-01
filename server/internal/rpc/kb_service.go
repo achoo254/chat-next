@@ -19,9 +19,10 @@ import (
 // host to serve files from): file URLs then answer kb_files_off.
 type kbService struct {
 	appv1connect.UnimplementedKbServiceHandler
-	kb        *kb.Service
-	transfers *KBTransfers
-	logger    *slog.Logger
+	kb           *kb.Service
+	transfers    *KBTransfers
+	officeOrigin string
+	logger       *slog.Logger
 }
 
 var errKBDisabled = connect.NewError(connect.CodeFailedPrecondition, errors.New("kb_disabled: the knowledge base is not turned on"))
@@ -70,6 +71,7 @@ var kbErrorCodes = []struct {
 	{kb.ErrUndoExpired, connect.CodeFailedPrecondition, "kb_undo_expired"},
 	{kb.ErrUndoUsed, connect.CodeFailedPrecondition, "kb_undo_used"},
 	{kb.ErrUndoStale, connect.CodeFailedPrecondition, "kb_undo_stale"},
+	{kb.ErrPDFBlocked, connect.CodeFailedPrecondition, "kb_pdf_blocked"},
 }
 
 // kbError maps an error of package kb to a Connect error whose message
@@ -164,6 +166,7 @@ func kbFileMessage(f *kb.FileInfo) *appv1.KbFile {
 	if e := f.Extraction; e != nil {
 		m.Text = &appv1.KbFileText{State: e.State, Status: e.Status, Missing: e.Missing}
 	}
+	m.PdfCheck = f.PDFCheck
 	return m
 }
 
@@ -230,6 +233,7 @@ func (s *kbService) GetKbStatus(ctx context.Context, req *connect.Request[appv1.
 		return &appv1.GetKbStatusResponse{
 			State: kbStates[st.State], Hold: st.Hold, Readable: st.Readable, Writable: st.Writable, Shared: st.Shared,
 			FilesEnabled: st.FilesEnabled && s.transfers != nil, MaxFileBytes: kb.MaxFileBytes, TrashDays: kb.TrashDays,
+			OfficeOrigin: s.officeOrigin,
 		}, nil
 	})
 }
@@ -488,7 +492,21 @@ func (s *kbService) GetKbFileUrl(ctx context.Context, req *connect.Request[appv1
 		if s.transfers == nil {
 			return nil, kb.ErrFilesOff
 		}
-		return s.transfers.downloadURL(ctx, v, m.GetFileId())
+		return s.transfers.downloadURL(ctx, v, m.GetFileId(), m.GetInline())
+	})
+}
+
+func (s *kbService) GetKbFileText(ctx context.Context, req *connect.Request[appv1.GetKbFileTextRequest]) (*connect.Response[appv1.GetKbFileTextResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.GetKbFileTextRequest) (*appv1.GetKbFileTextResponse, error) {
+		ft, err := s.kb.FileText(ctx, v, m.GetFileId())
+		if err != nil {
+			return nil, err
+		}
+		out := &appv1.GetKbFileTextResponse{Text: ft.Text}
+		if e := ft.Extraction; e != nil {
+			out.State = &appv1.KbFileText{State: e.State, Status: e.Status, Missing: e.Missing}
+		}
+		return out, nil
 	})
 }
 

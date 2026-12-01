@@ -353,3 +353,23 @@
 	.kb-history-main { grid-template-columns: minmax(0, 1fr); padding: var(--space-3); }
 	.kb-toolbar { top: calc(var(--topbar-h, 56px) + var(--space-5)); }
 }
+
+/* ---------- A stored file shown in place: PDF, its text, the Office editor ---------- */
+.kb-file { flex-wrap: wrap; }
+.kb-file > div { flex-basis: 220px; }
+.kb-pdf { display: grid; gap: var(--space-2); }
+.kb-pdf-frame { width: 100%; height: min(78vh, 960px); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); background: var(--c-surface-subtle); }
+.kb-pdf-whole { justify-self: start; font-size: 0.875rem; }
+.kb-file-text { display: grid; gap: var(--space-2); }
+.kb-file-text h2 { margin: 0; font-size: 1rem; }
+.kb-file-text-body { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 70vh; overflow-y: auto; padding: var(--space-3) var(--space-4); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); font-size: 0.9375rem; }
+.kb-office { display: grid; gap: var(--space-2); }
+.kb-office .kb-conflict { margin: 0; }
+.kb-office-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.kb-office-state { flex: 1 1 200px; font-size: 0.875rem; color: var(--c-text-muted); }
+.kb-office-frame { width: 100%; height: min(80vh, 1000px); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); background: var(--c-surface); }
+.kb-reader-bar .kb-present-open { min-height: 44px; display: inline-grid; place-items: center; }
+@media (max-width: 760px) {
+	.kb-reader-bar .kb-present-open { display: none; }
+	.kb-office-frame { height: 70vh; }
+}

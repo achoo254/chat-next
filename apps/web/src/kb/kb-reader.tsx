@@ -7,8 +7,10 @@
 // its translation. Its owner pins it, moves it, hides it from AI or puts it
 // in the trash; anyone may pin a public document they read. Its owner opens
 // a note or a process in the editor (kb-editor.tsx, loaded only then) and
-// its version history. Sharing, presenting and asking AI come later; their
-// buttons are not shown.
+// its version history. Anyone who reads a document with text presents it as
+// slides (kb-present.tsx); a stored file is viewed or edited from its card
+// (kb-file-view.tsx). Sharing and asking AI come later; their buttons are
+// not shown.
 import { kbPaths } from "./kb-paths.ts";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../components/screen-icons.tsx";
@@ -19,11 +21,11 @@ import { KEYS, useCollections, useDocument, useDocuments, useKb, usePins } from 
 import { MoveDialog, PopMenu } from "./kb-dialogs.tsx";
 import { errorText } from "./kb-errors.ts";
 import { KbMarkdown, resolveWikilinks, type MarkdownContext } from "./kb-markdown.tsx";
-import { aiHiddenReason, CollectionTree, kindLabel, nowSeconds, relativeTime, type AiHiddenReason } from "./kb-model.ts";
+import { aiHiddenReason, CollectionTree, nowSeconds, relativeTime, type AiHiddenReason } from "./kb-model.ts";
 import { readingPlace, saveReadingPlace, setTextSize, TEXT_SIZES, useTextSize } from "./kb-reading.ts";
 import { passageAnchor, splitSections, type Section } from "./kb-sections.ts";
 import { ErrorState, LoadingState } from "./kb-states.tsx";
-import { fileTextLabel } from "./kb-uploads.tsx";
+import { FileBox } from "./kb-file-view.tsx";
 import type { KbCopy } from "./copy-vi.ts";
 import { useKbCopy } from "./use-kb-copy.ts";
 
@@ -155,6 +157,11 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 						</button>
 					))}
 				</div>
+				{sections.length > 0 && (
+					<Link to={kbPaths.present(doc.id)} className="btn btn-sm kb-present-open" title={copy.present.openHint}>
+						{copy.present.open}
+					</Link>
+				)}
 				{status.writable && <DocumentActions view={view} own={own} />}
 			</div>
 			<div className="kb-reader-scroll">
@@ -249,42 +256,6 @@ function Crumbs({ document: doc }: { document: KbDocument }) {
 			{path.length > 0 && " / "}
 			<span className="kb-crumb-here">{doc.title}</span>
 		</nav>
-	);
-}
-
-function FileBox({ document: doc }: { document: KbDocument }) {
-	const copy = useKbCopy();
-	const { api } = useKb();
-	const { toasts } = useServices();
-	const file = doc.file;
-	if (file === null) return null;
-	const download = () =>
-		api.fileUrl(file.id).then(
-			(url) => {
-				const link = document.createElement("a");
-				link.href = url;
-				link.rel = "noopener noreferrer";
-				link.download = file.name;
-				document.body.append(link);
-				link.click();
-				link.remove();
-			},
-			(err: unknown) => toasts.show(errorText(kbErrorKind(err), copy)),
-		);
-	return (
-		<div className="kb-file">
-			<Icon name="file" />
-			<div>
-				<strong>{file.name}</strong>
-				<span className="muted">
-					{kindLabel(doc, copy)} · {fileTextLabel(file, copy)}
-				</span>
-			</div>
-			<button type="button" className="btn btn-sm" onClick={() => void download()}>
-				<Icon name="arrow-down" small />
-				{copy.reader.download}
-			</button>
-		</div>
 	);
 }
 

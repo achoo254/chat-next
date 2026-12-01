@@ -12,6 +12,11 @@ import { Icon } from "../../components/screen-icons.tsx";
 import { useI18n } from "../../i18n/i18n.tsx";
 import { hostOf, shortDate } from "../data/format.ts";
 import { useServices } from "../data/services.tsx";
+import { useScreensCopy } from "../copy/use-screens-copy.ts";
+import { dialogTitle } from "../data/format.ts";
+import { useKbAccess } from "../../kb/kb-gate.ts";
+import { KbIcon } from "../../kb/kb-icon.tsx";
+import { requestKbSave } from "../../kb/kb-save-host.tsx";
 import type { ChatSource } from "../data/source.ts";
 import { isAllowedLink, linkOpener } from "../ui/rich-text.tsx";
 import { useUi } from "../ui/ui-context.tsx";
@@ -189,10 +194,27 @@ function PhotoGrid({ chatId, photos }: { chatId: number; photos: readonly Stored
 	);
 }
 
+/** The kinds of file Knowledge keeps (as the message menu offers them). */
+const KB_FILE = /\.(?:pdf|docx|xlsx|pptx|md)$/i;
+
 function FileRows({ chatId, files }: { chatId: number; files: readonly StoredMessage[] }) {
 	const copy = useMediaCopy();
+	const screens = useScreensCopy();
 	const { locale } = useI18n();
-	const { source, toasts } = useServices();
+	const { source, toasts, store, transport } = useServices();
+	// «Lưu vào Knowledge» only while Knowledge shows and takes writes (kb-gate.ts); nothing changes when it is off.
+	const kbAccess = useKbAccess(transport, store.selfId);
+	const saveToKb = (message: StoredMessage, name: string, size: number) => {
+		const dialogView = store.dialog(chatId);
+		requestKbSave({
+			chatId,
+			seq: message.seq,
+			chatTitle: dialogView === undefined ? "" : dialogTitle(dialogView, screens),
+			hasText: message.text.trim() !== "",
+			file: { name, size },
+			chatHiddenFromAi: dialogView?.dialog.hiddenFromAi === true,
+		});
+	};
 	return (
 		<ul className="sm-list">
 			{files.map((message) => {
@@ -207,6 +229,7 @@ function FileRows({ chatId, files }: { chatId: number; files: readonly StoredMes
 							<b title={media.fileName}>{media.fileName}</b>
 							<small>{copy.shared.fileLine(formatBytes(media.size, locale), shortDate(message.date, locale))}</small>
 						</span>
+						<span>
 						<button
 							type="button"
 							className="icon-btn"
@@ -223,6 +246,12 @@ function FileRows({ chatId, files }: { chatId: number; files: readonly StoredMes
 						>
 							<MediaIcon name="download" />
 						</button>
+						{kbAccess.writable && KB_FILE.test(media.fileName) && (
+							<button type="button" className="icon-btn" aria-label={`${screens.menu.saveToKb}: ${media.fileName}`} title={screens.menu.saveToKb} onClick={() => saveToKb(message, media.fileName, media.size)}>
+								<KbIcon />
+							</button>
+						)}
+						</span>
 					</li>
 				);
 			})}

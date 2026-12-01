@@ -293,6 +293,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"MoveCollection": EventMoveCollection,
 		"EditDocument":   EventSharedEdit,
 		"RestoreVersion": EventSharedEdit,
+		"UploadVersion":  EventSharedEdit,
 		"DeleteAccount":  EventDeleteAccount,
 		// Hiding from AI; showing again gives back and is not logged.
 		"SetDocumentHiddenFromAI":   EventHideDocument,
@@ -323,6 +324,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"SendToAI":           "read",
 		"EnablePrivacyLog":   "configuration",
 		"ExportAccount":      "read",
+		"FileText":           "read",
 		"GetDocument":        "read",
 		"GetMemory":          "read",
 		"GetVersion":         "read",
@@ -333,6 +335,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"ListTrash":          "read",
 		"ListVersions":       "read",
 		"OpenFile":           "read",
+		"OpenViewablePDF":    "read",
 		"OpenLegacyImage":    "read",
 		"PurgeExpired":       "deletes only past the time a logged trash gives, which a restored copy keeps (TestPurgeExpiredAfterReplay)",
 		"RestoreFromTrash":   "gives back to the owner; only taking away is logged",
@@ -344,6 +347,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"StatFile":           "read",
 		"Status":             "read",
 		"UploadFile":         "adds",
+		"ViewablePDF":        "read; it keeps the check derived from a stored PDF's bytes, nobody's access changes",
 	}
 	typ := reflect.TypeFor[*Service]()
 	for i := range typ.NumMethod() {
