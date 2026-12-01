@@ -297,6 +297,11 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"EditDocument":   EventSharedEdit,
 		"RestoreVersion": EventSharedEdit,
 		"DeleteAccount":  EventDeleteAccount,
+		// Hiding from AI; showing again gives back and is not logged.
+		"SetDocumentHiddenFromAI":   EventHideDocument,
+		"SetCollectionHiddenFromAI": EventHideCollection,
+		"RecordChatAIChoice":        EventHideChat,
+		"KeepChatAIChoices":         EventHideChat,
 	}
 	why := map[string]string{
 		"ArticleImages":      "read",
@@ -304,7 +309,15 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"CreateCollection":   "adds; a collection made under a hidden one is hidden from its start",
 		"CreateDocument":     "adds",
 		"DocumentLinks":      "read",
+		"EnableExtraction":   "configuration",
 		"EnableFiles":        "configuration",
+		"ExtractNext":        "the derived text of a stored file; nobody's access changes",
+		"ForAI":              "read",
+		"IndexStale":         "the derived index of committed content",
+		"RunExtraction":      "runs ExtractNext",
+		"Search":             "read",
+		"SearchForAI":        "read",
+		"SendToAI":           "read",
 		"EnablePrivacyLog":   "configuration",
 		"ExportAccount":      "read",
 		"GetDocument":        "read",

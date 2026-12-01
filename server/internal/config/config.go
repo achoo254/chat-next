@@ -112,6 +112,10 @@ type Config struct {
 	// required when KB_ENABLED is set). Its secret key is never on the
 	// server.
 	KBPrivacyLogRecipient string
+	// KBTikaURL is the Apache Tika that extracts the text of stored files
+	// (KB_TIKA_URL, http on the loopback, optional): empty keeps files
+	// without their text, so they are found by name only.
+	KBTikaURL string
 	// TelegramAPIID and TelegramAPIHash are the app registered at
 	// my.telegram.org (TELEGRAM_API_ID, TELEGRAM_API_HASH). With both set
 	// the bridge can connect Telegram accounts; with neither it offers no
@@ -482,6 +486,18 @@ func Load(lookup Lookup) (Config, error) {
 			errs = append(errs, invalid(v.name, "must be a clean absolute path"))
 		default:
 			*v.dst = raw
+		}
+	}
+	if raw := get("KB_TIKA_URL"); raw != "" {
+		u, err := url.Parse(raw)
+		host := ""
+		if err == nil {
+			host = u.Hostname()
+		}
+		if ip := net.ParseIP(host); err != nil || u.Scheme != "http" || (host != "localhost" && (ip == nil || !ip.IsLoopback())) {
+			errs = append(errs, invalid("KB_TIKA_URL", "must be http://<loopback address>:<port>"))
+		} else {
+			c.KBTikaURL = raw
 		}
 	}
 

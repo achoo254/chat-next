@@ -16,8 +16,8 @@ const (
 	purgeEvery = 24 * time.Hour
 )
 
-// RunHousekeeping runs PurgeExpired once a day and CollectObjects every ten
-// minutes until ctx ends. While the switch refuses them (any state but
+// RunHousekeeping runs PurgeExpired once a day, and IndexStale and
+// CollectObjects every ten minutes, until ctx ends. While the switch refuses them (any state but
 // chat, or the hold) it only notes that at debug level and tries again.
 func (s *Service) RunHousekeeping(ctx context.Context, logger *slog.Logger) {
 	s.runHousekeeping(ctx, logger, housekeepEvery)
@@ -60,6 +60,7 @@ func (s *Service) housekeep(ctx context.Context, logger *slog.Logger, lastPurge 
 		}
 		return now
 	}
+	s.indexStale(ctx, logger)
 	n, err := s.CollectObjects(ctx)
 	switch {
 	case errors.Is(err, ErrClosed):
@@ -72,4 +73,30 @@ func (s *Service) housekeep(ctx context.Context, logger *slog.Logger, lastPurge 
 		logger.Info("knowledge base objects deleted", "objects", n)
 	}
 	return lastPurge
+}
+
+// indexStale indexes, batch by batch, the documents whose index is missing
+// or older than the rules.
+func (s *Service) indexStale(ctx context.Context, logger *slog.Logger) {
+	total := 0
+	for ctx.Err() == nil {
+		n, err := s.IndexStale(ctx)
+		switch {
+		case errors.Is(err, ErrClosed):
+			logger.Debug("knowledge base indexing skipped: closed", "err", err)
+			return
+		case err != nil:
+			if ctx.Err() == nil {
+				logger.Error("knowledge base indexing failed", "err", err)
+			}
+			return
+		}
+		total += n
+		if n < reindexBatch {
+			break
+		}
+	}
+	if total > 0 {
+		logger.Info("knowledge base documents indexed", "documents", total)
+	}
 }

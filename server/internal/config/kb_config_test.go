@@ -40,6 +40,8 @@ func TestLoadKnowledgeBase(t *testing.T) {
 		"relative log":                {"KB_PRIVACY_LOG_DIR", "privacy-log", "KB_PRIVACY_LOG_DIR"},
 		"enabled without a recipient": {"KB_PRIVACY_LOG_RECIPIENT", "", "KB_PRIVACY_LOG_RECIPIENT"},
 		"unclean recipient":           {"KB_PRIVACY_LOG_RECIPIENT", "/srv/./key.asc", "KB_PRIVACY_LOG_RECIPIENT"},
+		"Tika off the loopback":       {"KB_TIKA_URL", "http://tika.example:9998", "KB_TIKA_URL"},
+		"Tika over https":             {"KB_TIKA_URL", "https://127.0.0.1:9998", "KB_TIKA_URL"},
 	} {
 		env := enabled()
 		env[c.variable] = c.value
@@ -50,6 +52,11 @@ func TestLoadKnowledgeBase(t *testing.T) {
 		if c.value != "" && strings.Contains(err.Error(), c.value) {
 			t.Fatalf("%s: the error shows the value: %v", name, err)
 		}
+	}
+	withTika := enabled()
+	withTika["KB_TIKA_URL"] = "http://127.0.0.1:9998"
+	if cfg, err := Load(lookupFrom(withTika)); err != nil || cfg.KBTikaURL != "http://127.0.0.1:9998" {
+		t.Fatalf("Tika: %q %v", cfg.KBTikaURL, err)
 	}
 	// Off, a bad path is still refused; a missing one is fine.
 	env := validEnv()

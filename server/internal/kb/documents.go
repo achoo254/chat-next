@@ -112,6 +112,9 @@ func (s *Service) insertDocument(ctx context.Context, tx pgx.Tx, v Viewer, in Ne
 	if err := s.rebuildLinks(ctx, tx, id, v.UserID, in.Lang, in.Markdown); err != nil {
 		return Document{}, err
 	}
+	if err := s.reindex(ctx, tx, id); err != nil {
+		return Document{}, err
+	}
 	return s.reload(ctx, tx, id)
 }
 
@@ -304,6 +307,9 @@ func (s *Service) newVersion(ctx context.Context, tx pgx.Tx, v Viewer, d Documen
 	if err := s.rebuildLinks(ctx, tx, d.ID, d.OwnerID, d.Lang, markdown); err != nil {
 		return Document{}, err
 	}
+	if err := s.reindex(ctx, tx, d.ID); err != nil {
+		return Document{}, err
+	}
 	return s.reload(ctx, tx, d.ID)
 }
 
@@ -422,6 +428,9 @@ func (s *Service) SetTags(ctx context.Context, v Viewer, id string, tags []strin
 		}
 		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET updated_at = $2 WHERE id = $1`, d.ID, s.now()); err != nil {
 			return Document{}, fmt.Errorf("kb: set tags: %w", err)
+		}
+		if err := s.reindex(ctx, tx, d.ID); err != nil {
+			return Document{}, err
 		}
 		return s.reload(ctx, tx, d.ID)
 	})

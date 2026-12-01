@@ -148,7 +148,10 @@ type Service struct {
 	// composerOnly names the apps whose linked chats take only composer text
 	// (SetComposerOnlyApps).
 	composerOnly map[string]bool
-	epoch        int64
+	// aiChoices keeps the knowledge base's copy of hidden-from-AI choices
+	// (SetAIChoiceKeeper); nil while the knowledge base is off.
+	aiChoices AIChoiceKeeper
+	epoch     int64
 	// previewSlots bounds the link preview fetches running after sends.
 	previewSlots chan struct{}
 

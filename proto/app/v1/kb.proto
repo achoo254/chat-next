@@ -115,6 +115,18 @@ service KbService {
   // A short-lived download URL on the media host for a file the user may
   // read; the download checks the right again when it starts.
   rpc GetKbFileUrl(GetKbFileUrlRequest) returns (GetKbFileUrlResponse);
+
+  // Searches the user's own documents only (personal by default), words
+  // with or without their accents; passages with the accents as typed come
+  // first. When nothing matches, suggestion may offer close words taken
+  // from public documents only; the query itself is never changed.
+  rpc SearchKb(SearchKbRequest) returns (SearchKbResponse);
+  // Hides a document from AI, or shows it again. Hiding does not call back
+  // what AI already read.
+  rpc SetKbDocumentHiddenFromAI(SetKbDocumentHiddenFromAIRequest) returns (SetKbDocumentHiddenFromAIResponse);
+  // Hides a collection and everything in it, at any depth, from AI, or
+  // shows it again.
+  rpc SetKbCollectionHiddenFromAI(SetKbCollectionHiddenFromAIRequest) returns (SetKbCollectionHiddenFromAIResponse);
 }
 
 // Where the knowledge base moves from the previous app into Chat; it only
@@ -164,6 +176,20 @@ message KbFile {
   string sha256 = 6;
   // Unix seconds.
   int64 created_at = 7 [jstype = JS_NUMBER];
+  // How much of the file's text search can find; unset where not told.
+  KbFileText text = 8;
+}
+
+// The state of a file's text. Hidden content (comments, notes, hidden
+// sheets and slides, deleted text) is never part of it; missing names what
+// else could not be read, so the client can say what search does not find.
+message KbFileText {
+  // queued, running, done or failed.
+  string state = 1;
+  // complete, partial, no-text, ocr-unavailable, encrypted, corrupt,
+  // timeout, too-complex, parser-crashed, unavailable; empty while queued.
+  string status = 2;
+  repeated string missing = 3;
 }
 
 message KbDocument {
@@ -504,6 +530,9 @@ message CreateKbUploadRequest {
   bool keep_duplicate = 6;
   // Empty: the server picks one, so a PUT sent again still stores once.
   string op_id = 7;
+  // Chosen before the upload: the document is hidden from AI from the
+  // moment it exists.
+  bool hidden_from_ai = 8;
 }
 
 message CreateKbUploadResponse {
@@ -531,4 +560,68 @@ message GetKbFileUrlResponse {
   // Unix seconds.
   int64 expires_at = 2 [jstype = JS_NUMBER];
   KbFile file = 3;
+}
+
+// Where a search looks; every scope holds only the user's own documents.
+enum KbSearchScope {
+  // Personal.
+  KB_SEARCH_SCOPE_UNSPECIFIED = 0;
+  KB_SEARCH_SCOPE_PERSONAL = 1;
+  KB_SEARCH_SCOPE_LIBRARY = 2;
+  KB_SEARCH_SCOPE_ALL = 3;
+}
+
+message SearchKbRequest {
+  // At most 200 characters and 8 words.
+  string query = 1;
+  KbSearchScope scope = 2;
+  // 1 to 50; 0 is 20.
+  int32 limit = 3;
+  // next_offset of the previous page; at most 500.
+  int32 offset = 4;
+}
+
+// A run of an excerpt; match marks a word the query found. Shown as text,
+// never as markup.
+message KbSnippetPart {
+  string text = 1;
+  bool match = 2;
+}
+
+message KbSearchHit {
+  KbDocument document = 1;
+  // The best passage: its anchor (#anchor of the document) and heading.
+  string anchor = 2;
+  string heading = 3;
+  repeated KbSnippetPart snippet = 4;
+  // The title or a passage holds the accented words as typed.
+  bool exact = 5;
+}
+
+message SearchKbResponse {
+  repeated KbSearchHit hits = 1;
+  // 0 on the last page.
+  int32 next_offset = 2;
+  // «Có phải bạn muốn tìm…»: set only when nothing matched.
+  string suggestion = 3;
+}
+
+message SetKbDocumentHiddenFromAIRequest {
+  string id = 1;
+  bool hidden = 2;
+  string op_id = 3;
+}
+
+message SetKbDocumentHiddenFromAIResponse {
+  KbDocument document = 1;
+}
+
+message SetKbCollectionHiddenFromAIRequest {
+  string id = 1;
+  bool hidden = 2;
+  string op_id = 3;
+}
+
+message SetKbCollectionHiddenFromAIResponse {
+  KbCollection collection = 1;
 }

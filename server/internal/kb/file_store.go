@@ -122,6 +122,18 @@ type FileInfo struct {
 	Size       int64     `json:"size"`
 	SHA256     string    `json:"sha256"`
 	CreatedAt  time.Time `json:"created_at"`
+	// Extraction says how much of the file's text could be read (set on a
+	// document's file).
+	Extraction *Extraction `json:"extraction,omitempty"`
+}
+
+// Extraction is the state of a file's text: State queued, running, done
+// or failed; Status how much came out (the Extract* values); Missing what
+// could not be read, so the reader knows what search does not find.
+type Extraction struct {
+	State   string   `json:"state"`
+	Status  string   `json:"status,omitempty"`
+	Missing []string `json:"missing"`
 }
 
 // fileColumns are the columns scanFile reads, from the files row alias f.

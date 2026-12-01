@@ -95,6 +95,14 @@ const (
 	KbServiceCreateKbUploadProcedure = "/app.v1.KbService/CreateKbUpload"
 	// KbServiceGetKbFileUrlProcedure is the fully-qualified name of the KbService's GetKbFileUrl RPC.
 	KbServiceGetKbFileUrlProcedure = "/app.v1.KbService/GetKbFileUrl"
+	// KbServiceSearchKbProcedure is the fully-qualified name of the KbService's SearchKb RPC.
+	KbServiceSearchKbProcedure = "/app.v1.KbService/SearchKb"
+	// KbServiceSetKbDocumentHiddenFromAIProcedure is the fully-qualified name of the KbService's
+	// SetKbDocumentHiddenFromAI RPC.
+	KbServiceSetKbDocumentHiddenFromAIProcedure = "/app.v1.KbService/SetKbDocumentHiddenFromAI"
+	// KbServiceSetKbCollectionHiddenFromAIProcedure is the fully-qualified name of the KbService's
+	// SetKbCollectionHiddenFromAI RPC.
+	KbServiceSetKbCollectionHiddenFromAIProcedure = "/app.v1.KbService/SetKbCollectionHiddenFromAI"
 )
 
 // KbServiceClient is a client for the app.v1.KbService service.
@@ -170,6 +178,17 @@ type KbServiceClient interface {
 	// A short-lived download URL on the media host for a file the user may
 	// read; the download checks the right again when it starts.
 	GetKbFileUrl(context.Context, *connect.Request[v1.GetKbFileUrlRequest]) (*connect.Response[v1.GetKbFileUrlResponse], error)
+	// Searches the user's own documents only (personal by default), words
+	// with or without their accents; passages with the accents as typed come
+	// first. When nothing matches, suggestion may offer close words taken
+	// from public documents only; the query itself is never changed.
+	SearchKb(context.Context, *connect.Request[v1.SearchKbRequest]) (*connect.Response[v1.SearchKbResponse], error)
+	// Hides a document from AI, or shows it again. Hiding does not call back
+	// what AI already read.
+	SetKbDocumentHiddenFromAI(context.Context, *connect.Request[v1.SetKbDocumentHiddenFromAIRequest]) (*connect.Response[v1.SetKbDocumentHiddenFromAIResponse], error)
+	// Hides a collection and everything in it, at any depth, from AI, or
+	// shows it again.
+	SetKbCollectionHiddenFromAI(context.Context, *connect.Request[v1.SetKbCollectionHiddenFromAIRequest]) (*connect.Response[v1.SetKbCollectionHiddenFromAIResponse], error)
 }
 
 // NewKbServiceClient constructs a client for the app.v1.KbService service. By default, it uses the
@@ -321,34 +340,55 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("GetKbFileUrl")),
 			connect.WithClientOptions(opts...),
 		),
+		searchKb: connect.NewClient[v1.SearchKbRequest, v1.SearchKbResponse](
+			httpClient,
+			baseURL+KbServiceSearchKbProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("SearchKb")),
+			connect.WithClientOptions(opts...),
+		),
+		setKbDocumentHiddenFromAI: connect.NewClient[v1.SetKbDocumentHiddenFromAIRequest, v1.SetKbDocumentHiddenFromAIResponse](
+			httpClient,
+			baseURL+KbServiceSetKbDocumentHiddenFromAIProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("SetKbDocumentHiddenFromAI")),
+			connect.WithClientOptions(opts...),
+		),
+		setKbCollectionHiddenFromAI: connect.NewClient[v1.SetKbCollectionHiddenFromAIRequest, v1.SetKbCollectionHiddenFromAIResponse](
+			httpClient,
+			baseURL+KbServiceSetKbCollectionHiddenFromAIProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("SetKbCollectionHiddenFromAI")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // kbServiceClient implements KbServiceClient.
 type kbServiceClient struct {
-	getKbStatus        *connect.Client[v1.GetKbStatusRequest, v1.GetKbStatusResponse]
-	listKbDocuments    *connect.Client[v1.ListKbDocumentsRequest, v1.ListKbDocumentsResponse]
-	listKbCollections  *connect.Client[v1.ListKbCollectionsRequest, v1.ListKbCollectionsResponse]
-	listKbPins         *connect.Client[v1.ListKbPinsRequest, v1.ListKbPinsResponse]
-	listKbTrash        *connect.Client[v1.ListKbTrashRequest, v1.ListKbTrashResponse]
-	getKbDocument      *connect.Client[v1.GetKbDocumentRequest, v1.GetKbDocumentResponse]
-	listKbVersions     *connect.Client[v1.ListKbVersionsRequest, v1.ListKbVersionsResponse]
-	getKbVersion       *connect.Client[v1.GetKbVersionRequest, v1.GetKbVersionResponse]
-	createKbDocument   *connect.Client[v1.CreateKbDocumentRequest, v1.CreateKbDocumentResponse]
-	editKbDocument     *connect.Client[v1.EditKbDocumentRequest, v1.EditKbDocumentResponse]
-	restoreKbVersion   *connect.Client[v1.RestoreKbVersionRequest, v1.RestoreKbVersionResponse]
-	moveKbDocument     *connect.Client[v1.MoveKbDocumentRequest, v1.MoveKbDocumentResponse]
-	setKbDocumentScope *connect.Client[v1.SetKbDocumentScopeRequest, v1.SetKbDocumentScopeResponse]
-	setKbDocumentTags  *connect.Client[v1.SetKbDocumentTagsRequest, v1.SetKbDocumentTagsResponse]
-	setKbPinned        *connect.Client[v1.SetKbPinnedRequest, v1.SetKbPinnedResponse]
-	createKbCollection *connect.Client[v1.CreateKbCollectionRequest, v1.CreateKbCollectionResponse]
-	moveKbCollection   *connect.Client[v1.MoveKbCollectionRequest, v1.MoveKbCollectionResponse]
-	trashKbDocument    *connect.Client[v1.TrashKbDocumentRequest, v1.TrashKbDocumentResponse]
-	restoreKbDocument  *connect.Client[v1.RestoreKbDocumentRequest, v1.RestoreKbDocumentResponse]
-	purgeKbDocument    *connect.Client[v1.PurgeKbDocumentRequest, v1.PurgeKbDocumentResponse]
-	saveKbFromMessage  *connect.Client[v1.SaveKbFromMessageRequest, v1.SaveKbFromMessageResponse]
-	createKbUpload     *connect.Client[v1.CreateKbUploadRequest, v1.CreateKbUploadResponse]
-	getKbFileUrl       *connect.Client[v1.GetKbFileUrlRequest, v1.GetKbFileUrlResponse]
+	getKbStatus                 *connect.Client[v1.GetKbStatusRequest, v1.GetKbStatusResponse]
+	listKbDocuments             *connect.Client[v1.ListKbDocumentsRequest, v1.ListKbDocumentsResponse]
+	listKbCollections           *connect.Client[v1.ListKbCollectionsRequest, v1.ListKbCollectionsResponse]
+	listKbPins                  *connect.Client[v1.ListKbPinsRequest, v1.ListKbPinsResponse]
+	listKbTrash                 *connect.Client[v1.ListKbTrashRequest, v1.ListKbTrashResponse]
+	getKbDocument               *connect.Client[v1.GetKbDocumentRequest, v1.GetKbDocumentResponse]
+	listKbVersions              *connect.Client[v1.ListKbVersionsRequest, v1.ListKbVersionsResponse]
+	getKbVersion                *connect.Client[v1.GetKbVersionRequest, v1.GetKbVersionResponse]
+	createKbDocument            *connect.Client[v1.CreateKbDocumentRequest, v1.CreateKbDocumentResponse]
+	editKbDocument              *connect.Client[v1.EditKbDocumentRequest, v1.EditKbDocumentResponse]
+	restoreKbVersion            *connect.Client[v1.RestoreKbVersionRequest, v1.RestoreKbVersionResponse]
+	moveKbDocument              *connect.Client[v1.MoveKbDocumentRequest, v1.MoveKbDocumentResponse]
+	setKbDocumentScope          *connect.Client[v1.SetKbDocumentScopeRequest, v1.SetKbDocumentScopeResponse]
+	setKbDocumentTags           *connect.Client[v1.SetKbDocumentTagsRequest, v1.SetKbDocumentTagsResponse]
+	setKbPinned                 *connect.Client[v1.SetKbPinnedRequest, v1.SetKbPinnedResponse]
+	createKbCollection          *connect.Client[v1.CreateKbCollectionRequest, v1.CreateKbCollectionResponse]
+	moveKbCollection            *connect.Client[v1.MoveKbCollectionRequest, v1.MoveKbCollectionResponse]
+	trashKbDocument             *connect.Client[v1.TrashKbDocumentRequest, v1.TrashKbDocumentResponse]
+	restoreKbDocument           *connect.Client[v1.RestoreKbDocumentRequest, v1.RestoreKbDocumentResponse]
+	purgeKbDocument             *connect.Client[v1.PurgeKbDocumentRequest, v1.PurgeKbDocumentResponse]
+	saveKbFromMessage           *connect.Client[v1.SaveKbFromMessageRequest, v1.SaveKbFromMessageResponse]
+	createKbUpload              *connect.Client[v1.CreateKbUploadRequest, v1.CreateKbUploadResponse]
+	getKbFileUrl                *connect.Client[v1.GetKbFileUrlRequest, v1.GetKbFileUrlResponse]
+	searchKb                    *connect.Client[v1.SearchKbRequest, v1.SearchKbResponse]
+	setKbDocumentHiddenFromAI   *connect.Client[v1.SetKbDocumentHiddenFromAIRequest, v1.SetKbDocumentHiddenFromAIResponse]
+	setKbCollectionHiddenFromAI *connect.Client[v1.SetKbCollectionHiddenFromAIRequest, v1.SetKbCollectionHiddenFromAIResponse]
 }
 
 // GetKbStatus calls app.v1.KbService.GetKbStatus.
@@ -466,6 +506,21 @@ func (c *kbServiceClient) GetKbFileUrl(ctx context.Context, req *connect.Request
 	return c.getKbFileUrl.CallUnary(ctx, req)
 }
 
+// SearchKb calls app.v1.KbService.SearchKb.
+func (c *kbServiceClient) SearchKb(ctx context.Context, req *connect.Request[v1.SearchKbRequest]) (*connect.Response[v1.SearchKbResponse], error) {
+	return c.searchKb.CallUnary(ctx, req)
+}
+
+// SetKbDocumentHiddenFromAI calls app.v1.KbService.SetKbDocumentHiddenFromAI.
+func (c *kbServiceClient) SetKbDocumentHiddenFromAI(ctx context.Context, req *connect.Request[v1.SetKbDocumentHiddenFromAIRequest]) (*connect.Response[v1.SetKbDocumentHiddenFromAIResponse], error) {
+	return c.setKbDocumentHiddenFromAI.CallUnary(ctx, req)
+}
+
+// SetKbCollectionHiddenFromAI calls app.v1.KbService.SetKbCollectionHiddenFromAI.
+func (c *kbServiceClient) SetKbCollectionHiddenFromAI(ctx context.Context, req *connect.Request[v1.SetKbCollectionHiddenFromAIRequest]) (*connect.Response[v1.SetKbCollectionHiddenFromAIResponse], error) {
+	return c.setKbCollectionHiddenFromAI.CallUnary(ctx, req)
+}
+
 // KbServiceHandler is an implementation of the app.v1.KbService service.
 type KbServiceHandler interface {
 	// The switch as this user sees it: whether the knowledge base reads and
@@ -539,6 +594,17 @@ type KbServiceHandler interface {
 	// A short-lived download URL on the media host for a file the user may
 	// read; the download checks the right again when it starts.
 	GetKbFileUrl(context.Context, *connect.Request[v1.GetKbFileUrlRequest]) (*connect.Response[v1.GetKbFileUrlResponse], error)
+	// Searches the user's own documents only (personal by default), words
+	// with or without their accents; passages with the accents as typed come
+	// first. When nothing matches, suggestion may offer close words taken
+	// from public documents only; the query itself is never changed.
+	SearchKb(context.Context, *connect.Request[v1.SearchKbRequest]) (*connect.Response[v1.SearchKbResponse], error)
+	// Hides a document from AI, or shows it again. Hiding does not call back
+	// what AI already read.
+	SetKbDocumentHiddenFromAI(context.Context, *connect.Request[v1.SetKbDocumentHiddenFromAIRequest]) (*connect.Response[v1.SetKbDocumentHiddenFromAIResponse], error)
+	// Hides a collection and everything in it, at any depth, from AI, or
+	// shows it again.
+	SetKbCollectionHiddenFromAI(context.Context, *connect.Request[v1.SetKbCollectionHiddenFromAIRequest]) (*connect.Response[v1.SetKbCollectionHiddenFromAIResponse], error)
 }
 
 // NewKbServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -686,6 +752,24 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("GetKbFileUrl")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceSearchKbHandler := connect.NewUnaryHandler(
+		KbServiceSearchKbProcedure,
+		svc.SearchKb,
+		connect.WithSchema(kbServiceMethods.ByName("SearchKb")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceSetKbDocumentHiddenFromAIHandler := connect.NewUnaryHandler(
+		KbServiceSetKbDocumentHiddenFromAIProcedure,
+		svc.SetKbDocumentHiddenFromAI,
+		connect.WithSchema(kbServiceMethods.ByName("SetKbDocumentHiddenFromAI")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceSetKbCollectionHiddenFromAIHandler := connect.NewUnaryHandler(
+		KbServiceSetKbCollectionHiddenFromAIProcedure,
+		svc.SetKbCollectionHiddenFromAI,
+		connect.WithSchema(kbServiceMethods.ByName("SetKbCollectionHiddenFromAI")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.KbService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case KbServiceGetKbStatusProcedure:
@@ -734,6 +818,12 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceCreateKbUploadHandler.ServeHTTP(w, r)
 		case KbServiceGetKbFileUrlProcedure:
 			kbServiceGetKbFileUrlHandler.ServeHTTP(w, r)
+		case KbServiceSearchKbProcedure:
+			kbServiceSearchKbHandler.ServeHTTP(w, r)
+		case KbServiceSetKbDocumentHiddenFromAIProcedure:
+			kbServiceSetKbDocumentHiddenFromAIHandler.ServeHTTP(w, r)
+		case KbServiceSetKbCollectionHiddenFromAIProcedure:
+			kbServiceSetKbCollectionHiddenFromAIHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -833,4 +923,16 @@ func (UnimplementedKbServiceHandler) CreateKbUpload(context.Context, *connect.Re
 
 func (UnimplementedKbServiceHandler) GetKbFileUrl(context.Context, *connect.Request[v1.GetKbFileUrlRequest]) (*connect.Response[v1.GetKbFileUrlResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.GetKbFileUrl is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) SearchKb(context.Context, *connect.Request[v1.SearchKbRequest]) (*connect.Response[v1.SearchKbResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SearchKb is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) SetKbDocumentHiddenFromAI(context.Context, *connect.Request[v1.SetKbDocumentHiddenFromAIRequest]) (*connect.Response[v1.SetKbDocumentHiddenFromAIResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbDocumentHiddenFromAI is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) SetKbCollectionHiddenFromAI(context.Context, *connect.Request[v1.SetKbCollectionHiddenFromAIRequest]) (*connect.Response[v1.SetKbCollectionHiddenFromAIResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbCollectionHiddenFromAI is not implemented"))
 }

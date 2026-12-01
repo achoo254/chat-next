@@ -91,6 +91,9 @@ type Service struct {
 	// log is the privacy log (EnablePrivacyLog); nil refuses every change
 	// that must be logged.
 	log *privacyLog
+	// extract is the text extraction of stored files (EnableExtraction);
+	// nil keeps files without their text.
+	extract *extractor
 }
 
 // New returns the knowledge base of tenantID, gated by the switch in the

@@ -95,6 +95,7 @@ type kbGrant struct {
 	Scope   kb.Scope `json:"s,omitempty"`
 	Coll    string   `json:"c,omitempty"`
 	Keep    bool     `json:"d,omitempty"`
+	Hidden  bool     `json:"h,omitempty"`
 	OpID    string   `json:"o,omitempty"`
 }
 
@@ -198,7 +199,7 @@ func (t *KBTransfers) uploadURL(ctx context.Context, v kb.Viewer, m *appv1.Creat
 	expires := t.now().Add(kbUploadTTL).Unix()
 	token := t.sign(kbGrant{
 		Kind: kbGrantUpload, Tenant: t.tenantID, Viewer: v.UserID, Expires: expires,
-		Name: name, Lang: in.Lang, Scope: in.Scope, Coll: in.CollectionID, Keep: m.GetKeepDuplicate(), OpID: opID,
+		Name: name, Lang: in.Lang, Scope: in.Scope, Coll: in.CollectionID, Keep: m.GetKeepDuplicate(), Hidden: m.GetHiddenFromAi(), OpID: opID,
 	})
 	return &appv1.CreateKbUploadResponse{Url: t.origin + KBUploadPrefix + token, ExpiresAt: expires}, nil
 }
@@ -261,7 +262,7 @@ func (t *KBTransfers) serveUpload(w http.ResponseWriter, r *http.Request, token 
 	_ = rc.SetReadDeadline(deadline) // best effort: not every writer supports deadlines
 	_ = rc.SetWriteDeadline(deadline)
 	stored, err := t.kb.UploadFile(r.Context(), kb.Viewer{UserID: g.Viewer}, kb.NewFile{
-		Name: g.Name, Body: r.Body, Lang: g.Lang, Scope: g.Scope, CollectionID: g.Coll, KeepDuplicate: g.Keep,
+		Name: g.Name, Body: r.Body, Lang: g.Lang, Scope: g.Scope, CollectionID: g.Coll, KeepDuplicate: g.Keep, HiddenFromAI: g.Hidden,
 	}, g.OpID)
 	var dup *kb.DuplicateError
 	switch {

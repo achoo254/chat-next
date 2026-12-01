@@ -155,9 +155,13 @@ func kbFileMessage(f *kb.FileInfo) *appv1.KbFile {
 	if f == nil {
 		return nil
 	}
-	return &appv1.KbFile{
+	m := &appv1.KbFile{
 		Id: f.ID, DocumentId: f.DocumentID, Name: f.Name, Mime: f.MIME, Size: f.Size, Sha256: f.SHA256, CreatedAt: f.CreatedAt.Unix(),
 	}
+	if e := f.Extraction; e != nil {
+		m.Text = &appv1.KbFileText{State: e.State, Status: e.Status, Missing: e.Missing}
+	}
+	return m
 }
 
 func kbFileMessages(fs []kb.FileInfo) []*appv1.KbFile {
