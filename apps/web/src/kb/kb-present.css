@@ -1,0 +1,56 @@
+/* A document as slides: the whole screen, dark whatever the theme so the
+   slide reads the same on a projector. A phone in portrait shows the slide
+   at full width; a wide screen centres a 16:9 frame. Only content keeps
+   clear of the notch; the background runs edge to edge. */
+.kb[data-page="present"] { display: block; }
+.kb-present { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: auto 3px minmax(0, 1fr) auto; background: #111113; color: #edeef0; }
+.kb-present-top, .kb-present-bottom { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) max(var(--space-4), env(safe-area-inset-right)) var(--space-2) max(var(--space-4), env(safe-area-inset-left)); }
+.kb-present-top { padding-top: max(var(--space-2), env(safe-area-inset-top)); }
+.kb-present-bottom { padding-bottom: max(var(--space-2), env(safe-area-inset-bottom)); }
+.kb-present-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b0b4ba; font-size: 0.875rem; }
+.kb-present-counter { font-variant-numeric: tabular-nums; color: #b0b4ba; font-size: 0.875rem; }
+.kb-present-icon, .kb-present-nav { min-width: 44px; min-height: 44px; border: 1px solid #3a3f42; border-radius: var(--radius-md); background: transparent; color: inherit; font-size: 1.125rem; cursor: pointer; }
+.kb-present-icon:hover, .kb-present-nav:hover:not(:disabled) { background: #222325; }
+.kb-present-nav:disabled { opacity: 0.4; cursor: default; }
+.kb-present-icon:focus-visible, .kb-present-nav:focus-visible, .kb-present-toc button:focus-visible { outline: 2px solid #9b8afb; outline-offset: 2px; }
+.kb-present-progress { background: #222325; }
+.kb-present-progress span { display: block; height: 100%; background: #9b8afb; transition: width 0.2s ease; }
+.kb-present-keys { flex: 1; margin: 0; text-align: center; color: #777b84; font-size: 0.8125rem; }
+.kb-present-stage { display: grid; place-items: center; min-height: 0; padding: var(--space-4); overflow: hidden; touch-action: pan-y; user-select: text; }
+.kb-present-slide { display: flex; flex-direction: column; justify-content: center; gap: var(--space-4); width: min(100%, 1100px); aspect-ratio: 16 / 9; max-height: 100%; padding: clamp(16px, 4vw, 56px); box-sizing: border-box; border-radius: var(--radius-lg); background: #18191b; overflow: hidden; }
+.kb-present-slide a { color: #b6a8ff; }
+.kb-present-slide code { font-family: var(--font-mono, monospace); }
+.kb-present-cover { display: flex; flex-direction: column; gap: var(--space-3); }
+.kb-present-cover h1 { margin: 0; font-size: clamp(1.75rem, 4.5vw, 3.25rem); line-height: 1.15; }
+.kb-present-cover h2 { margin: 0; font-size: clamp(1.5rem, 3.6vw, 2.75rem); line-height: 1.2; }
+.kb-present-kicker { margin: 0; color: #9b8afb; font-size: 0.875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.kb-present-meta { margin: 0; color: #b0b4ba; }
+.kb-present-figure { margin: 0; font-size: clamp(2.5rem, 8vw, 5.5rem); font-weight: 700; color: #b6a8ff; line-height: 1; }
+.kb-present-text p, .kb-present-points p, .kb-present-quote p { margin: 0; }
+.kb-present-text[data-size="l"], .kb-present-points[data-size="l"], .kb-present-quote blockquote[data-size="l"] { font-size: clamp(1.25rem, 3.2vw, 2.25rem); line-height: 1.35; }
+.kb-present-text[data-size="m"], .kb-present-points[data-size="m"], .kb-present-quote blockquote[data-size="m"] { font-size: clamp(1.125rem, 2.4vw, 1.75rem); line-height: 1.4; }
+.kb-present-text[data-size="s"], .kb-present-points[data-size="s"], .kb-present-quote blockquote[data-size="s"] { font-size: clamp(1rem, 1.9vw, 1.375rem); line-height: 1.45; }
+.kb-present-points { margin: 0; padding-left: 1.2em; display: grid; gap: var(--space-3); }
+.kb-present-quote { margin: 0; display: grid; gap: var(--space-3); }
+.kb-present-quote blockquote { margin: 0; padding-left: var(--space-4); border-left: 4px solid #9b8afb; }
+.kb-present-quote[data-warning] blockquote { border-left-color: #ffc53d; }
+.kb-present-toc { margin: 0; padding-left: 1.4em; display: grid; gap: var(--space-2); overflow-y: auto; max-height: 100%; }
+.kb-present-toc button { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: clamp(1rem, 2vw, 1.375rem); text-align: left; cursor: pointer; }
+.kb-present-toc button:hover { color: #b6a8ff; }
+.kb-present-code { margin: 0; padding: var(--space-4); overflow: auto; max-height: 100%; border-radius: var(--radius-md); background: #0d0d0e; font-size: clamp(0.8125rem, 1.6vw, 1.0625rem); line-height: 1.5; }
+.kb-present-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
+.kb-present-card { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid #3a3f42; border-radius: var(--radius-md); display: grid; gap: var(--space-2); }
+.kb-present-card dt { color: #b0b4ba; font-size: 0.8125rem; }
+.kb-present-card dd { margin: 0; }
+.kb-present-image { display: grid; place-items: center; min-height: 0; }
+.kb-present-image img { max-width: 100%; max-height: 60vh; }
+.kb-present .btn { align-self: flex-start; }
+@media (max-width: 760px), (orientation: portrait) {
+	.kb-present-slide { aspect-ratio: auto; height: 100%; border-radius: 0; background: transparent; padding: var(--space-3); }
+	.kb-present-stage { padding: 0 max(var(--space-2), env(safe-area-inset-right)) 0 max(var(--space-2), env(safe-area-inset-left)); }
+	.kb-present-keys { display: none; }
+	.kb-present-bottom { justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.kb-present-progress span { transition: none; }
+}

@@ -28,6 +28,8 @@ import "./kb.css";
 
 // TipTap and the Markdown it reads and writes load only when a document is edited.
 const KbEditor = lazy(() => import("./kb-editor.tsx"));
+// The slides load only when a document is presented.
+const KbPresent = lazy(() => import("./kb-present.tsx"));
 
 type StatusLoad = { readonly kind: "loading" } | { readonly kind: "error"; readonly error: KbError } | { readonly kind: "ready"; readonly status: KbStatus };
 
@@ -98,6 +100,18 @@ function KbPages({ view }: { view: KbView }) {
 		);
 	}
 	const status = load.status;
+	if (view.page === "present") {
+		// The slides take the whole screen, without Knowledge's column.
+		return (
+			<KbContext value={{ api, data, selfId: self.id, status }}>
+				<main className="kb" data-page="present">
+					<Suspense fallback={<LoadingState />}>
+						<KbPresent id={view.id} />
+					</Suspense>
+				</main>
+			</KbContext>
+		);
+	}
 	let page: ReactNode;
 	let split = false;
 	switch (view.page) {

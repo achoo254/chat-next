@@ -71,7 +71,12 @@ export function toStatus(r: GetKbStatusResponse): KbStatus {
 		filesEnabled: r.filesEnabled,
 		maxFileBytes: num(r.maxFileBytes),
 		trashDays: r.trashDays,
+		officeOrigin: r.officeOrigin,
 	};
+}
+
+function toFileText(t: WireFile["text"]): KbFile["text"] {
+	return t === undefined ? null : { state: t.state, status: t.status, missing: [...t.missing] };
 }
 
 function toFile(f: WireFile): KbFile {
@@ -82,7 +87,8 @@ function toFile(f: WireFile): KbFile {
 		mime: f.mime,
 		size: num(f.size),
 		createdAt: num(f.createdAt),
-		text: f.text === undefined ? null : { state: f.text.state, status: f.text.status, missing: [...f.text.missing] },
+		text: toFileText(f.text),
+		pdfCheck: f.pdfCheck,
 	};
 }
 
@@ -163,6 +169,7 @@ const WORDS: Readonly<Record<string, KbErrorKind>> = {
 	kb_undo_expired: "undo_expired",
 	kb_undo_used: "undo_used",
 	kb_undo_stale: "undo_stale",
+	kb_pdf_blocked: "pdf_blocked",
 };
 
 function wordKind(message: string): KbErrorKind | null {
@@ -211,7 +218,7 @@ function parseJson(text: string): unknown {
 }
 
 /** PUTs the bytes to the short-lived upload URL, reporting progress; the answer is UploadKbFileResponse as JSON. */
-function put(url: string, request: UploadRequest): Promise<KbSaved> {
+function put(url: string, request: Pick<UploadRequest, "file" | "onProgress" | "signal">): Promise<KbSaved> {
 	return new Promise((resolve, reject) => {
 		const xhr = new XMLHttpRequest();
 		xhr.open("PUT", url);
@@ -233,7 +240,9 @@ function put(url: string, request: UploadRequest): Promise<KbSaved> {
 				return;
 			}
 			const code = body !== null && typeof body === "object" && "code" in body && typeof body.code === "string" ? body.code : "";
-			reject(new KbError(wordKind(code) ?? (xhr.status >= 500 ? "network" : "other"), code));
+			// The message keeps what follows the word (a conflict's current_version=<n>).
+			const message = body !== null && typeof body === "object" && "message" in body && typeof body.message === "string" ? `${code}: ${body.message}` : code;
+			reject(new KbError(wordKind(code) ?? (xhr.status >= 500 ? "network" : "other"), message));
 		};
 		const abort = () => xhr.abort();
 		if (request.signal.aborted) {
@@ -323,7 +332,24 @@ function createKbClient(transport: Transport): KbApi {
 			);
 			return put(target.url, request);
 		},
-		fileUrl: (fileId) => call(async () => (await rpc.getKbFileUrl({ fileId })).url),
+		fileUrl: (fileId, inline = false) => call(async () => (await rpc.getKbFileUrl({ fileId, inline })).url),
+		fileText: (fileId) =>
+			call(async () => {
+				const r = await rpc.getKbFileText({ fileId });
+				return { text: r.text, state: toFileText(r.state) };
+			}),
+		uploadVersion: async (request) => {
+			const target = await call(() =>
+				rpc.createKbUpload({
+					name: request.file.name,
+					size: BigInt(request.file.size),
+					documentId: request.documentId,
+					baseVersion: request.baseVersion,
+					opId: request.opId,
+				}),
+			);
+			return put(target.url, { file: request.file, onProgress: () => undefined, signal: new AbortController().signal });
+		},
 		versions: (id) => call(async () => (await rpc.listKbVersions({ id })).versions.map(toVersionInfo)),
 		version: (id, version) =>
 			call(async () => {

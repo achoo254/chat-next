@@ -95,6 +95,8 @@ const (
 	KbServiceCreateKbUploadProcedure = "/app.v1.KbService/CreateKbUpload"
 	// KbServiceGetKbFileUrlProcedure is the fully-qualified name of the KbService's GetKbFileUrl RPC.
 	KbServiceGetKbFileUrlProcedure = "/app.v1.KbService/GetKbFileUrl"
+	// KbServiceGetKbFileTextProcedure is the fully-qualified name of the KbService's GetKbFileText RPC.
+	KbServiceGetKbFileTextProcedure = "/app.v1.KbService/GetKbFileText"
 	// KbServiceSearchKbProcedure is the fully-qualified name of the KbService's SearchKb RPC.
 	KbServiceSearchKbProcedure = "/app.v1.KbService/SearchKb"
 	// KbServiceSetKbDocumentHiddenFromAIProcedure is the fully-qualified name of the KbService's
@@ -188,6 +190,9 @@ type KbServiceClient interface {
 	// A short-lived download URL on the media host for a file the user may
 	// read; the download checks the right again when it starts.
 	GetKbFileUrl(context.Context, *connect.Request[v1.GetKbFileUrlRequest]) (*connect.Response[v1.GetKbFileUrlResponse], error)
+	// The text extracted from a file the user may read (empty until its
+	// extraction is done): what is read where the file itself is not shown.
+	GetKbFileText(context.Context, *connect.Request[v1.GetKbFileTextRequest]) (*connect.Response[v1.GetKbFileTextResponse], error)
 	// Searches the user's own documents only (personal by default), words
 	// with or without their accents; passages with the accents as typed come
 	// first. When nothing matches, suggestion may offer close words taken
@@ -366,6 +371,12 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("GetKbFileUrl")),
 			connect.WithClientOptions(opts...),
 		),
+		getKbFileText: connect.NewClient[v1.GetKbFileTextRequest, v1.GetKbFileTextResponse](
+			httpClient,
+			baseURL+KbServiceGetKbFileTextProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("GetKbFileText")),
+			connect.WithClientOptions(opts...),
+		),
 		searchKb: connect.NewClient[v1.SearchKbRequest, v1.SearchKbResponse](
 			httpClient,
 			baseURL+KbServiceSearchKbProcedure,
@@ -436,6 +447,7 @@ type kbServiceClient struct {
 	saveKbFromMessage           *connect.Client[v1.SaveKbFromMessageRequest, v1.SaveKbFromMessageResponse]
 	createKbUpload              *connect.Client[v1.CreateKbUploadRequest, v1.CreateKbUploadResponse]
 	getKbFileUrl                *connect.Client[v1.GetKbFileUrlRequest, v1.GetKbFileUrlResponse]
+	getKbFileText               *connect.Client[v1.GetKbFileTextRequest, v1.GetKbFileTextResponse]
 	searchKb                    *connect.Client[v1.SearchKbRequest, v1.SearchKbResponse]
 	setKbDocumentHiddenFromAI   *connect.Client[v1.SetKbDocumentHiddenFromAIRequest, v1.SetKbDocumentHiddenFromAIResponse]
 	setKbCollectionHiddenFromAI *connect.Client[v1.SetKbCollectionHiddenFromAIRequest, v1.SetKbCollectionHiddenFromAIResponse]
@@ -560,6 +572,11 @@ func (c *kbServiceClient) GetKbFileUrl(ctx context.Context, req *connect.Request
 	return c.getKbFileUrl.CallUnary(ctx, req)
 }
 
+// GetKbFileText calls app.v1.KbService.GetKbFileText.
+func (c *kbServiceClient) GetKbFileText(ctx context.Context, req *connect.Request[v1.GetKbFileTextRequest]) (*connect.Response[v1.GetKbFileTextResponse], error) {
+	return c.getKbFileText.CallUnary(ctx, req)
+}
+
 // SearchKb calls app.v1.KbService.SearchKb.
 func (c *kbServiceClient) SearchKb(ctx context.Context, req *connect.Request[v1.SearchKbRequest]) (*connect.Response[v1.SearchKbResponse], error) {
 	return c.searchKb.CallUnary(ctx, req)
@@ -668,6 +685,9 @@ type KbServiceHandler interface {
 	// A short-lived download URL on the media host for a file the user may
 	// read; the download checks the right again when it starts.
 	GetKbFileUrl(context.Context, *connect.Request[v1.GetKbFileUrlRequest]) (*connect.Response[v1.GetKbFileUrlResponse], error)
+	// The text extracted from a file the user may read (empty until its
+	// extraction is done): what is read where the file itself is not shown.
+	GetKbFileText(context.Context, *connect.Request[v1.GetKbFileTextRequest]) (*connect.Response[v1.GetKbFileTextResponse], error)
 	// Searches the user's own documents only (personal by default), words
 	// with or without their accents; passages with the accents as typed come
 	// first. When nothing matches, suggestion may offer close words taken
@@ -842,6 +862,12 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("GetKbFileUrl")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceGetKbFileTextHandler := connect.NewUnaryHandler(
+		KbServiceGetKbFileTextProcedure,
+		svc.GetKbFileText,
+		connect.WithSchema(kbServiceMethods.ByName("GetKbFileText")),
+		connect.WithHandlerOptions(opts...),
+	)
 	kbServiceSearchKbHandler := connect.NewUnaryHandler(
 		KbServiceSearchKbProcedure,
 		svc.SearchKb,
@@ -932,6 +958,8 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceCreateKbUploadHandler.ServeHTTP(w, r)
 		case KbServiceGetKbFileUrlProcedure:
 			kbServiceGetKbFileUrlHandler.ServeHTTP(w, r)
+		case KbServiceGetKbFileTextProcedure:
+			kbServiceGetKbFileTextHandler.ServeHTTP(w, r)
 		case KbServiceSearchKbProcedure:
 			kbServiceSearchKbHandler.ServeHTTP(w, r)
 		case KbServiceSetKbDocumentHiddenFromAIProcedure:
@@ -1045,6 +1073,10 @@ func (UnimplementedKbServiceHandler) CreateKbUpload(context.Context, *connect.Re
 
 func (UnimplementedKbServiceHandler) GetKbFileUrl(context.Context, *connect.Request[v1.GetKbFileUrlRequest]) (*connect.Response[v1.GetKbFileUrlResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.GetKbFileUrl is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) GetKbFileText(context.Context, *connect.Request[v1.GetKbFileTextRequest]) (*connect.Response[v1.GetKbFileTextResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.GetKbFileText is not implemented"))
 }
 
 func (UnimplementedKbServiceHandler) SearchKb(context.Context, *connect.Request[v1.SearchKbRequest]) (*connect.Response[v1.SearchKbResponse], error) {

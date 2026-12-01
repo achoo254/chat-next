@@ -214,7 +214,7 @@ func (s *Service) saveMessageFile(ctx context.Context, v Viewer, in SaveMessage,
 			return checkNewFile[SavedMessage](ctx, s, tx, v, opID, "save_message", in, sp.sha256, in.KeepDuplicate)
 		},
 		opID: opID, opKind: "save_message", opReq: in,
-		finish: func(tx pgx.Tx, f FileInfo) (SavedMessage, error) {
+		finish: func(tx pgx.Tx, _ *recorder, f FileInfo) (SavedMessage, error) {
 			// Checked again where the copy commits: v may have left. The
 			// caption is read here too, so an edit made meanwhile is the
 			// one kept.

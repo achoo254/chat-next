@@ -109,6 +109,7 @@ func TestKBErrorMapping(t *testing.T) {
 		{&kb.DuplicateError{}, connect.CodeAlreadyExists, "kb_duplicate"},
 		{kb.ErrStorageFull, connect.CodeResourceExhausted, "kb_storage_full"},
 		{kb.ErrNoFile, connect.CodeFailedPrecondition, "kb_no_file"},
+		{kb.ErrPDFBlocked, connect.CodeFailedPrecondition, "kb_pdf_blocked"},
 	} {
 		var ce *connect.Error
 		if !errors.As(kbError(c.err), &ce) || ce.Code() != c.code || !strings.HasPrefix(ce.Message(), c.word+":") {

@@ -16,6 +16,8 @@ export const kbPaths = {
 	source: (chatId: number, seq: number) => paths.kb(`/m/${chatId}/${seq}`),
 	edit: (id: string) => paths.kb(`/d/${id}/edit`),
 	history: (id: string) => paths.kb(`/d/${id}/history`),
+	/** The document as slides; `slide` (from 1) opens on that one. */
+	present: (id: string, slide = 0) => paths.kb(slide > 0 ? `/d/${id}/present#${slide}` : `/d/${id}/present`),
 	/** A new note, in a collection; `draft` reopens an unsent one. */
 	newNote: (collectionId = "", draft = "") => {
 		const query = new URLSearchParams();
@@ -48,6 +50,7 @@ export type KbView =
 	| { readonly page: "doc"; readonly id: string }
 	| { readonly page: "edit"; readonly id: string }
 	| { readonly page: "history"; readonly id: string }
+	| { readonly page: "present"; readonly id: string }
 	/** The collection (?c=) and an unsent draft (?draft=) are read from the query. */
 	| { readonly page: "new" }
 	/** The undo token is read from ?undo=. */
@@ -84,7 +87,7 @@ export function parseKbView(rest: readonly string[]): KbView | null {
 	const id = rest[1] ?? "";
 	if (rest.length === 2 && head === "d" && KB_UUID.test(id)) return { page: "doc", id: id.toLowerCase() };
 	if (rest.length === 2 && head === "c" && KB_UUID.test(id)) return { page: "collection", id: id.toLowerCase() };
-	if (rest.length === 3 && head === "d" && KB_UUID.test(id) && (rest[2] === "edit" || rest[2] === "history")) return { page: rest[2], id: id.toLowerCase() };
+	if (rest.length === 3 && head === "d" && KB_UUID.test(id) && (rest[2] === "edit" || rest[2] === "history" || rest[2] === "present")) return { page: rest[2], id: id.toLowerCase() };
 	if (rest.length === 3 && head === "m") {
 		const chatId = positiveId(rest[1]);
 		const seq = positiveId(rest[2]);

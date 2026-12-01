@@ -374,10 +374,25 @@ const SCREENS: Record<string, string> = {
 	"kb-memory": kbPaths.memory(kbDemo.undoToken),
 	"kb-drafts": kbPaths.drafts(),
 	"kb-signout": paths.kb(),
+	"kb-pdf": kbPaths.doc(kbDemo.ids.warranty),
+	"kb-pdf-blocked": kbPaths.doc(kbDemo.ids.warranty),
+	"kb-present": kbPaths.present(kbDemo.ids.heater),
+	"kb-present-steps": kbPaths.present(kbDemo.ids.heater, 5),
+	"kb-shared-files": `/c/${design}`,
 };
 const at = params.get("at");
 kbDemo.kb.disabled = at?.startsWith("kb") !== true;
 if (at === "kb-read-only") kbDemo.kb.state = KbState.CHAT_READ;
+// A PDF shows in a frame here as nothing: the harness has no PDF viewer and no media host.
+kbDemo.kb.inlinePdfUrl = () => "about:blank";
+if (at === "kb-pdf-blocked") {
+	const warranty = kbDemo.kb.docs.get(kbDemo.ids.warranty)?.doc.file;
+	if (warranty !== undefined) {
+		warranty.pdfCheck = "active";
+		kbDemo.kb.fileTexts.set(warranty.id, "PHIẾU BẢO HÀNH\nMáy nước nóng gián tiếp 30 lít\n\nBảo hành bình chứa 5 năm, linh kiện điện 2 năm.\nKhông bảo hành khi tự ý tháo lắp hoặc dùng nguồn điện sai quy định.");
+	}
+}
+if (at === "kb-shared-files") window.localStorage.setItem(`kb:access:${f.selfId}`, "rw");
 if (!kbDemo.kb.disabled) window.localStorage.setItem(`kb:access:${f.selfId}`, at === "kb-read-only" ? "r" : "rw");
 // Edits kept on this device: one made from the heater's version 1 (now 2 on the server: a conflict) and a new note.
 if (at === "kb-conflict" || at === "kb-drafts" || at === "kb-signout") {
@@ -457,7 +472,11 @@ if (at === "settings-app") {
 	);
 }
 const screenPath = at === null ? undefined : SCREENS[at];
-if (screenPath !== undefined) window.history.replaceState(null, "", `${screenPath}${window.location.search}`);
+if (screenPath !== undefined) {
+	// A #fragment of the screen's address goes after the harness's own query.
+	const [pathOnly = "", fragment] = screenPath.split("#");
+	window.history.replaceState(null, "", `${pathOnly}${window.location.search}${fragment === undefined ? "" : `#${fragment}`}`);
+}
 
 const container = document.getElementById("root");
 if (container === null) throw new Error("harness is missing #root");
@@ -639,6 +658,15 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
 		await find(() => document.querySelector(".kb-search-form"));
 		navigate(kbPaths.search("máy nước nóng"));
 		await find(() => document.querySelector(".kb-hit"));
+	},
+	"kb-pdf": async () => {
+		await click("button", "Xem PDF");
+		await find(() => document.querySelector("iframe.kb-pdf-frame"));
+	},
+	"kb-shared-files": async () => {
+		await openInfo();
+		await click("aside.info .media-rows button", /^File/);
+		await find(() => document.querySelector("aside.info .sm-row button[title='Lưu vào Knowledge']"));
 	},
 	"kb-save": async () => {
 		await contextMenu(".msg", "Dashboard ổn định.");

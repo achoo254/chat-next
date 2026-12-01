@@ -33,6 +33,8 @@ option go_package = "app.local/server/gen/app/v1;appv1";
 //     the chat (a Telegram or Zalo file never downloaded); save its text.
 //   - failed_precondition kb_undo_expired, kb_undo_used, kb_undo_stale: a
 //     memory undo that can no longer be done (UndoKbMemory).
+//   - failed_precondition kb_pdf_blocked: the PDF is not shown in the
+//     browser (KbFile.pdf_check is not "safe"); its text and download stay.
 //
 // Every write takes an op_id (1 to 128 of A-Z a-z 0-9 . _ : -), chosen by
 // the client once per user action: the same op_id again returns the first
@@ -117,6 +119,9 @@ service KbService {
   // A short-lived download URL on the media host for a file the user may
   // read; the download checks the right again when it starts.
   rpc GetKbFileUrl(GetKbFileUrlRequest) returns (GetKbFileUrlResponse);
+  // The text extracted from a file the user may read (empty until its
+  // extraction is done): what is read where the file itself is not shown.
+  rpc GetKbFileText(GetKbFileTextRequest) returns (GetKbFileTextResponse);
 
   // Searches the user's own documents only (personal by default), words
   // with or without their accents; passages with the accents as typed come
@@ -197,6 +202,12 @@ message KbFile {
   int64 created_at = 7 [jstype = JS_NUMBER];
   // How much of the file's text search can find; unset where not told.
   KbFileText text = 8;
+  // For a PDF: whether the browser may show it itself. safe (nothing in it
+  // runs or starts by itself), active (a script, an action that starts by
+  // itself or an embedded file), unknown (part of it could not be read);
+  // empty for any other file and for a PDF not checked yet (asking its
+  // inline URL checks it).
+  string pdf_check = 9;
 }
 
 // The state of a file's text. Hidden content (comments, notes, hidden
@@ -315,6 +326,10 @@ message GetKbStatusResponse {
   // Bounds the client checks before it sends.
   int64 max_file_bytes = 7 [jstype = JS_NUMBER];
   int32 trash_days = 8;
+  // Origin of the Office editor embedded to view and edit Word, Excel and
+  // PowerPoint files (https, no path); empty when none is configured, and
+  // those files are then only downloaded.
+  string office_origin = 9;
 }
 
 message ListKbDocumentsRequest {
@@ -557,6 +572,17 @@ message CreateKbUploadRequest {
   // Chosen before the upload: the document is hidden from AI from the
   // moment it exists.
   bool hidden_from_ai = 8;
+  // Set: the PUT stores the next version of this document of the user's,
+  // a stored Word, Excel or PowerPoint file, instead of a new document
+  // (what the Office editor saves). The bytes must be of the kind of its
+  // current file and keep its name; lang, scope, collection_id,
+  // keep_duplicate and hidden_from_ai are not used. The same bytes as the
+  // current file store nothing.
+  string document_id = 9;
+  // With document_id: the version the edit started from (kb_conflict,
+  // answered by the PUT as HTTP 409 with that code, when another came
+  // since).
+  int32 base_version = 10;
 }
 
 message CreateKbUploadResponse {
@@ -577,6 +603,10 @@ message UploadKbFileResponse {
 
 message GetKbFileUrlRequest {
   string file_id = 1;
+  // A URL the browser shows in place rather than downloads: only for a PDF
+  // whose pdf_check is safe (kb_pdf_blocked otherwise; a PDF not checked
+  // yet is checked first).
+  bool inline = 2;
 }
 
 message GetKbFileUrlResponse {
@@ -584,6 +614,16 @@ message GetKbFileUrlResponse {
   // Unix seconds.
   int64 expires_at = 2 [jstype = JS_NUMBER];
   KbFile file = 3;
+}
+
+message GetKbFileTextRequest {
+  string file_id = 1;
+}
+
+message GetKbFileTextResponse {
+  string text = 1;
+  // How the extraction went; unset when none was queued.
+  KbFileText state = 2;
 }
 
 // Where a search looks; every scope holds only the user's own documents.

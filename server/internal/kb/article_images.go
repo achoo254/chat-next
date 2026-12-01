@@ -76,7 +76,7 @@ func (s *Service) ImportArticleImage(ctx context.Context, in ArticleImage) (File
 			}
 			return f, true, nil
 		},
-		finish: func(tx pgx.Tx, f FileInfo) (FileInfo, error) {
+		finish: func(tx pgx.Tx, _ *recorder, f FileInfo) (FileInfo, error) {
 			if _, err := tx.Exec(ctx, `UPDATE kb.files SET document_id = $2 WHERE id = $1`, f.ID, docID); err != nil {
 				return FileInfo{}, fmt.Errorf("kb: attach image: %w", err)
 			}

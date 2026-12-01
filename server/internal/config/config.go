@@ -121,6 +121,11 @@ type Config struct {
 	// (KB_TIKA_URL, http on the loopback, optional): empty keeps files
 	// without their text, so they are found by name only.
 	KBTikaURL string
+	// KBOfficeOrigin is the origin of the Office editor the web app embeds
+	// to view and edit Word, Excel and PowerPoint files (KB_OFFICE_ORIGIN,
+	// https://host with no path, optional): empty keeps those files to
+	// their download. It must allow the chat in its frame-ancestors.
+	KBOfficeOrigin string
 	// TelegramAPIID and TelegramAPIHash are the app registered at
 	// my.telegram.org (TELEGRAM_API_ID, TELEGRAM_API_HASH). With both set
 	// the bridge can connect Telegram accounts; with neither it offers no
@@ -512,6 +517,14 @@ func Load(lookup Lookup) (Config, error) {
 			errs = append(errs, invalid("KB_TIKA_URL", "must be http://<loopback address>:<port>"))
 		} else {
 			c.KBTikaURL = raw
+		}
+	}
+	if raw := get("KB_OFFICE_ORIGIN"); raw != "" {
+		u, err := url.Parse(raw)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+			errs = append(errs, invalid("KB_OFFICE_ORIGIN", "must be https://<host> with no path"))
+		} else {
+			c.KBOfficeOrigin = u.Scheme + "://" + u.Host
 		}
 	}
 

@@ -43,7 +43,7 @@ export default function KbSaveDialog({ target, onClose }: { target: KbSaveTarget
 			},
 			() => {
 				// Unknown: the save itself tells whether it may write.
-				if (active) setStatus({ state: "unknown", hold: false, readable: true, writable: true, filesEnabled: true, maxFileBytes: 0, trashDays: 30 });
+				if (active) setStatus({ state: "unknown", hold: false, readable: true, writable: true, filesEnabled: true, maxFileBytes: 0, trashDays: 30, officeOrigin: "" });
 			},
 		);
 		return () => {

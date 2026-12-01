@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"app.local/server/internal/media"
 	"github.com/jackc/pgx/v5"
@@ -100,7 +101,7 @@ func (s *Service) UploadFile(ctx context.Context, v Viewer, in NewFile, opID str
 			return checkNewFile[StoredFile](ctx, s, tx, v, opID, "upload_file", req, sp.sha256, in.KeepDuplicate)
 		},
 		opID: opID, opKind: "upload_file", opReq: req,
-		finish: func(tx pgx.Tx, f FileInfo) (StoredFile, error) {
+		finish: func(tx pgx.Tx, _ *recorder, f FileInfo) (StoredFile, error) {
 			return s.fileDocument(ctx, tx, v, f, doc, "")
 		},
 	})
@@ -315,6 +316,14 @@ func SetDownloadHeaders(h http.Header, f FileInfo) {
 	h.Set("Cache-Control", "private, no-cache")
 	h.Set("Content-Length", strconv.FormatInt(f.Size, 10))
 	h.Set("Content-Disposition", contentDisposition(f.Name))
+}
+
+// SetInlinePDFHeaders sets the headers of a PDF checked safe (PDFSafe)
+// shown in place by the browser's own viewer: those of a download, sandbox
+// included (Chrome still shows the PDF inside it), but inline.
+func SetInlinePDFHeaders(h http.Header, f FileInfo) {
+	SetDownloadHeaders(h, f)
+	h.Set("Content-Disposition", strings.Replace(contentDisposition(f.Name), "attachment", "inline", 1))
 }
 
 // contentDisposition is an attachment named name (RFC 6266; non-ASCII

@@ -273,4 +273,26 @@ describe("«Lưu vào Knowledge»", () => {
 		const menu = await screen.findByRole("menu", { name: "Thao tác với tin" });
 		expect(within(menu).queryByRole("menuitem", { name: "Lưu vào Knowledge" })).toBeNull();
 	});
+
+	it("is offered beside a file in the chat's shared files, for the kinds Knowledge keeps", async () => {
+		const s = setup();
+		seed(s);
+		s.fixture.enableMedia(2 ** 30);
+		const friend = s.fixture.addUser("Thợ điện nước");
+		const chatId = s.fixture.createChat(ChatType.PRIVATE, "", [s.fixture.selfId, friend]);
+		// The dialog host outlives each test: a message other than the first keeps an earlier test's dialog out.
+		s.fixture.send(friend, chatId, "Gửi anh phiếu bảo hành");
+		const seq = s.fixture.sendFile(friend, chatId, { kind: "document", name: "Phiếu bảo hành.pdf", mimeType: "application/pdf", bytes: new Uint8Array(64) });
+		s.fixture.sendFile(friend, chatId, { kind: "document", name: "cau-hinh.yml", mimeType: "text/yaml", bytes: new Uint8Array(64) });
+		open(s, `/c/${chatId}`);
+		const info = await screen.findByRole("complementary", { name: "Thông tin" }, LONG);
+		await userEvent.click(await within(info).findByRole("button", { name: /^File\s*2$/ }, LONG));
+		const panel = await screen.findByRole("tabpanel", {}, LONG);
+		expect(within(panel).queryByRole("button", { name: "Lưu vào Knowledge: cau-hinh.yml" })).toBeNull();
+		await userEvent.click(await within(panel).findByRole("button", { name: "Lưu vào Knowledge: Phiếu bảo hành.pdf" }, LONG));
+		const dialog = await screen.findByRole("dialog", { name: "Lưu vào Knowledge" }, LONG);
+		await userEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
+		expect(await within(dialog).findByText(/Đã lưu vào Knowledge/, {}, LONG)).toBeTruthy();
+		expect(s.kb.calls.filter((c) => c.startsWith("save:"))).toEqual([expect.stringMatching(new RegExp(`^save:${chatId}:${seq}:file:`))]);
+	});
 });

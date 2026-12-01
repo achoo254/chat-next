@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -97,6 +98,12 @@ type kbGrant struct {
 	Keep    bool     `json:"d,omitempty"`
 	Hidden  bool     `json:"h,omitempty"`
 	OpID    string   `json:"o,omitempty"`
+	// Inline: the download is shown in place (a PDF checked safe).
+	Inline bool `json:"i,omitempty"`
+	// Doc and Base: the upload is the next version of this document, made
+	// from version Base.
+	Doc  string `json:"x,omitempty"`
+	Base int    `json:"b,omitempty"`
 }
 
 const (
@@ -147,14 +154,21 @@ func (t *KBTransfers) open(token, kind string) (kbGrant, error) {
 	return g, nil
 }
 
-// downloadURL signs a download URL of a file v may read now.
-func (t *KBTransfers) downloadURL(ctx context.Context, v kb.Viewer, fileID string) (*appv1.GetKbFileUrlResponse, error) {
-	f, err := t.kb.StatFile(ctx, v, fileID)
+// downloadURL signs a download URL of a file v may read now; inline, a URL
+// that shows a PDF checked safe in place.
+func (t *KBTransfers) downloadURL(ctx context.Context, v kb.Viewer, fileID string, inline bool) (*appv1.GetKbFileUrlResponse, error) {
+	var f kb.FileInfo
+	var err error
+	if inline {
+		f, err = t.kb.ViewablePDF(ctx, v, fileID)
+	} else {
+		f, err = t.kb.StatFile(ctx, v, fileID)
+	}
 	if err != nil {
 		return nil, err
 	}
 	expires := t.now().Add(kbDownloadTTL).Unix()
-	token := t.sign(kbGrant{Kind: kbGrantDownload, Tenant: t.tenantID, Viewer: v.UserID, Expires: expires, File: f.ID})
+	token := t.sign(kbGrant{Kind: kbGrantDownload, Tenant: t.tenantID, Viewer: v.UserID, Expires: expires, File: f.ID, Inline: inline})
 	return &appv1.GetKbFileUrlResponse{Url: t.origin + KBDownloadPrefix + token, ExpiresAt: expires, File: kbFileMessage(&f)}, nil
 }
 
@@ -182,6 +196,9 @@ func (t *KBTransfers) uploadURL(ctx context.Context, v kb.Viewer, m *appv1.Creat
 	if err != nil {
 		return nil, err
 	}
+	if m.GetDocumentId() != "" && m.GetBaseVersion() < 1 {
+		return nil, fmt.Errorf("%w: a new version needs its base version", kb.ErrInvalid)
+	}
 	// A closed switch refuses here already rather than after the upload.
 	st, err := t.kb.Status(ctx)
 	if err != nil {
@@ -200,6 +217,7 @@ func (t *KBTransfers) uploadURL(ctx context.Context, v kb.Viewer, m *appv1.Creat
 	token := t.sign(kbGrant{
 		Kind: kbGrantUpload, Tenant: t.tenantID, Viewer: v.UserID, Expires: expires,
 		Name: name, Lang: in.Lang, Scope: in.Scope, Coll: in.CollectionID, Keep: m.GetKeepDuplicate(), Hidden: m.GetHiddenFromAi(), OpID: opID,
+		Doc: m.GetDocumentId(), Base: int(m.GetBaseVersion()),
 	})
 	return &appv1.CreateKbUploadResponse{Url: t.origin + KBUploadPrefix + token, ExpiresAt: expires}, nil
 }
@@ -233,7 +251,12 @@ func (t *KBTransfers) serveDownload(w http.ResponseWriter, r *http.Request, toke
 		kbHTTPError(w, http.StatusForbidden, "kb_bad_url", "the link is not valid or has expired")
 		return
 	}
-	dl, err := t.kb.OpenFile(r.Context(), kb.Viewer{UserID: g.Viewer}, g.File)
+	open := t.kb.OpenFile
+	if g.Inline {
+		// Signed inline only for a PDF checked safe; checked again as it opens.
+		open = t.kb.OpenViewablePDF
+	}
+	dl, err := open(r.Context(), kb.Viewer{UserID: g.Viewer}, g.File)
 	if err != nil {
 		t.writeError(w, r, err)
 		return
@@ -241,7 +264,11 @@ func (t *KBTransfers) serveDownload(w http.ResponseWriter, r *http.Request, toke
 	defer func() { _ = dl.Body.Close() }()
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Now().Add(kbTransferTimeout)) // best effort: not every writer supports deadlines
-	kb.SetDownloadHeaders(w.Header(), dl.File)
+	if g.Inline {
+		kb.SetInlinePDFHeaders(w.Header(), dl.File)
+	} else {
+		kb.SetDownloadHeaders(w.Header(), dl.File)
+	}
 	w.WriteHeader(http.StatusOK)
 	if r.Method == http.MethodHead {
 		return
@@ -261,9 +288,14 @@ func (t *KBTransfers) serveUpload(w http.ResponseWriter, r *http.Request, token 
 	deadline := time.Now().Add(kbTransferTimeout)
 	_ = rc.SetReadDeadline(deadline) // best effort: not every writer supports deadlines
 	_ = rc.SetWriteDeadline(deadline)
-	stored, err := t.kb.UploadFile(r.Context(), kb.Viewer{UserID: g.Viewer}, kb.NewFile{
-		Name: g.Name, Body: r.Body, Lang: g.Lang, Scope: g.Scope, CollectionID: g.Coll, KeepDuplicate: g.Keep, HiddenFromAI: g.Hidden,
-	}, g.OpID)
+	var stored kb.StoredFile
+	if g.Doc != "" {
+		stored, err = t.kb.UploadVersion(r.Context(), kb.Viewer{UserID: g.Viewer}, kb.FileVersion{DocumentID: g.Doc, BaseVersion: g.Base, Body: r.Body}, g.OpID)
+	} else {
+		stored, err = t.kb.UploadFile(r.Context(), kb.Viewer{UserID: g.Viewer}, kb.NewFile{
+			Name: g.Name, Body: r.Body, Lang: g.Lang, Scope: g.Scope, CollectionID: g.Coll, KeepDuplicate: g.Keep, HiddenFromAI: g.Hidden,
+		}, g.OpID)
+	}
 	var dup *kb.DuplicateError
 	switch {
 	case errors.As(err, &dup):
