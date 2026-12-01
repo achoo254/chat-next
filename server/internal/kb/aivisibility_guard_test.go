@@ -1,0 +1,97 @@
+package kb
+
+import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// aiPackages are the server packages that send content out for AI or Jev:
+// the MCP endpoint, the machine API (tunelo), the advisor and assistants,
+// the reply assistant and the hooks that ask Jev. A new one goes here.
+var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "hooks", "chat"}
+
+// aiReads are the only calls of the knowledge base those packages may
+// make: each reads for AI right before the send and leaves out what is
+// hidden from AI.
+var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices"}
+
+// No package on a path to AI reads the knowledge base around the hidden
+// from AI rule: it either does not use package kb, or calls only aiReads.
+// Its own SQL never reaches the kb tables either (TestNoQueryOutsidePackage).
+func TestAIPathsReadOnlyThroughTheAIGate(t *testing.T) {
+	typ := reflect.TypeFor[*Service]()
+	var forbidden []string
+	for i := range typ.NumMethod() {
+		if name := typ.Method(i).Name; !slices.Contains(aiReads, name) {
+			forbidden = append(forbidden, name)
+		}
+	}
+	for _, pkg := range aiPackages {
+		dir := filepath.Join(serverRoot, "internal", pkg)
+		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("%s: no Go files (%v)", dir, err)
+		}
+		for _, path := range files {
+			if strings.HasSuffix(path, "_test.go") {
+				continue
+			}
+			for _, bad := range kbCallsOutsideGate(t, path, forbidden) {
+				t.Errorf("%s calls kb %s: content for AI goes through %v only", path, bad, aiReads)
+			}
+		}
+	}
+}
+
+// kbCallsOutsideGate returns the forbidden knowledge base methods a file
+// that imports package kb names. Without type information any selector of
+// that name counts: a false alarm is renamed, a miss is a leak.
+func kbCallsOutsideGate(t *testing.T, path string, forbidden []string) []string {
+	t.Helper()
+	src, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), path, src, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	imports := false
+	for _, imp := range file.Imports {
+		if p, _ := strconv.Unquote(imp.Path.Value); p == "app.local/server/internal/kb" {
+			imports = true
+		}
+	}
+	if !imports {
+		return nil
+	}
+	var out []string
+	ast.Inspect(file, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok && slices.Contains(forbidden, sel.Sel.Name) {
+			out = append(out, sel.Sel.Name)
+		}
+		return true
+	})
+	return out
+}
+
+// The guard itself catches a package that reads around the gate.
+func TestAIGateGuardCatchesABypass(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "leak.go")
+	src := "package leak\n\nimport \"app.local/server/internal/kb\"\n\nfunc f(s *kb.Service) { _, _ = s.GetDocument(nil, kb.Viewer{}, \"\") }\n"
+	if err := os.WriteFile(path, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := kbCallsOutsideGate(t, path, []string{"GetDocument"}); !slices.Equal(got, []string{"GetDocument"}) {
+		t.Fatalf("found %v", got)
+	}
+}

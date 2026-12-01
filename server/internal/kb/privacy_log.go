@@ -79,6 +79,14 @@ const (
 	// a live share link) got version Version. A restored copy whose text
 	// is older stops being shared, so text taken out is not shown again.
 	EventSharedEdit = "shared-edit"
+	// EventHideDocument: the document was hidden from AI.
+	EventHideDocument = "hide-document"
+	// EventHideCollection: the collection (and all under it) was hidden
+	// from AI.
+	EventHideCollection = "hide-collection"
+	// EventHideChat: User hid chat Chat, which documents were saved from,
+	// from AI (or the chat went while hidden).
+	EventHideChat = "hide-chat"
 )
 
 // Event is the least that replays a change: ids, its kind and its time,
@@ -89,6 +97,7 @@ type Event struct {
 	Coll string `json:"c,omitempty"`
 	To   string `json:"to,omitempty"`
 	User int64  `json:"u,omitempty"`
+	Chat int64  `json:"ch,omitempty"`
 	// Version is the version a shared edit wrote.
 	Version int   `json:"n,omitempty"`
 	At      int64 `json:"t"`

@@ -56,7 +56,9 @@ const documentColumns = `d.id::text, d.owner_id, d.scope, COALESCE(d.collection_
 	ARRAY(SELECT t.tag FROM kb.tags t WHERE t.document_id = d.id ORDER BY t.tag),
 	d.created_at, d.updated_at, d.deleted_at,
 	(SELECT jsonb_build_object('id', f.id, 'document_id', f.document_id, 'name', f.original_name, 'mime', f.mime,
-			'size', f.size, 'sha256', f.sha256, 'created_at', f.created_at)
+			'size', f.size, 'sha256', f.sha256, 'created_at', f.created_at,
+			'extraction', (SELECT jsonb_build_object('state', e.state, 'status', e.status, 'missing', to_jsonb(e.missing))
+				FROM kb.extractions e WHERE e.file_id = f.id))
 		FROM (SELECT v.file_id FROM kb.versions v WHERE v.document_id = d.id ORDER BY v.version DESC LIMIT 1) lv
 		JOIN kb.files f ON f.id = lv.file_id AND f.state = 'ready')`
 

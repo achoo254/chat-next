@@ -218,6 +218,7 @@ func makeAllPrivate(ctx context.Context, tx pgx.Tx) error {
 		`UPDATE kb.share_links SET revoked_at = now() WHERE revoked_at IS NULL`,
 		`UPDATE kb.documents SET is_public = false, indexable = false, hidden_from_ai = true`,
 		`UPDATE kb.collections SET hidden_from_ai = true`,
+		`UPDATE kb.chat_ai_snapshots SET hidden_from_ai = true`,
 	} {
 		if _, err := tx.Exec(ctx, q); err != nil {
 			return fmt.Errorf("kb: replay: %w", err)
@@ -387,6 +388,22 @@ func applyEvent(ctx context.Context, tx pgx.Tx, tenantID string, ev Event, commi
 		}
 		if err := run(`UPDATE kb.share_links l SET revoked_at = now() WHERE l.document_id = $1::uuid AND l.revoked_at IS NULL
 			AND coalesce((SELECT max(v.version) FROM kb.versions v WHERE v.document_id = l.document_id), 0) < $2`, ev.Doc, ev.Version); err != nil {
+			return err
+		}
+	case EventHideDocument:
+		if err := run(`UPDATE kb.documents SET hidden_from_ai = true WHERE id = $1::uuid`, ev.Doc); err != nil {
+			return err
+		}
+	case EventHideCollection:
+		if err := run(`UPDATE kb.collections SET hidden_from_ai = true WHERE id = $1::uuid`, ev.Coll); err != nil {
+			return err
+		}
+	case EventHideChat:
+		// Kept even when the membership in the restored copy says shown:
+		// the rule hides a document when either says hidden.
+		if err := run(`INSERT INTO kb.chat_ai_snapshots (tenant_id, user_id, chat_id, hidden_from_ai, updated_at)
+			SELECT $1, $2, $3, true, to_timestamp($4) WHERE EXISTS (SELECT 1 FROM public.users WHERE id = $2)
+			ON CONFLICT (user_id, chat_id) DO UPDATE SET hidden_from_ai = true`, tenantID, ev.User, ev.Chat, ev.At); err != nil {
 			return err
 		}
 	case EventDeleteAccount:

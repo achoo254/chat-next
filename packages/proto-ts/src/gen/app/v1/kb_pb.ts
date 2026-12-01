@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/v1/kb.proto.
  */
 export const file_app_v1_kb: GenFile = /*@__PURE__*/
-  fileDesc("Cg9hcHAvdjEva2IucHJvdG8SBmFwcC52MSJ/CgZLYkZpbGUSCgoCaWQYASABKAkSEwoLZG9jdW1lbnRfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIMCgRtaW1lGAQgASgJEhAKBHNpemUYBSABKANCAjACEg4KBnNoYTI1NhgGIAEoCRIWCgpjcmVhdGVkX2F0GAcgASgDQgIwAiLIAwoKS2JEb2N1bWVudBIKCgJpZBgBIAEoCRIUCghvd25lcl9pZBgCIAEoA0ICMAISHgoFc2NvcGUYAyABKA4yDy5hcHAudjEuS2JTY29wZRIVCg1jb2xsZWN0aW9uX2lkGAQgASgJEg0KBXRpdGxlGAUgASgJEiQKBGtpbmQYBiABKA4yFi5hcHAudjEuS2JEb2N1bWVudEtpbmQSDAoEbGFuZxgHIAEoCRIcChR0cmFuc2xhdGlvbl9ncm91cF9pZBgIIAEoCRIRCglpc19wdWJsaWMYCSABKAgSEQoJaW5kZXhhYmxlGAogASgIEhYKDmhpZGRlbl9mcm9tX2FpGAsgASgIEhMKC2F1dGhvcl9uYW1lGAwgASgJEhIKCnNvcnRfb3JkZXIYDSABKAUSDwoHdmVyc2lvbhgOIAEoBRIMCgR0YWdzGA8gAygJEhYKCmNyZWF0ZWRfYXQYECABKANCAjACEhYKCnVwZGF0ZWRfYXQYESABKANCAjACEhYKCmRlbGV0ZWRfYXQYEiABKANCAjACEhQKCHB1cmdlX2F0GBMgASgDQgIwAhIcCgRmaWxlGBQgASgLMg4uYXBwLnYxLktiRmlsZSKoAQoMS2JDb2xsZWN0aW9uEgoKAmlkGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEhIKCnNvcnRfb3JkZXIYBCABKAUSFgoOaGlkZGVuX2Zyb21fYWkYBSABKAgSDwoHcHVycG9zZRgGIAEoCRIWCgpjcmVhdGVkX2F0GAcgASgDQgIwAhIWCgp1cGRhdGVkX2F0GAggASgDQgIwAiIvCglLYkxpbmtSZWYSEwoLZG9jdW1lbnRfaWQYASABKAkSDQoFdGl0bGUYAiABKAkiSgoMS2JDaGF0U291cmNlEhMKB2NoYXRfaWQYASABKANCAjACEg8KA3NlcRgCIAEoA0ICMAISFAoIc2F2ZWRfYXQYAyABKANCAjACIroBCg1LYlZlcnNpb25JbmZvEg8KB3ZlcnNpb24YASABKAUSDQoFdGl0bGUYAiABKAkSFQoJYXV0aG9yX2lkGAMgASgDQgIwAhILCgN2aWEYBCABKAkSDwoHYWlfbWFkZRgFIAEoCBIPCgdzdW1tYXJ5GAYgASgJEhUKDXJlc3RvcmVkX2Zyb20YByABKAUSFAoMY29udGVudF9oYXNoGAggASgJEhYKCmNyZWF0ZWRfYXQYCSABKANCAjACIhQKEkdldEtiU3RhdHVzUmVxdWVzdCK+AQoTR2V0S2JTdGF0dXNSZXNwb25zZRIeCgVzdGF0ZRgBIAEoDjIPLmFwcC52MS5LYlN0YXRlEgwKBGhvbGQYAiABKAgSEAoIcmVhZGFibGUYAyABKAgSEAoId3JpdGFibGUYBCABKAgSDgoGc2hhcmVkGAUgASgIEhUKDWZpbGVzX2VuYWJsZWQYBiABKAgSGgoObWF4X2ZpbGVfYnl0ZXMYByABKANCAjACEhIKCnRyYXNoX2RheXMYCCABKAUiOAoWTGlzdEtiRG9jdW1lbnRzUmVxdWVzdBIeCgVzY29wZRgBIAEoDjIPLmFwcC52MS5LYlNjb3BlIkAKF0xpc3RLYkRvY3VtZW50c1Jlc3BvbnNlEiUKCWRvY3VtZW50cxgBIAMoCzISLmFwcC52MS5LYkRvY3VtZW50IhoKGExpc3RLYkNvbGxlY3Rpb25zUmVxdWVzdCJGChlMaXN0S2JDb2xsZWN0aW9uc1Jlc3BvbnNlEikKC2NvbGxlY3Rpb25zGAEgAygLMhQuYXBwLnYxLktiQ29sbGVjdGlvbiITChFMaXN0S2JQaW5zUmVxdWVzdCI7ChJMaXN0S2JQaW5zUmVzcG9uc2USJQoJZG9jdW1lbnRzGAEgAygLMhIuYXBwLnYxLktiRG9jdW1lbnQiFAoSTGlzdEtiVHJhc2hSZXF1ZXN0IjwKE0xpc3RLYlRyYXNoUmVzcG9uc2USJQoJZG9jdW1lbnRzGAEgAygLMhIuYXBwLnYxLktiRG9jdW1lbnQiIgoUR2V0S2JEb2N1bWVudFJlcXVlc3QSCgoCaWQYASABKAki1wIKFUdldEtiRG9jdW1lbnRSZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmFwcC52MS5LYkRvY3VtZW50EhAKCG1hcmtkb3duGAIgASgJEiMKCG91dGdvaW5nGAMgAygLMhEuYXBwLnYxLktiTGlua1JlZhIkCgliYWNrbGlua3MYBCADKAsyES5hcHAudjEuS2JMaW5rUmVmEiUKB3NvdXJjZXMYBSADKAsyFC5hcHAudjEuS2JDaGF0U291cmNlEkAKCmltYWdlX3VybHMYBiADKAsyLC5hcHAudjEuR2V0S2JEb2N1bWVudFJlc3BvbnNlLkltYWdlVXJsc0VudHJ5EiAKFGltYWdlX3VybHNfZXhwaXJlX2F0GAcgASgDQgIwAhowCg5JbWFnZVVybHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIiMKFUxpc3RLYlZlcnNpb25zUmVxdWVzdBIKCgJpZBgBIAEoCSJBChZMaXN0S2JWZXJzaW9uc1Jlc3BvbnNlEicKCHZlcnNpb25zGAEgAygLMhUuYXBwLnYxLktiVmVyc2lvbkluZm8iMgoTR2V0S2JWZXJzaW9uUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgFIlAKFEdldEtiVmVyc2lvblJlc3BvbnNlEiYKB3ZlcnNpb24YASABKAsyFS5hcHAudjEuS2JWZXJzaW9uSW5mbxIQCghtYXJrZG93bhgCIAEoCSK0AQoXQ3JlYXRlS2JEb2N1bWVudFJlcXVlc3QSDQoFdGl0bGUYASABKAkSEAoIbWFya2Rvd24YAiABKAkSJAoEa2luZBgDIAEoDjIWLmFwcC52MS5LYkRvY3VtZW50S2luZBIMCgRsYW5nGAQgASgJEh4KBXNjb3BlGAUgASgOMg8uYXBwLnYxLktiU2NvcGUSFQoNY29sbGVjdGlvbl9pZBgGIAEoCRINCgVvcF9pZBgHIAEoCSJAChhDcmVhdGVLYkRvY3VtZW50UmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5hcHAudjEuS2JEb2N1bWVudCJ6ChVFZGl0S2JEb2N1bWVudFJlcXVlc3QSCgoCaWQYASABKAkSFAoMYmFzZV92ZXJzaW9uGAIgASgFEg0KBXRpdGxlGAMgASgJEhAKCG1hcmtkb3duGAQgASgJEg8KB3N1bW1hcnkYBSABKAkSDQoFb3BfaWQYBiABKAkiPgoWRWRpdEtiRG9jdW1lbnRSZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmFwcC52MS5LYkRvY3VtZW50IlsKF1Jlc3RvcmVLYlZlcnNpb25SZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3ZlcnNpb24YAiABKAUSFAoMYmFzZV92ZXJzaW9uGAMgASgFEg0KBW9wX2lkGAQgASgJIkAKGFJlc3RvcmVLYlZlcnNpb25SZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmFwcC52MS5LYkRvY3VtZW50Il0KFU1vdmVLYkRvY3VtZW50UmVxdWVzdBIKCgJpZBgBIAEoCRIVCg1jb2xsZWN0aW9uX2lkGAIgASgJEhIKCnNvcnRfb3JkZXIYAyABKAUSDQoFb3BfaWQYBCABKAkiPgoWTW92ZUtiRG9jdW1lbnRSZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmFwcC52MS5LYkRvY3VtZW50IlYKGVNldEtiRG9jdW1lbnRTY29wZVJlcXVlc3QSCgoCaWQYASABKAkSHgoFc2NvcGUYAiABKA4yDy5hcHAudjEuS2JTY29wZRINCgVvcF9pZBgDIAEoCSJCChpTZXRLYkRvY3VtZW50U2NvcGVSZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmFwcC52MS5LYkRvY3VtZW50IkMKGFNldEtiRG9jdW1lbnRUYWdzUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgR0YWdzGAIgAygJEg0KBW9wX2lkGAMgASgJIkEKGVNldEtiRG9jdW1lbnRUYWdzUmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5hcHAudjEuS2JEb2N1bWVudCI/ChJTZXRLYlBpbm5lZFJlcXVlc3QSCgoCaWQYASABKAkSDgoGcGlubmVkGAIgASgIEg0KBW9wX2lkGAMgASgJIhUKE1NldEtiUGlubmVkUmVzcG9uc2UiXwoZQ3JlYXRlS2JDb2xsZWN0aW9uUmVxdWVzdBIMCgRuYW1lGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCRISCgpzb3J0X29yZGVyGAMgASgFEg0KBW9wX2lkGAQgASgJIkYKGkNyZWF0ZUtiQ29sbGVjdGlvblJlc3BvbnNlEigKCmNvbGxlY3Rpb24YASABKAsyFC5hcHAudjEuS2JDb2xsZWN0aW9uIlsKF01vdmVLYkNvbGxlY3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXBhcmVudF9pZBgCIAEoCRISCgpzb3J0X29yZGVyGAMgASgFEg0KBW9wX2lkGAQgASgJIkQKGE1vdmVLYkNvbGxlY3Rpb25SZXNwb25zZRIoCgpjb2xsZWN0aW9uGAEgASgLMhQuYXBwLnYxLktiQ29sbGVjdGlvbiIzChZUcmFzaEtiRG9jdW1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBW9wX2lkGAIgASgJIj8KF1RyYXNoS2JEb2N1bWVudFJlc3BvbnNlEiQKCGRvY3VtZW50GAEgASgLMhIuYXBwLnYxLktiRG9jdW1lbnQiNQoYUmVzdG9yZUtiRG9jdW1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBW9wX2lkGAIgASgJIkEKGVJlc3RvcmVLYkRvY3VtZW50UmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5hcHAudjEuS2JEb2N1bWVudCIzChZQdXJnZUtiRG9jdW1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBW9wX2lkGAIgASgJIhkKF1B1cmdlS2JEb2N1bWVudFJlc3BvbnNlIskBChhTYXZlS2JGcm9tTWVzc2FnZVJlcXVlc3QSEwoHY2hhdF9pZBgBIAEoA0ICMAISDwoDc2VxGAIgASgDQgIwAhIMCgRmaWxlGAMgASgIEg0KBXRpdGxlGAQgASgJEgwKBGxhbmcYBSABKAkSHgoFc2NvcGUYBiABKA4yDy5hcHAudjEuS2JTY29wZRIVCg1jb2xsZWN0aW9uX2lkGAcgASgJEhYKDmtlZXBfZHVwbGljYXRlGAggASgIEg0KBW9wX2lkGAkgASgJIoMBChlTYXZlS2JGcm9tTWVzc2FnZVJlc3BvbnNlEiQKCGRvY3VtZW50GAEgASgLMhIuYXBwLnYxLktiRG9jdW1lbnQSHAoEZmlsZRgCIAEoCzIOLmFwcC52MS5LYkZpbGUSIgoKZHVwbGljYXRlcxgDIAMoCzIOLmFwcC52MS5LYkZpbGUiowEKFUNyZWF0ZUtiVXBsb2FkUmVxdWVzdBIMCgRuYW1lGAEgASgJEhAKBHNpemUYAiABKANCAjACEgwKBGxhbmcYAyABKAkSHgoFc2NvcGUYBCABKA4yDy5hcHAudjEuS2JTY29wZRIVCg1jb2xsZWN0aW9uX2lkGAUgASgJEhYKDmtlZXBfZHVwbGljYXRlGAYgASgIEg0KBW9wX2lkGAcgASgJIj0KFkNyZWF0ZUtiVXBsb2FkUmVzcG9uc2USCwoDdXJsGAEgASgJEhYKCmV4cGlyZXNfYXQYAiABKANCAjACIn4KFFVwbG9hZEtiRmlsZVJlc3BvbnNlEiQKCGRvY3VtZW50GAEgASgLMhIuYXBwLnYxLktiRG9jdW1lbnQSHAoEZmlsZRgCIAEoCzIOLmFwcC52MS5LYkZpbGUSIgoKZHVwbGljYXRlcxgDIAMoCzIOLmFwcC52MS5LYkZpbGUiJgoTR2V0S2JGaWxlVXJsUmVxdWVzdBIPCgdmaWxlX2lkGAEgASgJIlkKFEdldEtiRmlsZVVybFJlc3BvbnNlEgsKA3VybBgBIAEoCRIWCgpleHBpcmVzX2F0GAIgASgDQgIwAhIcCgRmaWxlGAMgASgLMg4uYXBwLnYxLktiRmlsZSp4CgdLYlN0YXRlEhgKFEtCX1NUQVRFX1VOU1BFQ0lGSUVEEAASEwoPS0JfU1RBVEVfTEVHQUNZEAESEwoPS0JfU1RBVEVfRlJPWkVOEAISFgoSS0JfU1RBVEVfQ0hBVF9SRUFEEAMSEQoNS0JfU1RBVEVfQ0hBVBAEKlAKB0tiU2NvcGUSGAoUS0JfU0NPUEVfVU5TUEVDSUZJRUQQABIVChFLQl9TQ09QRV9QRVJTT05BTBABEhQKEEtCX1NDT1BFX0xJQlJBUlkQAiraAQoOS2JEb2N1bWVudEtpbmQSIAocS0JfRE9DVU1FTlRfS0lORF9VTlNQRUNJRklFRBAAEhkKFUtCX0RPQ1VNRU5UX0tJTkRfTk9URRABEhwKGEtCX0RPQ1VNRU5UX0tJTkRfUFJPQ0VTUxACEhsKF0tCX0RPQ1VNRU5UX0tJTkRfT0ZGSUNFEAMSGAoUS0JfRE9DVU1FTlRfS0lORF9MQUIQBBIYChRLQl9ET0NVTUVOVF9LSU5EX1dFQhAFEhwKGEtCX0RPQ1VNRU5UX0tJTkRfSk9VUk5FWRAGMvMOCglLYlNlcnZpY2USRgoLR2V0S2JTdGF0dXMSGi5hcHAudjEuR2V0S2JTdGF0dXNSZXF1ZXN0GhsuYXBwLnYxLkdldEtiU3RhdHVzUmVzcG9uc2USUgoPTGlzdEtiRG9jdW1lbnRzEh4uYXBwLnYxLkxpc3RLYkRvY3VtZW50c1JlcXVlc3QaHy5hcHAudjEuTGlzdEtiRG9jdW1lbnRzUmVzcG9uc2USWAoRTGlzdEtiQ29sbGVjdGlvbnMSIC5hcHAudjEuTGlzdEtiQ29sbGVjdGlvbnNSZXF1ZXN0GiEuYXBwLnYxLkxpc3RLYkNvbGxlY3Rpb25zUmVzcG9uc2USQwoKTGlzdEtiUGlucxIZLmFwcC52MS5MaXN0S2JQaW5zUmVxdWVzdBoaLmFwcC52MS5MaXN0S2JQaW5zUmVzcG9uc2USRgoLTGlzdEtiVHJhc2gSGi5hcHAudjEuTGlzdEtiVHJhc2hSZXF1ZXN0GhsuYXBwLnYxLkxpc3RLYlRyYXNoUmVzcG9uc2USTAoNR2V0S2JEb2N1bWVudBIcLmFwcC52MS5HZXRLYkRvY3VtZW50UmVxdWVzdBodLmFwcC52MS5HZXRLYkRvY3VtZW50UmVzcG9uc2USTwoOTGlzdEtiVmVyc2lvbnMSHS5hcHAudjEuTGlzdEtiVmVyc2lvbnNSZXF1ZXN0Gh4uYXBwLnYxLkxpc3RLYlZlcnNpb25zUmVzcG9uc2USSQoMR2V0S2JWZXJzaW9uEhsuYXBwLnYxLkdldEtiVmVyc2lvblJlcXVlc3QaHC5hcHAudjEuR2V0S2JWZXJzaW9uUmVzcG9uc2USVQoQQ3JlYXRlS2JEb2N1bWVudBIfLmFwcC52MS5DcmVhdGVLYkRvY3VtZW50UmVxdWVzdBogLmFwcC52MS5DcmVhdGVLYkRvY3VtZW50UmVzcG9uc2USTwoORWRpdEtiRG9jdW1lbnQSHS5hcHAudjEuRWRpdEtiRG9jdW1lbnRSZXF1ZXN0Gh4uYXBwLnYxLkVkaXRLYkRvY3VtZW50UmVzcG9uc2USVQoQUmVzdG9yZUtiVmVyc2lvbhIfLmFwcC52MS5SZXN0b3JlS2JWZXJzaW9uUmVxdWVzdBogLmFwcC52MS5SZXN0b3JlS2JWZXJzaW9uUmVzcG9uc2USTwoOTW92ZUtiRG9jdW1lbnQSHS5hcHAudjEuTW92ZUtiRG9jdW1lbnRSZXF1ZXN0Gh4uYXBwLnYxLk1vdmVLYkRvY3VtZW50UmVzcG9uc2USWwoSU2V0S2JEb2N1bWVudFNjb3BlEiEuYXBwLnYxLlNldEtiRG9jdW1lbnRTY29wZVJlcXVlc3QaIi5hcHAudjEuU2V0S2JEb2N1bWVudFNjb3BlUmVzcG9uc2USWAoRU2V0S2JEb2N1bWVudFRhZ3MSIC5hcHAudjEuU2V0S2JEb2N1bWVudFRhZ3NSZXF1ZXN0GiEuYXBwLnYxLlNldEtiRG9jdW1lbnRUYWdzUmVzcG9uc2USRgoLU2V0S2JQaW5uZWQSGi5hcHAudjEuU2V0S2JQaW5uZWRSZXF1ZXN0GhsuYXBwLnYxLlNldEtiUGlubmVkUmVzcG9uc2USWwoSQ3JlYXRlS2JDb2xsZWN0aW9uEiEuYXBwLnYxLkNyZWF0ZUtiQ29sbGVjdGlvblJlcXVlc3QaIi5hcHAudjEuQ3JlYXRlS2JDb2xsZWN0aW9uUmVzcG9uc2USVQoQTW92ZUtiQ29sbGVjdGlvbhIfLmFwcC52MS5Nb3ZlS2JDb2xsZWN0aW9uUmVxdWVzdBogLmFwcC52MS5Nb3ZlS2JDb2xsZWN0aW9uUmVzcG9uc2USUgoPVHJhc2hLYkRvY3VtZW50Eh4uYXBwLnYxLlRyYXNoS2JEb2N1bWVudFJlcXVlc3QaHy5hcHAudjEuVHJhc2hLYkRvY3VtZW50UmVzcG9uc2USWAoRUmVzdG9yZUtiRG9jdW1lbnQSIC5hcHAudjEuUmVzdG9yZUtiRG9jdW1lbnRSZXF1ZXN0GiEuYXBwLnYxLlJlc3RvcmVLYkRvY3VtZW50UmVzcG9uc2USUgoPUHVyZ2VLYkRvY3VtZW50Eh4uYXBwLnYxLlB1cmdlS2JEb2N1bWVudFJlcXVlc3QaHy5hcHAudjEuUHVyZ2VLYkRvY3VtZW50UmVzcG9uc2USWAoRU2F2ZUtiRnJvbU1lc3NhZ2USIC5hcHAudjEuU2F2ZUtiRnJvbU1lc3NhZ2VSZXF1ZXN0GiEuYXBwLnYxLlNhdmVLYkZyb21NZXNzYWdlUmVzcG9uc2USTwoOQ3JlYXRlS2JVcGxvYWQSHS5hcHAudjEuQ3JlYXRlS2JVcGxvYWRSZXF1ZXN0Gh4uYXBwLnYxLkNyZWF0ZUtiVXBsb2FkUmVzcG9uc2USSQoMR2V0S2JGaWxlVXJsEhsuYXBwLnYxLkdldEtiRmlsZVVybFJlcXVlc3QaHC5hcHAudjEuR2V0S2JGaWxlVXJsUmVzcG9uc2VCI1ohYXBwLmxvY2FsL3NlcnZlci9nZW4vYXBwL3YxO2FwcHYxYgZwcm90bzM");
+  fileDesc("Cg9hcHAvdjEva2IucHJvdG8SBmFwcC52MSKhAQoGS2JGaWxlEgoKAmlkGAEgASgJEhMKC2RvY3VtZW50X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSDAoEbWltZRgEIAEoCRIQCgRzaXplGAUgASgDQgIwAhIOCgZzaGEyNTYYBiABKAkSFgoKY3JlYXRlZF9hdBgHIAEoA0ICMAISIAoEdGV4dBgIIAEoCzISLmFwcC52MS5LYkZpbGVUZXh0IjwKCktiRmlsZVRleHQSDQoFc3RhdGUYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB21pc3NpbmcYAyADKAkiyAMKCktiRG9jdW1lbnQSCgoCaWQYASABKAkSFAoIb3duZXJfaWQYAiABKANCAjACEh4KBXNjb3BlGAMgASgOMg8uYXBwLnYxLktiU2NvcGUSFQoNY29sbGVjdGlvbl9pZBgEIAEoCRINCgV0aXRsZRgFIAEoCRIkCgRraW5kGAYgASgOMhYuYXBwLnYxLktiRG9jdW1lbnRLaW5kEgwKBGxhbmcYByABKAkSHAoUdHJhbnNsYXRpb25fZ3JvdXBfaWQYCCABKAkSEQoJaXNfcHVibGljGAkgASgIEhEKCWluZGV4YWJsZRgKIAEoCBIWCg5oaWRkZW5fZnJvbV9haRgLIAEoCBITCgthdXRob3JfbmFtZRgMIAEoCRISCgpzb3J0X29yZGVyGA0gASgFEg8KB3ZlcnNpb24YDiABKAUSDAoEdGFncxgPIAMoCRIWCgpjcmVhdGVkX2F0GBAgASgDQgIwAhIWCgp1cGRhdGVkX2F0GBEgASgDQgIwAhIWCgpkZWxldGVkX2F0GBIgASgDQgIwAhIUCghwdXJnZV9hdBgTIAEoA0ICMAISHAoEZmlsZRgUIAEoCzIOLmFwcC52MS5LYkZpbGUiqAEKDEtiQ29sbGVjdGlvbhIKCgJpZBgBIAEoCRIRCglwYXJlbnRfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRISCgpzb3J0X29yZGVyGAQgASgFEhYKDmhpZGRlbl9mcm9tX2FpGAUgASgIEg8KB3B1cnBvc2UYBiABKAkSFgoKY3JlYXRlZF9hdBgHIAEoA0ICMAISFgoKdXBkYXRlZF9hdBgIIAEoA0ICMAIiLwoJS2JMaW5rUmVmEhMKC2RvY3VtZW50X2lkGAEgASgJEg0KBXRpdGxlGAIgASgJIkoKDEtiQ2hhdFNvdXJjZRITCgdjaGF0X2lkGAEgASgDQgIwAhIPCgNzZXEYAiABKANCAjACEhQKCHNhdmVkX2F0GAMgASgDQgIwAiK6AQoNS2JWZXJzaW9uSW5mbxIPCgd2ZXJzaW9uGAEgASgFEg0KBXRpdGxlGAIgASgJEhUKCWF1dGhvcl9pZBgDIAEoA0ICMAISCwoDdmlhGAQgASgJEg8KB2FpX21hZGUYBSABKAgSDwoHc3VtbWFyeRgGIAEoCRIVCg1yZXN0b3JlZF9mcm9tGAcgASgFEhQKDGNvbnRlbnRfaGFzaBgIIAEoCRIWCgpjcmVhdGVkX2F0GAkgASgDQgIwAiIUChJHZXRLYlN0YXR1c1JlcXVlc3QivgEKE0dldEtiU3RhdHVzUmVzcG9uc2USHgoFc3RhdGUYASABKA4yDy5hcHAudjEuS2JTdGF0ZRIMCgRob2xkGAIgASgIEhAKCHJlYWRhYmxlGAMgASgIEhAKCHdyaXRhYmxlGAQgASgIEg4KBnNoYXJlZBgFIAEoCBIVCg1maWxlc19lbmFibGVkGAYgASgIEhoKDm1heF9maWxlX2J5dGVzGAcgASgDQgIwAhISCgp0cmFzaF9kYXlzGAggASgFIjgKFkxpc3RLYkRvY3VtZW50c1JlcXVlc3QSHgoFc2NvcGUYASABKA4yDy5hcHAudjEuS2JTY29wZSJAChdMaXN0S2JEb2N1bWVudHNSZXNwb25zZRIlCglkb2N1bWVudHMYASADKAsyEi5hcHAudjEuS2JEb2N1bWVudCIaChhMaXN0S2JDb2xsZWN0aW9uc1JlcXVlc3QiRgoZTGlzdEtiQ29sbGVjdGlvbnNSZXNwb25zZRIpCgtjb2xsZWN0aW9ucxgBIAMoCzIULmFwcC52MS5LYkNvbGxlY3Rpb24iEwoRTGlzdEtiUGluc1JlcXVlc3QiOwoSTGlzdEtiUGluc1Jlc3BvbnNlEiUKCWRvY3VtZW50cxgBIAMoCzISLmFwcC52MS5LYkRvY3VtZW50IhQKEkxpc3RLYlRyYXNoUmVxdWVzdCI8ChNMaXN0S2JUcmFzaFJlc3BvbnNlEiUKCWRvY3VtZW50cxgBIAMoCzISLmFwcC52MS5LYkRvY3VtZW50IiIKFEdldEtiRG9jdW1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJItcCChVHZXRLYkRvY3VtZW50UmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5hcHAudjEuS2JEb2N1bWVudBIQCghtYXJrZG93bhgCIAEoCRIjCghvdXRnb2luZxgDIAMoCzIRLmFwcC52MS5LYkxpbmtSZWYSJAoJYmFja2xpbmtzGAQgAygLMhEuYXBwLnYxLktiTGlua1JlZhIlCgdzb3VyY2VzGAUgAygLMhQuYXBwLnYxLktiQ2hhdFNvdXJjZRJACgppbWFnZV91cmxzGAYgAygLMiwuYXBwLnYxLkdldEtiRG9jdW1lbnRSZXNwb25zZS5JbWFnZVVybHNFbnRyeRIgChRpbWFnZV91cmxzX2V4cGlyZV9hdBgHIAEoA0ICMAIaMAoOSW1hZ2VVcmxzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIjChVMaXN0S2JWZXJzaW9uc1JlcXVlc3QSCgoCaWQYASABKAkiQQoWTGlzdEtiVmVyc2lvbnNSZXNwb25zZRInCgh2ZXJzaW9ucxgBIAMoCzIVLmFwcC52MS5LYlZlcnNpb25JbmZvIjIKE0dldEtiVmVyc2lvblJlcXVlc3QSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoBSJQChRHZXRLYlZlcnNpb25SZXNwb25zZRImCgd2ZXJzaW9uGAEgASgLMhUuYXBwLnYxLktiVmVyc2lvbkluZm8SEAoIbWFya2Rvd24YAiABKAkitAEKF0NyZWF0ZUtiRG9jdW1lbnRSZXF1ZXN0Eg0KBXRpdGxlGAEgASgJEhAKCG1hcmtkb3duGAIgASgJEiQKBGtpbmQYAyABKA4yFi5hcHAudjEuS2JEb2N1bWVudEtpbmQSDAoEbGFuZxgEIAEoCRIeCgVzY29wZRgFIAEoDjIPLmFwcC52MS5LYlNjb3BlEhUKDWNvbGxlY3Rpb25faWQYBiABKAkSDQoFb3BfaWQYByABKAkiQAoYQ3JlYXRlS2JEb2N1bWVudFJlc3BvbnNlEiQKCGRvY3VtZW50GAEgASgLMhIuYXBwLnYxLktiRG9jdW1lbnQiegoVRWRpdEtiRG9jdW1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJEhQKDGJhc2VfdmVyc2lvbhgCIAEoBRINCgV0aXRsZRgDIAEoCRIQCghtYXJrZG93bhgEIAEoCRIPCgdzdW1tYXJ5GAUgASgJEg0KBW9wX2lkGAYgASgJIj4KFkVkaXRLYkRvY3VtZW50UmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5hcHAudjEuS2JEb2N1bWVudCJbChdSZXN0b3JlS2JWZXJzaW9uUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgFEhQKDGJhc2VfdmVyc2lvbhgDIAEoBRINCgVvcF9pZBgEIAEoCSJAChhSZXN0b3JlS2JWZXJzaW9uUmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5hcHAudjEuS2JEb2N1bWVudCJdChVNb3ZlS2JEb2N1bWVudFJlcXVlc3QSCgoCaWQYASABKAkSFQoNY29sbGVjdGlvbl9pZBgCIAEoCRISCgpzb3J0X29yZGVyGAMgASgFEg0KBW9wX2lkGAQgASgJIj4KFk1vdmVLYkRvY3VtZW50UmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5hcHAudjEuS2JEb2N1bWVudCJWChlTZXRLYkRvY3VtZW50U2NvcGVSZXF1ZXN0EgoKAmlkGAEgASgJEh4KBXNjb3BlGAIgASgOMg8uYXBwLnYxLktiU2NvcGUSDQoFb3BfaWQYAyABKAkiQgoaU2V0S2JEb2N1bWVudFNjb3BlUmVzcG9uc2USJAoIZG9jdW1lbnQYASABKAsyEi5hcHAudjEuS2JEb2N1bWVudCJDChhTZXRLYkRvY3VtZW50VGFnc1JlcXVlc3QSCgoCaWQYASABKAkSDAoEdGFncxgCIAMoCRINCgVvcF9pZBgDIAEoCSJBChlTZXRLYkRvY3VtZW50VGFnc1Jlc3BvbnNlEiQKCGRvY3VtZW50GAEgASgLMhIuYXBwLnYxLktiRG9jdW1lbnQiPwoSU2V0S2JQaW5uZWRSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnBpbm5lZBgCIAEoCBINCgVvcF9pZBgDIAEoCSIVChNTZXRLYlBpbm5lZFJlc3BvbnNlIl8KGUNyZWF0ZUtiQ29sbGVjdGlvblJlcXVlc3QSDAoEbmFtZRgBIAEoCRIRCglwYXJlbnRfaWQYAiABKAkSEgoKc29ydF9vcmRlchgDIAEoBRINCgVvcF9pZBgEIAEoCSJGChpDcmVhdGVLYkNvbGxlY3Rpb25SZXNwb25zZRIoCgpjb2xsZWN0aW9uGAEgASgLMhQuYXBwLnYxLktiQ29sbGVjdGlvbiJbChdNb3ZlS2JDb2xsZWN0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCRIRCglwYXJlbnRfaWQYAiABKAkSEgoKc29ydF9vcmRlchgDIAEoBRINCgVvcF9pZBgEIAEoCSJEChhNb3ZlS2JDb2xsZWN0aW9uUmVzcG9uc2USKAoKY29sbGVjdGlvbhgBIAEoCzIULmFwcC52MS5LYkNvbGxlY3Rpb24iMwoWVHJhc2hLYkRvY3VtZW50UmVxdWVzdBIKCgJpZBgBIAEoCRINCgVvcF9pZBgCIAEoCSI/ChdUcmFzaEtiRG9jdW1lbnRSZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmFwcC52MS5LYkRvY3VtZW50IjUKGFJlc3RvcmVLYkRvY3VtZW50UmVxdWVzdBIKCgJpZBgBIAEoCRINCgVvcF9pZBgCIAEoCSJBChlSZXN0b3JlS2JEb2N1bWVudFJlc3BvbnNlEiQKCGRvY3VtZW50GAEgASgLMhIuYXBwLnYxLktiRG9jdW1lbnQiMwoWUHVyZ2VLYkRvY3VtZW50UmVxdWVzdBIKCgJpZBgBIAEoCRINCgVvcF9pZBgCIAEoCSIZChdQdXJnZUtiRG9jdW1lbnRSZXNwb25zZSLJAQoYU2F2ZUtiRnJvbU1lc3NhZ2VSZXF1ZXN0EhMKB2NoYXRfaWQYASABKANCAjACEg8KA3NlcRgCIAEoA0ICMAISDAoEZmlsZRgDIAEoCBINCgV0aXRsZRgEIAEoCRIMCgRsYW5nGAUgASgJEh4KBXNjb3BlGAYgASgOMg8uYXBwLnYxLktiU2NvcGUSFQoNY29sbGVjdGlvbl9pZBgHIAEoCRIWCg5rZWVwX2R1cGxpY2F0ZRgIIAEoCBINCgVvcF9pZBgJIAEoCSKDAQoZU2F2ZUtiRnJvbU1lc3NhZ2VSZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmFwcC52MS5LYkRvY3VtZW50EhwKBGZpbGUYAiABKAsyDi5hcHAudjEuS2JGaWxlEiIKCmR1cGxpY2F0ZXMYAyADKAsyDi5hcHAudjEuS2JGaWxlIrsBChVDcmVhdGVLYlVwbG9hZFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIQCgRzaXplGAIgASgDQgIwAhIMCgRsYW5nGAMgASgJEh4KBXNjb3BlGAQgASgOMg8uYXBwLnYxLktiU2NvcGUSFQoNY29sbGVjdGlvbl9pZBgFIAEoCRIWCg5rZWVwX2R1cGxpY2F0ZRgGIAEoCBINCgVvcF9pZBgHIAEoCRIWCg5oaWRkZW5fZnJvbV9haRgIIAEoCCI9ChZDcmVhdGVLYlVwbG9hZFJlc3BvbnNlEgsKA3VybBgBIAEoCRIWCgpleHBpcmVzX2F0GAIgASgDQgIwAiJ+ChRVcGxvYWRLYkZpbGVSZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmFwcC52MS5LYkRvY3VtZW50EhwKBGZpbGUYAiABKAsyDi5hcHAudjEuS2JGaWxlEiIKCmR1cGxpY2F0ZXMYAyADKAsyDi5hcHAudjEuS2JGaWxlIiYKE0dldEtiRmlsZVVybFJlcXVlc3QSDwoHZmlsZV9pZBgBIAEoCSJZChRHZXRLYkZpbGVVcmxSZXNwb25zZRILCgN1cmwYASABKAkSFgoKZXhwaXJlc19hdBgCIAEoA0ICMAISHAoEZmlsZRgDIAEoCzIOLmFwcC52MS5LYkZpbGUiZQoPU2VhcmNoS2JSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEiQKBXNjb3BlGAIgASgOMhUuYXBwLnYxLktiU2VhcmNoU2NvcGUSDQoFbGltaXQYAyABKAUSDgoGb2Zmc2V0GAQgASgFIiwKDUtiU25pcHBldFBhcnQSDAoEdGV4dBgBIAEoCRINCgVtYXRjaBgCIAEoCCKLAQoLS2JTZWFyY2hIaXQSJAoIZG9jdW1lbnQYASABKAsyEi5hcHAudjEuS2JEb2N1bWVudBIOCgZhbmNob3IYAiABKAkSDwoHaGVhZGluZxgDIAEoCRImCgdzbmlwcGV0GAQgAygLMhUuYXBwLnYxLktiU25pcHBldFBhcnQSDQoFZXhhY3QYBSABKAgiXgoQU2VhcmNoS2JSZXNwb25zZRIhCgRoaXRzGAEgAygLMhMuYXBwLnYxLktiU2VhcmNoSGl0EhMKC25leHRfb2Zmc2V0GAIgASgFEhIKCnN1Z2dlc3Rpb24YAyABKAkiTQogU2V0S2JEb2N1bWVudEhpZGRlbkZyb21BSVJlcXVlc3QSCgoCaWQYASABKAkSDgoGaGlkZGVuGAIgASgIEg0KBW9wX2lkGAMgASgJIkkKIVNldEtiRG9jdW1lbnRIaWRkZW5Gcm9tQUlSZXNwb25zZRIkCghkb2N1bWVudBgBIAEoCzISLmFwcC52MS5LYkRvY3VtZW50Ik8KIlNldEtiQ29sbGVjdGlvbkhpZGRlbkZyb21BSVJlcXVlc3QSCgoCaWQYASABKAkSDgoGaGlkZGVuGAIgASgIEg0KBW9wX2lkGAMgASgJIk8KI1NldEtiQ29sbGVjdGlvbkhpZGRlbkZyb21BSVJlc3BvbnNlEigKCmNvbGxlY3Rpb24YASABKAsyFC5hcHAudjEuS2JDb2xsZWN0aW9uKngKB0tiU3RhdGUSGAoUS0JfU1RBVEVfVU5TUEVDSUZJRUQQABITCg9LQl9TVEFURV9MRUdBQ1kQARITCg9LQl9TVEFURV9GUk9aRU4QAhIWChJLQl9TVEFURV9DSEFUX1JFQUQQAxIRCg1LQl9TVEFURV9DSEFUEAQqUAoHS2JTY29wZRIYChRLQl9TQ09QRV9VTlNQRUNJRklFRBAAEhUKEUtCX1NDT1BFX1BFUlNPTkFMEAESFAoQS0JfU0NPUEVfTElCUkFSWRACKtoBCg5LYkRvY3VtZW50S2luZBIgChxLQl9ET0NVTUVOVF9LSU5EX1VOU1BFQ0lGSUVEEAASGQoVS0JfRE9DVU1FTlRfS0lORF9OT1RFEAESHAoYS0JfRE9DVU1FTlRfS0lORF9QUk9DRVNTEAISGwoXS0JfRE9DVU1FTlRfS0lORF9PRkZJQ0UQAxIYChRLQl9ET0NVTUVOVF9LSU5EX0xBQhAEEhgKFEtCX0RPQ1VNRU5UX0tJTkRfV0VCEAUSHAoYS0JfRE9DVU1FTlRfS0lORF9KT1VSTkVZEAYqhAEKDUtiU2VhcmNoU2NvcGUSHwobS0JfU0VBUkNIX1NDT1BFX1VOU1BFQ0lGSUVEEAASHAoYS0JfU0VBUkNIX1NDT1BFX1BFUlNPTkFMEAESGwoXS0JfU0VBUkNIX1NDT1BFX0xJQlJBUlkQAhIXChNLQl9TRUFSQ0hfU0NPUEVfQUxMEAMynBEKCUtiU2VydmljZRJGCgtHZXRLYlN0YXR1cxIaLmFwcC52MS5HZXRLYlN0YXR1c1JlcXVlc3QaGy5hcHAudjEuR2V0S2JTdGF0dXNSZXNwb25zZRJSCg9MaXN0S2JEb2N1bWVudHMSHi5hcHAudjEuTGlzdEtiRG9jdW1lbnRzUmVxdWVzdBofLmFwcC52MS5MaXN0S2JEb2N1bWVudHNSZXNwb25zZRJYChFMaXN0S2JDb2xsZWN0aW9ucxIgLmFwcC52MS5MaXN0S2JDb2xsZWN0aW9uc1JlcXVlc3QaIS5hcHAudjEuTGlzdEtiQ29sbGVjdGlvbnNSZXNwb25zZRJDCgpMaXN0S2JQaW5zEhkuYXBwLnYxLkxpc3RLYlBpbnNSZXF1ZXN0GhouYXBwLnYxLkxpc3RLYlBpbnNSZXNwb25zZRJGCgtMaXN0S2JUcmFzaBIaLmFwcC52MS5MaXN0S2JUcmFzaFJlcXVlc3QaGy5hcHAudjEuTGlzdEtiVHJhc2hSZXNwb25zZRJMCg1HZXRLYkRvY3VtZW50EhwuYXBwLnYxLkdldEtiRG9jdW1lbnRSZXF1ZXN0Gh0uYXBwLnYxLkdldEtiRG9jdW1lbnRSZXNwb25zZRJPCg5MaXN0S2JWZXJzaW9ucxIdLmFwcC52MS5MaXN0S2JWZXJzaW9uc1JlcXVlc3QaHi5hcHAudjEuTGlzdEtiVmVyc2lvbnNSZXNwb25zZRJJCgxHZXRLYlZlcnNpb24SGy5hcHAudjEuR2V0S2JWZXJzaW9uUmVxdWVzdBocLmFwcC52MS5HZXRLYlZlcnNpb25SZXNwb25zZRJVChBDcmVhdGVLYkRvY3VtZW50Eh8uYXBwLnYxLkNyZWF0ZUtiRG9jdW1lbnRSZXF1ZXN0GiAuYXBwLnYxLkNyZWF0ZUtiRG9jdW1lbnRSZXNwb25zZRJPCg5FZGl0S2JEb2N1bWVudBIdLmFwcC52MS5FZGl0S2JEb2N1bWVudFJlcXVlc3QaHi5hcHAudjEuRWRpdEtiRG9jdW1lbnRSZXNwb25zZRJVChBSZXN0b3JlS2JWZXJzaW9uEh8uYXBwLnYxLlJlc3RvcmVLYlZlcnNpb25SZXF1ZXN0GiAuYXBwLnYxLlJlc3RvcmVLYlZlcnNpb25SZXNwb25zZRJPCg5Nb3ZlS2JEb2N1bWVudBIdLmFwcC52MS5Nb3ZlS2JEb2N1bWVudFJlcXVlc3QaHi5hcHAudjEuTW92ZUtiRG9jdW1lbnRSZXNwb25zZRJbChJTZXRLYkRvY3VtZW50U2NvcGUSIS5hcHAudjEuU2V0S2JEb2N1bWVudFNjb3BlUmVxdWVzdBoiLmFwcC52MS5TZXRLYkRvY3VtZW50U2NvcGVSZXNwb25zZRJYChFTZXRLYkRvY3VtZW50VGFncxIgLmFwcC52MS5TZXRLYkRvY3VtZW50VGFnc1JlcXVlc3QaIS5hcHAudjEuU2V0S2JEb2N1bWVudFRhZ3NSZXNwb25zZRJGCgtTZXRLYlBpbm5lZBIaLmFwcC52MS5TZXRLYlBpbm5lZFJlcXVlc3QaGy5hcHAudjEuU2V0S2JQaW5uZWRSZXNwb25zZRJbChJDcmVhdGVLYkNvbGxlY3Rpb24SIS5hcHAudjEuQ3JlYXRlS2JDb2xsZWN0aW9uUmVxdWVzdBoiLmFwcC52MS5DcmVhdGVLYkNvbGxlY3Rpb25SZXNwb25zZRJVChBNb3ZlS2JDb2xsZWN0aW9uEh8uYXBwLnYxLk1vdmVLYkNvbGxlY3Rpb25SZXF1ZXN0GiAuYXBwLnYxLk1vdmVLYkNvbGxlY3Rpb25SZXNwb25zZRJSCg9UcmFzaEtiRG9jdW1lbnQSHi5hcHAudjEuVHJhc2hLYkRvY3VtZW50UmVxdWVzdBofLmFwcC52MS5UcmFzaEtiRG9jdW1lbnRSZXNwb25zZRJYChFSZXN0b3JlS2JEb2N1bWVudBIgLmFwcC52MS5SZXN0b3JlS2JEb2N1bWVudFJlcXVlc3QaIS5hcHAudjEuUmVzdG9yZUtiRG9jdW1lbnRSZXNwb25zZRJSCg9QdXJnZUtiRG9jdW1lbnQSHi5hcHAudjEuUHVyZ2VLYkRvY3VtZW50UmVxdWVzdBofLmFwcC52MS5QdXJnZUtiRG9jdW1lbnRSZXNwb25zZRJYChFTYXZlS2JGcm9tTWVzc2FnZRIgLmFwcC52MS5TYXZlS2JGcm9tTWVzc2FnZVJlcXVlc3QaIS5hcHAudjEuU2F2ZUtiRnJvbU1lc3NhZ2VSZXNwb25zZRJPCg5DcmVhdGVLYlVwbG9hZBIdLmFwcC52MS5DcmVhdGVLYlVwbG9hZFJlcXVlc3QaHi5hcHAudjEuQ3JlYXRlS2JVcGxvYWRSZXNwb25zZRJJCgxHZXRLYkZpbGVVcmwSGy5hcHAudjEuR2V0S2JGaWxlVXJsUmVxdWVzdBocLmFwcC52MS5HZXRLYkZpbGVVcmxSZXNwb25zZRI9CghTZWFyY2hLYhIXLmFwcC52MS5TZWFyY2hLYlJlcXVlc3QaGC5hcHAudjEuU2VhcmNoS2JSZXNwb25zZRJwChlTZXRLYkRvY3VtZW50SGlkZGVuRnJvbUFJEiguYXBwLnYxLlNldEtiRG9jdW1lbnRIaWRkZW5Gcm9tQUlSZXF1ZXN0GikuYXBwLnYxLlNldEtiRG9jdW1lbnRIaWRkZW5Gcm9tQUlSZXNwb25zZRJ2ChtTZXRLYkNvbGxlY3Rpb25IaWRkZW5Gcm9tQUkSKi5hcHAudjEuU2V0S2JDb2xsZWN0aW9uSGlkZGVuRnJvbUFJUmVxdWVzdBorLmFwcC52MS5TZXRLYkNvbGxlY3Rpb25IaWRkZW5Gcm9tQUlSZXNwb25zZUIjWiFhcHAubG9jYWwvc2VydmVyL2dlbi9hcHAvdjE7YXBwdjFiBnByb3RvMw");
 
 /**
  * A stored file as its readers see it.
@@ -58,6 +58,13 @@ export type KbFile = Message<"app.v1.KbFile"> & {
    * @generated from field: int64 created_at = 7 [jstype = JS_NUMBER];
    */
   createdAt: bigint;
+
+  /**
+   * How much of the file's text search can find; unset where not told.
+   *
+   * @generated from field: app.v1.KbFileText text = 8;
+   */
+  text?: KbFileText | undefined;
 };
 
 /**
@@ -66,6 +73,42 @@ export type KbFile = Message<"app.v1.KbFile"> & {
  */
 export const KbFileSchema: GenMessage<KbFile> = /*@__PURE__*/
   messageDesc(file_app_v1_kb, 0);
+
+/**
+ * The state of a file's text. Hidden content (comments, notes, hidden
+ * sheets and slides, deleted text) is never part of it; missing names what
+ * else could not be read, so the client can say what search does not find.
+ *
+ * @generated from message app.v1.KbFileText
+ */
+export type KbFileText = Message<"app.v1.KbFileText"> & {
+  /**
+   * queued, running, done or failed.
+   *
+   * @generated from field: string state = 1;
+   */
+  state: string;
+
+  /**
+   * complete, partial, no-text, ocr-unavailable, encrypted, corrupt,
+   * timeout, too-complex, parser-crashed, unavailable; empty while queued.
+   *
+   * @generated from field: string status = 2;
+   */
+  status: string;
+
+  /**
+   * @generated from field: repeated string missing = 3;
+   */
+  missing: string[];
+};
+
+/**
+ * Describes the message app.v1.KbFileText.
+ * Use `create(KbFileTextSchema)` to create a new message.
+ */
+export const KbFileTextSchema: GenMessage<KbFileText> = /*@__PURE__*/
+  messageDesc(file_app_v1_kb, 1);
 
 /**
  * @generated from message app.v1.KbDocument
@@ -200,7 +243,7 @@ export type KbDocument = Message<"app.v1.KbDocument"> & {
  * Use `create(KbDocumentSchema)` to create a new message.
  */
 export const KbDocumentSchema: GenMessage<KbDocument> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 1);
+  messageDesc(file_app_v1_kb, 2);
 
 /**
  * @generated from message app.v1.KbCollection
@@ -258,7 +301,7 @@ export type KbCollection = Message<"app.v1.KbCollection"> & {
  * Use `create(KbCollectionSchema)` to create a new message.
  */
 export const KbCollectionSchema: GenMessage<KbCollection> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 2);
+  messageDesc(file_app_v1_kb, 3);
 
 /**
  * One end of a [[ ]] link. document_id is empty when the user may not read
@@ -283,7 +326,7 @@ export type KbLinkRef = Message<"app.v1.KbLinkRef"> & {
  * Use `create(KbLinkRefSchema)` to create a new message.
  */
 export const KbLinkRefSchema: GenMessage<KbLinkRef> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 3);
+  messageDesc(file_app_v1_kb, 4);
 
 /**
  * A chat message the user saved the document from. The message may be gone
@@ -315,7 +358,7 @@ export type KbChatSource = Message<"app.v1.KbChatSource"> & {
  * Use `create(KbChatSourceSchema)` to create a new message.
  */
 export const KbChatSourceSchema: GenMessage<KbChatSource> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 4);
+  messageDesc(file_app_v1_kb, 5);
 
 /**
  * @generated from message app.v1.KbVersionInfo
@@ -378,7 +421,7 @@ export type KbVersionInfo = Message<"app.v1.KbVersionInfo"> & {
  * Use `create(KbVersionInfoSchema)` to create a new message.
  */
 export const KbVersionInfoSchema: GenMessage<KbVersionInfo> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 5);
+  messageDesc(file_app_v1_kb, 6);
 
 /**
  * @generated from message app.v1.GetKbStatusRequest
@@ -391,7 +434,7 @@ export type GetKbStatusRequest = Message<"app.v1.GetKbStatusRequest"> & {
  * Use `create(GetKbStatusRequestSchema)` to create a new message.
  */
 export const GetKbStatusRequestSchema: GenMessage<GetKbStatusRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 6);
+  messageDesc(file_app_v1_kb, 7);
 
 /**
  * @generated from message app.v1.GetKbStatusResponse
@@ -456,7 +499,7 @@ export type GetKbStatusResponse = Message<"app.v1.GetKbStatusResponse"> & {
  * Use `create(GetKbStatusResponseSchema)` to create a new message.
  */
 export const GetKbStatusResponseSchema: GenMessage<GetKbStatusResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 7);
+  messageDesc(file_app_v1_kb, 8);
 
 /**
  * @generated from message app.v1.ListKbDocumentsRequest
@@ -473,7 +516,7 @@ export type ListKbDocumentsRequest = Message<"app.v1.ListKbDocumentsRequest"> & 
  * Use `create(ListKbDocumentsRequestSchema)` to create a new message.
  */
 export const ListKbDocumentsRequestSchema: GenMessage<ListKbDocumentsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 8);
+  messageDesc(file_app_v1_kb, 9);
 
 /**
  * @generated from message app.v1.ListKbDocumentsResponse
@@ -490,7 +533,7 @@ export type ListKbDocumentsResponse = Message<"app.v1.ListKbDocumentsResponse"> 
  * Use `create(ListKbDocumentsResponseSchema)` to create a new message.
  */
 export const ListKbDocumentsResponseSchema: GenMessage<ListKbDocumentsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 9);
+  messageDesc(file_app_v1_kb, 10);
 
 /**
  * @generated from message app.v1.ListKbCollectionsRequest
@@ -503,7 +546,7 @@ export type ListKbCollectionsRequest = Message<"app.v1.ListKbCollectionsRequest"
  * Use `create(ListKbCollectionsRequestSchema)` to create a new message.
  */
 export const ListKbCollectionsRequestSchema: GenMessage<ListKbCollectionsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 10);
+  messageDesc(file_app_v1_kb, 11);
 
 /**
  * @generated from message app.v1.ListKbCollectionsResponse
@@ -520,7 +563,7 @@ export type ListKbCollectionsResponse = Message<"app.v1.ListKbCollectionsRespons
  * Use `create(ListKbCollectionsResponseSchema)` to create a new message.
  */
 export const ListKbCollectionsResponseSchema: GenMessage<ListKbCollectionsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 11);
+  messageDesc(file_app_v1_kb, 12);
 
 /**
  * @generated from message app.v1.ListKbPinsRequest
@@ -533,7 +576,7 @@ export type ListKbPinsRequest = Message<"app.v1.ListKbPinsRequest"> & {
  * Use `create(ListKbPinsRequestSchema)` to create a new message.
  */
 export const ListKbPinsRequestSchema: GenMessage<ListKbPinsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 12);
+  messageDesc(file_app_v1_kb, 13);
 
 /**
  * @generated from message app.v1.ListKbPinsResponse
@@ -550,7 +593,7 @@ export type ListKbPinsResponse = Message<"app.v1.ListKbPinsResponse"> & {
  * Use `create(ListKbPinsResponseSchema)` to create a new message.
  */
 export const ListKbPinsResponseSchema: GenMessage<ListKbPinsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 13);
+  messageDesc(file_app_v1_kb, 14);
 
 /**
  * @generated from message app.v1.ListKbTrashRequest
@@ -563,7 +606,7 @@ export type ListKbTrashRequest = Message<"app.v1.ListKbTrashRequest"> & {
  * Use `create(ListKbTrashRequestSchema)` to create a new message.
  */
 export const ListKbTrashRequestSchema: GenMessage<ListKbTrashRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 14);
+  messageDesc(file_app_v1_kb, 15);
 
 /**
  * @generated from message app.v1.ListKbTrashResponse
@@ -580,7 +623,7 @@ export type ListKbTrashResponse = Message<"app.v1.ListKbTrashResponse"> & {
  * Use `create(ListKbTrashResponseSchema)` to create a new message.
  */
 export const ListKbTrashResponseSchema: GenMessage<ListKbTrashResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 15);
+  messageDesc(file_app_v1_kb, 16);
 
 /**
  * @generated from message app.v1.GetKbDocumentRequest
@@ -597,7 +640,7 @@ export type GetKbDocumentRequest = Message<"app.v1.GetKbDocumentRequest"> & {
  * Use `create(GetKbDocumentRequestSchema)` to create a new message.
  */
 export const GetKbDocumentRequestSchema: GenMessage<GetKbDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 16);
+  messageDesc(file_app_v1_kb, 17);
 
 /**
  * @generated from message app.v1.GetKbDocumentResponse
@@ -653,7 +696,7 @@ export type GetKbDocumentResponse = Message<"app.v1.GetKbDocumentResponse"> & {
  * Use `create(GetKbDocumentResponseSchema)` to create a new message.
  */
 export const GetKbDocumentResponseSchema: GenMessage<GetKbDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 17);
+  messageDesc(file_app_v1_kb, 18);
 
 /**
  * @generated from message app.v1.ListKbVersionsRequest
@@ -670,7 +713,7 @@ export type ListKbVersionsRequest = Message<"app.v1.ListKbVersionsRequest"> & {
  * Use `create(ListKbVersionsRequestSchema)` to create a new message.
  */
 export const ListKbVersionsRequestSchema: GenMessage<ListKbVersionsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 18);
+  messageDesc(file_app_v1_kb, 19);
 
 /**
  * @generated from message app.v1.ListKbVersionsResponse
@@ -687,7 +730,7 @@ export type ListKbVersionsResponse = Message<"app.v1.ListKbVersionsResponse"> & 
  * Use `create(ListKbVersionsResponseSchema)` to create a new message.
  */
 export const ListKbVersionsResponseSchema: GenMessage<ListKbVersionsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 19);
+  messageDesc(file_app_v1_kb, 20);
 
 /**
  * @generated from message app.v1.GetKbVersionRequest
@@ -709,7 +752,7 @@ export type GetKbVersionRequest = Message<"app.v1.GetKbVersionRequest"> & {
  * Use `create(GetKbVersionRequestSchema)` to create a new message.
  */
 export const GetKbVersionRequestSchema: GenMessage<GetKbVersionRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 20);
+  messageDesc(file_app_v1_kb, 21);
 
 /**
  * @generated from message app.v1.GetKbVersionResponse
@@ -731,7 +774,7 @@ export type GetKbVersionResponse = Message<"app.v1.GetKbVersionResponse"> & {
  * Use `create(GetKbVersionResponseSchema)` to create a new message.
  */
 export const GetKbVersionResponseSchema: GenMessage<GetKbVersionResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 21);
+  messageDesc(file_app_v1_kb, 22);
 
 /**
  * @generated from message app.v1.CreateKbDocumentRequest
@@ -786,7 +829,7 @@ export type CreateKbDocumentRequest = Message<"app.v1.CreateKbDocumentRequest"> 
  * Use `create(CreateKbDocumentRequestSchema)` to create a new message.
  */
 export const CreateKbDocumentRequestSchema: GenMessage<CreateKbDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 22);
+  messageDesc(file_app_v1_kb, 23);
 
 /**
  * @generated from message app.v1.CreateKbDocumentResponse
@@ -803,7 +846,7 @@ export type CreateKbDocumentResponse = Message<"app.v1.CreateKbDocumentResponse"
  * Use `create(CreateKbDocumentResponseSchema)` to create a new message.
  */
 export const CreateKbDocumentResponseSchema: GenMessage<CreateKbDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 23);
+  messageDesc(file_app_v1_kb, 24);
 
 /**
  * @generated from message app.v1.EditKbDocumentRequest
@@ -849,7 +892,7 @@ export type EditKbDocumentRequest = Message<"app.v1.EditKbDocumentRequest"> & {
  * Use `create(EditKbDocumentRequestSchema)` to create a new message.
  */
 export const EditKbDocumentRequestSchema: GenMessage<EditKbDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 24);
+  messageDesc(file_app_v1_kb, 25);
 
 /**
  * @generated from message app.v1.EditKbDocumentResponse
@@ -866,7 +909,7 @@ export type EditKbDocumentResponse = Message<"app.v1.EditKbDocumentResponse"> & 
  * Use `create(EditKbDocumentResponseSchema)` to create a new message.
  */
 export const EditKbDocumentResponseSchema: GenMessage<EditKbDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 25);
+  messageDesc(file_app_v1_kb, 26);
 
 /**
  * @generated from message app.v1.RestoreKbVersionRequest
@@ -900,7 +943,7 @@ export type RestoreKbVersionRequest = Message<"app.v1.RestoreKbVersionRequest"> 
  * Use `create(RestoreKbVersionRequestSchema)` to create a new message.
  */
 export const RestoreKbVersionRequestSchema: GenMessage<RestoreKbVersionRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 26);
+  messageDesc(file_app_v1_kb, 27);
 
 /**
  * @generated from message app.v1.RestoreKbVersionResponse
@@ -917,7 +960,7 @@ export type RestoreKbVersionResponse = Message<"app.v1.RestoreKbVersionResponse"
  * Use `create(RestoreKbVersionResponseSchema)` to create a new message.
  */
 export const RestoreKbVersionResponseSchema: GenMessage<RestoreKbVersionResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 27);
+  messageDesc(file_app_v1_kb, 28);
 
 /**
  * @generated from message app.v1.MoveKbDocumentRequest
@@ -951,7 +994,7 @@ export type MoveKbDocumentRequest = Message<"app.v1.MoveKbDocumentRequest"> & {
  * Use `create(MoveKbDocumentRequestSchema)` to create a new message.
  */
 export const MoveKbDocumentRequestSchema: GenMessage<MoveKbDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 28);
+  messageDesc(file_app_v1_kb, 29);
 
 /**
  * @generated from message app.v1.MoveKbDocumentResponse
@@ -968,7 +1011,7 @@ export type MoveKbDocumentResponse = Message<"app.v1.MoveKbDocumentResponse"> & 
  * Use `create(MoveKbDocumentResponseSchema)` to create a new message.
  */
 export const MoveKbDocumentResponseSchema: GenMessage<MoveKbDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 29);
+  messageDesc(file_app_v1_kb, 30);
 
 /**
  * @generated from message app.v1.SetKbDocumentScopeRequest
@@ -995,7 +1038,7 @@ export type SetKbDocumentScopeRequest = Message<"app.v1.SetKbDocumentScopeReques
  * Use `create(SetKbDocumentScopeRequestSchema)` to create a new message.
  */
 export const SetKbDocumentScopeRequestSchema: GenMessage<SetKbDocumentScopeRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 30);
+  messageDesc(file_app_v1_kb, 31);
 
 /**
  * @generated from message app.v1.SetKbDocumentScopeResponse
@@ -1012,7 +1055,7 @@ export type SetKbDocumentScopeResponse = Message<"app.v1.SetKbDocumentScopeRespo
  * Use `create(SetKbDocumentScopeResponseSchema)` to create a new message.
  */
 export const SetKbDocumentScopeResponseSchema: GenMessage<SetKbDocumentScopeResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 31);
+  messageDesc(file_app_v1_kb, 32);
 
 /**
  * @generated from message app.v1.SetKbDocumentTagsRequest
@@ -1039,7 +1082,7 @@ export type SetKbDocumentTagsRequest = Message<"app.v1.SetKbDocumentTagsRequest"
  * Use `create(SetKbDocumentTagsRequestSchema)` to create a new message.
  */
 export const SetKbDocumentTagsRequestSchema: GenMessage<SetKbDocumentTagsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 32);
+  messageDesc(file_app_v1_kb, 33);
 
 /**
  * @generated from message app.v1.SetKbDocumentTagsResponse
@@ -1056,7 +1099,7 @@ export type SetKbDocumentTagsResponse = Message<"app.v1.SetKbDocumentTagsRespons
  * Use `create(SetKbDocumentTagsResponseSchema)` to create a new message.
  */
 export const SetKbDocumentTagsResponseSchema: GenMessage<SetKbDocumentTagsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 33);
+  messageDesc(file_app_v1_kb, 34);
 
 /**
  * @generated from message app.v1.SetKbPinnedRequest
@@ -1083,7 +1126,7 @@ export type SetKbPinnedRequest = Message<"app.v1.SetKbPinnedRequest"> & {
  * Use `create(SetKbPinnedRequestSchema)` to create a new message.
  */
 export const SetKbPinnedRequestSchema: GenMessage<SetKbPinnedRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 34);
+  messageDesc(file_app_v1_kb, 35);
 
 /**
  * @generated from message app.v1.SetKbPinnedResponse
@@ -1096,7 +1139,7 @@ export type SetKbPinnedResponse = Message<"app.v1.SetKbPinnedResponse"> & {
  * Use `create(SetKbPinnedResponseSchema)` to create a new message.
  */
 export const SetKbPinnedResponseSchema: GenMessage<SetKbPinnedResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 35);
+  messageDesc(file_app_v1_kb, 36);
 
 /**
  * @generated from message app.v1.CreateKbCollectionRequest
@@ -1130,7 +1173,7 @@ export type CreateKbCollectionRequest = Message<"app.v1.CreateKbCollectionReques
  * Use `create(CreateKbCollectionRequestSchema)` to create a new message.
  */
 export const CreateKbCollectionRequestSchema: GenMessage<CreateKbCollectionRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 36);
+  messageDesc(file_app_v1_kb, 37);
 
 /**
  * @generated from message app.v1.CreateKbCollectionResponse
@@ -1147,7 +1190,7 @@ export type CreateKbCollectionResponse = Message<"app.v1.CreateKbCollectionRespo
  * Use `create(CreateKbCollectionResponseSchema)` to create a new message.
  */
 export const CreateKbCollectionResponseSchema: GenMessage<CreateKbCollectionResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 37);
+  messageDesc(file_app_v1_kb, 38);
 
 /**
  * @generated from message app.v1.MoveKbCollectionRequest
@@ -1181,7 +1224,7 @@ export type MoveKbCollectionRequest = Message<"app.v1.MoveKbCollectionRequest"> 
  * Use `create(MoveKbCollectionRequestSchema)` to create a new message.
  */
 export const MoveKbCollectionRequestSchema: GenMessage<MoveKbCollectionRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 38);
+  messageDesc(file_app_v1_kb, 39);
 
 /**
  * @generated from message app.v1.MoveKbCollectionResponse
@@ -1198,7 +1241,7 @@ export type MoveKbCollectionResponse = Message<"app.v1.MoveKbCollectionResponse"
  * Use `create(MoveKbCollectionResponseSchema)` to create a new message.
  */
 export const MoveKbCollectionResponseSchema: GenMessage<MoveKbCollectionResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 39);
+  messageDesc(file_app_v1_kb, 40);
 
 /**
  * @generated from message app.v1.TrashKbDocumentRequest
@@ -1220,7 +1263,7 @@ export type TrashKbDocumentRequest = Message<"app.v1.TrashKbDocumentRequest"> & 
  * Use `create(TrashKbDocumentRequestSchema)` to create a new message.
  */
 export const TrashKbDocumentRequestSchema: GenMessage<TrashKbDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 40);
+  messageDesc(file_app_v1_kb, 41);
 
 /**
  * @generated from message app.v1.TrashKbDocumentResponse
@@ -1237,7 +1280,7 @@ export type TrashKbDocumentResponse = Message<"app.v1.TrashKbDocumentResponse"> 
  * Use `create(TrashKbDocumentResponseSchema)` to create a new message.
  */
 export const TrashKbDocumentResponseSchema: GenMessage<TrashKbDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 41);
+  messageDesc(file_app_v1_kb, 42);
 
 /**
  * @generated from message app.v1.RestoreKbDocumentRequest
@@ -1259,7 +1302,7 @@ export type RestoreKbDocumentRequest = Message<"app.v1.RestoreKbDocumentRequest"
  * Use `create(RestoreKbDocumentRequestSchema)` to create a new message.
  */
 export const RestoreKbDocumentRequestSchema: GenMessage<RestoreKbDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 42);
+  messageDesc(file_app_v1_kb, 43);
 
 /**
  * @generated from message app.v1.RestoreKbDocumentResponse
@@ -1276,7 +1319,7 @@ export type RestoreKbDocumentResponse = Message<"app.v1.RestoreKbDocumentRespons
  * Use `create(RestoreKbDocumentResponseSchema)` to create a new message.
  */
 export const RestoreKbDocumentResponseSchema: GenMessage<RestoreKbDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 43);
+  messageDesc(file_app_v1_kb, 44);
 
 /**
  * @generated from message app.v1.PurgeKbDocumentRequest
@@ -1298,7 +1341,7 @@ export type PurgeKbDocumentRequest = Message<"app.v1.PurgeKbDocumentRequest"> & 
  * Use `create(PurgeKbDocumentRequestSchema)` to create a new message.
  */
 export const PurgeKbDocumentRequestSchema: GenMessage<PurgeKbDocumentRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 44);
+  messageDesc(file_app_v1_kb, 45);
 
 /**
  * @generated from message app.v1.PurgeKbDocumentResponse
@@ -1311,7 +1354,7 @@ export type PurgeKbDocumentResponse = Message<"app.v1.PurgeKbDocumentResponse"> 
  * Use `create(PurgeKbDocumentResponseSchema)` to create a new message.
  */
 export const PurgeKbDocumentResponseSchema: GenMessage<PurgeKbDocumentResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 45);
+  messageDesc(file_app_v1_kb, 46);
 
 /**
  * @generated from message app.v1.SaveKbFromMessageRequest
@@ -1378,7 +1421,7 @@ export type SaveKbFromMessageRequest = Message<"app.v1.SaveKbFromMessageRequest"
  * Use `create(SaveKbFromMessageRequestSchema)` to create a new message.
  */
 export const SaveKbFromMessageRequestSchema: GenMessage<SaveKbFromMessageRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 46);
+  messageDesc(file_app_v1_kb, 47);
 
 /**
  * @generated from message app.v1.SaveKbFromMessageResponse
@@ -1409,7 +1452,7 @@ export type SaveKbFromMessageResponse = Message<"app.v1.SaveKbFromMessageRespons
  * Use `create(SaveKbFromMessageResponseSchema)` to create a new message.
  */
 export const SaveKbFromMessageResponseSchema: GenMessage<SaveKbFromMessageResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 47);
+  messageDesc(file_app_v1_kb, 48);
 
 /**
  * @generated from message app.v1.CreateKbUploadRequest
@@ -1461,6 +1504,14 @@ export type CreateKbUploadRequest = Message<"app.v1.CreateKbUploadRequest"> & {
    * @generated from field: string op_id = 7;
    */
   opId: string;
+
+  /**
+   * Chosen before the upload: the document is hidden from AI from the
+   * moment it exists.
+   *
+   * @generated from field: bool hidden_from_ai = 8;
+   */
+  hiddenFromAi: boolean;
 };
 
 /**
@@ -1468,7 +1519,7 @@ export type CreateKbUploadRequest = Message<"app.v1.CreateKbUploadRequest"> & {
  * Use `create(CreateKbUploadRequestSchema)` to create a new message.
  */
 export const CreateKbUploadRequestSchema: GenMessage<CreateKbUploadRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 48);
+  messageDesc(file_app_v1_kb, 49);
 
 /**
  * @generated from message app.v1.CreateKbUploadResponse
@@ -1494,7 +1545,7 @@ export type CreateKbUploadResponse = Message<"app.v1.CreateKbUploadResponse"> & 
  * Use `create(CreateKbUploadResponseSchema)` to create a new message.
  */
 export const CreateKbUploadResponseSchema: GenMessage<CreateKbUploadResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 49);
+  messageDesc(file_app_v1_kb, 50);
 
 /**
  * The answer of the PUT to a CreateKbUpload URL, as JSON.
@@ -1527,7 +1578,7 @@ export type UploadKbFileResponse = Message<"app.v1.UploadKbFileResponse"> & {
  * Use `create(UploadKbFileResponseSchema)` to create a new message.
  */
 export const UploadKbFileResponseSchema: GenMessage<UploadKbFileResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 50);
+  messageDesc(file_app_v1_kb, 51);
 
 /**
  * @generated from message app.v1.GetKbFileUrlRequest
@@ -1544,7 +1595,7 @@ export type GetKbFileUrlRequest = Message<"app.v1.GetKbFileUrlRequest"> & {
  * Use `create(GetKbFileUrlRequestSchema)` to create a new message.
  */
 export const GetKbFileUrlRequestSchema: GenMessage<GetKbFileUrlRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 51);
+  messageDesc(file_app_v1_kb, 52);
 
 /**
  * @generated from message app.v1.GetKbFileUrlResponse
@@ -1573,7 +1624,230 @@ export type GetKbFileUrlResponse = Message<"app.v1.GetKbFileUrlResponse"> & {
  * Use `create(GetKbFileUrlResponseSchema)` to create a new message.
  */
 export const GetKbFileUrlResponseSchema: GenMessage<GetKbFileUrlResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_kb, 52);
+  messageDesc(file_app_v1_kb, 53);
+
+/**
+ * @generated from message app.v1.SearchKbRequest
+ */
+export type SearchKbRequest = Message<"app.v1.SearchKbRequest"> & {
+  /**
+   * At most 200 characters and 8 words.
+   *
+   * @generated from field: string query = 1;
+   */
+  query: string;
+
+  /**
+   * @generated from field: app.v1.KbSearchScope scope = 2;
+   */
+  scope: KbSearchScope;
+
+  /**
+   * 1 to 50; 0 is 20.
+   *
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+
+  /**
+   * next_offset of the previous page; at most 500.
+   *
+   * @generated from field: int32 offset = 4;
+   */
+  offset: number;
+};
+
+/**
+ * Describes the message app.v1.SearchKbRequest.
+ * Use `create(SearchKbRequestSchema)` to create a new message.
+ */
+export const SearchKbRequestSchema: GenMessage<SearchKbRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_kb, 54);
+
+/**
+ * A run of an excerpt; match marks a word the query found. Shown as text,
+ * never as markup.
+ *
+ * @generated from message app.v1.KbSnippetPart
+ */
+export type KbSnippetPart = Message<"app.v1.KbSnippetPart"> & {
+  /**
+   * @generated from field: string text = 1;
+   */
+  text: string;
+
+  /**
+   * @generated from field: bool match = 2;
+   */
+  match: boolean;
+};
+
+/**
+ * Describes the message app.v1.KbSnippetPart.
+ * Use `create(KbSnippetPartSchema)` to create a new message.
+ */
+export const KbSnippetPartSchema: GenMessage<KbSnippetPart> = /*@__PURE__*/
+  messageDesc(file_app_v1_kb, 55);
+
+/**
+ * @generated from message app.v1.KbSearchHit
+ */
+export type KbSearchHit = Message<"app.v1.KbSearchHit"> & {
+  /**
+   * @generated from field: app.v1.KbDocument document = 1;
+   */
+  document?: KbDocument | undefined;
+
+  /**
+   * The best passage: its anchor (#anchor of the document) and heading.
+   *
+   * @generated from field: string anchor = 2;
+   */
+  anchor: string;
+
+  /**
+   * @generated from field: string heading = 3;
+   */
+  heading: string;
+
+  /**
+   * @generated from field: repeated app.v1.KbSnippetPart snippet = 4;
+   */
+  snippet: KbSnippetPart[];
+
+  /**
+   * The title or a passage holds the accented words as typed.
+   *
+   * @generated from field: bool exact = 5;
+   */
+  exact: boolean;
+};
+
+/**
+ * Describes the message app.v1.KbSearchHit.
+ * Use `create(KbSearchHitSchema)` to create a new message.
+ */
+export const KbSearchHitSchema: GenMessage<KbSearchHit> = /*@__PURE__*/
+  messageDesc(file_app_v1_kb, 56);
+
+/**
+ * @generated from message app.v1.SearchKbResponse
+ */
+export type SearchKbResponse = Message<"app.v1.SearchKbResponse"> & {
+  /**
+   * @generated from field: repeated app.v1.KbSearchHit hits = 1;
+   */
+  hits: KbSearchHit[];
+
+  /**
+   * 0 on the last page.
+   *
+   * @generated from field: int32 next_offset = 2;
+   */
+  nextOffset: number;
+
+  /**
+   * «Có phải bạn muốn tìm…»: set only when nothing matched.
+   *
+   * @generated from field: string suggestion = 3;
+   */
+  suggestion: string;
+};
+
+/**
+ * Describes the message app.v1.SearchKbResponse.
+ * Use `create(SearchKbResponseSchema)` to create a new message.
+ */
+export const SearchKbResponseSchema: GenMessage<SearchKbResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_kb, 57);
+
+/**
+ * @generated from message app.v1.SetKbDocumentHiddenFromAIRequest
+ */
+export type SetKbDocumentHiddenFromAIRequest = Message<"app.v1.SetKbDocumentHiddenFromAIRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool hidden = 2;
+   */
+  hidden: boolean;
+
+  /**
+   * @generated from field: string op_id = 3;
+   */
+  opId: string;
+};
+
+/**
+ * Describes the message app.v1.SetKbDocumentHiddenFromAIRequest.
+ * Use `create(SetKbDocumentHiddenFromAIRequestSchema)` to create a new message.
+ */
+export const SetKbDocumentHiddenFromAIRequestSchema: GenMessage<SetKbDocumentHiddenFromAIRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_kb, 58);
+
+/**
+ * @generated from message app.v1.SetKbDocumentHiddenFromAIResponse
+ */
+export type SetKbDocumentHiddenFromAIResponse = Message<"app.v1.SetKbDocumentHiddenFromAIResponse"> & {
+  /**
+   * @generated from field: app.v1.KbDocument document = 1;
+   */
+  document?: KbDocument | undefined;
+};
+
+/**
+ * Describes the message app.v1.SetKbDocumentHiddenFromAIResponse.
+ * Use `create(SetKbDocumentHiddenFromAIResponseSchema)` to create a new message.
+ */
+export const SetKbDocumentHiddenFromAIResponseSchema: GenMessage<SetKbDocumentHiddenFromAIResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_kb, 59);
+
+/**
+ * @generated from message app.v1.SetKbCollectionHiddenFromAIRequest
+ */
+export type SetKbCollectionHiddenFromAIRequest = Message<"app.v1.SetKbCollectionHiddenFromAIRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bool hidden = 2;
+   */
+  hidden: boolean;
+
+  /**
+   * @generated from field: string op_id = 3;
+   */
+  opId: string;
+};
+
+/**
+ * Describes the message app.v1.SetKbCollectionHiddenFromAIRequest.
+ * Use `create(SetKbCollectionHiddenFromAIRequestSchema)` to create a new message.
+ */
+export const SetKbCollectionHiddenFromAIRequestSchema: GenMessage<SetKbCollectionHiddenFromAIRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_kb, 60);
+
+/**
+ * @generated from message app.v1.SetKbCollectionHiddenFromAIResponse
+ */
+export type SetKbCollectionHiddenFromAIResponse = Message<"app.v1.SetKbCollectionHiddenFromAIResponse"> & {
+  /**
+   * @generated from field: app.v1.KbCollection collection = 1;
+   */
+  collection?: KbCollection | undefined;
+};
+
+/**
+ * Describes the message app.v1.SetKbCollectionHiddenFromAIResponse.
+ * Use `create(SetKbCollectionHiddenFromAIResponseSchema)` to create a new message.
+ */
+export const SetKbCollectionHiddenFromAIResponseSchema: GenMessage<SetKbCollectionHiddenFromAIResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_kb, 61);
 
 /**
  * Where the knowledge base moves from the previous app into Chat; it only
@@ -1702,6 +1976,41 @@ export enum KbDocumentKind {
  */
 export const KbDocumentKindSchema: GenEnum<KbDocumentKind> = /*@__PURE__*/
   enumDesc(file_app_v1_kb, 2);
+
+/**
+ * Where a search looks; every scope holds only the user's own documents.
+ *
+ * @generated from enum app.v1.KbSearchScope
+ */
+export enum KbSearchScope {
+  /**
+   * Personal.
+   *
+   * @generated from enum value: KB_SEARCH_SCOPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: KB_SEARCH_SCOPE_PERSONAL = 1;
+   */
+  PERSONAL = 1,
+
+  /**
+   * @generated from enum value: KB_SEARCH_SCOPE_LIBRARY = 2;
+   */
+  LIBRARY = 2,
+
+  /**
+   * @generated from enum value: KB_SEARCH_SCOPE_ALL = 3;
+   */
+  ALL = 3,
+}
+
+/**
+ * Describes the enum app.v1.KbSearchScope.
+ */
+export const KbSearchScopeSchema: GenEnum<KbSearchScope> = /*@__PURE__*/
+  enumDesc(file_app_v1_kb, 3);
 
 /**
  * The Knowledge Base inside Chat (ADR 0035). Served under /rpc with the
@@ -1989,6 +2298,41 @@ export const KbService: GenService<{
     methodKind: "unary";
     input: typeof GetKbFileUrlRequestSchema;
     output: typeof GetKbFileUrlResponseSchema;
+  },
+  /**
+   * Searches the user's own documents only (personal by default), words
+   * with or without their accents; passages with the accents as typed come
+   * first. When nothing matches, suggestion may offer close words taken
+   * from public documents only; the query itself is never changed.
+   *
+   * @generated from rpc app.v1.KbService.SearchKb
+   */
+  searchKb: {
+    methodKind: "unary";
+    input: typeof SearchKbRequestSchema;
+    output: typeof SearchKbResponseSchema;
+  },
+  /**
+   * Hides a document from AI, or shows it again. Hiding does not call back
+   * what AI already read.
+   *
+   * @generated from rpc app.v1.KbService.SetKbDocumentHiddenFromAI
+   */
+  setKbDocumentHiddenFromAI: {
+    methodKind: "unary";
+    input: typeof SetKbDocumentHiddenFromAIRequestSchema;
+    output: typeof SetKbDocumentHiddenFromAIResponseSchema;
+  },
+  /**
+   * Hides a collection and everything in it, at any depth, from AI, or
+   * shows it again.
+   *
+   * @generated from rpc app.v1.KbService.SetKbCollectionHiddenFromAI
+   */
+  setKbCollectionHiddenFromAI: {
+    methodKind: "unary";
+    input: typeof SetKbCollectionHiddenFromAIRequestSchema;
+    output: typeof SetKbCollectionHiddenFromAIResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_app_v1_kb, 0);

@@ -21,8 +21,9 @@ import (
 // kbTables is every table the knowledge base set creates (the version table
 // aside).
 var kbTables = []string{
-	"article_images", "chat_ai_snapshots", "chat_sources", "collections", "documents", "files", "links", "log_mark", "memory_undos",
-	"operations", "pins", "reading_progress", "share_links", "tags", "versions",
+	"article_images", "chat_ai_snapshots", "chat_sources", "collections", "documents", "extractions", "files", "links", "log_mark",
+	"memory_undos", "operations", "pins", "reading_progress", "search_chunks", "search_parts", "search_state", "share_links",
+	"suggest_words", "tags", "versions",
 }
 
 func openSQL(t *testing.T, url string) *sql.DB {
@@ -109,7 +110,7 @@ func TestMigrateEmptyDatabase(t *testing.T) {
 	if err := db.QueryRow(`SELECT max(version_id) FROM kb.goose_db_version WHERE is_applied`).Scan(&kbVersion); err != nil {
 		t.Fatal(err)
 	}
-	if kbVersion != 4 {
+	if kbVersion != 5 {
 		t.Fatalf("kb version %d", kbVersion)
 	}
 	var anchors int

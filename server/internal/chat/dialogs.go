@@ -96,6 +96,11 @@ func (s *Service) SetDialogHiddenFromAI(ctx context.Context, me, chatID int64, h
 			c.ID, me, hidden); err != nil {
 			return fmt.Errorf("chat: set hidden from AI: %w", err)
 		}
+		if k := s.aiChoiceKeeper(); k != nil {
+			if err := k.RecordChatAIChoice(ctx, t.tx, me, c.ID, hidden); err != nil {
+				return err
+			}
+		}
 		ev := t.event(kindDialogHiddenFromAI, c.ID, me)
 		t.toUsers(ev, []int64{me}, &appv1.Update{Kind: &appv1.Update_DialogHiddenFromAi{DialogHiddenFromAi: &appv1.UpdateDialogHiddenFromAI{
 			ChatId: c.ID, Hidden: hidden,
@@ -367,6 +372,11 @@ func (t *txn) deleteChat(ctx context.Context, c *chatRow, actor int64) error {
 		ChatId: c.ID, ForEveryone: true,
 	}}})
 	ev.Forget = members
+	if k := t.s.aiChoiceKeeper(); k != nil {
+		if err := k.KeepChatAIChoices(ctx, t.tx, c.ID); err != nil {
+			return err
+		}
+	}
 	for _, sql := range []string{
 		`DELETE FROM invite_links WHERE chat_id = $1`,
 		`DELETE FROM chat_members WHERE chat_id = $1`,

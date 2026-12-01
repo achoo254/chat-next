@@ -235,6 +235,9 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
+	if kbSvc != nil {
+		chatSvc.SetAIChoiceKeeper(kbSvc)
+	}
 	privacySvc, err := newPrivacy(cfg, st, chatSvc, sessions, botAdmin, mediaSvc, kbSvc, logger)
 	if err != nil {
 		return nil, err
@@ -375,7 +378,8 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	if kbSvc != nil {
 		kbLogger := logger.With("component", "kb")
-		loops = append(loops, func(ctx context.Context) { kbSvc.RunHousekeeping(ctx, kbLogger) })
+		loops = append(loops, func(ctx context.Context) { kbSvc.RunHousekeeping(ctx, kbLogger) },
+			func(ctx context.Context) { kbSvc.RunExtraction(ctx, kbLogger) })
 	}
 	for _, loop := range loops {
 		app.loops.Add(1)
@@ -497,12 +501,17 @@ func newKB(ctx context.Context, cfg config.Config, st *store.Store, objects medi
 		if err := svc.EnableFiles(kb.FilesConfig{Objects: objects, MinFreeBytes: m.MinFreeBytes}); err != nil {
 			return nil, nil, err
 		}
+		if cfg.KBTikaURL != "" {
+			if err := svc.EnableExtraction(kb.ExtractConfig{TikaURL: cfg.KBTikaURL}); err != nil {
+				return nil, nil, err
+			}
+		}
 		transfers, err = rpc.NewKBTransfers(svc, cfg.TenantID, m.PublicOrigin(), cfg.SessionKey, cfg.SessionKeyPrevious, logger.With("component", "kb"))
 		if err != nil {
 			return nil, nil, err
 		}
 	}
-	logger.Info("knowledge base", "files", transfers != nil)
+	logger.Info("knowledge base", "files", transfers != nil, "text_extraction", transfers != nil && cfg.KBTikaURL != "")
 	err = svc.EnablePrivacyLog(ctx, kb.LogConfig{Dir: cfg.KBPrivacyLogDir, Recipient: cfg.KBPrivacyLogRecipient})
 	if errors.Is(err, kb.ErrClosed) {
 		logger.Error("knowledge base closed: its privacy log does not match the database", "err", err)
