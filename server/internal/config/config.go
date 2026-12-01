@@ -94,6 +94,14 @@ type Config struct {
 	// into Chat (ADR 0022). Without it no bridge loop runs and BridgeService
 	// answers that the feature is off.
 	BridgeEnabled bool
+	// KBEnabled turns the knowledge base on (KB_ENABLED, default off; ADR
+	// 0035). Off, nothing of package kb runs.
+	KBEnabled bool
+	// KBStateFile is the absolute path of the knowledge base switch file
+	// (KB_STATE_FILE, required when KB_ENABLED is set): outside the release,
+	// the media and any database restore. A missing or damaged file refuses
+	// every knowledge base read and write.
+	KBStateFile string
 	// TelegramAPIID and TelegramAPIHash are the app registered at
 	// my.telegram.org (TELEGRAM_API_ID, TELEGRAM_API_HASH). With both set
 	// the bridge can connect Telegram accounts; with neither it offers no
@@ -433,6 +441,23 @@ func Load(lookup Lookup) (Config, error) {
 		c.BridgeEnabled = true
 	default:
 		errs = append(errs, invalid("BRIDGE_ENABLED", "must be true or false"))
+	}
+
+	switch raw := get("KB_ENABLED"); raw {
+	case "", "false", "0":
+	case "true", "1":
+		c.KBEnabled = true
+	default:
+		errs = append(errs, invalid("KB_ENABLED", "must be true or false"))
+	}
+	if raw := get("KB_STATE_FILE"); raw != "" {
+		if !filepath.IsAbs(raw) || filepath.Clean(raw) != raw {
+			errs = append(errs, invalid("KB_STATE_FILE", "must be a clean absolute path"))
+		} else {
+			c.KBStateFile = raw
+		}
+	} else if c.KBEnabled {
+		errs = append(errs, invalid("KB_STATE_FILE", "is required when KB_ENABLED is set"))
 	}
 
 	if raw := get("TELEGRAM_API_ID"); raw != "" {
