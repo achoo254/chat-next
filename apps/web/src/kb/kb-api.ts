@@ -1,0 +1,211 @@
+// The Knowledge Base as the screens see it (KbService, ADR 0035): plain
+// types and the calls they make. The Connect implementation (kb-client.ts)
+// maps the wire messages onto these, so no screen reads a protobuf type.
+
+export type KbScope = "personal" | "library";
+export type KbSearchScope = "personal" | "library" | "all";
+export type KbKind = "note" | "process" | "file" | "lab" | "web" | "journey";
+
+/** Where the knowledge base moves from the previous app into Chat; see KbState in kb.proto. */
+export type KbStateName = "unknown" | "legacy" | "frozen" | "chat-read" | "chat";
+
+export interface KbStatus {
+	readonly state: KbStateName;
+	/** A restore holds the knowledge base: no writes. */
+	readonly hold: boolean;
+	readonly readable: boolean;
+	readonly writable: boolean;
+	readonly filesEnabled: boolean;
+	readonly maxFileBytes: number;
+	readonly trashDays: number;
+}
+
+export interface KbFileText {
+	/** queued, running, done or failed. */
+	readonly state: string;
+	/** complete, partial, no-text, …; empty while queued. */
+	readonly status: string;
+	readonly missing: readonly string[];
+}
+
+export interface KbFile {
+	readonly id: string;
+	readonly documentId: string;
+	readonly name: string;
+	readonly mime: string;
+	readonly size: number;
+	readonly createdAt: number;
+	readonly text: KbFileText | null;
+}
+
+export interface KbDocument {
+	readonly id: string;
+	readonly ownerId: number;
+	readonly scope: KbScope;
+	/** "" at the top level. */
+	readonly collectionId: string;
+	readonly title: string;
+	readonly kind: KbKind;
+	readonly lang: string;
+	/** Documents that translate each other share it; "" alone. */
+	readonly translationGroupId: string;
+	readonly isPublic: boolean;
+	readonly indexable: boolean;
+	/** Hidden from AI by itself; a collection above it or its source chat may hide it too. */
+	readonly hiddenFromAi: boolean;
+	readonly authorName: string;
+	readonly sortOrder: number;
+	readonly version: number;
+	readonly tags: readonly string[];
+	readonly createdAt: number;
+	readonly updatedAt: number;
+	readonly deletedAt: number;
+	readonly purgeAt: number;
+	readonly file: KbFile | null;
+}
+
+export interface KbCollection {
+	readonly id: string;
+	/** "" at the top level. */
+	readonly parentId: string;
+	readonly name: string;
+	readonly sortOrder: number;
+	readonly hiddenFromAi: boolean;
+	readonly createdAt: number;
+	readonly updatedAt: number;
+}
+
+/** One end of a [[ ]] link; documentId "" when the user may not read it. */
+export interface KbLinkRef {
+	readonly documentId: string;
+	readonly title: string;
+}
+
+export interface KbChatSource {
+	readonly chatId: number;
+	readonly seq: number;
+	readonly savedAt: number;
+}
+
+export interface KbDocumentView {
+	readonly document: KbDocument;
+	readonly markdown: string;
+	readonly outgoing: readonly KbLinkRef[];
+	readonly backlinks: readonly KbLinkRef[];
+	readonly sources: readonly KbChatSource[];
+	/** Image address as the markdown writes it → short-lived URL, for display only. */
+	readonly imageUrls: Readonly<Record<string, string>>;
+}
+
+export interface KbSnippetPart {
+	readonly text: string;
+	readonly match: boolean;
+}
+
+export interface KbSearchHit {
+	readonly document: KbDocument;
+	readonly anchor: string;
+	readonly heading: string;
+	readonly snippet: readonly KbSnippetPart[];
+	readonly exact: boolean;
+}
+
+export interface KbSearchResult {
+	readonly hits: readonly KbSearchHit[];
+	/** 0 on the last page. */
+	readonly nextOffset: number;
+	/** «Có phải bạn muốn tìm…»: set only when nothing matched. */
+	readonly suggestion: string;
+}
+
+/** A saved file, or the copies of the same bytes the user already stores (nothing was saved then). */
+export interface KbSaved {
+	readonly document: KbDocument | null;
+	readonly duplicates: readonly KbFile[];
+}
+
+export interface SaveFromMessage {
+	readonly chatId: number;
+	readonly seq: number;
+	readonly file: boolean;
+	readonly title: string;
+	readonly collectionId: string;
+	readonly keepDuplicate: boolean;
+	readonly opId: string;
+}
+
+export interface UploadRequest {
+	readonly file: File;
+	readonly collectionId: string;
+	readonly hiddenFromAi: boolean;
+	readonly keepDuplicate: boolean;
+	readonly opId: string;
+	/** Bytes sent so far, as a share of the file (0–100). */
+	readonly onProgress: (percent: number) => void;
+	readonly signal: AbortSignal;
+}
+
+/**
+ * Why a call failed: the code word of a refusal (kb.proto), "network" when
+ * the server could not be reached, "canceled" when the user stopped it,
+ * "other" for anything else.
+ */
+export type KbErrorKind =
+	| "disabled"
+	| "closed"
+	| "not_found"
+	| "forbidden"
+	| "conflict"
+	| "invalid"
+	| "op_reused"
+	| "unsupported_type"
+	| "wrong_content"
+	| "encrypted"
+	| "unsafe_archive"
+	| "too_large"
+	| "storage_full"
+	| "files_off"
+	| "no_file"
+	| "duplicate"
+	| "network"
+	| "canceled"
+	| "other";
+
+export class KbError extends Error {
+	readonly kind: KbErrorKind;
+	constructor(kind: KbErrorKind, message: string = kind) {
+		super(message);
+		this.name = "KbError";
+		this.kind = kind;
+	}
+}
+
+export function kbErrorKind(err: unknown): KbErrorKind {
+	return err instanceof KbError ? err.kind : "other";
+}
+
+export interface KbApi {
+	status(): Promise<KbStatus>;
+	documents(): Promise<readonly KbDocument[]>;
+	collections(): Promise<readonly KbCollection[]>;
+	pins(): Promise<readonly KbDocument[]>;
+	trash(): Promise<readonly KbDocument[]>;
+	document(id: string): Promise<KbDocumentView>;
+	search(query: string, scope: KbSearchScope, offset: number): Promise<KbSearchResult>;
+	setPinned(id: string, pinned: boolean, opId: string): Promise<void>;
+	moveDocument(id: string, collectionId: string, opId: string): Promise<KbDocument>;
+	createCollection(name: string, parentId: string, opId: string): Promise<KbCollection>;
+	trashDocument(id: string, opId: string): Promise<KbDocument>;
+	restoreDocument(id: string, opId: string): Promise<KbDocument>;
+	purgeDocument(id: string, opId: string): Promise<void>;
+	setDocumentHidden(id: string, hidden: boolean, opId: string): Promise<KbDocument>;
+	setCollectionHidden(id: string, hidden: boolean, opId: string): Promise<KbCollection>;
+	saveFromMessage(request: SaveFromMessage): Promise<KbSaved>;
+	upload(request: UploadRequest): Promise<KbSaved>;
+	fileUrl(fileId: string): Promise<string>;
+}
+
+/** A fresh op_id for one user action: the same action sent again (a retry) reuses it. */
+export function newOpId(): string {
+	return typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `op-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}

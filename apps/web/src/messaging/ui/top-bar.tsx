@@ -14,6 +14,9 @@ import { AccountMenuSlot } from "./account-menu-slot.tsx";
 import { ContactsGlyph } from "./contacts-glyph.tsx";
 import { AgentBadge } from "./folder-rail.tsx";
 import { useCopy } from "../copy/use-copy.ts";
+import { useServices } from "../data/services.tsx";
+import { useKbAccess } from "../../kb/kb-gate.ts";
+import { KbIcon } from "../../kb/kb-icon.tsx";
 
 export function TopBar({ self, route }: { self: SelfUser; route: Route }) {
 	"use no memo";
@@ -21,11 +24,14 @@ export function TopBar({ self, route }: { self: SelfUser; route: Route }) {
 	const copy = useCopy();
 	const contacts = route.name === "contacts";
 	const machines = route.name === "machines";
+	const kb = route.name === "kb";
 	const settings = inSettingsFrame(route);
+	const { transport } = useServices();
+	const kbAccess = useKbAccess(transport, self.id);
 	return (
 		<nav className="rail" aria-label={t.shell.nav}>
 			<AccountMenuSlot self={self} />
-			<Link to={paths.home} className="icon-btn" current={!contacts && !machines && !settings} aria-label={t.shell.chats}>
+			<Link to={paths.home} className="icon-btn" current={!contacts && !machines && !kb && !settings} aria-label={t.shell.chats}>
 				<Icon name="message" />
 			</Link>
 			<Link to={paths.contacts()} className="icon-btn" current={contacts} aria-label={copy.folders.contacts}>
@@ -36,6 +42,11 @@ export function TopBar({ self, route }: { self: SelfUser; route: Route }) {
 				<span className="sr-only">{copy.folders.machines}</span>
 				<AgentBadge />
 			</Link>
+			{kbAccess.visible && (
+				<Link to={paths.kb()} className="icon-btn" current={kb} aria-label={copy.folders.kb}>
+					<KbIcon />
+				</Link>
+			)}
 			<span className="spacer" />
 			<EcosystemAppSwitcher placement="bottom-end" className="rail-switcher" />
 			<Link to={paths.settingsList} className="icon-btn" current={settings} aria-label={t.shell.settings}>

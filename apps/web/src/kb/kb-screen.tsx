@@ -1,0 +1,135 @@
+// Knowledge inside Chat (ADR 0035): the user's documents, collections, the
+// Library, uploads and the trash, read and searched on the server, so all of
+// it works with every AI machine off. Wide screens show Knowledge's own
+// column beside the page ("Gần đây" also keeps its list beside the document
+// being read); phones show one page at a time, with "Gần đây" as the first.
+// Loaded on demand with its styles; nothing of it ships with the chats.
+import { useEffect, useState, type ReactNode } from "react";
+import { useServices } from "../messaging/data/services.tsx";
+import { navigate, paths, type KbView } from "../router.tsx";
+import { KbError, type KbStatus } from "./kb-api.ts";
+import { kbClient } from "./kb-client.ts";
+import { CollectionPage, CollectionsPage, LibraryPage } from "./kb-collections.tsx";
+import { KbContext, KEYS, kbDataFor } from "./kb-data.ts";
+import { noteKbStatus } from "./kb-gate.ts";
+import { KbNav } from "./kb-nav.tsx";
+import { Reader } from "./kb-reader.tsx";
+import { PickDocument, PinnedPage, RecentColumn } from "./kb-recent.tsx";
+import { SearchPage } from "./kb-search.tsx";
+import { SourcePage } from "./kb-source.tsx";
+import { ErrorState, LoadingState, ReadOnlyBanner } from "./kb-states.tsx";
+import { TrashPage } from "./kb-trash.tsx";
+import { UploadsPage } from "./kb-uploads.tsx";
+import "./kb.css";
+
+type StatusLoad = { readonly kind: "loading" } | { readonly kind: "error"; readonly error: KbError } | { readonly kind: "ready"; readonly status: KbStatus };
+
+export default function KbScreen({ view }: { view: KbView }) {
+	const { transport, self } = useServices();
+	const api = kbClient(transport);
+	const data = kbDataFor(api);
+	const [load, setLoad] = useState<StatusLoad>({ kind: "loading" });
+	const [attempt, setAttempt] = useState(0);
+
+	// The switch decides everything shown: asked at every visit, and told to the sidebar.
+	useEffect(() => {
+		let active = true;
+		api.status().then(
+			(status) => {
+				noteKbStatus(transport, self.id, status);
+				if (!active) return;
+				if (!status.readable) {
+					// Chat does not serve the knowledge base to this user now: Chat stays as it was.
+					navigate(paths.home, { replace: true });
+					return;
+				}
+				setLoad({ kind: "ready", status });
+			},
+			(err: unknown) => {
+				const error = err instanceof KbError ? err : new KbError("other");
+				if (error.kind === "disabled") {
+					noteKbStatus(transport, self.id, null);
+					if (active) navigate(paths.home, { replace: true });
+					return;
+				}
+				if (active) setLoad({ kind: "error", error });
+			},
+		);
+		return () => {
+			active = false;
+		};
+	}, [api, transport, self.id, attempt]);
+
+	if (load.kind === "loading") {
+		return (
+			<main className="kb">
+				<LoadingState />
+			</main>
+		);
+	}
+	if (load.kind === "error") {
+		return (
+			<main className="kb">
+				<ErrorState
+					error={load.error}
+					onRetry={() => {
+						setLoad({ kind: "loading" });
+						setAttempt((n) => n + 1);
+						data.reload(KEYS.status);
+					}}
+				/>
+			</main>
+		);
+	}
+	const status = load.status;
+	let page: ReactNode;
+	let split = false;
+	switch (view.page) {
+		case "recent":
+			split = true;
+			page = <PickDocument />;
+			break;
+		case "doc":
+			split = true;
+			page = <Reader id={view.id} />;
+			break;
+		case "search":
+			page = <SearchPage />;
+			break;
+		case "pinned":
+			page = <PinnedPage />;
+			break;
+		case "collections":
+			page = <CollectionsPage />;
+			break;
+		case "collection":
+			page = <CollectionPage id={view.id} />;
+			break;
+		case "library":
+			page = <LibraryPage />;
+			break;
+		case "uploads":
+			page = <UploadsPage />;
+			break;
+		case "trash":
+			page = <TrashPage />;
+			break;
+		case "source":
+			page = <SourcePage chatId={view.chatId} seq={view.seq} />;
+			break;
+	}
+	return (
+		<KbContext value={{ api, data, selfId: self.id, status }}>
+			<main className="kb" data-page={view.page}>
+				<KbNav view={view} />
+				<div className={split ? "kb-split" : "kb-single"}>
+					{split && <RecentColumn selected={view.page === "doc" ? view.id : ""} />}
+					<div className="kb-pane">
+						<ReadOnlyBanner status={status} />
+						{page}
+					</div>
+				</div>
+			</main>
+		</KbContext>
+	);
+}

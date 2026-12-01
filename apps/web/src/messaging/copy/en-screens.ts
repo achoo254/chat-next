@@ -746,6 +746,7 @@ export const enScreens: ScreensCopy = {
 		reply: "Reply",
 		forward: "Forward",
 		saveToCloud: "Save to My Cloud",
+		saveToKb: "Save to Knowledge",
 		savedToCloud: "Saved to My Cloud",
 		/** Copies only the part of the message's text selected with the mouse. */
 		copySelected: "Copy selected text",

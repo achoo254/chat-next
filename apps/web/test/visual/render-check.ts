@@ -137,6 +137,20 @@ export const PAGES: Readonly<Record<string, string>> = {
 	"machine-sidebar-shells": "?at=machine-home&open=sidebar-shells",
 	"machine-sidebar-archived": "?at=machine-home&open=sidebar-archived",
 	"machine-add": "?at=machine-add",
+	// Knowledge: "Gần đây" (phones: its first page), a document, the reason AI cannot read one, search, a
+	// collection, the Library's crystals, uploads, the trash, a document that cannot open, read-only while data
+	// moves, and «Lưu vào Knowledge» from a message.
+	kb: "?at=kb",
+	"kb-doc": "?at=kb-doc",
+	"kb-hidden": "?at=kb-hidden",
+	"kb-search": "?at=kb-search&open=kb-search",
+	"kb-collection": "?at=kb-collection",
+	"kb-library": "?at=kb-library",
+	"kb-uploads": "?at=kb-uploads",
+	"kb-trash": "?at=kb-trash",
+	"kb-gone": "?at=kb-gone",
+	"kb-read-only": "?at=kb-read-only",
+	"kb-save": "?at=kb-save&open=kb-save",
 };
 
 /** Device pixel ratio of the captures: RENDER_DPR=2 checks Retina rendering (1 by default). */

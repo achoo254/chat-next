@@ -24,6 +24,7 @@ import { entity, seedDemo } from "../support/demo-data.ts";
 import * as pictures from "../support/demo-images.ts";
 import type { FixtureFile } from "../support/fake-chat.ts";
 import { MediaKind } from "@achoo254/chat-proto/media";
+import { KbState } from "@achoo254/chat-proto/kb";
 import { addAttachments } from "../../src/messaging/media/media-state.ts";
 import { fixtureConnector } from "../support/fake-chat.ts";
 import { routerFetch } from "../support/router-fetch.ts";
@@ -31,6 +32,7 @@ import { FakeMachines } from "../support/fake-machines.ts";
 import { DEMO_THREAD, installRemoteMachineDemo } from "../support/remote-machine-demo.ts";
 import { navigate, paths } from "../../src/router.tsx";
 import { aiPaths } from "../../src/machines/ai-paths.ts";
+import { seedKbDemo } from "../support/kb-demo.ts";
 
 const params = new URLSearchParams(window.location.search);
 // Every page holds its load event until the scenario (if any) and the overflow audit ran.
@@ -281,6 +283,7 @@ f.bots.inline.set(inlineBot, () =>
 f.bots.inlinePageSize = 6;
 
 // ?at= names a screen whose path holds an id the seed assigns.
+const kbDemo = seedKbDemo(f.selfId);
 const SCREENS: Record<string, string> = {
 	ops: `/c/${demo.ids.ops}`,
 	owned: `/c/${owned}`,
@@ -350,8 +353,23 @@ const SCREENS: Record<string, string> = {
 	// "Hiệu quả" of the demo folder (test/support/fake-usage.ts).
 	"machine-usage": `/ai/1/usage/${encodeURIComponent("local:chat-next")}`,
 	"machine-add": paths.machinesAdd(),
+	// Knowledge (test/support/kb-demo.ts), on only for these screens so the others keep their rail.
+	kb: paths.kb(),
+	"kb-doc": paths.kbDoc(kbDemo.ids.heater),
+	"kb-hidden": paths.kbDoc(kbDemo.ids.warranty),
+	"kb-search": paths.kbSearch(),
+	"kb-collection": paths.kbCollection(kbDemo.ids.home),
+	"kb-library": paths.kbLibrary(),
+	"kb-uploads": paths.kbUploads(),
+	"kb-trash": paths.kbTrash(),
+	"kb-gone": paths.kbDoc("0f1e2d3c-4b5a-4968-8776-655443322110"),
+	"kb-read-only": paths.kbDoc(kbDemo.ids.heater),
+	"kb-save": `/c/${demo.ids.ops}`,
 };
 const at = params.get("at");
+kbDemo.kb.disabled = at?.startsWith("kb") !== true;
+if (at === "kb-read-only") kbDemo.kb.state = KbState.CHAT_READ;
+if (!kbDemo.kb.disabled) window.localStorage.setItem(`kb:access:${f.selfId}`, at === "kb-read-only" ? "r" : "rw");
 if (at === "settings-bridge") f.bridge.seedDemo();
 if (at === "bridge-chat") {
 	f.bridge.seedTwoWay(demo.ids.lanAnh);
@@ -433,6 +451,7 @@ if (at === "add-project-hosts") {
 				rpcFetch={routerFetch((router) => {
 					f.routes(router);
 					machines.routes(router);
+					kbDemo.kb.routes(router);
 				})}
 				messagingConnector={fixtureConnector(f, openMemoryFactory)}
 			/>
@@ -574,6 +593,17 @@ async function seedTerminalSessions(onMachinePage = true): Promise<void> {
 }
 
 const SCENARIOS: Record<string, () => Promise<void>> = {
+	// Knowledge: a keyword search with its results, and «Lưu vào Knowledge» from a message's menu.
+	"kb-search": async () => {
+		await find(() => document.querySelector(".kb-search-form"));
+		navigate(paths.kbSearch("máy nước nóng"));
+		await find(() => document.querySelector(".kb-hit"));
+	},
+	"kb-save": async () => {
+		await contextMenu(".msg", "Dashboard ổn định.");
+		await click("[role=menuitem]", "Lưu vào Knowledge");
+		await find(() => document.querySelector("dialog.modal .kb-save-item"));
+	},
 	// Settings › Kết nối ứng dụng: the conversation list is open (?bridge-list) or a bot is chosen with its history choice (?bridge-pick).
 	"bridge-list": async () => {
 		await click("button", "Hiện danh sách chat");

@@ -18,7 +18,7 @@ import type { Chat, StoredMessage } from "@achoo254/chat-core";
 import { Icon, type IconName } from "../../components/screen-icons.tsx";
 import { Glyph, type GlyphName } from "./glyphs.tsx";
 import { useScreensCopy } from "../copy/use-screens-copy.ts";
-import { isSavedChat, quoteText } from "../data/format.ts";
+import { dialogTitle, isSavedChat, quoteText } from "../data/format.ts";
 import { pinnedLists } from "../data/pinned.ts";
 import { Permission, type Limits } from "../data/remote.ts";
 import { useItem, useServices, useUser } from "../data/services.tsx";
@@ -30,6 +30,11 @@ import { copyText } from "./parts.tsx";
 import { albumSeqs, startSelection } from "./selection-actions.ts";
 import { openAiPanel, useUi, type MenuAnchor } from "./ui-context.tsx";
 import { putQuickCommand } from "./quick-commands.ts";
+import { useKbAccess } from "../../kb/kb-gate.ts";
+import { requestKbSave } from "../../kb/kb-save-host.tsx";
+
+/** The files Knowledge keeps (kb.proto SaveKbFromMessage); a message with another file saves its text only. */
+const KB_FILE = /\.(?:pdf|docx|xlsx|pptx|md)$/i;
 
 // The quick reaction row rides in this chunk, so a message loads no extra chunk for it.
 export { default as ReactionBar } from "./reaction-bar.tsx";
@@ -150,7 +155,8 @@ function selectedTextIn(itemKey: string): string {
 export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readOutboxMaxSeq }: MenuLayerProps) {
 	const copy = useScreensCopy();
 	const ui = useUi();
-	const { store, source, remote, backend, toasts, self, drafts } = useServices();
+	const { store, source, remote, backend, toasts, self, drafts, transport } = useServices();
+	const kbAccess = useKbAccess(transport, self.id);
 	const pins = pinnedLists(store);
 	const item = useItem(chatId, itemKey);
 	// The text selected inside this message when the menu opened (a right click keeps it).
@@ -315,6 +321,24 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readO
 						.createPrivate(store.selfId)
 						.then((saved) => remote.forward(chatId, seqs, saved))
 						.then(() => toasts.show(copy.menu.savedToCloud), failure),
+			});
+		}
+		// «Lưu vào Knowledge»: only while Knowledge shows and takes writes (kb-gate.ts); a file only of a kind it keeps.
+		const keptFile = message.media !== undefined && KB_FILE.test(message.media.fileName) ? message.media : null;
+		if (kbAccess.writable && (said !== "" || keptFile !== null)) {
+			const dialogView = store.dialog(chatId);
+			entries.push({
+				label: copy.menu.saveToKb,
+				icon: "file",
+				run: () =>
+					requestKbSave({
+						chatId,
+						seq: message.seq,
+						chatTitle: dialogView === undefined ? (chat?.title ?? "") : dialogTitle(dialogView, copy),
+						hasText: said !== "",
+						file: keptFile === null ? null : { name: keptFile.fileName, size: keptFile.size },
+						chatHiddenFromAi: dialogView?.dialog.hiddenFromAi === true,
+					}),
 			});
 		}
 		if (message.text !== "") entries.push(copyEntry);
