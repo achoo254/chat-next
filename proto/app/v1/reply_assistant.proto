@@ -218,6 +218,18 @@ message ChatAnalysis {
   int64 created_at = 9 [jstype = JS_NUMBER];
 }
 
+// Messages of the user's history the analyses have not all read: more came
+// than one run reads, and it read the newest. Where several runs left some,
+// what was read between them counts too. The next runs read on as they have
+// room; it makes no run by itself.
+message UnreadMessages {
+  // At most 1001: more than 1000.
+  int32 count = 1;
+  // Unix seconds of the oldest and the newest.
+  int64 first_date = 2 [jstype = JS_NUMBER];
+  int64 last_date = 3 [jstype = JS_NUMBER];
+}
+
 message GetChatAnalysisRequest {
   int64 chat_id = 1 [jstype = JS_NUMBER];
 }
@@ -250,6 +262,12 @@ message GetChatAnalysisResponse {
   // AI, or name a person AI may not be told of. Who that is, is not said.
   // Empty from older servers.
   repeated int64 withheld_summary_user_ids = 10 [jstype = JS_NUMBER];
+  // Unset when every message up to the analysis was read (and from older
+  // servers). None of them counts for pending.
+  UnreadMessages unread = 11;
+  // The user wrote in the chat after the newest message the analysis read.
+  // False without an analysis (and from older servers).
+  bool owner_wrote_since = 12;
 }
 
 message ListContactProfilesRequest {

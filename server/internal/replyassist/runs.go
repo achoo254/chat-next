@@ -25,6 +25,8 @@ type Begin struct {
 	Deep      bool
 	// NameMarks: the machine knows name marks, people and closed items.
 	NameMarks bool
+	// Spans: the machine reads the spans of the run (planReading).
+	Spans bool
 }
 
 // BeginChatAnalysis starts a run: it applies the machine and chat rules and
@@ -49,18 +51,28 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 		if u.runsLeft() == 0 {
 			return ErrCapReached
 		}
-		from, err := latestThroughSeq(ctx, tx, owner, c.ID)
+		state, err := loadReadState(ctx, tx, owner, c.ID)
 		if err != nil {
 			return err
 		}
-		seqs, err := pendingSeqs(ctx, tx, owner, c, from)
+		read, err := s.planReading(ctx, tx, owner, c, state, b.Spans)
 		if err != nil {
 			return err
 		}
-		texts, err := s.textsForAI(ctx, tx, owner, c, b.NameMarks)
+		fresh, older := read.seqs(state)
+		seqs, err := waitingIn(ctx, tx, owner, c, fresh)
 		if err != nil {
 			return err
 		}
+		caughtUp, err := waitingIn(ctx, tx, owner, c, older)
+		if err != nil {
+			return err
+		}
+		texts, err := s.textsForAI(ctx, tx, owner, c, b.NameMarks, read.Messages)
+		if err != nil {
+			return err
+		}
+		texts.handed.Through, texts.handed.Left = &c.LastSeq, read.Left
 		voice, err := voiceExamples(ctx, tx, owner)
 		if err != nil {
 			return err
@@ -93,10 +105,16 @@ func (s *Service) BeginChatAnalysis(ctx context.Context, owner int64, b Begin) (
 			u.OpusRuns++
 		}
 		out = &appv1.BeginChatAnalysisResponse{
-			RunId: runID, FromSeq: from, ThroughSeq: c.LastSeq, PendingSeqs: seqs, Private: c.Private, PeerUserId: c.PeerID,
+			RunId: runID, FromSeq: state.Through, ThroughSeq: c.LastSeq, PendingSeqs: seqs, Private: c.Private, PeerUserId: c.PeerID,
 			Profiles: contactProfiles(texts.profiles), OpenItems: openItems(texts.items), VoiceExamples: voice, InboxLevel: inboxLevels[c.InboxLevel], Opus: opus,
 			RunsLeft: u.runsLeft(), OpusRunsLeft: u.opusLeft(), Instructions: settings.Instructions,
 			NameMarks: texts.handed.Marks, NameMarksKey: texts.handed.Key, People: texts.people, ClosedItems: openItems(texts.closed),
+			UnreadAfterSeq: read.Left.After, UnreadBeforeSeq: read.Left.Before,
+			WasUnreadAfterSeq: state.Unread.After, WasUnreadBeforeSeq: state.Unread.Before,
+			CaughtUpSeqs: caughtUp,
+		}
+		if b.Spans {
+			out.Spans = read.Spans
 		}
 		return nil
 	})

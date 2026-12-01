@@ -43,6 +43,21 @@ nơi. Server không trả phí AI thay người dùng.
   đã ẩn cũng không được gửi. Không truy được chat khác mà AI đọc thêm trong một lượt.
 - **Yêu cầu phân tích lại khi chưa có tin mới sẽ thay bản cũ.** Lượt bắt đầu trước khi bản đang lưu được ghi thì bị bỏ khi về muộn, trừ khi nó là
   lượt phân tích kỹ và bản đang lưu thì không.
+- **Mỗi lượt đọc lại 60 tin gần nhất và mọi tin mới** (sửa 01/12/2026, cần tunelo 3.52.0). Không chỉ đọc tin mới, vì câu như «ok, làm cách 2» cần các tin
+  trước nó. Ngoài các tin mới, lượt đọc lại ít nhất 20 tin cũ ngay trước đó nếu còn chỗ. Tối đa 400 tin và khoảng 120.000 ký tự; chat chưa có bản phân
+  tích nào thì chỉ đọc 60 tin. Phần code là `server/internal/replyassist/reading.go`.
+  - **Server chọn đoạn tin, tunelo đọc đúng các đoạn đó** (`spans`), vì người được dùng mã tên ([ADR 0034](./0034-name-marks.md)) được chọn từ chính các tin này.
+    Tunelo đọc thiếu tin nào thì cả lượt lỗi, vì kết quả sẽ khiến tin đó bị coi là đã đọc.
+  - **Tin mới nhiều quá mức thì đọc phần mới nhất, rồi lưu và báo phần chưa đọc.** Khoảng chưa đọc được lưu cùng bản phân tích; lượt sau dùng chỗ còn lại để
+    đọc tiếp từ tin mới về tin cũ. Khoảng này không tự làm AI chạy. Thẻ ghi khoảng đó từ lúc nào đến lúc nào, và prompt dặn AI không coi như đã đọc. Chỉ lưu
+    một khoảng: nếu lượt sau lại dư tin, khoảng mới bao cả phần đã đọc ở giữa. Vì vậy AI có thể đọc lại, nhưng không bỏ sót. Thẻ vì thế ghi «chưa đọc hết».
+  - **`seq` không lớn hơn mốc cũ chưa chắc đã được đọc.** Khi cần biết, phải kiểm cả khoảng chưa đọc trước lượt (`was_unread_*`), như phần bỏ việc trùng đang làm.
+  - **Tin đọc bù không phải tin đang chờ.** Câu hỏi trong đoạn đọc bù có thể đã được trả lời, nên có nhãn riêng (`caught_up_seqs`). Nhãn này không
+    chọn model và không chọn tin để trả lời. `pending_seqs` chỉ gồm tin sau mốc cũ. Prompt nói rõ tin nào là tin đọc bù, kể cả khi đoạn đó nối liền với các tin gần nhất.
+  - Kết quả không được vượt mốc server đã giao (`reply_run_contexts.through_seq`). Lượt do bản server trước tạo không có mốc này, nên mọi tin sau
+    bản phân tích đang lưu bị coi là chưa đọc.
+  - Tunelo cũ chỉ đọc 60 tin. Server biết điều đó, nên vẫn lưu đúng khoảng chưa đọc.
+- **Bạn nhắn thêm sau lần phân tích thì thẻ báo, không tự chạy AI.** Server trả `owner_wrote_since`, nên tin gửi từ thiết bị hay app khác cũng được tính.
 - **Nhắc việc quá hạn và cảnh báo trần không dùng AI**: server gửi theo thời gian qua chat của bot hệ thống.
 
 ## Phương án đã bỏ

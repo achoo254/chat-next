@@ -17,8 +17,6 @@ const (
 	maxItemsRead = 1000
 	// maxClosedItems bounds the closed items of a run.
 	maxClosedItems = 30
-	// windowMessages are the newest messages a machine reads.
-	windowMessages = 60
 	// evidenceSeqs is how far back in a chat a message of a person counts
 	// for telling AI of them, so no chat's whole history is read.
 	evidenceSeqs = 2000
@@ -46,8 +44,9 @@ type runTexts struct {
 // textsForAI reads what a run of c may read of the chat's profiles and
 // their items: no AI fields, and no item, that comes from a chat the owner
 // hides from AI or names someone AI may not be told of. known: the machine
-// knows name marks; it is also handed whom it may name, and closed items.
-func (s *Service) textsForAI(ctx context.Context, q querier, owner int64, c chatInfo, known bool) (runTexts, error) {
+// knows name marks; it is also handed whom it may name, the people of the
+// messages it reads (read) among them, and closed items.
+func (s *Service) textsForAI(ctx context.Context, q querier, owner int64, c chatInfo, known bool, read []readMessage) (runTexts, error) {
 	var t runTexts
 	var err error
 	if t.profiles, err = chatProfiles(ctx, q, owner, c.ID); err != nil {
@@ -97,7 +96,7 @@ func (s *Service) textsForAI(ctx context.Context, q querier, owner int64, c chat
 	var inChat map[int64]bool
 	if known {
 		var chosen []int64
-		if chosen, inChat, err = s.chosenPeople(ctx, q, owner, c, h.People); err != nil {
+		if chosen, inChat, err = s.chosenPeople(ctx, q, owner, c, h.People, read); err != nil {
 			return t, err
 		}
 		for _, id := range chosen {
@@ -147,35 +146,20 @@ func (s *Service) textsForAI(ctx context.Context, q querier, owner int64, c chat
 	return t, nil
 }
 
-// chosenPeople chooses whom a run of c may name besides people (its
-// profiles, and the marked people of the texts it may read), and reports who
+// chosenPeople chooses whom a run of c that reads the messages read may
+// name besides people (its profiles, and the marked people of the texts it
+// may read): their senders and the contacts they name. It also reports who
 // of all of them is in the chat. Everyone chosen may be told of
 // (nameableForAI); who is not in the chat now, a sender who left included,
 // must also be in an open chat with the owner where the owner still sees a
 // message of theirs.
-func (s *Service) chosenPeople(ctx context.Context, q querier, owner int64, c chatInfo, people []int64) ([]int64, map[int64]bool, error) {
-	// As GetHistory pages: what the owner sees, removed and service messages
-	// counted.
-	rows, err := q.Query(ctx, `
-		SELECT msg.from_id, CASE WHEN msg.deleted_at IS NULL THEN msg.text ELSE '' END, msg.deleted_at IS NOT NULL FROM messages msg
-		WHERE msg.chat_id = $1 AND msg.seq >= $2 AND msg.seq <= $3 AND NOT EXISTS (
-			SELECT 1 FROM user_hidden_messages h WHERE h.user_id = $4 AND h.chat_id = msg.chat_id AND h.seq = msg.seq)
-		ORDER BY msg.seq DESC LIMIT $5`, c.ID, c.VisibleFrom, c.LastSeq, owner, windowMessages)
-	if err != nil {
-		return nil, nil, fmt.Errorf("replyassist: recent messages: %w", err)
-	}
+func (s *Service) chosenPeople(ctx context.Context, q querier, owner int64, c chatInfo, people []int64, read []readMessage) ([]int64, map[int64]bool, error) {
 	var senders []int64
 	var texts []string
-	var from int64
-	var text string
-	var deleted bool
-	if _, err := pgx.ForEachRow(rows, []any{&from, &text, &deleted}, func() error {
-		if !deleted {
-			senders, texts = append(senders, from), append(texts, text)
+	for _, m := range read {
+		if !m.Deleted {
+			senders, texts = append(senders, m.From), append(texts, m.Text)
 		}
-		return nil
-	}); err != nil {
-		return nil, nil, fmt.Errorf("replyassist: recent messages: %w", err)
 	}
 	found, err := s.mentionedContacts(ctx, q, owner, c.ID, texts)
 	if err != nil {

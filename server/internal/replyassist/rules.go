@@ -88,24 +88,17 @@ func (s *Service) loadEligibleChat(ctx context.Context, q querier, owner, chatID
 	return c, nil
 }
 
-// latestThroughSeq is the newest message the stored analyses of a chat
-// read (0 for none).
-func latestThroughSeq(ctx context.Context, q querier, owner, chatID int64) (int64, error) {
-	var seq int64
-	err := q.QueryRow(ctx, `
-		SELECT coalesce(max(through_seq), 0) FROM chat_reply_analyses WHERE owner_id = $1 AND chat_id = $2`,
-		owner, chatID).Scan(&seq)
-	if err != nil {
-		return 0, fmt.Errorf("replyassist: latest analysis: %w", err)
-	}
-	return seq, nil
+// pendingSeqs lists the messages after `after` that wait for the owner's
+// answer, oldest first (the newest maxPendingSeqs).
+func pendingSeqs(ctx context.Context, q querier, owner int64, c chatInfo, after int64) ([]int64, error) {
+	return waitingSeqs(ctx, q, owner, c, after, nil, maxPendingSeqs)
 }
 
-// pendingSeqs lists the messages after `after` that wait for the owner's
-// answer, oldest first (the newest maxPendingSeqs): in a private chat every
-// message of the other person, in a group those that mention the owner or
-// answer a message of theirs.
-func pendingSeqs(ctx context.Context, q querier, owner int64, c chatInfo, after int64) ([]int64, error) {
+// waitingSeqs lists the newest messages after `after`, and among `among`
+// unless it is nil, that wait for the owner's answer, oldest first: in a
+// private chat every message of the other person, in a group those that
+// mention the owner or answer a message of theirs.
+func waitingSeqs(ctx context.Context, q querier, owner int64, c chatInfo, after int64, among []int64, limit int) ([]int64, error) {
 	after = max(after, c.Floor)
 	var rows pgx.Rows
 	var err error
@@ -113,7 +106,8 @@ func pendingSeqs(ctx context.Context, q querier, owner int64, c chatInfo, after 
 		rows, err = q.Query(ctx, `
 			SELECT seq FROM messages
 			WHERE chat_id = $1 AND seq > $2 AND from_id <> $3 AND deleted_at IS NULL
-			ORDER BY seq DESC LIMIT $4`, c.ID, after, owner, maxPendingSeqs)
+				AND ($5::bigint[] IS NULL OR seq = ANY($5))
+			ORDER BY seq DESC LIMIT $4`, c.ID, after, owner, limit, among)
 	} else {
 		rows, err = q.Query(ctx, `
 			SELECT seq FROM (
@@ -125,7 +119,8 @@ func pendingSeqs(ctx context.Context, q querier, owner int64, c chatInfo, after 
 				JOIN messages orig ON orig.chat_id = msg.chat_id AND orig.seq = msg.reply_to_seq
 				WHERE msg.chat_id = $1 AND msg.seq > $2 AND msg.reply_to_seq > 0 AND msg.from_id <> $3
 					AND msg.deleted_at IS NULL AND orig.from_id = $3
-			) waiting ORDER BY seq DESC LIMIT $4`, c.ID, after, owner, maxPendingSeqs)
+			) waiting WHERE $5::bigint[] IS NULL OR seq = ANY($5)
+			ORDER BY seq DESC LIMIT $4`, c.ID, after, owner, limit, among)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("replyassist: pending messages: %w", err)

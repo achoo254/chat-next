@@ -43,6 +43,11 @@ type handed struct {
 	// handed, whose names it may copy.
 	People, Refs []int64
 	Items        []sentItem
+	// Through is the newest message the run was given to read; nil for a run
+	// the previous binary began.
+	Through *int64
+	// Left is what is unread once the run is done; not known without Through.
+	Left unread
 }
 
 // run is what the marks of the run's result may be.
@@ -84,9 +89,11 @@ func keepHanded(ctx context.Context, tx pgx.Tx, owner, chatID, runID int64, h ha
 	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO reply_run_contexts (run_id, owner_id, chat_id, expires_at, profiles,
-			name_marks, name_marks_key, people, ref_people, sent_items)
-		VALUES ($1, $2, $3, clock_timestamp() + interval '15 minutes', $4::jsonb, $5, $6, $7, $8, $9::jsonb)`,
-		runID, owner, chatID, string(profiles), h.Marks, h.Key, union(h.People), union(h.Refs), string(items)); err != nil {
+			name_marks, name_marks_key, people, ref_people, sent_items,
+			through_seq, unread_after_seq, unread_before_seq)
+		VALUES ($1, $2, $3, clock_timestamp() + interval '15 minutes', $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, $12)`,
+		runID, owner, chatID, string(profiles), h.Marks, h.Key, union(h.People), union(h.Refs), string(items),
+		h.Through, h.Left.After, h.Left.Before); err != nil {
 		return fmt.Errorf("replyassist: store run context: %w", err)
 	}
 	return nil
@@ -100,8 +107,10 @@ func loadHanded(ctx context.Context, tx pgx.Tx, runID int64) (handed, error) {
 	var h handed
 	var profiles, items []byte
 	err := tx.QueryRow(ctx, `
-		SELECT profiles, name_marks, name_marks_key, people, ref_people, sent_items FROM reply_run_contexts WHERE run_id = $1 AND expires_at > clock_timestamp() FOR UPDATE`,
-		runID).Scan(&profiles, &h.Marks, &h.Key, &h.People, &h.Refs, &items)
+		SELECT profiles, name_marks, name_marks_key, people, ref_people, sent_items,
+			through_seq, unread_after_seq, unread_before_seq
+		FROM reply_run_contexts WHERE run_id = $1 AND expires_at > clock_timestamp() FOR UPDATE`,
+		runID).Scan(&profiles, &h.Marks, &h.Key, &h.People, &h.Refs, &items, &h.Through, &h.Left.After, &h.Left.Before)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, ErrRunNotFound
 	}

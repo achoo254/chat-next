@@ -1,9 +1,12 @@
 // The read-only parts of the reply card (reply-assistant-card.tsx): who asks
 // (from the contact profile at once, before any analysis), whose an older
-// result is, which profiles AI leaves alone, what they need and mean, the context, and the facts looked up
-// with their sources.
+// result is, which profiles AI leaves alone, what the analysis does not take
+// in, what they need and mean, the context, and the facts looked up with
+// their sources.
+import { useI18n } from "../../i18n/i18n.tsx";
+import { clock, fullDate } from "../data/format.ts";
 import type { AnalysisFact, AnalysisResult } from "../data/reply-analysis.ts";
-import type { ContactProfile, OpenItem, ProfilePrefill } from "../data/reply-assistant-api.ts";
+import { UNREAD_COUNT_MAX, type ChatAnalysisState, type ContactProfile, type OpenItem, type ProfilePrefill } from "../data/reply-assistant-api.ts";
 import { useUser } from "../data/services.tsx";
 import type { ReplyCopy } from "./reply-copy-vi.ts";
 
@@ -30,6 +33,25 @@ export function prefillOf(name: string, result: AnalysisResult | null): ProfileP
 export function unreadNotice(t: ReplyCopy, people: { readonly unread: boolean; readonly asker: { readonly name: string } }): string {
 	if (!people.unread) return "";
 	return people.asker.name === "" ? t.reply.unreadUnknown : t.reply.unread(people.asker.name);
+}
+
+/** What the stored analysis does not take in besides new messages that wait: what the user wrote since, and what did not fit. */
+export function BehindPart({ t, state }: { t: ReplyCopy; state: Pick<ChatAnalysisState, "unread" | "ownerWroteSince"> }) {
+	const { locale } = useI18n();
+	const { unread } = state;
+	const at = (seconds: number) => `${clock(seconds, locale)} ${fullDate(seconds, locale)}`;
+	const number = (n: number) => new Intl.NumberFormat(locale).format(n);
+	const count = unread === null ? "" : unread.count > UNREAD_COUNT_MAX ? t.reply.moreThan(number(UNREAD_COUNT_MAX)) : number(unread.count);
+	return (
+		<>
+			{state.ownerWroteSince && <p className="ra-status">{t.reply.ownerWrote}</p>}
+			{unread !== null && (
+				<p className="ra-status" data-tone="warn">
+					{t.reply.unreadRange(at(unread.firstDate), at(unread.lastDate), count)}
+				</p>
+			)}
+		</>
+	);
 }
 
 function WithheldRow({ t, id, profile, onOpen }: { t: ReplyCopy; id: number; profile: ContactProfile | undefined; onOpen: (userId: number) => void }) {

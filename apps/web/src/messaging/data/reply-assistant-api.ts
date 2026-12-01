@@ -91,6 +91,17 @@ export interface StoredAnalysis {
 	readonly createdAt: number;
 }
 
+/** Messages from one time to another that the analyses have not all read. */
+export interface UnreadMessages {
+	/** How many the time holds; UNREAD_COUNT_MAX + 1 for more. */
+	readonly count: number;
+	/** Unix seconds of the oldest and the newest. */
+	readonly firstDate: number;
+	readonly lastDate: number;
+}
+
+export const UNREAD_COUNT_MAX = 1000;
+
 export interface ChatAnalysisState {
 	readonly analysis: StoredAnalysis | null;
 	readonly profiles: readonly ContactProfile[];
@@ -101,6 +112,10 @@ export interface ChatAnalysisState {
 	readonly newestPendingFromId: number;
 	/** Whose summary and topics an analysis of this chat neither reads nor changes; empty from an older server. */
 	readonly withheldSummaryIds: readonly number[];
+	/** Null when every message up to the analysis was read, or an older server does not say. */
+	readonly unread: UnreadMessages | null;
+	/** The user wrote after the newest message the analysis read; false from an older server. */
+	readonly ownerWroteSince: boolean;
 	readonly runsLeft: number;
 	readonly opusRunsLeft: number;
 	/** When this chat's analysis runs, by its own setting or the default. */

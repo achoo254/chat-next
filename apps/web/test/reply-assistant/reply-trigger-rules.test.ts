@@ -113,7 +113,7 @@ describe("statusLines", () => {
 	// The buttons are off then: the reason shows though an analysis is stored.
 	it("says why no run can be asked for, above when the stored analysis was made", () => {
 		const pc = machine("1", 1);
-		const stored = { analysis: null, profiles: [], openItems: [], pending: false, pendingSeqs: [], newestPendingFromId: 0, withheldSummaryIds: [], runsLeft: 0, opusRunsLeft: 0, trigger: "open" as const };
+		const stored = { analysis: null, profiles: [], openItems: [], pending: false, pendingSeqs: [], newestPendingFromId: 0, withheldSummaryIds: [], unread: null, ownerWroteSince: false, runsLeft: 0, opusRunsLeft: 0, trigger: "open" as const };
 		const done = "Phân tích lúc 15:30 · sonnet";
 		expect(statusLines(viReply, load, null, { status: "connecting", target: pc }, done).map((line) => line.text)).toEqual(["Đang kết nối Máy 1…", done]);
 		expect(statusLines(viReply, { status: "ready", value: stored }, null, { status: "ready", target: pc }, done).map((line) => line.text)).toEqual([viReply.reply.cap, done]);

@@ -57,6 +57,9 @@ export class ReplyServer {
 	pendingFrom = 0;
 	/** People whose summary AI leaves alone, with their names in the contacts. */
 	withheld: readonly { id: number; name: string }[] = [];
+	/** What the analyses did not all read, and whether the owner wrote since. */
+	unread: { count: number; firstDate: bigint; lastDate: bigint } | undefined = undefined;
+	ownerWroteSince = false;
 	/** Reading the analysis waits for this. */
 	read: Promise<void> = Promise.resolve();
 	/** The person the analysis names (0: none). */
@@ -124,6 +127,8 @@ export class ReplyServer {
 					pendingSeqs,
 					newestPendingFromId,
 					withheldSummaryUserIds: this.withheld.map((p) => BigInt(p.id)),
+					unread: this.unread,
+					ownerWroteSince: this.ownerWroteSince,
 					runsLeft: this.runsLeft,
 					opusRunsLeft: this.opusRunsLeft,
 					trigger: this.trigger,

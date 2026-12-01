@@ -176,6 +176,8 @@ function createReplyAssistantClient(transport: Transport): ReplyAssistantApi {
 				pendingSeqs: r.pendingSeqs.map((seq) => assertSafeId(seq)),
 				newestPendingFromId: assertSafeId(r.newestPendingFromId),
 				withheldSummaryIds: r.withheldSummaryUserIds.map(assertSafeId),
+				unread: r.unread === undefined ? null : { count: r.unread.count, firstDate: assertSafeId(r.unread.firstDate), lastDate: assertSafeId(r.unread.lastDate) },
+				ownerWroteSince: r.ownerWroteSince,
 				runsLeft: r.runsLeft,
 				opusRunsLeft: r.opusRunsLeft,
 				trigger: toTrigger(r.trigger) || "open",

@@ -89,9 +89,9 @@ func TestThroughSeqOnlyMovesForward(t *testing.T) {
 			RunId: runID, ChatId: dmChat, ThroughSeq: through, Model: "sonnet", ResultJson: `{"drafts":["Dạ"]}`,
 		}})
 	}
-	early, late := run(), run()
+	early := run()
 	f.post(dmChat, f.peer, "2", 0)
-	late.ThroughSeq = 2
+	late := run()
 	if out, err := put(late.GetRunId(), late.GetThroughSeq()); err != nil || !out.GetStored() {
 		t.Fatalf("newer result: %v, %v", out, err)
 	}
