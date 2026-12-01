@@ -539,6 +539,19 @@ message BeginChatAnalysisRequest {
   // decides whether the run uses marks (BeginChatAnalysisResponse
   // .name_marks).
   bool name_marks = 3;
+  // The machine reads BeginChatAnalysisResponse.spans. Without it, it reads
+  // the 60 newest messages, and the server counts on that.
+  bool spans = 4;
+}
+
+// Messages one after another, as GetHistory pages them for the owner.
+message MessageSpan {
+  // The oldest and the newest seq: every message of the owner's history
+  // from one to the other, and no other, belongs to it.
+  int64 from_seq = 1 [jstype = JS_NUMBER];
+  int64 to_seq = 2 [jstype = JS_NUMBER];
+  // How many there are now (1 or more), to page them with.
+  int32 messages = 3;
 }
 
 // A person a run may name in what the owner reads. It allows nothing else:
@@ -567,8 +580,9 @@ message BeginChatAnalysisResponse {
   // The chat's newest message now: analyse up to it and put it back as
   // PutChatAnalysisRequest.through_seq.
   int64 through_seq = 3 [jstype = JS_NUMBER];
-  // The messages that wait for an answer (GetChatAnalysisResponse
-  // .pending_seqs), oldest first.
+  // The messages that wait for an answer (as GetChatAnalysisResponse
+  // .pending_seqs) among those the run reads after from_seq, oldest
+  // first.
   repeated int64 pending_seqs = 4 [jstype = JS_NUMBER];
   // A one-to-one chat, and its other person.
   bool private = 5;
@@ -617,6 +631,25 @@ message BeginChatAnalysisResponse {
   // (at most 30), when the request set name_marks, under the same rules as
   // open_items.
   repeated OpenItem closed_items = 18;
+  // The messages to read, when the request set spans: all of them and no
+  // others, oldest span first (at most 2 spans and 400 messages). The 60
+  // newest, every one after from_seq with 20 before them, and what fits of
+  // those earlier runs left unread. people are of exactly these messages.
+  // Empty from older servers: read the 60 newest.
+  repeated MessageSpan spans = 19;
+  // Messages after unread_after_seq and before unread_before_seq are not all
+  // read by any analysis, this one included: they did not fit. 0 and 0 for
+  // none (and from older servers). The server keeps it with the result.
+  int64 unread_after_seq = 20 [jstype = JS_NUMBER];
+  int64 unread_before_seq = 21 [jstype = JS_NUMBER];
+  // The same before this run: up to from_seq, every other message was read
+  // by an earlier analysis (or came before the first one).
+  int64 was_unread_after_seq = 22 [jstype = JS_NUMBER];
+  int64 was_unread_before_seq = 23 [jstype = JS_NUMBER];
+  // Those of the messages read that were in that range and waited for an
+  // answer when they came, oldest first. They may have been answered since,
+  // and an analysis may have read some: the newest question is another one.
+  repeated int64 caught_up_seqs = 24 [jstype = JS_NUMBER];
 }
 
 // What an analysis learnt about a person the owner keeps a profile of.
@@ -644,7 +677,7 @@ message FoundOpenItem {
 message PutChatAnalysisRequest {
   int64 run_id = 1 [jstype = JS_NUMBER];
   int64 chat_id = 2 [jstype = JS_NUMBER];
-  // The newest message read: at most the chat's newest. Below the stored
+  // The newest message read: at most the run's through_seq. Below the stored
   // analysis's: the result is dropped.
   int64 through_seq = 3 [jstype = JS_NUMBER];
   // The model run: 1 to 64 characters of a-z, 0-9, ".", "_" and "-".

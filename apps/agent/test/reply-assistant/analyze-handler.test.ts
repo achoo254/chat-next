@@ -31,7 +31,7 @@ const GOOD = JSON.stringify({
 
 function begin(over: Partial<BeginAnalysis> = {}): BeginAnalysis {
 	return {
-		runId: 5, fromSeq: 0, throughSeq: 3, pendingSeqs: [3], private: true, peerUserId: 22,
+		runId: 5, fromSeq: 0, throughSeq: 3, pendingSeqs: [3], caughtUpSeqs: [], spans: [], unread: { afterSeq: 0, beforeSeq: 0 }, wasUnread: { afterSeq: 0, beforeSeq: 0 }, private: true, peerUserId: 22,
 		profiles: [{ userId: 22, displayName: "Lan", addressForm: "em", role: "colleague", department: "", projects: [], notes: "", aiSummary: "", aiTopics: [] }],
 		openItems: [], closedItems: [], people: [], marksKey: "", voiceExamples: [], inboxLevel: "", opus: false, runsLeft: 10, opusRunsLeft: 2, instructions: "", ...over,
 	};

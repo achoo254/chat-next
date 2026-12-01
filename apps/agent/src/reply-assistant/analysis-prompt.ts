@@ -15,7 +15,7 @@ import { REPLY_ANALYSIS_MAX_REPO_PROMPT } from "@achoo254/chat-remote-protocol";
 import type { InboxMessage } from "../chat-inbox/inbox-messages.ts";
 import { READ_LIMITS } from "./analysis-schema.ts";
 import { NAME_MAX, type NameMarks } from "./name-marks.ts";
-import type { BeginAnalysis, BeginOpenItem, BeginPerson, BeginProfile } from "./reply-machine-api.ts";
+import { type BeginAnalysis, type BeginOpenItem, type BeginPerson, type BeginProfile, inUnread } from "./reply-machine-api.ts";
 
 const MESSAGE_CHARS = 1500;
 const VOICE_CHARS = 600;
@@ -89,11 +89,54 @@ function nameRules(marks: NameMarks | undefined): string[] {
 	];
 }
 
-function messageLine(m: InboxMessage, selfId: number, pending: ReadonlySet<number>): string {
+function messageLine(m: InboxMessage, { selfId, pending, caughtUp }: { selfId: number; pending: ReadonlySet<number>; caughtUp: ReadonlySet<number> }): string {
+	const state = pending.has(m.seq) ? " · CHỜ TRẢ LỜI" : caughtUp.has(m.seq) ? " · CŨ, CÓ THỂ ĐÃ TRẢ LỜI" : "";
 	const who = m.fromId === selfId ? "CHỦ SỞ HỮU" : `${flat(m.from) || "?"} (user_id ${m.fromId})`;
 	const when = m.date > 0 ? new Date(m.date).toISOString().slice(0, 16).replace("T", " ") : "";
 	const body = [clip(m.text, MESSAGE_CHARS), flat(m.media)].filter(Boolean).join(" ");
-	return `[seq ${m.seq}${pending.has(m.seq) ? " · CHỜ TRẢ LỜI" : ""}] ${when} ${who}: ${body}`;
+	return `[seq ${m.seq}${state}] ${when} ${who}: ${body}`;
+}
+
+/**
+ * How far the chat was read: before this run, by it, and what it leaves.
+ * What earlier runs left unread counts as read once this one is stored, so
+ * the AI is told to look for what it asks of the owner; but it is old, and
+ * the drafts answer what waits now.
+ */
+function readLines({ begin, messages }: PromptInput): string[] {
+	const { wasUnread, unread } = begin;
+	const except = wasUnread.beforeSeq > 0 ? `, trừ các tin giữa seq ${wasUnread.afterSeq} và ${wasUnread.beforeSeq} chưa được đọc hết` : "";
+	const lines = [`Đã phân tích tới seq ${begin.fromSeq}${except}; lần này tới seq ${begin.throughSeq}.`];
+	const readOn = messages.filter((m) => inUnread(wasUnread, m.seq));
+	const [first, last] = [readOn[0], readOn.at(-1)];
+	if (first && last) {
+		lines.push(
+			`Lần này đọc bù các tin từ seq ${first.seq} đến ${last.seq}, có thể chưa lần nào đọc: lấy bối cảnh và tìm việc cần thêm vào open_items ở đó như với tin mới. Tin ghi «CŨ, CÓ THỂ ĐÃ TRẢ LỜI» không phải tin để viết nháp; nếu đến cuối vẫn chưa được trả lời thì nêu trong context.summary. asker, intent, nháp và reply_to_seq theo tin CHỜ TRẢ LỜI mới nhất; không có tin nào như vậy thì theo câu hỏi gần nhất ở các tin cuối.`,
+		);
+	}
+	if (unread.beforeSeq > 0) {
+		lines.push(
+			`Chưa lần nào đọc hết các tin giữa seq ${unread.afterSeq} và ${unread.beforeSeq}, vì quá nhiều cho một lần. Đừng coi như đã biết chúng hay kết luận là ở đó không có gì. Chỉ tra thêm khi câu trả lời cần; vẫn thiếu điều cần thiết thì nói rõ trong context.summary, không ghi vào missing_sources.`,
+		);
+	}
+	return lines;
+}
+
+/** The messages, with a line where one span ends and another begins. */
+function messageLines({ begin, messages, self }: PromptInput): string[] {
+	const marks = { selfId: self.id, pending: new Set(begin.pendingSeqs), caughtUp: new Set(begin.caughtUpSeqs) };
+	const [earlier, recent] = begin.spans;
+	const between = earlier && recent ? { after: earlier.toSeq, before: recent.fromSeq } : undefined;
+	const lines = [`Tin nhắn (${messages.length} tin${between ? ": một đoạn đọc bù, rồi các tin gần nhất" : " gần nhất"}, cũ trước mới sau):`];
+	let previous = 0;
+	for (const m of messages) {
+		if (between && previous <= between.after && m.seq >= between.before) {
+			lines.push(`(Không có ở đây: các tin giữa seq ${between.after} và ${between.before}, lần phân tích trước đã đọc; không ghi vào missing_sources.)`);
+		}
+		previous = m.seq;
+		if (!m.skip) lines.push(messageLine(m, marks));
+	}
+	return lines;
 }
 
 const SHAPE = `{
@@ -111,7 +154,6 @@ const SHAPE = `{
 
 export function analysisPrompt(input: PromptInput): string {
 	const { begin, self } = input;
-	const pending = new Set(begin.pendingSeqs);
 	const lines: string[] = [
 		`Bạn là trợ lý trả lời tin nhắn công việc của chủ sở hữu (${flat(self.name) || "chủ sở hữu"}, user_id ${self.id}) trong một chat Telegram.`,
 		"Nhiệm vụ: đọc các tin dưới đây, nhất là tin đánh dấu CHỜ TRẢ LỜI, rồi cho biết ai hỏi, họ cần gì, bối cảnh, dữ kiện tra cứu được và 2–3 bản nháp trả lời.",
@@ -135,7 +177,7 @@ export function analysisPrompt(input: PromptInput): string {
 					"",
 				]),
 		`Chat ${input.chatId}${input.chatTitle ? ` «${flat(input.chatTitle)}»` : ""}: ${begin.private ? `chat riêng với user_id ${begin.peerUserId}` : "nhóm"}${begin.inboxLevel ? `, mức hộp thư: ${begin.inboxLevel}` : ""}.`,
-		`Đã phân tích tới seq ${begin.fromSeq}; lần này tới seq ${begin.throughSeq}.`,
+		...readLines(input),
 		"",
 		"Danh bạ của chủ sở hữu (người trong chat này):",
 		...(begin.profiles.length > 0 ? begin.profiles.map(profileLine) : ["- (chưa có ai)"]),
@@ -149,8 +191,7 @@ export function analysisPrompt(input: PromptInput): string {
 		lines.push("", "Giọng văn của chủ sở hữu (nháp trước → tin thật đã gửi):");
 		for (const v of begin.voiceExamples) lines.push(`- «${clip(v.draft, VOICE_CHARS)}» → «${clip(v.sent, VOICE_CHARS)}»`);
 	}
-	lines.push("", `Tin nhắn (${input.messages.length} tin gần nhất, cũ trước mới sau):`);
-	for (const m of input.messages) if (!m.skip) lines.push(messageLine(m, self.id, pending));
+	lines.push("", ...messageLines(input));
 	if (input.pastedContext !== "") {
 		lines.push(
 			"",

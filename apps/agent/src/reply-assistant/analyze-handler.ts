@@ -98,7 +98,7 @@ export class ReplyAssistant {
 			// The server picks the model (deep, the boss, NOW, within the cap): never decided here.
 			model = begin.opus ? CLAUDE_TIER_MODEL.strong : CLAUDE_TIER_MODEL.standard;
 			emit({ status: "running", model });
-			const window = await deadline.within(readChatWindow(this.deps.chat, chatId, begin.throughSeq));
+			const window = await deadline.within(readChatWindow(this.deps.chat, chatId, begin));
 			const marks = begin.marksKey === "" ? undefined : new NameMarks(begin.marksKey, window.self.id, new Set(begin.people.map((p) => p.userId)));
 			const request = {
 				label: `reply analysis ${chatId}`,

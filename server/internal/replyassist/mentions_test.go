@@ -89,7 +89,7 @@ func TestRankMentioned(t *testing.T) {
 		t.Errorf("one text: %v", got)
 	}
 	found = map[int64][]int{}
-	for id := int64(1); id <= 40; id++ {
+	for id := int64(1); id <= maxMentioned+10; id++ {
 		found[id] = []int{int(id)}
 	}
 	if got := rankMentioned(found); len(got) != maxMentioned || got[0] != 1 {

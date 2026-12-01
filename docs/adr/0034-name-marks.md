@@ -17,6 +17,8 @@ cho AI ở chat khác, kể cả khi nó nhắc tới người mà chủ đã �
   kết quả có mã trong nháp hoặc prompt bị từ chối. Trong JSON, server chỉ đọc và sửa đúng các field đã liệt kê; số và field lạ giữ nguyên.
 - **Một cách gọi tên** (package `peoplenames`, dùng cho app, tin nhắc, AI và file xuất): tên Danh bạ, rồi tên tài khoản. Chủ là «bạn»; người đã xoá là
   «người dùng đã xoá»; người không liên quan là «người chưa rõ», nên không dò được tên từ ID. Mỗi response nạp tên bằng một câu SELECT.
+- **Người được chọn từ đúng các tin mà lượt đọc** (sửa 01/12/2026), kể cả khi tin nằm trên nhiều trang hay trong đoạn đọc bù: người gửi, và tối đa 100
+  người ngoài chat được tin gọi tên rõ ràng. Tin AI tự tra thêm bằng công cụ thì không thêm ai.
 - **Một luật cho việc nêu tên với AI** (`nameableForAI`, dùng cho mọi lượt và tin nhắc): người đó phải còn tồn tại, và đang ở chat được phân tích **hoặc** từng
   có mặt trong một chat Telegram đang hiện của chủ. Ở trường hợp sau, chat riêng giữa chủ và người đó không được bị ẩn, rời hay xoá. Tin nhắn nhắc tới ai không làm đổi luật này.
 - **Giữ lại cả đoạn, không che từng tên.** Nếu đoạn nhắc tới người không được phép, AI không nhận đoạn đó, và tóm tắt không bị AI ghi đè. Thẻ báo cho chủ tóm tắt

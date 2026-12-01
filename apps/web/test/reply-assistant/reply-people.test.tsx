@@ -138,6 +138,55 @@ describe("who the reply assistant shows", () => {
 	});
 });
 
+describe("what the analysis does not take in", () => {
+	const WROTE = "Bạn đã nhắn thêm sau lần phân tích này.";
+	const at = (year: number, month: number, day: number, hour: number) => BigInt(new Date(year, month - 1, day, hour, 5).getTime() / 1000);
+
+	it("says the owner wrote since as soon as they did, and asks for no run", async () => {
+		const { fixture, chatId, reply, card, analyses } = await openGroup((server) => {
+			server.trigger = ReplyTrigger.MANUAL;
+		});
+		expect(within(card).queryByText(WROTE)).toBeNull();
+		expect(within(card).queryByText(/AI chưa đọc hết/)).toBeNull();
+		reply.ownerWroteSince = true;
+		fixture.send(fixture.selfId, chatId, "Anh nghiêng về cách 1");
+		expect(await within(card).findByText(WROTE, {}, LONG)).toBeTruthy();
+		// Who waits is told of as well, and the drafts stay.
+		expect(within(card).getByText("Chưa phân tích tin mới của Lan TG.")).toBeTruthy();
+		expect(within(card).getAllByRole("button", { name: "Đưa vào ô soạn tin" })).toHaveLength(2);
+		expect(analyses).toEqual([]);
+	});
+
+	it.each([
+		[312, "312"],
+		[1001, "hơn 1.000"],
+	])("says from when to when the AI has not read everything: %i messages", async (count, text) => {
+		const { card, analyses } = await openGroup((reply) => {
+			reply.pending = false;
+			reply.unread = { count, firstDate: at(2026, 11, 28, 9), lastDate: at(2026, 12, 1, 10) };
+			reply.trigger = ReplyTrigger.OPEN;
+		});
+		const note = within(card).getByText(`AI chưa đọc hết tin từ 09:05 28/11/2026 đến 10:05 01/12/2026 (khoảng này có ${text} tin). Khi còn chỗ, các lần phân tích sau sẽ đọc tiếp (cần tunelo 3.52.0 trở lên).`);
+		expect(note.dataset.tone).toBe("warn");
+		// It makes no run by itself, also in a chat whose analyses run when it opens.
+		expect(analyses).toEqual([]);
+	});
+
+	it("says neither while a run goes on, whose result takes the place of this one", async () => {
+		const { card } = await openGroup((reply) => {
+			reply.ownerWroteSince = true;
+			reply.unread = { count: 5, firstDate: at(2026, 11, 28, 9), lastDate: at(2026, 12, 1, 10) };
+		});
+		expect(within(card).getByText(WROTE)).toBeTruthy();
+		const again = within(card).getByRole<HTMLButtonElement>("button", { name: "Phân tích lại" });
+		await waitFor(() => expect(again.disabled).toBe(false), LONG);
+		await userEvent.click(again);
+		expect(await within(card).findByText("Bên dưới là kết quả cũ, sẽ được thay khi phân tích xong.", {}, LONG)).toBeTruthy();
+		expect(within(card).queryByText(WROTE)).toBeNull();
+		expect(within(card).queryByText(/AI chưa đọc hết/)).toBeNull();
+	});
+});
+
 describe("a private chat", () => {
 	it("gives nothing of someone else the analysis is about to the other person", async () => {
 		const { fixture, chatId, reply } = setup("telegram");

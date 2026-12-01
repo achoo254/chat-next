@@ -52,11 +52,36 @@ export interface BeginPerson {
 	inChat: boolean;
 }
 
+/** Messages one after another, from the oldest to the newest seq, and how many there are. */
+export interface MessageSpan {
+	fromSeq: number;
+	toSeq: number;
+	messages: number;
+}
+
+/** Messages after `afterSeq` and before `beforeSeq` that no analysis has all read; 0 and 0 for none. */
+export interface UnreadRange {
+	afterSeq: number;
+	beforeSeq: number;
+}
+
+export function inUnread({ afterSeq, beforeSeq }: UnreadRange, seq: number): boolean {
+	return seq > afterSeq && seq < beforeSeq;
+}
+
 export interface BeginAnalysis {
 	runId: number;
 	fromSeq: number;
 	throughSeq: number;
 	pendingSeqs: number[];
+	/** Messages of wasUnread the run reads that waited when they came; they may have been answered. */
+	caughtUpSeqs: number[];
+	/** What the run reads, oldest first; none from older servers. */
+	spans: MessageSpan[];
+	/** What is unread once the run is done. */
+	unread: UnreadRange;
+	/** What was unread before it: up to fromSeq, an earlier analysis read every other message. */
+	wasUnread: UnreadRange;
 	private: boolean;
 	peerUserId: number;
 	profiles: BeginProfile[];
@@ -120,6 +145,13 @@ export function beginOf(json: unknown): BeginAnalysis {
 		fromSeq: num(r.fromSeq),
 		throughSeq: num(r.throughSeq),
 		pendingSeqs: list(r.pendingSeqs).map(num).filter((n) => n > 0),
+		caughtUpSeqs: list(r.caughtUpSeqs).map(num).filter((n) => n > 0),
+		spans: list(r.spans).map((s) => {
+			const x = rec(s);
+			return { fromSeq: num(x.fromSeq), toSeq: num(x.toSeq), messages: num(x.messages) };
+		}),
+		unread: { afterSeq: num(r.unreadAfterSeq), beforeSeq: num(r.unreadBeforeSeq) },
+		wasUnread: { afterSeq: num(r.wasUnreadAfterSeq), beforeSeq: num(r.wasUnreadBeforeSeq) },
 		private: r.private === true,
 		peerUserId: num(r.peerUserId),
 		profiles: list(r.profiles).map((p) => {
@@ -155,7 +187,7 @@ export function beginOf(json: unknown): BeginAnalysis {
 }
 
 export async function beginChatAnalysis(secret: string, chatId: number, deep: boolean): Promise<BeginAnalysis> {
-	return beginOf(await call<unknown>("BeginChatAnalysis", { chatId, deep, nameMarks: true }, secret));
+	return beginOf(await call<unknown>("BeginChatAnalysis", { chatId, deep, nameMarks: true, spans: true }, secret));
 }
 
 export interface PutAnalysis {

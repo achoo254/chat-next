@@ -20,7 +20,7 @@ import { activeRun, type RunStart } from "../data/reply-analyses-store.ts";
 import { recordDiscarded } from "../data/reply-outcome.ts";
 import { draftIn, followDraft, forgetDraft } from "../data/reply-draft-source.ts";
 import { useServices } from "../data/services.tsx";
-import { AskerPart, ResultOwnerPart, ResultParts, WithheldPart, prefillOf, unreadNotice } from "./reply-analysis-parts.tsx";
+import { AskerPart, BehindPart, ResultOwnerPart, ResultParts, WithheldPart, prefillOf, unreadNotice } from "./reply-analysis-parts.tsx";
 import { ContextBox, PastedContextPart, RepoPromptPart } from "./reply-repo-context.tsx";
 import { Elapsed, ReplyStatus } from "./reply-status.tsx";
 import { useUi } from "./ui-context.tsx";
@@ -128,6 +128,7 @@ export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }:
 				</div>
 				<ReplyStatus t={t} load={load} run={run} machine={assistant.machine} done={done} onRetry={() => void assistant.store.refresh(chat.id)} />
 				{result !== null && (active !== null || people.unread) && <p className="ra-status">{active !== null ? t.reply.replacing : unreadNotice(t, people)}</p>}
+				{analysis !== null && state !== null && active === null && <BehindPart t={t} state={state} />}
 			</div>
 			<div className="ra-scroll">
 				{(asker.id !== 0 || profile !== undefined) && (

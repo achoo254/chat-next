@@ -23,17 +23,20 @@ type storedAnalysis struct {
 	*appv1.ChatAnalysis
 	// marks: the result holds name marks.
 	marks bool
+	// unread is what the analyses up to it left unread.
+	unread unread
 }
 
 // latestAnalysis reads the newest analysis of a chat; nil when none.
 func latestAnalysis(ctx context.Context, q querier, owner, chatID int64) (*storedAnalysis, error) {
 	var a appv1.ChatAnalysis
-	var marks bool
+	stored := storedAnalysis{ChatAnalysis: &a}
 	var created time.Time
 	err := q.QueryRow(ctx, `
-		SELECT id, chat_id, through_seq, deep, model, machine_id, result::text, duration_ms, created_at, name_marks
+		SELECT id, chat_id, through_seq, deep, model, machine_id, result::text, duration_ms, created_at, name_marks, unread_after_seq, unread_before_seq
 		FROM chat_reply_analyses WHERE owner_id = $1 AND chat_id = $2 ORDER BY through_seq DESC, id DESC LIMIT 1`,
-		owner, chatID).Scan(&a.Id, &a.ChatId, &a.ThroughSeq, &a.Deep, &a.Model, &a.MachineId, &a.ResultJson, &a.DurationMs, &created, &marks)
+		owner, chatID).Scan(&a.Id, &a.ChatId, &a.ThroughSeq, &a.Deep, &a.Model, &a.MachineId, &a.ResultJson, &a.DurationMs, &created, &stored.marks,
+		&stored.unread.After, &stored.unread.Before)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -41,7 +44,7 @@ func latestAnalysis(ctx context.Context, q querier, owner, chatID int64) (*store
 		return nil, fmt.Errorf("replyassist: latest analysis: %w", err)
 	}
 	a.CreatedAt = created.Unix()
-	return &storedAnalysis{ChatAnalysis: &a, marks: marks}, nil
+	return &stored, nil
 }
 
 // GetChatAnalysis is what the owner's device shows when it opens a chat.
@@ -98,6 +101,12 @@ func (s *Service) GetChatAnalysis(ctx context.Context, owner, chatID int64) (*ap
 		}
 		if analysis != nil {
 			out.Analysis = analysis.ChatAnalysis
+			if out.Unread, err = unreadMessages(ctx, tx, owner, c, analysis.unread); err != nil {
+				return err
+			}
+			if out.OwnerWroteSince, err = ownerWroteAfter(ctx, tx, owner, c, analysis.GetThroughSeq()); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -193,6 +202,9 @@ func (s *Service) storeResult(ctx context.Context, owner int64, r PutResult) (*a
 				return err
 			}
 		}
+		if given.Through != nil && m.GetThroughSeq() > *given.Through {
+			return invalid("through_seq is past what the run was given to read")
+		}
 		if _, err := tx.Exec(ctx, `UPDATE reply_analysis_runs SET finished_at = now() WHERE id = $1`, m.GetRunId()); err != nil {
 			return fmt.Errorf("replyassist: finish run: %w", err)
 		}
@@ -202,6 +214,14 @@ func (s *Service) storeResult(ctx context.Context, owner int64, r PutResult) (*a
 		old, err := superseded(ctx, tx, owner, m, deep, began)
 		if err != nil || old {
 			return err
+		}
+		left := given.Left
+		if given.Through == nil {
+			state, err := loadReadState(ctx, tx, owner, c.ID)
+			if err != nil {
+				return err
+			}
+			left = state.leftByUnknown(m.GetThroughSeq())
 		}
 		result := m.GetResultJson()
 		if given.Marks {
@@ -218,9 +238,11 @@ func (s *Service) storeResult(ctx context.Context, owner int64, r PutResult) (*a
 			result = string(stored)
 		}
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO chat_reply_analyses (owner_id, chat_id, through_seq, deep, model, machine_id, result, duration_ms, name_marks)
-			VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9) RETURNING id`,
-			owner, c.ID, m.GetThroughSeq(), deep, m.GetModel(), r.MachineID, result, m.GetDurationMs(), given.Marks).Scan(&out.AnalysisId); err != nil {
+			INSERT INTO chat_reply_analyses (owner_id, chat_id, through_seq, deep, model, machine_id, result, duration_ms, name_marks,
+				unread_after_seq, unread_before_seq)
+			VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11) RETURNING id`,
+			owner, c.ID, m.GetThroughSeq(), deep, m.GetModel(), r.MachineID, result, m.GetDurationMs(), given.Marks,
+			left.After, left.Before).Scan(&out.AnalysisId); err != nil {
 			if rejectedJSON(err) {
 				return invalid("result_json cannot be stored: too large, or a text or number the database refuses")
 			}

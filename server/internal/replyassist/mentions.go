@@ -17,7 +17,7 @@ import (
 const (
 	// maxMentionedPerMessage and maxMentioned bound the people found.
 	maxMentionedPerMessage = 5
-	maxMentioned           = 30
+	maxMentioned           = 100
 )
 
 // honorifics come before a name and are none themselves (lower case).

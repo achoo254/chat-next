@@ -5,7 +5,7 @@
 // too many is closed with a tap, a lost one is never seen.
 import type { InboxMessage } from "../chat-inbox/inbox-messages.ts";
 import type { AnalysisResult } from "./analysis-schema.ts";
-import type { BeginAnalysis } from "./reply-machine-api.ts";
+import { type BeginAnalysis, inUnread } from "./reply-machine-api.ts";
 
 type FoundItem = AnalysisResult["open_items"][number];
 
@@ -19,7 +19,8 @@ function day(ms: number): string {
  * closed: of this chat, the same person, direction and UTC due day, asked
  * for by a message the run read, sent before the old item was made and
  * already read by a stored analysis. A message that came while the earlier
- * run went on, or was synced late, was read by none.
+ * run went on, or was synced late, was read by none; neither was one left
+ * unread that this run reads on.
  */
 export function withoutRepeats(begin: BeginAnalysis, chatId: number, messages: readonly InboxMessage[], result: AnalysisResult): AnalysisResult {
 	const known = new Map([...begin.openItems, ...begin.closedItems].filter((item) => item.id > 0).map((item) => [item.id, item]));
@@ -34,7 +35,8 @@ export function withoutRepeats(begin: BeginAnalysis, chatId: number, messages: r
 			day(old.dueAt * 1000) === day(found.due_at === undefined ? 0 : Date.parse(found.due_at)) &&
 			asked.date > 0 &&
 			asked.date < old.createdAt * 1000 &&
-			asked.seq <= begin.fromSeq
+			asked.seq <= begin.fromSeq &&
+			!inUnread(begin.wasUnread, asked.seq)
 		);
 	};
 	return { ...result, open_items: result.open_items.filter((found) => !repeats(found)) };

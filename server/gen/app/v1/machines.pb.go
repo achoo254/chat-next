@@ -2361,7 +2361,10 @@ type BeginChatAnalysisRequest struct {
 	// The machine knows name marks, people and closed_items. The server
 	// decides whether the run uses marks (BeginChatAnalysisResponse
 	// .name_marks).
-	NameMarks     bool `protobuf:"varint,3,opt,name=name_marks,json=nameMarks,proto3" json:"name_marks,omitempty"`
+	NameMarks bool `protobuf:"varint,3,opt,name=name_marks,json=nameMarks,proto3" json:"name_marks,omitempty"`
+	// The machine reads BeginChatAnalysisResponse.spans. Without it, it reads
+	// the 60 newest messages, and the server counts on that.
+	Spans         bool `protobuf:"varint,4,opt,name=spans,proto3" json:"spans,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2417,6 +2420,77 @@ func (x *BeginChatAnalysisRequest) GetNameMarks() bool {
 	return false
 }
 
+func (x *BeginChatAnalysisRequest) GetSpans() bool {
+	if x != nil {
+		return x.Spans
+	}
+	return false
+}
+
+// Messages one after another, as GetHistory pages them for the owner.
+type MessageSpan struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The oldest and the newest seq: every message of the owner's history
+	// from one to the other, and no other, belongs to it.
+	FromSeq int64 `protobuf:"varint,1,opt,name=from_seq,json=fromSeq,proto3" json:"from_seq,omitempty"`
+	ToSeq   int64 `protobuf:"varint,2,opt,name=to_seq,json=toSeq,proto3" json:"to_seq,omitempty"`
+	// How many there are now (1 or more), to page them with.
+	Messages      int32 `protobuf:"varint,3,opt,name=messages,proto3" json:"messages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MessageSpan) Reset() {
+	*x = MessageSpan{}
+	mi := &file_app_v1_machines_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessageSpan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessageSpan) ProtoMessage() {}
+
+func (x *MessageSpan) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessageSpan.ProtoReflect.Descriptor instead.
+func (*MessageSpan) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *MessageSpan) GetFromSeq() int64 {
+	if x != nil {
+		return x.FromSeq
+	}
+	return 0
+}
+
+func (x *MessageSpan) GetToSeq() int64 {
+	if x != nil {
+		return x.ToSeq
+	}
+	return 0
+}
+
+func (x *MessageSpan) GetMessages() int32 {
+	if x != nil {
+		return x.Messages
+	}
+	return 0
+}
+
 // A person a run may name in what the owner reads. It allows nothing else:
 // profiles and open items are written as before.
 type AnalysisPerson struct {
@@ -2433,7 +2507,7 @@ type AnalysisPerson struct {
 
 func (x *AnalysisPerson) Reset() {
 	*x = AnalysisPerson{}
-	mi := &file_app_v1_machines_proto_msgTypes[39]
+	mi := &file_app_v1_machines_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2445,7 +2519,7 @@ func (x *AnalysisPerson) String() string {
 func (*AnalysisPerson) ProtoMessage() {}
 
 func (x *AnalysisPerson) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_machines_proto_msgTypes[39]
+	mi := &file_app_v1_machines_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2458,7 +2532,7 @@ func (x *AnalysisPerson) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalysisPerson.ProtoReflect.Descriptor instead.
 func (*AnalysisPerson) Descriptor() ([]byte, []int) {
-	return file_app_v1_machines_proto_rawDescGZIP(), []int{39}
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *AnalysisPerson) GetUserId() int64 {
@@ -2493,7 +2567,7 @@ type VoiceExample struct {
 
 func (x *VoiceExample) Reset() {
 	*x = VoiceExample{}
-	mi := &file_app_v1_machines_proto_msgTypes[40]
+	mi := &file_app_v1_machines_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2505,7 +2579,7 @@ func (x *VoiceExample) String() string {
 func (*VoiceExample) ProtoMessage() {}
 
 func (x *VoiceExample) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_machines_proto_msgTypes[40]
+	mi := &file_app_v1_machines_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2518,7 +2592,7 @@ func (x *VoiceExample) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceExample.ProtoReflect.Descriptor instead.
 func (*VoiceExample) Descriptor() ([]byte, []int) {
-	return file_app_v1_machines_proto_rawDescGZIP(), []int{40}
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *VoiceExample) GetDraft() string {
@@ -2545,8 +2619,9 @@ type BeginChatAnalysisResponse struct {
 	// The chat's newest message now: analyse up to it and put it back as
 	// PutChatAnalysisRequest.through_seq.
 	ThroughSeq int64 `protobuf:"varint,3,opt,name=through_seq,json=throughSeq,proto3" json:"through_seq,omitempty"`
-	// The messages that wait for an answer (GetChatAnalysisResponse
-	// .pending_seqs), oldest first.
+	// The messages that wait for an answer (as GetChatAnalysisResponse
+	// .pending_seqs) among those the run reads after from_seq, oldest
+	// first.
 	PendingSeqs []int64 `protobuf:"varint,4,rep,packed,name=pending_seqs,json=pendingSeqs,proto3" json:"pending_seqs,omitempty"`
 	// A one-to-one chat, and its other person.
 	Private    bool  `protobuf:"varint,5,opt,name=private,proto3" json:"private,omitempty"`
@@ -2594,14 +2669,33 @@ type BeginChatAnalysisResponse struct {
 	// Items of the profiles above closed in the last 30 days, newest first
 	// (at most 30), when the request set name_marks, under the same rules as
 	// open_items.
-	ClosedItems   []*OpenItem `protobuf:"bytes,18,rep,name=closed_items,json=closedItems,proto3" json:"closed_items,omitempty"`
+	ClosedItems []*OpenItem `protobuf:"bytes,18,rep,name=closed_items,json=closedItems,proto3" json:"closed_items,omitempty"`
+	// The messages to read, when the request set spans: all of them and no
+	// others, oldest span first (at most 2 spans and 400 messages). The 60
+	// newest, every one after from_seq with 20 before them, and what fits of
+	// those earlier runs left unread. people are of exactly these messages.
+	// Empty from older servers: read the 60 newest.
+	Spans []*MessageSpan `protobuf:"bytes,19,rep,name=spans,proto3" json:"spans,omitempty"`
+	// Messages after unread_after_seq and before unread_before_seq are not all
+	// read by any analysis, this one included: they did not fit. 0 and 0 for
+	// none (and from older servers). The server keeps it with the result.
+	UnreadAfterSeq  int64 `protobuf:"varint,20,opt,name=unread_after_seq,json=unreadAfterSeq,proto3" json:"unread_after_seq,omitempty"`
+	UnreadBeforeSeq int64 `protobuf:"varint,21,opt,name=unread_before_seq,json=unreadBeforeSeq,proto3" json:"unread_before_seq,omitempty"`
+	// The same before this run: up to from_seq, every other message was read
+	// by an earlier analysis (or came before the first one).
+	WasUnreadAfterSeq  int64 `protobuf:"varint,22,opt,name=was_unread_after_seq,json=wasUnreadAfterSeq,proto3" json:"was_unread_after_seq,omitempty"`
+	WasUnreadBeforeSeq int64 `protobuf:"varint,23,opt,name=was_unread_before_seq,json=wasUnreadBeforeSeq,proto3" json:"was_unread_before_seq,omitempty"`
+	// Those of the messages read that were in that range and waited for an
+	// answer when they came, oldest first. They may have been answered since,
+	// and an analysis may have read some: the newest question is another one.
+	CaughtUpSeqs  []int64 `protobuf:"varint,24,rep,packed,name=caught_up_seqs,json=caughtUpSeqs,proto3" json:"caught_up_seqs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BeginChatAnalysisResponse) Reset() {
 	*x = BeginChatAnalysisResponse{}
-	mi := &file_app_v1_machines_proto_msgTypes[41]
+	mi := &file_app_v1_machines_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2613,7 +2707,7 @@ func (x *BeginChatAnalysisResponse) String() string {
 func (*BeginChatAnalysisResponse) ProtoMessage() {}
 
 func (x *BeginChatAnalysisResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_machines_proto_msgTypes[41]
+	mi := &file_app_v1_machines_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2626,7 +2720,7 @@ func (x *BeginChatAnalysisResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginChatAnalysisResponse.ProtoReflect.Descriptor instead.
 func (*BeginChatAnalysisResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_machines_proto_rawDescGZIP(), []int{41}
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *BeginChatAnalysisResponse) GetRunId() int64 {
@@ -2755,6 +2849,48 @@ func (x *BeginChatAnalysisResponse) GetClosedItems() []*OpenItem {
 	return nil
 }
 
+func (x *BeginChatAnalysisResponse) GetSpans() []*MessageSpan {
+	if x != nil {
+		return x.Spans
+	}
+	return nil
+}
+
+func (x *BeginChatAnalysisResponse) GetUnreadAfterSeq() int64 {
+	if x != nil {
+		return x.UnreadAfterSeq
+	}
+	return 0
+}
+
+func (x *BeginChatAnalysisResponse) GetUnreadBeforeSeq() int64 {
+	if x != nil {
+		return x.UnreadBeforeSeq
+	}
+	return 0
+}
+
+func (x *BeginChatAnalysisResponse) GetWasUnreadAfterSeq() int64 {
+	if x != nil {
+		return x.WasUnreadAfterSeq
+	}
+	return 0
+}
+
+func (x *BeginChatAnalysisResponse) GetWasUnreadBeforeSeq() int64 {
+	if x != nil {
+		return x.WasUnreadBeforeSeq
+	}
+	return 0
+}
+
+func (x *BeginChatAnalysisResponse) GetCaughtUpSeqs() []int64 {
+	if x != nil {
+		return x.CaughtUpSeqs
+	}
+	return nil
+}
+
 // What an analysis learnt about a person the owner keeps a profile of.
 type ContactAIUpdate struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -2769,7 +2905,7 @@ type ContactAIUpdate struct {
 
 func (x *ContactAIUpdate) Reset() {
 	*x = ContactAIUpdate{}
-	mi := &file_app_v1_machines_proto_msgTypes[42]
+	mi := &file_app_v1_machines_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2781,7 +2917,7 @@ func (x *ContactAIUpdate) String() string {
 func (*ContactAIUpdate) ProtoMessage() {}
 
 func (x *ContactAIUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_machines_proto_msgTypes[42]
+	mi := &file_app_v1_machines_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2794,7 +2930,7 @@ func (x *ContactAIUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactAIUpdate.ProtoReflect.Descriptor instead.
 func (*ContactAIUpdate) Descriptor() ([]byte, []int) {
-	return file_app_v1_machines_proto_rawDescGZIP(), []int{42}
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ContactAIUpdate) GetUserId() int64 {
@@ -2836,7 +2972,7 @@ type FoundOpenItem struct {
 
 func (x *FoundOpenItem) Reset() {
 	*x = FoundOpenItem{}
-	mi := &file_app_v1_machines_proto_msgTypes[43]
+	mi := &file_app_v1_machines_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2848,7 +2984,7 @@ func (x *FoundOpenItem) String() string {
 func (*FoundOpenItem) ProtoMessage() {}
 
 func (x *FoundOpenItem) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_machines_proto_msgTypes[43]
+	mi := &file_app_v1_machines_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2861,7 +2997,7 @@ func (x *FoundOpenItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FoundOpenItem.ProtoReflect.Descriptor instead.
 func (*FoundOpenItem) Descriptor() ([]byte, []int) {
-	return file_app_v1_machines_proto_rawDescGZIP(), []int{43}
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *FoundOpenItem) GetUserId() int64 {
@@ -2896,7 +3032,7 @@ type PutChatAnalysisRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	RunId  int64                  `protobuf:"varint,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	ChatId int64                  `protobuf:"varint,2,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
-	// The newest message read: at most the chat's newest. Below the stored
+	// The newest message read: at most the run's through_seq. Below the stored
 	// analysis's: the result is dropped.
 	ThroughSeq int64 `protobuf:"varint,3,opt,name=through_seq,json=throughSeq,proto3" json:"through_seq,omitempty"`
 	// The model run: 1 to 64 characters of a-z, 0-9, ".", "_" and "-".
@@ -2915,7 +3051,7 @@ type PutChatAnalysisRequest struct {
 
 func (x *PutChatAnalysisRequest) Reset() {
 	*x = PutChatAnalysisRequest{}
-	mi := &file_app_v1_machines_proto_msgTypes[44]
+	mi := &file_app_v1_machines_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2927,7 +3063,7 @@ func (x *PutChatAnalysisRequest) String() string {
 func (*PutChatAnalysisRequest) ProtoMessage() {}
 
 func (x *PutChatAnalysisRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_machines_proto_msgTypes[44]
+	mi := &file_app_v1_machines_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2940,7 +3076,7 @@ func (x *PutChatAnalysisRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutChatAnalysisRequest.ProtoReflect.Descriptor instead.
 func (*PutChatAnalysisRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_machines_proto_rawDescGZIP(), []int{44}
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *PutChatAnalysisRequest) GetRunId() int64 {
@@ -3010,7 +3146,7 @@ type PutChatAnalysisResponse struct {
 
 func (x *PutChatAnalysisResponse) Reset() {
 	*x = PutChatAnalysisResponse{}
-	mi := &file_app_v1_machines_proto_msgTypes[45]
+	mi := &file_app_v1_machines_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3022,7 +3158,7 @@ func (x *PutChatAnalysisResponse) String() string {
 func (*PutChatAnalysisResponse) ProtoMessage() {}
 
 func (x *PutChatAnalysisResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_machines_proto_msgTypes[45]
+	mi := &file_app_v1_machines_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3035,7 +3171,7 @@ func (x *PutChatAnalysisResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutChatAnalysisResponse.ProtoReflect.Descriptor instead.
 func (*PutChatAnalysisResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_machines_proto_rawDescGZIP(), []int{45}
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *PutChatAnalysisResponse) GetStored() bool {
@@ -3062,7 +3198,7 @@ type ContactSuggestion struct {
 
 func (x *ContactSuggestion) Reset() {
 	*x = ContactSuggestion{}
-	mi := &file_app_v1_machines_proto_msgTypes[46]
+	mi := &file_app_v1_machines_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3074,7 +3210,7 @@ func (x *ContactSuggestion) String() string {
 func (*ContactSuggestion) ProtoMessage() {}
 
 func (x *ContactSuggestion) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_machines_proto_msgTypes[46]
+	mi := &file_app_v1_machines_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3087,7 +3223,7 @@ func (x *ContactSuggestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactSuggestion.ProtoReflect.Descriptor instead.
 func (*ContactSuggestion) Descriptor() ([]byte, []int) {
-	return file_app_v1_machines_proto_rawDescGZIP(), []int{46}
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ContactSuggestion) GetUserId() int64 {
@@ -3114,7 +3250,7 @@ type PutContactSuggestionsRequest struct {
 
 func (x *PutContactSuggestionsRequest) Reset() {
 	*x = PutContactSuggestionsRequest{}
-	mi := &file_app_v1_machines_proto_msgTypes[47]
+	mi := &file_app_v1_machines_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3126,7 +3262,7 @@ func (x *PutContactSuggestionsRequest) String() string {
 func (*PutContactSuggestionsRequest) ProtoMessage() {}
 
 func (x *PutContactSuggestionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_machines_proto_msgTypes[47]
+	mi := &file_app_v1_machines_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3139,7 +3275,7 @@ func (x *PutContactSuggestionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutContactSuggestionsRequest.ProtoReflect.Descriptor instead.
 func (*PutContactSuggestionsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_machines_proto_rawDescGZIP(), []int{47}
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *PutContactSuggestionsRequest) GetSuggestions() []*ContactSuggestion {
@@ -3159,7 +3295,7 @@ type PutContactSuggestionsResponse struct {
 
 func (x *PutContactSuggestionsResponse) Reset() {
 	*x = PutContactSuggestionsResponse{}
-	mi := &file_app_v1_machines_proto_msgTypes[48]
+	mi := &file_app_v1_machines_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3171,7 +3307,7 @@ func (x *PutContactSuggestionsResponse) String() string {
 func (*PutContactSuggestionsResponse) ProtoMessage() {}
 
 func (x *PutContactSuggestionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_machines_proto_msgTypes[48]
+	mi := &file_app_v1_machines_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3184,7 +3320,7 @@ func (x *PutContactSuggestionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutContactSuggestionsResponse.ProtoReflect.Descriptor instead.
 func (*PutContactSuggestionsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_machines_proto_rawDescGZIP(), []int{48}
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *PutContactSuggestionsResponse) GetStored() int32 {
@@ -3342,19 +3478,24 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\vprobability\x18\x03 \x01(\x01R\vprobability\"_\n" +
 	"\x19SetChatInboxLevelResponse\x12\x18\n" +
 	"\aapplied\x18\x01 \x01(\bR\aapplied\x12(\n" +
-	"\x05level\x18\x02 \x01(\x0e2\x12.app.v1.InboxLevelR\x05level\"j\n" +
+	"\x05level\x18\x02 \x01(\x0e2\x12.app.v1.InboxLevelR\x05level\"\x80\x01\n" +
 	"\x18BeginChatAnalysisRequest\x12\x1b\n" +
 	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x12\n" +
 	"\x04deep\x18\x02 \x01(\bR\x04deep\x12\x1d\n" +
 	"\n" +
-	"name_marks\x18\x03 \x01(\bR\tnameMarks\"Z\n" +
+	"name_marks\x18\x03 \x01(\bR\tnameMarks\x12\x14\n" +
+	"\x05spans\x18\x04 \x01(\bR\x05spans\"c\n" +
+	"\vMessageSpan\x12\x1d\n" +
+	"\bfrom_seq\x18\x01 \x01(\x03B\x020\x02R\afromSeq\x12\x19\n" +
+	"\x06to_seq\x18\x02 \x01(\x03B\x020\x02R\x05toSeq\x12\x1a\n" +
+	"\bmessages\x18\x03 \x01(\x05R\bmessages\"Z\n" +
 	"\x0eAnalysisPerson\x12\x1b\n" +
 	"\auser_id\x18\x01 \x01(\x03B\x020\x02R\x06userId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +
 	"\ain_chat\x18\x03 \x01(\bR\x06inChat\"8\n" +
 	"\fVoiceExample\x12\x14\n" +
 	"\x05draft\x18\x01 \x01(\tR\x05draft\x12\x12\n" +
-	"\x04sent\x18\x02 \x01(\tR\x04sent\"\xdd\x05\n" +
+	"\x04sent\x18\x02 \x01(\tR\x04sent\"\xfc\a\n" +
 	"\x19BeginChatAnalysisResponse\x12\x19\n" +
 	"\x06run_id\x18\x01 \x01(\x03B\x020\x02R\x05runId\x12\x1d\n" +
 	"\bfrom_seq\x18\x02 \x01(\x03B\x020\x02R\afromSeq\x12#\n" +
@@ -3379,7 +3520,13 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"name_marks\x18\x0f \x01(\bR\tnameMarks\x12$\n" +
 	"\x0ename_marks_key\x18\x10 \x01(\tR\fnameMarksKey\x12.\n" +
 	"\x06people\x18\x11 \x03(\v2\x16.app.v1.AnalysisPersonR\x06people\x123\n" +
-	"\fclosed_items\x18\x12 \x03(\v2\x10.app.v1.OpenItemR\vclosedItems\"j\n" +
+	"\fclosed_items\x18\x12 \x03(\v2\x10.app.v1.OpenItemR\vclosedItems\x12)\n" +
+	"\x05spans\x18\x13 \x03(\v2\x13.app.v1.MessageSpanR\x05spans\x12,\n" +
+	"\x10unread_after_seq\x18\x14 \x01(\x03B\x020\x02R\x0eunreadAfterSeq\x12.\n" +
+	"\x11unread_before_seq\x18\x15 \x01(\x03B\x020\x02R\x0funreadBeforeSeq\x123\n" +
+	"\x14was_unread_after_seq\x18\x16 \x01(\x03B\x020\x02R\x11wasUnreadAfterSeq\x125\n" +
+	"\x15was_unread_before_seq\x18\x17 \x01(\x03B\x020\x02R\x12wasUnreadBeforeSeq\x12(\n" +
+	"\x0ecaught_up_seqs\x18\x18 \x03(\x03B\x020\x02R\fcaughtUpSeqs\"j\n" +
 	"\x0fContactAIUpdate\x12\x1b\n" +
 	"\auser_id\x18\x01 \x01(\x03B\x020\x02R\x06userId\x12\x1d\n" +
 	"\n" +
@@ -3466,7 +3613,7 @@ func file_app_v1_machines_proto_rawDescGZIP() []byte {
 }
 
 var file_app_v1_machines_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
+var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
 var file_app_v1_machines_proto_goTypes = []any{
 	(NeedsInputKind)(0),                    // 0: app.v1.NeedsInputKind
 	(AlertLevel)(0),                        // 1: app.v1.AlertLevel
@@ -3510,21 +3657,22 @@ var file_app_v1_machines_proto_goTypes = []any{
 	(*SetChatInboxLevelRequest)(nil),       // 39: app.v1.SetChatInboxLevelRequest
 	(*SetChatInboxLevelResponse)(nil),      // 40: app.v1.SetChatInboxLevelResponse
 	(*BeginChatAnalysisRequest)(nil),       // 41: app.v1.BeginChatAnalysisRequest
-	(*AnalysisPerson)(nil),                 // 42: app.v1.AnalysisPerson
-	(*VoiceExample)(nil),                   // 43: app.v1.VoiceExample
-	(*BeginChatAnalysisResponse)(nil),      // 44: app.v1.BeginChatAnalysisResponse
-	(*ContactAIUpdate)(nil),                // 45: app.v1.ContactAIUpdate
-	(*FoundOpenItem)(nil),                  // 46: app.v1.FoundOpenItem
-	(*PutChatAnalysisRequest)(nil),         // 47: app.v1.PutChatAnalysisRequest
-	(*PutChatAnalysisResponse)(nil),        // 48: app.v1.PutChatAnalysisResponse
-	(*ContactSuggestion)(nil),              // 49: app.v1.ContactSuggestion
-	(*PutContactSuggestionsRequest)(nil),   // 50: app.v1.PutContactSuggestionsRequest
-	(*PutContactSuggestionsResponse)(nil),  // 51: app.v1.PutContactSuggestionsResponse
-	(InboxLevel)(0),                        // 52: app.v1.InboxLevel
-	(*ContactProfile)(nil),                 // 53: app.v1.ContactProfile
-	(*OpenItem)(nil),                       // 54: app.v1.OpenItem
-	(OpenItemDirection)(0),                 // 55: app.v1.OpenItemDirection
-	(ContactRole)(0),                       // 56: app.v1.ContactRole
+	(*MessageSpan)(nil),                    // 42: app.v1.MessageSpan
+	(*AnalysisPerson)(nil),                 // 43: app.v1.AnalysisPerson
+	(*VoiceExample)(nil),                   // 44: app.v1.VoiceExample
+	(*BeginChatAnalysisResponse)(nil),      // 45: app.v1.BeginChatAnalysisResponse
+	(*ContactAIUpdate)(nil),                // 46: app.v1.ContactAIUpdate
+	(*FoundOpenItem)(nil),                  // 47: app.v1.FoundOpenItem
+	(*PutChatAnalysisRequest)(nil),         // 48: app.v1.PutChatAnalysisRequest
+	(*PutChatAnalysisResponse)(nil),        // 49: app.v1.PutChatAnalysisResponse
+	(*ContactSuggestion)(nil),              // 50: app.v1.ContactSuggestion
+	(*PutContactSuggestionsRequest)(nil),   // 51: app.v1.PutContactSuggestionsRequest
+	(*PutContactSuggestionsResponse)(nil),  // 52: app.v1.PutContactSuggestionsResponse
+	(InboxLevel)(0),                        // 53: app.v1.InboxLevel
+	(*ContactProfile)(nil),                 // 54: app.v1.ContactProfile
+	(*OpenItem)(nil),                       // 55: app.v1.OpenItem
+	(OpenItemDirection)(0),                 // 56: app.v1.OpenItemDirection
+	(ContactRole)(0),                       // 57: app.v1.ContactRole
 }
 var file_app_v1_machines_proto_depIdxs = []int32{
 	4,  // 0: app.v1.KeyProof.challenge:type_name -> app.v1.KeyChallenge
@@ -3541,62 +3689,63 @@ var file_app_v1_machines_proto_depIdxs = []int32{
 	33, // 11: app.v1.ListAlertsToTriageResponse.alerts:type_name -> app.v1.AlertToTriage
 	1,  // 12: app.v1.SubmitAlertTriageRequest.level:type_name -> app.v1.AlertLevel
 	2,  // 13: app.v1.PostOpsReportRequest.kind:type_name -> app.v1.OpsReportKind
-	52, // 14: app.v1.SetChatInboxLevelRequest.level:type_name -> app.v1.InboxLevel
-	52, // 15: app.v1.SetChatInboxLevelResponse.level:type_name -> app.v1.InboxLevel
-	53, // 16: app.v1.BeginChatAnalysisResponse.profiles:type_name -> app.v1.ContactProfile
-	54, // 17: app.v1.BeginChatAnalysisResponse.open_items:type_name -> app.v1.OpenItem
-	43, // 18: app.v1.BeginChatAnalysisResponse.voice_examples:type_name -> app.v1.VoiceExample
-	52, // 19: app.v1.BeginChatAnalysisResponse.inbox_level:type_name -> app.v1.InboxLevel
-	42, // 20: app.v1.BeginChatAnalysisResponse.people:type_name -> app.v1.AnalysisPerson
-	54, // 21: app.v1.BeginChatAnalysisResponse.closed_items:type_name -> app.v1.OpenItem
-	55, // 22: app.v1.FoundOpenItem.direction:type_name -> app.v1.OpenItemDirection
-	45, // 23: app.v1.PutChatAnalysisRequest.profile_updates:type_name -> app.v1.ContactAIUpdate
-	46, // 24: app.v1.PutChatAnalysisRequest.open_items:type_name -> app.v1.FoundOpenItem
-	56, // 25: app.v1.ContactSuggestion.role:type_name -> app.v1.ContactRole
-	49, // 26: app.v1.PutContactSuggestionsRequest.suggestions:type_name -> app.v1.ContactSuggestion
-	7,  // 27: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
-	9,  // 28: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
-	11, // 29: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
-	13, // 30: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
-	15, // 31: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
-	17, // 32: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
-	19, // 33: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
-	21, // 34: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
-	23, // 35: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
-	25, // 36: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
-	28, // 37: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
-	30, // 38: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
-	32, // 39: app.v1.MachineAgentService.ListAlertsToTriage:input_type -> app.v1.ListAlertsToTriageRequest
-	35, // 40: app.v1.MachineAgentService.SubmitAlertTriage:input_type -> app.v1.SubmitAlertTriageRequest
-	37, // 41: app.v1.MachineAgentService.PostOpsReport:input_type -> app.v1.PostOpsReportRequest
-	39, // 42: app.v1.MachineAgentService.SetChatInboxLevel:input_type -> app.v1.SetChatInboxLevelRequest
-	41, // 43: app.v1.MachineAgentService.BeginChatAnalysis:input_type -> app.v1.BeginChatAnalysisRequest
-	47, // 44: app.v1.MachineAgentService.PutChatAnalysis:input_type -> app.v1.PutChatAnalysisRequest
-	50, // 45: app.v1.MachineAgentService.PutContactSuggestions:input_type -> app.v1.PutContactSuggestionsRequest
-	8,  // 46: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
-	10, // 47: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
-	12, // 48: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
-	14, // 49: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
-	16, // 50: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
-	18, // 51: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
-	20, // 52: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
-	22, // 53: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
-	24, // 54: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
-	27, // 55: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
-	29, // 56: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
-	31, // 57: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
-	34, // 58: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
-	36, // 59: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
-	38, // 60: app.v1.MachineAgentService.PostOpsReport:output_type -> app.v1.PostOpsReportResponse
-	40, // 61: app.v1.MachineAgentService.SetChatInboxLevel:output_type -> app.v1.SetChatInboxLevelResponse
-	44, // 62: app.v1.MachineAgentService.BeginChatAnalysis:output_type -> app.v1.BeginChatAnalysisResponse
-	48, // 63: app.v1.MachineAgentService.PutChatAnalysis:output_type -> app.v1.PutChatAnalysisResponse
-	51, // 64: app.v1.MachineAgentService.PutContactSuggestions:output_type -> app.v1.PutContactSuggestionsResponse
-	46, // [46:65] is the sub-list for method output_type
-	27, // [27:46] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	53, // 14: app.v1.SetChatInboxLevelRequest.level:type_name -> app.v1.InboxLevel
+	53, // 15: app.v1.SetChatInboxLevelResponse.level:type_name -> app.v1.InboxLevel
+	54, // 16: app.v1.BeginChatAnalysisResponse.profiles:type_name -> app.v1.ContactProfile
+	55, // 17: app.v1.BeginChatAnalysisResponse.open_items:type_name -> app.v1.OpenItem
+	44, // 18: app.v1.BeginChatAnalysisResponse.voice_examples:type_name -> app.v1.VoiceExample
+	53, // 19: app.v1.BeginChatAnalysisResponse.inbox_level:type_name -> app.v1.InboxLevel
+	43, // 20: app.v1.BeginChatAnalysisResponse.people:type_name -> app.v1.AnalysisPerson
+	55, // 21: app.v1.BeginChatAnalysisResponse.closed_items:type_name -> app.v1.OpenItem
+	42, // 22: app.v1.BeginChatAnalysisResponse.spans:type_name -> app.v1.MessageSpan
+	56, // 23: app.v1.FoundOpenItem.direction:type_name -> app.v1.OpenItemDirection
+	46, // 24: app.v1.PutChatAnalysisRequest.profile_updates:type_name -> app.v1.ContactAIUpdate
+	47, // 25: app.v1.PutChatAnalysisRequest.open_items:type_name -> app.v1.FoundOpenItem
+	57, // 26: app.v1.ContactSuggestion.role:type_name -> app.v1.ContactRole
+	50, // 27: app.v1.PutContactSuggestionsRequest.suggestions:type_name -> app.v1.ContactSuggestion
+	7,  // 28: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
+	9,  // 29: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
+	11, // 30: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
+	13, // 31: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
+	15, // 32: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
+	17, // 33: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
+	19, // 34: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
+	21, // 35: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
+	23, // 36: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
+	25, // 37: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
+	28, // 38: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
+	30, // 39: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
+	32, // 40: app.v1.MachineAgentService.ListAlertsToTriage:input_type -> app.v1.ListAlertsToTriageRequest
+	35, // 41: app.v1.MachineAgentService.SubmitAlertTriage:input_type -> app.v1.SubmitAlertTriageRequest
+	37, // 42: app.v1.MachineAgentService.PostOpsReport:input_type -> app.v1.PostOpsReportRequest
+	39, // 43: app.v1.MachineAgentService.SetChatInboxLevel:input_type -> app.v1.SetChatInboxLevelRequest
+	41, // 44: app.v1.MachineAgentService.BeginChatAnalysis:input_type -> app.v1.BeginChatAnalysisRequest
+	48, // 45: app.v1.MachineAgentService.PutChatAnalysis:input_type -> app.v1.PutChatAnalysisRequest
+	51, // 46: app.v1.MachineAgentService.PutContactSuggestions:input_type -> app.v1.PutContactSuggestionsRequest
+	8,  // 47: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
+	10, // 48: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
+	12, // 49: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
+	14, // 50: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
+	16, // 51: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
+	18, // 52: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
+	20, // 53: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
+	22, // 54: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
+	24, // 55: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
+	27, // 56: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
+	29, // 57: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
+	31, // 58: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
+	34, // 59: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
+	36, // 60: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
+	38, // 61: app.v1.MachineAgentService.PostOpsReport:output_type -> app.v1.PostOpsReportResponse
+	40, // 62: app.v1.MachineAgentService.SetChatInboxLevel:output_type -> app.v1.SetChatInboxLevelResponse
+	45, // 63: app.v1.MachineAgentService.BeginChatAnalysis:output_type -> app.v1.BeginChatAnalysisResponse
+	49, // 64: app.v1.MachineAgentService.PutChatAnalysis:output_type -> app.v1.PutChatAnalysisResponse
+	52, // 65: app.v1.MachineAgentService.PutContactSuggestions:output_type -> app.v1.PutContactSuggestionsResponse
+	47, // [47:66] is the sub-list for method output_type
+	28, // [28:47] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_machines_proto_init() }
@@ -3612,7 +3761,7 @@ func file_app_v1_machines_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_machines_proto_rawDesc), len(file_app_v1_machines_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   49,
+			NumMessages:   50,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
