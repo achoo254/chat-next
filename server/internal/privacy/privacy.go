@@ -18,6 +18,7 @@ import (
 
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/internal/chat"
+	"app.local/server/internal/kb"
 	"app.local/server/internal/media"
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -48,6 +49,13 @@ type SessionRevoker interface {
 type Bots interface {
 	OwnedBots(ctx context.Context, owner int64) ([]*appv1.OwnedBot, error)
 	DeleteOwnedBots(ctx context.Context, owner int64) (int, error)
+}
+
+// KnowledgeBase is the account's data in the knowledge base (kb.Service):
+// deleted with the account, written into the export.
+type KnowledgeBase interface {
+	DeleteAccount(ctx context.Context, userID int64) (kb.AccountDeletion, error)
+	ExportAccount(ctx context.Context, userID int64, sink kb.ExportSink) error
 }
 
 // MediaReader reads stored files into an export (media.Service).
@@ -85,7 +93,9 @@ type Deps struct {
 	Sessions SessionRevoker
 	Bots     Bots
 	// Media is nil when media storage is off (exports then carry no files).
-	Media  MediaReader
+	Media MediaReader
+	// KB is nil while KB_ENABLED is off.
+	KB     KnowledgeBase
 	Logger *slog.Logger
 }
 
@@ -97,6 +107,7 @@ type Service struct {
 	revoke SessionRevoker
 	bots   Bots
 	media  MediaReader
+	kb     KnowledgeBase
 	logger *slog.Logger
 	sign   signer
 	now    func() time.Time
@@ -126,7 +137,7 @@ func New(cfg Config, d Deps) (*Service, error) {
 		}
 	}
 	return &Service{
-		cfg: cfg, pool: d.Pool, chat: d.Chat, revoke: d.Sessions, bots: d.Bots, media: d.Media, logger: d.Logger,
+		cfg: cfg, pool: d.Pool, chat: d.Chat, revoke: d.Sessions, bots: d.Bots, media: d.Media, kb: d.KB, logger: d.Logger,
 		sign: newSigner(cfg.SessionKey, cfg.SessionKeyPrevious), now: time.Now, kick: make(chan struct{}, 1),
 	}, nil
 }

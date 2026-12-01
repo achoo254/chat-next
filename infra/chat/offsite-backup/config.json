@@ -2,6 +2,7 @@
   "root": "/srv/offsite-backup",
   "recipient": "/srv/offsite-backup/recipient.asc",
   "metrics": "/srv/victoria-backup/prom",
+  "privacy_log_dir": "/var/lib/chat-kb/privacy-log",
   "env_file": "/opt/chat/.env",
   "keep": 2,
   "hold_seconds": 1800,

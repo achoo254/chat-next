@@ -37,6 +37,9 @@ func (s *Service) write(ctx context.Context, op Op, fn func(tx pgx.Tx) error) er
 		if err := sw.sameAsAnchor(ctx, tx); err != nil {
 			return err
 		}
+		if err := s.logMarks(ctx, tx); err != nil {
+			return err
+		}
 		return fn(tx)
 	})
 }
@@ -68,8 +71,9 @@ func readable(d string) string {
 
 // read runs fn in a read-only snapshot after checking that the switch
 // serves the knowledge base and the viewer may use it. A guest is refused
-// while outsiders are not served (the hold); a user then reads only their
-// own documents.
+// while outsiders are not served (the hold, or a database that does not
+// hold the end of the privacy log); a user then reads only their own
+// documents.
 func (s *Service) read(ctx context.Context, v Viewer, fn func(tx pgx.Tx, sc scope) error) error {
 	return pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		sw, err := ReadSwitch(s.statePath)
@@ -82,7 +86,9 @@ func (s *Service) read(ctx context.Context, v Viewer, fn func(tx pgx.Tx, sc scop
 		if err := sw.sameAsAnchor(ctx, tx); err != nil {
 			return err
 		}
-		others := sw.AllowsRead(true)
+		// Until the privacy log is applied, a restored copy may hold what
+		// was taken away since: only each owner reads, as under the hold.
+		others := sw.AllowsRead(true) && s.logMarks(ctx, tx) == nil
 		if v.guest() {
 			if !others {
 				return fmt.Errorf("%w: hold", ErrClosed)

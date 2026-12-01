@@ -205,7 +205,8 @@ type Edit struct {
 }
 
 // EditDocument writes a new version of v's document. Sending what is
-// already stored writes nothing and returns the document as it is.
+// already stored writes nothing and returns the document as it is. A new
+// version of a shared document is logged (recordSharedEdit).
 func (s *Service) EditDocument(ctx context.Context, v Viewer, id string, e Edit, opID string) (Document, error) {
 	title, err := checkTitle(e.Title)
 	if err != nil {
@@ -224,12 +225,16 @@ func (s *Service) EditDocument(ctx context.Context, v Viewer, id string, e Edit,
 		ID string `json:"id"`
 		Edit
 	}{id, e}
-	return writeOnce(ctx, s, v, opID, "edit_document", req, func(tx pgx.Tx) (Document, error) {
+	return writeOnceLogged(ctx, s, v, opID, "edit_document", req, func(tx pgx.Tx, rec *recorder) (Document, error) {
 		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
 		if err != nil {
 			return Document{}, err
 		}
-		return s.newVersion(ctx, tx, v, d, e.BaseVersion, title, e.Markdown, "editor", strings.TrimSpace(e.Summary), 0)
+		out, err := s.newVersion(ctx, tx, v, d, e.BaseVersion, title, e.Markdown, "editor", strings.TrimSpace(e.Summary), 0)
+		if err != nil {
+			return Document{}, err
+		}
+		return out, s.recordSharedEdit(ctx, tx, rec, d, out)
 	})
 }
 
@@ -270,13 +275,14 @@ type Placement struct {
 }
 
 // MoveDocument puts v's document into another collection and position. Its
-// scope and whether it is public stay as they are.
+// scope and whether it is public stay as they are. A move into a collection
+// hidden from AI (by itself or one above it) is logged (EventMoveDocument).
 func (s *Service) MoveDocument(ctx context.Context, v Viewer, id string, p Placement, opID string) (Document, error) {
 	req := struct {
 		ID string `json:"id"`
 		Placement
 	}{id, p}
-	return writeOnce(ctx, s, v, opID, "move_document", req, func(tx pgx.Tx) (Document, error) {
+	return writeOnceLogged(ctx, s, v, opID, "move_document", req, func(tx pgx.Tx, rec *recorder) (Document, error) {
 		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
 		if err != nil {
 			return Document{}, err
@@ -288,6 +294,13 @@ func (s *Service) MoveDocument(ctx context.Context, v Viewer, id string, p Place
 				return Document{}, err
 			}
 			collection = &cid
+			hidden, err := hiddenChain(ctx, tx, cid)
+			if err != nil {
+				return Document{}, err
+			}
+			if hidden {
+				rec.record(Event{Kind: EventMoveDocument, Doc: d.ID, To: cid, At: s.now().Unix()})
+			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET collection_id = $2, sort_order = $3, updated_at = $4 WHERE id = $1`,
 			d.ID, collection, p.SortOrder, s.now()); err != nil {

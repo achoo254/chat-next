@@ -306,7 +306,55 @@ PG_BIN=<thư mục bin của PostgreSQL 16, có pg_trgm> \
   python3 ~/.local/lib/offsite-backup/restore.py --key <file khoá bí mật, hoặc - để đọc từ stdin> [--set <bộ>] [--report <file>]
 ```
 
-Script không kết nối tới server. Nó giải mã từng object và so với danh sách, khôi phục dump vào một PostgreSQL tạm (không mở cổng mạng), rồi so số dòng và checksum của mọi bảng. Báo cáo chỉ có số đếm và hash. Kết quả là `PASS` hoặc `FAIL`; bản khôi phục bị xoá khi xong, kể cả khi script bị yêu cầu dừng. Nếu script bị `kill -9` hoặc máy mất điện, lần chạy sau sẽ dọn phần còn lại. Kéo về và khôi phục không chạy cùng lúc. Keyring tạm của script tắt `scdaemon`: nếu không, gpg 2.5 trên macOS bị deadlock giữa gpg-agent và scdaemon sau hàng nghìn lần giải mã (01/12/2026 dừng ở tệp 17.882/23.508). Lệnh gpg chạy quá 300 giây bị coi là treo: lượt chạy báo `FAIL` và agent bị dừng. Cần chỗ trống khoảng gấp đôi tổng dung lượng object. Thêm `--keep <thư mục mới>` để giữ lại dump và object khi khôi phục thật. Đưa dữ liệu trở lại prod là thao tác riêng, **phải hỏi trước**; khôi phục riêng KB trong Chat sẽ có hướng dẫn riêng.
+Script không kết nối tới server. Nó giải mã từng object và so với danh sách, khôi phục dump vào một PostgreSQL tạm (không mở cổng mạng), rồi so số dòng và checksum của mọi bảng. Báo cáo chỉ có số đếm và hash. Kết quả là `PASS` hoặc `FAIL`; bản khôi phục bị xoá khi xong, kể cả khi script bị yêu cầu dừng. Nếu script bị `kill -9` hoặc máy mất điện, lần chạy sau sẽ dọn phần còn lại. Kéo về và khôi phục không chạy cùng lúc. Keyring tạm của script tắt `scdaemon`: nếu không, gpg 2.5 trên macOS bị deadlock giữa gpg-agent và scdaemon sau hàng nghìn lần giải mã (01/12/2026 dừng ở tệp 17.882/23.508). Lệnh gpg chạy quá 300 giây bị coi là treo: lượt chạy báo `FAIL` và agent bị dừng. Cần chỗ trống khoảng gấp đôi tổng dung lượng object. Thêm `--keep <thư mục mới>` để giữ lại dump và object khi khôi phục thật. Đưa dữ liệu trở lại prod là thao tác riêng, **phải hỏi trước**; khôi phục riêng KB trong Chat theo mục «Khôi phục riêng KB» dưới đây.
+
+## Nhật ký riêng tư của KB
+
+Chỉ chạy khi `KB_ENABLED=true` (ADR 0035). Mã ở `server/internal/kb/privacy_log.go`, `replay.go`, `restore.go`; lượt kéo dùng chung thư mục `infra/chat/offsite-backup/` với bộ sao lưu nhưng có khoá chạy, số liệu, lịch và khoá SSH riêng. **Chưa cài trên server và Mac.**
+
+```text
+server: mỗi thao tác lấy bớt quyền ──► khung mới trong KB_PRIVACY_LOG_DIR (fsync trước khi báo thành công)
+Mac:    privacy-log-pull.py (300 giây) ──SSH, khoá chỉ chạy được privacy-log-serve.py──► ~/backups/privacy-log
+```
+
+- **Ghi gì:** bỏ vào thùng rác (kèm thời điểm), xoá vĩnh viễn, chuyển bài hoặc bộ sưu tập vào chỗ ẩn với AI, sửa hay khôi phục phiên bản của bài đang chia sẻ, xoá tài khoản. Chỉ id, loại và thời điểm; không nội dung. Thao tác nào không ghi đều có lý do trong `TestEveryMethodIsClassified`; thêm hàm mới vào `kb.Service` mà chưa phân loại thì test trượt. Thu hồi link, gỡ công khai, ẩn với AI và ẩn theo chat chưa có lệnh trong package; phase sau thêm lệnh nào thì thêm loại sự kiện đó.
+- **Khung:** số thứ tự, hash khung trước, hash của chính nó, mốc `base` (sự kiện cuối DB đã commit). Thân sự kiện mã hoá bằng gpg cho khoá công khai `KB_PRIVACY_LOG_RECIPIENT`, đệm đủ 512 byte. Dùng **cùng khoá** với bộ sao lưu (`/srv/offsite-backup/recipient.asc`), nên khoá bí mật và bản dự phòng của nó cũng là khoá của nhật ký. `public.kb_anchor` và `kb.log_mark` giữ khung cuối DB đã có, cập nhật trong cùng transaction với thao tác.
+- **Ghi lỗi thì thao tác lỗi:** không ghi bền được (ổ đầy, `fsync` lỗi, gpg lỗi) thì transaction quay lui và người dùng nhận lỗi. Sau một lần `fsync` lỗi, mọi thao tác cần ghi nhật ký bị từ chối tới khi khởi động lại process.
+- **KB tự đóng:** hai mốc khác nhau (vừa khôi phục riêng schema `kb`), DB cũ hơn khung cuối nhật ký đã xác nhận (vừa khôi phục cả DB), hoặc nhật ký hỏng hay thiếu khung DB cần: mọi lần ghi bị từ chối, chỉ chủ tài liệu đọc được bài của mình. Process vẫn chạy, log `knowledge base closed`.
+- **Env (bắt buộc khi `KB_ENABLED`, cùng `KB_STATE_FILE`):** `KB_PRIVACY_LOG_DIR` (đường dẫn tuyệt đối, ngoài thư mục release, media và bản khôi phục DB; user `chat` ghi được, root đọc được) và `KB_PRIVACY_LOG_RECIPIENT`. Server cần lệnh `gpg`.
+- **Cảnh báo** (luật `KbPrivacyLog*` trong `infra/victoria/vmalert/rules/databases-and-victoria.yml` của workspace, dựa vào số liệu trên server nên vẫn kêu khi Mac tắt): không ack quá 15 phút; sai toàn vẹn báo ngay; mất số liệu 30 phút. Số liệu ở `<metrics>/kb-privacy-log-pull.prom`, do `privacy-log-serve.py` ghi khi Mac ack hoặc báo bất thường.
+- **Phần chưa bảo vệ được:** thay đổi sau lần kéo thành công cuối. Bình thường khoảng 5 phút; khi Mac tắt hoặc mất mạng thì bằng cả thời gian đó. Chưa chốt thời hạn giữ nhật ký và cách xoá bản cũ (phải giữ ít nhất lâu bằng bản sao lưu cũ nhất còn dùng được); hiện không có gì tự xoá.
+
+### Cài lượt kéo (cần chủ sở hữu đồng ý)
+
+1. Deploy bản server có nhật ký, đặt hai env trên trong env production. `KB_PRIVACY_LOG_DIR` phải trùng `privacy_log_dir` trong `config.json` của thư mục này (`/var/lib/chat-kb/privacy-log`). Chép `config.json`, `privacy_log.py`, `privacy-log-serve.py` lên `/opt/chat/infra/offsite-backup/` (thuộc root).
+2. Trên Mac: tạo khoá SSH ed25519 **riêng** cho lượt kéo, khai báo host `privacy-log` trong `~/.ssh/config` (ghim host key như `offsite-backup`).
+3. Thêm một dòng vào `/root/.ssh/authorized_keys` (cuối dòng là nhãn `privacy-log-pull`):
+   `restrict,command="/usr/bin/python3 -B /opt/chat/infra/offsite-backup/privacy-log-serve.py /opt/chat/infra/offsite-backup/config.json" ssh-ed25519 <khoá> privacy-log-pull`.
+   Khoá này chỉ chạy được `since`, `ack`, `alarm`; lệnh khác bị từ chối.
+4. Trên Mac: chép `common.py`, `privacy_log.py`, `privacy-log-pull.py` vào `~/.local/lib/offsite-backup/`, chạy `privacy-log-pull.py` một lần, rồi chép `vn.hoandat.privacy-log-pull.plist` vào `~/Library/LaunchAgents/`, thay `HOME_DIR` và `launchctl bootstrap gui/$(id -u) <plist>` (chủ sở hữu tự chạy; phiên AI không chạy được lệnh này). Gỡ: `launchctl bootout gui/$(id -u)/vn.hoandat.privacy-log-pull`.
+5. Sau lần ack đầu mới nạp ba luật `KbPrivacyLog*`. Thử từng trường hợp trên **bản thử**: tắt mạng Mac quá 15 phút, sửa một byte của bản sao trên Mac.
+
+Khi lượt kéo báo `ANOMALY`: không sửa tay bản trên Mac hay trên server. Lý do và phần nhận được nằm ở `~/backups/privacy-log/anomalies/<thời điểm>/`. Sau một lần khôi phục hợp lệ đã bắt đầu chuỗi mới trên server, chủ sở hữu chạy `privacy-log-pull.py --accept-reset <số của mốc hiện tại trên Mac>`: bản cũ được giữ ở `chains/`, khung đầu chuỗi mới phải là khung reset có số lớn hơn mốc cũ.
+
+### Khôi phục riêng KB (phải hỏi trước)
+
+Chỉ đụng schema `kb`, tệp `kb/` và hàng chờ xoá object; không đụng tin nhắn. Cần dump của DB `chat` (bản `chat.dump` và thư mục object từ `restore.py --keep`, chép lên server) và khoá bí mật của nhật ký trong một GnuPG home tạm, xoá ngay sau khi xong.
+
+```bash
+server -role kb-restore -env-file <env> -dump <chat.dump> -objects <thư mục object> -gnupg-home <home tạm> \
+  [-min-seq <seq> -min-hash <hash>] [-pg-bin <bin PostgreSQL 16>]
+```
+
+- Lệnh bật `hold` trước (chia sẻ và AI tắt), đổi tên schema hiện tại thành `kb_void_<giây>` (giữ 30 ngày để cứu, xoá tài khoản vẫn dọn phần của tài khoản đó), nạp schema `kb` của dump trong một transaction, bỏ dòng của tài khoản không còn, chạy migration KB, ghi lại tệp thiếu hoặc khác SHA-256, rồi áp dụng nhật ký từ mốc trong schema vừa nạp tới cuối.
+- `-min-seq`, `-min-hash`: lấy `seq` và `hash` trong `~/backups/privacy-log/mark.json` trên Mac. Nhật ký trên server kết thúc trước mốc đó là mất đoạn cuối.
+- Thiếu đoạn hoặc hỏng: thu hồi mọi link, gỡ công khai, ẩn mọi bài và bộ sưu tập với AI, xoá dữ liệu của tài khoản đã xoá (biết được từ `users` hiện tại), cất các tệp nhật ký cũ vào `damaged-<thời điểm>/` và bắt đầu chuỗi mới. Sau đó chạy `--accept-reset` trên Mac.
+- Mất khoá (`-key-lost` thay cho `-gnupg-home`): làm mọi thứ thành riêng tư như trên và **giữ KB đóng**. Khoá sai, sự kiện loại lạ (bản server mới hơn ghi): không đổi gì, KB đóng.
+- Lệnh luôn để `hold` bật. Báo cáo có `"Open": true` thì kiểm rồi mới mở: `server -role kb-switch -env-file <env> -hold false`. Báo cáo `Open: false` thì mở `hold` cũng không mở được KB.
+
+Khôi phục **cả DB** (bằng `restore.py` rồi đưa lên server): sau đó chạy `server -role kb-restore -replay-only -gnupg-home <home tạm> -min-seq <seq> -min-hash <hash>`. Thiếu đoạn cuối thì KB đóng vì không biết tài khoản nào đã xoá. Không có mốc từ Mac thì không phát hiện được đoạn cuối bị mất.
+
+`server -role kb-switch` đổi trạng thái (`-state`), cờ `hold` (`-hold true|false`) hoặc chỉ đồng bộ mốc trong DB theo tệp (`-sync`).
 
 ## Dữ liệu đồng bộ
 

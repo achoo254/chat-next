@@ -116,13 +116,14 @@ func subtreeHeight(ctx context.Context, tx pgx.Tx, id string) (int, error) {
 
 // MoveCollection puts v's collection under another of v's collections
 // (empty CollectionID: the top level) at a sort position. A collection never
-// goes under itself or one of its own.
+// goes under itself or one of its own. A move under a collection hidden from
+// AI (by itself or one above it) is logged (EventMoveCollection).
 func (s *Service) MoveCollection(ctx context.Context, v Viewer, id string, p Placement, opID string) (Collection, error) {
 	req := struct {
 		ID string `json:"id"`
 		Placement
 	}{id, p}
-	return writeOnce(ctx, s, v, opID, "move_collection", req, func(tx pgx.Tx) (Collection, error) {
+	return writeOnceLogged(ctx, s, v, opID, "move_collection", req, func(tx pgx.Tx, rec *recorder) (Collection, error) {
 		cid, err := s.ownCollection(ctx, tx, v, id)
 		if err != nil {
 			return Collection{}, err
@@ -163,6 +164,13 @@ func (s *Service) MoveCollection(ctx context.Context, v Viewer, id string, p Pla
 				return Collection{}, invalid("collections nest at most %d deep", maxCollectionDepth)
 			}
 			parent = &pid
+			hidden, err := hiddenChain(ctx, tx, pid)
+			if err != nil {
+				return Collection{}, err
+			}
+			if hidden {
+				rec.record(Event{Kind: EventMoveCollection, Coll: cid, To: pid, At: s.now().Unix()})
+			}
 		}
 		c, err := scanCollection(tx.QueryRow(ctx, `
 			UPDATE kb.collections SET parent_id = $2, sort_order = $3, updated_at = $4 WHERE id = $1 RETURNING `+collectionColumns,

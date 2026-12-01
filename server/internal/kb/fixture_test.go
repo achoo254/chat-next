@@ -21,7 +21,9 @@ const tenant = "primary"
 var testClock = time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 
 func TestMain(m *testing.M) {
-	os.Exit(testdb.Main(m))
+	code := testdb.Main(m)
+	removeTestKeys()
+	os.Exit(code)
 }
 
 func quiet() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
@@ -35,6 +37,8 @@ type fixture struct {
 	svc   *Service
 	path  string
 	clock time.Time
+	// logDir is the privacy log every service of the fixture writes.
+	logDir string
 	// owner and other are plain users; operator is listed in
 	// CHAT_OPERATOR_USER_IDS in production, which the knowledge base never
 	// reads; gone is an account being deleted.
@@ -56,7 +60,7 @@ func newFixture(t *testing.T) *fixture {
 	if err := st.EnsureTenant(ctx, tenant, "hoandat.com", "hoandat.com"); err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{t: t, url: url, st: st, path: filepath.Join(t.TempDir(), "switch.json"), clock: testClock}
+	f := &fixture{t: t, url: url, st: st, path: filepath.Join(t.TempDir(), "switch.json"), clock: testClock, logDir: filepath.Join(t.TempDir(), "log")}
 	user := func(sub, name string) int64 {
 		u, err := st.UpsertIdPUser(ctx, tenant, store.IdPProfile{Sub: sub, PreferredUsername: name, Name: name})
 		if err != nil {
@@ -78,7 +82,15 @@ func (f *fixture) service() *Service {
 		f.t.Fatal(err)
 	}
 	svc.now = func() time.Time { return f.clock }
+	if err := svc.EnablePrivacyLog(context.Background(), f.logConfig()); err != nil && !errors.Is(err, ErrClosed) {
+		f.t.Fatal(err)
+	}
 	return svc
+}
+
+// logConfig is the fixture's privacy log, encrypted for the test key.
+func (f *fixture) logConfig() LogConfig {
+	return LogConfig{Dir: f.logDir, Recipient: testKeys(f.t).recipient}
 }
 
 func (f *fixture) connect(ctx context.Context) (*pgx.Conn, error) { return pgx.Connect(ctx, f.url) }

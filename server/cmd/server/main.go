@@ -4,6 +4,8 @@
 //	server -role api [-env-file /etc/chat/chat.env]
 //	server -role migrate [-env-file /etc/chat/chat.env]
 //	server -role reseal [-env-file /etc/chat/chat.env]
+//	server -role kb-switch [-state S] [-hold true|false] [-sync]
+//	server -role kb-restore (-dump F -objects D | -replay-only) (-gnupg-home D | -key-lost) [-min-seq N -min-hash H]
 //
 // Configuration comes from environment variables (see internal/config);
 // -env-file loads KEY=VALUE lines without overriding variables already set.
@@ -28,7 +30,10 @@ import (
 )
 
 // Roles are the processes the binary can run.
-var Roles = []string{"api", "migrate", "reseal", "gateway", "worker", "botapi", "webhook"}
+var Roles = []string{"api", "migrate", "reseal", "kb-switch", "kb-restore", "gateway", "worker", "botapi", "webhook"}
+
+// lookupEnv reads the configuration from the environment.
+var lookupEnv = os.LookupEnv
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stderr))
@@ -41,6 +46,18 @@ func run(args []string, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	role := flags.String("role", "", "role to run: "+strings.Join(Roles, ", "))
 	envFile := flags.String("env-file", "", "file of KEY=VALUE lines to load (never overrides set variables)")
+	var kf kbFlags
+	flags.StringVar(&kf.state, "state", "", "kb-switch: move the knowledge base switch to this state")
+	flags.StringVar(&kf.hold, "hold", "", "kb-switch: set the hold (true or false)")
+	flags.BoolVar(&kf.sync, "sync", false, "kb-switch: bring the database anchor up to the switch file")
+	flags.StringVar(&kf.dump, "dump", "", "kb-restore: pg_dump custom-format file of the chat database")
+	flags.StringVar(&kf.objects, "objects", "", "kb-restore: folder of the backed-up objects (<prefix>/<xx>/<name>)")
+	flags.StringVar(&kf.gnupgHome, "gnupg-home", "", "kb-restore: GnuPG home holding the secret key of the privacy log")
+	flags.BoolVar(&kf.keyLost, "key-lost", false, "kb-restore: the secret key of the privacy log is gone (the knowledge base stays closed)")
+	flags.Int64Var(&kf.minSeq, "min-seq", 0, "kb-restore: last privacy log frame the off-server copy holds")
+	flags.StringVar(&kf.minHash, "min-hash", "", "kb-restore: hash (hex) of that frame")
+	flags.BoolVar(&kf.replayOnly, "replay-only", false, "kb-restore: only apply the privacy log (the whole database was restored)")
+	flags.StringVar(&kf.pgBin, "pg-bin", "", "kb-restore: folder of pg_restore and psql (default: PATH)")
 	if err := flags.Parse(args); err != nil {
 		return 2
 	}
@@ -106,6 +123,10 @@ func run(args []string, stderr io.Writer) int {
 			return 1
 		}
 		return 0
+	case "kb-switch":
+		return runKBSwitch(ctx, kf, stderr)
+	case "kb-restore":
+		return runKBRestore(ctx, kf, logger, stderr)
 	default:
 		_, _ = fmt.Fprintf(stderr, "role %q is not implemented\n", *role)
 		return 1

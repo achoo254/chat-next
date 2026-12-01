@@ -10,36 +10,51 @@ func TestLoadKnowledgeBase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.KBEnabled || cfg.KBStateFile != "" {
-		t.Fatalf("off by default: %v %q", cfg.KBEnabled, cfg.KBStateFile)
+	if cfg.KBEnabled || cfg.KBStateFile != "" || cfg.KBPrivacyLogDir != "" || cfg.KBPrivacyLogRecipient != "" {
+		t.Fatalf("off by default: %+v", cfg)
 	}
 
-	env := validEnv()
-	env["KB_ENABLED"] = "true"
-	env["KB_STATE_FILE"] = "/var/lib/chat-kb/switch.json"
-	cfg, err = Load(lookupFrom(env))
+	enabled := func() map[string]string {
+		env := validEnv()
+		env["KB_ENABLED"] = "true"
+		env["KB_STATE_FILE"] = "/var/lib/chat-kb/switch.json"
+		env["KB_PRIVACY_LOG_DIR"] = "/var/lib/chat-kb/privacy-log"
+		env["KB_PRIVACY_LOG_RECIPIENT"] = "/srv/offsite-backup/recipient.asc"
+		return env
+	}
+	cfg, err = Load(lookupFrom(enabled()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.KBEnabled || cfg.KBStateFile != "/var/lib/chat-kb/switch.json" {
-		t.Fatalf("got %v %q", cfg.KBEnabled, cfg.KBStateFile)
+	if !cfg.KBEnabled || cfg.KBStateFile != "/var/lib/chat-kb/switch.json" || cfg.KBPrivacyLogDir != "/var/lib/chat-kb/privacy-log" ||
+		cfg.KBPrivacyLogRecipient != "/srv/offsite-backup/recipient.asc" {
+		t.Fatalf("got %+v", cfg)
 	}
 
-	for name, c := range map[string]struct{ enabled, file, wantVar string }{
-		"enabled without a file": {"true", "", "KB_STATE_FILE"},
-		"relative file":          {"false", "switch.json", "KB_STATE_FILE"},
-		"unclean file":           {"true", "/var/lib/../switch.json", "KB_STATE_FILE"},
-		"bad flag":               {"yes", "/var/lib/chat-kb/switch.json", "KB_ENABLED"},
+	for name, c := range map[string]struct{ variable, value, wantVar string }{
+		"enabled without a file":      {"KB_STATE_FILE", "", "KB_STATE_FILE"},
+		"relative file":               {"KB_STATE_FILE", "switch.json", "KB_STATE_FILE"},
+		"unclean file":                {"KB_STATE_FILE", "/var/lib/../switch.json", "KB_STATE_FILE"},
+		"bad flag":                    {"KB_ENABLED", "yes", "KB_ENABLED"},
+		"enabled without a log":       {"KB_PRIVACY_LOG_DIR", "", "KB_PRIVACY_LOG_DIR"},
+		"relative log":                {"KB_PRIVACY_LOG_DIR", "privacy-log", "KB_PRIVACY_LOG_DIR"},
+		"enabled without a recipient": {"KB_PRIVACY_LOG_RECIPIENT", "", "KB_PRIVACY_LOG_RECIPIENT"},
+		"unclean recipient":           {"KB_PRIVACY_LOG_RECIPIENT", "/srv/./key.asc", "KB_PRIVACY_LOG_RECIPIENT"},
 	} {
-		env := validEnv()
-		env["KB_ENABLED"] = c.enabled
-		env["KB_STATE_FILE"] = c.file
+		env := enabled()
+		env[c.variable] = c.value
 		_, err := Load(lookupFrom(env))
 		if err == nil || !strings.Contains(err.Error(), c.wantVar) {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if c.file != "" && strings.Contains(err.Error(), c.file) {
+		if c.value != "" && strings.Contains(err.Error(), c.value) {
 			t.Fatalf("%s: the error shows the value: %v", name, err)
 		}
+	}
+	// Off, a bad path is still refused; a missing one is fine.
+	env := validEnv()
+	env["KB_PRIVACY_LOG_DIR"] = "relative"
+	if _, err := Load(lookupFrom(env)); err == nil || !strings.Contains(err.Error(), "KB_PRIVACY_LOG_DIR") {
+		t.Fatalf("relative log directory while off: %v", err)
 	}
 }

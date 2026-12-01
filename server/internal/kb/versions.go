@@ -104,14 +104,15 @@ func versionOf(ctx context.Context, tx pgx.Tx, d Document, viewer int64, n int) 
 
 // RestoreVersion writes version n of v's document again as a new version
 // (the current text stays in the history), made from BaseVersion like an
-// edit: a stale base is a ConflictError.
+// edit: a stale base is a ConflictError. On a shared document it is
+// logged like an edit (recordSharedEdit).
 func (s *Service) RestoreVersion(ctx context.Context, v Viewer, id string, n, baseVersion int, opID string) (Document, error) {
 	req := struct {
 		ID   string `json:"id"`
 		N    int    `json:"n"`
 		Base int    `json:"base"`
 	}{id, n, baseVersion}
-	return writeOnce(ctx, s, v, opID, "restore_version", req, func(tx pgx.Tx) (Document, error) {
+	return writeOnceLogged(ctx, s, v, opID, "restore_version", req, func(tx pgx.Tx, rec *recorder) (Document, error) {
 		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
 		if err != nil {
 			return Document{}, err
@@ -131,6 +132,10 @@ func (s *Service) RestoreVersion(ctx context.Context, v Viewer, id string, n, ba
 		if title == "" {
 			title = d.Title
 		}
-		return s.newVersion(ctx, tx, v, d, baseVersion, title, *markdown, "restore", "", n)
+		out, err := s.newVersion(ctx, tx, v, d, baseVersion, title, *markdown, "restore", "", n)
+		if err != nil {
+			return Document{}, err
+		}
+		return out, s.recordSharedEdit(ctx, tx, rec, d, out)
 	})
 }
