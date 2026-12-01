@@ -5,7 +5,7 @@
 // (path `/.tunelo/forward`, tunnels/forward.ts) when its server says it gates
 // them (feature `local-forward` of the connection).
 import { hostname } from "node:os";
-import { type AuthResult, TunnelAuthError, TunnelClient } from "@tunelo/client";
+import { type AuthResult, TunnelAuthError, TunnelClient, stopsReconnecting } from "@tunelo/client";
 import { accountKeyFor } from "./identity/credentials.ts";
 import { identitySession } from "./identity/session.ts";
 
@@ -22,6 +22,9 @@ export function toWebSocketUrl(publicUrl: string): string {
   u.pathname = "/";
   return u.toString();
 }
+
+/** Backoff of the first connect, the same bounds as the client's own reconnect loop. */
+export const FIRST_CONNECT_RETRY = { baseMs: 1_000, maxMs: 30_000 } as const;
 
 export type TunnelEvents = {
   /** Connected (again): the devices' address, and the features the server named for this connection. */
@@ -60,15 +63,47 @@ export function openTunnel(opts: { dir: string; localPort: number; deviceId: str
     ev.log("tunnel disconnected; reconnecting");
   });
   client.on("error", (err: Error) => {
-    if (err instanceof TunnelAuthError && client.listenerCount("error") > 0) {
+    if (stopsReconnecting(err, "machine") && err instanceof TunnelAuthError) {
       ev.onDown?.();
       ev.onFatal(err.code ?? "TUNNEL", err.message);
     } else ev.log(`tunnel error: ${err.message}`);
   });
-  client.connect().catch((err: Error) => {
-    ev.onDown?.();
-    if (err instanceof TunnelAuthError) ev.onFatal(err.code ?? "TUNNEL", err.message);
-    else ev.log(`tunnel: ${err.message}`);
-  });
-  return () => client.disconnect();
+
+  // The client retries on its own only after a connection it was granted
+  // drops. A first connect that fails (the relay could not verify the token
+  // right now, the network is not up yet after a restart) is ours to retry:
+  // without this the machine stayed offline until the service restarted.
+  let closed = false;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  let delay: number = FIRST_CONNECT_RETRY.baseMs;
+  let lastFailure = "";
+  const connect = (): void => {
+    client.connect().then(
+      () => {
+        lastFailure = "";
+      },
+      (err: Error) => {
+        if (closed) return;
+        ev.onDown?.();
+        if (stopsReconnecting(err, "machine") && err instanceof TunnelAuthError) {
+          ev.onFatal(err.code ?? "TUNNEL", err.message);
+          return;
+        }
+        const failure = err instanceof TunnelAuthError ? `refused (${err.code ?? "TUNNEL"}): ${err.message}` : err.message;
+        // One line per kind of failure, not one per attempt while it lasts.
+        if (failure !== lastFailure) ev.log(`tunnel ${failure}; trying again`);
+        lastFailure = failure;
+        const wait = Math.round(delay * (0.5 + Math.random() / 2));
+        delay = Math.min(delay * 2, FIRST_CONNECT_RETRY.maxMs);
+        retry = setTimeout(connect, wait);
+        retry.unref?.();
+      },
+    );
+  };
+  connect();
+  return () => {
+    closed = true;
+    if (retry) clearTimeout(retry);
+    client.disconnect();
+  };
 }
