@@ -16,7 +16,7 @@ const (
 	purgeEvery = 24 * time.Hour
 )
 
-// RunHousekeeping runs PurgeExpired once a day, and IndexStale and
+// RunHousekeeping runs PurgeExpired and the privacy log trim once a day, and IndexStale and
 // CollectObjects every ten minutes, until ctx ends. While the switch refuses them (any state but
 // chat, or the hold) it only notes that at debug level and tries again.
 func (s *Service) RunHousekeeping(ctx context.Context, logger *slog.Logger) {
@@ -43,6 +43,15 @@ func (s *Service) runHousekeeping(ctx context.Context, logger *slog.Logger, ever
 func (s *Service) housekeep(ctx context.Context, logger *slog.Logger, lastPurge time.Time) time.Time {
 	now := s.now()
 	if lastPurge.IsZero() || now.Sub(lastPurge) >= purgeEvery {
+		// Apart from the switch: the log is kept whatever state the
+		// knowledge base is in, and trimmed by its own rules.
+		if n, err := s.trimPrivacyLog(ctx); err != nil {
+			if ctx.Err() == nil {
+				logger.Error("knowledge base privacy log trim failed", "err", err)
+			}
+		} else if n > 0 {
+			logger.Info("knowledge base privacy log trimmed", "segments", n)
+		}
 		res, err := s.PurgeExpired(ctx)
 		switch {
 		case errors.Is(err, ErrClosed):

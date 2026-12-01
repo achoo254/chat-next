@@ -1,0 +1,255 @@
+// «Trí nhớ» (approved mockup Memory.dc.html): what the user's AI in Chat
+// remembered, one private note per topic, in two groups (every chat, one
+// chat), each with how many facts it holds; pausing the memory, letting AI
+// keep sensitive topics, deleting a topic or all of them. An undo link from
+// Chat (?undo=<token>) shows a card that takes that write back only when its
+// button is pressed; the token leaves the address at once, so a reload or a
+// copied link never shows it again. «Kiểm tra trí nhớ» (AI proposing merges)
+// comes with the AI tools.
+import { useEffect, useState } from "react";
+import { useServices } from "../messaging/data/services.tsx";
+import { Link, paths } from "../router.tsx";
+import { KbError, kbErrorKind, newOpId, type KbErrorKind, type KbMemory, type KbMemorySettings, type KbMemoryTopic } from "./kb-api.ts";
+import { KEYS, useKb } from "./kb-data.ts";
+import { ConfirmDialog } from "./kb-dialogs.tsx";
+import { errorText } from "./kb-errors.ts";
+import { PageHead } from "./kb-page-head.tsx";
+import { kbPaths } from "./kb-paths.ts";
+import { nowSeconds, relativeTime } from "./kb-model.ts";
+import { ErrorState, LoadingState } from "./kb-states.tsx";
+import type { KbCopy } from "./copy-vi.ts";
+import { useKbCopy } from "./use-kb-copy.ts";
+
+const UNDO_PARAM = "undo";
+
+type Load = { readonly kind: "loading" } | { readonly kind: "error"; readonly error: KbError } | { readonly kind: "ready"; readonly memory: KbMemory };
+type Confirm = { readonly kind: "one"; readonly topic: KbMemoryTopic } | { readonly kind: "all" } | null;
+
+export function MemoryPage() {
+	const copy = useKbCopy();
+	const { api, data, status } = useKb();
+	const { toasts } = useServices();
+	const [token] = useState(() => new URLSearchParams(window.location.search).get(UNDO_PARAM) ?? "");
+	const [load, setLoad] = useState<Load>({ kind: "loading" });
+	const [attempt, setAttempt] = useState(0);
+	const [confirm, setConfirm] = useState<Confirm>(null);
+
+	useEffect(() => {
+		if (token === "") return;
+		const url = new URL(window.location.href);
+		url.searchParams.delete(UNDO_PARAM);
+		window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+	}, [token]);
+
+	useEffect(() => {
+		let live = true;
+		api.memory().then(
+			(memory) => live && setLoad({ kind: "ready", memory }),
+			(err: unknown) => live && setLoad((now) => (now.kind === "ready" ? now : { kind: "error", error: err instanceof KbError ? err : new KbError("other") })),
+		);
+		return () => {
+			live = false;
+		};
+	}, [api, attempt]);
+	const reload = () => setAttempt((n) => n + 1);
+
+	const memory = load.kind === "ready" ? load.memory : null;
+	const change = (next: Partial<KbMemorySettings>) => {
+		if (memory === null) return;
+		const before: KbMemorySettings = { paused: memory.paused, sensitive: memory.sensitive };
+		const patch = (settings: KbMemorySettings) => setLoad((now) => (now.kind === "ready" ? { kind: "ready", memory: { ...now.memory, ...settings } } : now));
+		patch({ ...before, ...next });
+		api.setMemorySettings(next, newOpId()).then(patch, () => {
+			patch(before);
+			toasts.show(copy.memory.saveFailed);
+		});
+	};
+
+	const run = async () => {
+		const target = confirm;
+		if (target === null) return;
+		try {
+			if (target.kind === "one") {
+				await api.trashDocument(target.topic.document.id, newOpId());
+				toasts.show(copy.memory.deleted(target.topic.document.title));
+			} else {
+				toasts.show(copy.memory.forgot(await api.forgetMemory(newOpId())));
+			}
+			data.reload(KEYS.documents, KEYS.trash);
+			reload();
+		} catch (err) {
+			toasts.show(errorText(kbErrorKind(err), copy));
+			throw err;
+		}
+	};
+
+	const writable = status.writable;
+	return (
+		<div className="kb-page kb-memory">
+			<PageHead
+				title={copy.memory.title}
+				lede={copy.memory.lede}
+				actions={
+					memory !== null && writable ? (
+						<button type="button" className="btn" aria-pressed={memory.paused} onClick={() => change({ paused: !memory.paused })}>
+							{memory.paused ? copy.memory.resume : copy.memory.pause}
+						</button>
+					) : undefined
+				}
+			/>
+			{token !== "" && writable && <UndoCard token={token} copy={copy} onUndone={reload} />}
+			{load.kind === "loading" && <LoadingState />}
+			{load.kind === "error" && <ErrorState error={load.error} onRetry={reload} />}
+			{memory !== null && (
+				<>
+					{memory.paused && (
+						<p className="note warn" role="status">
+							{copy.memory.paused}
+						</p>
+					)}
+					<label className="kb-switch-row">
+						<span className="grow">
+							<strong>{copy.memory.sensitive}</strong>
+							<span className="muted">{copy.memory.sensitiveHint}</span>
+						</span>
+						<input type="checkbox" role="switch" checked={memory.sensitive} disabled={!writable} onChange={() => change({ sensitive: !memory.sensitive })} />
+					</label>
+					{memory.topics.length === 0 ? (
+						<p className="muted kb-memory-empty">{copy.memory.empty}</p>
+					) : (
+						<>
+							<TopicGroup title={copy.memory.general} hint={copy.memory.generalHint} topics={memory.topics.filter((t) => t.chatId === 0)} copy={copy} onDelete={writable ? (topic) => setConfirm({ kind: "one", topic }) : null} />
+							<TopicGroup title={copy.memory.chats} hint={copy.memory.chatsHint} topics={memory.topics.filter((t) => t.chatId !== 0)} copy={copy} onDelete={writable ? (topic) => setConfirm({ kind: "one", topic }) : null} />
+							{writable && (
+								<div className="kb-memory-foot">
+									<button type="button" className="btn btn-danger" onClick={() => setConfirm({ kind: "all" })}>
+										{copy.memory.forget}
+									</button>
+								</div>
+							)}
+						</>
+					)}
+				</>
+			)}
+			{confirm !== null && (
+				<ConfirmDialog
+					title={confirm.kind === "one" ? copy.memory.deleteTitle(confirm.topic.document.title) : copy.memory.forgetTitle}
+					body={confirm.kind === "one" ? copy.memory.deleteBody : copy.memory.forgetBody}
+					confirm={confirm.kind === "one" ? copy.memory.delete : copy.memory.forget}
+					cancel={copy.common.cancel}
+					onConfirm={run}
+					onClose={() => setConfirm(null)}
+				/>
+			)}
+		</div>
+	);
+}
+
+function TopicGroup({
+	title,
+	hint,
+	topics,
+	copy,
+	onDelete,
+}: {
+	title: string;
+	hint: string;
+	topics: readonly KbMemoryTopic[];
+	copy: KbCopy;
+	onDelete: ((topic: KbMemoryTopic) => void) | null;
+}) {
+	return (
+		<section className="kb-memory-group">
+			<h2>
+				{title} <span className="kb-count">{topics.length}</span>
+			</h2>
+			<p className="muted">{hint}</p>
+			{topics.length === 0 ? (
+				<p className="muted">{copy.memory.groupEmpty}</p>
+			) : (
+				<ul className="kb-memory-list">
+					{topics.map((topic) => (
+						<li key={topic.document.id} className="kb-memory-row">
+							<div className="grow">
+								<Link to={kbPaths.doc(topic.document.id)} className="kb-memory-title">
+									{topic.document.title}
+								</Link>
+								{topic.summary !== "" && <p className="kb-memory-summary">{topic.summary}</p>}
+								<span className="muted kb-memory-meta">
+									{copy.memory.items(topic.items)}
+									{topic.chatId !== 0 && (
+										<>
+											{" · "}
+											<Link to={paths.chat(topic.chatId)}>{copy.memory.chat(`#${topic.chatId}`)}</Link>
+										</>
+									)}
+									{topic.sensitive && ` · ${copy.memory.sensitiveBadge}`}
+									{` · ${relativeTime(topic.document.updatedAt, nowSeconds(), copy)}`}
+								</span>
+							</div>
+							{onDelete !== null && (
+								<button type="button" className="btn btn-sm" onClick={() => onDelete(topic)}>
+									{copy.memory.delete}
+								</button>
+							)}
+						</li>
+					))}
+				</ul>
+			)}
+		</section>
+	);
+}
+
+function undoFailure(kind: KbErrorKind, copy: KbCopy): { text: string; retry: boolean } {
+	switch (kind) {
+		case "undo_expired":
+			return { text: copy.memory.undoExpired, retry: false };
+		case "undo_used":
+			return { text: copy.memory.undoUsed, retry: false };
+		case "undo_stale":
+			return { text: copy.memory.undoStale, retry: false };
+		case "not_found":
+			return { text: copy.memory.undoInvalid, retry: false };
+		default:
+			return { text: copy.memory.undoFailed, retry: true };
+	}
+}
+
+type UndoState = { readonly kind: "idle" } | { readonly kind: "working" } | { readonly kind: "done"; readonly text: string; readonly ok: boolean; readonly retry: boolean };
+
+/** Opening the page never undoes anything: only the button sends the token. */
+function UndoCard({ token, copy, onUndone }: { token: string; copy: KbCopy; onUndone: () => void }) {
+	const { api, data } = useKb();
+	const [state, setState] = useState<UndoState>({ kind: "idle" });
+	const [opId] = useState(newOpId);
+	const [closed, setClosed] = useState(false);
+	if (closed) return null;
+	const undo = () => {
+		setState({ kind: "working" });
+		api.undoMemory(token, opId).then(
+			(result) => {
+				setState({ kind: "done", text: result.trashed ? copy.memory.undoTrashed : copy.memory.undoReverted, ok: true, retry: false });
+				data.reload(KEYS.documents, KEYS.trash, KEYS.document(result.documentId));
+				onUndone();
+			},
+			(err: unknown) => setState({ kind: "done", ok: false, ...undoFailure(kbErrorKind(err), copy) }),
+		);
+	};
+	const canUndo = state.kind === "idle" || state.kind === "working" || (state.kind === "done" && state.retry);
+	return (
+		<section className={state.kind === "done" && !state.ok ? "kb-undo-card warn" : "kb-undo-card"} aria-label={copy.memory.undoTitle}>
+			<div className="grow">
+				<strong>{copy.memory.undoTitle}</strong>
+				<span role="status">{state.kind === "done" ? state.text : copy.memory.undoText}</span>
+			</div>
+			{canUndo && (
+				<button type="button" className="btn" disabled={state.kind === "working"} onClick={undo}>
+					{state.kind === "working" ? copy.memory.undoing : copy.memory.undo}
+				</button>
+			)}
+			<button type="button" className="btn" onClick={() => setClosed(true)}>
+				{copy.common.close}
+			</button>
+		</section>
+	);
+}

@@ -299,6 +299,12 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"SetCollectionHiddenFromAI": EventHideCollection,
 		"RecordChatAIChoice":        EventHideChat,
 		"KeepChatAIChoices":         EventHideChat,
+		// The fact taken back, or the topic it made sent to the trash.
+		"UndoMemory": EventMemoryUndo,
+		// Each topic goes to the trash.
+		"ForgetMemory": EventTrash,
+		// Pausing and turning sensitive topics off; the other ways give back.
+		"SetMemorySettings": EventMemoryPause,
 	}
 	why := map[string]string{
 		"ArticleImages":      "read",
@@ -318,6 +324,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"EnablePrivacyLog":   "configuration",
 		"ExportAccount":      "read",
 		"GetDocument":        "read",
+		"GetMemory":          "read",
 		"GetVersion":         "read",
 		"ImportArticleImage": "adds (the import)",
 		"ListCollections":    "read",

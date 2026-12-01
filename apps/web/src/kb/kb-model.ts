@@ -44,8 +44,9 @@ export class CollectionTree {
 		return this.chain(id).reverse();
 	}
 
+	/** The collections under `parentId`; the memory's own collection is «Trí nhớ», never a shelf. */
 	children(parentId: string): KbCollection[] {
-		return this.collections.filter((c) => c.parentId === parentId).sort(bySortThenName);
+		return this.collections.filter((c) => c.parentId === parentId && c.purpose !== "memory").sort(bySortThenName);
 	}
 
 	/** The top-level collection a collection sits under (itself at the top level). */

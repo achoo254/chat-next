@@ -151,6 +151,14 @@ export const PAGES: Readonly<Record<string, string>> = {
 	"kb-gone": "?at=kb-gone",
 	"kb-read-only": "?at=kb-read-only",
 	"kb-save": "?at=kb-save&open=kb-save",
+	"kb-edit": "?at=kb-edit",
+	"kb-new": "?at=kb-new",
+	"kb-conflict": "?at=kb-conflict",
+	"kb-merge": "?at=kb-conflict&open=kb-merge",
+	"kb-history": "?at=kb-history",
+	"kb-memory": "?at=kb-memory",
+	"kb-drafts": "?at=kb-drafts",
+	"kb-signout": "?at=kb-signout&open=kb-signout",
 };
 
 /** Device pixel ratio of the captures: RENDER_DPR=2 checks Retina rendering (1 by default). */

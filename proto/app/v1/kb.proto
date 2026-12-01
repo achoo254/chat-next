@@ -31,6 +31,8 @@ option go_package = "app.local/server/gen/app/v1;appv1";
 //   - failed_precondition kb_files_off: the server keeps no files.
 //   - failed_precondition kb_no_file: the message carries no file stored in
 //     the chat (a Telegram or Zalo file never downloaded); save its text.
+//   - failed_precondition kb_undo_expired, kb_undo_used, kb_undo_stale: a
+//     memory undo that can no longer be done (UndoKbMemory).
 //
 // Every write takes an op_id (1 to 128 of A-Z a-z 0-9 . _ : -), chosen by
 // the client once per user action: the same op_id again returns the first
@@ -127,6 +129,23 @@ service KbService {
   // Hides a collection and everything in it, at any depth, from AI, or
   // shows it again.
   rpc SetKbCollectionHiddenFromAI(SetKbCollectionHiddenFromAIRequest) returns (SetKbCollectionHiddenFromAIResponse);
+
+  // «Trí nhớ»: what the user's AI remembered, one private document per
+  // topic in the user's memory collection, newest change first, with the
+  // two choices of how AI uses it. A user without memory gets no topics.
+  rpc GetKbMemory(GetKbMemoryRequest) returns (GetKbMemoryResponse);
+  // Pauses the memory (AI neither writes nor reads it) or lets AI keep
+  // sensitive topics; a field left unset stays as it is.
+  rpc SetKbMemorySettings(SetKbMemorySettingsRequest) returns (SetKbMemorySettingsResponse);
+  // Takes back one memory write by its undo token (the ?undo= of the link
+  // Chat shows after it), within 24 hours and once: a topic it made goes to
+  // the trash, a fact it added comes out of the topic again. Errors:
+  // not_found kb_not_found (no such token of this user), failed_precondition
+  // kb_undo_expired, kb_undo_used, kb_undo_stale (the fact is no longer in
+  // the topic as written).
+  rpc UndoKbMemory(UndoKbMemoryRequest) returns (UndoKbMemoryResponse);
+  // Moves every memory topic of the user to the trash.
+  rpc ForgetKbMemory(ForgetKbMemoryRequest) returns (ForgetKbMemoryResponse);
 }
 
 // Where the knowledge base moves from the previous app into Chat; it only
@@ -247,6 +266,11 @@ message KbCollection {
 message KbLinkRef {
   string document_id = 1;
   string title = 2;
+  // An outgoing link only: the text between [[ and ]] (before any |) as
+  // the document writes it, trimmed. The client matches each [[ ]] of the
+  // text by it, never by the target's own title, which another link may
+  // share. Empty on a backlink.
+  string written = 3;
 }
 
 // A chat message the user saved the document from. The message may be gone
@@ -624,4 +648,58 @@ message SetKbCollectionHiddenFromAIRequest {
 
 message SetKbCollectionHiddenFromAIResponse {
   KbCollection collection = 1;
+}
+
+// A topic of the memory: its document, the newest facts on one line, the
+// chat it belongs to (0: every chat), and how many facts it holds.
+message KbMemoryTopic {
+  KbDocument document = 1;
+  string summary = 2;
+  int64 chat_id = 3 [jstype = JS_NUMBER];
+  // AI judged it sensitive; it is not read while sensitive topics are off.
+  bool sensitive = 4;
+  // The facts written in it (its "- " lines).
+  int32 items = 5;
+}
+
+message GetKbMemoryRequest {}
+
+message GetKbMemoryResponse {
+  // AI neither writes nor reads the memory.
+  bool paused = 1;
+  // AI may keep and read sensitive topics.
+  bool sensitive = 2;
+  repeated KbMemoryTopic topics = 3;
+}
+
+message SetKbMemorySettingsRequest {
+  optional bool paused = 1;
+  optional bool sensitive = 2;
+  string op_id = 3;
+}
+
+message SetKbMemorySettingsResponse {
+  bool paused = 1;
+  bool sensitive = 2;
+}
+
+message UndoKbMemoryRequest {
+  string token = 1;
+  string op_id = 2;
+}
+
+message UndoKbMemoryResponse {
+  string document_id = 1;
+  // The write had made the topic, which went to the trash; false: the fact
+  // it added was taken out.
+  bool trashed = 2;
+}
+
+message ForgetKbMemoryRequest {
+  string op_id = 1;
+}
+
+message ForgetKbMemoryResponse {
+  // How many topics went to the trash.
+  int32 trashed = 1;
 }

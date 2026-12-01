@@ -48,13 +48,15 @@ const (
 	// sealedSize is the plain text of every event, padded: neither the
 	// kind nor the target shows in the size of the body.
 	sealedSize = 512
-	// segmentFrames bounds a file; each append reads the last file again.
-	segmentFrames = 256
 
 	frameEvent  byte = 1
 	frameCommit byte = 2 // base names an event whose transaction committed
 	frameReset  byte = 3 // a new chain after a loss, past every number used
 )
+
+// segmentFrames bounds a file; each append reads the last file again
+// (tests make it small to get many files).
+var segmentFrames = 256
 
 // Event kinds. Only changes that take something away are logged: replaying
 // one on an older copy can only make it more private.
@@ -85,6 +87,16 @@ const (
 	// EventHideChat: User hid chat Chat, which documents were saved from,
 	// from AI (or the chat went while hidden).
 	EventHideChat = "hide-chat"
+	// EventMemoryUndo: a fact AI remembered was taken back out of memory
+	// topic Doc, which got version Version. A restored copy whose text is
+	// older may still hold the fact: the topic is hidden from AI.
+	EventMemoryUndo = "memory-undo"
+	// EventMemoryPause: User paused their memory; AI neither writes nor
+	// reads it.
+	EventMemoryPause = "memory-pause"
+	// EventMemorySensitiveOff: User stopped AI from keeping and reading
+	// sensitive memory topics.
+	EventMemorySensitiveOff = "memory-sensitive-off"
 )
 
 // Event is the least that replays a change: ids, its kind and its time,
@@ -129,9 +141,12 @@ type frame struct {
 // LogConfig locates the privacy log: Dir (absolute, outside the release,
 // the media and any database restore) and Recipient, the OpenPGP public key
 // file the events are encrypted for. Its secret key is never on the server.
+// KeepDays is how long whole old segments are kept (trimLog); 0 is
+// DefaultLogKeepDays, and less than MinLogKeepDays is refused.
 type LogConfig struct {
 	Dir       string
 	Recipient string
+	KeepDays  int
 }
 
 // privacyLog appends to the log. It holds only the public key.
@@ -140,6 +155,8 @@ type privacyLog struct {
 	recipient string
 	keyID     []byte
 	gnupgHome string
+	// keep is how long old segments stay (trimLog).
+	keep time.Duration
 
 	mu sync.Mutex
 	// broken is a failed write or fsync: what is on the disk is unknown,
@@ -163,6 +180,13 @@ func openPrivacyLog(cfg LogConfig) (*privacyLog, error) {
 	if !filepath.IsAbs(cfg.Recipient) {
 		return nil, errors.New("kb: the privacy log recipient must be an absolute path")
 	}
+	keepDays := cfg.KeepDays
+	if keepDays == 0 {
+		keepDays = DefaultLogKeepDays
+	}
+	if keepDays < MinLogKeepDays {
+		return nil, fmt.Errorf("kb: the privacy log must be kept at least %d days (the database dumps are), not %d", MinLogKeepDays, keepDays)
+	}
 	key, err := os.ReadFile(cfg.Recipient)
 	if err != nil {
 		return nil, fmt.Errorf("kb: privacy log recipient: %w", err)
@@ -178,7 +202,7 @@ func openPrivacyLog(cfg LogConfig) (*privacyLog, error) {
 		return nil, fmt.Errorf("kb: privacy log directory: %w", err)
 	}
 	sum := sha256.Sum256(key)
-	l := &privacyLog{dir: cfg.Dir, recipient: cfg.Recipient, keyID: sum[:8], gnupgHome: home}
+	l := &privacyLog{dir: cfg.Dir, recipient: cfg.Recipient, keyID: sum[:8], gnupgHome: home, keep: time.Duration(keepDays) * day}
 	// Encrypting once now turns a key gpg cannot use into a start error
 	// instead of a refused deletion later.
 	if _, err := l.seal(context.Background(), make([]byte, sealedSize)); err != nil {
@@ -246,10 +270,18 @@ func parseFrames(b []byte) (frames []frame, good int, torn bool) {
 // ErrLogDamaged when they do not form chains to the end (a reset frame
 // starts a new one), and is errTorn alone when only the end of the last
 // file is torn.
+//
+// Once old segments were removed (trimLog), the head file names the last
+// frame removed: the frames that remain must follow it, and a frame up to it
+// that a crash left in place is skipped once its hash agrees.
 func readLog(dir string) ([]frame, error) {
 	names, err := segments(dir)
 	if err != nil {
 		return nil, fmt.Errorf("kb: privacy log: %w", err)
+	}
+	head, err := readHead(dir)
+	if err != nil {
+		return nil, err
 	}
 	var frames []frame
 	var gap error
@@ -266,7 +298,17 @@ func readLog(dir string) ([]frame, error) {
 			gap = fmt.Errorf("%w: %s holds no frame", ErrLogDamaged, filepath.Base(name))
 		}
 		for _, f := range fs {
-			if err := follows(frames, f); err != nil && gap == nil {
+			if head != nil && f.seq <= head.seq && f.kind != frameReset && len(frames) == 0 {
+				if f.seq == head.seq && !bytes.Equal(f.hash, head.hash) && gap == nil {
+					gap = fmt.Errorf("%w: frame %d differs from the one the head file names", ErrLogDamaged, f.seq)
+				}
+				continue
+			}
+			last := head
+			if len(frames) > 0 {
+				last = &frames[len(frames)-1]
+			}
+			if err := follows(last, f); err != nil && gap == nil {
 				gap = err
 			}
 			frames = append(frames, f)
@@ -278,26 +320,26 @@ func readLog(dir string) ([]frame, error) {
 	return frames, gap
 }
 
-// follows checks that f continues the chain of frames.
-func follows(frames []frame, f frame) error {
-	n := len(frames)
+// follows checks that f continues the chain after last (nil: f starts the
+// log).
+func follows(last *frame, f frame) error {
 	if f.kind == frameReset {
-		if n > 0 && f.seq <= frames[n-1].seq {
-			return fmt.Errorf("%w: reset frame %d does not come after frame %d", ErrLogDamaged, f.seq, frames[n-1].seq)
+		if last != nil && f.seq <= last.seq {
+			return fmt.Errorf("%w: reset frame %d does not come after frame %d", ErrLogDamaged, f.seq, last.seq)
 		}
 		if !bytes.Equal(f.prev, make([]byte, sha256.Size)) {
 			return fmt.Errorf("%w: reset frame %d names a frame before it", ErrLogDamaged, f.seq)
 		}
 		return nil
 	}
-	if n == 0 {
+	if last == nil {
 		if f.seq != 1 || !bytes.Equal(f.prev, make([]byte, sha256.Size)) {
 			return fmt.Errorf("%w: the log starts at frame %d", ErrLogDamaged, f.seq)
 		}
 		return nil
 	}
-	if f.seq != frames[n-1].seq+1 || !bytes.Equal(f.prev, frames[n-1].hash) {
-		return fmt.Errorf("%w: frame %d does not follow frame %d", ErrLogDamaged, f.seq, frames[n-1].seq)
+	if f.seq != last.seq+1 || !bytes.Equal(f.prev, last.hash) {
+		return fmt.Errorf("%w: frame %d does not follow frame %d", ErrLogDamaged, f.seq, last.seq)
 	}
 	return nil
 }

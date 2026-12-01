@@ -47,7 +47,8 @@ const consoleCode = preloadable(() => import("./bots/console.tsx"));
 const machinesCode = preloadable(() => import("../machines/machines-screen.tsx"));
 const feedbackPageCode = preloadable(() => import("./settings/feedback-page.tsx"));
 /** The «Lưu vào Knowledge» dialog host loads after the first screen; a message menu reaches it through kb-save-host.tsx. */
-const KbSaveHost = lazy(() => import("../kb/kb-save-host.tsx").then((m) => ({ default: m.KbSaveHost })));
+const kbSaveHost = () => import("../kb/kb-save-host.tsx");
+const KbSaveHost = lazy(() => kbSaveHost().then((m) => ({ default: m.KbSaveHost })));
 /** Knowledge: only when opened, never prefetched at startup (it is not in IDLE_PREFETCH). */
 const kbCode = preloadable(() => import("../kb/kb-screen.tsx"));
 const Settings = settingsCode.Component;
@@ -228,10 +229,14 @@ export default function MessagingRoot({ self, route, transport, onSelfChange, on
 					backend,
 					toasts: new Toasts(),
 					drafts,
+					// Knowledge asks first when it holds edits not yet sent (kb-save-host.tsx).
 					signOut: () => {
-						drafts.clear();
-						forgetSelf();
-						void client.signOutAndLeave();
+						const leave = () => {
+							drafts.clear();
+							forgetSelf();
+							void client.signOutAndLeave();
+						};
+						kbSaveHost().then((kb) => kb.guardSignOut(self.id, leave), leave);
 					},
 				};
 				setStart({ status: "ready", services, client });

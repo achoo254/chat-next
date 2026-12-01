@@ -1,6 +1,7 @@
 // In-memory KbService for tests and the visual harness: one user's documents,
-// collections, pins and trash, the switch's status, keyword search and saving
-// from a message. Never imported by production code.
+// collections, pins and trash, the switch's status, keyword search, saving
+// from a message, versions (edits made from a base version, restores) and
+// the AI memory. Never imported by production code.
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import {
@@ -34,6 +35,24 @@ interface StoredDoc {
 	sources: { chatId: number; seq: number }[];
 	backlinks: string[];
 	outgoing: { id: string; title: string }[];
+	versions: FakeVersion[];
+}
+
+interface FakeVersion {
+	version: number;
+	title: string;
+	markdown: string;
+	via: string;
+	restoredFrom: number;
+	createdAt: number;
+	summary: string;
+}
+
+/** A memory topic of the fake: its document's id, chat and the facts the topic holds. */
+export interface FakeTopic {
+	readonly id: string;
+	readonly chatId: number;
+	readonly sensitive: boolean;
 }
 
 export class FakeKb {
@@ -53,6 +72,11 @@ export class FakeKb {
 	readonly calls: string[] = [];
 	/** Images signed for display, by address as written. */
 	imageUrls: Record<string, string> = {};
+	readonly topics: FakeTopic[] = [];
+	memoryPaused = false;
+	memorySensitive = false;
+	/** Undo tokens of memory writes → the topic they made (trashed on undo). */
+	readonly undos = new Map<string, string>();
 
 	addCollection(name: string, init: { parentId?: string; hidden?: boolean; id?: string } = {}): KbCollection {
 		const c = create(KbCollectionSchema, {
@@ -123,7 +147,14 @@ export class FakeKb {
 			purgeAt: 0n,
 			file,
 		});
-		this.docs.set(id, { doc, markdown, sources: init.sources ?? [], backlinks: [], outgoing: [] });
+		this.docs.set(id, {
+			doc,
+			markdown,
+			sources: init.sources ?? [],
+			backlinks: [],
+			outgoing: [],
+			versions: [{ version: 1, title, markdown, via: "import", restoredFrom: 0, createdAt: updated, summary: "" }],
+		});
 		return doc;
 	}
 
@@ -134,6 +165,29 @@ export class FakeKb {
 		if (a === undefined || b === undefined) return;
 		a.outgoing.push({ id: to, title: b.doc.title });
 		b.backlinks.push(from);
+	}
+
+	/** Writes a new version as an edit made elsewhere would (the editor's base is then stale). */
+	addVersion(id: string, markdown: string, ago = 60, title?: string): void {
+		const d = this.docs.get(id);
+		if (d === undefined) return;
+		const version = d.doc.version + 1;
+		const t = title ?? d.doc.title;
+		d.versions.push({ version, title: t, markdown, via: "editor", restoredFrom: 0, createdAt: FAKE_NOW - ago, summary: "" });
+		d.markdown = markdown;
+		d.doc = create(KbDocumentSchema, { ...d.doc, version, title: t, updatedAt: BigInt(FAKE_NOW - ago) });
+	}
+
+	/** A memory topic: a note in the memory collection with its facts. */
+	addTopic(title: string, facts: readonly string[], init: { chatId?: number; sensitive?: boolean; updatedAgo?: number } = {}): KbDocument {
+		let memory = [...this.collections.values()].find((c) => c.purpose === "memory");
+		if (memory === undefined) {
+			memory = create(KbCollectionSchema, { ...this.addCollection("Trí nhớ"), purpose: "memory" });
+			this.collections.set(memory.id, memory);
+		}
+		const doc = this.addDocument(title, facts.map((f) => `- ${f}`).join("\n"), { collectionId: memory.id, updatedAgo: init.updatedAgo ?? 3600 });
+		this.topics.push({ id: doc.id, chatId: init.chatId ?? 0, sensitive: init.sensitive ?? false });
+		return doc;
 	}
 
 	/** Puts a document in the trash as the server would. */
@@ -165,6 +219,20 @@ export class FakeKb {
 		if (d === undefined) throw new ConnectError("kb_not_found: no such document", Code.NotFound);
 		d.doc = create(KbDocumentSchema, { ...d.doc, ...change });
 		return d.doc;
+	}
+
+	private versionInfo(v: FakeVersion) {
+		return {
+			version: v.version,
+			title: v.title,
+			authorId: BigInt(this.selfId),
+			via: v.via,
+			aiMade: false,
+			summary: v.summary,
+			restoredFrom: v.restoredFrom,
+			contentHash: "",
+			createdAt: BigInt(v.createdAt),
+		};
 	}
 
 	routes(router: ConnectRouter): void {
@@ -213,7 +281,7 @@ export class FakeKb {
 				return {
 					document: d.doc,
 					markdown: d.markdown,
-					outgoing: d.outgoing.map((l) => ({ documentId: l.id, title: l.title })),
+					outgoing: d.outgoing.map((l) => ({ documentId: l.id, title: l.title, written: l.title })),
 					backlinks: d.backlinks.map((id) => ({ documentId: id, title: this.docs.get(id)?.doc.title ?? "" })),
 					sources: own ? d.sources.map((s) => ({ chatId: BigInt(s.chatId), seq: BigInt(s.seq), savedAt: BigInt(FAKE_NOW - 600) })) : [],
 					imageUrls: this.imageUrls,
@@ -294,6 +362,79 @@ export class FakeKb {
 					updatedAgo: 0,
 				});
 				return { document: doc };
+			},
+			listKbVersions: (req) => {
+				this.gate();
+				const d = this.stored(req.id);
+				return { versions: [...d.versions].reverse().map((v) => this.versionInfo(v)) };
+			},
+			getKbVersion: (req) => {
+				this.gate();
+				const v = this.stored(req.id).versions.find((x) => x.version === req.version);
+				if (v === undefined) throw new ConnectError("kb_not_found: no such version", Code.NotFound);
+				return { version: this.versionInfo(v), markdown: v.markdown };
+			},
+			createKbDocument: (req) => {
+				this.gate(true);
+				this.calls.push(`create:${req.title}`);
+				return { document: this.addDocument(req.title, req.markdown, { collectionId: req.collectionId, updatedAgo: 0 }) };
+			},
+			editKbDocument: (req) => {
+				this.gate(true);
+				this.calls.push(`edit:${req.id}:${req.baseVersion}`);
+				const d = this.stored(req.id);
+				if (req.baseVersion !== d.doc.version) throw new ConnectError(`kb_conflict: the document changed; current_version=${d.doc.version}`, Code.Aborted);
+				this.addVersion(req.id, req.markdown, 0, req.title);
+				return { document: this.stored(req.id).doc };
+			},
+			restoreKbVersion: (req) => {
+				this.gate(true);
+				const d = this.stored(req.id);
+				if (req.baseVersion !== d.doc.version) throw new ConnectError(`kb_conflict: the document changed; current_version=${d.doc.version}`, Code.Aborted);
+				const old = d.versions.find((v) => v.version === req.version);
+				if (old === undefined) throw new ConnectError("kb_not_found: no such version", Code.NotFound);
+				this.addVersion(req.id, old.markdown, 0, old.title);
+				const last = d.versions[d.versions.length - 1];
+				if (last !== undefined) {
+					last.via = "restore";
+					last.restoredFrom = req.version;
+				}
+				return { document: this.stored(req.id).doc };
+			},
+			getKbMemory: () => {
+				this.gate();
+				const topics = this.topics.flatMap((t) => {
+					const d = this.docs.get(t.id);
+					if (d === undefined || d.doc.deletedAt !== 0n) return [];
+					const facts = d.markdown.split("\n").filter((l) => l.startsWith("- "));
+					return [{ document: d.doc, summary: facts.slice(-2).map((f) => f.slice(2)).join(" · "), chatId: BigInt(t.chatId), sensitive: t.sensitive, items: facts.length }];
+				});
+				return { paused: this.memoryPaused, sensitive: this.memorySensitive, topics };
+			},
+			setKbMemorySettings: (req) => {
+				this.gate(true);
+				if (req.paused !== undefined) this.memoryPaused = req.paused;
+				if (req.sensitive !== undefined) this.memorySensitive = req.sensitive;
+				return { paused: this.memoryPaused, sensitive: this.memorySensitive };
+			},
+			undoKbMemory: (req) => {
+				this.gate(true);
+				const id = this.undos.get(req.token);
+				if (id === undefined) throw new ConnectError("kb_not_found: no such undo", Code.NotFound);
+				this.undos.delete(req.token);
+				this.moveToTrash(id);
+				return { documentId: id, trashed: true };
+			},
+			forgetKbMemory: () => {
+				this.gate(true);
+				let trashed = 0;
+				for (const t of this.topics) {
+					if (this.docs.get(t.id)?.doc.deletedAt === 0n) {
+						this.moveToTrash(t.id);
+						trashed++;
+					}
+				}
+				return { trashed };
 			},
 			getKbFileUrl: (req) => {
 				this.gate();

@@ -512,7 +512,7 @@ func newKB(ctx context.Context, cfg config.Config, st *store.Store, objects medi
 		}
 	}
 	logger.Info("knowledge base", "files", transfers != nil, "text_extraction", transfers != nil && cfg.KBTikaURL != "")
-	err = svc.EnablePrivacyLog(ctx, kb.LogConfig{Dir: cfg.KBPrivacyLogDir, Recipient: cfg.KBPrivacyLogRecipient})
+	err = svc.EnablePrivacyLog(ctx, kb.LogConfig{Dir: cfg.KBPrivacyLogDir, Recipient: cfg.KBPrivacyLogRecipient, KeepDays: cfg.KBPrivacyLogKeepDays})
 	if errors.Is(err, kb.ErrClosed) {
 		logger.Error("knowledge base closed: its privacy log does not match the database", "err", err)
 		return svc, transfers, nil

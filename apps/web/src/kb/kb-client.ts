@@ -14,7 +14,9 @@ import {
 	type KbCollection as WireCollection,
 	type KbDocument as WireDocument,
 	type KbFile as WireFile,
+	type KbVersionInfo as WireVersionInfo,
 } from "@achoo254/chat-proto/kb";
+import { UsersService } from "@achoo254/chat-proto/users";
 import {
 	KbError,
 	type KbApi,
@@ -27,6 +29,7 @@ import {
 	type KbSearchScope,
 	type KbStateName,
 	type KbStatus,
+	type KbVersionInfo,
 	type UploadRequest,
 } from "./kb-api.ts";
 
@@ -115,8 +118,22 @@ function toCollection(c: WireCollection): KbCollection {
 		name: c.name,
 		sortOrder: c.sortOrder,
 		hiddenFromAi: c.hiddenFromAi,
+		purpose: c.purpose,
 		createdAt: num(c.createdAt),
 		updatedAt: num(c.updatedAt),
+	};
+}
+
+function toVersionInfo(v: WireVersionInfo): KbVersionInfo {
+	return {
+		version: v.version,
+		title: v.title,
+		authorId: num(v.authorId),
+		via: v.via,
+		aiMade: v.aiMade,
+		summary: v.summary,
+		restoredFrom: v.restoredFrom,
+		createdAt: num(v.createdAt),
 	};
 }
 
@@ -143,6 +160,9 @@ const WORDS: Readonly<Record<string, KbErrorKind>> = {
 	kb_files_off: "files_off",
 	kb_no_file: "no_file",
 	kb_duplicate: "duplicate",
+	kb_undo_expired: "undo_expired",
+	kb_undo_used: "undo_used",
+	kb_undo_stale: "undo_stale",
 };
 
 function wordKind(message: string): KbErrorKind | null {
@@ -228,6 +248,7 @@ function put(url: string, request: UploadRequest): Promise<KbSaved> {
 
 function createKbClient(transport: Transport): KbApi {
 	const rpc = createClient(KbService, transport);
+	const users = createClient(UsersService, transport);
 	return {
 		status: () => call(async () => toStatus(await rpc.getKbStatus({}))),
 		documents: () => call(async () => (await rpc.listKbDocuments({})).documents.map(toDocument)),
@@ -240,8 +261,8 @@ function createKbClient(transport: Transport): KbApi {
 				return {
 					document: toDocument(required(r.document)),
 					markdown: r.markdown,
-					outgoing: r.outgoing.map((l) => ({ documentId: l.documentId, title: l.title })),
-					backlinks: r.backlinks.map((l) => ({ documentId: l.documentId, title: l.title })),
+					outgoing: r.outgoing.map((l) => ({ documentId: l.documentId, title: l.title, written: l.written })),
+					backlinks: r.backlinks.map((l) => ({ documentId: l.documentId, title: l.title, written: "" })),
 					sources: r.sources.map((s) => ({ chatId: num(s.chatId), seq: num(s.seq), savedAt: num(s.savedAt) })),
 					imageUrls: { ...r.imageUrls },
 				};
@@ -303,6 +324,76 @@ function createKbClient(transport: Transport): KbApi {
 			return put(target.url, request);
 		},
 		fileUrl: (fileId) => call(async () => (await rpc.getKbFileUrl({ fileId })).url),
+		versions: (id) => call(async () => (await rpc.listKbVersions({ id })).versions.map(toVersionInfo)),
+		version: (id, version) =>
+			call(async () => {
+				const r = await rpc.getKbVersion({ id, version });
+				return { info: toVersionInfo(required(r.version)), markdown: r.markdown };
+			}),
+		createDocument: (request) =>
+			call(async () =>
+				toDocument(
+					required(
+						(
+							await rpc.createKbDocument({
+								title: request.title,
+								markdown: request.markdown,
+								kind: KbDocumentKind.NOTE,
+								lang: request.lang,
+								collectionId: request.collectionId,
+								opId: request.opId,
+							})
+						).document,
+					),
+				),
+			),
+		editDocument: (request) =>
+			call(async () =>
+				toDocument(
+					required(
+						(
+							await rpc.editKbDocument({
+								id: request.id,
+								baseVersion: request.baseVersion,
+								title: request.title,
+								markdown: request.markdown,
+								opId: request.opId,
+							})
+						).document,
+					),
+				),
+			),
+		restoreVersion: (id, version, baseVersion, opId) =>
+			call(async () => toDocument(required((await rpc.restoreKbVersion({ id, version, baseVersion, opId })).document))),
+		memory: () =>
+			call(async () => {
+				const r = await rpc.getKbMemory({});
+				return {
+					paused: r.paused,
+					sensitive: r.sensitive,
+					topics: r.topics.flatMap((t) =>
+						t.document === undefined
+							? []
+							: [{ document: toDocument(t.document), summary: t.summary, chatId: num(t.chatId), sensitive: t.sensitive, items: t.items }],
+					),
+				};
+			}),
+		setMemorySettings: (change, opId) =>
+			call(async () => {
+				const r = await rpc.setKbMemorySettings({ paused: change.paused, sensitive: change.sensitive, opId });
+				return { paused: r.paused, sensitive: r.sensitive };
+			}),
+		undoMemory: (token, opId) =>
+			call(async () => {
+				const r = await rpc.undoKbMemory({ token, opId });
+				return { documentId: r.documentId, trashed: r.trashed };
+			}),
+		forgetMemory: (opId) => call(async () => (await rpc.forgetKbMemory({ opId })).trashed),
+		sessionUserId: () =>
+			call(async () => {
+				const r = await users.getSelf({ allowSignedOut: true });
+				return r.user === undefined ? 0 : num(r.user.id);
+			}),
 	};
 }
 

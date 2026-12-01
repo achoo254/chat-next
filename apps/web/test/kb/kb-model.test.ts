@@ -13,7 +13,7 @@ import { passageAnchor, slugify, splitSections } from "../../src/kb/kb-sections.
 import { viKb } from "../../src/kb/copy-vi.ts";
 import { matchRoute, returnPathFor } from "../../src/router.tsx";
 
-const COLLECTION: KbCollection = { id: "c1", parentId: "", name: "Nhà cửa", sortOrder: 0, hiddenFromAi: false, createdAt: 0, updatedAt: 0 };
+const COLLECTION: KbCollection = { id: "c1", parentId: "", name: "Nhà cửa", sortOrder: 0, hiddenFromAi: false, purpose: "", createdAt: 0, updatedAt: 0 };
 
 function doc(init: Partial<KbDocument>): KbDocument {
 	return {
@@ -104,6 +104,12 @@ describe("hidden from AI", () => {
 });
 
 describe("lists", () => {
+	it("never lists the memory's own collection as a shelf", () => {
+		const tree = new CollectionTree([COLLECTION, { ...COLLECTION, id: "m", name: "Trí nhớ", purpose: "memory" }]);
+		expect(tree.children("").map((c) => c.id)).toEqual(["c1"]);
+		expect(tree.get("m")?.name).toBe("Trí nhớ");
+	});
+
 	it("puts the latest change first", () => {
 		const list = byRecent([doc({ id: "old", updatedAt: 1 }), doc({ id: "new", updatedAt: 9 })]);
 		expect(list.map((d) => d.id)).toEqual(["new", "old"]);
@@ -147,7 +153,19 @@ describe("addresses", () => {
 	it("refuses what is not an address of Knowledge", () => {
 		expect(parseKbView(["d", "not-a-uuid"])).toBeNull();
 		expect(parseKbView(["m", "0", "1"])).toBeNull();
-		expect(parseKbView(["memory"])).toBeNull();
+		expect(parseKbView(["shares"])).toBeNull();
+		expect(parseKbView(["d", "0f1e2d3c-4b5a-4968-8776-655443322110", "present"])).toBeNull();
+	});
+
+	it("reads the editor, the history, a new note, the memory and the unsent edits", () => {
+		const id = "0f1e2d3c-4b5a-4968-8776-655443322110";
+		expect(parseKbView(["d", id, "edit"])).toEqual({ page: "edit", id });
+		expect(parseKbView(["d", id.toUpperCase(), "history"])).toEqual({ page: "history", id });
+		expect(parseKbView(["new"])).toEqual({ page: "new" });
+		expect(parseKbView(["memory"])).toEqual({ page: "memory" });
+		expect(parseKbView(["drafts"])).toEqual({ page: "drafts" });
+		expect(kbPaths.memory("a b")).toBe("/kb/memory?undo=a%20b");
+		expect(kbPaths.newNote("c1", "new:x")).toBe("/kb/new?c=c1&draft=new%3Ax");
 	});
 
 	it("comes back to a search after signing in", () => {

@@ -34,16 +34,27 @@ func (s *Service) TrashDocument(ctx context.Context, v Viewer, id, opID string) 
 		if err != nil {
 			return Document{}, err
 		}
-		now := s.now()
-		rec.record(Event{Kind: EventTrash, Doc: d.ID, At: now.Unix()})
-		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET deleted_at = $2 WHERE id = $1`, d.ID, now); err != nil {
-			return Document{}, fmt.Errorf("kb: trash document: %w", err)
-		}
-		if _, err := tx.Exec(ctx, `UPDATE kb.share_links SET revoked_at = $2 WHERE document_id = $1 AND revoked_at IS NULL`, d.ID, now); err != nil {
-			return Document{}, fmt.Errorf("kb: trash document: %w", err)
+		if err := s.moveToTrash(ctx, tx, rec, []string{d.ID}); err != nil {
+			return Document{}, err
 		}
 		return s.reload(ctx, tx, d.ID)
 	})
+}
+
+// moveToTrash puts documents ids (of the writer, locked by the caller) in the
+// trash now and stops their live share links, recording EventTrash for each.
+func (s *Service) moveToTrash(ctx context.Context, tx pgx.Tx, rec *recorder, ids []string) error {
+	now := s.now()
+	for _, id := range ids {
+		rec.record(Event{Kind: EventTrash, Doc: id, At: now.Unix()})
+	}
+	if _, err := tx.Exec(ctx, `UPDATE kb.documents SET deleted_at = $2 WHERE id = ANY($1::uuid[])`, ids, now); err != nil {
+		return fmt.Errorf("kb: trash document: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE kb.share_links SET revoked_at = $2 WHERE document_id = ANY($1::uuid[]) AND revoked_at IS NULL`, ids, now); err != nil {
+		return fmt.Errorf("kb: trash document: %w", err)
+	}
+	return nil
 }
 
 // RestoreFromTrash takes v's document out of the trash, as it was (scope,

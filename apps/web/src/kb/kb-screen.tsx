@@ -4,7 +4,7 @@
 // column beside the page ("Gần đây" also keeps its list beside the document
 // being read); phones show one page at a time, with "Gần đây" as the first.
 // Loaded on demand with its styles; nothing of it ships with the chats.
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useServices } from "../messaging/data/services.tsx";
 import { navigate, paths } from "../router.tsx";
 import { parseKbView, type KbView } from "./kb-paths.ts";
@@ -13,6 +13,8 @@ import { kbClient } from "./kb-client.ts";
 import { CollectionPage, CollectionsPage, LibraryPage } from "./kb-collections.tsx";
 import { KbContext, KEYS, kbDataFor } from "./kb-data.ts";
 import { noteKbStatus } from "./kb-gate.ts";
+import { HistoryPage } from "./kb-history.tsx";
+import { MemoryPage } from "./kb-memory.tsx";
 import { KbNav } from "./kb-nav.tsx";
 import { Reader } from "./kb-reader.tsx";
 import { PickDocument, PinnedPage, RecentColumn } from "./kb-recent.tsx";
@@ -20,8 +22,12 @@ import { SearchPage } from "./kb-search.tsx";
 import { SourcePage } from "./kb-source.tsx";
 import { ErrorState, LoadingState, ReadOnlyBanner } from "./kb-states.tsx";
 import { TrashPage } from "./kb-trash.tsx";
+import { UnsentPage } from "./kb-unsent.tsx";
 import { UploadsPage } from "./kb-uploads.tsx";
 import "./kb.css";
+
+// TipTap and the Markdown it reads and writes load only when a document is edited.
+const KbEditor = lazy(() => import("./kb-editor.tsx"));
 
 type StatusLoad = { readonly kind: "loading" } | { readonly kind: "error"; readonly error: KbError } | { readonly kind: "ready"; readonly status: KbStatus };
 
@@ -126,6 +132,24 @@ function KbPages({ view }: { view: KbView }) {
 			break;
 		case "source":
 			page = <SourcePage chatId={view.chatId} seq={view.seq} />;
+			break;
+		case "edit":
+		case "new":
+			// One element for both: a new note getting its id keeps its editor.
+			page = (
+				<Suspense fallback={<LoadingState />}>
+					<KbEditor key="editor" id={view.page === "edit" ? view.id : null} />
+				</Suspense>
+			);
+			break;
+		case "history":
+			page = <HistoryPage id={view.id} />;
+			break;
+		case "memory":
+			page = <MemoryPage />;
+			break;
+		case "drafts":
+			page = <UnsentPage />;
 			break;
 	}
 	return (

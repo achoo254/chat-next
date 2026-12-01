@@ -103,6 +103,16 @@ const (
 	// KbServiceSetKbCollectionHiddenFromAIProcedure is the fully-qualified name of the KbService's
 	// SetKbCollectionHiddenFromAI RPC.
 	KbServiceSetKbCollectionHiddenFromAIProcedure = "/app.v1.KbService/SetKbCollectionHiddenFromAI"
+	// KbServiceGetKbMemoryProcedure is the fully-qualified name of the KbService's GetKbMemory RPC.
+	KbServiceGetKbMemoryProcedure = "/app.v1.KbService/GetKbMemory"
+	// KbServiceSetKbMemorySettingsProcedure is the fully-qualified name of the KbService's
+	// SetKbMemorySettings RPC.
+	KbServiceSetKbMemorySettingsProcedure = "/app.v1.KbService/SetKbMemorySettings"
+	// KbServiceUndoKbMemoryProcedure is the fully-qualified name of the KbService's UndoKbMemory RPC.
+	KbServiceUndoKbMemoryProcedure = "/app.v1.KbService/UndoKbMemory"
+	// KbServiceForgetKbMemoryProcedure is the fully-qualified name of the KbService's ForgetKbMemory
+	// RPC.
+	KbServiceForgetKbMemoryProcedure = "/app.v1.KbService/ForgetKbMemory"
 )
 
 // KbServiceClient is a client for the app.v1.KbService service.
@@ -189,6 +199,22 @@ type KbServiceClient interface {
 	// Hides a collection and everything in it, at any depth, from AI, or
 	// shows it again.
 	SetKbCollectionHiddenFromAI(context.Context, *connect.Request[v1.SetKbCollectionHiddenFromAIRequest]) (*connect.Response[v1.SetKbCollectionHiddenFromAIResponse], error)
+	// «Trí nhớ»: what the user's AI remembered, one private document per
+	// topic in the user's memory collection, newest change first, with the
+	// two choices of how AI uses it. A user without memory gets no topics.
+	GetKbMemory(context.Context, *connect.Request[v1.GetKbMemoryRequest]) (*connect.Response[v1.GetKbMemoryResponse], error)
+	// Pauses the memory (AI neither writes nor reads it) or lets AI keep
+	// sensitive topics; a field left unset stays as it is.
+	SetKbMemorySettings(context.Context, *connect.Request[v1.SetKbMemorySettingsRequest]) (*connect.Response[v1.SetKbMemorySettingsResponse], error)
+	// Takes back one memory write by its undo token (the ?undo= of the link
+	// Chat shows after it), within 24 hours and once: a topic it made goes to
+	// the trash, a fact it added comes out of the topic again. Errors:
+	// not_found kb_not_found (no such token of this user), failed_precondition
+	// kb_undo_expired, kb_undo_used, kb_undo_stale (the fact is no longer in
+	// the topic as written).
+	UndoKbMemory(context.Context, *connect.Request[v1.UndoKbMemoryRequest]) (*connect.Response[v1.UndoKbMemoryResponse], error)
+	// Moves every memory topic of the user to the trash.
+	ForgetKbMemory(context.Context, *connect.Request[v1.ForgetKbMemoryRequest]) (*connect.Response[v1.ForgetKbMemoryResponse], error)
 }
 
 // NewKbServiceClient constructs a client for the app.v1.KbService service. By default, it uses the
@@ -358,6 +384,30 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("SetKbCollectionHiddenFromAI")),
 			connect.WithClientOptions(opts...),
 		),
+		getKbMemory: connect.NewClient[v1.GetKbMemoryRequest, v1.GetKbMemoryResponse](
+			httpClient,
+			baseURL+KbServiceGetKbMemoryProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("GetKbMemory")),
+			connect.WithClientOptions(opts...),
+		),
+		setKbMemorySettings: connect.NewClient[v1.SetKbMemorySettingsRequest, v1.SetKbMemorySettingsResponse](
+			httpClient,
+			baseURL+KbServiceSetKbMemorySettingsProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("SetKbMemorySettings")),
+			connect.WithClientOptions(opts...),
+		),
+		undoKbMemory: connect.NewClient[v1.UndoKbMemoryRequest, v1.UndoKbMemoryResponse](
+			httpClient,
+			baseURL+KbServiceUndoKbMemoryProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("UndoKbMemory")),
+			connect.WithClientOptions(opts...),
+		),
+		forgetKbMemory: connect.NewClient[v1.ForgetKbMemoryRequest, v1.ForgetKbMemoryResponse](
+			httpClient,
+			baseURL+KbServiceForgetKbMemoryProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("ForgetKbMemory")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -389,6 +439,10 @@ type kbServiceClient struct {
 	searchKb                    *connect.Client[v1.SearchKbRequest, v1.SearchKbResponse]
 	setKbDocumentHiddenFromAI   *connect.Client[v1.SetKbDocumentHiddenFromAIRequest, v1.SetKbDocumentHiddenFromAIResponse]
 	setKbCollectionHiddenFromAI *connect.Client[v1.SetKbCollectionHiddenFromAIRequest, v1.SetKbCollectionHiddenFromAIResponse]
+	getKbMemory                 *connect.Client[v1.GetKbMemoryRequest, v1.GetKbMemoryResponse]
+	setKbMemorySettings         *connect.Client[v1.SetKbMemorySettingsRequest, v1.SetKbMemorySettingsResponse]
+	undoKbMemory                *connect.Client[v1.UndoKbMemoryRequest, v1.UndoKbMemoryResponse]
+	forgetKbMemory              *connect.Client[v1.ForgetKbMemoryRequest, v1.ForgetKbMemoryResponse]
 }
 
 // GetKbStatus calls app.v1.KbService.GetKbStatus.
@@ -521,6 +575,26 @@ func (c *kbServiceClient) SetKbCollectionHiddenFromAI(ctx context.Context, req *
 	return c.setKbCollectionHiddenFromAI.CallUnary(ctx, req)
 }
 
+// GetKbMemory calls app.v1.KbService.GetKbMemory.
+func (c *kbServiceClient) GetKbMemory(ctx context.Context, req *connect.Request[v1.GetKbMemoryRequest]) (*connect.Response[v1.GetKbMemoryResponse], error) {
+	return c.getKbMemory.CallUnary(ctx, req)
+}
+
+// SetKbMemorySettings calls app.v1.KbService.SetKbMemorySettings.
+func (c *kbServiceClient) SetKbMemorySettings(ctx context.Context, req *connect.Request[v1.SetKbMemorySettingsRequest]) (*connect.Response[v1.SetKbMemorySettingsResponse], error) {
+	return c.setKbMemorySettings.CallUnary(ctx, req)
+}
+
+// UndoKbMemory calls app.v1.KbService.UndoKbMemory.
+func (c *kbServiceClient) UndoKbMemory(ctx context.Context, req *connect.Request[v1.UndoKbMemoryRequest]) (*connect.Response[v1.UndoKbMemoryResponse], error) {
+	return c.undoKbMemory.CallUnary(ctx, req)
+}
+
+// ForgetKbMemory calls app.v1.KbService.ForgetKbMemory.
+func (c *kbServiceClient) ForgetKbMemory(ctx context.Context, req *connect.Request[v1.ForgetKbMemoryRequest]) (*connect.Response[v1.ForgetKbMemoryResponse], error) {
+	return c.forgetKbMemory.CallUnary(ctx, req)
+}
+
 // KbServiceHandler is an implementation of the app.v1.KbService service.
 type KbServiceHandler interface {
 	// The switch as this user sees it: whether the knowledge base reads and
@@ -605,6 +679,22 @@ type KbServiceHandler interface {
 	// Hides a collection and everything in it, at any depth, from AI, or
 	// shows it again.
 	SetKbCollectionHiddenFromAI(context.Context, *connect.Request[v1.SetKbCollectionHiddenFromAIRequest]) (*connect.Response[v1.SetKbCollectionHiddenFromAIResponse], error)
+	// «Trí nhớ»: what the user's AI remembered, one private document per
+	// topic in the user's memory collection, newest change first, with the
+	// two choices of how AI uses it. A user without memory gets no topics.
+	GetKbMemory(context.Context, *connect.Request[v1.GetKbMemoryRequest]) (*connect.Response[v1.GetKbMemoryResponse], error)
+	// Pauses the memory (AI neither writes nor reads it) or lets AI keep
+	// sensitive topics; a field left unset stays as it is.
+	SetKbMemorySettings(context.Context, *connect.Request[v1.SetKbMemorySettingsRequest]) (*connect.Response[v1.SetKbMemorySettingsResponse], error)
+	// Takes back one memory write by its undo token (the ?undo= of the link
+	// Chat shows after it), within 24 hours and once: a topic it made goes to
+	// the trash, a fact it added comes out of the topic again. Errors:
+	// not_found kb_not_found (no such token of this user), failed_precondition
+	// kb_undo_expired, kb_undo_used, kb_undo_stale (the fact is no longer in
+	// the topic as written).
+	UndoKbMemory(context.Context, *connect.Request[v1.UndoKbMemoryRequest]) (*connect.Response[v1.UndoKbMemoryResponse], error)
+	// Moves every memory topic of the user to the trash.
+	ForgetKbMemory(context.Context, *connect.Request[v1.ForgetKbMemoryRequest]) (*connect.Response[v1.ForgetKbMemoryResponse], error)
 }
 
 // NewKbServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -770,6 +860,30 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("SetKbCollectionHiddenFromAI")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceGetKbMemoryHandler := connect.NewUnaryHandler(
+		KbServiceGetKbMemoryProcedure,
+		svc.GetKbMemory,
+		connect.WithSchema(kbServiceMethods.ByName("GetKbMemory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceSetKbMemorySettingsHandler := connect.NewUnaryHandler(
+		KbServiceSetKbMemorySettingsProcedure,
+		svc.SetKbMemorySettings,
+		connect.WithSchema(kbServiceMethods.ByName("SetKbMemorySettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceUndoKbMemoryHandler := connect.NewUnaryHandler(
+		KbServiceUndoKbMemoryProcedure,
+		svc.UndoKbMemory,
+		connect.WithSchema(kbServiceMethods.ByName("UndoKbMemory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceForgetKbMemoryHandler := connect.NewUnaryHandler(
+		KbServiceForgetKbMemoryProcedure,
+		svc.ForgetKbMemory,
+		connect.WithSchema(kbServiceMethods.ByName("ForgetKbMemory")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.KbService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case KbServiceGetKbStatusProcedure:
@@ -824,6 +938,14 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceSetKbDocumentHiddenFromAIHandler.ServeHTTP(w, r)
 		case KbServiceSetKbCollectionHiddenFromAIProcedure:
 			kbServiceSetKbCollectionHiddenFromAIHandler.ServeHTTP(w, r)
+		case KbServiceGetKbMemoryProcedure:
+			kbServiceGetKbMemoryHandler.ServeHTTP(w, r)
+		case KbServiceSetKbMemorySettingsProcedure:
+			kbServiceSetKbMemorySettingsHandler.ServeHTTP(w, r)
+		case KbServiceUndoKbMemoryProcedure:
+			kbServiceUndoKbMemoryHandler.ServeHTTP(w, r)
+		case KbServiceForgetKbMemoryProcedure:
+			kbServiceForgetKbMemoryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -935,4 +1057,20 @@ func (UnimplementedKbServiceHandler) SetKbDocumentHiddenFromAI(context.Context, 
 
 func (UnimplementedKbServiceHandler) SetKbCollectionHiddenFromAI(context.Context, *connect.Request[v1.SetKbCollectionHiddenFromAIRequest]) (*connect.Response[v1.SetKbCollectionHiddenFromAIResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbCollectionHiddenFromAI is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) GetKbMemory(context.Context, *connect.Request[v1.GetKbMemoryRequest]) (*connect.Response[v1.GetKbMemoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.GetKbMemory is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) SetKbMemorySettings(context.Context, *connect.Request[v1.SetKbMemorySettingsRequest]) (*connect.Response[v1.SetKbMemorySettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbMemorySettings is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) UndoKbMemory(context.Context, *connect.Request[v1.UndoKbMemoryRequest]) (*connect.Response[v1.UndoKbMemoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.UndoKbMemory is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) ForgetKbMemory(context.Context, *connect.Request[v1.ForgetKbMemoryRequest]) (*connect.Response[v1.ForgetKbMemoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ForgetKbMemory is not implemented"))
 }

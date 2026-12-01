@@ -9,7 +9,7 @@ import { viKb } from "../../src/kb/copy-vi.ts";
 const TARGET = "0f1e2d3c-4b5a-4968-8776-655443322110";
 
 function context(init: Partial<MarkdownContext> = {}): MarkdownContext {
-	return { copy: viKb, wikilink: resolveWikilinks([{ documentId: TARGET, title: "Số điện thoại thợ sửa" }]), imageUrls: {}, ...init };
+	return { copy: viKb, wikilink: resolveWikilinks([{ documentId: TARGET, title: "Số điện thoại thợ sửa", written: "Số điện thoại thợ sửa" }]), imageUrls: {}, ...init };
 }
 
 function draw(markdown: string, init: Partial<MarkdownContext> = {}): HTMLElement {
@@ -17,17 +17,31 @@ function draw(markdown: string, init: Partial<MarkdownContext> = {}): HTMLElemen
 }
 
 describe("[[ ]] links", () => {
-	it("links a resolved title, folded like the server, and leaves the rest as written", () => {
-		const resolve = resolveWikilinks([{ documentId: TARGET, title: "Số điện thoại thợ sửa" }]);
-		expect(resolve("so dien thoai tho sua")).toBe(TARGET);
+	it("links each [[ ]] by the text the server says it is written with, and leaves the rest as written", () => {
+		const resolve = resolveWikilinks([{ documentId: TARGET, title: "Số điện thoại thợ sửa", written: "thợ sửa" }]);
 		expect(resolve("thợ sửa")).toBe(TARGET);
+		expect(resolve("Thợ Sửa")).toBe(TARGET);
+		// Another text that merely sits in the target's title is not this link.
+		expect(resolve("Số điện thoại")).toBeUndefined();
 		expect(resolve(TARGET.toUpperCase())).toBe(TARGET);
 		expect(resolve("Khác")).toBeUndefined();
-		expect(linkWikilinks("Xem [[Số điện thoại thợ sửa|thợ]] và [[Khác]]", resolve)).toBe(`Xem [thợ](kb-wiki:${TARGET}) và [[Khác]]`);
+		expect(linkWikilinks("Xem [[thợ sửa|thợ]] và [[Khác]]", resolve)).toBe(`Xem [thợ](kb-wiki:${TARGET}) và [[Khác]]`);
+	});
+
+	it("never joins a link to the target of another that only looks alike", () => {
+		const DOCKER = "11111111-2222-4333-8444-555555555555";
+		const COMPOSE = "66666666-7777-4888-8999-aaaaaaaaaaaa";
+		const resolve = resolveWikilinks([
+			{ documentId: COMPOSE, title: "Docker Compose", written: "compose" },
+			{ documentId: DOCKER, title: "Docker", written: "Docker" },
+		]);
+		expect(resolve("compose")).toBe(COMPOSE);
+		expect(resolve("Docker")).toBe(DOCKER);
+		expect(resolve("Docker Compose")).toBeUndefined();
 	});
 
 	it("never rewrites code", () => {
-		const resolve = resolveWikilinks([{ documentId: TARGET, title: "A" }]);
+		const resolve = resolveWikilinks([{ documentId: TARGET, title: "A", written: "A" }]);
 		expect(linkWikilinks("`[[A]]` [[A]]\n```\n[[A]]\n```", resolve)).toBe(`\`[[A]]\` [A](kb-wiki:${TARGET})\n\`\`\`\n[[A]]\n\`\`\``);
 	});
 

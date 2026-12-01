@@ -7,6 +7,8 @@ import { FakeKb } from "./fake-kb.ts";
 export interface KbDemo {
 	readonly kb: FakeKb;
 	readonly ids: { readonly heater: string; readonly warranty: string; readonly home: string; readonly library: string };
+	/** The token of the memory undo link of the topic «Họp hành». */
+	readonly undoToken: string;
 }
 
 export function seedKbDemo(selfId: number): KbDemo {
@@ -50,6 +52,14 @@ export function seedKbDemo(selfId: number): KbDemo {
 		{ collectionId: home.id, updatedAgo: 300, tags: ["bảo trì", "nhà"], sources: [{ chatId: 999_999, seq: 1 }] },
 	);
 	kb.link(heater.id, phone.id);
+	// An earlier text, for the history: the interval was 4 months then.
+	const heaterText = kb.docs.get(heater.id)?.markdown ?? "";
+	const versions = kb.docs.get(heater.id)?.versions;
+	if (versions?.[0] !== undefined) {
+		versions[0].markdown = heaterText.replace("Xả cặn 6 tháng một lần.", "Xả cặn 4 tháng một lần.").replace("3. **Ghi lại** ngày làm vào bảng bên dưới.\n", "");
+		versions[0].createdAt -= 86_400 * 20;
+	}
+	kb.addVersion(heater.id, heaterText, 300);
 	const warranty = kb.addDocument("Phiếu bảo hành máy nước nóng.pdf", "", {
 		collectionId: papers.id,
 		file: { name: "Phiếu bảo hành máy nước nóng.pdf", size: 1_258_291 },
@@ -72,5 +82,11 @@ export function seedKbDemo(selfId: number): KbDemo {
 		library ||= space.id;
 		for (let i = 1; i <= 2; i++) kb.addDocument(`${name}: bài ${i}`, `Nội dung về ${name}.`, { collectionId: space.id, library: true, updatedAgo: 86_400 * 60 });
 	}
-	return { kb, ids: { heater: heater.id, warranty: warranty.id, home: home.id, library } };
+	kb.addTopic("Thói quen làm việc", ["2026-11-20: Làm việc buổi tối.", "2026-11-25: Thích trà hơn cà phê.", "2026-11-30: Họp ngắn, có biên bản."]);
+	kb.addTopic("Nhà cửa", ["2026-10-03: Nhà dùng máy nước nóng gián tiếp.", "2026-11-08: Thợ quen là anh Tư."], { updatedAgo: 86_400 * 2 });
+	kb.addTopic("Nhóm dự án", ["2026-11-29: Nhóm họp thứ Hai lúc 9 giờ."], { chatId: 42, updatedAgo: 86_400 });
+	const meeting = kb.addTopic("Họp hành", ["2026-12-01: Thích họp vào buổi sáng."], { updatedAgo: 60 });
+	const undoToken = "demo-undo-token";
+	kb.undos.set(undoToken, meeting.id);
+	return { kb, ids: { heater: heater.id, warranty: warranty.id, home: home.id, library }, undoToken };
 }

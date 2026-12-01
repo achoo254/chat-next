@@ -253,3 +253,56 @@ export function ConfirmDialog({
 		</Modal>
 	);
 }
+
+/** One line to fill in (a link's address, a document's title) before inserting it. */
+export function FieldDialog({
+	title,
+	label,
+	submit,
+	cancel,
+	initial = "",
+	onSubmit,
+	onClose,
+}: {
+	title: string;
+	label: string;
+	submit: string;
+	cancel: string;
+	initial?: string;
+	onSubmit: (value: string) => void;
+	onClose: () => void;
+}) {
+	const id = useDomId("kb-field");
+	const [value, setValue] = useState(initial);
+	const input = useRef<HTMLInputElement>(null);
+	// The one field takes the focus when the dialog opens.
+	useEffect(() => input.current?.focus(), []);
+	const send = (event: FormEvent) => {
+		event.preventDefault();
+		const trimmed = value.trim();
+		if (trimmed === "") return;
+		onSubmit(trimmed);
+		onClose();
+	};
+	return (
+		<Modal labelledBy={id} onClose={onClose} className="narrow">
+			<form onSubmit={send}>
+				<DialogHead id={id} title={title} onClose={onClose} />
+				<div className="dlg-body stack">
+					<div className="field">
+						<label htmlFor={`${id}-value`}>{label}</label>
+						<input ref={input} id={`${id}-value`} className="input" value={value} maxLength={2000} onChange={(event) => setValue(event.target.value)} />
+					</div>
+				</div>
+				<div className="dlg-foot">
+					<button type="button" className="btn" onClick={onClose}>
+						{cancel}
+					</button>
+					<button type="submit" className="btn btn-primary" disabled={value.trim() === ""}>
+						{submit}
+					</button>
+				</div>
+			</form>
+		</Modal>
+	);
+}

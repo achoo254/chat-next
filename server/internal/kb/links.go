@@ -160,10 +160,14 @@ func (s *Service) rebuildLinks(ctx context.Context, tx pgx.Tx, docID string, own
 
 // LinkRef is one end of a link as the viewer may see it. DocumentID is
 // empty when the viewer may not read the document; Title is then the title
-// as written in the linking text, never the document's own.
+// as written in the linking text, never the document's own. Written is, for
+// an outgoing link, the text between [[ and ]] as the document writes it,
+// so a client matches each [[ ]] by what it says rather than by the title
+// of its target; it is empty on a backlink.
 type LinkRef struct {
 	DocumentID string `json:"document_id,omitempty"`
 	Title      string `json:"title"`
+	Written    string `json:"written,omitempty"`
 }
 
 // Links are the [[ ]] links of a document: those it writes (Outgoing) and
@@ -183,7 +187,7 @@ func (s *Service) DocumentLinks(ctx context.Context, v Viewer, id string) (Links
 			return err
 		}
 		rows, err := tx.Query(ctx, `
-			SELECT COALESCE(d.id::text, ''), COALESCE(d.title, l.target_title)
+			SELECT COALESCE(d.id::text, ''), COALESCE(d.title, l.target_title), l.target_title
 			FROM kb.links l
 			LEFT JOIN kb.documents d ON d.id = l.target_id AND `+readable("d")+`
 			WHERE l.source_id = $4 AND (d.id IS NOT NULL OR l.target_title <> '')
@@ -191,7 +195,7 @@ func (s *Service) DocumentLinks(ctx context.Context, v Viewer, id string) (Links
 		if err != nil {
 			return fmt.Errorf("kb: links: %w", err)
 		}
-		if out.Outgoing, err = scanLinkRefs(rows); err != nil {
+		if out.Outgoing, err = scanLinkRefs(rows, true); err != nil {
 			return err
 		}
 		rows, err = tx.Query(ctx, `
@@ -202,18 +206,24 @@ func (s *Service) DocumentLinks(ctx context.Context, v Viewer, id string) (Links
 		if err != nil {
 			return fmt.Errorf("kb: backlinks: %w", err)
 		}
-		out.Backlinks, err = scanLinkRefs(rows)
+		out.Backlinks, err = scanLinkRefs(rows, false)
 		return err
 	})
 	return out, err
 }
 
-func scanLinkRefs(rows pgx.Rows) ([]LinkRef, error) {
+// scanLinkRefs reads rows of (id, title) and, when written, the text as
+// written.
+func scanLinkRefs(rows pgx.Rows, written bool) ([]LinkRef, error) {
 	defer rows.Close()
 	out := []LinkRef{}
 	for rows.Next() {
 		var r LinkRef
-		if err := rows.Scan(&r.DocumentID, &r.Title); err != nil {
+		dest := []any{&r.DocumentID, &r.Title}
+		if written {
+			dest = append(dest, &r.Written)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return nil, fmt.Errorf("kb: links: %w", err)
 		}
 		out = append(out, r)
