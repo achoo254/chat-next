@@ -32,16 +32,18 @@ func TestLoadKnowledgeBase(t *testing.T) {
 	}
 
 	for name, c := range map[string]struct{ variable, value, wantVar string }{
-		"enabled without a file":      {"KB_STATE_FILE", "", "KB_STATE_FILE"},
-		"relative file":               {"KB_STATE_FILE", "switch.json", "KB_STATE_FILE"},
-		"unclean file":                {"KB_STATE_FILE", "/var/lib/../switch.json", "KB_STATE_FILE"},
-		"bad flag":                    {"KB_ENABLED", "yes", "KB_ENABLED"},
-		"enabled without a log":       {"KB_PRIVACY_LOG_DIR", "", "KB_PRIVACY_LOG_DIR"},
-		"relative log":                {"KB_PRIVACY_LOG_DIR", "privacy-log", "KB_PRIVACY_LOG_DIR"},
-		"enabled without a recipient": {"KB_PRIVACY_LOG_RECIPIENT", "", "KB_PRIVACY_LOG_RECIPIENT"},
-		"unclean recipient":           {"KB_PRIVACY_LOG_RECIPIENT", "/srv/./key.asc", "KB_PRIVACY_LOG_RECIPIENT"},
-		"Tika off the loopback":       {"KB_TIKA_URL", "http://tika.example:9998", "KB_TIKA_URL"},
-		"Tika over https":             {"KB_TIKA_URL", "https://127.0.0.1:9998", "KB_TIKA_URL"},
+		"enabled without a file":       {"KB_STATE_FILE", "", "KB_STATE_FILE"},
+		"relative file":                {"KB_STATE_FILE", "switch.json", "KB_STATE_FILE"},
+		"unclean file":                 {"KB_STATE_FILE", "/var/lib/../switch.json", "KB_STATE_FILE"},
+		"bad flag":                     {"KB_ENABLED", "yes", "KB_ENABLED"},
+		"enabled without a log":        {"KB_PRIVACY_LOG_DIR", "", "KB_PRIVACY_LOG_DIR"},
+		"relative log":                 {"KB_PRIVACY_LOG_DIR", "privacy-log", "KB_PRIVACY_LOG_DIR"},
+		"enabled without a recipient":  {"KB_PRIVACY_LOG_RECIPIENT", "", "KB_PRIVACY_LOG_RECIPIENT"},
+		"unclean recipient":            {"KB_PRIVACY_LOG_RECIPIENT", "/srv/./key.asc", "KB_PRIVACY_LOG_RECIPIENT"},
+		"Tika off the loopback":        {"KB_TIKA_URL", "http://tika.example:9998", "KB_TIKA_URL"},
+		"Tika over https":              {"KB_TIKA_URL", "https://127.0.0.1:9998", "KB_TIKA_URL"},
+		"log kept less than the dumps": {"KB_PRIVACY_LOG_KEEP_DAYS", "13", "KB_PRIVACY_LOG_KEEP_DAYS"},
+		"log retention not a number":   {"KB_PRIVACY_LOG_KEEP_DAYS", "ninety", "KB_PRIVACY_LOG_KEEP_DAYS"},
 	} {
 		env := enabled()
 		env[c.variable] = c.value
@@ -52,6 +54,14 @@ func TestLoadKnowledgeBase(t *testing.T) {
 		if c.value != "" && strings.Contains(err.Error(), c.value) {
 			t.Fatalf("%s: the error shows the value: %v", name, err)
 		}
+	}
+	if cfg.KBPrivacyLogKeepDays != 90 {
+		t.Fatalf("log retention by default: %d", cfg.KBPrivacyLogKeepDays)
+	}
+	kept := enabled()
+	kept["KB_PRIVACY_LOG_KEEP_DAYS"] = "14"
+	if cfg, err := Load(lookupFrom(kept)); err != nil || cfg.KBPrivacyLogKeepDays != 14 {
+		t.Fatalf("log retention: %d %v", cfg.KBPrivacyLogKeepDays, err)
 	}
 	withTika := enabled()
 	withTika["KB_TIKA_URL"] = "http://127.0.0.1:9998"

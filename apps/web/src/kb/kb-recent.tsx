@@ -12,14 +12,16 @@ import { CollectionTree, byRecent } from "./kb-model.ts";
 import { useCollections, useDocuments, useKb, usePins } from "./kb-data.ts";
 import { PageHead } from "./kb-page-head.tsx";
 import { ErrorState, LoadingState, StatePanel } from "./kb-states.tsx";
+import { useDrafts } from "./kb-unsent.tsx";
 import { useKbCopy } from "./use-kb-copy.ts";
 
 export function RecentColumn({ selected }: { selected: string }) {
 	const copy = useKbCopy();
-	const { status } = useKb();
+	const { status, data, selfId } = useKb();
+	const writable = status.writable;
+	const drafts = useDrafts(selfId);
 	const documents = useDocuments();
 	const collections = useCollections();
-	const { data } = useKb();
 	const [query, setQuery] = useState("");
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
@@ -84,9 +86,22 @@ export function RecentColumn({ selected }: { selected: string }) {
 				<Link to={kbPaths.uploads()} className="kb-chip">
 					{copy.nav.uploads}
 				</Link>
+				<Link to={kbPaths.memory()} className="kb-chip">
+					{copy.nav.memory}
+				</Link>
 				<Link to={kbPaths.trash()} className="kb-chip">
 					{copy.nav.trash}
 				</Link>
+				{writable && (
+					<Link to={kbPaths.newNote()} className="kb-chip">
+						{copy.nav.createNote}
+					</Link>
+				)}
+				{drafts !== null && drafts.length > 0 && (
+					<Link to={kbPaths.drafts()} className="kb-chip kb-chip-warn">
+						{copy.drafts.count(drafts.length)}
+					</Link>
+				)}
 			</nav>
 			<h2 className="kb-phone-sub">{copy.recent.title}</h2>
 			{list}

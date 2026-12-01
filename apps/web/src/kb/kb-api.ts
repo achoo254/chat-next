@@ -71,6 +71,8 @@ export interface KbCollection {
 	readonly name: string;
 	readonly sortOrder: number;
 	readonly hiddenFromAi: boolean;
+	/** "memory" for the collection of the AI memory's topics; "" otherwise. */
+	readonly purpose: string;
 	readonly createdAt: number;
 	readonly updatedAt: number;
 }
@@ -79,6 +81,63 @@ export interface KbCollection {
 export interface KbLinkRef {
 	readonly documentId: string;
 	readonly title: string;
+	/** An outgoing link's text between [[ and ]] as the document writes it; "" on a backlink. */
+	readonly written: string;
+}
+
+/** One saved version, without its text. */
+export interface KbVersionInfo {
+	readonly version: number;
+	readonly title: string;
+	readonly authorId: number;
+	/** editor, restore, import, api, translation. */
+	readonly via: string;
+	readonly aiMade: boolean;
+	readonly summary: string;
+	/** The version it restored; 0 otherwise. */
+	readonly restoredFrom: number;
+	readonly createdAt: number;
+}
+
+export interface KbVersion {
+	readonly info: KbVersionInfo;
+	readonly markdown: string;
+}
+
+/** A new note to create, or a new version of one made from baseVersion. */
+export interface KbNewDocument {
+	readonly title: string;
+	readonly markdown: string;
+	readonly collectionId: string;
+	readonly lang: string;
+	readonly opId: string;
+}
+
+export interface KbEdit {
+	readonly id: string;
+	readonly baseVersion: number;
+	readonly title: string;
+	readonly markdown: string;
+	readonly opId: string;
+}
+
+export interface KbMemoryTopic {
+	readonly document: KbDocument;
+	/** The newest facts on one line. */
+	readonly summary: string;
+	/** The chat it belongs to; 0 for every chat. */
+	readonly chatId: number;
+	readonly sensitive: boolean;
+	readonly items: number;
+}
+
+export interface KbMemorySettings {
+	readonly paused: boolean;
+	readonly sensitive: boolean;
+}
+
+export interface KbMemory extends KbMemorySettings {
+	readonly topics: readonly KbMemoryTopic[];
 }
 
 export interface KbChatSource {
@@ -167,6 +226,9 @@ export type KbErrorKind =
 	| "files_off"
 	| "no_file"
 	| "duplicate"
+	| "undo_expired"
+	| "undo_used"
+	| "undo_stale"
 	| "network"
 	| "canceled"
 	| "other";
@@ -177,6 +239,12 @@ export class KbError extends Error {
 		super(message);
 		this.name = "KbError";
 		this.kind = kind;
+	}
+
+	/** For a conflict: the document's version now (the message ends with current_version=<n>); 0 when not told. */
+	get currentVersion(): number {
+		const n = /current_version=(\d+)/.exec(this.message)?.[1];
+		return n === undefined ? 0 : Number(n);
 	}
 }
 
@@ -203,6 +271,18 @@ export interface KbApi {
 	saveFromMessage(request: SaveFromMessage): Promise<KbSaved>;
 	upload(request: UploadRequest): Promise<KbSaved>;
 	fileUrl(fileId: string): Promise<string>;
+	versions(id: string): Promise<readonly KbVersionInfo[]>;
+	version(id: string, version: number): Promise<KbVersion>;
+	createDocument(request: KbNewDocument): Promise<KbDocument>;
+	editDocument(request: KbEdit): Promise<KbDocument>;
+	restoreVersion(id: string, version: number, baseVersion: number, opId: string): Promise<KbDocument>;
+	memory(): Promise<KbMemory>;
+	setMemorySettings(change: Partial<KbMemorySettings>, opId: string): Promise<KbMemorySettings>;
+	/** Takes back one memory write by the token of its link; whether the topic it made went to the trash. */
+	undoMemory(token: string, opId: string): Promise<{ readonly documentId: string; readonly trashed: boolean }>;
+	forgetMemory(opId: string): Promise<number>;
+	/** The account the session belongs to now (0 when signed out): drafts are never sent for another. */
+	sessionUserId(): Promise<number>;
 }
 
 /** A fresh op_id for one user action: the same action sent again (a retry) reuses it. */

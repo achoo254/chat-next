@@ -76,8 +76,12 @@ export const BUNDLE_BUDGET = {
 	 * 152.98 KB on 30/11/2026, 21 bytes under: the same commit passed on a Mac and failed on CI. 152.56 KB
 	 * once four leaves (the app badge, the waiting composer, an app's logo, the app switcher's slot) skip
 	 * the memoization too; the timings kept their budgets.
+	 * 153.0 KB on 01/12/2026, 38 bytes under, with Knowledge (ADR 0035): its entry, save dialog, page
+	 * parsing and editor already load after the first screen, and what stays (the /kb route, two lazy
+	 * slots and the sign-out check for unsent edits) is about 0.5 KB. The budget is 154 KB since
+	 * 01/12/2026, raised by the owner.
 	 */
-	startupJsGzip: 153 * 1024,
+	startupJsGzip: 154 * 1024,
 	/**
 	 * Derived: startup CSS was 13.7 KB gzip when the gate started. 20.4 KB on
 	 * 25/11/2026 with the conversation's Ask AI panel, the quick actions that

@@ -7,6 +7,7 @@
 // an image on /__hold keeps the page's load event back until it is done (see
 // vite.config.ts), so render checks capture the finished state. Every page
 // then audits horizontal overflow (auditOverflow) and logs offenders as errors.
+import { memoryDrafts, setDraftStore } from "../../src/kb/kb-drafts.ts";
 import { kbPaths } from "../../src/kb/kb-paths.ts";
 import { Code } from "@connectrpc/connect";
 import { BridgeOutboxStatus, type BridgeOutboxItem } from "@achoo254/chat-proto/bridge";
@@ -366,11 +367,38 @@ const SCREENS: Record<string, string> = {
 	"kb-gone": kbPaths.doc("0f1e2d3c-4b5a-4968-8776-655443322110"),
 	"kb-read-only": kbPaths.doc(kbDemo.ids.heater),
 	"kb-save": `/c/${demo.ids.ops}`,
+	"kb-edit": kbPaths.edit(kbDemo.ids.heater),
+	"kb-conflict": kbPaths.edit(kbDemo.ids.heater),
+	"kb-new": kbPaths.newNote(),
+	"kb-history": kbPaths.history(kbDemo.ids.heater),
+	"kb-memory": kbPaths.memory(kbDemo.undoToken),
+	"kb-drafts": kbPaths.drafts(),
+	"kb-signout": paths.kb(),
 };
 const at = params.get("at");
 kbDemo.kb.disabled = at?.startsWith("kb") !== true;
 if (at === "kb-read-only") kbDemo.kb.state = KbState.CHAT_READ;
 if (!kbDemo.kb.disabled) window.localStorage.setItem(`kb:access:${f.selfId}`, at === "kb-read-only" ? "r" : "rw");
+// Edits kept on this device: one made from the heater's version 1 (now 2 on the server: a conflict) and a new note.
+if (at === "kb-conflict" || at === "kb-drafts" || at === "kb-signout") {
+	const drafts = memoryDrafts();
+	setDraftStore(drafts);
+	const heater = kbDemo.kb.docs.get(kbDemo.ids.heater);
+	void drafts.put({
+		userId: f.selfId,
+		key: kbDemo.ids.heater,
+		documentId: kbDemo.ids.heater,
+		baseVersion: 1,
+		title: heater?.doc.title ?? "",
+		markdown: `${heater?.markdown ?? ""}\n\nChụp ảnh thanh magie trước khi thay.`,
+		collectionId: "",
+		opId: "demo-op",
+		updatedAt: Date.now() - 600_000,
+	});
+	if (at !== "kb-conflict") {
+		void drafts.put({ userId: f.selfId, key: "new:demo", documentId: "", baseVersion: 0, title: "Danh sách mua sắm Tết", markdown: "- Bánh chưng", collectionId: "", opId: "demo-new", updatedAt: Date.now() - 60_000 });
+	}
+}
 if (at === "settings-bridge") f.bridge.seedDemo();
 if (at === "bridge-chat") {
 	f.bridge.seedTwoWay(demo.ids.lanAnh);
@@ -594,6 +622,18 @@ async function seedTerminalSessions(onMachinePage = true): Promise<void> {
 }
 
 const SCENARIOS: Record<string, () => Promise<void>> = {
+	// Knowledge's editor after a conflict: «So và gộp» side by side; signing out with unsent edits.
+	"kb-merge": async () => {
+		// The other copy loads first; the button waits for it.
+		(await find(() => document.querySelector<HTMLButtonElement>(".kb-conflict .btn-primary:not(:disabled)"))).click();
+		await find(() => document.querySelector(".kb-merge-theirs .kb-diff-added"));
+	},
+	"kb-signout": async () => {
+		await find(() => document.querySelector(".kb-nav"));
+		const host = await import("../../src/kb/kb-save-host.tsx");
+		host.guardSignOut(f.selfId, () => undefined);
+		await find(() => document.querySelector("dialog.modal .btn-danger"));
+	},
 	// Knowledge: a keyword search with its results, and «Lưu vào Knowledge» from a message's menu.
 	"kb-search": async () => {
 		await find(() => document.querySelector(".kb-search-form"));

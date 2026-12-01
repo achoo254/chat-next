@@ -1,7 +1,9 @@
 // «Lưu vào Knowledge» from a message menu: the menu asks here with the
 // message, and the host (mounted once by the messaging root) opens the save
-// dialog, whose code loads only then. Ships with the chat screens, so it
-// holds no more than the request.
+// dialog, whose code loads only then. Signing out asks here too
+// (guardSignOut): with edits of Knowledge not yet sent, the host warns and
+// offers to download them before anything is removed. Loaded just after the
+// first screen, never with it, so it holds no more than the requests.
 import { lazy, Suspense, useSyncExternalStore } from "react";
 
 export interface KbSaveTarget {
@@ -36,19 +38,69 @@ function closeKbSave(): void {
 }
 
 const SaveDialog = lazy(() => import("./kb-save-dialog.tsx"));
+const SignOutDialog = lazy(() => import("./kb-signout-dialog.tsx"));
+
+/** A sign-out waiting on the user's answer about unsent edits. */
+export interface PendingSignOut {
+	readonly userId: number;
+	readonly count: number;
+	readonly leave: () => void;
+}
+
+let signingOut: PendingSignOut | null = null;
+
+function setSigningOut(value: PendingSignOut | null): void {
+	signingOut = value;
+	emit();
+}
+
+/** The account sees Knowledge on this browser (the gate's last answer, kb-gate.ts). */
+function knowledgeShown(userId: number): boolean {
+	try {
+		return window.localStorage.getItem(`kb:access:${userId}`) !== null;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Signs out through `leave`, unless the account has edits of Knowledge on
+ * this device that the server does not have yet: then the host asks first.
+ * Where Knowledge is not shown (KB_ENABLED off) it leaves at once, exactly
+ * as Chat did before; drafts it cannot read are never removed.
+ */
+export function guardSignOut(userId: number, leave: () => void): void {
+	if (!knowledgeShown(userId)) {
+		leave();
+		return;
+	}
+	import("./kb-drafts.ts")
+		.then(({ draftStore }) => draftStore().list(userId))
+		.then(
+			(drafts) => (drafts.length === 0 ? leave() : setSigningOut({ userId, count: drafts.length, leave })),
+			() => leave(),
+		);
+}
 
 export function KbSaveHost() {
-	const target = useSyncExternalStore(
-		(listener) => {
-			listeners.add(listener);
-			return () => listeners.delete(listener);
-		},
-		() => current,
-	);
-	if (target === null) return null;
+	const subscribe = (listener: () => void) => {
+		listeners.add(listener);
+		return () => listeners.delete(listener);
+	};
+	const target = useSyncExternalStore(subscribe, () => current);
+	const leaving = useSyncExternalStore(subscribe, () => signingOut);
 	return (
-		<Suspense fallback={null}>
-			<SaveDialog key={`${target.chatId}:${target.seq}`} target={target} onClose={closeKbSave} />
-		</Suspense>
+		<>
+			{target !== null && (
+				<Suspense fallback={null}>
+					<SaveDialog key={`${target.chatId}:${target.seq}`} target={target} onClose={closeKbSave} />
+				</Suspense>
+			)}
+			{leaving !== null && (
+				<Suspense fallback={null}>
+					<SignOutDialog pending={leaving} onClose={() => setSigningOut(null)} />
+				</Suspense>
+			)}
+		</>
 	);
 }

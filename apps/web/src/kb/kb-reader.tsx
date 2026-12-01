@@ -5,8 +5,10 @@
 // who can see it, whether AI may read it and why not, the chat message it was
 // saved from, the documents linking to it and those it links, its tags and
 // its translation. Its owner pins it, moves it, hides it from AI or puts it
-// in the trash; anyone may pin a public document they read. Editing, sharing,
-// presenting and asking AI come later; their buttons are not shown.
+// in the trash; anyone may pin a public document they read. Its owner opens
+// a note or a process in the editor (kb-editor.tsx, loaded only then) and
+// its version history. Sharing, presenting and asking AI come later; their
+// buttons are not shown.
 import { kbPaths } from "./kb-paths.ts";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../components/screen-icons.tsx";
@@ -421,8 +423,14 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 			toasts.show(copy.reader.trashed);
 			navigate(paths.kb(), { replace: true });
 		}, failed);
+	const editable = own && doc.file === null && (doc.kind === "note" || doc.kind === "process");
 	return (
 		<>
+			{editable && (
+				<Link to={kbPaths.edit(doc.id)} className="btn btn-sm kb-edit">
+					{copy.editor.edit}
+				</Link>
+			)}
 			<PopMenu label={copy.common.more}>
 				{(close) => {
 					const item = (label: string, icon: IconName, run: () => void, danger = false) => (
@@ -441,6 +449,7 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 					return (
 						<>
 							{item(pinned ? copy.reader.unpin : copy.reader.pin, "pin", () => void pin())}
+							{own && item(copy.editor.history, "refresh", () => navigate(kbPaths.history(doc.id)))}
 							{own && item(copy.reader.move, "forward", () => setMoving(true))}
 							{doc.file === null && item(copy.reader.downloadMd, "arrow-down", () => markdownFile(doc, view.markdown))}
 							{own && item(doc.hiddenFromAi ? copy.reader.show : copy.reader.hide, "eye", () => void hide(!doc.hiddenFromAi))}

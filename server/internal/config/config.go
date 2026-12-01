@@ -112,6 +112,11 @@ type Config struct {
 	// required when KB_ENABLED is set). Its secret key is never on the
 	// server.
 	KBPrivacyLogRecipient string
+	// KBPrivacyLogKeepDays is how many days whole old segments of the
+	// privacy log are kept (KB_PRIVACY_LOG_KEEP_DAYS, default 90). Below 14,
+	// the retention of the database dumps on the server, is refused: a dump
+	// the log no longer reaches back to could not be brought up to date.
+	KBPrivacyLogKeepDays int
 	// KBTikaURL is the Apache Tika that extracts the text of stored files
 	// (KB_TIKA_URL, http on the loopback, optional): empty keeps files
 	// without their text, so they are found by name only.
@@ -486,6 +491,15 @@ func Load(lookup Lookup) (Config, error) {
 			errs = append(errs, invalid(v.name, "must be a clean absolute path"))
 		default:
 			*v.dst = raw
+		}
+	}
+	c.KBPrivacyLogKeepDays = 90
+	if raw := get("KB_PRIVACY_LOG_KEEP_DAYS"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 14 || n > 3650 {
+			errs = append(errs, invalid("KB_PRIVACY_LOG_KEEP_DAYS", "must be a whole number of days from 14 (the database dumps are kept that long) to 3650"))
+		} else {
+			c.KBPrivacyLogKeepDays = n
 		}
 	}
 	if raw := get("KB_TIKA_URL"); raw != "" {

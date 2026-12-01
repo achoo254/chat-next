@@ -67,6 +67,9 @@ var kbErrorCodes = []struct {
 	{kb.ErrStorageFull, connect.CodeResourceExhausted, "kb_storage_full"},
 	{kb.ErrNoFile, connect.CodeFailedPrecondition, "kb_no_file"},
 	{kb.ErrDuplicate, connect.CodeAlreadyExists, "kb_duplicate"},
+	{kb.ErrUndoExpired, connect.CodeFailedPrecondition, "kb_undo_expired"},
+	{kb.ErrUndoUsed, connect.CodeFailedPrecondition, "kb_undo_used"},
+	{kb.ErrUndoStale, connect.CodeFailedPrecondition, "kb_undo_stale"},
 }
 
 // kbError maps an error of package kb to a Connect error whose message
@@ -204,7 +207,7 @@ func kbCollectionMessage(c kb.Collection) *appv1.KbCollection {
 func kbLinkMessages(refs []kb.LinkRef) []*appv1.KbLinkRef {
 	out := make([]*appv1.KbLinkRef, len(refs))
 	for i, r := range refs {
-		out[i] = &appv1.KbLinkRef{DocumentId: r.DocumentID, Title: r.Title}
+		out[i] = &appv1.KbLinkRef{DocumentId: r.DocumentID, Title: r.Title, Written: r.Written}
 	}
 	return out
 }
@@ -486,5 +489,53 @@ func (s *kbService) GetKbFileUrl(ctx context.Context, req *connect.Request[appv1
 			return nil, kb.ErrFilesOff
 		}
 		return s.transfers.downloadURL(ctx, v, m.GetFileId())
+	})
+}
+
+// ------------------------------------------------------------ memory
+
+func (s *kbService) GetKbMemory(ctx context.Context, req *connect.Request[appv1.GetKbMemoryRequest]) (*connect.Response[appv1.GetKbMemoryResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, _ *appv1.GetKbMemoryRequest) (*appv1.GetKbMemoryResponse, error) {
+		m, err := s.kb.GetMemory(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		out := &appv1.GetKbMemoryResponse{Paused: m.Paused, Sensitive: m.Sensitive, Topics: make([]*appv1.KbMemoryTopic, len(m.Topics))}
+		for i, t := range m.Topics {
+			out.Topics[i] = &appv1.KbMemoryTopic{
+				Document: kbDocumentMessage(t.Document), Summary: t.Summary, ChatId: t.ChatID, Sensitive: t.Sensitive, Items: int32(t.Items),
+			}
+		}
+		return out, nil
+	})
+}
+
+func (s *kbService) SetKbMemorySettings(ctx context.Context, req *connect.Request[appv1.SetKbMemorySettingsRequest]) (*connect.Response[appv1.SetKbMemorySettingsResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.SetKbMemorySettingsRequest) (*appv1.SetKbMemorySettingsResponse, error) {
+		got, err := s.kb.SetMemorySettings(ctx, v, kb.MemorySettingsChange{Paused: m.Paused, Sensitive: m.Sensitive}, m.GetOpId())
+		if err != nil {
+			return nil, err
+		}
+		return &appv1.SetKbMemorySettingsResponse{Paused: got.Paused, Sensitive: got.Sensitive}, nil
+	})
+}
+
+func (s *kbService) UndoKbMemory(ctx context.Context, req *connect.Request[appv1.UndoKbMemoryRequest]) (*connect.Response[appv1.UndoKbMemoryResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.UndoKbMemoryRequest) (*appv1.UndoKbMemoryResponse, error) {
+		res, err := s.kb.UndoMemory(ctx, v, m.GetToken(), m.GetOpId())
+		if err != nil {
+			return nil, err
+		}
+		return &appv1.UndoKbMemoryResponse{DocumentId: res.DocumentID, Trashed: res.Trashed}, nil
+	})
+}
+
+func (s *kbService) ForgetKbMemory(ctx context.Context, req *connect.Request[appv1.ForgetKbMemoryRequest]) (*connect.Response[appv1.ForgetKbMemoryResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.ForgetKbMemoryRequest) (*appv1.ForgetKbMemoryResponse, error) {
+		n, err := s.kb.ForgetMemory(ctx, v, m.GetOpId())
+		if err != nil {
+			return nil, err
+		}
+		return &appv1.ForgetKbMemoryResponse{Trashed: int32(n)}, nil
 	})
 }

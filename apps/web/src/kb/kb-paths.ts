@@ -14,6 +14,19 @@ export const kbPaths = {
 	/** A document; `anchor` jumps to one of its passages. */
 	doc: (id: string, anchor = "") => paths.kb(anchor === "" ? `/d/${id}` : `/d/${id}#${encodeURIComponent(anchor)}`),
 	source: (chatId: number, seq: number) => paths.kb(`/m/${chatId}/${seq}`),
+	edit: (id: string) => paths.kb(`/d/${id}/edit`),
+	history: (id: string) => paths.kb(`/d/${id}/history`),
+	/** A new note, in a collection; `draft` reopens an unsent one. */
+	newNote: (collectionId = "", draft = "") => {
+		const query = new URLSearchParams();
+		if (collectionId !== "") query.set("c", collectionId);
+		if (draft !== "") query.set("draft", draft);
+		const q = query.toString();
+		return paths.kb(q === "" ? "/new" : `/new?${q}`);
+	},
+	/** «Trí nhớ»; `undo` is the token of a memory undo link. */
+	memory: (undo = "") => paths.kb(undo === "" ? "/memory" : `/memory?undo=${encodeURIComponent(undo)}`),
+	drafts: () => paths.kb("/drafts"),
 };
 
 /**
@@ -33,11 +46,28 @@ export type KbView =
 	| { readonly page: "uploads" }
 	| { readonly page: "trash" }
 	| { readonly page: "doc"; readonly id: string }
+	| { readonly page: "edit"; readonly id: string }
+	| { readonly page: "history"; readonly id: string }
+	/** The collection (?c=) and an unsent draft (?draft=) are read from the query. */
+	| { readonly page: "new" }
+	/** The undo token is read from ?undo=. */
+	| { readonly page: "memory" }
+	| { readonly page: "drafts" }
 	| { readonly page: "source"; readonly chatId: number; readonly seq: number };
 
 /** Documents and collections keep the UUIDs of the previous knowledge base. */
 const KB_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KB_PAGES = { search: "search", pinned: "pinned", collections: "collections", library: "library", uploads: "uploads", trash: "trash" } as const;
+const KB_PAGES = {
+	search: "search",
+	pinned: "pinned",
+	collections: "collections",
+	library: "library",
+	uploads: "uploads",
+	trash: "trash",
+	new: "new",
+	memory: "memory",
+	drafts: "drafts",
+} as const;
 const POSITIVE_ID = /^[1-9][0-9]{0,15}$/;
 
 function positiveId(value: string | undefined): number | null {
@@ -54,6 +84,7 @@ export function parseKbView(rest: readonly string[]): KbView | null {
 	const id = rest[1] ?? "";
 	if (rest.length === 2 && head === "d" && KB_UUID.test(id)) return { page: "doc", id: id.toLowerCase() };
 	if (rest.length === 2 && head === "c" && KB_UUID.test(id)) return { page: "collection", id: id.toLowerCase() };
+	if (rest.length === 3 && head === "d" && KB_UUID.test(id) && (rest[2] === "edit" || rest[2] === "history")) return { page: rest[2], id: id.toLowerCase() };
 	if (rest.length === 3 && head === "m") {
 		const chatId = positiveId(rest[1]);
 		const seq = positiveId(rest[2]);

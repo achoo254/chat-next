@@ -56,6 +56,7 @@ CREATE TEMPORARY TABLE kb_restore_gone ON COMMIT DROP AS
 		SELECT owner_id AS id FROM kb.documents UNION SELECT owner_id FROM kb.files UNION SELECT owner_id FROM kb.collections
 		UNION SELECT author_id FROM kb.versions UNION SELECT user_id FROM kb.pins UNION SELECT user_id FROM kb.reading_progress
 		UNION SELECT user_id FROM kb.chat_sources UNION SELECT user_id FROM kb.chat_ai_snapshots UNION SELECT user_id FROM kb.memory_undos
+		UNION SELECT user_id FROM kb.memory_settings
 		UNION SELECT user_id FROM kb.operations UNION SELECT created_by FROM kb.share_links
 	) x WHERE NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = x.id);
 CREATE TEMPORARY TABLE kb_restore_docs ON COMMIT DROP AS
@@ -71,6 +72,7 @@ DELETE FROM kb.memory_undos WHERE document_id IN (SELECT id FROM kb_restore_docs
 DELETE FROM kb.share_links WHERE document_id IN (SELECT id FROM kb_restore_docs) OR created_by IN (SELECT id FROM kb_restore_gone);
 DELETE FROM kb.article_images WHERE document_id IN (SELECT id FROM kb_restore_docs);
 DELETE FROM kb.chat_ai_snapshots WHERE user_id IN (SELECT id FROM kb_restore_gone);
+DELETE FROM kb.memory_settings WHERE user_id IN (SELECT id FROM kb_restore_gone);
 DELETE FROM kb.operations WHERE user_id IN (SELECT id FROM kb_restore_gone);
 WITH gone AS (
 	DELETE FROM kb.files WHERE owner_id IN (SELECT id FROM kb_restore_gone) OR document_id IN (SELECT id FROM kb_restore_docs)

@@ -24,6 +24,7 @@ import { Link } from "../router.tsx";
 import type { KbCopy } from "./copy-vi.ts";
 import { foldName } from "./kb-model.ts";
 import { slugify } from "./kb-sections.ts";
+import { replaceWikilinks } from "./kb-wikilinks.ts";
 
 /** What the renderer needs besides the text. */
 export interface MarkdownContext {
@@ -35,26 +36,27 @@ export interface MarkdownContext {
 }
 
 const WIKI_SCHEME = "kb-wiki:";
-const WIKILINK = /\[\[([^\]\n|]+)(?:\|([^\]\n]*))?\]\]/g;
-const FENCE_LINE = /^\s*(`{3,}|~{3,})/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * The resolver of a document's [[ ]] titles from its outgoing links. The
- * server resolves a title among the documents the owner may read whose
- * folded title holds the folded link text, and answers the target's own
- * title, not the text as written: so a title resolves here to the outgoing
- * document whose folded title equals it, else the first whose folded title
- * contains it; a [[<uuid>]] to that document when it is among them.
+ * The resolver of a document's [[ ]] links from its outgoing links. The
+ * server answers each link with the text it is written with (`written`), so
+ * a [[ ]] resolves to the outgoing link written the same way, never to
+ * another target whose own title happens to look alike. A text the server
+ * kept once for two spellings of one title (its links are unique by target)
+ * resolves by the folded text as written; a [[<uuid>]] to that document
+ * when it is among them.
  */
-export function resolveWikilinks(outgoing: readonly { readonly documentId: string; readonly title: string }[]): (title: string) => string | undefined {
-	const targets = outgoing.filter((l) => l.documentId !== "").map((l) => ({ id: l.documentId, folded: foldName(l.title) }));
+export function resolveWikilinks(
+	outgoing: readonly { readonly documentId: string; readonly title: string; readonly written: string }[],
+): (title: string) => string | undefined {
+	const targets = outgoing.filter((l) => l.documentId !== "").map((l) => ({ id: l.documentId, written: l.written.trim(), folded: foldName(l.written) }));
 	return (title) => {
 		const raw = title.trim();
 		if (UUID.test(raw)) return targets.find((t) => t.id === raw.toLowerCase())?.id;
 		const folded = foldName(raw);
 		if (folded === "") return undefined;
-		return (targets.find((t) => t.folded === folded) ?? targets.find((t) => t.folded.includes(folded)))?.id;
+		return (targets.find((t) => t.written === raw) ?? targets.find((t) => t.folded === folded))?.id;
 	};
 }
 
@@ -68,34 +70,12 @@ function escapeLabel(label: string): string {
  * and unresolved links as they are.
  */
 export function linkWikilinks(markdown: string, resolve: (title: string) => string | undefined): string {
-	if (!markdown.includes("[[")) return markdown;
-	let fence = "";
-	return markdown
-		.split("\n")
-		.map((line) => {
-			const marker = FENCE_LINE.exec(line)?.[1];
-			if (marker !== undefined) {
-				if (fence === "") fence = marker;
-				else if (marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) fence = "";
-				return line;
-			}
-			if (fence !== "" || !line.includes("[[")) return line;
-			// Odd parts are inside `inline code`.
-			return line
-				.split("`")
-				.map((part, i) =>
-					i % 2 === 1
-						? part
-						: part.replace(WIKILINK, (whole, rawTitle: string, rawLabel: string | undefined) => {
-								const id = resolve(rawTitle);
-								if (id === undefined) return whole;
-								const label = rawLabel?.trim() || rawTitle.trim();
-								return `[${escapeLabel(label)}](${WIKI_SCHEME}${id})`;
-							}),
-				)
-				.join("`");
-		})
-		.join("\n");
+	return replaceWikilinks(markdown, (whole, rawTitle, rawLabel) => {
+		const id = resolve(rawTitle);
+		if (id === undefined) return whole;
+		const label = rawLabel?.trim() || rawTitle.trim();
+		return `[${escapeLabel(label)}](${WIKI_SCHEME}${id})`;
+	});
 }
 
 /** The URL when it is safe to open from a document; null otherwise. */
@@ -157,11 +137,11 @@ function isStepList(list: Tokens.List): boolean {
 	return list.ordered && list.items.length >= 2 && list.items.length <= 6 && list.items.every((item) => stepTerm(item) !== null);
 }
 
-type CalloutKind = "tldr" | "note" | "tip" | "important" | "warning" | "caution";
+export type CalloutKind = "tldr" | "note" | "tip" | "important" | "warning" | "caution";
 const CALLOUT = /^\[!(TLDR|NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*\n?/i;
 
-/** The callout a quote opens with, and the quote's tokens without the mark. */
-function callout(quote: Tokens.Blockquote): { kind: CalloutKind; tokens: Token[] } | null {
+/** The callout a quote opens with, and the quote's tokens without the mark (the editor reads it the same way). */
+export function callout(quote: Tokens.Blockquote): { kind: CalloutKind; tokens: Token[] } | null {
 	const [first, ...rest] = quote.tokens;
 	if (first?.type !== "paragraph") return null;
 	const paragraph = first as Tokens.Paragraph;

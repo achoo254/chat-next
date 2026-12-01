@@ -261,6 +261,10 @@ func resetLog(ctx context.Context, l *privacyLog, last int64) (frame, error) {
 	if err != nil {
 		return frame{}, fmt.Errorf("kb: privacy log: %w", err)
 	}
+	// The head file of a trimmed log belongs to the chain set aside.
+	if _, err := os.Stat(filepath.Join(l.dir, headName)); err == nil {
+		names = append(names, filepath.Join(l.dir, headName))
+	}
 	for _, n := range names {
 		if err := os.Rename(n, filepath.Join(aside, filepath.Base(n))); err != nil {
 			return frame{}, fmt.Errorf("kb: privacy log: %w", err)
@@ -404,6 +408,19 @@ func applyEvent(ctx context.Context, tx pgx.Tx, tenantID string, ev Event, commi
 		if err := run(`INSERT INTO kb.chat_ai_snapshots (tenant_id, user_id, chat_id, hidden_from_ai, updated_at)
 			SELECT $1, $2, $3, true, to_timestamp($4) WHERE EXISTS (SELECT 1 FROM public.users WHERE id = $2)
 			ON CONFLICT (user_id, chat_id) DO UPDATE SET hidden_from_ai = true`, tenantID, ev.User, ev.Chat, ev.At); err != nil {
+			return err
+		}
+	case EventMemoryUndo:
+		if err := run(`UPDATE kb.documents d SET hidden_from_ai = true WHERE d.id = $1::uuid
+			AND coalesce((SELECT max(v.version) FROM kb.versions v WHERE v.document_id = d.id), 0) < $2`, ev.Doc, ev.Version); err != nil {
+			return err
+		}
+	case EventMemoryPause, EventMemorySensitiveOff:
+		paused, sensitive := ev.Kind == EventMemoryPause, false
+		if err := run(`INSERT INTO kb.memory_settings (user_id, paused, sensitive, updated_at)
+			SELECT $1, $2, $3, to_timestamp($4) WHERE EXISTS (SELECT 1 FROM public.users WHERE id = $1)
+			ON CONFLICT (user_id) DO UPDATE SET paused = kb.memory_settings.paused OR $2,
+				sensitive = CASE WHEN $2 THEN kb.memory_settings.sensitive ELSE false END`, ev.User, paused, sensitive, ev.At); err != nil {
 			return err
 		}
 	case EventDeleteAccount:
