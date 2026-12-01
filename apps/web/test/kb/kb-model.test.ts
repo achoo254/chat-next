@@ -1,6 +1,7 @@
 // The pure parts of Knowledge: passages cut as the server cuts them, why a
 // document is hidden from AI, which collections hold the Library, the
 // lasting addresses, the error words and the access the sidebar follows.
+import { kbPaths, parseKbView } from "../../src/kb/kb-paths.ts";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import type { KbCollection, KbDocument, KbStatus } from "../../src/kb/kb-api.ts";
@@ -10,7 +11,7 @@ import { accessOf } from "../../src/kb/kb-gate.ts";
 import { aiHiddenReason, byRecent, CollectionTree, daysLeft, libraryRoots, listedHidden, relativeTime } from "../../src/kb/kb-model.ts";
 import { passageAnchor, slugify, splitSections } from "../../src/kb/kb-sections.ts";
 import { viKb } from "../../src/kb/copy-vi.ts";
-import { matchRoute, paths, returnPathFor } from "../../src/router.tsx";
+import { matchRoute, returnPathFor } from "../../src/router.tsx";
 
 const COLLECTION: KbCollection = { id: "c1", parentId: "", name: "Nhà cửa", sortOrder: 0, hiddenFromAi: false, createdAt: 0, updatedAt: 0 };
 
@@ -133,17 +134,20 @@ describe("addresses", () => {
 	const id = "0f1e2d3c-4b5a-4968-8776-655443322110";
 
 	it("keeps a document's UUID address and the source message's", () => {
-		expect(matchRoute(paths.kbDoc(id))).toEqual({ name: "kb", view: { page: "doc", id } });
-		expect(matchRoute(`/kb/d/${id.toUpperCase()}`)).toEqual({ name: "kb", view: { page: "doc", id } });
-		expect(matchRoute(paths.kbSource(12, 34))).toEqual({ name: "kb", view: { page: "source", chatId: 12, seq: 34 } });
-		expect(matchRoute("/kb")).toEqual({ name: "kb", view: { page: "recent" } });
-		expect(matchRoute("/kb/trash")).toEqual({ name: "kb", view: { page: "trash" } });
+		expect(matchRoute(kbPaths.doc(id))).toEqual({ name: "kb", rest: ["d", id] });
+		expect(parseKbView(["d", id])).toEqual({ page: "doc", id });
+		expect(parseKbView(["d", id.toUpperCase()])).toEqual({ page: "doc", id });
+		expect(matchRoute(kbPaths.source(12, 34))).toEqual({ name: "kb", rest: ["m", "12", "34"] });
+		expect(parseKbView(["m", "12", "34"])).toEqual({ page: "source", chatId: 12, seq: 34 });
+		expect(matchRoute("/kb")).toEqual({ name: "kb", rest: [] });
+		expect(parseKbView([])).toEqual({ page: "recent" });
+		expect(parseKbView(["trash"])).toEqual({ page: "trash" });
 	});
 
 	it("refuses what is not an address of Knowledge", () => {
-		expect(matchRoute("/kb/d/not-a-uuid")).toBeNull();
-		expect(matchRoute("/kb/m/0/1")).toBeNull();
-		expect(matchRoute("/kb/memory")).toBeNull();
+		expect(parseKbView(["d", "not-a-uuid"])).toBeNull();
+		expect(parseKbView(["m", "0", "1"])).toBeNull();
+		expect(parseKbView(["memory"])).toBeNull();
 	});
 
 	it("comes back to a search after signing in", () => {

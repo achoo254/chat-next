@@ -6,10 +6,11 @@
 // too: the switch is on and locked, and the document gets its own hidden
 // mark, so it stays hidden if the chat is shown to AI again later. The user
 // asked for it by hand, so no AI approval card is involved.
+import { kbPaths } from "./kb-paths.ts";
 import { useEffect, useState, type FormEvent } from "react";
 import { Choice, DialogHead, Modal, useDomId } from "../messaging/ui/parts.tsx";
 import { useServices } from "../messaging/data/services.tsx";
-import { navigate, paths } from "../router.tsx";
+import { navigate } from "../router.tsx";
 import { kbErrorKind, newOpId, type KbDocument, type KbErrorKind, type KbFile, type KbStatus } from "./kb-api.ts";
 import { kbClient } from "./kb-client.ts";
 import { KbContext, KEYS, kbDataFor, useCollections, useDocuments, useKb } from "./kb-data.ts";
@@ -122,7 +123,7 @@ function SaveForm({ target, onClose }: { target: KbSaveTarget; onClose: () => vo
 						className="btn btn-primary"
 						onClick={() => {
 							onClose();
-							navigate(paths.kbDoc(phase.document.id));
+							navigate(kbPaths.doc(phase.document.id));
 						}}
 					>
 						{copy.save.open}
@@ -170,7 +171,7 @@ function SaveForm({ target, onClose }: { target: KbSaveTarget; onClose: () => vo
 										className="btn btn-sm"
 										onClick={() => {
 											onClose();
-											navigate(paths.kbDoc(firstDuplicate.documentId));
+											navigate(kbPaths.doc(firstDuplicate.documentId));
 										}}
 									>
 										{copy.save.openExisting}

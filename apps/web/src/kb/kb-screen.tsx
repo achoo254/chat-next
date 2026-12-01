@@ -6,7 +6,8 @@
 // Loaded on demand with its styles; nothing of it ships with the chats.
 import { useEffect, useState, type ReactNode } from "react";
 import { useServices } from "../messaging/data/services.tsx";
-import { navigate, paths, type KbView } from "../router.tsx";
+import { navigate, paths } from "../router.tsx";
+import { parseKbView, type KbView } from "./kb-paths.ts";
 import { KbError, type KbStatus } from "./kb-api.ts";
 import { kbClient } from "./kb-client.ts";
 import { CollectionPage, CollectionsPage, LibraryPage } from "./kb-collections.tsx";
@@ -24,7 +25,16 @@ import "./kb.css";
 
 type StatusLoad = { readonly kind: "loading" } | { readonly kind: "error"; readonly error: KbError } | { readonly kind: "ready"; readonly status: KbStatus };
 
-export default function KbScreen({ view }: { view: KbView }) {
+/** The Knowledge pages; a path after /kb that names none of them goes back to /kb. */
+export default function KbScreen({ rest }: { rest: readonly string[] }) {
+	const view = parseKbView(rest);
+	useEffect(() => {
+		if (view === null) navigate(paths.kb(), { replace: true });
+	}, [view]);
+	return view === null ? null : <KbPages view={view} />;
+}
+
+function KbPages({ view }: { view: KbView }) {
 	const { transport, self } = useServices();
 	const api = kbClient(transport);
 	const data = kbDataFor(api);

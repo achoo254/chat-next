@@ -14,12 +14,13 @@
 // Images show only through the short-lived URLs the server signed for this
 // document; any other address shows as a link. Links open in a new tab for
 // http(s) and mailto; the previous app's /d/<uuid> links open in place.
+import { kbPaths } from "./kb-paths.ts";
 import { Lexer, type Token, type Tokens } from "marked";
 import type { ReactNode } from "react";
 import { CodeText } from "../machines/rich/code-text.tsx";
 import { languageOf } from "../machines/rich/highlight.ts";
 import { CopyButton } from "../messaging/ui/parts.tsx";
-import { Link, paths } from "../router.tsx";
+import { Link } from "../router.tsx";
 import type { KbCopy } from "./copy-vi.ts";
 import { foldName } from "./kb-model.ts";
 import { slugify } from "./kb-sections.ts";
@@ -111,10 +112,10 @@ export function safeHref(href: string): string | null {
 function inAppHref(href: string): string | null {
 	if (href.startsWith(WIKI_SCHEME)) {
 		const id = href.slice(WIKI_SCHEME.length);
-		return UUID.test(id) ? paths.kbDoc(id.toLowerCase()) : null;
+		return UUID.test(id) ? kbPaths.doc(id.toLowerCase()) : null;
 	}
 	const old = /^\/d\/([0-9a-f-]{36})(?:#(.*))?$/i.exec(href);
-	if (old?.[1] !== undefined && UUID.test(old[1])) return paths.kbDoc(old[1].toLowerCase(), old[2] === undefined ? "" : decodeURIComponent(old[2]));
+	if (old?.[1] !== undefined && UUID.test(old[1])) return kbPaths.doc(old[1].toLowerCase(), old[2] === undefined ? "" : decodeURIComponent(old[2]));
 	if (/^#[^\s#]+$/.test(href)) return href;
 	return null;
 }

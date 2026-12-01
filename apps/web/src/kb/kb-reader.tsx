@@ -7,6 +7,7 @@
 // its translation. Its owner pins it, moves it, hides it from AI or puts it
 // in the trash; anyone may pin a public document they read. Editing, sharing,
 // presenting and asking AI come later; their buttons are not shown.
+import { kbPaths } from "./kb-paths.ts";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../components/screen-icons.tsx";
 import { useDialog, useServices } from "../messaging/data/services.tsx";
@@ -210,7 +211,7 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 								{view.sources.map((s) => (
 									<div key={`${s.chatId}:${s.seq}`} className="kb-side-line">
 										<span className="muted">{copy.reader.sourceSaved(relativeTime(s.savedAt, nowSeconds(), copy))}</span>
-										<Link to={paths.kbSource(s.chatId, s.seq)}>{copy.reader.openSource}</Link>
+										<Link to={kbPaths.source(s.chatId, s.seq)}>{copy.reader.openSource}</Link>
 									</div>
 								))}
 							</section>
@@ -240,7 +241,7 @@ function Crumbs({ document: doc }: { document: KbDocument }) {
 			{path.map((c, i) => (
 				<span key={c.id}>
 					{i > 0 && " / "}
-					<Link to={paths.kbCollection(c.id)}>{c.name}</Link>
+					<Link to={kbPaths.collection(c.id)}>{c.name}</Link>
 				</span>
 			))}
 			{path.length > 0 && " / "}
@@ -334,7 +335,7 @@ function AiSection({ view }: { view: KbDocumentView }) {
 				<>
 					<span>{reasonText(reason, copy)}</span>
 					<span className="muted">{copy.reader.hiddenNote}</span>
-					{reason.kind === "collection" && <Link to={paths.kbCollection(reason.collection.id)}>{copy.reader.openCollection(reason.collection.name)}</Link>}
+					{reason.kind === "collection" && <Link to={kbPaths.collection(reason.collection.id)}>{copy.reader.openCollection(reason.collection.name)}</Link>}
 				</>
 			)}
 		</section>
@@ -354,7 +355,7 @@ function LinkList({ title, links, copy }: { title: string; links: KbDocumentView
 								{l.title} ({copy.reader.missingLink})
 							</span>
 						) : (
-							<Link to={paths.kbDoc(l.documentId)}>{l.title}</Link>
+							<Link to={kbPaths.doc(l.documentId)}>{l.title}</Link>
 						)}
 					</li>
 				))}
@@ -374,7 +375,7 @@ function Translation({ document: doc }: { document: KbDocument }) {
 		<section className="kb-side-sec">
 			<h3>{copy.reader.translation}</h3>
 			{twins.map((t) => (
-				<Link key={t.id} to={paths.kbDoc(t.id)}>
+				<Link key={t.id} to={kbPaths.doc(t.id)}>
 					{copy.reader.translationTo(t.lang)}
 				</Link>
 			))}

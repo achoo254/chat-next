@@ -7,6 +7,7 @@
 // an image on /__hold keeps the page's load event back until it is done (see
 // vite.config.ts), so render checks capture the finished state. Every page
 // then audits horizontal overflow (auditOverflow) and logs offenders as errors.
+import { kbPaths } from "../../src/kb/kb-paths.ts";
 import { Code } from "@connectrpc/connect";
 import { BridgeOutboxStatus, type BridgeOutboxItem } from "@achoo254/chat-proto/bridge";
 import { ChatType, MemberRole } from "@achoo254/chat-proto/chats";
@@ -355,15 +356,15 @@ const SCREENS: Record<string, string> = {
 	"machine-add": paths.machinesAdd(),
 	// Knowledge (test/support/kb-demo.ts), on only for these screens so the others keep their rail.
 	kb: paths.kb(),
-	"kb-doc": paths.kbDoc(kbDemo.ids.heater),
-	"kb-hidden": paths.kbDoc(kbDemo.ids.warranty),
-	"kb-search": paths.kbSearch(),
-	"kb-collection": paths.kbCollection(kbDemo.ids.home),
-	"kb-library": paths.kbLibrary(),
-	"kb-uploads": paths.kbUploads(),
-	"kb-trash": paths.kbTrash(),
-	"kb-gone": paths.kbDoc("0f1e2d3c-4b5a-4968-8776-655443322110"),
-	"kb-read-only": paths.kbDoc(kbDemo.ids.heater),
+	"kb-doc": kbPaths.doc(kbDemo.ids.heater),
+	"kb-hidden": kbPaths.doc(kbDemo.ids.warranty),
+	"kb-search": kbPaths.search(),
+	"kb-collection": kbPaths.collection(kbDemo.ids.home),
+	"kb-library": kbPaths.library(),
+	"kb-uploads": kbPaths.uploads(),
+	"kb-trash": kbPaths.trash(),
+	"kb-gone": kbPaths.doc("0f1e2d3c-4b5a-4968-8776-655443322110"),
+	"kb-read-only": kbPaths.doc(kbDemo.ids.heater),
 	"kb-save": `/c/${demo.ids.ops}`,
 };
 const at = params.get("at");
@@ -596,7 +597,7 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
 	// Knowledge: a keyword search with its results, and «Lưu vào Knowledge» from a message's menu.
 	"kb-search": async () => {
 		await find(() => document.querySelector(".kb-search-form"));
-		navigate(paths.kbSearch("máy nước nóng"));
+		navigate(kbPaths.search("máy nước nóng"));
 		await find(() => document.querySelector(".kb-hit"));
 	},
 	"kb-save": async () => {

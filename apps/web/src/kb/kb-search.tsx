@@ -4,9 +4,10 @@
 // without their accents. When nothing matches, the server may offer a close
 // word («Có phải bạn muốn tìm…»), which is only a suggestion: the query is
 // never changed behind the user's back. Excerpts are text, never markup.
+import { kbPaths } from "./kb-paths.ts";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "../components/screen-icons.tsx";
-import { Link, navigate, paths, useSearch } from "../router.tsx";
+import { Link, navigate, useSearch } from "../router.tsx";
 import { KbError, type KbSearchHit, type KbSearchScope } from "./kb-api.ts";
 import { stateLabel } from "./kb-doc-row.tsx";
 import { useCollections, useKb } from "./kb-data.ts";
@@ -77,7 +78,7 @@ export function SearchPage() {
 
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
-		navigate(paths.kbSearch(text.trim()), { replace: true });
+		navigate(kbPaths.search(text.trim()), { replace: true });
 	};
 
 	let body: ReactNode;
@@ -101,7 +102,7 @@ export function SearchPage() {
 				{results.suggestion !== "" && (
 					<p className="kb-suggest">
 						{copy.search.suggest}{" "}
-						<Link to={paths.kbSearch(results.suggestion)}>
+						<Link to={kbPaths.search(results.suggestion)}>
 							<strong>{results.suggestion}</strong>
 						</Link>
 						?
@@ -110,7 +111,7 @@ export function SearchPage() {
 				<ol className="kb-hits">
 					{results.hits.map((hit, i) => (
 						<li key={`${hit.document.id}:${hit.anchor}:${i}`}>
-							<Link to={paths.kbDoc(hit.document.id, hit.anchor === "" ? "" : passageAnchor(hit.anchor))} className="kb-hit">
+							<Link to={kbPaths.doc(hit.document.id, hit.anchor === "" ? "" : passageAnchor(hit.anchor))} className="kb-hit">
 								<strong>{hit.document.title}</strong>
 								{hit.heading !== "" && <span className="kb-hit-heading">{hit.heading}</span>}
 								<span className="kb-hit-snippet">
