@@ -88,6 +88,9 @@ type Service struct {
 	// files is the object storage of stored files (EnableFiles); nil
 	// while it is not configured.
 	files *fileStore
+	// log is the privacy log (EnablePrivacyLog); nil refuses every change
+	// that must be logged.
+	log *privacyLog
 }
 
 // New returns the knowledge base of tenantID, gated by the switch in the

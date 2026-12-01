@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"app.local/server/internal/kb"
 	"app.local/server/internal/replylock"
 	"github.com/jackc/pgx/v5"
 )
@@ -26,9 +27,11 @@ import (
 // and the private chats nobody alive keeps are deleted, its personal rows
 // go, its bots are deleted, and the users row stays only as the anonymous
 // author of the messages it sent in other people's chats, with the
-// username released and idp_sub cleared. An erasure cut short is finished
-// by the hourly job (eraseQueued). Files nobody references any more are
-// collected by the media lifecycle.
+// username released and idp_sub cleared. Its knowledge base data goes too
+// (kb.Service.DeleteAccount: sharing stops first, the deletion is written
+// to the privacy log, files go through the object queue). An erasure cut
+// short is finished by the hourly job (eraseQueued). Files nobody
+// references any more are collected by the media lifecycle.
 
 // DeletionResult says what DeleteIdPAccount did.
 type DeletionResult struct {
@@ -177,6 +180,9 @@ func (s *Service) Erase(ctx context.Context, userID int64) error {
 	if err := s.deleteExportFiles(ctx, userID); err != nil {
 		return err
 	}
+	if err := s.eraseKB(ctx, userID); err != nil {
+		return err
+	}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// Erasing the user and their bridge contacts removes the contact
 		// profiles of both.
@@ -262,4 +268,27 @@ func (s *Service) removeExportFile(name string) {
 			s.logger.Warn("deleting an export file failed", "file", name, "err", err)
 		}
 	}
+}
+
+// eraseKB deletes the account's knowledge base data. While the knowledge
+// base refuses it (its switch is in legacy, or a restored copy waits for
+// its privacy log) the erasure goes on without it: nobody else sees the
+// data of an account being deleted, and the knowledge base's daily sweep
+// deletes it once it accepts the deletion. Any other failure stops the
+// erasure, which the job retries.
+func (s *Service) eraseKB(ctx context.Context, userID int64) error {
+	if s.kb == nil {
+		return nil
+	}
+	res, err := s.kb.DeleteAccount(ctx, userID)
+	if errors.Is(err, kb.ErrClosed) {
+		s.logger.Warn("knowledge base closed: its data of the deleted account goes with its daily sweep", "user_id", userID, "err", err)
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("privacy: erase knowledge base data: %w", err)
+	}
+	s.logger.Info("knowledge base data of a deleted account erased", "user_id", userID,
+		"documents", res.Documents, "files", res.Files, "collections", res.Collections, "set_aside_rows", res.VoidRows)
+	return nil
 }

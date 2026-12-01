@@ -42,6 +42,7 @@ import (
 	"app.local/server/internal/config"
 	"app.local/server/internal/gateway"
 	"app.local/server/internal/hooks"
+	"app.local/server/internal/kb"
 	"app.local/server/internal/keyproof"
 	"app.local/server/internal/linkpreview"
 	"app.local/server/internal/machineapi"
@@ -226,7 +227,11 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if assistantSvc != nil {
 		assistantSvc.UseBulk(bulk)
 	}
-	privacySvc, err := newPrivacy(cfg, st, chatSvc, sessions, botAdmin, mediaSvc, logger)
+	kbSvc, err := newKB(ctx, cfg, st, logger)
+	if err != nil {
+		return nil, err
+	}
+	privacySvc, err := newPrivacy(cfg, st, chatSvc, sessions, botAdmin, mediaSvc, kbSvc, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -464,13 +469,39 @@ func newPush(cfg config.Config, st *store.Store, chatSvc *chat.Service, hub *gat
 	}, logger.With("component", "push"))
 }
 
+// newKB sets up the knowledge base when KB_ENABLED is set (nil otherwise):
+// the switch file and the privacy log, which every account deletion of it
+// writes to. A privacy log that does not hold what the database depends on
+// keeps the knowledge base closed without stopping the chat.
+func newKB(ctx context.Context, cfg config.Config, st *store.Store, logger *slog.Logger) (*kb.Service, error) {
+	if !cfg.KBEnabled {
+		return nil, nil
+	}
+	svc, err := kb.New(st.Pool(), cfg.TenantID, cfg.KBStateFile)
+	if err != nil {
+		return nil, err
+	}
+	err = svc.EnablePrivacyLog(ctx, kb.LogConfig{Dir: cfg.KBPrivacyLogDir, Recipient: cfg.KBPrivacyLogRecipient})
+	if errors.Is(err, kb.ErrClosed) {
+		logger.Error("knowledge base closed: its privacy log does not match the database", "err", err)
+		return svc, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return svc, nil
+}
+
 // newPrivacy sets up data exports and account deletion. Exports need the
 // media host (downloads) and an export directory (by default under the
 // filesystem media root); without them only deletion works.
 func newPrivacy(cfg config.Config, st *store.Store, chatSvc *chat.Service, sessions *auth.Sessions, bots *botadmin.Service,
-	mediaSvc *media.Service, logger *slog.Logger) (*privacy.Service, error) {
+	mediaSvc *media.Service, kbSvc *kb.Service, logger *slog.Logger) (*privacy.Service, error) {
 	pc := privacy.Config{TenantID: cfg.TenantID, SessionKey: cfg.SessionKey, SessionKeyPrevious: cfg.SessionKeyPrevious}
 	deps := privacy.Deps{Pool: st.Pool(), Chat: chatSvc, Sessions: sessions, Bots: bots, Logger: logger.With("component", "privacy")}
+	if kbSvc != nil {
+		deps.KB = kbSvc
+	}
 	if m := cfg.Media; m != nil && mediaSvc != nil {
 		pc.ExportDir, pc.MediaOrigin, pc.MinFreeBytes = m.ExportDir, m.PublicOrigin(), m.MinFreeBytes
 		deps.Media = mediaSvc

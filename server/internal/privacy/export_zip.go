@@ -44,6 +44,12 @@ import (
 //	chats/<chat>.html       the same messages, readable offline
 //	media/<file>            files attached to those messages, up to the
 //	                        size cap (the others are marked included=false)
+//	kb/                     the knowledge base: documents.json (metadata,
+//	                        tags, links, share links, versions),
+//	                        documents/<id>/v<n>.md, collections.json,
+//	                        pins.json, reading_progress.json,
+//	                        chat_ai_settings.json, files.json and files/
+//	                        (original files within what the cap leaves)
 
 // exportPage is how many messages one query reads.
 const exportPage = 500
@@ -364,9 +370,9 @@ func (w *exportWriter) write() error {
 		return err
 	}
 	// README, profile, contacts, blocked, sessions, bots, reply assistant,
-	// chats, index; two per chat (JSON and HTML); files are counted once
-	// known.
-	w.steps = 9 + 2*len(chats)
+	// knowledge base, chats, index; two per chat (JSON and HTML); files are
+	// counted once known.
+	w.steps = 10 + 2*len(chats)
 
 	if err := w.writeReadme(); err != nil {
 		return err
@@ -431,6 +437,10 @@ func (w *exportWriter) write() error {
 	if err := w.copyFiles(); err != nil {
 		return err
 	}
+	// After the chat's files, which come first under the size cap.
+	if err := w.writeKB(); err != nil {
+		return err
+	}
 	return w.writeIndex(profile.Username, profile.Name, profile.Email, profile.CreatedAt, chats, len(contacts), len(blocked))
 }
 
@@ -439,7 +449,7 @@ func (w *exportWriter) writeReadme() error {
 	if err != nil {
 		return err
 	}
-	_, err = io.WriteString(ew, strings.Join([]string{
+	lines := []string{
 		"Dữ liệu cá nhân của bạn trong ứng dụng chat",
 		"",
 		"Mở index.html để xem offline. Các file .json đọc được bằng máy:",
@@ -451,11 +461,18 @@ func (w *exportWriter) writeReadme() error {
 		"chats.json: các chat bạn đang hoặc đã tham gia.",
 		"messages/<chat>.json và chats/<chat>.html: tin bạn đã gửi trong từng chat.",
 		"media/: file đính kèm tin bạn gửi (file vượt giới hạn dung lượng có included=false).",
+	}
+	// Only when the knowledge base is on: otherwise the export has no kb/.
+	if w.s.kb != nil {
+		lines = append(lines, "kb/: Knowledge Base của bạn: documents.json (thông tin bài, thẻ, liên kết, link chia sẻ, các phiên bản), documents/<bài>/v<số>.md (Markdown từng phiên bản), collections.json, pins.json, reading_progress.json, chat_ai_settings.json, files.json và files/ (tệp gốc, tệp vượt giới hạn dung lượng có included=false).")
+	}
+	lines = append(lines,
 		"",
 		"Tin nhắn của người khác không có trong bản xuất. Tài khoản hoandat (đăng nhập Google, GitHub hoặc Apple)",
 		"được quản lý ở trang tài khoản hoandat, không thuộc bản xuất này.",
 		"",
-	}, "\n"))
+	)
+	_, err = io.WriteString(ew, strings.Join(lines, "\n"))
 	if err != nil {
 		return fmt.Errorf("privacy: write README: %w", err)
 	}

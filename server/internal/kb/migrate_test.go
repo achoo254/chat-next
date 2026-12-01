@@ -21,7 +21,7 @@ import (
 // kbTables is every table the knowledge base set creates (the version table
 // aside).
 var kbTables = []string{
-	"article_images", "chat_ai_snapshots", "chat_sources", "collections", "documents", "files", "links", "memory_undos",
+	"article_images", "chat_ai_snapshots", "chat_sources", "collections", "documents", "files", "links", "log_mark", "memory_undos",
 	"operations", "pins", "reading_progress", "share_links", "tags", "versions",
 }
 
@@ -109,7 +109,7 @@ func TestMigrateEmptyDatabase(t *testing.T) {
 	if err := db.QueryRow(`SELECT max(version_id) FROM kb.goose_db_version WHERE is_applied`).Scan(&kbVersion); err != nil {
 		t.Fatal(err)
 	}
-	if kbVersion != 3 {
+	if kbVersion != 4 {
 		t.Fatalf("kb version %d", kbVersion)
 	}
 	var anchors int
@@ -208,7 +208,7 @@ func TestMigrateDatabaseWithDataAndPreviousBinary(t *testing.T) {
 	}
 
 	// Knowledge base data, then the previous release's migrations and pool.
-	f := &fixture{t: t, url: url, st: st, path: t.TempDir() + "/switch.json", clock: testClock, owner: u.ID}
+	f := &fixture{t: t, url: url, st: st, path: t.TempDir() + "/switch.json", clock: testClock, owner: u.ID, logDir: t.TempDir() + "/log"}
 	f.svc = f.service()
 	f.to(toChat...)
 	d := f.doc(u.ID, "Kept", "x")

@@ -22,17 +22,20 @@ const (
 const day = 24 * time.Hour
 
 // TrashDocument moves v's document to the trash. Its live share links stop
-// for good (restoring it does not bring them back); its scope stays.
+// for good (restoring it does not bring them back); its scope stays. It is
+// logged (EventTrash, with its time): a restored copy keeps it in the trash
+// and its 30 days running.
 func (s *Service) TrashDocument(ctx context.Context, v Viewer, id, opID string) (Document, error) {
 	req := struct {
 		ID string `json:"id"`
 	}{id}
-	return writeOnce(ctx, s, v, opID, "trash_document", req, func(tx pgx.Tx) (Document, error) {
+	return writeOnceLogged(ctx, s, v, opID, "trash_document", req, func(tx pgx.Tx, rec *recorder) (Document, error) {
 		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
 		if err != nil {
 			return Document{}, err
 		}
 		now := s.now()
+		rec.record(Event{Kind: EventTrash, Doc: d.ID, At: now.Unix()})
 		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET deleted_at = $2 WHERE id = $1`, d.ID, now); err != nil {
 			return Document{}, fmt.Errorf("kb: trash document: %w", err)
 		}
@@ -83,16 +86,18 @@ func (s *Service) ListTrash(ctx context.Context, v Viewer) ([]Document, error) {
 // PurgeFromTrash deletes v's document in the trash for good, before its 30
 // days are up: its versions, tags, pins, links, sources, reading positions
 // and files go with it. The files' objects are deleted after the commit
-// (CollectObjects); while a backup runs they wait in the queue.
+// (CollectObjects); while a backup runs they wait in the queue. It is
+// logged (EventPurge): a restored copy loses the document again.
 func (s *Service) PurgeFromTrash(ctx context.Context, v Viewer, id, opID string) error {
 	req := struct {
 		ID string `json:"id"`
 	}{id}
-	_, err := writeOnce(ctx, s, v, opID, "purge_document", req, func(tx pgx.Tx) (bool, error) {
+	_, err := writeOnceLogged(ctx, s, v, opID, "purge_document", req, func(tx pgx.Tx, rec *recorder) (bool, error) {
 		d, err := s.ownDocument(ctx, tx, v, id, trashed)
 		if err != nil {
 			return false, err
 		}
+		rec.record(Event{Kind: EventPurge, Doc: d.ID, At: s.now().Unix()})
 		return true, deleteDocuments(ctx, tx, s.tenantID, []string{d.ID})
 	})
 	if err != nil {
@@ -142,6 +147,10 @@ type PurgeResult struct {
 	// their objects); Objects the stored objects deleted.
 	PendingFiles int
 	Objects      int
+	// Accounts are deleted accounts whose data went now; Voids the
+	// set-aside schemas dropped.
+	Accounts int
+	Voids    int
 }
 
 // purgeHook is called after each committed purge batch (tests).
@@ -150,12 +159,24 @@ var purgeHook = func(int) error { return nil }
 // PurgeExpired is the daily housekeeping: it deletes for good the documents
 // in the trash for TrashDays or more, in batches of their own transactions,
 // then the memory undo tokens past their time and the operation ids past
-// theirs. Interrupted, it leaves whole batches done and the next run goes on
+// theirs. It logs nothing: a document leaves the trash here only once the
+// time of its logged EventTrash is TrashDays old, which a restored copy
+// keeps, so the same run deletes it there too. It also deletes the data a
+// deleted account left (sweepDeletedAccounts) and drops set-aside schemas
+// past their time (dropExpiredVoids).
+// Interrupted, it leaves whole batches done and the next run goes on
 // from there. Files whose write never finished go too, and the queued
 // objects of deleted files are deleted while no backup runs. It writes only
 // while the switch accepts content writes.
 func (s *Service) PurgeExpired(ctx context.Context) (PurgeResult, error) {
 	var res PurgeResult
+	var err error
+	if res.Accounts, err = s.sweepDeletedAccounts(ctx); err != nil {
+		return res, err
+	}
+	if res.Voids, err = s.dropExpiredVoids(ctx); err != nil {
+		return res, err
+	}
 	now := s.now()
 	cutoff := now.Add(-TrashDays * day)
 	for {
@@ -192,7 +213,7 @@ func (s *Service) PurgeExpired(ctx context.Context) (PurgeResult, error) {
 			break
 		}
 	}
-	err := s.write(ctx, OpContent, func(tx pgx.Tx) error {
+	err = s.write(ctx, OpContent, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `
 			DELETE FROM kb.memory_undos u USING kb.documents d
 			WHERE u.document_id = d.id AND d.tenant_id = $1 AND u.expires_at <= $2`, s.tenantID, now)

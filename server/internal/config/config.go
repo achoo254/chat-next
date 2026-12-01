@@ -102,6 +102,16 @@ type Config struct {
 	// the media and any database restore. A missing or damaged file refuses
 	// every knowledge base read and write.
 	KBStateFile string
+	// KBPrivacyLogDir is the absolute directory of the knowledge base
+	// privacy log (KB_PRIVACY_LOG_DIR, required when KB_ENABLED is set):
+	// outside the release, the media and any database restore, like the
+	// state file.
+	KBPrivacyLogDir string
+	// KBPrivacyLogRecipient is the absolute path of the OpenPGP public key
+	// file the privacy log is encrypted for (KB_PRIVACY_LOG_RECIPIENT,
+	// required when KB_ENABLED is set). Its secret key is never on the
+	// server.
+	KBPrivacyLogRecipient string
 	// TelegramAPIID and TelegramAPIHash are the app registered at
 	// my.telegram.org (TELEGRAM_API_ID, TELEGRAM_API_HASH). With both set
 	// the bridge can connect Telegram accounts; with neither it offers no
@@ -458,6 +468,21 @@ func Load(lookup Lookup) (Config, error) {
 		}
 	} else if c.KBEnabled {
 		errs = append(errs, invalid("KB_STATE_FILE", "is required when KB_ENABLED is set"))
+	}
+	for _, v := range []struct {
+		name string
+		dst  *string
+	}{{"KB_PRIVACY_LOG_DIR", &c.KBPrivacyLogDir}, {"KB_PRIVACY_LOG_RECIPIENT", &c.KBPrivacyLogRecipient}} {
+		raw := get(v.name)
+		switch {
+		case raw == "" && c.KBEnabled:
+			errs = append(errs, invalid(v.name, "is required when KB_ENABLED is set"))
+		case raw == "":
+		case !filepath.IsAbs(raw) || filepath.Clean(raw) != raw:
+			errs = append(errs, invalid(v.name, "must be a clean absolute path"))
+		default:
+			*v.dst = raw
+		}
 	}
 
 	if raw := get("TELEGRAM_API_ID"); raw != "" {

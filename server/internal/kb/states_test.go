@@ -44,8 +44,11 @@ func TestEveryStateEveryWrite(t *testing.T) {
 				t.Fatal(err)
 			}
 			f.clock = f.clock.Add(40 * day)
-			f.exec(`UPDATE kb_anchor SET switch_epoch = 0, switch_state = ''`)
+			// A database that never saw a switch has no privacy log either.
+			f.exec(`UPDATE kb_anchor SET switch_epoch = 0, switch_state = '', log_seq = 0, log_hash = ''`)
+			f.exec(`UPDATE kb.log_mark SET log_seq = 0, log_hash = ''`)
 			f.path = f.t.TempDir() + "/switch.json"
+			f.logDir = f.t.TempDir() + "/log"
 			f.svc = f.service()
 			f.to(su.states...)
 			if su.hold {
