@@ -19,6 +19,22 @@ KEY_RE = re.compile(r"^(?:[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}/)?[A-Za-z0-9_-][A-Z
 # Where the Mac keeps its copies.
 COPIES = os.environ.get("OFFSITE_BACKUP_DIR", os.path.expanduser("~/backups/offsite"))
 
+# A backup and a restore must write a row the same way: both use these settings
+# and checksum_sql.
+ROW_SETTINGS = ("SET TimeZone = 'UTC'; SET DateStyle = 'ISO'; SET IntervalStyle = 'postgres'; "
+                "SET bytea_output = 'hex'; SET extra_float_digits = 1; SET search_path = ''")
+
+
+def checksum_sql(table):
+    """The row count of a table and a checksum of its rows that does not depend on their order.
+
+    Rows go through JSON, not row::text: PostgreSQL quotes a value in row::text
+    when the C library calls one of its bytes a space, and macOS says so of a
+    byte of "à" where Linux does not.
+    """
+    return ("SELECT count(*), coalesce(sum(hashtextextended(row_to_json(backup_row)::text, 0)::numeric), 0) "
+            f"FROM {table} backup_row")
+
 
 class BackupError(Exception):
     """A backup, pull or restore that must not be trusted."""

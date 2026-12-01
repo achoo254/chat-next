@@ -24,21 +24,24 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
-from common import (COPIES, SET_RE, BackupError, blob_id, find_blobs, lock_copies, object_path, read_blob_index,
-                    sha256_file, write_file)
+from common import (COPIES, ROW_SETTINGS, SET_RE, BackupError, blob_id, checksum_sql, find_blobs, lock_copies,
+                    object_path, read_blob_index, sha256_file, write_file)
 
 PG_BIN = os.environ.get("PG_BIN", "/opt/homebrew/opt/postgresql@16/bin")
 # The locale the databases were made with (a system without it needs another one).
 LOCALE = os.environ.get("RESTORE_LOCALE", "en_US.UTF-8")
-# Same as make-set.py: the text of a row depends on them.
-SETTINGS = ("SET TimeZone = 'UTC'; SET DateStyle = 'ISO'; SET IntervalStyle = 'postgres'; "
-            "SET bytea_output = 'hex'; SET extra_float_digits = 1; SET search_path = '';")
+# A gpg call that takes longer hangs: the run fails instead of waiting for ever.
+GPG_SECONDS = int(os.environ.get("RESTORE_GPG_SECONDS", 300))
 
 
 def decrypt(gnupg_home, src, dst):
-    done = subprocess.run(["gpg", "--homedir", gnupg_home, "--batch", "--no-tty", "--quiet",
-                           "--output", dst, "--decrypt", src], stderr=subprocess.PIPE)
+    try:
+        done = subprocess.run(["gpg", "--homedir", gnupg_home, "--batch", "--no-tty", "--quiet",
+                               "--output", dst, "--decrypt", src], stderr=subprocess.DEVNULL, timeout=GPG_SECONDS)
+    except subprocess.TimeoutExpired:
+        raise BackupError(f"gpg hung on {os.path.basename(src)}") from None
     if done.returncode != 0:
         raise BackupError(f"cannot decrypt {os.path.basename(src)}")
 
@@ -57,8 +60,15 @@ def restore_objects(gnupg_home, recipient, source, part, copies, out):
             raise BackupError(f"{source}: an object differs from the manifest")
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        for _ in pool.map(one, part["objects"].items()):
-            pass
+        work = [pool.submit(one, item) for item in part["objects"].items()]
+        try:
+            for done, result in enumerate(work, 1):
+                result.result()
+                if done % 2000 == 0:
+                    print(f"{source}: {done} of {len(work)} objects", file=sys.stderr, flush=True)
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)  # the first problem ends the run
+            raise
 
 
 def stop_postgres(data):
@@ -67,11 +77,42 @@ def stop_postgres(data):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def start_agent(folder, gnupg_home):
+    """Starts gpg-agent and records its process, so that it can be stopped even when it hangs."""
+    # Without this, gpg asks for a smart card on every decryption; after thousands
+    # of them gpg-agent and scdaemon wait for each other for ever (gpg 2.5, macOS).
+    write_file(os.path.join(gnupg_home, "gpg-agent.conf"), "disable-scdaemon\n")
+    answer = subprocess.run(["gpg-connect-agent", "--homedir", gnupg_home, "GETINFO pid", "/bye"], check=True,
+                            text=True, stdout=subprocess.PIPE, timeout=GPG_SECONDS).stdout
+    pid = answer.split()[1] if answer.startswith("D ") else ""
+    if not pid.isdigit():
+        raise BackupError("gpg-agent did not start")
+    write_file(os.path.join(folder, "agent.pid"), pid)
+
+
+def stop_agent(folder):
+    try:
+        subprocess.run(["gpgconf", "--homedir", os.path.join(folder, "g"), "--kill", "gpg-agent"],
+                       stderr=subprocess.DEVNULL, timeout=min(10, GPG_SECONDS))
+    except subprocess.TimeoutExpired:
+        # Something still holds this folder's socket and does not answer: the recorded agent.
+        try:
+            with open(os.path.join(folder, "agent.pid")) as f:
+                os.kill(int(f.read()), signal.SIGKILL)
+        except (FileNotFoundError, ProcessLookupError):
+            pass
+
+
 def remove_scratch(folder):
     """Stops what a run started in its folder, then removes it."""
     stop_postgres(os.path.join(folder, "pgdata"))
-    subprocess.run(["gpgconf", "--homedir", os.path.join(folder, "g"), "--kill", "all"], stderr=subprocess.DEVNULL)
-    shutil.rmtree(folder, ignore_errors=True)
+    stop_agent(folder)
+    for _ in range(20):  # the agent may still be removing its sockets
+        shutil.rmtree(folder, ignore_errors=True)
+        if not os.path.exists(folder):
+            return
+        time.sleep(0.1)
+    raise BackupError(f"decrypted data is left in {folder}: remove it")
 
 
 def stop(number, _):
@@ -101,7 +142,7 @@ class Postgres:
         stop_postgres(self.data)
 
     def query(self, database, sql):
-        return self.run("psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-d", database, input=f"{SETTINGS}\n{sql};\n",
+        return self.run("psql", "-XAtq", "-v", "ON_ERROR_STOP=1", "-d", database, input=f"{ROW_SETTINGS};\n{sql};\n",
                         stdout=subprocess.PIPE).stdout.splitlines()
 
 
@@ -113,9 +154,7 @@ def restore_database(postgres, source, part, dump):
     postgres.run("pg_restore", "--no-owner", "--no-privileges", "--exit-on-error", "--dbname", database, dump)
     wrong = []
     for table, expected in part["tables"].items():
-        count, checksum = postgres.query(
-            database,
-            f"SELECT count(*), coalesce(sum(hashtextextended(t::text, 0)::numeric), 0) FROM {table} t")[0].split("|")
+        count, checksum = postgres.query(database, checksum_sql(table))[0].split("|")
         if int(count) != expected["rows"] or checksum != expected["checksum"]:
             wrong.append(table)
     if wrong:
@@ -154,8 +193,9 @@ def main():
         os.mkdir(work)
         if shutil.disk_usage(work).free < 2 * sum(index.values()):
             raise BackupError("not enough disk space to restore")
+        start_agent(scratch, gnupg_home)
         if subprocess.run(["gpg", "--homedir", gnupg_home, "--batch", "--quiet", "--import"], input=key,
-                          stderr=subprocess.DEVNULL).returncode != 0:
+                          stderr=subprocess.DEVNULL, timeout=GPG_SECONDS).returncode != 0:
             raise BackupError("cannot read the secret key")
         manifest_path = os.path.join(work, "manifest.json")
         decrypt(gnupg_home, os.path.join(folder, "manifest.json.gpg"), manifest_path)
