@@ -35,13 +35,13 @@ Email liên hệ, vị trí máy chủ và Cloudflare là sự thật của dị
 | Báo cáo đã gửi; giữ sau khi xoá tài khoản | data-inventory.md, dòng `reports`, `moderation_log` |
 | Lỗi trình duyệt đã che email, không gắn user, 90 ngày | data-inventory.md, dòng `client_errors` |
 | Mục đích: dịch vụ đã đăng ký (HĐ), tự bật (ĐY), an toàn và chống lạm dụng (NV) | data-inventory.md, cột "Cơ sở" |
-| DB, file, sao lưu trên máy chủ của nhà vận hành; mỗi ngày máy tính của nhà vận hành tải về một bản sao đã mã hoá, khoá giải mã không nằm trên máy chủ (chủ sở hữu duyệt câu này 2026-12-01) | [infrastructure-inventory.md](../infrastructure-inventory.md), "Quyết định hiện hành"; data-inventory.md, dòng "Bộ sao lưu DB và file" |
+| DB, file, sao lưu trên máy chủ của nhà vận hành; chưa lưu hay sao lưu ra ngoài máy chủ | [infrastructure-inventory.md](../infrastructure-inventory.md), "Quyết định hiện hành (2026-10-15)" |
 | Log chỉ ghi id, không nội dung tin, email, token | data-inventory.md, dòng "Log ứng dụng, nginx"; `server/internal/logging/redact` |
 | File giữ tới khi không còn tin dùng, thêm 1 ngày | data-inventory.md, dòng "File media" |
 | Chi tiết đã đọc 7 ngày; log đồng bộ 30 ngày | data-inventory.md, dòng tin nhắn (`read_receipts`) và "Log cập nhật đồng bộ" |
 | Inline query 1 ngày; gửi hàng loạt 30 ngày sau khi xong | data-inventory.md, dòng `bot_inline_queries`, `bot_bulk_jobs` |
 | Bản xuất giữ 30 ngày; mỗi 7 ngày một lần; nội dung bản xuất | data-inventory.md "Quyền của người dùng"; `ExportRetention`, `ExportInterval` trong [`server/internal/privacy/privacy.go`](../../server/internal/privacy/privacy.go) |
-| Dữ liệu đã xoá thường còn trong bản sao lưu tối đa 14 ngày; sao lưu lỗi thì bản gần nhất được giữ tới khi chạy lại | data-inventory.md, dòng "Bản sao lưu DB" và "Bộ sao lưu DB và file"; [`infra/chat/backup-chat-db.sh`](../../infra/chat/backup-chat-db.sh) |
+| Sao lưu 14 bản hằng ngày, dữ liệu đã xoá còn tối đa 14 ngày | data-inventory.md, dòng "Bản sao lưu DB"; [`infra/chat/backup-chat-db.sh`](../../infra/chat/backup-chat-db.sh) |
 | Push qua dịch vụ của trình duyệt (Apple, Google, Mozilla, Microsoft), ở nước ngoài; mã hoá theo trình duyệt; dịch vụ push chỉ thấy endpoint, kích thước, thời điểm. Cùng câu ở tab Cài đặt › Quyền riêng tư (trước đây tab chỉ nêu Apple và Google) | data-inventory.md "Chuyển dữ liệu ra nước ngoài"; infrastructure-inventory.md "Ngoài server"; `push-services.ts` |
 | Tắt xem trước trong thông báo ở Cài đặt › Thông báo | `privacy.previewHint` trong vi-screens.ts; tab Thông báo ở [`settings-extra.tsx`](../../apps/web/src/messaging/settings/settings-extra.tsx) |
 | Bot chạy trên máy chủ của người tạo; tin, lệnh, nút, inline query gửi tới máy chủ đó | [docs/bot-api/README.md](../bot-api/README.md) (long poll, webhook); [`spec/bot-api/openapi.yaml`](../../spec/bot-api/openapi.yaml) |
@@ -77,7 +77,7 @@ Email liên hệ, vị trí máy chủ và Cloudflare là sự thật của dị
 | Các bước: mở trang tài khoản ở IdP, mục Xoá tài khoản; app chat không có nút xoá riêng | ADR 0016; link `brand.deleteAccountUrl` (`/account#account-delete`) trong `brand.ts` |
 | Bốn dòng "Điều gì xảy ra": xoá ngay cùng dữ liệu mọi app, không huỷ được; dữ liệu chat bị xoá; nhóm/kênh chuyển chủ; tin đã gửi cho người khác còn, từ "Tài khoản đã xoá" | `account-deletion.ts`; ADR 0016; ADR 0018 của `auth-next` |
 | Mọi thiết bị đăng xuất | `privacy.DeleteIdPAccount` (thu hồi mọi phiên); data-inventory.md "Quyền của người dùng" |
-| Sao lưu thường còn tối đa 14 ngày, trừ khi sao lưu lỗi; báo cáo và nhật ký kiểm duyệt được giữ | data-inventory.md |
+| Sao lưu còn tối đa 14 ngày; báo cáo và nhật ký kiểm duyệt được giữ | data-inventory.md |
 | "Không đăng nhập được?": gửi yêu cầu tới email liên hệ | Mục "Thông tin vận hành" |
 
 ## Còn thiếu

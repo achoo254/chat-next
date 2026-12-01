@@ -19,7 +19,7 @@ func TestLoadKnowledgeBase(t *testing.T) {
 		env["KB_ENABLED"] = "true"
 		env["KB_STATE_FILE"] = "/var/lib/chat-kb/switch.json"
 		env["KB_PRIVACY_LOG_DIR"] = "/var/lib/chat-kb/privacy-log"
-		env["KB_PRIVACY_LOG_RECIPIENT"] = "/srv/offsite-backup/recipient.asc"
+		env["KB_PRIVACY_LOG_RECIPIENT"] = "/var/lib/chat-kb/privacy-log-recipient.asc"
 		return env
 	}
 	cfg, err = Load(lookupFrom(enabled()))
@@ -27,7 +27,7 @@ func TestLoadKnowledgeBase(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !cfg.KBEnabled || cfg.KBStateFile != "/var/lib/chat-kb/switch.json" || cfg.KBPrivacyLogDir != "/var/lib/chat-kb/privacy-log" ||
-		cfg.KBPrivacyLogRecipient != "/srv/offsite-backup/recipient.asc" {
+		cfg.KBPrivacyLogRecipient != "/var/lib/chat-kb/privacy-log-recipient.asc" {
 		t.Fatalf("got %+v", cfg)
 	}
 

@@ -27,8 +27,8 @@ phải chuyển dữ liệu hoặc làm hỏng client.
   tệp ngoài DB (ghi tạm, `fsync`, đổi tên); DB giữ bản sao `public.kb_anchor`, hai nơi khác nhau thì từ chối ghi. Mỗi lần ghi kiểm trạng thái trong
   transaction dưới khoá chia sẻ, mỗi lần đổi trạng thái lấy khoá độc quyền. Đã sang `chat` thì không quay lại, kể cả sau khi khôi phục DB.
 - **Nhật ký riêng tư** nằm ngoài DB, mã hoá bằng khoá công khai, có số thứ tự và chuỗi hash. Nó ghi mọi thao tác làm giảm quyền hoặc xoá dữ liệu
-  (thu hồi link, gỡ chia sẻ, chuyển riêng tư, ẩn với AI, thùng rác, xoá vĩnh viễn, xoá tài khoản) và được ghi bền **trước khi** báo thành công. Mac
-  kéo phần mới 5 phút một lần, kiểm số thứ tự và toàn vẹn. Khôi phục xong thì giữ chia sẻ và AI đóng cho tới khi áp dụng xong nhật ký; thiếu đoạn
+  (thu hồi link, gỡ chia sẻ, chuyển riêng tư, ẩn với AI, thùng rác, xoá vĩnh viễn, xoá tài khoản) và được ghi bền **trước khi** báo thành công. Nhật ký chỉ
+  nằm trên server (01/12: chủ sở hữu bỏ bản sao về Mac). Khôi phục xong thì giữ chia sẻ và AI đóng cho tới khi áp dụng xong nhật ký; thiếu đoạn
   hoặc mất khoá thì không mở.
 - **Khôi phục riêng KB** chỉ đụng schema `kb` và tệp `kb/`, không đụng tin nhắn.
 - **Tìm kiếm bằng PostgreSQL**, không Meilisearch: vector theo tài liệu và theo đoạn do Go tạo bằng `vifold`. Gợi ý khi gõ sai chỉ lấy từ bài công khai.
@@ -41,7 +41,7 @@ phải chuyển dữ liệu hoặc làm hỏng client.
 ## Hệ quả
 
 - `KB_ENABLED=false` ẩn toàn bộ tính năng; khi bật, mọi lệnh vẫn theo trạng thái chuyển.
-- Xoá tài khoản và xuất dữ liệu của Chat bao gồm KB. Bộ sao lưu ngoài máy chủ phải liệt kê tệp `kb/` trong `objects_sql`.
+- Xoá tài khoản và xuất dữ liệu của Chat bao gồm KB. Bộ sao lưu nào chép file sau này phải gồm cả tệp `kb/`.
 - Đổi quy tắc tách từ hoặc fold phải tăng phiên bản và lập lại chỉ mục (như ADR 0005).
 - Dữ liệu cá nhân trong schema cất tạm (`kb_void_*`) phải được xoá theo tài khoản và có hạn.
 

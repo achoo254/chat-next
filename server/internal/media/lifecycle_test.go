@@ -104,7 +104,7 @@ func TestCollectFilesWaitsForABackup(t *testing.T) {
 	if _, err := s.pool.Exec(ctx, `UPDATE files SET created_at = now() - interval '2 days'`); err != nil {
 		t.Fatal(err)
 	}
-	// The backup's own session, as infra/chat/offsite-backup/make-set.py opens it.
+	// A backup's own session holding the removal lock.
 	backup, err := pgx.ConnectConfig(ctx, s.pool.Config().ConnConfig)
 	if err != nil {
 		t.Fatal(err)

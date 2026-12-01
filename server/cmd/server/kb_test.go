@@ -21,7 +21,7 @@ func kbEnv(t *testing.T, enabled string) {
 		"KB_ENABLED":               enabled,
 		"KB_STATE_FILE":            "/var/lib/chat-kb/switch.json",
 		"KB_PRIVACY_LOG_DIR":       "/var/lib/chat-kb/privacy-log",
-		"KB_PRIVACY_LOG_RECIPIENT": "/srv/offsite-backup/recipient.asc",
+		"KB_PRIVACY_LOG_RECIPIENT": "/var/lib/chat-kb/privacy-log-recipient.asc",
 	}
 	old := lookupEnv
 	lookupEnv = func(k string) (string, bool) { v, ok := env[k]; return v, ok }
