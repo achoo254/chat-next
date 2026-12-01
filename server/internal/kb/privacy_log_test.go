@@ -319,10 +319,13 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"OpenLegacyImage":    "read",
 		"PurgeExpired":       "deletes only past the time a logged trash gives, which a restored copy keeps (TestPurgeExpiredAfterReplay)",
 		"RestoreFromTrash":   "gives back to the owner; only taking away is logged",
+		"RunHousekeeping":    "runs PurgeExpired and CollectObjects, classified on their own",
 		"SaveFromMessage":    "adds",
 		"SetPinned":          "the viewer's own list; nothing of others changes",
 		"SetScope":           "the shelf is the owner's own grouping, apart from who reads",
 		"SetTags":            "labels; nobody's access changes",
+		"StatFile":           "read",
+		"Status":             "read",
 		"UploadFile":         "adds",
 	}
 	typ := reflect.TypeFor[*Service]()

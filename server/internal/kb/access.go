@@ -43,6 +43,9 @@ type Document struct {
 	CreatedAt time.Time  `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	// File is the ready file of the latest version (a stored file's
+	// document); nil for a text document.
+	File *FileInfo `json:"file,omitempty"`
 }
 
 // documentColumns are the columns scanDocument reads, from the documents
@@ -51,14 +54,18 @@ const documentColumns = `d.id::text, d.owner_id, d.scope, COALESCE(d.collection_
 	COALESCE(d.translation_group_id::text, ''), d.is_public, d.indexable, d.hidden_from_ai, COALESCE(d.author_name, ''),
 	d.sort_order, COALESCE((SELECT max(v.version) FROM kb.versions v WHERE v.document_id = d.id), 0),
 	ARRAY(SELECT t.tag FROM kb.tags t WHERE t.document_id = d.id ORDER BY t.tag),
-	d.created_at, d.updated_at, d.deleted_at`
+	d.created_at, d.updated_at, d.deleted_at,
+	(SELECT jsonb_build_object('id', f.id, 'document_id', f.document_id, 'name', f.original_name, 'mime', f.mime,
+			'size', f.size, 'sha256', f.sha256, 'created_at', f.created_at)
+		FROM (SELECT v.file_id FROM kb.versions v WHERE v.document_id = d.id ORDER BY v.version DESC LIMIT 1) lv
+		JOIN kb.files f ON f.id = lv.file_id AND f.state = 'ready')`
 
 func scanDocument(row pgx.Row) (Document, error) {
 	var d Document
 	var scope string
 	err := row.Scan(&d.ID, &d.OwnerID, &scope, &d.CollectionID, &d.Title, &d.Kind, &d.Lang,
 		&d.TranslationGroupID, &d.IsPublic, &d.Indexable, &d.HiddenFromAI, &d.AuthorName,
-		&d.SortOrder, &d.Version, &d.Tags, &d.CreatedAt, &d.UpdatedAt, &d.DeletedAt)
+		&d.SortOrder, &d.Version, &d.Tags, &d.CreatedAt, &d.UpdatedAt, &d.DeletedAt, &d.File)
 	d.Scope = Scope(scope)
 	if d.Tags == nil {
 		d.Tags = []string{}

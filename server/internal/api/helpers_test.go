@@ -71,10 +71,20 @@ func (b *syncBuffer) String() string {
 
 func newEnv(t *testing.T, mods ...func(*config.Config, *api.Options)) *env {
 	t.Helper()
+	return newEnvWith(t, nil, mods...)
+}
+
+// newEnvWith is newEnv with prepare run on the fresh database before the
+// server starts (nil: nothing).
+func newEnvWith(t *testing.T, prepare func(*store.Store), mods ...func(*config.Config, *api.Options)) *env {
+	t.Helper()
 	ctx := context.Background()
 	st := testdb.Open(t)
 	if err := st.EnsureTenant(ctx, tenantID, "hoandat.com", "hoandat.com"); err != nil {
 		t.Fatal(err)
+	}
+	if prepare != nil {
+		prepare(st)
 	}
 	idp := idptest.New(t, clientID, clientSecret)
 	srv := httptest.NewUnstartedServer(nil)

@@ -1,0 +1,75 @@
+package kb
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+)
+
+// Housekeeping timing.
+const (
+	// housekeepEvery is how often queued objects of deleted files go.
+	housekeepEvery = 10 * time.Minute
+	// purgeEvery is how often PurgeExpired runs. A process restarted more
+	// often still runs it once housekeepEvery after it starts.
+	purgeEvery = 24 * time.Hour
+)
+
+// RunHousekeeping runs PurgeExpired once a day and CollectObjects every ten
+// minutes until ctx ends. While the switch refuses them (any state but
+// chat, or the hold) it only notes that at debug level and tries again.
+func (s *Service) RunHousekeeping(ctx context.Context, logger *slog.Logger) {
+	s.runHousekeeping(ctx, logger, housekeepEvery)
+}
+
+func (s *Service) runHousekeeping(ctx context.Context, logger *slog.Logger, every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	var lastPurge time.Time
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			lastPurge = s.housekeep(ctx, logger, lastPurge)
+		}
+	}
+}
+
+// housekeep runs one round and returns when PurgeExpired last ran. A
+// failure other than a closed switch leaves the time as it was, so the next
+// round tries again.
+func (s *Service) housekeep(ctx context.Context, logger *slog.Logger, lastPurge time.Time) time.Time {
+	now := s.now()
+	if lastPurge.IsZero() || now.Sub(lastPurge) >= purgeEvery {
+		res, err := s.PurgeExpired(ctx)
+		switch {
+		case errors.Is(err, ErrClosed):
+			logger.Debug("knowledge base purge skipped: closed", "err", err)
+			return now
+		case err != nil:
+			if ctx.Err() == nil {
+				logger.Error("knowledge base purge failed", "err", err)
+			}
+			return lastPurge
+		}
+		if res != (PurgeResult{}) {
+			logger.Info("knowledge base purged", "documents", res.Documents, "undos", res.Undos, "operations", res.Operations,
+				"pending_files", res.PendingFiles, "objects", res.Objects, "accounts", res.Accounts, "voids", res.Voids)
+		}
+		return now
+	}
+	n, err := s.CollectObjects(ctx)
+	switch {
+	case errors.Is(err, ErrClosed):
+		logger.Debug("knowledge base object collection skipped: closed", "err", err)
+	case err != nil:
+		if ctx.Err() == nil {
+			logger.Error("knowledge base object collection failed", "err", err)
+		}
+	case n > 0:
+		logger.Info("knowledge base objects deleted", "objects", n)
+	}
+	return lastPurge
+}
