@@ -230,6 +230,14 @@ message UnreadMessages {
   int64 last_date = 3 [jstype = JS_NUMBER];
 }
 
+// A draft of an analysis the user sent.
+message SentDraft {
+  // 0 to 2.
+  int32 draft_index = 1;
+  // SENT or EDITED.
+  DraftOutcome outcome = 2;
+}
+
 message GetChatAnalysisRequest {
   int64 chat_id = 1 [jstype = JS_NUMBER];
 }
@@ -268,6 +276,9 @@ message GetChatAnalysisResponse {
   // The user wrote in the chat after the newest message the analysis read.
   // False without an analysis (and from older servers).
   bool owner_wrote_since = 12;
+  // The drafts of the analysis the user sent, as is (SENT) or after an
+  // edit (EDITED), from any device. Empty from older servers.
+  repeated SentDraft sent_drafts = 13;
 }
 
 message ListContactProfilesRequest {

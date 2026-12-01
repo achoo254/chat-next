@@ -41,8 +41,10 @@ func (s *Service) RecordDraftOutcome(ctx context.Context, owner int64, m *appv1.
 	} else {
 		ratio = 0
 	}
-	return s.inTx(ctx, owner, func(tx pgx.Tx) error {
-		chatID, err := lockAnalysis(ctx, tx, owner, m.GetAnalysisId())
+	var chatID int64
+	err := s.inTx(ctx, owner, func(tx pgx.Tx) error {
+		var err error
+		chatID, err = lockAnalysis(ctx, tx, owner, m.GetAnalysisId())
 		if err != nil {
 			return err
 		}
@@ -67,6 +69,35 @@ func (s *Service) RecordDraftOutcome(ctx context.Context, owner int64, m *appv1.
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	// Every device of the owner shows which draft was sent.
+	if outcome != "discarded" {
+		s.analysisChanged(ctx, owner, chatID)
+	}
+	return nil
+}
+
+// sentDrafts lists the drafts of an analysis the owner sent.
+func sentDrafts(ctx context.Context, q querier, owner, analysisID int64) ([]*appv1.SentDraft, error) {
+	rows, err := q.Query(ctx, `
+		SELECT draft_index, outcome FROM reply_draft_outcomes
+		WHERE owner_id = $1 AND analysis_id = $2 AND outcome IN ('sent', 'edited') ORDER BY draft_index`, owner, analysisID)
+	if err != nil {
+		return nil, fmt.Errorf("replyassist: sent drafts: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*appv1.SentDraft, error) {
+		var d appv1.SentDraft
+		var outcome string
+		err := row.Scan(&d.DraftIndex, &outcome)
+		d.Outcome = reverse(outcomeNames, outcome)
+		return &d, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("replyassist: sent drafts: %w", err)
+	}
+	return out, nil
 }
 
 // lockAnalysis returns the chat of owner's analysis, with the chat, the

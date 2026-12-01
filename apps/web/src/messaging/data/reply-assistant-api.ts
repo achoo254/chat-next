@@ -116,6 +116,8 @@ export interface ChatAnalysisState {
 	readonly unread: UnreadMessages | null;
 	/** The user wrote after the newest message the analysis read; false from an older server. */
 	readonly ownerWroteSince: boolean;
+	/** How the user sent each draft of the analysis they sent, by its index; empty from an older server. */
+	readonly sentDrafts: ReadonlyMap<number, "sent" | "edited">;
 	readonly runsLeft: number;
 	readonly opusRunsLeft: number;
 	/** When this chat's analysis runs, by its own setting or the default. */

@@ -178,6 +178,7 @@ function createReplyAssistantClient(transport: Transport): ReplyAssistantApi {
 				withheldSummaryIds: r.withheldSummaryUserIds.map(assertSafeId),
 				unread: r.unread === undefined ? null : { count: r.unread.count, firstDate: assertSafeId(r.unread.firstDate), lastDate: assertSafeId(r.unread.lastDate) },
 				ownerWroteSince: r.ownerWroteSince,
+				sentDrafts: new Map(r.sentDrafts.map((d) => [d.draftIndex, d.outcome === WireOutcome.EDITED ? "edited" : "sent"] as const)),
 				runsLeft: r.runsLeft,
 				opusRunsLeft: r.opusRunsLeft,
 				trigger: toTrigger(r.trigger) || "open",

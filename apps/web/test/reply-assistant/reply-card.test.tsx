@@ -97,6 +97,23 @@ describe("the reply assistant", () => {
 		await waitFor(() => expect(analyses.at(-1)).toMatchObject({ deep: true }), LONG);
 	});
 
+	it("marks the draft in the message box, and the one sent, on every device", async () => {
+		const { card, box, reply, chatId, events } = await openCard();
+		const state = (n: number) => within(card).getByRole("group", { name: `Nháp ${n}` }).querySelector(".ra-draft-state")?.textContent ?? "";
+		expect([state(1), state(2)]).toEqual(["", ""]);
+		await takeDraft(card, box, 1, DRAFT);
+		await waitFor(() => expect(state(1)).toBe("Đang trong ô soạn tin"));
+		// Emptied: it waits there no more.
+		await userEvent.clear(box);
+		await waitFor(() => expect(state(1)).toBe(""));
+		await takeDraft(card, box, 2, OTHER_DRAFT);
+		await waitFor(() => expect([state(1), state(2)]).toEqual(["", "Đang trong ô soạn tin"]));
+		// Sent from another device: the server says so.
+		reply.sentDrafts.set(0, DraftOutcome.EDITED);
+		events().emit(EventKeys.chatAnalysis(chatId));
+		await waitFor(() => expect(state(1)).toBe("Đã gửi, có sửa"), LONG);
+	});
+
 	it("never asks for a Zalo chat", async () => {
 		const { fixture, chatId, reply } = setup("zalo");
 		const { machines, analyses } = await workMachine(device);

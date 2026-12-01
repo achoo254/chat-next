@@ -13,12 +13,12 @@
 // for a new run (reply-repo-context.tsx). The machine is the one picked on
 // this device, else the newest online one with a new enough tunelo.
 import type { Chat } from "@achoo254/chat-core";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useI18n } from "../../i18n/i18n.tsx";
 import { clock } from "../data/format.ts";
 import { activeRun, type RunStart } from "../data/reply-analyses-store.ts";
 import { recordDiscarded } from "../data/reply-outcome.ts";
-import { draftIn, followDraft, forgetDraft } from "../data/reply-draft-source.ts";
+import { draftIn, followDraft, forgetDraft, watchDrafts } from "../data/reply-draft-source.ts";
 import { useServices } from "../data/services.tsx";
 import { AskerPart, BehindPart, ResultOwnerPart, ResultParts, WithheldPart, prefillOf, unreadNotice } from "./reply-analysis-parts.tsx";
 import { ContextBox, PastedContextPart, RepoPromptPart } from "./reply-repo-context.tsx";
@@ -27,6 +27,7 @@ import { useUi } from "./ui-context.tsx";
 import { useReplyAssistant } from "./use-reply-assistant.ts";
 import { useReplyCopy } from "./use-reply-copy.ts";
 import { useReplyPeople, type ReplyPanel } from "./use-reply-panel.ts";
+import type { ReplyCopy } from "./reply-copy-vi.ts";
 import "./reply-assistant.css";
 
 interface ReplyAssistantCardProps {
@@ -59,6 +60,17 @@ function RunButton({ label, busyLabel, run, disabled, onClick }: { label: string
 	);
 }
 
+/** Whether a draft was sent, or waits in the composer; nothing for the others. */
+function DraftState({ t, sent, inComposer }: { t: ReplyCopy; sent: "sent" | "edited" | undefined; inComposer: boolean }) {
+	const text = sent === "sent" ? t.reply.draftSent : sent === "edited" ? t.reply.draftSentEdited : inComposer ? t.reply.draftInComposer : "";
+	if (text === "") return null;
+	return (
+		<p className="ra-draft-state" data-state={sent ?? "composer"}>
+			{text}
+		</p>
+	);
+}
+
 export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }: ReplyAssistantCardProps) {
 	const t = useReplyCopy();
 	const { locale } = useI18n();
@@ -75,6 +87,10 @@ export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }:
 	const repo = result?.repoPrompt ?? null;
 	const api = assistant.store.api;
 
+	const inComposer = useSyncExternalStore(
+		(listener) => watchDrafts(drafts, listener),
+		() => draftIn(drafts, chat.id, topicId),
+	);
 	// A newer analysis replaces the one whose draft waits in the composer: that draft is dropped.
 	const analysisId = analysis?.id ?? 0;
 	useEffect(() => {
@@ -152,8 +168,9 @@ export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }:
 						<h4>{t.reply.drafts}</h4>
 						{result.drafts.map((draft, index) =>
 							panel.dropped.has(`${analysisId}:${index}`) ? null : (
-								<div className="ra-draft" key={`${analysisId}:${index}`} aria-label={t.reply.draftLabel(index + 1)} role="group">
+								<div className="ra-draft" data-state={state?.sentDrafts.has(index) ? "sent" : inComposer?.analysisId === analysisId && inComposer.draftIndex === index ? "composer" : undefined} key={`${analysisId}:${index}`} aria-label={t.reply.draftLabel(index + 1)} role="group">
 									{draft.tone !== "" && <p className="muted ra-tone">{draft.tone}</p>}
+									<DraftState t={t} sent={state?.sentDrafts.get(index)} inComposer={inComposer?.analysisId === analysisId && inComposer.draftIndex === index} />
 									<p>{draft.text}</p>
 									<div className="ra-actions">
 										<button type="button" className="btn btn-sm btn-primary" onClick={() => offerDraft(index, draft.text, draft.replyToSeq)}>

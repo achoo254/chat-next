@@ -35,6 +35,14 @@ func TestDraftOutcomes(t *testing.T) {
 	if err := record(&appv1.RecordDraftOutcomeRequest{DraftIndex: 1, Outcome: appv1.DraftOutcome_DRAFT_OUTCOME_DISCARDED}); err != nil {
 		t.Fatal(err)
 	}
+	// The card shows which draft was sent, on every device; a dropped one is none.
+	got := f.get(dmChat).GetSentDrafts()
+	if len(got) != 1 || got[0].GetDraftIndex() != 0 || got[0].GetOutcome() != appv1.DraftOutcome_DRAFT_OUTCOME_EDITED {
+		t.Fatalf("sent drafts: %v", got)
+	}
+	if n := len(f.ann.analyses); n != 2 {
+		t.Fatalf("%d announcements: the stored result and the sent draft", n)
+	}
 	for name, bad := range map[string]*appv1.RecordDraftOutcomeRequest{
 		"no sent message":     {DraftIndex: 2, Outcome: appv1.DraftOutcome_DRAFT_OUTCOME_SENT},
 		"message of the peer": {DraftIndex: 2, Outcome: appv1.DraftOutcome_DRAFT_OUTCOME_SENT, SentSeq: 1},
