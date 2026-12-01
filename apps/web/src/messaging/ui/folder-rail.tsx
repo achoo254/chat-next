@@ -18,11 +18,13 @@ import { Icon, type IconName } from "../../components/icon.tsx";
 import { Link, paths } from "../../router.tsx";
 import { useCopy } from "../copy/use-copy.ts";
 import { appName, countLabel, FOLDERS, type Folder } from "../data/format.ts";
-import { useAppFolders, useFolderCounts } from "../data/services.tsx";
+import { useAppFolders, useFolderCounts, useServices } from "../data/services.tsx";
 import { ContactsGlyph } from "./contacts-glyph.tsx";
 import { AccountMenuSlot } from "./account-menu-slot.tsx";
 import { AgentIcon } from "../../machines/cpu-icon.tsx";
 import { useAgentNeeds } from "../../machines/agent-needs.ts";
+import { useKbAccess } from "../../kb/kb-gate.ts";
+import { KbIcon } from "../../kb/kb-icon.tsx";
 
 const FOLDER_ICONS: Record<Folder, IconName> = { all: "message", private: "user", group: "users", bot: "robot", unread: "message-dot", reply: "reply" };
 
@@ -42,14 +44,18 @@ interface FolderRailProps {
 	settings?: boolean;
 	/** "My machines" is open: its link shows as current. */
 	machines?: boolean;
+	/** Knowledge is open: its link shows as current. */
+	kb?: boolean;
 	app: string | null;
 	onFolder: (folder: Folder) => void;
 	onApp: (app: string) => void;
 }
 
-export function FolderRail({ self, folder, settings = false, machines = false, app, onFolder, onApp }: FolderRailProps) {
+export function FolderRail({ self, folder, settings = false, machines = false, kb = false, app, onFolder, onApp }: FolderRailProps) {
 	"use no memo";
 	const copy = useCopy();
+	const { transport } = useServices();
+	const kbAccess = useKbAccess(transport, self.id);
 	const counts = useFolderCounts();
 	const apps = useAppFolders();
 	return (
@@ -88,8 +94,14 @@ export function FolderRail({ self, folder, settings = false, machines = false, a
 				{copy.folders.machines}
 				<AgentBadge />
 			</Link>
+			{kbAccess.visible && (
+				<Link to={paths.kb()} className="folder" current={kb}>
+					<KbIcon />
+					{copy.folders.kb}
+				</Link>
+			)}
 			<span className="spacer" />
-			<Link to={paths.contacts()} className="folder" current={folder === null && !settings && !machines}>
+			<Link to={paths.contacts()} className="folder" current={folder === null && !settings && !machines && !kb}>
 				<ContactsGlyph />
 				{copy.folders.contacts}
 			</Link>

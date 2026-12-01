@@ -37,6 +37,7 @@ import { MachineLinksProvider } from "../machines/link/connection-provider.tsx";
 import { messageExtrasPreloads } from "./ui/message-item.tsx";
 import { ChatAvatar, Toast } from "./ui/parts.tsx";
 import { forgetSelf } from "../api/offline-self.ts";
+import { KbSaveHost } from "../kb/kb-save-host.tsx";
 
 // Settings, the console and moderation load when opened, keeping the first
 // chat screen small; once the app is idle their code is fetched ahead.
@@ -46,12 +47,15 @@ const moderationCode = preloadable(() => import("./moderation/moderation.tsx"));
 const consoleCode = preloadable(() => import("./bots/console.tsx"));
 const machinesCode = preloadable(() => import("../machines/machines-screen.tsx"));
 const feedbackPageCode = preloadable(() => import("./settings/feedback-page.tsx"));
+/** Knowledge: only when opened, never prefetched at startup (it is not in IDLE_PREFETCH). */
+const kbCode = preloadable(() => import("../kb/kb-screen.tsx"));
 const Settings = settingsCode.Component;
 const SettingsExtra = settingsExtraCode.Component;
 const Moderation = moderationCode.Component;
 const DeveloperConsole = consoleCode.Component;
 const MachinesScreen = machinesCode.Component;
 const FeedbackPage = feedbackPageCode.Component;
+const KbScreen = kbCode.Component;
 /** Advisor's mascot and the screenshot shortcut, on every screen once loaded: only their loader's chunk is named here. */
 const AfterStart = lazy(() => import("./after-start.tsx"));
 
@@ -116,6 +120,8 @@ function screenParts(route: Route, services: Services): Promise<unknown>[] {
 			return [settingsCode.preload(), consoleCode.preload(), myBotsData(services.bots, route.view.page === "bot" ? route.view.botId : 0).promise];
 		case "machines":
 			return [machinesCode.preload()];
+		case "kb":
+			return [kbCode.preload()];
 		case "moderation":
 		case "feedback":
 		case "announcements":
@@ -313,6 +319,7 @@ export default function MessagingRoot({ self, route, transport, onSelfChange, on
 				</Suspense>
 			</MachineLinksProvider>
 			<Toast />
+			<KbSaveHost />
 			<AppBadge />
 		</ServicesContext>
 	);
@@ -386,10 +393,13 @@ function Screen({ self, route, onSelfChange, onSignOut, moderator }: ScreenProps
 		case "machines":
 			screen = <MachinesScreen view={route.view} />;
 			break;
+		case "kb":
+			screen = <KbScreen view={route.view} />;
+			break;
 	}
 	return (
 		<div className="app-frame folders">
-			<FolderRail self={self} folder={null} app={null} settings={inSettingsFrame(route)} machines={route.name === "machines"} onFolder={openFolder} onApp={openApp} />
+			<FolderRail self={self} folder={null} app={null} settings={inSettingsFrame(route)} machines={route.name === "machines"} kb={route.name === "kb"} onFolder={openFolder} onApp={openApp} />
 			<TopBar self={self} route={route} />
 			<LoaderBoundary key={route.name}>
 				<Ready parts={parts}>{screen}</Ready>

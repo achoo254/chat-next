@@ -1,0 +1,114 @@
+// Knowledge's own column (approved mockup KbNav.dc.html): Tìm kiếm, Gần đây,
+// Đã ghim, Bộ sưu tập with the top-level collections under it, Thư viện,
+// Tải lên, Thùng rác, with their counts; the + opens uploading or a new
+// collection. «Trí nhớ» comes with the AI tools, not here. Wide screens only;
+// phones reach the same pages from Knowledge's first page.
+import { useState } from "react";
+import { Icon } from "../components/screen-icons.tsx";
+import { Link, navigate, paths, type KbView } from "../router.tsx";
+import { CollectionTree, libraryRoots } from "./kb-model.ts";
+import { useCollections, useDocuments, useKb, usePins, useTrash } from "./kb-data.ts";
+import { NewCollectionDialog, PopMenu } from "./kb-dialogs.tsx";
+import { useKbCopy } from "./use-kb-copy.ts";
+
+function countOf<T>(query: { status: string; value?: readonly T[] }): string {
+	return query.status === "ready" && query.value !== undefined ? String(query.value.length) : "";
+}
+
+export function KbNav({ view }: { view: KbView }) {
+	const copy = useKbCopy();
+	const { status } = useKb();
+	const documents = useDocuments();
+	const collections = useCollections();
+	const pins = usePins();
+	const trash = useTrash();
+	const [creating, setCreating] = useState(false);
+	const tree = collections.status === "ready" ? new CollectionTree(collections.value) : new CollectionTree([]);
+	const docs = documents.status === "ready" ? documents.value : [];
+	const library = libraryRoots(tree, docs);
+	const shelf = tree.children("").filter((c) => !library.has(c.id));
+	const libraryCount = docs.filter((d) => d.scope === "library").length;
+	const page = view.page;
+	const openCollection = view.page === "collection" ? view.id : "";
+	return (
+		<nav className="kb-nav" aria-label={copy.nav.label}>
+			<div className="kb-nav-head">
+				<h1>{copy.title}</h1>
+				{status.writable && (
+					<CreateMenu
+						onUpload={() => navigate(paths.kbUploads())}
+						onCollection={() => setCreating(true)}
+					/>
+				)}
+			</div>
+			<Link to={paths.kbSearch()} className="kb-nav-item" current={(page === "search")}>
+				<span>{copy.nav.search}</span>
+			</Link>
+			<Link to={paths.kb()} className="kb-nav-item" current={(page === "recent")}>
+				<span>{copy.nav.recent}</span>
+			</Link>
+			<Link to={paths.kbPinned()} className="kb-nav-item" current={(page === "pinned")}>
+				<span>{copy.nav.pinned}</span>
+				<span className="kb-count">{countOf(pins)}</span>
+			</Link>
+			<Link to={paths.kbCollections()} className="kb-nav-item kb-nav-group" current={(page === "collections")}>
+				<span>{copy.nav.collections}</span>
+				<span className="kb-count">{collections.status === "ready" ? String(shelf.length) : ""}</span>
+			</Link>
+			{shelf.map((c) => (
+				<Link key={c.id} to={paths.kbCollection(c.id)} className="kb-nav-item kb-nav-sub" current={(openCollection === c.id)}>
+					<span>{c.name}</span>
+					<span className="kb-count">{docs.filter((d) => tree.root(d.collectionId)?.id === c.id).length || ""}</span>
+				</Link>
+			))}
+			<Link to={paths.kbLibrary()} className="kb-nav-item kb-nav-group" current={(page === "library" || library.has(openCollection))}>
+				<span>{copy.nav.library}</span>
+				<span className="kb-count">{documents.status === "ready" ? String(libraryCount) : ""}</span>
+			</Link>
+			<Link to={paths.kbUploads()} className="kb-nav-item kb-nav-group" current={(page === "uploads")}>
+				<span>{copy.nav.uploads}</span>
+			</Link>
+			<Link to={paths.kbTrash()} className="kb-nav-item" current={(page === "trash")}>
+				<span>{copy.nav.trash}</span>
+				<span className="kb-count">{countOf(trash) === "0" ? "" : countOf(trash)}</span>
+			</Link>
+			<p className="kb-nav-note">{copy.nav.offlineNote}</p>
+			{creating && <NewCollectionDialog parentId="" onClose={() => setCreating(false)} />}
+		</nav>
+	);
+}
+
+/** The + of the column: upload files or create a collection. */
+function CreateMenu({ onUpload, onCollection }: { onUpload: () => void; onCollection: () => void }) {
+	const copy = useKbCopy();
+	return (
+		<PopMenu label={copy.nav.create} icon="plus" className="kb-create">
+			{(close) => (
+				<>
+					<button
+						type="button"
+						className="kb-menu-item"
+						onClick={() => {
+							close();
+							onUpload();
+						}}
+					>
+						<Icon name="upload" small />
+						{copy.nav.createUpload}
+					</button>
+					<button
+						type="button"
+						className="kb-menu-item"
+						onClick={() => {
+							close();
+							onCollection();
+						}}
+					>
+						<Icon name="plus" small />
+						{copy.nav.createCollection}
+					</button>
+				</>
+			)}
+		</PopMenu>
+	);
+}

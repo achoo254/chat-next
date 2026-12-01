@@ -755,6 +755,7 @@ export const viScreens = {
 		reply: "Trả lời",
 		forward: "Chuyển tiếp",
 		saveToCloud: "Lưu vào Cloud của tôi",
+		saveToKb: "Lưu vào Knowledge",
 		savedToCloud: "Đã lưu vào Cloud của tôi",
 		/** Copies only the part of the message's text selected with the mouse. */
 		copySelected: "Sao chép đoạn đã chọn",

@@ -1,0 +1,319 @@
+// Connect implementation of KbApi (see kb-api.ts). Loaded once the app is
+// idle (the switch the sidebar needs) and with the Knowledge screens, never
+// with the first chat screen.
+import { Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
+import { fromJson, type JsonValue } from "@bufbuild/protobuf";
+import {
+	KbDocumentKind,
+	KbScope as WireScope,
+	KbSearchScope as WireSearchScope,
+	KbService,
+	KbState,
+	UploadKbFileResponseSchema,
+	type GetKbStatusResponse,
+	type KbCollection as WireCollection,
+	type KbDocument as WireDocument,
+	type KbFile as WireFile,
+} from "@achoo254/chat-proto/kb";
+import {
+	KbError,
+	type KbApi,
+	type KbCollection,
+	type KbDocument,
+	type KbErrorKind,
+	type KbFile,
+	type KbKind,
+	type KbSaved,
+	type KbSearchScope,
+	type KbStateName,
+	type KbStatus,
+	type UploadRequest,
+} from "./kb-api.ts";
+
+/** int64 fields below 2^53 by the API's ID convention (ADR 0001). */
+function num(value: bigint): number {
+	const n = Number(value);
+	return Number.isSafeInteger(n) ? n : 0;
+}
+
+const STATES: Readonly<Record<KbState, KbStateName>> = {
+	[KbState.UNSPECIFIED]: "unknown",
+	[KbState.LEGACY]: "legacy",
+	[KbState.FROZEN]: "frozen",
+	[KbState.CHAT_READ]: "chat-read",
+	[KbState.CHAT]: "chat",
+};
+
+const KINDS: Partial<Record<KbDocumentKind, KbKind>> = {
+	[KbDocumentKind.NOTE]: "note",
+	[KbDocumentKind.PROCESS]: "process",
+	[KbDocumentKind.OFFICE]: "file",
+	[KbDocumentKind.LAB]: "lab",
+	[KbDocumentKind.WEB]: "web",
+	[KbDocumentKind.JOURNEY]: "journey",
+};
+
+const SEARCH_SCOPES: Readonly<Record<KbSearchScope, WireSearchScope>> = {
+	personal: WireSearchScope.PERSONAL,
+	library: WireSearchScope.LIBRARY,
+	all: WireSearchScope.ALL,
+};
+
+export function toStatus(r: GetKbStatusResponse): KbStatus {
+	return {
+		state: STATES[r.state] ?? "unknown",
+		hold: r.hold,
+		readable: r.readable,
+		writable: r.writable,
+		filesEnabled: r.filesEnabled,
+		maxFileBytes: num(r.maxFileBytes),
+		trashDays: r.trashDays,
+	};
+}
+
+function toFile(f: WireFile): KbFile {
+	return {
+		id: f.id,
+		documentId: f.documentId,
+		name: f.name,
+		mime: f.mime,
+		size: num(f.size),
+		createdAt: num(f.createdAt),
+		text: f.text === undefined ? null : { state: f.text.state, status: f.text.status, missing: [...f.text.missing] },
+	};
+}
+
+export function toDocument(d: WireDocument): KbDocument {
+	return {
+		id: d.id,
+		ownerId: num(d.ownerId),
+		scope: d.scope === WireScope.LIBRARY ? "library" : "personal",
+		collectionId: d.collectionId,
+		title: d.title,
+		kind: KINDS[d.kind] ?? "note",
+		lang: d.lang,
+		translationGroupId: d.translationGroupId,
+		isPublic: d.isPublic,
+		indexable: d.indexable,
+		hiddenFromAi: d.hiddenFromAi,
+		authorName: d.authorName,
+		sortOrder: d.sortOrder,
+		version: d.version,
+		tags: [...d.tags],
+		createdAt: num(d.createdAt),
+		updatedAt: num(d.updatedAt),
+		deletedAt: num(d.deletedAt),
+		purgeAt: num(d.purgeAt),
+		file: d.file === undefined ? null : toFile(d.file),
+	};
+}
+
+function toCollection(c: WireCollection): KbCollection {
+	return {
+		id: c.id,
+		parentId: c.parentId,
+		name: c.name,
+		sortOrder: c.sortOrder,
+		hiddenFromAi: c.hiddenFromAi,
+		createdAt: num(c.createdAt),
+		updatedAt: num(c.updatedAt),
+	};
+}
+
+function required<T>(value: T | undefined): T {
+	if (value === undefined) throw new KbError("other", "the server answered without the expected field");
+	return value;
+}
+
+/** Refusals are told by the word before the colon of their message (kb.proto). */
+const WORDS: Readonly<Record<string, KbErrorKind>> = {
+	kb_disabled: "disabled",
+	kb_closed: "closed",
+	kb_not_found: "not_found",
+	kb_forbidden: "forbidden",
+	kb_conflict: "conflict",
+	kb_invalid: "invalid",
+	kb_op_reused: "op_reused",
+	kb_unsupported_type: "unsupported_type",
+	kb_wrong_content: "wrong_content",
+	kb_encrypted: "encrypted",
+	kb_unsafe_archive: "unsafe_archive",
+	kb_too_large: "too_large",
+	kb_storage_full: "storage_full",
+	kb_files_off: "files_off",
+	kb_no_file: "no_file",
+	kb_duplicate: "duplicate",
+};
+
+function wordKind(message: string): KbErrorKind | null {
+	const word = /^(kb_[a-z_]+)/.exec(message.trim())?.[1];
+	return word === undefined ? null : (WORDS[word] ?? null);
+}
+
+/**
+ * The server was not reached or did not answer: a gateway error, a call past
+ * its deadline, or a fetch that failed (Connect wraps fetch's TypeError as
+ * Unknown, which a plain server error also is, so the cause tells them apart).
+ */
+function unreachable(e: ConnectError): boolean {
+	return e.code === Code.Unavailable || e.code === Code.DeadlineExceeded || (e.code === Code.Unknown && e.cause instanceof TypeError);
+}
+
+/** The KbError of a failed call. */
+export function kbError(err: unknown): KbError {
+	if (err instanceof KbError) return err;
+	const e = ConnectError.from(err);
+	const word = wordKind(e.rawMessage);
+	if (word !== null) return new KbError(word, e.rawMessage);
+	if (e.code === Code.Canceled) return new KbError("canceled");
+	if (unreachable(e)) return new KbError("network");
+	return new KbError("other", e.rawMessage);
+}
+
+async function call<T>(run: () => Promise<T>): Promise<T> {
+	try {
+		return await run();
+	} catch (err) {
+		throw kbError(err);
+	}
+}
+
+function savedOf(r: { document?: WireDocument | undefined; duplicates: readonly WireFile[] }): KbSaved {
+	return { document: r.document === undefined ? null : toDocument(r.document), duplicates: r.duplicates.map(toFile) };
+}
+
+function parseJson(text: string): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return null;
+	}
+}
+
+/** PUTs the bytes to the short-lived upload URL, reporting progress; the answer is UploadKbFileResponse as JSON. */
+function put(url: string, request: UploadRequest): Promise<KbSaved> {
+	return new Promise((resolve, reject) => {
+		const xhr = new XMLHttpRequest();
+		xhr.open("PUT", url);
+		xhr.responseType = "text";
+		xhr.upload.onprogress = (event) => {
+			if (event.lengthComputable && event.total > 0) request.onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+		};
+		xhr.onerror = () => reject(new KbError("network"));
+		xhr.onabort = () => reject(new KbError("canceled"));
+		xhr.onload = () => {
+			const body = parseJson(xhr.responseText);
+			// 200, and 409 with the duplicates, both carry UploadKbFileResponse.
+			if ((xhr.status === 200 || xhr.status === 409) && body !== null && typeof body === "object" && !("code" in body)) {
+				try {
+					resolve(savedOf(fromJson(UploadKbFileResponseSchema, body as JsonValue, { ignoreUnknownFields: true })));
+				} catch {
+					reject(new KbError("other", "the upload answered something unreadable"));
+				}
+				return;
+			}
+			const code = body !== null && typeof body === "object" && "code" in body && typeof body.code === "string" ? body.code : "";
+			reject(new KbError(wordKind(code) ?? (xhr.status >= 500 ? "network" : "other"), code));
+		};
+		const abort = () => xhr.abort();
+		if (request.signal.aborted) {
+			reject(new KbError("canceled"));
+			return;
+		}
+		request.signal.addEventListener("abort", abort, { once: true });
+		xhr.onloadend = () => request.signal.removeEventListener("abort", abort);
+		xhr.send(request.file);
+	});
+}
+
+function createKbClient(transport: Transport): KbApi {
+	const rpc = createClient(KbService, transport);
+	return {
+		status: () => call(async () => toStatus(await rpc.getKbStatus({}))),
+		documents: () => call(async () => (await rpc.listKbDocuments({})).documents.map(toDocument)),
+		collections: () => call(async () => (await rpc.listKbCollections({})).collections.map(toCollection)),
+		pins: () => call(async () => (await rpc.listKbPins({})).documents.map(toDocument)),
+		trash: () => call(async () => (await rpc.listKbTrash({})).documents.map(toDocument)),
+		document: (id) =>
+			call(async () => {
+				const r = await rpc.getKbDocument({ id });
+				return {
+					document: toDocument(required(r.document)),
+					markdown: r.markdown,
+					outgoing: r.outgoing.map((l) => ({ documentId: l.documentId, title: l.title })),
+					backlinks: r.backlinks.map((l) => ({ documentId: l.documentId, title: l.title })),
+					sources: r.sources.map((s) => ({ chatId: num(s.chatId), seq: num(s.seq), savedAt: num(s.savedAt) })),
+					imageUrls: { ...r.imageUrls },
+				};
+			}),
+		search: (query, scope, offset) =>
+			call(async () => {
+				const r = await rpc.searchKb({ query, scope: SEARCH_SCOPES[scope], limit: 20, offset });
+				return {
+					hits: r.hits.flatMap((h) =>
+						h.document === undefined
+							? []
+							: [{ document: toDocument(h.document), anchor: h.anchor, heading: h.heading, snippet: h.snippet.map((p) => ({ text: p.text, match: p.match })), exact: h.exact }],
+					),
+					nextOffset: r.nextOffset,
+					suggestion: r.suggestion,
+				};
+			}),
+		setPinned: (id, pinned, opId) =>
+			call(async () => {
+				await rpc.setKbPinned({ id, pinned, opId });
+			}),
+		moveDocument: (id, collectionId, opId) => call(async () => toDocument(required((await rpc.moveKbDocument({ id, collectionId, sortOrder: 0, opId })).document))),
+		createCollection: (name, parentId, opId) =>
+			call(async () => toCollection(required((await rpc.createKbCollection({ name, parentId, sortOrder: 0, opId })).collection))),
+		trashDocument: (id, opId) => call(async () => toDocument(required((await rpc.trashKbDocument({ id, opId })).document))),
+		restoreDocument: (id, opId) => call(async () => toDocument(required((await rpc.restoreKbDocument({ id, opId })).document))),
+		purgeDocument: (id, opId) =>
+			call(async () => {
+				await rpc.purgeKbDocument({ id, opId });
+			}),
+		setDocumentHidden: (id, hidden, opId) => call(async () => toDocument(required((await rpc.setKbDocumentHiddenFromAI({ id, hidden, opId })).document))),
+		setCollectionHidden: (id, hidden, opId) =>
+			call(async () => toCollection(required((await rpc.setKbCollectionHiddenFromAI({ id, hidden, opId })).collection))),
+		saveFromMessage: (request) =>
+			call(async () =>
+				savedOf(
+					await rpc.saveKbFromMessage({
+						chatId: BigInt(request.chatId),
+						seq: BigInt(request.seq),
+						file: request.file,
+						title: request.title,
+						collectionId: request.collectionId,
+						keepDuplicate: request.keepDuplicate,
+						opId: request.opId,
+					}),
+				),
+			),
+		upload: async (request) => {
+			const target = await call(() =>
+				rpc.createKbUpload({
+					name: request.file.name,
+					size: BigInt(request.file.size),
+					collectionId: request.collectionId,
+					hiddenFromAi: request.hiddenFromAi,
+					keepDuplicate: request.keepDuplicate,
+					opId: request.opId,
+				}),
+			);
+			return put(target.url, request);
+		},
+		fileUrl: (fileId) => call(async () => (await rpc.getKbFileUrl({ fileId })).url),
+	};
+}
+
+const clients = new WeakMap<Transport, KbApi>();
+
+/** The knowledge base calls on `transport`, one client per transport. */
+export function kbClient(transport: Transport): KbApi {
+	let client = clients.get(transport);
+	if (client === undefined) {
+		client = createKbClient(transport);
+		clients.set(transport, client);
+	}
+	return client;
+}

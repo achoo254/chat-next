@@ -1,0 +1,170 @@
+// "Tìm kiếm" (approved mockup Search.dc.html): keyword search on the server,
+// in «Của tôi» first; «Thư viện» and «Tất cả» are the user's own choice, and
+// every scope holds only the user's own documents. Words match with or
+// without their accents. When nothing matches, the server may offer a close
+// word («Có phải bạn muốn tìm…»), which is only a suggestion: the query is
+// never changed behind the user's back. Excerpts are text, never markup.
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Icon } from "../components/screen-icons.tsx";
+import { Link, navigate, paths, useSearch } from "../router.tsx";
+import { KbError, type KbSearchHit, type KbSearchScope } from "./kb-api.ts";
+import { stateLabel } from "./kb-doc-row.tsx";
+import { useCollections, useKb } from "./kb-data.ts";
+import { CollectionTree, kindLabel } from "./kb-model.ts";
+import { PageHead } from "./kb-page-head.tsx";
+import { passageAnchor } from "./kb-sections.ts";
+import { ErrorState, LoadingState } from "./kb-states.tsx";
+import { useKbCopy } from "./use-kb-copy.ts";
+
+const MAX_CHARS = 200;
+const MAX_WORDS = 8;
+const SCOPES: readonly KbSearchScope[] = ["personal", "library", "all"];
+
+/** Whether the server takes the query (kb.proto SearchKbRequest bounds). */
+export function queryFits(query: string): boolean {
+	return query.length <= MAX_CHARS && query.split(/\s+/).filter((w) => w !== "").length <= MAX_WORDS;
+}
+
+type Results =
+	| { readonly status: "loading" }
+	| { readonly status: "error"; readonly error: KbError }
+	| { readonly status: "ready"; readonly hits: readonly KbSearchHit[]; readonly nextOffset: number; readonly suggestion: string; readonly more: boolean };
+
+export function SearchPage() {
+	const copy = useKbCopy();
+	const { api } = useKb();
+	const search = useSearch();
+	const query = (new URLSearchParams(search).get("q") ?? "").trim();
+	const [scope, setScope] = useState<KbSearchScope>("personal");
+	const [draft, setDraft] = useState({ for: query, text: query });
+	const text = draft.for === query ? draft.text : query;
+	const [attempt, setAttempt] = useState(0);
+	// Each answer is kept with the search it answers; another search shows the loader until its own is in.
+	const [answer, setAnswer] = useState<{ readonly key: string; readonly results: Results }>({ key: "", results: { status: "loading" } });
+	const searchKey = `${scope}\n${String(attempt)}\n${query}`;
+	const results: Results = answer.key === searchKey ? answer.results : { status: "loading" };
+	const setResults = (next: Results) => setAnswer({ key: searchKey, results: next });
+	const collections = useCollections();
+	const tree = new CollectionTree(collections.status === "ready" ? collections.value : []);
+	const fits = queryFits(query);
+
+	useEffect(() => {
+		if (query === "" || !queryFits(query)) return;
+		let active = true;
+		const key = `${scope}\n${String(attempt)}\n${query}`;
+		api.search(query, scope, 0).then(
+			(r) => {
+				if (active) setAnswer({ key, results: { status: "ready", hits: r.hits, nextOffset: r.nextOffset, suggestion: r.suggestion, more: false } });
+			},
+			(err: unknown) => {
+				if (active) setAnswer({ key, results: { status: "error", error: err instanceof KbError ? err : new KbError("other") } });
+			},
+		);
+		return () => {
+			active = false;
+		};
+	}, [api, query, scope, attempt]);
+
+	const loadMore = () => {
+		if (results.status !== "ready" || results.nextOffset === 0) return;
+		const before = results;
+		setResults({ ...before, more: true });
+		api.search(query, scope, before.nextOffset).then(
+			(r) => setResults({ status: "ready", hits: [...before.hits, ...r.hits], nextOffset: r.nextOffset, suggestion: "", more: false }),
+			() => setResults({ ...before, more: false }),
+		);
+	};
+
+	const submit = (event: FormEvent) => {
+		event.preventDefault();
+		navigate(paths.kbSearch(text.trim()), { replace: true });
+	};
+
+	let body: ReactNode;
+	if (query === "") body = <p className="muted">{copy.search.start}</p>;
+	else if (!fits)
+		body = (
+			<p className="note warn" role="alert">
+				{copy.search.tooLong}
+			</p>
+		);
+	else if (results.status === "loading") body = <LoadingState />;
+	else if (results.status === "error") body = <ErrorState error={results.error} onRetry={() => setAttempt((n) => n + 1)} />;
+	else {
+		const none = results.hits.length === 0;
+		body = (
+			<>
+				<p className="muted" aria-live="polite">
+					{none ? copy.search.none : copy.search.summary(results.hits.length, scope, results.nextOffset !== 0)}
+					{none && scope === "personal" && ` ${copy.search.noneLibrary}`}
+				</p>
+				{results.suggestion !== "" && (
+					<p className="kb-suggest">
+						{copy.search.suggest}{" "}
+						<Link to={paths.kbSearch(results.suggestion)}>
+							<strong>{results.suggestion}</strong>
+						</Link>
+						?
+					</p>
+				)}
+				<ol className="kb-hits">
+					{results.hits.map((hit, i) => (
+						<li key={`${hit.document.id}:${hit.anchor}:${i}`}>
+							<Link to={paths.kbDoc(hit.document.id, hit.anchor === "" ? "" : passageAnchor(hit.anchor))} className="kb-hit">
+								<strong>{hit.document.title}</strong>
+								{hit.heading !== "" && <span className="kb-hit-heading">{hit.heading}</span>}
+								<span className="kb-hit-snippet">
+									{hit.snippet.map((part, j) => (part.match ? <mark key={j}>{part.text}</mark> : <span key={j}>{part.text}</span>))}
+								</span>
+								<span className="muted kb-hit-meta">
+									{[
+										hit.document.scope === "library" ? copy.badge.library : "",
+										hit.document.collectionId === "" ? "" : (tree.get(hit.document.collectionId)?.name ?? ""),
+										kindLabel(hit.document, copy),
+										stateLabel(hit.document, tree, copy),
+									]
+										.filter((part) => part !== "")
+										.join(" · ")}
+								</span>
+							</Link>
+						</li>
+					))}
+				</ol>
+				{results.nextOffset !== 0 && (
+					<button type="button" className="btn" aria-busy={results.more} onClick={loadMore}>
+						{copy.search.more}
+					</button>
+				)}
+			</>
+		);
+	}
+
+	return (
+		<div className="kb-page kb-search">
+			<PageHead title={copy.search.title} />
+			<form role="search" onSubmit={submit} className="kb-search-form">
+				<label className="search-field">
+					<Icon name="search" small />
+					<span className="sr-only">{copy.search.label}</span>
+					<input
+						type="search"
+						value={text}
+						placeholder={copy.search.placeholder}
+						enterKeyHint="search"
+						maxLength={MAX_CHARS}
+						onChange={(event) => setDraft({ for: query, text: event.target.value })}
+					/>
+				</label>
+			</form>
+			<div className="kb-scopes" role="group" aria-label={copy.search.scopeLabel}>
+				{SCOPES.map((s) => (
+					<button key={s} type="button" className={scope === s ? "btn btn-sm btn-primary" : "btn btn-sm"} aria-pressed={scope === s} onClick={() => setScope(s)}>
+						{copy.search.scopes[s]}
+					</button>
+				))}
+			</div>
+			<p className="kb-note">{copy.search.keywordNote}</p>
+			{body}
+		</div>
+	);
+}
