@@ -21,7 +21,7 @@ import (
 // kbTables is every table the knowledge base set creates (the version table
 // aside).
 var kbTables = []string{
-	"chat_ai_snapshots", "chat_sources", "collections", "documents", "files", "links", "memory_undos",
+	"article_images", "chat_ai_snapshots", "chat_sources", "collections", "documents", "files", "links", "memory_undos",
 	"operations", "pins", "reading_progress", "share_links", "tags", "versions",
 }
 
@@ -66,8 +66,8 @@ func chatProvider(t *testing.T, db *sql.DB, set fs.FS) *goose.Provider {
 	return p
 }
 
-// previousRelease is the chat's migration set without the knowledge base
-// schema: what the binary before this release embeds.
+// previousRelease is the chat's migration set before the knowledge base
+// schema and what came with it: what the binary before it embeds.
 func previousRelease(t *testing.T) fs.FS {
 	t.Helper()
 	files, err := fs.Glob(migrations.FS, "*.sql")
@@ -76,7 +76,7 @@ func previousRelease(t *testing.T) fs.FS {
 	}
 	m := fstest.MapFS{}
 	for _, name := range files {
-		if strings.HasPrefix(name, "0102_") {
+		if name >= "0102_" {
 			continue
 		}
 		b, err := fs.ReadFile(migrations.FS, name)
@@ -109,7 +109,7 @@ func TestMigrateEmptyDatabase(t *testing.T) {
 	if err := db.QueryRow(`SELECT max(version_id) FROM kb.goose_db_version WHERE is_applied`).Scan(&kbVersion); err != nil {
 		t.Fatal(err)
 	}
-	if kbVersion != 1 {
+	if kbVersion != 3 {
 		t.Fatalf("kb version %d", kbVersion)
 	}
 	var anchors int

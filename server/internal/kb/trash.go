@@ -81,8 +81,9 @@ func (s *Service) ListTrash(ctx context.Context, v Viewer) ([]Document, error) {
 }
 
 // PurgeFromTrash deletes v's document in the trash for good, before its 30
-// days are up: its versions, tags, pins, links, sources and reading
-// positions go with it.
+// days are up: its versions, tags, pins, links, sources, reading positions
+// and files go with it. The files' objects are deleted after the commit
+// (CollectObjects); while a backup runs they wait in the queue.
 func (s *Service) PurgeFromTrash(ctx context.Context, v Viewer, id, opID string) error {
 	req := struct {
 		ID string `json:"id"`
@@ -92,15 +93,21 @@ func (s *Service) PurgeFromTrash(ctx context.Context, v Viewer, id, opID string)
 		if err != nil {
 			return false, err
 		}
-		return true, deleteDocuments(ctx, tx, []string{d.ID})
+		return true, deleteDocuments(ctx, tx, s.tenantID, []string{d.ID})
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	// The purge stands; objects left now go on a later run.
+	_, _ = s.CollectObjects(ctx)
+	return nil
 }
 
 // deleteDocuments deletes documents ids and everything that refers to
-// them. The foreign keys cascade too; the explicit deletes keep the purge
-// independent of them.
-func deleteDocuments(ctx context.Context, tx pgx.Tx, ids []string) error {
+// them, and queues the objects of their files for deletion (after the
+// rows, by CollectObjects). The foreign keys cascade too; the explicit
+// deletes keep the purge independent of them.
+func deleteDocuments(ctx context.Context, tx pgx.Tx, tenantID string, ids []string) error {
 	for _, q := range []string{
 		`DELETE FROM kb.links WHERE source_id = ANY($1::uuid[]) OR target_id = ANY($1::uuid[])`,
 		`DELETE FROM kb.versions WHERE document_id = ANY($1::uuid[])`,
@@ -110,11 +117,18 @@ func deleteDocuments(ctx context.Context, tx pgx.Tx, ids []string) error {
 		`DELETE FROM kb.chat_sources WHERE document_id = ANY($1::uuid[])`,
 		`DELETE FROM kb.memory_undos WHERE document_id = ANY($1::uuid[])`,
 		`DELETE FROM kb.share_links WHERE document_id = ANY($1::uuid[])`,
-		`DELETE FROM kb.documents WHERE id = ANY($1::uuid[])`,
+		`DELETE FROM kb.article_images WHERE document_id = ANY($1::uuid[])`,
 	} {
 		if _, err := tx.Exec(ctx, q, ids); err != nil {
 			return fmt.Errorf("kb: purge: %w", err)
 		}
+	}
+	// Versions and images no longer refer to the files: they go next.
+	if _, err := trashFiles(ctx, tx, `document_id = ANY($2::uuid[])`, tenantID, ids); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM kb.documents WHERE id = ANY($1::uuid[])`, ids); err != nil {
+		return fmt.Errorf("kb: purge: %w", err)
 	}
 	return nil
 }
@@ -124,6 +138,10 @@ type PurgeResult struct {
 	Documents  int
 	Undos      int
 	Operations int
+	// PendingFiles are files whose write never finished (queued with
+	// their objects); Objects the stored objects deleted.
+	PendingFiles int
+	Objects      int
 }
 
 // purgeHook is called after each committed purge batch (tests).
@@ -133,7 +151,9 @@ var purgeHook = func(int) error { return nil }
 // in the trash for TrashDays or more, in batches of their own transactions,
 // then the memory undo tokens past their time and the operation ids past
 // theirs. Interrupted, it leaves whole batches done and the next run goes on
-// from there. It writes only while the switch accepts content writes.
+// from there. Files whose write never finished go too, and the queued
+// objects of deleted files are deleted while no backup runs. It writes only
+// while the switch accepts content writes.
 func (s *Service) PurgeExpired(ctx context.Context) (PurgeResult, error) {
 	var res PurgeResult
 	now := s.now()
@@ -156,7 +176,7 @@ func (s *Service) PurgeExpired(ctx context.Context) (PurgeResult, error) {
 			if n == 0 {
 				return nil
 			}
-			return deleteDocuments(ctx, tx, ids)
+			return deleteDocuments(ctx, tx, s.tenantID, ids)
 		})
 		if err != nil {
 			return res, err
@@ -189,5 +209,12 @@ func (s *Service) PurgeExpired(ctx context.Context) (PurgeResult, error) {
 		res.Operations = int(tag.RowsAffected())
 		return nil
 	})
+	if err != nil {
+		return res, err
+	}
+	if res.PendingFiles, err = s.trashPendingFiles(ctx); err != nil {
+		return res, err
+	}
+	res.Objects, err = s.CollectObjects(ctx)
 	return res, err
 }

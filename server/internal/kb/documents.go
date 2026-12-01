@@ -81,31 +81,38 @@ func (s *Service) CreateDocument(ctx context.Context, v Viewer, in NewDocument, 
 	if !in.Scope.valid() {
 		return Document{}, invalid("scope must be personal or library")
 	}
+	checked := in
+	checked.Title = title
 	return writeOnce(ctx, s, v, opID, "create_document", in, func(tx pgx.Tx) (Document, error) {
-		var collection *string
-		if in.CollectionID != "" {
-			id, err := s.ownCollection(ctx, tx, v, in.CollectionID)
-			if err != nil {
-				return Document{}, err
-			}
-			collection = &id
-		}
-		id := newUUID()
-		now := s.now()
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO kb.documents (id, tenant_id, owner_id, scope, collection_id, title, kind, lang, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`,
-			id, s.tenantID, v.UserID, string(in.Scope), collection, title, in.Kind, in.Lang, now); err != nil {
-			return Document{}, fmt.Errorf("kb: create document: %w", err)
-		}
-		if err := insertVersion(ctx, tx, id, 1, title, in.Markdown, v.UserID, "editor", "", 0, now); err != nil {
-			return Document{}, err
-		}
-		if err := s.rebuildLinks(ctx, tx, id, v.UserID, in.Lang, in.Markdown); err != nil {
-			return Document{}, err
-		}
-		return s.reload(ctx, tx, id)
+		return s.insertDocument(ctx, tx, v, checked)
 	})
+}
+
+// insertDocument writes a checked new document of v with its version 1.
+func (s *Service) insertDocument(ctx context.Context, tx pgx.Tx, v Viewer, in NewDocument) (Document, error) {
+	var collection *string
+	if in.CollectionID != "" {
+		id, err := s.ownCollection(ctx, tx, v, in.CollectionID)
+		if err != nil {
+			return Document{}, err
+		}
+		collection = &id
+	}
+	id := newUUID()
+	now := s.now()
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO kb.documents (id, tenant_id, owner_id, scope, collection_id, title, kind, lang, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`,
+		id, s.tenantID, v.UserID, string(in.Scope), collection, in.Title, in.Kind, in.Lang, now); err != nil {
+		return Document{}, fmt.Errorf("kb: create document: %w", err)
+	}
+	if err := insertVersion(ctx, tx, id, 1, in.Title, in.Markdown, v.UserID, "editor", "", 0, now); err != nil {
+		return Document{}, err
+	}
+	if err := s.rebuildLinks(ctx, tx, id, v.UserID, in.Lang, in.Markdown); err != nil {
+		return Document{}, err
+	}
+	return s.reload(ctx, tx, id)
 }
 
 func insertVersion(ctx context.Context, tx pgx.Tx, docID string, version int, title, markdown string, author int64, via, summary string, restoredFrom int, now time.Time) error {
