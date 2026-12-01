@@ -3,7 +3,9 @@
 // from what the account already has (nothing is stored); the first one still
 // open is the current step, with what it needs and its button, the later
 // ones wait greyed with the reason. Once all three are done the column shows
-// the project tree alone.
+// the project tree alone. Sessions live on the machines: while one cannot
+// answer, none seen is not "no session yet", so the column says which
+// machines are out of reach instead of walking the user through the start.
 import type { ReactNode } from "react";
 import { Icon } from "../components/screen-icons.tsx";
 import { Link, paths } from "../router.tsx";
@@ -14,12 +16,30 @@ export interface FirstStepsProgress {
 	machines: number;
 	projects: number;
 	sessions: number;
+	/** Short names of the machines that cannot answer now (their sessions are not seen). */
+	unreachable: readonly string[];
 }
 
 type StepId = "machine" | "project" | "session";
 
 /** Whether the account still has a step to go (the column then shows the steps). */
-export const stepsPending = (p: FirstStepsProgress): boolean => p.machines === 0 || p.projects === 0 || p.sessions === 0;
+export const stepsPending = (p: FirstStepsProgress): boolean =>
+	p.machines === 0 || p.projects === 0 || (p.sessions === 0 && p.unreachable.length === 0);
+
+/** No session seen only because the machines holding them are out of reach. */
+export const sessionsOutOfReach = (p: FirstStepsProgress): boolean =>
+	p.machines > 0 && p.projects > 0 && p.sessions === 0 && p.unreachable.length > 0;
+
+/** In place of the steps while the machines are out of reach: why the projects show no session. */
+export function SessionsOutOfReach({ machines }: { machines: readonly string[] }) {
+	const t = useMachinesCopy();
+	return (
+		<p className="mx-out-of-reach" data-id="sessions-out-of-reach" role="status">
+			<Icon name="wifi-off" small />
+			<span>{t.agent.steps.outOfReach(machines.join(", "))}</span>
+		</p>
+	);
+}
 
 export function FirstSteps({ progress, addProject }: { progress: FirstStepsProgress; addProject: ReactNode }) {
 	const t = useMachinesCopy();

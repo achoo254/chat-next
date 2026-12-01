@@ -16,10 +16,10 @@ import { Icon } from "../components/screen-icons.tsx";
 import { Link, type MachinesView } from "../router.tsx";
 import { aiPaths } from "./ai-paths.ts";
 import { useAgentProjects } from "./agent-projects-store.ts";
-import { FirstSteps, stepsPending } from "./first-steps.tsx";
+import { FirstSteps, SessionsOutOfReach, sessionsOutOfReach, stepsPending } from "./first-steps.tsx";
 import { isBlocked, isListLoading, type Conn } from "./machine-status.ts";
 import { useProjectSync, type SyncHost } from "./project-actions.ts";
-import { buildTree, locate, type Filter } from "./project-tree.ts";
+import { buildTree, locate, shortHost, type Filter } from "./project-tree.ts";
 import { movedTo, useProjectDrag } from "./project-drag.ts";
 import { LooseGroup, ProjectItem, type ProjectPlace, type TreeContext } from "./project-tree-view.tsx";
 import { projectsSupported } from "./projects-view.ts";
@@ -239,8 +239,11 @@ export function SessionSidebar({ view }: { view: MachinesView }) {
 	const directory = hub.directory();
 	// Every machine that can answer did: the account's progress (first-steps.tsx) can be told.
 	const settled = snapshot.status !== "loading" && !machines.some(isListLoading);
-	const progress = { machines: machines.length, projects: snapshot.projects.length, sessions: threads.length };
-	const showSteps = filter === "all" && directory.status === "ready" && (machines.length === 0 || settled) && stepsPending(progress);
+	const unreachable = machines.filter((m) => m.conn.kind !== "on").map((m) => shortHost(m.entry.name));
+	const progress = { machines: machines.length, projects: snapshot.projects.length, sessions: threads.length, unreachable };
+	const canTell = filter === "all" && directory.status === "ready" && (machines.length === 0 || settled);
+	const showSteps = canTell && stepsPending(progress);
+	const showOutOfReach = canTell && sessionsOutOfReach(progress);
 	// Machines that need the user ("Quản lý máy" counts them): blocked on this device, or a tunelo too old to talk to.
 	const blocked = machines.filter((m) => isBlocked(m.conn)).length;
 	const outdated = machines.filter((m) => m.conn.kind === "update").length;
@@ -269,6 +272,7 @@ export function SessionSidebar({ view }: { view: MachinesView }) {
 					return <ProjectItem key={node.project.id} node={node} open={open} onToggle={() => toggle(node.project.id, open)} ctx={ctx} place={placeOf(node.project.id)} />;
 				})}
 				{showSteps && <FirstSteps progress={progress} addProject={<AddProject machines={machines} />} />}
+				{showOutOfReach && <SessionsOutOfReach machines={unreachable} />}
 				<LooseGroup folders={tree.loose} ctx={ctx} open={looseOpen || tree.loose.some((f) => f.machine.entry.ref === current?.machine && f.threads.some((x) => x.id === current.thread))} onToggle={() => setLooseOpen((v) => !v)} />
 			</div>
 			{(archived > 0 || filter === "archived") && (

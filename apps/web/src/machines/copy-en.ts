@@ -1272,6 +1272,7 @@ export const enMachines: MachinesCopy = {
 				body: "In the project, add a workspace (a folder on your computer), then press New session to chat with the AI.",
 				locked: "Add a project first",
 			},
+			outOfReach: (machines: string) => `No sessions yet because ${machines} cannot be reached. They show again once it reconnects.`,
 			done: "Done",
 			more: "More options",
 		},
