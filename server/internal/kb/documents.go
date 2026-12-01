@@ -145,6 +145,17 @@ func (s *Service) reload(ctx context.Context, tx pgx.Tx, id string) (Document, e
 type DocumentContent struct {
 	Document
 	Markdown string `json:"markdown"`
+	// Sources are the chat messages the viewer saved it from (empty for
+	// anyone but the owner, who alone saves into it).
+	Sources []ChatSource `json:"sources"`
+}
+
+// ChatSource is a chat message a document was saved from. The message may
+// be gone, or out of the saver's reach, since.
+type ChatSource struct {
+	ChatID  int64     `json:"chat_id"`
+	Seq     int64     `json:"seq"`
+	SavedAt time.Time `json:"saved_at"`
 }
 
 // GetDocument returns a document v may read, with its latest text.
@@ -156,6 +167,9 @@ func (s *Service) GetDocument(ctx context.Context, v Viewer, id string) (Documen
 			return err
 		}
 		out.Document = d
+		if out.Sources, err = chatSources(ctx, tx, d.ID, sc.viewer); err != nil {
+			return err
+		}
 		if d.Version == 0 {
 			return nil
 		}
@@ -169,6 +183,32 @@ func (s *Service) GetDocument(ctx context.Context, v Viewer, id string) (Documen
 		return nil
 	})
 	return out, err
+}
+
+// chatSources returns the messages viewer saved document docID from, the
+// oldest first.
+func chatSources(ctx context.Context, tx pgx.Tx, docID string, viewer int64) ([]ChatSource, error) {
+	out := []ChatSource{}
+	if viewer <= 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT chat_id, seq, saved_at FROM kb.chat_sources WHERE document_id = $1 AND user_id = $2
+		ORDER BY saved_at, id`, docID, viewer)
+	if err != nil {
+		return nil, fmt.Errorf("kb: read sources: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c ChatSource
+		if err := rows.Scan(&c.ChatID, &c.Seq, &c.SavedAt); err != nil {
+			return nil, fmt.Errorf("kb: read sources: %w", err)
+		}
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("kb: read sources: %w", err)
+	}
+	return out, nil
 }
 
 // ListMyDocuments returns v's own documents outside the trash, of one scope

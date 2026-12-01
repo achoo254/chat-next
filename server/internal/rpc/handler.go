@@ -15,6 +15,7 @@ import (
 	"app.local/server/internal/bridge/engine"
 	"app.local/server/internal/chat"
 	"app.local/server/internal/hooks"
+	"app.local/server/internal/kb"
 	"app.local/server/internal/keyproof"
 	"app.local/server/internal/media"
 	"app.local/server/internal/miniapp"
@@ -75,6 +76,12 @@ type Deps struct {
 	TenantID   string
 	TenantName string
 	Logger     *slog.Logger
+
+	// KB is the knowledge base; nil when KB_ENABLED is off (KbService then
+	// answers kb_disabled). KBTransfers signs its file URLs; nil when the
+	// server keeps no media.
+	KB          *kb.Service
+	KBTransfers *KBTransfers
 }
 
 // compressMinBytes: smaller answers go out uncompressed.
@@ -83,7 +90,7 @@ const compressMinBytes = 1024
 // NewHandler returns the Connect handler for AuthService, UsersService,
 // ConfigService, ChatsService, MessagesService, UpdatesService,
 // ModerationService, IntegrationsService, MediaService, SearchService,
-// BotsService, BotAdminService, PushService, FeedbackService, PrivacyService, MachinesService, AgentProjectsService, AdvisorService, BridgeService and ReplyAssistantService. Every call passes the Origin check, the id-contract check
+// BotsService, BotAdminService, PushService, FeedbackService, PrivacyService, MachinesService, AgentProjectsService, AdvisorService, BridgeService, ReplyAssistantService and KbService. Every call passes the Origin check, the id-contract check
 // on request and response, and (except public procedures) the session check.
 func NewHandler(d Deps) (http.Handler, error) {
 	if d.Chat == nil || d.Hooks == nil || d.Bots == nil || d.BotUpdates == nil || d.MiniApp == nil || d.Push == nil || d.Privacy == nil || d.SignIn == nil {
@@ -140,6 +147,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	}, opts...))
 	mux.Handle(appv1connect.NewAdvisorServiceHandler(&advisorService{chat: d.Chat, logger: d.Logger}, opts...))
 	mux.Handle(appv1connect.NewBridgeServiceHandler(&bridgeService{engine: d.Bridge, logger: d.Logger}, opts...))
+	mux.Handle(appv1connect.NewKbServiceHandler(&kbService{kb: d.KB, transfers: d.KBTransfers, logger: d.Logger}, opts...))
 	if d.Replies != nil {
 		mux.Handle(appv1connect.NewReplyAssistantServiceHandler(&replyAssistantService{replies: d.Replies, logger: d.Logger}, opts...))
 	}

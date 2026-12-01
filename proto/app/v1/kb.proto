@@ -1,0 +1,534 @@
+syntax = "proto3";
+
+package app.v1;
+
+option go_package = "app.local/server/gen/app/v1;appv1";
+
+// ID convention (ADR 0001): every int64 field marked [jstype = JS_NUMBER]
+// always holds a value < 2^53; the server asserts the bound when serializing.
+// Documents, collections and files keep the UUIDs of the previous knowledge
+// base (ADR 0035): their ids are strings.
+
+// The Knowledge Base inside Chat (ADR 0035). Served under /rpc with the
+// user's session like every user service; there is no exception for
+// operators: everyone reads their own documents and the public ones of
+// others, and writes only their own.
+//
+// Errors carry a code word before the colon of their message:
+//   - failed_precondition kb_disabled: the server runs with KB_ENABLED off;
+//     the client hides the knowledge base.
+//   - failed_precondition kb_closed: the switch does not allow this now (the
+//     data is moving in, a restore holds it, or the server cannot vouch for
+//     its state). GetKbStatus tells which.
+//   - not_found kb_not_found: no such document (or collection, version,
+//     file) that the user may read; "exists but not yours" is never told.
+//   - permission_denied kb_forbidden: readable but not the user's to change.
+//   - aborted kb_conflict: the document changed since base_version; nothing
+//     was written. The message ends with "current_version=<n>".
+//   - invalid_argument kb_invalid, kb_op_reused, kb_unsupported_type,
+//     kb_wrong_content, kb_encrypted, kb_unsafe_archive, kb_too_large.
+//   - resource_exhausted kb_storage_full: the server disk is almost full.
+//   - failed_precondition kb_files_off: the server keeps no files.
+//   - failed_precondition kb_no_file: the message carries no file stored in
+//     the chat (a Telegram or Zalo file never downloaded); save its text.
+//
+// Every write takes an op_id (1 to 128 of A-Z a-z 0-9 . _ : -), chosen by
+// the client once per user action: the same op_id again returns the first
+// answer and changes nothing more; the same op_id with another request is
+// kb_op_reused. An empty op_id runs the write each time.
+service KbService {
+  // The switch as this user sees it: whether the knowledge base reads and
+  // writes here now. Readable without writable is the «Đang chuyển dữ liệu»
+  // screen (read, search and download still work).
+  rpc GetKbStatus(GetKbStatusRequest) returns (GetKbStatusResponse);
+
+  // The user's own documents outside the trash, of one shelf (unspecified:
+  // both), in collection and sort order.
+  rpc ListKbDocuments(ListKbDocumentsRequest) returns (ListKbDocumentsResponse);
+  // The user's collections (nested by parent_id), in tree and sort order.
+  rpc ListKbCollections(ListKbCollectionsRequest) returns (ListKbCollectionsResponse);
+  // The documents the user pinned and may still read, in pin order.
+  rpc ListKbPins(ListKbPinsRequest) returns (ListKbPinsResponse);
+  // The user's documents in the trash, the latest first.
+  rpc ListKbTrash(ListKbTrashRequest) returns (ListKbTrashResponse);
+
+  // A document the user may read with its latest text, its [[ ]] links and
+  // backlinks (only what the user may read), where the user saved it from
+  // in Chat, and short-lived URLs of its article images.
+  rpc GetKbDocument(GetKbDocumentRequest) returns (GetKbDocumentResponse);
+  // The history of a document, newest first: every version for its owner,
+  // only the current one for anyone else.
+  rpc ListKbVersions(ListKbVersionsRequest) returns (ListKbVersionsResponse);
+  // One version with its text, under the rule of ListKbVersions.
+  rpc GetKbVersion(GetKbVersionRequest) returns (GetKbVersionResponse);
+
+  // Creates a private document (note or process) with its version 1.
+  rpc CreateKbDocument(CreateKbDocumentRequest) returns (CreateKbDocumentResponse);
+  // Writes a new version made from base_version (kb_conflict when another
+  // version came since). Sending what is stored writes nothing.
+  rpc EditKbDocument(EditKbDocumentRequest) returns (EditKbDocumentResponse);
+  // Writes an old version again as a new one, made from base_version like
+  // an edit.
+  rpc RestoreKbVersion(RestoreKbVersionRequest) returns (RestoreKbVersionResponse);
+  // Puts a document into a collection (empty: the top level) at a sort
+  // position; also how documents are reordered. Its shelf and publication
+  // stay as they are.
+  rpc MoveKbDocument(MoveKbDocumentRequest) returns (MoveKbDocumentResponse);
+  // Moves a document to the other shelf: the only way its shelf changes.
+  rpc SetKbDocumentScope(SetKbDocumentScopeRequest) returns (SetKbDocumentScopeResponse);
+  // Replaces the tags of a document (at most 32 of 64 characters; repeats
+  // and case-only repeats dropped).
+  rpc SetKbDocumentTags(SetKbDocumentTagsRequest) returns (SetKbDocumentTagsResponse);
+  // Pins a document the user may read, or unpins one.
+  rpc SetKbPinned(SetKbPinnedRequest) returns (SetKbPinnedResponse);
+
+  // Creates a collection, under another of the user's (nested at most 8
+  // deep).
+  rpc CreateKbCollection(CreateKbCollectionRequest) returns (CreateKbCollectionResponse);
+  // Puts a collection under another (empty: the top level) at a sort
+  // position; never under itself or one of its own.
+  rpc MoveKbCollection(MoveKbCollectionRequest) returns (MoveKbCollectionResponse);
+
+  // Moves a document to the trash for 30 days; its share links stop for
+  // good.
+  rpc TrashKbDocument(TrashKbDocumentRequest) returns (TrashKbDocumentResponse);
+  // Takes a document out of the trash as it was (share links stay off).
+  rpc RestoreKbDocument(RestoreKbDocumentRequest) returns (RestoreKbDocumentResponse);
+  // Deletes a document in the trash for good, with its versions and files.
+  rpc PurgeKbDocument(PurgeKbDocumentRequest) returns (PurgeKbDocumentResponse);
+
+  // «Lưu vào KB»: copies a chat message the user may read now into a new
+  // private document, on the server, keeping a link to the message. file
+  // false saves its text as a note; file true saves its file (.docx, .xlsx,
+  // .pptx, .pdf or .md), with the message's caption as the note that goes
+  // with it. When the user already stores the same file and keep_duplicate
+  // is false, nothing is saved and duplicates lists the copies.
+  rpc SaveKbFromMessage(SaveKbFromMessageRequest) returns (SaveKbFromMessageResponse);
+
+  // A short-lived URL on the media host to PUT one file to (the raw bytes,
+  // at most 25 MB): the PUT answers the JSON of UploadKbFileResponse, with
+  // HTTP 409 and duplicates set when the user already stores the same bytes
+  // and keep_duplicate is false. Other refusals answer an HTTP error with the
+  // JSON {"code": "kb_…", "message": "…"}. The URL carries the request: a
+  // PUT sent again after a cut returns the first answer.
+  rpc CreateKbUpload(CreateKbUploadRequest) returns (CreateKbUploadResponse);
+  // A short-lived download URL on the media host for a file the user may
+  // read; the download checks the right again when it starts.
+  rpc GetKbFileUrl(GetKbFileUrlRequest) returns (GetKbFileUrlResponse);
+}
+
+// Where the knowledge base moves from the previous app into Chat; it only
+// moves forward to CHAT, which it never leaves.
+enum KbState {
+  // The server cannot read its state: nothing is served or written.
+  KB_STATE_UNSPECIFIED = 0;
+  // The previous app reads and writes; Chat serves nothing.
+  KB_STATE_LEGACY = 1;
+  // Being copied into Chat; the previous app still reads.
+  KB_STATE_FROZEN = 2;
+  // Chat serves reads; nothing is written.
+  KB_STATE_CHAT_READ = 3;
+  // Chat reads and writes.
+  KB_STATE_CHAT = 4;
+}
+
+// The shelf of a document, chosen by its owner alone and apart from whether
+// it is public and from its collection.
+enum KbScope {
+  KB_SCOPE_UNSPECIFIED = 0;
+  KB_SCOPE_PERSONAL = 1;
+  KB_SCOPE_LIBRARY = 2;
+}
+
+enum KbDocumentKind {
+  KB_DOCUMENT_KIND_UNSPECIFIED = 0;
+  KB_DOCUMENT_KIND_NOTE = 1;
+  KB_DOCUMENT_KIND_PROCESS = 2;
+  // A stored file (file is set); its text, if any, is the note with it.
+  KB_DOCUMENT_KIND_OFFICE = 3;
+  // Imported kinds, read-only in Chat for now.
+  KB_DOCUMENT_KIND_LAB = 4;
+  KB_DOCUMENT_KIND_WEB = 5;
+  KB_DOCUMENT_KIND_JOURNEY = 6;
+}
+
+// A stored file as its readers see it.
+message KbFile {
+  string id = 1;
+  string document_id = 2;
+  // The original name, as the download carries it.
+  string name = 3;
+  string mime = 4;
+  int64 size = 5 [jstype = JS_NUMBER];
+  // Hex SHA-256 of the bytes.
+  string sha256 = 6;
+  // Unix seconds.
+  int64 created_at = 7 [jstype = JS_NUMBER];
+}
+
+message KbDocument {
+  string id = 1;
+  int64 owner_id = 2 [jstype = JS_NUMBER];
+  KbScope scope = 3;
+  // Empty at the top level.
+  string collection_id = 4;
+  string title = 5;
+  KbDocumentKind kind = 6;
+  // vi or en.
+  string lang = 7;
+  // Documents that translate each other share it; empty alone.
+  string translation_group_id = 8;
+  bool is_public = 9;
+  // Search engines may list it (only when public).
+  bool indexable = 10;
+  // Hidden from AI by itself; a collection above it may hide it too.
+  bool hidden_from_ai = 11;
+  // The author as the previous app showed them; empty for documents made
+  // in Chat.
+  string author_name = 12;
+  int32 sort_order = 13;
+  // The latest version; the base_version of the next edit.
+  int32 version = 14;
+  repeated string tags = 15;
+  // Unix seconds.
+  int64 created_at = 16 [jstype = JS_NUMBER];
+  int64 updated_at = 17 [jstype = JS_NUMBER];
+  // When it went to the trash, and when it goes for good; 0 outside the
+  // trash.
+  int64 deleted_at = 18 [jstype = JS_NUMBER];
+  int64 purge_at = 19 [jstype = JS_NUMBER];
+  // The file of the latest version (KB_DOCUMENT_KIND_OFFICE); unset for a
+  // text document.
+  KbFile file = 20;
+}
+
+message KbCollection {
+  string id = 1;
+  // Empty at the top level.
+  string parent_id = 2;
+  string name = 3;
+  int32 sort_order = 4;
+  // Hides everything in it, nested collections included, from AI.
+  bool hidden_from_ai = 5;
+  string purpose = 6;
+  // Unix seconds.
+  int64 created_at = 7 [jstype = JS_NUMBER];
+  int64 updated_at = 8 [jstype = JS_NUMBER];
+}
+
+// One end of a [[ ]] link. document_id is empty when the user may not read
+// that document; title is then the title as the link writes it.
+message KbLinkRef {
+  string document_id = 1;
+  string title = 2;
+}
+
+// A chat message the user saved the document from. The message may be gone
+// or out of the user's reach since; opening it says so.
+message KbChatSource {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  int64 seq = 2 [jstype = JS_NUMBER];
+  // Unix seconds.
+  int64 saved_at = 3 [jstype = JS_NUMBER];
+}
+
+message KbVersionInfo {
+  int32 version = 1;
+  string title = 2;
+  int64 author_id = 3 [jstype = JS_NUMBER];
+  // How it was written: editor, restore, import, ai…
+  string via = 4;
+  bool ai_made = 5;
+  string summary = 6;
+  // The version it restored; 0 otherwise.
+  int32 restored_from = 7;
+  string content_hash = 8;
+  // Unix seconds.
+  int64 created_at = 9 [jstype = JS_NUMBER];
+}
+
+message GetKbStatusRequest {}
+
+message GetKbStatusResponse {
+  KbState state = 1;
+  // A restore holds the knowledge base: no writes, and nobody but each
+  // owner reads.
+  bool hold = 2;
+  // The user reads their own documents here now.
+  bool readable = 3;
+  // The user writes here now.
+  bool writable = 4;
+  // Public documents of others are served now.
+  bool shared = 5;
+  // Files may be uploaded and downloaded (the server keeps files).
+  bool files_enabled = 6;
+  // Bounds the client checks before it sends.
+  int64 max_file_bytes = 7 [jstype = JS_NUMBER];
+  int32 trash_days = 8;
+}
+
+message ListKbDocumentsRequest {
+  KbScope scope = 1;
+}
+
+message ListKbDocumentsResponse {
+  repeated KbDocument documents = 1;
+}
+
+message ListKbCollectionsRequest {}
+
+message ListKbCollectionsResponse {
+  repeated KbCollection collections = 1;
+}
+
+message ListKbPinsRequest {}
+
+message ListKbPinsResponse {
+  repeated KbDocument documents = 1;
+}
+
+message ListKbTrashRequest {}
+
+message ListKbTrashResponse {
+  repeated KbDocument documents = 1;
+}
+
+message GetKbDocumentRequest {
+  string id = 1;
+}
+
+message GetKbDocumentResponse {
+  KbDocument document = 1;
+  // The latest text as stored: imported image addresses stay as written.
+  string markdown = 2;
+  repeated KbLinkRef outgoing = 3;
+  repeated KbLinkRef backlinks = 4;
+  // Where the user saved it from; empty for anyone but its owner.
+  repeated KbChatSource sources = 5;
+  // Image address as markdown writes it → short-lived URL, for display
+  // only: an edit sends the markdown back with its own addresses.
+  map<string, string> image_urls = 6;
+  // Unix seconds the image URLs stop working; 0 without images.
+  int64 image_urls_expire_at = 7 [jstype = JS_NUMBER];
+}
+
+message ListKbVersionsRequest {
+  string id = 1;
+}
+
+message ListKbVersionsResponse {
+  repeated KbVersionInfo versions = 1;
+}
+
+message GetKbVersionRequest {
+  string id = 1;
+  int32 version = 2;
+}
+
+message GetKbVersionResponse {
+  KbVersionInfo version = 1;
+  string markdown = 2;
+}
+
+message CreateKbDocumentRequest {
+  string title = 1;
+  string markdown = 2;
+  // NOTE or PROCESS.
+  KbDocumentKind kind = 3;
+  // vi or en.
+  string lang = 4;
+  // Unspecified: personal.
+  KbScope scope = 5;
+  // A collection of the user, or empty.
+  string collection_id = 6;
+  string op_id = 7;
+}
+
+message CreateKbDocumentResponse {
+  KbDocument document = 1;
+}
+
+message EditKbDocumentRequest {
+  string id = 1;
+  // The version the edit started from.
+  int32 base_version = 2;
+  string title = 3;
+  string markdown = 4;
+  // What changed, at most 500 characters.
+  string summary = 5;
+  string op_id = 6;
+}
+
+message EditKbDocumentResponse {
+  KbDocument document = 1;
+}
+
+message RestoreKbVersionRequest {
+  string id = 1;
+  // The version to write again.
+  int32 version = 2;
+  int32 base_version = 3;
+  string op_id = 4;
+}
+
+message RestoreKbVersionResponse {
+  KbDocument document = 1;
+}
+
+message MoveKbDocumentRequest {
+  string id = 1;
+  // Empty: the top level.
+  string collection_id = 2;
+  int32 sort_order = 3;
+  string op_id = 4;
+}
+
+message MoveKbDocumentResponse {
+  KbDocument document = 1;
+}
+
+message SetKbDocumentScopeRequest {
+  string id = 1;
+  KbScope scope = 2;
+  string op_id = 3;
+}
+
+message SetKbDocumentScopeResponse {
+  KbDocument document = 1;
+}
+
+message SetKbDocumentTagsRequest {
+  string id = 1;
+  repeated string tags = 2;
+  string op_id = 3;
+}
+
+message SetKbDocumentTagsResponse {
+  KbDocument document = 1;
+}
+
+message SetKbPinnedRequest {
+  string id = 1;
+  bool pinned = 2;
+  string op_id = 3;
+}
+
+message SetKbPinnedResponse {}
+
+message CreateKbCollectionRequest {
+  string name = 1;
+  // A collection of the user, or empty for the top level.
+  string parent_id = 2;
+  int32 sort_order = 3;
+  string op_id = 4;
+}
+
+message CreateKbCollectionResponse {
+  KbCollection collection = 1;
+}
+
+message MoveKbCollectionRequest {
+  string id = 1;
+  // Empty: the top level.
+  string parent_id = 2;
+  int32 sort_order = 3;
+  string op_id = 4;
+}
+
+message MoveKbCollectionResponse {
+  KbCollection collection = 1;
+}
+
+message TrashKbDocumentRequest {
+  string id = 1;
+  string op_id = 2;
+}
+
+message TrashKbDocumentResponse {
+  KbDocument document = 1;
+}
+
+message RestoreKbDocumentRequest {
+  string id = 1;
+  string op_id = 2;
+}
+
+message RestoreKbDocumentResponse {
+  KbDocument document = 1;
+}
+
+message PurgeKbDocumentRequest {
+  string id = 1;
+  string op_id = 2;
+}
+
+message PurgeKbDocumentResponse {}
+
+message SaveKbFromMessageRequest {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  int64 seq = 2 [jstype = JS_NUMBER];
+  // Save the message's file; false saves its text.
+  bool file = 3;
+  // Title of a saved text (default: its first line); a file keeps its name.
+  string title = 4;
+  // vi (default) or en.
+  string lang = 5;
+  // Unspecified: personal.
+  KbScope scope = 6;
+  string collection_id = 7;
+  // Store the file although the user already has the same bytes.
+  bool keep_duplicate = 8;
+  string op_id = 9;
+}
+
+message SaveKbFromMessageResponse {
+  // Unset when duplicates is not empty.
+  KbDocument document = 1;
+  KbFile file = 2;
+  // The user's files with the same bytes; nothing was saved.
+  repeated KbFile duplicates = 3;
+}
+
+message CreateKbUploadRequest {
+  // The file's name; its extension (.docx, .xlsx, .pptx, .pdf, .md) names
+  // the kind, which the content must match.
+  string name = 1;
+  // The size the client is about to send, to refuse a too large file
+  // before it goes; 0 when unknown (the PUT checks anyway).
+  int64 size = 2 [jstype = JS_NUMBER];
+  // vi (default) or en.
+  string lang = 3;
+  // Unspecified: personal.
+  KbScope scope = 4;
+  string collection_id = 5;
+  bool keep_duplicate = 6;
+  // Empty: the server picks one, so a PUT sent again still stores once.
+  string op_id = 7;
+}
+
+message CreateKbUploadResponse {
+  // PUT the bytes here.
+  string url = 1;
+  // Unix seconds.
+  int64 expires_at = 2 [jstype = JS_NUMBER];
+}
+
+// The answer of the PUT to a CreateKbUpload URL, as JSON.
+message UploadKbFileResponse {
+  // Unset when duplicates is not empty.
+  KbDocument document = 1;
+  KbFile file = 2;
+  // The user's files with the same bytes; nothing was stored.
+  repeated KbFile duplicates = 3;
+}
+
+message GetKbFileUrlRequest {
+  string file_id = 1;
+}
+
+message GetKbFileUrlResponse {
+  string url = 1;
+  // Unix seconds.
+  int64 expires_at = 2 [jstype = JS_NUMBER];
+  KbFile file = 3;
+}

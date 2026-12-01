@@ -97,9 +97,34 @@ func (s *Service) UploadFile(ctx context.Context, v Viewer, in NewFile, opID str
 		},
 		opID: opID, opKind: "upload_file", opReq: req,
 		finish: func(tx pgx.Tx, f FileInfo) (StoredFile, error) {
-			return s.fileDocument(ctx, tx, v, f, doc)
+			return s.fileDocument(ctx, tx, v, f, doc, "")
 		},
 	})
+}
+
+// CheckUpload refuses before any byte is sent what UploadFile would refuse
+// from its fields alone: a name of no accepted kind, a language or scope
+// out of bounds, a size past MaxFileBytes (size 0: unknown) or a malformed
+// operation id. It returns the name as UploadFile keeps it.
+func CheckUpload(in NewFile, size int64, opID string) (string, error) {
+	name := cleanFileName(in.Name)
+	if kindOfName(name) == "" {
+		return "", fmt.Errorf("%w: only .docx, .xlsx, .pptx, .pdf and .md files", ErrUnsupportedType)
+	}
+	doc := fileDocument{Lang: in.Lang, Scope: in.Scope, CollectionID: in.CollectionID}
+	if err := doc.check(); err != nil {
+		return "", err
+	}
+	if size < 0 {
+		return "", invalid("size must not be negative")
+	}
+	if size > MaxFileBytes {
+		return "", ErrTooLarge
+	}
+	if opID != "" && !opIDPattern.MatchString(opID) {
+		return "", invalid("operation id must be 1 to 128 letters, digits or . _ : -")
+	}
+	return name, nil
 }
 
 // receive spools a body after a first look at the switch: a closed switch
@@ -148,7 +173,7 @@ func checkNewFile[R any](ctx context.Context, s *Service, tx pgx.Tx, v Viewer, o
 
 // fileDocument makes the private office document of a ready file f of v,
 // with f as its version 1.
-func (s *Service) fileDocument(ctx context.Context, tx pgx.Tx, v Viewer, f FileInfo, in fileDocument) (StoredFile, error) {
+func (s *Service) fileDocument(ctx context.Context, tx pgx.Tx, v Viewer, f FileInfo, in fileDocument, note string) (StoredFile, error) {
 	var collection *string
 	if in.CollectionID != "" {
 		id, err := s.ownCollection(ctx, tx, v, in.CollectionID)
@@ -169,10 +194,16 @@ func (s *Service) fileDocument(ctx context.Context, tx pgx.Tx, v Viewer, f FileI
 		docID, s.tenantID, v.UserID, string(in.Scope), collection, title, in.Lang, now); err != nil {
 		return StoredFile{}, fmt.Errorf("kb: create document: %w", err)
 	}
+	// The version's text is the note that goes with the file (a saved
+	// message's caption), or none; its hash stays the file's, the content.
+	var markdown *string
+	if note != "" {
+		markdown = &note
+	}
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO kb.versions (id, document_id, version, title, file_id, author_id, via, content_hash, created_at)
-		VALUES ($1, $2, 1, $3, $4, $5, 'editor', $6, $7)`,
-		newUUID(), docID, title, f.ID, v.UserID, f.SHA256, now); err != nil {
+		INSERT INTO kb.versions (id, document_id, version, title, markdown, file_id, author_id, via, content_hash, created_at)
+		VALUES ($1, $2, 1, $3, $4, $5, $6, 'editor', $7, $8)`,
+		newUUID(), docID, title, markdown, f.ID, v.UserID, f.SHA256, now); err != nil {
 		return StoredFile{}, fmt.Errorf("kb: write version: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE kb.files SET document_id = $2 WHERE id = $1`, f.ID, docID); err != nil {
@@ -209,13 +240,33 @@ func (s *Service) OpenFile(ctx context.Context, v Viewer, id string) (Download, 
 	if err != nil {
 		return Download{}, err
 	}
+	f, key, err := s.readableFile(ctx, v, id)
+	if err != nil {
+		return Download{}, err
+	}
+	return openObject(ctx, fs, f, key)
+}
+
+// StatFile returns the file id when v may read it, under the rule of
+// OpenFile, without opening it: what a download URL is signed for (the
+// download checks again through OpenFile).
+func (s *Service) StatFile(ctx context.Context, v Viewer, id string) (FileInfo, error) {
+	if _, err := s.fileStore(); err != nil {
+		return FileInfo{}, err
+	}
+	f, _, err := s.readableFile(ctx, v, id)
+	return f, err
+}
+
+// readableFile reads the file id and its object key under fileReadable.
+func (s *Service) readableFile(ctx context.Context, v Viewer, id string) (FileInfo, string, error) {
 	id, ok := canonicalUUID(id)
 	if !ok {
-		return Download{}, ErrNotFound
+		return FileInfo{}, "", ErrNotFound
 	}
 	var f FileInfo
 	var key string
-	err = s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
+	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
 		var err error
 		f, err = scanFile(tx.QueryRow(ctx, `SELECT `+fileColumns+`, f.object_key FROM kb.files f
 			JOIN kb.documents d ON d.id = f.document_id
@@ -228,10 +279,7 @@ func (s *Service) OpenFile(ctx context.Context, v Viewer, id string) (Download, 
 		}
 		return nil
 	})
-	if err != nil {
-		return Download{}, err
-	}
-	return openObject(ctx, fs, f, key)
+	return f, key, err
 }
 
 func openObject(ctx context.Context, fs *fileStore, f FileInfo, key string) (Download, error) {

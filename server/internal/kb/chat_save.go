@@ -109,7 +109,8 @@ func (s *Service) lockMessageFile(ctx context.Context, tx pgx.Tx, chatID, seq in
 // A saved file must be one of the kinds UploadFile takes, and is checked
 // the same way (ErrNoFile when the message carries no stored file); it is
 // read under the lock of the chat's file row, so the chat cannot collect
-// it meanwhile.
+// it meanwhile. The message's caption becomes the text of the saved
+// document's version 1: the note that goes with the file.
 func (s *Service) SaveFromMessage(ctx context.Context, v Viewer, in SaveMessage, opID string) (SavedMessage, error) {
 	if v.guest() {
 		return SavedMessage{}, ErrForbidden
@@ -214,11 +215,18 @@ func (s *Service) saveMessageFile(ctx context.Context, v Viewer, in SaveMessage,
 		},
 		opID: opID, opKind: "save_message", opReq: in,
 		finish: func(tx pgx.Tx, f FileInfo) (SavedMessage, error) {
-			// Checked again where the copy commits: v may have left.
-			if _, err := s.visibleMessage(ctx, tx, v, in.ChatID, in.Seq); err != nil {
+			// Checked again where the copy commits: v may have left. The
+			// caption is read here too, so an edit made meanwhile is the
+			// one kept.
+			m, err := s.visibleMessage(ctx, tx, v, in.ChatID, in.Seq)
+			if err != nil {
 				return SavedMessage{}, err
 			}
-			stored, err := s.fileDocument(ctx, tx, v, f, doc)
+			note := strings.TrimSpace(m.text)
+			if err := checkMarkdown(note); err != nil {
+				return SavedMessage{}, err
+			}
+			stored, err := s.fileDocument(ctx, tx, v, f, doc, note)
 			if err != nil {
 				return SavedMessage{}, err
 			}

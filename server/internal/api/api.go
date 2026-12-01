@@ -148,7 +148,11 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		}
 	}
 	previews := linkpreview.NewService(st.Pool(), linkpreview.NewFetcher(linkpreview.Options{Allow: previewAllow}), logger)
-	mediaSvc, err := newMedia(cfg, st, limiter, logger, opts.MediaObjects)
+	objects, err := mediaObjects(cfg, opts.MediaObjects)
+	if err != nil {
+		return nil, err
+	}
+	mediaSvc, err := newMedia(cfg, st, limiter, logger, objects)
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +231,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if assistantSvc != nil {
 		assistantSvc.UseBulk(bulk)
 	}
-	kbSvc, err := newKB(ctx, cfg, st, logger)
+	kbSvc, kbTransfers, err := newKB(ctx, cfg, st, objects, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -269,6 +273,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		Store: st, IdP: idp, Sessions: sessions, Origins: origins, SignIn: routes, Chat: chatSvc, Hooks: hookSvc, Media: mediaSvc,
 		Bots: botAdmin, BotUpdates: botUpdates, MiniApp: miniAppSigner, Push: pushSvc, Privacy: privacySvc, Feedback: feedback, Announcer: announcer, TenantID: cfg.TenantID,
 		TenantName: cfg.TenantDomain, Logger: logger, KeyProofs: keyProofs, MachineGrants: grants, Bridge: bridgeEngine, Replies: replies,
+		KB: kbSvc, KBTransfers: kbTransfers,
 	}
 	rpcHandler, err := rpc.NewHandler(rpcDeps)
 	if err != nil {
@@ -362,11 +367,15 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		loops = append(loops, assistantSvc.Run, reminders.Run)
 	}
 	if mediaSvc != nil {
-		app.Handler = byHost(cfg.Media.PublicURL.Host, withExportDownloads(privacySvc, mediaSvc.Handler()), mux)
+		app.Handler = byHost(cfg.Media.PublicURL.Host, withKBTransfers(kbTransfers, withExportDownloads(privacySvc, mediaSvc.Handler())), mux)
 		loops = append(loops, mediaSvc.RunLifecycle, mediaSvc.RunWorker)
 	}
 	if bridgeEngine != nil {
 		loops = append(loops, bridgeEngine.Run)
+	}
+	if kbSvc != nil {
+		kbLogger := logger.With("component", "kb")
+		loops = append(loops, func(ctx context.Context) { kbSvc.RunHousekeeping(ctx, kbLogger) })
 	}
 	for _, loop := range loops {
 		app.loops.Add(1)
@@ -472,24 +481,55 @@ func newPush(cfg config.Config, st *store.Store, chatSvc *chat.Service, hub *gat
 // newKB sets up the knowledge base when KB_ENABLED is set (nil otherwise):
 // the switch file and the privacy log, which every account deletion of it
 // writes to. A privacy log that does not hold what the database depends on
-// keeps the knowledge base closed without stopping the chat.
-func newKB(ctx context.Context, cfg config.Config, st *store.Store, logger *slog.Logger) (*kb.Service, error) {
+// keeps the knowledge base closed without stopping the chat. With media
+// storage it keeps its files there (keys under kb/) and serves them from
+// the media host (transfers; nil without media).
+func newKB(ctx context.Context, cfg config.Config, st *store.Store, objects media.Objects, logger *slog.Logger) (*kb.Service, *rpc.KBTransfers, error) {
 	if !cfg.KBEnabled {
-		return nil, nil
+		return nil, nil, nil
 	}
 	svc, err := kb.New(st.Pool(), cfg.TenantID, cfg.KBStateFile)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	var transfers *rpc.KBTransfers
+	if m := cfg.Media; m != nil && objects != nil {
+		if err := svc.EnableFiles(kb.FilesConfig{Objects: objects, MinFreeBytes: m.MinFreeBytes}); err != nil {
+			return nil, nil, err
+		}
+		transfers, err = rpc.NewKBTransfers(svc, cfg.TenantID, m.PublicOrigin(), cfg.SessionKey, cfg.SessionKeyPrevious, logger.With("component", "kb"))
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	logger.Info("knowledge base", "files", transfers != nil)
 	err = svc.EnablePrivacyLog(ctx, kb.LogConfig{Dir: cfg.KBPrivacyLogDir, Recipient: cfg.KBPrivacyLogRecipient})
 	if errors.Is(err, kb.ErrClosed) {
 		logger.Error("knowledge base closed: its privacy log does not match the database", "err", err)
-		return svc, nil
+		return svc, transfers, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return svc, nil
+	return svc, transfers, nil
+}
+
+// withKBTransfers serves the knowledge base file downloads and uploads
+// (rpc.KBDownloadPrefix, rpc.KBUploadPrefix) on the media host in front of
+// next; nil t (the knowledge base off) leaves next alone. Preflights go on
+// to the media handler, which allows the same methods and headers.
+func withKBTransfers(t *rpc.KBTransfers, next http.Handler) http.Handler {
+	if t == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		kbPath := strings.HasPrefix(r.URL.Path, rpc.KBDownloadPrefix) || strings.HasPrefix(r.URL.Path, rpc.KBUploadPrefix)
+		if kbPath && r.Method != http.MethodOptions {
+			t.ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // newPrivacy sets up data exports and account deletion. Exports need the
@@ -576,26 +616,30 @@ func outboundDeny(cfg config.Config, logger *slog.Logger) []netip.Prefix {
 	return deny
 }
 
-// newMedia builds the media service when storage is configured.
+// mediaObjects opens the configured storage (nil without media); objects
+// set by a test stands in for it. The chat's media and the knowledge base
+// share it.
+func mediaObjects(cfg config.Config, objects media.Objects) (media.Objects, error) {
+	m := cfg.Media
+	if m == nil || objects != nil {
+		return objects, nil
+	}
+	switch m.Storage {
+	case config.StorageS3:
+		return media.NewS3(media.S3Config{
+			Endpoint: m.Endpoint, PublicEndpoint: m.PublicEndpoint, Region: m.Region, Bucket: m.Bucket,
+			AccessKey: m.AccessKey, SecretKey: m.SecretKey, PathStyle: m.PathStyle, Prefix: m.Prefix,
+		})
+	default:
+		return media.NewFilesystem(m.Root)
+	}
+}
+
+// newMedia builds the media service on objects when storage is configured.
 func newMedia(cfg config.Config, st *store.Store, limiter ratelimit.Limiter, logger *slog.Logger, objects media.Objects) (*media.Service, error) {
 	m := cfg.Media
 	if m == nil {
 		return nil, nil
-	}
-	if objects == nil {
-		var err error
-		switch m.Storage {
-		case config.StorageS3:
-			objects, err = media.NewS3(media.S3Config{
-				Endpoint: m.Endpoint, PublicEndpoint: m.PublicEndpoint, Region: m.Region, Bucket: m.Bucket,
-				AccessKey: m.AccessKey, SecretKey: m.SecretKey, PathStyle: m.PathStyle, Prefix: m.Prefix,
-			})
-		default:
-			objects, err = media.NewFilesystem(m.Root)
-		}
-		if err != nil {
-			return nil, err
-		}
 	}
 	return media.New(media.Config{
 		TenantID: cfg.TenantID, PublicOrigin: m.PublicOrigin(), UploadMaxBytes: m.UploadMaxBytes,
