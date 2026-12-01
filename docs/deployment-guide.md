@@ -273,7 +273,7 @@ Khi một worker lỗi đã tới trình duyệt (trang trắng, file cũ, khôn
 
 ## Sao lưu ra ngoài máy chủ
 
-Script ở [`infra/chat/offsite-backup/`](../infra/chat/offsite-backup/), dùng chung cho Chat và Knowledge Base. **Đã viết và có test; chỉ chạy sau khi được cài theo các bước dưới (xem [infrastructure-inventory.md](infrastructure-inventory.md)).**
+Script ở [`infra/chat/offsite-backup/`](../infra/chat/offsite-backup/), dùng chung cho Chat và Knowledge Base. **Đang chạy từ 01/12/2026.** Cùng ngày đã khôi phục thử toàn bộ từ bản sao trên Mac (Chat 671.511 dòng và 23.518 tệp, KB 6.319 dòng và 4 tệp, mọi mã kiểm tra khớp) và thử cảnh báo tới Chat.
 
 ```text
 server: make-set.py (cron 03:20) ──► bộ sao lưu trong /srv/offsite-backup/sets (giữ 2 bộ)
@@ -289,7 +289,7 @@ Mac:    restore.py ──► thư mục tạm và PostgreSQL tạm, so với dan
 - **Kiểm tra mỗi ngày:** `pull.py` đọc lại **mọi** bản sao và so với SHA-256 lúc nhận. Phần hỏng mà bộ mới nhất cần được tải lại. Bộ cũ hỏng thì không sửa được: script dừng trước khi xoá bất cứ thứ gì. Mac chỉ `ack` bộ mới nhất khi mọi bộ còn giữ đều nguyên vẹn, nên có lỗi là cảnh báo sẽ kêu. Khi đã xem xét và chấp nhận mất bộ cũ, chuyển bộ đó ra khỏi `sets/` rồi chạy lại.
 - **Không có trong bộ:** upload dở, tệp xuất dữ liệu, `.env` (lưu riêng), chỉ mục Meilisearch của KB (dựng lại được) và `/etc/kb-keys/`.
 
-### Cài (một lần, cần chủ sở hữu đồng ý)
+### Cài lại (cần chủ sở hữu đồng ý)
 
 1. **Trước tiên** cập nhật và deploy câu về sao lưu ngoài máy chủ trong trang quyền riêng tư (`apps/web/src/screens/legal/legal-copy.ts`, đủ ba ngôn ngữ) và `docs/privacy/data-inventory.md`. Deploy cả bản server có khoá dọn tệp.
 2. Trên Mac: tạo cặp khoá OpenPGP chỉ để mã hoá bản sao, rồi xuất khoá công khai. Khoá bí mật để ở nơi riêng, **không** nằm trên server hay trong `~/backups`, và phải có ít nhất một bản ở ngoài Mac. Mất khoá này là mất mọi bản sao. Tạo thêm khoá SSH ed25519 riêng và khai báo host `offsite-backup` trong `~/.ssh/config`, ghim host key như host `victoria-backup`.
