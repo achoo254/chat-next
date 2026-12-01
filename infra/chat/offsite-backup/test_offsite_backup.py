@@ -619,6 +619,54 @@ wait_here() {{ touch "{self.dir}/$2"; while [ -e "{self.dir}/$1" ]; do sleep 0.0
         self.assertEqual(self.restore().returncode, 0)
         self.assertEqual(self.scratch(), [])
 
+    def test_the_checksum_is_the_same_on_linux_and_macos(self):
+        # The numbers are fixed: this test runs on both systems (CI and the Mac).
+        self.sql("chat", "CREATE TABLE words (word text, data bytea, at timestamptz, score float8, tags text[], "
+                         "extra jsonb)")
+        self.sql("chat", "INSERT INTO words SELECT word, convert_to(word, 'UTF8'), '2026-12-01 06:30:00.5+07', 0.1, "
+                         "ARRAY[word, ''], jsonb_build_object('a', word) "
+                         "FROM unnest(ARRAY['là', 'đà', 'Å', 'có dấu', 'x', '', 'a\"b\\c', NULL]) word")
+        out = subprocess.run(
+            [sys.executable, "-B", "-c", f"import sys; sys.path.insert(0, {HERE!r}); import common; "
+             "print(common.ROW_SETTINGS + '; ' + common.checksum_sql('public.words'))"],
+            check=True, text=True, stdout=subprocess.PIPE).stdout
+        self.assertEqual(self.sql("chat", out).splitlines()[-1], "8|2450195375014360340")
+
+    def test_a_hung_gpg_agent_fails_the_restore_and_is_stopped(self):
+        self.make_ok()
+        self.pull_ok()
+        # gpg is replaced by one that freezes its agent before it decrypts the first object.
+        tools = f"{self.dir}/tools"
+        os.mkdir(tools)
+        with open(f"{tools}/gpg", "w") as f:
+            f.write(f"""#!/bin/bash
+case "$*" in *--decrypt*/blobs/*)
+  cp "$2/../agent.pid" "{self.dir}/agent.pid"; cp "$2/gpg-agent.conf" "{self.dir}/agent.conf"
+  kill -STOP "$(cat "$2/../agent.pid")";;
+esac
+exec {shutil.which("gpg")} "$@"
+""")
+        os.chmod(f"{tools}/gpg", 0o700)
+        started = time.monotonic()
+        done = python("restore.py", "--key", self.key, env={
+            **self.pull_env, "PATH": f"{tools}:{self.env['PATH']}", "RESTORE_GPG_SECONDS": "3"})
+        self.assertLess(time.monotonic() - started, 30)
+        self.assertIn("FAIL: gpg hung on", done.stderr)
+        self.assertNotIn("PASS", done.stdout)
+        self.assertEqual(self.scratch(), [])
+        with open(f"{self.dir}/agent.pid") as f:
+            agent = int(f.read())
+
+        def gone():
+            try:
+                os.kill(agent, 0)
+            except ProcessLookupError:
+                return True
+            return False
+        self.wait(gone, "the hung agent is stopped")
+        with open(f"{self.dir}/agent.conf") as f:
+            self.assertIn("disable-scdaemon", f.read(), "no smart card is looked for")
+
     def test_the_ssh_key_reaches_nothing_else(self):
         name = self.make_ok()
         for command in ("", "bash", "list extra", f"get {name}", f"get {name} ../private/manifest.json",

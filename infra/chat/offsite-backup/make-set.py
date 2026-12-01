@@ -29,8 +29,8 @@ import sys
 import tempfile
 import time
 
-from common import (BackupError, blob_id, encrypt, fsync_dir, load_config, object_path, sha256_file,
-                    write_file, SET_RE)
+from common import (ROW_SETTINGS, SET_RE, BackupError, blob_id, checksum_sql, encrypt, fsync_dir, load_config,
+                    object_path, sha256_file, write_file)
 
 # How long to wait for the removal lock.
 WAIT_SECONDS = 300
@@ -79,8 +79,7 @@ def make_source(source, work, hold_seconds, previous):
     name, run = source["name"], source["run"]
     hold = Session(run)
     try:
-        hold.query("SET TimeZone = 'UTC'; SET DateStyle = 'ISO'; SET IntervalStyle = 'postgres'; "
-                   "SET bytea_output = 'hex'; SET extra_float_digits = 1; SET search_path = ''; "
+        hold.query(f"{ROW_SETTINGS}; "
                    f"SET idle_session_timeout = '{hold_seconds}s'; SET statement_timeout = 0; "
                    f"SET lock_timeout = '{WAIT_SECONDS}s'")
         superuser = hold.query("SELECT rolsuper FROM pg_catalog.pg_roles WHERE rolname = session_user")
@@ -136,8 +135,7 @@ def make_source(source, work, hold_seconds, previous):
 
         tables = {}
         for table in ask(TABLES_SQL):
-            count, checksum = ask(
-                f"SELECT count(*), coalesce(sum(hashtextextended(t::text, 0)::numeric), 0) FROM {table} t")[0].split("|")
+            count, checksum = ask(checksum_sql(table))[0].split("|")
             tables[table] = {"rows": int(count), "checksum": checksum}
 
         if source["removal_lock"] and ask(
