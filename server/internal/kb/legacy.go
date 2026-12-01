@@ -698,7 +698,7 @@ func planImport(snap *LegacySnapshot, accounts map[string]int64, pol ImportPolic
 		if !ok {
 			return nil, stop("document %s is in an unknown Space", d.ID)
 		}
-		if sp.Personal && sp.OwnerID != d.AuthorID && !(d.AuthorID == systemID && account(sp.OwnerID) == owner) {
+		if sp.Personal && sp.OwnerID != d.AuthorID && (d.AuthorID != systemID || account(sp.OwnerID) != owner) {
 			return nil, stop("document %s is in the personal Space of another account", d.ID)
 		}
 		addOwner(d.SpaceID, account(d.AuthorID))
