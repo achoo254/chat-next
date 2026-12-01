@@ -11,8 +11,7 @@ import (
 // objects (shared) and a backup (exclusive). The backup takes it before it
 // opens the snapshot it dumps and keeps it until every object that snapshot
 // references is in the backup, so no object disappears in between. Its
-// session holds the lock: a backup that dies or times out releases it
-// (infra/chat/offsite-backup/make-set.py uses the same key).
+// session holds the lock: a backup that dies or times out releases it.
 const removalLockKey = "media:object-removal"
 
 // WhileRemovalAllowed runs remove while no backup can start, and reports

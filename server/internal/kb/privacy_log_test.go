@@ -4,11 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -469,39 +466,5 @@ func TestPrivacyLogRecipient(t *testing.T) {
 	}
 	if !strings.HasPrefix(segmentName(1), "0000") {
 		t.Fatal(segmentName(1))
-	}
-}
-
-// The off-server pull reads the frames the server writes
-// (infra/chat/offsite-backup/privacy_log.py): both agree on the chain and
-// its last frame.
-func TestLogReadableByOffsitePull(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 not found")
-	}
-	ctx := context.Background()
-	f := open(t)
-	for range 3 {
-		if _, err := f.svc.TrashDocument(ctx, Viewer{f.owner}, f.doc(f.owner, "D", "x").ID, ""); err != nil {
-			t.Fatal(err)
-		}
-	}
-	out, err := exec.Command(python, "-B", filepath.Join(serverRoot, "..", "infra", "chat", "offsite-backup", "privacy_log.py"), "check", f.logDir).Output()
-	if err != nil {
-		t.Fatalf("privacy_log.py: %v", err)
-	}
-	var got struct {
-		Frames   int    `json:"frames"`
-		LastSeq  int64  `json:"last_seq"`
-		LastHash string `json:"last_hash"`
-	}
-	if err := json.Unmarshal(out, &got); err != nil {
-		t.Fatal(err)
-	}
-	frames := f.frames()
-	last := frames[len(frames)-1]
-	if got.Frames != len(frames) || got.LastSeq != last.seq || got.LastHash != hex.EncodeToString(last.hash) {
-		t.Fatalf("python reads %+v, go wrote %d frames ending at %d", got, len(frames), last.seq)
 	}
 }

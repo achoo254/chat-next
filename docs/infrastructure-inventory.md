@@ -2,7 +2,7 @@
 
 Danh mục những gì app chat đã tạo hoặc thay đổi bên ngoài repo, đối chiếu với hiện trạng trên server `<SERVER_65_IP>` ngày 2026-10-15. Cách deploy, rollback và vận hành hằng ngày nằm ở [deployment-guide.md](deployment-guide.md); file này chỉ trả lời câu "trên máy và trên các dịch vụ ngoài đang có gì của chat". Khi thêm hoặc bỏ một thành phần hạ tầng, cập nhật file này cùng commit.
 
-Quyết định hiện hành (2026-10-15, đổi phần backup ngày 2026-12-01): server `.65` là nơi lưu trung tâm cho DB, media và backup. Từ 2026-12-01, Mac của nhà vận hành kéo về một bản sao đã mã hoá mỗi ngày; khoá giải mã không nằm trên server (xem [Sao lưu ra ngoài máy chủ](deployment-guide.md#sao-lưu-ra-ngoài-máy-chủ)).
+Quyết định hiện hành (2026-10-15): server `.65` là nơi lưu trung tâm cho mọi thứ (DB, media, backup) cho tới khi có người dùng thật; chưa có lưu trữ hay backup ra ngoài server. Bản sao về Mac của nhà vận hành đã thử ngày 2026-12-01 rồi gỡ theo quyết định chủ sở hữu: không sao lưu về Mac.
 
 ## Server `.65` (CentOS Stream 9, dùng chung với IdP và các app khác)
 

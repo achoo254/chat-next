@@ -40,7 +40,7 @@ export interface LegalCopy {
 }
 
 /** When the text last changed (shown on every page). */
-export const LEGAL_UPDATED = { vi: "01/12/2026", en: "1 December 2026", "zh-CN": "2026年12月1日" } as const;
+export const LEGAL_UPDATED = { vi: "13/11/2026", en: "13 November 2026", "zh-CN": "2026年11月13日" } as const;
 
 const { appName, domain, webHost, idpHost, deleteAccountUrl } = brand;
 
@@ -91,7 +91,7 @@ const vi: LegalCopy = {
 				{
 					title: "Lưu ở đâu",
 					items: [
-						"Cơ sở dữ liệu, file và bản sao lưu nằm trên máy chủ của nhà vận hành. Mỗi ngày, máy tính của nhà vận hành tải về một bản sao đã mã hoá; khoá giải mã không nằm trên máy chủ.",
+						"Cơ sở dữ liệu, file và bản sao lưu nằm trên máy chủ của nhà vận hành; hiện chưa có bản lưu trữ hay sao lưu nào ở ngoài máy chủ đó.",
 						"Máy chủ đặt tại Việt Nam.",
 						`Kết nối tới ${webHost} đi qua Cloudflare.`,
 						`Trang web ${webHost} dùng Cloudflare Web Analytics để đếm lượt xem trang; công cụ này không đặt cookie và không lưu gì trên thiết bị của bạn.`,
@@ -109,7 +109,7 @@ const vi: LegalCopy = {
 						"Lỗi kỹ thuật của trình duyệt: 90 ngày.",
 						"Từ khoá bạn gõ khi gọi bot (@bot): 1 ngày. Lượt gửi hàng loạt của bot: 30 ngày sau khi xong.",
 						"Bản xuất dữ liệu: 30 ngày.",
-						"Bản sao lưu trên máy chủ và bản sao ngoài máy chủ: dữ liệu đã xoá thường còn tối đa 14 ngày. Nếu việc sao lưu gặp lỗi, bản gần nhất được giữ tới khi sao lưu chạy lại.",
+						"Bản sao lưu: 14 bản hằng ngày, nên dữ liệu đã xoá còn trong bản sao lưu tối đa 14 ngày.",
 						"Báo cáo và nhật ký kiểm duyệt: giữ cả sau khi tài khoản bị xoá, để xử lý khiếu nại.",
 					],
 				},
@@ -241,7 +241,7 @@ const vi: LegalCopy = {
 				{
 					title: "Dữ liệu còn lại sau khi xoá",
 					items: [
-						"Dữ liệu đã xoá thường còn trong bản sao lưu tối đa 14 ngày. Nếu việc sao lưu gặp lỗi, bản gần nhất được giữ tới khi sao lưu chạy lại.",
+						"Dữ liệu đã xoá còn trong bản sao lưu tối đa 14 ngày.",
 						"Báo cáo bạn đã gửi và nhật ký kiểm duyệt được giữ để xử lý khiếu nại; người báo cáo hiện là tài khoản đã xoá.",
 					],
 				},
@@ -295,7 +295,7 @@ const en: LegalCopy = {
 				{
 					title: "Where it is stored",
 					items: [
-						"The database, files and backups are on the operator's server. Every day, the operator's computer downloads an encrypted copy; the decryption key is not on the server.",
+						"The database, files and backups are on the operator's server; no storage or backup outside that server yet.",
 						"The servers are in Vietnam.",
 						`Connections to ${webHost} go through Cloudflare.`,
 						`The ${webHost} website counts page views with Cloudflare Web Analytics, which sets no cookies and stores nothing on your device.`,
@@ -313,7 +313,7 @@ const en: LegalCopy = {
 						"Browser errors: 90 days.",
 						"What you type when calling a bot (@bot): 1 day. A bot's bulk sends: 30 days after they finish.",
 						"Data exports: 30 days.",
-						"Backups on the server and the copy outside it: deleted data usually stays for up to 14 days. If backups fail, the latest copy is kept until they work again.",
+						"Backups: 14 daily copies, so deleted data stays in backups for up to 14 days.",
 						"Reports and the moderation log: kept after an account is deleted, to handle appeals.",
 					],
 				},
@@ -440,7 +440,7 @@ const en: LegalCopy = {
 				{
 					title: "What remains after deletion",
 					items: [
-						"Deleted data usually stays in backups for up to 14 days. If backups fail, the latest copy is kept until they work again.",
+						"Deleted data stays in backups for up to 14 days.",
 						"Reports you sent and the moderation log are kept to handle appeals, showing a deleted account as the reporter.",
 					],
 				},
@@ -494,7 +494,7 @@ const zhCN: LegalCopy = {
 				{
 					title: "存储位置",
 					items: [
-						"数据库、文件和备份存放在运营者的服务器上。运营者的电脑每天会下载一份加密副本；解密密钥不在服务器上。",
+						"数据库、文件和备份存放在运营者的服务器上；目前没有在该服务器之外存储或备份。",
 						"服务器位于越南。",
 						`与 ${webHost} 的连接经由 Cloudflare。`,
 						`${webHost} 网站使用 Cloudflare Web Analytics 统计页面浏览量，它不设置 Cookie，也不在你的设备上存储任何内容。`,
@@ -512,7 +512,7 @@ const zhCN: LegalCopy = {
 						"浏览器错误：90 天。",
 						"调用机器人（@bot）时输入的内容：1 天。机器人的群发消息：完成后 30 天。",
 						"数据导出：30 天。",
-						"服务器上的备份和服务器之外的副本：已删除的数据通常最多保留 14 天。如果备份出错，最近的一份会保留到备份恢复正常为止。",
+						"备份：每天一份，保留 14 份，因此已删除的数据最多会在备份中保留 14 天。",
 						"举报和审核日志：账号删除后仍会保留，用于处理申诉。",
 					],
 				},
@@ -639,7 +639,7 @@ const zhCN: LegalCopy = {
 				{
 					title: "删除后仍保留的内容",
 					items: [
-						"已删除的数据通常最多会在备份中保留 14 天。如果备份出错，最近的一份会保留到备份恢复正常为止。",
+						"已删除的数据最多会在备份中保留 14 天。",
 						"你提交的举报和审核日志会保留，用于处理申诉，举报人显示为已删除的账号。",
 					],
 				},

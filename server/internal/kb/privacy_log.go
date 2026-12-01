@@ -41,8 +41,6 @@ import (
 // database holds, locked from before the append to the commit, so the order
 // of the log is the order of the commits and every snapshot of the database
 // holds a prefix of it.
-//
-// infra/chat/offsite-backup/privacy_log.py reads the same frames.
 const (
 	frameMagic      = "KBP1"
 	frameHeaderSize = 4 + 1 + 8 + 8 + 32 + 8 + 4
@@ -189,8 +187,7 @@ func openPrivacyLog(cfg LogConfig) (*privacyLog, error) {
 	return l, nil
 }
 
-// seal encrypts plain for the recipient with gpg, like the off-server
-// backup (infra/chat/offsite-backup/common.py).
+// seal encrypts plain for the recipient with gpg.
 func (l *privacyLog) seal(ctx context.Context, plain []byte) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()

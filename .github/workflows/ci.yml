@@ -43,7 +43,6 @@ jobs:
       capture-windows: ${{ steps.pick.outputs.capture-windows }}
       web: ${{ steps.pick.outputs.web }}
       zalo-sidecar: ${{ steps.pick.outputs.zalo-sidecar }}
-      offsite-backup: ${{ steps.pick.outputs.offsite-backup }}
       proto: ${{ steps.pick.outputs.proto }}
       go: ${{ steps.pick.outputs.go }}
     steps:
@@ -90,7 +89,6 @@ jobs:
           # The web tests also read the nginx config and the shared vectors.
           pick web "$deps|^(apps/web/|packages/|brand/|infra/chat/nginx/|spec/)"
           pick zalo-sidecar '^(server/internal/bridge/adapters/zalo/sidecar/|infra/chat/zalo-sandbox/)'
-          pick offsite-backup '^infra/chat/offsite-backup/'
           pick proto "$deps|^(proto/|packages/proto-ts/|server/gen/|server/go\.(mod|sum)$)"
           pick go '^(server/|spec/|sdk/)'
 
@@ -306,21 +304,6 @@ jobs:
           cp server/internal/bridge/adapters/zalo/sidecar/dist/zalo-sidecar.cjs server/internal/bridge/adapters/zalo/sidecar/dist/zalo-sidecar.cjs.sha256 "$rel/zalo-sidecar/"
           cp infra/chat/zalo-sandbox/hosts.conf "$rel/zalo-sandbox/"
           bash infra/chat/zalo-sandbox/install-from-release.sh validate "$rel"
-
-  # The off-server backup runs as a whole on a real PostgreSQL 16 and real gpg keys: set, pull, restore.
-  offsite-backup:
-    needs: changes
-    if: needs.changes.outputs.offsite-backup == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: python3 -B infra/chat/offsite-backup/test_offsite_backup.py
-        env:
-          PG_BIN: /usr/lib/postgresql/16/bin
-          RESTORE_LOCALE: C.UTF-8
-      # The 5-minute pull of the Knowledge Base privacy log: serve, pull and every refusal.
-      - run: python3 -B infra/chat/offsite-backup/test_privacy_log.py
 
   proto:
     needs: changes
