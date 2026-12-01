@@ -11,7 +11,7 @@ const LONG = { timeout: 8000 };
 describe("composer of a synced chat", () => {
 	it("is replaced by a note that the chat is a read-only copy", async () => {
 		const fixture = new ChatFixture();
-		const partner = fixture.addUser("Anh Đô");
+		const partner = fixture.addUser("Anh Bảo");
 		const chatId = fixture.createChat(ChatType.PRIVATE, "", [fixture.selfId, partner], { externalSource: "telegram" });
 		fixture.send(partner, chatId, "tin từ Telegram");
 		renderMessaging(fixture, `/c/${chatId}`);
