@@ -75,6 +75,11 @@ func UsernameBase(preferred string) string {
 		}
 	}
 	base := b.String()
+	// "ext_" marks the people of imported chats (ExternalUsernamePrefix): a person
+	// signing in is never named like one, so "ext-lan" becomes "extlan".
+	if rest, ok := strings.CutPrefix(base, ExternalUsernamePrefix); ok {
+		base = strings.TrimSuffix(ExternalUsernamePrefix, "_") + rest
+	}
 	if len(base) > UsernameMaxLen {
 		base = base[:UsernameMaxLen]
 	}

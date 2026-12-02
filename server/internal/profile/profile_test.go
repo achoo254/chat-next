@@ -27,6 +27,9 @@ func TestUsernameBase(t *testing.T) {
 		"an":                    "an",
 		"Trần":                  "trn",
 		"!!":                    "",
+		"ext-5":                 "ext5",
+		"Ext.Lan":               "extlan",
+		"extra":                 "extra",
 		strings.Repeat("a", 40): strings.Repeat("a", 32),
 	}
 	for in, want := range cases {
