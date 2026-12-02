@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"app.local/server/internal/auth"
 	"app.local/server/internal/kb"
@@ -35,6 +36,8 @@ type Documents interface {
 	PublicDocument(ctx context.Context, id string) (kb.SharedDocument, error)
 	SharedByToken(ctx context.Context, token string) (kb.SharedDocument, error)
 	Sitemap(ctx context.Context, limit int) ([]kb.SitemapEntry, error)
+	OpenSharedFile(ctx context.Context, g kb.Grant, id string, use kb.FileUse) (kb.Download, error)
+	OpenLegacyImage(ctx context.Context, v kb.Viewer, legacyPath string) (kb.Download, error)
 }
 
 // Config is what the share site needs.
@@ -45,7 +48,10 @@ type Config struct {
 	KB     Documents
 	// Limiter bounds how often one address opens secret links.
 	Limiter ratelimit.Limiter
-	Logger  *slog.Logger
+	// TicketKey signs the tickets of a page's files (TicketKey of a server
+	// secret, at least 32 bytes).
+	TicketKey []byte
+	Logger    *slog.Logger
 }
 
 // linkOpens is how often one address may open secret links: a guess at a
@@ -57,9 +63,10 @@ var linkOpens = ratelimit.Rule{Rate: 30.0 / 60, Burst: 30}
 var pageOpens = ratelimit.Rule{Rate: 120.0 / 60, Burst: 120}
 
 type site struct {
-	cfg    Config
-	origin *url.URL
-	mux    *http.ServeMux
+	cfg     Config
+	origin  *url.URL
+	mux     *http.ServeMux
+	tickets tickets
 }
 
 // New returns the share site's handler.
@@ -68,10 +75,10 @@ func New(cfg Config) (http.Handler, error) {
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.Path != "" {
 		return nil, fmt.Errorf("share: origin must be https://<host>: %q", cfg.Origin)
 	}
-	if cfg.KB == nil || cfg.Limiter == nil || cfg.Logger == nil {
-		return nil, errors.New("share: knowledge base, limiter and logger are required")
+	if cfg.KB == nil || cfg.Limiter == nil || cfg.Logger == nil || len(cfg.TicketKey) < 32 {
+		return nil, errors.New("share: knowledge base, limiter, logger and a ticket key are required")
 	}
-	s := &site{cfg: cfg, origin: u, mux: http.NewServeMux()}
+	s := &site{cfg: cfg, origin: u, mux: http.NewServeMux(), tickets: tickets{key: cfg.TicketKey, now: time.Now}}
 	s.mux.HandleFunc("GET /healthz", s.healthz)
 	s.mux.HandleFunc("GET /robots.txt", s.robots)
 	s.mux.HandleFunc("GET /sitemap.xml", s.sitemap)
@@ -79,6 +86,10 @@ func New(cfg Config) (http.Handler, error) {
 	s.mux.HandleFunc("GET /d/{id}", s.public)
 	s.mux.HandleFunc("GET /d/{id}/present", s.present)
 	s.mux.HandleFunc("GET /l/{token}", s.link)
+	s.mux.HandleFunc("GET /f/{ticket}", s.download)
+	s.mux.HandleFunc("GET /p/{ticket}", s.pdf)
+	s.mux.HandleFunc("GET /i/{ticket}", s.image)
+	s.mux.HandleFunc("GET /content-img/", s.legacyImage)
 	s.mux.HandleFunc("/", s.gone)
 	return s, nil
 }

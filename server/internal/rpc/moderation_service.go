@@ -8,6 +8,7 @@ import (
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/gen/app/v1/appv1connect"
 	"app.local/server/internal/chat"
+	"app.local/server/internal/kb"
 	"connectrpc.com/connect"
 )
 
@@ -18,7 +19,9 @@ type moderationService struct {
 	chat      *chat.Service
 	feedback  FeedbackReplier
 	announcer Announcer
-	logger    *slog.Logger
+	// kb is nil while the knowledge base is off.
+	kb     *kb.Service
+	logger *slog.Logger
 }
 
 // Announcer sends operators' announcements through the assistant bot.
