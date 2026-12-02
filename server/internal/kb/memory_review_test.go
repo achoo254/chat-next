@@ -199,6 +199,7 @@ func TestApplyMemoryReviewAllOrNothing(t *testing.T) {
 	if _, err := f.svc.EditDocument(ctx, me, habits.ID, Edit{BaseVersion: 1, Title: "Thói quen", Markdown: habitsText + "\n- 2026-12-01: Thêm."}, ""); err != nil {
 		t.Fatal(err)
 	}
+	note := f.doc(f.owner, "Ghi chú", line(machinesText, 1)+"\n"+line(machinesText, 2))
 	before := f.memoryState()
 	stale := ReviewChange{Kind: ReviewRemoveLine, TopicID: habits.ID, Topic: "Thói quen", Version: 1, Lines: []int{3},
 		Before: []string{line(habitsText, 3)}, Reason: "cũ", Evidence: []LineRef{ref(habits, 4, line(habitsText, 4))}}
@@ -234,6 +235,14 @@ func TestApplyMemoryReviewAllOrNothing(t *testing.T) {
 		{"a date in after", []ReviewChange{{Kind: ReviewRewriteLine, TopicID: machines.ID, Topic: "Máy tính", Version: 1, Lines: []int{1},
 			Before: []string{line(machinesText, 1)}, After: "2026-01-01: x", Reason: "x"}}, ErrInvalid},
 		{"too many changes", slices.Repeat([]ReviewChange{removeDup}, MaxReviewChanges+1), ErrInvalid},
+		{"an invisible character in after", []ReviewChange{{Kind: ReviewRewriteLine, TopicID: machines.ID, Topic: "Máy tính", Version: 1, Lines: []int{1},
+			Before: []string{line(machinesText, 1)}, After: "Dùng Mac\u202e mini", Reason: "x"}}, ErrInvalid},
+		{"a zero-width character in after", []ReviewChange{{Kind: ReviewRewriteLine, TopicID: machines.ID, Topic: "Máy tính", Version: 1, Lines: []int{1},
+			Before: []string{line(machinesText, 1)}, After: "Dùng\u200bMac", Reason: "x"}}, ErrInvalid},
+		{"after not as it would be written", []ReviewChange{{Kind: ReviewRewriteLine, TopicID: machines.ID, Topic: "Máy tính", Version: 1, Lines: []int{1},
+			Before: []string{line(machinesText, 1)}, After: "Dùng  Mac\nmini", Reason: "x"}}, ErrInvalid},
+		{"a note that is no memory topic", []ReviewChange{func() ReviewChange { c := removeDup; c.TopicID, c.Topic = note.ID, note.Title; return c }()}, ErrMemoryChanged},
+		{"an id that does not exist", []ReviewChange{func() ReviewChange { c := removeDup; c.TopicID = newUUID(); return c }()}, ErrMemoryChanged},
 	}
 	for _, c := range cases {
 		if _, err := f.svc.ApplyMemoryReview(ctx, me, c.changes, ""); !errors.Is(err, c.want) {
@@ -286,5 +295,40 @@ func TestUndoMemoryReviewIsStaleOnceATopicMovesOn(t *testing.T) {
 	}
 	if f.count(`SELECT count(*) FROM kb.memory_undos WHERE batch_hash = $1 AND used_at IS NULL`, undoTokenHash(res.UndoToken)) != 1 {
 		t.Fatal("a refused undo spent its token")
+	}
+}
+
+func TestUndoMemoryReviewWholeOrNothing(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	machines, _, _ := f.reviewTopics(t)
+	extra := f.topic(f.owner, "Máy móc", "- 2026-08-01: Có thêm iPad mini.")
+	res, err := f.svc.ApplyMemoryReview(ctx, me, []ReviewChange{
+		{Kind: ReviewMergeTopics, TopicID: machines.ID, Topic: "Máy tính", Version: 1, SourceTopicID: extra.ID, SourceTopic: "Máy móc", SourceVersion: 1, Reason: "cùng chủ đề"},
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A token made up from the batch's token and a topic names no single row.
+	for _, d := range []Document{machines, extra} {
+		if _, err := f.svc.UndoMemory(ctx, me, res.UndoToken+":"+d.ID, ""); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("a crafted token for %s: %v", d.Title, err)
+		}
+	}
+	if f.count(`SELECT count(*) FROM kb.memory_undos WHERE batch_hash = $1 AND used_at IS NULL`, undoTokenHash(res.UndoToken)) != 2 {
+		t.Fatal("a crafted token spent a row of the batch")
+	}
+	// The merged topic is deleted for good from the trash: the batch can no
+	// longer go back whole, so nothing goes back.
+	if err := f.svc.PurgeFromTrash(ctx, me, extra.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	merged := f.markdownOf(machines.ID)
+	if _, err := f.svc.UndoMemory(ctx, me, res.UndoToken, ""); !errors.Is(err, ErrUndoStale) {
+		t.Fatalf("undo with a topic gone: %v", err)
+	}
+	if f.markdownOf(machines.ID) != merged {
+		t.Fatal("a refused undo changed a topic")
 	}
 }
