@@ -66,19 +66,37 @@ func (c *confirmTokens) issue(subject, tool string, args any) (string, time.Time
 	return "v1." + exp + "." + n + "." + mac, expires, nil
 }
 
-// consume checks token against the call and spends it.
-func (c *confirmTokens) consume(token, subject, tool string, args any) error {
+// issuedFor reports whether token was issued for subject calling tool with
+// args, spent or expired alike: it names the call a preview confirmed, so a
+// retry of a write that already ran can be answered from its result.
+func (c *confirmTokens) issuedFor(token, subject, tool string, args any) bool {
+	_, _, err := c.verify(token, subject, tool, args)
+	return err == nil
+}
+
+// verify checks token's signature against the call and returns its
+// expiry and nonce fields.
+func (c *confirmTokens) verify(token, subject, tool string, args any) (exp, nonce string, err error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 4 || parts[0] != "v1" {
-		return errConfirmInvalid
+		return "", "", errConfirmInvalid
 	}
 	exp, nonce, got := parts[1], parts[2], parts[3]
 	want, err := c.mac(exp, nonce, subject, tool, args)
 	if err != nil {
-		return err
+		return "", "", err
 	}
 	if !hmac.Equal([]byte(got), []byte(want)) {
-		return errConfirmInvalid
+		return "", "", errConfirmInvalid
+	}
+	return exp, nonce, nil
+}
+
+// consume checks token against the call and spends it.
+func (c *confirmTokens) consume(token, subject, tool string, args any) error {
+	exp, nonce, err := c.verify(token, subject, tool, args)
+	if err != nil {
+		return err
 	}
 	ms, err := strconv.ParseInt(exp, 36, 64)
 	if err != nil {

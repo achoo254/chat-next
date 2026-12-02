@@ -59,10 +59,14 @@ type RememberFact struct {
 // appended, and the token that undoes exactly this write once, until
 // UndoExpiresAt (UndoMemory).
 type Remembered struct {
-	DocumentID    string    `json:"document_id"`
-	Topic         string    `json:"topic"`
-	Action        string    `json:"action"`
-	UndoToken     string    `json:"undo_token"`
+	DocumentID string `json:"document_id"`
+	Topic      string `json:"topic"`
+	Action     string `json:"action"`
+	// UndoToken is only in the first answer: the answer kept for a retry
+	// (kb.operations) leaves it out, so the token is stored nowhere but as
+	// its hash. A retry answers "" and the write is undone from the memory
+	// page instead.
+	UndoToken     string    `json:"-"`
 	UndoExpiresAt time.Time `json:"undo_expires_at"`
 }
 
@@ -99,11 +103,14 @@ func (in *RememberFact) check() error {
 // write()), at once and without a preview: the undo token it returns takes
 // it back within 24 hours. A paused memory, a sensitive fact while those
 // are off, a secret or a never-kept number is refused, and so is a topic AI
-// may not read or one that is shared. The remembers of one user run one at
-// a time, so two at once on one topic append both and make it once.
+// may not read or one that is shared. Only topics AI may read are matched:
+// one hidden from AI or withheld is as if missing, and a new topic is made
+// beside it. The remembers of one user run one at a time, so two at once on
+// one topic append both and make it once. A sensitive fact marks the topic
+// it joins as sensitive.
 //
-// With an operation id the result is kept to answer a retry, undo token
-// included (kb.operations, 30 days; the token itself expires in 24 hours).
+// With an operation id the result is kept to answer a retry, without its
+// undo token (Remembered.UndoToken).
 func (s *Service) Remember(ctx context.Context, v Viewer, in RememberFact, opID string) (Remembered, error) {
 	if err := in.check(); err != nil {
 		return Remembered{}, err
@@ -142,6 +149,11 @@ func (s *Service) Remember(ctx context.Context, v Viewer, in RememberFact, opID 
 				}
 				return Remembered{}, ErrTopicUnavailable
 			}
+			if in.Sensitive {
+				if err := s.markSensitive(ctx, tx, d.ID); err != nil {
+					return Remembered{}, err
+				}
+			}
 			var current *string
 			if err := tx.QueryRow(ctx, `SELECT markdown FROM kb.versions WHERE document_id = $1 AND version = $2`, d.ID, d.Version).Scan(&current); err != nil {
 				return Remembered{}, fmt.Errorf("kb: read topic: %w", err)
@@ -165,6 +177,14 @@ func (s *Service) Remember(ctx context.Context, v Viewer, in RememberFact, opID 
 			if err != nil {
 				return Remembered{}, err
 			}
+			// A memory collection hidden from AI, or a chat hidden from AI,
+			// keeps the new topic from AI: it is not made.
+			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+				if errors.Is(err, ErrNotFound) {
+					return Remembered{}, ErrTopicUnavailable
+				}
+				return Remembered{}, err
+			}
 			written = d.Version
 			out = Remembered{DocumentID: d.ID, Topic: d.Title, Action: "created"}
 		}
@@ -182,13 +202,13 @@ func (s *Service) Remember(ctx context.Context, v Viewer, in RememberFact, opID 
 	})
 }
 
-// findTopic returns the id of v's live memory topic titled title (folded)
-// of chatID (0: of every chat), the latest changed when several; "" when
-// there is none.
+// findTopic returns the id of v's live memory topic AI may read titled
+// title (folded) of chatID (0: of every chat), the latest changed when
+// several; "" when there is none.
 func (s *Service) findTopic(ctx context.Context, tx pgx.Tx, v Viewer, title string, chatID int64) (string, error) {
 	rows, err := tx.Query(ctx, `SELECT d.id::text, d.title, ARRAY(SELECT t.tag FROM kb.tags t WHERE t.document_id = d.id)
 		FROM kb.documents d JOIN kb.collections c ON c.id = d.collection_id AND c.owner_id = $2 AND c.purpose = '`+memoryPurpose+`'
-		WHERE d.tenant_id = $1 AND d.owner_id = $2 AND d.deleted_at IS NULL
+		WHERE d.tenant_id = $1 AND d.owner_id = $2 AND d.deleted_at IS NULL AND `+aiVisible("d")+`
 		ORDER BY d.updated_at DESC, d.id`, s.tenantID, v.UserID)
 	if err != nil {
 		return "", fmt.Errorf("kb: memory topics: %w", err)
@@ -247,6 +267,27 @@ func (s *Service) newTopic(ctx context.Context, tx pgx.Tx, v Viewer, in Remember
 		return Document{}, err
 	}
 	return s.reload(ctx, tx, d.ID)
+}
+
+// markSensitive tags topic id (locked by the caller) as sensitive unless it
+// is (case aside); the new version written next reindexes it.
+func (s *Service) markSensitive(ctx context.Context, tx pgx.Tx, id string) error {
+	var tagged bool
+	var count int
+	if err := tx.QueryRow(ctx, `SELECT bool_or(lower(tag) = $2) IS TRUE, count(*) FROM kb.tags WHERE document_id = $1`,
+		id, sensitiveTag).Scan(&tagged, &count); err != nil {
+		return fmt.Errorf("kb: memory tags: %w", err)
+	}
+	if tagged {
+		return nil
+	}
+	if count >= MaxTags {
+		return invalid("this topic has too many tags to be marked sensitive; save the fact under a new topic")
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO kb.tags (document_id, tag) VALUES ($1, $2) ON CONFLICT DO NOTHING`, id, sensitiveTag); err != nil {
+		return fmt.Errorf("kb: memory tags: %w", err)
+	}
+	return nil
 }
 
 func newUndoToken() (string, error) {

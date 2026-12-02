@@ -357,7 +357,15 @@ func TestKBWritesInChat(t *testing.T) {
 	onlyChatLinks(t, text)
 	doc, _ := saved["document"].(map[string]any)
 	id, _ := doc["id"].(string)
-	wantToolError(t, cs, "kb_save_note", args, "confirm_token_used")
+	// The same confirmed call again (its answer lost) gets the first answer,
+	// though its token is spent; without the op_id the token is refused.
+	if replay, text := mustCall(t, cs, "kb_save_note", args); replay["saved"] != true {
+		t.Fatalf("replay %s", text)
+	} else if d, _ := replay["document"].(map[string]any); d["id"] != id {
+		t.Fatalf("replay saved %v, want %s", d["id"], id)
+	}
+	noOp := map[string]any{"title": args["title"], "markdown": args["markdown"], "confirm_token": args["confirm_token"]}
+	wantToolError(t, cs, "kb_save_note", noOp, "confirm_token_used")
 	again, _ := mustCall(t, cs, "kb_save_note", map[string]any{"title": "Quy ước", "markdown": "Commit theo conventional."})
 	args["confirm_token"] = again["confirm_token"]
 	retried, _ := mustCall(t, cs, "kb_save_note", args)
@@ -371,10 +379,21 @@ func TestKBWritesInChat(t *testing.T) {
 	// update_note previews, then appends from the version it previewed.
 	upd := map[string]any{"id": id, "mode": "append", "markdown": "Ký tên rõ ràng."}
 	p, _ := mustCall(t, cs, "kb_update_note", upd)
-	upd["confirm_token"] = p["confirm_token"]
+	upd["confirm_token"], upd["op_id"] = p["confirm_token"], "tunelo:op-3"
 	if out, text := mustCall(t, cs, "kb_update_note", upd); out["version"] != float64(2) {
 		t.Fatalf("update %s", text)
 	}
+	// Retried after a lost answer: the first answer, nothing appended twice.
+	if out, text := mustCall(t, cs, "kb_update_note", upd); out["version"] != float64(2) || out["changed"] != true {
+		t.Fatalf("update retry %s", text)
+	}
+	if docs, err := e.kb.ForAI(ctx, kb.Viewer{UserID: e.owner}, kb.AIPathMCP, []string{id}); err != nil || len(docs) != 1 ||
+		strings.Count(docs[0].Text, "Ký tên rõ ràng.") != 1 {
+		t.Fatalf("note after a retried update %+v %v", docs, err)
+	}
+	// A spent token for another change is still refused.
+	other := map[string]any{"id": id, "mode": "append", "markdown": "Khác.", "confirm_token": p["confirm_token"], "op_id": "tunelo:op-3"}
+	wantToolError(t, cs, "kb_update_note", other, "confirm_token_invalid")
 
 	// Remember answers an undo link into the chat.
 	out, text := mustCall(t, cs, "kb_remember", map[string]any{"topic": "Máy", "fact": "Dùng Mac mini."})
@@ -382,6 +401,31 @@ func TestKBWritesInChat(t *testing.T) {
 		t.Fatalf("remember %s", text)
 	}
 	onlyChatLinks(t, text)
+	// A retry answers without the undo token, which is stored nowhere.
+	rem := map[string]any{"topic": "Máy", "fact": "Có PC Windows.", "op_id": "tunelo:op-4"}
+	first, _ := mustCall(t, cs, "kb_remember", rem)
+	retry, text := mustCall(t, cs, "kb_remember", rem)
+	if retry["memory_id"] != first["memory_id"] || retry["undo_url"] != kbWebOrigin+"/kb/memory" || retry["undo_note"] == nil {
+		t.Fatalf("remember retry %s", text)
+	}
+
+	// Only kb_remember writes the memory: no note saved into it, no topic
+	// changed by the generic tools.
+	colls, err := e.kb.CollectionsForAI(ctx, kb.Viewer{UserID: e.owner}, kb.AIPathMCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	memory := ""
+	for _, c := range colls {
+		if c.Purpose == kb.MemoryPurpose {
+			memory = c.ID
+		}
+	}
+	topicID, _ := first["memory_id"].(string)
+	wantToolError(t, cs, "kb_save_note", map[string]any{"title": "x", "markdown": "y", "space": memory}, "kb_memory_remember_only")
+	wantToolError(t, cs, "kb_update_note", map[string]any{"id": topicID, "mode": "append", "markdown": "y"}, "kb_memory_remember_only")
+	wantToolError(t, cs, "kb_move_to_collection", map[string]any{"id": topicID, "collection": ""}, "kb_memory_remember_only")
+	wantToolError(t, cs, "kb_move_to_collection", map[string]any{"id": id, "collection": memory}, "kb_memory_remember_only")
 
 	// A chat the user hid from AI is refused before kb sees it.
 	e.exec(`INSERT INTO chats (id, tenant_id, type, creator_id) VALUES (5001, $1, 'group', $2)`, kbTenant, e.owner)

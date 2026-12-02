@@ -30,7 +30,8 @@ func (s *Service) TrashDocument(ctx context.Context, v Viewer, id, opID string) 
 }
 
 // trashDocument is TrashDocument; for ai, the document must be one AI may
-// touch.
+// touch and not shared: trashing stops its links, which only its owner
+// does.
 func (s *Service) trashDocument(ctx context.Context, v Viewer, id, opID string, ai bool) (Document, error) {
 	req := struct {
 		ID string `json:"id"`
@@ -41,7 +42,7 @@ func (s *Service) trashDocument(ctx context.Context, v Viewer, id, opID string, 
 			return Document{}, err
 		}
 		if ai {
-			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+			if err := s.aiChangeable(ctx, tx, d); err != nil {
 				return Document{}, err
 			}
 		}
@@ -75,7 +76,7 @@ func (s *Service) RestoreFromTrash(ctx context.Context, v Viewer, id, opID strin
 }
 
 // restoreFromTrash is RestoreFromTrash; for ai, the document must be one AI
-// may touch.
+// may touch and not public: restoring would publish it again.
 func (s *Service) restoreFromTrash(ctx context.Context, v Viewer, id, opID string, ai bool) (Document, error) {
 	req := struct {
 		ID string `json:"id"`
@@ -86,7 +87,7 @@ func (s *Service) restoreFromTrash(ctx context.Context, v Viewer, id, opID strin
 			return Document{}, err
 		}
 		if ai {
-			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+			if err := s.aiChangeable(ctx, tx, d); err != nil {
 				return Document{}, err
 			}
 		}

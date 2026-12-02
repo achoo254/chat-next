@@ -288,8 +288,13 @@ func TestAIWriteRetryWithOpIDWritesOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	r2, err := f.svc.Remember(ctx, me, fact, "tunelo:op-8")
-	if err != nil || r2.UndoToken != r1.UndoToken || r2.DocumentID != r1.DocumentID {
-		t.Fatalf("remember retry %+v %v, want %+v", r2, err, r1)
+	if err != nil || r1.UndoToken == "" || r2.UndoToken != "" || r2.DocumentID != r1.DocumentID || r2.Action != r1.Action ||
+		!r2.UndoExpiresAt.Equal(r1.UndoExpiresAt) {
+		t.Fatalf("remember retry %+v %v, want %+v without its undo token", r2, err, r1)
+	}
+	// The undo token is kept only as its hash.
+	if n := f.count(`SELECT count(*) FROM kb.operations WHERE position($1 in result::text) > 0`, r1.UndoToken); n != 0 {
+		t.Fatal("the undo token is stored in the clear")
 	}
 	if f.count(`SELECT count(*) FROM kb.memory_undos`) != 1 || strings.Count(f.markdownOf(r1.DocumentID), "Mac mini") != 1 {
 		t.Fatal("a retried remember wrote twice")
@@ -316,6 +321,7 @@ func TestRememberAndUndo(t *testing.T) {
 	if err != nil || second.Action != "appended" || second.DocumentID != first.DocumentID {
 		t.Fatalf("second %+v %v", second, err)
 	}
+	f.joinChat(45, f.owner)
 	inChat, err := f.svc.Remember(ctx, me, RememberFact{Topic: "Máy tính", Fact: "Nhóm dùng Linux.", ChatID: 45}, "")
 	if err != nil || inChat.Action != "created" || inChat.DocumentID == first.DocumentID {
 		t.Fatalf("chat topic %+v %v", inChat, err)
@@ -398,5 +404,270 @@ func TestSecretKinds(t *testing.T) {
 	}
 	if !errors.Is(&SecretError{Kinds: []string{"x"}}, ErrSecret) {
 		t.Fatal("SecretError is not ErrSecret")
+	}
+}
+
+// joinChat makes chat id (once) and adds user to it.
+func (f *fixture) joinChat(id, user int64) {
+	f.t.Helper()
+	f.exec(`INSERT INTO chats (id, tenant_id, type, creator_id) VALUES ($1, $2, 'group', $3) ON CONFLICT DO NOTHING`, id, tenant, user)
+	f.exec(`INSERT INTO chat_members (chat_id, user_id) VALUES ($1, $2)`, id, user)
+}
+
+// AI changes of a shared document are refused like edits, in the change's
+// transaction: trashing (which would stop its links), retagging, moving,
+// and restoring a public one (which would publish it again).
+func TestAIChangesRefuseSharedDocuments(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	coll, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Nơi khác"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	public := f.doc(f.owner, "Public", "p")
+	f.publish(public.ID)
+	linked := f.doc(f.owner, "Linked", "l")
+	f.exec(`INSERT INTO kb.share_links (id, document_id, token_hash, created_by) VALUES ($1, $2, $3, $4)`,
+		newUUID(), linked.ID, strings.Repeat("b", 64), f.owner)
+	for _, d := range []Document{public, linked} {
+		_, err := f.svc.TrashForAI(ctx, me, d.ID, "")
+		isErr(t, err, ErrShared, "trash of "+d.Title)
+		_, err = f.svc.SetTagsForAI(ctx, me, d.ID, []string{"ai"}, "")
+		isErr(t, err, ErrShared, "tags of "+d.Title)
+		_, err = f.svc.MoveForAI(ctx, me, d.ID, Placement{CollectionID: coll.ID}, "")
+		isErr(t, err, ErrShared, "move of "+d.Title)
+		after := f.reloadDoc(d.ID)
+		if after.CollectionID != "" || len(after.Tags) != 0 {
+			t.Fatalf("%s changed: %+v", d.Title, after)
+		}
+	}
+	if f.count(`SELECT count(*) FROM kb.share_links WHERE document_id = $1 AND revoked_at IS NULL`, linked.ID) != 1 {
+		t.Fatal("a refused trash stopped the share link")
+	}
+	if f.count(`SELECT count(*) FROM kb.documents WHERE deleted_at IS NOT NULL`) != 0 {
+		t.Fatal("a refused trash trashed")
+	}
+	// A public document the owner trashed stays there for AI.
+	if _, err := f.svc.TrashDocument(ctx, me, public.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.RestoreForAI(ctx, me, public.ID, "")
+	isErr(t, err, ErrShared, "restore of a public document")
+	// A private one is still changed.
+	plain := f.doc(f.owner, "Plain", "x")
+	if _, err := f.svc.SetTagsForAI(ctx, me, plain.ID, []string{"ai"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.TrashForAI(ctx, me, plain.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.RestoreForAI(ctx, me, plain.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// AI writes the memory only through Remember: no note saved, moved or
+// copied from a message into the memory collection, and no memory topic
+// edited, retagged or moved out by the generic writes.
+func TestAIWritesMemoryOnlyByRemembering(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	topic := f.topic(f.owner, "Máy", "- 2026-11-01: Dùng Mac mini.")
+	memory := f.memoryCollection(f.owner)
+	plain := f.doc(f.owner, "Plain", "x")
+
+	_, err := f.svc.CreateForAI(ctx, me, NewDocument{Title: "Giấy tờ", Markdown: "Số CCCD là 079123456789", Kind: "note", Lang: "vi", CollectionID: memory}, "")
+	isErr(t, err, ErrMemoryRememberOnly, "a note into the memory")
+	_, err = f.svc.EditForAI(ctx, me, topic.ID, Edit{BaseVersion: 1, Title: "Máy", Markdown: "- 2026-11-01: Dùng Mac mini.\n- stk 0123456789"}, "")
+	isErr(t, err, ErrMemoryRememberOnly, "an edit of a topic")
+	_, err = f.svc.SetTagsForAI(ctx, me, topic.ID, nil, "")
+	isErr(t, err, ErrMemoryRememberOnly, "tags of a topic")
+	_, err = f.svc.MoveForAI(ctx, me, topic.ID, Placement{}, "")
+	isErr(t, err, ErrMemoryRememberOnly, "a topic moved out")
+	_, err = f.svc.MoveForAI(ctx, me, plain.ID, Placement{CollectionID: memory}, "")
+	isErr(t, err, ErrMemoryRememberOnly, "a note moved in")
+	if n := f.count(`SELECT count(*) FROM kb.documents WHERE collection_id = $1`, memory); n != 1 {
+		t.Fatalf("%d documents in the memory", n)
+	}
+	if got := f.markdownOf(topic.ID); got != "- 2026-11-01: Dùng Mac mini." {
+		t.Fatalf("topic text %q", got)
+	}
+	// Remember still writes it.
+	if _, err := f.svc.Remember(ctx, me, RememberFact{Topic: "máy", Fact: "Có PC Windows."}, ""); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A memory topic of a chat hidden from AI is out of every AI read, and
+// Remember neither writes it nor makes one for that chat.
+func TestMemoryTopicsOfHiddenChatsLeaveAI(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	f.joinChat(71, f.owner)
+	f.joinChat(72, f.owner)
+	shown := f.topic(f.owner, "Nhóm A", "- 2026-11-01: zebra shown", "chat:71")
+	hidden := f.topic(f.owner, "Nhóm B", "- 2026-11-01: zebra hidden", "chat:72")
+	if err := f.chatChoice(f.owner, 72, true); err != nil {
+		t.Fatal(err)
+	}
+	docs, err := f.svc.ForAI(ctx, me, AIPathMCP, []string{shown.ID, hidden.ID})
+	if err != nil || len(docs) != 1 || docs[0].ID != shown.ID {
+		t.Fatalf("ForAI %+v %v", docs, err)
+	}
+	page, err := f.svc.SearchForAI(ctx, me, AIPathMCP, SearchRequest{Query: "zebra", Scope: SearchAll})
+	if err != nil || len(page.Hits) != 1 || page.Hits[0].Document.ID != shown.ID {
+		t.Fatalf("search %+v %v", page.Hits, err)
+	}
+	list, err := f.svc.ListForAI(ctx, me, AIPathMCP, AIListFilter{})
+	if err != nil || !slices.Equal(docIDs(list.Documents), []string{shown.ID}) {
+		t.Fatalf("list %v %v", docIDs(list.Documents), err)
+	}
+	m, err := f.svc.MemoryForAI(ctx, me, AIPathMCP, 72)
+	if err != nil || len(m.Topics) != 0 {
+		t.Fatalf("memory index of the hidden chat %+v %v", m.Topics, err)
+	}
+	_, err = f.svc.Remember(ctx, me, RememberFact{Topic: "Nhóm B", Fact: "x", ChatID: 72}, "")
+	isErr(t, err, ErrTopicUnavailable, "remember in a hidden chat")
+	if got := f.markdownOf(hidden.ID); got != "- 2026-11-01: zebra hidden" {
+		t.Fatalf("hidden topic text %q", got)
+	}
+	if n := f.count(`SELECT count(*) FROM kb.documents`); n != 2 {
+		t.Fatalf("%d documents, want the two topics only", n)
+	}
+	// A chat the owner never joined counts as hidden too.
+	_, err = f.svc.Remember(ctx, me, RememberFact{Topic: "Lạ", Fact: "x", ChatID: 999}, "")
+	isErr(t, err, ErrTopicUnavailable, "remember in an unknown chat")
+}
+
+// Remember matches only topics AI may read: a hidden topic of the same name
+// is as if missing (a new one is made beside it), and a memory collection
+// hidden from AI gets no new topic.
+func TestRememberSkipsTopicsAIMayNotRead(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	hidden := f.topic(f.owner, "Máy", "- 2026-11-01: Dùng Mac mini.")
+	if _, err := f.svc.SetDocumentHiddenFromAI(ctx, me, hidden.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.svc.Remember(ctx, me, RememberFact{Topic: "Máy", Fact: "Có PC Windows."}, "")
+	if err != nil || got.Action != "created" || got.DocumentID == hidden.ID {
+		t.Fatalf("remember beside a hidden topic %+v %v", got, err)
+	}
+	if text := f.markdownOf(hidden.ID); text != "- 2026-11-01: Dùng Mac mini." {
+		t.Fatalf("hidden topic text %q", text)
+	}
+
+	if _, err := f.svc.SetCollectionHiddenFromAI(ctx, me, f.memoryCollection(f.owner), true, ""); err != nil {
+		t.Fatal(err)
+	}
+	before := f.count(`SELECT count(*) FROM kb.documents`)
+	_, err = f.svc.Remember(ctx, me, RememberFact{Topic: "Mới", Fact: "x"}, "")
+	isErr(t, err, ErrTopicUnavailable, "a topic in a hidden memory collection")
+	if f.count(`SELECT count(*) FROM kb.documents`) != before {
+		t.Fatal("a topic was made in a memory collection hidden from AI")
+	}
+}
+
+// A sensitive fact appended to a topic marks the topic sensitive, so it is
+// withheld once sensitive topics are turned off.
+func TestRememberSensitiveAppendMarksTheTopic(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	on, off := true, false
+	if _, err := f.svc.SetMemorySettings(ctx, me, MemorySettingsChange{Sensitive: &on}, ""); err != nil {
+		t.Fatal(err)
+	}
+	first, err := f.svc.Remember(ctx, me, RememberFact{Topic: "Sức khoẻ", Fact: "Ngủ sớm."}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Remember(ctx, me, RememberFact{Topic: "Sức khoẻ", Fact: "Bị dị ứng tôm.", Sensitive: true}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(f.reloadDoc(first.DocumentID).Tags, sensitiveTag) {
+		t.Fatal("the topic is not marked sensitive")
+	}
+	// Once more: the tag is not added twice.
+	if _, err := f.svc.Remember(ctx, me, RememberFact{Topic: "Sức khoẻ", Fact: "Uống thuốc.", Sensitive: true}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.count(`SELECT count(*) FROM kb.tags WHERE document_id = $1`, first.DocumentID); n != 1 {
+		t.Fatalf("%d tags", n)
+	}
+	if _, err := f.svc.SetMemorySettings(ctx, me, MemorySettingsChange{Sensitive: &off}, ""); err != nil {
+		t.Fatal(err)
+	}
+	page, err := f.svc.SearchForAI(ctx, me, AIPathMCP, SearchRequest{Query: "tôm", Scope: SearchAll})
+	if err != nil || len(page.Hits) != 0 {
+		t.Fatalf("a sensitive topic reached AI: %+v %v", page.Hits, err)
+	}
+}
+
+// An AI edit is checked for secrets in what it adds only: a note that
+// already holds a secret-looking line can still be appended to, and a new
+// secret is refused.
+func TestAIEditChecksOnlyAddedTextForSecrets(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	old := "DB_PASSWORD=s3cr3tValue!"
+	d := f.doc(f.owner, "Cấu hình", old)
+	out, err := f.svc.EditForAI(ctx, me, d.ID, Edit{BaseVersion: 1, Title: "Cấu hình", Markdown: old + "\n\nDùng cổng mặc định."}, "")
+	if err != nil || out.Version != 2 {
+		t.Fatalf("append to a note with an old secret line: %+v %v", out, err)
+	}
+	_, err = f.svc.EditForAI(ctx, me, d.ID, Edit{BaseVersion: 2, Title: "Cấu hình", Markdown: old + "\n\nDùng cổng mặc định.\nAPI_KEY=abcd1234XYZ!"}, "")
+	isErr(t, err, ErrSecret, "a new secret line")
+	_, err = f.svc.EditForAI(ctx, me, d.ID, Edit{BaseVersion: 2, Title: "sk-ant-" + strings.Repeat("x", 40), Markdown: old + "\n\nDùng cổng mặc định."}, "")
+	isErr(t, err, ErrSecret, "a secret title")
+	if got := AddedText("a\nb\nb", "b\na\nc\nb\nb"); got != "c\nb" {
+		t.Fatalf("AddedText %q", got)
+	}
+}
+
+// A confirmed AI write retried under its op id is answered from the first
+// write, also through the lookups the MCP tools ask before a confirm token.
+func TestAIWriteLookupsAnswerARetry(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	in := NewDocument{Title: "Một lần", Markdown: "x", Kind: "note", Lang: "vi"}
+	if _, done, err := f.svc.CreatedForAI(ctx, me, AIPathMCP, in, "op-c"); err != nil || done {
+		t.Fatalf("before the write: done %t %v", done, err)
+	}
+	made, err := f.svc.CreateForAI(ctx, me, in, "op-c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, done, err := f.svc.CreatedForAI(ctx, me, AIPathMCP, in, "op-c")
+	if err != nil || !done || got.ID != made.ID {
+		t.Fatalf("created %+v %t %v", got, done, err)
+	}
+	other := in
+	other.Title = "Khác"
+	_, _, err = f.svc.CreatedForAI(ctx, me, AIPathMCP, other, "op-c")
+	isErr(t, err, ErrOpReused, "another request under the op id")
+
+	edited, err := f.svc.EditForAI(ctx, me, made.ID, Edit{BaseVersion: 1, Title: "Một lần", Markdown: "x\ny"}, "op-e")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, done, err = f.svc.EditedForAI(ctx, me, AIPathMCP, made.ID, "op-e")
+	if err != nil || !done || got.Version != edited.Version {
+		t.Fatalf("edited %+v %t %v", got, done, err)
+	}
+	_, _, err = f.svc.EditedForAI(ctx, me, AIPathMCP, made.ID, "op-c")
+	isErr(t, err, ErrOpReused, "a create's op id for an edit")
+	// Once hidden from AI, the first answer is not given again.
+	if _, err := f.svc.SetDocumentHiddenFromAI(ctx, me, made.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, done, err := f.svc.EditedForAI(ctx, me, AIPathMCP, made.ID, "op-e"); err != nil || done {
+		t.Fatalf("hidden: done %t %v", done, err)
 	}
 }
