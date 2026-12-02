@@ -105,7 +105,7 @@ describe("the MCP host in a session with memory off", () => {
 		const host = new McpHost(s.work, { remote, memoryOff: (who) => s.core.memoryOff(who), memoryNeedsApproval: (who) => s.core.memoryNeedsApproval(who), askWrite: async () => false });
 		stops.push(async () => host.endAll());
 		const offId = host.open("wss://tunnel.example", host.tickets.issue(off.id));
-		for (const tool of ["remember", "memory_index"]) {
+		for (const tool of ["remember", "memory_index", "memory_review", "memory_apply"]) {
 			const refused = await host.call(offId, "kb", tool, { topic: "x", fact: "y" });
 			expect(refused.isError).toBe(true);
 			expect(textOf(refused)).toContain("memory off");

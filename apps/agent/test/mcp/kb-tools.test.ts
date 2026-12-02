@@ -99,7 +99,7 @@ describe("the Knowledge Base tools", () => {
 	test("are listed as kb_* without op_id, and read the Knowledge Base on Chat's server with Chat's token after checking kb:read", async () => {
 		const s = await setup();
 		const offered = (await s.host.remoteTools(s.ticket)).tools.filter((t) => t.group === "kb");
-		expect(offered.map((t) => t.exposed).sort()).toEqual(["kb_get_document", "kb_list_spaces", "kb_memory_index", "kb_recent", "kb_remember", "kb_save_note", "kb_search", "kb_set_tags", "kb_trash"]);
+		expect(offered.map((t) => t.exposed).sort()).toEqual(["kb_get_document", "kb_list_spaces", "kb_memory_apply", "kb_memory_index", "kb_memory_review", "kb_recent", "kb_remember", "kb_save_note", "kb_search", "kb_set_tags", "kb_trash"]);
 		const save = offered.find((t) => t.exposed === "kb_save_note");
 		expect(Object.keys((save?.inputSchema.properties as Record<string, unknown> | undefined) ?? {})).not.toContain("op_id");
 		const found = await s.host.call(s.id, "kb", "search", { query: "deploy" });
@@ -267,6 +267,76 @@ describe("the Knowledge Base tools", () => {
 		await again.call(id, "kb", "remember", { topic: "Máy", fact: "Mac mini" });
 		expect((kbCalls().at(-1)?.args as { op_id?: string }).op_id).not.toBe(first);
 		again.endAll();
+		await s.stop();
+	});
+
+	const CHECK = {
+		changes: [
+			{
+				kind: "remove_line",
+				topic_id: "t1",
+				topic: "Máy tính",
+				version: 3,
+				lines: [1],
+				before: ["- 2026-01-05: Dùng MacBook Pro M1."],
+				reason: "trùng",
+				evidence: [{ topic_id: "t1", version: 3, line: 2, text: "- 2026-03-10: Dùng MacBook Pro M1." }],
+			},
+			{ kind: "merge_topics", topic_id: "t1", topic: "Máy tính", version: 3, source_topic_id: "t2", source_topic: "Máy móc", source_version: 1, reason: "cùng chủ đề" },
+		],
+	};
+
+	test("the memory check's apply asks on the device in bypass mode too, with every change on the card, and is not sent when refused", async () => {
+		const askWrite = vi.fn(async () => false);
+		const s = await setup({ host: { sessionBypassed: () => true, askWrite } });
+		const id = s.host.open("wss://tunnel.example", s.host.tickets.issue(s.plain.id));
+		const review = await s.host.call(id, "kb", "memory_review", {});
+		expect(review.isError).toBeUndefined();
+		expect(askWrite).not.toHaveBeenCalled();
+		const refused = await s.host.call(id, "kb", "memory_apply", CHECK);
+		expect(textOf(refused)).toMatch(/not approved/);
+		expect(askWrite).toHaveBeenCalledTimes(1);
+		expect(kbCalls().map((c) => c.name)).toEqual(["kb_memory_review"]);
+		const call = (askWrite.mock.calls[0] as unknown as [string, { name: string; card?: { summary: string; write: { tool: string; text?: string } } }])[1];
+		expect(call.name).toBe("kb_memory_apply");
+		expect(call.card?.summary).toBe(
+			"Change your AI memory (2 changes, undoable for 24 hours): 1. remove «Máy tính» line 1 (- 2026-01-05: Dùng MacBook Pro M1.) (trùng; evidence: - 2026-03-10: Dùng MacBook Pro M1.); 2. merge topics «Máy móc» into «Máy tính» (cùng chủ đề)",
+		);
+		expect(JSON.parse(call.card?.write.text ?? "")).toEqual({
+			changes: [
+				{
+					kind: "remove_line",
+					topic: "Máy tính",
+					lines: [{ line: 1, text: "- 2026-01-05: Dùng MacBook Pro M1." }],
+					after: "",
+					sourceTopic: "",
+					reason: "trùng",
+					evidence: [{ topic: "Máy tính", line: 2, text: "- 2026-03-10: Dùng MacBook Pro M1." }],
+				},
+				{ kind: "merge_topics", topic: "Máy tính", lines: [], after: "", sourceTopic: "Máy móc", reason: "cùng chủ đề", evidence: [] },
+			],
+		});
+		await s.stop();
+	});
+
+	test("the memory check's apply runs once allowed, as the exact call shown, with tunelo's op_id; a client without a ticket never applies it", async () => {
+		const s = await setup();
+		const applying = s.host.call(s.id, "kb", "memory_apply", CHECK);
+		await vi.waitFor(() => expect(s.pending()).toHaveLength(1));
+		const card = s.pending()[0];
+		if (!card) throw new Error("no card");
+		expect(card.body.value.write).toMatchObject({ tool: "kb_memory_apply" });
+		s.core.respond(s.chatThread.id, card.id, card.revision, { decision: Decision.ALLOW }, "phone");
+		const done = await applying;
+		expect(textOf(done)).toContain("https://chat.example/kb/memory?undo=b1&review=1");
+		const sent = kbCalls().at(-1);
+		expect(sent?.name).toBe("kb_memory_apply");
+		expect((sent?.args as { op_id?: string; changes?: unknown }).op_id).toMatch(/^tunelo:/);
+		expect((sent?.args as { changes?: unknown }).changes).toEqual(CHECK.changes);
+
+		const plain = s.host.open("wss://tunnel.example");
+		expect(textOf(await s.host.call(plain, "kb", "memory_apply", CHECK))).toMatch(/only from a session tunelo opened/);
+		expect(kbCalls().filter((c) => c.name === "kb_memory_apply")).toHaveLength(1);
 		await s.stop();
 	});
 });
