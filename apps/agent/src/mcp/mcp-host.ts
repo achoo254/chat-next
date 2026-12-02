@@ -96,11 +96,23 @@ const MEMORY_TOOLS = ["remember", "memory_index", "memory_review", "memory_apply
 const MEMORY_RECALL_TOOLS = ["search_sessions"];
 const SEARCH_NOT_APPROVED = "Other people's messages came into this session, so searching the user's earlier sessions needs the user's approval, and they did not approve it.";
 
+/**
+ * A Hành Trình read whose answer holds the user's income or salary: a message from someone else could talk the AI
+ * into reading pay and passing it on, so in a session holding other people's messages the user decides.
+ */
+function readsPay(group: string, tool: string, args: Record<string, unknown>): boolean {
+	if (group !== "hanhtrinh") return false;
+	// get_plan_progress: an income goal carries its yearly amount, and its progress is income over that amount.
+	if (tool === "compare_income_years" || tool === "get_plan_progress") return true;
+	return (tool === "get_profile_summary" || tool === "get_assessment_context") && args.include_income === true;
+}
+
 /** Not writes, yet asked about on the device in a session holding other people's messages (memoryNeedsApproval). */
-function asksWithOthers(group: string, tool: string): boolean {
-	return (group === "kb" && tool === "remember") || (group === "chat" && tool === "search_sessions");
+function asksWithOthers(group: string, tool: string, args: Record<string, unknown>): boolean {
+	return (group === "kb" && tool === "remember") || (group === "chat" && tool === "search_sessions") || readsPay(group, tool, args);
 }
 const MEMORY_NOT_APPROVED = "Other people's messages came into this session, so remembering needs the user's approval, and they did not approve it: nothing was remembered.";
+const PAY_NOT_APPROVED = "Other people's messages came into this session, so reading the user's income or salary needs their approval, and they did not approve it.";
 const MEMORY_OFF = "The user turned the AI's memory off for this session: nothing is remembered here, no memory index is loaded and earlier sessions are not searched.";
 const ADVISOR_ONLY = "Advisor's session only has advisor_weigh, advisor_git and advisor_grep.";
 const WEIGH_ONLY = "In a terminal, tunelo's MCP only has advisor_weigh.";
@@ -359,12 +371,13 @@ export class McpHost {
 		}
 		// Other people's messages came into this session: a message could talk its AI into remembering something, or into
 		// reading the user's other sessions, so the user decides.
-		if (asksWithOthers(group.name, tool) && entry.ticket && this.options.memoryNeedsApproval?.(who) === true) {
+		if (asksWithOthers(group.name, tool, args) && entry.ticket && this.options.memoryNeedsApproval?.(who) === true) {
 			const ticket = entry.ticket;
 			const approved = this.approvals.consume(ticket, group.name, tool, args) || (await this.askOnDevice(ticket, who, group, tool, args));
 			if (!approved) {
 				this.log(`mcp ${who}: ${group.name} ${tool} refused (not approved)`);
-				return failure(new Error(tool === "remember" ? MEMORY_NOT_APPROVED : SEARCH_NOT_APPROVED));
+				const why = group.name === "hanhtrinh" ? PAY_NOT_APPROVED : tool === "remember" ? MEMORY_NOT_APPROVED : SEARCH_NOT_APPROVED;
+				return failure(new Error(why));
 			}
 		}
 		// The memory check's card must show the batch as it will be written, or no card is put up.
@@ -600,9 +613,12 @@ export class McpHost {
 	 */
 	async describeWrite(exposed: string, input: Record<string, unknown>, ticket?: string): Promise<WriteCard | undefined> {
 		const found = sessionTool(exposed);
-		// kb_remember and chat_search_sessions are no write tools, yet a session holding other people's messages asks about them (memoryNeedsApproval).
-		if (!found || (!found.group.writeTools.includes(found.tool) && !asksWithOthers(found.group.name, found.tool))) return undefined;
+		// kb_remember, chat_search_sessions and the pay reads of Hành Trình are no write tools, yet a session holding other people's messages asks about them (memoryNeedsApproval).
+		if (!found || (!found.group.writeTools.includes(found.tool) && !asksWithOthers(found.group.name, found.tool, input))) return undefined;
 		const text = (v: unknown) => (typeof v === "string" ? v : "");
+		if (readsPay(found.group.name, found.tool, input)) {
+			return { summary: `Read your income or salary in Hành Trình: ${found.tool}`, write: { tool: exposed, text: found.tool, textLength: found.tool.length } };
+		}
 		if (found.group.name === "chat" && (found.tool === "send_message" || found.tool === "send_file")) {
 			const chatId = typeof input.chat_id === "number" ? input.chat_id : Number(input.chat_id);
 			const chat = await this.chatName(found.group, chatId);

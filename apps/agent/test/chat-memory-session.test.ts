@@ -179,4 +179,45 @@ describe("the MCP host in a session with memory off", () => {
 		expect(textOf(refused)).toContain("did not approve");
 		expect(asked).toEqual(["Search your earlier AI sessions on this machine for «deploy»"]);
 	});
+
+	test("asks before a session holding other people's messages reads the user's pay in Hành Trình, and not before other reads", async () => {
+		const s = setup(async () => null);
+		const inbox = await s.core.create({ provider: "fake", model: "", dir: s.work, text: "", consent, device: "phone", chat: { chatId: 9n, title: "Nhóm", app: "" } });
+		const asked: string[] = [];
+		const remote = new RemoteProxy({ endpoint: (_app: AppName) => "http://127.0.0.1:9/mcp", token: async () => "t", forget: async () => undefined, account: () => "a" });
+		const host = new McpHost(s.work, {
+			remote,
+			memoryNeedsApproval: (who) => s.core.memoryNeedsApproval(who),
+			askWrite: async (_who, call) => {
+				asked.push(call.card?.summary ?? "");
+				return false;
+			},
+		});
+		stops.push(async () => host.endAll());
+		const id = host.open("wss://tunnel.example", host.tickets.issue(inbox.id));
+
+		// Only the user's own messages so far: no card.
+		await host.call(id, "hanhtrinh", "compare_income_years", { yearA: 2024, yearB: 2025 });
+		expect(asked).toEqual([]);
+
+		s.core.markFromOthers(inbox.id);
+		const payReads: [string, Record<string, unknown>][] = [
+			["compare_income_years", { yearA: 2024, yearB: 2025 }],
+			["get_plan_progress", {}],
+			["get_profile_summary", { include_income: true }],
+			["get_assessment_context", { include_income: true }],
+		];
+		for (const [tool, args] of payReads) {
+			const refused = await host.call(id, "hanhtrinh", tool, args);
+			expect(refused.isError, tool).toBe(true);
+			expect(textOf(refused)).toContain("income or salary");
+		}
+		expect(asked).toHaveLength(payReads.length);
+		expect(asked[0]).toBe("Read your income or salary in Hành Trình: compare_income_years");
+
+		// Reads without amounts go through without a card.
+		await host.call(id, "hanhtrinh", "get_profile_summary", {});
+		await host.call(id, "hanhtrinh", "get_assessment_context", {});
+		expect(asked).toHaveLength(payReads.length);
+	});
 });
