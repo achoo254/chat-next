@@ -18,7 +18,7 @@ import { flashRow } from "./focus-flash.ts";
 import { MessageItem } from "./message-item.tsx";
 import { itemDate, joinsRun, RUN_GAP_S } from "./message-runs.ts";
 import { pendingTopics } from "../media/media-state.ts";
-import { mentionsSelf } from "./rich-text.tsx";
+import { mentionsSelf, ownUsernameIn } from "./rich-text.tsx";
 import { useSurface, useSurfaceVisible } from "./surface.ts";
 import { useTypingText } from "./typing.ts";
 
@@ -488,7 +488,7 @@ export function MessageList({ chatId, topicId, topic, chat, dialog, empty }: Mes
 			() => {
 				// Offline: the unread messages of the window that mention you.
 				const from = unreadFrom !== 0 ? unreadFrom : readInbox + 1;
-				const seq = firstMention(store, chatId, from - 1, self);
+				const seq = firstMention(store, chatId, from - 1, { id: self.id, username: ownUsernameIn(chat?.externalApp, self.username) });
 				store.openWindow(chatId, seq !== 0 ? seq : from);
 			},
 		);

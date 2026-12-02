@@ -22,7 +22,7 @@ import { LabelledIcon, useContextTrigger, useNameOf } from "./chat-row.tsx";
 import { ChatAvatar } from "./parts.tsx";
 import { splitAlert } from "./alert-text.ts";
 import { pillContent } from "./reaction-pill.ts";
-import { linkOpener, mentionsSelf, RichText, type RichContext } from "./rich-text.tsx";
+import { linkOpener, mentionsSelf, ownUsernameIn, RichText, type RichContext } from "./rich-text.tsx";
 import { bridgeChunk, itemOf, useDeliveryContext } from "./bridge-delivery.tsx";
 import { useMemberRank } from "./member-ranks.ts";
 import { jumboCount } from "./emoji-text.tsx";
@@ -208,8 +208,10 @@ function useRichContext(fromId: number, app: string | undefined): RichContext {
 		selfUsername: self.username,
 		openLink: linkOpener((url, text) => ui.dialog.set({ kind: "link", url, text, fromId })),
 		personCards: true,
-		// Zalo has no usernames: an "@word" there names nobody (its tag of everyone, "@All", is one).
-		...(app === "zalo" ? { noUsernames: true } : {}),
+		// In a synced chat an "@word" names someone of the other app (Telegram), or nobody (Zalo, whose
+		// tag of everyone is "@All"), never a Chat user: the bridge turns the other app's mentions
+		// of known people into mentions by id.
+		...(app !== undefined ? { noUsernames: true } : {}),
 		...(searchChat === null ? {} : { searchHashtag: searchChat }),
 	};
 }
@@ -530,7 +532,7 @@ export function MessageBubble({
 	const sender = useUser(mine || channel ? 0 : message.fromId);
 	const senderName = integration ? message.integrationLabel : channel ? (chat?.title ?? "") : (sender?.name ?? copy.message.unknownUser);
 	const tone = toneOf(message.fromId);
-	const atMe = message.fromId !== store.selfId && mentionsSelf(message.text, message.entities, self.id, self.username);
+	const atMe = message.fromId !== store.selfId && mentionsSelf(message.text, message.entities, self.id, ownUsernameIn(chat?.externalApp, self.username));
 	const recalled = message.recalled;
 	// The bell-off mark tells a reader that a message came without a notification. Its sender
 	// knows that already, and a chat synced with another app (Chat Bridge, read-only copy or

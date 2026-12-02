@@ -104,7 +104,7 @@ export interface RichContext {
 	readonly openLink: (url: string, shown?: string) => void;
 	/** A tapped mention of someone else opens their card (mention-entity.tsx); without it a mention is not a control. */
 	readonly personCards?: boolean;
-	/** The chat's other app has no usernames (Zalo): an "@username" is no control. */
+	/** The chat is synced with another app: an "@username" there names someone of that app (or nobody, in Zalo), not a Chat user, so it is no control and never you. */
 	readonly noUsernames?: boolean;
 	/** Searches the chat for a hashtag ("#tag"); without it a hashtag is not a control. */
 	readonly searchHashtag?: (tag: string) => void;
@@ -270,7 +270,7 @@ function RichNode({ text, node, ctx, inControl }: { text: string; node: Node; ct
 				<>{inner}</>
 			);
 		case "mention": {
-			const me = ctx.selfUsername !== "" && slice.toLowerCase() === `@${ctx.selfUsername.toLowerCase()}`;
+			const me = ctx.noUsernames !== true && ctx.selfUsername !== "" && slice.toLowerCase() === `@${ctx.selfUsername.toLowerCase()}`;
 			const className = me ? "mention me" : "mention";
 			return ctx.personCards !== true || ctx.noUsernames === true || me || !slice.startsWith("@") ? (
 				<span className={className}>{inner}</span>
@@ -319,6 +319,15 @@ function HashtagButton({ tag, onSearch, children }: { tag: string; onSearch: (ta
 /** True when the text mentions the reader (@username or a name mention), as the server counts mentions. */
 export function mentionsSelf(text: string, entities: readonly MessageEntity[], selfId: number, selfUsername: string): boolean {
 	return mentionsUser(text, entities, selfId, selfUsername);
+}
+
+/**
+ * The username an "@username" must spell to mention you in a chat: none in a chat synced
+ * with another app (`externalApp`), where it names someone of that app; there only a
+ * mention by id (the bridge resolves the other app's own) points at you.
+ */
+export function ownUsernameIn(externalApp: string | undefined, selfUsername: string): string {
+	return externalApp === undefined ? selfUsername : "";
 }
 
 interface RichTextProps {
