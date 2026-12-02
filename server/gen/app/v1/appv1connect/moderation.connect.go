@@ -144,7 +144,7 @@ type ModerationServiceClient interface {
 	// Takes down a Knowledge document shared at an address outsiders were
 	// given (/d/<id> or /l/<token> of the share site): it becomes private and
 	// every link of it stops. Nothing that is not shared there is reached.
-	// Recorded with the operator and the reason.
+	// Recorded with the operator and the reason; the owner is told why.
 	TakeDownKbShare(context.Context, *connect.Request[v1.TakeDownKbShareRequest]) (*connect.Response[v1.TakeDownKbShareResponse], error)
 }
 
@@ -437,7 +437,7 @@ type ModerationServiceHandler interface {
 	// Takes down a Knowledge document shared at an address outsiders were
 	// given (/d/<id> or /l/<token> of the share site): it becomes private and
 	// every link of it stops. Nothing that is not shared there is reached.
-	// Recorded with the operator and the reason.
+	// Recorded with the operator and the reason; the owner is told why.
 	TakeDownKbShare(context.Context, *connect.Request[v1.TakeDownKbShareRequest]) (*connect.Response[v1.TakeDownKbShareResponse], error)
 }
 

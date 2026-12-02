@@ -253,8 +253,9 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	var feedback rpc.FeedbackReplier
 	var announcer rpc.Announcer
+	var takedowns rpc.TakedownNotifier
 	if assistantSvc != nil {
-		feedback, announcer = assistantSvc, assistantSvc
+		feedback, announcer, takedowns = assistantSvc, assistantSvc, assistantSvc
 		chatSvc.SetNotifier(assistantSvc)
 	}
 	var bridgeEngine *bridgeengine.Engine
@@ -275,7 +276,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	rpcDeps := rpc.Deps{
 		Store: st, IdP: idp, Sessions: sessions, Origins: origins, SignIn: routes, Chat: chatSvc, Hooks: hookSvc, Media: mediaSvc,
-		Bots: botAdmin, BotUpdates: botUpdates, MiniApp: miniAppSigner, Push: pushSvc, Privacy: privacySvc, Feedback: feedback, Announcer: announcer, TenantID: cfg.TenantID,
+		Bots: botAdmin, BotUpdates: botUpdates, MiniApp: miniAppSigner, Push: pushSvc, Privacy: privacySvc, Feedback: feedback, Announcer: announcer, TakedownNotifier: takedowns, TenantID: cfg.TenantID,
 		TenantName: cfg.TenantDomain, Logger: logger, KeyProofs: keyProofs, MachineGrants: grants, Bridge: bridgeEngine, Replies: replies,
 		KB: kbSvc, KBTransfers: kbTransfers, KBOfficeOrigin: cfg.KBOfficeOrigin,
 	}
