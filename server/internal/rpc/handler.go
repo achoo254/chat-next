@@ -88,6 +88,8 @@ type Deps struct {
 	// KBOfficeOrigin is the Office editor the web app embeds (GetKbStatus);
 	// empty when none is configured.
 	KBOfficeOrigin string
+	// KBShareOrigin is the share site (GetKbStatus); empty while it is off.
+	KBShareOrigin string
 }
 
 // compressMinBytes: smaller answers go out uncompressed.
@@ -153,7 +155,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	}, opts...))
 	mux.Handle(appv1connect.NewAdvisorServiceHandler(&advisorService{chat: d.Chat, logger: d.Logger}, opts...))
 	mux.Handle(appv1connect.NewBridgeServiceHandler(&bridgeService{engine: d.Bridge, logger: d.Logger}, opts...))
-	mux.Handle(appv1connect.NewKbServiceHandler(&kbService{kb: d.KB, transfers: d.KBTransfers, officeOrigin: d.KBOfficeOrigin, logger: d.Logger}, opts...))
+	mux.Handle(appv1connect.NewKbServiceHandler(&kbService{kb: d.KB, transfers: d.KBTransfers, officeOrigin: d.KBOfficeOrigin, shareOrigin: d.KBShareOrigin, logger: d.Logger}, opts...))
 	if d.Replies != nil {
 		mux.Handle(appv1connect.NewReplyAssistantServiceHandler(&replyAssistantService{replies: d.Replies, logger: d.Logger}, opts...))
 	}

@@ -6,6 +6,7 @@ import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import {
 	KbDocumentKind,
 	KbScope as WireScope,
+	KbShareExpiry as WireShareExpiry,
 	KbSearchScope as WireSearchScope,
 	KbService,
 	KbState,
@@ -14,6 +15,7 @@ import {
 	type KbCollection as WireCollection,
 	type KbDocument as WireDocument,
 	type KbFile as WireFile,
+	type KbShare as WireShare,
 	type KbVersionInfo as WireVersionInfo,
 } from "@achoo254/chat-proto/kb";
 import { UsersService } from "@achoo254/chat-proto/users";
@@ -27,6 +29,8 @@ import {
 	type KbKind,
 	type KbSaved,
 	type KbSearchScope,
+	type KbShare,
+	type KbShareExpiry,
 	type KbStateName,
 	type KbStatus,
 	type KbVersionInfo,
@@ -72,6 +76,23 @@ export function toStatus(r: GetKbStatusResponse): KbStatus {
 		maxFileBytes: num(r.maxFileBytes),
 		trashDays: r.trashDays,
 		officeOrigin: r.officeOrigin,
+		shareOrigin: r.shareOrigin,
+	};
+}
+
+const SHARE_EXPIRIES: Readonly<Record<KbShareExpiry, WireShareExpiry>> = {
+	none: WireShareExpiry.KB_SHARE_EXPIRY_NONE,
+	"7d": WireShareExpiry.KB_SHARE_EXPIRY_7_DAYS,
+	"30d": WireShareExpiry.KB_SHARE_EXPIRY_30_DAYS,
+};
+
+export function toShare(s: WireShare | undefined): KbShare {
+	const link = s?.link;
+	return {
+		isPublic: s?.isPublic ?? false,
+		indexable: s?.indexable ?? false,
+		link: link === undefined ? null : { last4: link.last4, createdAt: num(link.createdAt), expiresAt: num(link.expiresAt) },
+		inMemory: s?.inMemory ?? false,
 	};
 }
 
@@ -302,6 +323,15 @@ function createKbClient(transport: Transport): KbApi {
 			call(async () => {
 				await rpc.purgeKbDocument({ id, opId });
 			}),
+		share: (id) => call(async () => toShare((await rpc.getKbShare({ id })).share)),
+		setPublication: (id, isPublic, indexable, opId) =>
+			call(async () => toShare((await rpc.setKbPublication({ id, public: isPublic, indexable, opId })).share)),
+		createShareLink: (id, expiry) =>
+			call(async () => {
+				const r = await rpc.createKbShareLink({ id, expiry: SHARE_EXPIRIES[expiry] });
+				return { token: r.token, share: toShare(r.share) };
+			}),
+		revokeShareLink: (id, opId) => call(async () => toShare((await rpc.revokeKbShareLink({ id, opId })).share)),
 		setDocumentHidden: (id, hidden, opId) => call(async () => toDocument(required((await rpc.setKbDocumentHiddenFromAI({ id, hidden, opId })).document))),
 		setCollectionHidden: (id, hidden, opId) =>
 			call(async () => toCollection(required((await rpc.setKbCollectionHiddenFromAI({ id, hidden, opId })).collection))),

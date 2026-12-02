@@ -182,7 +182,7 @@ describe("errors and access", () => {
 	});
 
 	it("shows Knowledge only while the server serves it to this user", () => {
-		const status: KbStatus = { state: "chat", hold: false, readable: true, writable: true, filesEnabled: true, maxFileBytes: 1, trashDays: 30, officeOrigin: "" };
+		const status: KbStatus = { state: "chat", hold: false, readable: true, writable: true, filesEnabled: true, maxFileBytes: 1, trashDays: 30, officeOrigin: "", shareOrigin: "" };
 		expect(accessOf(status)).toEqual({ visible: true, writable: true });
 		expect(accessOf({ ...status, state: "chat-read", writable: false })).toEqual({ visible: true, writable: false });
 		expect(accessOf({ ...status, state: "legacy", readable: false, writable: false })).toEqual({ visible: false, writable: false });
