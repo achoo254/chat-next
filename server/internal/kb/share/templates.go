@@ -97,6 +97,7 @@ const head = `<!doctype html>
 {{- end}}
 {{- if .OGTitle}}
 <meta property="og:title" content="{{.OGTitle}}">
+<meta property="og:description" content="{{.Words.SharedTitle}}">
 {{- end}}
 {{- range .Alternate}}
 <link rel="alternate" hreflang="{{.Lang}}" href="{{.Href}}">

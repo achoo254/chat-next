@@ -241,6 +241,8 @@ func TestEveryReducingChangeIsLogged(t *testing.T) {
 			return err
 		}},
 		{"revoke the share link", EventRevokeLinks, func() error { _, err := f.svc.RevokeShareLink(ctx, me, toShare.ID, ""); return err }},
+		{"list the public document", "", func() error { _, err := f.svc.SetPublication(ctx, me, toShare.ID, true, true, ""); return err }},
+		{"stop listing it", EventNoIndex, func() error { _, err := f.svc.SetPublication(ctx, me, toShare.ID, true, false, ""); return err }},
 		{"unpublish", EventUnpublish, func() error { _, err := f.svc.SetPublication(ctx, me, toShare.ID, false, false, ""); return err }},
 		{"delete an account", EventDeleteAccount, func() error {
 			f.deleteAccount(f.gone)

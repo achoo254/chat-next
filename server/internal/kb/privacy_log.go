@@ -103,6 +103,9 @@ const (
 	// EventRevokeLinks: the share links the document had at At stopped
 	// (revoked, or replaced by a new one).
 	EventRevokeLinks = "revoke-links"
+	// EventNoIndex: the public document stopped being listed by search
+	// engines.
+	EventNoIndex = "no-index"
 )
 
 // Event is the least that replays a change: ids, its kind and its time,
