@@ -86,6 +86,14 @@ Endpoint MCP (`/mcp`, package `internal/chatmcp`, [ADR 0012](../docs/adr/0012-mc
 
 Victoria không trả lời là lỗi tool `unavailable` (`victoria_metrics_unavailable`, `victoria_logs_unavailable`), không phải lỗi server; truy vấn sai là `invalid_argument` `query_rejected` kèm lời của Victoria.
 
+## Tool Knowledge Base qua MCP
+
+Khi bật `KB_ENABLED`, `/mcp` có thêm tool `kb_*` ([ADR 0035](../docs/adr/0035-knowledge-base-in-chat.md), mã ở `internal/chatmcp/tools_kb.go`). Đọc cần scope `kb:read`, ghi cần `kb:write`; chỉ client `tunelo-agent` xin được hai scope này, chúng **không** nằm trong metadata, và token thiếu scope thì không thấy tool trong `tools/list` (gọi thẳng nhận 403 xin đúng scope `kb:*` còn thiếu).
+
+- Đọc: `kb_search` (không `scope` thì tìm «Của tôi»), `kb_get_document`, `kb_list_spaces` (bộ sưu tập theo kiểu `spaces[]` cũ), `kb_recent`, `kb_list_documents` (lọc bộ sưu tập, thẻ, loại, nhóm, khoảng thời gian sửa, thùng rác), `kb_open_original` (chỉ ID tài liệu và thao tác mở), `kb_memory_index`.
+- Ghi: `kb_save_note`, `kb_update_note` (hai bước, `confirm_token`), `kb_remember` (hoàn tác 24 giờ qua `undo_url` → `/kb/memory?undo=`), `kb_save_message`, `kb_set_tags`, `kb_move_to_collection`, `kb_trash`, `kb_restore`. Mỗi lệnh ghi nhận `op_id` của tunelo; gửi lại cùng `op_id` không ghi thêm.
+- Mọi tool đi qua cổng AI của package `kb` (`ForAI`, `SearchForAI` và các hàm `*ForAI`, `Remember`): bài hay bộ sưu tập ẩn với AI, bài của người khác chưa chia sẻ, chủ đề trí nhớ khi đang tạm dừng hoặc nhạy cảm khi đang tắt đều không hiện và không bị ghi. AI không sửa bài đang chia sẻ (`kb_shared`, kiểm trong cùng transaction ghi), không nhận link tải tệp, không có tool xoá vĩnh viễn, chia sẻ, bỏ ẩn hay quên toàn bộ trí nhớ. Chat ẩn với AI bị từ chối qua `chat_id` như mọi tool. Trạng thái chuyển chưa ở `chat` thì lệnh ghi nhận lỗi `kb_read_only`.
+
 ## Nhắn tin (package `internal/chat`)
 
 - Mỗi thao tác ghi chạy trong một transaction: khoá dòng chat, cấp `seq`, ghi tin, ghi update vào nhật ký từng thành viên (chat `small`, `pts` cấp bằng một câu `INSERT … ON CONFLICT` theo thứ tự `user_id`) hoặc nhật ký riêng của chat (`large`, `chat_pts`), rồi ghi một dòng `outbox`. Thứ tự khoá luôn là dòng chat → `chat_members` (theo `user_id`) → `user_state` (theo `user_id`), nên các chat có thành viên chung không deadlock. Lỗi deadlock/serialization được thử lại tối đa 3 lần.

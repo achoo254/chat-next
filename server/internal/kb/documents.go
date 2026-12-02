@@ -62,6 +62,12 @@ type NewDocument struct {
 
 // CreateDocument creates a private document of v with its version 1.
 func (s *Service) CreateDocument(ctx context.Context, v Viewer, in NewDocument, opID string) (Document, error) {
+	return s.createDocument(ctx, v, in, opID, false)
+}
+
+// createDocument is CreateDocument; for ai, version 1 is AI-made and the
+// new document must be one AI may read (not in a collection hidden from AI).
+func (s *Service) createDocument(ctx context.Context, v Viewer, in NewDocument, opID string, ai bool) (Document, error) {
 	title, err := checkTitle(in.Title)
 	if err != nil {
 		return Document{}, err
@@ -83,13 +89,32 @@ func (s *Service) CreateDocument(ctx context.Context, v Viewer, in NewDocument, 
 	}
 	checked := in
 	checked.Title = title
+	via := viaEditor
+	if ai {
+		via = viaAI
+		if err := refuseSecrets(title, in.Markdown); err != nil {
+			return Document{}, err
+		}
+	}
 	return writeOnce(ctx, s, v, opID, "create_document", in, func(tx pgx.Tx) (Document, error) {
-		return s.insertDocument(ctx, tx, v, checked)
+		d, err := s.insertDocument(ctx, tx, v, checked, via)
+		if err == nil && ai {
+			err = s.aiTouchable(ctx, tx, d.ID)
+		}
+		return d, err
 	})
 }
 
-// insertDocument writes a checked new document of v with its version 1.
-func (s *Service) insertDocument(ctx context.Context, tx pgx.Tx, v Viewer, in NewDocument) (Document, error) {
+// The ways a version is written that this package chooses itself.
+const (
+	viaEditor = "editor"
+	// viaAI is a version written through the AI tools; it is AI-made.
+	viaAI = "api"
+)
+
+// insertDocument writes a checked new document of v with its version 1,
+// written via via.
+func (s *Service) insertDocument(ctx context.Context, tx pgx.Tx, v Viewer, in NewDocument, via string) (Document, error) {
 	var collection *string
 	if in.CollectionID != "" {
 		id, err := s.ownCollection(ctx, tx, v, in.CollectionID)
@@ -106,7 +131,7 @@ func (s *Service) insertDocument(ctx context.Context, tx pgx.Tx, v Viewer, in Ne
 		id, s.tenantID, v.UserID, string(in.Scope), collection, in.Title, in.Kind, in.Lang, now); err != nil {
 		return Document{}, fmt.Errorf("kb: create document: %w", err)
 	}
-	if err := insertVersion(ctx, tx, id, 1, in.Title, in.Markdown, v.UserID, "editor", "", 0, now); err != nil {
+	if err := insertVersion(ctx, tx, id, 1, in.Title, in.Markdown, v.UserID, via, "", 0, now); err != nil {
 		return Document{}, err
 	}
 	if err := s.rebuildLinks(ctx, tx, id, v.UserID, in.Lang, in.Markdown); err != nil {
@@ -118,6 +143,7 @@ func (s *Service) insertDocument(ctx context.Context, tx pgx.Tx, v Viewer, in Ne
 	return s.reload(ctx, tx, id)
 }
 
+// insertVersion writes a version; one written via viaAI is marked AI-made.
 func insertVersion(ctx context.Context, tx pgx.Tx, docID string, version int, title, markdown string, author int64, via, summary string, restoredFrom int, now time.Time) error {
 	var sum, from any
 	if summary != "" {
@@ -127,9 +153,9 @@ func insertVersion(ctx context.Context, tx pgx.Tx, docID string, version int, ti
 		from = restoredFrom
 	}
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO kb.versions (id, document_id, version, title, markdown, author_id, via, summary, restored_from, content_hash, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		newUUID(), docID, version, title, markdown, author, via, sum, from, contentHash(markdown), now); err != nil {
+		INSERT INTO kb.versions (id, document_id, version, title, markdown, author_id, via, ai_made, summary, restored_from, content_hash, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		newUUID(), docID, version, title, markdown, author, via, via == viaAI, sum, from, contentHash(markdown), now); err != nil {
 		return fmt.Errorf("kb: write version: %w", err)
 	}
 	return nil
@@ -251,6 +277,13 @@ type Edit struct {
 // already stored writes nothing and returns the document as it is. A new
 // version of a shared document is logged (recordSharedEdit).
 func (s *Service) EditDocument(ctx context.Context, v Viewer, id string, e Edit, opID string) (Document, error) {
+	return s.editDocument(ctx, v, id, e, opID, false)
+}
+
+// editDocument is EditDocument; for ai, the document must be one AI may
+// touch, a Markdown note or process, and not shared (aiEditable), and the
+// version is AI-made.
+func (s *Service) editDocument(ctx context.Context, v Viewer, id string, e Edit, opID string, ai bool) (Document, error) {
 	title, err := checkTitle(e.Title)
 	if err != nil {
 		return Document{}, err
@@ -268,12 +301,24 @@ func (s *Service) EditDocument(ctx context.Context, v Viewer, id string, e Edit,
 		ID string `json:"id"`
 		Edit
 	}{id, e}
+	via := viaEditor
+	if ai {
+		via = viaAI
+		if err := refuseSecrets(title, e.Markdown); err != nil {
+			return Document{}, err
+		}
+	}
 	return writeOnceLogged(ctx, s, v, opID, "edit_document", req, func(tx pgx.Tx, rec *recorder) (Document, error) {
 		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
 		if err != nil {
 			return Document{}, err
 		}
-		out, err := s.newVersion(ctx, tx, v, d, e.BaseVersion, title, e.Markdown, "editor", strings.TrimSpace(e.Summary), 0)
+		if ai {
+			if err := s.aiEditable(ctx, tx, d); err != nil {
+				return Document{}, err
+			}
+		}
+		out, err := s.newVersion(ctx, tx, v, d, e.BaseVersion, title, e.Markdown, via, strings.TrimSpace(e.Summary), 0)
 		if err != nil {
 			return Document{}, err
 		}
@@ -324,6 +369,12 @@ type Placement struct {
 // scope and whether it is public stay as they are. A move into a collection
 // hidden from AI (by itself or one above it) is logged (EventMoveDocument).
 func (s *Service) MoveDocument(ctx context.Context, v Viewer, id string, p Placement, opID string) (Document, error) {
+	return s.moveDocument(ctx, v, id, p, opID, false)
+}
+
+// moveDocument is MoveDocument; for ai, the document must be one AI may
+// touch before and after the move (not into a collection hidden from AI).
+func (s *Service) moveDocument(ctx context.Context, v Viewer, id string, p Placement, opID string, ai bool) (Document, error) {
 	req := struct {
 		ID string `json:"id"`
 		Placement
@@ -332,6 +383,11 @@ func (s *Service) MoveDocument(ctx context.Context, v Viewer, id string, p Place
 		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
 		if err != nil {
 			return Document{}, err
+		}
+		if ai {
+			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+				return Document{}, err
+			}
 		}
 		var collection *string
 		if p.CollectionID != "" {
@@ -351,6 +407,11 @@ func (s *Service) MoveDocument(ctx context.Context, v Viewer, id string, p Place
 		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET collection_id = $2, sort_order = $3, updated_at = $4 WHERE id = $1`,
 			d.ID, collection, p.SortOrder, s.now()); err != nil {
 			return Document{}, fmt.Errorf("kb: move document: %w", err)
+		}
+		if ai {
+			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+				return Document{}, err
+			}
 		}
 		return s.reload(ctx, tx, d.ID)
 	})
@@ -407,6 +468,11 @@ func normalizeTags(tags []string) ([]string, error) {
 
 // SetTags replaces the tags of v's document.
 func (s *Service) SetTags(ctx context.Context, v Viewer, id string, tags []string, opID string) (Document, error) {
+	return s.setTags(ctx, v, id, tags, opID, false)
+}
+
+// setTags is SetTags; for ai, the document must be one AI may touch.
+func (s *Service) setTags(ctx context.Context, v Viewer, id string, tags []string, opID string, ai bool) (Document, error) {
 	clean, err := normalizeTags(tags)
 	if err != nil {
 		return Document{}, err
@@ -419,6 +485,11 @@ func (s *Service) SetTags(ctx context.Context, v Viewer, id string, tags []strin
 		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
 		if err != nil {
 			return Document{}, err
+		}
+		if ai {
+			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+				return Document{}, err
+			}
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM kb.tags WHERE document_id = $1`, d.ID); err != nil {
 			return Document{}, fmt.Errorf("kb: set tags: %w", err)

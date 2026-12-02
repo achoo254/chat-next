@@ -288,6 +288,8 @@ func TestEveryReducingChangeIsLogged(t *testing.T) {
 func TestEveryMethodIsClassified(t *testing.T) {
 	logged := map[string]string{
 		"TrashDocument":  EventTrash,
+		"TrashForAI":     EventTrash,
+		"MoveForAI":      EventMoveDocument,
 		"PurgeFromTrash": EventPurge,
 		"MoveDocument":   EventMoveDocument,
 		"MoveCollection": EventMoveCollection,
@@ -309,6 +311,15 @@ func TestEveryMethodIsClassified(t *testing.T) {
 	}
 	why := map[string]string{
 		"ArticleImages":      "read",
+		"CollectionsForAI":   "read",
+		"CreateForAI":        "adds",
+		"EditForAI":          "refuses a shared document (ErrShared), so it edits only what nobody else reads",
+		"ListForAI":          "read",
+		"MemoryForAI":        "read",
+		"Remember":           "adds a fact; taking it back is UndoMemory, which is logged",
+		"RestoreForAI":       "gives back to the owner; only taking away is logged",
+		"SaveMessageForAI":   "adds",
+		"SetTagsForAI":       "labels; nobody's access changes",
 		"CollectObjects":     "deletes objects of rows a logged change already deleted",
 		"CreateCollection":   "adds; a collection made under a hidden one is hidden from its start",
 		"CreateDocument":     "adds",

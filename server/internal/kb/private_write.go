@@ -189,15 +189,27 @@ func (s *Service) recordSharedEdit(ctx context.Context, tx pgx.Tx, rec *recorder
 	if after.Version <= before.Version {
 		return nil
 	}
-	shared := before.IsPublic
-	if !shared {
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.share_links WHERE document_id = $1 AND revoked_at IS NULL
-			AND (expires_at IS NULL OR expires_at > $2))`, before.ID, s.now()).Scan(&shared); err != nil {
-			return fmt.Errorf("kb: share links: %w", err)
-		}
+	shared, err := s.isShared(ctx, tx, before)
+	if err != nil {
+		return err
 	}
 	if shared {
 		rec.record(Event{Kind: EventSharedEdit, Doc: before.ID, Version: after.Version, At: s.now().Unix()})
 	}
 	return nil
+}
+
+// isShared reports whether others can read d: it is public, or has a live
+// share link. The caller holds d's row lock, so the answer holds to the
+// end of its transaction for every change that locks the document.
+func (s *Service) isShared(ctx context.Context, tx pgx.Tx, d Document) (bool, error) {
+	if d.IsPublic {
+		return true, nil
+	}
+	var shared bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.share_links WHERE document_id = $1 AND revoked_at IS NULL
+		AND (expires_at IS NULL OR expires_at > $2))`, d.ID, s.now()).Scan(&shared); err != nil {
+		return false, fmt.Errorf("kb: share links: %w", err)
+	}
+	return shared, nil
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	appv1 "app.local/server/gen/app/v1"
@@ -47,6 +48,15 @@ func allTools() []toolDef {
 	return all
 }
 
+// tools are every tool of the endpoint: the knowledge base's while it is on.
+func (h *Handler) tools() []toolDef {
+	all := allTools()
+	if h.cfg.KB != nil {
+		all = append(all, kbTools()...)
+	}
+	return all
+}
+
 // confirmNote marks the tools that run in two calls (see confirmed).
 const confirmNote = " Runs in two calls: the first returns a preview and a confirm_token, the second (same arguments plus confirm_token, after the user agreed) does it."
 
@@ -59,13 +69,22 @@ type toolset struct {
 // newServer builds the MCP server of one request for caller c (stateless
 // transport: one server per HTTP request, schemas cached across them).
 func (h *Handler) newServer(c caller) *mcp.Server {
+	text := instructions
+	if h.cfg.KB != nil && slices.ContainsFunc(kbScopes, c.token.HasScope) {
+		text += "\n" + kbInstructions
+	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "chat", Title: h.cfg.ResourceName, Version: "1.0.0"}, &mcp.ServerOptions{
-		Instructions: instructions,
+		Instructions: text,
 		SchemaCache:  h.schemas,
 		Capabilities: &mcp.ServerCapabilities{},
 	})
 	t := &toolset{h: h, c: c}
-	for _, def := range allTools() {
+	for _, def := range h.tools() {
+		// The kb tools are not even listed without their scope: they exist
+		// only for the client that may get it.
+		if slices.Contains(kbScopes, def.scope) && !c.token.HasScope(def.scope) {
+			continue
+		}
 		def.add(s, t)
 	}
 	return s

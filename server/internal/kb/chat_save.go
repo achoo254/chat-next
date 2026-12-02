@@ -112,6 +112,13 @@ func (s *Service) lockMessageFile(ctx context.Context, tx pgx.Tx, chatID, seq in
 // it meanwhile. The message's caption becomes the text of the saved
 // document's version 1: the note that goes with the file.
 func (s *Service) SaveFromMessage(ctx context.Context, v Viewer, in SaveMessage, opID string) (SavedMessage, error) {
+	return s.saveFromMessage(ctx, v, in, opID, false)
+}
+
+// saveFromMessage is SaveFromMessage; for ai, the saved document must be
+// one AI may touch (not in a collection hidden from AI, nor from a chat the
+// saver hid from AI), or nothing is saved.
+func (s *Service) saveFromMessage(ctx context.Context, v Viewer, in SaveMessage, opID string, ai bool) (SavedMessage, error) {
 	if v.guest() {
 		return SavedMessage{}, ErrForbidden
 	}
@@ -121,7 +128,11 @@ func (s *Service) SaveFromMessage(ctx context.Context, v Viewer, in SaveMessage,
 	}
 	in.Lang, in.Scope = doc.Lang, doc.Scope
 	if in.File {
-		return s.saveMessageFile(ctx, v, in, doc, opID)
+		return s.saveMessageFile(ctx, v, in, doc, opID, ai)
+	}
+	via := viaEditor
+	if ai {
+		via = viaAI
 	}
 	return writeOnce(ctx, s, v, opID, "save_message", in, func(tx pgx.Tx) (SavedMessage, error) {
 		m, err := s.visibleMessage(ctx, tx, v, in.ChatID, in.Seq)
@@ -143,19 +154,24 @@ func (s *Service) SaveFromMessage(ctx context.Context, v Viewer, in SaveMessage,
 		}
 		d, err := s.insertDocument(ctx, tx, v, NewDocument{
 			Title: title, Markdown: m.text, Kind: "note", Lang: in.Lang, Scope: in.Scope, CollectionID: in.CollectionID,
-		})
+		}, via)
 		if err != nil {
 			return SavedMessage{}, err
 		}
 		if err := s.addChatSource(ctx, tx, v, d.ID, in.ChatID, in.Seq); err != nil {
 			return SavedMessage{}, err
 		}
+		if ai {
+			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+				return SavedMessage{}, err
+			}
+		}
 		return SavedMessage{Document: d}, nil
 	})
 }
 
 // saveMessageFile is SaveFromMessage of the message's file.
-func (s *Service) saveMessageFile(ctx context.Context, v Viewer, in SaveMessage, doc fileDocument, opID string) (SavedMessage, error) {
+func (s *Service) saveMessageFile(ctx context.Context, v Viewer, in SaveMessage, doc fileDocument, opID string, ai bool) (SavedMessage, error) {
 	fs, err := s.fileStore()
 	if err != nil {
 		return SavedMessage{}, err
@@ -232,6 +248,11 @@ func (s *Service) saveMessageFile(ctx context.Context, v Viewer, in SaveMessage,
 			}
 			if err := s.addChatSource(ctx, tx, v, stored.Document.ID, in.ChatID, in.Seq); err != nil {
 				return SavedMessage{}, err
+			}
+			if ai {
+				if err := s.aiTouchable(ctx, tx, stored.Document.ID); err != nil {
+					return SavedMessage{}, err
+				}
 			}
 			return SavedMessage{Document: stored.Document, File: &stored.File}, nil
 		},

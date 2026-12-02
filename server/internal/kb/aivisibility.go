@@ -43,12 +43,10 @@ var AIPaths = []AIPath{AIPathMCP, AIPathSemanticSearch, AIPathAdvisor, AIPathRep
 // MaxAIDocuments bounds one read for AI.
 const MaxAIDocuments = 100
 
-// AIDocument is what AI may read of a document: its latest version.
+// AIDocument is what AI may read of a document: its latest version, with
+// the document as its owner sees it (title, tags, version and the rest).
 type AIDocument struct {
-	ID      string   `json:"id"`
-	Title   string   `json:"title"`
-	Version int      `json:"version"`
-	Tags    []string `json:"tags"`
+	Document
 	// Text is the Markdown, then the visible text of its file.
 	Text string `json:"text"`
 }
@@ -85,22 +83,18 @@ func (s *Service) ForAI(ctx context.Context, v Viewer, path AIPath, ids []string
 			return fmt.Errorf("%w: AI is off", ErrClosed)
 		}
 		rows, err := tx.Query(ctx, `
-			SELECT d.id::text, d.title, coalesce(lv.version, 0),
-				ARRAY(SELECT t.tag FROM kb.tags t WHERE t.document_id = d.id ORDER BY t.tag),
-				concat_ws(E'\n\n', nullif(lv.markdown, ''), nullif(e.text, ''))
+			SELECT `+documentColumns+`, concat_ws(E'\n\n', nullif(lv.markdown, ''), nullif(e.text, ''))
 			FROM kb.documents d
 			LEFT JOIN LATERAL (SELECT version, markdown, file_id FROM kb.versions WHERE document_id = d.id ORDER BY version DESC LIMIT 1) lv ON true
 			LEFT JOIN kb.extractions e ON e.file_id = lv.file_id AND e.state = 'done'
-			WHERE d.id = ANY($4::uuid[]) AND `+readable("d")+` AND NOT kb.ai_hidden(d.id)`, sc.args(clean)...)
+			WHERE d.id = ANY($4::uuid[]) AND `+readable("d")+` AND `+aiVisible("d"), sc.args(clean)...)
 		if err != nil {
 			return fmt.Errorf("kb: read for AI: %w", err)
 		}
 		found, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (AIDocument, error) {
 			var d AIDocument
-			err := r.Scan(&d.ID, &d.Title, &d.Version, &d.Tags, &d.Text)
-			if d.Tags == nil {
-				d.Tags = []string{}
-			}
+			doc, err := scanDocument(rowWithExtra{r, &d.Text})
+			d.Document = doc
 			return d, err
 		})
 		if err != nil {
