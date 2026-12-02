@@ -196,6 +196,20 @@ describe("pages", () => {
 		expect(s.kb.calls.filter((c) => c.startsWith("purge:"))).toHaveLength(1);
 	});
 
+	it("undoes a memory check's batch from its link, and says how to start a check", async () => {
+		const s = setup();
+		const topic = s.kb.addTopic("Máy tính", ["2026-03-10: Dùng MacBook Pro M1."]);
+		s.kb.undos.set("b1", topic.id);
+		open(s, "/kb/memory?undo=b1&review=1");
+		const card = await screen.findByRole("region", { name: "Hoàn tác lần kiểm tra trí nhớ vừa rồi?" }, LONG);
+		// The token leaves the address at once; nothing is undone before the button.
+		await waitFor(() => expect(window.location.search).toBe(""));
+		expect(s.kb.calls.some((c) => c.startsWith("undo"))).toBe(false);
+		expect(await screen.findByText(/Hỏi AI «kiểm tra trí nhớ»/, {}, LONG)).toBeTruthy();
+		await userEvent.click(within(card).getByRole("button", { name: "Hoàn tác" }));
+		expect(await within(card).findByText("Đã hoàn tác: các chủ đề đã về như trước lần kiểm tra.", {}, LONG)).toBeTruthy();
+	});
+
 	it("is read-only while the data moves in, and says so", async () => {
 		const s = setup();
 		const { heater } = seed(s);

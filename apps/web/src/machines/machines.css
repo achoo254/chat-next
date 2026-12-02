@@ -921,6 +921,9 @@ button.mx-mode:disabled { cursor: default; opacity: 0.6; }
 .mx-kb-note > div { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: var(--space-2); }
 .mx-kb-note dt { color: var(--c-text-muted); }
 .mx-kb-note dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* The memory check's changes: one block each, numbered, scrolling inside the card when there are many. */
+.mx-memory-check { display: grid; gap: var(--space-2); margin: 0; padding-left: var(--space-4); max-height: 50vh; overflow-y: auto; }
+.mx-memory-check > li + li { border-top: 1px solid var(--c-border); padding-top: var(--space-2); }
 .mx-send-files { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
 .mx-send-file { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: 0.875rem; }
 .mx-send-file img { width: 48px; height: 48px; flex: none; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--c-border-subtle); }

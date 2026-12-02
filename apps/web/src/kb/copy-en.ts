@@ -475,6 +475,13 @@ export const enKb: KbCopy = {
 		undoStale: "That fact is no longer in the topic (you may have edited it). Check the topic below.",
 		undoInvalid: "This undo link is not valid, or the topic is gone.",
 		undoFailed: "Could not undo. Try again.",
+		reviewUndoTitle: "Undo the last memory check?",
+		reviewUndoText: "The AI just applied the changes you approved while checking your memory. Undoing puts every topic of that check back as it was, within 24 hours.",
+		reviewUndone: "Undone: the topics are back as they were before the check.",
+		reviewUndoStale: "A topic of that check changed since (you or the AI edited it), so nothing was undone. Check the topics below.",
+		reviewUndoUsed: "This check was already undone.",
+		check: "Check the memory",
+		checkHint: "Ask the AI to «check my memory» (in a conversation: /ai check my memory). It reads the whole memory and proposes removing duplicates and settling facts that contradict each other or may be outdated, each with its source, date and before and after. Nothing changes until you approve it on your device, and it can be undone for 24 hours.",
 		saveFailed: "Your choice was not saved. Try again.",
 	},
 	drafts: {

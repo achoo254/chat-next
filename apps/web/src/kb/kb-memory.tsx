@@ -4,8 +4,10 @@
 // keep sensitive topics, deleting a topic or all of them. An undo link from
 // Chat (?undo=<token>) shows a card that takes that write back only when its
 // button is pressed; the token leaves the address at once, so a reload or a
-// copied link never shows it again. «Kiểm tra trí nhớ» (AI proposing merges)
-// comes with the AI tools.
+// copied link never shows it again. «Kiểm tra trí nhớ» runs in the AI's
+// session when the user asks it (kb_memory_review, kb_memory_apply): the page
+// says how to start it, and its undo link (?undo=<token>&review=1) takes the
+// whole batch back.
 import { useEffect, useState } from "react";
 import { useServices } from "../messaging/data/services.tsx";
 import { Link, paths } from "../router.tsx";
@@ -21,6 +23,8 @@ import type { KbCopy } from "./copy-vi.ts";
 import { useKbCopy } from "./use-kb-copy.ts";
 
 const UNDO_PARAM = "undo";
+/** Set on the undo link of a memory check: the token takes a whole batch back. */
+const REVIEW_PARAM = "review";
 
 type Load = { readonly kind: "loading" } | { readonly kind: "error"; readonly error: KbError } | { readonly kind: "ready"; readonly memory: KbMemory };
 type Confirm = { readonly kind: "one"; readonly topic: KbMemoryTopic } | { readonly kind: "all" } | null;
@@ -30,6 +34,7 @@ export function MemoryPage() {
 	const { api, data, status } = useKb();
 	const { toasts } = useServices();
 	const [token] = useState(() => new URLSearchParams(window.location.search).get(UNDO_PARAM) ?? "");
+	const [review] = useState(() => new URLSearchParams(window.location.search).get(REVIEW_PARAM) === "1");
 	const [load, setLoad] = useState<Load>({ kind: "loading" });
 	const [attempt, setAttempt] = useState(0);
 	const [confirm, setConfirm] = useState<Confirm>(null);
@@ -38,6 +43,7 @@ export function MemoryPage() {
 		if (token === "") return;
 		const url = new URL(window.location.href);
 		url.searchParams.delete(UNDO_PARAM);
+		url.searchParams.delete(REVIEW_PARAM);
 		window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
 	}, [token]);
 
@@ -97,7 +103,7 @@ export function MemoryPage() {
 					) : undefined
 				}
 			/>
-			{token !== "" && writable && <UndoCard token={token} copy={copy} onUndone={reload} />}
+			{token !== "" && writable && <UndoCard token={token} review={review} copy={copy} onUndone={reload} />}
 			{load.kind === "loading" && <LoadingState />}
 			{load.kind === "error" && <ErrorState error={load.error} onRetry={reload} />}
 			{memory !== null && (
@@ -105,6 +111,11 @@ export function MemoryPage() {
 					{memory.paused && (
 						<p className="note warn" role="status">
 							{copy.memory.paused}
+						</p>
+					)}
+					{!memory.paused && memory.topics.length > 0 && (
+						<p className="muted kb-memory-check">
+							<strong>{copy.memory.check}</strong> {copy.memory.checkHint}
 						</p>
 					)}
 					<label className="kb-switch-row">
@@ -200,14 +211,14 @@ function TopicGroup({
 	);
 }
 
-function undoFailure(kind: KbErrorKind, copy: KbCopy): { text: string; retry: boolean } {
+function undoFailure(kind: KbErrorKind, copy: KbCopy, review: boolean): { text: string; retry: boolean } {
 	switch (kind) {
 		case "undo_expired":
 			return { text: copy.memory.undoExpired, retry: false };
 		case "undo_used":
-			return { text: copy.memory.undoUsed, retry: false };
+			return { text: review ? copy.memory.reviewUndoUsed : copy.memory.undoUsed, retry: false };
 		case "undo_stale":
-			return { text: copy.memory.undoStale, retry: false };
+			return { text: review ? copy.memory.reviewUndoStale : copy.memory.undoStale, retry: false };
 		case "not_found":
 			return { text: copy.memory.undoInvalid, retry: false };
 		default:
@@ -217,8 +228,11 @@ function undoFailure(kind: KbErrorKind, copy: KbCopy): { text: string; retry: bo
 
 type UndoState = { readonly kind: "idle" } | { readonly kind: "working" } | { readonly kind: "done"; readonly text: string; readonly ok: boolean; readonly retry: boolean };
 
-/** Opening the page never undoes anything: only the button sends the token. */
-function UndoCard({ token, copy, onUndone }: { token: string; copy: KbCopy; onUndone: () => void }) {
+/**
+ * Opening the page never undoes anything: only the button sends the token. `review`: the token is a memory check's,
+ * which takes all the topics of that check back at once.
+ */
+function UndoCard({ token, review, copy, onUndone }: { token: string; review: boolean; copy: KbCopy; onUndone: () => void }) {
 	const { api, data } = useKb();
 	const [state, setState] = useState<UndoState>({ kind: "idle" });
 	const [opId] = useState(newOpId);
@@ -228,19 +242,20 @@ function UndoCard({ token, copy, onUndone }: { token: string; copy: KbCopy; onUn
 		setState({ kind: "working" });
 		api.undoMemory(token, opId).then(
 			(result) => {
-				setState({ kind: "done", text: result.trashed ? copy.memory.undoTrashed : copy.memory.undoReverted, ok: true, retry: false });
+				const text = review ? copy.memory.reviewUndone : result.trashed ? copy.memory.undoTrashed : copy.memory.undoReverted;
+				setState({ kind: "done", text, ok: true, retry: false });
 				data.reload(KEYS.documents, KEYS.trash, KEYS.document(result.documentId));
 				onUndone();
 			},
-			(err: unknown) => setState({ kind: "done", ok: false, ...undoFailure(kbErrorKind(err), copy) }),
+			(err: unknown) => setState({ kind: "done", ok: false, ...undoFailure(kbErrorKind(err), copy, review) }),
 		);
 	};
 	const canUndo = state.kind === "idle" || state.kind === "working" || (state.kind === "done" && state.retry);
 	return (
-		<section className={state.kind === "done" && !state.ok ? "kb-undo-card warn" : "kb-undo-card"} aria-label={copy.memory.undoTitle}>
+		<section className={state.kind === "done" && !state.ok ? "kb-undo-card warn" : "kb-undo-card"} aria-label={review ? copy.memory.reviewUndoTitle : copy.memory.undoTitle}>
 			<div className="grow">
-				<strong>{copy.memory.undoTitle}</strong>
-				<span role="status">{state.kind === "done" ? state.text : copy.memory.undoText}</span>
+				<strong>{review ? copy.memory.reviewUndoTitle : copy.memory.undoTitle}</strong>
+				<span role="status">{state.kind === "done" ? state.text : review ? copy.memory.reviewUndoText : copy.memory.undoText}</span>
 			</div>
 			{canUndo && (
 				<button type="button" className="btn" disabled={state.kind === "working"} onClick={undo}>

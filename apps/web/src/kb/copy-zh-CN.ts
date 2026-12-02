@@ -474,6 +474,13 @@ export const zhCNKb: KbCopy = {
 		undoStale: "该内容已不在主题中（可能你已修改）。请查看下方主题。",
 		undoInvalid: "撤销链接无效，或主题已不存在。",
 		undoFailed: "未能撤销。请重试。",
+		reviewUndoTitle: "撤销刚才的记忆检查？",
+		reviewUndoText: "AI 刚刚应用了你在检查记忆时批准的更改。撤销会让那次检查涉及的所有主题恢复原样，24 小时内有效。",
+		reviewUndone: "已撤销：各主题已恢复到检查之前。",
+		reviewUndoStale: "那次检查的某个主题之后又被修改（你或 AI 改过），因此没有撤销任何内容。请查看下方的主题。",
+		reviewUndoUsed: "这次检查已经撤销过了。",
+		check: "检查记忆",
+		checkHint: "让 AI「检查记忆」（在会话中：/ai 检查记忆）。AI 会读完全部记忆，提议删除重复项，处理相互矛盾或可能已过时的内容，每条提议都附来源、日期以及修改前后。在你于设备上批准之前不会有任何改动，且 24 小时内可撤销。",
 		saveFailed: "未能保存你的选择。请重试。",
 	},
 	drafts: {
