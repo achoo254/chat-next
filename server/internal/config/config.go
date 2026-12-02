@@ -126,6 +126,11 @@ type Config struct {
 	// https://host with no path, optional): empty keeps those files to
 	// their download. It must allow the chat in its frame-ancestors.
 	KBOfficeOrigin string
+	// KBShareOrigin is the share site of the knowledge base (KB_SHARE_ORIGIN,
+	// https://host with no path, optional, only with KB_ENABLED): requests for
+	// its host get the share pages only, without the chat's session, RPC or
+	// realtime routes. Empty serves no share pages.
+	KBShareOrigin string
 	// TelegramAPIID and TelegramAPIHash are the app registered at
 	// my.telegram.org (TELEGRAM_API_ID, TELEGRAM_API_HASH). With both set
 	// the bridge can connect Telegram accounts; with neither it offers no
@@ -528,6 +533,18 @@ func Load(lookup Lookup) (Config, error) {
 		}
 	}
 
+	if raw := get("KB_SHARE_ORIGIN"); raw != "" {
+		u, err := url.Parse(raw)
+		switch {
+		case err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "":
+			errs = append(errs, invalid("KB_SHARE_ORIGIN", "must be https://<host> with no path"))
+		case !c.KBEnabled:
+			errs = append(errs, invalid("KB_SHARE_ORIGIN", "needs KB_ENABLED"))
+		default:
+			c.KBShareOrigin = u.Scheme + "://" + strings.ToLower(u.Host)
+		}
+	}
+
 	if raw := get("TELEGRAM_API_ID"); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n <= 0 {
@@ -606,6 +623,13 @@ func Load(lookup Lookup) (Config, error) {
 	media, mediaErrs := loadMedia(get, production, c.PublicURL)
 	errs = append(errs, mediaErrs...)
 	c.Media = media
+	if c.KBShareOrigin != "" {
+		shareHost := strings.TrimPrefix(c.KBShareOrigin, "https://")
+		if c.PublicURL != nil && strings.EqualFold(c.PublicURL.Host, shareHost) ||
+			c.Media != nil && c.Media.PublicURL != nil && strings.EqualFold(c.Media.PublicURL.Host, shareHost) {
+			errs = append(errs, invalid("KB_SHARE_ORIGIN", "must be a different host than CHAT_PUBLIC_URL and MEDIA_PUBLIC_URL"))
+		}
+	}
 
 	webPush, webPushErrs := loadWebPush(get, production, c.PublicURL)
 	errs = append(errs, webPushErrs...)

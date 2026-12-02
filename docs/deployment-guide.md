@@ -306,6 +306,24 @@ Khôi phục **cả DB**: sau đó chạy `server -role kb-restore -replay-only 
 
 `server -role kb-switch` đổi trạng thái (`-state`), cờ `hold` (`-hold true|false`) hoặc chỉ đồng bộ mốc trong DB theo tệp (`-sync`).
 
+## Trang chia sẻ KB
+
+Mã ở `server/internal/kb/share` (trang) và `server/internal/kb/share/render` (Markdown thành HTML: kiểm hình dạng văn bản, goldmark không
+HTML thô, renderer theo danh sách cho phép, bluemonday). Chủ tài liệu công khai, gỡ công khai, tạo và thu hồi link bí mật bằng RPC
+`GetKbShare`, `SetKbPublication`, `CreateKbShareLink`, `RevokeKbShareLink`; gỡ công khai và thu hồi được ghi vào nhật ký riêng tư.
+
+- **Env (tuỳ chọn, cần `KB_ENABLED`):** `KB_SHARE_ORIGIN=https://<host chia sẻ>`, khác host của Chat và media. Request có `Host` đúng
+  host này chỉ tới trang chia sẻ: bỏ `Cookie` và `Authorization` trước mọi route, không có `/rpc`, `/ws`, `/mcp`, bot hay hook. Không
+  đặt thì không có trang chia sẻ.
+- **Route:** `/d/<uuid>` (bài công khai; `noindex` trừ khi chủ cho Google tìm), `/d/<uuid>/present` (slide tĩnh), `/l/<token>`
+  (link bí mật: `no-store`, `noindex`, `<title>` chung để thẻ xem trước không lộ tiêu đề, giới hạn 30 lượt mở mỗi phút mỗi IP),
+  `/robots.txt`, `/sitemap.xml` (chỉ bài được phép), `/healthz`, `/assets/share.css`. Trang cũ (`/`, `/search`, `/s/…`, `/spaces`…)
+  trả 410; còn lại 404. Link sai, hết hạn, thu hồi hay bài đã riêng tư đều trả 404 giống nhau.
+- **Header:** CSP `script-src 'none'`, `frame-ancestors 'none'`, chỉ style và ảnh cùng origin; `nosniff`, `Referrer-Policy: no-referrer`.
+  Bài công khai cache 60 giây (`public, max-age=60`): gỡ công khai có thể còn thấy tối đa chừng ấy ở cache trung gian.
+- **Chưa có:** tải và xem tệp (PDF, Office), ảnh trong bài, cấu hình nginx cho host này và bước chặn host lạ. Chưa bật trên prod:
+  nginx của host chia sẻ vẫn trỏ KB cũ tới phase 8.
+
 ## Nhập KB cũ vào Chat (phải hỏi trước)
 
 Chuyển dữ liệu của `kb-next` (DB `kb`, thư mục tệp, ảnh `/content-img/` của bản web) vào schema `kb` một lần, bằng `kbimport`

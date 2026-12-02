@@ -46,6 +46,8 @@ func TestLoadKnowledgeBase(t *testing.T) {
 		"log retention not a number":   {"KB_PRIVACY_LOG_KEEP_DAYS", "ninety", "KB_PRIVACY_LOG_KEEP_DAYS"},
 		"Office editor over http":      {"KB_OFFICE_ORIGIN", "http://office.example", "KB_OFFICE_ORIGIN"},
 		"Office editor with a path":    {"KB_OFFICE_ORIGIN", "https://office.example/editor", "KB_OFFICE_ORIGIN"},
+		"share site over http":         {"KB_SHARE_ORIGIN", "http://kb.example", "KB_SHARE_ORIGIN"},
+		"share site with a path":       {"KB_SHARE_ORIGIN", "https://kb.example/d", "KB_SHARE_ORIGIN"},
 	} {
 		env := enabled()
 		env[c.variable] = c.value
@@ -74,6 +76,20 @@ func TestLoadKnowledgeBase(t *testing.T) {
 	withOffice["KB_OFFICE_ORIGIN"] = "https://office.example"
 	if cfg, err := Load(lookupFrom(withOffice)); err != nil || cfg.KBOfficeOrigin != "https://office.example" {
 		t.Fatalf("Office editor: %q %v", cfg.KBOfficeOrigin, err)
+	}
+	withShare := enabled()
+	withShare["KB_SHARE_ORIGIN"] = "https://KB.example"
+	if cfg, err := Load(lookupFrom(withShare)); err != nil || cfg.KBShareOrigin != "https://kb.example" {
+		t.Fatalf("share site: %q %v", cfg.KBShareOrigin, err)
+	}
+	withShare["KB_SHARE_ORIGIN"] = strings.TrimSuffix(withShare["CHAT_PUBLIC_URL"], "/")
+	if _, err := Load(lookupFrom(withShare)); err == nil || !strings.Contains(err.Error(), "KB_SHARE_ORIGIN") {
+		t.Fatalf("share site on the chat's host: %v", err)
+	}
+	offShare := validEnv()
+	offShare["KB_SHARE_ORIGIN"] = "https://kb.example"
+	if _, err := Load(lookupFrom(offShare)); err == nil || !strings.Contains(err.Error(), "KB_SHARE_ORIGIN") {
+		t.Fatalf("share site without the knowledge base: %v", err)
 	}
 	// Off, a bad path is still refused; a missing one is fine.
 	env := validEnv()
