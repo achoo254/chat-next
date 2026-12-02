@@ -40,13 +40,12 @@ describe("app switcher", () => {
 		expect(within(panel).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
 			`https://hanhtrinh.hoandat.com/?${UTM}`,
 			`https://scribe.hoandat.com/?${UTM}`,
-			`https://localman.hoandat.com/?${UTM}`,
+			`https://localman.hoandat.com/?${CROSS_SELL_UTM}`,
 			`https://tunnel.hoandat.com/?${UTM}`,
-			`https://kb.hoandat.com/?${CROSS_SELL_UTM}`,
 			`https://auth.hoandat.com/account?${UTM}`,
 		]);
 		expect(within(panel).getByText("Công cụ")).toBeTruthy();
-		expect(within(panel).getByText("Học tập")).toBeTruthy();
+		expect(within(panel).queryByText("Học tập")).toBeNull();
 
 		await userEvent.keyboard("{Escape}");
 		expect(within(rail).queryByRole("dialog")).toBeNull();
