@@ -191,6 +191,9 @@ var handlers = []handler{
 			if ev.Seen != nil {
 				return ev.Seen.Conversation, true
 			}
+			if ev.ContentsSeen != nil {
+				return ev.ContentsSeen.Conversation, true // "" when the app does not say: syncMentions checks each chat
+			}
 			if ev.Read == nil {
 				return "", false
 			}
@@ -199,6 +202,9 @@ var handlers = []handler{
 		apply: func(r *runner, ctx context.Context, ev bridge.Event) (bool, error) {
 			if ev.Seen != nil {
 				return r.onSeen(ctx, ev, *ev.Seen)
+			}
+			if ev.ContentsSeen != nil {
+				return r.onContentsSeen(ctx, *ev.ContentsSeen)
 			}
 			return r.onRead(ctx, ev, *ev.Read)
 		},

@@ -12,6 +12,15 @@ type Seen struct {
 	Topic string
 }
 
+// ContentsSeen tells that the owner saw some messages on another device, which for a
+// message that mentions them reads the mention (as MentionReader keeps it). Conversation
+// is "" when the app does not say which one (Telegram, for private chats and basic groups,
+// whose message ids are unique per account); IDs are the messages, by Message.ID.
+type ContentsSeen struct {
+	Conversation string
+	IDs          []string
+}
+
 // TopicReadWriter is implemented by an adapter whose forums are read one topic at a time:
 // when the owner reads a topic in Chat, the other app marks that topic read up to the message.
 type TopicReadWriter interface {

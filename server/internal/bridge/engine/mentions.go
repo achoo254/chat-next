@@ -128,6 +128,38 @@ func (r *runner) syncMentions(ctx context.Context, l *chatLink, st bridge.Dialog
 	return nil
 }
 
+// onContentsSeen answers the owner seeing messages on another device, which reads the
+// mentions of them there: the chats they are in sync their unread mentions at once, not at
+// the next dialog poll, so a mention read there leaves Chat's "@" as soon as the message
+// came in. A conversation the app does not name is found from the message ids.
+func (r *runner) onContentsSeen(ctx context.Context, s bridge.ContentsSeen) (bool, error) {
+	reader, ok := r.adapter.(bridge.DialogReader)
+	if !ok || len(s.IDs) == 0 {
+		return false, nil
+	}
+	convs := []string{s.Conversation}
+	if s.Conversation == "" {
+		rows, err := r.e.db.pool.Query(ctx, `
+			SELECT DISTINCT external_chat_id FROM external_messages WHERE account_id = $1 AND external_msg_id = ANY($2)`,
+			r.account.ID, s.IDs)
+		if err != nil {
+			return false, fmt.Errorf("bridge: chats of seen messages: %w", err)
+		}
+		if convs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			return false, fmt.Errorf("bridge: chats of seen messages: %w", err)
+		}
+	}
+	var linked []string
+	for _, conv := range convs {
+		if l := r.links[conv]; l != nil && l.BackfillDone && !r.stillRefused("dialogs", conv) {
+			linked = append(linked, conv)
+		}
+	}
+	return false, r.eachDialogState(ctx, reader, linked, func(conv string, st bridge.DialogState) error {
+		return r.syncMentions(ctx, r.links[conv], st)
+	})
+}
+
 // doReadMention tells the app the owner saw a message that mentions them.
 func (r *runner) doReadMention(ctx context.Context, h *outboxRow) error {
 	db := r.e.db

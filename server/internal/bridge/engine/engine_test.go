@@ -60,6 +60,8 @@ type env struct {
 	adapter bridge.Adapter
 	// phoneKey, when set, turns on recording phone numbers.
 	phoneKey []byte
+	// statePoll, when set, is how often the engine reads the dialog states (30ms otherwise).
+	statePoll time.Duration
 	// log is the engine's logger: kept, and printed only when the test fails.
 	log *slog.Logger
 
@@ -131,9 +133,13 @@ func (e *env) engine() *engine.Engine {
 	if e.adapter != nil {
 		adapter = e.adapter
 	}
+	statePoll := 30 * time.Millisecond
+	if e.statePoll != 0 {
+		statePoll = e.statePoll
+	}
 	return engine.New(engine.Config{TenantID: "primary", PageSize: 7, PageDelay: time.Millisecond, BatchSize: 5, BackoffMin: 10 * time.Millisecond,
 		BackoffMax: 40 * time.Millisecond, ReconcileEvery: 30 * time.Millisecond, LeaseTTL: 2 * time.Second, Holder: "test",
-		OutboxPoll: 10 * time.Millisecond, StatePoll: 30 * time.Millisecond, DeleteConfirmAfter: 400 * time.Millisecond, SendGap: time.Millisecond, TopicRefreshGap: time.Millisecond},
+		OutboxPoll: 10 * time.Millisecond, StatePoll: statePoll, DeleteConfirmAfter: 400 * time.Millisecond, SendGap: time.Millisecond, TopicRefreshGap: time.Millisecond},
 		engine.Deps{Pool: e.st.Pool(), Chat: e.chat, Box: box, Media: e.media, Adapters: map[string]bridge.Adapter{"fake": adapter}, Logger: e.log,
 			PhoneKey: e.phoneKey})
 }

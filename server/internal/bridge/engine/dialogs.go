@@ -61,6 +61,20 @@ func (r *runner) pollDialogs(ctx context.Context) error {
 			}
 		}
 	}
+	return r.eachDialogState(ctx, reader, convs, func(conv string, st bridge.DialogState) error {
+		if err := r.applyDialogState(ctx, r.links[conv], st); err != nil {
+			if errors.Is(err, errSkipDialog) {
+				return nil
+			}
+			return err
+		}
+		return r.syncMentions(ctx, r.links[conv], st)
+	})
+}
+
+// eachDialogState asks the other app for the state of the conversations, in batches, and
+// gives each one it answered for to fn.
+func (r *runner) eachDialogState(ctx context.Context, reader bridge.DialogReader, convs []string, fn func(conv string, st bridge.DialogState) error) error {
 	for start := 0; start < len(convs); start += dialogBatch {
 		batch := convs[start:min(start+dialogBatch, len(convs))]
 		ask := func(convs []string) (map[string]bridge.DialogState, error) {
@@ -74,18 +88,10 @@ func (r *runner) pollDialogs(ctx context.Context) error {
 			return err
 		}
 		for _, conv := range batch {
-			st, ok := states[conv]
-			if !ok {
-				continue
-			}
-			if err := r.applyDialogState(ctx, r.links[conv], st); err != nil {
-				if errors.Is(err, errSkipDialog) {
-					continue
+			if st, ok := states[conv]; ok {
+				if err := fn(conv, st); err != nil {
+					return err
 				}
-				return err
-			}
-			if err := r.syncMentions(ctx, r.links[conv], st); err != nil {
-				return err
 			}
 		}
 	}

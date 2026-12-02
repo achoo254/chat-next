@@ -90,6 +90,15 @@ func registerSeen(d tg.UpdateDispatcher, emit func(context.Context, bridge.Event
 		return emit(ctx, bridge.Event{Seen: &bridge.Seen{
 			Conversation: prefixChannel + strconv.FormatInt(u.ChannelID, 10), MaxID: strconv.Itoa(u.ReadMaxID), Topic: strconv.Itoa(u.TopMsgID)}})
 	})
+	// Messages seen on another device, which reads a mention of the owner in them. A
+	// private chat or basic group is not named: its message ids are unique per account.
+	d.OnReadMessagesContents(func(ctx context.Context, _ tg.Entities, u *tg.UpdateReadMessagesContents) error {
+		return emit(ctx, bridge.Event{ContentsSeen: &bridge.ContentsSeen{IDs: idStrings(u.Messages)}})
+	})
+	d.OnChannelReadMessagesContents(func(ctx context.Context, _ tg.Entities, u *tg.UpdateChannelReadMessagesContents) error {
+		return emit(ctx, bridge.Event{ContentsSeen: &bridge.ContentsSeen{
+			Conversation: prefixChannel + strconv.FormatInt(u.ChannelID, 10), IDs: idStrings(u.Messages)}})
+	})
 }
 
 func convOfPeer(p tg.PeerClass) (string, bool) {
