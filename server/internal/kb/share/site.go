@@ -62,6 +62,10 @@ var linkOpens = ratelimit.Rule{Rate: 30.0 / 60, Burst: 30}
 // each is rendered again, so a burst of them would take every render slot.
 var pageOpens = ratelimit.Rule{Rate: 120.0 / 60, Burst: 120}
 
+// fileOpens is how often one address may load files and images: a page
+// with many images takes one each.
+var fileOpens = ratelimit.Rule{Rate: 300.0 / 60, Burst: 300}
+
 type site struct {
 	cfg     Config
 	origin  *url.URL
