@@ -306,6 +306,8 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"UndoMemory": EventMemoryUndo,
 		// Each topic goes to the trash.
 		"ForgetMemory": EventTrash,
+		// The lines taken out or rewritten, and the merged topics sent to the trash.
+		"ApplyMemoryReview": EventMemoryUndo,
 		// Pausing and turning sensitive topics off; the other ways give back.
 		"SetMemorySettings": EventMemoryPause,
 	}
@@ -318,6 +320,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"EditForAI":          "refuses a shared document (ErrShared), so it edits only what nobody else reads",
 		"ListForAI":          "read",
 		"MemoryForAI":        "read",
+		"ReviewMemoryForAI":  "read",
 		"Remember":           "adds a fact; taking it back is UndoMemory, which is logged",
 		"RestoreForAI":       "gives back to the owner; only taking away is logged",
 		"SaveMessageForAI":   "adds",

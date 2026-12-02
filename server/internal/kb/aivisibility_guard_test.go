@@ -22,10 +22,12 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // make: each reads for AI right before the send and leaves out what is
 // hidden from AI, or (the AI writes of ai_tools.go and Remember) touches
 // only what AI may read and answers nothing else. Status tells only the
-// state of the switch.
+// state of the switch. The memory check (ReviewMemoryForAI,
+// ApplyMemoryReview) reads and changes only topics AI may read.
 var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices",
 	"ListForAI", "CollectionsForAI", "MemoryForAI", "CreateForAI", "EditForAI", "SetTagsForAI", "MoveForAI",
-	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status", "CreatedForAI", "EditedForAI"}
+	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status", "CreatedForAI", "EditedForAI",
+	"ReviewMemoryForAI", "ApplyMemoryReview"}
 
 // No package on a path to AI reads the knowledge base around the hidden
 // from AI rule: it either does not use package kb, or calls only aiReads.
