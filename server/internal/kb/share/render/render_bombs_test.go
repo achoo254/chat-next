@@ -87,7 +87,12 @@ func TestBombsRefusedFast(t *testing.T) {
 }
 
 func TestBombsBounded(t *testing.T) {
-	limit := 10 * time.Second // generous: CI runs with -race on shared runners
+	// The slowest sample takes about 0.2 s; -race on shared CI runners is
+	// about ten times slower and only has to finish.
+	limit := 3 * time.Second
+	if raceDetector {
+		limit = 2 * time.Minute
+	}
 	for name, src := range costlyBombs(bombSize) {
 		var size int
 		var err error
