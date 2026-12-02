@@ -140,6 +140,22 @@ func TestSharedTextAndOldTokens(t *testing.T) {
 	}
 }
 
+// A memory topic may be shared; its state says so, for the app to warn.
+func TestShareStateOfMemoryTopic(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	topic := f.topic(f.owner, "Sức khoẻ", "- dị ứng tôm")
+	plain := f.doc(f.owner, "Thường", "x")
+	st, err := f.svc.SetPublication(ctx, me, topic.ID, true, false, "")
+	if err != nil || !st.IsPublic || !st.InMemory {
+		t.Fatalf("memory topic: %+v, %v", st, err)
+	}
+	if st, err := f.svc.ShareStateOf(ctx, me, plain.ID); err != nil || st.InMemory {
+		t.Fatalf("plain document: %+v, %v", st, err)
+	}
+}
+
 // The sitemap lists only public, indexable documents.
 func TestSitemap(t *testing.T) {
 	ctx := context.Background()

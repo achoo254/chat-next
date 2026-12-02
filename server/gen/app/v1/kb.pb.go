@@ -4827,7 +4827,10 @@ type KbShare struct {
 	IsPublic  bool                   `protobuf:"varint,1,opt,name=is_public,json=isPublic,proto3" json:"is_public,omitempty"`
 	Indexable bool                   `protobuf:"varint,2,opt,name=indexable,proto3" json:"indexable,omitempty"`
 	// Unset without a live link.
-	Link          *KbShareLink `protobuf:"bytes,3,opt,name=link,proto3" json:"link,omitempty"`
+	Link *KbShareLink `protobuf:"bytes,3,opt,name=link,proto3" json:"link,omitempty"`
+	// The document is a topic of the user's AI memory, which may hold
+	// sensitive facts: the app warns before sharing it.
+	InMemory      bool `protobuf:"varint,4,opt,name=in_memory,json=inMemory,proto3" json:"in_memory,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4881,6 +4884,13 @@ func (x *KbShare) GetLink() *KbShareLink {
 		return x.Link
 	}
 	return nil
+}
+
+func (x *KbShare) GetInMemory() bool {
+	if x != nil {
+		return x.InMemory
+	}
+	return false
 }
 
 type GetKbShareRequest struct {
@@ -5624,11 +5634,12 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x02 \x01(\x03B\x020\x02R\tcreatedAt\x12!\n" +
 	"\n" +
-	"expires_at\x18\x03 \x01(\x03B\x020\x02R\texpiresAt\"m\n" +
+	"expires_at\x18\x03 \x01(\x03B\x020\x02R\texpiresAt\"\x8a\x01\n" +
 	"\aKbShare\x12\x1b\n" +
 	"\tis_public\x18\x01 \x01(\bR\bisPublic\x12\x1c\n" +
 	"\tindexable\x18\x02 \x01(\bR\tindexable\x12'\n" +
-	"\x04link\x18\x03 \x01(\v2\x13.app.v1.KbShareLinkR\x04link\"#\n" +
+	"\x04link\x18\x03 \x01(\v2\x13.app.v1.KbShareLinkR\x04link\x12\x1b\n" +
+	"\tin_memory\x18\x04 \x01(\bR\binMemory\"#\n" +
 	"\x11GetKbShareRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\";\n" +
 	"\x12GetKbShareResponse\x12%\n" +

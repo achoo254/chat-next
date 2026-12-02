@@ -780,6 +780,9 @@ message KbShare {
   bool indexable = 2;
   // Unset without a live link.
   KbShareLink link = 3;
+  // The document is a topic of the user's AI memory, which may hold
+  // sensitive facts: the app warns before sharing it.
+  bool in_memory = 4;
 }
 
 message GetKbShareRequest {
