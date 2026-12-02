@@ -541,8 +541,10 @@ p.mx-group-note { margin: 0 var(--space-2) var(--space-2) calc(var(--space-2) + 
 .mx-lm-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 /* Knowledge Base documents a kb tool answered with (kb-sources.tsx). */
 .mx-kb-sources { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: var(--space-1) 0 0; padding: 0; list-style: none; }
-.mx-kb-sources a { display: inline-flex; max-width: 260px; padding: 2px var(--space-2); overflow: hidden; border: 1px solid var(--c-border-subtle); border-radius: var(--radius-full); background: var(--c-surface-subtle); color: var(--c-text); font-size: 0.75rem; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-.mx-kb-sources a:hover { border-color: var(--c-primary); }
+.mx-kb-sources li { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; padding: 2px var(--space-2); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-full); background: var(--c-surface-subtle); font-size: 0.75rem; }
+.mx-kb-sources li:hover { border-color: var(--c-primary); }
+.mx-kb-sources a.doc { display: inline-block; max-width: 260px; overflow: hidden; color: var(--c-text); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.mx-kb-sources a.act { color: var(--c-primary); white-space: nowrap; }
 /* What the AI remembered (kb_remember): under the tool card, outside its fold. */
 .mx-kb-memory { display: grid; gap: var(--space-1); margin: var(--space-1) 0 0; padding: 0; list-style: none; }
 .mx-kb-memory li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); justify-self: start; max-width: 100%; padding: 2px var(--space-2); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-full); background: var(--c-surface-subtle); color: var(--c-text); font-size: 0.75rem; }

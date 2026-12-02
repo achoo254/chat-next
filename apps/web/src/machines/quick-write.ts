@@ -13,6 +13,7 @@ import type { QuickCommand, QuickTarget } from "../messaging/ui/quick-commands.t
 import { rememberedMachine } from "../messaging/ui/use-chat-ai.ts";
 import type { LinkHub } from "./link/link-hub.ts";
 import { type MachineLink, RemoteError } from "./link/machine-link.ts";
+import { kbTarget } from "./cards/kb-answer.ts";
 import { isOnline, type MachineEntry } from "./machines-client.ts";
 
 // The composer reaches the account's machines through the same hub as its screenshots.
@@ -39,7 +40,7 @@ export type QuickOutcome =
 			readonly title: string;
 			/** Opens what was written; "" when none of the app's own origin came. */
 			readonly link: string;
-			/** The Knowledge Base's page that takes a memory back; "". */
+			/** The Knowledge Base's page that takes a memory back (this app's /kb/memory?undo=); "". */
 			readonly undoLink: string;
 			/** For quickUndo; "" when the machine cannot take it back. */
 			readonly undoToken: string;
@@ -59,9 +60,14 @@ const REFUSALS: Readonly<Partial<Record<QuickWriteError, QuickRefusal>>> = {
 	[QuickWriteError.UNDO_GONE]: "undoGone",
 };
 
-/** The web origins a result may link to: the Knowledge Base and Hành Trình of the account's domain. */
-function originOf(target: QuickTarget): string {
-	return target === "memory" || target === "note" ? brand.kbOrigin : brand.hanhtrinhOrigin;
+/**
+ * A link of a result, as the composer shows it: for the Knowledge Base (it lives in this app) only this app's
+ * own /kb pages, for Hành Trình its own origin; "" for anything else.
+ */
+export function resultLink(url: string, target: QuickTarget): string {
+	if (target !== "memory" && target !== "note") return ownLink(url, brand.hanhtrinhOrigin);
+	const kb = kbTarget(url, { chat: brand.kbOrigin, legacy: "" });
+	return kb === null ? "" : new URL(kb.href, brand.kbOrigin).href;
 }
 
 /** `url` when it is https of `origin`; "" for anything else. */
@@ -102,14 +108,13 @@ function ready(link: MachineLink, ms = READY_MS): Promise<MachineLink | null> {
 
 function outcomeOf(result: QuickWriteResult, target: QuickTarget, machine: string): QuickOutcome {
 	if (!result.ok) return { kind: "refused", reason: REFUSALS[result.error] ?? "failed" };
-	const origin = originOf(target);
 	return {
 		kind: "done",
 		target,
 		machine,
 		title: result.title,
-		link: ownLink(result.link, origin),
-		undoLink: target === "memory" ? ownLink(result.undoLink, origin) : "",
+		link: resultLink(result.link, target),
+		undoLink: target === "memory" ? resultLink(result.undoLink, target) : "",
 		undoToken: result.undoToken,
 	};
 }
