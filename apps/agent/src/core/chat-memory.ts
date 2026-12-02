@@ -1,6 +1,6 @@
 // The user's AI memory in a Chat conversation's session. When the session
-// opens, the machine reads the memory's index (kb `memory_index`, with its
-// own sign-in) and puts it, with the rules of remembering, inside the chat's
+// opens, the machine reads the memory's index (`kb_memory_index` of the
+// Knowledge Base in Chat, with its own sign-in) and puts it, with the rules of remembering, inside the chat's
 // context tag of the first message: the panel folds it away with the context.
 // A session the user opened with memory off gets one line saying so instead,
 // and the MCP host refuses its kb_remember and kb_memory_index (mcp-host.ts).

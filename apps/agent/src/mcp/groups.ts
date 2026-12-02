@@ -5,9 +5,10 @@
  * token leaves it.
  *
  * - `tunnel`: the tools of the Tunelo CLI 1.x, run in the service.
- * - `chat`, `localman`, `kb`: a few tools of the Chat, Localman and
- *   Knowledge Base MCP servers, which the service calls with the account's
- *   token for that app. `chat`
+ * - `chat`, `localman`, `kb`: a few tools of the Chat and Localman MCP
+ *   servers, which the service calls with the account's token for that app.
+ *   The Knowledge Base lives in Chat: `kb` calls Chat's server, whose names
+ *   for its tools carry `kb_` (`serverPrefix`). `chat`
  *   also has `search_sessions` (session-search-tools.ts), which looks in the
  *   machine's other AI sessions, and `send_file`, run in the service (chat-file-tools.ts): it
  *   uploads files of the session's folder with the server's internal upload
@@ -17,7 +18,10 @@
  * a public tunnel). In a session tunelo opens, they always go through an
  * approval card unless the session runs in its AI's bypass mode (see
  * `needsApproval`). `twoStepTools` are write tools whose server first answers
- * a dry run with a `confirm_token`: only the call carrying it acts.
+ * a dry run with a `confirm_token`: only the call carrying it acts, and the
+ * token is never the user's approval. A group whose `writesAlwaysAsk` is set
+ * (the Knowledge Base) asks on the device for every write, bypass mode
+ * included, and no client without a session ticket writes to it.
  */
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { z } from "zod";
@@ -126,7 +130,24 @@ export interface ToolGroup {
 	internalTools?: readonly string[];
 	/** Query parameters of the app's MCP endpoint the group's tools need (not part of the resource, the token `aud`). */
 	serverQuery?: Readonly<Record<string, string>>;
+	/** What the app's server puts before the group's tool names (Chat serves the Knowledge Base's as `kb_search`); the group's own names have none. */
+	serverPrefix?: string;
+	/**
+	 * Scopes the app's real access token must carry, checked before any request: `write` for the tools in
+	 * `writeScoped`, `read` for every other tool and for listing them.
+	 */
+	tokenScopes?: { read: readonly string[]; write: readonly string[]; writeScoped: readonly string[] };
+	/** Every write asks the user on the device, in every mode (bypass included), and needs a session ticket. */
+	writesAlwaysAsk?: boolean;
+	/**
+	 * Tools that change the app's data and take an `op_id`: tunelo sets it on the call that acts (op-log.ts), so a
+	 * retry after a lost answer is not written twice. An `op_id` an agent sends is replaced; it is not listed to agents.
+	 */
+	opIdTools?: readonly string[];
 }
+
+/** The Knowledge Base's tools that change it: each acting call asks the user (but remember, which the user can undo for a day). */
+const KB_WRITE_TOOLS = ["save_note", "update_note", "save_message", "set_tags", "move_to_collection", "trash", "restore"] as const;
 
 export const TOOL_GROUPS: readonly ToolGroup[] = [
 	{
@@ -222,14 +243,36 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		serverQuery: { toolsets: "client,sharing" },
 	},
 	{
-		// kb-next apps/server/src/mcp: read the Knowledge Base as the user, save and change a private note,
-		// and the user's AI memory (remember writes at once, by design: the panel shows it with an undo link).
+		// chat-next server/internal/chatmcp/tools_kb.go: the Knowledge Base in Chat, read as the user (search
+		// looks in the user's own documents unless scope says library or all), its private notes, documents'
+		// tags, collections and trash, and the user's AI memory (remember writes at once, by design: the panel
+		// shows it with an undo link). Chat's token carries kb:read and kb:write for the tunelo agent only.
 		name: "kb",
-		app: "kb",
-		allowedTools: ["search", "get_document", "list_spaces", "recent", "save_note", "update_note", "remember", "memory_index"],
-		writeTools: ["save_note", "update_note"],
+		app: "chat",
+		serverPrefix: "kb_",
+		allowedTools: [
+			"search",
+			"get_document",
+			"list_spaces",
+			"recent",
+			"list_documents",
+			"open_original",
+			"memory_index",
+			"save_note",
+			"update_note",
+			"remember",
+			"save_message",
+			"set_tags",
+			"move_to_collection",
+			"trash",
+			"restore",
+		],
+		writeTools: KB_WRITE_TOOLS,
 		// The call without confirm_token only previews; the one with it saves.
 		twoStepTools: ["save_note", "update_note"],
+		tokenScopes: { read: ["kb:read"], write: ["kb:write"], writeScoped: [...KB_WRITE_TOOLS, "remember"] },
+		writesAlwaysAsk: true,
+		opIdTools: [...KB_WRITE_TOOLS, "remember"],
 	},
 	{
 		// hanhtrinh-next apps/server/src/mcp: the user's career journey (jobs, income, skills, goals, journal).
@@ -330,13 +373,38 @@ export function isWriteTool(exposed: string): boolean {
  */
 export function actsForUser(group: ToolGroup, tool: string, input: unknown): boolean {
 	if (!group.writeTools.includes(tool)) return false;
-	if (!group.twoStepTools.includes(tool)) return true;
-	const token = (input as { confirm_token?: unknown } | null)?.confirm_token;
-	return typeof token === "string" && token !== "";
+	return !group.twoStepTools.includes(tool) || confirmTokenOf(input) !== "";
 }
 
 /** Why a write's approval card asks (English; devices word their own from ApprovalWrite). */
 export const WRITE_APPROVAL_REASON = "It acts as you in Chat, Localman or on the internet: tunelo asks you every time.";
+/** Why a Knowledge Base write's card asks, whatever mode the session runs in. */
+export const KB_WRITE_APPROVAL_REASON = "It changes your Knowledge Base: tunelo asks you for every change, in every mode of the session.";
+
+/** The `confirm_token` of a two-step tool's call; "" when it carries none (the dry run). */
+export function confirmTokenOf(input: unknown): string {
+	const token = (input as { confirm_token?: unknown } | null)?.confirm_token;
+	return typeof token === "string" ? token : "";
+}
+
+/** The call changes the app's data now: one of the group's `opIdTools`, and for a two-step tool only the call with its confirm_token. */
+export function changesData(group: ToolGroup, tool: string, input: unknown): boolean {
+	if (!group.opIdTools?.includes(tool)) return false;
+	return !group.twoStepTools.includes(tool) || confirmTokenOf(input) !== "";
+}
+
+/** The tool's name on its app's server. */
+export function serverToolName(group: ToolGroup, tool: string): string {
+	return `${group.serverPrefix ?? ""}${tool}`;
+}
+
+/** The group's own name of a tool its app's server lists; undefined for a tool that is not the group's. */
+export function groupToolName(group: ToolGroup, serverName: string): string | undefined {
+	const prefix = group.serverPrefix ?? "";
+	if (!serverName.startsWith(prefix)) return undefined;
+	const tool = serverName.slice(prefix.length);
+	return group.allowedTools.includes(tool) ? tool : undefined;
+}
 
 /** actsForUser, for a tool name as tunelo's MCP serves it. */
 export function needsApproval(exposed: string, input: unknown): boolean {

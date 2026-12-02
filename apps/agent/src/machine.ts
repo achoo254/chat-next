@@ -70,7 +70,7 @@ import { InboxStore } from "./chat-inbox/inbox-store.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
-import { QuickWriter } from "./quick-write/quick-write.ts";
+import { QuickWriter, groupOrigin } from "./quick-write/quick-write.ts";
 import type { ClaudeAccess } from "./reply-assistant/read-only-turn.ts";
 import { type ReplyAssistantParts, createReplyAssistant } from "./reply-assistant/reply-assistant-service.ts";
 import { findClaude } from "./providers/claude/index.ts";
@@ -432,14 +432,8 @@ export class Machine {
             groupOn: (group) => mcp.groupOn(group),
             serviceCall: (group, tool, args) => mcp.serviceCall(group, tool, args),
             serviceCallInternal: (group, tool, args) => mcp.serviceCallInternal(group, tool, args),
-            appOrigin: (group) => {
-              try {
-                return new URL(access.endpoint(group)).origin;
-              } catch {
-                // Not signed in yet: no links.
-                return undefined;
-              }
-            },
+            // Chat's web for the Knowledge Base, which lives in it; none before the machine is signed in.
+            appOrigin: (group) => groupOrigin(group, (app) => access.endpoint(app)),
           },
           { log: this.log },
         )
@@ -938,7 +932,7 @@ export class Machine {
     return value;
   }
 
-  /** The user's AI memory index for a chat session (kb memory_index); null when the Knowledge Base cannot say (no sign-in for it, offline). */
+  /** The user's AI memory index for a chat session (kb_memory_index on Chat's server); null when the Knowledge Base cannot say (no kb:read, offline). */
   private async memoryIndex(chatId: string): Promise<MemoryIndex | null> {
     const kb = toolGroup("kb");
     const id = Number(chatId);

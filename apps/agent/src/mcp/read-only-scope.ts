@@ -13,7 +13,8 @@ import { exposedToolName, type GroupName } from "./groups.ts";
 /** The tools of the app servers' groups a read-only ticket may call. */
 export const READ_ONLY_APP_TOOLS: Readonly<Partial<Record<GroupName, readonly string[]>>> = {
 	chat: ["get_me", "list_chats", "get_chat", "get_messages", "search_messages", "get_users", "get_forum_topics", "search_users", "resolve_username", "list_people", "get_contacts"],
-	kb: ["search", "get_document", "list_spaces", "recent", "memory_index"],
+	// The Knowledge Base in Chat (kb_* on its server): its reads; open_original only names a document to open.
+	kb: ["search", "get_document", "list_spaces", "recent", "list_documents", "open_original", "memory_index"],
 	hanhtrinh: ["get_profile_summary", "compare_income_years", "search_history", "get_plan_progress", "get_artwork_status", "get_assessment_context"],
 	// The headers of the user's own requests in list_history and get_history_entry are masked like any session's (groups.ts maskHeaderTools).
 	localman: ["list_collections", "get_collection", "search_collections", "list_history", "get_history_entry", "list_machines", "list_machine_ports", "list_workspaces"],

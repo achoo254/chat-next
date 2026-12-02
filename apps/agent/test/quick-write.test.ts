@@ -4,15 +4,21 @@
 // once with its undo token.
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { QuickWriteError, QuickWriteTarget } from "@achoo254/chat-proto/remote/remote";
-import { describe, expect, test } from "vitest";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { McpHost } from "../src/mcp/mcp-host.ts";
+import { OpLog } from "../src/mcp/op-log.ts";
 import { RemoteProxy } from "../src/mcp/remote-proxy.ts";
-import { DEFAULT_MEMORY_TOPIC, type QuickWriteGroup, type QuickWriteHost, QuickWriter, UNDO_TTL_MS, holdsSecret, localDay } from "../src/quick-write/quick-write.ts";
+import { type FakeMcpApp, startFakeMcpApp } from "./support/fake-mcp-app.ts";
+import { DEFAULT_MEMORY_TOPIC, groupOrigin, type QuickWriteGroup, type QuickWriteHost, QuickWriter, UNDO_TTL_MS, holdsSecret, localDay } from "../src/quick-write/quick-write.ts";
 
 const json = (value: unknown): CallToolResult => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
 const toolError = (code: string, message: string): CallToolResult => ({ isError: true, content: [{ type: "text", text: JSON.stringify({ error: { code, message } }) }] });
 
-const KB = "https://kb.example";
+// The Knowledge Base lives in Chat: its links are Chat's /kb pages.
+const KB = "https://chat.example";
 const HT = "https://hanhtrinh.example";
 
 /** A host whose app servers answer from `answers` (by tool), recording each call. */
@@ -37,15 +43,16 @@ const NOW = new Date(2026, 10, 29, 9, 30);
 describe("quick writes", () => {
 	test("/nho remembers under the default topic, with the memory's link and its undo page", async () => {
 		const { host, calls } = fakeHost({
-			remember: (args) => json({ remembered: true, action: "created", topic: args.topic, url: `${KB}/d/m1`, undo_url: `${KB}/memory?undo=u1` }),
+			remember: (args) => json({ remembered: true, action: "created", topic: args.topic, url: `${KB}/kb/d/m1`, undo_url: `${KB}/kb/memory?undo=u1` }),
 		});
 		const out = await new QuickWriter(host).write({ target: QuickWriteTarget.MEMORY, text: "  thử lệnh nhanh  ", title: "" });
-		expect(out).toMatchObject({ ok: true, title: DEFAULT_MEMORY_TOPIC, link: `${KB}/d/m1`, undoLink: `${KB}/memory?undo=u1`, undoToken: "" });
+		expect(out).toMatchObject({ ok: true, title: DEFAULT_MEMORY_TOPIC, link: `${KB}/kb/d/m1`, undoLink: `${KB}/kb/memory?undo=u1`, undoToken: "" });
 		expect(calls).toEqual([{ group: "kb", tool: "remember", args: { topic: DEFAULT_MEMORY_TOPIC, fact: "thử lệnh nhanh" }, internal: false }]);
 	});
 
 	test("a link of another origin is dropped", async () => {
-		const { host } = fakeHost({ remember: () => json({ remembered: true, topic: "x", url: "https://evil.example/d/1", undo_url: "http://kb.example/memory?undo=1" }) });
+		// The old Knowledge Base's origin is another origin now too.
+		const { host } = fakeHost({ remember: () => json({ remembered: true, topic: "x", url: "https://kb.example/d/1", undo_url: "http://chat.example/kb/memory?undo=1" }) });
 		const out = await new QuickWriter(host).write({ target: QuickWriteTarget.MEMORY, text: "fact", title: "" });
 		expect(out).toMatchObject({ ok: true, link: "", undoLink: "" });
 	});
@@ -54,11 +61,11 @@ describe("quick writes", () => {
 		const { host, calls } = fakeHost({
 			save_note: (args) =>
 				args.confirm_token === "ct-9"
-					? json({ saved: true, document: { id: "d2", title: args.title, url: `${KB}/d/d2` } })
+					? json({ saved: true, document: { id: "d2", title: args.title, url: `${KB}/kb/d/d2` } })
 					: json({ preview: { title: args.title }, confirm_token: "ct-9", next: "call again" }),
 		});
 		const out = await new QuickWriter(host).write({ target: QuickWriteTarget.NOTE, text: "nội dung", title: "Tiêu đề" });
-		expect(out).toMatchObject({ ok: true, title: "Tiêu đề", link: `${KB}/d/d2`, undoToken: "", undoLink: "" });
+		expect(out).toMatchObject({ ok: true, title: "Tiêu đề", link: `${KB}/kb/d/d2`, undoToken: "", undoLink: "" });
 		expect(calls.map((c) => c.args)).toEqual([
 			{ title: "Tiêu đề", markdown: "nội dung" },
 			{ title: "Tiêu đề", markdown: "nội dung", confirm_token: "ct-9" },
@@ -209,6 +216,48 @@ describe("the MCP host's own calls", () => {
 		expect(local.isError).toBe(true);
 		const unknown = await host.serviceCall("chat", "delete_messages", {});
 		expect(unknown.content[0]).toMatchObject({ text: expect.stringMatching(/not a tool/) });
+		host.endAll();
+	});
+});
+
+describe("quick writes to the Knowledge Base in Chat", () => {
+	const TOKEN = "eyJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJjaGF0In0.c2lnY2hhdA"; // secret-approved: fake fixture
+	let chat: FakeMcpApp;
+	beforeAll(async () => {
+		chat = await startFakeMcpApp();
+		chat.accepted.add(TOKEN);
+	});
+	afterAll(async () => {
+		await chat.close();
+	});
+
+	test("the Knowledge Base's links are of Chat's origin, Hành Trình's of its own", () => {
+		const endpoint = (app: string) => `https://${app}.example/mcp`;
+		expect(groupOrigin("kb", endpoint)).toBe("https://chat.example");
+		expect(groupOrigin("hanhtrinh", endpoint)).toBe("https://hanhtrinh.example");
+		expect(groupOrigin("kb", () => "not a url")).toBeUndefined();
+	});
+
+	test("/ghi and /nho call Chat's kb_save_note and kb_remember with tunelo's op_id, and link Chat's pages", async () => {
+		const remote = new RemoteProxy({ endpoint: () => chat.url, token: async () => TOKEN, forget: async () => undefined, account: () => "a" });
+		const host = new McpHost(mkdtempSync(join(tmpdir(), "tunelo-qw-")), { remote, ops: new OpLog(mkdtempSync(join(tmpdir(), "tunelo-qw-ops-"))) });
+		const writer = new QuickWriter({
+			groupOn: (group) => host.groupOn(group),
+			serviceCall: (group, tool, args) => host.serviceCall(group, tool, args),
+			serviceCallInternal: (group, tool, args) => host.serviceCallInternal(group, tool, args),
+			appOrigin: () => "https://chat.example",
+		});
+		const note = await writer.write({ target: QuickWriteTarget.NOTE, text: "nội dung", title: "Tiêu đề" });
+		expect(note).toMatchObject({ ok: true, link: "https://chat.example/kb/d/d2" });
+		const memory = await writer.write({ target: QuickWriteTarget.MEMORY, text: "dùng Mac mini", title: "Máy" });
+		expect(memory).toMatchObject({ ok: true, link: "https://chat.example/kb/d/m1", undoLink: "https://chat.example/kb/memory?undo=u1" });
+		const sent = chat.calls.filter((c) => c.name.startsWith("kb_")).map((c) => [c.name, typeof (c.args as { op_id?: unknown }).op_id]);
+		// The preview changes nothing: no op_id; the saving call and the memory carry one.
+		expect(sent).toEqual([
+			["kb_save_note", "undefined"],
+			["kb_save_note", "string"],
+			["kb_remember", "string"],
+		]);
 		host.endAll();
 	});
 });

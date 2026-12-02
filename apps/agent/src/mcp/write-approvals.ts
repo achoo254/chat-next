@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 export const APPROVAL_TTL_MS = 60_000;
 
 /** JSON with keys sorted at every level, `undefined` members left out. */
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
 	if (Array.isArray(value)) return `[${value.map((v) => (v === undefined ? "null" : canonical(v))).join(",")}]`;
 	if (typeof value === "object" && value !== null) {
 		const entries = Object.entries(value as Record<string, unknown>)

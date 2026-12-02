@@ -17,6 +17,8 @@ export type FakeMcpApp = {
   seen: string[];
   /** Tool calls the server ran: name and arguments. */
   calls: { name: string; args: unknown }[];
+  /** Set: this many Knowledge Base writes fail after the server saw them (their answer lost). */
+  kbFails?: number;
   /** Set: every request fails with this status and a body echoing its Authorization header (a careless proxy). */
   failWith?: number;
   /** Chat's media host: the part size it hands out, the files it stores (by media id), the PUTs it took. */
@@ -188,24 +190,47 @@ function buildServer(app: FakeMcpApp, bearer: string): McpServer {
     },
     run("create_collection_node", (args) => ({ id: "node-1", kind: args.kind, name: args.name })),
   );
-  // The Knowledge Base (kb-next apps/server/src/mcp): reads, and save_note in two calls.
-  const doc = { id: "d1", title: "Deploy notes", url: "https://kb.example/d/d1", visibility: "private" };
-  server.registerTool("search", { description: "Search the Knowledge Base.", inputSchema: z.object({ query: z.string(), space: z.string().optional(), limit: z.number().optional() }) }, run("search", (args) => ({ query: args.query, results: [doc] })));
-  server.registerTool("get_document", { description: "One document.", inputSchema: z.object({ id: z.string() }) }, run("get_document", () => ({ ...doc, markdown: "# Deploy" })));
-  server.registerTool("list_spaces", { description: "Spaces." }, run("list_spaces", () => ({ spaces: [{ slug: "ops", url: "https://kb.example/s/ops" }] })));
-  server.registerTool("recent", { description: "Recent documents.", inputSchema: z.object({ limit: z.number().optional() }) }, run("recent", () => ({ documents: [doc] })));
+  // The Knowledge Base in Chat (server/internal/chatmcp/tools_kb.go): its tools named kb_*, links to Chat's /kb pages,
+  // save_note in two calls, every write taking an op_id. `kbFails` makes the next write fail after the server saw it
+  // (an answer lost on the way back).
+  const doc = { id: "d1", title: "Deploy notes", url: "https://chat.example/kb/d/d1", visibility: "private", tags: ["ops"] };
+  const opId = { op_id: z.string().optional() };
+  const kbWrite = (name: string, out: (args: Record<string, unknown>) => unknown) => async (args: Record<string, unknown>) => {
+    app.calls.push({ name, args });
+    if (app.kbFails !== undefined && app.kbFails > 0) {
+      app.kbFails--;
+      return { isError: true, content: [{ type: "text" as const, text: "connection reset" }] };
+    }
+    return { content: [{ type: "text" as const, text: JSON.stringify(out(args)) }] };
+  };
   server.registerTool(
-    "save_note",
+    "kb_search",
+    { description: "Search the knowledge base.", inputSchema: z.object({ query: z.string(), scope: z.string().optional(), space: z.string().optional(), limit: z.number().optional() }) },
+    run("kb_search", (args) => ({ query: args.query, results: [doc] })),
+  );
+  server.registerTool("kb_get_document", { description: "One document.", inputSchema: z.object({ id: z.string() }) }, run("kb_get_document", () => ({ ...doc, markdown: "# Deploy" })));
+  server.registerTool("kb_list_spaces", { description: "Collections." }, run("kb_list_spaces", () => ({ spaces: [{ slug: "c-ops", name_vi: "Vận hành", name_en: "Operations", url: "https://chat.example/kb/c/c-ops" }] })));
+  server.registerTool("kb_recent", { description: "Recent documents.", inputSchema: z.object({ limit: z.number().optional() }) }, run("kb_recent", () => ({ documents: [doc] })));
+  server.registerTool("kb_memory_index", { description: "Memory topics.", inputSchema: z.object({ chat_id: z.number().optional() }) }, run("kb_memory_index", () => ({ paused: false, topics: [], text: "" })));
+  server.registerTool(
+    "kb_save_note",
     {
       description: "Save a private note, in two calls.",
-      inputSchema: z.object({ title: z.string(), markdown: z.string(), space: z.string().optional(), lang: z.string().optional(), confirm_token: z.string().optional() }),
+      inputSchema: z.object({ title: z.string(), markdown: z.string(), space: z.string().optional(), lang: z.string().optional(), confirm_token: z.string().optional(), ...opId }),
     },
-    run("save_note", (args) =>
+    kbWrite("kb_save_note", (args) =>
       args.confirm_token
-        ? { saved: true, document: { ...doc, id: "d2", title: args.title, url: "https://kb.example/d/d2" } }
+        ? { saved: true, document: { ...doc, id: "d2", title: args.title, url: "https://chat.example/kb/d/d2" } }
         : { preview: { title: args.title, visibility: "private" }, confirm_token: "ct-1", next: "call again with confirm_token" },
     ),
   );
+  server.registerTool(
+    "kb_remember",
+    { description: "Remember a fact.", inputSchema: z.object({ topic: z.string(), fact: z.string(), chat_id: z.number().optional(), ...opId }) },
+    kbWrite("kb_remember", (args) => ({ remembered: true, action: "created", topic: args.topic, memory_id: "m1", url: "https://chat.example/kb/d/m1", undo_url: "https://chat.example/kb/memory?undo=u1" })),
+  );
+  server.registerTool("kb_set_tags", { description: "Set tags.", inputSchema: z.object({ id: z.string(), tags: z.array(z.string()), ...opId }) }, kbWrite("kb_set_tags", (args) => ({ document: { ...doc, tags: args.tags } })));
+  server.registerTool("kb_trash", { description: "Trash a document.", inputSchema: z.object({ id: z.string(), ...opId }) }, kbWrite("kb_trash", (args) => ({ trashed: true, document_id: args.id })));
   server.registerTool("delete_messages", { description: "Not offered by tunelo.", inputSchema: z.object({ chat_id: z.number() }) }, run("delete_messages", () => ({ deleted: true })));
   return server;
 }
