@@ -47,6 +47,9 @@ type copyText struct {
 	// Moderation notices.
 	modHead, modWarn, modDeleted, modBanned string
 	modLockedUntil, modLocked, modReason    string
+	// kbTakedown says a shared Knowledge document (%s, its title) was taken
+	// down by the moderation team.
+	kbTakedown string
 	// dateLayout writes the end of a lock (time.Format, Vietnam time).
 	dateLayout string
 	// Welcome buttons.
@@ -86,6 +89,7 @@ func newCopies(b brand.Names) map[string]copyText {
 			modLockedUntil:      "Tài khoản chat của bạn bị khoá tới %s.",
 			modLocked:           "Tài khoản chat của bạn bị khoá cho tới khi đội kiểm duyệt gỡ.",
 			modReason:           "Lý do: %s",
+			kbTakedown:          "Bài «%s» của bạn trong Knowledge đã bị gỡ khỏi trang chia sẻ vì vi phạm quy định: bài không còn công khai và mọi link chia sẻ của bài đã bị thu hồi. Bài vẫn còn trong Knowledge của bạn.",
 			dateLayout:          "15:04 02/01/2006",
 			buttonGuide:         "Hướng dẫn nhanh",
 			buttonIdea:          "Gửi góp ý",
@@ -119,6 +123,7 @@ func newCopies(b brand.Names) map[string]copyText {
 			modLockedUntil:      "Your chat account is locked until %s (Vietnam time).",
 			modLocked:           "Your chat account is locked until the moderation team unlocks it.",
 			modReason:           "Reason: %s",
+			kbTakedown:          "Your Knowledge document “%s” was taken down from the share site for breaking the rules of use: it is no longer public and all of its share links were revoked. The document is still in your Knowledge.",
 			dateLayout:          "15:04, 2 Jan 2006",
 			buttonGuide:         "Quick guide",
 			buttonIdea:          "Send feedback",
@@ -152,6 +157,7 @@ func newCopies(b brand.Names) map[string]copyText {
 			modLockedUntil:      "你的聊天账号已被锁定至 %s（越南时间）。",
 			modLocked:           "你的聊天账号已被锁定，直至审核团队解除。",
 			modReason:           "原因：%s",
+			kbTakedown:          "你在 Knowledge 中的文档“%s”因违反使用规定已从分享网站下架：它不再公开，所有分享链接均已撤销。文档仍保留在你的 Knowledge 中。",
 			dateLayout:          "2006-01-02 15:04",
 			buttonGuide:         "快速指南",
 			buttonIdea:          "发送建议",

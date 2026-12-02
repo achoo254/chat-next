@@ -145,7 +145,7 @@ func TestTakeDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	td, err := f.svc.TakeDown(ctx, f.operator, "https://kb.example/d/"+pub.ID+"#mot", "lừa đảo")
-	if err != nil || td.DocumentID != pub.ID || td.Title != "Vi phạm" || !td.WasPublic || td.LinksRevoked != 1 {
+	if err != nil || td.DocumentID != pub.ID || td.OwnerID != f.owner || td.Title != "Vi phạm" || !td.WasPublic || td.LinksRevoked != 1 {
 		t.Fatalf("take down: %+v %v", td, err)
 	}
 	_, err = f.svc.PublicDocument(ctx, pub.ID)

@@ -63,6 +63,9 @@ type Deps struct {
 	// Announcer sends operators' announcements through the assistant bot;
 	// nil when the assistant is off (the announcement calls then fail).
 	Announcer Announcer
+	// TakedownNotifier tells a document's owner of a takedown (the
+	// assistant; nil when it is off).
+	TakedownNotifier TakedownNotifier
 	// KeyProofs makes and checks the device key challenges
 	// (MachinesService.RegisterDevice).
 	KeyProofs *keyproof.Issuer
@@ -132,7 +135,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.Handle(appv1connect.NewChatsServiceHandler(shared.Chats, opts...))
 	mux.Handle(appv1connect.NewMessagesServiceHandler(shared.Messages, opts...))
 	mux.Handle(appv1connect.NewUpdatesServiceHandler(&updatesService{chat: d.Chat, logger: d.Logger}, opts...))
-	mux.Handle(appv1connect.NewModerationServiceHandler(&moderationService{chat: d.Chat, feedback: d.Feedback, announcer: d.Announcer, kb: d.KB, logger: d.Logger}, opts...))
+	mux.Handle(appv1connect.NewModerationServiceHandler(&moderationService{chat: d.Chat, feedback: d.Feedback, announcer: d.Announcer, kb: d.KB, takedownNotifier: d.TakedownNotifier, logger: d.Logger}, opts...))
 	mux.Handle(appv1connect.NewIntegrationsServiceHandler(shared.Integrations, opts...))
 	mux.Handle(appv1connect.NewMediaServiceHandler(&mediaService{media: d.Media, chat: d.Chat, logger: d.Logger}, opts...))
 	mux.Handle(appv1connect.NewSearchServiceHandler(shared.Search, opts...))

@@ -315,6 +315,27 @@ func TestModerationNoticeReachesAUserWhoNeverStarted(t *testing.T) {
 	}
 }
 
+// A takedown of a shared Knowledge document reaches its owner with the
+// title and the reason, in the assistant's chat.
+func TestKbTakedownNoticeReachesTheOwner(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	user := w.env.User("lan")
+	if err := w.assistant.NotifyKbTakedown(ctx, user, "Mẹo cài máy", "lừa đảo"); err != nil {
+		t.Fatal(err)
+	}
+	chatID, err := w.env.Chat.SystemBotNoticeChat(ctx, user)
+	if err != nil || chatID == 0 {
+		t.Fatalf("notice chat = %d, %v", chatID, err)
+	}
+	m := w.waitBotMessage(t, user, chatID, 1)
+	for _, want := range []string{"«Mẹo cài máy»", "đã bị gỡ", "Lý do: lừa đảo"} {
+		if !strings.Contains(m.GetText(), want) {
+			t.Fatalf("notice %q lacks %q", m.GetText(), want)
+		}
+	}
+}
+
 // Feedback sent from Settings has no message to reply to: the answer is a
 // new message in the assistant's chat quoting it, and the queue tells its
 // source.

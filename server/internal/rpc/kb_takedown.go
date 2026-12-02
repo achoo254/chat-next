@@ -22,7 +22,16 @@ func (s *moderationService) TakeDownKbShare(ctx context.Context, req *connect.Re
 		if err != nil {
 			return nil, kbError(err)
 		}
+		notified := false
+		if s.takedownNotifier != nil {
+			// After the commit: the takedown stands even when the notice fails.
+			if err := s.takedownNotifier.NotifyKbTakedown(context.WithoutCancel(ctx), td.OwnerID, td.Title, m.GetReason()); err != nil {
+				s.logger.Warn("takedown notice failed", "document_id", td.DocumentID, "err", err)
+			} else {
+				notified = true
+			}
+		}
 		return &appv1.TakeDownKbShareResponse{DocumentId: td.DocumentID, Title: td.Title, WasPublic: td.WasPublic,
-			LinksRevoked: int32(td.LinksRevoked)}, nil
+			LinksRevoked: int32(td.LinksRevoked), OwnerNotified: notified}, nil
 	})
 }

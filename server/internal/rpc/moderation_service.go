@@ -20,8 +20,15 @@ type moderationService struct {
 	feedback  FeedbackReplier
 	announcer Announcer
 	// kb is nil while the knowledge base is off.
-	kb     *kb.Service
-	logger *slog.Logger
+	kb               *kb.Service
+	takedownNotifier TakedownNotifier
+	logger           *slog.Logger
+}
+
+// TakedownNotifier tells a user that the moderation team took down their
+// shared Knowledge document, and why.
+type TakedownNotifier interface {
+	NotifyKbTakedown(ctx context.Context, userID int64, title, reason string) error
 }
 
 // Announcer sends operators' announcements through the assistant bot.
