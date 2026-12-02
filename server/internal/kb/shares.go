@@ -46,6 +46,9 @@ type ShareState struct {
 	IsPublic  bool       `json:"is_public"`
 	Indexable bool       `json:"indexable"`
 	Link      *ShareLink `json:"link,omitempty"`
+	// InMemory: the document is a topic of its owner's AI memory, which may
+	// hold sensitive facts. Sharing it is allowed; the app warns first.
+	InMemory bool `json:"in_memory"`
 }
 
 // newTokenBytes is the size of a new token: 256 bits, 43 base64url
@@ -84,6 +87,10 @@ func (s *Service) ShareStateOf(ctx context.Context, v Viewer, id string) (ShareS
 
 func (s *Service) shareState(ctx context.Context, tx pgx.Tx, d Document) (ShareState, error) {
 	out := ShareState{IsPublic: d.IsPublic, Indexable: d.Indexable}
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.collections c
+		WHERE c.id = $1::uuid AND c.purpose = '`+memoryPurpose+`')`, nullIfEmpty(d.CollectionID)).Scan(&out.InMemory); err != nil {
+		return ShareState{}, fmt.Errorf("kb: memory collection: %w", err)
+	}
 	var l ShareLink
 	err := tx.QueryRow(ctx, `SELECT last4, created_at, expires_at FROM kb.share_links
 		WHERE document_id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > $2)`, d.ID, s.now()).
@@ -207,6 +214,14 @@ func (s *Service) RevokeShareLink(ctx context.Context, v Viewer, id, opID string
 		}
 		return s.shareState(ctx, tx, d)
 	})
+}
+
+// nullIfEmpty is nil for an empty id (a document at the top level).
+func nullIfEmpty(id string) any {
+	if id == "" {
+		return nil
+	}
+	return id
 }
 
 // revokeLinks stops every live link of document id at now.
