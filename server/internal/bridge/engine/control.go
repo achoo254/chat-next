@@ -136,8 +136,10 @@ func (e *Engine) takeLogin(owner int64, id string) (*pendingLogin, bool) {
 }
 
 // saveLogin stores the login state of a signed-in account, sealed. Signing
-// in again to the same account replaces its state and reactivates it; an
-// account another user connected is refused.
+// in again to the same account replaces its state and reactivates it. An
+// account another user has connected is refused; one they disconnected and
+// kept the chats of is released to whoever signs in to it now (releaseAccount),
+// who starts a sync of their own.
 func (e *Engine) saveLogin(ctx context.Context, owner int64, source string, step bridge.LoginStep) (int64, error) {
 	if step.Account == "" {
 		return 0, errors.New("bridge: the app did not say which account signed in")
@@ -145,7 +147,17 @@ func (e *Engine) saveLogin(ctx context.Context, owner int64, source string, step
 	var id int64
 	err := pgx.BeginFunc(ctx, e.db.pool, func(tx pgx.Tx) error {
 		var holder int64
-		err := tx.QueryRow(ctx, `SELECT id, owner_id FROM external_accounts WHERE source = $1 AND external_ref = $2 FOR UPDATE`, source, step.Account).Scan(&id, &holder)
+		var status string
+		err := tx.QueryRow(ctx, `SELECT id, owner_id, status FROM external_accounts WHERE source = $1 AND external_ref = $2 FOR UPDATE`, source, step.Account).Scan(&id, &holder, &status)
+		if err == nil && holder != owner {
+			if status != "stopped" {
+				return ErrAccountTaken
+			}
+			if err := releaseAccount(ctx, tx, id, holder); err != nil {
+				return err
+			}
+			err = pgx.ErrNoRows
+		}
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			if err := tx.QueryRow(ctx, `
@@ -155,8 +167,6 @@ func (e *Engine) saveLogin(ctx context.Context, owner int64, source string, step
 			}
 		case err != nil:
 			return fmt.Errorf("bridge: find account: %w", err)
-		case holder != owner:
-			return ErrAccountTaken
 		}
 		sealed := e.box.Seal(step.Session, bridge.SecretAAD(id, owner, source))
 		if _, err := tx.Exec(ctx, `
@@ -167,6 +177,23 @@ func (e *Engine) saveLogin(ctx context.Context, owner int64, source string, step
 		return nil
 	})
 	return id, err
+}
+
+// releaseAccount gives up a disconnected account's claim on the account in the other
+// app, so another user who signed in to it can connect it. The row stays with its owner,
+// and so do the read-only chats kept on it; its external id is set aside (the "released:"
+// prefix with the row's id keeps it unique) and no longer names the account. The owner's
+// phone number came from that account: they can no longer be found by it.
+func releaseAccount(ctx context.Context, tx pgx.Tx, id, holder int64) error {
+	if _, err := tx.Exec(ctx, `
+		UPDATE external_accounts SET external_ref = 'released:' || id || ':' || external_ref, updated_at = now()
+		WHERE id = $1`, id); err != nil {
+		return fmt.Errorf("bridge: release account: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE users SET phone_hmac = NULL WHERE id = $1`, holder); err != nil {
+		return fmt.Errorf("bridge: clear phone of released account: %w", err)
+	}
+	return nil
 }
 
 // Sources lists the apps this build can connect.

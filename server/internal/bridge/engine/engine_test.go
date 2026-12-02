@@ -905,3 +905,72 @@ func TestAConversationRemovedAndEnabledAgainIsImportedInFullAgain(t *testing.T) 
 		t.Fatalf("%d keys for the new copy (%v), want 5", keys, err)
 	}
 }
+
+func TestAnAccountDisconnectedWithItsChatsKeptCanBeConnectedByAnotherUser(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	conv := e.group("g1")
+	e.fake.AddHistory("g1", numbered(e, lan, 3)...)
+	eng := e.start()
+	chatID, err := eng.EnableChat(ctx, e.account, conv, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitTexts(chatID, []string{"tin 1", "tin 2", "tin 3"})
+	if _, err := e.st.Pool().Exec(ctx, `UPDATE users SET phone_hmac = '\x01' WHERE id = $1`, e.owner); err != nil {
+		t.Fatal(err)
+	}
+	other, err := e.st.UpsertIdPUser(ctx, "primary", store.IdPProfile{Sub: "acc_other", PreferredUsername: "other", Name: "other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connect := func(user int64) (engine.LoginStep, error) {
+		start, err := eng.StartLogin(ctx, user, "fake")
+		if err != nil {
+			return engine.LoginStep{}, err
+		}
+		step, err := eng.ContinueLogin(ctx, user, start.LoginID, map[string]string{"phone": "+84911111111"})
+		if err != nil {
+			return engine.LoginStep{}, err
+		}
+		return eng.ContinueLogin(ctx, user, step.LoginID, map[string]string{"code": "12345"})
+	}
+	// While the owner holds it, the account is theirs alone.
+	if _, err := connect(other.ID); !errors.Is(err, engine.ErrAccountTaken) {
+		t.Fatalf("connecting a held account = %v, want ErrAccountTaken", err)
+	}
+	if err := eng.Disconnect(ctx, e.owner, e.account, false); err != nil {
+		t.Fatal(err)
+	}
+	// Disconnected with its chats kept, it goes to whoever signs in to it, as a new account.
+	done, err := connect(other.ID)
+	if err != nil || done.Kind != bridge.StepDone || done.AccountID == e.account {
+		t.Fatalf("done = %+v, %v (want a new account of the other user)", done, err)
+	}
+	var newOwner int64
+	var newStatus string
+	if err := e.st.Pool().QueryRow(ctx, `SELECT owner_id, status FROM external_accounts WHERE id = $1`, done.AccountID).Scan(&newOwner, &newStatus); err != nil || newOwner != other.ID || newStatus != "active" {
+		t.Fatalf("new account owner %d status %q, %v", newOwner, newStatus, err)
+	}
+	// The old row and its read-only chat stay the first owner's; their number is no longer theirs.
+	var oldOwner int64
+	var oldStatus string
+	var oldChat int64
+	var phoneGone bool
+	if err := e.st.Pool().QueryRow(ctx, `
+		SELECT a.owner_id, a.status, c.chat_id, (SELECT phone_hmac IS NULL FROM users WHERE id = $2)
+		FROM external_accounts a JOIN external_chats c ON c.account_id = a.id WHERE a.id = $1`, e.account, e.owner).
+		Scan(&oldOwner, &oldStatus, &oldChat, &phoneGone); err != nil {
+		t.Fatal(err)
+	}
+	if oldOwner != e.owner || oldStatus != "stopped" || oldChat != chatID || !phoneGone {
+		t.Fatalf("old account owner %d status %q chat %d phone cleared %v", oldOwner, oldStatus, oldChat, phoneGone)
+	}
+	if got := e.texts(chatID); len(got) != 3 {
+		t.Fatalf("kept chat has %v", got)
+	}
+	// The first owner cannot take it back while the other user holds it.
+	if _, err := connect(e.owner); !errors.Is(err, engine.ErrAccountTaken) {
+		t.Fatalf("taking back a held account = %v, want ErrAccountTaken", err)
+	}
+}
