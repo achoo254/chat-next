@@ -66,6 +66,7 @@ import { SessionTickets } from "./session-tickets.js";
 import { CALLS_SPENT, NOT_READ_ONLY, ReadOnlyRuns, limitResult, readOnlyAllows } from "./read-only-scope.ts";
 import type { ToolMode } from "./session-tool-registry.ts";
 import { WriteApprovals, approvalKey } from "./write-approvals.js";
+import { memoryCheckCard, memoryCheckSummary } from "./kb-memory-card.js";
 import { BROWSER_GROUP, BROWSER_TOOLS, registerBrowserTools } from "../remote-browser/browser-tools.ts";
 import type { RemoteBrowser } from "../remote-browser/remote-browser.ts";
 import { ADVISOR_GROUP, ADVISOR_TOOLS, type AdvisorHooks, registerAdvisorTools } from "../advisor/advisor-tools.ts";
@@ -90,7 +91,7 @@ const NO_SESSION =
 const TICKET_ENDED =
 	"This claude session's access to tunelo ended; start a new session.";
 /** The kb tools of the user's AI memory: refused in a session the user opened with memory off. */
-const MEMORY_TOOLS = ["remember", "memory_index"];
+const MEMORY_TOOLS = ["remember", "memory_index", "memory_review", "memory_apply"];
 /** Searching the machine's other sessions is recall too: a session with memory off does not reach them. */
 const MEMORY_RECALL_TOOLS = ["search_sessions"];
 const SEARCH_NOT_APPROVED = "Other people's messages came into this session, so searching the user's earlier sessions needs the user's approval, and they did not approve it.";
@@ -767,6 +768,11 @@ export class McpHost {
 					summary: redact(`Move ${quoted(doc?.title ?? "", text(input.id))} ${slug === "" ? "out of its collection" : `to the collection ${quoted(collection, slug)}`}`),
 					write: { tool: exposed, title: redact(doc?.title ?? ""), url: doc?.url ?? "", collectionId: slug, collectionName: collection },
 				};
+			}
+			case "memory_apply": {
+				const card = memoryCheckCard(input);
+				const json = JSON.stringify(card);
+				return { summary: memoryCheckSummary(card), write: { tool: exposed, title: "", space: "", visibility: "private", text: json, textLength: json.length } };
 			}
 			case "trash":
 			case "restore": {

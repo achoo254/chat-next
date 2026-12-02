@@ -146,8 +146,11 @@ export interface ToolGroup {
 	opIdTools?: readonly string[];
 }
 
-/** The Knowledge Base's tools that change it: each acting call asks the user (but remember, which the user can undo for a day). */
-const KB_WRITE_TOOLS = ["save_note", "update_note", "save_message", "set_tags", "move_to_collection", "trash", "restore"] as const;
+/**
+ * The Knowledge Base's tools that change it: each acting call asks the user (but remember, which the user can undo for
+ * a day). memory_apply makes the memory check's changes the user agreed to, as one batch on one card.
+ */
+const KB_WRITE_TOOLS = ["save_note", "update_note", "save_message", "set_tags", "move_to_collection", "trash", "restore", "memory_apply"] as const;
 
 export const TOOL_GROUPS: readonly ToolGroup[] = [
 	{
@@ -258,6 +261,9 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"list_documents",
 			"open_original",
 			"memory_index",
+			// The memory check («Kiểm tra trí nhớ»), on the user's request: memory_review reads, memory_apply writes.
+			"memory_review",
+			"memory_apply",
 			"save_note",
 			"update_note",
 			"remember",

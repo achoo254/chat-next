@@ -229,6 +229,16 @@ function buildServer(app: FakeMcpApp, bearer: string): McpServer {
     { description: "Remember a fact.", inputSchema: z.object({ topic: z.string(), fact: z.string(), chat_id: z.number().optional(), ...opId }) },
     kbWrite("kb_remember", (args) => ({ remembered: true, action: "created", topic: args.topic, memory_id: "m1", url: "https://chat.example/kb/d/m1", undo_url: "https://chat.example/kb/memory?undo=u1" })),
   );
+  server.registerTool(
+    "kb_memory_review",
+    { description: "One page of the memory to check.", inputSchema: z.object({ chat_id: z.number().optional(), offset: z.number().optional(), limit: z.number().optional() }) },
+    run("kb_memory_review", () => ({ paused: false, topics: [], next_offset: 0, rules: "No evidence, no conclusion." })),
+  );
+  server.registerTool(
+    "kb_memory_apply",
+    { description: "Apply the memory check the user agreed to.", inputSchema: z.object({ changes: z.array(z.record(z.string(), z.unknown())), ...opId }) },
+    kbWrite("kb_memory_apply", (args) => ({ applied: true, changes: (args.changes as unknown[]).length, undo_url: "https://chat.example/kb/memory?undo=b1&review=1" })),
+  );
   server.registerTool("kb_set_tags", { description: "Set tags.", inputSchema: z.object({ id: z.string(), tags: z.array(z.string()), ...opId }) }, kbWrite("kb_set_tags", (args) => ({ document: { ...doc, tags: args.tags } })));
   server.registerTool("kb_trash", { description: "Trash a document.", inputSchema: z.object({ id: z.string(), ...opId }) }, kbWrite("kb_trash", (args) => ({ trashed: true, document_id: args.id })));
   server.registerTool("delete_messages", { description: "Not offered by tunelo.", inputSchema: z.object({ chat_id: z.number() }) }, run("delete_messages", () => ({ deleted: true })));
