@@ -190,10 +190,7 @@ func releaseAccount(ctx context.Context, tx pgx.Tx, id, holder int64) error {
 		WHERE id = $1`, id); err != nil {
 		return fmt.Errorf("bridge: release account: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `UPDATE users SET phone_hmac = NULL WHERE id = $1`, holder); err != nil {
-		return fmt.Errorf("bridge: clear phone of released account: %w", err)
-	}
-	return nil
+	return forgetOwnPhone(ctx, tx, holder, id)
 }
 
 // Sources lists the apps this build can connect.
@@ -389,6 +386,10 @@ func (e *Engine) Disconnect(ctx context.Context, owner, accountID int64, deleteC
 	}
 	// Chats stay: the account keeps its row (and the links that make them
 	// read-only) but loses its login. Nothing queued can be sent any more.
+	// The number came with the login: the owner is no longer found by it.
+	if err := forgetOwnPhone(ctx, e.db.pool, a.OwnerID, a.ID); err != nil {
+		return err
+	}
 	if _, err = e.db.pool.Exec(ctx, `UPDATE external_chats SET direction = 'in' WHERE account_id = $1`, a.ID); err != nil {
 		return err
 	}
@@ -431,8 +432,8 @@ func (e *Engine) removeAccount(ctx context.Context, a *accountRow) error {
 			return fmt.Errorf("bridge: erase contacts: %w", err)
 		}
 		// The owner's number came from this account; without it nobody can find the owner by it.
-		if _, err := tx.Exec(ctx, `UPDATE users SET phone_hmac = NULL WHERE id = $1`, a.OwnerID); err != nil {
-			return fmt.Errorf("bridge: clear own phone: %w", err)
+		if err := forgetOwnPhone(ctx, tx, a.OwnerID, a.ID); err != nil {
+			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM external_accounts WHERE id = $1`, a.ID); err != nil {
 			return fmt.Errorf("bridge: delete account: %w", err)
