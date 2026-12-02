@@ -10,7 +10,9 @@
  * older install) holds the tunnel only and stays in use until such a sign-in
  * replaces it. The session records the resources its grant holds, and a
  * token is never asked for another one: the IdP answers that with
- * `invalid_target` and burns the refresh token.
+ * `invalid_target` and burns the refresh token. What a token allows is read
+ * from its own `scope` claim (missingScopes), never assumed from a refresh
+ * that succeeded: a grant keeps the scopes it was approved with.
  *
  * Every refresh runs under one lock file (`session.lock`) and re-reads the
  * file inside it: replaying a rotated refresh token revokes the whole grant,
@@ -79,6 +81,68 @@ export function appResources(issuer: string): Record<AppName, string> {
 		kb: `https://kb.${domain}/mcp`,
 		hanhtrinh: `https://hanhtrinh.${domain}/mcp`,
 	};
+}
+
+/**
+ * The scopes tunelo needs in each app's access token. `tunelo login` always
+ * asks for all of AGENT_SCOPE: a sign-in that asks only for what is missing
+ * gets a grant holding only that, and the IdP revokes the full grant.
+ */
+export const APP_SCOPES: Record<AppName, readonly string[]> = {
+	tunnel: ["tunnels:open", "tunnels:read"],
+	// The Knowledge Base lives in Chat: the agent's Chat tokens carry its scopes.
+	chat: ["chat:read", "chat:write", "machines:write", "kb:read", "kb:write"],
+	localman: ["mock:read", "mock:write", "client:read", "client:write", "client:send"],
+	kb: ["kb:read", "kb:write"],
+	hanhtrinh: ["ht:read", "ht:write"],
+};
+
+/** How messages name each app. */
+const APP_LABELS: Record<AppName, string> = {
+	tunnel: "the tunnel",
+	chat: "Chat and its Knowledge Base",
+	localman: "Localman",
+	kb: "the Knowledge Base",
+	hanhtrinh: "Hành Trình",
+};
+
+/**
+ * The scopes in the `scope` claim of an access token. Read, not verified:
+ * the token came from the IdP over TLS, and the resource server checks it.
+ * A token that is no JWT, or has no `scope`, holds none that tunelo can see.
+ */
+export function tokenScopes(accessToken: string): string[] {
+	const payload = accessToken.split(".")[1];
+	if (!payload) return [];
+	try {
+		const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+		const scope = isRecord(claims) ? text(claims.scope) : undefined;
+		return scope ? scope.split(" ").filter((s) => s.length > 0) : [];
+	} catch {
+		return [];
+	}
+}
+
+/** `required` scopes that `accessToken` does not carry, in their order. */
+export function scopesMissingFrom(accessToken: string, required: readonly string[]): string[] {
+	const held = new Set(tokenScopes(accessToken));
+	return required.filter((scope) => !held.has(scope));
+}
+
+/** The app's token lacks scopes even after a refresh: only a new `tunelo login` grants them. */
+export class InsufficientScopeError extends Error {
+	constructor(
+		readonly app: AppName,
+		readonly missing: readonly string[],
+	) {
+		super(`${describeMissingScopes(app, missing)}. Run \`tunelo login\`: it asks again for everything tunelo needs.`);
+		this.name = "InsufficientScopeError";
+	}
+}
+
+/** "This machine's sign-in lacks for Chat: kb:read kb:write". */
+export function describeMissingScopes(app: AppName, missing: readonly string[]): string {
+	return `This machine's sign-in lacks for ${APP_LABELS[app]}: ${missing.join(" ")}`;
 }
 
 /** The grant of this session does not hold the resource: `tunelo login` signs in for it. */
@@ -309,6 +373,14 @@ export class IdentitySession {
 		return email ? { issuer, sub, email, clientId } : { issuer, sub, clientId };
 	}
 
+	/**
+	 * The stored sign-in's generation, or undefined: it changes with every new
+	 * sign-in (a new grant), never with a refresh. Not a secret.
+	 */
+	generation(): string | undefined {
+		return readSession(this.dir)?.generation;
+	}
+
 	/** When the grant was last renewed (epoch ms), or undefined. Reads no secret. */
 	lastRenewedAt(): number | undefined {
 		return readSession(this.dir)?.renewedAt;
@@ -330,6 +402,29 @@ export class IdentitySession {
 		const info = this.info();
 		if (!info) throw new SessionExpiredError(EXPIRED_MESSAGE);
 		return this.getAccessToken(appResources(info.issuer)[app]);
+	}
+
+	/**
+	 * The `required` scopes the access token of `app` does not carry. A token
+	 * that lacks some is dropped and refreshed once first: it may predate the
+	 * grant's current scopes. What the token says counts, never that a refresh
+	 * succeeded (the IdP may answer a refresh with fewer scopes). Throws as
+	 * getAppToken does.
+	 */
+	async missingScopes(app: AppName, required: readonly string[] = APP_SCOPES[app]): Promise<string[]> {
+		const info = this.info();
+		if (!info) throw new SessionExpiredError(EXPIRED_MESSAGE);
+		const resource = appResources(info.issuer)[app];
+		const token = await this.getAccessToken(resource);
+		if (scopesMissingFrom(token, required).length === 0) return [];
+		await this.forgetAccessToken(resource, token);
+		return scopesMissingFrom(await this.getAccessToken(resource), required);
+	}
+
+	/** Throws `InsufficientScopeError` naming what the token of `app` lacks (see missingScopes). */
+	async requireScopes(app: AppName, required: readonly string[] = APP_SCOPES[app]): Promise<void> {
+		const missing = await this.missingScopes(app, required);
+		if (missing.length > 0) throw new InsufficientScopeError(app, missing);
 	}
 
 	/**

@@ -61,7 +61,15 @@ export function goOnline(m: Machine, localPort: number, log: (l: string) => void
     // The tunnel is the app that needs the sign-in; Chat runs on the machine secret.
     onSignedOut: (detail) => registration.setTunnel({ status: "sign-in", detail }),
   });
+  let onlineAs: string | undefined;
   const online = () => {
+    // Registering again keeps the machine's row, so its id; a new id is another machine tunnel.
+    const machineId = m.config.get().machineId;
+    if (stopMachine && onlineAs !== machineId) {
+      stopMachine();
+      stopMachine = undefined;
+    }
+    onlineAs = machineId;
     stopMachine ??= machineOnline(m, localPort, registration, log, () => (stopMachine = undefined));
   };
   const registration = new Registration({
@@ -171,8 +179,9 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
 
   const beat = async (): Promise<void> => {
     if (stopped) return;
+    const used = secret();
     try {
-      const r = await heartbeat(secret(), {
+      const r = await heartbeat(used, {
         tunnelUrl,
         agentVersion: AGENT_VERSION,
         connectedDeviceKeys: m.connectedDeviceKeys(),
@@ -194,6 +203,11 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
       if (err instanceof MachineApiError && err.reason === "agent_update_required") {
         stop("this tunelo is too old for the server: run the install command on the chat's Machines page again");
         onRemoved();
+        return;
+      }
+      // Registered again while this beat was on its way: the old secret no longer opens; beat with the new one.
+      if (secret() !== used) {
+        void beat();
         return;
       }
       log(`heartbeat failed: ${(err as Error).message}`);

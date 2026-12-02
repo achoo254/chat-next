@@ -39,6 +39,12 @@ export type AgentConfig = {
   trustedDevices?: TrustedDevices;
   machineId?: string;
   machineSecret?: string;
+  /**
+   * The sign-in (identity/session.ts generation) the machine last registered
+   * with: Chat holds that sign-in's grant, revoked when the machine is
+   * removed on the web. A new sign-in registers the machine again.
+   */
+  machineSignIn?: string;
   /** The owner removed the machine on the web: it is not added again until a new `tunelo login`. */
   machineRemoved?: boolean;
   /**

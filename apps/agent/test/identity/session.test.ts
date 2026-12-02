@@ -9,13 +9,18 @@ import {
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
 	AGENT_CLIENT_ID,
+	AGENT_SCOPE,
+	APP_SCOPES,
 	IdentitySession,
+	InsufficientScopeError,
 	ResourceNotGrantedError,
 	SESSION_FILE,
 	type SessionDeps,
 	SessionExpiredError,
 	accountLabel,
 	appResources,
+	scopesMissingFrom,
+	tokenScopes,
 } from "../../src/identity/session.ts";
 import { seal } from "../../src/keystore.ts";
 import { fakeJwt } from "../support/fake-idp.ts";
@@ -497,5 +502,104 @@ describe("identity session", () => {
 		test("no session means sign in first", async () => {
 			await expect(new IdentitySession(dir).renew(RECENT)).rejects.toBeInstanceOf(SessionExpiredError);
 		});
+	});
+});
+
+describe("scopes in the real access token", () => {
+	const OLD_CHAT = "chat:read chat:write machines:write";
+	const FULL_CHAT = `${OLD_CHAT} kb:read kb:write`;
+	const resources = appResources("https://idp");
+
+	/** Signed in as tunelo-agent for every app, holding a Chat token with `scope`. */
+	async function withChatToken(session: IdentitySession, scope: string): Promise<void> {
+		await session.replace(
+			"https://idp",
+			{ accessToken: fakeJwt("acc_alice", { scope }), refreshToken: "rt-1", idToken: fakeJwt("acc_alice"), expiresIn: 900 },
+			resources.chat,
+			AGENT_CLIENT_ID,
+			Object.values(resources),
+		);
+	}
+
+	/** A refresh answering with an access token that carries `scope`. */
+	function refreshWith(scope: string) {
+		const used: string[] = [];
+		const refresh = async (_e: IdpEndpoints, _rt: string, resource: string): Promise<TokenSet> => {
+			used.push(resource);
+			return { accessToken: fakeJwt("acc_alice", { scope }), refreshToken: `rt-${used.length + 1}`, idToken: null, expiresIn: 900 };
+		};
+		return { used, refresh };
+	}
+
+	test("read from the token's scope claim; a token without one holds none", () => {
+		expect(tokenScopes(fakeJwt("acc_alice", { scope: "chat:read  kb:read" }))).toEqual(["chat:read", "kb:read"]);
+		expect(tokenScopes(fakeJwt("acc_alice"))).toEqual([]);
+		expect(tokenScopes("opaque-token")).toEqual([]);
+		expect(tokenScopes("a.!!!not-json.c")).toEqual([]);
+		expect(scopesMissingFrom(fakeJwt("acc_alice", { scope: OLD_CHAT }), APP_SCOPES.chat)).toEqual(["kb:read", "kb:write"]);
+	});
+
+	test("tunelo login asks for every scope any app needs", () => {
+		const asked = new Set(AGENT_SCOPE.split(" "));
+		for (const scopes of Object.values(APP_SCOPES)) for (const scope of scopes) expect(asked).toContain(scope);
+	});
+
+	test("a token that holds everything needs no refresh", async () => {
+		const idp = refreshWith(FULL_CHAT);
+		const session = new IdentitySession(dir, deps(idp.refresh, { revoke: async () => {} }));
+		await withChatToken(session, FULL_CHAT);
+		expect(await session.missingScopes("chat")).toEqual([]);
+		expect(idp.used).toEqual([]);
+	});
+
+	test("a token that lacks a scope is refreshed once: a newer token may hold it", async () => {
+		const idp = refreshWith(FULL_CHAT);
+		const session = new IdentitySession(dir, deps(idp.refresh, { revoke: async () => {} }));
+		await withChatToken(session, OLD_CHAT);
+		expect(await session.missingScopes("chat")).toEqual([]);
+		expect(idp.used).toEqual([resources.chat]);
+	});
+
+	test("still lacking after the refresh: names the missing scopes and the command that grants them", async () => {
+		const idp = refreshWith(OLD_CHAT);
+		const session = new IdentitySession(dir, deps(idp.refresh, { revoke: async () => {} }));
+		await withChatToken(session, OLD_CHAT);
+		expect(await session.missingScopes("chat")).toEqual(["kb:read", "kb:write"]);
+		// A successful refresh proves nothing: only what the token carries counts.
+		expect(idp.used).toEqual([resources.chat]);
+		const err = await session.requireScopes("chat").catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(InsufficientScopeError);
+		expect((err as InsufficientScopeError).missing).toEqual(["kb:read", "kb:write"]);
+		expect((err as Error).message).toBe(
+			"This machine's sign-in lacks for Chat and its Knowledge Base: kb:read kb:write. Run `tunelo login`: it asks again for everything tunelo needs.",
+		);
+	});
+
+	test("an app outside the grant is refused before any request", async () => {
+		const idp = refreshWith(FULL_CHAT);
+		const session = new IdentitySession(dir, deps(idp.refresh, { revoke: async () => {} }));
+		await session.replace(
+			"https://idp",
+			{ accessToken: fakeJwt("acc_alice", { scope: FULL_CHAT }), refreshToken: "rt-1", idToken: fakeJwt("acc_alice"), expiresIn: 900 },
+			resources.chat,
+			AGENT_CLIENT_ID,
+			[resources.tunnel, resources.chat],
+		);
+		await expect(session.missingScopes("hanhtrinh")).rejects.toBeInstanceOf(ResourceNotGrantedError);
+		expect(idp.used).toEqual([]);
+	});
+
+	test("the generation changes with a new sign-in, never with a refresh", async () => {
+		const idp = refreshWith(OLD_CHAT);
+		const session = new IdentitySession(dir, deps(idp.refresh, { revoke: async () => {} }));
+		expect(session.generation()).toBeUndefined();
+		await withChatToken(session, OLD_CHAT);
+		const first = session.generation();
+		expect(first).toBeTruthy();
+		await session.missingScopes("chat");
+		expect(idp.used).toHaveLength(1);
+		expect(session.generation()).toBe(first);
+		await withChatToken(session, FULL_CHAT);
+		expect(session.generation()).not.toBe(first);
 	});
 });
