@@ -10,6 +10,7 @@ import (
 
 	"app.local/server/internal/bridge"
 	"app.local/server/internal/bridge/contracttest"
+	"app.local/server/internal/store"
 )
 
 var testPhoneKey = bytes.Repeat([]byte{9}, 32)
@@ -84,5 +85,63 @@ func TestWithoutAKeyTheOwnersNumberIsNotRecorded(t *testing.T) {
 	time.Sleep(300 * time.Millisecond) // many looks at 30 ms
 	if got := e.ownerPhoneHash(); got != nil {
 		t.Fatal("a hash was recorded without BRIDGE_PHONE_KEY")
+	}
+}
+
+func TestANumberRecordedForTheOwnerLeavesWhoeverHeldItBefore(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.phoneKey = testPhoneKey
+	e.adapter = &ownPhoneFake{Fake: e.fake, number: testNumber}
+	other, err := e.st.UpsertIdPUser(ctx, "primary", store.IdPProfile{Sub: "acc_other", PreferredUsername: "other", Name: "other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.st.Pool().Exec(ctx, `UPDATE users SET phone_hmac = $2 WHERE id = $1`, other.ID, expectedPhoneHash()); err != nil {
+		t.Fatal(err)
+	}
+	conv := bridge.Conversation{ID: "dm1", Kind: bridge.ConvPrivate, Peer: &lan}
+	e.fake.AddConversation(conv)
+	e.fake.AddHistory("dm1", e.msg("1", lan, "chào", 0))
+	chatID := e.enable(conv, 100)
+	e.waitTexts(chatID, []string{"chào"})
+	e.eventually(func() bool { return bytes.Equal(e.ownerPhoneHash(), expectedPhoneHash()) }, func() string { return "the owner's number was not recorded" })
+	var cleared bool
+	if err := e.st.Pool().QueryRow(ctx, `SELECT phone_hmac IS NULL FROM users WHERE id = $1`, other.ID).Scan(&cleared); err != nil || !cleared {
+		t.Fatalf("the earlier holder still has the number: cleared %v, %v", cleared, err)
+	}
+}
+
+func TestDisconnectingWithTheChatsKeptForgetsTheOwnersNumber(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	eng := e.engine()
+	if _, err := e.st.Pool().Exec(ctx, `UPDATE users SET phone_hmac = $2 WHERE id = $1`, e.owner, expectedPhoneHash()); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.Disconnect(ctx, e.owner, e.account, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.ownerPhoneHash(); got != nil {
+		t.Fatal("the owner is still found by the number of a disconnected account")
+	}
+}
+
+func TestDisconnectKeepsTheNumberWhileAnotherAccountOfTheOwnerIsConnected(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	eng := e.engine()
+	if _, err := e.st.Pool().Exec(ctx, `
+		INSERT INTO external_accounts (owner_id, source, external_ref, secret) VALUES ($1, 'fake', 'second-account', '\x00')`, e.owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.st.Pool().Exec(ctx, `UPDATE users SET phone_hmac = $2 WHERE id = $1`, e.owner, expectedPhoneHash()); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.Disconnect(ctx, e.owner, e.account, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.ownerPhoneHash(); !bytes.Equal(got, expectedPhoneHash()) {
+		t.Fatal("the number of a still connected account was forgotten")
 	}
 }
