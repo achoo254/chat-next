@@ -43,6 +43,7 @@ import (
 	"app.local/server/internal/gateway"
 	"app.local/server/internal/hooks"
 	"app.local/server/internal/kb"
+	"app.local/server/internal/kb/share"
 	"app.local/server/internal/keyproof"
 	"app.local/server/internal/linkpreview"
 	"app.local/server/internal/machineapi"
@@ -369,10 +370,21 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		}
 		loops = append(loops, assistantSvc.Run, reminders.Run)
 	}
+	var hosts []hostRoute
 	if mediaSvc != nil {
-		app.Handler = byHost(cfg.Media.PublicURL.Host, withKBTransfers(kbTransfers, withExportDownloads(privacySvc, mediaSvc.Handler())), mux)
+		hosts = append(hosts, hostRoute{cfg.Media.PublicURL.Host, withKBTransfers(kbTransfers, withExportDownloads(privacySvc, mediaSvc.Handler()))})
 		loops = append(loops, mediaSvc.RunLifecycle, mediaSvc.RunWorker)
 	}
+	if kbSvc != nil && cfg.KBShareOrigin != "" {
+		// The share site: its own routes only, never the chat's session.
+		shareSite, err := share.New(share.Config{Origin: cfg.KBShareOrigin, KB: kbSvc, Limiter: limiter, Logger: logger.With("component", "kb-share")})
+		if err != nil {
+			cancel()
+			return nil, err
+		}
+		hosts = append(hosts, hostRoute{strings.TrimPrefix(cfg.KBShareOrigin, "https://"), shareSite})
+	}
+	app.Handler = byHost(mux, hosts...)
 	if bridgeEngine != nil {
 		loops = append(loops, bridgeEngine.Run)
 	}
@@ -658,15 +670,27 @@ func newMedia(cfg config.Config, st *store.Store, limiter ratelimit.Limiter, log
 	}, st.Pool(), objects, limiter, logger.With("component", "media"))
 }
 
-// byHost sends requests for the media host to the media handler and
-// everything else to the app: no app route (cookies, RPC) answers on the
-// media host, and no media route on the app's hosts.
-func byHost(mediaHost string, mediaHandler, app http.Handler) http.Handler {
-	mediaHost = strings.ToLower(mediaHost)
+// hostRoute serves one host other than the app's with its own handler.
+type hostRoute struct {
+	host    string
+	handler http.Handler
+}
+
+// byHost sends requests for the media host and the share site to their
+// handlers and everything else to the app: no app route (cookies, RPC)
+// answers on those hosts, and none of their routes on the app's hosts. The
+// host is compared whole (port included), never taken from a forwarded
+// header.
+func byHost(app http.Handler, routes ...hostRoute) http.Handler {
+	if len(routes) == 0 {
+		return app
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.EqualFold(r.Host, mediaHost) {
-			mediaHandler.ServeHTTP(w, r)
-			return
+		for _, route := range routes {
+			if strings.EqualFold(r.Host, route.host) {
+				route.handler.ServeHTTP(w, r)
+				return
+			}
 		}
 		app.ServeHTTP(w, r)
 	})
