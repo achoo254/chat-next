@@ -15,6 +15,16 @@
  * longer live is refused. Every call is logged on the machine (group, tool,
  * outcome; never its arguments). Nothing leaves without redact().
  *
+ * Knowledge Base writes are stricter (ToolGroup.writesAlwaysAsk): each one
+ * that acts runs only with the user's approval of that exact call, asked on
+ * the device by the service when the AI did not ask, in bypass mode too; a
+ * client without a ticket never writes to it, whatever its local-writes
+ * setting, and a confirm_token is never taken for approval. Only kb_remember
+ * runs without a card (the user can undo it for a day), except in a session
+ * holding other people's messages. Every Knowledge Base write that acts
+ * carries an op_id tunelo keeps on disk (op-log.ts), so a retry is not
+ * written twice.
+ *
  * A session with a ticket also has the tunelo browser tools
  * (open_browser, request_takeover, virtual_authenticator;
  * remote-browser/browser-tools.ts) and Advisor (advisor_weigh;
@@ -34,8 +44,10 @@ import {
 	TOOL_GROUPS,
 	type ToolGroup,
 	ToolTable,
+	KB_WRITE_APPROVAL_REASON,
 	WRITE_APPROVAL_REASON,
 	actsForUser,
+	changesData,
 	exposedToolName,
 	hasAppServer,
 	runsInService,
@@ -47,6 +59,7 @@ import { type LocalTunnel, LocalTunnels } from "./local-tunnels.js";
 import { createMcpContext } from "./mcp-context.js";
 import { LOCAL_WRITES_OFF, LocalWritesSetting } from "./local-writes.js";
 import { failure } from "./mcp-result.js";
+import { OpLog } from "./op-log.js";
 import { AppNotGrantedError, RemoteProxy, type RemoteTool, identityAccess } from "./remote-proxy.js";
 import { hideSensitiveHeaders, redact, redactMessage } from "./redact.js";
 import { SessionTickets } from "./session-tickets.js";
@@ -92,6 +105,8 @@ const ADVISOR_ONLY = "Advisor's session only has advisor_weigh, advisor_git and 
 const WEIGH_ONLY = "In a terminal, tunelo's MCP only has advisor_weigh.";
 const NOT_APPROVED =
 	"This was not approved on the device: tunelo runs it only after the user approves this exact call.";
+const KB_SESSION_ONLY =
+	"The Knowledge Base is changed only from a session tunelo opened, with the user's approval on their device: this MCP client only reads it.";
 /** How long a card the service puts up for a write waits for the user's answer. */
 export const WRITE_ASK_MS = 10 * 60_000;
 /** How long a card waits for the name of the chat a message goes to. */
@@ -141,6 +156,8 @@ export interface McpHostOptions {
 	sessionUrl?: (threadId: string) => string | undefined;
 	/** Paths a session may never send from (tunelo's own folders, the user's secrets). */
 	isSensitive?: (path: string) => boolean;
+	/** The ids of writes sent with an op_id; mcp-write-ops.json in the config folder when unset. */
+	ops?: OpLog;
 	log?: (line: string) => void;
 }
 
@@ -166,6 +183,7 @@ export class McpHost {
 	/** The read-only tickets of reply analyses: their call budget. */
 	readonly readOnly = new ReadOnlyRuns();
 	private readonly remote: RemoteProxy;
+	private readonly ops: OpLog;
 	private readonly localWrites: () => boolean;
 	private readonly log: (line: string) => void;
 	private readonly releaseListeners = new Set<(ticket: string) => void>();
@@ -192,6 +210,7 @@ export class McpHost {
 		this.tickets = options.tickets ?? new SessionTickets();
 		this.approvals = options.approvals ?? new WriteApprovals();
 		this.remote = options.remote ?? new RemoteProxy(identityAccess(dir));
+		this.ops = options.ops ?? new OpLog(dir);
 		this.log = options.log ?? (() => undefined);
 		if (options.localWrites) this.localWrites = options.localWrites;
 		else {
@@ -327,6 +346,11 @@ export class McpHost {
 		if (!group.allowedTools.includes(tool)) {
 			return failure(new Error(`${tool} is not a tool tunelo offers`));
 		}
+		// No ticket (any process of the user): it never changes the Knowledge Base, local writes on or not.
+		if (group.writesAlwaysAsk === true && !entry.ticket && (actsForUser(group, tool, args) || changesData(group, tool, args))) {
+			this.log(`mcp ${who}: ${group.name} ${tool} refused (no session ticket)`);
+			return failure(new Error(KB_SESSION_ONLY));
+		}
 		const memoryTool = (group.name === "kb" && MEMORY_TOOLS.includes(tool)) || (group.name === "chat" && MEMORY_RECALL_TOOLS.includes(tool));
 		if (memoryTool && entry.ticket && this.options.memoryOff?.(who) === true) {
 			this.log(`mcp ${who}: ${group.name} ${tool} refused (memory off for this session)`);
@@ -349,7 +373,7 @@ export class McpHost {
 		}
 		const table = entry.tables.get(group.name);
 		const result = !runsInService(group, tool)
-			? await this.remote.call(group, tool, args)
+			? await this.remoteCall(group, tool, args)
 			: table
 				? await table.call(tool, args)
 				: failure(new Error(`${exposedToolName(group.name, tool)} works only in a session tunelo opened`));
@@ -372,7 +396,7 @@ export class McpHost {
 		const group = toolGroup(groupName);
 		if (!group || !this.enabled(group.name)) return failure(new Error(`The ${groupName} tools are off on this machine`));
 		if (!group.allowedTools.includes(tool) || runsInService(group, tool)) return failure(new Error(`${tool} is not a tool of ${groupName}'s server`));
-		const result = await this.remote.call(group, tool, args);
+		const result = await this.remoteCall(group, tool, args);
 		this.log(redactMessage(`mcp service: ${group.name} ${tool} ${result.isError ? "failed" : "ok"}`));
 		return this.clean(group, tool, result);
 	}
@@ -432,15 +456,40 @@ export class McpHost {
 		return this.options.advisor?.()?.sessionDir?.(threadId) !== undefined;
 	}
 
+	/**
+	 * A call of an app's server. A write of a group that takes op_ids (changesData) goes with the op_id op-log.ts
+	 * gives it, never one an agent sent: the same as an earlier write whose answer was lost, so it is not written twice.
+	 */
+	private async remoteCall(group: ToolGroup, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
+		if (!changesData(group, tool, args)) return this.remote.call(group, tool, args);
+		const { op_id: _ignored, ...rest } = args;
+		let opId: string;
+		try {
+			opId = this.ops.begin(`${group.name} ${tool}`, rest);
+		} catch (err) {
+			this.log(redactMessage(`mcp: ${group.name} ${tool} not sent: its op id could not be recorded (${err instanceof Error ? err.message : String(err)})`));
+			return failure(new Error("tunelo could not record this write's id on the machine, so nothing was sent: try again."));
+		}
+		const result = await this.remote.call(group, tool, { ...rest, op_id: opId });
+		try {
+			this.ops.finish(opId, result.isError !== true);
+		} catch {
+			// Left pending on disk: read back as unknown, so the same write later reuses its id. Harmless.
+		}
+		return result;
+	}
+
 	/** Why a write may not run now; undefined when it may (or is no write). */
 	private async writeRefusal(ticket: string | undefined, who: string, group: ToolGroup, tool: string, args: Record<string, unknown>): Promise<string | undefined> {
 		if (!actsForUser(group, tool, args)) return undefined;
-		if (!ticket) return this.localWrites() ? undefined : LOCAL_WRITES_OFF;
-		if (this.options.sessionBypassed?.(who) === true) return undefined;
+		// A group whose every write asks (the Knowledge Base): no client without a ticket, no bypass mode.
+		const always = group.writesAlwaysAsk === true;
+		if (!ticket) return always ? KB_SESSION_ONLY : this.localWrites() ? undefined : LOCAL_WRITES_OFF;
+		if (!always && this.options.sessionBypassed?.(who) === true) return undefined;
 		// Approved already: the AI asked the device for this exact call (exactly one card).
 		const approved =
 			this.approvals.consume(ticket, group.name, tool, args) ||
-			(this.options.asksEveryWrite?.(who) === true && (await this.askOnDevice(ticket, who, group, tool, args)));
+			((always || this.options.asksEveryWrite?.(who) === true) && (await this.askOnDevice(ticket, who, group, tool, args)));
 		if (!approved) return NOT_APPROVED;
 		return this.holdShownFiles(ticket, group, tool, args);
 	}
@@ -472,7 +521,8 @@ export class McpHost {
 		try {
 			const card = await this.describeWrite(exposed, args, ticket).catch(() => undefined);
 			if (controller.signal.aborted) return false;
-			return await ask(who, { name: exposed, input: args, reason: WRITE_APPROVAL_REASON, ...(card ? { card } : {}) }, controller.signal);
+			const reason = group.writesAlwaysAsk === true ? KB_WRITE_APPROVAL_REASON : WRITE_APPROVAL_REASON;
+			return await ask(who, { name: exposed, input: args, reason, ...(card ? { card } : {}) }, controller.signal);
 		} catch {
 			return false;
 		} finally {
@@ -572,44 +622,10 @@ export class McpHost {
 			const listed = files.map((f) => (f.problem ? `${f.name} (cannot be sent: ${f.problem})` : `${f.name} (${f.size} bytes)`)).join(", ");
 			return { summary: redact(`Send ${files.length === 1 ? "1 file" : `${files.length} files`} to ${to}: ${listed}${preview ? ` — ${preview}` : ""}`), write: { ...write, files } };
 		}
-		if (found.group.name === "kb" && found.tool === "update_note") {
-			const title = redact(text(input.title));
-			const body = text(input.markdown);
-			const cut = redact(body.slice(0, PREVIEW_CHARS));
-			const preview = body.length > PREVIEW_CHARS ? `${cut}… (${body.length} characters)` : cut;
-			const replace = text(input.mode) === "replace";
-			// The note's current title, so the card names which note changes (the call may only carry its id).
-			const current = title === "" ? await this.noteTitle(found.group, text(input.id)) : undefined;
-			const named = title || redact(current ?? "");
-			// kb changes only the user's own private notes (update-note-tool.ts in kb-next).
-			return {
-				summary: redact(`${replace ? "Rewrite" : "Add to"} your private note ${named ? `«${named}»` : text(input.id)}: ${preview}`),
-				write: { tool: exposed, title: named, space: "", visibility: "private", text: cut, textLength: body.length },
-			};
-		}
+		if (found.group.name === "kb") return this.describeKbWrite(found.group, found.tool, exposed, input);
 		if (found.group.name === "chat" && found.tool === "search_sessions") {
 			const query = redact(text(input.query).slice(0, PREVIEW_CHARS));
 			return { summary: redact(`Search your earlier AI sessions on this machine for «${query}»`), write: { tool: exposed, text: query, textLength: text(input.query).length } };
-		}
-		if (found.group.name === "kb" && found.tool === "remember") {
-			const topic = redact(text(input.topic));
-			const fact = redact(text(input.fact).slice(0, PREVIEW_CHARS));
-			return {
-				summary: redact(`Remember under «${topic}» in your private memory: ${fact}`),
-				write: { tool: exposed, title: topic, space: "", visibility: "private", text: fact, textLength: text(input.fact).length },
-			};
-		}
-		if (found.group.name === "kb" && found.tool === "save_note") {
-			const title = redact(text(input.title));
-			const space = text(input.space);
-			const body = text(input.markdown);
-			const cut = redact(body.slice(0, PREVIEW_CHARS));
-			const preview = body.length > PREVIEW_CHARS ? `${cut}… (${body.length} characters)` : cut;
-			// kb saves a note private, always (save-note-tool.ts in kb-next).
-			return {
-				summary: redact(`Save a private note «${title}» to ${space ? `the Space ${space}` : "your private Space"}: ${preview}`),
-				write: { tool: exposed, title, space, visibility: "private", text: cut, textLength: body.length },
-			};
 		}
 		if (found.group.name === "localman" && found.tool === "send_request") {
 			const method = text(input.method).toUpperCase() || "GET";
@@ -664,11 +680,136 @@ export class McpHost {
 		return { title: name, members: answer?.chat?.title && typeof count === "number" ? count : 0 };
 	}
 
-	/** A Knowledge Base note's title; undefined when it does not say in time. */
-	private async noteTitle(group: ToolGroup, id: string): Promise<string | undefined> {
+	/**
+	 * The card of a Knowledge Base write: what changes, read from the Knowledge Base where the call names only
+	 * ids (the document's title and link, a collection's name, the message saved). Each read waits
+	 * DESCRIBE_WAIT_MS at most; the card then shows the ids. The approval stays bound to the exact call.
+	 */
+	private async describeKbWrite(group: ToolGroup, tool: string, exposed: string, input: Record<string, unknown>): Promise<WriteCard> {
+		const text = (v: unknown) => (typeof v === "string" ? v : "");
+		const excerpt = (body: string) => {
+			const cut = redact(body.slice(0, PREVIEW_CHARS));
+			return { cut, line: body.length > PREVIEW_CHARS ? `${cut}… (${body.length} characters)` : cut };
+		};
+		const quoted = (name: string, fallback: string) => (name !== "" ? `«${name}»` : fallback);
+		switch (tool) {
+			case "save_note": {
+				const title = redact(text(input.title));
+				const slug = text(input.space);
+				const collection = slug === "" ? "" : redact((await this.kbCollectionName(group, slug)) ?? "");
+				const body = excerpt(text(input.markdown));
+				// The note is private, always (kb_save_note in Chat).
+				return {
+					summary: redact(`Save a private note «${title}» to ${slug === "" ? "your Knowledge Base" : `the collection ${quoted(collection, slug)}`}: ${body.line}`),
+					write: { tool: exposed, title, space: slug, collectionId: slug, collectionName: collection, visibility: "private", text: body.cut, textLength: text(input.markdown).length },
+				};
+			}
+			case "update_note": {
+				const doc = await this.kbDocument(group, text(input.id));
+				const named = redact(text(input.title) || doc?.title || "");
+				const body = excerpt(text(input.markdown));
+				const replace = text(input.mode) === "replace";
+				// Only the user's own notes that nobody else reads are changed (kb_update_note in Chat).
+				return {
+					summary: redact(`${replace ? "Rewrite" : "Add to"} your private note ${quoted(named, text(input.id))}: ${body.line}`),
+					write: { tool: exposed, title: named, url: doc?.url ?? "", space: "", visibility: "private", text: body.cut, textLength: text(input.markdown).length },
+				};
+			}
+			case "remember": {
+				const topic = redact(text(input.topic));
+				const fact = redact(text(input.fact).slice(0, PREVIEW_CHARS));
+				return {
+					summary: redact(`Remember under «${topic}» in your private memory: ${fact}`),
+					write: { tool: exposed, title: topic, space: "", visibility: "private", text: fact, textLength: text(input.fact).length },
+				};
+			}
+			case "save_message": {
+				const chatId = typeof input.chat_id === "number" ? input.chat_id : Number(input.chat_id);
+				const seq = typeof input.seq === "number" ? input.seq : Number(input.seq);
+				const chatGroup = toolGroup("chat");
+				const [chat, message] = chatGroup ? await Promise.all([this.chatName(chatGroup, chatId), this.chatMessage(chatGroup, chatId, seq)]) : [undefined, undefined];
+				const slug = text(input.collection);
+				const collection = slug === "" ? "" : redact((await this.kbCollectionName(group, slug)) ?? "");
+				const body = excerpt(message ?? "");
+				const what = input.file === true ? "the file of a message" : "a message";
+				const from = chat ? `«${chat.title}»` : `chat ${String(input.chat_id)}`;
+				const shelf = text(input.scope) === "library" ? "your Library" : "your Knowledge Base";
+				return {
+					summary: redact(`Save ${what} of ${from} (#${String(input.seq)}) to ${slug === "" ? shelf : `the collection ${quoted(collection, slug)}`}${body.line ? `: ${body.line}` : ""}`),
+					write: {
+						tool: exposed,
+						chatId: Number.isSafeInteger(chatId) ? BigInt(chatId) : 0n,
+						chatTitle: redact(chat?.title ?? ""),
+						chatMembers: chat?.members ?? 0,
+						title: redact(text(input.title)),
+						collectionId: slug,
+						collectionName: collection,
+						visibility: "private",
+						text: body.cut,
+						textLength: (message ?? "").length,
+					},
+				};
+			}
+			case "set_tags": {
+				const doc = await this.kbDocument(group, text(input.id));
+				const tags = Array.isArray(input.tags) ? input.tags.filter((t): t is string => typeof t === "string") : [];
+				const list = redact(tags.join(", "));
+				return {
+					summary: redact(`Set the tags of ${quoted(doc?.title ?? "", text(input.id))} to ${tags.length === 0 ? "none" : list}${doc ? ` (now: ${doc.tags.join(", ") || "none"})` : ""}`),
+					write: { tool: exposed, title: redact(doc?.title ?? ""), url: doc?.url ?? "", text: list, textLength: tags.length },
+				};
+			}
+			case "move_to_collection": {
+				const doc = await this.kbDocument(group, text(input.id));
+				const slug = text(input.collection);
+				const collection = slug === "" ? "" : redact((await this.kbCollectionName(group, slug)) ?? "");
+				return {
+					summary: redact(`Move ${quoted(doc?.title ?? "", text(input.id))} ${slug === "" ? "out of its collection" : `to the collection ${quoted(collection, slug)}`}`),
+					write: { tool: exposed, title: redact(doc?.title ?? ""), url: doc?.url ?? "", collectionId: slug, collectionName: collection },
+				};
+			}
+			case "trash":
+			case "restore": {
+				const doc = await this.kbDocument(group, text(input.id));
+				const named = quoted(doc?.title ?? "", text(input.id));
+				return {
+					summary: redact(tool === "trash" ? `Move ${named} to the trash (restorable for 30 days)` : `Restore ${named} from the trash`),
+					write: { tool: exposed, title: redact(doc?.title ?? ""), url: doc?.url ?? "" },
+				};
+			}
+			default:
+				return { summary: "", write: { tool: exposed } };
+		}
+	}
+
+	/** A Knowledge Base document's title, Chat link and tags; undefined when it does not say in time. */
+	private async kbDocument(group: ToolGroup, id: string): Promise<{ title: string; url: string; tags: string[] } | undefined> {
 		if (id === "") return undefined;
-		const answer = (await this.readForCard(group, "get_document", { id })) as { title?: unknown } | undefined;
-		return typeof answer?.title === "string" && answer.title !== "" ? answer.title : undefined;
+		const answer = (await this.readForCard(group, "get_document", { id })) as { title?: unknown; url?: unknown; tags?: unknown } | undefined;
+		if (typeof answer?.title !== "string") return undefined;
+		const tags = Array.isArray(answer.tags) ? answer.tags.filter((t): t is string => typeof t === "string") : [];
+		return { title: answer.title, url: typeof answer.url === "string" ? answer.url : "", tags };
+	}
+
+	/** The name of a Knowledge Base collection (its slug); undefined when it does not say in time. */
+	private async kbCollectionName(group: ToolGroup, slug: string): Promise<string | undefined> {
+		const answer = (await this.readForCard(group, "list_spaces", {})) as { spaces?: unknown } | undefined;
+		const spaces = Array.isArray(answer?.spaces) ? (answer.spaces as { slug?: unknown; name_vi?: unknown; name_en?: unknown }[]) : [];
+		const space = spaces.find((s) => s.slug === slug);
+		const name = typeof space?.name_vi === "string" && space.name_vi !== "" ? space.name_vi : space?.name_en;
+		return typeof name === "string" && name !== "" ? name : undefined;
+	}
+
+	/** The text of message `seq` of a chat (a file's name when it has no text); undefined when Chat does not say in time. */
+	private async chatMessage(group: ToolGroup, chatId: number, seq: number): Promise<string | undefined> {
+		if (!Number.isSafeInteger(chatId) || !Number.isSafeInteger(seq) || seq <= 0) return undefined;
+		const answer = (await this.readForCard(group, "get_messages", { chat_id: chatId, offset_seq: seq + 1, direction: "older", limit: 1 })) as
+			| { messages?: { seq?: unknown; text?: unknown; media?: { file_name?: unknown } }[] }
+			| undefined;
+		const message = answer?.messages?.find((m) => String(m.seq) === String(seq));
+		if (!message) return undefined;
+		if (typeof message.text === "string" && message.text !== "") return message.text;
+		return typeof message.media?.file_name === "string" ? message.media.file_name : undefined;
 	}
 
 	/** The name of a Localman collection; undefined when Localman does not say in time. */
@@ -699,13 +840,21 @@ export class McpHost {
 	/**
 	 * The tools of the app servers' groups that are on, for `tunelo mcp` to
 	 * list; a group whose server cannot be reached now is left out, with why.
-	 * A group the machine's sign-in does not cover yet (the Knowledge Base on
-	 * a machine signed in before it) is listed all the same: each of its tools
-	 * answers what to do, which the AI can tell the user.
+	 * A group the machine's sign-in does not cover yet (Hành Trình on a machine
+	 * signed in before it, or the Knowledge Base on one whose Chat token lacks
+	 * kb:read) is listed all the same, as for any other app: each of its tools
+	 * answers what to do (run `tunelo login` once), which the AI can tell the
+	 * user, instead of vanishing without a word. The Knowledge Base's writes
+	 * (remember included) are listed only to a session tunelo opened.
 	 */
 	async remoteTools(ticket?: string): Promise<{ tools: OfferedTool[]; unavailable: { group: GroupName; reason: string }[]; writes: boolean }> {
 		if (ticket !== undefined && this.tickets.scope(ticket) === "advisor-weigh") return { tools: [], unavailable: [], writes: false };
 		const writes = this.maySeeWrites(ticket);
+		const sessionWrites = writes && ticket !== undefined && this.tickets.owner(ticket) !== undefined;
+		const hidden = (group: ToolGroup, name: string): boolean =>
+			group.writesAlwaysAsk === true
+				? !sessionWrites && (group.writeTools.includes(name) || (group.opIdTools?.includes(name) ?? false))
+				: !writes && group.writeTools.includes(name);
 		const groups = TOOL_GROUPS.filter((g) => hasAppServer(g) && this.enabled(g.name));
 		const settled = await Promise.allSettled(groups.map((g) => this.remote.tools(g)));
 		const tools: OfferedTool[] = [];
@@ -715,12 +864,12 @@ export class McpHost {
 			if (!group) return;
 			if (outcome.status === "fulfilled") {
 				for (const tool of outcome.value) {
-					if (!writes && group.writeTools.includes(tool.name)) continue;
+					if (hidden(group, tool.name)) continue;
 					tools.push({ ...tool, group: group.name, exposed: exposedToolName(group.name, tool.name) });
 				}
 			} else if (outcome.reason instanceof AppNotGrantedError) {
 				for (const name of group.allowedTools) {
-					if (runsInService(group, name) || (!writes && group.writeTools.includes(name))) continue;
+					if (runsInService(group, name) || hidden(group, name)) continue;
 					tools.push({
 						name,
 						description: `Not available on this machine yet. ${outcome.reason.message}`,

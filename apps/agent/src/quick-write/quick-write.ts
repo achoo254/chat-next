@@ -1,7 +1,10 @@
 /**
  * Quick writes: the Chat composer's commands (/nho, /ghi, /nhatky,
  * /thanhtich) run here, on the machine, as one call (two for save_note) of
- * the app's own MCP tool, with no AI turn. The user typed the command on a
+ * the app's own MCP tool, with no AI turn. /nho and /ghi write to the
+ * Knowledge Base in Chat (kb_remember, kb_save_note on Chat's server), each
+ * with the op_id the host gives a write (op-log.ts), and link only to Chat's
+ * own pages (/kb/d/<id>, /kb/memory?undo=). The user typed the command on a
  * device of their own, so no approval card is shown; the calls go through
  * the service's MCP host (the machine's sign-in, its switches of tool groups,
  * its redaction). A text holding a credential is refused before anything
@@ -15,6 +18,8 @@
 import { randomUUID } from "node:crypto";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { QuickWriteError, QuickWriteTarget } from "@achoo254/chat-proto/remote/remote";
+import type { AppName } from "../identity/session.ts";
+import { toolGroup } from "../mcp/groups.ts";
 import { hideNamedSecrets, redact, redactMessage } from "../mcp/redact.ts";
 
 /** What a quick write needs of the service's MCP host. */
@@ -25,7 +30,7 @@ export interface QuickWriteHost {
 	serviceCall(group: QuickWriteGroup, tool: string, args: Record<string, unknown>): Promise<CallToolResult>;
 	/** One of the group's internal tools (never listed to an AI). */
 	serviceCallInternal(group: QuickWriteGroup, tool: string, args: Record<string, unknown>): Promise<CallToolResult>;
-	/** https origin of the app's web (for links); undefined before the machine is signed in. */
+	/** https origin of the web of the app the group's tools live in (Chat for kb); undefined before the machine is signed in. */
 	appOrigin(group: QuickWriteGroup): string | undefined;
 }
 
@@ -133,6 +138,21 @@ function refusalOf(text: string): Refusal {
 	if (text.includes("tunelo login")) return new Refusal(QuickWriteError.SIGNED_OUT, redactMessage(message));
 	if (/are off on this machine/.test(text)) return new Refusal(QuickWriteError.OFF, redactMessage(message));
 	return new Refusal(QuickWriteError.FAILED, redactMessage(message || "the app refused the write"));
+}
+
+/**
+ * The origin of the web of the app whose server runs `group`'s tools, from that
+ * app's MCP endpoint: Chat for the Knowledge Base, which lives in it. Undefined
+ * when it cannot be told (the machine not signed in yet).
+ */
+export function groupOrigin(group: QuickWriteGroup, endpoint: (app: AppName) => string): string | undefined {
+	const app = toolGroup(group)?.app;
+	if (app === undefined) return undefined;
+	try {
+		return new URL(endpoint(app)).origin;
+	} catch {
+		return undefined;
+	}
 }
 
 /** A link of the app's own web origin; "" for anything else. */

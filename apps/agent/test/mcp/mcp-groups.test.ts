@@ -35,7 +35,8 @@ describe("the tool groups", () => {
 	test("are tunnel, chat, localman, kb and hanhtrinh, each write tool allowed, each two-step tool a write tool", () => {
 		expect(TOOL_GROUPS.map((g) => g.name)).toEqual(["tunnel", "chat", "localman", "kb", "hanhtrinh"]);
 		for (const group of TOOL_GROUPS) {
-			expect(group.app).toBe(group.name);
+			// The Knowledge Base lives in Chat: its calls carry Chat's token.
+			expect(group.app).toBe(group.name === "kb" ? "chat" : group.name);
 			for (const tool of group.writeTools) expect(group.allowedTools).toContain(tool);
 			for (const tool of group.twoStepTools) expect(group.writeTools).toContain(tool);
 		}
@@ -44,7 +45,12 @@ describe("the tool groups", () => {
 		for (const tool of toolGroup("chat")?.internalTools ?? []) expect(toolGroup("chat")?.allowedTools).not.toContain(tool);
 		expect(toolGroup("chat")?.internalTools).toEqual(["start_media_upload", "complete_media_upload"]);
 		expect(toolGroup("localman")?.writeTools).toEqual(["send_request", "create_collection_node"]);
-		expect(toolGroup("kb")).toMatchObject({ writeTools: ["save_note", "update_note"], twoStepTools: ["save_note", "update_note"] });
+		expect(toolGroup("kb")).toMatchObject({
+			serverPrefix: "kb_",
+			writesAlwaysAsk: true,
+			writeTools: ["save_note", "update_note", "save_message", "set_tags", "move_to_collection", "trash", "restore"],
+			twoStepTools: ["save_note", "update_note"],
+		});
 		// The AI's memory writes at once (the panel shows it with an undo link): no write tool, no approval card by itself.
 		expect(toolGroup("kb")?.allowedTools).toContain("remember");
 		expect(toolGroup("kb")?.writeTools).not.toContain("remember");
@@ -416,10 +422,11 @@ describe("the service's MCP host", () => {
 			"chat_list_chats",
 			"chat_send_media",
 			"chat_send_message",
+			// A client without a ticket only reads the Knowledge Base, local writes on or not.
 			"kb_get_document",
 			"kb_list_spaces",
+			"kb_memory_index",
 			"kb_recent",
-			"kb_save_note",
 			"kb_search",
 			"localman_create_collection_node",
 			"localman_get_collection",

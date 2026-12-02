@@ -1,9 +1,12 @@
 /**
  * The service's client of the Chat and Localman MCP servers (Streamable
  * HTTP). It adds the account's token of the app to every request, lists
- * the tools a group allows (cached ten minutes) and runs them. Only tool
- * results leave it: never a token, which it also cuts out of any result
- * that would echo one.
+ * the tools a group allows (cached ten minutes) and runs them, under the
+ * server's own names (`kb_search` for the Knowledge Base's `search`). A
+ * group that needs scopes in the token (the Knowledge Base in Chat) has the
+ * real token's scopes checked first: without them nothing is sent, and the
+ * answer names the scope and `tunelo login`. Only tool results leave it:
+ * never a token, which it also cuts out of any result that would echo one.
  */
 import {
 	Client,
@@ -22,7 +25,7 @@ import {
 	identitySession,
 } from "../identity/session.ts";
 import { AGENT_VERSION } from "../version.ts";
-import type { ToolAnnotations, ToolGroup } from "./groups.js";
+import { type GroupName, type ToolAnnotations, type ToolGroup, groupToolName, serverToolName } from "./groups.js";
 import { failure } from "./mcp-result.js";
 import { redact, redactMessage } from "./redact.js";
 
@@ -35,6 +38,11 @@ export interface RemoteAccess {
 	forget(app: AppName, token: string): Promise<void>;
 	/** Who is signed in ("" for nobody): tool lists are kept per account. */
 	account(): string;
+	/**
+	 * The `required` scopes the app's real access token lacks (after one refresh); [] when it has them all.
+	 * Absent: scopes are not checked here (the server still refuses).
+	 */
+	missingScopes?(app: AppName, required: readonly string[]): Promise<string[]>;
 }
 
 const NOT_SIGNED_IN = "This machine is not signed in: run `tunelo login` on it.";
@@ -55,6 +63,7 @@ export function identityAccess(dir: string): RemoteAccess {
 			const info = session.info();
 			return info ? `${info.issuer} ${info.sub}` : "";
 		},
+		missingScopes: (app, required) => session.missingScopes(app, required),
 	};
 }
 
@@ -87,20 +96,30 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** What an agent should read when a call fails before the tool ran. */
-/** What the user calls each app, for the one message a person is told to act on. */
-const PRODUCT: Readonly<Record<AppName, string>> = { tunnel: "Tunelo", chat: "the Chat app", localman: "Localman", kb: "Knowledge Base", hanhtrinh: "Hành Trình" };
+/** What the user calls each group's app, for the one message a person is told to act on. */
+const PRODUCT: Readonly<Record<GroupName, string>> = { tunnel: "Tunelo", chat: "the Chat app", localman: "Localman", kb: "Knowledge Base", hanhtrinh: "Hành Trình" };
+
+/** How long a token found lacking scopes is believed, so that calls in a row do not each refresh the grant. */
+const LACKING_TTL_MS = 30_000;
 
 /**
- * The machine's sign-in does not hold the app's resource (signed in before
- * the app joined it): its tools say so, and no request is made.
+ * The machine's sign-in does not cover a group's tools: it does not hold the
+ * app's resource (signed in before the app joined it), or the app's token
+ * lacks the scopes they need (`missing`; a grant keeps the scopes it was
+ * approved with). Its tools say so, and no request is made.
  */
 export class AppNotGrantedError extends Error {
-	constructor(readonly app: AppName) {
-		const name = PRODUCT[app];
+	constructor(
+		readonly group: GroupName,
+		readonly missing: readonly string[] = [],
+	) {
+		const name = PRODUCT[group];
 		super(
-			`This machine's sign-in does not cover ${name} yet: run \`tunelo login\` on the machine, then try again. ` +
-				`Máy này chưa được cấp quyền ${name}: chạy \`tunelo login\` trên máy rồi thử lại.`,
+			missing.length === 0
+				? `This machine's sign-in does not cover ${name} yet: run \`tunelo login\` on the machine, then try again. ` +
+						`Máy này chưa được cấp quyền ${name}: chạy \`tunelo login\` trên máy rồi thử lại.`
+				: `This machine's sign-in lacks ${missing.join(" ")} for ${name}: run \`tunelo login\` once on the machine (it asks again for everything tunelo needs), then try again. ` +
+						`Máy này thiếu quyền ${missing.join(" ")} cho ${name}: chạy \`tunelo login\` một lần trên máy rồi thử lại.`,
 		);
 		this.name = "AppNotGrantedError";
 	}
@@ -134,6 +153,8 @@ export class RemoteProxy {
 	private readonly connections = new Map<AppName, Promise<Connection>>();
 	/** Every token sent, until when it is still cut out of answers. */
 	private readonly sent = new Map<string, number>();
+	/** Scopes found lacking, by app, account and the scopes asked for: believed LACKING_TTL_MS. */
+	private readonly lacking = new Map<string, { at: number; missing: string[] }>();
 	private readonly now: () => number;
 	private readonly listTimeoutMs: number;
 	private readonly callTimeoutMs: number;
@@ -154,9 +175,32 @@ export class RemoteProxy {
 		return redact(text, this.sent.keys());
 	}
 
-	private failed(app: AppName, err: unknown): Error {
-		if (notGranted(err)) return new AppNotGrantedError(app);
-		return new Error(redactMessage(explain(app, err), this.sent.keys()));
+	private failed(group: ToolGroup, err: unknown): Error {
+		if (err instanceof AppNotGrantedError) return err;
+		if (notGranted(err)) return new AppNotGrantedError(group.name);
+		return new Error(redactMessage(explain(group.app, err), this.sent.keys()));
+	}
+
+	/**
+	 * Throws AppNotGrantedError naming the scopes the app's real token lacks for
+	 * `tool` of `group` (its `write` scopes for a write, else its `read` ones;
+	 * `read` for listing). Nothing to check for a group that needs none.
+	 */
+	private async checkScopes(group: ToolGroup, tool?: string): Promise<void> {
+		const scopes = group.tokenScopes;
+		const missingScopes = this.access.missingScopes?.bind(this.access);
+		if (!scopes || !missingScopes) return;
+		const required = tool !== undefined && scopes.writeScoped.includes(tool) ? scopes.write : scopes.read;
+		const key = `${group.app}\n${this.access.account()}\n${required.join(" ")}`;
+		const known = this.lacking.get(key);
+		let missing: string[];
+		if (known && this.now() - known.at < LACKING_TTL_MS) missing = known.missing;
+		else {
+			missing = await missingScopes(group.app, required);
+			if (missing.length > 0) this.lacking.set(key, { at: this.now(), missing });
+			else this.lacking.delete(key);
+		}
+		if (missing.length > 0) throw new AppNotGrantedError(group.name, missing);
 	}
 
 	/** The group's tools the server offers this account, among those the group allows. */
@@ -202,8 +246,9 @@ export class RemoteProxy {
 	/** Calls `tool` on the group's server: its text answers through `clean`, a failure as a tool error. */
 	private async run(group: ToolGroup, tool: string, args: Record<string, unknown>, clean: (text: string) => string): Promise<CallToolResult> {
 		try {
+			await this.checkScopes(group, tool);
 			const result = await this.withClient(group, this.callTimeoutMs, (client) =>
-				client.callTool({ name: tool, arguments: args }, { timeout: this.callTimeoutMs }),
+				client.callTool({ name: serverToolName(group, tool), arguments: args }, { timeout: this.callTimeoutMs }),
 			);
 			const content = Array.isArray(result.content) ? result.content : [];
 			const texts = content.flatMap((item) =>
@@ -211,7 +256,7 @@ export class RemoteProxy {
 			);
 			return { content: texts, ...(result.isError === true ? { isError: true } : {}) };
 		} catch (err) {
-			return failure(this.failed(group.app, err));
+			return failure(this.failed(group, err));
 		}
 	}
 
@@ -224,18 +269,22 @@ export class RemoteProxy {
 
 	private async fetchTools(group: ToolGroup): Promise<RemoteTool[]> {
 		try {
+			await this.checkScopes(group);
 			return await this.withClient(group, this.listTimeoutMs, async (client) => {
 				const listed: RemoteTool[] = [];
 				let cursor: string | undefined;
 				for (let page = 0; page < MAX_LIST_PAGES; page++) {
 					const answer = await client.listTools(cursor ? { cursor } : undefined, { timeout: this.listTimeoutMs });
 					for (const tool of answer.tools) {
-						if (!group.allowedTools.includes(tool.name)) continue;
+						const name = groupToolName(group, tool.name);
+						if (name === undefined) continue;
+						const schema = isRecord(tool.inputSchema) ? tool.inputSchema : { type: "object" };
 						listed.push({
-							name: tool.name,
+							name,
 							...(tool.title ? { title: this.redact(tool.title) } : {}),
 							description: this.redact(tool.description ?? ""),
-							inputSchema: isRecord(tool.inputSchema) ? tool.inputSchema : { type: "object" },
+							// tunelo sets op_id itself (op-log.ts): the agent does not see it.
+							inputSchema: group.opIdTools?.includes(name) ? withoutProperty(schema, "op_id") : schema,
 							...(tool.annotations ? { annotations: pickAnnotations(tool.annotations) } : {}),
 						});
 					}
@@ -245,7 +294,7 @@ export class RemoteProxy {
 				return listed;
 			});
 		} catch (err) {
-			throw this.failed(group.app, err);
+			throw this.failed(group, err);
 		}
 	}
 
@@ -310,6 +359,14 @@ function notGranted(err: unknown): boolean {
 		if (e instanceof ResourceNotGrantedError) return true;
 	}
 	return false;
+}
+
+/** A JSON Schema of an object without one of its properties. */
+function withoutProperty(schema: Record<string, unknown>, name: string): Record<string, unknown> {
+	if (!isRecord(schema.properties) || !(name in schema.properties)) return schema;
+	const properties = Object.fromEntries(Object.entries(schema.properties).filter(([key]) => key !== name));
+	const required = Array.isArray(schema.required) ? schema.required.filter((r) => r !== name) : undefined;
+	return { ...schema, properties, ...(required ? { required } : {}) };
 }
 
 function pickAnnotations(a: Record<string, unknown>): ToolAnnotations {
