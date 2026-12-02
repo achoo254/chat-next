@@ -313,6 +313,8 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"ArticleImages":      "read",
 		"CollectionsForAI":   "read",
 		"CreateForAI":        "adds",
+		"CreatedForAI":       "read",
+		"EditedForAI":        "read",
 		"EditForAI":          "refuses a shared document (ErrShared), so it edits only what nobody else reads",
 		"ListForAI":          "read",
 		"MemoryForAI":        "read",

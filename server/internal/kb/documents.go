@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -66,7 +67,8 @@ func (s *Service) CreateDocument(ctx context.Context, v Viewer, in NewDocument, 
 }
 
 // createDocument is CreateDocument; for ai, version 1 is AI-made and the
-// new document must be one AI may read (not in a collection hidden from AI).
+// new document must be one AI may read (not in a collection hidden from AI)
+// outside the memory collection.
 func (s *Service) createDocument(ctx context.Context, v Viewer, in NewDocument, opID string, ai bool) (Document, error) {
 	title, err := checkTitle(in.Title)
 	if err != nil {
@@ -99,7 +101,7 @@ func (s *Service) createDocument(ctx context.Context, v Viewer, in NewDocument, 
 	return writeOnce(ctx, s, v, opID, "create_document", in, func(tx pgx.Tx) (Document, error) {
 		d, err := s.insertDocument(ctx, tx, v, checked, via)
 		if err == nil && ai {
-			err = s.aiTouchable(ctx, tx, d.ID)
+			err = s.aiWritten(ctx, tx, d.ID)
 		}
 		return d, err
 	})
@@ -281,8 +283,9 @@ func (s *Service) EditDocument(ctx context.Context, v Viewer, id string, e Edit,
 }
 
 // editDocument is EditDocument; for ai, the document must be one AI may
-// touch, a Markdown note or process, and not shared (aiEditable), and the
-// version is AI-made.
+// touch, a Markdown note or process, not shared (aiEditable) and not a
+// memory topic, the version is AI-made, and a secret in a new title or in
+// the text added to the current version (AddedText) is refused.
 func (s *Service) editDocument(ctx context.Context, v Viewer, id string, e Edit, opID string, ai bool) (Document, error) {
 	title, err := checkTitle(e.Title)
 	if err != nil {
@@ -304,9 +307,6 @@ func (s *Service) editDocument(ctx context.Context, v Viewer, id string, e Edit,
 	via := viaEditor
 	if ai {
 		via = viaAI
-		if err := refuseSecrets(title, e.Markdown); err != nil {
-			return Document{}, err
-		}
 	}
 	return writeOnceLogged(ctx, s, v, opID, "edit_document", req, func(tx pgx.Tx, rec *recorder) (Document, error) {
 		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
@@ -317,6 +317,12 @@ func (s *Service) editDocument(ctx context.Context, v Viewer, id string, e Edit,
 			if err := s.aiEditable(ctx, tx, d); err != nil {
 				return Document{}, err
 			}
+			if err := s.aiOutsideMemory(ctx, tx, d.ID); err != nil {
+				return Document{}, err
+			}
+			if err := s.refuseAddedSecrets(ctx, tx, d, title, e.Markdown); err != nil {
+				return Document{}, err
+			}
 		}
 		out, err := s.newVersion(ctx, tx, v, d, e.BaseVersion, title, e.Markdown, via, strings.TrimSpace(e.Summary), 0)
 		if err != nil {
@@ -324,6 +330,26 @@ func (s *Service) editDocument(ctx context.Context, v Viewer, id string, e Edit,
 		}
 		return out, s.recordSharedEdit(ctx, tx, rec, d, out)
 	})
+}
+
+// refuseAddedSecrets refuses (ErrSecret) an AI edit of d that sets a title
+// or adds text holding a secret; what d's latest version already holds is
+// not checked again.
+func (s *Service) refuseAddedSecrets(ctx context.Context, tx pgx.Tx, d Document, title, markdown string) error {
+	var current *string
+	err := tx.QueryRow(ctx, `SELECT markdown FROM kb.versions WHERE document_id = $1 AND version = $2`, d.ID, d.Version).Scan(&current)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("kb: read version: %w", err)
+	}
+	before := ""
+	if current != nil {
+		before = *current
+	}
+	newTitle := ""
+	if title != d.Title {
+		newTitle = title
+	}
+	return refuseSecrets(newTitle, AddedText(before, markdown))
 }
 
 // newVersion adds version base+1 to d (locked by the caller) unless the
@@ -373,7 +399,9 @@ func (s *Service) MoveDocument(ctx context.Context, v Viewer, id string, p Place
 }
 
 // moveDocument is MoveDocument; for ai, the document must be one AI may
-// touch before and after the move (not into a collection hidden from AI).
+// touch and not shared before the move, one AI may touch after it (not
+// into a collection hidden from AI), and outside the memory collection on
+// both sides.
 func (s *Service) moveDocument(ctx context.Context, v Viewer, id string, p Placement, opID string, ai bool) (Document, error) {
 	req := struct {
 		ID string `json:"id"`
@@ -385,7 +413,10 @@ func (s *Service) moveDocument(ctx context.Context, v Viewer, id string, p Place
 			return Document{}, err
 		}
 		if ai {
-			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+			if err := s.aiChangeable(ctx, tx, d); err != nil {
+				return Document{}, err
+			}
+			if err := s.aiOutsideMemory(ctx, tx, d.ID); err != nil {
 				return Document{}, err
 			}
 		}
@@ -409,7 +440,7 @@ func (s *Service) moveDocument(ctx context.Context, v Viewer, id string, p Place
 			return Document{}, fmt.Errorf("kb: move document: %w", err)
 		}
 		if ai {
-			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+			if err := s.aiWritten(ctx, tx, d.ID); err != nil {
 				return Document{}, err
 			}
 		}
@@ -471,7 +502,8 @@ func (s *Service) SetTags(ctx context.Context, v Viewer, id string, tags []strin
 	return s.setTags(ctx, v, id, tags, opID, false)
 }
 
-// setTags is SetTags; for ai, the document must be one AI may touch.
+// setTags is SetTags; for ai, the document must be one AI may touch, not
+// shared, and not a memory topic.
 func (s *Service) setTags(ctx context.Context, v Viewer, id string, tags []string, opID string, ai bool) (Document, error) {
 	clean, err := normalizeTags(tags)
 	if err != nil {
@@ -487,7 +519,10 @@ func (s *Service) setTags(ctx context.Context, v Viewer, id string, tags []strin
 			return Document{}, err
 		}
 		if ai {
-			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+			if err := s.aiChangeable(ctx, tx, d); err != nil {
+				return Document{}, err
+			}
+			if err := s.aiOutsideMemory(ctx, tx, d.ID); err != nil {
 				return Document{}, err
 			}
 		}

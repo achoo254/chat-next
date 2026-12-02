@@ -162,7 +162,7 @@ func (s *Service) saveFromMessage(ctx context.Context, v Viewer, in SaveMessage,
 			return SavedMessage{}, err
 		}
 		if ai {
-			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+			if err := s.aiWritten(ctx, tx, d.ID); err != nil {
 				return SavedMessage{}, err
 			}
 		}
@@ -250,7 +250,7 @@ func (s *Service) saveMessageFile(ctx context.Context, v Viewer, in SaveMessage,
 				return SavedMessage{}, err
 			}
 			if ai {
-				if err := s.aiTouchable(ctx, tx, stored.Document.ID); err != nil {
+				if err := s.aiWritten(ctx, tx, stored.Document.ID); err != nil {
 					return SavedMessage{}, err
 				}
 			}

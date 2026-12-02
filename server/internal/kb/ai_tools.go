@@ -2,6 +2,7 @@ package kb
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -21,6 +22,15 @@ import (
 // with a live share link): only its owner changes shared text, in the app.
 var ErrShared = errors.New("kb: the document is shared; only its owner changes it, in the app")
 
+// MemoryPurpose is the purpose of the memory collection (Collection.Purpose).
+const MemoryPurpose = memoryPurpose
+
+// ErrMemoryRememberOnly refuses an AI write into or out of the memory
+// collection other than Remember: a note saved or moved there, a memory
+// topic edited, retagged or moved out. The memory's own rules (pause,
+// sensitive topics, never-kept numbers, undo) hold only on that path.
+var ErrMemoryRememberOnly = errors.New("kb: AI writes the memory only by remembering a fact; save this somewhere else")
+
 // memoryWithheld is the condition, on the documents row alias d, that its
 // owner's memory settings keep it from AI: a memory topic while the memory
 // is paused, or one tagged sensitive while sensitive topics are off.
@@ -32,10 +42,27 @@ func memoryWithheld(d string) string {
 				AND EXISTS (SELECT 1 FROM kb.tags st WHERE st.document_id = ` + d + `.id AND lower(st.tag) = '` + sensitiveTag + `'))))`
 }
 
+// memoryChatHidden is the condition, on the documents row alias d, that it
+// is a memory topic tied (tag chat:N) to a chat its owner hid from AI. As
+// kb.ai_hidden reads the chat a document was saved from, the owner's
+// membership tells, else the kept choice, and neither of them is hidden.
+func memoryChatHidden(d string) string {
+	chat := `(CASE WHEN ct.tag ~ '^chat:[1-9][0-9]{0,17}$' THEN substr(ct.tag, 6)::bigint END)`
+	return `EXISTS (SELECT 1 FROM kb.collections mc
+		JOIN kb.tags ct ON ct.document_id = ` + d + `.id AND ct.tag ~ '^chat:[1-9][0-9]{0,17}$'
+		LEFT JOIN public.chat_members cm ON cm.chat_id = ` + chat + ` AND cm.user_id = ` + d + `.owner_id
+		LEFT JOIN kb.chat_ai_snapshots a ON a.chat_id = ` + chat + ` AND a.user_id = ` + d + `.owner_id
+		WHERE mc.id = ` + d + `.collection_id AND mc.purpose = '` + memoryPurpose + `'
+			AND (cm.hidden_from_ai IS TRUE OR a.hidden_from_ai IS TRUE
+				OR (cm.user_id IS NULL AND a.user_id IS NULL)
+				OR (cm.user_id IS NOT NULL AND cm.hidden_from_ai IS NULL)))`
+}
+
 // aiVisible is the condition, on the documents row alias d, that AI may
-// read it: not hidden from AI and not withheld by the memory settings.
+// read it: not hidden from AI, not withheld by the memory settings, and not
+// a memory topic of a chat hidden from AI.
 func aiVisible(d string) string {
-	return `NOT kb.ai_hidden(` + d + `.id) AND NOT ` + memoryWithheld(d)
+	return `NOT kb.ai_hidden(` + d + `.id) AND NOT ` + memoryWithheld(d) + ` AND NOT ` + memoryChatHidden(d)
 }
 
 // aiTouchable refuses, inside a write, a document AI may not read: as
@@ -52,15 +79,14 @@ func (s *Service) aiTouchable(ctx context.Context, tx pgx.Tx, id string) error {
 	return nil
 }
 
-// aiEditable refuses an AI edit of d (locked by the caller): one AI may not
-// read, one that is not a Markdown note or process, or one that is shared.
-// The check runs in the edit's own transaction under the document's lock.
-func (s *Service) aiEditable(ctx context.Context, tx pgx.Tx, d Document) error {
+// aiChangeable refuses an AI change of d (locked by the caller): one AI
+// may not read (as ErrNotFound), or one others can read (ErrShared), since
+// trashing, retagging or moving a shared document changes what others see
+// (trashing even stops its links). The check runs in the change's own
+// transaction under the document's lock.
+func (s *Service) aiChangeable(ctx context.Context, tx pgx.Tx, d Document) error {
 	if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
 		return err
-	}
-	if !slices.Contains(writableKinds, d.Kind) {
-		return invalid("only Markdown notes and processes are edited by AI; this is a %s document", d.Kind)
 	}
 	shared, err := s.isShared(ctx, tx, d)
 	if err != nil {
@@ -70,6 +96,61 @@ func (s *Service) aiEditable(ctx context.Context, tx pgx.Tx, d Document) error {
 		return ErrShared
 	}
 	return nil
+}
+
+// aiEditable is aiChangeable for a new version: d must also be a Markdown
+// note or process.
+func (s *Service) aiEditable(ctx context.Context, tx pgx.Tx, d Document) error {
+	if err := s.aiChangeable(ctx, tx, d); err != nil {
+		return err
+	}
+	if !slices.Contains(writableKinds, d.Kind) {
+		return invalid("only Markdown notes and processes are edited by AI; this is a %s document", d.Kind)
+	}
+	return nil
+}
+
+// aiOutsideMemory refuses (ErrMemoryRememberOnly) an AI write that leaves
+// document id in v's memory collection; only Remember writes there.
+func (s *Service) aiOutsideMemory(ctx context.Context, tx pgx.Tx, id string) error {
+	var inMemory bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.documents d
+		JOIN kb.collections c ON c.id = d.collection_id AND c.purpose = '`+memoryPurpose+`' WHERE d.id = $1)`, id).Scan(&inMemory); err != nil {
+		return fmt.Errorf("kb: memory collection: %w", err)
+	}
+	if inMemory {
+		return ErrMemoryRememberOnly
+	}
+	return nil
+}
+
+// aiWritten checks a document AI just wrote, in the write's transaction:
+// one AI may read, outside the memory collection.
+func (s *Service) aiWritten(ctx context.Context, tx pgx.Tx, id string) error {
+	if err := s.aiTouchable(ctx, tx, id); err != nil {
+		return err
+	}
+	return s.aiOutsideMemory(ctx, tx, id)
+}
+
+// AddedText is the lines of after that before does not hold (a line held
+// twice before covers two), in order: what an edit adds. AI edits are
+// checked for secrets on this text only, so a line already in a note does
+// not block every later change to it; the MCP preview checks the same.
+func AddedText(before, after string) string {
+	have := map[string]int{}
+	for _, line := range strings.Split(strings.ReplaceAll(before, "\r\n", "\n"), "\n") {
+		have[strings.TrimSpace(line)]++
+	}
+	var added []string
+	for _, line := range strings.Split(strings.ReplaceAll(after, "\r\n", "\n"), "\n") {
+		if key := strings.TrimSpace(line); have[key] > 0 {
+			have[key]--
+			continue
+		}
+		added = append(added, line)
+	}
+	return strings.Join(added, "\n")
 }
 
 // readForAI is read for AI: under the hold, or before the privacy log is
@@ -273,44 +354,133 @@ func (s *Service) MemoryForAI(ctx context.Context, v Viewer, path AIPath, chatID
 }
 
 // CreateForAI creates a private note or process of v written by AI, in a
-// collection AI may see (or none); text holding a secret is refused
-// (ErrSecret).
+// collection AI may see (or none) other than the memory collection
+// (ErrMemoryRememberOnly); text holding a secret is refused (ErrSecret).
 func (s *Service) CreateForAI(ctx context.Context, v Viewer, in NewDocument, opID string) (Document, error) {
 	return s.createDocument(ctx, v, in, opID, true)
 }
 
 // EditForAI writes a new, AI-made version of v's note from e.BaseVersion;
-// the document must be one AI may read, a note or process, and not shared
-// (ErrShared), all checked in the edit's transaction; text holding a
-// secret is refused (ErrSecret).
+// the document must be one AI may read, a note or process, not shared
+// (ErrShared) and not a memory topic (ErrMemoryRememberOnly), all checked in
+// the edit's transaction; a secret in the title it sets or in the text it
+// adds (AddedText) is refused (ErrSecret).
 func (s *Service) EditForAI(ctx context.Context, v Viewer, id string, e Edit, opID string) (Document, error) {
 	return s.editDocument(ctx, v, id, e, opID, true)
 }
 
-// SetTagsForAI replaces the tags of v's document AI may read.
+// SetTagsForAI replaces the tags of v's document AI may read that is not
+// shared (ErrShared) nor a memory topic (ErrMemoryRememberOnly: its tags
+// tie it to a chat and mark it sensitive).
 func (s *Service) SetTagsForAI(ctx context.Context, v Viewer, id string, tags []string, opID string) (Document, error) {
 	return s.setTags(ctx, v, id, tags, opID, true)
 }
 
-// MoveForAI moves v's document AI may read into another collection AI may
-// see (empty: the top level).
+// MoveForAI moves v's document AI may read and not shared (ErrShared) into
+// another collection AI may see (empty: the top level); neither collection
+// may be the memory collection (ErrMemoryRememberOnly).
 func (s *Service) MoveForAI(ctx context.Context, v Viewer, id string, p Placement, opID string) (Document, error) {
 	return s.moveDocument(ctx, v, id, p, opID, true)
 }
 
-// TrashForAI moves v's document AI may read to the trash, as TrashDocument.
+// TrashForAI moves v's document AI may read to the trash, as TrashDocument;
+// a shared one is refused (ErrShared), since trashing stops its links.
 func (s *Service) TrashForAI(ctx context.Context, v Viewer, id, opID string) (Document, error) {
 	return s.trashDocument(ctx, v, id, opID, true)
 }
 
-// RestoreForAI takes v's document AI may read out of the trash.
+// RestoreForAI takes v's document AI may read out of the trash; a public
+// one is refused (ErrShared), since restoring publishes it again.
 func (s *Service) RestoreForAI(ctx context.Context, v Viewer, id, opID string) (Document, error) {
 	return s.restoreFromTrash(ctx, v, id, opID, true)
 }
 
 // SaveMessageForAI is SaveFromMessage for v's AI: the copy must be one AI
 // may read (not into a collection hidden from AI, not from a chat v hid
-// from AI), or nothing is saved.
+// from AI, not into the memory collection), or nothing is saved.
 func (s *Service) SaveMessageForAI(ctx context.Context, v Viewer, in SaveMessage, opID string) (SavedMessage, error) {
 	return s.saveFromMessage(ctx, v, in, opID, true)
+}
+
+// CreatedForAI returns what CreateForAI answered v for in under opID, when
+// that write already completed (done true), so a retry whose answer was
+// lost gets it before asking the user again; ErrOpReused when opID named
+// another request. A document AI may no longer read is not answered.
+func (s *Service) CreatedForAI(ctx context.Context, v Viewer, path AIPath, in NewDocument, opID string) (Document, bool, error) {
+	if in.Scope == "" {
+		in.Scope = ScopePersonal // as createDocument fingerprints it
+	}
+	var out Document
+	var done bool
+	err := s.readForAI(ctx, v, path, func(tx pgx.Tx, sc scope) error {
+		var err error
+		if out, done, err = replayed[NewDocument, Document](ctx, tx, sc.viewer, opID, "create_document", in); err != nil || !done {
+			return err
+		}
+		done, err = s.stillAIVisible(ctx, tx, out.ID)
+		return err
+	})
+	if err != nil || !done {
+		return Document{}, false, err
+	}
+	return out, true, nil
+}
+
+// EditedForAI returns what EditForAI answered v under opID, when that write
+// already completed on document id (done true). The edit's request is
+// built from the note as it was, which a retry no longer sees, so the
+// caller ties the retry to the first call itself (the MCP confirm token).
+// An opID used for anything else is ErrOpReused.
+func (s *Service) EditedForAI(ctx context.Context, v Viewer, path AIPath, id, opID string) (Document, bool, error) {
+	id, ok := canonicalUUID(id)
+	if !ok || opID == "" {
+		return Document{}, false, nil
+	}
+	if !opIDPattern.MatchString(opID) {
+		return Document{}, false, invalid("operation id must be 1 to 128 letters, digits or . _ : -")
+	}
+	var out Document
+	var done bool
+	err := s.readForAI(ctx, v, path, func(tx pgx.Tx, sc scope) error {
+		var kind string
+		var result []byte
+		err := tx.QueryRow(ctx, `SELECT kind, result FROM kb.operations WHERE user_id = $1 AND op_id = $2`, sc.viewer, opID).Scan(&kind, &result)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("kb: operation: %w", err)
+		}
+		if kind != "edit_document" {
+			return ErrOpReused
+		}
+		if result == nil {
+			return nil
+		}
+		if err := json.Unmarshal(result, &out); err != nil {
+			return fmt.Errorf("kb: operation result: %w", err)
+		}
+		if out.ID != id {
+			return ErrOpReused
+		}
+		done, err = s.stillAIVisible(ctx, tx, out.ID)
+		return err
+	})
+	if err != nil || !done {
+		return Document{}, false, err
+	}
+	return out, true, nil
+}
+
+// stillAIVisible reports whether AI may read document id now.
+func (s *Service) stillAIVisible(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	var visible bool
+	err := tx.QueryRow(ctx, `SELECT `+aiVisible("d")+` FROM kb.documents d WHERE d.id = $1 AND d.tenant_id = $2`, id, s.tenantID).Scan(&visible)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("kb: AI visibility: %w", err)
+	}
+	return visible, nil
 }

@@ -25,7 +25,7 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // state of the switch.
 var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices",
 	"ListForAI", "CollectionsForAI", "MemoryForAI", "CreateForAI", "EditForAI", "SetTagsForAI", "MoveForAI",
-	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status"}
+	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status", "CreatedForAI", "EditedForAI"}
 
 // No package on a path to AI reads the knowledge base around the hidden
 // from AI rule: it either does not use package kb, or calls only aiReads.

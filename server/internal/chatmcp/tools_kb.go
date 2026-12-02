@@ -31,8 +31,9 @@ const kbInstructions = `Knowledge base (kb_ tools; the user's own notes, files a
 kb_search looks through the user's own documents (scope "mine" by default; "library" or "all" when the user asks for their library), kb_get_document reads one, kb_recent and kb_list_documents list them, kb_list_spaces lists the collections.
 Cite documents with their url. kb_open_original gives the user a button to open a document; no tool hands out a file or download link.
 kb_memory_index lists what the memory holds (load it at the start of a session); kb_remember keeps one lasting fact the user said or confirmed, at once, and its undo_url lets the user take it back within 24 hours: tell the user in one short line.
+Only kb_remember writes the memory: the other tools do not save, change, retag or move anything into or out of it.
 kb_save_note and kb_update_note run in two calls (preview, then confirm_token after the user agreed). Writes take an op_id: send the same op_id again when retrying a call whose answer was lost, and nothing is written twice.
-Shared documents (public or with a share link) are never changed by AI; documents the user hid from AI do not exist for these tools.`
+Shared documents (public or with a share link) are never changed, trashed, moved or retagged by AI; documents the user hid from AI do not exist for these tools.`
 
 // kbIDPattern finds a document or collection id, alone or in a link.
 var kbIDPattern = regexp.MustCompile(`(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
@@ -693,6 +694,23 @@ func addKBSaveNote(s *mcp.Server, t *toolset) {
 			if err != nil {
 				return nil, err
 			}
+			binding := kbSaveNoteBinding{Title: title, Markdown: in.Markdown, Space: space, Lang: lang}
+			note := kb.NewDocument{Title: title, Markdown: in.Markdown, Kind: "note", Lang: lang, Scope: kb.ScopePersonal, CollectionID: space}
+			// A retry of a confirmed save whose answer was lost gets the
+			// first answer, before its spent token is checked again.
+			if in.ConfirmToken != "" && in.OpID != "" && t.h.confirm.issuedFor(in.ConfirmToken, t.c.token.Subject, "kb_save_note", binding) {
+				d, done, err := t.h.cfg.KB.CreatedForAI(ctx, v, kb.AIPathMCP, note, in.OpID)
+				if err != nil {
+					return nil, err
+				}
+				if done {
+					colls, err := t.kbCollections(ctx, v)
+					if err != nil {
+						return nil, err
+					}
+					return map[string]any{"saved": true, "document": t.view(d, colls)}, nil
+				}
+			}
 			if kinds := kb.SecretKinds(title, in.Markdown); len(kinds) > 0 {
 				return nil, rpc.KBError(&kb.SecretError{Kinds: kinds})
 			}
@@ -706,9 +724,11 @@ func addKBSaveNote(s *mcp.Server, t *toolset) {
 				if !ok {
 					return nil, connect.NewError(connect.CodeNotFound, errors.New("space_not_found: no such collection AI may write in; see kb_list_spaces, or leave space out"))
 				}
+				if c.Purpose == kb.MemoryPurpose {
+					return nil, rpc.KBError(kb.ErrMemoryRememberOnly)
+				}
 				where = kbSpaceView{Slug: c.ID, Name: c.Name, Kind: "collection", URL: t.kbCollURL(c.ID)}
 			}
-			binding := kbSaveNoteBinding{Title: title, Markdown: in.Markdown, Space: space, Lang: lang}
 			if in.ConfirmToken == "" {
 				body := strings.TrimSpace(in.Markdown)
 				similar := []map[string]string{}
@@ -749,9 +769,7 @@ func addKBSaveNote(s *mcp.Server, t *toolset) {
 			if err != nil {
 				return nil, err
 			}
-			d, err := t.h.cfg.KB.CreateForAI(ctx, v, kb.NewDocument{
-				Title: title, Markdown: in.Markdown, Kind: "note", Lang: lang, Scope: kb.ScopePersonal, CollectionID: space,
-			}, opID)
+			d, err := t.h.cfg.KB.CreateForAI(ctx, v, note, opID)
 			if err != nil {
 				return nil, err
 			}
@@ -780,10 +798,31 @@ func addKBUpdateNote(s *mcp.Server, t *toolset) {
 					return nil, err
 				}
 			}
-			if kinds := kb.SecretKinds(title, added); len(kinds) > 0 {
-				return nil, rpc.KBError(&kb.SecretError{Kinds: kinds})
+			// A retry of a confirmed change whose answer was lost gets the
+			// first answer: the note has moved on since, so the token must
+			// name this call at the version the change was made from.
+			if in.ConfirmToken != "" && in.OpID != "" {
+				out, done, err := t.h.cfg.KB.EditedForAI(ctx, v, kb.AIPathMCP, id, in.OpID)
+				if err != nil {
+					return nil, err
+				}
+				for _, base := range []int{out.Version - 1, out.Version} {
+					if !done || !t.h.confirm.issuedFor(in.ConfirmToken, t.c.token.Subject, "kb_update_note",
+						kbUpdateNoteBinding{ID: id, Mode: in.Mode, Markdown: in.Markdown, Title: title, Version: base}) {
+						continue
+					}
+					colls, err := t.kbCollections(ctx, v)
+					if err != nil {
+						return nil, err
+					}
+					return map[string]any{"saved": true, "changed": out.Version != base, "version": out.Version, "document": t.view(out, colls)}, nil
+				}
 			}
 			d, err := t.readDoc(ctx, v, id)
+			if err != nil {
+				return nil, err
+			}
+			colls, err := t.kbCollections(ctx, v)
 			if err != nil {
 				return nil, err
 			}
@@ -796,10 +835,22 @@ func addKBUpdateNote(s *mcp.Server, t *toolset) {
 			if d.IsPublic {
 				return nil, rpc.KBError(kb.ErrShared)
 			}
+			if c, ok := colls[d.CollectionID]; ok && c.Purpose == kb.MemoryPurpose {
+				return nil, rpc.KBError(kb.ErrMemoryRememberOnly)
+			}
 			before := strings.TrimSpace(d.Text)
 			body := added
 			if in.Mode == "append" && before != "" {
 				body = before + "\n\n" + added
+			}
+			// The same check as the write's: a new title, and only the text
+			// this change adds to the note.
+			changedTitle := ""
+			if title != "" && title != d.Title {
+				changedTitle = title
+			}
+			if kinds := kb.SecretKinds(changedTitle, kb.AddedText(before, body)); len(kinds) > 0 {
+				return nil, rpc.KBError(&kb.SecretError{Kinds: kinds})
 			}
 			if utf8.RuneCountInString(body) > kb.MaxMarkdownChars {
 				return nil, invalidArg("invalid_arguments: the note would be longer than %d characters; replace or shorten it instead", kb.MaxMarkdownChars)
@@ -811,10 +862,6 @@ func addKBUpdateNote(s *mcp.Server, t *toolset) {
 			binding := kbUpdateNoteBinding{ID: id, Mode: in.Mode, Markdown: in.Markdown, Title: title, Version: d.Version}
 			if in.ConfirmToken == "" {
 				tok, expires, err := t.h.confirm.issue(t.c.token.Subject, "kb_update_note", binding)
-				if err != nil {
-					return nil, err
-				}
-				colls, err := t.kbCollections(ctx, v)
 				if err != nil {
 					return nil, err
 				}
@@ -846,10 +893,6 @@ func addKBUpdateNote(s *mcp.Server, t *toolset) {
 			if err != nil {
 				return nil, err
 			}
-			colls, err := t.kbCollections(ctx, v)
-			if err != nil {
-				return nil, err
-			}
 			return map[string]any{"saved": true, "changed": out.Version != d.Version, "version": out.Version, "document": t.view(out, colls)}, nil
 		}))
 }
@@ -876,11 +919,19 @@ func addKBRemember(s *mcp.Server, t *toolset) {
 			if err != nil {
 				return nil, err
 			}
-			return map[string]any{
+			out := map[string]any{
 				"remembered": true, "action": done.Action, "topic": done.Topic, "memory_id": done.DocumentID,
 				"url": t.kbDocURL(done.DocumentID), "undo_url": t.kbMemoryURL(done.UndoToken),
 				"undo_expires_at": done.UndoExpiresAt.UTC().Format(time.RFC3339),
-			}, nil
+			}
+			// The undo token is never stored in the clear, so a retry
+			// answered from the first call's result has none: point to the
+			// memory page, where the user removes the fact themselves.
+			if done.UndoToken == "" {
+				out["undo_url"] = t.h.webOrigin + "/kb/memory"
+				out["undo_note"] = "This answers a retry of a call that already saved the fact; its one-click undo link went with the first answer. The user can remove the fact on the memory page."
+			}
+			return out, nil
 		}))
 }
 
