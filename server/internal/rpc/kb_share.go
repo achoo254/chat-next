@@ -23,7 +23,7 @@ func kbShareExpiry(e appv1.KbShareExpiry) kb.ShareExpiry {
 }
 
 func kbShareMessage(st kb.ShareState) *appv1.KbShare {
-	out := &appv1.KbShare{IsPublic: st.IsPublic, Indexable: st.Indexable}
+	out := &appv1.KbShare{IsPublic: st.IsPublic, Indexable: st.Indexable, InMemory: st.InMemory}
 	if st.Link != nil {
 		out.Link = &appv1.KbShareLink{Last4: st.Link.Last4, CreatedAt: st.Link.CreatedAt.Unix(), ExpiresAt: kbUnix(st.Link.ExpiresAt)}
 	}
