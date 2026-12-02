@@ -6,17 +6,21 @@
  * "Already signed in": a grant approved before an app gained a scope keeps
  * the scopes it was approved with, refresh after refresh.
  *
+ * What counts depends on the machine's Hành Trình access: off skips
+ * Hành Trình, money also needs `ht:money` (session.ts requiredScopesFor).
+ *
  * An IdP that cannot be reached says nothing either way: the session is kept
  * and nobody is asked to approve again. The check has its own time limit, as
  * each refresh retries with backoff.
  */
-import { APPS, type AppName, APP_SCOPES, ResourceNotGrantedError, SessionExpiredError, describeMissingScopes } from "./session.ts";
+import type { HanhtrinhAccess } from "../config.ts";
+import { type AppName, ResourceNotGrantedError, SessionExpiredError, agentAppsFor, describeMissingScopes, requiredScopesFor } from "./session.ts";
 
 /** How long `tunelo login` spends checking before it keeps the session as it is. */
 export const SIGN_IN_CHECK_MS = 15_000;
 
 export interface ScopeSource {
-  missingScopes(app: AppName): Promise<string[]>;
+  missingScopes(app: AppName, required: readonly string[]): Promise<string[]>;
 }
 
 export type ScopeGap = { app: AppName; missing: readonly string[] };
@@ -30,8 +34,13 @@ export type SignInCheck =
   /** Could not tell (the IdP did not answer in time, the key store is locked…). */
   | { kind: "unknown"; reason: string };
 
-export async function checkSignIn(session: ScopeSource, opts: { apps?: readonly AppName[]; limitMs?: number } = {}): Promise<SignInCheck> {
-  const apps = opts.apps ?? APPS;
+/** Checks the apps of a sign-in at Hành Trình access `level` (agentAppsFor), or only `opts.apps`. */
+export async function checkSignIn(
+  session: ScopeSource,
+  level: HanhtrinhAccess,
+  opts: { apps?: readonly AppName[]; limitMs?: number } = {},
+): Promise<SignInCheck> {
+  const apps = opts.apps ?? agentAppsFor(level);
   const limitMs = opts.limitMs ?? SIGN_IN_CHECK_MS;
   let cancel: () => void = () => undefined;
   const timeout = new Promise<SignInCheck>((resolve) => {
@@ -40,20 +49,21 @@ export async function checkSignIn(session: ScopeSource, opts: { apps?: readonly 
     cancel = () => clearTimeout(timer);
   });
   try {
-    return await Promise.race([gapsOf(session, apps), timeout]);
+    return await Promise.race([gapsOf(session, apps, level), timeout]);
   } finally {
     cancel();
   }
 }
 
-async function gapsOf(session: ScopeSource, apps: readonly AppName[]): Promise<SignInCheck> {
+async function gapsOf(session: ScopeSource, apps: readonly AppName[], level: HanhtrinhAccess): Promise<SignInCheck> {
   const gaps: ScopeGap[] = [];
   for (const app of apps) {
+    const required = requiredScopesFor(app, level);
     try {
-      const missing = await session.missingScopes(app);
+      const missing = await session.missingScopes(app, required);
       if (missing.length > 0) gaps.push({ app, missing });
     } catch (err) {
-      if (err instanceof ResourceNotGrantedError) gaps.push({ app, missing: APP_SCOPES[app] });
+      if (err instanceof ResourceNotGrantedError) gaps.push({ app, missing: required });
       else if (err instanceof SessionExpiredError) return { kind: "expired" };
       else return { kind: "unknown", reason: err instanceof Error ? err.message : String(err) };
     }

@@ -91,7 +91,9 @@ Lệnh ẩn khỏi help nhưng vẫn chạy:
   được nạp cấu hình `.claude` của dự án; thư mục thường cũng bật được từ web, có ghi nhật ký), `config local-forward
   [on|off|block|unblock] [cổng…]` (cho Localman gửi request tới `localhost` của máy, mặc định bật), `config mcp-local-writes
   [on|off]` (cho client MCP ngoài phiên của tunelo dùng tool ghi, mặc định tắt; `on` chỉ chạy trong terminal thật và hỏi xác nhận
-  gõ `yes`, chạy từ client AI, script hay pipe thì bị từ chối; `off` luôn chạy được). Claude chạy các lệnh này luôn bị hỏi như lệnh
+  gõ `yes`, chạy từ client AI, script hay pipe thì bị từ chối; `off` luôn chạy được), `config hanhtrinh [off|on|money]` (máy có
+  xin và phục vụ Hành Trình không, `money` thêm thu nhập và lương; mặc định `off`; `on`, `money` chỉ chạy trong terminal thật và hỏi
+  gõ `yes`, rồi `tunelo login` lại; hạ mức thì đăng nhập cũ giữ quyền rộng hơn tới `tunelo login --force`). Claude chạy các lệnh này luôn bị hỏi như lệnh
   nhạy cảm ([`src/safety/sensitive-paths.ts`](src/safety/sensitive-paths.ts)).
 
 Thiết bị (trình duyệt, app điện thoại) không ghép với máy: mọi thiết bị đã đăng nhập cùng tài khoản tự đăng ký khoá khi vào khu Máy,

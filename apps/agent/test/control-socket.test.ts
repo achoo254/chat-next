@@ -42,10 +42,16 @@ let forwardBlocked: number[] = [];
 
 /** A machine with just what the commands touch. */
 function fakeMachine(): Machine {
+  let config: Record<string, unknown> = { trustedDevices: { list: [{ key: "devicekey123456", name: "phone", platform: "web", createdAt: 0 }], syncedAt: 5 }, trustedDirs: [] };
   const fake = {
     machineInfo: async () => ({ name: "mac", agentVersion: "2.0.0", providers: [], openSessions: 0, maxSessions: 3, memoryMb: 1 }),
     config: {
-      get: () => ({ trustedDevices: { list: [{ key: "devicekey123456", name: "phone", platform: "web", createdAt: 0 }], syncedAt: 5 }, trustedDirs: [] }),
+      get: () => config,
+      update: (change: (c: Record<string, unknown>) => void) => {
+        const next = structuredClone(config);
+        change(next);
+        config = next;
+      },
       setTrusted: (d: string) => d,
     },
     audit: { write: () => undefined, list: () => [] },
@@ -131,10 +137,12 @@ describe("control socket", () => {
     expect(Object.keys(CONTROL_ROUTES).sort()).toEqual(
       [
         "GET /apps",
+        "GET /hanhtrinh-access",
         "GET /local-forward",
         "POST /advisor/changed",
         "POST /advisor/note",
         "POST /advisor/stop",
+        "POST /hanhtrinh-access",
         "GET /status",
         "GET /trust",
         "GET /tunnels",
@@ -305,6 +313,11 @@ describe("control socket", () => {
       expect(await call("POST", "/local-forward", { enabled: "no" })).toMatchObject({ error: expect.any(String) });
       expect(await call("POST", "/local-forward/blocked", { ports: [8080], blocked: true })).toMatchObject({ blockedPorts: [8080] });
       expect(await call("POST", "/local-forward/blocked", { ports: [70000], blocked: true })).toMatchObject({ error: expect.any(String) });
+      expect(await call("GET", "/hanhtrinh-access")).toEqual({ level: "off" });
+      expect(await call("POST", "/hanhtrinh-access", { level: "money" })).toEqual({ level: "money" });
+      expect(await call("GET", "/hanhtrinh-access")).toEqual({ level: "money" });
+      expect(await call("POST", "/hanhtrinh-access", { level: "all" })).toMatchObject({ error: expect.any(String) });
+      expect(await call("POST", "/hanhtrinh-access", { level: "off" })).toEqual({ level: "off" });
       await call("POST", "/restart");
       expect(await call("POST", "/streams/alive", { id: "nope" })).toMatchObject({ error: "no such stream" });
       expect(await call("POST", "/nope")).toMatchObject({ error: "unknown command POST /nope" });

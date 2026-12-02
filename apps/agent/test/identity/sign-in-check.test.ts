@@ -4,12 +4,15 @@ import { describe, expect, test } from "vitest";
 import { type AppName, APP_SCOPES, ResourceNotGrantedError, SessionExpiredError } from "../../src/identity/session.ts";
 import { type ScopeSource, checkSignIn, describeGaps } from "../../src/identity/sign-in-check.ts";
 
-function source(answers: Partial<Record<AppName, string[] | Error>>): ScopeSource & { asked: AppName[] } {
+function source(answers: Partial<Record<AppName, string[] | Error>>): ScopeSource & { asked: AppName[]; required: Partial<Record<AppName, readonly string[]>> } {
   const asked: AppName[] = [];
+  const required: Partial<Record<AppName, readonly string[]>> = {};
   return {
     asked,
-    missingScopes: async (app) => {
+    required,
+    missingScopes: async (app, scopes) => {
       asked.push(app);
+      required[app] = scopes;
       const answer = answers[app] ?? [];
       if (answer instanceof Error) throw answer;
       return answer;
@@ -20,13 +23,32 @@ function source(answers: Partial<Record<AppName, string[] | Error>>): ScopeSourc
 describe("checking the sign-in at tunelo login", () => {
   test("every app holds what it needs: complete", async () => {
     const s = source({});
-    expect(await checkSignIn(s)).toEqual({ kind: "complete" });
+    expect(await checkSignIn(s, "on")).toEqual({ kind: "complete" });
     expect(s.asked).toEqual(["tunnel", "chat", "localman", "kb", "hanhtrinh"]);
+    expect(s.required.hanhtrinh).toEqual(["ht:read", "ht:write"]);
+    expect(s.required.chat).toEqual(APP_SCOPES.chat);
+  });
+
+  test("Hành Trình off: the check skips it, a grant without it is complete", async () => {
+    const s = source({ hanhtrinh: new ResourceNotGrantedError("https://hanhtrinh.example/mcp") });
+    expect(await checkSignIn(s, "off")).toEqual({ kind: "complete" });
+    expect(s.asked).toEqual(["tunnel", "chat", "localman", "kb"]);
+  });
+
+  test("Hành Trình money: ht:money is required, so a grant without it is lacking", async () => {
+    const s = source({ hanhtrinh: ["ht:money"] });
+    expect(await checkSignIn(s, "money")).toEqual({ kind: "lacking", gaps: [{ app: "hanhtrinh", missing: ["ht:money"] }] });
+    expect(s.required.hanhtrinh).toEqual(["ht:read", "ht:write", "ht:money"]);
+  });
+
+  test("Hành Trình money outside the grant: every scope of the level is missing", async () => {
+    const s = source({ hanhtrinh: new ResourceNotGrantedError("https://hanhtrinh.example/mcp") });
+    expect(await checkSignIn(s, "money")).toEqual({ kind: "lacking", gaps: [{ app: "hanhtrinh", missing: ["ht:read", "ht:write", "ht:money"] }] });
   });
 
   test("Chat lacking the Knowledge Base scopes, and an app outside the grant, are gaps", async () => {
     const s = source({ chat: ["kb:read", "kb:write"], hanhtrinh: new ResourceNotGrantedError("https://hanhtrinh.example/mcp") });
-    const check = await checkSignIn(s);
+    const check = await checkSignIn(s, "on");
     expect(check).toEqual({
       kind: "lacking",
       gaps: [
@@ -41,17 +63,17 @@ describe("checking the sign-in at tunelo login", () => {
   });
 
   test("a session that is gone needs a sign-in", async () => {
-    expect(await checkSignIn(source({ tunnel: new SessionExpiredError("expired") }))).toEqual({ kind: "expired" });
+    expect(await checkSignIn(source({ tunnel: new SessionExpiredError("expired") }), "on")).toEqual({ kind: "expired" });
   });
 
   test("an IdP that fails keeps the session: unknown, and the other apps are not asked", async () => {
     const s = source({ tunnel: new Error("fetch failed") });
-    expect(await checkSignIn(s)).toEqual({ kind: "unknown", reason: "fetch failed" });
+    expect(await checkSignIn(s, "on")).toEqual({ kind: "unknown", reason: "fetch failed" });
     expect(s.asked).toEqual(["tunnel"]);
   });
 
   test("an IdP that does not answer in time keeps the session", async () => {
     const slow: ScopeSource = { missingScopes: () => new Promise(() => undefined) };
-    expect(await checkSignIn(slow, { limitMs: 5 })).toEqual({ kind: "unknown", reason: "the identity provider did not answer in time" });
+    expect(await checkSignIn(slow, "on", { limitMs: 5 })).toEqual({ kind: "unknown", reason: "the identity provider did not answer in time" });
   });
 });

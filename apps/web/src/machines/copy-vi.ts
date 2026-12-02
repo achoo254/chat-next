@@ -833,6 +833,7 @@ export const viMachines = {
 			profile_remove: "xoá tài khoản AI",
 			profile_accept: "nhận tài khoản AI mới cho một mục đã lưu",
 			local_forward: "đổi chuyển tiếp localhost",
+			hanhtrinh_access: "đổi quyền Hành Trình của AI",
 			secret_add: "nhập bí mật cho",
 			secret_use: "dùng bí mật ở",
 			secret_remove: "xoá bí mật của",

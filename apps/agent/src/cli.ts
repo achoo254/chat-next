@@ -12,6 +12,7 @@ import { ConfigStore, configDir } from "./config.ts";
 import { callControl, controlPid, serveControl } from "./control-socket.ts";
 import { registerLocalForwardCommand } from "./commands/config.ts";
 import { logout } from "./commands/logout.ts";
+import { registerHanhtrinhAccessCommand } from "./commands/hanhtrinh-access.ts";
 import { registerMcpLocalWritesCommand } from "./commands/mcp-local-writes.ts";
 import { registerObservatoryCommand } from "./commands/observatory-command.ts";
 import { status } from "./commands/status.ts";
@@ -22,6 +23,7 @@ import { CHAT_SERVER } from "./machine-api.ts";
 import { logFile, tailLog } from "./log-tail.ts";
 import { registerMcpCommand } from "./mcp/cli-mcp-command.js";
 import { McpHost, type McpHostOptions } from "./mcp/mcp-host.js";
+import { servedGroups } from "./mcp/served-groups.ts";
 import { serveSessionMcp } from "./mcp/session-mcp-http.ts";
 import { goOnline } from "./online.ts";
 import { startService, stopService } from "./service.ts";
@@ -89,7 +91,7 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   let sessionUrl: (threadId: string) => string | undefined = () => undefined;
   const mcp = new McpHost(dir, {
     log,
-    enabledGroups: () => config.get().mcpGroups,
+    enabledGroups: () => servedGroups(config.get()),
     sessionBypassed: (threadId) => sessionBypassed(threadId),
     browser: () => browser(),
     advisor: () => advisor(),
@@ -335,6 +337,7 @@ export function buildProgram(): Command {
   const configCommand = registerConfigCommand(program);
   registerLocalForwardCommand(configCommand, exits);
   registerMcpLocalWritesCommand(configCommand, exits);
+  registerHanhtrinhAccessCommand(configCommand, exits);
   registerCaptureHotkeyCommand(configCommand, exits);
   return program;
 }

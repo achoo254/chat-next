@@ -69,6 +69,12 @@ export type AgentConfig = {
   advisorAuto?: boolean;
   /** The MCP tool groups served on this machine (mcp/groups.ts); unset is all of them. */
   mcpGroups?: ("tunnel" | "chat" | "localman" | "kb" | "hanhtrinh")[];
+  /**
+   * What `tunelo login` asks Hành Trình for on this machine and whether its
+   * tools are served (`tunelo config hanhtrinh`): off, on (read and write) or
+   * money (also income and salary). Unset is off.
+   */
+  hanhtrinhAccess?: HanhtrinhAccess;
   /** The user's projects on this machine (projects/projects.ts), in their order. */
   projects?: ProjectRecord[];
   /** The usage rules switched on or off by the user (usage/rules.ts), by rule code; unset rules keep their default. */
@@ -83,6 +89,16 @@ export type AgentConfig = {
   /** Observatory (observatory/observatory-service.ts). */
   observatory?: ObservatoryConfig;
 };
+
+/** The levels of Hành Trình access on a machine (AgentConfig.hanhtrinhAccess). */
+export const HANHTRINH_ACCESS_LEVELS = ["off", "on", "money"] as const;
+export type HanhtrinhAccess = (typeof HANHTRINH_ACCESS_LEVELS)[number];
+
+/** The machine's Hành Trình access: config.json is read as untrusted, so anything but a known level is off. */
+export function hanhtrinhAccessOf(config: Pick<AgentConfig, "hanhtrinhAccess">): HanhtrinhAccess {
+  const level: unknown = config.hanhtrinhAccess;
+  return level === "on" || level === "money" ? level : "off";
+}
 
 export type ObservatoryConfig = {
   /** The master switch; unset is on. */

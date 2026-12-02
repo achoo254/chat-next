@@ -6,7 +6,9 @@
  *
  * `tunelo login` signs in as the client `tunelo-agent` for every resource
  * at once (a sign-in before the Knowledge Base holds the first three only, one before Hành Trình
- * the first four: each asks `tunelo login` again for the app it lacks). A session of the client `tunelo-cli` (taken over from an
+ * the first four: each asks `tunelo login` again for the app it lacks). Hành
+ * Trình is asked for only when the machine turned it on (`tunelo config
+ * hanhtrinh`). A session of the client `tunelo-cli` (taken over from an
  * older install) holds the tunnel only and stays in use until such a sign-in
  * replaces it. The session records the resources its grant holds, and a
  * token is never asked for another one: the IdP answers that with
@@ -44,6 +46,7 @@ import {
 	withFileLock,
 	writePrivateFile,
 } from "@tunelo/client";
+import type { HanhtrinhAccess } from "../config.ts";
 import { KeyStoreUnavailableError, seal, unseal } from "../keystore.ts";
 
 export { SessionExpiredError } from "@tunelo/client";
@@ -52,13 +55,39 @@ export const SESSION_FILE = "session.json";
 
 /** The OAuth client of `tunelo login`: one grant for the tunnel, Chat, Localman, the Knowledge Base and Hành Trình. */
 export const AGENT_CLIENT_ID = "tunelo-agent";
-/** Everything `tunelo-agent` asks for (the IdP grants this client no more). */
-export const AGENT_SCOPE =
-	"openid offline_access email tunnels:open tunnels:read chat:read chat:write machines:write mock:read mock:write client:read client:write client:send kb:read kb:write ht:read ht:write";
+/** What `tunelo-agent` asks for on every machine; Hành Trình's scopes depend on the machine's level (agentScopeFor). */
+const AGENT_BASE_SCOPE =
+	"openid offline_access email tunnels:open tunnels:read chat:read chat:write machines:write mock:read mock:write client:read client:write client:send kb:read kb:write";
 
 /** The apps of the one sign-in. */
 export const APPS = ["tunnel", "chat", "localman", "kb", "hanhtrinh"] as const;
 export type AppName = (typeof APPS)[number];
+
+/** Hành Trình's scopes by the machine's level: `ht:money` lets a token read income and salary. */
+const HANHTRINH_SCOPES: Record<HanhtrinhAccess, readonly string[]> = {
+	off: [],
+	on: ["ht:read", "ht:write"],
+	money: ["ht:read", "ht:write", "ht:money"],
+};
+
+/**
+ * Everything `tunelo login` asks for at Hành Trình access `level` (the IdP
+ * grants this client no more). Always the full set of the level, never only
+ * what a grant lacks: see APP_SCOPES.
+ */
+export function agentScopeFor(level: HanhtrinhAccess): string {
+	return [AGENT_BASE_SCOPE, ...HANHTRINH_SCOPES[level]].join(" ");
+}
+
+/** The apps `tunelo login` signs in for at Hành Trình access `level`: Hành Trình only when it is not off. */
+export function agentAppsFor(level: HanhtrinhAccess): AppName[] {
+	return APPS.filter((app) => app !== "hanhtrinh" || level !== "off");
+}
+
+/** The scopes the token of `app` must carry at Hành Trình access `level` (sign-in-check.ts). */
+export function requiredScopesFor(app: AppName, level: HanhtrinhAccess): readonly string[] {
+	return app === "hanhtrinh" ? HANHTRINH_SCOPES[level] : APP_SCOPES[app];
+}
 
 /**
  * The apps of a `tunelo-agent` sign-in from before the session recorded its
@@ -84,9 +113,10 @@ export function appResources(issuer: string): Record<AppName, string> {
 }
 
 /**
- * The scopes tunelo needs in each app's access token. `tunelo login` always
- * asks for all of AGENT_SCOPE: a sign-in that asks only for what is missing
- * gets a grant holding only that, and the IdP revokes the full grant.
+ * The scopes tunelo needs in each app's access token (Hành Trình's at access
+ * `on`; requiredScopesFor gives them by level). `tunelo login` always asks
+ * for all of agentScopeFor(level): a sign-in that asks only for what is
+ * missing gets a grant holding only that, and the IdP revokes the full grant.
  */
 export const APP_SCOPES: Record<AppName, readonly string[]> = {
 	tunnel: ["tunnels:open", "tunnels:read"],

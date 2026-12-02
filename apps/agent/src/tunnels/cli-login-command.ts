@@ -7,11 +7,11 @@ import {
 } from "@tunelo/client";
 import type { Command } from "commander";
 import { type MachineSetupDeps, connectMachine, defaultMachineSetupDeps, serviceProblem } from "../commands/login.ts";
-import { configDir } from "../config.ts";
+import { ConfigStore, type HanhtrinhAccess, configDir, hanhtrinhAccessOf } from "../config.ts";
 import { pollAgentTokens, startAgentAuthorization } from "../identity/agent-login.ts";
 import { updateSettings } from "../identity/cli-settings.ts";
 import { checkSignIn, describeGaps } from "../identity/sign-in-check.ts";
-import { AGENT_CLIENT_ID, accountLabel, appResources, identitySession } from "../identity/session.ts";
+import { AGENT_CLIENT_ID, type AppName, accountLabel, agentAppsFor, appResources, identitySession } from "../identity/session.ts";
 import { getApiBaseUrl, verifyKey } from "./api-client.js";
 import { openBrowser } from "./open-browser.js";
 import { printServerMigration, resolveServerUrl } from "./server-url.js";
@@ -63,14 +63,29 @@ function issuerFor(serverUrl: string): string {
 	).replace(/\/+$/, "");
 }
 
+/** How the approval line names the apps asked for; the Knowledge Base is part of Chat's entry. */
+function approvalApps(level: HanhtrinhAccess): string {
+	const names: Record<AppName, string | undefined> = {
+		tunnel: "Tunelo",
+		chat: "Chat and its Knowledge Base",
+		localman: "Localman",
+		kb: undefined,
+		hanhtrinh: level === "money" ? "Hành Trình with income and salary" : "Hành Trình",
+	};
+	return agentAppsFor(level)
+		.map((app) => names[app])
+		.filter((name) => name !== undefined)
+		.join(", ");
+}
+
 /**
- * Device sign-in at `issuer` as `tunelo-agent`, for the tunnel, Chat and
- * Localman at once. The current session (an older `tunelo-cli` one
+ * Device sign-in at `issuer` as `tunelo-agent`, for every app of Hành Trình
+ * access `level` at once (agentAppsFor). The current session (an older `tunelo-cli` one
  * included) stays in use until the new one is saved, and its grant is
  * revoked only then: a failed or abandoned sign-in leaves it working.
  * Rejects with the reason; the caller decides how to end.
  */
-async function deviceLogin(issuer: string): Promise<string> {
+async function deviceLogin(issuer: string, level: HanhtrinhAccess): Promise<string> {
 	const endpoints = await discover(issuer).catch((err: Error) => {
 		throw new Error(`Could not reach ${issuer}: ${err.message}`);
 	});
@@ -78,12 +93,13 @@ async function deviceLogin(issuer: string): Promise<string> {
 		endpoints,
 		issuer,
 		deviceNameForIdp(hostname()),
+		level,
 	);
 
 	// The IdP fills the code in only for a browser at the same address as this
 	// machine; elsewhere the page asks for the code shown here.
 	console.log();
-	console.log("  Approve this machine in the browser (Tunelo, Chat and its Knowledge Base, Localman, Hành Trình):");
+	console.log(`  Approve this machine in the browser (${approvalApps(level)}):`);
 	console.log(`  ${authorization.verificationUriComplete ?? authorization.verificationUri}`);
 	console.log(`  Code: ${authorization.userCode} (type it if the page asks; open ${authorization.verificationUri} on another device)`);
 	console.log();
@@ -97,7 +113,7 @@ async function deviceLogin(issuer: string): Promise<string> {
 		tokens,
 		resources.tunnel,
 		AGENT_CLIENT_ID,
-		Object.values(resources),
+		agentAppsFor(level).map((app) => resources[app]),
 	);
 	if (revokeError) {
 		console.error(
@@ -110,7 +126,7 @@ async function deviceLogin(issuer: string): Promise<string> {
 /**
  * Signs this machine in for `serverUrl` unless it already is (or `force`).
  * "Already" means every app's real access token carries the scopes tunelo
- * needs (sign-in-check.ts); otherwise the sign-in asks again for all of them,
+ * needs at the machine's Hành Trình access (sign-in-check.ts); otherwise the sign-in asks again for all of them,
  * never only the missing ones. Resolves with the account (its email, else its
  * id), and whether a sign-in happened now; rejects when the sign-in fails
  * (the stored session is then unchanged).
@@ -120,6 +136,7 @@ export async function signInForServer(
 	force = false,
 ): Promise<{ account: string; signedInNow: boolean }> {
 	const issuer = issuerFor(serverUrl);
+	const level = hanhtrinhAccessOf(new ConfigStore(configDir()).get());
 	const session = identitySession(configDir());
 	const existing = session.info();
 	// Another IdP: its session replaces this one (one session). A stored
@@ -131,7 +148,7 @@ export async function signInForServer(
 		!force &&
 		(await session.isUsable())
 	) {
-		const check = await checkSignIn(session);
+		const check = await checkSignIn(session, level);
 		if (check.kind === "complete" || check.kind === "unknown") {
 			if (check.kind === "unknown") {
 				console.log(`  Could not check what this sign-in allows now (${check.reason}); keeping it.`);
@@ -146,9 +163,9 @@ export async function signInForServer(
 			console.log("  Signing in again for everything tunelo needs.");
 		}
 	}
-	const account = await deviceLogin(issuer);
+	const account = await deviceLogin(issuer, level);
 	// Asked once per run: approving again would not change what the IdP grants.
-	const after = await checkSignIn(session);
+	const after = await checkSignIn(session, level);
 	if (after.kind === "lacking") {
 		for (const line of describeGaps(after.gaps)) {
 			console.error(`  The identity provider did not grant it: ${line}.`);
