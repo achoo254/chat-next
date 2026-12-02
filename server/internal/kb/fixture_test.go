@@ -152,7 +152,8 @@ func (f *fixture) doc(owner int64, title, markdown string) Document {
 	return d
 }
 
-// publish makes a document public (sharing has no service call yet).
+// publish makes a document public directly (SetPublication logs nothing
+// for it, and tests that need many publish this way).
 func (f *fixture) publish(id string) {
 	f.exec(`UPDATE kb.documents SET is_public = true WHERE id = $1`, id)
 }

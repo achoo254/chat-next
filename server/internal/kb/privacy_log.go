@@ -97,6 +97,12 @@ const (
 	// EventMemorySensitiveOff: User stopped AI from keeping and reading
 	// sensitive memory topics.
 	EventMemorySensitiveOff = "memory-sensitive-off"
+	// EventUnpublish: the document stopped being public at At, and its
+	// share links stopped with it.
+	EventUnpublish = "unpublish"
+	// EventRevokeLinks: the share links the document had at At stopped
+	// (revoked, or replaced by a new one).
+	EventRevokeLinks = "revoke-links"
 )
 
 // Event is the least that replays a change: ids, its kind and its time,
