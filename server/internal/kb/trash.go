@@ -26,6 +26,12 @@ const day = 24 * time.Hour
 // logged (EventTrash, with its time): a restored copy keeps it in the trash
 // and its 30 days running.
 func (s *Service) TrashDocument(ctx context.Context, v Viewer, id, opID string) (Document, error) {
+	return s.trashDocument(ctx, v, id, opID, false)
+}
+
+// trashDocument is TrashDocument; for ai, the document must be one AI may
+// touch.
+func (s *Service) trashDocument(ctx context.Context, v Viewer, id, opID string, ai bool) (Document, error) {
 	req := struct {
 		ID string `json:"id"`
 	}{id}
@@ -33,6 +39,11 @@ func (s *Service) TrashDocument(ctx context.Context, v Viewer, id, opID string) 
 		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
 		if err != nil {
 			return Document{}, err
+		}
+		if ai {
+			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+				return Document{}, err
+			}
 		}
 		if err := s.moveToTrash(ctx, tx, rec, []string{d.ID}); err != nil {
 			return Document{}, err
@@ -60,6 +71,12 @@ func (s *Service) moveToTrash(ctx context.Context, tx pgx.Tx, rec *recorder, ids
 // RestoreFromTrash takes v's document out of the trash, as it was (scope,
 // collection and publication unchanged; share links stay revoked).
 func (s *Service) RestoreFromTrash(ctx context.Context, v Viewer, id, opID string) (Document, error) {
+	return s.restoreFromTrash(ctx, v, id, opID, false)
+}
+
+// restoreFromTrash is RestoreFromTrash; for ai, the document must be one AI
+// may touch.
+func (s *Service) restoreFromTrash(ctx context.Context, v Viewer, id, opID string, ai bool) (Document, error) {
 	req := struct {
 		ID string `json:"id"`
 	}{id}
@@ -67,6 +84,11 @@ func (s *Service) RestoreFromTrash(ctx context.Context, v Viewer, id, opID strin
 		d, err := s.ownDocument(ctx, tx, v, id, trashed)
 		if err != nil {
 			return Document{}, err
+		}
+		if ai {
+			if err := s.aiTouchable(ctx, tx, d.ID); err != nil {
+				return Document{}, err
+			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET deleted_at = NULL WHERE id = $1`, d.ID); err != nil {
 			return Document{}, fmt.Errorf("kb: restore document: %w", err)

@@ -308,7 +308,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
-	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), logger)
+	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), kbSvc, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -419,8 +419,9 @@ func newWatcher(cfg config.Config, st *store.Store, chatSvc *chat.Service, hookS
 
 // newMCP sets up the MCP endpoint (/mcp, ADR 0012): its resource is
 // CHAT_PUBLIC_URL + /mcp, the audience of the IdP access tokens it takes.
+// kbSvc (nil while KB_ENABLED is off) adds the knowledge base tools.
 func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Origins, limiter ratelimit.Limiter,
-	services *rpc.InProcess, logger *slog.Logger,
+	services *rpc.InProcess, kbSvc *kb.Service, logger *slog.Logger,
 ) (*chatmcp.Handler, error) {
 	names, err := brand.Load()
 	if err != nil {
@@ -430,7 +431,7 @@ func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Ori
 		Resource: cfg.PublicOrigin() + "/mcp", Issuer: cfg.OIDCIssuer, ResourceName: names.AppName + " MCP",
 		TenantID: cfg.TenantID, IdP: idp, Store: st, Services: services, Limiter: limiter,
 		AllowOrigin: origins.Allowed, SessionKey: cfg.SessionKey, Operators: cfg.OperatorUserIDs,
-		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, Logger: logger.With("component", "mcp"),
+		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, KB: kbSvc, Logger: logger.With("component", "mcp"),
 	})
 }
 

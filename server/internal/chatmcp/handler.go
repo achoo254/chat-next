@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"app.local/server/internal/auth"
+	"app.local/server/internal/kb"
 	"app.local/server/internal/ratelimit"
 	"app.local/server/internal/rpc"
 	"app.local/server/internal/store"
@@ -56,7 +57,11 @@ type Config struct {
 	// infrastructure tools read; both empty turns those tools off.
 	VictoriaMetricsURL string
 	VictoriaLogsURL    string
-	Logger             *slog.Logger
+	// KB is the knowledge base (nil while KB_ENABLED is off: no kb_ tool).
+	// Its tools need kb:read or kb:write, which only the tunelo agent can
+	// get and which are not published in the metadata.
+	KB     *kb.Service
+	Logger *slog.Logger
 }
 
 // Handler serves /mcp and its Protected Resource Metadata.
@@ -67,7 +72,9 @@ type Handler struct {
 	toolScopes  map[string]string
 	schemas     *mcp.SchemaCache
 	victoria    *victoria
-	mcp         http.Handler
+	// webOrigin is the chat's web origin, which the kb_ tools link to.
+	webOrigin string
+	mcp       http.Handler
 }
 
 // New returns the endpoint.
@@ -94,8 +101,9 @@ func New(cfg Config) (*Handler, error) {
 		toolScopes:  map[string]string{},
 		schemas:     mcp.NewSchemaCache(),
 		victoria:    vic,
+		webOrigin:   origin,
 	}
-	for _, t := range allTools() {
+	for _, t := range h.tools() {
 		h.toolScopes[t.name] = t.scope
 	}
 	// serveMCP builds the request's server once (the SDK asks for it more
@@ -160,7 +168,7 @@ func (h *Handler) serveMCP(w http.ResponseWriter, r *http.Request) {
 		h.challenge(w, http.StatusUnauthorized, "invalid_token", "the access token is invalid or expired", baseScopes)
 		return
 	}
-	if !slices.ContainsFunc(allScopes, tok.HasScope) {
+	if !slices.ContainsFunc(h.knownScopes(), tok.HasScope) {
 		h.challenge(w, http.StatusForbidden, "insufficient_scope", "the token carries no chat scope", baseScopes)
 		return
 	}
@@ -226,7 +234,8 @@ func (h *Handler) checkToolScope(w http.ResponseWriter, r *http.Request, tok aut
 	if !known || tok.HasScope(need) {
 		return true // unknown tools get the SDK's error; tools check their scope again
 	}
-	scopes := slices.DeleteFunc(slices.Clone(allScopes), func(s string) bool { return s != need && !tok.HasScope(s) })
+	// The kb scopes are asked for only by name here, never published.
+	scopes := slices.DeleteFunc(h.knownScopes(), func(s string) bool { return s != need && !tok.HasScope(s) })
 	h.challenge(w, http.StatusForbidden, "insufficient_scope",
 		fmt.Sprintf("tool %s needs the %s scope", name, need), scopes)
 	return false

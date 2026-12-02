@@ -72,7 +72,16 @@ var kbErrorCodes = []struct {
 	{kb.ErrUndoUsed, connect.CodeFailedPrecondition, "kb_undo_used"},
 	{kb.ErrUndoStale, connect.CodeFailedPrecondition, "kb_undo_stale"},
 	{kb.ErrPDFBlocked, connect.CodeFailedPrecondition, "kb_pdf_blocked"},
+	{kb.ErrShared, connect.CodePermissionDenied, "kb_shared"},
+	{kb.ErrSecret, connect.CodeInvalidArgument, "kb_secret_detected"},
+	{kb.ErrNeverKept, connect.CodeInvalidArgument, "kb_never_remembered"},
+	{kb.ErrMemoryPaused, connect.CodeFailedPrecondition, "kb_memory_paused"},
+	{kb.ErrSensitiveOff, connect.CodeFailedPrecondition, "kb_sensitive_off"},
+	{kb.ErrTopicUnavailable, connect.CodeFailedPrecondition, "kb_topic_unavailable"},
 }
+
+// KBError is kbError for the MCP tools, which answer the same code words.
+func KBError(err error) error { return kbError(err) }
 
 // kbError maps an error of package kb to a Connect error whose message
 // starts with its code word; anything else passes through (an internal

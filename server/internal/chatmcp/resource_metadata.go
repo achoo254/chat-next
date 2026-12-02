@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -18,6 +19,12 @@ const (
 	// holds it only when it registered it and the user approved it on a
 	// consent page that warns about it; its tools also need a confirm token.
 	ScopeBotsAdmin = "bots:admin"
+	// ScopeKBRead and ScopeKBWrite are the knowledge base tools'. Only the
+	// tunelo agent client can get them (auth-next); they are never
+	// published, since a dynamically registered client registers every
+	// published scope.
+	ScopeKBRead  = "kb:read"
+	ScopeKBWrite = "kb:write"
 )
 
 // baseScopes are asked for when a client connects (the 401 challenge);
@@ -27,6 +34,19 @@ var baseScopes = []string{ScopeChatRead, ScopeChatWrite, ScopeBotsRead, ScopeBot
 // allScopes are advertised in the resource metadata, so a client registers
 // them all and can step up to bots:admin later.
 var allScopes = append(append([]string{}, baseScopes...), ScopeBotsAdmin)
+
+// kbScopes are the unpublished scopes of the knowledge base tools.
+var kbScopes = []string{ScopeKBRead, ScopeKBWrite}
+
+// knownScopes are the scopes a token may hold to use the endpoint: the
+// published ones, and the kb ones while the knowledge base is on.
+func (h *Handler) knownScopes() []string {
+	out := slices.Clone(allScopes)
+	if h.cfg.KB != nil {
+		out = append(out, kbScopes...)
+	}
+	return out
+}
 
 // Well-known paths of the Protected Resource Metadata (RFC 9728): the root
 // one and the one for the /mcp resource path.
