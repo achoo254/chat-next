@@ -32,19 +32,23 @@ beforeEach(async () => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function fakeSession(info: SessionInfo | undefined): AppSession & { asked: AppName[] } {
+function fakeSession(info: SessionInfo | undefined): AppSession & { asked: AppName[]; signIn: string } {
   const asked: AppName[] = [];
   const agent = info?.clientId === "tunelo-agent";
-  return {
+  const session = {
     asked,
+    /** The current sign-in's generation; a test changes it to sign in again. */
+    signIn: "sign-in-1",
     info: () => info,
-    covers: (app) => info !== undefined && (agent || app === "tunnel"),
-    getAppToken: async (app) => {
+    generation: () => (info ? session.signIn : undefined),
+    covers: (app: AppName) => info !== undefined && (agent || app === "tunnel"),
+    getAppToken: async (app: AppName) => {
       asked.push(app);
       if (!agent && app !== "tunnel") throw new ResourceNotGrantedError(app);
       return `token-${app}`;
     },
   };
+  return session;
 }
 
 const missingAccount = () => new MachineApiError("failed_precondition", "chat_account_missing: this account has not opened the chat yet");
@@ -148,17 +152,110 @@ describe("registration status", () => {
     expect(s.registration.report().chat.status).toBe("ok");
   });
 
-  test("a registered machine is not registered again: tunelo login keeps its id and secret", async () => {
+  test("without a new sign-in a registered machine is not registered again: tunelo login keeps its id and secret", async () => {
+    const s = setup(AGENT);
+    s.config.update((c) => {
+      c.machineId = "3";
+      c.machineSecret = "o".repeat(43);
+      c.machineSignIn = "sign-in-1";
+    });
+    s.registration.start();
+    s.registration.retryNow(false);
+    await settle();
+    expect(s.register).not.toHaveBeenCalled();
+    expect(s.config.get()).toMatchObject({ machineId: "3", machineSecret: "o".repeat(43) });
+    expect(s.registration.report().chat).toEqual({ status: "ok", detail: "in AI Agent (machine 3)" });
+  });
+
+  test("a machine registered before the sign-in was recorded takes the current one at start, without registering", async () => {
     const s = setup(AGENT);
     s.config.update((c) => {
       c.machineId = "3";
       c.machineSecret = "o".repeat(43);
     });
     s.registration.start();
-    s.registration.retryNow(true);
+    await settle();
+    // Registering here could add back a machine removed on the web while the service was down.
+    expect(s.register).not.toHaveBeenCalled();
+    expect(s.config.get().machineSignIn).toBe("sign-in-1");
+  });
+
+  test("a new sign-in registers the machine again: Chat gets the new grant, and the new secret is in use at once", async () => {
+    const seen: (string | undefined)[] = [];
+    const s = setup(AGENT, { register: async () => ({ machineId: "3", machineSecret: "n".repeat(43) }) });
+    s.registered.mockImplementation(() => seen.push(s.config.get().machineSecret));
+    s.config.update((c) => {
+      c.machineId = "3";
+      c.machineSecret = "o".repeat(43);
+    });
+    s.registration.start();
     await settle();
     expect(s.register).not.toHaveBeenCalled();
-    expect(s.config.get()).toMatchObject({ machineId: "3", machineSecret: "o".repeat(43) });
+    // `tunelo login` signed in again (a new grant), then asks the service to try now.
+    s.session.signIn = "sign-in-2";
+    s.registration.retryNow(true);
+    expect(s.registration.report().chat).toEqual({ status: "waiting", detail: "giving Chat this machine's new sign-in" });
+    await settle();
+    expect(s.register).toHaveBeenCalledTimes(1);
+    expect(s.register).toHaveBeenCalledWith("token-chat", machineKey, "3.0.0");
+    expect(s.config.get()).toMatchObject({ machineId: "3", machineSecret: "n".repeat(43), machineSignIn: "sign-in-2" });
+    // Saved before anything hears of it: every caller reads the config, so none uses the old secret after this.
+    expect(seen).toEqual(["n".repeat(43)]);
+    expect(s.registration.report().chat).toEqual({ status: "ok", detail: "in AI Agent (machine 3)" });
+    // Done once: the next try with the same sign-in registers nothing.
+    s.registration.retryNow(false);
+    await settle();
+    expect(s.register).toHaveBeenCalledTimes(1);
+  });
+
+  test("a sign-in made while the service was down is given to Chat at the service's start", async () => {
+    const s = setup(AGENT, { register: async () => ({ machineId: "3", machineSecret: "n".repeat(43) }) });
+    s.config.update((c) => {
+      c.machineId = "3";
+      c.machineSecret = "o".repeat(43);
+      c.machineSignIn = "sign-in-0";
+    });
+    s.registration.start();
+    await settle();
+    expect(s.register).toHaveBeenCalledTimes(1);
+    expect(s.config.get()).toMatchObject({ machineSecret: "n".repeat(43), machineSignIn: "sign-in-1" });
+  });
+
+  test("tunelo login registers again even when the start already took the sign-in as its own", async () => {
+    const s = setup(AGENT, { register: async () => ({ machineId: "3", machineSecret: "n".repeat(43) }) });
+    s.config.update((c) => {
+      c.machineId = "3";
+      c.machineSecret = "o".repeat(43);
+    });
+    s.registration.start();
+    await settle();
+    s.registration.retryNow(true);
+    await settle();
+    expect(s.register).toHaveBeenCalledTimes(1);
+    expect(s.config.get().machineSecret).toBe("n".repeat(43));
+  });
+
+  test("registering again fails: the machine keeps its secret and stays in AI Agent, and tries again with backoff", async () => {
+    let fail = true;
+    const s = setup(AGENT, {
+      register: async () => {
+        if (fail) throw new Error("fetch failed");
+        return { machineId: "3", machineSecret: "n".repeat(43) };
+      },
+    });
+    s.config.update((c) => {
+      c.machineId = "3";
+      c.machineSecret = "o".repeat(43);
+      c.machineSignIn = "sign-in-0";
+    });
+    s.registration.start();
+    await settle();
+    expect(s.config.get()).toMatchObject({ machineSecret: "o".repeat(43), machineSignIn: "sign-in-0" });
+    expect(s.registration.report().chat).toMatchObject({ status: "ok", detail: expect.stringContaining("new sign-in failed") });
+    expect(s.timers.map((t) => t.ms)).toEqual([60_000]);
+    fail = false;
+    await s.fire();
+    expect(s.config.get()).toMatchObject({ machineSecret: "n".repeat(43), machineSignIn: "sign-in-1" });
     expect(s.registration.report().chat).toEqual({ status: "ok", detail: "in AI Agent (machine 3)" });
   });
 

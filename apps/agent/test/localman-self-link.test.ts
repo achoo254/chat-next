@@ -25,6 +25,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 function session(info: SessionInfo | undefined, covers: (app: AppName) => boolean = () => true): AppSession {
   return {
     info: () => info,
+    generation: () => (info ? "sign-in-1" : undefined),
     covers: (app) => info !== undefined && covers(app),
     getAppToken: async (app) => {
       if (!covers(app)) throw new ResourceNotGrantedError(app);

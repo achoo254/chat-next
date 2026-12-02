@@ -10,6 +10,7 @@ import { type MachineSetupDeps, connectMachine, defaultMachineSetupDeps, service
 import { configDir } from "../config.ts";
 import { pollAgentTokens, startAgentAuthorization } from "../identity/agent-login.ts";
 import { updateSettings } from "../identity/cli-settings.ts";
+import { checkSignIn, describeGaps } from "../identity/sign-in-check.ts";
 import { AGENT_CLIENT_ID, accountLabel, appResources, identitySession } from "../identity/session.ts";
 import { getApiBaseUrl, verifyKey } from "./api-client.js";
 import { openBrowser } from "./open-browser.js";
@@ -82,7 +83,7 @@ async function deviceLogin(issuer: string): Promise<string> {
 	// The IdP fills the code in only for a browser at the same address as this
 	// machine; elsewhere the page asks for the code shown here.
 	console.log();
-	console.log("  Approve this machine in the browser (Tunelo, Chat, Localman and Knowledge Base):");
+	console.log("  Approve this machine in the browser (Tunelo, Chat and its Knowledge Base, Localman, Hành Trình):");
 	console.log(`  ${authorization.verificationUriComplete ?? authorization.verificationUri}`);
 	console.log(`  Code: ${authorization.userCode} (type it if the page asks; open ${authorization.verificationUri} on another device)`);
 	console.log();
@@ -108,8 +109,11 @@ async function deviceLogin(issuer: string): Promise<string> {
 
 /**
  * Signs this machine in for `serverUrl` unless it already is (or `force`).
- * Resolves with the account (its email, else its id), and whether a sign-in happened now; rejects
- * when the sign-in fails (the stored session is then unchanged).
+ * "Already" means every app's real access token carries the scopes tunelo
+ * needs (sign-in-check.ts); otherwise the sign-in asks again for all of them,
+ * never only the missing ones. Resolves with the account (its email, else its
+ * id), and whether a sign-in happened now; rejects when the sign-in fails
+ * (the stored session is then unchanged).
  */
 export async function signInForServer(
 	serverUrl: string,
@@ -127,12 +131,29 @@ export async function signInForServer(
 		!force &&
 		(await session.isUsable())
 	) {
-		console.log(
-			`  Already signed in (${accountLabel(existing)}). Use --force to sign in again.`,
-		);
-		return { account: accountLabel(existing), signedInNow: false };
+		const check = await checkSignIn(session);
+		if (check.kind === "complete" || check.kind === "unknown") {
+			if (check.kind === "unknown") {
+				console.log(`  Could not check what this sign-in allows now (${check.reason}); keeping it.`);
+			}
+			console.log(
+				`  Already signed in (${accountLabel(existing)}). Use --force to sign in again.`,
+			);
+			return { account: accountLabel(existing), signedInNow: false };
+		}
+		if (check.kind === "lacking") {
+			for (const line of describeGaps(check.gaps)) console.log(`  ${line}.`);
+			console.log("  Signing in again for everything tunelo needs.");
+		}
 	}
 	const account = await deviceLogin(issuer);
+	// Asked once per run: approving again would not change what the IdP grants.
+	const after = await checkSignIn(session);
+	if (after.kind === "lacking") {
+		for (const line of describeGaps(after.gaps)) {
+			console.error(`  The identity provider did not grant it: ${line}.`);
+		}
+	}
 	return { account, signedInNow: true };
 }
 

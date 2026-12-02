@@ -3,7 +3,9 @@
 // starts at login, and it, never this command, adds the machine to the
 // account's "AI Agent" in Chat; this command only asks it to try now and
 // waits until Chat lists the machine. Running it again on a connected
-// machine checks and reports: nothing is registered again, no secret changes.
+// machine without a new sign-in checks and reports: nothing is registered
+// again, no secret changes. After a new sign-in the service registers the
+// machine again, so Chat holds the new grant (registration-status.ts).
 //
 // A machine that cannot run the service at all (Linux without a systemd user
 // session) is told so before the sign-in, which then still serves tunnels.

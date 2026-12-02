@@ -6,6 +6,12 @@
 // same key takes the machine's row back. A machine the owner removed on the
 // web stays out until the next `tunelo login` (its sign-in was revoked too).
 //
+// A new sign-in registers the machine again, even when it is in AI Agent:
+// Chat keeps the grant of the sign-in the machine registered with and
+// revokes that one when the machine is removed, so it must learn the new
+// grant. Registering again gives a new machine secret, saved at once: the
+// service reads the secret from the config at every call (online.ts).
+//
 // Chat failing never touches the tunnel: an account that has not opened
 // Chat yet, a server error or an old binary only set Chat's state and try
 // again later, 1 minute after the first failure, doubling up to 1 hour, and
@@ -35,6 +41,8 @@ export function retryDelay(failures: number): number {
 /** What the registration needs of the session: never a refresh token. */
 export interface AppSession {
   info(): SessionInfo | undefined;
+  /** Changes with every new sign-in, never with a refresh. */
+  generation(): string | undefined;
   covers(app: AppName): boolean;
   getAppToken(app: AppName): Promise<string>;
 }
@@ -105,6 +113,8 @@ export class Registration {
   private again = false;
   private stopped = false;
   private refusedTunnel = false;
+  /** `tunelo login` signed in again: register even if the sign-in looks unchanged. */
+  private signedInAgain = false;
   private readonly now: () => number;
   private readonly schedule: (fn: () => void, ms: number) => () => void;
 
@@ -139,9 +149,11 @@ export class Registration {
    */
   retryNow(signedInNow = false): void {
     if (signedInNow && this.deps.config.get().machineRemoved) this.deps.config.update((c) => delete c.machineRemoved);
+    if (signedInNow) this.signedInAgain = true;
     const c = this.deps.config.get();
     // Until this try settles, `tunelo login` must not read the state from before it.
     if (!c.machineRemoved && !(c.machineId && c.machineSecret)) this.chat = { status: "waiting", detail: "adding this machine to AI Agent" };
+    else if (this.reRegistrationDue()) this.chat = { status: "waiting", detail: "giving Chat this machine's new sign-in" };
     this.deps.localman?.retryNow();
     this.deps.renewal?.retryNow();
     this.failures = 0;
@@ -178,6 +190,7 @@ export class Registration {
     this.deps.config.update((c) => {
       delete c.machineId;
       delete c.machineSecret;
+      delete c.machineSignIn;
       delete c.localman;
       c.machineRemoved = true;
     });
@@ -208,13 +221,38 @@ export class Registration {
     return this.running;
   }
 
+  /**
+   * The machine is in AI Agent with a sign-in other than the current one.
+   * A config from before the sign-in was recorded takes the current one as
+   * its own (`tunelo login` still registers again: signedInAgain): registering
+   * again at the service's start could add back a machine removed on the web
+   * while the service was not running.
+   */
+  private reRegistrationDue(): boolean {
+    const { config, session } = this.deps;
+    const c = config.get();
+    if (c.machineRemoved || !(c.machineId && c.machineSecret) || !session.covers("chat")) return false;
+    const current = session.generation();
+    if (current === undefined) return false;
+    if (c.machineSignIn === undefined) {
+      config.update((x) => {
+        x.machineSignIn = current;
+      });
+      return this.signedInAgain;
+    }
+    return this.signedInAgain || c.machineSignIn !== current;
+  }
+
   private async step(): Promise<void> {
     const { config, session, api } = this.deps;
     const stored = storedChatState(config, session);
-    if (stored) {
+    const again = stored?.status === "ok" && this.reRegistrationDue();
+    if (stored && !again) {
       this.settled(stored);
       return;
     }
+    // Read before the token: a sign-in replaced meanwhile is registered once more.
+    const signIn = session.generation();
     try {
       const token = await session.getAppToken("chat");
       const reg = await api.register(token, this.deps.machineKey(), this.deps.agentVersion);
@@ -222,12 +260,15 @@ export class Registration {
       config.update((x) => {
         x.machineId = reg.machineId;
         x.machineSecret = reg.machineSecret;
+        if (signIn === undefined) delete x.machineSignIn;
+        else x.machineSignIn = signIn;
       });
-      this.deps.log(`added to AI Agent in Chat (machine ${reg.machineId})`);
+      this.signedInAgain = false;
+      this.deps.log(again ? `gave Chat this machine's new sign-in (machine ${reg.machineId})` : `added to AI Agent in Chat (machine ${reg.machineId})`);
       this.settled({ status: "ok", detail: `in AI Agent (machine ${reg.machineId})` });
       this.deps.onRegistered();
     } catch (err) {
-      this.failed(err);
+      this.failed(err, again);
     }
   }
 
@@ -236,10 +277,16 @@ export class Registration {
     this.chat = state;
   }
 
-  private failed(err: unknown): void {
+  /**
+   * `again`: the machine is still in AI Agent with its earlier secret (Chat
+   * replaces it only when registering succeeds), so it stays "ok" while the
+   * new sign-in waits to be given to Chat.
+   */
+  private failed(err: unknown, again = false): void {
+    const machineId = this.deps.config.get().machineId;
     if (err instanceof SessionExpiredError || err instanceof ResourceNotGrantedError) {
       // Nothing to retry until `tunelo login`, which retries at once.
-      this.chat = { status: "sign-in", detail: LOGIN_HINT };
+      this.chat = again ? { status: "ok", detail: `in AI Agent (machine ${machineId}); ${LOGIN_HINT} to renew its sign-in in Chat` } : { status: "sign-in", detail: LOGIN_HINT };
       return;
     }
     const reason = err instanceof MachineApiError ? err.reason : "";
@@ -253,7 +300,9 @@ export class Registration {
             : `could not reach Chat: ${(err as Error).message}`;
     this.failures++;
     const delay = retryDelay(this.failures);
-    this.chat = { status: reason === "chat_account_missing" ? "waiting" : "error", detail, retryAt: this.now() + delay };
+    this.chat = again
+      ? { status: "ok", detail: `in AI Agent (machine ${machineId}); giving Chat its new sign-in failed (${detail})`, retryAt: this.now() + delay }
+      : { status: reason === "chat_account_missing" ? "waiting" : "error", detail, retryAt: this.now() + delay };
     this.deps.log(`chat: ${detail}; trying again in ${Math.round(delay / 60_000)} min`);
     this.cancelRetry?.();
     this.cancelRetry = this.schedule(() => {

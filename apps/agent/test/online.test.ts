@@ -18,6 +18,14 @@ const state = vi.hoisted(() => ({
   links: [] as string[],
   beats: [] as { secret: string; connected: number; workCredentials: boolean | undefined }[],
   reply: undefined as undefined | Record<string, unknown>,
+  /** The id Chat answers a registration with. */
+  registerId: "12",
+  /** The current sign-in's generation (identity/session.ts). */
+  signIn: "sign-in-1",
+  /** Runs as a heartbeat reaches Chat, before Chat looks at its secret. */
+  onBeat: undefined as undefined | (() => void),
+  /** Secrets Chat no longer knows. */
+  staleSecrets: [] as string[],
 }));
 
 vi.mock("@tunelo/client", async (importOriginal) => {
@@ -45,6 +53,7 @@ vi.mock("../src/identity/session.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/identity/session.ts")>()),
   identitySession: () => ({
     info: () => ({ issuer: "https://auth.example", sub: "acc_1", clientId: "tunelo-agent" }),
+    generation: () => state.signIn,
     covers: () => true,
     getAppToken: async () => "token",
     // Renewed just now, so the daily renewal is not due while a test runs.
@@ -59,10 +68,14 @@ vi.mock("../src/machine-api.ts", async (importOriginal) => {
     ...real,
     registerMachine: async () => {
       if (state.registerFails) throw new real.MachineApiError("failed_precondition", "chat_account_missing: open the chat first");
-      return { machineId: "12", machineSecret: "n".repeat(43) };
+      return { machineId: state.registerId, machineSecret: "n".repeat(43) };
     },
     heartbeat: async (secret: string, body: { connectedDeviceKeys: Uint8Array[]; workCredentials?: boolean }) => {
       state.beats.push({ secret, connected: body.connectedDeviceKeys.length, workCredentials: body.workCredentials });
+      const before = state.onBeat;
+      state.onBeat = undefined;
+      before?.();
+      if (state.staleSecrets.includes(secret)) throw new real.MachineApiError("unauthenticated", "missing or invalid machine secret");
       if (!state.reply) throw new Error("Chat is down");
       return state.reply;
     },
@@ -83,6 +96,10 @@ beforeEach(() => {
   state.links = [];
   state.beats = [];
   state.reply = undefined;
+  state.registerId = "12";
+  state.signIn = "sign-in-1";
+  state.onBeat = undefined;
+  state.staleSecrets = [];
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -250,6 +267,80 @@ describe("heartbeats", () => {
 
     state.reply = { revoked: false, minAgentVersion: "3.0.0", tunnelRefused: false, trustedDevices: [device] };
     state.registerFails = false;
+    online.registration.retryNow(true);
+    await settle();
+    await settle();
+    expect(state.opened).toEqual(["tunelo.5", "tunelo.12"]);
+    expect(state.beats.at(-1)?.secret).toBe("n".repeat(43));
+    online.stop();
+  });
+  test("after a new sign-in the running service registers again and beats with the new secret at once, keeping its tunnel", async () => {
+    const config = new ConfigStore(dir);
+    config.update((c) => {
+      c.machineId = "5";
+      c.machineSecret = "o".repeat(43);
+    });
+    state.reply = { revoked: false, minAgentVersion: "3.0.0", tunnelRefused: false, trustedDevices: [device] };
+    state.registerFails = false;
+    state.registerId = "5";
+    const m = fakeMachine(config);
+    const online = goOnline(m, 1234, () => undefined);
+    await settle();
+    expect(config.get().machineSignIn).toBe("sign-in-1");
+    expect(state.beats.at(-1)?.secret).toBe("o".repeat(43));
+
+    // `tunelo login` signed in again: Chat replaces the machine's grant and secret.
+    state.signIn = "sign-in-2";
+    state.staleSecrets = ["o".repeat(43)];
+    online.registration.retryNow(true);
+    await settle();
+    expect(config.get()).toMatchObject({ machineId: "5", machineSecret: "n".repeat(43), machineSignIn: "sign-in-2" });
+    const beats = state.beats.length;
+    expect(await m.trust.check(new Uint8Array(32).fill(4))).toBe("unknown");
+    expect(state.beats.slice(beats).map((b) => b.secret)).toEqual(["n".repeat(43)]);
+    // Same machine id: the tunnel it has stays open.
+    expect(state.opened).toEqual(["tunelo.5"]);
+    online.stop();
+  });
+
+  test("a heartbeat sent with the secret just replaced is sent again with the new one", async () => {
+    const config = new ConfigStore(dir);
+    config.update((c) => {
+      c.machineId = "5";
+      c.machineSecret = "o".repeat(43);
+    });
+    state.reply = { revoked: false, minAgentVersion: "3.0.0", tunnelRefused: false, trustedDevices: [device] };
+    const lines: string[] = [];
+    const m = fakeMachine(config);
+    const online = goOnline(m, 1234, (l) => lines.push(l));
+    await settle();
+    const beats = state.beats.length;
+    // The registration replaces the secret while this beat is on its way.
+    state.onBeat = () => {
+      config.update((c) => {
+        c.machineSecret = "n".repeat(43);
+      });
+      state.staleSecrets = ["o".repeat(43)];
+    };
+    expect(await m.trust.check(new Uint8Array(32).fill(5))).toBe("unknown");
+    await settle();
+    expect(state.beats.slice(beats).map((b) => b.secret)).toEqual(["o".repeat(43), "n".repeat(43)]);
+    expect(lines.filter((l) => l.startsWith("heartbeat failed"))).toEqual([]);
+    expect(m.applied.at(-1)).toEqual([device]);
+    online.stop();
+  });
+
+  test("a machine registered again under another id moves its tunnel to that id", async () => {
+    const config = new ConfigStore(dir);
+    config.update((c) => {
+      c.machineId = "5";
+      c.machineSecret = "o".repeat(43);
+    });
+    state.reply = { revoked: false, minAgentVersion: "3.0.0", tunnelRefused: false, trustedDevices: [device] };
+    state.registerFails = false;
+    const online = goOnline(fakeMachine(config), 1234, () => undefined);
+    await settle();
+    state.signIn = "sign-in-2";
     online.registration.retryNow(true);
     await settle();
     await settle();
