@@ -84,6 +84,9 @@ const (
 	// ModerationServiceCancelAnnouncementProcedure is the fully-qualified name of the
 	// ModerationService's CancelAnnouncement RPC.
 	ModerationServiceCancelAnnouncementProcedure = "/app.v1.ModerationService/CancelAnnouncement"
+	// ModerationServiceTakeDownKbShareProcedure is the fully-qualified name of the ModerationService's
+	// TakeDownKbShare RPC.
+	ModerationServiceTakeDownKbShareProcedure = "/app.v1.ModerationService/TakeDownKbShare"
 )
 
 // ModerationServiceClient is a client for the app.v1.ModerationService service.
@@ -138,6 +141,11 @@ type ModerationServiceClient interface {
 	GetAnnouncements(context.Context, *connect.Request[v1.GetAnnouncementsRequest]) (*connect.Response[v1.GetAnnouncementsResponse], error)
 	// Stops an announcement being sent; messages already sent stay.
 	CancelAnnouncement(context.Context, *connect.Request[v1.CancelAnnouncementRequest]) (*connect.Response[v1.CancelAnnouncementResponse], error)
+	// Takes down a Knowledge document shared at an address outsiders were
+	// given (/d/<id> or /l/<token> of the share site): it becomes private and
+	// every link of it stops. Nothing that is not shared there is reached.
+	// Recorded with the operator and the reason.
+	TakeDownKbShare(context.Context, *connect.Request[v1.TakeDownKbShareRequest]) (*connect.Response[v1.TakeDownKbShareResponse], error)
 }
 
 // NewModerationServiceClient constructs a client for the app.v1.ModerationService service. By
@@ -253,6 +261,12 @@ func NewModerationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(moderationServiceMethods.ByName("CancelAnnouncement")),
 			connect.WithClientOptions(opts...),
 		),
+		takeDownKbShare: connect.NewClient[v1.TakeDownKbShareRequest, v1.TakeDownKbShareResponse](
+			httpClient,
+			baseURL+ModerationServiceTakeDownKbShareProcedure,
+			connect.WithSchema(moderationServiceMethods.ByName("TakeDownKbShare")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -275,6 +289,7 @@ type moderationServiceClient struct {
 	sendAnnouncement     *connect.Client[v1.SendAnnouncementRequest, v1.SendAnnouncementResponse]
 	getAnnouncements     *connect.Client[v1.GetAnnouncementsRequest, v1.GetAnnouncementsResponse]
 	cancelAnnouncement   *connect.Client[v1.CancelAnnouncementRequest, v1.CancelAnnouncementResponse]
+	takeDownKbShare      *connect.Client[v1.TakeDownKbShareRequest, v1.TakeDownKbShareResponse]
 }
 
 // GetReports calls app.v1.ModerationService.GetReports.
@@ -362,6 +377,11 @@ func (c *moderationServiceClient) CancelAnnouncement(ctx context.Context, req *c
 	return c.cancelAnnouncement.CallUnary(ctx, req)
 }
 
+// TakeDownKbShare calls app.v1.ModerationService.TakeDownKbShare.
+func (c *moderationServiceClient) TakeDownKbShare(ctx context.Context, req *connect.Request[v1.TakeDownKbShareRequest]) (*connect.Response[v1.TakeDownKbShareResponse], error) {
+	return c.takeDownKbShare.CallUnary(ctx, req)
+}
+
 // ModerationServiceHandler is an implementation of the app.v1.ModerationService service.
 type ModerationServiceHandler interface {
 	// Reports, newest first.
@@ -414,6 +434,11 @@ type ModerationServiceHandler interface {
 	GetAnnouncements(context.Context, *connect.Request[v1.GetAnnouncementsRequest]) (*connect.Response[v1.GetAnnouncementsResponse], error)
 	// Stops an announcement being sent; messages already sent stay.
 	CancelAnnouncement(context.Context, *connect.Request[v1.CancelAnnouncementRequest]) (*connect.Response[v1.CancelAnnouncementResponse], error)
+	// Takes down a Knowledge document shared at an address outsiders were
+	// given (/d/<id> or /l/<token> of the share site): it becomes private and
+	// every link of it stops. Nothing that is not shared there is reached.
+	// Recorded with the operator and the reason.
+	TakeDownKbShare(context.Context, *connect.Request[v1.TakeDownKbShareRequest]) (*connect.Response[v1.TakeDownKbShareResponse], error)
 }
 
 // NewModerationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -525,6 +550,12 @@ func NewModerationServiceHandler(svc ModerationServiceHandler, opts ...connect.H
 		connect.WithSchema(moderationServiceMethods.ByName("CancelAnnouncement")),
 		connect.WithHandlerOptions(opts...),
 	)
+	moderationServiceTakeDownKbShareHandler := connect.NewUnaryHandler(
+		ModerationServiceTakeDownKbShareProcedure,
+		svc.TakeDownKbShare,
+		connect.WithSchema(moderationServiceMethods.ByName("TakeDownKbShare")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.ModerationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ModerationServiceGetReportsProcedure:
@@ -561,6 +592,8 @@ func NewModerationServiceHandler(svc ModerationServiceHandler, opts ...connect.H
 			moderationServiceGetAnnouncementsHandler.ServeHTTP(w, r)
 		case ModerationServiceCancelAnnouncementProcedure:
 			moderationServiceCancelAnnouncementHandler.ServeHTTP(w, r)
+		case ModerationServiceTakeDownKbShareProcedure:
+			moderationServiceTakeDownKbShareHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -636,4 +669,8 @@ func (UnimplementedModerationServiceHandler) GetAnnouncements(context.Context, *
 
 func (UnimplementedModerationServiceHandler) CancelAnnouncement(context.Context, *connect.Request[v1.CancelAnnouncementRequest]) (*connect.Response[v1.CancelAnnouncementResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ModerationService.CancelAnnouncement is not implemented"))
+}
+
+func (UnimplementedModerationServiceHandler) TakeDownKbShare(context.Context, *connect.Request[v1.TakeDownKbShareRequest]) (*connect.Response[v1.TakeDownKbShareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ModerationService.TakeDownKbShare is not implemented"))
 }

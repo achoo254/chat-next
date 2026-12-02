@@ -40,8 +40,14 @@ type page struct {
 	Deck     template.HTML
 	Present  string
 	FileName string
-	Status   int
-	Message  string
+	// Download and ViewPDF are the ticketed addresses of the file; Text is
+	// its extracted text (TextPartial: some of it could not be read).
+	Download    string
+	ViewPDF     string
+	Text        string
+	TextPartial bool
+	Status      int
+	Message     string
 }
 
 type alternate struct{ Lang, Href string }
@@ -107,7 +113,15 @@ func (s *site) present(w http.ResponseWriter, r *http.Request) {
 func (s *site) reader(w http.ResponseWriter, r *http.Request, d kb.SharedDocument) {
 	p := s.basePage(d)
 	if d.File != nil {
-		p.FileName = d.File.Name
+		p.FileName, p.Text, p.TextPartial = d.File.Name, d.Text, d.TextStatus != "" && d.TextStatus != "complete"
+		if t, ok := s.tickets.issue(d.Grant(), d.File.ID, kb.UseDownload); ok {
+			p.Download = "/f/" + t
+		}
+		if d.File.MIME == "application/pdf" && d.File.PDFCheck == kb.PDFSafe {
+			if t, ok := s.tickets.issue(d.Grant(), d.File.ID, kb.UsePDF); ok {
+				p.ViewPDF = "/p/" + t
+			}
+		}
 	}
 	if d.Markdown != "" {
 		ctx, cancel := context.WithTimeout(r.Context(), renderTimeout)
@@ -156,8 +170,9 @@ func (s *site) basePage(d kb.SharedDocument) page {
 	return p
 }
 
-// options link [[ ]] titles to public documents only, and show images as
-// their alt text until they get tickets of their own.
+// options link [[ ]] titles to public documents only, and images to the
+// document's own stored images through tickets (any other image shows as
+// its alt text).
 func (s *site) options(d kb.SharedDocument, wd words) render.Options {
 	o := render.Options{
 		ResolveWiki: func(title string) (string, bool) {
@@ -166,6 +181,14 @@ func (s *site) options(d kb.SharedDocument, wd words) render.Options {
 				return "", false
 			}
 			return "/d/" + id, true
+		},
+		ResolveImage: func(src string) (string, bool) {
+			id, ok := d.Images[src]
+			if !ok {
+				return "", false
+			}
+			t, ok := s.tickets.issue(d.Grant(), id, kb.UseImage)
+			return "/i/" + t, ok
 		},
 		Labels: wd.Render,
 	}

@@ -325,10 +325,12 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"SetPublication":  EventUnpublish,
 		"CreateShareLink": EventRevokeLinks,
 		"RevokeShareLink": EventRevokeLinks,
+		"TakeDown":        EventUnpublish,
 	}
 	why := map[string]string{
 		"ArticleImages":      "read",
 		"PublicDocument":     "read",
+		"OpenSharedFile":     "read",
 		"SharedByToken":      "read",
 		"ShareStateOf":       "read",
 		"Sitemap":            "read",

@@ -3548,6 +3548,129 @@ func (x *CancelAnnouncementResponse) GetAnnouncement() *Announcement {
 	return nil
 }
 
+type TakeDownKbShareRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The shared address, whole or its path.
+	Address string `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	// Why, 1 to 500 characters.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TakeDownKbShareRequest) Reset() {
+	*x = TakeDownKbShareRequest{}
+	mi := &file_app_v1_moderation_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TakeDownKbShareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TakeDownKbShareRequest) ProtoMessage() {}
+
+func (x *TakeDownKbShareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_moderation_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TakeDownKbShareRequest.ProtoReflect.Descriptor instead.
+func (*TakeDownKbShareRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_moderation_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *TakeDownKbShareRequest) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *TakeDownKbShareRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type TakeDownKbShareResponse struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	DocumentId string                 `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	// The title outsiders saw.
+	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	WasPublic     bool   `protobuf:"varint,3,opt,name=was_public,json=wasPublic,proto3" json:"was_public,omitempty"`
+	LinksRevoked  int32  `protobuf:"varint,4,opt,name=links_revoked,json=linksRevoked,proto3" json:"links_revoked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TakeDownKbShareResponse) Reset() {
+	*x = TakeDownKbShareResponse{}
+	mi := &file_app_v1_moderation_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TakeDownKbShareResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TakeDownKbShareResponse) ProtoMessage() {}
+
+func (x *TakeDownKbShareResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_moderation_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TakeDownKbShareResponse.ProtoReflect.Descriptor instead.
+func (*TakeDownKbShareResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_moderation_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *TakeDownKbShareResponse) GetDocumentId() string {
+	if x != nil {
+		return x.DocumentId
+	}
+	return ""
+}
+
+func (x *TakeDownKbShareResponse) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *TakeDownKbShareResponse) GetWasPublic() bool {
+	if x != nil {
+		return x.WasPublic
+	}
+	return false
+}
+
+func (x *TakeDownKbShareResponse) GetLinksRevoked() int32 {
+	if x != nil {
+		return x.LinksRevoked
+	}
+	return 0
+}
+
 var File_app_v1_moderation_proto protoreflect.FileDescriptor
 
 const file_app_v1_moderation_proto_rawDesc = "" +
@@ -3805,7 +3928,17 @@ const file_app_v1_moderation_proto_rawDesc = "" +
 	"\x19CancelAnnouncementRequest\x12+\n" +
 	"\x0fannouncement_id\x18\x01 \x01(\x03B\x020\x02R\x0eannouncementId\"V\n" +
 	"\x1aCancelAnnouncementResponse\x128\n" +
-	"\fannouncement\x18\x01 \x01(\v2\x14.app.v1.AnnouncementR\fannouncement*~\n" +
+	"\fannouncement\x18\x01 \x01(\v2\x14.app.v1.AnnouncementR\fannouncement\"J\n" +
+	"\x16TakeDownKbShareRequest\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x94\x01\n" +
+	"\x17TakeDownKbShareResponse\x12\x1f\n" +
+	"\vdocument_id\x18\x01 \x01(\tR\n" +
+	"documentId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1d\n" +
+	"\n" +
+	"was_public\x18\x03 \x01(\bR\twasPublic\x12#\n" +
+	"\rlinks_revoked\x18\x04 \x01(\x05R\flinksRevoked*~\n" +
 	"\fReportStatus\x12\x1d\n" +
 	"\x19REPORT_STATUS_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12REPORT_STATUS_OPEN\x10\x01\x12\x1a\n" +
@@ -3851,7 +3984,7 @@ const file_app_v1_moderation_proto_rawDesc = "" +
 	"\x19ANNOUNCEMENT_STATE_QUEUED\x10\x01\x12\x1e\n" +
 	"\x1aANNOUNCEMENT_STATE_RUNNING\x10\x02\x12\x1b\n" +
 	"\x17ANNOUNCEMENT_STATE_DONE\x10\x03\x12 \n" +
-	"\x1cANNOUNCEMENT_STATE_CANCELLED\x10\x042\x89\v\n" +
+	"\x1cANNOUNCEMENT_STATE_CANCELLED\x10\x042\xdd\v\n" +
 	"\x11ModerationService\x12C\n" +
 	"\n" +
 	"GetReports\x12\x19.app.v1.GetReportsRequest\x1a\x1a.app.v1.GetReportsResponse\x12@\n" +
@@ -3870,7 +4003,8 @@ const file_app_v1_moderation_proto_rawDesc = "" +
 	"\x13PreviewAnnouncement\x12\".app.v1.PreviewAnnouncementRequest\x1a#.app.v1.PreviewAnnouncementResponse\x12U\n" +
 	"\x10SendAnnouncement\x12\x1f.app.v1.SendAnnouncementRequest\x1a .app.v1.SendAnnouncementResponse\x12U\n" +
 	"\x10GetAnnouncements\x12\x1f.app.v1.GetAnnouncementsRequest\x1a .app.v1.GetAnnouncementsResponse\x12[\n" +
-	"\x12CancelAnnouncement\x12!.app.v1.CancelAnnouncementRequest\x1a\".app.v1.CancelAnnouncementResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
+	"\x12CancelAnnouncement\x12!.app.v1.CancelAnnouncementRequest\x1a\".app.v1.CancelAnnouncementResponse\x12R\n" +
+	"\x0fTakeDownKbShare\x12\x1e.app.v1.TakeDownKbShareRequest\x1a\x1f.app.v1.TakeDownKbShareResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
 
 var (
 	file_app_v1_moderation_proto_rawDescOnce sync.Once
@@ -3885,7 +4019,7 @@ func file_app_v1_moderation_proto_rawDescGZIP() []byte {
 }
 
 var file_app_v1_moderation_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_app_v1_moderation_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_app_v1_moderation_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_app_v1_moderation_proto_goTypes = []any{
 	(ReportStatus)(0),                    // 0: app.v1.ReportStatus
 	(ReportTargetKind)(0),                // 1: app.v1.ReportTargetKind
@@ -3940,54 +4074,56 @@ var file_app_v1_moderation_proto_goTypes = []any{
 	(*GetAnnouncementsResponse)(nil),     // 50: app.v1.GetAnnouncementsResponse
 	(*CancelAnnouncementRequest)(nil),    // 51: app.v1.CancelAnnouncementRequest
 	(*CancelAnnouncementResponse)(nil),   // 52: app.v1.CancelAnnouncementResponse
-	(ReportReason)(0),                    // 53: app.v1.ReportReason
-	(*User)(nil),                         // 54: app.v1.User
-	(*Chat)(nil),                         // 55: app.v1.Chat
-	(*Message)(nil),                      // 56: app.v1.Message
-	(BotTier)(0),                         // 57: app.v1.BotTier
-	(*MessageEntity)(nil),                // 58: app.v1.MessageEntity
+	(*TakeDownKbShareRequest)(nil),       // 53: app.v1.TakeDownKbShareRequest
+	(*TakeDownKbShareResponse)(nil),      // 54: app.v1.TakeDownKbShareResponse
+	(ReportReason)(0),                    // 55: app.v1.ReportReason
+	(*User)(nil),                         // 56: app.v1.User
+	(*Chat)(nil),                         // 57: app.v1.Chat
+	(*Message)(nil),                      // 58: app.v1.Message
+	(BotTier)(0),                         // 59: app.v1.BotTier
+	(*MessageEntity)(nil),                // 60: app.v1.MessageEntity
 }
 var file_app_v1_moderation_proto_depIdxs = []int32{
 	1,  // 0: app.v1.Report.target_kind:type_name -> app.v1.ReportTargetKind
-	53, // 1: app.v1.Report.reason:type_name -> app.v1.ReportReason
+	55, // 1: app.v1.Report.reason:type_name -> app.v1.ReportReason
 	0,  // 2: app.v1.Report.status:type_name -> app.v1.ReportStatus
 	2,  // 3: app.v1.Report.actions:type_name -> app.v1.ModerationAction
 	2,  // 4: app.v1.ModerationLogEntry.action:type_name -> app.v1.ModerationAction
 	0,  // 5: app.v1.GetReportsRequest.status:type_name -> app.v1.ReportStatus
-	53, // 6: app.v1.GetReportsRequest.reason:type_name -> app.v1.ReportReason
+	55, // 6: app.v1.GetReportsRequest.reason:type_name -> app.v1.ReportReason
 	1,  // 7: app.v1.GetReportsRequest.target_kind:type_name -> app.v1.ReportTargetKind
 	7,  // 8: app.v1.GetReportsResponse.reports:type_name -> app.v1.Report
-	54, // 9: app.v1.GetReportsResponse.users:type_name -> app.v1.User
-	55, // 10: app.v1.GetReportsResponse.chats:type_name -> app.v1.Chat
+	56, // 9: app.v1.GetReportsResponse.users:type_name -> app.v1.User
+	57, // 10: app.v1.GetReportsResponse.chats:type_name -> app.v1.Chat
 	7,  // 11: app.v1.GetReportResponse.report:type_name -> app.v1.Report
 	8,  // 12: app.v1.GetReportResponse.evidence:type_name -> app.v1.ReportedMessage
-	56, // 13: app.v1.GetReportResponse.context:type_name -> app.v1.Message
-	54, // 14: app.v1.GetReportResponse.users:type_name -> app.v1.User
-	55, // 15: app.v1.GetReportResponse.chat:type_name -> app.v1.Chat
+	58, // 13: app.v1.GetReportResponse.context:type_name -> app.v1.Message
+	56, // 14: app.v1.GetReportResponse.users:type_name -> app.v1.User
+	57, // 15: app.v1.GetReportResponse.chat:type_name -> app.v1.Chat
 	9,  // 16: app.v1.GetReportResponse.history:type_name -> app.v1.ModerationLogEntry
 	10, // 17: app.v1.GetReportResponse.restrictions:type_name -> app.v1.AccountRestriction
 	15, // 18: app.v1.GetReportResponse.group:type_name -> app.v1.ReportGroupSummary
 	17, // 19: app.v1.GetReportResponse.signals:type_name -> app.v1.SenderSignals
 	18, // 20: app.v1.GetReportResponse.hooks:type_name -> app.v1.ModeratedHook
 	16, // 21: app.v1.ReportGroupSummary.reasons:type_name -> app.v1.ReasonCount
-	53, // 22: app.v1.ReasonCount.reason:type_name -> app.v1.ReportReason
+	55, // 22: app.v1.ReasonCount.reason:type_name -> app.v1.ReportReason
 	7,  // 23: app.v1.ReportGroup.report:type_name -> app.v1.Report
-	53, // 24: app.v1.ReportGroup.main_reason:type_name -> app.v1.ReportReason
+	55, // 24: app.v1.ReportGroup.main_reason:type_name -> app.v1.ReportReason
 	0,  // 25: app.v1.GetReportGroupsRequest.status:type_name -> app.v1.ReportStatus
-	53, // 26: app.v1.GetReportGroupsRequest.reason:type_name -> app.v1.ReportReason
+	55, // 26: app.v1.GetReportGroupsRequest.reason:type_name -> app.v1.ReportReason
 	1,  // 27: app.v1.GetReportGroupsRequest.target_kind:type_name -> app.v1.ReportTargetKind
 	19, // 28: app.v1.GetReportGroupsResponse.groups:type_name -> app.v1.ReportGroup
-	54, // 29: app.v1.GetReportGroupsResponse.users:type_name -> app.v1.User
-	55, // 30: app.v1.GetReportGroupsResponse.chats:type_name -> app.v1.Chat
+	56, // 29: app.v1.GetReportGroupsResponse.users:type_name -> app.v1.User
+	57, // 30: app.v1.GetReportGroupsResponse.chats:type_name -> app.v1.Chat
 	2,  // 31: app.v1.GetModerationLogRequest.action:type_name -> app.v1.ModerationAction
 	9,  // 32: app.v1.GetModerationLogResponse.entries:type_name -> app.v1.ModerationLogEntry
-	54, // 33: app.v1.GetModerationLogResponse.users:type_name -> app.v1.User
-	55, // 34: app.v1.GetModerationLogResponse.chats:type_name -> app.v1.Chat
-	57, // 35: app.v1.BotReview.tier:type_name -> app.v1.BotTier
+	56, // 33: app.v1.GetModerationLogResponse.users:type_name -> app.v1.User
+	57, // 34: app.v1.GetModerationLogResponse.chats:type_name -> app.v1.Chat
+	59, // 35: app.v1.BotReview.tier:type_name -> app.v1.BotTier
 	24, // 36: app.v1.GetBotReviewResponse.review:type_name -> app.v1.BotReview
-	54, // 37: app.v1.GetBotReviewResponse.users:type_name -> app.v1.User
+	56, // 37: app.v1.GetBotReviewResponse.users:type_name -> app.v1.User
 	24, // 38: app.v1.GetBotReviewsResponse.reviews:type_name -> app.v1.BotReview
-	54, // 39: app.v1.GetBotReviewsResponse.users:type_name -> app.v1.User
+	56, // 39: app.v1.GetBotReviewsResponse.users:type_name -> app.v1.User
 	24, // 40: app.v1.SetBotVerifiedResponse.review:type_name -> app.v1.BotReview
 	24, // 41: app.v1.ReviewBotRestrictionResponse.review:type_name -> app.v1.BotReview
 	2,  // 42: app.v1.ResolveReportRequest.actions:type_name -> app.v1.ModerationAction
@@ -3997,15 +4133,15 @@ var file_app_v1_moderation_proto_depIdxs = []int32{
 	5,  // 46: app.v1.Feedback.source:type_name -> app.v1.FeedbackSource
 	3,  // 47: app.v1.GetFeedbackRequest.status:type_name -> app.v1.FeedbackStatus
 	37, // 48: app.v1.GetFeedbackResponse.feedback:type_name -> app.v1.Feedback
-	54, // 49: app.v1.GetFeedbackResponse.users:type_name -> app.v1.User
+	56, // 49: app.v1.GetFeedbackResponse.users:type_name -> app.v1.User
 	37, // 50: app.v1.ResolveFeedbackResponse.feedback:type_name -> app.v1.Feedback
 	37, // 51: app.v1.ReplyFeedbackResponse.feedback:type_name -> app.v1.Feedback
-	58, // 52: app.v1.Announcement.entities:type_name -> app.v1.MessageEntity
+	60, // 52: app.v1.Announcement.entities:type_name -> app.v1.MessageEntity
 	6,  // 53: app.v1.Announcement.state:type_name -> app.v1.AnnouncementState
-	58, // 54: app.v1.PreviewAnnouncementResponse.entities:type_name -> app.v1.MessageEntity
+	60, // 54: app.v1.PreviewAnnouncementResponse.entities:type_name -> app.v1.MessageEntity
 	44, // 55: app.v1.SendAnnouncementResponse.announcement:type_name -> app.v1.Announcement
 	44, // 56: app.v1.GetAnnouncementsResponse.announcements:type_name -> app.v1.Announcement
-	54, // 57: app.v1.GetAnnouncementsResponse.users:type_name -> app.v1.User
+	56, // 57: app.v1.GetAnnouncementsResponse.users:type_name -> app.v1.User
 	44, // 58: app.v1.CancelAnnouncementResponse.announcement:type_name -> app.v1.Announcement
 	11, // 59: app.v1.ModerationService.GetReports:input_type -> app.v1.GetReportsRequest
 	13, // 60: app.v1.ModerationService.GetReport:input_type -> app.v1.GetReportRequest
@@ -4024,25 +4160,27 @@ var file_app_v1_moderation_proto_depIdxs = []int32{
 	47, // 73: app.v1.ModerationService.SendAnnouncement:input_type -> app.v1.SendAnnouncementRequest
 	49, // 74: app.v1.ModerationService.GetAnnouncements:input_type -> app.v1.GetAnnouncementsRequest
 	51, // 75: app.v1.ModerationService.CancelAnnouncement:input_type -> app.v1.CancelAnnouncementRequest
-	12, // 76: app.v1.ModerationService.GetReports:output_type -> app.v1.GetReportsResponse
-	14, // 77: app.v1.ModerationService.GetReport:output_type -> app.v1.GetReportResponse
-	34, // 78: app.v1.ModerationService.ResolveReport:output_type -> app.v1.ResolveReportResponse
-	36, // 79: app.v1.ModerationService.LiftRestriction:output_type -> app.v1.LiftRestrictionResponse
-	39, // 80: app.v1.ModerationService.GetFeedback:output_type -> app.v1.GetFeedbackResponse
-	41, // 81: app.v1.ModerationService.ResolveFeedback:output_type -> app.v1.ResolveFeedbackResponse
-	43, // 82: app.v1.ModerationService.ReplyFeedback:output_type -> app.v1.ReplyFeedbackResponse
-	21, // 83: app.v1.ModerationService.GetReportGroups:output_type -> app.v1.GetReportGroupsResponse
-	23, // 84: app.v1.ModerationService.GetModerationLog:output_type -> app.v1.GetModerationLogResponse
-	26, // 85: app.v1.ModerationService.GetBotReview:output_type -> app.v1.GetBotReviewResponse
-	28, // 86: app.v1.ModerationService.GetBotReviews:output_type -> app.v1.GetBotReviewsResponse
-	30, // 87: app.v1.ModerationService.SetBotVerified:output_type -> app.v1.SetBotVerifiedResponse
-	32, // 88: app.v1.ModerationService.ReviewBotRestriction:output_type -> app.v1.ReviewBotRestrictionResponse
-	46, // 89: app.v1.ModerationService.PreviewAnnouncement:output_type -> app.v1.PreviewAnnouncementResponse
-	48, // 90: app.v1.ModerationService.SendAnnouncement:output_type -> app.v1.SendAnnouncementResponse
-	50, // 91: app.v1.ModerationService.GetAnnouncements:output_type -> app.v1.GetAnnouncementsResponse
-	52, // 92: app.v1.ModerationService.CancelAnnouncement:output_type -> app.v1.CancelAnnouncementResponse
-	76, // [76:93] is the sub-list for method output_type
-	59, // [59:76] is the sub-list for method input_type
+	53, // 76: app.v1.ModerationService.TakeDownKbShare:input_type -> app.v1.TakeDownKbShareRequest
+	12, // 77: app.v1.ModerationService.GetReports:output_type -> app.v1.GetReportsResponse
+	14, // 78: app.v1.ModerationService.GetReport:output_type -> app.v1.GetReportResponse
+	34, // 79: app.v1.ModerationService.ResolveReport:output_type -> app.v1.ResolveReportResponse
+	36, // 80: app.v1.ModerationService.LiftRestriction:output_type -> app.v1.LiftRestrictionResponse
+	39, // 81: app.v1.ModerationService.GetFeedback:output_type -> app.v1.GetFeedbackResponse
+	41, // 82: app.v1.ModerationService.ResolveFeedback:output_type -> app.v1.ResolveFeedbackResponse
+	43, // 83: app.v1.ModerationService.ReplyFeedback:output_type -> app.v1.ReplyFeedbackResponse
+	21, // 84: app.v1.ModerationService.GetReportGroups:output_type -> app.v1.GetReportGroupsResponse
+	23, // 85: app.v1.ModerationService.GetModerationLog:output_type -> app.v1.GetModerationLogResponse
+	26, // 86: app.v1.ModerationService.GetBotReview:output_type -> app.v1.GetBotReviewResponse
+	28, // 87: app.v1.ModerationService.GetBotReviews:output_type -> app.v1.GetBotReviewsResponse
+	30, // 88: app.v1.ModerationService.SetBotVerified:output_type -> app.v1.SetBotVerifiedResponse
+	32, // 89: app.v1.ModerationService.ReviewBotRestriction:output_type -> app.v1.ReviewBotRestrictionResponse
+	46, // 90: app.v1.ModerationService.PreviewAnnouncement:output_type -> app.v1.PreviewAnnouncementResponse
+	48, // 91: app.v1.ModerationService.SendAnnouncement:output_type -> app.v1.SendAnnouncementResponse
+	50, // 92: app.v1.ModerationService.GetAnnouncements:output_type -> app.v1.GetAnnouncementsResponse
+	52, // 93: app.v1.ModerationService.CancelAnnouncement:output_type -> app.v1.CancelAnnouncementResponse
+	54, // 94: app.v1.ModerationService.TakeDownKbShare:output_type -> app.v1.TakeDownKbShareResponse
+	77, // [77:95] is the sub-list for method output_type
+	59, // [59:77] is the sub-list for method input_type
 	59, // [59:59] is the sub-list for extension type_name
 	59, // [59:59] is the sub-list for extension extendee
 	0,  // [0:59] is the sub-list for field type_name
@@ -4063,7 +4201,7 @@ func file_app_v1_moderation_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_moderation_proto_rawDesc), len(file_app_v1_moderation_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   46,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

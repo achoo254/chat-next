@@ -68,6 +68,12 @@ service ModerationService {
   rpc GetAnnouncements(GetAnnouncementsRequest) returns (GetAnnouncementsResponse);
   // Stops an announcement being sent; messages already sent stay.
   rpc CancelAnnouncement(CancelAnnouncementRequest) returns (CancelAnnouncementResponse);
+
+  // Takes down a Knowledge document shared at an address outsiders were
+  // given (/d/<id> or /l/<token> of the share site): it becomes private and
+  // every link of it stops. Nothing that is not shared there is reached.
+  // Recorded with the operator and the reason.
+  rpc TakeDownKbShare(TakeDownKbShareRequest) returns (TakeDownKbShareResponse);
 }
 
 enum ReportStatus {
@@ -542,4 +548,19 @@ message CancelAnnouncementRequest {
 
 message CancelAnnouncementResponse {
   Announcement announcement = 1;
+}
+
+message TakeDownKbShareRequest {
+  // The shared address, whole or its path.
+  string address = 1;
+  // Why, 1 to 500 characters.
+  string reason = 2;
+}
+
+message TakeDownKbShareResponse {
+  string document_id = 1;
+  // The title outsiders saw.
+  string title = 2;
+  bool was_public = 3;
+  int32 links_revoked = 4;
 }

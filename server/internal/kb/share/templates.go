@@ -16,7 +16,11 @@ type words struct {
 	Updated     string
 	By          string
 	File        string
-	FileLater   string
+	Download    string
+	ViewPDF     string
+	TextTitle   string
+	TextPartial string
+	Expired     string
 	PlainNotice string
 	NotFound    string
 	Gone        string
@@ -34,7 +38,11 @@ var wordsByLang = map[string]words{
 		Updated:     "Cập nhật",
 		By:          "Tác giả",
 		File:        "Tệp đính kèm",
-		FileLater:   "Chưa xem hay tải được tệp trên trang này.",
+		Download:    "Tải về",
+		ViewPDF:     "Xem PDF",
+		TextTitle:   "Nội dung trong tệp",
+		TextPartial: "Chỉ đọc được một phần chữ của tệp; hãy tải về để xem đủ.",
+		Expired:     "Link tải đã hết hạn. Hãy tải lại trang rồi bấm lại.",
 		PlainNotice: "Bài quá dài hoặc quá phức tạp để định dạng; đang hiện chữ gốc.",
 		NotFound:    "Không có tài liệu này, hoặc link đã hết hạn hay bị thu hồi.",
 		Gone:        "Trang này không còn. Knowledge giờ chỉ hiện nội dung được chia sẻ.",
@@ -49,7 +57,11 @@ var wordsByLang = map[string]words{
 		Updated:     "Updated",
 		By:          "Author",
 		File:        "Attached file",
-		FileLater:   "The file cannot be viewed or downloaded on this page yet.",
+		Download:    "Download",
+		ViewPDF:     "View PDF",
+		TextTitle:   "Text of the file",
+		TextPartial: "Only part of the file's text could be read; download it to see all of it.",
+		Expired:     "This download link has expired. Reload the page and try again.",
 		PlainNotice: "This text is too long or too complex to format; it is shown as written.",
 		NotFound:    "This document does not exist, or the link has expired or been revoked.",
 		Gone:        "This page is gone. Knowledge now shows shared content only.",
@@ -114,7 +126,14 @@ var readerTemplate = template.Must(template.New("reader").Parse(head + `<body>
 <p class="meta">{{if .Author}}{{.Words.By}}: {{.Author}} · {{end}}{{.Words.Updated}} {{.Updated}}{{if .Present}} · <a href="{{.Present}}">{{.Words.Present}}</a>{{end}}</p>
 </header>
 {{- if .FileName}}
-<section class="file"><h2>{{.Words.File}}: {{.FileName}}</h2><p>{{.Words.FileLater}}</p></section>
+<section class="file"><h2>{{.Words.File}}: {{.FileName}}</h2>
+<p class="actions">{{if .Download}}<a href="{{.Download}}" download>{{.Words.Download}}</a>{{end}}{{if .ViewPDF}} · <a href="{{.ViewPDF}}">{{.Words.ViewPDF}}</a>{{end}}</p>
+{{- if .Text}}
+<h3>{{.Words.TextTitle}}</h3>
+{{- if .TextPartial}}<p class="notice">{{.Words.TextPartial}}</p>{{end}}
+<div class="plain">{{.Text}}</div>
+{{- end}}
+</section>
 {{- end}}
 {{- if .Plain}}
 <p class="notice">{{.Words.PlainNotice}}</p>
@@ -163,7 +182,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-app
 .site{color:var(--accent);font-weight:600;margin:0 0 .5rem}.meta,.notice{color:var(--muted);font-size:.9rem}
 h1{font-size:1.9rem;line-height:1.25;margin:.25rem 0}h2{margin-top:2rem}a{color:var(--accent)}
 pre,code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9em}
-pre{background:var(--code);padding:.75rem 1rem;border-radius:8px;overflow-x:auto}.plain{white-space:pre-wrap}
+pre{background:var(--code);padding:.75rem 1rem;border-radius:8px;overflow-x:auto}.plain{white-space:pre-wrap}.actions a{font-weight:600}
 code{background:var(--code);padding:.1em .3em;border-radius:4px}pre code{background:none;padding:0}
 table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}th,td{border:1px solid var(--line);padding:.35rem .6rem}
 blockquote{margin:1rem 0;padding:.25rem 1rem;border-left:4px solid var(--line);color:var(--muted)}
