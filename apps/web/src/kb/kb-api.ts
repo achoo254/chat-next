@@ -20,6 +20,28 @@ export interface KbStatus {
 	readonly trashDays: number;
 	/** Origin of the Office editor embedded to view and edit Office files; "" when none is configured. */
 	readonly officeOrigin: string;
+	/** Origin of the share site where /d/<id> and /l/<token> open; "" while it is off. */
+	readonly shareOrigin: string;
+}
+
+/** How long a new secret link lasts. */
+export type KbShareExpiry = "none" | "7d" | "30d";
+
+/** The live secret link of a document: never its token, shown once when made. */
+export interface KbShareLink {
+	readonly last4: string;
+	readonly createdAt: number;
+	/** 0: it never expires. */
+	readonly expiresAt: number;
+}
+
+/** How the user's document is shared now. */
+export interface KbShare {
+	readonly isPublic: boolean;
+	readonly indexable: boolean;
+	readonly link: KbShareLink | null;
+	/** A topic of the user's AI memory, which may hold sensitive facts: warn before sharing it. */
+	readonly inMemory: boolean;
 }
 
 export interface KbFileText {
@@ -299,6 +321,12 @@ export interface KbApi {
 	fileText(fileId: string): Promise<KbFileTextView>;
 	/** Stores the editor's file as the next version of its document (conflict when another version came since). */
 	uploadVersion(request: KbFileVersion): Promise<KbSaved>;
+	share(id: string): Promise<KbShare>;
+	/** Publishes the document or takes it back (which also stops its link); indexable only when public. */
+	setPublication(id: string, isPublic: boolean, indexable: boolean, opId: string): Promise<KbShare>;
+	/** Makes the document's secret link, replacing the one it had; the token is here only. */
+	createShareLink(id: string, expiry: KbShareExpiry): Promise<{ readonly token: string; readonly share: KbShare }>;
+	revokeShareLink(id: string, opId: string): Promise<KbShare>;
 	versions(id: string): Promise<readonly KbVersionInfo[]>;
 	version(id: string, version: number): Promise<KbVersion>;
 	createDocument(request: KbNewDocument): Promise<KbDocument>;

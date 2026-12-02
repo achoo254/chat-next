@@ -373,3 +373,16 @@
 	.kb-reader-bar .kb-present-open { display: none; }
 	.kb-office-frame { height: 70vh; }
 }
+
+/* Share dialog (kb-share-dialog.tsx): controls left, what readers see right. */
+.kb-share-sec { display: grid; gap: var(--space-3); }
+.kb-share-sec + .kb-share-sec { padding-top: var(--space-4); border-top: 1px solid var(--c-border-subtle); }
+.kb-share-link-row { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
+.kb-share-link-row .field { flex: 1; min-width: 160px; display: grid; gap: var(--space-1); }
+.kb-share-made { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: center; }
+.kb-share-made > span { grid-column: 1 / -1; font-weight: 600; }
+.kb-share-hint { font-size: 0.875rem; }
+.kb-share-aside { padding: var(--space-4); border-radius: var(--radius-md); background: var(--c-surface-subtle); font-size: 0.875rem; }
+.kb-share-aside h3 { margin: 0; font-size: 0.9375rem; }
+.kb-share-aside p { margin: 0; }
+.kb-share-spacer { flex: 1; }

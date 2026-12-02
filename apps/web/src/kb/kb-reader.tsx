@@ -19,6 +19,7 @@ import { BackLink, Link, navigate, paths } from "../router.tsx";
 import { kbErrorKind, newOpId, type KbDocument, type KbDocumentView } from "./kb-api.ts";
 import { KEYS, useCollections, useDocument, useDocuments, useKb, usePins } from "./kb-data.ts";
 import { MoveDialog, PopMenu } from "./kb-dialogs.tsx";
+import { ShareDialog } from "./kb-share-dialog.tsx";
 import { errorText } from "./kb-errors.ts";
 import { KbMarkdown, resolveWikilinks, type MarkdownContext } from "./kb-markdown.tsx";
 import { aiHiddenReason, CollectionTree, nowSeconds, relativeTime, type AiHiddenReason } from "./kb-model.ts";
@@ -374,6 +375,7 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 	const { toasts } = useServices();
 	const pins = usePins();
 	const [moving, setMoving] = useState(false);
+	const [sharing, setSharing] = useState(false);
 	const doc = view.document;
 	const pinned = pins.status === "ready" && pins.value.some((p) => p.id === doc.id);
 	const failed = (err: unknown) => toasts.show(errorText(kbErrorKind(err), copy));
@@ -401,6 +403,11 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 				<Link to={kbPaths.edit(doc.id)} className="btn btn-sm kb-edit">
 					{copy.editor.edit}
 				</Link>
+			)}
+			{own && (
+				<button type="button" className="btn btn-sm" onClick={() => setSharing(true)}>
+					{copy.share.open}
+				</button>
 			)}
 			<PopMenu label={copy.common.more}>
 				{(close) => {
@@ -430,6 +437,7 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 				}}
 			</PopMenu>
 			{moving && <MoveDialog documentIds={[doc.id]} current={doc.collectionId} onClose={() => setMoving(false)} />}
+			{sharing && <ShareDialog document={doc} onClose={() => setSharing(false)} />}
 		</>
 	);
 }

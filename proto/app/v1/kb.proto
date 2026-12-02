@@ -343,6 +343,9 @@ message GetKbStatusResponse {
   // PowerPoint files (https, no path); empty when none is configured, and
   // those files are then only downloaded.
   string office_origin = 9;
+  // Origin of the share site (https, no path) where public documents
+  // (/d/<id>) and secret links (/l/<token>) open; empty while it is off.
+  string share_origin = 10;
 }
 
 message ListKbDocumentsRequest {
