@@ -83,4 +83,35 @@ describe("the approval card of a memory check", () => {
 		expect(screen.getByRole("button", { name: /^Cho phép$|1Cho phép$/ })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: /Cho phép trong phiên này/ })).toBeNull();
 	});
+	it("shows a long fact whole, and names a kind it does not know as it came without breaking", () => {
+		const after = `Dùng Mac mini M4 ${"rất ".repeat(490)}ổn.`;
+		const odd = { changes: [{ ...CHANGES.changes[1], after }, { ...CHANGES.changes[0], kind: "__proto__" }, { ...CHANGES.changes[0], kind: "toString" }] };
+		render(
+			<I18nProvider>
+				<ApprovalCard
+					approval={create(ApprovalItemSchema, {
+						toolId: "t",
+						kind: ToolKind.MCP,
+						name: "mcp__tunelo__kb_memory_apply",
+						input: "{}",
+						summary: "Change your AI memory (3 changes)",
+						reason: "It changes your Knowledge Base",
+						state: PromptState.PENDING,
+						write: write(JSON.stringify(odd)),
+					})}
+					ai="Claude"
+					sessionAllow={false}
+					onDecide={async () => undefined}
+				/>
+			</I18nProvider>,
+		);
+		const items = screen.getAllByRole("listitem");
+		expect(items).toHaveLength(3);
+		const [long, proto, inherited] = items;
+		if (!long || !proto || !inherited) throw new Error("missing items");
+		expect(after.length).toBeGreaterThan(1900);
+		expect(within(long).getByText(after)).toBeTruthy();
+		expect(within(proto).getByText("__proto__")).toBeTruthy();
+		expect(within(inherited).getByText("toString")).toBeTruthy();
+	});
 });

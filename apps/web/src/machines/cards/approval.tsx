@@ -321,7 +321,7 @@ function MemoryCheckDetails({ t, changes }: { t: MachinesCopy; changes: readonly
 				<li key={i}>
 					<dl className="mx-kb-note">
 						<div>
-							<dt>{w.kbMemoryKinds[c.kind] ?? c.kind}</dt>
+							<dt>{Object.hasOwn(w.kbMemoryKinds, c.kind) ? w.kbMemoryKinds[c.kind] : c.kind}</dt>
 							<dd>{c.kind === "merge_topics" ? w.kbMemoryMergeFrom(c.sourceTopic, c.topic) : `${w.kbMemoryTopic}: «${c.topic}»`}</dd>
 						</div>
 						{c.lines.length > 0 && (
