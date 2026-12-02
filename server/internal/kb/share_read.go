@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -41,9 +42,11 @@ type SharedDocument struct {
 	// LinkID is the secret link it was opened by (empty for /d/): what a
 	// file ticket of the page names, never the token.
 	LinkID string `json:"-"`
-	// Text is the text extracted from File, once its extraction is done;
-	// TextStatus says how complete it is (empty until then).
+	// Text is the text extracted from File, once its extraction is done, cut
+	// at SharedTextLimit characters (TextCut); TextStatus says how complete
+	// the extraction is (empty until then).
 	Text       string `json:"text,omitempty"`
+	TextCut    bool   `json:"text_cut,omitempty"`
 	TextStatus string `json:"text_status,omitempty"`
 	// Images are the stored images its Markdown uses: address as written
 	// to file id.
@@ -57,6 +60,10 @@ type SharedDocument struct {
 func (d SharedDocument) Grant() Grant {
 	return Grant{DocumentID: d.ID, LinkID: d.LinkID, Version: d.Version}
 }
+
+// SharedTextLimit is how much of a file's extracted text a share page
+// shows: the rest is in the download.
+const SharedTextLimit = 200_000
 
 // IsShareToken reports whether token has the shape of a share token, old
 // (32 characters) or new (43); anything else is refused before the
@@ -121,10 +128,12 @@ func (s *Service) shared(ctx context.Context, where, arg, linkCol string) (Share
 	var out SharedDocument
 	err := s.read(ctx, Guest, func(tx pgx.Tx, sc scope) error {
 		var text, status *string
-		d, err := scanShared(tx.QueryRow(ctx, `SELECT `+sharedColumns+`, `+linkCol+`, e.text, e.status
+		var cut bool
+		d, err := scanShared(tx.QueryRow(ctx, `SELECT `+sharedColumns+`, `+linkCol+`, left(e.text, `+strconv.Itoa(SharedTextLimit)+`),
+			coalesce(char_length(e.text) > `+strconv.Itoa(SharedTextLimit)+`, false), e.status
 			FROM kb.documents d `+sharedVersion+`
 			LEFT JOIN kb.extractions e ON e.file_id = v.file_id AND e.state = 'done'
-			WHERE `+where, sc.tenantID, arg, s.now()), &text, &status)
+			WHERE `+where, sc.tenantID, arg, s.now()), &text, &cut, &status)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -132,7 +141,7 @@ func (s *Service) shared(ctx context.Context, where, arg, linkCol string) (Share
 			return fmt.Errorf("kb: read shared document: %w", err)
 		}
 		if text != nil {
-			d.Text = *text
+			d.Text, d.TextCut = *text, cut
 		}
 		if status != nil {
 			d.TextStatus = *status

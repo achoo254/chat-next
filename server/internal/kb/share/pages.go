@@ -113,7 +113,8 @@ func (s *site) present(w http.ResponseWriter, r *http.Request) {
 func (s *site) reader(w http.ResponseWriter, r *http.Request, d kb.SharedDocument) {
 	p := s.basePage(d)
 	if d.File != nil {
-		p.FileName, p.Text, p.TextPartial = d.File.Name, d.Text, d.TextStatus != "" && d.TextStatus != "complete"
+		p.FileName, p.Text = d.File.Name, d.Text
+		p.TextPartial = d.TextCut || (d.TextStatus != "" && d.TextStatus != "complete")
 		if t, ok := s.tickets.issue(d.Grant(), d.File.ID, kb.UseDownload); ok {
 			p.Download = "/f/" + t
 		}

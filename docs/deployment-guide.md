@@ -325,10 +325,12 @@ HTML thô, renderer theo danh sách cho phép, bluemonday). Chủ tài liệu c�
   toàn, xem tại chỗ) và `/i/<vé>` (ảnh của bài). Vé gắn bài, link bí mật (không phải token), phiên bản đang hiện và tệp; mỗi lần tải
   kiểm lại, nên gỡ công khai hay thu hồi link chặn lần tải kế tiếp ngay. Vé hết hạn trả 410 «hãy tải lại trang». Không thu hồi được
   bản đã tải. `/content-img/<tệp>` (địa chỉ ảnh cũ) chỉ mở khi có bài công khai dùng ảnh đó. Bài tệp hiện phần chữ đã trích (không
-  có bình luận, ghi chú, sheet hay slide ẩn) và báo khi chỉ đọc được một phần.
+  có bình luận, ghi chú, sheet hay slide ẩn), tối đa 200.000 ký tự, và báo khi chỉ hiện một phần. Tải tệp và ảnh giới hạn
+  300 lượt mỗi phút mỗi IP; ảnh địa chỉ cũ cache công khai 300 giây.
 - **Người vận hành gỡ nội dung:** RPC `ModerationService.TakeDownKbShare` (chỉ người vận hành), nhận địa chỉ đã chia sẻ
   (`/d/<id>` hoặc `/l/<token>`) và lý do: bài thành riêng tư, mọi link bị thu hồi, ghi vào nhật ký riêng tư và bảng `kb.takedowns`.
-  Địa chỉ không còn chia sẻ thì trả không tìm thấy: không chạm được bài riêng tư.
+  Địa chỉ không còn chia sẻ thì trả không tìm thấy: không chạm được bài riêng tư. Khôi phục DB từ bản trước lần gỡ vẫn giữ bài
+  ở trạng thái đã gỡ (nhờ nhật ký riêng tư) nhưng mất dòng `kb.takedowns` của lần gỡ đó; chủ bài không được báo khi bị gỡ.
 - **Chưa có:** trình xem Office, cấu hình nginx cho host này (che vé trong access log ở `/f/`, `/p/`, `/i/`, `/l/`) và bước chặn host
   lạ. Chưa bật trên prod: nginx của host chia sẻ vẫn trỏ KB cũ tới phase 8.
 
