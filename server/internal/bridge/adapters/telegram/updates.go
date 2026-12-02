@@ -45,6 +45,7 @@ func (a *Adapter) Subscribe(ctx context.Context, acct bridge.Account, out chan<-
 	}
 	message := func(ctx context.Context, e tg.Entities, raw tg.MessageClass, edit bool) error {
 		book := fromEntities(e)
+		book.selfUsernames = c.live.selfUsernames
 		if conv, topic, created, ok := book.topicAction(raw); ok {
 			if edit {
 				return nil

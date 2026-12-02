@@ -37,6 +37,7 @@ func (a *Adapter) Backfill(ctx context.Context, acct bridge.Account, conv string
 	}
 	var raw []tg.MessageClass
 	book := newPeerBook()
+	book.selfUsernames = c.live.selfUsernames
 	switch v := res.(type) {
 	case *tg.MessagesMessages:
 		raw = v.Messages
