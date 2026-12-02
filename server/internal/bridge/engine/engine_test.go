@@ -917,7 +917,7 @@ func TestAnAccountDisconnectedWithItsChatsKeptCanBeConnectedByAnotherUser(t *tes
 		t.Fatal(err)
 	}
 	e.waitTexts(chatID, []string{"tin 1", "tin 2", "tin 3"})
-	if _, err := e.st.Pool().Exec(ctx, `UPDATE users SET phone_hmac = '\x01' WHERE id = $1`, e.owner); err != nil {
+	if _, err := e.st.Pool().Exec(ctx, `UPDATE users SET phone_hmac = decode(repeat('01', 32), 'hex') WHERE id = $1`, e.owner); err != nil {
 		t.Fatal(err)
 	}
 	other, err := e.st.UpsertIdPUser(ctx, "primary", store.IdPProfile{Sub: "acc_other", PreferredUsername: "other", Name: "other"})
