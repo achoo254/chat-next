@@ -12,6 +12,8 @@ import {
 	KbScope,
 	KbSearchScope,
 	KbService,
+	KbShareExpiry,
+	KbShareSchema,
 	KbState,
 	type KbCollection,
 	type KbDocument,
@@ -64,6 +66,10 @@ export class FakeKb {
 	filesEnabled = true;
 	/** The Office editor GetKbStatus names; "" for none. */
 	officeOrigin = "";
+	/** The share site GetKbStatus names; "" while it is off. */
+	shareOrigin = "";
+	/** Live secret links, by document id. */
+	readonly links = new Map<string, { last4: string; createdAt: number; expiresAt: number }>();
 	/** Where a PDF checked safe is shown from (GetKbFileUrl inline). */
 	inlinePdfUrl = (fileId: string) => `https://media.example/kb/v/${fileId}`;
 	/** Text read from each file, by file id (GetKbFileText). */
@@ -83,6 +89,18 @@ export class FakeKb {
 	memorySensitive = false;
 	/** Undo tokens of memory writes → the topic they made (trashed on undo). */
 	readonly undos = new Map<string, string>();
+
+	/** The share state of document id, as GetKbShare answers it. */
+	share(id: string) {
+		const d = this.stored(id).doc;
+		const l = this.links.get(id);
+		return create(KbShareSchema, {
+			isPublic: d.isPublic,
+			indexable: d.indexable,
+			link: l === undefined ? undefined : { last4: l.last4, createdAt: BigInt(l.createdAt), expiresAt: BigInt(l.expiresAt) },
+			inMemory: this.topics.some((t) => t.id === id),
+		});
+	}
 
 	addCollection(name: string, init: { parentId?: string; hidden?: boolean; id?: string } = {}): KbCollection {
 		const c = create(KbCollectionSchema, {
@@ -258,6 +276,7 @@ export class FakeKb {
 					maxFileBytes: BigInt(25 * 1024 * 1024),
 					trashDays: 30,
 					officeOrigin: this.officeOrigin,
+					shareOrigin: this.shareOrigin,
 				};
 			},
 			listKbDocuments: () => {
@@ -344,6 +363,36 @@ export class FakeKb {
 				this.calls.push(`purge:${req.id}`);
 				this.docs.delete(req.id);
 				return {};
+			},
+			getKbShare: (req) => {
+				this.gate();
+				this.stored(req.id);
+				return { share: this.share(req.id) };
+			},
+			setKbPublication: (req) => {
+				this.gate(true);
+				this.calls.push(`publish:${req.id}:${req.public}:${req.indexable}`);
+				this.stored(req.id);
+				if (req.indexable && !req.public) throw new ConnectError("kb_invalid: only a public document can be listed", Code.InvalidArgument);
+				if (!req.public) this.links.delete(req.id);
+				this.replace(req.id, { isPublic: req.public, indexable: req.indexable });
+				return { share: this.share(req.id) };
+			},
+			createKbShareLink: (req) => {
+				this.gate(true);
+				this.calls.push(`link:${req.id}:${KbShareExpiry[req.expiry]}`);
+				this.stored(req.id);
+				const token = `tok${fakeUuid().replace(/-/g, "")}`.slice(0, 43);
+				const days = req.expiry === KbShareExpiry.KB_SHARE_EXPIRY_NONE ? 0 : req.expiry === KbShareExpiry.KB_SHARE_EXPIRY_30_DAYS ? 30 : 7;
+				this.links.set(req.id, { last4: token.slice(-4), createdAt: FAKE_NOW, expiresAt: days === 0 ? 0 : FAKE_NOW + days * 86_400 });
+				return { token, share: this.share(req.id) };
+			},
+			revokeKbShareLink: (req) => {
+				this.gate(true);
+				this.calls.push(`revoke:${req.id}`);
+				this.stored(req.id);
+				this.links.delete(req.id);
+				return { share: this.share(req.id) };
 			},
 			setKbDocumentHiddenFromAI: (req) => {
 				this.gate(true);

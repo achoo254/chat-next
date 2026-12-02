@@ -22,6 +22,7 @@ type kbService struct {
 	kb           *kb.Service
 	transfers    *KBTransfers
 	officeOrigin string
+	shareOrigin  string
 	logger       *slog.Logger
 }
 
@@ -245,6 +246,7 @@ func (s *kbService) GetKbStatus(ctx context.Context, req *connect.Request[appv1.
 			State: kbStates[st.State], Hold: st.Hold, Readable: st.Readable, Writable: st.Writable, Shared: st.Shared,
 			FilesEnabled: st.FilesEnabled && s.transfers != nil, MaxFileBytes: kb.MaxFileBytes, TrashDays: kb.TrashDays,
 			OfficeOrigin: s.officeOrigin,
+			ShareOrigin:  s.shareOrigin,
 		}, nil
 	})
 }

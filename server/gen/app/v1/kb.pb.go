@@ -1096,7 +1096,10 @@ type GetKbStatusResponse struct {
 	// Origin of the Office editor embedded to view and edit Word, Excel and
 	// PowerPoint files (https, no path); empty when none is configured, and
 	// those files are then only downloaded.
-	OfficeOrigin  string `protobuf:"bytes,9,opt,name=office_origin,json=officeOrigin,proto3" json:"office_origin,omitempty"`
+	OfficeOrigin string `protobuf:"bytes,9,opt,name=office_origin,json=officeOrigin,proto3" json:"office_origin,omitempty"`
+	// Origin of the share site (https, no path) where public documents
+	// (/d/<id>) and secret links (/l/<token>) open; empty while it is off.
+	ShareOrigin   string `protobuf:"bytes,10,opt,name=share_origin,json=shareOrigin,proto3" json:"share_origin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1190,6 +1193,13 @@ func (x *GetKbStatusResponse) GetTrashDays() int32 {
 func (x *GetKbStatusResponse) GetOfficeOrigin() string {
 	if x != nil {
 		return x.OfficeOrigin
+	}
+	return ""
+}
+
+func (x *GetKbStatusResponse) GetShareOrigin() string {
+	if x != nil {
+		return x.ShareOrigin
 	}
 	return ""
 }
@@ -5376,7 +5386,7 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\fcontent_hash\x18\b \x01(\tR\vcontentHash\x12!\n" +
 	"\n" +
 	"created_at\x18\t \x01(\x03B\x020\x02R\tcreatedAt\"\x14\n" +
-	"\x12GetKbStatusRequest\"\xb3\x02\n" +
+	"\x12GetKbStatusRequest\"\xd6\x02\n" +
 	"\x13GetKbStatusResponse\x12%\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x0f.app.v1.KbStateR\x05state\x12\x12\n" +
 	"\x04hold\x18\x02 \x01(\bR\x04hold\x12\x1a\n" +
@@ -5387,7 +5397,9 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\x0emax_file_bytes\x18\a \x01(\x03B\x020\x02R\fmaxFileBytes\x12\x1d\n" +
 	"\n" +
 	"trash_days\x18\b \x01(\x05R\ttrashDays\x12#\n" +
-	"\roffice_origin\x18\t \x01(\tR\fofficeOrigin\"?\n" +
+	"\roffice_origin\x18\t \x01(\tR\fofficeOrigin\x12!\n" +
+	"\fshare_origin\x18\n" +
+	" \x01(\tR\vshareOrigin\"?\n" +
 	"\x16ListKbDocumentsRequest\x12%\n" +
 	"\x05scope\x18\x01 \x01(\x0e2\x0f.app.v1.KbScopeR\x05scope\"K\n" +
 	"\x17ListKbDocumentsResponse\x120\n" +

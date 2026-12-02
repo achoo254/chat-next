@@ -43,7 +43,7 @@ function doc(f: KbFile, version = 1): KbDocument {
 	};
 }
 
-const status: KbStatus = { state: "chat", hold: false, readable: true, writable: true, filesEnabled: true, maxFileBytes: 1, trashDays: 30, officeOrigin: OFFICE };
+const status: KbStatus = { state: "chat", hold: false, readable: true, writable: true, filesEnabled: true, maxFileBytes: 1, trashDays: 30, officeOrigin: OFFICE, shareOrigin: "" };
 
 interface FakeApi {
 	readonly api: KbApi;
