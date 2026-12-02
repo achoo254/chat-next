@@ -71,7 +71,12 @@ DELETE FROM kb.chat_sources WHERE document_id IN (SELECT id FROM kb_restore_docs
 DELETE FROM kb.memory_undos WHERE document_id IN (SELECT id FROM kb_restore_docs) OR user_id IN (SELECT id FROM kb_restore_gone);
 DELETE FROM kb.share_links WHERE document_id IN (SELECT id FROM kb_restore_docs) OR created_by IN (SELECT id FROM kb_restore_gone);
 DELETE FROM kb.article_images WHERE document_id IN (SELECT id FROM kb_restore_docs);
-DELETE FROM kb.takedowns WHERE document_id IN (SELECT id FROM kb_restore_docs);
+-- kb.takedowns came with migration 0010: a dump from before has none.
+DO $$ BEGIN
+	IF to_regclass('kb.takedowns') IS NOT NULL THEN
+		DELETE FROM kb.takedowns WHERE document_id IN (SELECT id FROM kb_restore_docs);
+	END IF;
+END $$;
 DELETE FROM kb.chat_ai_snapshots WHERE user_id IN (SELECT id FROM kb_restore_gone);
 DELETE FROM kb.memory_settings WHERE user_id IN (SELECT id FROM kb_restore_gone);
 DELETE FROM kb.operations WHERE user_id IN (SELECT id FROM kb_restore_gone);

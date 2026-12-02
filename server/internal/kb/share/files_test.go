@@ -22,7 +22,8 @@ func fileDocs() *fakeDocs {
 	d.public.Markdown = "![sơ đồ](/content-img/so-do.png) ![ngoài](https://evil.example/x.png)"
 	d.public.File = &kb.FileInfo{ID: fileID, Name: "báo cáo \"q4\"\n.pdf", MIME: "application/pdf", Size: 3, PDFCheck: kb.PDFSafe}
 	d.public.Text = "chữ trong tệp <b>"
-	d.public.TextStatus = "partial"
+	d.public.TextStatus = "complete"
+	d.public.TextCut = true
 	d.public.Images = map[string]string{"/content-img/so-do.png": imageID}
 	g := d.public.Grant()
 	d.files = map[string]fakeFile{
@@ -58,7 +59,8 @@ func TestPageFiles(t *testing.T) {
 	if download == "" || pdf == "" || image == "" {
 		t.Fatalf("missing file links: %q %q %q", download, pdf, image)
 	}
-	if strings.Contains(body, "evil.example") || !strings.Contains(body, "chữ trong tệp &lt;b&gt;") {
+	if strings.Contains(body, "evil.example") || !strings.Contains(body, "chữ trong tệp &lt;b&gt;") ||
+		!strings.Contains(body, "Chỉ đọc được một phần") {
 		t.Fatal("an external image or unescaped text")
 	}
 	w := get(h, download)

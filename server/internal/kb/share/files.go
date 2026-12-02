@@ -34,6 +34,10 @@ func (s *site) image(w http.ResponseWriter, r *http.Request) {
 
 func (s *site) serveFile(w http.ResponseWriter, r *http.Request, use kb.FileUse) {
 	w.Header().Set("Cache-Control", "no-store")
+	if !s.cfg.Limiter.Allow(fileOpens, clientKey("file", r)) {
+		s.notice(w, r, http.StatusTooManyRequests, "vi")
+		return
+	}
 	g, id, err := s.tickets.open(r.PathValue("ticket"), use)
 	if err != nil {
 		status := http.StatusNotFound
@@ -58,7 +62,12 @@ func (s *site) serveFile(w http.ResponseWriter, r *http.Request, use kb.FileUse)
 
 // legacyImage serves an old image address while a public document uses it.
 func (s *site) legacyImage(w http.ResponseWriter, r *http.Request) {
-	dl, err := s.cfg.KB.OpenLegacyImage(r.Context(), kb.Guest, r.URL.Path)
+	if !s.cfg.Limiter.Allow(fileOpens, clientKey("file", r)) {
+		s.notice(w, r, http.StatusTooManyRequests, "vi")
+		return
+	}
+	// The address as the article wrote it: escapes such as %20 kept.
+	dl, err := s.cfg.KB.OpenLegacyImage(r.Context(), kb.Guest, r.URL.EscapedPath())
 	if err != nil {
 		if errors.Is(err, kb.ErrNotFound) || errors.Is(err, kb.ErrInvalid) {
 			http.NotFound(w, r)
