@@ -377,7 +377,8 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	if kbSvc != nil && cfg.KBShareOrigin != "" {
 		// The share site: its own routes only, never the chat's session.
-		shareSite, err := share.New(share.Config{Origin: cfg.KBShareOrigin, KB: kbSvc, Limiter: limiter, Logger: logger.With("component", "kb-share")})
+		shareSite, err := share.New(share.Config{Origin: cfg.KBShareOrigin, KB: kbSvc, Limiter: limiter,
+			TicketKey: share.TicketKey(cfg.SessionKey), Logger: logger.With("component", "kb-share")})
 		if err != nil {
 			cancel()
 			return nil, err

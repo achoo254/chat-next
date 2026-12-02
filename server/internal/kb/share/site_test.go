@@ -24,6 +24,32 @@ const (
 type fakeDocs struct {
 	public, byLink kb.SharedDocument
 	err            error
+	// files are the stored files by id; revoked makes every grant fail.
+	files   map[string]fakeFile
+	revoked bool
+}
+
+type fakeFile struct {
+	info kb.FileInfo
+	body string
+	// grant is the grant the file opens for, use what for.
+	grant kb.Grant
+	use   kb.FileUse
+}
+
+func (f *fakeDocs) OpenSharedFile(_ context.Context, g kb.Grant, id string, use kb.FileUse) (kb.Download, error) {
+	ff, ok := f.files[id]
+	if !ok || f.revoked || ff.grant != g || (ff.use == kb.UseImage) != (use == kb.UseImage) {
+		return kb.Download{}, kb.ErrNotFound
+	}
+	return kb.Download{File: ff.info, Body: io.NopCloser(strings.NewReader(ff.body))}, nil
+}
+
+func (f *fakeDocs) OpenLegacyImage(_ context.Context, v kb.Viewer, path string) (kb.Download, error) {
+	if v != kb.Guest || path != "/content-img/cong-khai.png" {
+		return kb.Download{}, kb.ErrNotFound
+	}
+	return kb.Download{File: kb.FileInfo{Name: "a.png", MIME: "image/png", Size: 3}, Body: io.NopCloser(strings.NewReader("png"))}, nil
 }
 
 func (f *fakeDocs) PublicDocument(_ context.Context, id string) (kb.SharedDocument, error) {
@@ -52,7 +78,7 @@ func (f *fakeDocs) Sitemap(context.Context, int) ([]kb.SitemapEntry, error) {
 
 func newSite(t *testing.T, docs *fakeDocs, logs io.Writer) http.Handler {
 	t.Helper()
-	h, err := New(Config{Origin: "https://kb.example", KB: docs, Limiter: ratelimit.NewMemory(),
+	h, err := New(Config{Origin: "https://kb.example", KB: docs, Limiter: ratelimit.NewMemory(), TicketKey: TicketKey([]byte("test secret")),
 		Logger: slog.New(slog.NewTextHandler(logs, nil))})
 	if err != nil {
 		t.Fatal(err)

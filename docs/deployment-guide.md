@@ -321,8 +321,16 @@ HTML thô, renderer theo danh sách cho phép, bluemonday). Chủ tài liệu c�
   trả 410; còn lại 404. Link sai, hết hạn, thu hồi hay bài đã riêng tư đều trả 404 giống nhau.
 - **Header:** CSP `script-src 'none'`, `frame-ancestors 'none'`, chỉ style và ảnh cùng origin; `nosniff`, `Referrer-Policy: no-referrer`.
   Bài công khai cache 60 giây (`public, max-age=60`): gỡ công khai có thể còn thấy tối đa chừng ấy ở cache trung gian.
-- **Chưa có:** tải và xem tệp (PDF, Office), ảnh trong bài, cấu hình nginx cho host này và bước chặn host lạ. Chưa bật trên prod:
-  nginx của host chia sẻ vẫn trỏ KB cũ tới phase 8.
+- **Tệp và ảnh:** trang có vé ký HMAC (khoá suy từ `SESSION_KEY`, sống 15 phút) cho `/f/<vé>` (tải về), `/p/<vé>` (PDF đã kiểm an
+  toàn, xem tại chỗ) và `/i/<vé>` (ảnh của bài). Vé gắn bài, link bí mật (không phải token), phiên bản đang hiện và tệp; mỗi lần tải
+  kiểm lại, nên gỡ công khai hay thu hồi link chặn lần tải kế tiếp ngay. Vé hết hạn trả 410 «hãy tải lại trang». Không thu hồi được
+  bản đã tải. `/content-img/<tệp>` (địa chỉ ảnh cũ) chỉ mở khi có bài công khai dùng ảnh đó. Bài tệp hiện phần chữ đã trích (không
+  có bình luận, ghi chú, sheet hay slide ẩn) và báo khi chỉ đọc được một phần.
+- **Người vận hành gỡ nội dung:** RPC `ModerationService.TakeDownKbShare` (chỉ người vận hành), nhận địa chỉ đã chia sẻ
+  (`/d/<id>` hoặc `/l/<token>`) và lý do: bài thành riêng tư, mọi link bị thu hồi, ghi vào nhật ký riêng tư và bảng `kb.takedowns`.
+  Địa chỉ không còn chia sẻ thì trả không tìm thấy: không chạm được bài riêng tư.
+- **Chưa có:** trình xem Office, cấu hình nginx cho host này (che vé trong access log ở `/f/`, `/p/`, `/i/`, `/l/`) và bước chặn host
+  lạ. Chưa bật trên prod: nginx của host chia sẻ vẫn trỏ KB cũ tới phase 8.
 
 ## Nhập KB cũ vào Chat (phải hỏi trước)
 

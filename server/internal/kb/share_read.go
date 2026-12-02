@@ -38,6 +38,24 @@ type SharedDocument struct {
 	// Translations are the other public documents of its translation
 	// group, by language (empty when opened by a secret link).
 	Translations map[string]string `json:"translations"`
+	// LinkID is the secret link it was opened by (empty for /d/): what a
+	// file ticket of the page names, never the token.
+	LinkID string `json:"-"`
+	// Text is the text extracted from File, once its extraction is done;
+	// TextStatus says how complete it is (empty until then).
+	Text       string `json:"text,omitempty"`
+	TextStatus string `json:"text_status,omitempty"`
+	// Images are the stored images its Markdown uses: address as written
+	// to file id.
+	Images map[string]string `json:"images"`
+}
+
+// Grant is what let an outsider open a document: its id, the secret link
+// (empty when public) and the version they were shown. A file of the page
+// opens only while the same grant holds and that version is still the one
+// shown.
+func (d SharedDocument) Grant() Grant {
+	return Grant{DocumentID: d.ID, LinkID: d.LinkID, Version: d.Version}
 }
 
 // IsShareToken reports whether token has the shape of a share token, old
@@ -61,10 +79,11 @@ const sharedVersion = `JOIN LATERAL (SELECT * FROM kb.versions x WHERE x.documen
 const liveOwner = `d.tenant_id = $1 AND d.deleted_at IS NULL
 	AND EXISTS (SELECT 1 FROM public.users o WHERE o.id = d.owner_id AND o.deletion_requested_at IS NULL AND o.deleted_at IS NULL)`
 
-func scanShared(row pgx.Row) (SharedDocument, error) {
+// scanShared reads sharedColumns, the link id, then extra.
+func scanShared(row pgx.Row, extra ...any) (SharedDocument, error) {
 	var d SharedDocument
-	err := row.Scan(&d.ID, &d.Title, &d.Kind, &d.Lang, &d.AuthorName, &d.IsPublic, &d.Indexable,
-		&d.Version, &d.Markdown, &d.UpdatedAt, &d.File)
+	err := row.Scan(append([]any{&d.ID, &d.Title, &d.Kind, &d.Lang, &d.AuthorName, &d.IsPublic, &d.Indexable,
+		&d.Version, &d.Markdown, &d.UpdatedAt, &d.File, &d.LinkID}, extra...)...)
 	return d, err
 }
 
@@ -75,7 +94,7 @@ func (s *Service) PublicDocument(ctx context.Context, id string) (SharedDocument
 		return SharedDocument{}, ErrNotFound
 	}
 	// $3 (the time) is unused here but keeps one query shape.
-	return s.shared(ctx, `d.id = $2 AND d.is_public AND $3::timestamptz IS NOT NULL AND `+liveOwner, id)
+	return s.shared(ctx, `d.id = $2 AND d.is_public AND $3::timestamptz IS NOT NULL AND `+liveOwner, id, `''`)
 }
 
 // SharedByToken returns the document a live secret link opens. A wrong,
@@ -86,22 +105,40 @@ func (s *Service) SharedByToken(ctx context.Context, token string) (SharedDocume
 		return SharedDocument{}, ErrNotFound
 	}
 	d, err := s.shared(ctx, `EXISTS (SELECT 1 FROM kb.share_links l WHERE l.document_id = d.id AND l.token_hash = $2
-		AND l.revoked_at IS NULL AND (l.expires_at IS NULL OR l.expires_at > $3)) AND `+liveOwner, tokenHash(token))
+		AND `+liveLink+`) AND `+liveOwner, tokenHash(token),
+		`(SELECT l.id::text FROM kb.share_links l WHERE l.document_id = d.id AND l.token_hash = $2)`)
 	d.ByLink = err == nil
 	d.Translations = map[string]string{}
 	return d, err
 }
 
-func (s *Service) shared(ctx context.Context, where string, arg string) (SharedDocument, error) {
+// liveLink is a link row l that opens now ($3 the time).
+const liveLink = `l.revoked_at IS NULL AND (l.expires_at IS NULL OR l.expires_at > $3)`
+
+// shared reads the document where (on d; $1 tenant, $2 arg, $3 the time)
+// selects; linkCol is the id of the link that opened it (” for none).
+func (s *Service) shared(ctx context.Context, where, arg, linkCol string) (SharedDocument, error) {
 	var out SharedDocument
 	err := s.read(ctx, Guest, func(tx pgx.Tx, sc scope) error {
-		d, err := scanShared(tx.QueryRow(ctx, `SELECT `+sharedColumns+` FROM kb.documents d `+sharedVersion+` WHERE `+where,
-			sc.tenantID, arg, s.now()))
+		var text, status *string
+		d, err := scanShared(tx.QueryRow(ctx, `SELECT `+sharedColumns+`, `+linkCol+`, e.text, e.status
+			FROM kb.documents d `+sharedVersion+`
+			LEFT JOIN kb.extractions e ON e.file_id = v.file_id AND e.state = 'done'
+			WHERE `+where, sc.tenantID, arg, s.now()), &text, &status)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("kb: read shared document: %w", err)
+		}
+		if text != nil {
+			d.Text = *text
+		}
+		if status != nil {
+			d.TextStatus = *status
+		}
+		if d.Images, err = articleImages(ctx, tx, d.ID); err != nil {
+			return err
 		}
 		if d.PublicLinks, err = publicLinks(ctx, tx, sc.tenantID, d.ID); err != nil {
 			return err
