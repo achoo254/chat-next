@@ -1062,7 +1062,7 @@ func (f *Fake) MarkRead(_ context.Context, _ bridge.Account, conv, upToID string
 
 // RenameContact implements bridge.ContactRenamer; it is recorded as "participant:name".
 // Refuse(participant) makes the app refuse that person, as one it never showed the account.
-func (f *Fake) RenameContact(_ context.Context, _ bridge.Account, participant, name string) error {
+func (f *Fake) RenameContact(_ context.Context, _ bridge.Account, _, participant, name string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.refuse[participant] {

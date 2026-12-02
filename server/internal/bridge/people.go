@@ -56,10 +56,13 @@ type GroupLifecycle interface {
 }
 
 // ContactRenamer is implemented by an adapter that can name a person in the account's own
-// contact list of the other app, as the owner names them in Chat's contact profiles. It
-// changes only how the account sees the person, never what others see, and never shares
-// the account's own phone number with them. A person the app cannot address (not seen by
-// the account) returns ErrNotAllowed.
+// contact list of the other app, as the owner names them in Chat's contact profiles. A
+// person not in that list yet is added to it, so whatever the owner lets "my contacts" see
+// in the other app (last seen, photo, calls, possibly the phone number, per the owner's own
+// settings) then applies to them. The call itself never shares the account's phone number.
+// conv is a synced conversation to look for the person in first (their private chat, or a
+// group they are in); "" for none. A person the app cannot address (not seen by the
+// account) returns ErrNotAllowed.
 type ContactRenamer interface {
-	RenameContact(ctx context.Context, acct Account, participant, name string) error
+	RenameContact(ctx context.Context, acct Account, conv, participant, name string) error
 }

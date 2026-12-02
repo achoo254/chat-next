@@ -32,8 +32,9 @@ func (r *runner) doContactRename(ctx context.Context, h *outboxRow) error {
 	if err := json.Unmarshal(h.Payload, &p); err != nil || p.User == "" || strings.TrimSpace(p.Name) == "" {
 		return db.setOutbox(ctx, []int64{h.ID}, "failed", "bad payload", time.Time{})
 	}
-	if err := renamer.RenameContact(ctx, r.acct, p.User, p.Name); err != nil {
-		return r.settleCall(ctx, []*outboxRow{h}, err)
+	if err := renamer.RenameContact(ctx, r.acct, h.ExternalChat, p.User, p.Name); err != nil {
+		// Who it was about, for the account's problems: the Chat user, not only the other app's id.
+		return r.settleCall(ctx, []*outboxRow{h}, fmt.Errorf("naming user %d %q: %w", h.Seq, p.Name, err))
 	}
 	if err := db.renamePuppet(ctx, r.account.ID, r.account.OwnerID, p.User, cleanName(p.Name)); err != nil {
 		return err

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"app.local/server/internal/bridge"
 	"github.com/gotd/td/bin"
@@ -76,13 +77,51 @@ func TestARefusedContactNameIsNotTriedAgainButAWaitIs(t *testing.T) {
 	}
 }
 
-func TestAPersonNeverSeenIsUnknownUntilTheirHashIsKnown(t *testing.T) {
-	c := &conn{hashes: map[int64]int64{}}
-	if _, known := c.userHash(42); known {
-		t.Fatal("a person with no access hash is known")
+func TestAPersonIsFoundByTheirHashOrTheirPrivateChatWithoutReadingTheDialogs(t *testing.T) {
+	ctx := context.Background()
+	// The dialog list was just read: nothing here may read it again (the connection has no
+	// client, so any call to Telegram would panic).
+	c := &conn{hashes: map[int64]int64{}, peers: map[string]tg.InputPeerClass{}, dialogsAt: time.Now()}
+	if _, err := c.renameTarget(ctx, "", 42); !errors.Is(err, bridge.ErrNotAllowed) {
+		t.Fatalf("a person never seen: %v, want ErrNotAllowed", err)
 	}
-	c.rememberUsers([]tg.UserClass{&tg.User{ID: 42, AccessHash: 7}})
-	if h, known := c.userHash(42); !known || h != 7 {
-		t.Fatalf("after seeing them: %d, %v", h, known)
+	c.peers["user:42"] = &tg.InputPeerUser{UserID: 42, AccessHash: 9}
+	if u, err := c.renameTarget(ctx, "user:42", 42); err != nil || u.AccessHash != 9 {
+		t.Fatalf("from the private chat: %+v, %v", u, err)
+	}
+	if _, err := c.renameTarget(ctx, "user:43", 43); !errors.Is(err, bridge.ErrNotAllowed) {
+		t.Fatalf("a private chat whose peer is not known: %v, want ErrNotAllowed", err)
+	}
+	c.rememberUsers([]tg.UserClass{&tg.User{ID: 43, AccessHash: 7}})
+	if u, err := c.renameTarget(ctx, "", 43); err != nil || u.AccessHash != 7 {
+		t.Fatalf("after seeing them in a group: %+v, %v", u, err)
+	}
+}
+
+func TestNamingContactsReadsTheDialogListAtMostOncePerWindow(t *testing.T) {
+	c := &conn{}
+	if !c.mayReloadDialogs() {
+		t.Fatal("a connection that never read the dialogs may not read them")
+	}
+	if c.mayReloadDialogs() {
+		t.Fatal("read the dialogs twice in a row")
+	}
+	c = &conn{dialogsAt: time.Now().Add(-dialogsReloadGap - time.Second)}
+	if !c.mayReloadDialogs() {
+		t.Fatal("dialogs read long ago may not be read again")
+	}
+}
+
+func TestReadingTheDialogsKeepsTheHashesOfGroupMembers(t *testing.T) {
+	c := &conn{}
+	c.rememberUsers([]tg.UserClass{&tg.User{ID: 43, AccessHash: 7}})
+	c.mu.Lock()
+	c.mergeHashesLocked(map[int64]int64{44: 8})
+	c.mu.Unlock()
+	if h, ok := c.userHash(43); !ok || h != 7 {
+		t.Fatal("a group member's hash was lost")
+	}
+	if h, ok := c.userHash(44); !ok || h != 8 {
+		t.Fatal("a hash of the dialog list was not kept")
 	}
 }

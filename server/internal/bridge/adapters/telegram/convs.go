@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"app.local/server/internal/bridge"
 	"github.com/gotd/td/telegram/query/dialogs"
@@ -71,9 +72,22 @@ func (c *conn) loadDialogs(ctx context.Context) ([]bridge.Conversation, error) {
 		return nil, translate(err)
 	}
 	c.mu.Lock()
-	c.peers, c.convs, c.hashes = peers, out, hashes
+	c.peers, c.convs = peers, out
+	c.mergeHashesLocked(hashes)
+	c.dialogsAt = time.Now()
 	c.mu.Unlock()
 	return out, nil
+}
+
+// mergeHashesLocked adds the hashes read from the dialog list to those known, without
+// dropping any: people seen only in a group's member list keep theirs. c.mu is held.
+func (c *conn) mergeHashesLocked(hashes map[int64]int64) {
+	if c.hashes == nil {
+		c.hashes = map[int64]int64{}
+	}
+	for id, h := range hashes {
+		c.hashes[id] = h
+	}
 }
 
 var errStopDialogs = fmt.Errorf("telegram: enough dialogs")

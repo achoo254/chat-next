@@ -39,9 +39,12 @@ nơi. Server không trả phí AI thay người dùng.
   Telegram hoặc Zalo. Không nối danh tính giữa hai app. AI chỉ bổ sung hồ sơ và việc còn mở cho người Telegram đã có trong Danh bạ.
 - **Tên hiển thị của hồ sơ Telegram được đặt vào danh bạ Telegram thật của chủ** (sửa 02/12/2026, chủ sở hữu chọn; thay một phần ý «hồ sơ không đổi
   danh bạ» ở trên, chỉ cho tên hiển thị và chỉ Telegram). Lưu hồ sơ mà tên khác tên hiện tại của người đó thì cùng transaction ghi một dòng outbox
-  `contact_rename`; bridge gọi `contacts.addContact` (chỉ tên, không số điện thoại, không bao giờ chia sẻ số của chủ) rồi đổi tên người đó trong Chat.
+  `contact_rename`; bridge gọi `contacts.addContact` (chỉ tên, không số điện thoại, `add_phone_privacy_exception` luôn tắt) rồi đổi tên người đó trong
+  Chat. Chủ sở hữu chọn thêm **mọi** người có hồ sơ (02/12/2026): người chưa có trong danh bạ Telegram sẽ được thêm vào, nên các quyền riêng tư chủ
+  để cho «Danh bạ của tôi» (lần truy cập, ảnh, cuộc gọi, có thể cả số điện thoại tuỳ cài đặt của chủ) áp dụng cho họ.
   Dòng này thuộc tài khoản, không thuộc chat: nó chỉ đi nhờ một chat đã đồng bộ (ưu tiên chat riêng với người đó), không bị hướng của chat đó chặn,
-  và lỗi hiện ở danh sách sự cố của tài khoản. Người tài khoản chưa từng thấy thì dòng lỗi, không thử lại. Xoá hồ sơ không gỡ tên khỏi Telegram.
+  và lỗi hiện ở danh sách sự cố của tài khoản. Bridge tìm người đó trong chat mang dòng (chat riêng, hoặc danh sách thành viên nhóm), chỉ đọc lại
+  toàn bộ danh sách hội thoại tối đa một lần mỗi 10 phút; vẫn không thấy thì dòng lỗi, không thử lại. Xoá hồ sơ không gỡ tên khỏi Telegram.
   Zalo không có lệnh đặt biệt danh nên không đổi gì. Code: `server/internal/chat/outbox_contacts.go`, `server/internal/bridge/engine/contact_rename.go`.
 - **Ẩn chat với AI có tác dụng cả với những gì AI đã rút ra từ chat đó.** Phân tích và kết quả nháp bị xoá. Hồ sơ ghi các chat nguồn của tóm tắt và
   chủ đề: khi một chat nguồn đang ẩn, chúng không được gửi cho AI và AI không sửa chúng; chủ vẫn xem được, bỏ ẩn thì dùng lại. Xoá một chat đang ẩn
