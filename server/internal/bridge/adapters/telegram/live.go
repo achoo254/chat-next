@@ -19,6 +19,8 @@ type live struct {
 	client  *telegram.Client
 	storage *session.StorageMemory
 	self    int64
+	// selfUsernames are the owner's usernames when the login was checked.
+	selfUsernames []string
 
 	cancel context.CancelFunc
 	ready  chan struct{}
@@ -62,6 +64,7 @@ func (a *Adapter) startLive(sess []byte, handler telegram.UpdateHandler, require
 					return fmt.Errorf("%w: not authorised", bridge.ErrSessionRevoked)
 				}
 				l.self = status.User.ID
+				l.selfUsernames = usernamesOf(status.User)
 			}
 			signal()
 			<-ctx.Done()

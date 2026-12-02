@@ -25,6 +25,9 @@ type peerBook struct {
 	users    map[int64]*tg.User
 	chats    map[int64]*tg.Chat
 	channels map[int64]*tg.Channel
+	// selfUsernames are the owner's own usernames, so a typed "@username" of the owner
+	// is a mention of them even when Telegram did not send the owner along.
+	selfUsernames []string
 }
 
 func newPeerBook() *peerBook {
@@ -295,12 +298,12 @@ func (b *peerBook) mapMessage(m tg.MessageClass, self int64) (bridge.Message, bo
 		From:         b.sender(msg, self),
 		Date:         time.Unix(int64(msg.Date), 0),
 		Text:         msg.Message,
-		Entities:     mapEntities(msg.Entities),
 		Media:        mapMedia(msg.Media),
 		Buttons:      mapButtons(msg.ReplyMarkup),
 		Version:      int64(msg.EditDate),
 		Mention:      mentionOf(msg),
 	}
+	out.Entities, out.Mentioned = b.mentionsOf(msg.Message, msg.Entities, mapEntities(msg.Entities), self)
 	for i := range out.Media {
 		out.Media[i].Ref = fmt.Sprintf("%s/%d", conv, msg.ID)
 	}
