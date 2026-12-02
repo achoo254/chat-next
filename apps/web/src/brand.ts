@@ -4,6 +4,7 @@ import brandConfig from "../../../brand.config.json";
 
 const { domain, issuer } = brandConfig.primaryTenant;
 const idp = new URL(issuer);
+const webHost = brandConfig.hostTemplates.web.replace("{domain}", domain);
 
 /** Names and hosts the screens show, from brand.config.json. */
 export const brand = {
@@ -12,9 +13,11 @@ export const brand = {
 	/** Account domain; names the sign-in account in copy, e.g. "tài khoản <domain>". */
 	domain,
 	/** Host of the web app, e.g. chat.<domain>. */
-	webHost: brandConfig.hostTemplates.web.replace("{domain}", domain),
-	/** The Knowledge Base of the same account domain, kb.<domain>: AI answers link its documents. */
-	kbOrigin: `https://kb.${domain}`,
+	webHost,
+	/** Where the Knowledge Base's links in AI answers point: this app's own web, its /kb pages. */
+	kbOrigin: `https://${webHost}`,
+	/** The previous Knowledge Base, kb.<domain> (frozen): its links in older sessions still open, a document's in Chat. */
+	legacyKbOrigin: `https://kb.${domain}`,
 	/** Hành Trình of the same account domain, hanhtrinh.<domain>: quick writes link its pages. */
 	hanhtrinhOrigin: `https://hanhtrinh.${domain}`,
 	/** Host of the IdP sign-in page, e.g. auth.<domain>. */

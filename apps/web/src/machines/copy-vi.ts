@@ -475,6 +475,13 @@ export const viMachines = {
 		useText: "Đưa vào ô soạn tin",
 		/** The Knowledge Base documents a kb tool answered with. */
 		kbSources: "Nguồn từ Knowledge Base",
+		/** What a source chip offers on a document of the Knowledge Base; `document` names one the answer gave no title. */
+		kb: {
+			document: "Tài liệu",
+			read: "Đọc",
+			present: "Trình chiếu",
+			openFile: "Mở tệp",
+		},
 		/** What the AI remembered (kb_remember), under its tool calls: the memory note and the page that takes it back. */
 		memory: {
 			label: "AI đã ghi nhớ",
@@ -607,7 +614,7 @@ export const viMachines = {
 			startPrivate: (userId: string): string => `Mở chat riêng với người dùng ${userId}`,
 			/** kb_save_note: a note saved to the Knowledge Base. */
 			kbSave: (title: string, space: string, isPrivate: boolean): string => `Lưu ghi chú${isPrivate ? " riêng tư" : ""} «${title}» vào ${space}`,
-			kbOwnSpace: "Space riêng của bạn",
+			kbOwnSpace: "Knowledge Base của bạn",
 			/** kb_update_note: a note of the user's changed, at its end (append) or as a whole (replace); mode "" when the call does not say. */
 			kbUpdate: (title: string, isPrivate: boolean, mode: string): string =>
 				`Sửa ghi chú${isPrivate ? " riêng tư" : ""}${title === "" ? "" : ` «${title}»`}${mode === "append" ? ": thêm vào cuối" : mode === "replace" ? ": viết lại toàn bộ" : ""}`,
@@ -618,9 +625,25 @@ export const viMachines = {
 			savedChat: "Cloud của tôi",
 			kbPrivate: "Riêng tư — chỉ bạn đọc được",
 			kbTitle: "Tiêu đề",
-			kbSpace: "Space",
+			kbSpace: "Bộ sưu tập",
 			kbVisibility: "Ai đọc được",
 			kbExcerpt: "Nội dung",
+			/** Every Knowledge Base change the AI makes is asked about, whatever mode the session runs in. */
+			kbReason: "Thao tác này thay đổi Knowledge Base của bạn: tunelo hỏi bạn mỗi lần, ở mọi chế độ của phiên.",
+			/** kb_save_message: a chat message (or its file) copied into the Knowledge Base. */
+			kbSaveMessage: (file: boolean, from: string, seq: string, into: string): string => `Lưu ${file ? "tệp của tin" : "tin"} #${seq} trong ${from} vào ${into}`,
+			kbTheLibrary: "Thư viện",
+			/** kb_set_tags: the whole new set of a document's tags. */
+			kbSetTags: (doc: string, tags: string): string => (tags === "" ? `Bỏ hết thẻ của «${doc}»` : `Đặt thẻ của «${doc}» thành: ${tags}`),
+			/** kb_move_to_collection: collection "" takes it out of every collection. */
+			kbMove: (doc: string, collection: string): string => (collection === "" ? `Đưa «${doc}» ra khỏi bộ sưu tập` : `Chuyển «${doc}» vào bộ sưu tập «${collection}»`),
+			kbTrash: (doc: string): string => `Bỏ «${doc}» vào thùng rác (khôi phục được trong 30 ngày)`,
+			kbRestore: (doc: string): string => `Khôi phục «${doc}» từ thùng rác`,
+			kbDocument: "Tài liệu",
+			kbOpen: "Mở",
+			kbTags: "Thẻ mới",
+			kbNoTags: "Không còn thẻ nào",
+			kbMessage: "Tin nhắn",
 			/** Localman: a request whose address is on the user's own machine or network. */
 			lmLocal: "Chạy qua máy của bạn",
 			lmHeaders: "Header",

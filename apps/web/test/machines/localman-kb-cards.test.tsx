@@ -9,6 +9,7 @@ import { ApprovalItemSchema, ApprovalWriteSchema, PromptState, ToolKind, type Ap
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { brand } from "../../src/brand.ts";
 import { I18nProvider } from "../../src/i18n/i18n.tsx";
 import { ApprovalCard, headerLine, writeWords } from "../../src/machines/cards/approval.tsx";
 import { kbSources } from "../../src/machines/cards/kb-sources.tsx";
@@ -129,33 +130,74 @@ describe("the result of a Localman request", () => {
 });
 
 describe("Knowledge Base sources", () => {
-	const ORIGIN = "https://kb.hoandat.com";
+	const ORIGIN = brand.kbOrigin;
+	const D1 = "11111111-2222-4333-8444-555555555555";
+	const D4 = "44444444-2222-4333-8444-555555555555";
+	const read = (id: string) => ({ href: `/kb/d/${id}`, inApp: true, documentId: id });
 
-	it("takes the documents with a Knowledge Base link, once each, from every shape", () => {
-		expect(kbSources(JSON.stringify({ results: [{ title: "Deploy", url: `${ORIGIN}/d/1` }, { title: "Lạ", url: "https://evil.example/d/2" }, { title: "Http", url: "http://kb.hoandat.com/d/3" }] }), ORIGIN)).toEqual([
-			{ title: "Deploy", url: `${ORIGIN}/d/1` },
+	it("takes the documents with a Knowledge Base link, once each, from every shape, with what each allows", () => {
+		expect(
+			kbSources(
+				JSON.stringify({
+					results: [
+						{ id: D1, title: "Deploy", url: `${ORIGIN}/kb/d/${D1}`, type: "note" },
+						{ title: "Lạ", url: "https://evil.example/kb/d/2" },
+						{ title: "Http", url: `http://${new URL(ORIGIN).host}/kb/d/${D4}` },
+					],
+				}),
+			),
+		).toEqual([{ title: "Deploy", target: read(D1), actions: ["read", "present"] }]);
+		expect(kbSources(JSON.stringify({ document: { title: "Một", url: `${ORIGIN}/kb/d/${D1}`, type: "office", file: { name: "a.pdf", mime: "application/pdf" } } }))).toEqual([
+			{ title: "Một", target: read(D1), actions: ["read", "open_file"] },
 		]);
-		expect(kbSources(JSON.stringify({ document: { title: "Một", url: `${ORIGIN}/d/1` } }), ORIGIN)).toEqual([{ title: "Một", url: `${ORIGIN}/d/1` }]);
-		expect(kbSources(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ documents: [{ url: `${ORIGIN}/d/4` }, { title: "Lặp", url: `${ORIGIN}/d/4` }] }) }] }), ORIGIN)).toEqual([
-			{ title: `${ORIGIN}/d/4`, url: `${ORIGIN}/d/4` },
+		// kb_get_document answers with the document itself.
+		expect(kbSources(JSON.stringify({ id: D1, title: "Chính nó", url: `${ORIGIN}/kb/d/${D1}`, markdown: "# x" }))).toEqual([{ title: "Chính nó", target: read(D1), actions: ["read"] }]);
+		expect(kbSources(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ documents: [{ url: `${ORIGIN}/kb/d/${D4}` }, { title: "Lặp", url: `${ORIGIN}/kb/d/${D4}` }] }) }] }))).toEqual([
+			{ title: "", target: read(D4), actions: ["read"] },
 		]);
-		expect(kbSources("not json", ORIGIN)).toEqual([]);
-		expect(kbSources(JSON.stringify({ results: "x", document: 3 }), ORIGIN)).toEqual([]);
-		expect(kbSources(JSON.stringify([1, 2]), ORIGIN)).toEqual([]);
+		expect(kbSources("not json")).toEqual([]);
+		expect(kbSources(JSON.stringify({ results: "x", document: 3 }))).toEqual([]);
+		expect(kbSources(JSON.stringify([1, 2]))).toEqual([]);
 	});
 
-	it("shows them as chips under a kb tool's row, opening in a new tab", () => {
-		card(run("mcp__tunelo__kb_search", "{}", JSON.stringify({ results: [{ title: "Deploy .65", url: "https://kb.hoandat.com/d/1" }, { title: "Ngoài", url: "https://other.example/x" }] })));
+	it("reads kb_open_original's id and actions, and opens an older session's links of the previous Knowledge Base", () => {
+		const pptx = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+		expect(kbSources(JSON.stringify({ document_id: D1, open: { action: "open_kb_document", document_id: D1, type: "office", mime: pptx, actions: ["read", "open_file", "present", "delete"] } }))).toEqual([
+			{ title: "", target: read(D1), actions: ["read", "open_file", "present"] },
+		]);
+		const legacy = brand.legacyKbOrigin;
+		expect(kbSources(JSON.stringify({ results: [{ title: "Cũ", url: `${legacy}/d/${D4}` }, { title: "Space cũ", url: `${legacy}/s/ops` }] }))).toEqual([
+			{ title: "Cũ", target: read(D4), actions: ["read"] },
+			{ title: "Space cũ", target: { href: `${legacy}/s/ops`, inApp: false, documentId: "" }, actions: [] },
+		]);
+	});
+
+	it("shows them as chips under a kb tool's row, opening in the app, with the actions a document allows", () => {
+		card(
+			run(
+				"mcp__tunelo__kb_search",
+				"{}",
+				JSON.stringify({ results: [{ title: "Deploy .65", url: `${ORIGIN}/kb/d/${D1}`, type: "note" }, { title: "Ngoài", url: "https://other.example/x" }] }),
+			),
+		);
 		const list = screen.getByRole("list", { name: "Nguồn từ Knowledge Base" });
-		const links = within(list).getAllByRole("link");
-		expect(links).toHaveLength(1);
-		expect(links[0]?.textContent).toContain("Deploy .65");
-		expect(links[0]?.getAttribute("target")).toBe("_blank");
-		expect(links[0]?.getAttribute("rel")).toBe("noopener noreferrer");
+		const doc = within(list).getByRole("link", { name: /Deploy \.65/ });
+		expect(doc.getAttribute("href")).toBe(`/kb/d/${D1}`);
+		expect(doc.getAttribute("target")).toBeNull();
+		expect(within(list).getByRole("link", { name: "Trình chiếu" }).getAttribute("href")).toBe(`/kb/d/${D1}/present`);
+		expect(within(list).getByRole("link", { name: "Đọc" }).getAttribute("href")).toBe(`/kb/d/${D1}`);
+		expect(within(list).queryByRole("link", { name: "Ngoài" })).toBeNull();
+	});
+
+	it("opens a page of the previous Knowledge Base in a new tab", () => {
+		card(run("mcp__tunelo__kb_search", "{}", JSON.stringify({ results: [{ title: "Space cũ", url: `${brand.legacyKbOrigin}/s/ops` }] })));
+		const link = within(screen.getByRole("list", { name: "Nguồn từ Knowledge Base" })).getByRole("link", { name: /Space cũ/ });
+		expect(link.getAttribute("target")).toBe("_blank");
+		expect(link.getAttribute("rel")).toBe("noopener noreferrer");
 	});
 
 	it("shows no chips for another tool or an answer without documents", () => {
-		card(run("mcp__tunelo__kb_list_spaces", "{}", JSON.stringify({ results: [{ title: "A", url: "https://kb.hoandat.com/s/a" }] })));
+		card(run("mcp__tunelo__kb_list_spaces", "{}", JSON.stringify({ results: [{ title: "A", url: `${ORIGIN}/kb/c/a` }] })));
 		expect(screen.queryByRole("list", { name: "Nguồn từ Knowledge Base" })).toBeNull();
 	});
 });
@@ -165,14 +207,16 @@ describe("the approval card of a Knowledge Base note", () => {
 		create(ApprovalWriteSchema, { tool: "kb_save_note", title: "Deploy .65", space: "", visibility: "private", text: "Các bước deploy", textLength: 15, ...fields });
 
 	it("says what is saved where, in every language", () => {
-		expect(writeWords(viMachines, note(), "").summary).toBe("Lưu ghi chú riêng tư «Deploy .65» vào Space riêng của bạn");
-		expect(writeWords(enMachines, note(), "").summary).toBe("Save a private note «Deploy .65» to Your private Space");
-		expect(writeWords(zhCNMachines, note(), "").summary).toBe("将私人笔记「Deploy .65」保存到你的私人空间");
+		expect(writeWords(viMachines, note(), "").summary).toBe("Lưu ghi chú riêng tư «Deploy .65» vào Knowledge Base của bạn");
+		expect(writeWords(enMachines, note(), "").summary).toBe("Save a private note «Deploy .65» to your Knowledge Base");
+		expect(writeWords(zhCNMachines, note(), "").summary).toBe("将私人笔记「Deploy .65」保存到你的 Knowledge Base");
+		// A collection the machine named.
+		expect(writeWords(viMachines, note({ space: "c-1", collectionId: "c-1", collectionName: "Vận hành" }), "").summary).toBe("Lưu ghi chú riêng tư «Deploy .65» vào Vận hành");
 		expect(writeWords(viMachines, note({ space: "ha-tang" }), "").summary).toBe("Lưu ghi chú riêng tư «Deploy .65» vào ha-tang");
 		expect(writeWords(enMachines, note({ space: "ha-tang", visibility: "" }), "").summary).toBe("Save a note «Deploy .65» to ha-tang");
 	});
 
-	it("shows title, Space, who reads it and the start of the text with its full length", () => {
+	it("shows title, collection, who reads it and the start of the text with its full length", () => {
 		render(
 			<I18nProvider>
 				<ApprovalCard
@@ -184,7 +228,8 @@ describe("the approval card of a Knowledge Base note", () => {
 			</I18nProvider>,
 		);
 		expect(screen.getByText("Deploy .65")).toBeTruthy();
-		expect(screen.getByText("Space riêng của bạn")).toBeTruthy();
+		expect(screen.getByText("Knowledge Base của bạn")).toBeTruthy();
+		expect(screen.getByText("Bộ sưu tập")).toBeTruthy();
 		expect(screen.getByText("Riêng tư — chỉ bạn đọc được")).toBeTruthy();
 		expect(screen.getByText("Các bước… (2400 ký tự)")).toBeTruthy();
 		expect(screen.queryByText("Save note")).toBeNull();
@@ -205,6 +250,58 @@ describe("the approval card of a Knowledge Base note", () => {
 		);
 		expect(screen.getByText("Save note «x»")).toBeTruthy();
 		expect(screen.queryByText("Tiêu đề")).toBeNull();
+	});
+});
+
+describe("the approval card of another Knowledge Base change", () => {
+	const D1 = "11111111-2222-4333-8444-555555555555";
+	const change = (tool: string, fields: Partial<Omit<ApprovalWrite, "$typeName">> = {}): ApprovalWrite =>
+		create(ApprovalWriteSchema, { tool, title: "Deploy notes", url: `${brand.kbOrigin}/kb/d/${D1}`, ...fields });
+
+	it("says exactly what changes, in every language, and why it always asks", () => {
+		const tags = JSON.stringify({ id: D1, tags: ["ops", "prod"] });
+		expect(writeWords(viMachines, change("kb_set_tags"), "", tags)).toEqual({
+			summary: "Đặt thẻ của «Deploy notes» thành: ops, prod",
+			reason: "Thao tác này thay đổi Knowledge Base của bạn: tunelo hỏi bạn mỗi lần, ở mọi chế độ của phiên.",
+		});
+		expect(writeWords(viMachines, change("kb_set_tags"), "", JSON.stringify({ id: D1, tags: [] })).summary).toBe("Bỏ hết thẻ của «Deploy notes»");
+		expect(writeWords(enMachines, change("kb_move_to_collection", { collectionId: "c-1", collectionName: "Operations" }), "").summary).toBe("Move «Deploy notes» to the collection «Operations»");
+		expect(writeWords(viMachines, change("kb_move_to_collection"), "").summary).toBe("Đưa «Deploy notes» ra khỏi bộ sưu tập");
+		expect(writeWords(viMachines, change("kb_trash"), "").summary).toBe("Bỏ «Deploy notes» vào thùng rác (khôi phục được trong 30 ngày)");
+		expect(writeWords(zhCNMachines, change("kb_restore"), "").summary).toBe("从回收站恢复「Deploy notes」");
+		// A document the machine could not name: the id of the call.
+		expect(writeWords(enMachines, change("kb_trash", { title: "" }), "", JSON.stringify({ id: D1 })).summary).toBe(`Move «${D1}» to the trash (restorable for 30 days)`);
+		const message = create(ApprovalWriteSchema, { tool: "kb_save_message", chatId: 7n, chatTitle: "Team", text: "Biên bản họp", textLength: 12 });
+		expect(writeWords(viMachines, message, "", JSON.stringify({ chat_id: 7, seq: 42 })).summary).toBe("Lưu tin #42 trong «Team» vào Knowledge Base của bạn");
+		expect(writeWords(enMachines, message, "", JSON.stringify({ chat_id: 7, seq: 42, file: true, scope: "library" })).summary).toBe("Save the file of message #42 in «Team» to the Library");
+	});
+
+	it("shows the document with a link into the app and the new tags, and is never allowed for the session", () => {
+		render(
+			<I18nProvider>
+				<ApprovalCard
+					approval={create(ApprovalItemSchema, {
+						toolId: "t",
+						kind: ToolKind.MCP,
+						name: "mcp__tunelo__kb_set_tags",
+						input: JSON.stringify({ id: D1, tags: ["ops"] }),
+						summary: "Set the tags",
+						reason: "It changes your Knowledge Base",
+						state: PromptState.PENDING,
+						write: change("kb_set_tags", { text: "ops", textLength: 1 }),
+					})}
+					ai="Claude"
+					sessionAllow
+					onDecide={async () => undefined}
+				/>
+			</I18nProvider>,
+		);
+		expect(screen.getByText("Tài liệu")).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Mở" }).getAttribute("href")).toBe(`/kb/d/${D1}`);
+		expect(screen.getByText("Thẻ mới")).toBeTruthy();
+		expect(screen.getByText("ops")).toBeTruthy();
+		expect(screen.getByRole("button", { name: /^Cho phép$|1Cho phép$/ })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: /Cho phép trong phiên này/ })).toBeNull();
 	});
 });
 

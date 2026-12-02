@@ -7,7 +7,10 @@
 // (tool-run.tsx); one without a shown tool stays as a short line. A tool
 // that acts as the user (ApprovalItem.write: a message into a chat, a
 // Localman request, a tunnel) is worded here in the user's language, the
-// chat named as this device knows it; older machines send only English.
+// chat named as this device knows it; older machines send only English. A
+// change to the Knowledge Base shows exactly what changes (the document, its
+// collection, its new tags, the text) and is never allowed for the session:
+// the machine asks for each one.
 import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { PlainTextBox, type PlainTextBoxHandle } from "../../components/plain-text-box.tsx";
 import { Decision, PromptState, ToolKind, type ApprovalFile, type ApprovalHeader, type ApprovalItem, type ApprovalWrite } from "@achoo254/chat-proto/remote/remote";
@@ -20,6 +23,16 @@ import type { MachinesCopy } from "../copy-vi.ts";
 import { MachineIcon, type MachineIconName } from "../machine-icons.tsx";
 import { errorText } from "../use-machines.ts";
 import { useMachinesCopy } from "../use-machines-copy.ts";
+import { kbTarget } from "./kb-answer.ts";
+import { KbAnchor } from "./kb-sources.tsx";
+
+/** The Knowledge Base's tools that change it: the machine asks for every call, so none is allowed for the session. */
+const KB_WRITES = new Set(["kb_save_note", "kb_update_note", "kb_save_message", "kb_set_tags", "kb_move_to_collection", "kb_trash", "kb_restore"]);
+
+/** The tool (as tunelo's MCP serves it, without a client's prefix) changes the Knowledge Base. */
+export function isKbWrite(tool: string): boolean {
+	return KB_WRITES.has(tool) || tool === "kb_remember";
+}
 
 export function toolIcon(kind: ToolKind): MachineIconName {
 	switch (kind) {
@@ -72,6 +85,11 @@ function idArg(value: unknown): string {
 	return typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value)) ? String(value) : "";
 }
 
+/** A write that names a chat: one of Chat's tools, or a chat message saved to the Knowledge Base. */
+function namesChat(write: ApprovalWrite): boolean {
+	return write.tool.startsWith("chat_") || write.tool === "kb_save_message";
+}
+
 /** The chat a chat write goes to: `write.chat_id`, or for tools the machine does not describe, the call's own argument. */
 export function writeChatId(write: ApprovalWrite, input: string): number {
 	if (write.chatId !== 0n) return Number(write.chatId);
@@ -117,24 +135,36 @@ export function writeWords(t: MachinesCopy, write: ApprovalWrite, knownTitle: st
 			return { summary: `${write.method} ${write.url}`, reason: w.reason };
 		case "localman_create_collection_node": {
 			// A machine before these fields names no collection: its own line stays.
-			const collection = lmCollection(write);
+			const collection = writeCollection(write);
 			const title = typeof write.title === "string" ? write.title : "";
 			return { summary: collection === "" || title === "" ? null : w.lmSave(title, collection, write.method, write.url), reason: w.reason };
 		}
 		case "kb_save_note": {
 			// A machine before these fields sends no title: its own line stays.
 			const note = kbNote(t, write);
-			return { summary: note === null ? null : w.kbSave(note.title, note.space, note.isPrivate), reason: w.reason };
+			return { summary: note === null ? null : w.kbSave(note.title, note.space, note.isPrivate), reason: w.kbReason };
 		}
 		case "kb_update_note": {
 			const note = kbNote(t, write);
 			const mode = typeof args.mode === "string" ? args.mode : "";
-			return { summary: note === null ? null : w.kbUpdate(note.title, note.isPrivate, mode), reason: w.reason };
+			return { summary: note === null ? null : w.kbUpdate(note.title, note.isPrivate, mode), reason: w.kbReason };
 		}
 		case "kb_remember": {
 			const topic = typeof write.title === "string" ? write.title : "";
-			return { summary: topic === "" ? null : w.kbRemember(topic, text), reason: w.reason };
+			return { summary: topic === "" ? null : w.kbRemember(topic, text), reason: w.kbReason };
 		}
+		case "kb_save_message": {
+			const into = writeCollection(write) || (args.scope === "library" ? w.kbTheLibrary : w.kbOwnSpace);
+			return { summary: w.kbSaveMessage(args.file === true, to(), idArg(args.seq) || "?", into), reason: w.kbReason };
+		}
+		case "kb_set_tags":
+			return { summary: w.kbSetTags(kbDocName(write, args), kbTags(args).join(", ")), reason: w.kbReason };
+		case "kb_move_to_collection":
+			return { summary: w.kbMove(kbDocName(write, args), writeCollection(write)), reason: w.kbReason };
+		case "kb_trash":
+			return { summary: w.kbTrash(kbDocName(write, args)), reason: w.kbReason };
+		case "kb_restore":
+			return { summary: w.kbRestore(kbDocName(write, args)), reason: w.kbReason };
 		case "chat_search_sessions":
 			return { summary: text === "" ? null : w.searchSessions(text), reason: w.reason };
 		default:
@@ -152,7 +182,7 @@ export function kbNote(t: MachinesCopy, write: ApprovalWrite): { title: string; 
 	let space = "";
 	if (write.tool === "kb_save_note") {
 		if (title === "") return null;
-		space = typeof write.space === "string" && write.space !== "" ? write.space : w.kbOwnSpace;
+		space = writeCollection(write) || (typeof write.space === "string" && write.space !== "" ? write.space : w.kbOwnSpace);
 	} else if (write.tool !== "kb_update_note" || (title === "" && write.text === "" && write.visibility !== "private")) {
 		// An update card from a machine before these fields says nothing of the note: its own line stays.
 		return null;
@@ -161,8 +191,76 @@ export function kbNote(t: MachinesCopy, write: ApprovalWrite): { title: string; 
 	return { title, space, isPrivate: write.visibility === "private", excerpt: write.text === "" ? "" : `${write.text}${more}` };
 }
 
-/** The collection a saved request goes to: its name, else its id; "" from a machine that does not say. */
-function lmCollection(write: ApprovalWrite): string {
+/** The document a Knowledge Base change acts on: its title as the machine read it, else the id of the call. */
+function kbDocName(write: ApprovalWrite, args: Record<string, unknown>): string {
+	const title = typeof write.title === "string" ? write.title : "";
+	return title !== "" ? title : typeof args.id === "string" && args.id !== "" ? args.id : "?";
+}
+
+/** The whole new set of tags of a kb_set_tags call. */
+function kbTags(args: Record<string, unknown>): string[] {
+	return Array.isArray(args.tags) ? args.tags.filter((tag): tag is string => typeof tag === "string") : [];
+}
+
+/**
+ * What a Knowledge Base change other than a note's acts on: the document (opened in the app), the collection it
+ * goes to, its new tags, the message saved and the start of its text.
+ */
+function KbChangeDetails({ t, write, input }: { t: MachinesCopy; write: ApprovalWrite; input: string }) {
+	const w = t.approval.write;
+	const args = inputArgs(input);
+	const doc = typeof write.title === "string" ? write.title : "";
+	const link = kbTarget(typeof write.url === "string" ? write.url : "");
+	const collection = writeCollection(write);
+	const tags = write.tool === "kb_set_tags" ? kbTags(args) : null;
+	const message = write.tool === "kb_save_message";
+	const excerpt = write.text === "" || tags !== null ? "" : `${write.text}${write.textLength > [...write.text].length ? w.more(write.textLength) : ""}`;
+	return (
+		<dl className="mx-kb-note">
+			{!message && (doc !== "" || link !== null) && (
+				<div>
+					<dt>{w.kbDocument}</dt>
+					<dd>
+						{doc}
+						{link !== null && link.inApp && (
+							<>
+								{doc !== "" && " · "}
+								<KbAnchor target={link}>{w.kbOpen}</KbAnchor>
+							</>
+						)}
+					</dd>
+				</div>
+			)}
+			{message && doc !== "" && (
+				<div>
+					<dt>{w.kbTitle}</dt>
+					<dd>{doc}</dd>
+				</div>
+			)}
+			{(collection !== "" || write.tool === "kb_move_to_collection") && (
+				<div>
+					<dt>{w.kbSpace}</dt>
+					<dd>{collection !== "" ? collection : "—"}</dd>
+				</div>
+			)}
+			{tags !== null && (
+				<div>
+					<dt>{w.kbTags}</dt>
+					<dd>{tags.length > 0 ? tags.join(", ") : w.kbNoTags}</dd>
+				</div>
+			)}
+			{excerpt !== "" && (
+				<div>
+					<dt>{message ? w.kbMessage : w.kbExcerpt}</dt>
+					<dd className="mx-pre">{excerpt}</dd>
+				</div>
+			)}
+		</dl>
+	);
+}
+
+/** The collection a saved request or a Knowledge Base change goes to: its name, else its id; "" from a machine that does not say. */
+function writeCollection(write: ApprovalWrite): string {
 	const name = typeof write.collectionName === "string" ? write.collectionName : "";
 	const id = typeof write.collectionId === "string" ? write.collectionId : "";
 	return name !== "" ? name : id;
@@ -179,7 +277,7 @@ function LocalmanDetails({ t, write }: { t: MachinesCopy; write: ApprovalWrite }
 	// Items built by hand (tests, older journals) may lack the lists.
 	const headers: readonly ApprovalHeader[] = Array.isArray(write.headers) ? write.headers : [];
 	const save = write.tool === "localman_create_collection_node";
-	const collection = save ? lmCollection(write) : "";
+	const collection = save ? writeCollection(write) : "";
 	const body = write.tool === "localman_send_request" && write.text !== "" ? `${write.text}${write.textLength > [...write.text].length ? w.more(write.textLength) : ""}` : "";
 	const local = write.tool === "localman_send_request" && write.reachesLocal === true;
 	if (!local && headers.length === 0 && body === "" && collection === "") return null;
@@ -229,12 +327,22 @@ function KbNoteDetails({ t, write }: { t: MachinesCopy; write: ApprovalWrite }) 
 	const note = kbNote(t, write);
 	if (note === null) return null;
 	const w = t.approval.write;
+	// kb_update_note: the note that changes, opened in the app.
+	const link = kbTarget(typeof write.url === "string" ? write.url : "");
 	return (
 		<dl className="mx-kb-note">
 			{note.title !== "" && (
 				<div>
 					<dt>{w.kbTitle}</dt>
-					<dd>{note.title}</dd>
+					<dd>
+						{note.title}
+						{link !== null && link.inApp && (
+							<>
+								{" · "}
+								<KbAnchor target={link}>{w.kbOpen}</KbAnchor>
+							</>
+						)}
+					</dd>
 				</div>
 			)}
 			{note.space !== "" && (
@@ -347,10 +455,10 @@ function useApprovalWords(t: MachinesCopy, approval: ApprovalItem): { summary: s
 	// Items built by hand (tests, older journals) may lack the field.
 	const write: ApprovalWrite | undefined = approval.write;
 	const input = typeof approval.input === "string" ? approval.input : "";
-	const known = useKnownChatTitle(write === undefined || !write.tool.startsWith("chat_") ? 0 : writeChatId(write, input), t.approval.write.savedChat);
+	const known = useKnownChatTitle(write === undefined || !namesChat(write) ? 0 : writeChatId(write, input), t.approval.write.savedChat);
 	const services = useContext(ServicesContext);
-	// Only a chat tool names the user (their own Saved Messages); other cards, and items built by hand, never read it.
-	const selfName = write !== undefined && write.tool.startsWith("chat_") ? (services?.self.name ?? "") : "";
+	// Only a tool naming a chat names the user (their own Saved Messages); other cards, and items built by hand, never read it.
+	const selfName = write !== undefined && namesChat(write) ? (services?.self.name ?? "") : "";
 	if (write === undefined) return { summary: approval.summary, reason: approval.reason };
 	const words = writeWords(t, write, chatTitleFor(t, write, known, selfName), input);
 	return { summary: words.summary ?? approval.summary, reason: words.reason };
@@ -406,8 +514,9 @@ export function ApprovalCard({ approval, ai, sessionAllow, onDecide, compact = f
 	const field = useRef<PlainTextBoxHandle>(null);
 	const pending = approval.state === PromptState.PENDING;
 	const words = useApprovalWords(t, approval);
-	// Asking macOS for a protected folder is never allowed for the session.
-	const canSession = !approval.sensitive && sessionAllow && !compact && !approval.macFolder;
+	// Asking macOS for a protected folder is never allowed for the session, nor a change to the Knowledge Base (each one is asked).
+	const kbChange = approval.write !== undefined && isKbWrite(approval.write.tool);
+	const canSession = !approval.sensitive && sessionAllow && !compact && !approval.macFolder && !kbChange;
 	const decide = (decision: Decision, note?: string) => {
 		if (busy) return;
 		setBusy(true);
@@ -470,6 +579,9 @@ export function ApprovalCard({ approval, ai, sessionAllow, onDecide, compact = f
 			{words.summary !== "" && <pre className="mx-pre">{words.summary}</pre>}
 			{approval.write?.tool === "chat_send_file" && Array.isArray(approval.write.files) && <SendFiles files={approval.write.files} t={t} />}
 			{(approval.write?.tool === "kb_save_note" || approval.write?.tool === "kb_update_note") && <KbNoteDetails t={t} write={approval.write} />}
+			{approval.write !== undefined && KB_WRITES.has(approval.write.tool) && approval.write.tool !== "kb_save_note" && approval.write.tool !== "kb_update_note" && (
+				<KbChangeDetails t={t} write={approval.write} input={typeof approval.input === "string" ? approval.input : ""} />
+			)}
 			{(approval.write?.tool === "localman_send_request" || approval.write?.tool === "localman_create_collection_node") && <LocalmanDetails t={t} write={approval.write} />}
 			{approval.macFolder ? (
 				// Worded here: the machine's English reason says the same.

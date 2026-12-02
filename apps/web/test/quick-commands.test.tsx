@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/app.tsx";
 import { brand } from "../src/brand.ts";
-import { ownLink, pickQuickMachine } from "../src/machines/quick-write.ts";
+import { ownLink, pickQuickMachine, resultLink } from "../src/machines/quick-write.ts";
 import { foldCommand, parseQuickCommand, quickMatches, quickRequestId, settleQuickRequest } from "../src/messaging/ui/quick-commands.ts";
 import { MemorySqlFactory } from "../../../packages/core/test/support/node-sql.ts";
 import { defaultAnswer, FakeMachine, type Body } from "./machines/fake-machine.ts";
@@ -99,6 +99,12 @@ describe("reading a draft", () => {
 	it("keeps links of the app's own origin only, and picks an online machine", () => {
 		expect(ownLink(`${brand.kbOrigin}/d/1`, brand.kbOrigin)).toBe(`${brand.kbOrigin}/d/1`);
 		expect(ownLink("https://evil.example/d/1", brand.kbOrigin)).toBe("");
+		// The Knowledge Base lives in this app: only its /kb pages, never the previous Knowledge Base's.
+		expect(resultLink(`${brand.kbOrigin}/kb/d/1`, "note")).toBe(`${brand.kbOrigin}/kb/d/1`);
+		expect(resultLink(`${brand.kbOrigin}/kb/memory?undo=u1`, "memory")).toBe(`${brand.kbOrigin}/kb/memory?undo=u1`);
+		expect(resultLink(`${brand.kbOrigin}/settings/profile`, "note")).toBe("");
+		expect(resultLink(`${brand.legacyKbOrigin}/d/1`, "memory")).toBe("");
+		expect(resultLink(`${brand.hanhtrinhOrigin}/journal`, "journal")).toBe(`${brand.hanhtrinhOrigin}/journal`);
 		const now = Date.now();
 		const entry = (ref: string, seenAgo: number) => ({ ref, name: ref, tunnelUrl: "wss://x", lastSeenAt: Math.floor((now - seenAgo) / 1000) }) as Parameters<typeof pickQuickMachine>[0][number];
 		expect(pickQuickMachine([entry("a", 0), entry("b", 0)], "b", now)?.ref).toBe("b");
@@ -166,7 +172,7 @@ function nothingSent(fixture: ChatFixture, chatId: number): void {
 
 const remembered: Answer = (write) => ({
 	case: "quickWriteResult",
-	value: { ok: true, target: write.target, title: "Ghi nhanh", link: `${brand.kbOrigin}/d/m1`, undoLink: `${brand.kbOrigin}/memory?undo=u1` },
+	value: { ok: true, target: write.target, title: "Ghi nhanh", link: `${brand.kbOrigin}/kb/d/m1`, undoLink: `${brand.kbOrigin}/kb/memory?undo=u1` },
 });
 
 describe("a quick command in the composer", () => {
@@ -179,8 +185,8 @@ describe("a quick command in the composer", () => {
 
 		const chip = await screen.findByRole("group", { name: "Kết quả lệnh nhanh" }, LONG);
 		expect(within(chip).getByText("Đã ghi vào trí nhớ: Ghi nhanh")).toBeTruthy();
-		expect(within(chip).getByRole("link", { name: "Xem" }).getAttribute("href")).toBe(`${brand.kbOrigin}/d/m1`);
-		expect(within(chip).getByRole("link", { name: "Hoàn tác" }).getAttribute("href")).toBe(`${brand.kbOrigin}/memory?undo=u1`);
+		expect(within(chip).getByRole("link", { name: "Xem" }).getAttribute("href")).toBe(`${brand.kbOrigin}/kb/d/m1`);
+		expect(within(chip).getByRole("link", { name: "Hoàn tác" }).getAttribute("href")).toBe(`${brand.kbOrigin}/kb/memory?undo=u1`);
 		expect(writes).toHaveLength(1);
 		expect(writes[0]).toMatchObject({ target: QuickWriteTarget.MEMORY, text: "thử lệnh nhanh", title: "" });
 		expect(writes[0]?.requestId).toMatch(/^[0-9a-f-]{36}$/);

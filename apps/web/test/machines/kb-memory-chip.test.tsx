@@ -1,7 +1,9 @@
 // The AI's memory in a session: what kb_remember wrote shows as a chip under
 // the tool card, outside its fold, with «Xem» and «Hoàn tác» only for the
-// Knowledge Base's own https links; the memory tools read as plain steps; and
-// the approval card of kb_update_note shows the note like kb_save_note's.
+// Knowledge Base's links, which are this app's own /kb pages (an older
+// session's link of the previous Knowledge Base opens its document here);
+// the memory tools read as plain steps; and the approval card of
+// kb_update_note shows the note like kb_save_note's.
 import { create } from "@bufbuild/protobuf";
 import { ApprovalItemSchema, ApprovalWriteSchema, PromptState, ToolKind, type ApprovalWrite, type ToolCallItem, type ToolResultItem } from "@achoo254/chat-proto/remote/remote";
 import { render, screen, within } from "@testing-library/react";
@@ -18,8 +20,9 @@ import { zhCNMachines } from "../../src/machines/copy-zh-CN.ts";
 import type { ToolRun } from "../../src/machines/transcript/tool-fold.ts";
 
 const ORIGIN = brand.kbOrigin;
+const M1 = "0b9d6a62-3c1e-4f0a-9a4e-1f2d3c4b5a61";
 const answer = (fields: Record<string, unknown> = {}) =>
-	JSON.stringify({ remembered: true, action: "created", topic: "Deploy", memory_id: "m1", url: `${ORIGIN}/d/m1`, undo_url: `${ORIGIN}/memory?undo=tok`, ...fields });
+	JSON.stringify({ remembered: true, action: "created", topic: "Deploy", memory_id: M1, url: `${ORIGIN}/kb/d/${M1}`, undo_url: `${ORIGIN}/kb/memory?undo=tok`, ...fields });
 
 const run = (id: string, name: string, output: string, ok = true): ToolRun => ({
 	id,
@@ -44,39 +47,55 @@ function card(runs: ToolRun[], plain = false) {
 
 describe("reading kb_remember's answer", () => {
 	it("reads a new memory and one added to a topic, bare or inside an MCP result", () => {
-		expect(kbMemory(answer(), ORIGIN)).toEqual({ appended: false, topic: "Deploy", url: `${ORIGIN}/d/m1`, undoUrl: `${ORIGIN}/memory?undo=tok` });
-		expect(kbMemory(JSON.stringify({ content: [{ type: "text", text: answer({ action: "appended" }) }] }), ORIGIN)?.appended).toBe(true);
-		expect(kbMemory(JSON.stringify({ structuredContent: JSON.parse(answer({ topic: " Hạ tầng " })) as unknown }), ORIGIN)?.topic).toBe("Hạ tầng");
+		expect(kbMemory(answer())).toEqual({
+			appended: false,
+			topic: "Deploy",
+			url: { href: `/kb/d/${M1}`, inApp: true, documentId: M1 },
+			undoUrl: { href: "/kb/memory?undo=tok", inApp: true, documentId: "" },
+		});
+		expect(kbMemory(JSON.stringify({ content: [{ type: "text", text: answer({ action: "appended" }) }] }))?.appended).toBe(true);
+		expect(kbMemory(JSON.stringify({ structuredContent: JSON.parse(answer({ topic: " Hạ tầng " })) as unknown }))?.topic).toBe("Hạ tầng");
+	});
+
+	it("opens an older session's memory of the previous Knowledge Base here, without its expired undo link", () => {
+		const legacy = brand.legacyKbOrigin;
+		expect(kbMemory(answer({ url: `${legacy}/d/${M1.toUpperCase()}`, undo_url: `${legacy}/memory?undo=old` }))).toEqual({
+			appended: false,
+			topic: "Deploy",
+			url: { href: `/kb/d/${M1}`, inApp: true, documentId: M1 },
+			undoUrl: null,
+		});
 	});
 
 	it("drops links of another origin or over http, and reads nothing from another answer", () => {
-		expect(kbMemory(answer({ url: "https://evil.example/d/m1", undo_url: `http://${new URL(ORIGIN).host}/memory?undo=tok` }), ORIGIN)).toEqual({
+		expect(kbMemory(answer({ url: "https://evil.example/kb/d/m1", undo_url: `http://${new URL(ORIGIN).host}/kb/memory?undo=tok` }))).toEqual({
 			appended: false,
 			topic: "Deploy",
-			url: "",
-			undoUrl: "",
+			url: null,
+			undoUrl: null,
 		});
-		expect(kbMemory(answer({ remembered: false }), ORIGIN)).toBeNull();
-		expect(kbMemory(answer({ topic: "" }), ORIGIN)).toBeNull();
-		expect(kbMemory("not json", ORIGIN)).toBeNull();
+		// This app's pages other than the Knowledge Base's are no memory link either.
+		expect(kbMemory(answer({ url: `${ORIGIN}/settings/profile` }))?.url).toBeNull();
+		expect(kbMemory(answer({ remembered: false }))).toBeNull();
+		expect(kbMemory(answer({ topic: "" }))).toBeNull();
+		expect(kbMemory("not json")).toBeNull();
 	});
 
 	it("takes only finished kb_remember calls that succeeded", () => {
 		const runs = [run("a", "mcp__tunelo__kb_remember", answer()), run("b", "kb_remember", answer(), false), run("c", "mcp__tunelo__kb_search", answer())];
-		expect(runMemories(runs, new Map(), ORIGIN).map((m) => m.topic)).toEqual(["Deploy"]);
+		expect(runMemories(runs, new Map()).map((m) => m.topic)).toEqual(["Deploy"]);
 	});
 });
 
 describe("the memory chip", () => {
-	it("shows under a single tool row, once, with «Xem» and «Hoàn tác» opening in a new tab", () => {
+	it("shows under a single tool row, once, with «Xem» and «Hoàn tác» opening this app's Knowledge Base", () => {
 		card([run("a", "mcp__tunelo__kb_remember", answer())]);
 		const list = screen.getByRole("list", { name: "AI đã ghi nhớ" });
 		expect(within(list).getByText("Đã ghi nhớ: Deploy")).toBeTruthy();
 		const view = within(list).getByRole("link", { name: "Xem" });
-		expect(view.getAttribute("href")).toBe(`${ORIGIN}/d/m1`);
-		expect(view.getAttribute("target")).toBe("_blank");
-		expect(view.getAttribute("rel")).toBe("noopener noreferrer");
-		expect(within(list).getByRole("link", { name: "Hoàn tác" }).getAttribute("href")).toBe(`${ORIGIN}/memory?undo=tok`);
+		expect(view.getAttribute("href")).toBe(`/kb/d/${M1}`);
+		expect(view.getAttribute("target")).toBeNull();
+		expect(within(list).getByRole("link", { name: "Hoàn tác" }).getAttribute("href")).toBe("/kb/memory?undo=tok");
 		expect(screen.getAllByRole("list", { name: "AI đã ghi nhớ" })).toHaveLength(1);
 	});
 

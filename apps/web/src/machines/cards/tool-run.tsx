@@ -178,7 +178,7 @@ function RunRow({ run, running, full, onFetchFull, plain }: RunRowProps) {
 					</div>
 				)}
 				{localman !== null && <LocalmanResultCard result={localman} />}
-				<KbSourceChips sources={sources} label={t.transcript.kbSources} />
+				<KbSourceChips sources={sources} t={t} />
 			</div>
 			<span className="mx-run-state">
 				{running ? (
