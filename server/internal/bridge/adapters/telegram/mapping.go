@@ -217,9 +217,12 @@ func mapMedia(m tg.MessageMediaClass) []bridge.Media {
 		}
 		return []bridge.Media{documentMedia(doc)}
 	case *tg.MessageMediaGeo, *tg.MessageMediaGeoLive, *tg.MessageMediaVenue:
-		return []bridge.Media{{Kind: "location"}}
+		if mapLocation(m) != nil {
+			return nil // Message.Location carries it
+		}
+		return []bridge.Media{{Kind: "location"}} // no point to show: a label says what it was
 	case *tg.MessageMediaContact:
-		return []bridge.Media{{Kind: "contact"}}
+		return nil // Message.Contact carries it
 	case *tg.MessageMediaPoll:
 		return nil // Message.Poll carries it
 	default:
@@ -240,6 +243,40 @@ func mapPreview(m tg.MessageMediaClass) *bridge.LinkPreview {
 		return nil
 	}
 	return &bridge.LinkPreview{URL: page.URL, SiteName: page.SiteName, Title: page.Title, Description: page.Description}
+}
+
+// mapLocation is the point a message shares: a map point, the current point of a
+// live location, or a venue with its name and address. A point Telegram left
+// empty (GeoPointEmpty) gives none.
+func mapLocation(m tg.MessageMediaClass) *bridge.Location {
+	var geo tg.GeoPointClass
+	var title, address string
+	switch v := m.(type) {
+	case *tg.MessageMediaGeo:
+		geo = v.Geo
+	case *tg.MessageMediaGeoLive:
+		geo = v.Geo
+	case *tg.MessageMediaVenue:
+		geo, title, address = v.Geo, v.Title, v.Address
+	default:
+		return nil
+	}
+	p, ok := geo.(*tg.GeoPoint)
+	if !ok {
+		return nil
+	}
+	return &bridge.Location{Lat: p.Lat, Long: p.Long, Title: title, Address: address}
+}
+
+// mapContact is the contact card a message shares, its name being the first
+// and last names Telegram keeps apart.
+func mapContact(m tg.MessageMediaClass) *bridge.Contact {
+	c, ok := m.(*tg.MessageMediaContact)
+	if !ok {
+		return nil
+	}
+	name := strings.TrimSpace(strings.TrimSpace(c.FirstName) + " " + strings.TrimSpace(c.LastName))
+	return &bridge.Contact{Name: name, Phone: c.PhoneNumber}
 }
 
 // documentMedia classifies a document by its attributes.
@@ -308,6 +345,8 @@ func (b *peerBook) mapMessage(m tg.MessageClass, self int64) (bridge.Message, bo
 		out.Poll = mapPoll(p)
 	}
 	out.Preview = mapPreview(msg.Media)
+	out.Location = mapLocation(msg.Media)
+	out.Contact = mapContact(msg.Media)
 	if h, ok := msg.GetReplyTo(); ok {
 		if rh, ok := h.(*tg.MessageReplyHeader); ok && rh.ReplyToMsgID != 0 && rh.ReplyToPeerID == nil && !startsTopic(rh) {
 			out.ReplyTo = strconv.Itoa(rh.ReplyToMsgID)

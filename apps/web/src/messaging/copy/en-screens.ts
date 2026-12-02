@@ -985,6 +985,15 @@ export const enScreens: ScreensCopy = {
 		caption: "Add a caption…",
 		mediaFailed: "The files were not sent. Try again in a few minutes.",
 	},
+	/** A place or a contact card a message shares (imported from another app). */
+	sharedCard: {
+		location: "Location",
+		contact: "Contact",
+		openMap: "Open map",
+		call: (phone: string) => `Call ${phone}`,
+		copyNumber: "Copy number",
+		numberCopied: "Number copied",
+	},
 	pollView: {
 		anonymous: "Anonymous poll",
 		public: "Public poll",

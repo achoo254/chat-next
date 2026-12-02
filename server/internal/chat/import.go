@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -132,7 +133,16 @@ func (it *ImportTx) content(ctx context.Context, msg ImportMessage) (string, *ap
 			}
 		}
 	}
-	hasMedia := len(media.MessageFiles(content)) > 0 || content.Poll != nil
+	// A shared place or contact card Chat cannot keep is dropped, not the
+	// message: with no text left, a label says what it was.
+	content.Location = importedLocation(msg.Content.GetLocation())
+	content.Contact = importedContact(msg.Content.GetContact())
+	if !sharesCard(content) && strings.TrimSpace(msg.Text) == "" {
+		if label := cardLabel(msg.Content); label != "" {
+			msg.Text, msg.Entities = label, nil
+		}
+	}
+	hasMedia := len(media.MessageFiles(content)) > 0 || content.Poll != nil || sharesCard(content)
 	text, ents, err := it.t.s.validateEntities(msg.Text, msg.Entities, hasMedia)
 	if err != nil && len(msg.Entities) > 0 {
 		// A span Chat does not accept (a link scheme it forbids, overlapping
@@ -366,6 +376,14 @@ func (it *ImportTx) Edit(ctx context.Context, seq int64, msg ImportMessage) (boo
 	}
 	if content.Poll == nil {
 		content.Poll = old.GetPoll()
+	}
+	// A live location moves with each edit; an edit that does not carry the
+	// place or contact keeps the one the message has.
+	if msg.Content.GetLocation() == nil {
+		content.Location = old.GetLocation()
+	}
+	if msg.Content.GetContact() == nil {
+		content.Contact = old.GetContact()
 	}
 	content.Silent = old.GetSilent()
 	if m.Text == text && sameContent(m.Content, content) {

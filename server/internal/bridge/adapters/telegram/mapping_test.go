@@ -90,7 +90,7 @@ func TestMapMediaKinds(t *testing.T) {
 		"sticker":  doc(&tg.DocumentAttributeSticker{}),
 		"gif":      doc(&tg.DocumentAttributeAnimated{}),
 		"document": doc(&tg.DocumentAttributeFilename{FileName: "a.pdf"}),
-		"location": &tg.MessageMediaGeo{},
+		"location": &tg.MessageMediaGeo{Geo: &tg.GeoPointEmpty{}}, // no point: a label says what it was
 	}
 	for want, m := range cases {
 		got := mapMedia(m)
@@ -180,5 +180,44 @@ func TestMapMessageCarriesTelegramsLinkPreviewOnceItIsBuilt(t *testing.T) {
 		if in.Preview != nil {
 			t.Fatalf("preview of %T = %+v, want none", wp, in.Preview)
 		}
+	}
+}
+
+func TestMapMessageCarriesSharedLocationsAndContactsAsContentNotFiles(t *testing.T) {
+	b := book()
+	point := &tg.GeoPoint{Lat: 21.0285, Long: 105.8542}
+	cases := []struct {
+		media tg.MessageMediaClass
+		want  bridge.Location
+	}{
+		{&tg.MessageMediaGeo{Geo: point}, bridge.Location{Lat: 21.0285, Long: 105.8542}},
+		{&tg.MessageMediaGeoLive{Geo: point, Period: 900}, bridge.Location{Lat: 21.0285, Long: 105.8542}},
+		{&tg.MessageMediaVenue{Geo: point, Title: "Hồ Gươm", Address: "Hoàn Kiếm, Hà Nội"},
+			bridge.Location{Lat: 21.0285, Long: 105.8542, Title: "Hồ Gươm", Address: "Hoàn Kiếm, Hà Nội"}},
+	}
+	for _, c := range cases {
+		in, _ := b.mapMessage(&tg.Message{ID: 5, PeerID: &tg.PeerUser{UserID: 7}, Media: c.media}, selfID)
+		if in.Location == nil || *in.Location != c.want {
+			t.Fatalf("%T: location = %+v, want %+v", c.media, in.Location, c.want)
+		}
+		if len(in.Media) != 0 {
+			t.Fatalf("%T: a location is not a file: media = %+v", c.media, in.Media)
+		}
+	}
+
+	in, _ := b.mapMessage(&tg.Message{ID: 6, PeerID: &tg.PeerUser{UserID: 7},
+		Media: &tg.MessageMediaContact{FirstName: "Lan ", LastName: "Nguyễn", PhoneNumber: "+84 912 345 678"}}, selfID)
+	if in.Contact == nil || *in.Contact != (bridge.Contact{Name: "Lan Nguyễn", Phone: "+84 912 345 678"}) {
+		t.Fatalf("contact = %+v", in.Contact)
+	}
+	if len(in.Media) != 0 {
+		t.Fatalf("a contact is not a file: media = %+v", in.Media)
+	}
+
+	// A point Telegram left empty: no location, the label stays.
+	in, _ = b.mapMessage(&tg.Message{ID: 7, PeerID: &tg.PeerUser{UserID: 7},
+		Media: &tg.MessageMediaVenue{Geo: &tg.GeoPointEmpty{}, Title: "x"}}, selfID)
+	if in.Location != nil || len(in.Media) != 1 || in.Media[0].Kind != "location" {
+		t.Fatalf("empty point: location = %+v, media = %+v", in.Location, in.Media)
 	}
 }

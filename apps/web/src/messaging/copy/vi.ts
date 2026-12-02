@@ -175,6 +175,10 @@ export const vi = {
 		mediaKind: { photo: "Ảnh", video: "Video", voice: "Tin thoại", audio: "Âm thanh", document: "File", unknown: "File" },
 		/** A poll in list and quote previews. */
 		pollPreview: (question: string) => `📊 ${question}`,
+		/** A shared place in list and quote previews: its name, or the word for a bare point. */
+		locationPreview: (title: string) => `📍 ${title === "" ? "Vị trí" : title}`,
+		/** A shared contact card in list and quote previews. */
+		contactPreview: (name: string) => `👤 ${name}`,
 		integration: (label: string) => `Tích hợp: ${label}`,
 		/** An integration alert edited in place (firing → resolved), instead of "đã sửa". */
 		updated: "đã cập nhật",

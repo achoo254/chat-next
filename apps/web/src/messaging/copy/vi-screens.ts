@@ -994,6 +994,15 @@ export const viScreens = {
 		caption: "Thêm chú thích…",
 		mediaFailed: "Chưa gửi được file, thử lại sau ít phút.",
 	},
+	/** A place or a contact card a message shares (imported from another app). */
+	sharedCard: {
+		location: "Vị trí",
+		contact: "Danh bạ",
+		openMap: "Mở bản đồ",
+		call: (phone: string) => `Gọi ${phone}`,
+		copyNumber: "Sao chép số",
+		numberCopied: "Đã sao chép số",
+	},
 	pollView: {
 		anonymous: "Bình chọn ẩn danh",
 		public: "Bình chọn công khai",

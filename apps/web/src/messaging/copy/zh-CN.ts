@@ -162,6 +162,10 @@ export const zhCN: MessagingCopy = {
 		mediaKind: { photo: "照片", video: "视频", voice: "语音消息", audio: "音频", document: "文件", unknown: "文件" },
 		/** A poll in list and quote previews. */
 		pollPreview: (question: string) => `📊 ${question}`,
+		/** A shared place in list and quote previews: its name, or the word for a bare point. */
+		locationPreview: (title: string) => `📍 ${title === "" ? "位置" : title}`,
+		/** A shared contact card in list and quote previews. */
+		contactPreview: (name: string) => `👤 ${name}`,
 		integration: (label: string) => `集成：${label}`,
 		updated: "已更新",
 		alertFiring: "告警中",

@@ -982,6 +982,15 @@ export const zhCNScreens: ScreensCopy = {
 		caption: "添加说明…",
 		mediaFailed: "文件未发送，请过几分钟再试。",
 	},
+	/** A place or a contact card a message shares (imported from another app). */
+	sharedCard: {
+		location: "位置",
+		contact: "联系人",
+		openMap: "打开地图",
+		call: (phone: string) => `拨打${phone}`,
+		copyNumber: "复制号码",
+		numberCopied: "已复制号码",
+	},
 	pollView: {
 		anonymous: "匿名投票",
 		public: "公开投票",

@@ -22,6 +22,8 @@ import type {
 	Poll,
 	ReactionCount,
 	ReplyKeyboard,
+	SharedContact,
+	SharedLocation,
 	User,
 } from "../model/types.ts";
 import { DEFAULT_ADVISOR_PROFILE, DEFAULT_NOTIFICATION_SETTINGS } from "../model/types.ts";
@@ -155,6 +157,18 @@ function parsePoll(json: string | null): { poll?: Poll } {
 			recentVoters: Array.isArray(value.recentVoters) ? value.recentVoters.map(numbers) : [],
 		},
 	};
+}
+
+function parseLocation(json: string | null): { location?: SharedLocation } {
+	const value = parseJson(json);
+	if (!isRecord(value) || typeof value.latitude !== "number" || typeof value.longitude !== "number") return {};
+	return { location: { latitude: value.latitude, longitude: value.longitude, title: text(value, "title"), address: text(value, "address") } };
+}
+
+function parseContact(json: string | null): { contact?: SharedContact } {
+	const value = parseJson(json);
+	if (!isRecord(value)) return {};
+	return { contact: { name: text(value, "name"), phone: text(value, "phone") } };
 }
 
 function parseForward(json: string | null): ForwardHeader | null {
@@ -303,6 +317,8 @@ export function rowToMessage(row: SqlRow): Message {
 		silent: bool(row, "silent"),
 		...(bool(row, "sent_via_ai") ? { sentViaAi: true } : {}),
 		...parsePoll(optionalStr(row, "poll")),
+		...parseLocation(optionalStr(row, "location")),
+		...parseContact(optionalStr(row, "contact")),
 		...mediaOf(optionalStr(row, "media")),
 		...parseKeyboard(optionalStr(row, "reply_keyboard"), bool(row, "keyboard_hidden")),
 	};

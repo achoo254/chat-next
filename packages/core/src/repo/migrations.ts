@@ -382,6 +382,15 @@ export const MIGRATIONS: readonly Migration[] = [
 			"ALTER TABLE messages ADD COLUMN poll TEXT",
 		],
 	},
+	{
+		version: 20,
+		statements: [
+			// A shared place (Message.location) and contact card (Message.contact) as JSON.
+			// Messages stored before had a label in their text instead; they are not fetched again.
+			"ALTER TABLE messages ADD COLUMN location TEXT",
+			"ALTER TABLE messages ADD COLUMN contact TEXT",
+		],
+	},
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.reduce((max, migration) => Math.max(max, migration.version), 0);

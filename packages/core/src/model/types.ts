@@ -379,6 +379,24 @@ export interface Message {
 	readonly sentViaAi?: boolean;
 	/** A poll instead of text and media; absent otherwise. */
 	readonly poll?: Poll;
+	/** A shared place or point on the map (imported from another app); absent otherwise. */
+	readonly location?: SharedLocation;
+	/** A shared contact card (imported from another app); absent otherwise. */
+	readonly contact?: SharedContact;
+}
+
+/** A point on the map a message shares; title and address are empty for a bare point. */
+export interface SharedLocation {
+	readonly latitude: number;
+	readonly longitude: number;
+	readonly title: string;
+	readonly address: string;
+}
+
+/** A contact card a message shares; either field may be empty, not both. */
+export interface SharedContact {
+	readonly name: string;
+	readonly phone: string;
 }
 
 /** A poll as the viewer sees it: what was asked, and the results now. */

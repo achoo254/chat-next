@@ -75,6 +75,24 @@ func previewContent(p *bridge.LinkPreview) *appv1.LinkPreview {
 	return &appv1.LinkPreview{Url: p.URL, SiteName: p.SiteName, Title: p.Title, Description: p.Description}
 }
 
+// locationContent is Chat's shared place of the other app's; nil for none.
+// Chat checks it on import.
+func locationContent(l *bridge.Location) *appv1.Location {
+	if l == nil {
+		return nil
+	}
+	return &appv1.Location{Latitude: l.Lat, Longitude: l.Long, Title: l.Title, Address: l.Address}
+}
+
+// contactContent is Chat's shared contact of the other app's; nil for none.
+// Chat checks it on import.
+func contactContent(c *bridge.Contact) *appv1.SharedContact {
+	if c == nil {
+		return nil
+	}
+	return &appv1.SharedContact{Name: c.Name, Phone: c.Phone}
+}
+
 // labelFor is the line that tells a reader what was in a message but is not
 // shown: empty when the file was copied, or there was none.
 func labelFor(m bridge.Message, copied bool) string {

@@ -33,6 +33,7 @@ import {
 	GetHistoryResponseSchema,
 	GetPinnedMessagesResponseSchema,
 	HistoryDirection,
+	LocationSchema,
 	MessageActionSchema,
 	MessageSchema,
 	PollSchema,
@@ -43,6 +44,7 @@ import {
 	SendAlbumResponseSchema,
 	SendMediaResponseSchema,
 	SendMessageResponseSchema,
+	SharedContactSchema,
 	SyncAckSchema,
 	UnpinAllMessagesResponseSchema,
 	type Message as WireMessage,
@@ -632,6 +634,9 @@ export class FakeServer {
 			readonly sentViaAi?: boolean;
 			/** A poll: question, answers and flags; the results are the server's. */
 			readonly poll?: MessageInitShape<typeof PollSchema>;
+			/** A shared place or contact card, as the bridge imports them. */
+			readonly location?: MessageInitShape<typeof LocationSchema>;
+			readonly contact?: MessageInitShape<typeof SharedContactSchema>;
 		} = {},
 	): { seq: number; ack: WireSyncAck } {
 		const chat = this.chat(chatId);
