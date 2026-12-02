@@ -110,7 +110,7 @@ export const enKb: KbCopy = {
 	library: {
 		title: "Library",
 		lede: (count: number, collections: number) =>
-			`${count} public articles written before, in ${collections} collections. They do not show when you search My documents.`,
+			`${count} articles written before, in ${collections} collections. They do not show when you search My documents.`,
 		emptyTitle: "The library is empty",
 		emptyBody: "Public articles you move to the Library show here.",
 		loose: "Articles outside any collection",

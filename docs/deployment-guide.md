@@ -273,7 +273,7 @@ Khi một worker lỗi đã tới trình duyệt (trang trắng, file cũ, khôn
 
 ## Nhật ký riêng tư của KB
 
-Chỉ chạy khi `KB_ENABLED=true` (ADR 0035). Mã ở `server/internal/kb/privacy_log.go`, `replay.go`, `restore.go`. Nhật ký chỉ nằm trên server, không có bản ngoài server. Đã tạo thư mục `/var/lib/chat-kb/privacy-log` và khoá công khai `/var/lib/chat-kb/privacy-log-recipient.asc`; env chưa đặt.
+Chỉ chạy khi `KB_ENABLED=true` (ADR 0035). Mã ở `server/internal/kb/privacy_log.go`, `replay.go`, `restore.go`. Nhật ký chỉ nằm trên server, không có bản ngoài server. Thư mục `/var/lib/chat-kb/privacy-log`, khoá công khai `/var/lib/chat-kb/privacy-log-recipient.asc`; env KB đặt trong `/opt/chat/.env` từ 02/12/2026 (bản trước đó: `/root/chat.env.bak-20261202-kb`), tệp trạng thái `/var/lib/chat-kb/switch.json` (user `chat`).
 
 ```text
 server: mỗi thao tác lấy bớt quyền ──► khung mới trong KB_PRIVACY_LOG_DIR (fsync trước khi báo thành công)
@@ -310,7 +310,13 @@ Khôi phục **cả DB**: sau đó chạy `server -role kb-restore -replay-only 
 
 Chuyển dữ liệu của `kb-next` (DB `kb`, thư mục tệp, ảnh `/content-img/` của bản web) vào schema `kb` một lần, bằng `kbimport`
 (`server/cmd/kbimport`). Nhập vào prod là ghi dữ liệu tay: chỉ làm khi chủ sở hữu đồng ý ngay ở bước đó. Workflow deploy hiện chưa
-đóng gói `kbimport`; phải thêm vào bản phát hành trước lần chạy trên server.
+đóng gói `kbimport`: build tay `CGO_ENABLED=0 GOOS=linux GOARCH=amd64` từ đúng commit đang chạy, chép vào `/var/lib/chat-kb/import/`.
+Chạy `kb-switch` và `kbimport` bằng user `chat` (`runuser -u chat -- …`) để tệp trạng thái và object đúng chủ. User `chat` không đọc được
+`/var/lib/kb/files`: chép tệp và `content-img` vào thư mục nhập, xoá sau khi xong. Role `kb` chỉ vào được qua `127.0.0.1` (`pg_hba`),
+nên URL nguồn là URL của `kb` thêm `default_transaction_read_only=on`.
+
+**Đã nhập lên prod 02/12/2026:** bản chụp `01f56339…ca5e`, 335 bài, `verify` đạt (12 bảng, 44/44 object), Chat ở `chat-read`, `kb-next` ở
+`KB_WRITE_MODE=frozen`. Sao lưu trước khi nhập: `chat-20261202-005941.dump`, `kb-20261202-080000`. Báo cáo ở `/var/lib/chat-kb/import/`.
 
 - **Nguồn chỉ đọc:** URL của DB nguồn đặt trong biến `KB_IMPORT_SOURCE_URL` (không bao giờ ở cờ dòng lệnh), dùng role chỉ đọc;
   lệnh đọc trong một transaction `REPEATABLE READ READ ONLY`. Cấu hình Chat lấy từ env như `server` (`-env-file`, cần `KB_ENABLED=true`).
