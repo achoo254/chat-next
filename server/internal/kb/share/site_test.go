@@ -192,7 +192,9 @@ func TestOnlyShareRoutes(t *testing.T) {
 	for _, path := range []string{"/rpc/app.v1.KbService/GetKbDocument", "/ws", "/mcp", "/auth/login", "/bot/x", "/hook/x",
 		"/machine-api/x", "/f/x", "/d/x%2f..%2f..%2frpc", "/d/" + pubID + "/../../rpc", "/.well-known/oauth-protected-resource"} {
 		w := get(h, path, "Cookie", "__Host-session=x", "Authorization", "Bearer x")
-		if w.Code != http.StatusNotFound && w.Code != http.StatusGone && w.Code != http.StatusMovedPermanently {
+		// A path with ".." is redirected to its clean form on this host.
+		if w.Code != http.StatusNotFound && w.Code != http.StatusGone && w.Code != http.StatusMovedPermanently &&
+			w.Code != http.StatusTemporaryRedirect {
 			t.Errorf("%s: %d", path, w.Code)
 		}
 		if w.Header().Get("Set-Cookie") != "" {

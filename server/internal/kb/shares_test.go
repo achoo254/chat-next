@@ -86,7 +86,7 @@ func TestShareLinkEnds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.exec(`UPDATE kb.share_links SET expires_at = now() - interval '1 second' WHERE document_id = $1`, d.ID)
+	f.exec(`UPDATE kb.share_links SET expires_at = $2 WHERE document_id = $1`, d.ID, f.clock.Add(-time.Second))
 	_, err = f.svc.SharedByToken(ctx, token)
 	isErr(t, err, ErrNotFound, "an expired link")
 
@@ -172,7 +172,7 @@ func TestReplayUnpublishAndRevoke(t *testing.T) {
 		newUUID(), d.ID, tokenHash("old-link-of-the-restored-copy-000000000000"), f.owner, testClock)
 	at := testClock.Add(time.Hour).Unix()
 	err := pgx.BeginFunc(ctx, f.st.Pool(), func(tx pgx.Tx) error {
-		rep := &ReplayReport{}
+		rep := &ReplayReport{Applied: map[string]int{}}
 		if err := applyEvent(ctx, tx, tenant, Event{Kind: EventRevokeLinks, Doc: d.ID, At: at}, true, true, rep); err != nil {
 			return err
 		}
