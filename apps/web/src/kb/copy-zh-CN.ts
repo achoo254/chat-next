@@ -109,7 +109,7 @@ export const zhCNKb: KbCopy = {
 	},
 	library: {
 		title: "文库",
-		lede: (count: number, collections: number) => `以前写的 ${count} 篇公开文章，分在 ${collections} 个收藏集中。在“我的”中搜索时不会显示这些文章。`,
+		lede: (count: number, collections: number) => `以前写的 ${count} 篇文章，分在 ${collections} 个收藏集中。在“我的”中搜索时不会显示这些文章。`,
 		emptyTitle: "文库是空的",
 		emptyBody: "你移到文库的公开文章会显示在这里。",
 		loose: "不属于任何收藏集的文章",

@@ -110,7 +110,7 @@ export const viKb = {
 	library: {
 		title: "Thư viện",
 		lede: (count: number, collections: number) =>
-			`${count} bài công khai đã viết trước đây, trong ${collections} bộ sưu tập. Các bài này không hiện khi bạn tìm trong «Của tôi».`,
+			`${count} bài đã viết trước đây, trong ${collections} bộ sưu tập. Các bài này không hiện khi bạn tìm trong «Của tôi».`,
 		emptyTitle: "Thư viện còn trống",
 		emptyBody: "Bài công khai bạn chuyển sang Thư viện sẽ hiện ở đây.",
 		loose: "Bài chưa thuộc bộ sưu tập nào",
