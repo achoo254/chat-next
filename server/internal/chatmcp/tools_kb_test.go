@@ -30,8 +30,8 @@ const (
 )
 
 var (
-	kbReadTools  = []string{"kb_get_document", "kb_list_documents", "kb_list_spaces", "kb_memory_index", "kb_open_original", "kb_recent", "kb_search"}
-	kbWriteTools = []string{"kb_move_to_collection", "kb_remember", "kb_restore", "kb_save_message", "kb_save_note", "kb_set_tags", "kb_trash", "kb_update_note"}
+	kbReadTools  = []string{"kb_get_document", "kb_list_documents", "kb_list_spaces", "kb_memory_index", "kb_memory_review", "kb_open_original", "kb_recent", "kb_search"}
+	kbWriteTools = []string{"kb_memory_apply", "kb_move_to_collection", "kb_remember", "kb_restore", "kb_save_message", "kb_save_note", "kb_set_tags", "kb_trash", "kb_update_note"}
 )
 
 // kbEnv is a migrated database with the knowledge base in a given state,
@@ -339,6 +339,11 @@ func TestKBWritesRefusedWhileReadOnly(t *testing.T) {
 	args["confirm_token"] = preview["confirm_token"]
 	wantToolError(t, cs, "kb_save_note", args, "kb_read_only")
 	wantToolError(t, cs, "kb_remember", map[string]any{"topic": "Máy", "fact": "Dùng Mac mini."}, "kb_read_only")
+	wantToolError(t, cs, "kb_memory_apply", map[string]any{"changes": []any{map[string]any{
+		"kind": "remove_line", "topic_id": "00000000-0000-4000-8000-000000000001", "topic": "Máy", "version": 1,
+		"lines": []int{1}, "before": []string{"- x"}, "reason": "trùng",
+		"evidence": []any{map[string]any{"topic_id": "00000000-0000-4000-8000-000000000001", "version": 1, "line": 2, "text": "- x"}},
+	}}}, "kb_read_only")
 }
 
 func TestKBWritesInChat(t *testing.T) {

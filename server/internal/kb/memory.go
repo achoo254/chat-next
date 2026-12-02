@@ -238,7 +238,8 @@ func withoutFact(markdown, line string) (string, bool) {
 }
 
 // UndoMemory takes back the memory write of token, for the user who made it
-// only, within its 24 hours and once. A write that made its topic sends the
+// only, within its 24 hours and once. The token of a memory review's batch
+// takes the whole batch back (undoReview). A write that made its topic sends the
 // topic to the trash when nothing else was written to it since; otherwise
 // the written fact comes out of the topic (the version before when the
 // topic is as the write left it). Either way it takes something away from
@@ -262,7 +263,12 @@ func (s *Service) UndoMemory(ctx context.Context, v Viewer, token, opID string) 
 			FROM kb.memory_undos WHERE token_hash = $1 AND user_id = $2 FOR UPDATE`, req.Token, v.UserID).
 			Scan(&docID, &action, &previous, &written, &line, &expires, &used)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return UndoResult{}, ErrNotFound
+			// Not one remember's token: maybe a memory review's batch.
+			res, found, err := s.undoReview(ctx, tx, v, req.Token)
+			if err == nil && !found {
+				err = ErrNotFound
+			}
+			return res, err
 		}
 		if err != nil {
 			return UndoResult{}, fmt.Errorf("kb: memory undo: %w", err)

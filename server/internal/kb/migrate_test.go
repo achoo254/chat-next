@@ -110,7 +110,7 @@ func TestMigrateEmptyDatabase(t *testing.T) {
 	if err := db.QueryRow(`SELECT max(version_id) FROM kb.goose_db_version WHERE is_applied`).Scan(&kbVersion); err != nil {
 		t.Fatal(err)
 	}
-	if kbVersion != 8 {
+	if kbVersion != 9 {
 		t.Fatalf("kb version %d", kbVersion)
 	}
 	var anchors int

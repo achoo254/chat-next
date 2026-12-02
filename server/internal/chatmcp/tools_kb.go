@@ -31,7 +31,8 @@ const kbInstructions = `Knowledge base (kb_ tools; the user's own notes, files a
 kb_search looks through the user's own documents (scope "mine" by default; "library" or "all" when the user asks for their library), kb_get_document reads one, kb_recent and kb_list_documents list them, kb_list_spaces lists the collections.
 Cite documents with their url. kb_open_original gives the user a button to open a document; no tool hands out a file or download link.
 kb_memory_index lists what the memory holds (load it at the start of a session); kb_remember keeps one lasting fact the user said or confirmed, at once, and its undo_url lets the user take it back within 24 hours: tell the user in one short line.
-Only kb_remember writes the memory: the other tools do not save, change, retag or move anything into or out of it.
+Only kb_remember and kb_memory_apply write the memory: the other tools do not save, change, retag or move anything into or out of it.
+When the user asks to check their memory («kiểm tra trí nhớ»), read it with kb_memory_review page by page, propose changes to the user, and make the ones they agree to with one kb_memory_apply (it asks the user on their device and can be undone for 24 hours).
 kb_save_note and kb_update_note run in two calls (preview, then confirm_token after the user agreed). Writes take an op_id: send the same op_id again when retrying a call whose answer was lost, and nothing is written twice.
 Shared documents (public or with a share link) are never changed, trashed, moved or retagged by AI; documents the user hid from AI do not exist for these tools.`
 
@@ -308,6 +309,9 @@ func (t *toolset) kbMemoryURL(undo string) string {
 	return t.h.webOrigin + "/kb/memory?undo=" + url.QueryEscape(undo)
 }
 
+// kbReviewUndoURL is the memory page's undo of a memory check's batch.
+func (t *toolset) kbReviewUndoURL(undo string) string { return t.kbMemoryURL(undo) + "&review=1" }
+
 // kbCollections returns the collections AI may see, by id.
 func (t *toolset) kbCollections(ctx context.Context, v kb.Viewer) (map[string]kb.AICollection, error) {
 	list, err := t.h.cfg.KB.CollectionsForAI(ctx, v, kb.AIPathMCP)
@@ -418,9 +422,11 @@ func kbTools() []toolDef {
 		{"kb_list_documents", ScopeKBRead, addKBListDocuments},
 		{"kb_open_original", ScopeKBRead, addKBOpenOriginal},
 		{"kb_memory_index", ScopeKBRead, addKBMemoryIndex},
+		{"kb_memory_review", ScopeKBRead, addKBMemoryReview},
 		{"kb_save_note", ScopeKBWrite, addKBSaveNote},
 		{"kb_update_note", ScopeKBWrite, addKBUpdateNote},
 		{"kb_remember", ScopeKBWrite, addKBRemember},
+		{"kb_memory_apply", ScopeKBWrite, addKBMemoryApply},
 		{"kb_save_message", ScopeKBWrite, addKBSaveMessage},
 		{"kb_set_tags", ScopeKBWrite, addKBSetTags},
 		{"kb_move_to_collection", ScopeKBWrite, addKBMove},
