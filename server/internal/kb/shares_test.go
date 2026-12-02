@@ -167,6 +167,7 @@ func TestReplayUnpublishAndRevoke(t *testing.T) {
 	f := open(t)
 	d := f.doc(f.owner, "Cũ", "x")
 	f.publish(d.ID)
+	f.exec(`UPDATE kb.documents SET indexable = true WHERE id = $1`, d.ID)
 	f.exec(`INSERT INTO kb.share_links (id, document_id, token_hash, created_by, created_at) VALUES ($1, $2, $3, $4, $5)`,
 		newUUID(), d.ID, tokenHash("old-link-of-the-restored-copy-000000000000"), f.owner, testClock)
 	at := testClock.Add(time.Hour).Unix()
@@ -175,13 +176,16 @@ func TestReplayUnpublishAndRevoke(t *testing.T) {
 		if err := applyEvent(ctx, tx, tenant, Event{Kind: EventRevokeLinks, Doc: d.ID, At: at}, true, true, rep); err != nil {
 			return err
 		}
+		if err := applyEvent(ctx, tx, tenant, Event{Kind: EventNoIndex, Doc: d.ID, At: at}, true, true, rep); err != nil {
+			return err
+		}
 		return applyEvent(ctx, tx, tenant, Event{Kind: EventUnpublish, Doc: d.ID, At: at}, true, true, rep)
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if f.count(`SELECT count(*) FROM kb.share_links WHERE document_id = $1 AND revoked_at IS NULL`, d.ID) != 0 ||
-		f.count(`SELECT count(*) FROM kb.documents WHERE id = $1 AND is_public`, d.ID) != 0 {
+		f.count(`SELECT count(*) FROM kb.documents WHERE id = $1 AND (is_public OR indexable)`, d.ID) != 0 {
 		t.Fatal("the replay left the document shared")
 	}
 }

@@ -48,6 +48,10 @@ type alternate struct{ Lang, Href string }
 
 // public serves /d/<uuid>.
 func (s *site) public(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.Limiter.Allow(pageOpens, clientKey("page", r)) {
+		s.notice(w, r, http.StatusTooManyRequests, "vi")
+		return
+	}
 	d, err := s.cfg.KB.PublicDocument(r.Context(), r.PathValue("id"))
 	if err != nil {
 		s.miss(w, r, err)
@@ -61,7 +65,7 @@ func (s *site) public(w http.ResponseWriter, r *http.Request) {
 // logged (errors are logged without the path).
 func (s *site) link(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	if !s.cfg.Limiter.Allow(linkOpens, clientKey(r)) {
+	if !s.cfg.Limiter.Allow(linkOpens, clientKey("link", r)) {
 		s.notice(w, r, http.StatusTooManyRequests, "vi")
 		return
 	}
@@ -75,6 +79,10 @@ func (s *site) link(w http.ResponseWriter, r *http.Request) {
 
 // present serves /d/<uuid>/present.
 func (s *site) present(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.Limiter.Allow(pageOpens, clientKey("page", r)) {
+		s.notice(w, r, http.StatusTooManyRequests, "vi")
+		return
+	}
 	d, err := s.cfg.KB.PublicDocument(r.Context(), r.PathValue("id"))
 	if err != nil {
 		s.miss(w, r, err)
@@ -129,7 +137,7 @@ func (s *site) basePage(d kb.SharedDocument) page {
 	if d.ByLink {
 		// A secret link is never indexed, and its title stays out of the
 		// head that link previews read.
-		p.Title, p.Robots = p.Words.SharedTitle, "noindex, nofollow, noarchive"
+		p.Title, p.OGTitle, p.Robots = p.Words.SharedTitle, p.Words.SharedTitle, "noindex, nofollow, noarchive"
 		return p
 	}
 	p.Title, p.OGTitle = d.Title, d.Title
@@ -189,6 +197,12 @@ func (s *site) fail(w http.ResponseWriter, r *http.Request, err error) {
 		route = "link"
 	case strings.HasPrefix(r.URL.Path, "/d/"):
 		route = "document"
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		// Busy render slots or a client gone: no error worth paging on.
+		s.cfg.Logger.Warn("share page timed out", "route", route)
+		s.notice(w, r, http.StatusServiceUnavailable, "vi")
+		return
 	}
 	s.cfg.Logger.Error("share page failed", "route", route, "err", err)
 	s.notice(w, r, http.StatusInternalServerError, "vi")

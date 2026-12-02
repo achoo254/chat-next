@@ -52,6 +52,10 @@ type Config struct {
 // token takes a request each.
 var linkOpens = ratelimit.Rule{Rate: 30.0 / 60, Burst: 30}
 
+// pageOpens is how often one address may open public pages and slides:
+// each is rendered again, so a burst of them would take every render slot.
+var pageOpens = ratelimit.Rule{Rate: 120.0 / 60, Burst: 120}
+
 type site struct {
 	cfg    Config
 	origin *url.URL
@@ -139,7 +143,7 @@ func (s *site) gone(w http.ResponseWriter, r *http.Request) {
 	s.notice(w, r, status, "vi")
 }
 
-// clientKey is the address a secret link's opening counts against.
-func clientKey(r *http.Request) string {
-	return "kb-share-link:" + auth.ClientIP(r.RemoteAddr, r.Header)
+// clientKey is the address an opening counts against, per kind.
+func clientKey(kind string, r *http.Request) string {
+	return "kb-share-" + kind + ":" + auth.ClientIP(r.RemoteAddr, r.Header)
 }

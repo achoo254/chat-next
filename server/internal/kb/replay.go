@@ -401,6 +401,10 @@ func applyEvent(ctx context.Context, tx pgx.Tx, tenantID string, ev Event, commi
 		if err := run(`UPDATE kb.share_links SET revoked_at = coalesce(revoked_at, to_timestamp($2)) WHERE document_id = $1::uuid`, ev.Doc, ev.At); err != nil {
 			return err
 		}
+	case EventNoIndex:
+		if err := run(`UPDATE kb.documents SET indexable = false WHERE id = $1::uuid`, ev.Doc); err != nil {
+			return err
+		}
 	case EventRevokeLinks:
 		// A link made in the same second as the revoke goes too: replaying
 		// may only make the copy more private.

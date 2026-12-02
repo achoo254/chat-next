@@ -101,6 +101,7 @@ func (s *Service) shareState(ctx context.Context, tx pgx.Tx, d Document) (ShareS
 // SetPublication publishes v's document (indexable: search engines may
 // list it) or takes it back. Taking it back also revokes its secret link,
 // and is logged (EventUnpublish): a restored copy does not publish it again.
+// Keeping it public but no longer listed is logged too (EventNoIndex).
 // A document in the trash is not published.
 func (s *Service) SetPublication(ctx context.Context, v Viewer, id string, public, indexable bool, opID string) (ShareState, error) {
 	if indexable && !public {
@@ -117,11 +118,14 @@ func (s *Service) SetPublication(ctx context.Context, v Viewer, id string, publi
 			return ShareState{}, err
 		}
 		now := s.now()
-		if !public {
+		switch {
+		case !public:
 			rec.record(Event{Kind: EventUnpublish, Doc: d.ID, At: now.Unix()})
 			if err := revokeLinks(ctx, tx, d.ID, now); err != nil {
 				return ShareState{}, err
 			}
+		case d.Indexable && !indexable:
+			rec.record(Event{Kind: EventNoIndex, Doc: d.ID, At: now.Unix()})
 		}
 		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET is_public = $2, indexable = $3, updated_at = $4 WHERE id = $1`,
 			d.ID, public, indexable, now); err != nil {
