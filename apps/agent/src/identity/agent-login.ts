@@ -1,6 +1,7 @@
 /**
  * The device sign-in of `tunelo login` as the client `tunelo-agent`: one
- * approval for the tunnel, Chat, Localman and the Knowledge Base (RFC 8628, RFC 8707).
+ * approval for the tunnel, Chat, Localman, the Knowledge Base and, when the
+ * machine turned it on, Hành Trình (RFC 8628, RFC 8707).
  *
  * Every request to the token endpoint carries `resource`, every poll
  * included: the grant holds several resources, so the IdP cannot pick one and
@@ -15,20 +16,23 @@ import {
 	pollForTokens,
 	startDeviceAuthorization,
 } from "@tunelo/client";
-import { AGENT_CLIENT_ID, AGENT_SCOPE, type AppName, appResources } from "./session.ts";
+import type { HanhtrinhAccess } from "../config.ts";
+import { AGENT_CLIENT_ID, type AppName, agentAppsFor, agentScopeFor, appResources } from "./session.ts";
 
 /** RFC 8628: poll every 5 s when the IdP names no interval. */
 const DEFAULT_INTERVAL_S = 5;
 
-/** Starts the sign-in for every app of `issuer`. */
+/** Starts the sign-in for every app of `issuer` at Hành Trình access `level` (agentAppsFor, agentScopeFor). */
 export function startAgentAuthorization(
 	endpoints: IdpEndpoints,
 	issuer: string,
 	deviceName: string,
+	level: HanhtrinhAccess,
 ): Promise<DeviceAuthorization> {
-	return startDeviceAuthorization(endpoints, deviceName, Object.values(appResources(issuer)), {
+	const resources = appResources(issuer);
+	return startDeviceAuthorization(endpoints, deviceName, agentAppsFor(level).map((app) => resources[app]), {
 		clientId: AGENT_CLIENT_ID,
-		scope: AGENT_SCOPE,
+		scope: agentScopeFor(level),
 	});
 }
 

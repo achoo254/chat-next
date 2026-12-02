@@ -16,7 +16,9 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { type IncomingMessage, type ServerResponse, createServer, request } from "node:http";
 import { join } from "node:path";
 import { z } from "zod";
+import { applyHanhtrinhAccess, hanhtrinhAccessInput } from "./commands/hanhtrinh-access.ts";
 import { OBSERVATORY_CONTROL_ROUTES } from "./commands/observatory-control-routes.ts";
+import { hanhtrinhAccessOf } from "./config.ts";
 import { OBSERVATORY_CI_ROUTES } from "./commands/observatory-ci.ts";
 import { OBSERVATORY_THRESHOLD_ROUTES } from "./commands/observatory-thresholds.ts";
 import type { Machine } from "./machine.ts";
@@ -173,6 +175,12 @@ export const CONTROL_ROUTES: Readonly<Record<string, Route>> = {
   "POST /local-forward/blocked": (t, input) => {
     const { ports, blocked } = forwardBlocked.parse(input);
     return machineOf(t).localForward.setBlocked(ports, blocked, "local");
+  },
+  /** `tunelo config hanhtrinh`: the machine's Hành Trình access; the command asks the person before it widens. */
+  "GET /hanhtrinh-access": (t) => ({ level: hanhtrinhAccessOf(machineOf(t).config.get()) }),
+  "POST /hanhtrinh-access": (t, input) => {
+    const m = machineOf(t);
+    return { level: applyHanhtrinhAccess(m.config, m.audit, hanhtrinhAccessInput.parse(input).level) };
   },
   "GET /tunnels": (t) => ({ tunnels: t.tunnels.list(), mcp: t.mcp.tunnels() }),
   "POST /tunnels/close": (t, input) => {

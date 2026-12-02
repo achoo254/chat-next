@@ -9,7 +9,6 @@ import {
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
 	AGENT_CLIENT_ID,
-	AGENT_SCOPE,
 	APP_SCOPES,
 	IdentitySession,
 	InsufficientScopeError,
@@ -18,7 +17,10 @@ import {
 	type SessionDeps,
 	SessionExpiredError,
 	accountLabel,
+	agentAppsFor,
+	agentScopeFor,
 	appResources,
+	requiredScopesFor,
 	scopesMissingFrom,
 	tokenScopes,
 } from "../../src/identity/session.ts";
@@ -539,9 +541,25 @@ describe("scopes in the real access token", () => {
 		expect(scopesMissingFrom(fakeJwt("acc_alice", { scope: OLD_CHAT }), APP_SCOPES.chat)).toEqual(["kb:read", "kb:write"]);
 	});
 
-	test("tunelo login asks for every scope any app needs", () => {
-		const asked = new Set(AGENT_SCOPE.split(" "));
-		for (const scopes of Object.values(APP_SCOPES)) for (const scope of scopes) expect(asked).toContain(scope);
+	test("tunelo login asks for every scope any app it signs in for needs, at each Hành Trình level", () => {
+		for (const level of ["off", "on", "money"] as const) {
+			const asked = new Set(agentScopeFor(level).split(" "));
+			for (const app of agentAppsFor(level)) for (const scope of requiredScopesFor(app, level)) expect(asked).toContain(scope);
+		}
+	});
+
+	test("Hành Trình's scopes and resource follow the machine's level", () => {
+		const ht = (level: "off" | "on" | "money") => agentScopeFor(level).split(" ").filter((s) => s.startsWith("ht:"));
+		expect(ht("off")).toEqual([]);
+		expect(ht("on")).toEqual(["ht:read", "ht:write"]);
+		expect(ht("money")).toEqual(["ht:read", "ht:write", "ht:money"]);
+		expect(agentScopeFor("off").split(" ")).toEqual(expect.arrayContaining(["openid", "offline_access", "tunnels:open", "kb:write"]));
+		expect(agentAppsFor("off")).toEqual(["tunnel", "chat", "localman", "kb"]);
+		expect(agentAppsFor("on")).toEqual(["tunnel", "chat", "localman", "kb", "hanhtrinh"]);
+		expect(agentAppsFor("money")).toEqual(["tunnel", "chat", "localman", "kb", "hanhtrinh"]);
+		expect(requiredScopesFor("hanhtrinh", "money")).toEqual(["ht:read", "ht:write", "ht:money"]);
+		expect(requiredScopesFor("hanhtrinh", "off")).toEqual([]);
+		expect(requiredScopesFor("chat", "off")).toEqual(APP_SCOPES.chat);
 	});
 
 	test("a token that holds everything needs no refresh", async () => {

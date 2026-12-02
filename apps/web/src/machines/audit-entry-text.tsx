@@ -12,6 +12,7 @@ function showsDetail(action: string): boolean {
 		action === "local_forward" ||
 		action === "service_control" ||
 		action === "mcp_local_writes" ||
+		action === "hanhtrinh_access" ||
 		action.startsWith("profile_")
 	);
 }

@@ -792,6 +792,7 @@ export const enMachines: MachinesCopy = {
 			profile_remove: "removed an AI account",
 			profile_accept: "kept the new account of a saved AI account",
 			local_forward: "changed forwarding to localhost",
+			hanhtrinh_access: "changed the AI's Hành Trình access",
 			secret_add: "entered a secret for",
 			secret_use: "used a secret on",
 			secret_remove: "removed a secret of",

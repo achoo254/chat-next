@@ -785,6 +785,7 @@ export const zhCNMachines: MachinesCopy = {
 			profile_remove: "移除了 AI 账号",
 			profile_accept: "为已保存的 AI 账号采用了新账号",
 			local_forward: "更改了 localhost 转发",
+			hanhtrinh_access: "更改了 AI 的 Hành Trình 权限",
 			secret_add: "输入了密钥，用于",
 			secret_use: "使用了密钥，在",
 			secret_remove: "删除了密钥，属于",

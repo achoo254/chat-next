@@ -53,6 +53,7 @@ import { writeCommitMessage } from "./workspace/commit-message.ts";
 import { Workspaces } from "./workspace/workspaces.ts";
 import { type AdvisorKeySourceName, AdvisorKeyStore } from "./advisor/advisor-key-store.ts";
 import { redact } from "./mcp/redact.ts";
+import { servedGroups } from "./mcp/served-groups.ts";
 import { RemoteBrowser } from "./remote-browser/remote-browser.ts";
 import type { QuotaVia, QuotaWindow } from "./usage/ledger.ts";
 import { OpsReports, opsAccountKey } from "./usage/ops-reports.ts";
@@ -937,8 +938,7 @@ export class Machine {
     const kb = toolGroup("kb");
     const id = Number(chatId);
     // The user turned the Knowledge Base tools off on this machine: no memory either.
-    const groups = this.config.get().mcpGroups;
-    if (!kb || (groups !== undefined && !groups.includes("kb")) || !Number.isSafeInteger(id) || id <= 0) return null;
+    if (!kb || !servedGroups(this.config.get()).includes("kb") || !Number.isSafeInteger(id) || id <= 0) return null;
     const result = await this.chatRemote.call(kb, "memory_index", { chat_id: id });
     const first = result.content[0];
     if (result.isError || first?.type !== "text") return null;

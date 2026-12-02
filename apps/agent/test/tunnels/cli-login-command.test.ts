@@ -29,10 +29,11 @@ vi.mock("@tunelo/client", async (importOriginal) => ({
 	},
 }));
 vi.mock("../../src/identity/agent-login.ts", async () => {
-	const { appResources: resourcesOf } = await import("../../src/identity/session.ts");
+	const { agentAppsFor, appResources: resourcesOf } = await import("../../src/identity/session.ts");
 	return {
-		startAgentAuthorization: async (_e: unknown, issuer: string) => {
-			state.resources.push(...Object.values(resourcesOf(issuer)));
+		startAgentAuthorization: async (_e: unknown, issuer: string, _name: string, level: "off" | "on" | "money") => {
+			const resources = resourcesOf(issuer);
+			state.resources.push(...agentAppsFor(level).map((app) => resources[app]));
 			return { deviceCode: "dc", verificationUri: "https://idp.test/device", verificationUriComplete: state.complete, userCode: "ABCD", expiresIn: 600, interval: 5 };
 		},
 		pollAgentTokens: async (_e: unknown, _issuer: string, _a: unknown, app: string) => {
@@ -134,10 +135,13 @@ describe("tunelo login --server", () => {
 	test("a new server's session replaces the old one once signed in, sealed", async () => {
 		await login("--server", "tunnel.acme.test");
 		expect(identitySession(dir).info()).toEqual({ issuer: "https://auth.acme.test", sub: "new-account", clientId: AGENT_CLIENT_ID });
-		// One approval for the four apps; the device code is redeemed for the tunnel's resource.
-		expect(state.resources).toEqual(["https://tunnel.acme.test", "https://chat.acme.test/mcp", "https://localman.acme.test/mcp", "https://kb.acme.test/mcp", "https://hanhtrinh.acme.test/mcp"]);
+		// One approval for the apps; Hành Trình is off by default. The device code is redeemed for the tunnel's resource.
+		expect(state.resources).toEqual(["https://tunnel.acme.test", "https://chat.acme.test/mcp", "https://localman.acme.test/mcp", "https://kb.acme.test/mcp"]);
 		expect(state.polledFor).toEqual(["tunnel"]);
 		expect(identitySession(dir).covers("chat")).toBe(true);
+		expect(identitySession(dir).covers("hanhtrinh")).toBe(false);
+		const printed = vi.mocked(console.log).mock.calls.map((c) => String(c[0]));
+		expect(printed).toContain("  Approve this machine in the browser (Tunelo, Chat and its Knowledge Base, Localman):");
 		expect(state.revoked).toEqual(["old-refresh"]);
 		expect(loadSettings(dir).server).toBe("https://tunnel.acme.test");
 		for (const name of readdirSync(dir)) {
@@ -175,6 +179,16 @@ describe("tunelo login --server", () => {
 		await login();
 		expect(identitySession(dir).info()?.sub).toBe("new-account");
 		expect(await identitySession(dir).isUsable()).toBe(true);
+	});
+
+	test("Hành Trình turned on for the machine: the sign-in asks for it and the session covers it", async () => {
+		const { ConfigStore } = await import("../../src/config.ts");
+		new ConfigStore(dir).update((c) => (c.hanhtrinhAccess = "money"));
+		await login("--force");
+		expect(state.resources).toContain("https://hanhtrinh.hoandat.com/mcp");
+		expect(identitySession(dir).covers("hanhtrinh")).toBe(true);
+		const printed = vi.mocked(console.log).mock.calls.map((c) => String(c[0]));
+		expect(printed).toContain("  Approve this machine in the browser (Tunelo, Chat and its Knowledge Base, Localman, Hành Trình with income and salary):");
 	});
 
 	test("--force signs in again even for the same server", async () => {
