@@ -144,18 +144,17 @@ describe("messages", () => {
 		}
 	});
 
-	it("keeps the @ button of a mention not seen yet in a chat read past it, and reads it there", async () => {
+	it("reads a mention not seen yet in a chat read past it once its message is on screen", async () => {
 		const demo = seedDemo();
 		const text = "@ductrung xem giúp phần cấu hình.";
 		const seq = demo.fixture.send(demo.ids.users.huy, demo.ids.ops, text, { entities: [entity(EntityType.MENTION, text, "@ductrung")] });
 		const newer = demo.fixture.send(demo.ids.users.huy, demo.ids.ops, "Tin mới hơn.");
-		// Read past it elsewhere (the other app, another device): the mention is still unseen,
-		// and the chat open at its newest message does not clear it.
+		// Read past it elsewhere (the other app, another device): the mention is still unseen
+		// until its message shows, as in Telegram; on screen here, it is seen without the "@".
 		demo.fixture.unseenMentions(demo.ids.ops, [seq], newer);
-		const { log } = await openChat(`/c/${demo.ids.ops}`, "Tin mới hơn.", demo);
-		await userEvent.click(await screen.findByRole("button", { name: "Tới tin nhắc bạn, 1 tin" }, LONG));
+		await openChat(`/c/${demo.ids.ops}`, "Tin mới hơn.", demo);
 		await waitFor(() => expect(demo.fixture.readMentionCalls).toEqual([seq]), LONG);
-		await waitFor(() => expect(log.querySelector(".msg.flash")?.textContent).toContain("xem giúp phần cấu hình"), LONG);
+		await waitFor(() => expect(screen.queryByRole("button", { name: /^Tới tin nhắc bạn/ })).toBeNull(), LONG);
 	});
 
 	it("selects several messages from the menu, a click and Shift+click, and leaves with Esc", async () => {

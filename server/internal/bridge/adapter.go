@@ -373,6 +373,7 @@ type Event struct {
 	Topic        *TopicChange
 	Pin          *PinChange
 	Seen         *Seen
+	ContentsSeen *ContentsSeen
 	Read         *Read
 	Reactions    *Reactions
 	Participant  *Participant

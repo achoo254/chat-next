@@ -54,3 +54,30 @@ func TestMentionsOfTheOwnerFollowTheOtherAppAndSeeingOneInChatTellsIt(t *testing
 		t.Fatalf("unread mentions came back: %v", got)
 	}
 }
+
+func TestAMentionSeenInTheOtherAppLeavesChatWithoutWaitingForTheDialogPoll(t *testing.T) {
+	e := newEnv(t)
+	e.statePoll = time.Hour // only the event can clear the mention in time
+	ctx := context.Background()
+	conv := e.group("g1")
+	e.fake.AddHistory("g1", e.msg("m1", lan, "tin 1", 1))
+	chatID := e.enable(conv, 100)
+	e.waitTexts(chatID, []string{"tin 1"})
+	e.eventually(func() bool { return e.backfillDone(chatID) }, func() string { return "backfill not done" })
+	m2 := e.msg("m2", lan, "@tôi xem nhé", 2)
+	m2.Conversation, m2.Mention = "g1", bridge.MentionUnread
+	e.fake.SetUnreadMentions("g1", "m2")
+	e.fake.Push(bridge.Event{Message: &m2})
+	unread := func() []int64 {
+		seqs, err := e.chat.GetUnreadMentions(ctx, e.owner, chatID, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return seqs
+	}
+	e.eventually(func() bool { return len(unread()) == 1 }, func() string { return fmt.Sprintf("unread mentions = %v", unread()) })
+	// The owner sees m2 on another device; the app does not say in which chat.
+	e.fake.SetUnreadMentions("g1")
+	e.fake.Push(bridge.Event{ContentsSeen: &bridge.ContentsSeen{IDs: []string{"m2"}}})
+	e.eventually(func() bool { return len(unread()) == 0 }, func() string { return fmt.Sprintf("unread mentions after seeing it there = %v", unread()) })
+}
