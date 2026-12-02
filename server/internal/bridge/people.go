@@ -54,3 +54,12 @@ type GroupLifecycle interface {
 	// being the owner of the group the call returns ErrNotAllowed.
 	DeleteGroup(ctx context.Context, acct Account, conv string) error
 }
+
+// ContactRenamer is implemented by an adapter that can name a person in the account's own
+// contact list of the other app, as the owner names them in Chat's contact profiles. It
+// changes only how the account sees the person, never what others see, and never shares
+// the account's own phone number with them. A person the app cannot address (not seen by
+// the account) returns ErrNotAllowed.
+type ContactRenamer interface {
+	RenameContact(ctx context.Context, acct Account, participant, name string) error
+}

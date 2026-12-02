@@ -313,11 +313,12 @@ func (s *Service) SetImportedDirection(ctx context.Context, owner, chatID int64,
 	return err
 }
 
-// cancelQueued cancels what a chat has queued and not yet sent on.
+// cancelQueued cancels what a chat has queued and not yet sent on. A contact name only
+// rides on the chat and is not the chat's: it stays.
 func cancelQueued(ctx context.Context, tx pgx.Tx, chatID int64) error {
 	if _, err := tx.Exec(ctx, `
 		UPDATE external_outbox SET status = 'cancelled', updated_at = now()
-		WHERE chat_id = $1 AND status IN ('pending', 'failed', 'unknown')`, chatID); err != nil {
+		WHERE chat_id = $1 AND op <> $2 AND status IN ('pending', 'failed', 'unknown')`, chatID, OpContactRename); err != nil {
 		return fmt.Errorf("chat: cancel queued: %w", err)
 	}
 	return nil

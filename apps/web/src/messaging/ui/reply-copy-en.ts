@@ -8,7 +8,7 @@ export const enReply: ReplyCopy = {
 		openItems: (n) => (n === 1 ? "1 open item" : `${n} open items`),
 		empty: "Nobody yet. Add people from a person card, from the AI box or from «Suggested contacts».",
 		suggest: "Suggested contacts",
-		note: "Your own profiles for the reply assistant: they change neither your contacts nor your privacy.",
+		note: "Your own profiles for the reply assistant; the display name is also set in your Telegram contacts.",
 	},
 	card: {
 		addressForm: "Form of address",

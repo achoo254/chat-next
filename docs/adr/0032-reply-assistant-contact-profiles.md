@@ -37,6 +37,12 @@ nơi. Server không trả phí AI thay người dùng.
   từ AI Agent và tin được đẩy vào phiên không kèm lời dặn.
 - **Hồ sơ Danh bạ tách khỏi `contacts`.** `contacts` quyết định quyền riêng tư; `contact_profiles` là ghi chú riêng của chủ, gắn với từng tài khoản
   Telegram hoặc Zalo. Không nối danh tính giữa hai app. AI chỉ bổ sung hồ sơ và việc còn mở cho người Telegram đã có trong Danh bạ.
+- **Tên hiển thị của hồ sơ Telegram được đặt vào danh bạ Telegram thật của chủ** (sửa 02/12/2026, chủ sở hữu chọn; thay một phần ý «hồ sơ không đổi
+  danh bạ» ở trên, chỉ cho tên hiển thị và chỉ Telegram). Lưu hồ sơ mà tên khác tên hiện tại của người đó thì cùng transaction ghi một dòng outbox
+  `contact_rename`; bridge gọi `contacts.addContact` (chỉ tên, không số điện thoại, không bao giờ chia sẻ số của chủ) rồi đổi tên người đó trong Chat.
+  Dòng này thuộc tài khoản, không thuộc chat: nó chỉ đi nhờ một chat đã đồng bộ (ưu tiên chat riêng với người đó), không bị hướng của chat đó chặn,
+  và lỗi hiện ở danh sách sự cố của tài khoản. Người tài khoản chưa từng thấy thì dòng lỗi, không thử lại. Xoá hồ sơ không gỡ tên khỏi Telegram.
+  Zalo không có lệnh đặt biệt danh nên không đổi gì. Code: `server/internal/chat/outbox_contacts.go`, `server/internal/bridge/engine/contact_rename.go`.
 - **Ẩn chat với AI có tác dụng cả với những gì AI đã rút ra từ chat đó.** Phân tích và kết quả nháp bị xoá. Hồ sơ ghi các chat nguồn của tóm tắt và
   chủ đề: khi một chat nguồn đang ẩn, chúng không được gửi cho AI và AI không sửa chúng; chủ vẫn xem được, bỏ ẩn thì dùng lại. Xoá một chat đang ẩn
   không mở lại chúng cho AI. Việc còn mở của chat

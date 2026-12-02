@@ -7,6 +7,7 @@ import (
 	"time"
 
 	appv1 "app.local/server/gen/app/v1"
+	"app.local/server/internal/chat"
 	"app.local/server/internal/peoplenames"
 	"github.com/jackc/pgx/v5"
 )
@@ -89,7 +90,9 @@ func contactApp(ctx context.Context, q querier, owner, userID int64) (string, er
 	return app, nil
 }
 
-// UpsertContactProfile adds or changes owner's profile of a person;
+// UpsertContactProfile adds or changes owner's profile of a person; a display
+// name that is not the person's name yet is queued for the owner's Telegram
+// contact list in the same transaction;
 // ErrProfileChanged when the request names another revision than the
 // stored one (0: there should be none).
 func (s *Service) UpsertContactProfile(ctx context.Context, owner int64, m *appv1.UpsertContactProfileRequest) (*appv1.ContactProfile, error) {
@@ -178,6 +181,12 @@ func (s *Service) UpsertContactProfile(ctx context.Context, owner int64, m *appv
 			in.summaryArg(), in.topicsArg(), named.Marks, named.Refs); err != nil {
 			return fmt.Errorf("replyassist: upsert profile: %w", err)
 		}
+		// The owner's own Telegram contact list takes the name too (Zalo has no such call).
+		if app == "telegram" {
+			if err := chat.QueueContactRename(ctx, tx, owner, m.GetUserId(), in.displayName); err != nil {
+				return err
+			}
+		}
 		rows, err := tx.Query(ctx, `SELECT `+profileColumns+` FROM contact_profiles p WHERE p.owner_id = $1 AND p.user_id = $2`,
 			owner, m.GetUserId())
 		if err != nil {
@@ -199,7 +208,8 @@ func (s *Service) UpsertContactProfile(ctx context.Context, owner int64, m *appv
 }
 
 // DeleteContactProfile removes owner's profile of userID with its open
-// items; nothing when there is none. It does not take the owner's lock: it
+// items; nothing when there is none. The name it set in the owner's Telegram
+// contacts stays. It does not take the owner's lock: it
 // may wait for an item whose reminder is being sent, and everything else of
 // the owner would wait with it. A result being stored locks the profile.
 func (s *Service) DeleteContactProfile(ctx context.Context, owner, userID int64) error {
