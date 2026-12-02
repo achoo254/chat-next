@@ -111,6 +111,23 @@ describe("detected entities", () => {
 		expect(within(log).queryByRole("button", { name: "@All" })).toBeNull();
 	});
 
+	it("leaves an @username of a Telegram chat as no control and never you: it names someone of Telegram, not a Chat user", async () => {
+		const fixture = new ChatFixture();
+		const minh = fixture.addUser("Minh Nguyễn", { username: "minh_nv" });
+		const chat = fixture.createChat(ChatType.GROUP, "Nhóm Telegram", [fixture.selfId, minh], { externalApp: "telegram" });
+		const tagged = "@minh_nv @ductrung và Bạn";
+		fixture.send(minh, chat, tagged, {
+			entities: [entity(EntityType.MENTION_NAME, tagged, "Bạn", { userId: BigInt(fixture.selfId) })],
+		});
+		renderMessaging(fixture, `/c/${chat}`);
+		const log = await screen.findByRole("log", { name: "Tin nhắn" }, LONG);
+		// A mention by id (the bridge resolves Telegram's own) still points at you.
+		await waitFor(() => expect(log.querySelector("span.mention.me")?.textContent).toBe("Bạn"), LONG);
+		await waitFor(() => expect([...log.querySelectorAll("span.mention")].map((e) => e.textContent)).toEqual(["@minh_nv", "@ductrung", "Bạn"]), LONG);
+		expect(within(log).queryByRole("button", { name: "@minh_nv" })).toBeNull();
+		expect(log.querySelectorAll("span.mention.me")).toHaveLength(1);
+	});
+
 	it("searches the chat for a tapped hashtag", async () => {
 		const { log } = await openChat();
 		await userEvent.click(within(log).getByRole("button", { name: "#ĐàLạt" }));
