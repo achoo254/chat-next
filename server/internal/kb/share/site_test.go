@@ -138,7 +138,8 @@ func TestSecretLink(t *testing.T) {
 		t.Fatalf("status %d", w.Code)
 	}
 	headEnd := strings.Index(body, "</head>")
-	if strings.Contains(body[:headEnd], "Tiêu đề bí mật") || strings.Contains(body, "og:") || strings.Contains(body, "canonical") {
+	if strings.Contains(body[:headEnd], "Tiêu đề bí mật") || strings.Contains(body, "og:url") || strings.Contains(body, "canonical") ||
+		!strings.Contains(body[:headEnd], `og:title" content="Tài liệu được chia sẻ"`) {
 		t.Fatal("the head shows the title of a secret link")
 	}
 	if !strings.Contains(body, "noindex") || w.Header().Get("Cache-Control") != "no-store" {
@@ -172,6 +173,15 @@ func TestLinkOpensAreLimited(t *testing.T) {
 	}
 	if get(h, "/l/"+token, "X-Real-IP", "203.0.113.10").Code != http.StatusOK {
 		t.Fatal("another address was limited")
+	}
+	pages := false
+	for range 130 {
+		if get(h, "/d/"+pubID, "X-Real-IP", "203.0.113.11").Code == http.StatusTooManyRequests {
+			pages = true
+		}
+	}
+	if !pages {
+		t.Fatal("public page opens are not limited")
 	}
 }
 

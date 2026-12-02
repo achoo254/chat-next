@@ -686,14 +686,22 @@ func byHost(app http.Handler, routes ...hostRoute) http.Handler {
 		return app
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := normalHost(r.Host)
 		for _, route := range routes {
-			if strings.EqualFold(r.Host, route.host) {
+			if strings.EqualFold(host, normalHost(route.host)) {
 				route.handler.ServeHTTP(w, r)
 				return
 			}
 		}
 		app.ServeHTTP(w, r)
 	})
+}
+
+// normalHost drops what names the same https host differently: the
+// default port and a trailing dot.
+func normalHost(host string) string {
+	host = strings.TrimSuffix(host, ":443")
+	return strings.TrimSuffix(host, ".")
 }
 
 // botAbuseRuleEvery is how often the bot anti-abuse rule runs.
