@@ -26,10 +26,11 @@ var ErrShared = errors.New("kb: the document is shared; only its owner changes i
 const MemoryPurpose = memoryPurpose
 
 // ErrMemoryRememberOnly refuses an AI write into or out of the memory
-// collection other than Remember: a note saved or moved there, a memory
-// topic edited, retagged or moved out. The memory's own rules (pause,
-// sensitive topics, never-kept numbers, undo) hold only on that path.
-var ErrMemoryRememberOnly = errors.New("kb: AI writes the memory only by remembering a fact; save this somewhere else")
+// collection other than Remember and ApplyMemoryReview: a note saved or
+// moved there, a memory topic edited, retagged or moved out. The memory's
+// own rules (pause, sensitive topics, never-kept numbers, undo) hold only
+// on those paths.
+var ErrMemoryRememberOnly = errors.New("kb: AI writes the memory only by remembering a fact or by a memory check the user approved; save this somewhere else")
 
 // memoryWithheld is the condition, on the documents row alias d, that its
 // owner's memory settings keep it from AI: a memory topic while the memory
