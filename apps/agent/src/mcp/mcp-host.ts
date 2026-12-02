@@ -66,7 +66,7 @@ import { SessionTickets } from "./session-tickets.js";
 import { CALLS_SPENT, NOT_READ_ONLY, ReadOnlyRuns, limitResult, readOnlyAllows } from "./read-only-scope.ts";
 import type { ToolMode } from "./session-tool-registry.ts";
 import { WriteApprovals, approvalKey } from "./write-approvals.js";
-import { memoryCheckCard, memoryCheckSummary } from "./kb-memory-card.js";
+import { memoryCheckCard, memoryCheckRefusal, memoryCheckSummary } from "./kb-memory-card.js";
 import { BROWSER_GROUP, BROWSER_TOOLS, registerBrowserTools } from "../remote-browser/browser-tools.ts";
 import type { RemoteBrowser } from "../remote-browser/remote-browser.ts";
 import { ADVISOR_GROUP, ADVISOR_TOOLS, type AdvisorHooks, registerAdvisorTools } from "../advisor/advisor-tools.ts";
@@ -366,6 +366,12 @@ export class McpHost {
 				this.log(`mcp ${who}: ${group.name} ${tool} refused (not approved)`);
 				return failure(new Error(tool === "remember" ? MEMORY_NOT_APPROVED : SEARCH_NOT_APPROVED));
 			}
+		}
+		// The memory check's card must show the batch as it will be written, or no card is put up.
+		const unshowable = group.name === "kb" && tool === "memory_apply" ? memoryCheckRefusal(args) : undefined;
+		if (unshowable) {
+			this.log(`mcp ${who}: kb memory_apply refused (cannot be shown as it is)`);
+			return failure(new Error(unshowable));
 		}
 		const refusal = await this.writeRefusal(entry.ticket, who, group, tool, args);
 		if (refusal) {

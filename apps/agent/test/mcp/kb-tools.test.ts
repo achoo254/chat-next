@@ -319,6 +319,40 @@ describe("the Knowledge Base tools", () => {
 		await s.stop();
 	});
 
+	test("the memory check's card shows every text whole, and a batch it could not show as it is never reaches the user or Chat", async () => {
+		const askWrite = vi.fn(async () => false);
+		const s = await setup({ host: { askWrite } });
+		const id = s.host.open("wss://tunnel.example", s.host.tickets.issue(s.plain.id));
+		const rewrite = (after: string, kind = "rewrite_line") => ({
+			changes: [{ kind, topic_id: "t1", topic: "Máy tính", version: 3, lines: [1], before: ["- 2026-01-05: Dùng MacBook Pro M1."], after, reason: "gọn hơn" }],
+		});
+		// Shaped like a JWT, which redact() hides: built here so no token-shaped literal sits in the source.
+		const tokenShaped = ["ey", "J", "x".repeat(16)].join("");
+		for (const [what, input] of [
+			["an unknown kind", rewrite("Dùng Mac mini.", "__proto__")],
+			["a bidi control", rewrite("Dùng Mac\u202e mini.")],
+			["a zero-width space", rewrite("Dùng\u200bMac mini.")],
+			["a value shaped like a secret", rewrite(`Mã là ${tokenShaped}`)],
+			["no change", { changes: [] }],
+		] as const) {
+			const answer = await s.host.call(id, "kb", "memory_apply", input);
+			expect(answer.isError, what).toBe(true);
+			expect(textOf(answer), what).toContain("nothing was applied");
+		}
+		expect(askWrite).not.toHaveBeenCalled();
+		expect(kbCalls()).toEqual([]);
+
+		// A long fact is on the card whole, exactly as it would be written.
+		const long = `Dùng Mac mini M4 ${"rất ".repeat(400)}ổn.`;
+		await s.host.call(id, "kb", "memory_apply", rewrite(long));
+		expect(askWrite).toHaveBeenCalledTimes(1);
+		const call = (askWrite.mock.calls[0] as unknown as [string, { card?: { summary: string; write: { text?: string } } }])[1];
+		const card = JSON.parse(call.card?.write.text ?? "") as { changes: { after: string }[] };
+		expect(card.changes[0]?.after).toBe(long);
+		expect(call.card?.summary).toContain(long);
+		await s.stop();
+	});
+
 	test("the memory check's apply runs once allowed, as the exact call shown, with tunelo's op_id; a client without a ticket never applies it", async () => {
 		const s = await setup();
 		const applying = s.host.call(s.id, "kb", "memory_apply", CHECK);
