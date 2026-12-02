@@ -475,6 +475,13 @@ export const viKb = {
 		undoStale: "Điều đó không còn trong chủ đề (có thể bạn đã sửa). Xem và sửa chủ đề bên dưới.",
 		undoInvalid: "Liên kết hoàn tác không đúng, hoặc chủ đề không còn.",
 		undoFailed: "Chưa hoàn tác được. Thử lại.",
+		reviewUndoTitle: "Hoàn tác lần kiểm tra trí nhớ vừa rồi?",
+		reviewUndoText: "AI vừa áp dụng các thay đổi bạn đã duyệt khi kiểm tra trí nhớ. Hoàn tác đưa mọi chủ đề của lần đó về như trước, trong 24 giờ.",
+		reviewUndone: "Đã hoàn tác: các chủ đề đã về như trước lần kiểm tra.",
+		reviewUndoStale: "Một chủ đề của lần kiểm tra đã đổi sau đó (bạn hoặc AI đã sửa), nên chưa hoàn tác gì. Xem và sửa chủ đề bên dưới.",
+		reviewUndoUsed: "Lần kiểm tra này đã được hoàn tác rồi.",
+		check: "Kiểm tra trí nhớ",
+		checkHint: "Hỏi AI «kiểm tra trí nhớ» (trong một hội thoại: /ai kiểm tra trí nhớ). AI đọc hết trí nhớ, đề xuất bỏ mục trùng, xử lý mục mâu thuẫn hoặc có thể đã cũ, mỗi đề xuất kèm nguồn, ngày và bản trước/sau. Không có gì thay đổi cho tới khi bạn duyệt trên máy, và hoàn tác được trong 24 giờ.",
 		saveFailed: "Chưa lưu được lựa chọn. Thử lại.",
 	},
 	drafts: {

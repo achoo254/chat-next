@@ -644,6 +644,23 @@ export const viMachines = {
 			kbTags: "Thẻ mới",
 			kbNoTags: "Không còn thẻ nào",
 			kbMessage: "Tin nhắn",
+			/** kb_memory_apply: the memory check's changes the user agreed to, applied together. */
+			kbMemoryCheck: (n: number): string => `Sửa trí nhớ của bạn: ${n} thay đổi, áp dụng cùng lúc (hoàn tác cả lô được trong 24 giờ)`,
+			kbMemoryKinds: {
+				remove_line: "Bỏ dòng",
+				rewrite_line: "Viết lại dòng",
+				merge_lines: "Gộp dòng",
+				mark_outdated: "Đánh dấu có thể đã cũ",
+				merge_topics: "Gộp chủ đề",
+			} as Record<string, string>,
+			kbMemoryTopic: "Chủ đề",
+			kbMemoryMergeFrom: (from: string, into: string): string => `Chuyển các dòng của «${from}» vào «${into}», rồi bỏ «${from}» vào thùng rác`,
+			kbMemoryBefore: "Trước",
+			kbMemoryAfter: "Sau",
+			kbMemoryRemoved: "(bỏ)",
+			kbMemoryReason: "Lý do",
+			kbMemoryEvidence: "Bằng chứng",
+			kbMemoryLine: (n: number): string => `dòng ${n}`,
 			/** Localman: a request whose address is on the user's own machine or network. */
 			lmLocal: "Chạy qua máy của bạn",
 			lmHeaders: "Header",

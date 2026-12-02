@@ -27,7 +27,7 @@ import { kbTarget } from "./kb-answer.ts";
 import { KbAnchor } from "./kb-sources.tsx";
 
 /** The Knowledge Base's tools that change it: the machine asks for every call, so none is allowed for the session. */
-const KB_WRITES = new Set(["kb_save_note", "kb_update_note", "kb_save_message", "kb_set_tags", "kb_move_to_collection", "kb_trash", "kb_restore"]);
+const KB_WRITES = new Set(["kb_save_note", "kb_update_note", "kb_save_message", "kb_set_tags", "kb_move_to_collection", "kb_trash", "kb_restore", "kb_memory_apply"]);
 
 /** The tool (as tunelo's MCP serves it, without a client's prefix) changes the Knowledge Base. */
 export function isKbWrite(tool: string): boolean {
@@ -165,6 +165,11 @@ export function writeWords(t: MachinesCopy, write: ApprovalWrite, knownTitle: st
 			return { summary: w.kbTrash(kbDocName(write, args)), reason: w.kbReason };
 		case "kb_restore":
 			return { summary: w.kbRestore(kbDocName(write, args)), reason: w.kbReason };
+		case "kb_memory_apply": {
+			// A machine that does not list the changes keeps its own line.
+			const check = memoryCheck(write);
+			return { summary: check === null ? null : w.kbMemoryCheck(check.length), reason: w.kbReason };
+		}
 		case "chat_search_sessions":
 			return { summary: text === "" ? null : w.searchSessions(text), reason: w.reason };
 		default:
@@ -256,6 +261,95 @@ function KbChangeDetails({ t, write, input }: { t: MachinesCopy; write: Approval
 				</div>
 			)}
 		</dl>
+	);
+}
+
+/** A line of a memory topic as the memory check's card shows it (its date leads its text). */
+interface MemoryCheckLine {
+	readonly line: number;
+	readonly text: string;
+}
+
+/** One change of the memory check, as the machine lists it (apps/agent/src/mcp/kb-memory-card.ts). */
+export interface MemoryCheckChange {
+	readonly kind: string;
+	readonly topic: string;
+	readonly lines: readonly MemoryCheckLine[];
+	readonly after: string;
+	readonly sourceTopic: string;
+	readonly reason: string;
+	readonly evidence: readonly (MemoryCheckLine & { readonly topic: string })[];
+}
+
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+const lineOf = (v: unknown): MemoryCheckLine & { topic: string } => {
+	const o = typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
+	return { line: typeof o.line === "number" ? o.line : 0, text: str(o.text), topic: str(o.topic) };
+};
+
+/** The changes a kb_memory_apply card lists (JSON in `text`); null when the machine sent none or another shape. */
+export function memoryCheck(write: ApprovalWrite): MemoryCheckChange[] | null {
+	if (write.tool !== "kb_memory_apply" || write.text === "") return null;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(write.text);
+	} catch {
+		return null;
+	}
+	const changes = typeof parsed === "object" && parsed !== null ? (parsed as { changes?: unknown }).changes : undefined;
+	if (!Array.isArray(changes) || changes.length === 0) return null;
+	return changes.map((c: unknown) => {
+		const o = typeof c === "object" && c !== null ? (c as Record<string, unknown>) : {};
+		return {
+			kind: str(o.kind),
+			topic: str(o.topic),
+			lines: Array.isArray(o.lines) ? o.lines.map(lineOf) : [],
+			after: str(o.after),
+			sourceTopic: str(o.sourceTopic),
+			reason: str(o.reason),
+			evidence: Array.isArray(o.evidence) ? o.evidence.map(lineOf) : [],
+		};
+	});
+}
+
+/** Every change of a memory check: its kind, topic, the lines before and what stays after, why, and the lines it cites. */
+function MemoryCheckDetails({ t, changes }: { t: MachinesCopy; changes: readonly MemoryCheckChange[] }) {
+	const w = t.approval.write;
+	return (
+		<ol className="mx-memory-check">
+			{changes.map((c, i) => (
+				<li key={i}>
+					<dl className="mx-kb-note">
+						<div>
+							<dt>{w.kbMemoryKinds[c.kind] ?? c.kind}</dt>
+							<dd>{c.kind === "merge_topics" ? w.kbMemoryMergeFrom(c.sourceTopic, c.topic) : `${w.kbMemoryTopic}: «${c.topic}»`}</dd>
+						</div>
+						{c.lines.length > 0 && (
+							<div>
+								<dt>{w.kbMemoryBefore}</dt>
+								<dd className="mx-pre">{c.lines.map((l) => `${w.kbMemoryLine(l.line)}: ${l.text}`).join("\n")}</dd>
+							</div>
+						)}
+						{c.kind !== "merge_topics" && c.kind !== "mark_outdated" && (
+							<div>
+								<dt>{w.kbMemoryAfter}</dt>
+								<dd className="mx-pre">{c.after !== "" ? c.after : w.kbMemoryRemoved}</dd>
+							</div>
+						)}
+						<div>
+							<dt>{w.kbMemoryReason}</dt>
+							<dd>{c.reason}</dd>
+						</div>
+						{c.evidence.length > 0 && (
+							<div>
+								<dt>{w.kbMemoryEvidence}</dt>
+								<dd className="mx-pre">{c.evidence.map((e) => `${e.topic !== "" ? `«${e.topic}» ` : ""}${w.kbMemoryLine(e.line)}: ${e.text}`).join("\n")}</dd>
+							</div>
+						)}
+					</dl>
+				</li>
+			))}
+		</ol>
 	);
 }
 
@@ -579,7 +673,8 @@ export function ApprovalCard({ approval, ai, sessionAllow, onDecide, compact = f
 			{words.summary !== "" && <pre className="mx-pre">{words.summary}</pre>}
 			{approval.write?.tool === "chat_send_file" && Array.isArray(approval.write.files) && <SendFiles files={approval.write.files} t={t} />}
 			{(approval.write?.tool === "kb_save_note" || approval.write?.tool === "kb_update_note") && <KbNoteDetails t={t} write={approval.write} />}
-			{approval.write !== undefined && KB_WRITES.has(approval.write.tool) && approval.write.tool !== "kb_save_note" && approval.write.tool !== "kb_update_note" && (
+			{approval.write?.tool === "kb_memory_apply" && <MemoryCheckDetails t={t} changes={memoryCheck(approval.write) ?? []} />}
+			{approval.write !== undefined && KB_WRITES.has(approval.write.tool) && approval.write.tool !== "kb_save_note" && approval.write.tool !== "kb_update_note" && approval.write.tool !== "kb_memory_apply" && (
 				<KbChangeDetails t={t} write={approval.write} input={typeof approval.input === "string" ? approval.input : ""} />
 			)}
 			{(approval.write?.tool === "localman_send_request" || approval.write?.tool === "localman_create_collection_node") && <LocalmanDetails t={t} write={approval.write} />}
