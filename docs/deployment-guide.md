@@ -330,7 +330,8 @@ HTML thô, renderer theo danh sách cho phép, bluemonday). Chủ tài liệu c�
 - **Người vận hành gỡ nội dung:** RPC `ModerationService.TakeDownKbShare` (chỉ người vận hành), nhận địa chỉ đã chia sẻ
   (`/d/<id>` hoặc `/l/<token>`) và lý do: bài thành riêng tư, mọi link bị thu hồi, ghi vào nhật ký riêng tư và bảng `kb.takedowns`.
   Địa chỉ không còn chia sẻ thì trả không tìm thấy: không chạm được bài riêng tư. Khôi phục DB từ bản trước lần gỡ vẫn giữ bài
-  ở trạng thái đã gỡ (nhờ nhật ký riêng tư) nhưng mất dòng `kb.takedowns` của lần gỡ đó; chủ bài không được báo khi bị gỡ.
+  ở trạng thái đã gỡ (nhờ nhật ký riêng tư) nhưng mất dòng `kb.takedowns` của lần gỡ đó. Chủ bài được trợ lý nhắn riêng (theo ngôn ngữ của app) rằng bài bị gỡ, kèm lý do; trợ lý tắt hoặc
+  bị chặn thì không gửi được, việc gỡ vẫn giữ (`owner_notified` báo lại cho người vận hành).
 - **Chưa có:** trình xem Office, cấu hình nginx cho host này (che vé trong access log ở `/f/`, `/p/`, `/i/`, `/l/`) và bước chặn host
   lạ. Chưa bật trên prod: nginx của host chia sẻ vẫn trỏ KB cũ tới phase 8.
 

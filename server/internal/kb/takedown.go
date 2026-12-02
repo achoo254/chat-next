@@ -22,6 +22,8 @@ import (
 // Takedown is what a takedown did.
 type Takedown struct {
 	DocumentID string `json:"document_id"`
+	// OwnerID owns the document: who is told of the takedown.
+	OwnerID int64 `json:"owner_id"`
 	// Title is the title outsiders saw.
 	Title        string `json:"title"`
 	WasPublic    bool   `json:"was_public"`
@@ -65,8 +67,8 @@ func (s *Service) TakeDown(ctx context.Context, operator int64, address, reason 
 	var out Takedown
 	err := s.writeLogged(ctx, OpContent, func(tx pgx.Tx, rec *recorder) error {
 		now := s.now()
-		err := tx.QueryRow(ctx, `SELECT d.id::text, coalesce(v.title, d.title), d.is_public FROM kb.documents d `+sharedVersion+`
-			WHERE `+where+` AND `+liveOwner+` FOR UPDATE OF d`, s.tenantID, arg, now).Scan(&out.DocumentID, &out.Title, &out.WasPublic)
+		err := tx.QueryRow(ctx, `SELECT d.id::text, d.owner_id, coalesce(v.title, d.title), d.is_public FROM kb.documents d `+sharedVersion+`
+			WHERE `+where+` AND `+liveOwner+` FOR UPDATE OF d`, s.tenantID, arg, now).Scan(&out.DocumentID, &out.OwnerID, &out.Title, &out.WasPublic)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}

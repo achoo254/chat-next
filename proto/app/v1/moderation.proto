@@ -72,7 +72,7 @@ service ModerationService {
   // Takes down a Knowledge document shared at an address outsiders were
   // given (/d/<id> or /l/<token> of the share site): it becomes private and
   // every link of it stops. Nothing that is not shared there is reached.
-  // Recorded with the operator and the reason.
+  // Recorded with the operator and the reason; the owner is told why.
   rpc TakeDownKbShare(TakeDownKbShareRequest) returns (TakeDownKbShareResponse);
 }
 
@@ -563,4 +563,7 @@ message TakeDownKbShareResponse {
   string title = 2;
   bool was_public = 3;
   int32 links_revoked = 4;
+  // The owner was told, with the reason, by the assistant (false when the
+  // assistant is off or the notice could not be sent; the takedown stands).
+  bool owner_notified = 5;
 }
