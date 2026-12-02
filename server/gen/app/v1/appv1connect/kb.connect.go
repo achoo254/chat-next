@@ -70,6 +70,17 @@ const (
 	// KbServiceSetKbDocumentTagsProcedure is the fully-qualified name of the KbService's
 	// SetKbDocumentTags RPC.
 	KbServiceSetKbDocumentTagsProcedure = "/app.v1.KbService/SetKbDocumentTags"
+	// KbServiceGetKbShareProcedure is the fully-qualified name of the KbService's GetKbShare RPC.
+	KbServiceGetKbShareProcedure = "/app.v1.KbService/GetKbShare"
+	// KbServiceSetKbPublicationProcedure is the fully-qualified name of the KbService's
+	// SetKbPublication RPC.
+	KbServiceSetKbPublicationProcedure = "/app.v1.KbService/SetKbPublication"
+	// KbServiceCreateKbShareLinkProcedure is the fully-qualified name of the KbService's
+	// CreateKbShareLink RPC.
+	KbServiceCreateKbShareLinkProcedure = "/app.v1.KbService/CreateKbShareLink"
+	// KbServiceRevokeKbShareLinkProcedure is the fully-qualified name of the KbService's
+	// RevokeKbShareLink RPC.
+	KbServiceRevokeKbShareLinkProcedure = "/app.v1.KbService/RevokeKbShareLink"
 	// KbServiceSetKbPinnedProcedure is the fully-qualified name of the KbService's SetKbPinned RPC.
 	KbServiceSetKbPinnedProcedure = "/app.v1.KbService/SetKbPinned"
 	// KbServiceCreateKbCollectionProcedure is the fully-qualified name of the KbService's
@@ -158,6 +169,19 @@ type KbServiceClient interface {
 	// Replaces the tags of a document (at most 32 of 64 characters; repeats
 	// and case-only repeats dropped).
 	SetKbDocumentTags(context.Context, *connect.Request[v1.SetKbDocumentTagsRequest]) (*connect.Response[v1.SetKbDocumentTagsResponse], error)
+	// How the user's document is shared: public, listed by search engines,
+	// and its live secret link (never the token).
+	GetKbShare(context.Context, *connect.Request[v1.GetKbShareRequest]) (*connect.Response[v1.GetKbShareResponse], error)
+	// Publishes the user's document at the share site, or takes it back;
+	// taking it back also stops its secret link. Search engines list it only
+	// when indexable (new shares are not, by default).
+	SetKbPublication(context.Context, *connect.Request[v1.SetKbPublicationRequest]) (*connect.Response[v1.SetKbPublicationResponse], error)
+	// Makes the secret link of the user's document, replacing the one it had.
+	// The token is in this answer only. There is no op_id: a stored answer
+	// would keep the token.
+	CreateKbShareLink(context.Context, *connect.Request[v1.CreateKbShareLinkRequest]) (*connect.Response[v1.CreateKbShareLinkResponse], error)
+	// Stops the secret link of the user's document for good.
+	RevokeKbShareLink(context.Context, *connect.Request[v1.RevokeKbShareLinkRequest]) (*connect.Response[v1.RevokeKbShareLinkResponse], error)
 	// Pins a document the user may read, or unpins one.
 	SetKbPinned(context.Context, *connect.Request[v1.SetKbPinnedRequest]) (*connect.Response[v1.SetKbPinnedResponse], error)
 	// Creates a collection, under another of the user's (nested at most 8
@@ -317,6 +341,30 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("SetKbDocumentTags")),
 			connect.WithClientOptions(opts...),
 		),
+		getKbShare: connect.NewClient[v1.GetKbShareRequest, v1.GetKbShareResponse](
+			httpClient,
+			baseURL+KbServiceGetKbShareProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("GetKbShare")),
+			connect.WithClientOptions(opts...),
+		),
+		setKbPublication: connect.NewClient[v1.SetKbPublicationRequest, v1.SetKbPublicationResponse](
+			httpClient,
+			baseURL+KbServiceSetKbPublicationProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("SetKbPublication")),
+			connect.WithClientOptions(opts...),
+		),
+		createKbShareLink: connect.NewClient[v1.CreateKbShareLinkRequest, v1.CreateKbShareLinkResponse](
+			httpClient,
+			baseURL+KbServiceCreateKbShareLinkProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("CreateKbShareLink")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeKbShareLink: connect.NewClient[v1.RevokeKbShareLinkRequest, v1.RevokeKbShareLinkResponse](
+			httpClient,
+			baseURL+KbServiceRevokeKbShareLinkProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("RevokeKbShareLink")),
+			connect.WithClientOptions(opts...),
+		),
 		setKbPinned: connect.NewClient[v1.SetKbPinnedRequest, v1.SetKbPinnedResponse](
 			httpClient,
 			baseURL+KbServiceSetKbPinnedProcedure,
@@ -438,6 +486,10 @@ type kbServiceClient struct {
 	moveKbDocument              *connect.Client[v1.MoveKbDocumentRequest, v1.MoveKbDocumentResponse]
 	setKbDocumentScope          *connect.Client[v1.SetKbDocumentScopeRequest, v1.SetKbDocumentScopeResponse]
 	setKbDocumentTags           *connect.Client[v1.SetKbDocumentTagsRequest, v1.SetKbDocumentTagsResponse]
+	getKbShare                  *connect.Client[v1.GetKbShareRequest, v1.GetKbShareResponse]
+	setKbPublication            *connect.Client[v1.SetKbPublicationRequest, v1.SetKbPublicationResponse]
+	createKbShareLink           *connect.Client[v1.CreateKbShareLinkRequest, v1.CreateKbShareLinkResponse]
+	revokeKbShareLink           *connect.Client[v1.RevokeKbShareLinkRequest, v1.RevokeKbShareLinkResponse]
 	setKbPinned                 *connect.Client[v1.SetKbPinnedRequest, v1.SetKbPinnedResponse]
 	createKbCollection          *connect.Client[v1.CreateKbCollectionRequest, v1.CreateKbCollectionResponse]
 	moveKbCollection            *connect.Client[v1.MoveKbCollectionRequest, v1.MoveKbCollectionResponse]
@@ -525,6 +577,26 @@ func (c *kbServiceClient) SetKbDocumentScope(ctx context.Context, req *connect.R
 // SetKbDocumentTags calls app.v1.KbService.SetKbDocumentTags.
 func (c *kbServiceClient) SetKbDocumentTags(ctx context.Context, req *connect.Request[v1.SetKbDocumentTagsRequest]) (*connect.Response[v1.SetKbDocumentTagsResponse], error) {
 	return c.setKbDocumentTags.CallUnary(ctx, req)
+}
+
+// GetKbShare calls app.v1.KbService.GetKbShare.
+func (c *kbServiceClient) GetKbShare(ctx context.Context, req *connect.Request[v1.GetKbShareRequest]) (*connect.Response[v1.GetKbShareResponse], error) {
+	return c.getKbShare.CallUnary(ctx, req)
+}
+
+// SetKbPublication calls app.v1.KbService.SetKbPublication.
+func (c *kbServiceClient) SetKbPublication(ctx context.Context, req *connect.Request[v1.SetKbPublicationRequest]) (*connect.Response[v1.SetKbPublicationResponse], error) {
+	return c.setKbPublication.CallUnary(ctx, req)
+}
+
+// CreateKbShareLink calls app.v1.KbService.CreateKbShareLink.
+func (c *kbServiceClient) CreateKbShareLink(ctx context.Context, req *connect.Request[v1.CreateKbShareLinkRequest]) (*connect.Response[v1.CreateKbShareLinkResponse], error) {
+	return c.createKbShareLink.CallUnary(ctx, req)
+}
+
+// RevokeKbShareLink calls app.v1.KbService.RevokeKbShareLink.
+func (c *kbServiceClient) RevokeKbShareLink(ctx context.Context, req *connect.Request[v1.RevokeKbShareLinkRequest]) (*connect.Response[v1.RevokeKbShareLinkResponse], error) {
+	return c.revokeKbShareLink.CallUnary(ctx, req)
 }
 
 // SetKbPinned calls app.v1.KbService.SetKbPinned.
@@ -653,6 +725,19 @@ type KbServiceHandler interface {
 	// Replaces the tags of a document (at most 32 of 64 characters; repeats
 	// and case-only repeats dropped).
 	SetKbDocumentTags(context.Context, *connect.Request[v1.SetKbDocumentTagsRequest]) (*connect.Response[v1.SetKbDocumentTagsResponse], error)
+	// How the user's document is shared: public, listed by search engines,
+	// and its live secret link (never the token).
+	GetKbShare(context.Context, *connect.Request[v1.GetKbShareRequest]) (*connect.Response[v1.GetKbShareResponse], error)
+	// Publishes the user's document at the share site, or takes it back;
+	// taking it back also stops its secret link. Search engines list it only
+	// when indexable (new shares are not, by default).
+	SetKbPublication(context.Context, *connect.Request[v1.SetKbPublicationRequest]) (*connect.Response[v1.SetKbPublicationResponse], error)
+	// Makes the secret link of the user's document, replacing the one it had.
+	// The token is in this answer only. There is no op_id: a stored answer
+	// would keep the token.
+	CreateKbShareLink(context.Context, *connect.Request[v1.CreateKbShareLinkRequest]) (*connect.Response[v1.CreateKbShareLinkResponse], error)
+	// Stops the secret link of the user's document for good.
+	RevokeKbShareLink(context.Context, *connect.Request[v1.RevokeKbShareLinkRequest]) (*connect.Response[v1.RevokeKbShareLinkResponse], error)
 	// Pins a document the user may read, or unpins one.
 	SetKbPinned(context.Context, *connect.Request[v1.SetKbPinnedRequest]) (*connect.Response[v1.SetKbPinnedResponse], error)
 	// Creates a collection, under another of the user's (nested at most 8
@@ -808,6 +893,30 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("SetKbDocumentTags")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceGetKbShareHandler := connect.NewUnaryHandler(
+		KbServiceGetKbShareProcedure,
+		svc.GetKbShare,
+		connect.WithSchema(kbServiceMethods.ByName("GetKbShare")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceSetKbPublicationHandler := connect.NewUnaryHandler(
+		KbServiceSetKbPublicationProcedure,
+		svc.SetKbPublication,
+		connect.WithSchema(kbServiceMethods.ByName("SetKbPublication")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceCreateKbShareLinkHandler := connect.NewUnaryHandler(
+		KbServiceCreateKbShareLinkProcedure,
+		svc.CreateKbShareLink,
+		connect.WithSchema(kbServiceMethods.ByName("CreateKbShareLink")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceRevokeKbShareLinkHandler := connect.NewUnaryHandler(
+		KbServiceRevokeKbShareLinkProcedure,
+		svc.RevokeKbShareLink,
+		connect.WithSchema(kbServiceMethods.ByName("RevokeKbShareLink")),
+		connect.WithHandlerOptions(opts...),
+	)
 	kbServiceSetKbPinnedHandler := connect.NewUnaryHandler(
 		KbServiceSetKbPinnedProcedure,
 		svc.SetKbPinned,
@@ -940,6 +1049,14 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceSetKbDocumentScopeHandler.ServeHTTP(w, r)
 		case KbServiceSetKbDocumentTagsProcedure:
 			kbServiceSetKbDocumentTagsHandler.ServeHTTP(w, r)
+		case KbServiceGetKbShareProcedure:
+			kbServiceGetKbShareHandler.ServeHTTP(w, r)
+		case KbServiceSetKbPublicationProcedure:
+			kbServiceSetKbPublicationHandler.ServeHTTP(w, r)
+		case KbServiceCreateKbShareLinkProcedure:
+			kbServiceCreateKbShareLinkHandler.ServeHTTP(w, r)
+		case KbServiceRevokeKbShareLinkProcedure:
+			kbServiceRevokeKbShareLinkHandler.ServeHTTP(w, r)
 		case KbServiceSetKbPinnedProcedure:
 			kbServiceSetKbPinnedHandler.ServeHTTP(w, r)
 		case KbServiceCreateKbCollectionProcedure:
@@ -1037,6 +1154,22 @@ func (UnimplementedKbServiceHandler) SetKbDocumentScope(context.Context, *connec
 
 func (UnimplementedKbServiceHandler) SetKbDocumentTags(context.Context, *connect.Request[v1.SetKbDocumentTagsRequest]) (*connect.Response[v1.SetKbDocumentTagsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbDocumentTags is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) GetKbShare(context.Context, *connect.Request[v1.GetKbShareRequest]) (*connect.Response[v1.GetKbShareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.GetKbShare is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) SetKbPublication(context.Context, *connect.Request[v1.SetKbPublicationRequest]) (*connect.Response[v1.SetKbPublicationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbPublication is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) CreateKbShareLink(context.Context, *connect.Request[v1.CreateKbShareLinkRequest]) (*connect.Response[v1.CreateKbShareLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.CreateKbShareLink is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) RevokeKbShareLink(context.Context, *connect.Request[v1.RevokeKbShareLinkRequest]) (*connect.Response[v1.RevokeKbShareLinkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.RevokeKbShareLink is not implemented"))
 }
 
 func (UnimplementedKbServiceHandler) SetKbPinned(context.Context, *connect.Request[v1.SetKbPinnedRequest]) (*connect.Response[v1.SetKbPinnedResponse], error) {
