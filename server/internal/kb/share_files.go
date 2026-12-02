@@ -53,7 +53,7 @@ func (s *Service) OpenSharedFile(ctx context.Context, g Grant, id string, use Fi
 			return Download{}, ErrNotFound
 		}
 	}
-	shared := `d.is_public AND $5::uuid IS NULL`
+	shared := `d.is_public AND $5::uuid IS NULL AND $3::timestamptz IS NOT NULL`
 	if linkID != "" {
 		shared = `EXISTS (SELECT 1 FROM kb.share_links l WHERE l.id = $5::uuid AND l.document_id = d.id AND ` + liveLink + `)`
 	}
