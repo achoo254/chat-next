@@ -6,11 +6,19 @@
  *
  * ApprovalWrite has no field for a list of changes, so `text` carries them as JSON (MemoryCheckCard), which the
  * devices that know kb_memory_apply render in their language; `summary` lists them in English for the others.
+ *
+ * The card shows every text whole: what the user approves is what goes into the memory. A fact to write that the
+ * card would not show as it is (a value redact() hides, an invisible format character) is refused before any card
+ * (memoryCheckRefusal), and so is a change of a kind the card cannot name.
  */
 import { redact } from "./redact.js";
 
-/** At most this many characters of one line on the card; the change itself is bound to the whole text. */
-const LINE_CHARS = 300;
+/** The kinds of change the server applies (server/internal/kb/memory_review.go). */
+export const MEMORY_CHECK_KINDS: readonly string[] = ["remove_line", "rewrite_line", "merge_lines", "mark_outdated", "merge_topics"];
+/** As many changes as the server takes in one batch. */
+const MAX_CHANGES = 20;
+/** Unicode format characters (bidi controls, zero-width): a text holding one shows otherwise than it is. */
+const FORMAT_CHAR = /\p{Cf}/u;
 
 export interface MemoryCheckLine {
 	readonly line: number;
@@ -45,10 +53,26 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const num = (v: unknown): number => (typeof v === "number" && Number.isSafeInteger(v) ? v : 0);
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const record = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-const shown = (text: string): string => {
-	const cut = redact(text.slice(0, LINE_CHARS));
-	return text.length > LINE_CHARS ? `${cut}…` : cut;
-};
+const shown = (text: string): string => redact(text);
+
+/**
+ * Why a kb_memory_apply call is refused before the user is asked; undefined when its card can show it as it is.
+ * The server checks the rest (versions, lines, evidence).
+ */
+export function memoryCheckRefusal(input: Record<string, unknown>): string | undefined {
+	const changes = list(input.changes);
+	if (changes.length === 0 || changes.length > MAX_CHANGES) return `kb_memory_apply takes 1 to ${MAX_CHANGES} changes: nothing was applied.`;
+	for (const [i, value] of changes.entries()) {
+		const c = record(value);
+		const kind = str(c.kind);
+		if (!MEMORY_CHECK_KINDS.includes(kind)) return `Change ${i + 1}: kind must be one of ${MEMORY_CHECK_KINDS.join(", ")}: nothing was applied.`;
+		const after = str(c.after);
+		if (FORMAT_CHAR.test(after) || redact(after) !== after) {
+			return `Change ${i + 1}: after holds what the approval card cannot show as it is (a hidden character or a value shaped like a secret), so it is not written: nothing was applied.`;
+		}
+	}
+	return undefined;
+}
 
 /** The card's changes, read from the call's arguments as the AI sent them. */
 export function memoryCheckCard(input: Record<string, unknown>): MemoryCheckCard {
