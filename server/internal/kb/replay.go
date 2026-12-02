@@ -394,6 +394,20 @@ func applyEvent(ctx context.Context, tx pgx.Tx, tenantID string, ev Event, commi
 			AND coalesce((SELECT max(v.version) FROM kb.versions v WHERE v.document_id = l.document_id), 0) < $2`, ev.Doc, ev.Version); err != nil {
 			return err
 		}
+	case EventUnpublish:
+		if err := run(`UPDATE kb.documents SET is_public = false, indexable = false WHERE id = $1::uuid`, ev.Doc); err != nil {
+			return err
+		}
+		if err := run(`UPDATE kb.share_links SET revoked_at = coalesce(revoked_at, to_timestamp($2)) WHERE document_id = $1::uuid`, ev.Doc, ev.At); err != nil {
+			return err
+		}
+	case EventRevokeLinks:
+		// A link made in the same second as the revoke goes too: replaying
+		// may only make the copy more private.
+		if err := run(`UPDATE kb.share_links SET revoked_at = coalesce(revoked_at, to_timestamp($2))
+			WHERE document_id = $1::uuid AND created_at < to_timestamp($2 + 1)`, ev.Doc, ev.At); err != nil {
+			return err
+		}
 	case EventHideDocument:
 		if err := run(`UPDATE kb.documents SET hidden_from_ai = true WHERE id = $1::uuid`, ev.Doc); err != nil {
 			return err

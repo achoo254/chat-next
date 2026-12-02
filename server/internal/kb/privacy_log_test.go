@@ -205,6 +205,7 @@ func TestEveryReducingChangeIsLogged(t *testing.T) {
 	shared := f.doc(f.owner, "Shared", "v1")
 	f.publish(shared.ID)
 	private := f.doc(f.owner, "Private", "v1")
+	toShare := f.doc(f.owner, "To share", "v1")
 	gone := f.doc(f.gone, "Of gone", "x")
 	cases := []struct {
 		name string
@@ -233,6 +234,14 @@ func TestEveryReducingChangeIsLogged(t *testing.T) {
 			_, err := f.svc.RestoreVersion(ctx, me, shared.ID, 1, 2, "")
 			return err
 		}},
+		{"publish", "", func() error { _, err := f.svc.SetPublication(ctx, me, toShare.ID, true, false, ""); return err }},
+		{"first share link", "", func() error { _, _, err := f.svc.CreateShareLink(ctx, me, toShare.ID, Share7Days); return err }},
+		{"replace the share link", EventRevokeLinks, func() error {
+			_, _, err := f.svc.CreateShareLink(ctx, me, toShare.ID, ShareNever)
+			return err
+		}},
+		{"revoke the share link", EventRevokeLinks, func() error { _, err := f.svc.RevokeShareLink(ctx, me, toShare.ID, ""); return err }},
+		{"unpublish", EventUnpublish, func() error { _, err := f.svc.SetPublication(ctx, me, toShare.ID, false, false, ""); return err }},
 		{"delete an account", EventDeleteAccount, func() error {
 			f.deleteAccount(f.gone)
 			_, err := f.svc.DeleteAccount(ctx, f.gone)
@@ -310,9 +319,17 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"ApplyMemoryReview": EventMemoryUndo,
 		// Pausing and turning sensitive topics off; the other ways give back.
 		"SetMemorySettings": EventMemoryPause,
+		// Taking a document back, and stopping or replacing its link.
+		"SetPublication":  EventUnpublish,
+		"CreateShareLink": EventRevokeLinks,
+		"RevokeShareLink": EventRevokeLinks,
 	}
 	why := map[string]string{
 		"ArticleImages":      "read",
+		"PublicDocument":     "read",
+		"SharedByToken":      "read",
+		"ShareStateOf":       "read",
+		"Sitemap":            "read",
 		"CollectionsForAI":   "read",
 		"CreateForAI":        "adds",
 		"CreatedForAI":       "read",

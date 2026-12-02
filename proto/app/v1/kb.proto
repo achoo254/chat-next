@@ -83,6 +83,19 @@ service KbService {
   // Replaces the tags of a document (at most 32 of 64 characters; repeats
   // and case-only repeats dropped).
   rpc SetKbDocumentTags(SetKbDocumentTagsRequest) returns (SetKbDocumentTagsResponse);
+  // How the user's document is shared: public, listed by search engines,
+  // and its live secret link (never the token).
+  rpc GetKbShare(GetKbShareRequest) returns (GetKbShareResponse);
+  // Publishes the user's document at the share site, or takes it back;
+  // taking it back also stops its secret link. Search engines list it only
+  // when indexable (new shares are not, by default).
+  rpc SetKbPublication(SetKbPublicationRequest) returns (SetKbPublicationResponse);
+  // Makes the secret link of the user's document, replacing the one it had.
+  // The token is in this answer only. There is no op_id: a stored answer
+  // would keep the token.
+  rpc CreateKbShareLink(CreateKbShareLinkRequest) returns (CreateKbShareLinkResponse);
+  // Stops the secret link of the user's document for good.
+  rpc RevokeKbShareLink(RevokeKbShareLinkRequest) returns (RevokeKbShareLinkResponse);
   // Pins a document the user may read, or unpins one.
   rpc SetKbPinned(SetKbPinnedRequest) returns (SetKbPinnedResponse);
 
@@ -742,4 +755,68 @@ message ForgetKbMemoryRequest {
 message ForgetKbMemoryResponse {
   // How many topics went to the trash.
   int32 trashed = 1;
+}
+
+// How long a new secret link lasts.
+enum KbShareExpiry {
+  KB_SHARE_EXPIRY_UNSPECIFIED = 0;
+  KB_SHARE_EXPIRY_NONE = 1;
+  KB_SHARE_EXPIRY_7_DAYS = 2;
+  KB_SHARE_EXPIRY_30_DAYS = 3;
+}
+
+// The live secret link of a document: never its token.
+message KbShareLink {
+  // The last four characters of the token, to tell links apart.
+  string last4 = 1;
+  // Unix seconds.
+  int64 created_at = 2 [jstype = JS_NUMBER];
+  // 0: it never expires.
+  int64 expires_at = 3 [jstype = JS_NUMBER];
+}
+
+message KbShare {
+  bool is_public = 1;
+  bool indexable = 2;
+  // Unset without a live link.
+  KbShareLink link = 3;
+}
+
+message GetKbShareRequest {
+  string id = 1;
+}
+
+message GetKbShareResponse {
+  KbShare share = 1;
+}
+
+message SetKbPublicationRequest {
+  string id = 1;
+  bool public = 2;
+  bool indexable = 3;
+  string op_id = 4;
+}
+
+message SetKbPublicationResponse {
+  KbShare share = 1;
+}
+
+message CreateKbShareLinkRequest {
+  string id = 1;
+  KbShareExpiry expiry = 2;
+}
+
+message CreateKbShareLinkResponse {
+  // The secret part of the link (/l/<token>), shown once.
+  string token = 1;
+  KbShare share = 2;
+}
+
+message RevokeKbShareLinkRequest {
+  string id = 1;
+  string op_id = 2;
+}
+
+message RevokeKbShareLinkResponse {
+  KbShare share = 1;
 }
