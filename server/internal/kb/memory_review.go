@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -320,7 +321,11 @@ func (c *ReviewChange) check(i int) error {
 	}
 	switch c.Kind {
 	case ReviewRewriteLine, ReviewMergeLines:
-		c.After = strings.Join(strings.Fields(c.After), " ")
+		// The user approved this exact text on their device: it is written
+		// as sent or refused, never reshaped into something they did not see.
+		if !utf8.ValidString(c.After) || c.After != strings.Join(strings.Fields(c.After), " ") || strings.IndexFunc(c.After, isFormatChar) >= 0 {
+			return at("after must be one line with single spaces and no invisible characters")
+		}
 		if c.After == "" || utf8.RuneCountInString(c.After) > MaxFactChars {
 			return at("after must be the fact, 1 to %d characters", MaxFactChars)
 		}
@@ -385,6 +390,11 @@ func (t *reviewTopic) text() string {
 	}
 	return strings.TrimSpace(strings.Join(out, "\n"))
 }
+
+// isFormatChar reports an invisible format character (Unicode Cf: bidi
+// controls, zero-width characters), which could show one text on the
+// approval card and keep another in the memory.
+func isFormatChar(r rune) bool { return unicode.Is(unicode.Cf, r) }
 
 // datedLine is the memory line of fact on date ("" for none).
 func datedLine(date, fact string) string {
@@ -507,20 +517,22 @@ func (s *Service) lockReviewTopics(ctx context.Context, tx pgx.Tx, v Viewer, cha
 		if err != nil {
 			return nil, err
 		}
+		// Hidden from AI, withheld, missing or not a memory topic: all the
+		// same answer, so the refusal tells nothing of what the id is.
+		if err := s.aiTouchable(ctx, tx, d.ID); errors.Is(err, ErrNotFound) {
+			return nil, ErrMemoryChanged
+		} else if err != nil {
+			return nil, err
+		}
 		if memory == "" || d.CollectionID != memory {
-			return nil, invalid("%s is not a topic of the memory", id)
-		}
-		if n.changed {
-			err = s.aiEditable(ctx, tx, d)
-		} else {
-			err = s.aiTouchable(ctx, tx, d.ID)
-		}
-		if errors.Is(err, ErrNotFound) {
-			// Hidden from AI or withheld since: as if missing.
 			return nil, ErrMemoryChanged
 		}
-		if err != nil {
-			return nil, err
+		if n.changed {
+			if err := s.aiEditable(ctx, tx, d); errors.Is(err, ErrNotFound) {
+				return nil, ErrMemoryChanged
+			} else if err != nil {
+				return nil, err
+			}
 		}
 		if d.Version != n.version || (n.title != "" && d.Title != n.title) {
 			return nil, ErrMemoryChanged
@@ -707,10 +719,12 @@ func (s *Service) writeReview(ctx context.Context, tx pgx.Tx, v Viewer, rec *rec
 	// One row per topic, all under the batch's hash; each row's own key is
 	// derived from the token and the topic, so no row answers the token
 	// alone as a single remember's undo would.
+	// batch_size lets the undo tell a whole batch from one whose topic was
+	// deleted for good since (its row went with it).
 	for _, u := range undos {
-		if _, err := tx.Exec(ctx, `INSERT INTO kb.memory_undos (token_hash, batch_hash, user_id, document_id, action, previous_version, written_version, line, expires_at, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, '', $8, $9)`,
-			undoTokenHash(token+":"+u.doc), undoTokenHash(token), v.UserID, u.doc, u.action, u.previous, u.written, out.UndoExpiresAt, now); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO kb.memory_undos (token_hash, batch_hash, batch_size, user_id, document_id, action, previous_version, written_version, line, expires_at, created_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, '', $9, $10)`,
+			undoTokenHash(token+":"+u.doc), undoTokenHash(token), len(undos), v.UserID, u.doc, u.action, u.previous, u.written, out.UndoExpiresAt, now); err != nil {
 			return ReviewApplied{}, fmt.Errorf("kb: memory undo: %w", err)
 		}
 	}
@@ -719,11 +733,11 @@ func (s *Service) writeReview(ctx context.Context, tx pgx.Tx, v Viewer, rec *rec
 
 // undoReview takes back the batch of memory changes whose undo rows carry
 // batch (the token's hash), all of it or nothing: every topic it wrote must
-// still be at the version it wrote (ErrUndoStale otherwise) and every
-// topic it put in the trash still there. Found false when no row carries
+// still be at the version it wrote and every topic it put in the trash
+// still there, none deleted for good (ErrUndoStale otherwise). Found false when no row carries
 // batch.
 func (s *Service) undoReview(ctx context.Context, tx pgx.Tx, v Viewer, batch string) (UndoResult, bool, error) {
-	rows, err := tx.Query(ctx, `SELECT document_id::text, action, previous_version, written_version, expires_at, used_at
+	rows, err := tx.Query(ctx, `SELECT document_id::text, action, previous_version, written_version, expires_at, used_at, batch_size
 		FROM kb.memory_undos WHERE batch_hash = $1 AND user_id = $2 ORDER BY document_id FOR UPDATE`, batch, v.UserID)
 	if err != nil {
 		return UndoResult{}, false, fmt.Errorf("kb: memory undo: %w", err)
@@ -733,11 +747,12 @@ func (s *Service) undoReview(ctx context.Context, tx pgx.Tx, v Viewer, batch str
 		previous, written int
 		expires           time.Time
 		used              *time.Time
+		size              int
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
 		var x row
 		var previous *int
-		err := r.Scan(&x.doc, &x.action, &previous, &x.written, &x.expires, &x.used)
+		err := r.Scan(&x.doc, &x.action, &previous, &x.written, &x.expires, &x.used, &x.size)
 		if previous != nil {
 			x.previous = *previous
 		}
@@ -756,6 +771,10 @@ func (s *Service) undoReview(ctx context.Context, tx pgx.Tx, v Viewer, batch str
 			return UndoResult{}, true, ErrUndoUsed
 		case !now.Before(x.expires):
 			return UndoResult{}, true, ErrUndoExpired
+		case x.size != len(list):
+			// A topic of the batch was deleted for good: only all of it
+			// goes back, so none of it does.
+			return UndoResult{}, true, ErrUndoStale
 		}
 	}
 	docs := make([]Document, len(list))

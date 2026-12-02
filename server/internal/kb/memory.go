@@ -260,10 +260,11 @@ func (s *Service) UndoMemory(ctx context.Context, v Viewer, token, opID string) 
 		var expires time.Time
 		var used *time.Time
 		err := tx.QueryRow(ctx, `SELECT document_id::text, action, previous_version, written_version, line, expires_at, used_at
-			FROM kb.memory_undos WHERE token_hash = $1 AND user_id = $2 FOR UPDATE`, req.Token, v.UserID).
+			FROM kb.memory_undos WHERE token_hash = $1 AND user_id = $2 AND batch_hash IS NULL FOR UPDATE`, req.Token, v.UserID).
 			Scan(&docID, &action, &previous, &written, &line, &expires, &used)
 		if errors.Is(err, pgx.ErrNoRows) {
-			// Not one remember's token: maybe a memory review's batch.
+			// Not one remember's token (a batch's rows never answer this
+			// lookup, whatever token names them): maybe a memory review's batch.
 			res, found, err := s.undoReview(ctx, tx, v, req.Token)
 			if err == nil && !found {
 				err = ErrNotFound
