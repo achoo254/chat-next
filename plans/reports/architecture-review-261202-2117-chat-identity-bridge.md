@@ -13,6 +13,8 @@ Quy ước tham chiếu: đường dẫn tính từ gốc repo `chat-next`. `S` 
 - Cập nhật 02/12 tối: ID-006 đã sửa (commit `ec3befc5`). Chủ sở hữu quyết định: người dùng khác đăng nhập vào tài khoản ngoài đã ngắt kết nối kiểu giữ chat thì được kết nối như tài khoản mới và đồng bộ lại; chat đã giữ vẫn thuộc chủ cũ, số điện thoại lấy từ tài khoản đó bị xoá khỏi chủ cũ. Tài khoản còn đang kết nối vẫn bị từ chối.
 - ID-004 đã kiểm thực nghiệm trên nhóm thử: Chat gửi `@username` không kèm entity, Telegram tự gắn entity `mention` và người được nhắc nhận thông báo (bot thử phong admin tạm để đọc entity, sau đó đã hạ lại). Hành vi giống một client Telegram gõ cùng chữ đó; giữ nguyên, không xem là lỗi. Lưu ý: `@handle` gõ trong Chat nhắc người Telegram có handle đó, không phải user nội bộ cùng tên.
 - ID-003 đã sửa (commit `843ad4ce`): trong mọi chat đồng bộ (Telegram, Zalo), web không còn đọc `@word` là username của user Chat. Chữ đó không mở thẻ người, không tô "nhắc tôi" và không tính vào mention của bạn; mention theo id vẫn hoạt động. Đã kiểm trên prod ở nhóm thử.
+- ID-005 đã sửa (commit `d095ac93`): ngắt kết nối kiểu nào cũng xoá số điện thoại của chủ, trừ khi chủ còn tài khoản khác đang kết nối; ghi số cho chủ thì gỡ số đó khỏi người giữ trước. Prod lúc sửa không có số trùng.
+- ID-007 đã sửa (commit `ee99e3c5`): username sinh từ IdP bắt đầu bằng `ext_` được đổi thành `ext...` (ví dụ `ext-lan` thành `extlan`). Prod lúc sửa không có user thật mang tiền tố này nên không cần sửa dữ liệu; chưa thêm CHECK ở DB.
 - Quyết định đã chốt giữ nguyên: puppet riêng theo từng chủ; gộp identity toàn cục chỉ là hướng tương lai có điều kiện (mục 7).
 
 ## 2. Kiến trúc hiện tại
