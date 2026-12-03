@@ -131,6 +131,24 @@ export const viMachines = {
 				excess: (_cost: string) => "",
 				fix: "Giao subagent việc gọn, yêu cầu trả về tóm tắt ngắn.",
 			},
+			cacheMiss: {
+				name: "Cache hết hạn giữa phiên",
+				hint: (value: string) => `Phiên đã ghi lại cache của context lớn ${value} lần (cache hết hạn sau lúc nghỉ, hoặc đổi model giữa phiên).`,
+				excess: (cost: string) => `Ghi lại cache tốn thêm ≈ ${cost} so với đọc cache.`,
+				fix: "Nghỉ lâu thì compact hoặc mở phiên mới kèm tóm tắt trước khi làm tiếp; không đổi model hay MCP giữa phiên.",
+			},
+			subagentModel: {
+				name: "Subagent dùng model mạnh cho việc cơ học",
+				hint: (value: string) => `${value} số lượt subagent trên model mạnh chỉ đọc, tìm hay chạy lệnh: cho subagent dùng model nhẹ hơn.`,
+				excess: (cost: string) => `Dùng model chuẩn cho các lượt subagent này rẻ hơn ≈ ${cost}.`,
+				fix: "Đặt model chuẩn hoặc nhẹ cho subagent tra cứu (khai báo model trong định nghĩa agent).",
+			},
+			bigRead: {
+				name: "Một lượt nạp quá nhiều",
+				hint: (value: string) => `Một lượt làm context tăng ${value} token: thường là đọc cả file, log hay kết quả lệnh dài.`,
+				excess: (cost: string) => `Phần nạp thừa bị đọc lại ở mọi lượt sau, tốn ≈ ${cost}.`,
+				fix: "Đọc theo đoạn (offset/limit, grep, tail), cắt kết quả lệnh dài, giao việc đọc nhiều cho subagent trả tóm tắt.",
+			},
 			unknown: { name: "Gợi ý khác", hint: (value: string) => value, excess: (_cost: string) => "", fix: "" },
 		},
 		outcome: {

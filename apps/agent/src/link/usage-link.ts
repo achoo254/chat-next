@@ -97,6 +97,9 @@ const RULE_WIRE: Record<RuleCode, UsageRule> = {
   turns: UsageRule.TURNS,
   mechanical: UsageRule.MECHANICAL,
   subagents: UsageRule.SUBAGENTS,
+  cacheMiss: UsageRule.CACHE_MISS,
+  subagentModel: UsageRule.SUBAGENT_MODEL,
+  bigRead: UsageRule.BIG_READ,
 };
 
 /** The rule code of a wire rule; undefined for one this machine does not know. */

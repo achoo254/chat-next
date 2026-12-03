@@ -32,19 +32,27 @@ export function ruleCopy(u: UsageCopy, rule: UsageRule): RuleText {
 			return u.rules.mechanical;
 		case UsageRule.SUBAGENTS:
 			return u.rules.subagents;
+		case UsageRule.CACHE_MISS:
+			return u.rules.cacheMiss;
+		case UsageRule.SUBAGENT_MODEL:
+			return u.rules.subagentModel;
+		case UsageRule.BIG_READ:
+			return u.rules.bigRead;
 		default:
 			return u.rules.unknown;
 	}
 }
 
-/** A suggestion's value as its rule means it: context in tokens, calls, or a share given per mille. */
+/** A suggestion's value as its rule means it: context in tokens, a count, or a share given per mille. */
 export function hintValue(u: UsageCopy, s: Pick<UsageSuggestion, "rule" | "value">): string {
 	const v = Number(s.value);
 	switch (s.rule) {
 		case UsageRule.CONTEXT:
+		case UsageRule.BIG_READ:
 			return tokens(u, v);
 		case UsageRule.MECHANICAL:
 		case UsageRule.SUBAGENTS:
+		case UsageRule.SUBAGENT_MODEL:
 			return `${Math.round(v / 10)}%`;
 		default:
 			return count(u, v);

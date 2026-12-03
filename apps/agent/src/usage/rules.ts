@@ -16,12 +16,23 @@
 // 4. subagents: the session's subagents carried more than maxShare of its
 //    context (main and subagent calls together), once that context reached
 //    minContext.
+// 5. cacheMiss (experimental): the cache of a large context was written
+//    again instead of read. A main call is a rewrite when its context is at
+//    least minContext and at least minShare of it was cache write (the cache
+//    had expired after a pause, or the model or tools changed mid-session).
+//    The rule holds at the minRewrites-th rewrite of the session.
+// 6. subagentModel (experimental): the mechanical rule over the session's
+//    subagent calls: subagents searching and reading on a strong model.
+// 7. bigRead: one main call's context grew by more than maxGrowth over the
+//    main call before it (a whole file, log or command output read at once).
 //
 // Each suggestion also carries what the habit cost the whole session at API
 // prices (excessUsd, an estimate; 0 without prices): for context, the cache
 // reads of every main call's context above maxContext; for turns, the calls
-// after maxTurns; for mechanical, the mechanical calls on a strong model
-// against the AI's standard model; for subagents, nothing.
+// after maxTurns; for mechanical and subagentModel, the mechanical calls on a
+// strong model against the AI's standard model; for subagents, nothing; for
+// cacheMiss, every rewrite's cache write above the price of reading it; for
+// bigRead, the growth above maxGrowth read again by every later main call.
 //
 // Context of a call = input + cache read + cache write tokens. A suggestion
 // holds numbers, a rule code and the session's id only.
@@ -29,7 +40,7 @@ import type { ModelCatalog } from "../providers/types.ts";
 import { type Catalogs, costAt, noCatalogs } from "./costs.ts";
 import { type Turn, contextOf } from "./ledger.ts";
 
-export const RULE_CODES = ["context", "turns", "mechanical", "subagents"] as const;
+export const RULE_CODES = ["context", "turns", "mechanical", "subagents", "cacheMiss", "subagentModel", "bigRead"] as const;
 export type RuleCode = (typeof RULE_CODES)[number];
 
 /** Every threshold of the rules, in one place; `enabled` is each rule's default. */
@@ -38,6 +49,9 @@ export const USAGE_RULES = {
   turns: { enabled: true, experimental: false, maxTurns: 300 },
   mechanical: { enabled: true, experimental: true, minCalls: 30, minShare: 0.75, maxOutput: 500 },
   subagents: { enabled: true, experimental: false, maxShare: 0.5, minContext: 1_000_000 },
+  cacheMiss: { enabled: true, experimental: true, minContext: 100_000, minShare: 0.5, minRewrites: 2 },
+  subagentModel: { enabled: true, experimental: true, minCalls: 30, minShare: 0.75 },
+  bigRead: { enabled: true, experimental: false, maxGrowth: 60_000 },
 } as const;
 
 export type RuleSwitches = Record<RuleCode, boolean>;
@@ -46,11 +60,14 @@ export type Suggestion = {
   rule: RuleCode;
   provider: string;
   sessionId: string;
-  /** The main-session call (1-based) at which the rule first held; for subagents, main calls made by then. */
+  /** The main-session call (1-based) at which the rule first held; for subagents and subagentModel, main calls made by then. */
   turn: number;
   /** Unix milliseconds of the call at which it held. */
   at: number;
-  /** context: that call's context; turns: the session's main calls; mechanical, subagents: the share in per mille. */
+  /**
+   * context: that call's context; turns: the session's main calls; mechanical, subagents, subagentModel: the
+   * share in per mille; cacheMiss: the session's rewrites; bigRead: the growth of that call's context.
+   */
   value: number;
   experimental: boolean;
   /** What the habit cost the whole session at API prices, in dollars; 0 when unknown. */
@@ -127,10 +144,9 @@ const turnsRule: Rule = (s, catalog) => {
   return { rule: "turns", turn: maxTurns + 1, at: t.at, value: s.main.length, experimental, excessUsd, cwd: t.cwd };
 };
 
-const mechanicalRule: Rule = (s, catalog) => {
-  if (!catalog) return undefined;
-  const { minCalls, minShare, experimental } = USAGE_RULES.mechanical;
-  const strongCalls = s.main.filter((t) => catalog.tier(t.model) === "strong");
+/** The first of `calls` at which minCalls on a strong model were made, minShare of them mechanical; with the share and what those cost above the standard model. */
+function strongMechanical(calls: Turn[], catalog: ModelCatalog, minCalls: number, minShare: number): { at: Turn; share: number; excessUsd: number } | undefined {
+  const strongCalls = calls.filter((t) => catalog.tier(t.model) === "strong");
   let strong = 0;
   let mechanical = 0;
   for (const t of strongCalls) {
@@ -146,8 +162,63 @@ const mechanicalRule: Rule = (s, catalog) => {
             return price && lighter ? Math.max(0, costAt(c, price) - costAt(c, lighter)) : 0;
           }),
       );
-      return { rule: "mechanical", turn: s.main.indexOf(t) + 1, at: t.at, value: Math.round((1000 * mechanical) / strong), experimental, excessUsd, cwd: t.cwd };
+      return { at: t, share: Math.round((1000 * mechanical) / strong), excessUsd };
     }
+  }
+  return undefined;
+}
+
+const mechanicalRule: Rule = (s, catalog) => {
+  if (!catalog) return undefined;
+  const { minCalls, minShare, experimental } = USAGE_RULES.mechanical;
+  const hit = strongMechanical(s.main, catalog, minCalls, minShare);
+  if (!hit) return undefined;
+  const t = hit.at;
+  return { rule: "mechanical", turn: s.main.indexOf(t) + 1, at: t.at, value: hit.share, experimental, excessUsd: hit.excessUsd, cwd: t.cwd };
+};
+
+const subagentModelRule: Rule = (s, catalog) => {
+  if (!catalog) return undefined;
+  const { minCalls, minShare, experimental } = USAGE_RULES.subagentModel;
+  const hit = strongMechanical(s.subagents, catalog, minCalls, minShare);
+  if (!hit) return undefined;
+  const before = s.main.filter((m) => m.at <= hit.at.at);
+  return { rule: "subagentModel", turn: before.length, at: hit.at.at, value: hit.share, experimental, excessUsd: hit.excessUsd, cwd: before.at(-1)?.cwd ?? hit.at.cwd };
+};
+
+/** A main call that wrote a large context to the cache again instead of reading it. */
+const isRewrite = (t: Turn) => {
+  const { minContext, minShare } = USAGE_RULES.cacheMiss;
+  const context = contextOf(t);
+  return context >= minContext && t.cacheWrite >= minShare * context;
+};
+
+const cacheMissRule: Rule = (s, catalog) => {
+  const { minRewrites, experimental } = USAGE_RULES.cacheMiss;
+  // The session's first call writes its cache by nature: never a rewrite.
+  const rewrites = s.main.slice(1).filter(isRewrite);
+  const t = rewrites[minRewrites - 1];
+  if (!t) return undefined;
+  const excessUsd = sum(
+    rewrites.map((c) => {
+      const price = catalog?.price(c.model);
+      return price ? (c.cacheWrite * Math.max(0, price.cacheWrite - price.cacheRead)) / 1e6 : 0;
+    }),
+  );
+  return { rule: "cacheMiss", turn: s.main.indexOf(t) + 1, at: t.at, value: rewrites.length, experimental, excessUsd, cwd: t.cwd };
+};
+
+const bigReadRule: Rule = (s, catalog) => {
+  const { maxGrowth, experimental } = USAGE_RULES.bigRead;
+  for (let i = 1; i < s.main.length; i++) {
+    const before = s.main[i - 1];
+    const t = s.main[i];
+    if (!before || !t) continue;
+    const growth = contextOf(t) - contextOf(before);
+    if (growth <= maxGrowth) continue;
+    // The part above maxGrowth rides along in every later main call, read from the cache.
+    const excessUsd = sum(s.main.slice(i + 1).map((c) => ((growth - maxGrowth) * (catalog?.price(c.model)?.cacheRead ?? 0)) / 1e6));
+    return { rule: "bigRead", turn: i + 1, at: t.at, value: growth, experimental, excessUsd, cwd: t.cwd };
   }
   return undefined;
 };
@@ -189,6 +260,9 @@ const RULES: Record<RuleCode, Rule> = {
   turns: turnsRule,
   mechanical: mechanicalRule,
   subagents: subagentsRule,
+  cacheMiss: cacheMissRule,
+  subagentModel: subagentModelRule,
+  bigRead: bigReadRule,
 };
 
 /** The suggestions for one session from the rules switched on, in RULE_CODES order. */

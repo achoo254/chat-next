@@ -2815,6 +2815,17 @@ const (
 	UsageRule_USAGE_RULE_MECHANICAL UsageRule = 3
 	// Subagents carried more than half of the session's context.
 	UsageRule_USAGE_RULE_SUBAGENTS UsageRule = 4
+	// tunelo 3.58.0+, experimental: a context of 100K or more written to the
+	// cache again (half of it or more) for the second time in a session, after
+	// its first call: the cache expired in a pause, or the model or tools
+	// changed mid-session.
+	UsageRule_USAGE_RULE_CACHE_MISS UsageRule = 5
+	// tunelo 3.58.0+, experimental: MECHANICAL over the session's subagent
+	// calls (subagents reading and searching on a strong model).
+	UsageRule_USAGE_RULE_SUBAGENT_MODEL UsageRule = 6
+	// tunelo 3.58.0+: one main-session call's context grew by more than 60K
+	// over the one before (a whole file, log or output read at once).
+	UsageRule_USAGE_RULE_BIG_READ UsageRule = 7
 )
 
 // Enum value maps for UsageRule.
@@ -2825,13 +2836,19 @@ var (
 		2: "USAGE_RULE_TURNS",
 		3: "USAGE_RULE_MECHANICAL",
 		4: "USAGE_RULE_SUBAGENTS",
+		5: "USAGE_RULE_CACHE_MISS",
+		6: "USAGE_RULE_SUBAGENT_MODEL",
+		7: "USAGE_RULE_BIG_READ",
 	}
 	UsageRule_value = map[string]int32{
-		"USAGE_RULE_UNSPECIFIED": 0,
-		"USAGE_RULE_CONTEXT":     1,
-		"USAGE_RULE_TURNS":       2,
-		"USAGE_RULE_MECHANICAL":  3,
-		"USAGE_RULE_SUBAGENTS":   4,
+		"USAGE_RULE_UNSPECIFIED":    0,
+		"USAGE_RULE_CONTEXT":        1,
+		"USAGE_RULE_TURNS":          2,
+		"USAGE_RULE_MECHANICAL":     3,
+		"USAGE_RULE_SUBAGENTS":      4,
+		"USAGE_RULE_CACHE_MISS":     5,
+		"USAGE_RULE_SUBAGENT_MODEL": 6,
+		"USAGE_RULE_BIG_READ":       7,
 	}
 )
 
@@ -24934,12 +24951,13 @@ type UsageSuggestion struct {
 	SessionId string `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	RepoKey   string `protobuf:"bytes,3,opt,name=repo_key,json=repoKey,proto3" json:"repo_key,omitempty"`
 	// The main-session call (from 1) at which the rule first held; for
-	// SUBAGENTS, the main-session calls made by then.
+	// SUBAGENTS and SUBAGENT_MODEL, the main-session calls made by then.
 	Turn uint32 `protobuf:"varint,4,opt,name=turn,proto3" json:"turn,omitempty"`
 	// Unix milliseconds of that call.
 	At int64 `protobuf:"varint,5,opt,name=at,proto3" json:"at,omitempty"`
 	// CONTEXT: that call's context; TURNS: the session's main-session calls;
-	// MECHANICAL, SUBAGENTS: the share, per mille.
+	// MECHANICAL, SUBAGENTS, SUBAGENT_MODEL: the share, per mille; CACHE_MISS:
+	// the session's rewrites; BIG_READ: the growth of that call's context.
 	Value        uint64 `protobuf:"varint,6,opt,name=value,proto3" json:"value,omitempty"`
 	Experimental bool   `protobuf:"varint,7,opt,name=experimental,proto3" json:"experimental,omitempty"`
 	// Unix milliseconds the hint went to devices; 0 when it did not (the
@@ -24949,7 +24967,10 @@ type UsageSuggestion struct {
 	// dollars (an estimate); 0 when unknown. CONTEXT: cache reads of every
 	// main-session call's context above 300K; TURNS: the calls after the 300th;
 	// MECHANICAL: the mechanical calls on a strong model against the AI's
-	// standard model; SUBAGENTS: 0.
+	// standard model; SUBAGENTS: 0. tunelo 3.58.0+: SUBAGENT_MODEL as
+	// MECHANICAL; CACHE_MISS: each rewrite's cache write above the price of
+	// reading it; BIG_READ: the growth above 60K read again by every later
+	// main-session call.
 	ExcessUsd     float64 `protobuf:"fixed64,9,opt,name=excess_usd,json=excessUsd,proto3" json:"excess_usd,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -31980,13 +32001,16 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"\x1bWS_GIT_DIFF_SOURCE_UNSTAGED\x10\x01\x12\x1d\n" +
 	"\x19WS_GIT_DIFF_SOURCE_STAGED\x10\x02\x12\x1d\n" +
 	"\x19WS_GIT_DIFF_SOURCE_COMMIT\x10\x03\x12\x1d\n" +
-	"\x19WS_GIT_DIFF_SOURCE_BRANCH\x10\x04*\x8a\x01\n" +
+	"\x19WS_GIT_DIFF_SOURCE_BRANCH\x10\x04*\xdd\x01\n" +
 	"\tUsageRule\x12\x1a\n" +
 	"\x16USAGE_RULE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12USAGE_RULE_CONTEXT\x10\x01\x12\x14\n" +
 	"\x10USAGE_RULE_TURNS\x10\x02\x12\x19\n" +
 	"\x15USAGE_RULE_MECHANICAL\x10\x03\x12\x18\n" +
-	"\x14USAGE_RULE_SUBAGENTS\x10\x04*\x93\x01\n" +
+	"\x14USAGE_RULE_SUBAGENTS\x10\x04\x12\x19\n" +
+	"\x15USAGE_RULE_CACHE_MISS\x10\x05\x12\x1d\n" +
+	"\x19USAGE_RULE_SUBAGENT_MODEL\x10\x06\x12\x17\n" +
+	"\x13USAGE_RULE_BIG_READ\x10\a*\x93\x01\n" +
 	"\n" +
 	"OfficeRole\x12\x1b\n" +
 	"\x17OFFICE_ROLE_UNSPECIFIED\x10\x00\x12\x18\n" +

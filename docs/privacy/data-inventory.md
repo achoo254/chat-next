@@ -72,7 +72,7 @@ Agent `tunelo` đọc transcript của AI cài trên máy (Claude Code: `<thư m
 | Mỗi file transcript đã đọc: đường dẫn, thiết bị và inode, kích thước, thời điểm sửa, vị trí đã đọc tới | Mục lục của sổ | Bỏ khi file không còn trên máy (số liệu của nó vẫn giữ) | ĐY |
 | Id phiên AI do agent mở (luồng chat, resume, terminal của app), thời điểm thấy lần đầu | Mục lục của sổ | Như dòng đầu | ĐY |
 | Mức dùng gói của từng profile Claude (id profile, % cửa sổ 5 giờ và 7 ngày, thời điểm đặt lại, đánh dấu "theo lịch" hay "do người dùng") | Mục lục của sổ | Như dòng đầu | ĐY |
-| Gợi ý đã gửi: id nhà cung cấp, id phiên, mã luật (`context`, `turns`, `mechanical`, `subagents`), thời điểm gửi | Mục lục của sổ | Như dòng đầu | ĐY |
+| Gợi ý đã gửi: id nhà cung cấp, id phiên, mã luật (`context`, `turns`, `mechanical`, `subagents`; từ tunelo 3.58.0 thêm `cacheMiss`, `subagentModel`, `bigRead`), thời điểm gửi | Mục lục của sổ | Như dòng đầu | ĐY |
 | Kiểm tra định dạng: số bản ghi trả lời có và không có token theo ngày (giữ 60 ngày), loại nội dung lạ (chỉ tên loại), số dòng lỗi, `schemaVersion`, thời điểm quét cuối | Mục lục của sổ | Như dòng đầu | ĐY |
 | Công tắc bật/tắt từng luật gợi ý (chỉ mã luật và bật/tắt) | `<thư mục config tunelo>/config.json`, trường `usageRules` | Tới khi người dùng đổi | ĐY |
 | Tin vào nhóm "Vận hành chat": công tắc, ngày/tuần đã gửi bản tóm tắt, khoá tin hạn mức đã gửi (kèm lúc đặt lại), lần bị từ chối, lần gửi cuối | `<thư mục config tunelo>/config.json`, trường `opsReports` | Khoá hạn mức: tới lúc cửa sổ đặt lại; còn lại tới khi người dùng đổi | ĐY |

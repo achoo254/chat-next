@@ -57,7 +57,11 @@ describe("usage over a device's link", () => {
       medianContext: 250_000n,
       p90Context: 400_000n,
     });
-    expect(r.suggestions).toEqual([expect.objectContaining({ rule: UsageRule.CONTEXT, sessionId: "s1", turn: 2, value: 400_000n, notifiedAt: 0n })]);
+    expect(r.suggestions).toEqual([
+      expect.objectContaining({ rule: UsageRule.CONTEXT, sessionId: "s1", turn: 2, value: 400_000n, notifiedAt: 0n }),
+      // The second call took on 300K at once.
+      expect.objectContaining({ rule: UsageRule.BIG_READ, sessionId: "s1", turn: 2, value: 300_000n, notifiedAt: 0n }),
+    ]);
     // "+ 0" turns -0 (a UTC machine) into 0, which is what the wire carries; toBe tells the two apart.
     expect(r.utcOffsetMinutes).toBe(0 - new Date().getTimezoneOffset() + 0);
     device.close();
@@ -94,6 +98,9 @@ describe("usage over a device's link", () => {
           { rule: UsageRule.TURNS, enabled: true, experimental: false },
           { rule: UsageRule.MECHANICAL, enabled: true, experimental: true },
           { rule: UsageRule.SUBAGENTS, enabled: true, experimental: false },
+          { rule: UsageRule.CACHE_MISS, enabled: true, experimental: true },
+          { rule: UsageRule.SUBAGENT_MODEL, enabled: true, experimental: true },
+          { rule: UsageRule.BIG_READ, enabled: true, experimental: false },
         ],
       },
     });
@@ -101,13 +108,13 @@ describe("usage over a device's link", () => {
       case: "usageSettingsSet",
       value: { rules: [{ rule: UsageRule.CONTEXT, enabled: false }, { rule: 99 as UsageRule, enabled: false }] },
     });
-    expect(set.body.case === "usageSettings" && set.body.value.rules.map((r) => r.enabled)).toEqual([false, true, true, true]);
+    expect(set.body.case === "usageSettings" && set.body.value.rules.map((r) => r.enabled)).toEqual([false, true, true, true, true, true, true]);
     expect(config.get().usageRules).toEqual({ context: false });
     expect(new ConfigStore(config.dir).get().usageRules).toEqual({ context: false });
     expect(audit.list(10).map((e) => [e.action, e.detail, e.device])).toContainEqual(["usage_rules", "context off", expect.stringContaining("phone")]);
     // A switched-off rule leaves the report too.
     const r = await device.request("3", { case: "usageReportRequest", value: { from: "2026-11-03", to: "2026-11-03", repoKey: "" } });
-    expect(r.body.case === "usageReport" && r.body.value.suggestions).toEqual([]);
+    expect(r.body.case === "usageReport" && r.body.value.suggestions.map((x) => x.rule)).toEqual([UsageRule.BIG_READ]);
     device.close();
   });
 
