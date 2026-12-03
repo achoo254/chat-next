@@ -2,7 +2,10 @@
 # Installs the Zalo sidecar's reviewed bundle (zalo-sidecar/) that a release carries and, from an admin
 # login only, the firewall's host list. Run as root:
 #   install-from-release.sh validate <release-dir>       before the release is activated; exit 2 refuses it
-#   install-from-release.sh install  <release-dir>       after the release is active (activate-incoming.sh)
+#   install-from-release.sh install  <release-dir>       just before the release is activated (activate-incoming.sh),
+#                                                        so the API that starts the sidecar starts this bundle
+#   install-from-release.sh restore                      after a failed activation whose install updated the
+#                                                        bundle: puts the one kept as .prev back
 #   install-from-release.sh install-hosts <hosts.conf>   admin path only (infra/chat/deploy.sh,
 #                                                        setup-zalo-sandbox.sh), with the root-owned copy
 #                                                        /opt/chat/infra/zalo-sandbox/hosts.conf
@@ -22,9 +25,8 @@
 # `install-hosts`, from an admin login. The firewall mode (learn or enforce) is never touched.
 set -euo pipefail
 
-USAGE="usage: install-from-release.sh validate|install <release-dir> | install-hosts <hosts.conf>"
+USAGE="usage: install-from-release.sh validate|install <release-dir> | install-hosts <hosts.conf> | restore"
 MODE="${1:?$USAGE}"
-DIR="${2:?$USAGE}"
 SIDECAR_DIR="${ZALO_SIDECAR_DIR:-/opt/chat/zalo-sidecar}"
 HOSTS_FILE="${ZALO_HOSTS:-/etc/zalo-sandbox/hosts.conf}"
 REFRESH="${ZALO_IPSET_REFRESH:-/usr/local/sbin/zalo-ipset-refresh}"
@@ -41,6 +43,20 @@ die() {
 	echo "install-from-release: $*" >&2
 	exit 2
 }
+
+# The bundle and its digest kept by the last install that changed them go back in place; the
+# running sidecar keeps its code until the API starts it again (the Go side retries on a mismatch).
+if [ "$MODE" = restore ]; then
+	for f in zalo-sidecar.cjs zalo-sidecar.cjs.sha256; do
+		[ -f "$SIDECAR_DIR/$f.prev" ] && [ ! -L "$SIDECAR_DIR/$f.prev" ] || die "no previous $f to restore"
+	done
+	for f in zalo-sidecar.cjs zalo-sidecar.cjs.sha256; do
+		mv -f "$SIDECAR_DIR/$f.prev" "$SIDECAR_DIR/$f"
+	done
+	echo "zalo sidecar bundle: restored"
+	exit 0
+fi
+DIR="${2:?$USAGE}"
 
 # Owner arguments only when running as root (the tests run as an ordinary user).
 OWNER=()

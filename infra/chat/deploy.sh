@@ -58,7 +58,13 @@ rsync -rltz --delete -e "$SSH" infra/chat/ "$SSH_TARGET:$ROOT/infra/"
 $SSH "$SSH_TARGET" "chmod 755 $ROOT/releases/$id/server"
 
 echo "== activate"
-$SSH "$SSH_TARGET" "bash $ROOT/infra/activate-release.sh '$id'"
-$SSH "$SSH_TARGET" "bash $ROOT/infra/zalo-sandbox/install-from-release.sh install $ROOT/releases/$id"
+# The sidecar bundle goes in before the API restarts, which starts the sidecar from it; a failed
+# activation puts the previous bundle back when this install changed it.
+zalo_out="$($SSH "$SSH_TARGET" "bash $ROOT/infra/zalo-sandbox/install-from-release.sh install $ROOT/releases/$id")"
+echo "$zalo_out"
+if ! $SSH "$SSH_TARGET" "bash $ROOT/infra/activate-release.sh '$id'"; then
+	[[ "$zalo_out" != *"bundle: updated"* ]] || $SSH "$SSH_TARGET" "bash $ROOT/infra/zalo-sandbox/install-from-release.sh restore"
+	exit 1
+fi
 # The firewall host list is host configuration: only this root deploy installs it, from the synced infra copy.
 $SSH "$SSH_TARGET" "bash $ROOT/infra/zalo-sandbox/install-from-release.sh install-hosts $ROOT/infra/zalo-sandbox/hosts.conf"

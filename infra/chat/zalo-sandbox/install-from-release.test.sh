@@ -164,6 +164,16 @@ before="$(cat "$WORK/dest/sidecar/zalo-sidecar.cjs")"
 echo changed >>"$WORK/r4/zalo-sidecar/zalo-sidecar.cjs"
 if [ "$(cat "$WORK/dest/sidecar/zalo-sidecar.cjs")" = "$before" ]; then pass "the installed bundle is independent of the release"; else fail "the installed bundle is independent of the release"; fi
 
+# 17. After a failed activation, restore puts back the bundle the last updating install replaced, once.
+make_release "$WORK/r5" "${GOOD[@]}"
+make_release "$WORK/r6" "${GOOD[@]}"
+run install "$WORK/r5"
+if run install "$WORK/r6" && grep -q "bundle: updated" "$WORK/out.txt" && run restore "" &&
+	cmp -s "$WORK/r5/zalo-sidecar/zalo-sidecar.cjs" "$WORK/dest/sidecar/zalo-sidecar.cjs" &&
+	cmp -s "$WORK/r5/zalo-sidecar/zalo-sidecar.cjs.sha256" "$WORK/dest/sidecar/zalo-sidecar.cjs.sha256" &&
+	[ ! -e "$WORK/dest/sidecar/zalo-sidecar.cjs.prev" ]; then pass "restore puts the previous bundle back"; else fail "restore puts the previous bundle back"; fi
+if run restore ""; then fail "restore with nothing kept is refused"; else pass "restore with nothing kept is refused"; fi
+
 echo
 if [ "$fails" -eq 0 ]; then echo "all passed"; else echo "$fails failed"; fi
 exit "$fails"
