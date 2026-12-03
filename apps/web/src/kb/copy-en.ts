@@ -418,6 +418,12 @@ export const enKb: KbCopy = {
 		holdTitle: "Data is being restored",
 		holdBody: "You can still read your own documents. Editing is paused for now.",
 	},
+	beside: {
+		region: "Document beside the conversation",
+		back: "Back to AI",
+		open: "Open in Knowledge",
+		openHint: (title: string) => `Open “${title}” beside the conversation`,
+	},
 	askAi: {
 		add: "Documents",
 		addHint: "Ask AI about Knowledge documents",

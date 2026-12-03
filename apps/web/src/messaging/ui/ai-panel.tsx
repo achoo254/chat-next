@@ -49,11 +49,14 @@ import { useReplyCopy } from "./use-reply-copy.ts";
 import { useReplyPanel } from "./use-reply-panel.ts";
 import { useMachinesCopy } from "../../machines/use-machines-copy.ts";
 import "./reply-assistant.css";
+import { KbBesideContext } from "../../kb/kb-beside-context.ts";
 
 const AiPanelSession = lazy(() => import("./ai-panel-session.tsx"));
 const ReplyAssistantBar = lazy(() => import("./reply-assistant-bar.tsx"));
 const ReplyAssistantCard = lazy(() => import("./reply-assistant-card.tsx"));
 const KbAskDocs = lazy(() => import("../../kb/kb-ask-docs.tsx"));
+// A Knowledge document opened beside the conversation, in place of the session until closed.
+const KbBeside = lazy(() => import("../../kb/kb-beside.tsx"));
 
 const WIDTH_KEY = "chat:ai-width";
 export const AI_MIN = 320;
@@ -208,6 +211,8 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	// The Knowledge documents the next question is about go first, as ids and versions only (a command of the AI's stays one).
 	const kbAccess = useKbAccess(transport, self.id);
 	const [docs, setDocs] = useState<readonly AskedDoc[]>([]);
+	// The Knowledge document shown beside the conversation; the session stays underneath.
+	const [beside, setBeside] = useState<string | null>(null);
 	const withAbout = (question: string) => {
 		const about = withQuote(question);
 		return docs.length === 0 || question.startsWith("/") ? about : `${wrapKbDocuments(docs)}\n\n${about}`;
@@ -361,7 +366,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	};
 
 	return (
-		<>
+		<KbBesideContext value={setBeside}>
 			<header className="ai-head">
 				<AiMark name="agent" />
 				<h2 id={titleId} title={copy.aiPanel.titleFor(title)}>
@@ -397,61 +402,68 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 					<Icon name="x" />
 				</button>
 			</header>
-			{hidden && (
-				<div className="banner warn ai-note" role="status">
-					<p>{copy.aiPanel.hidden}</p>
-					<button type="button" className="btn" disabled={showing} onClick={showToAi}>
-						{copy.aiPanel.showToAi}
-					</button>
-				</div>
-			)}
-			{quote !== null && <QuoteCard quote={quote} locale={locale} copy={copy} disabled={!canAsk || busy} onChip={chip} onRemove={dropQuote} />}
-			{kbAccess.visible && !hidden && (
-				<Suspense fallback={null}>
-					<KbAskDocs docs={docs} onChange={setDocs} disabled={!canAsk || busy} />
+			{beside !== null && (
+				<Suspense fallback={<div className="ai-loading" aria-busy="true" />}>
+					<KbBeside id={beside} onBack={() => setBeside(null)} />
 				</Suspense>
 			)}
-			<div className="ai-body">
-				{reply.available && (
+			<div className="ai-main" hidden={beside !== null}>
+				{hidden && (
+					<div className="banner warn ai-note" role="status">
+						<p>{copy.aiPanel.hidden}</p>
+						<button type="button" className="btn" disabled={showing} onClick={showToAi}>
+							{copy.aiPanel.showToAi}
+						</button>
+					</div>
+				)}
+				{quote !== null && <QuoteCard quote={quote} locale={locale} copy={copy} disabled={!canAsk || busy} onChip={chip} onRemove={dropQuote} />}
+				{kbAccess.visible && !hidden && (
 					<Suspense fallback={null}>
-						<ReplyAssistantBar chat={chat} panel={reply} controls={coverId} />
+						<KbAskDocs docs={docs} onChange={setDocs} disabled={!canAsk || busy} />
 					</Suspense>
 				)}
-				{sessionShown ? (
-					<>
-						<Availability ai={ai} copy={copy} />
-						{ai.memoryOff && <MemoryOffNote />}
-						<Suspense fallback={<div className="ai-loading" aria-busy="true" />}>
-							<AiPanelSession key={`${machine}:${threadId}`} machine={machine} threadId={threadId} embed={embed} />
+				<div className="ai-body">
+					{reply.available && (
+						<Suspense fallback={null}>
+							<ReplyAssistantBar chat={chat} panel={reply} controls={coverId} />
 						</Suspense>
-					</>
-				) : (
-					<>
-						<div className="ai-scroll" hidden={reply.open}>
+					)}
+					{sessionShown ? (
+						<>
 							<Availability ai={ai} copy={copy} />
-						</div>
-						{suggestions !== null && (
-							<div className="ra-pane" hidden={!reply.open}>
-								{suggestions}
+							{ai.memoryOff && <MemoryOffNote />}
+							<Suspense fallback={<div className="ai-loading" aria-busy="true" />}>
+								<AiPanelSession key={`${machine}:${threadId}`} machine={machine} threadId={threadId} embed={embed} />
+							</Suspense>
+						</>
+					) : (
+						<>
+							<div className="ai-scroll" hidden={reply.open}>
+								<Availability ai={ai} copy={copy} />
 							</div>
-						)}
-					</>
-				)}
-				{asksToRemember && <RememberToggle remember={remember} onChange={setRemember} />}
-				{!sessionShown && !hidden && (
-					<StartComposer
-						key={`${waiting?.id ?? 0}\n${unsent}`}
-						copy={copy}
-						initial={waiting?.text ?? unsent}
-						disabled={!canAsk}
-						busy={busy}
-						onSend={async (question) => {
-							const sent = await ask(withQuote(question));
-							if (sent) dropQuote();
-							return sent;
-						}}
-					/>
-				)}
+							{suggestions !== null && (
+								<div className="ra-pane" hidden={!reply.open}>
+									{suggestions}
+								</div>
+							)}
+						</>
+					)}
+					{asksToRemember && <RememberToggle remember={remember} onChange={setRemember} />}
+					{!sessionShown && !hidden && (
+						<StartComposer
+							key={`${waiting?.id ?? 0}\n${unsent}`}
+							copy={copy}
+							initial={waiting?.text ?? unsent}
+							disabled={!canAsk}
+							busy={busy}
+							onSend={async (question) => {
+								const sent = await ask(withQuote(question));
+								if (sent) dropQuote();
+								return sent;
+							}}
+						/>
+					)}
+				</div>
 			</div>
 			{confirm !== null && (
 				<ReplaceDialog
@@ -467,7 +479,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 					}}
 				/>
 			)}
-		</>
+		</KbBesideContext>
 	);
 }
 

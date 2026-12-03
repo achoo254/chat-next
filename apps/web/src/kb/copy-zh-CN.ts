@@ -417,6 +417,12 @@ export const zhCNKb: KbCopy = {
 		holdTitle: "正在恢复数据",
 		holdBody: "你仍可阅读自己的文档，暂时无法编辑。",
 	},
+	beside: {
+		region: "对话旁的文档",
+		back: "返回 AI",
+		open: "在 Knowledge 中打开",
+		openHint: (title: string) => `在对话旁打开“${title}”`,
+	},
 	askAi: {
 		add: "文档",
 		addHint: "就 Knowledge 文档询问 AI",

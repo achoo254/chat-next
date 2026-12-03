@@ -418,6 +418,12 @@ export const viKb = {
 		holdTitle: "Đang khôi phục dữ liệu",
 		holdBody: "Bạn vẫn đọc được tài liệu của mình. Tạm thời chưa sửa được.",
 	},
+	beside: {
+		region: "Tài liệu bên cạnh hội thoại",
+		back: "Quay lại AI",
+		open: "Mở trong Knowledge",
+		openHint: (title: string) => `Mở «${title}» bên cạnh hội thoại`,
+	},
 	askAi: {
 		add: "Tài liệu",
 		addHint: "Hỏi AI về tài liệu Knowledge",

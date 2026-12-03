@@ -12,6 +12,7 @@ import { useServices } from "../messaging/data/services.tsx";
 import { DialogHead, Modal, useDomId } from "../messaging/ui/parts.tsx";
 import type { AskedDoc } from "../machines/chat-question.ts";
 import type { KbDocument } from "./kb-api.ts";
+import { useOpenBeside } from "./kb-beside-context.ts";
 import { kbClient } from "./kb-client.ts";
 import { byRecent, CollectionTree, kindLabel, listedHidden, nowSeconds, relativeTime, titleOf } from "./kb-model.ts";
 import { useKbCopy } from "./use-kb-copy.ts";
@@ -29,6 +30,7 @@ interface KbAskDocsProps {
 
 export default function KbAskDocs({ docs, onChange, disabled }: KbAskDocsProps) {
 	const copy = useKbCopy();
+	const beside = useOpenBeside();
 	const [open, setOpen] = useState(false);
 	return (
 		<div className="kb-ask">
@@ -37,7 +39,13 @@ export default function KbAskDocs({ docs, onChange, disabled }: KbAskDocsProps) 
 					{docs.map((d) => (
 						<li key={d.id} className="kb-ask-chip">
 							<Icon name="file" />
-							<span>{d.title === "" ? copy.editor.untitled : d.title}</span>
+							{beside === null ? (
+								<span>{d.title === "" ? copy.editor.untitled : d.title}</span>
+							) : (
+								<button type="button" className="kb-ask-open" title={copy.beside.openHint(d.title)} onClick={() => beside(d.id)}>
+									{d.title === "" ? copy.editor.untitled : d.title}
+								</button>
+							)}
 							<button type="button" className="icon-btn" aria-label={copy.askAi.remove(d.title)} title={copy.askAi.remove(d.title)} disabled={disabled} onClick={() => onChange(docs.filter((x) => x.id !== d.id))}>
 								<Icon name="x" />
 							</button>

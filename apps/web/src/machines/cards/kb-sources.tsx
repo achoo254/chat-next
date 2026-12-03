@@ -5,8 +5,10 @@
 // a process, slides), Open file (a stored file: its page holds the file and
 // asks for its download there, signed in; no file link ever comes from the
 // AI). Only links of the Knowledge Base (kb-answer.ts kbTarget) count; any
-// other shape or link shows nothing.
+// other shape or link shows nothing. In the chat's AI panel, reading a
+// document opens it beside the conversation (kb-beside-context.ts) instead.
 import type { MouseEvent, ReactNode } from "react";
+import { useOpenBeside } from "../../kb/kb-beside-context.ts";
 import { kbPaths } from "../../kb/kb-paths.ts";
 import { followInApp } from "../../router.tsx";
 import type { MachinesCopy } from "../copy-vi.ts";
@@ -91,8 +93,12 @@ function actionHref(action: KbAction, documentId: string): string {
 	return action === "present" ? kbPaths.present(documentId) : kbPaths.doc(documentId);
 }
 
-/** A Knowledge Base link: in the app on a plain click (this app's /kb pages), else in a new tab (the previous Knowledge Base). */
+/**
+ * A Knowledge Base link: in the app on a plain click (this app's /kb pages), else in a new tab (the previous Knowledge
+ * Base). Reading a document from the chat's AI panel shows it beside the conversation.
+ */
 export function KbAnchor({ target, href = target.href, className, title, children }: { target: KbTarget; href?: string; className?: string; title?: string; children: ReactNode }) {
+	const beside = useOpenBeside();
 	if (!target.inApp) {
 		return (
 			<a href={href} className={className} title={title} target="_blank" rel="noopener noreferrer">
@@ -101,7 +107,20 @@ export function KbAnchor({ target, href = target.href, className, title, childre
 		);
 	}
 	return (
-		<a href={href} className={className} title={title} onClick={(event: MouseEvent<HTMLAnchorElement>) => followInApp(event, href)}>
+		<a
+			href={href}
+			className={className}
+			title={title}
+			onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+				const reads = target.documentId !== "" && href.split("#")[0] === kbPaths.doc(target.documentId);
+				if (beside !== null && reads && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+					event.preventDefault();
+					beside(target.documentId);
+					return;
+				}
+				followInApp(event, href);
+			}}
+		>
 			{children}
 		</a>
 	);

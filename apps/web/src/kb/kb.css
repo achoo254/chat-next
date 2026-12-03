@@ -436,3 +436,13 @@ dialog.modal.kb-office-modal[open] {
 .kb-bulk-remove { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); max-height: 220px; overflow-y: auto; }
 .kb-bulk-remove legend { padding: 0; margin-bottom: var(--space-1); font-weight: 600; }
 .kb-check { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; }
+
+/* A document beside the conversation (kb-beside.tsx), in the AI panel's column: one column, no own back link. */
+.kb-beside { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.kb-beside-bar { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--c-border-subtle); }
+.kb-beside .kb-reader { flex: 1; min-height: 0; height: auto; }
+.kb-beside .kb-back, .kb-beside .kb-size { display: none; }
+.kb-beside .kb-reader-bar { flex-wrap: wrap; padding: var(--space-2) var(--space-3); }
+.kb-beside .kb-reader-body { flex-direction: column; padding: var(--space-4); gap: var(--space-5); }
+.kb-beside .kb-side { width: auto; position: static; border-top: 1px solid var(--c-border-subtle); padding-top: var(--space-4); }
+.kb-ask-open { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--c-border-subtle); }

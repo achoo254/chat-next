@@ -9,6 +9,8 @@ import type { AskedDoc } from "../../src/machines/chat-question.ts";
 import { I18nProvider } from "../../src/i18n/i18n.tsx";
 import type { KbCollection, KbDocument } from "../../src/kb/kb-api.ts";
 import KbAskDocs, { MAX_ASKED_DOCS } from "../../src/kb/kb-ask-docs.tsx";
+import { KbBesideContext } from "../../src/kb/kb-beside-context.ts";
+import { KbAnchor } from "../../src/machines/cards/kb-sources.tsx";
 import { ServicesContext, type Services } from "../../src/messaging/data/services.tsx";
 
 function doc(over: Partial<KbDocument> & { id: string; title: string }): KbDocument {
@@ -113,5 +115,44 @@ describe("ask AI about documents", () => {
 		const row = await within(dialog).findByRole("checkbox", { name: /Cấu hình mạng/ });
 		expect((row as HTMLButtonElement).disabled).toBe(true);
 		expect(within(dialog).getByText(/Tối đa 5 tài liệu/)).toBeTruthy();
+	});
+});
+
+describe("documents beside the conversation", () => {
+	it("opens a chosen document beside the conversation from its chip, inside the AI panel", async () => {
+		const opened: string[] = [];
+		const services = { transport: {} } as unknown as Services;
+		render(
+			<I18nProvider>
+				<ServicesContext value={services}>
+					<KbBesideContext value={(id) => opened.push(id)}>
+						<KbAskDocs docs={[{ id: "a", version: 3, title: "Cấu hình mạng" }]} onChange={() => undefined} disabled={false} />
+					</KbBesideContext>
+				</ServicesContext>
+			</I18nProvider>,
+		);
+		fireEvent.click(await screen.findByRole("button", { name: "Cấu hình mạng" }));
+		expect(opened).toEqual(["a"]);
+	});
+
+	it("reads a source of an answer beside the conversation; other actions and modified clicks go on as before", () => {
+		const opened: string[] = [];
+		const target = { href: "/kb/d/0f1e2d3c-4b5a-4968-8776-655443322110", inApp: true, documentId: "0f1e2d3c-4b5a-4968-8776-655443322110" };
+		render(
+			<I18nProvider>
+				<KbBesideContext value={(id) => opened.push(id)}>
+					<KbAnchor target={target}>Đọc</KbAnchor>
+					<KbAnchor target={target} href={`${target.href}/present`}>
+						Trình chiếu
+					</KbAnchor>
+				</KbBesideContext>
+			</I18nProvider>,
+		);
+		fireEvent.click(screen.getByRole("link", { name: "Đọc" }), { metaKey: true });
+		expect(opened).toEqual([]);
+		fireEvent.click(screen.getByRole("link", { name: "Đọc" }));
+		expect(opened).toEqual([target.documentId]);
+		fireEvent.click(screen.getByRole("link", { name: "Trình chiếu" }));
+		expect(opened).toEqual([target.documentId]);
 	});
 });
