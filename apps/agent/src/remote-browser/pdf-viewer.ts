@@ -65,6 +65,10 @@ try {
 		canvas.height = Math.floor(viewport.height);
 		div.append(canvas);
 		await page.render({ canvas, canvasContext: canvas.getContext("2d"), viewport }).promise;
+		// Chrome without a window sends the device no new picture when only a canvas changed: a
+		// passing change of the page makes it draw one.
+		div.style.opacity = "0.99";
+		setTimeout(() => { div.style.opacity = ""; }, 120);
 	};
 	const near = new IntersectionObserver((entries) => {
 		for (const e of entries) if (e.isIntersecting) { near.unobserve(e.target); draw(e.target).catch(() => undefined); }
