@@ -13,7 +13,7 @@ import { metricsClient } from "./metrics-client.ts";
 import { BoardContext, errorText, useLoad, type BoardContextValue, type Period } from "./metrics-data.ts";
 import { noteMetricsStatus, refreshSourceChats } from "./metrics-gate.ts";
 import { onMetricsChanged, requestAddSource } from "./metrics-host.tsx";
-import { formatDay, opId, parseDay, periodStart, shiftPeriod, todayInSaigon, type Day } from "./metrics-model.ts";
+import { formatDay, opId, parseDay, periodLabel, shiftPeriod, todayInSaigon } from "./metrics-model.ts";
 import { metricsPaths, parseMetricsView, type MetricsTab, type MetricsView } from "./metrics-paths.ts";
 import { AnalysesTab } from "./metrics-analyses.tsx";
 import { CatalogTab } from "./metrics-catalog.tsx";
@@ -22,7 +22,6 @@ import { PointsTab } from "./metrics-points.tsx";
 import { SettingsTab } from "./metrics-settings.tsx";
 import { SourcesTab } from "./metrics-sources.tsx";
 import { useMetricsCopy } from "./use-metrics-copy.ts";
-import type { MetricsCopy } from "./copy-vi.ts";
 import "./metrics.css";
 
 const LAST_BOARD = "metrics:board:";
@@ -187,20 +186,6 @@ export function CreateBoardDialog({ onClose, onCreated }: { onClose: () => void;
 }
 
 const VIEWS: readonly ViewPeriod[] = ["day", "week", "month", "quarter"];
-
-function periodLabel(copy: MetricsCopy, view: ViewPeriod, d: Day): string {
-	const s = periodStart(d, view);
-	switch (view) {
-		case "day":
-			return copy.period.day(s.day, s.month, s.year);
-		case "week":
-			return copy.period.week(s.day, s.month, s.year);
-		case "month":
-			return copy.period.month(s.month, s.year);
-		case "quarter":
-			return copy.period.quarter(Math.floor((s.month - 1) / 3) + 1, s.year);
-	}
-}
 
 const PERIOD_KEY = "metrics:period";
 
@@ -382,7 +367,7 @@ function BoardPages({ board, boards, tab, reloadBoards }: { board: Board; boards
 						<button type="button" className="icon-btn" aria-label={copy.period.prev} title={copy.period.prev} onClick={() => shift(-1)}>
 							‹
 						</button>
-						<span className="mb-period-label">{periodLabel(copy, period.view, day)}</span>
+						<span className="mb-period-label">{periodLabel(copy.period, period.view, day)}</span>
 						<button type="button" className="icon-btn" aria-label={copy.period.next} title={copy.period.next} onClick={() => shift(1)}>
 							›
 						</button>

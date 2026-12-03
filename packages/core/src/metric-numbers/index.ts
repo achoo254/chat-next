@@ -326,6 +326,63 @@ export function hasFullMetricDate(text: string): boolean {
 
 /** The period a heading names, against the date the message was written (spec/metric-numbers/SPEC.md, «Kỳ»). */
 export function parseMetricPeriod(heading: string, ref: MetricDate): MetricPeriod | undefined {
+	return parseMetricSpan(heading, ref)?.period;
+}
+
+/** A period a heading names with the last day it covers. */
+interface MetricSpan {
+	readonly period: MetricPeriod;
+	readonly last: MetricDate;
+}
+
+function dayNumber(d: MetricDate): number {
+	return Date.UTC(d.year, d.month - 1, d.day);
+}
+
+function dateOf(ms: number): MetricDate {
+	const d = new Date(ms);
+	return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+}
+
+/**
+ * The date a header line's values are as of (spec/metric-numbers/SPEC.md,
+ * «Mẫu»): the end of a range it names, else the start of the period it
+ * names, as a day period.
+ */
+export function metricAsOf(header: string, ref: MetricDate): MetricPeriod | undefined {
+	const span = parseMetricSpan(header, ref);
+	if (span === undefined) return undefined;
+	return span.period.kind === "day" ? { kind: "day", ...span.last } : span.period;
+}
+
+/** Whether the period a heading names (its whole range, month or quarter) holds a day. */
+export function metricPeriodHolds(heading: string, ref: MetricDate, day: MetricDate): boolean {
+	const span = parseMetricSpan(heading, ref);
+	if (span === undefined) return false;
+	const d = dayNumber(day);
+	return d >= dayNumber(span.period) && d <= dayNumber(span.last);
+}
+
+/**
+ * parseMetricPeriod with the last day of the period: the day itself, the
+ * end of a range (in the start's year, or the next when it falls earlier in
+ * the calendar; the start's day when the end is not a date), the last day
+ * of a month or a quarter.
+ */
+function parseMetricSpan(heading: string, ref: MetricDate): MetricSpan | undefined {
+	const found = parseMetricStart(heading, ref);
+	if (found === undefined) return undefined;
+	const { period, rangeEnd } = found;
+	if (period.kind === "month") return { period, last: dateOf(Date.UTC(period.year, period.month, 0)) };
+	if (period.kind === "quarter") return { period, last: dateOf(Date.UTC(period.year, period.month + 2, 0)) };
+	if (rangeEnd === undefined) return { period, last: period };
+	const year = rangeEnd.month < period.month || (rangeEnd.month === period.month && rangeEnd.day < period.day) ? period.year + 1 : period.year;
+	if (rangeEnd.month < 1 || rangeEnd.month > 12 || rangeEnd.day < 1 || rangeEnd.day > daysIn(year, rangeEnd.month)) return { period, last: period };
+	return { period, last: { year, month: rangeEnd.month, day: rangeEnd.day } };
+}
+
+/** The period a heading names and, for a range, the month and day it ends on. */
+function parseMetricStart(heading: string, ref: MetricDate): { period: MetricPeriod; rangeEnd?: { month: number; day: number } } | undefined {
 	const s = heading.toLowerCase().normalize("NFC");
 	const num = (v: string | undefined): number => (v === undefined || v === "" ? 0 : Number.parseInt(v, 10));
 	const day = (yearIn: number, m: number, d: number, hasYear: boolean): MetricPeriod | undefined => {
@@ -354,22 +411,25 @@ export function parseMetricPeriod(heading: string, ref: MetricDate): MetricPerio
 		}
 		return { kind: "quarter", year: y, month: (q - 1) * 3 + 1, day: 1 };
 	};
+	const only = (period: MetricPeriod | undefined) => (period === undefined ? undefined : { period });
 	let m = RANGE.exec(s);
 	if (m) {
-		if (m[3]) return day(num(m[3]), num(m[2]), num(m[1]), true);
-		if (m[6]) {
+		let start: MetricPeriod | undefined;
+		if (m[3]) start = day(num(m[3]), num(m[2]), num(m[1]), true);
+		else if (m[6]) {
+			// Only the end has a year: a range across New Year starts in the year before.
 			let y = num(m[6]);
 			if (num(m[2]) > num(m[5]) || (num(m[2]) === num(m[5]) && num(m[1]) > num(m[4]))) y--;
-			return day(y, num(m[2]), num(m[1]), true);
-		}
-		return day(0, num(m[2]), num(m[1]), false);
+			start = day(y, num(m[2]), num(m[1]), true);
+		} else start = day(0, num(m[2]), num(m[1]), false);
+		return start === undefined ? undefined : { period: start, rangeEnd: { month: num(m[5]), day: num(m[4]) } };
 	}
-	if ((m = DATE.exec(s))) return day(num(m[3]), num(m[2]), num(m[1]), true);
-	if ((m = QUARTER_YEAR.exec(s))) return quarter(num(m[2]), num(m[1]), true);
-	if ((m = QUARTER.exec(s))) return quarter(0, num(m[1]), false);
-	if ((m = MONTH_YEAR.exec(s))) return month(num(m[2]), num(m[1]), true);
-	if ((m = MONTH.exec(s))) return month(0, num(m[1]), false);
-	if ((m = DAY_MONTH.exec(s))) return day(0, num(m[2]), num(m[1]), false);
+	if ((m = DATE.exec(s))) return only(day(num(m[3]), num(m[2]), num(m[1]), true));
+	if ((m = QUARTER_YEAR.exec(s))) return only(quarter(num(m[2]), num(m[1]), true));
+	if ((m = QUARTER.exec(s))) return only(quarter(0, num(m[1]), false));
+	if ((m = MONTH_YEAR.exec(s))) return only(month(num(m[2]), num(m[1]), true));
+	if ((m = MONTH.exec(s))) return only(month(0, num(m[1]), false));
+	if ((m = DAY_MONTH.exec(s))) return only(day(0, num(m[2]), num(m[1]), false));
 	return undefined;
 }
 

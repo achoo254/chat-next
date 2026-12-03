@@ -62,10 +62,11 @@ type Template struct {
 	Fields []Field `json:"fields"`
 }
 
-// Value is one field read from a message. Period is the period the
-// field's heading names, else the one the message's header names (a full
-// date before the first number, «Kỳ: Hôm qua (14/03/2026)»), nil when
-// neither names one.
+// Value is one field read from a message. Period is the as-of date the
+// message's header names (a full date before the first number, «Kỳ: Hôm
+// qua (14/03/2026)», or the end of a range) when the field's heading names
+// no period or one holding that date; else the period the heading names
+// (a block about another period); nil when neither names one.
 type Value struct {
 	Key    string
 	Value  string
@@ -136,10 +137,11 @@ func titleOf(lines []line) string {
 	return ""
 }
 
-// headerPeriod is the period of the message's header: the lines before the
-// first one holding a number, the first naming a full date (dd/mm/yyyy,
+// headerPeriod is the as-of date of the message's header: the lines before
+// the first one holding a number, the first naming a full date (dd/mm/yyyy,
 // or a range with one) and labelled «Kỳ» if there is one, else the first
-// naming a full date.
+// naming a full date. A range gives the day it ends: a report's figures are
+// as of the end of the period it covers.
 func headerPeriod(lines []line, ref time.Time) *Period {
 	end := len(lines)
 	for i, l := range lines {
@@ -153,7 +155,7 @@ func headerPeriod(lines []line, ref time.Time) *Period {
 			if labelled && firstWord(l.text) != "kỳ" || !dateRE.MatchString(l.text) {
 				continue
 			}
-			if p, ok := ParsePeriod(l.text, ref); ok {
+			if p, ok := asOf(l.text, ref); ok {
 				return &p
 			}
 		}
@@ -323,17 +325,23 @@ func readField(lines []line, f Field, ref time.Time, header *Period) (Value, boo
 		if unit == "" {
 			unit = f.Unit
 		}
-		v := Value{Key: f.Key, Value: n.Value, Unit: unit}
-		if header != nil {
-			p := *header
-			v.Period = &p
-		}
-		if l.heading >= 0 {
-			if p, ok := ParsePeriod(lines[l.heading].text, ref); ok {
-				v.Period = &p
-			}
-		}
-		return v, true
+		return Value{Key: f.Key, Value: n.Value, Unit: unit, Period: valuePeriod(lines, l, ref, header)}, true
 	}
 	return Value{}, false
+}
+
+// valuePeriod is the period of a value on line l: the header's as-of date
+// unless the line's heading names a period that does not hold it.
+func valuePeriod(lines []line, l line, ref time.Time, header *Period) *Period {
+	if l.heading >= 0 {
+		heading := lines[l.heading].text
+		if p, ok := ParsePeriod(heading, ref); ok && (header == nil || !holds(heading, ref, *header)) {
+			return &p
+		}
+	}
+	if header == nil {
+		return nil
+	}
+	p := *header
+	return &p
 }

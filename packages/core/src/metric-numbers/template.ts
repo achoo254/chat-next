@@ -4,7 +4,7 @@
 // (template.go); both pass the "templates" group of
 // spec/metric-numbers/test-vectors.json, so the web's preview reads exactly
 // what the server will.
-import { hasFullMetricDate, isMetricHeading, metricLabel, metricNumbers, parseMetricPeriod, type MetricDate, type MetricNumber, type MetricPeriod } from "./index.ts";
+import { hasFullMetricDate, isMetricHeading, metricAsOf, metricLabel, metricNumbers, metricPeriodHolds, parseMetricPeriod, type MetricDate, type MetricNumber, type MetricPeriod } from "./index.ts";
 
 export const METRIC_TEMPLATE_MAX_FIELDS = 50;
 const MAX_TEXT_CODE_POINTS = 20000;
@@ -101,9 +101,10 @@ function titleOf(lines: readonly Line[]): string {
 }
 
 /**
- * The period of the message's header: the lines before the first one
+ * The as-of date of the message's header: the lines before the first one
  * holding a number, the first naming a full date and labelled «Kỳ» if there
- * is one, else the first naming a full date.
+ * is one, else the first naming a full date. A range gives the day it ends:
+ * a report's figures are as of the end of the period it covers.
  */
 function headerPeriod(lines: readonly Line[], ref: MetricDate): MetricPeriod | undefined {
 	const end = lines.findIndex((line) => line.numbers.length > 0);
@@ -111,7 +112,7 @@ function headerPeriod(lines: readonly Line[], ref: MetricDate): MetricPeriod | u
 	for (const labelled of [true, false]) {
 		for (const line of header) {
 			if ((labelled && firstWord(line.text) !== "kỳ") || !hasFullMetricDate(line.text)) continue;
-			const period = parseMetricPeriod(line.text, ref);
+			const period = metricAsOf(line.text, ref);
 			if (period !== undefined) return period;
 		}
 	}
@@ -194,8 +195,10 @@ export function metricTextNumbers(text: string): { readonly start: number; reado
 
 /**
  * Reads a template against a message written on ref (the date a heading
- * without a year is taken against). A value's period is its heading's,
- * else the header's (a full date before the first number), else undefined.
+ * without a year is taken against). A value's period is the header's as-of
+ * date (a full date before the first number, or the end of a range) when its
+ * heading names no period or one holding that date; else the heading's (a
+ * block about another period); else undefined.
  */
 export function readMetricTemplate(template: MetricTemplate, text: string, ref: MetricDate): MetricReadResult {
 	const chars = Array.from(text);
@@ -230,13 +233,15 @@ function readField(lines: readonly Line[], field: MetricTemplateField, ref: Metr
 	for (const line of lines) {
 		const n = line.numbers[field.index];
 		if (n === undefined || anchorOf(line) !== field.anchor || blockOf(lines, line) !== field.block) continue;
-		const heading = line.heading < 0 ? undefined : lines[line.heading];
-		return {
-			key: field.key,
-			value: n.value,
-			unit: n.unit === "" ? field.unit : n.unit,
-			period: (heading === undefined ? undefined : parseMetricPeriod(heading.text, ref)) ?? header,
-		};
+		return { key: field.key, value: n.value, unit: n.unit === "" ? field.unit : n.unit, period: valuePeriod(lines, line, ref, header) };
 	}
 	return undefined;
+}
+
+/** The period of a value on a line: the header's as-of date unless the line's heading names a period that does not hold it. */
+function valuePeriod(lines: readonly Line[], line: Line, ref: MetricDate, header: MetricPeriod | undefined): MetricPeriod | undefined {
+	const heading = line.heading < 0 ? undefined : lines[line.heading];
+	const own = heading === undefined ? undefined : parseMetricPeriod(heading.text, ref);
+	if (heading !== undefined && own !== undefined && (header === undefined || !metricPeriodHolds(heading.text, ref, header))) return own;
+	return header;
 }

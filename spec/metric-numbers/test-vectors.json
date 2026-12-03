@@ -1074,19 +1074,19 @@
               "key": "hosting_mtd",
               "value": "26.7",
               "unit": "tr",
-              "period": "2026-03-01"
+              "period": "2026-03-15"
             },
             {
               "key": "cancel",
               "value": "6.4",
               "unit": "tr",
-              "period": "2026-03-01"
+              "period": "2026-03-15"
             },
             {
               "key": "net",
               "value": "14.9",
               "unit": "tr",
-              "period": "2026-03-01"
+              "period": "2026-03-15"
             }
           ],
           "missing": []
@@ -1143,7 +1143,7 @@
               "key": "rev_day",
               "value": "5",
               "unit": "tr",
-              "period": "2026-03-09"
+              "period": "2026-03-15"
             }
           ],
           "missing": []
@@ -1157,6 +1157,203 @@
               "value": "5",
               "unit": "tr",
               "period": ""
+            }
+          ],
+          "missing": []
+        }
+      ]
+    },
+    {
+      "name": "daily, weekly and monthly reports of one bot: values are as of the end of the header period",
+      "sample": "📊 BÁO CÁO KINH DOANH Alpha\n🗓 Kỳ: Hôm qua (02/12/2026)\n\n💰 DOANH THU\n• Hôm qua: 7 tr\n• Cộng dồn tháng: 41 tr\n\n📦 DT THEO DỊCH VỤ (cộng dồn T12/2026)\n• Dịch vụ A: 20 tr\n• Dịch vụ B: 9 tr\n\n🎯 KPI THÁNG 11/2026\n• Đạt: 95 %",
+      "marks": [
+        {
+          "key": "rev_day",
+          "needle": "7 tr"
+        },
+        {
+          "key": "rev_mtd",
+          "needle": "41 tr"
+        },
+        {
+          "key": "svc_a",
+          "needle": "20 tr"
+        },
+        {
+          "key": "kpi",
+          "needle": "95 %"
+        }
+      ],
+      "title": "báo cáo kinh doanh alpha",
+      "fields": [
+        {
+          "key": "rev_day",
+          "anchor": "hôm qua",
+          "block": "doanh thu",
+          "index": 0,
+          "unit": "tr",
+          "label": "hôm qua"
+        },
+        {
+          "key": "rev_mtd",
+          "anchor": "cộng dồn tháng",
+          "block": "doanh thu",
+          "index": 0,
+          "unit": "tr",
+          "label": "cộng dồn tháng"
+        },
+        {
+          "key": "svc_a",
+          "anchor": "dịch vụ a",
+          "block": "dt theo dịch vụ cộng dồn",
+          "index": 0,
+          "unit": "tr",
+          "label": "dịch vụ a"
+        },
+        {
+          "key": "kpi",
+          "anchor": "đạt",
+          "block": "kpi tháng",
+          "index": 0,
+          "unit": "%",
+          "label": "đạt"
+        }
+      ],
+      "ref": "2026-12-03",
+      "reads": [
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\n🗓 Kỳ: Hôm qua (02/12/2026)\n\n💰 DOANH THU\n• Hôm qua: 8 tr\n• Cộng dồn tháng: 43 tr\n\n📦 DT THEO DỊCH VỤ (cộng dồn T12/2026)\n• Dịch vụ A: 21 tr\n• Dịch vụ B: 9 tr\n\n🎯 KPI THÁNG 11/2026\n• Đạt: 96 %",
+          "status": "read",
+          "values": [
+            {
+              "key": "rev_day",
+              "value": "8",
+              "unit": "tr",
+              "period": "2026-12-02"
+            },
+            {
+              "key": "rev_mtd",
+              "value": "43",
+              "unit": "tr",
+              "period": "2026-12-02"
+            },
+            {
+              "key": "svc_a",
+              "value": "21",
+              "unit": "tr",
+              "period": "2026-12-02"
+            },
+            {
+              "key": "kpi",
+              "value": "96",
+              "unit": "%",
+              "period": "2026-11-01"
+            }
+          ],
+          "missing": []
+        },
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\n🗓 Kỳ: Tuần qua (22/11/2026 - 28/11/2026)\n\n💰 DOANH THU\n• Tuần qua: 90 tr\n• Cộng dồn tháng: 300 tr\n\n📦 DT THEO DỊCH VỤ (cộng dồn T11/2026)\n• Dịch vụ A: 150 tr\n• Dịch vụ B: 60 tr\n\n🎯 KPI THÁNG 11/2026\n• Đạt: 88 %",
+          "status": "read",
+          "values": [
+            {
+              "key": "rev_mtd",
+              "value": "300",
+              "unit": "tr",
+              "period": "2026-11-28"
+            },
+            {
+              "key": "svc_a",
+              "value": "150",
+              "unit": "tr",
+              "period": "2026-11-28"
+            },
+            {
+              "key": "kpi",
+              "value": "88",
+              "unit": "%",
+              "period": "2026-11-28"
+            }
+          ],
+          "missing": []
+        },
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\n🗓 Kỳ: Tháng qua (01/11/2026 - 30/11/2026)\n\n💰 DOANH THU\n• Tháng qua: 380 tr\n• Cộng dồn tháng: 380 tr\n\n📦 DT THEO DỊCH VỤ (cộng dồn T11/2026)\n• Dịch vụ A: 190 tr\n• Dịch vụ B: 70 tr\n\n🎯 KPI THÁNG 11/2026\n• Đạt: 90 %",
+          "status": "read",
+          "values": [
+            {
+              "key": "rev_mtd",
+              "value": "380",
+              "unit": "tr",
+              "period": "2026-11-30"
+            },
+            {
+              "key": "svc_a",
+              "value": "190",
+              "unit": "tr",
+              "period": "2026-11-30"
+            },
+            {
+              "key": "kpi",
+              "value": "90",
+              "unit": "%",
+              "period": "2026-11-30"
+            }
+          ],
+          "missing": []
+        },
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\n🗓 Kỳ: Tuần qua (29/12 - 04/01/2027)\n\n💰 DOANH THU\n• Tuần qua: 30 tr\n• Cộng dồn tháng: 12 tr\n\n📦 DT THEO DỊCH VỤ (cộng dồn T12/2026)\n• Dịch vụ A: 6 tr\n• Dịch vụ B: 2 tr\n\n🎯 KPI THÁNG 1/2027\n• Đạt: 70 %",
+          "status": "read",
+          "values": [
+            {
+              "key": "rev_mtd",
+              "value": "12",
+              "unit": "tr",
+              "period": "2027-01-04"
+            },
+            {
+              "key": "svc_a",
+              "value": "6",
+              "unit": "tr",
+              "period": "2026-12-01"
+            },
+            {
+              "key": "kpi",
+              "value": "70",
+              "unit": "%",
+              "period": "2027-01-04"
+            }
+          ],
+          "missing": []
+        },
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\n\n💰 DOANH THU\n• Hôm qua: 7 tr\n• Cộng dồn tháng: 41 tr\n\n📦 DT THEO DỊCH VỤ (cộng dồn T12/2026)\n• Dịch vụ A: 20 tr\n• Dịch vụ B: 9 tr\n\n🎯 KPI THÁNG 11/2026\n• Đạt: 95 %",
+          "status": "read",
+          "values": [
+            {
+              "key": "rev_day",
+              "value": "7",
+              "unit": "tr",
+              "period": ""
+            },
+            {
+              "key": "rev_mtd",
+              "value": "41",
+              "unit": "tr",
+              "period": ""
+            },
+            {
+              "key": "svc_a",
+              "value": "20",
+              "unit": "tr",
+              "period": "2026-12-01"
+            },
+            {
+              "key": "kpi",
+              "value": "95",
+              "unit": "%",
+              "period": "2026-11-01"
             }
           ],
           "missing": []

@@ -10,7 +10,7 @@ import { navigate, paths } from "../router.tsx";
 import type { Point, RawItem } from "./metrics-api.ts";
 import { sourceName, useBoard, useLoad } from "./metrics-data.ts";
 import { FileViewDialog } from "./metrics-feed-dialogs.tsx";
-import { formatDay, formatValue, parseDay, todayInSaigon, typedDecimal } from "./metrics-model.ts";
+import { formatDay, formatValue, parseDay, todayInSaigon, typedDecimal, valuePeriodLabel } from "./metrics-model.ts";
 
 type Filter = "all" | "unmatched" | "conflicts" | "manual";
 
@@ -122,7 +122,10 @@ function PointList({ filter, sourceId }: { filter: Exclude<Filter, "unmatched">;
 							const m = metricOf(p.metricId);
 							return (
 								<tr key={p.id}>
-									<td>{when(p.periodStart, locale, m?.settings.period === "point")}</td>
+									<td>
+										{(m === undefined ? null : valuePeriodLabel(copy.period, m.settings.period, todayInSaigon(new Date(p.periodStart)))) ??
+											when(p.periodStart, locale, m?.settings.period === "point")}
+									</td>
 									<td>{m?.settings.name ?? copy.none}</td>
 									<td className="n">{formatValue(p.value, m?.settings.unit ?? "", locale)}</td>
 									<td className="mb-wide mb-src">{sourceName(sources, p.sourceId)}</td>

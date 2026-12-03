@@ -45,6 +45,38 @@ export function periodStart(d: Day, view: ViewPeriod): Day {
 	}
 }
 
+/** The period wording of the screens' copy (copy.period). */
+export interface PeriodWords {
+	readonly day: (d: number, m: number, y: number) => string;
+	readonly week: (d: number, m: number, y: number) => string;
+	readonly month: (m: number, y: number) => string;
+	readonly quarter: (q: number, y: number) => string;
+}
+
+/** The view period holding d in words: «2/12/2026», «Tuần từ 30/11/2026», «Tháng 12/2026», «Quý 4/2026». */
+export function periodLabel(words: PeriodWords, view: ViewPeriod, d: Day): string {
+	const s = periodStart(d, view);
+	switch (view) {
+		case "day":
+			return words.day(s.day, s.month, s.year);
+		case "week":
+			return words.week(s.day, s.month, s.year);
+		case "month":
+			return words.month(s.month, s.year);
+		case "quarter":
+			return words.quarter(Math.floor((s.month - 1) / 3) + 1, s.year);
+	}
+}
+
+/**
+ * The period of a stored value of a week, month or quarter metric in words
+ * («Tháng 12/2026», not its first day, which reads as a value of that day);
+ * null for a day or point metric, whose values are shown by their date.
+ */
+export function valuePeriodLabel(words: PeriodWords, period: MetricPeriod, start: Day): string | null {
+	return period === "day" || period === "point" ? null : periodLabel(words, period, start);
+}
+
 /** The start of the view period `steps` periods after (or before, negative) the one holding d. */
 export function shiftPeriod(d: Day, view: ViewPeriod, steps: number): Day {
 	const start = periodStart(d, view);

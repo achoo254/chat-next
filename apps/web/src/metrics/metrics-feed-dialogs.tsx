@@ -7,7 +7,7 @@ import { DialogHead, Modal } from "../messaging/ui/parts.tsx";
 import { SheetGrid, UploadVersion, WebhookUrl } from "./add-feed-steps.tsx";
 import type { Source } from "./metrics-api.ts";
 import { useBoard, useLoad } from "./metrics-data.ts";
-import { formatDay, formatValue, todayInSaigon } from "./metrics-model.ts";
+import { formatDay, formatValue, parseDay, todayInSaigon, valuePeriodLabel } from "./metrics-model.ts";
 
 /** The number of versions a file source keeps (package metrics MaxFileVersions). */
 const KEPT_VERSIONS = 10;
@@ -207,6 +207,12 @@ export function NotesDialog({ source, onClose }: { source: Source; onClose: () =
 	const [text, setText] = useState("");
 	const [busy, setBusy] = useState(false);
 	const metricName = (mid: number): string => metrics.find((m) => m.id === mid)?.settings.name ?? "";
+	/** A note's or a log entry's period: in words for a week, month or quarter metric, else its date. */
+	const periodOf = (mid: number, start: string): string => {
+		const period = metrics.find((m) => m.id === mid)?.settings.period;
+		const day = parseDay(start);
+		return (period === undefined || day === null ? null : valuePeriodLabel(copy.period, period, day)) ?? start;
+	};
 	const done = () => {
 		setBusy(false);
 		setChanges((n) => n + 1);
@@ -270,7 +276,7 @@ export function NotesDialog({ source, onClose }: { source: Source; onClose: () =
 								<li key={n.id} className="mb-list-item">
 									<div className="mb-grow">
 										<b>
-											{n.periodStart}
+											{periodOf(n.metricId, n.periodStart)}
 											{n.metricId !== 0 && ` · ${metricName(n.metricId)}`}
 										</b>
 										<div className="mb-small">{n.text}</div>
@@ -293,7 +299,7 @@ export function NotesDialog({ source, onClose }: { source: Source; onClose: () =
 									<span className="mb-muted">{when(e.at, locale)}</span>
 									<span className="mb-grow">
 										{e.kind === "value" ? copy.feeds.logKinds.value(formatValue(e.value, "", locale)) : copy.feeds.logKinds[e.kind]()}
-										{` · ${e.periodStart}`}
+										{` · ${periodOf(e.metricId, e.periodStart)}`}
 										{e.metricId !== 0 && ` · ${metricName(e.metricId)}`}
 									</span>
 								</li>

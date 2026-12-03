@@ -108,6 +108,8 @@ func colonOutsideParens(s string) bool {
 
 // Period is a period named in a heading: Kind "day", "month" or
 // "quarter", starting on Year-Month-Day (a range is the day it starts).
+// A message's header gives a day period on its as-of date instead
+// (asOf).
 type Period struct {
 	Kind             string
 	Year, Month, Day int
@@ -135,6 +137,68 @@ var (
 // a quarter (quý 4/2026, Q4), a month with a year (tháng 11/2026, T11/2026,
 // 11/2026), a month (tháng 11, T11), a day (23/11).
 func ParsePeriod(heading string, ref time.Time) (Period, bool) {
+	p, _, ok := parseSpan(heading, ref)
+	return p, ok
+}
+
+// asOf is the date a header line's values are as of: the end of a range
+// it names, else the start of the period it names, as a day period.
+func asOf(header string, ref time.Time) (Period, bool) {
+	p, last, ok := parseSpan(header, ref)
+	if !ok {
+		return Period{}, false
+	}
+	if p.Kind == "day" {
+		p.Year, p.Month, p.Day = last.Year(), int(last.Month()), last.Day()
+	}
+	return p, true
+}
+
+// holds reports whether the period a heading names (its whole range, month
+// or quarter) holds a day.
+func holds(heading string, ref time.Time, day Period) bool {
+	p, last, ok := parseSpan(heading, ref)
+	if !ok {
+		return false
+	}
+	d := time.Date(day.Year, time.Month(day.Month), day.Day, 0, 0, 0, 0, time.UTC)
+	first := time.Date(p.Year, time.Month(p.Month), p.Day, 0, 0, 0, 0, time.UTC)
+	return !d.Before(first) && !d.After(last)
+}
+
+// parseSpan is ParsePeriod with the last day of the period: the day itself,
+// the end of a range (in the start's year, or the next when it falls
+// earlier in the calendar; the start's day when the end is not a date),
+// the last day of a month or a quarter.
+func parseSpan(heading string, ref time.Time) (Period, time.Time, bool) {
+	p, ok, rangeEnd := parseStart(heading, ref)
+	if !ok {
+		return Period{}, time.Time{}, false
+	}
+	first := time.Date(p.Year, time.Month(p.Month), p.Day, 0, 0, 0, 0, time.UTC)
+	switch p.Kind {
+	case "month":
+		return p, first.AddDate(0, 1, -1), true
+	case "quarter":
+		return p, first.AddDate(0, 3, -1), true
+	}
+	if rangeEnd == nil {
+		return p, first, true
+	}
+	em, ed := rangeEnd[0], rangeEnd[1]
+	ey := p.Year
+	if em < p.Month || em == p.Month && ed < p.Day {
+		ey++
+	}
+	if em < 1 || em > 12 || ed < 1 || ed > daysIn(ey, em) {
+		return p, first, true
+	}
+	return p, time.Date(ey, time.Month(em), ed, 0, 0, 0, 0, time.UTC), true
+}
+
+// parseStart finds the period a heading names and, for a range, the month
+// and day it ends on.
+func parseStart(heading string, ref time.Time) (Period, bool, []int) {
 	s := norm.NFC.String(strings.ToLower(heading))
 	num := func(v string) int {
 		n, err := strconv.Atoi(v)
@@ -177,9 +241,11 @@ func ParsePeriod(heading string, ref time.Time) (Period, bool) {
 		return Period{Kind: "quarter", Year: y, Month: (q-1)*3 + 1, Day: 1}, true
 	}
 	if m := rangeRE.FindStringSubmatch(s); m != nil {
+		var p Period
+		var ok bool
 		switch {
 		case m[3] != "":
-			return day(num(m[3]), num(m[2]), num(m[1]), true)
+			p, ok = day(num(m[3]), num(m[2]), num(m[1]), true)
 		case m[6] != "":
 			// Only the end has a year: a range across New Year starts in
 			// the year before.
@@ -187,30 +253,37 @@ func ParsePeriod(heading string, ref time.Time) (Period, bool) {
 			if num(m[2]) > num(m[5]) || num(m[2]) == num(m[5]) && num(m[1]) > num(m[4]) {
 				y--
 			}
-			return day(y, num(m[2]), num(m[1]), true)
+			p, ok = day(y, num(m[2]), num(m[1]), true)
 		default:
-			return day(0, num(m[2]), num(m[1]), false)
+			p, ok = day(0, num(m[2]), num(m[1]), false)
 		}
+		return p, ok, []int{num(m[5]), num(m[4])}
 	}
 	if m := dateRE.FindStringSubmatch(s); m != nil {
-		return day(num(m[3]), num(m[2]), num(m[1]), true)
+		p, ok := day(num(m[3]), num(m[2]), num(m[1]), true)
+		return p, ok, nil
 	}
 	if m := quarterYearRE.FindStringSubmatch(s); m != nil {
-		return quarter(num(m[2]), num(m[1]), true)
+		p, ok := quarter(num(m[2]), num(m[1]), true)
+		return p, ok, nil
 	}
 	if m := quarterRE.FindStringSubmatch(s); m != nil {
-		return quarter(0, num(m[1]), false)
+		p, ok := quarter(0, num(m[1]), false)
+		return p, ok, nil
 	}
 	if m := monthYearRE.FindStringSubmatch(s); m != nil {
-		return month(num(m[2]), num(m[1]), true)
+		p, ok := month(num(m[2]), num(m[1]), true)
+		return p, ok, nil
 	}
 	if m := monthRE.FindStringSubmatch(s); m != nil {
-		return month(0, num(m[1]), false)
+		p, ok := month(0, num(m[1]), false)
+		return p, ok, nil
 	}
 	if m := dayMonthRE.FindStringSubmatch(s); m != nil {
-		return day(0, num(m[2]), num(m[1]), false)
+		p, ok := day(0, num(m[2]), num(m[1]), false)
+		return p, ok, nil
 	}
-	return Period{}, false
+	return Period{}, false, nil
 }
 
 func daysIn(year, month int) int {

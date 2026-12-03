@@ -11,13 +11,16 @@ import {
 	moveItem,
 	nextFieldKey,
 	parseDay,
+	periodLabel,
 	periodLength,
 	periodRunning,
 	periodStart,
 	shiftPeriod,
 	todayInSaigon,
 	typedDecimal,
+	valuePeriodLabel,
 } from "../../src/metrics/metrics-model.ts";
+import { viMetrics } from "../../src/metrics/copy-vi.ts";
 import { parseMetricsView } from "../../src/metrics/metrics-paths.ts";
 
 // Every number below is made up.
@@ -61,6 +64,24 @@ describe("periods", () => {
 	});
 	it("takes today in Asia/Saigon", () => {
 		expect(formatDay(todayInSaigon(new Date("2026-11-30T18:30:00Z")))).toBe("2026-12-01");
+	});
+});
+
+describe("period labels", () => {
+	const words = viMetrics.period;
+	it("names the period holding a day", () => {
+		expect(periodLabel(words, "day", { year: 2026, month: 12, day: 2 })).toBe("2/12/2026");
+		expect(periodLabel(words, "week", { year: 2026, month: 12, day: 3 })).toBe("Tuần từ 30/11/2026");
+		expect(periodLabel(words, "month", { year: 2026, month: 12, day: 2 })).toBe("Tháng 12/2026");
+		expect(periodLabel(words, "quarter", { year: 2026, month: 11, day: 1 })).toBe("Quý 4/2026");
+	});
+	it("shows a week, month or quarter value as its period, a day or point value by its date", () => {
+		const start = { year: 2026, month: 12, day: 1 };
+		expect(valuePeriodLabel(words, "month", start)).toBe("Tháng 12/2026");
+		expect(valuePeriodLabel(words, "quarter", { year: 2026, month: 10, day: 1 })).toBe("Quý 4/2026");
+		expect(valuePeriodLabel(words, "week", { year: 2026, month: 11, day: 30 })).toBe("Tuần từ 30/11/2026");
+		expect(valuePeriodLabel(words, "day", start)).toBeNull();
+		expect(valuePeriodLabel(words, "point", start)).toBeNull();
 	});
 });
 
