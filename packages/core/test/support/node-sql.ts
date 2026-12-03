@@ -1,7 +1,13 @@
 // SqlDriver over node:sqlite for tests. Databases live in memory and survive
 // close() (like files on disk) until destroy(), so a test can "restart" the
 // app on the same data.
-import { DatabaseSync, type StatementSync } from "node:sqlite";
+import { createRequire } from "node:module";
+import type { DatabaseSync as Database, StatementSync } from "node:sqlite";
+
+// Loaded through require: Node 22 leaves prefix-only modules such as node:sqlite out of
+// builtinModules, so Vite (the web tests run under jsdom) would try to bundle a static import.
+const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
+type DatabaseSync = Database;
 import type { SqlDriver, SqlDriverFactory, SqlParams, SqlRow, SqlStatement } from "@achoo254/chat-platform";
 
 class NodeSqlDriver implements SqlDriver {
