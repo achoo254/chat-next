@@ -368,6 +368,9 @@ func (st *sourceState) writePoints(ctx context.Context, tx pgx.Tx, itemID, seq i
 		var old string
 		var owner *int64
 		var manual bool
+		if err := clearFilled(ctx, tx, p.metricID, st.ref.ID, p.start); err != nil {
+			return err
+		}
 		err := tx.QueryRow(ctx, `
 			SELECT id, value::text, raw_item_id, manual FROM metrics.points
 			WHERE metric_id = $1 AND source_id = $2 AND period_start = $3 FOR UPDATE`,
@@ -439,6 +442,9 @@ func (st *sourceState) writePoints(ctx context.Context, tx pgx.Tx, itemID, seq i
 	}
 	for metricID, starts := range touched {
 		if err := refreshConflicts(ctx, tx, metricID, starts); err != nil {
+			return err
+		}
+		if err := refreshFills(ctx, tx, metricID); err != nil {
 			return err
 		}
 	}

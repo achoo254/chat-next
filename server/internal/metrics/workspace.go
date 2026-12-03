@@ -55,6 +55,9 @@ func (s *Service) DeleteSource(ctx context.Context, owner, sourceID int64) error
 			if err := refreshConflicts(ctx, tx, id, nil); err != nil {
 				return err
 			}
+			if err := refreshFills(ctx, tx, id); err != nil {
+				return err
+			}
 		}
 		return nil
 	})

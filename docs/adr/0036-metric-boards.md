@@ -65,6 +65,12 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
     trước là phần trăm; kỳ trước bằng 0 thì là «mới», không bao giờ là vô cực. Luỹ kế năm tính từ 1/1. Phần trăm mục tiêu chỉ có khi kỳ xem bằng
     kỳ của chỉ số, hoặc chỉ số lấy giá trị cuối. Số cộng bằng số hữu tỉ chính xác, chỉ tỷ lệ phần trăm mới thành số thực.
   - Nhập tay và sửa tay ghi `point_edits` với người sửa là chủ bảng; nguồn không bao giờ ghi đè giá trị nhập tay.
+  - *Ngày điền từ luỹ kế (bổ sung 03/12/2026, migration `0110`).* Chỉ số ngày cộng dồn (`day`, `sum`) có thể điền những ngày nó không có giá trị
+    từ một chỉ số luỹ kế tháng (`day`, `last`) qua `metrics.fill_from`: giá trị ngày đó là luỹ kế của ngày trừ luỹ kế trước đó (luỹ kế gần nhất
+    trong tháng cộng các giá trị ngày từ đó, đầu tháng là 0); ngày có cả hai thì luỹ kế của chính báo cáo thay tổng đã cộng. Báo cáo tuần chỉ có
+    luỹ kế nên cả tuần dồn vào ngày của báo cáo, nhưng tổng tháng luôn đúng. Giá trị điền là `points.derived`, mang nguồn và tin của luỹ kế,
+    được dựng lại mỗi khi một trong hai chỉ số đổi, nhường chỗ cho giá trị đọc được hay nhập tay cùng ngày, và mất khi chỉ số luỹ kế bị xoá.
+    Chưa có ô chỉnh trên giao diện: đặt bằng dữ liệu, và giao diện chưa phân biệt ngày điền.
   - Cảnh báo, mỗi lý do một dòng trong `metrics.alerts`, tự đóng khi hết lý do: nguồn im lặng quá `silence_after` (chưa đặt thì gấp đôi trung vị
     khoảng cách giữa các mục gần nhất, cần ít nhất 3 mục; nguồn chuyển `silent` rồi về `ok`); biến động: kỳ mới nhất của chỉ số lệch kỳ liền
     trước của chính nó từ ngưỡng trở lên (so tháng với tháng cho chỉ số theo tháng; điểm không có kỳ nên không xét); lỗi mẫu: hai mục gần nhất mà

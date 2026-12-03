@@ -458,6 +458,9 @@ func (s *Service) SetPoint(ctx context.Context, owner, metricID, sourceID int64,
 		start := bucketStart(time.Date(day.Year(), day.Month(), day.Day(), 12, 0, 0, 0, saigon), period)
 		var id int64
 		var old string
+		if err := clearFilled(ctx, tx, metricID, sourceID, start); err != nil {
+			return err
+		}
 		err = tx.QueryRow(ctx, `
 			SELECT id, value::text FROM metrics.points WHERE metric_id = $1 AND source_id = $2 AND period_start = $3 FOR UPDATE`,
 			metricID, sourceID, start).Scan(&id, &old)
@@ -487,6 +490,9 @@ func (s *Service) SetPoint(ctx context.Context, owner, metricID, sourceID int64,
 			return err
 		}
 		if err := refreshConflicts(ctx, tx, metricID, []time.Time{start}); err != nil {
+			return err
+		}
+		if err := refreshFills(ctx, tx, metricID); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `

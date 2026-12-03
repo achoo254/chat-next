@@ -146,4 +146,28 @@ func TestMetricsMigration(t *testing.T) {
 	if n := tables(); n != 13 {
 		t.Fatalf("tables at 107: %d", n)
 	}
+
+	// A metric filling its days from a running total keeps 0110 from going
+	// down; a metric cannot fill from itself.
+	if _, err := provider.UpTo(ctx, 110); err != nil {
+		t.Fatalf("up to 110: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO metrics.metrics (board_id, name, period) SELECT id, 'Daily', 'day' FROM metrics.boards;
+		INSERT INTO metrics.metrics (board_id, name, period, aggregate) SELECT id, 'To date', 'day', 'last' FROM metrics.boards;
+		UPDATE metrics.metrics SET fill_from = (SELECT id FROM metrics.metrics WHERE name = 'To date') WHERE name = 'Daily'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE metrics.metrics SET fill_from = id WHERE name = 'To date'`); err == nil {
+		t.Fatal("a metric filling from itself")
+	}
+	if _, err := provider.DownTo(ctx, 109); err == nil {
+		t.Fatal("went down with a metric filling its days")
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE metrics.metrics SET fill_from = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 109); err != nil {
+		t.Fatalf("down to 109 once no metric fills: %v", err)
+	}
 }

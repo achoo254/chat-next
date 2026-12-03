@@ -363,6 +363,11 @@ func (s *Service) DeleteMetric(ctx context.Context, owner, metricID int64) error
 		if _, err := ownedMetric(ctx, tx, owner, metricID, true); err != nil {
 			return err
 		}
+		// Days filled from this metric go with it (filling stops).
+		if _, err := tx.Exec(ctx, `
+			DELETE FROM metrics.points p USING metrics.metrics m WHERE m.fill_from = $1 AND p.metric_id = m.id AND p.derived`, metricID); err != nil {
+			return fmt.Errorf("metrics: drop filled days: %w", err)
+		}
 		if _, err := tx.Exec(ctx, `DELETE FROM metrics.metrics WHERE id = $1`, metricID); err != nil {
 			return fmt.Errorf("metrics: delete metric: %w", err)
 		}
@@ -489,6 +494,9 @@ func dropSourceValues(ctx context.Context, tx pgx.Tx, metricID, sourceID int64, 
 		return fmt.Errorf("metrics: drop source values: %w", err)
 	}
 	if err := refreshConflicts(ctx, tx, metricID, starts); err != nil {
+		return err
+	}
+	if err := refreshFills(ctx, tx, metricID); err != nil {
 		return err
 	}
 	if reread {
