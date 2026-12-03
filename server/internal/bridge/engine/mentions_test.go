@@ -126,3 +126,26 @@ func TestAMentionByIdOfSomeoneNeverMetStaysText(t *testing.T) {
 		t.Fatalf("mentions = %v, want none", got)
 	}
 }
+
+// An edit that adds a mention keeps it, even of someone who never wrote in that chat.
+func TestAnEditThatAddsAMentionByIdKeepsIt(t *testing.T) {
+	e := newEnv(t)
+	g1, g2 := e.group("g1"), e.group("g2")
+	early := e.msg("m1", lan, "chào", 1)
+	early.Conversation = "g2"
+	e.fake.AddHistory("g2", early)
+	chat2 := e.enable(g2, 100)
+	e.waitTexts(chat2, []string{"chào"})
+	e.fake.AddHistory("g1", e.msg("m2", minh, "xem", 2))
+	chat1 := e.enable(g1, 100)
+	e.waitTexts(chat1, []string{"xem"})
+	e.eventually(func() bool { return e.backfillDone(chat1) }, func() string { return "no backfill" })
+	edited := e.msg("m2", minh, "@Lan xem", 2)
+	edited.Version = 2
+	edited.Entities = []bridge.Entity{{Kind: "mention", Offset: 0, Length: 4, Mention: lan.ID}}
+	e.fake.Push(bridge.Event{Edit: &bridge.Edit{Message: edited}})
+	e.waitTexts(chat1, []string{"@Lan xem"})
+	if got := e.mentionsOf(chat1, e.seqOf(chat1, "m2")); len(got) != 1 || got[0] == 0 || got[0] == e.owner {
+		t.Fatalf("mentions after the edit = %v", got)
+	}
+}

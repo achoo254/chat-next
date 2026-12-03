@@ -130,12 +130,15 @@ func (b *peerBook) participantOf(p tg.PeerClass, self int64) bridge.Participant 
 }
 
 // sender is who sent a message: the sender Telegram names (when it can be
-// read), otherwise the person on the other side of a private chat (or the owner
+// read; the owner for their own message), otherwise the person on the other side of a private chat (or the owner
 // for their own messages), otherwise the group or channel the message is in.
 func (b *peerBook) sender(m *tg.Message, self int64) bridge.Participant {
 	if from, ok := m.GetFromID(); ok {
 		if p := b.participantOf(from, self); p.ID != "" {
 			return p
+		}
+		if m.Out {
+			return bridge.Participant{ID: strconv.FormatInt(self, 10), IsSelf: true, Name: "me"}
 		}
 	}
 	if peer, ok := m.PeerID.(*tg.PeerUser); ok {

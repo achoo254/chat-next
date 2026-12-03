@@ -232,9 +232,9 @@ func TestMapMessageNeverFilesUnidentifiedSendersUnderOneStandIn(t *testing.T) {
 		m.SetFromID(&tg.PeerChat{ChatID: from})
 		return m
 	}
-	a, _ := newPeerBook().mapMessage(fromGroup(3, 3), selfID)
-	b, _ := newPeerBook().mapMessage(fromGroup(4, 4), selfID)
-	if a.From.ID != "chat:3" || b.From.ID != "chat:4" || !a.From.NameUnknown || a.From.IsSelf {
+	a, _ := newPeerBook().mapMessage(fromGroup(3, 8), selfID)
+	b, _ := newPeerBook().mapMessage(fromGroup(3, 9), selfID)
+	if a.From.ID != "chat:8" || b.From.ID != "chat:9" || !a.From.NameUnknown || a.From.IsSelf {
 		t.Fatalf("senders = %+v, %+v", a.From, b.From)
 	}
 	odd := &tg.Message{ID: 6, PeerID: &tg.PeerChat{ChatID: 3}, Message: "x"}
@@ -242,6 +242,10 @@ func TestMapMessageNeverFilesUnidentifiedSendersUnderOneStandIn(t *testing.T) {
 	m, ok := newPeerBook().mapMessage(odd, selfID)
 	if !ok || m.From.ID != "chat:3" {
 		t.Fatalf("a sender that cannot be read = %+v, want the conversation", m.From)
+	}
+	odd.Out = true
+	if own, _ := newPeerBook().mapMessage(odd, selfID); !own.From.IsSelf {
+		t.Fatalf("the owner's own message with a sender that cannot be read = %+v, want the owner", own.From)
 	}
 }
 
@@ -262,5 +266,9 @@ func TestReactionsAndServiceLinesSkipUnidentifiedPeers(t *testing.T) {
 	line, ok := b.mapService(s, selfID)
 	if !ok || line.From.ID != "chat:3" {
 		t.Fatalf("service line from = %+v (ok %v), want the conversation", line.From, ok)
+	}
+	s.Out = true
+	if own, _ := b.mapService(s, selfID); !own.From.IsSelf {
+		t.Fatalf("the owner's own service line = %+v, want the owner", own.From)
 	}
 }

@@ -76,6 +76,19 @@ func (r *runner) knownPerson(ctx context.Context, participantID string) (int64, 
 	return id, true, nil
 }
 
+// addMentioned makes the people m mentions members of the chat, for a new message or an
+// edit: Chat keeps a mention only of a member. The owner is one already.
+func (r *runner) addMentioned(ctx context.Context, it *chat.ImportTx, m bridge.Message) error {
+	for _, pid := range mentionedIDs(m) {
+		if id, ok := r.puppets[pid]; ok && id != r.account.OwnerID {
+			if err := it.AddMember(ctx, id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // mentionedIDs are the people a message mentions: those the adapter sent along and
 // those its mention entities point at, each once.
 func mentionedIDs(m bridge.Message) []string {

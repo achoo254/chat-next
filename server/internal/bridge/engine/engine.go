@@ -767,13 +767,8 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 				return err
 			}
 		}
-		// Someone the message mentions is a member there too: Chat keeps a mention only of a member.
-		for _, pid := range mentionedIDs(m) {
-			if id, ok := r.puppets[pid]; ok && id != r.account.OwnerID {
-				if err := it.AddMember(ctx, id); err != nil {
-					return err
-				}
-			}
+		if err := r.addMentioned(ctx, it, m); err != nil {
+			return err
 		}
 		if a := actions[m.ID]; a != nil {
 			imports[i] = chat.ImportMessage{FromID: from, Date: m.Date, Content: &appv1.Message{Action: a}, TopicID: topicIDs[m.Topic]}
@@ -1003,6 +998,9 @@ func (r *runner) applyEdit(ctx context.Context, it *chat.ImportTx, k messageKey,
 			edit.Content = &appv1.Message{}
 		}
 		edit.Content.Location, edit.Content.Contact = locationContent(m.Location), contactContent(m.Contact)
+	}
+	if err := r.addMentioned(ctx, it, m); err != nil {
+		return err
 	}
 	if _, err := it.Edit(ctx, have.Seq, edit); err != nil {
 		return err
