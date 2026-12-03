@@ -405,13 +405,23 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	if kbSvc != nil && cfg.KBShareOrigin != "" {
 		// The share site: its own routes only, never the chat's session.
-		shareSite, err := share.New(share.Config{Origin: cfg.KBShareOrigin, KB: kbSvc, Limiter: limiter,
-			TicketKey: share.TicketKey(cfg.SessionKey), Logger: logger.With("component", "kb-share")})
+		shareCfg := share.Config{Origin: cfg.KBShareOrigin, KB: kbSvc, Limiter: limiter, ViewerOrigin: cfg.KBViewerOrigin,
+			TicketKey: share.TicketKey(cfg.SessionKey), Logger: logger.With("component", "kb-share")}
+		shareSite, err := share.New(shareCfg)
 		if err != nil {
 			cancel()
 			return nil, err
 		}
 		hosts = append(hosts, hostRoute{strings.TrimPrefix(cfg.KBShareOrigin, "https://"), shareSite})
+		if cfg.KBViewerOrigin != "" {
+			// The Office viewer's own host: its frame, files and code only.
+			viewer, err := share.NewViewer(shareCfg)
+			if err != nil {
+				cancel()
+				return nil, err
+			}
+			hosts = append(hosts, hostRoute{strings.TrimPrefix(cfg.KBViewerOrigin, "https://"), viewer})
+		}
 	}
 	var appHandler http.Handler = mux
 	if cfg.Env == config.EnvProduction && cfg.PublicURL != nil {

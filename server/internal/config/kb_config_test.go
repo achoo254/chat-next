@@ -86,6 +86,24 @@ func TestLoadKnowledgeBase(t *testing.T) {
 	if _, err := Load(lookupFrom(withShare)); err == nil || !strings.Contains(err.Error(), "KB_SHARE_ORIGIN") {
 		t.Fatalf("share site on the chat's host: %v", err)
 	}
+	withViewer := enabled()
+	withViewer["KB_SHARE_ORIGIN"] = "https://kb.example"
+	withViewer["KB_OFFICE_VIEWER_ORIGIN"] = "https://View.example-other"
+	if cfg, err := Load(lookupFrom(withViewer)); err != nil || cfg.KBViewerOrigin != "https://view.example-other" {
+		t.Fatalf("Office viewer: %q %v", cfg.KBViewerOrigin, err)
+	}
+	for name, bad := range map[string]string{"share host": "https://KB.example", "chat host": strings.TrimSuffix(withViewer["CHAT_PUBLIC_URL"], "/"),
+		"http": "http://view.example-other", "path": "https://view.example-other/o"} {
+		withViewer["KB_OFFICE_VIEWER_ORIGIN"] = bad
+		if _, err := Load(lookupFrom(withViewer)); err == nil || !strings.Contains(err.Error(), "KB_OFFICE_VIEWER_ORIGIN") {
+			t.Fatalf("viewer on %s: %v", name, err)
+		}
+	}
+	noShare := enabled()
+	noShare["KB_OFFICE_VIEWER_ORIGIN"] = "https://view.example-other"
+	if _, err := Load(lookupFrom(noShare)); err == nil || !strings.Contains(err.Error(), "KB_OFFICE_VIEWER_ORIGIN") {
+		t.Fatalf("viewer without the share site: %v", err)
+	}
 	offShare := validEnv()
 	offShare["KB_SHARE_ORIGIN"] = "https://kb.example"
 	if _, err := Load(lookupFrom(offShare)); err == nil || !strings.Contains(err.Error(), "KB_SHARE_ORIGIN") {

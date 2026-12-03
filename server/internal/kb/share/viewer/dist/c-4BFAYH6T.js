@@ -1,0 +1,1 @@
+function f(r,n,e,t){for(let u=r+n;u>=0&&u<t;u+=n)if(!e(u))return u;return r}function i(r,n,e){if(e===0||!n(r))return r;let t=f(r,1,n,e);return t===r?f(r,-1,n,e):t}function o(r,n){let e=0;for(let t=0;t<n;t++)r(t)||e++;return e}export{f as a,i as b,o as c};

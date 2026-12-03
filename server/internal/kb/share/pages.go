@@ -46,8 +46,12 @@ type page struct {
 	FileName string
 	// Download and ViewPDF are the ticketed addresses of the file; Text is
 	// its extracted text (TextPartial: some of it could not be read).
-	Download    string
-	ViewPDF     string
+	Download string
+	ViewPDF  string
+	// ViewOffice is the Office viewer's page for the file (empty while
+	// the viewer is off); Frame is that page's frame on the viewer host.
+	ViewOffice  string
+	Frame       string
 	Text        string
 	TextPartial bool
 	Status      int
@@ -125,6 +129,14 @@ func (s *site) reader(w http.ResponseWriter, r *http.Request, d kb.SharedDocumen
 		if d.File.MIME == "application/pdf" && d.File.PDFCheck == kb.PDFSafe {
 			if t, ok := s.tickets.issue(d.Grant(), d.File.ID, kb.UsePDF); ok {
 				p.ViewPDF = "/p/" + t
+			}
+		}
+		if s.viewer != "" && officeKind(d.File.Name) != "" {
+			if t, ok := s.tickets.issue(d.Grant(), d.File.ID, useViewPage); ok {
+				p.ViewOffice = "/v/" + t
+				if p.Lang == "en" {
+					p.ViewOffice += "?l=en"
+				}
 			}
 		}
 	}

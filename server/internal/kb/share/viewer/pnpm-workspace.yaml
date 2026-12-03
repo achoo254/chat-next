@@ -1,0 +1,6 @@
+# Its own pnpm root, outside the repo workspace. The install scripts of esbuild and playwright only check or link
+# a platform binary, which pnpm finds without them, so no install script runs.
+packages: []
+allowBuilds:
+  esbuild: false
+  playwright: false

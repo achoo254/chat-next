@@ -131,6 +131,12 @@ type Config struct {
 	// its host get the share pages only, without the chat's session, RPC or
 	// realtime routes. Empty serves no share pages.
 	KBShareOrigin string
+	// KBViewerOrigin is the share site's Office viewer (KB_OFFICE_VIEWER_ORIGIN,
+	// https://host with no path, optional, only with KB_SHARE_ORIGIN): a
+	// registrable domain apart from the chat and the share site, whose
+	// sandboxed frame shows shared Word, Excel and PowerPoint files. Empty
+	// keeps the viewer off; downloads stay.
+	KBViewerOrigin string
 	// MetricsEnabled turns the metric boards on (METRICS_ENABLED, default
 	// off; ADR 0036). Off, MetricsService answers metrics_disabled to all.
 	MetricsEnabled bool
@@ -549,6 +555,23 @@ func Load(lookup Lookup) (Config, error) {
 			errs = append(errs, invalid("KB_SHARE_ORIGIN", "needs KB_ENABLED"))
 		default:
 			c.KBShareOrigin = u.Scheme + "://" + strings.ToLower(u.Host)
+		}
+	}
+	if raw := get("KB_OFFICE_VIEWER_ORIGIN"); raw != "" {
+		u, err := url.Parse(raw)
+		host := ""
+		if err == nil {
+			host = strings.ToLower(u.Host)
+		}
+		switch {
+		case err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "":
+			errs = append(errs, invalid("KB_OFFICE_VIEWER_ORIGIN", "must be https://<host> with no path"))
+		case c.KBShareOrigin == "":
+			errs = append(errs, invalid("KB_OFFICE_VIEWER_ORIGIN", "needs KB_SHARE_ORIGIN"))
+		case "https://"+host == c.KBShareOrigin || (c.PublicURL != nil && host == strings.ToLower(c.PublicURL.Host)):
+			errs = append(errs, invalid("KB_OFFICE_VIEWER_ORIGIN", "needs a host of its own"))
+		default:
+			c.KBViewerOrigin = "https://" + host
 		}
 	}
 

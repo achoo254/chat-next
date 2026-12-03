@@ -345,7 +345,20 @@ HTML thô, renderer theo danh sách cho phép, bluemonday). Chủ tài liệu c�
   `/assets/…`, `/favicon.svg` của nó lấy từ bản build của `kb-next` (`/var/www/kb/current/apps/web/dist`), thiếu tệp thì về app
   (`/assets/share.css`). `/mcp` và `/.well-known/oauth-protected-resource(/mcp)` cũ trả 410 JSON `{"error":"moved"}`. `kb-next`
   không còn cài conf này; bước kiểm deploy của nó gọi `/offline-migration.html`.
-- **Chưa có:** trình xem Office.
+- **Trình xem Office** (`server/internal/kb/share/viewer.go`, đang **tắt**): `KB_OFFICE_VIEWER_ORIGIN=https://kb-view.hoandat.io.vn`
+  (cần `KB_SHARE_ORIGIN`, host khác Chat và trang chia sẻ; tên miền đăng ký riêng). Bật thì trang bài có tệp Word, Excel, PowerPoint
+  thêm link «Xem tệp» tới `/v/<vé>` (trên host chia sẻ, vé 15 phút): trang không script, CSP `frame-src <host xem>/o/`, nút tải và
+  một khung `sandbox="allow-scripts"`. Host xem chỉ có `/o/<vé>` (khung chạy Silurus, origin `null`, CSP riêng từng vé chỉ cho
+  `connect-src` tới đúng tệp của vé và `/a/`), `/f/<vé>` (tệp đã viết lại chỉ phần hiện thấy, CORS `*` không credentials, `no-store`,
+  không bao giờ chuyển hướng), `/a/<tệp>` (mã công khai của `viewer/dist`, nhúng vào binary) và `/healthz`. Vé khung và vé tệp sống
+  60 giây; mỗi lần mở kiểm lại quyền chia sẻ. Tắt (bỏ biến) thì không còn link «Xem tệp», `/v/` trả 404, nút tải vẫn chạy.
+  Bản build `viewer/dist` được commit; CI (`office-viewer`) build lại phải giống từng byte, rồi chạy `viewer/test/attack.mjs` trên
+  Chromium và WebKit với chính trang chia sẻ và host xem (`viewerattack`): trình xem vẽ được Word và Excel, script độc hại trong
+  khung không đọc được gì của origin khác, không gửi được request nào ra ngoài, không chuyển được trang. Conf
+  [`kb-view.hoandat.io.vn.conf`](../infra/chat/nginx/kb-view.hoandat.io.vn.conf) che `/o/`, `/f/` trong access log, tắt error log ở
+  đó; `activate-release.sh` chỉ cài khi biến trỏ đúng host, rồi kiểm `/healthz` và `/o/<giả>` trả 403. **Trước khi bật:** bản ghi DNS
+  `kb-view` của `hoandat.io.vn` (Cloudflare proxy), tắt mọi tính năng Cloudflare chèn script và NEL trên host này, và chủ sở hữu thử
+  trên iPhone và Android thật (gate của spike S12).
 
 ## Chặn host lạ
 

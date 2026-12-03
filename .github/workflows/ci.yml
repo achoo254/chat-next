@@ -43,6 +43,7 @@ jobs:
       capture-windows: ${{ steps.pick.outputs.capture-windows }}
       web: ${{ steps.pick.outputs.web }}
       zalo-sidecar: ${{ steps.pick.outputs.zalo-sidecar }}
+      office-viewer: ${{ steps.pick.outputs.office-viewer }}
       proto: ${{ steps.pick.outputs.proto }}
       go: ${{ steps.pick.outputs.go }}
     steps:
@@ -89,6 +90,7 @@ jobs:
           # The web tests also read the nginx config and the shared vectors.
           pick web "$deps|^(apps/web/|packages/|brand/|infra/chat/nginx/|spec/)"
           pick zalo-sidecar '^(server/internal/bridge/adapters/zalo/sidecar/|infra/chat/zalo-sandbox/)'
+          pick office-viewer '^(server/internal/kb/|server/go\.(mod|sum)$)'
           pick proto "$deps|^(proto/|packages/proto-ts/|server/gen/|server/go\.(mod|sum)$)"
           pick go '^(server/|spec/|sdk/)'
 
@@ -304,6 +306,39 @@ jobs:
           cp server/internal/bridge/adapters/zalo/sidecar/dist/zalo-sidecar.cjs server/internal/bridge/adapters/zalo/sidecar/dist/zalo-sidecar.cjs.sha256 "$rel/zalo-sidecar/"
           cp infra/chat/zalo-sandbox/hosts.conf "$rel/zalo-sandbox/"
           bash infra/chat/zalo-sandbox/install-from-release.sh validate "$rel"
+
+  # The share site's Office viewer is built into dist/, which the server embeds. CI builds it again from the
+  # pinned packages and it must be byte-identical to the committed one; then Chromium and WebKit run it against
+  # the server's own share site and viewer host: the real viewer shows Word and Excel files, and a hostile
+  # script in its frame reads nothing of another origin and gets no request out.
+  office-viewer:
+    needs: changes
+    if: needs.changes.outputs.office-viewer == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server/internal/kb/share/viewer
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: server/go.mod
+          cache: false
+      # Its own lockfile and pnpm root (pnpm-workspace.yaml in the folder): no install script runs.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: The committed build is what the pinned packages build
+        run: |
+          git diff --exit-code -- dist
+          test -z "$(git status --porcelain -- dist)"
+          cd dist && sha256sum -c SHA256SUMS
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm test
 
   proto:
     needs: changes

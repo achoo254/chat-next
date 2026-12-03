@@ -55,6 +55,18 @@ export default tseslint.config(
 		},
 	},
 	{
+		// The Office viewer's scripts, and the hostile script of its tests, run in a browser frame.
+		files: ["server/internal/kb/share/viewer/src/**", "server/internal/kb/share/viewer/test/hostile.js"],
+		languageOptions: {
+			globals: Object.fromEntries(
+				["window", "document", "location", "top", "parent", "navigator", "console", "fetch", "URL", "URLSearchParams", "Blob",
+					"Image", "Audio", "Worker", "SharedWorker", "WebSocket", "EventSource", "XMLHttpRequest", "FontFace", "BroadcastChannel",
+					"localStorage", "sessionStorage", "indexedDB", "caches", "setTimeout", "RTCPeerConnection", "webkitRTCPeerConnection",
+					"WebTransport"].map((name) => [name, "readonly"]),
+			),
+		},
+	},
+	{
 		// CommonJS config files (pm2 ecosystem).
 		files: ["**/*.cjs"],
 		languageOptions: {

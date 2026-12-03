@@ -9,6 +9,8 @@
 //	/d/<uuid>/present  its slides, static HTML and CSS
 //	/l/<token>         the document a live secret link opens: never listed,
 //	                   never cached, its title kept out of link previews
+//	/v/<ticket>        the Office viewer's page for a shared file, when the
+//	                   viewer is on (viewer.go)
 //	/robots.txt, /sitemap.xml, /healthz
 //
 // Every other page of the previous knowledge base answers 410 and shows
@@ -51,7 +53,11 @@ type Config struct {
 	// TicketKey signs the tickets of a page's files (TicketKey of a server
 	// secret, at least 32 bytes).
 	TicketKey []byte
-	Logger    *slog.Logger
+	// ViewerOrigin is the Office viewer's host (https://<host>, a
+	// registrable domain apart from the chat and this site); empty turns
+	// the viewer off: no "View file" link, no /v/ page.
+	ViewerOrigin string
+	Logger       *slog.Logger
 }
 
 // linkOpens is how often one address may open secret links: a guess at a
@@ -71,6 +77,8 @@ type site struct {
 	origin  *url.URL
 	mux     *http.ServeMux
 	tickets tickets
+	// viewer is the Office viewer's origin, empty when off.
+	viewer string
 }
 
 // New returns the share site's handler.
@@ -82,7 +90,11 @@ func New(cfg Config) (http.Handler, error) {
 	if cfg.KB == nil || cfg.Limiter == nil || cfg.Logger == nil || len(cfg.TicketKey) < 32 {
 		return nil, errors.New("share: knowledge base, limiter, logger and a ticket key are required")
 	}
-	s := &site{cfg: cfg, origin: u, mux: http.NewServeMux(), tickets: tickets{key: cfg.TicketKey, now: time.Now}}
+	viewer, err := viewerOrigin(cfg.ViewerOrigin, cfg.Origin)
+	if err != nil {
+		return nil, err
+	}
+	s := &site{cfg: cfg, origin: u, mux: http.NewServeMux(), tickets: tickets{key: cfg.TicketKey, now: time.Now}, viewer: viewer}
 	s.mux.HandleFunc("GET /healthz", s.healthz)
 	s.mux.HandleFunc("GET /robots.txt", s.robots)
 	s.mux.HandleFunc("GET /sitemap.xml", s.sitemap)
@@ -93,6 +105,7 @@ func New(cfg Config) (http.Handler, error) {
 	s.mux.HandleFunc("GET /f/{ticket}", s.download)
 	s.mux.HandleFunc("GET /p/{ticket}", s.pdf)
 	s.mux.HandleFunc("GET /i/{ticket}", s.image)
+	s.mux.HandleFunc("GET /v/{ticket}", s.viewPage)
 	s.mux.HandleFunc("GET /content-img/", s.legacyImage)
 	s.mux.HandleFunc("/", s.gone)
 	return s, nil

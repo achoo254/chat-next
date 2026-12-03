@@ -41,3 +41,6 @@ apps/capture/target/
 
 # The reviewed single-file build of the Zalo sidecar is committed on purpose (CI rebuilds it and compares).
 !server/internal/bridge/adapters/zalo/sidecar/dist/
+
+# The Office viewer's build is committed on purpose: the server embeds it (go:embed), and CI rebuilds it and compares.
+!server/internal/kb/share/viewer/dist/

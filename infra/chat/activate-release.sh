@@ -43,6 +43,15 @@ fi
 SHARE_CONF=""
 [ -n "$SHARE_HOST" ] && SHARE_CONF="/etc/nginx/conf.d/$SHARE_HOST.conf"
 SHARE_INSTALLED=""
+# The Office viewer's host conf, the same way, when KB_OFFICE_VIEWER_ORIGIN names it.
+VIEW_HOST="$(sed -n 's|^KB_OFFICE_VIEWER_ORIGIN=https://||p' "$ROOT/.env" | tail -n 1)"
+if [ -n "$VIEW_HOST" ] && ! [[ "$VIEW_HOST" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then
+	echo "KB_OFFICE_VIEWER_ORIGIN host is not a plain host name" >&2
+	exit 2
+fi
+VIEW_CONF=""
+[ -n "$VIEW_HOST" ] && VIEW_CONF="/etc/nginx/conf.d/$VIEW_HOST.conf"
+VIEW_INSTALLED=""
 PREV="$(readlink "$ROOT/current" 2>/dev/null || true)"
 
 chmod -R a+rX "$NEW"
@@ -123,6 +132,18 @@ share() {
 		"https://$SHARE_HOST/l/smokeprobe")" = 404 ]
 }
 
+# With KB_OFFICE_VIEWER_ORIGIN set the viewer host answers /healthz with "ok"
+# and a bad frame ticket with 403, through the app and (once its conf is
+# installed) through nginx; -k as for the share host.
+viewer() {
+	[ -n "$VIEW_HOST" ] || return 0
+	[ "$(curl -s --max-time 5 -H "Host: $VIEW_HOST" "$API/healthz")" = ok ] || return 1
+	[ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H "Host: $VIEW_HOST" "$API/o/smokeprobe")" = 403 ] || return 1
+	[ -n "$VIEW_INSTALLED" ] || { echo "WARNING: no nginx conf for $VIEW_HOST in this release; viewer host not served by chat" >&2; return 0; }
+	[ "$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 --resolve "$VIEW_HOST:443:127.0.0.1" \
+		"https://$VIEW_HOST/o/smokeprobe")" = 403 ]
+}
+
 # The default server closes an https connection for an unknown Host (444:
 # curl gets no answer, code 000); port 80 only redirects to https. A miss is
 # a warning: it does not touch chat.
@@ -162,6 +183,9 @@ rollback() {
 		if [ -n "$SHARE_INSTALLED" ]; then
 			if [ -f "$SHARE_CONF.prev" ]; then mv "$SHARE_CONF.prev" "$SHARE_CONF"; else rm -f "$SHARE_CONF"; fi
 		fi
+		if [ -n "$VIEW_INSTALLED" ]; then
+			if [ -f "$VIEW_CONF.prev" ]; then mv "$VIEW_CONF.prev" "$VIEW_CONF"; else rm -f "$VIEW_CONF"; fi
+		fi
 		nginx -t && systemctl reload nginx || true
 		start_api || true
 	fi
@@ -184,12 +208,20 @@ if [ -n "$SHARE_HOST" ] && [ -f "$NEW/nginx/$SHARE_HOST.conf" ]; then
 	install -m 644 "$NEW/nginx/$SHARE_HOST.conf" "$SHARE_CONF"
 	SHARE_INSTALLED=1
 fi
+if [ -n "$VIEW_HOST" ] && [ -f "$NEW/nginx/$VIEW_HOST.conf" ]; then
+	cp -p "$VIEW_CONF" "$VIEW_CONF.prev" 2>/dev/null || rm -f "$VIEW_CONF.prev"
+	install -m 644 "$NEW/nginx/$VIEW_HOST.conf" "$VIEW_CONF"
+	VIEW_INSTALLED=1
+fi
 if ! nginx -t; then
 	if [ -f "$CONF.prev" ]; then mv "$CONF.prev" "$CONF"; else rm -f "$CONF"; fi
 	if [ -f "$MEDIA_CONF.prev" ]; then mv "$MEDIA_CONF.prev" "$MEDIA_CONF"; else rm -f "$MEDIA_CONF"; fi
 	if [ -f "$DEFAULT_CONF.prev" ]; then mv "$DEFAULT_CONF.prev" "$DEFAULT_CONF"; else rm -f "$DEFAULT_CONF"; fi
 	if [ -n "$SHARE_INSTALLED" ]; then
 		if [ -f "$SHARE_CONF.prev" ]; then mv "$SHARE_CONF.prev" "$SHARE_CONF"; else rm -f "$SHARE_CONF"; fi
+	fi
+	if [ -n "$VIEW_INSTALLED" ]; then
+		if [ -f "$VIEW_CONF.prev" ]; then mv "$VIEW_CONF.prev" "$VIEW_CONF"; else rm -f "$VIEW_CONF"; fi
 	fi
 	echo "nginx -t failed; release not activated" >&2
 	exit 1
@@ -206,6 +238,7 @@ hooks || rollback
 bots || rollback
 media || rollback
 share || rollback
+viewer || rollback
 unknown_host
 
 echo "== prune"

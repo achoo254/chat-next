@@ -1,0 +1,17 @@
+{
+	"name": "chat-kb-office-viewer",
+	"private": true,
+	"type": "module",
+	"description": "The share site's read-only Office viewer (Silurus, pinned), built into dist/ which the server embeds and serves on the viewer host. Build and test tools only: nothing here is installed on the server.",
+	"scripts": {
+		"build": "node build.mjs",
+		"test": "node test/attack.mjs"
+	},
+	"dependencies": {
+		"@silurus/ooxml": "0.90.2"
+	},
+	"devDependencies": {
+		"esbuild": "0.27.7",
+		"playwright": "1.64.0"
+	}
+}

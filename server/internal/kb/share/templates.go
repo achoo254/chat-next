@@ -18,6 +18,12 @@ type words struct {
 	File        string
 	Download    string
 	ViewPDF     string
+	ViewOffice  string
+	ViewNote    string
+	ViewExpired string
+	ViewFailed  string
+	ZoomIn      string
+	ZoomOut     string
 	TextTitle   string
 	TextPartial string
 	Expired     string
@@ -40,6 +46,12 @@ var wordsByLang = map[string]words{
 		File:        "Tệp đính kèm",
 		Download:    "Tải về",
 		ViewPDF:     "Xem PDF",
+		ViewOffice:  "Xem tệp",
+		ViewNote:    "Bản xem có thể khác tệp gốc; tải về để xem đủ.",
+		ViewExpired: "Trang xem đã hết hạn. Hãy tải lại trang.",
+		ViewFailed:  "Không hiện được tệp này. Hãy tải về để xem.",
+		ZoomIn:      "Phóng to",
+		ZoomOut:     "Thu nhỏ",
 		TextTitle:   "Nội dung trong tệp",
 		TextPartial: "Chỉ đọc được một phần chữ của tệp; hãy tải về để xem đủ.",
 		Expired:     "Link tải đã hết hạn. Hãy tải lại trang rồi bấm lại.",
@@ -59,6 +71,12 @@ var wordsByLang = map[string]words{
 		File:        "Attached file",
 		Download:    "Download",
 		ViewPDF:     "View PDF",
+		ViewOffice:  "View file",
+		ViewNote:    "The view may differ from the file; download it to see all of it.",
+		ViewExpired: "This view has expired. Reload the page.",
+		ViewFailed:  "This file could not be shown. Download it to see it.",
+		ZoomIn:      "Zoom in",
+		ZoomOut:     "Zoom out",
 		TextTitle:   "Text of the file",
 		TextPartial: "Only part of the file's text could be read; download it to see all of it.",
 		Expired:     "This download link has expired. Reload the page and try again.",
@@ -130,7 +148,7 @@ var readerTemplate = template.Must(template.New("reader").Parse(head + `<body>
 </header>
 {{- if .FileName}}
 <section class="file"><h2>{{.Words.File}}: {{.FileName}}</h2>
-<p class="actions">{{if .Download}}<a href="{{.Download}}" download>{{.Words.Download}}</a>{{end}}{{if .ViewPDF}} · <a href="{{.ViewPDF}}">{{.Words.ViewPDF}}</a>{{end}}</p>
+<p class="actions">{{if .Download}}<a href="{{.Download}}" download>{{.Words.Download}}</a>{{end}}{{if .ViewPDF}} · <a href="{{.ViewPDF}}">{{.Words.ViewPDF}}</a>{{end}}{{if .ViewOffice}} · <a href="{{.ViewOffice}}">{{.Words.ViewOffice}}</a>{{end}}</p>
 {{- if .Text}}
 <h3>{{.Words.TextTitle}}</h3>
 {{- if .TextPartial}}<p class="notice">{{.Words.TextPartial}}</p>{{end}}
@@ -190,6 +208,9 @@ code{background:var(--code);padding:.1em .3em;border-radius:4px}pre code{backgro
 table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}th,td{border:1px solid var(--line);padding:.35rem .6rem}
 blockquote{margin:1rem 0;padding:.25rem 1rem;border-left:4px solid var(--line);color:var(--muted)}
 img{max-width:100%;height:auto}.file{border:1px solid var(--line);border-radius:8px;padding:0 1rem;margin:1rem 0}
+.viewer{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:.75rem max(.75rem,env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) max(.75rem,env(safe-area-inset-left))}
+.viewer header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem 1rem}.viewer h1{font-size:1.15rem;flex:1 1 12rem}.viewer .site,.viewer .actions{margin:0}
+.viewer iframe{flex:1;width:100%;min-height:0;border:1px solid var(--line);border-radius:8px;margin:.5rem 0;background:#f4f4f5}.viewer .note{margin:0;color:var(--muted);font-size:.85rem}
 `
 
 // style is built once: the code colours come from the renderer.

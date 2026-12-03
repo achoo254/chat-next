@@ -1,8 +1,10 @@
 package kb
 
 import (
+	"bytes"
 	"context"
 	"io"
+	"strings"
 	"testing"
 )
 
@@ -176,4 +178,48 @@ func TestTakeDown(t *testing.T) {
 		_, err := f.svc.TakeDown(ctx, f.operator, bad.addr, bad.reason)
 		isErr(t, err, ErrInvalid, bad.addr)
 	}
+}
+
+// The viewer gets a shared Office file as it shows: no comment, deleted or
+// hidden text; a file of another kind is not viewable.
+func TestOpenSharedFileForViewer(t *testing.T) {
+	ctx := context.Background()
+	e := openFiles(t)
+	me := Viewer{e.owner}
+	word := e.mustUpload(me, "an.docx", hiddenDOCX(t))
+	if _, err := e.svc.SetPublication(ctx, me, word.Document.ID, true, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	d, err := e.svc.PublicDocument(ctx, word.Document.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dl, err := e.svc.OpenSharedFile(ctx, d.Grant(), word.File.ID, UseOfficeView)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := readAll(t, dl)
+	if int64(len(body)) != dl.File.Size {
+		t.Fatalf("size %d, sent %d", dl.File.Size, len(body))
+	}
+	text, _ := sanitized(t, KindDOCX, body)
+	if !strings.Contains(text, "zvisibledoc") || strings.Contains(text, "zcommenttext") || strings.Contains(text, "zdeletedtext") {
+		t.Fatalf("viewer text %q", text)
+	}
+	for _, b := range []string{"zcommenttext", "zdeletedtext", "zvanishtext", "zembeddedtext"} {
+		if bytes.Contains(body, []byte(b)) {
+			t.Errorf("the viewer's file holds %q", b)
+		}
+	}
+
+	pdf := e.mustUpload(me, "a.pdf", pdfOf("<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [] /Count 0 >>"))
+	if _, err := e.svc.SetPublication(ctx, me, pdf.Document.ID, true, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	pd, err := e.svc.PublicDocument(ctx, pdf.Document.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = e.svc.OpenSharedFile(ctx, pd.Grant(), pdf.File.ID, UseOfficeView)
+	isErr(t, err, ErrNotViewable, "a PDF in the Office viewer")
 }

@@ -28,10 +28,30 @@ const (
 	// ticketTTL is how long a page's tickets last: a download clicked
 	// later asks for a reload.
 	ticketTTL = 15 * time.Minute
+	// viewerTTL is how long the Office viewer's frame and file tickets
+	// last: the frame loads them at once, and one that leaks out of the
+	// frame is soon useless.
+	viewerTTL = 60 * time.Second
+)
+
+// The Office viewer's pages, which send no file themselves: the share
+// site's page holding the frame, and the frame on the viewer host.
+const (
+	useViewPage kb.FileUse = 100 + iota
+	useFrame
 )
 
 // The uses a ticket is for, by route.
-var useByte = map[kb.FileUse]byte{kb.UseDownload: 'f', kb.UsePDF: 'p', kb.UseImage: 'i'}
+var useByte = map[kb.FileUse]byte{kb.UseDownload: 'f', kb.UsePDF: 'p', kb.UseImage: 'i',
+	useViewPage: 'v', useFrame: 'o', kb.UseOfficeView: 'w'}
+
+// ttlOf is how long a ticket for use lasts.
+func ttlOf(use kb.FileUse) time.Duration {
+	if use == useFrame || use == kb.UseOfficeView {
+		return viewerTTL
+	}
+	return ticketTTL
+}
 
 var (
 	errTicket        = errors.New("share: bad ticket")
@@ -66,16 +86,17 @@ func (t tickets) issue(g kb.Grant, id string, use kb.FileUse) (string, bool) {
 	if g.LinkID != "" {
 		link, ok3 = uuidBytes(g.LinkID)
 	}
-	if !ok1 || !ok2 || !ok3 || g.Version < 1 {
+	b0, known := useByte[use]
+	if !ok1 || !ok2 || !ok3 || !known || g.Version < 1 {
 		return "", false
 	}
 	b := make([]byte, 0, ticketBody+ticketMAC)
-	b = append(b, useByte[use])
+	b = append(b, b0)
 	b = append(b, doc...)
 	b = append(b, link...)
 	b = binary.BigEndian.AppendUint32(b, uint32(g.Version))
 	b = append(b, file...)
-	b = binary.BigEndian.AppendUint64(b, uint64(t.now().Add(ticketTTL).Unix()))
+	b = binary.BigEndian.AppendUint64(b, uint64(t.now().Add(ttlOf(use)).Unix()))
 	b = append(b, t.mac(b)...)
 	return base64.RawURLEncoding.EncodeToString(b), true
 }
@@ -87,7 +108,7 @@ func (t tickets) open(s string, use kb.FileUse) (kb.Grant, string, error) {
 		return kb.Grant{}, "", errTicket
 	}
 	body, mac := b[:ticketBody], b[ticketBody:]
-	if !hmac.Equal(mac, t.mac(body)) || body[0] != useByte[use] {
+	if b0, known := useByte[use]; !known || !hmac.Equal(mac, t.mac(body)) || body[0] != b0 {
 		return kb.Grant{}, "", errTicket
 	}
 	if time.Unix(int64(binary.BigEndian.Uint64(body[53:61])), 0).Before(t.now()) {
