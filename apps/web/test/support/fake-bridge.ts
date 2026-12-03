@@ -35,6 +35,8 @@ export class FakeBridge {
 	];
 	/** What each chat has queued for the other app (by chat id). Tests set it; a retry or a dismiss removes what it handles. */
 	outbox = new Map<number, BridgeOutboxItem[]>();
+	/** The Chat user each username of the other app names (resolveBridgeMention), by username. */
+	mentionUsers = new Map<string, number>();
 	/** How many times a chat's outbox was asked for. */
 	outboxLooks = 0;
 	/** The next enable call fails (after a remove, as when a forum is synced again). */
@@ -321,6 +323,13 @@ export class FakeBridge {
 				if (req.query !== "@an") throw new ConnectError("not found", Code.NotFound);
 				const person = { $typeName: "app.v1.BridgeCandidate" as const, participantId: "u-an", name: "An" };
 				return { person, member: false };
+			},
+			resolveBridgeMention: (req) => {
+				this.guard(false);
+				this.calls.push(`mention:${req.chatId}:${req.username}`);
+				const userId = this.mentionUsers.get(req.username.replace(/^@/, ""));
+				if (userId === undefined) throw new ConnectError("not found", Code.NotFound);
+				return { userId: BigInt(userId) };
 			},
 			leaveBridgeGroup: (req) => {
 				this.guard(true);

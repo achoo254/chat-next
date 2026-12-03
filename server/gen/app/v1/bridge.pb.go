@@ -3104,6 +3104,103 @@ func (x *FindBridgePersonResponse) GetMember() bool {
 	return false
 }
 
+type ResolveBridgeMentionRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	ChatId int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	// The username, with or without "@".
+	Username      string `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveBridgeMentionRequest) Reset() {
+	*x = ResolveBridgeMentionRequest{}
+	mi := &file_app_v1_bridge_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveBridgeMentionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveBridgeMentionRequest) ProtoMessage() {}
+
+func (x *ResolveBridgeMentionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_bridge_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveBridgeMentionRequest.ProtoReflect.Descriptor instead.
+func (*ResolveBridgeMentionRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *ResolveBridgeMentionRequest) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+func (x *ResolveBridgeMentionRequest) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
+}
+
+type ResolveBridgeMentionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UserId        int64                  `protobuf:"varint,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveBridgeMentionResponse) Reset() {
+	*x = ResolveBridgeMentionResponse{}
+	mi := &file_app_v1_bridge_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveBridgeMentionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveBridgeMentionResponse) ProtoMessage() {}
+
+func (x *ResolveBridgeMentionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_bridge_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveBridgeMentionResponse.ProtoReflect.Descriptor instead.
+func (*ResolveBridgeMentionResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *ResolveBridgeMentionResponse) GetUserId() int64 {
+	if x != nil {
+		return x.UserId
+	}
+	return 0
+}
+
 type LeaveBridgeGroupRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	AccountId      int64                  `protobuf:"varint,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
@@ -3115,7 +3212,7 @@ type LeaveBridgeGroupRequest struct {
 
 func (x *LeaveBridgeGroupRequest) Reset() {
 	*x = LeaveBridgeGroupRequest{}
-	mi := &file_app_v1_bridge_proto_msgTypes[51]
+	mi := &file_app_v1_bridge_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3127,7 +3224,7 @@ func (x *LeaveBridgeGroupRequest) String() string {
 func (*LeaveBridgeGroupRequest) ProtoMessage() {}
 
 func (x *LeaveBridgeGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[51]
+	mi := &file_app_v1_bridge_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3140,7 +3237,7 @@ func (x *LeaveBridgeGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveBridgeGroupRequest.ProtoReflect.Descriptor instead.
 func (*LeaveBridgeGroupRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{51}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *LeaveBridgeGroupRequest) GetAccountId() int64 {
@@ -3172,7 +3269,7 @@ type LeaveBridgeGroupResponse struct {
 
 func (x *LeaveBridgeGroupResponse) Reset() {
 	*x = LeaveBridgeGroupResponse{}
-	mi := &file_app_v1_bridge_proto_msgTypes[52]
+	mi := &file_app_v1_bridge_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3184,7 +3281,7 @@ func (x *LeaveBridgeGroupResponse) String() string {
 func (*LeaveBridgeGroupResponse) ProtoMessage() {}
 
 func (x *LeaveBridgeGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[52]
+	mi := &file_app_v1_bridge_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3197,7 +3294,7 @@ func (x *LeaveBridgeGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveBridgeGroupResponse.ProtoReflect.Descriptor instead.
 func (*LeaveBridgeGroupResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{52}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{54}
 }
 
 type RequestBridgeGroupDeleteRequest struct {
@@ -3211,7 +3308,7 @@ type RequestBridgeGroupDeleteRequest struct {
 
 func (x *RequestBridgeGroupDeleteRequest) Reset() {
 	*x = RequestBridgeGroupDeleteRequest{}
-	mi := &file_app_v1_bridge_proto_msgTypes[53]
+	mi := &file_app_v1_bridge_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3223,7 +3320,7 @@ func (x *RequestBridgeGroupDeleteRequest) String() string {
 func (*RequestBridgeGroupDeleteRequest) ProtoMessage() {}
 
 func (x *RequestBridgeGroupDeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[53]
+	mi := &file_app_v1_bridge_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3236,7 +3333,7 @@ func (x *RequestBridgeGroupDeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestBridgeGroupDeleteRequest.ProtoReflect.Descriptor instead.
 func (*RequestBridgeGroupDeleteRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{53}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *RequestBridgeGroupDeleteRequest) GetAccountId() int64 {
@@ -3271,7 +3368,7 @@ type RequestBridgeGroupDeleteResponse struct {
 
 func (x *RequestBridgeGroupDeleteResponse) Reset() {
 	*x = RequestBridgeGroupDeleteResponse{}
-	mi := &file_app_v1_bridge_proto_msgTypes[54]
+	mi := &file_app_v1_bridge_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3283,7 +3380,7 @@ func (x *RequestBridgeGroupDeleteResponse) String() string {
 func (*RequestBridgeGroupDeleteResponse) ProtoMessage() {}
 
 func (x *RequestBridgeGroupDeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[54]
+	mi := &file_app_v1_bridge_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3296,7 +3393,7 @@ func (x *RequestBridgeGroupDeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestBridgeGroupDeleteResponse.ProtoReflect.Descriptor instead.
 func (*RequestBridgeGroupDeleteResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{54}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *RequestBridgeGroupDeleteResponse) GetToken() string {
@@ -3332,7 +3429,7 @@ type DeleteBridgeGroupRequest struct {
 
 func (x *DeleteBridgeGroupRequest) Reset() {
 	*x = DeleteBridgeGroupRequest{}
-	mi := &file_app_v1_bridge_proto_msgTypes[55]
+	mi := &file_app_v1_bridge_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3344,7 +3441,7 @@ func (x *DeleteBridgeGroupRequest) String() string {
 func (*DeleteBridgeGroupRequest) ProtoMessage() {}
 
 func (x *DeleteBridgeGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[55]
+	mi := &file_app_v1_bridge_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3357,7 +3454,7 @@ func (x *DeleteBridgeGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteBridgeGroupRequest.ProtoReflect.Descriptor instead.
 func (*DeleteBridgeGroupRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{55}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *DeleteBridgeGroupRequest) GetAccountId() int64 {
@@ -3396,7 +3493,7 @@ type DeleteBridgeGroupResponse struct {
 
 func (x *DeleteBridgeGroupResponse) Reset() {
 	*x = DeleteBridgeGroupResponse{}
-	mi := &file_app_v1_bridge_proto_msgTypes[56]
+	mi := &file_app_v1_bridge_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3408,7 +3505,7 @@ func (x *DeleteBridgeGroupResponse) String() string {
 func (*DeleteBridgeGroupResponse) ProtoMessage() {}
 
 func (x *DeleteBridgeGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[56]
+	mi := &file_app_v1_bridge_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3421,7 +3518,7 @@ func (x *DeleteBridgeGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteBridgeGroupResponse.ProtoReflect.Descriptor instead.
 func (*DeleteBridgeGroupResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{56}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{58}
 }
 
 type ListBridgeFeatureDefaultsRequest struct {
@@ -3433,7 +3530,7 @@ type ListBridgeFeatureDefaultsRequest struct {
 
 func (x *ListBridgeFeatureDefaultsRequest) Reset() {
 	*x = ListBridgeFeatureDefaultsRequest{}
-	mi := &file_app_v1_bridge_proto_msgTypes[57]
+	mi := &file_app_v1_bridge_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3445,7 +3542,7 @@ func (x *ListBridgeFeatureDefaultsRequest) String() string {
 func (*ListBridgeFeatureDefaultsRequest) ProtoMessage() {}
 
 func (x *ListBridgeFeatureDefaultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[57]
+	mi := &file_app_v1_bridge_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3458,7 +3555,7 @@ func (x *ListBridgeFeatureDefaultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBridgeFeatureDefaultsRequest.ProtoReflect.Descriptor instead.
 func (*ListBridgeFeatureDefaultsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{57}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ListBridgeFeatureDefaultsRequest) GetAccountId() int64 {
@@ -3484,7 +3581,7 @@ type BridgeFeatureDefault struct {
 
 func (x *BridgeFeatureDefault) Reset() {
 	*x = BridgeFeatureDefault{}
-	mi := &file_app_v1_bridge_proto_msgTypes[58]
+	mi := &file_app_v1_bridge_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3496,7 +3593,7 @@ func (x *BridgeFeatureDefault) String() string {
 func (*BridgeFeatureDefault) ProtoMessage() {}
 
 func (x *BridgeFeatureDefault) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[58]
+	mi := &file_app_v1_bridge_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3509,7 +3606,7 @@ func (x *BridgeFeatureDefault) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BridgeFeatureDefault.ProtoReflect.Descriptor instead.
 func (*BridgeFeatureDefault) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{58}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *BridgeFeatureDefault) GetFeature() string {
@@ -3563,7 +3660,7 @@ type ListBridgeFeatureDefaultsResponse struct {
 
 func (x *ListBridgeFeatureDefaultsResponse) Reset() {
 	*x = ListBridgeFeatureDefaultsResponse{}
-	mi := &file_app_v1_bridge_proto_msgTypes[59]
+	mi := &file_app_v1_bridge_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3575,7 +3672,7 @@ func (x *ListBridgeFeatureDefaultsResponse) String() string {
 func (*ListBridgeFeatureDefaultsResponse) ProtoMessage() {}
 
 func (x *ListBridgeFeatureDefaultsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[59]
+	mi := &file_app_v1_bridge_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3588,7 +3685,7 @@ func (x *ListBridgeFeatureDefaultsResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ListBridgeFeatureDefaultsResponse.ProtoReflect.Descriptor instead.
 func (*ListBridgeFeatureDefaultsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{59}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ListBridgeFeatureDefaultsResponse) GetDefaults() []*BridgeFeatureDefault {
@@ -3610,7 +3707,7 @@ type SetBridgeFeatureDefaultRequest struct {
 
 func (x *SetBridgeFeatureDefaultRequest) Reset() {
 	*x = SetBridgeFeatureDefaultRequest{}
-	mi := &file_app_v1_bridge_proto_msgTypes[60]
+	mi := &file_app_v1_bridge_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3622,7 +3719,7 @@ func (x *SetBridgeFeatureDefaultRequest) String() string {
 func (*SetBridgeFeatureDefaultRequest) ProtoMessage() {}
 
 func (x *SetBridgeFeatureDefaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[60]
+	mi := &file_app_v1_bridge_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3635,7 +3732,7 @@ func (x *SetBridgeFeatureDefaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBridgeFeatureDefaultRequest.ProtoReflect.Descriptor instead.
 func (*SetBridgeFeatureDefaultRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{60}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *SetBridgeFeatureDefaultRequest) GetAccountId() int64 {
@@ -3676,7 +3773,7 @@ type SetBridgeFeatureDefaultResponse struct {
 
 func (x *SetBridgeFeatureDefaultResponse) Reset() {
 	*x = SetBridgeFeatureDefaultResponse{}
-	mi := &file_app_v1_bridge_proto_msgTypes[61]
+	mi := &file_app_v1_bridge_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3688,7 +3785,7 @@ func (x *SetBridgeFeatureDefaultResponse) String() string {
 func (*SetBridgeFeatureDefaultResponse) ProtoMessage() {}
 
 func (x *SetBridgeFeatureDefaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[61]
+	mi := &file_app_v1_bridge_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3701,7 +3798,7 @@ func (x *SetBridgeFeatureDefaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBridgeFeatureDefaultResponse.ProtoReflect.Descriptor instead.
 func (*SetBridgeFeatureDefaultResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{61}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *SetBridgeFeatureDefaultResponse) GetApplied() int32 {
@@ -3731,7 +3828,7 @@ type BridgeProblem struct {
 
 func (x *BridgeProblem) Reset() {
 	*x = BridgeProblem{}
-	mi := &file_app_v1_bridge_proto_msgTypes[62]
+	mi := &file_app_v1_bridge_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3743,7 +3840,7 @@ func (x *BridgeProblem) String() string {
 func (*BridgeProblem) ProtoMessage() {}
 
 func (x *BridgeProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[62]
+	mi := &file_app_v1_bridge_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3756,7 +3853,7 @@ func (x *BridgeProblem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BridgeProblem.ProtoReflect.Descriptor instead.
 func (*BridgeProblem) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{62}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *BridgeProblem) GetId() int64 {
@@ -3838,7 +3935,7 @@ type ListBridgeProblemsRequest struct {
 
 func (x *ListBridgeProblemsRequest) Reset() {
 	*x = ListBridgeProblemsRequest{}
-	mi := &file_app_v1_bridge_proto_msgTypes[63]
+	mi := &file_app_v1_bridge_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3850,7 +3947,7 @@ func (x *ListBridgeProblemsRequest) String() string {
 func (*ListBridgeProblemsRequest) ProtoMessage() {}
 
 func (x *ListBridgeProblemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[63]
+	mi := &file_app_v1_bridge_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3863,7 +3960,7 @@ func (x *ListBridgeProblemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBridgeProblemsRequest.ProtoReflect.Descriptor instead.
 func (*ListBridgeProblemsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{63}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ListBridgeProblemsRequest) GetAccountId() int64 {
@@ -3882,7 +3979,7 @@ type ListBridgeProblemsResponse struct {
 
 func (x *ListBridgeProblemsResponse) Reset() {
 	*x = ListBridgeProblemsResponse{}
-	mi := &file_app_v1_bridge_proto_msgTypes[64]
+	mi := &file_app_v1_bridge_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3894,7 +3991,7 @@ func (x *ListBridgeProblemsResponse) String() string {
 func (*ListBridgeProblemsResponse) ProtoMessage() {}
 
 func (x *ListBridgeProblemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[64]
+	mi := &file_app_v1_bridge_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3907,7 +4004,7 @@ func (x *ListBridgeProblemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBridgeProblemsResponse.ProtoReflect.Descriptor instead.
 func (*ListBridgeProblemsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{64}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ListBridgeProblemsResponse) GetProblems() []*BridgeProblem {
@@ -3927,7 +4024,7 @@ type RetryBridgeProblemRequest struct {
 
 func (x *RetryBridgeProblemRequest) Reset() {
 	*x = RetryBridgeProblemRequest{}
-	mi := &file_app_v1_bridge_proto_msgTypes[65]
+	mi := &file_app_v1_bridge_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3939,7 +4036,7 @@ func (x *RetryBridgeProblemRequest) String() string {
 func (*RetryBridgeProblemRequest) ProtoMessage() {}
 
 func (x *RetryBridgeProblemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[65]
+	mi := &file_app_v1_bridge_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3952,7 +4049,7 @@ func (x *RetryBridgeProblemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryBridgeProblemRequest.ProtoReflect.Descriptor instead.
 func (*RetryBridgeProblemRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{65}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *RetryBridgeProblemRequest) GetAccountId() int64 {
@@ -3977,7 +4074,7 @@ type RetryBridgeProblemResponse struct {
 
 func (x *RetryBridgeProblemResponse) Reset() {
 	*x = RetryBridgeProblemResponse{}
-	mi := &file_app_v1_bridge_proto_msgTypes[66]
+	mi := &file_app_v1_bridge_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3989,7 +4086,7 @@ func (x *RetryBridgeProblemResponse) String() string {
 func (*RetryBridgeProblemResponse) ProtoMessage() {}
 
 func (x *RetryBridgeProblemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[66]
+	mi := &file_app_v1_bridge_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4002,7 +4099,7 @@ func (x *RetryBridgeProblemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryBridgeProblemResponse.ProtoReflect.Descriptor instead.
 func (*RetryBridgeProblemResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{66}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{68}
 }
 
 type DismissBridgeProblemRequest struct {
@@ -4015,7 +4112,7 @@ type DismissBridgeProblemRequest struct {
 
 func (x *DismissBridgeProblemRequest) Reset() {
 	*x = DismissBridgeProblemRequest{}
-	mi := &file_app_v1_bridge_proto_msgTypes[67]
+	mi := &file_app_v1_bridge_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4027,7 +4124,7 @@ func (x *DismissBridgeProblemRequest) String() string {
 func (*DismissBridgeProblemRequest) ProtoMessage() {}
 
 func (x *DismissBridgeProblemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[67]
+	mi := &file_app_v1_bridge_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4040,7 +4137,7 @@ func (x *DismissBridgeProblemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissBridgeProblemRequest.ProtoReflect.Descriptor instead.
 func (*DismissBridgeProblemRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{67}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *DismissBridgeProblemRequest) GetAccountId() int64 {
@@ -4065,7 +4162,7 @@ type DismissBridgeProblemResponse struct {
 
 func (x *DismissBridgeProblemResponse) Reset() {
 	*x = DismissBridgeProblemResponse{}
-	mi := &file_app_v1_bridge_proto_msgTypes[68]
+	mi := &file_app_v1_bridge_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4077,7 +4174,7 @@ func (x *DismissBridgeProblemResponse) String() string {
 func (*DismissBridgeProblemResponse) ProtoMessage() {}
 
 func (x *DismissBridgeProblemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_bridge_proto_msgTypes[68]
+	mi := &file_app_v1_bridge_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4090,7 +4187,7 @@ func (x *DismissBridgeProblemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissBridgeProblemResponse.ProtoReflect.Descriptor instead.
 func (*DismissBridgeProblemResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_bridge_proto_rawDescGZIP(), []int{68}
+	return file_app_v1_bridge_proto_rawDescGZIP(), []int{70}
 }
 
 var File_app_v1_bridge_proto protoreflect.FileDescriptor
@@ -4285,7 +4382,12 @@ const file_app_v1_bridge_proto_rawDesc = "" +
 	"\x05query\x18\x03 \x01(\tR\x05query\"c\n" +
 	"\x18FindBridgePersonResponse\x12/\n" +
 	"\x06person\x18\x01 \x01(\v2\x17.app.v1.BridgeCandidateR\x06person\x12\x16\n" +
-	"\x06member\x18\x02 \x01(\bR\x06member\"\x88\x01\n" +
+	"\x06member\x18\x02 \x01(\bR\x06member\"V\n" +
+	"\x1bResolveBridgeMentionRequest\x12\x1b\n" +
+	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x1a\n" +
+	"\busername\x18\x02 \x01(\tR\busername\";\n" +
+	"\x1cResolveBridgeMentionResponse\x12\x1b\n" +
+	"\auser_id\x18\x01 \x01(\x03B\x020\x02R\x06userId\"\x88\x01\n" +
 	"\x17LeaveBridgeGroupRequest\x12!\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\x03B\x020\x02R\taccountId\x12'\n" +
@@ -4390,7 +4492,7 @@ const file_app_v1_bridge_proto_rawDesc = "" +
 	"\x1cBRIDGE_OUTBOX_STATUS_PENDING\x10\x01\x12 \n" +
 	"\x1cBRIDGE_OUTBOX_STATUS_SENDING\x10\x02\x12\x1f\n" +
 	"\x1bBRIDGE_OUTBOX_STATUS_FAILED\x10\x03\x12 \n" +
-	"\x1cBRIDGE_OUTBOX_STATUS_UNKNOWN\x10\x042\x88\x15\n" +
+	"\x1cBRIDGE_OUTBOX_STATUS_UNKNOWN\x10\x042\xeb\x15\n" +
 	"\rBridgeService\x12u\n" +
 	"\x19ListBridgeFeatureDefaults\x12(.app.v1.ListBridgeFeatureDefaultsRequest\x1a).app.v1.ListBridgeFeatureDefaultsResponse\"\x03\x88\x02\x01\x12o\n" +
 	"\x17SetBridgeFeatureDefault\x12&.app.v1.SetBridgeFeatureDefaultRequest\x1a'.app.v1.SetBridgeFeatureDefaultResponse\"\x03\x88\x02\x01\x12[\n" +
@@ -4412,7 +4514,8 @@ const file_app_v1_bridge_proto_rawDesc = "" +
 	"\x12RevokeBridgeInvite\x12!.app.v1.RevokeBridgeInviteRequest\x1a\".app.v1.RevokeBridgeInviteResponse\x12a\n" +
 	"\x14ListBridgeCandidates\x12#.app.v1.ListBridgeCandidatesRequest\x1a$.app.v1.ListBridgeCandidatesResponse\x12R\n" +
 	"\x0fAddBridgeMember\x12\x1e.app.v1.AddBridgeMemberRequest\x1a\x1f.app.v1.AddBridgeMemberResponse\x12U\n" +
-	"\x10FindBridgePerson\x12\x1f.app.v1.FindBridgePersonRequest\x1a .app.v1.FindBridgePersonResponse\x12U\n" +
+	"\x10FindBridgePerson\x12\x1f.app.v1.FindBridgePersonRequest\x1a .app.v1.FindBridgePersonResponse\x12a\n" +
+	"\x14ResolveBridgeMention\x12#.app.v1.ResolveBridgeMentionRequest\x1a$.app.v1.ResolveBridgeMentionResponse\x12U\n" +
 	"\x10LeaveBridgeGroup\x12\x1f.app.v1.LeaveBridgeGroupRequest\x1a .app.v1.LeaveBridgeGroupResponse\x12m\n" +
 	"\x18RequestBridgeGroupDelete\x12'.app.v1.RequestBridgeGroupDeleteRequest\x1a(.app.v1.RequestBridgeGroupDeleteResponse\x12X\n" +
 	"\x11DeleteBridgeGroup\x12 .app.v1.DeleteBridgeGroupRequest\x1a!.app.v1.DeleteBridgeGroupResponse\x12U\n" +
@@ -4434,7 +4537,7 @@ func file_app_v1_bridge_proto_rawDescGZIP() []byte {
 }
 
 var file_app_v1_bridge_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_app_v1_bridge_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
+var file_app_v1_bridge_proto_msgTypes = make([]protoimpl.MessageInfo, 72)
 var file_app_v1_bridge_proto_goTypes = []any{
 	(BridgeAccountStatus)(0),                  // 0: app.v1.BridgeAccountStatus
 	(BridgeDirection)(0),                      // 1: app.v1.BridgeDirection
@@ -4493,25 +4596,27 @@ var file_app_v1_bridge_proto_goTypes = []any{
 	(*AddBridgeMemberResponse)(nil),           // 54: app.v1.AddBridgeMemberResponse
 	(*FindBridgePersonRequest)(nil),           // 55: app.v1.FindBridgePersonRequest
 	(*FindBridgePersonResponse)(nil),          // 56: app.v1.FindBridgePersonResponse
-	(*LeaveBridgeGroupRequest)(nil),           // 57: app.v1.LeaveBridgeGroupRequest
-	(*LeaveBridgeGroupResponse)(nil),          // 58: app.v1.LeaveBridgeGroupResponse
-	(*RequestBridgeGroupDeleteRequest)(nil),   // 59: app.v1.RequestBridgeGroupDeleteRequest
-	(*RequestBridgeGroupDeleteResponse)(nil),  // 60: app.v1.RequestBridgeGroupDeleteResponse
-	(*DeleteBridgeGroupRequest)(nil),          // 61: app.v1.DeleteBridgeGroupRequest
-	(*DeleteBridgeGroupResponse)(nil),         // 62: app.v1.DeleteBridgeGroupResponse
-	(*ListBridgeFeatureDefaultsRequest)(nil),  // 63: app.v1.ListBridgeFeatureDefaultsRequest
-	(*BridgeFeatureDefault)(nil),              // 64: app.v1.BridgeFeatureDefault
-	(*ListBridgeFeatureDefaultsResponse)(nil), // 65: app.v1.ListBridgeFeatureDefaultsResponse
-	(*SetBridgeFeatureDefaultRequest)(nil),    // 66: app.v1.SetBridgeFeatureDefaultRequest
-	(*SetBridgeFeatureDefaultResponse)(nil),   // 67: app.v1.SetBridgeFeatureDefaultResponse
-	(*BridgeProblem)(nil),                     // 68: app.v1.BridgeProblem
-	(*ListBridgeProblemsRequest)(nil),         // 69: app.v1.ListBridgeProblemsRequest
-	(*ListBridgeProblemsResponse)(nil),        // 70: app.v1.ListBridgeProblemsResponse
-	(*RetryBridgeProblemRequest)(nil),         // 71: app.v1.RetryBridgeProblemRequest
-	(*RetryBridgeProblemResponse)(nil),        // 72: app.v1.RetryBridgeProblemResponse
-	(*DismissBridgeProblemRequest)(nil),       // 73: app.v1.DismissBridgeProblemRequest
-	(*DismissBridgeProblemResponse)(nil),      // 74: app.v1.DismissBridgeProblemResponse
-	nil,                                       // 75: app.v1.ContinueBridgeLoginRequest.InputEntry
+	(*ResolveBridgeMentionRequest)(nil),       // 57: app.v1.ResolveBridgeMentionRequest
+	(*ResolveBridgeMentionResponse)(nil),      // 58: app.v1.ResolveBridgeMentionResponse
+	(*LeaveBridgeGroupRequest)(nil),           // 59: app.v1.LeaveBridgeGroupRequest
+	(*LeaveBridgeGroupResponse)(nil),          // 60: app.v1.LeaveBridgeGroupResponse
+	(*RequestBridgeGroupDeleteRequest)(nil),   // 61: app.v1.RequestBridgeGroupDeleteRequest
+	(*RequestBridgeGroupDeleteResponse)(nil),  // 62: app.v1.RequestBridgeGroupDeleteResponse
+	(*DeleteBridgeGroupRequest)(nil),          // 63: app.v1.DeleteBridgeGroupRequest
+	(*DeleteBridgeGroupResponse)(nil),         // 64: app.v1.DeleteBridgeGroupResponse
+	(*ListBridgeFeatureDefaultsRequest)(nil),  // 65: app.v1.ListBridgeFeatureDefaultsRequest
+	(*BridgeFeatureDefault)(nil),              // 66: app.v1.BridgeFeatureDefault
+	(*ListBridgeFeatureDefaultsResponse)(nil), // 67: app.v1.ListBridgeFeatureDefaultsResponse
+	(*SetBridgeFeatureDefaultRequest)(nil),    // 68: app.v1.SetBridgeFeatureDefaultRequest
+	(*SetBridgeFeatureDefaultResponse)(nil),   // 69: app.v1.SetBridgeFeatureDefaultResponse
+	(*BridgeProblem)(nil),                     // 70: app.v1.BridgeProblem
+	(*ListBridgeProblemsRequest)(nil),         // 71: app.v1.ListBridgeProblemsRequest
+	(*ListBridgeProblemsResponse)(nil),        // 72: app.v1.ListBridgeProblemsResponse
+	(*RetryBridgeProblemRequest)(nil),         // 73: app.v1.RetryBridgeProblemRequest
+	(*RetryBridgeProblemResponse)(nil),        // 74: app.v1.RetryBridgeProblemResponse
+	(*DismissBridgeProblemRequest)(nil),       // 75: app.v1.DismissBridgeProblemRequest
+	(*DismissBridgeProblemResponse)(nil),      // 76: app.v1.DismissBridgeProblemResponse
+	nil,                                       // 77: app.v1.ContinueBridgeLoginRequest.InputEntry
 }
 var file_app_v1_bridge_proto_depIdxs = []int32{
 	1,  // 0: app.v1.BridgeSyncedChat.direction:type_name -> app.v1.BridgeDirection
@@ -4525,7 +4630,7 @@ var file_app_v1_bridge_proto_depIdxs = []int32{
 	14, // 8: app.v1.BridgeLoginStep.fields:type_name -> app.v1.BridgeLoginField
 	8,  // 9: app.v1.BridgeLoginStep.account:type_name -> app.v1.BridgeAccount
 	15, // 10: app.v1.StartBridgeLoginResponse.step:type_name -> app.v1.BridgeLoginStep
-	75, // 11: app.v1.ContinueBridgeLoginRequest.input:type_name -> app.v1.ContinueBridgeLoginRequest.InputEntry
+	77, // 11: app.v1.ContinueBridgeLoginRequest.input:type_name -> app.v1.ContinueBridgeLoginRequest.InputEntry
 	15, // 12: app.v1.ContinueBridgeLoginResponse.step:type_name -> app.v1.BridgeLoginStep
 	4,  // 13: app.v1.BridgeConversation.kind:type_name -> app.v1.BridgeConversationKind
 	21, // 14: app.v1.ListBridgeConversationsResponse.conversations:type_name -> app.v1.BridgeConversation
@@ -4537,13 +4642,13 @@ var file_app_v1_bridge_proto_depIdxs = []int32{
 	44, // 20: app.v1.ListBridgeInvitesResponse.invites:type_name -> app.v1.BridgeInvite
 	51, // 21: app.v1.ListBridgeCandidatesResponse.candidates:type_name -> app.v1.BridgeCandidate
 	51, // 22: app.v1.FindBridgePersonResponse.person:type_name -> app.v1.BridgeCandidate
-	64, // 23: app.v1.ListBridgeFeatureDefaultsResponse.defaults:type_name -> app.v1.BridgeFeatureDefault
-	68, // 24: app.v1.ListBridgeProblemsResponse.problems:type_name -> app.v1.BridgeProblem
-	63, // 25: app.v1.BridgeService.ListBridgeFeatureDefaults:input_type -> app.v1.ListBridgeFeatureDefaultsRequest
-	66, // 26: app.v1.BridgeService.SetBridgeFeatureDefault:input_type -> app.v1.SetBridgeFeatureDefaultRequest
-	69, // 27: app.v1.BridgeService.ListBridgeProblems:input_type -> app.v1.ListBridgeProblemsRequest
-	71, // 28: app.v1.BridgeService.RetryBridgeProblem:input_type -> app.v1.RetryBridgeProblemRequest
-	73, // 29: app.v1.BridgeService.DismissBridgeProblem:input_type -> app.v1.DismissBridgeProblemRequest
+	66, // 23: app.v1.ListBridgeFeatureDefaultsResponse.defaults:type_name -> app.v1.BridgeFeatureDefault
+	70, // 24: app.v1.ListBridgeProblemsResponse.problems:type_name -> app.v1.BridgeProblem
+	65, // 25: app.v1.BridgeService.ListBridgeFeatureDefaults:input_type -> app.v1.ListBridgeFeatureDefaultsRequest
+	68, // 26: app.v1.BridgeService.SetBridgeFeatureDefault:input_type -> app.v1.SetBridgeFeatureDefaultRequest
+	71, // 27: app.v1.BridgeService.ListBridgeProblems:input_type -> app.v1.ListBridgeProblemsRequest
+	73, // 28: app.v1.BridgeService.RetryBridgeProblem:input_type -> app.v1.RetryBridgeProblemRequest
+	75, // 29: app.v1.BridgeService.DismissBridgeProblem:input_type -> app.v1.DismissBridgeProblemRequest
 	12, // 30: app.v1.BridgeService.GetBridgeStatus:input_type -> app.v1.GetBridgeStatusRequest
 	10, // 31: app.v1.BridgeService.StartBridgeSync:input_type -> app.v1.StartBridgeSyncRequest
 	16, // 32: app.v1.BridgeService.StartBridgeLogin:input_type -> app.v1.StartBridgeLoginRequest
@@ -4560,43 +4665,45 @@ var file_app_v1_bridge_proto_depIdxs = []int32{
 	50, // 43: app.v1.BridgeService.ListBridgeCandidates:input_type -> app.v1.ListBridgeCandidatesRequest
 	53, // 44: app.v1.BridgeService.AddBridgeMember:input_type -> app.v1.AddBridgeMemberRequest
 	55, // 45: app.v1.BridgeService.FindBridgePerson:input_type -> app.v1.FindBridgePersonRequest
-	57, // 46: app.v1.BridgeService.LeaveBridgeGroup:input_type -> app.v1.LeaveBridgeGroupRequest
-	59, // 47: app.v1.BridgeService.RequestBridgeGroupDelete:input_type -> app.v1.RequestBridgeGroupDeleteRequest
-	61, // 48: app.v1.BridgeService.DeleteBridgeGroup:input_type -> app.v1.DeleteBridgeGroupRequest
-	32, // 49: app.v1.BridgeService.ListBridgeOutbox:input_type -> app.v1.ListBridgeOutboxRequest
-	34, // 50: app.v1.BridgeService.RetryBridgeMessage:input_type -> app.v1.RetryBridgeMessageRequest
-	36, // 51: app.v1.BridgeService.DismissBridgeMessage:input_type -> app.v1.DismissBridgeMessageRequest
-	27, // 52: app.v1.BridgeService.DisconnectBridgeAccount:input_type -> app.v1.DisconnectBridgeAccountRequest
-	65, // 53: app.v1.BridgeService.ListBridgeFeatureDefaults:output_type -> app.v1.ListBridgeFeatureDefaultsResponse
-	67, // 54: app.v1.BridgeService.SetBridgeFeatureDefault:output_type -> app.v1.SetBridgeFeatureDefaultResponse
-	70, // 55: app.v1.BridgeService.ListBridgeProblems:output_type -> app.v1.ListBridgeProblemsResponse
-	72, // 56: app.v1.BridgeService.RetryBridgeProblem:output_type -> app.v1.RetryBridgeProblemResponse
-	74, // 57: app.v1.BridgeService.DismissBridgeProblem:output_type -> app.v1.DismissBridgeProblemResponse
-	13, // 58: app.v1.BridgeService.GetBridgeStatus:output_type -> app.v1.GetBridgeStatusResponse
-	11, // 59: app.v1.BridgeService.StartBridgeSync:output_type -> app.v1.StartBridgeSyncResponse
-	17, // 60: app.v1.BridgeService.StartBridgeLogin:output_type -> app.v1.StartBridgeLoginResponse
-	19, // 61: app.v1.BridgeService.ContinueBridgeLogin:output_type -> app.v1.ContinueBridgeLoginResponse
-	22, // 62: app.v1.BridgeService.ListBridgeConversations:output_type -> app.v1.ListBridgeConversationsResponse
-	24, // 63: app.v1.BridgeService.EnableBridgeChat:output_type -> app.v1.EnableBridgeChatResponse
-	26, // 64: app.v1.BridgeService.RemoveBridgeChat:output_type -> app.v1.RemoveBridgeChatResponse
-	30, // 65: app.v1.BridgeService.SetBridgeChatDirection:output_type -> app.v1.SetBridgeChatDirectionResponse
-	40, // 66: app.v1.BridgeService.ListBridgeFeatures:output_type -> app.v1.ListBridgeFeaturesResponse
-	42, // 67: app.v1.BridgeService.SetBridgeFeature:output_type -> app.v1.SetBridgeFeatureResponse
-	45, // 68: app.v1.BridgeService.ListBridgeInvites:output_type -> app.v1.ListBridgeInvitesResponse
-	47, // 69: app.v1.BridgeService.CreateBridgeInvite:output_type -> app.v1.CreateBridgeInviteResponse
-	49, // 70: app.v1.BridgeService.RevokeBridgeInvite:output_type -> app.v1.RevokeBridgeInviteResponse
-	52, // 71: app.v1.BridgeService.ListBridgeCandidates:output_type -> app.v1.ListBridgeCandidatesResponse
-	54, // 72: app.v1.BridgeService.AddBridgeMember:output_type -> app.v1.AddBridgeMemberResponse
-	56, // 73: app.v1.BridgeService.FindBridgePerson:output_type -> app.v1.FindBridgePersonResponse
-	58, // 74: app.v1.BridgeService.LeaveBridgeGroup:output_type -> app.v1.LeaveBridgeGroupResponse
-	60, // 75: app.v1.BridgeService.RequestBridgeGroupDelete:output_type -> app.v1.RequestBridgeGroupDeleteResponse
-	62, // 76: app.v1.BridgeService.DeleteBridgeGroup:output_type -> app.v1.DeleteBridgeGroupResponse
-	33, // 77: app.v1.BridgeService.ListBridgeOutbox:output_type -> app.v1.ListBridgeOutboxResponse
-	35, // 78: app.v1.BridgeService.RetryBridgeMessage:output_type -> app.v1.RetryBridgeMessageResponse
-	37, // 79: app.v1.BridgeService.DismissBridgeMessage:output_type -> app.v1.DismissBridgeMessageResponse
-	28, // 80: app.v1.BridgeService.DisconnectBridgeAccount:output_type -> app.v1.DisconnectBridgeAccountResponse
-	53, // [53:81] is the sub-list for method output_type
-	25, // [25:53] is the sub-list for method input_type
+	57, // 46: app.v1.BridgeService.ResolveBridgeMention:input_type -> app.v1.ResolveBridgeMentionRequest
+	59, // 47: app.v1.BridgeService.LeaveBridgeGroup:input_type -> app.v1.LeaveBridgeGroupRequest
+	61, // 48: app.v1.BridgeService.RequestBridgeGroupDelete:input_type -> app.v1.RequestBridgeGroupDeleteRequest
+	63, // 49: app.v1.BridgeService.DeleteBridgeGroup:input_type -> app.v1.DeleteBridgeGroupRequest
+	32, // 50: app.v1.BridgeService.ListBridgeOutbox:input_type -> app.v1.ListBridgeOutboxRequest
+	34, // 51: app.v1.BridgeService.RetryBridgeMessage:input_type -> app.v1.RetryBridgeMessageRequest
+	36, // 52: app.v1.BridgeService.DismissBridgeMessage:input_type -> app.v1.DismissBridgeMessageRequest
+	27, // 53: app.v1.BridgeService.DisconnectBridgeAccount:input_type -> app.v1.DisconnectBridgeAccountRequest
+	67, // 54: app.v1.BridgeService.ListBridgeFeatureDefaults:output_type -> app.v1.ListBridgeFeatureDefaultsResponse
+	69, // 55: app.v1.BridgeService.SetBridgeFeatureDefault:output_type -> app.v1.SetBridgeFeatureDefaultResponse
+	72, // 56: app.v1.BridgeService.ListBridgeProblems:output_type -> app.v1.ListBridgeProblemsResponse
+	74, // 57: app.v1.BridgeService.RetryBridgeProblem:output_type -> app.v1.RetryBridgeProblemResponse
+	76, // 58: app.v1.BridgeService.DismissBridgeProblem:output_type -> app.v1.DismissBridgeProblemResponse
+	13, // 59: app.v1.BridgeService.GetBridgeStatus:output_type -> app.v1.GetBridgeStatusResponse
+	11, // 60: app.v1.BridgeService.StartBridgeSync:output_type -> app.v1.StartBridgeSyncResponse
+	17, // 61: app.v1.BridgeService.StartBridgeLogin:output_type -> app.v1.StartBridgeLoginResponse
+	19, // 62: app.v1.BridgeService.ContinueBridgeLogin:output_type -> app.v1.ContinueBridgeLoginResponse
+	22, // 63: app.v1.BridgeService.ListBridgeConversations:output_type -> app.v1.ListBridgeConversationsResponse
+	24, // 64: app.v1.BridgeService.EnableBridgeChat:output_type -> app.v1.EnableBridgeChatResponse
+	26, // 65: app.v1.BridgeService.RemoveBridgeChat:output_type -> app.v1.RemoveBridgeChatResponse
+	30, // 66: app.v1.BridgeService.SetBridgeChatDirection:output_type -> app.v1.SetBridgeChatDirectionResponse
+	40, // 67: app.v1.BridgeService.ListBridgeFeatures:output_type -> app.v1.ListBridgeFeaturesResponse
+	42, // 68: app.v1.BridgeService.SetBridgeFeature:output_type -> app.v1.SetBridgeFeatureResponse
+	45, // 69: app.v1.BridgeService.ListBridgeInvites:output_type -> app.v1.ListBridgeInvitesResponse
+	47, // 70: app.v1.BridgeService.CreateBridgeInvite:output_type -> app.v1.CreateBridgeInviteResponse
+	49, // 71: app.v1.BridgeService.RevokeBridgeInvite:output_type -> app.v1.RevokeBridgeInviteResponse
+	52, // 72: app.v1.BridgeService.ListBridgeCandidates:output_type -> app.v1.ListBridgeCandidatesResponse
+	54, // 73: app.v1.BridgeService.AddBridgeMember:output_type -> app.v1.AddBridgeMemberResponse
+	56, // 74: app.v1.BridgeService.FindBridgePerson:output_type -> app.v1.FindBridgePersonResponse
+	58, // 75: app.v1.BridgeService.ResolveBridgeMention:output_type -> app.v1.ResolveBridgeMentionResponse
+	60, // 76: app.v1.BridgeService.LeaveBridgeGroup:output_type -> app.v1.LeaveBridgeGroupResponse
+	62, // 77: app.v1.BridgeService.RequestBridgeGroupDelete:output_type -> app.v1.RequestBridgeGroupDeleteResponse
+	64, // 78: app.v1.BridgeService.DeleteBridgeGroup:output_type -> app.v1.DeleteBridgeGroupResponse
+	33, // 79: app.v1.BridgeService.ListBridgeOutbox:output_type -> app.v1.ListBridgeOutboxResponse
+	35, // 80: app.v1.BridgeService.RetryBridgeMessage:output_type -> app.v1.RetryBridgeMessageResponse
+	37, // 81: app.v1.BridgeService.DismissBridgeMessage:output_type -> app.v1.DismissBridgeMessageResponse
+	28, // 82: app.v1.BridgeService.DisconnectBridgeAccount:output_type -> app.v1.DisconnectBridgeAccountResponse
+	54, // [54:83] is the sub-list for method output_type
+	25, // [25:54] is the sub-list for method input_type
 	25, // [25:25] is the sub-list for extension type_name
 	25, // [25:25] is the sub-list for extension extendee
 	0,  // [0:25] is the sub-list for field type_name
@@ -4613,7 +4720,7 @@ func file_app_v1_bridge_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_bridge_proto_rawDesc), len(file_app_v1_bridge_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   70,
+			NumMessages:   72,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

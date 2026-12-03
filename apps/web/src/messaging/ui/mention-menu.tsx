@@ -25,8 +25,11 @@ const AddProfileItem = lazy(() => import("./contact-profile-entry.tsx").then((m)
 /** Gap kept between the card and the edges of the window. */
 const EDGE_PX = 8;
 
-/** Who the mention names: a user id (a name mention), or a username still to look up. */
-export type MentionTarget = { readonly userId: number } | { readonly username: string };
+/**
+ * Who the mention names: a user id (a name mention), or a username still to look up: in
+ * Chat, or (`bridgeChatId`) in the app the synced chat of that id comes from (Telegram).
+ */
+export type MentionTarget = { readonly userId: number } | { readonly username: string; readonly bridgeChatId?: number };
 
 export interface MentionMenuProps {
 	readonly target: MentionTarget;
@@ -53,7 +56,7 @@ export function privateChatWith(store: Pick<ChatStore, "listSnapshot" | "dialog"
 export default function MentionMenu({ target, shown, x, y, host, onClose }: MentionMenuProps) {
 	"use no memo";
 	const copy = useCopy();
-	const { remote, store, toasts, self } = useServices();
+	const { remote, store, toasts, self, transport } = useServices();
 	const ui = useUi();
 	const floating = useRef<HTMLDivElement>(null);
 	const closeRef = useRef(onClose);
@@ -64,10 +67,15 @@ export default function MentionMenu({ target, shown, x, y, host, onClose }: Ment
 	// A username is looked up first; a name mention already carries its user.
 	const [resolved, setResolved] = useState<number>("userId" in target ? target.userId : 0);
 	const username = "username" in target ? target.username : "";
+	const bridgeChatId = "username" in target ? (target.bridgeChatId ?? 0) : 0;
 	useEffect(() => {
 		if (username === "") return;
 		let live = true;
-		remote.userIdByUsername(username).then(
+		const lookup =
+			bridgeChatId === 0
+				? remote.userIdByUsername(username)
+				: import("../settings/bridge-client.ts").then((m) => m.bridgeClient(transport).resolveMention(bridgeChatId, username));
+		lookup.then(
 			(userId) => {
 				if (!live) return;
 				if (userId === null) {
@@ -84,7 +92,7 @@ export default function MentionMenu({ target, shown, x, y, host, onClose }: Ment
 		return () => {
 			live = false;
 		};
-	}, [username, remote, toasts, copy]);
+	}, [username, bridgeChatId, remote, transport, toasts, copy]);
 
 	const user = useUser(resolved);
 	const name = user?.name ?? shown.replace(/^@/, "");

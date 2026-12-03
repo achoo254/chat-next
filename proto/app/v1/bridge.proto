@@ -99,6 +99,11 @@ service BridgeService {
   // wrong_input when the query is neither, not_found when nobody answers to it,
   // resource_exhausted when the owner looked up too many people.
   rpc FindBridgePerson(FindBridgePersonRequest) returns (FindBridgePersonResponse);
+  // The Chat user a typed "@username" of a synced chat names, looked up in the app by the
+  // owner's account of that chat (tapping the mention opens their card). not_found when the
+  // chat is not the owner's synced chat, the text is no username or nobody holds it;
+  // resource_exhausted when the owner looked up too many mentions.
+  rpc ResolveBridgeMention(ResolveBridgeMentionRequest) returns (ResolveBridgeMentionResponse);
   // Leaves the group in the app. confirm_name must be the name of the chat
   // (invalid_argument confirmation_wrong otherwise); the chat stays as a read-only copy.
   rpc LeaveBridgeGroup(LeaveBridgeGroupRequest) returns (LeaveBridgeGroupResponse);
@@ -477,6 +482,16 @@ message FindBridgePersonResponse {
   BridgeCandidate person = 1;
   // The person is a member of the group already.
   bool member = 2;
+}
+
+message ResolveBridgeMentionRequest {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  // The username, with or without "@".
+  string username = 2;
+}
+
+message ResolveBridgeMentionResponse {
+  int64 user_id = 1 [jstype = JS_NUMBER];
 }
 
 message LeaveBridgeGroupRequest {

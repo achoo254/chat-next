@@ -182,6 +182,8 @@ export interface BridgeApi {
 	addMember(accountId: number, conversationId: string, participantId: string): Promise<void>;
 	/** Asks the other app who a username or phone number is, to add them with `addMember`. */
 	findPerson(accountId: number, conversationId: string, query: string): Promise<BridgeFoundPerson>;
+	/** The Chat user a typed "@username" of the synced chat `chatId` names, looked up in the other app; null for nobody. */
+	resolveMention(chatId: number, username: string): Promise<number | null>;
 	/** Leaves the group in the other app; `confirmName` must be the name of the chat. */
 	leaveGroup(accountId: number, conversationId: string, confirmName: string): Promise<void>;
 	/** First step of deleting the group for everybody in the other app. */

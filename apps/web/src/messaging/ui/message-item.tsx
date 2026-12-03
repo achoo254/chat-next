@@ -203,7 +203,7 @@ function useMenuTrigger(chatId: number, itemKey: string) {
  * mention opens that person's card (mention-entity.tsx); a #hashtag searches
  * the conversation for it. `app`: the app the chat is synced with ("zalo"), if any.
  */
-function useRichContext(fromId: number, app: string | undefined): RichContext {
+function useRichContext(fromId: number, app: string | undefined, chatId: number): RichContext {
 	const { self } = useServices();
 	const ui = useUi();
 	const searchChat = useContext(ChatSearchContext);
@@ -216,6 +216,8 @@ function useRichContext(fromId: number, app: string | undefined): RichContext {
 		// tag of everyone is "@All"), never a Chat user: the bridge turns the other app's mentions
 		// of known people into mentions by id.
 		...(app !== undefined ? { noUsernames: true } : {}),
+		// A Telegram "@username" the bridge could not tie to a person is looked up when tapped.
+		...(app === "telegram" ? { bridgeMentions: chatId } : {}),
 		...(searchChat === null ? {} : { searchHashtag: searchChat }),
 	};
 }
@@ -514,7 +516,7 @@ export function MessageBubble({
 	const { store, self, backend, toasts } = useServices();
 	const ui = useUi();
 	const selection = useSelection(inert ? 0 : chatId);
-	const ctx = useRichContext(message.fromId, chat?.externalApp);
+	const ctx = useRichContext(message.fromId, chat?.externalApp, chatId);
 	const intent = useIntent(chatId);
 	// A chat that sends on to another app (Chat Bridge): where this message is on its way.
 	const delivery = useDeliveryContext();
@@ -870,7 +872,7 @@ export function PendingBubble({
 	// Media sends show their upload state (progress, cancel, retry) on the file itself.
 	const hasMedia = pending.media !== undefined || albumKeys.length > 1;
 	const connection = useConnection();
-	const ctx = useRichContext(self.id, chat?.externalApp);
+	const ctx = useRichContext(self.id, chat?.externalApp, chatId);
 	const trigger = useMenuTrigger(chatId, itemKey);
 	// A post being sent already reads as the channel's, like the posts around it.
 	const channel = chat?.type === "channel";

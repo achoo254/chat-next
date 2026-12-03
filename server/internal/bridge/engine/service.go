@@ -54,6 +54,8 @@ type Engine struct {
 	logger   *slog.Logger
 	limiter  ratelimit.Limiter
 	mediaSvc *media.Service
+	// mentions remembers the usernames looked up by tapping a mention (ResolveMention).
+	mentions mentionCache
 
 	mu      sync.Mutex
 	runners map[int64]*runnerHandle

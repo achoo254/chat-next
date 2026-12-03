@@ -279,3 +279,28 @@ func TestAPersonFoundByUsernameCanBeAddedToTheGroup(t *testing.T) {
 		return err == nil && again.Member
 	}, func() string { return "the person added is not shown as a member" })
 }
+
+func TestATypedUsernameMentionResolvesToTheSamePersonEachTime(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	conv := e.group("g1")
+	e.fake.AddHistory("g1", e.msg("m1", lan, "tin 1", 1))
+	eng, chatID := e.enableWith(conv)
+	e.waitTexts(chatID, []string{"tin 1"})
+	if _, err := eng.ResolveMention(ctx, e.owner+1, chatID, "@an_user"); !errors.Is(err, engine.ErrNotFound) {
+		t.Fatalf("another owner's chat = %v, want ErrNotFound", err)
+	}
+	for _, bad := range []string{"", "@ab", "0912345678", "@9abc", "an user"} {
+		if _, err := eng.ResolveMention(ctx, e.owner, chatID, bad); !errors.Is(err, engine.ErrNotFound) {
+			t.Fatalf("%q = %v, want ErrNotFound", bad, err)
+		}
+	}
+	first, err := eng.ResolveMention(ctx, e.owner, chatID, "@an_user")
+	if err != nil || first == 0 || first == e.owner {
+		t.Fatalf("resolve = %d, %v, want a person of the account", first, err)
+	}
+	again, err := eng.ResolveMention(ctx, e.owner, chatID, "AN_USER")
+	if err != nil || again != first {
+		t.Fatalf("again = %d, %v, want %d (a username is matched without regard to case)", again, err, first)
+	}
+}
