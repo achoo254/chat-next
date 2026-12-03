@@ -71,6 +71,10 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
     luỹ kế nên cả tuần dồn vào ngày của báo cáo, nhưng tổng tháng luôn đúng. Giá trị điền là `points.derived`, mang nguồn và tin của luỹ kế,
     được dựng lại mỗi khi một trong hai chỉ số đổi, nhường chỗ cho giá trị đọc được hay nhập tay cùng ngày, và mất khi chỉ số luỹ kế bị xoá.
     Chưa có ô chỉnh trên giao diện: đặt bằng dữ liệu, và giao diện chưa phân biệt ngày điền.
+  - *Dòng chênh lệch để đối soát (bổ sung 03/12/2026, migration `0111`).* Số ngày và luỹ kế trong báo cáo không phải lúc nào cũng khớp nhau;
+    cả hai được giữ nguyên. Một chỉ số ngày lấy giá trị cuối (`day`, `last`) đặt `metrics.gap_of` = chỉ số ngày có `fill_from` thì vào mỗi ngày
+    có luỹ kế mang giá trị: tổng các giá trị ngày của tháng tới ngày đó (kể cả ngày điền) trừ luỹ kế. Dương là cộng ngày vượt luỹ kế. Giá trị
+    là `points.derived`, dựng lại cùng ngày điền; xem theo tháng thì là chênh lệch tới luỹ kế cuối tháng.
   - Cảnh báo, mỗi lý do một dòng trong `metrics.alerts`, tự đóng khi hết lý do: nguồn im lặng quá `silence_after` (chưa đặt thì gấp đôi trung vị
     khoảng cách giữa các mục gần nhất, cần ít nhất 3 mục; nguồn chuyển `silent` rồi về `ok`); biến động: kỳ mới nhất của chỉ số lệch kỳ liền
     trước của chính nó từ ngưỡng trở lên (so tháng với tháng cho chỉ số theo tháng; điểm không có kỳ nên không xét); lỗi mẫu: hai mục gần nhất mà

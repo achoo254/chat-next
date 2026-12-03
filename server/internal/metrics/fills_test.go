@@ -51,6 +51,31 @@ func TestFillDays(t *testing.T) {
 	}
 }
 
+func TestGapDays(t *testing.T) {
+	r := func(s string) *big.Rat { return mustRat(s) }
+	daily := map[time.Time]*big.Rat{
+		day(2026, 10, 31): r("9"), // an earlier month: never counted in November
+		day(2026, 11, 1):  r("3"),
+		day(2026, 11, 2):  r("4"),
+		day(2026, 11, 4):  r("5"),
+	}
+	totals := []dayValue{
+		{start: day(2026, 11, 3), value: r("6"), sourceID: 1, rawItemID: 21},
+		{start: day(2026, 11, 1), value: r("3"), sourceID: 1, rawItemID: 20},
+		{start: day(2026, 11, 4), value: r("13"), sourceID: 1, rawItemID: 22},
+	}
+	got := gapDays(daily, totals)
+	want := []string{"0", "1", "-1"} // 3-3, (3+4)-6, (3+4+5)-13
+	if len(got) != len(want) {
+		t.Fatalf("gaps: %+v", got)
+	}
+	for i, w := range want {
+		if formatRat(got[i].value) != w || got[i].rawItemID != int64(20+i) {
+			t.Fatalf("gap %d: %s from %d, want %s", i, formatRat(got[i].value), got[i].rawItemID, w)
+		}
+	}
+}
+
 // A daily metric filling from a running total gets the missing days as
 // points marked derived; a value read or typed for such a day replaces it,
 // and the later filled days follow.
@@ -113,11 +138,56 @@ func TestFillFromRunningTotal(t *testing.T) {
 		t.Fatalf("after typing: %v", got)
 	}
 
-	// Deleting the running total stops the filling.
+	// A gap metric shows, on each day of a total, the daily values of the
+	// month so far minus that total: the typed 2 on the 1st is 1 under it.
+	gap := f.metric(MetricInput{Name: "Revenue gap", Unit: "tr", Period: "day", Aggregate: "last"})
+	if _, err := f.st.Pool().Exec(f.ctx, `UPDATE metrics.metrics SET gap_of = $2 WHERE id = $1`, gap.ID, daily.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := refreshFills(f.ctx, f.st.Pool(), gap.ID); err != nil {
+		t.Fatal(err)
+	}
+	gaps := func() map[string]string {
+		t.Helper()
+		rows, err := f.st.Pool().Query(f.ctx, `
+			SELECT to_char(period_start AT TIME ZONE 'Asia/Saigon', 'MM-DD'), value::text FROM metrics.points
+			WHERE metric_id = $1 AND derived`, gap.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		out := map[string]string{}
+		for rows.Next() {
+			var d, v string
+			if err := rows.Scan(&d, &v); err != nil {
+				t.Fatal(err)
+			}
+			out[d] = formatRat(mustRat(v))
+		}
+		return out
+	}
+	// 1st: 2 - 3; 3rd: 2 + 4 + 5 - 12.
+	if got := gaps(); len(got) != 2 || got["11-01"] != "-1" || got["11-03"] != "-1" {
+		t.Fatalf("gaps: %v", got)
+	}
+	// A daily value read for the 3rd takes the place of its filled 5:
+	// 2 + 4 + 1 - 12.
+	f.put(daily.ID, f.s2, day(2026, 11, 3), "1", t0)
+	if err := refreshFills(f.ctx, f.st.Pool(), daily.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := gaps(); got["11-03"] != "-5" {
+		t.Fatalf("gaps after a daily value: %v", got)
+	}
+
+	// Deleting the running total stops the filling and the gaps.
 	if err := f.svc.DeleteMetric(f.ctx, f.a, total.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got := filled(); len(got) != 0 {
 		t.Fatalf("after deleting the total: %v", got)
+	}
+	if got := gaps(); len(got) != 0 {
+		t.Fatalf("gaps after deleting the total: %v", got)
 	}
 }

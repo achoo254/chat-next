@@ -170,4 +170,25 @@ func TestMetricsMigration(t *testing.T) {
 	if _, err := provider.DownTo(ctx, 109); err != nil {
 		t.Fatalf("down to 109 once no metric fills: %v", err)
 	}
+
+	// A metric showing the gap of another keeps 0111 from going down.
+	if _, err := provider.UpTo(ctx, 111); err != nil {
+		t.Fatalf("up to 111: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `
+		UPDATE metrics.metrics SET gap_of = (SELECT id FROM metrics.metrics WHERE name = 'Daily') WHERE name = 'To date'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE metrics.metrics SET gap_of = id WHERE name = 'Daily'`); err == nil {
+		t.Fatal("a metric showing its own gap")
+	}
+	if _, err := provider.DownTo(ctx, 110); err == nil {
+		t.Fatal("went down with a gap metric")
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE metrics.metrics SET gap_of = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 110); err != nil {
+		t.Fatalf("down to 110 once no metric shows a gap: %v", err)
+	}
 }

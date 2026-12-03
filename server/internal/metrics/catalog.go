@@ -363,9 +363,12 @@ func (s *Service) DeleteMetric(ctx context.Context, owner, metricID int64) error
 		if _, err := ownedMetric(ctx, tx, owner, metricID, true); err != nil {
 			return err
 		}
-		// Days filled from this metric go with it (filling stops).
+		// Days filled from this metric, and gaps worked out from it, go with
+		// it (filling stops).
 		if _, err := tx.Exec(ctx, `
-			DELETE FROM metrics.points p USING metrics.metrics m WHERE m.fill_from = $1 AND p.metric_id = m.id AND p.derived`, metricID); err != nil {
+			DELETE FROM metrics.points p USING metrics.metrics m
+			WHERE p.metric_id = m.id AND p.derived AND (m.fill_from = $1 OR m.gap_of = $1
+				OR m.gap_of IN (SELECT id FROM metrics.metrics WHERE fill_from = $1))`, metricID); err != nil {
 			return fmt.Errorf("metrics: drop filled days: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM metrics.metrics WHERE id = $1`, metricID); err != nil {
