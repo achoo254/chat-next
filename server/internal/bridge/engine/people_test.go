@@ -243,3 +243,39 @@ func TestDeletingAGroupNeedsTheNameAndASecondConfirmationAfterAWaitAndIsLogged(t
 		t.Fatal("a token was used twice")
 	}
 }
+
+func TestAPersonFoundByUsernameCanBeAddedToTheGroup(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	conv := e.group("g1")
+	e.fake.AddHistory("g1", e.msg("m1", lan, "tin 1", 1))
+	e.fake.SetMembers("g1", false, bridge.Member{Participant: lan})
+	eng, chatID := e.enableWith(conv)
+	e.waitTexts(chatID, []string{"tin 1"})
+	e.eventually(func() bool { return e.backfillDone(chatID) }, func() string { return "backfill not done" })
+	if _, err := eng.FindPerson(ctx, e.owner, e.account, "g1", "@an"); !errors.Is(err, engine.ErrFeatureOff) {
+		t.Fatalf("looking up with members not sending = %v, want ErrFeatureOff", err)
+	}
+	if err := eng.SetFeature(ctx, e.owner, e.account, "g1", feature.Members, feature.Both); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := eng.FindPerson(ctx, e.owner+1, e.account, "g1", "@an"); !errors.Is(err, engine.ErrNotFound) {
+		t.Fatalf("looking up on another owner's account = %v, want ErrNotFound", err)
+	}
+	if _, err := eng.FindPerson(ctx, e.owner, e.account, "g1", "nobody"); !errors.Is(err, engine.ErrNotFound) {
+		t.Fatalf("looking up nobody = %v, want ErrNotFound", err)
+	}
+	found, err := eng.FindPerson(ctx, e.owner, e.account, "g1", "@an")
+	if err != nil || found.ParticipantID != "u-an" || found.Name != "an" || found.Member {
+		t.Fatalf("found = %+v, %v, want an, not a member", found, err)
+	}
+	// the person found is one the account knows now, so they can be added
+	if err := eng.AddMember(ctx, e.owner, e.account, "g1", found.ParticipantID); err != nil {
+		t.Fatal(err)
+	}
+	e.eventually(func() bool { return len(e.fake.Members("g1")) == 2 }, func() string { return "the person was not added" })
+	e.eventually(func() bool {
+		again, err := eng.FindPerson(ctx, e.owner, e.account, "g1", "@an")
+		return err == nil && again.Member
+	}, func() string { return "the person added is not shown as a member" })
+}

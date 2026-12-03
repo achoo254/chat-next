@@ -14,6 +14,8 @@ export interface BridgeLink {
 	/** The app's id ("telegram"); its name in words comes from the copy. */
 	readonly source: string;
 	readonly features: readonly BridgeFeatureView[];
+	/** The app can look a person up by username or phone number. */
+	readonly findsPeople: boolean;
 	readonly api: BridgeApi;
 }
 
@@ -33,7 +35,7 @@ export function useBridgeLink(chatId: number, enabled = true): { link: BridgeLin
 					const chat = account.chats.find((c) => c.chatId === chatId);
 					if (chat === undefined || account.status !== "active") continue;
 					const features = await api.features(account.id, chat.conversationId);
-					if (live) setLink({ accountId: account.id, conversationId: chat.conversationId, source: account.source, features, api });
+					if (live) setLink({ accountId: account.id, conversationId: chat.conversationId, source: account.source, features, findsPeople: status.findsPeople.includes(account.source), api });
 					return;
 				}
 			} catch {

@@ -56,6 +56,22 @@ describe("people and the group in the other app, from the info panel", () => {
 		await waitFor(() => expect(fixture.bridge.calls).toContain("member:add:88"), LONG);
 	});
 
+	it("finds a person by username, shows who it is and adds them; nobody found is said beside the field", async () => {
+		const fixture = new ChatFixture();
+		const tools = await openTools(fixture);
+		const field = await within(tools).findByLabelText("@username hoặc số điện thoại", {}, LONG);
+		await userEvent.type(field, "@ai_do");
+		await userEvent.click(within(tools).getByRole("button", { name: "Tìm" }));
+		expect(await within(tools).findByText("Không tìm thấy ai, hoặc người đó ẩn số điện thoại.", {}, LONG)).toBeTruthy();
+		await userEvent.clear(field);
+		await userEvent.type(field, "@an");
+		await userEvent.click(within(tools).getByRole("button", { name: "Tìm" }));
+		const found = (await within(tools).findByText("An", {}, LONG)).closest(".br-found") as HTMLElement;
+		await userEvent.click(within(found).getByRole("button", { name: "Thêm" }));
+		await waitFor(() => expect(fixture.bridge.calls).toContain("member:add:u-an"), LONG);
+		expect(fixture.bridge.calls).toContain("member:find:@an");
+	});
+
 	it("leaves the group in the other app and in Chat from the one leave button, only with the name typed again", async () => {
 		const fixture = new ChatFixture();
 		fixture.bridge.chatName = "Anh Bảo CEO";

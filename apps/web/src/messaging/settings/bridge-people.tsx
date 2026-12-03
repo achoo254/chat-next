@@ -4,7 +4,7 @@
 // the leave and delete dialogs of the chat, which act in the app too: ui/chat-dialogs.tsx.)
 // Loaded with the feature panel.
 import { useEffect, useState } from "react";
-import type { BridgeApi, BridgeCandidate, BridgeError, BridgeInviteView } from "./bridge-api.ts";
+import { type BridgeApi, type BridgeCandidate, BridgeError, type BridgeFoundPerson, type BridgeInviteView } from "./bridge-api.ts";
 import type { BridgeFeatureView } from "./bridge-features-model.ts";
 import { useBridgeCopy } from "./use-bridge-copy.ts";
 
@@ -15,6 +15,8 @@ interface Props {
 	readonly appName: string;
 	readonly api: BridgeApi;
 	readonly features: readonly BridgeFeatureView[];
+	/** The app can look a person up by username or phone number. */
+	readonly findsPeople: boolean;
 	readonly disabled: boolean;
 	readonly onChanged: () => void;
 	readonly onError: (err: unknown) => BridgeError;
@@ -126,7 +128,8 @@ function Invites({ accountId, conversationId, api, disabled, on, onError }: Comm
 	);
 }
 
-function AddPeople({ accountId, conversationId, api, disabled, on, onError, onChanged }: Common) {
+function AddPeople(props: Common) {
+	const { accountId, conversationId, api, disabled, on, onError, onChanged, findsPeople } = props;
 	const t = useBridgeCopy();
 	const [list, setList] = useState<readonly BridgeCandidate[] | null>(null);
 	const [pick, setPick] = useState("");
@@ -177,6 +180,94 @@ function AddPeople({ accountId, conversationId, api, disabled, on, onError, onCh
 						{t.people.add.button}
 					</button>
 				</form>
+			)}
+			{note !== "" && (
+				<p className="note" role="status">
+					{note}
+				</p>
+			)}
+			{findsPeople && (
+				<FindPerson
+					{...props}
+					onAdded={() => {
+						onChanged();
+						load();
+					}}
+				/>
+			)}
+		</div>
+	);
+}
+
+/** Looks a person up by username or phone number in the other app, then adds them once the owner sees who it is. */
+function FindPerson({ accountId, conversationId, api, disabled, on, onError, onAdded }: Common & { readonly onAdded: () => void }) {
+	const t = useBridgeCopy();
+	const [query, setQuery] = useState("");
+	const [found, setFound] = useState<BridgeFoundPerson | null>(null);
+	const [note, setNote] = useState("");
+	const [busy, setBusy] = useState(false);
+	const failed = (err: unknown) => {
+		const kind = err instanceof BridgeError ? err.kind : "other";
+		if (kind === "not_found") setNote(t.people.find.none);
+		else if (kind === "wrong_input") setNote(t.people.find.bad);
+		else if (kind === "rate_limited") setNote(t.people.find.limited);
+		else {
+			onError(err);
+			setNote(t.failed);
+		}
+	};
+	const find = () => {
+		setBusy(true);
+		setFound(null);
+		setNote("");
+		api.findPerson(accountId, conversationId, query.trim())
+			.then(setFound, failed)
+			.finally(() => setBusy(false));
+	};
+	const add = (person: BridgeFoundPerson) => {
+		setBusy(true);
+		api.addMember(accountId, conversationId, person.participantId)
+			.then(() => {
+				setNote(t.people.add.sent);
+				setFound(null);
+				setQuery("");
+				onAdded();
+			}, failed)
+			.finally(() => setBusy(false));
+	};
+	return (
+		<div className="br-find" data-id="bridge-find-person">
+			<p className="note">{t.people.find.hint}</p>
+			<form
+				className="br-inline"
+				onSubmit={(e) => {
+					e.preventDefault();
+					if (query.trim() !== "") find();
+				}}
+			>
+				<input
+					className="input"
+					value={query}
+					placeholder={t.people.find.placeholder}
+					aria-label={t.people.find.placeholder}
+					autoComplete="off"
+					onChange={(e) => setQuery(e.target.value)}
+				/>
+				<button type="submit" className="btn btn-sm" disabled={disabled || !on || busy || query.trim() === ""}>
+					{t.people.find.button}
+				</button>
+			</form>
+			{found !== null && (
+				<div className="br-inline br-found">
+					<span className="grow">{found.name}</span>
+					{found.member ? (
+						<span className="note">{t.people.find.member}</span>
+					) : (
+						<button type="button" className="btn btn-sm" disabled={disabled || !on || busy} onClick={() => add(found)}>
+							{t.people.add.button}
+						</button>
+					)}
+				</div>
 			)}
 			{note !== "" && (
 				<p className="note" role="status">

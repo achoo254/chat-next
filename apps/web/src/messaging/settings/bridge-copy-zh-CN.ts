@@ -163,6 +163,15 @@ export const zhCNBridge: BridgeCopy = {
 			button: "添加",
 			sent: "已请求添加该人员。",
 		},
+		find: {
+			hint: "也可以按用户名或手机号查找。不带国家代码的号码按越南号码处理。",
+			placeholder: "@用户名 或 手机号",
+			button: "查找",
+			none: "未找到此人，或对方隐藏了手机号。",
+			bad: "请输入用户名（@名称）或手机号。",
+			limited: "连续查找的人太多，请几分钟后再试。",
+			member: "已在群里",
+		},
 		danger: {
 			alsoLeave: (app: string): string => `同时在 ${app} 中退出该群，对方应用中无法撤销。请再次输入群名称以确认。`,
 			nameLabel: "再次输入群名称",

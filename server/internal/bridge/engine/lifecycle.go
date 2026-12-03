@@ -12,6 +12,7 @@ import (
 	"app.local/server/internal/bridge"
 	"app.local/server/internal/bridge/feature"
 	"app.local/server/internal/chat"
+	"app.local/server/internal/ratelimit"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -105,6 +106,76 @@ func (e *Engine) Candidates(ctx context.Context, owner, accountID int64, convers
 		err := r.Scan(&c.ParticipantID, &c.Name)
 		return c, err
 	})
+}
+
+// limitFindPerson bounds the people an owner looks up by name or number: the other app
+// counts each lookup against the account, and a flood of number lookups gets it banned.
+var limitFindPerson = ratelimit.Rule{Rate: 1.0 / 60, Burst: 10}
+
+// FoundPerson is a person the other app found by what the owner typed.
+type FoundPerson struct {
+	Candidate
+	// Member is true when the person is in the group already.
+	Member bool
+}
+
+// FindPerson asks the other app who a username or a phone number is, for adding them to the
+// group of the account's chat. The person found becomes one the account knows, so AddMember
+// takes them. Nobody by that name or number is ErrNotFound.
+func (e *Engine) FindPerson(ctx context.Context, owner, accountID int64, conversationID, query string) (FoundPerson, error) {
+	a, err := e.ownedAccount(ctx, owner, accountID)
+	if err != nil {
+		return FoundPerson{}, err
+	}
+	l, err := e.db.link(ctx, accountID, conversationID)
+	if err != nil {
+		return FoundPerson{}, err
+	}
+	if l == nil {
+		return FoundPerson{}, ErrNotFound
+	}
+	finder, ok := e.adapters[a.Source].(bridge.PersonFinder)
+	if !ok || !bridge.FeaturesOf(e.adapters[a.Source])[feature.Members].Out {
+		return FoundPerson{}, ErrFeatureUnsupported
+	}
+	if a.Status == "stopped" {
+		return FoundPerson{}, ErrSendUnsupported
+	}
+	dir, err := e.db.featureDirection(ctx, accountID, conversationID, feature.Members)
+	if err != nil {
+		return FoundPerson{}, err
+	}
+	if !dir.Sends() {
+		return FoundPerson{}, ErrFeatureOff
+	}
+	if e.limiter != nil && !e.limiter.Allow(limitFindPerson, fmt.Sprintf("bridge-find-person:%d", owner)) {
+		return FoundPerson{}, fmt.Errorf("%w: too many people looked up", ErrRateLimited)
+	}
+	session, err := e.box.Open(a.Secret, bridge.SecretAAD(a.ID, a.OwnerID, a.Source))
+	if err != nil {
+		return FoundPerson{}, ErrNotFound
+	}
+	p, err := finder.FindPerson(ctx, bridge.Account{ID: fmt.Sprint(a.ID), Session: session, State: a.UpdateState}, query)
+	var limit *bridge.RateLimitError
+	switch {
+	case errors.Is(err, bridge.ErrNoSuchPerson):
+		return FoundPerson{}, ErrNotFound
+	case errors.As(err, &limit):
+		return FoundPerson{}, fmt.Errorf("%w: the other app asks to wait %v", ErrRateLimited, limit.RetryAfter)
+	case err != nil:
+		return FoundPerson{}, err
+	}
+	id, err := e.db.ensurePuppet(ctx, a, p)
+	if err != nil {
+		return FoundPerson{}, err
+	}
+	found := FoundPerson{Candidate: Candidate{ParticipantID: p.ID}}
+	if err := e.db.pool.QueryRow(ctx, `
+		SELECT u.name, EXISTS (SELECT 1 FROM chat_members m WHERE m.chat_id = $2 AND m.user_id = u.id AND m.left_at IS NULL)
+		FROM users u WHERE u.id = $1`, id, l.ChatID).Scan(&found.Name, &found.Member); err != nil {
+		return FoundPerson{}, fmt.Errorf("bridge: found person: %w", err)
+	}
+	return found, nil
 }
 
 // AddMember asks the other app to add a person it knows to the group. The person joins Chat's

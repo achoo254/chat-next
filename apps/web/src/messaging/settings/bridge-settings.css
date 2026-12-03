@@ -86,6 +86,9 @@ label.br-conv-main:hover { background: var(--c-hover); }
 .br-invite small { overflow-wrap: anywhere; }
 .br-inline { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .br-inline .input { flex: 1 1 200px; min-width: 0; }
+.br-find { margin-top: var(--space-3); display: grid; gap: var(--space-2); }
+.br-found { align-items: center; }
+.br-found .grow { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .br-danger { padding: var(--space-3); border: 1px solid color-mix(in srgb, var(--c-error) 40%, transparent); border-radius: var(--radius-md); }
 /* Account tools: defaults for new chats and the list of sync problems. */
 .br-tools { display: grid; gap: var(--space-2); padding: 0 var(--space-3) var(--space-3); }

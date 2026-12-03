@@ -168,6 +168,15 @@ export const enBridge: BridgeCopy = {
 			button: "Add",
 			sent: "Asked to add the person.",
 		},
+		find: {
+			hint: "Or find a person by username or phone number. A number without a country code is taken as Vietnamese.",
+			placeholder: "@username or phone number",
+			button: "Find",
+			none: "Nobody found, or the person hides their phone number.",
+			bad: "Type a username (@name) or a phone number.",
+			limited: "Too many people looked up in a row; try again in a few minutes.",
+			member: "Already in the group",
+		},
 		danger: {
 			alsoLeave: (app: string): string => `This also leaves the group in ${app}, which cannot be undone there. Type the name of the group again to confirm.`,
 			nameLabel: "Type the name of the group",

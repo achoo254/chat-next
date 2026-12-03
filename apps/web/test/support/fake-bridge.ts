@@ -182,7 +182,7 @@ export class FakeBridge {
 		router.service(BridgeService, {
 			getBridgeStatus: () => {
 				this.guard(false);
-				return { apps: this.apps.map((source) => ({ $typeName: "app.v1.BridgeApp" as const, source })), accounts: this.accounts };
+				return { apps: this.apps.map((source) => ({ $typeName: "app.v1.BridgeApp" as const, source, findsPeople: source === "telegram" })), accounts: this.accounts };
 			},
 			startBridgeSync: (req) => {
 				this.guard(true);
@@ -308,6 +308,13 @@ export class FakeBridge {
 				this.calls.push(`member:add:${req.participantId}`);
 				this.candidates = this.candidates.filter((c) => c.participantId !== req.participantId);
 				return {};
+			},
+			findBridgePerson: (req) => {
+				this.guard(false);
+				this.calls.push(`member:find:${req.query}`);
+				if (req.query !== "@an") throw new ConnectError("not found", Code.NotFound);
+				const person = { $typeName: "app.v1.BridgeCandidate" as const, participantId: "u-an", name: "An" };
+				return { person, member: false };
 			},
 			leaveBridgeGroup: (req) => {
 				this.guard(true);
