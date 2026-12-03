@@ -208,6 +208,14 @@ function reasonText(r: Reasons, observe: MachinesCopy["observe"], err: RemoteErr
 			return r.browserFileNotLocal(s);
 		case ErrorReason.BROWSER_PDF_TOO_LARGE:
 			return r.browserPdfTooLarge(s);
+		case ErrorReason.BROWSER_ADDRESS_REFUSED:
+			return r.browserAddressRefused(s);
+		case ErrorReason.BROWSER_TAB_GONE:
+			return r.browserTabGone;
+		case ErrorReason.BROWSER_INPUT_REFUSED:
+			return r.browserInputRefused;
+		case ErrorReason.BROWSER_TEXT_TOO_LONG:
+			return r.browserTextTooLong(s);
 		default:
 			return undefined;
 	}

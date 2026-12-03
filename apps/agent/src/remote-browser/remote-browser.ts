@@ -62,10 +62,10 @@ export class TakeoverGone extends Error {}
 export class BrowserNotRunning extends Error {}
 /** A tool's input that cannot be used, or a takeover that ended without the user giving it back. */
 export class BrowserToolError extends Error {}
-/** A path a device typed that does not open, with why for the device to say in its language. */
-export class BrowserFileError extends BrowserToolError {
+/** A browser request refused, with why for a device to say in its language (Claude reads the message). */
+export class BrowserRefused extends BrowserToolError {
 	constructor(
-		readonly kind: "not-found" | "not-local" | "pdf-too-large",
+		readonly kind: "not-found" | "not-local" | "pdf-too-large" | "address" | "tab-gone",
 		readonly subject: string,
 		message: string,
 	) {
@@ -162,30 +162,30 @@ export function profileLauncher(configDir: string): BrowserLauncher {
 
 /** An http or https address Claude may open. */
 export function checkBrowserUrl(input: string): string {
-	if (input.length > MAX_URL_CHARS) throw new BrowserToolError("the URL is too long");
+	if (input.length > MAX_URL_CHARS) throw new BrowserRefused("address", input.slice(0, 200), "the URL is too long");
 	let url: URL;
 	try {
 		url = new URL(input.trim());
 	} catch {
-		throw new BrowserToolError(`${input.slice(0, 200)} is not a URL`);
+		throw new BrowserRefused("address", input.slice(0, 200), `${input.slice(0, 200)} is not a URL`);
 	}
-	if (url.protocol !== "http:" && url.protocol !== "https:") throw new BrowserToolError("the tunelo browser only opens http and https pages");
+	if (url.protocol !== "http:" && url.protocol !== "https:") throw new BrowserRefused("address", input.slice(0, 200), "the tunelo browser only opens http and https pages");
 	return url.href;
 }
 
 /** A file or folder of the machine named by a file: address a device typed; throws a BrowserToolError otherwise. */
 async function deviceFile(text: string): Promise<{ href: string; path: string; size: number; folder: boolean }> {
-	if (text.length > MAX_URL_CHARS) throw new BrowserToolError("the URL is too long");
+	if (text.length > MAX_URL_CHARS) throw new BrowserRefused("address", text.slice(0, 200), "the URL is too long");
 	let url: URL;
 	try {
 		url = new URL(text);
 	} catch {
-		throw new BrowserToolError(`${text.slice(0, 200)} is not a URL`);
+		throw new BrowserRefused("address", text.slice(0, 200), `${text.slice(0, 200)} is not a URL`);
 	}
 	try {
 		return await checkLocalFile(url);
 	} catch (err) {
-		if (err instanceof LocalFileError) throw new BrowserFileError(err.kind, err.subject, err.message);
+		if (err instanceof LocalFileError) throw new BrowserRefused(err.kind, err.subject, err.message);
 		throw err;
 	}
 }
@@ -310,7 +310,7 @@ export class RemoteBrowser {
 		const file = await deviceFile(text);
 		if (file.folder || !isPdfPath(file.path)) return file.href;
 		const limitMb = MAX_PDF_BYTES / 1024 / 1024;
-		if (file.size > MAX_PDF_BYTES) throw new BrowserFileError("pdf-too-large", String(limitMb), `the PDF is larger than ${limitMb} MB`);
+		if (file.size > MAX_PDF_BYTES) throw new BrowserRefused("pdf-too-large", String(limitMb), `the PDF is larger than ${limitMb} MB`);
 		return this.pdf.open(file.path);
 	}
 
@@ -544,7 +544,7 @@ export class RemoteBrowser {
 		const page = await this.pageById(ctl, targetId);
 		if (viewer) {
 			await page.ready;
-			if (!page.sessionId) throw new BrowserToolError("the tab cannot be reached");
+			if (!page.sessionId) throw new BrowserRefused("tab-gone", "", "the tab cannot be reached");
 			await ctl.conn.send("Page.navigate", { url }, page.sessionId);
 		}
 		return page;
@@ -557,7 +557,7 @@ export class RemoteBrowser {
 		if (current && blank(current.url)) {
 			page = current;
 			await page.ready;
-			if (!page.sessionId) throw new BrowserToolError("the tab cannot be reached");
+			if (!page.sessionId) throw new BrowserRefused("tab-gone", "", "the tab cannot be reached");
 			await ctl.conn.send("Page.navigate", { url }, page.sessionId);
 		} else page = await this.newTab(ctl, url);
 		page.url = url;
@@ -850,7 +850,7 @@ export class RemoteBrowser {
 		}
 		await page.ready;
 		const sessionId = page.sessionId;
-		if (!sessionId) throw new BrowserToolError("the tab cannot be reached");
+		if (!sessionId) throw new BrowserRefused("tab-gone", "", "the tab cannot be reached");
 		const cast: Cast = { targetId: page.targetId, viewers: new Set([viewer]), lastAck: 0, ackTimer: undefined, last: undefined, behind: new Set(), catchUp: undefined };
 		this.casts.set(page.targetId, cast);
 		await ctl.conn.send("Page.enable", {}, sessionId);
@@ -933,10 +933,10 @@ export class RemoteBrowser {
 			return this.view(viewer, { takeoverId: t.takeoverId, targetId: page.targetId, on: true, maxWidth: before?.maxWidth ?? 0, maxHeight: before?.maxHeight ?? 0 });
 		}
 		const page = ctl.pages.get(req.targetId || t.targetId);
-		if (!page) throw new BrowserToolError("that tab is closed");
+		if (!page) throw new BrowserRefused("tab-gone", "", "that tab is closed");
 		await page.ready;
 		const sessionId = page.sessionId;
-		if (!sessionId) throw new BrowserToolError("the tab cannot be reached");
+		if (!sessionId) throw new BrowserRefused("tab-gone", "", "the tab cannot be reached");
 		switch (req.action) {
 			case "goto":
 				if (!address) throw new BrowserToolError("an address is needed");
@@ -970,7 +970,7 @@ export class RemoteBrowser {
 		const ctl = this.ctl;
 		if (!ctl?.conn.isOpen) throw new BrowserNotRunning("the tunelo browser is not running");
 		const page = ctl.pages.get(targetId || t.targetId);
-		if (!page?.sessionId) throw new BrowserToolError("that tab is closed");
+		if (!page?.sessionId) throw new BrowserRefused("tab-gone", "", "that tab is closed");
 		const commands = inputCommands(action);
 		this.touch(t);
 		for (const c of commands) await ctl.conn.send(c.method, c.params, page.sessionId);

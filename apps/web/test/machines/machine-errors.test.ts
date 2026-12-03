@@ -33,6 +33,7 @@ describe("machine errors", () => {
 		expect(machineErrorText(zhCNMachines, refused(ErrorReason.AI_NOT_INSTALLED, "Codex"), "Claude")).toContain("Codex");
 		expect(machineErrorText(viMachines, refused(ErrorReason.AI_START_FAILED, "boom"), "Claude")).toBe("Claude không khởi động được trên máy: boom");
 		expect(machineErrorText(viMachines, refused(ErrorReason.BROWSER_FILE_NOT_FOUND, "/Users/me/a.pdf"), "Claude")).toBe("Không có file hay thư mục nào ở /Users/me/a.pdf trên máy.");
+		expect(machineErrorText(viMachines, refused(ErrorReason.BROWSER_TEXT_TOO_LONG, "1000"), "Claude")).toContain("1000 ký tự");
 	});
 
 	it("falls back to the error class, then to the machine's words, for older machines and unknown reasons", () => {

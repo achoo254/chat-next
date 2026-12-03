@@ -1966,6 +1966,16 @@ enum ErrorReason {
   // A PDF larger than the tunelo browser's PDF viewer opens (subject: the
   // limit in MB).
   ERROR_REASON_BROWSER_PDF_TOO_LARGE = 96;
+  // An address the tunelo browser does not open: too long, not an address,
+  // or of a kind other than http, https and file (subject: the address, cut).
+  ERROR_REASON_BROWSER_ADDRESS_REFUSED = 97;
+  // The tab of a browser request is closed or cannot be reached.
+  ERROR_REASON_BROWSER_TAB_GONE = 98;
+  // A mouse, key or tab action the tunelo browser does not take.
+  ERROR_REASON_BROWSER_INPUT_REFUSED = 99;
+  // Text typed into a page past what one input carries (subject: the most
+  // characters).
+  ERROR_REASON_BROWSER_TEXT_TOO_LONG = 100;
 }
 
 enum ErrorCode {

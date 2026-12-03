@@ -297,6 +297,7 @@ describe("the browser as a tab of the dock", () => {
 		const { browser } = makeBrowser();
 		const link = await device(browser);
 		const refused = await link.request("o1", { case: "browserOpen", value: { url: "chrome://settings/" } });
+		expect(refused.body.case === "error" && refused.body.value).toMatchObject({ reason: ErrorReason.BROWSER_ADDRESS_REFUSED, subject: "chrome://settings/" });
 		expect(refused.body.case).toBe("error");
 		expect(chrome.launched).toBe(0);
 	});

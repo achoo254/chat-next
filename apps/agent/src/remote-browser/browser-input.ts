@@ -34,7 +34,16 @@ export interface CdpCommand {
 	params: Record<string, unknown>;
 }
 
-export class InputError extends Error {}
+/** An input the browser does not take; "text-too-long" names the most characters as its subject. */
+export class InputError extends Error {
+	constructor(
+		message: string,
+		readonly kind: "invalid" | "text-too-long" = "invalid",
+		readonly subject = "",
+	) {
+		super(message);
+	}
+}
 
 const MOUSE_TYPE: Record<MouseKind, string> = { move: "mouseMoved", down: "mousePressed", up: "mouseReleased", wheel: "mouseWheel" };
 const BUTTONS = ["left", "middle", "right"] as const;
@@ -89,7 +98,7 @@ export function keyCode(key: string): number {
 /** The CDP commands for one input of the user. */
 export function inputCommands(action: InputAction): CdpCommand[] {
 	if (action.kind === "text") {
-		if (action.text.length === 0 || action.text.length > MAX_TEXT_CHARS) throw new InputError(`text must be 1 to ${MAX_TEXT_CHARS} characters`);
+		if (action.text.length === 0 || action.text.length > MAX_TEXT_CHARS) throw new InputError(`text must be 1 to ${MAX_TEXT_CHARS} characters`, action.text.length === 0 ? "invalid" : "text-too-long", String(MAX_TEXT_CHARS));
 		return [{ method: "Input.insertText", params: { text: action.text } }];
 	}
 	if (action.kind === "mouse") {
