@@ -196,7 +196,7 @@ describe("composer", () => {
 		expect(await within(log).findByText("Cảm ơn bạn", {}, LONG)).toBeTruthy();
 		expect(screen.queryByText("Trả lời Lan Anh")).toBeNull();
 		// The test server keeps only the text, so the reply is checked on the request.
-		await waitFor(() => expect(demo.fixture.sent).toContainEqual({ chatId: demo.ids.ops, text: "Cảm ơn bạn", replyToSeq: seq, topicId: 0 }), LONG);
+		await waitFor(() => expect(demo.fixture.sent).toContainEqual({ chatId: demo.ids.ops, text: "Cảm ơn bạn", replyToSeq: seq, topicId: 0, all: false }), LONG);
 	});
 
 	it("edits your own message and cancels with Escape", async () => {
@@ -334,7 +334,7 @@ describe("topics", () => {
 		await userEvent.type(box, "dòng một{Shift>}{Enter}{/Shift}dòng hai");
 		expect(demo.fixture.sent).toEqual([]);
 		await userEvent.keyboard("{Enter}");
-		await waitFor(() => expect(demo.fixture.sent).toContainEqual({ chatId: demo.ids.forum, topicId: 4, text: "dòng một\ndòng hai", replyToSeq: 0 }));
+		await waitFor(() => expect(demo.fixture.sent).toContainEqual({ chatId: demo.ids.forum, topicId: 4, text: "dòng một\ndòng hai", replyToSeq: 0, all: false }));
 		expect(boxValue(box)).toBe("");
 	});
 
@@ -343,7 +343,7 @@ describe("topics", () => {
 		renderMessaging(demo.fixture, `/c/${demo.ids.forum}/t/4`);
 		const box = await waitFor(() => getBoxByPlaceholder("Nhập @ để nhắc tên, tin nhắn tới Backend API"), LONG);
 		await userEvent.type(box, "Mình review PR này{Enter}");
-		await waitFor(() => expect(demo.fixture.sent).toContainEqual({ chatId: demo.ids.forum, topicId: 4, text: "Mình review PR này", replyToSeq: 0 }));
+		await waitFor(() => expect(demo.fixture.sent).toContainEqual({ chatId: demo.ids.forum, topicId: 4, text: "Mình review PR này", replyToSeq: 0, all: false }));
 		const log = screen.getByRole("log", { name: "Tin nhắn" });
 		expect(await within(log).findByText("Mình review PR này", {}, LONG)).toBeTruthy();
 
