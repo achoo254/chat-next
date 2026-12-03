@@ -29449,26 +29449,27 @@ var HistoryError = class extends Error {
   }
 };
 function createHistory(listener, { isConnected, timeoutMs }) {
-  let pending = null;
+  const pending = /* @__PURE__ */ new Map();
   listener.on("old_messages", (messages2, type) => {
-    if (pending === null || type !== ThreadType.User) return;
-    const { resolve, timer } = pending;
-    pending = null;
-    clearTimeout(timer);
-    resolve(Array.isArray(messages2) ? messages2 : []);
+    const open = pending.get(type);
+    if (open === void 0) return;
+    pending.delete(type);
+    clearTimeout(open.timer);
+    open.resolve(Array.isArray(messages2) ? messages2 : []);
   });
   return {
-    /** The page cut down to the 1-1 chat with `peer`. */
-    async read(peer) {
+    /** The page cut down to the 1-1 chat with `peer`, or to the group `peer` when `group` is true. */
+    async read(peer, { group = false } = {}) {
+      const type = group ? ThreadType.Group : ThreadType.User;
       if (!isConnected()) throw new HistoryError(LISTENER_DOWN);
-      if (pending !== null) throw new HistoryError(BUSY);
+      if (pending.has(type)) throw new HistoryError(BUSY);
       const messages2 = await new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
-          pending = null;
+          pending.delete(type);
           reject(new HistoryError(TIMEOUT));
         }, timeoutMs);
-        pending = { resolve, timer };
-        listener.requestOldMessages(ThreadType.User, null);
+        pending.set(type, { resolve, timer });
+        listener.requestOldMessages(type, null);
       });
       return pageFor(messages2, peer);
     }
@@ -29498,12 +29499,6 @@ function pageFor(messages2, peer) {
   }
   own.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
   return { count: messages2.length, oldestTs, messages: own.slice(-MAX_HISTORY_MESSAGES) };
-}
-var GROUP_HISTORY_COUNT = 50;
-async function readGroupPage(getGroupChatHistory, groupId) {
-  const answer = await getGroupChatHistory(groupId, GROUP_HISTORY_COUNT);
-  const messages2 = Array.isArray(answer?.groupMsgs) ? answer.groupMsgs : [];
-  return pageFor(messages2, groupId);
 }
 function historyFailure(error) {
   if (error === null || typeof error !== "object") return "other";
@@ -29929,7 +29924,7 @@ async function readHistory(command) {
   if (history === null) return emit({ ev: "history_error", id, code: "listener_down" });
   if (!isUserId(command.peer)) return emit({ ev: "history_error", id, code: "failed", reason: "bad_peer" });
   try {
-    const page = command.group === true ? await readGroupPage((g, n) => api.getGroupChatHistory(g, n), command.peer) : await history.read(command.peer);
+    const page = await history.read(command.peer, { group: command.group === true });
     emit({ ev: "history", id, ...page });
   } catch (error) {
     if (error instanceof HistoryError) return emit({ ev: "history_error", id, code: error.code });

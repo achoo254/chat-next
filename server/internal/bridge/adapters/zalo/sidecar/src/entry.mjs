@@ -87,7 +87,7 @@ import { LoginQRCallbackEventType, ThreadType, Zalo } from "zca-js";
 import { cloudIdOf } from "./cloud.mjs";
 import { installEgressGuard } from "./egress-guard.mjs";
 import { createGroupLookup, isGroupId, MAX_GROUPS_PER_READ, readGroups } from "./group-info.mjs";
-import { createHistory, HistoryError, historyFailure, readGroupPage } from "./history.mjs";
+import { createHistory, HistoryError, historyFailure } from "./history.mjs";
 import { createPeerLookup } from "./peer-profile.mjs";
 import { BadSessionError, loginFailureReason } from "./login-failure.mjs";
 import { BAD_REQUEST, isRequestId, isUserId, NOT_LOGGED_IN, sendFailure, sendText } from "./send.mjs";
@@ -378,7 +378,7 @@ async function readHistory(command) {
 	if (history === null) return emit({ ev: "history_error", id, code: "listener_down" });
 	if (!isUserId(command.peer)) return emit({ ev: "history_error", id, code: "failed", reason: "bad_peer" });
 	try {
-		const page = command.group === true ? await readGroupPage((g, n) => api.getGroupChatHistory(g, n), command.peer) : await history.read(command.peer);
+		const page = await history.read(command.peer, { group: command.group === true });
 		emit({ ev: "history", id, ...page });
 	} catch (error) {
 		if (error instanceof HistoryError) return emit({ ev: "history_error", id, code: error.code });

@@ -3,7 +3,6 @@ import test from "node:test";
 import { ThreadType } from "zca-js";
 import { isAllowed } from "../src/egress-guard.mjs";
 import { createGroupLookup, groupProfile, isGroupId, readGroups } from "../src/group-info.mjs";
-import { readGroupPage, textHash } from "../src/history.mjs";
 import { sendReaction } from "../src/reaction.mjs";
 import { sendText } from "../src/send.mjs";
 import { sendUndo } from "../src/undo.mjs";
@@ -104,27 +103,3 @@ test("a failed group lookup gives no name and is not asked again at once", async
 	assert.equal(calls, 1);
 });
 
-test("a group's history page is read from the group service and keeps only hashes", async () => {
-	const { api, requests } = recording({
-		error_code: 0,
-		data: {
-			groupMsgs: [
-				{ uidFrom: "0", idTo: "9001", msgType: "webchat", content: "mình gửi", msgId: "11", cliMsgId: "21", ts: "2000" },
-				{ uidFrom: "42", idTo: "9001", msgType: "webchat", content: "bạn gửi", msgId: "10", cliMsgId: "20", ts: "1000" },
-			],
-		},
-	});
-	const page = await readGroupPage((g, n) => api.getGroupChatHistory(g, n), "9001");
-	assert.equal(requests.length, 1);
-	assert.equal(requests[0].url.host, "group-svc.chat.zalo.me");
-	assert.equal(requests[0].url.pathname, "/api/group/history");
-	assert.equal(page.count, 2);
-	assert.equal(page.oldestTs, 1000);
-	assert.deepEqual(
-		page.messages.map((m) => [m.msgId, m.self, m.textHash]),
-		[
-			["10", false, textHash("bạn gửi")],
-			["11", true, textHash("mình gửi")],
-		],
-	);
-});

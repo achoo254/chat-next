@@ -75,6 +75,39 @@ test("a request is answered by the next page of 1-1 chats", async () => {
 	assert.equal(page.oldestTs, 9);
 });
 
+test("a group is read from the next page of groups, and a 1-1 read may be open meanwhile", async () => {
+	const listener = fakeListener();
+	const history = createHistory(listener, { isConnected: () => true, timeoutMs: 1000 });
+	const person = history.read("500");
+	const group = history.read("9001", { group: true });
+	assert.deepEqual(listener.requests, [
+		{ type: ThreadType.User, lastId: null },
+		{ type: ThreadType.Group, lastId: null },
+	]);
+	await assert.rejects(history.read("9002", { group: true }), { code: "busy" });
+	listener.emit(
+		"old_messages",
+		[
+			{ threadId: "9001", isSelf: true, data: { msgType: "webchat", content: "mình gửi", msgId: "11", cliMsgId: "21", ts: "2000" } },
+			{ threadId: "9001", isSelf: false, data: { msgType: "webchat", content: "bạn gửi", msgId: "10", cliMsgId: "20", ts: "1000" } },
+			{ threadId: "9003", isSelf: false, data: { msgType: "webchat", content: "nhóm khác", msgId: "9", ts: "500" } },
+		],
+		ThreadType.Group,
+	);
+	const page = await group;
+	assert.equal(page.count, 3);
+	assert.equal(page.oldestTs, 500);
+	assert.deepEqual(
+		page.messages.map((m) => [m.msgId, m.self, m.textHash]),
+		[
+			["10", false, textHash("bạn gửi")],
+			["11", true, textHash("mình gửi")],
+		],
+	);
+	listener.emit("old_messages", [], ThreadType.User);
+	assert.equal((await person).count, 0);
+});
+
 test("no listener, a request already open, and no page in time are errors", async () => {
 	const down = createHistory(fakeListener(), { isConnected: () => false, timeoutMs: 1000 });
 	await assert.rejects(down.read("500"), { code: "listener_down" });
