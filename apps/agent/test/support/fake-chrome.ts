@@ -106,6 +106,11 @@ export class FakeChrome {
 		this.event("WebAuthn.credentialAdded", { authenticatorId: `A${targetId}`, credential: { credentialId, privateKey: "k" } }, `S${targetId}`);
 	}
 
+	/** A tab's request was held by a Fetch pattern. */
+	requestPaused(targetId: string, requestId: string, url: string): void {
+		this.event("Fetch.requestPaused", { requestId, request: { url, method: "GET", headers: {} }, frameId: targetId, resourceType: "Document" }, `S${targetId}`);
+	}
+
 	private event(method: string, params: object, sessionId?: string): void {
 		this.socket?.send(JSON.stringify({ method, params, ...(sessionId ? { sessionId } : {}) }));
 	}

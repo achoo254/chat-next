@@ -1,7 +1,7 @@
 // What the address bar's text means: an address (https when it names no scheme), an address on the
 // machine itself (localhost and numeric addresses go over http, as nothing there has a certificate),
 // a file of the machine by its absolute path (/Users/…/shot.jpg, C:\…\clip.mp4), or words to search for.
-// Pure; the machine opens http and https, and of files only pictures, videos and sounds.
+// Pure; the machine opens http and https, and of files only pictures, videos, sounds and PDFs.
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 const LOCAL = /^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?#]|$)/i;

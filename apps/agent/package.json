@@ -22,6 +22,7 @@
     "@tunelo/shared": "github:achoo254/localman-next#tunelo-shared-v0.2.1&path:/packages/tunelo-shared",
     "chalk": "5.6.2",
     "commander": "12.1.0",
+    "pdfjs-dist": "6.5.438",
     "ws": "8.21.0",
     "zod": "4.6.7"
   },

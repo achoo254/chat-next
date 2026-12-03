@@ -29,9 +29,11 @@ let chrome: FakeChrome;
 let dir: string;
 let logs: string[];
 
+const PDF_ASSETS = { lib: new TextEncoder().encode("export const lib = 1;"), worker: new TextEncoder().encode("export const worker = 1;") };
+
 function makeBrowser(opts: { idleMs?: number } = {}) {
 	const audit = new AuditLog(join(dir, "audit.jsonl"));
-	const browser = new RemoteBrowser({ configDir: dir, audit, launcher: chrome.launcher, log: (l) => logs.push(l), ...opts });
+	const browser = new RemoteBrowser({ configDir: dir, audit, launcher: chrome.launcher, log: (l) => logs.push(l), pdfAssets: async () => PDF_ASSETS, ...opts });
 	return { browser, audit };
 }
 
@@ -327,6 +329,47 @@ describe("the browser as a tab of the dock", () => {
 		expect(chrome.called("Page.navigate").at(-1)?.params.url).toBe(pathToFileURL(shot).href);
 		// Claude's own tools still open http and https only.
 		await expect(browser.open(session, pathToFileURL(shot).href)).rejects.toThrow(/http and https/);
+	});
+
+	it("opens a PDF of the machine in tunelo's viewer, and answers only the viewer's address", async () => {
+		const { browser } = makeBrowser();
+		const link = await device(browser);
+		const pdf = join(dir, "Hợp đồng.pdf");
+		writeFileSync(pdf, "%PDF-1.4 test");
+		const t = takeoverOf(await link.request("o1", { case: "browserOpen", value: { url: "https://example.com/" } }));
+		const takeoverId = t?.takeoverId ?? "";
+		// Every tab holds the viewer's address, and nothing else.
+		expect(chrome.called("Fetch.enable").at(-1)?.params).toEqual({ patterns: [{ urlPattern: "https://tunelo-pdf.invalid/*" }] });
+
+		const goto = await link.request("n1", { case: "browserNavigate", value: { takeoverId, targetId: "", action: BrowserNavigateAction.GOTO, url: pathToFileURL(pdf).href } });
+		expect(goto.body.case).toBe("ack");
+		const viewer = String(chrome.called("Page.navigate").at(-1)?.params.url);
+		expect(viewer).toMatch(/^https:\/\/tunelo-pdf\.invalid\/[0-9a-f]{32}\/H%E1%BB%A3p%20%C4%91%E1%BB%93ng\.pdf$/);
+		const target = chrome.called("Page.navigate").at(-1)?.sessionId?.slice(1) ?? "";
+
+		const answer = async (requestId: string, url: string) => {
+			chrome.requestPaused(target, requestId, url);
+			await until(() => chrome.calls.some((c) => c.method.startsWith("Fetch.") && c.method !== "Fetch.enable" && c.params.requestId === requestId));
+			const call = chrome.calls.find((c) => c.params.requestId === requestId && c.method !== "Fetch.enable");
+			const body = typeof call?.params.body === "string" ? Buffer.from(call.params.body, "base64").toString() : "";
+			return { method: call?.method, status: call?.params.responseCode, body };
+		};
+		const page = await answer("r1", viewer);
+		expect(page.status).toBe(200);
+		expect(page.body).toContain("<title>Hợp đồng.pdf</title>");
+		expect(page.body).toContain('/_/pdf.min.mjs');
+		const file = await answer("r2", new URL("file", viewer).href);
+		expect(file).toMatchObject({ status: 200, body: "%PDF-1.4 test" });
+		expect((await answer("r3", "https://tunelo-pdf.invalid/_/pdf.worker.min.mjs")).body).toBe("export const worker = 1;");
+		// A ticket nobody was given names no file.
+		expect((await answer("r4", `https://tunelo-pdf.invalid/${"0".repeat(32)}/file`)).status).toBe(404);
+		// Another address the tab asks for goes on as it would.
+		expect((await answer("r5", "https://example.com/x")).method).toBe("Fetch.continueRequest");
+
+		// In a new tab the viewer is only gone to once the tab is watched.
+		await link.request("n2", { case: "browserNavigate", value: { takeoverId, targetId: "", action: BrowserNavigateAction.NEW_TAB, url: pathToFileURL(pdf).href } });
+		expect(chrome.called("Target.createTarget").at(-1)?.params.url).toBe("about:blank");
+		expect(String(chrome.called("Page.navigate").at(-1)?.params.url)).toMatch(/^https:\/\/tunelo-pdf\.invalid\//);
 	});
 
 	it("opens a tab and shows it, and closes one so the viewer goes on with another", async () => {
