@@ -8,10 +8,11 @@
 # /opt/chat/releases/<id>, replaces its nginx
 # conf with the reviewed copy from the root-owned /opt/chat/infra/nginx (so an
 # upload cannot change nginx), and runs /opt/chat/infra/activate-release.sh.
-# The Zalo sidecar bundle and firewall host list in the release are checked first; after
-# activation the bundle (code run as the sandbox user `zalo`) is installed and the host
-# list is only compared with the installed one, with a warning when they differ
-# (infra/chat/zalo-sandbox/install-from-release.sh).
+# The Zalo sidecar bundle and firewall host list in the release are checked first; just
+# before activation the bundle (code run as the sandbox user `zalo`) is installed, so the
+# API that activation restarts starts the new sidecar, and the host list is only compared
+# with the installed one, with a warning when they differ. A failed activation puts the
+# previous bundle back (infra/chat/zalo-sandbox/install-from-release.sh).
 # The release never changes the host: infra scripts, the nginx conf, the firewall host
 # list and this script itself change only through a root deploy (infra/chat/deploy.sh,
 # then setup-deploy-user.sh for this command).
@@ -85,7 +86,7 @@ chmod 755 "$NEW/server"
 
 # The Zalo sidecar bundle and the firewall host list travel with the release. They are checked here,
 # before anything is activated: a release whose host list reaches outside zalo.me, or whose bundle
-# does not match its digest, is refused. Only the bundle is installed, after the release is active.
+# does not match its digest, is refused. Only the bundle is installed, right before activation.
 ZALO_INSTALL="$ROOT/infra/zalo-sandbox/install-from-release.sh"
 if [ -f "$ZALO_INSTALL" ]; then
 	bash "$ZALO_INSTALL" validate "$NEW" 9>&- || reject "refused: its Zalo files did not pass the check"
@@ -95,8 +96,17 @@ root_only_tree "$NEW" || reject "is not root-owned and closed to others after th
 mv "$NEW" "$DST"
 trap - EXIT
 
-# pm2 may start its daemon here; it must not inherit the lock (fd 9) or the lock would outlive this run.
-bash "$ROOT/infra/activate-release.sh" "$ID" 9>&-
+# The bundle goes in before the API restarts: the API starts the sidecar from this file, and a bundle
+# installed after it would only run from the next restart (a deploy used to run the previous one).
+zalo_updated=0
 if [ -f "$ZALO_INSTALL" ]; then
-	bash "$ZALO_INSTALL" install "$DST" 9>&-
+	zalo_out="$(bash "$ZALO_INSTALL" install "$DST" 9>&-)"
+	echo "$zalo_out"
+	[[ "$zalo_out" != *"bundle: updated"* ]] || zalo_updated=1
+fi
+# pm2 may start its daemon here; it must not inherit the lock (fd 9) or the lock would outlive this run.
+if ! bash "$ROOT/infra/activate-release.sh" "$ID" 9>&-; then
+	# The previous release is back (activate-release.sh rolled back); so is its bundle.
+	[ "$zalo_updated" = 0 ] || bash "$ZALO_INSTALL" restore 9>&- || echo "the previous Zalo sidecar bundle could not be restored" >&2
+	exit 1
 fi
