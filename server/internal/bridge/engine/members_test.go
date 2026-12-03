@@ -279,3 +279,27 @@ func TestTheTagsOfMembersInTheOtherAppShowInChatTheOwnersToo(t *testing.T) {
 	e.fake.SetMembers("g1", false, tgMember("user:11", "An", false), ranked(tgMember("user:12", "Bình", true), "Nháy"), self)
 	want("An:", "Bình:Nháy", "owner:Toro")
 }
+
+func TestALineThatSomebodyJoinedInTheOtherAppReadsTheMembersWithoutWaitingForTheirTurn(t *testing.T) {
+	e := newEnv(t)
+	// the regular read of members comes once in five looks: 5 s here, the line's read at the next look
+	e.statePoll = time.Second
+	conv := e.group("g1")
+	e.fake.AddHistory("g1", e.msg("m1", lan, "tin 1", 1))
+	e.fake.SetMembers("g1", false, tgMember("user:11", "An", false))
+	_, chatID := e.enableWith(conv)
+	e.waitTexts(chatID, []string{"tin 1"})
+	e.waitMembers(chatID, "An:member")
+	hoa := bridge.Participant{ID: "user:12", Name: "Hoa"}
+	e.fake.SetMembers("g1", false, tgMember("user:11", "An", false), bridge.Member{Participant: hoa})
+	m := service("s1", lan, 10, bridge.ServiceAction{Kind: bridge.ServiceMembersAdded, People: []bridge.Participant{hoa}})
+	e.fake.Push(bridge.Event{Message: &m})
+	want := fmt.Sprint([]string{"An:member", "Hoa:member"})
+	deadline := time.Now().Add(2500 * time.Millisecond)
+	for fmt.Sprint(e.memberRoles(chatID)) != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("members = %v, want %s soon after the line came", e.memberRoles(chatID), want)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
