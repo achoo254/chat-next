@@ -19,6 +19,7 @@ import { MessageItem } from "./message-item.tsx";
 import { itemDate, joinsRun, RUN_GAP_S } from "./message-runs.ts";
 import { pendingTopics } from "../media/media-state.ts";
 import { mentionsSelf, ownUsernameIn } from "./rich-text.tsx";
+import { useSeenMentions } from "./seen-mentions.ts";
 import { useSurface, useSurfaceVisible } from "./surface.ts";
 import { useTypingText } from "./typing.ts";
 
@@ -109,19 +110,6 @@ function newestShown(element: HTMLElement): number {
 		newest = Math.max(newest, Number(node.dataset.seq));
 	}
 	return newest;
-}
-
-/** The messages the reader sees: those whose first half (or first half screen, for a tall one) is inside the list's visible area. */
-function shownSeqs(element: HTMLElement): Set<number> {
-	const view = element.getBoundingClientRect();
-	const seqs = new Set<number>();
-	for (const node of element.querySelectorAll<HTMLElement>("[data-seq]")) {
-		const rect = node.getBoundingClientRect();
-		const middle = rect.top + Math.min(rect.height, view.height) / 2;
-		if (middle > view.bottom) break;
-		if (middle >= view.top) seqs.add(Number(node.dataset.seq));
-	}
-	return seqs;
 }
 
 /**
@@ -375,39 +363,8 @@ export function MessageList({ chatId, topicId, topic, chat, dialog, empty }: Mes
 		});
 	}, [reading, liveRead, atNewest, shownSeq, topSeq, readInbox, chatId, topicId, source, backend, store]);
 
-	// A mention of you is seen once its message is on screen, as in Telegram, not only when
-	// the "@" button opens it: the server's list of the unseen ones is asked whenever their
-	// count moves, and those that come into view are marked seen.
 	const unseenMentions = topic !== null ? topic.unreadMentions : (dialog?.dialog.unreadMentionsCount ?? 0);
-	const [mentionSeqs, setMentionSeqs] = useState<readonly number[]>([]);
-	// Those already marked seen from this list, so a scroll does not mark them again.
-	const markedMentions = useRef(new Set<number>());
-	useEffect(() => {
-		if (!reading || unseenMentions === 0) return;
-		let current = true;
-		remote.unreadMentions(chatId, topicId).then(
-			(seqs) => {
-				if (!current) return;
-				markedMentions.current.clear();
-				setMentionSeqs(seqs);
-			},
-			() => undefined,
-		);
-		return () => {
-			current = false;
-		};
-	}, [reading, unseenMentions, chatId, topicId, remote]);
-	useEffect(() => {
-		const element = scroller.current;
-		if (!reading || unseenMentions === 0 || element === null) return;
-		const onScreen = shownSeqs(element);
-		const seen = mentionSeqs.filter((seq) => onScreen.has(seq) && !markedMentions.current.has(seq));
-		if (seen.length === 0) return;
-		for (const seq of seen) markedMentions.current.add(seq);
-		remote.readMentions(chatId, seen).catch(() => {
-			for (const seq of seen) markedMentions.current.delete(seq);
-		});
-	}, [reading, unseenMentions, mentionSeqs, shownSeq, chatId, remote]);
+	useSeenMentions(scroller, remote, chatId, topicId, reading, unseenMentions, shownSeq);
 
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		unpin();
