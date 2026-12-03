@@ -117,7 +117,7 @@ func TestDisconnectWhileAResultIsStored(t *testing.T) {
 	ctx := context.Background()
 	pool := e.st.Pool()
 	conv := e.group("g1")
-	e.fake.AddHistory("g1", append(numbered(e, lan, 2), numbered(e, minh, 2)...)...)
+	e.fake.AddHistory("g1", append(numbered(e, lan, 2), e.msg("3", minh, "tin 3", 2), e.msg("4", minh, "tin 4", 3))...)
 	eng := e.start()
 	chatID, err := eng.EnableChat(ctx, e.account, conv, 100)
 	if err != nil {

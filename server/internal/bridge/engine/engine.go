@@ -698,6 +698,8 @@ func (r *runner) writeBatch(ctx context.Context, l *chatLink, batch []bridge.Mes
 			if known[m.ID] {
 				continue
 			}
+			// A message the batch names twice is written once: its key takes one Chat message.
+			known[m.ID] = true
 			gone, err := tombstoned(ctx, it.Tx(), k)
 			if err != nil {
 				return err

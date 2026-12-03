@@ -278,14 +278,37 @@ func linkedSeqs(ctx context.Context, q querier, chatID int64, seqs []int64) (map
 	return out, nil
 }
 
+// errMessageKeyTaken reports that the key of a message of the other app is
+// already recorded for another message of Chat: something else (another
+// process holding the account) wrote the same message first. The caller's
+// transaction must not commit, or Chat keeps a second copy no key points to.
+var errMessageKeyTaken = errors.New("bridge: message already recorded for another Chat message")
+
+// insertMessage records the key of a message of the other app as Chat's
+// message seq of chatID. Recording the same key for the same Chat message again
+// changes nothing; the key recorded for another Chat message is
+// errMessageKeyTaken, and the row already there is kept.
 func insertMessage(ctx context.Context, q querier, k messageKey, chatID, seq, version int64, replyTo string) error {
-	_, err := q.Exec(ctx, `
+	tag, err := q.Exec(ctx, `
 		INSERT INTO external_messages (account_id, external_chat_id, external_msg_id, chat_id, seq, source_edit_version, external_reply_to)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`, k.account, k.chat, k.msg, chatID, seq, version, replyTo)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (account_id, external_chat_id, external_msg_id) DO NOTHING`,
+		k.account, k.chat, k.msg, chatID, seq, version, replyTo)
 	if err != nil {
 		return fmt.Errorf("bridge: record message: %w", err)
 	}
-	return nil
+	if tag.RowsAffected() == 1 {
+		return nil
+	}
+	var haveChat, haveSeq int64
+	if err := q.QueryRow(ctx, `SELECT chat_id, seq FROM external_messages WHERE account_id = $1 AND external_chat_id = $2 AND external_msg_id = $3`,
+		k.account, k.chat, k.msg).Scan(&haveChat, &haveSeq); err != nil {
+		return fmt.Errorf("bridge: read recorded message: %w", err)
+	}
+	if haveChat == chatID && haveSeq == seq {
+		return nil
+	}
+	return fmt.Errorf("%w: account %d, message %q of conversation %q is chat %d seq %d, not chat %d seq %d",
+		errMessageKeyTaken, k.account, k.msg, k.chat, haveChat, haveSeq, chatID, seq)
 }
 
 // keepClientID records the client id of an imported message, once; "" changes nothing.

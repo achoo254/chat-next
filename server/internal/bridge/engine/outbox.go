@@ -411,7 +411,14 @@ func (r *runner) recordSent(ctx context.Context, h *outboxRow, rows []*outboxRow
 	return pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
 		for i, row := range rows {
 			if i < len(ref.IDs) {
-				if err := insertMessage(ctx, tx, messageKey{r.account.ID, h.ExternalChat, ref.IDs[i]}, row.ChatID, row.Seq, 0, ""); err != nil {
+				err := insertMessage(ctx, tx, messageKey{r.account.ID, h.ExternalChat, ref.IDs[i]}, row.ChatID, row.Seq, 0, "")
+				if errors.Is(err, errMessageKeyTaken) {
+					// The message is out in the other app already: failing the row would send it again.
+					// Chat's copy stays without a key, which the log tells.
+					r.logger.Warn("a sent message's key is recorded for another Chat message", "err", err)
+					err = nil
+				}
+				if err != nil {
 					return err
 				}
 				if err := keepPollRef(ctx, tx, row.ChatID, row.Seq, ref.PollRef); err != nil {
