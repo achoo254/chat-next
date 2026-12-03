@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package app.v1;
+
+option go_package = "app.local/server/gen/app/v1;appv1";
+
+// ID convention (ADR 0001): every int64 field marked [jstype = JS_NUMBER]
+// always holds a value < 2^53; the server asserts the bound when serializing.
+
+// Metric boards (ADR 0036): boards of numbers the server reads from the
+// user's sources with fixed templates, never with AI. Served under /rpc with
+// the user's session; a user reads and writes only their own boards, there
+// is no exception for operators.
+//
+// Errors carry a code word before the colon of their message:
+//   - failed_precondition metrics_disabled: metric boards are off on this
+//     server, or not open to this account; the client shows nothing of
+//     them. GetMetricsStatus never answers it.
+//   - not_found metrics_not_found: no such board of the user; "exists but
+//     not yours" is never told.
+//   - invalid_argument metrics_invalid, metrics_op_reused.
+//   - resource_exhausted metrics_limit: the user keeps the most boards
+//     allowed.
+//
+// CreateMetricBoard takes an op_id (1 to 128 of A-Z a-z 0-9 . _ : -), chosen
+// by the client once per user action and kept 7 days: the same op_id again
+// returns the first answer and creates nothing more; the same op_id with
+// another name is metrics_op_reused. An empty op_id creates each time.
+// Renaming is idempotent by itself; a delete repeated after it succeeded
+// answers metrics_not_found.
+service MetricsService {
+  // Whether metric boards are open to this user here.
+  rpc GetMetricsStatus(GetMetricsStatusRequest) returns (GetMetricsStatusResponse);
+  // The user's boards, oldest first.
+  rpc ListMetricBoards(ListMetricBoardsRequest) returns (ListMetricBoardsResponse);
+  // Creates an empty board.
+  rpc CreateMetricBoard(CreateMetricBoardRequest) returns (CreateMetricBoardResponse);
+  rpc RenameMetricBoard(RenameMetricBoardRequest) returns (RenameMetricBoardResponse);
+  // Deletes a board with its sources, metrics and values for good.
+  rpc DeleteMetricBoard(DeleteMetricBoardRequest) returns (DeleteMetricBoardResponse);
+}
+
+message MetricBoard {
+  int64 id = 1 [jstype = JS_NUMBER];
+  string name = 2;
+  // Reading is stopped for every source of the board.
+  bool paused = 3;
+  // Unix seconds.
+  int64 created_at = 4 [jstype = JS_NUMBER];
+}
+
+message GetMetricsStatusRequest {}
+
+message GetMetricsStatusResponse {
+  bool enabled = 1;
+}
+
+message ListMetricBoardsRequest {}
+
+message ListMetricBoardsResponse {
+  repeated MetricBoard boards = 1;
+}
+
+message CreateMetricBoardRequest {
+  // 1 to 80 characters after trimming, no control characters.
+  string name = 1;
+  string op_id = 2;
+}
+
+message CreateMetricBoardResponse {
+  MetricBoard board = 1;
+}
+
+message RenameMetricBoardRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+  // As in CreateMetricBoardRequest.
+  string name = 2;
+}
+
+message RenameMetricBoardResponse {
+  MetricBoard board = 1;
+}
+
+message DeleteMetricBoardRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+}
+
+message DeleteMetricBoardResponse {}

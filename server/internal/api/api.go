@@ -48,6 +48,7 @@ import (
 	"app.local/server/internal/linkpreview"
 	"app.local/server/internal/machineapi"
 	"app.local/server/internal/media"
+	"app.local/server/internal/metrics"
 	"app.local/server/internal/miniapp"
 	"app.local/server/internal/privacy"
 	"app.local/server/internal/push"
@@ -274,11 +275,16 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
+	metricsSvc, err := newMetrics(cfg, st, logger)
+	if err != nil {
+		return nil, err
+	}
 	rpcDeps := rpc.Deps{
 		Store: st, IdP: idp, Sessions: sessions, Origins: origins, SignIn: routes, Chat: chatSvc, Hooks: hookSvc, Media: mediaSvc,
 		Bots: botAdmin, BotUpdates: botUpdates, MiniApp: miniAppSigner, Push: pushSvc, Privacy: privacySvc, Feedback: feedback, Announcer: announcer, TakedownNotifier: takedowns, TenantID: cfg.TenantID,
 		TenantName: cfg.TenantDomain, Logger: logger, KeyProofs: keyProofs, MachineGrants: grants, Bridge: bridgeEngine, Replies: replies,
 		KB: kbSvc, KBTransfers: kbTransfers, KBOfficeOrigin: cfg.KBOfficeOrigin, KBShareOrigin: cfg.KBShareOrigin,
+		Metrics: metricsSvc,
 	}
 	rpcHandler, err := rpc.NewHandler(rpcDeps)
 	if err != nil {
@@ -502,6 +508,24 @@ func newPush(cfg config.Config, st *store.Store, chatSvc *chat.Service, hub *gat
 		TenantID: cfg.TenantID, AppName: names.PushSenderName, Sender: sender,
 		SessionIdleTimeout: store.SessionIdleTimeout, SessionMaxAge: store.SessionMaxAge,
 	}, logger.With("component", "push"))
+}
+
+// newMetrics sets up the metric boards when METRICS_ENABLED is set (nil
+// otherwise), open to the accounts of METRICS_OWNER_IDS only.
+func newMetrics(cfg config.Config, st *store.Store, logger *slog.Logger) (*metrics.Service, error) {
+	if !cfg.MetricsEnabled {
+		return nil, nil
+	}
+	svc, err := metrics.New(st.Pool(), metrics.Config{Owners: cfg.MetricsOwnerIDs})
+	if err != nil {
+		return nil, err
+	}
+	if len(cfg.MetricsOwnerIDs) == 0 {
+		logger.Warn("metric boards are on but METRICS_OWNER_IDS is empty: nobody can use them")
+	} else {
+		logger.Info("metric boards", "owners", len(cfg.MetricsOwnerIDs))
+	}
+	return svc, nil
 }
 
 // newKB sets up the knowledge base when KB_ENABLED is set (nil otherwise):
