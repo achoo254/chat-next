@@ -974,3 +974,22 @@ func TestAnAccountDisconnectedWithItsChatsKeptCanBeConnectedByAnotherUser(t *tes
 		t.Fatalf("taking back a held account = %v, want ErrAccountTaken", err)
 	}
 }
+
+// A message whose sender the adapter could not name is left out, never filed under
+// a puppet without an id shared by every such sender.
+func TestAMessageFromSomeoneWithoutAnIdIsSkipped(t *testing.T) {
+	e := newEnv(t)
+	conv := e.group("g1")
+	e.fake.AddHistory("g1", e.msg("1", bridge.Participant{Name: "?"}, "không rõ ai", 1), e.msg("2", lan, "tin của Lan", 2))
+	chatID := e.enable(conv, 100)
+	e.waitTexts(chatID, []string{"tin của Lan"})
+	e.eventually(func() bool { return e.backfillDone(chatID) }, func() string { return "no backfill" })
+	nameless := e.msg("3", bridge.Participant{Name: "?"}, "vẫn không rõ", 3)
+	e.fake.Push(bridge.Event{Message: &nameless})
+	e.fake.Push(bridge.Event{Message: ptr(e.msg("4", lan, "tin sau", 4))})
+	e.waitTexts(chatID, []string{"tin của Lan", "tin sau"})
+	var n int
+	if err := e.st.Pool().QueryRow(context.Background(), `SELECT count(*) FROM external_users WHERE account_id = $1 AND external_user_id = ''`, e.account).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("%d puppets without an id (%v), want none", n, err)
+	}
+}

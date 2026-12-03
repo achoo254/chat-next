@@ -222,3 +222,53 @@ func TestMapMessageCarriesSharedLocationsAndContactsAsContentNotFiles(t *testing
 		t.Fatalf("empty point: location = %+v, media = %+v", in.Location, in.Media)
 	}
 }
+
+// A sender Telegram does not describe must not be filed under one stand-in shared
+// by every such sender: a basic group not sent along keeps its own id, and a
+// sender of a kind that cannot be read falls back to the conversation it wrote in.
+func TestMapMessageNeverFilesUnidentifiedSendersUnderOneStandIn(t *testing.T) {
+	fromGroup := func(conv, from int64) *tg.Message {
+		m := &tg.Message{ID: 5, PeerID: &tg.PeerChat{ChatID: conv}, Message: "x"}
+		m.SetFromID(&tg.PeerChat{ChatID: from})
+		return m
+	}
+	a, _ := newPeerBook().mapMessage(fromGroup(3, 8), selfID)
+	b, _ := newPeerBook().mapMessage(fromGroup(3, 9), selfID)
+	if a.From.ID != "chat:8" || b.From.ID != "chat:9" || !a.From.NameUnknown || a.From.IsSelf {
+		t.Fatalf("senders = %+v, %+v", a.From, b.From)
+	}
+	odd := &tg.Message{ID: 6, PeerID: &tg.PeerChat{ChatID: 3}, Message: "x"}
+	odd.SetFromID(nil)
+	m, ok := newPeerBook().mapMessage(odd, selfID)
+	if !ok || m.From.ID != "chat:3" {
+		t.Fatalf("a sender that cannot be read = %+v, want the conversation", m.From)
+	}
+	odd.Out = true
+	if own, _ := newPeerBook().mapMessage(odd, selfID); !own.From.IsSelf {
+		t.Fatalf("the owner's own message with a sender that cannot be read = %+v, want the owner", own.From)
+	}
+}
+
+// Who reacted or voted is left out when Telegram names them in a way that cannot
+// be read, instead of being counted as one stand-in person.
+func TestReactionsAndServiceLinesSkipUnidentifiedPeers(t *testing.T) {
+	b := newPeerBook()
+	b.users[20] = &tg.User{ID: 20, FirstName: "Lan"}
+	got := b.mapReactions("chat:3", 5, &tg.MessageReactions{
+		Results:         []tg.ReactionCount{emojiCount("👍", 2, false)},
+		RecentReactions: []tg.MessagePeerReaction{peerReaction(20, "👍", false), {Reaction: &tg.ReactionEmoji{Emoticon: "👍"}}},
+	}, selfID)
+	if len(got.List) != 1 || got.List[0].From.ID != "20" {
+		t.Fatalf("reactions = %+v", got.List)
+	}
+	s := &tg.MessageService{ID: 5, PeerID: &tg.PeerChat{ChatID: 3}, Date: 1700000000, Action: &tg.MessageActionChatEditTitle{Title: "Mới"}}
+	s.SetFromID(nil)
+	line, ok := b.mapService(s, selfID)
+	if !ok || line.From.ID != "chat:3" {
+		t.Fatalf("service line from = %+v (ok %v), want the conversation", line.From, ok)
+	}
+	s.Out = true
+	if own, _ := b.mapService(s, selfID); !own.From.IsSelf {
+		t.Fatalf("the owner's own service line = %+v, want the owner", own.From)
+	}
+}

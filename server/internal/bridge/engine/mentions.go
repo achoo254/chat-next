@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"app.local/server/internal/bridge"
@@ -22,7 +23,8 @@ import (
 // their mentions point at them: someone who has not written since Chat started, or never,
 // is otherwise unknown and the mention is dropped. ensurePuppet adds a person not in Chat
 // yet and never renames one there from a mention (Mentioned come NameUnknown or not, as
-// the adapter says).
+// the adapter says). A mention of someone the adapter did not send along is looked up in
+// Chat: the owner, or a puppet of the account. Someone Chat never met stays text.
 func (r *runner) ensureMentioned(ctx context.Context, m bridge.Message) error {
 	for _, p := range m.Mentioned {
 		if p.ID == "" {
@@ -37,7 +39,74 @@ func (r *runner) ensureMentioned(ctx context.Context, m bridge.Message) error {
 		}
 		r.puppets[p.ID] = id
 	}
+	for _, e := range m.Entities {
+		if e.Kind != mentionKind || e.Mention == "" {
+			continue
+		}
+		if _, ok := r.puppets[e.Mention]; ok {
+			continue
+		}
+		id, ok, err := r.knownPerson(ctx, e.Mention)
+		if err != nil {
+			return err
+		}
+		if ok {
+			r.puppets[e.Mention] = id
+		}
+	}
 	return nil
+}
+
+// knownPerson is the Chat user already standing for a person of the account's app:
+// the owner (whose id there is the account's), or a puppet that is not deleted.
+func (r *runner) knownPerson(ctx context.Context, participantID string) (int64, bool, error) {
+	if participantID == r.account.Ref {
+		return r.account.OwnerID, true, nil
+	}
+	var id int64
+	err := r.e.db.pool.QueryRow(ctx, `
+		SELECT x.user_id FROM external_users x JOIN users u ON u.id = x.user_id
+		WHERE x.account_id = $1 AND x.external_user_id = $2 AND u.deleted_at IS NULL`, r.account.ID, participantID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, fmt.Errorf("bridge: find mentioned person: %w", err)
+	}
+	return id, true, nil
+}
+
+// addMentioned makes the people m mentions members of the chat, for a new message or an
+// edit: Chat keeps a mention only of a member. The owner is one already.
+func (r *runner) addMentioned(ctx context.Context, it *chat.ImportTx, m bridge.Message) error {
+	for _, pid := range mentionedIDs(m) {
+		if id, ok := r.puppets[pid]; ok && id != r.account.OwnerID {
+			if err := it.AddMember(ctx, id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// mentionedIDs are the people a message mentions: those the adapter sent along and
+// those its mention entities point at, each once.
+func mentionedIDs(m bridge.Message) []string {
+	var out []string
+	add := func(id string) {
+		if id != "" && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	for _, p := range m.Mentioned {
+		add(p.ID)
+	}
+	for _, e := range m.Entities {
+		if e.Kind == mentionKind {
+			add(e.Mention)
+		}
+	}
+	return out
 }
 
 // ownerMention is the chat side of the app's word on a message.

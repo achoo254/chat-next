@@ -767,13 +767,8 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 				return err
 			}
 		}
-		// Someone the message mentions is a member there too: Chat keeps a mention only of a member.
-		for _, p := range m.Mentioned {
-			if id, ok := r.puppets[p.ID]; ok && id != r.account.OwnerID {
-				if err := it.AddMember(ctx, id); err != nil {
-					return err
-				}
-			}
+		if err := r.addMentioned(ctx, it, m); err != nil {
+			return err
 		}
 		if a := actions[m.ID]; a != nil {
 			imports[i] = chat.ImportMessage{FromID: from, Date: m.Date, Content: &appv1.Message{Action: a}, TopicID: topicIDs[m.Topic]}
@@ -864,7 +859,9 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 	return nil
 }
 
-// userOf maps an adapter participant id to the Chat user, for mentions.
+// userOf maps an adapter participant id to the Chat user, for mentions. It reads
+// r.puppets only: ensureMentioned fills it from Chat beforehand, outside the import
+// transaction, for the people a message mentions.
 func (r *runner) userOf(participantID string) (int64, bool) {
 	id, ok := r.puppets[participantID]
 	return id, ok
@@ -1001,6 +998,9 @@ func (r *runner) applyEdit(ctx context.Context, it *chat.ImportTx, k messageKey,
 			edit.Content = &appv1.Message{}
 		}
 		edit.Content.Location, edit.Content.Contact = locationContent(m.Location), contactContent(m.Contact)
+	}
+	if err := r.addMentioned(ctx, it, m); err != nil {
+		return err
 	}
 	if _, err := it.Edit(ctx, have.Seq, edit); err != nil {
 		return err

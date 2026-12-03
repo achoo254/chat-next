@@ -13,6 +13,7 @@ import (
 	"app.local/server/internal/bridge"
 	"app.local/server/internal/phone"
 	"app.local/server/internal/store"
+	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -386,6 +387,10 @@ func earliestImported(ctx context.Context, q querier, chatID int64) (time.Time, 
 func (d *db) ensurePuppet(ctx context.Context, a *accountRow, p bridge.Participant) (int64, error) {
 	if p.IsSelf {
 		return a.OwnerID, nil
+	}
+	if p.ID == "" {
+		// Every such person would share one puppet; what they did is left out instead.
+		return 0, connect.NewError(connect.CodeInvalidArgument, errors.New("bridge: a person without an id"))
 	}
 	name := cleanName(p.Name)
 	for range 2 {

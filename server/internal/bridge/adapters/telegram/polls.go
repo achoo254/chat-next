@@ -155,6 +155,10 @@ func (c *conn) addVoters(ctx context.Context, peer tg.InputPeerClass, msgID int,
 				continue
 			}
 			who := book.participantOf(from, c.live.self)
+			if who.ID == "" {
+				complete = false // voted, the voter not readable
+				continue
+			}
 			vote := byPeer[who.ID]
 			if vote == nil {
 				vote = &bridge.PollVote{From: who}
