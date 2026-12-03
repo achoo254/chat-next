@@ -332,8 +332,28 @@ HTML thô, renderer theo danh sách cho phép, bluemonday). Chủ tài liệu c�
   Địa chỉ không còn chia sẻ thì trả không tìm thấy: không chạm được bài riêng tư. Khôi phục DB từ bản trước lần gỡ vẫn giữ bài
   ở trạng thái đã gỡ (nhờ nhật ký riêng tư) nhưng mất dòng `kb.takedowns` của lần gỡ đó. Chủ bài được trợ lý nhắn riêng (theo ngôn ngữ của app) rằng bài bị gỡ, kèm lý do; trợ lý tắt hoặc
   bị chặn thì không gửi được, việc gỡ vẫn giữ (`owner_notified` báo lại cho người vận hành).
-- **Chưa có:** trình xem Office, cấu hình nginx cho host này (che vé trong access log ở `/f/`, `/p/`, `/i/`, `/l/`) và bước chặn host
-  lạ. Chưa bật trên prod: nginx của host chia sẻ vẫn trỏ KB cũ tới phase 8.
+- **Nginx:** [`kb.hoandat.com.conf`](../infra/chat/nginx/kb.hoandat.com.conf) proxy mọi route tới app với `Host` đúng, `X-Real-IP` là IP
+  khách sau Cloudflare (`set_real_ip_from` dải Cloudflare, `CF-Connecting-IP`; giới hạn lượt mở tính theo IP), bỏ `Cookie` và
+  `Authorization`, giấu `Set-Cookie`, chỉ thêm HSTS (header trang do app đặt). Access log (format `chat_kb_share`) ghi `/f/`, `/p/`,
+  `/i/`, `/l/` thành `/<tiền tố>/[redacted]`, không query; error log tắt ở các đường dẫn đó; cổng 80 chỉ chuyển hướng, không log.
+  `activate-release.sh` chỉ cài conf này khi `KB_SHARE_ORIGIN` trong `/opt/chat/.env` là đúng host đó, rồi kiểm `/healthz` và
+  `/l/<giả>` trả 404 cả trực tiếp lẫn qua nginx. Đặt biến này **là chuyển host sang Chat** ở lần kích hoạt kế tiếp (thay conf cùng tên
+  của `kb-next`; kích hoạt lỗi thì trả lại conf cũ), nên chỉ làm ở phase 8. Bỏ biến sau đó không gỡ conf, phải gỡ tay.
+- **Chưa có:** trình xem Office. Chưa bật trên prod (03/12/2026): chưa đặt `KB_SHARE_ORIGIN`, nginx của host chia sẻ vẫn trỏ KB cũ
+  tới phase 8.
+
+## Chặn host lạ
+
+[`chat-default-server.conf`](../infra/chat/nginx/chat-default-server.conf) là server mặc định của cả máy (cổng 80 và 443, IPv4 và
+IPv6): `Host` không khớp site nào thì đóng kết nối không trả lời (444); SNI lạ hoặc không có SNI thì từ chối bắt tay TLS
+(`ssl_reject_handshake`). Trước đó host lạ rơi vào site nạp đầu tiên (IdP). `activate-release.sh` cài nó mỗi lần kích hoạt (sao lưu
+`.prev`, `nginx -t` lỗi thì trả lại) và chỉ cảnh báo nếu host lạ vẫn được trả lời. Request bị chặn ghi vào
+`/var/log/nginx/default-server.access.log` kèm `Host` (không đường dẫn): site nào lỡ dựa vào cách rơi cũ sẽ hiện ở đây. Không conf
+nào khác trên máy được dùng `default_server` ở hai cổng này. Gỡ: xoá `/etc/nginx/conf.d/chat-default-server.conf`, `nginx -t`,
+`systemctl reload nginx`, và bỏ file khỏi `infra/chat/nginx/` (không thì lần kích hoạt sau cài lại).
+
+Mọi lần `activate-release.sh` gọi thẳng app (`127.0.0.1:4600`) đều gửi `Host` của Chat, và `/healthz` của nginx chuyển `Host`: app
+định tuyến theo `Host`.
 
 ## Nhập KB cũ vào Chat (phải hỏi trước)
 
