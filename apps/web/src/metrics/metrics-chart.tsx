@@ -5,7 +5,7 @@
 // touching it) shows the nearest value of each line with its day and unit.
 import { useState, type PointerEvent } from "react";
 import type { Aggregate, Series, ViewPeriod } from "./metrics-api.ts";
-import { type ChartPoint, chartGeometry, cumulative, dayAfter, formatValue, nearestPoint, periodLength } from "./metrics-model.ts";
+import { type ChartPoint, chartGeometry, cumulative, dayAfter, formatValue, nearestPoint, periodLength, tickLabels } from "./metrics-model.ts";
 
 const BOX = { width: 600, height: 200, left: 44, bottom: 22 };
 
@@ -18,7 +18,6 @@ export function MetricsChart({
 	thisLabel,
 	previousLabel,
 	empty,
-	format,
 	unit,
 	locale,
 }: {
@@ -30,8 +29,7 @@ export function MetricsChart({
 	readonly thisLabel: string;
 	readonly previousLabel: string;
 	readonly empty: string;
-	readonly format: (value: number) => string;
-	/** The metric's unit, shown with each value in the readout. */
+	/** The metric's unit, shown with each value in the readout and on the scale. */
 	readonly unit: string;
 	readonly locale: string;
 }) {
@@ -41,6 +39,7 @@ export function MetricsChart({
 	if (current.length === 0 && previous.length === 0) return <p className="mb-muted">{empty}</p>;
 	const days = Math.max(periodLength(series.periodStart, view), periodLength(series.previousStart, view));
 	const g = chartGeometry(current, previous, days, target, BOX);
+	const labels = tickLabels(g.ticks.map((t) => t.value), unit, locale);
 
 	const point = (e: PointerEvent<SVGSVGElement>) => {
 		const r = e.currentTarget.getBoundingClientRect();
@@ -72,9 +71,9 @@ export function MetricsChart({
 					))}
 				</g>
 				<g className="mb-chart-labels">
-					{g.ticks.map((t) => (
+					{g.ticks.map((t, i) => (
 						<text key={t.value} x={BOX.left - 6} y={t.y + 3} textAnchor="end">
-							{format(t.value)}
+							{labels[i]}
 						</text>
 					))}
 				</g>

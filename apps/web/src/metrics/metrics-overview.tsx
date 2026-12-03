@@ -217,7 +217,6 @@ function ChartFor({ row }: { row: OverviewRow }) {
 	if (load.kind !== "ready") return <p className="mb-muted">{load.kind === "loading" ? copy.loading : copy.loadFailed}</p>;
 	const s = row.metric.settings;
 	const target = s.target !== "" && row.period === s.period ? Number(s.target) : null;
-	const format = (v: number) => new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(v);
 	return (
 		<MetricsChart
 			series={load.data}
@@ -228,7 +227,6 @@ function ChartFor({ row }: { row: OverviewRow }) {
 			thisLabel={copy.overview.thisPeriod}
 			previousLabel={copy.overview.previousPeriod}
 			empty={copy.overview.noChart}
-			format={format}
 			unit={s.unit}
 			locale={locale}
 		/>

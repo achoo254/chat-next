@@ -109,14 +109,42 @@ export function periodRunning(start: string, period: MetricPeriod, today: Day): 
 	return daysBetween(d, today) >= 0 && daysBetween(today, next) > 0;
 }
 
-/** A decimal shown in the locale's digits with at most 2 fraction digits, then its unit. */
+/** Whether a unit counts millions ("tr", "triệu"), which read as billions ("tỷ") from 1 000 up. */
+function inMillions(unit: string): boolean {
+	const u = unit.trim().toLowerCase();
+	return u === "tr" || u === "triệu";
+}
+
+const BILLION = "tỷ";
+
+/**
+ * A decimal shown in the locale's digits with at most 2 fraction digits,
+ * then its unit; millions from 1 000 up show as billions ("6,06 tỷ", not
+ * "6.063 tr"). Only the display changes: values stay in their own unit.
+ */
 export function formatValue(value: string, unit: string, locale: string): string {
 	if (value === "") return "—";
 	const n = Number(value);
 	if (!Number.isFinite(n)) return value;
-	const text = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
+	const billions = inMillions(unit) && Math.abs(n) >= 1000;
+	const text = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(billions ? n / 1000 : n);
+	if (billions) return `${text} ${BILLION}`;
 	if (unit === "") return text;
 	return unit === "%" ? `${text}%` : `${text} ${unit}`;
+}
+
+/**
+ * The labels of a chart's scale: in billions when the unit counts millions
+ * and the scale reaches 1 000 ("0", "2 tỷ", "4 tỷ"), short numbers otherwise.
+ */
+export function tickLabels(values: readonly number[], unit: string, locale: string): string[] {
+	const billions = inMillions(unit) && values.some((v) => Math.abs(v) >= 1000);
+	if (billions) {
+		const f = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+		return values.map((v) => (v === 0 ? f.format(0) : `${f.format(v / 1000)} ${BILLION}`));
+	}
+	const f = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
+	return values.map((v) => f.format(v));
 }
 
 /** A change as shown: "+12,5%", the word for "new", or "" when not available. */

@@ -18,6 +18,7 @@ import {
 	periodRunning,
 	periodStart,
 	shiftPeriod,
+	tickLabels,
 	todayInSaigon,
 	typedDecimal,
 	valuePeriodLabel,
@@ -89,7 +90,7 @@ describe("period labels", () => {
 
 describe("formatting", () => {
 	it("writes values in the locale with their unit", () => {
-		expect(formatValue("1234.5", "tr", "vi")).toBe("1.234,5 tr");
+		expect(formatValue("1234.5", "tr", "vi")).toBe("1,23 tỷ");
 		expect(formatValue("41", "%", "en")).toBe("41%");
 		expect(formatValue("", "tr", "vi")).toBe("—");
 	});
@@ -186,5 +187,18 @@ describe("sheet cells", () => {
 		expect(cellName(25, 1)).toBe("Z2");
 		expect(cellName(26, 1)).toBe("AA2");
 		expect(cellName(39, 199)).toBe("AN200");
+	});
+});
+
+describe("millions read as billions", () => {
+	it("shows 1 000 million and up in billions, only for millions", () => {
+		expect(formatValue("6063", "tr", "vi")).toBe("6,06 tỷ");
+		expect(formatValue("-1250", "triệu", "vi")).toBe("-1,25 tỷ");
+		expect(formatValue("999.5", "tr", "vi")).toBe("999,5 tr");
+		expect(formatValue("6063", "đ", "vi")).toBe("6.063 đ");
+	});
+	it("labels a scale reaching 1 000 million in billions", () => {
+		expect(tickLabels([6000, 4000, 2000, 0], "tr", "vi")).toEqual(["6 tỷ", "4 tỷ", "2 tỷ", "0"]);
+		expect(tickLabels([600, 0], "tr", "vi")).toEqual(["600", "0"]);
 	});
 });
