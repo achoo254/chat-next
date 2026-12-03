@@ -2,6 +2,8 @@ package api_test
 
 import (
 	"context"
+	"net/http"
+	"strings"
 	"testing"
 
 	appv1 "app.local/server/gen/app/v1"
@@ -46,6 +48,12 @@ func metricsDisabledEverywhere(t *testing.T, c appv1connect.MetricsServiceClient
 	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": overview")
 	_, err = c.SetMetricPoint(ctx, connect.NewRequest(&appv1.SetMetricPointRequest{MetricId: 1, SourceId: 1, Date: "2026-11-01", Value: "1"}))
 	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": set point")
+	_, err = c.GetMetricWebhook(ctx, connect.NewRequest(&appv1.GetMetricWebhookRequest{SourceId: 1}))
+	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": webhook")
+	_, err = c.AddMetricFileVersion(ctx, connect.NewRequest(&appv1.AddMetricFileVersionRequest{SourceId: 1, FileId: "x"}))
+	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": file version")
+	_, err = c.AddMetricNote(ctx, connect.NewRequest(&appv1.AddMetricNoteRequest{SourceId: 1, Date: "2026-11-01", Text: "x"}))
+	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": note")
 }
 
 func TestMetricsDisabled(t *testing.T) {
@@ -266,5 +274,98 @@ func TestMetricCatalogRPCOwnerScope(t *testing.T) {
 	settings, err := own.GetMetricBoardSettings(ctx, connect.NewRequest(&appv1.GetMetricBoardSettingsRequest{BoardId: boardID}))
 	if err != nil || !settings.Msg.GetSettings().GetAlertPush() {
 		t.Fatalf("owner's settings: %v %v", settings, err)
+	}
+}
+
+// A webhook source end to end: created over RPC, its URL served by the
+// app under /hook/m/, a rotation stops the old URL at once; a manual
+// source's notes are the owner's only.
+func TestMetricWebhookAndNotesRPC(t *testing.T) {
+	var owner, other int64
+	e := newEnvWith(t, func(st *store.Store) {
+		for _, u := range []struct {
+			name string
+			id   *int64
+		}{{"hookowner", &owner}, {"hookother", &other}} {
+			row, err := st.UpsertIdPUser(context.Background(), tenantID, store.IdPProfile{Sub: "acc_" + u.name, PreferredUsername: u.name, Name: u.name})
+			if err != nil {
+				t.Fatal(err)
+			}
+			*u.id = row.ID
+		}
+	}, func(c *config.Config, _ *api.Options) {
+		c.MetricsEnabled = true
+		c.MetricsOwnerIDs = []int64{owner, other}
+	})
+	ctx := t.Context()
+	own, them := e.metricsClient(t, "hookowner"), e.metricsClient(t, "hookother")
+	board, err := own.CreateMetricBoard(ctx, connect.NewRequest(&appv1.CreateMetricBoardRequest{Name: "Sales"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	boardID := board.Msg.GetBoard().GetId()
+	created, err := own.CreateMetricSource(ctx, connect.NewRequest(&appv1.CreateMetricSourceRequest{BoardId: boardID, Name: "Shop",
+		Config: &appv1.CreateMetricSourceRequest_Webhook{Webhook: &appv1.MetricWebhookSource{}}, SilenceDays: 2}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, hookURL := created.Msg.GetSource(), created.Msg.GetWebhookUrl()
+	if src.GetKind() != appv1.MetricSourceKind_METRIC_SOURCE_KIND_WEBHOOK || src.GetWebhook() == nil || src.GetSilenceDays() != 2 ||
+		!strings.HasPrefix(hookURL, e.srv.URL+"/hook/m/") {
+		t.Fatalf("created %v %q", src, hookURL)
+	}
+	if _, err := own.CreateMetricKeysTemplate(ctx, connect.NewRequest(&appv1.CreateMetricKeysTemplateRequest{SourceId: src.GetId(),
+		Fields: []*appv1.MetricKeyField{{Key: "orders"}}})); err != nil {
+		t.Fatal(err)
+	}
+	post := func(u string) int {
+		t.Helper()
+		resp, err := e.srv.Client().Post(u, "application/json", strings.NewReader(`{"orders": 23.5, "period": "2026-11-20"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	if code := post(hookURL); code != http.StatusOK {
+		t.Fatalf("post: %d", code)
+	}
+	rotated, err := own.RotateMetricWebhook(ctx, connect.NewRequest(&appv1.RotateMetricWebhookRequest{SourceId: src.GetId()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := post(hookURL); code != http.StatusNotFound {
+		t.Fatalf("old url: %d", code)
+	}
+	if code := post(rotated.Msg.GetUrl()); code != http.StatusOK {
+		t.Fatalf("new url: %d", code)
+	}
+	got, err := own.GetMetricWebhook(ctx, connect.NewRequest(&appv1.GetMetricWebhookRequest{SourceId: src.GetId()}))
+	if err != nil || got.Msg.GetUrl() != rotated.Msg.GetUrl() || got.Msg.GetRotatedAt() == 0 {
+		t.Fatalf("get webhook: %v %v", got, err)
+	}
+	_, err = them.GetMetricWebhook(ctx, connect.NewRequest(&appv1.GetMetricWebhookRequest{SourceId: src.GetId()}))
+	kbFails(t, err, connect.CodeNotFound, "metrics_not_found", "their webhook")
+	_, err = them.RotateMetricWebhook(ctx, connect.NewRequest(&appv1.RotateMetricWebhookRequest{SourceId: src.GetId()}))
+	kbFails(t, err, connect.CodeNotFound, "metrics_not_found", "their rotation")
+
+	manual, err := own.CreateMetricSource(ctx, connect.NewRequest(&appv1.CreateMetricSourceRequest{BoardId: boardID, Name: "Typed",
+		Config: &appv1.CreateMetricSourceRequest_Manual{Manual: &appv1.MetricManualSource{}}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	note, err := own.AddMetricNote(ctx, connect.NewRequest(&appv1.AddMetricNoteRequest{SourceId: manual.Msg.GetSource().GetId(), Date: "2026-11-21", Text: "Stock ran out"}))
+	if err != nil || note.Msg.GetNote().GetPeriodStart() != "2026-11-21" {
+		t.Fatalf("note: %v %v", note, err)
+	}
+	_, err = them.AddMetricNote(ctx, connect.NewRequest(&appv1.AddMetricNoteRequest{SourceId: manual.Msg.GetSource().GetId(), Date: "2026-11-21", Text: "x"}))
+	kbFails(t, err, connect.CodeNotFound, "metrics_not_found", "their note")
+	_, err = them.DeleteMetricNote(ctx, connect.NewRequest(&appv1.DeleteMetricNoteRequest{NoteId: note.Msg.GetNote().GetId()}))
+	kbFails(t, err, connect.CodeNotFound, "metrics_not_found", "their delete")
+	_, err = them.ListMetricEntries(ctx, connect.NewRequest(&appv1.ListMetricEntriesRequest{BoardId: boardID}))
+	kbFails(t, err, connect.CodeNotFound, "metrics_not_found", "their log")
+	entries, err := own.ListMetricEntries(ctx, connect.NewRequest(&appv1.ListMetricEntriesRequest{BoardId: boardID}))
+	if err != nil || len(entries.Msg.GetEntries()) != 1 || entries.Msg.GetEntries()[0].GetKind() != appv1.MetricEntryKind_METRIC_ENTRY_KIND_NOTE {
+		t.Fatalf("entries: %v %v", entries, err)
 	}
 }

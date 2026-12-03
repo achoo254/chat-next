@@ -37,8 +37,10 @@ func TestMetricsMigration(t *testing.T) {
 		}
 		return n
 	}
-	// 11 tables up to 0106, 13 with conflicts and alerts (0107).
-	const all = 13
+	// 11 tables up to 0106, 13 with conflicts and alerts (0107), 14 with
+	// file versions (0108), 17 with webhook dead letters, notes and the
+	// entry log (0109).
+	const all = 17
 	if n := tables(); n != all {
 		t.Fatalf("migrated: %d tables", n)
 	}
@@ -49,7 +51,7 @@ func TestMetricsMigration(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'metrics')`).Scan(&schema); err != nil || schema {
 		t.Fatalf("schema after down: %v %v", schema, err)
 	}
-	if _, err := provider.UpTo(ctx, 107); err != nil {
+	if _, err := provider.UpTo(ctx, 109); err != nil {
 		t.Fatalf("up: %v", err)
 	}
 	if n := tables(); n != all {
@@ -102,7 +104,46 @@ func TestMetricsMigration(t *testing.T) {
 	if _, err := provider.DownTo(ctx, 106); err == nil {
 		t.Fatal("went down with an alert")
 	}
-	if n := tables(); n != all {
+	if n := tables(); n != 13 {
 		t.Fatalf("tables after the refused down: %d", n)
+	}
+
+	// A note keeps 0109 from going down, a file version 0108.
+	if _, err := provider.UpTo(ctx, 109); err != nil {
+		t.Fatalf("up to 109: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO metrics.notes (source_id, period_start, text, created_by) SELECT id, now(), 'A quiet week', 1 FROM metrics.sources;
+		INSERT INTO metrics.entry_log (source_id, period_start, kind, note_id, by_user) SELECT source_id, period_start, 'note', id, 1 FROM metrics.notes`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO metrics.entry_log (source_id, period_start, kind, by_user) SELECT id, now(), 'value', 1 FROM metrics.sources`); err == nil {
+		t.Fatal("a value entry without a value")
+	}
+	if _, err := provider.DownTo(ctx, 108); err == nil {
+		t.Fatal("went down with a note")
+	}
+	if _, err := db.ExecContext(ctx, `
+		DELETE FROM metrics.entry_log; DELETE FROM metrics.notes;
+		INSERT INTO files (public_id, tenant_id, owner_id, kind, mime_type, size, file_name, file_hash, source_hash, object_key)
+			VALUES ('fileversionfixture0001', 't1', 1, 'document', 'text/csv', 9, 'a.csv', repeat('a', 64), repeat('a', 64), 'k1');
+		INSERT INTO metrics.file_versions (source_id, file_id, file_name, sha256, size)
+			SELECT s.id, f.id, 'a.csv', repeat('a', 64), 9 FROM metrics.sources s, files f`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 107); err == nil {
+		t.Fatal("went down with a file version")
+	}
+	if n := tables(); n != 14 {
+		t.Fatalf("tables after the refused down to 107: %d", n)
+	}
+	if _, err := db.ExecContext(ctx, `DELETE FROM metrics.file_versions`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, 107); err != nil {
+		t.Fatalf("down to 107 once empty: %v", err)
+	}
+	if n := tables(); n != 13 {
+		t.Fatalf("tables at 107: %d", n)
 	}
 }

@@ -210,6 +210,15 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if metricsSvc != nil {
 		chatSvc.SetMetricReads(metricsSvc)
 		metricsSvc.SetAlertNotifier(pushSvc)
+		if mediaSvc != nil {
+			metricsSvc.SetFiles(mediaSvc, cfg.TenantID)
+		}
+		if err := metricsSvc.EnableWebhooks(metrics.WebhookConfig{
+			SessionKey: cfg.SessionKey, SessionKeyPrevious: cfg.SessionKeyPrevious, Limiter: limiter,
+			PublicOrigin: publicOrigin, Logger: logger.With("component", "metrics-webhook"),
+		}); err != nil {
+			return nil, err
+		}
 	}
 	chatSvc.SetCommitObserver(func() {
 		botUpdates.Kick()
@@ -337,6 +346,13 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	mux.Handle("GET /ws", ws)
 	for _, route := range hooks.Routes {
 		mux.Handle(route, hookSvc)
+	}
+	if metricsSvc != nil {
+		// Webhook sources of metric boards (ADR 0036): under /hook/ so
+		// the proxy's hook limits apply.
+		for _, route := range metrics.WebhookRoutes {
+			mux.Handle(route, metricsSvc)
+		}
 	}
 	mux.Handle(botapi.Prefix, botAPI)
 	// tunelo sends no Origin and has no user session: its calls are

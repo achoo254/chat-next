@@ -132,6 +132,54 @@ const (
 	// MetricsServiceRequestMetricAnalysisProcedure is the fully-qualified name of the MetricsService's
 	// RequestMetricAnalysis RPC.
 	MetricsServiceRequestMetricAnalysisProcedure = "/app.v1.MetricsService/RequestMetricAnalysis"
+	// MetricsServiceAddMetricFileVersionProcedure is the fully-qualified name of the MetricsService's
+	// AddMetricFileVersion RPC.
+	MetricsServiceAddMetricFileVersionProcedure = "/app.v1.MetricsService/AddMetricFileVersion"
+	// MetricsServiceListMetricFileVersionsProcedure is the fully-qualified name of the MetricsService's
+	// ListMetricFileVersions RPC.
+	MetricsServiceListMetricFileVersionsProcedure = "/app.v1.MetricsService/ListMetricFileVersions"
+	// MetricsServiceReadMetricFileVersionProcedure is the fully-qualified name of the MetricsService's
+	// ReadMetricFileVersion RPC.
+	MetricsServiceReadMetricFileVersionProcedure = "/app.v1.MetricsService/ReadMetricFileVersion"
+	// MetricsServiceCreateMetricSheetTemplateProcedure is the fully-qualified name of the
+	// MetricsService's CreateMetricSheetTemplate RPC.
+	MetricsServiceCreateMetricSheetTemplateProcedure = "/app.v1.MetricsService/CreateMetricSheetTemplate"
+	// MetricsServicePreviewMetricSheetTemplateProcedure is the fully-qualified name of the
+	// MetricsService's PreviewMetricSheetTemplate RPC.
+	MetricsServicePreviewMetricSheetTemplateProcedure = "/app.v1.MetricsService/PreviewMetricSheetTemplate"
+	// MetricsServiceGetMetricFileViewProcedure is the fully-qualified name of the MetricsService's
+	// GetMetricFileView RPC.
+	MetricsServiceGetMetricFileViewProcedure = "/app.v1.MetricsService/GetMetricFileView"
+	// MetricsServiceGetMetricWebhookProcedure is the fully-qualified name of the MetricsService's
+	// GetMetricWebhook RPC.
+	MetricsServiceGetMetricWebhookProcedure = "/app.v1.MetricsService/GetMetricWebhook"
+	// MetricsServiceRotateMetricWebhookProcedure is the fully-qualified name of the MetricsService's
+	// RotateMetricWebhook RPC.
+	MetricsServiceRotateMetricWebhookProcedure = "/app.v1.MetricsService/RotateMetricWebhook"
+	// MetricsServiceCreateMetricKeysTemplateProcedure is the fully-qualified name of the
+	// MetricsService's CreateMetricKeysTemplate RPC.
+	MetricsServiceCreateMetricKeysTemplateProcedure = "/app.v1.MetricsService/CreateMetricKeysTemplate"
+	// MetricsServiceCreateMetricTextTemplateProcedure is the fully-qualified name of the
+	// MetricsService's CreateMetricTextTemplate RPC.
+	MetricsServiceCreateMetricTextTemplateProcedure = "/app.v1.MetricsService/CreateMetricTextTemplate"
+	// MetricsServicePreviewMetricTextTemplateProcedure is the fully-qualified name of the
+	// MetricsService's PreviewMetricTextTemplate RPC.
+	MetricsServicePreviewMetricTextTemplateProcedure = "/app.v1.MetricsService/PreviewMetricTextTemplate"
+	// MetricsServiceListMetricWebhookDeadLettersProcedure is the fully-qualified name of the
+	// MetricsService's ListMetricWebhookDeadLetters RPC.
+	MetricsServiceListMetricWebhookDeadLettersProcedure = "/app.v1.MetricsService/ListMetricWebhookDeadLetters"
+	// MetricsServiceAddMetricNoteProcedure is the fully-qualified name of the MetricsService's
+	// AddMetricNote RPC.
+	MetricsServiceAddMetricNoteProcedure = "/app.v1.MetricsService/AddMetricNote"
+	// MetricsServiceDeleteMetricNoteProcedure is the fully-qualified name of the MetricsService's
+	// DeleteMetricNote RPC.
+	MetricsServiceDeleteMetricNoteProcedure = "/app.v1.MetricsService/DeleteMetricNote"
+	// MetricsServiceListMetricNotesProcedure is the fully-qualified name of the MetricsService's
+	// ListMetricNotes RPC.
+	MetricsServiceListMetricNotesProcedure = "/app.v1.MetricsService/ListMetricNotes"
+	// MetricsServiceListMetricEntriesProcedure is the fully-qualified name of the MetricsService's
+	// ListMetricEntries RPC.
+	MetricsServiceListMetricEntriesProcedure = "/app.v1.MetricsService/ListMetricEntries"
 )
 
 // MetricsServiceClient is a client for the app.v1.MetricsService service.
@@ -217,6 +265,32 @@ type MetricsServiceClient interface {
 	// Asks for an analysis now; the user's machine picks it up (the server
 	// never runs an AI).
 	RequestMetricAnalysis(context.Context, *connect.Request[v1.RequestMetricAnalysisRequest]) (*connect.Response[v1.RequestMetricAnalysisResponse], error)
+	// File sources (Excel .xlsx or CSV): each upload, a file of the user's
+	// stored with MediaService, is a new version; the 10 newest are kept.
+	AddMetricFileVersion(context.Context, *connect.Request[v1.AddMetricFileVersionRequest]) (*connect.Response[v1.AddMetricFileVersionResponse], error)
+	ListMetricFileVersions(context.Context, *connect.Request[v1.ListMetricFileVersionsRequest]) (*connect.Response[v1.ListMetricFileVersionsResponse], error)
+	// Reads a version now with the source's sheet templates.
+	ReadMetricFileVersion(context.Context, *connect.Request[v1.ReadMetricFileVersionRequest]) (*connect.Response[v1.ReadMetricFileVersionResponse], error)
+	CreateMetricSheetTemplate(context.Context, *connect.Request[v1.CreateMetricSheetTemplateRequest]) (*connect.Response[v1.CreateMetricSheetTemplateResponse], error)
+	// Reads a version with a sheet template not saved yet; writes nothing.
+	PreviewMetricSheetTemplate(context.Context, *connect.Request[v1.PreviewMetricSheetTemplateRequest]) (*connect.Response[v1.PreviewMetricSheetTemplateResponse], error)
+	// A sheet of a version as «Xem gốc» shows it, with the cells read.
+	GetMetricFileView(context.Context, *connect.Request[v1.GetMetricFileViewRequest]) (*connect.Response[v1.GetMetricFileViewResponse], error)
+	// Webhook sources: the private URL, a new URL (the old one stops at
+	// once), the JSON keys taken, a template for plain-text bodies, and
+	// what could not be taken (kept 30 days).
+	GetMetricWebhook(context.Context, *connect.Request[v1.GetMetricWebhookRequest]) (*connect.Response[v1.GetMetricWebhookResponse], error)
+	RotateMetricWebhook(context.Context, *connect.Request[v1.RotateMetricWebhookRequest]) (*connect.Response[v1.RotateMetricWebhookResponse], error)
+	CreateMetricKeysTemplate(context.Context, *connect.Request[v1.CreateMetricKeysTemplateRequest]) (*connect.Response[v1.CreateMetricKeysTemplateResponse], error)
+	CreateMetricTextTemplate(context.Context, *connect.Request[v1.CreateMetricTextTemplateRequest]) (*connect.Response[v1.CreateMetricTextTemplateResponse], error)
+	PreviewMetricTextTemplate(context.Context, *connect.Request[v1.PreviewMetricTextTemplateRequest]) (*connect.Response[v1.PreviewMetricTextTemplateResponse], error)
+	ListMetricWebhookDeadLetters(context.Context, *connect.Request[v1.ListMetricWebhookDeadLettersRequest]) (*connect.Response[v1.ListMetricWebhookDeadLettersResponse], error)
+	// Notes (no number) attached to a period, for the AI to read with the
+	// figures; every value typed and every note has a row in the entry log.
+	AddMetricNote(context.Context, *connect.Request[v1.AddMetricNoteRequest]) (*connect.Response[v1.AddMetricNoteResponse], error)
+	DeleteMetricNote(context.Context, *connect.Request[v1.DeleteMetricNoteRequest]) (*connect.Response[v1.DeleteMetricNoteResponse], error)
+	ListMetricNotes(context.Context, *connect.Request[v1.ListMetricNotesRequest]) (*connect.Response[v1.ListMetricNotesResponse], error)
+	ListMetricEntries(context.Context, *connect.Request[v1.ListMetricEntriesRequest]) (*connect.Response[v1.ListMetricEntriesResponse], error)
 }
 
 // NewMetricsServiceClient constructs a client for the app.v1.MetricsService service. By default, it
@@ -428,44 +502,156 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(metricsServiceMethods.ByName("RequestMetricAnalysis")),
 			connect.WithClientOptions(opts...),
 		),
+		addMetricFileVersion: connect.NewClient[v1.AddMetricFileVersionRequest, v1.AddMetricFileVersionResponse](
+			httpClient,
+			baseURL+MetricsServiceAddMetricFileVersionProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("AddMetricFileVersion")),
+			connect.WithClientOptions(opts...),
+		),
+		listMetricFileVersions: connect.NewClient[v1.ListMetricFileVersionsRequest, v1.ListMetricFileVersionsResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricFileVersionsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricFileVersions")),
+			connect.WithClientOptions(opts...),
+		),
+		readMetricFileVersion: connect.NewClient[v1.ReadMetricFileVersionRequest, v1.ReadMetricFileVersionResponse](
+			httpClient,
+			baseURL+MetricsServiceReadMetricFileVersionProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ReadMetricFileVersion")),
+			connect.WithClientOptions(opts...),
+		),
+		createMetricSheetTemplate: connect.NewClient[v1.CreateMetricSheetTemplateRequest, v1.CreateMetricSheetTemplateResponse](
+			httpClient,
+			baseURL+MetricsServiceCreateMetricSheetTemplateProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("CreateMetricSheetTemplate")),
+			connect.WithClientOptions(opts...),
+		),
+		previewMetricSheetTemplate: connect.NewClient[v1.PreviewMetricSheetTemplateRequest, v1.PreviewMetricSheetTemplateResponse](
+			httpClient,
+			baseURL+MetricsServicePreviewMetricSheetTemplateProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("PreviewMetricSheetTemplate")),
+			connect.WithClientOptions(opts...),
+		),
+		getMetricFileView: connect.NewClient[v1.GetMetricFileViewRequest, v1.GetMetricFileViewResponse](
+			httpClient,
+			baseURL+MetricsServiceGetMetricFileViewProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("GetMetricFileView")),
+			connect.WithClientOptions(opts...),
+		),
+		getMetricWebhook: connect.NewClient[v1.GetMetricWebhookRequest, v1.GetMetricWebhookResponse](
+			httpClient,
+			baseURL+MetricsServiceGetMetricWebhookProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("GetMetricWebhook")),
+			connect.WithClientOptions(opts...),
+		),
+		rotateMetricWebhook: connect.NewClient[v1.RotateMetricWebhookRequest, v1.RotateMetricWebhookResponse](
+			httpClient,
+			baseURL+MetricsServiceRotateMetricWebhookProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("RotateMetricWebhook")),
+			connect.WithClientOptions(opts...),
+		),
+		createMetricKeysTemplate: connect.NewClient[v1.CreateMetricKeysTemplateRequest, v1.CreateMetricKeysTemplateResponse](
+			httpClient,
+			baseURL+MetricsServiceCreateMetricKeysTemplateProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("CreateMetricKeysTemplate")),
+			connect.WithClientOptions(opts...),
+		),
+		createMetricTextTemplate: connect.NewClient[v1.CreateMetricTextTemplateRequest, v1.CreateMetricTextTemplateResponse](
+			httpClient,
+			baseURL+MetricsServiceCreateMetricTextTemplateProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("CreateMetricTextTemplate")),
+			connect.WithClientOptions(opts...),
+		),
+		previewMetricTextTemplate: connect.NewClient[v1.PreviewMetricTextTemplateRequest, v1.PreviewMetricTextTemplateResponse](
+			httpClient,
+			baseURL+MetricsServicePreviewMetricTextTemplateProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("PreviewMetricTextTemplate")),
+			connect.WithClientOptions(opts...),
+		),
+		listMetricWebhookDeadLetters: connect.NewClient[v1.ListMetricWebhookDeadLettersRequest, v1.ListMetricWebhookDeadLettersResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricWebhookDeadLettersProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricWebhookDeadLetters")),
+			connect.WithClientOptions(opts...),
+		),
+		addMetricNote: connect.NewClient[v1.AddMetricNoteRequest, v1.AddMetricNoteResponse](
+			httpClient,
+			baseURL+MetricsServiceAddMetricNoteProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("AddMetricNote")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMetricNote: connect.NewClient[v1.DeleteMetricNoteRequest, v1.DeleteMetricNoteResponse](
+			httpClient,
+			baseURL+MetricsServiceDeleteMetricNoteProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("DeleteMetricNote")),
+			connect.WithClientOptions(opts...),
+		),
+		listMetricNotes: connect.NewClient[v1.ListMetricNotesRequest, v1.ListMetricNotesResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricNotesProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricNotes")),
+			connect.WithClientOptions(opts...),
+		),
+		listMetricEntries: connect.NewClient[v1.ListMetricEntriesRequest, v1.ListMetricEntriesResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricEntriesProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricEntries")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // metricsServiceClient implements MetricsServiceClient.
 type metricsServiceClient struct {
-	getMetricsStatus          *connect.Client[v1.GetMetricsStatusRequest, v1.GetMetricsStatusResponse]
-	listMetricBoards          *connect.Client[v1.ListMetricBoardsRequest, v1.ListMetricBoardsResponse]
-	createMetricBoard         *connect.Client[v1.CreateMetricBoardRequest, v1.CreateMetricBoardResponse]
-	renameMetricBoard         *connect.Client[v1.RenameMetricBoardRequest, v1.RenameMetricBoardResponse]
-	deleteMetricBoard         *connect.Client[v1.DeleteMetricBoardRequest, v1.DeleteMetricBoardResponse]
-	listMetricSources         *connect.Client[v1.ListMetricSourcesRequest, v1.ListMetricSourcesResponse]
-	createMetricSource        *connect.Client[v1.CreateMetricSourceRequest, v1.CreateMetricSourceResponse]
-	listMetricTemplates       *connect.Client[v1.ListMetricTemplatesRequest, v1.ListMetricTemplatesResponse]
-	createMetricTemplate      *connect.Client[v1.CreateMetricTemplateRequest, v1.CreateMetricTemplateResponse]
-	previewMetricTemplate     *connect.Client[v1.PreviewMetricTemplateRequest, v1.PreviewMetricTemplateResponse]
-	listMetricRawItems        *connect.Client[v1.ListMetricRawItemsRequest, v1.ListMetricRawItemsResponse]
-	listBoardMetrics          *connect.Client[v1.ListBoardMetricsRequest, v1.ListBoardMetricsResponse]
-	createBoardMetric         *connect.Client[v1.CreateBoardMetricRequest, v1.CreateBoardMetricResponse]
-	updateBoardMetric         *connect.Client[v1.UpdateBoardMetricRequest, v1.UpdateBoardMetricResponse]
-	deleteBoardMetric         *connect.Client[v1.DeleteBoardMetricRequest, v1.DeleteBoardMetricResponse]
-	setMetricBinding          *connect.Client[v1.SetMetricBindingRequest, v1.SetMetricBindingResponse]
-	deleteMetricBinding       *connect.Client[v1.DeleteMetricBindingRequest, v1.DeleteMetricBindingResponse]
-	getMetricOverview         *connect.Client[v1.GetMetricOverviewRequest, v1.GetMetricOverviewResponse]
-	listMetricPoints          *connect.Client[v1.ListMetricPointsRequest, v1.ListMetricPointsResponse]
-	setMetricPoint            *connect.Client[v1.SetMetricPointRequest, v1.SetMetricPointResponse]
-	listMetricPointEdits      *connect.Client[v1.ListMetricPointEditsRequest, v1.ListMetricPointEditsResponse]
-	listMetricAlerts          *connect.Client[v1.ListMetricAlertsRequest, v1.ListMetricAlertsResponse]
-	getMetricBoardSettings    *connect.Client[v1.GetMetricBoardSettingsRequest, v1.GetMetricBoardSettingsResponse]
-	updateMetricBoardSettings *connect.Client[v1.UpdateMetricBoardSettingsRequest, v1.UpdateMetricBoardSettingsResponse]
-	setMetricSourcePaused     *connect.Client[v1.SetMetricSourcePausedRequest, v1.SetMetricSourcePausedResponse]
-	deleteMetricSource        *connect.Client[v1.DeleteMetricSourceRequest, v1.DeleteMetricSourceResponse]
-	listMetricSourceChats     *connect.Client[v1.ListMetricSourceChatsRequest, v1.ListMetricSourceChatsResponse]
-	getMetricMessageReads     *connect.Client[v1.GetMetricMessageReadsRequest, v1.GetMetricMessageReadsResponse]
-	getMetricSeries           *connect.Client[v1.GetMetricSeriesRequest, v1.GetMetricSeriesResponse]
-	reorderBoardMetrics       *connect.Client[v1.ReorderBoardMetricsRequest, v1.ReorderBoardMetricsResponse]
-	listMetricAnalyses        *connect.Client[v1.ListMetricAnalysesRequest, v1.ListMetricAnalysesResponse]
-	setMetricSuggestionStatus *connect.Client[v1.SetMetricSuggestionStatusRequest, v1.SetMetricSuggestionStatusResponse]
-	requestMetricAnalysis     *connect.Client[v1.RequestMetricAnalysisRequest, v1.RequestMetricAnalysisResponse]
+	getMetricsStatus             *connect.Client[v1.GetMetricsStatusRequest, v1.GetMetricsStatusResponse]
+	listMetricBoards             *connect.Client[v1.ListMetricBoardsRequest, v1.ListMetricBoardsResponse]
+	createMetricBoard            *connect.Client[v1.CreateMetricBoardRequest, v1.CreateMetricBoardResponse]
+	renameMetricBoard            *connect.Client[v1.RenameMetricBoardRequest, v1.RenameMetricBoardResponse]
+	deleteMetricBoard            *connect.Client[v1.DeleteMetricBoardRequest, v1.DeleteMetricBoardResponse]
+	listMetricSources            *connect.Client[v1.ListMetricSourcesRequest, v1.ListMetricSourcesResponse]
+	createMetricSource           *connect.Client[v1.CreateMetricSourceRequest, v1.CreateMetricSourceResponse]
+	listMetricTemplates          *connect.Client[v1.ListMetricTemplatesRequest, v1.ListMetricTemplatesResponse]
+	createMetricTemplate         *connect.Client[v1.CreateMetricTemplateRequest, v1.CreateMetricTemplateResponse]
+	previewMetricTemplate        *connect.Client[v1.PreviewMetricTemplateRequest, v1.PreviewMetricTemplateResponse]
+	listMetricRawItems           *connect.Client[v1.ListMetricRawItemsRequest, v1.ListMetricRawItemsResponse]
+	listBoardMetrics             *connect.Client[v1.ListBoardMetricsRequest, v1.ListBoardMetricsResponse]
+	createBoardMetric            *connect.Client[v1.CreateBoardMetricRequest, v1.CreateBoardMetricResponse]
+	updateBoardMetric            *connect.Client[v1.UpdateBoardMetricRequest, v1.UpdateBoardMetricResponse]
+	deleteBoardMetric            *connect.Client[v1.DeleteBoardMetricRequest, v1.DeleteBoardMetricResponse]
+	setMetricBinding             *connect.Client[v1.SetMetricBindingRequest, v1.SetMetricBindingResponse]
+	deleteMetricBinding          *connect.Client[v1.DeleteMetricBindingRequest, v1.DeleteMetricBindingResponse]
+	getMetricOverview            *connect.Client[v1.GetMetricOverviewRequest, v1.GetMetricOverviewResponse]
+	listMetricPoints             *connect.Client[v1.ListMetricPointsRequest, v1.ListMetricPointsResponse]
+	setMetricPoint               *connect.Client[v1.SetMetricPointRequest, v1.SetMetricPointResponse]
+	listMetricPointEdits         *connect.Client[v1.ListMetricPointEditsRequest, v1.ListMetricPointEditsResponse]
+	listMetricAlerts             *connect.Client[v1.ListMetricAlertsRequest, v1.ListMetricAlertsResponse]
+	getMetricBoardSettings       *connect.Client[v1.GetMetricBoardSettingsRequest, v1.GetMetricBoardSettingsResponse]
+	updateMetricBoardSettings    *connect.Client[v1.UpdateMetricBoardSettingsRequest, v1.UpdateMetricBoardSettingsResponse]
+	setMetricSourcePaused        *connect.Client[v1.SetMetricSourcePausedRequest, v1.SetMetricSourcePausedResponse]
+	deleteMetricSource           *connect.Client[v1.DeleteMetricSourceRequest, v1.DeleteMetricSourceResponse]
+	listMetricSourceChats        *connect.Client[v1.ListMetricSourceChatsRequest, v1.ListMetricSourceChatsResponse]
+	getMetricMessageReads        *connect.Client[v1.GetMetricMessageReadsRequest, v1.GetMetricMessageReadsResponse]
+	getMetricSeries              *connect.Client[v1.GetMetricSeriesRequest, v1.GetMetricSeriesResponse]
+	reorderBoardMetrics          *connect.Client[v1.ReorderBoardMetricsRequest, v1.ReorderBoardMetricsResponse]
+	listMetricAnalyses           *connect.Client[v1.ListMetricAnalysesRequest, v1.ListMetricAnalysesResponse]
+	setMetricSuggestionStatus    *connect.Client[v1.SetMetricSuggestionStatusRequest, v1.SetMetricSuggestionStatusResponse]
+	requestMetricAnalysis        *connect.Client[v1.RequestMetricAnalysisRequest, v1.RequestMetricAnalysisResponse]
+	addMetricFileVersion         *connect.Client[v1.AddMetricFileVersionRequest, v1.AddMetricFileVersionResponse]
+	listMetricFileVersions       *connect.Client[v1.ListMetricFileVersionsRequest, v1.ListMetricFileVersionsResponse]
+	readMetricFileVersion        *connect.Client[v1.ReadMetricFileVersionRequest, v1.ReadMetricFileVersionResponse]
+	createMetricSheetTemplate    *connect.Client[v1.CreateMetricSheetTemplateRequest, v1.CreateMetricSheetTemplateResponse]
+	previewMetricSheetTemplate   *connect.Client[v1.PreviewMetricSheetTemplateRequest, v1.PreviewMetricSheetTemplateResponse]
+	getMetricFileView            *connect.Client[v1.GetMetricFileViewRequest, v1.GetMetricFileViewResponse]
+	getMetricWebhook             *connect.Client[v1.GetMetricWebhookRequest, v1.GetMetricWebhookResponse]
+	rotateMetricWebhook          *connect.Client[v1.RotateMetricWebhookRequest, v1.RotateMetricWebhookResponse]
+	createMetricKeysTemplate     *connect.Client[v1.CreateMetricKeysTemplateRequest, v1.CreateMetricKeysTemplateResponse]
+	createMetricTextTemplate     *connect.Client[v1.CreateMetricTextTemplateRequest, v1.CreateMetricTextTemplateResponse]
+	previewMetricTextTemplate    *connect.Client[v1.PreviewMetricTextTemplateRequest, v1.PreviewMetricTextTemplateResponse]
+	listMetricWebhookDeadLetters *connect.Client[v1.ListMetricWebhookDeadLettersRequest, v1.ListMetricWebhookDeadLettersResponse]
+	addMetricNote                *connect.Client[v1.AddMetricNoteRequest, v1.AddMetricNoteResponse]
+	deleteMetricNote             *connect.Client[v1.DeleteMetricNoteRequest, v1.DeleteMetricNoteResponse]
+	listMetricNotes              *connect.Client[v1.ListMetricNotesRequest, v1.ListMetricNotesResponse]
+	listMetricEntries            *connect.Client[v1.ListMetricEntriesRequest, v1.ListMetricEntriesResponse]
 }
 
 // GetMetricsStatus calls app.v1.MetricsService.GetMetricsStatus.
@@ -633,6 +819,86 @@ func (c *metricsServiceClient) RequestMetricAnalysis(ctx context.Context, req *c
 	return c.requestMetricAnalysis.CallUnary(ctx, req)
 }
 
+// AddMetricFileVersion calls app.v1.MetricsService.AddMetricFileVersion.
+func (c *metricsServiceClient) AddMetricFileVersion(ctx context.Context, req *connect.Request[v1.AddMetricFileVersionRequest]) (*connect.Response[v1.AddMetricFileVersionResponse], error) {
+	return c.addMetricFileVersion.CallUnary(ctx, req)
+}
+
+// ListMetricFileVersions calls app.v1.MetricsService.ListMetricFileVersions.
+func (c *metricsServiceClient) ListMetricFileVersions(ctx context.Context, req *connect.Request[v1.ListMetricFileVersionsRequest]) (*connect.Response[v1.ListMetricFileVersionsResponse], error) {
+	return c.listMetricFileVersions.CallUnary(ctx, req)
+}
+
+// ReadMetricFileVersion calls app.v1.MetricsService.ReadMetricFileVersion.
+func (c *metricsServiceClient) ReadMetricFileVersion(ctx context.Context, req *connect.Request[v1.ReadMetricFileVersionRequest]) (*connect.Response[v1.ReadMetricFileVersionResponse], error) {
+	return c.readMetricFileVersion.CallUnary(ctx, req)
+}
+
+// CreateMetricSheetTemplate calls app.v1.MetricsService.CreateMetricSheetTemplate.
+func (c *metricsServiceClient) CreateMetricSheetTemplate(ctx context.Context, req *connect.Request[v1.CreateMetricSheetTemplateRequest]) (*connect.Response[v1.CreateMetricSheetTemplateResponse], error) {
+	return c.createMetricSheetTemplate.CallUnary(ctx, req)
+}
+
+// PreviewMetricSheetTemplate calls app.v1.MetricsService.PreviewMetricSheetTemplate.
+func (c *metricsServiceClient) PreviewMetricSheetTemplate(ctx context.Context, req *connect.Request[v1.PreviewMetricSheetTemplateRequest]) (*connect.Response[v1.PreviewMetricSheetTemplateResponse], error) {
+	return c.previewMetricSheetTemplate.CallUnary(ctx, req)
+}
+
+// GetMetricFileView calls app.v1.MetricsService.GetMetricFileView.
+func (c *metricsServiceClient) GetMetricFileView(ctx context.Context, req *connect.Request[v1.GetMetricFileViewRequest]) (*connect.Response[v1.GetMetricFileViewResponse], error) {
+	return c.getMetricFileView.CallUnary(ctx, req)
+}
+
+// GetMetricWebhook calls app.v1.MetricsService.GetMetricWebhook.
+func (c *metricsServiceClient) GetMetricWebhook(ctx context.Context, req *connect.Request[v1.GetMetricWebhookRequest]) (*connect.Response[v1.GetMetricWebhookResponse], error) {
+	return c.getMetricWebhook.CallUnary(ctx, req)
+}
+
+// RotateMetricWebhook calls app.v1.MetricsService.RotateMetricWebhook.
+func (c *metricsServiceClient) RotateMetricWebhook(ctx context.Context, req *connect.Request[v1.RotateMetricWebhookRequest]) (*connect.Response[v1.RotateMetricWebhookResponse], error) {
+	return c.rotateMetricWebhook.CallUnary(ctx, req)
+}
+
+// CreateMetricKeysTemplate calls app.v1.MetricsService.CreateMetricKeysTemplate.
+func (c *metricsServiceClient) CreateMetricKeysTemplate(ctx context.Context, req *connect.Request[v1.CreateMetricKeysTemplateRequest]) (*connect.Response[v1.CreateMetricKeysTemplateResponse], error) {
+	return c.createMetricKeysTemplate.CallUnary(ctx, req)
+}
+
+// CreateMetricTextTemplate calls app.v1.MetricsService.CreateMetricTextTemplate.
+func (c *metricsServiceClient) CreateMetricTextTemplate(ctx context.Context, req *connect.Request[v1.CreateMetricTextTemplateRequest]) (*connect.Response[v1.CreateMetricTextTemplateResponse], error) {
+	return c.createMetricTextTemplate.CallUnary(ctx, req)
+}
+
+// PreviewMetricTextTemplate calls app.v1.MetricsService.PreviewMetricTextTemplate.
+func (c *metricsServiceClient) PreviewMetricTextTemplate(ctx context.Context, req *connect.Request[v1.PreviewMetricTextTemplateRequest]) (*connect.Response[v1.PreviewMetricTextTemplateResponse], error) {
+	return c.previewMetricTextTemplate.CallUnary(ctx, req)
+}
+
+// ListMetricWebhookDeadLetters calls app.v1.MetricsService.ListMetricWebhookDeadLetters.
+func (c *metricsServiceClient) ListMetricWebhookDeadLetters(ctx context.Context, req *connect.Request[v1.ListMetricWebhookDeadLettersRequest]) (*connect.Response[v1.ListMetricWebhookDeadLettersResponse], error) {
+	return c.listMetricWebhookDeadLetters.CallUnary(ctx, req)
+}
+
+// AddMetricNote calls app.v1.MetricsService.AddMetricNote.
+func (c *metricsServiceClient) AddMetricNote(ctx context.Context, req *connect.Request[v1.AddMetricNoteRequest]) (*connect.Response[v1.AddMetricNoteResponse], error) {
+	return c.addMetricNote.CallUnary(ctx, req)
+}
+
+// DeleteMetricNote calls app.v1.MetricsService.DeleteMetricNote.
+func (c *metricsServiceClient) DeleteMetricNote(ctx context.Context, req *connect.Request[v1.DeleteMetricNoteRequest]) (*connect.Response[v1.DeleteMetricNoteResponse], error) {
+	return c.deleteMetricNote.CallUnary(ctx, req)
+}
+
+// ListMetricNotes calls app.v1.MetricsService.ListMetricNotes.
+func (c *metricsServiceClient) ListMetricNotes(ctx context.Context, req *connect.Request[v1.ListMetricNotesRequest]) (*connect.Response[v1.ListMetricNotesResponse], error) {
+	return c.listMetricNotes.CallUnary(ctx, req)
+}
+
+// ListMetricEntries calls app.v1.MetricsService.ListMetricEntries.
+func (c *metricsServiceClient) ListMetricEntries(ctx context.Context, req *connect.Request[v1.ListMetricEntriesRequest]) (*connect.Response[v1.ListMetricEntriesResponse], error) {
+	return c.listMetricEntries.CallUnary(ctx, req)
+}
+
 // MetricsServiceHandler is an implementation of the app.v1.MetricsService service.
 type MetricsServiceHandler interface {
 	// Whether metric boards are open to this user here.
@@ -716,6 +982,32 @@ type MetricsServiceHandler interface {
 	// Asks for an analysis now; the user's machine picks it up (the server
 	// never runs an AI).
 	RequestMetricAnalysis(context.Context, *connect.Request[v1.RequestMetricAnalysisRequest]) (*connect.Response[v1.RequestMetricAnalysisResponse], error)
+	// File sources (Excel .xlsx or CSV): each upload, a file of the user's
+	// stored with MediaService, is a new version; the 10 newest are kept.
+	AddMetricFileVersion(context.Context, *connect.Request[v1.AddMetricFileVersionRequest]) (*connect.Response[v1.AddMetricFileVersionResponse], error)
+	ListMetricFileVersions(context.Context, *connect.Request[v1.ListMetricFileVersionsRequest]) (*connect.Response[v1.ListMetricFileVersionsResponse], error)
+	// Reads a version now with the source's sheet templates.
+	ReadMetricFileVersion(context.Context, *connect.Request[v1.ReadMetricFileVersionRequest]) (*connect.Response[v1.ReadMetricFileVersionResponse], error)
+	CreateMetricSheetTemplate(context.Context, *connect.Request[v1.CreateMetricSheetTemplateRequest]) (*connect.Response[v1.CreateMetricSheetTemplateResponse], error)
+	// Reads a version with a sheet template not saved yet; writes nothing.
+	PreviewMetricSheetTemplate(context.Context, *connect.Request[v1.PreviewMetricSheetTemplateRequest]) (*connect.Response[v1.PreviewMetricSheetTemplateResponse], error)
+	// A sheet of a version as «Xem gốc» shows it, with the cells read.
+	GetMetricFileView(context.Context, *connect.Request[v1.GetMetricFileViewRequest]) (*connect.Response[v1.GetMetricFileViewResponse], error)
+	// Webhook sources: the private URL, a new URL (the old one stops at
+	// once), the JSON keys taken, a template for plain-text bodies, and
+	// what could not be taken (kept 30 days).
+	GetMetricWebhook(context.Context, *connect.Request[v1.GetMetricWebhookRequest]) (*connect.Response[v1.GetMetricWebhookResponse], error)
+	RotateMetricWebhook(context.Context, *connect.Request[v1.RotateMetricWebhookRequest]) (*connect.Response[v1.RotateMetricWebhookResponse], error)
+	CreateMetricKeysTemplate(context.Context, *connect.Request[v1.CreateMetricKeysTemplateRequest]) (*connect.Response[v1.CreateMetricKeysTemplateResponse], error)
+	CreateMetricTextTemplate(context.Context, *connect.Request[v1.CreateMetricTextTemplateRequest]) (*connect.Response[v1.CreateMetricTextTemplateResponse], error)
+	PreviewMetricTextTemplate(context.Context, *connect.Request[v1.PreviewMetricTextTemplateRequest]) (*connect.Response[v1.PreviewMetricTextTemplateResponse], error)
+	ListMetricWebhookDeadLetters(context.Context, *connect.Request[v1.ListMetricWebhookDeadLettersRequest]) (*connect.Response[v1.ListMetricWebhookDeadLettersResponse], error)
+	// Notes (no number) attached to a period, for the AI to read with the
+	// figures; every value typed and every note has a row in the entry log.
+	AddMetricNote(context.Context, *connect.Request[v1.AddMetricNoteRequest]) (*connect.Response[v1.AddMetricNoteResponse], error)
+	DeleteMetricNote(context.Context, *connect.Request[v1.DeleteMetricNoteRequest]) (*connect.Response[v1.DeleteMetricNoteResponse], error)
+	ListMetricNotes(context.Context, *connect.Request[v1.ListMetricNotesRequest]) (*connect.Response[v1.ListMetricNotesResponse], error)
+	ListMetricEntries(context.Context, *connect.Request[v1.ListMetricEntriesRequest]) (*connect.Response[v1.ListMetricEntriesResponse], error)
 }
 
 // NewMetricsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -923,6 +1215,102 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 		connect.WithSchema(metricsServiceMethods.ByName("RequestMetricAnalysis")),
 		connect.WithHandlerOptions(opts...),
 	)
+	metricsServiceAddMetricFileVersionHandler := connect.NewUnaryHandler(
+		MetricsServiceAddMetricFileVersionProcedure,
+		svc.AddMetricFileVersion,
+		connect.WithSchema(metricsServiceMethods.ByName("AddMetricFileVersion")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListMetricFileVersionsHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricFileVersionsProcedure,
+		svc.ListMetricFileVersions,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricFileVersions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceReadMetricFileVersionHandler := connect.NewUnaryHandler(
+		MetricsServiceReadMetricFileVersionProcedure,
+		svc.ReadMetricFileVersion,
+		connect.WithSchema(metricsServiceMethods.ByName("ReadMetricFileVersion")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceCreateMetricSheetTemplateHandler := connect.NewUnaryHandler(
+		MetricsServiceCreateMetricSheetTemplateProcedure,
+		svc.CreateMetricSheetTemplate,
+		connect.WithSchema(metricsServiceMethods.ByName("CreateMetricSheetTemplate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServicePreviewMetricSheetTemplateHandler := connect.NewUnaryHandler(
+		MetricsServicePreviewMetricSheetTemplateProcedure,
+		svc.PreviewMetricSheetTemplate,
+		connect.WithSchema(metricsServiceMethods.ByName("PreviewMetricSheetTemplate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceGetMetricFileViewHandler := connect.NewUnaryHandler(
+		MetricsServiceGetMetricFileViewProcedure,
+		svc.GetMetricFileView,
+		connect.WithSchema(metricsServiceMethods.ByName("GetMetricFileView")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceGetMetricWebhookHandler := connect.NewUnaryHandler(
+		MetricsServiceGetMetricWebhookProcedure,
+		svc.GetMetricWebhook,
+		connect.WithSchema(metricsServiceMethods.ByName("GetMetricWebhook")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceRotateMetricWebhookHandler := connect.NewUnaryHandler(
+		MetricsServiceRotateMetricWebhookProcedure,
+		svc.RotateMetricWebhook,
+		connect.WithSchema(metricsServiceMethods.ByName("RotateMetricWebhook")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceCreateMetricKeysTemplateHandler := connect.NewUnaryHandler(
+		MetricsServiceCreateMetricKeysTemplateProcedure,
+		svc.CreateMetricKeysTemplate,
+		connect.WithSchema(metricsServiceMethods.ByName("CreateMetricKeysTemplate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceCreateMetricTextTemplateHandler := connect.NewUnaryHandler(
+		MetricsServiceCreateMetricTextTemplateProcedure,
+		svc.CreateMetricTextTemplate,
+		connect.WithSchema(metricsServiceMethods.ByName("CreateMetricTextTemplate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServicePreviewMetricTextTemplateHandler := connect.NewUnaryHandler(
+		MetricsServicePreviewMetricTextTemplateProcedure,
+		svc.PreviewMetricTextTemplate,
+		connect.WithSchema(metricsServiceMethods.ByName("PreviewMetricTextTemplate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListMetricWebhookDeadLettersHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricWebhookDeadLettersProcedure,
+		svc.ListMetricWebhookDeadLetters,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricWebhookDeadLetters")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceAddMetricNoteHandler := connect.NewUnaryHandler(
+		MetricsServiceAddMetricNoteProcedure,
+		svc.AddMetricNote,
+		connect.WithSchema(metricsServiceMethods.ByName("AddMetricNote")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceDeleteMetricNoteHandler := connect.NewUnaryHandler(
+		MetricsServiceDeleteMetricNoteProcedure,
+		svc.DeleteMetricNote,
+		connect.WithSchema(metricsServiceMethods.ByName("DeleteMetricNote")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListMetricNotesHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricNotesProcedure,
+		svc.ListMetricNotes,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricNotes")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListMetricEntriesHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricEntriesProcedure,
+		svc.ListMetricEntries,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricEntries")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.MetricsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MetricsServiceGetMetricsStatusProcedure:
@@ -991,6 +1379,38 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 			metricsServiceSetMetricSuggestionStatusHandler.ServeHTTP(w, r)
 		case MetricsServiceRequestMetricAnalysisProcedure:
 			metricsServiceRequestMetricAnalysisHandler.ServeHTTP(w, r)
+		case MetricsServiceAddMetricFileVersionProcedure:
+			metricsServiceAddMetricFileVersionHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricFileVersionsProcedure:
+			metricsServiceListMetricFileVersionsHandler.ServeHTTP(w, r)
+		case MetricsServiceReadMetricFileVersionProcedure:
+			metricsServiceReadMetricFileVersionHandler.ServeHTTP(w, r)
+		case MetricsServiceCreateMetricSheetTemplateProcedure:
+			metricsServiceCreateMetricSheetTemplateHandler.ServeHTTP(w, r)
+		case MetricsServicePreviewMetricSheetTemplateProcedure:
+			metricsServicePreviewMetricSheetTemplateHandler.ServeHTTP(w, r)
+		case MetricsServiceGetMetricFileViewProcedure:
+			metricsServiceGetMetricFileViewHandler.ServeHTTP(w, r)
+		case MetricsServiceGetMetricWebhookProcedure:
+			metricsServiceGetMetricWebhookHandler.ServeHTTP(w, r)
+		case MetricsServiceRotateMetricWebhookProcedure:
+			metricsServiceRotateMetricWebhookHandler.ServeHTTP(w, r)
+		case MetricsServiceCreateMetricKeysTemplateProcedure:
+			metricsServiceCreateMetricKeysTemplateHandler.ServeHTTP(w, r)
+		case MetricsServiceCreateMetricTextTemplateProcedure:
+			metricsServiceCreateMetricTextTemplateHandler.ServeHTTP(w, r)
+		case MetricsServicePreviewMetricTextTemplateProcedure:
+			metricsServicePreviewMetricTextTemplateHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricWebhookDeadLettersProcedure:
+			metricsServiceListMetricWebhookDeadLettersHandler.ServeHTTP(w, r)
+		case MetricsServiceAddMetricNoteProcedure:
+			metricsServiceAddMetricNoteHandler.ServeHTTP(w, r)
+		case MetricsServiceDeleteMetricNoteProcedure:
+			metricsServiceDeleteMetricNoteHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricNotesProcedure:
+			metricsServiceListMetricNotesHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricEntriesProcedure:
+			metricsServiceListMetricEntriesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1130,4 +1550,68 @@ func (UnimplementedMetricsServiceHandler) SetMetricSuggestionStatus(context.Cont
 
 func (UnimplementedMetricsServiceHandler) RequestMetricAnalysis(context.Context, *connect.Request[v1.RequestMetricAnalysisRequest]) (*connect.Response[v1.RequestMetricAnalysisResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.RequestMetricAnalysis is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) AddMetricFileVersion(context.Context, *connect.Request[v1.AddMetricFileVersionRequest]) (*connect.Response[v1.AddMetricFileVersionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.AddMetricFileVersion is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricFileVersions(context.Context, *connect.Request[v1.ListMetricFileVersionsRequest]) (*connect.Response[v1.ListMetricFileVersionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricFileVersions is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ReadMetricFileVersion(context.Context, *connect.Request[v1.ReadMetricFileVersionRequest]) (*connect.Response[v1.ReadMetricFileVersionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ReadMetricFileVersion is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) CreateMetricSheetTemplate(context.Context, *connect.Request[v1.CreateMetricSheetTemplateRequest]) (*connect.Response[v1.CreateMetricSheetTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.CreateMetricSheetTemplate is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) PreviewMetricSheetTemplate(context.Context, *connect.Request[v1.PreviewMetricSheetTemplateRequest]) (*connect.Response[v1.PreviewMetricSheetTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.PreviewMetricSheetTemplate is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) GetMetricFileView(context.Context, *connect.Request[v1.GetMetricFileViewRequest]) (*connect.Response[v1.GetMetricFileViewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.GetMetricFileView is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) GetMetricWebhook(context.Context, *connect.Request[v1.GetMetricWebhookRequest]) (*connect.Response[v1.GetMetricWebhookResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.GetMetricWebhook is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) RotateMetricWebhook(context.Context, *connect.Request[v1.RotateMetricWebhookRequest]) (*connect.Response[v1.RotateMetricWebhookResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.RotateMetricWebhook is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) CreateMetricKeysTemplate(context.Context, *connect.Request[v1.CreateMetricKeysTemplateRequest]) (*connect.Response[v1.CreateMetricKeysTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.CreateMetricKeysTemplate is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) CreateMetricTextTemplate(context.Context, *connect.Request[v1.CreateMetricTextTemplateRequest]) (*connect.Response[v1.CreateMetricTextTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.CreateMetricTextTemplate is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) PreviewMetricTextTemplate(context.Context, *connect.Request[v1.PreviewMetricTextTemplateRequest]) (*connect.Response[v1.PreviewMetricTextTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.PreviewMetricTextTemplate is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricWebhookDeadLetters(context.Context, *connect.Request[v1.ListMetricWebhookDeadLettersRequest]) (*connect.Response[v1.ListMetricWebhookDeadLettersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricWebhookDeadLetters is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) AddMetricNote(context.Context, *connect.Request[v1.AddMetricNoteRequest]) (*connect.Response[v1.AddMetricNoteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.AddMetricNote is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) DeleteMetricNote(context.Context, *connect.Request[v1.DeleteMetricNoteRequest]) (*connect.Response[v1.DeleteMetricNoteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.DeleteMetricNote is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricNotes(context.Context, *connect.Request[v1.ListMetricNotesRequest]) (*connect.Response[v1.ListMetricNotesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricNotes is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricEntries(context.Context, *connect.Request[v1.ListMetricEntriesRequest]) (*connect.Response[v1.ListMetricEntriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricEntries is not implemented"))
 }

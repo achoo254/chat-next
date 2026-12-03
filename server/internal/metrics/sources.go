@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"app.local/server/internal/metrics/reader"
+	"app.local/server/internal/metrics/sheet"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -34,6 +35,15 @@ type Source struct {
 	ChatID       int64
 	Filter       ChatFilter
 	BackfillDays int
+	// File source only: a new version is read as soon as it is uploaded.
+	ReadOnNew bool
+	// Webhook source only: the public id of its URL, and when the URL was
+	// last changed (nil if never).
+	WebhookID        string
+	WebhookRotatedAt *time.Time
+	// SilenceDays: the owner's own silence alert threshold (0: twice the
+	// usual gap between items).
+	SilenceDays int
 }
 
 // sourceRow is a source as stored, with what reading needs.
@@ -52,13 +62,23 @@ func (r sourceRow) ref() SourceRef {
 }
 
 const sourceColumns = `s.id, s.board_id, s.kind, s.name, s.status, s.sync_error, s.paused, s.last_item_at, coalesce(s.chat_id, 0),
-	s.config, s.read_seq, s.backfill_from, s.reread, b.paused, b.owner_id`
+	s.config, s.read_seq, s.backfill_from, s.reread, b.paused, b.owner_id, coalesce(s.webhook_id, ''),
+	coalesce(extract(epoch FROM s.silence_after), 0)::float8, s.webhook_rotated_at`
 
 func scanSource(row pgx.Row) (sourceRow, error) {
 	var r sourceRow
+	var silence float64
 	if err := row.Scan(&r.ID, &r.BoardID, &r.Kind, &r.Name, &r.Status, &r.Error, &r.Paused, &r.LastItemAt, &r.ChatID,
-		&r.config, &r.readSeq, &r.backfillFrom, &r.reread, &r.boardPaused, &r.ownerID); err != nil {
+		&r.config, &r.readSeq, &r.backfillFrom, &r.reread, &r.boardPaused, &r.ownerID, &r.WebhookID, &silence, &r.WebhookRotatedAt); err != nil {
 		return sourceRow{}, err
+	}
+	r.SilenceDays = int(silence / 86400)
+	if r.Kind == "file" {
+		var cfg fileConfig
+		if err := json.Unmarshal(r.config, &cfg); err != nil {
+			return sourceRow{}, fmt.Errorf("metrics: file source config: %w", err)
+		}
+		r.ReadOnNew = cfg.ReadOnNew
 	}
 	if r.Kind == "chat" {
 		cfg, err := decodeChatConfig(r.config)
@@ -213,32 +233,83 @@ func (s *Service) CreateChatSource(ctx context.Context, owner int64, in NewChatS
 	return out, nil
 }
 
-// TemplateInfo is a stored template.
+// TemplateInfo is a stored template. Kind is text, sheet or keys;
+// Template lists its fields whatever the kind (a sheet field's anchor is
+// its column header or cell and its block the sheet; a key's anchor is the
+// key).
 type TemplateInfo struct {
 	ID        int64
 	SourceID  int64
+	Kind      string
 	Version   int32
 	Template  reader.Template
 	CreatedAt time.Time
+	// Sheet is the spec of a sheet template (nil for other kinds).
+	Sheet *sheet.Template
 }
 
+// templateFields returns the fields of a stored template of kind.
+func templateFields(kind string, spec []byte) (reader.Template, error) {
+	switch kind {
+	case "sheet":
+		var t sheet.Template
+		if err := json.Unmarshal(spec, &t); err != nil {
+			return reader.Template{}, err
+		}
+		var out reader.Template
+		for _, c := range t.Cells {
+			out.Fields = append(out.Fields, reader.Field{Key: c.Key, Anchor: c.Cell, Block: c.Sheet, Unit: c.Unit, Required: true})
+		}
+		for _, tb := range t.Tables {
+			for _, c := range tb.Columns {
+				out.Fields = append(out.Fields, reader.Field{Key: c.Key, Anchor: c.Header, Block: tb.Sheet, Unit: c.Unit, Required: true})
+			}
+		}
+		return out, nil
+	case "keys":
+		var t keysTemplate
+		if err := json.Unmarshal(spec, &t); err != nil {
+			return reader.Template{}, err
+		}
+		var out reader.Template
+		for _, f := range t.Fields {
+			out.Fields = append(out.Fields, reader.Field{Key: f.Key, Anchor: f.Key, Unit: f.Unit, Required: true})
+		}
+		return out, nil
+	default:
+		var t reader.Template
+		err := json.Unmarshal(spec, &t)
+		return t, err
+	}
+}
+
+// scanTemplate reads id, source_id, kind, version, spec, created_at.
 func scanTemplate(r pgx.CollectableRow) (TemplateInfo, error) {
 	var t TemplateInfo
 	var spec []byte
-	if err := r.Scan(&t.ID, &t.SourceID, &t.Version, &spec, &t.CreatedAt); err != nil {
+	if err := r.Scan(&t.ID, &t.SourceID, &t.Kind, &t.Version, &spec, &t.CreatedAt); err != nil {
 		return t, err
 	}
-	if err := json.Unmarshal(spec, &t.Template); err != nil {
+	tpl, err := templateFields(t.Kind, spec)
+	if err != nil {
 		return t, fmt.Errorf("template %d: %w", t.ID, err)
+	}
+	t.Template = tpl
+	if t.Kind == "sheet" {
+		var sheetSpec sheet.Template
+		if err := json.Unmarshal(spec, &sheetSpec); err != nil {
+			return t, fmt.Errorf("template %d: %w", t.ID, err)
+		}
+		t.Sheet = &sheetSpec
 	}
 	return t, nil
 }
 
-// ListTemplates returns the text templates of a source of the owner.
+// ListTemplates returns the templates of a source of the owner.
 func (s *Service) ListTemplates(ctx context.Context, owner, sourceID int64) ([]TemplateInfo, error) {
 	var out []TemplateInfo
 	err := s.inSource(ctx, owner, sourceID, false, func(tx pgx.Tx, _ sourceRow) error {
-		rows, err := tx.Query(ctx, `SELECT id, source_id, version, spec, created_at FROM metrics.templates WHERE source_id = $1 ORDER BY id`, sourceID)
+		rows, err := tx.Query(ctx, `SELECT id, source_id, kind, version, spec, created_at FROM metrics.templates WHERE source_id = $1 ORDER BY id`, sourceID)
 		if err != nil {
 			return fmt.Errorf("metrics: list templates: %w", err)
 		}
@@ -310,7 +381,7 @@ func (s *Service) CreateTemplate(ctx context.Context, owner, sourceID, seq int64
 			if err != nil {
 				return TemplateInfo{}, fmt.Errorf("metrics: template spec: %w", err)
 			}
-			t := TemplateInfo{SourceID: sourceID, Template: tpl}
+			t := TemplateInfo{SourceID: sourceID, Kind: "text", Template: tpl}
 			if err := tx.QueryRow(ctx, `
 				INSERT INTO metrics.templates (source_id, kind, spec, created_from_item)
 				VALUES ($1, 'text', $2, (SELECT id FROM metrics.raw_items WHERE source_id = $1 AND external_ref = $3))
@@ -346,7 +417,7 @@ func (s *Service) Preview(ctx context.Context, owner, sourceID, seq, templateID 
 		var tpl reader.Template
 		if templateID > 0 {
 			var spec []byte
-			err := tx.QueryRow(ctx, `SELECT spec FROM metrics.templates WHERE id = $1 AND source_id = $2`, templateID, sourceID).Scan(&spec)
+			err := tx.QueryRow(ctx, `SELECT spec FROM metrics.templates WHERE id = $1 AND source_id = $2 AND kind = 'text'`, templateID, sourceID).Scan(&spec)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}

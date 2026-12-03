@@ -387,15 +387,16 @@ func (s *Service) SetBinding(ctx context.Context, owner, metricID int64, b Bindi
 			return err
 		}
 		var spec []byte
-		err = tx.QueryRow(ctx, `SELECT spec FROM metrics.templates WHERE id = $1 AND source_id = $2`, b.TemplateID, b.SourceID).Scan(&spec)
+		var kind string
+		err = tx.QueryRow(ctx, `SELECT kind, spec FROM metrics.templates WHERE id = $1 AND source_id = $2`, b.TemplateID, b.SourceID).Scan(&kind, &spec)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
 		if err != nil {
 			return fmt.Errorf("metrics: load template: %w", err)
 		}
-		var tpl reader.Template
-		if err := json.Unmarshal(spec, &tpl); err != nil {
+		tpl, err := templateFields(kind, spec)
+		if err != nil {
 			return fmt.Errorf("metrics: template spec: %w", err)
 		}
 		if !slices.ContainsFunc(tpl.Fields, func(f reader.Field) bool { return f.Key == b.FieldKey }) {

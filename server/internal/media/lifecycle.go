@@ -107,7 +107,8 @@ func (s *Service) AbortExpiredUploads(ctx context.Context) (int, error) {
 }
 
 // CollectFiles deletes files older than the grace period that no message,
-// no link preview, no profile or chat photo and no sticker pack references. The row goes first, in a statement that
+// no link preview, no profile or chat photo, no sticker pack and no version
+// of a metric board's file source (ADR 0036) references. The row goes first, in a statement that
 // skips rows locked by a send (LockFile) and re-checks the references; its
 // objects are deleted after. Nothing is collected while a backup runs.
 func (s *Service) CollectFiles(ctx context.Context) (int, error) {
@@ -133,6 +134,7 @@ func (s *Service) collectFiles(ctx context.Context) (int, error) {
 				AND NOT EXISTS (SELECT 1 FROM users u WHERE u.photo_file_id = f.id)
 				AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.photo_file_id = f.id)
 				AND NOT EXISTS (SELECT 1 FROM sticker_pack_items s WHERE s.file_id = f.id)
+				AND NOT EXISTS (SELECT 1 FROM metrics.file_versions v WHERE v.file_id = f.id)
 			ORDER BY f.id LIMIT $3
 			FOR UPDATE SKIP LOCKED)
 		DELETE FROM files f USING doomed d
@@ -142,6 +144,7 @@ func (s *Service) collectFiles(ctx context.Context) (int, error) {
 			AND NOT EXISTS (SELECT 1 FROM users u WHERE u.photo_file_id = f.id)
 			AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.photo_file_id = f.id)
 			AND NOT EXISTS (SELECT 1 FROM sticker_pack_items s WHERE s.file_id = f.id)
+			AND NOT EXISTS (SELECT 1 FROM metrics.file_versions v WHERE v.file_id = f.id)
 		RETURNING f.object_key, f.sizes::text`, s.cfg.TenantID, unreferencedGrace, gcBatch)
 	if err != nil {
 		return 0, fmt.Errorf("media: collect files: %w", err)

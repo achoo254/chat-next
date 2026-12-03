@@ -74,6 +74,9 @@ type Result struct {
 
 var keyPattern = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
 
+// ValidKey reports a field key: 1 to 40 of a-z 0-9 _.
+func ValidKey(key string) bool { return keyPattern.MatchString(key) }
+
 // line is one line of a message with its number tokens and the index of
 // the heading above it (-1 when none).
 type line struct {

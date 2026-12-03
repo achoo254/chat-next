@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"app.local/server/internal/metrics/reader"
+	"app.local/server/internal/metrics/sheet"
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/text/unicode/norm"
 )
@@ -51,6 +52,11 @@ type storedTemplate struct {
 	tpl reader.Template
 }
 
+type storedSheet struct {
+	id  int64
+	tpl sheet.Template
+}
+
 // binding is a metric bound to a field of a template of the source.
 type binding struct {
 	metricID int64
@@ -63,28 +69,43 @@ type binding struct {
 type sourceState struct {
 	ref       SourceRef
 	templates []storedTemplate
+	sheets    []storedSheet
 	// bindings by template id.
 	bindings map[int64][]binding
 }
 
 func loadSourceState(ctx context.Context, q querier, ref SourceRef) (*sourceState, error) {
 	st := &sourceState{ref: ref, bindings: map[int64][]binding{}}
-	rows, err := q.Query(ctx, `SELECT id, spec FROM metrics.templates WHERE source_id = $1 AND kind = 'text' ORDER BY id`, ref.ID)
+	rows, err := q.Query(ctx, `SELECT id, kind, spec FROM metrics.templates WHERE source_id = $1 AND kind IN ('text', 'sheet') ORDER BY id`, ref.ID)
 	if err != nil {
 		return nil, fmt.Errorf("metrics: load templates: %w", err)
 	}
-	st.templates, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (storedTemplate, error) {
-		var t storedTemplate
+	for rows.Next() {
+		var id int64
+		var kind string
 		var spec []byte
-		if err := r.Scan(&t.id, &spec); err != nil {
-			return t, err
+		if err := rows.Scan(&id, &kind, &spec); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("metrics: load templates: %w", err)
 		}
+		if kind == "sheet" {
+			t := storedSheet{id: id}
+			if err := json.Unmarshal(spec, &t.tpl); err != nil {
+				rows.Close()
+				return nil, fmt.Errorf("metrics: template %d: %w", id, err)
+			}
+			st.sheets = append(st.sheets, t)
+			continue
+		}
+		t := storedTemplate{id: id}
 		if err := json.Unmarshal(spec, &t.tpl); err != nil {
-			return t, fmt.Errorf("template %d: %w", t.id, err)
+			rows.Close()
+			return nil, fmt.Errorf("metrics: template %d: %w", id, err)
 		}
-		return t, nil
-	})
-	if err != nil {
+		st.templates = append(st.templates, t)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("metrics: load templates: %w", err)
 	}
 	rows, err = q.Query(ctx, `
@@ -173,25 +194,49 @@ type newPoint struct {
 // pointsOf turns a read result into values for the bound metrics; ok is
 // false when a unit did not convert (that value is left out).
 func (st *sourceState) pointsOf(tplID int64, res reader.Result, at time.Time) ([]newPoint, bool) {
-	values := map[string]reader.Value{}
-	for _, v := range res.Values {
-		values[v.Key] = v
-	}
 	ok := true
 	var out []newPoint
 	for _, b := range st.bindings[tplID] {
-		v, found := values[b.field]
-		if !found {
-			continue
+		// A table of a file gives a field one value per period (its rows).
+		for _, v := range res.Values {
+			if v.Key != b.field {
+				continue
+			}
+			converted, convertible := reader.Convert(v.Value, v.Unit, canonicalUnit(b.unit))
+			if !convertible {
+				ok = false
+				continue
+			}
+			out = append(out, newPoint{metricID: b.metricID, start: periodStart(v, b.period, at), value: converted})
 		}
-		converted, convertible := reader.Convert(v.Value, v.Unit, canonicalUnit(b.unit))
-		if !convertible {
-			ok = false
-			continue
-		}
-		out = append(out, newPoint{metricID: b.metricID, start: periodStart(v, b.period, at), value: converted})
 	}
 	return out, ok
+}
+
+// readBestSheet reads a workbook with every sheet template of the source
+// and keeps the best result (read with the most values, else the fewest
+// missing), with the cells it read.
+func readBestSheet(templates []storedSheet, wb *sheet.Workbook, at time.Time) (int64, reader.Result, []string) {
+	bestID := int64(0)
+	var best sheet.Result
+	found := false
+	for _, t := range templates {
+		r := t.tpl.Read(*wb, at.In(saigon))
+		better := !found ||
+			r.Status == reader.StatusRead && (best.Status != reader.StatusRead || len(r.Values) > len(best.Values)) ||
+			r.Status != reader.StatusRead && best.Status != reader.StatusRead && len(r.Missing) < len(best.Missing)
+		if better {
+			bestID, best, found = t.id, r, true
+		}
+	}
+	if !found {
+		return 0, reader.Result{Status: reader.StatusIgnored}, nil
+	}
+	out := reader.Result{Status: best.Status, Missing: best.Missing}
+	for _, v := range best.Values {
+		out.Values = append(out.Values, reader.Value{Key: v.Key, Value: v.Value, Unit: v.Unit, Period: v.Period})
+	}
+	return bestID, out, best.Cells
 }
 
 // ingest reads one item into raw_items and points (see the comment at the
@@ -221,6 +266,9 @@ func (st *sourceState) ingest(ctx context.Context, tx pgx.Tx, it Item, force boo
 	}
 	edited := found && version != it.EditVersion
 	digest := sha256.Sum256([]byte(it.Text))
+	if len(it.Digest) == len(digest) {
+		copy(digest[:], it.Digest)
+	}
 
 	if !found || status == itemDuplicate {
 		var dup bool
@@ -231,12 +279,22 @@ func (st *sourceState) ingest(ctx context.Context, tx pgx.Tx, it Item, force boo
 			return fmt.Errorf("metrics: duplicate check: %w", err)
 		}
 		if dup {
-			_, err := st.saveItem(ctx, tx, it, digest[:], itemDuplicate, "", nil)
+			_, err := st.saveItem(ctx, tx, it, digest[:], itemDuplicate, "", nil, nil)
 			return err
 		}
 	}
 
-	tplID, res := readBest(st.templates, it.Text, it.At)
+	var tplID int64
+	var res reader.Result
+	var cells []string
+	switch {
+	case it.Preread != nil:
+		tplID, res = it.Preread.TemplateID, it.Preread.Result
+	case it.Sheet != nil:
+		tplID, res, cells = readBestSheet(st.sheets, it.Sheet, it.At)
+	default:
+		tplID, res = readBest(st.templates, it.Text, it.At)
+	}
 	errWord := ""
 	if res.Status == reader.StatusUnmatched {
 		errWord = errMissingAnchors
@@ -249,7 +307,7 @@ func (st *sourceState) ingest(ctx context.Context, tx pgx.Tx, it Item, force boo
 			errWord = errUnitMismatch
 		}
 	}
-	itemID, err = st.saveItem(ctx, tx, it, digest[:], res.Status, errWord, res.Missing)
+	itemID, err = st.saveItem(ctx, tx, it, digest[:], res.Status, errWord, res.Missing, cells)
 	if err != nil {
 		return err
 	}
@@ -264,22 +322,36 @@ func (st *sourceState) ingest(ctx context.Context, tx pgx.Tx, it Item, force boo
 }
 
 // saveItem writes the raw item of it (references only) and returns its id.
-func (st *sourceState) saveItem(ctx context.Context, tx pgx.Tx, it Item, digest []byte, status, errWord string, missing []string) (int64, error) {
+func (st *sourceState) saveItem(ctx context.Context, tx pgx.Tx, it Item, digest []byte, status, errWord string, missing, cells []string) (int64, error) {
 	if missing == nil {
 		missing = []string{}
 	}
-	var chatID, seq *int64
+	if cells == nil {
+		cells = []string{}
+	}
+	if len(missing) > 50 {
+		missing = missing[:50]
+	}
+	if len(cells) > 500 {
+		cells = cells[:500]
+	}
+	var chatID, seq, version *int64
 	if it.ChatID != 0 {
 		chatID, seq = &it.ChatID, &it.Seq
 	}
+	if it.FileVersionID != 0 {
+		version = &it.FileVersionID
+	}
 	var id int64
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO metrics.raw_items (source_id, external_ref, received_at, digest, status, error, chat_id, seq, edit_version, missing_anchors)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		INSERT INTO metrics.raw_items (source_id, external_ref, received_at, digest, status, error, chat_id, seq, edit_version, missing_anchors,
+			file_version_id, cells)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (source_id, external_ref) DO UPDATE SET received_at = EXCLUDED.received_at, digest = EXCLUDED.digest,
-			status = EXCLUDED.status, error = EXCLUDED.error, edit_version = EXCLUDED.edit_version, missing_anchors = EXCLUDED.missing_anchors
+			status = EXCLUDED.status, error = EXCLUDED.error, edit_version = EXCLUDED.edit_version, missing_anchors = EXCLUDED.missing_anchors,
+			file_version_id = EXCLUDED.file_version_id, cells = EXCLUDED.cells
 		RETURNING id`,
-		st.ref.ID, it.Ref, it.At, digest, status, errWord, chatID, seq, it.EditVersion, missing).Scan(&id); err != nil {
+		st.ref.ID, it.Ref, it.At, digest, status, errWord, chatID, seq, it.EditVersion, missing, version, cells).Scan(&id); err != nil {
 		return 0, fmt.Errorf("metrics: save raw item: %w", err)
 	}
 	return id, nil

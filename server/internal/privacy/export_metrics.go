@@ -11,7 +11,8 @@ import (
 // metricsFile holds the user's metric boards (ADR 0036): boards, sources
 // (without webhook secrets), templates, metrics and bindings, the items read
 // (references only), values and their edits, conflicts, alerts, analyses
-// and suggestions. It is written whether or not metric boards are on now,
+// and suggestions, file versions (names and digests), webhook dead letters,
+// notes and the entry log. It is written whether or not metric boards are on now,
 // so boards made while they were on are never left out.
 const metricsFile = "metrics.json"
 

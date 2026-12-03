@@ -82,6 +82,13 @@ type Service struct {
 	now  func() time.Time
 	// notifier pushes new alerts (SetAlertNotifier); nil sends none.
 	notifier AlertNotifier
+	// files reads the uploads of file sources (SetFiles); nil: Chat keeps
+	// no files and file sources cannot take a version.
+	files FileStore
+	// tenantID is the tenant of the file store and of the webhooks.
+	tenantID string
+	// hook is set by EnableWebhooks; nil: webhook sources cannot be made.
+	hook *webhookConfig
 }
 
 // New returns the service.
@@ -96,7 +103,7 @@ func New(pool *pgxpool.Pool, cfg Config) (*Service, error) {
 	}
 	return &Service{
 		pool: pool, owners: slices.Clone(cfg.Owners),
-		adapters: map[string]Adapter{"chat": chatAdapter{}},
+		adapters: map[string]Adapter{"chat": chatAdapter{}, "webhook": pushAdapter{"webhook"}, "manual": pushAdapter{"manual"}},
 		kick:     make(chan struct{}, 1),
 		now:      time.Now,
 	}, nil
