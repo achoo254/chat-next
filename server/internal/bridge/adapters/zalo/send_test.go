@@ -319,3 +319,17 @@ func TestSendLogsNoTextOrPerson(t *testing.T) {
 		}
 	}
 }
+
+// A history read Zalo refused says why, in the sidecar's words only.
+func TestAFailedHistoryReadSaysWhy(t *testing.T) {
+	z := newZaloSim(t)
+	a, _, _ := simAccount(t, z, false)
+	z.set(func(z *zaloSim) { z.historyFail = "zalo 114" })
+	if _, err := send(t, a, bridge.OutMessage{Conversation: "g123", Text: "alo", RandomID: 40}); err == nil || !strings.Contains(err.Error(), "history not read (failed: zalo 114)") {
+		t.Fatalf("err = %v, want the reason zalo 114", err)
+	}
+	z.set(func(z *zaloSim) { z.historyFail = "group 123 not found" })
+	if _, err := send(t, a, bridge.OutMessage{Conversation: "g124", Text: "alo", RandomID: 41}); err == nil || strings.Contains(err.Error(), "not found") {
+		t.Fatalf("err = %v, want no free text from the sidecar", err)
+	}
+}

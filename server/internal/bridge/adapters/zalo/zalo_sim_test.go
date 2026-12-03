@@ -30,6 +30,7 @@ type zaloSim struct {
 	loseSends   int               // the next sends create nothing and are not answered
 	failNext    string            // the next send is answered with this send_error code
 	listenerOff bool              // no echo; history answers listener_down
+	historyFail string            // history answers failed with this reason ("" for none)
 	pageSize    int               // messages in a history page (all chats)
 	chunks      map[string][]byte // file bytes received, by command id
 	failOn      map[int]string    // send_media number n (from 1) is answered with this send_error code
@@ -233,6 +234,12 @@ func (z *zaloSim) history(p *fakeProcess, c command) {
 	if z.listenerOff {
 		z.mu.Unlock()
 		p.emit(fmt.Sprintf(`{"ev":"history_error","id":%q,"code":"listener_down"}`, c.ID))
+		return
+	}
+	if z.historyFail != "" {
+		reason := z.historyFail
+		z.mu.Unlock()
+		p.emit(fmt.Sprintf(`{"ev":"history_error","id":%q,"code":"failed","reason":%q}`, c.ID, reason))
 		return
 	}
 	key := simKey(c.Peer, c.Group)

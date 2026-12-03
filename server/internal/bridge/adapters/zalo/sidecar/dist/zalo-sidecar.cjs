@@ -29927,15 +29927,16 @@ async function undo(command) {
 async function readHistory(command) {
   const id = command.id;
   if (history === null) return emit({ ev: "history_error", id, code: "listener_down" });
-  if (!isUserId(command.peer)) return emit({ ev: "history_error", id, code: "failed" });
+  if (!isUserId(command.peer)) return emit({ ev: "history_error", id, code: "failed", reason: "bad_peer" });
   try {
     const page = command.group === true ? await readGroupPage((g, n) => api.getGroupChatHistory(g, n), command.peer) : await history.read(command.peer);
     emit({ ev: "history", id, ...page });
   } catch (error) {
     if (error instanceof HistoryError) return emit({ ev: "history_error", id, code: error.code });
-    process.stderr.write(`history failed ${historyFailure(error)}
+    const reason = historyFailure(error);
+    process.stderr.write(`history failed ${reason}
 `);
-    emit({ ev: "history_error", id, code: "failed" });
+    emit({ ev: "history_error", id, code: "failed", reason });
   }
 }
 async function groupInfo(command) {

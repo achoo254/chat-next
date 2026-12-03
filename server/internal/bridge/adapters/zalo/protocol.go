@@ -212,8 +212,12 @@ type wireEvent struct {
 	Code    looseString     `json:"code"`
 	Message string          `json:"message"`
 	// answers: sent, send_error (send and send_media), history, history_error
-	ID       string           `json:"id"`
-	ZaloCode looseString      `json:"zaloCode"`
+	ID       string      `json:"id"`
+	ZaloCode looseString `json:"zaloCode"`
+	// Reason says why a history page was not read (history_error "failed"), in the
+	// sidecar's own words: "zalo <code>", "http <status>", "network", "shape", "bad_peer"
+	// or "other".
+	Reason   string           `json:"reason"`
 	Count    int              `json:"count"`
 	OldestTS looseString      `json:"oldestTs"`
 	Messages []historyMessage `json:"messages"`

@@ -17,7 +17,13 @@ var hostName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9
 
 // historyFailure is how the sidecar says why a history page was not read (history.mjs
 // historyFailure): a Zalo error code, an HTTP status or a word, never free text.
-var historyFailure = regexp.MustCompile(`^history failed (zalo -?[0-9]{1,9}|http [0-9]{3}|network|shape|other)$`)
+var historyFailure = regexp.MustCompile(`^history failed ` + historyReasonWords + `$`)
+
+// historyReasonWords are the words a history failure is told in (history.mjs historyFailure).
+const historyReasonWords = `(zalo -?[0-9]{1,9}|http [0-9]{3}|network|shape|bad_peer|other)`
+
+// historyReason is a reason the sidecar gave with a history_error.
+var historyReason = regexp.MustCompile(`^` + historyReasonWords + `$`)
 
 // isLoggableBlockedName reports whether a refused connection target is a plain DNS
 // name: not an IP address, not the "unix-socket" marker, not free text.

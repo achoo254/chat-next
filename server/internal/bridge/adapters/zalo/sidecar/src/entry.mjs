@@ -63,7 +63,7 @@
 //     zalo_unavailable, unclear); zaloCode only with refused
 //   {"ev":"history","id":..,"count":<page size>,"oldestTs":<ms>,"messages":[{self,msgType,textHash,msgId,ts}]}
 //     textHash: SHA-256 hex of a text message's text (src/history.mjs), null for any other message
-//   {"ev":"history_error","id":..,"code":"listener_down"|"busy"|"timeout"|"failed"}
+//   {"ev":"history_error","id":..,"code":"listener_down"|"busy"|"timeout"|"failed","reason":<why "failed">}
 //   {"ev":"group_info","id":..,"groups":{"<id>":{"name":..,"about":..,"avatar":..}}} | {"ev":"group_info_error","id":..}
 //   {"ev":"error","code":"..","message":".."}          sanitised: never a raw server response. A failed
 //     login's code says why (src/login-failure.mjs): session_rejected, zalo_unavailable,
@@ -376,14 +376,15 @@ async function undo(command) {
 async function readHistory(command) {
 	const id = command.id;
 	if (history === null) return emit({ ev: "history_error", id, code: "listener_down" });
-	if (!isUserId(command.peer)) return emit({ ev: "history_error", id, code: "failed" });
+	if (!isUserId(command.peer)) return emit({ ev: "history_error", id, code: "failed", reason: "bad_peer" });
 	try {
 		const page = command.group === true ? await readGroupPage((g, n) => api.getGroupChatHistory(g, n), command.peer) : await history.read(command.peer);
 		emit({ ev: "history", id, ...page });
 	} catch (error) {
 		if (error instanceof HistoryError) return emit({ ev: "history_error", id, code: error.code });
-		process.stderr.write(`history failed ${historyFailure(error)}\n`);
-		emit({ ev: "history_error", id, code: "failed" });
+		const reason = historyFailure(error);
+		process.stderr.write(`history failed ${reason}\n`);
+		emit({ ev: "history_error", id, code: "failed", reason });
 	}
 }
 

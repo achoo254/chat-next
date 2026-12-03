@@ -334,6 +334,9 @@ func (a *Adapter) readHistory(ctx context.Context, side *sidecar, conv string) (
 		return historyPage{}, err
 	}
 	if ev.Ev != evHistory {
+		if historyReason.MatchString(ev.Reason) {
+			return historyPage{}, fmt.Errorf("zalo: history not read (%s: %s)", safeCode(string(ev.Code)), ev.Reason)
+		}
 		return historyPage{}, fmt.Errorf("zalo: history not read (%s)", safeCode(string(ev.Code)))
 	}
 	oldest, _ := zaloMillis(ev.OldestTS)
