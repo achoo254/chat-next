@@ -229,6 +229,8 @@ function ChartFor({ row }: { row: OverviewRow }) {
 			previousLabel={copy.overview.previousPeriod}
 			empty={copy.overview.noChart}
 			format={format}
+			unit={s.unit}
+			locale={locale}
 		/>
 	);
 }

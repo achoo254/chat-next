@@ -55,7 +55,12 @@
 .mb-progress i { display: block; height: 100%; background: var(--c-primary-solid); }
 .mb-tile-move { display: flex; gap: var(--space-1); margin-top: var(--space-2); }
 .mb-row2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-3); }
-.mb-chart { margin: 0; }
+.mb-chart { margin: 0; position: relative; }
+.mb-chart svg { touch-action: pan-y; }
+.mb-chart-cursor { stroke: var(--c-border-subtle); stroke-dasharray: 2 2; }
+.mb-chart-hover { stroke: var(--c-surface); stroke-width: 2; }
+.mb-chart-tip { position: absolute; transform: translate(-50%, calc(-100% - 10px)); pointer-events: none; white-space: nowrap; padding: var(--space-1) var(--space-2); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-sm); background: var(--c-surface); box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); font-size: 0.75rem; line-height: 1.5; }
+.mb-chart-tip .mb-key { margin-right: var(--space-1); }
 .mb-chart svg { display: block; }
 .mb-chart-grid line { stroke: var(--c-border-subtle); }
 .mb-chart-labels text { fill: var(--c-text-muted); font-size: 10px; }

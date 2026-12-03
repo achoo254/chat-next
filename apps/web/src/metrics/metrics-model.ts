@@ -161,9 +161,20 @@ export function periodLength(start: string, view: ViewPeriod): number {
 	return Math.max(1, daysBetween(d, shiftPeriod(d, view, 1)));
 }
 
+/** A value placed on the chart: its day in the period (x) and value (y), and where it is drawn. */
+export interface ChartPoint {
+	readonly day: number;
+	readonly value: number;
+	readonly cx: number;
+	readonly cy: number;
+}
+
 export interface ChartGeometry {
 	readonly current: string;
 	readonly previous: string;
+	/** The same values as the lines, one per point, for the hover readout. */
+	readonly currentPoints: readonly ChartPoint[];
+	readonly previousPoints: readonly ChartPoint[];
 	/** The y of each tick, top to bottom, with its value. */
 	readonly ticks: readonly { readonly y: number; readonly value: number }[];
 	/** The y of the target line, null when there is none or it is off scale. */
@@ -198,17 +209,35 @@ export function chartGeometry(
 	const plotW = box.width - box.left - 8;
 	const xOf = (x: number) => box.left + (days <= 1 ? 0 : (x / (days - 1)) * plotW);
 	const yOf = (y: number) => 8 + plotH - ((y - low) / (hi - low)) * plotH;
-	const line = (pts: readonly { x: number; y: number }[]) => pts.map((p) => `${xOf(p.x).toFixed(1)},${yOf(p.y).toFixed(1)}`).join(" ");
+	const place = (pts: readonly { x: number; y: number }[]): ChartPoint[] => pts.map((p) => ({ day: p.x, value: p.y, cx: xOf(p.x), cy: yOf(p.y) }));
+	const line = (pts: readonly ChartPoint[]) => pts.map((p) => `${p.cx.toFixed(1)},${p.cy.toFixed(1)}`).join(" ");
+	const currentPoints = place(current);
+	const previousPoints = place(previous);
 	const ticks: { y: number; value: number }[] = [];
 	for (let v = hi; v >= low - step / 2; v -= step) ticks.push({ y: yOf(v), value: v });
 	const end = current[current.length - 1];
 	return {
-		current: line(current),
-		previous: line(previous),
+		current: line(currentPoints),
+		previous: line(previousPoints),
+		currentPoints,
+		previousPoints,
 		ticks,
 		target: target === null ? null : yOf(target),
 		last: end === undefined ? null : { x: xOf(end.x), y: yOf(end.y) },
 	};
+}
+
+/** The point drawn nearest to x across, or null when there is none. */
+export function nearestPoint(points: readonly ChartPoint[], x: number): ChartPoint | null {
+	let best: ChartPoint | null = null;
+	for (const p of points) if (best === null || Math.abs(p.cx - x) < Math.abs(best.cx - x)) best = p;
+	return best;
+}
+
+/** The day `days` days after start (YYYY-MM-DD), or null when start is not a day. */
+export function dayAfter(start: string, days: number): Day | null {
+	const d = parseDay(start);
+	return d === null ? null : fromUtc(new Date(utc(d).getTime() + days * 86_400_000));
 }
 
 /** Moves the item at from to to (both indexes of ids); the others keep their order. */

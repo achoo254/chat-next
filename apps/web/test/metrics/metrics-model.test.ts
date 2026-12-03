@@ -4,11 +4,13 @@ import {
 	changeTone,
 	chartGeometry,
 	cumulative,
+	dayAfter,
 	daysBetween,
 	formatChange,
 	formatDay,
 	formatValue,
 	moveItem,
+	nearestPoint,
 	nextFieldKey,
 	parseDay,
 	periodLabel,
@@ -141,6 +143,18 @@ describe("chart", () => {
 			expect(t.y).toBeLessThanOrEqual(200);
 		}
 		expect(g.last?.x).toBeCloseTo(592, 0);
+		expect(g.currentPoints.map((p) => [p.day, p.value])).toEqual([
+			[0, 10],
+			[29, 85],
+		]);
+		expect(g.currentPoints[1]?.cx).toBeCloseTo(592, 0);
+		expect(nearestPoint(g.currentPoints, 500)?.day).toBe(29);
+		expect(nearestPoint(g.currentPoints, 60)?.day).toBe(0);
+		expect(nearestPoint([], 60)).toBeNull();
+	});
+	it("names the day a point stands for", () => {
+		expect(dayAfter("2026-10-30", 2)).toEqual({ year: 2026, month: 11, day: 1 });
+		expect(dayAfter("bad", 2)).toBeNull();
 	});
 });
 
