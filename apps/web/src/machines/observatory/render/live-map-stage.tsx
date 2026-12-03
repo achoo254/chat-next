@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type MouseEvent, type PointerEvent } from "react";
 import { activityCardOf, DONE_HOLD_MS } from "../activity-card-model.ts";
 import { ActivityCard } from "../activity-card.tsx";
+import { BackgroundTasks } from "../background-tasks.tsx";
 import { EventFeed, feedRowsOf } from "../event-feed.tsx";
 import { RELEASE_STEPS } from "../call-history.ts";
 import { duration } from "../drill-format.ts";
@@ -471,6 +472,7 @@ export function LiveMapStage({ state, initialEvent, onPick, clockSkewMs = 0, con
 				</div>
 				<div className="lm-col">
 					<DetailBox state={state} pick={pick} now={now} hide={hide} source={contentSource ?? null} names={names} />
+					<BackgroundTasks log={state.log} now={now} hide={hide} picked={pick?.kind === "event" ? pick.eventId : null} onEvent={(eventId) => setPick({ kind: "event", eventId })} />
 					<EventFeed feed={feed} onEvent={(eventId) => setPick({ kind: "event", eventId })} onPlace={pickPlace} />
 				</div>
 			</div>
