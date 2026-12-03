@@ -27,8 +27,8 @@ import (
 // gives a group message its mentions and a poll message its poll, lets send carry mentions, reads, votes in,
 // closes and creates polls (poll_read, poll_vote, poll_lock, poll_create), tells a poll that changed (poll),
 // and names the poll of a poll message of a history page; version 15 gives the account event the id of the
-// account's own storage conversation (cloudId).
-const protocolVersion = 15
+// account's own storage conversation (cloudId); version 16 reads the account's own display name (own_profile).
+const protocolVersion = 16
 
 // maxLineBytes bounds one line of the sidecar's stdout. A QR image is about
 // 10 KiB and a text message far less; a longer line is a broken sidecar.
@@ -47,6 +47,7 @@ const (
 	cmdReact      = "react"
 	cmdUndo       = "undo"
 	cmdGroupInfo  = "group_info"
+	cmdOwnProfile = "own_profile"
 	cmdPollRead   = "poll_read"
 	cmdPollVote   = "poll_vote"
 	cmdPollLock   = "poll_lock"
@@ -68,17 +69,19 @@ const (
 	evError      = "error"
 	// Answers to a command with an id (send, history). They are routed to
 	// the caller by id and never reach the listener's loop.
-	evSent           = "sent"
-	evReacted        = "reacted"
-	evUndone         = "undone"
-	evSendError      = "send_error"
-	evHistory        = "history"
-	evHistoryError   = "history_error"
-	evGroupInfo      = "group_info"
-	evGroupInfoError = "group_info_error"
-	evPollRead       = "poll_read"
-	evPollDone       = "poll_done"
-	evPollError      = "poll_error"
+	evSent            = "sent"
+	evReacted         = "reacted"
+	evUndone          = "undone"
+	evSendError       = "send_error"
+	evHistory         = "history"
+	evHistoryError    = "history_error"
+	evGroupInfo       = "group_info"
+	evGroupInfoError  = "group_info_error"
+	evOwnProfile      = "own_profile"
+	evOwnProfileError = "own_profile_error"
+	evPollRead        = "poll_read"
+	evPollDone        = "poll_done"
+	evPollError       = "poll_error"
 	// evPoll tells a poll of a group that changed; it is not an answer.
 	evPoll = "poll"
 )
@@ -86,7 +89,7 @@ const (
 // isAnswer reports whether an event answers a command with an id.
 func isAnswer(ev string) bool {
 	return ev == evSent || ev == evReacted || ev == evUndone || ev == evSendError || ev == evHistory || ev == evHistoryError ||
-		ev == evGroupInfo || ev == evGroupInfoError || ev == evPollRead || ev == evPollDone || ev == evPollError
+		ev == evGroupInfo || ev == evGroupInfoError || ev == evOwnProfile || ev == evOwnProfileError || ev == evPollRead || ev == evPollDone || ev == evPollError
 }
 
 // command is one line written to the sidecar.
@@ -223,6 +226,8 @@ type wireEvent struct {
 	Messages []historyMessage `json:"messages"`
 	// group_info: the name and photo of each group Zalo told about, by id.
 	Groups map[string]groupWire `json:"groups"`
+	// own_profile: the account's own display name, "" when Zalo shows none.
+	DisplayName string `json:"displayName"`
 	// poll_read: each poll read, by poll id.
 	Polls map[string]pollWire `json:"polls"`
 }

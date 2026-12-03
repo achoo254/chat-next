@@ -49,6 +49,8 @@ function toAccount(a: WireAccount): BridgeAccount {
 		id: assertSafeId(a.id),
 		source: a.source,
 		label: a.label,
+		name: a.name,
+		username: a.username,
 		status: STATUSES[a.status] ?? "stopped",
 		lastError: a.lastError,
 		syncState: a.syncState === WireSyncState.LIVE ? "live" : a.syncState === WireSyncState.SYNCING ? "syncing" : "off",

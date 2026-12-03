@@ -196,7 +196,8 @@ func (r *runner) doDialogState(ctx context.Context, h *outboxRow) error {
 }
 
 // pollAll runs the poll of every feature that has one, then copies the profile photos
-// of people that changed, pins the account's storage chat, and reads the phone book once per account.
+// of people that changed, pins the account's storage chat, reads the phone book once per account, and keeps the
+// account's own profile once per connection.
 func (r *runner) pollAll(ctx context.Context) error {
 	for i := range handlers {
 		h := &handlers[i]
@@ -220,5 +221,8 @@ func (r *runner) pollAll(ctx context.Context) error {
 	if err := r.pinCloud(ctx); err != nil {
 		return err
 	}
-	return r.recordOwnPhone(ctx)
+	if err := r.recordOwnPhone(ctx); err != nil {
+		return err
+	}
+	return r.recordOwnProfile(ctx)
 }
