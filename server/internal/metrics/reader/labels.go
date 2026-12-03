@@ -141,16 +141,25 @@ func ParsePeriod(heading string, ref time.Time) (Period, bool) {
 	return p, ok
 }
 
-// asOf is the date a header line's values are as of: the end of a range
-// it names, else the start of the period it names, as a day period.
-func asOf(header string, ref time.Time) (Period, bool) {
+// asOf is the date a header line's values are as of, as a day period: the
+// date it names; for a range, the day before the message was sent (ref is
+// its send day in Asia/Saigon) when sent, else the range's end. A bot sends
+// a range report the day after its figures close, which may be days after
+// the range ends (a weekly sent Monday holds the month-to-date of Sunday):
+// the later of the range end and the day before sending, never after that
+// day, is always the day before sending.
+func asOf(header string, ref time.Time, sent bool) (Period, bool) {
 	p, last, ok := parseSpan(header, ref)
 	if !ok {
 		return Period{}, false
 	}
-	if p.Kind == "day" {
-		p.Year, p.Month, p.Day = last.Year(), int(last.Month()), last.Day()
+	if p.Kind != "day" {
+		return p, true
 	}
+	if _, _, rangeEnd := parseStart(header, ref); rangeEnd != nil && sent {
+		last = time.Date(ref.Year(), ref.Month(), ref.Day()-1, 0, 0, 0, 0, time.UTC)
+	}
+	p.Year, p.Month, p.Day = last.Year(), int(last.Month()), last.Day()
 	return p, true
 }
 

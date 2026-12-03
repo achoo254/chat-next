@@ -448,8 +448,9 @@ function TeachStep({
 			return null;
 		}
 	}, [sample, marks]);
-	const ref = todayInSaigon(new Date());
-	const tried = learned === null ? [] : samples.slice(0, SAMPLE_COUNT).map((s) => readMetricTemplate(learned, s.text, ref));
+	// Each message reads against the day it was sent, as the server reads it.
+	const sentOn = (s: Sample) => todayInSaigon(new Date(s.date));
+	const tried = learned === null ? [] : samples.slice(0, SAMPLE_COUNT).map((s) => readMetricTemplate(learned, s.text, sentOn(s)));
 	const toggle = (start: number, end: number) => {
 		if (sample === undefined) return;
 		const has = marks.find((m) => m.start === start);
@@ -473,7 +474,7 @@ function TeachStep({
 				toasts.show(errorText(copy, err));
 			});
 	};
-	const values = learned === null || sample === undefined ? null : readMetricTemplate(learned, sample.text, ref);
+	const values = learned === null || sample === undefined ? null : readMetricTemplate(learned, sample.text, sentOn(sample));
 	return (
 		<>
 			<div className="mb-add-body">

@@ -64,7 +64,7 @@ type Template struct {
 
 // Value is one field read from a message. Period is the as-of date the
 // message's header names (a full date before the first number, «Kỳ: Hôm
-// qua (14/03/2026)», or the end of a range) when the field's heading names
+// qua (14/03/2026)»; for a range, the day before the message was sent) when the field's heading names
 // no period or one holding that date; else the period the heading names
 // (a block about another period); nil when neither names one.
 type Value struct {
@@ -140,9 +140,9 @@ func titleOf(lines []line) string {
 // headerPeriod is the as-of date of the message's header: the lines before
 // the first one holding a number, the first naming a full date (dd/mm/yyyy,
 // or a range with one) and labelled «Kỳ» if there is one, else the first
-// naming a full date. A range gives the day it ends: a report's figures are
-// as of the end of the period it covers.
-func headerPeriod(lines []line, ref time.Time) *Period {
+// naming a full date. A range gives the day before the message was sent,
+// or its end when the text was not sent (asOf).
+func headerPeriod(lines []line, ref time.Time, sent bool) *Period {
 	end := len(lines)
 	for i, l := range lines {
 		if len(l.numbers) > 0 {
@@ -155,7 +155,7 @@ func headerPeriod(lines []line, ref time.Time) *Period {
 			if labelled && firstWord(l.text) != "kỳ" || !dateRE.MatchString(l.text) {
 				continue
 			}
-			if p, ok := asOf(l.text, ref); ok {
+			if p, ok := asOf(l.text, ref, sent); ok {
 				return &p
 			}
 		}
@@ -264,9 +264,21 @@ func (t Template) Valid() error {
 	return nil
 }
 
-// Read reads the template against a message written at ref (the time a
-// heading without a year is taken against).
-func (t Template) Read(text string, ref time.Time) Result {
+// Read reads the template against a message sent at sent, in Asia/Saigon
+// (the time a heading without a year is taken against, and whose day
+// before a header range's values are as of).
+func (t Template) Read(text string, sent time.Time) Result {
+	return t.read(text, sent, true)
+}
+
+// ReadDraft reads the template against a text that was never sent (a
+// sample typed in), written on today: a header range's values are as of
+// the range's end.
+func (t Template) ReadDraft(text string, today time.Time) Result {
+	return t.read(text, today, false)
+}
+
+func (t Template) read(text string, ref time.Time, sent bool) Result {
 	if len([]rune(text)) > MaxTextRunes {
 		text = string([]rune(text)[:MaxTextRunes])
 	}
@@ -274,7 +286,7 @@ func (t Template) Read(text string, ref time.Time) Result {
 	if t.Title != "" && titleOf(lines) != t.Title {
 		return Result{Status: StatusIgnored}
 	}
-	header := headerPeriod(lines, ref)
+	header := headerPeriod(lines, ref, sent)
 	res := Result{}
 	found, required, requiredFound := 0, 0, 0
 	missing := map[string]bool{}

@@ -6,6 +6,7 @@ import {
 	learnMetricTemplate,
 	MetricMarkError,
 	metricLabel,
+	readMetricDraft,
 	readMetricTemplate,
 	metricNumbers,
 	parseMetricPeriod,
@@ -119,9 +120,10 @@ describe("metric templates shared vectors", () => {
 		// A legacy vector reads the template as one stored before titles: no title, every field required.
 		const template: MetricTemplate =
 			v.legacy === true ? { title: "", fields: learned.fields.map((f) => ({ ...f, required: true, label: "" })) } : learned;
-		const ref = date(field(v, "ref"));
 		for (const r of list(v, "reads")) {
-			const got = readMetricTemplate(template, field(r, "text"), ref);
+			// A read's ref, when set, is the day its message was sent; draft reads it as a text never sent.
+			const ref = date(typeof r.ref === "string" ? r.ref : field(v, "ref"));
+			const got = (r.draft === true ? readMetricDraft : readMetricTemplate)(template, field(r, "text"), ref);
 			expect({
 				status: got.status,
 				missing: got.missing,

@@ -215,5 +215,5 @@ func (s *Service) PreviewText(ctx context.Context, owner, sourceID int64, sample
 	if err != nil {
 		return reader.Result{}, markError(err)
 	}
-	return tpl.Read(sample, s.now().In(saigon)), nil
+	return tpl.ReadDraft(sample, s.now().In(saigon)), nil
 }

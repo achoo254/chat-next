@@ -6,7 +6,7 @@
 // text. Step 4 is the chat flow's binding step. Step 3 has no way back:
 // the source exists by then, and step 2 would make another.
 import { useMemo, useState, type ReactNode } from "react";
-import { learnMetricTemplate, MetricMarkError, readMetricTemplate, type MetricMark, type MetricTemplate } from "@achoo254/chat-core";
+import { learnMetricTemplate, MetricMarkError, readMetricDraft, type MetricMark, type MetricTemplate } from "@achoo254/chat-core";
 import { useI18n } from "../i18n/i18n.tsx";
 import { useServices } from "../messaging/data/services.tsx";
 import type { Board, FileView, KeyField, MetricsApi, SheetCell, SheetColumn, SheetTemplate, Source, Template } from "./metrics-api.ts";
@@ -466,7 +466,7 @@ export function HookTeachStep({
 			return null;
 		}
 	}, [sample, marks]);
-	const values = learned === null ? null : readMetricTemplate(learned, sample, todayInSaigon(new Date()));
+	const values = learned === null ? null : readMetricDraft(learned, sample, todayInSaigon(new Date()));
 	const cleanKeys = keys.filter((k) => k.key.trim() !== "").map((k) => ({ key: k.key.trim(), unit: k.unit }));
 	const keysValid =
 		cleanKeys.length > 0 && cleanKeys.every((k) => KEY_PATTERN.test(k.key) && k.key !== "period") && new Set(cleanKeys.map((k) => k.key)).size === cleanKeys.length;

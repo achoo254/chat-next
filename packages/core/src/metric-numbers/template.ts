@@ -103,16 +103,16 @@ function titleOf(lines: readonly Line[]): string {
 /**
  * The as-of date of the message's header: the lines before the first one
  * holding a number, the first naming a full date and labelled «Kỳ» if there
- * is one, else the first naming a full date. A range gives the day it ends:
- * a report's figures are as of the end of the period it covers.
+ * is one, else the first naming a full date. A range gives the day before
+ * the message was sent, or its end when the text was not sent (metricAsOf).
  */
-function headerPeriod(lines: readonly Line[], ref: MetricDate): MetricPeriod | undefined {
+function headerPeriod(lines: readonly Line[], ref: MetricDate, sent: boolean): MetricPeriod | undefined {
 	const end = lines.findIndex((line) => line.numbers.length > 0);
 	const header = end < 0 ? lines : lines.slice(0, end);
 	for (const labelled of [true, false]) {
 		for (const line of header) {
 			if ((labelled && firstWord(line.text) !== "kỳ") || !hasFullMetricDate(line.text)) continue;
-			const period = metricAsOf(line.text, ref);
+			const period = metricAsOf(line.text, ref, sent);
 			if (period !== undefined) return period;
 		}
 	}
@@ -194,17 +194,27 @@ export function metricTextNumbers(text: string): { readonly start: number; reado
 }
 
 /**
- * Reads a template against a message written on ref (the date a heading
- * without a year is taken against). A value's period is the header's as-of
- * date (a full date before the first number, or the end of a range) when its
- * heading names no period or one holding that date; else the heading's (a
- * block about another period); else undefined.
+ * Reads a template against a message sent on sentOn, its day in Asia/Saigon
+ * (the date a heading without a year is taken against). A value's period is
+ * the header's as-of date (a full date before the first number; for a range,
+ * the day before sentOn) when its heading names no period or one holding
+ * that date; else the heading's (a block about another period); else
+ * undefined.
  */
-export function readMetricTemplate(template: MetricTemplate, text: string, ref: MetricDate): MetricReadResult {
+export function readMetricTemplate(template: MetricTemplate, text: string, sentOn: MetricDate): MetricReadResult {
+	return read(template, text, sentOn, true);
+}
+
+/** Reads a template against a text that was never sent (a sample typed in) on today: a header range's values are as of the range's end. */
+export function readMetricDraft(template: MetricTemplate, text: string, today: MetricDate): MetricReadResult {
+	return read(template, text, today, false);
+}
+
+function read(template: MetricTemplate, text: string, ref: MetricDate, sent: boolean): MetricReadResult {
 	const chars = Array.from(text);
 	const lines = splitLines(chars.length > MAX_TEXT_CODE_POINTS ? chars.slice(0, MAX_TEXT_CODE_POINTS).join("") : text);
 	if (template.title !== "" && titleOf(lines) !== template.title) return { status: "ignored", values: [], missing: [] };
-	const header = headerPeriod(lines, ref);
+	const header = headerPeriod(lines, ref, sent);
 	const values: MetricReadValue[] = [];
 	const missing: string[] = [];
 	let found = 0;

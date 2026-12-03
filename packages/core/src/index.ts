@@ -18,6 +18,7 @@ export {
 export {
 	learnMetricTemplate,
 	metricTextNumbers,
+	readMetricDraft,
 	readMetricTemplate,
 	MetricMarkError,
 	METRIC_TEMPLATE_MAX_FIELDS,

@@ -59,10 +59,13 @@ trên), thứ tự của số trong dòng, đơn vị tin mẫu ghi, và tên hi
   lại là `read`. Mẫu lưu trước khi có tiêu đề (không có tiêu đề) giữ cách cũ: mọi trường bắt buộc, không có trường nào là `ignored`, thiếu
   một phần là `unmatched` kèm nhãn thiếu.
 - **Kỳ của tin**: phần đầu tin là các dòng trước dòng đầu tiên có số. Dòng đầu tiên của phần đầu có ngày đủ `dd/mm/yyyy` (đứng riêng hoặc trong
-  một khoảng) và có chữ đầu là `Kỳ`, không có thì dòng đầu tiên có ngày đủ, cho ngày chốt số của tin: số trong báo cáo tính đến hết kỳ báo
-  cáo, nên một ngày là chính ngày đó (`🗓️ Kỳ: Hôm qua (14/03/2026)` là 14/03/2026), một khoảng là ngày cuối của khoảng (`Kỳ: Tuần qua
-  (22/11/2026 - 28/11/2026)` là 28/11/2026). Ngày cuối khoảng thiếu năm thì cùng năm với ngày đầu, sang năm sau nếu nó đứng trước ngày đầu
-  trong năm; ngày cuối không hợp lệ thì lấy ngày đầu.
+  một khoảng) và có chữ đầu là `Kỳ`, không có thì dòng đầu tiên có ngày đủ, cho ngày chốt số của tin. Một ngày là chính ngày đó
+  (`🗓️ Kỳ: Hôm qua (14/03/2026)` là 14/03/2026). Một khoảng thì số tính đến hôm trước ngày gửi tin (ngày giờ Việt Nam), có thể muộn hơn ngày
+  cuối khoảng: lấy ngày muộn hơn giữa ngày cuối khoảng và hôm trước ngày gửi, nhưng không bao giờ sau hôm trước ngày gửi, tức luôn là hôm
+  trước ngày gửi. Báo cáo tuần gửi thứ Hai 30/11 với `Kỳ: Tuần qua (22/11/2026 - 28/11/2026)` là 29/11/2026; báo cáo tuần gửi 02/11 với
+  khoảng 25/10–31/10 là 01/11 (số cộng dồn đã sang tháng mới); báo cáo tháng gửi 01/12 với khoảng 01/11–30/11 là 30/11. Văn bản chưa từng
+  được gửi (tin mẫu gõ tay khi xem trước) không có ngày gửi: khoảng lấy ngày cuối khoảng; ngày cuối thiếu năm thì cùng năm với ngày đầu,
+  sang năm sau nếu nó đứng trước ngày đầu trong năm; ngày cuối không hợp lệ thì lấy ngày đầu.
 - **Kỳ của giá trị**: tiêu đề khối không nêu kỳ thì giá trị lấy ngày chốt số của tin. Tiêu đề khối nêu kỳ (`DT THEO DỊCH VỤ (cộng dồn
   T12/2026)`, `KPI THÁNG 11/2026`) mà kỳ đó (cả khoảng, cả tháng, cả quý) chứa ngày chốt số thì giá trị vẫn lấy ngày chốt số, để báo cáo
   ngày nào ghi điểm của ngày đó. Kỳ của khối chỉ thắng khi tin không có ngày chốt số hoặc ngày đó nằm ngoài kỳ của khối (báo cáo tháng 12 có
