@@ -1,7 +1,8 @@
 // What the address bar's text means: an address (https when it names no scheme), an address on the
 // machine itself (localhost and numeric addresses go over http, as nothing there has a certificate),
 // a file of the machine by its absolute path (/Users/…/shot.jpg, C:\…\clip.mp4), or words to search for.
-// Pure; the machine opens http and https, and of files only pictures, videos, sounds and PDFs.
+// Pure; the machine opens http and https, and any file or folder of its own. A file: address is shown
+// back as the path it names.
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 const LOCAL = /^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?#]|$)/i;
@@ -29,4 +30,17 @@ function fileUrl(path: string): string {
 	// A Windows drive (C:) stays as it is: file:///C:/…
 	if (WINDOWS_PATH.test(path)) return `file:///${path.slice(0, 2)}/${parts.slice(1).join("/")}`;
 	return `file://${parts.join("/")}`;
+}
+
+/** What the address bar shows for an address: the path of a file of the machine, else the address. */
+export function urlToAddress(url: string): string {
+	if (!/^file:\/\//i.test(url)) return url;
+	let path: string;
+	try {
+		path = decodeURIComponent(new URL(url).pathname);
+	} catch {
+		return url;
+	}
+	// file:///C:/Users/a → C:\Users\a
+	return /^\/[a-z]:\//i.test(path) ? path.slice(1).replace(/\//g, "\\") : path;
 }

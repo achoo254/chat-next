@@ -24,7 +24,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { AuditLog } from "../safety/audit-log.ts";
-import { checkLocalMedia, isPdfPath, LocalMediaError } from "./local-media.ts";
+import { checkLocalFile, isPdfPath, LocalFileError } from "./local-file.ts";
 import { originOf } from "./page-origin.ts";
 import { type InputAction, inputCommands } from "./browser-input.ts";
 import { type BrowserEndpoint, BrowserUnavailable, clearProfile, findBrowser, launchBrowser, profileDir, runningBrowser, stopBrowser } from "./browser-profile.ts";
@@ -161,8 +161,8 @@ export function checkBrowserUrl(input: string): string {
 	return url.href;
 }
 
-/** A media file of the machine named by a file: address a device typed; throws a BrowserToolError otherwise. */
-async function deviceFile(text: string): Promise<{ href: string; path: string; size: number }> {
+/** A file or folder of the machine named by a file: address a device typed; throws a BrowserToolError otherwise. */
+async function deviceFile(text: string): Promise<{ href: string; path: string; size: number; folder: boolean }> {
 	if (text.length > MAX_URL_CHARS) throw new BrowserToolError("the URL is too long");
 	let url: URL;
 	try {
@@ -171,9 +171,9 @@ async function deviceFile(text: string): Promise<{ href: string; path: string; s
 		throw new BrowserToolError(`${text.slice(0, 200)} is not a URL`);
 	}
 	try {
-		return await checkLocalMedia(url);
+		return await checkLocalFile(url);
 	} catch (err) {
-		if (err instanceof LocalMediaError) throw new BrowserToolError(err.message);
+		if (err instanceof LocalFileError) throw new BrowserToolError(err.message);
 		throw err;
 	}
 }
@@ -286,14 +286,14 @@ export class RemoteBrowser {
 	}
 
 	/**
-	 * The address a device's typed address opens: what Claude may open, a media file of the machine by
+	 * The address a device's typed address opens: what Claude may open, a file or folder of the machine by
 	 * its file: address, or for a PDF the address of tunelo's viewer of it.
 	 */
 	private async deviceUrl(input: string): Promise<string> {
 		const text = input.trim();
 		if (!/^file:/i.test(text)) return checkBrowserUrl(text);
 		const file = await deviceFile(text);
-		if (!isPdfPath(file.path)) return file.href;
+		if (file.folder || !isPdfPath(file.path)) return file.href;
 		if (file.size > MAX_PDF_BYTES) throw new BrowserToolError(`the PDF is larger than ${MAX_PDF_BYTES / 1024 / 1024} MB`);
 		return this.pdf.open(file.path);
 	}
@@ -548,7 +548,8 @@ export class RemoteBrowser {
 	}
 
 	private tabs(ctl: Controller): TabInfo[] {
-		return [...ctl.pages.values()].map(({ targetId, url, title }) => ({ targetId, url, title }));
+		// A PDF in tunelo's viewer is shown by its own file: address.
+		return [...ctl.pages.values()].map(({ targetId, url, title }) => ({ targetId, url: this.pdf.fileUrl(url) ?? url, title }));
 	}
 
 	private used(session: BrowserSession): void {

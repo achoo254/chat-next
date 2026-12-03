@@ -276,10 +276,10 @@ describe("the browser as a tab of the dock", () => {
 		expect(browser.openTakeovers()).toHaveLength(1);
 	});
 
-	it("opens only http and https addresses", async () => {
+	it("opens only http, https and file addresses", async () => {
 		const { browser } = makeBrowser();
 		const link = await device(browser);
-		const refused = await link.request("o1", { case: "browserOpen", value: { url: "file:///etc/passwd" } });
+		const refused = await link.request("o1", { case: "browserOpen", value: { url: "chrome://settings/" } });
 		expect(refused.body.case).toBe("error");
 		expect(chrome.launched).toBe(0);
 	});
@@ -306,27 +306,30 @@ describe("the browser as a tab of the dock", () => {
 		expect(unknown.body.case).toBe("error");
 	});
 
-	it("opens a picture, a video or a sound of the machine by its file address, and nothing else of the disk", async () => {
+	it("opens any file or folder of the machine by its file address, and only of this machine", async () => {
 		const { browser } = makeBrowser();
 		const link = await device(browser);
 		const shot = join(dir, "screen shot.jpg");
 		writeFileSync(shot, "jpeg");
-		writeFileSync(join(dir, "notes.txt"), "text");
-		mkdirSync(join(dir, "album.png"));
+		writeFileSync(join(dir, "ghi chú.txt"), "text");
+		mkdirSync(join(dir, "album"));
 		const t = takeoverOf(await link.request("o1", { case: "browserOpen", value: { url: pathToFileURL(shot).href } }));
 		const opened = [...chrome.called("Target.createTarget"), ...chrome.called("Page.navigate")].map((c) => c.params.url);
 		expect(opened).toContain(pathToFileURL(shot).href);
 		const takeoverId = t?.takeoverId ?? "";
 		const nav = (id: string, url: string) => link.request(id, { case: "browserNavigate", value: { takeoverId, targetId: "", action: BrowserNavigateAction.GOTO, url } });
+		for (const [id, file] of [
+			["n1", join(dir, "ghi chú.txt")],
+			["n2", join(dir, "album")],
+			["n3", shot],
+		] as const) {
+			expect((await nav(id, pathToFileURL(file).href)).body.case, file).toBe("ack");
+			expect(chrome.called("Page.navigate").at(-1)?.params.url).toBe(pathToFileURL(file).href);
+		}
 		for (const [id, url] of [
-			["n1", pathToFileURL(join(dir, "notes.txt")).href],
-			["n2", pathToFileURL(join(dir, "album.png")).href],
-			["n3", pathToFileURL(join(dir, "missing.mp4")).href],
-			["n4", pathToFileURL(dir).href],
+			["n4", pathToFileURL(join(dir, "missing.mp4")).href],
 			["n5", "file://otherhost/share/a.jpg"],
 		] as const) expect((await nav(id, url)).body.case, url).toBe("error");
-		expect((await nav("n6", pathToFileURL(shot).href)).body.case).toBe("ack");
-		expect(chrome.called("Page.navigate").at(-1)?.params.url).toBe(pathToFileURL(shot).href);
 		// Claude's own tools still open http and https only.
 		await expect(browser.open(session, pathToFileURL(shot).href)).rejects.toThrow(/http and https/);
 	});
@@ -346,6 +349,9 @@ describe("the browser as a tab of the dock", () => {
 		const viewer = String(chrome.called("Page.navigate").at(-1)?.params.url);
 		expect(viewer).toMatch(/^https:\/\/tunelo-pdf\.invalid\/[0-9a-f]{32}\/H%E1%BB%A3p%20%C4%91%E1%BB%93ng\.pdf$/);
 		const target = chrome.called("Page.navigate").at(-1)?.sessionId?.slice(1) ?? "";
+		// Devices are told the PDF's own address, so they show its path.
+		await link.request("v1", { case: "browserView", value: { takeoverId, targetId: "", on: true, maxWidth: 800, maxHeight: 600 } });
+		await until(() => of(link, "browserState").some((f) => f.body.case === "browserState" && f.body.value.tabs.some((tab) => tab.url === pathToFileURL(pdf).href)));
 
 		const answer = async (requestId: string, url: string) => {
 			chrome.requestPaused(target, requestId, url);

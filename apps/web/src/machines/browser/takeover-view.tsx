@@ -19,7 +19,7 @@ import { BrowserMouseType, BrowserNavigateAction, type BrowserInputSchema, type 
 import { Icon } from "../../components/screen-icons.tsx";
 import { useDomId } from "../../messaging/ui/parts.tsx";
 import type { MachineLink } from "../link/machine-link.ts";
-import { addressToUrl } from "./address.ts";
+import { addressToUrl, urlToAddress } from "./address.ts";
 import { BrowserIcon } from "./browser-icons.tsx";
 import { errorText } from "../use-machines.ts";
 import { useMachinesCopy } from "../use-machines-copy.ts";
@@ -338,10 +338,10 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 		if (to !== null) navigate(BrowserNavigateAction.GOTO, to);
 		surface.current?.focus();
 	};
-	const tabName = (tab: BrowserTab) => tab.title || (tab.url === "" || tab.url === "about:blank" ? b.blankTab : tab.url);
+	const tabName = (tab: BrowserTab) => tab.title || (tab.url === "" || tab.url === "about:blank" ? b.blankTab : urlToAddress(tab.url));
 
 	const current = tabs.find((x) => x.targetId === shown);
-	const url = current?.url ?? takeover.url;
+	const url = urlToAddress(current?.url ?? takeover.url);
 	const expires = new Date(Number(takeover.expiresAt)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 	const forSession = takeover.threadId !== "";
 	return (
@@ -428,7 +428,7 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 						<select className="input mx-browser-tabs" aria-label={b.tab} value={shown} onChange={(e) => choose(e.target.value)} data-id="browser-view-tabs">
 							{tabs.map((tab) => (
 								<option key={tab.targetId} value={tab.targetId}>
-									{tab.title || tab.url}
+									{tab.title || urlToAddress(tab.url)}
 								</option>
 							))}
 						</select>

@@ -1,6 +1,6 @@
 // What the browser tab's address bar does with what is typed.
 import { describe, expect, it } from "vitest";
-import { addressToUrl, SEARCH_URL } from "../../src/machines/browser/address.ts";
+import { addressToUrl, SEARCH_URL, urlToAddress } from "../../src/machines/browser/address.ts";
 
 describe("addressToUrl", () => {
 	it("keeps an address that has its scheme", () => {
@@ -37,5 +37,19 @@ describe("addressToUrl", () => {
 
 	it("does nothing for an empty bar", () => {
 		expect(addressToUrl("   ")).toBeNull();
+	});
+});
+
+describe("urlToAddress", () => {
+	it("shows a file of the machine by its path, and gives back the same address when typed", () => {
+		const posix = "/Users/a/Ảnh chụp.png";
+		expect(urlToAddress(addressToUrl(posix) ?? "")).toBe(posix);
+		expect(urlToAddress("file:///C:/Users/a/clip%201.mp4")).toBe("C:\\Users\\a\\clip 1.mp4");
+		expect(addressToUrl(urlToAddress("file:///C:/Users/a/clip%201.mp4"))).toBe("file:///C:/Users/a/clip%201.mp4");
+	});
+
+	it("leaves any other address as it is", () => {
+		expect(urlToAddress("https://example.com/a?b=1")).toBe("https://example.com/a?b=1");
+		expect(urlToAddress("about:blank")).toBe("about:blank");
 	});
 });
