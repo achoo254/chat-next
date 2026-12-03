@@ -35,6 +35,8 @@ import { NoticeQueues, PASSKEY_BINDING, PASSKEY_SCRIPT, type PasskeyNoticeInfo, 
 export const TAKEOVER_IDLE_MS = 10 * 60_000;
 /** At most 10 pictures a second: the browser sends the next one only once the last is acknowledged. */
 const MIN_FRAME_MS = 100;
+/** How often a device that missed a picture is looked at again. */
+const CATCH_UP_MS = 150;
 const DEFAULT_SIZE = 1280;
 const MAX_SIZE = 1600;
 const MAX_FRAME_BYTES = 1_500_000;
@@ -214,6 +216,9 @@ interface Cast {
 	ackTimer: ReturnType<typeof setTimeout> | undefined;
 	/** The last picture, for a device that starts viewing between pictures; never written anywhere. */
 	last: { jpeg: Uint8Array; pageWidth: number; pageHeight: number } | undefined;
+	/** Devices that missed the last picture while their link was busy; they get it once it drains. */
+	behind: Set<BrowserViewer>;
+	catchUp: ReturnType<typeof setTimeout> | undefined;
 }
 
 interface View {
@@ -375,7 +380,10 @@ export class RemoteBrowser {
 	private lost(ctl: Controller): void {
 		if (this.ctl !== ctl) return;
 		this.ctl = undefined;
-		for (const cast of this.casts.values()) clearTimeout(cast.ackTimer);
+		for (const cast of this.casts.values()) {
+			clearTimeout(cast.ackTimer);
+			clearTimeout(cast.catchUp);
+		}
 		this.casts.clear();
 		this.views.clear();
 		for (const t of [...this.takeovers.values()]) this.finish(t, new BrowserToolError("the tunelo browser was closed"));
@@ -484,6 +492,7 @@ export class RemoteBrowser {
 		const cast = this.casts.get(targetId);
 		if (cast) {
 			clearTimeout(cast.ackTimer);
+			clearTimeout(cast.catchUp);
 			this.casts.delete(targetId);
 			// Its viewers go on with another tab.
 			for (const viewer of cast.viewers) {
@@ -831,7 +840,7 @@ export class RemoteBrowser {
 		await page.ready;
 		const sessionId = page.sessionId;
 		if (!sessionId) throw new BrowserToolError("the tab cannot be reached");
-		const cast: Cast = { targetId: page.targetId, viewers: new Set([viewer]), lastAck: 0, ackTimer: undefined, last: undefined };
+		const cast: Cast = { targetId: page.targetId, viewers: new Set([viewer]), lastAck: 0, ackTimer: undefined, last: undefined, behind: new Set(), catchUp: undefined };
 		this.casts.set(page.targetId, cast);
 		await ctl.conn.send("Page.enable", {}, sessionId);
 		await ctl.conn.send("Page.startScreencast", { format: "jpeg", quality: 60, maxWidth, maxHeight, everyNthFrame: 1 }, sessionId);
@@ -847,6 +856,7 @@ export class RemoteBrowser {
 		cast.viewers.delete(viewer);
 		if (cast.viewers.size > 0) return;
 		clearTimeout(cast.ackTimer);
+		clearTimeout(cast.catchUp);
 		this.casts.delete(view.targetId);
 		const sessionId = this.ctl?.pages.get(view.targetId)?.sessionId;
 		if (sessionId) void this.ctl?.conn.send("Page.stopScreencast", {}, sessionId).catch(() => undefined);
@@ -861,10 +871,8 @@ export class RemoteBrowser {
 		const picture = { jpeg: new Uint8Array(jpeg.buffer, jpeg.byteOffset, jpeg.byteLength), pageWidth: meta.deviceWidth ?? 0, pageHeight: meta.deviceHeight ?? 0 };
 		if (jpeg.byteLength <= MAX_FRAME_BYTES) {
 			cast.last = picture;
-			for (const viewer of cast.viewers) {
-				const view = this.views.get(viewer);
-				if (view && !viewer.busy()) viewer.frame({ takeoverId: view.takeoverId, targetId: page.targetId, ...picture });
-			}
+			for (const viewer of cast.viewers) this.sendLast(cast, viewer);
+			this.catchUpLater(cast);
 		}
 		const frameSession = e.params.sessionId;
 		const pageSession = e.sessionId;
@@ -874,6 +882,31 @@ export class RemoteBrowser {
 			void ctl.conn.send("Page.screencastFrameAck", { sessionId: frameSession }, pageSession).catch(() => undefined);
 		}, Math.max(0, cast.lastAck + MIN_FRAME_MS - this.now()));
 		cast.ackTimer.unref?.();
+	}
+
+	/**
+	 * Sends a viewer the tab's last picture, or marks it behind while its link is busy. A page that
+	 * stops changing sends no more pictures, so a skipped last one would stay unseen otherwise.
+	 */
+	private sendLast(cast: Cast, viewer: BrowserViewer): void {
+		const view = this.views.get(viewer);
+		if (!view || view.targetId !== cast.targetId || !cast.last) return void cast.behind.delete(viewer);
+		if (viewer.busy()) return void cast.behind.add(viewer);
+		cast.behind.delete(viewer);
+		viewer.frame({ takeoverId: view.takeoverId, targetId: cast.targetId, ...cast.last });
+	}
+
+	private catchUpLater(cast: Cast): void {
+		if (cast.behind.size === 0 || cast.catchUp) return;
+		cast.catchUp = setTimeout(() => {
+			cast.catchUp = undefined;
+			for (const viewer of [...cast.behind]) {
+				if (cast.viewers.has(viewer)) this.sendLast(cast, viewer);
+				else cast.behind.delete(viewer);
+			}
+			this.catchUpLater(cast);
+		}, CATCH_UP_MS);
+		cast.catchUp.unref?.();
 	}
 
 	/** The address bar and tab buttons: go to an address, back, forward, reload, open or close a tab. */

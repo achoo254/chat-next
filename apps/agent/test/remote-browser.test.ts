@@ -276,6 +276,23 @@ describe("the browser as a tab of the dock", () => {
 		expect(browser.openTakeovers()).toHaveLength(1);
 	});
 
+	it("gives a device the last picture it missed while its link was busy, once the link drains", async () => {
+		const { browser } = makeBrowser();
+		const link = await device(browser);
+		const t = takeoverOf(await link.request("o1", { case: "browserOpen", value: { url: "https://example.com/" } }));
+		let busy = true;
+		const frames: number[] = [];
+		const viewer = { frame: (f: { jpeg: Uint8Array }) => frames.push(f.jpeg.byteLength), state: () => undefined, busy: () => busy };
+		await browser.view(viewer, { takeoverId: t?.takeoverId ?? "", targetId: "", on: true });
+		await until(() => chrome.called("Page.startScreencast").length > 0);
+		await new Promise((r) => setTimeout(r, 300));
+		expect(frames).toHaveLength(0);
+		busy = false;
+		await until(() => frames.length === 1);
+		expect(frames[0]).toBe(PICTURE.byteLength);
+		browser.detach(viewer);
+	});
+
 	it("opens only http, https and file addresses", async () => {
 		const { browser } = makeBrowser();
 		const link = await device(browser);
