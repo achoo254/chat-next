@@ -388,7 +388,14 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	app.Handler = byHost(mux, hosts...)
 	if bridgeEngine != nil {
-		loops = append(loops, bridgeEngine.Run)
+		// The bridge stops as soon as shutdown begins, not after the drain: its sidecars get
+		// the same signal and exit at once, and a run that outlived them would reconnect them.
+		loops = append(loops, func(loopCtx context.Context) {
+			bridgeCtx, cancel := context.WithCancel(loopCtx)
+			defer cancel()
+			defer context.AfterFunc(ctx, cancel)()
+			bridgeEngine.Run(bridgeCtx)
+		})
 	}
 	if kbSvc != nil {
 		kbLogger := logger.With("component", "kb")

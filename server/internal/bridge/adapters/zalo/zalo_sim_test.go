@@ -38,6 +38,7 @@ type zaloSim struct {
 	reactFail   string            // the next react is answered with this send_error code
 	undos       []command         // undo commands, in order
 	undoFail    string            // the next undo is answered with this send_error code
+	undoZalo    string            // and with this Zalo code
 	sendCmds    []command         // send commands, in order
 	groupInfos  []command         // group_info commands, in order
 	groups      map[string]string // name of each group Zalo knows, by group id
@@ -144,11 +145,11 @@ func (z *zaloSim) script(p *fakeProcess) {
 		case cmdUndo:
 			z.mu.Lock()
 			z.undos = append(z.undos, c)
-			fail := z.undoFail
-			z.undoFail = ""
+			fail, zaloCode := z.undoFail, z.undoZalo
+			z.undoFail, z.undoZalo = "", ""
 			z.mu.Unlock()
 			if fail != "" {
-				p.emit(fmt.Sprintf(`{"ev":"send_error","id":%q,"code":%q}`, c.ID, fail))
+				p.emit(fmt.Sprintf(`{"ev":"send_error","id":%q,"code":%q,"zaloCode":%q}`, c.ID, fail, zaloCode))
 			} else {
 				p.emit(fmt.Sprintf(`{"ev":"undone","id":%q}`, c.ID))
 			}
