@@ -195,6 +195,44 @@ func TestSanitizeOfficeDropsHiddenContent(t *testing.T) {
 	}
 }
 
+// The line break most files have between the XML declaration and the root
+// element does not come out as a character reference outside the root, which
+// made Tika refuse the whole package ("Can't read content types part").
+func TestSanitizeOfficeKeepsPartsWellFormed(t *testing.T) {
+	const decl = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\r\n"
+	file := zipOf(t,
+		[2]string{"[Content_Types].xml", decl + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>`},
+		[2]string{"_rels/.rels", decl + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`},
+		[2]string{"word/document.xml", decl + `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>zvisible</w:t></w:r></w:p></w:body></w:document>` + "\n"},
+	)
+	var out bytes.Buffer
+	if _, err := sanitizeOffice(bytes.NewReader(file), int64(len(file)), KindDOCX, &out); err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(out.Bytes()), int64(out.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(zr.File) != 3 {
+		t.Fatalf("%d parts kept, want 3", len(zr.File))
+	}
+	for _, f := range zr.File {
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(rc)
+		_ = rc.Close()
+		body := string(b)
+		if i := strings.Index(body, "?>"); strings.HasPrefix(body, "<?xml") && i >= 0 {
+			body = body[i+2:]
+		}
+		if !strings.HasPrefix(body, "<") || strings.Contains(body[strings.LastIndex(body, ">")+1:], "&#") {
+			t.Errorf("%s: text outside the root element: %q", f.Name, string(b))
+		}
+	}
+}
+
 func TestSanitizeOfficeRefusesUnsafeXML(t *testing.T) {
 	dtd := zipOf(t,
 		[2]string{"[Content_Types].xml", `<Types/>`},

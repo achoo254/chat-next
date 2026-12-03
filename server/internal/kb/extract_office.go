@@ -782,6 +782,12 @@ func (f *xmlFilter) handle(src tokenSource, tok xml.Token) error {
 		}
 		return nil
 	case xml.CharData:
+		// Outside the root only white space can stand (the line break after
+		// the declaration); written as a character reference there, it would
+		// make the part unreadable for the parser, so it is left out.
+		if len(f.names) == 0 {
+			return nil
+		}
 		writeEscaped(f.w, t)
 		return nil
 	case xml.EndElement:
