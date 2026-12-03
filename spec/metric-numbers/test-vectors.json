@@ -297,7 +297,7 @@
       ]
     },
     {
-      "line": "• Cộng dồn T3/2026: 41 tr",
+      "line": "• Cộng dồn T3/2026 là 41 tr",
       "tokens": [
         {
           "text": "41 tr",
@@ -956,7 +956,7 @@
     },
     {
       "name": "two report kinds in one chat, with a header period",
-      "sample": "📊 BÁO CÁO KINH DOANH Alpha\n🗓️ Kỳ: Hôm qua (14/03/2026)\n\n💰 DOANH THU\n• Hôm qua: 7,5 tr\n• Cộng dồn T3/2026: 41,2 tr\n\n🔧 DỊCH VỤ (hôm qua)\n• Hosting: 3,1 tr\n• Tên miền: 2,6 tr\n\n📦 DT THEO DỊCH VỤ (lũy kế T3/2026)\n• Hosting: 20,7 tr\n• Tên miền: 9,8 tr\n\n🧾 DT THEO HÀNH ĐỘNG (lũy kế T3/2026)\n• Đăng ký mới: 15,3 tr\n• Huỷ: 6,4 tr → ròng +8,9 tr",
+      "sample": "📊 BÁO CÁO KINH DOANH Alpha\n🗓️ Kỳ: Hôm qua (14/03/2026)\n\n💰 DOANH THU\n• Hôm qua: 7,5 tr\n• Cộng dồn tháng: 41,2 tr\n\n🔧 DỊCH VỤ (hôm qua)\n• Hosting: 3,1 tr\n• Tên miền: 2,6 tr\n\n📦 DT THEO DỊCH VỤ (lũy kế T3/2026)\n• Hosting: 20,7 tr\n• Tên miền: 9,8 tr\n\n🧾 DT THEO HÀNH ĐỘNG (lũy kế T3/2026)\n• Đăng ký mới: 15,3 tr\n• Huỷ: 6,4 tr → ròng +8,9 tr",
       "marks": [
         {
           "key": "rev_day",
@@ -999,11 +999,11 @@
         },
         {
           "key": "rev_mtd",
-          "anchor": "cộng dồn",
+          "anchor": "cộng dồn tháng",
           "block": "doanh thu",
           "index": 0,
           "unit": "tr",
-          "label": "cộng dồn"
+          "label": "cộng dồn tháng"
         },
         {
           "key": "hosting_day",
@@ -1049,7 +1049,7 @@
       "ref": "2026-03-16",
       "reads": [
         {
-          "text": "📊 BÁO CÁO KINH DOANH Alpha\n🗓️ Kỳ: Hôm qua (15/03/2026)\n\n💰 DOANH THU\n• Hôm qua: 6 tr\n• Cộng dồn T3/2026: 47,2 tr\n\n🔧 DỊCH VỤ (hôm qua)\n• Hosting: 6 tr\n\n📦 DT THEO DỊCH VỤ (lũy kế T3/2026)\n• Hosting: 26,7 tr\n• Tên miền: 9,8 tr\n\n🧾 DT THEO HÀNH ĐỘNG (lũy kế T3/2026)\n• Đăng ký mới: 21,3 tr\n• Huỷ: 6,4 tr → ròng +14,9 tr",
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\n🗓️ Kỳ: Hôm qua (15/03/2026)\n\n💰 DOANH THU\n• Hôm qua: 6 tr\n• Cộng dồn tháng: 47,2 tr\n\n🔧 DỊCH VỤ (hôm qua)\n• Hosting: 6 tr\n\n📦 DT THEO DỊCH VỤ (lũy kế T3/2026)\n• Hosting: 26,7 tr\n• Tên miền: 9,8 tr\n\n🧾 DT THEO HÀNH ĐỘNG (lũy kế T3/2026)\n• Đăng ký mới: 21,3 tr\n• Huỷ: 6,4 tr → ròng +14,9 tr",
           "status": "read",
           "values": [
             {
@@ -1092,7 +1092,7 @@
           "missing": []
         },
         {
-          "text": "📊 BÁO CÁO KINH DOANH Beta\n🗓️ Kỳ: Hôm qua (14/03/2026)\n\n💰 DOANH THU\n• Hôm qua: 7,5 tr\n• Cộng dồn T3/2026: 41,2 tr\n\n🔧 DỊCH VỤ (hôm qua)\n• Hosting: 3,1 tr\n• Tên miền: 2,6 tr\n\n📦 DT THEO DỊCH VỤ (lũy kế T3/2026)\n• Hosting: 20,7 tr\n• Tên miền: 9,8 tr\n\n🧾 DT THEO HÀNH ĐỘNG (lũy kế T3/2026)\n• Đăng ký mới: 15,3 tr\n• Huỷ: 6,4 tr → ròng +8,9 tr",
+          "text": "📊 BÁO CÁO KINH DOANH Beta\n🗓️ Kỳ: Hôm qua (14/03/2026)\n\n💰 DOANH THU\n• Hôm qua: 7,5 tr\n• Cộng dồn tháng: 41,2 tr\n\n🔧 DỊCH VỤ (hôm qua)\n• Hosting: 3,1 tr\n• Tên miền: 2,6 tr\n\n📦 DT THEO DỊCH VỤ (lũy kế T3/2026)\n• Hosting: 20,7 tr\n• Tên miền: 9,8 tr\n\n🧾 DT THEO HÀNH ĐỘNG (lũy kế T3/2026)\n• Đăng ký mới: 15,3 tr\n• Huỷ: 6,4 tr → ròng +8,9 tr",
           "status": "ignored",
           "values": [],
           "missing": []
@@ -1103,7 +1103,7 @@
           "values": [],
           "missing": [
             "hôm qua",
-            "cộng dồn",
+            "cộng dồn tháng",
             "hosting",
             "tên miền",
             "huỷ"
