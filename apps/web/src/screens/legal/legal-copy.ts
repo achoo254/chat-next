@@ -141,6 +141,8 @@ const vi: LegalCopy = {
 						"Người xem tệp Word, Excel hoặc PowerPoint được chia sẻ mở tệp trong một trình xem ở tên miền riêng, qua link chỉ dùng được trong thời gian ngắn.",
 						"Máy chủ ghi địa chỉ IP, trình duyệt và thời điểm của mỗi lượt xem; mã trong link được che trước khi ghi.",
 						"Khi bạn mở tệp Office trong Knowledge, trình sửa xử lý tệp ngay trong trình duyệt của bạn; tệp không gửi lên máy chủ của trình sửa.",
+						"Nội dung Knowledge chỉ đi tới AI khi bạn dùng tính năng AI: AI của chính bạn chạy trên máy của bạn, Cố vấn (có thể gửi phần tóm tắt tới dịch vụ AI ở nước ngoài), trợ lý trả lời, và phân loại tệp khi bạn yêu cầu. Máy chủ không tự chạy AI.",
+						"Tài liệu, bộ sưu tập hay chat bạn ẩn với AI thì không đi tới AI theo đường nào; ẩn không thu hồi được những gì đã gửi trước đó.",
 					],
 				},
 				{
@@ -357,6 +359,8 @@ const en: LegalCopy = {
 						"People viewing a shared Word, Excel or PowerPoint file open it in a viewer on a separate domain, through a link that works only for a short time.",
 						"The server records the IP address, browser and time of each view; the code in the link is masked before it is recorded.",
 						"When you open an Office file in Knowledge, the editor handles the file inside your browser; the file is not sent to the editor's server.",
+						"Knowledge content goes to AI only when you use an AI feature: your own AI running on your machine, the Advisor (which may send a summary to an AI service abroad), the reply assistant, and file classification when you ask for it. The server does not run AI by itself.",
+						"Documents, collections or chats you hide from AI never reach AI by any path; hiding does not call back what was sent before.",
 					],
 				},
 				{
@@ -568,6 +572,8 @@ const zhCN: LegalCopy = {
 						"查看被分享的 Word、Excel 或 PowerPoint 文件的人，会在一个独立域名上的查看器中打开文件，所用链接只在短时间内有效。",
 						"服务器会记录每次查看的 IP 地址、浏览器和时间；链接中的代码在记录前会被遮盖。",
 						"你在 Knowledge 中打开 Office 文件时，编辑器在你的浏览器内处理该文件；文件不会发送到编辑器的服务器。",
+						"只有在你使用 AI 功能时，Knowledge 内容才会发送给 AI：在你自己机器上运行的你自己的 AI、顾问（可能会把摘要发送到境外的 AI 服务）、回复助手，以及你要求时的文件分类。服务器不会自行运行 AI。",
+						"你对 AI 隐藏的文档、收藏集或聊天，不会经任何途径发送给 AI；隐藏无法收回此前已发送的内容。",
 					],
 				},
 				{
