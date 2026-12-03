@@ -78,6 +78,17 @@ describe("the '@' list of a group's message box", () => {
 		expect(sent.closest(".bubble")?.textContent).toContain("@all họp nhé");
 	});
 
+	it("sends an '@all' typed without the list as a mention of everyone too", async () => {
+		const demo = seedDemo();
+		renderMessaging(demo.fixture, `/c/${demo.ids.ops}`);
+		const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
+
+		await userEvent.type(box, "họp nhé @all");
+		await userEvent.keyboard("{Escape}");
+		await userEvent.type(box, " {Enter}");
+		await waitFor(() => expect(demo.fixture.sent.at(-1)).toMatchObject({ text: "họp nhé @all", all: true }), LONG);
+	});
+
 	it("does not list the user, and says when no member matches", async () => {
 		const demo = seedDemo();
 		renderMessaging(demo.fixture, `/c/${demo.ids.ops}`);
