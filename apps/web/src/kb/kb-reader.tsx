@@ -163,7 +163,7 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 						{copy.present.open}
 					</Link>
 				)}
-				{status.writable && <DocumentActions view={view} own={own} />}
+				{status.writable ? <DocumentActions view={view} own={own} /> : own && <ShareButton document={doc} />}
 			</div>
 			<div className="kb-reader-scroll">
 				<div className="kb-reader-body">
@@ -369,13 +369,26 @@ function markdownFile(doc: KbDocument, markdown: string): void {
 	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** Opens the share dialog. Shown while the knowledge base is read-only too: the dialog then shows the share state with its switches locked and says why. */
+function ShareButton({ document: doc }: { document: KbDocument }) {
+	const copy = useKbCopy();
+	const [sharing, setSharing] = useState(false);
+	return (
+		<>
+			<button type="button" className="btn btn-sm" onClick={() => setSharing(true)}>
+				{copy.share.open}
+			</button>
+			{sharing && <ShareDialog document={doc} onClose={() => setSharing(false)} />}
+		</>
+	);
+}
+
 function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) {
 	const copy = useKbCopy();
 	const { api, data } = useKb();
 	const { toasts } = useServices();
 	const pins = usePins();
 	const [moving, setMoving] = useState(false);
-	const [sharing, setSharing] = useState(false);
 	const doc = view.document;
 	const pinned = pins.status === "ready" && pins.value.some((p) => p.id === doc.id);
 	const failed = (err: unknown) => toasts.show(errorText(kbErrorKind(err), copy));
@@ -404,11 +417,7 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 					{copy.editor.edit}
 				</Link>
 			)}
-			{own && (
-				<button type="button" className="btn btn-sm" onClick={() => setSharing(true)}>
-					{copy.share.open}
-				</button>
-			)}
+			{own && <ShareButton document={doc} />}
 			<PopMenu label={copy.common.more}>
 				{(close) => {
 					const item = (label: string, icon: IconName, run: () => void, danger = false) => (
@@ -437,7 +446,6 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 				}}
 			</PopMenu>
 			{moving && <MoveDialog documentIds={[doc.id]} current={doc.collectionId} onClose={() => setMoving(false)} />}
-			{sharing && <ShareDialog document={doc} onClose={() => setSharing(false)} />}
 		</>
 	);
 }
