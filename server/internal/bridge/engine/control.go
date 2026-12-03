@@ -228,6 +228,13 @@ func (e *Engine) Sources() []string {
 	return out
 }
 
+// FindsPeople reports whether the app of source can look a person up by username or phone
+// number (FindPerson).
+func (e *Engine) FindsPeople(source string) bool {
+	_, ok := e.adapters[source].(bridge.PersonFinder)
+	return ok
+}
+
 // AccountView is an account of a user with its synced chats.
 type AccountView struct {
 	ID     int64

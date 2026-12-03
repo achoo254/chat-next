@@ -867,6 +867,18 @@ func (f *Fake) AddMember(_ context.Context, _ bridge.Account, conv, participant 
 	})
 }
 
+// FindPerson implements bridge.PersonFinder: "@name" is the person "name" (id "u-name"),
+// anything else is nobody.
+func (f *Fake) FindPerson(_ context.Context, _ bridge.Account, query string) (bridge.Participant, error) {
+	name, ok := strings.CutPrefix(query, "@")
+	if !ok || name == "" {
+		return bridge.Participant{}, bridge.ErrNoSuchPerson
+	}
+	return bridge.Participant{ID: "u-" + name, Name: name}, nil
+}
+
+var _ bridge.PersonFinder = (*Fake)(nil)
+
 // SetMemberPerms implements bridge.PermWriter.
 func (f *Fake) SetMemberPerms(_ context.Context, _ bridge.Account, conv, participant string, perms bridge.Perms) error {
 	return f.writeMember(fmt.Sprintf("perms:%s:%s:%+v", conv, participant, perms), func() {

@@ -88,7 +88,7 @@ func (s *bridgeService) GetBridgeStatus(ctx context.Context, req *connect.Reques
 	return bridgeCall(ctx, s, req, false, func(me int64, _ *appv1.GetBridgeStatusRequest) (*appv1.GetBridgeStatusResponse, error) {
 		resp := &appv1.GetBridgeStatusResponse{}
 		for _, source := range s.engine.Sources() {
-			resp.Apps = append(resp.Apps, &appv1.BridgeApp{Source: source})
+			resp.Apps = append(resp.Apps, &appv1.BridgeApp{Source: source, FindsPeople: s.engine.FindsPeople(source)})
 		}
 		accounts, err := s.engine.Accounts(ctx, me)
 		if err != nil {
@@ -243,6 +243,19 @@ func (s *bridgeService) AddBridgeMember(ctx context.Context, req *connect.Reques
 			return nil, err
 		}
 		return &appv1.AddBridgeMemberResponse{}, nil
+	})
+}
+
+func (s *bridgeService) FindBridgePerson(ctx context.Context, req *connect.Request[appv1.FindBridgePersonRequest]) (*connect.Response[appv1.FindBridgePersonResponse], error) {
+	return bridgeCall(ctx, s, req, false, func(me int64, m *appv1.FindBridgePersonRequest) (*appv1.FindBridgePersonResponse, error) {
+		found, err := s.engine.FindPerson(ctx, me, m.GetAccountId(), m.GetConversationId(), m.GetQuery())
+		if err != nil {
+			return nil, err
+		}
+		return &appv1.FindBridgePersonResponse{
+			Person: &appv1.BridgeCandidate{ParticipantId: found.ParticipantID, Name: found.Name},
+			Member: found.Member,
+		}, nil
 	})
 }
 

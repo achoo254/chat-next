@@ -38,6 +38,7 @@ export function BridgeChatTools({ chatId, title }: { chatId: number; title: stri
 				appName={t.apps[link.source] ?? t.appFallback(link.source)}
 				api={link.api}
 				features={link.features}
+				findsPeople={link.findsPeople}
 				disabled={false}
 				onChanged={reload}
 				onError={onError}

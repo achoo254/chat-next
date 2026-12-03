@@ -1,6 +1,9 @@
 package bridge
 
-import "context"
+import (
+	"context"
+	"errors"
+)
 
 // Perms is what a member of a group may do, when the group restricts them (the
 // feature "members"). Every field true is a member with no restriction.
@@ -66,3 +69,16 @@ type GroupLifecycle interface {
 type ContactRenamer interface {
 	RenameContact(ctx context.Context, acct Account, conv, participant, name string) error
 }
+
+// PersonFinder is implemented by an adapter that can look a person up by what the owner
+// types: a username (with or without "@", or a link to it) or a phone number. A person
+// found is one the account can address from then on, so MemberAdder can add them. Nobody
+// under that name or number, or a person whose privacy hides their number, returns
+// ErrNoSuchPerson; text that is neither returns an *InputError.
+type PersonFinder interface {
+	FindPerson(ctx context.Context, acct Account, query string) (Participant, error)
+}
+
+// ErrNoSuchPerson is returned by PersonFinder when the other app knows nobody by that
+// name or number, or will not say.
+var ErrNoSuchPerson = errors.New("bridge: nobody in the other app answers to that")

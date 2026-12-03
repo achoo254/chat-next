@@ -93,6 +93,9 @@ const (
 	// BridgeServiceAddBridgeMemberProcedure is the fully-qualified name of the BridgeService's
 	// AddBridgeMember RPC.
 	BridgeServiceAddBridgeMemberProcedure = "/app.v1.BridgeService/AddBridgeMember"
+	// BridgeServiceFindBridgePersonProcedure is the fully-qualified name of the BridgeService's
+	// FindBridgePerson RPC.
+	BridgeServiceFindBridgePersonProcedure = "/app.v1.BridgeService/FindBridgePerson"
 	// BridgeServiceLeaveBridgeGroupProcedure is the fully-qualified name of the BridgeService's
 	// LeaveBridgeGroup RPC.
 	BridgeServiceLeaveBridgeGroupProcedure = "/app.v1.BridgeService/LeaveBridgeGroup"
@@ -196,6 +199,11 @@ type BridgeServiceClient interface {
 	ListBridgeCandidates(context.Context, *connect.Request[v1.ListBridgeCandidatesRequest]) (*connect.Response[v1.ListBridgeCandidatesResponse], error)
 	// Asks the app to add one of them to the group (members feature sending).
 	AddBridgeMember(context.Context, *connect.Request[v1.AddBridgeMemberRequest]) (*connect.Response[v1.AddBridgeMemberResponse], error)
+	// Asks the app who a username or phone number is, for adding them with AddBridgeMember
+	// (members feature sending, an app with BridgeApp.finds_people). invalid_argument
+	// wrong_input when the query is neither, not_found when nobody answers to it,
+	// resource_exhausted when the owner looked up too many people.
+	FindBridgePerson(context.Context, *connect.Request[v1.FindBridgePersonRequest]) (*connect.Response[v1.FindBridgePersonResponse], error)
 	// Leaves the group in the app. confirm_name must be the name of the chat
 	// (invalid_argument confirmation_wrong otherwise); the chat stays as a read-only copy.
 	LeaveBridgeGroup(context.Context, *connect.Request[v1.LeaveBridgeGroupRequest]) (*connect.Response[v1.LeaveBridgeGroupResponse], error)
@@ -351,6 +359,12 @@ func NewBridgeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(bridgeServiceMethods.ByName("AddBridgeMember")),
 			connect.WithClientOptions(opts...),
 		),
+		findBridgePerson: connect.NewClient[v1.FindBridgePersonRequest, v1.FindBridgePersonResponse](
+			httpClient,
+			baseURL+BridgeServiceFindBridgePersonProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("FindBridgePerson")),
+			connect.WithClientOptions(opts...),
+		),
 		leaveBridgeGroup: connect.NewClient[v1.LeaveBridgeGroupRequest, v1.LeaveBridgeGroupResponse](
 			httpClient,
 			baseURL+BridgeServiceLeaveBridgeGroupProcedure,
@@ -418,6 +432,7 @@ type bridgeServiceClient struct {
 	revokeBridgeInvite        *connect.Client[v1.RevokeBridgeInviteRequest, v1.RevokeBridgeInviteResponse]
 	listBridgeCandidates      *connect.Client[v1.ListBridgeCandidatesRequest, v1.ListBridgeCandidatesResponse]
 	addBridgeMember           *connect.Client[v1.AddBridgeMemberRequest, v1.AddBridgeMemberResponse]
+	findBridgePerson          *connect.Client[v1.FindBridgePersonRequest, v1.FindBridgePersonResponse]
 	leaveBridgeGroup          *connect.Client[v1.LeaveBridgeGroupRequest, v1.LeaveBridgeGroupResponse]
 	requestBridgeGroupDelete  *connect.Client[v1.RequestBridgeGroupDeleteRequest, v1.RequestBridgeGroupDeleteResponse]
 	deleteBridgeGroup         *connect.Client[v1.DeleteBridgeGroupRequest, v1.DeleteBridgeGroupResponse]
@@ -541,6 +556,11 @@ func (c *bridgeServiceClient) AddBridgeMember(ctx context.Context, req *connect.
 	return c.addBridgeMember.CallUnary(ctx, req)
 }
 
+// FindBridgePerson calls app.v1.BridgeService.FindBridgePerson.
+func (c *bridgeServiceClient) FindBridgePerson(ctx context.Context, req *connect.Request[v1.FindBridgePersonRequest]) (*connect.Response[v1.FindBridgePersonResponse], error) {
+	return c.findBridgePerson.CallUnary(ctx, req)
+}
+
 // LeaveBridgeGroup calls app.v1.BridgeService.LeaveBridgeGroup.
 func (c *bridgeServiceClient) LeaveBridgeGroup(ctx context.Context, req *connect.Request[v1.LeaveBridgeGroupRequest]) (*connect.Response[v1.LeaveBridgeGroupResponse], error) {
 	return c.leaveBridgeGroup.CallUnary(ctx, req)
@@ -656,6 +676,11 @@ type BridgeServiceHandler interface {
 	ListBridgeCandidates(context.Context, *connect.Request[v1.ListBridgeCandidatesRequest]) (*connect.Response[v1.ListBridgeCandidatesResponse], error)
 	// Asks the app to add one of them to the group (members feature sending).
 	AddBridgeMember(context.Context, *connect.Request[v1.AddBridgeMemberRequest]) (*connect.Response[v1.AddBridgeMemberResponse], error)
+	// Asks the app who a username or phone number is, for adding them with AddBridgeMember
+	// (members feature sending, an app with BridgeApp.finds_people). invalid_argument
+	// wrong_input when the query is neither, not_found when nobody answers to it,
+	// resource_exhausted when the owner looked up too many people.
+	FindBridgePerson(context.Context, *connect.Request[v1.FindBridgePersonRequest]) (*connect.Response[v1.FindBridgePersonResponse], error)
 	// Leaves the group in the app. confirm_name must be the name of the chat
 	// (invalid_argument confirmation_wrong otherwise); the chat stays as a read-only copy.
 	LeaveBridgeGroup(context.Context, *connect.Request[v1.LeaveBridgeGroupRequest]) (*connect.Response[v1.LeaveBridgeGroupResponse], error)
@@ -807,6 +832,12 @@ func NewBridgeServiceHandler(svc BridgeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(bridgeServiceMethods.ByName("AddBridgeMember")),
 		connect.WithHandlerOptions(opts...),
 	)
+	bridgeServiceFindBridgePersonHandler := connect.NewUnaryHandler(
+		BridgeServiceFindBridgePersonProcedure,
+		svc.FindBridgePerson,
+		connect.WithSchema(bridgeServiceMethods.ByName("FindBridgePerson")),
+		connect.WithHandlerOptions(opts...),
+	)
 	bridgeServiceLeaveBridgeGroupHandler := connect.NewUnaryHandler(
 		BridgeServiceLeaveBridgeGroupProcedure,
 		svc.LeaveBridgeGroup,
@@ -891,6 +922,8 @@ func NewBridgeServiceHandler(svc BridgeServiceHandler, opts ...connect.HandlerOp
 			bridgeServiceListBridgeCandidatesHandler.ServeHTTP(w, r)
 		case BridgeServiceAddBridgeMemberProcedure:
 			bridgeServiceAddBridgeMemberHandler.ServeHTTP(w, r)
+		case BridgeServiceFindBridgePersonProcedure:
+			bridgeServiceFindBridgePersonHandler.ServeHTTP(w, r)
 		case BridgeServiceLeaveBridgeGroupProcedure:
 			bridgeServiceLeaveBridgeGroupHandler.ServeHTTP(w, r)
 		case BridgeServiceRequestBridgeGroupDeleteProcedure:
@@ -992,6 +1025,10 @@ func (UnimplementedBridgeServiceHandler) ListBridgeCandidates(context.Context, *
 
 func (UnimplementedBridgeServiceHandler) AddBridgeMember(context.Context, *connect.Request[v1.AddBridgeMemberRequest]) (*connect.Response[v1.AddBridgeMemberResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.BridgeService.AddBridgeMember is not implemented"))
+}
+
+func (UnimplementedBridgeServiceHandler) FindBridgePerson(context.Context, *connect.Request[v1.FindBridgePersonRequest]) (*connect.Response[v1.FindBridgePersonResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.BridgeService.FindBridgePerson is not implemented"))
 }
 
 func (UnimplementedBridgeServiceHandler) LeaveBridgeGroup(context.Context, *connect.Request[v1.LeaveBridgeGroupRequest]) (*connect.Response[v1.LeaveBridgeGroupResponse], error) {

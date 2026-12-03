@@ -147,7 +147,7 @@ function createBridgeClient(transport: Transport): BridgeApi {
 		status: () =>
 			call(async () => {
 				const r = await rpc.getBridgeStatus({});
-				return { apps: r.apps.map((a) => a.source), accounts: r.accounts.map(toAccount) };
+				return { apps: r.apps.map((a) => a.source), findsPeople: r.apps.filter((a) => a.findsPeople).map((a) => a.source), accounts: r.accounts.map(toAccount) };
 			}),
 		startLogin: (source, options) => call(async () => toStep((await rpc.startBridgeLogin({ source }, { ...options })).step)),
 		continueLogin: (loginId, input, options) =>
@@ -196,6 +196,11 @@ function createBridgeClient(transport: Transport): BridgeApi {
 		addMember: (accountId, conversationId, participantId) =>
 			call(async () => {
 				await rpc.addBridgeMember({ accountId: BigInt(accountId), conversationId, participantId });
+			}),
+		findPerson: (accountId, conversationId, query) =>
+			call(async () => {
+				const r = await rpc.findBridgePerson({ accountId: BigInt(accountId), conversationId, query });
+				return { participantId: r.person?.participantId ?? "", name: r.person?.name ?? "", member: r.member };
 			}),
 		leaveGroup: (accountId, conversationId, confirmName) =>
 			call(async () => {

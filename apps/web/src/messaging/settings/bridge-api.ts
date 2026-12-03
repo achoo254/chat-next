@@ -54,6 +54,8 @@ export interface BridgeAccount {
 export interface BridgeStatus {
 	/** The apps the server can connect. */
 	readonly apps: readonly string[];
+	/** The apps that can look a person up by username or phone number. */
+	readonly findsPeople: readonly string[];
 	readonly accounts: readonly BridgeAccount[];
 }
 
@@ -133,6 +135,11 @@ export interface BridgeCandidate {
 	readonly name: string;
 }
 
+/** A person the other app found by username or phone number; `member` when already in the group. */
+export interface BridgeFoundPerson extends BridgeCandidate {
+	readonly member: boolean;
+}
+
 /** The second step of deleting a group: a token good from `usableFrom` until `expires` (Unix seconds). */
 export interface GroupDeleteToken {
 	readonly token: string;
@@ -170,6 +177,8 @@ export interface BridgeApi {
 	/** People of the account who are not in the group. */
 	candidates(accountId: number, conversationId: string): Promise<readonly BridgeCandidate[]>;
 	addMember(accountId: number, conversationId: string, participantId: string): Promise<void>;
+	/** Asks the other app who a username or phone number is, to add them with `addMember`. */
+	findPerson(accountId: number, conversationId: string, query: string): Promise<BridgeFoundPerson>;
 	/** Leaves the group in the other app; `confirmName` must be the name of the chat. */
 	leaveGroup(accountId: number, conversationId: string, confirmName: string): Promise<void>;
 	/** First step of deleting the group for everybody in the other app. */

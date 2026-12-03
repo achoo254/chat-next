@@ -178,6 +178,15 @@ export const viBridge = {
 			button: "Thêm",
 			sent: "Đã gửi yêu cầu thêm người.",
 		},
+		find: {
+			hint: "Hoặc tìm người theo username hay số điện thoại. Số không có mã nước được hiểu là số Việt Nam.",
+			placeholder: "@username hoặc số điện thoại",
+			button: "Tìm",
+			none: "Không tìm thấy ai, hoặc người đó ẩn số điện thoại.",
+			bad: "Gõ username (@ten) hoặc số điện thoại.",
+			limited: "Đã tìm nhiều người liền nhau, thử lại sau ít phút.",
+			member: "Đã ở trong nhóm",
+		},
 		danger: {
 			alsoLeave: (app: string): string => `Cũng rời nhóm ở ${app}. Không hoàn tác được ở đó, nên gõ lại đúng tên nhóm để xác nhận.`,
 			nameLabel: "Gõ lại tên nhóm",

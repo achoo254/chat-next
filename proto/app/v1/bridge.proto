@@ -94,6 +94,11 @@ service BridgeService {
   rpc ListBridgeCandidates(ListBridgeCandidatesRequest) returns (ListBridgeCandidatesResponse);
   // Asks the app to add one of them to the group (members feature sending).
   rpc AddBridgeMember(AddBridgeMemberRequest) returns (AddBridgeMemberResponse);
+  // Asks the app who a username or phone number is, for adding them with AddBridgeMember
+  // (members feature sending, an app with BridgeApp.finds_people). invalid_argument
+  // wrong_input when the query is neither, not_found when nobody answers to it,
+  // resource_exhausted when the owner looked up too many people.
+  rpc FindBridgePerson(FindBridgePersonRequest) returns (FindBridgePersonResponse);
   // Leaves the group in the app. confirm_name must be the name of the chat
   // (invalid_argument confirmation_wrong otherwise); the chat stays as a read-only copy.
   rpc LeaveBridgeGroup(LeaveBridgeGroupRequest) returns (LeaveBridgeGroupResponse);
@@ -121,6 +126,8 @@ service BridgeService {
 message BridgeApp {
   // Stable id of the app ("telegram").
   string source = 1;
+  // The app can look a person up by username or phone number (FindBridgePerson).
+  bool finds_people = 2;
 }
 
 enum BridgeAccountStatus {
@@ -453,6 +460,19 @@ message AddBridgeMemberRequest {
 }
 
 message AddBridgeMemberResponse {}
+
+message FindBridgePersonRequest {
+  int64 account_id = 1 [jstype = JS_NUMBER];
+  string conversation_id = 2;
+  // A username ("@name", "name" or a link to it) or a phone number.
+  string query = 3;
+}
+
+message FindBridgePersonResponse {
+  BridgeCandidate person = 1;
+  // The person is a member of the group already.
+  bool member = 2;
+}
 
 message LeaveBridgeGroupRequest {
   int64 account_id = 1 [jstype = JS_NUMBER];
