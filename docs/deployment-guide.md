@@ -340,11 +340,9 @@ HTML thô, renderer theo danh sách cho phép, bluemonday). Chủ tài liệu c�
   `activate-release.sh` chỉ cài conf này khi `KB_SHARE_ORIGIN` trong `/opt/chat/.env` là đúng host đó, rồi kiểm `/healthz` và
   `/l/<giả>` trả 404 cả trực tiếp lẫn qua nginx. Đặt biến này **là chuyển host sang Chat** ở lần kích hoạt kế tiếp (thay conf cùng tên
   của `kb-next`; kích hoạt lỗi thì trả lại conf cũ), nên chỉ làm ở phase 8. Bỏ biến sau đó không gỡ conf, phải gỡ tay.
-- **Phần của KB cũ trên host này** (tới khi gỡ `kb-server`): `POST /api/idp/account-deleted` và `POST /auth/backchannel-logout`
-  chuyển tới `kb-server`; `/offline-migration.html` (trang chuyển bản ngoại tuyến, CSP riêng cho phép script cùng origin) và tệp
-  `/assets/…`, `/favicon.svg` của nó lấy từ bản build của `kb-next` (`/var/www/kb/current/apps/web/dist`), thiếu tệp thì về app
-  (`/assets/share.css`). `/mcp` và `/.well-known/oauth-protected-resource(/mcp)` cũ trả 410 JSON `{"error":"moved"}`. `kb-next`
-  không còn cài conf này; bước kiểm deploy của nó gọi `/offline-migration.html`.
+- **KB cũ đã gỡ (03/12/2026):** `kb-server`, Meilisearch của KB, DB `kb`, tệp và bí mật của nó đã xoá khỏi server; host này không còn
+  chuyển gì tới KB cũ. `/mcp` và `/.well-known/oauth-protected-resource(/mcp)` cũ vẫn trả 410 JSON `{"error":"moved"}` để bản tunelo
+  cũ báo cập nhật. Client `kb-web` trên IdP đã tắt.
 - **Trình xem Office** (`server/internal/kb/share/viewer.go`, **bật từ 03/12/2026**): `KB_OFFICE_VIEWER_ORIGIN=https://kb-view.hoandat.io.vn`
   (cần `KB_SHARE_ORIGIN`, host khác Chat và trang chia sẻ; tên miền đăng ký riêng). Bật thì trang bài có tệp Word, Excel, PowerPoint
   thêm link «Xem tệp» tới `/v/<vé>` (trên host chia sẻ, vé 15 phút): trang không script, CSP `frame-src <host xem>/o/`, nút tải và
