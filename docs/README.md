@@ -62,6 +62,7 @@ Mỗi ADR trong [`adr/`](./adr/) ghi một quyết định mà sửa về sau ph
 
 ## Vận hành
 
+- [Trình sửa Office của Knowledge](./kb-office.md): `kb-office` (ranuts/document) ở tên miền riêng, cách dựng lại đúng bản đang chạy kèm bản vá, deploy tay, nginx, giao thức nhúng, AGPL.
 - [Xoay vòng khoá](./operations/key-rotation.md): đổi `SESSION_KEY` không đăng xuất ai (`SESSION_KEY_PREVIOUS`, role `reseal`), đổi secret OIDC, mật khẩu database, và các khoá không được đổi.
 
 ## Kế hoạch
