@@ -454,6 +454,8 @@ func TestParticipantsBecomeMembersAndOwnMessagesAreTheOwners(t *testing.T) {
 	e := newEnv(t)
 	conv := e.group("g1")
 	e.fake.AddHistory("g1", e.msg("1", lan, "xin chào", 0), e.msg("2", me, "chào lại", 1), e.msg("3", minh, "tôi vào sau", 2))
+	// the app lists the same people, as a real group would: its members are read right after the import
+	e.fake.SetMembers("g1", false, bridge.Member{Participant: me}, bridge.Member{Participant: lan}, bridge.Member{Participant: minh})
 	chatID := e.enable(conv, 100)
 	e.waitTexts(chatID, []string{"xin chào", "chào lại", "tôi vào sau"})
 	var members, owned, puppets int

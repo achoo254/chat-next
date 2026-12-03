@@ -169,6 +169,8 @@ type runner struct {
 	invitesTick int
 	// membersTick counts the looks at the state of the chats, to read the members of groups once in a while.
 	membersTick int
+	// membersDue are the conversations whose members are read at the next look (see markMembersDue).
+	membersDue map[string]bool
 	// infoTick counts the looks at the state of the chats, to read the info of groups once in a while.
 	infoTick int
 	// reactionsTick counts the same looks, to read the reactions of the newest messages once in a while.
@@ -638,6 +640,7 @@ func (r *runner) backfill(ctx context.Context, l *chatLink) error {
 		return err
 	}
 	l.BackfillDone = true
+	r.markMembersDue(l.ExternalChat)
 	return nil
 }
 

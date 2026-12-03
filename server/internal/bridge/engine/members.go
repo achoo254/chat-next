@@ -47,72 +47,92 @@ func (d *db) sentThisHour(ctx context.Context, accountID int64) (int, error) {
 	return n, nil
 }
 
+// markMembersDue has the members of conv read at the next look instead of in its
+// turn, which can be many minutes away: a line said people came or went, or the
+// conversation was just linked.
+func (r *runner) markMembersDue(conv string) {
+	if r.membersDue == nil {
+		r.membersDue = map[string]bool{}
+	}
+	r.membersDue[conv] = true
+}
+
 // pollMembers reads who is in the synced groups and makes the puppets in Chat match.
 // The other app is the source unless Chat has an action on a member waiting to go
 // out, so what Chat just did is not undone before it is sent, and what the other app
-// refused is put back.
+// refused is put back. The conversations marked due are read at every look; the rest
+// once in infoEvery looks, in turn.
 func (r *runner) pollMembers(ctx context.Context) error {
 	reader, ok := r.adapter.(bridge.MemberReader)
 	if !ok || !bridge.FeaturesOf(r.adapter)[feature.Members].In {
 		return nil
+	}
+	read := map[string]bool{}
+	for conv := range r.membersDue {
+		delete(r.membersDue, conv)
+		read[conv] = true
+		if err := r.syncMembersOf(ctx, reader, conv); err != nil {
+			return err
+		}
 	}
 	r.membersTick++
 	if (r.membersTick-1)%infoEvery != 0 {
 		return nil
 	}
 	for _, conv := range r.inTurn("members") {
-		l := r.links[conv]
-		if !l.BackfillDone {
+		if read[conv] {
 			continue
 		}
-		dir, err := r.e.db.featureDirection(ctx, r.account.ID, l.ExternalChat, feature.Members)
-		if err != nil {
-			return err
-		}
-		if !dir.Receives() {
-			continue
-		}
-		if r.stillRefused("members", conv) {
-			continue
-		}
-		if pending, err := r.e.db.pendingAny(ctx, l.ChatID, memberActionOps); err != nil {
-			return err
-		} else if pending {
-			continue
-		}
-		list, complete, err := retryRateLimit2(ctx, func() ([]bridge.Member, bool, error) { return reader.ListMembers(ctx, r.acct, conv) })
-		if err != nil {
-			if err := r.skipRefused(err, "members", conv); err != nil {
-				return err
-			}
-			continue
-		}
-		var members []chat.ImportedMember
-		for _, m := range list {
-			if m.Participant.IsSelf {
-				// Only the owner's rank: their membership is Chat's own.
-				members = append(members, chat.ImportedMember{UserID: r.account.OwnerID, Rank: m.Rank})
-				continue
-			}
-			id, err := r.e.db.ensurePuppet(ctx, r.account, m.Participant)
-			if err != nil {
-				return err
-			}
-			im := chat.ImportedMember{UserID: id, Admin: m.Admin, Rank: m.Rank}
-			if m.Perms != nil {
-				bits := bitsOfPerms(*m.Perms)
-				im.Perms = &bits
-			}
-			members = append(members, im)
-		}
-		if err := r.withLink(ctx, l, func(it *chat.ImportTx) error {
-			_, err := it.SyncMembers(ctx, members, complete)
-			return err
-		}); err != nil {
+		if err := r.syncMembersOf(ctx, reader, conv); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// syncMembersOf reads the members of one conversation and makes Chat match, unless
+// the conversation is not ready, does not receive members, or has an action waiting.
+func (r *runner) syncMembersOf(ctx context.Context, reader bridge.MemberReader, conv string) error {
+	l := r.links[conv]
+	if l == nil || !l.BackfillDone {
+		return nil
+	}
+	dir, err := r.e.db.featureDirection(ctx, r.account.ID, l.ExternalChat, feature.Members)
+	if err != nil {
+		return err
+	}
+	if !dir.Receives() || r.stillRefused("members", conv) {
+		return nil
+	}
+	if pending, err := r.e.db.pendingAny(ctx, l.ChatID, memberActionOps); err != nil || pending {
+		return err
+	}
+	list, complete, err := retryRateLimit2(ctx, func() ([]bridge.Member, bool, error) { return reader.ListMembers(ctx, r.acct, conv) })
+	if err != nil {
+		return r.skipRefused(err, "members", conv)
+	}
+	var members []chat.ImportedMember
+	for _, m := range list {
+		if m.Participant.IsSelf {
+			// Only the owner's rank: their membership is Chat's own.
+			members = append(members, chat.ImportedMember{UserID: r.account.OwnerID, Rank: m.Rank})
+			continue
+		}
+		id, err := r.e.db.ensurePuppet(ctx, r.account, m.Participant)
+		if err != nil {
+			return err
+		}
+		im := chat.ImportedMember{UserID: id, Admin: m.Admin, Rank: m.Rank}
+		if m.Perms != nil {
+			bits := bitsOfPerms(*m.Perms)
+			im.Perms = &bits
+		}
+		members = append(members, im)
+	}
+	return r.withLink(ctx, l, func(it *chat.ImportTx) error {
+		_, err := it.SyncMembers(ctx, members, complete)
+		return err
+	})
 }
 
 // doMemberAction sends an action on a person: removing them, adding them, making them an

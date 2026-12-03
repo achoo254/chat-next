@@ -51,6 +51,11 @@ func (r *runner) serviceAction(ctx context.Context, it *chat.ImportTx, l *chatLi
 		return ids, nil
 	}
 	switch s.Kind {
+	case bridge.ServiceMembersAdded, bridge.ServiceMemberLeft, bridge.ServiceMemberRemoved, bridge.ServiceJoinedByLink:
+		// The line says who came or went; the member list follows at the next look.
+		r.markMembersDue(l.ExternalChat)
+	}
+	switch s.Kind {
 	case bridge.ServiceChatCreated:
 		return &appv1.MessageAction{Kind: &appv1.MessageAction_ChatCreated{ChatCreated: &appv1.ActionChatCreated{Title: s.Title}}}, true, nil
 	case bridge.ServiceMembersAdded:
