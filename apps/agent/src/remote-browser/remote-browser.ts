@@ -548,8 +548,11 @@ export class RemoteBrowser {
 	}
 
 	private tabs(ctl: Controller): TabInfo[] {
-		// A PDF in tunelo's viewer is shown by its own file: address.
-		return [...ctl.pages.values()].map(({ targetId, url, title }) => ({ targetId, url: this.pdf.fileUrl(url) ?? url, title }));
+		// A PDF in tunelo's viewer is shown by its own file: address and named by its file.
+		return [...ctl.pages.values()].map(({ targetId, url, title }) => {
+			const file = this.pdf.fileUrl(url);
+			return file ? { targetId, url: file, title: decodeURIComponent(file.slice(file.lastIndexOf("/") + 1)) } : { targetId, url, title };
+		});
 	}
 
 	private used(session: BrowserSession): void {

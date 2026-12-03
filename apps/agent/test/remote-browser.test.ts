@@ -351,7 +351,7 @@ describe("the browser as a tab of the dock", () => {
 		const target = chrome.called("Page.navigate").at(-1)?.sessionId?.slice(1) ?? "";
 		// Devices are told the PDF's own address, so they show its path.
 		await link.request("v1", { case: "browserView", value: { takeoverId, targetId: "", on: true, maxWidth: 800, maxHeight: 600 } });
-		await until(() => of(link, "browserState").some((f) => f.body.case === "browserState" && f.body.value.tabs.some((tab) => tab.url === pathToFileURL(pdf).href)));
+		await until(() => of(link, "browserState").some((f) => f.body.case === "browserState" && f.body.value.tabs.some((tab) => tab.url === pathToFileURL(pdf).href && tab.title === "Hợp đồng.pdf")));
 
 		const answer = async (requestId: string, url: string) => {
 			chrome.requestPaused(target, requestId, url);
