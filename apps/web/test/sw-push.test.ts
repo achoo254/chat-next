@@ -235,6 +235,38 @@ describe("machine pushes", () => {
 		expect(openPath({ type: OPEN_PATH, path: "/ai/42/usage/x" })).toBeNull();
 	});
 
+	it("shows a metric board's alert apart, one per board, with no number, that focuses the app", async () => {
+		const alert = {
+			kind: "metric_alert",
+			title: "Chat",
+			body: "Bảng số liệu: một chỉ số biến động mạnh",
+			tag: "metric-alert:7",
+			silent: false,
+			ts: 1_800_000_000_000,
+		};
+		const sw = scope();
+		await sw.fire("push", pushOf(alert));
+		expect(sw.shown).toEqual([
+			{
+				title: "Chat",
+				options: {
+					body: alert.body,
+					tag: "metric-alert:7",
+					icon: NOTIFICATION_ICON,
+					silent: false,
+					renotify: true,
+					timestamp: alert.ts,
+					data: { chatId: 0, path: "" },
+				},
+			},
+		]);
+		expect(parseMachinePayload({ ...alert, tag: "metric-alert:x" })).toBeNull();
+		expect(parseMachinePayload({ ...alert, tag: "machine:7" })).toBeNull();
+		const closed = scope();
+		await closed.fire("notificationclick", clickOf({ chatId: 0, path: "" }));
+		expect(closed.opened).toEqual(["/"]);
+	});
+
 	it("shows a new device of the account apart, one per device, that opens the account's devices", async () => {
 		const added = {
 			kind: "account_device_added",

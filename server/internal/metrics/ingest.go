@@ -289,7 +289,9 @@ func (st *sourceState) saveItem(ctx context.Context, tx pgx.Tx, it Item, digest 
 // reread: the item was read before; edited: at another version.
 func (st *sourceState) writePoints(ctx context.Context, tx pgx.Tx, itemID, seq int64, points []newPoint, reread, edited bool) error {
 	kept := map[int64]bool{}
+	touched := map[int64][]time.Time{}
 	for _, p := range points {
+		touched[p.metricID] = append(touched[p.metricID], p.start)
 		var pointID int64
 		var old string
 		var owner *int64
@@ -300,11 +302,12 @@ func (st *sourceState) writePoints(ctx context.Context, tx pgx.Tx, itemID, seq i
 			p.metricID, st.ref.ID, p.start).Scan(&pointID, &old, &owner, &manual)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO metrics.points (metric_id, source_id, raw_item_id, period_start, value) VALUES ($1, $2, $3, $4, $5::text::numeric)`,
-				p.metricID, st.ref.ID, itemID, p.start, p.value); err != nil {
+			if err := tx.QueryRow(ctx, `
+				INSERT INTO metrics.points (metric_id, source_id, raw_item_id, period_start, value) VALUES ($1, $2, $3, $4, $5::text::numeric)
+				RETURNING id`, p.metricID, st.ref.ID, itemID, p.start, p.value).Scan(&pointID); err != nil {
 				return fmt.Errorf("metrics: write value: %w", err)
 			}
+			kept[pointID] = true
 			continue
 		case err != nil:
 			return fmt.Errorf("metrics: load value: %w", err)
@@ -336,27 +339,35 @@ func (st *sourceState) writePoints(ctx context.Context, tx pgx.Tx, itemID, seq i
 			}
 		}
 	}
-	if !reread {
-		return nil
-	}
-	// Values the item held and no longer does go (a manual value stays).
-	rows, err := tx.Query(ctx, `SELECT id FROM metrics.points WHERE raw_item_id = $1 AND NOT manual`, itemID)
-	if err != nil {
-		return fmt.Errorf("metrics: load item values: %w", err)
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-	if err != nil {
-		return fmt.Errorf("metrics: load item values: %w", err)
-	}
-	var stale []int64
-	for _, id := range ids {
-		if !kept[id] {
-			stale = append(stale, id)
+	if reread {
+		// Values the item held and no longer does go (a manual value stays).
+		keep := make([]int64, 0, len(kept))
+		for id := range kept {
+			keep = append(keep, id)
+		}
+		rows, err := tx.Query(ctx, `
+			DELETE FROM metrics.points WHERE raw_item_id = $1 AND NOT manual AND NOT (id = ANY($2))
+			RETURNING metric_id, period_start`, itemID, keep)
+		if err != nil {
+			return fmt.Errorf("metrics: drop stale values: %w", err)
+		}
+		for rows.Next() {
+			var metricID int64
+			var start time.Time
+			if err := rows.Scan(&metricID, &start); err != nil {
+				rows.Close()
+				return fmt.Errorf("metrics: drop stale values: %w", err)
+			}
+			touched[metricID] = append(touched[metricID], start)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("metrics: drop stale values: %w", err)
 		}
 	}
-	if len(stale) > 0 {
-		if _, err := tx.Exec(ctx, `DELETE FROM metrics.points WHERE id = ANY($1)`, stale); err != nil {
-			return fmt.Errorf("metrics: drop stale values: %w", err)
+	for metricID, starts := range touched {
+		if err := refreshConflicts(ctx, tx, metricID, starts); err != nil {
+			return err
 		}
 	}
 	return nil

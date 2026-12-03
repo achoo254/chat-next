@@ -54,6 +54,21 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
     cho mỗi chỉ số và nguồn: tin mới hơn ghi đè tin cũ hơn, giá trị nhập tay không bao giờ bị ghi đè.
   - `Message.metric_read` (đã đọc n số, hoặc chưa khớp) chỉ có trong lịch sử mà chủ của nguồn đọc chat đó tải; thành viên khác của cùng chat
     không bao giờ thấy.
+- **Danh mục chỉ số, xung đột, cộng dồn và cảnh báo (bổ sung 03/12/2026, phase 3).**
+  - Mỗi chỉ số có kỳ, đơn vị, cách cộng dồn (`aggregate`: `sum` hoặc `last`), quy tắc khi nguồn khác nhau (`prefer_source` hoặc `latest`),
+    mục tiêu, ngưỡng lệch giữa nguồn (mặc định 0,5%) và ngưỡng biến động (mặc định 30%). Đơn vị và kỳ chỉ đổi được khi chỉ số chưa có giá trị.
+    Gắn hay đổi trường của mẫu cho chỉ số thì bỏ giá trị cũ của nguồn đó (giá trị nhập tay giữ nguyên) và nguồn đọc lại tin cũ.
+  - Giá trị hiện của một kỳ theo quy tắc của chỉ số; hai nguồn lệch nhau quá ngưỡng ((lớn nhất − nhỏ nhất) / trị tuyệt đối lớn hơn) thì kỳ đó
+    có một dòng trong `metrics.conflicts`, giữ đúng sau mỗi lần ghi; Tổng quan và bộ lọc «Lệch giữa nguồn» dùng bảng này.
+  - Xem theo kỳ thô hơn kỳ của chỉ số thì cộng dồn theo `aggregate`; kỳ mịn hơn thì hiện kỳ của chính chỉ số. So kỳ trước, so cùng kỳ năm
+    trước là phần trăm; kỳ trước bằng 0 thì là «mới», không bao giờ là vô cực. Luỹ kế năm tính từ 1/1. Phần trăm mục tiêu chỉ có khi kỳ xem bằng
+    kỳ của chỉ số, hoặc chỉ số lấy giá trị cuối. Số cộng bằng số hữu tỉ chính xác, chỉ tỷ lệ phần trăm mới thành số thực.
+  - Nhập tay và sửa tay ghi `point_edits` với người sửa là chủ bảng; nguồn không bao giờ ghi đè giá trị nhập tay.
+  - Cảnh báo, mỗi lý do một dòng trong `metrics.alerts`, tự đóng khi hết lý do: nguồn im lặng quá `silence_after` (chưa đặt thì gấp đôi trung vị
+    khoảng cách giữa các mục gần nhất, cần ít nhất 3 mục; nguồn chuyển `silent` rồi về `ok`); biến động: kỳ mới nhất của chỉ số lệch kỳ liền
+    trước của chính nó từ ngưỡng trở lên (so tháng với tháng cho chỉ số theo tháng; điểm không có kỳ nên không xét); lỗi mẫu: hai mục gần nhất mà
+    mẫu nhận ra đều không khớp hoặc sai đơn vị. Cảnh báo mới được đẩy một lần qua Web Push sẵn có, chỉ nói loại cảnh báo, không số, không tên
+    bảng hay chỉ số; tắt được trong cài đặt bảng (`settings.alert_push`).
 
 ## Hệ quả
 

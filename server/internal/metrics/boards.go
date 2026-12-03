@@ -16,16 +16,6 @@ type Board struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// Metric is a metric of a board.
-type Metric struct {
-	ID     int64
-	Name   string
-	Unit   string
-	Period string
-	Pinned bool
-	Sort   int32
-}
-
 // ListBoards returns the owner's boards, oldest first.
 func (s *Service) ListBoards(ctx context.Context, owner int64) ([]Board, error) {
 	if err := s.check(owner); err != nil {
@@ -122,28 +112,4 @@ func (s *Service) DeleteBoard(ctx context.Context, owner, boardID int64) error {
 		}
 		return nil
 	})
-}
-
-// ListMetrics returns the metrics of a board of the owner: pinned first,
-// then by sort and id.
-func (s *Service) ListMetrics(ctx context.Context, owner, boardID int64) ([]Metric, error) {
-	var out []Metric
-	err := s.inBoard(ctx, owner, boardID, false, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `
-			SELECT id, name, unit, period, pinned, sort FROM metrics.metrics WHERE board_id = $1
-			ORDER BY pinned DESC, sort, id`, boardID)
-		if err != nil {
-			return fmt.Errorf("metrics: list metrics: %w", err)
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Metric, error) {
-			var m Metric
-			err := r.Scan(&m.ID, &m.Name, &m.Unit, &m.Period, &m.Pinned, &m.Sort)
-			return m, err
-		})
-		if err != nil {
-			return fmt.Errorf("metrics: list metrics: %w", err)
-		}
-		return nil
-	})
-	return out, err
 }

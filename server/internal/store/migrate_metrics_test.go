@@ -37,7 +37,8 @@ func TestMetricsMigration(t *testing.T) {
 		}
 		return n
 	}
-	const all = 11
+	// 11 tables up to 0106, 13 with conflicts and alerts (0107).
+	const all = 13
 	if n := tables(); n != all {
 		t.Fatalf("migrated: %d tables", n)
 	}
@@ -48,7 +49,7 @@ func TestMetricsMigration(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'metrics')`).Scan(&schema); err != nil || schema {
 		t.Fatalf("schema after down: %v %v", schema, err)
 	}
-	if _, err := provider.UpTo(ctx, 106); err != nil {
+	if _, err := provider.UpTo(ctx, 107); err != nil {
 		t.Fatalf("up: %v", err)
 	}
 	if n := tables(); n != all {
@@ -85,5 +86,23 @@ func TestMetricsMigration(t *testing.T) {
 	var chatID int64
 	if err := db.QueryRowContext(ctx, `SELECT chat_id FROM metrics.sources`).Scan(&chatID); err != nil || chatID != 42 {
 		t.Fatalf("chat source after the refused down: %d %v", chatID, err)
+	}
+
+	// An alert keeps 0107 from going down.
+	if _, err := provider.UpTo(ctx, 107); err != nil {
+		t.Fatalf("up to 107: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO metrics.alerts (board_id, kind, source_id) SELECT board_id, 'silence', id FROM metrics.sources WHERE chat_id = 42`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO metrics.alerts (board_id, kind) SELECT id, 'swing' FROM metrics.boards`); err == nil {
+		t.Fatal("a swing alert without a metric")
+	}
+	if _, err := provider.DownTo(ctx, 106); err == nil {
+		t.Fatal("went down with an alert")
+	}
+	if n := tables(); n != all {
+		t.Fatalf("tables after the refused down: %d", n)
 	}
 }

@@ -66,6 +66,45 @@ const (
 	// MetricsServiceListMetricRawItemsProcedure is the fully-qualified name of the MetricsService's
 	// ListMetricRawItems RPC.
 	MetricsServiceListMetricRawItemsProcedure = "/app.v1.MetricsService/ListMetricRawItems"
+	// MetricsServiceListBoardMetricsProcedure is the fully-qualified name of the MetricsService's
+	// ListBoardMetrics RPC.
+	MetricsServiceListBoardMetricsProcedure = "/app.v1.MetricsService/ListBoardMetrics"
+	// MetricsServiceCreateBoardMetricProcedure is the fully-qualified name of the MetricsService's
+	// CreateBoardMetric RPC.
+	MetricsServiceCreateBoardMetricProcedure = "/app.v1.MetricsService/CreateBoardMetric"
+	// MetricsServiceUpdateBoardMetricProcedure is the fully-qualified name of the MetricsService's
+	// UpdateBoardMetric RPC.
+	MetricsServiceUpdateBoardMetricProcedure = "/app.v1.MetricsService/UpdateBoardMetric"
+	// MetricsServiceDeleteBoardMetricProcedure is the fully-qualified name of the MetricsService's
+	// DeleteBoardMetric RPC.
+	MetricsServiceDeleteBoardMetricProcedure = "/app.v1.MetricsService/DeleteBoardMetric"
+	// MetricsServiceSetMetricBindingProcedure is the fully-qualified name of the MetricsService's
+	// SetMetricBinding RPC.
+	MetricsServiceSetMetricBindingProcedure = "/app.v1.MetricsService/SetMetricBinding"
+	// MetricsServiceDeleteMetricBindingProcedure is the fully-qualified name of the MetricsService's
+	// DeleteMetricBinding RPC.
+	MetricsServiceDeleteMetricBindingProcedure = "/app.v1.MetricsService/DeleteMetricBinding"
+	// MetricsServiceGetMetricOverviewProcedure is the fully-qualified name of the MetricsService's
+	// GetMetricOverview RPC.
+	MetricsServiceGetMetricOverviewProcedure = "/app.v1.MetricsService/GetMetricOverview"
+	// MetricsServiceListMetricPointsProcedure is the fully-qualified name of the MetricsService's
+	// ListMetricPoints RPC.
+	MetricsServiceListMetricPointsProcedure = "/app.v1.MetricsService/ListMetricPoints"
+	// MetricsServiceSetMetricPointProcedure is the fully-qualified name of the MetricsService's
+	// SetMetricPoint RPC.
+	MetricsServiceSetMetricPointProcedure = "/app.v1.MetricsService/SetMetricPoint"
+	// MetricsServiceListMetricPointEditsProcedure is the fully-qualified name of the MetricsService's
+	// ListMetricPointEdits RPC.
+	MetricsServiceListMetricPointEditsProcedure = "/app.v1.MetricsService/ListMetricPointEdits"
+	// MetricsServiceListMetricAlertsProcedure is the fully-qualified name of the MetricsService's
+	// ListMetricAlerts RPC.
+	MetricsServiceListMetricAlertsProcedure = "/app.v1.MetricsService/ListMetricAlerts"
+	// MetricsServiceGetMetricBoardSettingsProcedure is the fully-qualified name of the MetricsService's
+	// GetMetricBoardSettings RPC.
+	MetricsServiceGetMetricBoardSettingsProcedure = "/app.v1.MetricsService/GetMetricBoardSettings"
+	// MetricsServiceUpdateMetricBoardSettingsProcedure is the fully-qualified name of the
+	// MetricsService's UpdateMetricBoardSettings RPC.
+	MetricsServiceUpdateMetricBoardSettingsProcedure = "/app.v1.MetricsService/UpdateMetricBoardSettings"
 )
 
 // MetricsServiceClient is a client for the app.v1.MetricsService service.
@@ -97,6 +136,37 @@ type MetricsServiceClient interface {
 	// What the source received, newest first, by reference only: never the
 	// text of a message.
 	ListMetricRawItems(context.Context, *connect.Request[v1.ListMetricRawItemsRequest]) (*connect.Response[v1.ListMetricRawItemsResponse], error)
+	// The metrics of a board with their bindings: pinned first, then by sort.
+	ListBoardMetrics(context.Context, *connect.Request[v1.ListBoardMetricsRequest]) (*connect.Response[v1.ListBoardMetricsResponse], error)
+	CreateBoardMetric(context.Context, *connect.Request[v1.CreateBoardMetricRequest]) (*connect.Response[v1.CreateBoardMetricResponse], error)
+	// Replaces the settings of a metric. Its unit and period change only
+	// while it holds no value (metrics_invalid otherwise).
+	UpdateBoardMetric(context.Context, *connect.Request[v1.UpdateBoardMetricRequest]) (*connect.Response[v1.UpdateBoardMetricResponse], error)
+	// Deletes a metric with its bindings, values, conflicts and alerts.
+	DeleteBoardMetric(context.Context, *connect.Request[v1.DeleteBoardMetricRequest]) (*connect.Response[v1.DeleteBoardMetricResponse], error)
+	// Binds a metric to a field of a template of a source of its board,
+	// replacing that source's binding. The values that source gave the
+	// metric go (values typed by hand stay) and the source reads its
+	// messages again.
+	SetMetricBinding(context.Context, *connect.Request[v1.SetMetricBindingRequest]) (*connect.Response[v1.SetMetricBindingResponse], error)
+	// Unbinds a metric from a source; the values that source gave it go.
+	DeleteMetricBinding(context.Context, *connect.Request[v1.DeleteMetricBindingRequest]) (*connect.Response[v1.DeleteMetricBindingResponse], error)
+	// The metrics of a board over one period (day, week, month or quarter),
+	// with each source's value, changes, year to date, target and the open
+	// alerts.
+	GetMetricOverview(context.Context, *connect.Request[v1.GetMetricOverviewRequest]) (*connect.Response[v1.GetMetricOverviewResponse], error)
+	// The stored values of a board, the latest period first, filtered by
+	// metric, source, period and conflicts («Lệch giữa nguồn»).
+	ListMetricPoints(context.Context, *connect.Request[v1.ListMetricPointsRequest]) (*connect.Response[v1.ListMetricPointsResponse], error)
+	// Types a value by hand. A source never overwrites it; changing a stored
+	// value is recorded (ListMetricPointEdits).
+	SetMetricPoint(context.Context, *connect.Request[v1.SetMetricPointRequest]) (*connect.Response[v1.SetMetricPointResponse], error)
+	// The changes of a value, the latest first.
+	ListMetricPointEdits(context.Context, *connect.Request[v1.ListMetricPointEditsRequest]) (*connect.Response[v1.ListMetricPointEditsResponse], error)
+	// The alerts of a board, the latest first.
+	ListMetricAlerts(context.Context, *connect.Request[v1.ListMetricAlertsRequest]) (*connect.Response[v1.ListMetricAlertsResponse], error)
+	GetMetricBoardSettings(context.Context, *connect.Request[v1.GetMetricBoardSettingsRequest]) (*connect.Response[v1.GetMetricBoardSettingsResponse], error)
+	UpdateMetricBoardSettings(context.Context, *connect.Request[v1.UpdateMetricBoardSettingsRequest]) (*connect.Response[v1.UpdateMetricBoardSettingsResponse], error)
 }
 
 // NewMetricsServiceClient constructs a client for the app.v1.MetricsService service. By default, it
@@ -176,22 +246,113 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(metricsServiceMethods.ByName("ListMetricRawItems")),
 			connect.WithClientOptions(opts...),
 		),
+		listBoardMetrics: connect.NewClient[v1.ListBoardMetricsRequest, v1.ListBoardMetricsResponse](
+			httpClient,
+			baseURL+MetricsServiceListBoardMetricsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListBoardMetrics")),
+			connect.WithClientOptions(opts...),
+		),
+		createBoardMetric: connect.NewClient[v1.CreateBoardMetricRequest, v1.CreateBoardMetricResponse](
+			httpClient,
+			baseURL+MetricsServiceCreateBoardMetricProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("CreateBoardMetric")),
+			connect.WithClientOptions(opts...),
+		),
+		updateBoardMetric: connect.NewClient[v1.UpdateBoardMetricRequest, v1.UpdateBoardMetricResponse](
+			httpClient,
+			baseURL+MetricsServiceUpdateBoardMetricProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("UpdateBoardMetric")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteBoardMetric: connect.NewClient[v1.DeleteBoardMetricRequest, v1.DeleteBoardMetricResponse](
+			httpClient,
+			baseURL+MetricsServiceDeleteBoardMetricProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("DeleteBoardMetric")),
+			connect.WithClientOptions(opts...),
+		),
+		setMetricBinding: connect.NewClient[v1.SetMetricBindingRequest, v1.SetMetricBindingResponse](
+			httpClient,
+			baseURL+MetricsServiceSetMetricBindingProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("SetMetricBinding")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMetricBinding: connect.NewClient[v1.DeleteMetricBindingRequest, v1.DeleteMetricBindingResponse](
+			httpClient,
+			baseURL+MetricsServiceDeleteMetricBindingProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("DeleteMetricBinding")),
+			connect.WithClientOptions(opts...),
+		),
+		getMetricOverview: connect.NewClient[v1.GetMetricOverviewRequest, v1.GetMetricOverviewResponse](
+			httpClient,
+			baseURL+MetricsServiceGetMetricOverviewProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("GetMetricOverview")),
+			connect.WithClientOptions(opts...),
+		),
+		listMetricPoints: connect.NewClient[v1.ListMetricPointsRequest, v1.ListMetricPointsResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricPointsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricPoints")),
+			connect.WithClientOptions(opts...),
+		),
+		setMetricPoint: connect.NewClient[v1.SetMetricPointRequest, v1.SetMetricPointResponse](
+			httpClient,
+			baseURL+MetricsServiceSetMetricPointProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("SetMetricPoint")),
+			connect.WithClientOptions(opts...),
+		),
+		listMetricPointEdits: connect.NewClient[v1.ListMetricPointEditsRequest, v1.ListMetricPointEditsResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricPointEditsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricPointEdits")),
+			connect.WithClientOptions(opts...),
+		),
+		listMetricAlerts: connect.NewClient[v1.ListMetricAlertsRequest, v1.ListMetricAlertsResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricAlertsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricAlerts")),
+			connect.WithClientOptions(opts...),
+		),
+		getMetricBoardSettings: connect.NewClient[v1.GetMetricBoardSettingsRequest, v1.GetMetricBoardSettingsResponse](
+			httpClient,
+			baseURL+MetricsServiceGetMetricBoardSettingsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("GetMetricBoardSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		updateMetricBoardSettings: connect.NewClient[v1.UpdateMetricBoardSettingsRequest, v1.UpdateMetricBoardSettingsResponse](
+			httpClient,
+			baseURL+MetricsServiceUpdateMetricBoardSettingsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("UpdateMetricBoardSettings")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // metricsServiceClient implements MetricsServiceClient.
 type metricsServiceClient struct {
-	getMetricsStatus      *connect.Client[v1.GetMetricsStatusRequest, v1.GetMetricsStatusResponse]
-	listMetricBoards      *connect.Client[v1.ListMetricBoardsRequest, v1.ListMetricBoardsResponse]
-	createMetricBoard     *connect.Client[v1.CreateMetricBoardRequest, v1.CreateMetricBoardResponse]
-	renameMetricBoard     *connect.Client[v1.RenameMetricBoardRequest, v1.RenameMetricBoardResponse]
-	deleteMetricBoard     *connect.Client[v1.DeleteMetricBoardRequest, v1.DeleteMetricBoardResponse]
-	listMetricSources     *connect.Client[v1.ListMetricSourcesRequest, v1.ListMetricSourcesResponse]
-	createMetricSource    *connect.Client[v1.CreateMetricSourceRequest, v1.CreateMetricSourceResponse]
-	listMetricTemplates   *connect.Client[v1.ListMetricTemplatesRequest, v1.ListMetricTemplatesResponse]
-	createMetricTemplate  *connect.Client[v1.CreateMetricTemplateRequest, v1.CreateMetricTemplateResponse]
-	previewMetricTemplate *connect.Client[v1.PreviewMetricTemplateRequest, v1.PreviewMetricTemplateResponse]
-	listMetricRawItems    *connect.Client[v1.ListMetricRawItemsRequest, v1.ListMetricRawItemsResponse]
+	getMetricsStatus          *connect.Client[v1.GetMetricsStatusRequest, v1.GetMetricsStatusResponse]
+	listMetricBoards          *connect.Client[v1.ListMetricBoardsRequest, v1.ListMetricBoardsResponse]
+	createMetricBoard         *connect.Client[v1.CreateMetricBoardRequest, v1.CreateMetricBoardResponse]
+	renameMetricBoard         *connect.Client[v1.RenameMetricBoardRequest, v1.RenameMetricBoardResponse]
+	deleteMetricBoard         *connect.Client[v1.DeleteMetricBoardRequest, v1.DeleteMetricBoardResponse]
+	listMetricSources         *connect.Client[v1.ListMetricSourcesRequest, v1.ListMetricSourcesResponse]
+	createMetricSource        *connect.Client[v1.CreateMetricSourceRequest, v1.CreateMetricSourceResponse]
+	listMetricTemplates       *connect.Client[v1.ListMetricTemplatesRequest, v1.ListMetricTemplatesResponse]
+	createMetricTemplate      *connect.Client[v1.CreateMetricTemplateRequest, v1.CreateMetricTemplateResponse]
+	previewMetricTemplate     *connect.Client[v1.PreviewMetricTemplateRequest, v1.PreviewMetricTemplateResponse]
+	listMetricRawItems        *connect.Client[v1.ListMetricRawItemsRequest, v1.ListMetricRawItemsResponse]
+	listBoardMetrics          *connect.Client[v1.ListBoardMetricsRequest, v1.ListBoardMetricsResponse]
+	createBoardMetric         *connect.Client[v1.CreateBoardMetricRequest, v1.CreateBoardMetricResponse]
+	updateBoardMetric         *connect.Client[v1.UpdateBoardMetricRequest, v1.UpdateBoardMetricResponse]
+	deleteBoardMetric         *connect.Client[v1.DeleteBoardMetricRequest, v1.DeleteBoardMetricResponse]
+	setMetricBinding          *connect.Client[v1.SetMetricBindingRequest, v1.SetMetricBindingResponse]
+	deleteMetricBinding       *connect.Client[v1.DeleteMetricBindingRequest, v1.DeleteMetricBindingResponse]
+	getMetricOverview         *connect.Client[v1.GetMetricOverviewRequest, v1.GetMetricOverviewResponse]
+	listMetricPoints          *connect.Client[v1.ListMetricPointsRequest, v1.ListMetricPointsResponse]
+	setMetricPoint            *connect.Client[v1.SetMetricPointRequest, v1.SetMetricPointResponse]
+	listMetricPointEdits      *connect.Client[v1.ListMetricPointEditsRequest, v1.ListMetricPointEditsResponse]
+	listMetricAlerts          *connect.Client[v1.ListMetricAlertsRequest, v1.ListMetricAlertsResponse]
+	getMetricBoardSettings    *connect.Client[v1.GetMetricBoardSettingsRequest, v1.GetMetricBoardSettingsResponse]
+	updateMetricBoardSettings *connect.Client[v1.UpdateMetricBoardSettingsRequest, v1.UpdateMetricBoardSettingsResponse]
 }
 
 // GetMetricsStatus calls app.v1.MetricsService.GetMetricsStatus.
@@ -249,6 +410,71 @@ func (c *metricsServiceClient) ListMetricRawItems(ctx context.Context, req *conn
 	return c.listMetricRawItems.CallUnary(ctx, req)
 }
 
+// ListBoardMetrics calls app.v1.MetricsService.ListBoardMetrics.
+func (c *metricsServiceClient) ListBoardMetrics(ctx context.Context, req *connect.Request[v1.ListBoardMetricsRequest]) (*connect.Response[v1.ListBoardMetricsResponse], error) {
+	return c.listBoardMetrics.CallUnary(ctx, req)
+}
+
+// CreateBoardMetric calls app.v1.MetricsService.CreateBoardMetric.
+func (c *metricsServiceClient) CreateBoardMetric(ctx context.Context, req *connect.Request[v1.CreateBoardMetricRequest]) (*connect.Response[v1.CreateBoardMetricResponse], error) {
+	return c.createBoardMetric.CallUnary(ctx, req)
+}
+
+// UpdateBoardMetric calls app.v1.MetricsService.UpdateBoardMetric.
+func (c *metricsServiceClient) UpdateBoardMetric(ctx context.Context, req *connect.Request[v1.UpdateBoardMetricRequest]) (*connect.Response[v1.UpdateBoardMetricResponse], error) {
+	return c.updateBoardMetric.CallUnary(ctx, req)
+}
+
+// DeleteBoardMetric calls app.v1.MetricsService.DeleteBoardMetric.
+func (c *metricsServiceClient) DeleteBoardMetric(ctx context.Context, req *connect.Request[v1.DeleteBoardMetricRequest]) (*connect.Response[v1.DeleteBoardMetricResponse], error) {
+	return c.deleteBoardMetric.CallUnary(ctx, req)
+}
+
+// SetMetricBinding calls app.v1.MetricsService.SetMetricBinding.
+func (c *metricsServiceClient) SetMetricBinding(ctx context.Context, req *connect.Request[v1.SetMetricBindingRequest]) (*connect.Response[v1.SetMetricBindingResponse], error) {
+	return c.setMetricBinding.CallUnary(ctx, req)
+}
+
+// DeleteMetricBinding calls app.v1.MetricsService.DeleteMetricBinding.
+func (c *metricsServiceClient) DeleteMetricBinding(ctx context.Context, req *connect.Request[v1.DeleteMetricBindingRequest]) (*connect.Response[v1.DeleteMetricBindingResponse], error) {
+	return c.deleteMetricBinding.CallUnary(ctx, req)
+}
+
+// GetMetricOverview calls app.v1.MetricsService.GetMetricOverview.
+func (c *metricsServiceClient) GetMetricOverview(ctx context.Context, req *connect.Request[v1.GetMetricOverviewRequest]) (*connect.Response[v1.GetMetricOverviewResponse], error) {
+	return c.getMetricOverview.CallUnary(ctx, req)
+}
+
+// ListMetricPoints calls app.v1.MetricsService.ListMetricPoints.
+func (c *metricsServiceClient) ListMetricPoints(ctx context.Context, req *connect.Request[v1.ListMetricPointsRequest]) (*connect.Response[v1.ListMetricPointsResponse], error) {
+	return c.listMetricPoints.CallUnary(ctx, req)
+}
+
+// SetMetricPoint calls app.v1.MetricsService.SetMetricPoint.
+func (c *metricsServiceClient) SetMetricPoint(ctx context.Context, req *connect.Request[v1.SetMetricPointRequest]) (*connect.Response[v1.SetMetricPointResponse], error) {
+	return c.setMetricPoint.CallUnary(ctx, req)
+}
+
+// ListMetricPointEdits calls app.v1.MetricsService.ListMetricPointEdits.
+func (c *metricsServiceClient) ListMetricPointEdits(ctx context.Context, req *connect.Request[v1.ListMetricPointEditsRequest]) (*connect.Response[v1.ListMetricPointEditsResponse], error) {
+	return c.listMetricPointEdits.CallUnary(ctx, req)
+}
+
+// ListMetricAlerts calls app.v1.MetricsService.ListMetricAlerts.
+func (c *metricsServiceClient) ListMetricAlerts(ctx context.Context, req *connect.Request[v1.ListMetricAlertsRequest]) (*connect.Response[v1.ListMetricAlertsResponse], error) {
+	return c.listMetricAlerts.CallUnary(ctx, req)
+}
+
+// GetMetricBoardSettings calls app.v1.MetricsService.GetMetricBoardSettings.
+func (c *metricsServiceClient) GetMetricBoardSettings(ctx context.Context, req *connect.Request[v1.GetMetricBoardSettingsRequest]) (*connect.Response[v1.GetMetricBoardSettingsResponse], error) {
+	return c.getMetricBoardSettings.CallUnary(ctx, req)
+}
+
+// UpdateMetricBoardSettings calls app.v1.MetricsService.UpdateMetricBoardSettings.
+func (c *metricsServiceClient) UpdateMetricBoardSettings(ctx context.Context, req *connect.Request[v1.UpdateMetricBoardSettingsRequest]) (*connect.Response[v1.UpdateMetricBoardSettingsResponse], error) {
+	return c.updateMetricBoardSettings.CallUnary(ctx, req)
+}
+
 // MetricsServiceHandler is an implementation of the app.v1.MetricsService service.
 type MetricsServiceHandler interface {
 	// Whether metric boards are open to this user here.
@@ -278,6 +504,37 @@ type MetricsServiceHandler interface {
 	// What the source received, newest first, by reference only: never the
 	// text of a message.
 	ListMetricRawItems(context.Context, *connect.Request[v1.ListMetricRawItemsRequest]) (*connect.Response[v1.ListMetricRawItemsResponse], error)
+	// The metrics of a board with their bindings: pinned first, then by sort.
+	ListBoardMetrics(context.Context, *connect.Request[v1.ListBoardMetricsRequest]) (*connect.Response[v1.ListBoardMetricsResponse], error)
+	CreateBoardMetric(context.Context, *connect.Request[v1.CreateBoardMetricRequest]) (*connect.Response[v1.CreateBoardMetricResponse], error)
+	// Replaces the settings of a metric. Its unit and period change only
+	// while it holds no value (metrics_invalid otherwise).
+	UpdateBoardMetric(context.Context, *connect.Request[v1.UpdateBoardMetricRequest]) (*connect.Response[v1.UpdateBoardMetricResponse], error)
+	// Deletes a metric with its bindings, values, conflicts and alerts.
+	DeleteBoardMetric(context.Context, *connect.Request[v1.DeleteBoardMetricRequest]) (*connect.Response[v1.DeleteBoardMetricResponse], error)
+	// Binds a metric to a field of a template of a source of its board,
+	// replacing that source's binding. The values that source gave the
+	// metric go (values typed by hand stay) and the source reads its
+	// messages again.
+	SetMetricBinding(context.Context, *connect.Request[v1.SetMetricBindingRequest]) (*connect.Response[v1.SetMetricBindingResponse], error)
+	// Unbinds a metric from a source; the values that source gave it go.
+	DeleteMetricBinding(context.Context, *connect.Request[v1.DeleteMetricBindingRequest]) (*connect.Response[v1.DeleteMetricBindingResponse], error)
+	// The metrics of a board over one period (day, week, month or quarter),
+	// with each source's value, changes, year to date, target and the open
+	// alerts.
+	GetMetricOverview(context.Context, *connect.Request[v1.GetMetricOverviewRequest]) (*connect.Response[v1.GetMetricOverviewResponse], error)
+	// The stored values of a board, the latest period first, filtered by
+	// metric, source, period and conflicts («Lệch giữa nguồn»).
+	ListMetricPoints(context.Context, *connect.Request[v1.ListMetricPointsRequest]) (*connect.Response[v1.ListMetricPointsResponse], error)
+	// Types a value by hand. A source never overwrites it; changing a stored
+	// value is recorded (ListMetricPointEdits).
+	SetMetricPoint(context.Context, *connect.Request[v1.SetMetricPointRequest]) (*connect.Response[v1.SetMetricPointResponse], error)
+	// The changes of a value, the latest first.
+	ListMetricPointEdits(context.Context, *connect.Request[v1.ListMetricPointEditsRequest]) (*connect.Response[v1.ListMetricPointEditsResponse], error)
+	// The alerts of a board, the latest first.
+	ListMetricAlerts(context.Context, *connect.Request[v1.ListMetricAlertsRequest]) (*connect.Response[v1.ListMetricAlertsResponse], error)
+	GetMetricBoardSettings(context.Context, *connect.Request[v1.GetMetricBoardSettingsRequest]) (*connect.Response[v1.GetMetricBoardSettingsResponse], error)
+	UpdateMetricBoardSettings(context.Context, *connect.Request[v1.UpdateMetricBoardSettingsRequest]) (*connect.Response[v1.UpdateMetricBoardSettingsResponse], error)
 }
 
 // NewMetricsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -353,6 +610,84 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 		connect.WithSchema(metricsServiceMethods.ByName("ListMetricRawItems")),
 		connect.WithHandlerOptions(opts...),
 	)
+	metricsServiceListBoardMetricsHandler := connect.NewUnaryHandler(
+		MetricsServiceListBoardMetricsProcedure,
+		svc.ListBoardMetrics,
+		connect.WithSchema(metricsServiceMethods.ByName("ListBoardMetrics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceCreateBoardMetricHandler := connect.NewUnaryHandler(
+		MetricsServiceCreateBoardMetricProcedure,
+		svc.CreateBoardMetric,
+		connect.WithSchema(metricsServiceMethods.ByName("CreateBoardMetric")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceUpdateBoardMetricHandler := connect.NewUnaryHandler(
+		MetricsServiceUpdateBoardMetricProcedure,
+		svc.UpdateBoardMetric,
+		connect.WithSchema(metricsServiceMethods.ByName("UpdateBoardMetric")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceDeleteBoardMetricHandler := connect.NewUnaryHandler(
+		MetricsServiceDeleteBoardMetricProcedure,
+		svc.DeleteBoardMetric,
+		connect.WithSchema(metricsServiceMethods.ByName("DeleteBoardMetric")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceSetMetricBindingHandler := connect.NewUnaryHandler(
+		MetricsServiceSetMetricBindingProcedure,
+		svc.SetMetricBinding,
+		connect.WithSchema(metricsServiceMethods.ByName("SetMetricBinding")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceDeleteMetricBindingHandler := connect.NewUnaryHandler(
+		MetricsServiceDeleteMetricBindingProcedure,
+		svc.DeleteMetricBinding,
+		connect.WithSchema(metricsServiceMethods.ByName("DeleteMetricBinding")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceGetMetricOverviewHandler := connect.NewUnaryHandler(
+		MetricsServiceGetMetricOverviewProcedure,
+		svc.GetMetricOverview,
+		connect.WithSchema(metricsServiceMethods.ByName("GetMetricOverview")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListMetricPointsHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricPointsProcedure,
+		svc.ListMetricPoints,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricPoints")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceSetMetricPointHandler := connect.NewUnaryHandler(
+		MetricsServiceSetMetricPointProcedure,
+		svc.SetMetricPoint,
+		connect.WithSchema(metricsServiceMethods.ByName("SetMetricPoint")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListMetricPointEditsHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricPointEditsProcedure,
+		svc.ListMetricPointEdits,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricPointEdits")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListMetricAlertsHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricAlertsProcedure,
+		svc.ListMetricAlerts,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricAlerts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceGetMetricBoardSettingsHandler := connect.NewUnaryHandler(
+		MetricsServiceGetMetricBoardSettingsProcedure,
+		svc.GetMetricBoardSettings,
+		connect.WithSchema(metricsServiceMethods.ByName("GetMetricBoardSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceUpdateMetricBoardSettingsHandler := connect.NewUnaryHandler(
+		MetricsServiceUpdateMetricBoardSettingsProcedure,
+		svc.UpdateMetricBoardSettings,
+		connect.WithSchema(metricsServiceMethods.ByName("UpdateMetricBoardSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.MetricsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MetricsServiceGetMetricsStatusProcedure:
@@ -377,6 +712,32 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 			metricsServicePreviewMetricTemplateHandler.ServeHTTP(w, r)
 		case MetricsServiceListMetricRawItemsProcedure:
 			metricsServiceListMetricRawItemsHandler.ServeHTTP(w, r)
+		case MetricsServiceListBoardMetricsProcedure:
+			metricsServiceListBoardMetricsHandler.ServeHTTP(w, r)
+		case MetricsServiceCreateBoardMetricProcedure:
+			metricsServiceCreateBoardMetricHandler.ServeHTTP(w, r)
+		case MetricsServiceUpdateBoardMetricProcedure:
+			metricsServiceUpdateBoardMetricHandler.ServeHTTP(w, r)
+		case MetricsServiceDeleteBoardMetricProcedure:
+			metricsServiceDeleteBoardMetricHandler.ServeHTTP(w, r)
+		case MetricsServiceSetMetricBindingProcedure:
+			metricsServiceSetMetricBindingHandler.ServeHTTP(w, r)
+		case MetricsServiceDeleteMetricBindingProcedure:
+			metricsServiceDeleteMetricBindingHandler.ServeHTTP(w, r)
+		case MetricsServiceGetMetricOverviewProcedure:
+			metricsServiceGetMetricOverviewHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricPointsProcedure:
+			metricsServiceListMetricPointsHandler.ServeHTTP(w, r)
+		case MetricsServiceSetMetricPointProcedure:
+			metricsServiceSetMetricPointHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricPointEditsProcedure:
+			metricsServiceListMetricPointEditsHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricAlertsProcedure:
+			metricsServiceListMetricAlertsHandler.ServeHTTP(w, r)
+		case MetricsServiceGetMetricBoardSettingsProcedure:
+			metricsServiceGetMetricBoardSettingsHandler.ServeHTTP(w, r)
+		case MetricsServiceUpdateMetricBoardSettingsProcedure:
+			metricsServiceUpdateMetricBoardSettingsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -428,4 +789,56 @@ func (UnimplementedMetricsServiceHandler) PreviewMetricTemplate(context.Context,
 
 func (UnimplementedMetricsServiceHandler) ListMetricRawItems(context.Context, *connect.Request[v1.ListMetricRawItemsRequest]) (*connect.Response[v1.ListMetricRawItemsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricRawItems is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListBoardMetrics(context.Context, *connect.Request[v1.ListBoardMetricsRequest]) (*connect.Response[v1.ListBoardMetricsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListBoardMetrics is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) CreateBoardMetric(context.Context, *connect.Request[v1.CreateBoardMetricRequest]) (*connect.Response[v1.CreateBoardMetricResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.CreateBoardMetric is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) UpdateBoardMetric(context.Context, *connect.Request[v1.UpdateBoardMetricRequest]) (*connect.Response[v1.UpdateBoardMetricResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.UpdateBoardMetric is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) DeleteBoardMetric(context.Context, *connect.Request[v1.DeleteBoardMetricRequest]) (*connect.Response[v1.DeleteBoardMetricResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.DeleteBoardMetric is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) SetMetricBinding(context.Context, *connect.Request[v1.SetMetricBindingRequest]) (*connect.Response[v1.SetMetricBindingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.SetMetricBinding is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) DeleteMetricBinding(context.Context, *connect.Request[v1.DeleteMetricBindingRequest]) (*connect.Response[v1.DeleteMetricBindingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.DeleteMetricBinding is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) GetMetricOverview(context.Context, *connect.Request[v1.GetMetricOverviewRequest]) (*connect.Response[v1.GetMetricOverviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.GetMetricOverview is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricPoints(context.Context, *connect.Request[v1.ListMetricPointsRequest]) (*connect.Response[v1.ListMetricPointsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricPoints is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) SetMetricPoint(context.Context, *connect.Request[v1.SetMetricPointRequest]) (*connect.Response[v1.SetMetricPointResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.SetMetricPoint is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricPointEdits(context.Context, *connect.Request[v1.ListMetricPointEditsRequest]) (*connect.Response[v1.ListMetricPointEditsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricPointEdits is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricAlerts(context.Context, *connect.Request[v1.ListMetricAlertsRequest]) (*connect.Response[v1.ListMetricAlertsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricAlerts is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) GetMetricBoardSettings(context.Context, *connect.Request[v1.GetMetricBoardSettingsRequest]) (*connect.Response[v1.GetMetricBoardSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.GetMetricBoardSettings is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) UpdateMetricBoardSettings(context.Context, *connect.Request[v1.UpdateMetricBoardSettingsRequest]) (*connect.Response[v1.UpdateMetricBoardSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.UpdateMetricBoardSettings is not implemented"))
 }

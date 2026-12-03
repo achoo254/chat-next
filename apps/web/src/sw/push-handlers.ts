@@ -19,6 +19,9 @@
 //   "account-device:<id>", one per device key): names the device and its
 //   platform; a click opens the machines settings with the account's
 //   devices (/ai/machines), where it can be revoked.
+// - a new alert of a metric board (payload kind "metric_alert", tag
+//   "metric-alert:<board>", one per board): names the kind of alert only,
+//   never a number; a click focuses the app (or opens it on "/").
 // - pushsubscriptionchange: the browser renewed the subscription; register
 //   the new one for the session (the cookie rides along) over Connect JSON.
 //
@@ -131,7 +134,7 @@ export function parsePayload(raw: unknown): PushPayload | null {
 	};
 }
 
-/** A machine's "needs you" or usage hint push (kind "machine"), or a new device of the account (kind "account_device_added"). */
+/** A machine's "needs you" or usage hint push (kind "machine"), a new device of the account (kind "account_device_added"), or a metric board's alert (kind "metric_alert"). */
 export interface MachinePushPayload {
 	/** 0 for a new device of the account. */
 	readonly machineId: number;
@@ -166,11 +169,29 @@ function parseAccountDevicePayload(raw: Record<string, unknown>): MachinePushPay
 	};
 }
 
+const METRIC_ALERT_TAG = /^metric-alert:[1-9][0-9]{0,15}$/;
+
+/** Reads a metric board's alert push; null when it is not one. Its path is empty: a click focuses the app. */
+function parseMetricAlertPayload(raw: Record<string, unknown>): MachinePushPayload | null {
+	const { title, body, tag, ts } = raw;
+	if (typeof title !== "string" || typeof body !== "string" || typeof tag !== "string" || !METRIC_ALERT_TAG.test(tag)) return null;
+	return {
+		machineId: 0,
+		sessionId: "",
+		title,
+		body,
+		tag,
+		timestamp: typeof ts === "number" && Number.isFinite(ts) ? ts : Date.now(),
+		path: "",
+	};
+}
+
 /** Reads a machine payload (or a new device of the account); null when it is not one. */
 export function parseMachinePayload(raw: unknown): MachinePushPayload | null {
 	if (typeof raw !== "object" || raw === null) return null;
 	const { kind, machine_id: machineId, session_id: sessionId, title, body, tag, ts } = raw as Record<string, unknown>;
 	if (kind === "account_device_added") return parseAccountDevicePayload(raw as Record<string, unknown>);
+	if (kind === "metric_alert") return parseMetricAlertPayload(raw as Record<string, unknown>);
 	if (kind !== "machine") return null;
 	if (typeof machineId !== "number" || !Number.isSafeInteger(machineId) || machineId <= 0) return null;
 	if (typeof title !== "string" || typeof body !== "string") return null;

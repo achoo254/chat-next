@@ -209,6 +209,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	if metricsSvc != nil {
 		chatSvc.SetMetricReads(metricsSvc)
+		metricsSvc.SetAlertNotifier(pushSvc)
 	}
 	chatSvc.SetCommitObserver(func() {
 		botUpdates.Kick()

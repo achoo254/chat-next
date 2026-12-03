@@ -279,6 +279,25 @@ func (s *Service) NotifyInbox(ctx context.Context, userID int64, n InboxNotice) 
 	return len(targets), nil
 }
 
+// NotifyMetricAlert queues a metric board's alert push to every push
+// registration of the user whose session is still usable, as NotifyUser.
+func (s *Service) NotifyMetricAlert(ctx context.Context, userID int64, n MetricAlertNotice) (int, error) {
+	if s.queue == nil {
+		return 0, nil
+	}
+	targets, err := s.userTargets(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("push: notify metric alert: %w", err)
+	}
+	if n.At.IsZero() {
+		n.At = s.now()
+	}
+	for _, t := range targets {
+		s.queue.add(job{target: t, notification: s.metricAlertNotification(n, t.Locale)})
+	}
+	return len(targets), nil
+}
+
 // userTargets are the push registrations of the user whose session is still
 // usable (the conditions of chat.PushTargets: not revoked, idle less than
 // SessionIdleTimeout, younger than SessionMaxAge).

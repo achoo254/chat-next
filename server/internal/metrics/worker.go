@@ -94,7 +94,7 @@ func (y *syncer) pass(ctx context.Context, full bool) error {
 		pendingIDs = append(pendingIDs, id)
 	}
 	rows, err := y.s.pool.Query(ctx, `
-		SELECT s.id, coalesce(s.chat_id, 0), s.reread, b.owner_id FROM metrics.sources s JOIN metrics.boards b ON b.id = s.board_id
+		SELECT s.id, coalesce(s.chat_id, 0), s.reread, b.owner_id, b.id FROM metrics.sources s JOIN metrics.boards b ON b.id = s.board_id
 		WHERE s.kind = 'chat' AND NOT s.paused AND NOT b.paused
 			AND (s.reread OR s.chat_id = ANY($1) OR s.id = ANY($2) OR $3)
 		ORDER BY s.id`, chatIDs, pendingIDs, full)
@@ -102,23 +102,25 @@ func (y *syncer) pass(ctx context.Context, full bool) error {
 		return fmt.Errorf("metrics: due sources: %w", err)
 	}
 	type due struct {
-		id, chatID, owner int64
-		reread            bool
+		id, chatID, owner, board int64
+		reread                   bool
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
 		var d due
-		err := r.Scan(&d.id, &d.chatID, &d.reread, &d.owner)
+		err := r.Scan(&d.id, &d.chatID, &d.reread, &d.owner, &d.board)
 		return d, err
 	})
 	if err != nil {
 		return fmt.Errorf("metrics: due sources: %w", err)
 	}
+	boards := map[int64]bool{}
 	for _, d := range list {
 		if !y.s.Enabled(d.owner) {
 			delete(y.pending, d.id)
 			continue
 		}
 		changes := full || d.reread || chats[d.chatID] || y.pending[d.id]
+		boards[d.board] = true
 		more, err := y.s.syncSource(ctx, d.id, changes)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -132,6 +134,21 @@ func (y *syncer) pass(ctx context.Context, full bool) error {
 		} else {
 			delete(y.pending, d.id)
 		}
+	}
+	// Alerts: of the boards just read, and of every board on a full pass
+	// (silence comes with time alone).
+	var check []int64
+	if !full {
+		check = make([]int64, 0, len(boards))
+		for id := range boards {
+			check = append(check, id)
+		}
+		if len(check) == 0 {
+			return nil
+		}
+	}
+	if err := y.s.checkBoards(ctx, check); err != nil {
+		y.logger.Error("metric sources: checking alerts failed", "err", err)
 	}
 	return nil
 }

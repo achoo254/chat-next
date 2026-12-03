@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/v1/metrics.proto.
  */
 export const file_app_v1_metrics: GenFile = /*@__PURE__*/
-  fileDesc("ChRhcHAvdjEvbWV0cmljcy5wcm90bxIGYXBwLnYxIlMKC01ldHJpY0JvYXJkEg4KAmlkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJEg4KBnBhdXNlZBgDIAEoCBIWCgpjcmVhdGVkX2F0GAQgASgDQgIwAiIZChdHZXRNZXRyaWNzU3RhdHVzUmVxdWVzdCIrChhHZXRNZXRyaWNzU3RhdHVzUmVzcG9uc2USDwoHZW5hYmxlZBgBIAEoCCIZChdMaXN0TWV0cmljQm9hcmRzUmVxdWVzdCI/ChhMaXN0TWV0cmljQm9hcmRzUmVzcG9uc2USIwoGYm9hcmRzGAEgAygLMhMuYXBwLnYxLk1ldHJpY0JvYXJkIjcKGENyZWF0ZU1ldHJpY0JvYXJkUmVxdWVzdBIMCgRuYW1lGAEgASgJEg0KBW9wX2lkGAIgASgJIj8KGUNyZWF0ZU1ldHJpY0JvYXJkUmVzcG9uc2USIgoFYm9hcmQYASABKAsyEy5hcHAudjEuTWV0cmljQm9hcmQiPgoYUmVuYW1lTWV0cmljQm9hcmRSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJIj8KGVJlbmFtZU1ldHJpY0JvYXJkUmVzcG9uc2USIgoFYm9hcmQYASABKAsyEy5hcHAudjEuTWV0cmljQm9hcmQiMAoYRGVsZXRlTWV0cmljQm9hcmRSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAiIbChlEZWxldGVNZXRyaWNCb2FyZFJlc3BvbnNlImcKEE1ldHJpY0NoYXRGaWx0ZXISKgoEbW9kZRgBIAEoDjIcLmFwcC52MS5NZXRyaWNDaGF0RmlsdGVyTW9kZRIWCgpzZW5kZXJfaWRzGAIgAygDQgIwAhIPCgdrZXl3b3JkGAMgASgJImgKEE1ldHJpY0NoYXRTb3VyY2USEwoHY2hhdF9pZBgBIAEoA0ICMAISKAoGZmlsdGVyGAIgASgLMhguYXBwLnYxLk1ldHJpY0NoYXRGaWx0ZXISFQoNYmFja2ZpbGxfZGF5cxgDIAEoBSKDAgoMTWV0cmljU291cmNlEg4KAmlkGAEgASgDQgIwAhIUCghib2FyZF9pZBgCIAEoA0ICMAISJgoEa2luZBgDIAEoDjIYLmFwcC52MS5NZXRyaWNTb3VyY2VLaW5kEgwKBG5hbWUYBCABKAkSKgoGc3RhdHVzGAUgASgOMhouYXBwLnYxLk1ldHJpY1NvdXJjZVN0YXR1cxINCgVlcnJvchgGIAEoCRIOCgZwYXVzZWQYByABKAgSGAoMbGFzdF9pdGVtX2F0GAggASgDQgIwAhIoCgRjaGF0GAkgASgLMhguYXBwLnYxLk1ldHJpY0NoYXRTb3VyY2VIAEIICgZjb25maWciMAoYTGlzdE1ldHJpY1NvdXJjZXNSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAiJCChlMaXN0TWV0cmljU291cmNlc1Jlc3BvbnNlEiUKB3NvdXJjZXMYASADKAsyFC5hcHAudjEuTWV0cmljU291cmNlIoIBChlDcmVhdGVNZXRyaWNTb3VyY2VSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJEigKBGNoYXQYAyABKAsyGC5hcHAudjEuTWV0cmljQ2hhdFNvdXJjZUgAEg0KBW9wX2lkGAQgASgJQggKBmNvbmZpZyJCChpDcmVhdGVNZXRyaWNTb3VyY2VSZXNwb25zZRIkCgZzb3VyY2UYASABKAsyFC5hcHAudjEuTWV0cmljU291cmNlIjUKCk1ldHJpY01hcmsSCwoDa2V5GAEgASgJEg0KBXN0YXJ0GAIgASgFEgsKA2VuZBgDIAEoBSJwChNNZXRyaWNUZW1wbGF0ZUZpZWxkEgsKA2tleRgBIAEoCRIOCgZhbmNob3IYAiABKAkSDQoFYmxvY2sYAyABKAkSDQoFaW5kZXgYBCABKAUSDAoEdW5pdBgFIAEoCRIQCghyZXF1aXJlZBgGIAEoCCKNAQoOTWV0cmljVGVtcGxhdGUSDgoCaWQYASABKANCAjACEhUKCXNvdXJjZV9pZBgCIAEoA0ICMAISDwoHdmVyc2lvbhgDIAEoBRIrCgZmaWVsZHMYBCADKAsyGy5hcHAudjEuTWV0cmljVGVtcGxhdGVGaWVsZBIWCgpjcmVhdGVkX2F0GAUgASgDQgIwAiIzChpMaXN0TWV0cmljVGVtcGxhdGVzUmVxdWVzdBIVCglzb3VyY2VfaWQYASABKANCAjACIkgKG0xpc3RNZXRyaWNUZW1wbGF0ZXNSZXNwb25zZRIpCgl0ZW1wbGF0ZXMYASADKAsyFi5hcHAudjEuTWV0cmljVGVtcGxhdGUidwobQ3JlYXRlTWV0cmljVGVtcGxhdGVSZXF1ZXN0EhUKCXNvdXJjZV9pZBgBIAEoA0ICMAISDwoDc2VxGAIgASgDQgIwAhIhCgVtYXJrcxgDIAMoCzISLmFwcC52MS5NZXRyaWNNYXJrEg0KBW9wX2lkGAQgASgJIkgKHENyZWF0ZU1ldHJpY1RlbXBsYXRlUmVzcG9uc2USKAoIdGVtcGxhdGUYASABKAsyFi5hcHAudjEuTWV0cmljVGVtcGxhdGUiggEKHFByZXZpZXdNZXRyaWNUZW1wbGF0ZVJlcXVlc3QSFQoJc291cmNlX2lkGAEgASgDQgIwAhIPCgNzZXEYAiABKANCAjACEhcKC3RlbXBsYXRlX2lkGAMgASgDQgIwAhIhCgVtYXJrcxgEIAMoCzISLmFwcC52MS5NZXRyaWNNYXJrIlwKEk1ldHJpY1ByZXZpZXdWYWx1ZRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAkSDAoEdW5pdBgDIAEoCRIcChRoZWFkaW5nX3BlcmlvZF9zdGFydBgEIAEoCSKRAQodUHJldmlld01ldHJpY1RlbXBsYXRlUmVzcG9uc2USKwoGc3RhdHVzGAEgASgOMhsuYXBwLnYxLk1ldHJpY1Jhd0l0ZW1TdGF0dXMSKgoGdmFsdWVzGAIgAygLMhouYXBwLnYxLk1ldHJpY1ByZXZpZXdWYWx1ZRIXCg9taXNzaW5nX2FuY2hvcnMYAyADKAki2wEKDU1ldHJpY1Jhd0l0ZW0SDgoCaWQYASABKANCAjACEhMKB2NoYXRfaWQYAiABKANCAjACEg8KA3NlcRgDIAEoA0ICMAISFwoLcmVjZWl2ZWRfYXQYBCABKANCAjACEisKBnN0YXR1cxgFIAEoDjIbLmFwcC52MS5NZXRyaWNSYXdJdGVtU3RhdHVzEg0KBWVycm9yGAYgASgJEhcKD21pc3NpbmdfYW5jaG9ycxgHIAMoCRIWCg5vcmlnaW5fZGVsZXRlZBgIIAEoCBIOCgZwb2ludHMYCSABKAUihQEKGUxpc3RNZXRyaWNSYXdJdGVtc1JlcXVlc3QSFQoJc291cmNlX2lkGAEgASgDQgIwAhIrCgZzdGF0dXMYAiABKA4yGy5hcHAudjEuTWV0cmljUmF3SXRlbVN0YXR1cxINCgVsaW1pdBgDIAEoBRIVCgliZWZvcmVfaWQYBCABKANCAjACIlQKGkxpc3RNZXRyaWNSYXdJdGVtc1Jlc3BvbnNlEiQKBWl0ZW1zGAEgAygLMhUuYXBwLnYxLk1ldHJpY1Jhd0l0ZW0SEAoIaGFzX21vcmUYAiABKAgqrwEKEE1ldHJpY1NvdXJjZUtpbmQSIgoeTUVUUklDX1NPVVJDRV9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXTUVUUklDX1NPVVJDRV9LSU5EX0NIQVQQARIbChdNRVRSSUNfU09VUkNFX0tJTkRfRklMRRACEh4KGk1FVFJJQ19TT1VSQ0VfS0lORF9XRUJIT09LEAMSHQoZTUVUUklDX1NPVVJDRV9LSU5EX01BTlVBTBAEKpgBChJNZXRyaWNTb3VyY2VTdGF0dXMSJAogTUVUUklDX1NPVVJDRV9TVEFUVVNfVU5TUEVDSUZJRUQQABIbChdNRVRSSUNfU09VUkNFX1NUQVRVU19PSxABEh4KGk1FVFJJQ19TT1VSQ0VfU1RBVFVTX0VSUk9SEAISHwobTUVUUklDX1NPVVJDRV9TVEFUVVNfU0lMRU5UEAMqqwEKFE1ldHJpY0NoYXRGaWx0ZXJNb2RlEicKI01FVFJJQ19DSEFUX0ZJTFRFUl9NT0RFX1VOU1BFQ0lGSUVEEAASIAocTUVUUklDX0NIQVRfRklMVEVSX01PREVfQk9UUxABEiMKH01FVFJJQ19DSEFUX0ZJTFRFUl9NT0RFX1NFTkRFUlMQAhIjCh9NRVRSSUNfQ0hBVF9GSUxURVJfTU9ERV9LRVlXT1JEEAMqzgEKE01ldHJpY1Jhd0l0ZW1TdGF0dXMSJgoiTUVUUklDX1JBV19JVEVNX1NUQVRVU19VTlNQRUNJRklFRBAAEh8KG01FVFJJQ19SQVdfSVRFTV9TVEFUVVNfUkVBRBABEiQKIE1FVFJJQ19SQVdfSVRFTV9TVEFUVVNfVU5NQVRDSEVEEAISIgoeTUVUUklDX1JBV19JVEVNX1NUQVRVU19JR05PUkVEEAMSJAogTUVUUklDX1JBV19JVEVNX1NUQVRVU19EVVBMSUNBVEUQBDKJCAoOTWV0cmljc1NlcnZpY2USVQoQR2V0TWV0cmljc1N0YXR1cxIfLmFwcC52MS5HZXRNZXRyaWNzU3RhdHVzUmVxdWVzdBogLmFwcC52MS5HZXRNZXRyaWNzU3RhdHVzUmVzcG9uc2USVQoQTGlzdE1ldHJpY0JvYXJkcxIfLmFwcC52MS5MaXN0TWV0cmljQm9hcmRzUmVxdWVzdBogLmFwcC52MS5MaXN0TWV0cmljQm9hcmRzUmVzcG9uc2USWAoRQ3JlYXRlTWV0cmljQm9hcmQSIC5hcHAudjEuQ3JlYXRlTWV0cmljQm9hcmRSZXF1ZXN0GiEuYXBwLnYxLkNyZWF0ZU1ldHJpY0JvYXJkUmVzcG9uc2USWAoRUmVuYW1lTWV0cmljQm9hcmQSIC5hcHAudjEuUmVuYW1lTWV0cmljQm9hcmRSZXF1ZXN0GiEuYXBwLnYxLlJlbmFtZU1ldHJpY0JvYXJkUmVzcG9uc2USWAoRRGVsZXRlTWV0cmljQm9hcmQSIC5hcHAudjEuRGVsZXRlTWV0cmljQm9hcmRSZXF1ZXN0GiEuYXBwLnYxLkRlbGV0ZU1ldHJpY0JvYXJkUmVzcG9uc2USWAoRTGlzdE1ldHJpY1NvdXJjZXMSIC5hcHAudjEuTGlzdE1ldHJpY1NvdXJjZXNSZXF1ZXN0GiEuYXBwLnYxLkxpc3RNZXRyaWNTb3VyY2VzUmVzcG9uc2USWwoSQ3JlYXRlTWV0cmljU291cmNlEiEuYXBwLnYxLkNyZWF0ZU1ldHJpY1NvdXJjZVJlcXVlc3QaIi5hcHAudjEuQ3JlYXRlTWV0cmljU291cmNlUmVzcG9uc2USXgoTTGlzdE1ldHJpY1RlbXBsYXRlcxIiLmFwcC52MS5MaXN0TWV0cmljVGVtcGxhdGVzUmVxdWVzdBojLmFwcC52MS5MaXN0TWV0cmljVGVtcGxhdGVzUmVzcG9uc2USYQoUQ3JlYXRlTWV0cmljVGVtcGxhdGUSIy5hcHAudjEuQ3JlYXRlTWV0cmljVGVtcGxhdGVSZXF1ZXN0GiQuYXBwLnYxLkNyZWF0ZU1ldHJpY1RlbXBsYXRlUmVzcG9uc2USZAoVUHJldmlld01ldHJpY1RlbXBsYXRlEiQuYXBwLnYxLlByZXZpZXdNZXRyaWNUZW1wbGF0ZVJlcXVlc3QaJS5hcHAudjEuUHJldmlld01ldHJpY1RlbXBsYXRlUmVzcG9uc2USWwoSTGlzdE1ldHJpY1Jhd0l0ZW1zEiEuYXBwLnYxLkxpc3RNZXRyaWNSYXdJdGVtc1JlcXVlc3QaIi5hcHAudjEuTGlzdE1ldHJpY1Jhd0l0ZW1zUmVzcG9uc2VCI1ohYXBwLmxvY2FsL3NlcnZlci9nZW4vYXBwL3YxO2FwcHYxYgZwcm90bzM");
+  fileDesc("ChRhcHAvdjEvbWV0cmljcy5wcm90bxIGYXBwLnYxIlMKC01ldHJpY0JvYXJkEg4KAmlkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJEg4KBnBhdXNlZBgDIAEoCBIWCgpjcmVhdGVkX2F0GAQgASgDQgIwAiIZChdHZXRNZXRyaWNzU3RhdHVzUmVxdWVzdCIrChhHZXRNZXRyaWNzU3RhdHVzUmVzcG9uc2USDwoHZW5hYmxlZBgBIAEoCCIZChdMaXN0TWV0cmljQm9hcmRzUmVxdWVzdCI/ChhMaXN0TWV0cmljQm9hcmRzUmVzcG9uc2USIwoGYm9hcmRzGAEgAygLMhMuYXBwLnYxLk1ldHJpY0JvYXJkIjcKGENyZWF0ZU1ldHJpY0JvYXJkUmVxdWVzdBIMCgRuYW1lGAEgASgJEg0KBW9wX2lkGAIgASgJIj8KGUNyZWF0ZU1ldHJpY0JvYXJkUmVzcG9uc2USIgoFYm9hcmQYASABKAsyEy5hcHAudjEuTWV0cmljQm9hcmQiPgoYUmVuYW1lTWV0cmljQm9hcmRSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJIj8KGVJlbmFtZU1ldHJpY0JvYXJkUmVzcG9uc2USIgoFYm9hcmQYASABKAsyEy5hcHAudjEuTWV0cmljQm9hcmQiMAoYRGVsZXRlTWV0cmljQm9hcmRSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAiIbChlEZWxldGVNZXRyaWNCb2FyZFJlc3BvbnNlImcKEE1ldHJpY0NoYXRGaWx0ZXISKgoEbW9kZRgBIAEoDjIcLmFwcC52MS5NZXRyaWNDaGF0RmlsdGVyTW9kZRIWCgpzZW5kZXJfaWRzGAIgAygDQgIwAhIPCgdrZXl3b3JkGAMgASgJImgKEE1ldHJpY0NoYXRTb3VyY2USEwoHY2hhdF9pZBgBIAEoA0ICMAISKAoGZmlsdGVyGAIgASgLMhguYXBwLnYxLk1ldHJpY0NoYXRGaWx0ZXISFQoNYmFja2ZpbGxfZGF5cxgDIAEoBSKDAgoMTWV0cmljU291cmNlEg4KAmlkGAEgASgDQgIwAhIUCghib2FyZF9pZBgCIAEoA0ICMAISJgoEa2luZBgDIAEoDjIYLmFwcC52MS5NZXRyaWNTb3VyY2VLaW5kEgwKBG5hbWUYBCABKAkSKgoGc3RhdHVzGAUgASgOMhouYXBwLnYxLk1ldHJpY1NvdXJjZVN0YXR1cxINCgVlcnJvchgGIAEoCRIOCgZwYXVzZWQYByABKAgSGAoMbGFzdF9pdGVtX2F0GAggASgDQgIwAhIoCgRjaGF0GAkgASgLMhguYXBwLnYxLk1ldHJpY0NoYXRTb3VyY2VIAEIICgZjb25maWciMAoYTGlzdE1ldHJpY1NvdXJjZXNSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAiJCChlMaXN0TWV0cmljU291cmNlc1Jlc3BvbnNlEiUKB3NvdXJjZXMYASADKAsyFC5hcHAudjEuTWV0cmljU291cmNlIoIBChlDcmVhdGVNZXRyaWNTb3VyY2VSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJEigKBGNoYXQYAyABKAsyGC5hcHAudjEuTWV0cmljQ2hhdFNvdXJjZUgAEg0KBW9wX2lkGAQgASgJQggKBmNvbmZpZyJCChpDcmVhdGVNZXRyaWNTb3VyY2VSZXNwb25zZRIkCgZzb3VyY2UYASABKAsyFC5hcHAudjEuTWV0cmljU291cmNlIjUKCk1ldHJpY01hcmsSCwoDa2V5GAEgASgJEg0KBXN0YXJ0GAIgASgFEgsKA2VuZBgDIAEoBSJwChNNZXRyaWNUZW1wbGF0ZUZpZWxkEgsKA2tleRgBIAEoCRIOCgZhbmNob3IYAiABKAkSDQoFYmxvY2sYAyABKAkSDQoFaW5kZXgYBCABKAUSDAoEdW5pdBgFIAEoCRIQCghyZXF1aXJlZBgGIAEoCCKNAQoOTWV0cmljVGVtcGxhdGUSDgoCaWQYASABKANCAjACEhUKCXNvdXJjZV9pZBgCIAEoA0ICMAISDwoHdmVyc2lvbhgDIAEoBRIrCgZmaWVsZHMYBCADKAsyGy5hcHAudjEuTWV0cmljVGVtcGxhdGVGaWVsZBIWCgpjcmVhdGVkX2F0GAUgASgDQgIwAiIzChpMaXN0TWV0cmljVGVtcGxhdGVzUmVxdWVzdBIVCglzb3VyY2VfaWQYASABKANCAjACIkgKG0xpc3RNZXRyaWNUZW1wbGF0ZXNSZXNwb25zZRIpCgl0ZW1wbGF0ZXMYASADKAsyFi5hcHAudjEuTWV0cmljVGVtcGxhdGUidwobQ3JlYXRlTWV0cmljVGVtcGxhdGVSZXF1ZXN0EhUKCXNvdXJjZV9pZBgBIAEoA0ICMAISDwoDc2VxGAIgASgDQgIwAhIhCgVtYXJrcxgDIAMoCzISLmFwcC52MS5NZXRyaWNNYXJrEg0KBW9wX2lkGAQgASgJIkgKHENyZWF0ZU1ldHJpY1RlbXBsYXRlUmVzcG9uc2USKAoIdGVtcGxhdGUYASABKAsyFi5hcHAudjEuTWV0cmljVGVtcGxhdGUiggEKHFByZXZpZXdNZXRyaWNUZW1wbGF0ZVJlcXVlc3QSFQoJc291cmNlX2lkGAEgASgDQgIwAhIPCgNzZXEYAiABKANCAjACEhcKC3RlbXBsYXRlX2lkGAMgASgDQgIwAhIhCgVtYXJrcxgEIAMoCzISLmFwcC52MS5NZXRyaWNNYXJrIlwKEk1ldHJpY1ByZXZpZXdWYWx1ZRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAkSDAoEdW5pdBgDIAEoCRIcChRoZWFkaW5nX3BlcmlvZF9zdGFydBgEIAEoCSKRAQodUHJldmlld01ldHJpY1RlbXBsYXRlUmVzcG9uc2USKwoGc3RhdHVzGAEgASgOMhsuYXBwLnYxLk1ldHJpY1Jhd0l0ZW1TdGF0dXMSKgoGdmFsdWVzGAIgAygLMhouYXBwLnYxLk1ldHJpY1ByZXZpZXdWYWx1ZRIXCg9taXNzaW5nX2FuY2hvcnMYAyADKAki2wEKDU1ldHJpY1Jhd0l0ZW0SDgoCaWQYASABKANCAjACEhMKB2NoYXRfaWQYAiABKANCAjACEg8KA3NlcRgDIAEoA0ICMAISFwoLcmVjZWl2ZWRfYXQYBCABKANCAjACEisKBnN0YXR1cxgFIAEoDjIbLmFwcC52MS5NZXRyaWNSYXdJdGVtU3RhdHVzEg0KBWVycm9yGAYgASgJEhcKD21pc3NpbmdfYW5jaG9ycxgHIAMoCRIWCg5vcmlnaW5fZGVsZXRlZBgIIAEoCBIOCgZwb2ludHMYCSABKAUihQEKGUxpc3RNZXRyaWNSYXdJdGVtc1JlcXVlc3QSFQoJc291cmNlX2lkGAEgASgDQgIwAhIrCgZzdGF0dXMYAiABKA4yGy5hcHAudjEuTWV0cmljUmF3SXRlbVN0YXR1cxINCgVsaW1pdBgDIAEoBRIVCgliZWZvcmVfaWQYBCABKANCAjACIlQKGkxpc3RNZXRyaWNSYXdJdGVtc1Jlc3BvbnNlEiQKBWl0ZW1zGAEgAygLMhUuYXBwLnYxLk1ldHJpY1Jhd0l0ZW0SEAoIaGFzX21vcmUYAiABKAgitQIKDk1ldHJpY1NldHRpbmdzEgwKBG5hbWUYASABKAkSDAoEdW5pdBgCIAEoCRIkCgZwZXJpb2QYAyABKA4yFC5hcHAudjEuTWV0cmljUGVyaW9kEioKCWFnZ3JlZ2F0ZRgEIAEoDjIXLmFwcC52MS5NZXRyaWNBZ2dyZWdhdGUSMQoNY29uZmxpY3RfcnVsZRgFIAEoDjIaLmFwcC52MS5NZXRyaWNDb25mbGljdFJ1bGUSHwoTcHJlZmVycmVkX3NvdXJjZV9pZBgGIAEoA0ICMAISDgoGdGFyZ2V0GAcgASgJEhoKEmNvbmZsaWN0X3RocmVzaG9sZBgIIAEoCRIXCg9zd2luZ190aHJlc2hvbGQYCSABKAkSDgoGcGlubmVkGAogASgIEgwKBHNvcnQYCyABKAUiUgoNTWV0cmljQmluZGluZxIVCglzb3VyY2VfaWQYASABKANCAjACEhcKC3RlbXBsYXRlX2lkGAIgASgDQgIwAhIRCglmaWVsZF9rZXkYAyABKAkihgEKC0JvYXJkTWV0cmljEg4KAmlkGAEgASgDQgIwAhIUCghib2FyZF9pZBgCIAEoA0ICMAISKAoIc2V0dGluZ3MYAyABKAsyFi5hcHAudjEuTWV0cmljU2V0dGluZ3MSJwoIYmluZGluZ3MYBCADKAsyFS5hcHAudjEuTWV0cmljQmluZGluZyIvChdMaXN0Qm9hcmRNZXRyaWNzUmVxdWVzdBIUCghib2FyZF9pZBgBIAEoA0ICMAIiQAoYTGlzdEJvYXJkTWV0cmljc1Jlc3BvbnNlEiQKB21ldHJpY3MYASADKAsyEy5hcHAudjEuQm9hcmRNZXRyaWMiaQoYQ3JlYXRlQm9hcmRNZXRyaWNSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAhIoCghzZXR0aW5ncxgCIAEoCzIWLmFwcC52MS5NZXRyaWNTZXR0aW5ncxINCgVvcF9pZBgDIAEoCSJAChlDcmVhdGVCb2FyZE1ldHJpY1Jlc3BvbnNlEiMKBm1ldHJpYxgBIAEoCzITLmFwcC52MS5Cb2FyZE1ldHJpYyJbChhVcGRhdGVCb2FyZE1ldHJpY1JlcXVlc3QSFQoJbWV0cmljX2lkGAEgASgDQgIwAhIoCghzZXR0aW5ncxgCIAEoCzIWLmFwcC52MS5NZXRyaWNTZXR0aW5ncyJAChlVcGRhdGVCb2FyZE1ldHJpY1Jlc3BvbnNlEiMKBm1ldHJpYxgBIAEoCzITLmFwcC52MS5Cb2FyZE1ldHJpYyIxChhEZWxldGVCb2FyZE1ldHJpY1JlcXVlc3QSFQoJbWV0cmljX2lkGAEgASgDQgIwAiIbChlEZWxldGVCb2FyZE1ldHJpY1Jlc3BvbnNlIlgKF1NldE1ldHJpY0JpbmRpbmdSZXF1ZXN0EhUKCW1ldHJpY19pZBgBIAEoA0ICMAISJgoHYmluZGluZxgCIAEoCzIVLmFwcC52MS5NZXRyaWNCaW5kaW5nIj8KGFNldE1ldHJpY0JpbmRpbmdSZXNwb25zZRIjCgZtZXRyaWMYASABKAsyEy5hcHAudjEuQm9hcmRNZXRyaWMiSgoaRGVsZXRlTWV0cmljQmluZGluZ1JlcXVlc3QSFQoJbWV0cmljX2lkGAEgASgDQgIwAhIVCglzb3VyY2VfaWQYAiABKANCAjACIkIKG0RlbGV0ZU1ldHJpY0JpbmRpbmdSZXNwb25zZRIjCgZtZXRyaWMYASABKAsyEy5hcHAudjEuQm9hcmRNZXRyaWMiQgoMTWV0cmljQ2hhbmdlEhEKCWF2YWlsYWJsZRgBIAEoCBIOCgZpc19uZXcYAiABKAgSDwoHcGVyY2VudBgDIAEoASI5ChFNZXRyaWNTb3VyY2VWYWx1ZRIVCglzb3VyY2VfaWQYASABKANCAjACEg0KBXZhbHVlGAIgASgJItsCChFNZXRyaWNPdmVydmlld1JvdxIjCgZtZXRyaWMYASABKAsyEy5hcHAudjEuQm9hcmRNZXRyaWMSJAoGcGVyaW9kGAIgASgOMhQuYXBwLnYxLk1ldHJpY1BlcmlvZBIUCgxwZXJpb2Rfc3RhcnQYAyABKAkSDQoFdmFsdWUYBCABKAkSJgoIcHJldmlvdXMYBSABKAsyFC5hcHAudjEuTWV0cmljQ2hhbmdlEiYKCHllYXJfYWdvGAYgASgLMhQuYXBwLnYxLk1ldHJpY0NoYW5nZRIUCgx5ZWFyX3RvX2RhdGUYByABKAkSGgoSaGFzX3RhcmdldF9wZXJjZW50GAggASgIEhYKDnRhcmdldF9wZXJjZW50GAkgASgBEhAKCGNvbmZsaWN0GAogASgIEioKB3NvdXJjZXMYCyADKAsyGS5hcHAudjEuTWV0cmljU291cmNlVmFsdWUi0AEKC01ldHJpY0FsZXJ0Eg4KAmlkGAEgASgDQgIwAhIUCghib2FyZF9pZBgCIAEoA0ICMAISJQoEa2luZBgDIAEoDjIXLmFwcC52MS5NZXRyaWNBbGVydEtpbmQSFQoJc291cmNlX2lkGAQgASgDQgIwAhIVCgltZXRyaWNfaWQYBSABKANCAjACEhgKDHBlcmlvZF9zdGFydBgGIAEoA0ICMAISFQoJb3BlbmVkX2F0GAcgASgDQgIwAhIVCgljbG9zZWRfYXQYCCABKANCAjACImIKGEdldE1ldHJpY092ZXJ2aWV3UmVxdWVzdBIUCghib2FyZF9pZBgBIAEoA0ICMAISIgoEdmlldxgCIAEoDjIULmFwcC52MS5NZXRyaWNQZXJpb2QSDAoEZGF0ZRgDIAEoCSJpChlHZXRNZXRyaWNPdmVydmlld1Jlc3BvbnNlEicKBHJvd3MYASADKAsyGS5hcHAudjEuTWV0cmljT3ZlcnZpZXdSb3cSIwoGYWxlcnRzGAIgAygLMhMuYXBwLnYxLk1ldHJpY0FsZXJ0ItwBCgtNZXRyaWNQb2ludBIOCgJpZBgBIAEoA0ICMAISFQoJbWV0cmljX2lkGAIgASgDQgIwAhIVCglzb3VyY2VfaWQYAyABKANCAjACEhcKC3Jhd19pdGVtX2lkGAQgASgDQgIwAhIYCgxwZXJpb2Rfc3RhcnQYBSABKANCAjACEg0KBXZhbHVlGAYgASgJEg4KBm1hbnVhbBgHIAEoCBIWCg5vcmlnaW5fZGVsZXRlZBgIIAEoCBIQCghjb25mbGljdBgJIAEoCBITCgdyZWFkX2F0GAogASgDQgIwAiK/AQoXTGlzdE1ldHJpY1BvaW50c1JlcXVlc3QSFAoIYm9hcmRfaWQYASABKANCAjACEhUKCW1ldHJpY19pZBgCIAEoA0ICMAISFQoJc291cmNlX2lkGAMgASgDQgIwAhIRCglmcm9tX2RhdGUYBCABKAkSDwoHdG9fZGF0ZRgFIAEoCRIWCg5jb25mbGljdHNfb25seRgGIAEoCBINCgVsaW1pdBgHIAEoBRIVCgliZWZvcmVfaWQYCCABKANCAjACIlEKGExpc3RNZXRyaWNQb2ludHNSZXNwb25zZRIjCgZwb2ludHMYASADKAsyEy5hcHAudjEuTWV0cmljUG9pbnQSEAoIaGFzX21vcmUYAiABKAgiYgoVU2V0TWV0cmljUG9pbnRSZXF1ZXN0EhUKCW1ldHJpY19pZBgBIAEoA0ICMAISFQoJc291cmNlX2lkGAIgASgDQgIwAhIMCgRkYXRlGAMgASgJEg0KBXZhbHVlGAQgASgJIjwKFlNldE1ldHJpY1BvaW50UmVzcG9uc2USIgoFcG9pbnQYASABKAsyEy5hcHAudjEuTWV0cmljUG9pbnQihwEKD01ldHJpY1BvaW50RWRpdBIRCglvbGRfdmFsdWUYASABKAkSEQoJbmV3X3ZhbHVlGAIgASgJEg4KAmF0GAMgASgDQgIwAhIdChFlZGl0ZWRfYnlfdXNlcl9pZBgEIAEoA0ICMAISHwoTZWRpdGVkX2J5X3NvdXJjZV9pZBgFIAEoA0ICMAIiMwobTGlzdE1ldHJpY1BvaW50RWRpdHNSZXF1ZXN0EhQKCHBvaW50X2lkGAEgASgDQgIwAiJGChxMaXN0TWV0cmljUG9pbnRFZGl0c1Jlc3BvbnNlEiYKBWVkaXRzGAEgAygLMhcuYXBwLnYxLk1ldHJpY1BvaW50RWRpdCJHChdMaXN0TWV0cmljQWxlcnRzUmVxdWVzdBIUCghib2FyZF9pZBgBIAEoA0ICMAISFgoOaW5jbHVkZV9jbG9zZWQYAiABKAgiPwoYTGlzdE1ldHJpY0FsZXJ0c1Jlc3BvbnNlEiMKBmFsZXJ0cxgBIAMoCzITLmFwcC52MS5NZXRyaWNBbGVydCIpChNNZXRyaWNCb2FyZFNldHRpbmdzEhIKCmFsZXJ0X3B1c2gYASABKAgiNQodR2V0TWV0cmljQm9hcmRTZXR0aW5nc1JlcXVlc3QSFAoIYm9hcmRfaWQYASABKANCAjACIk8KHkdldE1ldHJpY0JvYXJkU2V0dGluZ3NSZXNwb25zZRItCghzZXR0aW5ncxgBIAEoCzIbLmFwcC52MS5NZXRyaWNCb2FyZFNldHRpbmdzImcKIFVwZGF0ZU1ldHJpY0JvYXJkU2V0dGluZ3NSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAhItCghzZXR0aW5ncxgCIAEoCzIbLmFwcC52MS5NZXRyaWNCb2FyZFNldHRpbmdzIlIKIVVwZGF0ZU1ldHJpY0JvYXJkU2V0dGluZ3NSZXNwb25zZRItCghzZXR0aW5ncxgBIAEoCzIbLmFwcC52MS5NZXRyaWNCb2FyZFNldHRpbmdzKq8BChBNZXRyaWNTb3VyY2VLaW5kEiIKHk1FVFJJQ19TT1VSQ0VfS0lORF9VTlNQRUNJRklFRBAAEhsKF01FVFJJQ19TT1VSQ0VfS0lORF9DSEFUEAESGwoXTUVUUklDX1NPVVJDRV9LSU5EX0ZJTEUQAhIeChpNRVRSSUNfU09VUkNFX0tJTkRfV0VCSE9PSxADEh0KGU1FVFJJQ19TT1VSQ0VfS0lORF9NQU5VQUwQBCqYAQoSTWV0cmljU291cmNlU3RhdHVzEiQKIE1FVFJJQ19TT1VSQ0VfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGwoXTUVUUklDX1NPVVJDRV9TVEFUVVNfT0sQARIeChpNRVRSSUNfU09VUkNFX1NUQVRVU19FUlJPUhACEh8KG01FVFJJQ19TT1VSQ0VfU1RBVFVTX1NJTEVOVBADKqsBChRNZXRyaWNDaGF0RmlsdGVyTW9kZRInCiNNRVRSSUNfQ0hBVF9GSUxURVJfTU9ERV9VTlNQRUNJRklFRBAAEiAKHE1FVFJJQ19DSEFUX0ZJTFRFUl9NT0RFX0JPVFMQARIjCh9NRVRSSUNfQ0hBVF9GSUxURVJfTU9ERV9TRU5ERVJTEAISIwofTUVUUklDX0NIQVRfRklMVEVSX01PREVfS0VZV09SRBADKs4BChNNZXRyaWNSYXdJdGVtU3RhdHVzEiYKIk1FVFJJQ19SQVdfSVRFTV9TVEFUVVNfVU5TUEVDSUZJRUQQABIfChtNRVRSSUNfUkFXX0lURU1fU1RBVFVTX1JFQUQQARIkCiBNRVRSSUNfUkFXX0lURU1fU1RBVFVTX1VOTUFUQ0hFRBACEiIKHk1FVFJJQ19SQVdfSVRFTV9TVEFUVVNfSUdOT1JFRBADEiQKIE1FVFJJQ19SQVdfSVRFTV9TVEFUVVNfRFVQTElDQVRFEAQqqQEKDE1ldHJpY1BlcmlvZBIdChlNRVRSSUNfUEVSSU9EX1VOU1BFQ0lGSUVEEAASFQoRTUVUUklDX1BFUklPRF9EQVkQARIWChJNRVRSSUNfUEVSSU9EX1dFRUsQAhIXChNNRVRSSUNfUEVSSU9EX01PTlRIEAMSGQoVTUVUUklDX1BFUklPRF9RVUFSVEVSEAQSFwoTTUVUUklDX1BFUklPRF9QT0lOVBAFKmgKD01ldHJpY0FnZ3JlZ2F0ZRIgChxNRVRSSUNfQUdHUkVHQVRFX1VOU1BFQ0lGSUVEEAASGAoUTUVUUklDX0FHR1JFR0FURV9TVU0QARIZChVNRVRSSUNfQUdHUkVHQVRFX0xBU1QQAiqDAQoSTWV0cmljQ29uZmxpY3RSdWxlEiQKIE1FVFJJQ19DT05GTElDVF9SVUxFX1VOU1BFQ0lGSUVEEAASHwobTUVUUklDX0NPTkZMSUNUX1JVTEVfTEFURVNUEAESJgoiTUVUUklDX0NPTkZMSUNUX1JVTEVfUFJFRkVSX1NPVVJDRRACKpYBCg9NZXRyaWNBbGVydEtpbmQSIQodTUVUUklDX0FMRVJUX0tJTkRfVU5TUEVDSUZJRUQQABIdChlNRVRSSUNfQUxFUlRfS0lORF9TSUxFTkNFEAESGwoXTUVUUklDX0FMRVJUX0tJTkRfU1dJTkcQAhIkCiBNRVRSSUNfQUxFUlRfS0lORF9URU1QTEFURV9FUlJPUhADMrwRCg5NZXRyaWNzU2VydmljZRJVChBHZXRNZXRyaWNzU3RhdHVzEh8uYXBwLnYxLkdldE1ldHJpY3NTdGF0dXNSZXF1ZXN0GiAuYXBwLnYxLkdldE1ldHJpY3NTdGF0dXNSZXNwb25zZRJVChBMaXN0TWV0cmljQm9hcmRzEh8uYXBwLnYxLkxpc3RNZXRyaWNCb2FyZHNSZXF1ZXN0GiAuYXBwLnYxLkxpc3RNZXRyaWNCb2FyZHNSZXNwb25zZRJYChFDcmVhdGVNZXRyaWNCb2FyZBIgLmFwcC52MS5DcmVhdGVNZXRyaWNCb2FyZFJlcXVlc3QaIS5hcHAudjEuQ3JlYXRlTWV0cmljQm9hcmRSZXNwb25zZRJYChFSZW5hbWVNZXRyaWNCb2FyZBIgLmFwcC52MS5SZW5hbWVNZXRyaWNCb2FyZFJlcXVlc3QaIS5hcHAudjEuUmVuYW1lTWV0cmljQm9hcmRSZXNwb25zZRJYChFEZWxldGVNZXRyaWNCb2FyZBIgLmFwcC52MS5EZWxldGVNZXRyaWNCb2FyZFJlcXVlc3QaIS5hcHAudjEuRGVsZXRlTWV0cmljQm9hcmRSZXNwb25zZRJYChFMaXN0TWV0cmljU291cmNlcxIgLmFwcC52MS5MaXN0TWV0cmljU291cmNlc1JlcXVlc3QaIS5hcHAudjEuTGlzdE1ldHJpY1NvdXJjZXNSZXNwb25zZRJbChJDcmVhdGVNZXRyaWNTb3VyY2USIS5hcHAudjEuQ3JlYXRlTWV0cmljU291cmNlUmVxdWVzdBoiLmFwcC52MS5DcmVhdGVNZXRyaWNTb3VyY2VSZXNwb25zZRJeChNMaXN0TWV0cmljVGVtcGxhdGVzEiIuYXBwLnYxLkxpc3RNZXRyaWNUZW1wbGF0ZXNSZXF1ZXN0GiMuYXBwLnYxLkxpc3RNZXRyaWNUZW1wbGF0ZXNSZXNwb25zZRJhChRDcmVhdGVNZXRyaWNUZW1wbGF0ZRIjLmFwcC52MS5DcmVhdGVNZXRyaWNUZW1wbGF0ZVJlcXVlc3QaJC5hcHAudjEuQ3JlYXRlTWV0cmljVGVtcGxhdGVSZXNwb25zZRJkChVQcmV2aWV3TWV0cmljVGVtcGxhdGUSJC5hcHAudjEuUHJldmlld01ldHJpY1RlbXBsYXRlUmVxdWVzdBolLmFwcC52MS5QcmV2aWV3TWV0cmljVGVtcGxhdGVSZXNwb25zZRJbChJMaXN0TWV0cmljUmF3SXRlbXMSIS5hcHAudjEuTGlzdE1ldHJpY1Jhd0l0ZW1zUmVxdWVzdBoiLmFwcC52MS5MaXN0TWV0cmljUmF3SXRlbXNSZXNwb25zZRJVChBMaXN0Qm9hcmRNZXRyaWNzEh8uYXBwLnYxLkxpc3RCb2FyZE1ldHJpY3NSZXF1ZXN0GiAuYXBwLnYxLkxpc3RCb2FyZE1ldHJpY3NSZXNwb25zZRJYChFDcmVhdGVCb2FyZE1ldHJpYxIgLmFwcC52MS5DcmVhdGVCb2FyZE1ldHJpY1JlcXVlc3QaIS5hcHAudjEuQ3JlYXRlQm9hcmRNZXRyaWNSZXNwb25zZRJYChFVcGRhdGVCb2FyZE1ldHJpYxIgLmFwcC52MS5VcGRhdGVCb2FyZE1ldHJpY1JlcXVlc3QaIS5hcHAudjEuVXBkYXRlQm9hcmRNZXRyaWNSZXNwb25zZRJYChFEZWxldGVCb2FyZE1ldHJpYxIgLmFwcC52MS5EZWxldGVCb2FyZE1ldHJpY1JlcXVlc3QaIS5hcHAudjEuRGVsZXRlQm9hcmRNZXRyaWNSZXNwb25zZRJVChBTZXRNZXRyaWNCaW5kaW5nEh8uYXBwLnYxLlNldE1ldHJpY0JpbmRpbmdSZXF1ZXN0GiAuYXBwLnYxLlNldE1ldHJpY0JpbmRpbmdSZXNwb25zZRJeChNEZWxldGVNZXRyaWNCaW5kaW5nEiIuYXBwLnYxLkRlbGV0ZU1ldHJpY0JpbmRpbmdSZXF1ZXN0GiMuYXBwLnYxLkRlbGV0ZU1ldHJpY0JpbmRpbmdSZXNwb25zZRJYChFHZXRNZXRyaWNPdmVydmlldxIgLmFwcC52MS5HZXRNZXRyaWNPdmVydmlld1JlcXVlc3QaIS5hcHAudjEuR2V0TWV0cmljT3ZlcnZpZXdSZXNwb25zZRJVChBMaXN0TWV0cmljUG9pbnRzEh8uYXBwLnYxLkxpc3RNZXRyaWNQb2ludHNSZXF1ZXN0GiAuYXBwLnYxLkxpc3RNZXRyaWNQb2ludHNSZXNwb25zZRJPCg5TZXRNZXRyaWNQb2ludBIdLmFwcC52MS5TZXRNZXRyaWNQb2ludFJlcXVlc3QaHi5hcHAudjEuU2V0TWV0cmljUG9pbnRSZXNwb25zZRJhChRMaXN0TWV0cmljUG9pbnRFZGl0cxIjLmFwcC52MS5MaXN0TWV0cmljUG9pbnRFZGl0c1JlcXVlc3QaJC5hcHAudjEuTGlzdE1ldHJpY1BvaW50RWRpdHNSZXNwb25zZRJVChBMaXN0TWV0cmljQWxlcnRzEh8uYXBwLnYxLkxpc3RNZXRyaWNBbGVydHNSZXF1ZXN0GiAuYXBwLnYxLkxpc3RNZXRyaWNBbGVydHNSZXNwb25zZRJnChZHZXRNZXRyaWNCb2FyZFNldHRpbmdzEiUuYXBwLnYxLkdldE1ldHJpY0JvYXJkU2V0dGluZ3NSZXF1ZXN0GiYuYXBwLnYxLkdldE1ldHJpY0JvYXJkU2V0dGluZ3NSZXNwb25zZRJwChlVcGRhdGVNZXRyaWNCb2FyZFNldHRpbmdzEiguYXBwLnYxLlVwZGF0ZU1ldHJpY0JvYXJkU2V0dGluZ3NSZXF1ZXN0GikuYXBwLnYxLlVwZGF0ZU1ldHJpY0JvYXJkU2V0dGluZ3NSZXNwb25zZUIjWiFhcHAubG9jYWwvc2VydmVyL2dlbi9hcHAvdjE7YXBwdjFiBnByb3RvMw");
 
 /**
  * @generated from message app.v1.MetricBoard
@@ -870,6 +870,1029 @@ export const ListMetricRawItemsResponseSchema: GenMessage<ListMetricRawItemsResp
   messageDesc(file_app_v1_metrics, 30);
 
 /**
+ * What the owner sets on a metric. Decimals are strings ("-1234.5").
+ *
+ * @generated from message app.v1.MetricSettings
+ */
+export type MetricSettings = Message<"app.v1.MetricSettings"> & {
+  /**
+   * 1 to 80 characters, unique in the board.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * At most 20 characters; "", "k", "tr", "tỷ" and "%" convert what
+   * sources read, any other unit counts things.
+   *
+   * @generated from field: string unit = 2;
+   */
+  unit: string;
+
+  /**
+   * @generated from field: app.v1.MetricPeriod period = 3;
+   */
+  period: MetricPeriod;
+
+  /**
+   * @generated from field: app.v1.MetricAggregate aggregate = 4;
+   */
+  aggregate: MetricAggregate;
+
+  /**
+   * @generated from field: app.v1.MetricConflictRule conflict_rule = 5;
+   */
+  conflictRule: MetricConflictRule;
+
+  /**
+   * PREFER_SOURCE: a source of the board.
+   *
+   * @generated from field: int64 preferred_source_id = 6 [jstype = JS_NUMBER];
+   */
+  preferredSourceId: bigint;
+
+  /**
+   * Empty: no target.
+   *
+   * @generated from field: string target = 7;
+   */
+  target: string;
+
+  /**
+   * Percent the sources may differ by before a period is a conflict;
+   * empty means 0.5.
+   *
+   * @generated from field: string conflict_threshold = 8;
+   */
+  conflictThreshold: string;
+
+  /**
+   * Percent change from the period before that raises an alert; empty
+   * means 30.
+   *
+   * @generated from field: string swing_threshold = 9;
+   */
+  swingThreshold: string;
+
+  /**
+   * @generated from field: bool pinned = 10;
+   */
+  pinned: boolean;
+
+  /**
+   * @generated from field: int32 sort = 11;
+   */
+  sort: number;
+};
+
+/**
+ * Describes the message app.v1.MetricSettings.
+ * Use `create(MetricSettingsSchema)` to create a new message.
+ */
+export const MetricSettingsSchema: GenMessage<MetricSettings> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 31);
+
+/**
+ * @generated from message app.v1.MetricBinding
+ */
+export type MetricBinding = Message<"app.v1.MetricBinding"> & {
+  /**
+   * @generated from field: int64 source_id = 1 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+
+  /**
+   * @generated from field: int64 template_id = 2 [jstype = JS_NUMBER];
+   */
+  templateId: bigint;
+
+  /**
+   * @generated from field: string field_key = 3;
+   */
+  fieldKey: string;
+};
+
+/**
+ * Describes the message app.v1.MetricBinding.
+ * Use `create(MetricBindingSchema)` to create a new message.
+ */
+export const MetricBindingSchema: GenMessage<MetricBinding> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 32);
+
+/**
+ * @generated from message app.v1.BoardMetric
+ */
+export type BoardMetric = Message<"app.v1.BoardMetric"> & {
+  /**
+   * @generated from field: int64 id = 1 [jstype = JS_NUMBER];
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: int64 board_id = 2 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+
+  /**
+   * @generated from field: app.v1.MetricSettings settings = 3;
+   */
+  settings?: MetricSettings | undefined;
+
+  /**
+   * @generated from field: repeated app.v1.MetricBinding bindings = 4;
+   */
+  bindings: MetricBinding[];
+};
+
+/**
+ * Describes the message app.v1.BoardMetric.
+ * Use `create(BoardMetricSchema)` to create a new message.
+ */
+export const BoardMetricSchema: GenMessage<BoardMetric> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 33);
+
+/**
+ * @generated from message app.v1.ListBoardMetricsRequest
+ */
+export type ListBoardMetricsRequest = Message<"app.v1.ListBoardMetricsRequest"> & {
+  /**
+   * @generated from field: int64 board_id = 1 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+};
+
+/**
+ * Describes the message app.v1.ListBoardMetricsRequest.
+ * Use `create(ListBoardMetricsRequestSchema)` to create a new message.
+ */
+export const ListBoardMetricsRequestSchema: GenMessage<ListBoardMetricsRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 34);
+
+/**
+ * @generated from message app.v1.ListBoardMetricsResponse
+ */
+export type ListBoardMetricsResponse = Message<"app.v1.ListBoardMetricsResponse"> & {
+  /**
+   * @generated from field: repeated app.v1.BoardMetric metrics = 1;
+   */
+  metrics: BoardMetric[];
+};
+
+/**
+ * Describes the message app.v1.ListBoardMetricsResponse.
+ * Use `create(ListBoardMetricsResponseSchema)` to create a new message.
+ */
+export const ListBoardMetricsResponseSchema: GenMessage<ListBoardMetricsResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 35);
+
+/**
+ * @generated from message app.v1.CreateBoardMetricRequest
+ */
+export type CreateBoardMetricRequest = Message<"app.v1.CreateBoardMetricRequest"> & {
+  /**
+   * @generated from field: int64 board_id = 1 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+
+  /**
+   * @generated from field: app.v1.MetricSettings settings = 2;
+   */
+  settings?: MetricSettings | undefined;
+
+  /**
+   * @generated from field: string op_id = 3;
+   */
+  opId: string;
+};
+
+/**
+ * Describes the message app.v1.CreateBoardMetricRequest.
+ * Use `create(CreateBoardMetricRequestSchema)` to create a new message.
+ */
+export const CreateBoardMetricRequestSchema: GenMessage<CreateBoardMetricRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 36);
+
+/**
+ * @generated from message app.v1.CreateBoardMetricResponse
+ */
+export type CreateBoardMetricResponse = Message<"app.v1.CreateBoardMetricResponse"> & {
+  /**
+   * @generated from field: app.v1.BoardMetric metric = 1;
+   */
+  metric?: BoardMetric | undefined;
+};
+
+/**
+ * Describes the message app.v1.CreateBoardMetricResponse.
+ * Use `create(CreateBoardMetricResponseSchema)` to create a new message.
+ */
+export const CreateBoardMetricResponseSchema: GenMessage<CreateBoardMetricResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 37);
+
+/**
+ * @generated from message app.v1.UpdateBoardMetricRequest
+ */
+export type UpdateBoardMetricRequest = Message<"app.v1.UpdateBoardMetricRequest"> & {
+  /**
+   * @generated from field: int64 metric_id = 1 [jstype = JS_NUMBER];
+   */
+  metricId: bigint;
+
+  /**
+   * @generated from field: app.v1.MetricSettings settings = 2;
+   */
+  settings?: MetricSettings | undefined;
+};
+
+/**
+ * Describes the message app.v1.UpdateBoardMetricRequest.
+ * Use `create(UpdateBoardMetricRequestSchema)` to create a new message.
+ */
+export const UpdateBoardMetricRequestSchema: GenMessage<UpdateBoardMetricRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 38);
+
+/**
+ * @generated from message app.v1.UpdateBoardMetricResponse
+ */
+export type UpdateBoardMetricResponse = Message<"app.v1.UpdateBoardMetricResponse"> & {
+  /**
+   * @generated from field: app.v1.BoardMetric metric = 1;
+   */
+  metric?: BoardMetric | undefined;
+};
+
+/**
+ * Describes the message app.v1.UpdateBoardMetricResponse.
+ * Use `create(UpdateBoardMetricResponseSchema)` to create a new message.
+ */
+export const UpdateBoardMetricResponseSchema: GenMessage<UpdateBoardMetricResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 39);
+
+/**
+ * @generated from message app.v1.DeleteBoardMetricRequest
+ */
+export type DeleteBoardMetricRequest = Message<"app.v1.DeleteBoardMetricRequest"> & {
+  /**
+   * @generated from field: int64 metric_id = 1 [jstype = JS_NUMBER];
+   */
+  metricId: bigint;
+};
+
+/**
+ * Describes the message app.v1.DeleteBoardMetricRequest.
+ * Use `create(DeleteBoardMetricRequestSchema)` to create a new message.
+ */
+export const DeleteBoardMetricRequestSchema: GenMessage<DeleteBoardMetricRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 40);
+
+/**
+ * @generated from message app.v1.DeleteBoardMetricResponse
+ */
+export type DeleteBoardMetricResponse = Message<"app.v1.DeleteBoardMetricResponse"> & {
+};
+
+/**
+ * Describes the message app.v1.DeleteBoardMetricResponse.
+ * Use `create(DeleteBoardMetricResponseSchema)` to create a new message.
+ */
+export const DeleteBoardMetricResponseSchema: GenMessage<DeleteBoardMetricResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 41);
+
+/**
+ * @generated from message app.v1.SetMetricBindingRequest
+ */
+export type SetMetricBindingRequest = Message<"app.v1.SetMetricBindingRequest"> & {
+  /**
+   * @generated from field: int64 metric_id = 1 [jstype = JS_NUMBER];
+   */
+  metricId: bigint;
+
+  /**
+   * @generated from field: app.v1.MetricBinding binding = 2;
+   */
+  binding?: MetricBinding | undefined;
+};
+
+/**
+ * Describes the message app.v1.SetMetricBindingRequest.
+ * Use `create(SetMetricBindingRequestSchema)` to create a new message.
+ */
+export const SetMetricBindingRequestSchema: GenMessage<SetMetricBindingRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 42);
+
+/**
+ * @generated from message app.v1.SetMetricBindingResponse
+ */
+export type SetMetricBindingResponse = Message<"app.v1.SetMetricBindingResponse"> & {
+  /**
+   * @generated from field: app.v1.BoardMetric metric = 1;
+   */
+  metric?: BoardMetric | undefined;
+};
+
+/**
+ * Describes the message app.v1.SetMetricBindingResponse.
+ * Use `create(SetMetricBindingResponseSchema)` to create a new message.
+ */
+export const SetMetricBindingResponseSchema: GenMessage<SetMetricBindingResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 43);
+
+/**
+ * @generated from message app.v1.DeleteMetricBindingRequest
+ */
+export type DeleteMetricBindingRequest = Message<"app.v1.DeleteMetricBindingRequest"> & {
+  /**
+   * @generated from field: int64 metric_id = 1 [jstype = JS_NUMBER];
+   */
+  metricId: bigint;
+
+  /**
+   * @generated from field: int64 source_id = 2 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+};
+
+/**
+ * Describes the message app.v1.DeleteMetricBindingRequest.
+ * Use `create(DeleteMetricBindingRequestSchema)` to create a new message.
+ */
+export const DeleteMetricBindingRequestSchema: GenMessage<DeleteMetricBindingRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 44);
+
+/**
+ * @generated from message app.v1.DeleteMetricBindingResponse
+ */
+export type DeleteMetricBindingResponse = Message<"app.v1.DeleteMetricBindingResponse"> & {
+  /**
+   * @generated from field: app.v1.BoardMetric metric = 1;
+   */
+  metric?: BoardMetric | undefined;
+};
+
+/**
+ * Describes the message app.v1.DeleteMetricBindingResponse.
+ * Use `create(DeleteMetricBindingResponseSchema)` to create a new message.
+ */
+export const DeleteMetricBindingResponseSchema: GenMessage<DeleteMetricBindingResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 45);
+
+/**
+ * A value against an earlier one.
+ *
+ * @generated from message app.v1.MetricChange
+ */
+export type MetricChange = Message<"app.v1.MetricChange"> & {
+  /**
+   * Both values exist.
+   *
+   * @generated from field: bool available = 1;
+   */
+  available: boolean;
+
+  /**
+   * The earlier value is 0 and this one is not: shown as "new", never as
+   * an infinite percentage.
+   *
+   * @generated from field: bool is_new = 2;
+   */
+  isNew: boolean;
+
+  /**
+   * @generated from field: double percent = 3;
+   */
+  percent: number;
+};
+
+/**
+ * Describes the message app.v1.MetricChange.
+ * Use `create(MetricChangeSchema)` to create a new message.
+ */
+export const MetricChangeSchema: GenMessage<MetricChange> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 46);
+
+/**
+ * @generated from message app.v1.MetricSourceValue
+ */
+export type MetricSourceValue = Message<"app.v1.MetricSourceValue"> & {
+  /**
+   * @generated from field: int64 source_id = 1 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+
+  /**
+   * @generated from field: string value = 2;
+   */
+  value: string;
+};
+
+/**
+ * Describes the message app.v1.MetricSourceValue.
+ * Use `create(MetricSourceValueSchema)` to create a new message.
+ */
+export const MetricSourceValueSchema: GenMessage<MetricSourceValue> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 47);
+
+/**
+ * @generated from message app.v1.MetricOverviewRow
+ */
+export type MetricOverviewRow = Message<"app.v1.MetricOverviewRow"> & {
+  /**
+   * @generated from field: app.v1.BoardMetric metric = 1;
+   */
+  metric?: BoardMetric | undefined;
+
+  /**
+   * The period shown: the view's, or the metric's own when coarser.
+   *
+   * @generated from field: app.v1.MetricPeriod period = 2;
+   */
+  period: MetricPeriod;
+
+  /**
+   * YYYY-MM-DD (Asia/Saigon) the period starts on.
+   *
+   * @generated from field: string period_start = 3;
+   */
+  periodStart: string;
+
+  /**
+   * Empty when the period holds no value.
+   *
+   * @generated from field: string value = 4;
+   */
+  value: string;
+
+  /**
+   * @generated from field: app.v1.MetricChange previous = 5;
+   */
+  previous?: MetricChange | undefined;
+
+  /**
+   * @generated from field: app.v1.MetricChange year_ago = 6;
+   */
+  yearAgo?: MetricChange | undefined;
+
+  /**
+   * The periods from January 1 to the end of this one, rolled up.
+   *
+   * @generated from field: string year_to_date = 7;
+   */
+  yearToDate: string;
+
+  /**
+   * @generated from field: bool has_target_percent = 8;
+   */
+  hasTargetPercent: boolean;
+
+  /**
+   * @generated from field: double target_percent = 9;
+   */
+  targetPercent: number;
+
+  /**
+   * Sources disagree on a period inside this one.
+   *
+   * @generated from field: bool conflict = 10;
+   */
+  conflict: boolean;
+
+  /**
+   * @generated from field: repeated app.v1.MetricSourceValue sources = 11;
+   */
+  sources: MetricSourceValue[];
+};
+
+/**
+ * Describes the message app.v1.MetricOverviewRow.
+ * Use `create(MetricOverviewRowSchema)` to create a new message.
+ */
+export const MetricOverviewRowSchema: GenMessage<MetricOverviewRow> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 48);
+
+/**
+ * @generated from message app.v1.MetricAlert
+ */
+export type MetricAlert = Message<"app.v1.MetricAlert"> & {
+  /**
+   * @generated from field: int64 id = 1 [jstype = JS_NUMBER];
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: int64 board_id = 2 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+
+  /**
+   * @generated from field: app.v1.MetricAlertKind kind = 3;
+   */
+  kind: MetricAlertKind;
+
+  /**
+   * @generated from field: int64 source_id = 4 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+
+  /**
+   * @generated from field: int64 metric_id = 5 [jstype = JS_NUMBER];
+   */
+  metricId: bigint;
+
+  /**
+   * Unix seconds of the period a swing is about; 0 otherwise.
+   *
+   * @generated from field: int64 period_start = 6 [jstype = JS_NUMBER];
+   */
+  periodStart: bigint;
+
+  /**
+   * @generated from field: int64 opened_at = 7 [jstype = JS_NUMBER];
+   */
+  openedAt: bigint;
+
+  /**
+   * 0 while open.
+   *
+   * @generated from field: int64 closed_at = 8 [jstype = JS_NUMBER];
+   */
+  closedAt: bigint;
+};
+
+/**
+ * Describes the message app.v1.MetricAlert.
+ * Use `create(MetricAlertSchema)` to create a new message.
+ */
+export const MetricAlertSchema: GenMessage<MetricAlert> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 49);
+
+/**
+ * @generated from message app.v1.GetMetricOverviewRequest
+ */
+export type GetMetricOverviewRequest = Message<"app.v1.GetMetricOverviewRequest"> & {
+  /**
+   * @generated from field: int64 board_id = 1 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+
+  /**
+   * DAY, WEEK, MONTH or QUARTER.
+   *
+   * @generated from field: app.v1.MetricPeriod view = 2;
+   */
+  view: MetricPeriod;
+
+  /**
+   * YYYY-MM-DD of a day inside the period; empty for today.
+   *
+   * @generated from field: string date = 3;
+   */
+  date: string;
+};
+
+/**
+ * Describes the message app.v1.GetMetricOverviewRequest.
+ * Use `create(GetMetricOverviewRequestSchema)` to create a new message.
+ */
+export const GetMetricOverviewRequestSchema: GenMessage<GetMetricOverviewRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 50);
+
+/**
+ * @generated from message app.v1.GetMetricOverviewResponse
+ */
+export type GetMetricOverviewResponse = Message<"app.v1.GetMetricOverviewResponse"> & {
+  /**
+   * @generated from field: repeated app.v1.MetricOverviewRow rows = 1;
+   */
+  rows: MetricOverviewRow[];
+
+  /**
+   * The open alerts.
+   *
+   * @generated from field: repeated app.v1.MetricAlert alerts = 2;
+   */
+  alerts: MetricAlert[];
+};
+
+/**
+ * Describes the message app.v1.GetMetricOverviewResponse.
+ * Use `create(GetMetricOverviewResponseSchema)` to create a new message.
+ */
+export const GetMetricOverviewResponseSchema: GenMessage<GetMetricOverviewResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 51);
+
+/**
+ * @generated from message app.v1.MetricPoint
+ */
+export type MetricPoint = Message<"app.v1.MetricPoint"> & {
+  /**
+   * @generated from field: int64 id = 1 [jstype = JS_NUMBER];
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: int64 metric_id = 2 [jstype = JS_NUMBER];
+   */
+  metricId: bigint;
+
+  /**
+   * @generated from field: int64 source_id = 3 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+
+  /**
+   * The item it was read from; 0 when typed by hand.
+   *
+   * @generated from field: int64 raw_item_id = 4 [jstype = JS_NUMBER];
+   */
+  rawItemId: bigint;
+
+  /**
+   * Unix seconds.
+   *
+   * @generated from field: int64 period_start = 5 [jstype = JS_NUMBER];
+   */
+  periodStart: bigint;
+
+  /**
+   * @generated from field: string value = 6;
+   */
+  value: string;
+
+  /**
+   * @generated from field: bool manual = 7;
+   */
+  manual: boolean;
+
+  /**
+   * The message it was read from was deleted.
+   *
+   * @generated from field: bool origin_deleted = 8;
+   */
+  originDeleted: boolean;
+
+  /**
+   * Sources disagree on this period.
+   *
+   * @generated from field: bool conflict = 9;
+   */
+  conflict: boolean;
+
+  /**
+   * @generated from field: int64 read_at = 10 [jstype = JS_NUMBER];
+   */
+  readAt: bigint;
+};
+
+/**
+ * Describes the message app.v1.MetricPoint.
+ * Use `create(MetricPointSchema)` to create a new message.
+ */
+export const MetricPointSchema: GenMessage<MetricPoint> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 52);
+
+/**
+ * @generated from message app.v1.ListMetricPointsRequest
+ */
+export type ListMetricPointsRequest = Message<"app.v1.ListMetricPointsRequest"> & {
+  /**
+   * @generated from field: int64 board_id = 1 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+
+  /**
+   * 0: every metric / every source.
+   *
+   * @generated from field: int64 metric_id = 2 [jstype = JS_NUMBER];
+   */
+  metricId: bigint;
+
+  /**
+   * @generated from field: int64 source_id = 3 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+
+  /**
+   * YYYY-MM-DD bounds of the period start, from inclusive, to exclusive;
+   * empty: unbounded.
+   *
+   * @generated from field: string from_date = 4;
+   */
+  fromDate: string;
+
+  /**
+   * @generated from field: string to_date = 5;
+   */
+  toDate: string;
+
+  /**
+   * @generated from field: bool conflicts_only = 6;
+   */
+  conflictsOnly: boolean;
+
+  /**
+   * 1 to 500; 0 means 100.
+   *
+   * @generated from field: int32 limit = 7;
+   */
+  limit: number;
+
+  /**
+   * @generated from field: int64 before_id = 8 [jstype = JS_NUMBER];
+   */
+  beforeId: bigint;
+};
+
+/**
+ * Describes the message app.v1.ListMetricPointsRequest.
+ * Use `create(ListMetricPointsRequestSchema)` to create a new message.
+ */
+export const ListMetricPointsRequestSchema: GenMessage<ListMetricPointsRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 53);
+
+/**
+ * @generated from message app.v1.ListMetricPointsResponse
+ */
+export type ListMetricPointsResponse = Message<"app.v1.ListMetricPointsResponse"> & {
+  /**
+   * @generated from field: repeated app.v1.MetricPoint points = 1;
+   */
+  points: MetricPoint[];
+
+  /**
+   * @generated from field: bool has_more = 2;
+   */
+  hasMore: boolean;
+};
+
+/**
+ * Describes the message app.v1.ListMetricPointsResponse.
+ * Use `create(ListMetricPointsResponseSchema)` to create a new message.
+ */
+export const ListMetricPointsResponseSchema: GenMessage<ListMetricPointsResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 54);
+
+/**
+ * @generated from message app.v1.SetMetricPointRequest
+ */
+export type SetMetricPointRequest = Message<"app.v1.SetMetricPointRequest"> & {
+  /**
+   * @generated from field: int64 metric_id = 1 [jstype = JS_NUMBER];
+   */
+  metricId: bigint;
+
+  /**
+   * A source of the metric's board.
+   *
+   * @generated from field: int64 source_id = 2 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+
+  /**
+   * YYYY-MM-DD of a day inside the metric's period.
+   *
+   * @generated from field: string date = 3;
+   */
+  date: string;
+
+  /**
+   * @generated from field: string value = 4;
+   */
+  value: string;
+};
+
+/**
+ * Describes the message app.v1.SetMetricPointRequest.
+ * Use `create(SetMetricPointRequestSchema)` to create a new message.
+ */
+export const SetMetricPointRequestSchema: GenMessage<SetMetricPointRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 55);
+
+/**
+ * @generated from message app.v1.SetMetricPointResponse
+ */
+export type SetMetricPointResponse = Message<"app.v1.SetMetricPointResponse"> & {
+  /**
+   * @generated from field: app.v1.MetricPoint point = 1;
+   */
+  point?: MetricPoint | undefined;
+};
+
+/**
+ * Describes the message app.v1.SetMetricPointResponse.
+ * Use `create(SetMetricPointResponseSchema)` to create a new message.
+ */
+export const SetMetricPointResponseSchema: GenMessage<SetMetricPointResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 56);
+
+/**
+ * @generated from message app.v1.MetricPointEdit
+ */
+export type MetricPointEdit = Message<"app.v1.MetricPointEdit"> & {
+  /**
+   * @generated from field: string old_value = 1;
+   */
+  oldValue: string;
+
+  /**
+   * @generated from field: string new_value = 2;
+   */
+  newValue: string;
+
+  /**
+   * @generated from field: int64 at = 3 [jstype = JS_NUMBER];
+   */
+  at: bigint;
+
+  /**
+   * The owner typed it, or a source read an edited message again.
+   *
+   * @generated from field: int64 edited_by_user_id = 4 [jstype = JS_NUMBER];
+   */
+  editedByUserId: bigint;
+
+  /**
+   * @generated from field: int64 edited_by_source_id = 5 [jstype = JS_NUMBER];
+   */
+  editedBySourceId: bigint;
+};
+
+/**
+ * Describes the message app.v1.MetricPointEdit.
+ * Use `create(MetricPointEditSchema)` to create a new message.
+ */
+export const MetricPointEditSchema: GenMessage<MetricPointEdit> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 57);
+
+/**
+ * @generated from message app.v1.ListMetricPointEditsRequest
+ */
+export type ListMetricPointEditsRequest = Message<"app.v1.ListMetricPointEditsRequest"> & {
+  /**
+   * @generated from field: int64 point_id = 1 [jstype = JS_NUMBER];
+   */
+  pointId: bigint;
+};
+
+/**
+ * Describes the message app.v1.ListMetricPointEditsRequest.
+ * Use `create(ListMetricPointEditsRequestSchema)` to create a new message.
+ */
+export const ListMetricPointEditsRequestSchema: GenMessage<ListMetricPointEditsRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 58);
+
+/**
+ * @generated from message app.v1.ListMetricPointEditsResponse
+ */
+export type ListMetricPointEditsResponse = Message<"app.v1.ListMetricPointEditsResponse"> & {
+  /**
+   * @generated from field: repeated app.v1.MetricPointEdit edits = 1;
+   */
+  edits: MetricPointEdit[];
+};
+
+/**
+ * Describes the message app.v1.ListMetricPointEditsResponse.
+ * Use `create(ListMetricPointEditsResponseSchema)` to create a new message.
+ */
+export const ListMetricPointEditsResponseSchema: GenMessage<ListMetricPointEditsResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 59);
+
+/**
+ * @generated from message app.v1.ListMetricAlertsRequest
+ */
+export type ListMetricAlertsRequest = Message<"app.v1.ListMetricAlertsRequest"> & {
+  /**
+   * @generated from field: int64 board_id = 1 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+
+  /**
+   * Closed alerts too (the latest 200 in all).
+   *
+   * @generated from field: bool include_closed = 2;
+   */
+  includeClosed: boolean;
+};
+
+/**
+ * Describes the message app.v1.ListMetricAlertsRequest.
+ * Use `create(ListMetricAlertsRequestSchema)` to create a new message.
+ */
+export const ListMetricAlertsRequestSchema: GenMessage<ListMetricAlertsRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 60);
+
+/**
+ * @generated from message app.v1.ListMetricAlertsResponse
+ */
+export type ListMetricAlertsResponse = Message<"app.v1.ListMetricAlertsResponse"> & {
+  /**
+   * @generated from field: repeated app.v1.MetricAlert alerts = 1;
+   */
+  alerts: MetricAlert[];
+};
+
+/**
+ * Describes the message app.v1.ListMetricAlertsResponse.
+ * Use `create(ListMetricAlertsResponseSchema)` to create a new message.
+ */
+export const ListMetricAlertsResponseSchema: GenMessage<ListMetricAlertsResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 61);
+
+/**
+ * @generated from message app.v1.MetricBoardSettings
+ */
+export type MetricBoardSettings = Message<"app.v1.MetricBoardSettings"> & {
+  /**
+   * New alerts are pushed to the owner's devices (on by default). The push
+   * names the kind of alert only.
+   *
+   * @generated from field: bool alert_push = 1;
+   */
+  alertPush: boolean;
+};
+
+/**
+ * Describes the message app.v1.MetricBoardSettings.
+ * Use `create(MetricBoardSettingsSchema)` to create a new message.
+ */
+export const MetricBoardSettingsSchema: GenMessage<MetricBoardSettings> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 62);
+
+/**
+ * @generated from message app.v1.GetMetricBoardSettingsRequest
+ */
+export type GetMetricBoardSettingsRequest = Message<"app.v1.GetMetricBoardSettingsRequest"> & {
+  /**
+   * @generated from field: int64 board_id = 1 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+};
+
+/**
+ * Describes the message app.v1.GetMetricBoardSettingsRequest.
+ * Use `create(GetMetricBoardSettingsRequestSchema)` to create a new message.
+ */
+export const GetMetricBoardSettingsRequestSchema: GenMessage<GetMetricBoardSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 63);
+
+/**
+ * @generated from message app.v1.GetMetricBoardSettingsResponse
+ */
+export type GetMetricBoardSettingsResponse = Message<"app.v1.GetMetricBoardSettingsResponse"> & {
+  /**
+   * @generated from field: app.v1.MetricBoardSettings settings = 1;
+   */
+  settings?: MetricBoardSettings | undefined;
+};
+
+/**
+ * Describes the message app.v1.GetMetricBoardSettingsResponse.
+ * Use `create(GetMetricBoardSettingsResponseSchema)` to create a new message.
+ */
+export const GetMetricBoardSettingsResponseSchema: GenMessage<GetMetricBoardSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 64);
+
+/**
+ * @generated from message app.v1.UpdateMetricBoardSettingsRequest
+ */
+export type UpdateMetricBoardSettingsRequest = Message<"app.v1.UpdateMetricBoardSettingsRequest"> & {
+  /**
+   * @generated from field: int64 board_id = 1 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+
+  /**
+   * @generated from field: app.v1.MetricBoardSettings settings = 2;
+   */
+  settings?: MetricBoardSettings | undefined;
+};
+
+/**
+ * Describes the message app.v1.UpdateMetricBoardSettingsRequest.
+ * Use `create(UpdateMetricBoardSettingsRequestSchema)` to create a new message.
+ */
+export const UpdateMetricBoardSettingsRequestSchema: GenMessage<UpdateMetricBoardSettingsRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 65);
+
+/**
+ * @generated from message app.v1.UpdateMetricBoardSettingsResponse
+ */
+export type UpdateMetricBoardSettingsResponse = Message<"app.v1.UpdateMetricBoardSettingsResponse"> & {
+  /**
+   * @generated from field: app.v1.MetricBoardSettings settings = 1;
+   */
+  settings?: MetricBoardSettings | undefined;
+};
+
+/**
+ * Describes the message app.v1.UpdateMetricBoardSettingsResponse.
+ * Use `create(UpdateMetricBoardSettingsResponseSchema)` to create a new message.
+ */
+export const UpdateMetricBoardSettingsResponseSchema: GenMessage<UpdateMetricBoardSettingsResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 66);
+
+/**
  * @generated from enum app.v1.MetricSourceKind
  */
 export enum MetricSourceKind {
@@ -1022,6 +2045,151 @@ export const MetricRawItemStatusSchema: GenEnum<MetricRawItemStatus> = /*@__PURE
   enumDesc(file_app_v1_metrics, 3);
 
 /**
+ * @generated from enum app.v1.MetricPeriod
+ */
+export enum MetricPeriod {
+  /**
+   * @generated from enum value: METRIC_PERIOD_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: METRIC_PERIOD_DAY = 1;
+   */
+  DAY = 1,
+
+  /**
+   * Weeks start on Monday.
+   *
+   * @generated from enum value: METRIC_PERIOD_WEEK = 2;
+   */
+  WEEK = 2,
+
+  /**
+   * @generated from enum value: METRIC_PERIOD_MONTH = 3;
+   */
+  MONTH = 3,
+
+  /**
+   * @generated from enum value: METRIC_PERIOD_QUARTER = 4;
+   */
+  QUARTER = 4,
+
+  /**
+   * A value at a moment (a balance, a count); rolls up like a day.
+   *
+   * @generated from enum value: METRIC_PERIOD_POINT = 5;
+   */
+  POINT = 5,
+}
+
+/**
+ * Describes the enum app.v1.MetricPeriod.
+ */
+export const MetricPeriodSchema: GenEnum<MetricPeriod> = /*@__PURE__*/
+  enumDesc(file_app_v1_metrics, 4);
+
+/**
+ * @generated from enum app.v1.MetricAggregate
+ */
+export enum MetricAggregate {
+  /**
+   * As SUM.
+   *
+   * @generated from enum value: METRIC_AGGREGATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: METRIC_AGGREGATE_SUM = 1;
+   */
+  SUM = 1,
+
+  /**
+   * The value of the latest period.
+   *
+   * @generated from enum value: METRIC_AGGREGATE_LAST = 2;
+   */
+  LAST = 2,
+}
+
+/**
+ * Describes the enum app.v1.MetricAggregate.
+ */
+export const MetricAggregateSchema: GenEnum<MetricAggregate> = /*@__PURE__*/
+  enumDesc(file_app_v1_metrics, 5);
+
+/**
+ * @generated from enum app.v1.MetricConflictRule
+ */
+export enum MetricConflictRule {
+  /**
+   * As LATEST.
+   *
+   * @generated from enum value: METRIC_CONFLICT_RULE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The value read or typed last.
+   *
+   * @generated from enum value: METRIC_CONFLICT_RULE_LATEST = 1;
+   */
+  LATEST = 1,
+
+  /**
+   * The preferred source's value when it has one, else the latest.
+   *
+   * @generated from enum value: METRIC_CONFLICT_RULE_PREFER_SOURCE = 2;
+   */
+  PREFER_SOURCE = 2,
+}
+
+/**
+ * Describes the enum app.v1.MetricConflictRule.
+ */
+export const MetricConflictRuleSchema: GenEnum<MetricConflictRule> = /*@__PURE__*/
+  enumDesc(file_app_v1_metrics, 6);
+
+/**
+ * @generated from enum app.v1.MetricAlertKind
+ */
+export enum MetricAlertKind {
+  /**
+   * @generated from enum value: METRIC_ALERT_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * A source has been quiet longer than its silence_after, or twice the
+   * median gap between its items.
+   *
+   * @generated from enum value: METRIC_ALERT_KIND_SILENCE = 1;
+   */
+  SILENCE = 1,
+
+  /**
+   * A metric's latest period moved past its swing threshold.
+   *
+   * @generated from enum value: METRIC_ALERT_KIND_SWING = 2;
+   */
+  SWING = 2,
+
+  /**
+   * A source's latest recognised messages stopped matching its templates.
+   *
+   * @generated from enum value: METRIC_ALERT_KIND_TEMPLATE_ERROR = 3;
+   */
+  TEMPLATE_ERROR = 3,
+}
+
+/**
+ * Describes the enum app.v1.MetricAlertKind.
+ */
+export const MetricAlertKindSchema: GenEnum<MetricAlertKind> = /*@__PURE__*/
+  enumDesc(file_app_v1_metrics, 7);
+
+/**
  * Metric boards (ADR 0036): boards of numbers the server reads from the
  * user's sources with fixed templates, never with AI. Served under /rpc with
  * the user's session; a user reads and writes only their own boards, there
@@ -1042,7 +2210,8 @@ export const MetricRawItemStatusSchema: GenEnum<MetricRawItemStatus> = /*@__PURE
  * by the client once per user action and kept 7 days: the same op_id again
  * returns the first answer and creates nothing more; the same op_id with
  * another name is metrics_op_reused. An empty op_id creates each time.
- * CreateMetricSource and CreateMetricTemplate take an op_id the same way.
+ * CreateMetricSource, CreateMetricTemplate and CreateBoardMetric take an
+ * op_id the same way.
  * Renaming is idempotent by itself; a delete repeated after it succeeded
  * answers metrics_not_found.
  *
@@ -1162,6 +2331,138 @@ export const MetricsService: GenService<{
     methodKind: "unary";
     input: typeof ListMetricRawItemsRequestSchema;
     output: typeof ListMetricRawItemsResponseSchema;
+  },
+  /**
+   * The metrics of a board with their bindings: pinned first, then by sort.
+   *
+   * @generated from rpc app.v1.MetricsService.ListBoardMetrics
+   */
+  listBoardMetrics: {
+    methodKind: "unary";
+    input: typeof ListBoardMetricsRequestSchema;
+    output: typeof ListBoardMetricsResponseSchema;
+  },
+  /**
+   * @generated from rpc app.v1.MetricsService.CreateBoardMetric
+   */
+  createBoardMetric: {
+    methodKind: "unary";
+    input: typeof CreateBoardMetricRequestSchema;
+    output: typeof CreateBoardMetricResponseSchema;
+  },
+  /**
+   * Replaces the settings of a metric. Its unit and period change only
+   * while it holds no value (metrics_invalid otherwise).
+   *
+   * @generated from rpc app.v1.MetricsService.UpdateBoardMetric
+   */
+  updateBoardMetric: {
+    methodKind: "unary";
+    input: typeof UpdateBoardMetricRequestSchema;
+    output: typeof UpdateBoardMetricResponseSchema;
+  },
+  /**
+   * Deletes a metric with its bindings, values, conflicts and alerts.
+   *
+   * @generated from rpc app.v1.MetricsService.DeleteBoardMetric
+   */
+  deleteBoardMetric: {
+    methodKind: "unary";
+    input: typeof DeleteBoardMetricRequestSchema;
+    output: typeof DeleteBoardMetricResponseSchema;
+  },
+  /**
+   * Binds a metric to a field of a template of a source of its board,
+   * replacing that source's binding. The values that source gave the
+   * metric go (values typed by hand stay) and the source reads its
+   * messages again.
+   *
+   * @generated from rpc app.v1.MetricsService.SetMetricBinding
+   */
+  setMetricBinding: {
+    methodKind: "unary";
+    input: typeof SetMetricBindingRequestSchema;
+    output: typeof SetMetricBindingResponseSchema;
+  },
+  /**
+   * Unbinds a metric from a source; the values that source gave it go.
+   *
+   * @generated from rpc app.v1.MetricsService.DeleteMetricBinding
+   */
+  deleteMetricBinding: {
+    methodKind: "unary";
+    input: typeof DeleteMetricBindingRequestSchema;
+    output: typeof DeleteMetricBindingResponseSchema;
+  },
+  /**
+   * The metrics of a board over one period (day, week, month or quarter),
+   * with each source's value, changes, year to date, target and the open
+   * alerts.
+   *
+   * @generated from rpc app.v1.MetricsService.GetMetricOverview
+   */
+  getMetricOverview: {
+    methodKind: "unary";
+    input: typeof GetMetricOverviewRequestSchema;
+    output: typeof GetMetricOverviewResponseSchema;
+  },
+  /**
+   * The stored values of a board, the latest period first, filtered by
+   * metric, source, period and conflicts («Lệch giữa nguồn»).
+   *
+   * @generated from rpc app.v1.MetricsService.ListMetricPoints
+   */
+  listMetricPoints: {
+    methodKind: "unary";
+    input: typeof ListMetricPointsRequestSchema;
+    output: typeof ListMetricPointsResponseSchema;
+  },
+  /**
+   * Types a value by hand. A source never overwrites it; changing a stored
+   * value is recorded (ListMetricPointEdits).
+   *
+   * @generated from rpc app.v1.MetricsService.SetMetricPoint
+   */
+  setMetricPoint: {
+    methodKind: "unary";
+    input: typeof SetMetricPointRequestSchema;
+    output: typeof SetMetricPointResponseSchema;
+  },
+  /**
+   * The changes of a value, the latest first.
+   *
+   * @generated from rpc app.v1.MetricsService.ListMetricPointEdits
+   */
+  listMetricPointEdits: {
+    methodKind: "unary";
+    input: typeof ListMetricPointEditsRequestSchema;
+    output: typeof ListMetricPointEditsResponseSchema;
+  },
+  /**
+   * The alerts of a board, the latest first.
+   *
+   * @generated from rpc app.v1.MetricsService.ListMetricAlerts
+   */
+  listMetricAlerts: {
+    methodKind: "unary";
+    input: typeof ListMetricAlertsRequestSchema;
+    output: typeof ListMetricAlertsResponseSchema;
+  },
+  /**
+   * @generated from rpc app.v1.MetricsService.GetMetricBoardSettings
+   */
+  getMetricBoardSettings: {
+    methodKind: "unary";
+    input: typeof GetMetricBoardSettingsRequestSchema;
+    output: typeof GetMetricBoardSettingsResponseSchema;
+  },
+  /**
+   * @generated from rpc app.v1.MetricsService.UpdateMetricBoardSettings
+   */
+  updateMetricBoardSettings: {
+    methodKind: "unary";
+    input: typeof UpdateMetricBoardSettingsRequestSchema;
+    output: typeof UpdateMetricBoardSettingsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_app_v1_metrics, 0);

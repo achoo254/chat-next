@@ -42,6 +42,10 @@ func metricsDisabledEverywhere(t *testing.T, c appv1connect.MetricsServiceClient
 	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": raw items")
 	_, err = c.PreviewMetricTemplate(ctx, connect.NewRequest(&appv1.PreviewMetricTemplateRequest{SourceId: 1, Seq: 1, TemplateId: 1}))
 	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": preview")
+	_, err = c.GetMetricOverview(ctx, connect.NewRequest(&appv1.GetMetricOverviewRequest{BoardId: 1, View: appv1.MetricPeriod_METRIC_PERIOD_MONTH}))
+	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": overview")
+	_, err = c.SetMetricPoint(ctx, connect.NewRequest(&appv1.SetMetricPointRequest{MetricId: 1, SourceId: 1, Date: "2026-11-01", Value: "1"}))
+	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": set point")
 }
 
 func TestMetricsDisabled(t *testing.T) {
@@ -169,5 +173,98 @@ func TestMetricReadChipOwnerOnly(t *testing.T) {
 	}
 	if r := chipOf(b); r != nil {
 		t.Fatalf("another member sees a chip: %v", r)
+	}
+}
+
+// Every catalogue, value and alert call of another account on the owner's
+// board answers metrics_not_found, never "exists but not yours".
+func TestMetricCatalogRPCOwnerScope(t *testing.T) {
+	var owner, other int64
+	e := newEnvWith(t, func(st *store.Store) {
+		for _, u := range []struct {
+			name string
+			id   *int64
+		}{{"catowner", &owner}, {"catother", &other}} {
+			row, err := st.UpsertIdPUser(context.Background(), tenantID, store.IdPProfile{Sub: "acc_" + u.name, PreferredUsername: u.name, Name: u.name})
+			if err != nil {
+				t.Fatal(err)
+			}
+			*u.id = row.ID
+		}
+	}, func(c *config.Config, _ *api.Options) {
+		c.MetricsEnabled = true
+		c.MetricsOwnerIDs = []int64{owner, other}
+	})
+	ctx := t.Context()
+	own, them := e.metricsClient(t, "catowner"), e.metricsClient(t, "catother")
+	board, err := own.CreateMetricBoard(ctx, connect.NewRequest(&appv1.CreateMetricBoardRequest{Name: "Sales"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	boardID := board.Msg.GetBoard().GetId()
+	var sourceID int64
+	if err := e.store.Pool().QueryRow(ctx, `INSERT INTO metrics.sources (board_id, kind, name) VALUES ($1, 'manual', 'Typed') RETURNING id`, boardID).Scan(&sourceID); err != nil {
+		t.Fatal(err)
+	}
+	created, err := own.CreateBoardMetric(ctx, connect.NewRequest(&appv1.CreateBoardMetricRequest{BoardId: boardID, Settings: &appv1.MetricSettings{
+		Name: "Revenue", Unit: "tr", Period: appv1.MetricPeriod_METRIC_PERIOD_MONTH,
+	}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	metricID := created.Msg.GetMetric().GetId()
+	set, err := own.SetMetricPoint(ctx, connect.NewRequest(&appv1.SetMetricPointRequest{MetricId: metricID, SourceId: sourceID, Date: "2026-11-15", Value: "12.5"}))
+	if err != nil || set.Msg.GetPoint().GetValue() != "12.5" || !set.Msg.GetPoint().GetManual() {
+		t.Fatalf("set point: %v %v", set, err)
+	}
+	ov, err := own.GetMetricOverview(ctx, connect.NewRequest(&appv1.GetMetricOverviewRequest{BoardId: boardID, View: appv1.MetricPeriod_METRIC_PERIOD_MONTH, Date: "2026-11-02"}))
+	if err != nil || len(ov.Msg.GetRows()) != 1 || ov.Msg.GetRows()[0].GetValue() != "12.5" || ov.Msg.GetRows()[0].GetPeriodStart() != "2026-11-01" {
+		t.Fatalf("overview: %v %v", ov, err)
+	}
+	pointID := set.Msg.GetPoint().GetId()
+	notFound := func(what string, err error) {
+		t.Helper()
+		kbFails(t, err, connect.CodeNotFound, "metrics_not_found", what)
+	}
+	_, err = them.ListBoardMetrics(ctx, connect.NewRequest(&appv1.ListBoardMetricsRequest{BoardId: boardID}))
+	notFound("list metrics", err)
+	_, err = them.CreateBoardMetric(ctx, connect.NewRequest(&appv1.CreateBoardMetricRequest{BoardId: boardID, Settings: &appv1.MetricSettings{
+		Name: "X", Period: appv1.MetricPeriod_METRIC_PERIOD_DAY,
+	}}))
+	notFound("create metric", err)
+	_, err = them.UpdateBoardMetric(ctx, connect.NewRequest(&appv1.UpdateBoardMetricRequest{MetricId: metricID, Settings: &appv1.MetricSettings{
+		Name: "X", Unit: "tr", Period: appv1.MetricPeriod_METRIC_PERIOD_MONTH,
+	}}))
+	notFound("update metric", err)
+	_, err = them.DeleteBoardMetric(ctx, connect.NewRequest(&appv1.DeleteBoardMetricRequest{MetricId: metricID}))
+	notFound("delete metric", err)
+	_, err = them.SetMetricBinding(ctx, connect.NewRequest(&appv1.SetMetricBindingRequest{MetricId: metricID,
+		Binding: &appv1.MetricBinding{SourceId: sourceID, TemplateId: 1, FieldKey: "x"}}))
+	notFound("bind", err)
+	_, err = them.DeleteMetricBinding(ctx, connect.NewRequest(&appv1.DeleteMetricBindingRequest{MetricId: metricID, SourceId: sourceID}))
+	notFound("unbind", err)
+	_, err = them.GetMetricOverview(ctx, connect.NewRequest(&appv1.GetMetricOverviewRequest{BoardId: boardID, View: appv1.MetricPeriod_METRIC_PERIOD_MONTH}))
+	notFound("overview", err)
+	_, err = them.ListMetricPoints(ctx, connect.NewRequest(&appv1.ListMetricPointsRequest{BoardId: boardID}))
+	notFound("list points", err)
+	_, err = them.SetMetricPoint(ctx, connect.NewRequest(&appv1.SetMetricPointRequest{MetricId: metricID, SourceId: sourceID, Date: "2026-11-15", Value: "1"}))
+	notFound("set point", err)
+	_, err = them.ListMetricPointEdits(ctx, connect.NewRequest(&appv1.ListMetricPointEditsRequest{PointId: pointID}))
+	notFound("point edits", err)
+	_, err = them.ListMetricAlerts(ctx, connect.NewRequest(&appv1.ListMetricAlertsRequest{BoardId: boardID, IncludeClosed: true}))
+	notFound("alerts", err)
+	_, err = them.GetMetricBoardSettings(ctx, connect.NewRequest(&appv1.GetMetricBoardSettingsRequest{BoardId: boardID}))
+	notFound("get settings", err)
+	_, err = them.UpdateMetricBoardSettings(ctx, connect.NewRequest(&appv1.UpdateMetricBoardSettingsRequest{BoardId: boardID, Settings: &appv1.MetricBoardSettings{}}))
+	notFound("update settings", err)
+
+	// The owner's metric and value are untouched.
+	points, err := own.ListMetricPoints(ctx, connect.NewRequest(&appv1.ListMetricPointsRequest{BoardId: boardID}))
+	if err != nil || len(points.Msg.GetPoints()) != 1 || points.Msg.GetPoints()[0].GetValue() != "12.5" {
+		t.Fatalf("owner's values: %v %v", points, err)
+	}
+	settings, err := own.GetMetricBoardSettings(ctx, connect.NewRequest(&appv1.GetMetricBoardSettingsRequest{BoardId: boardID}))
+	if err != nil || !settings.Msg.GetSettings().GetAlertPush() {
+		t.Fatalf("owner's settings: %v %v", settings, err)
 	}
 }

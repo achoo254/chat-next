@@ -27,7 +27,8 @@ option go_package = "app.local/server/gen/app/v1;appv1";
 // by the client once per user action and kept 7 days: the same op_id again
 // returns the first answer and creates nothing more; the same op_id with
 // another name is metrics_op_reused. An empty op_id creates each time.
-// CreateMetricSource and CreateMetricTemplate take an op_id the same way.
+// CreateMetricSource, CreateMetricTemplate and CreateBoardMetric take an
+// op_id the same way.
 // Renaming is idempotent by itself; a delete repeated after it succeeded
 // answers metrics_not_found.
 service MetricsService {
@@ -59,6 +60,40 @@ service MetricsService {
   // What the source received, newest first, by reference only: never the
   // text of a message.
   rpc ListMetricRawItems(ListMetricRawItemsRequest) returns (ListMetricRawItemsResponse);
+
+  // The metrics of a board with their bindings: pinned first, then by sort.
+  rpc ListBoardMetrics(ListBoardMetricsRequest) returns (ListBoardMetricsResponse);
+  rpc CreateBoardMetric(CreateBoardMetricRequest) returns (CreateBoardMetricResponse);
+  // Replaces the settings of a metric. Its unit and period change only
+  // while it holds no value (metrics_invalid otherwise).
+  rpc UpdateBoardMetric(UpdateBoardMetricRequest) returns (UpdateBoardMetricResponse);
+  // Deletes a metric with its bindings, values, conflicts and alerts.
+  rpc DeleteBoardMetric(DeleteBoardMetricRequest) returns (DeleteBoardMetricResponse);
+  // Binds a metric to a field of a template of a source of its board,
+  // replacing that source's binding. The values that source gave the
+  // metric go (values typed by hand stay) and the source reads its
+  // messages again.
+  rpc SetMetricBinding(SetMetricBindingRequest) returns (SetMetricBindingResponse);
+  // Unbinds a metric from a source; the values that source gave it go.
+  rpc DeleteMetricBinding(DeleteMetricBindingRequest) returns (DeleteMetricBindingResponse);
+
+  // The metrics of a board over one period (day, week, month or quarter),
+  // with each source's value, changes, year to date, target and the open
+  // alerts.
+  rpc GetMetricOverview(GetMetricOverviewRequest) returns (GetMetricOverviewResponse);
+  // The stored values of a board, the latest period first, filtered by
+  // metric, source, period and conflicts («Lệch giữa nguồn»).
+  rpc ListMetricPoints(ListMetricPointsRequest) returns (ListMetricPointsResponse);
+  // Types a value by hand. A source never overwrites it; changing a stored
+  // value is recorded (ListMetricPointEdits).
+  rpc SetMetricPoint(SetMetricPointRequest) returns (SetMetricPointResponse);
+  // The changes of a value, the latest first.
+  rpc ListMetricPointEdits(ListMetricPointEditsRequest) returns (ListMetricPointEditsResponse);
+
+  // The alerts of a board, the latest first.
+  rpc ListMetricAlerts(ListMetricAlertsRequest) returns (ListMetricAlertsResponse);
+  rpc GetMetricBoardSettings(GetMetricBoardSettingsRequest) returns (GetMetricBoardSettingsResponse);
+  rpc UpdateMetricBoardSettings(UpdateMetricBoardSettingsRequest) returns (UpdateMetricBoardSettingsResponse);
 }
 
 message MetricBoard {
@@ -307,4 +342,292 @@ message ListMetricRawItemsRequest {
 message ListMetricRawItemsResponse {
   repeated MetricRawItem items = 1;
   bool has_more = 2;
+}
+
+enum MetricPeriod {
+  METRIC_PERIOD_UNSPECIFIED = 0;
+  METRIC_PERIOD_DAY = 1;
+  // Weeks start on Monday.
+  METRIC_PERIOD_WEEK = 2;
+  METRIC_PERIOD_MONTH = 3;
+  METRIC_PERIOD_QUARTER = 4;
+  // A value at a moment (a balance, a count); rolls up like a day.
+  METRIC_PERIOD_POINT = 5;
+}
+
+enum MetricAggregate {
+  // As SUM.
+  METRIC_AGGREGATE_UNSPECIFIED = 0;
+  METRIC_AGGREGATE_SUM = 1;
+  // The value of the latest period.
+  METRIC_AGGREGATE_LAST = 2;
+}
+
+enum MetricConflictRule {
+  // As LATEST.
+  METRIC_CONFLICT_RULE_UNSPECIFIED = 0;
+  // The value read or typed last.
+  METRIC_CONFLICT_RULE_LATEST = 1;
+  // The preferred source's value when it has one, else the latest.
+  METRIC_CONFLICT_RULE_PREFER_SOURCE = 2;
+}
+
+// What the owner sets on a metric. Decimals are strings ("-1234.5").
+message MetricSettings {
+  // 1 to 80 characters, unique in the board.
+  string name = 1;
+  // At most 20 characters; "", "k", "tr", "tỷ" and "%" convert what
+  // sources read, any other unit counts things.
+  string unit = 2;
+  MetricPeriod period = 3;
+  MetricAggregate aggregate = 4;
+  MetricConflictRule conflict_rule = 5;
+  // PREFER_SOURCE: a source of the board.
+  int64 preferred_source_id = 6 [jstype = JS_NUMBER];
+  // Empty: no target.
+  string target = 7;
+  // Percent the sources may differ by before a period is a conflict;
+  // empty means 0.5.
+  string conflict_threshold = 8;
+  // Percent change from the period before that raises an alert; empty
+  // means 30.
+  string swing_threshold = 9;
+  bool pinned = 10;
+  int32 sort = 11;
+}
+
+message MetricBinding {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  int64 template_id = 2 [jstype = JS_NUMBER];
+  string field_key = 3;
+}
+
+message BoardMetric {
+  int64 id = 1 [jstype = JS_NUMBER];
+  int64 board_id = 2 [jstype = JS_NUMBER];
+  MetricSettings settings = 3;
+  repeated MetricBinding bindings = 4;
+}
+
+message ListBoardMetricsRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+}
+
+message ListBoardMetricsResponse {
+  repeated BoardMetric metrics = 1;
+}
+
+message CreateBoardMetricRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+  MetricSettings settings = 2;
+  string op_id = 3;
+}
+
+message CreateBoardMetricResponse {
+  BoardMetric metric = 1;
+}
+
+message UpdateBoardMetricRequest {
+  int64 metric_id = 1 [jstype = JS_NUMBER];
+  MetricSettings settings = 2;
+}
+
+message UpdateBoardMetricResponse {
+  BoardMetric metric = 1;
+}
+
+message DeleteBoardMetricRequest {
+  int64 metric_id = 1 [jstype = JS_NUMBER];
+}
+
+message DeleteBoardMetricResponse {}
+
+message SetMetricBindingRequest {
+  int64 metric_id = 1 [jstype = JS_NUMBER];
+  MetricBinding binding = 2;
+}
+
+message SetMetricBindingResponse {
+  BoardMetric metric = 1;
+}
+
+message DeleteMetricBindingRequest {
+  int64 metric_id = 1 [jstype = JS_NUMBER];
+  int64 source_id = 2 [jstype = JS_NUMBER];
+}
+
+message DeleteMetricBindingResponse {
+  BoardMetric metric = 1;
+}
+
+// A value against an earlier one.
+message MetricChange {
+  // Both values exist.
+  bool available = 1;
+  // The earlier value is 0 and this one is not: shown as "new", never as
+  // an infinite percentage.
+  bool is_new = 2;
+  double percent = 3;
+}
+
+message MetricSourceValue {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  string value = 2;
+}
+
+message MetricOverviewRow {
+  BoardMetric metric = 1;
+  // The period shown: the view's, or the metric's own when coarser.
+  MetricPeriod period = 2;
+  // YYYY-MM-DD (Asia/Saigon) the period starts on.
+  string period_start = 3;
+  // Empty when the period holds no value.
+  string value = 4;
+  MetricChange previous = 5;
+  MetricChange year_ago = 6;
+  // The periods from January 1 to the end of this one, rolled up.
+  string year_to_date = 7;
+  bool has_target_percent = 8;
+  double target_percent = 9;
+  // Sources disagree on a period inside this one.
+  bool conflict = 10;
+  repeated MetricSourceValue sources = 11;
+}
+
+enum MetricAlertKind {
+  METRIC_ALERT_KIND_UNSPECIFIED = 0;
+  // A source has been quiet longer than its silence_after, or twice the
+  // median gap between its items.
+  METRIC_ALERT_KIND_SILENCE = 1;
+  // A metric's latest period moved past its swing threshold.
+  METRIC_ALERT_KIND_SWING = 2;
+  // A source's latest recognised messages stopped matching its templates.
+  METRIC_ALERT_KIND_TEMPLATE_ERROR = 3;
+}
+
+message MetricAlert {
+  int64 id = 1 [jstype = JS_NUMBER];
+  int64 board_id = 2 [jstype = JS_NUMBER];
+  MetricAlertKind kind = 3;
+  int64 source_id = 4 [jstype = JS_NUMBER];
+  int64 metric_id = 5 [jstype = JS_NUMBER];
+  // Unix seconds of the period a swing is about; 0 otherwise.
+  int64 period_start = 6 [jstype = JS_NUMBER];
+  int64 opened_at = 7 [jstype = JS_NUMBER];
+  // 0 while open.
+  int64 closed_at = 8 [jstype = JS_NUMBER];
+}
+
+message GetMetricOverviewRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+  // DAY, WEEK, MONTH or QUARTER.
+  MetricPeriod view = 2;
+  // YYYY-MM-DD of a day inside the period; empty for today.
+  string date = 3;
+}
+
+message GetMetricOverviewResponse {
+  repeated MetricOverviewRow rows = 1;
+  // The open alerts.
+  repeated MetricAlert alerts = 2;
+}
+
+message MetricPoint {
+  int64 id = 1 [jstype = JS_NUMBER];
+  int64 metric_id = 2 [jstype = JS_NUMBER];
+  int64 source_id = 3 [jstype = JS_NUMBER];
+  // The item it was read from; 0 when typed by hand.
+  int64 raw_item_id = 4 [jstype = JS_NUMBER];
+  // Unix seconds.
+  int64 period_start = 5 [jstype = JS_NUMBER];
+  string value = 6;
+  bool manual = 7;
+  // The message it was read from was deleted.
+  bool origin_deleted = 8;
+  // Sources disagree on this period.
+  bool conflict = 9;
+  int64 read_at = 10 [jstype = JS_NUMBER];
+}
+
+message ListMetricPointsRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+  // 0: every metric / every source.
+  int64 metric_id = 2 [jstype = JS_NUMBER];
+  int64 source_id = 3 [jstype = JS_NUMBER];
+  // YYYY-MM-DD bounds of the period start, from inclusive, to exclusive;
+  // empty: unbounded.
+  string from_date = 4;
+  string to_date = 5;
+  bool conflicts_only = 6;
+  // 1 to 500; 0 means 100.
+  int32 limit = 7;
+  int64 before_id = 8 [jstype = JS_NUMBER];
+}
+
+message ListMetricPointsResponse {
+  repeated MetricPoint points = 1;
+  bool has_more = 2;
+}
+
+message SetMetricPointRequest {
+  int64 metric_id = 1 [jstype = JS_NUMBER];
+  // A source of the metric's board.
+  int64 source_id = 2 [jstype = JS_NUMBER];
+  // YYYY-MM-DD of a day inside the metric's period.
+  string date = 3;
+  string value = 4;
+}
+
+message SetMetricPointResponse {
+  MetricPoint point = 1;
+}
+
+message MetricPointEdit {
+  string old_value = 1;
+  string new_value = 2;
+  int64 at = 3 [jstype = JS_NUMBER];
+  // The owner typed it, or a source read an edited message again.
+  int64 edited_by_user_id = 4 [jstype = JS_NUMBER];
+  int64 edited_by_source_id = 5 [jstype = JS_NUMBER];
+}
+
+message ListMetricPointEditsRequest {
+  int64 point_id = 1 [jstype = JS_NUMBER];
+}
+
+message ListMetricPointEditsResponse {
+  repeated MetricPointEdit edits = 1;
+}
+
+message ListMetricAlertsRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+  // Closed alerts too (the latest 200 in all).
+  bool include_closed = 2;
+}
+
+message ListMetricAlertsResponse {
+  repeated MetricAlert alerts = 1;
+}
+
+message MetricBoardSettings {
+  // New alerts are pushed to the owner's devices (on by default). The push
+  // names the kind of alert only.
+  bool alert_push = 1;
+}
+
+message GetMetricBoardSettingsRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+}
+
+message GetMetricBoardSettingsResponse {
+  MetricBoardSettings settings = 1;
+}
+
+message UpdateMetricBoardSettingsRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+  MetricBoardSettings settings = 2;
+}
+
+message UpdateMetricBoardSettingsResponse {
+  MetricBoardSettings settings = 1;
 }

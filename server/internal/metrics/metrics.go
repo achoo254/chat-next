@@ -80,6 +80,8 @@ type Service struct {
 	// kick wakes the source reader (Kick).
 	kick chan struct{}
 	now  func() time.Time
+	// notifier pushes new alerts (SetAlertNotifier); nil sends none.
+	notifier AlertNotifier
 }
 
 // New returns the service.
