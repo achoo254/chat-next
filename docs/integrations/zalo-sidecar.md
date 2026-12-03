@@ -113,6 +113,10 @@ Một ảnh hay một tệp mỗi lần, chỉ chat 1-1 (`src/send-media.mjs`, c
 
 Sự kiện `account` mang thêm `cloudId`: mã cuộc trò chuyện "My Documents" (Cloud của tôi) mà Zalo trả lúc đăng nhập (`send2me_id`), rỗng khi không có (`src/cloud.mjs`). Không có lời gọi mới. Cách dùng: [chat-bridge.md](./chat-bridge.md#zalo-chữ-ảnh-và-tệp-1-1-hai-chiều).
 
+## Tên của chính tài khoản (phiên bản 16)
+
+Lệnh `own_profile` `{"id"}` trả `own_profile` `{"id","displayName"}` (rỗng khi Zalo không hiện tên) hoặc `own_profile_error`. Tiến trình phụ đọc hồ sơ của chính tài khoản bằng `getUserInfo(<uid của mình>)`, cùng lời gọi và cùng cách lấy tên như khi tra người kia của chat 1-1 (`peerProfile`, `src/peer-profile.mjs`), nên tường lửa không cần thêm gì. Số điện thoại của hồ sơ không bao giờ được đọc. Engine hỏi một lần mỗi lần kết nối (`bridge.OwnProfileReader`) để trang Cài đặt › Kết nối ứng dụng ghi tên tài khoản; Zalo không có username.
+
 ## Bình chọn và tag tên (phiên bản 14)
 
 - **Tin nhóm** mang `mentions` `[{uid,pos,len}]` (vị trí theo đơn vị UTF-16 như chuỗi JavaScript, `uid` `-1` là tất cả); tin `group.poll` mang `pollId` (đọc từ `params.pollId` của nội dung) và `poll`, chi tiết đọc bằng `getPollDetail` (`src/poll.mjs`, `null` khi đọc lỗi).

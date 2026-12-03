@@ -178,6 +178,11 @@ message BridgeAccount {
   // Which account of the app this is, without its id in full: the last few
   // characters of it. Empty when unknown.
   string label = 10;
+  // How the account appears in the app: its display name and its username
+  // (without "@"), read each time it connects. Empty until then, or when the
+  // app has none.
+  string name = 11;
+  string username = 12;
 }
 
 enum BridgeSyncState {

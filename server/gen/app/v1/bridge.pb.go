@@ -518,7 +518,12 @@ type BridgeAccount struct {
 	Progress  *BridgeSyncProgress `protobuf:"bytes,7,opt,name=progress,proto3" json:"progress,omitempty"`
 	// Which account of the app this is, without its id in full: the last few
 	// characters of it. Empty when unknown.
-	Label         string `protobuf:"bytes,10,opt,name=label,proto3" json:"label,omitempty"`
+	Label string `protobuf:"bytes,10,opt,name=label,proto3" json:"label,omitempty"`
+	// How the account appears in the app: its display name and its username
+	// (without "@"), read each time it connects. Empty until then, or when the
+	// app has none.
+	Name          string `protobuf:"bytes,11,opt,name=name,proto3" json:"name,omitempty"`
+	Username      string `protobuf:"bytes,12,opt,name=username,proto3" json:"username,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -605,6 +610,20 @@ func (x *BridgeAccount) GetProgress() *BridgeSyncProgress {
 func (x *BridgeAccount) GetLabel() string {
 	if x != nil {
 		return x.Label
+	}
+	return ""
+}
+
+func (x *BridgeAccount) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *BridgeAccount) GetUsername() string {
+	if x != nil {
+		return x.Username
 	}
 	return ""
 }
@@ -4089,7 +4108,7 @@ const file_app_v1_bridge_proto_rawDesc = "" +
 	"\x0ehistory_window\x18\x04 \x01(\x05R\rhistoryWindow\x12\x14\n" +
 	"\x05title\x18\x05 \x01(\tR\x05title\x125\n" +
 	"\tdirection\x18\x06 \x01(\x0e2\x17.app.v1.BridgeDirectionR\tdirection\x12!\n" +
-	"\ftopics_split\x18\a \x01(\bR\vtopicsSplit\"\xeb\x02\n" +
+	"\ftopics_split\x18\a \x01(\bR\vtopicsSplit\"\x9b\x03\n" +
 	"\rBridgeAccount\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x123\n" +
@@ -4101,7 +4120,9 @@ const file_app_v1_bridge_proto_rawDesc = "" +
 	"sync_state\x18\x06 \x01(\x0e2\x17.app.v1.BridgeSyncStateR\tsyncState\x126\n" +
 	"\bprogress\x18\a \x01(\v2\x1a.app.v1.BridgeSyncProgressR\bprogress\x12\x14\n" +
 	"\x05label\x18\n" +
-	" \x01(\tR\x05labelJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	" \x01(\tR\x05label\x12\x12\n" +
+	"\x04name\x18\v \x01(\tR\x04name\x12\x1a\n" +
+	"\busername\x18\f \x01(\tR\busernameJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
 	"R\n" +
 	"send_gatedR\fsend_enabled\"\xba\x01\n" +
 	"\x12BridgeSyncProgress\x12$\n" +

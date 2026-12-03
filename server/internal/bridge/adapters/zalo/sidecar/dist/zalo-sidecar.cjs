@@ -29712,7 +29712,7 @@ function sendMediaFailure(error) {
 }
 
 // src/entry.mjs
-var PROTOCOL = 15;
+var PROTOCOL = 16;
 var TOPIC_POLL = 3;
 var POLL_REFUSED = "poll_refused";
 var HISTORY_TIMEOUT_MS = 1e4;
@@ -29934,6 +29934,17 @@ async function readHistory(command) {
     emit({ ev: "history_error", id, code: "failed", reason });
   }
 }
+async function ownProfile(command) {
+  const id = command.id;
+  if (api === null) return emit({ ev: "own_profile_error", id });
+  const uid = String(api.getOwnId() ?? "");
+  if (!/^[0-9]{1,20}$/.test(uid)) return emit({ ev: "own_profile_error", id });
+  try {
+    emit({ ev: "own_profile", id, displayName: peerProfile(await api.getUserInfo(uid), uid).name });
+  } catch {
+    emit({ ev: "own_profile_error", id });
+  }
+}
 async function groupInfo(command) {
   const id = command.id;
   const groups = command.groups;
@@ -30012,6 +30023,7 @@ async function handle(line) {
       case "react":
       case "undo":
       case "group_info":
+      case "own_profile":
       case "poll_read":
       case "poll_vote":
       case "poll_lock":
@@ -30020,6 +30032,7 @@ async function handle(line) {
         if (command.cmd === "poll_read") return await pollRead(command);
         if (command.cmd.startsWith("poll_")) return await pollWrite(command);
         if (command.cmd === "group_info") return await groupInfo(command);
+        if (command.cmd === "own_profile") return await ownProfile(command);
         if (command.cmd === "send") return await send(command);
         if (command.cmd === "react") return await react(command);
         if (command.cmd === "undo") return await undo(command);

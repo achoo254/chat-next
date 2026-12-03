@@ -43,6 +43,9 @@ export interface BridgeAccount {
 	readonly source: string;
 	/** The last characters of the account's id in the app, so the owner knows which account it is; "" when unknown. */
 	readonly label: string;
+	/** How the account appears in the app (its display name, and its username without "@"); "" until it connected. */
+	readonly name: string;
+	readonly username: string;
 	readonly status: BridgeAccountStatus;
 	/** Why the connection last failed; "" when fine. */
 	readonly lastError: string;
