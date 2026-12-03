@@ -345,7 +345,10 @@ HTML thô, renderer theo danh sách cho phép, bluemonday). Chủ tài liệu c�
 ## Chặn host lạ
 
 [`chat-default-server.conf`](../infra/chat/nginx/chat-default-server.conf) là server mặc định của cả máy (cổng 80 và 443, IPv4 và
-IPv6): `Host` không khớp site nào thì đóng kết nối không trả lời (444). Trước đó host lạ rơi vào site nạp đầu tiên (IdP). TLS
+IPv6). Trước đó host lạ rơi vào site nạp đầu tiên (IdP). Ở 443, `Host` không khớp site nào thì đóng kết nối không trả lời (444).
+Ở 80, host lạ được chuyển sang https cùng host như mặc định cũ (không phục vụ gì): `cloudpanel-dev.inet.vn` và
+`sa-dashboard.inet.vn` không có server cổng 80 và dựa vào bước này (lần cài đầu trả 444 ở cổng 80 làm `http://` của hai site đó
+thành 520 qua Cloudflare, đã sửa cùng ngày). TLS
 giữ như cũ: server này mang chứng chỉ dùng chung của máy (`/etc/pki/nginx/server.crt`, chứng chỉ mặc định cũ), vì có site nghe
 443 mà không có chứng chỉ riêng (`sa-dashboard.inet.vn`) và mượn chứng chỉ của server mặc định; `ssl_reject_handshake` sẽ làm
 hỏng site đó và `nginx -t` lỗi (thấy khi deploy 03/12/2026, bản kích hoạt tự trả lại). `activate-release.sh` cài nó mỗi lần kích hoạt (sao lưu
