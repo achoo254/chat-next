@@ -12,6 +12,7 @@ import { type Catalogs, costOf, noCatalogs } from "./costs.ts";
 import { DAY_MS, type Ledger, type LedgerIndex, type QuotaPoint, type ShapeFlags, type Turn, contextOf, localDay, median } from "./ledger.ts";
 import { SCRATCH_KEY } from "./repo-key.ts";
 import { type RuleCode, type RuleSwitches, evaluate } from "./rules.ts";
+import type { WorkDay, WorkSpan } from "./work.ts";
 
 /** The longest range one report covers, in days. */
 export const REPORT_MAX_DAYS = 92;
@@ -108,6 +109,10 @@ export type UsageReportData = {
   sessions: ReportSession[];
   suggestions: ReportSuggestion[];
   quota: QuotaPoint[];
+  /** Every session's span in the range with a folder of its repository, for the work on main (never sent). */
+  spans: WorkSpan[];
+  /** The work on main by repository and day (work.ts); absent when not read. */
+  work?: WorkDay[];
 };
 
 /** Sessions a report lists. */
@@ -292,6 +297,7 @@ export function buildReport(input: { index: LedgerIndex; turns: readonly Turn[];
     sessions: topSessions,
     suggestions,
     quota: index.quota.filter((q) => q.at >= from && q.at < to),
+    spans: [...sessions.values()].map((x) => ({ repoKey: x.repoKey, cwd: x.cwd, firstAt: x.firstAt, lastAt: x.lastAt })),
   };
 }
 

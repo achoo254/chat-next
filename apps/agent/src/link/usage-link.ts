@@ -12,7 +12,8 @@ import type { Ledger, QuotaWindow } from "../usage/ledger.ts";
 import type { OpsReports } from "../usage/ops-reports.ts";
 import type { UsageHint } from "../usage/notify.ts";
 import { OutcomeReader, outcomeKey } from "../usage/outcomes.ts";
-import { type ReportQuery, type UsageReportData, usageReport } from "../usage/report.ts";
+import type { WorkReader } from "../usage/work.ts";
+import { type ReportQuery, type UsageReportData, rangeOf, usageReport } from "../usage/report.ts";
 import { RULE_CODES, type RuleCode, type RuleSwitches, USAGE_RULES, ruleSwitches } from "../usage/rules.ts";
 
 /** What the machine offers the link for usage. */
@@ -45,6 +46,8 @@ export function usageApiOf(o: {
   catalogs?: Catalogs;
   /** Reads what the report's sessions left in git; absent: no outcomes. */
   outcomes?: OutcomeReader;
+  /** Reads the work the sessions got done on each repository's main branch; absent: none. */
+  work?: WorkReader;
   /** The reports into the operators' group; absent: none. */
   opsReports?: OpsReports;
 }): UsageApi {
@@ -52,14 +55,17 @@ export function usageApiOf(o: {
   return {
     report: async (q) => {
       const r = await usageReport(o.ledger, q, rules(), (o.now ?? Date.now)(), o.hiddenSessions?.(), o.catalogs);
-      if (!o.outcomes) return r;
-      const found = await o.outcomes.read(r.sessions);
+      const found = o.outcomes ? await o.outcomes.read(r.sessions) : undefined;
+      const work = o.work ? (await o.work.read(r.spans, rangeOf(q).from)).filter((w) => w.day >= q.from && w.day <= q.to) : undefined;
       return {
         ...r,
-        sessions: r.sessions.map((s) => {
-          const outcome = found.get(outcomeKey(s));
-          return outcome ? { ...s, outcome } : s;
-        }),
+        sessions: found
+          ? r.sessions.map((s) => {
+              const outcome = found.get(outcomeKey(s));
+              return outcome ? { ...s, outcome } : s;
+            })
+          : r.sessions,
+        ...(work ? { work } : {}),
       };
     },
     rules,
@@ -185,6 +191,8 @@ export function usageReportBody(r: UsageReportData) {
       filesChanged: s.outcome?.filesChanged ?? 0,
     })),
     suggestions: r.suggestions.map(usageSuggestionBody),
+    work: (r.work ?? []).map((w) => ({ repoKey: w.repoKey, day: w.day, aiCommits: w.aiCommits, useful: w.useful, reverted: w.reverted, reworked: w.reworked, ciChecked: w.ciChecked })),
+    workRead: r.work !== undefined,
     quota: r.quota.map((q) => {
       const fiveHour = window(q.fiveHour);
       const sevenDay = window(q.sevenDay);

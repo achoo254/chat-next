@@ -35,7 +35,7 @@ function report(q: ReportQuery, days: DayRow[], sessions: ReportSession[] = [], 
   return {
     from: q.from, to: q.to, utcOffsetMinutes: 420, lastScanAt: 1,
     flags: { usageRatio: 1, lowUsageRatio: false, driftRatio: 1, drift: false, unknownTypes: [] },
-    days, modelDays: [], sessions, suggestions, quota: [],
+    days, modelDays: [], sessions, suggestions, quota: [], spans: [],
   };
 }
 
