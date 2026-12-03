@@ -22,6 +22,7 @@ import { mentionsSelf, ownUsernameIn } from "./rich-text.tsx";
 import { useSeenMentions } from "./seen-mentions.ts";
 import { useSurface, useSurfaceVisible } from "./surface.ts";
 import { useTypingText } from "./typing.ts";
+import { useMetricReadsWatch } from "../../metrics/chat-metrics.tsx";
 
 // The pure run helpers live in message-runs.ts so other screens can use them without loading this file.
 export { joinsRun, RUN_GAP_S };
@@ -190,6 +191,17 @@ export function MessageList({ chatId, topicId, topic, chat, dialog, empty }: Mes
 		if (item?.kind === "pending") return pendingTopics.get(item.pending.randomId) === topicId;
 		return item?.kind === "message" && backend.messageTopic(item.message) === topicId;
 	});
+	// The chips of messages a metric source of the user read (chat-metrics.tsx): asked again as messages come.
+	const windowKeys = window_?.keys ?? [];
+	useMetricReadsWatch(
+		chatId,
+		() =>
+			windowKeys.flatMap((key) => {
+				const item = store.item(chatId, key);
+				return item?.kind === "message" ? [item.message.seq] : [];
+			}),
+		`${windowKeys.length}:${windowKeys[0] ?? ""}:${windowKeys[windowKeys.length - 1] ?? ""}`,
+	);
 	const groups = groupRows(allKeys, (key) => store.item(chatId, key));
 	// One row per message or album: keyboard moves between rows.
 	const keys = groups.map((group) => group.key);

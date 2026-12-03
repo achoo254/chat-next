@@ -235,7 +235,7 @@ describe("machine pushes", () => {
 		expect(openPath({ type: OPEN_PATH, path: "/ai/42/usage/x" })).toBeNull();
 	});
 
-	it("shows a metric board's alert apart, one per board, with no number, that focuses the app", async () => {
+	it("shows a metric board's alert apart, one per board, with no number, that opens the board", async () => {
 		const alert = {
 			kind: "metric_alert",
 			title: "Chat",
@@ -256,15 +256,20 @@ describe("machine pushes", () => {
 					silent: false,
 					renotify: true,
 					timestamp: alert.ts,
-					data: { chatId: 0, path: "" },
+					data: { chatId: 0, path: "/metrics/7" },
 				},
 			},
 		]);
 		expect(parseMachinePayload({ ...alert, tag: "metric-alert:x" })).toBeNull();
 		expect(parseMachinePayload({ ...alert, tag: "machine:7" })).toBeNull();
 		const closed = scope();
-		await closed.fire("notificationclick", clickOf({ chatId: 0, path: "" }));
-		expect(closed.opened).toEqual(["/"]);
+		await closed.fire("notificationclick", clickOf({ chatId: 0, path: "/metrics/7" }));
+		expect(closed.opened).toEqual(["/metrics/7"]);
+		const open = new FakeWindow(`${ORIGIN}/c/1`, false, "visible");
+		const clicked = scope([open]);
+		await clicked.fire("notificationclick", clickOf({ chatId: 0, path: "/metrics/7" }));
+		expect(open.messages).toEqual([{ type: OPEN_PATH, path: "/metrics/7" }]);
+		expect(openPath({ type: OPEN_PATH, path: "/metrics/7/x" })).toBeNull();
 	});
 
 	it("shows a new device of the account apart, one per device, that opens the account's devices", async () => {

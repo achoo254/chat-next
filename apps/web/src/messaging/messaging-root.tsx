@@ -51,6 +51,10 @@ const kbSaveHost = () => import("../kb/kb-save-host.tsx");
 const KbSaveHost = lazy(() => kbSaveHost().then((m) => ({ default: m.KbSaveHost })));
 /** Knowledge: only when opened, never prefetched at startup (it is not in IDLE_PREFETCH). */
 const kbCode = preloadable(() => import("../kb/kb-screen.tsx"));
+/** Metric boards: only when opened, never prefetched at startup. */
+const metricsCode = preloadable(() => import("../metrics/metrics-screen.tsx"));
+/** «Thêm nguồn» opened from a chat (the info panel, a message menu) loads only then (metrics-host.tsx). */
+const MetricsHost = lazy(() => import("../metrics/metrics-host.tsx").then((m) => ({ default: m.MetricsHost })));
 const Settings = settingsCode.Component;
 const SettingsExtra = settingsExtraCode.Component;
 const Moderation = moderationCode.Component;
@@ -58,6 +62,7 @@ const DeveloperConsole = consoleCode.Component;
 const MachinesScreen = machinesCode.Component;
 const FeedbackPage = feedbackPageCode.Component;
 const KbScreen = kbCode.Component;
+const MetricsScreen = metricsCode.Component;
 /** Advisor's mascot and the screenshot shortcut, on every screen once loaded: only their loader's chunk is named here. */
 const AfterStart = lazy(() => import("./after-start.tsx"));
 
@@ -124,6 +129,8 @@ function screenParts(route: Route, services: Services): Promise<unknown>[] {
 			return [machinesCode.preload()];
 		case "kb":
 			return [kbCode.preload()];
+		case "metrics":
+			return [metricsCode.preload()];
 		case "moderation":
 		case "feedback":
 		case "announcements":
@@ -327,6 +334,7 @@ export default function MessagingRoot({ self, route, transport, onSelfChange, on
 			<Toast />
 			<Suspense fallback={null}>
 				<KbSaveHost />
+				<MetricsHost />
 			</Suspense>
 			<AppBadge />
 		</ServicesContext>
@@ -404,10 +412,13 @@ function Screen({ self, route, onSelfChange, onSignOut, moderator }: ScreenProps
 		case "kb":
 			screen = <KbScreen rest={route.rest} />;
 			break;
+		case "metrics":
+			screen = <MetricsScreen rest={route.rest} />;
+			break;
 	}
 	return (
 		<div className="app-frame folders">
-			<FolderRail self={self} folder={null} app={null} settings={inSettingsFrame(route)} machines={route.name === "machines"} kb={route.name === "kb"} onFolder={openFolder} onApp={openApp} />
+			<FolderRail self={self} folder={null} app={null} settings={inSettingsFrame(route)} machines={route.name === "machines"} kb={route.name === "kb"} metrics={route.name === "metrics"} onFolder={openFolder} onApp={openApp} />
 			<TopBar self={self} route={route} />
 			<LoaderBoundary key={route.name}>
 				<Ready parts={parts}>{screen}</Ready>

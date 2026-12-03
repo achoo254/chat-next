@@ -27,6 +27,7 @@ import { bridgeChunk, itemOf, useDeliveryContext } from "./bridge-delivery.tsx";
 import { useMemberRank } from "./member-ranks.ts";
 import { jumboCount } from "./emoji-text.tsx";
 import { useSelection } from "./selection.ts";
+import { MetricChipSlot } from "../../metrics/chat-metrics.tsx";
 import { ChatSearchContext, pointAnchor, useIntent, useUi, type MenuAnchor } from "./ui-context.tsx";
 import { albumBox, boxStyle, isGif, isGifImage, isSticker, isVisual, mediaBox } from "../media/box.ts";
 
@@ -805,6 +806,7 @@ export function MessageBubble({
 						/>
 					)}
 					<Reactions message={message} chat={chat} stamp={stamp} />
+					<MetricChipSlot chatId={chatId} seq={message.seq} />
 					{mine && !inert && delivery !== null && onItsWay !== null && (onItsWay.status === "failed" || onItsWay.status === "unknown") && (
 						<Suspense fallback={null}>
 							<BridgeFailedRow chatId={chatId} seq={message.seq} />

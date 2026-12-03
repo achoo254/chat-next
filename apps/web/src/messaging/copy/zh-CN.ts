@@ -36,6 +36,7 @@ export const zhCN: MessagingCopy = {
 		contacts: "联系人",
 		machines: "AI Agent",
 		kb: "Knowledge",
+		metrics: "经营",
 		agentNeeds: (n: number) => `${n} 个 AI 会话需要你`,
 		unreadChats: (n: number) => `${n} 个未读聊天`,
 		replyNow: (n: number) => `${n} 个聊天需要立即回复`,

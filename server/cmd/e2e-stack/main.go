@@ -141,6 +141,9 @@ func serve(apiAddr, idpAddr string, pgPort uint32, public string, logger *slog.L
 		// The bots scenario runs its webhook receiver on loopback over http.
 		"BOT_WEBHOOK_ALLOW_LOCAL": "true",
 		"CHAT_OPERATOR_USER_IDS":  strconv.FormatInt(operator, 10),
+		// Metric boards (ADR 0036) open to the operator only (metrics.e2e.ts).
+		"METRICS_ENABLED":   "true",
+		"METRICS_OWNER_IDS": strconv.FormatInt(operator, 10),
 		// The web push scenario receives pushes on loopback over http.
 		"WEB_PUSH_VAPID_PRIVATE_KEY": vapidKey,
 		"WEB_PUSH_SUBJECT":           "mailto:e2e@example.test",

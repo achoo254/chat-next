@@ -464,6 +464,108 @@ func (MetricAlertKind) EnumDescriptor() ([]byte, []int) {
 	return file_app_v1_metrics_proto_rawDescGZIP(), []int{7}
 }
 
+type MetricSuggestionStatus int32
+
+const (
+	MetricSuggestionStatus_METRIC_SUGGESTION_STATUS_UNSPECIFIED MetricSuggestionStatus = 0
+	MetricSuggestionStatus_METRIC_SUGGESTION_STATUS_NEW         MetricSuggestionStatus = 1
+	MetricSuggestionStatus_METRIC_SUGGESTION_STATUS_WATCHING    MetricSuggestionStatus = 2
+	// Not raised again by later analyses.
+	MetricSuggestionStatus_METRIC_SUGGESTION_STATUS_DISMISSED MetricSuggestionStatus = 3
+)
+
+// Enum value maps for MetricSuggestionStatus.
+var (
+	MetricSuggestionStatus_name = map[int32]string{
+		0: "METRIC_SUGGESTION_STATUS_UNSPECIFIED",
+		1: "METRIC_SUGGESTION_STATUS_NEW",
+		2: "METRIC_SUGGESTION_STATUS_WATCHING",
+		3: "METRIC_SUGGESTION_STATUS_DISMISSED",
+	}
+	MetricSuggestionStatus_value = map[string]int32{
+		"METRIC_SUGGESTION_STATUS_UNSPECIFIED": 0,
+		"METRIC_SUGGESTION_STATUS_NEW":         1,
+		"METRIC_SUGGESTION_STATUS_WATCHING":    2,
+		"METRIC_SUGGESTION_STATUS_DISMISSED":   3,
+	}
+)
+
+func (x MetricSuggestionStatus) Enum() *MetricSuggestionStatus {
+	p := new(MetricSuggestionStatus)
+	*p = x
+	return p
+}
+
+func (x MetricSuggestionStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MetricSuggestionStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_app_v1_metrics_proto_enumTypes[8].Descriptor()
+}
+
+func (MetricSuggestionStatus) Type() protoreflect.EnumType {
+	return &file_app_v1_metrics_proto_enumTypes[8]
+}
+
+func (x MetricSuggestionStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MetricSuggestionStatus.Descriptor instead.
+func (MetricSuggestionStatus) EnumDescriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{8}
+}
+
+type MetricAnalysisKind int32
+
+const (
+	MetricAnalysisKind_METRIC_ANALYSIS_KIND_UNSPECIFIED MetricAnalysisKind = 0
+	MetricAnalysisKind_METRIC_ANALYSIS_KIND_WEEK        MetricAnalysisKind = 1
+	MetricAnalysisKind_METRIC_ANALYSIS_KIND_MONTH       MetricAnalysisKind = 2
+)
+
+// Enum value maps for MetricAnalysisKind.
+var (
+	MetricAnalysisKind_name = map[int32]string{
+		0: "METRIC_ANALYSIS_KIND_UNSPECIFIED",
+		1: "METRIC_ANALYSIS_KIND_WEEK",
+		2: "METRIC_ANALYSIS_KIND_MONTH",
+	}
+	MetricAnalysisKind_value = map[string]int32{
+		"METRIC_ANALYSIS_KIND_UNSPECIFIED": 0,
+		"METRIC_ANALYSIS_KIND_WEEK":        1,
+		"METRIC_ANALYSIS_KIND_MONTH":       2,
+	}
+)
+
+func (x MetricAnalysisKind) Enum() *MetricAnalysisKind {
+	p := new(MetricAnalysisKind)
+	*p = x
+	return p
+}
+
+func (x MetricAnalysisKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MetricAnalysisKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_app_v1_metrics_proto_enumTypes[9].Descriptor()
+}
+
+func (MetricAnalysisKind) Type() protoreflect.EnumType {
+	return &file_app_v1_metrics_proto_enumTypes[9]
+}
+
+func (x MetricAnalysisKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MetricAnalysisKind.Descriptor instead.
+func (MetricAnalysisKind) EnumDescriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{9}
+}
+
 type MetricBoard struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1107,9 +1209,14 @@ type MetricSource struct {
 	// Types that are valid to be assigned to Config:
 	//
 	//	*MetricSource_Chat
-	Config        isMetricSource_Config `protobuf_oneof:"config"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Config isMetricSource_Config `protobuf_oneof:"config"`
+	// ListMetricSources only: templates, bound metrics and items that did
+	// not match (the ones to look at).
+	TemplateCount  int32 `protobuf:"varint,10,opt,name=template_count,json=templateCount,proto3" json:"template_count,omitempty"`
+	MetricCount    int32 `protobuf:"varint,11,opt,name=metric_count,json=metricCount,proto3" json:"metric_count,omitempty"`
+	UnmatchedCount int32 `protobuf:"varint,12,opt,name=unmatched_count,json=unmatchedCount,proto3" json:"unmatched_count,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MetricSource) Reset() {
@@ -1212,6 +1319,27 @@ func (x *MetricSource) GetChat() *MetricChatSource {
 		}
 	}
 	return nil
+}
+
+func (x *MetricSource) GetTemplateCount() int32 {
+	if x != nil {
+		return x.TemplateCount
+	}
+	return 0
+}
+
+func (x *MetricSource) GetMetricCount() int32 {
+	if x != nil {
+		return x.MetricCount
+	}
+	return 0
+}
+
+func (x *MetricSource) GetUnmatchedCount() int32 {
+	if x != nil {
+		return x.UnmatchedCount
+	}
+	return 0
 }
 
 type isMetricSource_Config interface {
@@ -3610,8 +3738,11 @@ type MetricPoint struct {
 	// The message it was read from was deleted.
 	OriginDeleted bool `protobuf:"varint,8,opt,name=origin_deleted,json=originDeleted,proto3" json:"origin_deleted,omitempty"`
 	// Sources disagree on this period.
-	Conflict      bool  `protobuf:"varint,9,opt,name=conflict,proto3" json:"conflict,omitempty"`
-	ReadAt        int64 `protobuf:"varint,10,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
+	Conflict bool  `protobuf:"varint,9,opt,name=conflict,proto3" json:"conflict,omitempty"`
+	ReadAt   int64 `protobuf:"varint,10,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
+	// The message it was read from («Xem gốc»); 0 when typed by hand.
+	ChatId        int64 `protobuf:"varint,11,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	Seq           int64 `protobuf:"varint,12,opt,name=seq,proto3" json:"seq,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3716,6 +3847,20 @@ func (x *MetricPoint) GetReadAt() int64 {
 	return 0
 }
 
+func (x *MetricPoint) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+func (x *MetricPoint) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
 type ListMetricPointsRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	BoardId int64                  `protobuf:"varint,1,opt,name=board_id,json=boardId,proto3" json:"board_id,omitempty"`
@@ -3728,8 +3873,10 @@ type ListMetricPointsRequest struct {
 	ToDate        string `protobuf:"bytes,5,opt,name=to_date,json=toDate,proto3" json:"to_date,omitempty"`
 	ConflictsOnly bool   `protobuf:"varint,6,opt,name=conflicts_only,json=conflictsOnly,proto3" json:"conflicts_only,omitempty"`
 	// 1 to 500; 0 means 100.
-	Limit         int32 `protobuf:"varint,7,opt,name=limit,proto3" json:"limit,omitempty"`
-	BeforeId      int64 `protobuf:"varint,8,opt,name=before_id,json=beforeId,proto3" json:"before_id,omitempty"`
+	Limit    int32 `protobuf:"varint,7,opt,name=limit,proto3" json:"limit,omitempty"`
+	BeforeId int64 `protobuf:"varint,8,opt,name=before_id,json=beforeId,proto3" json:"before_id,omitempty"`
+	// Values typed by hand only.
+	ManualOnly    bool `protobuf:"varint,9,opt,name=manual_only,json=manualOnly,proto3" json:"manual_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3818,6 +3965,13 @@ func (x *ListMetricPointsRequest) GetBeforeId() int64 {
 		return x.BeforeId
 	}
 	return 0
+}
+
+func (x *ListMetricPointsRequest) GetManualOnly() bool {
+	if x != nil {
+		return x.ManualOnly
+	}
+	return false
 }
 
 type ListMetricPointsResponse struct {
@@ -4248,13 +4402,27 @@ func (x *ListMetricAlertsResponse) GetAlerts() []*MetricAlert {
 	return nil
 }
 
+// Settings of a board; an update replaces every field but
+// analysis_requested_at.
 type MetricBoardSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// New alerts are pushed to the owner's devices (on by default). The push
 	// names the kind of alert only.
-	AlertPush     bool `protobuf:"varint,1,opt,name=alert_push,json=alertPush,proto3" json:"alert_push,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AlertPush bool `protobuf:"varint,1,opt,name=alert_push,json=alertPush,proto3" json:"alert_push,omitempty"`
+	// A quiet source raises an alert (on by default).
+	SilenceAlerts bool `protobuf:"varint,2,opt,name=silence_alerts,json=silenceAlerts,proto3" json:"silence_alerts,omitempty"`
+	// The user's machine writes an analysis on Monday mornings and on the
+	// first of the month (on by default).
+	AnalysisWeekly  bool `protobuf:"varint,3,opt,name=analysis_weekly,json=analysisWeekly,proto3" json:"analysis_weekly,omitempty"`
+	AnalysisMonthly bool `protobuf:"varint,4,opt,name=analysis_monthly,json=analysisMonthly,proto3" json:"analysis_monthly,omitempty"`
+	// An analysis is also sent to the user's saved chat (on by default).
+	AnalysisToChat bool `protobuf:"varint,5,opt,name=analysis_to_chat,json=analysisToChat,proto3" json:"analysis_to_chat,omitempty"`
+	// No source reads and no analysis runs; the data stays.
+	Paused bool `protobuf:"varint,6,opt,name=paused,proto3" json:"paused,omitempty"`
+	// Unix seconds the user last asked for an analysis now; 0 never. Read only.
+	AnalysisRequestedAt int64 `protobuf:"varint,7,opt,name=analysis_requested_at,json=analysisRequestedAt,proto3" json:"analysis_requested_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *MetricBoardSettings) Reset() {
@@ -4292,6 +4460,48 @@ func (x *MetricBoardSettings) GetAlertPush() bool {
 		return x.AlertPush
 	}
 	return false
+}
+
+func (x *MetricBoardSettings) GetSilenceAlerts() bool {
+	if x != nil {
+		return x.SilenceAlerts
+	}
+	return false
+}
+
+func (x *MetricBoardSettings) GetAnalysisWeekly() bool {
+	if x != nil {
+		return x.AnalysisWeekly
+	}
+	return false
+}
+
+func (x *MetricBoardSettings) GetAnalysisMonthly() bool {
+	if x != nil {
+		return x.AnalysisMonthly
+	}
+	return false
+}
+
+func (x *MetricBoardSettings) GetAnalysisToChat() bool {
+	if x != nil {
+		return x.AnalysisToChat
+	}
+	return false
+}
+
+func (x *MetricBoardSettings) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
+func (x *MetricBoardSettings) GetAnalysisRequestedAt() int64 {
+	if x != nil {
+		return x.AnalysisRequestedAt
+	}
+	return 0
 }
 
 type GetMetricBoardSettingsRequest struct {
@@ -4478,11 +4688,1240 @@ func (x *UpdateMetricBoardSettingsResponse) GetSettings() *MetricBoardSettings {
 	return nil
 }
 
+type SetMetricSourcePausedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SourceId      int64                  `protobuf:"varint,1,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
+	Paused        bool                   `protobuf:"varint,2,opt,name=paused,proto3" json:"paused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMetricSourcePausedRequest) Reset() {
+	*x = SetMetricSourcePausedRequest{}
+	mi := &file_app_v1_metrics_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMetricSourcePausedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMetricSourcePausedRequest) ProtoMessage() {}
+
+func (x *SetMetricSourcePausedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMetricSourcePausedRequest.ProtoReflect.Descriptor instead.
+func (*SetMetricSourcePausedRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *SetMetricSourcePausedRequest) GetSourceId() int64 {
+	if x != nil {
+		return x.SourceId
+	}
+	return 0
+}
+
+func (x *SetMetricSourcePausedRequest) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
+type SetMetricSourcePausedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Source        *MetricSource          `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMetricSourcePausedResponse) Reset() {
+	*x = SetMetricSourcePausedResponse{}
+	mi := &file_app_v1_metrics_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMetricSourcePausedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMetricSourcePausedResponse) ProtoMessage() {}
+
+func (x *SetMetricSourcePausedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMetricSourcePausedResponse.ProtoReflect.Descriptor instead.
+func (*SetMetricSourcePausedResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *SetMetricSourcePausedResponse) GetSource() *MetricSource {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+type DeleteMetricSourceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SourceId      int64                  `protobuf:"varint,1,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteMetricSourceRequest) Reset() {
+	*x = DeleteMetricSourceRequest{}
+	mi := &file_app_v1_metrics_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteMetricSourceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteMetricSourceRequest) ProtoMessage() {}
+
+func (x *DeleteMetricSourceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteMetricSourceRequest.ProtoReflect.Descriptor instead.
+func (*DeleteMetricSourceRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{69}
+}
+
+func (x *DeleteMetricSourceRequest) GetSourceId() int64 {
+	if x != nil {
+		return x.SourceId
+	}
+	return 0
+}
+
+type DeleteMetricSourceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteMetricSourceResponse) Reset() {
+	*x = DeleteMetricSourceResponse{}
+	mi := &file_app_v1_metrics_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteMetricSourceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteMetricSourceResponse) ProtoMessage() {}
+
+func (x *DeleteMetricSourceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteMetricSourceResponse.ProtoReflect.Descriptor instead.
+func (*DeleteMetricSourceResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{70}
+}
+
+type MetricSourceChat struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ChatId     int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	SourceId   int64                  `protobuf:"varint,2,opt,name=source_id,json=sourceId,proto3" json:"source_id,omitempty"`
+	BoardId    int64                  `protobuf:"varint,3,opt,name=board_id,json=boardId,proto3" json:"board_id,omitempty"`
+	SourceName string                 `protobuf:"bytes,4,opt,name=source_name,json=sourceName,proto3" json:"source_name,omitempty"`
+	BoardName  string                 `protobuf:"bytes,5,opt,name=board_name,json=boardName,proto3" json:"board_name,omitempty"`
+	// The source or its board is paused.
+	Paused        bool `protobuf:"varint,6,opt,name=paused,proto3" json:"paused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricSourceChat) Reset() {
+	*x = MetricSourceChat{}
+	mi := &file_app_v1_metrics_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricSourceChat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricSourceChat) ProtoMessage() {}
+
+func (x *MetricSourceChat) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricSourceChat.ProtoReflect.Descriptor instead.
+func (*MetricSourceChat) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *MetricSourceChat) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+func (x *MetricSourceChat) GetSourceId() int64 {
+	if x != nil {
+		return x.SourceId
+	}
+	return 0
+}
+
+func (x *MetricSourceChat) GetBoardId() int64 {
+	if x != nil {
+		return x.BoardId
+	}
+	return 0
+}
+
+func (x *MetricSourceChat) GetSourceName() string {
+	if x != nil {
+		return x.SourceName
+	}
+	return ""
+}
+
+func (x *MetricSourceChat) GetBoardName() string {
+	if x != nil {
+		return x.BoardName
+	}
+	return ""
+}
+
+func (x *MetricSourceChat) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
+type ListMetricSourceChatsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMetricSourceChatsRequest) Reset() {
+	*x = ListMetricSourceChatsRequest{}
+	mi := &file_app_v1_metrics_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMetricSourceChatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMetricSourceChatsRequest) ProtoMessage() {}
+
+func (x *ListMetricSourceChatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMetricSourceChatsRequest.ProtoReflect.Descriptor instead.
+func (*ListMetricSourceChatsRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{72}
+}
+
+type ListMetricSourceChatsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Chats         []*MetricSourceChat    `protobuf:"bytes,1,rep,name=chats,proto3" json:"chats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMetricSourceChatsResponse) Reset() {
+	*x = ListMetricSourceChatsResponse{}
+	mi := &file_app_v1_metrics_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMetricSourceChatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMetricSourceChatsResponse) ProtoMessage() {}
+
+func (x *ListMetricSourceChatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMetricSourceChatsResponse.ProtoReflect.Descriptor instead.
+func (*ListMetricSourceChatsResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{73}
+}
+
+func (x *ListMetricSourceChatsResponse) GetChats() []*MetricSourceChat {
+	if x != nil {
+		return x.Chats
+	}
+	return nil
+}
+
+type GetMetricMessageReadsRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	ChatId int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	// At most 200 messages.
+	Seqs          []int64 `protobuf:"varint,2,rep,packed,name=seqs,proto3" json:"seqs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMetricMessageReadsRequest) Reset() {
+	*x = GetMetricMessageReadsRequest{}
+	mi := &file_app_v1_metrics_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMetricMessageReadsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMetricMessageReadsRequest) ProtoMessage() {}
+
+func (x *GetMetricMessageReadsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMetricMessageReadsRequest.ProtoReflect.Descriptor instead.
+func (*GetMetricMessageReadsRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *GetMetricMessageReadsRequest) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+func (x *GetMetricMessageReadsRequest) GetSeqs() []int64 {
+	if x != nil {
+		return x.Seqs
+	}
+	return nil
+}
+
+type MetricMessageRead struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Seq           int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	Read          *MetricRead            `protobuf:"bytes,2,opt,name=read,proto3" json:"read,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricMessageRead) Reset() {
+	*x = MetricMessageRead{}
+	mi := &file_app_v1_metrics_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricMessageRead) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricMessageRead) ProtoMessage() {}
+
+func (x *MetricMessageRead) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricMessageRead.ProtoReflect.Descriptor instead.
+func (*MetricMessageRead) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *MetricMessageRead) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *MetricMessageRead) GetRead() *MetricRead {
+	if x != nil {
+		return x.Read
+	}
+	return nil
+}
+
+type GetMetricMessageReadsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reads         []*MetricMessageRead   `protobuf:"bytes,1,rep,name=reads,proto3" json:"reads,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMetricMessageReadsResponse) Reset() {
+	*x = GetMetricMessageReadsResponse{}
+	mi := &file_app_v1_metrics_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMetricMessageReadsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMetricMessageReadsResponse) ProtoMessage() {}
+
+func (x *GetMetricMessageReadsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMetricMessageReadsResponse.ProtoReflect.Descriptor instead.
+func (*GetMetricMessageReadsResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{76}
+}
+
+func (x *GetMetricMessageReadsResponse) GetReads() []*MetricMessageRead {
+	if x != nil {
+		return x.Reads
+	}
+	return nil
+}
+
+type MetricSeriesPoint struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// YYYY-MM-DD (Asia/Saigon) of the period; a point metric's own time
+	// in point_at.
+	PeriodStart   string `protobuf:"bytes,1,opt,name=period_start,json=periodStart,proto3" json:"period_start,omitempty"`
+	PointAt       int64  `protobuf:"varint,2,opt,name=point_at,json=pointAt,proto3" json:"point_at,omitempty"`
+	Value         string `protobuf:"bytes,3,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricSeriesPoint) Reset() {
+	*x = MetricSeriesPoint{}
+	mi := &file_app_v1_metrics_proto_msgTypes[77]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricSeriesPoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricSeriesPoint) ProtoMessage() {}
+
+func (x *MetricSeriesPoint) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[77]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricSeriesPoint.ProtoReflect.Descriptor instead.
+func (*MetricSeriesPoint) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{77}
+}
+
+func (x *MetricSeriesPoint) GetPeriodStart() string {
+	if x != nil {
+		return x.PeriodStart
+	}
+	return ""
+}
+
+func (x *MetricSeriesPoint) GetPointAt() int64 {
+	if x != nil {
+		return x.PointAt
+	}
+	return 0
+}
+
+func (x *MetricSeriesPoint) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+type GetMetricSeriesRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	MetricId int64                  `protobuf:"varint,1,opt,name=metric_id,json=metricId,proto3" json:"metric_id,omitempty"`
+	// DAY, WEEK, MONTH or QUARTER.
+	View MetricPeriod `protobuf:"varint,2,opt,name=view,proto3,enum=app.v1.MetricPeriod" json:"view,omitempty"`
+	// YYYY-MM-DD of a day inside the period; empty for today.
+	Date          string `protobuf:"bytes,3,opt,name=date,proto3" json:"date,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMetricSeriesRequest) Reset() {
+	*x = GetMetricSeriesRequest{}
+	mi := &file_app_v1_metrics_proto_msgTypes[78]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMetricSeriesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMetricSeriesRequest) ProtoMessage() {}
+
+func (x *GetMetricSeriesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[78]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMetricSeriesRequest.ProtoReflect.Descriptor instead.
+func (*GetMetricSeriesRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{78}
+}
+
+func (x *GetMetricSeriesRequest) GetMetricId() int64 {
+	if x != nil {
+		return x.MetricId
+	}
+	return 0
+}
+
+func (x *GetMetricSeriesRequest) GetView() MetricPeriod {
+	if x != nil {
+		return x.View
+	}
+	return MetricPeriod_METRIC_PERIOD_UNSPECIFIED
+}
+
+func (x *GetMetricSeriesRequest) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+type GetMetricSeriesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Period        MetricPeriod           `protobuf:"varint,1,opt,name=period,proto3,enum=app.v1.MetricPeriod" json:"period,omitempty"`
+	PeriodStart   string                 `protobuf:"bytes,2,opt,name=period_start,json=periodStart,proto3" json:"period_start,omitempty"`
+	PreviousStart string                 `protobuf:"bytes,3,opt,name=previous_start,json=previousStart,proto3" json:"previous_start,omitempty"`
+	Current       []*MetricSeriesPoint   `protobuf:"bytes,4,rep,name=current,proto3" json:"current,omitempty"`
+	Previous      []*MetricSeriesPoint   `protobuf:"bytes,5,rep,name=previous,proto3" json:"previous,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMetricSeriesResponse) Reset() {
+	*x = GetMetricSeriesResponse{}
+	mi := &file_app_v1_metrics_proto_msgTypes[79]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMetricSeriesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMetricSeriesResponse) ProtoMessage() {}
+
+func (x *GetMetricSeriesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[79]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMetricSeriesResponse.ProtoReflect.Descriptor instead.
+func (*GetMetricSeriesResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{79}
+}
+
+func (x *GetMetricSeriesResponse) GetPeriod() MetricPeriod {
+	if x != nil {
+		return x.Period
+	}
+	return MetricPeriod_METRIC_PERIOD_UNSPECIFIED
+}
+
+func (x *GetMetricSeriesResponse) GetPeriodStart() string {
+	if x != nil {
+		return x.PeriodStart
+	}
+	return ""
+}
+
+func (x *GetMetricSeriesResponse) GetPreviousStart() string {
+	if x != nil {
+		return x.PreviousStart
+	}
+	return ""
+}
+
+func (x *GetMetricSeriesResponse) GetCurrent() []*MetricSeriesPoint {
+	if x != nil {
+		return x.Current
+	}
+	return nil
+}
+
+func (x *GetMetricSeriesResponse) GetPrevious() []*MetricSeriesPoint {
+	if x != nil {
+		return x.Previous
+	}
+	return nil
+}
+
+type ReorderBoardMetricsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BoardId       int64                  `protobuf:"varint,1,opt,name=board_id,json=boardId,proto3" json:"board_id,omitempty"`
+	MetricIds     []int64                `protobuf:"varint,2,rep,packed,name=metric_ids,json=metricIds,proto3" json:"metric_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReorderBoardMetricsRequest) Reset() {
+	*x = ReorderBoardMetricsRequest{}
+	mi := &file_app_v1_metrics_proto_msgTypes[80]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReorderBoardMetricsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReorderBoardMetricsRequest) ProtoMessage() {}
+
+func (x *ReorderBoardMetricsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[80]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReorderBoardMetricsRequest.ProtoReflect.Descriptor instead.
+func (*ReorderBoardMetricsRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{80}
+}
+
+func (x *ReorderBoardMetricsRequest) GetBoardId() int64 {
+	if x != nil {
+		return x.BoardId
+	}
+	return 0
+}
+
+func (x *ReorderBoardMetricsRequest) GetMetricIds() []int64 {
+	if x != nil {
+		return x.MetricIds
+	}
+	return nil
+}
+
+type ReorderBoardMetricsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Metrics       []*BoardMetric         `protobuf:"bytes,1,rep,name=metrics,proto3" json:"metrics,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReorderBoardMetricsResponse) Reset() {
+	*x = ReorderBoardMetricsResponse{}
+	mi := &file_app_v1_metrics_proto_msgTypes[81]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReorderBoardMetricsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReorderBoardMetricsResponse) ProtoMessage() {}
+
+func (x *ReorderBoardMetricsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[81]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReorderBoardMetricsResponse.ProtoReflect.Descriptor instead.
+func (*ReorderBoardMetricsResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{81}
+}
+
+func (x *ReorderBoardMetricsResponse) GetMetrics() []*BoardMetric {
+	if x != nil {
+		return x.Metrics
+	}
+	return nil
+}
+
+type MetricSuggestion struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Status        MetricSuggestionStatus `protobuf:"varint,3,opt,name=status,proto3,enum=app.v1.MetricSuggestionStatus" json:"status,omitempty"`
+	StatusAt      int64                  `protobuf:"varint,4,opt,name=status_at,json=statusAt,proto3" json:"status_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricSuggestion) Reset() {
+	*x = MetricSuggestion{}
+	mi := &file_app_v1_metrics_proto_msgTypes[82]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricSuggestion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricSuggestion) ProtoMessage() {}
+
+func (x *MetricSuggestion) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[82]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricSuggestion.ProtoReflect.Descriptor instead.
+func (*MetricSuggestion) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{82}
+}
+
+func (x *MetricSuggestion) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *MetricSuggestion) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *MetricSuggestion) GetStatus() MetricSuggestionStatus {
+	if x != nil {
+		return x.Status
+	}
+	return MetricSuggestionStatus_METRIC_SUGGESTION_STATUS_UNSPECIFIED
+}
+
+func (x *MetricSuggestion) GetStatusAt() int64 {
+	if x != nil {
+		return x.StatusAt
+	}
+	return 0
+}
+
+type MetricAnalysis struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind  MetricAnalysisKind     `protobuf:"varint,2,opt,name=kind,proto3,enum=app.v1.MetricAnalysisKind" json:"kind,omitempty"`
+	// YYYY-MM-DD.
+	PeriodStart string `protobuf:"bytes,3,opt,name=period_start,json=periodStart,proto3" json:"period_start,omitempty"`
+	// The Knowledge document holding it (UUID); empty while it has none.
+	KbDocumentId  string              `protobuf:"bytes,4,opt,name=kb_document_id,json=kbDocumentId,proto3" json:"kb_document_id,omitempty"`
+	SourcesUsed   []int64             `protobuf:"varint,5,rep,packed,name=sources_used,json=sourcesUsed,proto3" json:"sources_used,omitempty"`
+	CreatedAt     int64               `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Suggestions   []*MetricSuggestion `protobuf:"bytes,7,rep,name=suggestions,proto3" json:"suggestions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MetricAnalysis) Reset() {
+	*x = MetricAnalysis{}
+	mi := &file_app_v1_metrics_proto_msgTypes[83]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MetricAnalysis) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MetricAnalysis) ProtoMessage() {}
+
+func (x *MetricAnalysis) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[83]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MetricAnalysis.ProtoReflect.Descriptor instead.
+func (*MetricAnalysis) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{83}
+}
+
+func (x *MetricAnalysis) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *MetricAnalysis) GetKind() MetricAnalysisKind {
+	if x != nil {
+		return x.Kind
+	}
+	return MetricAnalysisKind_METRIC_ANALYSIS_KIND_UNSPECIFIED
+}
+
+func (x *MetricAnalysis) GetPeriodStart() string {
+	if x != nil {
+		return x.PeriodStart
+	}
+	return ""
+}
+
+func (x *MetricAnalysis) GetKbDocumentId() string {
+	if x != nil {
+		return x.KbDocumentId
+	}
+	return ""
+}
+
+func (x *MetricAnalysis) GetSourcesUsed() []int64 {
+	if x != nil {
+		return x.SourcesUsed
+	}
+	return nil
+}
+
+func (x *MetricAnalysis) GetCreatedAt() int64 {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return 0
+}
+
+func (x *MetricAnalysis) GetSuggestions() []*MetricSuggestion {
+	if x != nil {
+		return x.Suggestions
+	}
+	return nil
+}
+
+type ListMetricAnalysesRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	BoardId int64                  `protobuf:"varint,1,opt,name=board_id,json=boardId,proto3" json:"board_id,omitempty"`
+	// Unspecified: both kinds.
+	Kind          MetricAnalysisKind `protobuf:"varint,2,opt,name=kind,proto3,enum=app.v1.MetricAnalysisKind" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMetricAnalysesRequest) Reset() {
+	*x = ListMetricAnalysesRequest{}
+	mi := &file_app_v1_metrics_proto_msgTypes[84]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMetricAnalysesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMetricAnalysesRequest) ProtoMessage() {}
+
+func (x *ListMetricAnalysesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[84]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMetricAnalysesRequest.ProtoReflect.Descriptor instead.
+func (*ListMetricAnalysesRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{84}
+}
+
+func (x *ListMetricAnalysesRequest) GetBoardId() int64 {
+	if x != nil {
+		return x.BoardId
+	}
+	return 0
+}
+
+func (x *ListMetricAnalysesRequest) GetKind() MetricAnalysisKind {
+	if x != nil {
+		return x.Kind
+	}
+	return MetricAnalysisKind_METRIC_ANALYSIS_KIND_UNSPECIFIED
+}
+
+type ListMetricAnalysesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Analyses      []*MetricAnalysis      `protobuf:"bytes,1,rep,name=analyses,proto3" json:"analyses,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMetricAnalysesResponse) Reset() {
+	*x = ListMetricAnalysesResponse{}
+	mi := &file_app_v1_metrics_proto_msgTypes[85]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMetricAnalysesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMetricAnalysesResponse) ProtoMessage() {}
+
+func (x *ListMetricAnalysesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[85]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMetricAnalysesResponse.ProtoReflect.Descriptor instead.
+func (*ListMetricAnalysesResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{85}
+}
+
+func (x *ListMetricAnalysesResponse) GetAnalyses() []*MetricAnalysis {
+	if x != nil {
+		return x.Analyses
+	}
+	return nil
+}
+
+type SetMetricSuggestionStatusRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SuggestionId  int64                  `protobuf:"varint,1,opt,name=suggestion_id,json=suggestionId,proto3" json:"suggestion_id,omitempty"`
+	Status        MetricSuggestionStatus `protobuf:"varint,2,opt,name=status,proto3,enum=app.v1.MetricSuggestionStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMetricSuggestionStatusRequest) Reset() {
+	*x = SetMetricSuggestionStatusRequest{}
+	mi := &file_app_v1_metrics_proto_msgTypes[86]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMetricSuggestionStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMetricSuggestionStatusRequest) ProtoMessage() {}
+
+func (x *SetMetricSuggestionStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[86]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMetricSuggestionStatusRequest.ProtoReflect.Descriptor instead.
+func (*SetMetricSuggestionStatusRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{86}
+}
+
+func (x *SetMetricSuggestionStatusRequest) GetSuggestionId() int64 {
+	if x != nil {
+		return x.SuggestionId
+	}
+	return 0
+}
+
+func (x *SetMetricSuggestionStatusRequest) GetStatus() MetricSuggestionStatus {
+	if x != nil {
+		return x.Status
+	}
+	return MetricSuggestionStatus_METRIC_SUGGESTION_STATUS_UNSPECIFIED
+}
+
+type SetMetricSuggestionStatusResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Suggestion    *MetricSuggestion      `protobuf:"bytes,1,opt,name=suggestion,proto3" json:"suggestion,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMetricSuggestionStatusResponse) Reset() {
+	*x = SetMetricSuggestionStatusResponse{}
+	mi := &file_app_v1_metrics_proto_msgTypes[87]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMetricSuggestionStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMetricSuggestionStatusResponse) ProtoMessage() {}
+
+func (x *SetMetricSuggestionStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[87]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMetricSuggestionStatusResponse.ProtoReflect.Descriptor instead.
+func (*SetMetricSuggestionStatusResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{87}
+}
+
+func (x *SetMetricSuggestionStatusResponse) GetSuggestion() *MetricSuggestion {
+	if x != nil {
+		return x.Suggestion
+	}
+	return nil
+}
+
+type RequestMetricAnalysisRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BoardId       int64                  `protobuf:"varint,1,opt,name=board_id,json=boardId,proto3" json:"board_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestMetricAnalysisRequest) Reset() {
+	*x = RequestMetricAnalysisRequest{}
+	mi := &file_app_v1_metrics_proto_msgTypes[88]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestMetricAnalysisRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestMetricAnalysisRequest) ProtoMessage() {}
+
+func (x *RequestMetricAnalysisRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[88]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestMetricAnalysisRequest.ProtoReflect.Descriptor instead.
+func (*RequestMetricAnalysisRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{88}
+}
+
+func (x *RequestMetricAnalysisRequest) GetBoardId() int64 {
+	if x != nil {
+		return x.BoardId
+	}
+	return 0
+}
+
+type RequestMetricAnalysisResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *MetricBoardSettings   `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestMetricAnalysisResponse) Reset() {
+	*x = RequestMetricAnalysisResponse{}
+	mi := &file_app_v1_metrics_proto_msgTypes[89]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestMetricAnalysisResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestMetricAnalysisResponse) ProtoMessage() {}
+
+func (x *RequestMetricAnalysisResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_metrics_proto_msgTypes[89]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestMetricAnalysisResponse.ProtoReflect.Descriptor instead.
+func (*RequestMetricAnalysisResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_metrics_proto_rawDescGZIP(), []int{89}
+}
+
+func (x *RequestMetricAnalysisResponse) GetSettings() *MetricBoardSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
 var File_app_v1_metrics_proto protoreflect.FileDescriptor
 
 const file_app_v1_metrics_proto_rawDesc = "" +
 	"\n" +
-	"\x14app/v1/metrics.proto\x12\x06app.v1\"p\n" +
+	"\x14app/v1/metrics.proto\x12\x06app.v1\x1a\x15app/v1/messages.proto\"p\n" +
 	"\vMetricBoard\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -4516,7 +5955,7 @@ const file_app_v1_metrics_proto_rawDesc = "" +
 	"\x10MetricChatSource\x12\x1b\n" +
 	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x120\n" +
 	"\x06filter\x18\x02 \x01(\v2\x18.app.v1.MetricChatFilterR\x06filter\x12#\n" +
-	"\rbackfill_days\x18\x03 \x01(\x05R\fbackfillDays\"\xc5\x02\n" +
+	"\rbackfill_days\x18\x03 \x01(\x05R\fbackfillDays\"\xb8\x03\n" +
 	"\fMetricSource\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12\x1d\n" +
 	"\bboard_id\x18\x02 \x01(\x03B\x020\x02R\aboardId\x12,\n" +
@@ -4527,7 +5966,11 @@ const file_app_v1_metrics_proto_rawDesc = "" +
 	"\x06paused\x18\a \x01(\bR\x06paused\x12$\n" +
 	"\flast_item_at\x18\b \x01(\x03B\x020\x02R\n" +
 	"lastItemAt\x12.\n" +
-	"\x04chat\x18\t \x01(\v2\x18.app.v1.MetricChatSourceH\x00R\x04chatB\b\n" +
+	"\x04chat\x18\t \x01(\v2\x18.app.v1.MetricChatSourceH\x00R\x04chat\x12%\n" +
+	"\x0etemplate_count\x18\n" +
+	" \x01(\x05R\rtemplateCount\x12!\n" +
+	"\fmetric_count\x18\v \x01(\x05R\vmetricCount\x12'\n" +
+	"\x0funmatched_count\x18\f \x01(\x05R\x0eunmatchedCountB\b\n" +
 	"\x06config\"9\n" +
 	"\x18ListMetricSourcesRequest\x12\x1d\n" +
 	"\bboard_id\x18\x01 \x01(\x03B\x020\x02R\aboardId\"K\n" +
@@ -4692,7 +6135,7 @@ const file_app_v1_metrics_proto_rawDesc = "" +
 	"\x04date\x18\x03 \x01(\tR\x04date\"w\n" +
 	"\x19GetMetricOverviewResponse\x12-\n" +
 	"\x04rows\x18\x01 \x03(\v2\x19.app.v1.MetricOverviewRowR\x04rows\x12+\n" +
-	"\x06alerts\x18\x02 \x03(\v2\x13.app.v1.MetricAlertR\x06alerts\"\xbc\x02\n" +
+	"\x06alerts\x18\x02 \x03(\v2\x13.app.v1.MetricAlertR\x06alerts\"\xef\x02\n" +
 	"\vMetricPoint\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12\x1f\n" +
 	"\tmetric_id\x18\x02 \x01(\x03B\x020\x02R\bmetricId\x12\x1f\n" +
@@ -4704,7 +6147,9 @@ const file_app_v1_metrics_proto_rawDesc = "" +
 	"\x0eorigin_deleted\x18\b \x01(\bR\roriginDeleted\x12\x1a\n" +
 	"\bconflict\x18\t \x01(\bR\bconflict\x12\x1b\n" +
 	"\aread_at\x18\n" +
-	" \x01(\x03B\x020\x02R\x06readAt\"\x8e\x02\n" +
+	" \x01(\x03B\x020\x02R\x06readAt\x12\x1b\n" +
+	"\achat_id\x18\v \x01(\x03B\x020\x02R\x06chatId\x12\x14\n" +
+	"\x03seq\x18\f \x01(\x03B\x020\x02R\x03seq\"\xaf\x02\n" +
 	"\x17ListMetricPointsRequest\x12\x1d\n" +
 	"\bboard_id\x18\x01 \x01(\x03B\x020\x02R\aboardId\x12\x1f\n" +
 	"\tmetric_id\x18\x02 \x01(\x03B\x020\x02R\bmetricId\x12\x1f\n" +
@@ -4713,7 +6158,9 @@ const file_app_v1_metrics_proto_rawDesc = "" +
 	"\ato_date\x18\x05 \x01(\tR\x06toDate\x12%\n" +
 	"\x0econflicts_only\x18\x06 \x01(\bR\rconflictsOnly\x12\x14\n" +
 	"\x05limit\x18\a \x01(\x05R\x05limit\x12\x1f\n" +
-	"\tbefore_id\x18\b \x01(\x03B\x020\x02R\bbeforeId\"b\n" +
+	"\tbefore_id\x18\b \x01(\x03B\x020\x02R\bbeforeId\x12\x1f\n" +
+	"\vmanual_only\x18\t \x01(\bR\n" +
+	"manualOnly\"b\n" +
 	"\x18ListMetricPointsResponse\x12+\n" +
 	"\x06points\x18\x01 \x03(\v2\x13.app.v1.MetricPointR\x06points\x12\x19\n" +
 	"\bhas_more\x18\x02 \x01(\bR\ahasMore\"\x83\x01\n" +
@@ -4738,10 +6185,16 @@ const file_app_v1_metrics_proto_rawDesc = "" +
 	"\bboard_id\x18\x01 \x01(\x03B\x020\x02R\aboardId\x12%\n" +
 	"\x0einclude_closed\x18\x02 \x01(\bR\rincludeClosed\"G\n" +
 	"\x18ListMetricAlertsResponse\x12+\n" +
-	"\x06alerts\x18\x01 \x03(\v2\x13.app.v1.MetricAlertR\x06alerts\"4\n" +
+	"\x06alerts\x18\x01 \x03(\v2\x13.app.v1.MetricAlertR\x06alerts\"\xa9\x02\n" +
 	"\x13MetricBoardSettings\x12\x1d\n" +
 	"\n" +
-	"alert_push\x18\x01 \x01(\bR\talertPush\">\n" +
+	"alert_push\x18\x01 \x01(\bR\talertPush\x12%\n" +
+	"\x0esilence_alerts\x18\x02 \x01(\bR\rsilenceAlerts\x12'\n" +
+	"\x0fanalysis_weekly\x18\x03 \x01(\bR\x0eanalysisWeekly\x12)\n" +
+	"\x10analysis_monthly\x18\x04 \x01(\bR\x0fanalysisMonthly\x12(\n" +
+	"\x10analysis_to_chat\x18\x05 \x01(\bR\x0eanalysisToChat\x12\x16\n" +
+	"\x06paused\x18\x06 \x01(\bR\x06paused\x126\n" +
+	"\x15analysis_requested_at\x18\a \x01(\x03B\x020\x02R\x13analysisRequestedAt\">\n" +
 	"\x1dGetMetricBoardSettingsRequest\x12\x1d\n" +
 	"\bboard_id\x18\x01 \x01(\x03B\x020\x02R\aboardId\"Y\n" +
 	"\x1eGetMetricBoardSettingsResponse\x127\n" +
@@ -4750,6 +6203,84 @@ const file_app_v1_metrics_proto_rawDesc = "" +
 	"\bboard_id\x18\x01 \x01(\x03B\x020\x02R\aboardId\x127\n" +
 	"\bsettings\x18\x02 \x01(\v2\x1b.app.v1.MetricBoardSettingsR\bsettings\"\\\n" +
 	"!UpdateMetricBoardSettingsResponse\x127\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1b.app.v1.MetricBoardSettingsR\bsettings\"W\n" +
+	"\x1cSetMetricSourcePausedRequest\x12\x1f\n" +
+	"\tsource_id\x18\x01 \x01(\x03B\x020\x02R\bsourceId\x12\x16\n" +
+	"\x06paused\x18\x02 \x01(\bR\x06paused\"M\n" +
+	"\x1dSetMetricSourcePausedResponse\x12,\n" +
+	"\x06source\x18\x01 \x01(\v2\x14.app.v1.MetricSourceR\x06source\"<\n" +
+	"\x19DeleteMetricSourceRequest\x12\x1f\n" +
+	"\tsource_id\x18\x01 \x01(\x03B\x020\x02R\bsourceId\"\x1c\n" +
+	"\x1aDeleteMetricSourceResponse\"\xc7\x01\n" +
+	"\x10MetricSourceChat\x12\x1b\n" +
+	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x1f\n" +
+	"\tsource_id\x18\x02 \x01(\x03B\x020\x02R\bsourceId\x12\x1d\n" +
+	"\bboard_id\x18\x03 \x01(\x03B\x020\x02R\aboardId\x12\x1f\n" +
+	"\vsource_name\x18\x04 \x01(\tR\n" +
+	"sourceName\x12\x1d\n" +
+	"\n" +
+	"board_name\x18\x05 \x01(\tR\tboardName\x12\x16\n" +
+	"\x06paused\x18\x06 \x01(\bR\x06paused\"\x1e\n" +
+	"\x1cListMetricSourceChatsRequest\"O\n" +
+	"\x1dListMetricSourceChatsResponse\x12.\n" +
+	"\x05chats\x18\x01 \x03(\v2\x18.app.v1.MetricSourceChatR\x05chats\"S\n" +
+	"\x1cGetMetricMessageReadsRequest\x12\x1b\n" +
+	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x16\n" +
+	"\x04seqs\x18\x02 \x03(\x03B\x020\x02R\x04seqs\"Q\n" +
+	"\x11MetricMessageRead\x12\x14\n" +
+	"\x03seq\x18\x01 \x01(\x03B\x020\x02R\x03seq\x12&\n" +
+	"\x04read\x18\x02 \x01(\v2\x12.app.v1.MetricReadR\x04read\"P\n" +
+	"\x1dGetMetricMessageReadsResponse\x12/\n" +
+	"\x05reads\x18\x01 \x03(\v2\x19.app.v1.MetricMessageReadR\x05reads\"k\n" +
+	"\x11MetricSeriesPoint\x12!\n" +
+	"\fperiod_start\x18\x01 \x01(\tR\vperiodStart\x12\x1d\n" +
+	"\bpoint_at\x18\x02 \x01(\x03B\x020\x02R\apointAt\x12\x14\n" +
+	"\x05value\x18\x03 \x01(\tR\x05value\"w\n" +
+	"\x16GetMetricSeriesRequest\x12\x1f\n" +
+	"\tmetric_id\x18\x01 \x01(\x03B\x020\x02R\bmetricId\x12(\n" +
+	"\x04view\x18\x02 \x01(\x0e2\x14.app.v1.MetricPeriodR\x04view\x12\x12\n" +
+	"\x04date\x18\x03 \x01(\tR\x04date\"\xfd\x01\n" +
+	"\x17GetMetricSeriesResponse\x12,\n" +
+	"\x06period\x18\x01 \x01(\x0e2\x14.app.v1.MetricPeriodR\x06period\x12!\n" +
+	"\fperiod_start\x18\x02 \x01(\tR\vperiodStart\x12%\n" +
+	"\x0eprevious_start\x18\x03 \x01(\tR\rpreviousStart\x123\n" +
+	"\acurrent\x18\x04 \x03(\v2\x19.app.v1.MetricSeriesPointR\acurrent\x125\n" +
+	"\bprevious\x18\x05 \x03(\v2\x19.app.v1.MetricSeriesPointR\bprevious\"^\n" +
+	"\x1aReorderBoardMetricsRequest\x12\x1d\n" +
+	"\bboard_id\x18\x01 \x01(\x03B\x020\x02R\aboardId\x12!\n" +
+	"\n" +
+	"metric_ids\x18\x02 \x03(\x03B\x020\x02R\tmetricIds\"L\n" +
+	"\x1bReorderBoardMetricsResponse\x12-\n" +
+	"\ametrics\x18\x01 \x03(\v2\x13.app.v1.BoardMetricR\ametrics\"\x93\x01\n" +
+	"\x10MetricSuggestion\x12\x12\n" +
+	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x126\n" +
+	"\x06status\x18\x03 \x01(\x0e2\x1e.app.v1.MetricSuggestionStatusR\x06status\x12\x1f\n" +
+	"\tstatus_at\x18\x04 \x01(\x03B\x020\x02R\bstatusAt\"\xa3\x02\n" +
+	"\x0eMetricAnalysis\x12\x12\n" +
+	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12.\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1a.app.v1.MetricAnalysisKindR\x04kind\x12!\n" +
+	"\fperiod_start\x18\x03 \x01(\tR\vperiodStart\x12$\n" +
+	"\x0ekb_document_id\x18\x04 \x01(\tR\fkbDocumentId\x12%\n" +
+	"\fsources_used\x18\x05 \x03(\x03B\x020\x02R\vsourcesUsed\x12!\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\x03B\x020\x02R\tcreatedAt\x12:\n" +
+	"\vsuggestions\x18\a \x03(\v2\x18.app.v1.MetricSuggestionR\vsuggestions\"j\n" +
+	"\x19ListMetricAnalysesRequest\x12\x1d\n" +
+	"\bboard_id\x18\x01 \x01(\x03B\x020\x02R\aboardId\x12.\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1a.app.v1.MetricAnalysisKindR\x04kind\"P\n" +
+	"\x1aListMetricAnalysesResponse\x122\n" +
+	"\banalyses\x18\x01 \x03(\v2\x16.app.v1.MetricAnalysisR\banalyses\"\x83\x01\n" +
+	" SetMetricSuggestionStatusRequest\x12'\n" +
+	"\rsuggestion_id\x18\x01 \x01(\x03B\x020\x02R\fsuggestionId\x126\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x1e.app.v1.MetricSuggestionStatusR\x06status\"]\n" +
+	"!SetMetricSuggestionStatusResponse\x128\n" +
+	"\n" +
+	"suggestion\x18\x01 \x01(\v2\x18.app.v1.MetricSuggestionR\n" +
+	"suggestion\"=\n" +
+	"\x1cRequestMetricAnalysisRequest\x12\x1d\n" +
+	"\bboard_id\x18\x01 \x01(\x03B\x020\x02R\aboardId\"X\n" +
+	"\x1dRequestMetricAnalysisResponse\x127\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1b.app.v1.MetricBoardSettingsR\bsettings*\xaf\x01\n" +
 	"\x10MetricSourceKind\x12\"\n" +
 	"\x1eMETRIC_SOURCE_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
@@ -4792,7 +6323,16 @@ const file_app_v1_metrics_proto_rawDesc = "" +
 	"\x1dMETRIC_ALERT_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19METRIC_ALERT_KIND_SILENCE\x10\x01\x12\x1b\n" +
 	"\x17METRIC_ALERT_KIND_SWING\x10\x02\x12$\n" +
-	" METRIC_ALERT_KIND_TEMPLATE_ERROR\x10\x032\xbc\x11\n" +
+	" METRIC_ALERT_KIND_TEMPLATE_ERROR\x10\x03*\xb3\x01\n" +
+	"\x16MetricSuggestionStatus\x12(\n" +
+	"$METRIC_SUGGESTION_STATUS_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cMETRIC_SUGGESTION_STATUS_NEW\x10\x01\x12%\n" +
+	"!METRIC_SUGGESTION_STATUS_WATCHING\x10\x02\x12&\n" +
+	"\"METRIC_SUGGESTION_STATUS_DISMISSED\x10\x03*y\n" +
+	"\x12MetricAnalysisKind\x12$\n" +
+	" METRIC_ANALYSIS_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19METRIC_ANALYSIS_KIND_WEEK\x10\x01\x12\x1e\n" +
+	"\x1aMETRIC_ANALYSIS_KIND_MONTH\x10\x022\xb4\x18\n" +
 	"\x0eMetricsService\x12U\n" +
 	"\x10GetMetricsStatus\x12\x1f.app.v1.GetMetricsStatusRequest\x1a .app.v1.GetMetricsStatusResponse\x12U\n" +
 	"\x10ListMetricBoards\x12\x1f.app.v1.ListMetricBoardsRequest\x1a .app.v1.ListMetricBoardsResponse\x12X\n" +
@@ -4817,7 +6357,16 @@ const file_app_v1_metrics_proto_rawDesc = "" +
 	"\x14ListMetricPointEdits\x12#.app.v1.ListMetricPointEditsRequest\x1a$.app.v1.ListMetricPointEditsResponse\x12U\n" +
 	"\x10ListMetricAlerts\x12\x1f.app.v1.ListMetricAlertsRequest\x1a .app.v1.ListMetricAlertsResponse\x12g\n" +
 	"\x16GetMetricBoardSettings\x12%.app.v1.GetMetricBoardSettingsRequest\x1a&.app.v1.GetMetricBoardSettingsResponse\x12p\n" +
-	"\x19UpdateMetricBoardSettings\x12(.app.v1.UpdateMetricBoardSettingsRequest\x1a).app.v1.UpdateMetricBoardSettingsResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
+	"\x19UpdateMetricBoardSettings\x12(.app.v1.UpdateMetricBoardSettingsRequest\x1a).app.v1.UpdateMetricBoardSettingsResponse\x12d\n" +
+	"\x15SetMetricSourcePaused\x12$.app.v1.SetMetricSourcePausedRequest\x1a%.app.v1.SetMetricSourcePausedResponse\x12[\n" +
+	"\x12DeleteMetricSource\x12!.app.v1.DeleteMetricSourceRequest\x1a\".app.v1.DeleteMetricSourceResponse\x12d\n" +
+	"\x15ListMetricSourceChats\x12$.app.v1.ListMetricSourceChatsRequest\x1a%.app.v1.ListMetricSourceChatsResponse\x12d\n" +
+	"\x15GetMetricMessageReads\x12$.app.v1.GetMetricMessageReadsRequest\x1a%.app.v1.GetMetricMessageReadsResponse\x12R\n" +
+	"\x0fGetMetricSeries\x12\x1e.app.v1.GetMetricSeriesRequest\x1a\x1f.app.v1.GetMetricSeriesResponse\x12^\n" +
+	"\x13ReorderBoardMetrics\x12\".app.v1.ReorderBoardMetricsRequest\x1a#.app.v1.ReorderBoardMetricsResponse\x12[\n" +
+	"\x12ListMetricAnalyses\x12!.app.v1.ListMetricAnalysesRequest\x1a\".app.v1.ListMetricAnalysesResponse\x12p\n" +
+	"\x19SetMetricSuggestionStatus\x12(.app.v1.SetMetricSuggestionStatusRequest\x1a).app.v1.SetMetricSuggestionStatusResponse\x12d\n" +
+	"\x15RequestMetricAnalysis\x12$.app.v1.RequestMetricAnalysisRequest\x1a%.app.v1.RequestMetricAnalysisResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
 
 var (
 	file_app_v1_metrics_proto_rawDescOnce sync.Once
@@ -4831,8 +6380,8 @@ func file_app_v1_metrics_proto_rawDescGZIP() []byte {
 	return file_app_v1_metrics_proto_rawDescData
 }
 
-var file_app_v1_metrics_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_app_v1_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 67)
+var file_app_v1_metrics_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
+var file_app_v1_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 90)
 var file_app_v1_metrics_proto_goTypes = []any{
 	(MetricSourceKind)(0),                     // 0: app.v1.MetricSourceKind
 	(MetricSourceStatus)(0),                   // 1: app.v1.MetricSourceStatus
@@ -4842,178 +6391,239 @@ var file_app_v1_metrics_proto_goTypes = []any{
 	(MetricAggregate)(0),                      // 5: app.v1.MetricAggregate
 	(MetricConflictRule)(0),                   // 6: app.v1.MetricConflictRule
 	(MetricAlertKind)(0),                      // 7: app.v1.MetricAlertKind
-	(*MetricBoard)(nil),                       // 8: app.v1.MetricBoard
-	(*GetMetricsStatusRequest)(nil),           // 9: app.v1.GetMetricsStatusRequest
-	(*GetMetricsStatusResponse)(nil),          // 10: app.v1.GetMetricsStatusResponse
-	(*ListMetricBoardsRequest)(nil),           // 11: app.v1.ListMetricBoardsRequest
-	(*ListMetricBoardsResponse)(nil),          // 12: app.v1.ListMetricBoardsResponse
-	(*CreateMetricBoardRequest)(nil),          // 13: app.v1.CreateMetricBoardRequest
-	(*CreateMetricBoardResponse)(nil),         // 14: app.v1.CreateMetricBoardResponse
-	(*RenameMetricBoardRequest)(nil),          // 15: app.v1.RenameMetricBoardRequest
-	(*RenameMetricBoardResponse)(nil),         // 16: app.v1.RenameMetricBoardResponse
-	(*DeleteMetricBoardRequest)(nil),          // 17: app.v1.DeleteMetricBoardRequest
-	(*DeleteMetricBoardResponse)(nil),         // 18: app.v1.DeleteMetricBoardResponse
-	(*MetricChatFilter)(nil),                  // 19: app.v1.MetricChatFilter
-	(*MetricChatSource)(nil),                  // 20: app.v1.MetricChatSource
-	(*MetricSource)(nil),                      // 21: app.v1.MetricSource
-	(*ListMetricSourcesRequest)(nil),          // 22: app.v1.ListMetricSourcesRequest
-	(*ListMetricSourcesResponse)(nil),         // 23: app.v1.ListMetricSourcesResponse
-	(*CreateMetricSourceRequest)(nil),         // 24: app.v1.CreateMetricSourceRequest
-	(*CreateMetricSourceResponse)(nil),        // 25: app.v1.CreateMetricSourceResponse
-	(*MetricMark)(nil),                        // 26: app.v1.MetricMark
-	(*MetricTemplateField)(nil),               // 27: app.v1.MetricTemplateField
-	(*MetricTemplate)(nil),                    // 28: app.v1.MetricTemplate
-	(*ListMetricTemplatesRequest)(nil),        // 29: app.v1.ListMetricTemplatesRequest
-	(*ListMetricTemplatesResponse)(nil),       // 30: app.v1.ListMetricTemplatesResponse
-	(*CreateMetricTemplateRequest)(nil),       // 31: app.v1.CreateMetricTemplateRequest
-	(*CreateMetricTemplateResponse)(nil),      // 32: app.v1.CreateMetricTemplateResponse
-	(*PreviewMetricTemplateRequest)(nil),      // 33: app.v1.PreviewMetricTemplateRequest
-	(*MetricPreviewValue)(nil),                // 34: app.v1.MetricPreviewValue
-	(*PreviewMetricTemplateResponse)(nil),     // 35: app.v1.PreviewMetricTemplateResponse
-	(*MetricRawItem)(nil),                     // 36: app.v1.MetricRawItem
-	(*ListMetricRawItemsRequest)(nil),         // 37: app.v1.ListMetricRawItemsRequest
-	(*ListMetricRawItemsResponse)(nil),        // 38: app.v1.ListMetricRawItemsResponse
-	(*MetricSettings)(nil),                    // 39: app.v1.MetricSettings
-	(*MetricBinding)(nil),                     // 40: app.v1.MetricBinding
-	(*BoardMetric)(nil),                       // 41: app.v1.BoardMetric
-	(*ListBoardMetricsRequest)(nil),           // 42: app.v1.ListBoardMetricsRequest
-	(*ListBoardMetricsResponse)(nil),          // 43: app.v1.ListBoardMetricsResponse
-	(*CreateBoardMetricRequest)(nil),          // 44: app.v1.CreateBoardMetricRequest
-	(*CreateBoardMetricResponse)(nil),         // 45: app.v1.CreateBoardMetricResponse
-	(*UpdateBoardMetricRequest)(nil),          // 46: app.v1.UpdateBoardMetricRequest
-	(*UpdateBoardMetricResponse)(nil),         // 47: app.v1.UpdateBoardMetricResponse
-	(*DeleteBoardMetricRequest)(nil),          // 48: app.v1.DeleteBoardMetricRequest
-	(*DeleteBoardMetricResponse)(nil),         // 49: app.v1.DeleteBoardMetricResponse
-	(*SetMetricBindingRequest)(nil),           // 50: app.v1.SetMetricBindingRequest
-	(*SetMetricBindingResponse)(nil),          // 51: app.v1.SetMetricBindingResponse
-	(*DeleteMetricBindingRequest)(nil),        // 52: app.v1.DeleteMetricBindingRequest
-	(*DeleteMetricBindingResponse)(nil),       // 53: app.v1.DeleteMetricBindingResponse
-	(*MetricChange)(nil),                      // 54: app.v1.MetricChange
-	(*MetricSourceValue)(nil),                 // 55: app.v1.MetricSourceValue
-	(*MetricOverviewRow)(nil),                 // 56: app.v1.MetricOverviewRow
-	(*MetricAlert)(nil),                       // 57: app.v1.MetricAlert
-	(*GetMetricOverviewRequest)(nil),          // 58: app.v1.GetMetricOverviewRequest
-	(*GetMetricOverviewResponse)(nil),         // 59: app.v1.GetMetricOverviewResponse
-	(*MetricPoint)(nil),                       // 60: app.v1.MetricPoint
-	(*ListMetricPointsRequest)(nil),           // 61: app.v1.ListMetricPointsRequest
-	(*ListMetricPointsResponse)(nil),          // 62: app.v1.ListMetricPointsResponse
-	(*SetMetricPointRequest)(nil),             // 63: app.v1.SetMetricPointRequest
-	(*SetMetricPointResponse)(nil),            // 64: app.v1.SetMetricPointResponse
-	(*MetricPointEdit)(nil),                   // 65: app.v1.MetricPointEdit
-	(*ListMetricPointEditsRequest)(nil),       // 66: app.v1.ListMetricPointEditsRequest
-	(*ListMetricPointEditsResponse)(nil),      // 67: app.v1.ListMetricPointEditsResponse
-	(*ListMetricAlertsRequest)(nil),           // 68: app.v1.ListMetricAlertsRequest
-	(*ListMetricAlertsResponse)(nil),          // 69: app.v1.ListMetricAlertsResponse
-	(*MetricBoardSettings)(nil),               // 70: app.v1.MetricBoardSettings
-	(*GetMetricBoardSettingsRequest)(nil),     // 71: app.v1.GetMetricBoardSettingsRequest
-	(*GetMetricBoardSettingsResponse)(nil),    // 72: app.v1.GetMetricBoardSettingsResponse
-	(*UpdateMetricBoardSettingsRequest)(nil),  // 73: app.v1.UpdateMetricBoardSettingsRequest
-	(*UpdateMetricBoardSettingsResponse)(nil), // 74: app.v1.UpdateMetricBoardSettingsResponse
+	(MetricSuggestionStatus)(0),               // 8: app.v1.MetricSuggestionStatus
+	(MetricAnalysisKind)(0),                   // 9: app.v1.MetricAnalysisKind
+	(*MetricBoard)(nil),                       // 10: app.v1.MetricBoard
+	(*GetMetricsStatusRequest)(nil),           // 11: app.v1.GetMetricsStatusRequest
+	(*GetMetricsStatusResponse)(nil),          // 12: app.v1.GetMetricsStatusResponse
+	(*ListMetricBoardsRequest)(nil),           // 13: app.v1.ListMetricBoardsRequest
+	(*ListMetricBoardsResponse)(nil),          // 14: app.v1.ListMetricBoardsResponse
+	(*CreateMetricBoardRequest)(nil),          // 15: app.v1.CreateMetricBoardRequest
+	(*CreateMetricBoardResponse)(nil),         // 16: app.v1.CreateMetricBoardResponse
+	(*RenameMetricBoardRequest)(nil),          // 17: app.v1.RenameMetricBoardRequest
+	(*RenameMetricBoardResponse)(nil),         // 18: app.v1.RenameMetricBoardResponse
+	(*DeleteMetricBoardRequest)(nil),          // 19: app.v1.DeleteMetricBoardRequest
+	(*DeleteMetricBoardResponse)(nil),         // 20: app.v1.DeleteMetricBoardResponse
+	(*MetricChatFilter)(nil),                  // 21: app.v1.MetricChatFilter
+	(*MetricChatSource)(nil),                  // 22: app.v1.MetricChatSource
+	(*MetricSource)(nil),                      // 23: app.v1.MetricSource
+	(*ListMetricSourcesRequest)(nil),          // 24: app.v1.ListMetricSourcesRequest
+	(*ListMetricSourcesResponse)(nil),         // 25: app.v1.ListMetricSourcesResponse
+	(*CreateMetricSourceRequest)(nil),         // 26: app.v1.CreateMetricSourceRequest
+	(*CreateMetricSourceResponse)(nil),        // 27: app.v1.CreateMetricSourceResponse
+	(*MetricMark)(nil),                        // 28: app.v1.MetricMark
+	(*MetricTemplateField)(nil),               // 29: app.v1.MetricTemplateField
+	(*MetricTemplate)(nil),                    // 30: app.v1.MetricTemplate
+	(*ListMetricTemplatesRequest)(nil),        // 31: app.v1.ListMetricTemplatesRequest
+	(*ListMetricTemplatesResponse)(nil),       // 32: app.v1.ListMetricTemplatesResponse
+	(*CreateMetricTemplateRequest)(nil),       // 33: app.v1.CreateMetricTemplateRequest
+	(*CreateMetricTemplateResponse)(nil),      // 34: app.v1.CreateMetricTemplateResponse
+	(*PreviewMetricTemplateRequest)(nil),      // 35: app.v1.PreviewMetricTemplateRequest
+	(*MetricPreviewValue)(nil),                // 36: app.v1.MetricPreviewValue
+	(*PreviewMetricTemplateResponse)(nil),     // 37: app.v1.PreviewMetricTemplateResponse
+	(*MetricRawItem)(nil),                     // 38: app.v1.MetricRawItem
+	(*ListMetricRawItemsRequest)(nil),         // 39: app.v1.ListMetricRawItemsRequest
+	(*ListMetricRawItemsResponse)(nil),        // 40: app.v1.ListMetricRawItemsResponse
+	(*MetricSettings)(nil),                    // 41: app.v1.MetricSettings
+	(*MetricBinding)(nil),                     // 42: app.v1.MetricBinding
+	(*BoardMetric)(nil),                       // 43: app.v1.BoardMetric
+	(*ListBoardMetricsRequest)(nil),           // 44: app.v1.ListBoardMetricsRequest
+	(*ListBoardMetricsResponse)(nil),          // 45: app.v1.ListBoardMetricsResponse
+	(*CreateBoardMetricRequest)(nil),          // 46: app.v1.CreateBoardMetricRequest
+	(*CreateBoardMetricResponse)(nil),         // 47: app.v1.CreateBoardMetricResponse
+	(*UpdateBoardMetricRequest)(nil),          // 48: app.v1.UpdateBoardMetricRequest
+	(*UpdateBoardMetricResponse)(nil),         // 49: app.v1.UpdateBoardMetricResponse
+	(*DeleteBoardMetricRequest)(nil),          // 50: app.v1.DeleteBoardMetricRequest
+	(*DeleteBoardMetricResponse)(nil),         // 51: app.v1.DeleteBoardMetricResponse
+	(*SetMetricBindingRequest)(nil),           // 52: app.v1.SetMetricBindingRequest
+	(*SetMetricBindingResponse)(nil),          // 53: app.v1.SetMetricBindingResponse
+	(*DeleteMetricBindingRequest)(nil),        // 54: app.v1.DeleteMetricBindingRequest
+	(*DeleteMetricBindingResponse)(nil),       // 55: app.v1.DeleteMetricBindingResponse
+	(*MetricChange)(nil),                      // 56: app.v1.MetricChange
+	(*MetricSourceValue)(nil),                 // 57: app.v1.MetricSourceValue
+	(*MetricOverviewRow)(nil),                 // 58: app.v1.MetricOverviewRow
+	(*MetricAlert)(nil),                       // 59: app.v1.MetricAlert
+	(*GetMetricOverviewRequest)(nil),          // 60: app.v1.GetMetricOverviewRequest
+	(*GetMetricOverviewResponse)(nil),         // 61: app.v1.GetMetricOverviewResponse
+	(*MetricPoint)(nil),                       // 62: app.v1.MetricPoint
+	(*ListMetricPointsRequest)(nil),           // 63: app.v1.ListMetricPointsRequest
+	(*ListMetricPointsResponse)(nil),          // 64: app.v1.ListMetricPointsResponse
+	(*SetMetricPointRequest)(nil),             // 65: app.v1.SetMetricPointRequest
+	(*SetMetricPointResponse)(nil),            // 66: app.v1.SetMetricPointResponse
+	(*MetricPointEdit)(nil),                   // 67: app.v1.MetricPointEdit
+	(*ListMetricPointEditsRequest)(nil),       // 68: app.v1.ListMetricPointEditsRequest
+	(*ListMetricPointEditsResponse)(nil),      // 69: app.v1.ListMetricPointEditsResponse
+	(*ListMetricAlertsRequest)(nil),           // 70: app.v1.ListMetricAlertsRequest
+	(*ListMetricAlertsResponse)(nil),          // 71: app.v1.ListMetricAlertsResponse
+	(*MetricBoardSettings)(nil),               // 72: app.v1.MetricBoardSettings
+	(*GetMetricBoardSettingsRequest)(nil),     // 73: app.v1.GetMetricBoardSettingsRequest
+	(*GetMetricBoardSettingsResponse)(nil),    // 74: app.v1.GetMetricBoardSettingsResponse
+	(*UpdateMetricBoardSettingsRequest)(nil),  // 75: app.v1.UpdateMetricBoardSettingsRequest
+	(*UpdateMetricBoardSettingsResponse)(nil), // 76: app.v1.UpdateMetricBoardSettingsResponse
+	(*SetMetricSourcePausedRequest)(nil),      // 77: app.v1.SetMetricSourcePausedRequest
+	(*SetMetricSourcePausedResponse)(nil),     // 78: app.v1.SetMetricSourcePausedResponse
+	(*DeleteMetricSourceRequest)(nil),         // 79: app.v1.DeleteMetricSourceRequest
+	(*DeleteMetricSourceResponse)(nil),        // 80: app.v1.DeleteMetricSourceResponse
+	(*MetricSourceChat)(nil),                  // 81: app.v1.MetricSourceChat
+	(*ListMetricSourceChatsRequest)(nil),      // 82: app.v1.ListMetricSourceChatsRequest
+	(*ListMetricSourceChatsResponse)(nil),     // 83: app.v1.ListMetricSourceChatsResponse
+	(*GetMetricMessageReadsRequest)(nil),      // 84: app.v1.GetMetricMessageReadsRequest
+	(*MetricMessageRead)(nil),                 // 85: app.v1.MetricMessageRead
+	(*GetMetricMessageReadsResponse)(nil),     // 86: app.v1.GetMetricMessageReadsResponse
+	(*MetricSeriesPoint)(nil),                 // 87: app.v1.MetricSeriesPoint
+	(*GetMetricSeriesRequest)(nil),            // 88: app.v1.GetMetricSeriesRequest
+	(*GetMetricSeriesResponse)(nil),           // 89: app.v1.GetMetricSeriesResponse
+	(*ReorderBoardMetricsRequest)(nil),        // 90: app.v1.ReorderBoardMetricsRequest
+	(*ReorderBoardMetricsResponse)(nil),       // 91: app.v1.ReorderBoardMetricsResponse
+	(*MetricSuggestion)(nil),                  // 92: app.v1.MetricSuggestion
+	(*MetricAnalysis)(nil),                    // 93: app.v1.MetricAnalysis
+	(*ListMetricAnalysesRequest)(nil),         // 94: app.v1.ListMetricAnalysesRequest
+	(*ListMetricAnalysesResponse)(nil),        // 95: app.v1.ListMetricAnalysesResponse
+	(*SetMetricSuggestionStatusRequest)(nil),  // 96: app.v1.SetMetricSuggestionStatusRequest
+	(*SetMetricSuggestionStatusResponse)(nil), // 97: app.v1.SetMetricSuggestionStatusResponse
+	(*RequestMetricAnalysisRequest)(nil),      // 98: app.v1.RequestMetricAnalysisRequest
+	(*RequestMetricAnalysisResponse)(nil),     // 99: app.v1.RequestMetricAnalysisResponse
+	(*MetricRead)(nil),                        // 100: app.v1.MetricRead
 }
 var file_app_v1_metrics_proto_depIdxs = []int32{
-	8,  // 0: app.v1.ListMetricBoardsResponse.boards:type_name -> app.v1.MetricBoard
-	8,  // 1: app.v1.CreateMetricBoardResponse.board:type_name -> app.v1.MetricBoard
-	8,  // 2: app.v1.RenameMetricBoardResponse.board:type_name -> app.v1.MetricBoard
-	2,  // 3: app.v1.MetricChatFilter.mode:type_name -> app.v1.MetricChatFilterMode
-	19, // 4: app.v1.MetricChatSource.filter:type_name -> app.v1.MetricChatFilter
-	0,  // 5: app.v1.MetricSource.kind:type_name -> app.v1.MetricSourceKind
-	1,  // 6: app.v1.MetricSource.status:type_name -> app.v1.MetricSourceStatus
-	20, // 7: app.v1.MetricSource.chat:type_name -> app.v1.MetricChatSource
-	21, // 8: app.v1.ListMetricSourcesResponse.sources:type_name -> app.v1.MetricSource
-	20, // 9: app.v1.CreateMetricSourceRequest.chat:type_name -> app.v1.MetricChatSource
-	21, // 10: app.v1.CreateMetricSourceResponse.source:type_name -> app.v1.MetricSource
-	27, // 11: app.v1.MetricTemplate.fields:type_name -> app.v1.MetricTemplateField
-	28, // 12: app.v1.ListMetricTemplatesResponse.templates:type_name -> app.v1.MetricTemplate
-	26, // 13: app.v1.CreateMetricTemplateRequest.marks:type_name -> app.v1.MetricMark
-	28, // 14: app.v1.CreateMetricTemplateResponse.template:type_name -> app.v1.MetricTemplate
-	26, // 15: app.v1.PreviewMetricTemplateRequest.marks:type_name -> app.v1.MetricMark
-	3,  // 16: app.v1.PreviewMetricTemplateResponse.status:type_name -> app.v1.MetricRawItemStatus
-	34, // 17: app.v1.PreviewMetricTemplateResponse.values:type_name -> app.v1.MetricPreviewValue
-	3,  // 18: app.v1.MetricRawItem.status:type_name -> app.v1.MetricRawItemStatus
-	3,  // 19: app.v1.ListMetricRawItemsRequest.status:type_name -> app.v1.MetricRawItemStatus
-	36, // 20: app.v1.ListMetricRawItemsResponse.items:type_name -> app.v1.MetricRawItem
-	4,  // 21: app.v1.MetricSettings.period:type_name -> app.v1.MetricPeriod
-	5,  // 22: app.v1.MetricSettings.aggregate:type_name -> app.v1.MetricAggregate
-	6,  // 23: app.v1.MetricSettings.conflict_rule:type_name -> app.v1.MetricConflictRule
-	39, // 24: app.v1.BoardMetric.settings:type_name -> app.v1.MetricSettings
-	40, // 25: app.v1.BoardMetric.bindings:type_name -> app.v1.MetricBinding
-	41, // 26: app.v1.ListBoardMetricsResponse.metrics:type_name -> app.v1.BoardMetric
-	39, // 27: app.v1.CreateBoardMetricRequest.settings:type_name -> app.v1.MetricSettings
-	41, // 28: app.v1.CreateBoardMetricResponse.metric:type_name -> app.v1.BoardMetric
-	39, // 29: app.v1.UpdateBoardMetricRequest.settings:type_name -> app.v1.MetricSettings
-	41, // 30: app.v1.UpdateBoardMetricResponse.metric:type_name -> app.v1.BoardMetric
-	40, // 31: app.v1.SetMetricBindingRequest.binding:type_name -> app.v1.MetricBinding
-	41, // 32: app.v1.SetMetricBindingResponse.metric:type_name -> app.v1.BoardMetric
-	41, // 33: app.v1.DeleteMetricBindingResponse.metric:type_name -> app.v1.BoardMetric
-	41, // 34: app.v1.MetricOverviewRow.metric:type_name -> app.v1.BoardMetric
-	4,  // 35: app.v1.MetricOverviewRow.period:type_name -> app.v1.MetricPeriod
-	54, // 36: app.v1.MetricOverviewRow.previous:type_name -> app.v1.MetricChange
-	54, // 37: app.v1.MetricOverviewRow.year_ago:type_name -> app.v1.MetricChange
-	55, // 38: app.v1.MetricOverviewRow.sources:type_name -> app.v1.MetricSourceValue
-	7,  // 39: app.v1.MetricAlert.kind:type_name -> app.v1.MetricAlertKind
-	4,  // 40: app.v1.GetMetricOverviewRequest.view:type_name -> app.v1.MetricPeriod
-	56, // 41: app.v1.GetMetricOverviewResponse.rows:type_name -> app.v1.MetricOverviewRow
-	57, // 42: app.v1.GetMetricOverviewResponse.alerts:type_name -> app.v1.MetricAlert
-	60, // 43: app.v1.ListMetricPointsResponse.points:type_name -> app.v1.MetricPoint
-	60, // 44: app.v1.SetMetricPointResponse.point:type_name -> app.v1.MetricPoint
-	65, // 45: app.v1.ListMetricPointEditsResponse.edits:type_name -> app.v1.MetricPointEdit
-	57, // 46: app.v1.ListMetricAlertsResponse.alerts:type_name -> app.v1.MetricAlert
-	70, // 47: app.v1.GetMetricBoardSettingsResponse.settings:type_name -> app.v1.MetricBoardSettings
-	70, // 48: app.v1.UpdateMetricBoardSettingsRequest.settings:type_name -> app.v1.MetricBoardSettings
-	70, // 49: app.v1.UpdateMetricBoardSettingsResponse.settings:type_name -> app.v1.MetricBoardSettings
-	9,  // 50: app.v1.MetricsService.GetMetricsStatus:input_type -> app.v1.GetMetricsStatusRequest
-	11, // 51: app.v1.MetricsService.ListMetricBoards:input_type -> app.v1.ListMetricBoardsRequest
-	13, // 52: app.v1.MetricsService.CreateMetricBoard:input_type -> app.v1.CreateMetricBoardRequest
-	15, // 53: app.v1.MetricsService.RenameMetricBoard:input_type -> app.v1.RenameMetricBoardRequest
-	17, // 54: app.v1.MetricsService.DeleteMetricBoard:input_type -> app.v1.DeleteMetricBoardRequest
-	22, // 55: app.v1.MetricsService.ListMetricSources:input_type -> app.v1.ListMetricSourcesRequest
-	24, // 56: app.v1.MetricsService.CreateMetricSource:input_type -> app.v1.CreateMetricSourceRequest
-	29, // 57: app.v1.MetricsService.ListMetricTemplates:input_type -> app.v1.ListMetricTemplatesRequest
-	31, // 58: app.v1.MetricsService.CreateMetricTemplate:input_type -> app.v1.CreateMetricTemplateRequest
-	33, // 59: app.v1.MetricsService.PreviewMetricTemplate:input_type -> app.v1.PreviewMetricTemplateRequest
-	37, // 60: app.v1.MetricsService.ListMetricRawItems:input_type -> app.v1.ListMetricRawItemsRequest
-	42, // 61: app.v1.MetricsService.ListBoardMetrics:input_type -> app.v1.ListBoardMetricsRequest
-	44, // 62: app.v1.MetricsService.CreateBoardMetric:input_type -> app.v1.CreateBoardMetricRequest
-	46, // 63: app.v1.MetricsService.UpdateBoardMetric:input_type -> app.v1.UpdateBoardMetricRequest
-	48, // 64: app.v1.MetricsService.DeleteBoardMetric:input_type -> app.v1.DeleteBoardMetricRequest
-	50, // 65: app.v1.MetricsService.SetMetricBinding:input_type -> app.v1.SetMetricBindingRequest
-	52, // 66: app.v1.MetricsService.DeleteMetricBinding:input_type -> app.v1.DeleteMetricBindingRequest
-	58, // 67: app.v1.MetricsService.GetMetricOverview:input_type -> app.v1.GetMetricOverviewRequest
-	61, // 68: app.v1.MetricsService.ListMetricPoints:input_type -> app.v1.ListMetricPointsRequest
-	63, // 69: app.v1.MetricsService.SetMetricPoint:input_type -> app.v1.SetMetricPointRequest
-	66, // 70: app.v1.MetricsService.ListMetricPointEdits:input_type -> app.v1.ListMetricPointEditsRequest
-	68, // 71: app.v1.MetricsService.ListMetricAlerts:input_type -> app.v1.ListMetricAlertsRequest
-	71, // 72: app.v1.MetricsService.GetMetricBoardSettings:input_type -> app.v1.GetMetricBoardSettingsRequest
-	73, // 73: app.v1.MetricsService.UpdateMetricBoardSettings:input_type -> app.v1.UpdateMetricBoardSettingsRequest
-	10, // 74: app.v1.MetricsService.GetMetricsStatus:output_type -> app.v1.GetMetricsStatusResponse
-	12, // 75: app.v1.MetricsService.ListMetricBoards:output_type -> app.v1.ListMetricBoardsResponse
-	14, // 76: app.v1.MetricsService.CreateMetricBoard:output_type -> app.v1.CreateMetricBoardResponse
-	16, // 77: app.v1.MetricsService.RenameMetricBoard:output_type -> app.v1.RenameMetricBoardResponse
-	18, // 78: app.v1.MetricsService.DeleteMetricBoard:output_type -> app.v1.DeleteMetricBoardResponse
-	23, // 79: app.v1.MetricsService.ListMetricSources:output_type -> app.v1.ListMetricSourcesResponse
-	25, // 80: app.v1.MetricsService.CreateMetricSource:output_type -> app.v1.CreateMetricSourceResponse
-	30, // 81: app.v1.MetricsService.ListMetricTemplates:output_type -> app.v1.ListMetricTemplatesResponse
-	32, // 82: app.v1.MetricsService.CreateMetricTemplate:output_type -> app.v1.CreateMetricTemplateResponse
-	35, // 83: app.v1.MetricsService.PreviewMetricTemplate:output_type -> app.v1.PreviewMetricTemplateResponse
-	38, // 84: app.v1.MetricsService.ListMetricRawItems:output_type -> app.v1.ListMetricRawItemsResponse
-	43, // 85: app.v1.MetricsService.ListBoardMetrics:output_type -> app.v1.ListBoardMetricsResponse
-	45, // 86: app.v1.MetricsService.CreateBoardMetric:output_type -> app.v1.CreateBoardMetricResponse
-	47, // 87: app.v1.MetricsService.UpdateBoardMetric:output_type -> app.v1.UpdateBoardMetricResponse
-	49, // 88: app.v1.MetricsService.DeleteBoardMetric:output_type -> app.v1.DeleteBoardMetricResponse
-	51, // 89: app.v1.MetricsService.SetMetricBinding:output_type -> app.v1.SetMetricBindingResponse
-	53, // 90: app.v1.MetricsService.DeleteMetricBinding:output_type -> app.v1.DeleteMetricBindingResponse
-	59, // 91: app.v1.MetricsService.GetMetricOverview:output_type -> app.v1.GetMetricOverviewResponse
-	62, // 92: app.v1.MetricsService.ListMetricPoints:output_type -> app.v1.ListMetricPointsResponse
-	64, // 93: app.v1.MetricsService.SetMetricPoint:output_type -> app.v1.SetMetricPointResponse
-	67, // 94: app.v1.MetricsService.ListMetricPointEdits:output_type -> app.v1.ListMetricPointEditsResponse
-	69, // 95: app.v1.MetricsService.ListMetricAlerts:output_type -> app.v1.ListMetricAlertsResponse
-	72, // 96: app.v1.MetricsService.GetMetricBoardSettings:output_type -> app.v1.GetMetricBoardSettingsResponse
-	74, // 97: app.v1.MetricsService.UpdateMetricBoardSettings:output_type -> app.v1.UpdateMetricBoardSettingsResponse
-	74, // [74:98] is the sub-list for method output_type
-	50, // [50:74] is the sub-list for method input_type
-	50, // [50:50] is the sub-list for extension type_name
-	50, // [50:50] is the sub-list for extension extendee
-	0,  // [0:50] is the sub-list for field type_name
+	10,  // 0: app.v1.ListMetricBoardsResponse.boards:type_name -> app.v1.MetricBoard
+	10,  // 1: app.v1.CreateMetricBoardResponse.board:type_name -> app.v1.MetricBoard
+	10,  // 2: app.v1.RenameMetricBoardResponse.board:type_name -> app.v1.MetricBoard
+	2,   // 3: app.v1.MetricChatFilter.mode:type_name -> app.v1.MetricChatFilterMode
+	21,  // 4: app.v1.MetricChatSource.filter:type_name -> app.v1.MetricChatFilter
+	0,   // 5: app.v1.MetricSource.kind:type_name -> app.v1.MetricSourceKind
+	1,   // 6: app.v1.MetricSource.status:type_name -> app.v1.MetricSourceStatus
+	22,  // 7: app.v1.MetricSource.chat:type_name -> app.v1.MetricChatSource
+	23,  // 8: app.v1.ListMetricSourcesResponse.sources:type_name -> app.v1.MetricSource
+	22,  // 9: app.v1.CreateMetricSourceRequest.chat:type_name -> app.v1.MetricChatSource
+	23,  // 10: app.v1.CreateMetricSourceResponse.source:type_name -> app.v1.MetricSource
+	29,  // 11: app.v1.MetricTemplate.fields:type_name -> app.v1.MetricTemplateField
+	30,  // 12: app.v1.ListMetricTemplatesResponse.templates:type_name -> app.v1.MetricTemplate
+	28,  // 13: app.v1.CreateMetricTemplateRequest.marks:type_name -> app.v1.MetricMark
+	30,  // 14: app.v1.CreateMetricTemplateResponse.template:type_name -> app.v1.MetricTemplate
+	28,  // 15: app.v1.PreviewMetricTemplateRequest.marks:type_name -> app.v1.MetricMark
+	3,   // 16: app.v1.PreviewMetricTemplateResponse.status:type_name -> app.v1.MetricRawItemStatus
+	36,  // 17: app.v1.PreviewMetricTemplateResponse.values:type_name -> app.v1.MetricPreviewValue
+	3,   // 18: app.v1.MetricRawItem.status:type_name -> app.v1.MetricRawItemStatus
+	3,   // 19: app.v1.ListMetricRawItemsRequest.status:type_name -> app.v1.MetricRawItemStatus
+	38,  // 20: app.v1.ListMetricRawItemsResponse.items:type_name -> app.v1.MetricRawItem
+	4,   // 21: app.v1.MetricSettings.period:type_name -> app.v1.MetricPeriod
+	5,   // 22: app.v1.MetricSettings.aggregate:type_name -> app.v1.MetricAggregate
+	6,   // 23: app.v1.MetricSettings.conflict_rule:type_name -> app.v1.MetricConflictRule
+	41,  // 24: app.v1.BoardMetric.settings:type_name -> app.v1.MetricSettings
+	42,  // 25: app.v1.BoardMetric.bindings:type_name -> app.v1.MetricBinding
+	43,  // 26: app.v1.ListBoardMetricsResponse.metrics:type_name -> app.v1.BoardMetric
+	41,  // 27: app.v1.CreateBoardMetricRequest.settings:type_name -> app.v1.MetricSettings
+	43,  // 28: app.v1.CreateBoardMetricResponse.metric:type_name -> app.v1.BoardMetric
+	41,  // 29: app.v1.UpdateBoardMetricRequest.settings:type_name -> app.v1.MetricSettings
+	43,  // 30: app.v1.UpdateBoardMetricResponse.metric:type_name -> app.v1.BoardMetric
+	42,  // 31: app.v1.SetMetricBindingRequest.binding:type_name -> app.v1.MetricBinding
+	43,  // 32: app.v1.SetMetricBindingResponse.metric:type_name -> app.v1.BoardMetric
+	43,  // 33: app.v1.DeleteMetricBindingResponse.metric:type_name -> app.v1.BoardMetric
+	43,  // 34: app.v1.MetricOverviewRow.metric:type_name -> app.v1.BoardMetric
+	4,   // 35: app.v1.MetricOverviewRow.period:type_name -> app.v1.MetricPeriod
+	56,  // 36: app.v1.MetricOverviewRow.previous:type_name -> app.v1.MetricChange
+	56,  // 37: app.v1.MetricOverviewRow.year_ago:type_name -> app.v1.MetricChange
+	57,  // 38: app.v1.MetricOverviewRow.sources:type_name -> app.v1.MetricSourceValue
+	7,   // 39: app.v1.MetricAlert.kind:type_name -> app.v1.MetricAlertKind
+	4,   // 40: app.v1.GetMetricOverviewRequest.view:type_name -> app.v1.MetricPeriod
+	58,  // 41: app.v1.GetMetricOverviewResponse.rows:type_name -> app.v1.MetricOverviewRow
+	59,  // 42: app.v1.GetMetricOverviewResponse.alerts:type_name -> app.v1.MetricAlert
+	62,  // 43: app.v1.ListMetricPointsResponse.points:type_name -> app.v1.MetricPoint
+	62,  // 44: app.v1.SetMetricPointResponse.point:type_name -> app.v1.MetricPoint
+	67,  // 45: app.v1.ListMetricPointEditsResponse.edits:type_name -> app.v1.MetricPointEdit
+	59,  // 46: app.v1.ListMetricAlertsResponse.alerts:type_name -> app.v1.MetricAlert
+	72,  // 47: app.v1.GetMetricBoardSettingsResponse.settings:type_name -> app.v1.MetricBoardSettings
+	72,  // 48: app.v1.UpdateMetricBoardSettingsRequest.settings:type_name -> app.v1.MetricBoardSettings
+	72,  // 49: app.v1.UpdateMetricBoardSettingsResponse.settings:type_name -> app.v1.MetricBoardSettings
+	23,  // 50: app.v1.SetMetricSourcePausedResponse.source:type_name -> app.v1.MetricSource
+	81,  // 51: app.v1.ListMetricSourceChatsResponse.chats:type_name -> app.v1.MetricSourceChat
+	100, // 52: app.v1.MetricMessageRead.read:type_name -> app.v1.MetricRead
+	85,  // 53: app.v1.GetMetricMessageReadsResponse.reads:type_name -> app.v1.MetricMessageRead
+	4,   // 54: app.v1.GetMetricSeriesRequest.view:type_name -> app.v1.MetricPeriod
+	4,   // 55: app.v1.GetMetricSeriesResponse.period:type_name -> app.v1.MetricPeriod
+	87,  // 56: app.v1.GetMetricSeriesResponse.current:type_name -> app.v1.MetricSeriesPoint
+	87,  // 57: app.v1.GetMetricSeriesResponse.previous:type_name -> app.v1.MetricSeriesPoint
+	43,  // 58: app.v1.ReorderBoardMetricsResponse.metrics:type_name -> app.v1.BoardMetric
+	8,   // 59: app.v1.MetricSuggestion.status:type_name -> app.v1.MetricSuggestionStatus
+	9,   // 60: app.v1.MetricAnalysis.kind:type_name -> app.v1.MetricAnalysisKind
+	92,  // 61: app.v1.MetricAnalysis.suggestions:type_name -> app.v1.MetricSuggestion
+	9,   // 62: app.v1.ListMetricAnalysesRequest.kind:type_name -> app.v1.MetricAnalysisKind
+	93,  // 63: app.v1.ListMetricAnalysesResponse.analyses:type_name -> app.v1.MetricAnalysis
+	8,   // 64: app.v1.SetMetricSuggestionStatusRequest.status:type_name -> app.v1.MetricSuggestionStatus
+	92,  // 65: app.v1.SetMetricSuggestionStatusResponse.suggestion:type_name -> app.v1.MetricSuggestion
+	72,  // 66: app.v1.RequestMetricAnalysisResponse.settings:type_name -> app.v1.MetricBoardSettings
+	11,  // 67: app.v1.MetricsService.GetMetricsStatus:input_type -> app.v1.GetMetricsStatusRequest
+	13,  // 68: app.v1.MetricsService.ListMetricBoards:input_type -> app.v1.ListMetricBoardsRequest
+	15,  // 69: app.v1.MetricsService.CreateMetricBoard:input_type -> app.v1.CreateMetricBoardRequest
+	17,  // 70: app.v1.MetricsService.RenameMetricBoard:input_type -> app.v1.RenameMetricBoardRequest
+	19,  // 71: app.v1.MetricsService.DeleteMetricBoard:input_type -> app.v1.DeleteMetricBoardRequest
+	24,  // 72: app.v1.MetricsService.ListMetricSources:input_type -> app.v1.ListMetricSourcesRequest
+	26,  // 73: app.v1.MetricsService.CreateMetricSource:input_type -> app.v1.CreateMetricSourceRequest
+	31,  // 74: app.v1.MetricsService.ListMetricTemplates:input_type -> app.v1.ListMetricTemplatesRequest
+	33,  // 75: app.v1.MetricsService.CreateMetricTemplate:input_type -> app.v1.CreateMetricTemplateRequest
+	35,  // 76: app.v1.MetricsService.PreviewMetricTemplate:input_type -> app.v1.PreviewMetricTemplateRequest
+	39,  // 77: app.v1.MetricsService.ListMetricRawItems:input_type -> app.v1.ListMetricRawItemsRequest
+	44,  // 78: app.v1.MetricsService.ListBoardMetrics:input_type -> app.v1.ListBoardMetricsRequest
+	46,  // 79: app.v1.MetricsService.CreateBoardMetric:input_type -> app.v1.CreateBoardMetricRequest
+	48,  // 80: app.v1.MetricsService.UpdateBoardMetric:input_type -> app.v1.UpdateBoardMetricRequest
+	50,  // 81: app.v1.MetricsService.DeleteBoardMetric:input_type -> app.v1.DeleteBoardMetricRequest
+	52,  // 82: app.v1.MetricsService.SetMetricBinding:input_type -> app.v1.SetMetricBindingRequest
+	54,  // 83: app.v1.MetricsService.DeleteMetricBinding:input_type -> app.v1.DeleteMetricBindingRequest
+	60,  // 84: app.v1.MetricsService.GetMetricOverview:input_type -> app.v1.GetMetricOverviewRequest
+	63,  // 85: app.v1.MetricsService.ListMetricPoints:input_type -> app.v1.ListMetricPointsRequest
+	65,  // 86: app.v1.MetricsService.SetMetricPoint:input_type -> app.v1.SetMetricPointRequest
+	68,  // 87: app.v1.MetricsService.ListMetricPointEdits:input_type -> app.v1.ListMetricPointEditsRequest
+	70,  // 88: app.v1.MetricsService.ListMetricAlerts:input_type -> app.v1.ListMetricAlertsRequest
+	73,  // 89: app.v1.MetricsService.GetMetricBoardSettings:input_type -> app.v1.GetMetricBoardSettingsRequest
+	75,  // 90: app.v1.MetricsService.UpdateMetricBoardSettings:input_type -> app.v1.UpdateMetricBoardSettingsRequest
+	77,  // 91: app.v1.MetricsService.SetMetricSourcePaused:input_type -> app.v1.SetMetricSourcePausedRequest
+	79,  // 92: app.v1.MetricsService.DeleteMetricSource:input_type -> app.v1.DeleteMetricSourceRequest
+	82,  // 93: app.v1.MetricsService.ListMetricSourceChats:input_type -> app.v1.ListMetricSourceChatsRequest
+	84,  // 94: app.v1.MetricsService.GetMetricMessageReads:input_type -> app.v1.GetMetricMessageReadsRequest
+	88,  // 95: app.v1.MetricsService.GetMetricSeries:input_type -> app.v1.GetMetricSeriesRequest
+	90,  // 96: app.v1.MetricsService.ReorderBoardMetrics:input_type -> app.v1.ReorderBoardMetricsRequest
+	94,  // 97: app.v1.MetricsService.ListMetricAnalyses:input_type -> app.v1.ListMetricAnalysesRequest
+	96,  // 98: app.v1.MetricsService.SetMetricSuggestionStatus:input_type -> app.v1.SetMetricSuggestionStatusRequest
+	98,  // 99: app.v1.MetricsService.RequestMetricAnalysis:input_type -> app.v1.RequestMetricAnalysisRequest
+	12,  // 100: app.v1.MetricsService.GetMetricsStatus:output_type -> app.v1.GetMetricsStatusResponse
+	14,  // 101: app.v1.MetricsService.ListMetricBoards:output_type -> app.v1.ListMetricBoardsResponse
+	16,  // 102: app.v1.MetricsService.CreateMetricBoard:output_type -> app.v1.CreateMetricBoardResponse
+	18,  // 103: app.v1.MetricsService.RenameMetricBoard:output_type -> app.v1.RenameMetricBoardResponse
+	20,  // 104: app.v1.MetricsService.DeleteMetricBoard:output_type -> app.v1.DeleteMetricBoardResponse
+	25,  // 105: app.v1.MetricsService.ListMetricSources:output_type -> app.v1.ListMetricSourcesResponse
+	27,  // 106: app.v1.MetricsService.CreateMetricSource:output_type -> app.v1.CreateMetricSourceResponse
+	32,  // 107: app.v1.MetricsService.ListMetricTemplates:output_type -> app.v1.ListMetricTemplatesResponse
+	34,  // 108: app.v1.MetricsService.CreateMetricTemplate:output_type -> app.v1.CreateMetricTemplateResponse
+	37,  // 109: app.v1.MetricsService.PreviewMetricTemplate:output_type -> app.v1.PreviewMetricTemplateResponse
+	40,  // 110: app.v1.MetricsService.ListMetricRawItems:output_type -> app.v1.ListMetricRawItemsResponse
+	45,  // 111: app.v1.MetricsService.ListBoardMetrics:output_type -> app.v1.ListBoardMetricsResponse
+	47,  // 112: app.v1.MetricsService.CreateBoardMetric:output_type -> app.v1.CreateBoardMetricResponse
+	49,  // 113: app.v1.MetricsService.UpdateBoardMetric:output_type -> app.v1.UpdateBoardMetricResponse
+	51,  // 114: app.v1.MetricsService.DeleteBoardMetric:output_type -> app.v1.DeleteBoardMetricResponse
+	53,  // 115: app.v1.MetricsService.SetMetricBinding:output_type -> app.v1.SetMetricBindingResponse
+	55,  // 116: app.v1.MetricsService.DeleteMetricBinding:output_type -> app.v1.DeleteMetricBindingResponse
+	61,  // 117: app.v1.MetricsService.GetMetricOverview:output_type -> app.v1.GetMetricOverviewResponse
+	64,  // 118: app.v1.MetricsService.ListMetricPoints:output_type -> app.v1.ListMetricPointsResponse
+	66,  // 119: app.v1.MetricsService.SetMetricPoint:output_type -> app.v1.SetMetricPointResponse
+	69,  // 120: app.v1.MetricsService.ListMetricPointEdits:output_type -> app.v1.ListMetricPointEditsResponse
+	71,  // 121: app.v1.MetricsService.ListMetricAlerts:output_type -> app.v1.ListMetricAlertsResponse
+	74,  // 122: app.v1.MetricsService.GetMetricBoardSettings:output_type -> app.v1.GetMetricBoardSettingsResponse
+	76,  // 123: app.v1.MetricsService.UpdateMetricBoardSettings:output_type -> app.v1.UpdateMetricBoardSettingsResponse
+	78,  // 124: app.v1.MetricsService.SetMetricSourcePaused:output_type -> app.v1.SetMetricSourcePausedResponse
+	80,  // 125: app.v1.MetricsService.DeleteMetricSource:output_type -> app.v1.DeleteMetricSourceResponse
+	83,  // 126: app.v1.MetricsService.ListMetricSourceChats:output_type -> app.v1.ListMetricSourceChatsResponse
+	86,  // 127: app.v1.MetricsService.GetMetricMessageReads:output_type -> app.v1.GetMetricMessageReadsResponse
+	89,  // 128: app.v1.MetricsService.GetMetricSeries:output_type -> app.v1.GetMetricSeriesResponse
+	91,  // 129: app.v1.MetricsService.ReorderBoardMetrics:output_type -> app.v1.ReorderBoardMetricsResponse
+	95,  // 130: app.v1.MetricsService.ListMetricAnalyses:output_type -> app.v1.ListMetricAnalysesResponse
+	97,  // 131: app.v1.MetricsService.SetMetricSuggestionStatus:output_type -> app.v1.SetMetricSuggestionStatusResponse
+	99,  // 132: app.v1.MetricsService.RequestMetricAnalysis:output_type -> app.v1.RequestMetricAnalysisResponse
+	100, // [100:133] is the sub-list for method output_type
+	67,  // [67:100] is the sub-list for method input_type
+	67,  // [67:67] is the sub-list for extension type_name
+	67,  // [67:67] is the sub-list for extension extendee
+	0,   // [0:67] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_metrics_proto_init() }
@@ -5021,6 +6631,7 @@ func file_app_v1_metrics_proto_init() {
 	if File_app_v1_metrics_proto != nil {
 		return
 	}
+	file_app_v1_messages_proto_init()
 	file_app_v1_metrics_proto_msgTypes[13].OneofWrappers = []any{
 		(*MetricSource_Chat)(nil),
 	}
@@ -5032,8 +6643,8 @@ func file_app_v1_metrics_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_metrics_proto_rawDesc), len(file_app_v1_metrics_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   67,
+			NumEnums:      10,
+			NumMessages:   90,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

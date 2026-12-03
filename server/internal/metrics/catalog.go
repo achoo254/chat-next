@@ -482,50 +482,99 @@ func (s *Service) metricOf(ctx context.Context, owner, metricID int64) (Metric, 
 	return m, err
 }
 
-// BoardSettings are the owner's settings of a board.
+// BoardSettings are the owner's settings of a board. Every switch is on
+// unless the owner turned it off, except Paused.
 type BoardSettings struct {
-	// AlertPush: new alerts are pushed to the owner's devices (default on).
+	// AlertPush: new alerts are pushed to the owner's devices.
 	AlertPush bool
+	// SilenceAlerts: a quiet source raises an alert.
+	SilenceAlerts bool
+	// AnalysisWeekly and AnalysisMonthly: the owner's machine writes an
+	// analysis on Monday mornings and on the first of the month.
+	AnalysisWeekly, AnalysisMonthly bool
+	// AnalysisToChat: an analysis is also sent to the owner's saved chat.
+	AnalysisToChat bool
+	// Paused: no source of the board reads and no analysis runs; the data
+	// stays (boards.paused).
+	Paused bool
+	// AnalysisRequestedAt is when the owner last asked for an analysis now
+	// (RequestAnalysis); nil when never. Read only.
+	AnalysisRequestedAt *time.Time
 }
 
 type boardSettingsJSON struct {
-	AlertPush *bool `json:"alert_push,omitempty"`
+	AlertPush           *bool      `json:"alert_push,omitempty"`
+	SilenceAlerts       *bool      `json:"silence_alerts,omitempty"`
+	AnalysisWeekly      *bool      `json:"analysis_weekly,omitempty"`
+	AnalysisMonthly     *bool      `json:"analysis_monthly,omitempty"`
+	AnalysisToChat      *bool      `json:"analysis_to_chat,omitempty"`
+	AnalysisRequestedAt *time.Time `json:"analysis_requested_at,omitempty"`
 }
 
 func decodeBoardSettings(raw []byte) BoardSettings {
 	var j boardSettingsJSON
-	if err := json.Unmarshal(raw, &j); err != nil || j.AlertPush == nil {
-		return BoardSettings{AlertPush: true}
+	_ = json.Unmarshal(raw, &j) // a settings object the server wrote; anything unreadable reads as the defaults
+	on := func(b *bool) bool { return b == nil || *b }
+	return BoardSettings{
+		AlertPush: on(j.AlertPush), SilenceAlerts: on(j.SilenceAlerts), AnalysisWeekly: on(j.AnalysisWeekly),
+		AnalysisMonthly: on(j.AnalysisMonthly), AnalysisToChat: on(j.AnalysisToChat), AnalysisRequestedAt: j.AnalysisRequestedAt,
 	}
-	return BoardSettings{AlertPush: *j.AlertPush}
+}
+
+func loadBoardSettings(ctx context.Context, q querier, boardID int64) (BoardSettings, error) {
+	var raw []byte
+	var paused bool
+	if err := q.QueryRow(ctx, `SELECT settings, paused FROM metrics.boards WHERE id = $1`, boardID).Scan(&raw, &paused); err != nil {
+		return BoardSettings{}, fmt.Errorf("metrics: board settings: %w", err)
+	}
+	set := decodeBoardSettings(raw)
+	set.Paused = paused
+	return set, nil
 }
 
 // GetBoardSettings returns the settings of a board of the owner.
 func (s *Service) GetBoardSettings(ctx context.Context, owner, boardID int64) (BoardSettings, error) {
 	var out BoardSettings
 	err := s.inBoard(ctx, owner, boardID, false, func(tx pgx.Tx) error {
-		var raw []byte
-		if err := tx.QueryRow(ctx, `SELECT settings FROM metrics.boards WHERE id = $1`, boardID).Scan(&raw); err != nil {
-			return fmt.Errorf("metrics: board settings: %w", err)
-		}
-		out = decodeBoardSettings(raw)
-		return nil
+		var err error
+		out, err = loadBoardSettings(ctx, tx, boardID)
+		return err
 	})
 	return out, err
 }
 
-// SetBoardSettings replaces the settings of a board of the owner.
+// SetBoardSettings replaces the settings of a board of the owner (not
+// AnalysisRequestedAt). Resuming a paused board makes its sources read what
+// they missed.
 func (s *Service) SetBoardSettings(ctx context.Context, owner, boardID int64, set BoardSettings) (BoardSettings, error) {
+	var out BoardSettings
 	err := s.inBoard(ctx, owner, boardID, true, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `
-			UPDATE metrics.boards SET settings = settings || jsonb_build_object('alert_push', $2::boolean), updated_at = now() WHERE id = $1`,
-			boardID, set.AlertPush); err != nil {
+		var wasPaused bool
+		if err := tx.QueryRow(ctx, `SELECT paused FROM metrics.boards WHERE id = $1`, boardID).Scan(&wasPaused); err != nil {
 			return fmt.Errorf("metrics: board settings: %w", err)
 		}
-		return nil
+		if _, err := tx.Exec(ctx, `
+			UPDATE metrics.boards SET settings = settings || jsonb_build_object('alert_push', $2::boolean, 'silence_alerts', $3::boolean,
+				'analysis_weekly', $4::boolean, 'analysis_monthly', $5::boolean, 'analysis_to_chat', $6::boolean),
+				paused = $7, updated_at = now() WHERE id = $1`,
+			boardID, set.AlertPush, set.SilenceAlerts, set.AnalysisWeekly, set.AnalysisMonthly, set.AnalysisToChat, set.Paused); err != nil {
+			return fmt.Errorf("metrics: board settings: %w", err)
+		}
+		if wasPaused && !set.Paused {
+			// Its sources read what came while the board was paused.
+			if _, err := tx.Exec(ctx, `UPDATE metrics.sources SET reread = true WHERE board_id = $1 AND NOT paused AND kind = 'chat'`, boardID); err != nil {
+				return fmt.Errorf("metrics: resume sources: %w", err)
+			}
+		}
+		var err error
+		out, err = loadBoardSettings(ctx, tx, boardID)
+		return err
 	})
 	if err != nil {
 		return BoardSettings{}, err
 	}
-	return set, nil
+	if !out.Paused {
+		s.Kick()
+	}
+	return out, nil
 }

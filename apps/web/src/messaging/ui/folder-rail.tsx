@@ -26,6 +26,8 @@ import { useAgentNeeds } from "../../machines/agent-needs.ts";
 
 /** Knowledge's entry loads after the first screen (kb-nav-entry.tsx). */
 const KbNavEntry = lazy(() => import("../../kb/kb-nav-entry.tsx"));
+/** Metric boards' entry, likewise (metrics-nav-entry.tsx). */
+const MetricsNavEntry = lazy(() => import("../../metrics/metrics-nav-entry.tsx"));
 
 const FOLDER_ICONS: Record<Folder, IconName> = { all: "message", private: "user", group: "users", bot: "robot", unread: "message-dot", reply: "reply" };
 
@@ -47,12 +49,14 @@ interface FolderRailProps {
 	machines?: boolean;
 	/** Knowledge is open: its link shows as current. */
 	kb?: boolean;
+	/** Metric boards are open: their link shows as current. */
+	metrics?: boolean;
 	app: string | null;
 	onFolder: (folder: Folder) => void;
 	onApp: (app: string) => void;
 }
 
-export function FolderRail({ self, folder, settings = false, machines = false, kb = false, app, onFolder, onApp }: FolderRailProps) {
+export function FolderRail({ self, folder, settings = false, machines = false, kb = false, metrics = false, app, onFolder, onApp }: FolderRailProps) {
 	"use no memo";
 	const copy = useCopy();
 	const { transport } = useServices();
@@ -97,8 +101,11 @@ export function FolderRail({ self, folder, settings = false, machines = false, k
 			<Suspense fallback={null}>
 				<KbNavEntry transport={transport} userId={self.id} current={kb} label={copy.folders.kb} rail />
 			</Suspense>
+			<Suspense fallback={null}>
+				<MetricsNavEntry transport={transport} userId={self.id} current={metrics} label={copy.folders.metrics} rail />
+			</Suspense>
 			<span className="spacer" />
-			<Link to={paths.contacts()} className="folder" current={folder === null && !settings && !machines && !kb}>
+			<Link to={paths.contacts()} className="folder" current={folder === null && !settings && !machines && !kb && !metrics}>
 				<ContactsGlyph />
 				{copy.folders.contacts}
 			</Link>

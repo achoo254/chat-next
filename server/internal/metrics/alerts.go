@@ -125,7 +125,7 @@ func (s *Service) CheckAlerts(ctx context.Context, boardID int64) error {
 		settings = decodeBoardSettings(raw)
 		want := map[alertKey]bool{}
 		if !paused {
-			if err := s.silenceAlerts(ctx, tx, boardID, want); err != nil {
+			if err := s.silenceAlerts(ctx, tx, boardID, settings.SilenceAlerts, want); err != nil {
 				return err
 			}
 			if err := swingAlerts(ctx, tx, boardID, want); err != nil {
@@ -186,9 +186,10 @@ func (s *Service) CheckAlerts(ctx context.Context, boardID int64) error {
 	return errors.Join(errs...)
 }
 
-// silenceAlerts adds the silent sources of a board and keeps their status
-// (ok or silent) in step; a source in error keeps its error.
-func (s *Service) silenceAlerts(ctx context.Context, tx pgx.Tx, boardID int64, want map[alertKey]bool) error {
+// silenceAlerts adds the silent sources of a board (unless the owner
+// turned silence alerts off) and keeps their status (ok or silent) in step;
+// a source in error keeps its error.
+func (s *Service) silenceAlerts(ctx context.Context, tx pgx.Tx, boardID int64, alert bool, want map[alertKey]bool) error {
 	rows, err := tx.Query(ctx, `
 		SELECT s.id, s.status, s.last_item_at, coalesce(extract(epoch FROM s.silence_after), 0)::float8,
 			coalesce((SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY g.gap) FROM (
@@ -222,7 +223,7 @@ func (s *Service) silenceAlerts(ctx context.Context, tx pgx.Tx, boardID int64, w
 			limit = 2 * v.median
 		}
 		silent := v.last != nil && limit > 0 && now.Sub(*v.last).Seconds() > limit
-		if silent {
+		if silent && alert {
 			want[alertKey{kind: AlertSilence, sourceID: v.id}] = true
 		}
 		next := v.status

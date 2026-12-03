@@ -198,7 +198,7 @@ func (s *metricsService) GetMetricOverview(ctx context.Context, req *connect.Req
 
 func metricPointPB(p metrics.Point) *appv1.MetricPoint {
 	return &appv1.MetricPoint{Id: p.ID, MetricId: p.MetricID, SourceId: p.SourceID, RawItemId: p.RawItemID, PeriodStart: p.PeriodStart.Unix(),
-		Value: p.Value, Manual: p.Manual, OriginDeleted: p.OriginDeleted, Conflict: p.Conflict, ReadAt: p.ReadAt.Unix()}
+		Value: p.Value, Manual: p.Manual, OriginDeleted: p.OriginDeleted, Conflict: p.Conflict, ReadAt: p.ReadAt.Unix(), ChatId: p.ChatID, Seq: p.Seq}
 }
 
 func (s *metricsService) ListMetricPoints(ctx context.Context, req *connect.Request[appv1.ListMetricPointsRequest]) (*connect.Response[appv1.ListMetricPointsResponse], error) {
@@ -213,7 +213,7 @@ func (s *metricsService) ListMetricPoints(ctx context.Context, req *connect.Requ
 		}
 		list, more, err := s.metrics.ListPoints(ctx, userID, metrics.PointFilter{
 			BoardID: msg.GetBoardId(), MetricID: msg.GetMetricId(), SourceID: msg.GetSourceId(), From: from, To: to,
-			ConflictsOnly: msg.GetConflictsOnly(), Limit: int(msg.GetLimit()), BeforeID: msg.GetBeforeId(),
+			ConflictsOnly: msg.GetConflictsOnly(), ManualOnly: msg.GetManualOnly(), Limit: int(msg.GetLimit()), BeforeID: msg.GetBeforeId(),
 		})
 		if err != nil {
 			return nil, err
@@ -278,16 +278,27 @@ func (s *metricsService) GetMetricBoardSettings(ctx context.Context, req *connec
 		if err != nil {
 			return nil, err
 		}
-		return &appv1.GetMetricBoardSettingsResponse{Settings: &appv1.MetricBoardSettings{AlertPush: set.AlertPush}}, nil
+		return &appv1.GetMetricBoardSettingsResponse{Settings: boardSettingsPB(set)}, nil
 	})
 }
 
 func (s *metricsService) UpdateMetricBoardSettings(ctx context.Context, req *connect.Request[appv1.UpdateMetricBoardSettingsRequest]) (*connect.Response[appv1.UpdateMetricBoardSettingsResponse], error) {
 	return metricsCall(ctx, s, req, func(userID int64, msg *appv1.UpdateMetricBoardSettingsRequest) (*appv1.UpdateMetricBoardSettingsResponse, error) {
-		set, err := s.metrics.SetBoardSettings(ctx, userID, msg.GetBoardId(), metrics.BoardSettings{AlertPush: msg.GetSettings().GetAlertPush()})
+		in := msg.GetSettings()
+		set, err := s.metrics.SetBoardSettings(ctx, userID, msg.GetBoardId(), metrics.BoardSettings{
+			AlertPush: in.GetAlertPush(), SilenceAlerts: in.GetSilenceAlerts(), AnalysisWeekly: in.GetAnalysisWeekly(),
+			AnalysisMonthly: in.GetAnalysisMonthly(), AnalysisToChat: in.GetAnalysisToChat(), Paused: in.GetPaused(),
+		})
 		if err != nil {
 			return nil, err
 		}
-		return &appv1.UpdateMetricBoardSettingsResponse{Settings: &appv1.MetricBoardSettings{AlertPush: set.AlertPush}}, nil
+		return &appv1.UpdateMetricBoardSettingsResponse{Settings: boardSettingsPB(set)}, nil
 	})
+}
+
+func boardSettingsPB(set metrics.BoardSettings) *appv1.MetricBoardSettings {
+	return &appv1.MetricBoardSettings{
+		AlertPush: set.AlertPush, SilenceAlerts: set.SilenceAlerts, AnalysisWeekly: set.AnalysisWeekly, AnalysisMonthly: set.AnalysisMonthly,
+		AnalysisToChat: set.AnalysisToChat, Paused: set.Paused, AnalysisRequestedAt: unixOrZero(derefTime(set.AnalysisRequestedAt)),
+	}
 }

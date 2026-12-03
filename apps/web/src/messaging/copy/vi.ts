@@ -39,6 +39,7 @@ export const vi = {
 		contacts: "Danh bạ",
 		machines: "AI Agent",
 		kb: "Knowledge",
+		metrics: "Kinh doanh",
 		agentNeeds: (n: number) => `${n} phiên AI cần bạn`,
 		unreadChats: (n: number) => `${n} chat chưa đọc`,
 		replyNow: (n: number) => `${n} chat cần trả lời ngay`,

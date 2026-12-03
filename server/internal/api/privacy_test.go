@@ -125,6 +125,12 @@ func TestDataExport(t *testing.T) {
 	if err != nil || !state.Msg.GetAvailable() || state.Msg.GetExport() != nil || state.Msg.GetNextRequestAt() != 0 {
 		t.Fatalf("initial state: %v %v", state, err)
 	}
+	// A metric board of An with a webhook source whose secret never leaves the server.
+	if _, err := e.store.Pool().Exec(ctx, `
+		WITH b AS (INSERT INTO metrics.boards (owner_id, name) VALUES ($1, 'Sales board') RETURNING id)
+		INSERT INTO metrics.sources (board_id, kind, name, secret_sealed) SELECT id, 'webhook', 'Hook', '\xdeadbeef'::bytea FROM b`, an.userID); err != nil {
+		t.Fatal(err)
+	}
 	req, err := p.RequestDataExport(ctx, connect.NewRequest(&appv1.RequestDataExportRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -160,7 +166,7 @@ func TestDataExport(t *testing.T) {
 	}
 	files := unzip(t, body)
 	for _, name := range []string{"README.txt", "index.html", "profile.json", "contacts.json", "blocked.json", "sessions.json",
-		"bots.json", "reply_assistant.json", "chats.json", "messages/" + strconv.FormatInt(chatID, 10) + ".json", "chats/" + strconv.FormatInt(chatID, 10) + ".html"} {
+		"bots.json", "reply_assistant.json", "metrics.json", "chats.json", "messages/" + strconv.FormatInt(chatID, 10) + ".json", "chats/" + strconv.FormatInt(chatID, 10) + ".html"} {
 		if _, ok := files[name]; !ok {
 			t.Errorf("missing %s", name)
 		}
@@ -177,6 +183,17 @@ func TestDataExport(t *testing.T) {
 	if err := json.Unmarshal(files["profile.json"], &profile); err != nil || profile.Username != "annguyen" || profile.Locale != "zh-CN" ||
 		profile.Advisor.Name != advisorName || profile.Advisor.LookID != "owl" || profile.Advisor.UserID != nil {
 		t.Fatalf("profile.json: %s %v", files["profile.json"], err)
+	}
+	var boards struct {
+		Boards  []map[string]json.RawMessage `json:"boards"`
+		Sources []map[string]json.RawMessage `json:"sources"`
+	}
+	if err := json.Unmarshal(files["metrics.json"], &boards); err != nil || len(boards.Boards) != 1 || len(boards.Sources) != 1 ||
+		string(boards.Boards[0]["name"]) != `"Sales board"` {
+		t.Fatalf("metrics.json: %s %v", files["metrics.json"], err)
+	}
+	if _, leaked := boards.Sources[0]["secret_sealed"]; leaked || bytes.Contains(files["metrics.json"], []byte("deadbeef")) {
+		t.Fatalf("a source secret in the export: %s", files["metrics.json"])
 	}
 	messages := string(files["messages/"+strconv.FormatInt(chatID, 10)+".json"])
 	if !strings.Contains(messages, "xin chào") || strings.Contains(messages, "tin riêng của Bình") {

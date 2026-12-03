@@ -69,6 +69,19 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
     trước của chính nó từ ngưỡng trở lên (so tháng với tháng cho chỉ số theo tháng; điểm không có kỳ nên không xét); lỗi mẫu: hai mục gần nhất mà
     mẫu nhận ra đều không khớp hoặc sai đơn vị. Cảnh báo mới được đẩy một lần qua Web Push sẵn có, chỉ nói loại cảnh báo, không số, không tên
     bảng hay chỉ số; tắt được trong cài đặt bảng (`settings.alert_push`).
+- **Giao diện web và điện thoại (bổ sung 03/12/2026, phase 4).**
+  - Mục «Kinh doanh» trên thanh bên (và thanh trên của điện thoại), đường dẫn `/metrics/<bảng>/<thẻ>`, chỉ hiện khi `GetMetricsStatus` trả bật;
+    câu trả lời cuối được nhớ theo tài khoản trên trình duyệt như Knowledge. Thẻ: Tổng quan, Số liệu, Phân tích, Nguồn dữ liệu, Chỉ số, Cài đặt;
+    điện thoại dùng thanh dưới năm mục (Tổng quan, Số liệu, Phân tích, Nguồn, Thêm). Biểu đồ vẽ bằng SVG, không thêm thư viện.
+  - «Thêm nguồn» là modal cỡ L bốn bước (loại, chọn và lọc, dạy mẫu, gán chỉ số), toàn màn hình một cột trên điện thoại. Xem thử đọc 20 tin gần
+    nhất bằng bản TypeScript của bộ đọc (`packages/core`), cùng bộ vector với máy chủ (nhóm `templates` của `spec/metric-numbers`), nên thấy
+    đúng những gì máy chủ sẽ đọc. Nguồn tạo ở cuối bước 2, mẫu ở cuối bước 3. Hiện chỉ nguồn chat; tệp, webhook, nhập tay ghi «Sắp có».
+  - Trong hội thoại: chip dưới tin mà nguồn của chính người dùng đã đọc (`GetMetricMessageReads`, hỏi lại khoảng 1,5 và 6 giây sau khi có tin mới,
+    không cần sự kiện realtime riêng), khối «Nguồn dữ liệu» trong thông tin nhóm và mục «Dạy mẫu từ tin này» trong menu tin.
+  - Phân tích và đề xuất đã có RPC chỉ theo chủ (`ListMetricAnalyses`, `SetMetricSuggestionStatus`); «Phân tích lại ngay»
+    (`RequestMetricAnalysis`) chỉ ghi `settings.analysis_requested_at`, máy tunelo của chủ sẽ đọc ở phase 7. Cài đặt bảng thêm nhịp phân tích,
+    gửi vào chat riêng, báo nguồn im lặng (tắt thì không mở cảnh báo im lặng) và tạm dừng cả bảng.
+  - Bấm thông báo cảnh báo mở `/metrics/<bảng>`. Bản xuất dữ liệu cá nhân có `metrics.json` (không có token webhook).
 
 ## Hệ quả
 

@@ -177,7 +177,7 @@ func TestChatSource(t *testing.T) {
 	if got := f.value(revenue, "2026-11-01"); got != "3.7184" {
 		t.Errorf("revenue Nov = %s", got)
 	}
-	if got := f.value(net, "2026-11-01"); got != "23" {
+	if got := f.value(net, "2026-11-01"); got != "17" {
 		t.Errorf("net Nov = %s", got)
 	}
 	// October comes from the bot's report, never from the person's copy.
@@ -240,7 +240,7 @@ func TestChatSource(t *testing.T) {
 	f.post(7, f.bot, time.Now(), strings.ReplaceAll(novReport, "11/2026", "12/2026"))
 	f.outbox.add("message_new", reportChat)
 	f.pass()
-	if got := f.value(net, "2026-12-01"); got != "23" {
+	if got := f.value(net, "2026-12-01"); got != "17" {
 		t.Errorf("net Dec = %s", got)
 	}
 

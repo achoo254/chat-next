@@ -21,7 +21,7 @@
 //   devices (/ai/machines), where it can be revoked.
 // - a new alert of a metric board (payload kind "metric_alert", tag
 //   "metric-alert:<board>", one per board): names the kind of alert only,
-//   never a number; a click focuses the app (or opens it on "/").
+//   never a number; a click opens that board's page (/metrics/<board>).
 // - pushsubscriptionchange: the browser renewed the subscription; register
 //   the new one for the session (the cookie rides along) over Connect JSON.
 //
@@ -171,7 +171,7 @@ function parseAccountDevicePayload(raw: Record<string, unknown>): MachinePushPay
 
 const METRIC_ALERT_TAG = /^metric-alert:[1-9][0-9]{0,15}$/;
 
-/** Reads a metric board's alert push; null when it is not one. Its path is empty: a click focuses the app. */
+/** Reads a metric board's alert push; null when it is not one. A click opens the board. */
 function parseMetricAlertPayload(raw: Record<string, unknown>): MachinePushPayload | null {
 	const { title, body, tag, ts } = raw;
 	if (typeof title !== "string" || typeof body !== "string" || typeof tag !== "string" || !METRIC_ALERT_TAG.test(tag)) return null;
@@ -182,7 +182,7 @@ function parseMetricAlertPayload(raw: Record<string, unknown>): MachinePushPaylo
 		body,
 		tag,
 		timestamp: typeof ts === "number" && Number.isFinite(ts) ? ts : Date.now(),
-		path: "",
+		path: `/metrics/${tag.slice("metric-alert:".length)}`,
 	};
 }
 

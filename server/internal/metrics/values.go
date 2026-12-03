@@ -294,6 +294,8 @@ type Point struct {
 	PeriodStart, ReadAt               time.Time
 	Value                             string
 	Manual, OriginDeleted, Conflict   bool
+	// ChatID and Seq name the message the value was read from (0 when typed).
+	ChatID, Seq int64
 }
 
 // PointFilter narrows ListPoints: a metric and a source (0: any), periods
@@ -302,8 +304,10 @@ type PointFilter struct {
 	BoardID, MetricID, SourceID int64
 	From, To                    time.Time
 	ConflictsOnly               bool
-	Limit                       int
-	BeforeID                    int64
+	// ManualOnly: values typed by hand only.
+	ManualOnly bool
+	Limit      int
+	BeforeID   int64
 }
 
 // Bounds of a page of values.
@@ -334,20 +338,23 @@ func (s *Service) ListPoints(ctx context.Context, owner int64, f PointFilter) ([
 	var out []Point
 	err := s.inBoard(ctx, owner, f.BoardID, false, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT `+pointColumns+`, c.metric_id IS NOT NULL FROM metrics.points p
+			SELECT `+pointColumns+`, c.metric_id IS NOT NULL, coalesce(r.chat_id, 0), coalesce(r.seq, 0) FROM metrics.points p
 			JOIN metrics.metrics m ON m.id = p.metric_id
 			LEFT JOIN metrics.conflicts c ON c.metric_id = p.metric_id AND c.period_start = p.period_start
+			LEFT JOIN metrics.raw_items r ON r.id = p.raw_item_id
 			WHERE m.board_id = $1 AND ($2 = 0 OR p.metric_id = $2) AND ($3 = 0 OR p.source_id = $3)
 				AND p.period_start >= $4 AND p.period_start < $5 AND (NOT $6 OR c.metric_id IS NOT NULL) AND p.id < $7
+				AND (NOT $9 OR p.manual)
 			ORDER BY p.period_start DESC, p.id DESC LIMIT $8`,
-			f.BoardID, f.MetricID, f.SourceID, from, to, f.ConflictsOnly, f.BeforeID, f.Limit+1)
+			f.BoardID, f.MetricID, f.SourceID, from, to, f.ConflictsOnly, f.BeforeID, f.Limit+1, f.ManualOnly)
 		if err != nil {
 			return fmt.Errorf("metrics: list values: %w", err)
 		}
 		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Point, error) {
 			var p Point
 			var text string
-			err := r.Scan(&p.ID, &p.MetricID, &p.SourceID, &p.RawItemID, &p.PeriodStart, &p.ReadAt, &text, &p.Manual, &p.OriginDeleted, &p.Conflict)
+			err := r.Scan(&p.ID, &p.MetricID, &p.SourceID, &p.RawItemID, &p.PeriodStart, &p.ReadAt, &text, &p.Manual, &p.OriginDeleted, &p.Conflict,
+				&p.ChatID, &p.Seq)
 			p.Value = formatRat(mustRat(text))
 			return p, err
 		})
@@ -424,15 +431,17 @@ func (s *Service) SetPoint(ctx context.Context, owner, metricID, sourceID int64,
 			return err
 		}
 		rows, err := tx.Query(ctx, `
-			SELECT `+pointColumns+`, EXISTS (SELECT 1 FROM metrics.conflicts c WHERE c.metric_id = p.metric_id AND c.period_start = p.period_start)
-			FROM metrics.points p WHERE p.id = $1`, id)
+			SELECT `+pointColumns+`, EXISTS (SELECT 1 FROM metrics.conflicts c WHERE c.metric_id = p.metric_id AND c.period_start = p.period_start),
+				coalesce(r.chat_id, 0), coalesce(r.seq, 0)
+			FROM metrics.points p LEFT JOIN metrics.raw_items r ON r.id = p.raw_item_id WHERE p.id = $1`, id)
 		if err != nil {
 			return fmt.Errorf("metrics: load value: %w", err)
 		}
 		out, err = pgx.CollectExactlyOneRow(rows, func(r pgx.CollectableRow) (Point, error) {
 			var p Point
 			var text string
-			err := r.Scan(&p.ID, &p.MetricID, &p.SourceID, &p.RawItemID, &p.PeriodStart, &p.ReadAt, &text, &p.Manual, &p.OriginDeleted, &p.Conflict)
+			err := r.Scan(&p.ID, &p.MetricID, &p.SourceID, &p.RawItemID, &p.PeriodStart, &p.ReadAt, &text, &p.Manual, &p.OriginDeleted, &p.Conflict,
+				&p.ChatID, &p.Seq)
 			p.Value = formatRat(mustRat(text))
 			return p, err
 		})

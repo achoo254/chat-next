@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package app.v1;
 
+import "app/v1/messages.proto";
+
 option go_package = "app.local/server/gen/app/v1;appv1";
 
 // ID convention (ADR 0001): every int64 field marked [jstype = JS_NUMBER]
@@ -94,6 +96,30 @@ service MetricsService {
   rpc ListMetricAlerts(ListMetricAlertsRequest) returns (ListMetricAlertsResponse);
   rpc GetMetricBoardSettings(GetMetricBoardSettingsRequest) returns (GetMetricBoardSettingsResponse);
   rpc UpdateMetricBoardSettings(UpdateMetricBoardSettingsRequest) returns (UpdateMetricBoardSettingsResponse);
+
+  // Pauses or resumes a source; a resumed source reads what it missed.
+  rpc SetMetricSourcePaused(SetMetricSourcePausedRequest) returns (SetMetricSourcePausedResponse);
+  // Removes a source with its templates, items and values; the messages in
+  // the chat stay.
+  rpc DeleteMetricSource(DeleteMetricSourceRequest) returns (DeleteMetricSourceResponse);
+  // The chats the user's sources read, on every board (the chat screens:
+  // the chip under messages, the group's info panel).
+  rpc ListMetricSourceChats(ListMetricSourceChatsRequest) returns (ListMetricSourceChatsResponse);
+  // How the user's own sources read messages of a chat (the chip); messages
+  // no source of theirs read are left out.
+  rpc GetMetricMessageReads(GetMetricMessageReadsRequest) returns (GetMetricMessageReadsResponse);
+  // A metric's values period by period inside a view period and the one
+  // before (the chart).
+  rpc GetMetricSeries(GetMetricSeriesRequest) returns (GetMetricSeriesResponse);
+  // Sets the order of a board's metrics (the tiles the user dragged).
+  rpc ReorderBoardMetrics(ReorderBoardMetricsRequest) returns (ReorderBoardMetricsResponse);
+  // The AI analyses of a board (written by the user's machine) with their
+  // suggestions, the latest period first.
+  rpc ListMetricAnalyses(ListMetricAnalysesRequest) returns (ListMetricAnalysesResponse);
+  rpc SetMetricSuggestionStatus(SetMetricSuggestionStatusRequest) returns (SetMetricSuggestionStatusResponse);
+  // Asks for an analysis now; the user's machine picks it up (the server
+  // never runs an AI).
+  rpc RequestMetricAnalysis(RequestMetricAnalysisRequest) returns (RequestMetricAnalysisResponse);
 }
 
 message MetricBoard {
@@ -202,6 +228,11 @@ message MetricSource {
   oneof config {
     MetricChatSource chat = 9;
   }
+  // ListMetricSources only: templates, bound metrics and items that did
+  // not match (the ones to look at).
+  int32 template_count = 10;
+  int32 metric_count = 11;
+  int32 unmatched_count = 12;
 }
 
 message ListMetricSourcesRequest {
@@ -547,6 +578,9 @@ message MetricPoint {
   // Sources disagree on this period.
   bool conflict = 9;
   int64 read_at = 10 [jstype = JS_NUMBER];
+  // The message it was read from («Xem gốc»); 0 when typed by hand.
+  int64 chat_id = 11 [jstype = JS_NUMBER];
+  int64 seq = 12 [jstype = JS_NUMBER];
 }
 
 message ListMetricPointsRequest {
@@ -562,6 +596,8 @@ message ListMetricPointsRequest {
   // 1 to 500; 0 means 100.
   int32 limit = 7;
   int64 before_id = 8 [jstype = JS_NUMBER];
+  // Values typed by hand only.
+  bool manual_only = 9;
 }
 
 message ListMetricPointsResponse {
@@ -609,10 +645,24 @@ message ListMetricAlertsResponse {
   repeated MetricAlert alerts = 1;
 }
 
+// Settings of a board; an update replaces every field but
+// analysis_requested_at.
 message MetricBoardSettings {
   // New alerts are pushed to the owner's devices (on by default). The push
   // names the kind of alert only.
   bool alert_push = 1;
+  // A quiet source raises an alert (on by default).
+  bool silence_alerts = 2;
+  // The user's machine writes an analysis on Monday mornings and on the
+  // first of the month (on by default).
+  bool analysis_weekly = 3;
+  bool analysis_monthly = 4;
+  // An analysis is also sent to the user's saved chat (on by default).
+  bool analysis_to_chat = 5;
+  // No source reads and no analysis runs; the data stays.
+  bool paused = 6;
+  // Unix seconds the user last asked for an analysis now; 0 never. Read only.
+  int64 analysis_requested_at = 7 [jstype = JS_NUMBER];
 }
 
 message GetMetricBoardSettingsRequest {
@@ -629,5 +679,144 @@ message UpdateMetricBoardSettingsRequest {
 }
 
 message UpdateMetricBoardSettingsResponse {
+  MetricBoardSettings settings = 1;
+}
+
+message SetMetricSourcePausedRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  bool paused = 2;
+}
+
+message SetMetricSourcePausedResponse {
+  MetricSource source = 1;
+}
+
+message DeleteMetricSourceRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+}
+
+message DeleteMetricSourceResponse {}
+
+message MetricSourceChat {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  int64 source_id = 2 [jstype = JS_NUMBER];
+  int64 board_id = 3 [jstype = JS_NUMBER];
+  string source_name = 4;
+  string board_name = 5;
+  // The source or its board is paused.
+  bool paused = 6;
+}
+
+message ListMetricSourceChatsRequest {}
+
+message ListMetricSourceChatsResponse {
+  repeated MetricSourceChat chats = 1;
+}
+
+message GetMetricMessageReadsRequest {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  // At most 200 messages.
+  repeated int64 seqs = 2 [jstype = JS_NUMBER];
+}
+
+message MetricMessageRead {
+  int64 seq = 1 [jstype = JS_NUMBER];
+  MetricRead read = 2;
+}
+
+message GetMetricMessageReadsResponse {
+  repeated MetricMessageRead reads = 1;
+}
+
+message MetricSeriesPoint {
+  // YYYY-MM-DD (Asia/Saigon) of the period; a point metric's own time
+  // in point_at.
+  string period_start = 1;
+  int64 point_at = 2 [jstype = JS_NUMBER];
+  string value = 3;
+}
+
+message GetMetricSeriesRequest {
+  int64 metric_id = 1 [jstype = JS_NUMBER];
+  // DAY, WEEK, MONTH or QUARTER.
+  MetricPeriod view = 2;
+  // YYYY-MM-DD of a day inside the period; empty for today.
+  string date = 3;
+}
+
+message GetMetricSeriesResponse {
+  MetricPeriod period = 1;
+  string period_start = 2;
+  string previous_start = 3;
+  repeated MetricSeriesPoint current = 4;
+  repeated MetricSeriesPoint previous = 5;
+}
+
+message ReorderBoardMetricsRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+  repeated int64 metric_ids = 2 [jstype = JS_NUMBER];
+}
+
+message ReorderBoardMetricsResponse {
+  repeated BoardMetric metrics = 1;
+}
+
+enum MetricSuggestionStatus {
+  METRIC_SUGGESTION_STATUS_UNSPECIFIED = 0;
+  METRIC_SUGGESTION_STATUS_NEW = 1;
+  METRIC_SUGGESTION_STATUS_WATCHING = 2;
+  // Not raised again by later analyses.
+  METRIC_SUGGESTION_STATUS_DISMISSED = 3;
+}
+
+message MetricSuggestion {
+  int64 id = 1 [jstype = JS_NUMBER];
+  string text = 2;
+  MetricSuggestionStatus status = 3;
+  int64 status_at = 4 [jstype = JS_NUMBER];
+}
+
+enum MetricAnalysisKind {
+  METRIC_ANALYSIS_KIND_UNSPECIFIED = 0;
+  METRIC_ANALYSIS_KIND_WEEK = 1;
+  METRIC_ANALYSIS_KIND_MONTH = 2;
+}
+
+message MetricAnalysis {
+  int64 id = 1 [jstype = JS_NUMBER];
+  MetricAnalysisKind kind = 2;
+  // YYYY-MM-DD.
+  string period_start = 3;
+  // The Knowledge document holding it (UUID); empty while it has none.
+  string kb_document_id = 4;
+  repeated int64 sources_used = 5 [jstype = JS_NUMBER];
+  int64 created_at = 6 [jstype = JS_NUMBER];
+  repeated MetricSuggestion suggestions = 7;
+}
+
+message ListMetricAnalysesRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+  // Unspecified: both kinds.
+  MetricAnalysisKind kind = 2;
+}
+
+message ListMetricAnalysesResponse {
+  repeated MetricAnalysis analyses = 1;
+}
+
+message SetMetricSuggestionStatusRequest {
+  int64 suggestion_id = 1 [jstype = JS_NUMBER];
+  MetricSuggestionStatus status = 2;
+}
+
+message SetMetricSuggestionStatusResponse {
+  MetricSuggestion suggestion = 1;
+}
+
+message RequestMetricAnalysisRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+}
+
+message RequestMetricAnalysisResponse {
   MetricBoardSettings settings = 1;
 }

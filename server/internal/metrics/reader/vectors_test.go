@@ -2,10 +2,13 @@ package reader
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 )
 
 type vectors struct {
@@ -121,6 +124,95 @@ func TestVectors(t *testing.T) {
 		y, m, day := Align(d.Year(), int(d.Month()), d.Day(), c.Period)
 		if got := time.Date(y, time.Month(m), day, 0, 0, 0, 0, time.UTC).Format(time.DateOnly); got != c.Start {
 			t.Errorf("Align(%s, %s) = %s, want %s", c.Date, c.Period, got, c.Start)
+		}
+	}
+}
+
+type templateVector struct {
+	Name   string `json:"name"`
+	Sample string `json:"sample"`
+	Marks  []struct {
+		Key    string `json:"key"`
+		Needle string `json:"needle"`
+	} `json:"marks"`
+	Error  bool `json:"error"`
+	Fields []struct {
+		Key    string `json:"key"`
+		Anchor string `json:"anchor"`
+		Block  string `json:"block"`
+		Index  int    `json:"index"`
+		Unit   string `json:"unit"`
+	} `json:"fields"`
+	Ref   string `json:"ref"`
+	Reads []struct {
+		Text   string `json:"text"`
+		Status string `json:"status"`
+		Values []struct {
+			Key    string `json:"key"`
+			Value  string `json:"value"`
+			Unit   string `json:"unit"`
+			Period string `json:"period"`
+		} `json:"values"`
+		Missing []string `json:"missing"`
+	} `json:"reads"`
+}
+
+// TestTemplateVectors: learning and reading templates as the TypeScript
+// twin does (the web's preview).
+func TestTemplateVectors(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "spec", "metric-numbers", "test-vectors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Templates []templateVector `json:"templates"`
+	}
+	if err := json.Unmarshal(data, &v); err != nil || len(v.Templates) == 0 {
+		t.Fatalf("decode template vectors: %v", err)
+	}
+	for _, c := range v.Templates {
+		var marks []Mark
+		for _, m := range c.Marks {
+			at := strings.Index(c.Sample, m.Needle)
+			if at < 0 {
+				t.Fatalf("%s: %q not in the sample", c.Name, m.Needle)
+			}
+			start := len(utf16.Encode([]rune(c.Sample[:at])))
+			marks = append(marks, Mark{Key: m.Key, Start: start, End: start + len(utf16.Encode([]rune(m.Needle)))})
+		}
+		tpl, err := Learn(c.Sample, marks)
+		if c.Error {
+			if !errors.Is(err, ErrMark) {
+				t.Errorf("%s: learned %+v %v", c.Name, tpl, err)
+			}
+			continue
+		}
+		if err != nil || len(tpl.Fields) != len(c.Fields) {
+			t.Fatalf("%s: %+v %v", c.Name, tpl, err)
+		}
+		for i, f := range c.Fields {
+			got := tpl.Fields[i]
+			if got.Key != f.Key || got.Anchor != f.Anchor || got.Block != f.Block || got.Index != f.Index || got.Unit != f.Unit || !got.Required {
+				t.Errorf("%s field %d = %+v, want %+v", c.Name, i, got, f)
+			}
+		}
+		ref := mustDate(t, c.Ref)
+		for i, r := range c.Reads {
+			res := tpl.Read(r.Text, ref)
+			if res.Status != r.Status || strings.Join(res.Missing, "|") != strings.Join(r.Missing, "|") || len(res.Values) != len(r.Values) {
+				t.Errorf("%s read %d = %+v", c.Name, i, res)
+				continue
+			}
+			for j, want := range r.Values {
+				got := res.Values[j]
+				period := ""
+				if got.Period != nil {
+					period = time.Date(got.Period.Year, time.Month(got.Period.Month), got.Period.Day, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+				}
+				if got.Key != want.Key || got.Value != want.Value || got.Unit != want.Unit || period != want.Period {
+					t.Errorf("%s read %d value %d = %+v (%s), want %+v", c.Name, i, j, got, period, want)
+				}
+			}
 		}
 	}
 }

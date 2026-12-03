@@ -27,10 +27,10 @@ export interface OpenPathMessage {
 
 /**
  * The only paths a push may open: a machine, one of its threads or its usage
- * (under /ai, or /machines from an older worker), or the machines settings
- * with the account's devices.
+ * (under /ai, or /machines from an older worker), the machines settings
+ * with the account's devices, or a metric board (its alert push).
  */
-const MACHINE_PATH = /^\/(?:ai|machines)\/[1-9][0-9]{0,15}(?:\/usage|\/s\/[A-Za-z0-9_-]{1,64})?$|^\/ai\/machines$/;
+const MACHINE_PATH = /^\/(?:ai|machines)\/[1-9][0-9]{0,15}(?:\/usage|\/s\/[A-Za-z0-9_-]{1,64})?$|^\/ai\/machines$|^\/metrics\/[1-9][0-9]{0,15}$/;
 
 export function isMachinePath(path: string): boolean {
 	return MACHINE_PATH.test(path);

@@ -1,105 +1,802 @@
 {
   "numbers": [
-    { "line": "Doanh thu: 1.234,5", "tokens": [{ "text": "1.234,5", "value": "1234.5", "unit": "" }] },
-    { "line": "Doanh thu: 3718,4 tr", "tokens": [{ "text": "3718,4 tr", "value": "3718.4", "unit": "tr" }] },
-    { "line": "Tăng trưởng: +41%", "tokens": [{ "text": "+41%", "value": "41", "unit": "%" }] },
-    { "line": "So với cùng kỳ: -12%", "tokens": [{ "text": "-12%", "value": "-12", "unit": "%" }] },
-    { "line": "Giảm: −8,25 %", "tokens": [{ "text": "−8,25 %", "value": "-8.25", "unit": "%" }] },
+    {
+      "line": "Doanh thu: 1.234,5",
+      "tokens": [
+        {
+          "text": "1.234,5",
+          "value": "1234.5",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Doanh thu: 3718,4 tr",
+      "tokens": [
+        {
+          "text": "3718,4 tr",
+          "value": "3718.4",
+          "unit": "tr"
+        }
+      ]
+    },
+    {
+      "line": "Tăng trưởng: +41%",
+      "tokens": [
+        {
+          "text": "+41%",
+          "value": "41",
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "line": "So với cùng kỳ: -12%",
+      "tokens": [
+        {
+          "text": "-12%",
+          "value": "-12",
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "line": "Giảm: −8,25 %",
+      "tokens": [
+        {
+          "text": "−8,25 %",
+          "value": "-8.25",
+          "unit": "%"
+        }
+      ]
+    },
     {
       "line": "Thực tế / kế hoạch: 512 tr / 498 tr",
       "tokens": [
-        { "text": "512 tr", "value": "512", "unit": "tr" },
-        { "text": "498 tr", "value": "498", "unit": "tr" }
+        {
+          "text": "512 tr",
+          "value": "512",
+          "unit": "tr"
+        },
+        {
+          "text": "498 tr",
+          "value": "498",
+          "unit": "tr"
+        }
       ]
     },
-    { "line": "Khách mới → ròng +17", "tokens": [{ "text": "+17", "value": "17", "unit": "" }] },
-    { "line": "Tổng: 1,2 tỷ", "tokens": [{ "text": "1,2 tỷ", "value": "1.2", "unit": "tỷ" }] },
-    { "line": "Tổng: 3 tỉ", "tokens": [{ "text": "3 tỉ", "value": "3", "unit": "tỷ" }] },
-    { "line": "Chi phí 12 triệu", "tokens": [{ "text": "12 triệu", "value": "12", "unit": "tr" }] },
-    { "line": "Đơn hàng: 850k", "tokens": [{ "text": "850k", "value": "850", "unit": "k" }] },
-    { "line": "Lượt xem 1.234.567", "tokens": [{ "text": "1.234.567", "value": "1234567", "unit": "" }] },
-    { "line": "Lượt xem 1,234,567", "tokens": [{ "text": "1,234,567", "value": "1234567", "unit": "" }] },
-    { "line": "Tỷ lệ 1.5", "tokens": [{ "text": "1.5", "value": "1.5", "unit": "" }] },
-    { "line": "Số dư 1.234", "tokens": [{ "text": "1.234", "value": "1234", "unit": "" }] },
-    { "line": "Số dư 1,234", "tokens": [{ "text": "1,234", "value": "1.234", "unit": "" }] },
-    { "line": "Phí 0,50", "tokens": [{ "text": "0,50", "value": "0.5", "unit": "" }] },
-    { "line": "Lãi -0", "tokens": [{ "text": "-0", "value": "0", "unit": "" }] },
-    { "line": "Mức 007", "tokens": [{ "text": "007", "value": "7", "unit": "" }] },
-    { "line": "Sai 1.23.4", "tokens": [] },
-    { "line": "KPI THÁNG 11/2026", "tokens": [] },
-    { "line": "Tuần 23/11–30/11", "tokens": [] },
-    { "line": "Cập nhật lúc 08:30", "tokens": [] },
-    { "line": "Doanh thu T11 đạt 40", "tokens": [{ "text": "40", "value": "40", "unit": "" }] },
-    { "line": "Mạng 5G phủ 98%", "tokens": [{ "text": "98%", "value": "98", "unit": "%" }] },
-    { "line": "5 khách mới", "tokens": [{ "text": "5", "value": "5", "unit": "" }] },
-    { "line": "1. Doanh thu: 120", "tokens": [{ "text": "120", "value": "120", "unit": "" }] },
-    { "line": "  2) Chi phí: 45 tr", "tokens": [{ "text": "45 tr", "value": "45", "unit": "tr" }] },
-    { "line": "Top 3 sản phẩm: 18", "tokens": [{ "text": "3", "value": "3", "unit": "" }, { "text": "18", "value": "18", "unit": "" }] },
-    { "line": "Lãi gộp: 3718,4tr", "tokens": [{ "text": "3718,4tr", "value": "3718.4", "unit": "tr" }] },
-    { "line": "Mục tiêu 10 trang", "tokens": [{ "text": "10", "value": "10", "unit": "" }] }
+    {
+      "line": "Khách mới → ròng +17",
+      "tokens": [
+        {
+          "text": "+17",
+          "value": "17",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Tổng: 1,2 tỷ",
+      "tokens": [
+        {
+          "text": "1,2 tỷ",
+          "value": "1.2",
+          "unit": "tỷ"
+        }
+      ]
+    },
+    {
+      "line": "Tổng: 3 tỉ",
+      "tokens": [
+        {
+          "text": "3 tỉ",
+          "value": "3",
+          "unit": "tỷ"
+        }
+      ]
+    },
+    {
+      "line": "Chi phí 12 triệu",
+      "tokens": [
+        {
+          "text": "12 triệu",
+          "value": "12",
+          "unit": "tr"
+        }
+      ]
+    },
+    {
+      "line": "Đơn hàng: 850k",
+      "tokens": [
+        {
+          "text": "850k",
+          "value": "850",
+          "unit": "k"
+        }
+      ]
+    },
+    {
+      "line": "Lượt xem 1.234.567",
+      "tokens": [
+        {
+          "text": "1.234.567",
+          "value": "1234567",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Lượt xem 1,234,567",
+      "tokens": [
+        {
+          "text": "1,234,567",
+          "value": "1234567",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Tỷ lệ 1.5",
+      "tokens": [
+        {
+          "text": "1.5",
+          "value": "1.5",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Số dư 1.234",
+      "tokens": [
+        {
+          "text": "1.234",
+          "value": "1234",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Số dư 1,234",
+      "tokens": [
+        {
+          "text": "1,234",
+          "value": "1.234",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Phí 0,50",
+      "tokens": [
+        {
+          "text": "0,50",
+          "value": "0.5",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Lãi -0",
+      "tokens": [
+        {
+          "text": "-0",
+          "value": "0",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Mức 007",
+      "tokens": [
+        {
+          "text": "007",
+          "value": "7",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Sai 1.23.4",
+      "tokens": []
+    },
+    {
+      "line": "KPI THÁNG 11/2026",
+      "tokens": []
+    },
+    {
+      "line": "Tuần 23/11–30/11",
+      "tokens": []
+    },
+    {
+      "line": "Cập nhật lúc 08:30",
+      "tokens": []
+    },
+    {
+      "line": "Doanh thu T11 đạt 40",
+      "tokens": [
+        {
+          "text": "40",
+          "value": "40",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Mạng 5G phủ 98%",
+      "tokens": [
+        {
+          "text": "98%",
+          "value": "98",
+          "unit": "%"
+        }
+      ]
+    },
+    {
+      "line": "5 khách mới",
+      "tokens": [
+        {
+          "text": "5",
+          "value": "5",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "1. Doanh thu: 120",
+      "tokens": [
+        {
+          "text": "120",
+          "value": "120",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "  2) Chi phí: 45 tr",
+      "tokens": [
+        {
+          "text": "45 tr",
+          "value": "45",
+          "unit": "tr"
+        }
+      ]
+    },
+    {
+      "line": "Top 3 sản phẩm: 18",
+      "tokens": [
+        {
+          "text": "3",
+          "value": "3",
+          "unit": ""
+        },
+        {
+          "text": "18",
+          "value": "18",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "Lãi gộp: 3718,4tr",
+      "tokens": [
+        {
+          "text": "3718,4tr",
+          "value": "3718.4",
+          "unit": "tr"
+        }
+      ]
+    },
+    {
+      "line": "Mục tiêu 10 trang",
+      "tokens": [
+        {
+          "text": "10",
+          "value": "10",
+          "unit": ""
+        }
+      ]
+    }
   ],
   "labels": [
-    { "input": "📈 Doanh thu:", "label": "doanh thu" },
-    { "input": "• Chi   phí  — ", "label": "chi phí" },
-    { "input": "Doanh thu T11:", "label": "doanh thu" },
-    { "input": "**KPI THÁNG 11/2026**", "label": "kpi tháng" },
-    { "input": "Khách mới → ròng ", "label": "khách mới ròng" },
-    { "input": "TUẦN 23/11–30/11", "label": "tuần" },
-    { "input": "", "label": "" }
+    {
+      "input": "📈 Doanh thu:",
+      "label": "doanh thu"
+    },
+    {
+      "input": "• Chi   phí  — ",
+      "label": "chi phí"
+    },
+    {
+      "input": "Doanh thu T11:",
+      "label": "doanh thu"
+    },
+    {
+      "input": "**KPI THÁNG 11/2026**",
+      "label": "kpi tháng"
+    },
+    {
+      "input": "Khách mới → ròng ",
+      "label": "khách mới ròng"
+    },
+    {
+      "input": "TUẦN 23/11–30/11",
+      "label": "tuần"
+    },
+    {
+      "input": "",
+      "label": ""
+    }
   ],
   "headings": [
-    { "line": "KPI THÁNG 11/2026", "heading": true },
-    { "line": "KPI tháng 11/2026", "heading": true },
-    { "line": "Tuần 23/11–30/11", "heading": true },
-    { "line": "# Báo cáo ngày", "heading": true },
-    { "line": "Chi tiết theo kênh:", "heading": true },
-    { "line": "DOANH THU", "heading": true },
-    { "line": "Doanh thu: 120", "heading": false },
-    { "line": "Ghi chú thêm", "heading": false },
-    { "line": "OK", "heading": false },
-    { "line": "", "heading": false }
+    {
+      "line": "KPI THÁNG 11/2026",
+      "heading": true
+    },
+    {
+      "line": "KPI tháng 11/2026",
+      "heading": true
+    },
+    {
+      "line": "Tuần 23/11–30/11",
+      "heading": true
+    },
+    {
+      "line": "# Báo cáo ngày",
+      "heading": true
+    },
+    {
+      "line": "Chi tiết theo kênh:",
+      "heading": true
+    },
+    {
+      "line": "DOANH THU",
+      "heading": true
+    },
+    {
+      "line": "Doanh thu: 120",
+      "heading": false
+    },
+    {
+      "line": "Ghi chú thêm",
+      "heading": false
+    },
+    {
+      "line": "OK",
+      "heading": false
+    },
+    {
+      "line": "",
+      "heading": false
+    }
   ],
   "periods": [
-    { "text": "KPI THÁNG 11/2026", "ref": "2026-12-03", "kind": "month", "start": "2026-11-01" },
-    { "text": "Báo cáo T10/2026", "ref": "2026-12-03", "kind": "month", "start": "2026-10-01" },
-    { "text": "Số liệu 11/2026", "ref": "2026-12-03", "kind": "month", "start": "2026-11-01" },
-    { "text": "Tháng 12", "ref": "2026-12-03", "kind": "month", "start": "2026-12-01" },
-    { "text": "Tháng 12", "ref": "2027-01-05", "kind": "month", "start": "2026-12-01" },
-    { "text": "Tuần 23/11–30/11", "ref": "2026-12-03", "kind": "day", "start": "2026-11-23" },
-    { "text": "Tuần 28/12 - 03/01/2027", "ref": "2027-01-04", "kind": "day", "start": "2026-12-28" },
-    { "text": "Từ 23/11/2026 đến 30/11/2026", "ref": "2026-12-03", "kind": "day", "start": "2026-11-23" },
-    { "text": "Ngày 30/11/2026", "ref": "2026-12-03", "kind": "day", "start": "2026-11-30" },
-    { "text": "Chốt ngày 02/12", "ref": "2026-12-03", "kind": "day", "start": "2026-12-02" },
-    { "text": "Chốt ngày 31/12", "ref": "2026-12-03", "kind": "day", "start": "2025-12-31" },
-    { "text": "QUÝ 4/2026", "ref": "2026-12-03", "kind": "quarter", "start": "2026-10-01" },
-    { "text": "Kết quả Q3 2026", "ref": "2026-12-03", "kind": "quarter", "start": "2026-07-01" },
-    { "text": "Quý 4 năm 2025", "ref": "2026-12-03", "kind": "quarter", "start": "2025-10-01" },
-    { "text": "Ngày 31/02/2026", "ref": "2026-12-03", "none": true },
-    { "text": "Tháng 13/2026", "ref": "2026-12-03", "none": true },
-    { "text": "Báo cáo hằng ngày", "ref": "2026-12-03", "none": true },
-    { "text": "Mã đơn 123", "ref": "2026-12-03", "none": true }
+    {
+      "text": "KPI THÁNG 11/2026",
+      "ref": "2026-12-03",
+      "kind": "month",
+      "start": "2026-11-01"
+    },
+    {
+      "text": "Báo cáo T10/2026",
+      "ref": "2026-12-03",
+      "kind": "month",
+      "start": "2026-10-01"
+    },
+    {
+      "text": "Số liệu 11/2026",
+      "ref": "2026-12-03",
+      "kind": "month",
+      "start": "2026-11-01"
+    },
+    {
+      "text": "Tháng 12",
+      "ref": "2026-12-03",
+      "kind": "month",
+      "start": "2026-12-01"
+    },
+    {
+      "text": "Tháng 12",
+      "ref": "2027-01-05",
+      "kind": "month",
+      "start": "2026-12-01"
+    },
+    {
+      "text": "Tuần 23/11–30/11",
+      "ref": "2026-12-03",
+      "kind": "day",
+      "start": "2026-11-23"
+    },
+    {
+      "text": "Tuần 28/12 - 03/01/2027",
+      "ref": "2027-01-04",
+      "kind": "day",
+      "start": "2026-12-28"
+    },
+    {
+      "text": "Từ 23/11/2026 đến 30/11/2026",
+      "ref": "2026-12-03",
+      "kind": "day",
+      "start": "2026-11-23"
+    },
+    {
+      "text": "Ngày 30/11/2026",
+      "ref": "2026-12-03",
+      "kind": "day",
+      "start": "2026-11-30"
+    },
+    {
+      "text": "Chốt ngày 02/12",
+      "ref": "2026-12-03",
+      "kind": "day",
+      "start": "2026-12-02"
+    },
+    {
+      "text": "Chốt ngày 31/12",
+      "ref": "2026-12-03",
+      "kind": "day",
+      "start": "2025-12-31"
+    },
+    {
+      "text": "QUÝ 4/2026",
+      "ref": "2026-12-03",
+      "kind": "quarter",
+      "start": "2026-10-01"
+    },
+    {
+      "text": "Kết quả Q3 2026",
+      "ref": "2026-12-03",
+      "kind": "quarter",
+      "start": "2026-07-01"
+    },
+    {
+      "text": "Quý 4 năm 2025",
+      "ref": "2026-12-03",
+      "kind": "quarter",
+      "start": "2025-10-01"
+    },
+    {
+      "text": "Ngày 31/02/2026",
+      "ref": "2026-12-03",
+      "none": true
+    },
+    {
+      "text": "Tháng 13/2026",
+      "ref": "2026-12-03",
+      "none": true
+    },
+    {
+      "text": "Báo cáo hằng ngày",
+      "ref": "2026-12-03",
+      "none": true
+    },
+    {
+      "text": "Mã đơn 123",
+      "ref": "2026-12-03",
+      "none": true
+    }
   ],
   "conversions": [
-    { "value": "3718.4", "from": "tr", "to": "tỷ", "result": "3.7184" },
-    { "value": "3718.4", "from": "tr", "to": "tr", "result": "3718.4" },
-    { "value": "1.2", "from": "tỷ", "to": "tr", "result": "1200" },
-    { "value": "850", "from": "k", "to": "", "result": "850000" },
-    { "value": "850", "from": "k", "to": "tr", "result": "0.85" },
-    { "value": "-3", "from": "", "to": "k", "result": "-0.003" },
-    { "value": "0.5", "from": "tr", "to": "đơn", "result": "500000" },
-    { "value": "41", "from": "%", "to": "%", "result": "57" },
-    { "value": "12", "from": "", "to": "%", "result": "12" },
-    { "value": "12", "from": "tr", "to": "%", "error": true },
-    { "value": "12", "from": "%", "to": "tr", "error": true }
+    {
+      "value": "3718.4",
+      "from": "tr",
+      "to": "tỷ",
+      "result": "3.7184"
+    },
+    {
+      "value": "3718.4",
+      "from": "tr",
+      "to": "tr",
+      "result": "3718.4"
+    },
+    {
+      "value": "1.2",
+      "from": "tỷ",
+      "to": "tr",
+      "result": "1200"
+    },
+    {
+      "value": "850",
+      "from": "k",
+      "to": "",
+      "result": "850000"
+    },
+    {
+      "value": "850",
+      "from": "k",
+      "to": "tr",
+      "result": "0.85"
+    },
+    {
+      "value": "-3",
+      "from": "",
+      "to": "k",
+      "result": "-0.003"
+    },
+    {
+      "value": "0.5",
+      "from": "tr",
+      "to": "đơn",
+      "result": "500000"
+    },
+    {
+      "value": "41",
+      "from": "%",
+      "to": "%",
+      "result": "41"
+    },
+    {
+      "value": "12",
+      "from": "",
+      "to": "%",
+      "result": "12"
+    },
+    {
+      "value": "12",
+      "from": "tr",
+      "to": "%",
+      "error": true
+    },
+    {
+      "value": "12",
+      "from": "%",
+      "to": "tr",
+      "error": true
+    }
   ],
   "align": [
-    { "date": "2026-11-25", "period": "day", "start": "2026-11-25" },
-    { "date": "2026-11-25", "period": "week", "start": "2026-11-23" },
-    { "date": "2026-11-23", "period": "week", "start": "2026-11-23" },
-    { "date": "2026-11-29", "period": "week", "start": "2026-11-23" },
-    { "date": "2026-11-25", "period": "month", "start": "2026-11-01" },
-    { "date": "2026-11-25", "period": "quarter", "start": "2026-10-01" },
-    { "date": "2026-02-14", "period": "quarter", "start": "2026-01-01" },
-    { "date": "2026-11-25", "period": "point", "start": "2026-11-25" }
+    {
+      "date": "2026-11-25",
+      "period": "day",
+      "start": "2026-11-25"
+    },
+    {
+      "date": "2026-11-25",
+      "period": "week",
+      "start": "2026-11-23"
+    },
+    {
+      "date": "2026-11-23",
+      "period": "week",
+      "start": "2026-11-23"
+    },
+    {
+      "date": "2026-11-29",
+      "period": "week",
+      "start": "2026-11-23"
+    },
+    {
+      "date": "2026-11-25",
+      "period": "month",
+      "start": "2026-11-01"
+    },
+    {
+      "date": "2026-11-25",
+      "period": "quarter",
+      "start": "2026-10-01"
+    },
+    {
+      "date": "2026-02-14",
+      "period": "quarter",
+      "start": "2026-01-01"
+    },
+    {
+      "date": "2026-11-25",
+      "period": "point",
+      "start": "2026-11-25"
+    }
+  ],
+  "templates": [
+    {
+      "name": "weekly report",
+      "sample": "📊 KPI THÁNG 11/2026\n• Doanh thu: 3.718,4 tr (+41%)\n• Thực tế / kế hoạch: 512 tr / 498 tr\n• Khách mới → ròng +17\nGhi chú: số tạm tính",
+      "marks": [
+        {
+          "key": "revenue",
+          "needle": "3.718,4"
+        },
+        {
+          "key": "actual",
+          "needle": "512"
+        },
+        {
+          "key": "plan",
+          "needle": "498"
+        },
+        {
+          "key": "net_new",
+          "needle": "+17"
+        }
+      ],
+      "fields": [
+        {
+          "key": "revenue",
+          "anchor": "doanh thu",
+          "block": "kpi tháng",
+          "index": 0,
+          "unit": "tr"
+        },
+        {
+          "key": "actual",
+          "anchor": "thực tế kế hoạch",
+          "block": "kpi tháng",
+          "index": 0,
+          "unit": "tr"
+        },
+        {
+          "key": "plan",
+          "anchor": "thực tế kế hoạch",
+          "block": "kpi tháng",
+          "index": 1,
+          "unit": "tr"
+        },
+        {
+          "key": "net_new",
+          "anchor": "khách mới ròng",
+          "block": "kpi tháng",
+          "index": 0,
+          "unit": ""
+        }
+      ],
+      "ref": "2026-12-03",
+      "reads": [
+        {
+          "text": "📊 KPI THÁNG 12/2026\n• Doanh thu: 3.100 (+5%)\n• Thực tế / kế hoạch: 1,2 tỷ / 980 tr\n• Khách mới → ròng -4",
+          "status": "read",
+          "values": [
+            {
+              "key": "revenue",
+              "value": "3100",
+              "unit": "tr",
+              "period": "2026-12-01"
+            },
+            {
+              "key": "actual",
+              "value": "1.2",
+              "unit": "tỷ",
+              "period": "2026-12-01"
+            },
+            {
+              "key": "plan",
+              "value": "980",
+              "unit": "tr",
+              "period": "2026-12-01"
+            },
+            {
+              "key": "net_new",
+              "value": "-4",
+              "unit": "",
+              "period": "2026-12-01"
+            }
+          ],
+          "missing": []
+        },
+        {
+          "text": "KPI THÁNG 12/2026\n• Doanh thu: 3.100",
+          "status": "unmatched",
+          "values": [
+            {
+              "key": "revenue",
+              "value": "3100",
+              "unit": "tr",
+              "period": "2026-12-01"
+            }
+          ],
+          "missing": [
+            "thực tế kế hoạch",
+            "khách mới ròng"
+          ]
+        },
+        {
+          "text": "Chúc cả nhà cuối tuần vui vẻ, 2 ngày nghỉ nhé",
+          "status": "ignored",
+          "values": [],
+          "missing": [
+            "doanh thu",
+            "thực tế kế hoạch",
+            "khách mới ròng"
+          ]
+        },
+        {
+          "text": "CHI NHÁNH 12/2026\n• Doanh thu: 3.100",
+          "status": "ignored",
+          "values": [],
+          "missing": [
+            "doanh thu",
+            "thực tế kế hoạch",
+            "khách mới ròng"
+          ]
+        },
+        {
+          "text": "KPI THÁNG\n• Doanh thu: 5 tr\n• Thực tế / kế hoạch: 1 / 2\n• Khách mới → ròng 0",
+          "status": "read",
+          "values": [
+            {
+              "key": "revenue",
+              "value": "5",
+              "unit": "tr",
+              "period": ""
+            },
+            {
+              "key": "actual",
+              "value": "1",
+              "unit": "tr",
+              "period": ""
+            },
+            {
+              "key": "plan",
+              "value": "2",
+              "unit": "tr",
+              "period": ""
+            },
+            {
+              "key": "net_new",
+              "value": "0",
+              "unit": "",
+              "period": ""
+            }
+          ],
+          "missing": []
+        }
+      ]
+    },
+    {
+      "name": "no words before the number",
+      "sample": "12 người mới",
+      "marks": [
+        {
+          "key": "a",
+          "needle": "12"
+        }
+      ],
+      "error": true
+    },
+    {
+      "name": "a mark on no number",
+      "sample": "📊 KPI THÁNG 11/2026\n• Doanh thu: 3.718,4 tr (+41%)\n• Thực tế / kế hoạch: 512 tr / 498 tr\n• Khách mới → ròng +17\nGhi chú: số tạm tính",
+      "marks": [
+        {
+          "key": "a",
+          "needle": "Doanh"
+        }
+      ],
+      "error": true
+    },
+    {
+      "name": "a date",
+      "sample": "📊 KPI THÁNG 11/2026\n• Doanh thu: 3.718,4 tr (+41%)\n• Thực tế / kế hoạch: 512 tr / 498 tr\n• Khách mới → ròng +17\nGhi chú: số tạm tính",
+      "marks": [
+        {
+          "key": "a",
+          "needle": "11/2026"
+        }
+      ],
+      "error": true
+    },
+    {
+      "name": "the same number twice",
+      "sample": "📊 KPI THÁNG 11/2026\n• Doanh thu: 3.718,4 tr (+41%)\n• Thực tế / kế hoạch: 512 tr / 498 tr\n• Khách mới → ròng +17\nGhi chú: số tạm tính",
+      "marks": [
+        {
+          "key": "a",
+          "needle": "512"
+        },
+        {
+          "key": "b",
+          "needle": "512"
+        }
+      ],
+      "error": true
+    },
+    {
+      "name": "a bad key",
+      "sample": "📊 KPI THÁNG 11/2026\n• Doanh thu: 3.718,4 tr (+41%)\n• Thực tế / kế hoạch: 512 tr / 498 tr\n• Khách mới → ròng +17\nGhi chú: số tạm tính",
+      "marks": [
+        {
+          "key": "Bad Key",
+          "needle": "512"
+        }
+      ],
+      "error": true
+    }
   ]
 }

@@ -37,6 +37,7 @@ import (
 //	sessions.json           devices signed in (user agent, IP, dates)
 //	bots.json               bots they own (never a token)
 //	reply_assistant.json    contact profiles, open items, reply analyses
+//	metrics.json            metric boards (ADR 0036), no secrets
 //	                        and what they did with the drafts
 //	chats.json              every chat they are or were in
 //	messages/<chat>.json    the messages they sent there (saved chat:
@@ -419,6 +420,9 @@ func (w *exportWriter) write() error {
 	if err := w.writeReplyAssistant(); err != nil {
 		return err
 	}
+	if err := w.writeMetrics(); err != nil {
+		return err
+	}
 	for i := range chats {
 		n, err := w.writeMessagesJSON(&chats[i])
 		if err != nil {
@@ -458,6 +462,7 @@ func (w *exportWriter) writeReadme() error {
 		"sessions.json: các thiết bị đã đăng nhập.",
 		"bots.json: bot của bạn (không có token).",
 		"reply_assistant.json: hồ sơ Danh bạ Telegram/Zalo, việc còn mở, bản phân tích trả lời, nháp bạn đã dùng, cài đặt và lời dặn cho AI của từng chat.",
+		"metrics.json: bảng số liệu của bạn: bảng, nguồn (không có token webhook), mẫu đọc, chỉ số, giá trị và lần sửa, lệch giữa nguồn, cảnh báo, bản phân tích và đề xuất; mục đã đọc chỉ có tham chiếu tới tin, không có nội dung tin.",
 		"chats.json: các chat bạn đang hoặc đã tham gia.",
 		"messages/<chat>.json và chats/<chat>.html: tin bạn đã gửi trong từng chat.",
 		"media/: file đính kèm tin bạn gửi (file vượt giới hạn dung lượng có included=false).",

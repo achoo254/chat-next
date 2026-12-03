@@ -37,6 +37,8 @@ const SharedMediaView = lazy(() => sharedChunk().then((m) => ({ default: m.Share
 const BotManageRow = lazy(() => import("../bots/bot-chat.tsx").then((m) => ({ default: m.BotManageRow })));
 const BotDescriptionSection = lazy(() => import("../bots/bot-chat.tsx").then((m) => ({ default: m.BotDescriptionSection })));
 const ChatAiForm = lazy(() => import("./chat-ai-form.tsx"));
+// The group's «Nguồn dữ liệu» (metric boards), only where they show for the user.
+import { ChatSourceSlot } from "../../metrics/chat-metrics.tsx";
 const BridgeChatTools = lazy(() => import("../settings/bridge-chat-tools.tsx").then((m) => ({ default: m.BridgeChatTools })));
 
 /** Members shown in the column; "Xem tất cả" opens the rest. */
@@ -481,6 +483,7 @@ function GroupInfo({ chat, onShared }: { chat: Chat; onShared: (tab: SharedTab) 
 					</Link>
 				</div>
 			)}
+			{!chat.left && !channel && <ChatSourceSlot chatId={chat.id} />}
 			<div className="info-sec">
 				{!chat.left && (
 					<button type="button" className="row link-row danger" onClick={() => ui.dialog.set({ kind: "leave", chatId: chat.id })}>

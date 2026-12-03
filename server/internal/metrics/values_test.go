@@ -489,8 +489,8 @@ func TestBindings(t *testing.T) {
 		t.Fatalf("%d old values kept", n)
 	}
 	f.pass()
-	// The field was read bare: 23 converts into the metric's unit (tr).
-	if list, _, _ := f.svc.ListPoints(f.ctx, f.a, PointFilter{BoardID: board.ID}); len(list) != 1 || list[0].Value != "0.000023" {
+	// The field was read bare: 17 converts into the metric's unit (tr).
+	if list, _, _ := f.svc.ListPoints(f.ctx, f.a, PointFilter{BoardID: board.ID}); len(list) != 1 || list[0].Value != "0.000017" {
 		t.Fatalf("value after rebinding: %+v", list)
 	}
 	unbound, err := f.svc.DeleteBinding(f.ctx, f.a, m.ID, src.ID)

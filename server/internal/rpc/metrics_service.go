@@ -191,9 +191,16 @@ func (s *metricsService) ListMetricSources(ctx context.Context, req *connect.Req
 		if err != nil {
 			return nil, err
 		}
+		counts, err := s.metrics.SourceCounts(ctx, userID, msg.GetBoardId())
+		if err != nil {
+			return nil, err
+		}
 		out := &appv1.ListMetricSourcesResponse{Sources: make([]*appv1.MetricSource, 0, len(list))}
 		for _, src := range list {
-			out.Sources = append(out.Sources, metricSourcePB(src))
+			pb := metricSourcePB(src)
+			c := counts[src.ID]
+			pb.TemplateCount, pb.MetricCount, pb.UnmatchedCount = c.Templates, c.Metrics, c.Unmatched
+			out.Sources = append(out.Sources, pb)
 		}
 		return out, nil
 	})

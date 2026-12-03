@@ -1,0 +1,5 @@
+/* The chip under a message a metric source of the user read (metric-chip.tsx). */
+.metric-chip { display: inline-flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); padding: 2px var(--space-2); border: 0; border-radius: var(--radius-full); background: var(--c-surface-subtle); color: var(--c-success-text); font: inherit; font-size: 0.75rem; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.metric-chip.unmatched { color: var(--c-warning-text); }
+.metric-chip:hover { background: var(--c-hover); }
+@media (max-width: 760px), (pointer: coarse) { .metric-chip { min-height: 32px; } }

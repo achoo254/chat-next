@@ -105,6 +105,33 @@ const (
 	// MetricsServiceUpdateMetricBoardSettingsProcedure is the fully-qualified name of the
 	// MetricsService's UpdateMetricBoardSettings RPC.
 	MetricsServiceUpdateMetricBoardSettingsProcedure = "/app.v1.MetricsService/UpdateMetricBoardSettings"
+	// MetricsServiceSetMetricSourcePausedProcedure is the fully-qualified name of the MetricsService's
+	// SetMetricSourcePaused RPC.
+	MetricsServiceSetMetricSourcePausedProcedure = "/app.v1.MetricsService/SetMetricSourcePaused"
+	// MetricsServiceDeleteMetricSourceProcedure is the fully-qualified name of the MetricsService's
+	// DeleteMetricSource RPC.
+	MetricsServiceDeleteMetricSourceProcedure = "/app.v1.MetricsService/DeleteMetricSource"
+	// MetricsServiceListMetricSourceChatsProcedure is the fully-qualified name of the MetricsService's
+	// ListMetricSourceChats RPC.
+	MetricsServiceListMetricSourceChatsProcedure = "/app.v1.MetricsService/ListMetricSourceChats"
+	// MetricsServiceGetMetricMessageReadsProcedure is the fully-qualified name of the MetricsService's
+	// GetMetricMessageReads RPC.
+	MetricsServiceGetMetricMessageReadsProcedure = "/app.v1.MetricsService/GetMetricMessageReads"
+	// MetricsServiceGetMetricSeriesProcedure is the fully-qualified name of the MetricsService's
+	// GetMetricSeries RPC.
+	MetricsServiceGetMetricSeriesProcedure = "/app.v1.MetricsService/GetMetricSeries"
+	// MetricsServiceReorderBoardMetricsProcedure is the fully-qualified name of the MetricsService's
+	// ReorderBoardMetrics RPC.
+	MetricsServiceReorderBoardMetricsProcedure = "/app.v1.MetricsService/ReorderBoardMetrics"
+	// MetricsServiceListMetricAnalysesProcedure is the fully-qualified name of the MetricsService's
+	// ListMetricAnalyses RPC.
+	MetricsServiceListMetricAnalysesProcedure = "/app.v1.MetricsService/ListMetricAnalyses"
+	// MetricsServiceSetMetricSuggestionStatusProcedure is the fully-qualified name of the
+	// MetricsService's SetMetricSuggestionStatus RPC.
+	MetricsServiceSetMetricSuggestionStatusProcedure = "/app.v1.MetricsService/SetMetricSuggestionStatus"
+	// MetricsServiceRequestMetricAnalysisProcedure is the fully-qualified name of the MetricsService's
+	// RequestMetricAnalysis RPC.
+	MetricsServiceRequestMetricAnalysisProcedure = "/app.v1.MetricsService/RequestMetricAnalysis"
 )
 
 // MetricsServiceClient is a client for the app.v1.MetricsService service.
@@ -167,6 +194,29 @@ type MetricsServiceClient interface {
 	ListMetricAlerts(context.Context, *connect.Request[v1.ListMetricAlertsRequest]) (*connect.Response[v1.ListMetricAlertsResponse], error)
 	GetMetricBoardSettings(context.Context, *connect.Request[v1.GetMetricBoardSettingsRequest]) (*connect.Response[v1.GetMetricBoardSettingsResponse], error)
 	UpdateMetricBoardSettings(context.Context, *connect.Request[v1.UpdateMetricBoardSettingsRequest]) (*connect.Response[v1.UpdateMetricBoardSettingsResponse], error)
+	// Pauses or resumes a source; a resumed source reads what it missed.
+	SetMetricSourcePaused(context.Context, *connect.Request[v1.SetMetricSourcePausedRequest]) (*connect.Response[v1.SetMetricSourcePausedResponse], error)
+	// Removes a source with its templates, items and values; the messages in
+	// the chat stay.
+	DeleteMetricSource(context.Context, *connect.Request[v1.DeleteMetricSourceRequest]) (*connect.Response[v1.DeleteMetricSourceResponse], error)
+	// The chats the user's sources read, on every board (the chat screens:
+	// the chip under messages, the group's info panel).
+	ListMetricSourceChats(context.Context, *connect.Request[v1.ListMetricSourceChatsRequest]) (*connect.Response[v1.ListMetricSourceChatsResponse], error)
+	// How the user's own sources read messages of a chat (the chip); messages
+	// no source of theirs read are left out.
+	GetMetricMessageReads(context.Context, *connect.Request[v1.GetMetricMessageReadsRequest]) (*connect.Response[v1.GetMetricMessageReadsResponse], error)
+	// A metric's values period by period inside a view period and the one
+	// before (the chart).
+	GetMetricSeries(context.Context, *connect.Request[v1.GetMetricSeriesRequest]) (*connect.Response[v1.GetMetricSeriesResponse], error)
+	// Sets the order of a board's metrics (the tiles the user dragged).
+	ReorderBoardMetrics(context.Context, *connect.Request[v1.ReorderBoardMetricsRequest]) (*connect.Response[v1.ReorderBoardMetricsResponse], error)
+	// The AI analyses of a board (written by the user's machine) with their
+	// suggestions, the latest period first.
+	ListMetricAnalyses(context.Context, *connect.Request[v1.ListMetricAnalysesRequest]) (*connect.Response[v1.ListMetricAnalysesResponse], error)
+	SetMetricSuggestionStatus(context.Context, *connect.Request[v1.SetMetricSuggestionStatusRequest]) (*connect.Response[v1.SetMetricSuggestionStatusResponse], error)
+	// Asks for an analysis now; the user's machine picks it up (the server
+	// never runs an AI).
+	RequestMetricAnalysis(context.Context, *connect.Request[v1.RequestMetricAnalysisRequest]) (*connect.Response[v1.RequestMetricAnalysisResponse], error)
 }
 
 // NewMetricsServiceClient constructs a client for the app.v1.MetricsService service. By default, it
@@ -324,6 +374,60 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(metricsServiceMethods.ByName("UpdateMetricBoardSettings")),
 			connect.WithClientOptions(opts...),
 		),
+		setMetricSourcePaused: connect.NewClient[v1.SetMetricSourcePausedRequest, v1.SetMetricSourcePausedResponse](
+			httpClient,
+			baseURL+MetricsServiceSetMetricSourcePausedProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("SetMetricSourcePaused")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteMetricSource: connect.NewClient[v1.DeleteMetricSourceRequest, v1.DeleteMetricSourceResponse](
+			httpClient,
+			baseURL+MetricsServiceDeleteMetricSourceProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("DeleteMetricSource")),
+			connect.WithClientOptions(opts...),
+		),
+		listMetricSourceChats: connect.NewClient[v1.ListMetricSourceChatsRequest, v1.ListMetricSourceChatsResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricSourceChatsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricSourceChats")),
+			connect.WithClientOptions(opts...),
+		),
+		getMetricMessageReads: connect.NewClient[v1.GetMetricMessageReadsRequest, v1.GetMetricMessageReadsResponse](
+			httpClient,
+			baseURL+MetricsServiceGetMetricMessageReadsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("GetMetricMessageReads")),
+			connect.WithClientOptions(opts...),
+		),
+		getMetricSeries: connect.NewClient[v1.GetMetricSeriesRequest, v1.GetMetricSeriesResponse](
+			httpClient,
+			baseURL+MetricsServiceGetMetricSeriesProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("GetMetricSeries")),
+			connect.WithClientOptions(opts...),
+		),
+		reorderBoardMetrics: connect.NewClient[v1.ReorderBoardMetricsRequest, v1.ReorderBoardMetricsResponse](
+			httpClient,
+			baseURL+MetricsServiceReorderBoardMetricsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ReorderBoardMetrics")),
+			connect.WithClientOptions(opts...),
+		),
+		listMetricAnalyses: connect.NewClient[v1.ListMetricAnalysesRequest, v1.ListMetricAnalysesResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricAnalysesProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricAnalyses")),
+			connect.WithClientOptions(opts...),
+		),
+		setMetricSuggestionStatus: connect.NewClient[v1.SetMetricSuggestionStatusRequest, v1.SetMetricSuggestionStatusResponse](
+			httpClient,
+			baseURL+MetricsServiceSetMetricSuggestionStatusProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("SetMetricSuggestionStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		requestMetricAnalysis: connect.NewClient[v1.RequestMetricAnalysisRequest, v1.RequestMetricAnalysisResponse](
+			httpClient,
+			baseURL+MetricsServiceRequestMetricAnalysisProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("RequestMetricAnalysis")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -353,6 +457,15 @@ type metricsServiceClient struct {
 	listMetricAlerts          *connect.Client[v1.ListMetricAlertsRequest, v1.ListMetricAlertsResponse]
 	getMetricBoardSettings    *connect.Client[v1.GetMetricBoardSettingsRequest, v1.GetMetricBoardSettingsResponse]
 	updateMetricBoardSettings *connect.Client[v1.UpdateMetricBoardSettingsRequest, v1.UpdateMetricBoardSettingsResponse]
+	setMetricSourcePaused     *connect.Client[v1.SetMetricSourcePausedRequest, v1.SetMetricSourcePausedResponse]
+	deleteMetricSource        *connect.Client[v1.DeleteMetricSourceRequest, v1.DeleteMetricSourceResponse]
+	listMetricSourceChats     *connect.Client[v1.ListMetricSourceChatsRequest, v1.ListMetricSourceChatsResponse]
+	getMetricMessageReads     *connect.Client[v1.GetMetricMessageReadsRequest, v1.GetMetricMessageReadsResponse]
+	getMetricSeries           *connect.Client[v1.GetMetricSeriesRequest, v1.GetMetricSeriesResponse]
+	reorderBoardMetrics       *connect.Client[v1.ReorderBoardMetricsRequest, v1.ReorderBoardMetricsResponse]
+	listMetricAnalyses        *connect.Client[v1.ListMetricAnalysesRequest, v1.ListMetricAnalysesResponse]
+	setMetricSuggestionStatus *connect.Client[v1.SetMetricSuggestionStatusRequest, v1.SetMetricSuggestionStatusResponse]
+	requestMetricAnalysis     *connect.Client[v1.RequestMetricAnalysisRequest, v1.RequestMetricAnalysisResponse]
 }
 
 // GetMetricsStatus calls app.v1.MetricsService.GetMetricsStatus.
@@ -475,6 +588,51 @@ func (c *metricsServiceClient) UpdateMetricBoardSettings(ctx context.Context, re
 	return c.updateMetricBoardSettings.CallUnary(ctx, req)
 }
 
+// SetMetricSourcePaused calls app.v1.MetricsService.SetMetricSourcePaused.
+func (c *metricsServiceClient) SetMetricSourcePaused(ctx context.Context, req *connect.Request[v1.SetMetricSourcePausedRequest]) (*connect.Response[v1.SetMetricSourcePausedResponse], error) {
+	return c.setMetricSourcePaused.CallUnary(ctx, req)
+}
+
+// DeleteMetricSource calls app.v1.MetricsService.DeleteMetricSource.
+func (c *metricsServiceClient) DeleteMetricSource(ctx context.Context, req *connect.Request[v1.DeleteMetricSourceRequest]) (*connect.Response[v1.DeleteMetricSourceResponse], error) {
+	return c.deleteMetricSource.CallUnary(ctx, req)
+}
+
+// ListMetricSourceChats calls app.v1.MetricsService.ListMetricSourceChats.
+func (c *metricsServiceClient) ListMetricSourceChats(ctx context.Context, req *connect.Request[v1.ListMetricSourceChatsRequest]) (*connect.Response[v1.ListMetricSourceChatsResponse], error) {
+	return c.listMetricSourceChats.CallUnary(ctx, req)
+}
+
+// GetMetricMessageReads calls app.v1.MetricsService.GetMetricMessageReads.
+func (c *metricsServiceClient) GetMetricMessageReads(ctx context.Context, req *connect.Request[v1.GetMetricMessageReadsRequest]) (*connect.Response[v1.GetMetricMessageReadsResponse], error) {
+	return c.getMetricMessageReads.CallUnary(ctx, req)
+}
+
+// GetMetricSeries calls app.v1.MetricsService.GetMetricSeries.
+func (c *metricsServiceClient) GetMetricSeries(ctx context.Context, req *connect.Request[v1.GetMetricSeriesRequest]) (*connect.Response[v1.GetMetricSeriesResponse], error) {
+	return c.getMetricSeries.CallUnary(ctx, req)
+}
+
+// ReorderBoardMetrics calls app.v1.MetricsService.ReorderBoardMetrics.
+func (c *metricsServiceClient) ReorderBoardMetrics(ctx context.Context, req *connect.Request[v1.ReorderBoardMetricsRequest]) (*connect.Response[v1.ReorderBoardMetricsResponse], error) {
+	return c.reorderBoardMetrics.CallUnary(ctx, req)
+}
+
+// ListMetricAnalyses calls app.v1.MetricsService.ListMetricAnalyses.
+func (c *metricsServiceClient) ListMetricAnalyses(ctx context.Context, req *connect.Request[v1.ListMetricAnalysesRequest]) (*connect.Response[v1.ListMetricAnalysesResponse], error) {
+	return c.listMetricAnalyses.CallUnary(ctx, req)
+}
+
+// SetMetricSuggestionStatus calls app.v1.MetricsService.SetMetricSuggestionStatus.
+func (c *metricsServiceClient) SetMetricSuggestionStatus(ctx context.Context, req *connect.Request[v1.SetMetricSuggestionStatusRequest]) (*connect.Response[v1.SetMetricSuggestionStatusResponse], error) {
+	return c.setMetricSuggestionStatus.CallUnary(ctx, req)
+}
+
+// RequestMetricAnalysis calls app.v1.MetricsService.RequestMetricAnalysis.
+func (c *metricsServiceClient) RequestMetricAnalysis(ctx context.Context, req *connect.Request[v1.RequestMetricAnalysisRequest]) (*connect.Response[v1.RequestMetricAnalysisResponse], error) {
+	return c.requestMetricAnalysis.CallUnary(ctx, req)
+}
+
 // MetricsServiceHandler is an implementation of the app.v1.MetricsService service.
 type MetricsServiceHandler interface {
 	// Whether metric boards are open to this user here.
@@ -535,6 +693,29 @@ type MetricsServiceHandler interface {
 	ListMetricAlerts(context.Context, *connect.Request[v1.ListMetricAlertsRequest]) (*connect.Response[v1.ListMetricAlertsResponse], error)
 	GetMetricBoardSettings(context.Context, *connect.Request[v1.GetMetricBoardSettingsRequest]) (*connect.Response[v1.GetMetricBoardSettingsResponse], error)
 	UpdateMetricBoardSettings(context.Context, *connect.Request[v1.UpdateMetricBoardSettingsRequest]) (*connect.Response[v1.UpdateMetricBoardSettingsResponse], error)
+	// Pauses or resumes a source; a resumed source reads what it missed.
+	SetMetricSourcePaused(context.Context, *connect.Request[v1.SetMetricSourcePausedRequest]) (*connect.Response[v1.SetMetricSourcePausedResponse], error)
+	// Removes a source with its templates, items and values; the messages in
+	// the chat stay.
+	DeleteMetricSource(context.Context, *connect.Request[v1.DeleteMetricSourceRequest]) (*connect.Response[v1.DeleteMetricSourceResponse], error)
+	// The chats the user's sources read, on every board (the chat screens:
+	// the chip under messages, the group's info panel).
+	ListMetricSourceChats(context.Context, *connect.Request[v1.ListMetricSourceChatsRequest]) (*connect.Response[v1.ListMetricSourceChatsResponse], error)
+	// How the user's own sources read messages of a chat (the chip); messages
+	// no source of theirs read are left out.
+	GetMetricMessageReads(context.Context, *connect.Request[v1.GetMetricMessageReadsRequest]) (*connect.Response[v1.GetMetricMessageReadsResponse], error)
+	// A metric's values period by period inside a view period and the one
+	// before (the chart).
+	GetMetricSeries(context.Context, *connect.Request[v1.GetMetricSeriesRequest]) (*connect.Response[v1.GetMetricSeriesResponse], error)
+	// Sets the order of a board's metrics (the tiles the user dragged).
+	ReorderBoardMetrics(context.Context, *connect.Request[v1.ReorderBoardMetricsRequest]) (*connect.Response[v1.ReorderBoardMetricsResponse], error)
+	// The AI analyses of a board (written by the user's machine) with their
+	// suggestions, the latest period first.
+	ListMetricAnalyses(context.Context, *connect.Request[v1.ListMetricAnalysesRequest]) (*connect.Response[v1.ListMetricAnalysesResponse], error)
+	SetMetricSuggestionStatus(context.Context, *connect.Request[v1.SetMetricSuggestionStatusRequest]) (*connect.Response[v1.SetMetricSuggestionStatusResponse], error)
+	// Asks for an analysis now; the user's machine picks it up (the server
+	// never runs an AI).
+	RequestMetricAnalysis(context.Context, *connect.Request[v1.RequestMetricAnalysisRequest]) (*connect.Response[v1.RequestMetricAnalysisResponse], error)
 }
 
 // NewMetricsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -688,6 +869,60 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 		connect.WithSchema(metricsServiceMethods.ByName("UpdateMetricBoardSettings")),
 		connect.WithHandlerOptions(opts...),
 	)
+	metricsServiceSetMetricSourcePausedHandler := connect.NewUnaryHandler(
+		MetricsServiceSetMetricSourcePausedProcedure,
+		svc.SetMetricSourcePaused,
+		connect.WithSchema(metricsServiceMethods.ByName("SetMetricSourcePaused")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceDeleteMetricSourceHandler := connect.NewUnaryHandler(
+		MetricsServiceDeleteMetricSourceProcedure,
+		svc.DeleteMetricSource,
+		connect.WithSchema(metricsServiceMethods.ByName("DeleteMetricSource")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListMetricSourceChatsHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricSourceChatsProcedure,
+		svc.ListMetricSourceChats,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricSourceChats")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceGetMetricMessageReadsHandler := connect.NewUnaryHandler(
+		MetricsServiceGetMetricMessageReadsProcedure,
+		svc.GetMetricMessageReads,
+		connect.WithSchema(metricsServiceMethods.ByName("GetMetricMessageReads")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceGetMetricSeriesHandler := connect.NewUnaryHandler(
+		MetricsServiceGetMetricSeriesProcedure,
+		svc.GetMetricSeries,
+		connect.WithSchema(metricsServiceMethods.ByName("GetMetricSeries")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceReorderBoardMetricsHandler := connect.NewUnaryHandler(
+		MetricsServiceReorderBoardMetricsProcedure,
+		svc.ReorderBoardMetrics,
+		connect.WithSchema(metricsServiceMethods.ByName("ReorderBoardMetrics")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListMetricAnalysesHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricAnalysesProcedure,
+		svc.ListMetricAnalyses,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricAnalyses")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceSetMetricSuggestionStatusHandler := connect.NewUnaryHandler(
+		MetricsServiceSetMetricSuggestionStatusProcedure,
+		svc.SetMetricSuggestionStatus,
+		connect.WithSchema(metricsServiceMethods.ByName("SetMetricSuggestionStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceRequestMetricAnalysisHandler := connect.NewUnaryHandler(
+		MetricsServiceRequestMetricAnalysisProcedure,
+		svc.RequestMetricAnalysis,
+		connect.WithSchema(metricsServiceMethods.ByName("RequestMetricAnalysis")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.MetricsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MetricsServiceGetMetricsStatusProcedure:
@@ -738,6 +973,24 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 			metricsServiceGetMetricBoardSettingsHandler.ServeHTTP(w, r)
 		case MetricsServiceUpdateMetricBoardSettingsProcedure:
 			metricsServiceUpdateMetricBoardSettingsHandler.ServeHTTP(w, r)
+		case MetricsServiceSetMetricSourcePausedProcedure:
+			metricsServiceSetMetricSourcePausedHandler.ServeHTTP(w, r)
+		case MetricsServiceDeleteMetricSourceProcedure:
+			metricsServiceDeleteMetricSourceHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricSourceChatsProcedure:
+			metricsServiceListMetricSourceChatsHandler.ServeHTTP(w, r)
+		case MetricsServiceGetMetricMessageReadsProcedure:
+			metricsServiceGetMetricMessageReadsHandler.ServeHTTP(w, r)
+		case MetricsServiceGetMetricSeriesProcedure:
+			metricsServiceGetMetricSeriesHandler.ServeHTTP(w, r)
+		case MetricsServiceReorderBoardMetricsProcedure:
+			metricsServiceReorderBoardMetricsHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricAnalysesProcedure:
+			metricsServiceListMetricAnalysesHandler.ServeHTTP(w, r)
+		case MetricsServiceSetMetricSuggestionStatusProcedure:
+			metricsServiceSetMetricSuggestionStatusHandler.ServeHTTP(w, r)
+		case MetricsServiceRequestMetricAnalysisProcedure:
+			metricsServiceRequestMetricAnalysisHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -841,4 +1094,40 @@ func (UnimplementedMetricsServiceHandler) GetMetricBoardSettings(context.Context
 
 func (UnimplementedMetricsServiceHandler) UpdateMetricBoardSettings(context.Context, *connect.Request[v1.UpdateMetricBoardSettingsRequest]) (*connect.Response[v1.UpdateMetricBoardSettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.UpdateMetricBoardSettings is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) SetMetricSourcePaused(context.Context, *connect.Request[v1.SetMetricSourcePausedRequest]) (*connect.Response[v1.SetMetricSourcePausedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.SetMetricSourcePaused is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) DeleteMetricSource(context.Context, *connect.Request[v1.DeleteMetricSourceRequest]) (*connect.Response[v1.DeleteMetricSourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.DeleteMetricSource is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricSourceChats(context.Context, *connect.Request[v1.ListMetricSourceChatsRequest]) (*connect.Response[v1.ListMetricSourceChatsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricSourceChats is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) GetMetricMessageReads(context.Context, *connect.Request[v1.GetMetricMessageReadsRequest]) (*connect.Response[v1.GetMetricMessageReadsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.GetMetricMessageReads is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) GetMetricSeries(context.Context, *connect.Request[v1.GetMetricSeriesRequest]) (*connect.Response[v1.GetMetricSeriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.GetMetricSeries is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ReorderBoardMetrics(context.Context, *connect.Request[v1.ReorderBoardMetricsRequest]) (*connect.Response[v1.ReorderBoardMetricsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ReorderBoardMetrics is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricAnalyses(context.Context, *connect.Request[v1.ListMetricAnalysesRequest]) (*connect.Response[v1.ListMetricAnalysesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricAnalyses is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) SetMetricSuggestionStatus(context.Context, *connect.Request[v1.SetMetricSuggestionStatusRequest]) (*connect.Response[v1.SetMetricSuggestionStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.SetMetricSuggestionStatus is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) RequestMetricAnalysis(context.Context, *connect.Request[v1.RequestMetricAnalysisRequest]) (*connect.Response[v1.RequestMetricAnalysisResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.RequestMetricAnalysis is not implemented"))
 }

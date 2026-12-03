@@ -32,6 +32,8 @@ import { openAiPanel, useUi, type MenuAnchor } from "./ui-context.tsx";
 import { putQuickCommand } from "./quick-commands.ts";
 import { useKbAccess } from "../../kb/kb-gate.ts";
 import { requestKbSave } from "../../kb/kb-save-host.tsx";
+import { useMetricsVisible } from "../../metrics/metrics-gate.ts";
+import { requestAddSource } from "../../metrics/metrics-host.tsx";
 
 /** The files Knowledge keeps (kb.proto SaveKbFromMessage); a message with another file saves its text only. */
 const KB_FILE = /\.(?:pdf|docx|xlsx|pptx|md)$/i;
@@ -159,6 +161,7 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readO
 	const ui = useUi();
 	const { store, source, remote, backend, toasts, self, drafts, transport } = useServices();
 	const kbAccess = useKbAccess(transport, self.id);
+	const metricsVisible = useMetricsVisible(transport, self.id);
 	const pins = pinnedLists(store);
 	const item = useItem(chatId, itemKey);
 	// The text selected inside this message when the menu opened (a right click keeps it).
@@ -342,6 +345,10 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readO
 						chatHiddenFromAi: dialogView?.dialog.hiddenFromAi === true,
 					}),
 			});
+		}
+		// «Dạy mẫu từ tin này»: only where metric boards show (metrics-gate.ts), for a message with text.
+		if (metricsVisible && message.text.trim() !== "" && !message.recalled) {
+			entries.push({ label: copy.menu.teachMetricTemplate, icon: "edit", run: () => requestAddSource({ chatId, seq: message.seq }) });
 		}
 		if (message.text !== "") entries.push(copyEntry);
 		const media = message.media;

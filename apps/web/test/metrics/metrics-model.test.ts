@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import {
+	changeTone,
+	chartGeometry,
+	cumulative,
+	daysBetween,
+	formatChange,
+	formatDay,
+	formatValue,
+	moveItem,
+	nextFieldKey,
+	parseDay,
+	periodLength,
+	periodStart,
+	shiftPeriod,
+	todayInSaigon,
+	typedDecimal,
+} from "../../src/metrics/metrics-model.ts";
+import { parseMetricsView } from "../../src/metrics/metrics-paths.ts";
+
+// Every number below is made up.
+
+const day = (s: string) => {
+	const d = parseDay(s);
+	if (d === null) throw new Error(s);
+	return d;
+};
+
+describe("periods", () => {
+	it("starts weeks on Monday, months on the 1st, quarters on their first month", () => {
+		expect(formatDay(periodStart(day("2026-11-25"), "week"))).toBe("2026-11-23");
+		expect(formatDay(periodStart(day("2026-11-29"), "week"))).toBe("2026-11-23");
+		expect(formatDay(periodStart(day("2026-11-25"), "month"))).toBe("2026-11-01");
+		expect(formatDay(periodStart(day("2026-11-25"), "quarter"))).toBe("2026-10-01");
+	});
+	it("moves by whole periods, across years", () => {
+		expect(formatDay(shiftPeriod(day("2026-12-15"), "month", 1))).toBe("2027-01-01");
+		expect(formatDay(shiftPeriod(day("2026-01-15"), "quarter", -1))).toBe("2025-10-01");
+		expect(formatDay(shiftPeriod(day("2026-11-25"), "week", -1))).toBe("2026-11-16");
+		expect(formatDay(shiftPeriod(day("2026-03-01"), "day", -1))).toBe("2026-02-28");
+	});
+	it("counts days and the length of a period", () => {
+		expect(daysBetween(day("2026-11-01"), day("2026-12-01"))).toBe(30);
+		expect(periodLength("2026-02-01", "month")).toBe(28);
+		expect(periodLength("2026-10-01", "quarter")).toBe(92);
+	});
+	it("takes today in Asia/Saigon", () => {
+		expect(formatDay(todayInSaigon(new Date("2026-11-30T18:30:00Z")))).toBe("2026-12-01");
+	});
+});
+
+describe("formatting", () => {
+	it("writes values in the locale with their unit", () => {
+		expect(formatValue("1234.5", "tr", "vi")).toBe("1.234,5 tr");
+		expect(formatValue("41", "%", "en")).toBe("41%");
+		expect(formatValue("", "tr", "vi")).toBe("—");
+	});
+	it("shows a change after zero as new, never as infinity", () => {
+		expect(formatChange({ available: true, isNew: true, percent: 0 }, "vi", "mới")).toBe("mới");
+		expect(formatChange({ available: true, isNew: false, percent: 12.34 }, "en", "new")).toBe("+12.3%");
+		expect(formatChange({ available: true, isNew: false, percent: -5 }, "en", "new")).toBe("-5%");
+		expect(formatChange({ available: false, isNew: false, percent: 0 }, "en", "new")).toBe("");
+		expect(changeTone({ available: true, isNew: false, percent: -5 })).toBe("down");
+		expect(changeTone({ available: true, isNew: true, percent: 0 })).toBe("");
+	});
+	it("reads what was typed as a plain decimal", () => {
+		expect(typedDecimal("1.234,5")).toBe("1234.5");
+		expect(typedDecimal("12,5")).toBe("12.5");
+		expect(typedDecimal(" -3.25 ")).toBe("-3.25");
+		expect(typedDecimal("abc")).toBeNull();
+		expect(typedDecimal("1e3")).toBeNull();
+	});
+});
+
+describe("chart", () => {
+	it("runs totals for a summed metric, keeps values for the last one", () => {
+		const points = [
+			{ periodStart: "2026-11-03", value: "20" },
+			{ periodStart: "2026-11-01", value: "10" },
+		];
+		expect(cumulative(points, "2026-11-01", "sum")).toEqual([
+			{ x: 0, y: 10 },
+			{ x: 2, y: 30 },
+		]);
+		expect(cumulative(points, "2026-11-01", "last")).toEqual([
+			{ x: 0, y: 10 },
+			{ x: 2, y: 20 },
+		]);
+	});
+	it("places both lines and the target inside the box", () => {
+		const g = chartGeometry(
+			[
+				{ x: 0, y: 10 },
+				{ x: 29, y: 85 },
+			],
+			[{ x: 0, y: 5 }],
+			30,
+			100,
+			{ width: 600, height: 200, left: 44, bottom: 22 },
+		);
+		expect(g.current.split(" ")).toHaveLength(2);
+		expect(g.target).not.toBeNull();
+		for (const t of g.ticks) {
+			expect(t.y).toBeGreaterThanOrEqual(0);
+			expect(t.y).toBeLessThanOrEqual(200);
+		}
+		expect(g.last?.x).toBeCloseTo(592, 0);
+	});
+});
+
+describe("tiles and keys", () => {
+	it("moves one tile and keeps the others in order", () => {
+		expect(moveItem(["a", "b", "c", "d"], 3, 1)).toEqual(["a", "d", "b", "c"]);
+		expect(moveItem(["a", "b"], 0, 5)).toEqual(["a", "b"]);
+	});
+	it("gives the next free field key", () => {
+		expect(nextFieldKey(["f1", "f3"])).toBe("f2");
+		expect(nextFieldKey([])).toBe("f1");
+	});
+});
+
+describe("paths", () => {
+	it("reads /metrics, a board and a tab", () => {
+		expect(parseMetricsView([])).toEqual({ boardId: 0, tab: "overview" });
+		expect(parseMetricsView(["12"])).toEqual({ boardId: 12, tab: "overview" });
+		expect(parseMetricsView(["12", "points"])).toEqual({ boardId: 12, tab: "points" });
+		expect(parseMetricsView(["12", "nope"])).toBeNull();
+		expect(parseMetricsView(["x"])).toBeNull();
+	});
+});

@@ -3,7 +3,10 @@ import {
 	alignMetricPeriod,
 	convertMetricUnit,
 	isMetricHeading,
+	learnMetricTemplate,
+	MetricMarkError,
 	metricLabel,
+	readMetricTemplate,
 	metricNumbers,
 	parseMetricPeriod,
 	type MetricAlignPeriod,
@@ -88,5 +91,35 @@ describe("metric numbers shared vectors", () => {
 		const period = field(v, "period");
 		if (!isAlignPeriod(period)) throw new TypeError(`bad period ${period}`);
 		expect(formatDate(alignMetricPeriod(date(field(v, "date")), period))).toBe(field(v, "start"));
+	});
+});
+
+describe("metric templates shared vectors", () => {
+	it.each(list(data, "templates").map((v) => [field(v, "name"), v] as const))("%s", (_name, v) => {
+		const sample = field(v, "sample");
+		const rawMarks = v.marks;
+		if (!Array.isArray(rawMarks)) throw new TypeError("marks must be an array");
+		const marks = rawMarks.map((m: unknown) => {
+			if (!isRecord(m)) throw new TypeError("malformed mark");
+			const needle = field(m, "needle");
+			const start = sample.indexOf(needle);
+			if (start < 0) throw new TypeError(`${needle} not in the sample`);
+			return { key: field(m, "key"), start, end: start + needle.length };
+		});
+		if (v.error === true) {
+			expect(() => learnMetricTemplate(sample, marks)).toThrow(MetricMarkError);
+			return;
+		}
+		const template = learnMetricTemplate(sample, marks);
+		expect(template.fields.map((f) => ({ key: f.key, anchor: f.anchor, block: f.block, index: f.index, unit: f.unit }))).toEqual(v.fields);
+		const ref = date(field(v, "ref"));
+		for (const r of list(v, "reads")) {
+			const got = readMetricTemplate(template, field(r, "text"), ref);
+			expect({
+				status: got.status,
+				missing: got.missing,
+				values: got.values.map((x) => ({ key: x.key, value: x.value, unit: x.unit, period: x.period === undefined ? "" : formatDate(x.period) })),
+			}).toEqual({ status: r.status, missing: r.missing, values: r.values });
+		}
 	});
 });

@@ -745,6 +745,7 @@ export const zhCNScreens: ScreensCopy = {
 		reply: "回复",
 		forward: "转发",
 		saveToCloud: "保存到我的云端",
+		teachMetricTemplate: "用这条消息教模板",
 		saveToKb: "保存到 Knowledge",
 		savedToCloud: "已保存到我的云端",
 		/** Copies only the part of the message's text selected with the mouse. */

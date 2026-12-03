@@ -38,6 +38,7 @@ export const en: MessagingCopy = {
 		contacts: "Contacts",
 		machines: "AI Agent",
 		kb: "Knowledge",
+		metrics: "Business",
 		agentNeeds: (n: number) => `${plural(n, "AI session needs", "AI sessions need")} you`,
 		unreadChats: (n: number) => `${plural(n, "unread chat", "unread chats")}`,
 		replyNow: (n: number) => `${plural(n, "chat needs", "chats need")} an answer now`,
