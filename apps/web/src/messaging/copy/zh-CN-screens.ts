@@ -973,6 +973,7 @@ export const zhCNScreens: ScreensCopy = {
 		mentionList: "可提及的成员",
 		mentionNone: "没有匹配的成员",
 		mentionAll: "所有人",
+		mentionAllSpent: "你在 5 分钟内已在此用过 @all：消息仍会发送，但不会提醒任何人。",
 		attach: "附件",
 		attachMenu: "附件",
 		attachMedia: "照片或视频",

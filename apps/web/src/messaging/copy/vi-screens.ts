@@ -988,6 +988,7 @@ export const viScreens = {
 		mentionList: "Thành viên để nhắc tên",
 		mentionNone: "Không có thành viên nào khớp",
 		mentionAll: "Tất cả",
+		mentionAllSpent: "Bạn đã @all ở đây trong 5 phút qua: tin vẫn gửi nhưng không nhắc ai.",
 		attach: "Đính kèm",
 		attachMenu: "Đính kèm",
 		attachMedia: "Ảnh hoặc video",

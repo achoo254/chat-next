@@ -976,6 +976,7 @@ export const enScreens: ScreensCopy = {
 		mentionList: "Members to mention",
 		mentionNone: "No member matches",
 		mentionAll: "Everyone",
+		mentionAllSpent: "You used @all here in the last 5 minutes: the message is sent but mentions nobody.",
 		attach: "Attach",
 		attachMenu: "Attach",
 		attachMedia: "Photo or video",

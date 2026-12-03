@@ -474,10 +474,10 @@ func (s *Service) sendMessage(ctx context.Context, me int64, req *appv1.SendMess
 	if err := s.allow(ctx, limitSend, "send", me); err != nil {
 		return nil, err
 	}
-	if hasMentionAll(ents) {
-		if err := s.allow(ctx, limitMentionAll, fmt.Sprintf("mention-all:%d", req.GetChatId()), me); err != nil {
-			return nil, err
-		}
+	if hasMentionAll(ents) && s.allow(ctx, limitMentionAll, fmt.Sprintf("mention-all:%d", req.GetChatId()), me) != nil {
+		// Over the limit the message still goes, mentioning nobody: "@all" stays as text, and the
+		// message in the answer carries no mention_all, which is how the sender learns of it.
+		ents = withoutMentionAll(ents)
 	}
 	return s.postText(ctx, me, textPost{
 		chatID: req.GetChatId(), topicID: req.GetTopicId(), randomID: req.GetRandomId(), replyTo: req.GetReplyToSeq(),
@@ -2094,6 +2094,17 @@ func (s *Service) GetLinkPreview(ctx context.Context, me int64, raw string) (*ap
 // hasMentionAll reports an "@all" mention among ents.
 func hasMentionAll(ents []*appv1.MessageEntity) bool {
 	return countMentionAll(ents) > 0
+}
+
+// withoutMentionAll is ents with the "@all" mentions left out.
+func withoutMentionAll(ents []*appv1.MessageEntity) []*appv1.MessageEntity {
+	out := make([]*appv1.MessageEntity, 0, len(ents))
+	for _, e := range ents {
+		if e.GetType() != appv1.EntityType_ENTITY_TYPE_MENTION_ALL {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // countMentionAll counts the "@all" mentions among ents.
