@@ -47,7 +47,7 @@ describe("the weekly review", () => {
       report({
         work: [
           { repoKey: REPO, day: day(END - 3 * DAY), aiCommits: 2, useful: 2, reverted: 0, reworked: 0, ciChecked: true },
-          { repoKey: "gitlabs.example.vn/team/panel", day: day(END - 3 * DAY), aiCommits: 3, useful: 3, reverted: 0, reworked: 0, ciChecked: false },
+          { repoKey: "git.example.com/team/panel", day: day(END - 3 * DAY), aiCommits: 3, useful: 3, reverted: 0, reworked: 0, ciChecked: false },
         ],
       }),
       END,
