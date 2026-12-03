@@ -4100,6 +4100,31 @@ message UsageReport {
   // tunelo 3.30.0+: the sessions that cost most in the range at API prices
   // (then those with most calls), at most 50, costliest first.
   repeated UsageSession sessions = 10;
+  // tunelo 3.59.0+: what the sessions got done on each repository's main
+  // branch, one row per repository key and local day with an AI commit, by
+  // day then key. Read when work_read.
+  repeated UsageWorkDay work = 11;
+  bool work_read = 12;
+}
+
+// The commits on a repository's main branch made while a session of it ran
+// (from its first call to 10 minutes after its last), counted on B from
+// `git log` of origin's main branch. Counts only.
+message UsageWorkDay {
+  string repo_key = 1;
+  // Local day of the commit, YYYY-MM-DD.
+  string day = 2;
+  uint32 ai_commits = 3;
+  // Of them: in a green `ci` run on main (when ci_checked) and not reverted.
+  // A commit of the last 7 days can still be reverted.
+  uint32 useful = 4;
+  uint32 reverted = 5;
+  // Of them: a later commit whose subject starts with `fix` changed one of
+  // their files within 72 hours.
+  uint32 reworked = 6;
+  // B read the newest green `ci` run on main (a GitHub repository, `gh`
+  // signed in on B); otherwise the CI condition is left out.
+  bool ci_checked = 7;
 }
 
 // Costs are at the AI's API prices, in US dollars: an estimate (a

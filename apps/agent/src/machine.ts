@@ -60,6 +60,7 @@ import { OpsReports, opsAccountKey } from "./usage/ops-reports.ts";
 import { UsageScheduler } from "./usage/scheduler.ts";
 import { type UsageHint, UsageNotifier } from "./usage/notify.ts";
 import { OutcomeReader } from "./usage/outcomes.ts";
+import { WorkReader } from "./usage/work.ts";
 import { type RuleSwitches, ruleSwitches } from "./usage/rules.ts";
 import { type UsageApi, usageApiOf, usageSuggestionBody } from "./link/usage-link.ts";
 import { ObservatoryService, type ObservatoryServiceOptions } from "./observatory/observatory-service.ts";
@@ -331,6 +332,7 @@ export class Machine {
       hiddenSessions: () => this.core.advisorSessionIds(),
       catalogs: usageCatalogs,
       outcomes: new OutcomeReader(),
+      work: new WorkReader(),
       opsReports: this.opsReports,
     });
     const c = this.config.get();
