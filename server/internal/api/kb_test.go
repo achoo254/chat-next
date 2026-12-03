@@ -419,6 +419,18 @@ func (ke *kbEnv) putFile(t *testing.T, u *kbUser, req *appv1.CreateKbUploadReque
 	return ke.fetch(t, http.MethodPut, created.Msg.GetUrl(), nil, body), created.Msg.GetUrl()
 }
 
+// forgedURL changes one character of the signature at the end of a signed URL, always to
+// another one. It is not the last character: that one may carry fewer than six bits, and the
+// decoder ignores the rest, so another letter there can still be the same signature.
+func forgedURL(url string) string {
+	i := len(url) - 3
+	c := byte('A')
+	if url[i] == c {
+		c = 'B'
+	}
+	return url[:i] + string(c) + url[i+1:]
+}
+
 func TestKBFilesOverHTTP(t *testing.T) {
 	ke := newKBEnv(t, kbToChat...)
 	ctx := t.Context()
@@ -474,7 +486,7 @@ func TestKBFilesOverHTTP(t *testing.T) {
 	_, err = owner.kb.CreateKbUpload(ctx, connect.NewRequest(&appv1.CreateKbUploadRequest{Name: "lớn.pdf", Size: kb.MaxFileBytes + 1}))
 	kbFails(t, err, connect.CodeInvalidArgument, "kb_too_large", "upload a too large file")
 	// A forged upload URL.
-	forged := ke.fetch(t, http.MethodPut, url[:len(url)-2]+"xx", nil, md)
+	forged := ke.fetch(t, http.MethodPut, forgedURL(url), nil, md)
 	if forged.StatusCode != http.StatusForbidden || kbHTTPCode(t, forged) != "kb_bad_url" {
 		t.Fatalf("forged upload URL: %d", forged.StatusCode)
 	}
@@ -505,7 +517,7 @@ func TestKBFilesOverHTTP(t *testing.T) {
 	_, err = op.kb.GetKbFileUrl(ctx, connect.NewRequest(&appv1.GetKbFileUrlRequest{FileId: fileID}))
 	kbFails(t, err, connect.CodeNotFound, "kb_not_found", "a file URL for an operator")
 	// A tampered URL; an upload URL used to download; a download URL used to upload.
-	tampered := ke.fetch(t, http.MethodGet, dl.Msg.GetUrl()[:len(dl.Msg.GetUrl())-2]+"xx", nil, nil)
+	tampered := ke.fetch(t, http.MethodGet, forgedURL(dl.Msg.GetUrl()), nil, nil)
 	if tampered.StatusCode != http.StatusForbidden || kbHTTPCode(t, tampered) != "kb_bad_url" {
 		t.Fatalf("tampered download URL: %d", tampered.StatusCode)
 	}
