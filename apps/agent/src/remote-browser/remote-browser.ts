@@ -24,6 +24,7 @@
  */
 import { randomBytes } from "node:crypto";
 import type { AuditLog } from "../safety/audit-log.ts";
+import { checkLocalMedia, LocalMediaError } from "./local-media.ts";
 import { originOf } from "./page-origin.ts";
 import { type InputAction, inputCommands } from "./browser-input.ts";
 import { type BrowserEndpoint, BrowserUnavailable, clearProfile, findBrowser, launchBrowser, profileDir, runningBrowser, stopBrowser } from "./browser-profile.ts";
@@ -157,6 +158,25 @@ export function checkBrowserUrl(input: string): string {
 	}
 	if (url.protocol !== "http:" && url.protocol !== "https:") throw new BrowserToolError("the tunelo browser only opens http and https pages");
 	return url.href;
+}
+
+/** An address a device may open: what Claude may, or a media file of the machine by its file: address. */
+export async function checkDeviceUrl(input: string): Promise<string> {
+	const text = input.trim();
+	if (!/^file:/i.test(text)) return checkBrowserUrl(text);
+	if (text.length > MAX_URL_CHARS) throw new BrowserToolError("the URL is too long");
+	let url: URL;
+	try {
+		url = new URL(text);
+	} catch {
+		throw new BrowserToolError(`${text.slice(0, 200)} is not a URL`);
+	}
+	try {
+		return await checkLocalMedia(url);
+	} catch (err) {
+		if (err instanceof LocalMediaError) throw new BrowserToolError(err.message);
+		throw err;
+	}
 }
 
 interface Page extends TabInfo {
@@ -665,7 +685,7 @@ export class RemoteBrowser {
 	 * when given. The device takeover is shared by every device and never expires: nobody waits on it.
 	 */
 	async openTab(url?: string): Promise<TakeoverInfo> {
-		const target = url === undefined || url === "" ? undefined : checkBrowserUrl(url);
+		const target = url === undefined || url === "" ? undefined : await checkDeviceUrl(url);
 		const ctl = await this.controller(true);
 		const page = target ? await this.show(ctl, target) : await this.currentPage(ctl);
 		const mine = [...this.takeovers.values()].find((t) => t.key === "");
@@ -796,7 +816,7 @@ export class RemoteBrowser {
 		const ctl = this.ctl;
 		if (!ctl?.conn.isOpen) throw new BrowserNotRunning("the tunelo browser is not running");
 		this.touch(t);
-		const address = req.url === undefined || req.url === "" ? undefined : checkBrowserUrl(req.url);
+		const address = req.url === undefined || req.url === "" ? undefined : await checkDeviceUrl(req.url);
 		if (req.action === "new-tab") {
 			const { targetId } = await ctl.conn.send<{ targetId: string }>("Target.createTarget", { url: address ?? "about:blank" });
 			const page = await this.pageById(ctl, targetId);

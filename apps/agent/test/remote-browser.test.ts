@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { toBinary } from "@bufbuild/protobuf";
 import { BrowserMouseType, BrowserNavigateAction, ErrorReason, type Frame, FrameSchema } from "@achoo254/chat-proto/remote/remote";
@@ -301,6 +302,31 @@ describe("the browser as a tab of the dock", () => {
 		expect(none.body.case).toBe("error");
 		const unknown = await nav("n7", BrowserNavigateAction.UNSPECIFIED);
 		expect(unknown.body.case).toBe("error");
+	});
+
+	it("opens a picture, a video or a sound of the machine by its file address, and nothing else of the disk", async () => {
+		const { browser } = makeBrowser();
+		const link = await device(browser);
+		const shot = join(dir, "screen shot.jpg");
+		writeFileSync(shot, "jpeg");
+		writeFileSync(join(dir, "notes.txt"), "text");
+		mkdirSync(join(dir, "album.png"));
+		const t = takeoverOf(await link.request("o1", { case: "browserOpen", value: { url: pathToFileURL(shot).href } }));
+		const opened = [...chrome.called("Target.createTarget"), ...chrome.called("Page.navigate")].map((c) => c.params.url);
+		expect(opened).toContain(pathToFileURL(shot).href);
+		const takeoverId = t?.takeoverId ?? "";
+		const nav = (id: string, url: string) => link.request(id, { case: "browserNavigate", value: { takeoverId, targetId: "", action: BrowserNavigateAction.GOTO, url } });
+		for (const [id, url] of [
+			["n1", pathToFileURL(join(dir, "notes.txt")).href],
+			["n2", pathToFileURL(join(dir, "album.png")).href],
+			["n3", pathToFileURL(join(dir, "missing.mp4")).href],
+			["n4", pathToFileURL(dir).href],
+			["n5", "file://otherhost/share/a.jpg"],
+		] as const) expect((await nav(id, url)).body.case, url).toBe("error");
+		expect((await nav("n6", pathToFileURL(shot).href)).body.case).toBe("ack");
+		expect(chrome.called("Page.navigate").at(-1)?.params.url).toBe(pathToFileURL(shot).href);
+		// Claude's own tools still open http and https only.
+		await expect(browser.open(session, pathToFileURL(shot).href)).rejects.toThrow(/http and https/);
 	});
 
 	it("opens a tab and shows it, and closes one so the viewer goes on with another", async () => {
