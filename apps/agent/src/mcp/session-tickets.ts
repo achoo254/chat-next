@@ -6,8 +6,13 @@
  * into a token of an app, but it is a bearer: whoever holds it runs the
  * session's read tools, and its writes once approved on the device. It ends
  * with the session.
+ *
+ * Tickets are kept by their SHA-256 only, so the ticket of an AI's CLI in a
+ * terminal, which outlives a restart of the service, can be taken back from
+ * the thread's record (ticketHash) without the ticket itself ever being
+ * written down.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { WriteCard } from "../providers/types.ts";
 
 /** What a session needs to start tunelo's MCP, and to have its writes approved. */
@@ -65,27 +70,63 @@ export const ADVISOR_WEIGH_MCP_ENV = "TUNELO_MCP_ADVISOR_WEIGH";
  */
 export type TicketScope = "session" | "advisor-weigh" | "read-only";
 
+/** How a ticket is known on disk and in memory: its SHA-256, hex. */
+export function ticketHash(ticket: string): string {
+	return createHash("sha256").update(ticket).digest("hex");
+}
+
+const HASH = /^[0-9a-f]{64}$/;
+
+type Owner = { label: string; scope: TicketScope; /** The ticket itself, once presented (restored tickets start without). */ ticket?: string };
+
 export class SessionTickets {
-	private readonly owners = new Map<string, { label: string; scope: TicketScope }>();
+	private readonly owners = new Map<string, Owner>();
 
 	/** A new ticket (256 bits) for the session `label` names. */
 	issue(label: string, scope: TicketScope = "session"): string {
 		const ticket = randomBytes(32).toString("base64url");
-		this.owners.set(ticket, { label, scope });
+		this.owners.set(ticketHash(ticket), { label, scope, ticket });
 		return ticket;
+	}
+
+	/**
+	 * A ticket issued before the service restarted, known by its hash, live
+	 * again for the session `label` names. False for what is not a hash.
+	 */
+	restore(hash: string, label: string, scope: TicketScope): boolean {
+		if (!HASH.test(hash)) return false;
+		const known = this.owners.get(hash);
+		this.owners.set(hash, { label, scope, ...(known?.ticket ? { ticket: known.ticket } : {}) });
+		return true;
+	}
+
+	private find(ticket: string): Owner | undefined {
+		const owner = this.owners.get(ticketHash(ticket));
+		if (owner && owner.ticket === undefined) owner.ticket = ticket;
+		return owner;
 	}
 
 	/** The session of a live ticket. */
 	owner(ticket: string): string | undefined {
-		return this.owners.get(ticket)?.label;
+		return this.find(ticket)?.label;
 	}
 
 	/** What a live ticket offers; undefined for an unknown or ended one. */
 	scope(ticket: string): TicketScope | undefined {
-		return this.owners.get(ticket)?.scope;
+		return this.find(ticket)?.scope;
+	}
+
+	/** The ticket of a live hash once it was presented; undefined before, or for an ended one. */
+	ticketOf(hash: string): string | undefined {
+		return this.owners.get(hash)?.ticket;
 	}
 
 	revoke(ticket: string): void {
-		this.owners.delete(ticket);
+		this.owners.delete(ticketHash(ticket));
+	}
+
+	/** Ends a ticket known by its hash. */
+	revokeHash(hash: string): void {
+		this.owners.delete(hash);
 	}
 }

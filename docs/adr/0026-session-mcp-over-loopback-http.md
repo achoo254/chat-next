@@ -12,7 +12,7 @@ Trạng thái: **đã chấp nhận** (23/11/2026, đại ca duyệt kế hoạc
 
 ## Quyết định
 
-**Dịch vụ tự phục vụ MCP.** Dịch vụ phục vụ MCP Streamable HTTP trên `127.0.0.1:<cổng ngẫu nhiên>/mcp` (`apps/agent/src/mcp/session-mcp-http.ts`), trên một listener riêng, không gộp với kênh điều khiển.
+**Dịch vụ tự phục vụ MCP.** Dịch vụ phục vụ MCP Streamable HTTP trên `127.0.0.1:<cổng>/mcp` (`apps/agent/src/mcp/session-mcp-http.ts`), trên một listener riêng, không gộp với kênh điều khiển. Lần chạy đầu hệ điều hành cấp cổng ngẫu nhiên; cổng được giữ ở `mcp-http.json` (xem phần "Qua lần khởi động lại").
 
 **Xác thực bằng vé của phiên.**
 - Mỗi request gửi `Authorization: Bearer <vé>`.
@@ -44,6 +44,10 @@ Trạng thái: **đã chấp nhận** (23/11/2026, đại ca duyệt kế hoạc
 **Terminal và `term-host`.**
 - `tunelo-term-host` từ control `minor` 2 nhận `TUNELO_MCP_HTTP_TICKET` trong `env` của `open` (16–128 ký tự base64url, `docs/terminal-wire.md`).
 - Daemon cũ có thể vẫn chạy sau khi cập nhật (`replaceIfIdle`). Agent đọc `minor` từ `hello`; daemon dưới 2 thì CLI mở với MCP qua stdio như cũ, không gửi biến này.
+
+**Qua lần khởi động lại (03/12/2026).** CLI ở terminal sống qua lần dịch vụ khởi động lại (thường do tự cập nhật) nhờ `tunelo-term-host`, nhưng URL trong `--mcp-config` và vé trong môi trường của nó đã cố định từ lúc mở. Trước đây cả hai đều mất sau mỗi lần cập nhật: cổng đổi (`ECONNREFUSED`) và vé chỉ nằm trong bộ nhớ (401). Nút Reconnect không cứu được vì nó gọi lại đúng URL cũ.
+- Cổng: dịch vụ ghi cổng vào `mcp-http.json` trong thư mục cấu hình (0600). Lần chạy sau nó listen lại đúng cổng đó, chờ tối đa 3 giây nếu tiến trình cũ chưa nhả. Chỉ khi cổng vẫn bị chương trình khác chiếm thì mới lấy cổng mới và ghi log; khi đó CLI đang mở phải mở lại, và vé cũ không được khôi phục vì chương trình chiếm cổng có thể đã nhận được chúng.
+- Vé: `SessionTickets` giữ vé theo SHA-256. Khi CLI ở terminal bắt đầu chạy, băm vé (không phải vé) và tên tool Advisor được ghi vào `meta.json` của thread (`terminal.advisor`). Lúc nạp thread, dịch vụ khôi phục vé đó với scope `advisor-weigh` và dựng lại `terminalLease`, nên cả `advisor_weigh` lẫn hook `tunelo advisor note`/`stop` chạy tiếp. Vé hết khi terminal kết thúc, như vé thường.
 
 **Cổng chuyển tiếp localhost.** Cổng của endpoint được thêm vào danh sách cổng của chính tunelo mà `/.tunelo/forward` từ chối.
 

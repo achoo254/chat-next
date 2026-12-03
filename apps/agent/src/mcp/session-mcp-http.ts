@@ -8,7 +8,14 @@
 // refusals included. The ticket reaches the AI through its environment, never
 // argv (session-mcp-launch.ts). An MCP session ends when the client deletes
 // it or its ticket ends; the tunnels it opened close with it.
+//
+// The port is kept in PORT_FILE and taken again on the next start: an AI's
+// CLI in a terminal outlives a restart of the service (an update) with this
+// URL in its MCP config, so the endpoint stays where it was. Only when another
+// program holds that port does the service take a new one.
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from "node:http";
 import { type CallToolResult, McpServer, WebStandardStreamableHTTPServerTransport, isInitializeRequest } from "@modelcontextprotocol/server";
 import { resolveServerUrl } from "../tunnels/server-url.ts";
@@ -27,6 +34,11 @@ const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const MAX_SESSIONS_PER_TICKET = 4;
 const BEARER = /^Bearer ([A-Za-z0-9_-]{16,128})$/;
 const NO_TICKET = "no live session ticket";
+/** In tunelo's config folder: the port the endpoint listened on last. */
+export const PORT_FILE = "mcp-http.json";
+/** How long a start waits for the port the last run held (its process may still be letting it go). */
+const PORT_WAIT_MS = 3_000;
+const PORT_RETRY_MS = 200;
 
 export interface SessionMcpHttpOptions {
 	/** tunelo's config folder. */
@@ -35,6 +47,8 @@ export interface SessionMcpHttpOptions {
 	/** The Tunelo server a session's tunnels use; read per session so a later `tunelo login` counts. */
 	serverUrl?: () => string;
 	listWaitMs?: number;
+	/** How long to wait for the last run's port before taking another (tests). */
+	portWaitMs?: number;
 }
 
 export interface SessionMcpHttp {
@@ -111,6 +125,52 @@ async function sendWebResponse(response: Response, res: ServerResponse): Promise
 
 function jsonError(res: ServerResponse, status: number, message: string, extra: Record<string, string> = {}): void {
 	res.writeHead(status, { "content-type": "application/json", ...extra }).end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }));
+}
+
+/** The port the endpoint listened on last; undefined when none was kept. */
+function lastPort(dir: string): number | undefined {
+	try {
+		const port = (JSON.parse(readFileSync(join(dir, PORT_FILE), "utf8")) as { port?: unknown }).port;
+		return typeof port === "number" && Number.isInteger(port) && port > 0 && port < 65_536 ? port : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function listen(http: Server, port: number): Promise<void> {
+	return new Promise<void>((resolve, reject) => {
+		http.once("error", reject);
+		http.listen(port, "127.0.0.1", () => {
+			http.off("error", reject);
+			resolve();
+		});
+	});
+}
+
+/**
+ * Listens on the port the last run held, waiting `waitMs` for it to be let
+ * go; on another one the system picks when it stays taken (or none was kept).
+ */
+async function listenSteady(http: Server, dir: string, waitMs: number, log: (line: string) => void): Promise<{ moved: boolean }> {
+	const kept = lastPort(dir);
+	if (kept !== undefined) {
+		const until = Date.now() + waitMs;
+		for (;;) {
+			try {
+				await listen(http, kept);
+				return { moved: false };
+			} catch (err) {
+				const code = (err as NodeJS.ErrnoException).code;
+				if (code !== "EADDRINUSE" || Date.now() >= until) {
+					log(`mcp http: port ${kept} of the last run not free (${code ?? (err as Error).message}); sessions opened before reach tunelo again once opened anew`);
+					break;
+				}
+				await new Promise((resolve) => setTimeout(resolve, PORT_RETRY_MS));
+			}
+		}
+	}
+	await listen(http, 0);
+	return { moved: kept !== undefined };
 }
 
 /** Serves tunelo's MCP for `host`'s tickets on 127.0.0.1; sets `host.httpUrl` once it listens. */
@@ -253,15 +313,15 @@ export async function serveSessionMcp(host: McpHost, opts: SessionMcpHttpOptions
 			else res.end();
 		});
 	});
-	await new Promise<void>((resolve, reject) => {
-		http.once("error", reject);
-		http.listen(0, "127.0.0.1", () => {
-			http.off("error", reject);
-			resolve();
-		});
-	});
+	const { moved } = await listenSteady(http, opts.dir, opts.portWaitMs ?? PORT_WAIT_MS, opts.log);
+	host.httpPortMoved = moved;
 	const address = http.address();
 	port = typeof address === "object" && address ? address.port : 0;
+	try {
+		writeFileSync(join(opts.dir, PORT_FILE), JSON.stringify({ port }), { mode: 0o600 });
+	} catch (err) {
+		opts.log(`mcp http: port not kept for the next start (${(err as Error).message})`);
+	}
 	const url = `http://127.0.0.1:${port}${SESSION_MCP_PATH}`;
 	host.httpUrl = url;
 	return {

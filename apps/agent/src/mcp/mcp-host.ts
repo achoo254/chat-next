@@ -215,6 +215,12 @@ export class McpHost {
 	 * it could not: those sessions then start `tunelo mcp` over stdio.
 	 */
 	httpUrl: string | undefined;
+	/**
+	 * The endpoint could not take the port the last run held: another program
+	 * had it, and may have heard the tickets of CLIs still dialing it. Those
+	 * tickets are not taken back (terminalMcpRestore).
+	 */
+	httpPortMoved = false;
 
 	constructor(
 		private readonly dir: string,
@@ -587,6 +593,17 @@ export class McpHost {
 		return () => {
 			this.releaseListeners.delete(listener);
 		};
+	}
+
+	/**
+	 * Ends a ticket known by its hash (one taken back after a restart,
+	 * SessionTickets.restore): as release once it was presented, else it is
+	 * simply forgotten (nothing was held for it).
+	 */
+	releaseHash(hash: string): void {
+		const ticket = this.tickets.ticketOf(hash);
+		if (ticket !== undefined) this.release(ticket);
+		else this.tickets.revokeHash(hash);
 	}
 
 	/** Ends a session's ticket and its approvals not spent. */
