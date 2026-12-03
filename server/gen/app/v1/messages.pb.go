@@ -939,6 +939,131 @@ func (x *LinkPreview) GetPhoto() *MediaRef {
 	return nil
 }
 
+// A point on the map a message shares: a place (with its name and address)
+// or a bare point. Messages imported from another app carry it (Telegram's
+// location, live location and venue); a live location shows its last point.
+type Location struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Latitude  float64                `protobuf:"fixed64,1,opt,name=latitude,proto3" json:"latitude,omitempty"`
+	Longitude float64                `protobuf:"fixed64,2,opt,name=longitude,proto3" json:"longitude,omitempty"`
+	// Name of the place; empty for a bare point.
+	Title         string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Address       string `protobuf:"bytes,4,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Location) Reset() {
+	*x = Location{}
+	mi := &file_app_v1_messages_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Location) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Location) ProtoMessage() {}
+
+func (x *Location) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_messages_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Location.ProtoReflect.Descriptor instead.
+func (*Location) Descriptor() ([]byte, []int) {
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *Location) GetLatitude() float64 {
+	if x != nil {
+		return x.Latitude
+	}
+	return 0
+}
+
+func (x *Location) GetLongitude() float64 {
+	if x != nil {
+		return x.Longitude
+	}
+	return 0
+}
+
+func (x *Location) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Location) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+// A contact card a message shares, imported from another app.
+type SharedContact struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Phone         string                 `protobuf:"bytes,2,opt,name=phone,proto3" json:"phone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SharedContact) Reset() {
+	*x = SharedContact{}
+	mi := &file_app_v1_messages_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SharedContact) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SharedContact) ProtoMessage() {}
+
+func (x *SharedContact) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_messages_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SharedContact.ProtoReflect.Descriptor instead.
+func (*SharedContact) Descriptor() ([]byte, []int) {
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SharedContact) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SharedContact) GetPhone() string {
+	if x != nil {
+		return x.Phone
+	}
+	return ""
+}
+
 type ForwardHeader struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Original author; 0 when hidden by privacy or for channel posts.
@@ -957,7 +1082,7 @@ type ForwardHeader struct {
 
 func (x *ForwardHeader) Reset() {
 	*x = ForwardHeader{}
-	mi := &file_app_v1_messages_proto_msgTypes[10]
+	mi := &file_app_v1_messages_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -969,7 +1094,7 @@ func (x *ForwardHeader) String() string {
 func (*ForwardHeader) ProtoMessage() {}
 
 func (x *ForwardHeader) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[10]
+	mi := &file_app_v1_messages_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -982,7 +1107,7 @@ func (x *ForwardHeader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForwardHeader.ProtoReflect.Descriptor instead.
 func (*ForwardHeader) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{10}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ForwardHeader) GetFromUserId() int64 {
@@ -1038,7 +1163,7 @@ type ReactionCount struct {
 
 func (x *ReactionCount) Reset() {
 	*x = ReactionCount{}
-	mi := &file_app_v1_messages_proto_msgTypes[11]
+	mi := &file_app_v1_messages_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1050,7 +1175,7 @@ func (x *ReactionCount) String() string {
 func (*ReactionCount) ProtoMessage() {}
 
 func (x *ReactionCount) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[11]
+	mi := &file_app_v1_messages_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1063,7 +1188,7 @@ func (x *ReactionCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactionCount.ProtoReflect.Descriptor instead.
 func (*ReactionCount) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{11}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ReactionCount) GetEmoji() string {
@@ -1132,7 +1257,7 @@ type Poll struct {
 
 func (x *Poll) Reset() {
 	*x = Poll{}
-	mi := &file_app_v1_messages_proto_msgTypes[12]
+	mi := &file_app_v1_messages_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1144,7 +1269,7 @@ func (x *Poll) String() string {
 func (*Poll) ProtoMessage() {}
 
 func (x *Poll) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[12]
+	mi := &file_app_v1_messages_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1157,7 +1282,7 @@ func (x *Poll) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Poll.ProtoReflect.Descriptor instead.
 func (*Poll) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{12}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Poll) GetQuestion() string {
@@ -1261,7 +1386,7 @@ type PollVoterIds struct {
 
 func (x *PollVoterIds) Reset() {
 	*x = PollVoterIds{}
-	mi := &file_app_v1_messages_proto_msgTypes[13]
+	mi := &file_app_v1_messages_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1273,7 +1398,7 @@ func (x *PollVoterIds) String() string {
 func (*PollVoterIds) ProtoMessage() {}
 
 func (x *PollVoterIds) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[13]
+	mi := &file_app_v1_messages_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1286,7 +1411,7 @@ func (x *PollVoterIds) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PollVoterIds.ProtoReflect.Descriptor instead.
 func (*PollVoterIds) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{13}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PollVoterIds) GetUserIds() []int64 {
@@ -1305,7 +1430,7 @@ type ActionChatCreated struct {
 
 func (x *ActionChatCreated) Reset() {
 	*x = ActionChatCreated{}
-	mi := &file_app_v1_messages_proto_msgTypes[14]
+	mi := &file_app_v1_messages_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1317,7 +1442,7 @@ func (x *ActionChatCreated) String() string {
 func (*ActionChatCreated) ProtoMessage() {}
 
 func (x *ActionChatCreated) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[14]
+	mi := &file_app_v1_messages_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1330,7 +1455,7 @@ func (x *ActionChatCreated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionChatCreated.ProtoReflect.Descriptor instead.
 func (*ActionChatCreated) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{14}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ActionChatCreated) GetTitle() string {
@@ -1349,7 +1474,7 @@ type ActionMembersAdded struct {
 
 func (x *ActionMembersAdded) Reset() {
 	*x = ActionMembersAdded{}
-	mi := &file_app_v1_messages_proto_msgTypes[15]
+	mi := &file_app_v1_messages_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1361,7 +1486,7 @@ func (x *ActionMembersAdded) String() string {
 func (*ActionMembersAdded) ProtoMessage() {}
 
 func (x *ActionMembersAdded) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[15]
+	mi := &file_app_v1_messages_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1374,7 +1499,7 @@ func (x *ActionMembersAdded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionMembersAdded.ProtoReflect.Descriptor instead.
 func (*ActionMembersAdded) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{15}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ActionMembersAdded) GetUserIds() []int64 {
@@ -1393,7 +1518,7 @@ type ActionMemberLeft struct {
 
 func (x *ActionMemberLeft) Reset() {
 	*x = ActionMemberLeft{}
-	mi := &file_app_v1_messages_proto_msgTypes[16]
+	mi := &file_app_v1_messages_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1405,7 +1530,7 @@ func (x *ActionMemberLeft) String() string {
 func (*ActionMemberLeft) ProtoMessage() {}
 
 func (x *ActionMemberLeft) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[16]
+	mi := &file_app_v1_messages_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1418,7 +1543,7 @@ func (x *ActionMemberLeft) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionMemberLeft.ProtoReflect.Descriptor instead.
 func (*ActionMemberLeft) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{16}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{18}
 }
 
 type ActionMemberRemoved struct {
@@ -1432,7 +1557,7 @@ type ActionMemberRemoved struct {
 
 func (x *ActionMemberRemoved) Reset() {
 	*x = ActionMemberRemoved{}
-	mi := &file_app_v1_messages_proto_msgTypes[17]
+	mi := &file_app_v1_messages_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1444,7 +1569,7 @@ func (x *ActionMemberRemoved) String() string {
 func (*ActionMemberRemoved) ProtoMessage() {}
 
 func (x *ActionMemberRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[17]
+	mi := &file_app_v1_messages_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1457,7 +1582,7 @@ func (x *ActionMemberRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionMemberRemoved.ProtoReflect.Descriptor instead.
 func (*ActionMemberRemoved) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{17}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ActionMemberRemoved) GetUserId() int64 {
@@ -1483,7 +1608,7 @@ type ActionTitleChanged struct {
 
 func (x *ActionTitleChanged) Reset() {
 	*x = ActionTitleChanged{}
-	mi := &file_app_v1_messages_proto_msgTypes[18]
+	mi := &file_app_v1_messages_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1495,7 +1620,7 @@ func (x *ActionTitleChanged) String() string {
 func (*ActionTitleChanged) ProtoMessage() {}
 
 func (x *ActionTitleChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[18]
+	mi := &file_app_v1_messages_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1508,7 +1633,7 @@ func (x *ActionTitleChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionTitleChanged.ProtoReflect.Descriptor instead.
 func (*ActionTitleChanged) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{18}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ActionTitleChanged) GetTitle() string {
@@ -1527,7 +1652,7 @@ type ActionPhotoChanged struct {
 
 func (x *ActionPhotoChanged) Reset() {
 	*x = ActionPhotoChanged{}
-	mi := &file_app_v1_messages_proto_msgTypes[19]
+	mi := &file_app_v1_messages_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1539,7 +1664,7 @@ func (x *ActionPhotoChanged) String() string {
 func (*ActionPhotoChanged) ProtoMessage() {}
 
 func (x *ActionPhotoChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[19]
+	mi := &file_app_v1_messages_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1552,7 +1677,7 @@ func (x *ActionPhotoChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionPhotoChanged.ProtoReflect.Descriptor instead.
 func (*ActionPhotoChanged) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{19}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ActionPhotoChanged) GetPhoto() *MediaRef {
@@ -1570,7 +1695,7 @@ type ActionPhotoRemoved struct {
 
 func (x *ActionPhotoRemoved) Reset() {
 	*x = ActionPhotoRemoved{}
-	mi := &file_app_v1_messages_proto_msgTypes[20]
+	mi := &file_app_v1_messages_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1582,7 +1707,7 @@ func (x *ActionPhotoRemoved) String() string {
 func (*ActionPhotoRemoved) ProtoMessage() {}
 
 func (x *ActionPhotoRemoved) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[20]
+	mi := &file_app_v1_messages_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1595,7 +1720,7 @@ func (x *ActionPhotoRemoved) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionPhotoRemoved.ProtoReflect.Descriptor instead.
 func (*ActionPhotoRemoved) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{20}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{22}
 }
 
 type ActionMessagePinned struct {
@@ -1607,7 +1732,7 @@ type ActionMessagePinned struct {
 
 func (x *ActionMessagePinned) Reset() {
 	*x = ActionMessagePinned{}
-	mi := &file_app_v1_messages_proto_msgTypes[21]
+	mi := &file_app_v1_messages_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1619,7 +1744,7 @@ func (x *ActionMessagePinned) String() string {
 func (*ActionMessagePinned) ProtoMessage() {}
 
 func (x *ActionMessagePinned) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[21]
+	mi := &file_app_v1_messages_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1632,7 +1757,7 @@ func (x *ActionMessagePinned) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionMessagePinned.ProtoReflect.Descriptor instead.
 func (*ActionMessagePinned) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{21}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ActionMessagePinned) GetSeq() int64 {
@@ -1653,7 +1778,7 @@ type ActionHistoryVisibilityChanged struct {
 
 func (x *ActionHistoryVisibilityChanged) Reset() {
 	*x = ActionHistoryVisibilityChanged{}
-	mi := &file_app_v1_messages_proto_msgTypes[22]
+	mi := &file_app_v1_messages_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1665,7 +1790,7 @@ func (x *ActionHistoryVisibilityChanged) String() string {
 func (*ActionHistoryVisibilityChanged) ProtoMessage() {}
 
 func (x *ActionHistoryVisibilityChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[22]
+	mi := &file_app_v1_messages_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1678,7 +1803,7 @@ func (x *ActionHistoryVisibilityChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionHistoryVisibilityChanged.ProtoReflect.Descriptor instead.
 func (*ActionHistoryVisibilityChanged) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{22}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ActionHistoryVisibilityChanged) GetVisible() bool {
@@ -1698,7 +1823,7 @@ type ActionChatModeChanged struct {
 
 func (x *ActionChatModeChanged) Reset() {
 	*x = ActionChatModeChanged{}
-	mi := &file_app_v1_messages_proto_msgTypes[23]
+	mi := &file_app_v1_messages_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1710,7 +1835,7 @@ func (x *ActionChatModeChanged) String() string {
 func (*ActionChatModeChanged) ProtoMessage() {}
 
 func (x *ActionChatModeChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[23]
+	mi := &file_app_v1_messages_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1723,7 +1848,7 @@ func (x *ActionChatModeChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionChatModeChanged.ProtoReflect.Descriptor instead.
 func (*ActionChatModeChanged) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{23}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{25}
 }
 
 // The message author joined through an invite link.
@@ -1735,7 +1860,7 @@ type ActionJoinedByInvite struct {
 
 func (x *ActionJoinedByInvite) Reset() {
 	*x = ActionJoinedByInvite{}
-	mi := &file_app_v1_messages_proto_msgTypes[24]
+	mi := &file_app_v1_messages_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1747,7 +1872,7 @@ func (x *ActionJoinedByInvite) String() string {
 func (*ActionJoinedByInvite) ProtoMessage() {}
 
 func (x *ActionJoinedByInvite) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[24]
+	mi := &file_app_v1_messages_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1760,7 +1885,7 @@ func (x *ActionJoinedByInvite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionJoinedByInvite.ProtoReflect.Descriptor instead.
 func (*ActionJoinedByInvite) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{24}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{26}
 }
 
 // The sender's Mini App sent data to the bot (BotsService.SendMiniAppData);
@@ -1775,7 +1900,7 @@ type ActionMiniAppData struct {
 
 func (x *ActionMiniAppData) Reset() {
 	*x = ActionMiniAppData{}
-	mi := &file_app_v1_messages_proto_msgTypes[25]
+	mi := &file_app_v1_messages_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1787,7 +1912,7 @@ func (x *ActionMiniAppData) String() string {
 func (*ActionMiniAppData) ProtoMessage() {}
 
 func (x *ActionMiniAppData) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[25]
+	mi := &file_app_v1_messages_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1800,7 +1925,7 @@ func (x *ActionMiniAppData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionMiniAppData.ProtoReflect.Descriptor instead.
 func (*ActionMiniAppData) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{25}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ActionMiniAppData) GetData() string {
@@ -1830,7 +1955,7 @@ type ActionIncomingHookStopped struct {
 
 func (x *ActionIncomingHookStopped) Reset() {
 	*x = ActionIncomingHookStopped{}
-	mi := &file_app_v1_messages_proto_msgTypes[26]
+	mi := &file_app_v1_messages_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1842,7 +1967,7 @@ func (x *ActionIncomingHookStopped) String() string {
 func (*ActionIncomingHookStopped) ProtoMessage() {}
 
 func (x *ActionIncomingHookStopped) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[26]
+	mi := &file_app_v1_messages_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1855,7 +1980,7 @@ func (x *ActionIncomingHookStopped) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionIncomingHookStopped.ProtoReflect.Descriptor instead.
 func (*ActionIncomingHookStopped) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{26}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ActionIncomingHookStopped) GetHookName() string {
@@ -1898,7 +2023,7 @@ type MessageAction struct {
 
 func (x *MessageAction) Reset() {
 	*x = MessageAction{}
-	mi := &file_app_v1_messages_proto_msgTypes[27]
+	mi := &file_app_v1_messages_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1910,7 +2035,7 @@ func (x *MessageAction) String() string {
 func (*MessageAction) ProtoMessage() {}
 
 func (x *MessageAction) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[27]
+	mi := &file_app_v1_messages_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1923,7 +2048,7 @@ func (x *MessageAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageAction.ProtoReflect.Descriptor instead.
 func (*MessageAction) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{27}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *MessageAction) GetKind() isMessageAction_Kind {
@@ -2185,14 +2310,18 @@ type Message struct {
 	Poll *Poll `protobuf:"bytes,24,opt,name=poll,proto3" json:"poll,omitempty"`
 	// The pack sticker that media pictures (SendSticker); media then holds the
 	// picture and the text is empty.
-	Sticker       *StickerRef `protobuf:"bytes,25,opt,name=sticker,proto3" json:"sticker,omitempty"`
+	Sticker *StickerRef `protobuf:"bytes,25,opt,name=sticker,proto3" json:"sticker,omitempty"`
+	// A shared place or point on the map; text may be empty then.
+	Location *Location `protobuf:"bytes,26,opt,name=location,proto3" json:"location,omitempty"`
+	// A shared contact card; text may be empty then.
+	Contact       *SharedContact `protobuf:"bytes,27,opt,name=contact,proto3" json:"contact,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Message) Reset() {
 	*x = Message{}
-	mi := &file_app_v1_messages_proto_msgTypes[28]
+	mi := &file_app_v1_messages_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2204,7 +2333,7 @@ func (x *Message) String() string {
 func (*Message) ProtoMessage() {}
 
 func (x *Message) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[28]
+	mi := &file_app_v1_messages_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2217,7 +2346,7 @@ func (x *Message) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Message.ProtoReflect.Descriptor instead.
 func (*Message) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{28}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *Message) GetChatId() int64 {
@@ -2395,6 +2524,20 @@ func (x *Message) GetSticker() *StickerRef {
 	return nil
 }
 
+func (x *Message) GetLocation() *Location {
+	if x != nil {
+		return x.Location
+	}
+	return nil
+}
+
+func (x *Message) GetContact() *SharedContact {
+	if x != nil {
+		return x.Contact
+	}
+	return nil
+}
+
 // A sticker of a pack, as a message carries it.
 type StickerRef struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -2412,7 +2555,7 @@ type StickerRef struct {
 
 func (x *StickerRef) Reset() {
 	*x = StickerRef{}
-	mi := &file_app_v1_messages_proto_msgTypes[29]
+	mi := &file_app_v1_messages_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2424,7 +2567,7 @@ func (x *StickerRef) String() string {
 func (*StickerRef) ProtoMessage() {}
 
 func (x *StickerRef) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[29]
+	mi := &file_app_v1_messages_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2437,7 +2580,7 @@ func (x *StickerRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StickerRef.ProtoReflect.Descriptor instead.
 func (*StickerRef) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{29}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *StickerRef) GetSetName() string {
@@ -2486,7 +2629,7 @@ type SyncAck struct {
 
 func (x *SyncAck) Reset() {
 	*x = SyncAck{}
-	mi := &file_app_v1_messages_proto_msgTypes[30]
+	mi := &file_app_v1_messages_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2498,7 +2641,7 @@ func (x *SyncAck) String() string {
 func (*SyncAck) ProtoMessage() {}
 
 func (x *SyncAck) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[30]
+	mi := &file_app_v1_messages_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2511,7 +2654,7 @@ func (x *SyncAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncAck.ProtoReflect.Descriptor instead.
 func (*SyncAck) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{30}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SyncAck) GetPts() int64 {
@@ -2569,7 +2712,7 @@ type SendMessageRequest struct {
 
 func (x *SendMessageRequest) Reset() {
 	*x = SendMessageRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[31]
+	mi := &file_app_v1_messages_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2581,7 +2724,7 @@ func (x *SendMessageRequest) String() string {
 func (*SendMessageRequest) ProtoMessage() {}
 
 func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[31]
+	mi := &file_app_v1_messages_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2594,7 +2737,7 @@ func (x *SendMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageRequest.ProtoReflect.Descriptor instead.
 func (*SendMessageRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{31}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SendMessageRequest) GetChatId() int64 {
@@ -2663,7 +2806,7 @@ type SendMessageResponse struct {
 
 func (x *SendMessageResponse) Reset() {
 	*x = SendMessageResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[32]
+	mi := &file_app_v1_messages_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2675,7 +2818,7 @@ func (x *SendMessageResponse) String() string {
 func (*SendMessageResponse) ProtoMessage() {}
 
 func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[32]
+	mi := &file_app_v1_messages_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2688,7 +2831,7 @@ func (x *SendMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMessageResponse.ProtoReflect.Descriptor instead.
 func (*SendMessageResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{32}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SendMessageResponse) GetMessage() *Message {
@@ -2724,7 +2867,7 @@ type SendMediaRequest struct {
 
 func (x *SendMediaRequest) Reset() {
 	*x = SendMediaRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[33]
+	mi := &file_app_v1_messages_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2736,7 +2879,7 @@ func (x *SendMediaRequest) String() string {
 func (*SendMediaRequest) ProtoMessage() {}
 
 func (x *SendMediaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[33]
+	mi := &file_app_v1_messages_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2749,7 +2892,7 @@ func (x *SendMediaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMediaRequest.ProtoReflect.Descriptor instead.
 func (*SendMediaRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{33}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SendMediaRequest) GetChatId() int64 {
@@ -2818,7 +2961,7 @@ type SendMediaResponse struct {
 
 func (x *SendMediaResponse) Reset() {
 	*x = SendMediaResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[34]
+	mi := &file_app_v1_messages_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2830,7 +2973,7 @@ func (x *SendMediaResponse) String() string {
 func (*SendMediaResponse) ProtoMessage() {}
 
 func (x *SendMediaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[34]
+	mi := &file_app_v1_messages_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2843,7 +2986,7 @@ func (x *SendMediaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendMediaResponse.ProtoReflect.Descriptor instead.
 func (*SendMediaResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{34}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SendMediaResponse) GetMessage() *Message {
@@ -2872,7 +3015,7 @@ type AlbumItem struct {
 
 func (x *AlbumItem) Reset() {
 	*x = AlbumItem{}
-	mi := &file_app_v1_messages_proto_msgTypes[35]
+	mi := &file_app_v1_messages_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2884,7 +3027,7 @@ func (x *AlbumItem) String() string {
 func (*AlbumItem) ProtoMessage() {}
 
 func (x *AlbumItem) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[35]
+	mi := &file_app_v1_messages_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2897,7 +3040,7 @@ func (x *AlbumItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AlbumItem.ProtoReflect.Descriptor instead.
 func (*AlbumItem) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{35}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *AlbumItem) GetFileId() string {
@@ -2944,7 +3087,7 @@ type SendAlbumRequest struct {
 
 func (x *SendAlbumRequest) Reset() {
 	*x = SendAlbumRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[36]
+	mi := &file_app_v1_messages_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2956,7 +3099,7 @@ func (x *SendAlbumRequest) String() string {
 func (*SendAlbumRequest) ProtoMessage() {}
 
 func (x *SendAlbumRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[36]
+	mi := &file_app_v1_messages_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2969,7 +3112,7 @@ func (x *SendAlbumRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendAlbumRequest.ProtoReflect.Descriptor instead.
 func (*SendAlbumRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{36}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SendAlbumRequest) GetChatId() int64 {
@@ -3018,7 +3161,7 @@ type SendAlbumResponse struct {
 
 func (x *SendAlbumResponse) Reset() {
 	*x = SendAlbumResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[37]
+	mi := &file_app_v1_messages_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3030,7 +3173,7 @@ func (x *SendAlbumResponse) String() string {
 func (*SendAlbumResponse) ProtoMessage() {}
 
 func (x *SendAlbumResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[37]
+	mi := &file_app_v1_messages_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3043,7 +3186,7 @@ func (x *SendAlbumResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendAlbumResponse.ProtoReflect.Descriptor instead.
 func (*SendAlbumResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{37}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *SendAlbumResponse) GetMessages() []*Message {
@@ -3076,7 +3219,7 @@ type ForwardMessagesRequest struct {
 
 func (x *ForwardMessagesRequest) Reset() {
 	*x = ForwardMessagesRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[38]
+	mi := &file_app_v1_messages_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3088,7 +3231,7 @@ func (x *ForwardMessagesRequest) String() string {
 func (*ForwardMessagesRequest) ProtoMessage() {}
 
 func (x *ForwardMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[38]
+	mi := &file_app_v1_messages_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3101,7 +3244,7 @@ func (x *ForwardMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForwardMessagesRequest.ProtoReflect.Descriptor instead.
 func (*ForwardMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{38}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ForwardMessagesRequest) GetFromChatId() int64 {
@@ -3156,7 +3299,7 @@ type ForwardMessagesResponse struct {
 
 func (x *ForwardMessagesResponse) Reset() {
 	*x = ForwardMessagesResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[39]
+	mi := &file_app_v1_messages_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3168,7 +3311,7 @@ func (x *ForwardMessagesResponse) String() string {
 func (*ForwardMessagesResponse) ProtoMessage() {}
 
 func (x *ForwardMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[39]
+	mi := &file_app_v1_messages_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3181,7 +3324,7 @@ func (x *ForwardMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForwardMessagesResponse.ProtoReflect.Descriptor instead.
 func (*ForwardMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{39}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ForwardMessagesResponse) GetMessages() []*Message {
@@ -3217,7 +3360,7 @@ type CopyMessageRequest struct {
 
 func (x *CopyMessageRequest) Reset() {
 	*x = CopyMessageRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[40]
+	mi := &file_app_v1_messages_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3229,7 +3372,7 @@ func (x *CopyMessageRequest) String() string {
 func (*CopyMessageRequest) ProtoMessage() {}
 
 func (x *CopyMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[40]
+	mi := &file_app_v1_messages_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3242,7 +3385,7 @@ func (x *CopyMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyMessageRequest.ProtoReflect.Descriptor instead.
 func (*CopyMessageRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{40}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CopyMessageRequest) GetFromChatId() int64 {
@@ -3318,7 +3461,7 @@ type CopyMessageResponse struct {
 
 func (x *CopyMessageResponse) Reset() {
 	*x = CopyMessageResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[41]
+	mi := &file_app_v1_messages_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3330,7 +3473,7 @@ func (x *CopyMessageResponse) String() string {
 func (*CopyMessageResponse) ProtoMessage() {}
 
 func (x *CopyMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[41]
+	mi := &file_app_v1_messages_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3343,7 +3486,7 @@ func (x *CopyMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyMessageResponse.ProtoReflect.Descriptor instead.
 func (*CopyMessageResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{41}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CopyMessageResponse) GetMessage() *Message {
@@ -3374,7 +3517,7 @@ type EditMessageRequest struct {
 
 func (x *EditMessageRequest) Reset() {
 	*x = EditMessageRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[42]
+	mi := &file_app_v1_messages_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3386,7 +3529,7 @@ func (x *EditMessageRequest) String() string {
 func (*EditMessageRequest) ProtoMessage() {}
 
 func (x *EditMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[42]
+	mi := &file_app_v1_messages_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3399,7 +3542,7 @@ func (x *EditMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditMessageRequest.ProtoReflect.Descriptor instead.
 func (*EditMessageRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{42}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *EditMessageRequest) GetChatId() int64 {
@@ -3447,7 +3590,7 @@ type EditMessageResponse struct {
 
 func (x *EditMessageResponse) Reset() {
 	*x = EditMessageResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[43]
+	mi := &file_app_v1_messages_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3459,7 +3602,7 @@ func (x *EditMessageResponse) String() string {
 func (*EditMessageResponse) ProtoMessage() {}
 
 func (x *EditMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[43]
+	mi := &file_app_v1_messages_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3472,7 +3615,7 @@ func (x *EditMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EditMessageResponse.ProtoReflect.Descriptor instead.
 func (*EditMessageResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{43}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *EditMessageResponse) GetMessage() *Message {
@@ -3501,7 +3644,7 @@ type DeleteMessagesRequest struct {
 
 func (x *DeleteMessagesRequest) Reset() {
 	*x = DeleteMessagesRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[44]
+	mi := &file_app_v1_messages_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3513,7 +3656,7 @@ func (x *DeleteMessagesRequest) String() string {
 func (*DeleteMessagesRequest) ProtoMessage() {}
 
 func (x *DeleteMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[44]
+	mi := &file_app_v1_messages_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3526,7 +3669,7 @@ func (x *DeleteMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMessagesRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{44}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *DeleteMessagesRequest) GetChatId() int64 {
@@ -3559,7 +3702,7 @@ type DeleteMessagesResponse struct {
 
 func (x *DeleteMessagesResponse) Reset() {
 	*x = DeleteMessagesResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[45]
+	mi := &file_app_v1_messages_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3571,7 +3714,7 @@ func (x *DeleteMessagesResponse) String() string {
 func (*DeleteMessagesResponse) ProtoMessage() {}
 
 func (x *DeleteMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[45]
+	mi := &file_app_v1_messages_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3584,7 +3727,7 @@ func (x *DeleteMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMessagesResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{45}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *DeleteMessagesResponse) GetAck() *SyncAck {
@@ -3607,7 +3750,7 @@ type ReadHistoryRequest struct {
 
 func (x *ReadHistoryRequest) Reset() {
 	*x = ReadHistoryRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[46]
+	mi := &file_app_v1_messages_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3619,7 +3762,7 @@ func (x *ReadHistoryRequest) String() string {
 func (*ReadHistoryRequest) ProtoMessage() {}
 
 func (x *ReadHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[46]
+	mi := &file_app_v1_messages_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3632,7 +3775,7 @@ func (x *ReadHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadHistoryRequest.ProtoReflect.Descriptor instead.
 func (*ReadHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{46}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ReadHistoryRequest) GetChatId() int64 {
@@ -3665,7 +3808,7 @@ type ReadHistoryResponse struct {
 
 func (x *ReadHistoryResponse) Reset() {
 	*x = ReadHistoryResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[47]
+	mi := &file_app_v1_messages_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3677,7 +3820,7 @@ func (x *ReadHistoryResponse) String() string {
 func (*ReadHistoryResponse) ProtoMessage() {}
 
 func (x *ReadHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[47]
+	mi := &file_app_v1_messages_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3690,7 +3833,7 @@ func (x *ReadHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadHistoryResponse.ProtoReflect.Descriptor instead.
 func (*ReadHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{47}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ReadHistoryResponse) GetAck() *SyncAck {
@@ -3711,7 +3854,7 @@ type GetUnreadMentionsRequest struct {
 
 func (x *GetUnreadMentionsRequest) Reset() {
 	*x = GetUnreadMentionsRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[48]
+	mi := &file_app_v1_messages_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3723,7 +3866,7 @@ func (x *GetUnreadMentionsRequest) String() string {
 func (*GetUnreadMentionsRequest) ProtoMessage() {}
 
 func (x *GetUnreadMentionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[48]
+	mi := &file_app_v1_messages_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3736,7 +3879,7 @@ func (x *GetUnreadMentionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUnreadMentionsRequest.ProtoReflect.Descriptor instead.
 func (*GetUnreadMentionsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{48}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetUnreadMentionsRequest) GetChatId() int64 {
@@ -3763,7 +3906,7 @@ type GetUnreadMentionsResponse struct {
 
 func (x *GetUnreadMentionsResponse) Reset() {
 	*x = GetUnreadMentionsResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[49]
+	mi := &file_app_v1_messages_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3775,7 +3918,7 @@ func (x *GetUnreadMentionsResponse) String() string {
 func (*GetUnreadMentionsResponse) ProtoMessage() {}
 
 func (x *GetUnreadMentionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[49]
+	mi := &file_app_v1_messages_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3788,7 +3931,7 @@ func (x *GetUnreadMentionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetUnreadMentionsResponse.ProtoReflect.Descriptor instead.
 func (*GetUnreadMentionsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{49}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetUnreadMentionsResponse) GetSeqs() []int64 {
@@ -3809,7 +3952,7 @@ type ReadMentionsRequest struct {
 
 func (x *ReadMentionsRequest) Reset() {
 	*x = ReadMentionsRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[50]
+	mi := &file_app_v1_messages_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3821,7 +3964,7 @@ func (x *ReadMentionsRequest) String() string {
 func (*ReadMentionsRequest) ProtoMessage() {}
 
 func (x *ReadMentionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[50]
+	mi := &file_app_v1_messages_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3834,7 +3977,7 @@ func (x *ReadMentionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadMentionsRequest.ProtoReflect.Descriptor instead.
 func (*ReadMentionsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{50}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ReadMentionsRequest) GetChatId() int64 {
@@ -3860,7 +4003,7 @@ type ReadMentionsResponse struct {
 
 func (x *ReadMentionsResponse) Reset() {
 	*x = ReadMentionsResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[51]
+	mi := &file_app_v1_messages_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3872,7 +4015,7 @@ func (x *ReadMentionsResponse) String() string {
 func (*ReadMentionsResponse) ProtoMessage() {}
 
 func (x *ReadMentionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[51]
+	mi := &file_app_v1_messages_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3885,7 +4028,7 @@ func (x *ReadMentionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadMentionsResponse.ProtoReflect.Descriptor instead.
 func (*ReadMentionsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{51}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ReadMentionsResponse) GetAck() *SyncAck {
@@ -3906,7 +4049,7 @@ type PinMessageRequest struct {
 
 func (x *PinMessageRequest) Reset() {
 	*x = PinMessageRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[52]
+	mi := &file_app_v1_messages_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3918,7 +4061,7 @@ func (x *PinMessageRequest) String() string {
 func (*PinMessageRequest) ProtoMessage() {}
 
 func (x *PinMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[52]
+	mi := &file_app_v1_messages_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3931,7 +4074,7 @@ func (x *PinMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinMessageRequest.ProtoReflect.Descriptor instead.
 func (*PinMessageRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{52}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *PinMessageRequest) GetChatId() int64 {
@@ -3964,7 +4107,7 @@ type PinMessageResponse struct {
 
 func (x *PinMessageResponse) Reset() {
 	*x = PinMessageResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[53]
+	mi := &file_app_v1_messages_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3976,7 +4119,7 @@ func (x *PinMessageResponse) String() string {
 func (*PinMessageResponse) ProtoMessage() {}
 
 func (x *PinMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[53]
+	mi := &file_app_v1_messages_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3989,7 +4132,7 @@ func (x *PinMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PinMessageResponse.ProtoReflect.Descriptor instead.
 func (*PinMessageResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{53}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *PinMessageResponse) GetAck() *SyncAck {
@@ -4009,7 +4152,7 @@ type UnpinMessageRequest struct {
 
 func (x *UnpinMessageRequest) Reset() {
 	*x = UnpinMessageRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[54]
+	mi := &file_app_v1_messages_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4021,7 +4164,7 @@ func (x *UnpinMessageRequest) String() string {
 func (*UnpinMessageRequest) ProtoMessage() {}
 
 func (x *UnpinMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[54]
+	mi := &file_app_v1_messages_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4034,7 +4177,7 @@ func (x *UnpinMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinMessageRequest.ProtoReflect.Descriptor instead.
 func (*UnpinMessageRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{54}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *UnpinMessageRequest) GetChatId() int64 {
@@ -4060,7 +4203,7 @@ type UnpinMessageResponse struct {
 
 func (x *UnpinMessageResponse) Reset() {
 	*x = UnpinMessageResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[55]
+	mi := &file_app_v1_messages_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4072,7 +4215,7 @@ func (x *UnpinMessageResponse) String() string {
 func (*UnpinMessageResponse) ProtoMessage() {}
 
 func (x *UnpinMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[55]
+	mi := &file_app_v1_messages_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4085,7 +4228,7 @@ func (x *UnpinMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinMessageResponse.ProtoReflect.Descriptor instead.
 func (*UnpinMessageResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{55}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *UnpinMessageResponse) GetAck() *SyncAck {
@@ -4106,7 +4249,7 @@ type UnpinAllMessagesRequest struct {
 
 func (x *UnpinAllMessagesRequest) Reset() {
 	*x = UnpinAllMessagesRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[56]
+	mi := &file_app_v1_messages_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4118,7 +4261,7 @@ func (x *UnpinAllMessagesRequest) String() string {
 func (*UnpinAllMessagesRequest) ProtoMessage() {}
 
 func (x *UnpinAllMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[56]
+	mi := &file_app_v1_messages_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4131,7 +4274,7 @@ func (x *UnpinAllMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinAllMessagesRequest.ProtoReflect.Descriptor instead.
 func (*UnpinAllMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{56}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *UnpinAllMessagesRequest) GetChatId() int64 {
@@ -4157,7 +4300,7 @@ type UnpinAllMessagesResponse struct {
 
 func (x *UnpinAllMessagesResponse) Reset() {
 	*x = UnpinAllMessagesResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[57]
+	mi := &file_app_v1_messages_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4169,7 +4312,7 @@ func (x *UnpinAllMessagesResponse) String() string {
 func (*UnpinAllMessagesResponse) ProtoMessage() {}
 
 func (x *UnpinAllMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[57]
+	mi := &file_app_v1_messages_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4182,7 +4325,7 @@ func (x *UnpinAllMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinAllMessagesResponse.ProtoReflect.Descriptor instead.
 func (*UnpinAllMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{57}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *UnpinAllMessagesResponse) GetAck() *SyncAck {
@@ -4207,7 +4350,7 @@ type GetPinnedMessagesRequest struct {
 
 func (x *GetPinnedMessagesRequest) Reset() {
 	*x = GetPinnedMessagesRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[58]
+	mi := &file_app_v1_messages_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4219,7 +4362,7 @@ func (x *GetPinnedMessagesRequest) String() string {
 func (*GetPinnedMessagesRequest) ProtoMessage() {}
 
 func (x *GetPinnedMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[58]
+	mi := &file_app_v1_messages_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4232,7 +4375,7 @@ func (x *GetPinnedMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPinnedMessagesRequest.ProtoReflect.Descriptor instead.
 func (*GetPinnedMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{58}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetPinnedMessagesRequest) GetChatId() int64 {
@@ -4279,7 +4422,7 @@ type GetPinnedMessagesResponse struct {
 
 func (x *GetPinnedMessagesResponse) Reset() {
 	*x = GetPinnedMessagesResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[59]
+	mi := &file_app_v1_messages_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4291,7 +4434,7 @@ func (x *GetPinnedMessagesResponse) String() string {
 func (*GetPinnedMessagesResponse) ProtoMessage() {}
 
 func (x *GetPinnedMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[59]
+	mi := &file_app_v1_messages_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4304,7 +4447,7 @@ func (x *GetPinnedMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPinnedMessagesResponse.ProtoReflect.Descriptor instead.
 func (*GetPinnedMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{59}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *GetPinnedMessagesResponse) GetMessages() []*Message {
@@ -4356,7 +4499,7 @@ type SendPollRequest struct {
 
 func (x *SendPollRequest) Reset() {
 	*x = SendPollRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[60]
+	mi := &file_app_v1_messages_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4368,7 +4511,7 @@ func (x *SendPollRequest) String() string {
 func (*SendPollRequest) ProtoMessage() {}
 
 func (x *SendPollRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[60]
+	mi := &file_app_v1_messages_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4381,7 +4524,7 @@ func (x *SendPollRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendPollRequest.ProtoReflect.Descriptor instead.
 func (*SendPollRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{60}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *SendPollRequest) GetChatId() int64 {
@@ -4473,7 +4616,7 @@ type VotePollRequest struct {
 
 func (x *VotePollRequest) Reset() {
 	*x = VotePollRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[61]
+	mi := &file_app_v1_messages_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4485,7 +4628,7 @@ func (x *VotePollRequest) String() string {
 func (*VotePollRequest) ProtoMessage() {}
 
 func (x *VotePollRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[61]
+	mi := &file_app_v1_messages_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4498,7 +4641,7 @@ func (x *VotePollRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VotePollRequest.ProtoReflect.Descriptor instead.
 func (*VotePollRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{61}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *VotePollRequest) GetChatId() int64 {
@@ -4532,7 +4675,7 @@ type ClosePollRequest struct {
 
 func (x *ClosePollRequest) Reset() {
 	*x = ClosePollRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[62]
+	mi := &file_app_v1_messages_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4544,7 +4687,7 @@ func (x *ClosePollRequest) String() string {
 func (*ClosePollRequest) ProtoMessage() {}
 
 func (x *ClosePollRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[62]
+	mi := &file_app_v1_messages_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4557,7 +4700,7 @@ func (x *ClosePollRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosePollRequest.ProtoReflect.Descriptor instead.
 func (*ClosePollRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{62}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ClosePollRequest) GetChatId() int64 {
@@ -4584,7 +4727,7 @@ type SendPollResponse struct {
 
 func (x *SendPollResponse) Reset() {
 	*x = SendPollResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[63]
+	mi := &file_app_v1_messages_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4596,7 +4739,7 @@ func (x *SendPollResponse) String() string {
 func (*SendPollResponse) ProtoMessage() {}
 
 func (x *SendPollResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[63]
+	mi := &file_app_v1_messages_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4609,7 +4752,7 @@ func (x *SendPollResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendPollResponse.ProtoReflect.Descriptor instead.
 func (*SendPollResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{63}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *SendPollResponse) GetMessage() *Message {
@@ -4636,7 +4779,7 @@ type ClosePollResponse struct {
 
 func (x *ClosePollResponse) Reset() {
 	*x = ClosePollResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[64]
+	mi := &file_app_v1_messages_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4648,7 +4791,7 @@ func (x *ClosePollResponse) String() string {
 func (*ClosePollResponse) ProtoMessage() {}
 
 func (x *ClosePollResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[64]
+	mi := &file_app_v1_messages_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4661,7 +4804,7 @@ func (x *ClosePollResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosePollResponse.ProtoReflect.Descriptor instead.
 func (*ClosePollResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{64}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ClosePollResponse) GetPoll() *Poll {
@@ -4688,7 +4831,7 @@ type GetPollVotersRequest struct {
 
 func (x *GetPollVotersRequest) Reset() {
 	*x = GetPollVotersRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[65]
+	mi := &file_app_v1_messages_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4700,7 +4843,7 @@ func (x *GetPollVotersRequest) String() string {
 func (*GetPollVotersRequest) ProtoMessage() {}
 
 func (x *GetPollVotersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[65]
+	mi := &file_app_v1_messages_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4713,7 +4856,7 @@ func (x *GetPollVotersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPollVotersRequest.ProtoReflect.Descriptor instead.
 func (*GetPollVotersRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{65}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *GetPollVotersRequest) GetChatId() int64 {
@@ -4745,7 +4888,7 @@ type PollAnswerVoters struct {
 
 func (x *PollAnswerVoters) Reset() {
 	*x = PollAnswerVoters{}
-	mi := &file_app_v1_messages_proto_msgTypes[66]
+	mi := &file_app_v1_messages_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4757,7 +4900,7 @@ func (x *PollAnswerVoters) String() string {
 func (*PollAnswerVoters) ProtoMessage() {}
 
 func (x *PollAnswerVoters) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[66]
+	mi := &file_app_v1_messages_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4770,7 +4913,7 @@ func (x *PollAnswerVoters) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PollAnswerVoters.ProtoReflect.Descriptor instead.
 func (*PollAnswerVoters) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{66}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *PollAnswerVoters) GetOption() int32 {
@@ -4805,7 +4948,7 @@ type GetPollVotersResponse struct {
 
 func (x *GetPollVotersResponse) Reset() {
 	*x = GetPollVotersResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[67]
+	mi := &file_app_v1_messages_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4817,7 +4960,7 @@ func (x *GetPollVotersResponse) String() string {
 func (*GetPollVotersResponse) ProtoMessage() {}
 
 func (x *GetPollVotersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[67]
+	mi := &file_app_v1_messages_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4830,7 +4973,7 @@ func (x *GetPollVotersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPollVotersResponse.ProtoReflect.Descriptor instead.
 func (*GetPollVotersResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{67}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *GetPollVotersResponse) GetAnswers() []*PollAnswerVoters {
@@ -4858,7 +5001,7 @@ type VotePollResponse struct {
 
 func (x *VotePollResponse) Reset() {
 	*x = VotePollResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[68]
+	mi := &file_app_v1_messages_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4870,7 +5013,7 @@ func (x *VotePollResponse) String() string {
 func (*VotePollResponse) ProtoMessage() {}
 
 func (x *VotePollResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[68]
+	mi := &file_app_v1_messages_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4883,7 +5026,7 @@ func (x *VotePollResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VotePollResponse.ProtoReflect.Descriptor instead.
 func (*VotePollResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{68}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *VotePollResponse) GetPoll() *Poll {
@@ -4912,7 +5055,7 @@ type SetReactionRequest struct {
 
 func (x *SetReactionRequest) Reset() {
 	*x = SetReactionRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[69]
+	mi := &file_app_v1_messages_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4924,7 +5067,7 @@ func (x *SetReactionRequest) String() string {
 func (*SetReactionRequest) ProtoMessage() {}
 
 func (x *SetReactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[69]
+	mi := &file_app_v1_messages_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4937,7 +5080,7 @@ func (x *SetReactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReactionRequest.ProtoReflect.Descriptor instead.
 func (*SetReactionRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{69}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *SetReactionRequest) GetChatId() int64 {
@@ -4971,7 +5114,7 @@ type SetReactionResponse struct {
 
 func (x *SetReactionResponse) Reset() {
 	*x = SetReactionResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[70]
+	mi := &file_app_v1_messages_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4983,7 +5126,7 @@ func (x *SetReactionResponse) String() string {
 func (*SetReactionResponse) ProtoMessage() {}
 
 func (x *SetReactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[70]
+	mi := &file_app_v1_messages_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4996,7 +5139,7 @@ func (x *SetReactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReactionResponse.ProtoReflect.Descriptor instead.
 func (*SetReactionResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{70}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *SetReactionResponse) GetReactions() []*ReactionCount {
@@ -5027,7 +5170,7 @@ type GetHistoryRequest struct {
 
 func (x *GetHistoryRequest) Reset() {
 	*x = GetHistoryRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[71]
+	mi := &file_app_v1_messages_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5039,7 +5182,7 @@ func (x *GetHistoryRequest) String() string {
 func (*GetHistoryRequest) ProtoMessage() {}
 
 func (x *GetHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[71]
+	mi := &file_app_v1_messages_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5052,7 +5195,7 @@ func (x *GetHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{71}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *GetHistoryRequest) GetChatId() int64 {
@@ -5104,7 +5247,7 @@ type GetHistoryResponse struct {
 
 func (x *GetHistoryResponse) Reset() {
 	*x = GetHistoryResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[72]
+	mi := &file_app_v1_messages_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5116,7 +5259,7 @@ func (x *GetHistoryResponse) String() string {
 func (*GetHistoryResponse) ProtoMessage() {}
 
 func (x *GetHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[72]
+	mi := &file_app_v1_messages_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5129,7 +5272,7 @@ func (x *GetHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{72}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *GetHistoryResponse) GetMessages() []*Message {
@@ -5171,7 +5314,7 @@ type PressInlineButtonRequest struct {
 
 func (x *PressInlineButtonRequest) Reset() {
 	*x = PressInlineButtonRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[73]
+	mi := &file_app_v1_messages_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5183,7 +5326,7 @@ func (x *PressInlineButtonRequest) String() string {
 func (*PressInlineButtonRequest) ProtoMessage() {}
 
 func (x *PressInlineButtonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[73]
+	mi := &file_app_v1_messages_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5196,7 +5339,7 @@ func (x *PressInlineButtonRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PressInlineButtonRequest.ProtoReflect.Descriptor instead.
 func (*PressInlineButtonRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{73}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *PressInlineButtonRequest) GetChatId() int64 {
@@ -5236,7 +5379,7 @@ type SendInlineResultRequest struct {
 
 func (x *SendInlineResultRequest) Reset() {
 	*x = SendInlineResultRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[74]
+	mi := &file_app_v1_messages_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5248,7 +5391,7 @@ func (x *SendInlineResultRequest) String() string {
 func (*SendInlineResultRequest) ProtoMessage() {}
 
 func (x *SendInlineResultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[74]
+	mi := &file_app_v1_messages_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5261,7 +5404,7 @@ func (x *SendInlineResultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendInlineResultRequest.ProtoReflect.Descriptor instead.
 func (*SendInlineResultRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{74}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *SendInlineResultRequest) GetChatId() int64 {
@@ -5316,7 +5459,7 @@ type SendInlineResultResponse struct {
 
 func (x *SendInlineResultResponse) Reset() {
 	*x = SendInlineResultResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[75]
+	mi := &file_app_v1_messages_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5328,7 +5471,7 @@ func (x *SendInlineResultResponse) String() string {
 func (*SendInlineResultResponse) ProtoMessage() {}
 
 func (x *SendInlineResultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[75]
+	mi := &file_app_v1_messages_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5341,7 +5484,7 @@ func (x *SendInlineResultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendInlineResultResponse.ProtoReflect.Descriptor instead.
 func (*SendInlineResultResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{75}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *SendInlineResultResponse) GetMessage() *Message {
@@ -5374,7 +5517,7 @@ type PressInlineButtonResponse struct {
 
 func (x *PressInlineButtonResponse) Reset() {
 	*x = PressInlineButtonResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[76]
+	mi := &file_app_v1_messages_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5386,7 +5529,7 @@ func (x *PressInlineButtonResponse) String() string {
 func (*PressInlineButtonResponse) ProtoMessage() {}
 
 func (x *PressInlineButtonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[76]
+	mi := &file_app_v1_messages_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5399,7 +5542,7 @@ func (x *PressInlineButtonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PressInlineButtonResponse.ProtoReflect.Descriptor instead.
 func (*PressInlineButtonResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{76}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *PressInlineButtonResponse) GetText() string {
@@ -5440,7 +5583,7 @@ type GetLinkPreviewRequest struct {
 
 func (x *GetLinkPreviewRequest) Reset() {
 	*x = GetLinkPreviewRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[77]
+	mi := &file_app_v1_messages_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5452,7 +5595,7 @@ func (x *GetLinkPreviewRequest) String() string {
 func (*GetLinkPreviewRequest) ProtoMessage() {}
 
 func (x *GetLinkPreviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[77]
+	mi := &file_app_v1_messages_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5465,7 +5608,7 @@ func (x *GetLinkPreviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLinkPreviewRequest.ProtoReflect.Descriptor instead.
 func (*GetLinkPreviewRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{77}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *GetLinkPreviewRequest) GetUrl() string {
@@ -5485,7 +5628,7 @@ type GetLinkPreviewResponse struct {
 
 func (x *GetLinkPreviewResponse) Reset() {
 	*x = GetLinkPreviewResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[78]
+	mi := &file_app_v1_messages_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5497,7 +5640,7 @@ func (x *GetLinkPreviewResponse) String() string {
 func (*GetLinkPreviewResponse) ProtoMessage() {}
 
 func (x *GetLinkPreviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[78]
+	mi := &file_app_v1_messages_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5510,7 +5653,7 @@ func (x *GetLinkPreviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLinkPreviewResponse.ProtoReflect.Descriptor instead.
 func (*GetLinkPreviewResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{78}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *GetLinkPreviewResponse) GetPreview() *LinkPreview {
@@ -5530,7 +5673,7 @@ type GetMessageReadersRequest struct {
 
 func (x *GetMessageReadersRequest) Reset() {
 	*x = GetMessageReadersRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[79]
+	mi := &file_app_v1_messages_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5542,7 +5685,7 @@ func (x *GetMessageReadersRequest) String() string {
 func (*GetMessageReadersRequest) ProtoMessage() {}
 
 func (x *GetMessageReadersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[79]
+	mi := &file_app_v1_messages_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5555,7 +5698,7 @@ func (x *GetMessageReadersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMessageReadersRequest.ProtoReflect.Descriptor instead.
 func (*GetMessageReadersRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{79}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *GetMessageReadersRequest) GetChatId() int64 {
@@ -5584,7 +5727,7 @@ type GetMessageReadersResponse struct {
 
 func (x *GetMessageReadersResponse) Reset() {
 	*x = GetMessageReadersResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[80]
+	mi := &file_app_v1_messages_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5596,7 +5739,7 @@ func (x *GetMessageReadersResponse) String() string {
 func (*GetMessageReadersResponse) ProtoMessage() {}
 
 func (x *GetMessageReadersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[80]
+	mi := &file_app_v1_messages_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5609,7 +5752,7 @@ func (x *GetMessageReadersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMessageReadersResponse.ProtoReflect.Descriptor instead.
 func (*GetMessageReadersResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{80}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *GetMessageReadersResponse) GetUserIds() []int64 {
@@ -5645,7 +5788,7 @@ type MessageReader struct {
 
 func (x *MessageReader) Reset() {
 	*x = MessageReader{}
-	mi := &file_app_v1_messages_proto_msgTypes[81]
+	mi := &file_app_v1_messages_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5657,7 +5800,7 @@ func (x *MessageReader) String() string {
 func (*MessageReader) ProtoMessage() {}
 
 func (x *MessageReader) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[81]
+	mi := &file_app_v1_messages_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5670,7 +5813,7 @@ func (x *MessageReader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageReader.ProtoReflect.Descriptor instead.
 func (*MessageReader) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{81}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *MessageReader) GetUserId() int64 {
@@ -5703,7 +5846,7 @@ type GetMessageReactionsRequest struct {
 
 func (x *GetMessageReactionsRequest) Reset() {
 	*x = GetMessageReactionsRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[82]
+	mi := &file_app_v1_messages_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5715,7 +5858,7 @@ func (x *GetMessageReactionsRequest) String() string {
 func (*GetMessageReactionsRequest) ProtoMessage() {}
 
 func (x *GetMessageReactionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[82]
+	mi := &file_app_v1_messages_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5728,7 +5871,7 @@ func (x *GetMessageReactionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMessageReactionsRequest.ProtoReflect.Descriptor instead.
 func (*GetMessageReactionsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{82}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *GetMessageReactionsRequest) GetChatId() int64 {
@@ -5778,7 +5921,7 @@ type MessageReactor struct {
 
 func (x *MessageReactor) Reset() {
 	*x = MessageReactor{}
-	mi := &file_app_v1_messages_proto_msgTypes[83]
+	mi := &file_app_v1_messages_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5790,7 +5933,7 @@ func (x *MessageReactor) String() string {
 func (*MessageReactor) ProtoMessage() {}
 
 func (x *MessageReactor) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[83]
+	mi := &file_app_v1_messages_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5803,7 +5946,7 @@ func (x *MessageReactor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageReactor.ProtoReflect.Descriptor instead.
 func (*MessageReactor) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{83}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *MessageReactor) GetUserId() int64 {
@@ -5839,7 +5982,7 @@ type GetMessageReactionsResponse struct {
 
 func (x *GetMessageReactionsResponse) Reset() {
 	*x = GetMessageReactionsResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[84]
+	mi := &file_app_v1_messages_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5851,7 +5994,7 @@ func (x *GetMessageReactionsResponse) String() string {
 func (*GetMessageReactionsResponse) ProtoMessage() {}
 
 func (x *GetMessageReactionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[84]
+	mi := &file_app_v1_messages_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5864,7 +6007,7 @@ func (x *GetMessageReactionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMessageReactionsResponse.ProtoReflect.Descriptor instead.
 func (*GetMessageReactionsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{84}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *GetMessageReactionsResponse) GetReactors() []*MessageReactor {
@@ -5901,7 +6044,7 @@ type ListStickerPacksRequest struct {
 
 func (x *ListStickerPacksRequest) Reset() {
 	*x = ListStickerPacksRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[85]
+	mi := &file_app_v1_messages_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5913,7 +6056,7 @@ func (x *ListStickerPacksRequest) String() string {
 func (*ListStickerPacksRequest) ProtoMessage() {}
 
 func (x *ListStickerPacksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[85]
+	mi := &file_app_v1_messages_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5926,7 +6069,7 @@ func (x *ListStickerPacksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStickerPacksRequest.ProtoReflect.Descriptor instead.
 func (*ListStickerPacksRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{85}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *ListStickerPacksRequest) GetOpenSet() string {
@@ -5961,7 +6104,7 @@ type StickerPack struct {
 
 func (x *StickerPack) Reset() {
 	*x = StickerPack{}
-	mi := &file_app_v1_messages_proto_msgTypes[86]
+	mi := &file_app_v1_messages_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5973,7 +6116,7 @@ func (x *StickerPack) String() string {
 func (*StickerPack) ProtoMessage() {}
 
 func (x *StickerPack) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[86]
+	mi := &file_app_v1_messages_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5986,7 +6129,7 @@ func (x *StickerPack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StickerPack.ProtoReflect.Descriptor instead.
 func (*StickerPack) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{86}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *StickerPack) GetSetName() string {
@@ -6038,7 +6181,7 @@ type PackSticker struct {
 
 func (x *PackSticker) Reset() {
 	*x = PackSticker{}
-	mi := &file_app_v1_messages_proto_msgTypes[87]
+	mi := &file_app_v1_messages_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6050,7 +6193,7 @@ func (x *PackSticker) String() string {
 func (*PackSticker) ProtoMessage() {}
 
 func (x *PackSticker) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[87]
+	mi := &file_app_v1_messages_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6063,7 +6206,7 @@ func (x *PackSticker) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PackSticker.ProtoReflect.Descriptor instead.
 func (*PackSticker) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{87}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *PackSticker) GetPosition() int32 {
@@ -6107,7 +6250,7 @@ type ListStickerPacksResponse struct {
 
 func (x *ListStickerPacksResponse) Reset() {
 	*x = ListStickerPacksResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[88]
+	mi := &file_app_v1_messages_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6119,7 +6262,7 @@ func (x *ListStickerPacksResponse) String() string {
 func (*ListStickerPacksResponse) ProtoMessage() {}
 
 func (x *ListStickerPacksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[88]
+	mi := &file_app_v1_messages_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6132,7 +6275,7 @@ func (x *ListStickerPacksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListStickerPacksResponse.ProtoReflect.Descriptor instead.
 func (*ListStickerPacksResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{88}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *ListStickerPacksResponse) GetPacks() []*StickerPack {
@@ -6176,7 +6319,7 @@ type SendStickerRequest struct {
 
 func (x *SendStickerRequest) Reset() {
 	*x = SendStickerRequest{}
-	mi := &file_app_v1_messages_proto_msgTypes[89]
+	mi := &file_app_v1_messages_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6188,7 +6331,7 @@ func (x *SendStickerRequest) String() string {
 func (*SendStickerRequest) ProtoMessage() {}
 
 func (x *SendStickerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[89]
+	mi := &file_app_v1_messages_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6201,7 +6344,7 @@ func (x *SendStickerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendStickerRequest.ProtoReflect.Descriptor instead.
 func (*SendStickerRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{89}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *SendStickerRequest) GetChatId() int64 {
@@ -6263,7 +6406,7 @@ type SendStickerResponse struct {
 
 func (x *SendStickerResponse) Reset() {
 	*x = SendStickerResponse{}
-	mi := &file_app_v1_messages_proto_msgTypes[90]
+	mi := &file_app_v1_messages_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6275,7 +6418,7 @@ func (x *SendStickerResponse) String() string {
 func (*SendStickerResponse) ProtoMessage() {}
 
 func (x *SendStickerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_messages_proto_msgTypes[90]
+	mi := &file_app_v1_messages_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6288,7 +6431,7 @@ func (x *SendStickerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendStickerResponse.ProtoReflect.Descriptor instead.
 func (*SendStickerResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_messages_proto_rawDescGZIP(), []int{90}
+	return file_app_v1_messages_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *SendStickerResponse) GetMessage() *Message {
@@ -6352,7 +6495,15 @@ const file_app_v1_messages_proto_rawDesc = "" +
 	"\tsite_name\x18\x02 \x01(\tR\bsiteName\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x04 \x01(\tR\vdescription\x12&\n" +
-	"\x05photo\x18\x05 \x01(\v2\x10.app.v1.MediaRefR\x05photo\"\xaf\x01\n" +
+	"\x05photo\x18\x05 \x01(\v2\x10.app.v1.MediaRefR\x05photo\"t\n" +
+	"\bLocation\x12\x1a\n" +
+	"\blatitude\x18\x01 \x01(\x01R\blatitude\x12\x1c\n" +
+	"\tlongitude\x18\x02 \x01(\x01R\tlongitude\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x18\n" +
+	"\aaddress\x18\x04 \x01(\tR\aaddress\"9\n" +
+	"\rSharedContact\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05phone\x18\x02 \x01(\tR\x05phone\"\xaf\x01\n" +
 	"\rForwardHeader\x12$\n" +
 	"\ffrom_user_id\x18\x01 \x01(\x03B\x020\x02R\n" +
 	"fromUserId\x12$\n" +
@@ -6425,7 +6576,7 @@ const file_app_v1_messages_proto_rawDesc = "" +
 	"\x10joined_by_invite\x18\v \x01(\v2\x1c.app.v1.ActionJoinedByInviteH\x00R\x0ejoinedByInvite\x12W\n" +
 	"\x15incoming_hook_stopped\x18\f \x01(\v2!.app.v1.ActionIncomingHookStoppedH\x00R\x13incomingHookStopped\x12?\n" +
 	"\rmini_app_data\x18\r \x01(\v2\x19.app.v1.ActionMiniAppDataH\x00R\vminiAppDataB\x06\n" +
-	"\x04kind\"\xae\a\n" +
+	"\x04kind\"\x8d\b\n" +
 	"\aMessage\x12\x1b\n" +
 	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x14\n" +
 	"\x03seq\x18\x02 \x01(\x03B\x020\x02R\x03seq\x12\x1b\n" +
@@ -6455,7 +6606,9 @@ const file_app_v1_messages_proto_rawDesc = "" +
 	"\x06silent\x18\x16 \x01(\bR\x06silent\x12\x1e\n" +
 	"\vsent_via_ai\x18\x17 \x01(\bR\tsentViaAi\x12 \n" +
 	"\x04poll\x18\x18 \x01(\v2\f.app.v1.PollR\x04poll\x12,\n" +
-	"\asticker\x18\x19 \x01(\v2\x12.app.v1.StickerRefR\asticker\"z\n" +
+	"\asticker\x18\x19 \x01(\v2\x12.app.v1.StickerRefR\asticker\x12,\n" +
+	"\blocation\x18\x1a \x01(\v2\x10.app.v1.LocationR\blocation\x12/\n" +
+	"\acontact\x18\x1b \x01(\v2\x15.app.v1.SharedContactR\acontact\"z\n" +
 	"\n" +
 	"StickerRef\x12\x19\n" +
 	"\bset_name\x18\x01 \x01(\tR\asetName\x12\x1f\n" +
@@ -6813,7 +6966,7 @@ func file_app_v1_messages_proto_rawDescGZIP() []byte {
 }
 
 var file_app_v1_messages_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_app_v1_messages_proto_msgTypes = make([]protoimpl.MessageInfo, 91)
+var file_app_v1_messages_proto_msgTypes = make([]protoimpl.MessageInfo, 93)
 var file_app_v1_messages_proto_goTypes = []any{
 	(EntityType)(0),                        // 0: app.v1.EntityType
 	(IncomingHookStopReason)(0),            // 1: app.v1.IncomingHookStopReason
@@ -6828,89 +6981,91 @@ var file_app_v1_messages_proto_goTypes = []any{
 	(*ReplyKeyboardRemove)(nil),            // 10: app.v1.ReplyKeyboardRemove
 	(*ReplyMarkup)(nil),                    // 11: app.v1.ReplyMarkup
 	(*LinkPreview)(nil),                    // 12: app.v1.LinkPreview
-	(*ForwardHeader)(nil),                  // 13: app.v1.ForwardHeader
-	(*ReactionCount)(nil),                  // 14: app.v1.ReactionCount
-	(*Poll)(nil),                           // 15: app.v1.Poll
-	(*PollVoterIds)(nil),                   // 16: app.v1.PollVoterIds
-	(*ActionChatCreated)(nil),              // 17: app.v1.ActionChatCreated
-	(*ActionMembersAdded)(nil),             // 18: app.v1.ActionMembersAdded
-	(*ActionMemberLeft)(nil),               // 19: app.v1.ActionMemberLeft
-	(*ActionMemberRemoved)(nil),            // 20: app.v1.ActionMemberRemoved
-	(*ActionTitleChanged)(nil),             // 21: app.v1.ActionTitleChanged
-	(*ActionPhotoChanged)(nil),             // 22: app.v1.ActionPhotoChanged
-	(*ActionPhotoRemoved)(nil),             // 23: app.v1.ActionPhotoRemoved
-	(*ActionMessagePinned)(nil),            // 24: app.v1.ActionMessagePinned
-	(*ActionHistoryVisibilityChanged)(nil), // 25: app.v1.ActionHistoryVisibilityChanged
-	(*ActionChatModeChanged)(nil),          // 26: app.v1.ActionChatModeChanged
-	(*ActionJoinedByInvite)(nil),           // 27: app.v1.ActionJoinedByInvite
-	(*ActionMiniAppData)(nil),              // 28: app.v1.ActionMiniAppData
-	(*ActionIncomingHookStopped)(nil),      // 29: app.v1.ActionIncomingHookStopped
-	(*MessageAction)(nil),                  // 30: app.v1.MessageAction
-	(*Message)(nil),                        // 31: app.v1.Message
-	(*StickerRef)(nil),                     // 32: app.v1.StickerRef
-	(*SyncAck)(nil),                        // 33: app.v1.SyncAck
-	(*SendMessageRequest)(nil),             // 34: app.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),            // 35: app.v1.SendMessageResponse
-	(*SendMediaRequest)(nil),               // 36: app.v1.SendMediaRequest
-	(*SendMediaResponse)(nil),              // 37: app.v1.SendMediaResponse
-	(*AlbumItem)(nil),                      // 38: app.v1.AlbumItem
-	(*SendAlbumRequest)(nil),               // 39: app.v1.SendAlbumRequest
-	(*SendAlbumResponse)(nil),              // 40: app.v1.SendAlbumResponse
-	(*ForwardMessagesRequest)(nil),         // 41: app.v1.ForwardMessagesRequest
-	(*ForwardMessagesResponse)(nil),        // 42: app.v1.ForwardMessagesResponse
-	(*CopyMessageRequest)(nil),             // 43: app.v1.CopyMessageRequest
-	(*CopyMessageResponse)(nil),            // 44: app.v1.CopyMessageResponse
-	(*EditMessageRequest)(nil),             // 45: app.v1.EditMessageRequest
-	(*EditMessageResponse)(nil),            // 46: app.v1.EditMessageResponse
-	(*DeleteMessagesRequest)(nil),          // 47: app.v1.DeleteMessagesRequest
-	(*DeleteMessagesResponse)(nil),         // 48: app.v1.DeleteMessagesResponse
-	(*ReadHistoryRequest)(nil),             // 49: app.v1.ReadHistoryRequest
-	(*ReadHistoryResponse)(nil),            // 50: app.v1.ReadHistoryResponse
-	(*GetUnreadMentionsRequest)(nil),       // 51: app.v1.GetUnreadMentionsRequest
-	(*GetUnreadMentionsResponse)(nil),      // 52: app.v1.GetUnreadMentionsResponse
-	(*ReadMentionsRequest)(nil),            // 53: app.v1.ReadMentionsRequest
-	(*ReadMentionsResponse)(nil),           // 54: app.v1.ReadMentionsResponse
-	(*PinMessageRequest)(nil),              // 55: app.v1.PinMessageRequest
-	(*PinMessageResponse)(nil),             // 56: app.v1.PinMessageResponse
-	(*UnpinMessageRequest)(nil),            // 57: app.v1.UnpinMessageRequest
-	(*UnpinMessageResponse)(nil),           // 58: app.v1.UnpinMessageResponse
-	(*UnpinAllMessagesRequest)(nil),        // 59: app.v1.UnpinAllMessagesRequest
-	(*UnpinAllMessagesResponse)(nil),       // 60: app.v1.UnpinAllMessagesResponse
-	(*GetPinnedMessagesRequest)(nil),       // 61: app.v1.GetPinnedMessagesRequest
-	(*GetPinnedMessagesResponse)(nil),      // 62: app.v1.GetPinnedMessagesResponse
-	(*SendPollRequest)(nil),                // 63: app.v1.SendPollRequest
-	(*VotePollRequest)(nil),                // 64: app.v1.VotePollRequest
-	(*ClosePollRequest)(nil),               // 65: app.v1.ClosePollRequest
-	(*SendPollResponse)(nil),               // 66: app.v1.SendPollResponse
-	(*ClosePollResponse)(nil),              // 67: app.v1.ClosePollResponse
-	(*GetPollVotersRequest)(nil),           // 68: app.v1.GetPollVotersRequest
-	(*PollAnswerVoters)(nil),               // 69: app.v1.PollAnswerVoters
-	(*GetPollVotersResponse)(nil),          // 70: app.v1.GetPollVotersResponse
-	(*VotePollResponse)(nil),               // 71: app.v1.VotePollResponse
-	(*SetReactionRequest)(nil),             // 72: app.v1.SetReactionRequest
-	(*SetReactionResponse)(nil),            // 73: app.v1.SetReactionResponse
-	(*GetHistoryRequest)(nil),              // 74: app.v1.GetHistoryRequest
-	(*GetHistoryResponse)(nil),             // 75: app.v1.GetHistoryResponse
-	(*PressInlineButtonRequest)(nil),       // 76: app.v1.PressInlineButtonRequest
-	(*SendInlineResultRequest)(nil),        // 77: app.v1.SendInlineResultRequest
-	(*SendInlineResultResponse)(nil),       // 78: app.v1.SendInlineResultResponse
-	(*PressInlineButtonResponse)(nil),      // 79: app.v1.PressInlineButtonResponse
-	(*GetLinkPreviewRequest)(nil),          // 80: app.v1.GetLinkPreviewRequest
-	(*GetLinkPreviewResponse)(nil),         // 81: app.v1.GetLinkPreviewResponse
-	(*GetMessageReadersRequest)(nil),       // 82: app.v1.GetMessageReadersRequest
-	(*GetMessageReadersResponse)(nil),      // 83: app.v1.GetMessageReadersResponse
-	(*MessageReader)(nil),                  // 84: app.v1.MessageReader
-	(*GetMessageReactionsRequest)(nil),     // 85: app.v1.GetMessageReactionsRequest
-	(*MessageReactor)(nil),                 // 86: app.v1.MessageReactor
-	(*GetMessageReactionsResponse)(nil),    // 87: app.v1.GetMessageReactionsResponse
-	(*ListStickerPacksRequest)(nil),        // 88: app.v1.ListStickerPacksRequest
-	(*StickerPack)(nil),                    // 89: app.v1.StickerPack
-	(*PackSticker)(nil),                    // 90: app.v1.PackSticker
-	(*ListStickerPacksResponse)(nil),       // 91: app.v1.ListStickerPacksResponse
-	(*SendStickerRequest)(nil),             // 92: app.v1.SendStickerRequest
-	(*SendStickerResponse)(nil),            // 93: app.v1.SendStickerResponse
-	(*MediaRef)(nil),                       // 94: app.v1.MediaRef
-	(*User)(nil),                           // 95: app.v1.User
+	(*Location)(nil),                       // 13: app.v1.Location
+	(*SharedContact)(nil),                  // 14: app.v1.SharedContact
+	(*ForwardHeader)(nil),                  // 15: app.v1.ForwardHeader
+	(*ReactionCount)(nil),                  // 16: app.v1.ReactionCount
+	(*Poll)(nil),                           // 17: app.v1.Poll
+	(*PollVoterIds)(nil),                   // 18: app.v1.PollVoterIds
+	(*ActionChatCreated)(nil),              // 19: app.v1.ActionChatCreated
+	(*ActionMembersAdded)(nil),             // 20: app.v1.ActionMembersAdded
+	(*ActionMemberLeft)(nil),               // 21: app.v1.ActionMemberLeft
+	(*ActionMemberRemoved)(nil),            // 22: app.v1.ActionMemberRemoved
+	(*ActionTitleChanged)(nil),             // 23: app.v1.ActionTitleChanged
+	(*ActionPhotoChanged)(nil),             // 24: app.v1.ActionPhotoChanged
+	(*ActionPhotoRemoved)(nil),             // 25: app.v1.ActionPhotoRemoved
+	(*ActionMessagePinned)(nil),            // 26: app.v1.ActionMessagePinned
+	(*ActionHistoryVisibilityChanged)(nil), // 27: app.v1.ActionHistoryVisibilityChanged
+	(*ActionChatModeChanged)(nil),          // 28: app.v1.ActionChatModeChanged
+	(*ActionJoinedByInvite)(nil),           // 29: app.v1.ActionJoinedByInvite
+	(*ActionMiniAppData)(nil),              // 30: app.v1.ActionMiniAppData
+	(*ActionIncomingHookStopped)(nil),      // 31: app.v1.ActionIncomingHookStopped
+	(*MessageAction)(nil),                  // 32: app.v1.MessageAction
+	(*Message)(nil),                        // 33: app.v1.Message
+	(*StickerRef)(nil),                     // 34: app.v1.StickerRef
+	(*SyncAck)(nil),                        // 35: app.v1.SyncAck
+	(*SendMessageRequest)(nil),             // 36: app.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),            // 37: app.v1.SendMessageResponse
+	(*SendMediaRequest)(nil),               // 38: app.v1.SendMediaRequest
+	(*SendMediaResponse)(nil),              // 39: app.v1.SendMediaResponse
+	(*AlbumItem)(nil),                      // 40: app.v1.AlbumItem
+	(*SendAlbumRequest)(nil),               // 41: app.v1.SendAlbumRequest
+	(*SendAlbumResponse)(nil),              // 42: app.v1.SendAlbumResponse
+	(*ForwardMessagesRequest)(nil),         // 43: app.v1.ForwardMessagesRequest
+	(*ForwardMessagesResponse)(nil),        // 44: app.v1.ForwardMessagesResponse
+	(*CopyMessageRequest)(nil),             // 45: app.v1.CopyMessageRequest
+	(*CopyMessageResponse)(nil),            // 46: app.v1.CopyMessageResponse
+	(*EditMessageRequest)(nil),             // 47: app.v1.EditMessageRequest
+	(*EditMessageResponse)(nil),            // 48: app.v1.EditMessageResponse
+	(*DeleteMessagesRequest)(nil),          // 49: app.v1.DeleteMessagesRequest
+	(*DeleteMessagesResponse)(nil),         // 50: app.v1.DeleteMessagesResponse
+	(*ReadHistoryRequest)(nil),             // 51: app.v1.ReadHistoryRequest
+	(*ReadHistoryResponse)(nil),            // 52: app.v1.ReadHistoryResponse
+	(*GetUnreadMentionsRequest)(nil),       // 53: app.v1.GetUnreadMentionsRequest
+	(*GetUnreadMentionsResponse)(nil),      // 54: app.v1.GetUnreadMentionsResponse
+	(*ReadMentionsRequest)(nil),            // 55: app.v1.ReadMentionsRequest
+	(*ReadMentionsResponse)(nil),           // 56: app.v1.ReadMentionsResponse
+	(*PinMessageRequest)(nil),              // 57: app.v1.PinMessageRequest
+	(*PinMessageResponse)(nil),             // 58: app.v1.PinMessageResponse
+	(*UnpinMessageRequest)(nil),            // 59: app.v1.UnpinMessageRequest
+	(*UnpinMessageResponse)(nil),           // 60: app.v1.UnpinMessageResponse
+	(*UnpinAllMessagesRequest)(nil),        // 61: app.v1.UnpinAllMessagesRequest
+	(*UnpinAllMessagesResponse)(nil),       // 62: app.v1.UnpinAllMessagesResponse
+	(*GetPinnedMessagesRequest)(nil),       // 63: app.v1.GetPinnedMessagesRequest
+	(*GetPinnedMessagesResponse)(nil),      // 64: app.v1.GetPinnedMessagesResponse
+	(*SendPollRequest)(nil),                // 65: app.v1.SendPollRequest
+	(*VotePollRequest)(nil),                // 66: app.v1.VotePollRequest
+	(*ClosePollRequest)(nil),               // 67: app.v1.ClosePollRequest
+	(*SendPollResponse)(nil),               // 68: app.v1.SendPollResponse
+	(*ClosePollResponse)(nil),              // 69: app.v1.ClosePollResponse
+	(*GetPollVotersRequest)(nil),           // 70: app.v1.GetPollVotersRequest
+	(*PollAnswerVoters)(nil),               // 71: app.v1.PollAnswerVoters
+	(*GetPollVotersResponse)(nil),          // 72: app.v1.GetPollVotersResponse
+	(*VotePollResponse)(nil),               // 73: app.v1.VotePollResponse
+	(*SetReactionRequest)(nil),             // 74: app.v1.SetReactionRequest
+	(*SetReactionResponse)(nil),            // 75: app.v1.SetReactionResponse
+	(*GetHistoryRequest)(nil),              // 76: app.v1.GetHistoryRequest
+	(*GetHistoryResponse)(nil),             // 77: app.v1.GetHistoryResponse
+	(*PressInlineButtonRequest)(nil),       // 78: app.v1.PressInlineButtonRequest
+	(*SendInlineResultRequest)(nil),        // 79: app.v1.SendInlineResultRequest
+	(*SendInlineResultResponse)(nil),       // 80: app.v1.SendInlineResultResponse
+	(*PressInlineButtonResponse)(nil),      // 81: app.v1.PressInlineButtonResponse
+	(*GetLinkPreviewRequest)(nil),          // 82: app.v1.GetLinkPreviewRequest
+	(*GetLinkPreviewResponse)(nil),         // 83: app.v1.GetLinkPreviewResponse
+	(*GetMessageReadersRequest)(nil),       // 84: app.v1.GetMessageReadersRequest
+	(*GetMessageReadersResponse)(nil),      // 85: app.v1.GetMessageReadersResponse
+	(*MessageReader)(nil),                  // 86: app.v1.MessageReader
+	(*GetMessageReactionsRequest)(nil),     // 87: app.v1.GetMessageReactionsRequest
+	(*MessageReactor)(nil),                 // 88: app.v1.MessageReactor
+	(*GetMessageReactionsResponse)(nil),    // 89: app.v1.GetMessageReactionsResponse
+	(*ListStickerPacksRequest)(nil),        // 90: app.v1.ListStickerPacksRequest
+	(*StickerPack)(nil),                    // 91: app.v1.StickerPack
+	(*PackSticker)(nil),                    // 92: app.v1.PackSticker
+	(*ListStickerPacksResponse)(nil),       // 93: app.v1.ListStickerPacksResponse
+	(*SendStickerRequest)(nil),             // 94: app.v1.SendStickerRequest
+	(*SendStickerResponse)(nil),            // 95: app.v1.SendStickerResponse
+	(*MediaRef)(nil),                       // 96: app.v1.MediaRef
+	(*User)(nil),                           // 97: app.v1.User
 }
 var file_app_v1_messages_proto_depIdxs = []int32{
 	0,   // 0: app.v1.MessageEntity.type:type_name -> app.v1.EntityType
@@ -6921,142 +7076,144 @@ var file_app_v1_messages_proto_depIdxs = []int32{
 	6,   // 5: app.v1.ReplyMarkup.keyboard:type_name -> app.v1.ReplyKeyboard
 	9,   // 6: app.v1.ReplyMarkup.inline_keyboard:type_name -> app.v1.InlineKeyboard
 	10,  // 7: app.v1.ReplyMarkup.remove:type_name -> app.v1.ReplyKeyboardRemove
-	94,  // 8: app.v1.LinkPreview.photo:type_name -> app.v1.MediaRef
-	16,  // 9: app.v1.Poll.recent_voters:type_name -> app.v1.PollVoterIds
-	94,  // 10: app.v1.ActionPhotoChanged.photo:type_name -> app.v1.MediaRef
+	96,  // 8: app.v1.LinkPreview.photo:type_name -> app.v1.MediaRef
+	18,  // 9: app.v1.Poll.recent_voters:type_name -> app.v1.PollVoterIds
+	96,  // 10: app.v1.ActionPhotoChanged.photo:type_name -> app.v1.MediaRef
 	1,   // 11: app.v1.ActionIncomingHookStopped.reason:type_name -> app.v1.IncomingHookStopReason
-	17,  // 12: app.v1.MessageAction.chat_created:type_name -> app.v1.ActionChatCreated
-	18,  // 13: app.v1.MessageAction.members_added:type_name -> app.v1.ActionMembersAdded
-	19,  // 14: app.v1.MessageAction.member_left:type_name -> app.v1.ActionMemberLeft
-	20,  // 15: app.v1.MessageAction.member_removed:type_name -> app.v1.ActionMemberRemoved
-	21,  // 16: app.v1.MessageAction.title_changed:type_name -> app.v1.ActionTitleChanged
-	22,  // 17: app.v1.MessageAction.photo_changed:type_name -> app.v1.ActionPhotoChanged
-	23,  // 18: app.v1.MessageAction.photo_removed:type_name -> app.v1.ActionPhotoRemoved
-	24,  // 19: app.v1.MessageAction.message_pinned:type_name -> app.v1.ActionMessagePinned
-	25,  // 20: app.v1.MessageAction.history_visibility_changed:type_name -> app.v1.ActionHistoryVisibilityChanged
-	26,  // 21: app.v1.MessageAction.chat_mode_changed:type_name -> app.v1.ActionChatModeChanged
-	27,  // 22: app.v1.MessageAction.joined_by_invite:type_name -> app.v1.ActionJoinedByInvite
-	29,  // 23: app.v1.MessageAction.incoming_hook_stopped:type_name -> app.v1.ActionIncomingHookStopped
-	28,  // 24: app.v1.MessageAction.mini_app_data:type_name -> app.v1.ActionMiniAppData
+	19,  // 12: app.v1.MessageAction.chat_created:type_name -> app.v1.ActionChatCreated
+	20,  // 13: app.v1.MessageAction.members_added:type_name -> app.v1.ActionMembersAdded
+	21,  // 14: app.v1.MessageAction.member_left:type_name -> app.v1.ActionMemberLeft
+	22,  // 15: app.v1.MessageAction.member_removed:type_name -> app.v1.ActionMemberRemoved
+	23,  // 16: app.v1.MessageAction.title_changed:type_name -> app.v1.ActionTitleChanged
+	24,  // 17: app.v1.MessageAction.photo_changed:type_name -> app.v1.ActionPhotoChanged
+	25,  // 18: app.v1.MessageAction.photo_removed:type_name -> app.v1.ActionPhotoRemoved
+	26,  // 19: app.v1.MessageAction.message_pinned:type_name -> app.v1.ActionMessagePinned
+	27,  // 20: app.v1.MessageAction.history_visibility_changed:type_name -> app.v1.ActionHistoryVisibilityChanged
+	28,  // 21: app.v1.MessageAction.chat_mode_changed:type_name -> app.v1.ActionChatModeChanged
+	29,  // 22: app.v1.MessageAction.joined_by_invite:type_name -> app.v1.ActionJoinedByInvite
+	31,  // 23: app.v1.MessageAction.incoming_hook_stopped:type_name -> app.v1.ActionIncomingHookStopped
+	30,  // 24: app.v1.MessageAction.mini_app_data:type_name -> app.v1.ActionMiniAppData
 	3,   // 25: app.v1.Message.entities:type_name -> app.v1.MessageEntity
-	94,  // 26: app.v1.Message.media:type_name -> app.v1.MediaRef
-	13,  // 27: app.v1.Message.forward_from:type_name -> app.v1.ForwardHeader
+	96,  // 26: app.v1.Message.media:type_name -> app.v1.MediaRef
+	15,  // 27: app.v1.Message.forward_from:type_name -> app.v1.ForwardHeader
 	11,  // 28: app.v1.Message.reply_markup:type_name -> app.v1.ReplyMarkup
-	14,  // 29: app.v1.Message.reactions:type_name -> app.v1.ReactionCount
-	30,  // 30: app.v1.Message.action:type_name -> app.v1.MessageAction
+	16,  // 29: app.v1.Message.reactions:type_name -> app.v1.ReactionCount
+	32,  // 30: app.v1.Message.action:type_name -> app.v1.MessageAction
 	12,  // 31: app.v1.Message.link_preview:type_name -> app.v1.LinkPreview
-	15,  // 32: app.v1.Message.poll:type_name -> app.v1.Poll
-	32,  // 33: app.v1.Message.sticker:type_name -> app.v1.StickerRef
-	3,   // 34: app.v1.SendMessageRequest.entities:type_name -> app.v1.MessageEntity
-	31,  // 35: app.v1.SendMessageResponse.message:type_name -> app.v1.Message
-	33,  // 36: app.v1.SendMessageResponse.ack:type_name -> app.v1.SyncAck
-	3,   // 37: app.v1.SendMediaRequest.entities:type_name -> app.v1.MessageEntity
-	31,  // 38: app.v1.SendMediaResponse.message:type_name -> app.v1.Message
-	33,  // 39: app.v1.SendMediaResponse.ack:type_name -> app.v1.SyncAck
-	3,   // 40: app.v1.AlbumItem.entities:type_name -> app.v1.MessageEntity
-	38,  // 41: app.v1.SendAlbumRequest.items:type_name -> app.v1.AlbumItem
-	31,  // 42: app.v1.SendAlbumResponse.messages:type_name -> app.v1.Message
-	33,  // 43: app.v1.SendAlbumResponse.ack:type_name -> app.v1.SyncAck
-	31,  // 44: app.v1.ForwardMessagesResponse.messages:type_name -> app.v1.Message
-	33,  // 45: app.v1.ForwardMessagesResponse.ack:type_name -> app.v1.SyncAck
-	3,   // 46: app.v1.CopyMessageRequest.entities:type_name -> app.v1.MessageEntity
-	31,  // 47: app.v1.CopyMessageResponse.message:type_name -> app.v1.Message
-	33,  // 48: app.v1.CopyMessageResponse.ack:type_name -> app.v1.SyncAck
-	3,   // 49: app.v1.EditMessageRequest.entities:type_name -> app.v1.MessageEntity
-	31,  // 50: app.v1.EditMessageResponse.message:type_name -> app.v1.Message
-	33,  // 51: app.v1.EditMessageResponse.ack:type_name -> app.v1.SyncAck
-	33,  // 52: app.v1.DeleteMessagesResponse.ack:type_name -> app.v1.SyncAck
-	33,  // 53: app.v1.ReadHistoryResponse.ack:type_name -> app.v1.SyncAck
-	33,  // 54: app.v1.ReadMentionsResponse.ack:type_name -> app.v1.SyncAck
-	33,  // 55: app.v1.PinMessageResponse.ack:type_name -> app.v1.SyncAck
-	33,  // 56: app.v1.UnpinMessageResponse.ack:type_name -> app.v1.SyncAck
-	33,  // 57: app.v1.UnpinAllMessagesResponse.ack:type_name -> app.v1.SyncAck
-	31,  // 58: app.v1.GetPinnedMessagesResponse.messages:type_name -> app.v1.Message
-	95,  // 59: app.v1.GetPinnedMessagesResponse.users:type_name -> app.v1.User
-	31,  // 60: app.v1.SendPollResponse.message:type_name -> app.v1.Message
-	33,  // 61: app.v1.SendPollResponse.ack:type_name -> app.v1.SyncAck
-	15,  // 62: app.v1.ClosePollResponse.poll:type_name -> app.v1.Poll
-	33,  // 63: app.v1.ClosePollResponse.ack:type_name -> app.v1.SyncAck
-	69,  // 64: app.v1.GetPollVotersResponse.answers:type_name -> app.v1.PollAnswerVoters
-	95,  // 65: app.v1.GetPollVotersResponse.users:type_name -> app.v1.User
-	15,  // 66: app.v1.VotePollResponse.poll:type_name -> app.v1.Poll
-	33,  // 67: app.v1.VotePollResponse.ack:type_name -> app.v1.SyncAck
-	14,  // 68: app.v1.SetReactionResponse.reactions:type_name -> app.v1.ReactionCount
-	33,  // 69: app.v1.SetReactionResponse.ack:type_name -> app.v1.SyncAck
-	2,   // 70: app.v1.GetHistoryRequest.direction:type_name -> app.v1.HistoryDirection
-	31,  // 71: app.v1.GetHistoryResponse.messages:type_name -> app.v1.Message
-	95,  // 72: app.v1.GetHistoryResponse.users:type_name -> app.v1.User
-	31,  // 73: app.v1.SendInlineResultResponse.message:type_name -> app.v1.Message
-	33,  // 74: app.v1.SendInlineResultResponse.ack:type_name -> app.v1.SyncAck
-	12,  // 75: app.v1.GetLinkPreviewResponse.preview:type_name -> app.v1.LinkPreview
-	95,  // 76: app.v1.GetMessageReadersResponse.users:type_name -> app.v1.User
-	84,  // 77: app.v1.GetMessageReadersResponse.readers:type_name -> app.v1.MessageReader
-	86,  // 78: app.v1.GetMessageReactionsResponse.reactors:type_name -> app.v1.MessageReactor
-	95,  // 79: app.v1.GetMessageReactionsResponse.users:type_name -> app.v1.User
-	90,  // 80: app.v1.StickerPack.stickers:type_name -> app.v1.PackSticker
-	94,  // 81: app.v1.PackSticker.media:type_name -> app.v1.MediaRef
-	89,  // 82: app.v1.ListStickerPacksResponse.packs:type_name -> app.v1.StickerPack
-	31,  // 83: app.v1.SendStickerResponse.message:type_name -> app.v1.Message
-	33,  // 84: app.v1.SendStickerResponse.ack:type_name -> app.v1.SyncAck
-	34,  // 85: app.v1.MessagesService.SendMessage:input_type -> app.v1.SendMessageRequest
-	36,  // 86: app.v1.MessagesService.SendMedia:input_type -> app.v1.SendMediaRequest
-	39,  // 87: app.v1.MessagesService.SendAlbum:input_type -> app.v1.SendAlbumRequest
-	41,  // 88: app.v1.MessagesService.ForwardMessages:input_type -> app.v1.ForwardMessagesRequest
-	43,  // 89: app.v1.MessagesService.CopyMessage:input_type -> app.v1.CopyMessageRequest
-	45,  // 90: app.v1.MessagesService.EditMessage:input_type -> app.v1.EditMessageRequest
-	47,  // 91: app.v1.MessagesService.DeleteMessages:input_type -> app.v1.DeleteMessagesRequest
-	49,  // 92: app.v1.MessagesService.ReadHistory:input_type -> app.v1.ReadHistoryRequest
-	51,  // 93: app.v1.MessagesService.GetUnreadMentions:input_type -> app.v1.GetUnreadMentionsRequest
-	53,  // 94: app.v1.MessagesService.ReadMentions:input_type -> app.v1.ReadMentionsRequest
-	55,  // 95: app.v1.MessagesService.PinMessage:input_type -> app.v1.PinMessageRequest
-	57,  // 96: app.v1.MessagesService.UnpinMessage:input_type -> app.v1.UnpinMessageRequest
-	59,  // 97: app.v1.MessagesService.UnpinAllMessages:input_type -> app.v1.UnpinAllMessagesRequest
-	61,  // 98: app.v1.MessagesService.GetPinnedMessages:input_type -> app.v1.GetPinnedMessagesRequest
-	72,  // 99: app.v1.MessagesService.SetReaction:input_type -> app.v1.SetReactionRequest
-	74,  // 100: app.v1.MessagesService.GetHistory:input_type -> app.v1.GetHistoryRequest
-	76,  // 101: app.v1.MessagesService.PressInlineButton:input_type -> app.v1.PressInlineButtonRequest
-	77,  // 102: app.v1.MessagesService.SendInlineResult:input_type -> app.v1.SendInlineResultRequest
-	80,  // 103: app.v1.MessagesService.GetLinkPreview:input_type -> app.v1.GetLinkPreviewRequest
-	82,  // 104: app.v1.MessagesService.GetMessageReaders:input_type -> app.v1.GetMessageReadersRequest
-	85,  // 105: app.v1.MessagesService.GetMessageReactions:input_type -> app.v1.GetMessageReactionsRequest
-	63,  // 106: app.v1.MessagesService.SendPoll:input_type -> app.v1.SendPollRequest
-	64,  // 107: app.v1.MessagesService.VotePoll:input_type -> app.v1.VotePollRequest
-	65,  // 108: app.v1.MessagesService.ClosePoll:input_type -> app.v1.ClosePollRequest
-	68,  // 109: app.v1.MessagesService.GetPollVoters:input_type -> app.v1.GetPollVotersRequest
-	88,  // 110: app.v1.MessagesService.ListStickerPacks:input_type -> app.v1.ListStickerPacksRequest
-	92,  // 111: app.v1.MessagesService.SendSticker:input_type -> app.v1.SendStickerRequest
-	35,  // 112: app.v1.MessagesService.SendMessage:output_type -> app.v1.SendMessageResponse
-	37,  // 113: app.v1.MessagesService.SendMedia:output_type -> app.v1.SendMediaResponse
-	40,  // 114: app.v1.MessagesService.SendAlbum:output_type -> app.v1.SendAlbumResponse
-	42,  // 115: app.v1.MessagesService.ForwardMessages:output_type -> app.v1.ForwardMessagesResponse
-	44,  // 116: app.v1.MessagesService.CopyMessage:output_type -> app.v1.CopyMessageResponse
-	46,  // 117: app.v1.MessagesService.EditMessage:output_type -> app.v1.EditMessageResponse
-	48,  // 118: app.v1.MessagesService.DeleteMessages:output_type -> app.v1.DeleteMessagesResponse
-	50,  // 119: app.v1.MessagesService.ReadHistory:output_type -> app.v1.ReadHistoryResponse
-	52,  // 120: app.v1.MessagesService.GetUnreadMentions:output_type -> app.v1.GetUnreadMentionsResponse
-	54,  // 121: app.v1.MessagesService.ReadMentions:output_type -> app.v1.ReadMentionsResponse
-	56,  // 122: app.v1.MessagesService.PinMessage:output_type -> app.v1.PinMessageResponse
-	58,  // 123: app.v1.MessagesService.UnpinMessage:output_type -> app.v1.UnpinMessageResponse
-	60,  // 124: app.v1.MessagesService.UnpinAllMessages:output_type -> app.v1.UnpinAllMessagesResponse
-	62,  // 125: app.v1.MessagesService.GetPinnedMessages:output_type -> app.v1.GetPinnedMessagesResponse
-	73,  // 126: app.v1.MessagesService.SetReaction:output_type -> app.v1.SetReactionResponse
-	75,  // 127: app.v1.MessagesService.GetHistory:output_type -> app.v1.GetHistoryResponse
-	79,  // 128: app.v1.MessagesService.PressInlineButton:output_type -> app.v1.PressInlineButtonResponse
-	78,  // 129: app.v1.MessagesService.SendInlineResult:output_type -> app.v1.SendInlineResultResponse
-	81,  // 130: app.v1.MessagesService.GetLinkPreview:output_type -> app.v1.GetLinkPreviewResponse
-	83,  // 131: app.v1.MessagesService.GetMessageReaders:output_type -> app.v1.GetMessageReadersResponse
-	87,  // 132: app.v1.MessagesService.GetMessageReactions:output_type -> app.v1.GetMessageReactionsResponse
-	66,  // 133: app.v1.MessagesService.SendPoll:output_type -> app.v1.SendPollResponse
-	71,  // 134: app.v1.MessagesService.VotePoll:output_type -> app.v1.VotePollResponse
-	67,  // 135: app.v1.MessagesService.ClosePoll:output_type -> app.v1.ClosePollResponse
-	70,  // 136: app.v1.MessagesService.GetPollVoters:output_type -> app.v1.GetPollVotersResponse
-	91,  // 137: app.v1.MessagesService.ListStickerPacks:output_type -> app.v1.ListStickerPacksResponse
-	93,  // 138: app.v1.MessagesService.SendSticker:output_type -> app.v1.SendStickerResponse
-	112, // [112:139] is the sub-list for method output_type
-	85,  // [85:112] is the sub-list for method input_type
-	85,  // [85:85] is the sub-list for extension type_name
-	85,  // [85:85] is the sub-list for extension extendee
-	0,   // [0:85] is the sub-list for field type_name
+	17,  // 32: app.v1.Message.poll:type_name -> app.v1.Poll
+	34,  // 33: app.v1.Message.sticker:type_name -> app.v1.StickerRef
+	13,  // 34: app.v1.Message.location:type_name -> app.v1.Location
+	14,  // 35: app.v1.Message.contact:type_name -> app.v1.SharedContact
+	3,   // 36: app.v1.SendMessageRequest.entities:type_name -> app.v1.MessageEntity
+	33,  // 37: app.v1.SendMessageResponse.message:type_name -> app.v1.Message
+	35,  // 38: app.v1.SendMessageResponse.ack:type_name -> app.v1.SyncAck
+	3,   // 39: app.v1.SendMediaRequest.entities:type_name -> app.v1.MessageEntity
+	33,  // 40: app.v1.SendMediaResponse.message:type_name -> app.v1.Message
+	35,  // 41: app.v1.SendMediaResponse.ack:type_name -> app.v1.SyncAck
+	3,   // 42: app.v1.AlbumItem.entities:type_name -> app.v1.MessageEntity
+	40,  // 43: app.v1.SendAlbumRequest.items:type_name -> app.v1.AlbumItem
+	33,  // 44: app.v1.SendAlbumResponse.messages:type_name -> app.v1.Message
+	35,  // 45: app.v1.SendAlbumResponse.ack:type_name -> app.v1.SyncAck
+	33,  // 46: app.v1.ForwardMessagesResponse.messages:type_name -> app.v1.Message
+	35,  // 47: app.v1.ForwardMessagesResponse.ack:type_name -> app.v1.SyncAck
+	3,   // 48: app.v1.CopyMessageRequest.entities:type_name -> app.v1.MessageEntity
+	33,  // 49: app.v1.CopyMessageResponse.message:type_name -> app.v1.Message
+	35,  // 50: app.v1.CopyMessageResponse.ack:type_name -> app.v1.SyncAck
+	3,   // 51: app.v1.EditMessageRequest.entities:type_name -> app.v1.MessageEntity
+	33,  // 52: app.v1.EditMessageResponse.message:type_name -> app.v1.Message
+	35,  // 53: app.v1.EditMessageResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 54: app.v1.DeleteMessagesResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 55: app.v1.ReadHistoryResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 56: app.v1.ReadMentionsResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 57: app.v1.PinMessageResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 58: app.v1.UnpinMessageResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 59: app.v1.UnpinAllMessagesResponse.ack:type_name -> app.v1.SyncAck
+	33,  // 60: app.v1.GetPinnedMessagesResponse.messages:type_name -> app.v1.Message
+	97,  // 61: app.v1.GetPinnedMessagesResponse.users:type_name -> app.v1.User
+	33,  // 62: app.v1.SendPollResponse.message:type_name -> app.v1.Message
+	35,  // 63: app.v1.SendPollResponse.ack:type_name -> app.v1.SyncAck
+	17,  // 64: app.v1.ClosePollResponse.poll:type_name -> app.v1.Poll
+	35,  // 65: app.v1.ClosePollResponse.ack:type_name -> app.v1.SyncAck
+	71,  // 66: app.v1.GetPollVotersResponse.answers:type_name -> app.v1.PollAnswerVoters
+	97,  // 67: app.v1.GetPollVotersResponse.users:type_name -> app.v1.User
+	17,  // 68: app.v1.VotePollResponse.poll:type_name -> app.v1.Poll
+	35,  // 69: app.v1.VotePollResponse.ack:type_name -> app.v1.SyncAck
+	16,  // 70: app.v1.SetReactionResponse.reactions:type_name -> app.v1.ReactionCount
+	35,  // 71: app.v1.SetReactionResponse.ack:type_name -> app.v1.SyncAck
+	2,   // 72: app.v1.GetHistoryRequest.direction:type_name -> app.v1.HistoryDirection
+	33,  // 73: app.v1.GetHistoryResponse.messages:type_name -> app.v1.Message
+	97,  // 74: app.v1.GetHistoryResponse.users:type_name -> app.v1.User
+	33,  // 75: app.v1.SendInlineResultResponse.message:type_name -> app.v1.Message
+	35,  // 76: app.v1.SendInlineResultResponse.ack:type_name -> app.v1.SyncAck
+	12,  // 77: app.v1.GetLinkPreviewResponse.preview:type_name -> app.v1.LinkPreview
+	97,  // 78: app.v1.GetMessageReadersResponse.users:type_name -> app.v1.User
+	86,  // 79: app.v1.GetMessageReadersResponse.readers:type_name -> app.v1.MessageReader
+	88,  // 80: app.v1.GetMessageReactionsResponse.reactors:type_name -> app.v1.MessageReactor
+	97,  // 81: app.v1.GetMessageReactionsResponse.users:type_name -> app.v1.User
+	92,  // 82: app.v1.StickerPack.stickers:type_name -> app.v1.PackSticker
+	96,  // 83: app.v1.PackSticker.media:type_name -> app.v1.MediaRef
+	91,  // 84: app.v1.ListStickerPacksResponse.packs:type_name -> app.v1.StickerPack
+	33,  // 85: app.v1.SendStickerResponse.message:type_name -> app.v1.Message
+	35,  // 86: app.v1.SendStickerResponse.ack:type_name -> app.v1.SyncAck
+	36,  // 87: app.v1.MessagesService.SendMessage:input_type -> app.v1.SendMessageRequest
+	38,  // 88: app.v1.MessagesService.SendMedia:input_type -> app.v1.SendMediaRequest
+	41,  // 89: app.v1.MessagesService.SendAlbum:input_type -> app.v1.SendAlbumRequest
+	43,  // 90: app.v1.MessagesService.ForwardMessages:input_type -> app.v1.ForwardMessagesRequest
+	45,  // 91: app.v1.MessagesService.CopyMessage:input_type -> app.v1.CopyMessageRequest
+	47,  // 92: app.v1.MessagesService.EditMessage:input_type -> app.v1.EditMessageRequest
+	49,  // 93: app.v1.MessagesService.DeleteMessages:input_type -> app.v1.DeleteMessagesRequest
+	51,  // 94: app.v1.MessagesService.ReadHistory:input_type -> app.v1.ReadHistoryRequest
+	53,  // 95: app.v1.MessagesService.GetUnreadMentions:input_type -> app.v1.GetUnreadMentionsRequest
+	55,  // 96: app.v1.MessagesService.ReadMentions:input_type -> app.v1.ReadMentionsRequest
+	57,  // 97: app.v1.MessagesService.PinMessage:input_type -> app.v1.PinMessageRequest
+	59,  // 98: app.v1.MessagesService.UnpinMessage:input_type -> app.v1.UnpinMessageRequest
+	61,  // 99: app.v1.MessagesService.UnpinAllMessages:input_type -> app.v1.UnpinAllMessagesRequest
+	63,  // 100: app.v1.MessagesService.GetPinnedMessages:input_type -> app.v1.GetPinnedMessagesRequest
+	74,  // 101: app.v1.MessagesService.SetReaction:input_type -> app.v1.SetReactionRequest
+	76,  // 102: app.v1.MessagesService.GetHistory:input_type -> app.v1.GetHistoryRequest
+	78,  // 103: app.v1.MessagesService.PressInlineButton:input_type -> app.v1.PressInlineButtonRequest
+	79,  // 104: app.v1.MessagesService.SendInlineResult:input_type -> app.v1.SendInlineResultRequest
+	82,  // 105: app.v1.MessagesService.GetLinkPreview:input_type -> app.v1.GetLinkPreviewRequest
+	84,  // 106: app.v1.MessagesService.GetMessageReaders:input_type -> app.v1.GetMessageReadersRequest
+	87,  // 107: app.v1.MessagesService.GetMessageReactions:input_type -> app.v1.GetMessageReactionsRequest
+	65,  // 108: app.v1.MessagesService.SendPoll:input_type -> app.v1.SendPollRequest
+	66,  // 109: app.v1.MessagesService.VotePoll:input_type -> app.v1.VotePollRequest
+	67,  // 110: app.v1.MessagesService.ClosePoll:input_type -> app.v1.ClosePollRequest
+	70,  // 111: app.v1.MessagesService.GetPollVoters:input_type -> app.v1.GetPollVotersRequest
+	90,  // 112: app.v1.MessagesService.ListStickerPacks:input_type -> app.v1.ListStickerPacksRequest
+	94,  // 113: app.v1.MessagesService.SendSticker:input_type -> app.v1.SendStickerRequest
+	37,  // 114: app.v1.MessagesService.SendMessage:output_type -> app.v1.SendMessageResponse
+	39,  // 115: app.v1.MessagesService.SendMedia:output_type -> app.v1.SendMediaResponse
+	42,  // 116: app.v1.MessagesService.SendAlbum:output_type -> app.v1.SendAlbumResponse
+	44,  // 117: app.v1.MessagesService.ForwardMessages:output_type -> app.v1.ForwardMessagesResponse
+	46,  // 118: app.v1.MessagesService.CopyMessage:output_type -> app.v1.CopyMessageResponse
+	48,  // 119: app.v1.MessagesService.EditMessage:output_type -> app.v1.EditMessageResponse
+	50,  // 120: app.v1.MessagesService.DeleteMessages:output_type -> app.v1.DeleteMessagesResponse
+	52,  // 121: app.v1.MessagesService.ReadHistory:output_type -> app.v1.ReadHistoryResponse
+	54,  // 122: app.v1.MessagesService.GetUnreadMentions:output_type -> app.v1.GetUnreadMentionsResponse
+	56,  // 123: app.v1.MessagesService.ReadMentions:output_type -> app.v1.ReadMentionsResponse
+	58,  // 124: app.v1.MessagesService.PinMessage:output_type -> app.v1.PinMessageResponse
+	60,  // 125: app.v1.MessagesService.UnpinMessage:output_type -> app.v1.UnpinMessageResponse
+	62,  // 126: app.v1.MessagesService.UnpinAllMessages:output_type -> app.v1.UnpinAllMessagesResponse
+	64,  // 127: app.v1.MessagesService.GetPinnedMessages:output_type -> app.v1.GetPinnedMessagesResponse
+	75,  // 128: app.v1.MessagesService.SetReaction:output_type -> app.v1.SetReactionResponse
+	77,  // 129: app.v1.MessagesService.GetHistory:output_type -> app.v1.GetHistoryResponse
+	81,  // 130: app.v1.MessagesService.PressInlineButton:output_type -> app.v1.PressInlineButtonResponse
+	80,  // 131: app.v1.MessagesService.SendInlineResult:output_type -> app.v1.SendInlineResultResponse
+	83,  // 132: app.v1.MessagesService.GetLinkPreview:output_type -> app.v1.GetLinkPreviewResponse
+	85,  // 133: app.v1.MessagesService.GetMessageReaders:output_type -> app.v1.GetMessageReadersResponse
+	89,  // 134: app.v1.MessagesService.GetMessageReactions:output_type -> app.v1.GetMessageReactionsResponse
+	68,  // 135: app.v1.MessagesService.SendPoll:output_type -> app.v1.SendPollResponse
+	73,  // 136: app.v1.MessagesService.VotePoll:output_type -> app.v1.VotePollResponse
+	69,  // 137: app.v1.MessagesService.ClosePoll:output_type -> app.v1.ClosePollResponse
+	72,  // 138: app.v1.MessagesService.GetPollVoters:output_type -> app.v1.GetPollVotersResponse
+	93,  // 139: app.v1.MessagesService.ListStickerPacks:output_type -> app.v1.ListStickerPacksResponse
+	95,  // 140: app.v1.MessagesService.SendSticker:output_type -> app.v1.SendStickerResponse
+	114, // [114:141] is the sub-list for method output_type
+	87,  // [87:114] is the sub-list for method input_type
+	87,  // [87:87] is the sub-list for extension type_name
+	87,  // [87:87] is the sub-list for extension extendee
+	0,   // [0:87] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_messages_proto_init() }
@@ -7078,7 +7235,7 @@ func file_app_v1_messages_proto_init() {
 		(*ReplyMarkup_InlineKeyboard)(nil),
 		(*ReplyMarkup_Remove)(nil),
 	}
-	file_app_v1_messages_proto_msgTypes[27].OneofWrappers = []any{
+	file_app_v1_messages_proto_msgTypes[29].OneofWrappers = []any{
 		(*MessageAction_ChatCreated)(nil),
 		(*MessageAction_MembersAdded)(nil),
 		(*MessageAction_MemberLeft)(nil),
@@ -7093,14 +7250,14 @@ func file_app_v1_messages_proto_init() {
 		(*MessageAction_IncomingHookStopped)(nil),
 		(*MessageAction_MiniAppData)(nil),
 	}
-	file_app_v1_messages_proto_msgTypes[40].OneofWrappers = []any{}
+	file_app_v1_messages_proto_msgTypes[42].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_messages_proto_rawDesc), len(file_app_v1_messages_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   91,
+			NumMessages:   93,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

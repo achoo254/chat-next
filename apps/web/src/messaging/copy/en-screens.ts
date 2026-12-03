@@ -1043,6 +1043,15 @@ export const enScreens: ScreensCopy = {
 			failed: "Could not write it. Try again later.",
 		},
 	},
+	/** A place or a contact card a message shares (imported from another app). */
+	sharedCard: {
+		location: "Location",
+		contact: "Contact",
+		openMap: "Open map",
+		call: (phone: string) => `Call ${phone}`,
+		copyNumber: "Copy number",
+		numberCopied: "Number copied",
+	},
 	pollView: {
 		anonymous: "Anonymous poll",
 		public: "Public poll",

@@ -304,10 +304,23 @@ func deref[T any](p *T) T {
 	return *p
 }
 
-// pushText is what a notification says of a message: its text, or a poll's question.
+// pushText is what a notification says of a message: its text, a poll's
+// question, or the place or contact it shares.
 func pushText(m *appv1.Message) string {
 	if q := m.GetPoll().GetQuestion(); q != "" {
 		return "📊 " + q
+	}
+	if l := m.GetLocation(); l != nil && m.GetText() == "" {
+		if l.GetTitle() != "" {
+			return "📍 " + l.GetTitle()
+		}
+		return "📍 Vị trí"
+	}
+	if c := m.GetContact(); c != nil && m.GetText() == "" {
+		if c.GetName() != "" {
+			return "👤 " + c.GetName()
+		}
+		return "👤 " + c.GetPhone()
 	}
 	return m.GetText()
 }

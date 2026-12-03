@@ -17,7 +17,7 @@ import {
 } from "@achoo254/chat-proto/chats";
 import { ConfigService } from "@achoo254/chat-proto/config";
 import { FeedbackService } from "@achoo254/chat-proto/feedback";
-import { MessagesService } from "@achoo254/chat-proto/messages";
+import { MessagesService, type Message as WireMessage } from "@achoo254/chat-proto/messages";
 import {
 	FeedbackKind as WireFeedbackKind,
 	FeedbackSource as WireFeedbackSource,
@@ -375,6 +375,18 @@ const HISTORY: Partial<Record<HistoryVisibility, boolean>> = {
 	[HistoryVisibility.SINCE_JOIN]: false,
 };
 
+/**
+ * The line the topic list shows of a topic's last message. A poll, a shared place
+ * or a contact card may have no text: the list names it, as the chat list does.
+ */
+function topicTopText(m: WireMessage): string {
+	if (m.poll !== undefined) return `📊 ${m.poll.question}`;
+	if (m.text !== "") return m.text;
+	if (m.location !== undefined) return `📍 ${m.location.title || `${m.location.latitude.toFixed(5)}, ${m.location.longitude.toFixed(5)}`}`;
+	if (m.contact !== undefined) return `👤 ${m.contact.name || m.contact.phone}`;
+	return "";
+}
+
 function toTopic(topic: ForumTopic): ServerTopic {
 	return {
 		id: assertSafeId(topic.id),
@@ -701,7 +713,7 @@ export function createRemoteClient(transport: Transport, onUnauthenticated: () =
 						seq: assertSafeId(m.seq),
 						fromId: assertSafeId(m.fromId),
 						// A poll has no text: the topic list shows its question, as the chat list does.
-						text: m.poll === undefined ? m.text : `📊 ${m.poll.question}`,
+						text: topicTopText(m),
 						date: assertSafeId(m.date),
 					})),
 					nextCursor: response.nextCursor,

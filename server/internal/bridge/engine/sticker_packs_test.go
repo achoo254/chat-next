@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -143,8 +144,31 @@ func picker(t *testing.T, e *env, user int64, open string) []string {
 
 func (e *env) waitPicker(user int64, open string, want ...string) {
 	e.t.Helper()
+	if slices.Contains(want, builtinSet+":24/0:true") {
+		e.waitBuiltinPack(user)
+	}
 	e.eventually(func() bool { return strings.Join(picker(e.t, e, user, open), ",") == strings.Join(want, ",") },
 		func() string { return fmt.Sprint(picker(e.t, e, user, open)) })
+}
+
+// builtinPackWait bounds the wait for the built-in pack. Each test database
+// stores its 24 pictures again (decoded and resized), which under -race on a
+// busy CI runner takes about as long as eventually's whole deadline.
+const builtinPackWait = 60 * time.Second
+
+// waitBuiltinPack waits until the built-in pack is listed for user, so the
+// shorter waits that follow measure the engine, not the picture work.
+func (e *env) waitBuiltinPack(user int64) {
+	e.t.Helper()
+	deadline := time.Now().Add(builtinPackWait)
+	for time.Now().Before(deadline) {
+		if slices.Contains(picker(e.t, e, user, ""), builtinSet+":24/0:true") {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	e.dumpStall()
+	e.t.Fatalf("the built-in pack was not stored within %s: %v", builtinPackWait, picker(e.t, e, user, ""))
 }
 
 func (e *env) otherUser() int64 {

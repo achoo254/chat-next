@@ -857,6 +857,10 @@ func (s *Service) EditMessage(ctx context.Context, me int64, req *appv1.EditMess
 		if content.GetPoll() != nil {
 			return errInvalid("a poll cannot be edited")
 		}
+		// Telegram gives a place or contact no caption to edit, so neither does Chat.
+		if sharesCard(content) {
+			return errInvalid("a shared place or contact cannot be edited")
+		}
 		if content.GetMedia() != nil {
 			// Captions have their own limit and never get a link preview.
 			if _, _, err := s.validateCaption(text, ents); err != nil {

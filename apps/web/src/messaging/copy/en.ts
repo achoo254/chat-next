@@ -176,6 +176,10 @@ export const en: MessagingCopy = {
 		mediaKind: { photo: "Photo", video: "Video", voice: "Voice message", audio: "Audio", document: "File", unknown: "File" },
 		/** A poll in list and quote previews. */
 		pollPreview: (question: string) => `📊 ${question}`,
+		/** A shared place in list and quote previews: its name, or the word for a bare point. */
+		locationPreview: (title: string) => `📍 ${title === "" ? "Location" : title}`,
+		/** A shared contact card in list and quote previews. */
+		contactPreview: (name: string) => `👤 ${name}`,
 		integration: (label: string) => `Integration: ${label}`,
 		updated: "updated",
 		alertFiring: "Firing",

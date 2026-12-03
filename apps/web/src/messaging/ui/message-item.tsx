@@ -41,6 +41,10 @@ const BridgeFailedRow = lazy(() => bridgeChunk().then((m) => ({ default: m.Bridg
 const ReactionBar = lazy(() => import("./message-menu.tsx").then((m) => ({ default: m.ReactionBar })));
 // A poll and its voting: loaded with the first poll a chat shows.
 const PollView = lazy(() => import("./poll-view.tsx"));
+// Cards of a shared place or contact: loaded with the first one a chat shows.
+const sharedCards = () => import("./shared-card-view.tsx");
+const LocationCard = lazy(async () => ({ default: (await sharedCards()).LocationCard }));
+const ContactCard = lazy(async () => ({ default: (await sharedCards()).ContactCard }));
 const MessageMedia = lazy(() => mediaChunk().then((m) => ({ default: m.MessageMedia })));
 const AlbumMedia = lazy(() => mediaChunk().then((m) => ({ default: m.AlbumMedia })));
 const PendingMediaView = lazy(() => mediaChunk().then((m) => ({ default: m.PendingMediaView })));
@@ -541,7 +545,13 @@ export function MessageBubble({
 	// A synced group shows the sender's tag there ("BJ") as the other app does.
 	const rank = useMemberRank(group && synced && !mine ? chatId : 0, message.fromId);
 	const showSilent = message.silent && !recalled && message.fromId !== store.selfId && !synced;
-	const unsupported = !recalled && message.text === "" && message.mediaKind === null && message.poll === undefined;
+	const unsupported =
+		!recalled &&
+		message.text === "" &&
+		message.mediaKind === null &&
+		message.poll === undefined &&
+		message.location === undefined &&
+		message.contact === undefined;
 	const album = albumKeys.length > 1;
 	const hasMedia = message.media !== undefined || album;
 	// A sticker or a GIF alone is drawn bare, without the bubble, as Telegram does.
@@ -738,6 +748,16 @@ export function MessageBubble({
 					{message.replyToSeq !== 0 && <ReplyQuote chatId={chatId} seq={message.replyToSeq} />}
 					{message.mediaKind !== null && !hasMedia && <p className="via">{copy.message.media}</p>}
 					{hasMedia && <MediaSlot chatId={chatId} message={message} albumKeys={albumKeys} />}
+					{message.location !== undefined && (
+						<Suspense fallback={<div className="lp share-card" />}>
+							<LocationCard location={message.location} />
+						</Suspense>
+					)}
+					{message.contact !== undefined && (
+						<Suspense fallback={<div className="lp share-card" />}>
+							<ContactCard contact={message.contact} />
+						</Suspense>
+					)}
 					{message.poll !== undefined ? (
 						<Suspense fallback={<p>{stamp}</p>}>
 							<PollView chatId={chatId} seq={message.seq} poll={message.poll} mine={message.fromId === store.selfId} inert={inert} stamp={trailingStamp ? null : stamp} />
