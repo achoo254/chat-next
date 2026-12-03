@@ -144,6 +144,8 @@ export class ObservatoryIngest implements ObservatorySink {
     if (n.clearEnded) ops.push(...this.joins.clearEnded(n.clearEnded));
     if (n.clearStarted) ops.push(...this.joins.clearStarted(n.clearStarted));
     if (n.instruction) ops.push(...this.joins.instructionLoaded(n.instruction, origin));
+    if (n.backgroundTask) this.joins.backgroundTask(n.backgroundTask);
+    if (n.taskStopped) ops.push(...this.joins.taskStopped(n.taskStopped));
     if (n.undescribedCommit) ops.push(...this.joins.undescribedCommit(n.undescribedCommit, (cwd) => this.branchOf(cwd)));
     if (n.permissionMode) ops.push(...this.joins.valueSeen("permission_mode", n.permissionMode));
     if (n.mainModel) ops.push(...this.joins.valueSeen("model_change", n.mainModel));

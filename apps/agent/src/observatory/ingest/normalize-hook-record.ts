@@ -179,6 +179,10 @@ export function normalizeHookRecord(record: FilteredHookRecord, origin: RecordOr
       out.toolEnd = { toolUseId: call.toolUseId, sessionId, at, hasDuration: durationMs !== undefined };
       if (failed) break;
       todoCounts(call);
+      const taskId = r.text("background_task_id");
+      if (taskId) out.backgroundTask = { sessionId, taskId, toolUseId: call.toolUseId };
+      const stoppedTask = r.text("stopped_task_id");
+      if (stoppedTask) out.taskStopped = { sessionId, taskId: stoppedTask, at };
       const gitOp = r.text("git_op");
       const sha = r.text("git_sha");
       if (projectKey && (((call.stationFlags ?? 0) & StationFlag.push) !== 0 || gitOp === "push")) out.pushed = { sessionId, at, projectKey, cwd };

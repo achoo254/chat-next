@@ -76,6 +76,10 @@ describe("the core's state", () => {
     // The completion notice opens a new turn, which ends too.
     expect(live([prompt(T), shell("b1", T + 1), event("stop", T + 2), prompt(T + 3), event("stop", T + 4)]).core).toBe("waiting_user");
     expect(live([prompt(T), shell("b1", T + 1), shell("k1", T + 2, 0, "KillShell"), event("stop", T + 3)]).core).toBe("waiting_user");
+    expect(live([prompt(T), shell("b1", T + 1), shell("k1", T + 2, 0, "TaskStop"), event("stop", T + 3)]).core).toBe("waiting_user");
+    // The shell's end, a stop the agent paired, lets it go; another shell still holds the core.
+    expect(live([prompt(T), shell("b1", T + 1), event("stop", T + 2), event("shell_finished", T + 3, { toolUseId: "b1", label: "stopped" })]).core).toBe("waiting_user");
+    expect(live([prompt(T), shell("b1", T + 1), shell("b2", T + 1), event("stop", T + 2), event("shell_finished", T + 3, { toolUseId: "b1" })]).core).toBe("thinking");
     expect(live([prompt(T), shell("b1", T + 1), event("stop", T + 2)], { endedAt: T + 9 }).core).toBe("idle");
   });
 
