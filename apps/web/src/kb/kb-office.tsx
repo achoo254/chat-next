@@ -1,7 +1,9 @@
 // A Word, Excel or PowerPoint file opened in the Office editor, embedded
-// from its own origin (kb-office-bridge.ts). Loaded only when the user
-// opens the file, and the iframe exists only from that moment: nothing of
-// the editor loads with the document.
+// from its own origin (kb-office-bridge.ts), in a dialog as large as the
+// screen (the whole screen on a phone): inside the page's column it was too
+// small to read. Loaded only when the user opens the file, and the iframe
+// exists only from that moment: nothing of the editor loads with the
+// document. Closing with unsaved changes asks for a second close first.
 //
 // The file's bytes come from its short-lived URL (the server checks the
 // right again) and go to the editor as a buffer; the editor gets no token
@@ -13,6 +15,8 @@
 // Nothing is promised offline: the editor needs the network to open.
 import { useEffect, useRef, useState } from "react";
 import { useServices } from "../messaging/data/services.tsx";
+import { Modal, useDomId } from "../messaging/ui/parts.tsx";
+import { Icon } from "../components/screen-icons.tsx";
 import { Link } from "../router.tsx";
 import { KbError, kbErrorKind, newOpId, type KbDocument, type KbFile } from "./kb-api.ts";
 import { KEYS, useKb } from "./kb-data.ts";
@@ -52,6 +56,9 @@ export default function KbOffice({ document: doc, file, origin, editable, onClos
 	const [bytes, setBytes] = useState<ArrayBuffer | null>(null);
 	const [dirty, setDirty] = useState(false);
 	const [save, setSave] = useState<Save>({ kind: "idle" });
+	// Set by a close while changes are unsaved: the next close goes through.
+	const [leaving, setLeaving] = useState(false);
+	const titleId = useDomId("kb-office");
 
 	// The bytes first; the frame is made once they are here.
 	useEffect(() => {
@@ -150,6 +157,14 @@ export default function KbOffice({ document: doc, file, origin, editable, onClos
 		}
 	};
 
+	const close = () => {
+		if (dirty && editable && !leaving) {
+			setLeaving(true);
+			return;
+		}
+		onClose();
+	};
+
 	const useTheirs = () => {
 		data.reload(KEYS.document(doc.id), KEYS.documents);
 		onClose();
@@ -165,42 +180,54 @@ export default function KbOffice({ document: doc, file, origin, editable, onClos
 	else if (!editable) status = copy.office.viewOnly;
 
 	return (
-		<section className="kb-office" data-phase={phase.kind} aria-label={copy.office.region(file.name)}>
-			<div className="kb-office-bar">
-				<span className="kb-office-state" role="status">
-					{status}
-				</span>
-				{editable && (
-					<button type="button" className="btn btn-sm btn-primary" onClick={() => void saveNow()} disabled={phase.kind !== "ready" || save.kind === "saving"}>
-						{copy.office.save}
-					</button>
-				)}
-				<button type="button" className="btn btn-sm" onClick={onClose}>
-					{copy.office.close}
-				</button>
-			</div>
-			{save.kind === "conflict" && (
-				<div role="alert" className="kb-conflict">
-					<div className="kb-conflict-text">
-						<strong>{copy.office.conflict}</strong>
-						<span>{copy.conflict.body}</span>
-					</div>
-					<button type="button" className="btn btn-sm" onClick={() => void keepBoth(save.mine)}>
-						{copy.conflict.keepBoth}
-					</button>
-					<button type="button" className="btn btn-sm" onClick={useTheirs}>
-						{copy.conflict.useTheirs}
+		<Modal labelledBy={titleId} onClose={close} className="kb-office-modal">
+			<section className="kb-office" data-phase={phase.kind} aria-label={copy.office.region(file.name)}>
+				<div className="dlg-head kb-office-bar">
+					<h2 id={titleId} className="kb-office-name">
+						{file.name}
+					</h2>
+					<span className="kb-office-state" role="status">
+						{status}
+					</span>
+					{editable && (
+						<button type="button" className="btn btn-sm btn-primary" onClick={() => void saveNow()} disabled={phase.kind !== "ready" || save.kind === "saving"}>
+							{copy.office.save}
+						</button>
+					)}
+					<button type="button" className="icon-btn" aria-label={copy.office.close} title={copy.office.close} onClick={close}>
+						<Icon name="x" />
 					</button>
 				</div>
-			)}
-			{save.kind === "kept" && (
-				<p className="note">
-					{copy.conflict.keptBoth} <Link to={kbPaths.doc(save.id)}>{copy.conflict.openCopy}</Link>
-				</p>
-			)}
-			{bytes !== null && phase.kind !== "failed" ? (
-				<iframe ref={frame} className="kb-office-frame" src={editorFrameUrl(origin, window.location.origin)} title={copy.office.frame(file.name)} referrerPolicy="no-referrer" />
-			) : null}
-		</section>
+				{leaving && dirty && (
+					<p role="alert" className="note warn kb-office-note">
+						{copy.office.closeUnsaved}
+					</p>
+				)}
+				{save.kind === "conflict" && (
+					<div role="alert" className="kb-conflict">
+						<div className="kb-conflict-text">
+							<strong>{copy.office.conflict}</strong>
+							<span>{copy.conflict.body}</span>
+						</div>
+						<button type="button" className="btn btn-sm" onClick={() => void keepBoth(save.mine)}>
+							{copy.conflict.keepBoth}
+						</button>
+						<button type="button" className="btn btn-sm" onClick={useTheirs}>
+							{copy.conflict.useTheirs}
+						</button>
+					</div>
+				)}
+				{save.kind === "kept" && (
+					<p className="note kb-office-note">
+						{copy.conflict.keptBoth} <Link to={kbPaths.doc(save.id)}>{copy.conflict.openCopy}</Link>
+					</p>
+				)}
+				{bytes !== null && phase.kind !== "failed" ? (
+					<iframe ref={frame} className="kb-office-frame" src={editorFrameUrl(origin, window.location.origin)} title={copy.office.frame(file.name)} referrerPolicy="no-referrer" />
+				) : (
+					<div className="kb-office-wait" />
+				)}
+			</section>
+		</Modal>
 	);
 }

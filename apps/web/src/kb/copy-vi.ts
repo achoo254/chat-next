@@ -285,6 +285,7 @@ export const viKb = {
 		saved: "Đã lưu thành phiên bản mới",
 		close: "Đóng",
 		conflict: "Tệp vừa có phiên bản mới từ nơi khác",
+		closeUnsaved: "Còn thay đổi chưa lưu. Bấm Lưu để giữ, hoặc bấm đóng lần nữa để bỏ thay đổi.",
 	},
 	share: {
 		open: "Chia sẻ",

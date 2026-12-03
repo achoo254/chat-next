@@ -368,15 +368,24 @@
 .kb-file-text { display: grid; gap: var(--space-2); }
 .kb-file-text h2 { margin: 0; font-size: 1rem; }
 .kb-file-text-body { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 70vh; overflow-y: auto; padding: var(--space-3) var(--space-4); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); font-size: 0.9375rem; }
-.kb-office { display: grid; gap: var(--space-2); }
-.kb-office .kb-conflict { margin: 0; }
-.kb-office-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-.kb-office-state { flex: 1 1 200px; font-size: 0.875rem; color: var(--c-text-muted); }
-.kb-office-frame { width: 100%; height: min(80vh, 1000px); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); background: var(--c-surface); }
+/* The Office editor (kb-office.tsx): a dialog as large as the screen, the
+   editor taking every pixel the head leaves; the whole screen on a phone. */
+dialog.modal.kb-office-modal[open] {
+	display: flex; flex-direction: column; overflow: hidden;
+	width: calc(100vw - 2 * var(--space-3)); max-width: none; height: calc(100dvh - 2 * var(--space-3)); max-height: none;
+}
+.kb-office { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.kb-office .kb-conflict, .kb-office-note { margin: var(--space-2) var(--space-3) 0; }
+.kb-office-bar { flex-wrap: wrap; padding: var(--space-2) var(--space-3); }
+.kb-office-bar h2.kb-office-name { flex: 0 1 auto; min-width: 0; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-office-state { flex: 1 1 160px; font-size: 0.875rem; color: var(--c-text-muted); }
+.kb-office-frame, .kb-office-wait { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--c-surface); }
 .kb-reader-bar .kb-present-open { min-height: 44px; display: inline-grid; place-items: center; }
 @media (max-width: 760px) {
 	.kb-reader-bar .kb-present-open { display: none; }
-	.kb-office-frame { height: 70vh; }
+	dialog.modal.kb-office-modal[open] { width: 100vw; height: 100dvh; margin: 0; border-radius: 0; }
+	.kb-office-bar { padding-top: max(var(--space-2), env(safe-area-inset-top)); }
+	.kb-office-frame { padding-bottom: env(safe-area-inset-bottom); }
 }
 
 /* Share dialog (kb-share-dialog.tsx): controls left, what readers see right. */

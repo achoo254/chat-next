@@ -284,6 +284,7 @@ export const zhCNKb: KbCopy = {
 		saved: "已保存为新版本",
 		close: "关闭",
 		conflict: "此文件刚在其他地方有了新版本",
+		closeUnsaved: "还有未保存的更改。点保存以保留，或再次关闭以放弃更改。",
 	},
 	share: {
 		open: "分享",

@@ -285,6 +285,7 @@ export const enKb: KbCopy = {
 		saved: "Saved as a new version",
 		close: "Close",
 		conflict: "This file just got a new version elsewhere",
+		closeUnsaved: "There are unsaved changes. Save to keep them, or close again to drop them.",
 	},
 	share: {
 		open: "Share",

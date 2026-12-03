@@ -190,6 +190,43 @@ describe("an Office file", () => {
 		expect(await screen.findByText(/Đã lưu bản của bạn thành một tài liệu mới/)).toBeTruthy();
 	});
 
+	it("opens in a dialog of its own and asks again before dropping unsaved changes", async () => {
+		const fake = fakeApi();
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(() => Promise.resolve(new Response(new Uint8Array([80, 75, 3, 4]).buffer))),
+		);
+		const { container } = show(<FileBox document={doc(file("Kế hoạch.docx"), 1)} />, fake.api);
+		fireEvent.click(screen.getByRole("button", { name: "Mở để sửa" }));
+		const frame = await waitFor(() => {
+			const f = container.querySelector<HTMLIFrameElement>("dialog.kb-office-modal iframe.kb-office-frame");
+			if (f === null) throw new Error("no frame yet");
+			return f;
+		});
+		expect(screen.getByRole("dialog", { name: "Kế hoạch.docx" })).toBeTruthy();
+		const editor = frame.contentWindow;
+		if (editor === null) throw new Error("no frame window");
+		const sent: { id: string; type: string }[] = [];
+		vi.spyOn(editor, "postMessage").mockImplementation(((message: { id: string; type: string }) => {
+			sent.push(message);
+		}) as typeof editor.postMessage);
+		const reply = (data: unknown) => window.dispatchEvent(new MessageEvent("message", { data, origin: OFFICE, source: editor }));
+		await waitFor(() => {
+			saysReady(editor);
+			expect(sent.map((m) => m.type)).toEqual(["document:open-buffer"]);
+		});
+		reply({ type: "document:opened", id: sent[0]?.id, payload: {} });
+		reply({ type: "document:dirty-changed", payload: { dirty: true } });
+		expect(await screen.findByText("Có thay đổi chưa lưu")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+		expect(await screen.findByText(/Còn thay đổi chưa lưu/)).toBeTruthy();
+		expect(screen.getByRole("dialog", { name: "Kế hoạch.docx" })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Đóng" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(screen.getByRole("button", { name: "Mở để sửa" })).toBeTruthy();
+	});
+
 	it("opens read-only on a phone", async () => {
 		const fake = fakeApi();
 		vi.stubGlobal(
