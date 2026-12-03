@@ -108,7 +108,7 @@ var (
 	// A digest's day or week (its Monday), and a warning's account, window
 	// and reset time.
 	reportDayRE   = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
-	reportQuotaRE = regexp.MustCompile(`^[0-9a-f]{16}:(5h|7d):[0-9]{1,12}$`)
+	reportQuotaRE = regexp.MustCompile(`^[0-9a-f]{16}:(5h|7d|7dpace):[0-9]{1,12}$`)
 	versionRE     = regexp.MustCompile(`^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})(-[0-9A-Za-z.-]{1,16})?$`)
 )
 
@@ -583,7 +583,7 @@ func (s *Service) PostOpsReport(ctx context.Context, req *connect.Request[appv1.
 		keyRE = reportQuotaRE
 	}
 	if !keyRE.MatchString(m.GetKey()) {
-		return nil, invalid("key must be YYYY-MM-DD for a digest and <account>:<5h|7d>:<resets> for a warning")
+		return nil, invalid("key must be YYYY-MM-DD for a digest and <account>:<5h|7d|7dpace>:<resets> for a warning")
 	}
 	posted, err := s.cfg.Reports.PostOpsReport(ctx, hooks.OpsReport{
 		UserID: machine.UserID, MachineID: machine.ID, Kind: kind, Text: m.GetText(), Key: m.GetKey(), Chosen: m.GetChosen(),
