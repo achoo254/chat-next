@@ -24,8 +24,11 @@ var entityTypes = map[string]appv1.EntityType{
 	"url":       appv1.EntityType_ENTITY_TYPE_URL,
 	"email":     appv1.EntityType_ENTITY_TYPE_EMAIL,
 	"hashtag":   appv1.EntityType_ENTITY_TYPE_HASHTAG,
-	"mention":   appv1.EntityType_ENTITY_TYPE_MENTION_NAME,
+	mentionKind: appv1.EntityType_ENTITY_TYPE_MENTION_NAME,
 }
+
+// mentionKind is the bridge.Entity kind of a mention of a person by id.
+const mentionKind = "mention"
 
 // languageMax is the longest name of a code block's language Chat keeps (its
 // own limit); a longer one is dropped, the block stays.

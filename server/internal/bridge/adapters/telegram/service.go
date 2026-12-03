@@ -17,9 +17,13 @@ func (b *peerBook) mapService(s *tg.MessageService, self int64) (bridge.Message,
 		return bridge.Message{}, false
 	}
 	from := b.participantOf(s.PeerID, self)
+	named := false // a sender that cannot be read leaves the owner's own line theirs
 	if f, ok := s.GetFromID(); ok {
-		from = b.participantOf(f, self)
-	} else if s.Out {
+		if p := b.participantOf(f, self); p.ID != "" {
+			from, named = p, true
+		}
+	}
+	if !named && s.Out {
 		from = bridge.Participant{ID: strconv.FormatInt(self, 10), IsSelf: true, Name: "me"}
 	}
 	people := func(ids ...int64) []bridge.Participant {
