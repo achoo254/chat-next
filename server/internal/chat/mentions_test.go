@@ -196,8 +196,12 @@ func TestAnAllMentionsEveryMemberOfAGroup(t *testing.T) {
 	}}); codeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("two @all in one message: %v", err)
 	}
-	if _, err := h.svc.SendMessage(ctx, a, &appv1.SendMessageRequest{ChatId: chatID, Text: "@all lại", Entities: all(1)}); codeOf(err) != connect.CodeResourceExhausted {
-		t.Fatalf("a second @all at once: %v", err)
+	again, err := h.svc.SendMessage(ctx, a, &appv1.SendMessageRequest{ChatId: chatID, Text: "@all lại", Entities: all(1)})
+	if err != nil {
+		t.Fatalf("a second @all at once is still sent: %v", err)
+	}
+	if got := again.GetMessage(); got.GetText() != "@all lại" || hasMentionAll(got.GetEntities()) {
+		t.Fatalf("a second @all at once = %q %v, want the text mentioning nobody", got.GetText(), got.GetEntities())
 	}
 	if _, err := h.svc.SendMessage(ctx, b, &appv1.SendMessageRequest{ChatId: chatID, Text: "@all nữa", Entities: all(1)}); err != nil {
 		t.Fatalf("another member's @all: %v", err)

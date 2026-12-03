@@ -71,6 +71,22 @@ const ScreenshotRegion = lazy(() => import("../media/screenshot-region.tsx"));
 const BotLayer = lazy(() => import("../bots/bot-chat.tsx").then((m) => ({ default: m.BotLayer })));
 // The draft is "@bot_username query": inline mode of that bot.
 const InlineResults = lazy(() => import("../bots/inline-results.tsx"));
+/** How long after an "@all" another one in the same chat mentions nobody (the server's limit, ADR 0004). */
+const MENTION_ALL_GAP_MS = 5 * 60 * 1000;
+/** When this tab last sent an "@all", by chat. */
+const lastMentionAll = new Map<number, number>();
+
+/** Notes an "@all" sent to chatId; `spent` runs when one went out there too recently to mention anyone. */
+function noteMentionAll(chatId: number, spent: () => void): void {
+	const now = Date.now();
+	const last = lastMentionAll.get(chatId);
+	if (last !== undefined && now - last < MENTION_ALL_GAP_MS) {
+		spent();
+		return;
+	}
+	lastMentionAll.set(chatId, now);
+}
+
 // "@name" being typed in a group: its members to mention.
 const MentionList = lazy(() => import("./mention-list.tsx"));
 const GroupBotLayer = lazy(() => import("../bots/bot-chat.tsx").then((m) => ({ default: m.GroupBotLayer })));
@@ -496,6 +512,7 @@ export function Composer({
 		};
 		try {
 			await deliver();
+			if (!editing && entities.some((e) => e.type === "mention_all")) noteMentionAll(chatId, () => toasts.show(copy.composer.mentionAllSpent));
 			picked.current = [];
 			cancelIntent();
 			setPreview(null);

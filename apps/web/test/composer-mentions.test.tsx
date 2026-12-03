@@ -89,6 +89,18 @@ describe("the '@' list of a group's message box", () => {
 		await waitFor(() => expect(demo.fixture.sent.at(-1)).toMatchObject({ text: "họp nhé @all", all: true }), LONG);
 	});
 
+	it("says when an '@all' comes within five minutes of the last one there and so mentions nobody", async () => {
+		const demo = seedDemo();
+		renderMessaging(demo.fixture, `/c/${demo.ids.ops}`);
+		const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
+		for (const text of ["@all một", "@all hai"]) {
+			await userEvent.type(box, text);
+			await userEvent.keyboard("{Escape}{Enter}");
+			await waitFor(() => expect(demo.fixture.sent.at(-1)?.text).toBe(text), LONG);
+		}
+		await waitFor(() => expect(document.querySelector(".toast")?.textContent).toContain("trong 5 phút qua"), LONG);
+	});
+
 	it("does not list the user, and says when no member matches", async () => {
 		const demo = seedDemo();
 		renderMessaging(demo.fixture, `/c/${demo.ids.ops}`);
