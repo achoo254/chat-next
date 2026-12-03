@@ -15,9 +15,10 @@ import (
 // secret link is not public for it: /d/<uuid> stays closed, and nothing of
 // its collection, backlinks, older versions or linked documents comes along.
 
-// SharedDocument is a shared document as an outsider sees it: the text of
-// its latest version written by a person (a version made by AI is not
-// shown until its owner writes one).
+// SharedDocument is a shared document as an outsider sees it: a public
+// document shows its latest version; a secret link shows the latest version
+// written by a person (a version made by AI is not shown by a link until its
+// owner writes one).
 type SharedDocument struct {
 	ID         string    `json:"id"`
 	Title      string    `json:"title"`
@@ -77,9 +78,25 @@ const sharedColumns = `d.id::text, coalesce(v.title, d.title), d.kind, d.lang, c
 		'size', f.size, 'sha256', f.sha256, 'created_at', f.created_at, 'pdf_check', f.pdf_check)
 		FROM kb.files f WHERE f.id = v.file_id AND f.state = 'ready')`
 
-// sharedVersion picks the latest version written by a person.
-const sharedVersion = `JOIN LATERAL (SELECT * FROM kb.versions x WHERE x.document_id = d.id AND NOT x.ai_made
+// publicVersion picks the latest version, the one a public document shows:
+// the owner published it after a preview of that content, and AI cannot
+// change a document while it is public (ai_tools.go). Many documents of the
+// old site were written by its AI routine and public as they are.
+const publicVersion = `JOIN LATERAL (SELECT * FROM kb.versions x WHERE x.document_id = d.id
 	ORDER BY x.version DESC LIMIT 1) v ON true`
+
+// linkVersion picks the latest version written by a person, the one a
+// secret link shows.
+const linkVersion = `JOIN LATERAL (SELECT * FROM kb.versions x WHERE x.document_id = d.id AND NOT x.ai_made
+	ORDER BY x.version DESC LIMIT 1) v ON true`
+
+// sharedVersion is the version a share shows: public (no link) or by link.
+func sharedVersion(byLink bool) string {
+	if byLink {
+		return linkVersion
+	}
+	return publicVersion
+}
 
 // liveOwner is the read rule for outsiders without the public condition:
 // in the tenant, not in the trash, its owner's account not being deleted.
@@ -101,7 +118,7 @@ func (s *Service) PublicDocument(ctx context.Context, id string) (SharedDocument
 		return SharedDocument{}, ErrNotFound
 	}
 	// $3 (the time) is unused here but keeps one query shape.
-	return s.shared(ctx, `d.id = $2 AND d.is_public AND $3::timestamptz IS NOT NULL AND `+liveOwner, id, `''`)
+	return s.shared(ctx, false, `d.id = $2 AND d.is_public AND $3::timestamptz IS NOT NULL AND `+liveOwner, id, `''`)
 }
 
 // SharedByToken returns the document a live secret link opens. A wrong,
@@ -111,7 +128,7 @@ func (s *Service) SharedByToken(ctx context.Context, token string) (SharedDocume
 	if !IsShareToken(token) {
 		return SharedDocument{}, ErrNotFound
 	}
-	d, err := s.shared(ctx, `EXISTS (SELECT 1 FROM kb.share_links l WHERE l.document_id = d.id AND l.token_hash = $2
+	d, err := s.shared(ctx, true, `EXISTS (SELECT 1 FROM kb.share_links l WHERE l.document_id = d.id AND l.token_hash = $2
 		AND `+liveLink+`) AND `+liveOwner, tokenHash(token),
 		`(SELECT l.id::text FROM kb.share_links l WHERE l.document_id = d.id AND l.token_hash = $2)`)
 	d.ByLink = err == nil
@@ -123,15 +140,16 @@ func (s *Service) SharedByToken(ctx context.Context, token string) (SharedDocume
 const liveLink = `l.revoked_at IS NULL AND (l.expires_at IS NULL OR l.expires_at > $3)`
 
 // shared reads the document where (on d; $1 tenant, $2 arg, $3 the time)
-// selects; linkCol is the id of the link that opened it (” for none).
-func (s *Service) shared(ctx context.Context, where, arg, linkCol string) (SharedDocument, error) {
+// selects; byLink says a secret link opened it (sharedVersion); linkCol is
+// the id of that link (” for none).
+func (s *Service) shared(ctx context.Context, byLink bool, where, arg, linkCol string) (SharedDocument, error) {
 	var out SharedDocument
 	err := s.read(ctx, Guest, func(tx pgx.Tx, sc scope) error {
 		var text, status *string
 		var cut bool
 		d, err := scanShared(tx.QueryRow(ctx, `SELECT `+sharedColumns+`, `+linkCol+`, left(e.text, `+strconv.Itoa(SharedTextLimit)+`),
 			coalesce(char_length(e.text) > `+strconv.Itoa(SharedTextLimit)+`, false), e.status
-			FROM kb.documents d `+sharedVersion+`
+			FROM kb.documents d `+sharedVersion(byLink)+`
 			LEFT JOIN kb.extractions e ON e.file_id = v.file_id AND e.state = 'done'
 			WHERE `+where, sc.tenantID, arg, s.now()), &text, &cut, &status)
 		if errors.Is(err, pgx.ErrNoRows) {

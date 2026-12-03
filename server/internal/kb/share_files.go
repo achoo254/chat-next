@@ -66,7 +66,7 @@ func (s *Service) OpenSharedFile(ctx context.Context, g Grant, id string, use Fi
 	err = s.read(ctx, Guest, func(tx pgx.Tx, sc scope) error {
 		var err error
 		f, err = scanFile(tx.QueryRow(ctx, `SELECT `+fileColumns+`, f.object_key
-			FROM kb.documents d `+sharedVersion+`
+			FROM kb.documents d `+sharedVersion(linkID != "")+`
 			JOIN kb.files f ON f.id = $4::uuid AND f.state = 'ready' AND f.tenant_id = $1 AND f.document_id = d.id
 			WHERE d.id = $2::uuid AND v.version = $6 AND `+which+` AND `+shared+` AND `+liveOwner,
 			sc.tenantID, docID, s.now(), fileID, nullIfEmpty(linkID), g.Version), &key)

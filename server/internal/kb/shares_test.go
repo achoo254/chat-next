@@ -140,6 +140,42 @@ func TestSharedTextAndOldTokens(t *testing.T) {
 	}
 }
 
+// A public document shows its latest version, even one made by AI (many
+// documents of the old site were written by its AI routine and public as
+// they are); a secret link of the same document still skips it. An AI-only
+// document can be taken down.
+func TestPublicShowsLatestVersion(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	d := f.doc(f.owner, "Bài", "người viết")
+	f.publish(d.ID)
+	f.exec(`INSERT INTO kb.versions (id, document_id, version, title, markdown, author_id, via, ai_made, content_hash)
+		VALUES ($1, $2, 2, 'Bài', 'AI viết', $3, 'api', true, $4)`, newUUID(), d.ID, f.owner, contentHash("AI viết"))
+	got, err := f.svc.PublicDocument(ctx, d.ID)
+	if err != nil || got.Version != 2 || got.Markdown != "AI viết" {
+		t.Fatalf("public: version %d %q %v", got.Version, got.Markdown, err)
+	}
+	token := "abcdefghijklmnopqrstuvwxyz012345"
+	f.exec(`INSERT INTO kb.share_links (id, document_id, token_hash, last4, created_by) VALUES ($1, $2, $3, '2345', $4)`,
+		newUUID(), d.ID, tokenHash(token), f.owner)
+	if byLink, err := f.svc.SharedByToken(ctx, token); err != nil || byLink.Version != 1 {
+		t.Fatalf("by link: version %d %v", byLink.Version, err)
+	}
+
+	aiOnly, err := f.svc.createDocument(ctx, Viewer{f.owner}, NewDocument{Title: "Chỉ AI", Markdown: "x", Kind: "note", Lang: "vi"}, "", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.publish(aiOnly.ID)
+	if got, err := f.svc.PublicDocument(ctx, aiOnly.ID); err != nil || got.Version != 1 {
+		t.Fatalf("AI-only public: %+v %v", got, err)
+	}
+	td, err := f.svc.TakeDown(ctx, f.operator, "/d/"+aiOnly.ID, "vi phạm")
+	if err != nil || td.Title != "Chỉ AI" || !td.WasPublic {
+		t.Fatalf("take down an AI-only document: %+v %v", td, err)
+	}
+}
+
 // A memory topic may be shared; its state says so, for the app to warn.
 func TestShareStateOfMemoryTopic(t *testing.T) {
 	ctx := context.Background()
