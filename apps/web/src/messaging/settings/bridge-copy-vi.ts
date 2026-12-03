@@ -114,6 +114,8 @@ export const viBridge = {
 			stopped: "Đã ngắt kết nối, các chat còn lại ở chế độ chỉ đọc",
 		} as Record<string, string>,
 		lastError: (text: string): string => `Lỗi gần nhất: ${text}`,
+		/** Which account of the app this is: the end of its id, like the last digits of a card. */
+		label: (tail: string): string => `Tài khoản có ID kết thúc bằng ${tail}`,
 		reconnect: "Kết nối lại",
 	},
 	/** Messages of a chat that sends on to the app: where each is on its way (shown in the conversation). */

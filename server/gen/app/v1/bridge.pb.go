@@ -503,10 +503,13 @@ type BridgeAccount struct {
 	Source string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
 	Status BridgeAccountStatus    `protobuf:"varint,3,opt,name=status,proto3,enum=app.v1.BridgeAccountStatus" json:"status,omitempty"`
 	// Why the connection last failed (a short text, no secret); empty when fine.
-	LastError     string              `protobuf:"bytes,4,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
-	Chats         []*BridgeSyncedChat `protobuf:"bytes,5,rep,name=chats,proto3" json:"chats,omitempty"`
-	SyncState     BridgeSyncState     `protobuf:"varint,6,opt,name=sync_state,json=syncState,proto3,enum=app.v1.BridgeSyncState" json:"sync_state,omitempty"`
-	Progress      *BridgeSyncProgress `protobuf:"bytes,7,opt,name=progress,proto3" json:"progress,omitempty"`
+	LastError string              `protobuf:"bytes,4,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	Chats     []*BridgeSyncedChat `protobuf:"bytes,5,rep,name=chats,proto3" json:"chats,omitempty"`
+	SyncState BridgeSyncState     `protobuf:"varint,6,opt,name=sync_state,json=syncState,proto3,enum=app.v1.BridgeSyncState" json:"sync_state,omitempty"`
+	Progress  *BridgeSyncProgress `protobuf:"bytes,7,opt,name=progress,proto3" json:"progress,omitempty"`
+	// Which account of the app this is, without its id in full: the last few
+	// characters of it. Empty when unknown.
+	Label         string `protobuf:"bytes,10,opt,name=label,proto3" json:"label,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -588,6 +591,13 @@ func (x *BridgeAccount) GetProgress() *BridgeSyncProgress {
 		return x.Progress
 	}
 	return nil
+}
+
+func (x *BridgeAccount) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
 }
 
 // How far the first import went.
@@ -3955,7 +3965,7 @@ const file_app_v1_bridge_proto_rawDesc = "" +
 	"\x0ehistory_window\x18\x04 \x01(\x05R\rhistoryWindow\x12\x14\n" +
 	"\x05title\x18\x05 \x01(\tR\x05title\x125\n" +
 	"\tdirection\x18\x06 \x01(\x0e2\x17.app.v1.BridgeDirectionR\tdirection\x12!\n" +
-	"\ftopics_split\x18\a \x01(\bR\vtopicsSplit\"\xd5\x02\n" +
+	"\ftopics_split\x18\a \x01(\bR\vtopicsSplit\"\xeb\x02\n" +
 	"\rBridgeAccount\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x123\n" +
@@ -3965,7 +3975,9 @@ const file_app_v1_bridge_proto_rawDesc = "" +
 	"\x05chats\x18\x05 \x03(\v2\x18.app.v1.BridgeSyncedChatR\x05chats\x126\n" +
 	"\n" +
 	"sync_state\x18\x06 \x01(\x0e2\x17.app.v1.BridgeSyncStateR\tsyncState\x126\n" +
-	"\bprogress\x18\a \x01(\v2\x1a.app.v1.BridgeSyncProgressR\bprogressJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"\bprogress\x18\a \x01(\v2\x1a.app.v1.BridgeSyncProgressR\bprogress\x12\x14\n" +
+	"\x05label\x18\n" +
+	" \x01(\tR\x05labelJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
 	"R\n" +
 	"send_gatedR\fsend_enabled\"\xba\x01\n" +
 	"\x12BridgeSyncProgress\x12$\n" +

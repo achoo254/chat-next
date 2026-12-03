@@ -73,6 +73,7 @@ export class FakeBridge {
 			$typeName: "app.v1.BridgeAccount",
 			id: 2n,
 			source: "zalo",
+			label: "4321",
 			status: BridgeAccountStatus.ACTIVE,
 			syncState: BridgeSyncState.OFF,
 			lastError: "",
@@ -89,6 +90,7 @@ export class FakeBridge {
 				$typeName: "app.v1.BridgeAccount",
 				id: 1n,
 				source,
+				label: "5678",
 				status: BridgeAccountStatus.ACTIVE,
 				syncState: BridgeSyncState.LIVE,
 				lastError: "",
@@ -125,6 +127,7 @@ export class FakeBridge {
 				$typeName: "app.v1.BridgeAccount",
 				id: 1n,
 				source: "telegram",
+				label: "5678",
 				status: BridgeAccountStatus.ACTIVE,
 				syncState: BridgeSyncState.LIVE,
 				lastError: "",
@@ -209,7 +212,7 @@ export class FakeBridge {
 				if (req.input["code"] === "00000") throw new ConnectError("wrong_input: wrong_code: that code is not right", Code.InvalidArgument);
 				if (req.input["code"] !== undefined) return { step: this.step(BridgeLoginStepKind.INPUT, "login-1", ["password"]) };
 				this.accounts = [
-					{ $typeName: "app.v1.BridgeAccount", id: 1n, source: "telegram", status: BridgeAccountStatus.ACTIVE, syncState: BridgeSyncState.OFF, lastError: "", chats: [] },
+					{ $typeName: "app.v1.BridgeAccount", id: 1n, source: "telegram", label: "5678", status: BridgeAccountStatus.ACTIVE, syncState: BridgeSyncState.OFF, lastError: "", chats: [] },
 				];
 				return { step: { ...this.step(BridgeLoginStepKind.DONE, ""), account: this.accounts[0] } };
 			},

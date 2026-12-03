@@ -168,6 +168,9 @@ message BridgeAccount {
   // ways as soon as the account is connected.
   reserved 8, 9;
   reserved "send_gated", "send_enabled";
+  // Which account of the app this is, without its id in full: the last few
+  // characters of it. Empty when unknown.
+  string label = 10;
 }
 
 enum BridgeSyncState {

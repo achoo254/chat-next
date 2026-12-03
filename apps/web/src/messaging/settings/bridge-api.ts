@@ -41,6 +41,8 @@ export interface BridgeSyncProgress {
 export interface BridgeAccount {
 	readonly id: number;
 	readonly source: string;
+	/** The last characters of the account's id in the app, so the owner knows which account it is; "" when unknown. */
+	readonly label: string;
 	readonly status: BridgeAccountStatus;
 	/** Why the connection last failed; "" when fine. */
 	readonly lastError: string;
