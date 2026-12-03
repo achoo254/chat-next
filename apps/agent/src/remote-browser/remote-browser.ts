@@ -24,11 +24,12 @@
  */
 import { randomBytes } from "node:crypto";
 import type { AuditLog } from "../safety/audit-log.ts";
-import { checkLocalMedia, LocalMediaError } from "./local-media.ts";
+import { checkLocalMedia, isPdfPath, LocalMediaError } from "./local-media.ts";
 import { originOf } from "./page-origin.ts";
 import { type InputAction, inputCommands } from "./browser-input.ts";
 import { type BrowserEndpoint, BrowserUnavailable, clearProfile, findBrowser, launchBrowser, profileDir, runningBrowser, stopBrowser } from "./browser-profile.ts";
 import { CdpConnection, type CdpEvent } from "./cdp-connection.ts";
+import { MAX_PDF_BYTES, PDF_PATTERN, type PdfAssets, PdfViewer } from "./pdf-viewer.ts";
 import { NoticeQueues, PASSKEY_BINDING, PASSKEY_SCRIPT, type PasskeyNoticeInfo, PasskeyThrottle, passkeyNoticeText } from "./passkey-watch.ts";
 
 export const TAKEOVER_IDLE_MS = 10 * 60_000;
@@ -160,10 +161,8 @@ export function checkBrowserUrl(input: string): string {
 	return url.href;
 }
 
-/** An address a device may open: what Claude may, or a media file of the machine by its file: address. */
-export async function checkDeviceUrl(input: string): Promise<string> {
-	const text = input.trim();
-	if (!/^file:/i.test(text)) return checkBrowserUrl(text);
+/** A media file of the machine named by a file: address a device typed; throws a BrowserToolError otherwise. */
+async function deviceFile(text: string): Promise<{ href: string; path: string; size: number }> {
 	if (text.length > MAX_URL_CHARS) throw new BrowserToolError("the URL is too long");
 	let url: URL;
 	try {
@@ -250,6 +249,8 @@ export interface RemoteBrowserOptions {
 	log?: (line: string) => void;
 	now?: () => number;
 	idleMs?: number;
+	/** pdf.js for the PDF viewer; read from tunelo's own program by default. */
+	pdfAssets?: () => Promise<PdfAssets>;
 }
 
 export class RemoteBrowser {
@@ -257,6 +258,7 @@ export class RemoteBrowser {
 	private readonly log: (line: string) => void;
 	private readonly now: () => number;
 	private readonly idleMs: number;
+	private readonly pdf: PdfViewer;
 	private ctl: Controller | undefined;
 	private connecting: Promise<Controller> | undefined;
 	private currentTarget = "";
@@ -280,6 +282,20 @@ export class RemoteBrowser {
 		this.now = opts.now ?? Date.now;
 		this.idleMs = opts.idleMs ?? TAKEOVER_IDLE_MS;
 		this.throttle = new PasskeyThrottle(this.now);
+		this.pdf = new PdfViewer(opts.pdfAssets ?? (() => import("./pdf-assets.ts").then((m) => m.loadPdfAssets())));
+	}
+
+	/**
+	 * The address a device's typed address opens: what Claude may open, a media file of the machine by
+	 * its file: address, or for a PDF the address of tunelo's viewer of it.
+	 */
+	private async deviceUrl(input: string): Promise<string> {
+		const text = input.trim();
+		if (!/^file:/i.test(text)) return checkBrowserUrl(text);
+		const file = await deviceFile(text);
+		if (!isPdfPath(file.path)) return file.href;
+		if (file.size > MAX_PDF_BYTES) throw new BrowserToolError(`the PDF is larger than ${MAX_PDF_BYTES / 1024 / 1024} MB`);
+		return this.pdf.open(file.path);
 	}
 
 	// --- state ----------------------------------------------------------------
@@ -385,6 +401,8 @@ export class RemoteBrowser {
 		await ctl.conn.send("Page.addScriptToEvaluateOnNewDocument", { source: PASSKEY_SCRIPT, runImmediately: true }, sessionId);
 		// The binding's calls are only reported with Runtime on.
 		await ctl.conn.send("Runtime.enable", {}, sessionId);
+		// The PDF viewer's address is answered by tunelo (pdf-viewer.ts); nothing else is held.
+		await ctl.conn.send("Fetch.enable", { patterns: [{ urlPattern: PDF_PATTERN }] }, sessionId);
 		if (this.virtualOn) await this.authenticate(ctl, page);
 	}
 
@@ -418,8 +436,39 @@ export class RemoteBrowser {
 				return this.passkeyWanted(ctl, e);
 			case "WebAuthn.credentialAdded":
 				return this.credentialMade(ctl, e);
+			case "Fetch.requestPaused":
+				return void this.answerPdf(ctl, e);
 			default:
 				return;
+		}
+	}
+
+	/** A tab asks for the PDF viewer's address: tunelo answers it (only that address is held). */
+	private async answerPdf(ctl: Controller, e: CdpEvent): Promise<void> {
+		const requestId = String(e.params.requestId ?? "");
+		const url = String((e.params.request as { url?: unknown } | undefined)?.url ?? "");
+		try {
+			if (!this.pdf.owns(url)) {
+				await ctl.conn.send("Fetch.continueRequest", { requestId }, e.sessionId);
+				return;
+			}
+			const res = await this.pdf.respond(url);
+			await ctl.conn.send(
+				"Fetch.fulfillRequest",
+				{
+					requestId,
+					responseCode: res.status,
+					responseHeaders: [
+						{ name: "Content-Type", value: res.type },
+						{ name: "Cache-Control", value: "no-store" },
+					],
+					body: Buffer.from(res.body).toString("base64"),
+				},
+				e.sessionId,
+			);
+		} catch (err) {
+			this.log(`browser: PDF viewer: ${err instanceof Error ? err.message : String(err)}`);
+			await ctl.conn.send("Fetch.failRequest", { requestId, errorReason: "Failed" }, e.sessionId).catch(() => undefined);
 		}
 	}
 
@@ -465,6 +514,22 @@ export class RemoteBrowser {
 		return this.addPage(ctl, targetInfo);
 	}
 
+	/**
+	 * A new tab at `url`. The PDF viewer's address is only answered once tunelo watches the tab, so
+	 * such a tab opens blank and goes there when it is ready.
+	 */
+	private async newTab(ctl: Controller, url: string): Promise<Page> {
+		const viewer = this.pdf.owns(url);
+		const { targetId } = await ctl.conn.send<{ targetId: string }>("Target.createTarget", { url: viewer ? "about:blank" : url });
+		const page = await this.pageById(ctl, targetId);
+		if (viewer) {
+			await page.ready;
+			if (!page.sessionId) throw new BrowserToolError("the tab cannot be reached");
+			await ctl.conn.send("Page.navigate", { url }, page.sessionId);
+		}
+		return page;
+	}
+
 	/** Opens `url` in the current tab when it is blank, else in a new tab, and brings it to the front. */
 	private async show(ctl: Controller, url: string): Promise<Page> {
 		const current = ctl.pages.get(this.currentTarget) ?? ctl.pages.values().next().value;
@@ -474,10 +539,7 @@ export class RemoteBrowser {
 			await page.ready;
 			if (!page.sessionId) throw new BrowserToolError("the tab cannot be reached");
 			await ctl.conn.send("Page.navigate", { url }, page.sessionId);
-		} else {
-			const { targetId } = await ctl.conn.send<{ targetId: string }>("Target.createTarget", { url });
-			page = await this.pageById(ctl, targetId);
-		}
+		} else page = await this.newTab(ctl, url);
 		page.url = url;
 		this.currentTarget = page.targetId;
 		await ctl.conn.send("Target.activateTarget", { targetId: page.targetId }).catch(() => undefined);
@@ -685,7 +747,7 @@ export class RemoteBrowser {
 	 * when given. The device takeover is shared by every device and never expires: nobody waits on it.
 	 */
 	async openTab(url?: string): Promise<TakeoverInfo> {
-		const target = url === undefined || url === "" ? undefined : await checkDeviceUrl(url);
+		const target = url === undefined || url === "" ? undefined : await this.deviceUrl(url);
 		const ctl = await this.controller(true);
 		const page = target ? await this.show(ctl, target) : await this.currentPage(ctl);
 		const mine = [...this.takeovers.values()].find((t) => t.key === "");
@@ -816,10 +878,9 @@ export class RemoteBrowser {
 		const ctl = this.ctl;
 		if (!ctl?.conn.isOpen) throw new BrowserNotRunning("the tunelo browser is not running");
 		this.touch(t);
-		const address = req.url === undefined || req.url === "" ? undefined : await checkDeviceUrl(req.url);
+		const address = req.url === undefined || req.url === "" ? undefined : await this.deviceUrl(req.url);
 		if (req.action === "new-tab") {
-			const { targetId } = await ctl.conn.send<{ targetId: string }>("Target.createTarget", { url: address ?? "about:blank" });
-			const page = await this.pageById(ctl, targetId);
+			const page = await this.newTab(ctl, address ?? "about:blank");
 			const before = this.views.get(viewer);
 			return this.view(viewer, { takeoverId: t.takeoverId, targetId: page.targetId, on: true, maxWidth: before?.maxWidth ?? 0, maxHeight: before?.maxHeight ?? 0 });
 		}
