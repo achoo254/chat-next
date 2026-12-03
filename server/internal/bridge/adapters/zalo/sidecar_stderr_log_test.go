@@ -48,3 +48,17 @@ func TestLogStderrKeepsDroppingUnexpectedLines(t *testing.T) {
 		t.Fatalf("an unexpected line must not reach the log at info level, got %q", got)
 	}
 }
+
+func TestLogStderrSaysWhyAHistoryReadFailedOnlyInItsOwnWords(t *testing.T) {
+	for _, reason := range []string{"zalo 114", "zalo -1", "http 502", "network", "shape", "other"} {
+		got := stderrLog("history failed " + reason + "\n")
+		if !strings.Contains(got, "zalo history read failed") || !strings.Contains(got, `reason="`+reason+`"`) && !strings.Contains(got, "reason="+reason) {
+			t.Errorf("%s: got %q", reason, got)
+		}
+	}
+	for _, line := range []string{"history failed group 123 not found\n", "history failed zalo 1 text\n"} {
+		if got := stderrLog(line); strings.Contains(got, "history read failed") {
+			t.Errorf("%q must not be logged as it is, got %q", line, got)
+		}
+	}
+}
