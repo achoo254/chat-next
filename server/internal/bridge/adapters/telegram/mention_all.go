@@ -21,7 +21,7 @@ const (
 	// in follow-up messages. 99 was kept on Telegram; more was not tried.
 	mentionAllPerMessage = 99
 	// mentionAllMark is the invisible character a member's mention lies on.
-	mentionAllMark = "​"
+	mentionAllMark = "\u200b"
 	// mentionAllText is the visible text of a follow-up message.
 	mentionAllText = "@all"
 )

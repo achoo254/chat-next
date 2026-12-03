@@ -131,7 +131,7 @@ func TestLiveTelegramMentionAll(t *testing.T) {
 		return "@all" + strings.Repeat(ch, n), ranges
 	}
 	for _, ch := range []struct{ name, char string }{
-		{"zwsp-200b", "​"}, {"zwnj-200c", "‌"}, {"word-joiner-2060", "⁠"},
+		{"zwsp-200b", "\u200b"}, {"zwnj-200c", "\u200c"}, {"word-joiner-2060", "\u2060"},
 	} {
 		text, ranges := invisible(ch.char, len(users))
 		try(ch.name, text, ranges)
@@ -146,7 +146,7 @@ func TestLiveTelegramMentionAll(t *testing.T) {
 
 	// How many mentions one message keeps.
 	for _, n := range []int{20, 50, 100, 101, 150} {
-		text, ranges := invisible("​", n)
+		text, ranges := invisible("\u200b", n)
 		try("cap-"+strconv.Itoa(n), text, ranges)
 	}
 }
