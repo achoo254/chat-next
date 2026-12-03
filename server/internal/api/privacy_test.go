@@ -128,7 +128,7 @@ func TestDataExport(t *testing.T) {
 	// A metric board of An with a webhook source whose secret never leaves the server.
 	if _, err := e.store.Pool().Exec(ctx, `
 		WITH b AS (INSERT INTO metrics.boards (owner_id, name) VALUES ($1, 'Sales board') RETURNING id)
-		INSERT INTO metrics.sources (board_id, kind, name, secret_sealed) SELECT id, 'webhook', 'Hook', '\xdeadbeef'::bytea FROM b`, an.userID); err != nil {
+		INSERT INTO metrics.sources (board_id, kind, name, secret_sealed, webhook_id) SELECT id, 'webhook', 'Hook', '\xdeadbeef'::bytea, 'abcdef123456' FROM b`, an.userID); err != nil {
 		t.Fatal(err)
 	}
 	req, err := p.RequestDataExport(ctx, connect.NewRequest(&appv1.RequestDataExportRequest{}))
