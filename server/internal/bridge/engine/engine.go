@@ -692,12 +692,22 @@ func (r *runner) writeBatch(ctx context.Context, l *chatLink, batch []bridge.Mes
 		if err != nil {
 			return err
 		}
+		// A message the batch names twice is written once (its key takes one Chat message), as
+		// its newest version.
+		newest := make(map[string]bridge.Message, len(batch))
+		for _, m := range batch {
+			if have, ok := newest[m.ID]; !ok || m.Version > have.Version {
+				newest[m.ID] = m
+			}
+		}
 		var fresh []bridge.Message
 		for _, m := range batch {
 			k := messageKey{r.account.ID, l.ExternalChat, m.ID}
 			if known[m.ID] {
 				continue
 			}
+			known[m.ID] = true
+			m = newest[m.ID]
 			gone, err := tombstoned(ctx, it.Tx(), k)
 			if err != nil {
 				return err
