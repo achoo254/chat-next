@@ -81,3 +81,48 @@ func TestAMentionSeenInTheOtherAppLeavesChatWithoutWaitingForTheDialogPoll(t *te
 	e.fake.Push(bridge.Event{ContentsSeen: &bridge.ContentsSeen{IDs: []string{"m2"}}})
 	e.eventually(func() bool { return len(unread()) == 0 }, func() string { return fmt.Sprintf("unread mentions after seeing it there = %v", unread()) })
 }
+
+// A mention by id points at the person even when nothing in this run named them:
+// they wrote only in another chat before the process started, the message does not
+// carry them along, and the owner is named by the account's id in the other app.
+func TestAMentionByIdPointsAtAKnownPersonAndTheOwnerAfterARestart(t *testing.T) {
+	e := newEnv(t)
+	g1, g2 := e.group("g1"), e.group("g2")
+	early := e.msg("m1", lan, "chào", 1)
+	early.Conversation = "g2"
+	e.fake.AddHistory("g2", early)
+	chat2 := e.enable(g2, 100)
+	e.waitTexts(chat2, []string{"chào"})
+	var lanID int64
+	if err := e.st.Pool().QueryRow(context.Background(), `SELECT user_id FROM external_users WHERE account_id = $1 AND external_user_id = $2`,
+		e.account, lan.ID).Scan(&lanID); err != nil {
+		t.Fatal(err)
+	}
+	// Enabling g1 starts a new process: nothing is remembered from the run above.
+	chat1 := e.enable(g1, 100)
+	e.eventually(func() bool { return e.backfillDone(chat1) }, func() string { return "no backfill" })
+	m := e.msg("m2", minh, "@Lan @Chủ xem", 2)
+	m.Entities = []bridge.Entity{{Kind: "mention", Offset: 0, Length: 4, Mention: lan.ID}, {Kind: "mention", Offset: 5, Length: 4, Mention: "fake-user-1"}}
+	e.fake.Push(bridge.Event{Message: &m})
+	e.waitTexts(chat1, []string{"@Lan @Chủ xem"})
+	got := e.mentionsOf(chat1, e.seqOf(chat1, "m2"))
+	if len(got) != 2 || got[0] != lanID || got[1] != e.owner {
+		t.Fatalf("mentions = %v, want [%d %d]", got, lanID, e.owner)
+	}
+}
+
+// A mention by id of someone Chat has never met stays plain text: there is no
+// name to make a person of, and no one else is pointed at instead.
+func TestAMentionByIdOfSomeoneNeverMetStaysText(t *testing.T) {
+	e := newEnv(t)
+	g1 := e.group("g1")
+	chat1 := e.enable(g1, 100)
+	e.eventually(func() bool { return e.backfillDone(chat1) }, func() string { return "no backfill" })
+	m := e.msg("m1", minh, "@Ai đó", 1)
+	m.Entities = []bridge.Entity{{Kind: "mention", Offset: 0, Length: 6, Mention: "u-stranger"}}
+	e.fake.Push(bridge.Event{Message: &m})
+	e.waitTexts(chat1, []string{"@Ai đó"})
+	if got := e.mentionsOf(chat1, e.seqOf(chat1, "m1")); len(got) != 0 {
+		t.Fatalf("mentions = %v, want none", got)
+	}
+}

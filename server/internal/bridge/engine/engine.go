@@ -768,8 +768,8 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 			}
 		}
 		// Someone the message mentions is a member there too: Chat keeps a mention only of a member.
-		for _, p := range m.Mentioned {
-			if id, ok := r.puppets[p.ID]; ok && id != r.account.OwnerID {
+		for _, pid := range mentionedIDs(m) {
+			if id, ok := r.puppets[pid]; ok && id != r.account.OwnerID {
 				if err := it.AddMember(ctx, id); err != nil {
 					return err
 				}
@@ -864,7 +864,9 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 	return nil
 }
 
-// userOf maps an adapter participant id to the Chat user, for mentions.
+// userOf maps an adapter participant id to the Chat user, for mentions. It reads
+// r.puppets only: ensureMentioned fills it from Chat beforehand, outside the import
+// transaction, for the people a message mentions.
 func (r *runner) userOf(participantID string) (int64, bool) {
 	id, ok := r.puppets[participantID]
 	return id, ok

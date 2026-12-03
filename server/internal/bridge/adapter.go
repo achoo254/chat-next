@@ -49,7 +49,9 @@ type LoginStep struct {
 	// Session is set on StepDone: the adapter's own login state, sealed by
 	// the engine and given back to every later call. Opaque to the core.
 	Session []byte
-	// Account identifies the signed-in account in the other app.
+	// Account identifies the signed-in account in the other app. It is the
+	// Participant.ID the adapter gives the owner, so a mention by that id is
+	// the owner's.
 	Account string
 }
 
