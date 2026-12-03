@@ -26,8 +26,12 @@ type conn struct {
 	// hashes holds the access hash of each person seen in the dialog list,
 	// which a mention in a message sent from Chat needs.
 	hashes map[int64]int64
-	convs  []bridge.Conversation
-	book   *peerBook
+	// dialogsAt is when the dialog list was last read in full; renameReloadAt when naming
+	// a contact last asked for it (mayReloadDialogs).
+	dialogsAt      time.Time
+	renameReloadAt time.Time
+	convs          []bridge.Conversation
+	book           *peerBook
 	// stickerSets caches the sticker sets read by short name (stickers.go).
 	stickerSets map[string]cachedStickerSet
 }

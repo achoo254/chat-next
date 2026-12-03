@@ -673,6 +673,19 @@ func (s *Service) DeleteImportedChat(ctx context.Context, owner, chatID int64) e
 		if !linked {
 			return errNotFound("chat")
 		}
+		// The contact names riding on the chat are the account's, not the chat's: they move to
+		// another synced chat before the link goes (its rows go with it). The link is locked
+		// first, so a name queued meanwhile waits and picks another chat.
+		if _, err := t.tx.Exec(ctx, `SELECT 1 FROM external_chats WHERE chat_id = $1 FOR UPDATE`, chatID); err != nil {
+			return fmt.Errorf("chat: lock the link of an imported chat: %w", err)
+		}
+		stranded, err := moveContactRenames(ctx, t.tx, chatID)
+		if err != nil {
+			return err
+		}
+		if len(stranded) > 0 {
+			s.logger.Info("contact names dropped with the last synced chat of the account", "chat_id", chatID, "user_ids", stranded)
+		}
 		c, err := scanChat(t.tx.QueryRow(ctx, `SELECT `+chatColumns+` FROM `+chatFrom+`
 			WHERE c.id = $1 AND c.tenant_id = $2 AND c.deleted_at IS NULL FOR UPDATE OF c`, chatID, s.cfg.TenantID))
 		if err != nil && !isNoRows(err) {

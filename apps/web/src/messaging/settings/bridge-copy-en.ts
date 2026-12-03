@@ -187,6 +187,7 @@ export const enBridge: BridgeCopy = {
 		unknown: "Not known whether it was sent",
 		retry: "Try again",
 		dismiss: "Give up",
+		contactRename: "Name in your contacts",
 	},
 	disconnect: {
 		button: "Disconnect",

@@ -6,6 +6,7 @@ import (
 
 	"app.local/server/internal/bridge"
 	"app.local/server/internal/bridge/feature"
+	"app.local/server/internal/chat"
 )
 
 // A feature of the bridge is a handler: what it does with the events of the other
@@ -27,6 +28,9 @@ type handler struct {
 	// poll asks the other app for the state of the feature, for what it does not
 	// tell when it changes; called on a timer for an account that is connected.
 	poll func(r *runner, ctx context.Context) error
+	// accountWide: the ops are about the account, not the chat their row rides on, so
+	// that chat's direction for the feature does not hold them back.
+	accountWide bool
 }
 
 // noEvents is the match of a feature that is read by polling and has no event.
@@ -60,6 +64,16 @@ var handlers = []handler{
 			"member_perms":  func(r *runner, ctx context.Context, h *outboxRow) error { return r.doMemberAction(ctx, h) },
 		},
 		poll: func(r *runner, ctx context.Context) error { return r.pollMembers(ctx) },
+	},
+	{
+		// Naming a person in the owner's own contact list of the other app: it names no
+		// chat, so it goes whatever the settings of the chat its row rides on.
+		feature:     feature.Members,
+		match:       noEvents,
+		accountWide: true,
+		ops: map[string]func(*runner, context.Context, *outboxRow) error{
+			chat.OpContactRename: func(r *runner, ctx context.Context, h *outboxRow) error { return r.doContactRename(ctx, h) },
+		},
 	},
 	{
 		feature: feature.Info,

@@ -8,7 +8,7 @@ export const zhCNReply: ReplyCopy = {
 		openItems: (n) => `${n} 项待办`,
 		empty: "还没有人。可从人物卡片、AI 面板或「联系人建议」添加。",
 		suggest: "联系人建议",
-		note: "仅供回复助手使用的个人档案：不会改变你的联系人或隐私设置。",
+		note: "仅供回复助手使用的个人档案。显示名称会设置到你的 Telegram 联系人中；尚未在联系人中的人会被添加，并能看到你对「我的联系人」开放的内容。",
 	},
 	card: {
 		addressForm: "称呼",
