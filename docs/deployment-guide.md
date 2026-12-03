@@ -356,9 +356,10 @@ HTML thô, renderer theo danh sách cho phép, bluemonday). Chủ tài liệu c�
   Chromium và WebKit với chính trang chia sẻ và host xem (`viewerattack`): trình xem vẽ được Word và Excel, script độc hại trong
   khung không đọc được gì của origin khác, không gửi được request nào ra ngoài, không chuyển được trang. Conf
   [`kb-view.hoandat.io.vn.conf`](../infra/chat/nginx/kb-view.hoandat.io.vn.conf) che `/o/`, `/f/` trong access log, tắt error log ở
-  đó; `activate-release.sh` chỉ cài khi biến trỏ đúng host, rồi kiểm `/healthz` và `/o/<giả>` trả 403. **Trước khi bật:** bản ghi DNS
-  `kb-view` của `hoandat.io.vn` (Cloudflare proxy), tắt mọi tính năng Cloudflare chèn script và NEL trên host này, và chủ sở hữu thử
-  trên iPhone và Android thật (gate của spike S12).
+  đó; `activate-release.sh` chỉ cài khi biến trỏ đúng host, rồi kiểm `/healthz` và `/o/<giả>` trả 403. Cloudflare: bản ghi A
+  `kb-view` (proxy), Configuration Rule riêng host này tắt Web Analytics, Zaraz, email obfuscation, Rocket Loader, Server-side
+  Excludes, Fonts; NEL và Browser Cache TTL (theo header origin) đặt cho cả zone `hoandat.io.vn`, vốn chỉ trả 410 cho tên khác. Đổi conf
+  hay `activate-release.sh` thì phải deploy root như mọi thay đổi `infra/chat/`. Chủ sở hữu chỉ yêu cầu đạt trên máy tính.
 
 ## Chặn host lạ
 
