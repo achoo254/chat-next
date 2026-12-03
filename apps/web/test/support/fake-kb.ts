@@ -344,6 +344,19 @@ export class FakeKb {
 				if (!req.pinned && at >= 0) this.pins.splice(at, 1);
 				return {};
 			},
+			setKbDocumentTags: (req) => {
+				this.gate(true);
+				this.calls.push(`tags:${req.id}:${req.tags.join("|")}`);
+				return { document: this.replace(req.id, { tags: [...new Set(req.tags.map((t) => t.trim()).filter((t) => t !== ""))].sort() }) };
+			},
+			suggestKbTags: (req) => {
+				this.gate();
+				this.calls.push(`suggest-tags:${req.id}`);
+				const has = new Set(this.live().find((d) => d.id === req.id)?.tags.map((t) => t.toLowerCase()) ?? []);
+				const text = `${this.live().find((d) => d.id === req.id)?.title ?? ""}\n${this.docs.get(req.id)?.markdown ?? ""}`.toLowerCase();
+				const used = [...new Set(this.live().filter((d) => d.id !== req.id).flatMap((d) => d.tags))];
+				return { tags: used.filter((t) => !has.has(t.toLowerCase()) && text.includes(t.toLowerCase())) };
+			},
 			moveKbDocument: (req) => {
 				this.gate(true);
 				this.calls.push(`move:${req.id}:${req.collectionId}`);

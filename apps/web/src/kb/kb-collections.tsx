@@ -12,7 +12,8 @@ import { useServices } from "../messaging/data/services.tsx";
 import { Link } from "../router.tsx";
 import { kbErrorKind, newOpId, type KbCollection, type KbDocument } from "./kb-api.ts";
 import { crystalFor } from "./kb-art.ts";
-import { DocRow, stateLabel } from "./kb-doc-row.tsx";
+import { stateLabel } from "./kb-doc-row.tsx";
+import { DocRows } from "./kb-tags.tsx";
 import { KEYS, useCollections, useDocuments, useKb } from "./kb-data.ts";
 import { MoveDialog, NewCollectionDialog } from "./kb-dialogs.tsx";
 import { errorText } from "./kb-errors.ts";
@@ -301,11 +302,7 @@ export function LibraryPage() {
 					{loose.length > 0 && (
 						<section className="kb-section">
 							<h3>{copy.library.loose}</h3>
-							<div className="kb-rows">
-								{loose.map((d) => (
-									<DocRow key={d.id} document={d} tree={ready.tree} />
-								))}
-							</div>
+							<DocRows documents={loose} tree={ready.tree} />
 						</section>
 					)}
 				</>

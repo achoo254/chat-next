@@ -413,3 +413,26 @@ dialog.modal.kb-office-modal[open] {
 .kb-ask-row:hover:not(:disabled), .kb-ask-row:focus-visible { background: var(--c-hover); }
 .kb-ask-row[aria-checked="true"] { border-color: var(--c-primary); background: var(--c-selected); }
 .kb-ask-row:disabled { opacity: 0.5; }
+
+/* Tags (kb-tags.tsx): chips in the reader, the «Chọn» mode of lists and the bulk dialog. */
+.kb-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.kb-tag { display: inline-flex; align-items: center; gap: 2px; min-height: 28px; padding: 0 var(--space-2); border-radius: 999px; border: 1px solid var(--c-border-subtle); background: var(--c-surface-subtle); font-size: 0.8125rem; color: var(--c-text); }
+.kb-tag-x { border: 0; background: none; color: var(--c-text-muted); cursor: pointer; padding: 0 2px; min-width: 24px; min-height: 24px; font-size: 1rem; line-height: 1; }
+.kb-tag-x:hover { color: var(--c-text); }
+.kb-tag-offer { cursor: pointer; border-style: dashed; }
+.kb-tag-offer:hover { background: var(--c-hover); }
+.kb-tag-form { display: flex; gap: var(--space-1); }
+.kb-tag-form input { flex: 1; min-width: 0; }
+.kb-tags-sec .note { margin: 0; }
+.kb-tag-suggest { justify-self: start; }
+.kb-tag-note { font-size: 0.75rem; }
+.kb-rows-tools { display: flex; justify-content: flex-end; padding: 0 var(--space-2) var(--space-1); }
+.kb-page .kb-rows-tools { padding: 0 0 var(--space-1); }
+.kb-row-pick { grid-template-columns: auto 1fr; align-items: start; gap: var(--space-3); cursor: pointer; }
+.kb-row-pick input { width: 18px; height: 18px; margin-top: 2px; }
+.kb-row-pick-body { display: grid; gap: 4px; min-width: 0; }
+.kb-pick-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); padding-bottom: max(var(--space-2), env(safe-area-inset-bottom)); background: var(--c-surface); border-top: 1px solid var(--c-border-subtle); }
+.kb-pick-bar > span { flex: 1; font-size: 0.875rem; }
+.kb-bulk-remove { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); max-height: 220px; overflow-y: auto; }
+.kb-bulk-remove legend { padding: 0; margin-bottom: var(--space-1); font-weight: 600; }
+.kb-check { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; }

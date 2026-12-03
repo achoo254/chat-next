@@ -70,6 +70,8 @@ const (
 	// KbServiceSetKbDocumentTagsProcedure is the fully-qualified name of the KbService's
 	// SetKbDocumentTags RPC.
 	KbServiceSetKbDocumentTagsProcedure = "/app.v1.KbService/SetKbDocumentTags"
+	// KbServiceSuggestKbTagsProcedure is the fully-qualified name of the KbService's SuggestKbTags RPC.
+	KbServiceSuggestKbTagsProcedure = "/app.v1.KbService/SuggestKbTags"
 	// KbServiceGetKbShareProcedure is the fully-qualified name of the KbService's GetKbShare RPC.
 	KbServiceGetKbShareProcedure = "/app.v1.KbService/GetKbShare"
 	// KbServiceSetKbPublicationProcedure is the fully-qualified name of the KbService's
@@ -169,6 +171,10 @@ type KbServiceClient interface {
 	// Replaces the tags of a document (at most 32 of 64 characters; repeats
 	// and case-only repeats dropped).
 	SetKbDocumentTags(context.Context, *connect.Request[v1.SetKbDocumentTagsRequest]) (*connect.Response[v1.SetKbDocumentTagsResponse], error)
+	// Tags the user already uses on other documents whose every word is in
+	// the user's own document, the most used first (at most 8). Asked by a
+	// click; runs on the server without AI.
+	SuggestKbTags(context.Context, *connect.Request[v1.SuggestKbTagsRequest]) (*connect.Response[v1.SuggestKbTagsResponse], error)
 	// How the user's document is shared: public, listed by search engines,
 	// and its live secret link (never the token).
 	GetKbShare(context.Context, *connect.Request[v1.GetKbShareRequest]) (*connect.Response[v1.GetKbShareResponse], error)
@@ -341,6 +347,12 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("SetKbDocumentTags")),
 			connect.WithClientOptions(opts...),
 		),
+		suggestKbTags: connect.NewClient[v1.SuggestKbTagsRequest, v1.SuggestKbTagsResponse](
+			httpClient,
+			baseURL+KbServiceSuggestKbTagsProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("SuggestKbTags")),
+			connect.WithClientOptions(opts...),
+		),
 		getKbShare: connect.NewClient[v1.GetKbShareRequest, v1.GetKbShareResponse](
 			httpClient,
 			baseURL+KbServiceGetKbShareProcedure,
@@ -486,6 +498,7 @@ type kbServiceClient struct {
 	moveKbDocument              *connect.Client[v1.MoveKbDocumentRequest, v1.MoveKbDocumentResponse]
 	setKbDocumentScope          *connect.Client[v1.SetKbDocumentScopeRequest, v1.SetKbDocumentScopeResponse]
 	setKbDocumentTags           *connect.Client[v1.SetKbDocumentTagsRequest, v1.SetKbDocumentTagsResponse]
+	suggestKbTags               *connect.Client[v1.SuggestKbTagsRequest, v1.SuggestKbTagsResponse]
 	getKbShare                  *connect.Client[v1.GetKbShareRequest, v1.GetKbShareResponse]
 	setKbPublication            *connect.Client[v1.SetKbPublicationRequest, v1.SetKbPublicationResponse]
 	createKbShareLink           *connect.Client[v1.CreateKbShareLinkRequest, v1.CreateKbShareLinkResponse]
@@ -577,6 +590,11 @@ func (c *kbServiceClient) SetKbDocumentScope(ctx context.Context, req *connect.R
 // SetKbDocumentTags calls app.v1.KbService.SetKbDocumentTags.
 func (c *kbServiceClient) SetKbDocumentTags(ctx context.Context, req *connect.Request[v1.SetKbDocumentTagsRequest]) (*connect.Response[v1.SetKbDocumentTagsResponse], error) {
 	return c.setKbDocumentTags.CallUnary(ctx, req)
+}
+
+// SuggestKbTags calls app.v1.KbService.SuggestKbTags.
+func (c *kbServiceClient) SuggestKbTags(ctx context.Context, req *connect.Request[v1.SuggestKbTagsRequest]) (*connect.Response[v1.SuggestKbTagsResponse], error) {
+	return c.suggestKbTags.CallUnary(ctx, req)
 }
 
 // GetKbShare calls app.v1.KbService.GetKbShare.
@@ -725,6 +743,10 @@ type KbServiceHandler interface {
 	// Replaces the tags of a document (at most 32 of 64 characters; repeats
 	// and case-only repeats dropped).
 	SetKbDocumentTags(context.Context, *connect.Request[v1.SetKbDocumentTagsRequest]) (*connect.Response[v1.SetKbDocumentTagsResponse], error)
+	// Tags the user already uses on other documents whose every word is in
+	// the user's own document, the most used first (at most 8). Asked by a
+	// click; runs on the server without AI.
+	SuggestKbTags(context.Context, *connect.Request[v1.SuggestKbTagsRequest]) (*connect.Response[v1.SuggestKbTagsResponse], error)
 	// How the user's document is shared: public, listed by search engines,
 	// and its live secret link (never the token).
 	GetKbShare(context.Context, *connect.Request[v1.GetKbShareRequest]) (*connect.Response[v1.GetKbShareResponse], error)
@@ -893,6 +915,12 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("SetKbDocumentTags")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceSuggestKbTagsHandler := connect.NewUnaryHandler(
+		KbServiceSuggestKbTagsProcedure,
+		svc.SuggestKbTags,
+		connect.WithSchema(kbServiceMethods.ByName("SuggestKbTags")),
+		connect.WithHandlerOptions(opts...),
+	)
 	kbServiceGetKbShareHandler := connect.NewUnaryHandler(
 		KbServiceGetKbShareProcedure,
 		svc.GetKbShare,
@@ -1049,6 +1077,8 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceSetKbDocumentScopeHandler.ServeHTTP(w, r)
 		case KbServiceSetKbDocumentTagsProcedure:
 			kbServiceSetKbDocumentTagsHandler.ServeHTTP(w, r)
+		case KbServiceSuggestKbTagsProcedure:
+			kbServiceSuggestKbTagsHandler.ServeHTTP(w, r)
 		case KbServiceGetKbShareProcedure:
 			kbServiceGetKbShareHandler.ServeHTTP(w, r)
 		case KbServiceSetKbPublicationProcedure:
@@ -1154,6 +1184,10 @@ func (UnimplementedKbServiceHandler) SetKbDocumentScope(context.Context, *connec
 
 func (UnimplementedKbServiceHandler) SetKbDocumentTags(context.Context, *connect.Request[v1.SetKbDocumentTagsRequest]) (*connect.Response[v1.SetKbDocumentTagsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbDocumentTags is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) SuggestKbTags(context.Context, *connect.Request[v1.SuggestKbTagsRequest]) (*connect.Response[v1.SuggestKbTagsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SuggestKbTags is not implemented"))
 }
 
 func (UnimplementedKbServiceHandler) GetKbShare(context.Context, *connect.Request[v1.GetKbShareRequest]) (*connect.Response[v1.GetKbShareResponse], error) {

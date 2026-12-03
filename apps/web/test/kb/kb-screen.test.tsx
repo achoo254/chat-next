@@ -133,7 +133,8 @@ describe("pages", () => {
 		expect(wiki.every((a) => a.getAttribute("href") === `/kb/d/${phone.id}`)).toBe(true);
 		expect(screen.getByText("Chỉ bạn")).toBeTruthy();
 		expect(screen.getByText("AI của bạn đọc được bài này.")).toBeTruthy();
-		expect(screen.getByText("bảo trì, nhà")).toBeTruthy();
+		const tags = screen.getByRole("heading", { name: "Thẻ" }).parentElement;
+		expect(tags === null ? [] : within(tags).getAllByRole("listitem").map((li) => li.firstChild?.textContent)).toEqual(["bảo trì", "nhà"]);
 	});
 
 	it("says why AI cannot read a document and links to the hidden collection", async () => {
@@ -183,6 +184,44 @@ describe("pages", () => {
 		expect(await screen.findByText(/Không có tài liệu nào chứa đủ mọi từ bạn gõ/, {}, LONG)).toBeTruthy();
 		const near = screen.getByRole("region", { name: "Kết quả gần đúng" });
 		expect(within(near).getByRole("link", { name: /Lịch bảo trì máy nước nóng/ })).toBeTruthy();
+	});
+
+	it("adds, suggests and removes a document's tags in the reader", async () => {
+		const s = setup();
+		const { phone } = seed(s);
+		s.kb.addDocument("Danh bạ", "x", { tags: ["thợ sửa"] });
+		open(s, `/kb/d/${phone.id}`);
+		const input = await screen.findByPlaceholderText("Gõ thẻ rồi Enter", {}, LONG);
+		await userEvent.type(input, "khẩn cấp{Enter}");
+		await waitFor(() => expect(s.kb.calls).toContain(`tags:${phone.id}:khẩn cấp`));
+		expect(await screen.findByRole("button", { name: "Bỏ thẻ «khẩn cấp»" }, LONG)).toBeTruthy();
+
+		await userEvent.click(screen.getByRole("button", { name: "Gợi ý thẻ" }));
+		await userEvent.click(await screen.findByRole("button", { name: "Thêm thẻ «thợ sửa»" }, LONG));
+		await waitFor(() => expect(s.kb.calls).toContain(`tags:${phone.id}:khẩn cấp|thợ sửa`));
+		expect(s.kb.calls).toContain(`suggest-tags:${phone.id}`);
+
+		await userEvent.click(await screen.findByRole("button", { name: "Bỏ thẻ «khẩn cấp»" }, LONG));
+		await waitFor(() => expect(s.kb.calls).toContain(`tags:${phone.id}:thợ sửa`));
+	});
+
+	it("tags several documents at once from a list", async () => {
+		const s = setup();
+		const { heater, phone } = seed(s);
+		open(s, "/kb");
+		await userEvent.click(await screen.findByRole("button", { name: "Chọn" }, LONG));
+		await userEvent.click(screen.getByRole("checkbox", { name: "Chọn «Lịch bảo trì máy nước nóng»" }));
+		await userEvent.click(screen.getByRole("checkbox", { name: "Chọn «Số điện thoại thợ sửa»" }));
+		await userEvent.click(screen.getByRole("button", { name: "Gắn thẻ" }));
+		const dialog = await screen.findByRole("dialog", { name: "Gắn thẻ cho 2 tài liệu" }, LONG);
+		await userEvent.type(within(dialog).getByRole("textbox", { name: /Thêm thẻ/ }), "nhà cửa");
+		await userEvent.click(within(dialog).getByRole("checkbox", { name: "bảo trì" }));
+		await userEvent.click(within(dialog).getByRole("button", { name: "Áp dụng" }));
+		expect(await screen.findByText("Đã cập nhật thẻ cho 2 tài liệu.", {}, LONG)).toBeTruthy();
+		expect(s.kb.calls).toContain(`tags:${heater.id}:nhà|nhà cửa`);
+		expect(s.kb.calls).toContain(`tags:${phone.id}:nhà cửa`);
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		expect(screen.queryByRole("checkbox", { name: /Chọn «/ })).toBeNull();
 	});
 
 	it("restores a document from the trash and deletes another for good after asking", async () => {

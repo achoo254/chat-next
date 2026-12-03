@@ -29,6 +29,7 @@ import { ErrorState, LoadingState } from "./kb-states.tsx";
 import { FileBox } from "./kb-file-view.tsx";
 import type { KbCopy } from "./copy-vi.ts";
 import { useKbCopy } from "./use-kb-copy.ts";
+import { TagSection } from "./kb-tags.tsx";
 
 export function Reader({ id }: { id: string }) {
 	const { data } = useKb();
@@ -228,12 +229,7 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 						)}
 						<LinkList title={copy.reader.backlinks} links={view.backlinks} copy={copy} />
 						<LinkList title={copy.reader.links} links={view.outgoing} copy={copy} />
-						{doc.tags.length > 0 && (
-							<section className="kb-side-sec">
-								<h3>{copy.reader.tags}</h3>
-								<span className="muted">{doc.tags.join(", ")}</span>
-							</section>
-						)}
+						<TagSection document={doc} editable={own && status.writable} />
 						<Translation document={doc} />
 					</aside>
 				</div>

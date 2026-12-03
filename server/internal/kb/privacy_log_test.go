@@ -357,6 +357,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"IndexStale":         "the derived index of committed content",
 		"RunExtraction":      "runs ExtractNext",
 		"Search":             "read",
+		"SuggestTags":        "read",
 		"SearchForAI":        "read",
 		"SendToAI":           "read",
 		"EnablePrivacyLog":   "configuration",

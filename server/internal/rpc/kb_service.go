@@ -414,6 +414,16 @@ func (s *kbService) SetKbDocumentTags(ctx context.Context, req *connect.Request[
 	})
 }
 
+func (s *kbService) SuggestKbTags(ctx context.Context, req *connect.Request[appv1.SuggestKbTagsRequest]) (*connect.Response[appv1.SuggestKbTagsResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.SuggestKbTagsRequest) (*appv1.SuggestKbTagsResponse, error) {
+		tags, err := s.kb.SuggestTags(ctx, v, m.GetId())
+		if err != nil {
+			return nil, err
+		}
+		return &appv1.SuggestKbTagsResponse{Tags: tags}, nil
+	})
+}
+
 func (s *kbService) SetKbPinned(ctx context.Context, req *connect.Request[appv1.SetKbPinnedRequest]) (*connect.Response[appv1.SetKbPinnedResponse], error) {
 	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.SetKbPinnedRequest) (*appv1.SetKbPinnedResponse, error) {
 		if err := s.kb.SetPinned(ctx, v, m.GetId(), m.GetPinned(), m.GetOpId()); err != nil {

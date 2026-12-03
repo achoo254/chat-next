@@ -7,7 +7,7 @@ import { kbPaths } from "./kb-paths.ts";
 import { useState, type FormEvent } from "react";
 import { Icon } from "../components/screen-icons.tsx";
 import { Link, navigate } from "../router.tsx";
-import { DocRow } from "./kb-doc-row.tsx";
+import { DocRows } from "./kb-tags.tsx";
 import { CollectionTree, byRecent } from "./kb-model.ts";
 import { useCollections, useDocuments, useKb, usePins } from "./kb-data.ts";
 import { PageHead } from "./kb-page-head.tsx";
@@ -49,11 +49,7 @@ export function RecentColumn({ selected }: { selected: string }) {
 		);
 	} else {
 		list = (
-			<div className="kb-rows">
-				{byRecent(documents.value.filter((d) => d.scope === "personal")).map((d) => (
-					<DocRow key={d.id} document={d} tree={tree} current={d.id === selected} />
-				))}
-			</div>
+			<DocRows documents={byRecent(documents.value.filter((d) => d.scope === "personal"))} tree={tree} current={selected} />
 		);
 	}
 	return (
@@ -131,11 +127,7 @@ export function PinnedPage() {
 	else if (pins.value.length === 0) body = <StatePanel art="empty" title={copy.pinned.emptyTitle} body={copy.pinned.emptyBody} />;
 	else
 		body = (
-			<div className="kb-rows">
-				{pins.value.map((d) => (
-					<DocRow key={d.id} document={d} tree={tree} />
-				))}
-			</div>
+			<DocRows documents={pins.value} tree={tree} />
 		);
 	return (
 		<div className="kb-page">

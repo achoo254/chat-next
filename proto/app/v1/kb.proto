@@ -83,6 +83,10 @@ service KbService {
   // Replaces the tags of a document (at most 32 of 64 characters; repeats
   // and case-only repeats dropped).
   rpc SetKbDocumentTags(SetKbDocumentTagsRequest) returns (SetKbDocumentTagsResponse);
+  // Tags the user already uses on other documents whose every word is in
+  // the user's own document, the most used first (at most 8). Asked by a
+  // click; runs on the server without AI.
+  rpc SuggestKbTags(SuggestKbTagsRequest) returns (SuggestKbTagsResponse);
   // How the user's document is shared: public, listed by search engines,
   // and its live secret link (never the token).
   rpc GetKbShare(GetKbShareRequest) returns (GetKbShareResponse);
@@ -486,6 +490,14 @@ message SetKbDocumentTagsRequest {
 
 message SetKbDocumentTagsResponse {
   KbDocument document = 1;
+}
+
+message SuggestKbTagsRequest {
+  string id = 1;
+}
+
+message SuggestKbTagsResponse {
+  repeated string tags = 1;
 }
 
 message SetKbPinnedRequest {

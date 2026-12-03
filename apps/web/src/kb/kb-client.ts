@@ -312,6 +312,8 @@ function createKbClient(transport: Transport): KbApi {
 			call(async () => {
 				await rpc.setKbPinned({ id, pinned, opId });
 			}),
+		setTags: (id, tags, opId) => call(async () => toDocument(required((await rpc.setKbDocumentTags({ id, tags: [...tags], opId })).document))),
+		suggestTags: (id) => call(async () => (await rpc.suggestKbTags({ id })).tags),
 		moveDocument: (id, collectionId, opId) => call(async () => toDocument(required((await rpc.moveKbDocument({ id, collectionId, sortOrder: 0, opId })).document))),
 		createCollection: (name, parentId, opId) =>
 			call(async () => toCollection(required((await rpc.createKbCollection({ name, parentId, sortOrder: 0, opId })).collection))),

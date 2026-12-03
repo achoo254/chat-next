@@ -309,6 +309,10 @@ export interface KbApi {
 	document(id: string): Promise<KbDocumentView>;
 	search(query: string, scope: KbSearchScope, offset: number): Promise<KbSearchResult>;
 	setPinned(id: string, pinned: boolean, opId: string): Promise<void>;
+	/** Replaces the tags of the user's document (the server trims and drops repeats). */
+	setTags(id: string, tags: readonly string[], opId: string): Promise<KbDocument>;
+	/** Tags the user uses elsewhere whose words are all in this document; asked by a click, no AI. */
+	suggestTags(id: string): Promise<readonly string[]>;
 	moveDocument(id: string, collectionId: string, opId: string): Promise<KbDocument>;
 	createCollection(name: string, parentId: string, opId: string): Promise<KbCollection>;
 	trashDocument(id: string, opId: string): Promise<KbDocument>;
