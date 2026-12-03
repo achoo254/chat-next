@@ -129,7 +129,10 @@ cache_write_tokens=9, cost_usd_estimate=10, has_cost=11, git_ops=12, session_eve
 - `shell_finished`: một lệnh shell chạy nền (cờ `background`) đã kết thúc. Claude Code báo việc này bằng một prompt `<task-notification>`; bộ lọc chỉ giữ
   `tool-use-id`, `status` và mã thoát trong `<summary>` (trường dẫn xuất `task_tool_use_id`, `task_status`, `task_exit_code`), không giữ câu lệnh. `tool_use_id` là
   lời gọi đã chạy nền, `label` là trạng thái (`completed`, `failed`, `killed`, `stopped` khi bị TaskStop, hết giờ chờ hay phiên đóng…; thiết bị đọc `killed` và `stopped` là "đã dừng"), `number` là mã thoát nếu biết, `flag` là `true` khi mã thoát 0, `false` khi
-  lỗi hoặc bị dừng, không đặt khi không rõ. Khoá trùng theo `tool_use_id`. Đường ống Git · CI/CD hiện bước của lời gọi chạy nền là "chạy nền" (không ✓) tới khi có
+  lỗi hoặc bị dừng, không đặt khi không rõ. Khoá trùng theo `tool_use_id`. Lệnh bị dừng bằng `TaskStop` (hay `KillShell`) thì Claude Code không gửi
+  thông báo: agent nhớ id tác vụ của lời gọi chạy nền (`tool_response.backgroundTaskId`, trường dẫn xuất `background_task_id`) và id mà lời gọi dừng nêu
+  (`task_id`/`shell_id`, trường dẫn xuất `stopped_task_id`), ghép hai cái rồi ghi `shell_finished` của lời gọi chạy nền với `label` `stopped`, `flag` `false`,
+  không có `number`. Việc ghép chỉ nằm trong bộ nhớ: agent khởi động lại giữa lúc chạy nền và lúc dừng thì không ghi được. Đường ống Git · CI/CD hiện bước của lời gọi chạy nền là "chạy nền" (không ✓) tới khi có
   `shell_finished` của nó, quá 45 phút không có thì "không rõ".
 - Một dòng được ghi lại y hệt (đọc lại spool, nguồn thứ hai) không gửi sự kiện mới. Agent nhớ bản gửi cuối của 2 000 dòng gần nhất mỗi phiên; dòng cũ hơn ghi lại
   thì gửi lại cùng `id`, vô hại.
@@ -222,7 +225,7 @@ Trạng thái lõi (`ObservatoryCoreState`) theo sự kiện cuối có nói v�
 | tool kết thúc với `error` = `interrupted` (người dùng bấm Esc/Ctrl+C; khi đó Claude Code không gửi `Stop`) | `WAITING_USER` (kết thúc lượt) |
 | `stop_failure` | `FAILED` (kết thúc lượt) |
 | đang `WAITING_USER` mà còn subagent đã bắt đầu, chưa dừng (`ended_at` = 0): Claude Code kết thúc lượt chính và chờ tác tử chạy nền | `THINKING` (việc vẫn tiếp diễn) |
-| đang `WAITING_USER` mà còn lệnh shell chạy nền (cờ `background`) chưa biết là đã xong: Claude Code không gửi sự kiện khi shell kết thúc, nên lệnh coi là còn chạy tới khi có lượt (`prompt`) mới (thông báo hoàn tất của Claude Code mở một lượt) hoặc một lời gọi `KillShell` | `THINKING` (ước lượng) |
+| đang `WAITING_USER` mà còn lệnh shell chạy nền (cờ `background`) chưa biết là đã xong: Claude Code không gửi sự kiện khi shell kết thúc, nên lệnh coi là còn chạy tới khi có lượt (`prompt`) mới (thông báo hoàn tất của Claude Code mở một lượt) hoặc một lời gọi `TaskStop`/`KillShell`, hoặc `shell_finished` của chính lệnh đó | `THINKING` (ước lượng) |
 | không có sự kiện; phiên đã kết thúc (`ended_at` ≥ sự kiện cuối) | `IDLE` |
 
 - `running`: lời gọi tool chưa kết thúc (`success` chưa đặt) kể từ lúc lượt bắt đầu, theo trạm; lời gọi có `permission_denied` hay `hook_block` cùng

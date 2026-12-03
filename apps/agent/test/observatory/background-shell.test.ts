@@ -74,4 +74,28 @@ describe("a shell call moved to the background", () => {
       store.close();
     }
   });
+  it("ends stopped when a TaskStop or KillShell call stops it, since Claude Code sends no notice then", async () => {
+    const store = await ObservatoryStore.open({ path: join(obsTempDir("background-shell-stop"), "observatory.db") });
+    try {
+      const ops: WriteOp[] = [];
+      const ingest = new ObservatoryIngest({ push: (op) => ops.push(op), home: "/home/nobody", log: () => undefined });
+      const stop = (tool: string, input: Record<string, unknown>, id: string, at: number): FilteredRecord =>
+        filtered("PostToolUse", { prompt_id: "p1", tool_name: tool, tool_use_id: id, tool_input: input, tool_response: { message: "stopped" }, duration_ms: 5 }, at);
+      const started = postDeploy({ stdout: "", backgroundTaskId: "b4c0sgp9y" });
+      expect(started.f).toMatchObject({ background_task_id: "b4c0sgp9y" });
+      const stopped = stop("TaskStop", { task_id: "b4c0sgp9y" }, "toolu_9", 700_000);
+      expect(stopped.f).toMatchObject({ stopped_task_id: "b4c0sgp9y" });
+      expect(stop("KillShell", { shell_id: "b4c0sgp9y" }, "toolu_8", 1).f).toMatchObject({ stopped_task_id: "b4c0sgp9y" });
+      // A stop of a task the agent never saw start writes nothing.
+      for (const r of [started, stopped, stop("TaskStop", { task_id: "unknown1" }, "toolu_10", 710_000)]) await ingest.accept(r, "spool");
+      store.write(ops.splice(0));
+      const ended = store
+        .sessionTimeline("s1")
+        .sessionEvents.filter((e) => e.kind === "shell_finished")
+        .map((e) => [e.toolUseId, e.label, e.number, e.flag]);
+      expect(ended).toEqual([["toolu_1", "stopped", null, false]]);
+    } finally {
+      store.close();
+    }
+  });
 });

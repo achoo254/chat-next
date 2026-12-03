@@ -71,6 +71,10 @@ export const DERIVED_HOOK_FIELDS: Readonly<Record<string, "label" | "number" | "
   task_tool_use_id: "id",
   task_status: "label",
   task_exit_code: "number",
+  /** A shell call moved to the background: the id of its background task (a stop call names it by this id). */
+  background_task_id: "id",
+  /** A call that stopped a background task (TaskStop, KillShell): the task's id. Claude Code sends no notice for such a task. */
+  stopped_task_id: "id",
   project_key: "label",
   station: "label",
   station_flags: "number",

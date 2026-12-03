@@ -12,6 +12,12 @@
 //   the loads of the same file for the same reason in the session, continued
 //   from the loads already stored, so it survives a restart;
 // - a commit Claude Code did not describe, written once per tool call;
+// - the end of a background shell a call stopped (TaskStop, KillShell):
+//   Claude Code sends no notice for it, and the stop call names the task by
+//   its id, not by the call that started it, so each shell moved to the
+//   background is remembered by its task id and the stop is written as that
+//   call's `shell_finished` (status `stopped`, not passed). A stop after a
+//   restart, of a task started before it, writes nothing;
 // - a tool call's measures (duration, sizes): OpenTelemetry's are exact, the
 //   hooks' sizes estimates, so once OpenTelemetry measured a call the hooks'
 //   values for it are left out, whichever source came first;
@@ -23,12 +29,14 @@ import type { RecordOrigin } from "../privacy/filtered-record.ts";
 import type { ToolCallWrite, WriteOp } from "../store/write-ops.ts";
 import { BoundedMap } from "./bounded-map.ts";
 import { InstructionLoadSeq, type StoredLoads } from "./instruction-load-seq.ts";
-import type { ClearHalf, InstructionLoad, SessionValue, ToolEdge, UndescribedCommit } from "./normalized-record.ts";
+import type { BackgroundTask, ClearHalf, InstructionLoad, SessionValue, TaskStopped, ToolEdge, UndescribedCommit } from "./normalized-record.ts";
 import { sessionEventOp } from "./session-event-write.ts";
 
 /** The longest time between the two halves of a /clear (hooks run apart; the spool's clock is the hook process's). */
 export const CLEAR_PAIR_MS = 30_000;
 const MAX_ENTRIES = 20_000;
+/** The status Claude Code gives a background task that was stopped before its end. */
+const STOPPED = "stopped";
 const MEASURES = ["durationMs", "inputBytes", "outputBytes"] as const;
 type Measure = (typeof MEASURES)[number];
 
@@ -43,6 +51,8 @@ export class IngestJoins {
   /** Sessions already given a link, and sessions already used as the previous one. */
   private readonly linked = new BoundedMap<string, true>(MAX_ENTRIES);
   private readonly commits = new BoundedMap<string, true>(MAX_ENTRIES);
+  /** The call that started each background task, by session and task id. */
+  private readonly backgroundCalls = new BoundedMap<string, string>(MAX_ENTRIES);
   /** The latest permission mode and main model seen per session. */
   private readonly latest = new BoundedMap<string, { at: number; value: string }>(MAX_ENTRIES);
   private readonly loadSeq: InstructionLoadSeq;
@@ -154,5 +164,17 @@ export class IngestJoins {
     if (this.commits.has(key)) return [];
     this.commits.set(key, true);
     return [{ kind: "gitOp", row: { sessionId: commit.sessionId, promptId: commit.promptId, at: commit.at, branch: branchOf(commit.cwd), kind: "commit" } }];
+  }
+
+  /** A shell call moved to the background: remembered by its task id for a later stop. */
+  backgroundTask(task: BackgroundTask): void {
+    this.backgroundCalls.set(JSON.stringify([task.sessionId, task.taskId]), task.toolUseId);
+  }
+
+  /** A stopped background task: the `shell_finished` of the call that started it (status `stopped`), when that call is known. */
+  taskStopped(stop: TaskStopped): WriteOp[] {
+    const toolUseId = this.backgroundCalls.get(JSON.stringify([stop.sessionId, stop.taskId]));
+    if (toolUseId === undefined) return [];
+    return [sessionEventOp("shell_finished", { sessionId: stop.sessionId, at: stop.at, toolUseId, label: STOPPED, flag: false }, [toolUseId])];
   }
 }

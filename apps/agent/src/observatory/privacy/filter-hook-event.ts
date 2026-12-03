@@ -85,6 +85,15 @@ function movedToBackground(toolName: string, response: unknown): boolean {
   return SHELL_TOOLS.has(toolName) && typeof record(response).backgroundTaskId === "string";
 }
 
+/** Tools that stop a background task, and the input field naming it (TaskStop: `task_id`; the older KillShell: `shell_id`). */
+const STOP_TOOLS: Readonly<Record<string, string>> = { TaskStop: "task_id", KillShell: "shell_id", KillBash: "shell_id" };
+
+/** The background task a stop call names, an id only; undefined for any other call. */
+function stoppedTaskId(toolName: string, toolInput: unknown): string | undefined {
+  const field = STOP_TOOLS[toolName];
+  return field === undefined ? undefined : idValue(record(toolInput)[field]);
+}
+
 /** Claude Code's notice that a background task ended, sent as a prompt; the prompt is read this far for it. */
 const TASK_NOTICE_CHARS = 4096;
 
@@ -183,7 +192,12 @@ export function filterHookEvent(event: string, payload: unknown, ctx: HookFilter
     Object.assign(f, gitFields(input.tool_response, known, ctx.home));
     if (typeof input.tool_name === "string" && movedToBackground(input.tool_name, input.tool_response)) {
       f.station_flags = (typeof f.station_flags === "number" ? f.station_flags : 0) | StationFlag.background;
+      // Its task id: a stop call names the task by it, not by this call (ingest-joins.ts pairs them).
+      const task = idValue(record(input.tool_response).backgroundTaskId);
+      if (task) f.background_task_id = task;
     }
+    const stopped = typeof input.tool_name === "string" ? stoppedTaskId(input.tool_name, input.tool_input) : undefined;
+    if (stopped) f.stopped_task_id = stopped;
   }
   if (event === "PostToolBatch") f.tool_use_ids = batchIds(input.tool_calls);
   if (event === "UserPromptSubmit" && typeof input.prompt === "string") {

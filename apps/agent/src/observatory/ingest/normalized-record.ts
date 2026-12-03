@@ -25,6 +25,12 @@ export type PushSeen = { sessionId: string; at: number; projectKey: string; cwd?
 /** A push as the ingest hands it to the CI watcher: the branch checked out in its folder when it could be read. */
 export type PushToWatch = { sessionId: string; at: number; projectKey: string; branch?: string | undefined };
 
+/** A shell call moved to the background, and the id of its background task. */
+export type BackgroundTask = { sessionId: string; taskId: string; toolUseId: string };
+
+/** A call that stopped the background task `taskId` at `at` (it succeeded). */
+export type TaskStopped = { sessionId: string; taskId: string; at: number };
+
 /** A value of a session's main thread seen at a time (its permission mode, its model): a change from the one before is a session event. */
 export type SessionValue = { sessionId: string; at: number; value: string };
 
@@ -54,6 +60,10 @@ export type NormalizedRecord = {
   clearStarted?: ClearHalf;
   instruction?: InstructionLoad;
   undescribedCommit?: UndescribedCommit;
+  /** A shell call moved to the background, with its task id (the join pairs a later stop call with it). */
+  backgroundTask?: BackgroundTask;
+  /** A background task stopped by a call: Claude Code sends no notice of its end, so the join writes `shell_finished`. */
+  taskStopped?: TaskStopped;
   /** A push that succeeded (not a write: the ingest tells the CI watcher). */
   pushed?: PushSeen;
   /** The main thread's permission mode this record shows. */

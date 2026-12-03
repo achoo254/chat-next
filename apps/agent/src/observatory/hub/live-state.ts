@@ -27,14 +27,18 @@
 //   thinking, as the work goes on;
 // - waiting for the user while a shell started with `run_in_background` may
 //   still run: thinking, until a new turn begins (Claude Code opens one with the
-//   shell's completion notice) or a KillShell call; Claude Code sends no event
-//   for a shell's end, so this is a best effort;
+//   shell's completion notice), its `shell_finished` (a stop the agent paired)
+//   or a TaskStop/KillShell call; Claude Code sends no event for a shell's
+//   end, so this is a best effort;
 // - no event, or the session ended after its last event: idle.
 import { TOOL_ERROR } from "../ingest/normalize-hook-record.ts";
 import { type Station, StationFlag } from "../live-map/station-map.ts";
 import { contextTokensOf, contextWindowOf } from "../live-map/model-window.ts";
 import { SIDE_REQUESTS } from "../store/live-map-reads.ts";
 import type { TimelineEntry } from "../store/timeline-reads.ts";
+
+/** Tools that stop a background task. */
+const STOP_TOOLS = new Set(["TaskStop", "KillShell", "KillBash"]);
 
 export type CoreState = "idle" | "thinking" | "waiting_permission" | "waiting_user" | "compacting" | "failed";
 
@@ -117,7 +121,7 @@ export function liveStateOf(input: LiveInput): LiveState {
         if (e.row.success === null && !notRun.has(e.row.toolUseId)) running.set(e.row.toolUseId, e.row.station ?? "CORE");
         else running.delete(e.row.toolUseId);
         if (e.row.error === TOOL_ERROR.interrupted) endTurn("waiting_user");
-        if (e.row.toolName === "KillShell") backgroundShells.clear();
+        if (e.row.toolName !== null && STOP_TOOLS.has(e.row.toolName)) backgroundShells.clear();
         else if (((e.row.stationFlags ?? 0) & StationFlag.background) !== 0 && e.row.success !== false && !notRun.has(e.row.toolUseId)) backgroundShells.add(e.row.toolUseId);
         break;
       case "apiRequest":
@@ -133,6 +137,7 @@ export function liveStateOf(input: LiveInput): LiveState {
           notRun.add(r.toolUseId);
           running.delete(r.toolUseId);
         }
+        if (r.kind === "shell_finished" && r.toolUseId) backgroundShells.delete(r.toolUseId);
         switch (r.kind) {
           case "permission_request":
             core = "waiting_permission";
