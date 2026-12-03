@@ -575,6 +575,41 @@ func TestALastErrorIsClearedOnceTheAccountRunsAgain(t *testing.T) {
 	e.eventually(func() bool { return lastError() == "" }, func() string { return "the last error stayed after the account ran again: " + lastError() })
 }
 
+// exitsWithTheServer is an app whose connection ends the way a sidecar's does when the server
+// is being stopped: the sidecar gets the signal too and exits a moment before the engine's
+// context ends.
+type exitsWithTheServer struct {
+	bridge.Adapter
+	stopServer func()
+}
+
+func (a exitsWithTheServer) Subscribe(context.Context, bridge.Account, chan<- bridge.Event) error {
+	time.AfterFunc(time.Millisecond, a.stopServer)
+	return errors.New("zalo: sidecar exited")
+}
+
+// A stop that comes with the server's own shutdown is no problem of the account: nothing
+// is recorded for the page to show.
+func TestAStopAtShutdownIsNotRecorded(t *testing.T) {
+	e := newEnv(t)
+	stopped := make(chan struct{})
+	var once sync.Once
+	e.adapter = exitsWithTheServer{Adapter: e.fake, stopServer: func() {
+		once.Do(func() {
+			go func() { e.stop(); close(stopped) }()
+		})
+	}}
+	e.start()
+	<-stopped
+	var lastError string
+	if err := e.st.Pool().QueryRow(context.Background(), `SELECT last_error FROM external_accounts WHERE id = $1`, e.account).Scan(&lastError); err != nil {
+		t.Fatal(err)
+	}
+	if lastError != "" {
+		t.Fatalf("a stop at shutdown was recorded on the account: %q", lastError)
+	}
+}
+
 func TestRevokedSessionStopsTheAccount(t *testing.T) {
 	e := newEnv(t)
 	e.fake.FailSubscribe(bridge.ErrSessionRevoked)

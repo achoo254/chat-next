@@ -202,12 +202,19 @@ func (e *Engine) superviseAccount(ctx context.Context, id int64, h *runnerHandle
 			logger.Info("another process holds the account")
 			return
 		}
-		logger.Warn("sync stopped; reconnecting", "err", err, "wait", backoff)
-		_ = e.db.setStatus(ctx, id, "active", err.Error())
 		if time.Since(started) > 2*e.cfg.BackoffMax {
 			backoff = e.cfg.BackoffMin
 		}
-		if sleep(ctx, backoff) != nil {
+		// The stop is recorded only once the shortest wait is over: at shutdown a sidecar gets
+		// the server's signal too and can exit a moment before the engine's context ends, and
+		// that stop is no problem of the account.
+		settle := min(backoff, e.cfg.BackoffMin)
+		if sleep(ctx, settle) != nil {
+			return
+		}
+		logger.Warn("sync stopped; reconnecting", "err", err, "wait", backoff)
+		_ = e.db.setStatus(ctx, id, "active", err.Error())
+		if sleep(ctx, backoff-settle) != nil {
 			return
 		}
 		backoff = min(backoff*2, e.cfg.BackoffMax)

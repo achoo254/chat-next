@@ -3,6 +3,7 @@ package zalo
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,6 +77,17 @@ func TestDeleteMessagesZaloRefusalIsPermanentAndRateLimitIsNot(t *testing.T) {
 	var limited *bridge.RateLimitError
 	if err := deleteMsgs(t, a, "500", "4000"); !errors.As(err, &limited) {
 		t.Errorf("rate limited = %v, want a RateLimitError", err)
+	}
+}
+
+// Zalo answers 112 when a message is too old to be recalled; the reason says so.
+func TestDeleteMessagesSaysWhenAMessageIsTooOldToRecall(t *testing.T) {
+	z := newZaloSim(t)
+	a, _, _ := simAccount(t, z, false)
+	z.set(func(z *zaloSim) { z.undoFail, z.undoZalo = "refused", "112" })
+	err := deleteMsgs(t, a, "500", "4000")
+	if !errors.Is(err, bridge.ErrNotAllowed) || !strings.Contains(err.Error(), "only recent messages") {
+		t.Errorf("too old = %v, want ErrNotAllowed saying only recent messages are recalled", err)
 	}
 }
 
