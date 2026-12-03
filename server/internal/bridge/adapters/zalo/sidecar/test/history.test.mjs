@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import test from "node:test";
 import { ThreadType } from "zca-js";
-import { createHistory, MAX_HISTORY_MESSAGES, pageFor, textHash } from "../src/history.mjs";
+import { createHistory, historyFailure, MAX_HISTORY_MESSAGES, pageFor, textHash } from "../src/history.mjs";
 
 /** A listener that records requests for old messages; the test answers them. */
 function fakeListener() {
@@ -88,4 +88,14 @@ test("no listener, a request already open, and no page in time are errors", asyn
 	const again = history.read("500");
 	listener.emit("old_messages", [], ThreadType.User);
 	assert.equal((await again).count, 0);
+});
+
+test("a failed read is told by kind only, never by its message", () => {
+	const zca = (message, code) => Object.assign(new Error(message), { name: "ZcaApiError", code });
+	assert.equal(historyFailure(zca("Không tìm thấy nhóm 123", 114)), "zalo 114");
+	assert.equal(historyFailure(zca("Request failed with status code 502", null)), "http 502");
+	assert.equal(historyFailure(zca("odd", null)), "other");
+	assert.equal(historyFailure(new TypeError("Cannot read properties of undefined (reading 'length')")), "shape");
+	assert.equal(historyFailure(Object.assign(new Error("x"), { code: "ECONNRESET" })), "network");
+	assert.equal(historyFailure("text"), "other");
 });

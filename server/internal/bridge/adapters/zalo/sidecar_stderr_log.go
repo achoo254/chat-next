@@ -15,6 +15,10 @@ const maxStderrLine = 4 << 10
 // hostName is a DNS name as the egress guard prints it.
 var hostName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$`)
 
+// historyFailure is how the sidecar says why a history page was not read (history.mjs
+// historyFailure): a Zalo error code, an HTTP status or a word, never free text.
+var historyFailure = regexp.MustCompile(`^history failed (zalo -?[0-9]{1,9}|http [0-9]{3}|network|shape|other)$`)
+
 // isLoggableBlockedName reports whether a refused connection target is a plain DNS
 // name: not an IP address, not the "unix-socket" marker, not free text.
 func isLoggableBlockedName(target string) bool {
@@ -44,6 +48,8 @@ func logStderr(r io.Reader, logger *slog.Logger) {
 			}
 		case line == "lookup ok" || line == "lookup empty" || line == "lookup failed":
 			logger.Info("zalo peer name lookup", "result", strings.TrimPrefix(line, "lookup "))
+		case historyFailure.MatchString(line):
+			logger.Warn("zalo history read failed", "reason", strings.TrimPrefix(line, "history failed "))
 		case line == "blocked" || strings.HasPrefix(line, "blocked "):
 			// The refused target is a DNS name, an IP address or the word "unix-socket": the
 			// name is what completes the allow-list, so only a plain DNS name is logged; an IP

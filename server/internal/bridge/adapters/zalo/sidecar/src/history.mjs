@@ -8,6 +8,7 @@
 // size is Zalo's choice; `oldestTs` (over the whole page) says how far back it reaches.
 import { createHash } from "node:crypto";
 import { ThreadType } from "zca-js";
+import { isNetworkError } from "./login-failure.mjs";
 import { POLL_MESSAGE_TYPE, pollIdOf } from "./poll.mjs";
 
 /** Most messages of the chat handed back from one page, the newest kept. */
@@ -108,4 +109,23 @@ export async function readGroupPage(getGroupChatHistory, groupId) {
 	const answer = await getGroupChatHistory(groupId, GROUP_HISTORY_COUNT);
 	const messages = Array.isArray(answer?.groupMsgs) ? answer.groupMsgs : [];
 	return pageFor(messages, groupId);
+}
+
+/**
+ * Why a page could not be read, in words safe for stderr: "zalo <code>" (Zalo answered with an
+ * error code), "http <status>", "network", "shape" (an answer zca-js could not read) or "other".
+ * Never the error's message, which may carry ids or text.
+ */
+export function historyFailure(error) {
+	if (error === null || typeof error !== "object") return "other";
+	if (error.name === "ZcaApiError") {
+		const message = typeof error.message === "string" ? error.message : "";
+		const http = /^Request failed with status code (\d{3})$/.exec(message);
+		if (http !== null) return `http ${http[1]}`;
+		const code = Number(error.code);
+		if (error.code !== null && error.code !== undefined && Number.isInteger(code)) return `zalo ${code}`;
+		return "other";
+	}
+	if (error instanceof TypeError || error instanceof SyntaxError) return "shape";
+	return isNetworkError(error) ? "network" : "other";
 }

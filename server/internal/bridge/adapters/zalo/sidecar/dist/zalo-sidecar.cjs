@@ -29266,6 +29266,42 @@ function createGroupLookup({ getGroupInfo, log = () => {
 // src/history.mjs
 var import_node_crypto3 = require("node:crypto");
 
+// src/login-failure.mjs
+var SESSION_REJECTED = "session_rejected";
+var ZALO_UNAVAILABLE = "zalo_unavailable";
+var NETWORK_ERROR = "network_error";
+var BAD_SESSION = "bad_session";
+var LOGIN_FAILED = "login_failed";
+var REJECTED_MESSAGES = /* @__PURE__ */ new Set(["\u0110\u0103ng nh\u1EADp th\u1EA5t b\u1EA1i", "Kh\u1EDFi t\u1EA1o ng\u1EEF c\u1EA3nh th\u1EA5t b\u1EA1i."]);
+var REFUSED_STATUS = /* @__PURE__ */ new Set(["Unauthorized", "Forbidden"]);
+var NETWORK_CODES = /* @__PURE__ */ new Set(["ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT", "EPIPE", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"]);
+var BadSessionError = class extends Error {
+  constructor() {
+    super("bad session");
+    this.name = "BadSessionError";
+  }
+};
+function loginFailureReason(error) {
+  if (error instanceof BadSessionError) return BAD_SESSION;
+  if (error === null || typeof error !== "object") return LOGIN_FAILED;
+  if (error.name === "ZcaApiError") {
+    const message = typeof error.message === "string" ? error.message : "";
+    if (REJECTED_MESSAGES.has(message)) return SESSION_REJECTED;
+    const loginInfo = "Failed to fetch login info: ";
+    if (message.startsWith(loginInfo)) return REFUSED_STATUS.has(message.slice(loginInfo.length)) ? SESSION_REJECTED : ZALO_UNAVAILABLE;
+    if (message.startsWith("Failed to fetch") || message === "Missing signkey" || message.startsWith("Failed to encrypt")) return ZALO_UNAVAILABLE;
+    return LOGIN_FAILED;
+  }
+  return isNetworkError(error) ? NETWORK_ERROR : LOGIN_FAILED;
+}
+function isNetworkError(error) {
+  if (error === null || typeof error !== "object") return false;
+  if (error.name === "AbortError" || error.name === "TimeoutError") return true;
+  const code = error.code ?? error.cause?.code;
+  if (typeof code === "string" && NETWORK_CODES.has(code)) return true;
+  return error instanceof TypeError && error.cause !== void 0;
+}
+
 // src/poll.mjs
 var POLL_MESSAGE_TYPE = "group.poll";
 var MAX_POLL_OPTIONS = 10;
@@ -29469,41 +29505,18 @@ async function readGroupPage(getGroupChatHistory, groupId) {
   const messages2 = Array.isArray(answer?.groupMsgs) ? answer.groupMsgs : [];
   return pageFor(messages2, groupId);
 }
-
-// src/login-failure.mjs
-var SESSION_REJECTED = "session_rejected";
-var ZALO_UNAVAILABLE = "zalo_unavailable";
-var NETWORK_ERROR = "network_error";
-var BAD_SESSION = "bad_session";
-var LOGIN_FAILED = "login_failed";
-var REJECTED_MESSAGES = /* @__PURE__ */ new Set(["\u0110\u0103ng nh\u1EADp th\u1EA5t b\u1EA1i", "Kh\u1EDFi t\u1EA1o ng\u1EEF c\u1EA3nh th\u1EA5t b\u1EA1i."]);
-var REFUSED_STATUS = /* @__PURE__ */ new Set(["Unauthorized", "Forbidden"]);
-var NETWORK_CODES = /* @__PURE__ */ new Set(["ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT", "EPIPE", "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_SOCKET"]);
-var BadSessionError = class extends Error {
-  constructor() {
-    super("bad session");
-    this.name = "BadSessionError";
-  }
-};
-function loginFailureReason(error) {
-  if (error instanceof BadSessionError) return BAD_SESSION;
-  if (error === null || typeof error !== "object") return LOGIN_FAILED;
+function historyFailure(error) {
+  if (error === null || typeof error !== "object") return "other";
   if (error.name === "ZcaApiError") {
     const message = typeof error.message === "string" ? error.message : "";
-    if (REJECTED_MESSAGES.has(message)) return SESSION_REJECTED;
-    const loginInfo = "Failed to fetch login info: ";
-    if (message.startsWith(loginInfo)) return REFUSED_STATUS.has(message.slice(loginInfo.length)) ? SESSION_REJECTED : ZALO_UNAVAILABLE;
-    if (message.startsWith("Failed to fetch") || message === "Missing signkey" || message.startsWith("Failed to encrypt")) return ZALO_UNAVAILABLE;
-    return LOGIN_FAILED;
+    const http = /^Request failed with status code (\d{3})$/.exec(message);
+    if (http !== null) return `http ${http[1]}`;
+    const code = Number(error.code);
+    if (error.code !== null && error.code !== void 0 && Number.isInteger(code)) return `zalo ${code}`;
+    return "other";
   }
-  return isNetworkError(error) ? NETWORK_ERROR : LOGIN_FAILED;
-}
-function isNetworkError(error) {
-  if (error === null || typeof error !== "object") return false;
-  if (error.name === "AbortError" || error.name === "TimeoutError") return true;
-  const code = error.code ?? error.cause?.code;
-  if (typeof code === "string" && NETWORK_CODES.has(code)) return true;
-  return error instanceof TypeError && error.cause !== void 0;
+  if (error instanceof TypeError || error instanceof SyntaxError) return "shape";
+  return isNetworkError(error) ? "network" : "other";
 }
 
 // src/send.mjs
@@ -29919,7 +29932,10 @@ async function readHistory(command) {
     const page = command.group === true ? await readGroupPage((g, n) => api.getGroupChatHistory(g, n), command.peer) : await history.read(command.peer);
     emit({ ev: "history", id, ...page });
   } catch (error) {
-    emit({ ev: "history_error", id, code: error instanceof HistoryError ? error.code : "failed" });
+    if (error instanceof HistoryError) return emit({ ev: "history_error", id, code: error.code });
+    process.stderr.write(`history failed ${historyFailure(error)}
+`);
+    emit({ ev: "history_error", id, code: "failed" });
   }
 }
 async function groupInfo(command) {
