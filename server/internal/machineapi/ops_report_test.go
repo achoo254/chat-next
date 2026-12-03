@@ -78,6 +78,11 @@ func TestPostOpsReport(t *testing.T) {
 	if r, err := post(quota, secret); err != nil || !r.Msg.GetPosted() {
 		t.Fatalf("quota: %v %v", r, err)
 	}
+	// The pace warning of the same 7-day window has a key of its own: it does not stand in for the 80% one.
+	pace := &appv1.PostOpsReportRequest{Kind: appv1.OpsReportKind_OPS_REPORT_KIND_QUOTA, Text: "Claude 7 ngày: nhanh hơn nhịp", Key: "0123456789abcdef:7dpace:1800000000"}
+	if r, err := post(pace, secret); err != nil || !r.Msg.GetPosted() {
+		t.Fatalf("pace: %v %v", r, err)
+	}
 
 	// A removed machine is refused.
 	if err := e.store.RevokeMachine(ctx, tenant, e.userID, id); err != nil {
