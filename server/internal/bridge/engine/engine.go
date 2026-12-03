@@ -800,7 +800,13 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 			}
 			content.LinkPreview = previewContent(m.Preview)
 		}
-		if label == "" && m.Text == "" && files[m.ID] == nil && m.Poll == nil {
+		if m.Location != nil || m.Contact != nil {
+			if content == nil {
+				content = &appv1.Message{}
+			}
+			content.Location, content.Contact = locationContent(m.Location), contactContent(m.Contact)
+		}
+		if label == "" && m.Text == "" && files[m.ID] == nil && m.Poll == nil && m.Location == nil && m.Contact == nil {
 			label = "[Tin nhắn không hỗ trợ]" // an empty message cannot be stored
 		}
 		labelled, moved := withLabel(label, m.Text, m.Entities)
@@ -988,6 +994,13 @@ func (r *runner) applyEdit(ctx context.Context, it *chat.ImportTx, k messageKey,
 			edit.Content = &appv1.Message{}
 		}
 		edit.Content.LinkPreview = previewContent(m.Preview)
+	}
+	if m.Location != nil || m.Contact != nil {
+		// A live location's edit moves its point.
+		if edit.Content == nil {
+			edit.Content = &appv1.Message{}
+		}
+		edit.Content.Location, edit.Content.Contact = locationContent(m.Location), contactContent(m.Contact)
 	}
 	if _, err := it.Edit(ctx, have.Seq, edit); err != nil {
 		return err

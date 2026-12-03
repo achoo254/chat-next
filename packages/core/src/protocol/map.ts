@@ -571,6 +571,17 @@ export function toMessage(message: WireMessage): Message {
 		silent: message.silent,
 		...(message.sentViaAi ? { sentViaAi: true } : {}),
 		...(message.poll === undefined ? {} : { poll: toPoll(message.poll) }),
+		...(message.location === undefined
+			? {}
+			: {
+					location: {
+						latitude: message.location.latitude,
+						longitude: message.location.longitude,
+						title: message.location.title,
+						address: message.location.address,
+					},
+				}),
+		...(message.contact === undefined ? {} : { contact: { name: message.contact.name, phone: message.contact.phone } }),
 		...(message.media === undefined ? {} : { media: toMediaRef(message.media) }),
 		...keyboardOf(message.replyMarkup),
 	};
