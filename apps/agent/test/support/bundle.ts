@@ -29,6 +29,9 @@ export async function bundleForNode(entry: string, name: string): Promise<string
 			{
 				name: "external-packages",
 				setup(b) {
+					// pdf.js comes in through bun's `with { type: "file" }`, which Node cannot load; the
+					// module is only imported once a PDF is opened, so it stays out of the bundle.
+					b.onResolve({ filter: /\/pdf-assets\.ts$/ }, (args) => ({ path: resolve(args.resolveDir, args.path), external: true }));
 					b.onResolve({ filter: /^[^./]/ }, (args) => {
 						if (args.path.startsWith("@achoo254/")) return undefined;
 						const fromAgent = args.importer.startsWith(agentRoot + sep) && !args.importer.includes(`${sep}node_modules${sep}`);
