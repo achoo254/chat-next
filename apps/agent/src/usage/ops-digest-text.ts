@@ -18,7 +18,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 
 /** A Vietnamese number with a comma for decimals: 1,5. */
-function decimal(n: number, digits = 1): string {
+export function decimal(n: number, digits = 1): string {
   return (Math.round(n * 10 ** digits) / 10 ** digits).toString().replace(".", ",");
 }
 
@@ -191,8 +191,8 @@ export function dailyText(day: string, today: DigestNumbers, yesterday: DigestNu
   return fit(lines);
 }
 
-/** The weekly digest of the week starting `monday` (to `sunday`) against the week before. */
-export function weeklyText(monday: string, sunday: string, week: DigestNumbers, before: DigestNumbers): string {
+/** The weekly digest of the week starting `monday` (to `sunday`) against the week before; `review` (ops-weekly-review.ts) follows the totals. */
+export function weeklyText(monday: string, sunday: string, week: DigestNumbers, before: DigestNumbers, review: readonly string[] = []): string {
   const prior = new Map(before.repos.map((r) => [r.key, r.tokens]));
   const lines = [
     `📈 Hiệu quả dùng AI tuần ${dayLabel(monday, false)}–${dayLabel(sunday)}, so với tuần trước`,
@@ -201,6 +201,7 @@ export function weeklyText(monday: string, sunday: string, week: DigestNumbers, 
     `Token: ${short(week.tokens)} (${change(week.tokens, before.tokens)})`,
     `Ngữ cảnh trung bình mỗi lượt: ${short(week.meanContext)} (tuần trước ${short(before.meanContext)})`,
     `Commit: ${whole(week.commits)} (tuần trước ${whole(before.commits)})`,
+    ...review,
   ];
   if (week.repos.length > 0) lines.push("Repo tốn token nhất:");
   for (const r of week.repos.slice(0, TOP_REPOS)) {
@@ -237,6 +238,31 @@ function accountLine(email: string): string {
 /** The warning of a 7-day window past the threshold. */
 export function weekQuotaText(account: string, email: string, utilization: number, resetsAt: number): string {
   return `⚠️ Hạn mức 7 ngày của ${account} đã dùng ${Math.round(utilization)}%, đặt lại ${momentLabel(resetsAt)}.\n${accountLine(email)}`;
+}
+
+/** Points of 7-day plan usage above the even pace (d/7 of the window at day d) before the pace warning. */
+export const WEEK_PACE_MARGIN = 15;
+const WEEK_MS = 7 * 24 * 3_600_000;
+
+/**
+ * A 7-day window used faster than an even pace: past WEEK_PACE_MARGIN points
+ * above it, the even share by now and when it would fill at its mean pace so
+ * far (null when that is after it resets); null when on pace.
+ */
+export function weekAhead(utilization: number, resetsAt: number, now: number): { even: number; fillsAt: number | null } | null {
+  const start = resetsAt - WEEK_MS;
+  const elapsed = now - start;
+  if (elapsed <= 0 || now >= resetsAt) return null;
+  const even = (100 * elapsed) / WEEK_MS;
+  if (utilization <= even + WEEK_PACE_MARGIN) return null;
+  const fills = start + (100 * elapsed) / utilization;
+  return { even, fillsAt: fills < resetsAt ? fills : null };
+}
+
+/** The warning of a 7-day window used faster than an even pace. */
+export function weekPaceText(account: string, email: string, utilization: number, even: number, fillsAt: number | null, resetsAt: number): string {
+  const fill = fillsAt === null ? "" : ` Theo nhịp này sẽ hết khoảng ${momentLabel(fillsAt)}, trước lúc đặt lại ${momentLabel(resetsAt)}.`;
+  return `⚠️ Hạn mức 7 ngày của ${account} đang dùng nhanh: đã ${Math.round(utilization)}%, nhịp đều tới giờ là ${Math.round(even)}%.${fill}\n${accountLine(email)}`;
 }
 
 /** The warning of a 5-hour window that fills before it resets. */

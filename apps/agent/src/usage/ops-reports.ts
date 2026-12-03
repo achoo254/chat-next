@@ -4,7 +4,9 @@
 // - the daily digest at 21:00 local time, on a day with AI sessions; a
 //   machine off at 21:00 sends it when it is back the same day, never later;
 // - the weekly digest on Sunday from 21:00, against the week before;
-// - a plan usage warning when a 7-day window passes 80% (once per window)
+// - a plan usage warning when a 7-day window passes 80% (once per window),
+//   and earlier when it runs WEEK_PACE_MARGIN points ahead of an even pace
+//   (once per window)
 //   or a 5-hour window fills before it resets at the pace of the last
 //   3 hours (once per window), checked at every plan usage reading.
 //
@@ -19,7 +21,8 @@ import { createHash } from "node:crypto";
 import type { ConfigStore } from "../config.ts";
 import { MachineApiError, type OpsReportKind } from "../machine-api.ts";
 import { type QuotaPoint, type QuotaWindow, localDay } from "./ledger.ts";
-import { dailyText, digestNumbers, fillsAt, fiveHourQuotaText, weekQuotaText, weeklyText } from "./ops-digest-text.ts";
+import { weeklyReview } from "./ops-weekly-review.ts";
+import { dailyText, digestNumbers, fillsAt, fiveHourQuotaText, weekAhead, weekPaceText, weekQuotaText, weeklyText } from "./ops-digest-text.ts";
 import type { ReportQuery, UsageReportData } from "./report.ts";
 
 /** What the config keeps of the reports. */
@@ -244,8 +247,11 @@ export class OpsReports {
       return;
     }
     const before = await this.deps.report({ from: dayFrom(now, -13), to: dayFrom(now, -7) });
+    // Eight weeks for the work per plan usage, the fixes and the rules' checks.
+    const long = await this.deps.report({ from: dayFrom(now, -55), to: today });
+    const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
     const post = this.ready();
-    if (post && (await this.send(post, "weekly", weeklyText(monday, today, digestNumbers(week), digestNumbers(before)), monday))) {
+    if (post && (await this.send(post, "weekly", weeklyText(monday, today, digestNumbers(week), digestNumbers(before), weeklyReview(long, end)), monday))) {
       this.save((st) => (st.lastWeekly = monday));
     }
   }
@@ -272,6 +278,15 @@ export class OpsReports {
         key: `${reading.accountKey}:7d:${minuteSeconds(week.resetsAt)}`,
         resetsAt: week.resetsAt,
         text: weekQuotaText(reading.accountName, reading.accountEmail, week.utilization, week.resetsAt),
+      });
+    }
+    // Ahead of an even pace before 80%: warned early, once per window.
+    const ahead = week && week.utilization < WEEK_QUOTA_WARN ? weekAhead(week.utilization, week.resetsAt, now) : null;
+    if (week && ahead) {
+      due.push({
+        key: `${reading.accountKey}:7dpace:${minuteSeconds(week.resetsAt)}`,
+        resetsAt: week.resetsAt,
+        text: weekPaceText(reading.accountName, reading.accountEmail, week.utilization, ahead.even, ahead.fillsAt, week.resetsAt),
       });
     }
     const five = reading.usage.fiveHour;
