@@ -183,7 +183,10 @@ func (s *Service) UpsertContactProfile(ctx context.Context, owner int64, m *appv
 		}
 		// The owner's own Telegram contact list takes the name too (Zalo has no such call).
 		if app == "telegram" {
-			if err := chat.QueueContactRename(ctx, tx, owner, m.GetUserId(), in.displayName); err != nil {
+			err := chat.QueueContactRename(ctx, tx, owner, m.GetUserId(), in.displayName)
+			if errors.Is(err, chat.ErrNoCarrierChat) {
+				s.logger.Info("contact name not sent to Telegram: the account has no synced chat", "owner_id", owner, "user_id", m.GetUserId())
+			} else if err != nil {
 				return err
 			}
 		}

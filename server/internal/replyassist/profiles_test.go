@@ -198,3 +198,24 @@ func TestAProfileNameGoesToTheOwnersTelegramContacts(t *testing.T) {
 		t.Fatalf("deleting the profile changed the queued name: %d pending", n)
 	}
 }
+
+// A Telegram account with no synced chat left cannot carry the name to the owner's
+// contacts: the profile is saved anyway.
+func TestAProfileIsSavedWhenNoChatCanCarryItsNameToTelegram(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	if _, err := f.st.Pool().Exec(ctx, `DELETE FROM external_chats`); err != nil {
+		t.Fatal(err)
+	}
+	p, err := f.svc.UpsertContactProfile(ctx, f.owner, &appv1.UpsertContactProfileRequest{UserId: f.peer, DisplayName: "Anh Trưởng nhóm",
+		Role: appv1.ContactRole_CONTACT_ROLE_COLLEAGUE})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.GetDisplayName() != "Anh Trưởng nhóm" {
+		t.Fatalf("saved %q", p.GetDisplayName())
+	}
+	if n := f.count(`SELECT count(*) FROM external_outbox WHERE op = 'contact_rename'`); n != 0 {
+		t.Fatalf("%d names queued with no chat to carry them", n)
+	}
+}

@@ -549,7 +549,7 @@ func (e *Engine) RetryMessage(ctx context.Context, owner, chatID, seq int64) err
 	tag, err := e.db.pool.Exec(ctx, `
 		UPDATE external_outbox o SET status = 'pending', attempts = 0, next_attempt_at = now(), last_error = '', updated_at = now()
 		FROM external_chats x JOIN external_accounts a ON a.id = x.account_id
-		WHERE o.chat_id = $1 AND o.seq = $2 AND o.status IN ('failed', 'unknown')
+		WHERE o.chat_id = $1 AND o.seq = $2 AND o.op IN ('send', 'edit', 'delete') AND o.status IN ('failed', 'unknown')
 			AND x.chat_id = o.chat_id AND x.direction = 'both' AND a.owner_id = $3 AND a.status = 'active'`, chatID, seq, owner)
 	if err != nil {
 		return fmt.Errorf("bridge: retry message: %w", err)

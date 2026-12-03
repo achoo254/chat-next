@@ -196,6 +196,7 @@ export const viBridge = {
 		unknown: "Chưa rõ đã gửi chưa",
 		retry: "Thử lại",
 		dismiss: "Bỏ qua",
+		contactRename: "Đặt tên trong danh bạ",
 	},
 	disconnect: {
 		button: "Ngắt kết nối",
