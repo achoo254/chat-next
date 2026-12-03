@@ -259,6 +259,16 @@ func (s *bridgeService) FindBridgePerson(ctx context.Context, req *connect.Reque
 	})
 }
 
+func (s *bridgeService) ResolveBridgeMention(ctx context.Context, req *connect.Request[appv1.ResolveBridgeMentionRequest]) (*connect.Response[appv1.ResolveBridgeMentionResponse], error) {
+	return bridgeCall(ctx, s, req, false, func(me int64, m *appv1.ResolveBridgeMentionRequest) (*appv1.ResolveBridgeMentionResponse, error) {
+		id, err := s.engine.ResolveMention(ctx, me, m.GetChatId(), m.GetUsername())
+		if err != nil {
+			return nil, err
+		}
+		return &appv1.ResolveBridgeMentionResponse{UserId: id}, nil
+	})
+}
+
 func (s *bridgeService) LeaveBridgeGroup(ctx context.Context, req *connect.Request[appv1.LeaveBridgeGroupRequest]) (*connect.Response[appv1.LeaveBridgeGroupResponse], error) {
 	return bridgeCall(ctx, s, req, true, func(me int64, m *appv1.LeaveBridgeGroupRequest) (*appv1.LeaveBridgeGroupResponse, error) {
 		if err := s.engine.LeaveGroup(ctx, me, m.GetAccountId(), m.GetConversationId(), m.GetConfirmName()); err != nil {

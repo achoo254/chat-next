@@ -204,6 +204,14 @@ function createBridgeClient(transport: Transport): BridgeApi {
 				const r = await rpc.findBridgePerson({ accountId: BigInt(accountId), conversationId, query });
 				return { participantId: r.person?.participantId ?? "", name: r.person?.name ?? "", member: r.member };
 			}),
+		resolveMention: async (chatId, username) => {
+			try {
+				return await call(async () => assertSafeId((await rpc.resolveBridgeMention({ chatId: BigInt(chatId), username })).userId));
+			} catch (err) {
+				if (err instanceof BridgeError && err.kind === "not_found") return null;
+				throw err;
+			}
+		},
 		leaveGroup: (accountId, conversationId, confirmName) =>
 			call(async () => {
 				await rpc.leaveBridgeGroup({ accountId: BigInt(accountId), conversationId, confirmName });

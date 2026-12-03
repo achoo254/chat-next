@@ -106,6 +106,8 @@ export interface RichContext {
 	readonly personCards?: boolean;
 	/** The chat is synced with another app: an "@username" there names someone of that app (or nobody, in Zalo), not a Chat user, so it is no control and never you. */
 	readonly noUsernames?: boolean;
+	/** The synced chat whose "@username"s are looked up in its app (Telegram) when tapped (with personCards); a Zalo "@All" never is. */
+	readonly bridgeMentions?: number;
 	/** Searches the chat for a hashtag ("#tag"); without it a hashtag is not a control. */
 	readonly searchHashtag?: (tag: string) => void;
 }
@@ -272,10 +274,11 @@ function RichNode({ text, node, ctx, inControl }: { text: string; node: Node; ct
 		case "mention": {
 			const me = ctx.noUsernames !== true && ctx.selfUsername !== "" && slice.toLowerCase() === `@${ctx.selfUsername.toLowerCase()}`;
 			const className = me ? "mention me" : "mention";
-			return ctx.personCards !== true || ctx.noUsernames === true || me || !slice.startsWith("@") ? (
+			const bridgeChatId = ctx.noUsernames === true ? (ctx.bridgeMentions ?? 0) : 0;
+			return ctx.personCards !== true || (ctx.noUsernames === true && bridgeChatId === 0) || me || !slice.startsWith("@") ? (
 				<span className={className}>{inner}</span>
 			) : (
-				<MentionEntity target={{ username: slice.slice(1) }} shown={slice} className={className}>
+				<MentionEntity target={bridgeChatId === 0 ? { username: slice.slice(1) } : { username: slice.slice(1), bridgeChatId }} shown={slice} className={className}>
 					{inner}
 				</MentionEntity>
 			);

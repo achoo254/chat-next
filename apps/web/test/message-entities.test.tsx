@@ -111,21 +111,29 @@ describe("detected entities", () => {
 		expect(within(log).queryByRole("button", { name: "@All" })).toBeNull();
 	});
 
-	it("leaves an @username of a Telegram chat as no control and never you: it names someone of Telegram, not a Chat user", async () => {
+	it("looks an @username of a Telegram chat up in Telegram when tapped, never as a Chat user, and never you", async () => {
 		const fixture = new ChatFixture();
 		const minh = fixture.addUser("Minh Nguyễn", { username: "minh_nv" });
+		const tgMinh = fixture.addUser("Minh (Telegram)");
 		const chat = fixture.createChat(ChatType.GROUP, "Nhóm Telegram", [fixture.selfId, minh], { externalApp: "telegram" });
+		fixture.bridge.mentionUsers.set("minh_nv", tgMinh);
 		const tagged = "@minh_nv @ductrung và Bạn";
 		fixture.send(minh, chat, tagged, {
 			entities: [entity(EntityType.MENTION_NAME, tagged, "Bạn", { userId: BigInt(fixture.selfId) })],
 		});
 		renderMessaging(fixture, `/c/${chat}`);
 		const log = await screen.findByRole("log", { name: "Tin nhắn" }, LONG);
-		// A mention by id (the bridge resolves Telegram's own) still points at you.
+		// A mention by id (the bridge resolves Telegram's own) still points at you, and only it.
 		await waitFor(() => expect(log.querySelector("span.mention.me")?.textContent).toBe("Bạn"), LONG);
-		await waitFor(() => expect([...log.querySelectorAll("span.mention")].map((e) => e.textContent)).toEqual(["@minh_nv", "@ductrung", "Bạn"]), LONG);
-		expect(within(log).queryByRole("button", { name: "@minh_nv" })).toBeNull();
-		expect(log.querySelectorAll("span.mention.me")).toHaveLength(1);
+		expect(log.querySelectorAll(".mention.me")).toHaveLength(1);
+		// The @username is Telegram's: the card is the person Telegram knows by it, not the Chat user of that username.
+		await userEvent.click(await within(log).findByRole("button", { name: "@minh_nv" }, LONG));
+		expect(await screen.findByRole("menu", { name: "Thẻ của Minh (Telegram)" }, LONG)).toBeTruthy();
+		expect(fixture.bridge.calls).toContain(`mention:${chat}:minh_nv`);
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(within(log).getByRole("button", { name: "@ductrung" }));
+		await waitFor(() => expect(toastText()).toContain("Không tìm thấy @ductrung"), LONG);
+		expect(screen.queryByRole("menu")).toBeNull();
 	});
 
 	it("searches the chat for a tapped hashtag", async () => {

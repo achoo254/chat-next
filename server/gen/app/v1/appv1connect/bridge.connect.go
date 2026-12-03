@@ -96,6 +96,9 @@ const (
 	// BridgeServiceFindBridgePersonProcedure is the fully-qualified name of the BridgeService's
 	// FindBridgePerson RPC.
 	BridgeServiceFindBridgePersonProcedure = "/app.v1.BridgeService/FindBridgePerson"
+	// BridgeServiceResolveBridgeMentionProcedure is the fully-qualified name of the BridgeService's
+	// ResolveBridgeMention RPC.
+	BridgeServiceResolveBridgeMentionProcedure = "/app.v1.BridgeService/ResolveBridgeMention"
 	// BridgeServiceLeaveBridgeGroupProcedure is the fully-qualified name of the BridgeService's
 	// LeaveBridgeGroup RPC.
 	BridgeServiceLeaveBridgeGroupProcedure = "/app.v1.BridgeService/LeaveBridgeGroup"
@@ -204,6 +207,11 @@ type BridgeServiceClient interface {
 	// wrong_input when the query is neither, not_found when nobody answers to it,
 	// resource_exhausted when the owner looked up too many people.
 	FindBridgePerson(context.Context, *connect.Request[v1.FindBridgePersonRequest]) (*connect.Response[v1.FindBridgePersonResponse], error)
+	// The Chat user a typed "@username" of a synced chat names, looked up in the app by the
+	// owner's account of that chat (tapping the mention opens their card). not_found when the
+	// chat is not the owner's synced chat, the text is no username or nobody holds it;
+	// resource_exhausted when the owner looked up too many mentions.
+	ResolveBridgeMention(context.Context, *connect.Request[v1.ResolveBridgeMentionRequest]) (*connect.Response[v1.ResolveBridgeMentionResponse], error)
 	// Leaves the group in the app. confirm_name must be the name of the chat
 	// (invalid_argument confirmation_wrong otherwise); the chat stays as a read-only copy.
 	LeaveBridgeGroup(context.Context, *connect.Request[v1.LeaveBridgeGroupRequest]) (*connect.Response[v1.LeaveBridgeGroupResponse], error)
@@ -365,6 +373,12 @@ func NewBridgeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(bridgeServiceMethods.ByName("FindBridgePerson")),
 			connect.WithClientOptions(opts...),
 		),
+		resolveBridgeMention: connect.NewClient[v1.ResolveBridgeMentionRequest, v1.ResolveBridgeMentionResponse](
+			httpClient,
+			baseURL+BridgeServiceResolveBridgeMentionProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("ResolveBridgeMention")),
+			connect.WithClientOptions(opts...),
+		),
 		leaveBridgeGroup: connect.NewClient[v1.LeaveBridgeGroupRequest, v1.LeaveBridgeGroupResponse](
 			httpClient,
 			baseURL+BridgeServiceLeaveBridgeGroupProcedure,
@@ -433,6 +447,7 @@ type bridgeServiceClient struct {
 	listBridgeCandidates      *connect.Client[v1.ListBridgeCandidatesRequest, v1.ListBridgeCandidatesResponse]
 	addBridgeMember           *connect.Client[v1.AddBridgeMemberRequest, v1.AddBridgeMemberResponse]
 	findBridgePerson          *connect.Client[v1.FindBridgePersonRequest, v1.FindBridgePersonResponse]
+	resolveBridgeMention      *connect.Client[v1.ResolveBridgeMentionRequest, v1.ResolveBridgeMentionResponse]
 	leaveBridgeGroup          *connect.Client[v1.LeaveBridgeGroupRequest, v1.LeaveBridgeGroupResponse]
 	requestBridgeGroupDelete  *connect.Client[v1.RequestBridgeGroupDeleteRequest, v1.RequestBridgeGroupDeleteResponse]
 	deleteBridgeGroup         *connect.Client[v1.DeleteBridgeGroupRequest, v1.DeleteBridgeGroupResponse]
@@ -561,6 +576,11 @@ func (c *bridgeServiceClient) FindBridgePerson(ctx context.Context, req *connect
 	return c.findBridgePerson.CallUnary(ctx, req)
 }
 
+// ResolveBridgeMention calls app.v1.BridgeService.ResolveBridgeMention.
+func (c *bridgeServiceClient) ResolveBridgeMention(ctx context.Context, req *connect.Request[v1.ResolveBridgeMentionRequest]) (*connect.Response[v1.ResolveBridgeMentionResponse], error) {
+	return c.resolveBridgeMention.CallUnary(ctx, req)
+}
+
 // LeaveBridgeGroup calls app.v1.BridgeService.LeaveBridgeGroup.
 func (c *bridgeServiceClient) LeaveBridgeGroup(ctx context.Context, req *connect.Request[v1.LeaveBridgeGroupRequest]) (*connect.Response[v1.LeaveBridgeGroupResponse], error) {
 	return c.leaveBridgeGroup.CallUnary(ctx, req)
@@ -681,6 +701,11 @@ type BridgeServiceHandler interface {
 	// wrong_input when the query is neither, not_found when nobody answers to it,
 	// resource_exhausted when the owner looked up too many people.
 	FindBridgePerson(context.Context, *connect.Request[v1.FindBridgePersonRequest]) (*connect.Response[v1.FindBridgePersonResponse], error)
+	// The Chat user a typed "@username" of a synced chat names, looked up in the app by the
+	// owner's account of that chat (tapping the mention opens their card). not_found when the
+	// chat is not the owner's synced chat, the text is no username or nobody holds it;
+	// resource_exhausted when the owner looked up too many mentions.
+	ResolveBridgeMention(context.Context, *connect.Request[v1.ResolveBridgeMentionRequest]) (*connect.Response[v1.ResolveBridgeMentionResponse], error)
 	// Leaves the group in the app. confirm_name must be the name of the chat
 	// (invalid_argument confirmation_wrong otherwise); the chat stays as a read-only copy.
 	LeaveBridgeGroup(context.Context, *connect.Request[v1.LeaveBridgeGroupRequest]) (*connect.Response[v1.LeaveBridgeGroupResponse], error)
@@ -838,6 +863,12 @@ func NewBridgeServiceHandler(svc BridgeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(bridgeServiceMethods.ByName("FindBridgePerson")),
 		connect.WithHandlerOptions(opts...),
 	)
+	bridgeServiceResolveBridgeMentionHandler := connect.NewUnaryHandler(
+		BridgeServiceResolveBridgeMentionProcedure,
+		svc.ResolveBridgeMention,
+		connect.WithSchema(bridgeServiceMethods.ByName("ResolveBridgeMention")),
+		connect.WithHandlerOptions(opts...),
+	)
 	bridgeServiceLeaveBridgeGroupHandler := connect.NewUnaryHandler(
 		BridgeServiceLeaveBridgeGroupProcedure,
 		svc.LeaveBridgeGroup,
@@ -924,6 +955,8 @@ func NewBridgeServiceHandler(svc BridgeServiceHandler, opts ...connect.HandlerOp
 			bridgeServiceAddBridgeMemberHandler.ServeHTTP(w, r)
 		case BridgeServiceFindBridgePersonProcedure:
 			bridgeServiceFindBridgePersonHandler.ServeHTTP(w, r)
+		case BridgeServiceResolveBridgeMentionProcedure:
+			bridgeServiceResolveBridgeMentionHandler.ServeHTTP(w, r)
 		case BridgeServiceLeaveBridgeGroupProcedure:
 			bridgeServiceLeaveBridgeGroupHandler.ServeHTTP(w, r)
 		case BridgeServiceRequestBridgeGroupDeleteProcedure:
@@ -1029,6 +1062,10 @@ func (UnimplementedBridgeServiceHandler) AddBridgeMember(context.Context, *conne
 
 func (UnimplementedBridgeServiceHandler) FindBridgePerson(context.Context, *connect.Request[v1.FindBridgePersonRequest]) (*connect.Response[v1.FindBridgePersonResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.BridgeService.FindBridgePerson is not implemented"))
+}
+
+func (UnimplementedBridgeServiceHandler) ResolveBridgeMention(context.Context, *connect.Request[v1.ResolveBridgeMentionRequest]) (*connect.Response[v1.ResolveBridgeMentionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.BridgeService.ResolveBridgeMention is not implemented"))
 }
 
 func (UnimplementedBridgeServiceHandler) LeaveBridgeGroup(context.Context, *connect.Request[v1.LeaveBridgeGroupRequest]) (*connect.Response[v1.LeaveBridgeGroupResponse], error) {
