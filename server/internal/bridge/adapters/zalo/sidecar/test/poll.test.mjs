@@ -153,12 +153,14 @@ test("the mentions of a group message keep the person, the place and everyone; a
 	assert.deepEqual(mentionsOf(undefined), []);
 });
 
-test("mentions of a send go to a group only, within the text, never everyone", () => {
+test("mentions of a send go to a group only, within the text, a person or everyone", () => {
 	assert.deepEqual(outgoingMentions([{ uid: "222", pos: 0, len: 4 }], "@Hoa ơi", ThreadType.Group), [{ uid: "222", pos: 0, len: 4 }]);
 	assert.deepEqual(outgoingMentions([{ uid: "222", pos: 0, len: 4 }], "@Hoa ơi", ThreadType.User), []);
 	assert.deepEqual(outgoingMentions(undefined, "x", ThreadType.Group), []);
+	assert.deepEqual(outgoingMentions([{ uid: "-1", pos: 0, len: 4 }], "@all ơi", ThreadType.Group), [{ uid: "-1", pos: 0, len: 4 }]);
 	assert.equal(outgoingMentions([{ uid: "222", pos: 5, len: 4 }], "@Hoa ơi", ThreadType.Group), null);
-	assert.equal(outgoingMentions([{ uid: "-1", pos: 0, len: 4 }], "@Hoa ơi", ThreadType.Group), null);
+	assert.deepEqual(outgoingMentions([{ uid: "-1", pos: 0, len: 4 }], "@all ơi", ThreadType.User), []);
+	assert.equal(outgoingMentions([{ uid: "-2", pos: 0, len: 4 }], "@all ơi", ThreadType.Group), null);
 	assert.equal(outgoingMentions("x", "@Hoa ơi", ThreadType.Group), null);
 });
 

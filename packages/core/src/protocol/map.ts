@@ -132,6 +132,7 @@ const ENTITY_TYPES: Record<number, EntityType> = {
 	[WireEntityType.URL]: "url",
 	[WireEntityType.EMAIL]: "email",
 	[WireEntityType.BOT_COMMAND]: "bot_command",
+	[WireEntityType.MENTION_ALL]: "mention_all",
 };
 
 const WIRE_ENTITY_TYPES = new Map<EntityType, WireEntityType>(

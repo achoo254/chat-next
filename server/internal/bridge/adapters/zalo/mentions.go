@@ -9,8 +9,8 @@ import (
 
 // Mentions of a group message. Zalo names a mention by the person's Zalo id and where the name
 // is in the text, in UTF-16 code units (JavaScript string indexes), as Chat's entities count;
-// "-1" is a mention of everyone, which has no counterpart and stays plain text. Zalo has
-// mentions only in groups.
+// "-1" is a mention of everyone, Chat's "@all" (bridge.KindMentionAll). Zalo has mentions
+// only in groups.
 
 // mentionEveryone is the id of a mention of everyone.
 const mentionEveryone = "-1"
@@ -29,7 +29,14 @@ func withMentions(m *bridge.Message, ev wireEvent, ownerUID string) {
 	named := map[string]bool{}
 	for _, mw := range ev.Mentions {
 		uid := string(mw.UID)
-		if uid == mentionEveryone || !accountUID.MatchString(uid) || mw.Pos < 0 || mw.Len <= 0 || mw.Pos+mw.Len > len(units) {
+		if mw.Pos < 0 || mw.Len <= 0 || mw.Pos+mw.Len > len(units) {
+			continue
+		}
+		if uid == mentionEveryone {
+			m.Entities = append(m.Entities, bridge.Entity{Kind: bridge.KindMentionAll, Offset: mw.Pos, Length: mw.Len})
+			continue
+		}
+		if !accountUID.MatchString(uid) {
 			continue
 		}
 		m.Entities = append(m.Entities, bridge.Entity{Kind: "mention", Offset: mw.Pos, Length: mw.Len, Mention: uid})
@@ -58,10 +65,15 @@ func outMentions(m bridge.OutMessage) []mentionWire {
 	n := len(utf16.Encode([]rune(m.Text)))
 	var out []mentionWire
 	for _, e := range m.Entities {
-		if e.Kind != "mention" || !accountUID.MatchString(e.Mention) || e.Offset < 0 || e.Length <= 0 || e.Offset+e.Length > n {
+		if e.Offset < 0 || e.Length <= 0 || e.Offset+e.Length > n {
 			continue
 		}
-		out = append(out, mentionWire{UID: looseString(e.Mention), Pos: e.Offset, Len: e.Length})
+		switch {
+		case e.Kind == bridge.KindMentionAll:
+			out = append(out, mentionWire{UID: mentionEveryone, Pos: e.Offset, Len: e.Length})
+		case e.Kind == "mention" && accountUID.MatchString(e.Mention):
+			out = append(out, mentionWire{UID: looseString(e.Mention), Pos: e.Offset, Len: e.Length})
+		}
 	}
 	return out
 }

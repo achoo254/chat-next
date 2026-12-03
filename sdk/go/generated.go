@@ -87,6 +87,7 @@ const (
 	EntityTypeURL         EntityType = "url"
 	EntityTypeEmail       EntityType = "email"
 	EntityTypeBotCommand  EntityType = "bot_command"
+	EntityTypeMentionAll  EntityType = "mention_all"
 )
 
 type Entity struct {

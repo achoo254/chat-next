@@ -987,6 +987,7 @@ export const viScreens = {
 		/** The "@" list of a group's message box. */
 		mentionList: "Thành viên để nhắc tên",
 		mentionNone: "Không có thành viên nào khớp",
+		mentionAll: "Tất cả",
 		attach: "Đính kèm",
 		attachMenu: "Đính kèm",
 		attachMedia: "Ảnh hoặc video",

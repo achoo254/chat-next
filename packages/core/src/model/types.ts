@@ -256,6 +256,7 @@ export type EntityType =
 	| "url"
 	| "email"
 	| "bot_command"
+	| "mention_all"
 	| "unknown";
 
 export interface MessageEntity {

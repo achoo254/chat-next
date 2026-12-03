@@ -42,6 +42,15 @@ func (a *Adapter) SendMessage(ctx context.Context, acct bridge.Account, m bridge
 	if err != nil {
 		return bridge.SentRef{}, err
 	}
+	var followUps []mentionAllBatch
+	if hasMentionAll(m.Entities) && len(m.Media) == 0 && m.Poll == nil && m.Sticker == nil {
+		people, err := c.mentionAllPeople(ctx, peer)
+		if err != nil {
+			return bridge.SentRef{}, err
+		}
+		m.Text, m.Entities, followUps = expandMentionAll(m.Text, m.Entities, people, mentionAllPerMessage, limit)
+		c.logger().Info("@all goes to Telegram as mentions by id", "people", len(people), "follow_ups", len(followUps))
+	}
 	ents := c.outEntities(m.Entities)
 	reply, err := topicReplyTo(m.ReplyTo, m.Topic)
 	if err != nil {
@@ -81,7 +90,34 @@ func (a *Adapter) SendMessage(ctx context.Context, acct bridge.Account, m bridge
 		return bridge.SentRef{}, translateSend(err)
 	}
 	c.apply(ctx, u)
-	return sentRef(u, randoms)
+	ref, err := sentRef(u, randoms)
+	if err == nil {
+		c.sendMentionAllFollowUps(ctx, peer, m, followUps)
+	}
+	return ref, err
+}
+
+// sendMentionAllFollowUps sends the follow-up messages of an "@all" that named
+// more people than one message holds, in its topic, after the message. They are
+// not Chat's: a failure is logged, the message itself went.
+func (c *conn) sendMentionAllFollowUps(ctx context.Context, peer tg.InputPeerClass, m bridge.OutMessage, batches []mentionAllBatch) {
+	if len(batches) == 0 {
+		return
+	}
+	reply, err := topicReplyTo("", m.Topic)
+	if err != nil {
+		c.logger().Warn("@all follow-ups not sent", "reason", errorType(err))
+		return
+	}
+	for i, b := range batches {
+		u, err := c.live.api().MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{
+			Peer: peer, Message: b.Text, Entities: c.outEntities(b.Entities), RandomID: m.RandomID + int64(i) + 1, ReplyTo: reply})
+		if err != nil {
+			c.logger().Warn("@all follow-up not sent", "batch", i+1, "of", len(batches), "reason", errorType(translateSend(err)))
+			return
+		}
+		c.apply(ctx, u)
+	}
 }
 
 // EditMessage implements bridge.Sender. Sending the text a message already

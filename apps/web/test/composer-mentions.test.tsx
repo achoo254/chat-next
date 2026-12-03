@@ -27,6 +27,18 @@ describe("the mentions of a draft", () => {
 		expect(mentionEntities("😀 @Minh", [{ name: "Minh", userId: 4 }])).toEqual([{ type: "mention_name", offset: 3, length: 5, userId: 4 }]);
 		expect(mentionEntities("không ai", picked)).toEqual([]);
 	});
+
+	it("make the first '@all' standing alone a mention of everyone, once '@all' was picked", () => {
+		const picked = [{ name: "Lan", userId: 3 }];
+		expect(mentionEntities("@all họp, @Lan nhé", picked, true)).toEqual([
+			{ type: "mention_all", offset: 0, length: 4 },
+			{ type: "mention_name", offset: 10, length: 4, userId: 3 },
+		]);
+		expect(mentionEntities("mail@all @allx @all", [], true)).toEqual([{ type: "mention_all", offset: 15, length: 4 }]);
+		expect(mentionEntities("@all @all", [], true)).toEqual([{ type: "mention_all", offset: 0, length: 4 }]);
+		// Not picked: plain text.
+		expect(mentionEntities("@all họp", [])).toEqual([]);
+	});
 });
 
 describe("the '@' list of a group's message box", () => {
@@ -47,6 +59,23 @@ describe("the '@' list of a group's message box", () => {
 		const log = screen.getByRole("log");
 		const sent = await within(log).findByText("@Lan Anh", { selector: ".mention" }, LONG);
 		expect(sent.closest(".bubble")?.textContent).toContain("chào @Lan Anh xem giúp");
+	});
+
+	it("offers '@all' first and sends it as a mention of everyone", async () => {
+		const demo = seedDemo();
+		renderMessaging(demo.fixture, `/c/${demo.ids.ops}`);
+		const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
+
+		await userEvent.type(box, "@a");
+		const list = await screen.findByRole("listbox", { name: "Thành viên để nhắc tên" }, LONG);
+		await waitFor(() => expect(within(list).getAllByRole("option")[0]?.getAttribute("data-id")).toBe("composer-mentions-all"), LONG);
+
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() => expect(boxValue(box)).toBe("@all "), LONG);
+		await userEvent.type(box, "họp nhé{Enter}");
+		const log = screen.getByRole("log");
+		const sent = await within(log).findByText("@all", { selector: ".mention" }, LONG);
+		expect(sent.closest(".bubble")?.textContent).toContain("@all họp nhé");
 	});
 
 	it("does not list the user, and says when no member matches", async () => {

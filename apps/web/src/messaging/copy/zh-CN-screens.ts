@@ -972,6 +972,7 @@ export const zhCNScreens: ScreensCopy = {
 		sendFailed: "无法将消息加入发送队列，请重试。",
 		mentionList: "可提及的成员",
 		mentionNone: "没有匹配的成员",
+		mentionAll: "所有人",
 		attach: "附件",
 		attachMenu: "附件",
 		attachMedia: "照片或视频",

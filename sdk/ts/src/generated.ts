@@ -72,7 +72,7 @@ export interface Chat {
 	user?: User;
 }
 
-export type EntityType = "bold" | "italic" | "underline" | "strike" | "spoiler" | "code" | "pre" | "text_link" | "mention" | "mention_name" | "hashtag" | "url" | "email" | "bot_command";
+export type EntityType = "bold" | "italic" | "underline" | "strike" | "spoiler" | "code" | "pre" | "text_link" | "mention" | "mention_name" | "hashtag" | "url" | "email" | "bot_command" | "mention_all";
 
 export interface Entity {
 	type: EntityType;
