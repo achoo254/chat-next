@@ -94,8 +94,9 @@ func expandMentionAll(text string, ents []bridge.Entity, people []string, perMes
 const mentionKind = "mention"
 
 // mentionAllPeople lists the people an "@all" of the group peer mentions: its
-// members other than the account itself and bots, whose access hash is now
-// known. A group that does not show its members gives none.
+// members other than the account itself, bots included (a bot is a member the
+// group's other people can see mentioned), whose access hash is now known. A
+// group that does not show its members gives none.
 func (c *conn) mentionAllPeople(ctx context.Context, peer tg.InputPeerClass) ([]string, error) {
 	members, _, err := c.listMembers(ctx, peer)
 	if err != nil {
@@ -103,7 +104,7 @@ func (c *conn) mentionAllPeople(ctx context.Context, peer tg.InputPeerClass) ([]
 	}
 	var out []string
 	for _, m := range members {
-		if m.Participant.IsSelf || m.Participant.IsBot {
+		if m.Participant.IsSelf {
 			continue
 		}
 		if _, err := c.inputUser(m.Participant.ID); err != nil {
