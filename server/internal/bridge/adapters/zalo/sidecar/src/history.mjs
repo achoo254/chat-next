@@ -1,11 +1,13 @@
-// The recent messages of one 1-1 chat, read so the engine can tell whether an earlier send went
-// out. zca-js 2.3.0 has one call for it: `listener.requestOldMessages(ThreadType.User, null)`
-// asks the websocket for the newest page of old messages of ALL 1-1 chats (cmd 510, no chat
-// filter); the page comes back later as the listener event `old_messages` (messages, ThreadType.User),
-// with no request id. So one request is open at a time, the page is cut down to the one chat
-// asked for here, and only the shape the engine needs leaves the process: no text, only its
-// hash (textHash), so the answer stays one short line whatever the messages say. The page's
-// size is Zalo's choice; `oldestTs` (over the whole page) says how far back it reaches.
+// The recent messages of one chat, read so the engine can tell whether an earlier send went out.
+// zca-js 2.3.0 has one call for it: `listener.requestOldMessages(type, null)` asks the websocket
+// for the newest page of old messages of ALL 1-1 chats (ThreadType.User, cmd 510) or of ALL groups
+// (ThreadType.Group, cmd 511), with no chat filter; the page comes back later as the listener event
+// `old_messages` (messages, type), with no request id. So one request per type is open at a time,
+// the page is cut down to the one chat asked for here, and only the shape the engine needs leaves
+// the process: no text, only its hash (textHash), so the answer stays one short line whatever the
+// messages say. The page's size is Zalo's choice; `oldestTs` (over the whole page) says how far
+// back it reaches. (The group service's GET /api/group/history, zca-js getGroupChatHistory, was
+// answered 404 by Zalo on 2026-12-03, so groups are read over the websocket too.)
 import { createHash } from "node:crypto";
 import { ThreadType } from "zca-js";
 import { isNetworkError } from "./login-failure.mjs";
@@ -32,26 +34,28 @@ export class HistoryError extends Error {
  * closed one is silently dropped by the library); `timeoutMs` bounds the wait for the page.
  */
 export function createHistory(listener, { isConnected, timeoutMs }) {
-	let pending = null;
+	/** The open request of each thread type, by type. */
+	const pending = new Map();
 	listener.on("old_messages", (messages, type) => {
-		if (pending === null || type !== ThreadType.User) return;
-		const { resolve, timer } = pending;
-		pending = null;
-		clearTimeout(timer);
-		resolve(Array.isArray(messages) ? messages : []);
+		const open = pending.get(type);
+		if (open === undefined) return;
+		pending.delete(type);
+		clearTimeout(open.timer);
+		open.resolve(Array.isArray(messages) ? messages : []);
 	});
 	return {
-		/** The page cut down to the 1-1 chat with `peer`. */
-		async read(peer) {
+		/** The page cut down to the 1-1 chat with `peer`, or to the group `peer` when `group` is true. */
+		async read(peer, { group = false } = {}) {
+			const type = group ? ThreadType.Group : ThreadType.User;
 			if (!isConnected()) throw new HistoryError(LISTENER_DOWN);
-			if (pending !== null) throw new HistoryError(BUSY);
+			if (pending.has(type)) throw new HistoryError(BUSY);
 			const messages = await new Promise((resolve, reject) => {
 				const timer = setTimeout(() => {
-					pending = null;
+					pending.delete(type);
 					reject(new HistoryError(TIMEOUT));
 				}, timeoutMs);
-				pending = { resolve, timer };
-				listener.requestOldMessages(ThreadType.User, null);
+				pending.set(type, { resolve, timer });
+				listener.requestOldMessages(type, null);
 			});
 			return pageFor(messages, peer);
 		},
@@ -93,22 +97,6 @@ export function pageFor(messages, peer) {
 	// The page's order is Zalo's; keep the newest by time.
 	own.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
 	return { count: messages.length, oldestTs, messages: own.slice(-MAX_HISTORY_MESSAGES) };
-}
-
-/** Most messages of a group read for one history request. */
-export const GROUP_HISTORY_COUNT = 50;
-
-/**
- * The newest page of the group `groupId`, in the shape of pageFor. zca-js 2.3.0
- * `api.getGroupChatHistory(groupId, count)` makes exactly one request: GET
- * <zpwServiceMap.group[0]>/api/group/history, answered with `{ groupMsgs: [GroupMessage] }`, whose
- * threadId is the group's id. It needs no listener, so one group may be read while another request
- * is open.
- */
-export async function readGroupPage(getGroupChatHistory, groupId) {
-	const answer = await getGroupChatHistory(groupId, GROUP_HISTORY_COUNT);
-	const messages = Array.isArray(answer?.groupMsgs) ? answer.groupMsgs : [];
-	return pageFor(messages, groupId);
 }
 
 /**

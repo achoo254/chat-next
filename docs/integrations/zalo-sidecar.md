@@ -99,12 +99,12 @@ Một ảnh hay một tệp mỗi lần, chỉ chat 1-1 (`src/send-media.mjs`, c
 ## Nhóm (phiên bản 13)
 
 - **Tin nhóm:** sự kiện `message` có `thread: "group"` mang thêm `groupId` (là `threadId` của `GroupMessage` trong `zca-js`), `groupName` và `groupAvatar`. Tên và ảnh tra bằng `getGroupInfo` (`src/group-info.mjs`), một lần mỗi nhóm trong 6 giờ, 10 phút sau lần tra rỗng hay lỗi; tin chờ tra tối đa 3 giây rồi đi không kèm tên. `peerAvatar` và `peerSeen` là của người gửi; tin của chủ thì không tra. stderr chỉ ghi `group lookup ok|empty|failed`.
-- **Lệnh:** `send`, `send_media`, `react`, `undo` và `history` nhận `"group": true`; khi đó `to` (hay `peer`) là mã nhóm. Mỗi lệnh gửi đúng một yêu cầu như bản 1-1, chỉ khác host và đường dẫn (có test chạy `zca-js` thật với `fetch` giả, `test/group.test.mjs`):
+- **Lệnh:** `send`, `send_media`, `react`, `undo` và `history` nhận `"group": true`; khi đó `to` (hay `peer`) là mã nhóm. Mỗi lệnh gửi, thu hồi và reaction đi đúng một yêu cầu như bản 1-1, chỉ khác host và đường dẫn (có test chạy `zca-js` thật với `fetch` giả, `test/group.test.mjs`):
   - chữ: `POST <group>/api/group/sendmsg`;
   - ảnh và tệp: `<file>/api/group/…`;
   - thu hồi: `POST <group>/api/group/undomsg`;
   - reaction: `POST <reaction>/api/group/reaction`;
-  - lịch sử: `GET <group>/api/group/history` (`getGroupChatHistory`, 50 tin, không qua websocket).
+  - lịch sử: qua websocket như bản 1-1, `requestOldMessages(ThreadType.Group)` (cmd 511) trả trang tin mới nhất của mọi nhóm, cắt lại còn nhóm được hỏi; mỗi loại (1-1, nhóm) chỉ mở một yêu cầu một lúc. `GET <group>/api/group/history` (`getGroupChatHistory`) bị Zalo trả 404 từ 03/12/2026 nên không dùng nữa.
 - **`group_info`** `{"id","groups":[mã,…]}` (tối đa 50) trả `group_info` `{"id","groups":{mã:{name,about,avatar}}}` từ một lần `POST <group>/api/group/getmg-v2`; nhóm Zalo không nói gì thì vắng mặt. Lỗi trả `group_info_error`.
 - **Không gọi:** mọi API tạo, rời, giải tán nhóm, thêm hay xoá thành viên, đổi tên, ảnh hay cài đặt nhóm, link mời, đã xem, đang gõ.
 - **Tường lửa:** host `group` của bản đồ dịch vụ là `tt-group-wpa.chat.zalo.me`, `group_poll` là `tt-group-cm.chat.zalo.me` (tra DNS trên máy chủ 27/11/2026). Cả hai được thêm vào `hosts.conf`; một phần địa chỉ của chúng trùng với host chat nên trước đó có thể đi lọt một phần.

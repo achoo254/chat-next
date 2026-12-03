@@ -160,8 +160,9 @@ func (a *Adapter) SendMessage(ctx context.Context, acct bridge.Account, m bridge
 		if err != nil {
 			return bridge.SentRef{}, fmt.Errorf("zalo: cannot check that the owner talks with this person: %w", err)
 		}
-		// A group's page is read from the group itself, which Zalo answers only to a member;
-		// a person's is cut out of the page of every 1-1 chat, so it must hold one of theirs.
+		// A person's page is cut out of the page of every 1-1 chat, so it must hold one of
+		// theirs. A group's is cut out of the page of every group and may hold none: a quiet
+		// group the account is in is still sent to, and Zalo refuses a group it is not in.
 		if _, group, _ := target(m.Conversation); !group && len(p.messages) == 0 {
 			return bridge.SentRef{}, fmt.Errorf("%w: Chat sends on Zalo only to people the account has recently talked with", bridge.ErrNotAllowed)
 		}
