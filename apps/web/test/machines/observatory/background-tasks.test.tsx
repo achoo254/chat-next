@@ -1,6 +1,6 @@
 // The session's background tasks: every shell call moved to the background
 // (station flag 64), running until its shell_finished (flag = exit code 0,
-// label "killed" = stopped, no flag = unknown) or STALE_MS without one;
+// label "killed" or "stopped" = stopped, no flag = unknown) or STALE_MS without one;
 // calls that failed or never ran are left out; running ones come first.
 // The box lists them with status, command and time, hides the command with
 // "Ẩn chi tiết", and a row opens the call's detail.
@@ -28,10 +28,12 @@ describe("the background tasks of a session", () => {
 			shell("c", 300, "bash"),
 			shell("d", 400, "sleep"),
 			shell("e", 500, "make"),
+			shell("s", 50, "tail"),
 			ended("a", 9_000, { flag: true, number: 0 }),
 			ended("b", 9_100, { flag: false, number: 1, label: "failed" }),
 			ended("c", 9_200, { flag: false, label: "killed" }),
 			ended("d", 9_300),
+			ended("s", 9_400, { label: "stopped" }),
 		];
 		const tasks = backgroundTasksOf(log, T0 + 10_000);
 		expect(tasks.map((t) => [t.target, t.status, t.exitCode])).toEqual([
@@ -40,6 +42,7 @@ describe("the background tasks of a session", () => {
 			["bash", "stopped", null],
 			["gh", "err", 1],
 			["pnpm", "ok", 0],
+			["tail", "stopped", null],
 		]);
 		expect(tasks.find((t) => t.target === "pnpm")).toMatchObject({ startedAt: T0 + 100, endedAt: T0 + 9_000, eventId: "tool:a" });
 	});
