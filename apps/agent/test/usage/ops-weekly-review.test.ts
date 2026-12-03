@@ -42,6 +42,19 @@ describe("the weekly review", () => {
     expect(lines[1]).toBe("Bị revert: 1 · làm lại trong 72 giờ: 2 (tuần trước 0)");
   });
 
+  it("names the repositories whose ci was not checked", () => {
+    const lines = weeklyReview(
+      report({
+        work: [
+          { repoKey: REPO, day: day(END - 3 * DAY), aiCommits: 2, useful: 2, reverted: 0, reworked: 0, ciChecked: true },
+          { repoKey: "gitlabs.example.vn/team/panel", day: day(END - 3 * DAY), aiCommits: 3, useful: 3, reverted: 0, reworked: 0, ciChecked: false },
+        ],
+      }),
+      END,
+    );
+    expect(lines[0]).toBe("Việc có ích: 5/5 commit (chưa kiểm CI ở team/panel: chưa bị revert là tính có ích) · — việc mỗi 10% hạn mức 7 ngày (tuần trước —) · hạn mức đã dùng 0%");
+  });
+
   it("proposes at most two fixes: costly over 5% of the week's cost, or 3 weeks in a row", () => {
     const days = [{ repoKey: REPO, day: day(END - 2 * DAY), input: 0, cacheRead: 0, cacheWrite: 0, output: 0, mainTurns: 10, subagentTurns: 0, sessions: 1, appTurns: 0, meanContext: 0, medianContext: 0, p90Context: 0 }];
     const modelDays = [{ repoKey: REPO, day: day(END - 2 * DAY), model: "m", input: 0, cacheRead: 0, cacheWrite: 0, output: 0, mainTurns: 10, subagentTurns: 0, costUsd: 100, priced: true }];

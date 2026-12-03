@@ -52,7 +52,7 @@ export const viMachines = {
 			work: "Việc có ích / 10% hạn mức",
 			workHint: (useful: string, commits: string, quota: string, before: string) => `7 ngày qua: ${useful}/${commits} commit của AI lên main, ci xanh, không bị revert; đã dùng ${quota}% hạn mức 7 ngày. 7 ngày trước: ${before}.`,
 			workRework: (reverted: string, reworked: string) => `Bị revert ${reverted}, làm lại trong 72 giờ ${reworked}.`,
-			workNoCi: "Có repo chưa kiểm được ci (không phải GitHub hoặc máy chưa đăng nhập gh).",
+			workNoCi: (repos: string) => `Chưa kiểm CI${repos ? ` ở ${repos}` : ""} (không phải GitHub hoặc máy chưa đăng nhập gh): ở đó commit chưa bị revert là tính có ích.`,
 			workRepos: (list: string) => `Theo repo: ${list}.`,
 			title: "Tổng quan 30 ngày",
 			vsPrevious: "so với 30 ngày trước đó",
@@ -82,6 +82,9 @@ export const viMachines = {
 			dayTotal: (day: string, value: string) => `${day}: ${value}`,
 		},
 		where: {
+			noCi: "chưa kiểm CI",
+			useful: "Việc có ích",
+			usefulHint: "Việc có ích mỗi 10% hạn mức 7 ngày · commit có ích / commit của AI lên main trong 30 ngày (ci xanh, không bị revert).",
 			title: "Tiêu vào đâu",
 			repos: "Dự án",
 			models: "Model",

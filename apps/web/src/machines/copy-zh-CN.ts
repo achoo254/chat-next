@@ -46,7 +46,7 @@ export const zhCNMachines: MachinesCopy = {
 			work: "有效工作 / 每 10% 额度",
 			workHint: (useful, commits, quota, before) => `最近 7 天：AI 在 main 上的 ${commits} 个提交中有 ${useful} 个 ci 通过且未被回滚；已用 7 天额度的 ${quota}%。之前 7 天：${before}。`,
 			workRework: (reverted, reworked) => `被回滚 ${reverted}，72 小时内返工 ${reworked}。`,
-			workNoCi: "部分仓库无法检查 ci（不在 GitHub，或电脑上未登录 gh）。",
+			workNoCi: (repos) => `未检查 CI${repos ? `（${repos}）` : ""}（不在 GitHub，或电脑上未登录 gh）：那里未被回滚的提交即算有效。`,
 			workRepos: (list) => `按仓库：${list}。`,
 			title: "最近 30 天",
 			vsPrevious: "与之前 30 天相比",
@@ -76,6 +76,9 @@ export const zhCNMachines: MachinesCopy = {
 			dayTotal: (day, value) => `${day}：${value}`,
 		},
 		where: {
+			noCi: "未检查 CI",
+			useful: "有效工作",
+			usefulHint: "每 10% 的 7 天额度的有效工作 · 30 天内 AI 在 main 上的有效提交 / 全部提交（ci 通过，未被回滚）。",
 			title: "用在哪里",
 			repos: "项目",
 			models: "模型",

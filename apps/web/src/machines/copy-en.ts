@@ -46,7 +46,7 @@ export const enMachines: MachinesCopy = {
 			work: "Useful work / 10% of plan usage",
 			workHint: (useful, commits, quota, before) => `Last 7 days: ${useful} of ${commits} AI commits on main, green ci, not reverted; ${quota}% of 7-day plan usage. The 7 days before: ${before}.`,
 			workRework: (reverted, reworked) => `Reverted ${reverted}, reworked within 72 hours ${reworked}.`,
-			workNoCi: "Some repositories' ci could not be checked (not on GitHub, or gh not signed in on the machine).",
+			workNoCi: (repos) => `CI not checked${repos ? ` in ${repos}` : ""} (not on GitHub, or gh not signed in on the machine): there a commit not reverted counts as useful.`,
 			workRepos: (list) => `By repository: ${list}.`,
 			title: "Last 30 days",
 			vsPrevious: "against the 30 days before",
@@ -76,6 +76,9 @@ export const enMachines: MachinesCopy = {
 			dayTotal: (day, value) => `${day}: ${value}`,
 		},
 		where: {
+			noCi: "CI not checked",
+			useful: "Useful work",
+			usefulHint: "Useful work per 10% of 7-day plan usage · useful of the AI's commits on main over 30 days (green ci, not reverted).",
 			title: "Where it went",
 			repos: "Projects",
 			models: "Models",
