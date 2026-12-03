@@ -4,6 +4,7 @@
 import type { SharedContact, SharedLocation } from "@achoo254/chat-core";
 import { useScreensCopy } from "../copy/use-screens-copy.ts";
 import { CopyButton } from "./parts.tsx";
+import "./shared-card.css";
 
 /** OpenStreetMap at the point, zoomed to a street. */
 export function mapUrl(location: SharedLocation): string {

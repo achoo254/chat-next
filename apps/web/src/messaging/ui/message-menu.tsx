@@ -55,6 +55,8 @@ function canSeeReaders(message: StoredMessage, chat: Chat | null, selfId: number
 
 function canEdit(message: StoredMessage, selfId: number, limits: Limits | null): boolean {
 	if (message.fromId !== selfId || message.text === "" || message.forward !== null || message.action !== null) return false;
+	// A shared place or contact has no caption to edit (the server refuses it).
+	if (message.location !== undefined || message.contact !== undefined) return false;
 	if (limits === null || limits.editTimeLimit === 0) return true;
 	return Date.now() / 1000 - message.date <= limits.editTimeLimit;
 }

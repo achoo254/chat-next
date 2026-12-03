@@ -1,0 +1,5 @@
+/* A shared place or contact card: the link preview's look (messaging.css, .lp.share-card),
+   with its own links inside. Loaded with the cards' chunk, not at startup. */
+.share-card .share-coords { font-size: 0.75rem; color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
+.share-card .share-phone { display: flex; align-items: center; gap: var(--space-1); }
+.share-card a.share-action { justify-self: start; font-size: 0.875rem; font-weight: 600; color: var(--c-primary); }

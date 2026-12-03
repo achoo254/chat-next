@@ -382,7 +382,7 @@ const HISTORY: Partial<Record<HistoryVisibility, boolean>> = {
 function topicTopText(m: WireMessage): string {
 	if (m.poll !== undefined) return `📊 ${m.poll.question}`;
 	if (m.text !== "") return m.text;
-	if (m.location !== undefined) return `📍 ${m.location.title}`.trimEnd();
+	if (m.location !== undefined) return `📍 ${m.location.title || `${m.location.latitude.toFixed(5)}, ${m.location.longitude.toFixed(5)}`}`;
 	if (m.contact !== undefined) return `👤 ${m.contact.name || m.contact.phone}`;
 	return "";
 }

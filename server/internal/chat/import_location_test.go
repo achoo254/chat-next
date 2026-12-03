@@ -90,3 +90,27 @@ func TestWithCardTextWritesOutASharedPlaceOrContactAfterTheText(t *testing.T) {
 		}
 	}
 }
+
+func TestWithoutCardTextTakesBackOnlyTheCardWrittenOut(t *testing.T) {
+	m := &appv1.Message{Contact: &appv1.SharedContact{Name: "Lan", Phone: "0912"}}
+	card := withCardText("", m)
+	if text, ents := withoutCardText(card, []*appv1.MessageEntity{{Offset: 0, Length: 3}}, m); text != "" || ents != nil {
+		t.Fatalf("card alone = %q %v", text, ents)
+	}
+	bold := &appv1.MessageEntity{Type: appv1.EntityType_ENTITY_TYPE_BOLD, Offset: 0, Length: 4}
+	inCard := &appv1.MessageEntity{Type: appv1.EntityType_ENTITY_TYPE_CODE, Offset: 10, Length: 4}
+	text, ents := withoutCardText("chào\n\n"+card, []*appv1.MessageEntity{bold, inCard}, m)
+	if text != "chào" || len(ents) != 1 || ents[0] != bold {
+		t.Fatalf("text and card = %q %v", text, ents)
+	}
+	// Text the user changed in the other app stays as it is.
+	if text, ents := withoutCardText("khác hẳn", []*appv1.MessageEntity{bold}, m); text != "khác hẳn" || len(ents) != 1 {
+		t.Fatalf("other text = %q %v", text, ents)
+	}
+}
+
+func TestCleanLineDropsControlsAndBidiOverrides(t *testing.T) {
+	if got := cleanLine("Lan\u202e nauy\u0085Ng\u2066x\u2069"); got != "Lan nauy Ngx" {
+		t.Fatalf("cleanLine = %q", got)
+	}
+}

@@ -5,6 +5,7 @@ import { ChatType } from "@achoo254/chat-proto/chats";
 import { toMessage } from "../src/protocol/map.ts";
 import { putMessage, WriteBatch } from "../src/repo/writes.ts";
 import { rowToMessage } from "../src/repo/rows.ts";
+import { recallMessages } from "../src/purge/index.ts";
 import { FakeServer } from "./support/fake-server.ts";
 import { dbName, settle, startTestApp } from "./support/harness.ts";
 import { MemorySqlFactory } from "./support/node-sql.ts";
@@ -54,6 +55,13 @@ describe("shared places and contacts", () => {
 		const back = rowToMessage(values);
 		expect(back.location).toEqual(venue);
 		expect(back.contact).toEqual(contact);
+
+		// A recalled message keeps neither the place nor the number on the device.
+		const recall = new WriteBatch();
+		recallMessages(recall, chat, [seq], self);
+		for (const statement of recall.statements) db.prepare(statement.sql).run(...(statement.params ?? []));
+		const gone = db.prepare("SELECT location, contact FROM messages WHERE chat_id = ? AND seq = ?").get(chat, seq);
+		expect(gone).toEqual({ location: null, contact: null });
 		await core.close();
 	});
 });

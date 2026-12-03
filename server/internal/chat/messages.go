@@ -857,9 +857,12 @@ func (s *Service) EditMessage(ctx context.Context, me int64, req *appv1.EditMess
 		if content.GetPoll() != nil {
 			return errInvalid("a poll cannot be edited")
 		}
-		if content.GetMedia() != nil || sharesCard(content) {
-			// Captions (and the text of a shared place or contact) have their own
-			// limit and never get a link preview.
+		// Telegram gives a place or contact no caption to edit, so neither does Chat.
+		if sharesCard(content) {
+			return errInvalid("a shared place or contact cannot be edited")
+		}
+		if content.GetMedia() != nil {
+			// Captions have their own limit and never get a link preview.
 			if _, _, err := s.validateCaption(text, ents); err != nil {
 				return err
 			}
@@ -868,7 +871,7 @@ func (s *Service) EditMessage(ctx context.Context, me int64, req *appv1.EditMess
 			return errInvalid("message text is empty")
 		}
 		if m.Text == text && proto.Equal(&appv1.Message{Entities: content.GetEntities()}, &appv1.Message{Entities: ents}) &&
-			(content.GetMedia() != nil || sharesCard(content) || req.GetNoLinkPreview() == (content.GetLinkPreview() == nil)) {
+			(content.GetMedia() != nil || req.GetNoLinkPreview() == (content.GetLinkPreview() == nil)) {
 			edited = m
 			return nil
 		}

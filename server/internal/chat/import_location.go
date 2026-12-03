@@ -7,6 +7,8 @@ import (
 	"unicode/utf8"
 
 	appv1 "app.local/server/gen/app/v1"
+	"app.local/server/internal/entities"
+	"google.golang.org/protobuf/proto"
 )
 
 // Limits of a shared place or contact card another app sent; longer text is cut.
@@ -72,13 +74,17 @@ func cleanPhone(s string) string {
 	return kept
 }
 
-// cleanLine drops invalid UTF-8 and control characters and collapses white
-// space, so a name reads as one line.
+// cleanLine drops invalid UTF-8, control characters and bidi overrides (which
+// would make a name read other than it is) and collapses white space, so a name
+// reads as one line.
 func cleanLine(s string) string {
 	s = strings.ToValidUTF8(s, "")
 	s = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
+		switch {
+		case r < 0x20 || (r >= 0x7f && r <= 0x9f):
 			return ' '
+		case (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069):
+			return -1
 		}
 		return r
 	}, s)
@@ -145,4 +151,35 @@ func joinNonEmpty(sep string, parts ...string) string {
 		}
 	}
 	return strings.Join(kept, sep)
+}
+
+// withoutCardText is text without the shared place or contact of m that
+// withCardText wrote after it, and the entities that still fit; text and ents
+// as they are when it does not end with that card.
+func withoutCardText(text string, ents []*appv1.MessageEntity, m *appv1.Message) (string, []*appv1.MessageEntity) {
+	card := withCardText("", m)
+	switch {
+	case text == card:
+		return "", nil
+	case strings.HasSuffix(text, "\n\n"+card):
+		text = strings.TrimSuffix(text, "\n\n"+card)
+	default:
+		return text, ents
+	}
+	n := int32(entities.CodePointLength(text))
+	kept := ents[:0:0]
+	for _, e := range ents {
+		if e.GetOffset()+e.GetLength() <= n {
+			kept = append(kept, e)
+		}
+	}
+	return text, kept
+}
+
+// withoutCard is m without its shared place or contact, to tell an edit of what
+// a message says from a live location's new point.
+func withoutCard(m *appv1.Message) *appv1.Message {
+	c := proto.CloneOf(m)
+	c.Location, c.Contact = nil, nil
+	return c
 }

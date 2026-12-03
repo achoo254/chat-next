@@ -64,7 +64,13 @@ func TestSharedPlacesAndContactsComeAsCardsAndALiveLocationMovesWithItsEdits(t *
 	e.eventually(func() bool { return proto.Equal(e.contentOf(chatID, "2").GetLocation(), wantMoved) },
 		func() string {
 			return fmt.Sprintf("live location = %v, want %v", e.contentOf(chatID, "2").GetLocation(), wantMoved)
-		})
+		}) // A new point is not an edit of what the message says.
+	var edited bool
+	if err := e.st.Pool().QueryRow(context.Background(), `
+		SELECT m.edit_date IS NOT NULL FROM messages m JOIN external_messages x ON x.chat_id = m.chat_id AND x.seq = m.seq
+		WHERE m.chat_id = $1 AND x.external_msg_id = '2'`, chatID).Scan(&edited); err != nil || edited {
+		t.Fatalf("a live location's move marked it edited (err %v)", err)
+	}
 }
 
 func TestASharedPlaceCopiedIntoASyncedChatGoesOutAsTextWithAMapLink(t *testing.T) {
@@ -101,4 +107,25 @@ func TestASharedPlaceCopiedIntoASyncedChatGoesOutAsTextWithAMapLink(t *testing.T
 	if got := e.fake.Sent()[0].Text; got != want {
 		t.Fatalf("sent text = %q, want %q", got, want)
 	}
+	copySeq := e.lastSeq(to)
+	e.waitOutbox(to, copySeq, "send", "sent")
+
+	// Telegram has no caption on a place: Chat does not edit one either.
+	if _, err := e.chat.EditMessage(ctx, e.owner, &appv1.EditMessageRequest{ChatId: to, Seq: copySeq, Text: "chú thích"}); err == nil {
+		t.Fatal("a shared place was edited")
+	}
+
+	// An edit of the copy in the other app brings the written-out card back as text:
+	// that part is the card, so Chat's message keeps no text.
+	var ext string
+	if err := e.st.Pool().QueryRow(ctx, `SELECT external_msg_id FROM external_messages WHERE chat_id = $1 AND seq = $2`, to, copySeq).Scan(&ext); err != nil {
+		t.Fatal(err)
+	}
+	echo := bridge.Message{Conversation: "g1", ID: ext, From: bridge.Participant{ID: "self", IsSelf: true}, Text: want, Date: e.at(5), Version: 2}
+	e.fake.Push(bridge.Event{Edit: &bridge.Edit{Message: echo}})
+	again := e.msg("m4", lan, "sau sửa", 6)
+	e.fake.Push(bridge.Event{Message: &again})
+	// Edits apply in order, so once the next message is in, the echo was taken:
+	// the copy still has no text.
+	e.waitTexts(to, []string{"tin 1", "tin 2", "sau sửa"})
 }

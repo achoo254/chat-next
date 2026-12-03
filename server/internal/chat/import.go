@@ -378,7 +378,11 @@ func (it *ImportTx) Edit(ctx context.Context, seq int64, msg ImportMessage) (boo
 		content.Poll = old.GetPoll()
 	}
 	// A live location moves with each edit; an edit that does not carry the
-	// place or contact keeps the one the message has.
+	// place or contact keeps the one the message has. A card Chat sent out as
+	// text comes back in the edit's text: that part is the card, not text.
+	if !sharesCard(msg.Content) && sharesCard(&old) {
+		text, content.Entities = withoutCardText(text, content.GetEntities(), &old)
+	}
 	if msg.Content.GetLocation() == nil {
 		content.Location = old.GetLocation()
 	}
@@ -389,7 +393,9 @@ func (it *ImportTx) Edit(ctx context.Context, seq int64, msg ImportMessage) (boo
 	if m.Text == text && sameContent(m.Content, content) {
 		return false, nil
 	}
-	if err := it.t.rewriteMessage(ctx, it.c, 0, m, text, content, true, false); err != nil {
+	// A live location's new point is not an edit of what the message says.
+	edited := m.Text != text || !proto.Equal(withoutCard(&old), withoutCard(content))
+	if err := it.t.rewriteMessage(ctx, it.c, 0, m, text, content, edited, false); err != nil {
 		return false, err
 	}
 	if msg.OwnerMention != MentionUnknown {

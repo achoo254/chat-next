@@ -467,10 +467,6 @@ a.lp:hover { background: color-mix(in srgb, var(--c-primary-solid) 12%, transpar
 .bubble a.lp.has-thumb, a.lp.has-thumb { grid-template-columns: minmax(0, 1fr) auto; }
 .lp.has-thumb > :not(.thumb) { grid-column: 1; }
 .lp .thumb { position: relative; grid-column: 2; grid-row: 1 / span 3; width: 64px; height: 64px; border-radius: var(--radius-xs); overflow: hidden; background: var(--c-surface-subtle); }
-/* A shared place or contact card: the link preview's look, with its own links inside. */
-.share-card .share-coords { font-size: 0.75rem; color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
-.share-card .share-phone { display: flex; align-items: center; gap: var(--space-1); }
-.share-card a.share-action { justify-self: start; font-size: 0.875rem; font-weight: 600; color: var(--c-primary); }
 /* Media in messages (R3): boxes keep their size while the media chunk loads (media/media.css). */
 .bubble.media { padding: var(--space-1); }
 .bubble.media > p, .bubble.media > .who, .bubble.media > .fwd, .bubble.media > .reply { margin-left: var(--space-2); margin-right: var(--space-2); }
