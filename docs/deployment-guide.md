@@ -345,7 +345,7 @@ HTML thô, renderer theo danh sách cho phép, bluemonday). Chủ tài liệu c�
   `/assets/…`, `/favicon.svg` của nó lấy từ bản build của `kb-next` (`/var/www/kb/current/apps/web/dist`), thiếu tệp thì về app
   (`/assets/share.css`). `/mcp` và `/.well-known/oauth-protected-resource(/mcp)` cũ trả 410 JSON `{"error":"moved"}`. `kb-next`
   không còn cài conf này; bước kiểm deploy của nó gọi `/offline-migration.html`.
-- **Trình xem Office** (`server/internal/kb/share/viewer.go`, đang **tắt**): `KB_OFFICE_VIEWER_ORIGIN=https://kb-view.hoandat.io.vn`
+- **Trình xem Office** (`server/internal/kb/share/viewer.go`, **bật từ 03/12/2026**): `KB_OFFICE_VIEWER_ORIGIN=https://kb-view.hoandat.io.vn`
   (cần `KB_SHARE_ORIGIN`, host khác Chat và trang chia sẻ; tên miền đăng ký riêng). Bật thì trang bài có tệp Word, Excel, PowerPoint
   thêm link «Xem tệp» tới `/v/<vé>` (trên host chia sẻ, vé 15 phút): trang không script, CSP `frame-src <host xem>/o/`, nút tải và
   một khung `sandbox="allow-scripts"`. Host xem chỉ có `/o/<vé>` (khung chạy Silurus, origin `null`, CSP riêng từng vé chỉ cho
