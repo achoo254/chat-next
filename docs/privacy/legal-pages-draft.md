@@ -4,7 +4,7 @@
 
 Ba trang mở được khi chưa đăng nhập (router `matchLegal` trong [`apps/web/src/router.tsx`](../../apps/web/src/router.tsx), hiển thị trước bước kiểm phiên ở [`apps/web/src/app.tsx`](../../apps/web/src/app.tsx)). nginx không cần sửa: `location /` của [`infra/chat/nginx/chat.hoandat.com.conf`](../../infra/chat/nginx/chat.hoandat.com.conf) đã `try_files $uri /index.html`, và service worker coi mọi lần mở trang cùng origin là trang của app ([`shell-routes.ts`](../../apps/web/src/sw/shell-routes.ts)). Có link ở màn hình đăng nhập và ở Cài đặt (mở tab mới). `/delete-account` dùng được làm URL xoá tài khoản khai cho kho ứng dụng.
 
-Văn bản: [`apps/web/src/screens/legal/legal-copy.ts`](../../apps/web/src/screens/legal/legal-copy.ts) (vi, en). Các dòng "Điều gì xảy ra" khi xoá tài khoản: [`apps/web/src/i18n/account-deletion.ts`](../../apps/web/src/i18n/account-deletion.ts). Tên app, domain, host IdP lấy từ `brand.config.json`. Câu về dịch vụ push dùng chung với tab Cài đặt › Quyền riêng tư: [`apps/web/src/i18n/push-services.ts`](../../apps/web/src/i18n/push-services.ts). Sửa một sự thật thì sửa cả bảng dưới, file nguồn và `legal-copy.ts`.
+Văn bản: [`apps/web/src/screens/legal/legal-copy.ts`](../../apps/web/src/screens/legal/legal-copy.ts) (vi, en, zh-CN). Các dòng "Điều gì xảy ra" khi xoá tài khoản: [`apps/web/src/i18n/account-deletion.ts`](../../apps/web/src/i18n/account-deletion.ts). Tên app, domain, host IdP lấy từ `brand.config.json`. Câu về dịch vụ push dùng chung với tab Cài đặt › Quyền riêng tư: [`apps/web/src/i18n/push-services.ts`](../../apps/web/src/i18n/push-services.ts). Sửa một sự thật thì sửa cả bảng dưới, file nguồn và `legal-copy.ts`.
 
 ## Thông tin vận hành
 
@@ -49,6 +49,10 @@ Email liên hệ, vị trí máy chủ và Cloudflare là sự thật của dị
 | Bot chỉ gửi hàng loạt cho người đã bắt đầu bot | data-inventory.md, dòng `bot_bulk_jobs` |
 | Mini App là trang của người tạo bot, app hiện tên miền | [`apps/web/src/messaging/bots/mini-app.tsx`](../../apps/web/src/messaging/bots/mini-app.tsx) (`ma-origin`); CSP `frame-src https:` trong conf nginx |
 | Bản sao chat trong trình duyệt không mã hoá, tách theo tài khoản, xoá khi đăng xuất | [ADR 0009](../adr/0009-local-storage.md) |
+| Knowledge: tài liệu, phiên bản, tệp kèm chữ trích để tìm, bộ sưu tập, thẻ, trí nhớ AI, link chia sẻ; giữ tới khi người dùng xoá, thùng rác 30 ngày (thêm 03/12/2026, khi KB cũ đã gỡ và Knowledge là chỗ duy nhất) | data-inventory.md, dòng "Knowledge Base" và "Tệp của Knowledge Base"; `KB_TIKA_URL` trong [`config.go`](../../server/internal/config/config.go) |
+| Tài liệu chia sẻ mở ở `kb.<domain>` cho ai có link, không cần đăng nhập; tắt link thì thôi mở; công cụ tìm kiếm chỉ đưa vào khi chủ cho phép, mặc định không | data-inventory.md, dòng "Trang chia sẻ và trình xem Office"; [`server/internal/kb/share/site.go`](../../server/internal/kb/share/site.go) (`noindex`, sitemap) |
+| Người xem tệp Office được chia sẻ mở trong trình xem ở tên miền riêng, qua link ngắn hạn; log ghi IP, trình duyệt và thời điểm, mã trong link đã che | [deployment-guide.md](../deployment-guide.md) mục «Trình xem Office»; `log_format` trong [`kb.hoandat.com.conf`](../../infra/chat/nginx/kb.hoandat.com.conf) và [`kb-view.hoandat.io.vn.conf`](../../infra/chat/nginx/kb-view.hoandat.io.vn.conf) |
+| Trình sửa Office xử lý tệp trong trình duyệt, tệp không gửi lên máy chủ của trình sửa | [kb-office.md](../kb-office.md) mục «Trong Chat» và «Giao thức nhúng» |
 | Cài đặt quyền riêng tư (ai thấy, ai tìm, ai thêm vào nhóm, ai nhắn) | `PrivacySettings` trong settings-extra.tsx |
 | Xem và đăng xuất các thiết bị đang đăng nhập: mục "Nơi đang đăng nhập" ở `auth.<domain>/account` (app không có trang phiên riêng) | [ADR 0006](../adr/0006-sign-in-and-chat-sessions.md) (ghi chú 13/11/2026); `brand.sessionsUrl` trong [`brand.ts`](../../apps/web/src/brand.ts) |
 | Xoá tài khoản bất cứ lúc nào ở `auth.<domain>/account`, dữ liệu chat xoá theo ngay | [ADR 0016](../adr/0016-account-deletion-at-idp.md); data-inventory.md "Quyền của người dùng" |
@@ -75,7 +79,7 @@ Email liên hệ, vị trí máy chủ và Cloudflare là sự thật của dị
 | Khẳng định | Nguồn |
 |---|---|
 | Các bước: mở trang tài khoản ở IdP, mục Xoá tài khoản; app chat không có nút xoá riêng | ADR 0016; link `brand.deleteAccountUrl` (`/account#account-delete`) trong `brand.ts` |
-| Bốn dòng "Điều gì xảy ra": xoá ngay cùng dữ liệu mọi app, không huỷ được; dữ liệu chat bị xoá; nhóm/kênh chuyển chủ; tin đã gửi cho người khác còn, từ "Tài khoản đã xoá" | `account-deletion.ts`; ADR 0016; ADR 0018 của `auth-next` |
+| Bốn dòng "Điều gì xảy ra": xoá ngay cùng dữ liệu mọi app, không huỷ được; dữ liệu chat bị xoá, kể cả tài liệu và tệp Knowledge (tắt chia sẻ trước, data-inventory.md dòng "Knowledge Base"); nhóm/kênh chuyển chủ; tin đã gửi cho người khác còn, từ "Tài khoản đã xoá" | `account-deletion.ts`; ADR 0016; ADR 0018 của `auth-next` |
 | Mọi thiết bị đăng xuất | `privacy.DeleteIdPAccount` (thu hồi mọi phiên); data-inventory.md "Quyền của người dùng" |
 | Sao lưu còn tối đa 14 ngày; báo cáo và nhật ký kiểm duyệt được giữ | data-inventory.md |
 | "Không đăng nhập được?": gửi yêu cầu tới email liên hệ | Mục "Thông tin vận hành" |

@@ -40,9 +40,11 @@ export interface LegalCopy {
 }
 
 /** When the text last changed (shown on every page). */
-export const LEGAL_UPDATED = { vi: "13/11/2026", en: "13 November 2026", "zh-CN": "2026年11月13日" } as const;
+export const LEGAL_UPDATED = { vi: "03/12/2026", en: "3 December 2026", "zh-CN": "2026年12月3日" } as const;
 
 const { appName, domain, webHost, idpHost, deleteAccountUrl } = brand;
+/** Where documents shared from Knowledge open (Chat's share site). */
+const shareHost = `kb.${domain}`;
 
 /**
  * The operator's contact for privacy, terms and deletion requests. Its
@@ -78,6 +80,7 @@ const vi: LegalCopy = {
 						"Góp ý bạn gửi, với email và số điện thoại trong đó đã được che.",
 						"Báo cáo bạn gửi về một tin, một người hoặc một chat.",
 						"Lỗi kỹ thuật của trình duyệt (đã che email), để sửa lỗi; không gắn với tài khoản của bạn.",
+						"Knowledge: tài liệu và mọi phiên bản của chúng, tệp bạn tải lên (cùng chữ trích từ tệp để tìm), bộ sưu tập, thẻ, trí nhớ AI và link chia sẻ bạn tạo.",
 					],
 				},
 				{
@@ -103,6 +106,7 @@ const vi: LegalCopy = {
 					items: [
 						`Hồ sơ, danh bạ, cài đặt và góp ý: tới khi bạn xoá tài khoản ${domain}.`,
 						"Tin nhắn: tới khi tin bị thu hồi hoặc chat bị xoá.",
+						"Tài liệu Knowledge và tệp của chúng: tới khi bạn xoá; thùng rác giữ 30 ngày rồi xoá hẳn.",
 						"File: tới khi không còn tin nào dùng, rồi thêm 1 ngày.",
 						"Phiên đăng nhập trên web: hết hạn sau 30 ngày không dùng, dài nhất 90 ngày.",
 						"Chi tiết ai đã đọc tin: 7 ngày. Log đồng bộ giữa thiết bị: 30 ngày.",
@@ -127,6 +131,16 @@ const vi: LegalCopy = {
 						"Cài đặt quyền riêng tư áp dụng cho cả bot: bot không thấy được những gì bạn đã ẩn.",
 						"Bot chỉ gửi tin hàng loạt cho người đã bắt đầu bot đó.",
 						"Mini App là trang web của người tạo bot, mở trong app; app hiện tên miền của trang. Trang đó thấy những gì bạn làm trong nó.",
+					],
+				},
+				{
+					title: "Tài liệu chia sẻ từ Knowledge",
+					items: [
+						`Tài liệu bạn chia sẻ mở ở ${shareHost} cho bất kỳ ai có link, không cần đăng nhập. Bạn tắt link lúc nào thì trang đó thôi mở.`,
+						"Công cụ tìm kiếm chỉ đưa trang vào kết quả khi bạn cho phép; mặc định là không.",
+						"Người xem tệp Word, Excel hoặc PowerPoint được chia sẻ mở tệp trong một trình xem ở tên miền riêng, qua link chỉ dùng được trong thời gian ngắn.",
+						"Máy chủ ghi địa chỉ IP, trình duyệt và thời điểm của mỗi lượt xem; mã trong link được che trước khi ghi.",
+						"Khi bạn mở tệp Office trong Knowledge, trình sửa xử lý tệp ngay trong trình duyệt của bạn; tệp không gửi lên máy chủ của trình sửa.",
 					],
 				},
 				{
@@ -282,6 +296,7 @@ const en: LegalCopy = {
 						"Feedback you send, with emails and phone numbers in it masked.",
 						"Reports you send about a message, a person or a chat.",
 						"Technical errors in the browser (emails masked), to fix bugs; not tied to your account.",
+						"Knowledge: your documents and all their versions, the files you upload (with the text taken from them for search), collections, tags, AI memory and the share links you make.",
 					],
 				},
 				{
@@ -307,6 +322,7 @@ const en: LegalCopy = {
 					items: [
 						`Profile, contacts, settings and feedback: until you delete your ${domain} account.`,
 						"Messages: until they are unsent or the chat is deleted.",
+						"Knowledge documents and their files: until you delete them; the trash keeps them 30 days, then deletes them for good.",
 						"Files: until no message uses them, plus 1 day.",
 						"Web sessions: end after 30 days unused, 90 days at most.",
 						"Who read each message: 7 days. Sync logs between devices: 30 days.",
@@ -331,6 +347,16 @@ const en: LegalCopy = {
 						"Privacy settings apply to bots too: a bot cannot see what you have hidden.",
 						"A bot sends bulk messages only to people who started it.",
 						"A Mini App is the bot maker's website, opened in the app with its domain shown. That site sees what you do in it.",
+					],
+				},
+				{
+					title: "Documents shared from Knowledge",
+					items: [
+						`A document you share opens at ${shareHost} for anyone with the link, without signing in. When you turn the link off, the page stops opening.`,
+						"Search engines list the page only if you allow it; by default they do not.",
+						"People viewing a shared Word, Excel or PowerPoint file open it in a viewer on a separate domain, through a link that works only for a short time.",
+						"The server records the IP address, browser and time of each view; the code in the link is masked before it is recorded.",
+						"When you open an Office file in Knowledge, the editor handles the file inside your browser; the file is not sent to the editor's server.",
 					],
 				},
 				{
@@ -481,6 +507,7 @@ const zhCN: LegalCopy = {
 						"你发送的反馈，其中的电子邮箱和电话号码会被遮盖。",
 						"你针对某条消息、某个人或某个聊天提交的举报。",
 						"浏览器中的技术错误（电子邮箱已遮盖），用于修复问题；不与你的账号关联。",
+						"Knowledge：你的文档及其所有版本、你上传的文件（以及为搜索而从文件中提取的文字）、收藏集、标签、AI 记忆和你创建的分享链接。",
 					],
 				},
 				{
@@ -506,6 +533,7 @@ const zhCN: LegalCopy = {
 					items: [
 						`个人资料、联系人、设置和反馈：直到你删除 ${domain} 账号。`,
 						"消息：直到被撤回或聊天被删除。",
+						"Knowledge 文档及其文件：直到你删除；回收站保留 30 天后彻底删除。",
 						"文件：直到不再有消息使用它们，再加 1 天。",
 						"网页会话：30 天未使用即结束，最长 90 天。",
 						"每条消息的已读人员：7 天。设备间同步日志：30 天。",
@@ -530,6 +558,16 @@ const zhCN: LegalCopy = {
 						"隐私设置同样适用于机器人：机器人看不到你已隐藏的内容。",
 						"机器人只会向启动过它的人群发消息。",
 						"Mini App 是机器人创建者的网站，在应用内打开并显示其域名。该网站能看到你在其中的操作。",
+					],
+				},
+				{
+					title: "从 Knowledge 分享的文档",
+					items: [
+						`你分享的文档在 ${shareHost} 上打开，任何拥有链接的人无需登录即可查看。你关闭链接后，该页面即无法再打开。`,
+						"只有在你允许时，搜索引擎才会收录该页面；默认不收录。",
+						"查看被分享的 Word、Excel 或 PowerPoint 文件的人，会在一个独立域名上的查看器中打开文件，所用链接只在短时间内有效。",
+						"服务器会记录每次查看的 IP 地址、浏览器和时间；链接中的代码在记录前会被遮盖。",
+						"你在 Knowledge 中打开 Office 文件时，编辑器在你的浏览器内处理该文件；文件不会发送到编辑器的服务器。",
 					],
 				},
 				{
