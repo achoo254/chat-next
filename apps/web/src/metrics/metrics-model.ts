@@ -65,6 +65,18 @@ export function daysBetween(a: Day, b: Day): number {
 	return Math.round((utc(b).getTime() - utc(a).getTime()) / 86_400_000);
 }
 
+/**
+ * Whether the period of kind `period` starting at `start` (YYYY-MM-DD) is
+ * still running on `today`. The server then compares it like for like: the
+ * period before and a year before only up to the same day (ADR 0036).
+ */
+export function periodRunning(start: string, period: MetricPeriod, today: Day): boolean {
+	const d = parseDay(start);
+	if (d === null) return false;
+	const next = shiftPeriod(d, period === "point" ? "day" : period, 1);
+	return daysBetween(d, today) >= 0 && daysBetween(today, next) > 0;
+}
+
 /** A decimal shown in the locale's digits with at most 2 fraction digits, then its unit. */
 export function formatValue(value: string, unit: string, locale: string): string {
 	if (value === "") return "—";

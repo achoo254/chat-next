@@ -16,11 +16,18 @@ import (
 // when their reason appears and closed when it is gone:
 //
 //   - silence: a source (not paused) has had no item for longer than its
-//     silence_after, or, when that is unset, twice the median gap between
-//     its latest items (it needs minSilenceItems items to have one).
+//     silence_after, or, when that is unset, twice its cadence: the median
+//     gap between its latest items read into values (status read), where
+//     items less than silenceBatch apart count as one batch (a bot posting
+//     several reports at once), and never less than silenceFloor. Items it
+//     did not read (ignored, unmatched, duplicates) never set the cadence;
+//     a source needs minSilenceItems read items and one gap between
+//     batches to have one, else it never goes silent.
 //   - swing: the latest period of a metric moved from the period before by
 //     its swing_threshold percent or more (a previous 0 is "new", never a
-//     swing; point metrics have no periods to compare).
+//     swing; point metrics have no periods to compare). A latest period
+//     still running has no like-for-like base (its value is to date, the
+//     one before is whole), so it never swings until it is over.
 //   - template_error: the latest templateErrorRun items of a source that a
 //     template recognised were all unmatched (or read in a unit that does
 //     not convert).
@@ -30,7 +37,9 @@ import (
 
 const (
 	minSilenceItems  = 3
-	silenceSample    = 21
+	silenceSample    = 200
+	silenceBatch     = time.Hour
+	silenceFloor     = 3 * time.Hour
 	templateErrorRun = 2
 )
 
@@ -115,7 +124,9 @@ func (s *Service) CheckAlerts(ctx context.Context, boardID int64) error {
 		}
 		var raw []byte
 		var paused bool
-		err := tx.QueryRow(ctx, `SELECT owner_id, settings, paused FROM metrics.boards WHERE id = $1`, boardID).Scan(&owner, &raw, &paused)
+		// The board before its sources, as every writer does (SetBinding
+		// holds it for update, then asks a source to read again).
+		err := tx.QueryRow(ctx, `SELECT owner_id, settings, paused FROM metrics.boards WHERE id = $1 FOR KEY SHARE`, boardID).Scan(&owner, &raw, &paused)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -128,7 +139,7 @@ func (s *Service) CheckAlerts(ctx context.Context, boardID int64) error {
 			if err := s.silenceAlerts(ctx, tx, boardID, settings.SilenceAlerts, want); err != nil {
 				return err
 			}
-			if err := swingAlerts(ctx, tx, boardID, want); err != nil {
+			if err := swingAlerts(ctx, tx, boardID, s.now(), want); err != nil {
 				return err
 			}
 			if err := templateAlerts(ctx, tx, boardID, want); err != nil {
@@ -194,10 +205,11 @@ func (s *Service) silenceAlerts(ctx context.Context, tx pgx.Tx, boardID int64, a
 		SELECT s.id, s.status, s.last_item_at, coalesce(extract(epoch FROM s.silence_after), 0)::float8,
 			coalesce((SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY g.gap) FROM (
 				SELECT extract(epoch FROM r.received_at - lag(r.received_at) OVER (ORDER BY r.received_at))::float8 AS gap
-				FROM (SELECT received_at FROM metrics.raw_items WHERE source_id = s.id AND status <> 'duplicate'
-					ORDER BY received_at DESC LIMIT $2) r) g WHERE g.gap IS NOT NULL), 0)::float8,
-			(SELECT count(*) FROM metrics.raw_items WHERE source_id = s.id AND status <> 'duplicate')
-		FROM metrics.sources s WHERE s.board_id = $1 AND NOT s.paused`, boardID, silenceSample)
+				FROM (SELECT received_at FROM metrics.raw_items WHERE source_id = s.id AND status = 'read'
+					ORDER BY received_at DESC LIMIT $2) r) g WHERE g.gap >= $3), 0)::float8,
+			(SELECT count(*) FROM (SELECT 1 FROM metrics.raw_items WHERE source_id = s.id AND status = 'read' LIMIT $4) n)
+		FROM metrics.sources s WHERE s.board_id = $1 AND NOT s.paused ORDER BY s.id`,
+		boardID, silenceSample, silenceBatch.Seconds(), minSilenceItems)
 	if err != nil {
 		return fmt.Errorf("metrics: silence: %w", err)
 	}
@@ -219,8 +231,8 @@ func (s *Service) silenceAlerts(ctx context.Context, tx pgx.Tx, boardID int64, a
 	now := s.now()
 	for _, v := range list {
 		limit := v.after
-		if limit <= 0 && v.items >= minSilenceItems {
-			limit = 2 * v.median
+		if limit <= 0 && v.items >= minSilenceItems && v.median > 0 {
+			limit = max(2*v.median, silenceFloor.Seconds())
 		}
 		silent := v.last != nil && limit > 0 && now.Sub(*v.last).Seconds() > limit
 		if silent && alert {
@@ -244,7 +256,7 @@ func (s *Service) silenceAlerts(ctx context.Context, tx pgx.Tx, boardID int64, a
 
 // swingAlerts adds the metrics of a board whose latest period moved past
 // their swing threshold.
-func swingAlerts(ctx context.Context, tx pgx.Tx, boardID int64, want map[alertKey]bool) error {
+func swingAlerts(ctx context.Context, tx pgx.Tx, boardID int64, now time.Time, want map[alertKey]bool) error {
 	list, err := boardMetrics(ctx, tx, boardID)
 	if err != nil {
 		return err
@@ -257,7 +269,7 @@ func swingAlerts(ctx context.Context, tx pgx.Tx, boardID int64, want map[alertKe
 		if err := tx.QueryRow(ctx, `SELECT max(period_start) FROM metrics.points WHERE metric_id = $1`, m.ID).Scan(&latest); err != nil {
 			return fmt.Errorf("metrics: latest period: %w", err)
 		}
-		if latest == nil {
+		if latest == nil || now.Before(bucketNext(bucketStart(*latest, m.Period), m.Period)) {
 			continue
 		}
 		prev := bucketStart(latest.Add(-time.Hour), m.Period)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"slices"
 	"time"
@@ -26,6 +27,12 @@ import (
 //   - The change from the period before and from a year before is a
 //     percentage, or "new" when the earlier value is 0; the year to date
 //     sums (or takes the last of) the periods from January 1.
+//   - A period still running compares like for like: the period before and
+//     the one a year before count only up to the same day offset as the
+//     latest value of this one (1–2 December against 1–2 November), so a
+//     summed metric sums the same days and a last-value one takes its value
+//     at that day. A metric whose own period is not finer than the period
+//     shown has no such base while it runs: no change then.
 
 var periodRank = map[string]int{"day": 0, "point": 0, "week": 1, "month": 2, "quarter": 3}
 
@@ -141,6 +148,45 @@ func rollUp(aggregate string, pts []pointRow, from, to time.Time) *big.Rat {
 	return out
 }
 
+// ownPeriod is the period a metric's values are counted in (a point by
+// its day).
+func ownPeriod(m Metric) string {
+	if m.Period == "point" {
+		return "day"
+	}
+	return m.Period
+}
+
+// daysToDate is how many days of the running period [start, end) of kind
+// period hold values: up to the end of the metric's own period holding its
+// latest value there (0 when there is none). ok is false when the metric's
+// own period is not finer than period: a running period then has no
+// like-for-like base.
+func daysToDate(m Metric, period string, start, end time.Time, pts []pointRow) (int, bool) {
+	own := ownPeriod(m)
+	if periodRank[own] >= periodRank[period] {
+		return 0, false
+	}
+	var latest *time.Time
+	for _, p := range pts {
+		if !p.start.Before(start) && p.start.Before(end) && (latest == nil || p.start.After(*latest)) {
+			latest = &p.start
+		}
+	}
+	if latest == nil {
+		return 0, true
+	}
+	until := earlier(bucketNext(bucketStart(*latest, own), own), end)
+	return int(math.Round(until.Sub(start).Hours() / 24)), true
+}
+
+func earlier(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
+}
+
 // refreshConflicts recomputes the conflicts of a metric for the periods
 // starting at starts (every period when starts is nil).
 func refreshConflicts(ctx context.Context, q querier, metricID int64, starts []time.Time) error {
@@ -217,7 +263,7 @@ func (s *Service) GetOverview(ctx context.Context, owner, boardID int64, view st
 			return err
 		}
 		for _, m := range list {
-			row, err := overviewRow(ctx, tx, m, view, at)
+			row, err := overviewRow(ctx, tx, m, view, at, s.now())
 			if err != nil {
 				return err
 			}
@@ -229,7 +275,7 @@ func (s *Service) GetOverview(ctx context.Context, owner, boardID int64, view st
 	return out, err
 }
 
-func overviewRow(ctx context.Context, q querier, m Metric, view string, at time.Time) (OverviewRow, error) {
+func overviewRow(ctx context.Context, q querier, m Metric, view string, at, now time.Time) (OverviewRow, error) {
 	period := view
 	if periodRank[m.Period] > periodRank[view] {
 		period = m.Period
@@ -255,8 +301,18 @@ func overviewRow(ctx context.Context, q querier, m Metric, view string, at time.
 	if cur != nil {
 		row.Value = formatRat(cur)
 	}
-	row.Previous = changeOf(cur, rollUp(m.Aggregate, shownPts, prevStart, start))
-	row.YearAgo = changeOf(cur, rollUp(m.Aggregate, shownPts, yearStart, yearEnd))
+	prevEnd, yearCut, comparable := start, yearEnd, true
+	if now.Before(end) {
+		var days int
+		if days, comparable = daysToDate(m, period, start, end, shownPts); comparable {
+			prevEnd = earlier(prevStart.AddDate(0, 0, days), start)
+			yearCut = earlier(yearStart.AddDate(0, 0, days), yearEnd)
+		}
+	}
+	if comparable {
+		row.Previous = changeOf(cur, rollUp(m.Aggregate, shownPts, prevStart, prevEnd))
+		row.YearAgo = changeOf(cur, rollUp(m.Aggregate, shownPts, yearStart, yearCut))
+	}
 	if ytd := rollUp(m.Aggregate, shownPts, jan1, end); ytd != nil {
 		row.YearToDate = formatRat(ytd)
 	}

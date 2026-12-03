@@ -378,7 +378,7 @@ func (s *Service) SetBinding(ctx context.Context, owner, metricID int64, b Bindi
 	if err := s.check(owner); err != nil {
 		return Metric{}, err
 	}
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	bind := func(tx pgx.Tx) error {
 		m, err := ownedMetric(ctx, tx, owner, metricID, true)
 		if err != nil {
 			return err
@@ -418,7 +418,8 @@ func (s *Service) SetBinding(ctx context.Context, owner, metricID int64, b Bindi
 			return fmt.Errorf("metrics: bind: %w", err)
 		}
 		return dropSourceValues(ctx, tx, metricID, b.SourceID, true)
-	})
+	}
+	err := retryAborted(ctx, func() error { return pgx.BeginFunc(ctx, s.pool, bind) })
 	if err != nil {
 		return Metric{}, err
 	}
@@ -432,7 +433,7 @@ func (s *Service) DeleteBinding(ctx context.Context, owner, metricID, sourceID i
 	if err := s.check(owner); err != nil {
 		return Metric{}, err
 	}
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	unbind := func(tx pgx.Tx) error {
 		if _, err := ownedMetric(ctx, tx, owner, metricID, true); err != nil {
 			return err
 		}
@@ -444,11 +445,35 @@ func (s *Service) DeleteBinding(ctx context.Context, owner, metricID, sourceID i
 			return ErrNotFound
 		}
 		return dropSourceValues(ctx, tx, metricID, sourceID, false)
-	})
+	}
+	err := retryAborted(ctx, func() error { return pgx.BeginFunc(ctx, s.pool, unbind) })
 	if err != nil {
 		return Metric{}, err
 	}
 	return s.metricOf(ctx, owner, metricID)
+}
+
+// txAttempts bounds how often a write runs when Postgres aborts it.
+const txAttempts = 3
+
+// retryAborted runs a transaction (run) again, up to txAttempts times in
+// all, when Postgres aborts it for a deadlock (40P01) or a serialization
+// failure (40001). Writers take the board before a source, so neither
+// should happen; this is the safety net if a lock order slips.
+func retryAborted(ctx context.Context, run func() error) error {
+	var err error
+	for attempt := 1; ; attempt++ {
+		err = run()
+		var pgErr *pgconn.PgError
+		if err == nil || attempt >= txAttempts || !errors.As(err, &pgErr) || pgErr.Code != "40P01" && pgErr.Code != "40001" {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(time.Duration(attempt) * 25 * time.Millisecond):
+		}
+	}
 }
 
 // dropSourceValues deletes what sourceID read into metricID (not values

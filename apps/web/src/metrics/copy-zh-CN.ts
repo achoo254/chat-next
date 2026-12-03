@@ -78,6 +78,9 @@ export const zhCNMetrics: MetricsCopy = {
 		new: "新",
 		conflict: "来源不一致",
 		noMetrics: "还没有指标。先添加来源，再把数据绑定到指标。",
+		previousToDate: "环比（同期）",
+		vsPreviousToDate: (change: string) => `较上一期同期 ${change}`,
+		toDateNote: "本期尚未结束：环比和同比都只算到相同的日子。",
 	},
 	alerts: {
 		silence: (source: string) => `${source} 沉默时间比平时长`,

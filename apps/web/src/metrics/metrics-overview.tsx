@@ -1,13 +1,14 @@
 // Tổng quan: the pinned metrics as tiles (dragged to reorder), the line
 // chart of the first one against the previous period, «Cần chú ý» (open
 // alerts and periods where sources differ) and every metric in a table with
-// its sources. A source filter shows one source's own figures.
+// its sources. A source filter shows one source's own figures. A period
+// still running is compared like for like (to the same day), and says so.
 import { useState, type DragEvent } from "react";
 import { navigate } from "../router.tsx";
 import type { Alert, BoardMetric, OverviewRow, Source } from "./metrics-api.ts";
 import { MetricsChart } from "./metrics-chart.tsx";
 import { sourceName, useBoard, useLoad } from "./metrics-data.ts";
-import { changeTone, formatChange, formatPercent, formatValue, moveItem } from "./metrics-model.ts";
+import { changeTone, formatChange, formatPercent, formatValue, moveItem, periodRunning, todayInSaigon } from "./metrics-model.ts";
 import { metricsPaths } from "./metrics-paths.ts";
 
 export function OverviewTab() {
@@ -30,6 +31,8 @@ export function OverviewTab() {
 	const valueOf = (row: OverviewRow): string => (filter === 0 ? row.value : (row.sources.find((s) => s.sourceId === filter)?.value ?? ""));
 	const pinned = rows.filter((r) => r.metric.settings.pinned);
 	const chartRow = pinned[0] ?? rows[0];
+	const today = todayInSaigon(new Date());
+	const toDate = rows.some((r) => periodRunning(r.periodStart, r.period, today));
 	return (
 		<div className="mb-page">
 			{(sources.length > 1 || pinned.length > 1) && (
@@ -90,7 +93,7 @@ export function OverviewTab() {
 								<tr>
 									<th>{copy.overview.metric}</th>
 									<th className="n">{copy.overview.value}</th>
-									<th className="n">{copy.overview.previous}</th>
+									<th className="n">{toDate ? copy.overview.previousToDate : copy.overview.previous}</th>
 									<th className="n mb-wide">{copy.overview.yearAgo}</th>
 									<th className="n mb-wide">{copy.overview.yearToDate}</th>
 									<th className="mb-wide">{copy.overview.sources}</th>
@@ -112,6 +115,7 @@ export function OverviewTab() {
 								))}
 							</tbody>
 						</table>
+						{toDate && <p className="mb-muted mb-small">{copy.overview.toDateNote}</p>}
 					</div>
 				)}
 			</section>
@@ -134,6 +138,7 @@ function Tiles({
 	const [order, setOrder] = useState<readonly OverviewRow[] | null>(null);
 	const [dragging, setDragging] = useState(-1);
 	const shown = order ?? rows;
+	const today = todayInSaigon(new Date());
 	const save = (next: readonly OverviewRow[]) => {
 		setOrder(next);
 		const ids = [...next.map((r) => r.metric.id), ...all.filter((m) => !m.settings.pinned).map((m) => m.id)];
@@ -183,7 +188,9 @@ function Tiles({
 						) : (
 							row.previous.available && (
 								<div className={changeTone(row.previous) || "mb-muted"}>
-									{copy.overview.vsPrevious(formatChange(row.previous, locale, copy.overview.new))}
+									{(periodRunning(row.periodStart, row.period, today) ? copy.overview.vsPreviousToDate : copy.overview.vsPrevious)(
+										formatChange(row.previous, locale, copy.overview.new),
+									)}
 								</div>
 							)
 						)}

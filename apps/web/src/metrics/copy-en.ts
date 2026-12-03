@@ -78,6 +78,9 @@ export const enMetrics: MetricsCopy = {
 		new: "new",
 		conflict: "Sources differ",
 		noMetrics: "No metric yet. Add a source, then bind its figures to metrics.",
+		previousToDate: "vs same days before",
+		vsPreviousToDate: (change: string) => `${change} vs the previous period to the same day`,
+		toDateNote: "This period is not over: the previous period and a year ago count up to the same day.",
 	},
 	alerts: {
 		silence: (source: string) => `${source} has been quiet longer than usual`,

@@ -79,6 +79,9 @@ export const viMetrics = {
 		new: "mới",
 		conflict: "Lệch giữa nguồn",
 		noMetrics: "Chưa có chỉ số. Thêm nguồn rồi gán số vào chỉ số.",
+		previousToDate: "So cùng kỳ trước",
+		vsPreviousToDate: (change: string) => `${change} so với cùng kỳ trước, đến cùng ngày`,
+		toDateNote: "Kỳ này chưa hết: so với kỳ trước và cùng kỳ năm trước tính đến cùng ngày.",
 	},
 	alerts: {
 		silence: (source: string) => `${source} im lặng lâu hơn thường lệ`,

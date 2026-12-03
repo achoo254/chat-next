@@ -12,6 +12,7 @@ import {
 	nextFieldKey,
 	parseDay,
 	periodLength,
+	periodRunning,
 	periodStart,
 	shiftPeriod,
 	todayInSaigon,
@@ -28,6 +29,19 @@ const day = (s: string) => {
 };
 
 describe("periods", () => {
+	it("knows a period still running (its comparisons run to the same day)", () => {
+		const today = day("2026-12-03");
+		expect(periodRunning("2026-12-01", "month", today)).toBe(true);
+		expect(periodRunning("2026-11-01", "month", today)).toBe(false);
+		expect(periodRunning("2026-10-01", "quarter", today)).toBe(true);
+		expect(periodRunning("2026-11-30", "week", today)).toBe(true);
+		expect(periodRunning("2026-11-23", "week", today)).toBe(false);
+		expect(periodRunning("2026-12-03", "day", today)).toBe(true);
+		expect(periodRunning("2026-12-02", "point", today)).toBe(false);
+		expect(periodRunning("2027-01-01", "month", today)).toBe(false);
+		expect(periodRunning("not a day", "month", today)).toBe(false);
+	});
+
 	it("starts weeks on Monday, months on the 1st, quarters on their first month", () => {
 		expect(formatDay(periodStart(day("2026-11-25"), "week"))).toBe("2026-11-23");
 		expect(formatDay(periodStart(day("2026-11-29"), "week"))).toBe("2026-11-23");

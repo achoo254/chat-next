@@ -574,14 +574,20 @@ function BindStep({
 	onDone: () => void;
 }) {
 	const copy = useMetricsCopy();
-	const { transport, toasts } = useServices();
+	const { transport } = useServices();
 	const api = metricsClient(transport);
 	const [metrics] = useLoad(`add:metrics:${boardId}`, () => api.metrics(boardId));
 	const [choices, setChoices] = useState<Readonly<Record<string, Choice>>>({});
 	const [busy, setBusy] = useState(false);
+	// Shown inside the dialog: a toast would sit behind it.
+	const [failure, setFailure] = useState("");
+	// Metrics a failed attempt already created, by field key, so «Xong» again binds them instead of creating twins.
+	const [made, setMade] = useState<Readonly<Record<string, BoardMetric>>>({});
 	const choiceOf = (key: string): Choice => choices[key] ?? "new";
 	const finish = async () => {
 		setBusy(true);
+		setFailure("");
+		const createdNow: Record<string, BoardMetric> = { ...made };
 		try {
 			const known: BoardMetric[] = metrics.kind === "ready" ? [...metrics.data] : [];
 			for (const f of template.fields) {
@@ -590,7 +596,7 @@ function BindStep({
 				let metricId = typeof choice === "number" ? choice : 0;
 				if (choice === "new") {
 					const name = (labels[f.key] || f.anchor).slice(0, 80);
-					const same = known.find((m) => m.settings.name === name);
+					const same = createdNow[f.key] ?? known.find((m) => m.settings.name === name);
 					const created =
 						same ??
 						(await api.createMetric(
@@ -611,14 +617,16 @@ function BindStep({
 							opId(),
 						));
 					if (same === undefined) known.push(created);
+					createdNow[f.key] = created;
 					metricId = created.id;
 				}
 				await api.bind(metricId, { sourceId: source.id, templateId: template.id, fieldKey: f.key });
 			}
 			onDone();
 		} catch (err) {
+			setMade(createdNow);
 			setBusy(false);
-			toasts.show(errorText(copy, err));
+			setFailure(errorText(copy, err));
 		}
 	};
 	return (
@@ -665,6 +673,11 @@ function BindStep({
 							})}
 						</tbody>
 					</table>
+					{failure !== "" && (
+						<p className="mb-small bad" role="alert">
+							{failure}
+						</p>
+					)}
 				</div>
 			</div>
 			<Foot>
