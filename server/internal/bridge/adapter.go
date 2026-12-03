@@ -224,6 +224,27 @@ type Message struct {
 	// Preview is the other app's preview of the first link of the text, when it
 	// shows one.
 	Preview *LinkPreview
+	// Location is set for a shared place or point on the map (a live location
+	// gives its current point); Media is then empty.
+	Location *Location
+	// Contact is set for a shared contact card; Media is then empty.
+	Contact *Contact
+}
+
+// Location is a point on the map a message shares, with the place's name and
+// address when it is a place. Chat checks it on import.
+type Location struct {
+	Lat     float64
+	Long    float64
+	Title   string
+	Address string
+}
+
+// Contact is a contact card a message shares: the name as the other app shows
+// it and the phone number. Chat checks it on import.
+type Contact struct {
+	Name  string
+	Phone string
 }
 
 // LinkPreview is the other app's preview of a link in a message: the page's name,

@@ -369,6 +369,9 @@ func (s *Service) OutboundMessage(ctx context.Context, chatID, seq int64) (*Outb
 			return nil, fmt.Errorf("chat: decode outbound message: %w", err)
 		}
 		o.Entities = c.GetEntities()
+		// The other app gets a shared place or contact as text after the message's own,
+		// so the entities' offsets still hold.
+		o.Text = withCardText(o.Text, &c)
 		o.FileID = c.GetMedia().GetFileId()
 		o.Sticker = c.GetSticker()
 		if p := c.GetPoll(); p != nil {

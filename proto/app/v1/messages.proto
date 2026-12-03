@@ -198,6 +198,23 @@ message LinkPreview {
   MediaRef photo = 5;
 }
 
+// A point on the map a message shares: a place (with its name and address)
+// or a bare point. Messages imported from another app carry it (Telegram's
+// location, live location and venue); a live location shows its last point.
+message Location {
+  double latitude = 1;
+  double longitude = 2;
+  // Name of the place; empty for a bare point.
+  string title = 3;
+  string address = 4;
+}
+
+// A contact card a message shares, imported from another app.
+message SharedContact {
+  string name = 1;
+  string phone = 2;
+}
+
 message ForwardHeader {
   // Original author; 0 when hidden by privacy or for channel posts.
   int64 from_user_id = 1 [jstype = JS_NUMBER];
@@ -410,6 +427,10 @@ message Message {
   // The pack sticker that media pictures (SendSticker); media then holds the
   // picture and the text is empty.
   StickerRef sticker = 25;
+  // A shared place or point on the map; text may be empty then.
+  Location location = 26;
+  // A shared contact card; text may be empty then.
+  SharedContact contact = 27;
 }
 
 // A sticker of a pack, as a message carries it.
