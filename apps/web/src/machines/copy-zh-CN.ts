@@ -519,6 +519,7 @@ export const zhCNMachines: MachinesCopy = {
 		ranTools: (n) => `已运行 ${n} 个工具`,
 		askedContext: "会话背景",
 		askedQuote: "所问的消息",
+		askedDocs: "所问的 Knowledge 文档",
 		ranSteps: (n) => `已完成 ${n} 步`,
 		runningStep: (step) => `正在${step}`,
 		step: {

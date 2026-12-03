@@ -1082,6 +1082,12 @@ function AskedMessage({ asked, block, link, threadId, t }: { asked: AskedParts; 
 					<pre>{asked.context}</pre>
 				</details>
 			)}
+			{asked.docs !== undefined && (
+				<details className="mx-asked-part">
+					<summary>{t.transcript.askedDocs}</summary>
+					<pre>{asked.docs}</pre>
+				</details>
+			)}
 			{asked.quote !== "" && (
 				<details className="mx-asked-part">
 					<summary>{t.transcript.askedQuote}</summary>

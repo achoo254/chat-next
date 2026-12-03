@@ -522,6 +522,7 @@ export const enMachines: MachinesCopy = {
 		ranTools: (n) => (n === 1 ? "Ran 1 tool" : `Ran ${n} tools`),
 		askedContext: "Conversation context",
 		askedQuote: "Messages asked about",
+		askedDocs: "Knowledge documents asked about",
 		ranSteps: (n) => (n === 1 ? "Ran 1 step" : `Ran ${n} steps`),
 		runningStep: (step) => `${step}…`,
 		step: {

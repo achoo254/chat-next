@@ -29,7 +29,8 @@ import type { Chat } from "@achoo254/chat-core";
 import { Icon } from "../../components/screen-icons.tsx";
 import { AiMark } from "../../machines/ai-mark.tsx";
 import { useI18n } from "../../i18n/i18n.tsx";
-import { wrapQuotedMessages } from "../../machines/chat-question.ts";
+import { wrapKbDocuments, wrapQuotedMessages, type AskedDoc } from "../../machines/chat-question.ts";
+import { useKbAccess } from "../../kb/kb-gate.ts";
 import type { SessionEmbed } from "../../machines/session-chat.tsx";
 import { Link, paths } from "../../router.tsx";
 import { useScreensCopy, type FullCopy } from "../copy/use-screens-copy.ts";
@@ -52,6 +53,7 @@ import "./reply-assistant.css";
 const AiPanelSession = lazy(() => import("./ai-panel-session.tsx"));
 const ReplyAssistantBar = lazy(() => import("./reply-assistant-bar.tsx"));
 const ReplyAssistantCard = lazy(() => import("./reply-assistant-card.tsx"));
+const KbAskDocs = lazy(() => import("../../kb/kb-ask-docs.tsx"));
 
 const WIDTH_KEY = "chat:ai-width";
 export const AI_MIN = 320;
@@ -203,6 +205,13 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	const machine = ai.target?.entry.ref ?? "";
 	const threadId = ai.thread?.id ?? "";
 	const withQuote = (question: string) => (quote === null ? question : aboutQuote(copy, quote, locale, question));
+	// The Knowledge documents the next question is about go first, as ids and versions only (a command of the AI's stays one).
+	const kbAccess = useKbAccess(transport, self.id);
+	const [docs, setDocs] = useState<readonly AskedDoc[]>([]);
+	const withAbout = (question: string) => {
+		const about = withQuote(question);
+		return docs.length === 0 || question.startsWith("/") ? about : `${wrapKbDocuments(docs)}\n\n${about}`;
+	};
 
 	// The user's instructions for the chat, read before each question: another device may have changed them. When they
 	// cannot be read now, those read last are used; none was ever read: the question is not sent without them.
@@ -249,9 +258,12 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 		setWaiting((current) => (current?.id === question.id ? null : current));
 		// Asked once: a panel built again for the chat does not ask it again.
 		settleAiRequest(ui, question.id, { ask: true });
-		const sent = await ask(withQuote(question.text));
+		const sent = await ask(withAbout(question.text));
 		asking.current = null;
-		if (sent) dropQuote();
+		if (sent) {
+			dropQuote();
+			setDocs([]);
+		}
 		else setUnsent(question.text);
 	});
 	// A chat hidden from AI is not asked about at all: the server would refuse the AI every read of it.
@@ -334,11 +346,12 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	const asksToRemember = !hidden && canAsk && ai.thread === null;
 	const embed: SessionEmbed = {
 		onUseText: offerText,
-		compose: (text) => told(withQuote(text)),
+		compose: (text) => told(withAbout(text)),
 		onSending: showConversation,
 		onSent: () => {
 			asked();
 			if (quote !== null) dropQuote();
+			setDocs([]);
 		},
 		onClear: newSession,
 		statusShown,
@@ -393,6 +406,11 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 				</div>
 			)}
 			{quote !== null && <QuoteCard quote={quote} locale={locale} copy={copy} disabled={!canAsk || busy} onChip={chip} onRemove={dropQuote} />}
+			{kbAccess.visible && !hidden && (
+				<Suspense fallback={null}>
+					<KbAskDocs docs={docs} onChange={setDocs} disabled={!canAsk || busy} />
+				</Suspense>
+			)}
 			<div className="ai-body">
 				{reply.available && (
 					<Suspense fallback={null}>

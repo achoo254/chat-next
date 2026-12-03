@@ -544,6 +544,7 @@ export const viMachines = {
 		/** The AI panel of a chat: what folds above the user's question. */
 		askedContext: "Bối cảnh hội thoại",
 		askedQuote: "Tin được hỏi",
+		askedDocs: "Tài liệu Knowledge được hỏi",
 		/** The AI panel of a chat: tool calls as plain steps. */
 		ranSteps: (n: number) => `Đã chạy ${n} bước`,
 		runningStep: (step: string) => `Đang ${step.charAt(0).toLowerCase()}${step.slice(1)}`,
