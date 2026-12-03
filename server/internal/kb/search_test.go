@@ -294,3 +294,31 @@ func TestEditDistance(t *testing.T) {
 		}
 	}
 }
+
+// An excerpt shows words, not the Markdown marks around them; a word that
+// holds an underscore stays whole.
+func TestSnippetDropsMarkdownMarks(t *testing.T) {
+	parts := snippet("1. **Giao thức ARP** · Thử lab\n2. **Giao thức DHCP** cấp `snake_case` __init__ ~~cũ~~\n# Tiêu đề", []string{"dhcp"})
+	var text strings.Builder
+	marked := ""
+	for _, p := range parts {
+		text.WriteString(p.Text)
+		if p.Match {
+			marked += p.Text
+		}
+	}
+	got := text.String()
+	for _, mark := range []string{"**", "~~", "`", "# "} {
+		if strings.Contains(got, mark) {
+			t.Errorf("excerpt %q keeps %q", got, mark)
+		}
+	}
+	for _, word := range []string{"Giao thức DHCP", "snake_case", "__init__", "cũ", "Tiêu đề"} {
+		if !strings.Contains(got, word) {
+			t.Errorf("excerpt %q lost %q", got, word)
+		}
+	}
+	if marked != "DHCP" {
+		t.Errorf("marked %q, want DHCP", marked)
+	}
+}

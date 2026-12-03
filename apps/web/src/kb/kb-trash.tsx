@@ -8,7 +8,7 @@ import { kbErrorKind, newOpId, type KbDocument } from "./kb-api.ts";
 import { KEYS, useKb, useTrash } from "./kb-data.ts";
 import { ConfirmDialog } from "./kb-dialogs.tsx";
 import { errorText } from "./kb-errors.ts";
-import { daysLeft, nowSeconds, relativeTime } from "./kb-model.ts";
+import { daysLeft, nowSeconds, relativeTime, titleOf } from "./kb-model.ts";
 import { PageHead } from "./kb-page-head.tsx";
 import { ErrorState, LoadingState, StatePanel } from "./kb-states.tsx";
 import { useKbCopy } from "./use-kb-copy.ts";
@@ -36,7 +36,7 @@ export function TrashPage() {
 				{trash.value.map((d) => (
 					<li key={d.id} className="kb-trash-row">
 						<div>
-							<strong>{d.title}</strong>
+							<strong>{titleOf(d, copy)}</strong>
 							<span className="muted">{copy.trash.meta(relativeTime(d.deletedAt, now, copy), daysLeft(d.purgeAt, now))}</span>
 						</div>
 						{status.writable && (

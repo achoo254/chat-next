@@ -11,7 +11,7 @@ import { Link, navigate, useSearch } from "../router.tsx";
 import { KbError, type KbSearchHit, type KbSearchScope } from "./kb-api.ts";
 import { stateLabel } from "./kb-doc-row.tsx";
 import { useCollections, useKb } from "./kb-data.ts";
-import { CollectionTree, kindLabel } from "./kb-model.ts";
+import { CollectionTree, kindLabel, titleOf } from "./kb-model.ts";
 import { PageHead } from "./kb-page-head.tsx";
 import { passageAnchor } from "./kb-sections.ts";
 import { ErrorState, LoadingState } from "./kb-states.tsx";
@@ -112,7 +112,7 @@ export function SearchPage() {
 					{results.hits.map((hit, i) => (
 						<li key={`${hit.document.id}:${hit.anchor}:${i}`}>
 							<Link to={kbPaths.doc(hit.document.id, hit.anchor === "" ? "" : passageAnchor(hit.anchor))} className="kb-hit">
-								<strong>{hit.document.title}</strong>
+								<strong>{titleOf(hit.document, copy)}</strong>
 								{hit.heading !== "" && <span className="kb-hit-heading">{hit.heading}</span>}
 								<span className="kb-hit-snippet">
 									{hit.snippet.map((part, j) => (part.match ? <mark key={j}>{part.text}</mark> : <span key={j}>{part.text}</span>))}

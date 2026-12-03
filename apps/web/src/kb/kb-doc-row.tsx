@@ -4,7 +4,7 @@ import { kbPaths } from "./kb-paths.ts";
 import { Link } from "../router.tsx";
 import type { KbDocument } from "./kb-api.ts";
 import type { KbCopy } from "./copy-vi.ts";
-import { kindLabel, listedHidden, nowSeconds, relativeTime, type CollectionTree } from "./kb-model.ts";
+import { kindLabel, listedHidden, nowSeconds, relativeTime, titleOf, type CollectionTree } from "./kb-model.ts";
 import { useKbCopy } from "./use-kb-copy.ts";
 
 /** "Riêng tư · Ẩn với AI", "Công khai": who sees it, and AI when hidden. */
@@ -20,7 +20,7 @@ export function DocRow({ document, tree, current = false }: { document: KbDocume
 	const meta = [where, document.file === null ? "" : kindLabel(document, copy), relativeTime(document.updatedAt, nowSeconds(), copy)].filter((part) => part !== "");
 	return (
 		<Link to={kbPaths.doc(document.id)} className="kb-row" current={current} data-id="kb-row">
-			<strong>{document.title}</strong>
+			<strong>{titleOf(document, copy)}</strong>
 			<span className="kb-row-meta">{meta.join(" · ")}</span>
 			<span className={document.isPublic ? "kb-row-state public" : "kb-row-state"}>{stateLabel(document, tree, copy)}</span>
 		</Link>

@@ -22,7 +22,7 @@ import { MoveDialog, PopMenu } from "./kb-dialogs.tsx";
 import { ShareDialog } from "./kb-share-dialog.tsx";
 import { errorText } from "./kb-errors.ts";
 import { KbMarkdown, resolveWikilinks, type MarkdownContext } from "./kb-markdown.tsx";
-import { aiHiddenReason, CollectionTree, nowSeconds, relativeTime, type AiHiddenReason } from "./kb-model.ts";
+import { aiHiddenReason, CollectionTree, nowSeconds, relativeTime, titleOf, type AiHiddenReason } from "./kb-model.ts";
 import { readingPlace, saveReadingPlace, setTextSize, TEXT_SIZES, useTextSize } from "./kb-reading.ts";
 import { passageAnchor, splitSections, type Section } from "./kb-sections.ts";
 import { ErrorState, LoadingState } from "./kb-states.tsx";
@@ -168,7 +168,7 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 			<div className="kb-reader-scroll">
 				<div className="kb-reader-body">
 					<article className="kb-article" ref={body}>
-						<h1>{doc.title}</h1>
+						<h1>{titleOf(doc, copy)}</h1>
 						{resumeAt !== null && resumeShown && (
 							<button
 								type="button"

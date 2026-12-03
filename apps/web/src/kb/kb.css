@@ -7,7 +7,9 @@
 .kb > .kb-state, .kb > .kb-loading { grid-column: 1 / -1; align-self: center; }
 
 /* ---------- The Knowledge column ---------- */
-.kb-nav { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-2); border-right: 1px solid var(--c-border-subtle); overflow-y: auto; min-height: 0; }
+/* Only the list scrolls: the + menu opens out of the column, and a scrolling column would cut it at its edge. */
+.kb-nav { display: flex; flex-direction: column; padding: var(--space-3) var(--space-2); border-right: 1px solid var(--c-border-subtle); min-height: 0; }
+.kb-nav-scroll { display: flex; flex: 1; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; }
 .kb-nav-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-2) var(--space-2); }
 .kb-nav-head h1 { margin: 0; font-size: 1.125rem; font-weight: 600; }
 .icon-btn.kb-create { background: var(--c-primary-solid); color: var(--c-on-primary); }

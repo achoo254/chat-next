@@ -16,7 +16,7 @@ import { DocRow, stateLabel } from "./kb-doc-row.tsx";
 import { KEYS, useCollections, useDocuments, useKb } from "./kb-data.ts";
 import { MoveDialog, NewCollectionDialog } from "./kb-dialogs.tsx";
 import { errorText } from "./kb-errors.ts";
-import { CollectionTree, bySortOrder, kindLabel, libraryRoots, nowSeconds, relativeTime } from "./kb-model.ts";
+import { CollectionTree, bySortOrder, kindLabel, libraryRoots, nowSeconds, relativeTime, titleOf } from "./kb-model.ts";
 import { PageHead } from "./kb-page-head.tsx";
 import { ErrorState, LoadingState, StatePanel } from "./kb-states.tsx";
 import { useKbCopy } from "./use-kb-copy.ts";
@@ -244,7 +244,7 @@ export function CollectionPage({ id }: { id: string }) {
 										)}
 									</td>
 									<td>
-										<Link to={kbPaths.doc(d.id)}>{d.title}</Link>
+										<Link to={kbPaths.doc(d.id)}>{titleOf(d, copy)}</Link>
 									</td>
 									<td>{kindLabel(d, copy)}</td>
 									<td>{stateLabel(d, ready.tree, copy)}</td>

@@ -8,7 +8,7 @@ import type { KbCollection, KbDocument, KbStatus } from "../../src/kb/kb-api.ts"
 import { crystalFor } from "../../src/kb/kb-art.ts";
 import { kbError } from "../../src/kb/kb-client.ts";
 import { accessOf } from "../../src/kb/kb-gate.ts";
-import { aiHiddenReason, byRecent, CollectionTree, daysLeft, libraryRoots, listedHidden, relativeTime } from "../../src/kb/kb-model.ts";
+import { aiHiddenReason, byRecent, CollectionTree, daysLeft, libraryRoots, listedHidden, relativeTime, titleOf } from "../../src/kb/kb-model.ts";
 import { passageAnchor, slugify, splitSections } from "../../src/kb/kb-sections.ts";
 import { viKb } from "../../src/kb/copy-vi.ts";
 import { matchRoute, returnPathFor } from "../../src/router.tsx";
@@ -133,6 +133,14 @@ describe("lists", () => {
 		expect(relativeTime(now - 9 * 86_400, now, viKb)).toBe("tuần trước");
 		expect(daysLeft(now + 28 * 86_400, now)).toBe(28);
 		expect(daysLeft(now - 10, now)).toBe(0);
+	});
+});
+
+describe("titles", () => {
+	it("names a note saved without a title instead of showing a blank row", () => {
+		expect(titleOf({ title: "Docker" }, viKb)).toBe("Docker");
+		expect(titleOf({ title: "" }, viKb)).toBe("Không tiêu đề");
+		expect(titleOf({ title: "  " }, viKb)).toBe("Không tiêu đề");
 	});
 });
 

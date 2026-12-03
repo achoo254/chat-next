@@ -381,7 +381,9 @@ func snippet(body string, tokens []string) []SnippetPart {
 			cutStart = w.start
 		}
 		cutEnd = w.end
-		push(body[w.start:w.end], w.match)
+		if text := body[w.start:w.end]; !markdownMarks(text) {
+			push(text, w.match)
+		}
 	}
 	if len(parts) == 0 {
 		return []SnippetPart{}
@@ -400,6 +402,13 @@ func snippet(body string, tokens []string) []SnippetPart {
 }
 
 var spaceRuns = regexp.MustCompile(`\s+`)
+
+// markdownMarks reports whether text is only emphasis, code, strike or
+// heading marks (**, __, `, ~~, #): an excerpt shows the words, not the
+// marks around them. A word that merely holds one (snake_case) is not.
+func markdownMarks(text string) bool {
+	return text != "" && strings.Trim(text, "*_`~#") == ""
+}
 
 // suggestEligible is the condition on the documents row d whose words
 // "did you mean" may offer: public, not in the trash, its owner's account

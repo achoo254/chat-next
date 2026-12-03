@@ -143,6 +143,11 @@ const FILE_KINDS: readonly (readonly [RegExp, keyof KbCopy["kind"]])[] = [
 ];
 
 /** "Ghi chú", or for a file its type and size ("Excel, 84 KB"). */
+/** A document's title, or «Không tiêu đề» when it has none (a note saved with a blank title). */
+export function titleOf(document: { readonly title: string }, copy: KbCopy): string {
+	return document.title.trim() === "" ? copy.editor.untitled : document.title;
+}
+
 export function kindLabel(document: KbDocument, copy: KbCopy): string {
 	if (document.file === null) return copy.kind[document.kind];
 	const name = document.file.name;
