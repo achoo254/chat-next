@@ -79,12 +79,14 @@ func TestAMessageAnotherProcessRecordedFirstIsNotCopiedIntoChat(t *testing.T) {
 	}
 }
 
-func TestAMessageAHistoryPageNamesTwiceIsImportedOnce(t *testing.T) {
+func TestAMessageAHistoryPageNamesTwiceIsImportedOnceAsItsNewestVersion(t *testing.T) {
 	e := newEnv(t)
 	conv := e.group("g1")
-	e.fake.AddHistory("g1", e.msg("1", lan, "tin 1", 1), e.msg("1", lan, "tin 1", 1), e.msg("2", lan, "tin 2", 2))
+	edited := e.msg("1", lan, "tin 1 đã sửa", 1)
+	edited.Version = 2
+	e.fake.AddHistory("g1", e.msg("1", lan, "tin 1", 1), e.msg("2", lan, "tin 2", 2), edited)
 	chatID := e.enable(conv, 100)
-	e.waitTexts(chatID, []string{"tin 1", "tin 2"})
+	e.waitTexts(chatID, []string{"tin 1 đã sửa", "tin 2"})
 	e.eventually(func() bool { return e.backfillDone(chatID) }, func() string { return "backfill never finished" })
 	if got := e.texts(chatID); len(got) != 2 {
 		t.Fatalf("texts = %v, want each message once", got)
