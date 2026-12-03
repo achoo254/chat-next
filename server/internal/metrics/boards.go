@@ -16,16 +16,6 @@ type Board struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// Source is a source of a board, without its config or secret.
-type Source struct {
-	ID         int64
-	Kind       string
-	Name       string
-	Status     string
-	Paused     bool
-	LastItemAt *time.Time
-}
-
 // Metric is a metric of a board.
 type Metric struct {
 	ID     int64
@@ -132,28 +122,6 @@ func (s *Service) DeleteBoard(ctx context.Context, owner, boardID int64) error {
 		}
 		return nil
 	})
-}
-
-// ListSources returns the sources of a board of the owner, oldest first.
-func (s *Service) ListSources(ctx context.Context, owner, boardID int64) ([]Source, error) {
-	var out []Source
-	err := s.inBoard(ctx, owner, boardID, false, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `
-			SELECT id, kind, name, status, paused, last_item_at FROM metrics.sources WHERE board_id = $1 ORDER BY id`, boardID)
-		if err != nil {
-			return fmt.Errorf("metrics: list sources: %w", err)
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Source, error) {
-			var src Source
-			err := r.Scan(&src.ID, &src.Kind, &src.Name, &src.Status, &src.Paused, &src.LastItemAt)
-			return src, err
-		})
-		if err != nil {
-			return fmt.Errorf("metrics: list sources: %w", err)
-		}
-		return nil
-	})
-	return out, err
 }
 
 // ListMetrics returns the metrics of a board of the owner: pinned first,

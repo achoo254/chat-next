@@ -36,6 +36,24 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
 - **Cờ bật:** `METRICS_ENABLED` (mặc định tắt) cộng danh sách `METRICS_OWNER_IDS` trong giai đoạn thử. Tắt, hoặc người dùng không trong danh sách,
   thì mọi RPC của `MetricsService` trả `metrics_disabled`, trừ `GetMetricsStatus` (trả `enabled: false` để client ẩn hết). Bật mà danh sách rỗng
   thì không ai dùng được.
+- **Nguồn chat và bộ đọc (bổ sung 03/12/2026, phase 2).**
+  - *Mẫu đọc văn bản* học từ một tin mẫu: người dùng đánh dấu số (offset UTF-16, ADR 0004); mỗi số thành một trường gồm **nhãn** (chữ trước số
+    đầu tiên của dòng) và **khối** (dòng tiêu đề gần nhất phía trên), cả hai đã bỏ emoji, dấu đầu dòng và mọi từ có chữ số, nên mẫu không chứa
+    giá trị và không đổi giữa các kỳ. Quy tắc đọc số tiếng Việt, tiêu đề, kỳ và quy đổi đơn vị nằm ở
+    [`spec/metric-numbers`](../../spec/metric-numbers/SPEC.md), bản Go (`internal/metrics/reader`) và bản TypeScript (`packages/core`) cùng pass
+    một bộ vector. Tin khớp khi đủ mọi nhãn bắt buộc; thiếu một phần là `unmatched` kèm nhãn thiếu, không có nhãn nào là `ignored`; không đoán.
+    Cùng nội dung trong 10 phút là `duplicate`. Kỳ lấy từ tiêu đề nếu có, không thì từ thời điểm tin. Tỷ lệ so kỳ trước trong tin chỉ thành số
+    khi người dùng gắn nó vào một chỉ số.
+  - *Adapter* nhỏ (`Kind`, `Fetch(since)`, `Lookup(refs)`) tách nguồn khỏi lõi đọc, như adapter của bridge (ADR 0022, 0023); bộ lọc người gửi
+    nằm ở adapter nên lõi không bao giờ thấy tin bị lọc. Nguồn chat đọc một chat mà chủ bảng đang là thành viên, như chủ bảng thấy; mặc định
+    chỉ tin của bot (`users.is_bot`, hoặc `external_users.is_bot` cho bot của app khác qua bridge), hoặc người gửi chỉ định, hoặc từ khoá.
+  - Bộ đọc theo outbox bằng con trỏ riêng (`outbox_cursors` `metrics`), được đánh thức sau mỗi commit; tạo nguồn thì đọc lùi 90 ngày (chọn
+    được, tối đa 365), mỗi lượt tối đa 200 tin. Mỗi 5 phút mọi nguồn tự kiểm tin mới, tin sửa, tin xoá, bù cho khoảng trống của outbox.
+  - Tin sửa được đọc lại: giá trị của chính tin đó bị ghi đè, mỗi thay đổi ghi vào `point_edits` với người sửa là nguồn
+    (`edited_by_source`); giá trị tin không còn giữ thì bỏ. Tin xoá giữ giá trị, mục thô được đánh dấu «tin gốc đã xoá». Một kỳ chỉ một giá trị
+    cho mỗi chỉ số và nguồn: tin mới hơn ghi đè tin cũ hơn, giá trị nhập tay không bao giờ bị ghi đè.
+  - `Message.metric_read` (đã đọc n số, hoặc chưa khớp) chỉ có trong lịch sử mà chủ của nguồn đọc chat đó tải; thành viên khác của cùng chat
+    không bao giờ thấy.
 
 ## Hệ quả
 

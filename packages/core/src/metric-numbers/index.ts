@@ -1,0 +1,348 @@
+// Numbers in report messages for metric boards (ADR 0036): number tokens,
+// labels, headings, periods and unit conversion. The normative rules and the
+// shared test vectors live in spec/metric-numbers; the Go twin is
+// server/internal/metrics/reader. The web uses this to preview a template
+// while the user marks numbers; the server alone reads messages.
+
+/** A number token of one line: start and end are UTF-16 offsets in the line (end past the unit). */
+export interface MetricNumber {
+	readonly start: number;
+	readonly end: number;
+	/** Canonical decimal, e.g. "-1234.5". */
+	readonly value: string;
+	/** "", "%", "k", "tr" or "tỷ". */
+	readonly unit: string;
+}
+
+export type MetricPeriodKind = "day" | "month" | "quarter";
+
+export interface MetricPeriod {
+	readonly kind: MetricPeriodKind;
+	readonly year: number;
+	readonly month: number;
+	readonly day: number;
+}
+
+export type MetricAlignPeriod = "day" | "week" | "month" | "quarter" | "point";
+
+const UNIT_SPELLINGS: ReadonlyArray<readonly [string, string]> = [
+	["triệu", "tr"],
+	["tr", "tr"],
+	["tỷ", "tỷ"],
+	["tỉ", "tỷ"],
+	["k", "k"],
+	["%", "%"],
+];
+const MAX_UNIT_CODE_POINTS = 8;
+
+const LETTER = /\p{L}/u;
+const NONSPACING_MARK = /\p{Mn}/u;
+const DECIMAL_DIGIT = /\p{Nd}/u;
+const UPPER = /\p{Lu}/u;
+const WHITE_SPACE = /\p{White_Space}/u;
+const WHITE_SPACE_RUN = /\p{White_Space}+/u;
+
+function isAsciiDigit(c: string | undefined): boolean {
+	return c !== undefined && c >= "0" && c <= "9";
+}
+
+function isWord(c: string | undefined): boolean {
+	return c !== undefined && (LETTER.test(c) || DECIMAL_DIGIT.test(c) || NONSPACING_MARK.test(c));
+}
+
+function isSign(c: string | undefined): boolean {
+	return c === "+" || c === "-" || c === "−";
+}
+
+function isSpace(c: string | undefined): boolean {
+	return c !== undefined && WHITE_SPACE.test(c);
+}
+
+/** Number tokens of one line, in order (spec/metric-numbers/SPEC.md, «Số»). */
+export function metricNumbers(line: string): MetricNumber[] {
+	const chars = Array.from(line);
+	const n = chars.length;
+	// utf16At[i] is the UTF-16 offset of code point i.
+	const utf16At: number[] = [];
+	let offset = 0;
+	for (const c of chars) {
+		utf16At.push(offset);
+		offset += c.length;
+	}
+	utf16At.push(offset);
+	let firstNonSpace = n;
+	for (let i = 0; i < n; i++) {
+		if (!isSpace(chars[i])) {
+			firstNonSpace = i;
+			break;
+		}
+	}
+	const out: MetricNumber[] = [];
+	let i = 0;
+	while (i < n) {
+		const start = i;
+		const prev = i > 0 ? chars[i - 1] : undefined;
+		let negative = false;
+		let j: number;
+		if (isSign(chars[i]) && isAsciiDigit(chars[i + 1]) && (prev === undefined || !isWord(prev))) {
+			negative = chars[i] !== "+";
+			j = i + 1;
+		} else if (isAsciiDigit(chars[i]) && (prev === undefined || (!isWord(prev) && prev !== "." && prev !== ","))) {
+			j = i;
+		} else {
+			i++;
+			continue;
+		}
+		let k = j;
+		while (k < n && (isAsciiDigit(chars[k]) || ((chars[k] === "." || chars[k] === ",") && isAsciiDigit(chars[k + 1])))) {
+			k++;
+		}
+		if ((chars[k] === "/" || chars[k] === ":") && isAsciiDigit(chars[k + 1])) {
+			while (k < n && (isAsciiDigit(chars[k]) || chars[k] === "/" || chars[k] === ":" || chars[k] === "." || chars[k] === ",")) {
+				k++;
+			}
+			i = k;
+			continue;
+		}
+		if (
+			!negative &&
+			start === firstNonSpace &&
+			(chars[k] === ")" || (chars[k] === "." && (k + 1 === n || isSpace(chars[k + 1]))))
+		) {
+			i = k + 1;
+			continue;
+		}
+		const value = canonical(chars.slice(j, k).join(""), negative);
+		if (value === undefined) {
+			i = k;
+			continue;
+		}
+		const [unit, end] = unitAt(chars, k);
+		if (end === k && isWord(chars[k])) {
+			while (k < n && isWord(chars[k])) k++;
+			i = k;
+			continue;
+		}
+		out.push({ start: utf16At[start] ?? 0, end: utf16At[end] ?? 0, value, unit });
+		i = end;
+	}
+	return out;
+}
+
+function unitAt(chars: string[], k: number): [string, number] {
+	let at = k;
+	if (chars[at] === " " || chars[at] === " ") at++;
+	for (let m = Math.min(MAX_UNIT_CODE_POINTS, chars.length - at); m >= 1; m--) {
+		const end = at + m;
+		if (end < chars.length && isWord(chars[end])) continue;
+		const got = chars.slice(at, end).join("").toLowerCase().normalize("NFC");
+		for (const [spelling, unit] of UNIT_SPELLINGS) {
+			if (got === spelling) return [unit, end];
+		}
+	}
+	return ["", k];
+}
+
+function count(s: string, c: string): number {
+	return s.split(c).length - 1;
+}
+
+function canonical(body: string, negative: boolean): string | undefined {
+	const dots = count(body, ".");
+	const commas = count(body, ",");
+	let thousands = "";
+	let decimal = "";
+	if (dots > 0 && commas > 0) {
+		if (body.lastIndexOf(".") > body.lastIndexOf(",")) {
+			thousands = ",";
+			decimal = ".";
+		} else {
+			thousands = ".";
+			decimal = ",";
+		}
+		if (count(body, decimal) !== 1) return undefined;
+	} else if (dots > 1) {
+		thousands = ".";
+	} else if (dots === 1) {
+		if (body.length - body.indexOf(".") - 1 === 3) thousands = ".";
+		else decimal = ".";
+	} else if (commas > 1) {
+		thousands = ",";
+	} else if (commas === 1) {
+		decimal = ",";
+	}
+	let intPart = body;
+	let frac = "";
+	if (decimal !== "") {
+		const at = body.indexOf(decimal);
+		intPart = body.slice(0, at);
+		frac = body.slice(at + 1);
+	}
+	if (thousands !== "") {
+		const groups = intPart.split(thousands);
+		for (const [gi, g] of groups.entries()) {
+			if (g === "" || (gi > 0 && g.length !== 3) || (gi === 0 && g.length > 3)) return undefined;
+		}
+		intPart = groups.join("");
+	}
+	return formatDecimal(negative, intPart, frac);
+}
+
+function formatDecimal(negative: boolean, intDigits: string, fracDigits: string): string {
+	const intPart = intDigits.replace(/^0+/, "") || "0";
+	const frac = fracDigits.replace(/0+$/, "");
+	const out = frac === "" ? intPart : `${intPart}.${frac}`;
+	return negative && out !== "0" ? `-${out}` : out;
+}
+
+const UNIT_EXPONENT: ReadonlyMap<string, number> = new Map([
+	["", 0],
+	["k", 3],
+	["tr", 6],
+	["tỷ", 9],
+]);
+
+/** Expresses value (canonical decimal, in unit from) in unit to; undefined when the units do not convert. */
+export function convertMetricUnit(value: string, from: string, to: string): string | undefined {
+	if (from === "%" || to === "%") {
+		if (to !== "%" || (from !== "%" && from !== "")) return undefined;
+		return value;
+	}
+	const fromExp = UNIT_EXPONENT.get(from);
+	if (fromExp === undefined) return undefined;
+	return shiftDecimal(value, fromExp - (UNIT_EXPONENT.get(to) ?? 0));
+}
+
+function shiftDecimal(value: string, n: number): string {
+	const negative = value.startsWith("-");
+	const unsigned = negative ? value.slice(1) : value;
+	const dot = unsigned.indexOf(".");
+	const intPart = dot < 0 ? unsigned : unsigned.slice(0, dot);
+	const frac = dot < 0 ? "" : unsigned.slice(dot + 1);
+	const digits = intPart + frac;
+	const point = intPart.length + n;
+	if (point <= 0) return formatDecimal(negative, "0", "0".repeat(-point) + digits);
+	if (point >= digits.length) return formatDecimal(negative, digits + "0".repeat(point - digits.length), "");
+	return formatDecimal(negative, digits.slice(0, point), digits.slice(point));
+}
+
+/** The label of an anchor or a heading (spec/metric-numbers/SPEC.md, «Nhãn»). */
+export function metricLabel(text: string): string {
+	const lowered = text.toLowerCase().normalize("NFC");
+	let cleaned = "";
+	for (const c of lowered) {
+		cleaned += LETTER.test(c) || NONSPACING_MARK.test(c) || DECIMAL_DIGIT.test(c) ? c : " ";
+	}
+	return cleaned
+		.split(WHITE_SPACE_RUN)
+		.filter((word) => word !== "" && !Array.from(word).some((c) => DECIMAL_DIGIT.test(c)))
+		.join(" ");
+}
+
+/** Whether a line opens a block (spec/metric-numbers/SPEC.md, «Tiêu đề»). */
+export function isMetricHeading(line: string): boolean {
+	if (metricNumbers(line).length > 0) return false;
+	const trimmed = line.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+	let letters = 0;
+	let upper = 0;
+	for (const c of trimmed) {
+		if (LETTER.test(c)) {
+			letters++;
+			if (UPPER.test(c)) upper++;
+		}
+	}
+	if (letters < 3) return false;
+	if (trimmed.startsWith("#") || trimmed.endsWith(":") || upper * 10 >= letters * 6) return true;
+	return parseMetricPeriod(line, { year: 2000, month: 1, day: 1 }) !== undefined;
+}
+
+const BEFORE = String.raw`(?:^|[^\p{L}\p{N}])`;
+const BEFORE_NO_SLASH = String.raw`(?:^|[^\p{L}\p{N}/])`;
+const AFTER = String.raw`(?:$|[^\p{L}\p{N}/])`;
+
+const RANGE = new RegExp(
+	BEFORE_NO_SLASH + String.raw`(\d{1,2})/(\d{1,2})(?:/(\d{4}))?[ \t]*(?:-|–|—|đến|tới)[ \t]*(\d{1,2})/(\d{1,2})(?:/(\d{4}))?` + AFTER,
+	"u",
+);
+const DATE = new RegExp(BEFORE_NO_SLASH + String.raw`(\d{1,2})/(\d{1,2})/(\d{4})` + AFTER, "u");
+const QUARTER_YEAR = new RegExp(
+	BEFORE + String.raw`(?:quý|q)[ \t]*([1-4])(?:[ \t]*/[ \t]*|[ \t]+năm[ \t]+|[ \t]+)(\d{4})` + AFTER,
+	"u",
+);
+const QUARTER = new RegExp(BEFORE + String.raw`(?:quý|q)[ \t]*([1-4])` + AFTER, "u");
+const MONTH_YEAR = new RegExp(BEFORE_NO_SLASH + String.raw`(?:tháng[ \t]*|t)?(\d{1,2})/(\d{4})` + AFTER, "u");
+const MONTH = new RegExp(BEFORE + String.raw`(?:tháng[ \t]*|t)(\d{1,2})` + AFTER, "u");
+const DAY_MONTH = new RegExp(BEFORE_NO_SLASH + String.raw`(\d{1,2})/(\d{1,2})` + AFTER, "u");
+
+/** A calendar date (month 1–12). */
+export interface MetricDate {
+	readonly year: number;
+	readonly month: number;
+	readonly day: number;
+}
+
+function daysIn(year: number, month: number): number {
+	return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** The period a heading names, against the date the message was written (spec/metric-numbers/SPEC.md, «Kỳ»). */
+export function parseMetricPeriod(heading: string, ref: MetricDate): MetricPeriod | undefined {
+	const s = heading.toLowerCase().normalize("NFC");
+	const num = (v: string | undefined): number => (v === undefined || v === "" ? 0 : Number.parseInt(v, 10));
+	const day = (yearIn: number, m: number, d: number, hasYear: boolean): MetricPeriod | undefined => {
+		let y = yearIn;
+		if (!hasYear) {
+			y = ref.year;
+			if (m > ref.month || (m === ref.month && d > ref.day)) y--;
+		}
+		if (m < 1 || m > 12 || d < 1 || d > daysIn(y, m)) return undefined;
+		return { kind: "day", year: y, month: m, day: d };
+	};
+	const month = (yearIn: number, m: number, hasYear: boolean): MetricPeriod | undefined => {
+		let y = yearIn;
+		if (!hasYear) {
+			y = ref.year;
+			if (m > ref.month) y--;
+		}
+		if (m < 1 || m > 12) return undefined;
+		return { kind: "month", year: y, month: m, day: 1 };
+	};
+	const quarter = (yearIn: number, q: number, hasYear: boolean): MetricPeriod => {
+		let y = yearIn;
+		if (!hasYear) {
+			y = ref.year;
+			if ((q - 1) * 3 + 1 > ref.month) y--;
+		}
+		return { kind: "quarter", year: y, month: (q - 1) * 3 + 1, day: 1 };
+	};
+	let m = RANGE.exec(s);
+	if (m) {
+		if (m[3]) return day(num(m[3]), num(m[2]), num(m[1]), true);
+		if (m[6]) {
+			let y = num(m[6]);
+			if (num(m[2]) > num(m[5]) || (num(m[2]) === num(m[5]) && num(m[1]) > num(m[4]))) y--;
+			return day(y, num(m[2]), num(m[1]), true);
+		}
+		return day(0, num(m[2]), num(m[1]), false);
+	}
+	if ((m = DATE.exec(s))) return day(num(m[3]), num(m[2]), num(m[1]), true);
+	if ((m = QUARTER_YEAR.exec(s))) return quarter(num(m[2]), num(m[1]), true);
+	if ((m = QUARTER.exec(s))) return quarter(0, num(m[1]), false);
+	if ((m = MONTH_YEAR.exec(s))) return month(num(m[2]), num(m[1]), true);
+	if ((m = MONTH.exec(s))) return month(0, num(m[1]), false);
+	if ((m = DAY_MONTH.exec(s))) return day(0, num(m[2]), num(m[1]), false);
+	return undefined;
+}
+
+/** The first day of the metric period holding a date (spec/metric-numbers/SPEC.md, «Gióng kỳ»). */
+export function alignMetricPeriod(date: MetricDate, period: MetricAlignPeriod): MetricDate {
+	let d = new Date(Date.UTC(date.year, date.month - 1, date.day));
+	if (period === "week") {
+		d = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000);
+	} else if (period === "month") {
+		d = new Date(Date.UTC(date.year, date.month - 1, 1));
+	} else if (period === "quarter") {
+		d = new Date(Date.UTC(date.year, Math.floor((date.month - 1) / 3) * 3, 1));
+	}
+	return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
+}

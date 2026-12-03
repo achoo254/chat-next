@@ -75,6 +75,11 @@ type Config struct {
 type Service struct {
 	pool   *pgxpool.Pool
 	owners []int64
+	// adapters by source kind.
+	adapters map[string]Adapter
+	// kick wakes the source reader (Kick).
+	kick chan struct{}
+	now  func() time.Time
 }
 
 // New returns the service.
@@ -87,7 +92,12 @@ func New(pool *pgxpool.Pool, cfg Config) (*Service, error) {
 			return nil, errors.New("metrics: owner ids must be positive")
 		}
 	}
-	return &Service{pool: pool, owners: slices.Clone(cfg.Owners)}, nil
+	return &Service{
+		pool: pool, owners: slices.Clone(cfg.Owners),
+		adapters: map[string]Adapter{"chat": chatAdapter{}},
+		kick:     make(chan struct{}, 1),
+		now:      time.Now,
+	}, nil
 }
 
 // Enabled reports whether userID may use metric boards. A nil Service (the

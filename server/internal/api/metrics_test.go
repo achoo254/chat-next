@@ -35,6 +35,13 @@ func metricsDisabledEverywhere(t *testing.T, c appv1connect.MetricsServiceClient
 	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": rename")
 	_, err = c.DeleteMetricBoard(ctx, connect.NewRequest(&appv1.DeleteMetricBoardRequest{BoardId: 1}))
 	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": delete")
+	_, err = c.CreateMetricSource(ctx, connect.NewRequest(&appv1.CreateMetricSourceRequest{BoardId: 1, Name: "x",
+		Config: &appv1.CreateMetricSourceRequest_Chat{Chat: &appv1.MetricChatSource{ChatId: 1}}}))
+	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": create source")
+	_, err = c.ListMetricRawItems(ctx, connect.NewRequest(&appv1.ListMetricRawItemsRequest{SourceId: 1}))
+	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": raw items")
+	_, err = c.PreviewMetricTemplate(ctx, connect.NewRequest(&appv1.PreviewMetricTemplateRequest{SourceId: 1, Seq: 1, TemplateId: 1}))
+	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": preview")
 }
 
 func TestMetricsDisabled(t *testing.T) {
@@ -91,4 +98,76 @@ func TestMetricsOwnersOnly(t *testing.T) {
 	}
 	_, err = own.DeleteMetricBoard(ctx, connect.NewRequest(&appv1.DeleteMetricBoardRequest{BoardId: id}))
 	kbFails(t, err, connect.CodeNotFound, "metrics_not_found", "delete again")
+}
+
+// Two members of one group load its history: only the owner of the source
+// reading it sees how a message was read.
+func TestMetricReadChipOwnerOnly(t *testing.T) {
+	var owner, other int64
+	e := newEnvWith(t, func(st *store.Store) {
+		for _, u := range []struct {
+			name string
+			id   *int64
+		}{{"chipowner", &owner}, {"chipother", &other}} {
+			row, err := st.UpsertIdPUser(context.Background(), tenantID, store.IdPProfile{Sub: "acc_" + u.name, PreferredUsername: u.name, Name: u.name})
+			if err != nil {
+				t.Fatal(err)
+			}
+			*u.id = row.ID
+		}
+	}, func(c *config.Config, _ *api.Options) {
+		c.MetricsEnabled = true
+		c.MetricsOwnerIDs = []int64{owner, other}
+	})
+	ctx := t.Context()
+	a, b := e.member(t, "chipowner"), e.member(t, "chipother")
+	for _, pair := range []struct {
+		from *chatClients
+		to   string
+	}{{a, "chipother"}, {b, "chipowner"}} {
+		if _, err := pair.from.users.AddContact(ctx, connect.NewRequest(&appv1.AddContactRequest{Target: &appv1.AddContactRequest_Username{Username: pair.to}})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	group, err := a.chats.CreateGroup(ctx, connect.NewRequest(&appv1.CreateGroupRequest{Title: "Reports", UserIds: []int64{b.userID}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	chatID := group.Msg.GetChat().GetId()
+	sent, err := a.messages.SendMessage(ctx, connect.NewRequest(&appv1.SendMessageRequest{ChatId: chatID, Text: "Doanh thu: 12 tr", RandomId: 77}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seq := sent.Msg.GetMessage().GetSeq()
+	// A board of the owner whose source read that message into one value.
+	if _, err := e.store.Pool().Exec(ctx, `
+		WITH b AS (INSERT INTO metrics.boards (owner_id, name) VALUES ($1, 'Sales') RETURNING id),
+		s AS (INSERT INTO metrics.sources (board_id, kind, name, chat_id) SELECT id, 'chat', 'Reports', $2::bigint FROM b RETURNING id, board_id),
+		m AS (INSERT INTO metrics.metrics (board_id, name, period) SELECT board_id, 'Revenue', 'month' FROM s RETURNING id),
+		r AS (INSERT INTO metrics.raw_items (source_id, external_ref, digest, status, chat_id, seq)
+			SELECT id, $2::bigint::text || ':' || $3::bigint::text, decode(repeat('00', 32), 'hex'), 'read', $2::bigint, $3::bigint FROM s RETURNING id, source_id)
+		INSERT INTO metrics.points (metric_id, source_id, raw_item_id, period_start, value)
+		SELECT m.id, r.source_id, r.id, now(), 12 FROM m, r`, owner, chatID, seq); err != nil {
+		t.Fatal(err)
+	}
+	chipOf := func(c *chatClients) *appv1.MetricRead {
+		t.Helper()
+		h, err := c.messages.GetHistory(ctx, connect.NewRequest(&appv1.GetHistoryRequest{ChatId: chatID, Limit: 10}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range h.Msg.GetMessages() {
+			if m.GetSeq() == seq {
+				return m.GetMetricRead()
+			}
+		}
+		t.Fatal("message not in the history")
+		return nil
+	}
+	if r := chipOf(a); r.GetStatus() != appv1.MetricReadStatus_METRIC_READ_STATUS_READ || r.GetPoints() != 1 {
+		t.Fatalf("owner's chip: %v", r)
+	}
+	if r := chipOf(b); r != nil {
+		t.Fatalf("another member sees a chip: %v", r)
+	}
 }

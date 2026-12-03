@@ -151,7 +151,10 @@ type Service struct {
 	// aiChoices keeps the knowledge base's copy of hidden-from-AI choices
 	// (SetAIChoiceKeeper); nil while the knowledge base is off.
 	aiChoices AIChoiceKeeper
-	epoch     int64
+	// metricReads marks the history with how the viewer's metric boards
+	// read it (SetMetricReads); nil while they are off.
+	metricReads MetricReads
+	epoch       int64
 	// previewSlots bounds the link preview fetches running after sends.
 	previewSlots chan struct{}
 

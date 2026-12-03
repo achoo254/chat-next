@@ -1113,6 +1113,7 @@ func (s *Service) renderMessages(ctx context.Context, q querier, viewer int64, r
 		out = append(out, msg)
 		ents.addUsers(viewer, referencedUsers(msg)...)
 	}
+	s.fillMetricReads(ctx, viewer, out)
 	rendered, err := ents.render(ctx, q, s.cfg.TenantID)
 	if err != nil {
 		return nil, nil, err

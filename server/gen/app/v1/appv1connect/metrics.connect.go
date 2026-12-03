@@ -48,6 +48,24 @@ const (
 	// MetricsServiceDeleteMetricBoardProcedure is the fully-qualified name of the MetricsService's
 	// DeleteMetricBoard RPC.
 	MetricsServiceDeleteMetricBoardProcedure = "/app.v1.MetricsService/DeleteMetricBoard"
+	// MetricsServiceListMetricSourcesProcedure is the fully-qualified name of the MetricsService's
+	// ListMetricSources RPC.
+	MetricsServiceListMetricSourcesProcedure = "/app.v1.MetricsService/ListMetricSources"
+	// MetricsServiceCreateMetricSourceProcedure is the fully-qualified name of the MetricsService's
+	// CreateMetricSource RPC.
+	MetricsServiceCreateMetricSourceProcedure = "/app.v1.MetricsService/CreateMetricSource"
+	// MetricsServiceListMetricTemplatesProcedure is the fully-qualified name of the MetricsService's
+	// ListMetricTemplates RPC.
+	MetricsServiceListMetricTemplatesProcedure = "/app.v1.MetricsService/ListMetricTemplates"
+	// MetricsServiceCreateMetricTemplateProcedure is the fully-qualified name of the MetricsService's
+	// CreateMetricTemplate RPC.
+	MetricsServiceCreateMetricTemplateProcedure = "/app.v1.MetricsService/CreateMetricTemplate"
+	// MetricsServicePreviewMetricTemplateProcedure is the fully-qualified name of the MetricsService's
+	// PreviewMetricTemplate RPC.
+	MetricsServicePreviewMetricTemplateProcedure = "/app.v1.MetricsService/PreviewMetricTemplate"
+	// MetricsServiceListMetricRawItemsProcedure is the fully-qualified name of the MetricsService's
+	// ListMetricRawItems RPC.
+	MetricsServiceListMetricRawItemsProcedure = "/app.v1.MetricsService/ListMetricRawItems"
 )
 
 // MetricsServiceClient is a client for the app.v1.MetricsService service.
@@ -61,6 +79,24 @@ type MetricsServiceClient interface {
 	RenameMetricBoard(context.Context, *connect.Request[v1.RenameMetricBoardRequest]) (*connect.Response[v1.RenameMetricBoardResponse], error)
 	// Deletes a board with its sources, metrics and values for good.
 	DeleteMetricBoard(context.Context, *connect.Request[v1.DeleteMetricBoardRequest]) (*connect.Response[v1.DeleteMetricBoardResponse], error)
+	// The sources of a board, oldest first.
+	ListMetricSources(context.Context, *connect.Request[v1.ListMetricSourcesRequest]) (*connect.Response[v1.ListMetricSourcesResponse], error)
+	// Adds a source to a board. Only chat sources for now (other kinds are
+	// metrics_invalid): a chat the user is a member of, read from its
+	// messages of the last backfill_days days, then from every new one.
+	CreateMetricSource(context.Context, *connect.Request[v1.CreateMetricSourceRequest]) (*connect.Response[v1.CreateMetricSourceResponse], error)
+	// The templates of a source, oldest first.
+	ListMetricTemplates(context.Context, *connect.Request[v1.ListMetricTemplatesRequest]) (*connect.Response[v1.ListMetricTemplatesResponse], error)
+	// Learns a text template from a message of the source's chat and the
+	// numbers the user marked in it; the source then reads its messages
+	// again. The message must be one the source reads (its filter).
+	CreateMetricTemplate(context.Context, *connect.Request[v1.CreateMetricTemplateRequest]) (*connect.Response[v1.CreateMetricTemplateResponse], error)
+	// Reads a message of the source's chat with a stored template or with
+	// marks not saved yet; nothing is written.
+	PreviewMetricTemplate(context.Context, *connect.Request[v1.PreviewMetricTemplateRequest]) (*connect.Response[v1.PreviewMetricTemplateResponse], error)
+	// What the source received, newest first, by reference only: never the
+	// text of a message.
+	ListMetricRawItems(context.Context, *connect.Request[v1.ListMetricRawItemsRequest]) (*connect.Response[v1.ListMetricRawItemsResponse], error)
 }
 
 // NewMetricsServiceClient constructs a client for the app.v1.MetricsService service. By default, it
@@ -104,16 +140,58 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(metricsServiceMethods.ByName("DeleteMetricBoard")),
 			connect.WithClientOptions(opts...),
 		),
+		listMetricSources: connect.NewClient[v1.ListMetricSourcesRequest, v1.ListMetricSourcesResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricSourcesProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricSources")),
+			connect.WithClientOptions(opts...),
+		),
+		createMetricSource: connect.NewClient[v1.CreateMetricSourceRequest, v1.CreateMetricSourceResponse](
+			httpClient,
+			baseURL+MetricsServiceCreateMetricSourceProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("CreateMetricSource")),
+			connect.WithClientOptions(opts...),
+		),
+		listMetricTemplates: connect.NewClient[v1.ListMetricTemplatesRequest, v1.ListMetricTemplatesResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricTemplatesProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricTemplates")),
+			connect.WithClientOptions(opts...),
+		),
+		createMetricTemplate: connect.NewClient[v1.CreateMetricTemplateRequest, v1.CreateMetricTemplateResponse](
+			httpClient,
+			baseURL+MetricsServiceCreateMetricTemplateProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("CreateMetricTemplate")),
+			connect.WithClientOptions(opts...),
+		),
+		previewMetricTemplate: connect.NewClient[v1.PreviewMetricTemplateRequest, v1.PreviewMetricTemplateResponse](
+			httpClient,
+			baseURL+MetricsServicePreviewMetricTemplateProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("PreviewMetricTemplate")),
+			connect.WithClientOptions(opts...),
+		),
+		listMetricRawItems: connect.NewClient[v1.ListMetricRawItemsRequest, v1.ListMetricRawItemsResponse](
+			httpClient,
+			baseURL+MetricsServiceListMetricRawItemsProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("ListMetricRawItems")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // metricsServiceClient implements MetricsServiceClient.
 type metricsServiceClient struct {
-	getMetricsStatus  *connect.Client[v1.GetMetricsStatusRequest, v1.GetMetricsStatusResponse]
-	listMetricBoards  *connect.Client[v1.ListMetricBoardsRequest, v1.ListMetricBoardsResponse]
-	createMetricBoard *connect.Client[v1.CreateMetricBoardRequest, v1.CreateMetricBoardResponse]
-	renameMetricBoard *connect.Client[v1.RenameMetricBoardRequest, v1.RenameMetricBoardResponse]
-	deleteMetricBoard *connect.Client[v1.DeleteMetricBoardRequest, v1.DeleteMetricBoardResponse]
+	getMetricsStatus      *connect.Client[v1.GetMetricsStatusRequest, v1.GetMetricsStatusResponse]
+	listMetricBoards      *connect.Client[v1.ListMetricBoardsRequest, v1.ListMetricBoardsResponse]
+	createMetricBoard     *connect.Client[v1.CreateMetricBoardRequest, v1.CreateMetricBoardResponse]
+	renameMetricBoard     *connect.Client[v1.RenameMetricBoardRequest, v1.RenameMetricBoardResponse]
+	deleteMetricBoard     *connect.Client[v1.DeleteMetricBoardRequest, v1.DeleteMetricBoardResponse]
+	listMetricSources     *connect.Client[v1.ListMetricSourcesRequest, v1.ListMetricSourcesResponse]
+	createMetricSource    *connect.Client[v1.CreateMetricSourceRequest, v1.CreateMetricSourceResponse]
+	listMetricTemplates   *connect.Client[v1.ListMetricTemplatesRequest, v1.ListMetricTemplatesResponse]
+	createMetricTemplate  *connect.Client[v1.CreateMetricTemplateRequest, v1.CreateMetricTemplateResponse]
+	previewMetricTemplate *connect.Client[v1.PreviewMetricTemplateRequest, v1.PreviewMetricTemplateResponse]
+	listMetricRawItems    *connect.Client[v1.ListMetricRawItemsRequest, v1.ListMetricRawItemsResponse]
 }
 
 // GetMetricsStatus calls app.v1.MetricsService.GetMetricsStatus.
@@ -141,6 +219,36 @@ func (c *metricsServiceClient) DeleteMetricBoard(ctx context.Context, req *conne
 	return c.deleteMetricBoard.CallUnary(ctx, req)
 }
 
+// ListMetricSources calls app.v1.MetricsService.ListMetricSources.
+func (c *metricsServiceClient) ListMetricSources(ctx context.Context, req *connect.Request[v1.ListMetricSourcesRequest]) (*connect.Response[v1.ListMetricSourcesResponse], error) {
+	return c.listMetricSources.CallUnary(ctx, req)
+}
+
+// CreateMetricSource calls app.v1.MetricsService.CreateMetricSource.
+func (c *metricsServiceClient) CreateMetricSource(ctx context.Context, req *connect.Request[v1.CreateMetricSourceRequest]) (*connect.Response[v1.CreateMetricSourceResponse], error) {
+	return c.createMetricSource.CallUnary(ctx, req)
+}
+
+// ListMetricTemplates calls app.v1.MetricsService.ListMetricTemplates.
+func (c *metricsServiceClient) ListMetricTemplates(ctx context.Context, req *connect.Request[v1.ListMetricTemplatesRequest]) (*connect.Response[v1.ListMetricTemplatesResponse], error) {
+	return c.listMetricTemplates.CallUnary(ctx, req)
+}
+
+// CreateMetricTemplate calls app.v1.MetricsService.CreateMetricTemplate.
+func (c *metricsServiceClient) CreateMetricTemplate(ctx context.Context, req *connect.Request[v1.CreateMetricTemplateRequest]) (*connect.Response[v1.CreateMetricTemplateResponse], error) {
+	return c.createMetricTemplate.CallUnary(ctx, req)
+}
+
+// PreviewMetricTemplate calls app.v1.MetricsService.PreviewMetricTemplate.
+func (c *metricsServiceClient) PreviewMetricTemplate(ctx context.Context, req *connect.Request[v1.PreviewMetricTemplateRequest]) (*connect.Response[v1.PreviewMetricTemplateResponse], error) {
+	return c.previewMetricTemplate.CallUnary(ctx, req)
+}
+
+// ListMetricRawItems calls app.v1.MetricsService.ListMetricRawItems.
+func (c *metricsServiceClient) ListMetricRawItems(ctx context.Context, req *connect.Request[v1.ListMetricRawItemsRequest]) (*connect.Response[v1.ListMetricRawItemsResponse], error) {
+	return c.listMetricRawItems.CallUnary(ctx, req)
+}
+
 // MetricsServiceHandler is an implementation of the app.v1.MetricsService service.
 type MetricsServiceHandler interface {
 	// Whether metric boards are open to this user here.
@@ -152,6 +260,24 @@ type MetricsServiceHandler interface {
 	RenameMetricBoard(context.Context, *connect.Request[v1.RenameMetricBoardRequest]) (*connect.Response[v1.RenameMetricBoardResponse], error)
 	// Deletes a board with its sources, metrics and values for good.
 	DeleteMetricBoard(context.Context, *connect.Request[v1.DeleteMetricBoardRequest]) (*connect.Response[v1.DeleteMetricBoardResponse], error)
+	// The sources of a board, oldest first.
+	ListMetricSources(context.Context, *connect.Request[v1.ListMetricSourcesRequest]) (*connect.Response[v1.ListMetricSourcesResponse], error)
+	// Adds a source to a board. Only chat sources for now (other kinds are
+	// metrics_invalid): a chat the user is a member of, read from its
+	// messages of the last backfill_days days, then from every new one.
+	CreateMetricSource(context.Context, *connect.Request[v1.CreateMetricSourceRequest]) (*connect.Response[v1.CreateMetricSourceResponse], error)
+	// The templates of a source, oldest first.
+	ListMetricTemplates(context.Context, *connect.Request[v1.ListMetricTemplatesRequest]) (*connect.Response[v1.ListMetricTemplatesResponse], error)
+	// Learns a text template from a message of the source's chat and the
+	// numbers the user marked in it; the source then reads its messages
+	// again. The message must be one the source reads (its filter).
+	CreateMetricTemplate(context.Context, *connect.Request[v1.CreateMetricTemplateRequest]) (*connect.Response[v1.CreateMetricTemplateResponse], error)
+	// Reads a message of the source's chat with a stored template or with
+	// marks not saved yet; nothing is written.
+	PreviewMetricTemplate(context.Context, *connect.Request[v1.PreviewMetricTemplateRequest]) (*connect.Response[v1.PreviewMetricTemplateResponse], error)
+	// What the source received, newest first, by reference only: never the
+	// text of a message.
+	ListMetricRawItems(context.Context, *connect.Request[v1.ListMetricRawItemsRequest]) (*connect.Response[v1.ListMetricRawItemsResponse], error)
 }
 
 // NewMetricsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -191,6 +317,42 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 		connect.WithSchema(metricsServiceMethods.ByName("DeleteMetricBoard")),
 		connect.WithHandlerOptions(opts...),
 	)
+	metricsServiceListMetricSourcesHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricSourcesProcedure,
+		svc.ListMetricSources,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricSources")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceCreateMetricSourceHandler := connect.NewUnaryHandler(
+		MetricsServiceCreateMetricSourceProcedure,
+		svc.CreateMetricSource,
+		connect.WithSchema(metricsServiceMethods.ByName("CreateMetricSource")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListMetricTemplatesHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricTemplatesProcedure,
+		svc.ListMetricTemplates,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricTemplates")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceCreateMetricTemplateHandler := connect.NewUnaryHandler(
+		MetricsServiceCreateMetricTemplateProcedure,
+		svc.CreateMetricTemplate,
+		connect.WithSchema(metricsServiceMethods.ByName("CreateMetricTemplate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServicePreviewMetricTemplateHandler := connect.NewUnaryHandler(
+		MetricsServicePreviewMetricTemplateProcedure,
+		svc.PreviewMetricTemplate,
+		connect.WithSchema(metricsServiceMethods.ByName("PreviewMetricTemplate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	metricsServiceListMetricRawItemsHandler := connect.NewUnaryHandler(
+		MetricsServiceListMetricRawItemsProcedure,
+		svc.ListMetricRawItems,
+		connect.WithSchema(metricsServiceMethods.ByName("ListMetricRawItems")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.MetricsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MetricsServiceGetMetricsStatusProcedure:
@@ -203,6 +365,18 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 			metricsServiceRenameMetricBoardHandler.ServeHTTP(w, r)
 		case MetricsServiceDeleteMetricBoardProcedure:
 			metricsServiceDeleteMetricBoardHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricSourcesProcedure:
+			metricsServiceListMetricSourcesHandler.ServeHTTP(w, r)
+		case MetricsServiceCreateMetricSourceProcedure:
+			metricsServiceCreateMetricSourceHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricTemplatesProcedure:
+			metricsServiceListMetricTemplatesHandler.ServeHTTP(w, r)
+		case MetricsServiceCreateMetricTemplateProcedure:
+			metricsServiceCreateMetricTemplateHandler.ServeHTTP(w, r)
+		case MetricsServicePreviewMetricTemplateProcedure:
+			metricsServicePreviewMetricTemplateHandler.ServeHTTP(w, r)
+		case MetricsServiceListMetricRawItemsProcedure:
+			metricsServiceListMetricRawItemsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -230,4 +404,28 @@ func (UnimplementedMetricsServiceHandler) RenameMetricBoard(context.Context, *co
 
 func (UnimplementedMetricsServiceHandler) DeleteMetricBoard(context.Context, *connect.Request[v1.DeleteMetricBoardRequest]) (*connect.Response[v1.DeleteMetricBoardResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.DeleteMetricBoard is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricSources(context.Context, *connect.Request[v1.ListMetricSourcesRequest]) (*connect.Response[v1.ListMetricSourcesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricSources is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) CreateMetricSource(context.Context, *connect.Request[v1.CreateMetricSourceRequest]) (*connect.Response[v1.CreateMetricSourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.CreateMetricSource is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricTemplates(context.Context, *connect.Request[v1.ListMetricTemplatesRequest]) (*connect.Response[v1.ListMetricTemplatesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricTemplates is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) CreateMetricTemplate(context.Context, *connect.Request[v1.CreateMetricTemplateRequest]) (*connect.Response[v1.CreateMetricTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.CreateMetricTemplate is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) PreviewMetricTemplate(context.Context, *connect.Request[v1.PreviewMetricTemplateRequest]) (*connect.Response[v1.PreviewMetricTemplateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.PreviewMetricTemplate is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) ListMetricRawItems(context.Context, *connect.Request[v1.ListMetricRawItemsRequest]) (*connect.Response[v1.ListMetricRawItemsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MetricsService.ListMetricRawItems is not implemented"))
 }

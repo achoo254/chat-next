@@ -434,6 +434,25 @@ message Message {
   Location location = 26;
   // A shared contact card; text may be empty then.
   SharedContact contact = 27;
+  // How the viewer's own metric boards read this message (ADR 0036): set
+  // only in history the owner of a metric source reading this chat loads,
+  // never for other members; unset when no source of theirs read it.
+  MetricRead metric_read = 28;
+}
+
+// The reading of a message by the viewer's metric sources.
+message MetricRead {
+  MetricReadStatus status = 1;
+  // Values the message holds now on the viewer's boards (READ only).
+  int32 points = 2;
+}
+
+enum MetricReadStatus {
+  METRIC_READ_STATUS_UNSPECIFIED = 0;
+  // A template read it.
+  METRIC_READ_STATUS_READ = 1;
+  // A template found some of its labels but not all.
+  METRIC_READ_STATUS_UNMATCHED = 2;
 }
 
 // A sticker of a pack, as a message carries it.

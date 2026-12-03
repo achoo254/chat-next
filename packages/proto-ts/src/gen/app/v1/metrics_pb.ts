@@ -2,15 +2,15 @@
 // @generated from file app/v1/metrics.proto (package app.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file app/v1/metrics.proto.
  */
 export const file_app_v1_metrics: GenFile = /*@__PURE__*/
-  fileDesc("ChRhcHAvdjEvbWV0cmljcy5wcm90bxIGYXBwLnYxIlMKC01ldHJpY0JvYXJkEg4KAmlkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJEg4KBnBhdXNlZBgDIAEoCBIWCgpjcmVhdGVkX2F0GAQgASgDQgIwAiIZChdHZXRNZXRyaWNzU3RhdHVzUmVxdWVzdCIrChhHZXRNZXRyaWNzU3RhdHVzUmVzcG9uc2USDwoHZW5hYmxlZBgBIAEoCCIZChdMaXN0TWV0cmljQm9hcmRzUmVxdWVzdCI/ChhMaXN0TWV0cmljQm9hcmRzUmVzcG9uc2USIwoGYm9hcmRzGAEgAygLMhMuYXBwLnYxLk1ldHJpY0JvYXJkIjcKGENyZWF0ZU1ldHJpY0JvYXJkUmVxdWVzdBIMCgRuYW1lGAEgASgJEg0KBW9wX2lkGAIgASgJIj8KGUNyZWF0ZU1ldHJpY0JvYXJkUmVzcG9uc2USIgoFYm9hcmQYASABKAsyEy5hcHAudjEuTWV0cmljQm9hcmQiPgoYUmVuYW1lTWV0cmljQm9hcmRSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJIj8KGVJlbmFtZU1ldHJpY0JvYXJkUmVzcG9uc2USIgoFYm9hcmQYASABKAsyEy5hcHAudjEuTWV0cmljQm9hcmQiMAoYRGVsZXRlTWV0cmljQm9hcmRSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAiIbChlEZWxldGVNZXRyaWNCb2FyZFJlc3BvbnNlMswDCg5NZXRyaWNzU2VydmljZRJVChBHZXRNZXRyaWNzU3RhdHVzEh8uYXBwLnYxLkdldE1ldHJpY3NTdGF0dXNSZXF1ZXN0GiAuYXBwLnYxLkdldE1ldHJpY3NTdGF0dXNSZXNwb25zZRJVChBMaXN0TWV0cmljQm9hcmRzEh8uYXBwLnYxLkxpc3RNZXRyaWNCb2FyZHNSZXF1ZXN0GiAuYXBwLnYxLkxpc3RNZXRyaWNCb2FyZHNSZXNwb25zZRJYChFDcmVhdGVNZXRyaWNCb2FyZBIgLmFwcC52MS5DcmVhdGVNZXRyaWNCb2FyZFJlcXVlc3QaIS5hcHAudjEuQ3JlYXRlTWV0cmljQm9hcmRSZXNwb25zZRJYChFSZW5hbWVNZXRyaWNCb2FyZBIgLmFwcC52MS5SZW5hbWVNZXRyaWNCb2FyZFJlcXVlc3QaIS5hcHAudjEuUmVuYW1lTWV0cmljQm9hcmRSZXNwb25zZRJYChFEZWxldGVNZXRyaWNCb2FyZBIgLmFwcC52MS5EZWxldGVNZXRyaWNCb2FyZFJlcXVlc3QaIS5hcHAudjEuRGVsZXRlTWV0cmljQm9hcmRSZXNwb25zZUIjWiFhcHAubG9jYWwvc2VydmVyL2dlbi9hcHAvdjE7YXBwdjFiBnByb3RvMw");
+  fileDesc("ChRhcHAvdjEvbWV0cmljcy5wcm90bxIGYXBwLnYxIlMKC01ldHJpY0JvYXJkEg4KAmlkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJEg4KBnBhdXNlZBgDIAEoCBIWCgpjcmVhdGVkX2F0GAQgASgDQgIwAiIZChdHZXRNZXRyaWNzU3RhdHVzUmVxdWVzdCIrChhHZXRNZXRyaWNzU3RhdHVzUmVzcG9uc2USDwoHZW5hYmxlZBgBIAEoCCIZChdMaXN0TWV0cmljQm9hcmRzUmVxdWVzdCI/ChhMaXN0TWV0cmljQm9hcmRzUmVzcG9uc2USIwoGYm9hcmRzGAEgAygLMhMuYXBwLnYxLk1ldHJpY0JvYXJkIjcKGENyZWF0ZU1ldHJpY0JvYXJkUmVxdWVzdBIMCgRuYW1lGAEgASgJEg0KBW9wX2lkGAIgASgJIj8KGUNyZWF0ZU1ldHJpY0JvYXJkUmVzcG9uc2USIgoFYm9hcmQYASABKAsyEy5hcHAudjEuTWV0cmljQm9hcmQiPgoYUmVuYW1lTWV0cmljQm9hcmRSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJIj8KGVJlbmFtZU1ldHJpY0JvYXJkUmVzcG9uc2USIgoFYm9hcmQYASABKAsyEy5hcHAudjEuTWV0cmljQm9hcmQiMAoYRGVsZXRlTWV0cmljQm9hcmRSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAiIbChlEZWxldGVNZXRyaWNCb2FyZFJlc3BvbnNlImcKEE1ldHJpY0NoYXRGaWx0ZXISKgoEbW9kZRgBIAEoDjIcLmFwcC52MS5NZXRyaWNDaGF0RmlsdGVyTW9kZRIWCgpzZW5kZXJfaWRzGAIgAygDQgIwAhIPCgdrZXl3b3JkGAMgASgJImgKEE1ldHJpY0NoYXRTb3VyY2USEwoHY2hhdF9pZBgBIAEoA0ICMAISKAoGZmlsdGVyGAIgASgLMhguYXBwLnYxLk1ldHJpY0NoYXRGaWx0ZXISFQoNYmFja2ZpbGxfZGF5cxgDIAEoBSKDAgoMTWV0cmljU291cmNlEg4KAmlkGAEgASgDQgIwAhIUCghib2FyZF9pZBgCIAEoA0ICMAISJgoEa2luZBgDIAEoDjIYLmFwcC52MS5NZXRyaWNTb3VyY2VLaW5kEgwKBG5hbWUYBCABKAkSKgoGc3RhdHVzGAUgASgOMhouYXBwLnYxLk1ldHJpY1NvdXJjZVN0YXR1cxINCgVlcnJvchgGIAEoCRIOCgZwYXVzZWQYByABKAgSGAoMbGFzdF9pdGVtX2F0GAggASgDQgIwAhIoCgRjaGF0GAkgASgLMhguYXBwLnYxLk1ldHJpY0NoYXRTb3VyY2VIAEIICgZjb25maWciMAoYTGlzdE1ldHJpY1NvdXJjZXNSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAiJCChlMaXN0TWV0cmljU291cmNlc1Jlc3BvbnNlEiUKB3NvdXJjZXMYASADKAsyFC5hcHAudjEuTWV0cmljU291cmNlIoIBChlDcmVhdGVNZXRyaWNTb3VyY2VSZXF1ZXN0EhQKCGJvYXJkX2lkGAEgASgDQgIwAhIMCgRuYW1lGAIgASgJEigKBGNoYXQYAyABKAsyGC5hcHAudjEuTWV0cmljQ2hhdFNvdXJjZUgAEg0KBW9wX2lkGAQgASgJQggKBmNvbmZpZyJCChpDcmVhdGVNZXRyaWNTb3VyY2VSZXNwb25zZRIkCgZzb3VyY2UYASABKAsyFC5hcHAudjEuTWV0cmljU291cmNlIjUKCk1ldHJpY01hcmsSCwoDa2V5GAEgASgJEg0KBXN0YXJ0GAIgASgFEgsKA2VuZBgDIAEoBSJwChNNZXRyaWNUZW1wbGF0ZUZpZWxkEgsKA2tleRgBIAEoCRIOCgZhbmNob3IYAiABKAkSDQoFYmxvY2sYAyABKAkSDQoFaW5kZXgYBCABKAUSDAoEdW5pdBgFIAEoCRIQCghyZXF1aXJlZBgGIAEoCCKNAQoOTWV0cmljVGVtcGxhdGUSDgoCaWQYASABKANCAjACEhUKCXNvdXJjZV9pZBgCIAEoA0ICMAISDwoHdmVyc2lvbhgDIAEoBRIrCgZmaWVsZHMYBCADKAsyGy5hcHAudjEuTWV0cmljVGVtcGxhdGVGaWVsZBIWCgpjcmVhdGVkX2F0GAUgASgDQgIwAiIzChpMaXN0TWV0cmljVGVtcGxhdGVzUmVxdWVzdBIVCglzb3VyY2VfaWQYASABKANCAjACIkgKG0xpc3RNZXRyaWNUZW1wbGF0ZXNSZXNwb25zZRIpCgl0ZW1wbGF0ZXMYASADKAsyFi5hcHAudjEuTWV0cmljVGVtcGxhdGUidwobQ3JlYXRlTWV0cmljVGVtcGxhdGVSZXF1ZXN0EhUKCXNvdXJjZV9pZBgBIAEoA0ICMAISDwoDc2VxGAIgASgDQgIwAhIhCgVtYXJrcxgDIAMoCzISLmFwcC52MS5NZXRyaWNNYXJrEg0KBW9wX2lkGAQgASgJIkgKHENyZWF0ZU1ldHJpY1RlbXBsYXRlUmVzcG9uc2USKAoIdGVtcGxhdGUYASABKAsyFi5hcHAudjEuTWV0cmljVGVtcGxhdGUiggEKHFByZXZpZXdNZXRyaWNUZW1wbGF0ZVJlcXVlc3QSFQoJc291cmNlX2lkGAEgASgDQgIwAhIPCgNzZXEYAiABKANCAjACEhcKC3RlbXBsYXRlX2lkGAMgASgDQgIwAhIhCgVtYXJrcxgEIAMoCzISLmFwcC52MS5NZXRyaWNNYXJrIlwKEk1ldHJpY1ByZXZpZXdWYWx1ZRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAkSDAoEdW5pdBgDIAEoCRIcChRoZWFkaW5nX3BlcmlvZF9zdGFydBgEIAEoCSKRAQodUHJldmlld01ldHJpY1RlbXBsYXRlUmVzcG9uc2USKwoGc3RhdHVzGAEgASgOMhsuYXBwLnYxLk1ldHJpY1Jhd0l0ZW1TdGF0dXMSKgoGdmFsdWVzGAIgAygLMhouYXBwLnYxLk1ldHJpY1ByZXZpZXdWYWx1ZRIXCg9taXNzaW5nX2FuY2hvcnMYAyADKAki2wEKDU1ldHJpY1Jhd0l0ZW0SDgoCaWQYASABKANCAjACEhMKB2NoYXRfaWQYAiABKANCAjACEg8KA3NlcRgDIAEoA0ICMAISFwoLcmVjZWl2ZWRfYXQYBCABKANCAjACEisKBnN0YXR1cxgFIAEoDjIbLmFwcC52MS5NZXRyaWNSYXdJdGVtU3RhdHVzEg0KBWVycm9yGAYgASgJEhcKD21pc3NpbmdfYW5jaG9ycxgHIAMoCRIWCg5vcmlnaW5fZGVsZXRlZBgIIAEoCBIOCgZwb2ludHMYCSABKAUihQEKGUxpc3RNZXRyaWNSYXdJdGVtc1JlcXVlc3QSFQoJc291cmNlX2lkGAEgASgDQgIwAhIrCgZzdGF0dXMYAiABKA4yGy5hcHAudjEuTWV0cmljUmF3SXRlbVN0YXR1cxINCgVsaW1pdBgDIAEoBRIVCgliZWZvcmVfaWQYBCABKANCAjACIlQKGkxpc3RNZXRyaWNSYXdJdGVtc1Jlc3BvbnNlEiQKBWl0ZW1zGAEgAygLMhUuYXBwLnYxLk1ldHJpY1Jhd0l0ZW0SEAoIaGFzX21vcmUYAiABKAgqrwEKEE1ldHJpY1NvdXJjZUtpbmQSIgoeTUVUUklDX1NPVVJDRV9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXTUVUUklDX1NPVVJDRV9LSU5EX0NIQVQQARIbChdNRVRSSUNfU09VUkNFX0tJTkRfRklMRRACEh4KGk1FVFJJQ19TT1VSQ0VfS0lORF9XRUJIT09LEAMSHQoZTUVUUklDX1NPVVJDRV9LSU5EX01BTlVBTBAEKpgBChJNZXRyaWNTb3VyY2VTdGF0dXMSJAogTUVUUklDX1NPVVJDRV9TVEFUVVNfVU5TUEVDSUZJRUQQABIbChdNRVRSSUNfU09VUkNFX1NUQVRVU19PSxABEh4KGk1FVFJJQ19TT1VSQ0VfU1RBVFVTX0VSUk9SEAISHwobTUVUUklDX1NPVVJDRV9TVEFUVVNfU0lMRU5UEAMqqwEKFE1ldHJpY0NoYXRGaWx0ZXJNb2RlEicKI01FVFJJQ19DSEFUX0ZJTFRFUl9NT0RFX1VOU1BFQ0lGSUVEEAASIAocTUVUUklDX0NIQVRfRklMVEVSX01PREVfQk9UUxABEiMKH01FVFJJQ19DSEFUX0ZJTFRFUl9NT0RFX1NFTkRFUlMQAhIjCh9NRVRSSUNfQ0hBVF9GSUxURVJfTU9ERV9LRVlXT1JEEAMqzgEKE01ldHJpY1Jhd0l0ZW1TdGF0dXMSJgoiTUVUUklDX1JBV19JVEVNX1NUQVRVU19VTlNQRUNJRklFRBAAEh8KG01FVFJJQ19SQVdfSVRFTV9TVEFUVVNfUkVBRBABEiQKIE1FVFJJQ19SQVdfSVRFTV9TVEFUVVNfVU5NQVRDSEVEEAISIgoeTUVUUklDX1JBV19JVEVNX1NUQVRVU19JR05PUkVEEAMSJAogTUVUUklDX1JBV19JVEVNX1NUQVRVU19EVVBMSUNBVEUQBDKJCAoOTWV0cmljc1NlcnZpY2USVQoQR2V0TWV0cmljc1N0YXR1cxIfLmFwcC52MS5HZXRNZXRyaWNzU3RhdHVzUmVxdWVzdBogLmFwcC52MS5HZXRNZXRyaWNzU3RhdHVzUmVzcG9uc2USVQoQTGlzdE1ldHJpY0JvYXJkcxIfLmFwcC52MS5MaXN0TWV0cmljQm9hcmRzUmVxdWVzdBogLmFwcC52MS5MaXN0TWV0cmljQm9hcmRzUmVzcG9uc2USWAoRQ3JlYXRlTWV0cmljQm9hcmQSIC5hcHAudjEuQ3JlYXRlTWV0cmljQm9hcmRSZXF1ZXN0GiEuYXBwLnYxLkNyZWF0ZU1ldHJpY0JvYXJkUmVzcG9uc2USWAoRUmVuYW1lTWV0cmljQm9hcmQSIC5hcHAudjEuUmVuYW1lTWV0cmljQm9hcmRSZXF1ZXN0GiEuYXBwLnYxLlJlbmFtZU1ldHJpY0JvYXJkUmVzcG9uc2USWAoRRGVsZXRlTWV0cmljQm9hcmQSIC5hcHAudjEuRGVsZXRlTWV0cmljQm9hcmRSZXF1ZXN0GiEuYXBwLnYxLkRlbGV0ZU1ldHJpY0JvYXJkUmVzcG9uc2USWAoRTGlzdE1ldHJpY1NvdXJjZXMSIC5hcHAudjEuTGlzdE1ldHJpY1NvdXJjZXNSZXF1ZXN0GiEuYXBwLnYxLkxpc3RNZXRyaWNTb3VyY2VzUmVzcG9uc2USWwoSQ3JlYXRlTWV0cmljU291cmNlEiEuYXBwLnYxLkNyZWF0ZU1ldHJpY1NvdXJjZVJlcXVlc3QaIi5hcHAudjEuQ3JlYXRlTWV0cmljU291cmNlUmVzcG9uc2USXgoTTGlzdE1ldHJpY1RlbXBsYXRlcxIiLmFwcC52MS5MaXN0TWV0cmljVGVtcGxhdGVzUmVxdWVzdBojLmFwcC52MS5MaXN0TWV0cmljVGVtcGxhdGVzUmVzcG9uc2USYQoUQ3JlYXRlTWV0cmljVGVtcGxhdGUSIy5hcHAudjEuQ3JlYXRlTWV0cmljVGVtcGxhdGVSZXF1ZXN0GiQuYXBwLnYxLkNyZWF0ZU1ldHJpY1RlbXBsYXRlUmVzcG9uc2USZAoVUHJldmlld01ldHJpY1RlbXBsYXRlEiQuYXBwLnYxLlByZXZpZXdNZXRyaWNUZW1wbGF0ZVJlcXVlc3QaJS5hcHAudjEuUHJldmlld01ldHJpY1RlbXBsYXRlUmVzcG9uc2USWwoSTGlzdE1ldHJpY1Jhd0l0ZW1zEiEuYXBwLnYxLkxpc3RNZXRyaWNSYXdJdGVtc1JlcXVlc3QaIi5hcHAudjEuTGlzdE1ldHJpY1Jhd0l0ZW1zUmVzcG9uc2VCI1ohYXBwLmxvY2FsL3NlcnZlci9nZW4vYXBwL3YxO2FwcHYxYgZwcm90bzM");
 
 /**
  * @generated from message app.v1.MetricBoard
@@ -221,6 +221,807 @@ export const DeleteMetricBoardResponseSchema: GenMessage<DeleteMetricBoardRespon
   messageDesc(file_app_v1_metrics, 10);
 
 /**
+ * @generated from message app.v1.MetricChatFilter
+ */
+export type MetricChatFilter = Message<"app.v1.MetricChatFilter"> & {
+  /**
+   * @generated from field: app.v1.MetricChatFilterMode mode = 1;
+   */
+  mode: MetricChatFilterMode;
+
+  /**
+   * SENDERS: 1 to 20 user ids.
+   *
+   * @generated from field: repeated int64 sender_ids = 2 [jstype = JS_NUMBER];
+   */
+  senderIds: bigint[];
+
+  /**
+   * KEYWORD: 1 to 80 characters, matched without case.
+   *
+   * @generated from field: string keyword = 3;
+   */
+  keyword: string;
+};
+
+/**
+ * Describes the message app.v1.MetricChatFilter.
+ * Use `create(MetricChatFilterSchema)` to create a new message.
+ */
+export const MetricChatFilterSchema: GenMessage<MetricChatFilter> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 11);
+
+/**
+ * @generated from message app.v1.MetricChatSource
+ */
+export type MetricChatSource = Message<"app.v1.MetricChatSource"> & {
+  /**
+   * @generated from field: int64 chat_id = 1 [jstype = JS_NUMBER];
+   */
+  chatId: bigint;
+
+  /**
+   * @generated from field: app.v1.MetricChatFilter filter = 2;
+   */
+  filter?: MetricChatFilter | undefined;
+
+  /**
+   * Days of history read when the source is created: 0 means 90; at most
+   * 365. Ignored after creation.
+   *
+   * @generated from field: int32 backfill_days = 3;
+   */
+  backfillDays: number;
+};
+
+/**
+ * Describes the message app.v1.MetricChatSource.
+ * Use `create(MetricChatSourceSchema)` to create a new message.
+ */
+export const MetricChatSourceSchema: GenMessage<MetricChatSource> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 12);
+
+/**
+ * @generated from message app.v1.MetricSource
+ */
+export type MetricSource = Message<"app.v1.MetricSource"> & {
+  /**
+   * @generated from field: int64 id = 1 [jstype = JS_NUMBER];
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: int64 board_id = 2 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+
+  /**
+   * @generated from field: app.v1.MetricSourceKind kind = 3;
+   */
+  kind: MetricSourceKind;
+
+  /**
+   * @generated from field: string name = 4;
+   */
+  name: string;
+
+  /**
+   * @generated from field: app.v1.MetricSourceStatus status = 5;
+   */
+  status: MetricSourceStatus;
+
+  /**
+   * A code word when status is ERROR, else empty.
+   *
+   * @generated from field: string error = 6;
+   */
+  error: string;
+
+  /**
+   * @generated from field: bool paused = 7;
+   */
+  paused: boolean;
+
+  /**
+   * Unix seconds of the newest item; 0 before the first.
+   *
+   * @generated from field: int64 last_item_at = 8 [jstype = JS_NUMBER];
+   */
+  lastItemAt: bigint;
+
+  /**
+   * @generated from oneof app.v1.MetricSource.config
+   */
+  config: {
+    /**
+     * @generated from field: app.v1.MetricChatSource chat = 9;
+     */
+    value: MetricChatSource;
+    case: "chat";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message app.v1.MetricSource.
+ * Use `create(MetricSourceSchema)` to create a new message.
+ */
+export const MetricSourceSchema: GenMessage<MetricSource> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 13);
+
+/**
+ * @generated from message app.v1.ListMetricSourcesRequest
+ */
+export type ListMetricSourcesRequest = Message<"app.v1.ListMetricSourcesRequest"> & {
+  /**
+   * @generated from field: int64 board_id = 1 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+};
+
+/**
+ * Describes the message app.v1.ListMetricSourcesRequest.
+ * Use `create(ListMetricSourcesRequestSchema)` to create a new message.
+ */
+export const ListMetricSourcesRequestSchema: GenMessage<ListMetricSourcesRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 14);
+
+/**
+ * @generated from message app.v1.ListMetricSourcesResponse
+ */
+export type ListMetricSourcesResponse = Message<"app.v1.ListMetricSourcesResponse"> & {
+  /**
+   * @generated from field: repeated app.v1.MetricSource sources = 1;
+   */
+  sources: MetricSource[];
+};
+
+/**
+ * Describes the message app.v1.ListMetricSourcesResponse.
+ * Use `create(ListMetricSourcesResponseSchema)` to create a new message.
+ */
+export const ListMetricSourcesResponseSchema: GenMessage<ListMetricSourcesResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 15);
+
+/**
+ * @generated from message app.v1.CreateMetricSourceRequest
+ */
+export type CreateMetricSourceRequest = Message<"app.v1.CreateMetricSourceRequest"> & {
+  /**
+   * @generated from field: int64 board_id = 1 [jstype = JS_NUMBER];
+   */
+  boardId: bigint;
+
+  /**
+   * 1 to 80 characters after trimming.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from oneof app.v1.CreateMetricSourceRequest.config
+   */
+  config: {
+    /**
+     * @generated from field: app.v1.MetricChatSource chat = 3;
+     */
+    value: MetricChatSource;
+    case: "chat";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * @generated from field: string op_id = 4;
+   */
+  opId: string;
+};
+
+/**
+ * Describes the message app.v1.CreateMetricSourceRequest.
+ * Use `create(CreateMetricSourceRequestSchema)` to create a new message.
+ */
+export const CreateMetricSourceRequestSchema: GenMessage<CreateMetricSourceRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 16);
+
+/**
+ * @generated from message app.v1.CreateMetricSourceResponse
+ */
+export type CreateMetricSourceResponse = Message<"app.v1.CreateMetricSourceResponse"> & {
+  /**
+   * @generated from field: app.v1.MetricSource source = 1;
+   */
+  source?: MetricSource | undefined;
+};
+
+/**
+ * Describes the message app.v1.CreateMetricSourceResponse.
+ * Use `create(CreateMetricSourceResponseSchema)` to create a new message.
+ */
+export const CreateMetricSourceResponseSchema: GenMessage<CreateMetricSourceResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 17);
+
+/**
+ * A number the user marked: UTF-16 offsets in the message text (ADR 0004).
+ *
+ * @generated from message app.v1.MetricMark
+ */
+export type MetricMark = Message<"app.v1.MetricMark"> & {
+  /**
+   * The field it becomes: 1 to 40 of a-z 0-9 _, unique in the template.
+   *
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * @generated from field: int32 start = 2;
+   */
+  start: number;
+
+  /**
+   * @generated from field: int32 end = 3;
+   */
+  end: number;
+};
+
+/**
+ * Describes the message app.v1.MetricMark.
+ * Use `create(MetricMarkSchema)` to create a new message.
+ */
+export const MetricMarkSchema: GenMessage<MetricMark> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 18);
+
+/**
+ * One number of a template: the index-th number of the line whose words
+ * before its first number read anchor, under the heading labelled block.
+ * Labels never hold digits; a template holds no value.
+ *
+ * @generated from message app.v1.MetricTemplateField
+ */
+export type MetricTemplateField = Message<"app.v1.MetricTemplateField"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * @generated from field: string anchor = 2;
+   */
+  anchor: string;
+
+  /**
+   * @generated from field: string block = 3;
+   */
+  block: string;
+
+  /**
+   * @generated from field: int32 index = 4;
+   */
+  index: number;
+
+  /**
+   * The unit the sample showed ("", "%", "k", "tr", "tỷ").
+   *
+   * @generated from field: string unit = 5;
+   */
+  unit: string;
+
+  /**
+   * @generated from field: bool required = 6;
+   */
+  required: boolean;
+};
+
+/**
+ * Describes the message app.v1.MetricTemplateField.
+ * Use `create(MetricTemplateFieldSchema)` to create a new message.
+ */
+export const MetricTemplateFieldSchema: GenMessage<MetricTemplateField> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 19);
+
+/**
+ * @generated from message app.v1.MetricTemplate
+ */
+export type MetricTemplate = Message<"app.v1.MetricTemplate"> & {
+  /**
+   * @generated from field: int64 id = 1 [jstype = JS_NUMBER];
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: int64 source_id = 2 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+
+  /**
+   * @generated from field: int32 version = 3;
+   */
+  version: number;
+
+  /**
+   * @generated from field: repeated app.v1.MetricTemplateField fields = 4;
+   */
+  fields: MetricTemplateField[];
+
+  /**
+   * Unix seconds.
+   *
+   * @generated from field: int64 created_at = 5 [jstype = JS_NUMBER];
+   */
+  createdAt: bigint;
+};
+
+/**
+ * Describes the message app.v1.MetricTemplate.
+ * Use `create(MetricTemplateSchema)` to create a new message.
+ */
+export const MetricTemplateSchema: GenMessage<MetricTemplate> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 20);
+
+/**
+ * @generated from message app.v1.ListMetricTemplatesRequest
+ */
+export type ListMetricTemplatesRequest = Message<"app.v1.ListMetricTemplatesRequest"> & {
+  /**
+   * @generated from field: int64 source_id = 1 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+};
+
+/**
+ * Describes the message app.v1.ListMetricTemplatesRequest.
+ * Use `create(ListMetricTemplatesRequestSchema)` to create a new message.
+ */
+export const ListMetricTemplatesRequestSchema: GenMessage<ListMetricTemplatesRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 21);
+
+/**
+ * @generated from message app.v1.ListMetricTemplatesResponse
+ */
+export type ListMetricTemplatesResponse = Message<"app.v1.ListMetricTemplatesResponse"> & {
+  /**
+   * @generated from field: repeated app.v1.MetricTemplate templates = 1;
+   */
+  templates: MetricTemplate[];
+};
+
+/**
+ * Describes the message app.v1.ListMetricTemplatesResponse.
+ * Use `create(ListMetricTemplatesResponseSchema)` to create a new message.
+ */
+export const ListMetricTemplatesResponseSchema: GenMessage<ListMetricTemplatesResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 22);
+
+/**
+ * @generated from message app.v1.CreateMetricTemplateRequest
+ */
+export type CreateMetricTemplateRequest = Message<"app.v1.CreateMetricTemplateRequest"> & {
+  /**
+   * @generated from field: int64 source_id = 1 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+
+  /**
+   * The sample message: seq in the source's chat.
+   *
+   * @generated from field: int64 seq = 2 [jstype = JS_NUMBER];
+   */
+  seq: bigint;
+
+  /**
+   * 1 to 50 marks.
+   *
+   * @generated from field: repeated app.v1.MetricMark marks = 3;
+   */
+  marks: MetricMark[];
+
+  /**
+   * @generated from field: string op_id = 4;
+   */
+  opId: string;
+};
+
+/**
+ * Describes the message app.v1.CreateMetricTemplateRequest.
+ * Use `create(CreateMetricTemplateRequestSchema)` to create a new message.
+ */
+export const CreateMetricTemplateRequestSchema: GenMessage<CreateMetricTemplateRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 23);
+
+/**
+ * @generated from message app.v1.CreateMetricTemplateResponse
+ */
+export type CreateMetricTemplateResponse = Message<"app.v1.CreateMetricTemplateResponse"> & {
+  /**
+   * @generated from field: app.v1.MetricTemplate template = 1;
+   */
+  template?: MetricTemplate | undefined;
+};
+
+/**
+ * Describes the message app.v1.CreateMetricTemplateResponse.
+ * Use `create(CreateMetricTemplateResponseSchema)` to create a new message.
+ */
+export const CreateMetricTemplateResponseSchema: GenMessage<CreateMetricTemplateResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 24);
+
+/**
+ * @generated from message app.v1.PreviewMetricTemplateRequest
+ */
+export type PreviewMetricTemplateRequest = Message<"app.v1.PreviewMetricTemplateRequest"> & {
+  /**
+   * @generated from field: int64 source_id = 1 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+
+  /**
+   * @generated from field: int64 seq = 2 [jstype = JS_NUMBER];
+   */
+  seq: bigint;
+
+  /**
+   * Exactly one of: a stored template of the source, or marks on this very
+   * message (what the template would read from it).
+   *
+   * @generated from field: int64 template_id = 3 [jstype = JS_NUMBER];
+   */
+  templateId: bigint;
+
+  /**
+   * @generated from field: repeated app.v1.MetricMark marks = 4;
+   */
+  marks: MetricMark[];
+};
+
+/**
+ * Describes the message app.v1.PreviewMetricTemplateRequest.
+ * Use `create(PreviewMetricTemplateRequestSchema)` to create a new message.
+ */
+export const PreviewMetricTemplateRequestSchema: GenMessage<PreviewMetricTemplateRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 25);
+
+/**
+ * @generated from message app.v1.MetricPreviewValue
+ */
+export type MetricPreviewValue = Message<"app.v1.MetricPreviewValue"> & {
+  /**
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * Canonical decimal, e.g. "-1234.5".
+   *
+   * @generated from field: string value = 2;
+   */
+  value: string;
+
+  /**
+   * @generated from field: string unit = 3;
+   */
+  unit: string;
+
+  /**
+   * YYYY-MM-DD of the period the field's heading names; empty when none.
+   *
+   * @generated from field: string heading_period_start = 4;
+   */
+  headingPeriodStart: string;
+};
+
+/**
+ * Describes the message app.v1.MetricPreviewValue.
+ * Use `create(MetricPreviewValueSchema)` to create a new message.
+ */
+export const MetricPreviewValueSchema: GenMessage<MetricPreviewValue> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 26);
+
+/**
+ * @generated from message app.v1.PreviewMetricTemplateResponse
+ */
+export type PreviewMetricTemplateResponse = Message<"app.v1.PreviewMetricTemplateResponse"> & {
+  /**
+   * @generated from field: app.v1.MetricRawItemStatus status = 1;
+   */
+  status: MetricRawItemStatus;
+
+  /**
+   * @generated from field: repeated app.v1.MetricPreviewValue values = 2;
+   */
+  values: MetricPreviewValue[];
+
+  /**
+   * @generated from field: repeated string missing_anchors = 3;
+   */
+  missingAnchors: string[];
+};
+
+/**
+ * Describes the message app.v1.PreviewMetricTemplateResponse.
+ * Use `create(PreviewMetricTemplateResponseSchema)` to create a new message.
+ */
+export const PreviewMetricTemplateResponseSchema: GenMessage<PreviewMetricTemplateResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 27);
+
+/**
+ * @generated from message app.v1.MetricRawItem
+ */
+export type MetricRawItem = Message<"app.v1.MetricRawItem"> & {
+  /**
+   * @generated from field: int64 id = 1 [jstype = JS_NUMBER];
+   */
+  id: bigint;
+
+  /**
+   * The message it came from (chat sources).
+   *
+   * @generated from field: int64 chat_id = 2 [jstype = JS_NUMBER];
+   */
+  chatId: bigint;
+
+  /**
+   * @generated from field: int64 seq = 3 [jstype = JS_NUMBER];
+   */
+  seq: bigint;
+
+  /**
+   * Unix seconds the item was written (the message date).
+   *
+   * @generated from field: int64 received_at = 4 [jstype = JS_NUMBER];
+   */
+  receivedAt: bigint;
+
+  /**
+   * @generated from field: app.v1.MetricRawItemStatus status = 5;
+   */
+  status: MetricRawItemStatus;
+
+  /**
+   * A code word (missing_anchors, unit_mismatch), never message text.
+   *
+   * @generated from field: string error = 6;
+   */
+  error: string;
+
+  /**
+   * @generated from field: repeated string missing_anchors = 7;
+   */
+  missingAnchors: string[];
+
+  /**
+   * The message was deleted; its values stay.
+   *
+   * @generated from field: bool origin_deleted = 8;
+   */
+  originDeleted: boolean;
+
+  /**
+   * Values it holds now.
+   *
+   * @generated from field: int32 points = 9;
+   */
+  points: number;
+};
+
+/**
+ * Describes the message app.v1.MetricRawItem.
+ * Use `create(MetricRawItemSchema)` to create a new message.
+ */
+export const MetricRawItemSchema: GenMessage<MetricRawItem> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 28);
+
+/**
+ * @generated from message app.v1.ListMetricRawItemsRequest
+ */
+export type ListMetricRawItemsRequest = Message<"app.v1.ListMetricRawItemsRequest"> & {
+  /**
+   * @generated from field: int64 source_id = 1 [jstype = JS_NUMBER];
+   */
+  sourceId: bigint;
+
+  /**
+   * Unspecified: every status.
+   *
+   * @generated from field: app.v1.MetricRawItemStatus status = 2;
+   */
+  status: MetricRawItemStatus;
+
+  /**
+   * 1 to 100; 0 means 50.
+   *
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+
+  /**
+   * Items older than this id (paging); 0 for the newest.
+   *
+   * @generated from field: int64 before_id = 4 [jstype = JS_NUMBER];
+   */
+  beforeId: bigint;
+};
+
+/**
+ * Describes the message app.v1.ListMetricRawItemsRequest.
+ * Use `create(ListMetricRawItemsRequestSchema)` to create a new message.
+ */
+export const ListMetricRawItemsRequestSchema: GenMessage<ListMetricRawItemsRequest> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 29);
+
+/**
+ * @generated from message app.v1.ListMetricRawItemsResponse
+ */
+export type ListMetricRawItemsResponse = Message<"app.v1.ListMetricRawItemsResponse"> & {
+  /**
+   * @generated from field: repeated app.v1.MetricRawItem items = 1;
+   */
+  items: MetricRawItem[];
+
+  /**
+   * @generated from field: bool has_more = 2;
+   */
+  hasMore: boolean;
+};
+
+/**
+ * Describes the message app.v1.ListMetricRawItemsResponse.
+ * Use `create(ListMetricRawItemsResponseSchema)` to create a new message.
+ */
+export const ListMetricRawItemsResponseSchema: GenMessage<ListMetricRawItemsResponse> = /*@__PURE__*/
+  messageDesc(file_app_v1_metrics, 30);
+
+/**
+ * @generated from enum app.v1.MetricSourceKind
+ */
+export enum MetricSourceKind {
+  /**
+   * @generated from enum value: METRIC_SOURCE_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: METRIC_SOURCE_KIND_CHAT = 1;
+   */
+  CHAT = 1,
+
+  /**
+   * @generated from enum value: METRIC_SOURCE_KIND_FILE = 2;
+   */
+  FILE = 2,
+
+  /**
+   * @generated from enum value: METRIC_SOURCE_KIND_WEBHOOK = 3;
+   */
+  WEBHOOK = 3,
+
+  /**
+   * @generated from enum value: METRIC_SOURCE_KIND_MANUAL = 4;
+   */
+  MANUAL = 4,
+}
+
+/**
+ * Describes the enum app.v1.MetricSourceKind.
+ */
+export const MetricSourceKindSchema: GenEnum<MetricSourceKind> = /*@__PURE__*/
+  enumDesc(file_app_v1_metrics, 0);
+
+/**
+ * @generated from enum app.v1.MetricSourceStatus
+ */
+export enum MetricSourceStatus {
+  /**
+   * @generated from enum value: METRIC_SOURCE_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: METRIC_SOURCE_STATUS_OK = 1;
+   */
+  OK = 1,
+
+  /**
+   * The source cannot read (error says why, e.g. chat_unavailable when the
+   * user is no longer in the chat); its values stay.
+   *
+   * @generated from enum value: METRIC_SOURCE_STATUS_ERROR = 2;
+   */
+  ERROR = 2,
+
+  /**
+   * @generated from enum value: METRIC_SOURCE_STATUS_SILENT = 3;
+   */
+  SILENT = 3,
+}
+
+/**
+ * Describes the enum app.v1.MetricSourceStatus.
+ */
+export const MetricSourceStatusSchema: GenEnum<MetricSourceStatus> = /*@__PURE__*/
+  enumDesc(file_app_v1_metrics, 1);
+
+/**
+ * @generated from enum app.v1.MetricChatFilterMode
+ */
+export enum MetricChatFilterMode {
+  /**
+   * Bots only, as BOTS.
+   *
+   * @generated from enum value: METRIC_CHAT_FILTER_MODE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Messages of bots only (a bot of Chat, or a bot of the other app for a
+   * chat synced by the bridge). Messages of people never become values.
+   *
+   * @generated from enum value: METRIC_CHAT_FILTER_MODE_BOTS = 1;
+   */
+  BOTS = 1,
+
+  /**
+   * Messages of the senders listed only.
+   *
+   * @generated from enum value: METRIC_CHAT_FILTER_MODE_SENDERS = 2;
+   */
+  SENDERS = 2,
+
+  /**
+   * Messages holding the keyword (any sender).
+   *
+   * @generated from enum value: METRIC_CHAT_FILTER_MODE_KEYWORD = 3;
+   */
+  KEYWORD = 3,
+}
+
+/**
+ * Describes the enum app.v1.MetricChatFilterMode.
+ */
+export const MetricChatFilterModeSchema: GenEnum<MetricChatFilterMode> = /*@__PURE__*/
+  enumDesc(file_app_v1_metrics, 2);
+
+/**
+ * @generated from enum app.v1.MetricRawItemStatus
+ */
+export enum MetricRawItemStatus {
+  /**
+   * @generated from enum value: METRIC_RAW_ITEM_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: METRIC_RAW_ITEM_STATUS_READ = 1;
+   */
+  READ = 1,
+
+  /**
+   * Some labels of a template were found, not all: nothing was read.
+   *
+   * @generated from enum value: METRIC_RAW_ITEM_STATUS_UNMATCHED = 2;
+   */
+  UNMATCHED = 2,
+
+  /**
+   * No template matched at all (another kind of message).
+   *
+   * @generated from enum value: METRIC_RAW_ITEM_STATUS_IGNORED = 3;
+   */
+  IGNORED = 3,
+
+  /**
+   * The same content arrived within 10 minutes: nothing was read.
+   *
+   * @generated from enum value: METRIC_RAW_ITEM_STATUS_DUPLICATE = 4;
+   */
+  DUPLICATE = 4,
+}
+
+/**
+ * Describes the enum app.v1.MetricRawItemStatus.
+ */
+export const MetricRawItemStatusSchema: GenEnum<MetricRawItemStatus> = /*@__PURE__*/
+  enumDesc(file_app_v1_metrics, 3);
+
+/**
  * Metric boards (ADR 0036): boards of numbers the server reads from the
  * user's sources with fixed templates, never with AI. Served under /rpc with
  * the user's session; a user reads and writes only their own boards, there
@@ -230,8 +1031,9 @@ export const DeleteMetricBoardResponseSchema: GenMessage<DeleteMetricBoardRespon
  *   - failed_precondition metrics_disabled: metric boards are off on this
  *     server, or not open to this account; the client shows nothing of
  *     them. GetMetricsStatus never answers it.
- *   - not_found metrics_not_found: no such board of the user; "exists but
- *     not yours" is never told.
+ *   - not_found metrics_not_found: no such board, source, template or
+ *     message of the user (a chat they are not in, a message they cannot
+ *     see); "exists but not yours" is never told.
  *   - invalid_argument metrics_invalid, metrics_op_reused.
  *   - resource_exhausted metrics_limit: the user keeps the most boards
  *     allowed.
@@ -240,6 +1042,7 @@ export const DeleteMetricBoardResponseSchema: GenMessage<DeleteMetricBoardRespon
  * by the client once per user action and kept 7 days: the same op_id again
  * returns the first answer and creates nothing more; the same op_id with
  * another name is metrics_op_reused. An empty op_id creates each time.
+ * CreateMetricSource and CreateMetricTemplate take an op_id the same way.
  * Renaming is idempotent by itself; a delete repeated after it succeeded
  * answers metrics_not_found.
  *
@@ -293,6 +1096,72 @@ export const MetricsService: GenService<{
     methodKind: "unary";
     input: typeof DeleteMetricBoardRequestSchema;
     output: typeof DeleteMetricBoardResponseSchema;
+  },
+  /**
+   * The sources of a board, oldest first.
+   *
+   * @generated from rpc app.v1.MetricsService.ListMetricSources
+   */
+  listMetricSources: {
+    methodKind: "unary";
+    input: typeof ListMetricSourcesRequestSchema;
+    output: typeof ListMetricSourcesResponseSchema;
+  },
+  /**
+   * Adds a source to a board. Only chat sources for now (other kinds are
+   * metrics_invalid): a chat the user is a member of, read from its
+   * messages of the last backfill_days days, then from every new one.
+   *
+   * @generated from rpc app.v1.MetricsService.CreateMetricSource
+   */
+  createMetricSource: {
+    methodKind: "unary";
+    input: typeof CreateMetricSourceRequestSchema;
+    output: typeof CreateMetricSourceResponseSchema;
+  },
+  /**
+   * The templates of a source, oldest first.
+   *
+   * @generated from rpc app.v1.MetricsService.ListMetricTemplates
+   */
+  listMetricTemplates: {
+    methodKind: "unary";
+    input: typeof ListMetricTemplatesRequestSchema;
+    output: typeof ListMetricTemplatesResponseSchema;
+  },
+  /**
+   * Learns a text template from a message of the source's chat and the
+   * numbers the user marked in it; the source then reads its messages
+   * again. The message must be one the source reads (its filter).
+   *
+   * @generated from rpc app.v1.MetricsService.CreateMetricTemplate
+   */
+  createMetricTemplate: {
+    methodKind: "unary";
+    input: typeof CreateMetricTemplateRequestSchema;
+    output: typeof CreateMetricTemplateResponseSchema;
+  },
+  /**
+   * Reads a message of the source's chat with a stored template or with
+   * marks not saved yet; nothing is written.
+   *
+   * @generated from rpc app.v1.MetricsService.PreviewMetricTemplate
+   */
+  previewMetricTemplate: {
+    methodKind: "unary";
+    input: typeof PreviewMetricTemplateRequestSchema;
+    output: typeof PreviewMetricTemplateResponseSchema;
+  },
+  /**
+   * What the source received, newest first, by reference only: never the
+   * text of a message.
+   *
+   * @generated from rpc app.v1.MetricsService.ListMetricRawItems
+   */
+  listMetricRawItems: {
+    methodKind: "unary";
+    input: typeof ListMetricRawItemsRequestSchema;
+    output: typeof ListMetricRawItemsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_app_v1_metrics, 0);

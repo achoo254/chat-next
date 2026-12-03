@@ -16,8 +16,9 @@ option go_package = "app.local/server/gen/app/v1;appv1";
 //   - failed_precondition metrics_disabled: metric boards are off on this
 //     server, or not open to this account; the client shows nothing of
 //     them. GetMetricsStatus never answers it.
-//   - not_found metrics_not_found: no such board of the user; "exists but
-//     not yours" is never told.
+//   - not_found metrics_not_found: no such board, source, template or
+//     message of the user (a chat they are not in, a message they cannot
+//     see); "exists but not yours" is never told.
 //   - invalid_argument metrics_invalid, metrics_op_reused.
 //   - resource_exhausted metrics_limit: the user keeps the most boards
 //     allowed.
@@ -26,6 +27,7 @@ option go_package = "app.local/server/gen/app/v1;appv1";
 // by the client once per user action and kept 7 days: the same op_id again
 // returns the first answer and creates nothing more; the same op_id with
 // another name is metrics_op_reused. An empty op_id creates each time.
+// CreateMetricSource and CreateMetricTemplate take an op_id the same way.
 // Renaming is idempotent by itself; a delete repeated after it succeeded
 // answers metrics_not_found.
 service MetricsService {
@@ -38,6 +40,25 @@ service MetricsService {
   rpc RenameMetricBoard(RenameMetricBoardRequest) returns (RenameMetricBoardResponse);
   // Deletes a board with its sources, metrics and values for good.
   rpc DeleteMetricBoard(DeleteMetricBoardRequest) returns (DeleteMetricBoardResponse);
+
+  // The sources of a board, oldest first.
+  rpc ListMetricSources(ListMetricSourcesRequest) returns (ListMetricSourcesResponse);
+  // Adds a source to a board. Only chat sources for now (other kinds are
+  // metrics_invalid): a chat the user is a member of, read from its
+  // messages of the last backfill_days days, then from every new one.
+  rpc CreateMetricSource(CreateMetricSourceRequest) returns (CreateMetricSourceResponse);
+  // The templates of a source, oldest first.
+  rpc ListMetricTemplates(ListMetricTemplatesRequest) returns (ListMetricTemplatesResponse);
+  // Learns a text template from a message of the source's chat and the
+  // numbers the user marked in it; the source then reads its messages
+  // again. The message must be one the source reads (its filter).
+  rpc CreateMetricTemplate(CreateMetricTemplateRequest) returns (CreateMetricTemplateResponse);
+  // Reads a message of the source's chat with a stored template or with
+  // marks not saved yet; nothing is written.
+  rpc PreviewMetricTemplate(PreviewMetricTemplateRequest) returns (PreviewMetricTemplateResponse);
+  // What the source received, newest first, by reference only: never the
+  // text of a message.
+  rpc ListMetricRawItems(ListMetricRawItemsRequest) returns (ListMetricRawItemsResponse);
 }
 
 message MetricBoard {
@@ -86,3 +107,204 @@ message DeleteMetricBoardRequest {
 }
 
 message DeleteMetricBoardResponse {}
+
+enum MetricSourceKind {
+  METRIC_SOURCE_KIND_UNSPECIFIED = 0;
+  METRIC_SOURCE_KIND_CHAT = 1;
+  METRIC_SOURCE_KIND_FILE = 2;
+  METRIC_SOURCE_KIND_WEBHOOK = 3;
+  METRIC_SOURCE_KIND_MANUAL = 4;
+}
+
+enum MetricSourceStatus {
+  METRIC_SOURCE_STATUS_UNSPECIFIED = 0;
+  METRIC_SOURCE_STATUS_OK = 1;
+  // The source cannot read (error says why, e.g. chat_unavailable when the
+  // user is no longer in the chat); its values stay.
+  METRIC_SOURCE_STATUS_ERROR = 2;
+  METRIC_SOURCE_STATUS_SILENT = 3;
+}
+
+enum MetricChatFilterMode {
+  // Bots only, as BOTS.
+  METRIC_CHAT_FILTER_MODE_UNSPECIFIED = 0;
+  // Messages of bots only (a bot of Chat, or a bot of the other app for a
+  // chat synced by the bridge). Messages of people never become values.
+  METRIC_CHAT_FILTER_MODE_BOTS = 1;
+  // Messages of the senders listed only.
+  METRIC_CHAT_FILTER_MODE_SENDERS = 2;
+  // Messages holding the keyword (any sender).
+  METRIC_CHAT_FILTER_MODE_KEYWORD = 3;
+}
+
+message MetricChatFilter {
+  MetricChatFilterMode mode = 1;
+  // SENDERS: 1 to 20 user ids.
+  repeated int64 sender_ids = 2 [jstype = JS_NUMBER];
+  // KEYWORD: 1 to 80 characters, matched without case.
+  string keyword = 3;
+}
+
+message MetricChatSource {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  MetricChatFilter filter = 2;
+  // Days of history read when the source is created: 0 means 90; at most
+  // 365. Ignored after creation.
+  int32 backfill_days = 3;
+}
+
+message MetricSource {
+  int64 id = 1 [jstype = JS_NUMBER];
+  int64 board_id = 2 [jstype = JS_NUMBER];
+  MetricSourceKind kind = 3;
+  string name = 4;
+  MetricSourceStatus status = 5;
+  // A code word when status is ERROR, else empty.
+  string error = 6;
+  bool paused = 7;
+  // Unix seconds of the newest item; 0 before the first.
+  int64 last_item_at = 8 [jstype = JS_NUMBER];
+  oneof config {
+    MetricChatSource chat = 9;
+  }
+}
+
+message ListMetricSourcesRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+}
+
+message ListMetricSourcesResponse {
+  repeated MetricSource sources = 1;
+}
+
+message CreateMetricSourceRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+  // 1 to 80 characters after trimming.
+  string name = 2;
+  oneof config {
+    MetricChatSource chat = 3;
+  }
+  string op_id = 4;
+}
+
+message CreateMetricSourceResponse {
+  MetricSource source = 1;
+}
+
+// A number the user marked: UTF-16 offsets in the message text (ADR 0004).
+message MetricMark {
+  // The field it becomes: 1 to 40 of a-z 0-9 _, unique in the template.
+  string key = 1;
+  int32 start = 2;
+  int32 end = 3;
+}
+
+// One number of a template: the index-th number of the line whose words
+// before its first number read anchor, under the heading labelled block.
+// Labels never hold digits; a template holds no value.
+message MetricTemplateField {
+  string key = 1;
+  string anchor = 2;
+  string block = 3;
+  int32 index = 4;
+  // The unit the sample showed ("", "%", "k", "tr", "tỷ").
+  string unit = 5;
+  bool required = 6;
+}
+
+message MetricTemplate {
+  int64 id = 1 [jstype = JS_NUMBER];
+  int64 source_id = 2 [jstype = JS_NUMBER];
+  int32 version = 3;
+  repeated MetricTemplateField fields = 4;
+  // Unix seconds.
+  int64 created_at = 5 [jstype = JS_NUMBER];
+}
+
+message ListMetricTemplatesRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+}
+
+message ListMetricTemplatesResponse {
+  repeated MetricTemplate templates = 1;
+}
+
+message CreateMetricTemplateRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  // The sample message: seq in the source's chat.
+  int64 seq = 2 [jstype = JS_NUMBER];
+  // 1 to 50 marks.
+  repeated MetricMark marks = 3;
+  string op_id = 4;
+}
+
+message CreateMetricTemplateResponse {
+  MetricTemplate template = 1;
+}
+
+enum MetricRawItemStatus {
+  METRIC_RAW_ITEM_STATUS_UNSPECIFIED = 0;
+  METRIC_RAW_ITEM_STATUS_READ = 1;
+  // Some labels of a template were found, not all: nothing was read.
+  METRIC_RAW_ITEM_STATUS_UNMATCHED = 2;
+  // No template matched at all (another kind of message).
+  METRIC_RAW_ITEM_STATUS_IGNORED = 3;
+  // The same content arrived within 10 minutes: nothing was read.
+  METRIC_RAW_ITEM_STATUS_DUPLICATE = 4;
+}
+
+message PreviewMetricTemplateRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  int64 seq = 2 [jstype = JS_NUMBER];
+  // Exactly one of: a stored template of the source, or marks on this very
+  // message (what the template would read from it).
+  int64 template_id = 3 [jstype = JS_NUMBER];
+  repeated MetricMark marks = 4;
+}
+
+message MetricPreviewValue {
+  string key = 1;
+  // Canonical decimal, e.g. "-1234.5".
+  string value = 2;
+  string unit = 3;
+  // YYYY-MM-DD of the period the field's heading names; empty when none.
+  string heading_period_start = 4;
+}
+
+message PreviewMetricTemplateResponse {
+  MetricRawItemStatus status = 1;
+  repeated MetricPreviewValue values = 2;
+  repeated string missing_anchors = 3;
+}
+
+message MetricRawItem {
+  int64 id = 1 [jstype = JS_NUMBER];
+  // The message it came from (chat sources).
+  int64 chat_id = 2 [jstype = JS_NUMBER];
+  int64 seq = 3 [jstype = JS_NUMBER];
+  // Unix seconds the item was written (the message date).
+  int64 received_at = 4 [jstype = JS_NUMBER];
+  MetricRawItemStatus status = 5;
+  // A code word (missing_anchors, unit_mismatch), never message text.
+  string error = 6;
+  repeated string missing_anchors = 7;
+  // The message was deleted; its values stay.
+  bool origin_deleted = 8;
+  // Values it holds now.
+  int32 points = 9;
+}
+
+message ListMetricRawItemsRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  // Unspecified: every status.
+  MetricRawItemStatus status = 2;
+  // 1 to 100; 0 means 50.
+  int32 limit = 3;
+  // Items older than this id (paging); 0 for the newest.
+  int64 before_id = 4 [jstype = JS_NUMBER];
+}
+
+message ListMetricRawItemsResponse {
+  repeated MetricRawItem items = 1;
+  bool has_more = 2;
+}

@@ -203,9 +203,17 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
+	metricsSvc, err := newMetrics(cfg, st, logger)
+	if err != nil {
+		return nil, err
+	}
+	if metricsSvc != nil {
+		chatSvc.SetMetricReads(metricsSvc)
+	}
 	chatSvc.SetCommitObserver(func() {
 		botUpdates.Kick()
 		pushSvc.Kick()
+		metricsSvc.Kick()
 	})
 	botAPI, err := botapi.New(botapi.Config{TenantID: cfg.TenantID, PublicOrigin: publicOrigin, AppScheme: cfg.AppURLScheme,
 		MiniAppKey: miniAppSigner.PublicKey()},
@@ -272,10 +280,6 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 				PhoneKey: cfg.BridgePhoneKey})
 	}
 	replies, err := replyassist.New(st.Pool(), cfg.TenantID, chatSvc, logger.With("component", "replyassist"))
-	if err != nil {
-		return nil, err
-	}
-	metricsSvc, err := newMetrics(cfg, st, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -402,6 +406,9 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 			defer context.AfterFunc(ctx, cancel)()
 			bridgeEngine.Run(bridgeCtx)
 		})
+	}
+	if metricsSvc != nil {
+		loops = append(loops, func(ctx context.Context) { metricsSvc.RunSources(ctx, chatSvc, logger.With("component", "metrics")) })
 	}
 	if kbSvc != nil {
 		kbLogger := logger.With("component", "kb")
