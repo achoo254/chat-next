@@ -16,6 +16,7 @@
 // lose useful work later.
 import { gitRead } from "../projects/git.ts";
 import { type GhRunner, execGh } from "../observatory/ci/gh-runner.ts";
+import { githubRepoOf } from "../observatory/ci/github-repo.ts";
 import { localDay } from "./ledger.ts";
 import { OUTCOME_GRACE_MS } from "./outcomes.ts";
 
@@ -53,7 +54,6 @@ const TIMEOUT_MS = 5_000;
 const LOG_MAX = 8 * 1024 * 1024;
 const MAIN_REFS = ["origin/HEAD", "origin/main", "origin/master"] as const;
 const CI_TTL_MS = 10 * 60_000;
-const GITHUB = /^github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/;
 
 /** The format of LOG_ARGS: one record per commit, then its files (`--name-only`). */
 export const LOG_FORMAT = `--format=${RS}%H${US}%ct${US}%s${US}%b${US}`;
@@ -155,13 +155,13 @@ export class WorkReader {
 
   /** The head of the newest successful `ci` run on main of a GitHub repository; undefined when unknown. */
   private async greenHead(repoKey: string): Promise<string | undefined> {
-    const m = GITHUB.exec(repoKey);
-    if (!m) return undefined;
+    const repo = githubRepoOf(repoKey);
+    if (!repo) return undefined;
     const cached = this.ci.get(repoKey);
     if (cached && this.now() - cached.at < CI_TTL_MS) return cached.head;
     let head: string | undefined;
     try {
-      const out = await this.gh(["run", "list", "-R", `${m[1]}/${m[2]}`, "--branch", "main", "--workflow", "ci", "--status", "success", "--limit", "1", "--json", "headSha"]);
+      const out = await this.gh(["run", "list", "-R", repo, "--branch", "main", "--workflow", "ci", "--status", "success", "--limit", "1", "--json", "headSha"]);
       const sha = (JSON.parse(out) as { headSha?: unknown }[])[0]?.headSha;
       head = typeof sha === "string" && HASH.test(sha) ? sha : undefined;
     } catch {
