@@ -61,15 +61,17 @@ var orderedFeatures = []string{string(feature.Messages), string(feature.Members)
 // outboxHeads returns the oldest queued row of each lane of each synced chat of the
 // account, oldest first. A lane is an ordered feature of the chat, one topic (its
 // creation, then its changes and pin, in order), or one object of any other feature
-// (its op and seq).
+// (its op and seq). Naming a person in the contact list is a lane of its own per person
+// across the account, although its row is of the members feature and rides on a chat: two
+// chats never send names of one person at the same time.
 func (d *db) outboxHeads(ctx context.Context, accountID int64) ([]*outboxRow, error) {
 	rows, err := d.pool.Query(ctx, `
 		SELECT id, chat_id, seq, external_chat_id, op, random_id, status, attempts, next_attempt_at, pinned, payload, maybe_sent, created_at FROM (
-			SELECT DISTINCT ON (external_chat_id, lane) * FROM (
-				SELECT o.*, CASE WHEN o.feature = ANY($2) THEN o.feature WHEN o.op IN ('create_topic', 'set_topic', 'pin_topic') THEN 'topic:' || o.seq ELSE o.op || ':' || o.seq END AS lane
+			SELECT DISTINCT ON (chat_lane, lane) * FROM (
+				SELECT o.*, CASE WHEN o.op = $3 THEN '' ELSE o.external_chat_id END AS chat_lane, CASE WHEN o.op = $3 THEN o.op || ':' || o.seq WHEN o.feature = ANY($2) THEN o.feature WHEN o.op IN ('create_topic', 'set_topic', 'pin_topic') THEN 'topic:' || o.seq ELSE o.op || ':' || o.seq END AS lane
 				FROM external_outbox o WHERE o.account_id = $1 AND o.status IN ('pending', 'sending')
-			) q ORDER BY external_chat_id, lane, id
-		) h ORDER BY id`, accountID, orderedFeatures)
+			) q ORDER BY chat_lane, lane, id
+		) h ORDER BY id`, accountID, orderedFeatures, chat.OpContactRename)
 	if err != nil {
 		return nil, fmt.Errorf("bridge: outbox heads: %w", err)
 	}
@@ -277,6 +279,9 @@ func (r *runner) sendRow(ctx context.Context, h *outboxRow) error {
 	owner, run := opHandler(h.Op)
 	if owner == nil {
 		return r.e.db.setOutbox(ctx, []int64{h.ID}, "failed", "unknown operation", time.Time{})
+	}
+	if owner.accountWide {
+		return run(r, ctx, h)
 	}
 	// A feature switched off for the chat after the row was queued: nothing goes.
 	dir, err := r.e.db.featureDirection(ctx, r.account.ID, h.ExternalChat, owner.feature)

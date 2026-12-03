@@ -63,6 +63,11 @@ func (a *Adapter) ListMembers(ctx context.Context, acct bridge.Account, conv str
 	if err != nil {
 		return nil, false, err
 	}
+	return c.listMembers(ctx, peer)
+}
+
+// listMembers reads the members of a group, remembering the access hash of each person.
+func (c *conn) listMembers(ctx context.Context, peer tg.InputPeerClass) ([]bridge.Member, bool, error) {
 	self := c.live.self
 	switch p := peer.(type) {
 	case *tg.InputPeerChannel:

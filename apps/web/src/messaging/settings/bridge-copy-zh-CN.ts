@@ -182,6 +182,7 @@ export const zhCNBridge: BridgeCopy = {
 		unknown: "不确定是否已发送",
 		retry: "重试",
 		dismiss: "放弃",
+		contactRename: "设置联系人名称",
 	},
 	disconnect: {
 		button: "断开连接",

@@ -8,7 +8,7 @@ export const viReply = {
 		openItems: (n: number) => `${n} việc còn mở`,
 		empty: "Chưa có ai. Thêm từ thẻ người, từ hộp AI hoặc từ «Gợi ý danh bạ».",
 		suggest: "Gợi ý danh bạ",
-		note: "Hồ sơ riêng của bạn cho trợ lý trả lời: không thay đổi danh bạ hay quyền riêng tư.",
+		note: "Hồ sơ riêng cho trợ lý trả lời. Tên hiển thị được đặt trong danh bạ Telegram của bạn; người chưa có sẽ được thêm vào danh bạ và thấy những gì bạn để cho «Danh bạ của tôi».",
 	},
 	card: {
 		addressForm: "Cách xưng hô",

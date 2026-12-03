@@ -50,7 +50,8 @@ function Problems({ accountId, api, onChange, onError }: Props) {
 					<li key={p.id} className="br-problem">
 						<span className="grow br-text">
 							<b>
-								{t.features.name[p.feature] ?? p.feature} · {p.chatTitle}
+								{/* A contact name is about the person (named in lastError); the chat only carried it. */}
+								{p.op === "contact_rename" ? t.problems.contactRename : `${t.features.name[p.feature] ?? p.feature} · ${p.chatTitle}`}
 							</b>
 							<small>
 								{p.status === "unknown" ? t.problems.unknown : t.problems.failed}

@@ -54,6 +54,7 @@ type Fake struct {
 	memberCalls                                []string
 	invites                                    map[string][]bridge.InviteLink
 	reads                                      []string
+	contactNames                               []string
 	lifecycle                                  []string
 	pinCalls                                   []PinCall
 	reactions                                  map[string]map[string]string // conv/msg -> participant -> emoji
@@ -1059,7 +1060,28 @@ func (f *Fake) MarkRead(_ context.Context, _ bridge.Account, conv, upToID string
 	return nil
 }
 
+// RenameContact implements bridge.ContactRenamer; it is recorded as "participant:name".
+// Refuse(participant) makes the app refuse that person, as one it never showed the account.
+func (f *Fake) RenameContact(_ context.Context, _ bridge.Account, _, participant, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.refuse[participant] {
+		return refusedErr(participant)
+	}
+	f.contactNames = append(f.contactNames, participant+":"+name)
+	return nil
+}
+
+// ContactNames lists the names Chat gave people in the account's contact list, as
+// "participant:name".
+func (f *Fake) ContactNames() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.contactNames...)
+}
+
 var (
+	_ bridge.ContactRenamer = (*Fake)(nil)
 	_ bridge.ReadWriter     = (*Fake)(nil)
 	_ bridge.MemberAdder    = (*Fake)(nil)
 	_ bridge.PermWriter     = (*Fake)(nil)

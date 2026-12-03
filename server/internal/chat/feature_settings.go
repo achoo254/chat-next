@@ -113,7 +113,7 @@ func (s *Service) SetImportedFeature(ctx context.Context, owner, chatID int64, f
 		if !dir.Sends() {
 			if _, err := t.tx.Exec(ctx, `
 				UPDATE external_outbox SET status = 'cancelled', updated_at = now()
-				WHERE chat_id = $1 AND feature = $2 AND status IN ('pending', 'failed', 'unknown')`, chatID, string(feat)); err != nil {
+				WHERE chat_id = $1 AND feature = $2 AND op <> $3 AND status IN ('pending', 'failed', 'unknown')`, chatID, string(feat), OpContactRename); err != nil {
 				return fmt.Errorf("chat: cancel queued: %w", err)
 			}
 		}

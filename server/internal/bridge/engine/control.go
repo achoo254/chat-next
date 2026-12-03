@@ -525,11 +525,12 @@ func (e *Engine) Outbox(ctx context.Context, owner, chatID int64) ([]OutboxItem,
 	// A change of state the other app refused (a pin, a topic, the info of the group, the
 	// state of the chat in the list) was already put back in Chat; the owner is told once
 	// (the row is closed as it is listed), with the op that names it. For a topic, seq is
-	// its id in the chat.
+	// its id in the chat. A contact name only rides on the chat: it is listed with the
+	// account's problems instead.
 	refused, err := e.db.pool.Query(ctx, `
 		UPDATE external_outbox SET status = 'cancelled', updated_at = now()
-		WHERE chat_id = $1 AND op NOT IN ('send', 'edit', 'delete') AND status = 'failed'
-		RETURNING seq, op, 'failed', last_error, attempts`, chatID)
+		WHERE chat_id = $1 AND op NOT IN ('send', 'edit', 'delete', $2) AND status = 'failed'
+		RETURNING seq, op, 'failed', last_error, attempts`, chatID, chat.OpContactRename)
 	if err != nil {
 		return nil, fmt.Errorf("bridge: list refused pins: %w", err)
 	}
@@ -548,7 +549,7 @@ func (e *Engine) RetryMessage(ctx context.Context, owner, chatID, seq int64) err
 	tag, err := e.db.pool.Exec(ctx, `
 		UPDATE external_outbox o SET status = 'pending', attempts = 0, next_attempt_at = now(), last_error = '', updated_at = now()
 		FROM external_chats x JOIN external_accounts a ON a.id = x.account_id
-		WHERE o.chat_id = $1 AND o.seq = $2 AND o.status IN ('failed', 'unknown')
+		WHERE o.chat_id = $1 AND o.seq = $2 AND o.op IN ('send', 'edit', 'delete') AND o.status IN ('failed', 'unknown')
 			AND x.chat_id = o.chat_id AND x.direction = 'both' AND a.owner_id = $3 AND a.status = 'active'`, chatID, seq, owner)
 	if err != nil {
 		return fmt.Errorf("bridge: retry message: %w", err)
