@@ -31,10 +31,14 @@ type page struct {
 	Canonical string
 	Robots    string
 	OGTitle   string
-	Alternate []alternate
-	Author    string
-	Updated   string
-	Sections  []render.Section
+	// Description is the meta description of a public page: the first
+	// paragraph of its text (empty for a secret link, which uses the
+	// generic words).
+	Description string
+	Alternate   []alternate
+	Author      string
+	Updated     string
+	Sections    []render.Section
 	// Plain is the text shown as it is when the renderer refused it.
 	Plain    string
 	Deck     template.HTML
@@ -156,6 +160,7 @@ func (s *site) basePage(d kb.SharedDocument) page {
 		return p
 	}
 	p.Title, p.OGTitle = d.Title, d.Title
+	p.Description = describe(d.Markdown)
 	p.Canonical = s.cfg.Origin + "/d/" + d.ID
 	p.Present = "/d/" + d.ID + "/present"
 	p.Robots = "noindex, nofollow"
