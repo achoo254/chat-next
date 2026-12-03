@@ -36,6 +36,11 @@ const (
 	MaxSearchOffset = 500
 	// snippetChars is about how long an excerpt is.
 	snippetChars = 240
+	// A query of two words or more whose first page holds fewer than
+	// nearBelow documents with every word also gets up to nearMax documents
+	// holding at least half of its words (rounded up), as a separate group.
+	nearBelow = 5
+	nearMax   = 10
 )
 
 // SearchRequest is one page of a search.
@@ -70,11 +75,23 @@ type SearchHit struct {
 // SearchPage is one page of hits. NextOffset is 0 on the last page.
 // Suggestion is set when nothing matched and words of public documents
 // come close to what was typed ("did you mean"); the query itself is never
-// changed.
+// changed. Near, on the first page only, holds documents with some but not
+// all of the query's words (see nearBelow), most words first; their
+// excerpts mark the words they hold.
 type SearchPage struct {
 	Hits       []SearchHit `json:"hits"`
 	NextOffset int         `json:"next_offset"`
 	Suggestion string      `json:"suggestion,omitempty"`
+	Near       []SearchHit `json:"near,omitempty"`
+}
+
+// nearNeed is how many words of a query of n words a near hit holds at
+// least: half, rounded up. Below two words there is no near group.
+func nearNeed(n int) int {
+	if n < 2 {
+		return 0
+	}
+	return (n + 1) / 2
 }
 
 // parsedQuery is a query as the index sees it.
@@ -172,13 +189,20 @@ func (s *Service) search(ctx context.Context, v Viewer, req SearchRequest, forAI
 			// reads nothing.
 			return fmt.Errorf("%w: AI is off", ErrClosed)
 		}
-		hits, more, err := s.searchDocuments(ctx, tx, sc, req, q, forAI)
+		hits, more, err := s.searchDocuments(ctx, tx, sc, req, q, forAI, false)
 		if err != nil {
 			return err
 		}
 		page.Hits = hits
 		if more {
 			page.NextOffset = req.Offset + req.Limit
+		}
+		if req.Offset == 0 && !more && len(hits) < nearBelow && nearNeed(len(q.tokens)) > 0 && !forAI {
+			near := req
+			near.Limit = nearMax
+			if page.Near, _, err = s.searchDocuments(ctx, tx, sc, near, q, false, true); err != nil {
+				return err
+			}
 		}
 		if len(hits) == 0 && req.Offset == 0 && sc.others && !forAI {
 			page.Suggestion, err = suggest(ctx, tx, s.tenantID, q.tokens)
@@ -191,7 +215,9 @@ func (s *Service) search(ctx context.Context, v Viewer, req SearchRequest, forAI
 	return page, nil
 }
 
-func (s *Service) searchDocuments(ctx context.Context, tx pgx.Tx, sc scope, req SearchRequest, q parsedQuery, forAI bool) ([]SearchHit, bool, error) {
+// searchDocuments is a page of the viewer's documents holding every word
+// of q or, when near, holding at least nearNeed of them but not all.
+func (s *Service) searchDocuments(ctx context.Context, tx pgx.Tx, sc scope, req SearchRequest, q parsedQuery, forAI, near bool) ([]SearchHit, bool, error) {
 	args := sc.args()
 	arg := func(x any) string {
 		args = append(args, x)
@@ -210,9 +236,19 @@ func (s *Service) searchDocuments(ctx context.Context, tx pgx.Tx, sc scope, req 
 	if forAI {
 		where = append(where, aiVisible("d"))
 	}
-	// Every word must be in the document, in any of its parts.
+	// A word is held when it is in any part of the document. A hit holds
+	// every word; a near hit holds at least nearNeed and not all.
+	held := make([]string, len(q.tokens))
 	for i := range q.tokens {
-		where = append(where, `EXISTS (SELECT 1 FROM kb.search_parts p WHERE p.document_id = d.id AND p.tsv @@ `+arg(tsToken(q.tokens, i))+`::tsquery)`)
+		held[i] = `EXISTS (SELECT 1 FROM kb.search_parts p WHERE p.document_id = d.id AND p.tsv @@ ` + arg(tsToken(q.tokens, i)) + `::tsquery)`
+	}
+	order := ""
+	if near {
+		count := "(" + strings.Join(held, ")::int + (") + ")::int"
+		where = append(where, count+" >= "+arg(nearNeed(len(q.tokens))), count+" < "+arg(len(q.tokens)))
+		order = count + " DESC, "
+	} else {
+		where = append(where, held...)
 	}
 	anyQ := arg(tsAny(q.tokens))
 	exact := "false"
@@ -223,7 +259,7 @@ func (s *Service) searchDocuments(ctx context.Context, tx pgx.Tx, sc scope, req 
 	sql := `SELECT ` + documentColumns + `, ` + exact + ` AS exact
 		FROM kb.documents d JOIN kb.search_state st ON st.document_id = d.id
 		WHERE ` + strings.Join(where, " AND ") + `
-		ORDER BY exact DESC, (SELECT sum(ts_rank(p.tsv, ` + anyQ + `::tsquery)) FROM kb.search_parts p WHERE p.document_id = d.id) DESC,
+		ORDER BY ` + order + `exact DESC, (SELECT sum(ts_rank(p.tsv, ` + anyQ + `::tsquery)) FROM kb.search_parts p WHERE p.document_id = d.id) DESC,
 			d.updated_at DESC, d.id
 		LIMIT ` + arg(req.Limit+1) + ` OFFSET ` + arg(req.Offset)
 	rows, err := tx.Query(ctx, sql, args...)

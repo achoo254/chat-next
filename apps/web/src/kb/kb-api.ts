@@ -220,6 +220,8 @@ export interface KbSearchResult {
 	readonly nextOffset: number;
 	/** «Có phải bạn muốn tìm…»: set only when nothing matched. */
 	readonly suggestion: string;
+	/** «Kết quả gần đúng»: first page only, documents with some but not all of the words. */
+	readonly near: readonly KbSearchHit[];
 }
 
 /** A saved file, or the copies of the same bytes the user already stores (nothing was saved then). */

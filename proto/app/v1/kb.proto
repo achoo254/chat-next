@@ -684,6 +684,10 @@ message SearchKbResponse {
   int32 next_offset = 2;
   // «Có phải bạn muốn tìm…»: set only when nothing matched.
   string suggestion = 3;
+  // «Kết quả gần đúng»: on the first page only, when a query of two words
+  // or more found fewer than 5 documents with every word, up to 10
+  // documents holding at least half of its words, most words first.
+  repeated KbSearchHit near = 4;
 }
 
 message SetKbDocumentHiddenFromAIRequest {

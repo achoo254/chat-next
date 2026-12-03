@@ -300,15 +300,13 @@ function createKbClient(transport: Transport): KbApi {
 		search: (query, scope, offset) =>
 			call(async () => {
 				const r = await rpc.searchKb({ query, scope: SEARCH_SCOPES[scope], limit: 20, offset });
-				return {
-					hits: r.hits.flatMap((h) =>
+				const hits = (list: typeof r.hits) =>
+					list.flatMap((h) =>
 						h.document === undefined
 							? []
 							: [{ document: toDocument(h.document), anchor: h.anchor, heading: h.heading, snippet: h.snippet.map((p) => ({ text: p.text, match: p.match })), exact: h.exact }],
-					),
-					nextOffset: r.nextOffset,
-					suggestion: r.suggestion,
-				};
+					);
+				return { hits: hits(r.hits), nextOffset: r.nextOffset, suggestion: r.suggestion, near: hits(r.near) };
 			}),
 		setPinned: (id, pinned, opId) =>
 			call(async () => {

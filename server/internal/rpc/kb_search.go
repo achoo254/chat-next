@@ -32,18 +32,22 @@ func (s *kbService) SearchKb(ctx context.Context, req *connect.Request[appv1.Sea
 		if err != nil {
 			return nil, err
 		}
-		out := &appv1.SearchKbResponse{NextOffset: int32(page.NextOffset), Suggestion: page.Suggestion,
-			Hits: make([]*appv1.KbSearchHit, len(page.Hits))}
-		for i, h := range page.Hits {
-			parts := make([]*appv1.KbSnippetPart, len(h.Snippet))
-			for j, p := range h.Snippet {
-				parts[j] = &appv1.KbSnippetPart{Text: p.Text, Match: p.Match}
-			}
-			out.Hits[i] = &appv1.KbSearchHit{Document: kbDocumentMessage(h.Document), Anchor: h.Anchor, Heading: h.Heading,
-				Snippet: parts, Exact: h.Exact}
-		}
-		return out, nil
+		return &appv1.SearchKbResponse{NextOffset: int32(page.NextOffset), Suggestion: page.Suggestion,
+			Hits: kbSearchHits(page.Hits), Near: kbSearchHits(page.Near)}, nil
 	})
+}
+
+func kbSearchHits(hits []kb.SearchHit) []*appv1.KbSearchHit {
+	out := make([]*appv1.KbSearchHit, len(hits))
+	for i, h := range hits {
+		parts := make([]*appv1.KbSnippetPart, len(h.Snippet))
+		for j, p := range h.Snippet {
+			parts[j] = &appv1.KbSnippetPart{Text: p.Text, Match: p.Match}
+		}
+		out[i] = &appv1.KbSearchHit{Document: kbDocumentMessage(h.Document), Anchor: h.Anchor, Heading: h.Heading,
+			Snippet: parts, Exact: h.Exact}
+	}
+	return out
 }
 
 func (s *kbService) SetKbDocumentHiddenFromAI(ctx context.Context, req *connect.Request[appv1.SetKbDocumentHiddenFromAIRequest]) (*connect.Response[appv1.SetKbDocumentHiddenFromAIResponse], error) {

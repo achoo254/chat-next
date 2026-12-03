@@ -3,7 +3,9 @@
 // every scope holds only the user's own documents. Words match with or
 // without their accents. When nothing matches, the server may offer a close
 // word («Có phải bạn muốn tìm…»), which is only a suggestion: the query is
-// never changed behind the user's back. Excerpts are text, never markup.
+// never changed behind the user's back. A query of several words that finds
+// few documents with all of them also lists, apart, «Kết quả gần đúng»:
+// documents with some of the words. Excerpts are text, never markup.
 import { kbPaths } from "./kb-paths.ts";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "../components/screen-icons.tsx";
@@ -29,7 +31,7 @@ export function queryFits(query: string): boolean {
 type Results =
 	| { readonly status: "loading" }
 	| { readonly status: "error"; readonly error: KbError }
-	| { readonly status: "ready"; readonly hits: readonly KbSearchHit[]; readonly nextOffset: number; readonly suggestion: string; readonly more: boolean };
+	| { readonly status: "ready"; readonly hits: readonly KbSearchHit[]; readonly nextOffset: number; readonly suggestion: string; readonly near: readonly KbSearchHit[]; readonly more: boolean };
 
 export function SearchPage() {
 	const copy = useKbCopy();
@@ -55,7 +57,7 @@ export function SearchPage() {
 		const key = `${scope}\n${String(attempt)}\n${query}`;
 		api.search(query, scope, 0).then(
 			(r) => {
-				if (active) setAnswer({ key, results: { status: "ready", hits: r.hits, nextOffset: r.nextOffset, suggestion: r.suggestion, more: false } });
+				if (active) setAnswer({ key, results: { status: "ready", hits: r.hits, nextOffset: r.nextOffset, suggestion: r.suggestion, near: r.near, more: false } });
 			},
 			(err: unknown) => {
 				if (active) setAnswer({ key, results: { status: "error", error: err instanceof KbError ? err : new KbError("other") } });
@@ -71,7 +73,7 @@ export function SearchPage() {
 		const before = results;
 		setResults({ ...before, more: true });
 		api.search(query, scope, before.nextOffset).then(
-			(r) => setResults({ status: "ready", hits: [...before.hits, ...r.hits], nextOffset: r.nextOffset, suggestion: "", more: false }),
+			(r) => setResults({ status: "ready", hits: [...before.hits, ...r.hits], nextOffset: r.nextOffset, suggestion: "", near: before.near, more: false }),
 			() => setResults({ ...before, more: false }),
 		);
 	};
@@ -96,7 +98,7 @@ export function SearchPage() {
 		body = (
 			<>
 				<p className="muted" aria-live="polite">
-					{none ? copy.search.none : copy.search.summary(results.hits.length, scope, results.nextOffset !== 0)}
+					{none ? (results.near.length > 0 ? copy.search.noneAll : copy.search.none) : copy.search.summary(results.hits.length, scope, results.nextOffset !== 0)}
 					{none && scope === "personal" && ` ${copy.search.noneLibrary}`}
 				</p>
 				{results.suggestion !== "" && (
@@ -108,33 +110,18 @@ export function SearchPage() {
 						?
 					</p>
 				)}
-				<ol className="kb-hits">
-					{results.hits.map((hit, i) => (
-						<li key={`${hit.document.id}:${hit.anchor}:${i}`}>
-							<Link to={kbPaths.doc(hit.document.id, hit.anchor === "" ? "" : passageAnchor(hit.anchor))} className="kb-hit">
-								<strong>{titleOf(hit.document, copy)}</strong>
-								{hit.heading !== "" && <span className="kb-hit-heading">{hit.heading}</span>}
-								<span className="kb-hit-snippet">
-									{hit.snippet.map((part, j) => (part.match ? <mark key={j}>{part.text}</mark> : <span key={j}>{part.text}</span>))}
-								</span>
-								<span className="muted kb-hit-meta">
-									{[
-										hit.document.scope === "library" ? copy.badge.library : "",
-										hit.document.collectionId === "" ? "" : (tree.get(hit.document.collectionId)?.name ?? ""),
-										kindLabel(hit.document, copy),
-										stateLabel(hit.document, tree, copy),
-									]
-										.filter((part) => part !== "")
-										.join(" · ")}
-								</span>
-							</Link>
-						</li>
-					))}
-				</ol>
+				{results.hits.length > 0 && <HitList hits={results.hits} tree={tree} />}
 				{results.nextOffset !== 0 && (
 					<button type="button" className="btn" aria-busy={results.more} onClick={loadMore}>
 						{copy.search.more}
 					</button>
+				)}
+				{results.near.length > 0 && (
+					<section className="kb-near" aria-label={copy.search.near}>
+						<h2>{copy.search.near}</h2>
+						<p className="muted">{copy.search.nearNote}</p>
+						<HitList hits={results.near} tree={tree} />
+					</section>
 				)}
 			</>
 		);
@@ -167,5 +154,34 @@ export function SearchPage() {
 			<p className="kb-note">{copy.search.keywordNote}</p>
 			{body}
 		</div>
+	);
+}
+
+function HitList({ hits, tree }: { readonly hits: readonly KbSearchHit[]; readonly tree: CollectionTree }) {
+	const copy = useKbCopy();
+	return (
+		<ol className="kb-hits">
+			{hits.map((hit, i) => (
+				<li key={`${hit.document.id}:${hit.anchor}:${i}`}>
+					<Link to={kbPaths.doc(hit.document.id, hit.anchor === "" ? "" : passageAnchor(hit.anchor))} className="kb-hit">
+						<strong>{titleOf(hit.document, copy)}</strong>
+						{hit.heading !== "" && <span className="kb-hit-heading">{hit.heading}</span>}
+						<span className="kb-hit-snippet">
+							{hit.snippet.map((part, j) => (part.match ? <mark key={j}>{part.text}</mark> : <span key={j}>{part.text}</span>))}
+						</span>
+						<span className="muted kb-hit-meta">
+							{[
+								hit.document.scope === "library" ? copy.badge.library : "",
+								hit.document.collectionId === "" ? "" : (tree.get(hit.document.collectionId)?.name ?? ""),
+								kindLabel(hit.document, copy),
+								stateLabel(hit.document, tree, copy),
+							]
+								.filter((part) => part !== "")
+								.join(" · ")}
+						</span>
+					</Link>
+				</li>
+			))}
+		</ol>
 	);
 }

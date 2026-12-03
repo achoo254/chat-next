@@ -320,14 +320,21 @@ export class FakeKb {
 				this.calls.push(`search:${req.scope}:${req.query}`);
 				const words = req.query.toLowerCase().split(/\s+/).filter((w) => w !== "");
 				const scope = req.scope === KbSearchScope.UNSPECIFIED ? KbSearchScope.PERSONAL : req.scope;
-				const hits = this.live()
-					.filter((d) => scope === KbSearchScope.ALL || (scope === KbSearchScope.LIBRARY ? d.scope === KbScope.LIBRARY : d.scope === KbScope.PERSONAL))
-					.filter((d) => {
-						const text = `${d.title}\n${this.docs.get(d.id)?.markdown ?? ""}`.toLowerCase();
-						return words.every((w) => text.includes(w));
-					})
-					.map((d) => ({ document: d, anchor: "", heading: "", snippet: [{ text: d.title, match: true }], exact: true }));
-				return { hits, nextOffset: 0, suggestion: hits.length === 0 && req.query === "may nuoc nong" ? "máy nước nóng" : "" };
+				const inScope = this.live().filter(
+					(d) => scope === KbSearchScope.ALL || (scope === KbSearchScope.LIBRARY ? d.scope === KbScope.LIBRARY : d.scope === KbScope.PERSONAL),
+				);
+				const held = (d: (typeof inScope)[number]) => {
+					const text = `${d.title}\n${this.docs.get(d.id)?.markdown ?? ""}`.toLowerCase();
+					return words.filter((w) => text.includes(w)).length;
+				};
+				const hit = (d: (typeof inScope)[number]) => ({ document: d, anchor: "", heading: "", snippet: [{ text: d.title, match: true }], exact: true });
+				const hits = inScope.filter((d) => held(d) === words.length).map(hit);
+				// The server's near group: at least half of two or more words, not all, when few documents hold them all.
+				const near =
+					words.length >= 2 && hits.length < 5
+						? inScope.filter((d) => held(d) < words.length && held(d) >= Math.ceil(words.length / 2)).map((d) => ({ ...hit(d), exact: false }))
+						: [];
+				return { hits, nextOffset: 0, suggestion: hits.length === 0 && req.query === "may nuoc nong" ? "máy nước nóng" : "", near };
 			},
 			setKbPinned: (req) => {
 				this.gate(true);

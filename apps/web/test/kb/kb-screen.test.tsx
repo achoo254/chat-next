@@ -176,6 +176,15 @@ describe("pages", () => {
 		expect(s.kb.calls).toContain("search:1:máy nước nóng");
 	});
 
+	it("lists documents with some of the words apart, as close matches", async () => {
+		const s = setup();
+		seed(s);
+		open(s, "/kb/search?q=l%E1%BB%8Bch%20zzkhongco");
+		expect(await screen.findByText(/Không có tài liệu nào chứa đủ mọi từ bạn gõ/, {}, LONG)).toBeTruthy();
+		const near = screen.getByRole("region", { name: "Kết quả gần đúng" });
+		expect(within(near).getByRole("link", { name: /Lịch bảo trì máy nước nóng/ })).toBeTruthy();
+	});
+
 	it("restores a document from the trash and deletes another for good after asking", async () => {
 		const s = setup();
 		const { heater, phone } = seed(s);

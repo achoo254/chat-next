@@ -322,3 +322,69 @@ func TestSnippetDropsMarkdownMarks(t *testing.T) {
 		t.Errorf("marked %q, want DHCP", marked)
 	}
 }
+
+// A query of several words that finds few documents with every word also
+// lists, apart, the viewer's documents with at least half of its words,
+// most words first, marking the words they hold; never anyone else's, nor
+// one already among the hits, nor on a later page or for AI.
+func TestSearchNearGroup(t *testing.T) {
+	f := open(t)
+	all := f.doc(f.owner, "Đủ", "zalpha zbeta zgamma")
+	two := f.doc(f.owner, "Hai từ", "zalpha zbeta khác")
+	one := f.doc(f.owner, "Một từ", "zalpha thôi")
+	f.doc(f.other, "Của người khác", "zalpha zbeta")
+	ctx := context.Background()
+
+	page, err := f.svc.Search(ctx, Viewer{f.owner}, SearchRequest{Query: "zalpha zbeta zgamma", Scope: SearchAll})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Hits) != 1 || page.Hits[0].Document.ID != all.ID {
+		t.Fatalf("hits %v", page.Hits)
+	}
+	if len(page.Near) != 1 || page.Near[0].Document.ID != two.ID {
+		t.Fatalf("near %+v, want only %s (two of three words; %s has one)", page.Near, two.ID, one.ID)
+	}
+	var marked []string
+	for _, p := range page.Near[0].Snippet {
+		if p.Match {
+			marked = append(marked, p.Text)
+		}
+	}
+	if !slices.Equal(marked, []string{"zalpha", "zbeta"}) {
+		t.Fatalf("near excerpt marks %v", marked)
+	}
+
+	// Two words: half is one, so the one-word document comes too, after
+	// none with both since both-word documents are hits.
+	page, err = f.svc.Search(ctx, Viewer{f.owner}, SearchRequest{Query: "zgamma zalpha", Scope: SearchAll})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Hits) != 1 || len(page.Near) != 2 {
+		t.Fatalf("two words: %d hits, %d near", len(page.Hits), len(page.Near))
+	}
+
+	// One word, or a later page: no near group.
+	if page, _ = f.svc.Search(ctx, Viewer{f.owner}, SearchRequest{Query: "zalpha", Scope: SearchAll}); len(page.Near) != 0 {
+		t.Fatalf("one word has a near group: %v", page.Near)
+	}
+	if page, _ = f.svc.Search(ctx, Viewer{f.owner}, SearchRequest{Query: "zalpha zbeta zgamma", Scope: SearchAll, Offset: 1}); len(page.Near) != 0 {
+		t.Fatalf("a later page has a near group")
+	}
+	// Enough hits: no near group.
+	for i := range nearBelow {
+		f.doc(f.owner, fmt.Sprintf("Thêm %d", i), "zalpha zbeta zgamma")
+	}
+	if page, _ = f.svc.Search(ctx, Viewer{f.owner}, SearchRequest{Query: "zalpha zbeta zgamma", Scope: SearchAll}); len(page.Near) != 0 {
+		t.Fatalf("near group beside %d hits", len(page.Hits))
+	}
+}
+
+func TestNearNeed(t *testing.T) {
+	for n, want := range map[int]int{0: 0, 1: 0, 2: 1, 3: 2, 4: 2, 5: 3, 8: 4} {
+		if got := nearNeed(n); got != want {
+			t.Errorf("nearNeed(%d) = %d, want %d", n, got, want)
+		}
+	}
+}

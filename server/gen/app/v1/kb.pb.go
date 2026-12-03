@@ -4019,7 +4019,11 @@ type SearchKbResponse struct {
 	// 0 on the last page.
 	NextOffset int32 `protobuf:"varint,2,opt,name=next_offset,json=nextOffset,proto3" json:"next_offset,omitempty"`
 	// «Có phải bạn muốn tìm…»: set only when nothing matched.
-	Suggestion    string `protobuf:"bytes,3,opt,name=suggestion,proto3" json:"suggestion,omitempty"`
+	Suggestion string `protobuf:"bytes,3,opt,name=suggestion,proto3" json:"suggestion,omitempty"`
+	// «Kết quả gần đúng»: on the first page only, when a query of two words
+	// or more found fewer than 5 documents with every word, up to 10
+	// documents holding at least half of its words, most words first.
+	Near          []*KbSearchHit `protobuf:"bytes,4,rep,name=near,proto3" json:"near,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4073,6 +4077,13 @@ func (x *SearchKbResponse) GetSuggestion() string {
 		return x.Suggestion
 	}
 	return ""
+}
+
+func (x *SearchKbResponse) GetNear() []*KbSearchHit {
+	if x != nil {
+		return x.Near
+	}
+	return nil
 }
 
 type SetKbDocumentHiddenFromAIRequest struct {
@@ -5587,14 +5598,15 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\x06anchor\x18\x02 \x01(\tR\x06anchor\x12\x18\n" +
 	"\aheading\x18\x03 \x01(\tR\aheading\x12/\n" +
 	"\asnippet\x18\x04 \x03(\v2\x15.app.v1.KbSnippetPartR\asnippet\x12\x14\n" +
-	"\x05exact\x18\x05 \x01(\bR\x05exact\"|\n" +
+	"\x05exact\x18\x05 \x01(\bR\x05exact\"\xa5\x01\n" +
 	"\x10SearchKbResponse\x12'\n" +
 	"\x04hits\x18\x01 \x03(\v2\x13.app.v1.KbSearchHitR\x04hits\x12\x1f\n" +
 	"\vnext_offset\x18\x02 \x01(\x05R\n" +
 	"nextOffset\x12\x1e\n" +
 	"\n" +
 	"suggestion\x18\x03 \x01(\tR\n" +
-	"suggestion\"_\n" +
+	"suggestion\x12'\n" +
+	"\x04near\x18\x04 \x03(\v2\x13.app.v1.KbSearchHitR\x04near\"_\n" +
 	" SetKbDocumentHiddenFromAIRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06hidden\x18\x02 \x01(\bR\x06hidden\x12\x13\n" +
@@ -5891,91 +5903,92 @@ var file_app_v1_kb_proto_depIdxs = []int32{
 	7,  // 41: app.v1.KbSearchHit.document:type_name -> app.v1.KbDocument
 	62, // 42: app.v1.KbSearchHit.snippet:type_name -> app.v1.KbSnippetPart
 	63, // 43: app.v1.SearchKbResponse.hits:type_name -> app.v1.KbSearchHit
-	7,  // 44: app.v1.SetKbDocumentHiddenFromAIResponse.document:type_name -> app.v1.KbDocument
-	8,  // 45: app.v1.SetKbCollectionHiddenFromAIResponse.collection:type_name -> app.v1.KbCollection
-	7,  // 46: app.v1.KbMemoryTopic.document:type_name -> app.v1.KbDocument
-	69, // 47: app.v1.GetKbMemoryResponse.topics:type_name -> app.v1.KbMemoryTopic
-	78, // 48: app.v1.KbShare.link:type_name -> app.v1.KbShareLink
-	79, // 49: app.v1.GetKbShareResponse.share:type_name -> app.v1.KbShare
-	79, // 50: app.v1.SetKbPublicationResponse.share:type_name -> app.v1.KbShare
-	4,  // 51: app.v1.CreateKbShareLinkRequest.expiry:type_name -> app.v1.KbShareExpiry
-	79, // 52: app.v1.CreateKbShareLinkResponse.share:type_name -> app.v1.KbShare
-	79, // 53: app.v1.RevokeKbShareLinkResponse.share:type_name -> app.v1.KbShare
-	12, // 54: app.v1.KbService.GetKbStatus:input_type -> app.v1.GetKbStatusRequest
-	14, // 55: app.v1.KbService.ListKbDocuments:input_type -> app.v1.ListKbDocumentsRequest
-	16, // 56: app.v1.KbService.ListKbCollections:input_type -> app.v1.ListKbCollectionsRequest
-	18, // 57: app.v1.KbService.ListKbPins:input_type -> app.v1.ListKbPinsRequest
-	20, // 58: app.v1.KbService.ListKbTrash:input_type -> app.v1.ListKbTrashRequest
-	22, // 59: app.v1.KbService.GetKbDocument:input_type -> app.v1.GetKbDocumentRequest
-	24, // 60: app.v1.KbService.ListKbVersions:input_type -> app.v1.ListKbVersionsRequest
-	26, // 61: app.v1.KbService.GetKbVersion:input_type -> app.v1.GetKbVersionRequest
-	28, // 62: app.v1.KbService.CreateKbDocument:input_type -> app.v1.CreateKbDocumentRequest
-	30, // 63: app.v1.KbService.EditKbDocument:input_type -> app.v1.EditKbDocumentRequest
-	32, // 64: app.v1.KbService.RestoreKbVersion:input_type -> app.v1.RestoreKbVersionRequest
-	34, // 65: app.v1.KbService.MoveKbDocument:input_type -> app.v1.MoveKbDocumentRequest
-	36, // 66: app.v1.KbService.SetKbDocumentScope:input_type -> app.v1.SetKbDocumentScopeRequest
-	38, // 67: app.v1.KbService.SetKbDocumentTags:input_type -> app.v1.SetKbDocumentTagsRequest
-	80, // 68: app.v1.KbService.GetKbShare:input_type -> app.v1.GetKbShareRequest
-	82, // 69: app.v1.KbService.SetKbPublication:input_type -> app.v1.SetKbPublicationRequest
-	84, // 70: app.v1.KbService.CreateKbShareLink:input_type -> app.v1.CreateKbShareLinkRequest
-	86, // 71: app.v1.KbService.RevokeKbShareLink:input_type -> app.v1.RevokeKbShareLinkRequest
-	40, // 72: app.v1.KbService.SetKbPinned:input_type -> app.v1.SetKbPinnedRequest
-	42, // 73: app.v1.KbService.CreateKbCollection:input_type -> app.v1.CreateKbCollectionRequest
-	44, // 74: app.v1.KbService.MoveKbCollection:input_type -> app.v1.MoveKbCollectionRequest
-	46, // 75: app.v1.KbService.TrashKbDocument:input_type -> app.v1.TrashKbDocumentRequest
-	48, // 76: app.v1.KbService.RestoreKbDocument:input_type -> app.v1.RestoreKbDocumentRequest
-	50, // 77: app.v1.KbService.PurgeKbDocument:input_type -> app.v1.PurgeKbDocumentRequest
-	52, // 78: app.v1.KbService.SaveKbFromMessage:input_type -> app.v1.SaveKbFromMessageRequest
-	54, // 79: app.v1.KbService.CreateKbUpload:input_type -> app.v1.CreateKbUploadRequest
-	57, // 80: app.v1.KbService.GetKbFileUrl:input_type -> app.v1.GetKbFileUrlRequest
-	59, // 81: app.v1.KbService.GetKbFileText:input_type -> app.v1.GetKbFileTextRequest
-	61, // 82: app.v1.KbService.SearchKb:input_type -> app.v1.SearchKbRequest
-	65, // 83: app.v1.KbService.SetKbDocumentHiddenFromAI:input_type -> app.v1.SetKbDocumentHiddenFromAIRequest
-	67, // 84: app.v1.KbService.SetKbCollectionHiddenFromAI:input_type -> app.v1.SetKbCollectionHiddenFromAIRequest
-	70, // 85: app.v1.KbService.GetKbMemory:input_type -> app.v1.GetKbMemoryRequest
-	72, // 86: app.v1.KbService.SetKbMemorySettings:input_type -> app.v1.SetKbMemorySettingsRequest
-	74, // 87: app.v1.KbService.UndoKbMemory:input_type -> app.v1.UndoKbMemoryRequest
-	76, // 88: app.v1.KbService.ForgetKbMemory:input_type -> app.v1.ForgetKbMemoryRequest
-	13, // 89: app.v1.KbService.GetKbStatus:output_type -> app.v1.GetKbStatusResponse
-	15, // 90: app.v1.KbService.ListKbDocuments:output_type -> app.v1.ListKbDocumentsResponse
-	17, // 91: app.v1.KbService.ListKbCollections:output_type -> app.v1.ListKbCollectionsResponse
-	19, // 92: app.v1.KbService.ListKbPins:output_type -> app.v1.ListKbPinsResponse
-	21, // 93: app.v1.KbService.ListKbTrash:output_type -> app.v1.ListKbTrashResponse
-	23, // 94: app.v1.KbService.GetKbDocument:output_type -> app.v1.GetKbDocumentResponse
-	25, // 95: app.v1.KbService.ListKbVersions:output_type -> app.v1.ListKbVersionsResponse
-	27, // 96: app.v1.KbService.GetKbVersion:output_type -> app.v1.GetKbVersionResponse
-	29, // 97: app.v1.KbService.CreateKbDocument:output_type -> app.v1.CreateKbDocumentResponse
-	31, // 98: app.v1.KbService.EditKbDocument:output_type -> app.v1.EditKbDocumentResponse
-	33, // 99: app.v1.KbService.RestoreKbVersion:output_type -> app.v1.RestoreKbVersionResponse
-	35, // 100: app.v1.KbService.MoveKbDocument:output_type -> app.v1.MoveKbDocumentResponse
-	37, // 101: app.v1.KbService.SetKbDocumentScope:output_type -> app.v1.SetKbDocumentScopeResponse
-	39, // 102: app.v1.KbService.SetKbDocumentTags:output_type -> app.v1.SetKbDocumentTagsResponse
-	81, // 103: app.v1.KbService.GetKbShare:output_type -> app.v1.GetKbShareResponse
-	83, // 104: app.v1.KbService.SetKbPublication:output_type -> app.v1.SetKbPublicationResponse
-	85, // 105: app.v1.KbService.CreateKbShareLink:output_type -> app.v1.CreateKbShareLinkResponse
-	87, // 106: app.v1.KbService.RevokeKbShareLink:output_type -> app.v1.RevokeKbShareLinkResponse
-	41, // 107: app.v1.KbService.SetKbPinned:output_type -> app.v1.SetKbPinnedResponse
-	43, // 108: app.v1.KbService.CreateKbCollection:output_type -> app.v1.CreateKbCollectionResponse
-	45, // 109: app.v1.KbService.MoveKbCollection:output_type -> app.v1.MoveKbCollectionResponse
-	47, // 110: app.v1.KbService.TrashKbDocument:output_type -> app.v1.TrashKbDocumentResponse
-	49, // 111: app.v1.KbService.RestoreKbDocument:output_type -> app.v1.RestoreKbDocumentResponse
-	51, // 112: app.v1.KbService.PurgeKbDocument:output_type -> app.v1.PurgeKbDocumentResponse
-	53, // 113: app.v1.KbService.SaveKbFromMessage:output_type -> app.v1.SaveKbFromMessageResponse
-	55, // 114: app.v1.KbService.CreateKbUpload:output_type -> app.v1.CreateKbUploadResponse
-	58, // 115: app.v1.KbService.GetKbFileUrl:output_type -> app.v1.GetKbFileUrlResponse
-	60, // 116: app.v1.KbService.GetKbFileText:output_type -> app.v1.GetKbFileTextResponse
-	64, // 117: app.v1.KbService.SearchKb:output_type -> app.v1.SearchKbResponse
-	66, // 118: app.v1.KbService.SetKbDocumentHiddenFromAI:output_type -> app.v1.SetKbDocumentHiddenFromAIResponse
-	68, // 119: app.v1.KbService.SetKbCollectionHiddenFromAI:output_type -> app.v1.SetKbCollectionHiddenFromAIResponse
-	71, // 120: app.v1.KbService.GetKbMemory:output_type -> app.v1.GetKbMemoryResponse
-	73, // 121: app.v1.KbService.SetKbMemorySettings:output_type -> app.v1.SetKbMemorySettingsResponse
-	75, // 122: app.v1.KbService.UndoKbMemory:output_type -> app.v1.UndoKbMemoryResponse
-	77, // 123: app.v1.KbService.ForgetKbMemory:output_type -> app.v1.ForgetKbMemoryResponse
-	89, // [89:124] is the sub-list for method output_type
-	54, // [54:89] is the sub-list for method input_type
-	54, // [54:54] is the sub-list for extension type_name
-	54, // [54:54] is the sub-list for extension extendee
-	0,  // [0:54] is the sub-list for field type_name
+	63, // 44: app.v1.SearchKbResponse.near:type_name -> app.v1.KbSearchHit
+	7,  // 45: app.v1.SetKbDocumentHiddenFromAIResponse.document:type_name -> app.v1.KbDocument
+	8,  // 46: app.v1.SetKbCollectionHiddenFromAIResponse.collection:type_name -> app.v1.KbCollection
+	7,  // 47: app.v1.KbMemoryTopic.document:type_name -> app.v1.KbDocument
+	69, // 48: app.v1.GetKbMemoryResponse.topics:type_name -> app.v1.KbMemoryTopic
+	78, // 49: app.v1.KbShare.link:type_name -> app.v1.KbShareLink
+	79, // 50: app.v1.GetKbShareResponse.share:type_name -> app.v1.KbShare
+	79, // 51: app.v1.SetKbPublicationResponse.share:type_name -> app.v1.KbShare
+	4,  // 52: app.v1.CreateKbShareLinkRequest.expiry:type_name -> app.v1.KbShareExpiry
+	79, // 53: app.v1.CreateKbShareLinkResponse.share:type_name -> app.v1.KbShare
+	79, // 54: app.v1.RevokeKbShareLinkResponse.share:type_name -> app.v1.KbShare
+	12, // 55: app.v1.KbService.GetKbStatus:input_type -> app.v1.GetKbStatusRequest
+	14, // 56: app.v1.KbService.ListKbDocuments:input_type -> app.v1.ListKbDocumentsRequest
+	16, // 57: app.v1.KbService.ListKbCollections:input_type -> app.v1.ListKbCollectionsRequest
+	18, // 58: app.v1.KbService.ListKbPins:input_type -> app.v1.ListKbPinsRequest
+	20, // 59: app.v1.KbService.ListKbTrash:input_type -> app.v1.ListKbTrashRequest
+	22, // 60: app.v1.KbService.GetKbDocument:input_type -> app.v1.GetKbDocumentRequest
+	24, // 61: app.v1.KbService.ListKbVersions:input_type -> app.v1.ListKbVersionsRequest
+	26, // 62: app.v1.KbService.GetKbVersion:input_type -> app.v1.GetKbVersionRequest
+	28, // 63: app.v1.KbService.CreateKbDocument:input_type -> app.v1.CreateKbDocumentRequest
+	30, // 64: app.v1.KbService.EditKbDocument:input_type -> app.v1.EditKbDocumentRequest
+	32, // 65: app.v1.KbService.RestoreKbVersion:input_type -> app.v1.RestoreKbVersionRequest
+	34, // 66: app.v1.KbService.MoveKbDocument:input_type -> app.v1.MoveKbDocumentRequest
+	36, // 67: app.v1.KbService.SetKbDocumentScope:input_type -> app.v1.SetKbDocumentScopeRequest
+	38, // 68: app.v1.KbService.SetKbDocumentTags:input_type -> app.v1.SetKbDocumentTagsRequest
+	80, // 69: app.v1.KbService.GetKbShare:input_type -> app.v1.GetKbShareRequest
+	82, // 70: app.v1.KbService.SetKbPublication:input_type -> app.v1.SetKbPublicationRequest
+	84, // 71: app.v1.KbService.CreateKbShareLink:input_type -> app.v1.CreateKbShareLinkRequest
+	86, // 72: app.v1.KbService.RevokeKbShareLink:input_type -> app.v1.RevokeKbShareLinkRequest
+	40, // 73: app.v1.KbService.SetKbPinned:input_type -> app.v1.SetKbPinnedRequest
+	42, // 74: app.v1.KbService.CreateKbCollection:input_type -> app.v1.CreateKbCollectionRequest
+	44, // 75: app.v1.KbService.MoveKbCollection:input_type -> app.v1.MoveKbCollectionRequest
+	46, // 76: app.v1.KbService.TrashKbDocument:input_type -> app.v1.TrashKbDocumentRequest
+	48, // 77: app.v1.KbService.RestoreKbDocument:input_type -> app.v1.RestoreKbDocumentRequest
+	50, // 78: app.v1.KbService.PurgeKbDocument:input_type -> app.v1.PurgeKbDocumentRequest
+	52, // 79: app.v1.KbService.SaveKbFromMessage:input_type -> app.v1.SaveKbFromMessageRequest
+	54, // 80: app.v1.KbService.CreateKbUpload:input_type -> app.v1.CreateKbUploadRequest
+	57, // 81: app.v1.KbService.GetKbFileUrl:input_type -> app.v1.GetKbFileUrlRequest
+	59, // 82: app.v1.KbService.GetKbFileText:input_type -> app.v1.GetKbFileTextRequest
+	61, // 83: app.v1.KbService.SearchKb:input_type -> app.v1.SearchKbRequest
+	65, // 84: app.v1.KbService.SetKbDocumentHiddenFromAI:input_type -> app.v1.SetKbDocumentHiddenFromAIRequest
+	67, // 85: app.v1.KbService.SetKbCollectionHiddenFromAI:input_type -> app.v1.SetKbCollectionHiddenFromAIRequest
+	70, // 86: app.v1.KbService.GetKbMemory:input_type -> app.v1.GetKbMemoryRequest
+	72, // 87: app.v1.KbService.SetKbMemorySettings:input_type -> app.v1.SetKbMemorySettingsRequest
+	74, // 88: app.v1.KbService.UndoKbMemory:input_type -> app.v1.UndoKbMemoryRequest
+	76, // 89: app.v1.KbService.ForgetKbMemory:input_type -> app.v1.ForgetKbMemoryRequest
+	13, // 90: app.v1.KbService.GetKbStatus:output_type -> app.v1.GetKbStatusResponse
+	15, // 91: app.v1.KbService.ListKbDocuments:output_type -> app.v1.ListKbDocumentsResponse
+	17, // 92: app.v1.KbService.ListKbCollections:output_type -> app.v1.ListKbCollectionsResponse
+	19, // 93: app.v1.KbService.ListKbPins:output_type -> app.v1.ListKbPinsResponse
+	21, // 94: app.v1.KbService.ListKbTrash:output_type -> app.v1.ListKbTrashResponse
+	23, // 95: app.v1.KbService.GetKbDocument:output_type -> app.v1.GetKbDocumentResponse
+	25, // 96: app.v1.KbService.ListKbVersions:output_type -> app.v1.ListKbVersionsResponse
+	27, // 97: app.v1.KbService.GetKbVersion:output_type -> app.v1.GetKbVersionResponse
+	29, // 98: app.v1.KbService.CreateKbDocument:output_type -> app.v1.CreateKbDocumentResponse
+	31, // 99: app.v1.KbService.EditKbDocument:output_type -> app.v1.EditKbDocumentResponse
+	33, // 100: app.v1.KbService.RestoreKbVersion:output_type -> app.v1.RestoreKbVersionResponse
+	35, // 101: app.v1.KbService.MoveKbDocument:output_type -> app.v1.MoveKbDocumentResponse
+	37, // 102: app.v1.KbService.SetKbDocumentScope:output_type -> app.v1.SetKbDocumentScopeResponse
+	39, // 103: app.v1.KbService.SetKbDocumentTags:output_type -> app.v1.SetKbDocumentTagsResponse
+	81, // 104: app.v1.KbService.GetKbShare:output_type -> app.v1.GetKbShareResponse
+	83, // 105: app.v1.KbService.SetKbPublication:output_type -> app.v1.SetKbPublicationResponse
+	85, // 106: app.v1.KbService.CreateKbShareLink:output_type -> app.v1.CreateKbShareLinkResponse
+	87, // 107: app.v1.KbService.RevokeKbShareLink:output_type -> app.v1.RevokeKbShareLinkResponse
+	41, // 108: app.v1.KbService.SetKbPinned:output_type -> app.v1.SetKbPinnedResponse
+	43, // 109: app.v1.KbService.CreateKbCollection:output_type -> app.v1.CreateKbCollectionResponse
+	45, // 110: app.v1.KbService.MoveKbCollection:output_type -> app.v1.MoveKbCollectionResponse
+	47, // 111: app.v1.KbService.TrashKbDocument:output_type -> app.v1.TrashKbDocumentResponse
+	49, // 112: app.v1.KbService.RestoreKbDocument:output_type -> app.v1.RestoreKbDocumentResponse
+	51, // 113: app.v1.KbService.PurgeKbDocument:output_type -> app.v1.PurgeKbDocumentResponse
+	53, // 114: app.v1.KbService.SaveKbFromMessage:output_type -> app.v1.SaveKbFromMessageResponse
+	55, // 115: app.v1.KbService.CreateKbUpload:output_type -> app.v1.CreateKbUploadResponse
+	58, // 116: app.v1.KbService.GetKbFileUrl:output_type -> app.v1.GetKbFileUrlResponse
+	60, // 117: app.v1.KbService.GetKbFileText:output_type -> app.v1.GetKbFileTextResponse
+	64, // 118: app.v1.KbService.SearchKb:output_type -> app.v1.SearchKbResponse
+	66, // 119: app.v1.KbService.SetKbDocumentHiddenFromAI:output_type -> app.v1.SetKbDocumentHiddenFromAIResponse
+	68, // 120: app.v1.KbService.SetKbCollectionHiddenFromAI:output_type -> app.v1.SetKbCollectionHiddenFromAIResponse
+	71, // 121: app.v1.KbService.GetKbMemory:output_type -> app.v1.GetKbMemoryResponse
+	73, // 122: app.v1.KbService.SetKbMemorySettings:output_type -> app.v1.SetKbMemorySettingsResponse
+	75, // 123: app.v1.KbService.UndoKbMemory:output_type -> app.v1.UndoKbMemoryResponse
+	77, // 124: app.v1.KbService.ForgetKbMemory:output_type -> app.v1.ForgetKbMemoryResponse
+	90, // [90:125] is the sub-list for method output_type
+	55, // [55:90] is the sub-list for method input_type
+	55, // [55:55] is the sub-list for extension type_name
+	55, // [55:55] is the sub-list for extension extendee
+	0,  // [0:55] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_kb_proto_init() }
