@@ -18,6 +18,12 @@ describe("plan usage of a span", () => {
     // Readings without a 7-day window are left out.
     expect(quotaUsed([{ profile: "a", at: 1 }, q("a", 2, 10, W1)], 0, 10)).toBe(0);
   });
+
+  it("keeps one window when its reset time drifts by milliseconds and counts a lagging reading once", () => {
+    // Two sources read in turn: the reset time drifts under a second and one reads a point behind.
+    const readings = [q("a", 0, 29, W1 + 196), q("a", H, 30, W1 + 805), q("a", 2 * H, 29, W1 + 692), q("a", 3 * H, 31, W1 + 442), q("a", 4 * H, 33, W1 + 59)];
+    expect(quotaUsed(readings, 0, 10 * H)).toBe(4);
+  });
 });
 
 describe("work of a span", () => {

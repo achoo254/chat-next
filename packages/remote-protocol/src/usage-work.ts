@@ -32,6 +32,13 @@ const MIN_QUOTA_PERCENT = 1;
 
 const per10Of = (useful: number, quotaPercent: number) => (quotaPercent >= MIN_QUOTA_PERCENT ? (10 * useful) / quotaPercent : undefined);
 
+/** The reset time of one window drifts a little between readings; a new window resets days later. */
+const RESET_JITTER_MS = 3_600_000;
+
+function sameWindow(a: number, b: number): boolean {
+  return Math.abs(a - b) < RESET_JITTER_MS;
+}
+
 /** Percent of 7-day plan usage spent in [from, to) (Unix ms), every account added up. */
 export function quotaUsed(readings: readonly QuotaReading[], from: number, to: number): number {
   const byProfile = new Map<string, QuotaReading[]>();
@@ -44,14 +51,27 @@ export function quotaUsed(readings: readonly QuotaReading[], from: number, to: n
   let total = 0;
   for (const list of byProfile.values()) {
     list.sort((a, b) => a.at - b.at);
-    let prev: QuotaReading | undefined;
+    // Usage only rises within a window, but two sources read it in turn and may lag a point:
+    // count the rises of the window's peak, not of each reading.
+    let resetsAt: number | undefined;
+    let peak = 0;
     for (const r of list) {
       const w = r.sevenDay;
       if (!w) continue;
-      // An account's first reading ever has nothing to rise from: it only sets the base.
-      const before = prev?.sevenDay;
-      if (r.at >= from && before) total += Math.max(0, w.utilization - (before.resetsAt === w.resetsAt ? before.utilization : 0));
-      prev = r;
+      if (resetsAt === undefined) {
+        // An account's first reading ever has nothing to rise from: it only sets the base.
+        resetsAt = w.resetsAt;
+        peak = w.utilization;
+        continue;
+      }
+      if (!sameWindow(resetsAt, w.resetsAt)) {
+        resetsAt = w.resetsAt;
+        peak = 0;
+      }
+      if (w.utilization > peak) {
+        if (r.at >= from) total += w.utilization - peak;
+        peak = w.utilization;
+      }
     }
   }
   return total;
