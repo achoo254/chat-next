@@ -1,7 +1,7 @@
 // tunelo's MCP served by the service over HTTP to the sessions it opens: the
 // same tools and the same refusals as `tunelo mcp` over stdio, a live ticket
 // for every request, and the session gone with its ticket.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,9 +11,9 @@ import { ConfigStore } from "../../src/config.ts";
 import { sessionMcpFor } from "../../src/machine.ts";
 import { McpHost } from "../../src/mcp/mcp-host.ts";
 import { RemoteProxy } from "../../src/mcp/remote-proxy.ts";
-import { type SessionMcpHttp, serveSessionMcp } from "../../src/mcp/session-mcp-http.ts";
+import { PORT_FILE, type SessionMcpHttp, serveSessionMcp } from "../../src/mcp/session-mcp-http.ts";
 import { sessionMcpHttp } from "../../src/mcp/session-mcp-launch.ts";
-import { HTTP_TICKET_ENV } from "../../src/mcp/session-tickets.ts";
+import { HTTP_TICKET_ENV, SessionTickets, ticketHash } from "../../src/mcp/session-tickets.ts";
 import type { RemoteTool } from "../../src/mcp/remote-proxy.ts";
 import { sessionMcpEnv, terminalCommand } from "../../src/providers/claude/index.ts";
 import { type FakeMcpApp, startFakeMcpApp } from "../support/fake-mcp-app.ts";
@@ -117,6 +117,18 @@ describe("tunelo's MCP over HTTP", () => {
 		const client = await connect(ticket);
 		expect((await client.listTools()).tools.map((t) => t.name)).toEqual(["advisor_weigh"]);
 		host.release(ticket);
+	});
+
+	test("a terminal CLI's ticket taken back by its hash after a restart is served, and ends by its hash", async () => {
+		// The ticket the CLI got from the service before it restarted: this run knows only its hash.
+		const ticket = new SessionTickets().issue("thread-old");
+		expect(host.tickets.restore(ticketHash(ticket), "thread-term", "advisor-weigh")).toBe(true);
+		const client = await connect(ticket);
+		expect((await client.listTools()).tools.map((t) => t.name)).toEqual(["advisor_weigh"]);
+		const before = served.sessions();
+		host.releaseHash(ticketHash(ticket));
+		expect(served.sessions()).toBe(before - 1);
+		expect(host.tickets.owner(ticket)).toBeUndefined();
 	});
 
 	test("a session ends with its ticket: its MCP session is gone and a call says so", async () => {
@@ -262,5 +274,63 @@ describe("a session's MCP config", () => {
 		const env = sessionMcpEnv({ ticket: "tk_2", configDir: "/cfg", url: served.url, approveWrite: () => undefined, describeWrite: async () => undefined }, { NO_PROXY: "corp.example" });
 		expect(env).toEqual({ [HTTP_TICKET_ENV]: "tk_2", NO_PROXY: "corp.example,127.0.0.1,localhost", no_proxy: "corp.example,127.0.0.1,localhost" });
 		expect(sessionMcpEnv({ ticket: "tk_2", configDir: "/cfg", approveWrite: () => undefined, describeWrite: async () => undefined })).toEqual({});
+	});
+});
+
+describe("the endpoint's port", () => {
+	const quiet = () => undefined;
+	const listenOn = (port: number): Promise<http.Server> =>
+		new Promise((resolve, reject) => {
+			const other = http.createServer();
+			other.once("error", reject);
+			other.listen(port, "127.0.0.1", () => resolve(other));
+		});
+	const closed = (server: http.Server) => new Promise<void>((resolve) => server.close(() => resolve()));
+
+	test("is the one the last run held, so a CLI that outlived the restart still reaches it", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "tunelo-mcp-port-"));
+		const own = new McpHost(dir, { enabledGroups: () => [], localWrites: () => false });
+		try {
+			const first = await serveSessionMcp(own, { dir, log: quiet });
+			await first.close();
+			const second = await serveSessionMcp(own, { dir, log: quiet });
+			expect(second.port).toBe(first.port);
+			expect(second.url).toBe(first.url);
+			await second.close();
+		} finally {
+			own.endAll();
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("waits for the last run to let it go; another only when it stays held, and that one is kept next", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "tunelo-mcp-port-"));
+		const own = new McpHost(dir, { enabledGroups: () => [], localWrites: () => false });
+		const lines: string[] = [];
+		try {
+			const first = await serveSessionMcp(own, { dir, log: quiet });
+			const port = first.port;
+			await first.close();
+			// The old run still holds it for a moment.
+			const lingering = await listenOn(port);
+			setTimeout(() => void closed(lingering), 150);
+			const again = await serveSessionMcp(own, { dir, log: quiet, portWaitMs: 3_000 });
+			expect(again.port).toBe(port);
+			expect(own.httpPortMoved).toBe(false);
+			await again.close();
+			// Another program holds it for good.
+			const taker = await listenOn(port);
+			const moved = await serveSessionMcp(own, { dir, log: (l) => lines.push(l), portWaitMs: 100 });
+			expect(moved.port).not.toBe(port);
+			// What dialed the old port may have reached the other program: tickets of before are not taken back.
+			expect(own.httpPortMoved).toBe(true);
+			expect(lines.join("\n")).toContain(`port ${port}`);
+			expect(JSON.parse(readFileSync(join(dir, PORT_FILE), "utf8"))).toEqual({ port: moved.port });
+			await moved.close();
+			await closed(taker);
+		} finally {
+			own.endAll();
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

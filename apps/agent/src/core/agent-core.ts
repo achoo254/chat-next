@@ -69,7 +69,7 @@ import { type GitChangesResult, type GitFileChange, readGitChanges, readGitFileD
 import { gitBranch, gitRoot } from "../safety/dirs.ts";
 import { previewLine } from "./preview.ts";
 import { type ItemBody, Journal } from "../threads/journal.ts";
-import type { SessionMcpLease, TicketScope } from "../mcp/session-tickets.ts";
+import { type SessionMcpLease, type TicketScope, ticketHash } from "../mcp/session-tickets.ts";
 import { advisorNoteCommand, advisorStopCommand } from "../mcp/session-mcp-launch.ts";
 import { AttachmentError, type AttachmentLimits, type UploadPiece, Uploads } from "../attachments/uploads.ts";
 import { keptImage, prepareAttachments, textForAi, userWords } from "../attachments/message-attachments.ts";
@@ -190,7 +190,18 @@ type ThreadMeta = {
    * terminal started the CLI, to tell its process apart in the AI's record
    * of running processes (see AgentCore.followTerminal).
    */
-  terminal?: { session: number; pid: number; newSession?: string; startedAt?: number };
+  terminal?: {
+    session: number;
+    pid: number;
+    newSession?: string;
+    startedAt?: number;
+    /**
+     * The CLI's automatic Advisor: the SHA-256 of its ticket and the tool it
+     * calls, so a restarted service takes that ticket back (the CLI keeps
+     * running in the terminal process with it) instead of refusing it.
+     */
+    advisor?: { ticketHash: string; tool?: AdvisorToolName };
+  };
 };
 
 /** What the terminal process runs for a thread's AI in its terminal (see TerminalRunner). */
@@ -368,7 +379,8 @@ type PendingNote = { note: string; state: NoteState; gen: number };
  * the CLI's conversation that heard Advisor's notes so far (its session id;
  * another one, after /clear or /resume, has heard nothing).
  */
-type TerminalAdvisor = { lease: SessionMcpLease; tool?: AdvisorToolName; session?: string; turn?: TerminalTurn };
+/** `ticketHash`: of the CLI's ticket, kept in meta.terminal so a restarted service takes it back. */
+type TerminalAdvisor = { lease: Pick<SessionMcpLease, "release">; ticketHash: string; tool?: AdvisorToolName; session?: string; turn?: TerminalTurn };
 
 /**
  * The CLI's running turn as Advisor sees it, from its message's hook to the
@@ -480,6 +492,12 @@ export type CoreOptions = {
   /** tunelo's own MCP for a new session of the thread `threadId`; none when it is off. */
   /** A ticket of tunelo's MCP for the thread; scope "advisor-weigh" for the AI's CLI in a terminal (advisor_weigh only). */
   sessionMcp?: (threadId: string, scope?: TicketScope) => SessionMcpLease | undefined;
+  /**
+   * The ticket (by its hash) of the thread's CLI that kept running in the
+   * terminal across a restart of the service, live again (scope
+   * "advisor-weigh"); undefined when it cannot be.
+   */
+  restoreTerminalMcp?: (threadId: string, ticketHash: string) => Pick<SessionMcpLease, "release"> | undefined;
   /** The machine keeps a key for Advisor (a turn that never asked it is flagged only then). */
   advisorKeySet?: () => boolean;
   /**
@@ -647,6 +665,7 @@ export class AgentCore {
           }
         }
         t.preview = lastPreview(journal.all());
+        this.restoreTerminalLease(t);
         this.threads.set(id, t);
         for (const questions of again) this.reaskQuestion(t, questions);
         if (meta.reask) {
@@ -3562,6 +3581,7 @@ export class AgentCore {
     if (lease) {
       t.launchLease = {
         lease: lease.lease,
+        ticketHash: ticketHash(lease.lease.ticket),
         ...(command.advisorTool ? { tool: command.advisorTool } : {}),
         ...(seg?.sessionId ? { session: seg.sessionId } : {}),
       };
@@ -3587,6 +3607,19 @@ export class AgentCore {
     const lease = this.opts.sessionMcp?.(t.meta.id, "advisor-weigh");
     if (!lease) return undefined;
     return { lease, advisor: { ticket: lease.ticket, configDir: lease.configDir, ...(lease.url && httpTicket ? { url: lease.url } : {}), noteCommand, stopCommand } };
+  }
+
+  /**
+   * The thread's CLI kept running in the terminal process while the service
+   * restarted: its ticket (meta.terminal.advisor) is taken back, so its
+   * advisor_weigh calls and Advisor hooks go on. Ended like any other once
+   * that terminal ends (terminalAlive, terminalEnded).
+   */
+  private restoreTerminalLease(t: Thread): void {
+    const at = t.meta.terminal?.advisor;
+    if (!at) return;
+    const lease = this.opts.restoreTerminalMcp?.(t.meta.id, at.ticketHash);
+    if (lease) t.terminalLease = { lease, ticketHash: at.ticketHash, ...(at.tool ? { tool: at.tool } : {}) };
   }
 
   /** Ends a ticket of the thread's CLI in a terminal (running, or being started), if any. */
@@ -3851,7 +3884,14 @@ export class AgentCore {
     this.releaseLease(t, "terminalLease");
     if (t.launchLease) t.terminalLease = t.launchLease;
     delete t.launchLease;
-    t.meta.terminal = { session, pid, startedAt: this.now(), ...(newSession ? { newSession } : {}) };
+    const lease = t.terminalLease;
+    t.meta.terminal = {
+      session,
+      pid,
+      startedAt: this.now(),
+      ...(newSession ? { newSession } : {}),
+      ...(lease ? { advisor: { ticketHash: lease.ticketHash, ...(lease.tool ? { tool: lease.tool } : {}) } } : {}),
+    };
     this.saveMeta(t);
     this.announce(t);
   }

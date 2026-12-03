@@ -5,7 +5,7 @@
 // note (`tunelo advisor note`), and the verdicts it gets read back from its
 // transcript into the thread's journal.
 import { execFileSync } from "node:child_process";
-import { chmodSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ADVISOR_OFF, AUTO_INSTRUCTIONS, AUTO_REMINDER, autoInstructions, autoReminder, stopReminder } from "../src/advisor/advisor-instructions.ts";
@@ -13,7 +13,7 @@ import type { AdvisorHooks } from "../src/advisor/advisor-tools.ts";
 import { runAdvisorNote, runAdvisorStop } from "../src/advisor/cli-advisor-command.ts";
 import type { AgentCore } from "../src/core/agent-core.ts";
 import { McpHost } from "../src/mcp/mcp-host.ts";
-import { ADVISOR_WEIGH_MCP_ENV, TICKET_ENV, type TicketScope } from "../src/mcp/session-tickets.ts";
+import { ADVISOR_WEIGH_MCP_ENV, SessionTickets, TICKET_ENV, type TicketScope, ticketHash } from "../src/mcp/session-tickets.ts";
 import { TURN_END_SETTINGS, shellArg, terminalCommand } from "../src/providers/claude/index.ts";
 import type { AgentProvider, HistoryEntry, SessionHistory, TerminalCommand, TerminalLaunch } from "../src/providers/types.ts";
 import { fakeProvider } from "./fake-provider.ts";
@@ -242,6 +242,46 @@ describe("the ticket of the CLI in the terminal", () => {
     expect(m.leases.map((l) => l.released)).toEqual([true, false]);
     m.core.terminalEnded(1, 43);
     expect(m.leases.map((l) => l.released)).toEqual([true, true]);
+  });
+
+  it("outlives a restart of the service with the CLI: taken back by its hash (never written itself), Advisor hooks and all, ended with the terminal", async () => {
+    const ai = terminalAi();
+    /** The service's tickets in one run, as the machine issues and takes them back. */
+    const run = (tickets: SessionTickets, dataDir?: string) =>
+      makeCore([ai.provider], {
+        ...(dataDir ? { dataDir } : {}),
+        advisorKeySet: () => true,
+        sessionMcp: (threadId, scope) => {
+          const ticket = tickets.issue(threadId, scope);
+          return { ticket, configDir: "/cfg", approveWrite: () => undefined, describeWrite: async () => undefined, release: () => tickets.revoke(ticket) };
+        },
+        more: {
+          restoreTerminalMcp: (threadId, hash) => (tickets.restore(hash, threadId, "advisor-weigh") ? { release: () => tickets.revokeHash(hash) } : undefined),
+        },
+      });
+    const before = new SessionTickets();
+    const first = run(before);
+    const t = await first.core.create({ provider: "fake", model: "", dir: first.work, text: "", consent, device: "phone" });
+    first.core.setAdvisor(t.id, true, "phone");
+    await first.core.terminalLaunch(t.id);
+    first.core.terminalStarted(t.id, 1, 42);
+    const ticket = ai.launches[0]?.advisor?.ticket ?? "";
+    expect(before.scope(ticket)).toBe("advisor-weigh");
+    const meta = readFileSync(join(first.dataDir, "threads", t.id, "meta.json"), "utf8");
+    expect(meta).toContain(ticketHash(ticket));
+    expect(meta).not.toContain(ticket);
+    // The service stops (an update); the terminal process and the CLI in it keep running.
+    await first.core.stop();
+    expect(before.owner(ticket)).toBeUndefined();
+
+    const after = new SessionTickets();
+    const second = run(after, first.dataDir);
+    cores.push(second.core);
+    expect(after.owner(ticket)).toBe(t.id);
+    expect(after.scope(ticket)).toBe("advisor-weigh");
+    expect(second.core.terminalNote(t.id, "still here", SESSION_ID)).toBe(autoInstructions(TERMINAL_TOOL));
+    second.core.terminalEnded(1, 42);
+    expect(after.owner(ticket)).toBeUndefined();
   });
 
   it("none for an AI whose CLI does not take Advisor, or a machine that runs no session MCP", async () => {

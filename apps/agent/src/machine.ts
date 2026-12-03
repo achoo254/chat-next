@@ -377,7 +377,7 @@ export class Machine {
         if (this.providerById(provider)?.usage) this.recordQuota(provider, id, usage, "user");
       },
       onSessionId: (provider, sessionId) => this.usage.launched.add(provider, sessionId),
-      ...(opts.mcp ? { sessionMcp: sessionMcpFor(opts.mcp, this.config, this.browser) } : {}),
+      ...(opts.mcp ? { sessionMcp: sessionMcpFor(opts.mcp, this.config, this.browser), restoreTerminalMcp: terminalMcpRestore(opts.mcp, this.config) } : {}),
       sessionMcpEnabled: () => this.sessionMcpEnabled(),
       advisorKeySet: () => this.advisorKeys.status().keySet,
       // The assistant's routing: Claude sessions of a chat only, with the user's own Advisor key.
@@ -1129,6 +1129,19 @@ function portOf(url: string | undefined): number | undefined {
   if (!url) return undefined;
   const port = Number(new URL(url).port);
   return Number.isInteger(port) && port > 0 ? port : undefined;
+}
+
+/**
+ * The ticket of a thread's CLI in a terminal that outlived a restart of the
+ * service, by its hash, live again for advisor_weigh only (the only scope a
+ * terminal's CLI holds); none when the machine turned tunelo's MCP off, or
+ * when another program held the endpoint's port (it may have heard the ticket).
+ */
+export function terminalMcpRestore(mcp: McpHost, config: ConfigStore): (threadId: string, hash: string) => { release(): void } | undefined {
+  return (threadId, hash) => {
+    if (config.get().sessionMcp === false || mcp.httpPortMoved || !mcp.tickets.restore(hash, threadId, "advisor-weigh")) return undefined;
+    return { release: () => mcp.releaseHash(hash) };
+  };
 }
 
 /**
