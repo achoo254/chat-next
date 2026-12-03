@@ -397,7 +397,11 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		}
 		hosts = append(hosts, hostRoute{strings.TrimPrefix(cfg.KBShareOrigin, "https://"), shareSite})
 	}
-	app.Handler = byHost(mux, hosts...)
+	var appHandler http.Handler = mux
+	if cfg.Env == config.EnvProduction && cfg.PublicURL != nil {
+		appHandler = onlyHost(mux, cfg.PublicURL.Host)
+	}
+	app.Handler = byHost(appHandler, hosts...)
 	if bridgeEngine != nil {
 		// The bridge stops as soon as shutdown begins, not after the drain: its sidecars get
 		// the same signal and exit at once, and a run that outlived them would reconnect them.
@@ -735,6 +739,27 @@ func byHost(app http.Handler, routes ...hostRoute) http.Handler {
 			}
 		}
 		app.ServeHTTP(w, r)
+	})
+}
+
+// onlyHost answers 421 Misdirected Request to a request whose Host is not
+// the app's own (the media and share hosts never get here: byHost sent them
+// to their handlers). Nginx already closes a connection for a host it does
+// not serve; this is the second wall for a request that reaches the app
+// another way (a wrong proxy rule, a direct call), so no app route (cookies,
+// RPC, OIDC) answers for a host the app was not set up for. /healthz is
+// answered for any host: it holds what the public one holds, and deploy
+// scripts and probes call it on the loopback address.
+func onlyHost(app http.Handler, host string) http.Handler {
+	own := normalHost(host)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.EqualFold(normalHost(r.Host), own) ||
+			((r.Method == http.MethodGet || r.Method == http.MethodHead) && r.URL.Path == "/healthz") {
+			app.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, "misdirected request", http.StatusMisdirectedRequest)
 	})
 }
 

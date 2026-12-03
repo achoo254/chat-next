@@ -365,6 +365,12 @@ nào khác trên máy được dùng `default_server` ở hai cổng này. Gỡ:
 Mọi lần `activate-release.sh` gọi thẳng app (`127.0.0.1:4600`) đều gửi `Host` của Chat, và `/healthz` của nginx chuyển `Host`: app
 định tuyến theo `Host`.
 
+**Lớp thứ hai trong app (`onlyHost`, chỉ khi `CHAT_ENV=production`):** request có `Host` không phải host của Chat (`CHAT_PUBLIC_URL`), host
+media hay host chia sẻ nhận **421** (`Cache-Control: no-store`, không chạm route nào của app), dù có `X-Forwarded-Host` hay không. Ngoại
+lệ: `GET`/`HEAD /healthz` trả lời với mọi `Host` (nội dung đúng bằng `/healthz` công khai), nên lệnh `curl` thẳng vào
+`127.0.0.1:4600/healthz` của script và probe vẫn chạy. Mọi lệnh khác gọi thẳng app phải gửi `-H 'Host: <host của Chat>'`. Cổng port
+khác (`chat.example:8443`) cũng bị từ chối; `:443` và dấu chấm cuối thì được coi là cùng host.
+
 ## Nhập KB cũ vào Chat (phải hỏi trước)
 
 Chuyển dữ liệu của `kb-next` (DB `kb`, thư mục tệp, ảnh `/content-img/` của bản web) vào schema `kb` một lần, bằng `kbimport`
