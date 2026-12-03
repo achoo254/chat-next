@@ -72,7 +72,8 @@ export function weeklyReview(long: UsageReportData, weekEnd: number): string[] {
     const work = long.work;
     const now = spanWork(work, spend, readings, dayOf(weekStart), lastDay, weekStart, weekEnd);
     const before = spanWork(work, spend, readings, dayOf(weekStart - WEEK_MS), dayOf(weekStart - 1), weekStart - WEEK_MS, weekStart);
-    const ci = now.aiCommits > 0 && !now.ciChecked ? " (có repo chưa kiểm được ci)" : "";
+    const unchecked = now.repos.filter((r) => r.aiCommits > 0 && !r.ciChecked).map((r) => repoLabel(r.repoKey));
+    const ci = unchecked.length > 0 ? ` (chưa kiểm CI ở ${unchecked.join(", ")}: chưa bị revert là tính có ích)` : "";
     lines.push(
       `Việc có ích: ${whole(now.useful)}/${whole(now.aiCommits)} commit${ci} · ${ratio(now.per10)} việc mỗi 10% hạn mức 7 ngày (tuần trước ${ratio(before.per10)}) · hạn mức đã dùng ${whole(now.quotaPercent)}%`,
     );

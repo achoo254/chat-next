@@ -31,7 +31,7 @@ import { useSessionNames } from "./usage-session-names.ts";
 import { dayOf, reportRange, summarize, type UsageSummary, type UsageTotals } from "./usage-summary.ts";
 import { usagePath } from "./usage-paths.ts";
 import { UsageWhere } from "./usage-where.tsx";
-import { type WeekWork, weekWorkOf } from "./usage-work.ts";
+import { type WeekWork, monthWorkByRepo, weekWorkOf } from "./usage-work.ts";
 import "./usage.css";
 
 type Loaded = { readonly kind: "ready"; readonly report: UsageReport; readonly today: string; /** When it arrived, Unix milliseconds. */ readonly at: number } | { readonly kind: "unsupported" } | { readonly kind: "error"; readonly error: unknown };
@@ -180,7 +180,7 @@ function Report({ link, online, machine, report, today, at, repoKey, accounts, p
 					)}
 					<Overview summary={summary} insights={insights} work={weekWorkOf(report, repoKey, today)} />
 					<UsageChart report={report} repoKey={repoKey} today={today} rich={insights.rich} />
-					<UsageWhere machine={machine} repos={insights.repos} models={insights.models} sessions={insights.sessions} names={names} all={repoKey === ""} rich={insights.rich} />
+					<UsageWhere machine={machine} repos={insights.repos} models={insights.models} sessions={insights.sessions} names={names} all={repoKey === ""} rich={insights.rich} work={monthWorkByRepo(report, today)} />
 				</>
 			)}
 			<UsageHabits machine={machine} rules={insights.rules} names={names} />
@@ -218,7 +218,16 @@ function Overview({ summary, insights, work }: { summary: UsageSummary; insights
 						hint={[
 							o.workHint(count(u, work.week.useful), count(u, work.week.aiCommits), count(u, Math.round(work.week.quotaPercent)), ratio(u, work.before.per10)),
 							work.week.reverted + work.week.reworked > 0 ? o.workRework(count(u, work.week.reverted), count(u, work.week.reworked)) : "",
-							work.week.aiCommits > 0 && !work.week.ciChecked ? o.workNoCi : "",
+							work.week.aiCommits > 0 && !work.week.ciChecked
+								? o.workNoCi(
+										work.week.repos.length > 0
+											? work.week.repos
+													.filter((r) => r.aiCommits > 0 && !r.ciChecked)
+													.map((r) => r.repoKey.split("/").slice(-1)[0] ?? r.repoKey)
+													.join(", ")
+											: "",
+									)
+								: "",
 							work.week.repos.length > 1 ? o.workRepos(work.week.repos.slice(0, 3).map((r) => `${r.repoKey.split("/").slice(-1)[0] ?? r.repoKey} ${ratio(u, r.per10)}`).join(" · ")) : "",
 						]
 							.filter((x) => x !== "")

@@ -392,7 +392,10 @@ describe("the Hiệu quả page", () => {
 		const resetsAt = BigInt(Date.now() + 3 * 86_400_000);
 		const r = richReport();
 		r.workRead = true;
-		r.work = [create(UsageWorkDaySchema, { repoKey: REMOTE, day: shiftDay(today, -1), aiCommits: 5, useful: 4, reverted: 1, reworked: 2, ciChecked: true })];
+		r.work = [
+			create(UsageWorkDaySchema, { repoKey: KEY, day: shiftDay(today, -1), aiCommits: 5, useful: 4, reverted: 1, reworked: 2, ciChecked: true }),
+			create(UsageWorkDaySchema, { repoKey: "example.com/other/repo", day: shiftDay(today, -1), aiCommits: 2, useful: 2, reverted: 0, reworked: 0, ciChecked: false }),
+		];
 		r.quota = [
 			create(UsageQuotaPointSchema, { profileId: "", at: BigInt(Date.now() - 9 * 86_400_000), scheduled: true, sevenDay: { utilization: 10, resetsAt } }),
 			create(UsageQuotaPointSchema, { profileId: "", at: BigInt(Date.now() - 2 * 86_400_000), scheduled: true, sevenDay: { utilization: 30, resetsAt } }),
@@ -402,11 +405,21 @@ describe("the Hiệu quả page", () => {
 		const overview = await screen.findByRole("region", { name: u.overview.title }, WAIT);
 		const tile = (await within(overview).findByText(u.overview.work, undefined, WAIT)).closest<HTMLElement>("[data-id=usage-tile]");
 		if (tile === null) throw new Error("no tile");
-		// The first tile: 4 useful commits for 20% of the 7-day window.
+		// The first tile: 6 useful commits for 20% of the 7-day window.
 		expect(overview.querySelector("[data-id=usage-tile]")).toBe(tile);
-		expect(tile.querySelector("b")?.textContent).toBe("2");
-		expect(tile.textContent).toContain(u.overview.workHint("4", "5", "20", u.contextNone));
+		expect(tile.querySelector("b")?.textContent).toBe("3");
+		expect(tile.textContent).toContain(u.overview.workHint("6", "7", "20", u.contextNone));
 		expect(tile.textContent).toContain(u.overview.workRework("1", "2"));
+		// The repository whose ci could not be read is named.
+		expect(tile.textContent).toContain(u.overview.workNoCi("repo"));
+		// "Dự án": a column of useful work per repository, saying where ci was not checked.
+		const where = within(page()).getByRole("region", { name: u.where.title });
+		expect(within(where).getByRole("columnheader", { name: u.where.useful })).toBeTruthy();
+		const other = within(where).getByRole("row", { name: /^example\.com\/other\/repo / });
+		expect(other.textContent).toContain(`2/2 · ${u.where.noCi}`);
+		const mine = within(where).getByRole("row", { name: /^github\.com\/demo\/app / });
+		expect(mine.textContent).toContain("4/5");
+		expect(mine.textContent).not.toContain(u.where.noCi);
 	});
 
 	it("a tunelo 3.30.0 machine: cost, models and sessions named by their threads, habit costs and outcomes", async () => {

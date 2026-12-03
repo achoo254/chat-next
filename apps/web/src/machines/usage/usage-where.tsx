@@ -2,6 +2,7 @@
 // and from tunelo 3.30.0 by model and by session (the machine's costliest).
 // A repository row opens the page filtered to it; a session held by a thread
 // opens that thread.
+import type { RepoWork } from "@achoo254/chat-remote-protocol";
 import type { UsageSession } from "@achoo254/chat-proto/remote/remote";
 import { useState } from "react";
 import { Link, paths } from "../../router.tsx";
@@ -23,9 +24,11 @@ export interface WhereProps {
 	/** Every repository is shown: a repository row opens its own page. */
 	readonly all: boolean;
 	readonly rich: boolean;
+	/** Each repository's useful work on main over the 30 days (tunelo 3.59.0+); null: not read. */
+	readonly work: ReadonlyMap<string, RepoWork> | null;
 }
 
-export function UsageWhere({ machine, repos, models, sessions, names, all, rich }: WhereProps) {
+export function UsageWhere({ machine, repos, models, sessions, names, all, rich, work }: WhereProps) {
 	const u = useMachinesCopy().usage;
 	const w = u.where;
 	const [tab, setTab] = useState<Tab>("repos");
@@ -81,6 +84,11 @@ export function UsageWhere({ machine, repos, models, sessions, names, all, rich 
 								<th scope="col">{w.share}</th>
 								<th scope="col">{w.turns}</th>
 								<th scope="col">{w.context}</th>
+								{tab === "repos" && work !== null && (
+									<th scope="col" title={w.usefulHint}>
+										{w.useful}
+									</th>
+								)}
 							</tr>
 						</thead>
 						<tbody>
@@ -101,6 +109,7 @@ export function UsageWhere({ machine, repos, models, sessions, names, all, rich 
 									<td>{share(b)}</td>
 									<td>{count(u, b.turns)}</td>
 									<td>{tokens(u, b.context)}</td>
+									{tab === "repos" && work !== null && <td>{usefulCell(u, work.get(b.key))}</td>}
 								</tr>
 							))}
 						</tbody>
@@ -110,6 +119,14 @@ export function UsageWhere({ machine, repos, models, sessions, names, all, rich 
 			{tab === "sessions" && <p className="note">{w.sessionsNote}</p>}
 		</section>
 	);
+}
+
+/** "2,5 · 4/5" (and "chưa kiểm CI" when its ci could not be read): useful work per 10% of plan usage, then useful of the AI's commits; "—" without commits. */
+function usefulCell(u: ReturnType<typeof useMachinesCopy>["usage"], r: RepoWork | undefined): string {
+	if (r === undefined || r.aiCommits === 0) return u.contextNone;
+	const per10 = r.per10 === undefined ? u.contextNone : new Intl.NumberFormat(u.locale, { maximumFractionDigits: 1 }).format(r.per10);
+	const cell = `${per10} · ${count(u, r.useful)}/${count(u, r.aiCommits)}`;
+	return r.ciChecked ? cell : `${cell} · ${u.where.noCi}`;
 }
 
 /** A session by its title when this device knows it, opening its thread when one holds it. */
