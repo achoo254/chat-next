@@ -43,6 +43,7 @@ type zaloSim struct {
 	sendCmds    []command         // send commands, in order
 	groupInfos  []command         // group_info commands, in order
 	groups      map[string]string // name of each group Zalo knows, by group id
+	ownName     string            // the account's own display name; "!fail" answers own_profile_error
 	// pollCmd, when set, answers the poll commands (poll_read, poll_vote, poll_lock, poll_create).
 	pollCmd func(p *fakeProcess, c command)
 }
@@ -173,6 +174,16 @@ func (z *zaloSim) script(p *fakeProcess) {
 			z.mu.Unlock()
 			body, _ := json.Marshal(map[string]any{"ev": evGroupInfo, "id": c.ID, "groups": found})
 			p.emit(string(body))
+		case cmdOwnProfile:
+			z.mu.Lock()
+			name := z.ownName
+			z.mu.Unlock()
+			if name == "!fail" {
+				p.emit(fmt.Sprintf(`{"ev":%q,"id":%q}`, evOwnProfileError, c.ID))
+			} else {
+				body, _ := json.Marshal(map[string]any{"ev": evOwnProfile, "id": c.ID, "displayName": name})
+				p.emit(string(body))
+			}
 		case cmdReact:
 			z.mu.Lock()
 			z.reacts = append(z.reacts, c)

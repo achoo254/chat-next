@@ -26,6 +26,8 @@
 //                                            then the id of a group the account is in, not of a person
 //   {"cmd":"group_info","id":"<req id>","groups":["<group id digits>",..]}  (protocol 13) the name and photo
 //                                            of up to 50 groups (src/group-info.mjs); `group_info` or `group_info_error`
+//   {"cmd":"own_profile","id":"<req id>"}  (protocol 16) the signed-in account's own display name;
+//                                            `own_profile` or `own_profile_error`
 //   (protocol 14) send takes "mentions":[{"uid":"<digits>","pos":<utf-16 index>,"len":<n>}] for a group
 //   {"cmd":"poll_read","id":"<req id>","polls":["<poll id>",..]}  up to 20 polls (src/poll.mjs);
 //                                            `poll_read` {"polls":{"<poll id>":<poll>}} or `poll_error`
@@ -65,6 +67,7 @@
 //     textHash: SHA-256 hex of a text message's text (src/history.mjs), null for any other message
 //   {"ev":"history_error","id":..,"code":"listener_down"|"busy"|"timeout"|"failed","reason":<why "failed">}
 //   {"ev":"group_info","id":..,"groups":{"<id>":{"name":..,"about":..,"avatar":..}}} | {"ev":"group_info_error","id":..}
+//   {"ev":"own_profile","id":..,"displayName":".."} ("" when Zalo shows none) | {"ev":"own_profile_error","id":..}
 //   {"ev":"error","code":"..","message":".."}          sanitised: never a raw server response. A failed
 //     login's code says why (src/login-failure.mjs): session_rejected, zalo_unavailable,
 //     network_error, bad_session, login_failed; message is only the error's class name.
@@ -88,7 +91,7 @@ import { cloudIdOf } from "./cloud.mjs";
 import { installEgressGuard } from "./egress-guard.mjs";
 import { createGroupLookup, isGroupId, MAX_GROUPS_PER_READ, readGroups } from "./group-info.mjs";
 import { createHistory, HistoryError, historyFailure } from "./history.mjs";
-import { createPeerLookup } from "./peer-profile.mjs";
+import { createPeerLookup, peerProfile } from "./peer-profile.mjs";
 import { BadSessionError, loginFailureReason } from "./login-failure.mjs";
 import { BAD_REQUEST, isRequestId, isUserId, NOT_LOGGED_IN, sendFailure, sendText } from "./send.mjs";
 import { sendUndo } from "./undo.mjs";
@@ -123,7 +126,9 @@ import {
 // 13: group messages carry the group's id, name and photo; commands take "group"; group_info.
 // 14: group messages carry their mentions, a poll message its poll; send takes mentions; poll_read,
 //     poll_vote, poll_lock, poll_create; the poll event; a history message names its poll.
-const PROTOCOL = 15;
+// 15: the account event carries the account's own storage conversation (cloudId).
+// 16: own_profile reads the signed-in account's own display name.
+const PROTOCOL = 16;
 
 /** Board topics of a group whose type is a poll (zca-js GroupTopicType.Poll). */
 const TOPIC_POLL = 3;
@@ -388,6 +393,19 @@ async function readHistory(command) {
 	}
 }
 
+/** Reads the signed-in account's own display name, the way a 1-1 peer's is read (src/peer-profile.mjs). */
+async function ownProfile(command) {
+	const id = command.id;
+	if (api === null) return emit({ ev: "own_profile_error", id });
+	const uid = String(api.getOwnId() ?? "");
+	if (!/^[0-9]{1,20}$/.test(uid)) return emit({ ev: "own_profile_error", id });
+	try {
+		emit({ ev: "own_profile", id, displayName: peerProfile(await api.getUserInfo(uid), uid).name });
+	} catch {
+		emit({ ev: "own_profile_error", id });
+	}
+}
+
 /** Reads the name and photo of a few groups; the answer never carries more than what it asked for. */
 async function groupInfo(command) {
 	const id = command.id;
@@ -474,6 +492,7 @@ async function handle(line) {
 			case "react":
 			case "undo":
 			case "group_info":
+			case "own_profile":
 			case "poll_read":
 			case "poll_vote":
 			case "poll_lock":
@@ -482,6 +501,7 @@ async function handle(line) {
 				if (command.cmd === "poll_read") return await pollRead(command);
 				if (command.cmd.startsWith("poll_")) return await pollWrite(command);
 				if (command.cmd === "group_info") return await groupInfo(command);
+				if (command.cmd === "own_profile") return await ownProfile(command);
 				if (command.cmd === "send") return await send(command);
 				if (command.cmd === "react") return await react(command);
 				if (command.cmd === "undo") return await undo(command);

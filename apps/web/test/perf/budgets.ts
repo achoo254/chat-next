@@ -84,6 +84,8 @@ export const BUNDLE_BUDGET = {
 	 * budget had moved three times in eight days while startup grew about 2 KB a week. The owner set
 	 * 160 KB (Jev's pick, p 0.55 over 158, 165 and 170): about three weeks of small features, while a
 	 * leak like the 7.7 KB one of 25/11 still fails.
+	 * 153.8 KB the same day once a mention of you marked seen when its message comes into view keeps
+	 * its two effects in their own hook (messaging/ui/seen-mentions.ts), outside the compiler's memoization.
 	 */
 	startupJsGzip: 160 * 1024,
 	/**

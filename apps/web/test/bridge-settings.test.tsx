@@ -57,6 +57,23 @@ describe("connecting an app", () => {
 		expect(untagged.querySelector('[data-id="bridge-account-label"]')).toBeNull();
 	});
 
+	it("names each account as it appears in the app, and nothing before the app said", async () => {
+		const fixture = new ChatFixture();
+		fixture.bridge.seedTwoWay(9);
+		fixture.bridge.accounts = fixture.bridge.accounts.flatMap((a) => [
+			a,
+			{ ...a, id: 3n, name: "", username: "lan" },
+			{ ...a, id: 4n, name: "", username: "" },
+		]);
+		renderMessaging(fixture, "/settings/bridge");
+		await waitFor(() => expect(document.querySelectorAll('[data-id="bridge-account"]')).toHaveLength(3), LONG);
+		const [full, handleOnly, unnamed] = Array.from(document.querySelectorAll<HTMLElement>('[data-id="bridge-account"]'));
+		if (!full || !handleOnly || !unnamed) throw new Error("want three account cards");
+		expect(within(full).getByText("Hoàn Đạt (@hoan_dat)")).toBeTruthy();
+		expect(within(handleOnly).getByText("@lan")).toBeTruthy();
+		expect(unnamed.querySelector('[data-id="bridge-account-name"]')).toBeNull();
+	});
+
 	it("says a wrong code is wrong and keeps the step open", async () => {
 		const fixture = new ChatFixture();
 		await openPage(fixture);

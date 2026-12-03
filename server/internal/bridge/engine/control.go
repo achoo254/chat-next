@@ -241,7 +241,11 @@ type AccountView struct {
 	Source string
 	// Label tells the owner which account of the other app this is without showing its id
 	// in full: the last characters of it (see accountLabel).
-	Label     string
+	Label string
+	// Name and Username are how the account appears in the other app (bridge.OwnProfile),
+	// read each time it connects; "" until then.
+	Name      string
+	Username  string
 	Status    string
 	LastError string
 	Chats     []ChatView
@@ -274,14 +278,14 @@ type ChatView struct {
 
 // Accounts lists the accounts of owner.
 func (e *Engine) Accounts(ctx context.Context, owner int64) ([]AccountView, error) {
-	rows, err := e.db.pool.Query(ctx, `SELECT id, source, external_ref, status, last_error, sync_state FROM external_accounts WHERE owner_id = $1 ORDER BY id`, owner)
+	rows, err := e.db.pool.Query(ctx, `SELECT id, source, external_ref, display_name, username, status, last_error, sync_state FROM external_accounts WHERE owner_id = $1 ORDER BY id`, owner)
 	if err != nil {
 		return nil, fmt.Errorf("bridge: list accounts: %w", err)
 	}
 	accounts, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (AccountView, error) {
 		var a AccountView
 		var ref string
-		err := r.Scan(&a.ID, &a.Source, &ref, &a.Status, &a.LastError, &a.SyncState)
+		err := r.Scan(&a.ID, &a.Source, &ref, &a.Name, &a.Username, &a.Status, &a.LastError, &a.SyncState)
 		a.Label = accountLabel(ref)
 		return a, err
 	})

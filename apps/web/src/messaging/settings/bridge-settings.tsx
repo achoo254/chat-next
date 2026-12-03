@@ -137,6 +137,12 @@ function SignInCard({ qr, ...props }: BridgeLoginProps & { qr: boolean }) {
 	return qr ? <BridgeQrLogin {...props} /> : <BridgeFieldsLogin {...props} />;
 }
 
+/** How the account appears in the app: its name, then its username as people type it ("Lan (@lan)", "@lan"). */
+function accountName(account: BridgeAccount): string {
+	if (account.username === "") return account.name;
+	return account.name === "" ? `@${account.username}` : `${account.name} (@${account.username})`;
+}
+
 function AccountCard({
 	account,
 	api,
@@ -177,6 +183,9 @@ function AccountCard({
 				</span>
 				<span className="grow br-text">
 					<b>{appName}</b>
+					{(account.name !== "" || account.username !== "") && (
+						<small data-id="bridge-account-name">{accountName(account)}</small>
+					)}
 					{account.label !== "" && <small data-id="bridge-account-label">{t.account.label(account.label)}</small>}
 					<small className="br-status" data-state={account.status}>
 						<i aria-hidden="true" />
