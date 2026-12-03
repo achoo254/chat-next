@@ -87,7 +87,7 @@ export function metricNumbers(line: string): MetricNumber[] {
 		if (isSign(chars[i]) && isAsciiDigit(chars[i + 1]) && (prev === undefined || !isWord(prev))) {
 			negative = chars[i] !== "+";
 			j = i + 1;
-		} else if (isAsciiDigit(chars[i]) && (prev === undefined || (!isWord(prev) && prev !== "." && prev !== ","))) {
+		} else if (isAsciiDigit(chars[i]) && (prev === undefined || (!isWord(prev) && prev !== "." && prev !== ",")) && !isPeriodTail(chars, i)) {
 			j = i;
 		} else {
 			i++;
@@ -127,6 +127,11 @@ export function metricNumbers(line: string): MetricNumber[] {
 		i = end;
 	}
 	return out;
+}
+
+/** Digits glued by "/" to a word (the "2026" of "T3/2026" or "Q4/2026"): the tail of a period, not a number. */
+function isPeriodTail(chars: readonly string[], i: number): boolean {
+	return i >= 2 && chars[i - 1] === "/" && isWord(chars[i - 2]);
 }
 
 function unitAt(chars: string[], k: number): [string, number] {
@@ -239,20 +244,49 @@ export function metricLabel(text: string): string {
 		.join(" ");
 }
 
-/** Whether a line opens a block (spec/metric-numbers/SPEC.md, «Tiêu đề»). */
-export function isMetricHeading(line: string): boolean {
-	if (metricNumbers(line).length > 0) return false;
-	const trimmed = line.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+function countLetters(text: string): { letters: number; upper: number } {
 	let letters = 0;
 	let upper = 0;
-	for (const c of trimmed) {
+	for (const c of text) {
 		if (LETTER.test(c)) {
 			letters++;
 			if (UPPER.test(c)) upper++;
 		}
 	}
+	return { letters, upper };
+}
+
+/** Glyphs that start a list item; "-", "*" and "+" do when a space follows. */
+const BULLET_GLYPHS: ReadonlySet<string> = new Set(Array.from("•◦▪▫‣·●○■□►▸▶➤➢→–—"));
+const BULLETS_WITH_SPACE: ReadonlySet<string> = new Set(["-", "*", "+"]);
+
+function startsWithBullet(trimmed: string): boolean {
+	const [first, second] = Array.from(trimmed);
+	if (first === undefined) return false;
+	return BULLET_GLYPHS.has(first) || (BULLETS_WITH_SPACE.has(first) && isSpace(second));
+}
+
+function colonOutsideParens(text: string): boolean {
+	let depth = 0;
+	for (const c of text) {
+		if (c === "(") depth++;
+		else if (c === ")" && depth > 0) depth--;
+		else if (c === ":" && depth === 0) return true;
+	}
+	return false;
+}
+
+/** Whether a line opens a block (spec/metric-numbers/SPEC.md, «Tiêu đề»). */
+export function isMetricHeading(line: string): boolean {
+	if (metricNumbers(line).length > 0) return false;
+	const trimmed = line.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+	if (startsWithBullet(trimmed)) return false;
+	const { letters, upper } = countLetters(trimmed);
 	if (letters < 3) return false;
 	if (trimmed.startsWith("#") || trimmed.endsWith(":") || upper * 10 >= letters * 6) return true;
+	const paren = trimmed.indexOf("(");
+	const head = countLetters(paren < 0 ? trimmed : trimmed.slice(0, paren));
+	if (head.letters >= 3 && head.upper === head.letters && !colonOutsideParens(trimmed)) return true;
 	return parseMetricPeriod(line, { year: 2000, month: 1, day: 1 }) !== undefined;
 }
 
@@ -283,6 +317,11 @@ export interface MetricDate {
 
 function daysIn(year: number, month: number): number {
 	return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+/** Whether a text names a full date (dd/mm/yyyy, alone or in a range). */
+export function hasFullMetricDate(text: string): boolean {
+	return DATE.test(text);
 }
 
 /** The period a heading names, against the date the message was written (spec/metric-numbers/SPEC.md, «Kỳ»). */

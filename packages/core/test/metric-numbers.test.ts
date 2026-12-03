@@ -11,6 +11,7 @@ import {
 	parseMetricPeriod,
 	type MetricAlignPeriod,
 	type MetricDate,
+	type MetricTemplate,
 } from "../src/index.ts";
 import { isRecord, readRepoJson } from "./load-json.ts";
 
@@ -110,8 +111,14 @@ describe("metric templates shared vectors", () => {
 			expect(() => learnMetricTemplate(sample, marks)).toThrow(MetricMarkError);
 			return;
 		}
-		const template = learnMetricTemplate(sample, marks);
-		expect(template.fields.map((f) => ({ key: f.key, anchor: f.anchor, block: f.block, index: f.index, unit: f.unit }))).toEqual(v.fields);
+		const learned = learnMetricTemplate(sample, marks);
+		const title = field(v, "title");
+		expect(learned.title).toBe(title);
+		expect(learned.fields.map((f) => ({ key: f.key, anchor: f.anchor, block: f.block, index: f.index, unit: f.unit, label: f.label }))).toEqual(v.fields);
+		expect(learned.fields.every((f) => f.required === (title === ""))).toBe(true);
+		// A legacy vector reads the template as one stored before titles: no title, every field required.
+		const template: MetricTemplate =
+			v.legacy === true ? { title: "", fields: learned.fields.map((f) => ({ ...f, required: true, label: "" })) } : learned;
 		const ref = date(field(v, "ref"));
 		for (const r of list(v, "reads")) {
 			const got = readMetricTemplate(template, field(r, "text"), ref);

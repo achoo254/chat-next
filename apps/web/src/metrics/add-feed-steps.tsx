@@ -587,7 +587,7 @@ export function HookTeachStep({
 									const v = values.values.find((x) => x.key === f.key);
 									return (
 										<tr key={f.key}>
-											<td>{f.block === "" ? f.anchor : `${f.block} · ${f.anchor}`}</td>
+											<td>{f.block === "" ? f.label : `${f.block} · ${f.label}`}</td>
 											<td className="n">{v === undefined ? copy.none : formatValue(v.value, v.unit, locale)}</td>
 										</tr>
 									);

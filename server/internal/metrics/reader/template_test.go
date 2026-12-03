@@ -1,6 +1,7 @@
 package reader
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -49,13 +50,14 @@ func learnSample(t *testing.T) Template {
 
 func TestLearn(t *testing.T) {
 	tpl := learnSample(t)
+	// The sample has a title, so its fields are optional.
 	want := []Field{
-		{Key: "revenue", Anchor: "doanh thu", Block: "kpi tháng", Index: 0, Unit: "tr", Required: true},
-		{Key: "actual", Anchor: "thực tế kế hoạch", Block: "kpi tháng", Index: 0, Unit: "tr", Required: true},
-		{Key: "plan", Anchor: "thực tế kế hoạch", Block: "kpi tháng", Index: 1, Unit: "tr", Required: true},
-		{Key: "net_new", Anchor: "khách mới ròng", Block: "kpi tháng", Index: 0, Unit: "", Required: true},
+		{Key: "revenue", Anchor: "doanh thu", Block: "kpi tháng", Index: 0, Unit: "tr", Label: "doanh thu"},
+		{Key: "actual", Anchor: "thực tế kế hoạch", Block: "kpi tháng", Index: 0, Unit: "tr", Label: "thực tế kế hoạch"},
+		{Key: "plan", Anchor: "thực tế kế hoạch", Block: "kpi tháng", Index: 1, Unit: "tr", Label: "thực tế kế hoạch"},
+		{Key: "net_new", Anchor: "khách mới ròng", Block: "kpi tháng", Index: 0, Unit: "", Label: "khách mới ròng"},
 	}
-	if len(tpl.Fields) != len(want) {
+	if tpl.Title != "kpi tháng" || len(tpl.Fields) != len(want) {
 		t.Fatalf("fields %+v", tpl.Fields)
 	}
 	for i, f := range tpl.Fields {
@@ -115,9 +117,13 @@ func TestRead(t *testing.T) {
 		}
 	}
 
+	// With a title, a missing line yields no value; no field at all is unmatched.
 	partial := tpl.Read("KPI THÁNG 12/2026\n• Doanh thu: 3.100", ref)
-	if partial.Status != StatusUnmatched || strings.Join(partial.Missing, "|") != "thực tế kế hoạch|khách mới ròng" {
+	if partial.Status != StatusRead || len(partial.Values) != 1 || len(partial.Missing) != 0 {
 		t.Fatalf("partial: %+v", partial)
+	}
+	if res := tpl.Read("KPI THÁNG 12/2026\nChưa chốt số", ref); res.Status != StatusUnmatched || len(res.Missing) != 3 {
+		t.Fatalf("title only: %+v", res)
 	}
 
 	other := tpl.Read("Chúc cả nhà cuối tuần vui vẻ, 2 ngày nghỉ nhé", ref)
@@ -135,5 +141,29 @@ func TestRead(t *testing.T) {
 	bare := strings.Replace(next, "📊 KPI THÁNG 12/2026", "KPI THÁNG", 1)
 	if res := tpl.Read(bare, ref); res.Status != StatusRead || res.Values[0].Period != nil {
 		t.Fatalf("no period: %+v", res)
+	}
+}
+
+// TestReadStoredBeforeTitles: a template stored before titles (its spec
+// jsonb has none) keeps every field required.
+func TestReadStoredBeforeTitles(t *testing.T) {
+	var tpl Template
+	spec := `{"fields":[{"key":"revenue","anchor":"doanh thu","block":"kpi tháng","index":0,"unit":"tr","required":true},` +
+		`{"key":"net_new","anchor":"khách mới ròng","block":"kpi tháng","index":0,"unit":"","required":true}]}`
+	if err := json.Unmarshal([]byte(spec), &tpl); err != nil || tpl.Title != "" || tpl.Valid() != nil {
+		t.Fatalf("decode: %+v %v", tpl, err)
+	}
+	partial := tpl.Read("KPI THÁNG 12/2026\n• Doanh thu: 3.100", ref)
+	if partial.Status != StatusUnmatched || strings.Join(partial.Missing, "|") != "khách mới ròng" {
+		t.Fatalf("partial: %+v", partial)
+	}
+	if res := tpl.Read("BÁO CÁO KHÁC\nKPI THÁNG 12/2026\n• Doanh thu: 1\n• Khách mới → ròng 2", ref); res.Status != StatusRead {
+		t.Fatalf("any title: %+v", res)
+	}
+	// Learned again, the spec keeps its title.
+	learned := learnSample(t)
+	body, err := json.Marshal(learned)
+	if err != nil || !strings.Contains(string(body), `"title":"kpi tháng"`) {
+		t.Fatalf("encode: %s %v", body, err)
 	}
 }

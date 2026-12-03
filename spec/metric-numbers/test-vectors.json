@@ -295,6 +295,45 @@
           "unit": ""
         }
       ]
+    },
+    {
+      "line": "• Lũy kế T3/2026: 41 tr",
+      "tokens": [
+        {
+          "text": "41 tr",
+          "value": "41",
+          "unit": "tr"
+        }
+      ]
+    },
+    {
+      "line": "Q4/2026 đạt 5",
+      "tokens": [
+        {
+          "text": "5",
+          "value": "5",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "line": "📦 DT THEO DỊCH VỤ (lũy kế T3/2026)",
+      "tokens": []
+    },
+    {
+      "line": "• Huỷ: 6,4 tr → ròng +8,9 tr",
+      "tokens": [
+        {
+          "text": "6,4 tr",
+          "value": "6.4",
+          "unit": "tr"
+        },
+        {
+          "text": "+8,9 tr",
+          "value": "8.9",
+          "unit": "tr"
+        }
+      ]
     }
   ],
   "labels": [
@@ -366,6 +405,50 @@
     },
     {
       "line": "",
+      "heading": false
+    },
+    {
+      "line": "📊 BÁO CÁO KINH DOANH Alpha",
+      "heading": true
+    },
+    {
+      "line": "🗓️ Kỳ: Hôm qua (14/03/2026)",
+      "heading": true
+    },
+    {
+      "line": "🔧 DỊCH VỤ (hôm qua)",
+      "heading": true
+    },
+    {
+      "line": "📦 DT THEO DỊCH VỤ (lũy kế T3/2026)",
+      "heading": true
+    },
+    {
+      "line": "🧾 DT THEO HÀNH ĐỘNG (lũy kế T3/2026)",
+      "heading": true
+    },
+    {
+      "line": "TỔNG HỢP (ghi chú: tạm tính)",
+      "heading": true
+    },
+    {
+      "line": "Trạng thái: OK (đã chốt)",
+      "heading": false
+    },
+    {
+      "line": "Ghi chú (tạm tính)",
+      "heading": false
+    },
+    {
+      "line": "• DOANH THU",
+      "heading": false
+    },
+    {
+      "line": "- KPI THÁNG 11/2026",
+      "heading": false
+    },
+    {
+      "line": "→ CHI TIẾT:",
       "heading": false
     }
   ],
@@ -613,28 +696,32 @@
           "anchor": "doanh thu",
           "block": "kpi tháng",
           "index": 0,
-          "unit": "tr"
+          "unit": "tr",
+          "label": "doanh thu"
         },
         {
           "key": "actual",
           "anchor": "thực tế kế hoạch",
           "block": "kpi tháng",
           "index": 0,
-          "unit": "tr"
+          "unit": "tr",
+          "label": "thực tế kế hoạch"
         },
         {
           "key": "plan",
           "anchor": "thực tế kế hoạch",
           "block": "kpi tháng",
           "index": 1,
-          "unit": "tr"
+          "unit": "tr",
+          "label": "thực tế kế hoạch"
         },
         {
           "key": "net_new",
           "anchor": "khách mới ròng",
           "block": "kpi tháng",
           "index": 0,
-          "unit": ""
+          "unit": "",
+          "label": "khách mới ròng"
         }
       ],
       "ref": "2026-12-03",
@@ -732,6 +819,343 @@
               "key": "net_new",
               "value": "0",
               "unit": "",
+              "period": ""
+            }
+          ],
+          "missing": []
+        }
+      ],
+      "title": "kpi tháng",
+      "legacy": true
+    },
+    {
+      "name": "weekly report with its title",
+      "sample": "📊 KPI THÁNG 11/2026\n• Doanh thu: 3.718,4 tr (+41%)\n• Thực tế / kế hoạch: 512 tr / 498 tr\n• Khách mới → ròng +17\nGhi chú: số tạm tính",
+      "marks": [
+        {
+          "key": "revenue",
+          "needle": "3.718,4"
+        },
+        {
+          "key": "actual",
+          "needle": "512"
+        },
+        {
+          "key": "plan",
+          "needle": "498"
+        },
+        {
+          "key": "net_new",
+          "needle": "+17"
+        }
+      ],
+      "fields": [
+        {
+          "key": "revenue",
+          "anchor": "doanh thu",
+          "block": "kpi tháng",
+          "index": 0,
+          "unit": "tr",
+          "label": "doanh thu"
+        },
+        {
+          "key": "actual",
+          "anchor": "thực tế kế hoạch",
+          "block": "kpi tháng",
+          "index": 0,
+          "unit": "tr",
+          "label": "thực tế kế hoạch"
+        },
+        {
+          "key": "plan",
+          "anchor": "thực tế kế hoạch",
+          "block": "kpi tháng",
+          "index": 1,
+          "unit": "tr",
+          "label": "thực tế kế hoạch"
+        },
+        {
+          "key": "net_new",
+          "anchor": "khách mới ròng",
+          "block": "kpi tháng",
+          "index": 0,
+          "unit": "",
+          "label": "khách mới ròng"
+        }
+      ],
+      "ref": "2026-12-03",
+      "reads": [
+        {
+          "text": "📊 KPI THÁNG 12/2026\n• Doanh thu: 3.100 (+5%)\n• Thực tế / kế hoạch: 1,2 tỷ / 980 tr\n• Khách mới → ròng -4",
+          "status": "read",
+          "values": [
+            {
+              "key": "revenue",
+              "value": "3100",
+              "unit": "tr",
+              "period": "2026-12-01"
+            },
+            {
+              "key": "actual",
+              "value": "1.2",
+              "unit": "tỷ",
+              "period": "2026-12-01"
+            },
+            {
+              "key": "plan",
+              "value": "980",
+              "unit": "tr",
+              "period": "2026-12-01"
+            },
+            {
+              "key": "net_new",
+              "value": "-4",
+              "unit": "",
+              "period": "2026-12-01"
+            }
+          ],
+          "missing": []
+        },
+        {
+          "text": "KPI THÁNG 12/2026\n• Doanh thu: 3.100",
+          "status": "read",
+          "values": [
+            {
+              "key": "revenue",
+              "value": "3100",
+              "unit": "tr",
+              "period": "2026-12-01"
+            }
+          ],
+          "missing": []
+        },
+        {
+          "text": "Chúc cả nhà cuối tuần vui vẻ, 2 ngày nghỉ nhé",
+          "status": "ignored",
+          "values": [],
+          "missing": []
+        },
+        {
+          "text": "CHI NHÁNH 12/2026\n• Doanh thu: 3.100",
+          "status": "ignored",
+          "values": [],
+          "missing": []
+        },
+        {
+          "text": "📊 KPI THÁNG 12/2026\nChưa chốt số",
+          "status": "unmatched",
+          "values": [],
+          "missing": [
+            "doanh thu",
+            "thực tế kế hoạch",
+            "khách mới ròng"
+          ]
+        }
+      ],
+      "title": "kpi tháng"
+    },
+    {
+      "name": "two report kinds in one chat, with a header period",
+      "sample": "📊 BÁO CÁO KINH DOANH Alpha\n🗓️ Kỳ: Hôm qua (14/03/2026)\n\n💰 DOANH THU\n• Hôm qua: 7,5 tr\n• Lũy kế T3/2026: 41,2 tr\n\n🔧 DỊCH VỤ (hôm qua)\n• Hosting: 3,1 tr\n• Tên miền: 2,6 tr\n\n📦 DT THEO DỊCH VỤ (lũy kế T3/2026)\n• Hosting: 20,7 tr\n• Tên miền: 9,8 tr\n\n🧾 DT THEO HÀNH ĐỘNG (lũy kế T3/2026)\n• Đăng ký mới: 15,3 tr\n• Huỷ: 6,4 tr → ròng +8,9 tr",
+      "marks": [
+        {
+          "key": "rev_day",
+          "needle": "7,5"
+        },
+        {
+          "key": "rev_mtd",
+          "needle": "41,2"
+        },
+        {
+          "key": "hosting_day",
+          "needle": "3,1"
+        },
+        {
+          "key": "domain_day",
+          "needle": "2,6"
+        },
+        {
+          "key": "hosting_mtd",
+          "needle": "20,7"
+        },
+        {
+          "key": "cancel",
+          "needle": "6,4"
+        },
+        {
+          "key": "net",
+          "needle": "+8,9"
+        }
+      ],
+      "title": "báo cáo kinh doanh alpha",
+      "fields": [
+        {
+          "key": "rev_day",
+          "anchor": "hôm qua",
+          "block": "doanh thu",
+          "index": 0,
+          "unit": "tr",
+          "label": "hôm qua"
+        },
+        {
+          "key": "rev_mtd",
+          "anchor": "lũy kế",
+          "block": "doanh thu",
+          "index": 0,
+          "unit": "tr",
+          "label": "lũy kế"
+        },
+        {
+          "key": "hosting_day",
+          "anchor": "hosting",
+          "block": "dịch vụ hôm qua",
+          "index": 0,
+          "unit": "tr",
+          "label": "hosting"
+        },
+        {
+          "key": "domain_day",
+          "anchor": "tên miền",
+          "block": "dịch vụ hôm qua",
+          "index": 0,
+          "unit": "tr",
+          "label": "tên miền"
+        },
+        {
+          "key": "hosting_mtd",
+          "anchor": "hosting",
+          "block": "dt theo dịch vụ lũy kế",
+          "index": 0,
+          "unit": "tr",
+          "label": "hosting"
+        },
+        {
+          "key": "cancel",
+          "anchor": "huỷ",
+          "block": "dt theo hành động lũy kế",
+          "index": 0,
+          "unit": "tr",
+          "label": "huỷ"
+        },
+        {
+          "key": "net",
+          "anchor": "huỷ",
+          "block": "dt theo hành động lũy kế",
+          "index": 1,
+          "unit": "tr",
+          "label": "ròng"
+        }
+      ],
+      "ref": "2026-03-16",
+      "reads": [
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\n🗓️ Kỳ: Hôm qua (15/03/2026)\n\n💰 DOANH THU\n• Hôm qua: 6 tr\n• Lũy kế T3/2026: 47,2 tr\n\n🔧 DỊCH VỤ (hôm qua)\n• Hosting: 6 tr\n\n📦 DT THEO DỊCH VỤ (lũy kế T3/2026)\n• Hosting: 26,7 tr\n• Tên miền: 9,8 tr\n\n🧾 DT THEO HÀNH ĐỘNG (lũy kế T3/2026)\n• Đăng ký mới: 21,3 tr\n• Huỷ: 6,4 tr → ròng +14,9 tr",
+          "status": "read",
+          "values": [
+            {
+              "key": "rev_day",
+              "value": "6",
+              "unit": "tr",
+              "period": "2026-03-15"
+            },
+            {
+              "key": "rev_mtd",
+              "value": "47.2",
+              "unit": "tr",
+              "period": "2026-03-15"
+            },
+            {
+              "key": "hosting_day",
+              "value": "6",
+              "unit": "tr",
+              "period": "2026-03-15"
+            },
+            {
+              "key": "hosting_mtd",
+              "value": "26.7",
+              "unit": "tr",
+              "period": "2026-03-01"
+            },
+            {
+              "key": "cancel",
+              "value": "6.4",
+              "unit": "tr",
+              "period": "2026-03-01"
+            },
+            {
+              "key": "net",
+              "value": "14.9",
+              "unit": "tr",
+              "period": "2026-03-01"
+            }
+          ],
+          "missing": []
+        },
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Beta\n🗓️ Kỳ: Hôm qua (14/03/2026)\n\n💰 DOANH THU\n• Hôm qua: 7,5 tr\n• Lũy kế T3/2026: 41,2 tr\n\n🔧 DỊCH VỤ (hôm qua)\n• Hosting: 3,1 tr\n• Tên miền: 2,6 tr\n\n📦 DT THEO DỊCH VỤ (lũy kế T3/2026)\n• Hosting: 20,7 tr\n• Tên miền: 9,8 tr\n\n🧾 DT THEO HÀNH ĐỘNG (lũy kế T3/2026)\n• Đăng ký mới: 15,3 tr\n• Huỷ: 6,4 tr → ròng +8,9 tr",
+          "status": "ignored",
+          "values": [],
+          "missing": []
+        },
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\n🗓️ Kỳ: Hôm qua (15/03/2026)\nChưa có số liệu",
+          "status": "unmatched",
+          "values": [],
+          "missing": [
+            "hôm qua",
+            "lũy kế",
+            "hosting",
+            "tên miền",
+            "huỷ"
+          ]
+        },
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\nGửi lúc 16/03/2026 08:00\n🗓️ Kỳ: Hôm qua (15/03/2026)\n\n💰 DOANH THU\n• Hôm qua: 5 tr",
+          "status": "read",
+          "values": [
+            {
+              "key": "rev_day",
+              "value": "5",
+              "unit": "tr",
+              "period": "2026-03-15"
+            }
+          ],
+          "missing": []
+        },
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\nNgày 15/03/2026\n\n💰 DOANH THU\n• Hôm qua: 5 tr",
+          "status": "read",
+          "values": [
+            {
+              "key": "rev_day",
+              "value": "5",
+              "unit": "tr",
+              "period": "2026-03-15"
+            }
+          ],
+          "missing": []
+        },
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\n🗓️ Kỳ: 09/03–15/03/2026\n\n💰 DOANH THU\n• Hôm qua: 5 tr",
+          "status": "read",
+          "values": [
+            {
+              "key": "rev_day",
+              "value": "5",
+              "unit": "tr",
+              "period": "2026-03-09"
+            }
+          ],
+          "missing": []
+        },
+        {
+          "text": "📊 BÁO CÁO KINH DOANH Alpha\n\n💰 DOANH THU\n• Hôm qua: 5 tr\nCập nhật 15/03/2026",
+          "status": "read",
+          "values": [
+            {
+              "key": "rev_day",
+              "value": "5",
+              "unit": "tr",
               "period": ""
             }
           ],

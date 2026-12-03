@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf16"
 )
 
@@ -37,7 +38,10 @@ type Mark struct {
 // Field is one number of a template: the Index-th number token of the line
 // whose words before its first number read Anchor, under the heading whose
 // label is Block ("" when no heading is above it). Unit is the unit the
-// sample showed, used when a later message writes the number bare.
+// sample showed, used when a later message writes the number bare. Label
+// names the number for people: the words between the previous number and
+// it ("ròng" in "Huỷ: 0 → ròng +0"), else Anchor; it plays no part in
+// matching, and templates stored before it have none.
 type Field struct {
 	Key      string `json:"key"`
 	Anchor   string `json:"anchor"`
@@ -45,16 +49,23 @@ type Field struct {
 	Index    int    `json:"index"`
 	Unit     string `json:"unit"`
 	Required bool   `json:"required"`
+	Label    string `json:"label,omitempty"`
 }
 
-// Template is a text template: its fields, in mark order. It holds labels
-// (anchor and heading words without digits), never a value.
+// Template is a text template: its fields, in mark order, and the label of
+// the sample's title (its first line with words). It holds labels (words
+// without digits), never a value. With a title, only messages with the
+// same title are read and every field is optional; templates stored before
+// titles have none and every field required.
 type Template struct {
+	Title  string  `json:"title,omitempty"`
 	Fields []Field `json:"fields"`
 }
 
 // Value is one field read from a message. Period is the period the
-// field's heading names, nil when it names none.
+// field's heading names, else the one the message's header names (a full
+// date before the first number, «Kỳ: Hôm qua (14/03/2026)»), nil when
+// neither names one.
 type Value struct {
 	Key    string
 	Value  string
@@ -62,10 +73,13 @@ type Value struct {
 	Period *Period
 }
 
-// Result is a template read against a message: StatusRead when every
-// required field was found, StatusIgnored when none was (another kind of
-// message), StatusUnmatched otherwise, with the anchors that were missing.
-// Values holds what was found, whatever the status.
+// Result is a template read against a message. Without a title:
+// StatusRead when every required field was found, StatusIgnored when none
+// was (another kind of message), StatusUnmatched otherwise, with the
+// anchors that were missing. With a title: StatusIgnored when the
+// message's title differs, StatusUnmatched (every anchor missing) when no
+// field was found, StatusRead otherwise. Values holds what was found,
+// whatever the status.
 type Result struct {
 	Status  string
 	Values  []Value
@@ -112,12 +126,69 @@ func splitLines(text string) []line {
 	return out
 }
 
+// titleOf is the label of the first line with words ("" when none).
+func titleOf(lines []line) string {
+	for _, l := range lines {
+		if t := Label(l.text); t != "" {
+			return t
+		}
+	}
+	return ""
+}
+
+// headerPeriod is the period of the message's header: the lines before the
+// first one holding a number, the first naming a full date (dd/mm/yyyy,
+// or a range with one) and labelled «Kỳ» if there is one, else the first
+// naming a full date.
+func headerPeriod(lines []line, ref time.Time) *Period {
+	end := len(lines)
+	for i, l := range lines {
+		if len(l.numbers) > 0 {
+			end = i
+			break
+		}
+	}
+	for _, labelled := range []bool{true, false} {
+		for _, l := range lines[:end] {
+			if labelled && firstWord(l.text) != "kỳ" || !dateRE.MatchString(l.text) {
+				continue
+			}
+			if p, ok := ParsePeriod(l.text, ref); ok {
+				return &p
+			}
+		}
+	}
+	return nil
+}
+
+// firstWord is the first word with a letter of a line's label (a label
+// keeps an emoji's variation selector, a mark, as a word of its own).
+func firstWord(text string) string {
+	for _, w := range strings.Fields(Label(text)) {
+		if strings.ContainsFunc(w, unicode.IsLetter) {
+			return w
+		}
+	}
+	return ""
+}
+
 // anchor is the label of the words before the line's first number.
 func (l line) anchor() string {
 	if len(l.numbers) == 0 {
 		return Label(l.text)
 	}
 	return Label(string([]rune(l.text)[:l.numbers[0].Start]))
+}
+
+// numberLabel is the label of the words between the line's i-1-th number
+// and its i-th, else the anchor.
+func (l line) numberLabel(i int) string {
+	if i > 0 {
+		if label := Label(string([]rune(l.text)[l.numbers[i-1].End:l.numbers[i].Start])); label != "" {
+			return label
+		}
+	}
+	return l.anchor()
 }
 
 func block(lines []line, l line) string {
@@ -140,13 +211,13 @@ func Learn(text string, marks []Mark) (Template, error) {
 	lines := splitLines(text)
 	seenKey := map[string]bool{}
 	seenField := map[[3]string]bool{}
-	t := Template{}
+	t := Template{Title: titleOf(lines)}
 	for _, m := range marks {
 		if !keyPattern.MatchString(m.Key) || seenKey[m.Key] {
 			return Template{}, fmt.Errorf("%w: field key %q must be unique, 1 to 40 of a-z 0-9 _", ErrMark, m.Key)
 		}
 		seenKey[m.Key] = true
-		f, ok := fieldAt(lines, m)
+		f, ok := fieldAt(lines, m, t.Title == "")
 		if !ok {
 			return Template{}, fmt.Errorf("%w: field %s is not on a number", ErrMark, m.Key)
 		}
@@ -163,7 +234,7 @@ func Learn(text string, marks []Mark) (Template, error) {
 	return t, nil
 }
 
-func fieldAt(lines []line, m Mark) (Field, bool) {
+func fieldAt(lines []line, m Mark, required bool) (Field, bool) {
 	if m.Start < 0 || m.End <= m.Start {
 		return Field{}, false
 	}
@@ -171,7 +242,7 @@ func fieldAt(lines []line, m Mark) (Field, bool) {
 		for i, n := range l.numbers {
 			start, end := l.utf16At[n.Start], l.utf16At[n.End]
 			if m.Start >= start && m.Start < end && m.End <= end {
-				return Field{Key: m.Key, Anchor: l.anchor(), Block: block(lines, l), Index: i, Unit: n.Unit, Required: true}, true
+				return Field{Key: m.Key, Anchor: l.anchor(), Block: block(lines, l), Index: i, Unit: n.Unit, Required: required, Label: l.numberLabel(i)}, true
 			}
 		}
 	}
@@ -198,6 +269,10 @@ func (t Template) Read(text string, ref time.Time) Result {
 		text = string([]rune(text)[:MaxTextRunes])
 	}
 	lines := splitLines(text)
+	if t.Title != "" && titleOf(lines) != t.Title {
+		return Result{Status: StatusIgnored}
+	}
+	header := headerPeriod(lines, ref)
 	res := Result{}
 	found, required, requiredFound := 0, 0, 0
 	missing := map[string]bool{}
@@ -205,7 +280,7 @@ func (t Template) Read(text string, ref time.Time) Result {
 		if f.Required {
 			required++
 		}
-		v, ok := readField(lines, f, ref)
+		v, ok := readField(lines, f, ref, header)
 		if !ok {
 			if f.Required && !missing[f.Anchor] {
 				missing[f.Anchor] = true
@@ -220,6 +295,14 @@ func (t Template) Read(text string, ref time.Time) Result {
 		res.Values = append(res.Values, v)
 	}
 	switch {
+	case found == 0 && t.Title != "":
+		res.Status = StatusUnmatched
+		for _, f := range t.Fields {
+			if !missing[f.Anchor] {
+				missing[f.Anchor] = true
+				res.Missing = append(res.Missing, f.Anchor)
+			}
+		}
 	case found == 0:
 		res.Status = StatusIgnored
 	case requiredFound == required:
@@ -230,7 +313,7 @@ func (t Template) Read(text string, ref time.Time) Result {
 	return res
 }
 
-func readField(lines []line, f Field, ref time.Time) (Value, bool) {
+func readField(lines []line, f Field, ref time.Time, header *Period) (Value, bool) {
 	for _, l := range lines {
 		if len(l.numbers) <= f.Index || l.anchor() != f.Anchor || block(lines, l) != f.Block {
 			continue
@@ -241,6 +324,10 @@ func readField(lines []line, f Field, ref time.Time) (Value, bool) {
 			unit = f.Unit
 		}
 		v := Value{Key: f.Key, Value: n.Value, Unit: unit}
+		if header != nil {
+			p := *header
+			v.Period = &p
+		}
 		if l.heading >= 0 {
 			if p, ok := ParsePeriod(lines[l.heading].text, ref); ok {
 				v.Period = &p

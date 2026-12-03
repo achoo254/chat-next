@@ -1,18 +1,34 @@
 // A sample text whose numbers are buttons that mark them, used to teach a
 // text template from a chat message or from a body a webhook would send.
 import type { ReactNode } from "react";
-import { metricTextNumbers, type MetricMark } from "@achoo254/chat-core";
+import { metricLabel, metricTextNumbers, type MetricMark } from "@achoo254/chat-core";
 
-/** The words before the first number of the line holding offset, as the text writes them (bullets, emoji and the colon left out). */
-export function lineLabel(text: string, offset: number): string {
-	const start = text.lastIndexOf("\n", offset - 1) + 1;
-	const line = text.slice(start);
-	const first = metricTextNumbers(line)[0];
-	const words = line.slice(0, first === undefined ? line.length : first.start);
+function tidyWords(words: string): string {
 	return words
 		.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu, "")
 		.replace(/\s+/g, " ")
 		.trim();
+}
+
+/**
+ * The words naming the number at offset, as the text writes them (bullets, emoji and the colon left out): for a later number
+ * of its line the words between the previous number and it ("ròng" in "Huỷ: 0 → ròng +0"), else the words before the line's
+ * first number.
+ */
+export function lineLabel(text: string, offset: number): string {
+	const start = text.lastIndexOf("\n", offset - 1) + 1;
+	const end = text.indexOf("\n", start);
+	const line = text.slice(start, end < 0 ? undefined : end);
+	const numbers = metricTextNumbers(line);
+	const index = numbers.findIndex((n) => offset - start >= n.start && offset - start < n.end);
+	const prev = numbers[index - 1];
+	const current = numbers[index];
+	if (prev !== undefined && current !== undefined) {
+		const between = line.slice(prev.end, current.start);
+		if (metricLabel(between) !== "") return tidyWords(between);
+	}
+	const first = numbers[0];
+	return tidyWords(line.slice(0, first === undefined ? line.length : first.start));
 }
 
 /** The sample with every number a button that marks it. */

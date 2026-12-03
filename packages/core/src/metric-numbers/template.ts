@@ -4,7 +4,7 @@
 // (template.go); both pass the "templates" group of
 // spec/metric-numbers/test-vectors.json, so the web's preview reads exactly
 // what the server will.
-import { isMetricHeading, metricLabel, metricNumbers, parseMetricPeriod, type MetricDate, type MetricNumber, type MetricPeriod } from "./index.ts";
+import { hasFullMetricDate, isMetricHeading, metricLabel, metricNumbers, parseMetricPeriod, type MetricDate, type MetricNumber, type MetricPeriod } from "./index.ts";
 
 export const METRIC_TEMPLATE_MAX_FIELDS = 50;
 const MAX_TEXT_CODE_POINTS = 20000;
@@ -17,7 +17,11 @@ export interface MetricMark {
 	readonly end: number;
 }
 
-/** One number of a template (labels hold no digit, so no value). */
+/**
+ * One number of a template (labels hold no digit, so no value). label names
+ * the number for people: the words between the previous number and it
+ * ("ròng" in "Huỷ: 0 → ròng +0"), else the anchor; matching ignores it.
+ */
 export interface MetricTemplateField {
 	readonly key: string;
 	readonly anchor: string;
@@ -25,9 +29,17 @@ export interface MetricTemplateField {
 	readonly index: number;
 	readonly unit: string;
 	readonly required: boolean;
+	readonly label: string;
 }
 
+/**
+ * A text template. title is the label of the sample's first line with
+ * words: with one, only messages with the same title are read and every
+ * field is optional; templates stored before titles have "" and every field
+ * required.
+ */
 export interface MetricTemplate {
+	readonly title: string;
 	readonly fields: readonly MetricTemplateField[];
 }
 
@@ -79,6 +91,51 @@ function splitLines(text: string): Line[] {
 	return out;
 }
 
+/** The label of the first line with words ("" when none). */
+function titleOf(lines: readonly Line[]): string {
+	for (const line of lines) {
+		const title = metricLabel(line.text);
+		if (title !== "") return title;
+	}
+	return "";
+}
+
+/**
+ * The period of the message's header: the lines before the first one
+ * holding a number, the first naming a full date and labelled «Kỳ» if there
+ * is one, else the first naming a full date.
+ */
+function headerPeriod(lines: readonly Line[], ref: MetricDate): MetricPeriod | undefined {
+	const end = lines.findIndex((line) => line.numbers.length > 0);
+	const header = end < 0 ? lines : lines.slice(0, end);
+	for (const labelled of [true, false]) {
+		for (const line of header) {
+			if ((labelled && firstWord(line.text) !== "kỳ") || !hasFullMetricDate(line.text)) continue;
+			const period = parseMetricPeriod(line.text, ref);
+			if (period !== undefined) return period;
+		}
+	}
+	return undefined;
+}
+
+/** The first word with a letter of a line's label (a label keeps an emoji's variation selector, a mark, as a word of its own). */
+function firstWord(text: string): string {
+	return metricLabel(text)
+		.split(" ")
+		.find((word) => /\p{L}/u.test(word)) ?? "";
+}
+
+/** The label of the words between the line's previous number and its index-th, else the anchor. */
+function numberLabelOf(line: Line, index: number): string {
+	const prev = line.numbers[index - 1];
+	const n = line.numbers[index];
+	if (prev !== undefined && n !== undefined) {
+		const label = metricLabel(line.text.slice(prev.end, n.start));
+		if (label !== "") return label;
+	}
+	return anchorOf(line);
+}
+
 function anchorOf(line: Line): string {
 	const first = line.numbers[0];
 	return metricLabel(first === undefined ? line.text : line.text.slice(0, first.start));
@@ -98,13 +155,14 @@ export function learnMetricTemplate(text: string, marks: readonly MetricMark[]):
 	if (codePoints(text) > MAX_TEXT_CODE_POINTS) throw new MetricMarkError("too-long", "");
 	if (marks.length === 0 || marks.length > METRIC_TEMPLATE_MAX_FIELDS) throw new MetricMarkError("count", "");
 	const lines = splitLines(text);
+	const title = titleOf(lines);
 	const keys = new Set<string>();
 	const seen = new Set<string>();
 	const fields: MetricTemplateField[] = [];
 	for (const mark of marks) {
 		if (!KEY.test(mark.key) || keys.has(mark.key)) throw new MetricMarkError("key", mark.key);
 		keys.add(mark.key);
-		const field = fieldAt(lines, mark);
+		const field = fieldAt(lines, mark, title === "");
 		if (field === undefined) throw new MetricMarkError("not-a-number", mark.key);
 		if (field.anchor === "") throw new MetricMarkError("no-words", mark.key);
 		const id = `${field.anchor}\u0000${field.block}\u0000${String(field.index)}`;
@@ -112,17 +170,17 @@ export function learnMetricTemplate(text: string, marks: readonly MetricMark[]):
 		seen.add(id);
 		fields.push(field);
 	}
-	return { fields };
+	return { title, fields };
 }
 
-function fieldAt(lines: readonly Line[], mark: MetricMark): MetricTemplateField | undefined {
+function fieldAt(lines: readonly Line[], mark: MetricMark, required: boolean): MetricTemplateField | undefined {
 	if (mark.start < 0 || mark.end <= mark.start) return undefined;
 	for (const line of lines) {
 		for (const [index, n] of line.numbers.entries()) {
 			const start = line.offset + n.start;
 			const end = line.offset + n.end;
 			if (mark.start >= start && mark.start < end && mark.end <= end) {
-				return { key: mark.key, anchor: anchorOf(line), block: blockOf(lines, line), index, unit: n.unit, required: true };
+				return { key: mark.key, anchor: anchorOf(line), block: blockOf(lines, line), index, unit: n.unit, required, label: numberLabelOf(line, index) };
 			}
 		}
 	}
@@ -134,10 +192,16 @@ export function metricTextNumbers(text: string): { readonly start: number; reado
 	return splitLines(text).flatMap((line) => line.numbers.map((n) => ({ start: line.offset + n.start, end: line.offset + n.end, number: n })));
 }
 
-/** Reads a template against a message written on ref (the date a heading without a year is taken against). */
+/**
+ * Reads a template against a message written on ref (the date a heading
+ * without a year is taken against). A value's period is its heading's,
+ * else the header's (a full date before the first number), else undefined.
+ */
 export function readMetricTemplate(template: MetricTemplate, text: string, ref: MetricDate): MetricReadResult {
 	const chars = Array.from(text);
 	const lines = splitLines(chars.length > MAX_TEXT_CODE_POINTS ? chars.slice(0, MAX_TEXT_CODE_POINTS).join("") : text);
+	if (template.title !== "" && titleOf(lines) !== template.title) return { status: "ignored", values: [], missing: [] };
+	const header = headerPeriod(lines, ref);
 	const values: MetricReadValue[] = [];
 	const missing: string[] = [];
 	let found = 0;
@@ -145,7 +209,7 @@ export function readMetricTemplate(template: MetricTemplate, text: string, ref: 
 	let requiredFound = 0;
 	for (const field of template.fields) {
 		if (field.required) required++;
-		const value = readField(lines, field, ref);
+		const value = readField(lines, field, ref, header);
 		if (value === undefined) {
 			if (field.required && !missing.includes(field.anchor)) missing.push(field.anchor);
 			continue;
@@ -154,11 +218,15 @@ export function readMetricTemplate(template: MetricTemplate, text: string, ref: 
 		if (field.required) requiredFound++;
 		values.push(value);
 	}
+	if (found === 0 && template.title !== "") {
+		for (const field of template.fields) if (!missing.includes(field.anchor)) missing.push(field.anchor);
+		return { status: "unmatched", values, missing };
+	}
 	const status: MetricReadStatus = found === 0 ? "ignored" : requiredFound === required ? "read" : "unmatched";
 	return { status, values, missing };
 }
 
-function readField(lines: readonly Line[], field: MetricTemplateField, ref: MetricDate): MetricReadValue | undefined {
+function readField(lines: readonly Line[], field: MetricTemplateField, ref: MetricDate, header: MetricPeriod | undefined): MetricReadValue | undefined {
 	for (const line of lines) {
 		const n = line.numbers[field.index];
 		if (n === undefined || anchorOf(line) !== field.anchor || blockOf(lines, line) !== field.block) continue;
@@ -167,7 +235,7 @@ function readField(lines: readonly Line[], field: MetricTemplateField, ref: Metr
 			key: field.key,
 			value: n.value,
 			unit: n.unit === "" ? field.unit : n.unit,
-			period: heading === undefined ? undefined : parseMetricPeriod(heading.text, ref),
+			period: (heading === undefined ? undefined : parseMetricPeriod(heading.text, ref)) ?? header,
 		};
 	}
 	return undefined;

@@ -33,17 +33,37 @@ func Label(s string) string {
 	return strings.Join(kept, " ")
 }
 
-// IsHeading reports whether a line opens a block: it holds no number token
-// and at least three letters, and it starts with "#", ends with ":", is
-// mostly capitals (60% of its letters or more) or names a period
-// ("KPI tháng 11/2026").
+// IsHeading reports whether a line opens a block: it holds no number token,
+// does not start with a bullet, has at least three letters, and it starts
+// with "#", ends with ":", is mostly capitals (60% of its letters or more),
+// is in capitals up to its first "(" with no ":" outside parentheses
+// ("🔧 DỊCH VỤ (hôm qua)"), or names a period ("KPI tháng 11/2026").
 func IsHeading(line string) bool {
 	if len(Numbers(line)) > 0 {
 		return false
 	}
 	trimmed := strings.TrimSpace(line)
-	letters, upper := 0, 0
-	for _, r := range trimmed {
+	if startsWithBullet(trimmed) {
+		return false
+	}
+	letters, upper := countLetters(trimmed)
+	if letters < 3 {
+		return false
+	}
+	if strings.HasPrefix(trimmed, "#") || strings.HasSuffix(trimmed, ":") || upper*10 >= letters*6 {
+		return true
+	}
+	head, _, _ := strings.Cut(trimmed, "(")
+	headLetters, headUpper := countLetters(head)
+	if headLetters >= 3 && headUpper == headLetters && !colonOutsideParens(trimmed) {
+		return true
+	}
+	_, ok := ParsePeriod(line, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC))
+	return ok
+}
+
+func countLetters(s string) (letters, upper int) {
+	for _, r := range s {
 		if unicode.IsLetter(r) {
 			letters++
 			if unicode.IsUpper(r) {
@@ -51,14 +71,39 @@ func IsHeading(line string) bool {
 			}
 		}
 	}
-	if letters < 3 {
+	return letters, upper
+}
+
+// bulletGlyphs start a list item; "-", "*" and "+" do when a space follows.
+const (
+	bulletGlyphs     = "•◦▪▫‣·●○■□►▸▶➤➢→–—"
+	bulletWithSpaces = "-*+"
+)
+
+func startsWithBullet(trimmed string) bool {
+	runes := []rune(trimmed)
+	if len(runes) == 0 {
 		return false
 	}
-	if strings.HasPrefix(trimmed, "#") || strings.HasSuffix(trimmed, ":") || upper*10 >= letters*6 {
+	if strings.ContainsRune(bulletGlyphs, runes[0]) {
 		return true
 	}
-	_, ok := ParsePeriod(line, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC))
-	return ok
+	return strings.ContainsRune(bulletWithSpaces, runes[0]) && len(runes) > 1 && unicode.IsSpace(runes[1])
+}
+
+func colonOutsideParens(s string) bool {
+	depth := 0
+	for _, r := range s {
+		switch {
+		case r == '(':
+			depth++
+		case r == ')' && depth > 0:
+			depth--
+		case r == ':' && depth == 0:
+			return true
+		}
+	}
+	return false
 }
 
 // Period is a period named in a heading: Kind "day", "month" or

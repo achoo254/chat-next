@@ -46,7 +46,7 @@ func isWord(r rune) bool {
 func isSign(r rune) bool { return r == '+' || r == '-' || r == '−' }
 
 // Numbers returns the number tokens of one line, in order. Dates and times
-// (11/2026, 23/11, 08:30), list markers at the start of a line ("1." and
+// (11/2026, 23/11, 08:30), period tails (the 2026 of T3/2026), list markers at the start of a line ("1." and
 // "2)"), and digits glued to letters ("T11", "5G") are not numbers.
 func Numbers(line string) []Number {
 	runes := []rune(line)
@@ -60,7 +60,7 @@ func Numbers(line string) []Number {
 		case isSign(runes[i]) && i+1 < n && isDigit(runes[i+1]) && (i == 0 || !isWord(runes[i-1]) && !isDigit(runes[i-1])):
 			negative = runes[i] != '+'
 			j = i + 1
-		case isDigit(runes[i]) && (i == 0 || !isWord(runes[i-1]) && runes[i-1] != '.' && runes[i-1] != ','):
+		case isDigit(runes[i]) && (i == 0 || !isWord(runes[i-1]) && runes[i-1] != '.' && runes[i-1] != ',') && !periodTail(runes, i):
 			j = i
 		default:
 			i++
@@ -99,6 +99,12 @@ func Numbers(line string) []Number {
 		i = end
 	}
 	return out
+}
+
+// periodTail reports digits glued by "/" to a word (the "2026" of
+// "T3/2026" or "Q4/2026"): the tail of a period, not a number.
+func periodTail(runes []rune, i int) bool {
+	return i >= 2 && runes[i-1] == '/' && isWord(runes[i-2])
 }
 
 func firstNonSpace(runes []rune) int {

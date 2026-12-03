@@ -21,10 +21,12 @@ import (
 const (
 	reportChat int64 = 5001
 	novReport        = "📊 KPI THÁNG 11/2026\n• Doanh thu: 3.718,4 tr (+41%)\n• Khách mới → ròng +17"
-	octPartial       = "📊 KPI THÁNG 10/2026\n• Doanh thu: 1.000 tr"
-	octReport        = "📊 KPI THÁNG 10/2026\n• Doanh thu: 2.100 tr (-3%)\n• Khách mới → ròng -5"
-	personCopy       = "📊 KPI THÁNG 10/2026\n• Doanh thu: 999 tr\n• Khách mới → ròng +1"
-	chitChat         = "Chúc cả nhóm cuối tuần vui vẻ"
+	// The template's title with none of its lines: unmatched (a report
+	// missing only some lines is read).
+	octNoNumbers = "📊 KPI THÁNG 10/2026\nSố liệu đang chốt"
+	octReport    = "📊 KPI THÁNG 10/2026\n• Doanh thu: 2.100 tr (-3%)\n• Khách mới → ròng -5"
+	personCopy   = "📊 KPI THÁNG 10/2026\n• Doanh thu: 999 tr\n• Khách mới → ròng +1"
+	chitChat     = "Chúc cả nhóm cuối tuần vui vẻ"
 )
 
 // fakeOutbox hands out the rows queued since the last read.
@@ -135,7 +137,7 @@ func TestChatSource(t *testing.T) {
 	f := newSourceFixture(t)
 	f.post(1, f.bot, f.base, novReport)
 	f.post(2, f.person, f.base.Add(time.Minute), personCopy)
-	f.post(3, f.bot, f.base.Add(2*time.Minute), octPartial)
+	f.post(3, f.bot, f.base.Add(2*time.Minute), octNoNumbers)
 	f.post(4, f.bot, f.base.Add(3*time.Minute), novReport) // the same content 3 minutes later
 	f.post(5, f.bot, f.base.Add(30*time.Minute), chitChat)
 	f.post(6, f.puppet, f.base.Add(40*time.Minute), octReport)
@@ -191,7 +193,7 @@ func TestChatSource(t *testing.T) {
 		t.Fatalf("%d values", n)
 	}
 	items, _, err := f.svc.ListRawItems(f.ctx, f.a, src.ID, "unmatched", 0, 0)
-	if err != nil || len(items) != 1 || !slices.Equal(items[0].Missing, []string{"khách mới ròng"}) || items[0].Error != errMissingAnchors {
+	if err != nil || len(items) != 1 || !slices.Equal(items[0].Missing, []string{"doanh thu", "khách mới ròng"}) || items[0].Error != errMissingAnchors {
 		t.Fatalf("unmatched items: %+v %v", items, err)
 	}
 	// Raw items keep references and digests only: no message text anywhere.

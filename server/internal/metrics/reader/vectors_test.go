@@ -135,13 +135,18 @@ type templateVector struct {
 		Key    string `json:"key"`
 		Needle string `json:"needle"`
 	} `json:"marks"`
-	Error  bool `json:"error"`
+	Error bool `json:"error"`
+	// Title is the title learned; Legacy reads the template as one stored
+	// before titles (no title, every field required).
+	Title  string `json:"title"`
+	Legacy bool   `json:"legacy"`
 	Fields []struct {
 		Key    string `json:"key"`
 		Anchor string `json:"anchor"`
 		Block  string `json:"block"`
 		Index  int    `json:"index"`
 		Unit   string `json:"unit"`
+		Label  string `json:"label"`
 	} `json:"fields"`
 	Ref   string `json:"ref"`
 	Reads []struct {
@@ -187,13 +192,21 @@ func TestTemplateVectors(t *testing.T) {
 			}
 			continue
 		}
-		if err != nil || len(tpl.Fields) != len(c.Fields) {
+		if err != nil || len(tpl.Fields) != len(c.Fields) || tpl.Title != c.Title {
 			t.Fatalf("%s: %+v %v", c.Name, tpl, err)
 		}
 		for i, f := range c.Fields {
 			got := tpl.Fields[i]
-			if got.Key != f.Key || got.Anchor != f.Anchor || got.Block != f.Block || got.Index != f.Index || got.Unit != f.Unit || !got.Required {
+			if got.Key != f.Key || got.Anchor != f.Anchor || got.Block != f.Block || got.Index != f.Index || got.Unit != f.Unit || got.Label != f.Label ||
+				got.Required != (c.Title == "") {
 				t.Errorf("%s field %d = %+v, want %+v", c.Name, i, got, f)
+			}
+		}
+		if c.Legacy {
+			tpl.Title = ""
+			for i := range tpl.Fields {
+				tpl.Fields[i].Required = true
+				tpl.Fields[i].Label = ""
 			}
 		}
 		ref := mustDate(t, c.Ref)
