@@ -54,6 +54,24 @@ func TestKindAcceptsRejectsSpoofing(t *testing.T) {
 	}
 }
 
+// Some Telegram video stickers are Matroska files whose header names the
+// type "matroska" rather than "webm": they are taken as clips and served as
+// WebM, while a Matroska document stays a Matroska download.
+func TestMatroskaClipIsAVideo(t *testing.T) {
+	if !kindAccepts(appv1.MediaKind_MEDIA_KIND_VIDEO, mimeMatroska) {
+		t.Fatal("a Matroska clip must be accepted as a video")
+	}
+	if got := servedType(appv1.MediaKind_MEDIA_KIND_VIDEO, mimeMatroska); got != mimeWebM {
+		t.Fatalf("a Matroska clip is served as %q, want %q", got, mimeWebM)
+	}
+	if got := servedType(appv1.MediaKind_MEDIA_KIND_DOCUMENT, mimeMatroska); got != mimeMatroska {
+		t.Fatalf("a Matroska document is served as %q, want %q", got, mimeMatroska)
+	}
+	if kindAccepts(appv1.MediaKind_MEDIA_KIND_PHOTO, mimeMatroska) {
+		t.Fatal("a Matroska file is not a photo")
+	}
+}
+
 func TestStripJPEGKeepsOnlyOrientation(t *testing.T) {
 	in := jpegWithExif(t, 64, 32, 6)
 	out, orientation, err := stripImage(mimeJPEG, in)

@@ -126,7 +126,9 @@ func kindAccepts(kind appv1.MediaKind, mime string) bool {
 	case appv1.MediaKind_MEDIA_KIND_PHOTO:
 		return isRasterImage(mime)
 	case appv1.MediaKind_MEDIA_KIND_VIDEO:
-		return mime == mimeMP4 || mime == mimeQuickTime || mime == mimeWebM
+		// WebM is a Matroska profile; some clips (Telegram video stickers
+		// among them) name their type "matroska" in the header.
+		return mime == mimeMP4 || mime == mimeQuickTime || mime == mimeWebM || mime == mimeMatroska
 	case appv1.MediaKind_MEDIA_KIND_VOICE:
 		return slices.Contains([]string{mimeOgg, mimeWebM, mimeMP4, mimeAudioMP4, mimeMPEG, mimeAAC}, mime)
 	case appv1.MediaKind_MEDIA_KIND_AUDIO:
@@ -141,6 +143,10 @@ func kindAccepts(kind appv1.MediaKind, mime string) bool {
 // servedType is the Content-Type a file of kind is served with: audio
 // kinds in a video container are audio.
 func servedType(kind appv1.MediaKind, mime string) string {
+	if kind == appv1.MediaKind_MEDIA_KIND_VIDEO && mime == mimeMatroska {
+		// Browsers play a Matroska clip by its codecs when it comes as WebM.
+		return mimeWebM
+	}
 	if kind == appv1.MediaKind_MEDIA_KIND_VOICE || kind == appv1.MediaKind_MEDIA_KIND_AUDIO {
 		switch mime {
 		case mimeWebM:
