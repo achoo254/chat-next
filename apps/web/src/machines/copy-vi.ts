@@ -49,6 +49,11 @@ export const viMachines = {
 			fillsAt: (when: string) => `Theo tốc độ 3 giờ qua, cửa sổ 5 giờ sẽ đầy lúc khoảng ${when}, trước giờ reset. Nên chuyển việc tra cứu, chạy lệnh sang model nhẹ hơn.`,
 		},
 		overview: {
+			work: "Việc có ích / 10% hạn mức",
+			workHint: (useful: string, commits: string, quota: string, before: string) => `7 ngày qua: ${useful}/${commits} commit của AI lên main, ci xanh, không bị revert; đã dùng ${quota}% hạn mức 7 ngày. 7 ngày trước: ${before}.`,
+			workRework: (reverted: string, reworked: string) => `Bị revert ${reverted}, làm lại trong 72 giờ ${reworked}.`,
+			workNoCi: "Có repo chưa kiểm được ci (không phải GitHub hoặc máy chưa đăng nhập gh).",
+			workRepos: (list: string) => `Theo repo: ${list}.`,
 			title: "Tổng quan 30 ngày",
 			vsPrevious: "so với 30 ngày trước đó",
 			noPrevious: "Chưa có số của 30 ngày trước đó để so: Claude Code tự xoá transcript sau khoảng 30 ngày, sổ chỉ giữ được những gì máy đã quét.",

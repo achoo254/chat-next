@@ -7,7 +7,7 @@
 // page, an outdated agent, offline.
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { create } from "@bufbuild/protobuf";
-import { ErrorCode, ErrorReason, ProjectSchema, UsageReportSchema, UsageRule, type Frame, type Project } from "@achoo254/chat-proto/remote/remote";
+import { ErrorCode, ErrorReason, ProjectSchema, UsageQuotaPointSchema, UsageReportSchema, UsageRule, UsageWorkDaySchema, type Frame, type Project } from "@achoo254/chat-proto/remote/remote";
 import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -385,6 +385,28 @@ describe("the Hiệu quả page", () => {
 		// The machine was asked once for every repository of the last 90 days; the page picks the key.
 		expect(machine.sent("usageReportRequest")).toEqual([expect.objectContaining({ ...reportRange(today), repoKey: "" })]);
 		expect(screen.getByText(u.subtitle(KEY, "Mac mini"))).toBeTruthy();
+	});
+
+	it("a tunelo 3.59.0 machine: useful work per 10% of plan usage leads the overview", async () => {
+		const answer = usageSide();
+		const resetsAt = BigInt(Date.now() + 3 * 86_400_000);
+		const r = richReport();
+		r.workRead = true;
+		r.work = [create(UsageWorkDaySchema, { repoKey: REMOTE, day: shiftDay(today, -1), aiCommits: 5, useful: 4, reverted: 1, reworked: 2, ciChecked: true })];
+		r.quota = [
+			create(UsageQuotaPointSchema, { profileId: "", at: BigInt(Date.now() - 9 * 86_400_000), scheduled: true, sevenDay: { utilization: 10, resetsAt } }),
+			create(UsageQuotaPointSchema, { profileId: "", at: BigInt(Date.now() - 2 * 86_400_000), scheduled: true, sevenDay: { utilization: 30, resetsAt } }),
+		];
+		usageAnswer = (frame) => (frame.body.case === "usageReportRequest" ? [{ case: "usageReport", value: r }] : answer(frame));
+		open({ page: "usage", machine: "1", key: "" });
+		const overview = await screen.findByRole("region", { name: u.overview.title }, WAIT);
+		const tile = (await within(overview).findByText(u.overview.work, undefined, WAIT)).closest<HTMLElement>("[data-id=usage-tile]");
+		if (tile === null) throw new Error("no tile");
+		// The first tile: 4 useful commits for 20% of the 7-day window.
+		expect(overview.querySelector("[data-id=usage-tile]")).toBe(tile);
+		expect(tile.querySelector("b")?.textContent).toBe("2");
+		expect(tile.textContent).toContain(u.overview.workHint("4", "5", "20", u.contextNone));
+		expect(tile.textContent).toContain(u.overview.workRework("1", "2"));
 	});
 
 	it("a tunelo 3.30.0 machine: cost, models and sessions named by their threads, habit costs and outcomes", async () => {

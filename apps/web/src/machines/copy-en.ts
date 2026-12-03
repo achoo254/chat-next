@@ -43,6 +43,11 @@ export const enMachines: MachinesCopy = {
 			fillsAt: (when) => `At the pace of the last 3 hours, the 5-hour window fills around ${when}, before it resets. Move lookups and commands to a lighter model.`,
 		},
 		overview: {
+			work: "Useful work / 10% of plan usage",
+			workHint: (useful, commits, quota, before) => `Last 7 days: ${useful} of ${commits} AI commits on main, green ci, not reverted; ${quota}% of 7-day plan usage. The 7 days before: ${before}.`,
+			workRework: (reverted, reworked) => `Reverted ${reverted}, reworked within 72 hours ${reworked}.`,
+			workNoCi: "Some repositories' ci could not be checked (not on GitHub, or gh not signed in on the machine).",
+			workRepos: (list) => `By repository: ${list}.`,
 			title: "Last 30 days",
 			vsPrevious: "against the 30 days before",
 			noPrevious: "No numbers for the 30 days before to compare with: Claude Code deletes its transcripts after about 30 days, and the ledger keeps only what the machine scanned.",

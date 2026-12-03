@@ -31,6 +31,7 @@ import { useSessionNames } from "./usage-session-names.ts";
 import { dayOf, reportRange, summarize, type UsageSummary, type UsageTotals } from "./usage-summary.ts";
 import { usagePath } from "./usage-paths.ts";
 import { UsageWhere } from "./usage-where.tsx";
+import { type WeekWork, weekWorkOf } from "./usage-work.ts";
 import "./usage.css";
 
 type Loaded = { readonly kind: "ready"; readonly report: UsageReport; readonly today: string; /** When it arrived, Unix milliseconds. */ readonly at: number } | { readonly kind: "unsupported" } | { readonly kind: "error"; readonly error: unknown };
@@ -177,7 +178,7 @@ function Report({ link, online, machine, report, today, at, repoKey, accounts, p
 							{u.richNeedsUpdate}
 						</p>
 					)}
-					<Overview summary={summary} insights={insights} />
+					<Overview summary={summary} insights={insights} work={weekWorkOf(report, repoKey, today)} />
 					<UsageChart report={report} repoKey={repoKey} today={today} rich={insights.rich} />
 					<UsageWhere machine={machine} repos={insights.repos} models={insights.models} sessions={insights.sessions} names={names} all={repoKey === ""} rich={insights.rich} />
 				</>
@@ -189,7 +190,12 @@ function Report({ link, online, machine, report, today, at, repoKey, accounts, p
 	);
 }
 
-function Overview({ summary, insights }: { summary: UsageSummary; insights: Insights }) {
+/** Useful work per 10% of plan usage, a number with one decimal; "—" below 1% of usage. */
+function ratio(u: ReturnType<typeof useMachinesCopy>["usage"], n: number | undefined): string {
+	return n === undefined ? u.contextNone : new Intl.NumberFormat(u.locale, { maximumFractionDigits: 1 }).format(n);
+}
+
+function Overview({ summary, insights, work }: { summary: UsageSummary; insights: Insights; work: WeekWork | null }) {
 	const u = useMachinesCopy().usage;
 	const o = u.overview;
 	const { month, previous } = insights;
@@ -204,6 +210,21 @@ function Overview({ summary, insights }: { summary: UsageSummary; insights: Insi
 				{!noPrevious && <small className="note">{o.vsPrevious}</small>}
 			</div>
 			<div className="mx-usage-tiles">
+				{work !== null && (
+					<Tile
+						label={o.work}
+						value={ratio(u, work.week.per10)}
+						change={changeOf(work.week.per10 ?? null, work.before.per10 ?? null)}
+						hint={[
+							o.workHint(count(u, work.week.useful), count(u, work.week.aiCommits), count(u, Math.round(work.week.quotaPercent)), ratio(u, work.before.per10)),
+							work.week.reverted + work.week.reworked > 0 ? o.workRework(count(u, work.week.reverted), count(u, work.week.reworked)) : "",
+							work.week.aiCommits > 0 && !work.week.ciChecked ? o.workNoCi : "",
+							work.week.repos.length > 1 ? o.workRepos(work.week.repos.slice(0, 3).map((r) => `${r.repoKey.split("/").slice(-1)[0] ?? r.repoKey} ${ratio(u, r.per10)}`).join(" · ")) : "",
+						]
+							.filter((x) => x !== "")
+							.join(" ")}
+					/>
+				)}
 				{month.cost !== null && (
 					<Tile label={o.cost} value={usd(u, month.cost)} change={changeOf(month.cost, previous.cost)} upIsBad hint={unpriced > 0 ? `${o.costHint} ${o.unpriced(count(u, unpriced))}` : o.costHint} />
 				)}
