@@ -15,7 +15,8 @@ Bản mẫu v6 (`hoandat-app/plans/dattqh/261125-2211-observatory-machine-interi
 - **Giao diện y hệt bản mẫu v6**: thẻ hoạt động trên cùng; cảnh bên trong máy (model là lưới nơ-ron ở giữa, khối Context và sóng token
   bên trái, kho tệp, terminal, kiểm thử, Git · CI/CD bên dưới, cổng MCP và cổng internet bên phải, bộ nhớ, kỹ năng, khoá quyền, cổng nhập nhỏ
   ở rìa; đường dẫn từ model tới từng khối, dày theo số lần gọi, phần đỏ theo tỷ lệ lỗi, nhãn tách runtime khỏi p95 lịch sử) với ba chế độ camera (bản đồ tổng quan của v6
-  bỏ theo yêu cầu 26/11/2026; nút camera nằm dưới cảnh để không che khối nào); cột phải gồm **Phiên** (model, ngữ cảnh, tốc độ, lần gọi tool, subagent, "Ẩn chi tiết"), **Chi tiết** (sự kiện hoặc khối được chọn) và
+  bỏ theo yêu cầu 26/11/2026; nút camera nằm dưới cảnh để không che khối nào); cột phải gồm **Phiên** (model, ngữ cảnh, tốc độ, lần gọi tool, subagent, "Ẩn chi tiết"), **Chi tiết** (sự kiện hoặc khối được chọn), **Tác vụ chạy nền** (từ 03/12/2026: mỗi lệnh shell
+  Claude Code chuyển sang chạy nền, đang chạy trước, với trạng thái, lệnh, thời gian chạy và mã thoát theo `shell_finished`; bấm một dòng mở chi tiết lời gọi) và
   **Sự kiện** (mới nhất trên cùng, tối đa 80 dòng: giờ, màu khối, nội dung, runtime ✓ / lỗi / chạy…); dưới cùng là chú giải cách đọc cảnh. Một giao
   diện tối cố định, theo màu của bản mẫu. Thẻ hoạt động giữ chiều cao cố định (mọi dòng luôn có chỗ, kể cả khi trống) để không nháy dòng;
   dòng Hành trình xuống dòng thay vì cắt "…", luôn thấy các bước mới nhất; tool MCP ghi `máy chủ › tool`. Bố cục của v6 được nới ra
