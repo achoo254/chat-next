@@ -1,32 +1,29 @@
 // «Thêm nguồn» (size L, two columns on a wide screen, full screen and one
-// column on a phone): 1 the kind (only chats for now), 2 the chat and its
-// filter, 3 the template taught from a sample message (click its numbers;
-// the preview reads the 20 latest messages with the same parser as the
-// server, packages/core metric-numbers), 4 each marked number bound to a
-// metric. The source is created at the end of step 2 and the template at
-// the end of step 3, so closing half-way keeps what was done.
+// column on a phone): 1 the kind, 2 the chat and its filter (a file,
+// webhook or manual source: its name and options, add-feed-steps.tsx), 3
+// the template taught from a sample message (click its numbers; the
+// preview reads the 20 latest messages with the same parser as the server,
+// packages/core metric-numbers), or the cells of a file, or the keys of a
+// webhook, 4 each field bound to a metric. A manual source ends at step 2.
+// The source is created at the end of step 2 and the template at the end
+// of step 3, so closing half-way keeps what was done.
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { createClient } from "@connectrpc/connect";
 import { HistoryDirection, MessagesService } from "@achoo254/chat-proto/messages";
-import {
-	learnMetricTemplate,
-	MetricMarkError,
-	metricTextNumbers,
-	readMetricTemplate,
-	type MetricMark,
-	type MetricTemplate,
-} from "@achoo254/chat-core";
+import { learnMetricTemplate, MetricMarkError, readMetricTemplate, type MetricMark, type MetricTemplate } from "@achoo254/chat-core";
 import { useI18n } from "../i18n/i18n.tsx";
 import { useCopy } from "../messaging/copy/use-copy.ts";
 import { dialogTitle } from "../messaging/data/format.ts";
 import { useDialogOrder, useServices } from "../messaging/data/services.tsx";
 import { DialogHead, Modal } from "../messaging/ui/parts.tsx";
-import type { Board, BoardMetric, FilterMode, MetricPeriod, Source, Template } from "./metrics-api.ts";
+import { FeedStep, HookTeachStep, SheetTeachStep } from "./add-feed-steps.tsx";
+import type { Board, BoardMetric, FilterMode, MetricPeriod, Source, SourceKind, Template } from "./metrics-api.ts";
 import { metricsClient } from "./metrics-client.ts";
 import { errorText, useLoad, type Load } from "./metrics-data.ts";
 import { refreshSourceChats } from "./metrics-gate.ts";
 import type { AddSourceStart } from "./metrics-host.tsx";
 import { formatValue, nextFieldKey, opId, todayInSaigon } from "./metrics-model.ts";
+import { lineLabel, SampleText } from "./metrics-sample-text.tsx";
 import { useMetricsCopy } from "./use-metrics-copy.ts";
 import "./metrics.css";
 
@@ -102,17 +99,55 @@ export default function AddSourceModal({ start, onClose, onChanged }: { start: A
 	const [wantedStep, setStep] = useState<1 | 2 | 3 | 4>(start.sourceId !== 0 || start.seq !== 0 ? 3 : start.chatId !== 0 ? 2 : 1);
 	const [chatId, setChatId] = useState(start.chatId);
 	const [sourceId, setSourceId] = useState(start.sourceId);
+	const [pickedKind, setKind] = useState<SourceKind>("chat");
+	const [webhookUrl, setWebhookUrl] = useState("");
 	const [template, setTemplate] = useState<Template | null>(null);
 	const [labels, setLabels] = useState<Readonly<Record<string, string>>>({});
-	const existing = sources.kind === "ready" ? sources.data.find((s) => (sourceId !== 0 ? s.id === sourceId : s.chatId === chatId && s.kind === "chat")) : undefined;
+	const existing =
+		sources.kind === "ready"
+			? sources.data.find((s) => (sourceId !== 0 ? s.id === sourceId : pickedKind === "chat" && s.chatId === chatId && s.kind === "chat"))
+			: undefined;
+	// An existing source teaches by its own kind.
+	const kind: SourceKind = existing?.kind ?? pickedKind;
 	// A message to teach from in a chat the board does not read yet: pick and filter first.
 	const step = wantedStep === 3 && sources.kind === "ready" && existing === undefined ? 2 : wantedStep;
+	const onSaved = (t: Template, names: Readonly<Record<string, string>>) => {
+		setTemplate(t);
+		setLabels(names);
+		reloadSources();
+		onChanged();
+		setStep(4);
+	};
 
 	let body: ReactNode;
 	if (boards.kind === "loading" || sources.kind === "loading") body = <p className="mb-state">{copy.loading}</p>;
 	else if (boards.kind === "error" || sources.kind === "error") body = <p className="mb-state" role="alert">{copy.loadFailed}</p>;
 	else if (boards.data.length === 0) body = <p className="mb-state">{copy.board.emptyBody}</p>;
-	else if (step === 1) body = <KindStep onClose={onClose} onNext={() => setStep(2)} />;
+	else if (step === 1) body = <KindStep kind={pickedKind} onKind={setKind} onClose={onClose} onNext={() => setStep(2)} />;
+	else if (step === 2 && kind !== "chat")
+		body = (
+			<FeedStep
+				kind={kind}
+				boards={boards.data}
+				boardId={boardId}
+				onBoard={setBoardId}
+				onBack={() => setStep(1)}
+				onCreated={(source, url) => {
+					setSourceId(source.id);
+					setWebhookUrl(url);
+					reloadSources();
+					onChanged();
+					if (kind === "manual") {
+						toasts.show(copy.feeds.manualDone);
+						onClose();
+					} else setStep(3);
+				}}
+			/>
+		);
+	else if (step === 3 && existing !== undefined && existing.kind === "file")
+		body = <SheetTeachStep source={existing} onSaved={onSaved} />;
+	else if (step === 3 && existing !== undefined && existing.kind === "webhook")
+		body = <HookTeachStep source={existing} url={webhookUrl} onSaved={onSaved} />;
 	else if (step === 2)
 		body = (
 			<PickStep
@@ -138,13 +173,7 @@ export default function AddSourceModal({ start, onClose, onChanged }: { start: A
 				source={existing}
 				seq={start.seq}
 				onBack={() => setStep(2)}
-				onSaved={(t, names) => {
-					setTemplate(t);
-					setLabels(names);
-					reloadSources();
-					onChanged();
-					setStep(4);
-				}}
+				onSaved={onSaved}
 			/>
 		);
 	else if (step === 4 && existing !== undefined && template !== null)
@@ -155,7 +184,7 @@ export default function AddSourceModal({ start, onClose, onChanged }: { start: A
 				template={template}
 				labels={labels}
 				onDone={() => {
-					toasts.show(copy.add.done);
+					toasts.show(kind === "chat" ? copy.add.done : copy.saved);
 					onChanged();
 					onClose();
 				}}
@@ -163,11 +192,12 @@ export default function AddSourceModal({ start, onClose, onChanged }: { start: A
 		);
 	else body = <p className="mb-state">{copy.loading}</p>;
 
+	const steps = kind === "chat" ? copy.add.steps : kind === "manual" ? copy.feeds.steps.slice(0, 2) : copy.feeds.steps;
 	return (
 		<Modal labelledBy={id} onClose={onClose} className="large mb-add">
-			<DialogHead id={id} title={copy.add.title} onClose={onClose} step={copy.add.step(step, 4)} />
+			<DialogHead id={id} title={copy.add.title} onClose={onClose} step={copy.add.step(step, steps.length)} />
 			<ol className="mb-steps" aria-label={copy.add.title}>
-				{copy.add.steps.map((label, i) => (
+				{steps.map((label, i) => (
 					<li key={label} className={i + 1 === step ? "on" : i + 1 < step ? "done" : ""} aria-current={i + 1 === step ? "step" : undefined}>
 						{i + 1} {label}
 					</li>
@@ -182,26 +212,35 @@ function Foot({ children }: { children: ReactNode }) {
 	return <div className="dlg-foot">{children}</div>;
 }
 
-function KindStep({ onClose, onNext }: { onClose: () => void; onNext: () => void }) {
+function KindStep({ kind, onKind, onClose, onNext }: { kind: SourceKind; onKind: (k: SourceKind) => void; onClose: () => void; onNext: () => void }) {
 	const copy = useMetricsCopy();
 	const k = copy.add.kinds;
-	const kinds: readonly [string, string, boolean][] = [
-		[k.chat, k.chatHint, true],
-		[k.file, k.fileHint, false],
-		[k.webhook, k.webhookHint, false],
-		[k.manual, k.manualHint, false],
+	const kinds: readonly [SourceKind, string, string][] = [
+		["chat", k.chat, k.chatHint],
+		["file", k.file, k.fileHint],
+		["webhook", k.webhook, k.webhookHint],
+		["manual", k.manual, k.manualHint],
 	];
 	return (
 		<>
 			<div className="mb-add-body one">
 				<div className="mb-add-col">
 					<div className="mb-types">
-					{kinds.map(([title, hint, on]) => (
-						<button key={title} type="button" className="mb-type" aria-pressed={on} disabled={!on} onClick={on ? onNext : undefined}>
-							<b>{title}</b>
-							<span className="mb-small mb-muted">{on ? hint : `${hint} · ${k.soon}`}</span>
-						</button>
-					))}
+						{kinds.map(([value, title, hint]) => (
+							<button
+								key={value}
+								type="button"
+								className="mb-type"
+								aria-pressed={kind === value}
+								onClick={() => {
+									onKind(value);
+									onNext();
+								}}
+							>
+								<b>{title}</b>
+								<span className="mb-small mb-muted">{hint}</span>
+							</button>
+						))}
 					</div>
 				</div>
 			</div>
@@ -379,18 +418,6 @@ function PickStep({
 	);
 }
 
-/** The words before the first number of the line holding offset, as the message writes them (bullets, emoji and the colon left out). */
-function lineLabel(text: string, offset: number): string {
-	const start = text.lastIndexOf("\n", offset - 1) + 1;
-	const line = text.slice(start);
-	const first = metricTextNumbers(line)[0];
-	const words = line.slice(0, first === undefined ? line.length : first.start);
-	return words
-		.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N})]+$/gu, "")
-		.replace(/\s+/g, " ")
-		.trim();
-}
-
 function TeachStep({
 	source,
 	seq,
@@ -525,25 +552,6 @@ function TeachStep({
 			</Foot>
 		</>
 	);
-}
-
-/** The sample message with every number a button that marks it. */
-function SampleText({ text, marks, onToggle }: { text: string; marks: readonly MetricMark[]; onToggle: (start: number, end: number) => void }) {
-	const numbers = metricTextNumbers(text);
-	const parts: ReactNode[] = [];
-	let at = 0;
-	for (const n of numbers) {
-		if (n.start > at) parts.push(text.slice(at, n.start));
-		const marked = marks.some((m) => m.start >= n.start && m.start < n.end);
-		parts.push(
-			<button key={n.start} type="button" className="mb-num" aria-pressed={marked} onClick={() => onToggle(n.start, n.end)}>
-				{text.slice(n.start, n.end)}
-			</button>,
-		);
-		at = n.end;
-	}
-	if (at < text.length) parts.push(text.slice(at));
-	return <div className="mb-sample">{parts}</div>;
 }
 
 /** A new metric's period: a percentage is a reading at a moment, anything else is counted per day and rolled up. */

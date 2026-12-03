@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	cellName,
 	changeTone,
 	chartGeometry,
 	cumulative,
@@ -126,5 +127,15 @@ describe("paths", () => {
 		expect(parseMetricsView(["12", "points"])).toEqual({ boardId: 12, tab: "points" });
 		expect(parseMetricsView(["12", "nope"])).toBeNull();
 		expect(parseMetricsView(["x"])).toBeNull();
+	});
+});
+
+describe("sheet cells", () => {
+	it("names cells as a spreadsheet does", () => {
+		expect(cellName(0, 0)).toBe("A1");
+		expect(cellName(3, 9)).toBe("D10");
+		expect(cellName(25, 1)).toBe("Z2");
+		expect(cellName(26, 1)).toBe("AA2");
+		expect(cellName(39, 199)).toBe("AN200");
 	});
 });

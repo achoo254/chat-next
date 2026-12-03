@@ -143,6 +143,22 @@ dialog.modal.mb-add[open] { display: flex; flex-direction: column; height: min(7
 .mb-num { display: inline; padding: 0 3px; border: 1px dashed var(--c-border-strong); border-radius: var(--radius-xs, 4px); background: none; color: var(--c-text); font: inherit; cursor: pointer; }
 .mb-num[aria-pressed="true"] { border-style: solid; border-color: var(--c-primary-solid); background: var(--c-selected); color: var(--c-primary); font-weight: 600; }
 
+/* ---------- File grid, webhook URL, notes ---------- */
+.mb-grid-wrap { overflow: auto; max-height: 52vh; border: 1px solid var(--c-border-subtle); border-radius: var(--radius-sm); }
+.mb-grid { border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.mb-grid th { position: sticky; top: 0; z-index: 1; padding: 2px var(--space-2); background: var(--c-surface-subtle); color: var(--c-text-muted); font-weight: 500; }
+.mb-grid tbody th { left: 0; text-align: right; }
+.mb-grid td { min-width: 64px; max-width: 220px; padding: 0; border: 1px solid var(--c-border-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mb-grid td > button { display: block; width: 100%; min-height: 28px; padding: 0 var(--space-2); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
+.mb-grid td:not(:has(button)) { padding: 0 var(--space-2); }
+.mb-grid tr.head td { font-weight: 600; background: var(--c-surface-subtle); }
+.mb-grid td.hl, .mb-grid td > button[aria-pressed="true"] { background: var(--c-selected); color: var(--c-primary); }
+.mb-url { display: flex; align-items: center; gap: var(--space-2); }
+.mb-url input { flex: 1; min-width: 0; min-height: 36px; padding: 0 var(--space-2); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-sm); background: var(--c-surface); color: var(--c-text); font: inherit; font-size: 0.8125rem; }
+.mb-url input[aria-invalid="true"] { border-color: var(--c-error); }
+.mb-textarea { width: 100%; box-sizing: border-box; padding: var(--space-2); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-sm); background: var(--c-surface); color: var(--c-text); font: inherit; font-size: 0.875rem; resize: vertical; }
+.mb-code { margin: var(--space-1) 0 0; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--c-surface-subtle); font-size: 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow-y: auto; }
+
 /* ---------- Phones ---------- */
 @media (max-width: 900px) {
 	.mb-row2 { grid-template-columns: minmax(0, 1fr); }

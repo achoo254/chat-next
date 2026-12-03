@@ -14,12 +14,13 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
 ## Quyết định
 
 - **Mô hình:** mỗi người dùng có nhiều **bảng** (`boards`). Một bảng có các **nguồn** (`sources`, loại `chat | file | webhook | manual`), mỗi nguồn
-  có **mẫu đọc** (`templates`, loại `text | sheet`), các **chỉ số** (`metrics`, kỳ `day | week | month | quarter | point`, đơn vị, mục tiêu, quy
+  có **mẫu đọc** (`templates`, loại `text | sheet | keys`), các **chỉ số** (`metrics`, kỳ `day | week | month | quarter | point`, đơn vị, mục tiêu, quy
   tắc khi hai nguồn cho hai giá trị: `prefer_source | latest`), cách nối chỉ số với trường của mẫu (`metric_bindings`), và **giá trị** (`points`):
   mỗi chỉ số, nguồn và kỳ đúng một giá trị. Sửa tay một giá trị ghi lại vào `point_edits`. Phân tích AI (`analyses`) và gợi ý (`suggestions`,
   `new | watching | dismissed`) gắn vào bảng.
 - **Module `internal/metrics`, schema `metrics`** trong DB `chat` (migration `0105`). Không có khoá ngoại từ `public` sang `metrics`; ngoài module
-  `metrics` không chỗ nào truy vấn bảng của schema này (riêng việc xoá tài khoản gọi `metrics.EraseOwner`). Id là `bigserial`, theo ADR 0001.
+  `metrics` không chỗ nào truy vấn bảng của schema này (riêng việc xoá tài khoản gọi `metrics.EraseOwner`, và bộ dọn tệp của media bỏ qua tệp
+  mà `metrics.file_versions` còn giữ, xem phase 5). Id là `bigserial`, theo ADR 0001.
 - **Một lớp phạm vi theo chủ:** mọi truy vấn đi qua `boards.owner_id` = người gọi; mọi thứ dưới bảng chỉ tới được qua bảng của chính họ. Bảng của
   người khác là `metrics_not_found`, không bao giờ "có nhưng không phải của bạn". Người vận hành không có ngoại lệ.
 - **Máy chủ chỉ đọc bằng mẫu cố định, không AI.** Người dùng dạy mẫu từ một tin hoặc tệp mẫu (chọn vùng nào là con số nào); máy chủ đọc các mục
@@ -75,7 +76,7 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
     điện thoại dùng thanh dưới năm mục (Tổng quan, Số liệu, Phân tích, Nguồn, Thêm). Biểu đồ vẽ bằng SVG, không thêm thư viện.
   - «Thêm nguồn» là modal cỡ L bốn bước (loại, chọn và lọc, dạy mẫu, gán chỉ số), toàn màn hình một cột trên điện thoại. Xem thử đọc 20 tin gần
     nhất bằng bản TypeScript của bộ đọc (`packages/core`), cùng bộ vector với máy chủ (nhóm `templates` của `spec/metric-numbers`), nên thấy
-    đúng những gì máy chủ sẽ đọc. Nguồn tạo ở cuối bước 2, mẫu ở cuối bước 3. Hiện chỉ nguồn chat; tệp, webhook, nhập tay ghi «Sắp có».
+    đúng những gì máy chủ sẽ đọc. Nguồn tạo ở cuối bước 2, mẫu ở cuối bước 3. Tệp, webhook và nhập tay có từ phase 5 và 6.
   - Trong hội thoại: chip dưới tin mà nguồn của chính người dùng đã đọc (`GetMetricMessageReads`, hỏi lại khoảng 1,5 và 6 giây sau khi có tin mới,
     không cần sự kiện realtime riêng), khối «Nguồn dữ liệu» trong thông tin nhóm và mục «Dạy mẫu từ tin này» trong menu tin.
   - Phân tích và đề xuất đã có RPC chỉ theo chủ (`ListMetricAnalyses`, `SetMetricSuggestionStatus`); «Phân tích lại ngay»
@@ -83,11 +84,44 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
     gửi vào chat riêng, báo nguồn im lặng (tắt thì không mở cảnh báo im lặng) và tạm dừng cả bảng.
   - Bấm thông báo cảnh báo mở `/metrics/<bảng>`. Bản xuất dữ liệu cá nhân có `metrics.json` (không có token webhook).
 
+- **Nguồn tệp (bổ sung 03/12/2026, phase 5).**
+  - Tệp tải lên qua kho tệp sẵn có của Chat (`MediaService`, loại tài liệu); mỗi lần tải là một phiên bản (`metrics.file_versions`, khoá ngoại
+    tới `files`). Nguồn giữ **10 phiên bản mới nhất** (`MaxFileVersions`), bản cũ hơn bị bỏ khi có bản mới; bộ dọn tệp của media
+    (`CollectFiles`) không xoá tệp mà một phiên bản còn giữ. Đây là ngoại lệ duy nhất cho quy tắc "ngoài module `metrics` không truy vấn schema
+    `metrics`": một điều kiện `NOT EXISTS` trên `metrics.file_versions`.
+  - Chỉ đọc `.xlsx` (thư viện `github.com/xuri/excelize/v2`) và `.csv` (thư viện chuẩn, tự nhận `;` hay `,` theo dòng đầu, bỏ BOM). `.xlsm` và
+    mọi định dạng khác bị từ chối; macro không bao giờ chạy, ô công thức lấy giá trị đã lưu trong tệp, không tính lại. Giới hạn: 10 MB mỗi tệp,
+    64 MB sau giải nén, 50 trang, 200.000 ô, 20.000 dòng, 200 cột.
+  - Mẫu `sheet`: ô cố định (trang + ô A1) hoặc bảng (trang + dòng tiêu đề + các cột tìm **theo tên cột**, nên đổi thứ tự cột vẫn đọc đúng; có cột
+    ngày thì mỗi dòng là một kỳ, không thì cột cho số cuối). Tên cột so như nhãn của mẫu văn bản (bỏ hoa thường, emoji, dấu). Thiếu cột hay ô là
+    `unmatched` kèm tên cột thiếu. Số trong ô chữ đọc bằng quy tắc số tiếng Việt chung; ô ngày nhận số ngày của Excel hoặc chữ như 30/11/2026.
+  - Mục thô của tệp là `file:<id phiên bản>`, giữ thêm danh sách ô đã đọc (`raw_items.cells`, tối đa 500) để «Xem gốc» tô đúng ô; digest là
+    SHA-256 của tệp, nên tải lại đúng tệp cũ trong 10 phút là `duplicate`. Tuỳ chọn «Đọc lại khi có bản mới» (`config.read_on_new`): bật thì
+    bản mới được đọc ngay, tắt thì chỉ đọc khi người dùng bấm. Phiên bản không bao giờ đổi, nên lượt kiểm 5 phút không đọc lại tệp; chỉ đọc lại
+    khi có mẫu mới.
+  - Nhắc im lặng dùng cảnh báo của phase 3; nguồn tệp, webhook và nhập tay đặt được ngưỡng riêng (`silence_after`, 1 đến 365 ngày).
+- **Nguồn webhook và nhập tay (bổ sung 03/12/2026, phase 6).**
+  - Mỗi nguồn webhook có URL riêng `POST /hook/m/<id 12 ký tự>/<token 32 ký tự>`, dưới `/hook/` nên dùng chung location, rate limit và giới hạn body
+    của nginx với webhook của nhóm. Token niêm phong bằng `sealbox` (mục đích `metric webhook token`, AAD gắn id) để chủ xem lại URL; so token
+    theo thời gian hằng. «Đổi URL» thay token, URL cũ trả 404 ngay. Role `reseal` niêm phong lại token khi xoay `SESSION_KEY`.
+  - Thân tối đa 64 KiB. JSON `{"<khoá>": số, "period"?: "YYYY-MM-DD" | "YYYY-MM" | ngày kiểu 30/11/2026}` đọc theo mẫu `keys` (khoá chủ khai báo,
+    đơn vị của số trần); số dạng chữ đọc bằng quy tắc tiếng Việt. Văn bản thường đọc bằng mẫu văn bản dạy từ một bản mẫu người dùng dán vào (bản mẫu
+    không lưu). Thân không đọc được (JSON hỏng, kỳ sai, giá trị không phải số, quá 64 KiB) trả 400 hoặc 413 và vào `webhook_dead_letters` (tối đa
+    16 KiB đầu của thân, giữ 30 ngày, có hạn mức riêng 1/giây, burst 20). Hạn mức mỗi URL 10 yêu cầu/giây, burst 100 (như webhook của nhóm), quá thì
+    429. Nguồn hay bảng tạm dừng trả 403. Nội dung webhook không được lưu; mục thô `wh:<ngẫu nhiên>` chỉ giữ SHA-256, nên không đọc lại được khi
+    có mẫu mới.
+  - Nguồn nhập tay: số nhập cho một chỉ số và kỳ (`SetMetricPoint`, như mọi nguồn) hoặc ghi chú không có số gắn vào một kỳ (và chỉ số nếu chọn),
+    để AI đọc kèm số liệu ở phase 7 (`metrics.notes`, tối đa 2.000 ký tự). Mỗi số nhập tay, mỗi ghi chú thêm hay xoá có một dòng trong
+    `metrics.entry_log`; xoá ghi chú vẫn giữ dòng nhật ký.
+  - Giấy phép thư viện mới (repo chưa có danh sách giấy phép cho Go): excelize, `xuri/efp`, `xuri/nfp` là BSD-3-Clause;
+    `richardlehane/mscfb`, `richardlehane/msoleps` là Apache-2.0; `tiendc/go-deepcopy` là MIT.
+
 ## Hệ quả
 
 - Xoá tài khoản (ADR 0016) xoá mọi bảng của tài khoản đó cùng mọi thứ bên dưới, trong cùng transaction xoá dữ liệu cá nhân, kể cả khi
   `METRICS_ENABLED` đang tắt.
-- Migration xuống từ chối chạy khi còn bảng nào: đi xuống không bao giờ xoá số liệu.
+- Migration xuống từ chối chạy khi còn bảng nào: đi xuống không bao giờ xoá số liệu (`0108` khi còn phiên bản tệp hay mẫu `keys`, `0109` khi
+  còn nguồn webhook, ghi chú, nhật ký nhập hay yêu cầu bị từ chối).
 - Mở thêm loại nguồn, loại mẫu hay kỳ mới là migration nới ràng buộc `CHECK`; client cũ phải bỏ qua giá trị lạ.
 - Muốn gửi cho AI thứ gì khác số đã tổng hợp (ví dụ trích tin) cần ADR mới.
 

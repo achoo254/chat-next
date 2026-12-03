@@ -9,6 +9,7 @@ import { DialogHead, Modal } from "../messaging/ui/parts.tsx";
 import { navigate, paths } from "../router.tsx";
 import type { Point, RawItem } from "./metrics-api.ts";
 import { sourceName, useBoard, useLoad } from "./metrics-data.ts";
+import { FileViewDialog } from "./metrics-feed-dialogs.tsx";
 import { formatDay, formatValue, parseDay, todayInSaigon, typedDecimal } from "./metrics-model.ts";
 
 type Filter = "all" | "unmatched" | "conflicts" | "manual";
@@ -81,6 +82,8 @@ function PointList({ filter, sourceId }: { filter: Exclude<Filter, "unmatched">;
 	const [before, setBefore] = useState(0);
 	const [editing, setEditing] = useState<Point | null>(null);
 	const [history, setHistory] = useState<Point | null>(null);
+	const [original, setOriginal] = useState<Point | null>(null);
+	const isFile = (id: number) => sources.find((s) => s.id === id)?.kind === "file";
 	const key = `points:${board.id}:${filter}:${sourceId}:${before}`;
 	const [load, reload] = useLoad(key, () =>
 		api.points({ boardId: board.id, metricId: 0, sourceId, conflictsOnly: filter === "conflicts", manualOnly: filter === "manual", beforeId: before }),
@@ -138,6 +141,11 @@ function PointList({ filter, sourceId }: { filter: Exclude<Filter, "unmatched">;
 												{copy.points.viewOrigin}
 											</button>
 										)}
+										{p.rawItemId !== 0 && isFile(p.sourceId) && (
+											<button type="button" className="mb-link" onClick={() => setOriginal(p)}>
+												{copy.points.viewOrigin}
+											</button>
+										)}
 										<button type="button" className="mb-link" onClick={() => setEditing(p)}>
 											{copy.points.edit}
 										</button>
@@ -180,6 +188,7 @@ function PointList({ filter, sourceId }: { filter: Exclude<Filter, "unmatched">;
 				/>
 			)}
 			{history !== null && <EditsDialog point={history} onClose={() => setHistory(null)} />}
+			{original !== null && <FileViewDialog sourceId={original.sourceId} rawItemId={original.rawItemId} versionId={0} onClose={() => setOriginal(null)} />}
 		</div>
 	);
 }
@@ -187,6 +196,8 @@ function PointList({ filter, sourceId }: { filter: Exclude<Filter, "unmatched">;
 function UnmatchedList({ sourceId }: { sourceId: number }) {
 	const { api, board, copy, locale, sources, openAddSource } = useBoard();
 	const open = useOpenMessage();
+	const [original, setOriginal] = useState<{ readonly sourceId: number; readonly rawItemId: number } | null>(null);
+	const isFile = (id: number) => sources.find((s) => s.id === id)?.kind === "file";
 	const ids = sources.filter((s) => sourceId === 0 || s.id === sourceId).map((s) => s.id);
 	const [load, reload] = useLoad(`unmatched:${board.id}:${ids.join(",")}`, async () => {
 		const pages = await Promise.all(ids.map((id) => api.rawItems(id, "unmatched", 0).then((p) => p.items.map((item) => ({ item, sourceId: id })))));
@@ -205,6 +216,7 @@ function UnmatchedList({ sourceId }: { sourceId: number }) {
 	}
 	if (load.data.length === 0) return <p className="mb-card mb-muted">{copy.points.empty}</p>;
 	return (
+		<>
 		<ul className="mb-card mb-list">
 			{load.data.map(({ item, sourceId: src }: { item: RawItem; sourceId: number }) => (
 				<li key={item.id} className="mb-list-item">
@@ -220,12 +232,19 @@ function UnmatchedList({ sourceId }: { sourceId: number }) {
 							{copy.points.viewOrigin}
 						</button>
 					)}
+					{isFile(src) && (
+						<button type="button" className="mb-link" onClick={() => setOriginal({ sourceId: src, rawItemId: item.id })}>
+							{copy.points.viewOrigin}
+						</button>
+					)}
 					<button type="button" className="btn btn-sm" onClick={() => openAddSource({ boardId: board.id, sourceId: src, seq: item.seq, chatId: item.chatId })}>
 						{copy.points.teachAgain}
 					</button>
 				</li>
 			))}
 		</ul>
+		{original !== null && <FileViewDialog sourceId={original.sourceId} rawItemId={original.rawItemId} versionId={0} onClose={() => setOriginal(null)} />}
+		</>
 	);
 }
 

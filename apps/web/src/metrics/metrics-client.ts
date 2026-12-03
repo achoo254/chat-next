@@ -8,17 +8,22 @@ import {
 	MetricAnalysisKind,
 	MetricChatFilterMode,
 	MetricConflictRule,
+	MetricEntryKind,
 	MetricPeriod,
 	MetricRawItemStatus,
 	MetricSourceKind,
 	MetricSourceStatus,
 	MetricSuggestionStatus,
+	MetricTemplateKind,
 	MetricsService,
 	type BoardMetric as WireMetric,
 	type MetricAlert as WireAlert,
 	type MetricBoard as WireBoard,
 	type MetricBoardSettings as WireSettings,
 	type MetricChange as WireChange,
+	type MetricFileVersion as WireFileVersion,
+	type MetricNote as WireNote,
+	type MetricSheetTemplate as WireSheetTemplate,
 	type MetricPoint as WirePoint,
 	type MetricSettings as WireMetricSettings,
 	type MetricSource as WireSource,
@@ -26,6 +31,8 @@ import {
 	type MetricTemplate as WireTemplate,
 } from "@achoo254/chat-proto/metrics";
 import { MetricReadStatus } from "@achoo254/chat-proto/messages";
+import { MediaKind, MediaService } from "@achoo254/chat-proto/media";
+import { sha256Blob } from "@achoo254/chat-core";
 import {
 	MetricsError,
 	type Aggregate,
@@ -36,11 +43,14 @@ import {
 	type BoardSettings,
 	type Change,
 	type ConflictRule,
+	type EntryKind,
+	type FileVersion,
 	type FilterMode,
 	type MetricPeriod as Period,
 	type MetricSettings,
 	type MetricsApi,
 	type MetricsErrorKind,
+	type Note,
 	type Point,
 	type RawStatus,
 	type Source,
@@ -48,7 +58,9 @@ import {
 	type SourceStatus,
 	type Suggestion,
 	type SuggestionStatus,
+	type SheetTemplate,
 	type Template,
+	type TemplateKind,
 	type ViewPeriod,
 } from "./metrics-api.ts";
 
@@ -112,11 +124,23 @@ const SUGGESTIONS: Readonly<Record<SuggestionStatus, MetricSuggestionStatus>> = 
 const SUGGESTION_NAMES = invert(SUGGESTIONS);
 const ANALYSES: Readonly<Record<AnalysisKind, MetricAnalysisKind>> = { week: MetricAnalysisKind.WEEK, month: MetricAnalysisKind.MONTH };
 const ANALYSIS_NAMES = invert(ANALYSES);
+const TEMPLATE_KIND_NAMES = invert<TemplateKind, MetricTemplateKind>({
+	text: MetricTemplateKind.TEXT,
+	sheet: MetricTemplateKind.SHEET,
+	keys: MetricTemplateKind.KEYS,
+});
+const ENTRY_NAMES = invert<EntryKind, MetricEntryKind>({
+	value: MetricEntryKind.VALUE,
+	note: MetricEntryKind.NOTE,
+	note_deleted: MetricEntryKind.NOTE_DELETED,
+});
 
 const toBoard = (b: WireBoard | undefined): Board => ({ id: num(b?.id ?? 0n), name: b?.name ?? "", paused: b?.paused ?? false, createdAt: ms(b?.createdAt ?? 0n) });
 
 export function toSource(s: WireSource | undefined): Source {
 	const chat = s?.config.case === "chat" ? s.config.value : undefined;
+	const file = s?.config.case === "file" ? s.config.value : undefined;
+	const webhook = s?.config.case === "webhook" ? s.config.value : undefined;
 	return {
 		id: num(s?.id ?? 0n),
 		boardId: num(s?.boardId ?? 0n),
@@ -133,6 +157,9 @@ export function toSource(s: WireSource | undefined): Source {
 			keyword: chat?.filter?.keyword ?? "",
 		},
 		backfillDays: chat?.backfillDays ?? 0,
+		readOnNew: file?.readOnNew ?? false,
+		webhookRotatedAt: ms(webhook?.rotatedAt ?? 0n),
+		silenceDays: s?.silenceDays ?? 0,
 		templateCount: s?.templateCount ?? 0,
 		metricCount: s?.metricCount ?? 0,
 		unmatchedCount: s?.unmatchedCount ?? 0,
@@ -145,7 +172,79 @@ const toTemplate = (t: WireTemplate | undefined): Template => ({
 	version: t?.version ?? 1,
 	fields: (t?.fields ?? []).map((f) => ({ key: f.key, anchor: f.anchor, block: f.block, index: f.index, unit: f.unit, required: f.required })),
 	createdAt: ms(t?.createdAt ?? 0n),
+	kind: TEMPLATE_KIND_NAMES.get(t?.kind ?? MetricTemplateKind.TEXT) ?? "text",
+	sheet: t?.sheet === undefined ? null : toSheetTemplate(t.sheet),
 });
+
+function toSheetTemplate(t: WireSheetTemplate): SheetTemplate {
+	return {
+		cells: t.cells.map((c) => ({ key: c.key, sheet: c.sheet, cell: c.cell, unit: c.unit })),
+		tables: t.tables.map((tb) => ({
+			sheet: tb.sheet,
+			headerRow: tb.headerRow,
+			dateHeader: tb.dateHeader,
+			columns: tb.columns.map((c) => ({ key: c.key, header: c.header, unit: c.unit })),
+		})),
+	};
+}
+
+const wireSheet = (t: SheetTemplate) => ({
+	cells: t.cells.map((c) => ({ ...c })),
+	tables: t.tables.map((tb) => ({ ...tb, columns: tb.columns.map((c) => ({ ...c })) })),
+});
+
+const toVersion = (v: WireFileVersion | undefined): FileVersion => ({
+	id: num(v?.id ?? 0n),
+	fileName: v?.fileName ?? "",
+	size: num(v?.size ?? 0n),
+	uploadedAt: ms(v?.uploadedAt ?? 0n),
+	status: RAW_NAMES.get(v?.status ?? MetricRawItemStatus.UNSPECIFIED) ?? null,
+	missing: [...(v?.missing ?? [])],
+});
+
+const toNote = (n: WireNote | undefined): Note => ({
+	id: num(n?.id ?? 0n),
+	sourceId: num(n?.sourceId ?? 0n),
+	metricId: num(n?.metricId ?? 0n),
+	periodStart: n?.periodStart ?? "",
+	text: n?.text ?? "",
+	createdAt: ms(n?.createdAt ?? 0n),
+});
+
+/** MIME types of the files a file source reads, by extension (a browser may leave a CSV's empty). */
+const SHEET_TYPES: Readonly<Record<string, string>> = {
+	xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+	csv: "text/csv",
+};
+
+/** Uploads a document now: one CreateUpload, its parts PUT in order, CompleteUpload. */
+async function uploadDocument(transport: Transport, file: File): Promise<string> {
+	const media = createClient(MediaService, transport);
+	const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+	const created = await media.createUpload({
+		kind: MediaKind.DOCUMENT,
+		fileName: file.name,
+		mimeType: file.type || (SHEET_TYPES[ext] ?? "application/octet-stream"),
+		size: BigInt(file.size),
+		fileHash: await sha256Blob(file),
+	});
+	const result = created.result;
+	if (result.case === "existing") return result.value.fileId;
+	if (result.case !== "upload") throw new ConnectError("CreateUpload returned nothing", Code.Internal);
+	const session = result.value;
+	const partSize = Number(session.partSize);
+	const parts: { partNumber: number; etag: string }[] = [];
+	for (const part of [...session.parts].sort((a, b) => a.partNumber - b.partNumber)) {
+		const start = (part.partNumber - 1) * partSize;
+		const response = await fetch(part.url, { method: "PUT", body: file.slice(start, start + partSize), credentials: "omit" });
+		const etag = response.headers.get("ETag") ?? "";
+		if (!response.ok || etag === "") throw new ConnectError(`upload failed (HTTP ${response.status})`, Code.Unavailable);
+		parts.push({ partNumber: part.partNumber, etag });
+	}
+	const done = await media.completeUpload({ uploadId: session.uploadId, parts });
+	if (done.media === undefined) throw new ConnectError("CompleteUpload returned no media", Code.Internal);
+	return done.media.fileId;
+}
 
 function toSettings(s: WireMetricSettings | undefined): MetricSettings {
 	return {
@@ -462,6 +561,94 @@ function createMetricsClient(transport: Transport): MetricsApi {
 			),
 		setSuggestionStatus: (suggestionId, status) =>
 			call(async () => toSuggestion((await c.setMetricSuggestionStatus({ suggestionId: BigInt(suggestionId), status: SUGGESTIONS[status] })).suggestion)),
+
+		createFeedSource: (s, opId) =>
+			call(async () => {
+				const base = { boardId: BigInt(s.boardId), name: s.name, opId, silenceDays: s.silenceDays };
+				const r = await c.createMetricSource(
+					s.kind === "file"
+						? { ...base, config: { case: "file", value: { readOnNew: s.readOnNew } } }
+						: s.kind === "webhook"
+							? { ...base, config: { case: "webhook", value: {} } }
+							: { ...base, config: { case: "manual", value: {} } },
+				);
+				return { source: toSource(r.source), webhookUrl: r.webhookUrl };
+			}),
+		uploadFile: (file) => call(() => uploadDocument(transport, file)),
+		addFileVersion: (sourceId, fileId) => call(async () => toVersion((await c.addMetricFileVersion({ sourceId: BigInt(sourceId), fileId })).version)),
+		fileVersions: (sourceId) => call(async () => (await c.listMetricFileVersions({ sourceId: BigInt(sourceId) })).versions.map(toVersion)),
+		readFileVersion: (sourceId, versionId) =>
+			call(async () => toVersion((await c.readMetricFileVersion({ sourceId: BigInt(sourceId), versionId: BigInt(versionId) })).version)),
+		createSheetTemplate: (sourceId, sheet, opId) =>
+			call(async () => toTemplate((await c.createMetricSheetTemplate({ sourceId: BigInt(sourceId), sheet: wireSheet(sheet), opId })).template)),
+		previewSheet: (sourceId, versionId, sheet) =>
+			call(async () => {
+				const r = await c.previewMetricSheetTemplate({ sourceId: BigInt(sourceId), versionId: BigInt(versionId), sheet: wireSheet(sheet) });
+				return {
+					status: RAW_NAMES.get(r.status) ?? "unmatched",
+					values: r.values.map((v) => ({ key: v.key, value: v.value, unit: v.unit, periodStart: v.periodStart, cell: v.cell })),
+					missing: [...r.missing],
+				};
+			}),
+		fileView: (sourceId, rawItemId, versionId, sheet) =>
+			call(async () => {
+				const r = await c.getMetricFileView({ sourceId: BigInt(sourceId), rawItemId: BigInt(rawItemId), versionId: BigInt(versionId), sheet });
+				return {
+					versionId: num(r.versionId),
+					fileName: r.fileName,
+					uploadedAt: ms(r.uploadedAt),
+					sheets: [...r.sheets],
+					sheet: r.sheet,
+					rows: r.rows.map((row) => [...row.cells]),
+					highlight: [...r.highlight],
+				};
+			}),
+
+		webhook: (sourceId) =>
+			call(async () => {
+				const r = await c.getMetricWebhook({ sourceId: BigInt(sourceId) });
+				return { url: r.url, rotatedAt: ms(r.rotatedAt) };
+			}),
+		rotateWebhook: (sourceId) => call(async () => (await c.rotateMetricWebhook({ sourceId: BigInt(sourceId) })).url),
+		createKeysTemplate: (sourceId, fields, opId) =>
+			call(async () => toTemplate((await c.createMetricKeysTemplate({ sourceId: BigInt(sourceId), fields: fields.map((f) => ({ ...f })), opId })).template)),
+		createTextTemplate: (sourceId, sample, marks, opId) =>
+			call(async () =>
+				toTemplate((await c.createMetricTextTemplate({ sourceId: BigInt(sourceId), sample, marks: marks.map((m) => ({ ...m })), opId })).template),
+			),
+		deadLetters: (sourceId) =>
+			call(async () =>
+				(await c.listMetricWebhookDeadLetters({ sourceId: BigInt(sourceId) })).deadLetters.map((d) => ({
+					id: num(d.id),
+					receivedAt: ms(d.receivedAt),
+					status: d.status,
+					reason: d.reason,
+					detail: d.detail,
+					body: d.body,
+					truncated: d.truncated,
+				})),
+			),
+
+		addNote: (sourceId, metricId, date, text) =>
+			call(async () => toNote((await c.addMetricNote({ sourceId: BigInt(sourceId), metricId: BigInt(metricId), date, text })).note)),
+		deleteNote: (noteId) =>
+			call(async () => {
+				await c.deleteMetricNote({ noteId: BigInt(noteId) });
+			}),
+		notes: (boardId) => call(async () => (await c.listMetricNotes({ boardId: BigInt(boardId) })).notes.map(toNote)),
+		entries: (boardId) =>
+			call(async () =>
+				(await c.listMetricEntries({ boardId: BigInt(boardId) })).entries.map((e) => ({
+					id: num(e.id),
+					sourceId: num(e.sourceId),
+					metricId: num(e.metricId),
+					periodStart: e.periodStart,
+					kind: ENTRY_NAMES.get(e.kind) ?? "value",
+					value: e.value,
+					noteId: num(e.noteId),
+					at: ms(e.at),
+				})),
+			),
 	};
 }
 

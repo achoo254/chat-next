@@ -25,6 +25,8 @@ export type RawStatus = "read" | "unmatched" | "ignored" | "duplicate";
 export type AlertKind = "silence" | "swing" | "template_error";
 export type SuggestionStatus = "new" | "watching" | "dismissed";
 export type AnalysisKind = "week" | "month";
+export type TemplateKind = "text" | "sheet" | "keys";
+export type EntryKind = "value" | "note" | "note_deleted";
 
 export interface Board {
 	readonly id: number;
@@ -53,6 +55,12 @@ export interface Source {
 	readonly chatId: number;
 	readonly filter: ChatFilter;
 	readonly backfillDays: number;
+	/** File sources: each new version is read at once. */
+	readonly readOnNew: boolean;
+	/** Webhook sources: when the URL last changed (0: never). */
+	readonly webhookRotatedAt: number;
+	/** Days without items before the silence alert (0: twice the usual gap). */
+	readonly silenceDays: number;
 	readonly templateCount: number;
 	readonly metricCount: number;
 	readonly unmatchedCount: number;
@@ -64,6 +72,15 @@ export interface NewChatSource {
 	readonly chatId: number;
 	readonly filter: ChatFilter;
 	readonly backfillDays: number;
+}
+
+/** A file, webhook or manual source to create. */
+export interface NewFeedSource {
+	readonly boardId: number;
+	readonly name: string;
+	readonly kind: "file" | "webhook" | "manual";
+	readonly readOnNew: boolean;
+	readonly silenceDays: number;
 }
 
 export interface TemplateField {
@@ -81,6 +98,115 @@ export interface Template {
 	readonly version: number;
 	readonly fields: readonly TemplateField[];
 	readonly createdAt: number;
+	readonly kind: TemplateKind;
+	/** Sheet templates only. */
+	readonly sheet: SheetTemplate | null;
+}
+
+export interface SheetCell {
+	readonly key: string;
+	readonly sheet: string;
+	/** A1. */
+	readonly cell: string;
+	readonly unit: string;
+}
+
+export interface SheetColumn {
+	readonly key: string;
+	readonly header: string;
+	readonly unit: string;
+}
+
+export interface SheetTable {
+	readonly sheet: string;
+	/** 1-based. */
+	readonly headerRow: number;
+	/** "" when the rows have no date. */
+	readonly dateHeader: string;
+	readonly columns: readonly SheetColumn[];
+}
+
+export interface SheetTemplate {
+	readonly cells: readonly SheetCell[];
+	readonly tables: readonly SheetTable[];
+}
+
+export interface SheetValue {
+	readonly key: string;
+	readonly value: string;
+	readonly unit: string;
+	/** YYYY-MM-DD, "" when none. */
+	readonly periodStart: string;
+	readonly cell: string;
+}
+
+export interface SheetPreview {
+	readonly status: RawStatus;
+	readonly values: readonly SheetValue[];
+	readonly missing: readonly string[];
+}
+
+export interface FileVersion {
+	readonly id: number;
+	readonly fileName: string;
+	readonly size: number;
+	readonly uploadedAt: number;
+	/** null before it is read. */
+	readonly status: RawStatus | null;
+	readonly missing: readonly string[];
+}
+
+export interface FileView {
+	readonly versionId: number;
+	readonly fileName: string;
+	readonly uploadedAt: number;
+	readonly sheets: readonly string[];
+	readonly sheet: string;
+	readonly rows: readonly (readonly string[])[];
+	/** A1 cells of this sheet that were read. */
+	readonly highlight: readonly string[];
+}
+
+export interface Webhook {
+	readonly url: string;
+	readonly rotatedAt: number;
+}
+
+export interface KeyField {
+	readonly key: string;
+	readonly unit: string;
+}
+
+export interface DeadLetter {
+	readonly id: number;
+	readonly receivedAt: number;
+	readonly status: number;
+	readonly reason: string;
+	readonly detail: string;
+	readonly body: string;
+	readonly truncated: boolean;
+}
+
+export interface Note {
+	readonly id: number;
+	readonly sourceId: number;
+	/** 0: about the period, no metric. */
+	readonly metricId: number;
+	/** YYYY-MM-DD. */
+	readonly periodStart: string;
+	readonly text: string;
+	readonly createdAt: number;
+}
+
+export interface Entry {
+	readonly id: number;
+	readonly sourceId: number;
+	readonly metricId: number;
+	readonly periodStart: string;
+	readonly kind: EntryKind;
+	readonly value: string;
+	readonly noteId: number;
+	readonly at: number;
 }
 
 export interface Mark {
@@ -274,6 +400,8 @@ export interface MetricsApi {
 
 	sources(boardId: number): Promise<readonly Source[]>;
 	createChatSource(source: NewChatSource, opId: string): Promise<Source>;
+	/** A webhook source comes with its URL ("" for other kinds). */
+	createFeedSource(source: NewFeedSource, opId: string): Promise<{ readonly source: Source; readonly webhookUrl: string }>;
 	setSourcePaused(sourceId: number, paused: boolean): Promise<Source>;
 	deleteSource(sourceId: number): Promise<void>;
 	templates(sourceId: number): Promise<readonly Template[]>;
@@ -299,4 +427,26 @@ export interface MetricsApi {
 
 	analyses(boardId: number, kind: AnalysisKind | ""): Promise<readonly Analysis[]>;
 	setSuggestionStatus(suggestionId: number, status: SuggestionStatus): Promise<Suggestion>;
+
+	/** Uploads a file of the user (MediaService) and returns its file_id. */
+	uploadFile(file: File): Promise<string>;
+	addFileVersion(sourceId: number, fileId: string): Promise<FileVersion>;
+	fileVersions(sourceId: number): Promise<readonly FileVersion[]>;
+	readFileVersion(sourceId: number, versionId: number): Promise<FileVersion>;
+	createSheetTemplate(sourceId: number, sheet: SheetTemplate, opId: string): Promise<Template>;
+	/** versionId 0: the newest. */
+	previewSheet(sourceId: number, versionId: number, sheet: SheetTemplate): Promise<SheetPreview>;
+	/** The version an item was read from (rawItemId), else versionId, else the newest; sheet "": the one read, else the first. */
+	fileView(sourceId: number, rawItemId: number, versionId: number, sheet: string): Promise<FileView>;
+
+	webhook(sourceId: number): Promise<Webhook>;
+	rotateWebhook(sourceId: number): Promise<string>;
+	createKeysTemplate(sourceId: number, fields: readonly KeyField[], opId: string): Promise<Template>;
+	createTextTemplate(sourceId: number, sample: string, marks: readonly Mark[], opId: string): Promise<Template>;
+	deadLetters(sourceId: number): Promise<readonly DeadLetter[]>;
+
+	addNote(sourceId: number, metricId: number, date: string, text: string): Promise<Note>;
+	deleteNote(noteId: number): Promise<void>;
+	notes(boardId: number): Promise<readonly Note[]>;
+	entries(boardId: number): Promise<readonly Entry[]>;
 }

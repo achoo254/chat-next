@@ -120,6 +120,35 @@ service MetricsService {
   // Asks for an analysis now; the user's machine picks it up (the server
   // never runs an AI).
   rpc RequestMetricAnalysis(RequestMetricAnalysisRequest) returns (RequestMetricAnalysisResponse);
+
+  // File sources (Excel .xlsx or CSV): each upload, a file of the user's
+  // stored with MediaService, is a new version; the 10 newest are kept.
+  rpc AddMetricFileVersion(AddMetricFileVersionRequest) returns (AddMetricFileVersionResponse);
+  rpc ListMetricFileVersions(ListMetricFileVersionsRequest) returns (ListMetricFileVersionsResponse);
+  // Reads a version now with the source's sheet templates.
+  rpc ReadMetricFileVersion(ReadMetricFileVersionRequest) returns (ReadMetricFileVersionResponse);
+  rpc CreateMetricSheetTemplate(CreateMetricSheetTemplateRequest) returns (CreateMetricSheetTemplateResponse);
+  // Reads a version with a sheet template not saved yet; writes nothing.
+  rpc PreviewMetricSheetTemplate(PreviewMetricSheetTemplateRequest) returns (PreviewMetricSheetTemplateResponse);
+  // A sheet of a version as «Xem gốc» shows it, with the cells read.
+  rpc GetMetricFileView(GetMetricFileViewRequest) returns (GetMetricFileViewResponse);
+
+  // Webhook sources: the private URL, a new URL (the old one stops at
+  // once), the JSON keys taken, a template for plain-text bodies, and
+  // what could not be taken (kept 30 days).
+  rpc GetMetricWebhook(GetMetricWebhookRequest) returns (GetMetricWebhookResponse);
+  rpc RotateMetricWebhook(RotateMetricWebhookRequest) returns (RotateMetricWebhookResponse);
+  rpc CreateMetricKeysTemplate(CreateMetricKeysTemplateRequest) returns (CreateMetricKeysTemplateResponse);
+  rpc CreateMetricTextTemplate(CreateMetricTextTemplateRequest) returns (CreateMetricTextTemplateResponse);
+  rpc PreviewMetricTextTemplate(PreviewMetricTextTemplateRequest) returns (PreviewMetricTextTemplateResponse);
+  rpc ListMetricWebhookDeadLetters(ListMetricWebhookDeadLettersRequest) returns (ListMetricWebhookDeadLettersResponse);
+
+  // Notes (no number) attached to a period, for the AI to read with the
+  // figures; every value typed and every note has a row in the entry log.
+  rpc AddMetricNote(AddMetricNoteRequest) returns (AddMetricNoteResponse);
+  rpc DeleteMetricNote(DeleteMetricNoteRequest) returns (DeleteMetricNoteResponse);
+  rpc ListMetricNotes(ListMetricNotesRequest) returns (ListMetricNotesResponse);
+  rpc ListMetricEntries(ListMetricEntriesRequest) returns (ListMetricEntriesResponse);
 }
 
 message MetricBoard {
@@ -227,13 +256,32 @@ message MetricSource {
   int64 last_item_at = 8 [jstype = JS_NUMBER];
   oneof config {
     MetricChatSource chat = 9;
+    MetricFileSource file = 13;
+    MetricWebhookSource webhook = 14;
+    MetricManualSource manual = 15;
   }
   // ListMetricSources only: templates, bound metrics and items that did
   // not match (the ones to look at).
   int32 template_count = 10;
   int32 metric_count = 11;
   int32 unmatched_count = 12;
+  // Days without items before the silence alert; 0: twice the usual gap.
+  int32 silence_days = 16;
 }
+
+message MetricFileSource {
+  // Each new version is read at once; else only when the user asks
+  // (ReadMetricFileVersion).
+  bool read_on_new = 1;
+}
+
+message MetricWebhookSource {
+  // Unix seconds the URL was last changed; 0 if never. The URL itself is
+  // only in GetMetricWebhook.
+  int64 rotated_at = 1 [jstype = JS_NUMBER];
+}
+
+message MetricManualSource {}
 
 message ListMetricSourcesRequest {
   int64 board_id = 1 [jstype = JS_NUMBER];
@@ -249,12 +297,19 @@ message CreateMetricSourceRequest {
   string name = 2;
   oneof config {
     MetricChatSource chat = 3;
+    MetricFileSource file = 5;
+    MetricWebhookSource webhook = 6;
+    MetricManualSource manual = 7;
   }
   string op_id = 4;
+  // File, webhook and manual sources: 0 to 365.
+  int32 silence_days = 8;
 }
 
 message CreateMetricSourceResponse {
   MetricSource source = 1;
+  // A webhook source: its private URL.
+  string webhook_url = 2;
 }
 
 // A number the user marked: UTF-16 offsets in the message text (ADR 0004).
@@ -278,13 +333,64 @@ message MetricTemplateField {
   bool required = 6;
 }
 
+enum MetricTemplateKind {
+  // As TEXT.
+  METRIC_TEMPLATE_KIND_UNSPECIFIED = 0;
+  // Learned from marks on a sample text (a message, a webhook body).
+  METRIC_TEMPLATE_KIND_TEXT = 1;
+  // Cells and columns of a file.
+  METRIC_TEMPLATE_KIND_SHEET = 2;
+  // JSON keys of a webhook.
+  METRIC_TEMPLATE_KIND_KEYS = 3;
+}
+
 message MetricTemplate {
   int64 id = 1 [jstype = JS_NUMBER];
   int64 source_id = 2 [jstype = JS_NUMBER];
   int32 version = 3;
+  // Every kind lists its fields: SHEET puts the cell (A1) or the column
+  // header in anchor and the sheet in block; KEYS puts the key in anchor.
   repeated MetricTemplateField fields = 4;
   // Unix seconds.
   int64 created_at = 5 [jstype = JS_NUMBER];
+  MetricTemplateKind kind = 6;
+  // SHEET only.
+  MetricSheetTemplate sheet = 7;
+}
+
+// A fixed cell of a sheet.
+message MetricSheetCell {
+  // 1 to 40 of a-z 0-9 _, unique in the template.
+  string key = 1;
+  string sheet = 2;
+  // A1 notation.
+  string cell = 3;
+  // Unit of a number written bare: "", "%", "k", "tr" or "tỷ".
+  string unit = 4;
+}
+
+// A column of a table, found by its header wherever it moves.
+message MetricSheetColumn {
+  string key = 1;
+  string header = 2;
+  string unit = 3;
+}
+
+// A range of a sheet under a header row. With date_header, every row
+// below gives a value per column for the period its date names; without,
+// each column gives its last value.
+message MetricSheetTable {
+  string sheet = 1;
+  // 1-based.
+  int32 header_row = 2;
+  string date_header = 3;
+  repeated MetricSheetColumn columns = 4;
+}
+
+// 1 to 50 fields over cells and columns (a CSV file is the sheet "CSV").
+message MetricSheetTemplate {
+  repeated MetricSheetCell cells = 1;
+  repeated MetricSheetTable tables = 2;
 }
 
 message ListMetricTemplatesRequest {
@@ -819,4 +925,253 @@ message RequestMetricAnalysisRequest {
 
 message RequestMetricAnalysisResponse {
   MetricBoardSettings settings = 1;
+}
+
+message MetricFileVersion {
+  int64 id = 1 [jstype = JS_NUMBER];
+  string file_name = 2;
+  int64 size = 3 [jstype = JS_NUMBER];
+  int64 uploaded_at = 4 [jstype = JS_NUMBER];
+  // Unspecified before it is read.
+  MetricRawItemStatus status = 5;
+  // Headers or sheet!cell not found.
+  repeated string missing = 6;
+}
+
+message AddMetricFileVersionRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  // The public id of a file the user uploaded (MediaService), at most
+  // 10 MB, .xlsx or .csv; macros never run, formulas give their stored
+  // results.
+  string file_id = 2;
+}
+
+message AddMetricFileVersionResponse {
+  MetricFileVersion version = 1;
+}
+
+message ListMetricFileVersionsRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+}
+
+message ListMetricFileVersionsResponse {
+  // The newest first.
+  repeated MetricFileVersion versions = 1;
+}
+
+message ReadMetricFileVersionRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  int64 version_id = 2 [jstype = JS_NUMBER];
+}
+
+message ReadMetricFileVersionResponse {
+  MetricFileVersion version = 1;
+}
+
+message CreateMetricSheetTemplateRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  MetricSheetTemplate sheet = 2;
+  string op_id = 3;
+}
+
+message CreateMetricSheetTemplateResponse {
+  MetricTemplate template = 1;
+}
+
+message PreviewMetricSheetTemplateRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  // 0: the newest version.
+  int64 version_id = 2 [jstype = JS_NUMBER];
+  MetricSheetTemplate sheet = 3;
+}
+
+message MetricSheetValue {
+  string key = 1;
+  string value = 2;
+  string unit = 3;
+  // YYYY-MM-DD of the period of its row's date; empty when none.
+  string period_start = 4;
+  // sheet!A1.
+  string cell = 5;
+}
+
+message PreviewMetricSheetTemplateResponse {
+  MetricRawItemStatus status = 1;
+  repeated MetricSheetValue values = 2;
+  repeated string missing = 3;
+}
+
+message GetMetricFileViewRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  // The version an item was read from, else version_id, else the newest.
+  int64 raw_item_id = 2 [jstype = JS_NUMBER];
+  int64 version_id = 3 [jstype = JS_NUMBER];
+  // Empty: the sheet holding the cells read, else the first.
+  string sheet = 4;
+}
+
+message MetricFileViewRow {
+  repeated string cells = 1;
+}
+
+message GetMetricFileViewResponse {
+  int64 version_id = 1 [jstype = JS_NUMBER];
+  string file_name = 2;
+  int64 uploaded_at = 3 [jstype = JS_NUMBER];
+  repeated string sheets = 4;
+  string sheet = 5;
+  // At most 200 rows of 40 cells, as text.
+  repeated MetricFileViewRow rows = 6;
+  // Cells of this sheet read into values (A1).
+  repeated string highlight = 7;
+}
+
+message GetMetricWebhookRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+}
+
+message GetMetricWebhookResponse {
+  // POST JSON {"<key>": number, "period"?: "YYYY-MM-DD"} or plain text,
+  // at most 64 KiB.
+  string url = 1;
+  int64 rotated_at = 2 [jstype = JS_NUMBER];
+}
+
+message RotateMetricWebhookRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+}
+
+message RotateMetricWebhookResponse {
+  string url = 1;
+}
+
+message MetricKeyField {
+  // 1 to 40 of a-z 0-9 _, not "period".
+  string key = 1;
+  // Unit of a number sent bare: "", "%", "k", "tr" or "tỷ".
+  string unit = 2;
+}
+
+message CreateMetricKeysTemplateRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  repeated MetricKeyField fields = 2;
+  string op_id = 3;
+}
+
+message CreateMetricKeysTemplateResponse {
+  MetricTemplate template = 1;
+}
+
+message CreateMetricTextTemplateRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  // A sample body pasted by the user (not kept), with marks on it.
+  string sample = 2;
+  repeated MetricMark marks = 3;
+  string op_id = 4;
+}
+
+message CreateMetricTextTemplateResponse {
+  MetricTemplate template = 1;
+}
+
+message PreviewMetricTextTemplateRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  string sample = 2;
+  repeated MetricMark marks = 3;
+}
+
+message PreviewMetricTextTemplateResponse {
+  MetricRawItemStatus status = 1;
+  repeated MetricPreviewValue values = 2;
+  repeated string missing_anchors = 3;
+}
+
+message MetricWebhookDeadLetter {
+  int64 id = 1 [jstype = JS_NUMBER];
+  int64 received_at = 2 [jstype = JS_NUMBER];
+  // The HTTP status answered.
+  int32 status = 3;
+  // A code word: invalid_payload or payload_too_large.
+  string reason = 4;
+  string detail = 5;
+  string content_type = 6;
+  // The start of the body (at most 16 KiB).
+  string body = 7;
+  bool truncated = 8;
+}
+
+message ListMetricWebhookDeadLettersRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+}
+
+message ListMetricWebhookDeadLettersResponse {
+  repeated MetricWebhookDeadLetter dead_letters = 1;
+}
+
+message MetricNote {
+  int64 id = 1 [jstype = JS_NUMBER];
+  int64 source_id = 2 [jstype = JS_NUMBER];
+  // 0: the note is about the period, no metric.
+  int64 metric_id = 3 [jstype = JS_NUMBER];
+  // YYYY-MM-DD of the period start.
+  string period_start = 4;
+  string text = 5;
+  int64 created_at = 6 [jstype = JS_NUMBER];
+}
+
+message AddMetricNoteRequest {
+  int64 source_id = 1 [jstype = JS_NUMBER];
+  int64 metric_id = 2 [jstype = JS_NUMBER];
+  // YYYY-MM-DD: the note goes to the metric's period holding it (the day
+  // without a metric).
+  string date = 3;
+  // 1 to 2000 characters.
+  string text = 4;
+}
+
+message AddMetricNoteResponse {
+  MetricNote note = 1;
+}
+
+message DeleteMetricNoteRequest {
+  int64 note_id = 1 [jstype = JS_NUMBER];
+}
+
+message DeleteMetricNoteResponse {}
+
+message ListMetricNotesRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+}
+
+message ListMetricNotesResponse {
+  // The latest period first, at most 200.
+  repeated MetricNote notes = 1;
+}
+
+enum MetricEntryKind {
+  METRIC_ENTRY_KIND_UNSPECIFIED = 0;
+  METRIC_ENTRY_KIND_VALUE = 1;
+  METRIC_ENTRY_KIND_NOTE = 2;
+  METRIC_ENTRY_KIND_NOTE_DELETED = 3;
+}
+
+message MetricEntry {
+  int64 id = 1 [jstype = JS_NUMBER];
+  int64 source_id = 2 [jstype = JS_NUMBER];
+  int64 metric_id = 3 [jstype = JS_NUMBER];
+  string period_start = 4;
+  MetricEntryKind kind = 5;
+  // VALUE: the value typed.
+  string value = 6;
+  int64 note_id = 7 [jstype = JS_NUMBER];
+  int64 at = 8 [jstype = JS_NUMBER];
+}
+
+message ListMetricEntriesRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+}
+
+message ListMetricEntriesResponse {
+  // The latest first, at most 200.
+  repeated MetricEntry entries = 1;
 }
