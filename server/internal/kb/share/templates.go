@@ -102,6 +102,9 @@ const head = `<!doctype html>
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="{{.Robots}}">
 <title>{{.Title}}</title>
+{{- if .Description}}
+<meta name="description" content="{{.Description}}">
+{{- end}}
 {{- if .Canonical}}
 <link rel="canonical" href="{{.Canonical}}">
 <meta property="og:type" content="article">
@@ -109,7 +112,7 @@ const head = `<!doctype html>
 {{- end}}
 {{- if .OGTitle}}
 <meta property="og:title" content="{{.OGTitle}}">
-<meta property="og:description" content="{{.Words.SharedTitle}}">
+<meta property="og:description" content="{{if .Description}}{{.Description}}{{else}}{{.Words.SharedTitle}}{{end}}">
 {{- end}}
 {{- range .Alternate}}
 <link rel="alternate" hreflang="{{.Lang}}" href="{{.Href}}">
