@@ -28,6 +28,13 @@ describe("addressToUrl", () => {
 		expect(addressToUrl("javascript:alert(1)")).toBe(`${SEARCH_URL}${encodeURIComponent("javascript:alert(1)")}`);
 	});
 
+	it("opens an absolute path of the machine as a file, spaces and Vietnamese included", () => {
+		expect(addressToUrl("/var/folders/r5/T/screenshot-1.jpg")).toBe("file:///var/folders/r5/T/screenshot-1.jpg");
+		expect(addressToUrl("/Users/a/Ảnh chụp.png")).toBe(`file:///Users/a/${encodeURIComponent("Ảnh chụp.png")}`);
+		expect(addressToUrl("C:\\Users\\a\\clip 1.mp4")).toBe("file:///C:/Users/a/clip%201.mp4");
+		expect(addressToUrl("file:///tmp/a.png")).toBe("file:///tmp/a.png");
+	});
+
 	it("does nothing for an empty bar", () => {
 		expect(addressToUrl("   ")).toBeNull();
 	});
