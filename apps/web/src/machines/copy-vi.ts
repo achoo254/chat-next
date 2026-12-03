@@ -23,6 +23,7 @@ export const viMachines = {
 		open: "Hiệu quả",
 		title: "Hiệu quả",
 		allRepos: "Mọi repo",
+		machine: "Máy",
 		subtitle: (scope: string, machine: string) => `${scope} · ${machine}`,
 		loading: "Đang đọc sổ thống kê…",
 		offline: "Máy đang ngoại tuyến nên chưa đọc được số liệu.",

@@ -18,6 +18,7 @@ export const enMachines: MachinesCopy = {
 		open: "Efficiency",
 		title: "Efficiency",
 		allRepos: "All repositories",
+		machine: "Machine",
 		subtitle: (scope, machine) => `${scope} · ${machine}`,
 		loading: "Reading the usage ledger…",
 		offline: "The machine is offline, so its numbers cannot be read yet.",

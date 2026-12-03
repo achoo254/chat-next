@@ -182,6 +182,9 @@ describe("the project column", () => {
 		expect(within(row).getByRole("link", { name: /Quản lý máy/ })).toBeTruthy();
 		// Every step is done (a machine, projects, sessions): no first steps.
 		expect(list.querySelector("[data-id=first-steps]")).toBeNull();
+		// "Hiệu quả" of every repository sits under "Liên hệ", one tap from the column.
+		const usage = within(list).getByRole("link", { name: "Hiệu quả" });
+		expect(usage.getAttribute("href")).toMatch(/^\/ai\/[^/]+\/usage$/);
 	});
 
 	it("a folder the machine keeps that nobody added never shows as a project by itself: its sessions wait in 'Chưa phân loại'", async () => {

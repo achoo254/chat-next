@@ -13,11 +13,11 @@
 // to update it. Loaded on demand with its own styles.
 import { useEffect, useState } from "react";
 import type { AiAccount, ProviderInfo, UsageReport } from "@achoo254/chat-proto/remote/remote";
-import { Link, paths } from "../../router.tsx";
+import { Link, navigate, paths } from "../../router.tsx";
 import { machineErrorText, unsupportedByMachine } from "../machine-errors.ts";
 import { useAccountList } from "../machine-profile.ts";
 import { PageHead } from "../page-head.tsx";
-import { aiName, useEntry, useHub, useLink } from "../use-machines.ts";
+import { aiName, useEntry, useHub, useLink, useMachineViews, useNow } from "../use-machines.ts";
 import { useMachinesCopy } from "../use-machines-copy.ts";
 import { ask, type WsLink } from "../workspace/ws-client.ts";
 import { UsageChart } from "./usage-chart.tsx";
@@ -49,10 +49,12 @@ export interface UsageViewProps {
 	readonly accounts?: readonly AiAccount[] | null;
 	/** The AIs the machine reports, for the accounts' names. */
 	readonly providers?: readonly ProviderInfo[];
+	/** The account's machines, to switch the page to another one's ledger; shown from two on. */
+	readonly machines?: readonly { readonly ref: string; readonly name: string }[];
 }
 
 /** The page over a machine's link (tests render it over a fake machine). */
-export function UsageView({ link, online, machine, machineName, ai, repoKey, accounts = null, providers = [] }: UsageViewProps) {
+export function UsageView({ link, online, machine, machineName, ai, repoKey, accounts = null, providers = [], machines = [] }: UsageViewProps) {
 	const t = useMachinesCopy();
 	const u = t.usage;
 	// Bumped to read the report again (a switch changed, the ledger was deleted, a hint arrived).
@@ -111,6 +113,16 @@ export function UsageView({ link, online, machine, machineName, ai, repoKey, acc
 	return (
 		<div className="mx-scroll" role="region" aria-label={u.title}>
 			<PageHead back={paths.machine(machine)} backLabel={t.back} title={u.title} subtitle={u.subtitle(scope, machineName)}>
+				{/* Each machine keeps its own ledger: the same scope on another machine. */}
+				{machines.length > 1 && (
+					<select className="input mx-usage-machine" aria-label={u.machine} title={machineName} value={machine} onChange={(event) => navigate(usagePath(event.target.value, repoKey))} data-id="usage-machine">
+						{machines.map((m) => (
+							<option key={m.ref} value={m.ref}>
+								{m.name}
+							</option>
+						))}
+					</select>
+				)}
 				{/* One repository's page: the way to every repository of the machine. */}
 				{repoKey !== "" && (
 					<Link to={usagePath(machine, "")} className="btn btn-sm mx-btn-ghost" data-id="usage-all-repos">
@@ -275,6 +287,7 @@ export default function UsageScreen({ machine, repoKey }: { machine: string; rep
 	const providers = state.info?.providers ?? [];
 	const accounts = useAccountList(link, state.machineAccounts, online, providers.some((p) => p.capabilities?.accounts === true));
 	const name = entry?.name ?? state.info?.name ?? machine;
+	const machines = useMachineViews(hub, useNow()).map((v) => ({ ref: v.entry.ref, name: v.entry.name }));
 	return (
 		<UsageView
 			link={link}
@@ -285,6 +298,7 @@ export default function UsageScreen({ machine, repoKey }: { machine: string; rep
 			repoKey={repoKey}
 			accounts={accounts.whole?.accounts ?? null}
 			providers={providers}
+			machines={machines}
 		/>
 	);
 }

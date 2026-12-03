@@ -29,6 +29,7 @@ import { useSidebarShells } from "./sidebar-shells.tsx";
 import { useDockLayouts } from "./session-tabs.tsx";
 import { useHub, useMachineViews, useNow, type MachineView } from "./use-machines.ts";
 import { useMachinesCopy } from "./use-machines-copy.ts";
+import { usagePath } from "./usage/usage-paths.ts";
 
 export { connText, rowLine } from "./session-row.tsx";
 export { matches, type Filter } from "./project-tree.ts";
@@ -236,6 +237,8 @@ export function SessionSidebar({ view }: { view: MachinesView }) {
 			drag: mark,
 		};
 	};
+	const onScreen = view.page === "usage" ? view.machine : current?.machine;
+	const usageMachine = (machines.find((m) => m.entry.ref === onScreen) ?? machines.find((m) => m.conn.kind === "on") ?? machines[0])?.entry.ref;
 	const directory = hub.directory();
 	// Every machine that can answer did: the account's progress (first-steps.tsx) can be told.
 	const settled = snapshot.status !== "loading" && !machines.some(isListLoading);
@@ -255,10 +258,17 @@ export function SessionSidebar({ view }: { view: MachinesView }) {
 				{machines.length > 0 && !(showSteps && progress.projects === 0) && <AddProject machines={machines} />}
 				<HeadMenu machines={machines} refreshProjects={() => store.refresh()} hostNote={hostNote} attention={blocked + outdated} manageCurrent={view.page === "machines" || view.page === "add"} />
 			</header>
-			<Link to={aiPaths.contacts} className="mx-contacts-link" current={view.page === "contacts"}>
+			<Link to={aiPaths.contacts} className="mx-side-link" current={view.page === "contacts"}>
 				<Icon name="users" small />
 				<span>{t.contacts.title}</span>
 			</Link>
+			{/* "Hiệu quả" of every repository: the machine on screen, else the first one online. */}
+			{usageMachine !== undefined && (
+				<Link to={usagePath(usageMachine, "")} className="mx-side-link" current={view.page === "usage" && view.key === ""} data-id="sidebar-usage">
+					<Icon name="database" small />
+					<span>{t.usage.open}</span>
+				</Link>
+			)}
 			{filter === "archived" && <p className="mx-archived-head">{t.sessions.archivedTitle(archived)}</p>}
 			<div className="mx-groups" ref={groups} onPointerDown={onPointerDown} data-dragging={drag !== null ? "" : undefined} aria-busy={directory.status === "loading" || snapshot.status === "loading"}>
 				{snapshot.status === "loading" && machines.length > 0 && (
