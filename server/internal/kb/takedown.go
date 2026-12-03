@@ -67,7 +67,8 @@ func (s *Service) TakeDown(ctx context.Context, operator int64, address, reason 
 	var out Takedown
 	err := s.writeLogged(ctx, OpContent, func(tx pgx.Tx, rec *recorder) error {
 		now := s.now()
-		err := tx.QueryRow(ctx, `SELECT d.id::text, d.owner_id, coalesce(v.title, d.title), d.is_public FROM kb.documents d `+sharedVersion+`
+		err := tx.QueryRow(ctx, `SELECT d.id::text, d.owner_id, coalesce(v.title, d.title), d.is_public FROM kb.documents d
+			LEFT JOIN LATERAL (SELECT x.title FROM kb.versions x WHERE x.document_id = d.id ORDER BY x.version DESC LIMIT 1) v ON true
 			WHERE `+where+` AND `+liveOwner+` FOR UPDATE OF d`, s.tenantID, arg, now).Scan(&out.DocumentID, &out.OwnerID, &out.Title, &out.WasPublic)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
