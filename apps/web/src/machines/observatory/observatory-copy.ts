@@ -167,6 +167,15 @@ export interface ObservatoryCopy {
 		readonly stepState: Readonly<Record<"idle" | "run" | "background" | "ok" | "err" | "unknown" | "cancelled", string>>;
 		readonly waitingFor: string;
 		readonly prompts: string;
+		/** The session's background tasks (background-tasks.tsx): shells Claude Code moved to the background, with how each ended. */
+		readonly background: {
+			readonly title: string;
+			readonly running: (n: number) => string;
+			readonly none: string;
+			readonly status: Readonly<Record<"run" | "ok" | "err" | "stopped" | "unknown", string>>;
+			readonly exit: (code: number) => string;
+			readonly more: (n: number) => string;
+		};
 	};
 	/** The event list beside the scene (event-feed.tsx). */
 	readonly feed: {
@@ -367,6 +376,14 @@ const vi: ObservatoryCopy = {
 		stepState: { idle: "–", run: "đang chạy", background: "đang chạy nền", ok: "đạt", err: "lỗi", unknown: "không rõ", cancelled: "đã huỷ" },
 		waitingFor: "Đang chờ quyền",
 		prompts: "Prompt trong phiên",
+		background: {
+			title: "Tác vụ chạy nền",
+			running: (n: number) => (n === 0 ? "" : `${n} đang chạy`),
+			none: "Phiên chưa chạy lệnh nào ở chế độ nền.",
+			status: { run: "đang chạy", ok: "xong", err: "lỗi", stopped: "đã dừng", unknown: "không rõ" },
+			exit: (code: number) => `mã ${code}`,
+			more: (n: number) => `và ${n} tác vụ cũ hơn`,
+		},
 	},
 	feed: {
 		title: "Sự kiện",
@@ -573,6 +590,14 @@ const en: ObservatoryCopy = {
 		stepState: { idle: "–", run: "running", background: "running in the background", ok: "passed", err: "failed", unknown: "unknown", cancelled: "cancelled" },
 		waitingFor: "Waiting for permission",
 		prompts: "Prompts in the session",
+		background: {
+			title: "Background tasks",
+			running: (n: number) => (n === 0 ? "" : `${n} running`),
+			none: "The session has run nothing in the background yet.",
+			status: { run: "running", ok: "done", err: "failed", stopped: "stopped", unknown: "unknown" },
+			exit: (code: number) => `exit ${code}`,
+			more: (n: number) => `and ${n} older`,
+		},
 	},
 	feed: {
 		title: "Events",
@@ -779,6 +804,14 @@ const zhCN: ObservatoryCopy = {
 		stepState: { idle: "–", run: "运行中", background: "后台运行中", ok: "通过", err: "失败", unknown: "未知", cancelled: "已取消" },
 		waitingFor: "等待授权",
 		prompts: "会话中的提示",
+		background: {
+			title: "后台任务",
+			running: (n: number) => (n === 0 ? "" : `${n} 个运行中`),
+			none: "此会话尚未在后台运行任何命令。",
+			status: { run: "运行中", ok: "完成", err: "失败", stopped: "已停止", unknown: "未知" },
+			exit: (code: number) => `退出码 ${code}`,
+			more: (n: number) => `另有 ${n} 个较早的任务`,
+		},
 	},
 	feed: {
 		title: "事件",

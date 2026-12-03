@@ -134,6 +134,25 @@
 .lm-feed .d.err { color: var(--lm-err); }
 .lm-feed .d.run { color: var(--lm-warn); }
 
+/* The background tasks (background-tasks.tsx): one row each, status dot · command · status · time. */
+.lm-bg { margin: 0; padding: 4px 0; list-style: none; font-family: var(--lm-mono); font-size: 12.5px; }
+.lm-bg-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 44px; gap: 8px; align-items: center; width: 100%; min-height: 32px; padding: 5px 12px; font: inherit; text-align: left; color: var(--lm-fg); background: transparent; border: 0; cursor: pointer; }
+.lm-bg-row:hover, .lm-bg-row[aria-pressed="true"] { background: #18202b; }
+.lm-bg-row:focus-visible { outline: 2px solid var(--lm-accent); outline-offset: -2px; }
+.lm-bg-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lm-muted); }
+.lm-bg-dot.run { background: var(--lm-warn); animation: lm-bg-pulse 1.6s ease-in-out infinite; }
+.lm-bg-dot.ok { background: var(--lm-ok); }
+.lm-bg-dot.err { background: var(--lm-err); }
+@keyframes lm-bg-pulse { 50% { opacity: 0.35; } }
+.lm-bg-what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm-bg-state { color: var(--lm-muted); white-space: nowrap; }
+.lm-bg-state.run { color: var(--lm-warn); }
+.lm-bg-state.ok { color: var(--lm-ok); }
+.lm-bg-state.err { color: var(--lm-err); }
+.lm-bg-time { text-align: right; color: var(--lm-muted); font-variant-numeric: tabular-nums; }
+.lm-bg-more { padding: 4px 12px 6px; color: var(--lm-muted); }
+.lm-bg-none { margin: 0; padding: 10px 12px; font-size: 13px; color: var(--lm-muted); }
+
 /* How to read the scene. */
 .lm-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 6px 24px; font-size: 12.5px; line-height: 1.5; color: var(--lm-muted); }
 .lm-legend b { font-weight: 500; color: var(--lm-fg); }
@@ -141,4 +160,5 @@
 @media (prefers-reduced-motion: reduce) {
 	.lm-bar i { animation: none; width: 100%; opacity: 0.4; }
 	.lm-feed li.is-fresh button { animation: none; }
+	.lm-bg-dot.run { animation: none; }
 }
