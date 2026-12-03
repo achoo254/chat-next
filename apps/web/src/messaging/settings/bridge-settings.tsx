@@ -177,6 +177,7 @@ function AccountCard({
 				</span>
 				<span className="grow br-text">
 					<b>{appName}</b>
+					{account.label !== "" && <small data-id="bridge-account-label">{t.account.label(account.label)}</small>}
 					<small className="br-status" data-state={account.status}>
 						<i aria-hidden="true" />
 						{t.account.status[account.status]}

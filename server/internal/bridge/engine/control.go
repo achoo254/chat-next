@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"app.local/server/internal/bridge"
@@ -193,6 +194,26 @@ func releaseAccount(ctx context.Context, tx pgx.Tx, id, holder int64) error {
 	return forgetOwnPhone(ctx, tx, holder, id)
 }
 
+// accountLabelLen is how many trailing characters of the account's id in the other app the
+// owner sees: enough to tell two of their accounts apart, too few to look the account up.
+const accountLabelLen = 4
+
+// accountLabel is the end of the account's id in the other app (a Telegram user id, a Zalo
+// uid). A released account (see releaseAccount) is labelled by the id it had. Empty when
+// the id is unknown.
+func accountLabel(ref string) string {
+	if rest, ok := strings.CutPrefix(ref, "released:"); ok {
+		if _, original, found := strings.Cut(rest, ":"); found {
+			ref = original
+		}
+	}
+	runes := []rune(ref)
+	if len(runes) > accountLabelLen {
+		runes = runes[len(runes)-accountLabelLen:]
+	}
+	return string(runes)
+}
+
 // Sources lists the apps this build can connect.
 func (e *Engine) Sources() []string {
 	out := make([]string, 0, len(e.adapters))
@@ -204,8 +225,11 @@ func (e *Engine) Sources() []string {
 
 // AccountView is an account of a user with its synced chats.
 type AccountView struct {
-	ID        int64
-	Source    string
+	ID     int64
+	Source string
+	// Label tells the owner which account of the other app this is without showing its id
+	// in full: the last characters of it (see accountLabel).
+	Label     string
 	Status    string
 	LastError string
 	Chats     []ChatView
@@ -238,13 +262,15 @@ type ChatView struct {
 
 // Accounts lists the accounts of owner.
 func (e *Engine) Accounts(ctx context.Context, owner int64) ([]AccountView, error) {
-	rows, err := e.db.pool.Query(ctx, `SELECT id, source, status, last_error, sync_state FROM external_accounts WHERE owner_id = $1 ORDER BY id`, owner)
+	rows, err := e.db.pool.Query(ctx, `SELECT id, source, external_ref, status, last_error, sync_state FROM external_accounts WHERE owner_id = $1 ORDER BY id`, owner)
 	if err != nil {
 		return nil, fmt.Errorf("bridge: list accounts: %w", err)
 	}
 	accounts, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (AccountView, error) {
 		var a AccountView
-		err := r.Scan(&a.ID, &a.Source, &a.Status, &a.LastError, &a.SyncState)
+		var ref string
+		err := r.Scan(&a.ID, &a.Source, &ref, &a.Status, &a.LastError, &a.SyncState)
+		a.Label = accountLabel(ref)
 		return a, err
 	})
 	if err != nil {

@@ -109,6 +109,7 @@ export const enBridge: BridgeCopy = {
 			stopped: "Disconnected; the chats stay read-only",
 		},
 		lastError: (text) => `Last error: ${text}`,
+		label: (tail) => `Account ID ending in ${tail}`,
 		reconnect: "Reconnect",
 	},
 	delivery: {

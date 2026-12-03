@@ -318,7 +318,7 @@ func (s *bridgeService) DisconnectBridgeAccount(ctx context.Context, req *connec
 }
 
 func accountMessage(a engine.AccountView) *appv1.BridgeAccount {
-	out := &appv1.BridgeAccount{Id: a.ID, Source: a.Source, LastError: a.LastError, Progress: &appv1.BridgeSyncProgress{
+	out := &appv1.BridgeAccount{Id: a.ID, Source: a.Source, Label: a.Label, LastError: a.LastError, Progress: &appv1.BridgeSyncProgress{
 		Conversations: int32(a.Progress.Conversations), ConversationsDone: int32(a.Progress.Done),
 		Messages: a.Progress.Messages, MessagesExpected: a.Progress.Expected,
 	}}
