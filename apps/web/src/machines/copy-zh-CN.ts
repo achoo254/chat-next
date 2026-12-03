@@ -125,6 +125,24 @@ export const zhCNMachines: MachinesCopy = {
 				excess: () => "",
 				fix: "给子代理精简的任务，并要求返回简短摘要。",
 			},
+			cacheMiss: {
+				name: "会话中缓存过期",
+				hint: (value) => `会话已 ${value} 次重新写入大上下文的缓存（暂停后缓存过期，或会话中途换了模型）。`,
+				excess: (cost) => `重新写入缓存比读取缓存多花 ≈ ${cost}。`,
+				fix: "长时间暂停后，先压缩或带摘要开新会话再继续；会话中不要更换模型或 MCP。",
+			},
+			subagentModel: {
+				name: "子代理用强模型做机械工作",
+				hint: (value) => `强模型上子代理的调用有 ${value} 只是读取、搜索或运行命令：给子代理换更轻的模型。`,
+				excess: (cost) => `这些子代理调用改用标准模型可省 ≈ ${cost}。`,
+				fix: "为查找类子代理设置标准或轻量模型（在代理定义中填写 model）。",
+			},
+			bigRead: {
+				name: "单次读入过多",
+				hint: (value) => `一次调用让上下文增加了 ${value} token：通常是整个文件、日志或很长的命令输出。`,
+				excess: (cost) => `多读入的部分在之后每次调用中都会再被读取，≈ ${cost}。`,
+				fix: "分段读取（offset/limit、grep、tail），截短长命令输出，或把大量读取交给返回摘要的子代理。",
+			},
 			unknown: { name: "其他建议", hint: (value) => value, excess: () => "", fix: "" },
 		},
 		outcome: {

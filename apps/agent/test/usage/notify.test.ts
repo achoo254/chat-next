@@ -43,7 +43,7 @@ function notifier(ledger: Ledger, opts: { now?: () => number; reach?: () => bool
 describe("hints for running sessions", () => {
   it("sends a rule's hint once per session, also after a restart", async () => {
     const dir = join(tempDir("usage-notify-"), "usage");
-    const ledger = await ledgerWith(dir, [call("s1", NOW - 20 * min, 100_000), call("s1", NOW - 5 * min, 350_000)], () => NOW);
+    const ledger = await ledgerWith(dir, [call("s1", NOW - 20 * min, 300_000), call("s1", NOW - 5 * min, 350_000)], () => NOW);
     const { n, sent } = notifier(ledger);
     expect(await n.check()).toHaveLength(1);
     expect(sent).toEqual([

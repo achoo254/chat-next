@@ -10,6 +10,9 @@ import { Ledger, LedgerUnreadable } from "../../src/usage/ledger.ts";
 import { REPORT_MAX_DAYS, ReportRangeError, p90, rangeOf, usageReport } from "../../src/usage/report.ts";
 import { usageReportBody } from "../../src/link/usage-link.ts";
 import { ruleSwitches } from "../../src/usage/rules.ts";
+
+// The fixture's jumps in context are not what these tests are about: "bigRead" has its own in rules.test.ts.
+const ON = ruleSwitches({ bigRead: false });
 import { tempDir } from "../harness.ts";
 
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute).getTime();
@@ -69,7 +72,7 @@ async function synthetic() {
 describe("the usage report", () => {
   it("adds up each repository and day as worked out by hand", async () => {
     const ledger = await synthetic();
-    const r = await usageReport(ledger, { from: "2026-11-03", to: "2026-11-04" }, ruleSwitches(undefined), at(6, 9));
+    const r = await usageReport(ledger, { from: "2026-11-03", to: "2026-11-04" }, ON, at(6, 9));
     expect(r.from).toBe("2026-11-03");
     expect(r.utcOffsetMinutes).toBe(-new Date(at(6, 9)).getTimezoneOffset());
     expect(r.days).toEqual([
@@ -115,7 +118,7 @@ describe("the usage report", () => {
 
   it("counts the calls of a session before the range for the rules", async () => {
     const ledger = await synthetic();
-    const r = await usageReport(ledger, { from: "2026-11-02", to: "2026-11-03" }, ruleSwitches(undefined), at(6, 9));
+    const r = await usageReport(ledger, { from: "2026-11-02", to: "2026-11-03" }, ON, at(6, 9));
     expect(r.suggestions.map((s) => [s.sessionId, s.turn, s.notifiedAt])).toEqual([
       ["s1", 1, 0],
       ["s2", 1, D1 + 10 * 60_000],
@@ -124,16 +127,16 @@ describe("the usage report", () => {
 
   it("keeps to one repository key, and to the rules switched on", async () => {
     const ledger = await synthetic();
-    const scratch = await usageReport(ledger, { from: "2026-11-03", to: "2026-11-04", repoKey: "scratch" }, ruleSwitches(undefined), at(6, 9));
+    const scratch = await usageReport(ledger, { from: "2026-11-03", to: "2026-11-04", repoKey: "scratch" }, ON, at(6, 9));
     expect(scratch.days.map((d) => [d.repoKey, d.day])).toEqual([["scratch", "2026-11-04"]]);
     expect(scratch.suggestions).toEqual([]);
-    const off = await usageReport(ledger, { from: "2026-11-03", to: "2026-11-04" }, ruleSwitches({ context: false }), at(6, 9));
+    const off = await usageReport(ledger, { from: "2026-11-03", to: "2026-11-04" }, ruleSwitches({ context: false, bigRead: false }), at(6, 9));
     expect(off.suggestions).toEqual([]);
   });
 
   it("sends numbers, rule codes, session ids, repository keys, model ids and days only", async () => {
     const ledger = await synthetic();
-    const r = await usageReport(ledger, { from: "2026-11-01", to: "2026-11-06" }, ruleSwitches(undefined), at(6, 9));
+    const r = await usageReport(ledger, { from: "2026-11-01", to: "2026-11-06" }, ON, at(6, 9));
     // A session keeps its folder on the machine, for what it left in git (outcomes.ts); the wire never carries it.
     const text = JSON.stringify(usageReportBody(r), (_k, v: unknown) => (typeof v === "bigint" ? Number(v) : v));
     for (const leak of ["/work/app", "/tmp/try", "/fake/a.jsonl"]) expect(text).not.toContain(leak);
@@ -167,6 +170,6 @@ describe("the usage report", () => {
     const dir = join(tempDir("usage-report-"), "usage");
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "index.json"), "{ broken");
-    await expect(usageReport(new Ledger(dir), { from: "2026-11-01", to: "2026-11-02" }, ruleSwitches(undefined), at(6, 9))).rejects.toThrow(LedgerUnreadable);
+    await expect(usageReport(new Ledger(dir), { from: "2026-11-01", to: "2026-11-02" }, ON, at(6, 9))).rejects.toThrow(LedgerUnreadable);
   });
 });

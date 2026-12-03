@@ -4201,6 +4201,17 @@ enum UsageRule {
   USAGE_RULE_MECHANICAL = 3;
   // Subagents carried more than half of the session's context.
   USAGE_RULE_SUBAGENTS = 4;
+  // tunelo 3.58.0+, experimental: a context of 100K or more written to the
+  // cache again (half of it or more) for the second time in a session, after
+  // its first call: the cache expired in a pause, or the model or tools
+  // changed mid-session.
+  USAGE_RULE_CACHE_MISS = 5;
+  // tunelo 3.58.0+, experimental: MECHANICAL over the session's subagent
+  // calls (subagents reading and searching on a strong model).
+  USAGE_RULE_SUBAGENT_MODEL = 6;
+  // tunelo 3.58.0+: one main-session call's context grew by more than 60K
+  // over the one before (a whole file, log or output read at once).
+  USAGE_RULE_BIG_READ = 7;
 }
 
 message UsageSuggestion {
@@ -4209,12 +4220,13 @@ message UsageSuggestion {
   string session_id = 2;
   string repo_key = 3;
   // The main-session call (from 1) at which the rule first held; for
-  // SUBAGENTS, the main-session calls made by then.
+  // SUBAGENTS and SUBAGENT_MODEL, the main-session calls made by then.
   uint32 turn = 4;
   // Unix milliseconds of that call.
   int64 at = 5;
   // CONTEXT: that call's context; TURNS: the session's main-session calls;
-  // MECHANICAL, SUBAGENTS: the share, per mille.
+  // MECHANICAL, SUBAGENTS, SUBAGENT_MODEL: the share, per mille; CACHE_MISS:
+  // the session's rewrites; BIG_READ: the growth of that call's context.
   uint64 value = 6;
   bool experimental = 7;
   // Unix milliseconds the hint went to devices; 0 when it did not (the
@@ -4224,7 +4236,10 @@ message UsageSuggestion {
   // dollars (an estimate); 0 when unknown. CONTEXT: cache reads of every
   // main-session call's context above 300K; TURNS: the calls after the 300th;
   // MECHANICAL: the mechanical calls on a strong model against the AI's
-  // standard model; SUBAGENTS: 0.
+  // standard model; SUBAGENTS: 0. tunelo 3.58.0+: SUBAGENT_MODEL as
+  // MECHANICAL; CACHE_MISS: each rewrite's cache write above the price of
+  // reading it; BIG_READ: the growth above 60K read again by every later
+  // main-session call.
   double excess_usd = 9;
 }
 

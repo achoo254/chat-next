@@ -124,8 +124,8 @@ describe("sessions and switches", () => {
   });
 
   it("runs only the rules switched on; unset switches keep the defaults", () => {
-    expect(ruleSwitches(undefined)).toEqual({ context: true, turns: true, mechanical: true, subagents: true });
-    expect(ruleSwitches({ context: false, bogus: false })).toEqual({ context: false, turns: true, mechanical: true, subagents: true });
+    expect(ruleSwitches(undefined)).toEqual({ context: true, turns: true, mechanical: true, subagents: true, cacheMiss: true, subagentModel: true, bigRead: true });
+    expect(ruleSwitches({ context: false, bogus: false })).toEqual({ context: false, turns: true, mechanical: true, subagents: true, cacheMiss: true, subagentModel: true, bigRead: true });
     const turns = [call(0, 400_000), ...Array.from({ length: 300 }, (_, i) => call(1 + i, 1))];
     expect(rules(turns).map((s) => s.rule)).toEqual(["context", "turns"]);
     expect(rules(turns, ruleSwitches({ context: false })).map((s) => s.rule)).toEqual(["turns"]);
@@ -134,5 +134,66 @@ describe("sessions and switches", () => {
   it("gives numbers, a rule code and the session id; the folder only for its repository key", () => {
     const [s] = rules([call(0, 400_000, { tools: ["Bash"] })]);
     expect(Object.keys(s ?? {}).sort()).toEqual(["at", "cwd", "excessUsd", "experimental", "provider", "rule", "sessionId", "turn", "value"]);
+  });
+});
+
+describe("the cache of a large context written again (experimental)", () => {
+  // A call whose context sits in the cache (read), or was written to it again.
+  const read = (n: number, ctx: number) => call(n, 0, { input: 10, cacheRead: ctx - 10 });
+  const rewrite = (n: number, ctx: number, extra: Partial<Turn> = {}) => call(n, 0, { input: 10, cacheRead: Math.round(ctx * 0.3), cacheWrite: ctx - 10 - Math.round(ctx * 0.3), ...extra });
+
+  it("fires at the second rewrite of a context of 100K or more; the session's first call never counts", () => {
+    expect(USAGE_RULES.cacheMiss).toMatchObject({ minContext: 100_000, minShare: 0.5, minRewrites: 2, experimental: true });
+    expect(only("cacheMiss", [rewrite(0, 200_000), read(1, 200_000), rewrite(60, 200_000)])).toEqual([]);
+    const fired = only("cacheMiss", [read(0, 150_000), rewrite(60, 150_000), read(61, 150_000), rewrite(180, 160_000), rewrite(300, 170_000)]);
+    expect(fired).toEqual([expect.objectContaining({ turn: 4, at: T0 + 180 * 60_000, value: 3, experimental: true })]);
+  });
+
+  it("leaves small contexts, mostly-read calls and subagents out", () => {
+    expect(only("cacheMiss", [read(0, 10), rewrite(1, 90_000), rewrite(2, 90_000)])).toEqual([]);
+    const mostlyRead = (n: number) => call(n, 0, { input: 10, cacheRead: 150_000, cacheWrite: 50_000 });
+    expect(only("cacheMiss", [read(0, 10), mostlyRead(1), mostlyRead(2)])).toEqual([]);
+    expect(only("cacheMiss", [read(0, 10), rewrite(1, 200_000, { subagent: true, agentId: "a" }), rewrite(2, 200_000, { subagent: true, agentId: "a" })])).toEqual([]);
+  });
+
+  it("costs the cache writes above the price of reading them", () => {
+    const [s] = only("cacheMiss", [read(0, 10), rewrite(1, 200_000), rewrite(2, 200_000)]);
+    expect(s?.excessUsd).toBeGreaterThan(0);
+  });
+});
+
+describe("subagents on a strong model for mechanical work (experimental)", () => {
+  const sub = (n: number, model: string, tools = ["Grep"]) => call(n, 20_000, { subagent: true, agentId: "a", model, tools, output: 100 });
+
+  it("fires at the 30th strong subagent call when 75% are mechanical; the turn is the main calls made by then", () => {
+    const main = [call(0, 1000), call(10, 1000)];
+    expect(only("subagentModel", [...main, ...Array.from({ length: 29 }, (_, i) => sub(i + 1, "claude-opus-4-x"))])).toEqual([]);
+    const fired = only("subagentModel", [...main, ...Array.from({ length: 30 }, (_, i) => sub(i + 1, "claude-opus-4-x"))]);
+    expect(fired).toEqual([expect.objectContaining({ turn: 2, value: 1000, experimental: true })]);
+    expect(fired[0]?.excessUsd).toBeGreaterThan(0);
+  });
+
+  it("stays quiet for subagents on a standard model, or doing real work", () => {
+    expect(only("subagentModel", [call(0, 1000), ...Array.from({ length: 40 }, (_, i) => sub(i + 1, "claude-sonnet-x"))])).toEqual([]);
+    expect(only("subagentModel", [call(0, 1000), ...Array.from({ length: 40 }, (_, i) => sub(i + 1, "claude-opus-4-x", ["Edit"]))])).toEqual([]);
+  });
+});
+
+describe("one call reading too much at once", () => {
+  it("fires when a main call's context grows by more than 60K over the one before", () => {
+    expect(USAGE_RULES.bigRead.maxGrowth).toBe(60_000);
+    expect(only("bigRead", [call(0, 20_000), call(1, 80_000), call(2, 140_000)])).toEqual([]);
+    const fired = only("bigRead", [call(0, 20_000), call(1, 40_000), call(2, 120_000), call(3, 125_000)]);
+    expect(fired).toEqual([expect.objectContaining({ turn: 3, value: 80_000, experimental: false })]);
+  });
+
+  it("ignores a drop (compact) and subagent calls", () => {
+    expect(only("bigRead", [call(0, 200_000), call(1, 20_000), call(2, 70_000)])).toEqual([]);
+    expect(only("bigRead", [call(0, 20_000), call(1, 500_000, { subagent: true, agentId: "a" }), call(2, 30_000)])).toEqual([]);
+  });
+
+  it("costs the growth above 60K read again by every later main call", () => {
+    const [s] = only("bigRead", [call(0, 20_000), call(1, 120_000), call(2, 121_000), call(3, 122_000)]);
+    expect(s?.excessUsd).toBeGreaterThan(0);
   });
 });

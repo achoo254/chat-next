@@ -125,6 +125,24 @@ export const enMachines: MachinesCopy = {
 				excess: () => "",
 				fix: "Give subagents tight tasks and ask for a short summary back.",
 			},
+			cacheMiss: {
+				name: "Cache expired mid-session",
+				hint: (value) => `The session wrote a large context to the cache again ${value} times (the cache expired after a pause, or the model changed mid-session).`,
+				excess: (cost) => `Writing the cache again cost ≈ ${cost} more than reading it.`,
+				fix: "After a long pause, compact or open a new session with a summary before going on; keep the model and MCP servers the same within a session.",
+			},
+			subagentModel: {
+				name: "Subagents on a strong model for mechanical work",
+				hint: (value) => `${value} of the subagents' calls on a strong model only read, searched or ran commands: give subagents a lighter model.`,
+				excess: (cost) => `The standard model would have cost ≈ ${cost} less for these subagent calls.`,
+				fix: "Set a standard or light model for lookup subagents (the model field of the agent's definition).",
+			},
+			bigRead: {
+				name: "One call read too much",
+				hint: (value) => `One call grew the context by ${value} tokens: usually a whole file, log or long command output.`,
+				excess: (cost) => `The excess was read again by every later call, ≈ ${cost}.`,
+				fix: "Read in parts (offset/limit, grep, tail), trim long command output, or hand big reads to a subagent that returns a summary.",
+			},
 			unknown: { name: "Other suggestion", hint: (value) => value, excess: () => "", fix: "" },
 		},
 		outcome: {
