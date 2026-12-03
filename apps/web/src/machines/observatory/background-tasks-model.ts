@@ -3,7 +3,7 @@
 // station flag `background`), with how it ended. Its end is the machine's
 // `shell_finished` for that call (Claude Code's notice that the shell ended,
 // docs/observatory-wire.md section 3): `label` its status (`completed`,
-// `failed`, `killed`…), `number` its exit code, `flag` true for exit code 0,
+// `failed`, `killed`, `stopped`…), `number` its exit code, `flag` true for exit code 0,
 // false for a failure or a stop, unset when unknown. One with no end STALE_MS
 // after it started reads unknown, as the Git · CI/CD pipeline does.
 import { FLAG } from "./call-history.ts";
@@ -33,11 +33,11 @@ export interface BackgroundTask {
 
 /** Calls that never ran: denied, or blocked by a hook. */
 const NOT_RUN = new Set(["permission_denied", "hook_block"]);
-/** The status Claude Code gives a shell that was stopped. */
-const KILLED = "killed";
+/** The statuses Claude Code gives a shell that did not run to its end: killed, or stopped (TaskStop, a timeout, the session closing). */
+const STOPPED = new Set(["killed", "stopped"]);
 
 function endStatus(e: Extract<LiveMapEvent, { kind: "lifecycle" }>): BackgroundStatus {
-	if (e.label === KILLED) return "stopped";
+	if (STOPPED.has(e.label)) return "stopped";
 	return e.flag === undefined ? "unknown" : e.flag ? "ok" : "err";
 }
 

@@ -128,7 +128,7 @@ cache_write_tokens=9, cost_usd_estimate=10, has_cost=11, git_ops=12, session_eve
   công tắc: khi đã tắt, agent không ghi thêm dòng nào).
 - `shell_finished`: một lệnh shell chạy nền (cờ `background`) đã kết thúc. Claude Code báo việc này bằng một prompt `<task-notification>`; bộ lọc chỉ giữ
   `tool-use-id`, `status` và mã thoát trong `<summary>` (trường dẫn xuất `task_tool_use_id`, `task_status`, `task_exit_code`), không giữ câu lệnh. `tool_use_id` là
-  lời gọi đã chạy nền, `label` là trạng thái (`completed`, `failed`, `killed`…), `number` là mã thoát nếu biết, `flag` là `true` khi mã thoát 0, `false` khi
+  lời gọi đã chạy nền, `label` là trạng thái (`completed`, `failed`, `killed`, `stopped` khi bị TaskStop, hết giờ chờ hay phiên đóng…; thiết bị đọc `killed` và `stopped` là "đã dừng"), `number` là mã thoát nếu biết, `flag` là `true` khi mã thoát 0, `false` khi
   lỗi hoặc bị dừng, không đặt khi không rõ. Khoá trùng theo `tool_use_id`. Đường ống Git · CI/CD hiện bước của lời gọi chạy nền là "chạy nền" (không ✓) tới khi có
   `shell_finished` của nó, quá 45 phút không có thì "không rõ".
 - Một dòng được ghi lại y hệt (đọc lại spool, nguồn thứ hai) không gửi sự kiện mới. Agent nhớ bản gửi cuối của 2 000 dòng gần nhất mỗi phiên; dòng cũ hơn ghi lại
