@@ -182,27 +182,32 @@ func (e *Engine) saveLogin(ctx context.Context, owner int64, source string, step
 
 // releaseAccount gives up a disconnected account's claim on the account in the other
 // app, so another user who signed in to it can connect it. The row stays with its owner,
-// and so do the read-only chats kept on it; its external id is set aside (the "released:"
-// prefix with the row's id keeps it unique) and no longer names the account. The owner's
+// and so do the read-only chats kept on it; its external id is set aside (releasedRefPrefix
+// and the row's id keep it unique) and no longer names the account. The owner's
 // phone number came from that account: they can no longer be found by it.
 func releaseAccount(ctx context.Context, tx pgx.Tx, id, holder int64) error {
 	if _, err := tx.Exec(ctx, `
-		UPDATE external_accounts SET external_ref = 'released:' || id || ':' || external_ref, updated_at = now()
-		WHERE id = $1`, id); err != nil {
+		UPDATE external_accounts SET external_ref = $2 || id || ':' || external_ref, updated_at = now()
+		WHERE id = $1`, id, releasedRefPrefix); err != nil {
 		return fmt.Errorf("bridge: release account: %w", err)
 	}
 	return forgetOwnPhone(ctx, tx, holder, id)
 }
 
+// releasedRefPrefix starts the external id of a released account: the prefix, the row's
+// id, ":", then the id the account had (see releaseAccount and accountLabel).
+const releasedRefPrefix = "released:"
+
 // accountLabelLen is how many trailing characters of the account's id in the other app the
-// owner sees: enough to tell two of their accounts apart, too few to look the account up.
+// owner sees: enough to tell their accounts apart in practice (two ids rarely share their
+// last four characters), too few to look the account up.
 const accountLabelLen = 4
 
 // accountLabel is the end of the account's id in the other app (a Telegram user id, a Zalo
 // uid). A released account (see releaseAccount) is labelled by the id it had. Empty when
 // the id is unknown.
 func accountLabel(ref string) string {
-	if rest, ok := strings.CutPrefix(ref, "released:"); ok {
+	if rest, ok := strings.CutPrefix(ref, releasedRefPrefix); ok {
 		if _, original, found := strings.Cut(rest, ":"); found {
 			ref = original
 		}
