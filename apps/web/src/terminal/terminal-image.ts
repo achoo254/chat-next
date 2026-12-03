@@ -55,3 +55,11 @@ export function pastedFiles(clipboard: Pick<DataTransfer, "files" | "getData"> |
 	if (clipboard === null || clipboard.getData("text/plain") !== "") return [];
 	return [...clipboard.files];
 }
+
+/**
+ * Ctrl+V (or Ctrl+Shift+V) on a desktop that is not a Mac. xterm would turn it into ^V for the program and cancel
+ * the browser's paste, so a pasted image never reached the dock; the terminal lets this key through instead.
+ */
+export function isBrowserPasteKey(event: Pick<KeyboardEvent, "type" | "ctrlKey" | "altKey" | "metaKey" | "code">): boolean {
+	return event.type === "keydown" && event.ctrlKey && !event.altKey && !event.metaKey && event.code === "KeyV";
+}

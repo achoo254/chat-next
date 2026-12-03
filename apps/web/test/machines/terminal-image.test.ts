@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pastedFiles, pathInput } from "../../src/terminal/terminal-image.ts";
+import { isBrowserPasteKey, pastedFiles, pathInput } from "../../src/terminal/terminal-image.ts";
 
 describe("an image's saved path, typed into the terminal", () => {
 	it("goes as a bracketed paste when the program asked for one, then a space", () => {
@@ -25,5 +25,20 @@ describe("files on a paste into the terminal", () => {
 		expect(pastedFiles(clip("cell", [png]))).toEqual([]);
 		expect(pastedFiles(clip("hello", []))).toEqual([]);
 		expect(pastedFiles(null)).toEqual([]);
+	});
+});
+
+describe("the Ctrl+V key in the terminal", () => {
+	const key = (over: Partial<Parameters<typeof isBrowserPasteKey>[0]>) => ({ type: "keydown", ctrlKey: true, altKey: false, metaKey: false, code: "KeyV", ...over });
+
+	it("is left to the browser's paste", () => {
+		expect(isBrowserPasteKey(key({}))).toBe(true);
+	});
+
+	it("is not taken for other keys, Alt, ⌘ or a key release", () => {
+		expect(isBrowserPasteKey(key({ code: "KeyC" }))).toBe(false);
+		expect(isBrowserPasteKey(key({ altKey: true }))).toBe(false);
+		expect(isBrowserPasteKey(key({ metaKey: true }))).toBe(false);
+		expect(isBrowserPasteKey(key({ type: "keyup" }))).toBe(false);
 	});
 });

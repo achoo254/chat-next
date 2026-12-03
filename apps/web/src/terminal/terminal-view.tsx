@@ -34,6 +34,7 @@ import { showCursorWithoutFocus } from "./terminal-cursor.ts";
 import { TerminalLoading } from "./terminal-loading.tsx";
 import { OpeningGate } from "./terminal-opening.ts";
 import { PreviewCover } from "./terminal-preview.ts";
+import { isBrowserPasteKey } from "./terminal-image.ts";
 import { copyWithContext, rememberCopy } from "../advisor/advisor-context.tsx";
 
 /** Output smaller than this is written at once. */
@@ -421,6 +422,8 @@ export function TerminalView({ link, session, focused, touch, label, latestLabel
 						return false;
 					}
 				}
+				// Ctrl+V is the browser's paste, not ^V for the program: the paste event carries an image or the text.
+				if (isBrowserPasteKey(event)) return false;
 				return !(event.type === "keydown" && shortcut(event));
 			});
 			const observer = new ResizeObserver(fitSoon);
