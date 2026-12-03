@@ -104,6 +104,7 @@ export const zhCNBridge: BridgeCopy = {
 			stopped: "已断开连接，聊天保持只读",
 		},
 		lastError: (text) => `最近的错误：${text}`,
+		label: (tail) => `账号 ID 尾号 ${tail}`,
 		reconnect: "重新连接",
 	},
 	delivery: {

@@ -45,6 +45,18 @@ describe("connecting an app", () => {
 		expect(fixture.bridge.calls).toEqual(["start:telegram", "continue:phone", "continue:code", "continue:password"]);
 	});
 
+	it("tells which account of the app is connected by the end of its id, and nothing when that is unknown", async () => {
+		const fixture = new ChatFixture();
+		fixture.bridge.seedTwoWay(9);
+		fixture.bridge.accounts = fixture.bridge.accounts.flatMap((a) => [a, { ...a, id: 3n, label: "" }]);
+		renderMessaging(fixture, "/settings/bridge");
+		await waitFor(() => expect(document.querySelectorAll('[data-id="bridge-account"]')).toHaveLength(2), LONG);
+		const [tagged, untagged] = Array.from(document.querySelectorAll<HTMLElement>('[data-id="bridge-account"]'));
+		if (!tagged || !untagged) throw new Error("want two account cards");
+		expect(within(tagged).getByText("Tài khoản có ID kết thúc bằng 5678")).toBeTruthy();
+		expect(untagged.querySelector('[data-id="bridge-account-label"]')).toBeNull();
+	});
+
 	it("says a wrong code is wrong and keeps the step open", async () => {
 		const fixture = new ChatFixture();
 		await openPage(fixture);
