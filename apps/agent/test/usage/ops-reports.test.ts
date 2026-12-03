@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { ConfigStore } from "../../src/config.ts";
 import { MachineApiError } from "../../src/machine-api.ts";
 import type { QuotaPoint } from "../../src/usage/ledger.ts";
-import { change, dailyText, digestNumbers, fillsAt, maskedEmail, repoLabel, short, weeklyText } from "../../src/usage/ops-digest-text.ts";
+import { change, dailyText, digestNumbers, fillsAt, maskedEmail, repoLabel, short, weekAhead, weeklyText } from "../../src/usage/ops-digest-text.ts";
 import { OpsReports, type OpsPoster, opsAccountKey } from "../../src/usage/ops-reports.ts";
 import type { DayRow, ReportQuery, ReportSession, UsageReportData } from "../../src/usage/report.ts";
 import { tempDir } from "../harness.ts";
@@ -215,6 +215,35 @@ describe("the plan usage warnings", () => {
     again.ops.quotaRead(reading(90));
     await flush();
     expect(again.sent).toEqual([]);
+  });
+
+  it("warn once, early, when the 7-day window runs 15 points ahead of an even pace", async () => {
+    const now = at(27, 10);
+    // Two days into the window: the even pace is 28.6%.
+    const resets = now + 5 * 24 * H;
+    const { ops, sent } = setup({ now: () => now });
+    const reading = (u: number) => ({ profile: "", accountKey: "0123456789abcdef", accountName: "Claude", accountEmail: "", usage: { sevenDay: { utilization: u, resetsAt: resets } } });
+    ops.quotaRead(reading(43));
+    await flush();
+    expect(sent).toEqual([]);
+    ops.quotaRead(reading(50));
+    await flush();
+    ops.quotaRead(reading(60));
+    await flush();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ kind: "quota", key: `0123456789abcdef:7dpace:${Math.round(resets / 60_000) * 60}` });
+    expect(sent[0]?.text).toContain("Hạn mức 7 ngày của Claude đang dùng nhanh: đã 50%, nhịp đều tới giờ là 29%. Theo nhịp này sẽ hết khoảng");
+    // The 80% warning is its own, once.
+    ops.quotaRead(reading(81));
+    await flush();
+    expect(sent.map((x) => x.key.split(":")[1])).toEqual(["7dpace", "7d"]);
+  });
+
+  it("tells the even share and when the window fills, only when ahead", () => {
+    const resets = 7 * 24 * H;
+    expect(weekAhead(40, resets, 2 * 24 * H)).toBeNull();
+    expect(weekAhead(60, resets, 2 * 24 * H)).toEqual({ even: (100 * 2) / 7, fillsAt: (2 * 24 * H * 100) / 60 });
+    expect(weekAhead(50, resets, resets)).toBeNull();
   });
 
   it("warn once when the 5-hour window fills before it resets", async () => {
