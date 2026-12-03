@@ -74,6 +74,14 @@ function show(node: ReactNode, api: KbApi, override: Partial<KbStatus> = {}) {
 	);
 }
 
+// The editor in the frame says it is ready. The page listens from an effect that runs after the
+// frame is in the page, and a slow runner can show the frame first: a "ready" said at that moment
+// reaches no one, so a test says it until the page answers. The real editor says it only once it
+// has loaded, long after the page listens.
+function saysReady(editor: Window) {
+	window.dispatchEvent(new MessageEvent("message", { data: { type: "document:ready" }, origin: OFFICE, source: editor }));
+}
+
 afterEach(() => {
 	vi.unstubAllGlobals();
 	document.body.replaceChildren();
@@ -151,8 +159,11 @@ describe("an Office file", () => {
 		}) as typeof editor.postMessage);
 		const reply = (data: unknown) => window.dispatchEvent(new MessageEvent("message", { data, origin: OFFICE, source: editor }));
 
-		reply({ type: "document:ready" });
-		await waitFor(() => expect(sent.map((m) => m.type)).toEqual(["document:open-buffer"]));
+		await waitFor(() => {
+			// Said until the page hears it (see saysReady); the page opens the file once.
+			saysReady(editor);
+			expect(sent.map((m) => m.type)).toEqual(["document:open-buffer"]);
+		});
 		expect(sent[0]?.payload).toMatchObject({ fileName: "Kế hoạch.docx", readonly: false });
 		reply({ type: "document:opened", id: sent[0]?.id, payload: {} });
 		const save = await screen.findByRole("button", { name: "Lưu phiên bản mới" });
@@ -199,8 +210,11 @@ describe("an Office file", () => {
 		const editor = frame.contentWindow;
 		if (editor === null) throw new Error("no frame window");
 		const post = vi.spyOn(editor, "postMessage").mockImplementation(() => undefined);
-		window.dispatchEvent(new MessageEvent("message", { data: { type: "document:ready" }, origin: OFFICE, source: editor }));
-		await waitFor(() => expect(post).toHaveBeenCalled());
+		await waitFor(() => {
+			saysReady(editor);
+			expect(post).toHaveBeenCalled();
+		});
+		expect(post).toHaveBeenCalledTimes(1);
 		expect((post.mock.calls[0]?.[0] as { payload: { readonly: boolean } }).payload.readonly).toBe(true);
 		expect(screen.queryByRole("button", { name: "Lưu phiên bản mới" })).toBeNull();
 	});

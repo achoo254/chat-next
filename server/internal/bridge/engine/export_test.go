@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -33,3 +34,11 @@ func (e *Engine) OutboxHeadIDs(ctx context.Context, accountID int64) ([]int64, e
 	}
 	return ids, nil
 }
+
+// RecordMessageKey records the key of message msg of conversation conv as Chat's message seq of chatID.
+func RecordMessageKey(ctx context.Context, q querier, account int64, conv, msg string, chatID, seq int64) error {
+	return insertMessage(ctx, q, messageKey{account, conv, msg}, chatID, seq, 1, "")
+}
+
+// IsMessageKeyTaken reports the error of a key already recorded for another Chat message.
+func IsMessageKeyTaken(err error) bool { return errors.Is(err, errMessageKeyTaken) }
