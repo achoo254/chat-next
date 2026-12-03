@@ -52,8 +52,7 @@ export function MetricsChart({
 	const anchor = cur !== null && (prev === null || hoverX === null || Math.abs(cur.cx - hoverX) <= Math.abs(prev.cx - hoverX)) ? cur : prev;
 	const dayText = (start: string, p: ChartPoint) => {
 		const d = dayAfter(start, p.day);
-		if (d === null) return "";
-		return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(d.year, d.month - 1, d.day)));
+		return d === null ? "" : `${String(d.day).padStart(2, "0")}/${String(d.month).padStart(2, "0")}`;
 	};
 
 	return (
