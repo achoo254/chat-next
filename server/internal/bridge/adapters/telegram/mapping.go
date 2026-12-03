@@ -101,9 +101,11 @@ func participantUser(u *tg.User, self int64) bridge.Participant {
 	return p
 }
 
-// participantOf finds who a peer is. A user Telegram did not send along is
-// still a person (named by their id, flagged NameUnknown: updates in short
-// form carry no users); a channel stands for itself.
+// participantOf finds who a peer is. A user, group or channel Telegram did not
+// send along is still itself (named by its id, flagged NameUnknown: updates in
+// short form carry no users). A peer that cannot be read (none, or a kind this
+// code does not know) has no ID: callers leave it out or fall back to another
+// peer, so such senders are never filed under one person shared by all of them.
 func (b *peerBook) participantOf(p tg.PeerClass, self int64) bridge.Participant {
 	switch v := p.(type) {
 	case *tg.PeerUser:
@@ -122,16 +124,19 @@ func (b *peerBook) participantOf(p tg.PeerClass, self int64) bridge.Participant 
 		if c := b.chats[v.ChatID]; c != nil {
 			return bridge.Participant{ID: id, Name: c.Title}
 		}
+		return bridge.Participant{ID: id, Name: "Telegram group", NameUnknown: true}
 	}
-	return bridge.Participant{ID: "unknown", Name: "?"}
+	return bridge.Participant{}
 }
 
-// sender is who sent a message: the sender Telegram names, otherwise the
-// person on the other side of a private chat (or the owner for their own
-// messages), otherwise the channel the post is in.
+// sender is who sent a message: the sender Telegram names (when it can be
+// read), otherwise the person on the other side of a private chat (or the owner
+// for their own messages), otherwise the group or channel the message is in.
 func (b *peerBook) sender(m *tg.Message, self int64) bridge.Participant {
 	if from, ok := m.GetFromID(); ok {
-		return b.participantOf(from, self)
+		if p := b.participantOf(from, self); p.ID != "" {
+			return p
+		}
 	}
 	if peer, ok := m.PeerID.(*tg.PeerUser); ok {
 		if m.Out {

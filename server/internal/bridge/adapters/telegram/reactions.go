@@ -51,6 +51,9 @@ func (b *peerBook) mapReactions(conv string, msgID int, mr *tg.MessageReactions,
 		if pr.My {
 			from = owner
 		}
+		if from.ID == "" {
+			continue // someone Telegram names in a way that cannot be read
+		}
 		if from.IsSelf && !out.OwnerKnown {
 			continue
 		}

@@ -18,7 +18,9 @@ func (b *peerBook) mapService(s *tg.MessageService, self int64) (bridge.Message,
 	}
 	from := b.participantOf(s.PeerID, self)
 	if f, ok := s.GetFromID(); ok {
-		from = b.participantOf(f, self)
+		if p := b.participantOf(f, self); p.ID != "" {
+			from = p
+		}
 	} else if s.Out {
 		from = bridge.Participant{ID: strconv.FormatInt(self, 10), IsSelf: true, Name: "me"}
 	}
