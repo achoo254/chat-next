@@ -71,6 +71,11 @@ func (a *Adapter) EditMessage(context.Context, bridge.Account, bridge.EditReques
 	return fmt.Errorf("%w: Zalo messages cannot be edited from Chat", bridge.ErrNotAllowed)
 }
 
+// zaloRecallTooOld is Zalo's answer to recalling a message it no longer lets be recalled:
+// on the production account every recall refused with it was of a message about two days
+// old, while those of a few hours went through.
+const zaloRecallTooOld = "112"
+
 // DeleteMessages implements bridge.Sender: it recalls, for everyone, messages the
 // owner sent to one person or into a group, through the account's listening sidecar (src/undo.mjs).
 // The engine only asks for messages the owner sent. Recalling a message already
@@ -112,8 +117,12 @@ func (a *Adapter) DeleteMessages(ctx context.Context, acct bridge.Account, d bri
 		if ev.Ev != evSendError {
 			errCode = "unclear"
 		}
-		_, err = sendError(errCode, safeCode(string(ev.ZaloCode)))
-		a.logger.Warn("zalo recall failed", "code", errCode, "zalo_code", safeCode(string(ev.ZaloCode)))
+		zaloCode := safeCode(string(ev.ZaloCode))
+		a.logger.Warn("zalo recall failed", "code", errCode, "zalo_code", zaloCode)
+		if errCode == "refused" && zaloCode == zaloRecallTooOld {
+			return fmt.Errorf("%w: Zalo recalls only recent messages; this one stays in Zalo (code %s)", bridge.ErrNotAllowed, zaloCode)
+		}
+		_, err = sendError(errCode, zaloCode)
 		return err
 	}
 	return nil
