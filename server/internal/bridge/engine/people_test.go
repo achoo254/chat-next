@@ -82,8 +82,10 @@ func TestAPersonTheOtherAppHasShownCanBeAddedAndRestrictedFromChat(t *testing.T)
 	e := newEnv(t)
 	ctx := context.Background()
 	conv := e.group("g1")
-	e.fake.AddHistory("g1", e.msg("m1", lan, "tin 1", 1), e.msg("m2", bridge.Participant{ID: "77", Name: "Dũng"}, "tin 2", 2))
-	e.fake.SetMembers("g1", false)
+	dung := bridge.Participant{ID: "77", Name: "Dũng"}
+	e.fake.AddHistory("g1", e.msg("m1", lan, "tin 1", 1), e.msg("m2", dung, "tin 2", 2))
+	// the app lists the people who wrote, as a real group would: its members are read right after the import
+	e.fake.SetMembers("g1", false, bridge.Member{Participant: lan}, bridge.Member{Participant: dung})
 	eng, chatID := e.enableWith(conv)
 	e.waitTexts(chatID, []string{"tin 1", "tin 2"})
 	e.eventually(func() bool { return e.backfillDone(chatID) }, func() string { return "backfill not done" })
@@ -108,16 +110,22 @@ func TestAPersonTheOtherAppHasShownCanBeAddedAndRestrictedFromChat(t *testing.T)
 	if err := eng.AddMember(ctx, e.owner, e.account, "g1", "88"); err != nil {
 		t.Fatal(err)
 	}
-	e.eventually(func() bool { return len(e.fake.Members("g1")) == 1 }, func() string { return "the person was not added" })
-	e.waitMembers(chatID, "Người 88:member")
+	e.eventually(func() bool { return len(e.fake.Members("g1")) == 3 }, func() string { return "the person was not added" })
+	e.waitMembers(chatID, "Dũng:member", "Lan:member", "Người 88:member")
 	// restricted from Chat: no media, no pins
-	dungID := e.memberUser(chatID, "Người 88")
+	giangID := e.memberUser(chatID, "Người 88")
 	perms := uint32(appv1.ChatPermission_CHAT_PERMISSION_SEND_MESSAGES)
-	if _, err := e.chat.SetMemberPermissions(ctx, e.owner, chatID, dungID, perms); err != nil {
+	if _, err := e.chat.SetMemberPermissions(ctx, e.owner, chatID, giangID, perms); err != nil {
 		t.Fatal(err)
 	}
 	e.eventually(func() bool { return len(e.fake.MemberCalls()) == 2 }, func() string { return fmt.Sprint(e.fake.MemberCalls()) })
-	if got := e.fake.Members("g1")[0].Perms; got == nil || !got.Send || got.Media || got.Pin {
+	var got *bridge.Perms
+	for _, m := range e.fake.Members("g1") {
+		if m.Participant.ID == "88" {
+			got = m.Perms
+		}
+	}
+	if got == nil || !got.Send || got.Media || got.Pin {
 		t.Fatalf("the other app has the restriction %+v, want send only", got)
 	}
 }
