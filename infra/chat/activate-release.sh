@@ -123,12 +123,14 @@ share() {
 		"https://$SHARE_HOST/l/smokeprobe")" = 404 ]
 }
 
-# The default server closes the connection on an unknown Host (444: curl
-# gets no answer, code 000). A miss is a warning: it does not touch chat.
+# The default server closes an https connection for an unknown Host (444:
+# curl gets no answer, code 000); port 80 only redirects to https. A miss is
+# a warning: it does not touch chat.
 unknown_host() {
 	[ -f "$DEFAULT_CONF" ] || return 0
 	local code
-	code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H 'Host: unknown-host.invalid' http://127.0.0.1/ || true)"
+	code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 5 --resolve unknown-host.invalid:443:127.0.0.1 \
+		https://unknown-host.invalid/ || true)"
 	[ "$code" = 000 ] || echo "WARNING: an unknown Host got HTTP $code from nginx (want no answer)" >&2
 }
 
