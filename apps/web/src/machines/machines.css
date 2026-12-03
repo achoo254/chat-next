@@ -1092,10 +1092,10 @@ dialog.modal.mx-preview .mx-preview-body { display: grid; place-items: center; m
 .ws-tip { position: fixed; z-index: 60; max-width: 280px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--c-text); color: var(--c-surface); font-size: 0.75rem; line-height: 1.4; box-shadow: var(--shadow-md); pointer-events: none; overflow-wrap: anywhere; }
 
 /* «Liên hệ» (contacts-page.tsx): its link at the top of the AI Agent column, the search, one row per person or group. */
-.mx-contacts-link { display: flex; align-items: center; gap: var(--space-2); min-height: 40px; margin: 0 var(--space-2) var(--space-1); padding: 0 var(--space-3); border-radius: var(--radius-sm); color: var(--c-text); text-decoration: none; font-size: 0.875rem; }
-.mx-contacts-link:hover { background: var(--c-hover); }
-.mx-contacts-link[aria-current="page"] { background: var(--c-selected); font-weight: 600; }
-.mx-contacts-machine { width: auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mx-side-link { display: flex; align-items: center; gap: var(--space-2); min-height: 40px; margin: 0 var(--space-2) var(--space-1); padding: 0 var(--space-3); border-radius: var(--radius-sm); color: var(--c-text); text-decoration: none; font-size: 0.875rem; }
+.mx-side-link:hover { background: var(--c-hover); }
+.mx-side-link[aria-current="page"] { background: var(--c-selected); font-weight: 600; }
+.mx-contacts-machine, .mx-usage-machine { width: auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mx-contacts-search { display: flex; align-items: center; gap: var(--space-2); }
 .mx-contacts-search .input { flex: 1; min-width: 0; }
 .mx-contact-rows { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; container: contact-rows / inline-size; }
@@ -1123,7 +1123,7 @@ dialog.modal.mx-preview .mx-preview-body { display: grid; place-items: center; m
 	.mx-contact-push-short { display: inline; }
 }
 @media (pointer: coarse) {
-	.mx-contacts-link, .mx-contact-acts .btn, .mx-contact-limit { min-height: 44px; }
+	.mx-side-link, .mx-contact-acts .btn, .mx-contact-limit { min-height: 44px; }
 }
 
 /* The chat's suggestion to compact (usage/context-hint.tsx), above the status line. */

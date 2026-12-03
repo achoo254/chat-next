@@ -18,6 +18,7 @@ export const zhCNMachines: MachinesCopy = {
 		open: "效率",
 		title: "效率",
 		allRepos: "所有仓库",
+		machine: "电脑",
 		subtitle: (scope, machine) => `${scope} · ${machine}`,
 		loading: "正在读取用量账本…",
 		offline: "电脑离线，暂时无法读取数据。",
