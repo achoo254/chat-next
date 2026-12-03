@@ -339,8 +339,12 @@ HTML thô, renderer theo danh sách cho phép, bluemonday). Chủ tài liệu c�
   `activate-release.sh` chỉ cài conf này khi `KB_SHARE_ORIGIN` trong `/opt/chat/.env` là đúng host đó, rồi kiểm `/healthz` và
   `/l/<giả>` trả 404 cả trực tiếp lẫn qua nginx. Đặt biến này **là chuyển host sang Chat** ở lần kích hoạt kế tiếp (thay conf cùng tên
   của `kb-next`; kích hoạt lỗi thì trả lại conf cũ), nên chỉ làm ở phase 8. Bỏ biến sau đó không gỡ conf, phải gỡ tay.
-- **Chưa có:** trình xem Office. Chưa bật trên prod (03/12/2026): chưa đặt `KB_SHARE_ORIGIN`, nginx của host chia sẻ vẫn trỏ KB cũ
-  tới phase 8.
+- **Phần của KB cũ trên host này** (tới khi gỡ `kb-server`): `POST /api/idp/account-deleted` và `POST /auth/backchannel-logout`
+  chuyển tới `kb-server`; `/offline-migration.html` (trang chuyển bản ngoại tuyến, CSP riêng cho phép script cùng origin) và tệp
+  `/assets/…`, `/favicon.svg` của nó lấy từ bản build của `kb-next` (`/var/www/kb/current/apps/web/dist`), thiếu tệp thì về app
+  (`/assets/share.css`). `/mcp` và `/.well-known/oauth-protected-resource(/mcp)` cũ trả 410 JSON `{"error":"moved"}`. `kb-next`
+  không còn cài conf này; bước kiểm deploy của nó gọi `/offline-migration.html`.
+- **Chưa có:** trình xem Office.
 
 ## Chặn host lạ
 
