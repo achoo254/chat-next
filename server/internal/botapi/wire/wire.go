@@ -217,6 +217,7 @@ var entityNames = map[appv1.EntityType]string{
 	appv1.EntityType_ENTITY_TYPE_URL:          "url",
 	appv1.EntityType_ENTITY_TYPE_EMAIL:        "email",
 	appv1.EntityType_ENTITY_TYPE_BOT_COMMAND:  "bot_command",
+	appv1.EntityType_ENTITY_TYPE_MENTION_ALL:  "mention_all",
 }
 
 var entityTypes = func() map[string]appv1.EntityType {

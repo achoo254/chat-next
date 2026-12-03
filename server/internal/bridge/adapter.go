@@ -162,6 +162,10 @@ type Entity struct {
 	Mention string
 }
 
+// KindMentionAll is the Entity kind of a mention of every member of a group
+// over its text ("@all"); it points at no one in particular.
+const KindMentionAll = "mention_all"
+
 // Media is a file attached to a message.
 type Media struct {
 	Ref      string // opaque handle for FetchMedia

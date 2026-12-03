@@ -194,7 +194,8 @@ export function mentionsOf(raw) {
 
 /**
  * The mentions of a send command, for a text to a group: each within `text` and pointing at a
- * person (never everyone). null when one is malformed, so the command is refused whole.
+ * person, or at everyone ("-1", Chat's "@all"). null when one is malformed, so the command is
+ * refused whole.
  */
 export function outgoingMentions(raw, text, type) {
 	if (raw === undefined || raw === null) return [];
@@ -203,7 +204,7 @@ export function outgoingMentions(raw, text, type) {
 	const out = [];
 	for (const m of raw) {
 		if (m === null || typeof m !== "object") return null;
-		const uid = idOf(m.uid);
+		const uid = m.uid === "-1" ? "-1" : idOf(m.uid);
 		if (uid === "" || !Number.isInteger(m.pos) || !Number.isInteger(m.len) || m.pos < 0 || m.len <= 0 || m.pos + m.len > text.length) {
 			return null;
 		}

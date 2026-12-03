@@ -7,6 +7,7 @@ import (
 	"time"
 
 	appv1 "app.local/server/gen/app/v1"
+	"app.local/server/internal/ratelimit"
 	"connectrpc.com/connect"
 )
 
@@ -150,5 +151,66 @@ func TestAnImportedMentionFollowsWhatTheOtherAppSays(t *testing.T) {
 	}
 	if n := h.unreadMentions(owner, chatID); n != 2 {
 		t.Fatalf("count = %d, want 2", n)
+	}
+}
+
+// "@all" mentions every current member of a group but its author, once per
+// sender and group every few minutes; it is refused outside a group and twice
+// in one message.
+func TestAnAllMentionsEveryMemberOfAGroup(t *testing.T) {
+	h := newHarness(t, nil)
+	ctx := context.Background()
+	h.svc.limiter = ratelimit.NewMemory()
+	a, b, c := h.user("alice"), h.user("bob"), h.user("carol")
+	chatID := h.group(a, b, c)
+	all := func(n int) []*appv1.MessageEntity {
+		var out []*appv1.MessageEntity
+		for range n {
+			out = append(out, &appv1.MessageEntity{Type: appv1.EntityType_ENTITY_TYPE_MENTION_ALL, Offset: 0, Length: 4})
+		}
+		return out
+	}
+
+	sent, err := h.svc.SendMessage(ctx, a, &appv1.SendMessageRequest{ChatId: chatID, Text: "@all họp", Entities: all(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seq := sent.GetMessage().GetSeq()
+	for _, u := range []int64{b, c} {
+		if seqs, err := h.svc.GetUnreadMentions(ctx, u, chatID, 0); err != nil || !slices.Equal(seqs, []int64{seq}) {
+			t.Fatalf("unread mentions of %d = %v, %v, want %v", u, seqs, err, []int64{seq})
+		}
+	}
+	if seqs, _ := h.svc.GetUnreadMentions(ctx, a, chatID, 0); len(seqs) != 0 {
+		t.Fatalf("the author is mentioned by their own @all: %v", seqs)
+	}
+	for _, e := range sent.GetMessage().GetEntities() {
+		if e.GetType() == appv1.EntityType_ENTITY_TYPE_MENTION {
+			t.Fatalf("@all was also taken for a @username: %v", sent.GetMessage().GetEntities())
+		}
+	}
+
+	if _, err := h.svc.SendMessage(ctx, b, &appv1.SendMessageRequest{ChatId: chatID, Text: "@all @all", Entities: []*appv1.MessageEntity{
+		{Type: appv1.EntityType_ENTITY_TYPE_MENTION_ALL, Offset: 0, Length: 4},
+		{Type: appv1.EntityType_ENTITY_TYPE_MENTION_ALL, Offset: 5, Length: 4},
+	}}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("two @all in one message: %v", err)
+	}
+	if _, err := h.svc.SendMessage(ctx, a, &appv1.SendMessageRequest{ChatId: chatID, Text: "@all lại", Entities: all(1)}); codeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("a second @all at once: %v", err)
+	}
+	if _, err := h.svc.SendMessage(ctx, b, &appv1.SendMessageRequest{ChatId: chatID, Text: "@all nữa", Entities: all(1)}); err != nil {
+		t.Fatalf("another member's @all: %v", err)
+	}
+
+	private, _, err := h.svc.CreatePrivate(ctx, a, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.svc.SendMessage(ctx, c, &appv1.SendMessageRequest{ChatId: private.GetId(), Text: "@all", Entities: all(1)}); err == nil {
+		t.Fatal("@all in a private chat was taken")
+	}
+	if _, err := h.svc.SendMessage(ctx, a, &appv1.SendMessageRequest{ChatId: private.GetId(), Text: "@all", Entities: all(1)}); codeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("@all in a private chat: %v", err)
 	}
 }

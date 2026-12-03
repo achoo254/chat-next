@@ -367,7 +367,9 @@ var (
 	limitJoin    = ratelimit.Rule{Rate: 1.0 / 5, Burst: 10}
 	limitReport  = ratelimit.Rule{Rate: 1.0 / 360, Burst: 10}
 	limitPreview = ratelimit.Rule{Rate: 1, Burst: 20}
-	limitSearch  = ratelimit.Rule{Rate: 1, Burst: 20}
+	// limitMentionAll: one "@all" per sender and group every five minutes.
+	limitMentionAll = ratelimit.Rule{Rate: 1.0 / 300, Burst: 1}
+	limitSearch     = ratelimit.Rule{Rate: 1, Burst: 20}
 	// limitInline: inline queries (the client asks as the user types).
 	limitInline = ratelimit.Rule{Rate: 2, Burst: 20}
 	// User search of an account younger than youngSearchAge: looking people

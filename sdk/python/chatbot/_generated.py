@@ -140,7 +140,7 @@ class Chat(TypedDict, total=False):
     """Private chats; the user the bot talks to."""
 
 
-EntityType = Literal["bold", "italic", "underline", "strike", "spoiler", "code", "pre", "text_link", "mention", "mention_name", "hashtag", "url", "email", "bot_command"]
+EntityType = Literal["bold", "italic", "underline", "strike", "spoiler", "code", "pre", "text_link", "mention", "mention_name", "hashtag", "url", "email", "bot_command", "mention_all"]
 
 
 class Entity(TypedDict, total=False):

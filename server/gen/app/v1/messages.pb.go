@@ -44,6 +44,9 @@ const (
 	EntityType_ENTITY_TYPE_EMAIL        EntityType = 13
 	// /command, optionally /command@botname.
 	EntityType_ENTITY_TYPE_BOT_COMMAND EntityType = 14
+	// Mention of every current member of a group other than the author, over the
+	// text "@all"; groups only, at most one per message.
+	EntityType_ENTITY_TYPE_MENTION_ALL EntityType = 15
 )
 
 // Enum value maps for EntityType.
@@ -64,6 +67,7 @@ var (
 		12: "ENTITY_TYPE_URL",
 		13: "ENTITY_TYPE_EMAIL",
 		14: "ENTITY_TYPE_BOT_COMMAND",
+		15: "ENTITY_TYPE_MENTION_ALL",
 	}
 	EntityType_value = map[string]int32{
 		"ENTITY_TYPE_UNSPECIFIED":  0,
@@ -81,6 +85,7 @@ var (
 		"ENTITY_TYPE_URL":          12,
 		"ENTITY_TYPE_EMAIL":        13,
 		"ENTITY_TYPE_BOT_COMMAND":  14,
+		"ENTITY_TYPE_MENTION_ALL":  15,
 	}
 )
 
@@ -6891,7 +6896,7 @@ const file_app_v1_messages_proto_rawDesc = "" +
 	"\btopic_id\x18\a \x01(\x03B\x020\x02R\atopicId\"c\n" +
 	"\x13SendStickerResponse\x12)\n" +
 	"\amessage\x18\x01 \x01(\v2\x0f.app.v1.MessageR\amessage\x12!\n" +
-	"\x03ack\x18\x02 \x01(\v2\x0f.app.v1.SyncAckR\x03ack*\x82\x03\n" +
+	"\x03ack\x18\x02 \x01(\v2\x0f.app.v1.SyncAckR\x03ack*\x9f\x03\n" +
 	"\n" +
 	"EntityType\x12\x1b\n" +
 	"\x17ENTITY_TYPE_UNSPECIFIED\x10\x00\x12\x14\n" +
@@ -6909,7 +6914,8 @@ const file_app_v1_messages_proto_rawDesc = "" +
 	"\x13ENTITY_TYPE_HASHTAG\x10\v\x12\x13\n" +
 	"\x0fENTITY_TYPE_URL\x10\f\x12\x15\n" +
 	"\x11ENTITY_TYPE_EMAIL\x10\r\x12\x1b\n" +
-	"\x17ENTITY_TYPE_BOT_COMMAND\x10\x0e*\x9b\x02\n" +
+	"\x17ENTITY_TYPE_BOT_COMMAND\x10\x0e\x12\x1b\n" +
+	"\x17ENTITY_TYPE_MENTION_ALL\x10\x0f*\x9b\x02\n" +
 	"\x16IncomingHookStopReason\x12)\n" +
 	"%INCOMING_HOOK_STOP_REASON_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"INCOMING_HOOK_STOP_REASON_DISABLED\x10\x01\x12%\n" +

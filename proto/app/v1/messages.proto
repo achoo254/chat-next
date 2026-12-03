@@ -116,6 +116,9 @@ enum EntityType {
   ENTITY_TYPE_EMAIL = 13;
   // /command, optionally /command@botname.
   ENTITY_TYPE_BOT_COMMAND = 14;
+  // Mention of every current member of a group other than the author, over the
+  // text "@all"; groups only, at most one per message.
+  ENTITY_TYPE_MENTION_ALL = 15;
 }
 
 message MessageEntity {

@@ -47,7 +47,7 @@ import { useHubSlot } from "../../machines/link/connection-provider.tsx";
 import { sizeLimitLabel } from "../media/size-limit-label.ts";
 import { openAiPanel, useCell, useIntent, useUi } from "./ui-context.tsx";
 import { draftFormats, keepDraftFormats } from "./draft-formats.ts";
-import { mentionEntities, mentionsOf, type PickedMention } from "./mention-entities.ts";
+import { MENTION_ALL_TEXT, mentionEntities, mentionsAllOf, mentionsOf, type PickedMention } from "./mention-entities.ts";
 import { keepQuickChip, parseQuickCommand, quickChipOf, quickRequestId, settleQuickRequest, type QuickChip, type QuickParse } from "./quick-commands.ts";
 import { QUICK_MENU_ID, QUICK_OPTION_ID, useQuickMenu } from "./quick-menu-state.ts";
 import "../../styles/message-formats.css";
@@ -221,6 +221,8 @@ export function Composer({
 	const [mentionActive, setMentionActive] = useState<string | null>(null);
 	const mentionListId = `mention-list-${chatId}-${topicId}`;
 	const picked = useRef<PickedMention[]>([]);
+	// "@all" was picked from the list: the first "@all" left in the text mentions every member.
+	const pickedAll = useRef(false);
 	// One "@" token: an inline query has a space after the bot's username, a name being typed has none.
 	const followAt = (token: OpenToken | null) => {
 		const inlineQuery = token !== null && /\s/.test(token.query);
@@ -257,6 +259,10 @@ export function Composer({
 	const pickMention = (member: { readonly person: { readonly id: number; readonly name: string } }) => {
 		picked.current = [...picked.current, { name: member.person.name, userId: member.person.id }];
 		mention?.replace(`@${member.person.name} `);
+	};
+	const pickMentionAll = () => {
+		pickedAll.current = true;
+		mention?.replace(`${MENTION_ALL_TEXT} `);
 	};
 
 	// Starting an edit loads the message text; leaving it brings the draft back.
@@ -455,8 +461,10 @@ export function Composer({
 		}
 		// The markdown, the formatting and the members picked from the "@" list whose "@Name" is still in the text
 		// (an edit keeps those the message has).
-		const mentioned = intent?.mode === "edit" && editTarget != null ? [...picked.current, ...mentionsOf(editTarget)] : picked.current;
-		const outgoing = outgoingText(text, formats, (sent) => mentionEntities(sent, mentioned));
+		const edited = intent?.mode === "edit" && editTarget != null ? editTarget : null;
+		const mentioned = edited !== null ? [...picked.current, ...mentionsOf(edited)] : picked.current;
+		const all = pickedAll.current || (edited !== null && mentionsAllOf(edited));
+		const outgoing = outgoingText(text, formats, (sent) => mentionEntities(sent, mentioned, all));
 		const { text: value, entities } = outgoing;
 		if (files.length > 0 && intent?.mode !== "edit") {
 			await sendAttached(outgoing);
@@ -491,6 +499,7 @@ export function Composer({
 		try {
 			await deliver();
 			picked.current = [];
+			pickedAll.current = false;
 			cancelIntent();
 			setPreview(null);
 			setDismissed("");
@@ -768,6 +777,7 @@ export function Composer({
 						keysRef={mentionKeys}
 						onActive={setMentionActive}
 						onPick={pickMention}
+						onPickAll={pickMentionAll}
 					/>
 				</Suspense>
 			)}

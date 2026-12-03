@@ -167,8 +167,13 @@ func (t *txn) recordMentions(ctx context.Context, c *chatRow, m *messageRow, con
 }
 
 // mentionedBy lists the current members other than the author that a message
-// mentions (@username, a mention by id) or replies to, by user id.
+// mentions (@username, a mention by id, all of them with "@all") or replies
+// to, by user id. "@all" is for groups only: elsewhere the message is refused.
 func (t *txn) mentionedBy(ctx context.Context, c *chatRow, m *messageRow, content *appv1.Message) ([]int64, error) {
+	all := hasMentionAll(content.GetEntities())
+	if all && c.Type != typeGroup {
+		return nil, errInvalid("@all mentions the members of a group, and this chat is not one")
+	}
 	if c.Type == typePrivate || content.GetAction() != nil || content.GetForwardFrom() != nil {
 		return nil, nil
 	}
@@ -186,15 +191,15 @@ func (t *txn) mentionedBy(ctx context.Context, c *chatRow, m *messageRow, conten
 		default:
 		}
 	}
-	if len(ids) == 0 && len(names) == 0 && m.ReplyToSeq == 0 {
+	if !all && len(ids) == 0 && len(names) == 0 && m.ReplyToSeq == 0 {
 		return nil, nil
 	}
 	rows, err := t.tx.Query(ctx, `
 		SELECT DISTINCT mem.user_id FROM chat_members mem JOIN users u ON u.id = mem.user_id
 		WHERE mem.chat_id = $1 AND mem.left_at IS NULL AND mem.user_id <> $2
-			AND (mem.user_id = ANY($3) OR u.username = ANY($4)
+			AND ($6 OR mem.user_id = ANY($3) OR u.username = ANY($4)
 				OR mem.user_id = (SELECT from_id FROM messages WHERE chat_id = $1 AND seq = $5 AND $5 <> 0))
-		ORDER BY mem.user_id`, m.ChatID, m.FromID, ids, names, m.ReplyToSeq)
+		ORDER BY mem.user_id`, m.ChatID, m.FromID, ids, names, m.ReplyToSeq, all)
 	if err != nil {
 		return nil, fmt.Errorf("chat: mentioned members: %w", err)
 	}
@@ -266,6 +271,9 @@ func (s *Service) validateEntities(text string, ents []*appv1.MessageEntity, all
 	}
 	if len(ents) > entitiesMax {
 		return "", nil, errInvalid("at most %d entities", entitiesMax)
+	}
+	if n := countMentionAll(ents); n > 1 {
+		return "", nil, errInvalid("at most one @all mention")
 	}
 	spans := make([]entities.Span, len(ents))
 	out := make([]*appv1.MessageEntity, len(ents))
@@ -465,6 +473,11 @@ func (s *Service) sendMessage(ctx context.Context, me int64, req *appv1.SendMess
 	}
 	if err := s.allow(ctx, limitSend, "send", me); err != nil {
 		return nil, err
+	}
+	if hasMentionAll(ents) {
+		if err := s.allow(ctx, limitMentionAll, fmt.Sprintf("mention-all:%d", req.GetChatId()), me); err != nil {
+			return nil, err
+		}
 	}
 	return s.postText(ctx, me, textPost{
 		chatID: req.GetChatId(), topicID: req.GetTopicId(), randomID: req.GetRandomId(), replyTo: req.GetReplyToSeq(),
@@ -2076,4 +2089,20 @@ func (s *Service) GetLinkPreview(ctx context.Context, me int64, raw string) (*ap
 	return &appv1.GetLinkPreviewResponse{Preview: &appv1.LinkPreview{
 		Url: p.URL, SiteName: p.SiteName, Title: p.Title, Description: p.Description,
 	}}, nil
+}
+
+// hasMentionAll reports an "@all" mention among ents.
+func hasMentionAll(ents []*appv1.MessageEntity) bool {
+	return countMentionAll(ents) > 0
+}
+
+// countMentionAll counts the "@all" mentions among ents.
+func countMentionAll(ents []*appv1.MessageEntity) int {
+	n := 0
+	for _, e := range ents {
+		if e.GetType() == appv1.EntityType_ENTITY_TYPE_MENTION_ALL {
+			n++
+		}
+	}
+	return n
 }

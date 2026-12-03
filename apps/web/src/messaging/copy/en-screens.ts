@@ -975,6 +975,7 @@ export const enScreens: ScreensCopy = {
 		sendFailed: "Could not queue the message. Try again.",
 		mentionList: "Members to mention",
 		mentionNone: "No member matches",
+		mentionAll: "Everyone",
 		attach: "Attach",
 		attachMenu: "Attach",
 		attachMedia: "Photo or video",

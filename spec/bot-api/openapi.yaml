@@ -1249,7 +1249,7 @@ components:
     EntityType:
       type: string
       enum: [bold, italic, underline, strike, spoiler, code, pre, text_link, mention, mention_name, hashtag, url, email,
-        bot_command]
+        bot_command, mention_all]
     Entity:
       type: object
       required: [type, offset, length]

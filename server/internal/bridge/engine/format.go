@@ -25,6 +25,8 @@ var entityTypes = map[string]appv1.EntityType{
 	"email":     appv1.EntityType_ENTITY_TYPE_EMAIL,
 	"hashtag":   appv1.EntityType_ENTITY_TYPE_HASHTAG,
 	mentionKind: appv1.EntityType_ENTITY_TYPE_MENTION_NAME,
+
+	bridge.KindMentionAll: appv1.EntityType_ENTITY_TYPE_MENTION_ALL,
 }
 
 // mentionKind is the bridge.Entity kind of a mention of a person by id.

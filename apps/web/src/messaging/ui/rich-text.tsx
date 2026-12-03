@@ -280,6 +280,9 @@ function RichNode({ text, node, ctx, inControl }: { text: string; node: Node; ct
 				</MentionEntity>
 			);
 		}
+		case "mention_all":
+			// Every member of the group: no one card to open.
+			return <span className="mention">{inner}</span>;
 		case "mention_name": {
 			const userId = entity.userId ?? 0;
 			return ctx.personCards !== true || userId === 0 || userId === ctx.selfId ? (

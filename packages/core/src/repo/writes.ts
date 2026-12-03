@@ -390,11 +390,13 @@ export function putNewMessage(w: WriteBatch, message: Message, selfId: number): 
 /**
  * SQL condition (parameters from ?4) that an incoming message mentions the
  * user the way the server counts unread mentions (message_mentions): by id,
- * by @username, or as a reply to one of the user's messages. null when it
- * cannot.
+ * as one of everyone (mention_all), by @username, or as a reply to one of the
+ * user's messages. null when it cannot.
  */
 function mentionTest(message: Message, selfId: number): { sql: string; params: (number | string)[] } | null {
-	const byId = message.entities.some((entity) => entity.type === "mention_name" && entity.userId === selfId);
+	const byId = message.entities.some(
+		(entity) => (entity.type === "mention_name" && entity.userId === selfId) || (entity.type === "mention_all" && message.fromId !== selfId),
+	);
 	if (byId) return { sql: "1", params: [] };
 	const names = message.entities
 		.filter((entity) => entity.type === "mention")

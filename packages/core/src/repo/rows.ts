@@ -96,6 +96,7 @@ const ENTITY_TYPES = new Set<EntityType>([
 	"url",
 	"email",
 	"bot_command",
+	"mention_all",
 ]);
 
 /** Decodes stored entities; null when the value is not a well-formed entity list. */

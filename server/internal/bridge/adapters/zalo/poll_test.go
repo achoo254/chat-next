@@ -72,7 +72,8 @@ func TestMentionsOfAGroupMessagePointAtThePeopleAndTheOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	withMentions(&m, ev, "999")
-	want := []bridge.Entity{{Kind: "mention", Offset: 3, Length: 4, Mention: "502"}, {Kind: "mention", Offset: 8, Length: 4, Mention: "999"}}
+	want := []bridge.Entity{{Kind: "mention", Offset: 3, Length: 4, Mention: "502"}, {Kind: "mention", Offset: 8, Length: 4, Mention: "999"},
+		{Kind: bridge.KindMentionAll, Offset: 13, Length: 4}}
 	if !slices.Equal(m.Entities, want) {
 		t.Fatalf("entities = %+v", m.Entities)
 	}
@@ -83,10 +84,11 @@ func TestMentionsOfAGroupMessagePointAtThePeopleAndTheOwner(t *testing.T) {
 }
 
 func TestMentionsOfATextGoOutOnlyToAGroup(t *testing.T) {
-	m := bridge.OutMessage{Conversation: "g900", Text: "@Hoa ơi", Entities: []bridge.Entity{
+	m := bridge.OutMessage{Conversation: "g900", Text: "@Hoa ơi @all", Entities: []bridge.Entity{
 		{Kind: "mention", Offset: 0, Length: 4, Mention: "502"}, {Kind: "bold", Offset: 0, Length: 2}, {Kind: "mention", Offset: 5, Length: 9, Mention: "503"},
+		{Kind: bridge.KindMentionAll, Offset: 8, Length: 4},
 	}}
-	if got := outMentions(m); !slices.Equal(got, []mentionWire{{UID: "502", Pos: 0, Len: 4}}) {
+	if got := outMentions(m); !slices.Equal(got, []mentionWire{{UID: "502", Pos: 0, Len: 4}, {UID: mentionEveryone, Pos: 8, Len: 4}}) {
 		t.Fatalf("mentions = %+v", got)
 	}
 	m.Conversation = "500"
