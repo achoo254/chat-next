@@ -187,6 +187,20 @@ describe("the project column", () => {
 		expect(usage.getAttribute("href")).toMatch(/^\/ai\/[^/]+\/usage$/);
 	});
 
+	it("'Hiệu quả' opens the machine shown last while none is connected, not the first listed", async () => {
+		window.localStorage.setItem("ai:usage-machine", "2");
+		try {
+			const { list } = column([
+				{ name: "PC", online: false },
+				{ name: "Mac mini", online: false },
+			]);
+			const usage = await waitFor(() => within(list).getByRole("link", { name: "Hiệu quả" }), WAIT);
+			expect(usage.getAttribute("href")).toBe("/ai/2/usage");
+		} finally {
+			window.localStorage.removeItem("ai:usage-machine");
+		}
+	});
+
 	it("a folder the machine keeps that nobody added never shows as a project by itself: its sessions wait in 'Chưa phân loại'", async () => {
 		const { list, server } = column([{ name: "Mac mini", online: true }], { page: "machines" }, undefined, false);
 		await waitFor(() => expect(within(list).getAllByRole("button", { name: /Chưa phân loại/ }).length).toBeGreaterThan(0), WAIT);

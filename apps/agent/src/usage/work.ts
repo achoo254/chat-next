@@ -53,7 +53,7 @@ const TIMEOUT_MS = 5_000;
 const LOG_MAX = 8 * 1024 * 1024;
 const MAIN_REFS = ["origin/HEAD", "origin/main", "origin/master"] as const;
 const CI_TTL_MS = 10 * 60_000;
-const GITHUB = /^github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/;
+const GITHUB = /^github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/;
 
 /** The format of LOG_ARGS: one record per commit, then its files (`--name-only`). */
 export const LOG_FORMAT = `--format=${RS}%H${US}%ct${US}%s${US}%b${US}`;

@@ -29,6 +29,7 @@ import { useSidebarShells } from "./sidebar-shells.tsx";
 import { useDockLayouts } from "./session-tabs.tsx";
 import { useHub, useMachineViews, useNow, type MachineView } from "./use-machines.ts";
 import { useMachinesCopy } from "./use-machines-copy.ts";
+import { lastUsageMachine, rememberUsageMachine } from "./usage/last-usage-machine.ts";
 import { usagePath } from "./usage/usage-paths.ts";
 
 export { connText, rowLine } from "./session-row.tsx";
@@ -238,7 +239,17 @@ export function SessionSidebar({ view }: { view: MachinesView }) {
 		};
 	};
 	const onScreen = view.page === "usage" ? view.machine : current?.machine;
-	const usageMachine = (machines.find((m) => m.entry.ref === onScreen) ?? machines.find((m) => m.conn.kind === "on") ?? machines[0])?.entry.ref;
+	useEffect(() => {
+		if (view.page === "usage") rememberUsageMachine(view.machine);
+	}, [view]);
+	// Before connections settle every machine is still connecting: the one shown last beats the first listed, which may be off.
+	const last = lastUsageMachine();
+	const usageMachine = (
+		machines.find((m) => m.entry.ref === onScreen) ??
+		machines.find((m) => m.conn.kind === "on") ??
+		machines.find((m) => m.entry.ref === last) ??
+		machines[0]
+	)?.entry.ref;
 	const directory = hub.directory();
 	// Every machine that can answer did: the account's progress (first-steps.tsx) can be told.
 	const settled = snapshot.status !== "loading" && !machines.some(isListLoading);

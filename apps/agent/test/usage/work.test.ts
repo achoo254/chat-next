@@ -63,6 +63,9 @@ describe("useful work", () => {
     expect(calls.find((c) => c[0] === "log")?.[1]).toBe("origin/main");
     await reader.read([span], T0);
     expect(ghCalls).toBe(1);
+    // A key that keeps the remote's ".git" names the same GitHub repository.
+    const dotGit = { ...span, repoKey: `${REPO}.git` };
+    expect((await new WorkReader(git, gh, () => T0).read([dotGit], T0))[0]).toMatchObject({ ciChecked: true });
     // gh missing: CI unchecked.
     const noGh = new WorkReader(git, async () => Promise.reject(new Error("gh: not found")), () => T0);
     expect((await noGh.read([span], T0))[0]).toMatchObject({ useful: 2, ciChecked: false });
