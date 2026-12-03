@@ -80,8 +80,12 @@ export const BUNDLE_BUDGET = {
 	 * parsing and editor already load after the first screen, and what stays (the /kb route, two lazy
 	 * slots and the sign-out check for unsent edits) is about 0.5 KB. The budget is 154 KB since
 	 * 01/12/2026, raised by the owner.
+	 * 153.9-154.0 KB on 03/12/2026: commits passed or failed on CI noise of about 50 bytes, and the
+	 * budget had moved three times in eight days while startup grew about 2 KB a week. The owner set
+	 * 160 KB (Jev's pick, p 0.55 over 158, 165 and 170): about three weeks of small features, while a
+	 * leak like the 7.7 KB one of 25/11 still fails.
 	 */
-	startupJsGzip: 154 * 1024,
+	startupJsGzip: 160 * 1024,
 	/**
 	 * Derived: startup CSS was 13.7 KB gzip when the gate started. 20.4 KB on
 	 * 25/11/2026 with the conversation's Ask AI panel, the quick actions that
