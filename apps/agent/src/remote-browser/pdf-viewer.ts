@@ -4,10 +4,12 @@
  * that exists nowhere (https://tunelo-pdf.invalid/<ticket>/<name>.pdf), which tunelo answers itself
  * on the tabs it watches (Fetch interception). Each opened file gets a random ticket, kept in memory
  * only, so no page can name another file of the disk, and the file is checked again when it is read.
+ * Devices are told the PDF's own file: address, so they show its real path.
  */
 import { randomBytes } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
+import { pathToFileURL } from "node:url";
 
 export const PDF_HOST = "tunelo-pdf.invalid";
 const ORIGIN = `https://${PDF_HOST}`;
@@ -92,6 +94,13 @@ export class PdfViewer {
 	/** Whether an address is one the viewer answers. */
 	owns(url: string): boolean {
 		return url.startsWith(`${ORIGIN}/`);
+	}
+
+	/** The file: address of the PDF a viewer's address shows; undefined for any other address. */
+	fileUrl(url: string): string | undefined {
+		if (!this.owns(url)) return undefined;
+		const path = this.tickets.get(url.slice(ORIGIN.length + 1).split("/")[0] ?? "");
+		return path === undefined ? undefined : pathToFileURL(path).href;
 	}
 
 	/** The viewer's address for a PDF of the machine (already checked to be a file). */
