@@ -46,3 +46,12 @@ export function pathInput(path: string, bracketed: boolean): string {
 	const text = WINDOWS_PATH.test(path) ? `"${path}"` : path.replace(SHELL_SPECIAL, "\\$1");
 	return bracketed ? `\x1b[200~${text}\x1b[201~ ` : `${text} `;
 }
+
+/**
+ * The files on a paste, when the paste is the files alone: copied text that also carries a file (a cell, a rich
+ * document) is a text paste and leaves nothing here.
+ */
+export function pastedFiles(clipboard: Pick<DataTransfer, "files" | "getData"> | null): File[] {
+	if (clipboard === null || clipboard.getData("text/plain") !== "") return [];
+	return [...clipboard.files];
+}

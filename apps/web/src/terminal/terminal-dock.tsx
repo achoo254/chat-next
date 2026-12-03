@@ -13,7 +13,7 @@
 // an input that handles Vietnamese input methods, and a key bar adds Esc,
 // Tab, Ctrl, Alt and the arrows. This module and xterm load only when a
 // terminal opens.
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ClipboardEvent, type ReactNode } from "react";
 import { ErrorCode, ErrorReason, type TermSessionInfo, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { useI18n } from "../i18n/i18n.tsx";
 import type { MachinesCopy } from "../machines/copy-vi.ts";
@@ -34,7 +34,7 @@ import { limitsOf, type Limits } from "../machines/attachments.ts";
 import { formatBytes } from "../messaging/media/media-format.ts";
 import { DropZone, useFileDrop } from "../machines/attachment-tray.tsx";
 import { useDictation } from "./dictation.ts";
-import { ImageTooLarge, imageIntoMachine, pathInput } from "./terminal-image.ts";
+import { ImageTooLarge, imageIntoMachine, pastedFiles, pathInput } from "./terminal-image.ts";
 import { KeySheet } from "./key-sheet.tsx";
 import { loadPrefs, rowOf, savePrefs, type KeyPrefs } from "./key-prefs.ts";
 import { afterKey, keySequence, LiveInput, MobileKeyBar, NO_MODIFIERS, tapLatch, withModifiers, type BarKey, type Modifier, type Modifiers } from "./mobile-key-bar.tsx";
@@ -765,6 +765,17 @@ export function TerminalDock({
 		if (!online) return setImageError(tt.keys.imageFailed);
 		sendFiles(files);
 	});
+	// An image pasted with Ctrl+V / ⌘V goes the same way. xterm stops a paste at its own input, so this listens on the
+	// capture phase; a paste of text (or of nothing) is left to xterm.
+	const pasteFiles = (event: ClipboardEvent<HTMLElement>) => {
+		const files = pastedFiles(event.clipboardData);
+		if (files.length === 0 || thread === undefined) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (imageLimits === null) return setImageError(t.agent.attach.needsUpdate);
+		if (!online) return setImageError(tt.keys.imageFailed);
+		sendFiles(files);
+	};
 	// A desktop has no key bar to show how a dropped file is going: the note line says it.
 	const fileNote = touch ? "" : imageProgress !== null ? tt.keys.imageSending(Math.round(imageProgress * 100)) : imageError;
 	const liveImage = thread !== undefined && imageLimits !== null ? { progress: imageProgress, error: imageError, pick: pickImage } : undefined;
@@ -959,6 +970,7 @@ export function TerminalDock({
 			data-id="terminal-dock"
 			data-typing={touch && keyboardUp ? "" : undefined}
 			{...drop.handlers}
+			onPasteCapture={pasteFiles}
 		>
 			{drop.dragging && thread !== undefined && <DropZone ai={thread.aiName ?? ""} maxBytes={imageLimits?.fileMaxBytes ?? 0} supported={imageLimits !== null} />}
 			{tabBar && (
