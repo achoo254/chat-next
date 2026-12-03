@@ -217,29 +217,26 @@ func TestHousekeepingPurgesAndCollects(t *testing.T) {
 		defer close(done)
 		e.svc.runHousekeeping(runCtx, logger, 5*time.Millisecond)
 	}()
+	// The round is stopped only once it logged the purge: the document is gone from the
+	// table before PurgeExpired returns, and a stop in between would cut the log line.
 	deadline := time.After(20 * time.Second)
-	for e.count(`SELECT count(*) FROM kb.documents WHERE id = $1`, old.Document.ID) != 0 || e.objectExists(key) {
+	for purged := false; !purged; {
 		select {
+		case line := <-lines:
+			purged = strings.Contains(line, "knowledge base purged")
 		case <-deadline:
 			cancel()
 			<-done
-			t.Fatal("the old document or its object was not deleted")
-		case <-time.After(10 * time.Millisecond):
+			t.Fatal("the purge was not logged")
 		}
 	}
 	cancel()
 	<-done
+	if e.count(`SELECT count(*) FROM kb.documents WHERE id = $1`, old.Document.ID) != 0 || e.objectExists(key) {
+		t.Fatal("the old document or its object was not deleted")
+	}
 	if n := e.count(`SELECT count(*) FROM kb.documents WHERE id = $1`, fresh.ID); n != 1 {
 		t.Fatal("a document trashed now was purged")
-	}
-	purged := false
-	for len(lines) > 0 {
-		if strings.Contains(<-lines, "knowledge base purged") {
-			purged = true
-		}
-	}
-	if !purged {
-		t.Fatal("the purge was not logged")
 	}
 }
 
