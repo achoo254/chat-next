@@ -995,6 +995,15 @@ const (
 	// a station that B cannot read (empty, too long, control characters, not
 	// one B sent, not a station of docs/observatory-wire.md).
 	ErrorReason_ERROR_REASON_OBSERVATORY_INVALID ErrorReason = 93
+	// A path typed in the tunelo browser's address bar names nothing on the
+	// machine (subject: the path).
+	ErrorReason_ERROR_REASON_BROWSER_FILE_NOT_FOUND ErrorReason = 94
+	// A file: address of another machine typed in the tunelo browser's address
+	// bar (subject: that machine's name).
+	ErrorReason_ERROR_REASON_BROWSER_FILE_NOT_LOCAL ErrorReason = 95
+	// A PDF larger than the tunelo browser's PDF viewer opens (subject: the
+	// limit in MB).
+	ErrorReason_ERROR_REASON_BROWSER_PDF_TOO_LARGE ErrorReason = 96
 )
 
 // Enum value maps for ErrorReason.
@@ -1087,6 +1096,9 @@ var (
 		91: "ERROR_REASON_OBSERVATORY_OFF",
 		92: "ERROR_REASON_OBSERVATORY_WATCH_LIMIT",
 		93: "ERROR_REASON_OBSERVATORY_INVALID",
+		94: "ERROR_REASON_BROWSER_FILE_NOT_FOUND",
+		95: "ERROR_REASON_BROWSER_FILE_NOT_LOCAL",
+		96: "ERROR_REASON_BROWSER_PDF_TOO_LARGE",
 	}
 	ErrorReason_value = map[string]int32{
 		"ERROR_REASON_UNSPECIFIED":                   0,
@@ -1176,6 +1188,9 @@ var (
 		"ERROR_REASON_OBSERVATORY_OFF":               91,
 		"ERROR_REASON_OBSERVATORY_WATCH_LIMIT":       92,
 		"ERROR_REASON_OBSERVATORY_INVALID":           93,
+		"ERROR_REASON_BROWSER_FILE_NOT_FOUND":        94,
+		"ERROR_REASON_BROWSER_FILE_NOT_LOCAL":        95,
+		"ERROR_REASON_BROWSER_PDF_TOO_LARGE":         96,
 	}
 )
 
@@ -31869,7 +31884,7 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"\x11ACCOUNT_STATUS_OK\x10\x01\x12 \n" +
 	"\x1cACCOUNT_STATUS_NEEDS_SIGN_IN\x10\x02\x12\x18\n" +
 	"\x14ACCOUNT_STATUS_ERROR\x10\x03\x12\"\n" +
-	"\x1eACCOUNT_STATUS_ACCOUNT_CHANGED\x10\x04*\xd7\x1a\n" +
+	"\x1eACCOUNT_STATUS_ACCOUNT_CHANGED\x10\x04*\xd1\x1b\n" +
 	"\vErrorReason\x12\x1c\n" +
 	"\x18ERROR_REASON_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dERROR_REASON_FOLDER_NOT_FOUND\x10\x01\x12\x1e\n" +
@@ -31958,7 +31973,10 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"\x1cERROR_REASON_ADVISOR_OWN_KEY\x10Z\x12 \n" +
 	"\x1cERROR_REASON_OBSERVATORY_OFF\x10[\x12(\n" +
 	"$ERROR_REASON_OBSERVATORY_WATCH_LIMIT\x10\\\x12$\n" +
-	" ERROR_REASON_OBSERVATORY_INVALID\x10]\"\x04\b+\x10-\"\x04\b1\x104* ERROR_REASON_TOTP_SECRET_INVALID*\x1fERROR_REASON_SECRET_PROMPT_GONE*\x1bERROR_REASON_SECRET_INVALID*\x1dERROR_REASON_SECRET_NOT_FOUND*\x1fERROR_REASON_SCREEN_SHARING_OFF*\x1eERROR_REASON_SCREEN_SHARE_BUSY*\x1eERROR_REASON_SCREEN_SHARE_GONE*\xfe\x01\n" +
+	" ERROR_REASON_OBSERVATORY_INVALID\x10]\x12'\n" +
+	"#ERROR_REASON_BROWSER_FILE_NOT_FOUND\x10^\x12'\n" +
+	"#ERROR_REASON_BROWSER_FILE_NOT_LOCAL\x10_\x12&\n" +
+	"\"ERROR_REASON_BROWSER_PDF_TOO_LARGE\x10`\"\x04\b+\x10-\"\x04\b1\x104* ERROR_REASON_TOTP_SECRET_INVALID*\x1fERROR_REASON_SECRET_PROMPT_GONE*\x1bERROR_REASON_SECRET_INVALID*\x1dERROR_REASON_SECRET_NOT_FOUND*\x1fERROR_REASON_SCREEN_SHARING_OFF*\x1eERROR_REASON_SCREEN_SHARE_BUSY*\x1eERROR_REASON_SCREEN_SHARE_GONE*\xfe\x01\n" +
 	"\tErrorCode\x12\x1a\n" +
 	"\x16ERROR_CODE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12ERROR_CODE_INVALID\x10\x01\x12\x18\n" +

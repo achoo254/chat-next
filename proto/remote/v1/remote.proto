@@ -1957,6 +1957,15 @@ enum ErrorReason {
   // a station that B cannot read (empty, too long, control characters, not
   // one B sent, not a station of docs/observatory-wire.md).
   ERROR_REASON_OBSERVATORY_INVALID = 93;
+  // A path typed in the tunelo browser's address bar names nothing on the
+  // machine (subject: the path).
+  ERROR_REASON_BROWSER_FILE_NOT_FOUND = 94;
+  // A file: address of another machine typed in the tunelo browser's address
+  // bar (subject: that machine's name).
+  ERROR_REASON_BROWSER_FILE_NOT_LOCAL = 95;
+  // A PDF larger than the tunelo browser's PDF viewer opens (subject: the
+  // limit in MB).
+  ERROR_REASON_BROWSER_PDF_TOO_LARGE = 96;
 }
 
 enum ErrorCode {

@@ -62,6 +62,16 @@ export class TakeoverGone extends Error {}
 export class BrowserNotRunning extends Error {}
 /** A tool's input that cannot be used, or a takeover that ended without the user giving it back. */
 export class BrowserToolError extends Error {}
+/** A path a device typed that does not open, with why for the device to say in its language. */
+export class BrowserFileError extends BrowserToolError {
+	constructor(
+		readonly kind: "not-found" | "not-local" | "pdf-too-large",
+		readonly subject: string,
+		message: string,
+	) {
+		super(message);
+	}
+}
 
 export { BrowserUnavailable };
 
@@ -175,7 +185,7 @@ async function deviceFile(text: string): Promise<{ href: string; path: string; s
 	try {
 		return await checkLocalFile(url);
 	} catch (err) {
-		if (err instanceof LocalFileError) throw new BrowserToolError(err.message);
+		if (err instanceof LocalFileError) throw new BrowserFileError(err.kind, err.subject, err.message);
 		throw err;
 	}
 }
@@ -299,7 +309,8 @@ export class RemoteBrowser {
 		if (!/^file:/i.test(text)) return checkBrowserUrl(text);
 		const file = await deviceFile(text);
 		if (file.folder || !isPdfPath(file.path)) return file.href;
-		if (file.size > MAX_PDF_BYTES) throw new BrowserToolError(`the PDF is larger than ${MAX_PDF_BYTES / 1024 / 1024} MB`);
+		const limitMb = MAX_PDF_BYTES / 1024 / 1024;
+		if (file.size > MAX_PDF_BYTES) throw new BrowserFileError("pdf-too-large", String(limitMb), `the PDF is larger than ${limitMb} MB`);
 		return this.pdf.open(file.path);
 	}
 

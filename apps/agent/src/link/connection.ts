@@ -42,7 +42,7 @@ import { OutsideFolderError, listSessionFiles } from "../safety/session-files.ts
 import type { ProjectList, Projects } from "../projects/projects.ts";
 import type { GitChangesResult } from "../threads/git-changes.ts";
 import { InputError } from "../remote-browser/browser-input.ts";
-import { BrowserNotRunning, BrowserToolError, BrowserUnavailable, type RemoteBrowser, TakeoverGone } from "../remote-browser/remote-browser.ts";
+import { BrowserFileError, BrowserNotRunning, BrowserToolError, BrowserUnavailable, type RemoteBrowser, TakeoverGone } from "../remote-browser/remote-browser.ts";
 import { type AdvisorKeyFrame, AdvisorKeyLink } from "./advisor-key-link.ts";
 import { type BrowserFrame, BrowserLink } from "./browser-link.ts";
 import { wireItem } from "./wire.ts";
@@ -137,6 +137,12 @@ const ADVISOR_KEY_REFUSALS: Record<AdvisorKeyError["kind"], { code: ErrorCode; r
 };
 
 /** What a device gets for a failed request: a class, a stable reason to word it, and English for the rest. */
+const BROWSER_FILE_REASONS: Record<BrowserFileError["kind"], ErrorReason> = {
+  "not-found": ErrorReason.BROWSER_FILE_NOT_FOUND,
+  "not-local": ErrorReason.BROWSER_FILE_NOT_LOCAL,
+  "pdf-too-large": ErrorReason.BROWSER_PDF_TOO_LARGE,
+};
+
 export function errorBody(err: unknown): { code: ErrorCode; message: string; reason: ErrorReason; subject: string; failureId?: string } {
   // No secret this process holds (Advisor's key) ever leaves in an error, whatever it echoes.
   const message = redactSecrets(err instanceof Error ? err.message : String(err)).slice(0, 300);
@@ -158,6 +164,7 @@ export function errorBody(err: unknown): { code: ErrorCode; message: string; rea
   if (err instanceof UpdateBusy) return { code: ErrorCode.INVALID, message, reason: ErrorReason.UPDATE_BUSY, subject: "" };
   if (err instanceof ReportRangeError) return { code: ErrorCode.INVALID, message, reason: ErrorReason.USAGE_RANGE_INVALID, subject: "" };
   if (err instanceof LedgerUnreadable) return { code: ErrorCode.INVALID, message, reason: ErrorReason.USAGE_LEDGER_BLOCKED, subject: "" };
+  if (err instanceof BrowserFileError) return { code: ErrorCode.INVALID, message, reason: BROWSER_FILE_REASONS[err.kind], subject: err.subject };
   if (err instanceof InputError || err instanceof BrowserToolError) return { code: ErrorCode.INVALID, message, reason: ErrorReason.UNSPECIFIED, subject: "" };
   if (isFsError(err)) {
     const fsCode = (err as { code: string }).code;

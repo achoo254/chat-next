@@ -202,6 +202,12 @@ function reasonText(r: Reasons, observe: MachinesCopy["observe"], err: RemoteErr
 			return observe.limit;
 		case ErrorReason.OBSERVATORY_INVALID:
 			return observe.failed;
+		case ErrorReason.BROWSER_FILE_NOT_FOUND:
+			return r.browserFileNotFound(s);
+		case ErrorReason.BROWSER_FILE_NOT_LOCAL:
+			return r.browserFileNotLocal(s);
+		case ErrorReason.BROWSER_PDF_TOO_LARGE:
+			return r.browserPdfTooLarge(s);
 		default:
 			return undefined;
 	}

@@ -343,10 +343,11 @@ describe("the browser as a tab of the dock", () => {
 			expect((await nav(id, pathToFileURL(file).href)).body.case, file).toBe("ack");
 			expect(chrome.called("Page.navigate").at(-1)?.params.url).toBe(pathToFileURL(file).href);
 		}
-		for (const [id, url] of [
-			["n4", pathToFileURL(join(dir, "missing.mp4")).href],
-			["n5", "file://otherhost/share/a.jpg"],
-		] as const) expect((await nav(id, url)).body.case, url).toBe("error");
+		// What does not open says why, for the device to say in its language.
+		const missing = await nav("n4", pathToFileURL(join(dir, "missing.mp4")).href);
+		expect(missing.body.case === "error" && missing.body.value).toMatchObject({ reason: ErrorReason.BROWSER_FILE_NOT_FOUND, subject: join(dir, "missing.mp4") });
+		const elsewhere = await nav("n5", "file://otherhost/share/a.jpg");
+		expect(elsewhere.body.case === "error" && elsewhere.body.value).toMatchObject({ reason: ErrorReason.BROWSER_FILE_NOT_LOCAL, subject: "otherhost" });
 		// Claude's own tools still open http and https only.
 		await expect(browser.open(session, pathToFileURL(shot).href)).rejects.toThrow(/http and https/);
 	});
