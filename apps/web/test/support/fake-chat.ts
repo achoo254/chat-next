@@ -247,7 +247,8 @@ export class ChatFixture {
 	readonly forwards: { from: number; seqs: number[]; to: number }[] = [];
 	readonly invites: { chatId: number; expiresAt: number; usageLimit: number }[] = [];
 	/** SendMessage requests from the client (the server keeps only the text). */
-	readonly sent: { chatId: number; text: string; replyToSeq: number; topicId: number }[] = [];
+	/** Messages the user sent; `all`: the message mentions every member ("@all"). */
+	readonly sent: { chatId: number; text: string; replyToSeq: number; topicId: number; all?: boolean }[] = [];
 	readonly topics = new Map<number, FixtureTopic[]>();
 	/** UpdateChatInfo calls, in order (forum: what the call asked for). */
 	readonly updatedChats: { chatId: number; forum: boolean | undefined; title?: string; about?: string; photoFileId?: string }[] = [];
@@ -670,7 +671,7 @@ export class ChatFixture {
 			},
 			messages: {
 				sendMessage: (request) => {
-					this.sent.push({ chatId: num(request.chatId ?? 0n), text: request.text ?? "", replyToSeq: num(request.replyToSeq ?? 0n), topicId: 0 });
+					this.sent.push({ chatId: num(request.chatId ?? 0n), text: request.text ?? "", replyToSeq: num(request.replyToSeq ?? 0n), topicId: 0, all: (request.entities ?? []).some((e) => e.type === EntityType.MENTION_ALL) });
 					if (request.noLinkPreview === true) this.sentWithoutPreview.push(request.text ?? "");
 					return base.messages.sendMessage(request);
 				},
@@ -965,7 +966,7 @@ export class ChatFixture {
 		router.service(MessagesService, {
 			sendMessage: (req) => {
 				const chatId = num(req.chatId);
-				this.sent.push({ chatId, text: req.text, replyToSeq: num(req.replyToSeq), topicId: num(req.topicId) });
+				this.sent.push({ chatId, text: req.text, replyToSeq: num(req.replyToSeq), topicId: num(req.topicId), all: req.entities.some((e) => e.type === EntityType.MENTION_ALL) });
 				if (req.noLinkPreview) this.sentWithoutPreview.push(req.text);
 				this.send(this.selfId, chatId, req.text, { topicId: req.topicId === 0n ? 1n : req.topicId, replyToSeq: req.replyToSeq });
 				return {};

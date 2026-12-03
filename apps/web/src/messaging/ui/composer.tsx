@@ -221,8 +221,6 @@ export function Composer({
 	const [mentionActive, setMentionActive] = useState<string | null>(null);
 	const mentionListId = `mention-list-${chatId}-${topicId}`;
 	const picked = useRef<PickedMention[]>([]);
-	// "@all" was picked from the list: the first "@all" left in the text mentions every member.
-	const pickedAll = useRef(false);
 	// One "@" token: an inline query has a space after the bot's username, a name being typed has none.
 	const followAt = (token: OpenToken | null) => {
 		const inlineQuery = token !== null && /\s/.test(token.query);
@@ -261,7 +259,6 @@ export function Composer({
 		mention?.replace(`@${member.person.name} `);
 	};
 	const pickMentionAll = () => {
-		pickedAll.current = true;
 		mention?.replace(`${MENTION_ALL_TEXT} `);
 	};
 
@@ -463,7 +460,8 @@ export function Composer({
 		// (an edit keeps those the message has).
 		const edited = intent?.mode === "edit" && editTarget != null ? editTarget : null;
 		const mentioned = edited !== null ? [...picked.current, ...mentionsOf(edited)] : picked.current;
-		const all = pickedAll.current || (edited !== null && mentionsAllOf(edited));
+		// In a group the first "@all" standing alone mentions every member, picked from the list or typed.
+		const all = mentions || (edited !== null && mentionsAllOf(edited));
 		const outgoing = outgoingText(text, formats, (sent) => mentionEntities(sent, mentioned, all));
 		const { text: value, entities } = outgoing;
 		if (files.length > 0 && intent?.mode !== "edit") {
@@ -499,7 +497,6 @@ export function Composer({
 		try {
 			await deliver();
 			picked.current = [];
-			pickedAll.current = false;
 			cancelIntent();
 			setPreview(null);
 			setDismissed("");
