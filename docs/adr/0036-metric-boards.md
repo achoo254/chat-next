@@ -1,0 +1,51 @@
+# ADR 0036: Bảng số liệu (metric boards)
+
+Trạng thái: **đã chấp nhận** (03/12/2026). Dựa trên [ADR 0028](./0028-ai-in-conversation.md) (AI chỉ chạy trên máy tunelo của người dùng),
+[ADR 0035](./0035-knowledge-base-in-chat.md) (Knowledge Base trong Chat) và [ADR 0016](./0016-account-deletion-at-idp.md) (xoá tài khoản ở IdP).
+Phase 1 chỉ có nền: schema, cờ bật, quản lý bảng; đọc số, giao diện và phân tích AI đến ở các phase sau.
+
+## Bối cảnh
+
+Người dùng theo dõi vài con số định kỳ (doanh thu, số đơn, chi phí…) đang nằm rải rác trong tin nhắn của bot báo cáo, tệp bảng tính và hệ thống
+khác. Họ muốn gom các con số đó thành bảng trong Chat, xem xu hướng, nhận cảnh báo khi một nguồn im lặng, và nhờ AI nhận xét theo tuần, tháng. Dữ
+liệu này có thể là dữ liệu nhạy cảm, nên quyết định quan trọng nhất là cái gì được đọc, cái gì được lưu và cái gì được gửi cho AI. Đây
+là những quyết định mà sửa về sau phải chuyển dữ liệu hoặc làm hỏng client.
+
+## Quyết định
+
+- **Mô hình:** mỗi người dùng có nhiều **bảng** (`boards`). Một bảng có các **nguồn** (`sources`, loại `chat | file | webhook | manual`), mỗi nguồn
+  có **mẫu đọc** (`templates`, loại `text | sheet`), các **chỉ số** (`metrics`, kỳ `day | week | month | quarter | point`, đơn vị, mục tiêu, quy
+  tắc khi hai nguồn cho hai giá trị: `prefer_source | latest`), cách nối chỉ số với trường của mẫu (`metric_bindings`), và **giá trị** (`points`):
+  mỗi chỉ số, nguồn và kỳ đúng một giá trị. Sửa tay một giá trị ghi lại vào `point_edits`. Phân tích AI (`analyses`) và gợi ý (`suggestions`,
+  `new | watching | dismissed`) gắn vào bảng.
+- **Module `internal/metrics`, schema `metrics`** trong DB `chat` (migration `0105`). Không có khoá ngoại từ `public` sang `metrics`; ngoài module
+  `metrics` không chỗ nào truy vấn bảng của schema này (riêng việc xoá tài khoản gọi `metrics.EraseOwner`). Id là `bigserial`, theo ADR 0001.
+- **Một lớp phạm vi theo chủ:** mọi truy vấn đi qua `boards.owner_id` = người gọi; mọi thứ dưới bảng chỉ tới được qua bảng của chính họ. Bảng của
+  người khác là `metrics_not_found`, không bao giờ "có nhưng không phải của bạn". Người vận hành không có ngoại lệ.
+- **Máy chủ chỉ đọc bằng mẫu cố định, không AI.** Người dùng dạy mẫu từ một tin hoặc tệp mẫu (chọn vùng nào là con số nào); máy chủ đọc các mục
+  sau bằng đúng mẫu đó, tất định. Mục không khớp mẫu thành `unmatched`, không đoán.
+- **Chỉ tin của bot thành số.** Trong chat nguồn, tin của người gửi không phải bot không bao giờ thành giá trị và không bao giờ tới AI.
+- **Mục thô chỉ giữ tham chiếu:** `raw_items` lưu id tin, phiên bản tệp hay lần gửi webhook (`external_ref`) và SHA-256 (`digest`), không bao giờ
+  lưu nội dung tin. Lỗi đọc là một từ mã, không chứa chữ của mục.
+- **Bí mật của nguồn** (token webhook) niêm phong bằng gói `sealbox`, nằm ở `sources.secret_sealed`; không bao giờ trả cho client hay ghi log.
+- **AI chỉ chạy trên máy tunelo** của người dùng (ADR 0028); máy chủ không chạy AI, không giữ key. AI chỉ nhận **chuỗi số đã tổng hợp theo chỉ số và
+  kỳ** (tên chỉ số, đơn vị, kỳ, giá trị, mục tiêu), không bao giờ nhận tin hay tệp gốc. Vì vậy chat đang **«ẩn với AI»** vẫn làm nguồn được: thứ
+  tới AI chỉ là số đã tổng hợp, không phải nội dung chat.
+- **Liên quan Knowledge Base:** mỗi phân tích lưu thành một tài liệu KB của chủ bảng; `analyses.kb_document_id` giữ UUID của tài liệu đó, không khoá
+  ngoại (ADR 0035). **Hành Trình** sẽ dùng bảng số liệu làm ngữ cảnh ở phase sau, qua ADR hoặc mục bổ sung riêng.
+- **Cờ bật:** `METRICS_ENABLED` (mặc định tắt) cộng danh sách `METRICS_OWNER_IDS` trong giai đoạn thử. Tắt, hoặc người dùng không trong danh sách,
+  thì mọi RPC của `MetricsService` trả `metrics_disabled`, trừ `GetMetricsStatus` (trả `enabled: false` để client ẩn hết). Bật mà danh sách rỗng
+  thì không ai dùng được.
+
+## Hệ quả
+
+- Xoá tài khoản (ADR 0016) xoá mọi bảng của tài khoản đó cùng mọi thứ bên dưới, trong cùng transaction xoá dữ liệu cá nhân, kể cả khi
+  `METRICS_ENABLED` đang tắt.
+- Migration xuống từ chối chạy khi còn bảng nào: đi xuống không bao giờ xoá số liệu.
+- Mở thêm loại nguồn, loại mẫu hay kỳ mới là migration nới ràng buộc `CHECK`; client cũ phải bỏ qua giá trị lạ.
+- Muốn gửi cho AI thứ gì khác số đã tổng hợp (ví dụ trích tin) cần ADR mới.
+
+## Thay đổi an toàn
+
+Chỉ thêm migration mới; bản Chat trước vẫn chạy với schema mới. Đổi phạm vi theo chủ, quy tắc "chỉ tham chiếu" của mục thô hay dữ liệu gửi cho AI
+cần ADR mới.

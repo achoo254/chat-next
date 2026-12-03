@@ -131,6 +131,13 @@ type Config struct {
 	// its host get the share pages only, without the chat's session, RPC or
 	// realtime routes. Empty serves no share pages.
 	KBShareOrigin string
+	// MetricsEnabled turns the metric boards on (METRICS_ENABLED, default
+	// off; ADR 0036). Off, MetricsService answers metrics_disabled to all.
+	MetricsEnabled bool
+	// MetricsOwnerIDs are the accounts that may use metric boards while they
+	// are on (METRICS_OWNER_IDS, comma-separated user ids). Empty lets
+	// nobody in, even with METRICS_ENABLED set.
+	MetricsOwnerIDs []int64
 	// TelegramAPIID and TelegramAPIHash are the app registered at
 	// my.telegram.org (TELEGRAM_API_ID, TELEGRAM_API_HASH). With both set
 	// the bridge can connect Telegram accounts; with neither it offers no
@@ -543,6 +550,21 @@ func Load(lookup Lookup) (Config, error) {
 		default:
 			c.KBShareOrigin = u.Scheme + "://" + strings.ToLower(u.Host)
 		}
+	}
+
+	switch raw := get("METRICS_ENABLED"); raw {
+	case "", "false", "0":
+	case "true", "1":
+		c.MetricsEnabled = true
+	default:
+		errs = append(errs, invalid("METRICS_ENABLED", "must be true or false"))
+	}
+	if raw := get("METRICS_OWNER_IDS"); raw != "" {
+		ids, err := parseUserIDs(raw)
+		if err != nil {
+			errs = append(errs, invalid("METRICS_OWNER_IDS", err.Error()))
+		}
+		c.MetricsOwnerIDs = ids
 	}
 
 	if raw := get("TELEGRAM_API_ID"); raw != "" {

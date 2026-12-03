@@ -337,6 +337,12 @@ func TestAccountDeletedAtIdP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A metric board of An with a source, made while the feature was on.
+	if _, err := e.store.Pool().Exec(ctx, `
+		WITH b AS (INSERT INTO metrics.boards (owner_id, name) VALUES ($1, 'Revenue') RETURNING id)
+		INSERT INTO metrics.sources (board_id, kind, name) SELECT id, 'manual', 'Typed' FROM b`, an.userID); err != nil {
+		t.Fatal(err)
+	}
 	revokedBefore := len(e.idp.Revoked())
 	if status := e.deletedAtIdP(t, "acc_annguyen", nil); status != http.StatusAccepted {
 		t.Fatalf("event: %d", status)
@@ -362,6 +368,11 @@ func TestAccountDeletedAtIdP(t *testing.T) {
 		SELECT (SELECT count(*) FROM user_sessions WHERE user_id = $1), (SELECT count(*) FROM contacts WHERE contact_id = $1 OR owner_id = $1)`,
 		an.userID).Scan(&sessions, &contacts); err != nil || sessions != 0 || contacts != 0 {
 		t.Fatalf("sessions %d contacts %d %v", sessions, contacts, err)
+	}
+	var boards, sources int
+	if err := e.store.Pool().QueryRow(ctx, `SELECT (SELECT count(*) FROM metrics.boards WHERE owner_id = $1), (SELECT count(*) FROM metrics.sources)`,
+		an.userID).Scan(&boards, &sources); err != nil || boards != 0 || sources != 0 {
+		t.Fatalf("metric boards %d sources %d %v", boards, sources, err)
 	}
 
 	// The groups changed hands; the one nobody else was in is gone.
