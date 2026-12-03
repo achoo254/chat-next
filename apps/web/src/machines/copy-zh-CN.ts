@@ -43,6 +43,11 @@ export const zhCNMachines: MachinesCopy = {
 			fillsAt: (when) => `按过去 3 小时的速度，5 小时窗口约在 ${when} 用完，早于重置时间。建议把查找和命令交给更轻的模型。`,
 		},
 		overview: {
+			work: "有效工作 / 每 10% 额度",
+			workHint: (useful, commits, quota, before) => `最近 7 天：AI 在 main 上的 ${commits} 个提交中有 ${useful} 个 ci 通过且未被回滚；已用 7 天额度的 ${quota}%。之前 7 天：${before}。`,
+			workRework: (reverted, reworked) => `被回滚 ${reverted}，72 小时内返工 ${reworked}。`,
+			workNoCi: "部分仓库无法检查 ci（不在 GitHub，或电脑上未登录 gh）。",
+			workRepos: (list) => `按仓库：${list}。`,
 			title: "最近 30 天",
 			vsPrevious: "与之前 30 天相比",
 			noPrevious: "没有之前 30 天的数据可比：Claude Code 约 30 天后会删除 transcript，账本只保留电脑扫描过的内容。",
