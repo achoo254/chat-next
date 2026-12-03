@@ -235,7 +235,7 @@ func tunnel(w http.ResponseWriter, target string) {
 	_, _ = conn.Write([]byte("HTTP/1.1 200 Connection Established\r\n\r\n"))
 	go func() {
 		if n := buf.Reader.Buffered(); n > 0 {
-			b, _ := buf.Reader.Peek(n)
+			b, _ := buf.Peek(n)
 			_, _ = up.Write(b)
 		}
 		_, _ = io.Copy(up, conn)
