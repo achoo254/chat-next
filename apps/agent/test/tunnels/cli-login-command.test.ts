@@ -136,7 +136,7 @@ describe("tunelo login --server", () => {
 		await login("--server", "tunnel.acme.test");
 		expect(identitySession(dir).info()).toEqual({ issuer: "https://auth.acme.test", sub: "new-account", clientId: AGENT_CLIENT_ID });
 		// One approval for the apps; Hành Trình is off by default. The device code is redeemed for the tunnel's resource.
-		expect(state.resources).toEqual(["https://tunnel.acme.test", "https://chat.acme.test/mcp", "https://localman.acme.test/mcp", "https://kb.acme.test/mcp"]);
+		expect(state.resources).toEqual(["https://tunnel.acme.test", "https://chat.acme.test/mcp", "https://localman.acme.test/mcp"]);
 		expect(state.polledFor).toEqual(["tunnel"]);
 		expect(identitySession(dir).covers("chat")).toBe(true);
 		expect(identitySession(dir).covers("hanhtrinh")).toBe(false);

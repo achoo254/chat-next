@@ -69,7 +69,6 @@ function approvalApps(level: HanhtrinhAccess): string {
 		tunnel: "Tunelo",
 		chat: "Chat and its Knowledge Base",
 		localman: "Localman",
-		kb: undefined,
 		hanhtrinh: level === "money" ? "Hành Trình with income and salary" : "Hành Trình",
 	};
 	return agentAppsFor(level)

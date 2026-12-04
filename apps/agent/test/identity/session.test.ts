@@ -335,7 +335,6 @@ describe("identity session", () => {
 			tunnel: "https://tunnel.example",
 			chat: "https://chat.example/mcp",
 			localman: "https://localman.example/mcp",
-			kb: "https://kb.example/mcp",
 			hanhtrinh: "https://hanhtrinh.example/mcp",
 		});
 		await session.replace(
@@ -345,34 +344,29 @@ describe("identity session", () => {
 			AGENT_CLIENT_ID,
 			Object.values(resources),
 		);
-		for (const app of ["chat", "localman", "tunnel", "kb", "hanhtrinh"] as const) {
+		for (const app of ["chat", "localman", "tunnel", "hanhtrinh"] as const) {
 			expect(session.covers(app)).toBe(true);
 			await session.getAppToken(app);
 		}
-		expect(fake.used.map((u) => u.resource)).toEqual([resources.chat, resources.localman, resources.tunnel, resources.kb, resources.hanhtrinh]);
+		expect(fake.used.map((u) => u.resource)).toEqual([resources.chat, resources.localman, resources.tunnel, resources.hanhtrinh]);
 		expect(fake.used.every((u) => u.clientId === AGENT_CLIENT_ID)).toBe(true);
-		expect(JSON.parse(sessionText()).resources).toEqual([resources.tunnel, resources.chat, resources.localman, resources.kb, resources.hanhtrinh]);
+		expect(JSON.parse(sessionText()).resources).toEqual([resources.tunnel, resources.chat, resources.localman, resources.hanhtrinh]);
 	});
 
-	test("a sign-in from before the Knowledge Base refreshes its own apps and never asks for kb", async () => {
+	test("a sign-in that still lists the old Knowledge Base resource keeps working for its apps", async () => {
 		const fake = rotatingRefresh();
 		const session = new IdentitySession(dir, deps(fake.refresh));
 		const resources = appResources("https://auth.example");
-		// What `tunelo login` recorded before kb joined the sign-in.
+		// What `tunelo login` recorded while the Knowledge Base had its own resource (before 03/12/2026).
 		await session.replace(
 			"https://auth.example",
 			{ accessToken: "at-old", refreshToken: "rt-1", idToken: fakeJwt("acc_alice"), expiresIn: 0 },
 			resources.tunnel,
 			AGENT_CLIENT_ID,
-			[resources.tunnel, resources.chat, resources.localman],
+			[resources.tunnel, resources.chat, resources.localman, "https://kb.example/mcp"],
 		);
-		await expect(session.getAppToken("kb")).rejects.toBeInstanceOf(ResourceNotGrantedError);
-		expect(fake.used).toEqual([]);
 		for (const app of ["chat", "localman", "tunnel"] as const) await session.getAppToken(app);
-		await expect(session.getAppToken("kb")).rejects.toBeInstanceOf(ResourceNotGrantedError);
 		expect(fake.used.map((u) => u.resource)).toEqual([resources.chat, resources.localman, resources.tunnel]);
-		expect(session.covers("kb")).toBe(false);
-		// The refresh token rotated through all of it and still works.
 		expect(fake.used.map((u) => u.refreshToken)).toEqual(["rt-1", "rt-2", "rt-3"]);
 	});
 
@@ -387,8 +381,6 @@ describe("identity session", () => {
 		writeFileSync(join(dir, SESSION_FILE), JSON.stringify({ ...stored, clientId: AGENT_CLIENT_ID }));
 		expect(session.covers("chat")).toBe(true);
 		expect(session.covers("localman")).toBe(true);
-		// None of those sign-ins had the Knowledge Base: never asked for it.
-		expect(session.covers("kb")).toBe(false);
 	});
 
 	describe("renewal", () => {
@@ -554,9 +546,9 @@ describe("scopes in the real access token", () => {
 		expect(ht("on")).toEqual(["ht:read", "ht:write"]);
 		expect(ht("money")).toEqual(["ht:read", "ht:write", "ht:money"]);
 		expect(agentScopeFor("off").split(" ")).toEqual(expect.arrayContaining(["openid", "offline_access", "tunnels:open", "kb:write"]));
-		expect(agentAppsFor("off")).toEqual(["tunnel", "chat", "localman", "kb"]);
-		expect(agentAppsFor("on")).toEqual(["tunnel", "chat", "localman", "kb", "hanhtrinh"]);
-		expect(agentAppsFor("money")).toEqual(["tunnel", "chat", "localman", "kb", "hanhtrinh"]);
+		expect(agentAppsFor("off")).toEqual(["tunnel", "chat", "localman"]);
+		expect(agentAppsFor("on")).toEqual(["tunnel", "chat", "localman", "hanhtrinh"]);
+		expect(agentAppsFor("money")).toEqual(["tunnel", "chat", "localman", "hanhtrinh"]);
 		expect(requiredScopesFor("hanhtrinh", "money")).toEqual(["ht:read", "ht:write", "ht:money"]);
 		expect(requiredScopesFor("hanhtrinh", "off")).toEqual([]);
 		expect(requiredScopesFor("chat", "off")).toEqual(APP_SCOPES.chat);

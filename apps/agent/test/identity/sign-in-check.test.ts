@@ -24,7 +24,7 @@ describe("checking the sign-in at tunelo login", () => {
   test("every app holds what it needs: complete", async () => {
     const s = source({});
     expect(await checkSignIn(s, "on")).toEqual({ kind: "complete" });
-    expect(s.asked).toEqual(["tunnel", "chat", "localman", "kb", "hanhtrinh"]);
+    expect(s.asked).toEqual(["tunnel", "chat", "localman", "hanhtrinh"]);
     expect(s.required.hanhtrinh).toEqual(["ht:read", "ht:write"]);
     expect(s.required.chat).toEqual(APP_SCOPES.chat);
   });
@@ -32,7 +32,7 @@ describe("checking the sign-in at tunelo login", () => {
   test("Hành Trình off: the check skips it, a grant without it is complete", async () => {
     const s = source({ hanhtrinh: new ResourceNotGrantedError("https://hanhtrinh.example/mcp") });
     expect(await checkSignIn(s, "off")).toEqual({ kind: "complete" });
-    expect(s.asked).toEqual(["tunnel", "chat", "localman", "kb"]);
+    expect(s.asked).toEqual(["tunnel", "chat", "localman"]);
   });
 
   test("Hành Trình money: ht:money is required, so a grant without it is lacking", async () => {

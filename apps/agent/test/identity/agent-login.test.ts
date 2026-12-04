@@ -31,7 +31,7 @@ describe("tunelo-agent device sign-in", () => {
     const start = idp.requests.find((r) => r.path === "/device/auth");
     expect(start?.form.get("client_id")).toBe(AGENT_CLIENT_ID);
     expect(start?.form.get("scope")).toBe(agentScopeFor("on"));
-    expect(start?.form.getAll("resource")).toEqual([resources.tunnel, resources.chat, resources.localman, resources.kb, resources.hanhtrinh]);
+    expect(start?.form.getAll("resource")).toEqual([resources.tunnel, resources.chat, resources.localman, resources.hanhtrinh]);
     expect(start?.form.get("scope")?.split(" ")).toEqual(expect.arrayContaining(["kb:read", "kb:write", "ht:read", "ht:write"]));
 
     const polls = idp.requests.filter((r) => r.path === "/token");
@@ -48,7 +48,7 @@ describe("tunelo-agent device sign-in", () => {
     await startAgentAuthorization(endpoints, idp.issuer, "Mac mini", "off");
     const resources = appResources(idp.issuer);
     const start = idp.requests.find((r) => r.path === "/device/auth");
-    expect(start?.form.getAll("resource")).toEqual([resources.tunnel, resources.chat, resources.localman, resources.kb]);
+    expect(start?.form.getAll("resource")).toEqual([resources.tunnel, resources.chat, resources.localman]);
     expect(start?.form.get("scope")?.split(" ").filter((s) => s.startsWith("ht:"))).toEqual([]);
   });
 

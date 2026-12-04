@@ -60,7 +60,7 @@ const AGENT_BASE_SCOPE =
 	"openid offline_access email tunnels:open tunnels:read chat:read chat:write machines:write mock:read mock:write client:read client:write client:send kb:read kb:write";
 
 /** The apps of the one sign-in. */
-export const APPS = ["tunnel", "chat", "localman", "kb", "hanhtrinh"] as const;
+export const APPS = ["tunnel", "chat", "localman", "hanhtrinh"] as const;
 export type AppName = (typeof APPS)[number];
 
 /** Hành Trình's scopes by the machine's level: `ht:money` lets a token read income and salary. */
@@ -98,7 +98,8 @@ const FIRST_AGENT_APPS: readonly AppName[] = ["tunnel", "chat", "localman"];
 /**
  * The resource (token `aud`) of each app for the IdP `issuer`:
  * `https://auth.<d>` signs in for `https://tunnel.<d>`, `https://chat.<d>/mcp`,
- * `https://localman.<d>/mcp`, `https://kb.<d>/mcp` and `https://hanhtrinh.<d>/mcp`. Another issuer (a local or staging IdP)
+ * `https://localman.<d>/mcp` and `https://hanhtrinh.<d>/mcp` (the Knowledge Base lives in Chat since
+ * 03/12/2026: its old resource `https://kb.<d>/mcp` is no longer asked for). Another issuer (a local or staging IdP)
  * keeps the domain of the default tunnel resource, as resourceOfIssuer does.
  */
 export function appResources(issuer: string): Record<AppName, string> {
@@ -107,7 +108,6 @@ export function appResources(issuer: string): Record<AppName, string> {
 		tunnel: `https://tunnel.${domain}`,
 		chat: `https://chat.${domain}/mcp`,
 		localman: `https://localman.${domain}/mcp`,
-		kb: `https://kb.${domain}/mcp`,
 		hanhtrinh: `https://hanhtrinh.${domain}/mcp`,
 	};
 }
@@ -123,7 +123,6 @@ export const APP_SCOPES: Record<AppName, readonly string[]> = {
 	// The Knowledge Base lives in Chat: the agent's Chat tokens carry its scopes.
 	chat: ["chat:read", "chat:write", "machines:write", "kb:read", "kb:write"],
 	localman: ["mock:read", "mock:write", "client:read", "client:write", "client:send"],
-	kb: ["kb:read", "kb:write"],
 	hanhtrinh: ["ht:read", "ht:write"],
 };
 
@@ -132,7 +131,6 @@ const APP_LABELS: Record<AppName, string> = {
 	tunnel: "the tunnel",
 	chat: "Chat and its Knowledge Base",
 	localman: "Localman",
-	kb: "the Knowledge Base",
 	hanhtrinh: "Hành Trình",
 };
 
