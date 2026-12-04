@@ -86,3 +86,6 @@
 /* A field of the profile dialog changed elsewhere too: the new version, and which one to keep. */
 .cp-conflict { display: grid; gap: var(--space-1); padding: var(--space-2); border: 1px solid var(--c-border); border-radius: var(--radius-sm); }
 .cp-conflict p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8125rem; }
+
+/* The access the machine gives the panel's session, one quiet line under the header. */
+.ai-access { margin: 0; padding: var(--space-1) var(--space-3); font-size: var(--text-xs, 0.75rem); color: var(--muted, inherit); }

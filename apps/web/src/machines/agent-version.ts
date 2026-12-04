@@ -65,6 +65,12 @@ export const AGENT_CHAT_INBOX = [3, 28, 0] as const;
 export const AGENT_CHAT_INTEL = [3, 74, 0] as const;
 
 /**
+ * The first tunelo whose chat sessions follow the access the owner set (ChatAccessGet, ChatAccessSet, ChatAccessState);
+ * 3.73.0 keeps the setting but does not apply it yet, older ones answer ERROR_REASON_UNSUPPORTED_REQUEST.
+ */
+export const AGENT_CHAT_ACCESS = [3, 74, 0] as const;
+
+/**
  * The first tunelo that runs reply analyses (ChatAnalyze, ContactSuggest) with no work credentials and
  * reads ChatAnalyze.context; older ones answer ERROR_REASON_UNSUPPORTED_REQUEST or want credentials, so
  * the reply card asks for an update instead.

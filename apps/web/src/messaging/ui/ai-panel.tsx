@@ -46,6 +46,9 @@ import { hasLocalmanRequest } from "./ai-localman-hints.ts";
 import { draftText } from "./ai-plain-text.ts";
 import { useChatAi, withInstructions, type ChatAi } from "./use-chat-ai.ts";
 import { useReplyCopy } from "./use-reply-copy.ts";
+import type { ReplyCopy } from "./reply-copy-vi.ts";
+import { AGENT_CHAT_ACCESS, versionAtLeast } from "../../machines/agent-version.ts";
+import { actionOf, appliedAction, scopeOf } from "../settings/chat-access-model.ts";
 import { useReplyPanel } from "./use-reply-panel.ts";
 import { useMachinesCopy } from "../../machines/use-machines-copy.ts";
 import "./reply-assistant.css";
@@ -402,6 +405,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 					<Icon name="x" />
 				</button>
 			</header>
+			<AccessLabel ai={ai} t={replyCopy} />
 			{beside !== null && (
 				<Suspense fallback={<div className="ai-loading" aria-busy="true" />}>
 					<KbBeside id={beside} onBack={() => setBeside(null)} />
@@ -480,6 +484,26 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 				/>
 			)}
 		</KbBesideContext>
+	);
+}
+
+/** The access the machine gives this panel's session, as it set it (the machine narrows it further where it must). */
+function AccessLabel({ ai, t }: { ai: ChatAi; t: ReplyCopy }) {
+	const link = ai.target?.link;
+	const state = ai.target?.state.chatAccess ?? null;
+	const supported = versionAtLeast(ai.target?.state.info?.agentVersion ?? "", AGENT_CHAT_ACCESS);
+	useEffect(() => {
+		if (link !== undefined && supported) link.request({ case: "chatAccessGet", value: {} }).catch(() => undefined);
+	}, [link, supported]);
+	if (!supported || state === null || ai.status !== "ready") return null;
+	const settings = state.settings;
+	if (settings === undefined) return null;
+	const scope = scopeOf(settings.scope);
+	const action = appliedAction(state, scope, actionOf(settings.action));
+	return (
+		<p className="ai-access" title={t.access.stops}>
+			{t.access.panel(t.access.scopes[scope].label, t.access.actions[action].label)}
+		</p>
 	);
 }
 

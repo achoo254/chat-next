@@ -15,6 +15,7 @@ import { MODELS, TRIGGERS } from "../ui/chat-ai-form.tsx";
 import { Choice, useDomId } from "../ui/parts.tsx";
 import type { ReplyCopy } from "../ui/reply-copy-vi.ts";
 import { useReplyCopy } from "../ui/use-reply-copy.ts";
+import { ChatAccessSection } from "./chat-access-section.tsx";
 import { ReplySettingsCard } from "./reply-settings-card.tsx";
 import "./bridge-settings.css";
 import "./assistant-settings.css";
@@ -84,6 +85,7 @@ export default function AssistantSettings() {
 	return (
 		<div className="set-body" data-id="assistant-settings">
 			<ReplySettingsCard state={state} onSave={keep} />
+			<ChatAccessSection t={t} />
 			<section className="card br-account" aria-labelledby={`${id}-defaults`}>
 				<h2 className="br-title br-title-first" id={`${id}-defaults`}>
 					{t.assistant.defaults}
