@@ -75,9 +75,12 @@ import { InboxStore } from "./chat-inbox/inbox-store.ts";
 import { ChatAccessStore } from "./chat-access/access-store.ts";
 import { chatAccessStateBody } from "./chat-access/access-wire.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
+import { IntelItems } from "./chat-intel/intel-items.ts";
+import { IntelReader } from "./chat-intel/intel-reader.ts";
 import { IntelSources } from "./chat-intel/intel-sources.ts";
 import { IntelStore } from "./chat-intel/intel-store.ts";
 import { chatIntelStateBody } from "./chat-intel/intel-wire.ts";
+import { Watchlist } from "./chat-intel/intel-watchlist.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
 import { QuickWriter, groupOrigin } from "./quick-write/quick-write.ts";
@@ -173,6 +176,7 @@ export class Machine {
   /** Chats whose new messages go into their AI session (chat-inbox/chat-inbox.ts). */
   readonly chatInbox: ChatInbox;
   readonly chatIntel: IntelSources;
+  private readonly intelReader: IntelReader;
   readonly chatAccess: ChatAccessStore;
   /** Sorts the owner's Telegram and Zalo chats with Jev, from the inbox's own reads (chat-inbox/inbox-triage.ts). */
   readonly inboxTriage: InboxTriage;
@@ -446,6 +450,19 @@ export class Machine {
       listener: this.inboxTriage,
     });
     this.chatIntel = new IntelSources(new IntelStore(dataDir, this.log), Date.now, this.log);
+    // Reads the chats the owner marked as intelligence sources, with the machine's own sign-in to Chat and the owner's own Advisor key.
+    this.intelReader = new IntelReader({
+      sources: this.chatIntel,
+      items: new IntelItems(dataDir, this.log),
+      watchlist: new Watchlist(dataDir, this.log),
+      callChat: (tool, args) => (chatGroup ? this.chatRemote.call(chatGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "Chat's tools are unknown" }] })),
+      account: () => access.account(),
+      keySet: () => this.advisorKeys.status().keySet,
+      key: () => this.advisorKeys.key(),
+      isSensitive: this.isSensitive,
+      flaggedDir: join(dataDir, "chat-intel-flagged"),
+      log: this.log,
+    });
     const mcp = opts.mcp;
     this.quickWriter = mcp
       ? new QuickWriter(
@@ -631,6 +648,7 @@ export class Machine {
     this.key = await machineKey(this.config.dir);
     this.core.start();
     this.chatInbox.start();
+    this.intelReader.start();
     // Saved values are hidden from every output from the start, not only once used.
     void this.advisorKeys.loadForRedaction().catch((err: unknown) => this.log(`advisor: ${redact((err as Error).message)}`));
     for (const p of this.providers) void p.accounts?.cleanLeftovers?.();
@@ -706,6 +724,7 @@ export class Machine {
   async stop(): Promise<void> {
     this.inboxTriage.stop();
     this.chatInbox.stop();
+    this.intelReader.stop();
     await this.chatRemote.close();
     await this.browser.close();
     this.unwatchCapture?.();

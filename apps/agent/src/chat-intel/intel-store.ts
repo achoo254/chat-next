@@ -15,6 +15,8 @@ export interface IntelSource {
 	title: string;
 	/** "telegram", "zalo", or "" for Chat itself. */
 	app: string;
+	/** The newest message read; null until the chat's newest seq was noted (nothing older is read). */
+	lastSeenSeq: number | null;
 	createdAt: number;
 }
 
@@ -25,12 +27,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** One saved source, or undefined for an entry a hand edit broke. */
 function parseSource(raw: unknown): IntelSource | undefined {
 	if (!isRecord(raw)) return undefined;
-	const { chatId, title, app, createdAt } = raw;
+	const { chatId, title, app, lastSeenSeq, createdAt } = raw;
 	if (typeof chatId !== "string" || !/^[1-9]\d{0,18}$/.test(chatId)) return undefined;
 	return {
 		chatId,
 		title: typeof title === "string" ? title : "",
 		app: typeof app === "string" ? app : "",
+		lastSeenSeq: typeof lastSeenSeq === "number" && Number.isSafeInteger(lastSeenSeq) && lastSeenSeq >= 0 ? lastSeenSeq : null,
 		createdAt: typeof createdAt === "number" && Number.isFinite(createdAt) ? createdAt : 0,
 	};
 }

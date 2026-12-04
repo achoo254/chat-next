@@ -173,7 +173,7 @@ function IntelSection({ candidates, items, target, abilities, t }: { candidates:
 						<p className="muted">{c.empty}</p>
 					) : (
 						<ul className="mx-contact-rows" aria-label={c.title}>
-							{rows.map(({ candidate, source }) => (
+							{rows.map(({ candidate, source, problem }) => (
 								<li key={candidate.chatId} className="mx-contact" data-key={`i${candidate.chatId}`}>
 									<ChatAvatar id={candidate.chatId} name={candidate.name} />
 									<div className="mx-contact-main">
@@ -185,6 +185,11 @@ function IntelSection({ candidates, items, target, abilities, t }: { candidates:
 											</span>
 										</div>
 										{candidate.hiddenFromAi && <small className="mx-contact-hidden">{c.hidden}</small>}
+										{source && problem !== undefined && !candidate.hiddenFromAi && (
+											<small className="mx-contact-hidden" data-state={problem}>
+												{c.problem[problem]}
+											</small>
+										)}
 									</div>
 									<div className="mx-contact-acts">
 										{/* A source can always be turned off; a hidden chat cannot be turned on. */}

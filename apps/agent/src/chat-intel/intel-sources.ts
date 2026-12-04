@@ -10,10 +10,14 @@ import type { IntelSource, IntelStore } from "./intel-store.ts";
 export const MAX_INTEL_SOURCES = 50;
 const TITLE_MAX = 120;
 
+/** What the reader says of a source (the proto's ChatIntelItemState). */
+export type IntelState = "active" | "hidden" | "error" | "no-key" | "signed-out";
+
 export interface IntelItemView {
 	chatId: string;
 	title: string;
 	app: string;
+	state: IntelState;
 }
 
 /** What a device asks for (ChatIntelSet). */
@@ -30,6 +34,8 @@ function invalid(message: string): AgentError {
 export class IntelSources {
 	private sources: IntelSource[];
 	private readonly listeners = new Set<(items: IntelItemView[]) => void>();
+	/** What only the running reader knows: not kept across a restart. */
+	private readonly states = new Map<string, IntelState>();
 
 	constructor(
 		private readonly store: IntelStore,
@@ -48,7 +54,7 @@ export class IntelSources {
 	}
 
 	list(): IntelItemView[] {
-		return this.sources.map((s) => ({ chatId: s.chatId, title: s.title, app: s.app }));
+		return this.sources.map((s) => ({ chatId: s.chatId, title: s.title, app: s.app, state: this.states.get(s.chatId) ?? "active" }));
 	}
 
 	/** Adds a chat as a source, or refreshes the title of one (ChatIntelSet); every item after it. */
@@ -65,7 +71,7 @@ export class IntelSources {
 			next = this.sources.map((s) => (s === found ? { ...s, title, app } : s));
 		} else {
 			if (this.sources.length >= MAX_INTEL_SOURCES) throw invalid(`at most ${MAX_INTEL_SOURCES} chats can be sources`);
-			next = [...this.sources, { chatId, title, app, createdAt: this.now() }];
+			next = [...this.sources, { chatId, title, app, lastSeenSeq: null, createdAt: this.now() }];
 		}
 		this.commit(next);
 		this.log(`chat intel: chat ${chatId} is a source`);
@@ -76,10 +82,33 @@ export class IntelSources {
 	remove(chatId: bigint): IntelItemView[] {
 		const id = String(chatId);
 		if (this.sources.some((s) => s.chatId === id)) {
+			this.states.delete(id);
 			this.commit(this.sources.filter((s) => s.chatId !== id));
 			this.log(`chat intel: chat ${id} is no longer a source`);
 		}
 		return this.list();
+	}
+
+	/** The saved sources, for the reader. */
+	entries(): readonly IntelSource[] {
+		return this.sources;
+	}
+
+	/** What the reader says of a source; a device hears of a change at once. */
+	setState(chatId: string, state: IntelState): void {
+		if ((this.states.get(chatId) ?? "active") === state) return;
+		if (!this.sources.some((s) => s.chatId === chatId)) return;
+		this.states.set(chatId, state);
+		this.emit();
+	}
+
+	/** Notes the newest message read of a source (null: read from its newest message again); saved, but no device is told. */
+	setSeen(chatId: string, seq: number | null): void {
+		const source = this.sources.find((s) => s.chatId === chatId);
+		if (!source || source.lastSeenSeq === seq) return;
+		const next = this.sources.map((s) => (s === source ? { ...s, lastSeenSeq: seq } : s));
+		this.store.save(next);
+		this.sources = next;
 	}
 
 	/** The list on disk first: a device hears of a change only once it is saved, and a write that fails leaves the list as it was. */

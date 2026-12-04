@@ -690,10 +690,26 @@ message ChatIntelState {
   repeated ChatIntelItem items = 1;
 }
 
+enum ChatIntelItemState {
+  CHAT_INTEL_ITEM_STATE_UNSPECIFIED = 0;
+  // Read as new messages come.
+  CHAT_INTEL_ITEM_STATE_ACTIVE = 1;
+  // The user hid the chat from AI: nothing is read until they show it again,
+  // then it goes on from its newest message.
+  CHAT_INTEL_ITEM_STATE_HIDDEN = 2;
+  // Chat or Jev could not be reached; tried again on the next round.
+  CHAT_INTEL_ITEM_STATE_ERROR = 3;
+  // The machine keeps no valid Advisor key (Jev): nothing is read.
+  CHAT_INTEL_ITEM_STATE_NO_KEY = 4;
+  // The machine is not signed in to Chat (`tunelo login`).
+  CHAT_INTEL_ITEM_STATE_SIGNED_OUT = 5;
+}
+
 message ChatIntelItem {
   int64 chat_id = 1;
   string title = 2;
   string app = 3;
+  ChatIntelItemState state = 4;
 }
 
 // --- requests (A → B) ------------------------------------------------------

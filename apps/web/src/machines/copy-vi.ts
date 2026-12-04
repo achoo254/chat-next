@@ -500,6 +500,7 @@ export const viMachines = {
 			hidden: "Ẩn với AI: không đọc được",
 			readFor: (name: string) => `Đọc ${name} làm nguồn tình báo`,
 			count: (n: number) => `${n} nguồn`,
+			problem: { hidden: "Đang ẩn với AI: tạm dừng đọc", error: "Hỏi Jev lỗi, máy sẽ thử lại", noKey: "Chưa có khoá Advisor trên máy", signedOut: "Máy chưa đăng nhập Chat" },
 		},
 	},
 	/** The Chat app's AI panel, before the chat's session exists: whether the AI may remember from it. */

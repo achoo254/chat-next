@@ -1,7 +1,7 @@
 // «Liên hệ» of AI Agent as data: the rows (each one-to-one chat and each
 // group is a row of its own), what the machine says of each row's pushing
 // (ChatInboxItem), and the requests a row's controls send.
-import { ChatInboxItemState, type ChatInboxItem, type ChatIntelItem } from "@achoo254/chat-proto/remote/remote";
+import { ChatInboxItemState, ChatIntelItemState, type ChatInboxItem, type ChatIntelItem } from "@achoo254/chat-proto/remote/remote";
 import type { DialogView } from "@achoo254/chat-core";
 
 /** One chat of a row: where its messages come from. */
@@ -157,10 +157,31 @@ export function intelCandidates(order: readonly number[], viewOf: (chatId: numbe
 	return out;
 }
 
+/** What a source says about itself; only the states that need the owner's attention are named. */
+export type IntelProblem = "hidden" | "error" | "noKey" | "signedOut";
+
+export function intelProblem(state: ChatIntelItemState | undefined): IntelProblem | undefined {
+	switch (state) {
+		case ChatIntelItemState.HIDDEN:
+			return "hidden";
+		case ChatIntelItemState.ERROR:
+			return "error";
+		case ChatIntelItemState.NO_KEY:
+			return "noKey";
+		case ChatIntelItemState.SIGNED_OUT:
+			return "signedOut";
+		default:
+			return undefined;
+	}
+}
+
 /** Sources first, then the rest in the chat list's order; a source whose chat is gone from the list still shows by its saved title. */
-export function intelRows(candidates: readonly IntelCandidate[], items: readonly ChatIntelItem[]): { readonly candidate: IntelCandidate; readonly source: boolean }[] {
-	const sources = new Set(items.map((item) => Number(item.chatId)));
-	const rows = candidates.map((candidate) => ({ candidate, source: sources.has(candidate.chatId) }));
+export function intelRows(
+	candidates: readonly IntelCandidate[],
+	items: readonly ChatIntelItem[],
+): { readonly candidate: IntelCandidate; readonly source: boolean; readonly problem: IntelProblem | undefined }[] {
+	const states = new Map(items.map((item) => [Number(item.chatId), item.state] as const));
+	const rows = candidates.map((candidate) => ({ candidate, source: states.has(candidate.chatId), problem: intelProblem(states.get(candidate.chatId)) }));
 	return [...rows.filter((r) => r.source), ...rows.filter((r) => !r.source)];
 }
 

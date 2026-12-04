@@ -3,7 +3,7 @@
 // row says what the machine reports (also when it pushes a new state); a machine before
 // tunelo 3.28.0 gets a note and no request; «Mở phiên» opens or finds the
 // chat's session, «Nhắn nhanh» opens it with the composer ready.
-import { ChatInboxItemState, LoginState, ThreadState, type ChatInboxItem, type ChatInboxSet, type ThreadCreate, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
+import { ChatInboxItemState, ChatIntelItemState, LoginState, ThreadState, type ChatInboxItem, type ChatInboxSet, type ThreadCreate, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { ChatType } from "@achoo254/chat-proto/chats";
 import { create } from "@bufbuild/protobuf";
 import { ChatInboxItemSchema } from "@achoo254/chat-proto/remote/remote";
@@ -14,7 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/app.tsx";
 import { statusText } from "../../src/machines/contacts-page.tsx";
-import { contactRows, inboxSets, intelCandidates, intelRows, intelSet, rowStatus, type ContactRow } from "../../src/machines/contacts-model.ts";
+import { contactRows, inboxSets, intelCandidates, intelProblem, intelRows, intelSet, rowStatus, type ContactRow } from "../../src/machines/contacts-model.ts";
 import { enMachines } from "../../src/machines/copy-en.ts";
 import { viMachines } from "../../src/machines/copy-vi.ts";
 import { MemorySqlFactory } from "../../../../packages/core/test/support/node-sql.ts";
@@ -133,6 +133,20 @@ describe("the sources of Nguồn tình báo", () => {
 			[21, false],
 			[22, false],
 		]);
+	});
+
+	it("tells a source's problem, and nothing for a source that reads fine or is not one", () => {
+		const found = intelCandidates([21, 22, 26], (id) => views.get(id));
+		const rows = intelRows(found, [
+			{ chatId: 26n, title: "A", app: "telegram", state: ChatIntelItemState.NO_KEY },
+			{ chatId: 21n, title: "B", app: "telegram", state: ChatIntelItemState.ACTIVE },
+		] as never);
+		expect(rows.map((r) => [r.candidate.chatId, r.problem])).toEqual([
+			[21, undefined],
+			[26, "noKey"],
+			[22, undefined],
+		]);
+		expect([ChatIntelItemState.HIDDEN, ChatIntelItemState.ERROR, ChatIntelItemState.SIGNED_OUT].map(intelProblem)).toEqual(["hidden", "error", "signedOut"]);
 	});
 
 	it("turns a chat into a source with one ChatIntelSet naming it", () => {

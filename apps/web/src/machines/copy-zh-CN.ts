@@ -487,6 +487,7 @@ export const zhCNMachines: MachinesCopy = {
 			hidden: "已对 AI 隐藏：无法读取",
 			readFor: (name: string) => `将 ${name} 作为情报来源读取`,
 			count: (n: number) => `${n} 个来源`,
+			problem: { hidden: "已对 AI 隐藏：暂停读取", error: "询问 Jev 失败，电脑将重试", noKey: "电脑上没有 Advisor 密钥", signedOut: "电脑尚未登录 Chat" },
 		},
 	},
 	chatAiMemory: {

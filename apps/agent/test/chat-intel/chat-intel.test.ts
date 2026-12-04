@@ -26,8 +26,8 @@ function sources(dir = tempDir("chat-intel-")) {
 describe("intel sources", () => {
 	test("a chat is added once, its title refreshed, and it is removed", () => {
 		const { intel } = sources();
-		expect(intel.set({ chatId: 7n, title: " Cyber Threat Intelligence ", app: "Telegram" })).toEqual([{ chatId: "7", title: "Cyber Threat Intelligence", app: "telegram" }]);
-		expect(intel.set({ chatId: 7n, title: "CTI VN", app: "telegram" })).toEqual([{ chatId: "7", title: "CTI VN", app: "telegram" }]);
+		expect(intel.set({ chatId: 7n, title: " Cyber Threat Intelligence ", app: "Telegram" })).toEqual([{ chatId: "7", title: "Cyber Threat Intelligence", app: "telegram", state: "active" }]);
+		expect(intel.set({ chatId: 7n, title: "CTI VN", app: "telegram" })).toEqual([{ chatId: "7", title: "CTI VN", app: "telegram", state: "active" }]);
 		// An empty title keeps the one saved.
 		expect(intel.set({ chatId: 7n, title: "", app: "telegram" })[0]?.title).toBe("CTI VN");
 		expect(intel.remove(7n)).toEqual([]);
@@ -38,7 +38,7 @@ describe("intel sources", () => {
 		const { dir, intel } = sources();
 		intel.set({ chatId: 9n, title: "Nhóm", app: "telegram" });
 		const again = new IntelSources(new IntelStore(dir));
-		expect(again.list()).toEqual([{ chatId: "9", title: "Nhóm", app: "telegram" }]);
+		expect(again.list()).toEqual([{ chatId: "9", title: "Nhóm", app: "telegram", state: "active" }]);
 		expect(statSync(join(dir, CHAT_INTEL_FILE)).mode & 0o077).toBe(0);
 	});
 

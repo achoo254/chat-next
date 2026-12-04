@@ -490,6 +490,7 @@ export const enMachines: MachinesCopy = {
 			hidden: "Hidden from AI: cannot be read",
 			readFor: (name: string) => `Read ${name} as an intelligence source`,
 			count: (n: number) => `${n} sources`,
+			problem: { hidden: "Hidden from AI: reading paused", error: "Asking Jev failed, the machine will retry", noKey: "No Advisor key on the machine", signedOut: "The machine is not signed in to Chat" },
 		},
 	},
 	chatAiMemory: {
