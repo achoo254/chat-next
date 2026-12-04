@@ -30,7 +30,7 @@ export async function workMachine(device: KeyPair) {
 	const analyses: ChatAnalyze[] = [];
 	machine.handler = (frame) => {
 		const b = frame.body;
-		if (b.case === "machineInfoRequest") return [{ case: "machineInfo", value: { name: "PC", os: "win32", agentVersion: "3.46.0", maxSessions: 3, providers: [{ id: "claude", name: "Claude Code", loginState: LoginState.OK }] } }];
+		if (b.case === "machineInfoRequest") return [{ case: "machineInfo", value: { name: "PC", os: "win32", agentVersion: "3.75.0", maxSessions: 3, providers: [{ id: "claude", name: "Claude Code", loginState: LoginState.OK }] } }];
 		if (b.case === "chatAnalyze") {
 			analyses.push(b.value);
 			return [{ case: "chatAnalyzeState", value: { chatId: b.value.chatId, state: ChatAnalyzeStatus.RUNNING, model: "sonnet" } }];
