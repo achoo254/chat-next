@@ -174,6 +174,16 @@ export const viReply = {
 		saved: "Đã lưu giới hạn",
 		invalid: "Số lần mỗi ngày từ 1 đến 500; phân tích kỹ không vượt số lần mỗi ngày.",
 	},
+	repo: {
+		label: "Repo gắn với chat này",
+		none: "Không gắn repo",
+		hint: (machine: string) => `Trợ lý của chat này đọc code của repo trên máy ${machine}. Đổi repo thì mở phiên mới; phiên cũ được cất đi.`,
+		noneAllowed: "Quyền của máy không cho trợ lý dùng dự án nào. Đổi ở Cài đặt › Trợ lý AI.",
+		outdated: "Tunelo trên máy này chưa gắn được repo cho chat. Cập nhật tunelo để dùng.",
+		attached: "Đã gắn repo",
+		detached: "Đã bỏ gắn repo",
+		failed: "Chưa đổi được repo. Máy có thể không cho phép thư mục này.",
+	},
 	access: {
 		title: "Quyền của trợ lý trong chat",
 		lede: "Panel «Hỏi AI» chạy trên máy bạn chọn. Ở đây bạn đặt nó thấy được bao nhiêu của máy và được làm gì. Cài đặt nằm trên máy, không gửi lên máy chủ.",

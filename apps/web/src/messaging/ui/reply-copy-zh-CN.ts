@@ -163,6 +163,16 @@ export const zhCNReply: ReplyCopy = {
 		againWithContext: "结合此背景重新分析",
 		pastedContext: "你粘贴的背景",
 	},
+	repo: {
+		label: "与此聊天绑定的仓库",
+		none: "不绑定仓库",
+		hint: (machine: string) => `此聊天的助手会读取 ${machine} 上该仓库的代码。更换仓库会开启新会话，旧会话会被收起。`,
+		noneAllowed: "设备的权限不允许助手使用任何项目。请在“设置 › AI 助手”中更改。",
+		outdated: "此设备的 tunelo 暂不支持为聊天绑定仓库。请更新 tunelo。",
+		attached: "已绑定仓库",
+		detached: "已解除绑定",
+		failed: "无法更换仓库。设备可能不允许此文件夹。",
+	},
 	access: {
 		title: "助手在聊天中的权限",
 		lede: "“问 AI”面板在你选的设备上运行。在这里设置它能看到设备的多少内容、能做什么。设置保存在设备上，不会发送到服务器。",

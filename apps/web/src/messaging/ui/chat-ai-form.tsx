@@ -13,6 +13,7 @@ import { INSTRUCTIONS_MAX, type ChatAiSettings, type ReplyModel, type ReplySetti
 import { replyAssistantClient } from "../data/reply-assistant-client.ts";
 import { useServices } from "../data/services.tsx";
 import { takeChatAiFormRequest } from "./chat-ai-form-request.ts";
+import { ChatRepoPicker } from "./chat-repo-picker.tsx";
 import { useDomId } from "./parts.tsx";
 import type { ReplyCopy } from "./reply-copy-vi.ts";
 import { useReplyCopy } from "./use-reply-copy.ts";
@@ -116,6 +117,7 @@ export default function ChatAiForm({ chat, groupTitle, hidden }: { chat: Pick<Ch
 		<div className="ca-form" ref={top} tabIndex={-1} role="group" aria-label={t.assistant.section} data-id="chat-ai-form">
 			{groupTitle !== "" && <p className="ra-status">{t.assistant.wholeGroup(groupTitle)}</p>}
 			{hidden && <p className="ra-status">{t.assistant.hiddenNote}</p>}
+			{!hidden && <ChatRepoPicker chat={chat} t={t} />}
 			{telegram && (
 				<>
 					<div className="field">

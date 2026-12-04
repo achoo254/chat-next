@@ -164,6 +164,16 @@ export const enReply: ReplyCopy = {
 		againWithContext: "Analyse again with this context",
 		pastedContext: "Context you pasted",
 	},
+	repo: {
+		label: "Repo tied to this chat",
+		none: "No repo",
+		hint: (machine: string) => `This chat's assistant reads the repo's code on ${machine}. Changing the repo opens a new session; the earlier one is put away.`,
+		noneAllowed: "The machine's access lets the assistant use no project. Change it in Settings \u203a AI assistant.",
+		outdated: "This machine's tunelo cannot tie a repo to a chat yet. Update tunelo to use it.",
+		attached: "Repo tied",
+		detached: "Repo untied",
+		failed: "Could not change the repo. The machine may not allow this folder.",
+	},
 	access: {
 		title: "The assistant's access in chats",
 		lede: "The \u201cAsk AI\u201d panel runs on the machine you pick. Here you set how much of that machine it sees and what it may do. The setting stays on the machine and never goes to the server.",
