@@ -1,6 +1,6 @@
 # ADR 0038: Quyền của AI trong phiên chat, đặt và áp dụng trên máy của chủ
 
-Trạng thái: **đã chấp nhận** (04/12/2026). Phần máy và giao diện đã lên prod từ tunelo 3.75.0; nghiệm thu trên máy thật còn mở. Bổ sung cho
+Trạng thái: **đã chấp nhận** (04/12/2026). Phần máy và giao diện đã lên prod từ tunelo 3.75.0; review bảo mật độc lập sau đó tìm ra các lỗi đã sửa trong 3.76.0, nên bản này mới là bản nên dùng. Nghiệm thu trên máy thật còn mở. Bổ sung cho
 [ADR 0032](./0032-reply-assistant-contact-profiles.md).
 
 ## Bối cảnh
@@ -36,5 +36,8 @@ làm tới đâu, mà không phải tin vào lời dặn trong prompt.
 - **Sandbox macOS chưa dựng**; cho tới khi dựng, Mac không có «Không hỏi».
 - **Quyền riêng của từng chat** (hẹp hơn quyền máy) cần đường server → máy chưa có; hiện chỉ có quyền theo máy và repo theo chat.
 - **Phiên mới mở trong repo chưa mang cờ tắt trí nhớ** của phiên cũ, vì giao diện chưa biết cờ này.
+- **Đường dẫn so theo file system, không theo chuỗi** (symlink được theo, hoa thường bỏ trên macOS và Windows). Một tìm kiếm (Grep, Glob, LS) với gốc chứa thư mục đóng bị từ chối, vì nó sẽ đọc cả thư mục đó. «Chỉ đọc» chỉ cho các tool đã gọi tên là tool đọc; tool chưa biết bị chặn (và bị hỏi ở «Hỏi trước»).
+- Repo đã gắn được kiểm lại **mỗi lần mở phiên**, không chỉ lúc gắn: siết quyền rồi gửi tin thì bị từ chối thay vì chạy tiếp trong repo.
+- Mỗi lần web đặt quyền, máy ghi nhật ký `chat_access` (mức, không có đường dẫn). Chưa có bước xác nhận riêng trên máy khi nới quyền.
 - Cờ và thứ tự kiểm tra của Claude Code có thể đổi theo phiên bản: giữ các test với `claude` thật (`chat-session-real-claude.test.ts`) trong CI.
 - Lùi tunelo về bản trước **bỏ** các giới hạn, nên sửa tiến thay vì lùi.
