@@ -40,7 +40,7 @@ export interface LegalCopy {
 }
 
 /** When the text last changed (shown on every page). */
-export const LEGAL_UPDATED = { vi: "03/12/2026", en: "3 December 2026", "zh-CN": "2026年12月3日" } as const;
+export const LEGAL_UPDATED = { vi: "04/12/2026", en: "4 December 2026", "zh-CN": "2026年12月4日" } as const;
 
 const { appName, domain, webHost, idpHost, deleteAccountUrl } = brand;
 /** Where documents shared from Knowledge open (Chat's share site). */
@@ -79,6 +79,7 @@ const vi: LegalCopy = {
 						"Đăng ký nhận thông báo đẩy của trình duyệt, khi bạn bật.",
 						"Góp ý bạn gửi, với email và số điện thoại trong đó đã được che.",
 						"Báo cáo bạn gửi về một tin, một người hoặc một chat.",
+						"Hồ sơ Danh bạ của người bạn nhắn trên Telegram hoặc Zalo (tên, cách xưng hô, vai, ghi chú), bản phân tích của trợ lý trả lời, cài đặt AI và lời dặn cho AI của từng chat.",
 						"Lỗi kỹ thuật của trình duyệt (đã che email), để sửa lỗi; không gắn với tài khoản của bạn.",
 						"Knowledge: tài liệu và mọi phiên bản của chúng, tệp bạn tải lên (cùng chữ trích từ tệp để tìm), bộ sưu tập, thẻ, trí nhớ AI và link chia sẻ bạn tạo.",
 					],
@@ -113,6 +114,7 @@ const vi: LegalCopy = {
 						"Lỗi kỹ thuật của trình duyệt: 90 ngày.",
 						"Từ khoá bạn gõ khi gọi bot (@bot): 1 ngày. Lượt gửi hàng loạt của bot: 30 ngày sau khi xong.",
 						"Bản xuất dữ liệu: 30 ngày.",
+						"Bản phân tích của trợ lý trả lời: 5 bản mới nhất mỗi chat; xoá khi bạn ẩn chat với AI, rời hoặc xoá chat.",
 						"Bản sao lưu: 14 bản hằng ngày, nên dữ liệu đã xoá còn trong bản sao lưu tối đa 14 ngày.",
 						"Báo cáo và nhật ký kiểm duyệt: giữ cả sau khi tài khoản bị xoá, để xử lý khiếu nại.",
 					],
@@ -131,6 +133,17 @@ const vi: LegalCopy = {
 						"Cài đặt quyền riêng tư áp dụng cho cả bot: bot không thấy được những gì bạn đã ẩn.",
 						"Bot chỉ gửi tin hàng loạt cho người đã bắt đầu bot đó.",
 						"Mini App là trang web của người tạo bot, mở trong app; app hiện tên miền của trang. Trang đó thấy những gì bạn làm trong nó.",
+					],
+				},
+				{
+					title: "AI",
+					items: [
+						"Máy chủ của app chat không chạy AI. Tính năng AI chạy trên máy của chính bạn (agent tunelo), bằng tài khoản hoặc khoá AI của bạn, và chỉ khi bạn dùng.",
+						`Công cụ AI bạn tự kết nối đọc được tin nhắn, hồ sơ và bot trong các chat của bạn, trong phạm vi quyền bạn duyệt ở ${idpHost}, rồi gửi tới nhà cung cấp AI bạn chọn, có thể ở nước ngoài. App chat không chọn nhà cung cấp và không lưu gì thêm.`,
+						"Trợ lý trả lời: khi bạn mở chat Telegram đủ điều kiện hoặc yêu cầu phân tích, tin nhắn AI đọc, hồ sơ Danh bạ liên quan, lời dặn của chat và kết quả tra cứu được gửi tới nhà cung cấp AI mà máy của bạn dùng, có thể ở nước ngoài. Bí mật trong kết quả tra cứu được che trước khi gửi.",
+						"Cố vấn: gửi câu hỏi, các phương án và bối cảnh tóm tắt do AI viết tới dịch vụ TypeSafe, có thể ở nước ngoài, bằng khoá TypeSafe của bạn. Không có khoá thì không gửi gì; bí mật được che trước khi gửi; nội dung đã gửi hiện trên thẻ của Cố vấn.",
+						"Xếp hộp thư bằng AI (mặc định tắt): khi bạn bật, mỗi chat Telegram hoặc Zalo có tin mới gửi tới TypeSafe tối đa 5 tin chưa đọc của người khác, mỗi tin tối đa 300 ký tự, tên người thay bằng vai; không gửi tên chat, id hay ảnh.",
+						`Dừng: ẩn chat với AI thì không tính năng AI nào đọc chat đó; tắt chế độ tự động hoặc xoá khoá ở Cài đặt › Cố vấn; thu hồi công cụ AI ở ${idpHost}/account.`,
 					],
 				},
 				{
@@ -297,6 +310,7 @@ const en: LegalCopy = {
 						"Your browser's push subscription, when you turn notifications on.",
 						"Feedback you send, with emails and phone numbers in it masked.",
 						"Reports you send about a message, a person or a chat.",
+						"Contacts profiles of people you message on Telegram or Zalo (name, how to address them, role, notes), the reply assistant's analyses, your AI settings and the AI instructions of each chat.",
 						"Technical errors in the browser (emails masked), to fix bugs; not tied to your account.",
 						"Knowledge: your documents and all their versions, the files you upload (with the text taken from them for search), collections, tags, AI memory and the share links you make.",
 					],
@@ -331,6 +345,7 @@ const en: LegalCopy = {
 						"Browser errors: 90 days.",
 						"What you type when calling a bot (@bot): 1 day. A bot's bulk sends: 30 days after they finish.",
 						"Data exports: 30 days.",
+						"Reply assistant analyses: the latest 5 per chat; deleted when you hide the chat from AI, leave it or delete it.",
 						"Backups: 14 daily copies, so deleted data stays in backups for up to 14 days.",
 						"Reports and the moderation log: kept after an account is deleted, to handle appeals.",
 					],
@@ -349,6 +364,17 @@ const en: LegalCopy = {
 						"Privacy settings apply to bots too: a bot cannot see what you have hidden.",
 						"A bot sends bulk messages only to people who started it.",
 						"A Mini App is the bot maker's website, opened in the app with its domain shown. That site sees what you do in it.",
+					],
+				},
+				{
+					title: "AI",
+					items: [
+						"The chat app's server does not run AI. AI features run on your own machine (the tunelo agent), with your own AI account or key, and only when you use them.",
+						`AI tools you connect yourself can read the messages, profiles and bots in your chats, within the permissions you approve at ${idpHost}, and send them to the AI provider you choose, possibly abroad. The chat app does not pick the provider and stores nothing more.`,
+						"Reply assistant: when you open an eligible Telegram chat or ask for an analysis, the messages the AI reads, the related Contacts profiles, the chat's instructions and lookup results go to the AI provider your machine uses, possibly abroad. Secrets in lookup results are masked before they are sent.",
+						"Advisor: sends a question, the options and a short context written by the AI to the TypeSafe service, possibly abroad, with your TypeSafe key. Without a key nothing is sent; secrets are masked first; what was sent is shown on the Advisor's card.",
+						"AI inbox sorting (off by default): when you turn it on, each Telegram or Zalo chat with new messages sends TypeSafe up to 5 unread messages from others, each cut to 300 characters, with people's names replaced by roles; no chat names, ids or pictures.",
+						`To stop: hide a chat from AI and no AI feature reads it; turn off auto mode or remove the key in Settings › Advisor; revoke AI tools at ${idpHost}/account.`,
 					],
 				},
 				{
@@ -510,6 +536,7 @@ const zhCN: LegalCopy = {
 						"开启通知时，你浏览器的推送订阅。",
 						"你发送的反馈，其中的电子邮箱和电话号码会被遮盖。",
 						"你针对某条消息、某个人或某个聊天提交的举报。",
+						"你在 Telegram 或 Zalo 上联系的人的通讯录资料（名称、称呼、角色、备注）、回复助手的分析、你的 AI 设置以及每个聊天给 AI 的说明。",
 						"浏览器中的技术错误（电子邮箱已遮盖），用于修复问题；不与你的账号关联。",
 						"Knowledge：你的文档及其所有版本、你上传的文件（以及为搜索而从文件中提取的文字）、收藏集、标签、AI 记忆和你创建的分享链接。",
 					],
@@ -544,6 +571,7 @@ const zhCN: LegalCopy = {
 						"浏览器错误：90 天。",
 						"调用机器人（@bot）时输入的内容：1 天。机器人的群发消息：完成后 30 天。",
 						"数据导出：30 天。",
+						"回复助手的分析：每个聊天保留最新 5 份；当你对 AI 隐藏该聊天、退出或删除该聊天时删除。",
 						"备份：每天一份，保留 14 份，因此已删除的数据最多会在备份中保留 14 天。",
 						"举报和审核日志：账号删除后仍会保留，用于处理申诉。",
 					],
@@ -562,6 +590,17 @@ const zhCN: LegalCopy = {
 						"隐私设置同样适用于机器人：机器人看不到你已隐藏的内容。",
 						"机器人只会向启动过它的人群发消息。",
 						"Mini App 是机器人创建者的网站，在应用内打开并显示其域名。该网站能看到你在其中的操作。",
+					],
+				},
+				{
+					title: "AI",
+					items: [
+						"聊天应用的服务器不运行 AI。AI 功能在你自己的机器上（tunelo 代理）运行，使用你自己的 AI 账号或密钥，且只在你使用时运行。",
+						`你自行连接的 AI 工具可以在你于 ${idpHost} 批准的权限范围内，读取你聊天中的消息、资料和机器人，并发送给你选择的 AI 提供商（可能位于境外）。聊天应用不选择提供商，也不额外保存任何内容。`,
+						"回复助手：当你打开符合条件的 Telegram 聊天或要求分析时，AI 读取的消息、相关通讯录资料、该聊天的说明和查询结果会发送给你的机器所用的 AI 提供商（可能位于境外）。查询结果中的机密会在发送前被遮盖。",
+						"顾问：使用你的 TypeSafe 密钥，把 AI 撰写的问题、选项和简短背景发送到 TypeSafe 服务（可能位于境外）。没有密钥则不发送任何内容；机密会先被遮盖；已发送的内容显示在顾问的卡片上。",
+						"AI 整理收件箱（默认关闭）：开启后，每个有新消息的 Telegram 或 Zalo 聊天最多向 TypeSafe 发送 5 条他人的未读消息，每条截为 300 个字符，人名替换为角色；不发送聊天名称、ID 或图片。",
+						`停止方式：对 AI 隐藏某个聊天，任何 AI 功能都不会读取它；在 设置 › 顾问 中关闭自动模式或删除密钥；在 ${idpHost}/account 撤销 AI 工具。`,
 					],
 				},
 				{
