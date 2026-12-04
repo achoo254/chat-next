@@ -9,6 +9,7 @@
 //   contents, F full screen, Esc leaves. A tap on the left third goes back,
 //   elsewhere on; a swipe left or right moves, a swipe down leaves. Nothing
 //   moves by itself.
+import { titleOf } from "./kb-model.ts";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { goBack, Link } from "../router.tsx";
 import type { KbDocumentView } from "./kb-api.ts";
@@ -152,7 +153,7 @@ function Deck({ view }: { view: KbDocumentView }) {
 					✕
 				</button>
 				<span className="kb-present-counter">{copy.present.counter(current + 1, slides.length)}</span>
-				<span className="kb-present-title">{view.document.title}</span>
+				<span className="kb-present-title">{titleOf(view.document, copy)}</span>
 				{document.fullscreenEnabled && (
 					<button type="button" className="kb-present-icon" onClick={toggleFullscreen} aria-label={copy.present.fullscreen} title={copy.present.fullscreen}>
 						⛶

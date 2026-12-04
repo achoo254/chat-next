@@ -12,7 +12,7 @@ import { ConfirmDialog } from "./kb-dialogs.tsx";
 import { diffBlocks } from "./kb-diff.ts";
 import { errorText } from "./kb-errors.ts";
 import { KbMarkdown, resolveWikilinks, type MarkdownContext } from "./kb-markdown.tsx";
-import { nowSeconds, relativeTime } from "./kb-model.ts";
+import { nowSeconds, relativeTime, titleOf } from "./kb-model.ts";
 import { kbPaths } from "./kb-paths.ts";
 import { ErrorState, LoadingState } from "./kb-states.tsx";
 import type { KbCopy } from "./copy-vi.ts";
@@ -102,7 +102,7 @@ function History({ view }: { view: KbDocumentView }) {
 				</BackLink>
 				<div className="grow">
 					<h1>{copy.history.title}</h1>
-					<span className="muted">{doc.title}</span>
+					<span className="muted">{titleOf(doc, copy)}</span>
 				</div>
 			</div>
 			<p className="muted kb-history-lede">{copy.history.lede}</p>

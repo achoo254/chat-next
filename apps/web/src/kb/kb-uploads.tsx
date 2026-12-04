@@ -13,7 +13,7 @@ import { kbErrorKind, newOpId, type KbDocument, type KbErrorKind, type KbFile } 
 import { KEYS, useCollections, useDocuments, useKb } from "./kb-data.ts";
 import { CollectionSelect } from "./kb-dialogs.tsx";
 import { refusalReason } from "./kb-errors.ts";
-import { CollectionTree, byRecent, kindLabel } from "./kb-model.ts";
+import { CollectionTree, byRecent, kindLabel, titleOf } from "./kb-model.ts";
 import { PageHead } from "./kb-page-head.tsx";
 import { ErrorState, LoadingState, StatePanel } from "./kb-states.tsx";
 import type { KbCopy } from "./copy-vi.ts";
@@ -121,7 +121,7 @@ export function UploadsPage() {
 						<li key={d.id} className="kb-upload-row">
 							<div>
 								<Link to={kbPaths.doc(d.id)}>
-									<strong>{d.title}</strong>
+									<strong>{titleOf(d, copy)}</strong>
 								</Link>
 								<span className="muted">
 									{[d.collectionId === "" ? "" : (tree.get(d.collectionId)?.name ?? ""), kindLabel(d, copy), d.file === null ? "" : fileTextLabel(d.file, copy)]

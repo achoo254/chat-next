@@ -17,7 +17,7 @@ import { ConfirmDialog } from "./kb-dialogs.tsx";
 import { errorText } from "./kb-errors.ts";
 import { PageHead } from "./kb-page-head.tsx";
 import { kbPaths } from "./kb-paths.ts";
-import { nowSeconds, relativeTime } from "./kb-model.ts";
+import { nowSeconds, relativeTime, titleOf } from "./kb-model.ts";
 import { ErrorState, LoadingState } from "./kb-states.tsx";
 import type { KbCopy } from "./copy-vi.ts";
 import { useKbCopy } from "./use-kb-copy.ts";
@@ -183,7 +183,7 @@ function TopicGroup({
 						<li key={topic.document.id} className="kb-memory-row">
 							<div className="grow">
 								<Link to={kbPaths.doc(topic.document.id)} className="kb-memory-title">
-									{topic.document.title}
+									{titleOf(topic.document, copy)}
 								</Link>
 								{topic.summary !== "" && <p className="kb-memory-summary">{topic.summary}</p>}
 								<span className="muted kb-memory-meta">

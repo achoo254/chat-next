@@ -239,6 +239,16 @@ describe("pages", () => {
 		expect(screen.queryByText(/Tìm theo nghĩa sẽ có khi máy AI bật/)).toBeNull();
 	});
 
+	it("names an untitled note «Không tiêu đề» in the reader's path, never a blank", async () => {
+		const s = setup();
+		seed(s);
+		const blank = s.kb.addDocument("", "Chỉ có nội dung");
+		open(s, `/kb/d/${blank.id}`);
+		expect(await screen.findByText("Chỉ có nội dung", {}, LONG)).toBeTruthy();
+		const here = document.querySelector(".kb-crumb-here");
+		expect(here?.textContent).toBe("Không tiêu đề");
+	});
+
 	it("adds, suggests and removes a document's tags in the reader", async () => {
 		const s = setup();
 		const { phone } = seed(s);

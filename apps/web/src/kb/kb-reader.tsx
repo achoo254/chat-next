@@ -192,7 +192,7 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 							</section>
 						))}
 					</article>
-					<aside className="kb-side" aria-label={doc.title}>
+					<aside className="kb-side" aria-label={titleOf(doc, copy)}>
 						{titled.length > 1 && (
 							<nav className="kb-side-sec kb-toc" aria-label={copy.reader.toc}>
 								<h3>{copy.reader.toc}</h3>
@@ -251,7 +251,7 @@ function Crumbs({ document: doc }: { document: KbDocument }) {
 				</span>
 			))}
 			{path.length > 0 && " / "}
-			<span className="kb-crumb-here">{doc.title}</span>
+			<span className="kb-crumb-here">{titleOf(doc, copy)}</span>
 		</nav>
 	);
 }
@@ -322,10 +322,10 @@ function LinkList({ title, links, copy }: { title: string; links: KbDocumentView
 					<li key={`${l.documentId}:${i}`}>
 						{l.documentId === "" ? (
 							<span className="muted">
-								{l.title} ({copy.reader.missingLink})
+								{titleOf(l, copy)} ({copy.reader.missingLink})
 							</span>
 						) : (
-							<Link to={kbPaths.doc(l.documentId)}>{l.title}</Link>
+							<Link to={kbPaths.doc(l.documentId)}>{titleOf(l, copy)}</Link>
 						)}
 					</li>
 				))}
