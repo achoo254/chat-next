@@ -12,46 +12,49 @@ riêng `https://kb-office.hoandat.com`, nhúng bằng iframe. Trình sửa này 
 
 | | |
 |---|---|
-| Nguồn | [github.com/ranuts/document](https://github.com/ranuts/document), không có gói npm |
-| Bản | tag `v0.0.9`, commit `cf4e9a7f10fd8581740f453c33c01900e94dbfdf`, bản vá `r2` → release `v0.0.9-r2` |
+| Nguồn | fork công khai [github.com/achoo254/document](https://github.com/achoo254/document) của [ranuts/document](https://github.com/ranuts/document) (không có gói npm) |
+| Bản | tag `v0.0.9-r3` của fork (commit `92f14f7fdf9b2309301f3ef89af90da5d6350a2f`) = upstream `v0.0.9` (`cf4e9a7f10fd8581740f453c33c01900e94dbfdf`) cộng một commit sửa; release `v0.0.9-r3` từ 04/12/2026 |
 | Lõi | ONLYOFFICE sdkjs + web-apps 9.3.0 (build 133) đã biên dịch sẵn trong repo upstream; x2t là WebAssembly |
 | Giấy phép | AGPL-3.0 (kèm Section 7 của ONLYOFFICE), xem mục AGPL |
 | Trên server | `/var/www/kb-office/releases/<release>`, `current` trỏ tới bản đang chạy; giữ các bản trước để quay lại |
 
-## Dựng và vá
+## Dựng
 
 [`infra/kb-office/build-release.sh`](../infra/kb-office/build-release.sh) dựng lại đúng bản đang chạy:
 
 ```bash
-bash infra/kb-office/build-release.sh build /tmp/kb-office-v0.0.9-r2   # clone tag, kiểm commit, pnpm build, vá
+bash infra/kb-office/build-release.sh /tmp/kb-office-v0.0.9-r3   # clone tag của fork, kiểm commit, pnpm build
 ```
 
 Cần git, Node 24 và pnpm (corepack lấy bản theo `packageManager` của upstream). Kết quả khoảng **556 MB**, 2.600 tệp
-(`fonts/` 193 MB, `web-apps/` 146 MB, `sdkjs/` 133 MB). Script chạy các bản vá dưới đây; mỗi bản vá kiểm đúng chuỗi nó đổi
-và dừng nếu không khớp, nên nâng upstream thì phải xem lại từng bản vá chứ không vá mù.
+(`fonts/` 193 MB, `web-apps/` 146 MB, `sdkjs/` 133 MB). Bản build tự đặt tên cache của service worker theo giờ build và băm của
+editor đóng gói sẵn, nên trình duyệt tự bỏ cache của bản trước; không cần vá `sw.js`.
+
+Mọi sửa đổi nằm trong mã nguồn của fork, liệt kê ở cuối `NOTICE` của tag:
 
 | Bản | Ngày | Thay đổi |
 |---|---|---|
-| `r1` | 03/12/2026 | Đổi `CACHE_VERSION` trong `sw.js` để trình duyệt bỏ `/editor` đã cache kèm header cũ |
-| `r2` | 03/12/2026 | `sdkjs/common/AllFonts.js`: dòng `Calibri` chỉ có kiểu thường, nên chữ Calibri đậm hoặc nghiêng (tiêu đề Word mặc định) bị vẽ bằng OpenSymbol thành ký tự lạ; trỏ cả bốn kiểu sang tệp Carlito (`["Calibri",115,0,114,0,112,0,113,0]`), chỉ đổi dòng đó vì `font_selection` tham chiếu phông theo thứ tự. Kèm `CACHE_VERSION`, `VENDOR_VERSION` mới và ghi chú sửa đổi vào `NOTICE` |
+| `r1` | 03/12/2026 | Đổi `CACHE_VERSION` trong `sw.js` để trình duyệt bỏ `/editor` đã cache kèm header cũ (vá trên bản build; từ `r3` bản build tự đổi) |
+| `r2` | 03/12/2026 | `sdkjs/common/AllFonts.js`: dòng `Calibri` chỉ có kiểu thường, nên chữ Calibri đậm hoặc nghiêng (tiêu đề Word mặc định) bị vẽ bằng OpenSymbol thành ký tự lạ; trỏ cả bốn kiểu sang tệp Carlito (`["Calibri",115,0,114,0,112,0,113,0]`), chỉ đổi dòng đó vì `font_selection` tham chiếu phông theo thứ tự. `r1`, `r2` vá trên bản build, nay đã gỡ khỏi script |
+| `r3` | 04/12/2026 | Đưa bản vá Calibri vào nguồn của fork (`public/sdkjs/common/AllFonts.js`); khung About (`lib/onlyoffice/guards/about-source.ts`) trỏ tới tag `v0.0.9-r3` của fork thay vì upstream; ghi chú sửa đổi trong `NOTICE` |
 
-`build-release.sh patch <thư mục>` chỉ chạy phần vá trên một bản build chưa vá. Ngày 03/12/2026 đã kiểm: vá bản `v0.0.9` trên
-server ra `sw.js` và `AllFonts.js` giống từng byte bản `v0.0.9-r2` đang chạy. Sửa thêm bản vá thì tăng `REVISION` và
-`CACHE_VERSION` trong script cùng lúc.
+Nâng upstream: rebase nhánh `hoandat` của fork lên tag mới, tag `v<upstream>-r<n>`, rồi đổi `TAG`, `COMMIT` trong script và link
+trong `about-source.ts` (cả test `test/e2e/vendor-branding.spec.ts`).
 
 ## Deploy
 
 Không đi qua release của Chat (thư mục tĩnh lớn, ít đổi). Làm tay, chủ sở hữu biết trước:
 
 ```bash
-bash infra/kb-office/build-release.sh build /tmp/kb-office-<release>
-rsync -rlz /tmp/kb-office-<release>/ <alias>:/var/www/kb-office/releases/<release>/
+bash infra/kb-office/build-release.sh /tmp/kb-office-<release>
+COPYFILE_DISABLE=1 tar -C /tmp/kb-office-<release> -czf - . | .claude/skills/chat-ops-prod/scripts/prod-ssh.sh \
+  'mkdir /var/www/kb-office/releases/<release> && tar -xzf - -C /var/www/kb-office/releases/<release> --no-same-owner'
 # Trên server: mở thử bản mới (open-buffer -> sửa -> save -> kiểm zip, mục «Giao thức nhúng»), rồi
 ln -sfn /var/www/kb-office/releases/<release> /var/www/kb-office/current
 ```
 
-Quay lại: trỏ `current` về bản trước. Bản vá nhỏ có thể làm như `r1`, `r2`: `cp -al` bản trước sang tên mới (hardlink) rồi
-**ghi tệp sửa thành inode mới** (ghi ra tệp tạm rồi `mv`), không sửa tại chỗ, kẻo đổi luôn bản cũ.
+Quay lại: trỏ `current` về bản trước (`v0.0.9-r2` vẫn còn trên server). Đừng sửa tệp tại chỗ trong một release đã có: các bản cũ
+hardlink với nhau (`cp -al`), sửa tại chỗ là đổi luôn bản cũ.
 
 `sdkjs/common/AllFonts.js` có `Cache-Control: max-age=14400`: trong 4 giờ sau khi đổi bản, service worker mới cài có thể lấy
 bản cũ từ HTTP cache của trình duyệt. Trình duyệt nào còn thấy lỗi cũ thì mở `https://kb-office.hoandat.com/` và xoá dữ liệu
@@ -106,11 +109,9 @@ IndexedDB của nó.
 
 - Giữ nguyên `LICENSE` và `NOTICE` (phục vụ ở `/LICENSE`, `/NOTICE`) và phần About của editor (bản quyền, giấy phép, link mã
   nguồn upstream). Bản build tự ghi `/build-identity.json`.
-- Bản đang chạy **có sửa** (mục «Dựng và vá»): `NOTICE` ghi nội dung, ngày sửa và nơi công bố bản vá (Section 5a); bản vá công
-  khai trong repo public này dưới dạng script áp lên đúng commit upstream.
-- **Còn mở:** About vẫn trỏ tới mã nguồn upstream, chưa trỏ tới bản đã sửa (Section 13 muốn người dùng qua mạng lấy được mã
-  của đúng bản đang chạy). Hai bản vá chỉ đổi dữ liệu bảng phông và tên cache; nếu cần chặt hơn thì fork public upstream và
-  đổi link About.
+- Bản đang chạy **có sửa** (mục «Dựng»): `NOTICE` ghi nội dung, ngày sửa và nơi có mã đã sửa (Section 5a).
+- Section 13: khung About của editor trỏ tới tag `v0.0.9-r3` của fork công khai, đúng mã của bản đang chạy (đã kiểm trên prod
+  04/12/2026); `/build-identity.json` ghi commit `92f14f7`.
 - Giao diện, icon của ONLYOFFICE theo CC BY-SA 4.0; không dùng tên, logo ONLYOFFICE để quảng bá (Section 7e). Upstream đã bỏ
   logo ONLYOFFICE (04/2026); ONLYOFFICE không đồng ý; dùng bản build này là kế thừa lựa chọn đó.
 - Chat chỉ nhúng qua iframe và nhắn tin, không trộn mã editor vào bundle, nên mã Chat không bị AGPL kéo theo.
