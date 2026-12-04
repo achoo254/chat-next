@@ -136,6 +136,13 @@ export const viKb = {
 		scopes: { personal: "Của tôi", library: "Thư viện", all: "Tất cả" },
 		scopeLabel: "Tìm ở đâu",
 		keywordNote: "Đây là kết quả tìm theo từ khoá, không cần máy AI. Tìm theo nghĩa sẽ có khi máy AI bật.",
+		meaning: "Theo nghĩa",
+		meaningNote: "Máy AI của bạn tìm các bài này theo nghĩa của câu hỏi, kể cả khi chữ trong bài khác chữ bạn gõ. Bài ẩn với AI không được tìm.",
+		meaningLoading: "Đang tìm theo nghĩa trên máy AI…",
+		meaningNone: "Máy AI không thấy bài nào khác trả lời câu hỏi này.",
+		meaningNoAnswer: "Máy AI chưa trả lời kịp, nên chỉ có kết quả theo từ khoá.",
+		meaningNoPermission: "Máy AI cần đăng nhập lại để tìm theo nghĩa: chạy tunelo login trên máy đó.",
+		meaningFailed: "Máy AI không tìm theo nghĩa được lúc này (kiểm khoá Cố vấn trên máy), nên chỉ có kết quả theo từ khoá.",
 		summary: (n: number, scope: "personal" | "library" | "all", more: boolean) => {
 			const count = more ? `Hơn ${n} kết quả` : n === 1 ? "1 kết quả" : `${n} kết quả`;
 			if (scope === "personal") return `${count}. Không tìm trong Thư viện.`;

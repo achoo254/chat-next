@@ -92,6 +92,18 @@ const (
 	// MachineAgentServicePutContactSuggestionsProcedure is the fully-qualified name of the
 	// MachineAgentService's PutContactSuggestions RPC.
 	MachineAgentServicePutContactSuggestionsProcedure = "/app.v1.MachineAgentService/PutContactSuggestions"
+	// MachineAgentServiceWaitForKbWorkProcedure is the fully-qualified name of the
+	// MachineAgentService's WaitForKbWork RPC.
+	MachineAgentServiceWaitForKbWorkProcedure = "/app.v1.MachineAgentService/WaitForKbWork"
+	// MachineAgentServiceClaimKbSearchProcedure is the fully-qualified name of the
+	// MachineAgentService's ClaimKbSearch RPC.
+	MachineAgentServiceClaimKbSearchProcedure = "/app.v1.MachineAgentService/ClaimKbSearch"
+	// MachineAgentServiceGetKbSearchPassagesProcedure is the fully-qualified name of the
+	// MachineAgentService's GetKbSearchPassages RPC.
+	MachineAgentServiceGetKbSearchPassagesProcedure = "/app.v1.MachineAgentService/GetKbSearchPassages"
+	// MachineAgentServicePutKbSearchResultProcedure is the fully-qualified name of the
+	// MachineAgentService's PutKbSearchResult RPC.
+	MachineAgentServicePutKbSearchResultProcedure = "/app.v1.MachineAgentService/PutKbSearchResult"
 )
 
 // MachinesServiceClient is a client for the app.v1.MachinesService service.
@@ -487,6 +499,33 @@ type MachineAgentServiceClient interface {
 	// are no candidate of the owner are dropped. Same machine rules as
 	// BeginChatAnalysis.
 	PutContactSuggestions(context.Context, *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error)
+	// Search by meaning (ADR 0035): held up to 25 s until a search of the
+	// machine's owner waits for a machine, then answers kb_search true; on
+	// time out it answers false. It says only that there is work: never the
+	// query, an id or a count. A revoked machine fails with permission_denied
+	// "machine_revoked".
+	WaitForKbWork(context.Context, *connect.Request[v1.WaitForKbWorkRequest]) (*connect.Response[v1.WaitForKbWorkResponse], error)
+	// Takes the waiting search of the machine's owner: the query and the
+	// owner's documents in its scope that AI may read (at most 100: title and
+	// the first 280 characters), read now. The three calls of a search need
+	// the machine secret in Authorization and, in X-Account-Token, an access
+	// token of the same owner held by tunelo-agent with scope kb:read; a token
+	// without kb:read fails with permission_denied "insufficient_scope", one
+	// of another account with "wrong_account". work_id empty takes a new
+	// search (none waiting: an empty response); set, it reads the same search
+	// again, when the first read is older than valid_for_ms. Fails with
+	// failed_precondition "kb_disabled" while the knowledge base is off.
+	ClaimKbSearch(context.Context, *connect.Request[v1.ClaimKbSearchRequest]) (*connect.Response[v1.ClaimKbSearchResponse], error)
+	// The passages of up to 3 documents of the claimed search (refs of
+	// ClaimKbSearch), at most 24, read now: a document hidden from AI since
+	// the claim is left out. not_found "work_not_found" for a search that is
+	// not this machine's, finished or out of time.
+	GetKbSearchPassages(context.Context, *connect.Request[v1.GetKbSearchPassagesRequest]) (*connect.Response[v1.GetKbSearchPassagesResponse], error)
+	// Ends the claimed search: the passages that answer it (refs of
+	// GetKbSearchPassages) and how well, 0 to 1; refs the search did not send
+	// are dropped. failed true ends it without hits. Same errors as
+	// GetKbSearchPassages.
+	PutKbSearchResult(context.Context, *connect.Request[v1.PutKbSearchResultRequest]) (*connect.Response[v1.PutKbSearchResultResponse], error)
 }
 
 // NewMachineAgentServiceClient constructs a client for the app.v1.MachineAgentService service. By
@@ -572,6 +611,30 @@ func NewMachineAgentServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(machineAgentServiceMethods.ByName("PutContactSuggestions")),
 			connect.WithClientOptions(opts...),
 		),
+		waitForKbWork: connect.NewClient[v1.WaitForKbWorkRequest, v1.WaitForKbWorkResponse](
+			httpClient,
+			baseURL+MachineAgentServiceWaitForKbWorkProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("WaitForKbWork")),
+			connect.WithClientOptions(opts...),
+		),
+		claimKbSearch: connect.NewClient[v1.ClaimKbSearchRequest, v1.ClaimKbSearchResponse](
+			httpClient,
+			baseURL+MachineAgentServiceClaimKbSearchProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("ClaimKbSearch")),
+			connect.WithClientOptions(opts...),
+		),
+		getKbSearchPassages: connect.NewClient[v1.GetKbSearchPassagesRequest, v1.GetKbSearchPassagesResponse](
+			httpClient,
+			baseURL+MachineAgentServiceGetKbSearchPassagesProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("GetKbSearchPassages")),
+			connect.WithClientOptions(opts...),
+		),
+		putKbSearchResult: connect.NewClient[v1.PutKbSearchResultRequest, v1.PutKbSearchResultResponse](
+			httpClient,
+			baseURL+MachineAgentServicePutKbSearchResultProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("PutKbSearchResult")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -589,6 +652,10 @@ type machineAgentServiceClient struct {
 	beginChatAnalysis      *connect.Client[v1.BeginChatAnalysisRequest, v1.BeginChatAnalysisResponse]
 	putChatAnalysis        *connect.Client[v1.PutChatAnalysisRequest, v1.PutChatAnalysisResponse]
 	putContactSuggestions  *connect.Client[v1.PutContactSuggestionsRequest, v1.PutContactSuggestionsResponse]
+	waitForKbWork          *connect.Client[v1.WaitForKbWorkRequest, v1.WaitForKbWorkResponse]
+	claimKbSearch          *connect.Client[v1.ClaimKbSearchRequest, v1.ClaimKbSearchResponse]
+	getKbSearchPassages    *connect.Client[v1.GetKbSearchPassagesRequest, v1.GetKbSearchPassagesResponse]
+	putKbSearchResult      *connect.Client[v1.PutKbSearchResultRequest, v1.PutKbSearchResultResponse]
 }
 
 // GetMachineKeyChallenge calls app.v1.MachineAgentService.GetMachineKeyChallenge.
@@ -649,6 +716,26 @@ func (c *machineAgentServiceClient) PutChatAnalysis(ctx context.Context, req *co
 // PutContactSuggestions calls app.v1.MachineAgentService.PutContactSuggestions.
 func (c *machineAgentServiceClient) PutContactSuggestions(ctx context.Context, req *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error) {
 	return c.putContactSuggestions.CallUnary(ctx, req)
+}
+
+// WaitForKbWork calls app.v1.MachineAgentService.WaitForKbWork.
+func (c *machineAgentServiceClient) WaitForKbWork(ctx context.Context, req *connect.Request[v1.WaitForKbWorkRequest]) (*connect.Response[v1.WaitForKbWorkResponse], error) {
+	return c.waitForKbWork.CallUnary(ctx, req)
+}
+
+// ClaimKbSearch calls app.v1.MachineAgentService.ClaimKbSearch.
+func (c *machineAgentServiceClient) ClaimKbSearch(ctx context.Context, req *connect.Request[v1.ClaimKbSearchRequest]) (*connect.Response[v1.ClaimKbSearchResponse], error) {
+	return c.claimKbSearch.CallUnary(ctx, req)
+}
+
+// GetKbSearchPassages calls app.v1.MachineAgentService.GetKbSearchPassages.
+func (c *machineAgentServiceClient) GetKbSearchPassages(ctx context.Context, req *connect.Request[v1.GetKbSearchPassagesRequest]) (*connect.Response[v1.GetKbSearchPassagesResponse], error) {
+	return c.getKbSearchPassages.CallUnary(ctx, req)
+}
+
+// PutKbSearchResult calls app.v1.MachineAgentService.PutKbSearchResult.
+func (c *machineAgentServiceClient) PutKbSearchResult(ctx context.Context, req *connect.Request[v1.PutKbSearchResultRequest]) (*connect.Response[v1.PutKbSearchResultResponse], error) {
+	return c.putKbSearchResult.CallUnary(ctx, req)
 }
 
 // MachineAgentServiceHandler is an implementation of the app.v1.MachineAgentService service.
@@ -762,6 +849,33 @@ type MachineAgentServiceHandler interface {
 	// are no candidate of the owner are dropped. Same machine rules as
 	// BeginChatAnalysis.
 	PutContactSuggestions(context.Context, *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error)
+	// Search by meaning (ADR 0035): held up to 25 s until a search of the
+	// machine's owner waits for a machine, then answers kb_search true; on
+	// time out it answers false. It says only that there is work: never the
+	// query, an id or a count. A revoked machine fails with permission_denied
+	// "machine_revoked".
+	WaitForKbWork(context.Context, *connect.Request[v1.WaitForKbWorkRequest]) (*connect.Response[v1.WaitForKbWorkResponse], error)
+	// Takes the waiting search of the machine's owner: the query and the
+	// owner's documents in its scope that AI may read (at most 100: title and
+	// the first 280 characters), read now. The three calls of a search need
+	// the machine secret in Authorization and, in X-Account-Token, an access
+	// token of the same owner held by tunelo-agent with scope kb:read; a token
+	// without kb:read fails with permission_denied "insufficient_scope", one
+	// of another account with "wrong_account". work_id empty takes a new
+	// search (none waiting: an empty response); set, it reads the same search
+	// again, when the first read is older than valid_for_ms. Fails with
+	// failed_precondition "kb_disabled" while the knowledge base is off.
+	ClaimKbSearch(context.Context, *connect.Request[v1.ClaimKbSearchRequest]) (*connect.Response[v1.ClaimKbSearchResponse], error)
+	// The passages of up to 3 documents of the claimed search (refs of
+	// ClaimKbSearch), at most 24, read now: a document hidden from AI since
+	// the claim is left out. not_found "work_not_found" for a search that is
+	// not this machine's, finished or out of time.
+	GetKbSearchPassages(context.Context, *connect.Request[v1.GetKbSearchPassagesRequest]) (*connect.Response[v1.GetKbSearchPassagesResponse], error)
+	// Ends the claimed search: the passages that answer it (refs of
+	// GetKbSearchPassages) and how well, 0 to 1; refs the search did not send
+	// are dropped. failed true ends it without hits. Same errors as
+	// GetKbSearchPassages.
+	PutKbSearchResult(context.Context, *connect.Request[v1.PutKbSearchResultRequest]) (*connect.Response[v1.PutKbSearchResultResponse], error)
 }
 
 // NewMachineAgentServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -843,6 +957,30 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 		connect.WithSchema(machineAgentServiceMethods.ByName("PutContactSuggestions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	machineAgentServiceWaitForKbWorkHandler := connect.NewUnaryHandler(
+		MachineAgentServiceWaitForKbWorkProcedure,
+		svc.WaitForKbWork,
+		connect.WithSchema(machineAgentServiceMethods.ByName("WaitForKbWork")),
+		connect.WithHandlerOptions(opts...),
+	)
+	machineAgentServiceClaimKbSearchHandler := connect.NewUnaryHandler(
+		MachineAgentServiceClaimKbSearchProcedure,
+		svc.ClaimKbSearch,
+		connect.WithSchema(machineAgentServiceMethods.ByName("ClaimKbSearch")),
+		connect.WithHandlerOptions(opts...),
+	)
+	machineAgentServiceGetKbSearchPassagesHandler := connect.NewUnaryHandler(
+		MachineAgentServiceGetKbSearchPassagesProcedure,
+		svc.GetKbSearchPassages,
+		connect.WithSchema(machineAgentServiceMethods.ByName("GetKbSearchPassages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	machineAgentServicePutKbSearchResultHandler := connect.NewUnaryHandler(
+		MachineAgentServicePutKbSearchResultProcedure,
+		svc.PutKbSearchResult,
+		connect.WithSchema(machineAgentServiceMethods.ByName("PutKbSearchResult")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.MachineAgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MachineAgentServiceGetMachineKeyChallengeProcedure:
@@ -869,6 +1007,14 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 			machineAgentServicePutChatAnalysisHandler.ServeHTTP(w, r)
 		case MachineAgentServicePutContactSuggestionsProcedure:
 			machineAgentServicePutContactSuggestionsHandler.ServeHTTP(w, r)
+		case MachineAgentServiceWaitForKbWorkProcedure:
+			machineAgentServiceWaitForKbWorkHandler.ServeHTTP(w, r)
+		case MachineAgentServiceClaimKbSearchProcedure:
+			machineAgentServiceClaimKbSearchHandler.ServeHTTP(w, r)
+		case MachineAgentServiceGetKbSearchPassagesProcedure:
+			machineAgentServiceGetKbSearchPassagesHandler.ServeHTTP(w, r)
+		case MachineAgentServicePutKbSearchResultProcedure:
+			machineAgentServicePutKbSearchResultHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -924,4 +1070,20 @@ func (UnimplementedMachineAgentServiceHandler) PutChatAnalysis(context.Context, 
 
 func (UnimplementedMachineAgentServiceHandler) PutContactSuggestions(context.Context, *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.PutContactSuggestions is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) WaitForKbWork(context.Context, *connect.Request[v1.WaitForKbWorkRequest]) (*connect.Response[v1.WaitForKbWorkResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.WaitForKbWork is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) ClaimKbSearch(context.Context, *connect.Request[v1.ClaimKbSearchRequest]) (*connect.Response[v1.ClaimKbSearchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.ClaimKbSearch is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) GetKbSearchPassages(context.Context, *connect.Request[v1.GetKbSearchPassagesRequest]) (*connect.Response[v1.GetKbSearchPassagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.GetKbSearchPassages is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) PutKbSearchResult(context.Context, *connect.Request[v1.PutKbSearchResultRequest]) (*connect.Response[v1.PutKbSearchResultResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.PutKbSearchResult is not implemented"))
 }

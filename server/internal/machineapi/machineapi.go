@@ -5,8 +5,8 @@
 // the chat's MCP resource, scope machines:write), Heartbeat,
 // NotifyNeedsInput, UnregisterMachine, ListAlertsToTriage,
 // SubmitAlertTriage, PostOpsReport, SetChatInboxLevel, BeginChatAnalysis,
-// PutChatAnalysis and PutContactSuggestions (by the machine secret in
-// "Authorization: Bearer <secret>").
+// PutChatAnalysis, PutContactSuggestions and the search by meaning of
+// kb_search.go (by the machine secret in "Authorization: Bearer <secret>").
 //
 // It is mounted beside /rpc, not inside it: the agent sends no Origin and
 // has no user session, so the Origin and session checks of /rpc do not
@@ -171,6 +171,10 @@ type Config struct {
 	// PutContactSuggestions (reply_analysis.go); nil answers them
 	// unimplemented.
 	Replies ReplyAnalyzer
+	// KBSearches serves WaitForKbWork, ClaimKbSearch, GetKbSearchPassages
+	// and PutKbSearchResult (search by meaning); nil while the knowledge
+	// base is off.
+	KBSearches KBSearches
 }
 
 // Service is the handler of MachineAgentService.

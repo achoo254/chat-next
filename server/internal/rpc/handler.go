@@ -16,6 +16,7 @@ import (
 	"app.local/server/internal/chat"
 	"app.local/server/internal/hooks"
 	"app.local/server/internal/kb"
+	"app.local/server/internal/kbmeaning"
 	"app.local/server/internal/keyproof"
 	"app.local/server/internal/media"
 	"app.local/server/internal/metrics"
@@ -84,7 +85,9 @@ type Deps struct {
 	// KB is the knowledge base; nil when KB_ENABLED is off (KbService then
 	// answers kb_disabled). KBTransfers signs its file URLs; nil when the
 	// server keeps no media.
-	KB          *kb.Service
+	KB *kb.Service
+	// KBMeaning runs searches by meaning on the user's machine; nil with KB.
+	KBMeaning   *kbmeaning.Coordinator
 	KBTransfers *KBTransfers
 	// KBOfficeOrigin is the Office editor the web app embeds (GetKbStatus);
 	// empty when none is configured.
@@ -160,7 +163,7 @@ func NewHandler(d Deps) (http.Handler, error) {
 	}, opts...))
 	mux.Handle(appv1connect.NewAdvisorServiceHandler(&advisorService{chat: d.Chat, logger: d.Logger}, opts...))
 	mux.Handle(appv1connect.NewBridgeServiceHandler(&bridgeService{engine: d.Bridge, logger: d.Logger}, opts...))
-	mux.Handle(appv1connect.NewKbServiceHandler(&kbService{kb: d.KB, transfers: d.KBTransfers, officeOrigin: d.KBOfficeOrigin, shareOrigin: d.KBShareOrigin, logger: d.Logger}, opts...))
+	mux.Handle(appv1connect.NewKbServiceHandler(&kbService{kb: d.KB, meaning: d.KBMeaning, transfers: d.KBTransfers, officeOrigin: d.KBOfficeOrigin, shareOrigin: d.KBShareOrigin, logger: d.Logger}, opts...))
 	mux.Handle(appv1connect.NewMetricsServiceHandler(&metricsService{metrics: d.Metrics, logger: d.Logger}, opts...))
 	if d.Replies != nil {
 		mux.Handle(appv1connect.NewReplyAssistantServiceHandler(&replyAssistantService{replies: d.Replies, logger: d.Logger}, opts...))

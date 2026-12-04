@@ -3330,6 +3330,585 @@ func (x *PutContactSuggestionsResponse) GetStored() int32 {
 	return 0
 }
 
+type WaitForKbWorkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaitForKbWorkRequest) Reset() {
+	*x = WaitForKbWorkRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitForKbWorkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitForKbWorkRequest) ProtoMessage() {}
+
+func (x *WaitForKbWorkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitForKbWorkRequest.ProtoReflect.Descriptor instead.
+func (*WaitForKbWorkRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{50}
+}
+
+type WaitForKbWorkResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	KbSearch      bool                   `protobuf:"varint,1,opt,name=kb_search,json=kbSearch,proto3" json:"kb_search,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaitForKbWorkResponse) Reset() {
+	*x = WaitForKbWorkResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitForKbWorkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitForKbWorkResponse) ProtoMessage() {}
+
+func (x *WaitForKbWorkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitForKbWorkResponse.ProtoReflect.Descriptor instead.
+func (*WaitForKbWorkResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *WaitForKbWorkResponse) GetKbSearch() bool {
+	if x != nil {
+		return x.KbSearch
+	}
+	return false
+}
+
+type ClaimKbSearchRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkId        string                 `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimKbSearchRequest) Reset() {
+	*x = ClaimKbSearchRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimKbSearchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimKbSearchRequest) ProtoMessage() {}
+
+func (x *ClaimKbSearchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimKbSearchRequest.ProtoReflect.Descriptor instead.
+func (*ClaimKbSearchRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *ClaimKbSearchRequest) GetWorkId() string {
+	if x != nil {
+		return x.WorkId
+	}
+	return ""
+}
+
+// A document of a claimed search; ref is valid within the search only.
+type KbSearchCandidate struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ref           string                 `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Summary       string                 `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KbSearchCandidate) Reset() {
+	*x = KbSearchCandidate{}
+	mi := &file_app_v1_machines_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KbSearchCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KbSearchCandidate) ProtoMessage() {}
+
+func (x *KbSearchCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KbSearchCandidate.ProtoReflect.Descriptor instead.
+func (*KbSearchCandidate) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *KbSearchCandidate) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *KbSearchCandidate) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *KbSearchCandidate) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+type ClaimKbSearchResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty when no search waits.
+	WorkId    string               `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	Query     string               `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	Documents []*KbSearchCandidate `protobuf:"bytes,3,rep,name=documents,proto3" json:"documents,omitempty"`
+	// Time left for the whole search.
+	MsLeft int32 `protobuf:"varint,4,opt,name=ms_left,json=msLeft,proto3" json:"ms_left,omitempty"`
+	// Past this age, read the search again before sending it on.
+	ValidForMs    int32 `protobuf:"varint,5,opt,name=valid_for_ms,json=validForMs,proto3" json:"valid_for_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimKbSearchResponse) Reset() {
+	*x = ClaimKbSearchResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[54]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimKbSearchResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimKbSearchResponse) ProtoMessage() {}
+
+func (x *ClaimKbSearchResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[54]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimKbSearchResponse.ProtoReflect.Descriptor instead.
+func (*ClaimKbSearchResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{54}
+}
+
+func (x *ClaimKbSearchResponse) GetWorkId() string {
+	if x != nil {
+		return x.WorkId
+	}
+	return ""
+}
+
+func (x *ClaimKbSearchResponse) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *ClaimKbSearchResponse) GetDocuments() []*KbSearchCandidate {
+	if x != nil {
+		return x.Documents
+	}
+	return nil
+}
+
+func (x *ClaimKbSearchResponse) GetMsLeft() int32 {
+	if x != nil {
+		return x.MsLeft
+	}
+	return 0
+}
+
+func (x *ClaimKbSearchResponse) GetValidForMs() int32 {
+	if x != nil {
+		return x.ValidForMs
+	}
+	return 0
+}
+
+type GetKbSearchPassagesRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	WorkId string                 `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	// Refs of ClaimKbSearchResponse.documents, at most 3.
+	Refs          []string `protobuf:"bytes,2,rep,name=refs,proto3" json:"refs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetKbSearchPassagesRequest) Reset() {
+	*x = GetKbSearchPassagesRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[55]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetKbSearchPassagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetKbSearchPassagesRequest) ProtoMessage() {}
+
+func (x *GetKbSearchPassagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[55]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetKbSearchPassagesRequest.ProtoReflect.Descriptor instead.
+func (*GetKbSearchPassagesRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{55}
+}
+
+func (x *GetKbSearchPassagesRequest) GetWorkId() string {
+	if x != nil {
+		return x.WorkId
+	}
+	return ""
+}
+
+func (x *GetKbSearchPassagesRequest) GetRefs() []string {
+	if x != nil {
+		return x.Refs
+	}
+	return nil
+}
+
+type KbSearchPassage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ref           string                 `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Heading       string                 `protobuf:"bytes,3,opt,name=heading,proto3" json:"heading,omitempty"`
+	Text          string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KbSearchPassage) Reset() {
+	*x = KbSearchPassage{}
+	mi := &file_app_v1_machines_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KbSearchPassage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KbSearchPassage) ProtoMessage() {}
+
+func (x *KbSearchPassage) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KbSearchPassage.ProtoReflect.Descriptor instead.
+func (*KbSearchPassage) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *KbSearchPassage) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *KbSearchPassage) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *KbSearchPassage) GetHeading() string {
+	if x != nil {
+		return x.Heading
+	}
+	return ""
+}
+
+func (x *KbSearchPassage) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type GetKbSearchPassagesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Passages      []*KbSearchPassage     `protobuf:"bytes,1,rep,name=passages,proto3" json:"passages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetKbSearchPassagesResponse) Reset() {
+	*x = GetKbSearchPassagesResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetKbSearchPassagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetKbSearchPassagesResponse) ProtoMessage() {}
+
+func (x *GetKbSearchPassagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetKbSearchPassagesResponse.ProtoReflect.Descriptor instead.
+func (*GetKbSearchPassagesResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *GetKbSearchPassagesResponse) GetPassages() []*KbSearchPassage {
+	if x != nil {
+		return x.Passages
+	}
+	return nil
+}
+
+type KbSearchRelevance struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A ref of GetKbSearchPassagesResponse.passages.
+	Ref string `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
+	// 0 to 1.
+	Relevance     float64 `protobuf:"fixed64,2,opt,name=relevance,proto3" json:"relevance,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KbSearchRelevance) Reset() {
+	*x = KbSearchRelevance{}
+	mi := &file_app_v1_machines_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KbSearchRelevance) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KbSearchRelevance) ProtoMessage() {}
+
+func (x *KbSearchRelevance) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KbSearchRelevance.ProtoReflect.Descriptor instead.
+func (*KbSearchRelevance) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *KbSearchRelevance) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *KbSearchRelevance) GetRelevance() float64 {
+	if x != nil {
+		return x.Relevance
+	}
+	return 0
+}
+
+type PutKbSearchResultRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkId        string                 `protobuf:"bytes,1,opt,name=work_id,json=workId,proto3" json:"work_id,omitempty"`
+	Hits          []*KbSearchRelevance   `protobuf:"bytes,2,rep,name=hits,proto3" json:"hits,omitempty"`
+	Failed        bool                   `protobuf:"varint,3,opt,name=failed,proto3" json:"failed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutKbSearchResultRequest) Reset() {
+	*x = PutKbSearchResultRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutKbSearchResultRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutKbSearchResultRequest) ProtoMessage() {}
+
+func (x *PutKbSearchResultRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutKbSearchResultRequest.ProtoReflect.Descriptor instead.
+func (*PutKbSearchResultRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *PutKbSearchResultRequest) GetWorkId() string {
+	if x != nil {
+		return x.WorkId
+	}
+	return ""
+}
+
+func (x *PutKbSearchResultRequest) GetHits() []*KbSearchRelevance {
+	if x != nil {
+		return x.Hits
+	}
+	return nil
+}
+
+func (x *PutKbSearchResultRequest) GetFailed() bool {
+	if x != nil {
+		return x.Failed
+	}
+	return false
+}
+
+type PutKbSearchResultResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PutKbSearchResultResponse) Reset() {
+	*x = PutKbSearchResultResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PutKbSearchResultResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PutKbSearchResultResponse) ProtoMessage() {}
+
+func (x *PutKbSearchResultResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PutKbSearchResultResponse.ProtoReflect.Descriptor instead.
+func (*PutKbSearchResultResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{60}
+}
+
 var File_app_v1_machines_proto protoreflect.FileDescriptor
 
 const file_app_v1_machines_proto_rawDesc = "" +
@@ -3560,7 +4139,41 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x1cPutContactSuggestionsRequest\x12;\n" +
 	"\vsuggestions\x18\x01 \x03(\v2\x19.app.v1.ContactSuggestionR\vsuggestions\"7\n" +
 	"\x1dPutContactSuggestionsResponse\x12\x16\n" +
-	"\x06stored\x18\x01 \x01(\x05R\x06stored*\xdc\x01\n" +
+	"\x06stored\x18\x01 \x01(\x05R\x06stored\"\x16\n" +
+	"\x14WaitForKbWorkRequest\"4\n" +
+	"\x15WaitForKbWorkResponse\x12\x1b\n" +
+	"\tkb_search\x18\x01 \x01(\bR\bkbSearch\"/\n" +
+	"\x14ClaimKbSearchRequest\x12\x17\n" +
+	"\awork_id\x18\x01 \x01(\tR\x06workId\"U\n" +
+	"\x11KbSearchCandidate\x12\x10\n" +
+	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
+	"\asummary\x18\x03 \x01(\tR\asummary\"\xba\x01\n" +
+	"\x15ClaimKbSearchResponse\x12\x17\n" +
+	"\awork_id\x18\x01 \x01(\tR\x06workId\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\x127\n" +
+	"\tdocuments\x18\x03 \x03(\v2\x19.app.v1.KbSearchCandidateR\tdocuments\x12\x17\n" +
+	"\ams_left\x18\x04 \x01(\x05R\x06msLeft\x12 \n" +
+	"\fvalid_for_ms\x18\x05 \x01(\x05R\n" +
+	"validForMs\"I\n" +
+	"\x1aGetKbSearchPassagesRequest\x12\x17\n" +
+	"\awork_id\x18\x01 \x01(\tR\x06workId\x12\x12\n" +
+	"\x04refs\x18\x02 \x03(\tR\x04refs\"g\n" +
+	"\x0fKbSearchPassage\x12\x10\n" +
+	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
+	"\aheading\x18\x03 \x01(\tR\aheading\x12\x12\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\"R\n" +
+	"\x1bGetKbSearchPassagesResponse\x123\n" +
+	"\bpassages\x18\x01 \x03(\v2\x17.app.v1.KbSearchPassageR\bpassages\"C\n" +
+	"\x11KbSearchRelevance\x12\x10\n" +
+	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x1c\n" +
+	"\trelevance\x18\x02 \x01(\x01R\trelevance\"z\n" +
+	"\x18PutKbSearchResultRequest\x12\x17\n" +
+	"\awork_id\x18\x01 \x01(\tR\x06workId\x12-\n" +
+	"\x04hits\x18\x02 \x03(\v2\x19.app.v1.KbSearchRelevanceR\x04hits\x12\x16\n" +
+	"\x06failed\x18\x03 \x01(\bR\x06failed\"\x1b\n" +
+	"\x19PutKbSearchResultResponse*\xdc\x01\n" +
 	"\x0eNeedsInputKind\x12 \n" +
 	"\x1cNEEDS_INPUT_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19NEEDS_INPUT_KIND_APPROVAL\x10\x01\x12\x1d\n" +
@@ -3585,7 +4198,7 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x15GetDeviceKeyChallenge\x12$.app.v1.GetDeviceKeyChallengeRequest\x1a%.app.v1.GetDeviceKeyChallengeResponse\x12O\n" +
 	"\x0eRegisterDevice\x12\x1d.app.v1.RegisterDeviceRequest\x1a\x1e.app.v1.RegisterDeviceResponse\x12F\n" +
 	"\vListDevices\x12\x1a.app.v1.ListDevicesRequest\x1a\x1b.app.v1.ListDevicesResponse\x12I\n" +
-	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\xb8\b\n" +
+	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\x8e\v\n" +
 	"\x13MachineAgentService\x12g\n" +
 	"\x16GetMachineKeyChallenge\x12%.app.v1.GetMachineKeyChallengeRequest\x1a&.app.v1.GetMachineKeyChallengeResponse\x12R\n" +
 	"\x0fRegisterMachine\x12\x1e.app.v1.RegisterMachineRequest\x1a\x1f.app.v1.RegisterMachineResponse\x12@\n" +
@@ -3598,7 +4211,11 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x11SetChatInboxLevel\x12 .app.v1.SetChatInboxLevelRequest\x1a!.app.v1.SetChatInboxLevelResponse\x12X\n" +
 	"\x11BeginChatAnalysis\x12 .app.v1.BeginChatAnalysisRequest\x1a!.app.v1.BeginChatAnalysisResponse\x12R\n" +
 	"\x0fPutChatAnalysis\x12\x1e.app.v1.PutChatAnalysisRequest\x1a\x1f.app.v1.PutChatAnalysisResponse\x12d\n" +
-	"\x15PutContactSuggestions\x12$.app.v1.PutContactSuggestionsRequest\x1a%.app.v1.PutContactSuggestionsResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
+	"\x15PutContactSuggestions\x12$.app.v1.PutContactSuggestionsRequest\x1a%.app.v1.PutContactSuggestionsResponse\x12L\n" +
+	"\rWaitForKbWork\x12\x1c.app.v1.WaitForKbWorkRequest\x1a\x1d.app.v1.WaitForKbWorkResponse\x12L\n" +
+	"\rClaimKbSearch\x12\x1c.app.v1.ClaimKbSearchRequest\x1a\x1d.app.v1.ClaimKbSearchResponse\x12^\n" +
+	"\x13GetKbSearchPassages\x12\".app.v1.GetKbSearchPassagesRequest\x1a#.app.v1.GetKbSearchPassagesResponse\x12X\n" +
+	"\x11PutKbSearchResult\x12 .app.v1.PutKbSearchResultRequest\x1a!.app.v1.PutKbSearchResultResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
 
 var (
 	file_app_v1_machines_proto_rawDescOnce sync.Once
@@ -3613,7 +4230,7 @@ func file_app_v1_machines_proto_rawDescGZIP() []byte {
 }
 
 var file_app_v1_machines_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 61)
 var file_app_v1_machines_proto_goTypes = []any{
 	(NeedsInputKind)(0),                    // 0: app.v1.NeedsInputKind
 	(AlertLevel)(0),                        // 1: app.v1.AlertLevel
@@ -3668,11 +4285,22 @@ var file_app_v1_machines_proto_goTypes = []any{
 	(*ContactSuggestion)(nil),              // 50: app.v1.ContactSuggestion
 	(*PutContactSuggestionsRequest)(nil),   // 51: app.v1.PutContactSuggestionsRequest
 	(*PutContactSuggestionsResponse)(nil),  // 52: app.v1.PutContactSuggestionsResponse
-	(InboxLevel)(0),                        // 53: app.v1.InboxLevel
-	(*ContactProfile)(nil),                 // 54: app.v1.ContactProfile
-	(*OpenItem)(nil),                       // 55: app.v1.OpenItem
-	(OpenItemDirection)(0),                 // 56: app.v1.OpenItemDirection
-	(ContactRole)(0),                       // 57: app.v1.ContactRole
+	(*WaitForKbWorkRequest)(nil),           // 53: app.v1.WaitForKbWorkRequest
+	(*WaitForKbWorkResponse)(nil),          // 54: app.v1.WaitForKbWorkResponse
+	(*ClaimKbSearchRequest)(nil),           // 55: app.v1.ClaimKbSearchRequest
+	(*KbSearchCandidate)(nil),              // 56: app.v1.KbSearchCandidate
+	(*ClaimKbSearchResponse)(nil),          // 57: app.v1.ClaimKbSearchResponse
+	(*GetKbSearchPassagesRequest)(nil),     // 58: app.v1.GetKbSearchPassagesRequest
+	(*KbSearchPassage)(nil),                // 59: app.v1.KbSearchPassage
+	(*GetKbSearchPassagesResponse)(nil),    // 60: app.v1.GetKbSearchPassagesResponse
+	(*KbSearchRelevance)(nil),              // 61: app.v1.KbSearchRelevance
+	(*PutKbSearchResultRequest)(nil),       // 62: app.v1.PutKbSearchResultRequest
+	(*PutKbSearchResultResponse)(nil),      // 63: app.v1.PutKbSearchResultResponse
+	(InboxLevel)(0),                        // 64: app.v1.InboxLevel
+	(*ContactProfile)(nil),                 // 65: app.v1.ContactProfile
+	(*OpenItem)(nil),                       // 66: app.v1.OpenItem
+	(OpenItemDirection)(0),                 // 67: app.v1.OpenItemDirection
+	(ContactRole)(0),                       // 68: app.v1.ContactRole
 }
 var file_app_v1_machines_proto_depIdxs = []int32{
 	4,  // 0: app.v1.KeyProof.challenge:type_name -> app.v1.KeyChallenge
@@ -3689,63 +4317,74 @@ var file_app_v1_machines_proto_depIdxs = []int32{
 	33, // 11: app.v1.ListAlertsToTriageResponse.alerts:type_name -> app.v1.AlertToTriage
 	1,  // 12: app.v1.SubmitAlertTriageRequest.level:type_name -> app.v1.AlertLevel
 	2,  // 13: app.v1.PostOpsReportRequest.kind:type_name -> app.v1.OpsReportKind
-	53, // 14: app.v1.SetChatInboxLevelRequest.level:type_name -> app.v1.InboxLevel
-	53, // 15: app.v1.SetChatInboxLevelResponse.level:type_name -> app.v1.InboxLevel
-	54, // 16: app.v1.BeginChatAnalysisResponse.profiles:type_name -> app.v1.ContactProfile
-	55, // 17: app.v1.BeginChatAnalysisResponse.open_items:type_name -> app.v1.OpenItem
+	64, // 14: app.v1.SetChatInboxLevelRequest.level:type_name -> app.v1.InboxLevel
+	64, // 15: app.v1.SetChatInboxLevelResponse.level:type_name -> app.v1.InboxLevel
+	65, // 16: app.v1.BeginChatAnalysisResponse.profiles:type_name -> app.v1.ContactProfile
+	66, // 17: app.v1.BeginChatAnalysisResponse.open_items:type_name -> app.v1.OpenItem
 	44, // 18: app.v1.BeginChatAnalysisResponse.voice_examples:type_name -> app.v1.VoiceExample
-	53, // 19: app.v1.BeginChatAnalysisResponse.inbox_level:type_name -> app.v1.InboxLevel
+	64, // 19: app.v1.BeginChatAnalysisResponse.inbox_level:type_name -> app.v1.InboxLevel
 	43, // 20: app.v1.BeginChatAnalysisResponse.people:type_name -> app.v1.AnalysisPerson
-	55, // 21: app.v1.BeginChatAnalysisResponse.closed_items:type_name -> app.v1.OpenItem
+	66, // 21: app.v1.BeginChatAnalysisResponse.closed_items:type_name -> app.v1.OpenItem
 	42, // 22: app.v1.BeginChatAnalysisResponse.spans:type_name -> app.v1.MessageSpan
-	56, // 23: app.v1.FoundOpenItem.direction:type_name -> app.v1.OpenItemDirection
+	67, // 23: app.v1.FoundOpenItem.direction:type_name -> app.v1.OpenItemDirection
 	46, // 24: app.v1.PutChatAnalysisRequest.profile_updates:type_name -> app.v1.ContactAIUpdate
 	47, // 25: app.v1.PutChatAnalysisRequest.open_items:type_name -> app.v1.FoundOpenItem
-	57, // 26: app.v1.ContactSuggestion.role:type_name -> app.v1.ContactRole
+	68, // 26: app.v1.ContactSuggestion.role:type_name -> app.v1.ContactRole
 	50, // 27: app.v1.PutContactSuggestionsRequest.suggestions:type_name -> app.v1.ContactSuggestion
-	7,  // 28: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
-	9,  // 29: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
-	11, // 30: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
-	13, // 31: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
-	15, // 32: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
-	17, // 33: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
-	19, // 34: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
-	21, // 35: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
-	23, // 36: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
-	25, // 37: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
-	28, // 38: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
-	30, // 39: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
-	32, // 40: app.v1.MachineAgentService.ListAlertsToTriage:input_type -> app.v1.ListAlertsToTriageRequest
-	35, // 41: app.v1.MachineAgentService.SubmitAlertTriage:input_type -> app.v1.SubmitAlertTriageRequest
-	37, // 42: app.v1.MachineAgentService.PostOpsReport:input_type -> app.v1.PostOpsReportRequest
-	39, // 43: app.v1.MachineAgentService.SetChatInboxLevel:input_type -> app.v1.SetChatInboxLevelRequest
-	41, // 44: app.v1.MachineAgentService.BeginChatAnalysis:input_type -> app.v1.BeginChatAnalysisRequest
-	48, // 45: app.v1.MachineAgentService.PutChatAnalysis:input_type -> app.v1.PutChatAnalysisRequest
-	51, // 46: app.v1.MachineAgentService.PutContactSuggestions:input_type -> app.v1.PutContactSuggestionsRequest
-	8,  // 47: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
-	10, // 48: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
-	12, // 49: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
-	14, // 50: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
-	16, // 51: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
-	18, // 52: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
-	20, // 53: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
-	22, // 54: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
-	24, // 55: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
-	27, // 56: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
-	29, // 57: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
-	31, // 58: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
-	34, // 59: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
-	36, // 60: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
-	38, // 61: app.v1.MachineAgentService.PostOpsReport:output_type -> app.v1.PostOpsReportResponse
-	40, // 62: app.v1.MachineAgentService.SetChatInboxLevel:output_type -> app.v1.SetChatInboxLevelResponse
-	45, // 63: app.v1.MachineAgentService.BeginChatAnalysis:output_type -> app.v1.BeginChatAnalysisResponse
-	49, // 64: app.v1.MachineAgentService.PutChatAnalysis:output_type -> app.v1.PutChatAnalysisResponse
-	52, // 65: app.v1.MachineAgentService.PutContactSuggestions:output_type -> app.v1.PutContactSuggestionsResponse
-	47, // [47:66] is the sub-list for method output_type
-	28, // [28:47] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	56, // 28: app.v1.ClaimKbSearchResponse.documents:type_name -> app.v1.KbSearchCandidate
+	59, // 29: app.v1.GetKbSearchPassagesResponse.passages:type_name -> app.v1.KbSearchPassage
+	61, // 30: app.v1.PutKbSearchResultRequest.hits:type_name -> app.v1.KbSearchRelevance
+	7,  // 31: app.v1.MachinesService.ListMachines:input_type -> app.v1.ListMachinesRequest
+	9,  // 32: app.v1.MachinesService.RenameMachine:input_type -> app.v1.RenameMachineRequest
+	11, // 33: app.v1.MachinesService.RevokeMachine:input_type -> app.v1.RevokeMachineRequest
+	13, // 34: app.v1.MachinesService.GetDeviceKeyChallenge:input_type -> app.v1.GetDeviceKeyChallengeRequest
+	15, // 35: app.v1.MachinesService.RegisterDevice:input_type -> app.v1.RegisterDeviceRequest
+	17, // 36: app.v1.MachinesService.ListDevices:input_type -> app.v1.ListDevicesRequest
+	19, // 37: app.v1.MachinesService.RevokeDevice:input_type -> app.v1.RevokeDeviceRequest
+	21, // 38: app.v1.MachineAgentService.GetMachineKeyChallenge:input_type -> app.v1.GetMachineKeyChallengeRequest
+	23, // 39: app.v1.MachineAgentService.RegisterMachine:input_type -> app.v1.RegisterMachineRequest
+	25, // 40: app.v1.MachineAgentService.Heartbeat:input_type -> app.v1.HeartbeatRequest
+	28, // 41: app.v1.MachineAgentService.NotifyNeedsInput:input_type -> app.v1.NotifyNeedsInputRequest
+	30, // 42: app.v1.MachineAgentService.UnregisterMachine:input_type -> app.v1.UnregisterMachineRequest
+	32, // 43: app.v1.MachineAgentService.ListAlertsToTriage:input_type -> app.v1.ListAlertsToTriageRequest
+	35, // 44: app.v1.MachineAgentService.SubmitAlertTriage:input_type -> app.v1.SubmitAlertTriageRequest
+	37, // 45: app.v1.MachineAgentService.PostOpsReport:input_type -> app.v1.PostOpsReportRequest
+	39, // 46: app.v1.MachineAgentService.SetChatInboxLevel:input_type -> app.v1.SetChatInboxLevelRequest
+	41, // 47: app.v1.MachineAgentService.BeginChatAnalysis:input_type -> app.v1.BeginChatAnalysisRequest
+	48, // 48: app.v1.MachineAgentService.PutChatAnalysis:input_type -> app.v1.PutChatAnalysisRequest
+	51, // 49: app.v1.MachineAgentService.PutContactSuggestions:input_type -> app.v1.PutContactSuggestionsRequest
+	53, // 50: app.v1.MachineAgentService.WaitForKbWork:input_type -> app.v1.WaitForKbWorkRequest
+	55, // 51: app.v1.MachineAgentService.ClaimKbSearch:input_type -> app.v1.ClaimKbSearchRequest
+	58, // 52: app.v1.MachineAgentService.GetKbSearchPassages:input_type -> app.v1.GetKbSearchPassagesRequest
+	62, // 53: app.v1.MachineAgentService.PutKbSearchResult:input_type -> app.v1.PutKbSearchResultRequest
+	8,  // 54: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
+	10, // 55: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
+	12, // 56: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
+	14, // 57: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
+	16, // 58: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
+	18, // 59: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
+	20, // 60: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
+	22, // 61: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
+	24, // 62: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
+	27, // 63: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
+	29, // 64: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
+	31, // 65: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
+	34, // 66: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
+	36, // 67: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
+	38, // 68: app.v1.MachineAgentService.PostOpsReport:output_type -> app.v1.PostOpsReportResponse
+	40, // 69: app.v1.MachineAgentService.SetChatInboxLevel:output_type -> app.v1.SetChatInboxLevelResponse
+	45, // 70: app.v1.MachineAgentService.BeginChatAnalysis:output_type -> app.v1.BeginChatAnalysisResponse
+	49, // 71: app.v1.MachineAgentService.PutChatAnalysis:output_type -> app.v1.PutChatAnalysisResponse
+	52, // 72: app.v1.MachineAgentService.PutContactSuggestions:output_type -> app.v1.PutContactSuggestionsResponse
+	54, // 73: app.v1.MachineAgentService.WaitForKbWork:output_type -> app.v1.WaitForKbWorkResponse
+	57, // 74: app.v1.MachineAgentService.ClaimKbSearch:output_type -> app.v1.ClaimKbSearchResponse
+	60, // 75: app.v1.MachineAgentService.GetKbSearchPassages:output_type -> app.v1.GetKbSearchPassagesResponse
+	63, // 76: app.v1.MachineAgentService.PutKbSearchResult:output_type -> app.v1.PutKbSearchResultResponse
+	54, // [54:77] is the sub-list for method output_type
+	31, // [31:54] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_machines_proto_init() }
@@ -3761,7 +4400,7 @@ func file_app_v1_machines_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_machines_proto_rawDesc), len(file_app_v1_machines_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   50,
+			NumMessages:   61,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

@@ -18,6 +18,7 @@ import {
 	type KbCollection,
 	type KbDocument,
 	type KbFile,
+	KbMeaningState,
 } from "@achoo254/chat-proto/kb";
 
 /** "Now" for the fake's times, so lists read "5 phút trước" and the like. */
@@ -60,6 +61,8 @@ export interface FakeTopic {
 export class FakeKb {
 	/** Answers every call with failed_precondition kb_disabled. */
 	disabled = false;
+	/** How the search by meaning answers: the machine is off unless a test turns it on. */
+	meaning: { state: KbMeaningState; ids: string[]; delayMs: number } = { state: KbMeaningState.MACHINE_OFF, ids: [], delayMs: 0 };
 	state = KbState.CHAT;
 	writable = true;
 	hold = false;
@@ -335,6 +338,17 @@ export class FakeKb {
 						? inScope.filter((d) => held(d) < words.length && held(d) >= Math.ceil(words.length / 2)).map((d) => ({ ...hit(d), exact: false }))
 						: [];
 				return { hits, nextOffset: 0, suggestion: hits.length === 0 && req.query === "may nuoc nong" ? "máy nước nóng" : "", near };
+			},
+			searchKbByMeaning: async (req) => {
+				this.gate();
+				this.calls.push(`meaning:${req.scope}:${req.query}`);
+				const m = this.meaning;
+				if (m.delayMs > 0) await new Promise((r) => setTimeout(r, m.delayMs));
+				const hits = m.ids.flatMap((id) => {
+					const d = this.docs.get(id);
+					return d ? [{ document: d.doc, anchor: "", heading: "", snippet: [{ text: d.doc.title, match: false }], exact: false }] : [];
+				});
+				return { state: m.state, hits: m.state === KbMeaningState.OK ? hits : [] };
 			},
 			setKbPinned: (req) => {
 				this.gate(true);

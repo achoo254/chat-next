@@ -136,6 +136,13 @@ export const enKb: KbCopy = {
 		scopes: { personal: "My documents", library: "Library", all: "All" },
 		scopeLabel: "Where to search",
 		keywordNote: "These are keyword results and need no AI machine. Search by meaning comes when an AI machine is on.",
+		meaning: "By meaning",
+		meaningNote: "Your AI machine found these by what your question means, even where the words differ from yours. Documents hidden from AI are not searched.",
+		meaningLoading: "Searching by meaning on your AI machine…",
+		meaningNone: "Your AI machine found no other document that answers this.",
+		meaningNoAnswer: "Your AI machine did not answer in time, so these are keyword results only.",
+		meaningNoPermission: "Your AI machine needs to sign in again to search by meaning: run tunelo login on it.",
+		meaningFailed: "Your AI machine cannot search by meaning now (check the Advisor key on it), so these are keyword results only.",
 		summary: (n: number, scope: "personal" | "library" | "all", more: boolean) => {
 			const count = more ? `More than ${n} results` : n === 1 ? "1 result" : `${n} results`;
 			if (scope === "personal") return `${count}. The Library is not searched.`;

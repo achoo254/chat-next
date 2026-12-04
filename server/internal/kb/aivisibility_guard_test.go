@@ -16,7 +16,7 @@ import (
 // aiPackages are the server packages that send content out for AI or Jev:
 // the MCP endpoint, the machine API (tunelo), the advisor and assistants,
 // the reply assistant and the hooks that ask Jev. A new one goes here.
-var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "hooks", "chat"}
+var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "hooks", "chat", "kbmeaning"}
 
 // aiReads are the only calls of the knowledge base those packages may
 // make: each reads for AI right before the send and leaves out what is
@@ -27,7 +27,7 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices",
 	"ListForAI", "CollectionsForAI", "MemoryForAI", "CreateForAI", "EditForAI", "SetTagsForAI", "MoveForAI",
 	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status", "CreatedForAI", "EditedForAI",
-	"ReviewMemoryForAI", "ApplyMemoryReview"}
+	"ReviewMemoryForAI", "ApplyMemoryReview", "CandidatesForAI", "PassagesForAI", "MeaningHitsForAI"}
 
 // No package on a path to AI reads the knowledge base around the hidden
 // from AI rule: it either does not use package kb, or calls only aiReads.

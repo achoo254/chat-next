@@ -32,7 +32,13 @@ phải chuyển dữ liệu hoặc làm hỏng client.
   hoặc mất khoá thì không mở.
 - **Khôi phục riêng KB** chỉ đụng schema `kb` và tệp `kb/`, không đụng tin nhắn.
 - **Tìm kiếm bằng PostgreSQL**, không Meilisearch: vector theo tài liệu và theo đoạn do Go tạo bằng `vifold`. Gợi ý khi gõ sai chỉ lấy từ bài công khai.
-  Tìm theo nghĩa chạy trên máy tunelo bằng khoá của người dùng; máy chủ chỉ báo có việc, không gửi nội dung.
+  Tìm theo nghĩa chạy trên máy tunelo bằng khoá của người dùng; long-poll của máy chỉ báo có việc, không gửi nội dung. Làm ngày 04/12/2026
+  (package `kbmeaning`, `machineapi/kb_search.go`, `apps/agent/src/kb/meaning-search.ts`): máy nhận việc bằng secret của máy cộng token
+  `tunelo-agent` có `kb:read` của đúng chủ; máy chủ gửi câu hỏi và tối đa 100 bài AI được đọc (tiêu đề, 280 ký tự đầu), Jev chọn tối đa 3 bài,
+  máy chủ gửi tối đa 24 đoạn của chúng, Jev chấm, máy trả mã đoạn và điểm; máy chủ đọc lại theo quyền rồi mới cho web. Mỗi bước đọc qua
+  `CandidatesForAI`, `PassagesForAI`, `MeaningHitsForAI` ngay trước khi gửi. Cả lượt tối đa 4 giây; web gọi `SearchKb` cùng lúc và không chờ.
+  Máy chỉ nhận việc khi có khoá Cố vấn và nhóm công cụ `kb` đang bật (`mcpGroups`), nên tắt nhóm `kb` là tắt tìm theo nghĩa trên máy đó.
+  Ẩn một bài giữa lúc máy đã lấy dữ liệu và lúc gửi Jev không thu hồi được phần đã lấy (giới hạn đã nêu ở S5, trang quyền riêng tư nói rõ).
 - **Trang chia sẻ** chạy trên host riêng, không cookie, RPC, `/mcp` hay `/ws` của Chat, và không có script. Trình xem Office cho người ngoài nằm ở
   tên miền đăng ký khác (`hoandat.io.vn`), trong khung `sandbox` không `allow-same-origin`. PDF có script hoặc không kiểm được chỉ hiện chữ và nút tải.
 - **Quyền AI:** chỉ `tunelo-agent` xin được `kb:read`, `kb:write` cho resource Chat MCP; không công bố hai quyền này trong metadata. Mọi lần AI ghi KB

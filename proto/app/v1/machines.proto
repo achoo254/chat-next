@@ -176,6 +176,33 @@ service MachineAgentService {
   // are no candidate of the owner are dropped. Same machine rules as
   // BeginChatAnalysis.
   rpc PutContactSuggestions(PutContactSuggestionsRequest) returns (PutContactSuggestionsResponse);
+  // Search by meaning (ADR 0035): held up to 25 s until a search of the
+  // machine's owner waits for a machine, then answers kb_search true; on
+  // time out it answers false. It says only that there is work: never the
+  // query, an id or a count. A revoked machine fails with permission_denied
+  // "machine_revoked".
+  rpc WaitForKbWork(WaitForKbWorkRequest) returns (WaitForKbWorkResponse);
+  // Takes the waiting search of the machine's owner: the query and the
+  // owner's documents in its scope that AI may read (at most 100: title and
+  // the first 280 characters), read now. The three calls of a search need
+  // the machine secret in Authorization and, in X-Account-Token, an access
+  // token of the same owner held by tunelo-agent with scope kb:read; a token
+  // without kb:read fails with permission_denied "insufficient_scope", one
+  // of another account with "wrong_account". work_id empty takes a new
+  // search (none waiting: an empty response); set, it reads the same search
+  // again, when the first read is older than valid_for_ms. Fails with
+  // failed_precondition "kb_disabled" while the knowledge base is off.
+  rpc ClaimKbSearch(ClaimKbSearchRequest) returns (ClaimKbSearchResponse);
+  // The passages of up to 3 documents of the claimed search (refs of
+  // ClaimKbSearch), at most 24, read now: a document hidden from AI since
+  // the claim is left out. not_found "work_not_found" for a search that is
+  // not this machine's, finished or out of time.
+  rpc GetKbSearchPassages(GetKbSearchPassagesRequest) returns (GetKbSearchPassagesResponse);
+  // Ends the claimed search: the passages that answer it (refs of
+  // GetKbSearchPassages) and how well, 0 to 1; refs the search did not send
+  // are dropped. failed true ends it without hits. Same errors as
+  // GetKbSearchPassages.
+  rpc PutKbSearchResult(PutKbSearchResultRequest) returns (PutKbSearchResultResponse);
 }
 
 // A machine of the directory.
@@ -712,3 +739,63 @@ message PutContactSuggestionsResponse {
   // How many were kept.
   int32 stored = 1;
 }
+
+message WaitForKbWorkRequest {}
+
+message WaitForKbWorkResponse {
+  bool kb_search = 1;
+}
+
+message ClaimKbSearchRequest {
+  string work_id = 1;
+}
+
+// A document of a claimed search; ref is valid within the search only.
+message KbSearchCandidate {
+  string ref = 1;
+  string title = 2;
+  string summary = 3;
+}
+
+message ClaimKbSearchResponse {
+  // Empty when no search waits.
+  string work_id = 1;
+  string query = 2;
+  repeated KbSearchCandidate documents = 3;
+  // Time left for the whole search.
+  int32 ms_left = 4;
+  // Past this age, read the search again before sending it on.
+  int32 valid_for_ms = 5;
+}
+
+message GetKbSearchPassagesRequest {
+  string work_id = 1;
+  // Refs of ClaimKbSearchResponse.documents, at most 3.
+  repeated string refs = 2;
+}
+
+message KbSearchPassage {
+  string ref = 1;
+  string title = 2;
+  string heading = 3;
+  string text = 4;
+}
+
+message GetKbSearchPassagesResponse {
+  repeated KbSearchPassage passages = 1;
+}
+
+message KbSearchRelevance {
+  // A ref of GetKbSearchPassagesResponse.passages.
+  string ref = 1;
+  // 0 to 1.
+  double relevance = 2;
+}
+
+message PutKbSearchResultRequest {
+  string work_id = 1;
+  repeated KbSearchRelevance hits = 2;
+  bool failed = 3;
+}
+
+message PutKbSearchResultResponse {}

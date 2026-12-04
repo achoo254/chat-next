@@ -145,6 +145,13 @@ service KbService {
   // first. When nothing matches, suggestion may offer close words taken
   // from public documents only; the query itself is never changed.
   rpc SearchKb(SearchKbRequest) returns (SearchKbResponse);
+  // Searches by meaning on a tunelo machine of the user (ADR 0035), beside
+  // SearchKb: the machine asks Jev with the user's own key which of the
+  // user's documents AI may read answer the query. Waits at most 4 s; the
+  // web asks SearchKb at the same time and never waits for this one.
+  // Documents hidden from AI are never searched or returned. state tells
+  // why there are no hits.
+  rpc SearchKbByMeaning(SearchKbByMeaningRequest) returns (SearchKbByMeaningResponse);
   // Hides a document from AI, or shows it again. Hiding does not call back
   // what AI already read.
   rpc SetKbDocumentHiddenFromAI(SetKbDocumentHiddenFromAIRequest) returns (SetKbDocumentHiddenFromAIResponse);
@@ -700,6 +707,33 @@ message SearchKbResponse {
   // or more found fewer than 5 documents with every word, up to 10
   // documents holding at least half of its words, most words first.
   repeated KbSearchHit near = 4;
+}
+
+message SearchKbByMeaningRequest {
+  // As SearchKbRequest.query.
+  string query = 1;
+  KbSearchScope scope = 2;
+}
+
+enum KbMeaningState {
+  KB_MEANING_STATE_UNSPECIFIED = 0;
+  // A machine answered; hits may still be empty.
+  KB_MEANING_STATE_OK = 1;
+  // No machine of the user is on.
+  KB_MEANING_STATE_MACHINE_OFF = 2;
+  // A machine is on but did not answer in time.
+  KB_MEANING_STATE_NO_ANSWER = 3;
+  // The machine's sign-in lacks the knowledge base read permission: run
+  // tunelo login again.
+  KB_MEANING_STATE_NO_PERMISSION = 4;
+  // The machine could not search (Jev failed, no key).
+  KB_MEANING_STATE_FAILED = 5;
+}
+
+message SearchKbByMeaningResponse {
+  KbMeaningState state = 1;
+  // Most relevant first, at most 10; snippet has no match marks.
+  repeated KbSearchHit hits = 2;
 }
 
 message SetKbDocumentHiddenFromAIRequest {

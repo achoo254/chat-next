@@ -6,11 +6,14 @@
 // never changed behind the user's back. A query of several words that finds
 // few documents with all of them also lists, apart, «Kết quả gần đúng»:
 // documents with some of the words. Excerpts are text, never markup.
+// Beside it, the user's AI machine searches by meaning (ADR 0035): its
+// documents not already listed come below as «Theo nghĩa» when it answers
+// in time; the keyword results never wait for it.
 import { kbPaths } from "./kb-paths.ts";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "../components/screen-icons.tsx";
 import { Link, navigate, useSearch } from "../router.tsx";
-import { KbError, type KbSearchHit, type KbSearchScope } from "./kb-api.ts";
+import { KbError, type KbMeaningResult, type KbSearchHit, type KbSearchScope } from "./kb-api.ts";
 import { stateLabel } from "./kb-doc-row.tsx";
 import { useCollections, useKb } from "./kb-data.ts";
 import { CollectionTree, kindLabel, titleOf } from "./kb-model.ts";
@@ -47,6 +50,9 @@ export function SearchPage() {
 	const searchKey = `${scope}\n${String(attempt)}\n${query}`;
 	const results: Results = answer.key === searchKey ? answer.results : { status: "loading" };
 	const setResults = (next: Results) => setAnswer({ key: searchKey, results: next });
+	// The search by meaning of this search, or undefined while it runs.
+	const [meaning, setMeaning] = useState<{ readonly key: string; readonly result: KbMeaningResult | undefined }>({ key: "", result: undefined });
+	const meaningResult = meaning.key === searchKey ? meaning.result : undefined;
 	const collections = useCollections();
 	const tree = new CollectionTree(collections.status === "ready" ? collections.value : []);
 	const fits = queryFits(query);
@@ -61,6 +67,15 @@ export function SearchPage() {
 			},
 			(err: unknown) => {
 				if (active) setAnswer({ key, results: { status: "error", error: err instanceof KbError ? err : new KbError("other") } });
+			},
+		);
+		// The machine's answer may come before or after the keywords; a failed call says only that it failed.
+		api.searchByMeaning(query, scope).then(
+			(r) => {
+				if (active) setMeaning({ key, result: r });
+			},
+			() => {
+				if (active) setMeaning({ key, result: { state: "failed", hits: [] } });
 			},
 		);
 		return () => {
@@ -116,6 +131,7 @@ export function SearchPage() {
 						{copy.search.more}
 					</button>
 				)}
+				<MeaningResults result={meaningResult} listed={[...results.hits, ...results.near]} tree={tree} />
 				{results.near.length > 0 && (
 					<section className="kb-near" aria-label={copy.search.near}>
 						<h2>{copy.search.near}</h2>
@@ -151,9 +167,46 @@ export function SearchPage() {
 					</button>
 				))}
 			</div>
-			<p className="kb-note">{copy.search.keywordNote}</p>
+			{(meaningResult === undefined || meaningResult.state === "machine_off") && <p className="kb-note">{copy.search.keywordNote}</p>}
 			{body}
 		</div>
+	);
+}
+
+/** «Theo nghĩa»: the machine's documents that the keyword groups do not list already, or why there are none. */
+function MeaningResults({ result, listed, tree }: { readonly result: KbMeaningResult | undefined; readonly listed: readonly KbSearchHit[]; readonly tree: CollectionTree }) {
+	const copy = useKbCopy();
+	if (result === undefined)
+		return (
+			<p className="muted kb-meaning-wait" aria-live="polite">
+				{copy.search.meaningLoading}
+			</p>
+		);
+	if (result.state === "machine_off") return null;
+	const shown = new Set(listed.map((h) => h.document.id));
+	const hits = result.hits.filter((h) => !shown.has(h.document.id));
+	const note =
+		result.state === "no_permission"
+			? copy.search.meaningNoPermission
+			: result.state === "no_answer"
+				? copy.search.meaningNoAnswer
+				: result.state === "failed"
+					? copy.search.meaningFailed
+					: hits.length === 0
+						? copy.search.meaningNone
+						: "";
+	if (note !== "")
+		return (
+			<p className="muted kb-meaning-note" aria-live="polite">
+				{note}
+			</p>
+		);
+	return (
+		<section className="kb-near kb-meaning" aria-label={copy.search.meaning}>
+			<h2>{copy.search.meaning}</h2>
+			<p className="muted">{copy.search.meaningNote}</p>
+			<HitList hits={hits} tree={tree} />
+		</section>
 	);
 }
 

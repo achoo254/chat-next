@@ -10,6 +10,7 @@ import (
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/gen/app/v1/appv1connect"
 	"app.local/server/internal/kb"
+	"app.local/server/internal/kbmeaning"
 	"connectrpc.com/connect"
 )
 
@@ -20,6 +21,7 @@ import (
 type kbService struct {
 	appv1connect.UnimplementedKbServiceHandler
 	kb           *kb.Service
+	meaning      *kbmeaning.Coordinator
 	transfers    *KBTransfers
 	officeOrigin string
 	shareOrigin  string

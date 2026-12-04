@@ -73,10 +73,27 @@ func (f *fixture) reachesAI(path AIPath, id, marker string) bool {
 	}); err != nil {
 		f.t.Fatalf("%s: SendToAI: %v", path, err)
 	}
+	// Search by meaning: the documents of the first question, the passages
+	// of the second and the hits read again for the web.
+	candidates, err := f.svc.CandidatesForAI(ctx, me, path, SearchAll)
+	if err != nil {
+		f.t.Fatalf("%s: CandidatesForAI: %v", path, err)
+	}
+	passages, err := f.svc.PassagesForAI(ctx, me, path, SearchAll, []string{id})
+	if err != nil {
+		f.t.Fatalf("%s: PassagesForAI: %v", path, err)
+	}
+	hits, err := f.svc.MeaningHitsForAI(ctx, me, path, SearchAll, []MeaningRef{{DocumentID: id, Relevance: 1}})
+	if err != nil {
+		f.t.Fatalf("%s: MeaningHitsForAI: %v", path, err)
+	}
 	b, _ := json.Marshal(struct {
-		Docs []AIDocument
-		Page SearchPage
-	}{docs, page})
+		Docs       []AIDocument
+		Page       SearchPage
+		Candidates []MeaningCandidate
+		Passages   []MeaningPassage
+		Hits       []SearchHit
+	}{docs, page, candidates, passages, hits})
 	return strings.Contains(string(b), marker) || sent
 }
 

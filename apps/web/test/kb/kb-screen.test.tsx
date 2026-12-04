@@ -4,7 +4,7 @@
 // message), search with its suggestion, the trash, read-only while data
 // moves, and «Lưu vào Knowledge» from a message menu.
 import { ChatType } from "@achoo254/chat-proto/chats";
-import { KbState } from "@achoo254/chat-proto/kb";
+import { KbMeaningState, KbState } from "@achoo254/chat-proto/kb";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
@@ -184,6 +184,38 @@ describe("pages", () => {
 		expect(await screen.findByText(/Không có tài liệu nào chứa đủ mọi từ bạn gõ/, {}, LONG)).toBeTruthy();
 		const near = screen.getByRole("region", { name: "Kết quả gần đúng" });
 		expect(within(near).getByRole("link", { name: /Lịch bảo trì máy nước nóng/ })).toBeTruthy();
+	});
+
+	it("lists the AI machine's documents by meaning apart, leaving out those the keywords found", async () => {
+		const s = setup();
+		const { phone, heater } = seed(s);
+		s.kb.meaning = { state: KbMeaningState.OK, ids: [heater.id, phone.id], delayMs: 0 };
+		open(s, "/kb/search?q=b%E1%BA%A3o%20tr%C3%AC");
+		const byMeaning = await screen.findByRole("region", { name: "Theo nghĩa" }, LONG);
+		expect(within(byMeaning).getByRole("link", { name: /Số điện thoại thợ sửa/ })).toBeTruthy();
+		expect(within(byMeaning).queryByRole("link", { name: /Lịch bảo trì máy nước nóng/ })).toBeNull();
+		expect(screen.queryByText(/Tìm theo nghĩa sẽ có khi máy AI bật/)).toBeNull();
+		expect(s.kb.calls).toContain("meaning:1:bảo trì");
+	});
+
+	it("shows keyword results at once and says why there is nothing by meaning", async () => {
+		const s = setup();
+		seed(s);
+		s.kb.meaning = { state: KbMeaningState.NO_PERMISSION, ids: [], delayMs: 300 };
+		open(s, "/kb/search?q=b%E1%BA%A3o%20tr%C3%AC");
+		expect(await screen.findByRole("link", { name: /Lịch bảo trì máy nước nóng/ }, LONG)).toBeTruthy();
+		expect(screen.getByText("Đang tìm theo nghĩa trên máy AI…")).toBeTruthy();
+		expect(await screen.findByText(/chạy tunelo login trên máy đó/, {}, LONG)).toBeTruthy();
+		expect(screen.queryByRole("region", { name: "Theo nghĩa" })).toBeNull();
+	});
+
+	it("keeps the note that search by meaning needs an AI machine while none is on", async () => {
+		const s = setup();
+		seed(s);
+		open(s, "/kb/search?q=b%E1%BA%A3o%20tr%C3%AC");
+		expect(await screen.findByRole("link", { name: /Lịch bảo trì máy nước nóng/ }, LONG)).toBeTruthy();
+		await waitFor(() => expect(screen.queryByText("Đang tìm theo nghĩa trên máy AI…")).toBeNull(), LONG);
+		expect(screen.getByText(/Tìm theo nghĩa sẽ có khi máy AI bật/)).toBeTruthy();
 	});
 
 	it("adds, suggests and removes a document's tags in the reader", async () => {

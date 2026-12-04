@@ -44,6 +44,7 @@ import (
 	"app.local/server/internal/hooks"
 	"app.local/server/internal/kb"
 	"app.local/server/internal/kb/share"
+	"app.local/server/internal/kbmeaning"
 	"app.local/server/internal/keyproof"
 	"app.local/server/internal/linkpreview"
 	"app.local/server/internal/machineapi"
@@ -293,20 +294,30 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
+	var kbMeaning *kbmeaning.Coordinator
+	if kbSvc != nil {
+		kbMeaning = kbmeaning.New(kbSvc)
+	}
 	rpcDeps := rpc.Deps{
 		Store: st, IdP: idp, Sessions: sessions, Origins: origins, SignIn: routes, Chat: chatSvc, Hooks: hookSvc, Media: mediaSvc,
 		Bots: botAdmin, BotUpdates: botUpdates, MiniApp: miniAppSigner, Push: pushSvc, Privacy: privacySvc, Feedback: feedback, Announcer: announcer, TakedownNotifier: takedowns, TenantID: cfg.TenantID,
 		TenantName: cfg.TenantDomain, Logger: logger, KeyProofs: keyProofs, MachineGrants: grants, Bridge: bridgeEngine, Replies: replies,
-		KB: kbSvc, KBTransfers: kbTransfers, KBOfficeOrigin: cfg.KBOfficeOrigin, KBShareOrigin: cfg.KBShareOrigin,
+		KB: kbSvc, KBMeaning: kbMeaning, KBTransfers: kbTransfers, KBOfficeOrigin: cfg.KBOfficeOrigin, KBShareOrigin: cfg.KBShareOrigin,
 		Metrics: metricsSvc,
 	}
 	rpcHandler, err := rpc.NewHandler(rpcDeps)
 	if err != nil {
 		return nil, err
 	}
+	// Search by meaning runs on the owner's tunelo machine (ADR 0035); the web asks it beside the keyword search.
+	var kbSearches machineapi.KBSearches
+	if kbMeaning != nil {
+		kbSearches = kbMeaning
+	}
 	machines, err := machineapi.New(machineapi.Config{
 		TenantID: cfg.TenantID, TenantDomain: cfg.TenantDomain, Resource: publicOrigin + "/mcp", AdmitNewUser: routes.AdmitSignup,
 		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc, Inbox: chatSvc, Replies: replies,
+		KBSearches: kbSearches,
 	},
 		st, idp, pushSvc, limiter, logger.With("component", "machineapi"))
 	if err != nil {

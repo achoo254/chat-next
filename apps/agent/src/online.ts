@@ -4,7 +4,8 @@
 // device the machine does not know yet shakes hands), the account's trusted
 // devices from each heartbeat, removal from the web, "needs you" pushes,
 // usage hint pushes, the levels of the operators' alerts while the
-// machine keeps an Advisor key (core/alert-triage.ts), the usage digests
+// machine keeps an Advisor key (core/alert-triage.ts), searches by meaning
+// of the owner's Knowledge Base with the same key (kb/meaning-search.ts), the usage digests
 // and plan usage warnings into the operators' group (usage/ops-reports.ts),
 // and whether this machine sorts the owner's inbox, from each heartbeat
 // (chat-inbox/inbox-triage.ts).
@@ -18,6 +19,7 @@
 // (identity/session-renewal.ts): a tunnel that stays connected asks for no
 // token, and the IdP ends a grant unused for 30 days.
 import { startAlertTriage } from "./core/alert-triage.ts";
+import { startKbMeaningSearch } from "./kb/meaning-search.ts";
 import { SessionRenewal } from "./identity/session-renewal.ts";
 import { identitySession } from "./identity/session.ts";
 import { LocalmanLink, deviceIdOf } from "./localman/self-link.ts";
@@ -161,6 +163,19 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     log,
   });
 
+  // Search by meaning of the owner's Knowledge Base, with the same key (kb/meaning-search.ts); off with the kb tool group.
+  const stopKbSearch = startKbMeaningSearch({
+    keySet: () => m.advisorKeys.status().keySet,
+    key: () => m.advisorKeys.key(),
+    enabled: () => {
+      const groups = m.config.get().mcpGroups;
+      return !groups || groups.includes("kb");
+    },
+    secret,
+    token: () => identitySession(m.config.dir).getAppToken("chat"),
+    log,
+  });
+
   // The usage digests and plan usage warnings go into the operators' group with the machine secret.
   m.opsReports.setPoster((body) => postOpsReport(secret(), body));
 
@@ -168,6 +183,7 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     if (stopped) return;
     stopped = true;
     stopTriage();
+    stopKbSearch();
     m.opsReports.setPoster(undefined);
     m.setInboxTriage(false, undefined);
     m.trust.setRefresh(undefined);

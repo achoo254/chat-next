@@ -224,6 +224,14 @@ export interface KbSearchResult {
 	readonly near: readonly KbSearchHit[];
 }
 
+/** How a search by meaning ended (kb.proto KbMeaningState); hits only with ok. */
+export type KbMeaningState = "ok" | "machine_off" | "no_answer" | "no_permission" | "failed";
+
+export interface KbMeaningResult {
+	readonly state: KbMeaningState;
+	readonly hits: readonly KbSearchHit[];
+}
+
 /** A saved file, or the copies of the same bytes the user already stores (nothing was saved then). */
 export interface KbSaved {
 	readonly document: KbDocument | null;
@@ -308,6 +316,8 @@ export interface KbApi {
 	trash(): Promise<readonly KbDocument[]>;
 	document(id: string): Promise<KbDocumentView>;
 	search(query: string, scope: KbSearchScope, offset: number): Promise<KbSearchResult>;
+	/** Search by meaning on the user's AI machine (at most about 4 s); asked beside search, never waited for. */
+	searchByMeaning(query: string, scope: KbSearchScope): Promise<KbMeaningResult>;
 	setPinned(id: string, pinned: boolean, opId: string): Promise<void>;
 	/** Replaces the tags of the user's document (the server trims and drops repeats). */
 	setTags(id: string, tags: readonly string[], opId: string): Promise<KbDocument>;

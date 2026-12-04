@@ -5,6 +5,7 @@ import { Code, ConnectError, createClient, type Transport } from "@connectrpc/co
 import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import {
 	KbDocumentKind,
+	KbMeaningState,
 	KbScope as WireScope,
 	KbShareExpiry as WireShareExpiry,
 	KbSearchScope as WireSearchScope,
@@ -15,6 +16,7 @@ import {
 	type KbCollection as WireCollection,
 	type KbDocument as WireDocument,
 	type KbFile as WireFile,
+	type KbSearchHit as WireSearchHit,
 	type KbShare as WireShare,
 	type KbVersionInfo as WireVersionInfo,
 } from "@achoo254/chat-proto/kb";
@@ -27,7 +29,9 @@ import {
 	type KbErrorKind,
 	type KbFile,
 	type KbKind,
+	type KbMeaningState as KbMeaningStateName,
 	type KbSaved,
+	type KbSearchHit,
 	type KbSearchScope,
 	type KbShare,
 	type KbShareExpiry,
@@ -59,6 +63,22 @@ const KINDS: Partial<Record<KbDocumentKind, KbKind>> = {
 	[KbDocumentKind.WEB]: "web",
 	[KbDocumentKind.JOURNEY]: "journey",
 };
+
+const MEANING_STATES: Readonly<Partial<Record<KbMeaningState, KbMeaningStateName>>> = {
+	[KbMeaningState.OK]: "ok",
+	[KbMeaningState.MACHINE_OFF]: "machine_off",
+	[KbMeaningState.NO_ANSWER]: "no_answer",
+	[KbMeaningState.NO_PERMISSION]: "no_permission",
+	[KbMeaningState.FAILED]: "failed",
+};
+
+function toHits(list: readonly WireSearchHit[]): KbSearchHit[] {
+	return list.flatMap((h) =>
+		h.document === undefined
+			? []
+			: [{ document: toDocument(h.document), anchor: h.anchor, heading: h.heading, snippet: h.snippet.map((p) => ({ text: p.text, match: p.match })), exact: h.exact }],
+	);
+}
 
 const SEARCH_SCOPES: Readonly<Record<KbSearchScope, WireSearchScope>> = {
 	personal: WireSearchScope.PERSONAL,
@@ -300,13 +320,13 @@ function createKbClient(transport: Transport): KbApi {
 		search: (query, scope, offset) =>
 			call(async () => {
 				const r = await rpc.searchKb({ query, scope: SEARCH_SCOPES[scope], limit: 20, offset });
-				const hits = (list: typeof r.hits) =>
-					list.flatMap((h) =>
-						h.document === undefined
-							? []
-							: [{ document: toDocument(h.document), anchor: h.anchor, heading: h.heading, snippet: h.snippet.map((p) => ({ text: p.text, match: p.match })), exact: h.exact }],
-					);
-				return { hits: hits(r.hits), nextOffset: r.nextOffset, suggestion: r.suggestion, near: hits(r.near) };
+				return { hits: toHits(r.hits), nextOffset: r.nextOffset, suggestion: r.suggestion, near: toHits(r.near) };
+			}),
+		searchByMeaning: (query, scope) =>
+			call(async () => {
+				const r = await rpc.searchKbByMeaning({ query, scope: SEARCH_SCOPES[scope] });
+				const state = MEANING_STATES[r.state] ?? "failed";
+				return { state, hits: state === "ok" ? toHits(r.hits) : [] };
 			}),
 		setPinned: (id, pinned, opId) =>
 			call(async () => {

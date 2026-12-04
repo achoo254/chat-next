@@ -112,6 +112,9 @@ const (
 	KbServiceGetKbFileTextProcedure = "/app.v1.KbService/GetKbFileText"
 	// KbServiceSearchKbProcedure is the fully-qualified name of the KbService's SearchKb RPC.
 	KbServiceSearchKbProcedure = "/app.v1.KbService/SearchKb"
+	// KbServiceSearchKbByMeaningProcedure is the fully-qualified name of the KbService's
+	// SearchKbByMeaning RPC.
+	KbServiceSearchKbByMeaningProcedure = "/app.v1.KbService/SearchKbByMeaning"
 	// KbServiceSetKbDocumentHiddenFromAIProcedure is the fully-qualified name of the KbService's
 	// SetKbDocumentHiddenFromAI RPC.
 	KbServiceSetKbDocumentHiddenFromAIProcedure = "/app.v1.KbService/SetKbDocumentHiddenFromAI"
@@ -228,6 +231,13 @@ type KbServiceClient interface {
 	// first. When nothing matches, suggestion may offer close words taken
 	// from public documents only; the query itself is never changed.
 	SearchKb(context.Context, *connect.Request[v1.SearchKbRequest]) (*connect.Response[v1.SearchKbResponse], error)
+	// Searches by meaning on a tunelo machine of the user (ADR 0035), beside
+	// SearchKb: the machine asks Jev with the user's own key which of the
+	// user's documents AI may read answer the query. Waits at most 4 s; the
+	// web asks SearchKb at the same time and never waits for this one.
+	// Documents hidden from AI are never searched or returned. state tells
+	// why there are no hits.
+	SearchKbByMeaning(context.Context, *connect.Request[v1.SearchKbByMeaningRequest]) (*connect.Response[v1.SearchKbByMeaningResponse], error)
 	// Hides a document from AI, or shows it again. Hiding does not call back
 	// what AI already read.
 	SetKbDocumentHiddenFromAI(context.Context, *connect.Request[v1.SetKbDocumentHiddenFromAIRequest]) (*connect.Response[v1.SetKbDocumentHiddenFromAIResponse], error)
@@ -443,6 +453,12 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("SearchKb")),
 			connect.WithClientOptions(opts...),
 		),
+		searchKbByMeaning: connect.NewClient[v1.SearchKbByMeaningRequest, v1.SearchKbByMeaningResponse](
+			httpClient,
+			baseURL+KbServiceSearchKbByMeaningProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("SearchKbByMeaning")),
+			connect.WithClientOptions(opts...),
+		),
 		setKbDocumentHiddenFromAI: connect.NewClient[v1.SetKbDocumentHiddenFromAIRequest, v1.SetKbDocumentHiddenFromAIResponse](
 			httpClient,
 			baseURL+KbServiceSetKbDocumentHiddenFromAIProcedure,
@@ -514,6 +530,7 @@ type kbServiceClient struct {
 	getKbFileUrl                *connect.Client[v1.GetKbFileUrlRequest, v1.GetKbFileUrlResponse]
 	getKbFileText               *connect.Client[v1.GetKbFileTextRequest, v1.GetKbFileTextResponse]
 	searchKb                    *connect.Client[v1.SearchKbRequest, v1.SearchKbResponse]
+	searchKbByMeaning           *connect.Client[v1.SearchKbByMeaningRequest, v1.SearchKbByMeaningResponse]
 	setKbDocumentHiddenFromAI   *connect.Client[v1.SetKbDocumentHiddenFromAIRequest, v1.SetKbDocumentHiddenFromAIResponse]
 	setKbCollectionHiddenFromAI *connect.Client[v1.SetKbCollectionHiddenFromAIRequest, v1.SetKbCollectionHiddenFromAIResponse]
 	getKbMemory                 *connect.Client[v1.GetKbMemoryRequest, v1.GetKbMemoryResponse]
@@ -672,6 +689,11 @@ func (c *kbServiceClient) SearchKb(ctx context.Context, req *connect.Request[v1.
 	return c.searchKb.CallUnary(ctx, req)
 }
 
+// SearchKbByMeaning calls app.v1.KbService.SearchKbByMeaning.
+func (c *kbServiceClient) SearchKbByMeaning(ctx context.Context, req *connect.Request[v1.SearchKbByMeaningRequest]) (*connect.Response[v1.SearchKbByMeaningResponse], error) {
+	return c.searchKbByMeaning.CallUnary(ctx, req)
+}
+
 // SetKbDocumentHiddenFromAI calls app.v1.KbService.SetKbDocumentHiddenFromAI.
 func (c *kbServiceClient) SetKbDocumentHiddenFromAI(ctx context.Context, req *connect.Request[v1.SetKbDocumentHiddenFromAIRequest]) (*connect.Response[v1.SetKbDocumentHiddenFromAIResponse], error) {
 	return c.setKbDocumentHiddenFromAI.CallUnary(ctx, req)
@@ -800,6 +822,13 @@ type KbServiceHandler interface {
 	// first. When nothing matches, suggestion may offer close words taken
 	// from public documents only; the query itself is never changed.
 	SearchKb(context.Context, *connect.Request[v1.SearchKbRequest]) (*connect.Response[v1.SearchKbResponse], error)
+	// Searches by meaning on a tunelo machine of the user (ADR 0035), beside
+	// SearchKb: the machine asks Jev with the user's own key which of the
+	// user's documents AI may read answer the query. Waits at most 4 s; the
+	// web asks SearchKb at the same time and never waits for this one.
+	// Documents hidden from AI are never searched or returned. state tells
+	// why there are no hits.
+	SearchKbByMeaning(context.Context, *connect.Request[v1.SearchKbByMeaningRequest]) (*connect.Response[v1.SearchKbByMeaningResponse], error)
 	// Hides a document from AI, or shows it again. Hiding does not call back
 	// what AI already read.
 	SetKbDocumentHiddenFromAI(context.Context, *connect.Request[v1.SetKbDocumentHiddenFromAIRequest]) (*connect.Response[v1.SetKbDocumentHiddenFromAIResponse], error)
@@ -1011,6 +1040,12 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("SearchKb")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceSearchKbByMeaningHandler := connect.NewUnaryHandler(
+		KbServiceSearchKbByMeaningProcedure,
+		svc.SearchKbByMeaning,
+		connect.WithSchema(kbServiceMethods.ByName("SearchKbByMeaning")),
+		connect.WithHandlerOptions(opts...),
+	)
 	kbServiceSetKbDocumentHiddenFromAIHandler := connect.NewUnaryHandler(
 		KbServiceSetKbDocumentHiddenFromAIProcedure,
 		svc.SetKbDocumentHiddenFromAI,
@@ -1109,6 +1144,8 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceGetKbFileTextHandler.ServeHTTP(w, r)
 		case KbServiceSearchKbProcedure:
 			kbServiceSearchKbHandler.ServeHTTP(w, r)
+		case KbServiceSearchKbByMeaningProcedure:
+			kbServiceSearchKbByMeaningHandler.ServeHTTP(w, r)
 		case KbServiceSetKbDocumentHiddenFromAIProcedure:
 			kbServiceSetKbDocumentHiddenFromAIHandler.ServeHTTP(w, r)
 		case KbServiceSetKbCollectionHiddenFromAIProcedure:
@@ -1248,6 +1285,10 @@ func (UnimplementedKbServiceHandler) GetKbFileText(context.Context, *connect.Req
 
 func (UnimplementedKbServiceHandler) SearchKb(context.Context, *connect.Request[v1.SearchKbRequest]) (*connect.Response[v1.SearchKbResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SearchKb is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) SearchKbByMeaning(context.Context, *connect.Request[v1.SearchKbByMeaningRequest]) (*connect.Response[v1.SearchKbByMeaningResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SearchKbByMeaning is not implemented"))
 }
 
 func (UnimplementedKbServiceHandler) SetKbDocumentHiddenFromAI(context.Context, *connect.Request[v1.SetKbDocumentHiddenFromAIRequest]) (*connect.Response[v1.SetKbDocumentHiddenFromAIResponse], error) {

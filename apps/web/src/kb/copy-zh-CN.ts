@@ -135,6 +135,13 @@ export const zhCNKb: KbCopy = {
 		scopes: { personal: "我的", library: "文库", all: "全部" },
 		scopeLabel: "搜索范围",
 		keywordNote: "这些是关键词搜索结果，不需要 AI 机器。AI 机器开启后可按语义搜索。",
+		meaning: "按语义",
+		meaningNote: "你的 AI 机器按问题的含义找到了这些文档，即使文档中的用词与你输入的不同。对 AI 隐藏的文档不会被搜索。",
+		meaningLoading: "正在 AI 机器上按语义搜索…",
+		meaningNone: "AI 机器没有找到其他能回答这个问题的文档。",
+		meaningNoAnswer: "AI 机器未能及时回答，因此只有关键词结果。",
+		meaningNoPermission: "AI 机器需要重新登录才能按语义搜索：在该机器上运行 tunelo login。",
+		meaningFailed: "AI 机器现在无法按语义搜索（请检查机器上的顾问密钥），因此只有关键词结果。",
 		summary: (n: number, scope: "personal" | "library" | "all", more: boolean) => {
 			const count = more ? `超过 ${n} 个结果` : `${n} 个结果`;
 			if (scope === "personal") return `${count}。未搜索文库。`;
