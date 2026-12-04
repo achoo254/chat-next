@@ -3,6 +3,7 @@
 // folders. Written atomically and durably (temp file flushed to disk, then
 // renamed) with mode 0600; CLI commands go through the control socket so only
 // the service writes it.
+import type { StoredChatAccess } from "./chat-access/access-store.ts";
 import { existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
@@ -79,6 +80,8 @@ export type AgentConfig = {
   projects?: ProjectRecord[];
   /** The usage rules switched on or off by the user (usage/rules.ts), by rule code; unset rules keep their default. */
   usageRules?: Record<string, boolean>;
+  /** What the AI sessions of Chat conversations may do on this machine (chat-access/access-store.ts); unset is the asking default. */
+  chatAccess?: StoredChatAccess;
   /** The reports into the chat's operators' group (usage/ops-reports.ts). */
   opsReports?: OpsReportsState;
   /**

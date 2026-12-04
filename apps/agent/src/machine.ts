@@ -72,6 +72,8 @@ import { ObservatorySessionObserver } from "./observatory/session-observer.ts";
 import { ChatInbox } from "./chat-inbox/chat-inbox.ts";
 import { InboxTriage, type InboxTriageDeps } from "./chat-inbox/inbox-triage.ts";
 import { InboxStore } from "./chat-inbox/inbox-store.ts";
+import { ChatAccessStore } from "./chat-access/access-store.ts";
+import { chatAccessStateBody } from "./chat-access/access-wire.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
@@ -167,6 +169,7 @@ export class Machine {
   private readonly observatorySwitch: ObservatorySwitch;
   /** Chats whose new messages go into their AI session (chat-inbox/chat-inbox.ts). */
   readonly chatInbox: ChatInbox;
+  readonly chatAccess: ChatAccessStore;
   /** Sorts the owner's Telegram and Zalo chats with Jev, from the inbox's own reads (chat-inbox/inbox-triage.ts). */
   readonly inboxTriage: InboxTriage;
   /** The newest heartbeat named this machine to sort the inbox. */
@@ -421,6 +424,11 @@ export class Machine {
       submit: (body) => (this.inboxPoster ? this.inboxPoster(body) : Promise.reject(new Error("the machine is offline"))),
       log: this.log,
     });
+    this.chatAccess = new ChatAccessStore({
+      read: () => this.config.get().chatAccess,
+      write: (next) => this.config.update((c) => void (c.chatAccess = next)),
+      projectDirs: () => (this.config.get().projects ?? []).map((p) => p.dir),
+    });
     this.chatInbox = new ChatInbox({
       store: new InboxStore(dataDir, this.log),
       // The service's own reads, with the machine's sign-in: no agent lists or runs them.
@@ -474,6 +482,10 @@ export class Machine {
           log: this.log,
         })
       : undefined;
+    this.chatAccess.onChange(() => {
+      const value = this.chatAccessState();
+      for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatAccessState", value });
+    });
     this.chatInbox.onChange((items) => {
       const value = chatInboxStateBody(items);
       for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatInboxState", value });
@@ -744,6 +756,17 @@ export class Machine {
   }
 
   /** The usage rules switched on now (the user's switches over the defaults). */
+  /** What devices are told of the chat access setting (ChatAccessState). */
+  private chatAccessState(): ReturnType<typeof chatAccessStateBody> {
+    return chatAccessStateBody({
+      settings: this.chatAccess.settings(),
+      providerIds: this.providers.map((p) => p.id),
+      // The system fence for a command is not built yet, so never asking is not offered on macOS.
+      sandboxAvailable: false,
+      platform: process.platform,
+    });
+  }
+
   private usageRules(): RuleSwitches {
     return ruleSwitches(this.config.get().usageRules);
   }
@@ -877,6 +900,7 @@ export class Machine {
         macFolders: this.macFolders,
         observatory: this.observatory.hub,
         chatInbox: this.chatInbox,
+        chatAccess: { set: (input) => this.chatAccess.set(input), state: () => this.chatAccessState() },
         ...(this.quickWriter ? { quickWrite: this.quickWriter } : {}),
         ...(this.replyAssistant ? { replyAssistant: this.replyAssistant.assistant } : {}),
         onPing: () => (this.lastPing = Date.now()),

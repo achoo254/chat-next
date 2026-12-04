@@ -3504,6 +3504,113 @@ func (ObservatoryContentState) EnumDescriptor() ([]byte, []int) {
 	return file_remote_v1_remote_proto_rawDescGZIP(), []int{49}
 }
 
+type ChatAccessScope int32
+
+const (
+	ChatAccessScope_CHAT_ACCESS_SCOPE_UNSPECIFIED ChatAccessScope = 0
+	// Nothing of the machine: no skills, rules, memory or settings of its own.
+	ChatAccessScope_CHAT_ACCESS_SCOPE_CHAT_ONLY ChatAccessScope = 1
+	// The listed folders.
+	ChatAccessScope_CHAT_ACCESS_SCOPE_FOLDERS ChatAccessScope = 2
+	ChatAccessScope_CHAT_ACCESS_SCOPE_MACHINE ChatAccessScope = 3
+)
+
+// Enum value maps for ChatAccessScope.
+var (
+	ChatAccessScope_name = map[int32]string{
+		0: "CHAT_ACCESS_SCOPE_UNSPECIFIED",
+		1: "CHAT_ACCESS_SCOPE_CHAT_ONLY",
+		2: "CHAT_ACCESS_SCOPE_FOLDERS",
+		3: "CHAT_ACCESS_SCOPE_MACHINE",
+	}
+	ChatAccessScope_value = map[string]int32{
+		"CHAT_ACCESS_SCOPE_UNSPECIFIED": 0,
+		"CHAT_ACCESS_SCOPE_CHAT_ONLY":   1,
+		"CHAT_ACCESS_SCOPE_FOLDERS":     2,
+		"CHAT_ACCESS_SCOPE_MACHINE":     3,
+	}
+)
+
+func (x ChatAccessScope) Enum() *ChatAccessScope {
+	p := new(ChatAccessScope)
+	*p = x
+	return p
+}
+
+func (x ChatAccessScope) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ChatAccessScope) Descriptor() protoreflect.EnumDescriptor {
+	return file_remote_v1_remote_proto_enumTypes[50].Descriptor()
+}
+
+func (ChatAccessScope) Type() protoreflect.EnumType {
+	return &file_remote_v1_remote_proto_enumTypes[50]
+}
+
+func (x ChatAccessScope) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ChatAccessScope.Descriptor instead.
+func (ChatAccessScope) EnumDescriptor() ([]byte, []int) {
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{50}
+}
+
+type ChatAccessAction int32
+
+const (
+	ChatAccessAction_CHAT_ACCESS_ACTION_UNSPECIFIED ChatAccessAction = 0
+	ChatAccessAction_CHAT_ACCESS_ACTION_READ_ONLY   ChatAccessAction = 1
+	// Asks before changing, running a command or using the network.
+	ChatAccessAction_CHAT_ACCESS_ACTION_ASK  ChatAccessAction = 2
+	ChatAccessAction_CHAT_ACCESS_ACTION_FREE ChatAccessAction = 3
+)
+
+// Enum value maps for ChatAccessAction.
+var (
+	ChatAccessAction_name = map[int32]string{
+		0: "CHAT_ACCESS_ACTION_UNSPECIFIED",
+		1: "CHAT_ACCESS_ACTION_READ_ONLY",
+		2: "CHAT_ACCESS_ACTION_ASK",
+		3: "CHAT_ACCESS_ACTION_FREE",
+	}
+	ChatAccessAction_value = map[string]int32{
+		"CHAT_ACCESS_ACTION_UNSPECIFIED": 0,
+		"CHAT_ACCESS_ACTION_READ_ONLY":   1,
+		"CHAT_ACCESS_ACTION_ASK":         2,
+		"CHAT_ACCESS_ACTION_FREE":        3,
+	}
+)
+
+func (x ChatAccessAction) Enum() *ChatAccessAction {
+	p := new(ChatAccessAction)
+	*p = x
+	return p
+}
+
+func (x ChatAccessAction) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ChatAccessAction) Descriptor() protoreflect.EnumDescriptor {
+	return file_remote_v1_remote_proto_enumTypes[51].Descriptor()
+}
+
+func (ChatAccessAction) Type() protoreflect.EnumType {
+	return &file_remote_v1_remote_proto_enumTypes[51]
+}
+
+func (x ChatAccessAction) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ChatAccessAction.Descriptor instead.
+func (ChatAccessAction) EnumDescriptor() ([]byte, []int) {
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{51}
+}
+
 type Plain struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Body:
@@ -4023,6 +4130,9 @@ type Frame struct {
 	//	*Frame_ContactSuggest
 	//	*Frame_ContactSuggestState
 	//	*Frame_CaptureShortcut
+	//	*Frame_ChatAccessGet
+	//	*Frame_ChatAccessSet
+	//	*Frame_ChatAccessState
 	Body          isFrame_Body `protobuf_oneof:"body"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5767,6 +5877,33 @@ func (x *Frame) GetCaptureShortcut() *CaptureShortcut {
 	return nil
 }
 
+func (x *Frame) GetChatAccessGet() *ChatAccessGet {
+	if x != nil {
+		if x, ok := x.Body.(*Frame_ChatAccessGet); ok {
+			return x.ChatAccessGet
+		}
+	}
+	return nil
+}
+
+func (x *Frame) GetChatAccessSet() *ChatAccessSet {
+	if x != nil {
+		if x, ok := x.Body.(*Frame_ChatAccessSet); ok {
+			return x.ChatAccessSet
+		}
+	}
+	return nil
+}
+
+func (x *Frame) GetChatAccessState() *ChatAccessState {
+	if x != nil {
+		if x, ok := x.Body.(*Frame_ChatAccessState); ok {
+			return x.ChatAccessState
+		}
+	}
+	return nil
+}
+
 type isFrame_Body interface {
 	isFrame_Body()
 }
@@ -6636,6 +6773,24 @@ type Frame_CaptureShortcut struct {
 	CaptureShortcut *CaptureShortcut `protobuf:"bytes,214,opt,name=capture_shortcut,json=captureShortcut,proto3,oneof"`
 }
 
+type Frame_ChatAccessGet struct {
+	// What the AI sessions of Chat conversations may do on this machine (tunelo
+	// with chat access): see "chat access" below. An older tunelo answers these
+	// with ERROR_REASON_UNSUPPORTED_REQUEST.
+	// A → B, answered with ChatAccessState
+	ChatAccessGet *ChatAccessGet `protobuf:"bytes,215,opt,name=chat_access_get,json=chatAccessGet,proto3,oneof"`
+}
+
+type Frame_ChatAccessSet struct {
+	// A → B, answered with ChatAccessState
+	ChatAccessSet *ChatAccessSet `protobuf:"bytes,216,opt,name=chat_access_set,json=chatAccessSet,proto3,oneof"`
+}
+
+type Frame_ChatAccessState struct {
+	// B → A: the answer, and unasked to every connected device when the setting changes.
+	ChatAccessState *ChatAccessState `protobuf:"bytes,217,opt,name=chat_access_state,json=chatAccessState,proto3,oneof"`
+}
+
 func (*Frame_ThreadList) isFrame_Body() {}
 
 func (*Frame_ThreadCreate) isFrame_Body() {}
@@ -7011,6 +7166,12 @@ func (*Frame_ContactSuggest) isFrame_Body() {}
 func (*Frame_ContactSuggestState) isFrame_Body() {}
 
 func (*Frame_CaptureShortcut) isFrame_Body() {}
+
+func (*Frame_ChatAccessGet) isFrame_Body() {}
+
+func (*Frame_ChatAccessSet) isFrame_Body() {}
+
+func (*Frame_ChatAccessState) isFrame_Body() {}
 
 type ChatAnalyze struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -29788,6 +29949,296 @@ func (x *ObservatoryStationPrevious) GetNumbers() *ObservatoryStationNumbers {
 	return nil
 }
 
+type ChatAccessSettings struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Scope  ChatAccessScope        `protobuf:"varint,1,opt,name=scope,proto3,enum=remote.v1.ChatAccessScope" json:"scope,omitempty"`
+	Action ChatAccessAction       `protobuf:"varint,2,opt,name=action,proto3,enum=remote.v1.ChatAccessAction" json:"action,omitempty"`
+	// Used when the scope is folders; absolute paths.
+	Folders []string `protobuf:"bytes,3,rep,name=folders,proto3" json:"folders,omitempty"`
+	// MCP servers of the machine that are switched on, by name.
+	Mcp []string `protobuf:"bytes,4,rep,name=mcp,proto3" json:"mcp,omitempty"`
+	// Folders the owner added to the ones that are always closed.
+	BlockedFolders []string `protobuf:"bytes,5,rep,name=blocked_folders,json=blockedFolders,proto3" json:"blocked_folders,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ChatAccessSettings) Reset() {
+	*x = ChatAccessSettings{}
+	mi := &file_remote_v1_remote_proto_msgTypes[311]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatAccessSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatAccessSettings) ProtoMessage() {}
+
+func (x *ChatAccessSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_remote_v1_remote_proto_msgTypes[311]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatAccessSettings.ProtoReflect.Descriptor instead.
+func (*ChatAccessSettings) Descriptor() ([]byte, []int) {
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{311}
+}
+
+func (x *ChatAccessSettings) GetScope() ChatAccessScope {
+	if x != nil {
+		return x.Scope
+	}
+	return ChatAccessScope_CHAT_ACCESS_SCOPE_UNSPECIFIED
+}
+
+func (x *ChatAccessSettings) GetAction() ChatAccessAction {
+	if x != nil {
+		return x.Action
+	}
+	return ChatAccessAction_CHAT_ACCESS_ACTION_UNSPECIFIED
+}
+
+func (x *ChatAccessSettings) GetFolders() []string {
+	if x != nil {
+		return x.Folders
+	}
+	return nil
+}
+
+func (x *ChatAccessSettings) GetMcp() []string {
+	if x != nil {
+		return x.Mcp
+	}
+	return nil
+}
+
+func (x *ChatAccessSettings) GetBlockedFolders() []string {
+	if x != nil {
+		return x.BlockedFolders
+	}
+	return nil
+}
+
+// What one AI program can keep; a level it cannot keep is not offered.
+type ChatAccessProvider struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	Scopes        []ChatAccessScope      `protobuf:"varint,2,rep,packed,name=scopes,proto3,enum=remote.v1.ChatAccessScope" json:"scopes,omitempty"`
+	Actions       []ChatAccessAction     `protobuf:"varint,3,rep,packed,name=actions,proto3,enum=remote.v1.ChatAccessAction" json:"actions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatAccessProvider) Reset() {
+	*x = ChatAccessProvider{}
+	mi := &file_remote_v1_remote_proto_msgTypes[312]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatAccessProvider) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatAccessProvider) ProtoMessage() {}
+
+func (x *ChatAccessProvider) ProtoReflect() protoreflect.Message {
+	mi := &file_remote_v1_remote_proto_msgTypes[312]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatAccessProvider.ProtoReflect.Descriptor instead.
+func (*ChatAccessProvider) Descriptor() ([]byte, []int) {
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{312}
+}
+
+func (x *ChatAccessProvider) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *ChatAccessProvider) GetScopes() []ChatAccessScope {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+func (x *ChatAccessProvider) GetActions() []ChatAccessAction {
+	if x != nil {
+		return x.Actions
+	}
+	return nil
+}
+
+type ChatAccessGet struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatAccessGet) Reset() {
+	*x = ChatAccessGet{}
+	mi := &file_remote_v1_remote_proto_msgTypes[313]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatAccessGet) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatAccessGet) ProtoMessage() {}
+
+func (x *ChatAccessGet) ProtoReflect() protoreflect.Message {
+	mi := &file_remote_v1_remote_proto_msgTypes[313]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatAccessGet.ProtoReflect.Descriptor instead.
+func (*ChatAccessGet) Descriptor() ([]byte, []int) {
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{313}
+}
+
+type ChatAccessSet struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *ChatAccessSettings    `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatAccessSet) Reset() {
+	*x = ChatAccessSet{}
+	mi := &file_remote_v1_remote_proto_msgTypes[314]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatAccessSet) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatAccessSet) ProtoMessage() {}
+
+func (x *ChatAccessSet) ProtoReflect() protoreflect.Message {
+	mi := &file_remote_v1_remote_proto_msgTypes[314]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatAccessSet.ProtoReflect.Descriptor instead.
+func (*ChatAccessSet) Descriptor() ([]byte, []int) {
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{314}
+}
+
+func (x *ChatAccessSet) GetSettings() *ChatAccessSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type ChatAccessState struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Settings  *ChatAccessSettings    `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	Providers []*ChatAccessProvider  `protobuf:"bytes,2,rep,name=providers,proto3" json:"providers,omitempty"`
+	// A command can be fenced in by the system here (macOS sandbox).
+	SandboxAvailable bool `protobuf:"varint,3,opt,name=sandbox_available,json=sandboxAvailable,proto3" json:"sandbox_available,omitempty"`
+	// Node's process.platform of the machine.
+	Platform      string `protobuf:"bytes,4,opt,name=platform,proto3" json:"platform,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatAccessState) Reset() {
+	*x = ChatAccessState{}
+	mi := &file_remote_v1_remote_proto_msgTypes[315]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatAccessState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatAccessState) ProtoMessage() {}
+
+func (x *ChatAccessState) ProtoReflect() protoreflect.Message {
+	mi := &file_remote_v1_remote_proto_msgTypes[315]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatAccessState.ProtoReflect.Descriptor instead.
+func (*ChatAccessState) Descriptor() ([]byte, []int) {
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{315}
+}
+
+func (x *ChatAccessState) GetSettings() *ChatAccessSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+func (x *ChatAccessState) GetProviders() []*ChatAccessProvider {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
+func (x *ChatAccessState) GetSandboxAvailable() bool {
+	if x != nil {
+		return x.SandboxAvailable
+	}
+	return false
+}
+
+func (x *ChatAccessState) GetPlatform() string {
+	if x != nil {
+		return x.Platform
+	}
+	return ""
+}
+
 var File_remote_v1_remote_proto protoreflect.FileDescriptor
 
 const file_remote_v1_remote_proto_rawDesc = "" +
@@ -29819,7 +30270,7 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"\x0eHandshakeError\x121\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x1d.remote.v1.HandshakeErrorCodeR\x04code\x12)\n" +
 	"\x10protocol_version\x18\x02 \x01(\rR\x0fprotocolVersion\x120\n" +
-	"\x14min_protocol_version\x18\x03 \x01(\rR\x12minProtocolVersion\"\xb4l\n" +
+	"\x14min_protocol_version\x18\x03 \x01(\rR\x12minProtocolVersion\"\x89n\n" +
 	"\x05Frame\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x128\n" +
 	"\vthread_list\x18\n" +
@@ -30029,7 +30480,10 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"\x12chat_analyze_state\x18\xd3\x01 \x01(\v2\x1b.remote.v1.ChatAnalyzeStateH\x00R\x10chatAnalyzeState\x12E\n" +
 	"\x0fcontact_suggest\x18\xd4\x01 \x01(\v2\x19.remote.v1.ContactSuggestH\x00R\x0econtactSuggest\x12U\n" +
 	"\x15contact_suggest_state\x18\xd5\x01 \x01(\v2\x1e.remote.v1.ContactSuggestStateH\x00R\x13contactSuggestState\x12H\n" +
-	"\x10capture_shortcut\x18\xd6\x01 \x01(\v2\x1a.remote.v1.CaptureShortcutH\x00R\x0fcaptureShortcutB\x06\n" +
+	"\x10capture_shortcut\x18\xd6\x01 \x01(\v2\x1a.remote.v1.CaptureShortcutH\x00R\x0fcaptureShortcut\x12C\n" +
+	"\x0fchat_access_get\x18\xd7\x01 \x01(\v2\x18.remote.v1.ChatAccessGetH\x00R\rchatAccessGet\x12C\n" +
+	"\x0fchat_access_set\x18\xd8\x01 \x01(\v2\x18.remote.v1.ChatAccessSetH\x00R\rchatAccessSet\x12I\n" +
+	"\x11chat_access_state\x18\xd9\x01 \x01(\v2\x1a.remote.v1.ChatAccessStateH\x00R\x0fchatAccessStateB\x06\n" +
 	"\x04bodyJ\x04\b?\x10BJ\x04\bQ\x10UJ\x04\b^\x10bJ\x04\bc\x10iR\btotp_setR\x13totp_status_requestR\vtotp_statusR\rsecret_promptR\x13secret_prompt_endedR\x12secret_list_resultR\x0esecret_provideR\x0esecret_declineR\vsecret_listR\rsecret_removeR\x1bscreen_share_status_requestR\x11screen_share_openR\x11screen_share_dataR\x12screen_share_closeR\x13screen_share_statusR\x13screen_share_openedR\x13screen_share_closed\"T\n" +
 	"\vChatAnalyze\x12\x17\n" +
 	"\achat_id\x18\x01 \x01(\x03R\x06chatId\x12\x12\n" +
@@ -31823,7 +32277,25 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
 	"\n" +
 	"started_at\x18\x02 \x01(\x03R\tstartedAt\x12>\n" +
-	"\anumbers\x18\x03 \x01(\v2$.remote.v1.ObservatoryStationNumbersR\anumbers*\xcb\x03\n" +
+	"\anumbers\x18\x03 \x01(\v2$.remote.v1.ObservatoryStationNumbersR\anumbers\"\xd0\x01\n" +
+	"\x12ChatAccessSettings\x120\n" +
+	"\x05scope\x18\x01 \x01(\x0e2\x1a.remote.v1.ChatAccessScopeR\x05scope\x123\n" +
+	"\x06action\x18\x02 \x01(\x0e2\x1b.remote.v1.ChatAccessActionR\x06action\x12\x18\n" +
+	"\afolders\x18\x03 \x03(\tR\afolders\x12\x10\n" +
+	"\x03mcp\x18\x04 \x03(\tR\x03mcp\x12'\n" +
+	"\x0fblocked_folders\x18\x05 \x03(\tR\x0eblockedFolders\"\x9b\x01\n" +
+	"\x12ChatAccessProvider\x12\x1a\n" +
+	"\bprovider\x18\x01 \x01(\tR\bprovider\x122\n" +
+	"\x06scopes\x18\x02 \x03(\x0e2\x1a.remote.v1.ChatAccessScopeR\x06scopes\x125\n" +
+	"\aactions\x18\x03 \x03(\x0e2\x1b.remote.v1.ChatAccessActionR\aactions\"\x0f\n" +
+	"\rChatAccessGet\"J\n" +
+	"\rChatAccessSet\x129\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1d.remote.v1.ChatAccessSettingsR\bsettings\"\xd2\x01\n" +
+	"\x0fChatAccessState\x129\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1d.remote.v1.ChatAccessSettingsR\bsettings\x12;\n" +
+	"\tproviders\x18\x02 \x03(\v2\x1d.remote.v1.ChatAccessProviderR\tproviders\x12+\n" +
+	"\x11sandbox_available\x18\x03 \x01(\bR\x10sandboxAvailable\x12\x1a\n" +
+	"\bplatform\x18\x04 \x01(\tR\bplatform*\xcb\x03\n" +
 	"\x12HandshakeErrorCode\x12$\n" +
 	" HANDSHAKE_ERROR_CODE_UNSPECIFIED\x10\x00\x12'\n" +
 	"#HANDSHAKE_ERROR_CODE_UNKNOWN_DEVICE\x10\x01\x12,\n" +
@@ -32256,7 +32728,17 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	" OBSERVATORY_CONTENT_STATE_STORED\x10\x01\x12!\n" +
 	"\x1dOBSERVATORY_CONTENT_STATE_OFF\x10\x02\x12\"\n" +
 	"\x1eOBSERVATORY_CONTENT_STATE_NONE\x10\x03\x12%\n" +
-	"!OBSERVATORY_CONTENT_STATE_NOT_YET\x10\x04B)Z'app.local/server/gen/remote/v1;remotev1b\x06proto3"
+	"!OBSERVATORY_CONTENT_STATE_NOT_YET\x10\x04*\x93\x01\n" +
+	"\x0fChatAccessScope\x12!\n" +
+	"\x1dCHAT_ACCESS_SCOPE_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bCHAT_ACCESS_SCOPE_CHAT_ONLY\x10\x01\x12\x1d\n" +
+	"\x19CHAT_ACCESS_SCOPE_FOLDERS\x10\x02\x12\x1d\n" +
+	"\x19CHAT_ACCESS_SCOPE_MACHINE\x10\x03*\x91\x01\n" +
+	"\x10ChatAccessAction\x12\"\n" +
+	"\x1eCHAT_ACCESS_ACTION_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cCHAT_ACCESS_ACTION_READ_ONLY\x10\x01\x12\x1a\n" +
+	"\x16CHAT_ACCESS_ACTION_ASK\x10\x02\x12\x1b\n" +
+	"\x17CHAT_ACCESS_ACTION_FREE\x10\x03B)Z'app.local/server/gen/remote/v1;remotev1b\x06proto3"
 
 var (
 	file_remote_v1_remote_proto_rawDescOnce sync.Once
@@ -32270,8 +32752,8 @@ func file_remote_v1_remote_proto_rawDescGZIP() []byte {
 	return file_remote_v1_remote_proto_rawDescData
 }
 
-var file_remote_v1_remote_proto_enumTypes = make([]protoimpl.EnumInfo, 50)
-var file_remote_v1_remote_proto_msgTypes = make([]protoimpl.MessageInfo, 314)
+var file_remote_v1_remote_proto_enumTypes = make([]protoimpl.EnumInfo, 52)
+var file_remote_v1_remote_proto_msgTypes = make([]protoimpl.MessageInfo, 319)
 var file_remote_v1_remote_proto_goTypes = []any{
 	(HandshakeErrorCode)(0),              // 0: remote.v1.HandshakeErrorCode
 	(ChatAnalyzeStatus)(0),               // 1: remote.v1.ChatAnalyzeStatus
@@ -32323,739 +32805,756 @@ var file_remote_v1_remote_proto_goTypes = []any{
 	(ObservatoryCoreState)(0),            // 47: remote.v1.ObservatoryCoreState
 	(ObservatorySessionSource)(0),        // 48: remote.v1.ObservatorySessionSource
 	(ObservatoryContentState)(0),         // 49: remote.v1.ObservatoryContentState
-	(*Plain)(nil),                        // 50: remote.v1.Plain
-	(*Hello)(nil),                        // 51: remote.v1.Hello
-	(*Ready)(nil),                        // 52: remote.v1.Ready
-	(*HandshakeError)(nil),               // 53: remote.v1.HandshakeError
-	(*Frame)(nil),                        // 54: remote.v1.Frame
-	(*ChatAnalyze)(nil),                  // 55: remote.v1.ChatAnalyze
-	(*ChatAnalyzeState)(nil),             // 56: remote.v1.ChatAnalyzeState
-	(*ContactSuggest)(nil),               // 57: remote.v1.ContactSuggest
-	(*ContactSuggestState)(nil),          // 58: remote.v1.ContactSuggestState
-	(*QuickWrite)(nil),                   // 59: remote.v1.QuickWrite
-	(*QuickWriteUndo)(nil),               // 60: remote.v1.QuickWriteUndo
-	(*QuickWriteResult)(nil),             // 61: remote.v1.QuickWriteResult
-	(*ChatInboxList)(nil),                // 62: remote.v1.ChatInboxList
-	(*ChatInboxSet)(nil),                 // 63: remote.v1.ChatInboxSet
-	(*ChatInboxRemove)(nil),              // 64: remote.v1.ChatInboxRemove
-	(*ChatInboxState)(nil),               // 65: remote.v1.ChatInboxState
-	(*ChatInboxItem)(nil),                // 66: remote.v1.ChatInboxItem
-	(*ThreadList)(nil),                   // 67: remote.v1.ThreadList
-	(*ThreadCreate)(nil),                 // 68: remote.v1.ThreadCreate
-	(*ChatLink)(nil),                     // 69: remote.v1.ChatLink
-	(*Consent)(nil),                      // 70: remote.v1.Consent
-	(*ThreadSend)(nil),                   // 71: remote.v1.ThreadSend
-	(*AdvisorAttachment)(nil),            // 72: remote.v1.AdvisorAttachment
-	(*AdvisorContext)(nil),               // 73: remote.v1.AdvisorContext
-	(*ThreadSubscribe)(nil),              // 74: remote.v1.ThreadSubscribe
-	(*ThreadRespond)(nil),                // 75: remote.v1.ThreadRespond
-	(*Answers)(nil),                      // 76: remote.v1.Answers
-	(*Answer)(nil),                       // 77: remote.v1.Answer
-	(*ThreadInterrupt)(nil),              // 78: remote.v1.ThreadInterrupt
-	(*ThreadClose)(nil),                  // 79: remote.v1.ThreadClose
-	(*ThreadDelete)(nil),                 // 80: remote.v1.ThreadDelete
-	(*ThreadSetArchived)(nil),            // 81: remote.v1.ThreadSetArchived
-	(*ThreadSetModel)(nil),               // 82: remote.v1.ThreadSetModel
-	(*ThreadSetPermissionMode)(nil),      // 83: remote.v1.ThreadSetPermissionMode
-	(*ThreadSetEffort)(nil),              // 84: remote.v1.ThreadSetEffort
-	(*ThreadSetAdvisor)(nil),             // 85: remote.v1.ThreadSetAdvisor
-	(*ThreadSwitch)(nil),                 // 86: remote.v1.ThreadSwitch
-	(*ThreadFetchFull)(nil),              // 87: remote.v1.ThreadFetchFull
-	(*ThreadEarlier)(nil),                // 88: remote.v1.ThreadEarlier
-	(*ThreadEarlierResult)(nil),          // 89: remote.v1.ThreadEarlierResult
-	(*ThreadGitChanges)(nil),             // 90: remote.v1.ThreadGitChanges
-	(*GitFileDiff)(nil),                  // 91: remote.v1.GitFileDiff
-	(*MachineInfoRequest)(nil),           // 92: remote.v1.MachineInfoRequest
-	(*Ping)(nil),                         // 93: remote.v1.Ping
-	(*DirList)(nil),                      // 94: remote.v1.DirList
-	(*AuditList)(nil),                    // 95: remote.v1.AuditList
-	(*FileList)(nil),                     // 96: remote.v1.FileList
-	(*SessionList)(nil),                  // 97: remote.v1.SessionList
-	(*LocalSession)(nil),                 // 98: remote.v1.LocalSession
-	(*SessionDir)(nil),                   // 99: remote.v1.SessionDir
-	(*SessionListResult)(nil),            // 100: remote.v1.SessionListResult
-	(*SessionOpen)(nil),                  // 101: remote.v1.SessionOpen
-	(*AttachmentUpload)(nil),             // 102: remote.v1.AttachmentUpload
-	(*AttachmentCancel)(nil),             // 103: remote.v1.AttachmentCancel
-	(*AttachmentFetch)(nil),              // 104: remote.v1.AttachmentFetch
-	(*AttachmentData)(nil),               // 105: remote.v1.AttachmentData
-	(*AttachmentSave)(nil),               // 106: remote.v1.AttachmentSave
-	(*AttachmentSaved)(nil),              // 107: remote.v1.AttachmentSaved
-	(*Attachment)(nil),                   // 108: remote.v1.Attachment
-	(*AttachmentLimits)(nil),             // 109: remote.v1.AttachmentLimits
-	(*ProjectList)(nil),                  // 110: remote.v1.ProjectList
-	(*ProjectAdd)(nil),                   // 111: remote.v1.ProjectAdd
-	(*ProjectCreate)(nil),                // 112: remote.v1.ProjectCreate
-	(*ProjectClone)(nil),                 // 113: remote.v1.ProjectClone
-	(*ProjectCloneCancel)(nil),           // 114: remote.v1.ProjectCloneCancel
-	(*ProjectCloneProgress)(nil),         // 115: remote.v1.ProjectCloneProgress
-	(*ProjectUpdate)(nil),                // 116: remote.v1.ProjectUpdate
-	(*ProjectReorder)(nil),               // 117: remote.v1.ProjectReorder
-	(*ProjectRemove)(nil),                // 118: remote.v1.ProjectRemove
-	(*ProjectDefaults)(nil),              // 119: remote.v1.ProjectDefaults
-	(*GitStatus)(nil),                    // 120: remote.v1.GitStatus
-	(*Project)(nil),                      // 121: remote.v1.Project
-	(*ProjectConfigGet)(nil),             // 122: remote.v1.ProjectConfigGet
-	(*ProjectConfigSet)(nil),             // 123: remote.v1.ProjectConfigSet
-	(*ProjectConfig)(nil),                // 124: remote.v1.ProjectConfig
-	(*ProjectSuggestion)(nil),            // 125: remote.v1.ProjectSuggestion
-	(*ProjectListResult)(nil),            // 126: remote.v1.ProjectListResult
-	(*AccountList)(nil),                  // 127: remote.v1.AccountList
-	(*AccountSelect)(nil),                // 128: remote.v1.AccountSelect
-	(*AccountSignInBegin)(nil),           // 129: remote.v1.AccountSignInBegin
-	(*AccountSignInCode)(nil),            // 130: remote.v1.AccountSignInCode
-	(*AccountSignInCancel)(nil),          // 131: remote.v1.AccountSignInCancel
-	(*AccountRemove)(nil),                // 132: remote.v1.AccountRemove
-	(*UsageRefresh)(nil),                 // 133: remote.v1.UsageRefresh
-	(*AccountCaptureCurrent)(nil),        // 134: remote.v1.AccountCaptureCurrent
-	(*AccountAcceptCurrent)(nil),         // 135: remote.v1.AccountAcceptCurrent
-	(*MachineSettingsSet)(nil),           // 136: remote.v1.MachineSettingsSet
-	(*OpenDiskAccessSettings)(nil),       // 137: remote.v1.OpenDiskAccessSettings
-	(*MacFolderAccessAsk)(nil),           // 138: remote.v1.MacFolderAccessAsk
-	(*MacFolderAccessRevoke)(nil),        // 139: remote.v1.MacFolderAccessRevoke
-	(*MacFolder)(nil),                    // 140: remote.v1.MacFolder
-	(*Ack)(nil),                          // 141: remote.v1.Ack
-	(*ThreadInfo)(nil),                   // 142: remote.v1.ThreadInfo
-	(*AccountSuggestion)(nil),            // 143: remote.v1.AccountSuggestion
-	(*AccountInfo)(nil),                  // 144: remote.v1.AccountInfo
-	(*SlashCommand)(nil),                 // 145: remote.v1.SlashCommand
-	(*RateLimits)(nil),                   // 146: remote.v1.RateLimits
-	(*RateWindow)(nil),                   // 147: remote.v1.RateWindow
-	(*AiAccount)(nil),                    // 148: remote.v1.AiAccount
-	(*AccountActions)(nil),               // 149: remote.v1.AccountActions
-	(*AccountListResult)(nil),            // 150: remote.v1.AccountListResult
-	(*MachineAccounts)(nil),              // 151: remote.v1.MachineAccounts
-	(*SessionAccount)(nil),               // 152: remote.v1.SessionAccount
-	(*AccountSignInPrompt)(nil),          // 153: remote.v1.AccountSignInPrompt
-	(*AccountSignInResult)(nil),          // 154: remote.v1.AccountSignInResult
-	(*Pong)(nil),                         // 155: remote.v1.Pong
-	(*Error)(nil),                        // 156: remote.v1.Error
-	(*Cursor)(nil),                       // 157: remote.v1.Cursor
-	(*ThreadSummary)(nil),                // 158: remote.v1.ThreadSummary
-	(*ThreadActivity)(nil),               // 159: remote.v1.ThreadActivity
-	(*ThreadListResult)(nil),             // 160: remote.v1.ThreadListResult
-	(*ThreadCreated)(nil),                // 161: remote.v1.ThreadCreated
-	(*ThreadDeleted)(nil),                // 162: remote.v1.ThreadDeleted
-	(*ThreadStatus)(nil),                 // 163: remote.v1.ThreadStatus
-	(*ThreadItems)(nil),                  // 164: remote.v1.ThreadItems
-	(*ThreadReset)(nil),                  // 165: remote.v1.ThreadReset
-	(*FullItem)(nil),                     // 166: remote.v1.FullItem
-	(*Item)(nil),                         // 167: remote.v1.Item
-	(*TextItem)(nil),                     // 168: remote.v1.TextItem
-	(*ToolCallItem)(nil),                 // 169: remote.v1.ToolCallItem
-	(*ToolResultItem)(nil),               // 170: remote.v1.ToolResultItem
-	(*DiffItem)(nil),                     // 171: remote.v1.DiffItem
-	(*TodoItem)(nil),                     // 172: remote.v1.TodoItem
-	(*TodoEntry)(nil),                    // 173: remote.v1.TodoEntry
-	(*ApprovalItem)(nil),                 // 174: remote.v1.ApprovalItem
-	(*ApprovalWrite)(nil),                // 175: remote.v1.ApprovalWrite
-	(*ApprovalHeader)(nil),               // 176: remote.v1.ApprovalHeader
-	(*ApprovalFile)(nil),                 // 177: remote.v1.ApprovalFile
-	(*QuestionItem)(nil),                 // 178: remote.v1.QuestionItem
-	(*Question)(nil),                     // 179: remote.v1.Question
-	(*QuestionOption)(nil),               // 180: remote.v1.QuestionOption
-	(*StatusItem)(nil),                   // 181: remote.v1.StatusItem
-	(*TurnItem)(nil),                     // 182: remote.v1.TurnItem
-	(*SubagentItem)(nil),                 // 183: remote.v1.SubagentItem
-	(*CompactionItem)(nil),               // 184: remote.v1.CompactionItem
-	(*ErrorItem)(nil),                    // 185: remote.v1.ErrorItem
-	(*ModelChangeItem)(nil),              // 186: remote.v1.ModelChangeItem
-	(*AgentHandoffItem)(nil),             // 187: remote.v1.AgentHandoffItem
-	(*AdvisorVerdictItem)(nil),           // 188: remote.v1.AdvisorVerdictItem
-	(*AdvisorOption)(nil),                // 189: remote.v1.AdvisorOption
-	(*ProviderCapabilities)(nil),         // 190: remote.v1.ProviderCapabilities
-	(*ModelOption)(nil),                  // 191: remote.v1.ModelOption
-	(*ProviderInfo)(nil),                 // 192: remote.v1.ProviderInfo
-	(*MachineInfo)(nil),                  // 193: remote.v1.MachineInfo
-	(*CaptureInfo)(nil),                  // 194: remote.v1.CaptureInfo
-	(*CaptureShortcut)(nil),              // 195: remote.v1.CaptureShortcut
-	(*CaptureRequest)(nil),               // 196: remote.v1.CaptureRequest
-	(*CaptureResult)(nil),                // 197: remote.v1.CaptureResult
-	(*AgentRuntime)(nil),                 // 198: remote.v1.AgentRuntime
-	(*AgentPort)(nil),                    // 199: remote.v1.AgentPort
-	(*AgentRestart)(nil),                 // 200: remote.v1.AgentRestart
-	(*AgentServiceControl)(nil),          // 201: remote.v1.AgentServiceControl
-	(*RemoteBrowserInfo)(nil),            // 202: remote.v1.RemoteBrowserInfo
-	(*MachineSettings)(nil),              // 203: remote.v1.MachineSettings
-	(*DirListResult)(nil),                // 204: remote.v1.DirListResult
-	(*DirEntry)(nil),                     // 205: remote.v1.DirEntry
-	(*FileListResult)(nil),               // 206: remote.v1.FileListResult
-	(*FileEntry)(nil),                    // 207: remote.v1.FileEntry
-	(*AuditListResult)(nil),              // 208: remote.v1.AuditListResult
-	(*AuditEntry)(nil),                   // 209: remote.v1.AuditEntry
-	(*AdvisorStatus)(nil),                // 210: remote.v1.AdvisorStatus
-	(*AdvisorSetAuto)(nil),               // 211: remote.v1.AdvisorSetAuto
-	(*AdvisorSetKey)(nil),                // 212: remote.v1.AdvisorSetKey
-	(*AdvisorRemoveKey)(nil),             // 213: remote.v1.AdvisorRemoveKey
-	(*AdvisorKeyShareBegin)(nil),         // 214: remote.v1.AdvisorKeyShareBegin
-	(*AdvisorKeyShareTicket)(nil),        // 215: remote.v1.AdvisorKeyShareTicket
-	(*AdvisorKeySeal)(nil),               // 216: remote.v1.AdvisorKeySeal
-	(*AdvisorKeySealed)(nil),             // 217: remote.v1.AdvisorKeySealed
-	(*AdvisorKeyShareOpen)(nil),          // 218: remote.v1.AdvisorKeyShareOpen
-	(*AdvisorKeyPromote)(nil),            // 219: remote.v1.AdvisorKeyPromote
-	(*GitChanges)(nil),                   // 220: remote.v1.GitChanges
-	(*GitFileChange)(nil),                // 221: remote.v1.GitFileChange
-	(*GitFileDiffResult)(nil),            // 222: remote.v1.GitFileDiffResult
-	(*BrowserControl)(nil),               // 223: remote.v1.BrowserControl
-	(*BrowserView)(nil),                  // 224: remote.v1.BrowserView
-	(*BrowserInput)(nil),                 // 225: remote.v1.BrowserInput
-	(*BrowserMouse)(nil),                 // 226: remote.v1.BrowserMouse
-	(*BrowserKey)(nil),                   // 227: remote.v1.BrowserKey
-	(*BrowserTakeoverEnd)(nil),           // 228: remote.v1.BrowserTakeoverEnd
-	(*BrowserOpen)(nil),                  // 229: remote.v1.BrowserOpen
-	(*BrowserNavigate)(nil),              // 230: remote.v1.BrowserNavigate
-	(*BrowserTakeover)(nil),              // 231: remote.v1.BrowserTakeover
-	(*BrowserTakeoverEnded)(nil),         // 232: remote.v1.BrowserTakeoverEnded
-	(*BrowserFrame)(nil),                 // 233: remote.v1.BrowserFrame
-	(*BrowserState)(nil),                 // 234: remote.v1.BrowserState
-	(*BrowserTab)(nil),                   // 235: remote.v1.BrowserTab
-	(*PasskeyNotice)(nil),                // 236: remote.v1.PasskeyNotice
-	(*BrowserClear)(nil),                 // 237: remote.v1.BrowserClear
-	(*AgentUpdateInfo)(nil),              // 238: remote.v1.AgentUpdateInfo
-	(*AgentUpdateCheck)(nil),             // 239: remote.v1.AgentUpdateCheck
-	(*AgentUpdateStart)(nil),             // 240: remote.v1.AgentUpdateStart
-	(*AgentUpdateProgress)(nil),          // 241: remote.v1.AgentUpdateProgress
-	(*TermListRequest)(nil),              // 242: remote.v1.TermListRequest
-	(*TermSessionInfo)(nil),              // 243: remote.v1.TermSessionInfo
-	(*TermListResult)(nil),               // 244: remote.v1.TermListResult
-	(*TerminalUpdate)(nil),               // 245: remote.v1.TerminalUpdate
-	(*TerminalUpdateHold)(nil),           // 246: remote.v1.TerminalUpdateHold
-	(*TermUpdateNow)(nil),                // 247: remote.v1.TermUpdateNow
-	(*TermOpen)(nil),                     // 248: remote.v1.TermOpen
-	(*TermAiSession)(nil),                // 249: remote.v1.TermAiSession
-	(*TermOpened)(nil),                   // 250: remote.v1.TermOpened
-	(*TermClose)(nil),                    // 251: remote.v1.TermClose
-	(*TermClosed)(nil),                   // 252: remote.v1.TermClosed
-	(*TermResize)(nil),                   // 253: remote.v1.TermResize
-	(*TermSignal)(nil),                   // 254: remote.v1.TermSignal
-	(*TermData)(nil),                     // 255: remote.v1.TermData
-	(*TermStatus)(nil),                   // 256: remote.v1.TermStatus
-	(*WsDirList)(nil),                    // 257: remote.v1.WsDirList
-	(*WsEntry)(nil),                      // 258: remote.v1.WsEntry
-	(*WsDirListResult)(nil),              // 259: remote.v1.WsDirListResult
-	(*WsFileRead)(nil),                   // 260: remote.v1.WsFileRead
-	(*WsFileReadResult)(nil),             // 261: remote.v1.WsFileReadResult
-	(*WsFindNames)(nil),                  // 262: remote.v1.WsFindNames
-	(*WsFindNamesResult)(nil),            // 263: remote.v1.WsFindNamesResult
-	(*WsFindContents)(nil),               // 264: remote.v1.WsFindContents
-	(*WsContentMatch)(nil),               // 265: remote.v1.WsContentMatch
-	(*WsContentFile)(nil),                // 266: remote.v1.WsContentFile
-	(*WsFindContentsResult)(nil),         // 267: remote.v1.WsFindContentsResult
-	(*WsWatch)(nil),                      // 268: remote.v1.WsWatch
-	(*WsChanged)(nil),                    // 269: remote.v1.WsChanged
-	(*WsGitStatus)(nil),                  // 270: remote.v1.WsGitStatus
-	(*WsGitEntry)(nil),                   // 271: remote.v1.WsGitEntry
-	(*WsGitUpstream)(nil),                // 272: remote.v1.WsGitUpstream
-	(*WsGitStatusResult)(nil),            // 273: remote.v1.WsGitStatusResult
-	(*WsGitDiff)(nil),                    // 274: remote.v1.WsGitDiff
-	(*WsGitDiffResult)(nil),              // 275: remote.v1.WsGitDiffResult
-	(*WsGitStage)(nil),                   // 276: remote.v1.WsGitStage
-	(*WsGitUnstage)(nil),                 // 277: remote.v1.WsGitUnstage
-	(*WsGitDiscard)(nil),                 // 278: remote.v1.WsGitDiscard
-	(*WsGitCommit)(nil),                  // 279: remote.v1.WsGitCommit
-	(*WsGitCommitMessage)(nil),           // 280: remote.v1.WsGitCommitMessage
-	(*WsGitCommitMessageResult)(nil),     // 281: remote.v1.WsGitCommitMessageResult
-	(*WsGitLogEntry)(nil),                // 282: remote.v1.WsGitLogEntry
-	(*WsGitCommitResult)(nil),            // 283: remote.v1.WsGitCommitResult
-	(*WsGitBranches)(nil),                // 284: remote.v1.WsGitBranches
-	(*WsGitBranch)(nil),                  // 285: remote.v1.WsGitBranch
-	(*WsGitBranchesResult)(nil),          // 286: remote.v1.WsGitBranchesResult
-	(*WsGitCheckout)(nil),                // 287: remote.v1.WsGitCheckout
-	(*WsGitBranchCreate)(nil),            // 288: remote.v1.WsGitBranchCreate
-	(*WsGitFetch)(nil),                   // 289: remote.v1.WsGitFetch
-	(*WsGitPull)(nil),                    // 290: remote.v1.WsGitPull
-	(*WsGitRebase)(nil),                  // 291: remote.v1.WsGitRebase
-	(*WsGitPush)(nil),                    // 292: remote.v1.WsGitPush
-	(*WsGitLog)(nil),                     // 293: remote.v1.WsGitLog
-	(*WsGitLogResult)(nil),               // 294: remote.v1.WsGitLogResult
-	(*WsGitBranchCompare)(nil),           // 295: remote.v1.WsGitBranchCompare
-	(*WsGitBranchCompareResult)(nil),     // 296: remote.v1.WsGitBranchCompareResult
-	(*WsGitPrUrl)(nil),                   // 297: remote.v1.WsGitPrUrl
-	(*WsGitPrUrlResult)(nil),             // 298: remote.v1.WsGitPrUrlResult
-	(*UsageReportRequest)(nil),           // 299: remote.v1.UsageReportRequest
-	(*UsageReport)(nil),                  // 300: remote.v1.UsageReport
-	(*UsageWorkDay)(nil),                 // 301: remote.v1.UsageWorkDay
-	(*UsageModelDay)(nil),                // 302: remote.v1.UsageModelDay
-	(*UsageSession)(nil),                 // 303: remote.v1.UsageSession
-	(*UsageDay)(nil),                     // 304: remote.v1.UsageDay
-	(*UsageShape)(nil),                   // 305: remote.v1.UsageShape
-	(*UsageSuggestion)(nil),              // 306: remote.v1.UsageSuggestion
-	(*UsageQuotaPoint)(nil),              // 307: remote.v1.UsageQuotaPoint
-	(*UsageSettingsGet)(nil),             // 308: remote.v1.UsageSettingsGet
-	(*UsageSettingsSet)(nil),             // 309: remote.v1.UsageSettingsSet
-	(*UsageSettings)(nil),                // 310: remote.v1.UsageSettings
-	(*UsageOpsDigest)(nil),               // 311: remote.v1.UsageOpsDigest
-	(*UsageRuleSwitch)(nil),              // 312: remote.v1.UsageRuleSwitch
-	(*UsageDelete)(nil),                  // 313: remote.v1.UsageDelete
-	(*OfficeWatch)(nil),                  // 314: remote.v1.OfficeWatch
-	(*OfficeSnapshot)(nil),               // 315: remote.v1.OfficeSnapshot
-	(*OfficeEvents)(nil),                 // 316: remote.v1.OfficeEvents
-	(*OfficeState)(nil),                  // 317: remote.v1.OfficeState
-	(*OfficeResident)(nil),               // 318: remote.v1.OfficeResident
-	(*OfficeSession)(nil),                // 319: remote.v1.OfficeSession
-	(*OfficeTodoCounts)(nil),             // 320: remote.v1.OfficeTodoCounts
-	(*OfficeUsage)(nil),                  // 321: remote.v1.OfficeUsage
-	(*OfficeChecks)(nil),                 // 322: remote.v1.OfficeChecks
-	(*OfficeActor)(nil),                  // 323: remote.v1.OfficeActor
-	(*OfficeService)(nil),                // 324: remote.v1.OfficeService
-	(*OfficeActivity)(nil),               // 325: remote.v1.OfficeActivity
-	(*OfficeEvent)(nil),                  // 326: remote.v1.OfficeEvent
-	(*OfficeActorLeave)(nil),             // 327: remote.v1.OfficeActorLeave
-	(*OfficeActivityStart)(nil),          // 328: remote.v1.OfficeActivityStart
-	(*OfficeActivityEnd)(nil),            // 329: remote.v1.OfficeActivityEnd
-	(*OfficeTurnStart)(nil),              // 330: remote.v1.OfficeTurnStart
-	(*OfficeApproval)(nil),               // 331: remote.v1.OfficeApproval
-	(*ObservatorySessionList)(nil),       // 332: remote.v1.ObservatorySessionList
-	(*ObservatorySessionListResult)(nil), // 333: remote.v1.ObservatorySessionListResult
-	(*ObservatoryWatch)(nil),             // 334: remote.v1.ObservatoryWatch
-	(*ObservatorySnapshot)(nil),          // 335: remote.v1.ObservatorySnapshot
-	(*ObservatoryEvents)(nil),            // 336: remote.v1.ObservatoryEvents
-	(*ObservatoryEarlier)(nil),           // 337: remote.v1.ObservatoryEarlier
-	(*ObservatoryEarlierResult)(nil),     // 338: remote.v1.ObservatoryEarlierResult
-	(*ObservatorySessionState)(nil),      // 339: remote.v1.ObservatorySessionState
-	(*ObservatoryLiveState)(nil),         // 340: remote.v1.ObservatoryLiveState
-	(*ObservatoryRunningSubagent)(nil),   // 341: remote.v1.ObservatoryRunningSubagent
-	(*ObservatoryStationCount)(nil),      // 342: remote.v1.ObservatoryStationCount
-	(*ObservatorySessionInfo)(nil),       // 343: remote.v1.ObservatorySessionInfo
-	(*ObservatorySessionTotals)(nil),     // 344: remote.v1.ObservatorySessionTotals
-	(*ObservatoryEvent)(nil),             // 345: remote.v1.ObservatoryEvent
-	(*ObservatoryPrompt)(nil),            // 346: remote.v1.ObservatoryPrompt
-	(*ObservatoryToolCall)(nil),          // 347: remote.v1.ObservatoryToolCall
-	(*ObservatorySubagent)(nil),          // 348: remote.v1.ObservatorySubagent
-	(*ObservatoryApiRequest)(nil),        // 349: remote.v1.ObservatoryApiRequest
-	(*ObservatoryInstructionLoaded)(nil), // 350: remote.v1.ObservatoryInstructionLoaded
-	(*ObservatoryGitOp)(nil),             // 351: remote.v1.ObservatoryGitOp
-	(*ObservatorySessionEvent)(nil),      // 352: remote.v1.ObservatorySessionEvent
-	(*ObservatoryBottleneck)(nil),        // 353: remote.v1.ObservatoryBottleneck
-	(*ObservatoryContent)(nil),           // 354: remote.v1.ObservatoryContent
-	(*ObservatoryContentResult)(nil),     // 355: remote.v1.ObservatoryContentResult
-	(*ObservatoryStation)(nil),           // 356: remote.v1.ObservatoryStation
-	(*ObservatoryStationResult)(nil),     // 357: remote.v1.ObservatoryStationResult
-	(*ObservatoryStationNumbers)(nil),    // 358: remote.v1.ObservatoryStationNumbers
-	(*ObservatoryStationPart)(nil),       // 359: remote.v1.ObservatoryStationPart
-	(*ObservatoryStationPrevious)(nil),   // 360: remote.v1.ObservatoryStationPrevious
-	nil,                                  // 361: remote.v1.AdvisorContext.FieldsEntry
-	nil,                                  // 362: remote.v1.AccountListResult.SelectedByProviderEntry
-	nil,                                  // 363: remote.v1.AccountListResult.DamagedEntry
+	(ChatAccessScope)(0),                 // 50: remote.v1.ChatAccessScope
+	(ChatAccessAction)(0),                // 51: remote.v1.ChatAccessAction
+	(*Plain)(nil),                        // 52: remote.v1.Plain
+	(*Hello)(nil),                        // 53: remote.v1.Hello
+	(*Ready)(nil),                        // 54: remote.v1.Ready
+	(*HandshakeError)(nil),               // 55: remote.v1.HandshakeError
+	(*Frame)(nil),                        // 56: remote.v1.Frame
+	(*ChatAnalyze)(nil),                  // 57: remote.v1.ChatAnalyze
+	(*ChatAnalyzeState)(nil),             // 58: remote.v1.ChatAnalyzeState
+	(*ContactSuggest)(nil),               // 59: remote.v1.ContactSuggest
+	(*ContactSuggestState)(nil),          // 60: remote.v1.ContactSuggestState
+	(*QuickWrite)(nil),                   // 61: remote.v1.QuickWrite
+	(*QuickWriteUndo)(nil),               // 62: remote.v1.QuickWriteUndo
+	(*QuickWriteResult)(nil),             // 63: remote.v1.QuickWriteResult
+	(*ChatInboxList)(nil),                // 64: remote.v1.ChatInboxList
+	(*ChatInboxSet)(nil),                 // 65: remote.v1.ChatInboxSet
+	(*ChatInboxRemove)(nil),              // 66: remote.v1.ChatInboxRemove
+	(*ChatInboxState)(nil),               // 67: remote.v1.ChatInboxState
+	(*ChatInboxItem)(nil),                // 68: remote.v1.ChatInboxItem
+	(*ThreadList)(nil),                   // 69: remote.v1.ThreadList
+	(*ThreadCreate)(nil),                 // 70: remote.v1.ThreadCreate
+	(*ChatLink)(nil),                     // 71: remote.v1.ChatLink
+	(*Consent)(nil),                      // 72: remote.v1.Consent
+	(*ThreadSend)(nil),                   // 73: remote.v1.ThreadSend
+	(*AdvisorAttachment)(nil),            // 74: remote.v1.AdvisorAttachment
+	(*AdvisorContext)(nil),               // 75: remote.v1.AdvisorContext
+	(*ThreadSubscribe)(nil),              // 76: remote.v1.ThreadSubscribe
+	(*ThreadRespond)(nil),                // 77: remote.v1.ThreadRespond
+	(*Answers)(nil),                      // 78: remote.v1.Answers
+	(*Answer)(nil),                       // 79: remote.v1.Answer
+	(*ThreadInterrupt)(nil),              // 80: remote.v1.ThreadInterrupt
+	(*ThreadClose)(nil),                  // 81: remote.v1.ThreadClose
+	(*ThreadDelete)(nil),                 // 82: remote.v1.ThreadDelete
+	(*ThreadSetArchived)(nil),            // 83: remote.v1.ThreadSetArchived
+	(*ThreadSetModel)(nil),               // 84: remote.v1.ThreadSetModel
+	(*ThreadSetPermissionMode)(nil),      // 85: remote.v1.ThreadSetPermissionMode
+	(*ThreadSetEffort)(nil),              // 86: remote.v1.ThreadSetEffort
+	(*ThreadSetAdvisor)(nil),             // 87: remote.v1.ThreadSetAdvisor
+	(*ThreadSwitch)(nil),                 // 88: remote.v1.ThreadSwitch
+	(*ThreadFetchFull)(nil),              // 89: remote.v1.ThreadFetchFull
+	(*ThreadEarlier)(nil),                // 90: remote.v1.ThreadEarlier
+	(*ThreadEarlierResult)(nil),          // 91: remote.v1.ThreadEarlierResult
+	(*ThreadGitChanges)(nil),             // 92: remote.v1.ThreadGitChanges
+	(*GitFileDiff)(nil),                  // 93: remote.v1.GitFileDiff
+	(*MachineInfoRequest)(nil),           // 94: remote.v1.MachineInfoRequest
+	(*Ping)(nil),                         // 95: remote.v1.Ping
+	(*DirList)(nil),                      // 96: remote.v1.DirList
+	(*AuditList)(nil),                    // 97: remote.v1.AuditList
+	(*FileList)(nil),                     // 98: remote.v1.FileList
+	(*SessionList)(nil),                  // 99: remote.v1.SessionList
+	(*LocalSession)(nil),                 // 100: remote.v1.LocalSession
+	(*SessionDir)(nil),                   // 101: remote.v1.SessionDir
+	(*SessionListResult)(nil),            // 102: remote.v1.SessionListResult
+	(*SessionOpen)(nil),                  // 103: remote.v1.SessionOpen
+	(*AttachmentUpload)(nil),             // 104: remote.v1.AttachmentUpload
+	(*AttachmentCancel)(nil),             // 105: remote.v1.AttachmentCancel
+	(*AttachmentFetch)(nil),              // 106: remote.v1.AttachmentFetch
+	(*AttachmentData)(nil),               // 107: remote.v1.AttachmentData
+	(*AttachmentSave)(nil),               // 108: remote.v1.AttachmentSave
+	(*AttachmentSaved)(nil),              // 109: remote.v1.AttachmentSaved
+	(*Attachment)(nil),                   // 110: remote.v1.Attachment
+	(*AttachmentLimits)(nil),             // 111: remote.v1.AttachmentLimits
+	(*ProjectList)(nil),                  // 112: remote.v1.ProjectList
+	(*ProjectAdd)(nil),                   // 113: remote.v1.ProjectAdd
+	(*ProjectCreate)(nil),                // 114: remote.v1.ProjectCreate
+	(*ProjectClone)(nil),                 // 115: remote.v1.ProjectClone
+	(*ProjectCloneCancel)(nil),           // 116: remote.v1.ProjectCloneCancel
+	(*ProjectCloneProgress)(nil),         // 117: remote.v1.ProjectCloneProgress
+	(*ProjectUpdate)(nil),                // 118: remote.v1.ProjectUpdate
+	(*ProjectReorder)(nil),               // 119: remote.v1.ProjectReorder
+	(*ProjectRemove)(nil),                // 120: remote.v1.ProjectRemove
+	(*ProjectDefaults)(nil),              // 121: remote.v1.ProjectDefaults
+	(*GitStatus)(nil),                    // 122: remote.v1.GitStatus
+	(*Project)(nil),                      // 123: remote.v1.Project
+	(*ProjectConfigGet)(nil),             // 124: remote.v1.ProjectConfigGet
+	(*ProjectConfigSet)(nil),             // 125: remote.v1.ProjectConfigSet
+	(*ProjectConfig)(nil),                // 126: remote.v1.ProjectConfig
+	(*ProjectSuggestion)(nil),            // 127: remote.v1.ProjectSuggestion
+	(*ProjectListResult)(nil),            // 128: remote.v1.ProjectListResult
+	(*AccountList)(nil),                  // 129: remote.v1.AccountList
+	(*AccountSelect)(nil),                // 130: remote.v1.AccountSelect
+	(*AccountSignInBegin)(nil),           // 131: remote.v1.AccountSignInBegin
+	(*AccountSignInCode)(nil),            // 132: remote.v1.AccountSignInCode
+	(*AccountSignInCancel)(nil),          // 133: remote.v1.AccountSignInCancel
+	(*AccountRemove)(nil),                // 134: remote.v1.AccountRemove
+	(*UsageRefresh)(nil),                 // 135: remote.v1.UsageRefresh
+	(*AccountCaptureCurrent)(nil),        // 136: remote.v1.AccountCaptureCurrent
+	(*AccountAcceptCurrent)(nil),         // 137: remote.v1.AccountAcceptCurrent
+	(*MachineSettingsSet)(nil),           // 138: remote.v1.MachineSettingsSet
+	(*OpenDiskAccessSettings)(nil),       // 139: remote.v1.OpenDiskAccessSettings
+	(*MacFolderAccessAsk)(nil),           // 140: remote.v1.MacFolderAccessAsk
+	(*MacFolderAccessRevoke)(nil),        // 141: remote.v1.MacFolderAccessRevoke
+	(*MacFolder)(nil),                    // 142: remote.v1.MacFolder
+	(*Ack)(nil),                          // 143: remote.v1.Ack
+	(*ThreadInfo)(nil),                   // 144: remote.v1.ThreadInfo
+	(*AccountSuggestion)(nil),            // 145: remote.v1.AccountSuggestion
+	(*AccountInfo)(nil),                  // 146: remote.v1.AccountInfo
+	(*SlashCommand)(nil),                 // 147: remote.v1.SlashCommand
+	(*RateLimits)(nil),                   // 148: remote.v1.RateLimits
+	(*RateWindow)(nil),                   // 149: remote.v1.RateWindow
+	(*AiAccount)(nil),                    // 150: remote.v1.AiAccount
+	(*AccountActions)(nil),               // 151: remote.v1.AccountActions
+	(*AccountListResult)(nil),            // 152: remote.v1.AccountListResult
+	(*MachineAccounts)(nil),              // 153: remote.v1.MachineAccounts
+	(*SessionAccount)(nil),               // 154: remote.v1.SessionAccount
+	(*AccountSignInPrompt)(nil),          // 155: remote.v1.AccountSignInPrompt
+	(*AccountSignInResult)(nil),          // 156: remote.v1.AccountSignInResult
+	(*Pong)(nil),                         // 157: remote.v1.Pong
+	(*Error)(nil),                        // 158: remote.v1.Error
+	(*Cursor)(nil),                       // 159: remote.v1.Cursor
+	(*ThreadSummary)(nil),                // 160: remote.v1.ThreadSummary
+	(*ThreadActivity)(nil),               // 161: remote.v1.ThreadActivity
+	(*ThreadListResult)(nil),             // 162: remote.v1.ThreadListResult
+	(*ThreadCreated)(nil),                // 163: remote.v1.ThreadCreated
+	(*ThreadDeleted)(nil),                // 164: remote.v1.ThreadDeleted
+	(*ThreadStatus)(nil),                 // 165: remote.v1.ThreadStatus
+	(*ThreadItems)(nil),                  // 166: remote.v1.ThreadItems
+	(*ThreadReset)(nil),                  // 167: remote.v1.ThreadReset
+	(*FullItem)(nil),                     // 168: remote.v1.FullItem
+	(*Item)(nil),                         // 169: remote.v1.Item
+	(*TextItem)(nil),                     // 170: remote.v1.TextItem
+	(*ToolCallItem)(nil),                 // 171: remote.v1.ToolCallItem
+	(*ToolResultItem)(nil),               // 172: remote.v1.ToolResultItem
+	(*DiffItem)(nil),                     // 173: remote.v1.DiffItem
+	(*TodoItem)(nil),                     // 174: remote.v1.TodoItem
+	(*TodoEntry)(nil),                    // 175: remote.v1.TodoEntry
+	(*ApprovalItem)(nil),                 // 176: remote.v1.ApprovalItem
+	(*ApprovalWrite)(nil),                // 177: remote.v1.ApprovalWrite
+	(*ApprovalHeader)(nil),               // 178: remote.v1.ApprovalHeader
+	(*ApprovalFile)(nil),                 // 179: remote.v1.ApprovalFile
+	(*QuestionItem)(nil),                 // 180: remote.v1.QuestionItem
+	(*Question)(nil),                     // 181: remote.v1.Question
+	(*QuestionOption)(nil),               // 182: remote.v1.QuestionOption
+	(*StatusItem)(nil),                   // 183: remote.v1.StatusItem
+	(*TurnItem)(nil),                     // 184: remote.v1.TurnItem
+	(*SubagentItem)(nil),                 // 185: remote.v1.SubagentItem
+	(*CompactionItem)(nil),               // 186: remote.v1.CompactionItem
+	(*ErrorItem)(nil),                    // 187: remote.v1.ErrorItem
+	(*ModelChangeItem)(nil),              // 188: remote.v1.ModelChangeItem
+	(*AgentHandoffItem)(nil),             // 189: remote.v1.AgentHandoffItem
+	(*AdvisorVerdictItem)(nil),           // 190: remote.v1.AdvisorVerdictItem
+	(*AdvisorOption)(nil),                // 191: remote.v1.AdvisorOption
+	(*ProviderCapabilities)(nil),         // 192: remote.v1.ProviderCapabilities
+	(*ModelOption)(nil),                  // 193: remote.v1.ModelOption
+	(*ProviderInfo)(nil),                 // 194: remote.v1.ProviderInfo
+	(*MachineInfo)(nil),                  // 195: remote.v1.MachineInfo
+	(*CaptureInfo)(nil),                  // 196: remote.v1.CaptureInfo
+	(*CaptureShortcut)(nil),              // 197: remote.v1.CaptureShortcut
+	(*CaptureRequest)(nil),               // 198: remote.v1.CaptureRequest
+	(*CaptureResult)(nil),                // 199: remote.v1.CaptureResult
+	(*AgentRuntime)(nil),                 // 200: remote.v1.AgentRuntime
+	(*AgentPort)(nil),                    // 201: remote.v1.AgentPort
+	(*AgentRestart)(nil),                 // 202: remote.v1.AgentRestart
+	(*AgentServiceControl)(nil),          // 203: remote.v1.AgentServiceControl
+	(*RemoteBrowserInfo)(nil),            // 204: remote.v1.RemoteBrowserInfo
+	(*MachineSettings)(nil),              // 205: remote.v1.MachineSettings
+	(*DirListResult)(nil),                // 206: remote.v1.DirListResult
+	(*DirEntry)(nil),                     // 207: remote.v1.DirEntry
+	(*FileListResult)(nil),               // 208: remote.v1.FileListResult
+	(*FileEntry)(nil),                    // 209: remote.v1.FileEntry
+	(*AuditListResult)(nil),              // 210: remote.v1.AuditListResult
+	(*AuditEntry)(nil),                   // 211: remote.v1.AuditEntry
+	(*AdvisorStatus)(nil),                // 212: remote.v1.AdvisorStatus
+	(*AdvisorSetAuto)(nil),               // 213: remote.v1.AdvisorSetAuto
+	(*AdvisorSetKey)(nil),                // 214: remote.v1.AdvisorSetKey
+	(*AdvisorRemoveKey)(nil),             // 215: remote.v1.AdvisorRemoveKey
+	(*AdvisorKeyShareBegin)(nil),         // 216: remote.v1.AdvisorKeyShareBegin
+	(*AdvisorKeyShareTicket)(nil),        // 217: remote.v1.AdvisorKeyShareTicket
+	(*AdvisorKeySeal)(nil),               // 218: remote.v1.AdvisorKeySeal
+	(*AdvisorKeySealed)(nil),             // 219: remote.v1.AdvisorKeySealed
+	(*AdvisorKeyShareOpen)(nil),          // 220: remote.v1.AdvisorKeyShareOpen
+	(*AdvisorKeyPromote)(nil),            // 221: remote.v1.AdvisorKeyPromote
+	(*GitChanges)(nil),                   // 222: remote.v1.GitChanges
+	(*GitFileChange)(nil),                // 223: remote.v1.GitFileChange
+	(*GitFileDiffResult)(nil),            // 224: remote.v1.GitFileDiffResult
+	(*BrowserControl)(nil),               // 225: remote.v1.BrowserControl
+	(*BrowserView)(nil),                  // 226: remote.v1.BrowserView
+	(*BrowserInput)(nil),                 // 227: remote.v1.BrowserInput
+	(*BrowserMouse)(nil),                 // 228: remote.v1.BrowserMouse
+	(*BrowserKey)(nil),                   // 229: remote.v1.BrowserKey
+	(*BrowserTakeoverEnd)(nil),           // 230: remote.v1.BrowserTakeoverEnd
+	(*BrowserOpen)(nil),                  // 231: remote.v1.BrowserOpen
+	(*BrowserNavigate)(nil),              // 232: remote.v1.BrowserNavigate
+	(*BrowserTakeover)(nil),              // 233: remote.v1.BrowserTakeover
+	(*BrowserTakeoverEnded)(nil),         // 234: remote.v1.BrowserTakeoverEnded
+	(*BrowserFrame)(nil),                 // 235: remote.v1.BrowserFrame
+	(*BrowserState)(nil),                 // 236: remote.v1.BrowserState
+	(*BrowserTab)(nil),                   // 237: remote.v1.BrowserTab
+	(*PasskeyNotice)(nil),                // 238: remote.v1.PasskeyNotice
+	(*BrowserClear)(nil),                 // 239: remote.v1.BrowserClear
+	(*AgentUpdateInfo)(nil),              // 240: remote.v1.AgentUpdateInfo
+	(*AgentUpdateCheck)(nil),             // 241: remote.v1.AgentUpdateCheck
+	(*AgentUpdateStart)(nil),             // 242: remote.v1.AgentUpdateStart
+	(*AgentUpdateProgress)(nil),          // 243: remote.v1.AgentUpdateProgress
+	(*TermListRequest)(nil),              // 244: remote.v1.TermListRequest
+	(*TermSessionInfo)(nil),              // 245: remote.v1.TermSessionInfo
+	(*TermListResult)(nil),               // 246: remote.v1.TermListResult
+	(*TerminalUpdate)(nil),               // 247: remote.v1.TerminalUpdate
+	(*TerminalUpdateHold)(nil),           // 248: remote.v1.TerminalUpdateHold
+	(*TermUpdateNow)(nil),                // 249: remote.v1.TermUpdateNow
+	(*TermOpen)(nil),                     // 250: remote.v1.TermOpen
+	(*TermAiSession)(nil),                // 251: remote.v1.TermAiSession
+	(*TermOpened)(nil),                   // 252: remote.v1.TermOpened
+	(*TermClose)(nil),                    // 253: remote.v1.TermClose
+	(*TermClosed)(nil),                   // 254: remote.v1.TermClosed
+	(*TermResize)(nil),                   // 255: remote.v1.TermResize
+	(*TermSignal)(nil),                   // 256: remote.v1.TermSignal
+	(*TermData)(nil),                     // 257: remote.v1.TermData
+	(*TermStatus)(nil),                   // 258: remote.v1.TermStatus
+	(*WsDirList)(nil),                    // 259: remote.v1.WsDirList
+	(*WsEntry)(nil),                      // 260: remote.v1.WsEntry
+	(*WsDirListResult)(nil),              // 261: remote.v1.WsDirListResult
+	(*WsFileRead)(nil),                   // 262: remote.v1.WsFileRead
+	(*WsFileReadResult)(nil),             // 263: remote.v1.WsFileReadResult
+	(*WsFindNames)(nil),                  // 264: remote.v1.WsFindNames
+	(*WsFindNamesResult)(nil),            // 265: remote.v1.WsFindNamesResult
+	(*WsFindContents)(nil),               // 266: remote.v1.WsFindContents
+	(*WsContentMatch)(nil),               // 267: remote.v1.WsContentMatch
+	(*WsContentFile)(nil),                // 268: remote.v1.WsContentFile
+	(*WsFindContentsResult)(nil),         // 269: remote.v1.WsFindContentsResult
+	(*WsWatch)(nil),                      // 270: remote.v1.WsWatch
+	(*WsChanged)(nil),                    // 271: remote.v1.WsChanged
+	(*WsGitStatus)(nil),                  // 272: remote.v1.WsGitStatus
+	(*WsGitEntry)(nil),                   // 273: remote.v1.WsGitEntry
+	(*WsGitUpstream)(nil),                // 274: remote.v1.WsGitUpstream
+	(*WsGitStatusResult)(nil),            // 275: remote.v1.WsGitStatusResult
+	(*WsGitDiff)(nil),                    // 276: remote.v1.WsGitDiff
+	(*WsGitDiffResult)(nil),              // 277: remote.v1.WsGitDiffResult
+	(*WsGitStage)(nil),                   // 278: remote.v1.WsGitStage
+	(*WsGitUnstage)(nil),                 // 279: remote.v1.WsGitUnstage
+	(*WsGitDiscard)(nil),                 // 280: remote.v1.WsGitDiscard
+	(*WsGitCommit)(nil),                  // 281: remote.v1.WsGitCommit
+	(*WsGitCommitMessage)(nil),           // 282: remote.v1.WsGitCommitMessage
+	(*WsGitCommitMessageResult)(nil),     // 283: remote.v1.WsGitCommitMessageResult
+	(*WsGitLogEntry)(nil),                // 284: remote.v1.WsGitLogEntry
+	(*WsGitCommitResult)(nil),            // 285: remote.v1.WsGitCommitResult
+	(*WsGitBranches)(nil),                // 286: remote.v1.WsGitBranches
+	(*WsGitBranch)(nil),                  // 287: remote.v1.WsGitBranch
+	(*WsGitBranchesResult)(nil),          // 288: remote.v1.WsGitBranchesResult
+	(*WsGitCheckout)(nil),                // 289: remote.v1.WsGitCheckout
+	(*WsGitBranchCreate)(nil),            // 290: remote.v1.WsGitBranchCreate
+	(*WsGitFetch)(nil),                   // 291: remote.v1.WsGitFetch
+	(*WsGitPull)(nil),                    // 292: remote.v1.WsGitPull
+	(*WsGitRebase)(nil),                  // 293: remote.v1.WsGitRebase
+	(*WsGitPush)(nil),                    // 294: remote.v1.WsGitPush
+	(*WsGitLog)(nil),                     // 295: remote.v1.WsGitLog
+	(*WsGitLogResult)(nil),               // 296: remote.v1.WsGitLogResult
+	(*WsGitBranchCompare)(nil),           // 297: remote.v1.WsGitBranchCompare
+	(*WsGitBranchCompareResult)(nil),     // 298: remote.v1.WsGitBranchCompareResult
+	(*WsGitPrUrl)(nil),                   // 299: remote.v1.WsGitPrUrl
+	(*WsGitPrUrlResult)(nil),             // 300: remote.v1.WsGitPrUrlResult
+	(*UsageReportRequest)(nil),           // 301: remote.v1.UsageReportRequest
+	(*UsageReport)(nil),                  // 302: remote.v1.UsageReport
+	(*UsageWorkDay)(nil),                 // 303: remote.v1.UsageWorkDay
+	(*UsageModelDay)(nil),                // 304: remote.v1.UsageModelDay
+	(*UsageSession)(nil),                 // 305: remote.v1.UsageSession
+	(*UsageDay)(nil),                     // 306: remote.v1.UsageDay
+	(*UsageShape)(nil),                   // 307: remote.v1.UsageShape
+	(*UsageSuggestion)(nil),              // 308: remote.v1.UsageSuggestion
+	(*UsageQuotaPoint)(nil),              // 309: remote.v1.UsageQuotaPoint
+	(*UsageSettingsGet)(nil),             // 310: remote.v1.UsageSettingsGet
+	(*UsageSettingsSet)(nil),             // 311: remote.v1.UsageSettingsSet
+	(*UsageSettings)(nil),                // 312: remote.v1.UsageSettings
+	(*UsageOpsDigest)(nil),               // 313: remote.v1.UsageOpsDigest
+	(*UsageRuleSwitch)(nil),              // 314: remote.v1.UsageRuleSwitch
+	(*UsageDelete)(nil),                  // 315: remote.v1.UsageDelete
+	(*OfficeWatch)(nil),                  // 316: remote.v1.OfficeWatch
+	(*OfficeSnapshot)(nil),               // 317: remote.v1.OfficeSnapshot
+	(*OfficeEvents)(nil),                 // 318: remote.v1.OfficeEvents
+	(*OfficeState)(nil),                  // 319: remote.v1.OfficeState
+	(*OfficeResident)(nil),               // 320: remote.v1.OfficeResident
+	(*OfficeSession)(nil),                // 321: remote.v1.OfficeSession
+	(*OfficeTodoCounts)(nil),             // 322: remote.v1.OfficeTodoCounts
+	(*OfficeUsage)(nil),                  // 323: remote.v1.OfficeUsage
+	(*OfficeChecks)(nil),                 // 324: remote.v1.OfficeChecks
+	(*OfficeActor)(nil),                  // 325: remote.v1.OfficeActor
+	(*OfficeService)(nil),                // 326: remote.v1.OfficeService
+	(*OfficeActivity)(nil),               // 327: remote.v1.OfficeActivity
+	(*OfficeEvent)(nil),                  // 328: remote.v1.OfficeEvent
+	(*OfficeActorLeave)(nil),             // 329: remote.v1.OfficeActorLeave
+	(*OfficeActivityStart)(nil),          // 330: remote.v1.OfficeActivityStart
+	(*OfficeActivityEnd)(nil),            // 331: remote.v1.OfficeActivityEnd
+	(*OfficeTurnStart)(nil),              // 332: remote.v1.OfficeTurnStart
+	(*OfficeApproval)(nil),               // 333: remote.v1.OfficeApproval
+	(*ObservatorySessionList)(nil),       // 334: remote.v1.ObservatorySessionList
+	(*ObservatorySessionListResult)(nil), // 335: remote.v1.ObservatorySessionListResult
+	(*ObservatoryWatch)(nil),             // 336: remote.v1.ObservatoryWatch
+	(*ObservatorySnapshot)(nil),          // 337: remote.v1.ObservatorySnapshot
+	(*ObservatoryEvents)(nil),            // 338: remote.v1.ObservatoryEvents
+	(*ObservatoryEarlier)(nil),           // 339: remote.v1.ObservatoryEarlier
+	(*ObservatoryEarlierResult)(nil),     // 340: remote.v1.ObservatoryEarlierResult
+	(*ObservatorySessionState)(nil),      // 341: remote.v1.ObservatorySessionState
+	(*ObservatoryLiveState)(nil),         // 342: remote.v1.ObservatoryLiveState
+	(*ObservatoryRunningSubagent)(nil),   // 343: remote.v1.ObservatoryRunningSubagent
+	(*ObservatoryStationCount)(nil),      // 344: remote.v1.ObservatoryStationCount
+	(*ObservatorySessionInfo)(nil),       // 345: remote.v1.ObservatorySessionInfo
+	(*ObservatorySessionTotals)(nil),     // 346: remote.v1.ObservatorySessionTotals
+	(*ObservatoryEvent)(nil),             // 347: remote.v1.ObservatoryEvent
+	(*ObservatoryPrompt)(nil),            // 348: remote.v1.ObservatoryPrompt
+	(*ObservatoryToolCall)(nil),          // 349: remote.v1.ObservatoryToolCall
+	(*ObservatorySubagent)(nil),          // 350: remote.v1.ObservatorySubagent
+	(*ObservatoryApiRequest)(nil),        // 351: remote.v1.ObservatoryApiRequest
+	(*ObservatoryInstructionLoaded)(nil), // 352: remote.v1.ObservatoryInstructionLoaded
+	(*ObservatoryGitOp)(nil),             // 353: remote.v1.ObservatoryGitOp
+	(*ObservatorySessionEvent)(nil),      // 354: remote.v1.ObservatorySessionEvent
+	(*ObservatoryBottleneck)(nil),        // 355: remote.v1.ObservatoryBottleneck
+	(*ObservatoryContent)(nil),           // 356: remote.v1.ObservatoryContent
+	(*ObservatoryContentResult)(nil),     // 357: remote.v1.ObservatoryContentResult
+	(*ObservatoryStation)(nil),           // 358: remote.v1.ObservatoryStation
+	(*ObservatoryStationResult)(nil),     // 359: remote.v1.ObservatoryStationResult
+	(*ObservatoryStationNumbers)(nil),    // 360: remote.v1.ObservatoryStationNumbers
+	(*ObservatoryStationPart)(nil),       // 361: remote.v1.ObservatoryStationPart
+	(*ObservatoryStationPrevious)(nil),   // 362: remote.v1.ObservatoryStationPrevious
+	(*ChatAccessSettings)(nil),           // 363: remote.v1.ChatAccessSettings
+	(*ChatAccessProvider)(nil),           // 364: remote.v1.ChatAccessProvider
+	(*ChatAccessGet)(nil),                // 365: remote.v1.ChatAccessGet
+	(*ChatAccessSet)(nil),                // 366: remote.v1.ChatAccessSet
+	(*ChatAccessState)(nil),              // 367: remote.v1.ChatAccessState
+	nil,                                  // 368: remote.v1.AdvisorContext.FieldsEntry
+	nil,                                  // 369: remote.v1.AccountListResult.SelectedByProviderEntry
+	nil,                                  // 370: remote.v1.AccountListResult.DamagedEntry
 }
 var file_remote_v1_remote_proto_depIdxs = []int32{
-	51,  // 0: remote.v1.Plain.hello:type_name -> remote.v1.Hello
-	52,  // 1: remote.v1.Plain.ready:type_name -> remote.v1.Ready
-	53,  // 2: remote.v1.Plain.error:type_name -> remote.v1.HandshakeError
+	53,  // 0: remote.v1.Plain.hello:type_name -> remote.v1.Hello
+	54,  // 1: remote.v1.Plain.ready:type_name -> remote.v1.Ready
+	55,  // 2: remote.v1.Plain.error:type_name -> remote.v1.HandshakeError
 	0,   // 3: remote.v1.HandshakeError.code:type_name -> remote.v1.HandshakeErrorCode
-	67,  // 4: remote.v1.Frame.thread_list:type_name -> remote.v1.ThreadList
-	68,  // 5: remote.v1.Frame.thread_create:type_name -> remote.v1.ThreadCreate
-	71,  // 6: remote.v1.Frame.thread_send:type_name -> remote.v1.ThreadSend
-	74,  // 7: remote.v1.Frame.thread_subscribe:type_name -> remote.v1.ThreadSubscribe
-	75,  // 8: remote.v1.Frame.thread_respond:type_name -> remote.v1.ThreadRespond
-	78,  // 9: remote.v1.Frame.thread_interrupt:type_name -> remote.v1.ThreadInterrupt
-	82,  // 10: remote.v1.Frame.thread_set_model:type_name -> remote.v1.ThreadSetModel
-	86,  // 11: remote.v1.Frame.thread_switch:type_name -> remote.v1.ThreadSwitch
-	87,  // 12: remote.v1.Frame.thread_fetch_full:type_name -> remote.v1.ThreadFetchFull
-	92,  // 13: remote.v1.Frame.machine_info_request:type_name -> remote.v1.MachineInfoRequest
-	93,  // 14: remote.v1.Frame.ping:type_name -> remote.v1.Ping
-	94,  // 15: remote.v1.Frame.dir_list:type_name -> remote.v1.DirList
-	95,  // 16: remote.v1.Frame.audit_list:type_name -> remote.v1.AuditList
-	79,  // 17: remote.v1.Frame.thread_close:type_name -> remote.v1.ThreadClose
-	83,  // 18: remote.v1.Frame.thread_set_permission_mode:type_name -> remote.v1.ThreadSetPermissionMode
-	84,  // 19: remote.v1.Frame.thread_set_effort:type_name -> remote.v1.ThreadSetEffort
-	127, // 20: remote.v1.Frame.account_list:type_name -> remote.v1.AccountList
-	128, // 21: remote.v1.Frame.account_select:type_name -> remote.v1.AccountSelect
-	129, // 22: remote.v1.Frame.account_sign_in_begin:type_name -> remote.v1.AccountSignInBegin
-	130, // 23: remote.v1.Frame.account_sign_in_code:type_name -> remote.v1.AccountSignInCode
-	131, // 24: remote.v1.Frame.account_sign_in_cancel:type_name -> remote.v1.AccountSignInCancel
-	132, // 25: remote.v1.Frame.account_remove:type_name -> remote.v1.AccountRemove
-	133, // 26: remote.v1.Frame.usage_refresh:type_name -> remote.v1.UsageRefresh
-	136, // 27: remote.v1.Frame.machine_settings_set:type_name -> remote.v1.MachineSettingsSet
-	96,  // 28: remote.v1.Frame.file_list:type_name -> remote.v1.FileList
-	137, // 29: remote.v1.Frame.open_disk_access_settings:type_name -> remote.v1.OpenDiskAccessSettings
-	97,  // 30: remote.v1.Frame.session_list:type_name -> remote.v1.SessionList
-	101, // 31: remote.v1.Frame.session_open:type_name -> remote.v1.SessionOpen
-	102, // 32: remote.v1.Frame.attachment_upload:type_name -> remote.v1.AttachmentUpload
-	103, // 33: remote.v1.Frame.attachment_cancel:type_name -> remote.v1.AttachmentCancel
-	160, // 34: remote.v1.Frame.thread_list_result:type_name -> remote.v1.ThreadListResult
-	161, // 35: remote.v1.Frame.thread_created:type_name -> remote.v1.ThreadCreated
-	164, // 36: remote.v1.Frame.thread_items:type_name -> remote.v1.ThreadItems
-	163, // 37: remote.v1.Frame.thread_status:type_name -> remote.v1.ThreadStatus
-	165, // 38: remote.v1.Frame.thread_reset:type_name -> remote.v1.ThreadReset
-	166, // 39: remote.v1.Frame.full_item:type_name -> remote.v1.FullItem
-	193, // 40: remote.v1.Frame.machine_info:type_name -> remote.v1.MachineInfo
-	155, // 41: remote.v1.Frame.pong:type_name -> remote.v1.Pong
-	204, // 42: remote.v1.Frame.dir_list_result:type_name -> remote.v1.DirListResult
-	208, // 43: remote.v1.Frame.audit_list_result:type_name -> remote.v1.AuditListResult
-	141, // 44: remote.v1.Frame.ack:type_name -> remote.v1.Ack
-	156, // 45: remote.v1.Frame.error:type_name -> remote.v1.Error
-	142, // 46: remote.v1.Frame.thread_info:type_name -> remote.v1.ThreadInfo
-	150, // 47: remote.v1.Frame.account_list_result:type_name -> remote.v1.AccountListResult
-	153, // 48: remote.v1.Frame.account_sign_in_prompt:type_name -> remote.v1.AccountSignInPrompt
-	154, // 49: remote.v1.Frame.account_sign_in_result:type_name -> remote.v1.AccountSignInResult
-	206, // 50: remote.v1.Frame.file_list_result:type_name -> remote.v1.FileListResult
-	151, // 51: remote.v1.Frame.machine_accounts:type_name -> remote.v1.MachineAccounts
-	100, // 52: remote.v1.Frame.session_list_result:type_name -> remote.v1.SessionListResult
-	105, // 53: remote.v1.Frame.attachment_data:type_name -> remote.v1.AttachmentData
-	162, // 54: remote.v1.Frame.thread_deleted:type_name -> remote.v1.ThreadDeleted
-	126, // 55: remote.v1.Frame.project_list_result:type_name -> remote.v1.ProjectListResult
-	115, // 56: remote.v1.Frame.project_clone_progress:type_name -> remote.v1.ProjectCloneProgress
-	104, // 57: remote.v1.Frame.attachment_fetch:type_name -> remote.v1.AttachmentFetch
-	80,  // 58: remote.v1.Frame.thread_delete:type_name -> remote.v1.ThreadDelete
-	81,  // 59: remote.v1.Frame.thread_set_archived:type_name -> remote.v1.ThreadSetArchived
-	110, // 60: remote.v1.Frame.project_list:type_name -> remote.v1.ProjectList
-	111, // 61: remote.v1.Frame.project_add:type_name -> remote.v1.ProjectAdd
-	112, // 62: remote.v1.Frame.project_create:type_name -> remote.v1.ProjectCreate
-	113, // 63: remote.v1.Frame.project_clone:type_name -> remote.v1.ProjectClone
-	114, // 64: remote.v1.Frame.project_clone_cancel:type_name -> remote.v1.ProjectCloneCancel
-	116, // 65: remote.v1.Frame.project_update:type_name -> remote.v1.ProjectUpdate
-	117, // 66: remote.v1.Frame.project_reorder:type_name -> remote.v1.ProjectReorder
-	118, // 67: remote.v1.Frame.project_remove:type_name -> remote.v1.ProjectRemove
-	90,  // 68: remote.v1.Frame.thread_git_changes:type_name -> remote.v1.ThreadGitChanges
-	91,  // 69: remote.v1.Frame.git_file_diff:type_name -> remote.v1.GitFileDiff
-	223, // 70: remote.v1.Frame.browser_control:type_name -> remote.v1.BrowserControl
-	224, // 71: remote.v1.Frame.browser_view:type_name -> remote.v1.BrowserView
-	225, // 72: remote.v1.Frame.browser_input:type_name -> remote.v1.BrowserInput
-	228, // 73: remote.v1.Frame.browser_takeover_end:type_name -> remote.v1.BrowserTakeoverEnd
-	237, // 74: remote.v1.Frame.browser_clear:type_name -> remote.v1.BrowserClear
-	229, // 75: remote.v1.Frame.browser_open:type_name -> remote.v1.BrowserOpen
-	230, // 76: remote.v1.Frame.browser_navigate:type_name -> remote.v1.BrowserNavigate
-	239, // 77: remote.v1.Frame.agent_update_check:type_name -> remote.v1.AgentUpdateCheck
-	240, // 78: remote.v1.Frame.agent_update_start:type_name -> remote.v1.AgentUpdateStart
-	220, // 79: remote.v1.Frame.git_changes:type_name -> remote.v1.GitChanges
-	222, // 80: remote.v1.Frame.git_file_diff_result:type_name -> remote.v1.GitFileDiffResult
-	231, // 81: remote.v1.Frame.browser_takeover:type_name -> remote.v1.BrowserTakeover
-	232, // 82: remote.v1.Frame.browser_takeover_ended:type_name -> remote.v1.BrowserTakeoverEnded
-	233, // 83: remote.v1.Frame.browser_frame:type_name -> remote.v1.BrowserFrame
-	234, // 84: remote.v1.Frame.browser_state:type_name -> remote.v1.BrowserState
-	236, // 85: remote.v1.Frame.passkey_notice:type_name -> remote.v1.PasskeyNotice
-	241, // 86: remote.v1.Frame.agent_update_progress:type_name -> remote.v1.AgentUpdateProgress
-	242, // 87: remote.v1.Frame.term_list_request:type_name -> remote.v1.TermListRequest
-	248, // 88: remote.v1.Frame.term_open:type_name -> remote.v1.TermOpen
-	251, // 89: remote.v1.Frame.term_close:type_name -> remote.v1.TermClose
-	253, // 90: remote.v1.Frame.term_resize:type_name -> remote.v1.TermResize
-	254, // 91: remote.v1.Frame.term_signal:type_name -> remote.v1.TermSignal
-	255, // 92: remote.v1.Frame.term_data:type_name -> remote.v1.TermData
-	244, // 93: remote.v1.Frame.term_list_result:type_name -> remote.v1.TermListResult
-	250, // 94: remote.v1.Frame.term_opened:type_name -> remote.v1.TermOpened
-	252, // 95: remote.v1.Frame.term_closed:type_name -> remote.v1.TermClosed
-	256, // 96: remote.v1.Frame.term_status:type_name -> remote.v1.TermStatus
-	247, // 97: remote.v1.Frame.term_update_now:type_name -> remote.v1.TermUpdateNow
-	159, // 98: remote.v1.Frame.thread_activity:type_name -> remote.v1.ThreadActivity
-	257, // 99: remote.v1.Frame.ws_dir_list:type_name -> remote.v1.WsDirList
-	260, // 100: remote.v1.Frame.ws_file_read:type_name -> remote.v1.WsFileRead
-	262, // 101: remote.v1.Frame.ws_find_names:type_name -> remote.v1.WsFindNames
-	264, // 102: remote.v1.Frame.ws_find_contents:type_name -> remote.v1.WsFindContents
-	268, // 103: remote.v1.Frame.ws_watch:type_name -> remote.v1.WsWatch
-	270, // 104: remote.v1.Frame.ws_git_status:type_name -> remote.v1.WsGitStatus
-	274, // 105: remote.v1.Frame.ws_git_diff:type_name -> remote.v1.WsGitDiff
-	276, // 106: remote.v1.Frame.ws_git_stage:type_name -> remote.v1.WsGitStage
-	277, // 107: remote.v1.Frame.ws_git_unstage:type_name -> remote.v1.WsGitUnstage
-	278, // 108: remote.v1.Frame.ws_git_discard:type_name -> remote.v1.WsGitDiscard
-	279, // 109: remote.v1.Frame.ws_git_commit:type_name -> remote.v1.WsGitCommit
-	284, // 110: remote.v1.Frame.ws_git_branches:type_name -> remote.v1.WsGitBranches
-	287, // 111: remote.v1.Frame.ws_git_checkout:type_name -> remote.v1.WsGitCheckout
-	288, // 112: remote.v1.Frame.ws_git_branch_create:type_name -> remote.v1.WsGitBranchCreate
-	289, // 113: remote.v1.Frame.ws_git_fetch:type_name -> remote.v1.WsGitFetch
-	290, // 114: remote.v1.Frame.ws_git_pull:type_name -> remote.v1.WsGitPull
-	292, // 115: remote.v1.Frame.ws_git_push:type_name -> remote.v1.WsGitPush
-	293, // 116: remote.v1.Frame.ws_git_log:type_name -> remote.v1.WsGitLog
-	295, // 117: remote.v1.Frame.ws_git_branch_compare:type_name -> remote.v1.WsGitBranchCompare
-	297, // 118: remote.v1.Frame.ws_git_pr_url:type_name -> remote.v1.WsGitPrUrl
-	259, // 119: remote.v1.Frame.ws_dir_list_result:type_name -> remote.v1.WsDirListResult
-	261, // 120: remote.v1.Frame.ws_file_read_result:type_name -> remote.v1.WsFileReadResult
-	263, // 121: remote.v1.Frame.ws_find_names_result:type_name -> remote.v1.WsFindNamesResult
-	267, // 122: remote.v1.Frame.ws_find_contents_result:type_name -> remote.v1.WsFindContentsResult
-	269, // 123: remote.v1.Frame.ws_changed:type_name -> remote.v1.WsChanged
-	273, // 124: remote.v1.Frame.ws_git_status_result:type_name -> remote.v1.WsGitStatusResult
-	275, // 125: remote.v1.Frame.ws_git_diff_result:type_name -> remote.v1.WsGitDiffResult
-	283, // 126: remote.v1.Frame.ws_git_commit_result:type_name -> remote.v1.WsGitCommitResult
-	286, // 127: remote.v1.Frame.ws_git_branches_result:type_name -> remote.v1.WsGitBranchesResult
-	294, // 128: remote.v1.Frame.ws_git_log_result:type_name -> remote.v1.WsGitLogResult
-	296, // 129: remote.v1.Frame.ws_git_branch_compare_result:type_name -> remote.v1.WsGitBranchCompareResult
-	298, // 130: remote.v1.Frame.ws_git_pr_url_result:type_name -> remote.v1.WsGitPrUrlResult
-	299, // 131: remote.v1.Frame.usage_report_request:type_name -> remote.v1.UsageReportRequest
-	308, // 132: remote.v1.Frame.usage_settings_get:type_name -> remote.v1.UsageSettingsGet
-	309, // 133: remote.v1.Frame.usage_settings_set:type_name -> remote.v1.UsageSettingsSet
-	313, // 134: remote.v1.Frame.usage_delete:type_name -> remote.v1.UsageDelete
-	300, // 135: remote.v1.Frame.usage_report:type_name -> remote.v1.UsageReport
-	310, // 136: remote.v1.Frame.usage_settings:type_name -> remote.v1.UsageSettings
-	306, // 137: remote.v1.Frame.usage_suggestion:type_name -> remote.v1.UsageSuggestion
-	122, // 138: remote.v1.Frame.project_config_get:type_name -> remote.v1.ProjectConfigGet
-	123, // 139: remote.v1.Frame.project_config_set:type_name -> remote.v1.ProjectConfigSet
-	124, // 140: remote.v1.Frame.project_config:type_name -> remote.v1.ProjectConfig
-	106, // 141: remote.v1.Frame.attachment_save:type_name -> remote.v1.AttachmentSave
-	107, // 142: remote.v1.Frame.attachment_saved:type_name -> remote.v1.AttachmentSaved
-	280, // 143: remote.v1.Frame.ws_git_commit_message:type_name -> remote.v1.WsGitCommitMessage
-	281, // 144: remote.v1.Frame.ws_git_commit_message_result:type_name -> remote.v1.WsGitCommitMessageResult
-	134, // 145: remote.v1.Frame.account_capture_current:type_name -> remote.v1.AccountCaptureCurrent
-	88,  // 146: remote.v1.Frame.thread_earlier:type_name -> remote.v1.ThreadEarlier
-	89,  // 147: remote.v1.Frame.thread_earlier_result:type_name -> remote.v1.ThreadEarlierResult
-	314, // 148: remote.v1.Frame.office_watch:type_name -> remote.v1.OfficeWatch
-	315, // 149: remote.v1.Frame.office_snapshot:type_name -> remote.v1.OfficeSnapshot
-	316, // 150: remote.v1.Frame.office_events:type_name -> remote.v1.OfficeEvents
-	135, // 151: remote.v1.Frame.account_accept_current:type_name -> remote.v1.AccountAcceptCurrent
-	291, // 152: remote.v1.Frame.ws_git_rebase:type_name -> remote.v1.WsGitRebase
-	85,  // 153: remote.v1.Frame.thread_set_advisor:type_name -> remote.v1.ThreadSetAdvisor
-	212, // 154: remote.v1.Frame.advisor_set_key:type_name -> remote.v1.AdvisorSetKey
-	213, // 155: remote.v1.Frame.advisor_remove_key:type_name -> remote.v1.AdvisorRemoveKey
-	211, // 156: remote.v1.Frame.advisor_set_auto:type_name -> remote.v1.AdvisorSetAuto
-	214, // 157: remote.v1.Frame.advisor_key_share_begin:type_name -> remote.v1.AdvisorKeyShareBegin
-	215, // 158: remote.v1.Frame.advisor_key_share_ticket:type_name -> remote.v1.AdvisorKeyShareTicket
-	216, // 159: remote.v1.Frame.advisor_key_seal:type_name -> remote.v1.AdvisorKeySeal
-	217, // 160: remote.v1.Frame.advisor_key_sealed:type_name -> remote.v1.AdvisorKeySealed
-	218, // 161: remote.v1.Frame.advisor_key_share_open:type_name -> remote.v1.AdvisorKeyShareOpen
-	219, // 162: remote.v1.Frame.advisor_key_promote:type_name -> remote.v1.AdvisorKeyPromote
-	332, // 163: remote.v1.Frame.observatory_session_list:type_name -> remote.v1.ObservatorySessionList
-	333, // 164: remote.v1.Frame.observatory_session_list_result:type_name -> remote.v1.ObservatorySessionListResult
-	334, // 165: remote.v1.Frame.observatory_watch:type_name -> remote.v1.ObservatoryWatch
-	335, // 166: remote.v1.Frame.observatory_snapshot:type_name -> remote.v1.ObservatorySnapshot
-	336, // 167: remote.v1.Frame.observatory_events:type_name -> remote.v1.ObservatoryEvents
-	337, // 168: remote.v1.Frame.observatory_earlier:type_name -> remote.v1.ObservatoryEarlier
-	338, // 169: remote.v1.Frame.observatory_earlier_result:type_name -> remote.v1.ObservatoryEarlierResult
-	354, // 170: remote.v1.Frame.observatory_content:type_name -> remote.v1.ObservatoryContent
-	355, // 171: remote.v1.Frame.observatory_content_result:type_name -> remote.v1.ObservatoryContentResult
-	356, // 172: remote.v1.Frame.observatory_station:type_name -> remote.v1.ObservatoryStation
-	357, // 173: remote.v1.Frame.observatory_station_result:type_name -> remote.v1.ObservatoryStationResult
-	138, // 174: remote.v1.Frame.mac_folder_access_ask:type_name -> remote.v1.MacFolderAccessAsk
-	139, // 175: remote.v1.Frame.mac_folder_access_revoke:type_name -> remote.v1.MacFolderAccessRevoke
-	62,  // 176: remote.v1.Frame.chat_inbox_list:type_name -> remote.v1.ChatInboxList
-	63,  // 177: remote.v1.Frame.chat_inbox_set:type_name -> remote.v1.ChatInboxSet
-	64,  // 178: remote.v1.Frame.chat_inbox_remove:type_name -> remote.v1.ChatInboxRemove
-	65,  // 179: remote.v1.Frame.chat_inbox_state:type_name -> remote.v1.ChatInboxState
-	196, // 180: remote.v1.Frame.capture_request:type_name -> remote.v1.CaptureRequest
-	197, // 181: remote.v1.Frame.capture_result:type_name -> remote.v1.CaptureResult
-	200, // 182: remote.v1.Frame.agent_restart:type_name -> remote.v1.AgentRestart
-	201, // 183: remote.v1.Frame.agent_service_control:type_name -> remote.v1.AgentServiceControl
-	59,  // 184: remote.v1.Frame.quick_write:type_name -> remote.v1.QuickWrite
-	60,  // 185: remote.v1.Frame.quick_write_undo:type_name -> remote.v1.QuickWriteUndo
-	61,  // 186: remote.v1.Frame.quick_write_result:type_name -> remote.v1.QuickWriteResult
-	55,  // 187: remote.v1.Frame.chat_analyze:type_name -> remote.v1.ChatAnalyze
-	56,  // 188: remote.v1.Frame.chat_analyze_state:type_name -> remote.v1.ChatAnalyzeState
-	57,  // 189: remote.v1.Frame.contact_suggest:type_name -> remote.v1.ContactSuggest
-	58,  // 190: remote.v1.Frame.contact_suggest_state:type_name -> remote.v1.ContactSuggestState
-	195, // 191: remote.v1.Frame.capture_shortcut:type_name -> remote.v1.CaptureShortcut
-	1,   // 192: remote.v1.ChatAnalyzeState.state:type_name -> remote.v1.ChatAnalyzeStatus
-	2,   // 193: remote.v1.ContactSuggestState.state:type_name -> remote.v1.ContactSuggestStatus
-	3,   // 194: remote.v1.QuickWrite.target:type_name -> remote.v1.QuickWriteTarget
-	3,   // 195: remote.v1.QuickWriteResult.target:type_name -> remote.v1.QuickWriteTarget
-	4,   // 196: remote.v1.QuickWriteResult.error:type_name -> remote.v1.QuickWriteError
-	66,  // 197: remote.v1.ChatInboxState.items:type_name -> remote.v1.ChatInboxItem
-	5,   // 198: remote.v1.ChatInboxItem.state:type_name -> remote.v1.ChatInboxItemState
-	70,  // 199: remote.v1.ThreadCreate.consent:type_name -> remote.v1.Consent
-	6,   // 200: remote.v1.ThreadCreate.kind:type_name -> remote.v1.ThreadKind
-	69,  // 201: remote.v1.ThreadCreate.chat:type_name -> remote.v1.ChatLink
-	72,  // 202: remote.v1.ThreadSend.advisor_attachments:type_name -> remote.v1.AdvisorAttachment
-	7,   // 203: remote.v1.ThreadSend.advisor_tone:type_name -> remote.v1.AdvisorTone
-	73,  // 204: remote.v1.AdvisorAttachment.context:type_name -> remote.v1.AdvisorContext
-	361, // 205: remote.v1.AdvisorContext.fields:type_name -> remote.v1.AdvisorContext.FieldsEntry
-	157, // 206: remote.v1.ThreadSubscribe.cursor:type_name -> remote.v1.Cursor
-	8,   // 207: remote.v1.ThreadRespond.decision:type_name -> remote.v1.Decision
-	76,  // 208: remote.v1.ThreadRespond.answers:type_name -> remote.v1.Answers
-	77,  // 209: remote.v1.Answers.answers:type_name -> remote.v1.Answer
-	167, // 210: remote.v1.ThreadEarlierResult.items:type_name -> remote.v1.Item
-	98,  // 211: remote.v1.SessionListResult.sessions:type_name -> remote.v1.LocalSession
-	99,  // 212: remote.v1.SessionListResult.dirs:type_name -> remote.v1.SessionDir
-	70,  // 213: remote.v1.SessionOpen.consent:type_name -> remote.v1.Consent
-	70,  // 214: remote.v1.ProjectAdd.consent:type_name -> remote.v1.Consent
-	12,  // 215: remote.v1.ProjectCloneProgress.reason:type_name -> remote.v1.ErrorReason
-	119, // 216: remote.v1.ProjectUpdate.defaults:type_name -> remote.v1.ProjectDefaults
-	119, // 217: remote.v1.Project.defaults:type_name -> remote.v1.ProjectDefaults
-	120, // 218: remote.v1.Project.git:type_name -> remote.v1.GitStatus
-	9,   // 219: remote.v1.Project.project_config:type_name -> remote.v1.ProjectConfigLevel
-	9,   // 220: remote.v1.ProjectConfigSet.level:type_name -> remote.v1.ProjectConfigLevel
-	9,   // 221: remote.v1.ProjectConfig.level:type_name -> remote.v1.ProjectConfigLevel
-	121, // 222: remote.v1.ProjectListResult.projects:type_name -> remote.v1.Project
-	125, // 223: remote.v1.ProjectListResult.suggestions:type_name -> remote.v1.ProjectSuggestion
-	10,  // 224: remote.v1.MacFolder.access:type_name -> remote.v1.MacFolderAccess
-	145, // 225: remote.v1.ThreadInfo.commands:type_name -> remote.v1.SlashCommand
-	146, // 226: remote.v1.ThreadInfo.rate_limits:type_name -> remote.v1.RateLimits
-	144, // 227: remote.v1.ThreadInfo.account:type_name -> remote.v1.AccountInfo
-	144, // 228: remote.v1.ThreadInfo.next_account:type_name -> remote.v1.AccountInfo
-	143, // 229: remote.v1.ThreadInfo.account_suggestion:type_name -> remote.v1.AccountSuggestion
-	147, // 230: remote.v1.RateLimits.five_hour:type_name -> remote.v1.RateWindow
-	147, // 231: remote.v1.RateLimits.seven_day:type_name -> remote.v1.RateWindow
-	11,  // 232: remote.v1.AiAccount.status:type_name -> remote.v1.AccountStatus
-	146, // 233: remote.v1.AiAccount.usage:type_name -> remote.v1.RateLimits
-	148, // 234: remote.v1.AccountListResult.accounts:type_name -> remote.v1.AiAccount
-	362, // 235: remote.v1.AccountListResult.selected_by_provider:type_name -> remote.v1.AccountListResult.SelectedByProviderEntry
-	149, // 236: remote.v1.AccountListResult.actions:type_name -> remote.v1.AccountActions
-	363, // 237: remote.v1.AccountListResult.damaged:type_name -> remote.v1.AccountListResult.DamagedEntry
-	150, // 238: remote.v1.MachineAccounts.accounts:type_name -> remote.v1.AccountListResult
-	152, // 239: remote.v1.MachineAccounts.sessions:type_name -> remote.v1.SessionAccount
-	13,  // 240: remote.v1.Error.code:type_name -> remote.v1.ErrorCode
-	12,  // 241: remote.v1.Error.reason:type_name -> remote.v1.ErrorReason
-	15,  // 242: remote.v1.ThreadSummary.state:type_name -> remote.v1.ThreadState
-	9,   // 243: remote.v1.ThreadSummary.project_config:type_name -> remote.v1.ProjectConfigLevel
-	6,   // 244: remote.v1.ThreadSummary.kind:type_name -> remote.v1.ThreadKind
-	14,  // 245: remote.v1.ThreadActivity.phase:type_name -> remote.v1.ActivityPhase
-	158, // 246: remote.v1.ThreadListResult.threads:type_name -> remote.v1.ThreadSummary
-	158, // 247: remote.v1.ThreadCreated.thread:type_name -> remote.v1.ThreadSummary
-	158, // 248: remote.v1.ThreadStatus.thread:type_name -> remote.v1.ThreadSummary
-	167, // 249: remote.v1.ThreadItems.items:type_name -> remote.v1.Item
-	157, // 250: remote.v1.ThreadItems.cursor:type_name -> remote.v1.Cursor
-	16,  // 251: remote.v1.ThreadReset.reason:type_name -> remote.v1.ResetReason
-	167, // 252: remote.v1.FullItem.item:type_name -> remote.v1.Item
-	168, // 253: remote.v1.Item.text:type_name -> remote.v1.TextItem
-	169, // 254: remote.v1.Item.tool_call:type_name -> remote.v1.ToolCallItem
-	170, // 255: remote.v1.Item.tool_result:type_name -> remote.v1.ToolResultItem
-	171, // 256: remote.v1.Item.diff:type_name -> remote.v1.DiffItem
-	172, // 257: remote.v1.Item.todo:type_name -> remote.v1.TodoItem
-	178, // 258: remote.v1.Item.question:type_name -> remote.v1.QuestionItem
-	174, // 259: remote.v1.Item.approval:type_name -> remote.v1.ApprovalItem
-	181, // 260: remote.v1.Item.status:type_name -> remote.v1.StatusItem
-	182, // 261: remote.v1.Item.turn:type_name -> remote.v1.TurnItem
-	183, // 262: remote.v1.Item.subagent:type_name -> remote.v1.SubagentItem
-	184, // 263: remote.v1.Item.compaction:type_name -> remote.v1.CompactionItem
-	185, // 264: remote.v1.Item.error:type_name -> remote.v1.ErrorItem
-	186, // 265: remote.v1.Item.model_change:type_name -> remote.v1.ModelChangeItem
-	187, // 266: remote.v1.Item.agent_handoff:type_name -> remote.v1.AgentHandoffItem
-	188, // 267: remote.v1.Item.advisor_verdict:type_name -> remote.v1.AdvisorVerdictItem
-	17,  // 268: remote.v1.TextItem.role:type_name -> remote.v1.Role
-	108, // 269: remote.v1.TextItem.attachments:type_name -> remote.v1.Attachment
-	18,  // 270: remote.v1.ToolCallItem.kind:type_name -> remote.v1.ToolKind
-	173, // 271: remote.v1.TodoItem.entries:type_name -> remote.v1.TodoEntry
-	19,  // 272: remote.v1.TodoEntry.state:type_name -> remote.v1.TodoState
-	18,  // 273: remote.v1.ApprovalItem.kind:type_name -> remote.v1.ToolKind
-	20,  // 274: remote.v1.ApprovalItem.state:type_name -> remote.v1.PromptState
-	8,   // 275: remote.v1.ApprovalItem.decision:type_name -> remote.v1.Decision
-	175, // 276: remote.v1.ApprovalItem.write:type_name -> remote.v1.ApprovalWrite
-	177, // 277: remote.v1.ApprovalWrite.files:type_name -> remote.v1.ApprovalFile
-	176, // 278: remote.v1.ApprovalWrite.headers:type_name -> remote.v1.ApprovalHeader
-	179, // 279: remote.v1.QuestionItem.questions:type_name -> remote.v1.Question
-	20,  // 280: remote.v1.QuestionItem.state:type_name -> remote.v1.PromptState
-	76,  // 281: remote.v1.QuestionItem.answers:type_name -> remote.v1.Answers
-	180, // 282: remote.v1.Question.options:type_name -> remote.v1.QuestionOption
-	21,  // 283: remote.v1.TurnItem.state:type_name -> remote.v1.TurnState
-	189, // 284: remote.v1.AdvisorVerdictItem.options:type_name -> remote.v1.AdvisorOption
-	191, // 285: remote.v1.ProviderCapabilities.models:type_name -> remote.v1.ModelOption
-	22,  // 286: remote.v1.ProviderInfo.login_state:type_name -> remote.v1.LoginState
-	190, // 287: remote.v1.ProviderInfo.capabilities:type_name -> remote.v1.ProviderCapabilities
-	192, // 288: remote.v1.MachineInfo.providers:type_name -> remote.v1.ProviderInfo
-	203, // 289: remote.v1.MachineInfo.settings:type_name -> remote.v1.MachineSettings
-	109, // 290: remote.v1.MachineInfo.attachments:type_name -> remote.v1.AttachmentLimits
-	202, // 291: remote.v1.MachineInfo.browser:type_name -> remote.v1.RemoteBrowserInfo
-	238, // 292: remote.v1.MachineInfo.agent_update:type_name -> remote.v1.AgentUpdateInfo
-	28,  // 293: remote.v1.MachineInfo.terminal:type_name -> remote.v1.TerminalAvailability
-	210, // 294: remote.v1.MachineInfo.advisor:type_name -> remote.v1.AdvisorStatus
-	140, // 295: remote.v1.MachineInfo.mac_folders:type_name -> remote.v1.MacFolder
-	198, // 296: remote.v1.MachineInfo.runtime:type_name -> remote.v1.AgentRuntime
-	194, // 297: remote.v1.MachineInfo.capture:type_name -> remote.v1.CaptureInfo
-	23,  // 298: remote.v1.CaptureResult.outcome:type_name -> remote.v1.CaptureOutcome
-	199, // 299: remote.v1.AgentRuntime.ports:type_name -> remote.v1.AgentPort
-	24,  // 300: remote.v1.AgentPort.kind:type_name -> remote.v1.AgentPortKind
-	25,  // 301: remote.v1.AgentPort.state:type_name -> remote.v1.AgentServiceState
-	26,  // 302: remote.v1.AgentPort.problem:type_name -> remote.v1.AgentServiceProblem
-	27,  // 303: remote.v1.AgentPort.controls:type_name -> remote.v1.AgentServiceAction
-	24,  // 304: remote.v1.AgentServiceControl.kind:type_name -> remote.v1.AgentPortKind
-	27,  // 305: remote.v1.AgentServiceControl.action:type_name -> remote.v1.AgentServiceAction
-	205, // 306: remote.v1.DirListResult.entries:type_name -> remote.v1.DirEntry
-	207, // 307: remote.v1.FileListResult.entries:type_name -> remote.v1.FileEntry
-	209, // 308: remote.v1.AuditListResult.entries:type_name -> remote.v1.AuditEntry
-	29,  // 309: remote.v1.AdvisorStatus.key_source:type_name -> remote.v1.AdvisorKeySource
-	29,  // 310: remote.v1.AdvisorSetKey.source:type_name -> remote.v1.AdvisorKeySource
-	29,  // 311: remote.v1.AdvisorRemoveKey.source:type_name -> remote.v1.AdvisorKeySource
-	221, // 312: remote.v1.GitChanges.files:type_name -> remote.v1.GitFileChange
-	30,  // 313: remote.v1.GitFileChange.state:type_name -> remote.v1.GitFileState
-	221, // 314: remote.v1.GitFileDiffResult.file:type_name -> remote.v1.GitFileChange
-	226, // 315: remote.v1.BrowserInput.mouse:type_name -> remote.v1.BrowserMouse
-	227, // 316: remote.v1.BrowserInput.key:type_name -> remote.v1.BrowserKey
-	31,  // 317: remote.v1.BrowserMouse.type:type_name -> remote.v1.BrowserMouseType
-	32,  // 318: remote.v1.BrowserNavigate.action:type_name -> remote.v1.BrowserNavigateAction
-	235, // 319: remote.v1.BrowserState.tabs:type_name -> remote.v1.BrowserTab
-	33,  // 320: remote.v1.AgentUpdateProgress.phase:type_name -> remote.v1.AgentUpdatePhase
-	243, // 321: remote.v1.TermListResult.sessions:type_name -> remote.v1.TermSessionInfo
-	245, // 322: remote.v1.TermListResult.update:type_name -> remote.v1.TerminalUpdate
-	246, // 323: remote.v1.TerminalUpdate.holds:type_name -> remote.v1.TerminalUpdateHold
-	34,  // 324: remote.v1.TerminalUpdateHold.reason:type_name -> remote.v1.TerminalUpdateHoldReason
-	249, // 325: remote.v1.TermOpen.ai_session:type_name -> remote.v1.TermAiSession
-	35,  // 326: remote.v1.TermSignal.kind:type_name -> remote.v1.TermSignalKind
-	36,  // 327: remote.v1.TermStatus.path:type_name -> remote.v1.TermPath
-	30,  // 328: remote.v1.WsEntry.git:type_name -> remote.v1.GitFileState
-	258, // 329: remote.v1.WsDirListResult.entries:type_name -> remote.v1.WsEntry
-	37,  // 330: remote.v1.WsFileReadResult.kind:type_name -> remote.v1.WsFileKind
-	265, // 331: remote.v1.WsContentFile.matches:type_name -> remote.v1.WsContentMatch
-	266, // 332: remote.v1.WsFindContentsResult.files:type_name -> remote.v1.WsContentFile
-	38,  // 333: remote.v1.WsGitEntry.area:type_name -> remote.v1.WsGitArea
-	30,  // 334: remote.v1.WsGitEntry.state:type_name -> remote.v1.GitFileState
-	272, // 335: remote.v1.WsGitStatusResult.upstream:type_name -> remote.v1.WsGitUpstream
-	271, // 336: remote.v1.WsGitStatusResult.entries:type_name -> remote.v1.WsGitEntry
-	39,  // 337: remote.v1.WsGitDiff.source:type_name -> remote.v1.WsGitDiffSource
-	221, // 338: remote.v1.WsGitDiffResult.file:type_name -> remote.v1.GitFileChange
-	282, // 339: remote.v1.WsGitCommitResult.commit:type_name -> remote.v1.WsGitLogEntry
-	285, // 340: remote.v1.WsGitBranchesResult.local:type_name -> remote.v1.WsGitBranch
-	282, // 341: remote.v1.WsGitLogResult.commits:type_name -> remote.v1.WsGitLogEntry
-	271, // 342: remote.v1.WsGitBranchCompareResult.files:type_name -> remote.v1.WsGitEntry
-	305, // 343: remote.v1.UsageReport.shape:type_name -> remote.v1.UsageShape
-	304, // 344: remote.v1.UsageReport.days:type_name -> remote.v1.UsageDay
-	306, // 345: remote.v1.UsageReport.suggestions:type_name -> remote.v1.UsageSuggestion
-	307, // 346: remote.v1.UsageReport.quota:type_name -> remote.v1.UsageQuotaPoint
-	302, // 347: remote.v1.UsageReport.model_days:type_name -> remote.v1.UsageModelDay
-	303, // 348: remote.v1.UsageReport.sessions:type_name -> remote.v1.UsageSession
-	301, // 349: remote.v1.UsageReport.work:type_name -> remote.v1.UsageWorkDay
-	40,  // 350: remote.v1.UsageSuggestion.rule:type_name -> remote.v1.UsageRule
-	147, // 351: remote.v1.UsageQuotaPoint.five_hour:type_name -> remote.v1.RateWindow
-	147, // 352: remote.v1.UsageQuotaPoint.seven_day:type_name -> remote.v1.RateWindow
-	312, // 353: remote.v1.UsageSettingsSet.rules:type_name -> remote.v1.UsageRuleSwitch
-	312, // 354: remote.v1.UsageSettings.rules:type_name -> remote.v1.UsageRuleSwitch
-	311, // 355: remote.v1.UsageSettings.ops_digest:type_name -> remote.v1.UsageOpsDigest
-	40,  // 356: remote.v1.UsageRuleSwitch.rule:type_name -> remote.v1.UsageRule
-	317, // 357: remote.v1.OfficeSnapshot.state:type_name -> remote.v1.OfficeState
-	326, // 358: remote.v1.OfficeEvents.events:type_name -> remote.v1.OfficeEvent
-	323, // 359: remote.v1.OfficeState.actors:type_name -> remote.v1.OfficeActor
-	319, // 360: remote.v1.OfficeState.session:type_name -> remote.v1.OfficeSession
-	318, // 361: remote.v1.OfficeState.residents:type_name -> remote.v1.OfficeResident
-	320, // 362: remote.v1.OfficeSession.todo:type_name -> remote.v1.OfficeTodoCounts
-	321, // 363: remote.v1.OfficeSession.usage:type_name -> remote.v1.OfficeUsage
-	322, // 364: remote.v1.OfficeSession.checks:type_name -> remote.v1.OfficeChecks
-	41,  // 365: remote.v1.OfficeActor.role:type_name -> remote.v1.OfficeRole
-	42,  // 366: remote.v1.OfficeActor.state:type_name -> remote.v1.OfficeActorState
-	325, // 367: remote.v1.OfficeActor.activity:type_name -> remote.v1.OfficeActivity
-	324, // 368: remote.v1.OfficeActor.service:type_name -> remote.v1.OfficeService
-	45,  // 369: remote.v1.OfficeService.kind:type_name -> remote.v1.OfficeServiceKind
-	43,  // 370: remote.v1.OfficeActivity.group:type_name -> remote.v1.OfficeAnimGroup
-	44,  // 371: remote.v1.OfficeActivity.room:type_name -> remote.v1.OfficeRoom
-	323, // 372: remote.v1.OfficeEvent.actor_enter:type_name -> remote.v1.OfficeActor
-	323, // 373: remote.v1.OfficeEvent.actor_update:type_name -> remote.v1.OfficeActor
-	327, // 374: remote.v1.OfficeEvent.actor_leave:type_name -> remote.v1.OfficeActorLeave
-	328, // 375: remote.v1.OfficeEvent.activity_start:type_name -> remote.v1.OfficeActivityStart
-	329, // 376: remote.v1.OfficeEvent.activity_end:type_name -> remote.v1.OfficeActivityEnd
-	330, // 377: remote.v1.OfficeEvent.turn_start:type_name -> remote.v1.OfficeTurnStart
-	331, // 378: remote.v1.OfficeEvent.approval:type_name -> remote.v1.OfficeApproval
-	319, // 379: remote.v1.OfficeEvent.session:type_name -> remote.v1.OfficeSession
-	325, // 380: remote.v1.OfficeActivityStart.activity:type_name -> remote.v1.OfficeActivity
-	46,  // 381: remote.v1.OfficeApproval.state:type_name -> remote.v1.OfficeApprovalState
-	343, // 382: remote.v1.ObservatorySessionListResult.sessions:type_name -> remote.v1.ObservatorySessionInfo
-	339, // 383: remote.v1.ObservatorySnapshot.session:type_name -> remote.v1.ObservatorySessionState
-	345, // 384: remote.v1.ObservatorySnapshot.events:type_name -> remote.v1.ObservatoryEvent
-	345, // 385: remote.v1.ObservatoryEvents.events:type_name -> remote.v1.ObservatoryEvent
-	345, // 386: remote.v1.ObservatoryEarlierResult.events:type_name -> remote.v1.ObservatoryEvent
-	343, // 387: remote.v1.ObservatorySessionState.info:type_name -> remote.v1.ObservatorySessionInfo
-	344, // 388: remote.v1.ObservatorySessionState.totals:type_name -> remote.v1.ObservatorySessionTotals
-	340, // 389: remote.v1.ObservatorySessionState.live:type_name -> remote.v1.ObservatoryLiveState
-	47,  // 390: remote.v1.ObservatoryLiveState.core:type_name -> remote.v1.ObservatoryCoreState
-	342, // 391: remote.v1.ObservatoryLiveState.running:type_name -> remote.v1.ObservatoryStationCount
-	341, // 392: remote.v1.ObservatoryLiveState.subagents:type_name -> remote.v1.ObservatoryRunningSubagent
-	48,  // 393: remote.v1.ObservatorySessionInfo.source:type_name -> remote.v1.ObservatorySessionSource
-	346, // 394: remote.v1.ObservatoryEvent.prompt:type_name -> remote.v1.ObservatoryPrompt
-	347, // 395: remote.v1.ObservatoryEvent.tool_call:type_name -> remote.v1.ObservatoryToolCall
-	348, // 396: remote.v1.ObservatoryEvent.subagent:type_name -> remote.v1.ObservatorySubagent
-	349, // 397: remote.v1.ObservatoryEvent.api_request:type_name -> remote.v1.ObservatoryApiRequest
-	350, // 398: remote.v1.ObservatoryEvent.instruction_loaded:type_name -> remote.v1.ObservatoryInstructionLoaded
-	351, // 399: remote.v1.ObservatoryEvent.git_op:type_name -> remote.v1.ObservatoryGitOp
-	352, // 400: remote.v1.ObservatoryEvent.session_event:type_name -> remote.v1.ObservatorySessionEvent
-	339, // 401: remote.v1.ObservatoryEvent.session:type_name -> remote.v1.ObservatorySessionState
-	353, // 402: remote.v1.ObservatoryEvent.bottleneck:type_name -> remote.v1.ObservatoryBottleneck
-	49,  // 403: remote.v1.ObservatoryContentResult.state:type_name -> remote.v1.ObservatoryContentState
-	358, // 404: remote.v1.ObservatoryStationResult.numbers:type_name -> remote.v1.ObservatoryStationNumbers
-	359, // 405: remote.v1.ObservatoryStationResult.parts:type_name -> remote.v1.ObservatoryStationPart
-	345, // 406: remote.v1.ObservatoryStationResult.slowest:type_name -> remote.v1.ObservatoryEvent
-	345, // 407: remote.v1.ObservatoryStationResult.recent:type_name -> remote.v1.ObservatoryEvent
-	360, // 408: remote.v1.ObservatoryStationResult.previous:type_name -> remote.v1.ObservatoryStationPrevious
-	353, // 409: remote.v1.ObservatoryStationResult.bottlenecks:type_name -> remote.v1.ObservatoryBottleneck
-	358, // 410: remote.v1.ObservatoryStationPart.numbers:type_name -> remote.v1.ObservatoryStationNumbers
-	358, // 411: remote.v1.ObservatoryStationPrevious.numbers:type_name -> remote.v1.ObservatoryStationNumbers
-	412, // [412:412] is the sub-list for method output_type
-	412, // [412:412] is the sub-list for method input_type
-	412, // [412:412] is the sub-list for extension type_name
-	412, // [412:412] is the sub-list for extension extendee
-	0,   // [0:412] is the sub-list for field type_name
+	69,  // 4: remote.v1.Frame.thread_list:type_name -> remote.v1.ThreadList
+	70,  // 5: remote.v1.Frame.thread_create:type_name -> remote.v1.ThreadCreate
+	73,  // 6: remote.v1.Frame.thread_send:type_name -> remote.v1.ThreadSend
+	76,  // 7: remote.v1.Frame.thread_subscribe:type_name -> remote.v1.ThreadSubscribe
+	77,  // 8: remote.v1.Frame.thread_respond:type_name -> remote.v1.ThreadRespond
+	80,  // 9: remote.v1.Frame.thread_interrupt:type_name -> remote.v1.ThreadInterrupt
+	84,  // 10: remote.v1.Frame.thread_set_model:type_name -> remote.v1.ThreadSetModel
+	88,  // 11: remote.v1.Frame.thread_switch:type_name -> remote.v1.ThreadSwitch
+	89,  // 12: remote.v1.Frame.thread_fetch_full:type_name -> remote.v1.ThreadFetchFull
+	94,  // 13: remote.v1.Frame.machine_info_request:type_name -> remote.v1.MachineInfoRequest
+	95,  // 14: remote.v1.Frame.ping:type_name -> remote.v1.Ping
+	96,  // 15: remote.v1.Frame.dir_list:type_name -> remote.v1.DirList
+	97,  // 16: remote.v1.Frame.audit_list:type_name -> remote.v1.AuditList
+	81,  // 17: remote.v1.Frame.thread_close:type_name -> remote.v1.ThreadClose
+	85,  // 18: remote.v1.Frame.thread_set_permission_mode:type_name -> remote.v1.ThreadSetPermissionMode
+	86,  // 19: remote.v1.Frame.thread_set_effort:type_name -> remote.v1.ThreadSetEffort
+	129, // 20: remote.v1.Frame.account_list:type_name -> remote.v1.AccountList
+	130, // 21: remote.v1.Frame.account_select:type_name -> remote.v1.AccountSelect
+	131, // 22: remote.v1.Frame.account_sign_in_begin:type_name -> remote.v1.AccountSignInBegin
+	132, // 23: remote.v1.Frame.account_sign_in_code:type_name -> remote.v1.AccountSignInCode
+	133, // 24: remote.v1.Frame.account_sign_in_cancel:type_name -> remote.v1.AccountSignInCancel
+	134, // 25: remote.v1.Frame.account_remove:type_name -> remote.v1.AccountRemove
+	135, // 26: remote.v1.Frame.usage_refresh:type_name -> remote.v1.UsageRefresh
+	138, // 27: remote.v1.Frame.machine_settings_set:type_name -> remote.v1.MachineSettingsSet
+	98,  // 28: remote.v1.Frame.file_list:type_name -> remote.v1.FileList
+	139, // 29: remote.v1.Frame.open_disk_access_settings:type_name -> remote.v1.OpenDiskAccessSettings
+	99,  // 30: remote.v1.Frame.session_list:type_name -> remote.v1.SessionList
+	103, // 31: remote.v1.Frame.session_open:type_name -> remote.v1.SessionOpen
+	104, // 32: remote.v1.Frame.attachment_upload:type_name -> remote.v1.AttachmentUpload
+	105, // 33: remote.v1.Frame.attachment_cancel:type_name -> remote.v1.AttachmentCancel
+	162, // 34: remote.v1.Frame.thread_list_result:type_name -> remote.v1.ThreadListResult
+	163, // 35: remote.v1.Frame.thread_created:type_name -> remote.v1.ThreadCreated
+	166, // 36: remote.v1.Frame.thread_items:type_name -> remote.v1.ThreadItems
+	165, // 37: remote.v1.Frame.thread_status:type_name -> remote.v1.ThreadStatus
+	167, // 38: remote.v1.Frame.thread_reset:type_name -> remote.v1.ThreadReset
+	168, // 39: remote.v1.Frame.full_item:type_name -> remote.v1.FullItem
+	195, // 40: remote.v1.Frame.machine_info:type_name -> remote.v1.MachineInfo
+	157, // 41: remote.v1.Frame.pong:type_name -> remote.v1.Pong
+	206, // 42: remote.v1.Frame.dir_list_result:type_name -> remote.v1.DirListResult
+	210, // 43: remote.v1.Frame.audit_list_result:type_name -> remote.v1.AuditListResult
+	143, // 44: remote.v1.Frame.ack:type_name -> remote.v1.Ack
+	158, // 45: remote.v1.Frame.error:type_name -> remote.v1.Error
+	144, // 46: remote.v1.Frame.thread_info:type_name -> remote.v1.ThreadInfo
+	152, // 47: remote.v1.Frame.account_list_result:type_name -> remote.v1.AccountListResult
+	155, // 48: remote.v1.Frame.account_sign_in_prompt:type_name -> remote.v1.AccountSignInPrompt
+	156, // 49: remote.v1.Frame.account_sign_in_result:type_name -> remote.v1.AccountSignInResult
+	208, // 50: remote.v1.Frame.file_list_result:type_name -> remote.v1.FileListResult
+	153, // 51: remote.v1.Frame.machine_accounts:type_name -> remote.v1.MachineAccounts
+	102, // 52: remote.v1.Frame.session_list_result:type_name -> remote.v1.SessionListResult
+	107, // 53: remote.v1.Frame.attachment_data:type_name -> remote.v1.AttachmentData
+	164, // 54: remote.v1.Frame.thread_deleted:type_name -> remote.v1.ThreadDeleted
+	128, // 55: remote.v1.Frame.project_list_result:type_name -> remote.v1.ProjectListResult
+	117, // 56: remote.v1.Frame.project_clone_progress:type_name -> remote.v1.ProjectCloneProgress
+	106, // 57: remote.v1.Frame.attachment_fetch:type_name -> remote.v1.AttachmentFetch
+	82,  // 58: remote.v1.Frame.thread_delete:type_name -> remote.v1.ThreadDelete
+	83,  // 59: remote.v1.Frame.thread_set_archived:type_name -> remote.v1.ThreadSetArchived
+	112, // 60: remote.v1.Frame.project_list:type_name -> remote.v1.ProjectList
+	113, // 61: remote.v1.Frame.project_add:type_name -> remote.v1.ProjectAdd
+	114, // 62: remote.v1.Frame.project_create:type_name -> remote.v1.ProjectCreate
+	115, // 63: remote.v1.Frame.project_clone:type_name -> remote.v1.ProjectClone
+	116, // 64: remote.v1.Frame.project_clone_cancel:type_name -> remote.v1.ProjectCloneCancel
+	118, // 65: remote.v1.Frame.project_update:type_name -> remote.v1.ProjectUpdate
+	119, // 66: remote.v1.Frame.project_reorder:type_name -> remote.v1.ProjectReorder
+	120, // 67: remote.v1.Frame.project_remove:type_name -> remote.v1.ProjectRemove
+	92,  // 68: remote.v1.Frame.thread_git_changes:type_name -> remote.v1.ThreadGitChanges
+	93,  // 69: remote.v1.Frame.git_file_diff:type_name -> remote.v1.GitFileDiff
+	225, // 70: remote.v1.Frame.browser_control:type_name -> remote.v1.BrowserControl
+	226, // 71: remote.v1.Frame.browser_view:type_name -> remote.v1.BrowserView
+	227, // 72: remote.v1.Frame.browser_input:type_name -> remote.v1.BrowserInput
+	230, // 73: remote.v1.Frame.browser_takeover_end:type_name -> remote.v1.BrowserTakeoverEnd
+	239, // 74: remote.v1.Frame.browser_clear:type_name -> remote.v1.BrowserClear
+	231, // 75: remote.v1.Frame.browser_open:type_name -> remote.v1.BrowserOpen
+	232, // 76: remote.v1.Frame.browser_navigate:type_name -> remote.v1.BrowserNavigate
+	241, // 77: remote.v1.Frame.agent_update_check:type_name -> remote.v1.AgentUpdateCheck
+	242, // 78: remote.v1.Frame.agent_update_start:type_name -> remote.v1.AgentUpdateStart
+	222, // 79: remote.v1.Frame.git_changes:type_name -> remote.v1.GitChanges
+	224, // 80: remote.v1.Frame.git_file_diff_result:type_name -> remote.v1.GitFileDiffResult
+	233, // 81: remote.v1.Frame.browser_takeover:type_name -> remote.v1.BrowserTakeover
+	234, // 82: remote.v1.Frame.browser_takeover_ended:type_name -> remote.v1.BrowserTakeoverEnded
+	235, // 83: remote.v1.Frame.browser_frame:type_name -> remote.v1.BrowserFrame
+	236, // 84: remote.v1.Frame.browser_state:type_name -> remote.v1.BrowserState
+	238, // 85: remote.v1.Frame.passkey_notice:type_name -> remote.v1.PasskeyNotice
+	243, // 86: remote.v1.Frame.agent_update_progress:type_name -> remote.v1.AgentUpdateProgress
+	244, // 87: remote.v1.Frame.term_list_request:type_name -> remote.v1.TermListRequest
+	250, // 88: remote.v1.Frame.term_open:type_name -> remote.v1.TermOpen
+	253, // 89: remote.v1.Frame.term_close:type_name -> remote.v1.TermClose
+	255, // 90: remote.v1.Frame.term_resize:type_name -> remote.v1.TermResize
+	256, // 91: remote.v1.Frame.term_signal:type_name -> remote.v1.TermSignal
+	257, // 92: remote.v1.Frame.term_data:type_name -> remote.v1.TermData
+	246, // 93: remote.v1.Frame.term_list_result:type_name -> remote.v1.TermListResult
+	252, // 94: remote.v1.Frame.term_opened:type_name -> remote.v1.TermOpened
+	254, // 95: remote.v1.Frame.term_closed:type_name -> remote.v1.TermClosed
+	258, // 96: remote.v1.Frame.term_status:type_name -> remote.v1.TermStatus
+	249, // 97: remote.v1.Frame.term_update_now:type_name -> remote.v1.TermUpdateNow
+	161, // 98: remote.v1.Frame.thread_activity:type_name -> remote.v1.ThreadActivity
+	259, // 99: remote.v1.Frame.ws_dir_list:type_name -> remote.v1.WsDirList
+	262, // 100: remote.v1.Frame.ws_file_read:type_name -> remote.v1.WsFileRead
+	264, // 101: remote.v1.Frame.ws_find_names:type_name -> remote.v1.WsFindNames
+	266, // 102: remote.v1.Frame.ws_find_contents:type_name -> remote.v1.WsFindContents
+	270, // 103: remote.v1.Frame.ws_watch:type_name -> remote.v1.WsWatch
+	272, // 104: remote.v1.Frame.ws_git_status:type_name -> remote.v1.WsGitStatus
+	276, // 105: remote.v1.Frame.ws_git_diff:type_name -> remote.v1.WsGitDiff
+	278, // 106: remote.v1.Frame.ws_git_stage:type_name -> remote.v1.WsGitStage
+	279, // 107: remote.v1.Frame.ws_git_unstage:type_name -> remote.v1.WsGitUnstage
+	280, // 108: remote.v1.Frame.ws_git_discard:type_name -> remote.v1.WsGitDiscard
+	281, // 109: remote.v1.Frame.ws_git_commit:type_name -> remote.v1.WsGitCommit
+	286, // 110: remote.v1.Frame.ws_git_branches:type_name -> remote.v1.WsGitBranches
+	289, // 111: remote.v1.Frame.ws_git_checkout:type_name -> remote.v1.WsGitCheckout
+	290, // 112: remote.v1.Frame.ws_git_branch_create:type_name -> remote.v1.WsGitBranchCreate
+	291, // 113: remote.v1.Frame.ws_git_fetch:type_name -> remote.v1.WsGitFetch
+	292, // 114: remote.v1.Frame.ws_git_pull:type_name -> remote.v1.WsGitPull
+	294, // 115: remote.v1.Frame.ws_git_push:type_name -> remote.v1.WsGitPush
+	295, // 116: remote.v1.Frame.ws_git_log:type_name -> remote.v1.WsGitLog
+	297, // 117: remote.v1.Frame.ws_git_branch_compare:type_name -> remote.v1.WsGitBranchCompare
+	299, // 118: remote.v1.Frame.ws_git_pr_url:type_name -> remote.v1.WsGitPrUrl
+	261, // 119: remote.v1.Frame.ws_dir_list_result:type_name -> remote.v1.WsDirListResult
+	263, // 120: remote.v1.Frame.ws_file_read_result:type_name -> remote.v1.WsFileReadResult
+	265, // 121: remote.v1.Frame.ws_find_names_result:type_name -> remote.v1.WsFindNamesResult
+	269, // 122: remote.v1.Frame.ws_find_contents_result:type_name -> remote.v1.WsFindContentsResult
+	271, // 123: remote.v1.Frame.ws_changed:type_name -> remote.v1.WsChanged
+	275, // 124: remote.v1.Frame.ws_git_status_result:type_name -> remote.v1.WsGitStatusResult
+	277, // 125: remote.v1.Frame.ws_git_diff_result:type_name -> remote.v1.WsGitDiffResult
+	285, // 126: remote.v1.Frame.ws_git_commit_result:type_name -> remote.v1.WsGitCommitResult
+	288, // 127: remote.v1.Frame.ws_git_branches_result:type_name -> remote.v1.WsGitBranchesResult
+	296, // 128: remote.v1.Frame.ws_git_log_result:type_name -> remote.v1.WsGitLogResult
+	298, // 129: remote.v1.Frame.ws_git_branch_compare_result:type_name -> remote.v1.WsGitBranchCompareResult
+	300, // 130: remote.v1.Frame.ws_git_pr_url_result:type_name -> remote.v1.WsGitPrUrlResult
+	301, // 131: remote.v1.Frame.usage_report_request:type_name -> remote.v1.UsageReportRequest
+	310, // 132: remote.v1.Frame.usage_settings_get:type_name -> remote.v1.UsageSettingsGet
+	311, // 133: remote.v1.Frame.usage_settings_set:type_name -> remote.v1.UsageSettingsSet
+	315, // 134: remote.v1.Frame.usage_delete:type_name -> remote.v1.UsageDelete
+	302, // 135: remote.v1.Frame.usage_report:type_name -> remote.v1.UsageReport
+	312, // 136: remote.v1.Frame.usage_settings:type_name -> remote.v1.UsageSettings
+	308, // 137: remote.v1.Frame.usage_suggestion:type_name -> remote.v1.UsageSuggestion
+	124, // 138: remote.v1.Frame.project_config_get:type_name -> remote.v1.ProjectConfigGet
+	125, // 139: remote.v1.Frame.project_config_set:type_name -> remote.v1.ProjectConfigSet
+	126, // 140: remote.v1.Frame.project_config:type_name -> remote.v1.ProjectConfig
+	108, // 141: remote.v1.Frame.attachment_save:type_name -> remote.v1.AttachmentSave
+	109, // 142: remote.v1.Frame.attachment_saved:type_name -> remote.v1.AttachmentSaved
+	282, // 143: remote.v1.Frame.ws_git_commit_message:type_name -> remote.v1.WsGitCommitMessage
+	283, // 144: remote.v1.Frame.ws_git_commit_message_result:type_name -> remote.v1.WsGitCommitMessageResult
+	136, // 145: remote.v1.Frame.account_capture_current:type_name -> remote.v1.AccountCaptureCurrent
+	90,  // 146: remote.v1.Frame.thread_earlier:type_name -> remote.v1.ThreadEarlier
+	91,  // 147: remote.v1.Frame.thread_earlier_result:type_name -> remote.v1.ThreadEarlierResult
+	316, // 148: remote.v1.Frame.office_watch:type_name -> remote.v1.OfficeWatch
+	317, // 149: remote.v1.Frame.office_snapshot:type_name -> remote.v1.OfficeSnapshot
+	318, // 150: remote.v1.Frame.office_events:type_name -> remote.v1.OfficeEvents
+	137, // 151: remote.v1.Frame.account_accept_current:type_name -> remote.v1.AccountAcceptCurrent
+	293, // 152: remote.v1.Frame.ws_git_rebase:type_name -> remote.v1.WsGitRebase
+	87,  // 153: remote.v1.Frame.thread_set_advisor:type_name -> remote.v1.ThreadSetAdvisor
+	214, // 154: remote.v1.Frame.advisor_set_key:type_name -> remote.v1.AdvisorSetKey
+	215, // 155: remote.v1.Frame.advisor_remove_key:type_name -> remote.v1.AdvisorRemoveKey
+	213, // 156: remote.v1.Frame.advisor_set_auto:type_name -> remote.v1.AdvisorSetAuto
+	216, // 157: remote.v1.Frame.advisor_key_share_begin:type_name -> remote.v1.AdvisorKeyShareBegin
+	217, // 158: remote.v1.Frame.advisor_key_share_ticket:type_name -> remote.v1.AdvisorKeyShareTicket
+	218, // 159: remote.v1.Frame.advisor_key_seal:type_name -> remote.v1.AdvisorKeySeal
+	219, // 160: remote.v1.Frame.advisor_key_sealed:type_name -> remote.v1.AdvisorKeySealed
+	220, // 161: remote.v1.Frame.advisor_key_share_open:type_name -> remote.v1.AdvisorKeyShareOpen
+	221, // 162: remote.v1.Frame.advisor_key_promote:type_name -> remote.v1.AdvisorKeyPromote
+	334, // 163: remote.v1.Frame.observatory_session_list:type_name -> remote.v1.ObservatorySessionList
+	335, // 164: remote.v1.Frame.observatory_session_list_result:type_name -> remote.v1.ObservatorySessionListResult
+	336, // 165: remote.v1.Frame.observatory_watch:type_name -> remote.v1.ObservatoryWatch
+	337, // 166: remote.v1.Frame.observatory_snapshot:type_name -> remote.v1.ObservatorySnapshot
+	338, // 167: remote.v1.Frame.observatory_events:type_name -> remote.v1.ObservatoryEvents
+	339, // 168: remote.v1.Frame.observatory_earlier:type_name -> remote.v1.ObservatoryEarlier
+	340, // 169: remote.v1.Frame.observatory_earlier_result:type_name -> remote.v1.ObservatoryEarlierResult
+	356, // 170: remote.v1.Frame.observatory_content:type_name -> remote.v1.ObservatoryContent
+	357, // 171: remote.v1.Frame.observatory_content_result:type_name -> remote.v1.ObservatoryContentResult
+	358, // 172: remote.v1.Frame.observatory_station:type_name -> remote.v1.ObservatoryStation
+	359, // 173: remote.v1.Frame.observatory_station_result:type_name -> remote.v1.ObservatoryStationResult
+	140, // 174: remote.v1.Frame.mac_folder_access_ask:type_name -> remote.v1.MacFolderAccessAsk
+	141, // 175: remote.v1.Frame.mac_folder_access_revoke:type_name -> remote.v1.MacFolderAccessRevoke
+	64,  // 176: remote.v1.Frame.chat_inbox_list:type_name -> remote.v1.ChatInboxList
+	65,  // 177: remote.v1.Frame.chat_inbox_set:type_name -> remote.v1.ChatInboxSet
+	66,  // 178: remote.v1.Frame.chat_inbox_remove:type_name -> remote.v1.ChatInboxRemove
+	67,  // 179: remote.v1.Frame.chat_inbox_state:type_name -> remote.v1.ChatInboxState
+	198, // 180: remote.v1.Frame.capture_request:type_name -> remote.v1.CaptureRequest
+	199, // 181: remote.v1.Frame.capture_result:type_name -> remote.v1.CaptureResult
+	202, // 182: remote.v1.Frame.agent_restart:type_name -> remote.v1.AgentRestart
+	203, // 183: remote.v1.Frame.agent_service_control:type_name -> remote.v1.AgentServiceControl
+	61,  // 184: remote.v1.Frame.quick_write:type_name -> remote.v1.QuickWrite
+	62,  // 185: remote.v1.Frame.quick_write_undo:type_name -> remote.v1.QuickWriteUndo
+	63,  // 186: remote.v1.Frame.quick_write_result:type_name -> remote.v1.QuickWriteResult
+	57,  // 187: remote.v1.Frame.chat_analyze:type_name -> remote.v1.ChatAnalyze
+	58,  // 188: remote.v1.Frame.chat_analyze_state:type_name -> remote.v1.ChatAnalyzeState
+	59,  // 189: remote.v1.Frame.contact_suggest:type_name -> remote.v1.ContactSuggest
+	60,  // 190: remote.v1.Frame.contact_suggest_state:type_name -> remote.v1.ContactSuggestState
+	197, // 191: remote.v1.Frame.capture_shortcut:type_name -> remote.v1.CaptureShortcut
+	365, // 192: remote.v1.Frame.chat_access_get:type_name -> remote.v1.ChatAccessGet
+	366, // 193: remote.v1.Frame.chat_access_set:type_name -> remote.v1.ChatAccessSet
+	367, // 194: remote.v1.Frame.chat_access_state:type_name -> remote.v1.ChatAccessState
+	1,   // 195: remote.v1.ChatAnalyzeState.state:type_name -> remote.v1.ChatAnalyzeStatus
+	2,   // 196: remote.v1.ContactSuggestState.state:type_name -> remote.v1.ContactSuggestStatus
+	3,   // 197: remote.v1.QuickWrite.target:type_name -> remote.v1.QuickWriteTarget
+	3,   // 198: remote.v1.QuickWriteResult.target:type_name -> remote.v1.QuickWriteTarget
+	4,   // 199: remote.v1.QuickWriteResult.error:type_name -> remote.v1.QuickWriteError
+	68,  // 200: remote.v1.ChatInboxState.items:type_name -> remote.v1.ChatInboxItem
+	5,   // 201: remote.v1.ChatInboxItem.state:type_name -> remote.v1.ChatInboxItemState
+	72,  // 202: remote.v1.ThreadCreate.consent:type_name -> remote.v1.Consent
+	6,   // 203: remote.v1.ThreadCreate.kind:type_name -> remote.v1.ThreadKind
+	71,  // 204: remote.v1.ThreadCreate.chat:type_name -> remote.v1.ChatLink
+	74,  // 205: remote.v1.ThreadSend.advisor_attachments:type_name -> remote.v1.AdvisorAttachment
+	7,   // 206: remote.v1.ThreadSend.advisor_tone:type_name -> remote.v1.AdvisorTone
+	75,  // 207: remote.v1.AdvisorAttachment.context:type_name -> remote.v1.AdvisorContext
+	368, // 208: remote.v1.AdvisorContext.fields:type_name -> remote.v1.AdvisorContext.FieldsEntry
+	159, // 209: remote.v1.ThreadSubscribe.cursor:type_name -> remote.v1.Cursor
+	8,   // 210: remote.v1.ThreadRespond.decision:type_name -> remote.v1.Decision
+	78,  // 211: remote.v1.ThreadRespond.answers:type_name -> remote.v1.Answers
+	79,  // 212: remote.v1.Answers.answers:type_name -> remote.v1.Answer
+	169, // 213: remote.v1.ThreadEarlierResult.items:type_name -> remote.v1.Item
+	100, // 214: remote.v1.SessionListResult.sessions:type_name -> remote.v1.LocalSession
+	101, // 215: remote.v1.SessionListResult.dirs:type_name -> remote.v1.SessionDir
+	72,  // 216: remote.v1.SessionOpen.consent:type_name -> remote.v1.Consent
+	72,  // 217: remote.v1.ProjectAdd.consent:type_name -> remote.v1.Consent
+	12,  // 218: remote.v1.ProjectCloneProgress.reason:type_name -> remote.v1.ErrorReason
+	121, // 219: remote.v1.ProjectUpdate.defaults:type_name -> remote.v1.ProjectDefaults
+	121, // 220: remote.v1.Project.defaults:type_name -> remote.v1.ProjectDefaults
+	122, // 221: remote.v1.Project.git:type_name -> remote.v1.GitStatus
+	9,   // 222: remote.v1.Project.project_config:type_name -> remote.v1.ProjectConfigLevel
+	9,   // 223: remote.v1.ProjectConfigSet.level:type_name -> remote.v1.ProjectConfigLevel
+	9,   // 224: remote.v1.ProjectConfig.level:type_name -> remote.v1.ProjectConfigLevel
+	123, // 225: remote.v1.ProjectListResult.projects:type_name -> remote.v1.Project
+	127, // 226: remote.v1.ProjectListResult.suggestions:type_name -> remote.v1.ProjectSuggestion
+	10,  // 227: remote.v1.MacFolder.access:type_name -> remote.v1.MacFolderAccess
+	147, // 228: remote.v1.ThreadInfo.commands:type_name -> remote.v1.SlashCommand
+	148, // 229: remote.v1.ThreadInfo.rate_limits:type_name -> remote.v1.RateLimits
+	146, // 230: remote.v1.ThreadInfo.account:type_name -> remote.v1.AccountInfo
+	146, // 231: remote.v1.ThreadInfo.next_account:type_name -> remote.v1.AccountInfo
+	145, // 232: remote.v1.ThreadInfo.account_suggestion:type_name -> remote.v1.AccountSuggestion
+	149, // 233: remote.v1.RateLimits.five_hour:type_name -> remote.v1.RateWindow
+	149, // 234: remote.v1.RateLimits.seven_day:type_name -> remote.v1.RateWindow
+	11,  // 235: remote.v1.AiAccount.status:type_name -> remote.v1.AccountStatus
+	148, // 236: remote.v1.AiAccount.usage:type_name -> remote.v1.RateLimits
+	150, // 237: remote.v1.AccountListResult.accounts:type_name -> remote.v1.AiAccount
+	369, // 238: remote.v1.AccountListResult.selected_by_provider:type_name -> remote.v1.AccountListResult.SelectedByProviderEntry
+	151, // 239: remote.v1.AccountListResult.actions:type_name -> remote.v1.AccountActions
+	370, // 240: remote.v1.AccountListResult.damaged:type_name -> remote.v1.AccountListResult.DamagedEntry
+	152, // 241: remote.v1.MachineAccounts.accounts:type_name -> remote.v1.AccountListResult
+	154, // 242: remote.v1.MachineAccounts.sessions:type_name -> remote.v1.SessionAccount
+	13,  // 243: remote.v1.Error.code:type_name -> remote.v1.ErrorCode
+	12,  // 244: remote.v1.Error.reason:type_name -> remote.v1.ErrorReason
+	15,  // 245: remote.v1.ThreadSummary.state:type_name -> remote.v1.ThreadState
+	9,   // 246: remote.v1.ThreadSummary.project_config:type_name -> remote.v1.ProjectConfigLevel
+	6,   // 247: remote.v1.ThreadSummary.kind:type_name -> remote.v1.ThreadKind
+	14,  // 248: remote.v1.ThreadActivity.phase:type_name -> remote.v1.ActivityPhase
+	160, // 249: remote.v1.ThreadListResult.threads:type_name -> remote.v1.ThreadSummary
+	160, // 250: remote.v1.ThreadCreated.thread:type_name -> remote.v1.ThreadSummary
+	160, // 251: remote.v1.ThreadStatus.thread:type_name -> remote.v1.ThreadSummary
+	169, // 252: remote.v1.ThreadItems.items:type_name -> remote.v1.Item
+	159, // 253: remote.v1.ThreadItems.cursor:type_name -> remote.v1.Cursor
+	16,  // 254: remote.v1.ThreadReset.reason:type_name -> remote.v1.ResetReason
+	169, // 255: remote.v1.FullItem.item:type_name -> remote.v1.Item
+	170, // 256: remote.v1.Item.text:type_name -> remote.v1.TextItem
+	171, // 257: remote.v1.Item.tool_call:type_name -> remote.v1.ToolCallItem
+	172, // 258: remote.v1.Item.tool_result:type_name -> remote.v1.ToolResultItem
+	173, // 259: remote.v1.Item.diff:type_name -> remote.v1.DiffItem
+	174, // 260: remote.v1.Item.todo:type_name -> remote.v1.TodoItem
+	180, // 261: remote.v1.Item.question:type_name -> remote.v1.QuestionItem
+	176, // 262: remote.v1.Item.approval:type_name -> remote.v1.ApprovalItem
+	183, // 263: remote.v1.Item.status:type_name -> remote.v1.StatusItem
+	184, // 264: remote.v1.Item.turn:type_name -> remote.v1.TurnItem
+	185, // 265: remote.v1.Item.subagent:type_name -> remote.v1.SubagentItem
+	186, // 266: remote.v1.Item.compaction:type_name -> remote.v1.CompactionItem
+	187, // 267: remote.v1.Item.error:type_name -> remote.v1.ErrorItem
+	188, // 268: remote.v1.Item.model_change:type_name -> remote.v1.ModelChangeItem
+	189, // 269: remote.v1.Item.agent_handoff:type_name -> remote.v1.AgentHandoffItem
+	190, // 270: remote.v1.Item.advisor_verdict:type_name -> remote.v1.AdvisorVerdictItem
+	17,  // 271: remote.v1.TextItem.role:type_name -> remote.v1.Role
+	110, // 272: remote.v1.TextItem.attachments:type_name -> remote.v1.Attachment
+	18,  // 273: remote.v1.ToolCallItem.kind:type_name -> remote.v1.ToolKind
+	175, // 274: remote.v1.TodoItem.entries:type_name -> remote.v1.TodoEntry
+	19,  // 275: remote.v1.TodoEntry.state:type_name -> remote.v1.TodoState
+	18,  // 276: remote.v1.ApprovalItem.kind:type_name -> remote.v1.ToolKind
+	20,  // 277: remote.v1.ApprovalItem.state:type_name -> remote.v1.PromptState
+	8,   // 278: remote.v1.ApprovalItem.decision:type_name -> remote.v1.Decision
+	177, // 279: remote.v1.ApprovalItem.write:type_name -> remote.v1.ApprovalWrite
+	179, // 280: remote.v1.ApprovalWrite.files:type_name -> remote.v1.ApprovalFile
+	178, // 281: remote.v1.ApprovalWrite.headers:type_name -> remote.v1.ApprovalHeader
+	181, // 282: remote.v1.QuestionItem.questions:type_name -> remote.v1.Question
+	20,  // 283: remote.v1.QuestionItem.state:type_name -> remote.v1.PromptState
+	78,  // 284: remote.v1.QuestionItem.answers:type_name -> remote.v1.Answers
+	182, // 285: remote.v1.Question.options:type_name -> remote.v1.QuestionOption
+	21,  // 286: remote.v1.TurnItem.state:type_name -> remote.v1.TurnState
+	191, // 287: remote.v1.AdvisorVerdictItem.options:type_name -> remote.v1.AdvisorOption
+	193, // 288: remote.v1.ProviderCapabilities.models:type_name -> remote.v1.ModelOption
+	22,  // 289: remote.v1.ProviderInfo.login_state:type_name -> remote.v1.LoginState
+	192, // 290: remote.v1.ProviderInfo.capabilities:type_name -> remote.v1.ProviderCapabilities
+	194, // 291: remote.v1.MachineInfo.providers:type_name -> remote.v1.ProviderInfo
+	205, // 292: remote.v1.MachineInfo.settings:type_name -> remote.v1.MachineSettings
+	111, // 293: remote.v1.MachineInfo.attachments:type_name -> remote.v1.AttachmentLimits
+	204, // 294: remote.v1.MachineInfo.browser:type_name -> remote.v1.RemoteBrowserInfo
+	240, // 295: remote.v1.MachineInfo.agent_update:type_name -> remote.v1.AgentUpdateInfo
+	28,  // 296: remote.v1.MachineInfo.terminal:type_name -> remote.v1.TerminalAvailability
+	212, // 297: remote.v1.MachineInfo.advisor:type_name -> remote.v1.AdvisorStatus
+	142, // 298: remote.v1.MachineInfo.mac_folders:type_name -> remote.v1.MacFolder
+	200, // 299: remote.v1.MachineInfo.runtime:type_name -> remote.v1.AgentRuntime
+	196, // 300: remote.v1.MachineInfo.capture:type_name -> remote.v1.CaptureInfo
+	23,  // 301: remote.v1.CaptureResult.outcome:type_name -> remote.v1.CaptureOutcome
+	201, // 302: remote.v1.AgentRuntime.ports:type_name -> remote.v1.AgentPort
+	24,  // 303: remote.v1.AgentPort.kind:type_name -> remote.v1.AgentPortKind
+	25,  // 304: remote.v1.AgentPort.state:type_name -> remote.v1.AgentServiceState
+	26,  // 305: remote.v1.AgentPort.problem:type_name -> remote.v1.AgentServiceProblem
+	27,  // 306: remote.v1.AgentPort.controls:type_name -> remote.v1.AgentServiceAction
+	24,  // 307: remote.v1.AgentServiceControl.kind:type_name -> remote.v1.AgentPortKind
+	27,  // 308: remote.v1.AgentServiceControl.action:type_name -> remote.v1.AgentServiceAction
+	207, // 309: remote.v1.DirListResult.entries:type_name -> remote.v1.DirEntry
+	209, // 310: remote.v1.FileListResult.entries:type_name -> remote.v1.FileEntry
+	211, // 311: remote.v1.AuditListResult.entries:type_name -> remote.v1.AuditEntry
+	29,  // 312: remote.v1.AdvisorStatus.key_source:type_name -> remote.v1.AdvisorKeySource
+	29,  // 313: remote.v1.AdvisorSetKey.source:type_name -> remote.v1.AdvisorKeySource
+	29,  // 314: remote.v1.AdvisorRemoveKey.source:type_name -> remote.v1.AdvisorKeySource
+	223, // 315: remote.v1.GitChanges.files:type_name -> remote.v1.GitFileChange
+	30,  // 316: remote.v1.GitFileChange.state:type_name -> remote.v1.GitFileState
+	223, // 317: remote.v1.GitFileDiffResult.file:type_name -> remote.v1.GitFileChange
+	228, // 318: remote.v1.BrowserInput.mouse:type_name -> remote.v1.BrowserMouse
+	229, // 319: remote.v1.BrowserInput.key:type_name -> remote.v1.BrowserKey
+	31,  // 320: remote.v1.BrowserMouse.type:type_name -> remote.v1.BrowserMouseType
+	32,  // 321: remote.v1.BrowserNavigate.action:type_name -> remote.v1.BrowserNavigateAction
+	237, // 322: remote.v1.BrowserState.tabs:type_name -> remote.v1.BrowserTab
+	33,  // 323: remote.v1.AgentUpdateProgress.phase:type_name -> remote.v1.AgentUpdatePhase
+	245, // 324: remote.v1.TermListResult.sessions:type_name -> remote.v1.TermSessionInfo
+	247, // 325: remote.v1.TermListResult.update:type_name -> remote.v1.TerminalUpdate
+	248, // 326: remote.v1.TerminalUpdate.holds:type_name -> remote.v1.TerminalUpdateHold
+	34,  // 327: remote.v1.TerminalUpdateHold.reason:type_name -> remote.v1.TerminalUpdateHoldReason
+	251, // 328: remote.v1.TermOpen.ai_session:type_name -> remote.v1.TermAiSession
+	35,  // 329: remote.v1.TermSignal.kind:type_name -> remote.v1.TermSignalKind
+	36,  // 330: remote.v1.TermStatus.path:type_name -> remote.v1.TermPath
+	30,  // 331: remote.v1.WsEntry.git:type_name -> remote.v1.GitFileState
+	260, // 332: remote.v1.WsDirListResult.entries:type_name -> remote.v1.WsEntry
+	37,  // 333: remote.v1.WsFileReadResult.kind:type_name -> remote.v1.WsFileKind
+	267, // 334: remote.v1.WsContentFile.matches:type_name -> remote.v1.WsContentMatch
+	268, // 335: remote.v1.WsFindContentsResult.files:type_name -> remote.v1.WsContentFile
+	38,  // 336: remote.v1.WsGitEntry.area:type_name -> remote.v1.WsGitArea
+	30,  // 337: remote.v1.WsGitEntry.state:type_name -> remote.v1.GitFileState
+	274, // 338: remote.v1.WsGitStatusResult.upstream:type_name -> remote.v1.WsGitUpstream
+	273, // 339: remote.v1.WsGitStatusResult.entries:type_name -> remote.v1.WsGitEntry
+	39,  // 340: remote.v1.WsGitDiff.source:type_name -> remote.v1.WsGitDiffSource
+	223, // 341: remote.v1.WsGitDiffResult.file:type_name -> remote.v1.GitFileChange
+	284, // 342: remote.v1.WsGitCommitResult.commit:type_name -> remote.v1.WsGitLogEntry
+	287, // 343: remote.v1.WsGitBranchesResult.local:type_name -> remote.v1.WsGitBranch
+	284, // 344: remote.v1.WsGitLogResult.commits:type_name -> remote.v1.WsGitLogEntry
+	273, // 345: remote.v1.WsGitBranchCompareResult.files:type_name -> remote.v1.WsGitEntry
+	307, // 346: remote.v1.UsageReport.shape:type_name -> remote.v1.UsageShape
+	306, // 347: remote.v1.UsageReport.days:type_name -> remote.v1.UsageDay
+	308, // 348: remote.v1.UsageReport.suggestions:type_name -> remote.v1.UsageSuggestion
+	309, // 349: remote.v1.UsageReport.quota:type_name -> remote.v1.UsageQuotaPoint
+	304, // 350: remote.v1.UsageReport.model_days:type_name -> remote.v1.UsageModelDay
+	305, // 351: remote.v1.UsageReport.sessions:type_name -> remote.v1.UsageSession
+	303, // 352: remote.v1.UsageReport.work:type_name -> remote.v1.UsageWorkDay
+	40,  // 353: remote.v1.UsageSuggestion.rule:type_name -> remote.v1.UsageRule
+	149, // 354: remote.v1.UsageQuotaPoint.five_hour:type_name -> remote.v1.RateWindow
+	149, // 355: remote.v1.UsageQuotaPoint.seven_day:type_name -> remote.v1.RateWindow
+	314, // 356: remote.v1.UsageSettingsSet.rules:type_name -> remote.v1.UsageRuleSwitch
+	314, // 357: remote.v1.UsageSettings.rules:type_name -> remote.v1.UsageRuleSwitch
+	313, // 358: remote.v1.UsageSettings.ops_digest:type_name -> remote.v1.UsageOpsDigest
+	40,  // 359: remote.v1.UsageRuleSwitch.rule:type_name -> remote.v1.UsageRule
+	319, // 360: remote.v1.OfficeSnapshot.state:type_name -> remote.v1.OfficeState
+	328, // 361: remote.v1.OfficeEvents.events:type_name -> remote.v1.OfficeEvent
+	325, // 362: remote.v1.OfficeState.actors:type_name -> remote.v1.OfficeActor
+	321, // 363: remote.v1.OfficeState.session:type_name -> remote.v1.OfficeSession
+	320, // 364: remote.v1.OfficeState.residents:type_name -> remote.v1.OfficeResident
+	322, // 365: remote.v1.OfficeSession.todo:type_name -> remote.v1.OfficeTodoCounts
+	323, // 366: remote.v1.OfficeSession.usage:type_name -> remote.v1.OfficeUsage
+	324, // 367: remote.v1.OfficeSession.checks:type_name -> remote.v1.OfficeChecks
+	41,  // 368: remote.v1.OfficeActor.role:type_name -> remote.v1.OfficeRole
+	42,  // 369: remote.v1.OfficeActor.state:type_name -> remote.v1.OfficeActorState
+	327, // 370: remote.v1.OfficeActor.activity:type_name -> remote.v1.OfficeActivity
+	326, // 371: remote.v1.OfficeActor.service:type_name -> remote.v1.OfficeService
+	45,  // 372: remote.v1.OfficeService.kind:type_name -> remote.v1.OfficeServiceKind
+	43,  // 373: remote.v1.OfficeActivity.group:type_name -> remote.v1.OfficeAnimGroup
+	44,  // 374: remote.v1.OfficeActivity.room:type_name -> remote.v1.OfficeRoom
+	325, // 375: remote.v1.OfficeEvent.actor_enter:type_name -> remote.v1.OfficeActor
+	325, // 376: remote.v1.OfficeEvent.actor_update:type_name -> remote.v1.OfficeActor
+	329, // 377: remote.v1.OfficeEvent.actor_leave:type_name -> remote.v1.OfficeActorLeave
+	330, // 378: remote.v1.OfficeEvent.activity_start:type_name -> remote.v1.OfficeActivityStart
+	331, // 379: remote.v1.OfficeEvent.activity_end:type_name -> remote.v1.OfficeActivityEnd
+	332, // 380: remote.v1.OfficeEvent.turn_start:type_name -> remote.v1.OfficeTurnStart
+	333, // 381: remote.v1.OfficeEvent.approval:type_name -> remote.v1.OfficeApproval
+	321, // 382: remote.v1.OfficeEvent.session:type_name -> remote.v1.OfficeSession
+	327, // 383: remote.v1.OfficeActivityStart.activity:type_name -> remote.v1.OfficeActivity
+	46,  // 384: remote.v1.OfficeApproval.state:type_name -> remote.v1.OfficeApprovalState
+	345, // 385: remote.v1.ObservatorySessionListResult.sessions:type_name -> remote.v1.ObservatorySessionInfo
+	341, // 386: remote.v1.ObservatorySnapshot.session:type_name -> remote.v1.ObservatorySessionState
+	347, // 387: remote.v1.ObservatorySnapshot.events:type_name -> remote.v1.ObservatoryEvent
+	347, // 388: remote.v1.ObservatoryEvents.events:type_name -> remote.v1.ObservatoryEvent
+	347, // 389: remote.v1.ObservatoryEarlierResult.events:type_name -> remote.v1.ObservatoryEvent
+	345, // 390: remote.v1.ObservatorySessionState.info:type_name -> remote.v1.ObservatorySessionInfo
+	346, // 391: remote.v1.ObservatorySessionState.totals:type_name -> remote.v1.ObservatorySessionTotals
+	342, // 392: remote.v1.ObservatorySessionState.live:type_name -> remote.v1.ObservatoryLiveState
+	47,  // 393: remote.v1.ObservatoryLiveState.core:type_name -> remote.v1.ObservatoryCoreState
+	344, // 394: remote.v1.ObservatoryLiveState.running:type_name -> remote.v1.ObservatoryStationCount
+	343, // 395: remote.v1.ObservatoryLiveState.subagents:type_name -> remote.v1.ObservatoryRunningSubagent
+	48,  // 396: remote.v1.ObservatorySessionInfo.source:type_name -> remote.v1.ObservatorySessionSource
+	348, // 397: remote.v1.ObservatoryEvent.prompt:type_name -> remote.v1.ObservatoryPrompt
+	349, // 398: remote.v1.ObservatoryEvent.tool_call:type_name -> remote.v1.ObservatoryToolCall
+	350, // 399: remote.v1.ObservatoryEvent.subagent:type_name -> remote.v1.ObservatorySubagent
+	351, // 400: remote.v1.ObservatoryEvent.api_request:type_name -> remote.v1.ObservatoryApiRequest
+	352, // 401: remote.v1.ObservatoryEvent.instruction_loaded:type_name -> remote.v1.ObservatoryInstructionLoaded
+	353, // 402: remote.v1.ObservatoryEvent.git_op:type_name -> remote.v1.ObservatoryGitOp
+	354, // 403: remote.v1.ObservatoryEvent.session_event:type_name -> remote.v1.ObservatorySessionEvent
+	341, // 404: remote.v1.ObservatoryEvent.session:type_name -> remote.v1.ObservatorySessionState
+	355, // 405: remote.v1.ObservatoryEvent.bottleneck:type_name -> remote.v1.ObservatoryBottleneck
+	49,  // 406: remote.v1.ObservatoryContentResult.state:type_name -> remote.v1.ObservatoryContentState
+	360, // 407: remote.v1.ObservatoryStationResult.numbers:type_name -> remote.v1.ObservatoryStationNumbers
+	361, // 408: remote.v1.ObservatoryStationResult.parts:type_name -> remote.v1.ObservatoryStationPart
+	347, // 409: remote.v1.ObservatoryStationResult.slowest:type_name -> remote.v1.ObservatoryEvent
+	347, // 410: remote.v1.ObservatoryStationResult.recent:type_name -> remote.v1.ObservatoryEvent
+	362, // 411: remote.v1.ObservatoryStationResult.previous:type_name -> remote.v1.ObservatoryStationPrevious
+	355, // 412: remote.v1.ObservatoryStationResult.bottlenecks:type_name -> remote.v1.ObservatoryBottleneck
+	360, // 413: remote.v1.ObservatoryStationPart.numbers:type_name -> remote.v1.ObservatoryStationNumbers
+	360, // 414: remote.v1.ObservatoryStationPrevious.numbers:type_name -> remote.v1.ObservatoryStationNumbers
+	50,  // 415: remote.v1.ChatAccessSettings.scope:type_name -> remote.v1.ChatAccessScope
+	51,  // 416: remote.v1.ChatAccessSettings.action:type_name -> remote.v1.ChatAccessAction
+	50,  // 417: remote.v1.ChatAccessProvider.scopes:type_name -> remote.v1.ChatAccessScope
+	51,  // 418: remote.v1.ChatAccessProvider.actions:type_name -> remote.v1.ChatAccessAction
+	363, // 419: remote.v1.ChatAccessSet.settings:type_name -> remote.v1.ChatAccessSettings
+	363, // 420: remote.v1.ChatAccessState.settings:type_name -> remote.v1.ChatAccessSettings
+	364, // 421: remote.v1.ChatAccessState.providers:type_name -> remote.v1.ChatAccessProvider
+	422, // [422:422] is the sub-list for method output_type
+	422, // [422:422] is the sub-list for method input_type
+	422, // [422:422] is the sub-list for extension type_name
+	422, // [422:422] is the sub-list for extension extendee
+	0,   // [0:422] is the sub-list for field type_name
 }
 
 func init() { file_remote_v1_remote_proto_init() }
@@ -33257,6 +33756,9 @@ func file_remote_v1_remote_proto_init() {
 		(*Frame_ContactSuggest)(nil),
 		(*Frame_ContactSuggestState)(nil),
 		(*Frame_CaptureShortcut)(nil),
+		(*Frame_ChatAccessGet)(nil),
+		(*Frame_ChatAccessSet)(nil),
+		(*Frame_ChatAccessState)(nil),
 	}
 	file_remote_v1_remote_proto_msgTypes[25].OneofWrappers = []any{
 		(*ThreadRespond_Decision)(nil),
@@ -33322,8 +33824,8 @@ func file_remote_v1_remote_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_remote_v1_remote_proto_rawDesc), len(file_remote_v1_remote_proto_rawDesc)),
-			NumEnums:      50,
-			NumMessages:   314,
+			NumEnums:      52,
+			NumMessages:   319,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

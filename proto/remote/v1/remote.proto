@@ -409,6 +409,15 @@ message Frame {
     // A → B: an open Chat holds (or lets go) its screenshot shortcut on this
     // machine, from any app (CaptureInfo.chat_shortcut). Answered with Ack.
     CaptureShortcut capture_shortcut = 214;
+    // What the AI sessions of Chat conversations may do on this machine (tunelo
+    // with chat access): see "chat access" below. An older tunelo answers these
+    // with ERROR_REASON_UNSUPPORTED_REQUEST.
+    // A → B, answered with ChatAccessState
+    ChatAccessGet chat_access_get = 215;
+    // A → B, answered with ChatAccessState
+    ChatAccessSet chat_access_set = 216;
+    // B → A: the answer, and unasked to every connected device when the setting changes.
+    ChatAccessState chat_access_state = 217;
   }
 }
 
@@ -5147,4 +5156,62 @@ message ObservatoryStationPrevious {
   string session_id = 1;
   int64 started_at = 2;
   ObservatoryStationNumbers numbers = 3;
+}
+
+// --- chat access --------------------------------------------------------------
+//
+// The machine's owner sets how far the AI session of a Chat conversation sees
+// this machine and what it may do there. A chat can only narrow this (the
+// machine checks), and the AI program, the system and a chat that pushes its
+// messages into a session can narrow it further. The setting lives on the
+// machine, in its config, and never goes to the server.
+
+enum ChatAccessScope {
+  CHAT_ACCESS_SCOPE_UNSPECIFIED = 0;
+  // Nothing of the machine: no skills, rules, memory or settings of its own.
+  CHAT_ACCESS_SCOPE_CHAT_ONLY = 1;
+  // The listed folders.
+  CHAT_ACCESS_SCOPE_FOLDERS = 2;
+  CHAT_ACCESS_SCOPE_MACHINE = 3;
+}
+
+enum ChatAccessAction {
+  CHAT_ACCESS_ACTION_UNSPECIFIED = 0;
+  CHAT_ACCESS_ACTION_READ_ONLY = 1;
+  // Asks before changing, running a command or using the network.
+  CHAT_ACCESS_ACTION_ASK = 2;
+  CHAT_ACCESS_ACTION_FREE = 3;
+}
+
+message ChatAccessSettings {
+  ChatAccessScope scope = 1;
+  ChatAccessAction action = 2;
+  // Used when the scope is folders; absolute paths.
+  repeated string folders = 3;
+  // MCP servers of the machine that are switched on, by name.
+  repeated string mcp = 4;
+  // Folders the owner added to the ones that are always closed.
+  repeated string blocked_folders = 5;
+}
+
+// What one AI program can keep; a level it cannot keep is not offered.
+message ChatAccessProvider {
+  string provider = 1;
+  repeated ChatAccessScope scopes = 2;
+  repeated ChatAccessAction actions = 3;
+}
+
+message ChatAccessGet {}
+
+message ChatAccessSet {
+  ChatAccessSettings settings = 1;
+}
+
+message ChatAccessState {
+  ChatAccessSettings settings = 1;
+  repeated ChatAccessProvider providers = 2;
+  // A command can be fenced in by the system here (macOS sandbox).
+  bool sandbox_available = 3;
+  // Node's process.platform of the machine.
+  string platform = 4;
 }

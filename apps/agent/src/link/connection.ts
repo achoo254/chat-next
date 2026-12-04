@@ -60,6 +60,7 @@ import type { ReplyAssistant } from "../reply-assistant/analyze-handler.ts";
 import { chatAnalyzeStateBody, contactSuggestStateBody, wireId } from "../reply-assistant/reply-wire.ts";
 import { CHAT_HOTKEY, type CapturePiece, type CaptureService } from "../capture/capture-service.ts";
 import { captureLangOf } from "../capture/capture-settings.ts";
+import { chatAccessStateBody, settingsFromWire } from "../chat-access/access-wire.ts";
 import { chatInboxStateBody } from "../chat-inbox/inbox-wire.ts";
 import { CLAUDE_PROVIDER_ID } from "../providers/claude/accounts/paths.ts";
 import { ReportRangeError } from "../usage/report.ts";
@@ -117,6 +118,11 @@ export type LinkContext = {
   observatory?: Pick<ObservatoryHub, "listSessions" | "watch" | "unwatch" | "forget" | "earlier" | "content" | "station">;
   /** Chats whose new messages go into their AI session (ChatInboxList and the requests beside it); absent where the machine has none (tests). */
   chatInbox?: Pick<ChatInbox, "list" | "set" | "remove">;
+  /** What the AI sessions of Chat conversations may do on this machine (ChatAccessGet, ChatAccessSet); absent where the machine has none (tests). */
+  chatAccess?: {
+    set: (input: ReturnType<typeof settingsFromWire>) => unknown;
+    state: () => ReturnType<typeof chatAccessStateBody>;
+  };
   /** The composer's quick writes to the Knowledge Base and Hành Trình (QuickWrite); absent where the machine has no MCP host (tests). */
   quickWrite?: Pick<QuickWriter, "write" | "undo">;
   /** The reply assistant's analyses and role guesses (ChatAnalyze, ContactSuggest); absent where the machine has no MCP host (tests). */
@@ -1014,6 +1020,19 @@ export class Connection {
           return this.captureFrame(id, b.value.requestId, b.value.lang);
         case "captureShortcut":
           return this.captureShortcutFrame(id, b.value.requestId, b.value.hotkey, b.value.lang);
+        case "chatAccessGet":
+        case "chatAccessSet": {
+          const access = this.ctx.chatAccess;
+          if (!access) return this.send(id, { case: "error", value: refusal("this machine keeps no chat access setting", ErrorReason.UNSUPPORTED_REQUEST) });
+          if (b.case === "chatAccessSet") {
+            try {
+              access.set(settingsFromWire(b.value.settings));
+            } catch (err) {
+              return this.send(id, { case: "error", value: refusal(err instanceof Error ? err.message : "the setting was refused", ErrorReason.PERMISSION_MODE_NOT_ALLOWED) });
+            }
+          }
+          return this.send(id, { case: "chatAccessState", value: access.state() });
+        }
         case "chatInboxList":
         case "chatInboxSet":
         case "chatInboxRemove": {

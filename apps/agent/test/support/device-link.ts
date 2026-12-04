@@ -43,6 +43,7 @@ export async function pairedDevice(ctx: {
   advisorAuto?: { available: () => boolean; set: (on: boolean, device: string) => void };
   machineInfo?: () => Promise<MachineInfo>;
   chatInbox?: LinkContext["chatInbox"];
+  chatAccess?: LinkContext["chatAccess"];
 }): Promise<DeviceLink> {
   const machineKey = await generateKeyPair(true);
   const device = await generateKeyPair();
@@ -70,6 +71,7 @@ export async function pairedDevice(ctx: {
       ...(ctx.onAdvisorKey ? { onAdvisorKey: ctx.onAdvisorKey } : {}),
       ...(ctx.advisorAuto ? { advisorAuto: ctx.advisorAuto } : {}),
       ...(ctx.chatInbox ? { chatInbox: ctx.chatInbox } : {}),
+      ...(ctx.chatAccess ? { chatAccess: ctx.chatAccess } : {}),
       machineKey: () => machineKey,
       trust: new DeviceTrust({ config: ctx.config }),
       machineInfo:
