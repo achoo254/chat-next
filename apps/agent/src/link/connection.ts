@@ -1030,7 +1030,9 @@ export class Connection {
           if (!access) return this.send(id, { case: "error", value: refusal("this machine keeps no chat access setting", ErrorReason.UNSUPPORTED_REQUEST) });
           if (b.case === "chatAccessSet") {
             try {
-              access.set(settingsFromWire(b.value.settings));
+              const next = settingsFromWire(b.value.settings);
+              access.set(next);
+              this.ctx.audit.write({ device: this.device, action: "chat_access", path: "", detail: `scope:${next.scope} action:${next.action}` });
             } catch (err) {
               return this.send(id, { case: "error", value: refusal(err instanceof Error ? err.message : "the setting was refused", ErrorReason.PERMISSION_MODE_NOT_ALLOWED) });
             }

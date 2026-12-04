@@ -40,6 +40,9 @@ const norm = (p: string) => {
   return caseless ? r.toLowerCase() : r;
 };
 
+/** A path as the sensitive check compares it: symlinks and ".." resolved, and lower case where the file system ignores case. */
+export const canonicalPath = norm;
+
 export function createSensitiveCheck(opts: SensitiveOptions = {}) {
   const home = opts.home ?? homedir();
   const root = parse(resolve(home)).root;

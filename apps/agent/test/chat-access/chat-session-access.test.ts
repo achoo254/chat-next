@@ -124,6 +124,37 @@ describe("a chat session's access", () => {
 		await expect(narrow.open(3n, inside)).rejects.toThrow(/outside what the machine gives/);
 	});
 
+	test("a repo tied before the access got narrower is checked again: the next message is refused, not run on the repo", async () => {
+		const repo = tempDir("repo-tied-");
+		const s = setup(machine({ folders: [repo] }));
+		const thread = await s.open(1n, repo);
+		await until(s.core, thread.id, (i) => byCase(i, "turn").some((x) => x.body.value.state === TurnState.COMPLETED));
+		const starts = s.provider.log.starts.length;
+		s.set(machine({ scope: "chat-only" }));
+		await s.core.applyChatAccess();
+		await expect(s.core.send(thread.id, "again", "m2")).rejects.toThrow(/outside what this machine gives/);
+		expect(s.provider.log.starts).toHaveLength(starts);
+	});
+
+	test("a folder the owner closes stops the session that is open, even though the rest of its access is the same", async () => {
+		const blocked: string[] = [];
+		const provider = fakeProvider("claude");
+		const { core } = makeCore([provider], {
+			more: {
+				isKnownFolder: () => true,
+				isTrusted: () => true,
+				chatAccess: (id) => ({ access: effectiveAccess({ machine: machine(), provider: providerLimits(id), sandboxAvailable: false, platform: "linux" }), blocked: [...blocked] }),
+			},
+		});
+		stops.push(() => core.stop());
+		const thread = await core.create({ provider: "claude", model: "", dir: "", text: "hi", consent, device: "phone", chat: { chatId: 9n, title: "T", app: "", memoryOff: false } });
+		blocked.push("/work/a/private");
+		await core.applyChatAccess();
+		expect(provider.log.closed).toBe(1);
+		await core.send(thread.id, "again", "m2");
+		expect(provider.log.policies?.at(-1)?.chatAccess?.blocked).toEqual(["/work/a/private"]);
+	});
+
 	test("the repo's own settings load only where the owner chose, in a repo, not in the narrowest scope and not while the chat pushes messages", async () => {
 		const repo = tempDir("repo-cfg-");
 		const own = setup(machine({ folders: [repo] }));

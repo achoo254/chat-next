@@ -67,3 +67,39 @@ describe("sessionGateDecision", () => {
 		expect(decide("Write", { file_path: "/work/a/notes.md" }, g)).toBeUndefined();
 	});
 });
+
+describe("sessionGateDecision: what the review found", () => {
+	const dirs = ["/work/a"];
+	const closed = ["/work/a/private"];
+	test("a search from above a closed folder is refused, and a glob that names the closed folder too", () => {
+		const g = { dirs, blocked: closed, action: "ask" } as const;
+		expect(decide("Grep", { path: "/work/a", pattern: "." }, g)).toBe("deny");
+		expect(decide("Grep", { pattern: "x", glob: "private/**" }, { ...g, cwd: "/work/a" })).toBe("deny");
+		expect(decide("Glob", { pattern: "private/**", path: "/work/a" }, g)).toBe("deny");
+		expect(decide("Glob", { pattern: "/work/a/private/*" }, g)).toBe("deny");
+		expect(decide("Grep", { path: "/work/a/src", pattern: "." }, g)).toBeUndefined();
+		expect(decide("Grep", { pattern: "private" }, { ...g, cwd: "/work/a/src" })).toBeUndefined();
+	});
+	test("a closed folder is closed by another spelling of its path, and in a command", () => {
+		const g = { dirs, blocked: closed, action: "free", scope: "machine" } as const;
+		expect(decide("Read", { file_path: "/work/a/x/../private/k" }, g)).toBe("deny");
+		expect(decide("Bash", { command: "cd /work/a && cat private/k" }, g)).toBe("deny");
+		expect(decide("Bash", { command: "cat /work/a/private/k" }, g)).toBe("deny");
+		expect(decide("Bash", { command: "cat /work/a/readme" }, g)).toBeUndefined();
+	});
+	test("a tool the gate has not heard of is closed to read only and asked about otherwise", () => {
+		expect(decide("SomeNewTool", {}, { action: "read-only" })).toBe("deny");
+		expect(decide("PowerShell", { command: "dir" }, { action: "read-only" })).toBe("deny");
+		expect(decide("SomeNewTool", {}, { action: "ask" })).toBe("ask");
+		expect(decide("ToolSearch", {}, { action: "read-only" })).toBeUndefined();
+		expect(decide("Agent", {}, { action: "ask" })).toBeUndefined();
+		expect(decide("SomeNewTool", {}, { action: "free", scope: "machine" })).toBeUndefined();
+	});
+});
+
+test("a command that moves into a closed folder first is refused", () => {
+	const g = { dirs: ["/work/a"], blocked: ["/work/a/private"], action: "free", scope: "machine" } as const;
+	expect(decide("Bash", { command: "cd /work/a/private && cat k" }, { ...g, cwd: "/work/a" })).toBe("deny");
+	expect(decide("Bash", { command: "cd private && cat k" }, { ...g, cwd: "/work/a" })).toBe("deny");
+	expect(decide("Bash", { command: "cd src && cat k" }, { ...g, cwd: "/work/a" })).toBeUndefined();
+});

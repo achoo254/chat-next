@@ -308,6 +308,8 @@ type Thread = {
   /** The access a chat conversation's open session started with, as a key: another one means it opens again. */
   accessKey?: string;
   access?: EffectiveAccess;
+  /** The folders closed to that session, as it started with them. */
+  accessBlocked?: readonly string[];
   /**
    * The thread's last terminal, now ended: when it started its CLI
    * (ThreadMeta.terminal.startedAt) and when it ended (Unix ms). For
@@ -1406,10 +1408,7 @@ export class AgentCore {
   private assertChatRepo(provider: AgentProvider, chatId: string, dir: string): void {
     const grant = this.opts.chatAccess?.(provider.id, chatId);
     if (!grant || dir === this.chatFolder(chatId)) return;
-    const { access, blocked } = grant;
-    const inside = (list: readonly string[]) => list.some((f) => within(dir, f));
-    const outside = !access.runnable || access.scope === "chat-only" || (access.scope === "folders" && !inside(access.folders)) || inside(blocked);
-    if (outside) throw new AgentError(ErrorCode.INVALID, "this folder is outside what the machine gives a chat's assistant", { reason: ErrorReason.PATH_OUTSIDE_FOLDER, subject: dir });
+    if (repoOutsideGrant(grant, dir)) throw new AgentError(ErrorCode.INVALID, "this folder is outside what the machine gives a chat's assistant", { reason: ErrorReason.PATH_OUTSIDE_FOLDER, subject: dir });
   }
 
   /** The folder of tunelo's own a chat's AI session works in, made (owner only) when missing. */
@@ -1827,7 +1826,7 @@ export class AgentCore {
     if (!t.meta.title) t.meta.title = firstLine(text);
     // Turns typed elsewhere since come first; an open session opens again so the AI reads them.
     // It also opens again when its folder's level changed while it ran a turn.
-    if (!t.running && (this.syncHistory(t) > 0 || t.projectLoaded !== this.loadsProject(t) || this.accessStale(t)) && t.session) await this.park(t);
+    if (!t.running && (this.syncHistory(t) > 0 || t.projectLoaded !== this.wantsProject(t) || this.accessStale(t)) && t.session) await this.park(t);
     const attachments = (prepared?.attachments ?? []).map((a) => ({ ...a, size: BigInt(a.size) }));
     this.put(t, `user:${randomUUID()}`, { case: "text", value: { role: Role.USER, text, clientMsgId, attachments } });
     const images = prepared?.images ?? [];
@@ -2687,6 +2686,12 @@ export class AgentCore {
     return t.meta.dir !== this.chatFolder(t.meta.chatId) && this.loadsProject(t);
   }
 
+  /** Whether the next session of the thread loads its folder's settings: a chat's session by the chat's own rules. */
+  private wantsProject(t: Thread): boolean {
+    const grant = t.meta.chatId !== undefined && t.meta.kind !== "advisor" ? this.opts.chatAccess?.(t.meta.provider, t.meta.chatId) : undefined;
+    return grant ? this.chatLoadsProject(t, grant.access) : this.loadsProject(t);
+  }
+
   /** A chat conversation's open session started with access that is not what the machine gives it now. */
   private accessStale(t: Thread): boolean {
     if (t.meta.chatId === undefined || !this.opts.chatAccess || t.accessKey === undefined) return false;
@@ -2702,12 +2707,13 @@ export class AgentCore {
     if (!this.opts.chatAccess) return;
     for (const t of this.threads.values()) {
       if (t.deleted || t.meta.chatId === undefined || t.meta.kind === "advisor" || !this.accessStale(t)) continue;
-      const next = this.opts.chatAccess(t.meta.provider, t.meta.chatId ?? "").access;
+      const grant = this.opts.chatAccess(t.meta.provider, t.meta.chatId ?? "");
+      const next = grant.access;
       if (t.meta.sessionRules?.length) {
         delete t.meta.sessionRules;
         this.saveMeta(t);
       }
-      if (t.session && (t.access === undefined || accessNarrowed(t.access, next))) {
+      if (t.session && (t.access === undefined || accessNarrowed(t.access, next, t.accessBlocked ?? [], grant.blocked))) {
         this.cancelPending(t);
         this.cancelReasks(t);
         t.outbox = [];
@@ -2745,11 +2751,20 @@ export class AgentCore {
       this.endTurn(t, TurnState.FAILED, 0);
       throw new AgentError(ErrorCode.PROVIDER_UNAVAILABLE, message, { reason: ErrorReason.AI_START_FAILED, subject: provider.id });
     }
+    // The repo it works in is checked again at every opening, not only when it was tied: the access may be narrower now.
+    if (chatGrant && t.meta.chatId !== undefined && t.meta.dir !== this.chatFolder(t.meta.chatId) && repoOutsideGrant(chatGrant, t.meta.dir)) {
+      const message = "the folder this chat's assistant works in is outside what this machine gives a chat now: put the repo away or give the access back";
+      this.put(t, `error:${randomUUID()}`, { case: "error", value: { message } });
+      this.endTurn(t, TurnState.FAILED, 0);
+      throw new AgentError(ErrorCode.INVALID, message, { reason: ErrorReason.PATH_OUTSIDE_FOLDER, subject: t.meta.dir });
+    }
     if (chatGrant) {
       t.access = chatGrant.access;
+      t.accessBlocked = chatGrant.blocked;
       t.accessKey = accessKeyOf(chatGrant);
     } else {
       delete t.access;
+      delete t.accessBlocked;
       delete t.accessKey;
     }
     // An Advisor thread's session: read only, on none of the folder's settings, no mode or rule of the user's (advisor-guard.ts).
@@ -3586,7 +3601,7 @@ export class AgentCore {
     for (const [t, was] of before) {
       if (t.deleted) continue;
       const idle = t.session !== undefined && !t.running && !t.starting && !t.switching && t.pending.size === 0;
-      if (idle && t.projectLoaded !== this.loadsProject(t)) await this.park(t);
+      if (idle && t.projectLoaded !== this.wantsProject(t)) await this.park(t);
       if (this.threadProjectConfig(t) === was) continue;
       this.announce(t);
       // Closed, its last session's commands are the old level's: devices get the folder's commands at the new level
@@ -4259,16 +4274,25 @@ function advisorKindOf(input: string): string {
   }
 }
 
-/** The access a session started with, as text: two sessions with the same key were given the same. */
-function accessKeyOf(grant: { access: EffectiveAccess; blocked: readonly string[] }): string {
-  const { runnable, scope, action, folders, mcp } = grant.access;
-  return JSON.stringify([runnable, scope, action, [...folders].sort(), [...mcp].sort(), [...grant.blocked].sort()]);
+/** Whether a repo is not one the machine gives a chat's session: never in the narrowest scope, in the listed folders when the scope is folders, and not a closed one. */
+function repoOutsideGrant(grant: { access: EffectiveAccess; blocked: readonly string[] }, dir: string): boolean {
+  const { access, blocked } = grant;
+  const inside = (list: readonly string[]) => list.some((f) => within(dir, f));
+  return !access.runnable || access.scope === "chat-only" || (access.scope === "folders" && !inside(access.folders)) || inside(blocked);
 }
 
-/** Whether `next` lets a session do less than `before` did. */
-function accessNarrowed(before: EffectiveAccess, next: EffectiveAccess): boolean {
+/** The access a session started with, as text: two sessions with the same key were given the same. */
+function accessKeyOf(grant: { access: EffectiveAccess; blocked: readonly string[] }): string {
+  const { runnable, scope, action, folders, mcp, pushesMessages } = grant.access;
+  return JSON.stringify([runnable, scope, action, [...folders].sort(), [...mcp].sort(), [...grant.blocked].sort(), pushesMessages]);
+}
+
+/** Whether `next` lets a session do less than `before` did (closed folders count: one added narrows it). */
+function accessNarrowed(before: EffectiveAccess, next: EffectiveAccess, blockedBefore: readonly string[], blockedNext: readonly string[]): boolean {
   if (!next.runnable) return true;
   if (SCOPES.indexOf(next.scope) < SCOPES.indexOf(before.scope) || ACTIONS.indexOf(next.action) < ACTIONS.indexOf(before.action)) return true;
+  if (next.pushesMessages && !before.pushesMessages) return true;
+  if (blockedNext.some((dir) => !blockedBefore.includes(dir))) return true;
   return before.mcp.some((name) => !next.mcp.includes(name)) || before.folders.some((dir) => !next.folders.includes(dir));
 }
 
