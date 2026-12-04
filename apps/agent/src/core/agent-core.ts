@@ -1,6 +1,7 @@
 // The agent core: threads (chat windows), their AI sessions, the journal,
 // permission prompts, the session limit and idle parking. Knows nothing about
 // the network or which AI runs; adapters plug in through AgentProvider.
+import { ACTIONS, type EffectiveAccess, SCOPES } from "../chat-access/effective-access.ts";
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
@@ -304,6 +305,9 @@ type Thread = {
   activity?: TurnActivity;
   /** Whether the open session loaded the folder's project configuration (meaningful only while it is open). */
   projectLoaded?: boolean;
+  /** The access a chat conversation's open session started with, as a key: another one means it opens again. */
+  accessKey?: string;
+  access?: EffectiveAccess;
   /**
    * The thread's last terminal, now ended: when it started its CLI
    * (ThreadMeta.terminal.startedAt) and when it ended (Unix ms). For
@@ -475,6 +479,12 @@ export type CoreOptions = {
    * Throws when it cannot tell.
    */
   sessionAccount?: (provider: string) => { id: string; scope?: AccountScopeRef };
+  /**
+   * What the machine's owner lets a Chat conversation's AI session do on this machine (chat-access/): the layers of
+   * the machine setting and the AI worked out into one answer, and the folders the owner closed. Unset: a chat's
+   * session keeps the machine's own mode and settings, as before the owner could set anything.
+   */
+  chatAccess?: (provider: string) => { access: EffectiveAccess; blocked: readonly string[] };
   /** The picked account of an AI, only looked up (for checking its sign-in). Throws when it cannot tell. */
   selectedScope?: (provider: string) => AccountScopeRef | undefined;
   /**
@@ -1792,7 +1802,7 @@ export class AgentCore {
     if (!t.meta.title) t.meta.title = firstLine(text);
     // Turns typed elsewhere since come first; an open session opens again so the AI reads them.
     // It also opens again when its folder's level changed while it ran a turn.
-    if (!t.running && (this.syncHistory(t) > 0 || t.projectLoaded !== this.loadsProject(t)) && t.session) await this.park(t);
+    if (!t.running && (this.syncHistory(t) > 0 || t.projectLoaded !== this.loadsProject(t) || this.accessStale(t)) && t.session) await this.park(t);
     const attachments = (prepared?.attachments ?? []).map((a) => ({ ...a, size: BigInt(a.size) }));
     this.put(t, `user:${randomUUID()}`, { case: "text", value: { role: Role.USER, text, clientMsgId, attachments } });
     const images = prepared?.images ?? [];
@@ -2540,7 +2550,8 @@ export class AgentCore {
   async setPermissionMode(threadId: string, mode: string, device: string): Promise<void> {
     const t = this.thread(threadId);
     // An Advisor thread's session reads only, whatever mode its AI would offer.
-    if (t.meta.kind === "advisor" || !this.permissionModes(t).includes(mode)) {
+    // A chat conversation's session follows the access its owner set on the machine, not a mode picked on a device.
+    if (t.meta.kind === "advisor" || (t.meta.chatId !== undefined && this.opts.chatAccess !== undefined) || !this.permissionModes(t).includes(mode)) {
       throw new AgentError(ErrorCode.INVALID, `permission mode "${mode}" is not allowed from a device`, {
         reason: ErrorReason.PERMISSION_MODE_NOT_ALLOWED,
         subject: mode,
@@ -2640,6 +2651,36 @@ export class AgentCore {
     await this.openSession(t);
   }
 
+  /** A chat conversation's open session started with access that is not what the machine gives it now. */
+  private accessStale(t: Thread): boolean {
+    if (t.meta.chatId === undefined || !this.opts.chatAccess || t.accessKey === undefined) return false;
+    return t.accessKey !== accessKeyOf(this.opts.chatAccess(t.meta.provider));
+  }
+
+  /**
+   * The machine's chat access changed: a session that now has less stops at once (its turn and background tasks end,
+   * the next message opens it on the new access); one that has more takes it from the next message (accessStale). The
+   * allow rules given "for the session" are forgotten either way.
+   */
+  async applyChatAccess(): Promise<void> {
+    if (!this.opts.chatAccess) return;
+    for (const t of this.threads.values()) {
+      if (t.deleted || t.meta.chatId === undefined || t.meta.kind === "advisor" || !this.accessStale(t)) continue;
+      const next = this.opts.chatAccess(t.meta.provider).access;
+      if (t.meta.sessionRules?.length) {
+        delete t.meta.sessionRules;
+        this.saveMeta(t);
+      }
+      if (t.session && (t.access === undefined || accessNarrowed(t.access, next))) {
+        this.cancelPending(t);
+        this.cancelReasks(t);
+        t.outbox = [];
+        await this.park(t);
+        this.touch(t);
+      }
+    }
+  }
+
   /** Opens the thread's session (resumed when it had one) on the machine's account of its AI and sends what waits. */
   private async openSession(t: Thread): Promise<void> {
     const provider = this.provider(t.meta.provider);
@@ -2660,6 +2701,21 @@ export class AgentCore {
     if (account.id) t.meta.accountId = account.id;
     else delete t.meta.accountId;
     const advisorSession = t.meta.kind === "advisor";
+    // A chat conversation's session opens on the access its owner gave it on this machine, worked out now.
+    const chatGrant = !advisorSession && t.meta.chatId !== undefined ? this.opts.chatAccess?.(provider.id) : undefined;
+    if (chatGrant && !chatGrant.access.runnable) {
+      const message = `${provider.name} cannot keep the narrowest access this machine gives a chat: the chat's assistant does not run with it`;
+      this.put(t, `error:${randomUUID()}`, { case: "error", value: { message } });
+      this.endTurn(t, TurnState.FAILED, 0);
+      throw new AgentError(ErrorCode.PROVIDER_UNAVAILABLE, message, { reason: ErrorReason.AI_START_FAILED, subject: provider.id });
+    }
+    if (chatGrant) {
+      t.access = chatGrant.access;
+      t.accessKey = accessKeyOf(chatGrant);
+    } else {
+      delete t.access;
+      delete t.accessKey;
+    }
     // An Advisor thread's session: read only, on none of the folder's settings, no mode or rule of the user's (advisor-guard.ts).
     const policy = advisorSession
       ? {
@@ -2675,14 +2731,24 @@ export class AgentCore {
         }
       : {
           dir: t.meta.dir,
-          mcpServers: this.opts.mcpServers ?? {},
-          projectSettings: this.loadsProject(t),
+          mcpServers: chatGrant ? pickServers(this.opts.mcpServers ?? {}, chatGrant.access.mcp) : (this.opts.mcpServers ?? {}),
+          projectSettings: chatGrant ? false : this.loadsProject(t),
           isSensitive: this.opts.isSensitive,
           ...(this.opts.macFolders ? { macFolders: this.opts.macFolders } : {}),
           ...(t.meta.model ? { model: t.meta.model } : {}),
           ...(t.meta.effort ? { effort: t.meta.effort } : {}),
-          ...(t.meta.permissionMode ? { permissionMode: t.meta.permissionMode } : {}),
-          ...(this.machineBypasses(t) ? { allowBypass: true } : {}),
+          ...(t.meta.permissionMode && !chatGrant ? { permissionMode: t.meta.permissionMode } : {}),
+          ...(this.machineBypasses(t) && !chatGrant ? { allowBypass: true } : {}),
+          ...(chatGrant
+            ? {
+                chatAccess: {
+                  scope: chatGrant.access.scope,
+                  action: chatGrant.access.action,
+                  dirs: chatGrant.access.scope === "machine" ? [] : [t.meta.dir, ...chatGrant.access.folders],
+                  blocked: [...chatGrant.blocked],
+                },
+              }
+            : {}),
           ...(account.scope ? { account: account.scope } : {}),
           ...(t.meta.sessionRules?.length ? { sessionRules: [...t.meta.sessionRules] } : {}),
           ...(t.meta.chatId !== undefined ? { askEveryWrite: true } : {}),
@@ -3511,6 +3577,10 @@ export class AgentCore {
   async terminalLaunch(threadId: string, opts: TerminalLaunchOptions = {}): Promise<TerminalSpec> {
     const t = this.thread(threadId);
     this.notOnAdvisor(t, "open in a terminal");
+    // A terminal runs the AI's own CLI with the machine's own settings: outside the access the owner gave a chat's session.
+    if (t.meta.chatId !== undefined && this.opts.chatAccess !== undefined) {
+      throw new AgentError(ErrorCode.INVALID, "a chat conversation's session does not open in a terminal", { reason: ErrorReason.UNSUPPORTED_REQUEST, subject: "chat" });
+    }
     const provider = this.provider(t.meta.provider);
     if (!provider.terminal) {
       throw new AgentError(ErrorCode.INVALID, `${provider.name} does not open in a terminal`, { reason: ErrorReason.UNSUPPORTED_REQUEST, subject: provider.name });
@@ -4150,4 +4220,21 @@ function advisorKindOf(input: string): string {
   } catch {
     return "";
   }
+}
+
+/** The access a session started with, as text: two sessions with the same key were given the same. */
+function accessKeyOf(grant: { access: EffectiveAccess; blocked: readonly string[] }): string {
+  const { runnable, scope, action, folders, mcp } = grant.access;
+  return JSON.stringify([runnable, scope, action, [...folders].sort(), [...mcp].sort(), [...grant.blocked].sort()]);
+}
+
+/** Whether `next` lets a session do less than `before` did. */
+function accessNarrowed(before: EffectiveAccess, next: EffectiveAccess): boolean {
+  if (!next.runnable) return true;
+  if (SCOPES.indexOf(next.scope) < SCOPES.indexOf(before.scope) || ACTIONS.indexOf(next.action) < ACTIONS.indexOf(before.action)) return true;
+  return before.mcp.some((name) => !next.mcp.includes(name)) || before.folders.some((dir) => !next.folders.includes(dir));
+}
+
+function pickServers<T>(all: Record<string, T>, names: readonly string[]): Record<string, T> {
+  return Object.fromEntries(Object.entries(all).filter(([name]) => names.includes(name)));
 }

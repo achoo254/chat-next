@@ -6,6 +6,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { TurnState } from "@achoo254/chat-proto/remote/remote";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { effectiveAccess, type MachineAccess } from "../../src/chat-access/effective-access.ts";
+import { providerLimits } from "../../src/chat-access/provider-limits.ts";
 import { createClaudeProvider } from "../../src/providers/claude/index.ts";
 import { byCase, makeCore, tempDir, until } from "../harness.ts";
 import { type FakeAnthropicApi, type ModelTurn, startFakeAnthropicApi } from "../support/fake-claude-backend.ts";
@@ -37,12 +39,20 @@ describe.skipIf(!REAL)("a chat conversation's session with the real claude", () 
 	});
 
 	/** Opens a chat's session in a folder with a secret file and an ordinary one; the scripted model then acts. */
-	async function ask(script: (work: string) => ModelTurn[], chat = true): Promise<{ bodies: string; work: string }> {
+	async function ask(script: (work: string) => ModelTurn[], chat = true, access?: Partial<MachineAccess>): Promise<{ bodies: string; work: string }> {
 		const turns: ModelTurn[] = [];
 		api = await startFakeAnthropicApi(turns);
 		vi.stubEnv("ANTHROPIC_BASE_URL", api.url);
 		const provider = createClaudeProvider({ findBinary: async () => BIN });
-		const { core, work } = makeCore([provider], { more: { isKnownFolder: () => true } });
+		const grant = access
+			? {
+					chatAccess: () => ({
+						access: effectiveAccess({ machine: { scope: "folders", action: "ask", folders: [], mcp: [], ...access }, provider: providerLimits("claude"), sandboxAvailable: false, platform: "linux" }),
+						blocked: [],
+					}),
+				}
+			: {};
+		const { core, work } = makeCore([provider], { more: { isKnownFolder: () => true, ...grant } });
 		turns.push(...script(work));
 		writeFileSync(join(work, ".env"), "SECRET_MARKER=never-shown\n");
 		writeFileSync(join(work, "notes.txt"), "ordinary-marker\n");
@@ -71,5 +81,30 @@ describe.skipIf(!REAL)("a chat conversation's session with the real claude", () 
 		const { bodies, work } = await ask((dir) => [{ tools: [{ name: "Skill", input: { skill: "hooked" } }] }, { tools: [read(dir, ".env")] }, { text: "done" }], false);
 		expect(bodies).toContain("never-shown");
 		expect(existsSync(join(work, "skill-hook"))).toBe(true);
+	});
+	test("read only: a command is refused and runs nothing, a read still goes through", async () => {
+		const { bodies, work } = await ask(
+			(dir) => [{ tools: [{ name: "Bash", input: { command: `echo ran > '${join(dir, "touched")}'` } }, { name: "Read", input: { file_path: join(dir, "notes.txt") } }] }, { text: "done" }],
+			true,
+			{ action: "read-only" },
+		);
+		expect(existsSync(join(work, "touched"))).toBe(false);
+		expect(bodies).toContain("may only read");
+		expect(bodies).toContain("ordinary-marker");
+	});
+
+	test("folders: a file outside the chat's folders stays unread even where the user's settings allow every read", async () => {
+		const outside = join(root, "outside.txt");
+		writeFileSync(outside, "outside-marker\n");
+		const { bodies } = await ask(() => [{ tools: [{ name: "Read", input: { file_path: outside } }] }, { text: "done" }], true, { scope: "folders", action: "ask" });
+		expect(bodies).toContain("outside the folders");
+		expect(bodies).not.toContain("outside-marker");
+	});
+
+	test("control: the whole machine reads the same file", async () => {
+		const outside = join(root, "outside.txt");
+		writeFileSync(outside, "outside-marker\n");
+		const { bodies } = await ask(() => [{ tools: [{ name: "Read", input: { file_path: outside } }] }, { text: "done" }], true, { scope: "machine", action: "ask" });
+		expect(bodies).toContain("outside-marker");
 	});
 });

@@ -1,0 +1,63 @@
+import { describe, expect, test } from "vitest";
+import { type SessionGate, sessionGateDecision } from "../../src/chat-access/session-gate.ts";
+
+const gate = (over: Partial<SessionGate> = {}): SessionGate => ({
+	scope: "folders",
+	action: "ask",
+	dirs: ["/data/chat/7", "/work/a"],
+	blocked: ["/work/a/private"],
+	cwd: "/data/chat/7",
+	ownMcpPrefix: "mcp__tunelo__",
+	...over,
+});
+const decide = (tool: string, input: Record<string, unknown>, over: Partial<SessionGate> = {}) => sessionGateDecision(tool, input, gate(over))?.decision;
+
+describe("sessionGateDecision", () => {
+	test("read only refuses what changes, runs or reaches out, and lets reads go", () => {
+		const g = { action: "read-only" } as const;
+		expect(decide("Write", { file_path: "/work/a/x" }, g)).toBe("deny");
+		expect(decide("Bash", { command: "ls" }, g)).toBe("deny");
+		expect(decide("WebFetch", { url: "https://example.test" }, g)).toBe("deny");
+		expect(decide("Read", { file_path: "/work/a/x" }, g)).toBeUndefined();
+		expect(decide("mcp__other__tool", {}, g)).toBe("deny");
+	});
+
+	test("asking is the floor for what changes, runs or reaches out, and for a server outside tunelo", () => {
+		expect(decide("Edit", { file_path: "/work/a/x" })).toBe("ask");
+		expect(decide("Bash", { command: "ls" })).toBe("ask");
+		expect(decide("mcp__other__tool", {})).toBe("ask");
+		expect(decide("mcp__tunelo__kb_search", {})).toBeUndefined();
+		expect(decide("Read", { file_path: "/work/a/x" })).toBeUndefined();
+	});
+
+	test("never asking asks nothing, except for a server outside tunelo", () => {
+		const g = { action: "free", scope: "machine" } as const;
+		expect(decide("Bash", { command: "ls" }, g)).toBeUndefined();
+		expect(decide("Write", { file_path: "/anywhere/x" }, g)).toBeUndefined();
+		expect(decide("mcp__other__tool", {}, g)).toBe("ask");
+	});
+
+	test("outside the chat's folders is refused by a path and by a command, relative paths count from the chat's folder", () => {
+		expect(decide("Read", { file_path: "/etc/hosts" })).toBe("deny");
+		expect(decide("Read", { file_path: "../../elsewhere" })).toBe("deny");
+		expect(decide("Read", { file_path: "notes.txt" })).toBeUndefined();
+		expect(decide("Bash", { command: "cat /etc/hosts" })).toBe("deny");
+		expect(decide("Bash", { command: "cat ~/.zshrc" })).toBe("deny");
+		expect(decide("Bash", { command: "cat ../../x" })).toBe("deny");
+		expect(decide("Bash", { command: "cat /work/a/readme.md" })).toBe("ask");
+		expect(decide("Bash", { command: "echo hi" })).toBe("ask");
+	});
+
+	test("the whole machine is not fenced to folders, only the closed ones", () => {
+		const g = { scope: "machine", action: "ask" } as const;
+		expect(decide("Read", { file_path: "/etc/hosts" }, g)).toBeUndefined();
+		expect(decide("Read", { file_path: "/work/a/private/k.txt" }, g)).toBe("deny");
+		expect(decide("Bash", { command: "cat /work/a/private/k.txt" }, g)).toBe("deny");
+	});
+
+	test("the narrowest scope reaches only the chat's own folder", () => {
+		const g = { scope: "chat-only", dirs: ["/data/chat/7"] } as const;
+		expect(decide("Read", { file_path: "/work/a/x" }, g)).toBe("deny");
+		expect(decide("Read", { file_path: "/data/chat/7/notes" }, g)).toBeUndefined();
+	});
+});

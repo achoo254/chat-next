@@ -284,6 +284,18 @@ export type SessionPolicy = {
    * to the device for approval, even in the AI's bypass mode.
    */
   askEveryWrite?: boolean;
+  /**
+   * The levels the machine's owner gave a Chat conversation's session (chat-access/effective-access.ts): how far it sees
+   * the machine and what it may do. Only with `askEveryWrite`; the adapter holds them in its own hook, not in a card.
+   */
+  chatAccess?: {
+    scope: "chat-only" | "folders" | "machine";
+    action: "read-only" | "ask" | "free";
+    /** Folders a call may name when the scope is not the whole machine (the chat's own folder first). */
+    dirs: string[];
+    /** Folders the owner closed, whatever the scope. */
+    blocked: string[];
+  };
 };
 
 export type DetectOptions = {

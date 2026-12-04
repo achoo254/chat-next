@@ -14,6 +14,8 @@ export type FakeLog = {
   machineMode?: string;
   modes?: string[];
   efforts?: string[];
+  /** The whole policy of each session started, for tests of what a session is given. */
+  policies?: SessionPolicy[];
 };
 
 export function fakeProvider(id = "fake", log: FakeLog = { starts: [], sent: [], closed: 0 }): AgentProvider & { log: FakeLog } {
@@ -40,6 +42,7 @@ export function fakeProvider(id = "fake", log: FakeLog = { starts: [], sent: [],
       return { installed: true, version: "1.0.0", loginState: "ok" };
     },
     async start({ policy, resumeId, askUser }) {
+      (log.policies ??= []).push(policy);
       log.starts.push({
         ...(resumeId ? { resumeId } : {}),
         ...(policy.model ? { model: policy.model } : {}),

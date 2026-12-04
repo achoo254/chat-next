@@ -23,6 +23,7 @@ import {
   type Settings,
   query as sdkQuery,
 } from "@anthropic-ai/claude-agent-sdk";
+import { sessionGateDecision } from "../../chat-access/session-gate.ts";
 import { SESSION_MCP_SERVER, WRITE_APPROVAL_REASON, isWriteTool, needsApproval } from "../../mcp/groups.ts";
 import { TERMINAL_ADVISOR_MCP_SERVER } from "../../mcp/session-mcp-server.ts";
 import type { SessionMcp } from "../../mcp/session-tickets.ts";
@@ -592,12 +593,23 @@ export function advisorRefusal(toolName: string, input: Record<string, unknown>,
  * PreToolUse of every tool in a Chat conversation's session: files that hold secrets by name, sensitive folders and
  * credentials in a written file or a command are refused in any permission mode (a hook's deny holds under bypass).
  */
-export function panelGuardHook(policy: Pick<SessionPolicy, "dir" | "isSensitive">): HookCallback {
+export function panelGuardHook(policy: Pick<SessionPolicy, "dir" | "isSensitive" | "chatAccess">): HookCallback {
   return async (input) => {
     if (input.hook_event_name !== "PreToolUse") return {};
     const toolInput = typeof input.tool_input === "object" && input.tool_input !== null ? (input.tool_input as Record<string, unknown>) : {};
     const why = panelGuardRefusal(input.tool_name, toolInput, { cwd: policy.dir, isSensitive: policy.isSensitive });
-    return why ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: why } } : {};
+    if (why) return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: why } };
+    const access = policy.chatAccess;
+    if (!access) return {};
+    const gated = sessionGateDecision(input.tool_name, toolInput, {
+      scope: access.scope,
+      action: access.action,
+      dirs: access.dirs,
+      blocked: access.blocked,
+      cwd: policy.dir,
+      ownMcpPrefix: `mcp__${SESSION_MCP_SERVER}__`,
+    });
+    return gated ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: gated.decision, permissionDecisionReason: gated.reason } } : {};
   };
 }
 
@@ -855,7 +867,7 @@ function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askU
     : {
         pathToClaudeCodeExecutable: program,
         cwd: policy.dir,
-        settingSources: policy.projectSettings ? ["user", "project", "local"] : ["user"],
+        settingSources: policy.chatAccess?.scope === "chat-only" ? [] : policy.projectSettings ? ["user", "project", "local"] : ["user"],
         strictMcpConfig: true,
         mcpServers: policy.sessionMcp
           ? { ...withoutTuneloMcp(policy.mcpServers), [SESSION_MCP_SERVER]: sessionMcpServer(policy.sessionMcp) }
@@ -894,6 +906,14 @@ function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askU
   // An Advisor session stays in Claude's default mode: no mode, bypass or rule from anywhere else.
   if (policy.permissionMode && !advisorSession) options.permissionMode = policy.permissionMode as PermissionMode;
   if (policy.allowBypass && !advisorSession) options.allowDangerouslySkipPermissions = true;
+  // A Chat conversation's session follows the access its owner gave it, never the machine's own mode: asking is the default
+  // even where the machine bypasses, and only "never ask" turns bypass on (the hook above still holds its closed folders).
+  if (policy.chatAccess && !advisorSession) {
+    options.permissionMode = policy.chatAccess.action === "free" ? "bypassPermissions" : "default";
+    if (policy.chatAccess.action === "free") options.allowDangerouslySkipPermissions = true;
+    else delete options.allowDangerouslySkipPermissions;
+    if (policy.chatAccess.scope === "folders") options.additionalDirectories = policy.chatAccess.dirs.filter((d) => d !== policy.dir);
+  }
   // A Chat conversation's session runs no command written in a skill's text and no hook that runs a command (a skill's own,
   // the user's, the folder's): they run outside the approval card. The SDK's callback hooks above still run.
   if (policy.askEveryWrite === true && !advisorSession) options.settings = { disableAllHooks: true, disableSkillShellExecution: true };

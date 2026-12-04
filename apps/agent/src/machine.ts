@@ -74,6 +74,8 @@ import { InboxTriage, type InboxTriageDeps } from "./chat-inbox/inbox-triage.ts"
 import { InboxStore } from "./chat-inbox/inbox-store.ts";
 import { ChatAccessStore } from "./chat-access/access-store.ts";
 import { chatAccessStateBody } from "./chat-access/access-wire.ts";
+import { effectiveAccess } from "./chat-access/effective-access.ts";
+import { providerLimits } from "./chat-access/provider-limits.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
 import { IntelItems } from "./chat-intel/intel-items.ts";
 import { flaggedDirOf } from "./chat-intel/intel-config.ts";
@@ -386,6 +388,13 @@ export class Machine {
       idleMs: c.idleMinutes * 60_000,
       onNeedsInput: (t) => this.maybePush(t),
       sessionAccount: (provider) => this.accountsOf(provider)?.sessionAccount() ?? { id: "" },
+      // No system sandbox is built yet, so never asking is not offered on macOS (effective-access.ts); what a chat that
+      // pushes its messages into a session may do is narrowed by the server's frame once that path reaches the machine.
+      chatAccess: (provider) => {
+        const settings = this.chatAccess.settings();
+        const access = effectiveAccess({ machine: settings, provider: providerLimits(provider), sandboxAvailable: false, platform: process.platform });
+        return { access, blocked: settings.blockedFolders };
+      },
       selectedScope: (provider) => this.accountsOf(provider)?.selectedScope(),
       selectedAccountId: (provider) => this.accountsOf(provider)?.selectedId(),
       accountInfo: (provider, id) => this.accountsOf(provider)?.account(id),
@@ -506,6 +515,7 @@ export class Machine {
         })
       : undefined;
     this.chatAccess.onChange(() => {
+      void this.core.applyChatAccess().catch((err: unknown) => this.log(`chat access: ${(err as Error).message}`));
       const value = this.chatAccessState();
       for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatAccessState", value });
     });
