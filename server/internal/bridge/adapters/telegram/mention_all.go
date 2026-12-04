@@ -18,8 +18,10 @@ import (
 
 const (
 	// mentionAllPerMessage is how many members one message mentions; the rest go
-	// in follow-up messages. 99 was kept on Telegram; more was not tried.
-	mentionAllPerMessage = 99
+	// in follow-up messages. 99 was kept in a small group, but a larger group's
+	// "@all" did not tag everyone, so a message carries 7 (what the working group
+	// sends) until a higher number is shown to hold there.
+	mentionAllPerMessage = 7
 	// mentionAllMark is the invisible character a member's mention lies on.
 	mentionAllMark = "\u200b"
 	// mentionAllText is the visible text of a follow-up message.

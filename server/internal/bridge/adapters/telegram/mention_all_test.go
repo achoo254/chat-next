@@ -62,14 +62,15 @@ func TestAnAllOfAFewPeopleIsOneMessageWithAMarkPerPerson(t *testing.T) {
 func TestAnAllOfManyPeopleGoesOnInFollowUps(t *testing.T) {
 	text, ents, more := expandMentionAll("@all", []bridge.Entity{{Kind: bridge.KindMentionAll, Offset: 0, Length: 4}},
 		peopleIDs(250), mentionAllPerMessage, textMax)
-	if n := len(mentionsIn(ents)); n != 99 {
-		t.Fatalf("the message mentions %d, want 99", n)
+	if n := len(mentionsIn(ents)); n != mentionAllPerMessage {
+		t.Fatalf("the message mentions %d, want %d", n, mentionAllPerMessage)
 	}
-	if text != "@all"+strings.Repeat(mentionAllMark, 99) {
+	if text != "@all"+strings.Repeat(mentionAllMark, mentionAllPerMessage) {
 		t.Fatalf("text has %d units", len(utf16.Encode([]rune(text))))
 	}
-	if len(more) != 2 || len(more[0].Entities) != 99 || len(more[1].Entities) != 52 {
-		t.Fatalf("follow-ups = %d, want 2 of 99 and 52", len(more))
+	// 250 people: 7 in the message, then 243 = 34 follow-ups of 7 and one of 5.
+	if len(more) != 35 || len(more[0].Entities) != mentionAllPerMessage || len(more[34].Entities) != 5 {
+		t.Fatalf("follow-ups = %d, want 35 (34 of %d and one of 5)", len(more), mentionAllPerMessage)
 	}
 	seen := map[string]bool{}
 	for _, e := range mentionsIn(ents) {
@@ -94,12 +95,14 @@ func TestTheOtherEntitiesOfAMessageLeaveLessRoomForMentions(t *testing.T) {
 	for i := range 9 {
 		ents = append(ents, bridge.Entity{Kind: "bold", Offset: 5 + i, Length: 1})
 	}
-	_, got, more := expandMentionAll("@all abcdefghi", ents, peopleIDs(100), mentionAllPerMessage, textMax)
-	if n := len(mentionsIn(got)); n != 90 {
-		t.Fatalf("the message mentions %d, want 90 (99 less its 9 other entities)", n)
+	// Five other entities leave room for two mentions of the seven.
+	ents = ents[:6]
+	_, got, more := expandMentionAll("@all abcde", ents, peopleIDs(10), mentionAllPerMessage, textMax)
+	if n := len(mentionsIn(got)); n != 2 {
+		t.Fatalf("the message mentions %d, want 2 (7 less its 5 other entities)", n)
 	}
-	if len(more) != 1 || len(more[0].Entities) != 10 {
-		t.Fatalf("follow-ups = %+v, want one of 10", more)
+	if len(more) != 2 || len(more[0].Entities) != 7 || len(more[1].Entities) != 1 {
+		t.Fatalf("follow-ups = %+v, want one of 7 and one of 1", more)
 	}
 }
 
@@ -110,8 +113,9 @@ func TestAnAllThatDoesNotFitTheTextLimitGoesInFollowUps(t *testing.T) {
 	if n := len(mentionsIn(got)); n != 5 {
 		t.Fatalf("the message mentions %d, want the 5 that fit", n)
 	}
-	if len(more) != 1 || len(more[0].Entities) != 15 {
-		t.Fatalf("follow-ups = %+v, want one of 15", more)
+	// The other 15 go 7, 7 and 1.
+	if len(more) != 3 || len(more[0].Entities) != 7 || len(more[2].Entities) != 1 {
+		t.Fatalf("follow-ups = %+v, want three of 7, 7 and 1", more)
 	}
 }
 
