@@ -387,7 +387,7 @@ class EditMessageRequest(TypedDict, total=False):
     text: Required[str]
     """The new text (caption of a media message; may be empty there)."""
     entities: List[Entity]
-    parse_mode: Literal["markdown", "html"]
+    parse_mode: Literal["markdown", "html", "commonmark"]
     reply_markup: ReplyMarkup
     """An inline_keyboard only; absent keeps the keyboard."""
     disable_link_preview: bool
@@ -422,7 +422,7 @@ class CopyMessageRequest(TypedDict, total=False):
     text: str
     """Replaces the text or caption; absent keeps it."""
     entities: List[Entity]
-    parse_mode: Literal["markdown", "html"]
+    parse_mode: Literal["markdown", "html", "commonmark"]
     reply_to_seq: Id
     random_id: int
 
@@ -445,7 +445,7 @@ class SendMediaRequest(TypedDict, total=False):
     text: str
     """Caption."""
     entities: List[Entity]
-    parse_mode: Literal["markdown", "html"]
+    parse_mode: Literal["markdown", "html", "commonmark"]
     reply_to_seq: Id
     random_id: int
 
@@ -459,7 +459,7 @@ class SendMediaUpload(TypedDict, total=False):
     """The file; its part's filename becomes file_name."""
     text: str
     entities: str
-    parse_mode: Literal["markdown", "html"]
+    parse_mode: Literal["markdown", "html", "commonmark"]
     reply_to_seq: Id
     random_id: int
 
@@ -473,7 +473,7 @@ class AlbumItem(TypedDict, total=False):
     """Required with attach."""
     text: str
     entities: List[Entity]
-    parse_mode: Literal["markdown", "html"]
+    parse_mode: Literal["markdown", "html", "commonmark"]
     random_id: int
 
 
@@ -582,7 +582,7 @@ class SendMessageRequest(TypedDict, total=False):
     """Up to 4096 characters after parsing."""
     entities: List[Entity]
     """Exclusive with parse_mode."""
-    parse_mode: Literal["markdown", "html"]
+    parse_mode: Literal["markdown", "html", "commonmark"]
     """See format.md."""
     reply_to_seq: Id
     reply_markup: ReplyMarkup
@@ -601,7 +601,7 @@ class BulkRequest(TypedDict, total=False):
     """Up to 4096 characters after parsing."""
     entities: List[Entity]
     """Exclusive with parse_mode."""
-    parse_mode: Literal["markdown", "html"]
+    parse_mode: Literal["markdown", "html", "commonmark"]
     """See format.md."""
     reply_markup: ReplyMarkup
     disable_link_preview: bool
@@ -642,7 +642,7 @@ class InlineQueryResult(TypedDict, total=False):
     """The caption of a photo, video or document."""
     entities: List[Entity]
     """Of text or caption; exclusive with parse_mode."""
-    parse_mode: Literal["markdown", "html"]
+    parse_mode: Literal["markdown", "html", "commonmark"]
     reply_markup: ReplyMarkup
     """An inline keyboard of URL buttons only."""
     disable_link_preview: bool
@@ -718,7 +718,7 @@ class GeneratedMethods:
         text: str,
         topic_id: Optional[Id] = None,
         entities: Optional[List[Entity]] = None,
-        parse_mode: Optional[Literal["markdown", "html"]] = None,
+        parse_mode: Optional[Literal["markdown", "html", "commonmark"]] = None,
         reply_to_seq: Optional[Id] = None,
         reply_markup: Optional[ReplyMarkup] = None,
         random_id: Optional[int] = None,
@@ -755,7 +755,7 @@ class GeneratedMethods:
         seq: Id,
         text: str,
         entities: Optional[List[Entity]] = None,
-        parse_mode: Optional[Literal["markdown", "html"]] = None,
+        parse_mode: Optional[Literal["markdown", "html", "commonmark"]] = None,
         reply_markup: Optional[ReplyMarkup] = None,
         disable_link_preview: Optional[bool] = None,
     ) -> Message:
@@ -864,7 +864,7 @@ class GeneratedMethods:
         topic_id: Optional[Id] = None,
         text: Optional[str] = None,
         entities: Optional[List[Entity]] = None,
-        parse_mode: Optional[Literal["markdown", "html"]] = None,
+        parse_mode: Optional[Literal["markdown", "html", "commonmark"]] = None,
         reply_to_seq: Optional[Id] = None,
         random_id: Optional[int] = None,
     ) -> Message:
@@ -950,7 +950,7 @@ class GeneratedMethods:
         topic_id: Optional[Id] = None,
         text: Optional[str] = None,
         entities: Optional[List[Entity]] = None,
-        parse_mode: Optional[Literal["markdown", "html"]] = None,
+        parse_mode: Optional[Literal["markdown", "html", "commonmark"]] = None,
         reply_to_seq: Optional[Id] = None,
         random_id: Optional[int] = None,
     ) -> Message:
@@ -1016,7 +1016,7 @@ class GeneratedMethods:
         user_ids: Optional[List[Id]] = None,
         all: Optional[bool] = None,
         entities: Optional[List[Entity]] = None,
-        parse_mode: Optional[Literal["markdown", "html"]] = None,
+        parse_mode: Optional[Literal["markdown", "html", "commonmark"]] = None,
         reply_markup: Optional[ReplyMarkup] = None,
         disable_link_preview: Optional[bool] = None,
     ) -> BulkJob:

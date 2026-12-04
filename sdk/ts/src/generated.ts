@@ -316,7 +316,7 @@ export interface EditMessageRequest {
 	/** The new text (caption of a media message; may be empty there). */
 	text: string;
 	entities?: Entity[];
-	parse_mode?: "markdown" | "html";
+	parse_mode?: "markdown" | "html" | "commonmark";
 	/** An inline_keyboard only; absent keeps the keyboard. */
 	reply_markup?: ReplyMarkup;
 	disable_link_preview?: boolean;
@@ -351,7 +351,7 @@ export interface CopyMessageRequest {
 	/** Replaces the text or caption; absent keeps it. */
 	text?: string;
 	entities?: Entity[];
-	parse_mode?: "markdown" | "html";
+	parse_mode?: "markdown" | "html" | "commonmark";
 	reply_to_seq?: Id;
 	random_id?: number;
 }
@@ -373,7 +373,7 @@ export interface SendMediaRequest {
 	/** Caption. */
 	text?: string;
 	entities?: Entity[];
-	parse_mode?: "markdown" | "html";
+	parse_mode?: "markdown" | "html" | "commonmark";
 	reply_to_seq?: Id;
 	random_id?: number;
 }
@@ -387,7 +387,7 @@ export interface SendMediaUpload {
 	file: InputFile;
 	text?: string;
 	entities?: string;
-	parse_mode?: "markdown" | "html";
+	parse_mode?: "markdown" | "html" | "commonmark";
 	reply_to_seq?: Id;
 	random_id?: number;
 }
@@ -401,7 +401,7 @@ export interface AlbumItem {
 	kind?: MediaKind;
 	text?: string;
 	entities?: Entity[];
-	parse_mode?: "markdown" | "html";
+	parse_mode?: "markdown" | "html" | "commonmark";
 	random_id?: number;
 }
 
@@ -514,7 +514,7 @@ export interface SendMessageRequest {
 	/** Exclusive with parse_mode. */
 	entities?: Entity[];
 	/** See format.md. */
-	parse_mode?: "markdown" | "html";
+	parse_mode?: "markdown" | "html" | "commonmark";
 	reply_to_seq?: Id;
 	reply_markup?: ReplyMarkup;
 	/** Dedupe key; 0 or absent disables dedupe. */
@@ -533,7 +533,7 @@ export interface BulkRequest {
 	/** Exclusive with parse_mode. */
 	entities?: Entity[];
 	/** See format.md. */
-	parse_mode?: "markdown" | "html";
+	parse_mode?: "markdown" | "html" | "commonmark";
 	reply_markup?: ReplyMarkup;
 	disable_link_preview?: boolean;
 }
@@ -573,7 +573,7 @@ export interface InlineQueryResult {
 	caption?: string;
 	/** Of text or caption; exclusive with parse_mode. */
 	entities?: Entity[];
-	parse_mode?: "markdown" | "html";
+	parse_mode?: "markdown" | "html" | "commonmark";
 	/** An inline keyboard of URL buttons only. */
 	reply_markup?: ReplyMarkup;
 	disable_link_preview?: boolean;
