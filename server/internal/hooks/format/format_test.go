@@ -339,3 +339,13 @@ func TestLongGroupKeyIsHashed(t *testing.T) {
 		t.Fatalf("group key %q", n.GroupKey)
 	}
 }
+
+func TestNativeCommonMark(t *testing.T) {
+	n, err := Parse(Native, "application/json", []byte(`{"text":"## Tiêu đề\n- **đậm** ok","parse_mode":"commonmark"}`), Options{AppScheme: "com.example.chat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Text != "Tiêu đề\n• đậm ok" || len(n.Entities) != 2 {
+		t.Fatalf("text %q entities %v", n.Text, n.Entities)
+	}
+}

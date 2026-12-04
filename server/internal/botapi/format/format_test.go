@@ -168,3 +168,35 @@ func FuzzHTML(f *testing.F) {
 		}
 	})
 }
+
+func TestCommonMark(t *testing.T) {
+	cases := []struct {
+		src, text string
+		ents      []ent
+	}{
+		{"plain", "plain", nil},
+		{"**đậm** và *nghiêng* và _nữa_ và ~~xoá~~", "đậm và nghiêng và nữa và xoá",
+			[]ent{{t: bold, n: 3}, {t: italic, off: 7, n: 7}, {t: italic, off: 18, n: 3}, {t: strike, off: 25, n: 3}}},
+		{"## Doanh thu\ntext", "Doanh thu\ntext", []ent{{t: bold, n: 9}}},
+		{"- **Huỷ:** tăng\n* mục hai\n  - con", "• Huỷ: tăng\n• mục hai\n  • con", []ent{{t: bold, off: 2, n: 4}}},
+		{"`x*y` và [chủ](https://hoandat.com/a)", "x*y và chủ", []ent{{t: code, n: 3}, {t: link, off: 7, n: 3, url: "https://hoandat.com/a"}}},
+		{"```go\nfmt.Println(1)\n```\nxong", "fmt.Println(1)\nxong", []ent{{t: pre, n: 14, lang: "go"}}},
+		{"```\nunclosed\nlines", "unclosed\nlines", []ent{{t: pre, n: 14}}},
+		{"**a *b* c**", "a b c", []ent{{t: italic, off: 2, n: 1}, {t: bold, n: 5}}},
+		// What is not formatting stays as it was.
+		{"snake_case_name 2 * 3 * 4 #42 a**b", "snake_case_name 2 * 3 * 4 #42 a**b", nil},
+		{"**open and [x](javascript:alert(1)) ~~", "**open and [x](javascript:alert(1)) ~~", nil},
+		{`\*not bold\* \# x`, "*not bold* # x", nil},
+		{"😀**x**", "😀x", []ent{{t: bold, off: 2, n: 1}}},
+		{"a\r\nb", "a\nb", nil},
+	}
+	for _, c := range cases {
+		text, ents, err := CommonMark(c.src, opts)
+		check(t, c.src, text, ents, err, c.text, c.ents)
+	}
+	for _, src := range []string{"bad\xffutf8", "nul\x00"} {
+		if _, _, err := CommonMark(src, opts); err == nil {
+			t.Errorf("CommonMark(%q) succeeded", src)
+		}
+	}
+}

@@ -27,6 +27,24 @@ Later versions may add markers and tags; existing ones keep their meaning.
 - Inside `code` and code blocks only `` ` `` and `\` are special (`\`` and `\\`); everything else is literal.
 - In a link URL, `\)` and `\\` stand for `)` and `\`.
 
+## `commonmark`
+
+The Markdown people and AI write every day, for text that was not written for this API. It is forgiving: a marker with no partner, a link to a scheme outside the allowlist and anything else it does not know stay as the text they were, and it never answers `400` but for text that is not valid UTF-8 or holds a NUL. Formatting is read one line at a time and never crosses a line.
+
+| Write | Result |
+|---|---|
+| `**text**`, `__text__` | `bold` |
+| `*text*`, `_text_` | `italic` (an `_` inside a word, as in `snake_case`, and a `*` with spaces around it, as in `2 * 3`, stay as they are) |
+| `~~text~~` | `strike` |
+| `` `text` `` | `code` |
+| ```` ```lang⏎text``` ```` | `pre` with `language` = `lang` when it is a valid name; a block that is never closed runs to the end |
+| `[text](url)` | `text_link` for `http`, `https`, `mailto` and the app's scheme |
+| `# text` to `###### text` | the line as `bold`, without the `#` |
+| `- item`, `* item`, `+ item` | the line starts with `• ` (the indent is kept) |
+| `\c` | the character `c` itself for `` \ ` * _ ~ [ ] ( ) # - + ! > | . `` |
+
+Tables, quotes and numbered lists are not formatting: they stay as written. The incoming webhook (`POST /hooks/…` with the native JSON) takes `"parse_mode": "commonmark"` too.
+
 ## `html`
 
 | Write | Entity |
@@ -52,3 +70,4 @@ Later versions may add markers and tags; existing ones keep their meaning.
 | `markdown` | `*Đơn* #42 đã giao, xem [chi tiết](https://shop.example/o/42)` | `Đơn #42 đã giao, xem chi tiết` with `bold` 0+3 and `text_link` 21+8 |
 | `html` | `<b>Đơn</b> #42 &amp; <code>ok</code>` | `Đơn #42 & ok` with `bold` 0+3 and `code` 10+2 |
 | `markdown` | `[x](javascript:alert(1))` | `400 bad_request` (scheme not allowed) |
+| `commonmark` | `## Doanh thu\n- **Đăng ký:** 871` | `Doanh thu\n• Đăng ký: 871` with `bold` 0+9 and `bold` 12+8 |

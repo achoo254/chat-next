@@ -21,7 +21,7 @@ info:
       `length` count UTF-16 code units; length limits count code points
       (4096 for a message). Links in entities and buttons allow only `http`,
       `https`, `mailto` and the app's own scheme. `parse_mode` (`markdown`,
-      `html`) is described in `format.md` next to this file.
+      `html`, `commonmark`) is described in `format.md` next to this file.
     - The server adds `url`, `email`, `mention` and `hashtag` entities for
       what the text holds outside any entity (or inside bold, italic,
       underline, strike and spoiler only): `http(s)://` links and bare domains
@@ -1610,7 +1610,7 @@ components:
           items: {$ref: '#/components/schemas/Entity'}
         parse_mode:
           type: string
-          enum: [markdown, html]
+          enum: [markdown, html, commonmark]
         reply_markup:
           $ref: '#/components/schemas/ReplyMarkup'
           description: An inline_keyboard only; absent keeps the keyboard.
@@ -1671,7 +1671,7 @@ components:
           items: {$ref: '#/components/schemas/Entity'}
         parse_mode:
           type: string
-          enum: [markdown, html]
+          enum: [markdown, html, commonmark]
         reply_to_seq: {$ref: '#/components/schemas/Id'}
         random_id: {type: integer, minimum: 0, maximum: 9007199254740991}
     ReactRequest:
@@ -1707,7 +1707,7 @@ components:
           items: {$ref: '#/components/schemas/Entity'}
         parse_mode:
           type: string
-          enum: [markdown, html]
+          enum: [markdown, html, commonmark]
         reply_to_seq: {$ref: '#/components/schemas/Id'}
         random_id: {type: integer, minimum: 0, maximum: 9007199254740991}
     SendMediaUpload:
@@ -1727,7 +1727,7 @@ components:
         entities: {type: string}
         parse_mode:
           type: string
-          enum: [markdown, html]
+          enum: [markdown, html, commonmark]
         reply_to_seq: {$ref: '#/components/schemas/Id'}
         random_id: {type: integer, minimum: 0, maximum: 9007199254740991}
     AlbumItem:
@@ -1749,7 +1749,7 @@ components:
           items: {$ref: '#/components/schemas/Entity'}
         parse_mode:
           type: string
-          enum: [markdown, html]
+          enum: [markdown, html, commonmark]
         random_id: {type: integer, minimum: 0, maximum: 9007199254740991}
     SendAlbumRequest:
       type: object
@@ -1913,7 +1913,7 @@ components:
           description: Exclusive with parse_mode.
         parse_mode:
           type: string
-          enum: [markdown, html]
+          enum: [markdown, html, commonmark]
           description: See format.md.
         reply_to_seq: {$ref: '#/components/schemas/Id'}
         reply_markup: {$ref: '#/components/schemas/ReplyMarkup'}
@@ -1948,7 +1948,7 @@ components:
           description: Exclusive with parse_mode.
         parse_mode:
           type: string
-          enum: [markdown, html]
+          enum: [markdown, html, commonmark]
           description: See format.md.
         reply_markup: {$ref: '#/components/schemas/ReplyMarkup'}
         disable_link_preview: {type: boolean}
@@ -2013,7 +2013,7 @@ components:
           description: Of text or caption; exclusive with parse_mode.
         parse_mode:
           type: string
-          enum: [markdown, html]
+          enum: [markdown, html, commonmark]
         reply_markup:
           $ref: '#/components/schemas/ReplyMarkup'
           description: An inline keyboard of URL buttons only.

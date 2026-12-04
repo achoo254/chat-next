@@ -9,6 +9,7 @@ import (
 	"time"
 
 	appv1 "app.local/server/gen/app/v1"
+	botformat "app.local/server/internal/botapi/format"
 	"app.local/server/internal/entities"
 )
 
@@ -17,7 +18,7 @@ type nativePayload struct {
 	Text string `json:"text"`
 	// Entities as in ADR 0004 (UTF-16 offsets); exclusive with parse_mode.
 	Entities []nativeEntity `json:"entities"`
-	// "markdown" (Telegram style) or "mrkdwn" (Slack style); empty for
+	// "markdown" (Telegram style), "mrkdwn" (Slack style) or "commonmark"; empty for
 	// plain text or explicit entities.
 	ParseMode string `json:"parse_mode"`
 	// Rows of buttons ([[{...}]]) or one row ([{...}]).
@@ -119,8 +120,18 @@ func parseNative(body []byte, opts Options) (*Notification, error) {
 			return nil, errorf("invalid_payload", "entities and parse_mode cannot be combined")
 		}
 		b.markup(p.Text, dialectSlack)
+	case "commonmark":
+		if len(p.Entities) > 0 {
+			return nil, errorf("invalid_payload", "entities and parse_mode cannot be combined")
+		}
+		text, ents, err := botformat.CommonMark(p.Text, botformat.Options{AppScheme: opts.AppScheme})
+		if err != nil {
+			return nil, errorf("invalid_payload", "cannot parse commonmark: %v", err)
+		}
+		b.write(text)
+		b.ents = append(b.ents, ents...)
 	default:
-		return nil, errorf("invalid_payload", "parse_mode must be markdown or mrkdwn")
+		return nil, errorf("invalid_payload", "parse_mode must be markdown, mrkdwn or commonmark")
 	}
 	text, ents, err := b.finish(true)
 	if err != nil {

@@ -584,8 +584,10 @@ func (s *Service) parseText(text string, list []wire.Entity, parseMode string) (
 		text, ents, err = format.Markdown(text, format.Options{AppScheme: s.cfg.AppScheme})
 	case "html":
 		text, ents, err = format.HTML(text, format.Options{AppScheme: s.cfg.AppScheme})
+	case "commonmark":
+		text, ents, err = format.CommonMark(text, format.Options{AppScheme: s.cfg.AppScheme})
 	default:
-		return "", nil, errBadRequest(`parse_mode must be "markdown" or "html"`)
+		return "", nil, errBadRequest(`parse_mode must be "markdown", "html" or "commonmark"`)
 	}
 	if err != nil {
 		return "", nil, errBadRequest("cannot parse %s: %v", parseMode, err)
