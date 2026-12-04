@@ -51,7 +51,7 @@ describe("tunelo config hanhtrinh", () => {
 		const t = terminal(false);
 		expect(await run(undefined, t)).toBe(0);
 		expect(t.out.join("\n")).toContain("Hành Trình on this machine: off (default)");
-		expect(t.out.join("\n")).toContain("tunelo config hanhtrinh off|on|money");
+		expect(t.out.join("\n")).toContain("tunelo config hanhtrinh off|intel|on|money");
 		expect(audit()).toBe("");
 	});
 
@@ -114,6 +114,6 @@ describe("tunelo config hanhtrinh", () => {
 	});
 
 	test("an unknown level is an error", async () => {
-		await expect(run("all", terminal(true))).rejects.toThrow(/use off, on or money/);
+		await expect(run("all", terminal(true))).rejects.toThrow(/use off, intel, on or money/);
 	});
 });

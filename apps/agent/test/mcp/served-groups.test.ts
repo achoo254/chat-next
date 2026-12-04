@@ -19,6 +19,10 @@ describe("the MCP groups a machine serves", () => {
 		expect(servedGroups({ hanhtrinhAccess: "money" })).toContain("hanhtrinh");
 	});
 
+	test("intel hands news over from the machine: no Hành Trình tool is served to an AI", () => {
+		expect(servedGroups({ hanhtrinhAccess: "intel" })).not.toContain("hanhtrinh");
+	});
+
 	test("mcpGroups still narrows, and access off hides Hành Trình even when listed", () => {
 		expect(servedGroups({ mcpGroups: ["chat", "hanhtrinh"], hanhtrinhAccess: "on" })).toEqual(["chat", "hanhtrinh"]);
 		expect(servedGroups({ mcpGroups: ["chat", "hanhtrinh"] })).toEqual(["chat"]);

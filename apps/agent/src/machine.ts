@@ -13,7 +13,8 @@ import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import { AdvisorKeySource, type AdvisorStatusSchema, LoginState, MacFolderAccess, type MachineInfo, MachineInfoSchema, ThreadKind, ThreadState, type ThreadSummary, TurnState } from "@achoo254/chat-proto/remote/remote";
 import { type KeyPair, PROTOCOL_VERSION, toBase64Url } from "@achoo254/chat-remote-protocol";
 import { type WebSocket, WebSocketServer } from "ws";
-import { ConfigStore, type TrustedDevice, deviceLabel } from "./config.ts";
+import { ConfigStore, type TrustedDevice, deviceLabel, hanhtrinhAccessOf } from "./config.ts";
+import { appResources, identitySession } from "./identity/session.ts";
 import { DeviceTrust } from "./device-trust.ts";
 import { AgentCore, chatSessionsDir } from "./core/agent-core.ts";
 import { machineKey } from "./keystore.ts";
@@ -78,6 +79,7 @@ import { effectiveAccess } from "./chat-access/effective-access.ts";
 import { providerLimits } from "./chat-access/provider-limits.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
 import { IntelItems } from "./chat-intel/intel-items.ts";
+import { IntelPusher } from "./chat-intel/intel-push.ts";
 import { flaggedDirOf } from "./chat-intel/intel-config.ts";
 import { IntelReader } from "./chat-intel/intel-reader.ts";
 import { IntelSources } from "./chat-intel/intel-sources.ts";
@@ -180,6 +182,7 @@ export class Machine {
   readonly chatInbox: ChatInbox;
   readonly chatIntel: IntelSources;
   private readonly intelReader: IntelReader;
+  private readonly intelPusher: IntelPusher;
   readonly chatAccess: ChatAccessStore;
   /** Sorts the owner's Telegram and Zalo chats with Jev, from the inbox's own reads (chat-inbox/inbox-triage.ts). */
   readonly inboxTriage: InboxTriage;
@@ -462,9 +465,10 @@ export class Machine {
     });
     this.chatIntel = new IntelSources(new IntelStore(dataDir, this.log), Date.now, this.log);
     // Reads the chats the owner marked as intelligence sources, with the machine's own sign-in to Chat and the owner's own Advisor key.
+    const intelItems = new IntelItems(dataDir, this.log);
     this.intelReader = new IntelReader({
       sources: this.chatIntel,
-      items: new IntelItems(dataDir, this.log),
+      items: intelItems,
       watchlist: new Watchlist(dataDir, this.log),
       callChat: (tool, args) => (chatGroup ? this.chatRemote.call(chatGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "Chat's tools are unknown" }] })),
       account: () => access.account(),
@@ -472,6 +476,18 @@ export class Machine {
       key: () => this.advisorKeys.key(),
       isSensitive: this.isSensitive,
       flaggedDir: () => flaggedDirOf(dataDir),
+      log: this.log,
+    });
+    // Hands the kept items to the owner's Tình báo, only at the level `intel` and with the sign-in's Hành Trình token.
+    this.intelPusher = new IntelPusher({
+      items: intelItems,
+      enabled: () => hanhtrinhAccessOf(this.config.get()) === "intel",
+      target: async () => {
+        const session = identitySession(dir);
+        const info = session.info();
+        if (!info || !session.covers("hanhtrinh")) return undefined;
+        return { url: appResources(info.issuer).hanhtrinh, token: await session.getAppToken("hanhtrinh") };
+      },
       log: this.log,
     });
     const mcp = opts.mcp;
@@ -662,6 +678,7 @@ export class Machine {
     this.core.start();
     this.chatInbox.start();
     this.intelReader.start();
+    this.intelPusher.start();
     // Saved values are hidden from every output from the start, not only once used.
     void this.advisorKeys.loadForRedaction().catch((err: unknown) => this.log(`advisor: ${redact((err as Error).message)}`));
     for (const p of this.providers) void p.accounts?.cleanLeftovers?.();
@@ -738,6 +755,7 @@ export class Machine {
     this.inboxTriage.stop();
     this.chatInbox.stop();
     this.intelReader.stop();
+    this.intelPusher.stop();
     await this.chatRemote.close();
     await this.browser.close();
     this.unwatchCapture?.();

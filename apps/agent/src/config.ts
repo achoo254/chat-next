@@ -94,13 +94,13 @@ export type AgentConfig = {
 };
 
 /** The levels of Hành Trình access on a machine (AgentConfig.hanhtrinhAccess). */
-export const HANHTRINH_ACCESS_LEVELS = ["off", "on", "money"] as const;
+export const HANHTRINH_ACCESS_LEVELS = ["off", "intel", "on", "money"] as const;
 export type HanhtrinhAccess = (typeof HANHTRINH_ACCESS_LEVELS)[number];
 
 /** The machine's Hành Trình access: config.json is read as untrusted, so anything but a known level is off. */
 export function hanhtrinhAccessOf(config: Pick<AgentConfig, "hanhtrinhAccess">): HanhtrinhAccess {
   const level: unknown = config.hanhtrinhAccess;
-  return level === "on" || level === "money" ? level : "off";
+  return level === "intel" || level === "on" || level === "money" ? level : "off";
 }
 
 export type ObservatoryConfig = {

@@ -66,6 +66,8 @@ export type AppName = (typeof APPS)[number];
 /** Hành Trình's scopes by the machine's level: `ht:money` lets a token read income and salary. */
 const HANHTRINH_SCOPES: Record<HanhtrinhAccess, readonly string[]> = {
 	off: [],
+	// Only the hand-over of security news the machine read: no tool of an AI is served at this level.
+	intel: ["ht:intel"],
 	on: ["ht:read", "ht:write"],
 	money: ["ht:read", "ht:write", "ht:money"],
 };

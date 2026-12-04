@@ -38,6 +38,8 @@ export interface IntelItem {
 	chatIds: string[];
 	/** Which kinds of the watchlist it touched, never the terms. */
 	touched: WatchKind[];
+	/** The `lastAt` the app last received; unset or older than `lastAt`: it still has to be handed over. */
+	pushedAt?: number;
 }
 
 /** A judged message, before it meets the items kept. */
@@ -85,7 +87,7 @@ function parseItem(raw: unknown): IntelItem | undefined {
 	const category = raw.category === "own" ? "own" : raw.category === "trend" ? "trend" : undefined;
 	const trust = raw.trust === "sourced" ? "sourced" : "unverified";
 	if (!band || !category || typeof raw.firstAt !== "number" || typeof raw.lastAt !== "number" || typeof raw.score !== "number") return undefined;
-	return { id: raw.id, firstAt: raw.firstAt, lastAt: raw.lastAt, category, band, score: raw.score, trust, text: raw.text, cves: strings(raw.cves), entities: strings(raw.entities), linkHosts: strings(raw.linkHosts), chatIds: strings(raw.chatIds), touched: strings(raw.touched) as WatchKind[] };
+	return { id: raw.id, firstAt: raw.firstAt, lastAt: raw.lastAt, category, band, score: raw.score, trust, text: raw.text, cves: strings(raw.cves), entities: strings(raw.entities), linkHosts: strings(raw.linkHosts), chatIds: strings(raw.chatIds), touched: strings(raw.touched) as WatchKind[], ...(typeof raw.pushedAt === "number" ? { pushedAt: raw.pushedAt } : {}) };
 }
 
 export class IntelItems {
@@ -128,6 +130,17 @@ export class IntelItems {
 		const item: IntelItem = { id: randomUUID(), firstAt: input.at, lastAt: input.at, category: input.category, band, score: input.score, trust, text: input.text, cves: input.cves, entities: input.entities, linkHosts: input.linkHosts, chatIds: [input.chatId], touched: input.touched };
 		this.commit([...this.items, item].slice(-INTEL_MAX_ITEMS));
 		return { item, merged: false };
+	}
+
+	/** The items the app has not received yet, or received before they changed. */
+	pending(): readonly IntelItem[] {
+		return this.items.filter((it) => it.pushedAt !== it.lastAt);
+	}
+
+	/** Records that the app received each item as it was at `lastAt` (an item that changed since stays pending). */
+	markPushed(sent: ReadonlyMap<string, number>): void {
+		if (sent.size === 0) return;
+		this.commit(this.items.map((it) => ({ ...it, ...(sent.has(it.id) ? { pushedAt: sent.get(it.id) ?? it.lastAt } : {}) })));
 	}
 
 	/** Removes the items the app has taken. */
