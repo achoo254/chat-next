@@ -181,7 +181,7 @@ function IntelSection({ candidates, items, target, abilities, t }: { candidates:
 											<b>{candidate.name}</b>
 											{candidate.channel && <span className="mx-tag">{c.channel}</span>}
 											<span className="mx-tag" data-app={candidate.app}>
-												{appName(candidate.app)}
+												{candidate.app === "" ? brand.appName : appName(candidate.app)}
 											</span>
 										</div>
 										{candidate.hiddenFromAi && <small className="mx-contact-hidden">{c.hidden}</small>}

@@ -132,7 +132,7 @@ export function inboxSets(row: ContactRow, enabled: boolean, perHourLimit: numbe
 export interface IntelCandidate {
 	readonly chatId: number;
 	readonly name: string;
-	/** "telegram", "zalo"; never "" (only chats of another app are offered). */
+	/** "telegram", "zalo"; "" for a channel of Chat itself. */
 	readonly app: string;
 	readonly channel: boolean;
 	readonly hiddenFromAi: boolean;
@@ -140,8 +140,9 @@ export interface IntelCandidate {
 
 /**
  * The chats «Nguồn tình báo» offers, from the chat list (`order`, newest first): groups, forums and channels
- * that come from another app and that the user has not left. Chat's own groups, one-to-one chats and bots are
- * not offered: a source is a feed of news, not a conversation.
+ * that come from another app, and Chat's own channels (the owner posts what is worth keeping into a channel of
+ * their own), that the user has not left. Chat's own groups, one-to-one chats and bots are not offered: a source is
+ * a feed of news, not a conversation.
  */
 export function intelCandidates(order: readonly number[], viewOf: (chatId: number) => DialogView | undefined): IntelCandidate[] {
 	const out: IntelCandidate[] = [];
@@ -151,7 +152,7 @@ export function intelCandidates(order: readonly number[], viewOf: (chatId: numbe
 		if (view === undefined || chat === null || chat.left) continue;
 		if (chat.type !== "group" && chat.type !== "channel") continue;
 		const app = chat.externalApp ?? "";
-		if (app === "") continue;
+		if (app === "" && chat.type !== "channel") continue;
 		out.push({ chatId, name: chat.title, app, channel: chat.type === "channel", hiddenFromAi: view.dialog.hiddenFromAi === true });
 	}
 	return out;

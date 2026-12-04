@@ -114,14 +114,16 @@ describe("the sources of Nguồn tình báo", () => {
 		[24, view({ id: 24, type: "private", app: "telegram", peer: { id: 3, name: "Lan" } })],
 		[25, view({ id: 25, type: "channel", title: "Kênh đã rời", app: "telegram", left: true })],
 		[26, view({ id: 26, type: "group", title: "Nhóm ẩn", app: "telegram", hidden: true })],
+		[27, view({ id: 27, type: "channel", title: "Kênh của tôi trong Chat", app: "" })],
 	]);
 
-	it("offers only the groups and channels of another app that the user has not left", () => {
-		const found = intelCandidates([21, 22, 23, 24, 25, 26], (id) => views.get(id));
+	it("offers the groups and channels of another app and Chat's own channels, none that the user has left", () => {
+		const found = intelCandidates([21, 22, 23, 24, 25, 26, 27], (id) => views.get(id));
 		expect(found.map((c) => [c.chatId, c.name, c.app, c.channel, c.hiddenFromAi])).toEqual([
 			[21, "Cyber Threat Intelligence Reports", "telegram", true, false],
 			[22, "An ninh mạng VN", "telegram", false, false],
 			[26, "Nhóm ẩn", "telegram", false, true],
+			[27, "Kênh của tôi trong Chat", "", true, false],
 		]);
 	});
 
