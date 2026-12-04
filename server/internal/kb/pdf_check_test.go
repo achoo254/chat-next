@@ -68,6 +68,10 @@ func TestCheckPDF(t *testing.T) {
 		{"uncompressed object stream", pdfOf(catalog, streamObj("<< /Type /ObjStm /N 1 /First 4 >>", []byte("5 0 << /AA 6 0 R >>"))), PDFActive},
 		{"script in a content stream", pdfOf(catalog, streamObj("<< /Filter /FlateDecode >>", deflated(t, "<< /S /JavaScript >>"))), PDFActive},
 		{"object hidden in stream data", pdfOf(catalog, streamObj("<< /Length 99 >>", []byte("9 0 obj << /S /JavaScript >> endobj"))), PDFActive},
+		{"additional actions hidden in stream data", pdfOf(catalog, streamObj("<< /Length 4 >>",
+			[]byte("q Q\n9 0 obj\n<< /Type /Page /AA << /O << /S /URI /URI (https://example.invalid) >> >> >>\nendobj"))), PDFActive},
+		{"object hidden after compressed data", pdfOf(catalog, streamObj("<< /Length 20 /Filter /FlateDecode >>",
+			append(deflated(t, "BT ET"), []byte("\n9 0 obj<</AA<</O 10 0 R>>>>endobj")...))), PDFActive},
 		{"binary stream with short names", pdfOf(catalog, streamObj("<< /Subtype /Image /Filter /DCTDecode >>", noise)), PDFSafe},
 		{"compressed content", pdfOf(catalog, streamObj("<< /Filter /FlateDecode >>", deflated(t, "BT /F1 12 Tf (Xin chao) Tj ET"))), PDFSafe},
 		{"encrypted", pdfOf(catalog, "<< /Encrypt 9 0 R >>"), PDFUnknown},
@@ -96,4 +100,33 @@ func TestCheckPDFInflateBound(t *testing.T) {
 	if got := checkPDF(bytes.NewReader(data), int64(len(data))); got != PDFUnknown {
 		t.Fatalf("checkPDF = %s, want %s", got, PDFUnknown)
 	}
+}
+
+// No input makes the check fail, hang or vouch for an object it has not
+// read: a script object written after anything at all is always found.
+func FuzzCheckPDF(f *testing.F) {
+	old := pdfInflateLimit
+	pdfInflateLimit = 1 << 20
+	f.Cleanup(func() { pdfInflateLimit = old })
+	catalog := "<< /Type /Catalog /Pages 2 0 R >>"
+	f.Add(pdfOf(catalog, "<< /Type /Pages /Kids [] /Count 0 >>"))
+	f.Add(pdfOf(catalog, streamObj("<< /Length 4 >>", []byte("q Q\n9 0 obj << /AA << >> >> endobj"))))
+	f.Add(pdfOf(catalog, streamObj("<< /Type /ObjStm /N 1 /First 4 >>", []byte("5 0 << /AA 6 0 R >>"))))
+	f.Add(pdfOf(catalog, streamObj("<< /Filter /FlateDecode >>", []byte("x\x9c\x00"))))
+	f.Add([]byte("%PDF-1.7\nstream\n"))
+	f.Add([]byte("1 0 obj /Encrypt endobj stream\r\nendstream"))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		if len(data) > 1<<20 {
+			return
+		}
+		switch v := pdfVerdict(data); v {
+		case PDFSafe, PDFActive, PDFUnknown:
+		default:
+			t.Fatalf("verdict %q", v)
+		}
+		withScript := append(append([]byte{}, data...), "\n99 0 obj << /S /JavaScript >> endobj\n"...)
+		if v := pdfVerdict(withScript); v != PDFActive {
+			t.Fatalf("a script written after %q gives %s, want %s", data, v, PDFActive)
+		}
+	})
 }

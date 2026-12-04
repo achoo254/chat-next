@@ -59,6 +59,16 @@ var pdfImageFilters = map[string]bool{
 
 var pdfIndirectFilter = regexp.MustCompile(`/Filter\s*\d+\s+\d+\s+R`)
 
+// pdfObjectHeader is the start of an object ("12 0 obj") as a token of its
+// own: in the data of a stream it marks an object a viewer may still read
+// there through the cross-reference table, so what follows it is read as
+// object syntax.
+var pdfObjectHeader = regexp.MustCompile(`(?:^|[\x00\t\n\f\r ])\d{1,10}[\x00\t\n\f\r ]+\d{1,5}[\x00\t\n\f\r ]+obj(?:$|[\x00\t\n\f\r <\[/(%])`)
+
+// pdfHiddenObjectBytes bounds how much after a header in stream data is
+// read as object syntax when no endobj closes it.
+const pdfHiddenObjectBytes = 64 << 10
+
 // checkPDF reads a whole PDF of size bytes and says whether it is
 // PDFSafe, PDFActive or PDFUnknown. It never fails: a file it cannot read
 // is PDFUnknown.
@@ -94,6 +104,7 @@ var (
 	streamWord    = []byte("stream")
 	endstreamWord = []byte("endstream")
 	objWord       = []byte("obj")
+	endobjWord    = []byte("endobj")
 )
 
 // file scans a PDF as written: its object syntax with every name, the data
@@ -121,8 +132,26 @@ func (p *pdfScan) file(data []byte) {
 		}
 		body := data[start:end]
 		p.names(body, false)
+		p.hiddenObjects(body)
 		p.stream(dictBefore(data, at), body)
 		i = end + len(endstreamWord)
+	}
+}
+
+// hiddenObjects reads, as object syntax with every name, each object that
+// starts inside the data of a stream: a stream declared shorter than the
+// bytes up to endstream can hide an object with /AA there, which a
+// sequential reading takes for stream data.
+func (p *pdfScan) hiddenObjects(body []byte) {
+	for _, loc := range pdfObjectHeader.FindAllIndex(body, -1) {
+		obj := body[loc[1]-1:]
+		if k := bytes.Index(obj, endobjWord); k >= 0 {
+			obj = obj[:k]
+		}
+		p.names(obj[:min(len(obj), pdfHiddenObjectBytes)], true)
+		if p.active {
+			return
+		}
 	}
 }
 
