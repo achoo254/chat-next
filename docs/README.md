@@ -40,6 +40,7 @@ Mỗi ADR trong [`adr/`](./adr/) ghi một quyết định mà sửa về sau ph
 | [0022 Chat Bridge](./adr/0022-chat-bridge.md) | Đưa chat của ứng dụng khác (Telegram trước) vào Chat, và gửi từ Chat sang đó theo từng chat: adapter Go, người dùng ảo, đường ghi nội bộ `ImportTx`, khoá chống trùng, không tải thêm lịch sử cũ. |
 | [0035 Knowledge Base trong Chat](./adr/0035-knowledge-base-in-chat.md) | Module `kb`, UUID là ngoại lệ, một lớp kiểm quyền, kho tệp `kb/`, trạng thái chuyển ngoài DB, nhật ký riêng tư, tìm kiếm PostgreSQL, trang chia sẻ không script. |
 | [0036 Bảng số liệu](./adr/0036-metric-boards.md) | Module `metrics`, phạm vi theo chủ bảng; máy chủ đọc số bằng mẫu cố định, không AI; chỉ tin của bot thành số; mục thô chỉ giữ tham chiếu; AI chỉ trên máy tunelo và chỉ nhận số đã tổng hợp; bật bằng `METRICS_ENABLED` cùng danh sách chủ. |
+| [0037 Đọc tin an ninh từ các nhóm](./adr/0037-threat-intel-reader.md) | Máy tunelo của chủ đọc nhóm đã bật, hỏi Jev bằng khoá của chủ (không kèm tên của chủ), giữ tin trên máy; giao cho Hành Trình bằng scope `ht:intel` ở mức `intel` độc quyền; chỉ đọc, chỉ chữ. |
 
 Đổi một quyết định: viết ADR mới mang số kế tiếp, ghi ADR cũ là "Bị thay thế bởi ADR NNNN" trong dòng trạng thái, và làm theo mục "Cách thay đổi" của ADR cũ.
 
