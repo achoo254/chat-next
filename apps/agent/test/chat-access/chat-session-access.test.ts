@@ -5,7 +5,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { type AccessContext, effectiveAccess } from "../../src/chat-access/effective-access.ts";
 import { providerLimits } from "../../src/chat-access/provider-limits.ts";
 import { fakeProvider } from "../fake-provider.ts";
-import { byCase, makeCore, until } from "../harness.ts";
+import { byCase, makeCore, tempDir, until } from "../harness.ts";
 
 const consent = { sensitive: false, projectSettings: false };
 const stops: (() => Promise<void>)[] = [];
@@ -15,22 +15,24 @@ afterEach(async () => {
 
 type Machine = AccessContext["machine"];
 
-function setup(first: Machine, blocked: string[] = []) {
+function setup(first: Machine, blocked: string[] = [], pushing: () => boolean = () => false) {
 	const provider = fakeProvider("claude");
 	let machine = first;
 	const { core } = makeCore([provider], {
 		more: {
+			isKnownFolder: () => true,
+			isTrusted: () => true,
 			mcpServers: { files: { command: "x" }, mail: { command: "y" } } as never,
 			chatAccess: (id) => ({
-				access: effectiveAccess({ machine, provider: providerLimits(id), sandboxAvailable: false, platform: "linux" }),
+				access: effectiveAccess({ machine, provider: providerLimits(id), pushesMessages: pushing(), sandboxAvailable: false, platform: "linux" }),
 				blocked,
 			}),
 		},
 	});
 	stops.push(() => core.stop());
-	const open = (chatId: bigint) =>
-		core.create({ provider: "claude", model: "", dir: "", text: "hi", consent, device: "phone", chat: { chatId, title: "Team", app: "", memoryOff: false } });
-	return { core, provider, open, set: (next: Machine) => void (machine = next) };
+	const open = (chatId: bigint, dir = "", memoryOff = false, loadProject = false) =>
+		core.create({ provider: "claude", model: "", dir, text: "hi", consent: { ...consent, projectSettings: loadProject }, device: "phone", chat: { chatId, title: "Team", app: "", memoryOff } });
+	return { core, provider, open, repoRoot: tempDir("repo-"), set: (next: Machine) => void (machine = next) };
 }
 
 const machine = (over: Partial<Machine> = {}): Machine => ({ scope: "folders", action: "ask", folders: ["/work/a"], mcp: ["files"], ...over });
@@ -91,5 +93,62 @@ describe("a chat session's access", () => {
 		const thread = await s.open(1n);
 		await expect(s.core.setPermissionMode(thread.id, "default", "phone")).rejects.toThrow(/not allowed/);
 		await expect(s.core.terminalLaunch(thread.id)).rejects.toThrow(/terminal/);
+	});
+	test("a chat is tied to one repo inside its folders: another folder puts the old session away and opens a new one there", async () => {
+		const s = setup(machine());
+		const repoA = tempDir("repo-a-");
+		const repoB = tempDir("repo-b-");
+		s.set(machine({ folders: [repoA, repoB] }));
+		const first = await s.open(1n);
+		const inA = await s.open(1n, repoA);
+		expect(inA.id).not.toBe(first.id);
+		expect(s.provider.log.policies?.at(-1)?.dir).toBe(repoA);
+		expect(s.core.list().find((x) => x.id === first.id)?.archived).toBe(true);
+		const again = await s.open(1n);
+		expect(again.id).toBe(inA.id);
+		const inB = await s.open(1n, repoB);
+		expect(inB.id).not.toBe(inA.id);
+		expect(s.provider.log.policies?.at(-1)?.dir).toBe(repoB);
+	});
+
+	test("a repo outside the chat's folders, in a closed folder or in the narrowest scope is refused and the session stays", async () => {
+		const inside = tempDir("repo-in-");
+		const outside = tempDir("repo-out-");
+		const s = setup(machine({ folders: [inside] }), []);
+		const first = await s.open(1n);
+		await expect(s.open(1n, outside)).rejects.toThrow(/outside what the machine gives/);
+		expect(s.core.list().find((x) => x.id === first.id)?.archived).toBeFalsy();
+		const closed = setup(machine({ folders: [inside] }), [inside]);
+		await expect(closed.open(2n, inside)).rejects.toThrow(/outside what the machine gives/);
+		const narrow = setup(machine({ scope: "chat-only" }));
+		await expect(narrow.open(3n, inside)).rejects.toThrow(/outside what the machine gives/);
+	});
+
+	test("the repo's own settings load only where the owner chose, in a repo, not in the narrowest scope and not while the chat pushes messages", async () => {
+		const repo = tempDir("repo-cfg-");
+		const own = setup(machine({ folders: [repo] }));
+		await own.open(1n, repo, false, true);
+		expect(own.provider.log.policies?.at(-1)?.projectSettings).toBe(true);
+		const inChatFolder = setup(machine({ folders: [repo] }));
+		await inChatFolder.open(1n, "", false, true);
+		expect(inChatFolder.provider.log.policies?.at(-1)?.projectSettings).toBe(false);
+		const narrow = setup(machine({ scope: "chat-only", folders: [repo] }));
+		await narrow.open(1n, "", false, true);
+		expect(narrow.provider.log.policies?.at(-1)?.projectSettings).toBe(false);
+		const pushing = setup(machine({ folders: [repo] }), [], () => true);
+		await pushing.open(1n, repo, false, true);
+		expect(pushing.provider.log.policies?.at(-1)?.projectSettings).toBe(false);
+	});
+
+	test("a chat that pushes its messages never gets never-asking, and turning memory off reaches the AI's own memory", async () => {
+		const pushing = setup(machine({ scope: "machine", action: "free" }), [], () => true);
+		await pushing.open(1n);
+		expect(pushing.provider.log.policies?.at(-1)?.chatAccess?.action).toBe("ask");
+		const free = setup(machine({ scope: "machine", action: "free" }));
+		await free.open(1n);
+		expect(free.provider.log.policies?.at(-1)?.chatAccess?.action).toBe("free");
+		const off = setup(machine());
+		await off.open(1n, "", true);
+		expect(off.provider.log.policies?.at(-1)?.chatAccess?.memoryOff).toBe(true);
 	});
 });

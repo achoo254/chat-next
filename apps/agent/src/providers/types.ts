@@ -295,6 +295,8 @@ export type SessionPolicy = {
     dirs: string[];
     /** Folders the owner closed, whatever the scope. */
     blocked: string[];
+    /** The chat turned memory off: the AI's own memory of the folder is off too. */
+    memoryOff: boolean;
   };
 };
 

@@ -388,11 +388,12 @@ export class Machine {
       idleMs: c.idleMinutes * 60_000,
       onNeedsInput: (t) => this.maybePush(t),
       sessionAccount: (provider) => this.accountsOf(provider)?.sessionAccount() ?? { id: "" },
-      // No system sandbox is built yet, so never asking is not offered on macOS (effective-access.ts); what a chat that
-      // pushes its messages into a session may do is narrowed by the server's frame once that path reaches the machine.
-      chatAccess: (provider) => {
+      // No system sandbox is built yet, so never asking is not offered on macOS (effective-access.ts); a chat that pushes
+      // its messages into a session never gets it either (the person is not there to answer every card).
+      chatAccess: (provider, chatId) => {
         const settings = this.chatAccess.settings();
-        const access = effectiveAccess({ machine: settings, provider: providerLimits(provider), sandboxAvailable: false, platform: process.platform });
+        const pushesMessages = this.chatInbox.list().some((item) => item.chatId === chatId && item.enabled);
+        const access = effectiveAccess({ machine: settings, provider: providerLimits(provider), pushesMessages, sandboxAvailable: false, platform: process.platform });
         return { access, blocked: settings.blockedFolders };
       },
       selectedScope: (provider) => this.accountsOf(provider)?.selectedScope(),
@@ -520,6 +521,7 @@ export class Machine {
       for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatAccessState", value });
     });
     this.chatInbox.onChange((items) => {
+      void this.core.applyChatAccess().catch((err: unknown) => this.log(`chat access: ${(err as Error).message}`));
       const value = chatInboxStateBody(items);
       for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatInboxState", value });
     });

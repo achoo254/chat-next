@@ -60,4 +60,10 @@ describe("sessionGateDecision", () => {
 		expect(decide("Read", { file_path: "/work/a/x" }, g)).toBe("deny");
 		expect(decide("Read", { file_path: "/data/chat/7/notes" }, g)).toBeUndefined();
 	});
+	test("writing the AI's own memory of a folder is asked about even when never asking is on", () => {
+		const g = { scope: "machine", action: "free" } as const;
+		expect(decide("Write", { file_path: "/home/u/.claude/projects/-work-a/memory/note.md" }, g)).toBe("ask");
+		expect(decide("Read", { file_path: "/home/u/.claude/projects/-work-a/memory/note.md" }, g)).toBeUndefined();
+		expect(decide("Write", { file_path: "/work/a/notes.md" }, g)).toBeUndefined();
+	});
 });

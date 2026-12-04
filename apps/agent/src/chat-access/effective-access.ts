@@ -58,13 +58,16 @@ export interface EffectiveAccess {
   folders: string[];
   mcp: string[];
   repo: string | undefined;
+  /** The chat pushes its messages into the session (so its repo's settings are not loaded). */
+  pushesMessages: boolean;
   /** Layers that made the result narrower than the machine's setting, for the label on the panel. */
   narrowedBy: string[];
 }
 
 const narrower = <T extends string>(order: readonly T[], a: T, b: T): T => (order.indexOf(a) <= order.indexOf(b) ? a : b);
 
-const within = (path: string, dir: string): boolean => {
+/** Whether `path` is `dir` or lies inside it. */
+export const within = (path: string, dir: string): boolean => {
   const rel = relative(resolve(dir), resolve(path));
   return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
 };
@@ -100,7 +103,7 @@ export function effectiveAccess(ctx: AccessContext): EffectiveAccess {
 
   const heldScope = highestHeld(SCOPES, ctx.provider.scopes, scope);
   if (heldScope === undefined) {
-    return { runnable: false, scope: "chat-only", action: "read-only", folders: [], mcp: [], repo: undefined, narrowedBy: ["provider"] };
+    return { runnable: false, scope: "chat-only", action: "read-only", folders: [], mcp: [], repo: undefined, pushesMessages: false, narrowedBy: ["provider"] };
   }
   note("provider", scope, heldScope);
   scope = heldScope;
@@ -121,7 +124,7 @@ export function effectiveAccess(ctx: AccessContext): EffectiveAccess {
   // Only read: nothing else can be asked for.
   const heldAction = highestHeld(ACTIONS, ctx.provider.actions, action);
   if (heldAction === undefined) {
-    return { runnable: false, scope: "chat-only", action: "read-only", folders: [], mcp: [], repo: undefined, narrowedBy: ["provider"] };
+    return { runnable: false, scope: "chat-only", action: "read-only", folders: [], mcp: [], repo: undefined, pushesMessages: false, narrowedBy: ["provider"] };
   }
   note("provider", action, heldAction);
   action = heldAction;
@@ -140,5 +143,5 @@ export function effectiveAccess(ctx: AccessContext): EffectiveAccess {
   const repoAllowed =
     ctx.chat?.repo !== undefined && scope !== "chat-only" && (scope === "machine" || folders.some((dir) => within(ctx.chat?.repo ?? "", dir)));
 
-  return { runnable: true, scope, action, folders, mcp, repo: repoAllowed ? ctx.chat?.repo : undefined, narrowedBy };
+  return { runnable: true, scope, action, folders, mcp, repo: repoAllowed ? ctx.chat?.repo : undefined, pushesMessages: ctx.pushesMessages === true, narrowedBy };
 }

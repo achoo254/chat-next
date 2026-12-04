@@ -2,8 +2,8 @@
 // deny and ask hold under bypassPermissions and an allow rule). Pure: the Claude adapter calls it from its PreToolUse hook.
 // Without a system sandbox the folder fence is a check of the paths a call names, not a guarantee: a command can still
 // reach a folder through a program it runs, which is why the panel says so.
-import { isAbsolute, relative, resolve, sep } from "node:path";
-import type { Action, Scope } from "./effective-access.ts";
+import { isAbsolute, resolve } from "node:path";
+import { type Action, type Scope, within } from "./effective-access.ts";
 
 /** What a session may do, as the layers of effective-access.ts left it; `dirs` is every folder the scope lets it name. */
 export interface SessionGate {
@@ -26,10 +26,8 @@ const EDIT_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
 /** Tools that run a command or reach the network. */
 const REACH_TOOLS = new Set(["Bash", "BashOutput", "KillShell", "WebFetch", "WebSearch"]);
 
-const within = (path: string, dir: string): boolean => {
-  const rel = relative(resolve(dir), resolve(path));
-  return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
-};
+/** A file of the AI's own memory of a folder: reading it is ordinary, writing it is always asked (Q11). */
+const MEMORY_FILE = /[\\/]\.claude[\\/]projects[\\/][^\\/]+[\\/]memory[\\/]/;
 
 /** A word of a command that names a place: absolute, home, parent or a variable that holds one. */
 const PLACE_WORD = /^(?:["'(=]*)((?:~|\$HOME|\$\{HOME\}|\/|\.\.(?=$|\/)|[A-Za-z]:[\\/])[^\s"'|;&<>)]*)/;
@@ -78,6 +76,9 @@ export function sessionGateDecision(toolName: string, input: Record<string, unkn
     }
   }
 
+  if (gate.action === "free" && EDIT_TOOLS.has(toolName) && named.some((p) => MEMORY_FILE.test(p))) {
+    return { decision: "ask", reason: "Writing the AI's memory of a folder is always asked about." };
+  }
   // Asking is the floor: an allow rule, a skill's allowed-tools or the AI's bypass mode never skip the card (Q3, Q10).
   if (gate.action === "ask" && (EDIT_TOOLS.has(toolName) || REACH_TOOLS.has(toolName) || outside)) {
     return { decision: "ask", reason: "Asked on the device: this chat's AI asks before it changes, runs or uses the network." };

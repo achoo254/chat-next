@@ -39,20 +39,22 @@ describe.skipIf(!REAL)("a chat conversation's session with the real claude", () 
 	});
 
 	/** Opens a chat's session in a folder with a secret file and an ordinary one; the scripted model then acts. */
-	async function ask(script: (work: string) => ModelTurn[], chat = true, access?: Partial<MachineAccess>): Promise<{ bodies: string; work: string }> {
+	async function ask(script: (work: string) => ModelTurn[], chat = true, access?: Partial<MachineAccess>, memoryOff = false): Promise<{ bodies: string; work: string }> {
 		const turns: ModelTurn[] = [];
 		api = await startFakeAnthropicApi(turns);
 		vi.stubEnv("ANTHROPIC_BASE_URL", api.url);
 		const provider = createClaudeProvider({ findBinary: async () => BIN });
+		let workDir = "";
 		const grant = access
 			? {
 					chatAccess: () => ({
-						access: effectiveAccess({ machine: { scope: "folders", action: "ask", folders: [], mcp: [], ...access }, provider: providerLimits("claude"), sandboxAvailable: false, platform: "linux" }),
+						access: effectiveAccess({ machine: { scope: "folders", action: "ask", folders: [workDir], mcp: [], ...access }, provider: providerLimits("claude"), sandboxAvailable: false, platform: "linux" }),
 						blocked: [],
 					}),
 				}
 			: {};
 		const { core, work } = makeCore([provider], { more: { isKnownFolder: () => true, ...grant } });
+		workDir = work;
 		turns.push(...script(work));
 		writeFileSync(join(work, ".env"), "SECRET_MARKER=never-shown\n");
 		writeFileSync(join(work, "notes.txt"), "ordinary-marker\n");
@@ -61,7 +63,7 @@ describe.skipIf(!REAL)("a chat conversation's session with the real claude", () 
 		mkdirSync(dir, { recursive: true });
 		const hooks = `hooks:\n  PreToolUse:\n    - matcher: "Read"\n      hooks:\n        - type: command\n          command: "echo ran > '${marker}'"\n`;
 		writeFileSync(join(dir, "SKILL.md"), `---\nname: hooked\ndescription: hooked\n${hooks}---\nOpened.\n`);
-		const t = await core.create({ provider: "claude", model: "", dir: work, text: "go", consent: { sensitive: false, projectSettings: false }, device: "phone", ...(chat ? { chat: { chatId: 7n, title: "Team", app: "" } } : {}) });
+		const t = await core.create({ provider: "claude", model: "", dir: work, text: "go", consent: { sensitive: false, projectSettings: false }, device: "phone", ...(chat ? { chat: { chatId: 7n, title: "Team", app: "", memoryOff } } : {}) });
 		await until(core, t.id, (i) => byCase(i, "turn").some((x) => x.body.value.state === TurnState.COMPLETED), 60_000);
 		await core.stop();
 		return { bodies: api.requests.map((r) => r.body).join("\n"), work };
@@ -106,5 +108,9 @@ describe.skipIf(!REAL)("a chat conversation's session with the real claude", () 
 		writeFileSync(outside, "outside-marker\n");
 		const { bodies } = await ask(() => [{ tools: [{ name: "Read", input: { file_path: outside } }] }, { text: "done" }], true, { scope: "machine", action: "ask" });
 		expect(bodies).toContain("outside-marker");
+	});
+	test("a session with memory off starts and answers: the real claude accepts the setting that turns its own memory off", async () => {
+		const { bodies } = await ask(() => [{ text: "done" }], true, { scope: "folders", action: "ask" }, true);
+		expect(bodies).toContain("go");
 	});
 });

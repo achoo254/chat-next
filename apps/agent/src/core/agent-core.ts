@@ -1,7 +1,7 @@
 // The agent core: threads (chat windows), their AI sessions, the journal,
 // permission prompts, the session limit and idle parking. Knows nothing about
 // the network or which AI runs; adapters plug in through AgentProvider.
-import { ACTIONS, type EffectiveAccess, SCOPES } from "../chat-access/effective-access.ts";
+import { ACTIONS, type EffectiveAccess, SCOPES, within } from "../chat-access/effective-access.ts";
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
@@ -484,7 +484,7 @@ export type CoreOptions = {
    * the machine setting and the AI worked out into one answer, and the folders the owner closed. Unset: a chat's
    * session keeps the machine's own mode and settings, as before the owner could set anything.
    */
-  chatAccess?: (provider: string) => { access: EffectiveAccess; blocked: readonly string[] };
+  chatAccess?: (provider: string, chatId: string) => { access: EffectiveAccess; blocked: readonly string[] };
   /** The picked account of an AI, only looked up (for checking its sign-in). Throws when it cannot tell. */
   selectedScope?: (provider: string) => AccountScopeRef | undefined;
   /**
@@ -1309,9 +1309,18 @@ export class AgentCore {
       throw new AgentError(ErrorCode.INVALID, "chat id must be positive", { reason: ErrorReason.UNSUPPORTED_REQUEST, subject: String(chat.chatId) });
     }
     const chatId = chat === undefined ? undefined : String(chat.chatId);
-    const held = chatId === undefined ? undefined : this.chatThread(chatId);
+    let held = chatId === undefined ? undefined : this.chatThread(chatId);
+    // A chat is tied to at most one repo on this machine: a different folder than its session's is another repo, so the
+    // old session is put away and a new one opens there. No folder keeps what the chat has.
+    if (held && req.dir.trim() !== "" && resolve(req.dir) !== held.meta.dir) {
+      this.assertChatRepo(provider, chatId ?? "", resolve(req.dir));
+      await this.park(held);
+      this.setArchived(held.meta.id, true);
+      held = undefined;
+    }
     if (held) return this.reopenChat(held, req.text, chat?.memoryOff === true);
     const dir = chatId !== undefined && req.dir.trim() === "" ? this.chatFolder(chatId) : resolve(req.dir);
+    if (chatId !== undefined && req.dir.trim() !== "") this.assertChatRepo(provider, chatId, dir);
     this.opts.assertMacFolder?.(dir);
     if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new AgentError(ErrorCode.INVALID, "folder not found", { reason: ErrorReason.FOLDER_NOT_FOUND, subject: dir });
     const mode = req.permissionMode ?? "";
@@ -1382,9 +1391,25 @@ export class AgentCore {
     if (memoryOff && t.meta.memoryOff !== true) {
       t.meta.memoryOff = true;
       this.saveMeta(t);
+      // The AI's own memory of the folder goes off with it: an idle session opens again for that.
+      if (t.session && !t.running) await this.park(t);
     }
     if (text.trim()) await this.send(t.meta.id, text, "");
     return this.summary(t);
+  }
+
+  /**
+   * A repo a chat may be tied to: inside what the machine gives a chat's session (never in the narrowest scope, in the
+   * listed folders when the scope is folders), and not a folder the owner closed. Without a setting on the machine,
+   * the checks of an ordinary session (admit) are all there is.
+   */
+  private assertChatRepo(provider: AgentProvider, chatId: string, dir: string): void {
+    const grant = this.opts.chatAccess?.(provider.id, chatId);
+    if (!grant || dir === this.chatFolder(chatId)) return;
+    const { access, blocked } = grant;
+    const inside = (list: readonly string[]) => list.some((f) => within(dir, f));
+    const outside = !access.runnable || access.scope === "chat-only" || (access.scope === "folders" && !inside(access.folders)) || inside(blocked);
+    if (outside) throw new AgentError(ErrorCode.INVALID, "this folder is outside what the machine gives a chat's assistant", { reason: ErrorReason.PATH_OUTSIDE_FOLDER, subject: dir });
   }
 
   /** The folder of tunelo's own a chat's AI session works in, made (owner only) when missing. */
@@ -2651,10 +2676,21 @@ export class AgentCore {
     await this.openSession(t);
   }
 
+  /**
+   * A chat's session in an attached repo reads the repo's own settings (CLAUDE.md, skills) once the owner chose to load
+   * them for that folder, the mechanism every session uses. Never in the chat's own folder, in the narrowest scope, or
+   * while the chat pushes its messages into the session. The repo's hooks never run in a chat's session whatever is
+   * chosen (the adapter turns every command hook off).
+   */
+  private chatLoadsProject(t: Thread, access: EffectiveAccess): boolean {
+    if (access.scope === "chat-only" || access.pushesMessages || t.meta.chatId === undefined) return false;
+    return t.meta.dir !== this.chatFolder(t.meta.chatId) && this.loadsProject(t);
+  }
+
   /** A chat conversation's open session started with access that is not what the machine gives it now. */
   private accessStale(t: Thread): boolean {
     if (t.meta.chatId === undefined || !this.opts.chatAccess || t.accessKey === undefined) return false;
-    return t.accessKey !== accessKeyOf(this.opts.chatAccess(t.meta.provider));
+    return t.accessKey !== accessKeyOf(this.opts.chatAccess(t.meta.provider, t.meta.chatId));
   }
 
   /**
@@ -2666,7 +2702,7 @@ export class AgentCore {
     if (!this.opts.chatAccess) return;
     for (const t of this.threads.values()) {
       if (t.deleted || t.meta.chatId === undefined || t.meta.kind === "advisor" || !this.accessStale(t)) continue;
-      const next = this.opts.chatAccess(t.meta.provider).access;
+      const next = this.opts.chatAccess(t.meta.provider, t.meta.chatId ?? "").access;
       if (t.meta.sessionRules?.length) {
         delete t.meta.sessionRules;
         this.saveMeta(t);
@@ -2702,7 +2738,7 @@ export class AgentCore {
     else delete t.meta.accountId;
     const advisorSession = t.meta.kind === "advisor";
     // A chat conversation's session opens on the access its owner gave it on this machine, worked out now.
-    const chatGrant = !advisorSession && t.meta.chatId !== undefined ? this.opts.chatAccess?.(provider.id) : undefined;
+    const chatGrant = !advisorSession && t.meta.chatId !== undefined ? this.opts.chatAccess?.(provider.id, t.meta.chatId) : undefined;
     if (chatGrant && !chatGrant.access.runnable) {
       const message = `${provider.name} cannot keep the narrowest access this machine gives a chat: the chat's assistant does not run with it`;
       this.put(t, `error:${randomUUID()}`, { case: "error", value: { message } });
@@ -2732,7 +2768,7 @@ export class AgentCore {
       : {
           dir: t.meta.dir,
           mcpServers: chatGrant ? pickServers(this.opts.mcpServers ?? {}, chatGrant.access.mcp) : (this.opts.mcpServers ?? {}),
-          projectSettings: chatGrant ? false : this.loadsProject(t),
+          projectSettings: chatGrant ? this.chatLoadsProject(t, chatGrant.access) : this.loadsProject(t),
           isSensitive: this.opts.isSensitive,
           ...(this.opts.macFolders ? { macFolders: this.opts.macFolders } : {}),
           ...(t.meta.model ? { model: t.meta.model } : {}),
@@ -2746,6 +2782,7 @@ export class AgentCore {
                   action: chatGrant.access.action,
                   dirs: chatGrant.access.scope === "machine" ? [] : [t.meta.dir, ...chatGrant.access.folders],
                   blocked: [...chatGrant.blocked],
+                  memoryOff: t.meta.memoryOff === true,
                 },
               }
             : {}),
