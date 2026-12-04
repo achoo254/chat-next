@@ -218,6 +218,7 @@ export const viReply = {
 		failed: "Chưa lưu được quyền. Thử lại.",
 		stops: "Siết quyền dừng ngay phiên đang chạy; nới quyền áp dụng từ tin sau.",
 		panel: (scope: string, action: string) => `Quyền của trợ lý: ${scope} · ${action}`,
+		pushing: "Chat này đang đẩy tin vào phiên nên luôn hỏi trước",
 	},
 	assistant: {
 		defaults: "Mặc định cho các chat Telegram",

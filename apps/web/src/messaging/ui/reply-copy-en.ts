@@ -208,6 +208,7 @@ export const enReply: ReplyCopy = {
 		failed: "Could not save the access. Try again.",
 		stops: "Tightening stops a running session at once; loosening applies from the next message.",
 		panel: (scope: string, action: string) => `Assistant access: ${scope} \u00b7 ${action}`,
+		pushing: "This chat pushes messages into the session, so it always asks",
 	},
 	assistant: {
 		defaults: "Defaults for Telegram chats",

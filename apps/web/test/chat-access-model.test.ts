@@ -1,6 +1,6 @@
 import { ChatAccessAction, ChatAccessScope, type ChatAccessState } from "@achoo254/chat-proto/remote/remote";
 import { describe, expect, test } from "vitest";
-import { appliedAction, draftOf, freeAllowed, offered, relativeFolders, settingsOf } from "../src/messaging/settings/chat-access-model.ts";
+import { appliedAction, appliedWhilePushing, draftOf, freeAllowed, offered, relativeFolders, settingsOf } from "../src/messaging/settings/chat-access-model.ts";
 
 const state = (over: Partial<ChatAccessState> = {}): ChatAccessState =>
 	({
@@ -31,6 +31,9 @@ describe("chat access model", () => {
 		expect(freeAllowed(state({ platform: "darwin", sandboxAvailable: true }), "machine")).toBe(true);
 		expect(appliedAction(state({ platform: "darwin" }), "machine", "free")).toBe("ask");
 		expect(appliedAction(state(), "machine", "free")).toBe("free");
+		expect(appliedWhilePushing("free", true)).toBe("ask");
+		expect(appliedWhilePushing("free", false)).toBe("free");
+		expect(appliedWhilePushing("read-only", true)).toBe("read-only");
 	});
 
 	test("only levels some AI of the machine keeps are offered", () => {

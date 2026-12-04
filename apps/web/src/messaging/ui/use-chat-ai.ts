@@ -15,7 +15,7 @@ import { useState } from "react";
 import type { ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import type { Chat } from "@achoo254/chat-core";
 import { brand } from "../../brand.ts";
-import { AGENT_CHAT_THREADS, versionAtLeast } from "../../machines/agent-version.ts";
+import { AGENT_CHAT_ACCESS, AGENT_CHAT_THREADS, versionAtLeast } from "../../machines/agent-version.ts";
 import { wrapChatContext } from "../../machines/chat-question.ts";
 import type { LinkState, MachineLink } from "../../machines/link/machine-link.ts";
 import type { Conn } from "../../machines/machine-status.ts";
@@ -185,8 +185,11 @@ export function useChatAi(chat: Pick<Chat, "id" | "externalApp">, title: string,
 	const own = created !== null && created.machine === targetRef && !gone.has(created.thread.id) ? created.thread : null;
 	// Known only once the machine described itself (status "connecting" until then).
 	const tooOld = target?.state.info != null && !versionAtLeast(target.state.info.agentVersion, AGENT_CHAT_THREADS);
-	const outdated = tooOld || (own !== null && own.chatId === 0n);
-	const thread = tooOld ? null : (listed ?? (outdated ? null : own));
+	// Before 3.75.0 a chat's session ignores the access the owner set, so it takes no new question (the sessions it already has stay readable).
+	const noAccess = target?.state.info != null && !versionAtLeast(target.state.info.agentVersion, AGENT_CHAT_ACCESS);
+	const unlinked = own !== null && own.chatId === 0n;
+	const outdated = tooOld || noAccess || unlinked;
+	const thread = tooOld ? null : (listed ?? (tooOld || unlinked ? null : own));
 	const provider = target === null ? "" : sessionProvider(target.state.info, "");
 
 	const pickMachine = (ref: string) => {

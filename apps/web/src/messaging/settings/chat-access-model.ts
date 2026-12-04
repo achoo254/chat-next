@@ -79,4 +79,7 @@ export function appliedAction(state: ChatAccessState, scope: AccessScope, action
 	return action === "free" && !freeAllowed(state, scope) ? "ask" : action;
 }
 
+/** What applies to a chat whose new messages the machine pushes into its session: never asking is not allowed there. */
+export const appliedWhilePushing = (action: AccessAction, pushing: boolean): AccessAction => (pushing && action === "free" ? "ask" : action);
+
 export const unchanged = (a: AccessDraft, b: AccessDraft): boolean => a.scope === b.scope && a.action === b.action && a.folders === b.folders && a.mcp === b.mcp && a.blocked === b.blocked;

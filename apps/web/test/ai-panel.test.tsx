@@ -139,7 +139,7 @@ describe("the chat's session on the machine", () => {
 	 * `knowsChats` false: it answers ThreadCreate with a session naming no chat; `holdCreate`: it answers
 	 * ThreadCreate only when the test releases it.
 	 */
-	async function withMachine({ version = "3.30.0", knowsChats = true, holdCreate = false } = {}) {
+	async function withMachine({ version = "3.75.0", knowsChats = true, holdCreate = false } = {}) {
 		const held: (() => void)[] = [];
 		const machine = await FakeMachine.create();
 		machine.trusted = [device.publicKey];
@@ -296,6 +296,19 @@ describe("the chat's session on the machine", () => {
 		// The question stays in the panel's box, whose send button is off while the machine is too old.
 		const ask = within(shown).getByRole("textbox", { name: "Hỏi AI về hội thoại này…" }) as HTMLTextAreaElement;
 		expect(ask.value).toBe("tóm tắt");
+		expect((within(shown).getByRole("button", { name: "Gửi cho AI" }) as HTMLButtonElement).disabled).toBe(true);
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		expect(created).toHaveLength(0);
+	});
+
+	it("takes no question on a tunelo that does not apply chat access yet (3.74.0), and asks for an update", async () => {
+		const { fixture, chatId } = lanChat();
+		const { machines, created } = await withMachine({ version: "3.74.0" });
+		renderWith(fixture, machines, `/c/${chatId}`);
+		const box = await screen.findByRole("textbox", { name: /Tin nhắn tới/ }, LONG);
+		await userEvent.type(box, "/ai tóm tắt{Enter}");
+		const shown = await panel();
+		expect(await within(shown).findByText("Cập nhật tunelo để dùng AI trong hội thoại", {}, LONG)).toBeTruthy();
 		expect((within(shown).getByRole("button", { name: "Gửi cho AI" }) as HTMLButtonElement).disabled).toBe(true);
 		await new Promise((resolve) => setTimeout(resolve, 300));
 		expect(created).toHaveLength(0);

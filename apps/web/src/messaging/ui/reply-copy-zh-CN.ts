@@ -207,6 +207,7 @@ export const zhCNReply: ReplyCopy = {
 		failed: "无法保存权限，请重试。",
 		stops: "收紧权限会立即停止正在运行的会话；放宽从下一条消息起生效。",
 		panel: (scope: string, action: string) => `助手权限：${scope} \u00b7 ${action}`,
+		pushing: "此聊天正向会话推送消息，因此始终先询问",
 	},
 	assistant: {
 		defaults: "Telegram 聊天的默认设置",
