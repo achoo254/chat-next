@@ -3,6 +3,7 @@ syntax = "proto3";
 package app.v1;
 
 import "app/v1/chats.proto";
+import "app/v1/metrics.proto";
 import "app/v1/reply_assistant.proto";
 
 option go_package = "app.local/server/gen/app/v1;appv1";
@@ -176,6 +177,30 @@ service MachineAgentService {
   // are no candidate of the owner are dropped. Same machine rules as
   // BeginChatAnalysis.
   rpc PutContactSuggestions(PutContactSuggestionsRequest) returns (PutContactSuggestionsResponse);
+  // The metric boards of the machine's owner the AI analyses (ADR 0036):
+  // their cadence, when the owner asked for an analysis now, and the newest
+  // analysis of each kind. Only the owner's chosen machine (as for the
+  // inbox: chosen for the usage digests in the last 2 days, else the
+  // earliest registered live one) gets boards; another machine gets chosen
+  // false and none. The machine reads the figures itself through the chat's
+  // read-only metrics_* MCP tools. Fails with failed_precondition
+  // "metrics_disabled" while metric boards are not open to the owner,
+  // permission_denied "machine_revoked" for a revoked machine and
+  // resource_exhausted "rate_limited" past the machine's budget.
+  rpc ListMetricsAnalysisJobs(ListMetricsAnalysisJobsRequest) returns (ListMetricsAnalysisJobsResponse);
+  // Stores an analysis of a board of the machine's owner: the Markdown
+  // goes into a Knowledge document in a collection named after the board
+  // (when Knowledge is on), the suggestions into the board (a suggestion
+  // the owner dismissed is never stored again), and, when the board's
+  // analysis_to_chat setting is on, a message to the owner in the
+  // Assistant's chat. One analysis per board, kind and period: stored is
+  // false when one exists, unless the owner asked for an analysis now
+  // after it was written (that one is replaced). Fails with not_found
+  // "metrics_not_found" for a board that is not the owner's,
+  // invalid_argument "metrics_invalid" for a period that is not the start
+  // of a past week or month, a Markdown text over 40,000 bytes or more than
+  // 10 suggestions, plus the errors of ListMetricsAnalysisJobs.
+  rpc PostMetricsAnalysis(PostMetricsAnalysisRequest) returns (PostMetricsAnalysisResponse);
   // Search by meaning (ADR 0035): held up to 25 s until a search of the
   // machine's owner waits for a machine, then answers kb_search true; on
   // time out it answers false. It says only that there is work: never the
@@ -738,6 +763,55 @@ message PutContactSuggestionsRequest {
 message PutContactSuggestionsResponse {
   // How many were kept.
   int32 stored = 1;
+}
+
+message ListMetricsAnalysisJobsRequest {}
+
+message MetricsAnalysisBoard {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+  string name = 2;
+  bool weekly = 3;
+  bool monthly = 4;
+  // When the owner last pressed «Phân tích lại ngay» (Unix seconds; 0 never).
+  int64 requested_at = 5 [jstype = JS_NUMBER];
+  // YYYY-MM-DD of the newest stored week (a Monday) and month (a 1st)
+  // analysis; empty when none.
+  string last_week_start = 6;
+  string last_month_start = 7;
+  // When the newest analysis of either kind was written (Unix seconds; 0
+  // none): a request after it is still to answer.
+  int64 last_written_at = 8 [jstype = JS_NUMBER];
+}
+
+message ListMetricsAnalysisJobsResponse {
+  // This machine is the one that analyses the owner's boards.
+  bool chosen = 1;
+  // Boards not paused; empty when chosen is false.
+  repeated MetricsAnalysisBoard boards = 2;
+}
+
+message PostMetricsAnalysisRequest {
+  int64 board_id = 1 [jstype = JS_NUMBER];
+  MetricAnalysisKind kind = 2;
+  // YYYY-MM-DD: a Monday for WEEK, a 1st for MONTH, of a period already
+  // begun.
+  string period_start = 3;
+  // The analysis, Markdown, 1 to 40,000 bytes.
+  string markdown = 4;
+  // At most 10, each 1 to 1,000 characters.
+  repeated string suggestions = 5;
+  // The sources whose figures it used; ids of other boards are dropped.
+  repeated int64 sources_used = 6 [jstype = JS_NUMBER];
+  // The machine found a number in the text that no tool returned, twice:
+  // the owner should check it («cần xem»).
+  bool needs_review = 7;
+}
+
+message PostMetricsAnalysisResponse {
+  bool stored = 1;
+  int64 analysis_id = 2 [jstype = JS_NUMBER];
+  // The Knowledge document; empty without one.
+  string kb_document_id = 3;
 }
 
 message WaitForKbWorkRequest {}

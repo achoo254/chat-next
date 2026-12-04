@@ -898,6 +898,8 @@ message MetricAnalysis {
   repeated int64 sources_used = 5 [jstype = JS_NUMBER];
   int64 created_at = 6 [jstype = JS_NUMBER];
   repeated MetricSuggestion suggestions = 7;
+  // A number of the text matched no figure the AI read: check it («cần xem»).
+  bool needs_review = 8;
 }
 
 message ListMetricAnalysesRequest {

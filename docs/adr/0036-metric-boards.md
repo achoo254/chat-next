@@ -30,7 +30,8 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
   lưu nội dung tin. Lỗi đọc là một từ mã, không chứa chữ của mục.
 - **Bí mật của nguồn** (token webhook) niêm phong bằng gói `sealbox`, nằm ở `sources.secret_sealed`; không bao giờ trả cho client hay ghi log.
 - **AI chỉ chạy trên máy tunelo** của người dùng (ADR 0028); máy chủ không chạy AI, không giữ key. AI chỉ nhận **chuỗi số đã tổng hợp theo chỉ số và
-  kỳ** (tên chỉ số, đơn vị, kỳ, giá trị, mục tiêu), không bao giờ nhận tin hay tệp gốc. Vì vậy chat đang **«ẩn với AI»** vẫn làm nguồn được: thứ
+  kỳ** (tên chỉ số, đơn vị, kỳ, giá trị, mục tiêu, tên nguồn và giá trị từng nguồn) cùng ghi chú tay của chính chủ bảng (phase 7), không bao
+  giờ nhận tin hay tệp gốc. Vì vậy chat đang **«ẩn với AI»** vẫn làm nguồn được: thứ
   tới AI chỉ là số đã tổng hợp, không phải nội dung chat.
 - **Liên quan Knowledge Base:** mỗi phân tích lưu thành một tài liệu KB của chủ bảng; `analyses.kb_document_id` giữ UUID của tài liệu đó, không khoá
   ngoại (ADR 0035). **Hành Trình** sẽ dùng bảng số liệu làm ngữ cảnh ở phase sau, qua ADR hoặc mục bổ sung riêng.
@@ -126,6 +127,27 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
   - Giấy phép thư viện mới (repo chưa có danh sách giấy phép cho Go): excelize, `xuri/efp`, `xuri/nfp` là BSD-3-Clause;
     `richardlehane/mscfb`, `richardlehane/msoleps` là Apache-2.0; `tiendc/go-deepcopy` là MIT.
 
+- **Phân tích AI theo tuần và tháng (bổ sung 03/12/2026, phase 7).**
+  - Máy chủ không chạy AI (ADR 0028). Máy tunelo được chọn của chủ (như hộp thư: máy gửi báo cáo dùng AI trong 2 ngày gần nhất, không thì máy
+    đăng ký sớm nhất còn sống) hỏi `ListMetricsAnalysisJobs` mỗi 10 phút: các bảng không tạm dừng, nhịp tuần/tháng, lần chủ bấm «Phân tích lại
+    ngay» và kỳ đã phân tích gần nhất. Máy khác nhận `chosen = false`. Lịch nằm ở máy: tuần vừa xong từ 07:00 thứ Hai, tháng vừa xong từ 07:00
+    ngày 1 (giờ Việt Nam); máy tắt lúc đó thì làm bù khi bật lại trong 3 ngày, quá thì bỏ kỳ đó. Yêu cầu «Phân tích lại ngay» (mới hơn bản phân
+    tích ghi gần nhất, trong 3 ngày) chạy lại tuần vừa xong, hoặc tháng với bảng chỉ bật tháng.
+  - Mỗi bản phân tích là một lượt AI chỉ đọc như trợ lý trả lời: vé MCP chỉ gọi được bốn tool `metrics_boards`, `metrics_series`,
+    `metrics_alerts`, `metrics_suggestions` của Chat (chỉ số, tên, cảnh báo, đề xuất và ghi chú tay; không bao giờ nội dung tin, tệp hay thân
+    webhook, không id dẫn tới chúng), tối đa 8 lần gọi, giới hạn thời gian, câu trả lời kiểm bằng zod và che bí mật. AI là AI đầu tiên của máy
+    chạy được lượt chỉ đọc và đang đăng nhập (lớp provider, không gọi tên AI nào); tuần dùng mức `standard`, tháng mức `strong`.
+  - **Không có số bịa:** trước khi gửi, mọi con số trong bài và đề xuất phải có trong kết quả tool của lượt đó, hoặc là chênh lệch hay phần trăm
+    giữa hai giá trị của cùng một chỉ số (kể cả mục tiêu), làm tròn như bài viết; ngày, năm, số thứ tự danh sách và số đếm đến 10 không tính.
+    Có số lạ thì chạy lại một lượt kèm danh sách số lạ; vẫn còn thì gửi kèm `needs_review` và web hiện «Cần xem».
+  - `PostMetricsAnalysis` (machine secret, chỉ bảng của chủ máy): một bản cho mỗi bảng, loại và kỳ (chỉ mục duy nhất, migration `0110`); gửi
+    lại thì `stored = false`, trừ khi chủ yêu cầu phân tích lại sau khi bản đó được ghi (khi đó thay bản cũ: tài liệu được thêm phiên bản, đề
+    xuất «mới» của lần trước bỏ đi, đề xuất đang theo dõi hay đã bỏ qua giữ nguyên). Đề xuất trùng một ý chủ đã bỏ qua (so theo chữ, bỏ hoa
+    thường và dấu câu) không bao giờ được lưu lại. Bài Markdown (tối đa 40.000 byte) thành tài liệu Knowledge do AI viết, trong bộ sưu tập cấp
+    cao nhất mang tên bảng (tạo khi chưa có, không ghi vào bộ sưu tập đã ẩn với AI); Knowledge đang khoá ghi hay bài có bí mật thì bản phân
+    tích vẫn lưu, không kèm tài liệu. Bật `analysis_to_chat` thì Trợ lý gửi chủ một tin trong chat riêng: tiêu đề, tối đa 3.000 ký tự đầu của
+    bài, «Cần xem» nếu có.
+
 ## Hệ quả
 
 - Xoá tài khoản (ADR 0016) xoá mọi bảng của tài khoản đó cùng mọi thứ bên dưới, trong cùng transaction xoá dữ liệu cá nhân, kể cả khi
@@ -133,7 +155,7 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
 - Migration xuống từ chối chạy khi còn bảng nào: đi xuống không bao giờ xoá số liệu (`0108` khi còn phiên bản tệp hay mẫu `keys`, `0109` khi
   còn nguồn webhook, ghi chú, nhật ký nhập hay yêu cầu bị từ chối).
 - Mở thêm loại nguồn, loại mẫu hay kỳ mới là migration nới ràng buộc `CHECK`; client cũ phải bỏ qua giá trị lạ.
-- Muốn gửi cho AI thứ gì khác số đã tổng hợp (ví dụ trích tin) cần ADR mới.
+- Muốn gửi cho AI thứ gì khác số đã tổng hợp và ghi chú tay của chủ bảng (ví dụ trích tin) cần ADR mới.
 
 ## Thay đổi an toàn
 

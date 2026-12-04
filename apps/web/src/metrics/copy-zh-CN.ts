@@ -138,6 +138,8 @@ export const zhCNMetrics: MetricsCopy = {
 		weekOf: (from: string) => `${from} 起的一周`,
 		monthOf: (m: number, y: number) => `${y}年${m}月 · 总结`,
 		usedSources: (n: number) => `使用了 ${n} 个来源`,
+		needsReview: "需核对",
+		needsReviewHint: "文中有数字与 AI 读取的数据不符，请核对。",
 		openInKb: "在 Knowledge 中打开",
 		suggestions: "建议",
 		noSuggestions: "还没有建议。",

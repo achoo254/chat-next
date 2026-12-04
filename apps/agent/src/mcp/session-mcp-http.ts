@@ -234,7 +234,13 @@ export async function serveSessionMcp(host: McpHost, opts: SessionMcpHttpOptions
 			}
 		};
 		try {
-			registerSessionTools(server, { mode, context: createMcpContext(url, opts.dir), offered: await offeredFor(ticket, mode), forward });
+			registerSessionTools(server, {
+				mode,
+				context: createMcpContext(url, opts.dir),
+				offered: await offeredFor(ticket, mode),
+				forward,
+				readOnlyAllows: (group, tool) => host.readOnly.allows(ticket, group, tool),
+			});
 		} catch (err) {
 			host.end(hostSession);
 			throw err;

@@ -138,6 +138,8 @@ export const enMetrics: MetricsCopy = {
 		weekOf: (from: string) => `Week of ${from}`,
 		monthOf: (m: number, y: number) => `${m}/${y} · summary`,
 		usedSources: (n: number) => `Used ${n} sources`,
+		needsReview: "Check it",
+		needsReviewHint: "A number in the text matched no figure the AI read: check it.",
 		openInKb: "Open in Knowledge",
 		suggestions: "Suggestions",
 		noSuggestions: "No suggestion yet.",

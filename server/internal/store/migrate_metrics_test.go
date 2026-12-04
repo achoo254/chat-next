@@ -39,7 +39,7 @@ func TestMetricsMigration(t *testing.T) {
 	}
 	// 11 tables up to 0106, 13 with conflicts and alerts (0107), 14 with
 	// file versions (0108), 17 with webhook dead letters, notes and the
-	// entry log (0109).
+	// entry log (0109); 0112 adds columns and an index only.
 	const all = 17
 	if n := tables(); n != all {
 		t.Fatalf("migrated: %d tables", n)
@@ -51,7 +51,7 @@ func TestMetricsMigration(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'metrics')`).Scan(&schema); err != nil || schema {
 		t.Fatalf("schema after down: %v %v", schema, err)
 	}
-	if _, err := provider.UpTo(ctx, 109); err != nil {
+	if _, err := provider.UpTo(ctx, 112); err != nil {
 		t.Fatalf("up: %v", err)
 	}
 	if n := tables(); n != all {
@@ -190,5 +190,19 @@ func TestMetricsMigration(t *testing.T) {
 	}
 	if _, err := provider.DownTo(ctx, 110); err != nil {
 		t.Fatalf("down to 110 once no metric shows a gap: %v", err)
+	}
+
+	// An analysis keeps 0112 from going down; one per board, kind and period.
+	if _, err := provider.UpTo(ctx, 112); err != nil {
+		t.Fatalf("up to 112: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO metrics.analyses (board_id, kind, period_start) SELECT id, 'week', '2026-11-23' FROM metrics.boards`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO metrics.analyses (board_id, kind, period_start) SELECT id, 'week', '2026-11-23' FROM metrics.boards`); err == nil {
+		t.Fatal("two analyses of one period")
+	}
+	if _, err := provider.DownTo(ctx, 109); err == nil {
+		t.Fatal("went down with an analysis")
 	}
 }

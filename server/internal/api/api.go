@@ -309,6 +309,21 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
+	// The AI analyses of metric boards: written by the owner's machine, kept as Knowledge documents and told
+	// in the Assistant's chat (ADR 0036).
+	var metricsAnalyzer machineapi.MetricsAnalyzer
+	if metricsSvc != nil {
+		var docs metrics.AnalysisDocs
+		if kbSvc != nil {
+			docs = kbSvc
+		}
+		var chatOut metrics.AnalysisChat
+		if assistantSvc != nil {
+			chatOut = assistantSvc
+		}
+		metricsSvc.SetAnalysisOutputs(docs, chatOut, logger.With("component", "metrics-analysis"))
+		metricsAnalyzer = metricsSvc
+	}
 	// Search by meaning runs on the owner's tunelo machine (ADR 0035); the web asks it beside the keyword search.
 	var kbSearches machineapi.KBSearches
 	if kbMeaning != nil {
@@ -317,7 +332,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	machines, err := machineapi.New(machineapi.Config{
 		TenantID: cfg.TenantID, TenantDomain: cfg.TenantDomain, Resource: publicOrigin + "/mcp", AdmitNewUser: routes.AdmitSignup,
 		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc, Inbox: chatSvc, Replies: replies,
-		KBSearches: kbSearches,
+		Metrics: metricsAnalyzer, KBSearches: kbSearches,
 	},
 		st, idp, pushSvc, limiter, logger.With("component", "machineapi"))
 	if err != nil {
@@ -341,7 +356,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
-	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), kbSvc, logger)
+	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), kbSvc, metricsSvc, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -497,7 +512,7 @@ func newWatcher(cfg config.Config, st *store.Store, chatSvc *chat.Service, hookS
 // CHAT_PUBLIC_URL + /mcp, the audience of the IdP access tokens it takes.
 // kbSvc (nil while KB_ENABLED is off) adds the knowledge base tools.
 func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Origins, limiter ratelimit.Limiter,
-	services *rpc.InProcess, kbSvc *kb.Service, logger *slog.Logger,
+	services *rpc.InProcess, kbSvc *kb.Service, metricsSvc *metrics.Service, logger *slog.Logger,
 ) (*chatmcp.Handler, error) {
 	names, err := brand.Load()
 	if err != nil {
@@ -507,7 +522,7 @@ func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Ori
 		Resource: cfg.PublicOrigin() + "/mcp", Issuer: cfg.OIDCIssuer, ResourceName: names.AppName + " MCP",
 		TenantID: cfg.TenantID, IdP: idp, Store: st, Services: services, Limiter: limiter,
 		AllowOrigin: origins.Allowed, SessionKey: cfg.SessionKey, Operators: cfg.OperatorUserIDs,
-		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, KB: kbSvc, Logger: logger.With("component", "mcp"),
+		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, KB: kbSvc, Metrics: metricsSvc, Logger: logger.With("component", "mcp"),
 	})
 }
 

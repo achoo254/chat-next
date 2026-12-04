@@ -557,6 +557,7 @@ function createMetricsClient(transport: Transport): MetricsApi {
 					sourcesUsed: a.sourcesUsed.map(num),
 					createdAt: ms(a.createdAt),
 					suggestions: a.suggestions.map(toSuggestion),
+					needsReview: a.needsReview,
 				})),
 			),
 		setSuggestionStatus: (suggestionId, status) =>

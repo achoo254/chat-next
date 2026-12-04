@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"slices"
 	"strings"
@@ -89,6 +90,10 @@ type Service struct {
 	tenantID string
 	// hook is set by EnableWebhooks; nil: webhook sources cannot be made.
 	hook *webhookConfig
+	// docs and chat take analyses (SetAnalysisOutputs); nil: none.
+	docs   AnalysisDocs
+	chat   AnalysisChat
+	logger *slog.Logger
 }
 
 // New returns the service.

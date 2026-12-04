@@ -6185,10 +6185,12 @@ type MetricAnalysis struct {
 	// YYYY-MM-DD.
 	PeriodStart string `protobuf:"bytes,3,opt,name=period_start,json=periodStart,proto3" json:"period_start,omitempty"`
 	// The Knowledge document holding it (UUID); empty while it has none.
-	KbDocumentId  string              `protobuf:"bytes,4,opt,name=kb_document_id,json=kbDocumentId,proto3" json:"kb_document_id,omitempty"`
-	SourcesUsed   []int64             `protobuf:"varint,5,rep,packed,name=sources_used,json=sourcesUsed,proto3" json:"sources_used,omitempty"`
-	CreatedAt     int64               `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	Suggestions   []*MetricSuggestion `protobuf:"bytes,7,rep,name=suggestions,proto3" json:"suggestions,omitempty"`
+	KbDocumentId string              `protobuf:"bytes,4,opt,name=kb_document_id,json=kbDocumentId,proto3" json:"kb_document_id,omitempty"`
+	SourcesUsed  []int64             `protobuf:"varint,5,rep,packed,name=sources_used,json=sourcesUsed,proto3" json:"sources_used,omitempty"`
+	CreatedAt    int64               `protobuf:"varint,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Suggestions  []*MetricSuggestion `protobuf:"bytes,7,rep,name=suggestions,proto3" json:"suggestions,omitempty"`
+	// A number of the text matched no figure the AI read: check it («cần xem»).
+	NeedsReview   bool `protobuf:"varint,8,opt,name=needs_review,json=needsReview,proto3" json:"needs_review,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6270,6 +6272,13 @@ func (x *MetricAnalysis) GetSuggestions() []*MetricSuggestion {
 		return x.Suggestions
 	}
 	return nil
+}
+
+func (x *MetricAnalysis) GetNeedsReview() bool {
+	if x != nil {
+		return x.NeedsReview
+	}
+	return false
 }
 
 type ListMetricAnalysesRequest struct {
@@ -9138,7 +9147,7 @@ const file_app_v1_metrics_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x126\n" +
 	"\x06status\x18\x03 \x01(\x0e2\x1e.app.v1.MetricSuggestionStatusR\x06status\x12\x1f\n" +
-	"\tstatus_at\x18\x04 \x01(\x03B\x020\x02R\bstatusAt\"\xa3\x02\n" +
+	"\tstatus_at\x18\x04 \x01(\x03B\x020\x02R\bstatusAt\"\xc6\x02\n" +
 	"\x0eMetricAnalysis\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12.\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1a.app.v1.MetricAnalysisKindR\x04kind\x12!\n" +
@@ -9147,7 +9156,8 @@ const file_app_v1_metrics_proto_rawDesc = "" +
 	"\fsources_used\x18\x05 \x03(\x03B\x020\x02R\vsourcesUsed\x12!\n" +
 	"\n" +
 	"created_at\x18\x06 \x01(\x03B\x020\x02R\tcreatedAt\x12:\n" +
-	"\vsuggestions\x18\a \x03(\v2\x18.app.v1.MetricSuggestionR\vsuggestions\"j\n" +
+	"\vsuggestions\x18\a \x03(\v2\x18.app.v1.MetricSuggestionR\vsuggestions\x12!\n" +
+	"\fneeds_review\x18\b \x01(\bR\vneedsReview\"j\n" +
 	"\x19ListMetricAnalysesRequest\x12\x1d\n" +
 	"\bboard_id\x18\x01 \x01(\x03B\x020\x02R\aboardId\x12.\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1a.app.v1.MetricAnalysisKindR\x04kind\"P\n" +

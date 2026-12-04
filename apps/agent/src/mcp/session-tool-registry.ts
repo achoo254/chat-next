@@ -34,6 +34,8 @@ export interface SessionToolOptions {
 	/** The app servers' tools the service offers now, and whether this client may write. */
 	offered: { tools: OfferedTool[]; writes: boolean };
 	forward: ForwardCall;
+	/** A read-only client's own allow list (its ticket's scope); the reply assistant's when unset. */
+	readOnlyAllows?: (group: string, tool: string) => boolean;
 }
 
 /** Arguments as the server's JSON Schema advertises them; the server itself validates them. */
@@ -80,7 +82,8 @@ function registerTable(
 export function registerSessionTools(server: McpServer, opts: SessionToolOptions): void {
 	const { mode, context, offered, forward } = opts;
 	if (mode === "readonly") {
-		for (const tool of offered.tools) if (readOnlyAllows(tool.group, tool.name)) registerOffered(server, tool, forward);
+		const allows = opts.readOnlyAllows ?? ((group: string, tool: string) => readOnlyAllows(group, tool));
+		for (const tool of offered.tools) if (allows(tool.group, tool.name)) registerOffered(server, tool, forward);
 		return;
 	}
 	const advisorOnly = mode === "advisor" || mode === "weigh";

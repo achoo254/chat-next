@@ -68,6 +68,8 @@ export interface TurnRequest<T> {
 	schema: z.ZodType<T>;
 	/** Puts right what an answer can do without: takes it when no try gives one `schema` takes. */
 	lastSchema?: z.ZodType<T>;
+	/** The tools the turn may call, as tunelo's MCP names them; the reply assistant's by default (its ticket's scope must match). */
+	tools?: readonly string[];
 }
 
 export interface TurnOutcome<T> {
@@ -84,7 +86,7 @@ export interface TurnOutcome<T> {
  * fails too, or cannot be made, the newest answer `lastSchema` takes is kept.
  */
 export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, claude: ClaudeAccess, req: TurnRequest<T>, deadline: RunDeadline): Promise<TurnOutcome<T>> {
-	const tools = readOnlyExposedNames();
+	const tools = req.tools ?? readOnlyExposedNames();
 	const prompt = req.prompt(tools);
 	const outcome = { toolCalls: 0, turns: 0 };
 	let error: string | undefined;

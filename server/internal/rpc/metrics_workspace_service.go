@@ -142,7 +142,7 @@ func (s *metricsService) ListMetricAnalyses(ctx context.Context, req *connect.Re
 		out := &appv1.ListMetricAnalysesResponse{Analyses: make([]*appv1.MetricAnalysis, 0, len(list))}
 		for _, a := range list {
 			pb := &appv1.MetricAnalysis{Id: a.ID, Kind: analysisKinds[a.Kind], PeriodStart: a.PeriodStart.In(saigon).Format(time.DateOnly),
-				KbDocumentId: a.KBDocumentID, SourcesUsed: a.SourcesUsed, CreatedAt: a.CreatedAt.Unix()}
+				KbDocumentId: a.KBDocumentID, SourcesUsed: a.SourcesUsed, CreatedAt: a.CreatedAt.Unix(), NeedsReview: a.NeedsReview}
 			for _, sg := range a.Suggestions {
 				pb.Suggestions = append(pb.Suggestions, suggestionPB(sg))
 			}

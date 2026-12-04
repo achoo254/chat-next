@@ -56,6 +56,9 @@ import { redact } from "./mcp/redact.ts";
 import { servedGroups } from "./mcp/served-groups.ts";
 import { RemoteBrowser } from "./remote-browser/remote-browser.ts";
 import type { QuotaVia, QuotaWindow } from "./usage/ledger.ts";
+import { MetricsAnalysis } from "./metrics-analysis/metrics-analysis-service.ts";
+import { METRICS_SCOPE } from "./mcp/read-only-scope.ts";
+import { readOnlyRunners } from "./providers/read-only-runners.ts";
 import { OpsReports, opsAccountKey } from "./usage/ops-reports.ts";
 import { UsageScheduler } from "./usage/scheduler.ts";
 import { type UsageHint, UsageNotifier } from "./usage/notify.ts";
@@ -176,6 +179,8 @@ export class Machine {
   private readonly quickWriter: QuickWriter | undefined;
   /** The reply assistant (reply-assistant/), through the MCP host; absent without one (tests). */
   private readonly replyAssistant: ReplyAssistantParts | undefined;
+  /** The AI analyses of the owner's metric boards; undefined without tunelo's MCP. */
+  readonly metricsAnalysis: MetricsAnalysis | undefined;
   /** The inbox's client of Chat's MCP, with the machine's sign-in. */
   private readonly chatRemote: RemoteProxy;
   private announcingProjects: ReturnType<typeof setTimeout> | undefined;
@@ -452,6 +457,23 @@ export class Machine {
           log: this.log,
         })
       : undefined;
+    this.metricsAnalysis = mcp
+      ? new MetricsAnalysis({
+          runners: () => readOnlyRunners(this.providers, { claude: () => this.claudeAccess() }),
+          issueTicket: (label) => {
+            const ticket = mcp.issueReadOnly(label, METRICS_SCOPE);
+            return {
+              ticket,
+              mcpUrl: mcp.httpUrl,
+              calls: () => mcp.readOnly.calls(ticket),
+              texts: () => mcp.readOnly.texts(ticket),
+              release: () => mcp.release(ticket),
+            };
+          },
+          dataDir,
+          log: this.log,
+        })
+      : undefined;
     this.chatInbox.onChange((items) => {
       const value = chatInboxStateBody(items);
       for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatInboxState", value });
@@ -639,6 +661,7 @@ export class Machine {
     for (const s of this.core.sessionIds()) this.usage.launched.add(s.provider, s.sessionId);
     this.usage.start();
     this.opsReports.start();
+    this.metricsAnalysis?.start();
     // Never rejects: a part of Observatory that cannot start stays off and its status says why.
     await this.observatory.start();
     this.log(`tunelo ${AGENT_VERSION} listening on ws://127.0.0.1:${actual}`);
@@ -676,6 +699,7 @@ export class Machine {
     this.server?.closeAllConnections?.();
     await new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.opsReports.stop();
+    this.metricsAnalysis?.stop();
     await this.usage.stop();
     for (const p of this.providers) await p.accounts?.stop?.();
     clearTimeout(this.announcingProjects);

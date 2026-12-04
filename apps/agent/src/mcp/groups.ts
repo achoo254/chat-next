@@ -209,6 +209,11 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"infra_status",
 			"query_metrics",
 			"query_logs",
+			// Read-only figures of the user's metric boards (numbers and names, never a message); the AI analysis reads them.
+			"metrics_boards",
+			"metrics_series",
+			"metrics_alerts",
+			"metrics_suggestions",
 		],
 		writeTools: ["send_message", "send_media", "forward_messages", "start_private_chat", "send_file"],
 		twoStepTools: [],

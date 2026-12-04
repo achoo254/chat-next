@@ -67,6 +67,11 @@ export function AnalysesTab() {
 										<b>{titleOf(a, copy)}</b>
 										<span className="mb-muted mb-small"> · {copy.analyses.usedSources(a.sourcesUsed.length)}</span>
 									</span>
+									{a.needsReview && (
+										<span className="mb-chip warn" title={copy.analyses.needsReviewHint}>
+											{copy.analyses.needsReview}
+										</span>
+									)}
 								</button>
 								{a.kbDocumentId !== "" && (
 									<button type="button" className="mb-link" onClick={() => navigate(paths.kb(`/d/${a.kbDocumentId}`))}>

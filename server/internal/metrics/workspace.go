@@ -234,6 +234,8 @@ type Analysis struct {
 	SourcesUsed  []int64
 	CreatedAt    time.Time
 	Suggestions  []Suggestion
+	// NeedsReview: a number of the text matched no figure the AI read.
+	NeedsReview bool
 }
 
 // ListAnalyses returns the analyses of a board of the owner, the latest
@@ -246,14 +248,14 @@ func (s *Service) ListAnalyses(ctx context.Context, owner, boardID int64, kind s
 	var out []Analysis
 	err := s.inBoard(ctx, owner, boardID, false, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `
-			SELECT id, kind, period_start::timestamp AT TIME ZONE 'Asia/Saigon', coalesce(kb_document_id::text, ''), sources_used, created_at
+			SELECT id, kind, period_start::timestamp AT TIME ZONE 'Asia/Saigon', coalesce(kb_document_id::text, ''), sources_used, created_at, needs_review
 			FROM metrics.analyses WHERE board_id = $1 AND ($2 = '' OR kind = $2) ORDER BY period_start DESC, id DESC LIMIT 100`, boardID, kind)
 		if err != nil {
 			return fmt.Errorf("metrics: list analyses: %w", err)
 		}
 		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Analysis, error) {
 			var a Analysis
-			err := r.Scan(&a.ID, &a.Kind, &a.PeriodStart, &a.KBDocumentID, &a.SourcesUsed, &a.CreatedAt)
+			err := r.Scan(&a.ID, &a.Kind, &a.PeriodStart, &a.KBDocumentID, &a.SourcesUsed, &a.CreatedAt, &a.NeedsReview)
 			return a, err
 		})
 		if err != nil {

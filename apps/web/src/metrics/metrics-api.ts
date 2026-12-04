@@ -381,6 +381,8 @@ export interface Analysis {
 	readonly sourcesUsed: readonly number[];
 	readonly createdAt: number;
 	readonly suggestions: readonly Suggestion[];
+	/** A number of the text matched no figure the AI read («cần xem»). */
+	readonly needsReview: boolean;
 }
 
 export interface Page<T> {

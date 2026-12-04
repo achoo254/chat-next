@@ -63,7 +63,7 @@ import { OpLog } from "./op-log.js";
 import { AppNotGrantedError, RemoteProxy, type RemoteTool, identityAccess } from "./remote-proxy.js";
 import { hideSensitiveHeaders, redact, redactMessage } from "./redact.js";
 import { SessionTickets } from "./session-tickets.js";
-import { CALLS_SPENT, NOT_READ_ONLY, ReadOnlyRuns, limitResult, readOnlyAllows } from "./read-only-scope.ts";
+import { CALLS_SPENT, NOT_READ_ONLY, REPLY_SCOPE, ReadOnlyRuns, type ReadOnlyScope, limitResult } from "./read-only-scope.ts";
 import type { ToolMode } from "./session-tool-registry.ts";
 import { WriteApprovals, approvalKey } from "./write-approvals.js";
 import { memoryCheckCard, memoryCheckRefusal, memoryCheckSummary } from "./kb-memory-card.js";
@@ -437,12 +437,13 @@ export class McpHost {
 	}
 
 	/**
-	 * A ticket for one reply analysis (`label` names it in the log): it may
-	 * call only the read-only tools (read-only-scope.ts). Released like any ticket.
+	 * A ticket for one read-only AI turn (`label` names it in the log): it may
+	 * call only the tools of `scope` (read-only-scope.ts; the reply
+	 * assistant's by default). Released like any ticket.
 	 */
-	issueReadOnly(label: string): string {
+	issueReadOnly(label: string, scope: ReadOnlyScope = REPLY_SCOPE): string {
 		const ticket = this.tickets.issue(label, "read-only");
-		this.readOnly.start(ticket);
+		this.readOnly.start(ticket, scope);
 		return ticket;
 	}
 
@@ -452,16 +453,17 @@ export class McpHost {
 	 * headers masked) and cut.
 	 */
 	private async callReadOnly(ticket: string, who: string, groupName: string, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
-		if (!readOnlyAllows(groupName, tool)) {
+		if (!this.readOnly.allows(ticket, groupName, tool)) {
 			this.log(`mcp ${who}: ${groupName} ${tool} refused (read-only analysis)`);
 			return failure(new Error(NOT_READ_ONLY));
 		}
 		if (!this.readOnly.take(ticket)) return failure(new Error(CALLS_SPENT));
 		const group = toolGroup(groupName);
 		if (!group || !this.enabled(group.name)) return failure(new Error(`The ${groupName} tools are off on this machine`));
-		const result = this.clean(group, tool, await this.remote.call(group, tool, args));
+		const result = limitResult(this.clean(group, tool, await this.remote.call(group, tool, args)));
 		this.log(redactMessage(`mcp ${who}: ${groupName} ${tool} ${result.isError ? "failed" : "ok"}`));
-		return limitResult(result);
+		this.readOnly.keep(ticket, result);
+		return result;
 	}
 
 	/** A browser or Advisor tool: only for a session tunelo opened; its result never holds a secret value (redact). */

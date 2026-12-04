@@ -92,6 +92,12 @@ const (
 	// MachineAgentServicePutContactSuggestionsProcedure is the fully-qualified name of the
 	// MachineAgentService's PutContactSuggestions RPC.
 	MachineAgentServicePutContactSuggestionsProcedure = "/app.v1.MachineAgentService/PutContactSuggestions"
+	// MachineAgentServiceListMetricsAnalysisJobsProcedure is the fully-qualified name of the
+	// MachineAgentService's ListMetricsAnalysisJobs RPC.
+	MachineAgentServiceListMetricsAnalysisJobsProcedure = "/app.v1.MachineAgentService/ListMetricsAnalysisJobs"
+	// MachineAgentServicePostMetricsAnalysisProcedure is the fully-qualified name of the
+	// MachineAgentService's PostMetricsAnalysis RPC.
+	MachineAgentServicePostMetricsAnalysisProcedure = "/app.v1.MachineAgentService/PostMetricsAnalysis"
 	// MachineAgentServiceWaitForKbWorkProcedure is the fully-qualified name of the
 	// MachineAgentService's WaitForKbWork RPC.
 	MachineAgentServiceWaitForKbWorkProcedure = "/app.v1.MachineAgentService/WaitForKbWork"
@@ -499,6 +505,30 @@ type MachineAgentServiceClient interface {
 	// are no candidate of the owner are dropped. Same machine rules as
 	// BeginChatAnalysis.
 	PutContactSuggestions(context.Context, *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error)
+	// The metric boards of the machine's owner the AI analyses (ADR 0036):
+	// their cadence, when the owner asked for an analysis now, and the newest
+	// analysis of each kind. Only the owner's chosen machine (as for the
+	// inbox: chosen for the usage digests in the last 2 days, else the
+	// earliest registered live one) gets boards; another machine gets chosen
+	// false and none. The machine reads the figures itself through the chat's
+	// read-only metrics_* MCP tools. Fails with failed_precondition
+	// "metrics_disabled" while metric boards are not open to the owner,
+	// permission_denied "machine_revoked" for a revoked machine and
+	// resource_exhausted "rate_limited" past the machine's budget.
+	ListMetricsAnalysisJobs(context.Context, *connect.Request[v1.ListMetricsAnalysisJobsRequest]) (*connect.Response[v1.ListMetricsAnalysisJobsResponse], error)
+	// Stores an analysis of a board of the machine's owner: the Markdown
+	// goes into a Knowledge document in a collection named after the board
+	// (when Knowledge is on), the suggestions into the board (a suggestion
+	// the owner dismissed is never stored again), and, when the board's
+	// analysis_to_chat setting is on, a message to the owner in the
+	// Assistant's chat. One analysis per board, kind and period: stored is
+	// false when one exists, unless the owner asked for an analysis now
+	// after it was written (that one is replaced). Fails with not_found
+	// "metrics_not_found" for a board that is not the owner's,
+	// invalid_argument "metrics_invalid" for a period that is not the start
+	// of a past week or month, a Markdown text over 40,000 bytes or more than
+	// 10 suggestions, plus the errors of ListMetricsAnalysisJobs.
+	PostMetricsAnalysis(context.Context, *connect.Request[v1.PostMetricsAnalysisRequest]) (*connect.Response[v1.PostMetricsAnalysisResponse], error)
 	// Search by meaning (ADR 0035): held up to 25 s until a search of the
 	// machine's owner waits for a machine, then answers kb_search true; on
 	// time out it answers false. It says only that there is work: never the
@@ -611,6 +641,18 @@ func NewMachineAgentServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(machineAgentServiceMethods.ByName("PutContactSuggestions")),
 			connect.WithClientOptions(opts...),
 		),
+		listMetricsAnalysisJobs: connect.NewClient[v1.ListMetricsAnalysisJobsRequest, v1.ListMetricsAnalysisJobsResponse](
+			httpClient,
+			baseURL+MachineAgentServiceListMetricsAnalysisJobsProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("ListMetricsAnalysisJobs")),
+			connect.WithClientOptions(opts...),
+		),
+		postMetricsAnalysis: connect.NewClient[v1.PostMetricsAnalysisRequest, v1.PostMetricsAnalysisResponse](
+			httpClient,
+			baseURL+MachineAgentServicePostMetricsAnalysisProcedure,
+			connect.WithSchema(machineAgentServiceMethods.ByName("PostMetricsAnalysis")),
+			connect.WithClientOptions(opts...),
+		),
 		waitForKbWork: connect.NewClient[v1.WaitForKbWorkRequest, v1.WaitForKbWorkResponse](
 			httpClient,
 			baseURL+MachineAgentServiceWaitForKbWorkProcedure,
@@ -640,22 +682,24 @@ func NewMachineAgentServiceClient(httpClient connect.HTTPClient, baseURL string,
 
 // machineAgentServiceClient implements MachineAgentServiceClient.
 type machineAgentServiceClient struct {
-	getMachineKeyChallenge *connect.Client[v1.GetMachineKeyChallengeRequest, v1.GetMachineKeyChallengeResponse]
-	registerMachine        *connect.Client[v1.RegisterMachineRequest, v1.RegisterMachineResponse]
-	heartbeat              *connect.Client[v1.HeartbeatRequest, v1.HeartbeatResponse]
-	notifyNeedsInput       *connect.Client[v1.NotifyNeedsInputRequest, v1.NotifyNeedsInputResponse]
-	unregisterMachine      *connect.Client[v1.UnregisterMachineRequest, v1.UnregisterMachineResponse]
-	listAlertsToTriage     *connect.Client[v1.ListAlertsToTriageRequest, v1.ListAlertsToTriageResponse]
-	submitAlertTriage      *connect.Client[v1.SubmitAlertTriageRequest, v1.SubmitAlertTriageResponse]
-	postOpsReport          *connect.Client[v1.PostOpsReportRequest, v1.PostOpsReportResponse]
-	setChatInboxLevel      *connect.Client[v1.SetChatInboxLevelRequest, v1.SetChatInboxLevelResponse]
-	beginChatAnalysis      *connect.Client[v1.BeginChatAnalysisRequest, v1.BeginChatAnalysisResponse]
-	putChatAnalysis        *connect.Client[v1.PutChatAnalysisRequest, v1.PutChatAnalysisResponse]
-	putContactSuggestions  *connect.Client[v1.PutContactSuggestionsRequest, v1.PutContactSuggestionsResponse]
-	waitForKbWork          *connect.Client[v1.WaitForKbWorkRequest, v1.WaitForKbWorkResponse]
-	claimKbSearch          *connect.Client[v1.ClaimKbSearchRequest, v1.ClaimKbSearchResponse]
-	getKbSearchPassages    *connect.Client[v1.GetKbSearchPassagesRequest, v1.GetKbSearchPassagesResponse]
-	putKbSearchResult      *connect.Client[v1.PutKbSearchResultRequest, v1.PutKbSearchResultResponse]
+	getMachineKeyChallenge  *connect.Client[v1.GetMachineKeyChallengeRequest, v1.GetMachineKeyChallengeResponse]
+	registerMachine         *connect.Client[v1.RegisterMachineRequest, v1.RegisterMachineResponse]
+	heartbeat               *connect.Client[v1.HeartbeatRequest, v1.HeartbeatResponse]
+	notifyNeedsInput        *connect.Client[v1.NotifyNeedsInputRequest, v1.NotifyNeedsInputResponse]
+	unregisterMachine       *connect.Client[v1.UnregisterMachineRequest, v1.UnregisterMachineResponse]
+	listAlertsToTriage      *connect.Client[v1.ListAlertsToTriageRequest, v1.ListAlertsToTriageResponse]
+	submitAlertTriage       *connect.Client[v1.SubmitAlertTriageRequest, v1.SubmitAlertTriageResponse]
+	postOpsReport           *connect.Client[v1.PostOpsReportRequest, v1.PostOpsReportResponse]
+	setChatInboxLevel       *connect.Client[v1.SetChatInboxLevelRequest, v1.SetChatInboxLevelResponse]
+	beginChatAnalysis       *connect.Client[v1.BeginChatAnalysisRequest, v1.BeginChatAnalysisResponse]
+	putChatAnalysis         *connect.Client[v1.PutChatAnalysisRequest, v1.PutChatAnalysisResponse]
+	putContactSuggestions   *connect.Client[v1.PutContactSuggestionsRequest, v1.PutContactSuggestionsResponse]
+	listMetricsAnalysisJobs *connect.Client[v1.ListMetricsAnalysisJobsRequest, v1.ListMetricsAnalysisJobsResponse]
+	postMetricsAnalysis     *connect.Client[v1.PostMetricsAnalysisRequest, v1.PostMetricsAnalysisResponse]
+	waitForKbWork           *connect.Client[v1.WaitForKbWorkRequest, v1.WaitForKbWorkResponse]
+	claimKbSearch           *connect.Client[v1.ClaimKbSearchRequest, v1.ClaimKbSearchResponse]
+	getKbSearchPassages     *connect.Client[v1.GetKbSearchPassagesRequest, v1.GetKbSearchPassagesResponse]
+	putKbSearchResult       *connect.Client[v1.PutKbSearchResultRequest, v1.PutKbSearchResultResponse]
 }
 
 // GetMachineKeyChallenge calls app.v1.MachineAgentService.GetMachineKeyChallenge.
@@ -716,6 +760,16 @@ func (c *machineAgentServiceClient) PutChatAnalysis(ctx context.Context, req *co
 // PutContactSuggestions calls app.v1.MachineAgentService.PutContactSuggestions.
 func (c *machineAgentServiceClient) PutContactSuggestions(ctx context.Context, req *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error) {
 	return c.putContactSuggestions.CallUnary(ctx, req)
+}
+
+// ListMetricsAnalysisJobs calls app.v1.MachineAgentService.ListMetricsAnalysisJobs.
+func (c *machineAgentServiceClient) ListMetricsAnalysisJobs(ctx context.Context, req *connect.Request[v1.ListMetricsAnalysisJobsRequest]) (*connect.Response[v1.ListMetricsAnalysisJobsResponse], error) {
+	return c.listMetricsAnalysisJobs.CallUnary(ctx, req)
+}
+
+// PostMetricsAnalysis calls app.v1.MachineAgentService.PostMetricsAnalysis.
+func (c *machineAgentServiceClient) PostMetricsAnalysis(ctx context.Context, req *connect.Request[v1.PostMetricsAnalysisRequest]) (*connect.Response[v1.PostMetricsAnalysisResponse], error) {
+	return c.postMetricsAnalysis.CallUnary(ctx, req)
 }
 
 // WaitForKbWork calls app.v1.MachineAgentService.WaitForKbWork.
@@ -849,6 +903,30 @@ type MachineAgentServiceHandler interface {
 	// are no candidate of the owner are dropped. Same machine rules as
 	// BeginChatAnalysis.
 	PutContactSuggestions(context.Context, *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error)
+	// The metric boards of the machine's owner the AI analyses (ADR 0036):
+	// their cadence, when the owner asked for an analysis now, and the newest
+	// analysis of each kind. Only the owner's chosen machine (as for the
+	// inbox: chosen for the usage digests in the last 2 days, else the
+	// earliest registered live one) gets boards; another machine gets chosen
+	// false and none. The machine reads the figures itself through the chat's
+	// read-only metrics_* MCP tools. Fails with failed_precondition
+	// "metrics_disabled" while metric boards are not open to the owner,
+	// permission_denied "machine_revoked" for a revoked machine and
+	// resource_exhausted "rate_limited" past the machine's budget.
+	ListMetricsAnalysisJobs(context.Context, *connect.Request[v1.ListMetricsAnalysisJobsRequest]) (*connect.Response[v1.ListMetricsAnalysisJobsResponse], error)
+	// Stores an analysis of a board of the machine's owner: the Markdown
+	// goes into a Knowledge document in a collection named after the board
+	// (when Knowledge is on), the suggestions into the board (a suggestion
+	// the owner dismissed is never stored again), and, when the board's
+	// analysis_to_chat setting is on, a message to the owner in the
+	// Assistant's chat. One analysis per board, kind and period: stored is
+	// false when one exists, unless the owner asked for an analysis now
+	// after it was written (that one is replaced). Fails with not_found
+	// "metrics_not_found" for a board that is not the owner's,
+	// invalid_argument "metrics_invalid" for a period that is not the start
+	// of a past week or month, a Markdown text over 40,000 bytes or more than
+	// 10 suggestions, plus the errors of ListMetricsAnalysisJobs.
+	PostMetricsAnalysis(context.Context, *connect.Request[v1.PostMetricsAnalysisRequest]) (*connect.Response[v1.PostMetricsAnalysisResponse], error)
 	// Search by meaning (ADR 0035): held up to 25 s until a search of the
 	// machine's owner waits for a machine, then answers kb_search true; on
 	// time out it answers false. It says only that there is work: never the
@@ -957,6 +1035,18 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 		connect.WithSchema(machineAgentServiceMethods.ByName("PutContactSuggestions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	machineAgentServiceListMetricsAnalysisJobsHandler := connect.NewUnaryHandler(
+		MachineAgentServiceListMetricsAnalysisJobsProcedure,
+		svc.ListMetricsAnalysisJobs,
+		connect.WithSchema(machineAgentServiceMethods.ByName("ListMetricsAnalysisJobs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	machineAgentServicePostMetricsAnalysisHandler := connect.NewUnaryHandler(
+		MachineAgentServicePostMetricsAnalysisProcedure,
+		svc.PostMetricsAnalysis,
+		connect.WithSchema(machineAgentServiceMethods.ByName("PostMetricsAnalysis")),
+		connect.WithHandlerOptions(opts...),
+	)
 	machineAgentServiceWaitForKbWorkHandler := connect.NewUnaryHandler(
 		MachineAgentServiceWaitForKbWorkProcedure,
 		svc.WaitForKbWork,
@@ -1007,6 +1097,10 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 			machineAgentServicePutChatAnalysisHandler.ServeHTTP(w, r)
 		case MachineAgentServicePutContactSuggestionsProcedure:
 			machineAgentServicePutContactSuggestionsHandler.ServeHTTP(w, r)
+		case MachineAgentServiceListMetricsAnalysisJobsProcedure:
+			machineAgentServiceListMetricsAnalysisJobsHandler.ServeHTTP(w, r)
+		case MachineAgentServicePostMetricsAnalysisProcedure:
+			machineAgentServicePostMetricsAnalysisHandler.ServeHTTP(w, r)
 		case MachineAgentServiceWaitForKbWorkProcedure:
 			machineAgentServiceWaitForKbWorkHandler.ServeHTTP(w, r)
 		case MachineAgentServiceClaimKbSearchProcedure:
@@ -1070,6 +1164,14 @@ func (UnimplementedMachineAgentServiceHandler) PutChatAnalysis(context.Context, 
 
 func (UnimplementedMachineAgentServiceHandler) PutContactSuggestions(context.Context, *connect.Request[v1.PutContactSuggestionsRequest]) (*connect.Response[v1.PutContactSuggestionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.PutContactSuggestions is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) ListMetricsAnalysisJobs(context.Context, *connect.Request[v1.ListMetricsAnalysisJobsRequest]) (*connect.Response[v1.ListMetricsAnalysisJobsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.ListMetricsAnalysisJobs is not implemented"))
+}
+
+func (UnimplementedMachineAgentServiceHandler) PostMetricsAnalysis(context.Context, *connect.Request[v1.PostMetricsAnalysisRequest]) (*connect.Response[v1.PostMetricsAnalysisResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.PostMetricsAnalysis is not implemented"))
 }
 
 func (UnimplementedMachineAgentServiceHandler) WaitForKbWork(context.Context, *connect.Request[v1.WaitForKbWorkRequest]) (*connect.Response[v1.WaitForKbWorkResponse], error) {

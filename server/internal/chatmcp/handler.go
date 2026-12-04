@@ -20,6 +20,7 @@ import (
 
 	"app.local/server/internal/auth"
 	"app.local/server/internal/kb"
+	"app.local/server/internal/metrics"
 	"app.local/server/internal/ratelimit"
 	"app.local/server/internal/rpc"
 	"app.local/server/internal/store"
@@ -60,8 +61,11 @@ type Config struct {
 	// KB is the knowledge base (nil while KB_ENABLED is off: no kb_ tool).
 	// Its tools need kb:read or kb:write, which only the tunelo agent can
 	// get and which are not published in the metadata.
-	KB     *kb.Service
-	Logger *slog.Logger
+	KB *kb.Service
+	// Metrics are the metric boards (nil while METRICS_ENABLED is off: no
+	// metrics_ tool); their read-only tools need chat:read.
+	Metrics *metrics.Service
+	Logger  *slog.Logger
 }
 
 // Handler serves /mcp and its Protected Resource Metadata.

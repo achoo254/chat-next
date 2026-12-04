@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -367,5 +368,93 @@ func TestMetricWebhookAndNotesRPC(t *testing.T) {
 	entries, err := own.ListMetricEntries(ctx, connect.NewRequest(&appv1.ListMetricEntriesRequest{BoardId: boardID}))
 	if err != nil || len(entries.Msg.GetEntries()) != 1 || entries.Msg.GetEntries()[0].GetKind() != appv1.MetricEntryKind_METRIC_ENTRY_KIND_NOTE {
 		t.Fatalf("entries: %v %v", entries, err)
+	}
+}
+
+// The AI analysis end to end: the owner's machine reads its boards through
+// the metrics_* MCP tools (numbers and names only), learns which boards it
+// analyses, and posts an analysis once per period; another account reads
+// and posts nothing of the owner's boards.
+func TestMetricsAnalysisMachine(t *testing.T) {
+	var owner, other int64
+	e := newEnvWith(t, func(st *store.Store) {
+		for _, u := range []struct {
+			name string
+			id   *int64
+		}{{"anaowner", &owner}, {"anaother", &other}} {
+			row, err := st.UpsertIdPUser(context.Background(), tenantID, store.IdPProfile{Sub: "acc_" + u.name, PreferredUsername: u.name, Name: u.name})
+			if err != nil {
+				t.Fatal(err)
+			}
+			*u.id = row.ID
+		}
+	}, func(c *config.Config, _ *api.Options) {
+		c.MetricsEnabled = true
+		c.MetricsOwnerIDs = []int64{owner, other}
+	})
+	ctx := t.Context()
+	own := e.metricsClient(t, "anaowner")
+	board := rpcOK(t, own.CreateMetricBoard, &appv1.CreateMetricBoardRequest{Name: "Bảng phân tích"}).GetBoard()
+	manual := rpcOK(t, own.CreateMetricSource, &appv1.CreateMetricSourceRequest{BoardId: board.GetId(), Name: "Gõ tay",
+		Config: &appv1.CreateMetricSourceRequest_Manual{Manual: &appv1.MetricManualSource{}}}).GetSource()
+	metric := rpcOK(t, own.CreateBoardMetric, &appv1.CreateBoardMetricRequest{BoardId: board.GetId(), Settings: &appv1.MetricSettings{
+		Name: "Đơn hàng", Period: appv1.MetricPeriod_METRIC_PERIOD_DAY,
+	}}).GetMetric()
+	rpcOK(t, own.SetMetricPoint, &appv1.SetMetricPointRequest{MetricId: metric.GetId(), SourceId: manual.GetId(), Date: "2026-11-24", Value: "37.5"})
+
+	sub := func(name string) func(map[string]any) string {
+		return func(c map[string]any) string { c["sub"] = "acc_" + name; return "" }
+	}
+	mine := e.mcpSession(t, e.mcpToken(t, "chat:read", sub("anaowner")))
+	series, errText := callTool(t, mine, "metrics_series", map[string]any{"board_id": board.GetId(), "from": "2026-11-01", "to": "2026-11-30"})
+	if errText != "" || !strings.Contains(fmt.Sprint(series), "37.5") || strings.Contains(fmt.Sprint(series), "chat_id") {
+		t.Fatalf("series: %v %s", series, errText)
+	}
+	theirs := e.mcpSession(t, e.mcpToken(t, "chat:read", sub("anaother")))
+	if _, errText := callTool(t, theirs, "metrics_series", map[string]any{"board_id": board.GetId(), "from": "2026-11-01", "to": "2026-11-30"}); !strings.Contains(errText, "metrics_not_found") {
+		t.Fatalf("their series: %s", errText)
+	}
+	if boards, _ := callTool(t, theirs, "metrics_boards", map[string]any{}); strings.Contains(fmt.Sprint(boards), "Bảng phân tích") {
+		t.Fatalf("their boards: %v", boards)
+	}
+
+	agent := appv1connect.NewMachineAgentServiceClient(e.srv.Client(), e.srv.URL+"/machine-api")
+	_, secret := registerMachine(t, agent, e.mcpToken(t, "machines:write", sub("anaowner")), newX25519(t), "Mac")
+	_, otherSecret := registerMachine(t, agent, e.mcpToken(t, "machines:write", sub("anaother")), newX25519(t), "PC")
+	withSecret := func(secret string, msg any) {
+		switch r := msg.(type) {
+		case *connect.Request[appv1.ListMetricsAnalysisJobsRequest]:
+			r.Header().Set("Authorization", "Bearer "+secret)
+		case *connect.Request[appv1.PostMetricsAnalysisRequest]:
+			r.Header().Set("Authorization", "Bearer "+secret)
+		}
+	}
+	listReq := connect.NewRequest(&appv1.ListMetricsAnalysisJobsRequest{})
+	withSecret(secret, listReq)
+	jobs, err := agent.ListMetricsAnalysisJobs(ctx, listReq)
+	if err != nil || !jobs.Msg.GetChosen() || len(jobs.Msg.GetBoards()) != 1 || jobs.Msg.GetBoards()[0].GetBoardId() != board.GetId() || !jobs.Msg.GetBoards()[0].GetWeekly() {
+		t.Fatalf("jobs: %v %v", jobs, err)
+	}
+	post := func(secret string) (*connect.Response[appv1.PostMetricsAnalysisResponse], error) {
+		req := connect.NewRequest(&appv1.PostMetricsAnalysisRequest{
+			BoardId: board.GetId(), Kind: appv1.MetricAnalysisKind_METRIC_ANALYSIS_KIND_WEEK, PeriodStart: "2026-11-23",
+			Markdown: "## Tuần\nĐơn hàng 37.5.", Suggestions: []string{"Giữ nhịp nhập số"}, SourcesUsed: []int64{manual.GetId()},
+		})
+		withSecret(secret, req)
+		return agent.PostMetricsAnalysis(ctx, req)
+	}
+	first, err := post(secret)
+	if err != nil || !first.Msg.GetStored() || first.Msg.GetAnalysisId() == 0 {
+		t.Fatalf("post: %v %v", first, err)
+	}
+	if again, err := post(secret); err != nil || again.Msg.GetStored() {
+		t.Fatalf("again: %v %v", again, err)
+	}
+	if _, err := post(otherSecret); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("their machine: %v", err)
+	}
+	list := rpcOK(t, own.ListMetricAnalyses, &appv1.ListMetricAnalysesRequest{BoardId: board.GetId()})
+	if len(list.GetAnalyses()) != 1 || list.GetAnalyses()[0].GetSuggestions()[0].GetText() != "Giữ nhịp nhập số" {
+		t.Fatalf("analyses %v", list)
 	}
 }

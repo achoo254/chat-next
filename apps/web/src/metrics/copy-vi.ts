@@ -139,6 +139,8 @@ export const viMetrics = {
 		weekOf: (from: string) => `Tuần từ ${from}`,
 		monthOf: (m: number, y: number) => `Tháng ${m}/${y} · tổng kết`,
 		usedSources: (n: number) => `Dùng ${n} nguồn`,
+		needsReview: "Cần xem",
+		needsReviewHint: "Có con số trong bài không khớp số liệu AI đã đọc: hãy kiểm lại.",
 		openInKb: "Mở trong Knowledge",
 		suggestions: "Đề xuất",
 		noSuggestions: "Chưa có đề xuất.",

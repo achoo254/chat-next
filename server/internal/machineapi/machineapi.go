@@ -5,8 +5,9 @@
 // the chat's MCP resource, scope machines:write), Heartbeat,
 // NotifyNeedsInput, UnregisterMachine, ListAlertsToTriage,
 // SubmitAlertTriage, PostOpsReport, SetChatInboxLevel, BeginChatAnalysis,
-// PutChatAnalysis, PutContactSuggestions and the search by meaning of
-// kb_search.go (by the machine secret in "Authorization: Bearer <secret>").
+// PutChatAnalysis, PutContactSuggestions, ListMetricsAnalysisJobs,
+// PostMetricsAnalysis and the search by meaning of kb_search.go (by the
+// machine secret in "Authorization: Bearer <secret>").
 //
 // It is mounted beside /rpc, not inside it: the agent sends no Origin and
 // has no user session, so the Origin and session checks of /rpc do not
@@ -72,7 +73,8 @@ const MachinesScope = "machines:write"
 // Limits and timings.
 const (
 	// maxRequestBytes fits a reply analysis (a 64 KiB result and its
-	// findings); nginx keeps every other path at 16 KiB.
+	// findings) and a metric board analysis (40,000 bytes of Markdown and
+	// 10 suggestions); nginx keeps every other path at 16 KiB.
 	maxRequestBytes = 96 << 10
 	// notifyWindow: at most one push per machine in this time.
 	notifyWindow = 30 * time.Second
@@ -171,6 +173,10 @@ type Config struct {
 	// PutContactSuggestions (reply_analysis.go); nil answers them
 	// unimplemented.
 	Replies ReplyAnalyzer
+	// Metrics serves ListMetricsAnalysisJobs and PostMetricsAnalysis
+	// (metrics_analysis.go); nil (metric boards off) answers them
+	// failed_precondition metrics_disabled.
+	Metrics MetricsAnalyzer
 	// KBSearches serves WaitForKbWork, ClaimKbSearch, GetKbSearchPassages
 	// and PutKbSearchResult (search by meaning); nil while the knowledge
 	// base is off.
