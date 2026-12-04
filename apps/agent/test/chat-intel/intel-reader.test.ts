@@ -8,6 +8,7 @@ import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { CHAT_INTEL_CONFIG_FILE, DEFAULT_FLAGGED_DIR, flaggedDirOf } from "../../src/chat-intel/intel-config.ts";
 import { IntelItems } from "../../src/chat-intel/intel-items.ts";
 import { INTEL_JEV_PER_MINUTE, IntelReader } from "../../src/chat-intel/intel-reader.ts";
 import { IntelSources } from "../../src/chat-intel/intel-sources.ts";
@@ -48,8 +49,7 @@ function setup(options: { hidden?: boolean; key?: boolean; account?: string; jev
 	const sources = new IntelSources(new IntelStore(dir));
 	const items = new IntelItems(dir);
 	const logs: string[] = [];
-	const flaggedDir = join(dir, "flagged");
-	const reader = new IntelReader({
+		const reader = new IntelReader({
 		sources,
 		items,
 		watchlist: new Watchlist(dir),
@@ -58,7 +58,7 @@ function setup(options: { hidden?: boolean; key?: boolean; account?: string; jev
 		keySet: () => options.key !== false,
 		key: async () => "key",
 		isSensitive: () => false,
-		flaggedDir,
+		flaggedDir: () => flaggedDirOf(dir),
 		log: (l) => logs.push(l),
 		jev: { fetch: fetchJev },
 		pollMs: 0,
@@ -69,7 +69,7 @@ function setup(options: { hidden?: boolean; key?: boolean; account?: string; jev
 		list.push({ seq: (list.at(-1)?.seq ?? 0) + 1, from_id: from, text });
 		chats.set(CHAT, list);
 	};
-	return { dir, sources, items, reader, post, calls, jevBodies, logs, state, flaggedDir };
+	return { dir, sources, items, reader, post, calls, jevBodies, logs, state, flaggedDir: join(dir, DEFAULT_FLAGGED_DIR) };
 }
 
 describe("the intel reader", () => {
@@ -177,5 +177,19 @@ describe("the intel reader", () => {
 		await t.reader.tick();
 		expect(t.jevBodies).toHaveLength(INTEL_JEV_PER_MINUTE);
 		expect(t.sources.entries()[0]?.lastSeenSeq).toBe(INTEL_JEV_PER_MINUTE);
+	});
+});
+
+describe("the flagged folder setting", () => {
+	test("defaults to a folder in the data folder, and follows an absolute path in the machine config", () => {
+		const dir = mkdtempSync(join(tmpdir(), "intel-config-"));
+		expect(flaggedDirOf(dir)).toBe(join(dir, DEFAULT_FLAGGED_DIR));
+		const elsewhere = mkdtempSync(join(tmpdir(), "intel-elsewhere-"));
+		writeFileSync(join(dir, CHAT_INTEL_CONFIG_FILE), JSON.stringify({ flaggedDir: elsewhere }));
+		expect(flaggedDirOf(dir)).toBe(elsewhere);
+		writeFileSync(join(dir, CHAT_INTEL_CONFIG_FILE), JSON.stringify({ flaggedDir: "relative/path" }));
+		expect(flaggedDirOf(dir)).toBe(join(dir, DEFAULT_FLAGGED_DIR));
+		writeFileSync(join(dir, CHAT_INTEL_CONFIG_FILE), "{not json");
+		expect(flaggedDirOf(dir)).toBe(join(dir, DEFAULT_FLAGGED_DIR));
 	});
 });

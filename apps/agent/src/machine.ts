@@ -76,6 +76,7 @@ import { ChatAccessStore } from "./chat-access/access-store.ts";
 import { chatAccessStateBody } from "./chat-access/access-wire.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
 import { IntelItems } from "./chat-intel/intel-items.ts";
+import { flaggedDirOf } from "./chat-intel/intel-config.ts";
 import { IntelReader } from "./chat-intel/intel-reader.ts";
 import { IntelSources } from "./chat-intel/intel-sources.ts";
 import { IntelStore } from "./chat-intel/intel-store.ts";
@@ -460,7 +461,7 @@ export class Machine {
       keySet: () => this.advisorKeys.status().keySet,
       key: () => this.advisorKeys.key(),
       isSensitive: this.isSensitive,
-      flaggedDir: join(dataDir, "chat-intel-flagged"),
+      flaggedDir: () => flaggedDirOf(dataDir),
       log: this.log,
     });
     const mcp = opts.mcp;

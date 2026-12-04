@@ -56,7 +56,8 @@ export interface IntelReaderDeps {
 	key: () => Promise<string | undefined>;
 	isSensitive: (path: string) => boolean;
 	/** Where a message that looks like the owner's own data leaking is written; the owner moves it to where their incident records live. */
-	flaggedDir: string;
+	/** Where a flagged post goes; asked each time, so a changed setting applies at once. */
+	flaggedDir: () => string;
 	log: (line: string) => void;
 	jev?: JevClientOptions;
 	now?: () => number;
@@ -222,8 +223,9 @@ export class IntelReader {
 	/** A message that looks like the owner's own data leaking: written to the flagged folder, owner-only, and nowhere else. */
 	private flag(chatId: string, at: number, text: string): void {
 		try {
-			mkdirSync(this.deps.flaggedDir, { recursive: true, mode: 0o700 });
-			writePrivateFile(join(this.deps.flaggedDir, `flagged-${at}-${chatId}.txt`), `${new Date(at).toISOString()}\nchat ${chatId}\n\n${text}\n`);
+			const dir = this.deps.flaggedDir();
+			mkdirSync(dir, { recursive: true, mode: 0o700 });
+			writePrivateFile(join(dir, `flagged-${at}-${chatId}.txt`), `${new Date(at).toISOString()}\nchat ${chatId}\n\n${text}\n`);
 			this.flagged++;
 			this.deps.log("chat intel: a message that looks like a leak of the owner's own data was set aside, not weighed");
 		} catch (err) {
