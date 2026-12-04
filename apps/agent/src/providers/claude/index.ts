@@ -36,6 +36,7 @@ import type { AuditLog } from "../../safety/audit-log.ts";
 import { claudeEnv, readAccount } from "./accounts/account.ts";
 import { CLAUDE_PROVIDER_ID, defaultClaudeHome, profilesRoot } from "./accounts/paths.ts";
 import { ClaudeProfiles } from "./accounts/service.ts";
+import { panelGuardRefusal } from "../../safety/panel-guard.ts";
 import { mentionsSensitive } from "../../safety/sensitive-paths.ts";
 import { macFolderAfterRestart, macFolderBeforeCall, macFolderRefusedByUser } from "../../safety/mac-folders.ts";
 import { claudeSandboxOn, sandboxedProgram } from "../../safety/mac-sandbox.ts";
@@ -588,6 +589,19 @@ export function advisorRefusal(toolName: string, input: Record<string, unknown>,
 }
 
 /**
+ * PreToolUse of every tool in a Chat conversation's session: files that hold secrets by name, sensitive folders and
+ * credentials in a written file or a command are refused in any permission mode (a hook's deny holds under bypass).
+ */
+export function panelGuardHook(policy: Pick<SessionPolicy, "dir" | "isSensitive">): HookCallback {
+  return async (input) => {
+    if (input.hook_event_name !== "PreToolUse") return {};
+    const toolInput = typeof input.tool_input === "object" && input.tool_input !== null ? (input.tool_input as Record<string, unknown>) : {};
+    const why = panelGuardRefusal(input.tool_name, toolInput, { cwd: policy.dir, isSensitive: policy.isSensitive });
+    return why ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: why } } : {};
+  };
+}
+
+/**
  * PreToolUse of every tool in an Advisor thread's session: tunelo's own
  * read-only list decides, in any permission mode (a hook's deny holds even
  * where Claude would not ask), and an allowed call never reaches a card.
@@ -851,6 +865,7 @@ function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askU
           {
             PreToolUse: [
               { matcher: `^mcp__${SESSION_MCP_SERVER}__`, hooks: [writeApprovalHookFor(policy.askEveryWrite === true), asksOnDeviceHook, ...advisorHooks] },
+              ...(policy.askEveryWrite === true ? [{ hooks: [panelGuardHook(policy)] }] : []),
               { hooks: [macFolderHook(policy)] },
             ],
             UserPromptSubmit: [{ hooks: [promptNotes.hook] }],
