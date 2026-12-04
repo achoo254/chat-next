@@ -189,9 +189,8 @@ func (s *Service) MeaningHitsForAI(ctx context.Context, v Viewer, path AIPath, i
 			}
 			if err == nil {
 				hit.Heading = heading
-				if text := cutChars(strings.Join(strings.Fields(body), " "), snippetChars); text != "" {
-					hit.Snippet = []SnippetPart{{Text: text}}
-				}
+				// The same excerpt as a keyword hit, without marks: no word to mark, so it starts at the passage.
+				hit.Snippet = snippet(body, nil)
 			}
 			out = append(out, hit)
 		}

@@ -13,7 +13,7 @@ func TestSearchByMeaningReads(t *testing.T) {
 	ctx := context.Background()
 	f := open(t)
 	me := Viewer{f.owner}
-	old := f.doc(f.owner, "Cách pha cà phê phin", "## Chuẩn bị\n\nXay hạt vừa, nước 92 độ.\n\n## Pha\n\nỦ 30 giây rồi rót từ từ.")
+	old := f.doc(f.owner, "Cách pha cà phê phin", "## Chuẩn bị\n\nXay hạt vừa, nước 92 độ.\n\n## Pha\n\nỦ **30 giây** rồi rót `từ từ`.")
 	lib := f.doc(f.owner, "Sách về trà", "Trà xanh pha nước 80 độ.")
 	if _, err := f.svc.SetScope(ctx, me, lib.ID, ScopeLibrary, ""); err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func TestSearchByMeaningReads(t *testing.T) {
 	}
 	var brew MeaningPassage
 	for _, p := range passages {
-		if strings.Contains(p.Text, "Ủ 30 giây") {
+		if strings.Contains(p.Text, "rồi rót") {
 			brew = p
 		}
 	}
@@ -77,5 +77,8 @@ func TestSearchByMeaningReads(t *testing.T) {
 	}
 	if hits[0].Anchor != brew.Anchor || len(hits[0].Snippet) != 1 || !strings.Contains(hits[0].Snippet[0].Text, "Ủ 30 giây") {
 		t.Fatalf("hit %+v, want the brewing passage as its snippet", hits[0])
+	}
+	if text := hits[0].Snippet[0].Text; strings.ContainsAny(text, "*`") {
+		t.Fatalf("snippet %q, want the words without their markdown marks", text)
 	}
 }
