@@ -194,9 +194,17 @@ export function startKbMeaningSearch(deps: KbMeaningDeps): () => void {
     if (line !== lastLine) deps.log(line);
     lastLine = line;
   };
+  // A machine still starting (no key store yet) is not ready: asked again later, never a crash.
+  const ready = (): boolean => {
+    try {
+      return deps.keySet() && deps.enabled();
+    } catch {
+      return false;
+    }
+  };
   const loop = async (): Promise<void> => {
     while (!stopper.signal.aborted) {
-      if (!deps.keySet() || !deps.enabled()) {
+      if (!ready()) {
         await sleep(IDLE_MS);
         continue;
       }
@@ -219,6 +227,6 @@ export function startKbMeaningSearch(deps: KbMeaningDeps): () => void {
       }
     }
   };
-  void loop();
+  void loop().catch((err: unknown) => deps.log(`kb search: stopped (${(err as Error).message})`));
   return () => stopper.abort();
 }
