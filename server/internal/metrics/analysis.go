@@ -148,7 +148,7 @@ func (in AnalysisInput) clean(now time.Time) (AnalysisInput, error) {
 // without case or punctuation.
 func suggestionKey(text string) string {
 	return strings.Join(strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
-		return !(r == '%' || r >= '0' && r <= '9' || r > 127 || r >= 'a' && r <= 'z')
+		return r != '%' && (r < '0' || r > '9') && r <= 127 && (r < 'a' || r > 'z')
 	}), " ")
 }
 
