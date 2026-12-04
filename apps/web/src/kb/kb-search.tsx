@@ -8,7 +8,9 @@
 // documents with some of the words. Excerpts are text, never markup.
 // Beside it, the user's AI machine searches by meaning (ADR 0035): its
 // documents not already listed come below as «Theo nghĩa» when it answers
-// in time; the keyword results never wait for it.
+// in time; the keyword results never wait for it. A query longer than the
+// keyword search takes (more than 8 words) is searched by meaning only, and
+// the page says so: it never cuts the query to fit.
 import { kbPaths } from "./kb-paths.ts";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "../components/screen-icons.tsx";
@@ -26,9 +28,14 @@ const MAX_CHARS = 200;
 const MAX_WORDS = 8;
 const SCOPES: readonly KbSearchScope[] = ["personal", "library", "all"];
 
-/** Whether the server takes the query (kb.proto SearchKbRequest bounds). */
+/** Whether the server searches the query at all (kb.proto bounds; by meaning takes up to 200 characters). */
 export function queryFits(query: string): boolean {
-	return query.length <= MAX_CHARS && query.split(/\s+/).filter((w) => w !== "").length <= MAX_WORDS;
+	return query.length <= MAX_CHARS;
+}
+
+/** Whether the keyword search takes the query too (at most 8 words). */
+export function keywordsFit(query: string): boolean {
+	return queryFits(query) && query.split(/\s+/).filter((w) => w !== "").length <= MAX_WORDS;
 }
 
 type Results =
@@ -56,19 +63,22 @@ export function SearchPage() {
 	const collections = useCollections();
 	const tree = new CollectionTree(collections.status === "ready" ? collections.value : []);
 	const fits = queryFits(query);
+	const keywords = keywordsFit(query);
 
 	useEffect(() => {
 		if (query === "" || !queryFits(query)) return;
 		let active = true;
 		const key = `${scope}\n${String(attempt)}\n${query}`;
-		api.search(query, scope, 0).then(
-			(r) => {
-				if (active) setAnswer({ key, results: { status: "ready", hits: r.hits, nextOffset: r.nextOffset, suggestion: r.suggestion, near: r.near, more: false } });
-			},
-			(err: unknown) => {
-				if (active) setAnswer({ key, results: { status: "error", error: err instanceof KbError ? err : new KbError("other") } });
-			},
-		);
+		if (keywordsFit(query)) {
+			api.search(query, scope, 0).then(
+				(r) => {
+					if (active) setAnswer({ key, results: { status: "ready", hits: r.hits, nextOffset: r.nextOffset, suggestion: r.suggestion, near: r.near, more: false } });
+				},
+				(err: unknown) => {
+					if (active) setAnswer({ key, results: { status: "error", error: err instanceof KbError ? err : new KbError("other") } });
+				},
+			);
+		}
 		// The machine's answer may come before or after the keywords; a failed call says only that it failed.
 		api.searchByMeaning(query, scope).then(
 			(r) => {
@@ -105,6 +115,15 @@ export function SearchPage() {
 			<p className="note warn" role="alert">
 				{copy.search.tooLong}
 			</p>
+		);
+	else if (!keywords)
+		body = (
+			<>
+				<p className="note" role="status">
+					{meaningResult?.state === "machine_off" ? copy.search.longQueryOff : copy.search.longQuery}
+				</p>
+				<MeaningResults result={meaningResult} listed={[]} tree={tree} />
+			</>
 		);
 	else if (results.status === "loading") body = <LoadingState />;
 	else if (results.status === "error") body = <ErrorState error={results.error} onRetry={() => setAttempt((n) => n + 1)} />;
@@ -167,7 +186,7 @@ export function SearchPage() {
 					</button>
 				))}
 			</div>
-			{(meaningResult === undefined || meaningResult.state === "machine_off") && <p className="kb-note">{copy.search.keywordNote}</p>}
+			{keywords && (meaningResult === undefined || meaningResult.state === "machine_off") && <p className="kb-note">{copy.search.keywordNote}</p>}
 			{body}
 		</div>
 	);

@@ -218,6 +218,27 @@ describe("pages", () => {
 		expect(screen.getByText(/Tìm theo nghĩa sẽ có khi máy AI bật/)).toBeTruthy();
 	});
 
+	it("searches a query longer than 8 words by meaning only, without cutting it", async () => {
+		const s = setup();
+		const { heater } = seed(s);
+		s.kb.meaning = { state: KbMeaningState.OK, ids: [heater.id], delayMs: 0 };
+		const long = "làm sao để máy nước nóng chạy bền và ít tốn điện";
+		open(s, `/kb/search?q=${encodeURIComponent(long)}`);
+		const byMeaning = await screen.findByRole("region", { name: "Theo nghĩa" }, LONG);
+		expect(within(byMeaning).getByRole("link", { name: /Lịch bảo trì máy nước nóng/ })).toBeTruthy();
+		expect(screen.getByText(/chỉ tìm theo nghĩa. Muốn tìm theo từ khoá, rút còn 8 từ/)).toBeTruthy();
+		expect(s.kb.calls).toContain(`meaning:1:${long}`);
+		expect(s.kb.calls.some((c) => c.startsWith("search:"))).toBe(false);
+	});
+
+	it("says a long query needs an AI machine when none is on", async () => {
+		const s = setup();
+		seed(s);
+		open(s, `/kb/search?q=${encodeURIComponent("làm sao để máy nước nóng chạy bền và ít tốn điện")}`);
+		expect(await screen.findByText(/mà máy AI đang tắt. Rút còn 8 từ/, {}, LONG)).toBeTruthy();
+		expect(screen.queryByText(/Tìm theo nghĩa sẽ có khi máy AI bật/)).toBeNull();
+	});
+
 	it("adds, suggests and removes a document's tags in the reader", async () => {
 		const s = setup();
 		const { phone } = seed(s);
