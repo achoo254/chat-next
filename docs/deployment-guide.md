@@ -265,6 +265,16 @@ Khi một worker lỗi đã tới trình duyệt (trang trắng, file cũ, khôn
    `location = /sw.js` lấy `/opt/chat/sw-override/sw.js` trước `current/web/sw.js`. Release mà conf nginx không có location này: khi đang chạy release như vậy, chép thẳng vào release đó (`install -m 644 /opt/chat/infra/sw-kill-switch.js /opt/chat/current/web/sw.js`; mất ở lần deploy sau).
 2. Tắt (khi build đã sửa worker được deploy): `rm /opt/chat/sw-override/sw.js`. Lần tải trang sau, app đăng ký lại worker của release hiện tại. Trong lúc kill switch còn đó, mỗi lần tải trang app đăng ký lại `/sw.js` và kill switch lại tự gỡ: vô hại.
 
+## Quyền của AI trong phiên chat (tunelo 3.75.0 trở lên)
+
+Quyền do máy của chủ giữ và áp dụng ([ADR 0038](adr/0038-chat-assistant-access.md)); server chỉ lưu cài đặt thẻ và lời dặn của từng chat (migration `0091`), không có biến môi trường, bảng hay đường dẫn mới cho phần quyền.
+
+- **Thứ tự phát hành:** server và web Chat (web đặt ngưỡng `AGENT_CHAT_ACCESS` ở `apps/web/src/machines/agent-version.ts`) → phát hành tunelo → ghim script cài và deploy lại. Web chỉ nhắc cập nhật máy cũ sau khi bản tunelo mới đã có; server nhận cả web cũ.
+- **Bản tunelo đầu tiên giữ quyền chat là 3.75.0.** Máy dưới bản này vẫn chạy panel theo chế độ quyền của máy: chỉ báo cập nhật, chưa chặn.
+- **Kiểm sau phát hành:** trong Cài đặt › Trợ lý AI chọn máy, đặt «Chỉ đọc» và hỏi panel một việc cần chạy lệnh (phải bị từ chối); đặt «Hỏi trước» và hỏi lại (phải hiện thẻ duyệt trên thiết bị); Thông tin chat › «Repo gắn với chat này» liệt kê dự án của máy.
+- **Rollback:** lùi tunelo về bản trước **bỏ** các giới hạn mới, nên ưu tiên sửa tiến. Cột và bảng server chỉ thêm, web cũ bỏ qua chúng.
+- **Chưa có:** sandbox macOS (nên Mac không có «Không hỏi») và hàng rào hệ thống trên Windows/Linux.
+
 ## Rollback
 
 - Media: release trước R3 bỏ qua các bảng media; file trong `/opt/chat/media` giữ nguyên. Tắt media mà không rollback: xoá `MEDIA_PUBLIC_URL` khỏi `/opt/chat/.env` rồi reload (tin có media vẫn hiển thị thumb trong tin, nhưng không tải được bản đầy đủ).

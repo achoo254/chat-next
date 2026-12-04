@@ -89,6 +89,10 @@ Agent không ghi đè một file của sổ (mục lục hoặc file tháng) nó
 
 Agent `tunelo` giữ, cho mỗi thư mục người dùng bật hay tắt cấu hình `.claude` của dự án từ thiết bị của tài khoản, đường dẫn thư mục và mức (`full`/`off`) trong `<thư mục config tunelo>/data/project-config.json` (quyền 0600) trên chính máy đó, tới khi người dùng đổi; server chat không nhận gì. Mỗi lần đổi được ghi vào nhật ký đồng ý trên máy (`project_settings`: thiết bị, thời điểm, thư mục, `level:full`/`level:off`). Thiết bị của tài khoản thấy mức của thư mục và của từng phiên qua kênh mã hoá đầu cuối.
 
+## Quyền của AI trong phiên chat, trên máy của người dùng
+
+Agent `tunelo` giữ trong `config.json` của máy (thư mục config tunelo, quyền tệp của người dùng) cách người dùng đặt cho AI trong phiên chat: phạm vi (`scope`), mức hành động (`action`), danh sách thư mục được dùng (`folders`), thư mục luôn đóng do người dùng thêm (`blockedFolders`, tối đa 50) và tên MCP ngoài được bật (`mcp`). Đây là đường dẫn trên máy của chính người dùng; **server chat không nhận và không lưu** các giá trị này, và chúng không có trong bản xuất của server. Web đọc và đặt chúng qua kết nối mã hoá đầu cuối tới máy. Giữ tới khi người dùng đổi hoặc gỡ tunelo. Cơ sở pháp lý: ĐY (người dùng tự đặt). Chat gắn repo thì phiên của chat chạy trong thư mục repo đó và nằm trong kho phiên của máy như mọi phiên AI Agent; việc gắn không gửi đường dẫn lên server.
+
 ## Observatory trên máy: phần của Live Map
 
 Observatory của `tunelo` lưu dòng thời gian các phiên Claude Code trong SQLite trên chính máy (`observatory/observatory.db` cạnh cấu hình của tunelo;

@@ -1,0 +1,40 @@
+# ADR 0038: Quyền của AI trong phiên chat, đặt và áp dụng trên máy của chủ
+
+Trạng thái: **đã chấp nhận** (04/12/2026). Phần máy và giao diện đã lên prod từ tunelo 3.75.0; nghiệm thu trên máy thật còn mở. Bổ sung cho
+[ADR 0032](./0032-reply-assistant-contact-profiles.md).
+
+## Bối cảnh
+
+Panel «Hỏi AI» mở một phiên AI ngay trong chat. Trước đây phiên đó theo chế độ quyền chung của máy, nên một máy đặt `bypassPermissions` cho AI
+Agent cũng cho phiên chat chạy lệnh không hỏi, trong khi nội dung chat (kể cả tin của người khác) là chữ lạ đi vào AI. Chủ cần chọn AI trong chat được
+làm tới đâu, mà không phải tin vào lời dặn trong prompt.
+
+## Quyết định
+
+- **Quyền đặt và áp dụng trên máy, không phải server.** Server không nhận đường dẫn, danh sách thư mục hay mức quyền; tệp `config.json` của máy giữ
+  `scope`, `action`, `folders`, `mcp`, `blockedFolders` và được đọc như dữ liệu không tin cậy (giá trị lạ về mặc định an toàn). Cài đặt đi qua
+  kết nối mã hoá đầu cuối giữa web và máy (`chatAccessGet/Set/State`).
+- **Ba phạm vi** (Chỉ chat, Thư mục đã chọn là mặc định, Toàn máy) **và ba mức hành động** (Chỉ đọc; Hỏi trước là mặc định; Không hỏi). «Không hỏi» chỉ đi
+  với Toàn máy, không hiện trên macOS khi chưa có sandbox, và không bao giờ dùng được khi chat đang «Đẩy tin vào phiên».
+- **Quyền hiệu lực tính ở một chỗ** (`effectiveAccess`): quyền của máy ∩ chat ∩ đẩy tin ∩ giới hạn của nhà cung cấp AI ∩ hệ điều hành. Mọi đường mở
+  phiên đi qua hàm này; quyền của chat không bao giờ rộng hơn máy, kể cả khi frame gửi thẳng tới máy.
+- **Chặn bằng hook `PreToolUse` của adapter** (`session-gate.ts`), không bằng lời dặn: hook từ chối hoặc đẩy sang thẻ duyệt giữ nguyên dưới
+  `bypassPermissions`, quy tắc cho phép sẵn và `allowed-tools` của skill. Phiên chat tắt mọi hook chạy lệnh của người dùng, repo và skill (hook của repo
+  không chạy kể cả khi repo được tin cậy).
+- **Thư mục bí mật luôn đóng**; chủ chỉ thêm được thư mục đóng, không tắt được danh sách mặc định. MCP ngoài tunelo mặc định tắt, bật từng cái, duyệt từng
+  lần gọi, và tắt hẳn ở «Chỉ đọc». Ghi vào tệp trí nhớ của Claude luôn qua thẻ duyệt.
+- **Mỗi chat gắn tối đa một repo trên mỗi máy** (mặc định không gắn). Gắn = tạo phiên của chat trong repo, phiên cũ được lưu trữ; máy từ chối repo ngoài
+  quyền. Cấu hình repo (CLAUDE.md, skill) chỉ nạp khi chủ đã chọn nạp cho thư mục đó bằng cơ chế tin cậy sẵn có.
+- **Đổi quyền áp dụng ngay:** siết thì dừng lượt, tác vụ nền và thẻ đang chờ, xoá quyền «cho phép trong phiên»; nới thì có từ tin sau. Thiết bị không đổi
+  được chế độ quyền của phiên chat và phiên chat không mở bằng terminal.
+- **Tunelo cũ không giữ được các giới hạn này.** Web hiện lời nhắc cập nhật cho máy dưới 3.75.0 (`AGENT_CHAT_ACCESS`) và không mở mục quyền cho máy đó.
+
+## Hệ quả và giới hạn đã biết
+
+- **Hàng rào thư mục không tuyệt đối khi không có sandbox.** Trên Windows và Linux, và trên macOS cho tới khi có sandbox, hàng rào là kiểm đường dẫn mà lời gọi
+  nêu ra; một lệnh vẫn có thể chạm thư mục khác qua chương trình nó chạy. Vì vậy «Không hỏi» bị giới hạn ở Toàn máy và giao diện nói rõ điều này.
+- **Sandbox macOS chưa dựng**; cho tới khi dựng, Mac không có «Không hỏi».
+- **Quyền riêng của từng chat** (hẹp hơn quyền máy) cần đường server → máy chưa có; hiện chỉ có quyền theo máy và repo theo chat.
+- **Phiên mới mở trong repo chưa mang cờ tắt trí nhớ** của phiên cũ, vì giao diện chưa biết cờ này.
+- Cờ và thứ tự kiểm tra của Claude Code có thể đổi theo phiên bản: giữ các test với `claude` thật (`chat-session-real-claude.test.ts`) trong CI.
+- Lùi tunelo về bản trước **bỏ** các giới hạn, nên sửa tiến thay vì lùi.

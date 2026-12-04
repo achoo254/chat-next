@@ -41,6 +41,7 @@ Mỗi ADR trong [`adr/`](./adr/) ghi một quyết định mà sửa về sau ph
 | [0035 Knowledge Base trong Chat](./adr/0035-knowledge-base-in-chat.md) | Module `kb`, UUID là ngoại lệ, một lớp kiểm quyền, kho tệp `kb/`, trạng thái chuyển ngoài DB, nhật ký riêng tư, tìm kiếm PostgreSQL, trang chia sẻ không script. |
 | [0036 Bảng số liệu](./adr/0036-metric-boards.md) | Module `metrics`, phạm vi theo chủ bảng; máy chủ đọc số bằng mẫu cố định, không AI; chỉ tin của bot thành số; mục thô chỉ giữ tham chiếu; AI chỉ trên máy tunelo và chỉ nhận số đã tổng hợp; bật bằng `METRICS_ENABLED` cùng danh sách chủ. |
 | [0037 Đọc tin an ninh từ các nhóm](./adr/0037-threat-intel-reader.md) | Máy tunelo của chủ đọc nhóm đã bật, hỏi Jev bằng khoá của chủ (không kèm tên của chủ), giữ tin trên máy; giao cho Hành Trình bằng scope `ht:intel` ở mức `intel` độc quyền; chỉ đọc, chỉ chữ. |
+| [0038 Quyền của AI trong phiên chat](./adr/0038-chat-assistant-access.md) | Quyền (phạm vi, hành động, thư mục, MCP, repo) đặt và áp dụng trên máy của chủ, tính một chỗ bằng `effectiveAccess` và chặn bằng hook `PreToolUse`; server không nhận đường dẫn; không có sandbox thì «Không hỏi» chỉ ở Toàn máy. |
 
 Đổi một quyết định: viết ADR mới mang số kế tiếp, ghi ADR cũ là "Bị thay thế bởi ADR NNNN" trong dòng trạng thái, và làm theo mục "Cách thay đổi" của ADR cũ.
 
