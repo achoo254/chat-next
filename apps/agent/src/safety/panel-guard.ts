@@ -11,14 +11,19 @@ const TEMPLATE_NAME = /\.(example|sample|template|dist)$/i;
 
 /** True when a file's name says it holds secrets (`.env`, `*.pem`, `id_rsa`…); templates such as `.env.example` do not. */
 export function isSecretFileName(path: string): boolean {
+  if (GIT_CONFIG.test(path.replace(/\\/g, "/"))) return true;
   const name = basename(path.replace(/\\/g, "/"));
   return SECRET_NAME.test(name) && !TEMPLATE_NAME.test(name);
 }
+
+// A repo's own config can hold a token inside a remote URL.
+const GIT_CONFIG = /(?:^|[\s"'=:/\\])\.git[/\\]config(?=$|[\s"';|&<>)])/i;
 
 const NAME_IN_TEXT = /(?:^|[\s"'=:/\\])(\.env(?:\.[\w.-]+)?|[\w.-]*\*?[\w.-]*\.(?:pem|key|p12|pfx|keystore|jks)|id_(?:rsa|ed25519|ecdsa|dsa)|\.netrc|\.npmrc|\.pgpass|\.git-credentials)(?=$|[\s"';|&<>)*])/gi;
 
 /** True when a command or pattern names a secret file. */
 function namesSecretFile(text: string): boolean {
+  if (GIT_CONFIG.test(text)) return true;
   for (const m of text.matchAll(NAME_IN_TEXT)) if (m[1] && isSecretFileName(m[1].replace(/\*/g, "x"))) return true;
   return false;
 }

@@ -6,7 +6,7 @@ const refused = (tool: string, input: Record<string, unknown>) => panelGuardRefu
 const FAKE_TOKEN = `ghp_${"a1B2".repeat(9)}`;
 
 describe("isSecretFileName", () => {
-	test.each([".env", ".env.production", "/work/repo/apps/.env.local", "server.pem", "C:\\keys\\id_rsa", "deploy.key", ".npmrc", "credentials.json"])("%s holds secrets", (name) => {
+	test.each([".env", ".env.production", "/work/repo/apps/.env.local", "server.pem", "C:\\keys\\id_rsa", "deploy.key", ".npmrc", "credentials.json", "/work/repo/.git/config"])("%s holds secrets", (name) => {
 		expect(isSecretFileName(name)).toBe(true);
 	});
 	test.each([".env.example", ".env.sample", "id_rsa.pub", "environment.ts", "keyboard.ts", "README.md", "monkey.txt"])("%s does not", (name) => {
@@ -32,6 +32,8 @@ describe("panelGuardRefusal", () => {
 		expect(refused("Bash", { command: 'cp "apps/.env.production" /tmp/x' })).toBe(true);
 		expect(refused("Bash", { command: "cat .env.example" })).toBe(false);
 		expect(refused("Bash", { command: "git status" })).toBe(false);
+		expect(refused("Bash", { command: "cat .git/config" })).toBe(true);
+		expect(refused("Bash", { command: "git config --get user.name" })).toBe(false);
 	});
 	test("a credential in a written file or a command is refused", () => {
 		expect(refused("Write", { file_path: "/work/repo/notes.md", content: `token ${FAKE_TOKEN}` })).toBe(true);

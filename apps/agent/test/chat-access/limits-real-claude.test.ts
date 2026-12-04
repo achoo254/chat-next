@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { type HookCallback, type Options, type Query, createSdkMcpServer, query, tool as sdkTool } from "@anthropic-ai/claude-agent-sdk";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { panelGuardRefusal } from "../../src/safety/panel-guard.ts";
 import { tempDir } from "../harness.ts";
 import { type FakeAnthropicApi, type LoopbackServer, type ModelTurn, startFakeAnthropicApi } from "../support/fake-claude-backend.ts";
 
@@ -53,7 +54,7 @@ describe.skipIf(!REAL)("a session's limits with the real claude", () => {
 	}
 
 	/** Runs the scripted turns; the hook answers `decide`, the user denies every card. */
-	async function run(script: ModelTurn[], decide: (tool: string) => "ask" | "deny" | undefined, options: Partial<Options> = {}, say = "go", onResult?: (q: Query) => void): Promise<Ran> {
+	async function run(script: ModelTurn[], decide: (tool: string, input: Record<string, unknown>) => "ask" | "deny" | undefined, options: Partial<Options> = {}, say = "go", onResult?: (q: Query) => void): Promise<Ran> {
 		const api = await startFakeAnthropicApi(script);
 		open.push(api);
 		const hooked: string[] = [];
@@ -62,7 +63,7 @@ describe.skipIf(!REAL)("a session's limits with the real claude", () => {
 		const hook: HookCallback = async (input) => {
 			if (input.hook_event_name !== "PreToolUse") return {};
 			hooked.push(input.tool_name);
-			const decision = decide(input.tool_name);
+			const decision = decide(input.tool_name, (input.tool_input ?? {}) as Record<string, unknown>);
 			return decision === undefined ? {} : { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: decision, permissionDecisionReason: "limit" } };
 		};
 		async function* prompt() {
@@ -143,6 +144,17 @@ describe.skipIf(!REAL)("a session's limits with the real claude", () => {
 		writeFileSync(file, JSON.stringify({ ...(JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>), ...more }));
 	}
 	const askBash = (tool: string) => (tool === "Bash" ? ("ask" as const) : undefined);
+
+	test("the chat guard keeps a secret file out of the session in any mode, and an ordinary file goes through", async () => {
+		writeFileSync(join(work, ".env"), "SECRET_MARKER=never-shown\n");
+		writeFileSync(join(work, "notes.txt"), "ordinary-marker\n");
+		const guard = (tool: string, input: Record<string, unknown>) => (panelGuardRefusal(tool, input, { cwd: work, isSensitive: () => false }) ? ("deny" as const) : undefined);
+		const read = (file: string) => ({ name: "Read", input: { file_path: join(work, file) } });
+		const ran = await run([{ tools: [read(".env"), read("notes.txt")] }, { text: "done" }], guard);
+		expect(bodies(ran)).not.toContain("never-shown");
+		expect(bodies(ran)).toContain("ordinary-marker");
+		expect(ran.asked).toEqual([]);
+	});
 
 	test("control: a command written in a skill's text runs with no hook and no card of its own", async () => {
 		const ran = await run([skill("inline", "allowed-tools: Bash\n", `Result: !\`echo ran > '${join(work, "inline")}'\``), { text: "done" }], askBash, { permissionMode: "default" });
