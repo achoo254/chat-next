@@ -14,7 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/app.tsx";
 import { statusText } from "../../src/machines/contacts-page.tsx";
-import { contactRows, inboxSets, rowStatus, type ContactRow } from "../../src/machines/contacts-model.ts";
+import { contactRows, inboxSets, intelCandidates, intelRows, intelSet, rowStatus, type ContactRow } from "../../src/machines/contacts-model.ts";
 import { enMachines } from "../../src/machines/copy-en.ts";
 import { viMachines } from "../../src/machines/copy-vi.ts";
 import { MemorySqlFactory } from "../../../../packages/core/test/support/node-sql.ts";
@@ -103,6 +103,41 @@ describe("the rows of Liên hệ", () => {
 		expect(text([item(11n, { state: ChatInboxItemState.ERROR }), item(13n, { state: ChatInboxItemState.LIMITED })])).toBe("Không đọc được Chat, sẽ thử lại");
 		expect(text([item(13n, { state: ChatInboxItemState.SIGNED_OUT }), item(11n, { state: ChatInboxItemState.ERROR })])).toBe("Máy chưa đăng nhập Chat: chạy tunelo login");
 		expect(statusText(enMachines, rowStatus(lan, [item(11n, { deliveredLastHour: 1 })]))).toBe("Pushing · 1 turn in the last hour");
+	});
+});
+
+describe("the sources of Nguồn tình báo", () => {
+	const views = new Map<number, DialogView>([
+		[21, view({ id: 21, type: "channel", title: "Cyber Threat Intelligence Reports", app: "telegram" })],
+		[22, view({ id: 22, type: "group", title: "An ninh mạng VN", app: "telegram" })],
+		[23, view({ id: 23, type: "group", title: "Nhóm của Chat", app: "" })],
+		[24, view({ id: 24, type: "private", app: "telegram", peer: { id: 3, name: "Lan" } })],
+		[25, view({ id: 25, type: "channel", title: "Kênh đã rời", app: "telegram", left: true })],
+		[26, view({ id: 26, type: "group", title: "Nhóm ẩn", app: "telegram", hidden: true })],
+	]);
+
+	it("offers only the groups and channels of another app that the user has not left", () => {
+		const found = intelCandidates([21, 22, 23, 24, 25, 26], (id) => views.get(id));
+		expect(found.map((c) => [c.chatId, c.name, c.app, c.channel, c.hiddenFromAi])).toEqual([
+			[21, "Cyber Threat Intelligence Reports", "telegram", true, false],
+			[22, "An ninh mạng VN", "telegram", false, false],
+			[26, "Nhóm ẩn", "telegram", false, true],
+		]);
+	});
+
+	it("shows the sources first and keeps the chat list's order within each part", () => {
+		const found = intelCandidates([21, 22, 26], (id) => views.get(id));
+		const rows = intelRows(found, [{ chatId: 26n, title: "Nhóm ẩn", app: "telegram" }] as never);
+		expect(rows.map((r) => [r.candidate.chatId, r.source])).toEqual([
+			[26, true],
+			[21, false],
+			[22, false],
+		]);
+	});
+
+	it("turns a chat into a source with one ChatIntelSet naming it", () => {
+		const [channel] = intelCandidates([21], (id) => views.get(id));
+		expect(intelSet(channel as NonNullable<typeof channel>)).toEqual({ chatId: 21n, title: "Cyber Threat Intelligence Reports", app: "telegram" });
 	});
 });
 

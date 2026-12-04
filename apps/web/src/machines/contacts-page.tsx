@@ -7,7 +7,7 @@
 // Subscriptions live on the machine picked here (the one the AI panel uses
 // by default); its pushed state keeps the counters current.
 import { useEffect, useId, useMemo, useState } from "react";
-import type { ChatInboxItem } from "@achoo254/chat-proto/remote/remote";
+import type { ChatInboxItem, ChatIntelItem } from "@achoo254/chat-proto/remote/remote";
 import { Icon } from "../components/screen-icons.tsx";
 import { advisorStore } from "../advisor/advisor-store.ts";
 import { brand } from "../brand.ts";
@@ -16,9 +16,9 @@ import { useDialogOrder, useServices } from "../messaging/data/services.tsx";
 import { ChatAvatar, Switch } from "../messaging/ui/parts.tsx";
 import { CONTEXT_ONLY, chatContext, chatThread, createChatThread, pickTarget, rememberMachine, rememberedMachine } from "../messaging/ui/use-chat-ai.ts";
 import { Link, navigate, paths } from "../router.tsx";
-import { AGENT_CHAT_INBOX, AGENT_CHAT_THREADS, versionAtLeast } from "./agent-version.ts";
+import { AGENT_CHAT_INBOX, AGENT_CHAT_INTEL, AGENT_CHAT_THREADS, versionAtLeast } from "./agent-version.ts";
 import { aiPaths } from "./ai-paths.ts";
-import { contactRows, DEFAULT_LIMIT, inboxSets, LIMITS, matchRows, rowApps, rowEnabled, rowLimit, rowStatus, type ContactChat, type ContactRow, type RowStatus } from "./contacts-model.ts";
+import { contactRows, DEFAULT_LIMIT, inboxSets, intelCandidates, intelRows, intelSet, LIMITS, matchRows, rowApps, rowEnabled, rowLimit, rowStatus, type ContactChat, type ContactRow, type IntelCandidate, type RowStatus } from "./contacts-model.ts";
 import type { MachinesCopy } from "./copy-vi.ts";
 import { PageHead } from "./page-head.tsx";
 import { errorText, useHub, useMachineViews, useNow, type MachineView } from "./use-machines.ts";
@@ -28,6 +28,8 @@ import { useMachinesCopy } from "./use-machines-copy.ts";
 interface Abilities {
 	readonly inbox: boolean;
 	readonly sessions: boolean;
+	/** Intelligence sources (tunelo 3.74.0+). */
+	readonly intel: boolean;
 }
 
 export function statusText(t: MachinesCopy, status: RowStatus): string {
@@ -71,14 +73,20 @@ export default function ContactsPage() {
 	const abilities: Abilities = {
 		inbox: versionAtLeast(version, AGENT_CHAT_INBOX),
 		sessions: versionAtLeast(version, AGENT_CHAT_THREADS),
+		intel: versionAtLeast(version, AGENT_CHAT_INTEL),
 	};
 	const items: readonly ChatInboxItem[] = abilities.inbox ? (target?.state.chatInbox ?? []) : [];
+	const intelItems: readonly ChatIntelItem[] = abilities.intel ? (target?.state.chatIntel ?? []) : [];
+	const candidates = useMemo(() => intelCandidates(order, (id) => store.dialog(id)), [order, store]);
 
 	// The machine's subscriptions, once it can say; later changes come pushed.
 	const link = target?.link ?? null;
 	useEffect(() => {
 		if (link !== null && abilities.inbox) link.request({ case: "chatInboxList", value: {} }).catch(() => undefined);
 	}, [link, abilities.inbox]);
+	useEffect(() => {
+		if (link !== null && abilities.intel) link.request({ case: "chatIntelList", value: {} }).catch(() => undefined);
+	}, [link, abilities.intel]);
 
 	const pick = (ref: string) => {
 		setPicked(ref);
@@ -115,8 +123,80 @@ export default function ContactsPage() {
 						))}
 					</ul>
 				)}
+				{online && <IntelSection candidates={candidates} items={intelItems} target={target} abilities={abilities} t={t} />}
 			</div>
 		</div>
+	);
+}
+
+/**
+ * «Nguồn tình báo»: the groups and channels read through another app, each with a switch that makes the machine
+ * read it for security news. Only the machine keeps the list; a chat hidden from AI cannot be turned on.
+ */
+function IntelSection({ candidates, items, target, abilities, t }: { candidates: readonly IntelCandidate[]; items: readonly ChatIntelItem[]; target: MachineView | null; abilities: Abilities; t: MachinesCopy }) {
+	const c = t.contacts.intel;
+	const [error, setError] = useState("");
+	const [busy, setBusy] = useState(false);
+	const rows = intelRows(candidates, items);
+	const ai = target === null ? "AI" : (target.state.info?.providers[0]?.name ?? "AI");
+	const toggle = async (candidate: IntelCandidate, on: boolean) => {
+		if (target === null) return;
+		setBusy(true);
+		setError("");
+		try {
+			if (on) await target.link.request({ case: "chatIntelSet", value: intelSet(candidate) });
+			else await target.link.request({ case: "chatIntelRemove", value: { chatId: BigInt(candidate.chatId) } });
+		} catch (err) {
+			setError(errorText(t, err, ai));
+		} finally {
+			setBusy(false);
+		}
+	};
+	return (
+		<section className="mx-intel" aria-label={c.title} data-id="intel-sources">
+			<h3>
+				{c.title} {items.length > 0 && <small className="muted">{c.count(items.length)}</small>}
+			</h3>
+			{!abilities.intel ? (
+				<p className="note" role="status">
+					{c.outdated}
+				</p>
+			) : (
+				<>
+					<p className="muted">{c.hint}</p>
+					{error !== "" && (
+						<small className="mx-error" role="alert">
+							{error}
+						</small>
+					)}
+					{rows.length === 0 ? (
+						<p className="muted">{c.empty}</p>
+					) : (
+						<ul className="mx-contact-rows" aria-label={c.title}>
+							{rows.map(({ candidate, source }) => (
+								<li key={candidate.chatId} className="mx-contact" data-key={`i${candidate.chatId}`}>
+									<ChatAvatar id={candidate.chatId} name={candidate.name} />
+									<div className="mx-contact-main">
+										<div className="mx-contact-name">
+											<b>{candidate.name}</b>
+											{candidate.channel && <span className="mx-tag">{c.channel}</span>}
+											<span className="mx-tag" data-app={candidate.app}>
+												{appName(candidate.app)}
+											</span>
+										</div>
+										{candidate.hiddenFromAi && <small className="mx-contact-hidden">{c.hidden}</small>}
+									</div>
+									<div className="mx-contact-acts">
+										{/* A source can always be turned off; a hidden chat cannot be turned on. */}
+										<Switch checked={source} label={c.readFor(candidate.name)} disabled={busy || (candidate.hiddenFromAi && !source)} onChange={(on) => void toggle(candidate, on)} />
+									</div>
+								</li>
+							))}
+						</ul>
+					)}
+				</>
+			)}
+		</section>
 	);
 }
 

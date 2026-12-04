@@ -23,6 +23,7 @@ import {
 	HandshakeErrorCode,
 	type BrowserTakeover,
 	type ChatInboxItem,
+	type ChatIntelItem,
 	type Frame,
 	type Item,
 	type MachineInfo,
@@ -124,6 +125,8 @@ export interface LinkState {
 	 * answer to ChatInboxList/Set/Remove and unasked whenever one changes; null until it does.
 	 */
 	readonly chatInbox: readonly ChatInboxItem[] | null;
+	/** The chats the machine reads as threat-intelligence sources (tunelo 3.74.0+); null until it says. */
+	readonly chatIntel: readonly ChatIntelItem[] | null;
 	/** Clones this device started, by clone id, as their progress last said. */
 	readonly clones: ReadonlyMap<string, ProjectCloneProgress>;
 	/** The newest step of an update of tunelo the machine reported (tunelo 2.3.0+); null before any. */
@@ -237,6 +240,7 @@ const INITIAL: LinkState = {
 	machineAccounts: null,
 	projects: null,
 	chatInbox: null,
+	chatIntel: null,
 	clones: new Map(),
 	agentUpdate: null,
 	takeovers: new Map(),
@@ -853,6 +857,9 @@ export class MachineLink {
 				break;
 			case "chatInboxState":
 				this.set({ chatInbox: b.value.items });
+				break;
+			case "chatIntelState":
+				this.set({ chatIntel: b.value.items });
 				break;
 			case "projectCloneProgress": {
 				const clones = new Map(this.current.clones);

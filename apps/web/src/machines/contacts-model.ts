@@ -1,7 +1,7 @@
 // «Liên hệ» of AI Agent as data: the rows (each one-to-one chat and each
 // group is a row of its own), what the machine says of each row's pushing
 // (ChatInboxItem), and the requests a row's controls send.
-import { ChatInboxItemState, type ChatInboxItem } from "@achoo254/chat-proto/remote/remote";
+import { ChatInboxItemState, type ChatInboxItem, type ChatIntelItem } from "@achoo254/chat-proto/remote/remote";
 import type { DialogView } from "@achoo254/chat-core";
 
 /** One chat of a row: where its messages come from. */
@@ -126,4 +126,45 @@ export function rowLimit(row: ContactRow, items: readonly ChatInboxItem[]): numb
 /** The ChatInboxSet requests turning a row on or off, or changing its limit: one per chat of the row. */
 export function inboxSets(row: ContactRow, enabled: boolean, perHourLimit: number): { chatId: bigint; title: string; app: string; enabled: boolean; perHourLimit: number }[] {
 	return row.chats.map((c) => ({ chatId: BigInt(c.chatId), title: c.title, app: c.app, enabled, perHourLimit }));
+}
+
+/** A group, forum or channel read through another app that can be a threat-intelligence source. */
+export interface IntelCandidate {
+	readonly chatId: number;
+	readonly name: string;
+	/** "telegram", "zalo"; never "" (only chats of another app are offered). */
+	readonly app: string;
+	readonly channel: boolean;
+	readonly hiddenFromAi: boolean;
+}
+
+/**
+ * The chats «Nguồn tình báo» offers, from the chat list (`order`, newest first): groups, forums and channels
+ * that come from another app and that the user has not left. Chat's own groups, one-to-one chats and bots are
+ * not offered: a source is a feed of news, not a conversation.
+ */
+export function intelCandidates(order: readonly number[], viewOf: (chatId: number) => DialogView | undefined): IntelCandidate[] {
+	const out: IntelCandidate[] = [];
+	for (const chatId of order) {
+		const view = viewOf(chatId);
+		const chat = view?.chat ?? null;
+		if (view === undefined || chat === null || chat.left) continue;
+		if (chat.type !== "group" && chat.type !== "channel") continue;
+		const app = chat.externalApp ?? "";
+		if (app === "") continue;
+		out.push({ chatId, name: chat.title, app, channel: chat.type === "channel", hiddenFromAi: view.dialog.hiddenFromAi === true });
+	}
+	return out;
+}
+
+/** Sources first, then the rest in the chat list's order; a source whose chat is gone from the list still shows by its saved title. */
+export function intelRows(candidates: readonly IntelCandidate[], items: readonly ChatIntelItem[]): { readonly candidate: IntelCandidate; readonly source: boolean }[] {
+	const sources = new Set(items.map((item) => Number(item.chatId)));
+	const rows = candidates.map((candidate) => ({ candidate, source: sources.has(candidate.chatId) }));
+	return [...rows.filter((r) => r.source), ...rows.filter((r) => !r.source)];
+}
+
+/** The ChatIntelSet that makes a chat a source. */
+export function intelSet(candidate: IntelCandidate): { chatId: bigint; title: string; app: string } {
+	return { chatId: BigInt(candidate.chatId), title: candidate.name, app: candidate.app };
 }

@@ -418,6 +418,17 @@ message Frame {
     ChatAccessSet chat_access_set = 216;
     // B → A: the answer, and unasked to every connected device when the setting changes.
     ChatAccessState chat_access_state = 217;
+    // The chats this machine reads as threat-intelligence sources: see "chat
+    // intel sources" below. An older tunelo answers these with
+    // ERROR_REASON_UNSUPPORTED_REQUEST.
+    // A → B, answered with ChatIntelState
+    ChatIntelList chat_intel_list = 218;
+    // A → B, answered with ChatIntelState
+    ChatIntelSet chat_intel_set = 219;
+    // A → B, answered with ChatIntelState
+    ChatIntelRemove chat_intel_remove = 220;
+    // B → A: the answer, and unasked to every connected device when the list changes.
+    ChatIntelState chat_intel_state = 221;
   }
 }
 
@@ -645,6 +656,44 @@ message ChatInboxItem {
   uint32 missed = 8;
   // When the last turn went in (Unix ms); 0 for none since the service started.
   int64 last_delivery_at = 9;
+}
+
+// --- chat intel sources ----------------------------------------------------
+//
+// The chats (groups, channels and forums the owner reads through Chat Bridge)
+// that this machine reads for threat intelligence. The list lives on the
+// machine only (`chat-intel.json` in tunelo's data folder, owner-only): Chat's
+// server never learns which chats are sources. A source is only read, never
+// written to, and a chat hidden from AI is never read even when listed.
+
+// Every source of the machine.
+message ChatIntelList {}
+
+// Adds a chat as a source (nothing changes when it already is one, except its
+// title); answered with every source.
+message ChatIntelSet {
+  // The chat (positive).
+  int64 chat_id = 1;
+  // Its title, for the list.
+  string title = 2;
+  // "telegram", "zalo", or "" for Chat itself.
+  string app = 3;
+}
+
+// Removes a chat from the sources (nothing when it is not one); answered with
+// every source.
+message ChatIntelRemove {
+  int64 chat_id = 1;
+}
+
+message ChatIntelState {
+  repeated ChatIntelItem items = 1;
+}
+
+message ChatIntelItem {
+  int64 chat_id = 1;
+  string title = 2;
+  string app = 3;
 }
 
 // --- requests (A → B) ------------------------------------------------------

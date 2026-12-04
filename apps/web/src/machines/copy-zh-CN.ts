@@ -478,6 +478,16 @@ export const zhCNMachines: MachinesCopy = {
 		quick: "快速发消息",
 		quickPrefix: (name: string) => `发给 ${name}：`,
 		failed: "无法在电脑上打开此聊天的会话，请稍后重试。",
+		intel: {
+			title: "情报来源",
+			hint: "电脑会读取这些群组和频道的新消息，筛出与你工作相关的安全资讯。只读：不会向群组发送任何内容。",
+			empty: "还没有来自其他应用的群组或频道。",
+			outdated: "电脑上的 tunelo 版本较旧：请更新到 3.74.0 或更高版本以选择情报来源。",
+			channel: "频道",
+			hidden: "已对 AI 隐藏：无法读取",
+			readFor: (name: string) => `将 ${name} 作为情报来源读取`,
+			count: (n: number) => `${n} 个来源`,
+		},
 	},
 	chatAiMemory: {
 		remember: "在此会话中记住",

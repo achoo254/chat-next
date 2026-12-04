@@ -491,6 +491,16 @@ export const viMachines = {
 		/** What the session's composer starts with for «Nhắn nhanh». */
 		quickPrefix: (name: string) => `Nhắn cho ${name}: `,
 		failed: "Không mở được phiên của chat này trên máy. Thử lại sau.",
+		intel: {
+			title: "Nguồn tình báo",
+			hint: "Máy đọc tin mới của các nhóm và kênh này để lọc tin an ninh mạng liên quan đến công việc của bạn. Chỉ đọc, không gửi gì lên nhóm.",
+			empty: "Chưa có nhóm hoặc kênh nào từ ứng dụng khác.",
+			outdated: "Máy chạy tunelo cũ: cập nhật lên 3.74.0 trở lên để chọn nguồn tình báo.",
+			channel: "Kênh",
+			hidden: "Ẩn với AI: không đọc được",
+			readFor: (name: string) => `Đọc ${name} làm nguồn tình báo`,
+			count: (n: number) => `${n} nguồn`,
+		},
 	},
 	/** The Chat app's AI panel, before the chat's session exists: whether the AI may remember from it. */
 	chatAiMemory: {

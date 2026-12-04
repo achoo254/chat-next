@@ -481,6 +481,16 @@ export const enMachines: MachinesCopy = {
 		quick: "Quick message",
 		quickPrefix: (name: string) => `Message ${name}: `,
 		failed: "Could not open this chat's session on the machine. Try again later.",
+		intel: {
+			title: "Intelligence sources",
+			hint: "The machine reads new messages of these groups and channels to pick out security news that touches your work. Read only: nothing is sent to the group.",
+			empty: "No group or channel from another app yet.",
+			outdated: "The machine runs an old tunelo: update to 3.74.0 or later to pick intelligence sources.",
+			channel: "Channel",
+			hidden: "Hidden from AI: cannot be read",
+			readFor: (name: string) => `Read ${name} as an intelligence source`,
+			count: (n: number) => `${n} sources`,
+		},
 	},
 	chatAiMemory: {
 		remember: "Remember in this session",

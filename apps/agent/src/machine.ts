@@ -75,6 +75,9 @@ import { InboxStore } from "./chat-inbox/inbox-store.ts";
 import { ChatAccessStore } from "./chat-access/access-store.ts";
 import { chatAccessStateBody } from "./chat-access/access-wire.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
+import { IntelSources } from "./chat-intel/intel-sources.ts";
+import { IntelStore } from "./chat-intel/intel-store.ts";
+import { chatIntelStateBody } from "./chat-intel/intel-wire.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
 import { QuickWriter, groupOrigin } from "./quick-write/quick-write.ts";
@@ -169,6 +172,7 @@ export class Machine {
   private readonly observatorySwitch: ObservatorySwitch;
   /** Chats whose new messages go into their AI session (chat-inbox/chat-inbox.ts). */
   readonly chatInbox: ChatInbox;
+  readonly chatIntel: IntelSources;
   readonly chatAccess: ChatAccessStore;
   /** Sorts the owner's Telegram and Zalo chats with Jev, from the inbox's own reads (chat-inbox/inbox-triage.ts). */
   readonly inboxTriage: InboxTriage;
@@ -441,6 +445,7 @@ export class Machine {
       log: this.log,
       listener: this.inboxTriage,
     });
+    this.chatIntel = new IntelSources(new IntelStore(dataDir, this.log), Date.now, this.log);
     const mcp = opts.mcp;
     this.quickWriter = mcp
       ? new QuickWriter(
@@ -489,6 +494,10 @@ export class Machine {
     this.chatInbox.onChange((items) => {
       const value = chatInboxStateBody(items);
       for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatInboxState", value });
+    });
+    this.chatIntel.onChange((items) => {
+      const value = chatIntelStateBody(items);
+      for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatIntelState", value });
     });
     // Only an answer: a question that failed, ran out of time or was stopped is not worth a push.
     this.core.onAdvisorAnswer((threadId, _clientMsgId, state) => {
@@ -900,6 +909,7 @@ export class Machine {
         macFolders: this.macFolders,
         observatory: this.observatory.hub,
         chatInbox: this.chatInbox,
+        chatIntel: this.chatIntel,
         chatAccess: { set: (input) => this.chatAccess.set(input), state: () => this.chatAccessState() },
         ...(this.quickWriter ? { quickWrite: this.quickWriter } : {}),
         ...(this.replyAssistant ? { replyAssistant: this.replyAssistant.assistant } : {}),
