@@ -82,7 +82,7 @@ function strings(value: unknown): string[] {
 function parseItem(raw: unknown): IntelItem | undefined {
 	if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.text !== "string") return undefined;
 	const band = raw.band === "hot" ? "hot" : raw.band === "digest" ? "digest" : undefined;
-	const category = raw.category === "inet" ? "inet" : raw.category === "trend" ? "trend" : undefined;
+	const category = raw.category === "own" ? "own" : raw.category === "trend" ? "trend" : undefined;
 	const trust = raw.trust === "sourced" ? "sourced" : "unverified";
 	if (!band || !category || typeof raw.firstAt !== "number" || typeof raw.lastAt !== "number" || typeof raw.score !== "number") return undefined;
 	return { id: raw.id, firstAt: raw.firstAt, lastAt: raw.lastAt, category, band, score: raw.score, trust, text: raw.text, cves: strings(raw.cves), entities: strings(raw.entities), linkHosts: strings(raw.linkHosts), chatIds: strings(raw.chatIds), touched: strings(raw.touched) as WatchKind[] };
@@ -112,7 +112,7 @@ export class IntelItems {
 		const same = this.items.find((it) => (input.cves.length > 0 && it.cves.length > 0 && input.cves.join() === it.cves.join()) || jaccard(mine, words(it.text)) >= SAME_NEWS);
 		if (same) {
 			const chatIds = same.chatIds.includes(input.chatId) ? same.chatIds : [...same.chatIds, input.chatId];
-			const category: IntelCategory = same.category === "inet" || input.category === "inet" ? "inet" : "trend";
+			const category: IntelCategory = same.category === "own" || input.category === "own" ? "own" : "trend";
 			const score = Math.max(same.score, input.score);
 			// Another group, or a link to the primary source, makes it sourced.
 			const trust: IntelTrust = same.trust === "sourced" || input.sourced || chatIds.length >= 2 ? "sourced" : "unverified";

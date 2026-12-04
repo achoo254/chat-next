@@ -104,7 +104,7 @@ describe("the intel reader", () => {
 		expect(sent).not.toContain("example-host");
 		expect(sent).toContain("connectwise");
 		expect(t.items.list()).toHaveLength(1);
-		expect(t.items.list()[0]).toMatchObject({ category: "inet", touched: expect.arrayContaining(["brand", "domain", "tech"]) });
+		expect(t.items.list()[0]).toMatchObject({ category: "own", touched: expect.arrayContaining(["brand", "domain", "tech"]) });
 		const flagged = readdirSync(t.flaggedDir);
 		expect(flagged).toHaveLength(1);
 		expect(readFileSync(join(t.flaggedDir, flagged[0] ?? ""), "utf8")).toContain("rò rỉ");

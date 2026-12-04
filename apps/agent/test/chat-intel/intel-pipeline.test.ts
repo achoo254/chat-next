@@ -102,25 +102,25 @@ describe("the thresholds", () => {
 	const answer = (direct: number, trend: number, none: number) => ({ choice: [direct, trend, none].indexOf(Math.max(direct, trend, none)), probabilities: [direct, trend, none], confidence: 0.8 });
 
 	test("1 minus «none» is the score, direct against trend picks the category, and below 0.6 is dropped", () => {
-		expect(judge(answer(0.9, 0.05, 0.05), [])).toMatchObject({ category: "inet", dropped: false });
+		expect(judge(answer(0.9, 0.05, 0.05), [])).toMatchObject({ category: "own", dropped: false });
 		expect(judge(answer(0.1, 0.8, 0.1), [])).toMatchObject({ category: "trend", dropped: false });
 		expect(judge(answer(0.05, 0.1, 0.85), [])).toMatchObject({ dropped: true });
 		expect(judge(answer(0.2, 0.3, 0.5), [])).toMatchObject({ dropped: true });
 	});
 
-	test("a hit on the owner's own names makes it «inet» when Jev says it matters at all, never when Jev says it does not", () => {
+	test("a hit on the owner's own names makes it «own» when Jev says it matters at all, never when Jev says it does not", () => {
 		const hit = [{ kind: "brand" as const, value: "acmecloud" }];
-		expect(judge(answer(0.1, 0.7, 0.2), hit)).toMatchObject({ category: "inet", dropped: false });
+		expect(judge(answer(0.1, 0.7, 0.2), hit)).toMatchObject({ category: "own", dropped: false });
 		expect(judge(answer(0.05, 0.05, 0.9), hit)).toMatchObject({ dropped: true });
 		expect(judge(answer(0.1, 0.7, 0.2), [{ kind: "tech", value: "connectwise" }])).toMatchObject({ category: "trend" });
 	});
 
 	test("hot needs the owner's own work, a primary source (or several groups) and 0.9; every trend is digest; below 0.6 is nothing", () => {
-		expect(bandOf("inet", 0.95, "sourced")).toBe("hot");
-		expect(bandOf("inet", 0.95, "unverified")).toBe("digest");
-		expect(bandOf("inet", 0.8, "sourced")).toBe("digest");
+		expect(bandOf("own", 0.95, "sourced")).toBe("hot");
+		expect(bandOf("own", 0.95, "unverified")).toBe("digest");
+		expect(bandOf("own", 0.8, "sourced")).toBe("digest");
 		expect(bandOf("trend", 0.99, "sourced")).toBe("digest");
-		expect(bandOf("inet", 0.59, "sourced")).toBeUndefined();
+		expect(bandOf("own", 0.59, "sourced")).toBeUndefined();
 	});
 
 	test("what goes to Jev never carries a watchlist term of infrastructure or names", () => {
@@ -161,11 +161,11 @@ describe("the news kept", () => {
 		expect(items.list()).toHaveLength(2);
 	});
 
-	test("a message below the digest threshold leaves nothing, and a sourced inet message above 0.9 is hot", () => {
+	test("a message below the digest threshold leaves nothing, and a sourced own-names message above 0.9 is hot", () => {
 		const items = new IntelItems(dir());
 		expect(items.add(base({ score: 0.5 }))).toBeUndefined();
 		expect(items.list()).toHaveLength(0);
-		expect(items.add(base({ category: "inet", score: 0.95, sourced: true, text: "Báo cáo gốc về một lỗ hổng trong phần mềm máy chủ thư" }))?.item.band).toBe("hot");
+		expect(items.add(base({ category: "own", score: 0.95, sourced: true, text: "Báo cáo gốc về một lỗ hổng trong phần mềm máy chủ thư" }))?.item.band).toBe("hot");
 	});
 
 	test("items survive a restart in an owner-only file, forget what is older than 30 days, and the app can take them", () => {

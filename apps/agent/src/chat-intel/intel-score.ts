@@ -11,7 +11,7 @@ import { outboundBody } from "../advisor/advisor-outbound.ts";
 import { type JevAnswer, type JevClientOptions, type WeighBody, weigh } from "../advisor/jev-client.ts";
 import type { WatchHit } from "./intel-watchlist.ts";
 
-export type IntelCategory = "inet" | "trend";
+export type IntelCategory = "own" | "trend";
 export type IntelBand = "hot" | "digest";
 export type IntelTrust = "sourced" | "unverified";
 
@@ -49,7 +49,7 @@ export interface Judgement {
 
 /**
  * What Jev's answer and the local hits make of a message. A hit on the owner's
- * own infrastructure or names makes it «inet» when Jev says it matters at all;
+ * own infrastructure or names makes it «own» when Jev says it matters at all;
  * otherwise Jev's pick between direct and trend stands.
  */
 export function judge(answer: JevAnswer, hits: readonly WatchHit[]): Judgement {
@@ -57,14 +57,14 @@ export function judge(answer: JevAnswer, hits: readonly WatchHit[]): Judgement {
 	const score = Math.min(1, Math.max(0, 1 - none));
 	const ownNames = hits.some((h) => h.kind === "domain" || h.kind === "ip" || h.kind === "brand" || h.kind === "product");
 	if (answer.choice === 2 && !(ownNames && score >= DIGEST_MIN)) return { category: "trend", score, dropped: true };
-	const category: IntelCategory = ownNames || direct >= trend ? "inet" : "trend";
+	const category: IntelCategory = ownNames || direct >= trend ? "own" : "trend";
 	return { category, score, dropped: score < DIGEST_MIN };
 }
 
 /** Hot only for a message about the owner's own work that points at a primary source (or that several groups carry) and scores high; every trend is digest. */
 export function bandOf(category: IntelCategory, score: number, trust: IntelTrust): IntelBand | undefined {
 	if (score < DIGEST_MIN) return undefined;
-	return category === "inet" && trust === "sourced" && score >= HOT_MIN ? "hot" : "digest";
+	return category === "own" && trust === "sourced" && score >= HOT_MIN ? "hot" : "digest";
 }
 
 /** Asks Jev; throws a JevError when it gives no answer. */
