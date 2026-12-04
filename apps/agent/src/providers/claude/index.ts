@@ -894,6 +894,9 @@ function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askU
   // An Advisor session stays in Claude's default mode: no mode, bypass or rule from anywhere else.
   if (policy.permissionMode && !advisorSession) options.permissionMode = policy.permissionMode as PermissionMode;
   if (policy.allowBypass && !advisorSession) options.allowDangerouslySkipPermissions = true;
+  // A Chat conversation's session runs no command written in a skill's text and no hook that runs a command (a skill's own,
+  // the user's, the folder's): they run outside the approval card. The SDK's callback hooks above still run.
+  if (policy.askEveryWrite === true && !advisorSession) options.settings = { disableAllHooks: true, disableSkillShellExecution: true };
   if (resumeId) options.resume = resumeId;
   // "Allow for the session" given before this process: the same allow rules, from tunelo's own record.
   const sessionRules = advisorSession ? [] : (policy.sessionRules ?? []).filter(replayableRule);

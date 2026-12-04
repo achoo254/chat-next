@@ -202,3 +202,31 @@ describe("agy: an Advisor session", () => {
     expect(cards()).toBe(0);
   });
 });
+
+describe("a chat conversation's session", () => {
+  async function opened(chat: boolean) {
+    const sdk = fakeQuery();
+    const provider = createClaudeProvider({ query: sdk.fn, findBinary: async () => "claude" });
+    provider.detect = async () => ({ installed: true, version: "2.1.319", loginState: "ok" });
+    const { core, work } = makeCore([provider], { more: { isKnownFolder: () => true } });
+    const t = await core.create({
+      provider: "claude",
+      model: "",
+      dir: work,
+      text: "hi",
+      consent: { sensitive: false, projectSettings: false },
+      device: "phone",
+      ...(chat ? { chat: { chatId: 7n, title: "Team", app: "" } } : {}),
+    });
+    await until(core, t.id, (i) => byCase(i, "turn").some((x) => x.body.value.state === TurnState.COMPLETED));
+    const options = sdk.log.options.at(-1);
+    if (!options) throw new Error("no session");
+    await core.stop();
+    return options;
+  }
+
+  it("runs no command from a skill's text and no command hook, and an ordinary session keeps both", async () => {
+    expect((await opened(true)).settings).toEqual({ disableAllHooks: true, disableSkillShellExecution: true });
+    expect((await opened(false)).settings).toBeUndefined();
+  });
+});
