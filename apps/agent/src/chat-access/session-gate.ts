@@ -5,6 +5,7 @@
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 import { changesSomething } from "../mcp/groups.ts";
+import { BROWSER_TOOLS } from "../remote-browser/browser-tools.ts";
 import { canonicalPath, pathsIn } from "../safety/sensitive-paths.ts";
 import { type Action, type Scope, within } from "./effective-access.ts";
 
@@ -80,9 +81,9 @@ export function sessionGateDecision(toolName: string, input: Record<string, unkn
     return { decision: "deny", reason: "This chat's AI may only read: it cannot change a file, run a command or use the network." };
   }
 
-  // Read only also closes tunelo's own write tools (send a message, save a note, open a tunnel): they would ask on the device, but this level is for an AI that changes nothing. Remembering stays.
-  if (gate.action === "read-only" && own && changesSomething(toolName.slice(gate.ownMcpPrefix.length))) {
-    return { decision: "deny", reason: "This chat's AI may only read: it cannot send, save or open anything through tunelo." };
+  // Read only also closes tunelo's own write tools (send a message, save a note, open a tunnel, open the browser): they would ask on the device, but this level is for an AI that changes nothing. Remembering stays.
+  if (gate.action === "read-only" && own && (changesSomething(toolName.slice(gate.ownMcpPrefix.length)) || (BROWSER_TOOLS as readonly string[]).includes(toolName.slice(gate.ownMcpPrefix.length)))) {
+    return { decision: "deny", reason: "This chat's AI may only read: it cannot send, save or open anything through tunelo, the browser included." };
   }
 
   const named: string[] = [];
