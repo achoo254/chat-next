@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"app.local/server/internal/intel"
 	"app.local/server/internal/kb"
 	"app.local/server/internal/metrics"
 	"app.local/server/internal/replylock"
@@ -31,7 +32,8 @@ import (
 // username released and idp_sub cleared. Its knowledge base data goes too
 // (kb.Service.DeleteAccount: sharing stops first, the deletion is written
 // to the privacy log, files go through the object queue), and so do its
-// metric boards (metrics.EraseOwner). An erasure cut
+// metric boards (metrics.EraseOwner) and its security news
+// (intel.EraseOwner). An erasure cut
 // short is finished by the hourly job (eraseQueued). Files nobody
 // references any more are collected by the media lifecycle.
 
@@ -193,6 +195,10 @@ func (s *Service) Erase(ctx context.Context, userID int64) error {
 		}
 		// Metric boards go whether or not METRICS_ENABLED is on now.
 		if err := metrics.EraseOwner(ctx, tx, userID); err != nil {
+			return err
+		}
+		// So does the security news, whether or not INTEL_ENABLED is on.
+		if err := intel.EraseOwner(ctx, tx, userID); err != nil {
 			return err
 		}
 		for _, sql := range personalRows {

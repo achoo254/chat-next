@@ -57,6 +57,9 @@ func (h *Handler) tools() []toolDef {
 	if h.cfg.Metrics != nil {
 		all = append(all, metricsTools()...)
 	}
+	if h.cfg.Intel != nil {
+		all = append(all, intelTools()...)
+	}
 	return all
 }
 
@@ -79,6 +82,9 @@ func (h *Handler) newServer(c caller) *mcp.Server {
 	if h.cfg.Metrics != nil {
 		text += "\n" + metricsInstructions
 	}
+	if h.cfg.Intel != nil && c.token.HasScope(ScopeKBRead) {
+		text += "\n" + intelInstructions
+	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "chat", Title: h.cfg.ResourceName, Version: "1.0.0"}, &mcp.ServerOptions{
 		Instructions: text,
 		SchemaCache:  h.schemas,
@@ -86,8 +92,8 @@ func (h *Handler) newServer(c caller) *mcp.Server {
 	})
 	t := &toolset{h: h, c: c}
 	for _, def := range h.tools() {
-		// The kb tools are not even listed without their scope: they exist
-		// only for the client that may get it.
+		// The kb and intel tools are not even listed without their scope:
+		// they exist only for the client that may get it.
 		if slices.Contains(kbScopes, def.scope) && !c.token.HasScope(def.scope) {
 			continue
 		}

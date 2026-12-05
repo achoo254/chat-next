@@ -28,3 +28,4 @@ và với những gì chat nhắc tới, rồi **chỉ đề xuất** cách xử
 - Giới hạn còn lại: tìm kiếm nội dung (Grep) trong một thư mục được phép có thể trả dòng của tệp bí mật nếu tệp đó không bị bỏ qua theo
   `.gitignore`; cổng chỉ chặn được đường dẫn mà lời gọi nêu tên. Vì vậy chỉ cho thư mục của chủ vào danh sách thư mục.
 - Dữ liệu nhạy cảm đi qua nhà cung cấp AI mà chủ đang dùng cho phiên (như mọi phiên chat), không qua dịch vụ nào khác.
+- Từ ADR 0040 / 05/12/2026: tin lưu trong Chat, module `intel`; hai công cụ đọc là `intel_list`, `intel_get` và quy trình là `intel_triage_guide` của Chat (scope `kb:read`).

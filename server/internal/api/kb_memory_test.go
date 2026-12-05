@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"testing"
+	"time"
 
 	appv1 "app.local/server/gen/app/v1"
 	"connectrpc.com/connect"
@@ -52,5 +53,45 @@ func TestKBLinksCarryWrittenText(t *testing.T) {
 	out := resp.Msg.GetOutgoing()
 	if len(out) != 1 || out[0].GetDocumentId() != target.GetId() || out[0].GetWritten() != "nội bộ" || out[0].GetTitle() != target.GetTitle() {
 		t.Fatalf("outgoing %v", out)
+	}
+}
+
+// The machines syncing the memory, over RPC: the user's own only, the last
+// seen first, a stage never reported as 0, and the lease holder marked.
+func TestKBMemorySyncMachines(t *testing.T) {
+	ke := newKBEnv(t, kbToChat...)
+	ctx := t.Context()
+	owner := ke.kbUser(t, "kbsyncowner")
+	other := ke.kbUser(t, "kbsyncother")
+
+	empty, err := owner.kb.ListKbMemorySyncMachines(ctx, connect.NewRequest(&appv1.ListKbMemorySyncMachinesRequest{}))
+	if err != nil || len(empty.Msg.GetMachines()) != 0 {
+		t.Fatalf("no machine yet: %v %v", empty, err)
+	}
+	now := time.Now().Truncate(time.Second)
+	if _, err := ke.store.Pool().Exec(ctx, `
+		INSERT INTO kb.memory_sync_machines (user_id, machine, tools, seen_at, harvested_at, harvested, error)
+		VALUES ($1, 'mac-mini', '{claude,codex}', $2, $2, 4, 'render_failed'), ($1, 'pc', '{claude}', $3, NULL, 0, NULL)`,
+		owner.userID, now.Add(-time.Hour), now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ke.store.Pool().Exec(ctx, `INSERT INTO kb.memory_sync_lease (user_id, machine, until) VALUES ($1, 'pc', $2)`,
+		owner.userID, now.Add(10*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := owner.kb.ListKbMemorySyncMachines(ctx, connect.NewRequest(&appv1.ListKbMemorySyncMachinesRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ms := resp.Msg.GetMachines()
+	if len(ms) != 2 || ms[0].GetMachine() != "pc" || !ms[0].GetLease() || ms[0].GetHarvestedAt() != 0 || ms[0].GetSeenAt() != now.Unix() {
+		t.Fatalf("machines %v", ms)
+	}
+	if m := ms[1]; m.GetMachine() != "mac-mini" || m.GetLease() || m.GetHarvested() != 4 || m.GetHarvestedAt() != now.Add(-time.Hour).Unix() ||
+		m.GetError() != "render_failed" || len(m.GetTools()) != 2 {
+		t.Fatalf("mac-mini %v", m)
+	}
+	if theirs, err := other.kb.ListKbMemorySyncMachines(ctx, connect.NewRequest(&appv1.ListKbMemorySyncMachinesRequest{})); err != nil || len(theirs.Msg.GetMachines()) != 0 {
+		t.Fatalf("another user's machines: %v %v", theirs, err)
 	}
 }

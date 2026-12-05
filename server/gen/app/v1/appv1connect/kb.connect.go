@@ -131,6 +131,9 @@ const (
 	// KbServiceForgetKbMemoryProcedure is the fully-qualified name of the KbService's ForgetKbMemory
 	// RPC.
 	KbServiceForgetKbMemoryProcedure = "/app.v1.KbService/ForgetKbMemory"
+	// KbServiceListKbMemorySyncMachinesProcedure is the fully-qualified name of the KbService's
+	// ListKbMemorySyncMachines RPC.
+	KbServiceListKbMemorySyncMachinesProcedure = "/app.v1.KbService/ListKbMemorySyncMachines"
 )
 
 // KbServiceClient is a client for the app.v1.KbService service.
@@ -260,6 +263,9 @@ type KbServiceClient interface {
 	UndoKbMemory(context.Context, *connect.Request[v1.UndoKbMemoryRequest]) (*connect.Response[v1.UndoKbMemoryResponse], error)
 	// Moves every memory topic of the user to the trash.
 	ForgetKbMemory(context.Context, *connect.Request[v1.ForgetKbMemoryRequest]) (*connect.Response[v1.ForgetKbMemoryResponse], error)
+	// The user's machines that sync the AI memory (ADR 0040), the last seen
+	// first: what each did last, in counts only, never the memory itself.
+	ListKbMemorySyncMachines(context.Context, *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error)
 }
 
 // NewKbServiceClient constructs a client for the app.v1.KbService service. By default, it uses the
@@ -495,6 +501,12 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("ForgetKbMemory")),
 			connect.WithClientOptions(opts...),
 		),
+		listKbMemorySyncMachines: connect.NewClient[v1.ListKbMemorySyncMachinesRequest, v1.ListKbMemorySyncMachinesResponse](
+			httpClient,
+			baseURL+KbServiceListKbMemorySyncMachinesProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("ListKbMemorySyncMachines")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -537,6 +549,7 @@ type kbServiceClient struct {
 	setKbMemorySettings         *connect.Client[v1.SetKbMemorySettingsRequest, v1.SetKbMemorySettingsResponse]
 	undoKbMemory                *connect.Client[v1.UndoKbMemoryRequest, v1.UndoKbMemoryResponse]
 	forgetKbMemory              *connect.Client[v1.ForgetKbMemoryRequest, v1.ForgetKbMemoryResponse]
+	listKbMemorySyncMachines    *connect.Client[v1.ListKbMemorySyncMachinesRequest, v1.ListKbMemorySyncMachinesResponse]
 }
 
 // GetKbStatus calls app.v1.KbService.GetKbStatus.
@@ -724,6 +737,11 @@ func (c *kbServiceClient) ForgetKbMemory(ctx context.Context, req *connect.Reque
 	return c.forgetKbMemory.CallUnary(ctx, req)
 }
 
+// ListKbMemorySyncMachines calls app.v1.KbService.ListKbMemorySyncMachines.
+func (c *kbServiceClient) ListKbMemorySyncMachines(ctx context.Context, req *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error) {
+	return c.listKbMemorySyncMachines.CallUnary(ctx, req)
+}
+
 // KbServiceHandler is an implementation of the app.v1.KbService service.
 type KbServiceHandler interface {
 	// The switch as this user sees it: whether the knowledge base reads and
@@ -851,6 +869,9 @@ type KbServiceHandler interface {
 	UndoKbMemory(context.Context, *connect.Request[v1.UndoKbMemoryRequest]) (*connect.Response[v1.UndoKbMemoryResponse], error)
 	// Moves every memory topic of the user to the trash.
 	ForgetKbMemory(context.Context, *connect.Request[v1.ForgetKbMemoryRequest]) (*connect.Response[v1.ForgetKbMemoryResponse], error)
+	// The user's machines that sync the AI memory (ADR 0040), the last seen
+	// first: what each did last, in counts only, never the memory itself.
+	ListKbMemorySyncMachines(context.Context, *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error)
 }
 
 // NewKbServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -1082,6 +1103,12 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("ForgetKbMemory")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceListKbMemorySyncMachinesHandler := connect.NewUnaryHandler(
+		KbServiceListKbMemorySyncMachinesProcedure,
+		svc.ListKbMemorySyncMachines,
+		connect.WithSchema(kbServiceMethods.ByName("ListKbMemorySyncMachines")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.KbService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case KbServiceGetKbStatusProcedure:
@@ -1158,6 +1185,8 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceUndoKbMemoryHandler.ServeHTTP(w, r)
 		case KbServiceForgetKbMemoryProcedure:
 			kbServiceForgetKbMemoryHandler.ServeHTTP(w, r)
+		case KbServiceListKbMemorySyncMachinesProcedure:
+			kbServiceListKbMemorySyncMachinesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1313,4 +1342,8 @@ func (UnimplementedKbServiceHandler) UndoKbMemory(context.Context, *connect.Requ
 
 func (UnimplementedKbServiceHandler) ForgetKbMemory(context.Context, *connect.Request[v1.ForgetKbMemoryRequest]) (*connect.Response[v1.ForgetKbMemoryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ForgetKbMemory is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) ListKbMemorySyncMachines(context.Context, *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbMemorySyncMachines is not implemented"))
 }

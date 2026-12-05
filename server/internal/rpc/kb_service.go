@@ -547,6 +547,7 @@ func (s *kbService) GetKbMemory(ctx context.Context, req *connect.Request[appv1.
 		for i, t := range m.Topics {
 			out.Topics[i] = &appv1.KbMemoryTopic{
 				Document: kbDocumentMessage(t.Document), Summary: t.Summary, ChatId: t.ChatID, Sensitive: t.Sensitive, Items: int32(t.Items),
+				Repo: t.Repo, Machine: t.Machine,
 			}
 		}
 		return out, nil
@@ -581,4 +582,38 @@ func (s *kbService) ForgetKbMemory(ctx context.Context, req *connect.Request[app
 		}
 		return &appv1.ForgetKbMemoryResponse{Trashed: int32(n)}, nil
 	})
+}
+
+func (s *kbService) ListKbMemorySyncMachines(ctx context.Context, req *connect.Request[appv1.ListKbMemorySyncMachinesRequest]) (*connect.Response[appv1.ListKbMemorySyncMachinesResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, _ *appv1.ListKbMemorySyncMachinesRequest) (*appv1.ListKbMemorySyncMachinesResponse, error) {
+		list, err := s.kb.MemorySyncMachines(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		out := &appv1.ListKbMemorySyncMachinesResponse{Machines: make([]*appv1.KbMemorySyncMachine, 0, len(list))}
+		for _, m := range list {
+			out.Machines = append(out.Machines, kbMemorySyncMachinePB(m))
+		}
+		return out, nil
+	})
+}
+
+// kbMemorySyncMachinePB is a machine syncing the memory; a stage never
+// reported has time 0.
+func kbMemorySyncMachinePB(m kb.MemorySyncMachine) *appv1.KbMemorySyncMachine {
+	unix := func(t *time.Time) int64 {
+		if t == nil {
+			return 0
+		}
+		return t.Unix()
+	}
+	tools := m.Tools
+	if tools == nil {
+		tools = []string{}
+	}
+	return &appv1.KbMemorySyncMachine{
+		Machine: m.Machine, Tools: tools, HarvestedAt: unix(m.HarvestedAt), Harvested: int32(m.Harvested),
+		RenderedAt: unix(m.RenderedAt), Rendered: int32(m.Rendered), ConsolidatedAt: unix(m.ConsolidatedAt), Changes: int32(m.Changes),
+		Error: m.Error, SeenAt: m.SeenAt.Unix(), Lease: m.Lease,
+	}
 }

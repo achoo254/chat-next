@@ -144,6 +144,14 @@ type Config struct {
 	// are on (METRICS_OWNER_IDS, comma-separated user ids). Empty lets
 	// nobody in, even with METRICS_ENABLED set.
 	MetricsOwnerIDs []int64
+	// IntelEnabled turns the security news on (INTEL_ENABLED, default off;
+	// ADR 0040). Off, IntelService answers intel_disabled to all and the
+	// MCP intel_ tools are not listed.
+	IntelEnabled bool
+	// IntelOwnerIDs are the accounts that may use the security news while
+	// it is on (INTEL_OWNER_IDS, comma-separated user ids). Empty lets
+	// nobody in, even with INTEL_ENABLED set.
+	IntelOwnerIDs []int64
 	// TelegramAPIID and TelegramAPIHash are the app registered at
 	// my.telegram.org (TELEGRAM_API_ID, TELEGRAM_API_HASH). With both set
 	// the bridge can connect Telegram accounts; with neither it offers no
@@ -588,6 +596,21 @@ func Load(lookup Lookup) (Config, error) {
 			errs = append(errs, invalid("METRICS_OWNER_IDS", err.Error()))
 		}
 		c.MetricsOwnerIDs = ids
+	}
+
+	switch raw := get("INTEL_ENABLED"); raw {
+	case "", "false", "0":
+	case "true", "1":
+		c.IntelEnabled = true
+	default:
+		errs = append(errs, invalid("INTEL_ENABLED", "must be true or false"))
+	}
+	if raw := get("INTEL_OWNER_IDS"); raw != "" {
+		ids, err := parseUserIDs(raw)
+		if err != nil {
+			errs = append(errs, invalid("INTEL_OWNER_IDS", err.Error()))
+		}
+		c.IntelOwnerIDs = ids
 	}
 
 	if raw := get("TELEGRAM_API_ID"); raw != "" {

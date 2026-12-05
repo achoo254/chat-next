@@ -39,10 +39,11 @@ var allScopes = append(append([]string{}, baseScopes...), ScopeBotsAdmin)
 var kbScopes = []string{ScopeKBRead, ScopeKBWrite}
 
 // knownScopes are the scopes a token may hold to use the endpoint: the
-// published ones, and the kb ones while the knowledge base is on.
+// published ones, and the kb ones while the knowledge base or the security
+// news is on.
 func (h *Handler) knownScopes() []string {
 	out := slices.Clone(allScopes)
-	if h.cfg.KB != nil {
+	if h.cfg.KB != nil || h.cfg.Intel != nil {
 		out = append(out, kbScopes...)
 	}
 	return out

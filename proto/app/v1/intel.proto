@@ -1,0 +1,131 @@
+syntax = "proto3";
+
+package app.v1;
+
+option go_package = "app.local/server/gen/app/v1;appv1";
+
+// ID convention (ADR 0001): every int64 field marked [jstype = JS_NUMBER]
+// always holds a value < 2^53; the server asserts the bound when serializing.
+
+// Security news («Tình báo», ADR 0037, 0039, 0040): what the user's own
+// tunelo machine read in the user's Telegram groups and judged relevant. The
+// machine hands it over through the MCP tool intel_add_items; the server
+// decides the band itself. The web only reads, marks read and deletes it.
+// Served under /rpc with the user's session; a user reaches only their own
+// items, there is no exception for operators.
+//
+// The text of an item was written by strangers: show it as plain text,
+// never as a link or markup, with a notice that it is data, not
+// instructions.
+//
+// Errors carry a code word before the colon of their message:
+//   - failed_precondition intel_disabled: security news is off on this
+//     server, or not open to this account; the client shows nothing of it.
+//     GetIntelStatus never answers it.
+//   - not_found intel_not_found: no such item of the user; "exists but not
+//     yours" is never told.
+//   - invalid_argument intel_invalid.
+service IntelService {
+  // Whether security news is open to this user here.
+  rpc GetIntelStatus(GetIntelStatusRequest) returns (GetIntelStatusResponse);
+  // The user's items, the most recently mentioned first (at most 500).
+  rpc ListIntelItems(ListIntelItemsRequest) returns (ListIntelItemsResponse);
+  // Marks one item read; an item read already keeps its first read time.
+  rpc MarkIntelItemRead(MarkIntelItemReadRequest) returns (MarkIntelItemReadResponse);
+  // Marks every unread item read, or only those of one band (closing the
+  // hot news banner marks the hot ones).
+  rpc MarkAllIntelItemsRead(MarkAllIntelItemsReadRequest) returns (MarkAllIntelItemsReadResponse);
+  // Deletes one item. The machine may hand it over again later.
+  rpc DeleteIntelItem(DeleteIntelItemRequest) returns (DeleteIntelItemResponse);
+  // How many hot items are unread (the banner).
+  rpc CountUnreadHotIntel(CountUnreadHotIntelRequest) returns (CountUnreadHotIntelResponse);
+}
+
+// HOT: about the user's own names, sourced, score 90 or more. DIGEST: the
+// rest kept (score 60 or more).
+enum IntelBand {
+  INTEL_BAND_UNSPECIFIED = 0;
+  INTEL_BAND_HOT = 1;
+  INTEL_BAND_DIGEST = 2;
+}
+
+// OWN: about the user's own names; TREND: general.
+enum IntelCategory {
+  INTEL_CATEGORY_UNSPECIFIED = 0;
+  INTEL_CATEGORY_OWN = 1;
+  INTEL_CATEGORY_TREND = 2;
+}
+
+enum IntelTrust {
+  INTEL_TRUST_UNSPECIFIED = 0;
+  INTEL_TRUST_UNVERIFIED = 1;
+  INTEL_TRUST_SOURCED = 2;
+}
+
+message IntelItem {
+  int64 id = 1 [jstype = JS_NUMBER];
+  IntelBand band = 2;
+  IntelCategory category = 3;
+  IntelTrust trust = 4;
+  // 0 to 100.
+  int32 score = 5;
+  // Cleaned, defanged plain text; "" with unreadable when it no longer opens.
+  string text = 6;
+  bool unreadable = 7;
+  repeated string cves = 8;
+  repeated string entities = 9;
+  // Hosts of the links in the text, never the links.
+  repeated string link_hosts = 10;
+  // How many groups mentioned it.
+  int32 chat_count = 11;
+  // Unix seconds.
+  int64 first_seen_at = 12 [jstype = JS_NUMBER];
+  int64 last_seen_at = 13 [jstype = JS_NUMBER];
+  // 0: unread.
+  int64 read_at = 14 [jstype = JS_NUMBER];
+}
+
+message GetIntelStatusRequest {}
+
+message GetIntelStatusResponse {
+  bool enabled = 1;
+}
+
+message ListIntelItemsRequest {
+  // UNSPECIFIED: any.
+  IntelBand band = 1;
+  IntelCategory category = 2;
+  bool unread_only = 3;
+}
+
+message ListIntelItemsResponse {
+  repeated IntelItem items = 1;
+}
+
+message MarkIntelItemReadRequest {
+  int64 id = 1 [jstype = JS_NUMBER];
+}
+
+message MarkIntelItemReadResponse {}
+
+message MarkAllIntelItemsReadRequest {
+  // UNSPECIFIED: every band.
+  IntelBand band = 1;
+}
+
+message MarkAllIntelItemsReadResponse {
+  // How many items it marked.
+  int32 marked = 1;
+}
+
+message DeleteIntelItemRequest {
+  int64 id = 1 [jstype = JS_NUMBER];
+}
+
+message DeleteIntelItemResponse {}
+
+message CountUnreadHotIntelRequest {}
+
+message CountUnreadHotIntelResponse {
+  int32 count = 1;
+}
