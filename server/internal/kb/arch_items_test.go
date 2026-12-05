@@ -2,8 +2,10 @@ package kb
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // archItem is a valid article of source; url "" gives one of its own.
@@ -133,4 +135,85 @@ func TestArchItemsPerOwnerAndRead(t *testing.T) {
 	isErr(t, err, ErrInvalid, "nothing named")
 	_, err = f.svc.ListArchItems(ctx, me, ArchItemFilter{Limit: ArchItemsPageMax + 1})
 	isErr(t, err, ErrInvalid, "page too large")
+}
+
+// A post without a link to an article is kept for its own words; a long
+// title is cut; an empty title is refused.
+func TestArchItemsWithoutLinkAndLongTitle(t *testing.T) {
+	ctx := context.Background()
+	f, pc, _ := archOpen(t)
+	me := Viewer{f.owner}
+	src := f.archTrialSources(pc, "own_posts")
+	own := archItem("own-post-0001", src[0], "")
+	own.PrimaryURL = "  "
+	own.Title = strings.Repeat("Tiêu đề rất dài ", 20)
+	if res, err := f.svc.AddArchItems(ctx, me, pc, []ArchItemInput{own}, ""); err != nil || res.Added != 1 {
+		t.Fatalf("own post %+v %v", res, err)
+	}
+	items, err := f.svc.ListArchItems(ctx, me, ArchItemFilter{})
+	if err != nil || len(items) != 1 || items[0].PrimaryURL != "" || items[0].PrimaryHost != "" ||
+		utf8.RuneCountInString(items[0].Title) > archItemTitleMax || !strings.HasPrefix(items[0].Title, "Tiêu đề rất dài") {
+		t.Fatalf("own post %+v %v", items, err)
+	}
+	empty := archItem("empty-title-1", src[0], "")
+	empty.Title = " "
+	_, err = f.svc.AddArchItems(ctx, me, pc, []ArchItemInput{empty}, "")
+	isErr(t, err, ErrInvalid, "empty title")
+}
+
+// A merge seals the kept texts again under the current key, and replaces
+// texts that no longer open under any key by those sent.
+func TestArchItemsMergeRefreshesSealedTexts(t *testing.T) {
+	ctx := context.Background()
+	f, pc, _ := archOpen(t)
+	me := Viewer{f.owner}
+	src := f.archTrialSources(pc, "seal_one", "seal_two", "seal_three")
+	if _, err := f.svc.AddArchItems(ctx, me, pc, []ArchItemInput{archItem("sealed-item-1", src[0], "")}, ""); err != nil {
+		t.Fatal(err)
+	}
+	sealed := func() []byte {
+		var b []byte
+		if err := f.st.Pool().QueryRow(ctx, `SELECT title_sealed FROM kb.arch_items WHERE item_key = 'sealed-item-1'`).Scan(&b); err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	before := sealed()
+
+	// The key rotated: the merge seals the first title again under the new key.
+	newKey := []byte("another session key of 32 bytes!")
+	rotated := f.service()
+	if err := rotated.EnableArch(ArchConfig{SessionKey: newKey, SessionKeyPrevious: intelKey}); err != nil {
+		t.Fatal(err)
+	}
+	again := archItem("sealed-item-1", src[1], "")
+	again.Title = "Second title"
+	if res, err := rotated.AddArchItems(ctx, me, pc, []ArchItemInput{again}, ""); err != nil || res.Merged != 1 {
+		t.Fatalf("merge %+v %v", res, err)
+	}
+	if string(sealed()) == string(before) {
+		t.Fatal("not sealed again under the new key")
+	}
+	onlyNew := f.service()
+	if err := onlyNew.EnableArch(ArchConfig{SessionKey: newKey}); err != nil {
+		t.Fatal(err)
+	}
+	if items, err := onlyNew.ListArchItems(ctx, me, ArchItemFilter{}); err != nil || items[0].Unreadable || items[0].Title != "Code mode" {
+		t.Fatalf("after rotation %+v %v", items, err)
+	}
+
+	// Texts no key opens are replaced by those sent with the next merge.
+	lost := f.service()
+	if err := lost.EnableArch(ArchConfig{SessionKey: []byte("a third session key of 32 bytes!")}); err != nil {
+		t.Fatal(err)
+	}
+	third := archItem("sealed-item-1", src[2], "")
+	third.Title = "Third title"
+	if _, err := lost.AddArchItems(ctx, me, pc, []ArchItemInput{third}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if items, err := lost.ListArchItems(ctx, me, ArchItemFilter{}); err != nil || items[0].Unreadable || items[0].Title != "Third title" ||
+		items[0].SourceCount != 3 {
+		t.Fatalf("after a lost key %+v %v", items, err)
+	}
 }

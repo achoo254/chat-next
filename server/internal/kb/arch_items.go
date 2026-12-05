@@ -159,10 +159,14 @@ func archItemKind(kind string) bool {
 }
 
 // archPrimaryURL checks the article's URL (http or https, with a host, no
-// user information) and returns its host in lower case.
+// user information) and returns its host in lower case. An empty URL is a
+// post without a link to an article, kept for its own words: "" and host "".
 func archPrimaryURL(raw string) (string, string, error) {
 	v := strings.TrimSpace(raw)
-	if v == "" || len(v) > archItemURLMax || !utf8.ValidString(v) || strings.ContainsAny(v, " \t\r\n") {
+	if v == "" {
+		return "", "", nil
+	}
+	if len(v) > archItemURLMax || !utf8.ValidString(v) || strings.ContainsAny(v, " \t\r\n") {
 		return "", "", invalid("primary_url must be an http or https URL of at most %d characters", archItemURLMax)
 	}
 	u, err := url.Parse(v)
@@ -184,7 +188,8 @@ func (in *ArchItemInput) check() error {
 	if !archItemKind(in.Kind) {
 		return invalid("kind must be pattern, release, case_study or discussion")
 	}
-	if in.Title, err = intelLine("title", in.Title, 1, archItemTitleMax); err != nil {
+	// A title past the limit is cut, not refused: it is a stranger's line.
+	if in.Title, err = intelLine("title", cutRunes(strings.TrimSpace(in.Title), archItemTitleMax), 1, archItemTitleMax); err != nil {
 		return err
 	}
 	// The summary keeps its lines; only its ends are trimmed.
@@ -213,12 +218,22 @@ func (in *ArchItemInput) check() error {
 	return nil
 }
 
+// cutRunes is v cut to at most maxRunes runes, its end trimmed.
+func cutRunes(v string, maxRunes int) string {
+	if utf8.RuneCountInString(v) <= maxRunes {
+		return v
+	}
+	return strings.TrimSpace(string([]rune(v)[:maxRunes]))
+}
+
 // AddArchItems keeps the articles the reader machineID of v hands over. An
 // article sent again with the same key updates its row: a new source is
 // added to its sources and counted (at most archItemSourcesMax; the same
 // source again, or one past that, counts nothing), the
 // highest scores and the widest span of mentions stay, and the first title
-// and summary stay. Every source must be a source of v. The whole batch is
+// and summary stay: sealed again under the current key when they were sealed
+// under the previous one, and replaced by the texts sent when they no longer
+// open under either. Every source must be a source of v. The whole batch is
 // checked before anything is written; opID makes the call run once.
 func (s *Service) AddArchItems(ctx context.Context, v Viewer, machineID int64, items []ArchItemInput, opID string) (ArchItemsAdded, error) {
 	if v.guest() {
@@ -257,6 +272,10 @@ func (s *Service) AddArchItems(ctx context.Context, v Viewer, machineID int64, i
 			aad := archAAD(v.UserID, in.Key)
 			title := s.arch.title.Seal([]byte(in.Title), aad)
 			summary := s.arch.summary.Seal([]byte(in.Summary), aad)
+			keptTitle, keptSummary, err := s.archKeptTexts(ctx, tx, v.UserID, in.Key, title, summary)
+			if err != nil {
+				return out, err
+			}
 			var inserted bool
 			// In DO UPDATE, i.<column> is the row before the update.
 			if err := tx.QueryRow(ctx, `
@@ -264,6 +283,8 @@ func (s *Service) AddArchItems(ctx context.Context, v Viewer, machineID int64, i
 					source_ids, source_count, social_score, score, first_seen_at, last_seen_at, created_at)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, ARRAY[$8::bigint], 1, $9, $10, $11, $11, $12)
 				ON CONFLICT (owner_id, item_key) DO UPDATE SET
+					title_sealed = coalesce($15, i.title_sealed),
+					summary_sealed = coalesce($16, i.summary_sealed),
 					source_ids = CASE WHEN $8::bigint = ANY(i.source_ids) OR cardinality(i.source_ids) >= $13
 						THEN i.source_ids ELSE i.source_ids || $8::bigint END,
 					source_count = CASE WHEN $8::bigint = ANY(i.source_ids) OR cardinality(i.source_ids) >= $13
@@ -274,7 +295,7 @@ func (s *Service) AddArchItems(ctx context.Context, v Viewer, machineID int64, i
 					last_seen_at = greatest(i.last_seen_at, excluded.last_seen_at)
 				RETURNING xmax = 0`,
 				v.UserID, in.Key, in.Kind, title, summary, in.PrimaryURL, in.host, in.SourceID, in.SocialScore, in.Score, in.SeenAt, now,
-				archItemSourcesMax, archItemSourceCount).Scan(&inserted); err != nil {
+				archItemSourcesMax, archItemSourceCount, keptTitle, keptSummary).Scan(&inserted); err != nil {
 				return out, fmt.Errorf("kb: keep architecture news: %w", err)
 			}
 			if inserted {
@@ -285,6 +306,35 @@ func (s *Service) AddArchItems(ctx context.Context, v Viewer, machineID int64, i
 		}
 		return out, nil
 	})
+}
+
+// archKeptTexts is what a merge writes over the sealed title and summary of
+// owner's item key, kept already: nil keeps a text sealed under the current
+// key, a text sealed under the previous key is sealed again, and one that no
+// longer opens is replaced by fresh (the texts just sent). Both nil when the
+// item is new.
+func (s *Service) archKeptTexts(ctx context.Context, tx pgx.Tx, owner int64, key string, freshTitle, freshSummary []byte) ([]byte, []byte, error) {
+	var title, summary []byte
+	err := tx.QueryRow(ctx, `SELECT title_sealed, summary_sealed FROM kb.arch_items WHERE owner_id = $1 AND item_key = $2 FOR UPDATE`,
+		owner, key).Scan(&title, &summary)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("kb: architecture news: %w", err)
+	}
+	aad := archAAD(owner, key)
+	again := func(box *sealbox.Box, sealed, fresh []byte) []byte {
+		out, changed, err := box.Reseal(sealed, aad)
+		switch {
+		case err != nil:
+			return fresh
+		case changed:
+			return out
+		}
+		return nil
+	}
+	return again(s.arch.title, title, freshTitle), again(s.arch.summary, summary, freshSummary), nil
 }
 
 // ArchItemFilter narrows ListArchItems.

@@ -74,11 +74,25 @@ func TestKBArchTools(t *testing.T) {
 	if src["state"] != "trial" || src["read_state"] != "waiting_join" || src["chat_id"] != nil || src["decided_by"] != "advisor" || src["trial_since"] == nil {
 		t.Fatalf("source %v", src)
 	}
+	// Every source in any state is known, the rejected one too, by kind and ref only.
+	known, _ := out["known"].([]any)
+	if len(known) != 2 || !strings.Contains(text, `"ref":"arch_two"`) {
+		t.Fatalf("known %s", text)
+	}
+	if k, _ := known[1].(map[string]any); len(k) != 2 || k["kind"] != "telegram" {
+		t.Fatalf("known source %v", known[1])
+	}
 
 	out, text = mustCall(t, writer, "kb_arch_report", map[string]any{"machine_id": pc, "op_id": "tunelo:look-1",
 		"sources": []any{map[string]any{"id": one, "cursor": "42", "seen_add": 10, "kept_add": 2, "read_state": "ok"}}})
 	if out["updated"] != float64(1) {
 		t.Fatalf("report %s", text)
+	}
+	// The same report sent again after a lost answer counts once.
+	mustCall(t, writer, "kb_arch_report", map[string]any{"machine_id": pc, "op_id": "tunelo:look-1",
+		"sources": []any{map[string]any{"id": one, "cursor": "42", "seen_add": 10, "kept_add": 2, "read_state": "ok"}}})
+	if list, err := e.kb.ArchSources(ctx, me); err != nil || list.Sources[0].Seen != 10 || list.Sources[0].Kept != 2 {
+		t.Fatalf("report counted twice %+v %v", list.Sources, err)
 	}
 	mustCall(t, writer, "kb_arch_report", map[string]any{"machine_id": pc, "sources": []any{}})
 	wantToolError(t, writer, "kb_arch_report", map[string]any{"machine_id": mac, "sources": []any{}}, "kb_arch_not_reader")
@@ -93,6 +107,14 @@ func TestKBArchTools(t *testing.T) {
 	items, err := e.kb.ListArchItems(ctx, me, kb.ArchItemFilter{})
 	if err != nil || len(items) != 1 || items[0].SourceCount != 1 || items[0].Title != "Code mode" {
 		t.Fatalf("items %+v %v", items, err)
+	}
+	// A post without a link to an article is kept, and a long title is cut.
+	own := map[string]any{"item_key": "own-post-0001", "kind": "discussion", "title": strings.Repeat("dài ", 80), "summary": "Bài tự viết",
+		"source_id": one, "score": 70, "seen_at": "2026-12-01T04:00:00Z"}
+	mustCall(t, writer, "kb_arch_items_add", map[string]any{"machine_id": pc, "items": []any{own}})
+	if items, err = e.kb.ListArchItems(ctx, me, kb.ArchItemFilter{}); err != nil || len(items) != 2 || items[0].PrimaryURL != "" ||
+		items[0].PrimaryHost != "" || len([]rune(items[0].Title)) != 199 {
+		t.Fatalf("own post %+v %v", items, err)
 	}
 	bad := map[string]any{}
 	for k, v := range item {

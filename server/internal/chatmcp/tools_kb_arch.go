@@ -95,9 +95,9 @@ type archDecideInput struct {
 type archItemArg struct {
 	ItemKey     string `json:"item_key" jsonschema:"this machine's key of the original article (from its normalized URL), 8 to 64 characters"`
 	Kind        string `json:"kind" jsonschema:"pattern, release, case_study or discussion"`
-	Title       string `json:"title" jsonschema:"one line, at most 200 characters"`
+	Title       string `json:"title" jsonschema:"one line, at most 200 characters (longer is cut)"`
 	Summary     string `json:"summary" jsonschema:"at most 1500 characters"`
-	PrimaryURL  string `json:"primary_url" jsonschema:"the original article, http or https"`
+	PrimaryURL  string `json:"primary_url,omitempty" jsonschema:"the original article, http or https; empty for a post without a link to one"`
 	SourceID    int64  `json:"source_id" jsonschema:"the source it was found in"`
 	SocialScore int    `json:"social_score,omitempty" jsonschema:"the network's own score (points, reactions)"`
 	Score       int    `json:"score" jsonschema:"this machine's weight, 0 to 100"`
@@ -120,7 +120,7 @@ func archTime(t *time.Time) *string {
 
 func addKBArchReading(s *mcp.Server, t *toolset) {
 	addTool(s, t, &mcp.Tool{Name: "kb_arch_reading", Title: "What this machine reads for the Architecture menu", Annotations: readOnly,
-		Description: "For tunelo's architecture reader only, never for an AI session: whether this machine is the one the owner chose to read the architecture sources and, if it is, the seed keywords, the sources on trial or active with how far each was read (sources), and the candidates due for the Advisor's decision (candidates)."},
+		Description: "For tunelo's architecture reader only, never for an AI session: whether this machine is the one the owner chose to read the architecture sources and, if it is, the seed keywords, the sources on trial or active with how far each was read (sources), the candidates due for the Advisor's decision (candidates), and every source listed in any state as kind and ref (known), which the scout leaves out."},
 		kbRun(t, false, func(ctx context.Context, v kb.Viewer, in archMachineInput) (any, error) {
 			r, err := t.h.cfg.KB.ArchSourcesForReader(ctx, v, in.MachineID)
 			if err != nil {
@@ -139,7 +139,11 @@ func addKBArchReading(s *mcp.Server, t *toolset) {
 					DecidedBy: src.DecidedBy,
 				})
 			}
-			return map[string]any{"reader": r.Reader, "keywords": r.Keywords, "sources": sources, "candidates": candidates}, nil
+			known := r.Known
+			if known == nil {
+				known = []kb.ArchKnownSource{}
+			}
+			return map[string]any{"reader": r.Reader, "keywords": r.Keywords, "sources": sources, "candidates": candidates, "known": known}, nil
 		}))
 }
 

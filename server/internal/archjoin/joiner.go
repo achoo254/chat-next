@@ -155,7 +155,8 @@ func (j *Joiner) join(ctx context.Context, req kb.ArchChannelRequest) {
 func (j *Joiner) leave(ctx context.Context, req kb.ArchChannelRequest) {
 	err := j.channels.LeaveArchived(ctx, req.OwnerID, req.ChatID)
 	if err != nil && !errors.Is(err, bridgeengine.ErrNotFound) {
-		// The source keeps its chat; nothing reads a dropped source.
+		// The source keeps its chat; nothing reads a dropped source, and the
+		// knowledge base housekeeping asks to leave it again later.
 		j.logger.Warn("architecture channel not left", "source", req.SourceID, "err", err)
 		return
 	}

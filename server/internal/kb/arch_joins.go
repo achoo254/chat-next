@@ -27,6 +27,13 @@ const (
 	ArchJoinSyncOff = "telegram_sync_off"
 )
 
+// ArchLeaveRetryAfter is how long a leave handed to the joiner waits before
+// it is asked again: the leave failed, or was lost in a restart.
+const ArchLeaveRetryAfter = time.Hour
+
+// archLeavesPerRound bounds the leaves one housekeeping round hands over.
+const archLeavesPerRound = 5
+
 // ArchJoinRetryAfter is how long a join handed to the joiner waits for its
 // result before it is asked again (a held-back join, or one lost in a restart).
 const ArchJoinRetryAfter = time.Hour
@@ -111,18 +118,86 @@ func (s *Service) retryArchJoins(ctx context.Context) (int, error) {
 	return handed, nil
 }
 
-// retryArchJoinsRound is retryArchJoins in the housekeeping round.
+// archLeaveDue is the condition, on kb.arch_sources src, of a channel joined
+// for this feature whose source was rejected or dropped, to ask to leave
+// again at $2 (the time before which a request is old).
+const archLeaveDue = `src.state IN ('rejected', 'dropped') AND src.joined_by_feature AND src.chat_id IS NOT NULL
+	AND (src.leave_requested_at IS NULL OR src.leave_requested_at < $2)`
+
+// retryArchLeaves hands the joiner the channels still joined for rejected
+// or dropped sources (a leave that failed, or was lost in a restart), at
+// most archLeavesPerRound, each at most once every ArchLeaveRetryAfter. A
+// leave that succeeds clears the source's chat (RecordArchChannel). It
+// returns how many it handed; nothing without a joiner.
+func (s *Service) retryArchLeaves(ctx context.Context) (int, error) {
+	if s.archJoiner == nil {
+		return 0, nil
+	}
+	now := s.now()
+	type due struct{ owner, id int64 }
+	// $1 only keeps archLeaveDue's $2 where it expects it.
+	rows, err := s.pool.Query(ctx, `SELECT src.owner_id, src.id FROM kb.arch_sources src WHERE src.owner_id > $1 AND `+archLeaveDue+`
+		ORDER BY src.leave_requested_at NULLS FIRST, src.id LIMIT $3`, int64(0), now.Add(-ArchLeaveRetryAfter), archLeavesPerRound)
+	if err != nil {
+		return 0, fmt.Errorf("kb: architecture leaves due: %w", err)
+	}
+	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (due, error) {
+		var d due
+		return d, r.Scan(&d.owner, &d.id)
+	})
+	if err != nil {
+		return 0, fmt.Errorf("kb: architecture leaves due: %w", err)
+	}
+	handed := 0
+	for _, d := range list {
+		var leave []ArchChannelRequest
+		err := s.write(ctx, OpContent, func(tx pgx.Tx) error {
+			leave = nil
+			if err := lockArch(ctx, tx, d.owner); err != nil {
+				return err
+			}
+			// Checked again under the lock: the owner may have approved it meanwhile.
+			req := ArchChannelRequest{OwnerID: d.owner, SourceID: d.id}
+			err := tx.QueryRow(ctx, `UPDATE kb.arch_sources src SET leave_requested_at = $4
+				WHERE src.owner_id = $1 AND `+archLeaveDue+` AND src.id = $3 RETURNING src.ref, src.chat_id`,
+				d.owner, now.Add(-ArchLeaveRetryAfter), d.id, now).Scan(&req.Ref, &req.ChatID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("kb: architecture leave: %w", err)
+			}
+			leave = append(leave, req)
+			return nil
+		})
+		if err != nil {
+			return handed, err
+		}
+		s.runArchChannels(ctx, ArchDecided{leave: leave})
+		handed += len(leave)
+	}
+	return handed, nil
+}
+
+// retryArchJoinsRound is retryArchJoins and retryArchLeaves in the
+// housekeeping round.
 func (s *Service) retryArchJoinsRound(ctx context.Context, logger *slog.Logger) {
 	n, err := s.retryArchJoins(ctx)
+	archRoundLog(ctx, logger, "joins", "join", n, err)
+	n, err = s.retryArchLeaves(ctx)
+	archRoundLog(ctx, logger, "leaves", "leave", n, err)
+}
+
+func archRoundLog(ctx context.Context, logger *slog.Logger, what, verb string, n int, err error) {
 	switch {
 	case errors.Is(err, ErrClosed):
-		logger.Debug("knowledge base architecture joins skipped: closed", "err", err)
+		logger.Debug("knowledge base architecture "+what+" skipped: closed", "err", err)
 	case err != nil:
 		if ctx.Err() == nil {
-			logger.Error("knowledge base architecture joins failed", "err", err)
+			logger.Error("knowledge base architecture "+what+" failed", "err", err)
 		}
 	case n > 0:
-		logger.Info("knowledge base architecture channels asked to join again", "channels", n)
+		logger.Info("knowledge base architecture channels asked to "+verb+" again", "channels", n)
 	}
 }
 

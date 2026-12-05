@@ -23,6 +23,15 @@ type ArchReading struct {
 	// Sources are those on trial or active, and the candidates due for the
 	// Advisor's decision.
 	Sources []ArchSource `json:"sources"`
+	// Known is every source of the owner in any state, kind and ref only,
+	// so the scout leaves out what was listed already.
+	Known []ArchKnownSource `json:"known"`
+}
+
+// ArchKnownSource names a source of any state.
+type ArchKnownSource struct {
+	Kind string `json:"kind"`
+	Ref  string `json:"ref"`
 }
 
 // ArchSourceUpdate is what the reader says of one source after a look.
@@ -145,7 +154,7 @@ func (s *Service) ArchSourcesForReader(ctx context.Context, v Viewer, machineID 
 	if machineID <= 0 {
 		return ArchReading{}, invalid("machine id must be a positive integer")
 	}
-	out := ArchReading{Keywords: []string{}, Sources: []ArchSource{}}
+	out := ArchReading{Keywords: []string{}, Sources: []ArchSource{}, Known: []ArchKnownSource{}}
 	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.arch_settings r WHERE `+archReaderCondition+`)`,
 			sc.viewer, machineID, s.tenantID).Scan(&out.Reader); err != nil {
@@ -160,7 +169,21 @@ func (s *Service) ArchSourcesForReader(ctx context.Context, v Viewer, machineID 
 		}
 		out.Sources, err = archSourceRows(ctx, tx, sc.viewer,
 			`(src.state IN ('trial', 'active') OR (src.state = 'candidate' AND (src.next_ask_at IS NULL OR src.next_ask_at <= $2)))`, s.now())
-		return err
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT kind, ref FROM kb.arch_sources WHERE owner_id = $1 ORDER BY id`, sc.viewer)
+		if err != nil {
+			return fmt.Errorf("kb: architecture sources known: %w", err)
+		}
+		known, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ArchKnownSource])
+		if err != nil {
+			return fmt.Errorf("kb: architecture sources known: %w", err)
+		}
+		if known != nil {
+			out.Known = known
+		}
+		return nil
 	})
 	return out, err
 }

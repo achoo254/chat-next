@@ -67,6 +67,9 @@ CREATE TABLE kb.arch_sources (
 	-- When the server asked to join the channel; NULL while not asked (or
 	-- held back by the daily cap).
 	join_requested_at timestamptz,
+	-- When the server last asked to leave the channel of a rejected or
+	-- dropped source joined for this feature; NULL while not asked.
+	leave_requested_at timestamptz,
 	read_at           timestamptz,
 	created_at        timestamptz NOT NULL,
 	UNIQUE (owner_id, kind, ref)
@@ -82,8 +85,10 @@ CREATE TABLE kb.arch_items (
 	kind           text NOT NULL CHECK (kind IN ('pattern', 'release', 'case_study', 'discussion')),
 	title_sealed   bytea NOT NULL CHECK (octet_length(title_sealed) BETWEEN 1 AND 2048),
 	summary_sealed bytea NOT NULL CHECK (octet_length(summary_sealed) BETWEEN 1 AND 8192),
-	primary_url    text NOT NULL CHECK (char_length(primary_url) BETWEEN 1 AND 2048),
-	primary_host   text NOT NULL CHECK (char_length(primary_host) BETWEEN 1 AND 253),
+	-- The original article; '' (and its host '') for a post without a link
+	-- to one, kept for its own words.
+	primary_url    text NOT NULL CHECK (char_length(primary_url) <= 2048),
+	primary_host   text NOT NULL CHECK (char_length(primary_host) <= 253),
 	source_ids     bigint[] NOT NULL CHECK (cardinality(source_ids) BETWEEN 1 AND 20),
 	source_count   smallint NOT NULL DEFAULT 1 CHECK (source_count >= 1),
 	social_score   integer NOT NULL DEFAULT 0 CHECK (social_score >= 0),

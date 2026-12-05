@@ -155,6 +155,10 @@ func (s *Service) decideArch(ctx context.Context, tx pgx.Tx, owner, id int64, d 
 		r.trialSince, r.seen, r.kept = &now, 0, 0
 		r.joinRequested = nil
 	}
+	if who == ArchByOwner && d.Decision == ArchApprove && reading(r.state) && r.chatID == nil && r.readState == ArchReadError {
+		// The owner approving a source whose join failed asks to join it again.
+		r.joinRequested = nil
+	}
 	if reading(next) && r.kind == ArchKindTelegram && r.chatID == nil && r.joinRequested == nil {
 		r.readState, r.errCode = ArchReadWaitingJoin, nil
 		took, err := takeArchJoin(ctx, tx, owner, now)
@@ -166,8 +170,10 @@ func (s *Service) decideArch(ctx context.Context, tx pgx.Tx, owner, id int64, d 
 			out.join = append(out.join, ArchChannelRequest{OwnerID: owner, SourceID: id, Ref: r.ref})
 		}
 	}
+	var leaveAsked *time.Time
 	if reading(r.state) && !reading(next) && r.joinedByFeature && r.chatID != nil {
 		out.leave = append(out.leave, ArchChannelRequest{OwnerID: owner, SourceID: id, Ref: r.ref, ChatID: *r.chatID})
+		leaveAsked = &now
 	}
 	var p *int16
 	if d.P != nil {
@@ -176,9 +182,9 @@ func (s *Service) decideArch(ctx context.Context, tx pgx.Tx, owner, id int64, d 
 	}
 	if _, err := tx.Exec(ctx, `UPDATE kb.arch_sources SET state = $3, trial_since = $4, seen = $5, kept = $6, decided_by = $7,
 			decision_p = $8, decision_reason = $9, decided_at = $10, ask_count = $11, next_ask_at = $12, read_state = $13, error = $14,
-			join_requested_at = $15
+			join_requested_at = $15, leave_requested_at = coalesce($16, leave_requested_at)
 		WHERE owner_id = $1 AND id = $2`, owner, id, next, r.trialSince, r.seen, r.kept, who,
-		p, d.Reason, now, r.askCount, r.nextAsk, r.readState, r.errCode, r.joinRequested); err != nil {
+		p, d.Reason, now, r.askCount, r.nextAsk, r.readState, r.errCode, r.joinRequested, leaveAsked); err != nil {
 		return ArchDecided{}, fmt.Errorf("kb: decide architecture source: %w", err)
 	}
 	out.Applied, out.State = true, next
@@ -245,10 +251,11 @@ func archJoinNeverReachedTelegram(code string) bool {
 	return code == ArchJoinNoTelegram || code == ArchJoinSyncOff
 }
 
-// giveBackArchJoin returns one place of owner's join cap for the day of now.
-func giveBackArchJoin(ctx context.Context, tx pgx.Tx, owner int64, now time.Time) error {
+// giveBackArchJoin returns one place of owner's join cap for the day of
+// taken, when the place was taken.
+func giveBackArchJoin(ctx context.Context, tx pgx.Tx, owner int64, taken time.Time) error {
 	if _, err := tx.Exec(ctx, `UPDATE kb.arch_joins SET count = count - 1 WHERE owner_id = $1 AND joined_on = $2::date AND count > 0`,
-		owner, archDayStart(now)); err != nil {
+		owner, archDayStart(taken)); err != nil {
 		return fmt.Errorf("kb: architecture joins: %w", err)
 	}
 	return nil
@@ -305,15 +312,12 @@ func (s *Service) RecordArchChannel(ctx context.Context, owner, sourceID int64, 
 		var err error
 		switch {
 		case c.Error != "":
-			// A join held back for a while keeps waiting and is asked again (retryArchJoins).
-			tag, err = tx.Exec(ctx, `UPDATE kb.arch_sources SET read_state = CASE WHEN $4 THEN 'waiting_join' ELSE 'error' END, error = $3
-				WHERE owner_id = $1 AND id = $2`, owner, sourceID, c.Error, archJoinRetried(c.Error))
-			if err == nil && archJoinNeverReachedTelegram(c.Error) {
-				// Telegram was never asked, so the join does not use up a place of the day's cap.
-				err = giveBackArchJoin(ctx, tx, owner, s.now())
-			}
+			return s.recordArchJoinError(ctx, tx, owner, sourceID, c.Error)
 		case c.ChatID > 0:
-			tag, err = tx.Exec(ctx, `UPDATE kb.arch_sources SET chat_id = $3, joined_by_feature = $4, error = NULL,
+			// A second join of a channel recorded already finds the account in
+			// it: it was still joined for this feature if the first one was.
+			tag, err = tx.Exec(ctx, `UPDATE kb.arch_sources SET chat_id = $3,
+					joined_by_feature = CASE WHEN chat_id IS NOT NULL THEN joined_by_feature OR $4 ELSE $4 END, error = NULL,
 					read_state = CASE WHEN read_state IN ('waiting_join', 'error') THEN 'ok' ELSE read_state END
 				WHERE owner_id = $1 AND id = $2 AND state IN ('trial', 'active')`, owner, sourceID, c.ChatID, c.ByFeature)
 			if err == nil && tag.RowsAffected() == 0 {
@@ -327,7 +331,8 @@ func (s *Service) RecordArchChannel(ctx context.Context, owner, sourceID int64, 
 				}
 			}
 		default:
-			tag, err = tx.Exec(ctx, `UPDATE kb.arch_sources SET chat_id = NULL, joined_by_feature = false, join_requested_at = NULL
+			tag, err = tx.Exec(ctx, `UPDATE kb.arch_sources SET chat_id = NULL, joined_by_feature = false, join_requested_at = NULL,
+					leave_requested_at = NULL
 				WHERE owner_id = $1 AND id = $2`, owner, sourceID)
 		}
 		if err != nil {
@@ -338,4 +343,28 @@ func (s *Service) RecordArchChannel(ctx context.Context, owner, sourceID int64, 
 		}
 		return nil
 	})
+}
+
+// recordArchJoinError records a failed join of source sourceID of owner. A
+// join held back for a while keeps waiting and is asked again
+// (retryArchJoins); one that never reached Telegram gives its place of the
+// cap back, on the day it was asked.
+func (s *Service) recordArchJoinError(ctx context.Context, tx pgx.Tx, owner, sourceID int64, code string) error {
+	var asked *time.Time
+	err := tx.QueryRow(ctx, `UPDATE kb.arch_sources SET read_state = CASE WHEN $4 THEN 'waiting_join' ELSE 'error' END, error = $3
+		WHERE owner_id = $1 AND id = $2 RETURNING join_requested_at`, owner, sourceID, code, archJoinRetried(code)).Scan(&asked)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("kb: architecture channel: %w", err)
+	}
+	if !archJoinNeverReachedTelegram(code) {
+		return nil
+	}
+	taken := s.now()
+	if asked != nil {
+		taken = *asked
+	}
+	return giveBackArchJoin(ctx, tx, owner, taken)
 }

@@ -168,3 +168,147 @@ func TestCheckArchReader(t *testing.T) {
 	isErr(t, f.svc.CheckArchReader(ctx, Viewer{f.other}, pc), ErrArchNotReader, "another account")
 	isErr(t, f.svc.CheckArchReader(ctx, Viewer{f.owner}, 0), ErrInvalid, "no machine")
 }
+
+// A second join that finds the account in the channel already keeps the
+// channel as joined for this feature, so dropping the source still leaves it.
+func TestArchSecondJoinKeepsJoinedByFeature(t *testing.T) {
+	ctx := context.Background()
+	f, pc, j := archOpen(t)
+	f.archCandidates(pc, "fake_twice")
+	src := f.archSource(f.owner, "fake_twice")
+	f.archDecide(pc, src.ID, ArchApprove)
+	for _, byFeature := range []bool{true, false} {
+		if err := f.svc.RecordArchChannel(ctx, f.owner, src.ID, ArchChannel{ChatID: 9001, ByFeature: byFeature}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s := f.archSource(f.owner, "fake_twice"); !s.JoinedByFeature || s.ChatID == nil || *s.ChatID != 9001 {
+		t.Fatalf("joined by feature lost %+v", s)
+	}
+	f.archDecide(pc, src.ID, ArchDrop)
+	if _, leaves := j.counts(); leaves != 1 || j.leaves[0].ChatID != 9001 {
+		t.Fatalf("leaves %+v", j.leaves)
+	}
+}
+
+// The owner approving a source whose join failed asks to join it again.
+func TestArchOwnerApprovalAsksAFailedJoinAgain(t *testing.T) {
+	ctx := context.Background()
+	f, pc, j := archOpen(t)
+	f.archCandidates(pc, "fake_failed")
+	src := f.archSource(f.owner, "fake_failed")
+	f.archDecide(pc, src.ID, ArchApprove)
+	if err := f.svc.RecordArchChannel(ctx, f.owner, src.ID, ArchChannel{Error: "join_failed"}); err != nil {
+		t.Fatal(err)
+	}
+	if s := f.archSource(f.owner, "fake_failed"); s.ReadState != ArchReadError || s.State != ArchTrial {
+		t.Fatalf("failed %+v", s)
+	}
+	if _, err := f.svc.OverrideArchSource(ctx, Viewer{f.owner}, src.ID, ArchApprove, ""); err != nil {
+		t.Fatal(err)
+	}
+	if joins, _ := j.counts(); joins != 2 || j.joins[1].SourceID != src.ID {
+		t.Fatalf("joins %+v", j.joins)
+	}
+	s := f.archSource(f.owner, "fake_failed")
+	if s.ReadState != ArchReadWaitingJoin || s.Error != "" || s.JoinRequestedAt == nil || !s.JoinRequestedAt.Equal(f.clock) {
+		t.Fatalf("not waiting again %+v", s)
+	}
+	// A join still on its way is not asked twice.
+	if _, err := f.svc.OverrideArchSource(ctx, Viewer{f.owner}, src.ID, ArchApprove, ""); err != nil {
+		t.Fatal(err)
+	}
+	if joins, _ := j.counts(); joins != 2 {
+		t.Fatalf("asked twice %+v", j.joins)
+	}
+}
+
+// A leave that did not happen is asked again by the housekeeping round, at
+// most once an hour per source, until the channel is left.
+func TestArchLeavesAskedAgain(t *testing.T) {
+	ctx := context.Background()
+	f, pc, j := archOpen(t)
+	f.archCandidates(pc, "fake_leave", "fake_mine")
+	leave, mine := f.archSource(f.owner, "fake_leave"), f.archSource(f.owner, "fake_mine")
+	f.archDecide(pc, leave.ID, ArchApprove)
+	f.archDecide(pc, mine.ID, ArchApprove)
+	if err := f.svc.RecordArchChannel(ctx, f.owner, leave.ID, ArchChannel{ChatID: 9101, ByFeature: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.RecordArchChannel(ctx, f.owner, mine.ID, ArchChannel{ChatID: 9102, ByFeature: false}); err != nil {
+		t.Fatal(err)
+	}
+	f.archDecide(pc, leave.ID, ArchDrop)
+	f.archDecide(pc, mine.ID, ArchDrop)
+	if _, leaves := j.counts(); leaves != 1 {
+		t.Fatalf("leaves %+v", j.leaves)
+	}
+	// Just asked: not again within the hour.
+	if n, err := f.svc.retryArchLeaves(ctx); err != nil || n != 0 {
+		t.Fatalf("asked again at once %d %v", n, err)
+	}
+	f.clock = f.clock.Add(ArchLeaveRetryAfter + time.Minute)
+	if n, err := f.svc.retryArchLeaves(ctx); err != nil || n != 1 {
+		t.Fatalf("asked again %d %v", n, err)
+	}
+	if _, leaves := j.counts(); leaves != 2 || j.leaves[1].SourceID != leave.ID || j.leaves[1].ChatID != 9101 || j.leaves[1].Ref != "fake_leave" {
+		t.Fatalf("leaves %+v", j.leaves)
+	}
+	if n, err := f.svc.retryArchLeaves(ctx); err != nil || n != 0 {
+		t.Fatalf("asked twice in the hour %d %v", n, err)
+	}
+	// Left: never asked again; the owner's own channel never at all.
+	if err := f.svc.RecordArchChannel(ctx, f.owner, leave.ID, ArchChannel{}); err != nil {
+		t.Fatal(err)
+	}
+	f.clock = f.clock.Add(ArchLeaveRetryAfter + time.Minute)
+	if n, err := f.svc.retryArchLeaves(ctx); err != nil || n != 0 {
+		t.Fatalf("asked after it was left %d %v", n, err)
+	}
+	if s := f.archSource(f.owner, "fake_leave"); s.ChatID != nil || s.JoinedByFeature {
+		t.Fatalf("left source %+v", s)
+	}
+}
+
+// A join that never reached Telegram gives the place back to the day it
+// was taken on, not to the day of its result.
+func TestArchJoinPlaceGivenBackToItsDay(t *testing.T) {
+	ctx := context.Background()
+	f, pc, _ := archOpen(t)
+	f.archCandidates(pc, "fake_day_one", "fake_day_two")
+	first := f.archSource(f.owner, "fake_day_one")
+	f.archDecide(pc, first.ID, ArchApprove)
+	dayOne := archDayStart(f.clock)
+	f.clock = f.clock.Add(24 * time.Hour)
+	f.archDecide(pc, f.archSource(f.owner, "fake_day_two").ID, ArchApprove)
+	dayTwo := archDayStart(f.clock)
+	if err := f.svc.RecordArchChannel(ctx, f.owner, first.ID, ArchChannel{Error: ArchJoinSyncOff}); err != nil {
+		t.Fatal(err)
+	}
+	count := func(day time.Time) int {
+		return f.count(`SELECT coalesce((SELECT count FROM kb.arch_joins WHERE owner_id = $1 AND joined_on = $2::date), 0)`, f.owner, day)
+	}
+	if one, two := count(dayOne), count(dayTwo); one != 0 || two != 1 {
+		t.Fatalf("day one %d, day two %d", one, two)
+	}
+}
+
+// The reader is told every source in any state, by kind and ref.
+func TestArchReadingKnowsEverySource(t *testing.T) {
+	ctx := context.Background()
+	f, pc, _ := archOpen(t)
+	f.archCandidates(pc, "fake_known_a", "fake_known_b", "fake_known_c")
+	f.archDecide(pc, f.archSource(f.owner, "fake_known_a").ID, ArchReject)
+	f.archDecide(pc, f.archSource(f.owner, "fake_known_b").ID, ArchLater)
+	r, err := f.svc.ArchSourcesForReader(ctx, Viewer{f.owner}, pc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Known) != 3 || r.Known[0] != (ArchKnownSource{Kind: ArchKindTelegram, Ref: "fake_known_a"}) || len(r.Sources) != 1 {
+		t.Fatalf("reading %+v", r)
+	}
+	mac := f.machine(f.owner, "mac", 2)
+	if r, err := f.svc.ArchSourcesForReader(ctx, Viewer{f.owner}, mac); err != nil || r.Reader || len(r.Known) != 0 {
+		t.Fatalf("another machine %+v %v", r, err)
+	}
+}
