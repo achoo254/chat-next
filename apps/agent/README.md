@@ -409,6 +409,21 @@ Mỗi bước báo `kb_memory_sync_report` (chỉ số đếm và mã lỗi ng�
 `config.json`: `"memorySync": { "enabled": false }` tắt hẳn, `"machine": "<tên>"` đặt tên máy (mặc định hostname chữ thường),
 `"consolidate": false` tắt phần dọn.
 
+## Đọc tin an ninh từ các nhóm (máy kéo tin, 3.83.0)
+
+Danh sách nhóm nguồn tình báo và vị trí đã đọc của từng nhóm nằm trong Knowledge của Chat, một danh sách cho tài khoản
+([ADR 0041](../../docs/adr/0041-intel-sources-on-server.md)); chủ bật nhóm và chọn «Máy kéo tin» ở Knowledge › Nguồn dữ liệu. Mỗi
+phút máy hỏi `kb_intel_sources_read` bằng mã máy của nó (`machineId` trong `config.json`); chỉ máy được chọn mới đọc, và chỉ khi có
+khoá Cố vấn (không có thì báo mọi nguồn `no_ai`, không đọc). Máy đọc tin mới của từng nhóm, chấm điểm bằng Jev (tối đa 6 câu một
+phút), gửi tin giữ lại bằng `kb_intel_add_items`, rồi báo vị trí và trạng thái của mọi nguồn trong một lời gọi
+`kb_intel_sources_report` cuối lượt; máy khác bị từ chối `kb_intel_not_reader` và dừng. Cả ba công cụ là công cụ nội bộ, phiên chat
+không thấy. Cần nhóm `kb` được phục vụ (`tunelo config kb`) và máy đã đăng ký với Chat.
+
+Máy từng giữ danh sách riêng (`<dữ liệu tunelo>/chat-intel.json`, 3.74 đến 3.82) đẩy nó lên một lần bằng `kb_intel_sources_import`
+khi tài khoản chưa có nguồn nào (nếu chưa chọn máy kéo mà máy có khoá thì máy thành máy kéo), rồi đổi tên file thành
+`chat-intel.json.migrated`. Khung `ChatIntel*` của kết nối thiết bị trả `UNSUPPORTED_REQUEST`. Thư mục tin nghi rò rỉ vẫn đặt bằng
+`chat-intel-config.json`.
+
 ## Dự án (2.0.7)
 
 Cột AI Agent nhóm phiên theo máy → dự án → phiên; phiên ngoài mọi dự án nằm ở "Khác". Danh sách dự án lưu trên máy trong

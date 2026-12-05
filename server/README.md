@@ -337,6 +337,13 @@ Gateway chạy trong process `api` (giai đoạn 1, một server, pm2 một inst
 - Web: `KbService` (`ListKbIntel`, `MarkKbIntelRead`, `MarkAllKbIntelRead`, `DeleteKbIntel`, `CountKbIntelHot`, [`proto/app/v1/kb.proto`](../proto/app/v1/kb.proto)), trang `/kb/intel`.
 - Tin nóng chưa báo: một Web Push chung (`kind` `intel_hot`, tag `intel-hot`, mở `/kb/intel`), không bao giờ kèm nội dung; mỗi tin nóng báo một lần (`notified_at`), push lỗi thì lần gửi sau báo lại.
 - Xoá tài khoản và khôi phục KB xoá tin của tài khoản (`kb.DeleteAccount`, `restore.go`); bản xuất có `kb/intel.json` (văn bản đã mở).
+- Nguồn tình báo ([ADR 0041](../docs/adr/0041-intel-sources-on-server.md), `internal/kb/intel_sources.go`, migration KB `0015`): một danh sách nhóm
+  cho tài khoản (`kb.intel_sources`: mã chat, tiêu đề, app, `seen_seq`, trạng thái `ok|hidden|no_ai|error` và mã lỗi ngắn, lần đọc cuối; tối đa 50)
+  và máy kéo tin chủ chọn (`kb.intel_reader`, máy trong `public.machines` của chính chủ). Không bật được chat chủ đang ẩn với AI hoặc không còn là
+  thành viên; danh sách cho biết nguồn nào đang ẩn. Web: `ListKbIntelSources`, `SetKbIntelSource`, `SetKbIntelReader`. Máy (công cụ nội bộ,
+  `internal/chatmcp/tools_kb_intel_sources.go`): `kb_intel_sources_read` (`kb:read`, chỉ máy kéo nhận danh sách), `kb_intel_sources_report`
+  (`kb:write`, máy khác bị `kb_intel_not_reader`), `kb_intel_sources_import` (`kb:write`, chỉ khi tài khoản chưa có nguồn). Đổi máy kéo giữ vị trí
+  đã đọc. Xoá tài khoản và khôi phục KB xoá cả hai bảng.
 
 ## Web Push (package `internal/push`, `internal/webpush`)
 

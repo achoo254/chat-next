@@ -33,3 +33,4 @@ chỗ riêng tư, mà không để người lạ viết chỉ dẫn vào AI củ
   loại cửa tiêm chỉ dẫn.
 - Muốn thêm nền tảng ngoài Telegram phải mở một ADR mới. AI đọc tin ngược lại để đề xuất: [ADR 0039](./0039-threat-intel-ai-triage.md).
 - Từ ADR 0040 / 05/12/2026: tin lưu trong Knowledge của Chat (`kb.intel_items`, tool MCP `kb_intel_add_items` scope `kb:write`, bật cùng `KB_ENABLED`); phần Hành Trình ở trên là lịch sử.
+- Từ [ADR 0041](./0041-intel-sources-on-server.md) / 05/12/2026: danh sách nguồn và vị trí đã đọc nằm trên máy chủ, một danh sách cho tài khoản; chủ chọn một máy kéo tin có khoá Cố vấn, chỉ máy đó đọc. Danh sách riêng của từng máy (`chat-intel.json`, khung `ChatIntel*`) là lịch sử.
