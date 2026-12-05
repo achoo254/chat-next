@@ -34,6 +34,8 @@ func TestRememberKeepsRepoAndMachineTopicsApart(t *testing.T) {
 	}
 	for _, bad := range []RememberFact{
 		{Topic: "X", Fact: "y", MemoryScope: MemoryScope{Repo: "no-slash"}},
+		{Topic: "X", Fact: "y", MemoryScope: MemoryScope{Repo: "x.y/../../.."}},
+		{Topic: "X", Fact: "y", MemoryScope: MemoryScope{Repo: "github.com/a/."}},
 		{Topic: "X", Fact: "y", MemoryScope: MemoryScope{Machine: "Has Space"}},
 		{Topic: "X", Fact: "y", ChatID: 42, MemoryScope: repo},
 	} {

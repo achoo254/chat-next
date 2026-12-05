@@ -38,13 +38,24 @@ func (sc MemoryScope) broad() bool { return sc.Repo == "" && sc.Machine == "" }
 func (sc *MemoryScope) validate() error {
 	sc.Repo = strings.ToLower(strings.TrimSpace(sc.Repo))
 	sc.Machine = strings.ToLower(strings.TrimSpace(sc.Machine))
-	if sc.Repo != "" && (!repoTagPattern.MatchString("repo:"+sc.Repo) || len("repo:"+sc.Repo) > MaxTagChars) {
+	if sc.Repo != "" && (!repoTagPattern.MatchString("repo:"+sc.Repo) || len("repo:"+sc.Repo) > MaxTagChars || dotSegment(sc.Repo)) {
 		return invalid("repo must be the clone's remote as host/owner/name, lower case, at most %d characters", MaxTagChars-len("repo:"))
 	}
 	if sc.Machine != "" && !machineTagPattern.MatchString("machine:"+sc.Machine) {
 		return invalid("machine must be 1 to 40 lower-case letters, digits or hyphens")
 	}
 	return nil
+}
+
+// dotSegment reports a repo id with a "." or ".." part, which names no
+// remote and would climb out of a folder a machine builds from the id.
+func dotSegment(repo string) bool {
+	for part := range strings.SplitSeq(repo, "/") {
+		if part == "." || part == ".." {
+			return true
+		}
+	}
+	return false
 }
 
 // tags are the tags that say the scope.
