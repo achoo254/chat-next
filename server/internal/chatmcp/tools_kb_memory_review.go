@@ -31,7 +31,7 @@ type kbMemoryReviewInput struct {
 	ChatID    int64 `json:"chat_id,omitempty" jsonschema:"also the topics of this chat (as kb_memory_index)"`
 	AllScopes bool  `json:"all_scopes,omitempty" jsonschema:"also the topics of one repository or one machine (what a machine syncing the memory of its AI tools reads)"`
 	Offset    int   `json:"offset,omitempty" jsonschema:"next_offset of the previous page; 0 for the first"`
-	Limit  int   `json:"limit,omitempty" jsonschema:"topics per page, 1 to 20; 0 means 10"`
+	Limit     int   `json:"limit,omitempty" jsonschema:"topics per page, 1 to 20; 0 means 10"`
 }
 
 type kbLineRefInput struct {
