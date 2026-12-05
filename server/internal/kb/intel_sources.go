@@ -102,8 +102,9 @@ type IntelReading struct {
 // IntelSourceUpdate is what the reader says of one source after a look.
 type IntelSourceUpdate struct {
 	ChatID int64 `json:"chat_id"`
-	// SeenSeq is the newest message read; nil to read from the chat's
-	// newest message again (after the chat was hidden from AI).
+	// SeenSeq is the newest message read; nil keeps the position. A
+	// position never goes back: only the owner turning the source off and
+	// on again starts it afresh.
 	SeenSeq *int64 `json:"seen_seq"`
 	State   string `json:"state"`
 	Error   string `json:"error,omitempty"`
@@ -239,6 +240,21 @@ func intelSourceRows(ctx context.Context, tx querier, owner int64) ([]IntelSourc
 	return list, nil
 }
 
+// settleIntelSources records that owner's list is managed on the server:
+// a machine's former local list is never taken again.
+func (s *Service) settleIntelSources(ctx context.Context, tx pgx.Tx, owner int64) error {
+	if _, err := tx.Exec(ctx, `INSERT INTO kb.intel_sources_settled (owner_id, settled_at) VALUES ($1, $2) ON CONFLICT (owner_id) DO NOTHING`,
+		owner, s.now()); err != nil {
+		return fmt.Errorf("kb: intelligence sources: %w", err)
+	}
+	return nil
+}
+
+// liveReader is the condition, on the reader row alias r, that its machine
+// is still a machine of the owner in this tenant ($3), not removed.
+const liveReader = `EXISTS (SELECT 1 FROM public.machines m
+	WHERE m.id = r.machine_id AND m.user_id = r.owner_id AND m.tenant_id = $3 AND m.revoked_at IS NULL)`
+
 // lockIntelSources serializes the changes of one owner's sources.
 func lockIntelSources(ctx context.Context, tx pgx.Tx, owner int64) error {
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('kb:intel-sources:' || $1::bigint::text, 0))`, owner); err != nil {
@@ -337,6 +353,9 @@ func (s *Service) SetIntelSource(ctx context.Context, v Viewer, in IntelSourceIn
 		if err := lockIntelSources(ctx, tx, v.UserID); err != nil {
 			return false, err
 		}
+		if err := s.settleIntelSources(ctx, tx, v.UserID); err != nil {
+			return false, err
+		}
 		if !on {
 			if _, err := tx.Exec(ctx, `DELETE FROM kb.intel_sources WHERE owner_id = $1 AND chat_id = $2`, v.UserID, in.ChatID); err != nil {
 				return false, fmt.Errorf("kb: remove intelligence source: %w", err)
@@ -380,6 +399,9 @@ func (s *Service) SetIntelReader(ctx context.Context, v Viewer, machineID int64,
 		if err := lockIntelSources(ctx, tx, v.UserID); err != nil {
 			return false, err
 		}
+		if err := s.settleIntelSources(ctx, tx, v.UserID); err != nil {
+			return false, err
+		}
 		if machineID == 0 {
 			if _, err := tx.Exec(ctx, `DELETE FROM kb.intel_reader WHERE owner_id = $1`, v.UserID); err != nil {
 				return false, fmt.Errorf("kb: intelligence reader: %w", err)
@@ -416,7 +438,8 @@ func (s *Service) chooseIntelReader(ctx context.Context, tx pgx.Tx, owner, machi
 }
 
 // IntelSourcesForReader is what machineID of v reads: every source with
-// its position when it is the chosen reader, nothing otherwise.
+// its position when it is the chosen reader and still a machine of v,
+// nothing otherwise.
 func (s *Service) IntelSourcesForReader(ctx context.Context, v Viewer, machineID int64) (IntelReading, error) {
 	if v.guest() {
 		return IntelReading{}, ErrForbidden
@@ -426,8 +449,8 @@ func (s *Service) IntelSourcesForReader(ctx context.Context, v Viewer, machineID
 	}
 	out := IntelReading{Sources: []IntelSource{}}
 	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.intel_reader WHERE owner_id = $1 AND machine_id = $2)`,
-			sc.viewer, machineID).Scan(&out.Reader); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.intel_reader r WHERE r.owner_id = $1 AND r.machine_id = $2 AND `+liveReader+`)`,
+			sc.viewer, machineID, s.tenantID).Scan(&out.Reader); err != nil {
 			return fmt.Errorf("kb: intelligence reader: %w", err)
 		}
 		if !out.Reader {
@@ -442,9 +465,16 @@ func (s *Service) IntelSourcesForReader(ctx context.Context, v Viewer, machineID
 
 // ReportIntelSources records what the reader machineID of v did in one
 // look: the position and state of each source it read (a source removed
-// meanwhile is left out), and that it was seen. Any other machine gets
-// ErrIntelNotReader. A report is not kept to answer a retry: sending it
-// twice writes the same values twice.
+// meanwhile is left out), and that it was seen. Any other machine, or the
+// reader once removed from the account, gets ErrIntelNotReader. A position
+// never goes back and a report without one keeps it. A report is not kept to
+// answer a retry: sending it twice writes the same values twice.
+//
+// A source the owner turned off and on again between the reader's read and
+// its report takes the reader's position for that chat. That is left as is:
+// the position is where the reader already read to, it never goes back, so
+// nothing is read twice; only messages from before turning it on again,
+// which the reader was reading anyway, are not skipped.
 func (s *Service) ReportIntelSources(ctx context.Context, v Viewer, machineID int64, updates []IntelSourceUpdate) (IntelReported, error) {
 	if v.guest() {
 		return IntelReported{}, ErrForbidden
@@ -469,7 +499,8 @@ func (s *Service) ReportIntelSources(ctx context.Context, v Viewer, machineID in
 			return err
 		}
 		now := s.now()
-		tag, err := tx.Exec(ctx, `UPDATE kb.intel_reader SET seen_at = $3 WHERE owner_id = $1 AND machine_id = $2`, v.UserID, machineID, now)
+		tag, err := tx.Exec(ctx, `UPDATE kb.intel_reader r SET seen_at = $4 WHERE r.owner_id = $1 AND r.machine_id = $2 AND `+liveReader,
+			v.UserID, machineID, s.tenantID, now)
 		if err != nil {
 			return fmt.Errorf("kb: intelligence reader: %w", err)
 		}
@@ -481,7 +512,9 @@ func (s *Service) ReportIntelSources(ctx context.Context, v Viewer, machineID in
 			if u.Error != "" {
 				errCode = &u.Error
 			}
-			tag, err := tx.Exec(ctx, `UPDATE kb.intel_sources SET seen_seq = $3, state = $4, error = $5,
+			tag, err := tx.Exec(ctx, `UPDATE kb.intel_sources SET
+					seen_seq = CASE WHEN $3::bigint IS NULL THEN seen_seq ELSE greatest(coalesce(seen_seq, $3::bigint), $3::bigint) END,
+					state = $4, error = $5,
 					read_at = CASE WHEN $4 = 'ok' THEN $6 ELSE read_at END
 				WHERE owner_id = $1 AND chat_id = $2`, v.UserID, u.ChatID, u.SeenSeq, u.State, errCode, now)
 			if err != nil {
@@ -495,8 +528,10 @@ func (s *Service) ReportIntelSources(ctx context.Context, v Viewer, machineID in
 }
 
 // ImportIntelSources takes a machine's former local list once: only while
-// v has no source at all, so a second machine with an old list of its own
-// changes nothing (Already). A chat v is no longer in, one hidden from AI,
+// v's list was never settled on the server (no source was ever turned on or
+// off there, no reader chosen, no list handed over before), so a second
+// machine with an old list of its own, or one after the owner emptied the
+// list, changes nothing (Already). A chat v is no longer in, one hidden from AI,
 // or one past IntelSourcesMax is skipped. With no reader chosen yet and an
 // Advisor key on the machine (HasAI), the machine becomes the reader, as it
 // read these sources until now.
@@ -512,8 +547,12 @@ func (s *Service) ImportIntelSources(ctx context.Context, v Viewer, in IntelImpo
 		if err := lockIntelSources(ctx, tx, v.UserID); err != nil {
 			return out, err
 		}
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.intel_sources WHERE owner_id = $1)`, v.UserID).Scan(&out.Already); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.intel_sources_settled WHERE owner_id = $1)
+				OR EXISTS (SELECT 1 FROM kb.intel_sources WHERE owner_id = $1)`, v.UserID).Scan(&out.Already); err != nil {
 			return out, fmt.Errorf("kb: intelligence sources: %w", err)
+		}
+		if err := s.settleIntelSources(ctx, tx, v.UserID); err != nil {
+			return out, err
 		}
 		if out.Already {
 			return out, nil

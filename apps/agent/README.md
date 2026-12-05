@@ -415,12 +415,13 @@ Danh sách nhóm nguồn tình báo và vị trí đã đọc của từng nhóm
 ([ADR 0041](../../docs/adr/0041-intel-sources-on-server.md)); chủ bật nhóm và chọn «Máy kéo tin» ở Knowledge › Nguồn dữ liệu. Mỗi
 phút máy hỏi `kb_intel_sources_read` bằng mã máy của nó (`machineId` trong `config.json`); chỉ máy được chọn mới đọc, và chỉ khi có
 khoá Cố vấn (không có thì báo mọi nguồn `no_ai`, không đọc). Máy đọc tin mới của từng nhóm, chấm điểm bằng Jev (tối đa 6 câu một
-phút), gửi tin giữ lại bằng `kb_intel_add_items`, rồi báo vị trí và trạng thái của mọi nguồn trong một lời gọi
-`kb_intel_sources_report` cuối lượt; máy khác bị từ chối `kb_intel_not_reader` và dừng. Cả ba công cụ là công cụ nội bộ, phiên chat
+phút), gửi tin giữ lại bằng `kb_intel_add_items` (mã tin là băm của bộ CVE hoặc các từ, nên hai máy đẩy cùng tin thì cập nhật
+một dòng), và báo vị trí, trạng thái của từng nguồn bằng `kb_intel_sources_report` ngay khi đọc xong nguồn đó; báo không gửi được
+thì chờ trong `<dữ liệu tunelo>/chat-intel-pending.json` và đi đầu lượt sau. Máy khác bị từ chối `kb_intel_not_reader` và dừng. Cả ba công cụ là công cụ nội bộ, phiên chat
 không thấy. Cần nhóm `kb` được phục vụ (`tunelo config kb`) và máy đã đăng ký với Chat.
 
 Máy từng giữ danh sách riêng (`<dữ liệu tunelo>/chat-intel.json`, 3.74 đến 3.82) đẩy nó lên một lần bằng `kb_intel_sources_import`
-khi tài khoản chưa có nguồn nào (nếu chưa chọn máy kéo mà máy có khoá thì máy thành máy kéo), rồi đổi tên file thành
+khi danh sách của tài khoản chưa từng được quản lý trên máy chủ (nếu chưa chọn máy kéo mà máy có khoá thì máy thành máy kéo), rồi đổi tên file thành
 `chat-intel.json.migrated`. Khung `ChatIntel*` của kết nối thiết bị trả `UNSUPPORTED_REQUEST`. Thư mục tin nghi rò rỉ vẫn đặt bằng
 `chat-intel-config.json`.
 

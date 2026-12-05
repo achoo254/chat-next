@@ -252,3 +252,118 @@ func TestIntelSourcesGoWithTheAccount(t *testing.T) {
 		t.Fatalf("report after deletion: %v", err)
 	}
 }
+
+// A position never goes back, and a report without one keeps it: only the
+// owner turning a source off and on again starts it afresh.
+func TestIntelSourcePositionNeverGoesBack(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	pc := f.machine(f.owner, "pc", 1)
+	f.joinChat(9601, f.owner)
+	f.intelSource(f.owner, 9601, "Nguồn")
+	if _, err := f.svc.SetIntelReader(ctx, me, pc, ""); err != nil {
+		t.Fatal(err)
+	}
+	report := func(seen *int64, state string) {
+		t.Helper()
+		if _, err := f.svc.ReportIntelSources(ctx, me, pc, []IntelSourceUpdate{{ChatID: 9601, SeenSeq: seen, State: state}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := func() *int64 {
+		t.Helper()
+		list, err := f.svc.IntelSources(ctx, me)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list.Sources[0].SeenSeq
+	}
+	report(seq(40), IntelSourceOK)
+	report(seq(12), IntelSourceOK)
+	if s := at(); s == nil || *s != 40 {
+		t.Fatalf("went back to %v", s)
+	}
+	report(nil, IntelSourceHidden)
+	if s := at(); s == nil || *s != 40 {
+		t.Fatalf("a report without a position cleared it: %v", s)
+	}
+	report(seq(55), IntelSourceOK)
+	if s := at(); s == nil || *s != 55 {
+		t.Fatalf("did not move on: %v", s)
+	}
+	// Off and on again: read afresh from the newest message.
+	if _, err := f.svc.SetIntelSource(ctx, me, IntelSourceInput{ChatID: 9601}, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	f.intelSource(f.owner, 9601, "Nguồn")
+	if s := at(); s != nil {
+		t.Fatalf("turned on again at %v", *s)
+	}
+}
+
+// A reader removed from the account reads and reports nothing.
+func TestIntelReaderRemovedMachineStops(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	pc := f.machine(f.owner, "pc", 1)
+	f.joinChat(9701, f.owner)
+	f.intelSource(f.owner, 9701, "Nguồn")
+	if _, err := f.svc.SetIntelReader(ctx, me, pc, ""); err != nil {
+		t.Fatal(err)
+	}
+	f.exec(`UPDATE machines SET revoked_at = now() WHERE id = $1`, pc)
+	reading, err := f.svc.IntelSourcesForReader(ctx, me, pc)
+	if err != nil || reading.Reader || len(reading.Sources) != 0 {
+		t.Fatalf("a removed machine reads %+v %v", reading, err)
+	}
+	_, err = f.svc.ReportIntelSources(ctx, me, pc, []IntelSourceUpdate{{ChatID: 9701, SeenSeq: seq(3), State: IntelSourceOK}})
+	isErr(t, err, ErrIntelNotReader, "a removed machine reports")
+}
+
+// Once the owner managed the list on the server (or one machine handed its
+// list over), an old local list never comes back, even after every source
+// was turned off, and no machine is chosen by it.
+func TestIntelSourcesImportAfterOwnerChose(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	pc := f.machine(f.owner, "pc", 1)
+	f.joinChat(9801, f.owner)
+	f.intelSource(f.owner, 9801, "Nguồn")
+	if _, err := f.svc.SetIntelSource(ctx, me, IntelSourceInput{ChatID: 9801}, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	res, err := f.svc.ImportIntelSources(ctx, me, IntelImport{MachineID: pc, HasAI: true, Sources: []IntelImportSource{{ChatID: 9801, Title: "Cũ", App: "telegram"}}}, "")
+	if err != nil || !res.Already || res.Imported != 0 || res.ReaderSet {
+		t.Fatalf("import after the owner turned it off %+v %v", res, err)
+	}
+	list, _ := f.svc.IntelSources(ctx, me)
+	if len(list.Sources) != 0 || list.Reader != nil {
+		t.Fatalf("revived %+v", list)
+	}
+
+	// One machine handed its list over; the owner then turned it all off and
+	// chose no machine: a second machine's old list stays out.
+	g := open(t)
+	gme := Viewer{g.owner}
+	gpc, gmac := g.machine(g.owner, "pc", 1), g.machine(g.owner, "mac", 2)
+	g.joinChat(9802, g.owner)
+	if res, err := g.svc.ImportIntelSources(ctx, gme, IntelImport{MachineID: gpc, HasAI: true, Sources: []IntelImportSource{{ChatID: 9802, Title: "N", App: "telegram"}}}, ""); err != nil || res.Imported != 1 {
+		t.Fatalf("first import %+v %v", res, err)
+	}
+	if _, err := g.svc.SetIntelSource(ctx, gme, IntelSourceInput{ChatID: 9802}, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.svc.SetIntelReader(ctx, gme, 0, ""); err != nil {
+		t.Fatal(err)
+	}
+	res, err = g.svc.ImportIntelSources(ctx, gme, IntelImport{MachineID: gmac, HasAI: true, Sources: []IntelImportSource{{ChatID: 9802, Title: "N", App: "telegram"}}}, "")
+	if err != nil || !res.Already || res.ReaderSet {
+		t.Fatalf("second machine %+v %v", res, err)
+	}
+	if list, _ := g.svc.IntelSources(ctx, gme); len(list.Sources) != 0 || list.Reader != nil {
+		t.Fatalf("revived %+v", list)
+	}
+}

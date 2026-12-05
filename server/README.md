@@ -342,8 +342,9 @@ Gateway chạy trong process `api` (giai đoạn 1, một server, pm2 một inst
   và máy kéo tin chủ chọn (`kb.intel_reader`, máy trong `public.machines` của chính chủ). Không bật được chat chủ đang ẩn với AI hoặc không còn là
   thành viên; danh sách cho biết nguồn nào đang ẩn. Web: `ListKbIntelSources`, `SetKbIntelSource`, `SetKbIntelReader`. Máy (công cụ nội bộ,
   `internal/chatmcp/tools_kb_intel_sources.go`): `kb_intel_sources_read` (`kb:read`, chỉ máy kéo nhận danh sách), `kb_intel_sources_report`
-  (`kb:write`, máy khác bị `kb_intel_not_reader`), `kb_intel_sources_import` (`kb:write`, chỉ khi tài khoản chưa có nguồn). Đổi máy kéo giữ vị trí
-  đã đọc. Xoá tài khoản và khôi phục KB xoá cả hai bảng.
+  (`kb:write`, máy khác hoặc máy đã gỡ bị `kb_intel_not_reader`; vị trí không lùi), `kb_intel_sources_import` (`kb:write`, chỉ khi danh sách chưa
+  từng được quản lý trên máy chủ, dấu ở `kb.intel_sources_settled`, migration KB `0016`). Đổi máy kéo giữ vị trí đã đọc. Xoá tài khoản và khôi phục KB
+  xoá cả ba bảng.
 
 ## Web Push (package `internal/push`, `internal/webpush`)
 
