@@ -19,6 +19,44 @@ import type { ReviewChange } from "./consolidate-changes.ts";
 export type KbMemoryTool = "remember" | "memory_review" | "memory_apply" | "memory_sync_report";
 export type KbMemoryCall = (tool: KbMemoryTool, args: Record<string, unknown>) => Promise<CallToolResult>;
 
+/**
+ * Chat allows one account about two MCP calls a second, shared by every
+ * machine and session of the user (server/internal/chatmcp/handler.go). The
+ * sync is background work: it keeps to one call a second, so a first round
+ * of hundreds of facts never starves the inbox or a session, and a call
+ * Chat turns away as too many waits and goes again instead of ending the
+ * round.
+ */
+export const SYNC_CALL_GAP_MS = 1_000;
+const RATE_LIMIT_RETRIES = 5;
+
+function rateLimited(err: unknown): boolean {
+	return err instanceof Error && err.message.includes("rate_limited");
+}
+
+/** `call`, one at a time and at most one a `gapMs`, trying again (with growing waits) when Chat says too many. */
+export function pacedCall(call: KbMemoryCall, gapMs = SYNC_CALL_GAP_MS, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): KbMemoryCall {
+	let last = 0;
+	let queue: Promise<unknown> = Promise.resolve();
+	const once = async (tool: KbMemoryTool, args: Record<string, unknown>): Promise<CallToolResult> => {
+		for (let attempt = 0; ; attempt++) {
+			const wait = last + gapMs * (attempt === 0 ? 1 : 2 ** attempt) - Date.now();
+			if (wait > 0) await sleep(wait);
+			last = Date.now();
+			try {
+				return await call(tool, args);
+			} catch (err) {
+				if (!rateLimited(err) || attempt >= RATE_LIMIT_RETRIES) throw err;
+			}
+		}
+	};
+	return (tool, args) => {
+		const next = queue.then(() => once(tool, args));
+		queue = next.catch(() => undefined);
+		return next;
+	};
+}
+
 /** The round cannot go on; `code` is what the machine reports. */
 export class SyncStopped extends Error {
 	constructor(readonly code: "memory_paused" | "old_server") {

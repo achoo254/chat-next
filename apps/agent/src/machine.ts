@@ -87,6 +87,7 @@ import { chatIntelStateBody } from "./chat-intel/intel-wire.ts";
 import { Watchlist } from "./chat-intel/intel-watchlist.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { MemorySync } from "./memory-sync/memory-sync-service.ts";
+import { pacedCall } from "./memory-sync/kb-memory-client.ts";
 import { machineNameOf } from "./memory-sync/memory-text.ts";
 import { ANALYSIS_ENV } from "./providers/claude/analysis-runner.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
@@ -498,10 +499,11 @@ export class Machine {
       consolidateOn: () => memorySyncOf(this.config.get()).consolidate,
       machine: () => machineNameOf(memorySyncOf(this.config.get()).machine),
       account: () => access.account(),
-      call: (tool, args) => {
+      // Paced, as background work, under Chat's per-account limit of MCP calls (kb-memory-client.ts).
+      call: pacedCall((tool, args) => {
         if (!kbGroup) return Promise.resolve({ isError: true, content: [{ type: "text", text: "the Knowledge Base tools are unknown" }] });
         return tool === "memory_sync_report" ? this.chatRemote.callInternal(kbGroup, tool, args) : this.chatRemote.call(kbGroup, tool, args);
-      },
+      }),
       // The machine's Claude for the tidy-up, as the account picked here: no tool, no MCP, no setting and no auto memory.
       ai: async () => {
         const writer = this.providerById(CLAUDE_PROVIDER_ID)?.writer;
