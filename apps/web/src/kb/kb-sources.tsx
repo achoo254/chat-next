@@ -1,8 +1,9 @@
 // «Nguồn dữ liệu» (/kb/sources, ADR 0040): every place Knowledge collects
 // data, in three groups. «Nguồn Kinh doanh»: every source of every metric
 // board, managed with the boards' own dialogs, hidden while metric boards are
-// off for the user. «Nguồn tình báo»: the groups the user's machine reads for
-// security news, switched on the machine. «Máy đồng bộ trí nhớ»: each
+// off for the user. «Nguồn tình báo»: the groups read for security news, one
+// list kept on the server, and the one machine chosen to read them (ADR
+// 0041). «Máy đồng bộ trí nhớ»: each
 // machine syncing the AI memory, what it last collected, rebuilt and tidied,
 // which one holds the tidy-up turn, and its last failure in plain words. The
 // first two groups load with their own code and styles when the page opens.

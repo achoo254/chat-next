@@ -165,7 +165,7 @@ describe("«Nguồn dữ liệu»", () => {
 
 		const intelGroup = screen.getByRole("region", { name: "Nguồn tình báo" });
 		expect(within(intelGroup).getByRole("link", { name: "Xem Tin tình báo" }).getAttribute("href")).toBe("/kb/intel");
-		expect(await within(intelGroup).findByText(/Chưa có máy nào chạy AI/, {}, LONG)).toBeTruthy();
+		expect(await within(intelGroup).findByRole("combobox", { name: "Máy kéo tin" }, LONG)).toBeTruthy();
 
 		const machines = screen.getByRole("region", { name: "Máy đồng bộ trí nhớ" });
 		const mac = (await within(machines).findByText("mac-mini", { exact: false }, LONG)).closest("li") as HTMLElement;

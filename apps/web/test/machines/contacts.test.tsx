@@ -3,7 +3,7 @@
 // row says what the machine reports (also when it pushes a new state); a machine before
 // tunelo 3.28.0 gets a note and no request; «Mở phiên» opens or finds the
 // chat's session, «Nhắn nhanh» opens it with the composer ready.
-import { ChatInboxItemState, ChatIntelItemState, LoginState, ThreadState, type ChatInboxItem, type ChatInboxSet, type ThreadCreate, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
+import { ChatInboxItemState, LoginState, ThreadState, type ChatInboxItem, type ChatInboxSet, type ThreadCreate, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { ChatType } from "@achoo254/chat-proto/chats";
 import { create } from "@bufbuild/protobuf";
 import { ChatInboxItemSchema } from "@achoo254/chat-proto/remote/remote";
@@ -14,7 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../../src/app.tsx";
 import { statusText } from "../../src/machines/contacts-page.tsx";
-import { contactRows, inboxSets, intelCandidates, intelProblem, intelRows, intelSet, rowStatus, type ContactRow } from "../../src/machines/contacts-model.ts";
+import { contactRows, inboxSets, rowStatus, type ContactRow } from "../../src/machines/contacts-model.ts";
 import { enMachines } from "../../src/machines/copy-en.ts";
 import { viMachines } from "../../src/machines/copy-vi.ts";
 import { MemorySqlFactory } from "../../../../packages/core/test/support/node-sql.ts";
@@ -103,57 +103,6 @@ describe("the rows of Liên hệ", () => {
 		expect(text([item(11n, { state: ChatInboxItemState.ERROR }), item(13n, { state: ChatInboxItemState.LIMITED })])).toBe("Không đọc được Chat, sẽ thử lại");
 		expect(text([item(13n, { state: ChatInboxItemState.SIGNED_OUT }), item(11n, { state: ChatInboxItemState.ERROR })])).toBe("Máy chưa đăng nhập Chat: chạy tunelo login");
 		expect(statusText(enMachines, rowStatus(lan, [item(11n, { deliveredLastHour: 1 })]))).toBe("Pushing · 1 turn in the last hour");
-	});
-});
-
-describe("the sources of Nguồn tình báo", () => {
-	const views = new Map<number, DialogView>([
-		[21, view({ id: 21, type: "channel", title: "Cyber Threat Intelligence Reports", app: "telegram" })],
-		[22, view({ id: 22, type: "group", title: "An ninh mạng VN", app: "telegram" })],
-		[23, view({ id: 23, type: "group", title: "Nhóm của Chat", app: "" })],
-		[24, view({ id: 24, type: "private", app: "telegram", peer: { id: 3, name: "Lan" } })],
-		[25, view({ id: 25, type: "channel", title: "Kênh đã rời", app: "telegram", left: true })],
-		[26, view({ id: 26, type: "group", title: "Nhóm ẩn", app: "telegram", hidden: true })],
-		[27, view({ id: 27, type: "channel", title: "Kênh của tôi trong Chat", app: "" })],
-	]);
-
-	it("offers the groups and channels of another app and Chat's own channels, none that the user has left", () => {
-		const found = intelCandidates([21, 22, 23, 24, 25, 26, 27], (id) => views.get(id));
-		expect(found.map((c) => [c.chatId, c.name, c.app, c.channel, c.hiddenFromAi])).toEqual([
-			[21, "Cyber Threat Intelligence Reports", "telegram", true, false],
-			[22, "An ninh mạng VN", "telegram", false, false],
-			[26, "Nhóm ẩn", "telegram", false, true],
-			[27, "Kênh của tôi trong Chat", "", true, false],
-		]);
-	});
-
-	it("shows the sources first and keeps the chat list's order within each part", () => {
-		const found = intelCandidates([21, 22, 26], (id) => views.get(id));
-		const rows = intelRows(found, [{ chatId: 26n, title: "Nhóm ẩn", app: "telegram" }] as never);
-		expect(rows.map((r) => [r.candidate.chatId, r.source])).toEqual([
-			[26, true],
-			[21, false],
-			[22, false],
-		]);
-	});
-
-	it("tells a source's problem, and nothing for a source that reads fine or is not one", () => {
-		const found = intelCandidates([21, 22, 26], (id) => views.get(id));
-		const rows = intelRows(found, [
-			{ chatId: 26n, title: "A", app: "telegram", state: ChatIntelItemState.NO_KEY },
-			{ chatId: 21n, title: "B", app: "telegram", state: ChatIntelItemState.ACTIVE },
-		] as never);
-		expect(rows.map((r) => [r.candidate.chatId, r.problem])).toEqual([
-			[21, undefined],
-			[26, "noKey"],
-			[22, undefined],
-		]);
-		expect([ChatIntelItemState.HIDDEN, ChatIntelItemState.ERROR, ChatIntelItemState.SIGNED_OUT].map(intelProblem)).toEqual(["hidden", "error", "signedOut"]);
-	});
-
-	it("turns a chat into a source with one ChatIntelSet naming it", () => {
-		const [channel] = intelCandidates([21], (id) => views.get(id));
-		expect(intelSet(channel as NonNullable<typeof channel>)).toEqual({ chatId: 21n, title: "Cyber Threat Intelligence Reports", app: "telegram" });
 	});
 });
 

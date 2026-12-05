@@ -21,6 +21,10 @@ import {
 	KbMeaningState,
 	KbMemorySyncMachineSchema,
 	type KbMemorySyncMachine,
+	KbIntelSourceListSchema,
+	KbIntelSourceState,
+	type KbIntelSource,
+	type KbIntelReader,
 } from "@achoo254/chat-proto/kb";
 
 /** "Now" for the fake's times, so lists read "5 phút trước" and the like. */
@@ -98,6 +102,15 @@ export class FakeKb {
 	readonly undos = new Map<string, string>();
 	/** The machines syncing the memory, as ListKbMemorySyncMachines answers them. */
 	syncMachines: Partial<Omit<KbMemorySyncMachine, "$typeName">>[] = [];
+	/** The intelligence sources and their reader, as ListKbIntelSources answers them. */
+	intelSources: Partial<Omit<KbIntelSource, "$typeName">>[] = [];
+	intelReader: Partial<Omit<KbIntelReader, "$typeName">> | null = null;
+	/** Chats SetKbIntelSource refuses as hidden from AI. */
+	readonly intelHidden = new Set<bigint>();
+
+	private intelList() {
+		return create(KbIntelSourceListSchema, { reader: this.intelReader ?? undefined, sources: this.intelSources, maxSources: 50 });
+	}
 
 	/** The share state of document id, as GetKbShare answers it. */
 	share(id: string) {
@@ -521,6 +534,26 @@ export class FakeKb {
 				this.undos.delete(req.token);
 				this.moveToTrash(id);
 				return { documentId: id, trashed: true };
+			},
+			listKbIntelSources: () => {
+				this.gate();
+				this.calls.push("intelSources");
+				return { list: this.intelList() };
+			},
+			setKbIntelSource: (req) => {
+				this.gate(true);
+				this.calls.push(`intelSource:${req.chatId}:${req.on}`);
+				if (!req.on) this.intelSources = this.intelSources.filter((s) => s.chatId !== req.chatId);
+				else if (this.intelHidden.has(req.chatId)) throw new ConnectError("kb_invalid: the chat is hidden from AI", Code.InvalidArgument);
+				else if (!this.intelSources.some((s) => s.chatId === req.chatId))
+					this.intelSources.push({ chatId: req.chatId, title: req.title, app: req.app, state: KbIntelSourceState.OK, createdAt: BigInt(FAKE_NOW) });
+				return { list: this.intelList() };
+			},
+			setKbIntelReader: (req) => {
+				this.gate(true);
+				this.calls.push(`intelReader:${req.machineId}`);
+				this.intelReader = req.machineId === 0n ? null : { machineId: req.machineId, name: `m${req.machineId}`, chosenAt: BigInt(FAKE_NOW) };
+				return { list: this.intelList() };
 			},
 			listKbMemorySyncMachines: () => {
 				this.gate();

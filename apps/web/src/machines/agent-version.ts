@@ -59,10 +59,10 @@ export const AGENT_CHAT_THREADS = [3, 27, 0] as const;
 export const AGENT_CHAT_INBOX = [3, 28, 0] as const;
 
 /**
- * The first tunelo that keeps the chats it reads as threat-intelligence sources (ChatIntelList, ChatIntelSet,
- * ChatIntelRemove, ChatIntelState); older ones answer ERROR_REASON_UNSUPPORTED_REQUEST.
+ * The first tunelo that reads the threat-intelligence sources from Chat's Knowledge Base, and only when it is the
+ * machine the owner chose (ADR 0041); older ones read a list of their own, so they are not offered as the reader.
  */
-export const AGENT_CHAT_INTEL = [3, 74, 0] as const;
+export const AGENT_INTEL_SERVER = [3, 83, 0] as const;
 
 /**
  * The first tunelo whose chat sessions follow the access the owner set (ChatAccessGet, ChatAccessSet, ChatAccessState);

@@ -24,7 +24,6 @@ import {
 	type BrowserTakeover,
 	type ChatInboxItem,
 	type ChatAccessState,
-	type ChatIntelItem,
 	type Frame,
 	type Item,
 	type MachineInfo,
@@ -126,8 +125,6 @@ export interface LinkState {
 	 * answer to ChatInboxList/Set/Remove and unasked whenever one changes; null until it does.
 	 */
 	readonly chatInbox: readonly ChatInboxItem[] | null;
-	/** The chats the machine reads as threat-intelligence sources (tunelo 3.74.0+); null until it says. */
-	readonly chatIntel: readonly ChatIntelItem[] | null;
 	/** What the owner lets a chat's AI session do on this machine (tunelo 3.74.0+); null until the machine says. */
 	readonly chatAccess: ChatAccessState | null;
 	/** Clones this device started, by clone id, as their progress last said. */
@@ -243,7 +240,6 @@ const INITIAL: LinkState = {
 	machineAccounts: null,
 	projects: null,
 	chatInbox: null,
-	chatIntel: null,
 	chatAccess: null,
 	clones: new Map(),
 	agentUpdate: null,
@@ -861,9 +857,6 @@ export class MachineLink {
 				break;
 			case "chatInboxState":
 				this.set({ chatInbox: b.value.items });
-				break;
-			case "chatIntelState":
-				this.set({ chatIntel: b.value.items });
 				break;
 			case "chatAccessState":
 				this.set({ chatAccess: b.value });
