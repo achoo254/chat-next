@@ -33,6 +33,10 @@ const (
 	// ReviewPageDefault and ReviewPageMax are topics per page.
 	ReviewPageDefault = 10
 	ReviewPageMax     = 20
+	// MaxReviewOffset bounds where a page starts: a machine syncing the
+	// memory reads every topic (hundreds across repositories), far past the
+	// bound of a search's pages.
+	MaxReviewOffset = 100_000
 	// reviewPageChars bounds the text of the lines of one page; a topic
 	// alone longer than that comes with its first lines only.
 	reviewPageChars = 30_000
@@ -142,8 +146,8 @@ func (s *Service) ReviewMemoryForAI(ctx context.Context, v Viewer, path AIPath, 
 	if limit > ReviewPageMax {
 		return MemoryReview{}, invalid("limit must be 1 to %d", ReviewPageMax)
 	}
-	if offset < 0 || offset > MaxSearchOffset {
-		return MemoryReview{}, invalid("offset must be 0 to %d", MaxSearchOffset)
+	if offset < 0 || offset > MaxReviewOffset {
+		return MemoryReview{}, invalid("offset must be 0 to %d", MaxReviewOffset)
 	}
 	out := MemoryReview{Topics: []ReviewTopic{}}
 	err := s.readForAI(ctx, v, path, func(tx pgx.Tx, sc scope) error {

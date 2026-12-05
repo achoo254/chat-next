@@ -154,3 +154,14 @@ func TestMemorySyncReportsAndLease(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewReadsPastTheSearchOffset(t *testing.T) {
+	f := open(t)
+	page, err := f.svc.ReviewMemoryForAI(context.Background(), Viewer{f.owner}, AIPathMCP, 0, true, MaxSearchOffset+100, ReviewPageMax)
+	if err != nil || len(page.Topics) != 0 {
+		t.Fatalf("a page past the search bound: %+v %v", page, err)
+	}
+	if _, err := f.svc.ReviewMemoryForAI(context.Background(), Viewer{f.owner}, AIPathMCP, 0, true, MaxReviewOffset+1, ReviewPageMax); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("past the review bound: %v, want invalid", err)
+	}
+}
