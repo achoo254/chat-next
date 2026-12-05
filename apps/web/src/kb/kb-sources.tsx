@@ -3,12 +3,14 @@
 // board, managed with the boards' own dialogs, hidden while metric boards are
 // off for the user. «Nguồn tình báo»: the groups read for security news, one
 // list kept on the server, and the one machine chosen to read them (ADR
-// 0041). «Máy đồng bộ trí nhớ»: each
+// 0041). «Nguồn kiến trúc»: the sources of the architecture news with the
+// Advisor's decisions on them, the seed keywords and the machine reading
+// them (ADR 0042). «Máy đồng bộ trí nhớ»: each
 // machine syncing the AI memory, what it last collected, rebuilt and tidied,
 // which one holds the tidy-up turn, and its last failure in plain words. The
-// first two groups load with their own code and styles when the page opens.
+// first three groups load with their own code and styles when the page opens.
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link } from "../router.tsx";
+import { Link, paths } from "../router.tsx";
 import { KbError, type KbMemorySyncMachine } from "./kb-api.ts";
 import { useKb } from "./kb-data.ts";
 import { nowSeconds, relativeTime } from "./kb-model.ts";
@@ -20,6 +22,7 @@ import { useKbCopy } from "./use-kb-copy.ts";
 
 const BusinessSources = lazy(() => import("../metrics/metrics-hub-sources.tsx"));
 const IntelSourcesPanel = lazy(() => import("../machines/intel-sources-panel.tsx"));
+const ArchitectureSourcesPanel = lazy(() => import("../architecture/architecture-sources-panel.tsx"));
 
 /** The names of the AI tools a machine syncs (product names, the same in every language). */
 const TOOL_NAMES: Readonly<Record<string, string>> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
@@ -50,6 +53,15 @@ export function SourcesPage() {
 				</p>
 				<Suspense fallback={<LoadingState />}>
 					<IntelSourcesPanel />
+				</Suspense>
+			</section>
+			<section className="kb-sources-group" aria-labelledby="kb-sources-arch">
+				<h2 id="kb-sources-arch">{s.arch}</h2>
+				<p className="muted">
+					{s.archLede} <Link to={paths.architecture()}>{s.openArch}</Link>
+				</p>
+				<Suspense fallback={<LoadingState />}>
+					<ArchitectureSourcesPanel />
 				</Suspense>
 			</section>
 			<MemoryMachines />

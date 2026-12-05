@@ -143,6 +143,8 @@ export const PATHS = {
 			<path d="M4 6v6a8 3 0 0 0 16 0V6M4 12v6a8 3 0 0 0 16 0v-6" />
 		</>
 	),
+	/** «Kiến trúc»: stacked layers. */
+	layers: <path d="M12 3l9 5-9 5-9-5 9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5" />,
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof PATHS;

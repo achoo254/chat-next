@@ -56,6 +56,8 @@ const metricsCode = preloadable(() => import("../metrics/metrics-screen.tsx"));
 /** «Thêm nguồn» opened from a chat (the info panel, a message menu) loads only then (metrics-host.tsx). */
 /** «Tình báo»: only when opened, never prefetched at startup. */
 const intelCode = preloadable(() => import("../intel/intel-screen.tsx"));
+/** «Kiến trúc»: only when opened, never prefetched at startup. */
+const architectureCode = preloadable(() => import("../architecture/architecture-screen.tsx"));
 const MetricsHost = lazy(() => import("../metrics/metrics-host.tsx").then((m) => ({ default: m.MetricsHost })));
 const Settings = settingsCode.Component;
 const SettingsExtra = settingsExtraCode.Component;
@@ -66,6 +68,7 @@ const FeedbackPage = feedbackPageCode.Component;
 const KbScreen = kbCode.Component;
 const MetricsScreen = metricsCode.Component;
 const IntelScreen = intelCode.Component;
+const ArchitectureScreen = architectureCode.Component;
 /** Advisor's mascot and the screenshot shortcut, on every screen once loaded: only their loader's chunk is named here. */
 const AfterStart = lazy(() => import("./after-start.tsx"));
 
@@ -136,6 +139,8 @@ function screenParts(route: Route, services: Services): Promise<unknown>[] {
 			return [metricsCode.preload()];
 		case "intel":
 			return [intelCode.preload()];
+		case "architecture":
+			return [architectureCode.preload()];
 		case "moderation":
 		case "feedback":
 		case "announcements":
@@ -423,10 +428,13 @@ function Screen({ self, route, onSelfChange, onSignOut, moderator }: ScreenProps
 		case "intel":
 			screen = <IntelScreen />;
 			break;
+		case "architecture":
+			screen = <ArchitectureScreen />;
+			break;
 	}
 	return (
 		<div className="app-frame folders">
-			<FolderRail self={self} folder={null} app={null} settings={inSettingsFrame(route)} machines={route.name === "machines"} kb={route.name === "kb"} metrics={route.name === "metrics"} intel={route.name === "intel"} onFolder={openFolder} onApp={openApp} />
+			<FolderRail self={self} folder={null} app={null} settings={inSettingsFrame(route)} machines={route.name === "machines"} kb={route.name === "kb"} metrics={route.name === "metrics"} intel={route.name === "intel"} architecture={route.name === "architecture"} onFolder={openFolder} onApp={openApp} />
 			<TopBar self={self} route={route} />
 			<LoaderBoundary key={route.name}>
 				<Ready parts={parts}>{screen}</Ready>

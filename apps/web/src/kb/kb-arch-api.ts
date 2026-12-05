@@ -1,0 +1,148 @@
+// The news of «Kiến trúc» in Knowledge (ADR 0042): articles about software
+// architecture and solutions that the user's chosen tunelo machine kept from
+// its sources, one item per original article however many sources posted it.
+// This is the only module that touches the generated KbService calls of the
+// news; the screen reads the types below.
+//
+// The title and summary were written from what strangers wrote: the screen
+// shows them as plain text, never as markup. Only the original article's
+// address is a link, and only when it is http or https.
+import { createClient, type Transport } from "@connectrpc/connect";
+import { KbArchItemKind, KbService, type KbArchItem as WireItem } from "@achoo254/chat-proto/kb";
+import { newOpId } from "./kb-api.ts";
+import { kbError } from "./kb-client.ts";
+
+export type KbArchItemKindName = "pattern" | "release" | "caseStudy" | "discussion";
+
+export const ARCH_ITEM_KINDS: readonly KbArchItemKindName[] = ["pattern", "release", "caseStudy", "discussion"];
+
+export interface KbArchItem {
+	readonly id: number;
+	/** null: a kind this build does not know. */
+	readonly kind: KbArchItemKindName | null;
+	/** "" with unreadable. */
+	readonly title: string;
+	readonly summary: string;
+	readonly unreadable: boolean;
+	/** The original article, as the machine normalised it (checked again before it becomes a link). */
+	readonly primaryUrl: string;
+	readonly primaryHost: string;
+	/** How many sources mentioned it. */
+	readonly sourceCount: number;
+	/** 0 to 100. */
+	readonly score: number;
+	/** Unix seconds. */
+	readonly firstSeenAt: number;
+	readonly lastSeenAt: number;
+	/** 0: unread. */
+	readonly readAt: number;
+}
+
+export interface KbArchFilter {
+	/** null: every kind. */
+	readonly kind: KbArchItemKindName | null;
+	readonly unreadOnly: boolean;
+}
+
+/** Failures are KbErrors (kb_disabled, kb_not_found…), as for the rest of Knowledge. */
+export interface KbArchApi {
+	/** The newest first; `beforeId` 0 from the newest, else the items older than that id. */
+	list(filter: KbArchFilter, beforeId: number): Promise<readonly KbArchItem[]>;
+	/** Marks the items named read; how many it marked. */
+	markRead(ids: readonly number[]): Promise<number>;
+	/** Marks every unread item read; how many it marked. */
+	markAllRead(): Promise<number>;
+	/** How many items are unread (the menu's badge). */
+	unread(): Promise<number>;
+}
+
+/** How many items one page asks for (the server's default). */
+export const ARCH_PAGE_SIZE = 50;
+
+// The enums are read inside functions only, never when the module loads.
+function kindOf(kind: KbArchItemKind): KbArchItemKindName | null {
+	switch (kind) {
+		case KbArchItemKind.PATTERN:
+			return "pattern";
+		case KbArchItemKind.RELEASE:
+			return "release";
+		case KbArchItemKind.CASE_STUDY:
+			return "caseStudy";
+		case KbArchItemKind.DISCUSSION:
+			return "discussion";
+		default:
+			return null;
+	}
+}
+
+function wireKind(kind: KbArchItemKindName | null): KbArchItemKind {
+	switch (kind) {
+		case "pattern":
+			return KbArchItemKind.PATTERN;
+		case "release":
+			return KbArchItemKind.RELEASE;
+		case "caseStudy":
+			return KbArchItemKind.CASE_STUDY;
+		case "discussion":
+			return KbArchItemKind.DISCUSSION;
+		default:
+			return KbArchItemKind.UNSPECIFIED;
+	}
+}
+
+/** int64 fields below 2^53 by the API's ID convention (ADR 0001). */
+function num(value: bigint): number {
+	const n = Number(value);
+	return Number.isSafeInteger(n) ? n : 0;
+}
+
+export function toArchItem(w: WireItem): KbArchItem {
+	return {
+		id: num(w.id),
+		kind: kindOf(w.kind),
+		title: w.title,
+		summary: w.summary,
+		unreadable: w.unreadable,
+		primaryUrl: w.primaryUrl,
+		primaryHost: w.primaryHost,
+		sourceCount: w.sourceCount,
+		score: w.score,
+		firstSeenAt: num(w.firstSeenAt),
+		lastSeenAt: num(w.lastSeenAt),
+		readAt: num(w.readAt),
+	};
+}
+
+async function call<T>(run: () => Promise<T>): Promise<T> {
+	try {
+		return await run();
+	} catch (err) {
+		throw kbError(err);
+	}
+}
+
+function createKbArchClient(transport: Transport): KbArchApi {
+	const rpc = createClient(KbService, transport);
+	return {
+		list: (filter, beforeId) =>
+			call(async () => {
+				const r = await rpc.listArchItems({ kind: wireKind(filter.kind), unreadOnly: filter.unreadOnly, beforeId: BigInt(beforeId), limit: ARCH_PAGE_SIZE });
+				return r.items.map(toArchItem);
+			}),
+		markRead: (ids) => call(async () => (await rpc.markArchItemsRead({ ids: ids.map((id) => BigInt(id)), all: false, opId: newOpId() })).marked),
+		markAllRead: () => call(async () => (await rpc.markArchItemsRead({ ids: [], all: true, opId: newOpId() })).marked),
+		unread: () => call(async () => (await rpc.countArchUnread({})).count),
+	};
+}
+
+const clients = new WeakMap<Transport, KbArchApi>();
+
+/** The architecture news calls on `transport`, one client per transport. */
+export function kbArchClient(transport: Transport): KbArchApi {
+	let client = clients.get(transport);
+	if (client === undefined) {
+		client = createKbArchClient(transport);
+		clients.set(transport, client);
+	}
+	return client;
+}

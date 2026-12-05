@@ -85,16 +85,17 @@ export interface ReaderOption {
 
 /**
  * The machines of the account that can read, in the directory's order; the development machine is never one (the
- * server knows no machine for it). A machine is known to hold a key only while it is online and connected.
+ * server knows no machine for it). A machine is known to hold a key only while it is online and connected. `min` is
+ * the first tunelo that reads these sources (the intelligence sources by default).
  */
-export function readerOptions(views: readonly MachineView[]): ReaderOption[] {
+export function readerOptions(views: readonly MachineView[], min: readonly number[] = AGENT_INTEL_SERVER): ReaderOption[] {
 	return views
 		.filter((v) => v.entry.ref !== "local" && v.entry.id > 0)
 		.map((v) => {
 			const info = v.state.info;
 			let blocked: ReaderBlock | undefined;
 			if (v.conn.kind !== "on" || info === null) blocked = "offline";
-			else if (!versionAtLeast(info.agentVersion, AGENT_INTEL_SERVER)) blocked = "outdated";
+			else if (!versionAtLeast(info.agentVersion, min)) blocked = "outdated";
 			else if (info.advisor?.keySet !== true) blocked = "noKey";
 			return { machineId: v.entry.id, name: v.entry.name, blocked };
 		});

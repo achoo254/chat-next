@@ -65,6 +65,12 @@ export const AGENT_CHAT_INBOX = [3, 28, 0] as const;
 export const AGENT_INTEL_SERVER = [3, 83, 0] as const;
 
 /**
+ * The first tunelo that reads the architecture sources and scouts new ones for the Advisor to decide on (ADR 0042),
+ * and only when it is the machine the owner chose; older ones ignore them, so they are not offered as the reader.
+ */
+export const AGENT_ARCH_READER = [3, 84, 0] as const;
+
+/**
  * The first tunelo whose chat sessions follow the access the owner set (ChatAccessGet, ChatAccessSet, ChatAccessState);
  * 3.73.0 and 3.74.0 keep the setting but do not apply it, older ones answer ERROR_REASON_UNSUPPORTED_REQUEST.
  */

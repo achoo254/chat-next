@@ -42,6 +42,8 @@ export const vi = {
 		metrics: "Kinh doanh",
 		intel: "Tình báo",
 		intelHot: (n: number) => `${n} tin an ninh nóng chưa xem`,
+		architecture: "Kiến trúc",
+		architectureUnread: (n: number) => `${n} tin kiến trúc chưa đọc`,
 		agentNeeds: (n: number) => `${n} phiên AI cần bạn`,
 		unreadChats: (n: number) => `${n} chat chưa đọc`,
 		replyNow: (n: number) => `${n} chat cần trả lời ngay`,
