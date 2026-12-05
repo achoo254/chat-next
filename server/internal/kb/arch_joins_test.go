@@ -109,6 +109,42 @@ func TestArchJoinsWaitingAreAskedAgain(t *testing.T) {
 	}
 }
 
+func TestArchJoinWithoutTelegramGivesItsPlaceBack(t *testing.T) {
+	ctx := context.Background()
+	f, pc, _ := archOpen(t)
+	f.archCandidates(pc, "fake_no_tg")
+	src := f.archSource(f.owner, "fake_no_tg")
+	f.archDecide(pc, src.ID, ArchApprove)
+	day := archDayStart(f.clock)
+	countToday := func() int {
+		return f.count(`SELECT count FROM kb.arch_joins WHERE owner_id = $1 AND joined_on = $2::date`, f.owner, day)
+	}
+	if c := countToday(); c != 1 {
+		t.Fatalf("counted %d", c)
+	}
+	// Telegram was never asked: the place comes back, the source keeps waiting.
+	if err := f.svc.RecordArchChannel(ctx, f.owner, src.ID, ArchChannel{Error: ArchJoinNoTelegram}); err != nil {
+		t.Fatal(err)
+	}
+	if c := countToday(); c != 0 {
+		t.Fatalf("no telegram still counted %d", c)
+	}
+	if s := f.archSource(f.owner, "fake_no_tg"); s.ReadState != ArchReadWaitingJoin {
+		t.Fatalf("not waiting %+v", s)
+	}
+	// A flood wait reached Telegram: its place stays used.
+	f.clock = f.clock.Add(ArchJoinRetryAfter + time.Minute)
+	if n, err := f.svc.retryArchJoins(ctx); err != nil || n != 1 {
+		t.Fatalf("retried %d %v", n, err)
+	}
+	if err := f.svc.RecordArchChannel(ctx, f.owner, src.ID, ArchChannel{Error: ArchJoinFloodWait}); err != nil {
+		t.Fatal(err)
+	}
+	if c := countToday(); c != 1 {
+		t.Fatalf("flood wait counted %d", c)
+	}
+}
+
 func TestArchJoinsNotAskedWithoutAJoiner(t *testing.T) {
 	ctx := context.Background()
 	f, pc, _ := archOpen(t)
