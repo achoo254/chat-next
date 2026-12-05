@@ -91,7 +91,30 @@ export type AgentConfig = {
   macFolders?: Record<string, "granted" | "denied">;
   /** Observatory (observatory/observatory-service.ts). */
   observatory?: ObservatoryConfig;
+  /** The AI memory sync with the Knowledge Base (memory-sync/memory-sync-service.ts). */
+  memorySync?: MemorySyncConfig;
 };
+
+/** Read as untrusted (the file can be edited by hand): a value of the wrong type is the default. */
+export type MemorySyncConfig = {
+  /** Unset is on while the Knowledge Base tools are served on the machine. */
+  enabled?: boolean;
+  /** The machine's name for its own memory topics; unset is the host name. */
+  machine?: string;
+  /** The machine's AI tidies the memory while it holds the lease; unset is on. */
+  consolidate?: boolean;
+};
+
+/** The memory sync's settings as the service reads them. */
+export function memorySyncOf(config: Pick<AgentConfig, "memorySync">): { enabled: boolean; machine: string | undefined; consolidate: boolean } {
+  const raw: unknown = config.memorySync;
+  const c = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  return {
+    enabled: c.enabled !== false,
+    machine: typeof c.machine === "string" && c.machine.trim() !== "" ? c.machine : undefined,
+    consolidate: c.consolidate !== false,
+  };
+}
 
 /** The levels of Hành Trình access on a machine (AgentConfig.hanhtrinhAccess): on reaches everything of the app. */
 export const HANHTRINH_ACCESS_LEVELS = ["off", "on"] as const;

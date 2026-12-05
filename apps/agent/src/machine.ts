@@ -13,7 +13,7 @@ import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import { AdvisorKeySource, type AdvisorStatusSchema, LoginState, MacFolderAccess, type MachineInfo, MachineInfoSchema, ThreadKind, ThreadState, type ThreadSummary, TurnState } from "@achoo254/chat-proto/remote/remote";
 import { type KeyPair, PROTOCOL_VERSION, toBase64Url } from "@achoo254/chat-remote-protocol";
 import { type WebSocket, WebSocketServer } from "ws";
-import { ConfigStore, type TrustedDevice, deviceLabel, hanhtrinhAccessOf } from "./config.ts";
+import { ConfigStore, type TrustedDevice, deviceLabel, hanhtrinhAccessOf, memorySyncOf } from "./config.ts";
 import { appResources, identitySession } from "./identity/session.ts";
 import { DeviceTrust } from "./device-trust.ts";
 import { AgentCore, chatSessionsDir } from "./core/agent-core.ts";
@@ -87,6 +87,9 @@ import { IntelStore } from "./chat-intel/intel-store.ts";
 import { chatIntelStateBody } from "./chat-intel/intel-wire.ts";
 import { Watchlist } from "./chat-intel/intel-watchlist.ts";
 import { toolGroup } from "./mcp/groups.ts";
+import { MemorySync } from "./memory-sync/memory-sync-service.ts";
+import { machineNameOf } from "./memory-sync/memory-text.ts";
+import { ANALYSIS_ENV } from "./providers/claude/analysis-runner.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
 import { QuickWriter, groupOrigin } from "./quick-write/quick-write.ts";
 import type { ClaudeAccess } from "./reply-assistant/read-only-turn.ts";
@@ -183,6 +186,7 @@ export class Machine {
   readonly chatIntel: IntelSources;
   private readonly intelReader: IntelReader;
   private readonly intelPusher: IntelPusher;
+  private readonly memorySync: MemorySync;
   readonly chatAccess: ChatAccessStore;
   /** Sorts the owner's Telegram and Zalo chats with Jev, from the inbox's own reads (chat-inbox/inbox-triage.ts). */
   readonly inboxTriage: InboxTriage;
@@ -490,6 +494,31 @@ export class Machine {
       },
       log: this.log,
     });
+    // Keeps the memory of the machine's AI tools in step with the Knowledge Base, with the machine's own sign-in to Chat.
+    const kbGroup = toolGroup("kb");
+    this.memorySync = new MemorySync({
+      enabled: () => memorySyncOf(this.config.get()).enabled && servedGroups(this.config.get()).includes("kb"),
+      consolidateOn: () => memorySyncOf(this.config.get()).consolidate,
+      machine: () => machineNameOf(memorySyncOf(this.config.get()).machine),
+      account: () => access.account(),
+      call: (tool, args) => {
+        if (!kbGroup) return Promise.resolve({ isError: true, content: [{ type: "text", text: "the Knowledge Base tools are unknown" }] });
+        return tool === "memory_sync_report" ? this.chatRemote.callInternal(kbGroup, tool, args) : this.chatRemote.call(kbGroup, tool, args);
+      },
+      // The machine's Claude for the tidy-up, as the account picked here: no tool, no MCP, no setting and no auto memory.
+      ai: async () => {
+        const writer = this.providerById(CLAUDE_PROVIDER_ID)?.writer;
+        if (!writer || !(await this.claudeAccess())) return undefined;
+        const account = this.selectedScope(CLAUDE_PROVIDER_ID);
+        return {
+          ask: (prompt, signal) =>
+            writer.write({ prompt, model: CLAUDE_TIER_MODEL.standard, timeoutMs: 5 * 60_000, env: ANALYSIS_ENV, ...(account ? { account } : {}), ...(signal ? { signal } : {}) }),
+        };
+      },
+      dataDir,
+      claudeHome: defaultClaudeHome(),
+      log: this.log,
+    });
     const mcp = opts.mcp;
     this.quickWriter = mcp
       ? new QuickWriter(
@@ -679,6 +708,7 @@ export class Machine {
     this.chatInbox.start();
     this.intelReader.start();
     this.intelPusher.start();
+    this.memorySync.start();
     // Saved values are hidden from every output from the start, not only once used.
     void this.advisorKeys.loadForRedaction().catch((err: unknown) => this.log(`advisor: ${redact((err as Error).message)}`));
     for (const p of this.providers) void p.accounts?.cleanLeftovers?.();
@@ -756,6 +786,7 @@ export class Machine {
     this.chatInbox.stop();
     this.intelReader.stop();
     this.intelPusher.stop();
+    await this.memorySync.stop();
     await this.chatRemote.close();
     await this.browser.close();
     this.unwatchCapture?.();

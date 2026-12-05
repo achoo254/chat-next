@@ -281,7 +281,9 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		writeTools: KB_WRITE_TOOLS,
 		// The call without confirm_token only previews; the one with it saves.
 		twoStepTools: ["save_note", "update_note"],
-		tokenScopes: { read: ["kb:read"], write: ["kb:write"], writeScoped: [...KB_WRITE_TOOLS, "remember"] },
+		// The memory sync's report of this machine (memory-sync/): the service calls it itself, no session is offered it.
+		internalTools: ["memory_sync_report"],
+		tokenScopes: { read: ["kb:read"], write: ["kb:write"], writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report"] },
 		writesAlwaysAsk: true,
 		opIdTools: [...KB_WRITE_TOOLS, "remember"],
 	},

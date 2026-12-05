@@ -379,6 +379,36 @@ trong front matter, có hiệu lực khi skill chạy kể cả khi chỉ nạp 
 Terminal của phiên (mở phiên trong terminal) chạy `claude` với nguồn cài đặt mặc định của CLI (người dùng, dự án, local; không
 `--setting-sources`): skill và lệnh của dự án hiện như ở mọi terminal, sau hộp thoại tin thư mục của chính CLI.
 
+## Đồng bộ trí nhớ AI với Knowledge
+
+Bộ sưu tập Trí nhớ trong Knowledge của Chat là bản gốc (ADR 0040); file trí nhớ của Claude Code, Codex và Antigravity trên máy là
+bản dựng lại. Mỗi 10 phút tunelo chạy một lượt (không chồng lượt), bằng đăng nhập Chat của máy, chỉ khi máy phục vụ nhóm công cụ `kb`:
+
+- **Thu**: file `*.md` trong `<thư mục Claude>/projects/<dự án>/memory/` (trừ `MEMORY.md` và file tunelo dựng chưa bị sửa),
+  `~/.codex/memories/*.md`, knowledge item của Antigravity (`~/.gemini/antigravity*/knowledge/*/`). Mỗi mục gửi bằng
+  `kb_remember` theo repo: repo là remote `origin` của thư mục làm việc (`host/owner/name`, chữ thường); thư mục home là trí nhớ
+  chung; thư mục không có remote thì không đồng bộ. Mục giống hồ sơ sự cố (từ tấn công, xâm nhập, IOC, «sự cố» kèm điều tra hay
+  bảo mật, IPv4 công khai) hay chứa bí mật ở lại máy; mục máy chủ từ chối (chủ đề đầy, bị ẩn) cũng ở lại. Gửi xong, file chuyển vào
+  `<dữ liệu tunelo>/memory-sync/harvested/` (không xoá) và dòng chỉ trỏ tới nó rời `MEMORY.md`; file đổi trong lúc gửi thì đợi lượt
+  sau. Knowledge item của Antigravity không bị chuyển: tunelo nhớ đã thu theo hash nội dung. File dựng bị sửa tay chỉ gửi các dòng
+  không có ngày (dòng viết tay), vào đúng chủ đề và phạm vi ghi trong dấu `kb-sync`. Trí nhớ tạm dừng hoặc máy chủ Chat cũ không
+  hiểu tham số: dừng lượt.
+- **Dựng**: đọc toàn bộ trí nhớ (mọi phạm vi), bỏ chủ đề của máy khác, của chat và chủ đề nhạy cảm. Claude: mỗi chủ đề một
+  `kb-<slug>.md` có dấu `kb-sync` trong thư mục memory của dự án, cộng một khối giữa `<!-- tunelo:kb-memory:start -->` và
+  `...:end -->` trong `MEMORY.md` (phần ngoài khối giữ nguyên; quá 200 dòng thì chủ đề chung gom vào `kb-global.md`; dấu khối hỏng
+  thì không ghi file đó, báo `block_broken`). Codex và Antigravity: file trong `<dữ liệu tunelo>/memory-sync/render/` và một khối
+  có dấu trong `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` (chỉ khi công cụ có trên máy) chỉ file nào đọc ở repo nào. Không ghi
+  vào thư mục nằm trong repo git (báo `target_in_repo`).
+- **Dọn**: sau lượt thu có mục mới (tối đa mỗi giờ) và mỗi ngày, máy xin lease và gia hạn giữa các nhóm; chỉ máy giữ lease cho
+  Claude của máy (không công cụ, không trí nhớ) đề xuất gộp, viết lại, bỏ dòng, đổi phạm vi. Thay đổi đúng lược đồ và đúng chữ như
+  đã đọc được áp ngay bằng `kb_memory_apply`, mỗi lô tối đa 20; thay đổi phá huỷ tối đa 20 mỗi lượt, 60 mỗi ngày; chủ đề của repo
+  hay máy không bị đổi thành chung. Không có Claude đăng nhập: bỏ dọn.
+
+Mỗi bước báo `kb_memory_sync_report` (chỉ số đếm và mã lỗi ngắn); phiên chat không thấy công cụ này. Trạng thái giữa các lượt
+(lần dọn cuối, số thay đổi trong ngày, item Antigravity đã thu) ở `<dữ liệu tunelo>/memory-sync/state.json`. Cấu hình trong
+`config.json`: `"memorySync": { "enabled": false }` tắt hẳn, `"machine": "<tên>"` đặt tên máy (mặc định hostname chữ thường),
+`"consolidate": false` tắt phần dọn.
+
 ## Dự án (2.0.7)
 
 Cột AI Agent nhóm phiên theo máy → dự án → phiên; phiên ngoài mọi dự án nằm ở "Khác". Danh sách dự án lưu trên máy trong

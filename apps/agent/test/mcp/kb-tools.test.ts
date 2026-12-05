@@ -373,6 +373,22 @@ describe("the Knowledge Base tools", () => {
 		expect(kbCalls().filter((c) => c.name === "kb_memory_apply")).toHaveLength(1);
 		await s.stop();
 	});
+
+	test("never offer a session the memory sync's report, which only the service calls, with Chat's token", async () => {
+		const s = await setup();
+		const offered = (await s.host.remoteTools(s.ticket)).tools.filter((t) => t.group === "kb").map((t) => t.exposed);
+		expect(offered).not.toContain("kb_memory_sync_report");
+		expect(sessionTool("kb_memory_sync_report")).toBeUndefined();
+		const refused = await s.host.call(s.id, "kb", "memory_sync_report", { machine: "pc-1", stage: "seen" });
+		expect(refused.isError).toBe(true);
+		expect(kbCalls()).toEqual([]);
+		const answer = await s.host.serviceCallInternal("kb", "memory_sync_report", { machine: "pc-1", stage: "seen", want_lease: true });
+		expect(answer.isError).toBeUndefined();
+		expect(textOf(answer)).toBe(JSON.stringify({ lease: true }));
+		expect(kbCalls().map((c) => c.name)).toEqual(["kb_memory_sync_report"]);
+		expect(s.asked.at(-1)).toEqual({ app: "chat", required: ["kb:write"] });
+		await s.stop();
+	});
 });
 
 describe("the op log", () => {

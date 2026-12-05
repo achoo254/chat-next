@@ -239,6 +239,12 @@ function buildServer(app: FakeMcpApp, bearer: string): McpServer {
     { description: "Apply the memory check the user agreed to.", inputSchema: z.object({ changes: z.array(z.record(z.string(), z.unknown())), ...opId }) },
     kbWrite("kb_memory_apply", (args) => ({ applied: true, changes: (args.changes as unknown[]).length, undo_url: "https://chat.example/kb/memory?undo=b1&review=1" })),
   );
+  // The memory sync's report: tunelo calls it itself (memory-sync/), no session is offered it.
+  server.registerTool(
+    "kb_memory_sync_report",
+    { description: "Report this machine's memory sync.", inputSchema: z.object({ machine: z.string(), stage: z.string(), tools: z.array(z.string()).optional(), count: z.number().optional(), error: z.string().optional(), want_lease: z.boolean().optional() }) },
+    run("kb_memory_sync_report", (args) => ({ lease: args.want_lease === true })),
+  );
   server.registerTool("kb_set_tags", { description: "Set tags.", inputSchema: z.object({ id: z.string(), tags: z.array(z.string()), ...opId }) }, kbWrite("kb_set_tags", (args) => ({ document: { ...doc, tags: args.tags } })));
   server.registerTool("kb_trash", { description: "Trash a document.", inputSchema: z.object({ id: z.string(), ...opId }) }, kbWrite("kb_trash", (args) => ({ trashed: true, document_id: args.id })));
   server.registerTool("delete_messages", { description: "Not offered by tunelo.", inputSchema: z.object({ chat_id: z.number() }) }, run("delete_messages", () => ({ deleted: true })));

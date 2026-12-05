@@ -30,13 +30,21 @@ export function claudeWriter(findBinary: () => Promise<string | null>, models: r
 
 function runOnce(bin: string, args: string[], req: WriteRequest): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { cwd: homedir(), env: claudeEnv(req.account?.dir), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    if (req.signal?.aborted) return reject(new Error("claude was stopped"));
+    const child = spawn(bin, args, { cwd: homedir(), env: claudeEnv(req.account?.dir, { ...req.env }), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     let out = "";
     let err = "";
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
       reject(new Error("claude took too long"));
     }, req.timeoutMs);
+    const stop = () => {
+      clearTimeout(timer);
+      child.kill("SIGTERM");
+      reject(new Error("claude was stopped"));
+    };
+    req.signal?.addEventListener("abort", stop, { once: true });
+    child.on("close", () => req.signal?.removeEventListener("abort", stop));
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
       if (out.length < MAX_OUTPUT_CHARS) out += chunk;
     });

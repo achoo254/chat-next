@@ -658,6 +658,10 @@ export type WriteRequest = {
   /** The account picked on the machine for this AI; unset for its own sign-in. */
   account?: AccountScopeRef;
   timeoutMs: number;
+  /** Variables added to the AI's environment (no auto memory, for tunelo's own work); an AI that cannot take them ignores them. */
+  env?: Readonly<Record<string, string>>;
+  /** Stops the AI: the answer fails at once. */
+  signal?: AbortSignal;
 };
 
 /** One answer to one prompt, saving no session. Throws with the AI's own error when it fails. */
