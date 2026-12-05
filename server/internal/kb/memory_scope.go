@@ -34,8 +34,8 @@ type MemoryScope struct {
 // broad reports a topic of everywhere (no repository, no machine).
 func (sc MemoryScope) broad() bool { return sc.Repo == "" && sc.Machine == "" }
 
-// check checks a scope as AI or a machine names it, lower-cased.
-func (sc *MemoryScope) check() error {
+// validate checks a scope as AI or a machine names it, lower-cased.
+func (sc *MemoryScope) validate() error {
 	sc.Repo = strings.ToLower(strings.TrimSpace(sc.Repo))
 	sc.Machine = strings.ToLower(strings.TrimSpace(sc.Machine))
 	if sc.Repo != "" && (!repoTagPattern.MatchString("repo:"+sc.Repo) || len("repo:"+sc.Repo) > MaxTagChars) {

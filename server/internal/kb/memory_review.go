@@ -369,7 +369,7 @@ func (c *ReviewChange) check(i int) error {
 		if c.Scope == nil {
 			return at("set_scope names the scope (repo and machine, both empty for everywhere)")
 		}
-		if err := c.Scope.check(); err != nil {
+		if err := c.Scope.validate(); err != nil {
 			return at("%v", err)
 		}
 	} else if c.Scope != nil {

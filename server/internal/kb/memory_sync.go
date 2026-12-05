@@ -79,7 +79,7 @@ func (r *MemorySyncReport) check() error {
 	if r.Machine == "" {
 		return invalid("machine is required")
 	}
-	if err := sc.check(); err != nil {
+	if err := sc.validate(); err != nil {
 		return err
 	}
 	r.Machine = sc.Machine

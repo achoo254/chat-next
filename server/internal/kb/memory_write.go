@@ -85,10 +85,10 @@ func (in *RememberFact) check() error {
 	if in.ChatID < 0 {
 		return invalid("chat id must be positive")
 	}
-	if err := in.MemoryScope.check(); err != nil {
+	if err := in.validate(); err != nil {
 		return err
 	}
-	if in.ChatID != 0 && !in.MemoryScope.broad() {
+	if in.ChatID != 0 && !in.broad() {
 		return invalid("a fact of one chat has no repo or machine")
 	}
 	if in.Lang == "" {
@@ -263,7 +263,7 @@ func (s *Service) newTopic(ctx context.Context, tx pgx.Tx, v Viewer, in Remember
 	if in.ChatID != 0 {
 		tags = append(tags, "chat:"+strconv.FormatInt(in.ChatID, 10))
 	}
-	tags = append(tags, in.MemoryScope.tags()...)
+	tags = append(tags, in.tags()...)
 	if in.Sensitive {
 		tags = append(tags, sensitiveTag)
 	}

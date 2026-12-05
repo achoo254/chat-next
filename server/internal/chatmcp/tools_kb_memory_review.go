@@ -172,6 +172,9 @@ type kbMemorySyncInput struct {
 	Count     int      `json:"count,omitempty" jsonschema:"facts sent (harvest), topics written (render) or changes made (consolidate)"`
 	Error     string   `json:"error,omitempty" jsonschema:"a short code when the stage failed"`
 	WantLease bool     `json:"want_lease,omitempty" jsonschema:"ask for the lease to tidy the memory (or to keep it)"`
+	// A report is not kept to answer a retry (sending it twice only records
+	// the same stage twice); op_id is checked like every write's.
+	kbWriteRef
 }
 
 // addKBMemorySyncReport is for tunelo's memory sync (ADR 0040), never for a
@@ -180,6 +183,9 @@ func addKBMemorySyncReport(s *mcp.Server, t *toolset) {
 	addTool(s, t, &mcp.Tool{Name: "kb_memory_sync_report", Title: "Report this machine's memory sync", Annotations: additive,
 		Description: "For tunelo's memory sync only: record what this machine did in one stage (counts only) and, with want_lease, ask for the lease that lets one machine at a time tidy the memory."},
 		kbRun(t, true, func(ctx context.Context, v kb.Viewer, in kbMemorySyncInput) (any, error) {
+			if _, err := kbOpID(in.OpID); err != nil {
+				return nil, err
+			}
 			return t.h.cfg.KB.ReportMemorySync(ctx, v, kb.MemorySyncReport{
 				Machine: in.Machine, Tools: in.Tools, Stage: in.Stage, Count: in.Count, Error: in.Error, WantLease: in.WantLease,
 			})
