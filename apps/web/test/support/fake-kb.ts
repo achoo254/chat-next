@@ -19,6 +19,8 @@ import {
 	type KbDocument,
 	type KbFile,
 	KbMeaningState,
+	KbMemorySyncMachineSchema,
+	type KbMemorySyncMachine,
 } from "@achoo254/chat-proto/kb";
 
 /** "Now" for the fake's times, so lists read "5 phút trước" and the like. */
@@ -56,6 +58,8 @@ export interface FakeTopic {
 	readonly id: string;
 	readonly chatId: number;
 	readonly sensitive: boolean;
+	readonly repo: string;
+	readonly machine: string;
 }
 
 export class FakeKb {
@@ -92,6 +96,8 @@ export class FakeKb {
 	memorySensitive = false;
 	/** Undo tokens of memory writes → the topic they made (trashed on undo). */
 	readonly undos = new Map<string, string>();
+	/** The machines syncing the memory, as ListKbMemorySyncMachines answers them. */
+	syncMachines: Partial<Omit<KbMemorySyncMachine, "$typeName">>[] = [];
 
 	/** The share state of document id, as GetKbShare answers it. */
 	share(id: string) {
@@ -207,14 +213,14 @@ export class FakeKb {
 	}
 
 	/** A memory topic: a note in the memory collection with its facts. */
-	addTopic(title: string, facts: readonly string[], init: { chatId?: number; sensitive?: boolean; updatedAgo?: number } = {}): KbDocument {
+	addTopic(title: string, facts: readonly string[], init: { chatId?: number; sensitive?: boolean; updatedAgo?: number; repo?: string; machine?: string } = {}): KbDocument {
 		let memory = [...this.collections.values()].find((c) => c.purpose === "memory");
 		if (memory === undefined) {
 			memory = create(KbCollectionSchema, { ...this.addCollection("Trí nhớ"), purpose: "memory" });
 			this.collections.set(memory.id, memory);
 		}
 		const doc = this.addDocument(title, facts.map((f) => `- ${f}`).join("\n"), { collectionId: memory.id, updatedAgo: init.updatedAgo ?? 3600 });
-		this.topics.push({ id: doc.id, chatId: init.chatId ?? 0, sensitive: init.sensitive ?? false });
+		this.topics.push({ id: doc.id, chatId: init.chatId ?? 0, sensitive: init.sensitive ?? false, repo: init.repo ?? "", machine: init.machine ?? "" });
 		return doc;
 	}
 
@@ -498,7 +504,7 @@ export class FakeKb {
 					const d = this.docs.get(t.id);
 					if (d === undefined || d.doc.deletedAt !== 0n) return [];
 					const facts = d.markdown.split("\n").filter((l) => l.startsWith("- "));
-					return [{ document: d.doc, summary: facts.slice(-2).map((f) => f.slice(2)).join(" · "), chatId: BigInt(t.chatId), sensitive: t.sensitive, items: facts.length }];
+					return [{ document: d.doc, summary: facts.slice(-2).map((f) => f.slice(2)).join(" · "), chatId: BigInt(t.chatId), sensitive: t.sensitive, items: facts.length, repo: t.repo, machine: t.machine }];
 				});
 				return { paused: this.memoryPaused, sensitive: this.memorySensitive, topics };
 			},
@@ -515,6 +521,11 @@ export class FakeKb {
 				this.undos.delete(req.token);
 				this.moveToTrash(id);
 				return { documentId: id, trashed: true };
+			},
+			listKbMemorySyncMachines: () => {
+				this.gate();
+				this.calls.push("memorySyncMachines");
+				return { machines: this.syncMachines.map((m) => create(KbMemorySyncMachineSchema, m)) };
 			},
 			forgetKbMemory: () => {
 				this.gate(true);

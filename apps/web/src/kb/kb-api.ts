@@ -174,6 +174,31 @@ export interface KbMemoryTopic {
 	readonly chatId: number;
 	readonly sensitive: boolean;
 	readonly items: number;
+	/** The repository (host/owner/name, lower case) it is true of; "" for every repository. */
+	readonly repo: string;
+	/** The machine it is true of; "" for every machine. */
+	readonly machine: string;
+}
+
+/** One machine syncing the memory (ADR 0040). Times are Unix seconds, 0 for a stage it never reported. */
+export interface KbMemorySyncMachine {
+	readonly machine: string;
+	/** The AI tools it syncs: claude, codex, antigravity… */
+	readonly tools: readonly string[];
+	readonly harvestedAt: number;
+	/** Facts it sent at its last harvest. */
+	readonly harvested: number;
+	readonly renderedAt: number;
+	/** Topics it wrote at its last render. */
+	readonly rendered: number;
+	readonly consolidatedAt: number;
+	/** Changes it made at its last tidy-up. */
+	readonly changes: number;
+	/** A short code of its last failure (no_ai…); "" when the last stage went well. */
+	readonly error: string;
+	readonly seenAt: number;
+	/** It holds the tidy-up lease now. */
+	readonly lease: boolean;
 }
 
 export interface KbMemorySettings {
@@ -353,6 +378,8 @@ export interface KbApi {
 	/** Takes back one memory write by the token of its link; whether the topic it made went to the trash. */
 	undoMemory(token: string, opId: string): Promise<{ readonly documentId: string; readonly trashed: boolean }>;
 	forgetMemory(opId: string): Promise<number>;
+	/** The machines syncing the memory, as they last reported. */
+	memorySyncMachines(): Promise<readonly KbMemorySyncMachine[]>;
 	/** The account the session belongs to now (0 when signed out): drafts are never sent for another. */
 	sessionUserId(): Promise<number>;
 }

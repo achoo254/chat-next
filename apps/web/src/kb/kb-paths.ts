@@ -29,6 +29,10 @@ export const kbPaths = {
 	/** «Trí nhớ»; `undo` is the token of a memory undo link. */
 	memory: (undo = "") => paths.kb(undo === "" ? "/memory" : `/memory?undo=${encodeURIComponent(undo)}`),
 	drafts: () => paths.kb("/drafts"),
+	/** «Nguồn dữ liệu»: the sources of the business figures and the security news, and the machines syncing the memory. */
+	sources: () => paths.kb("/sources"),
+	/** «Tin tình báo»; the hot security news push opens it (server push.IntelHotPath). */
+	intel: () => paths.kb("/intel"),
 };
 
 /**
@@ -56,6 +60,8 @@ export type KbView =
 	/** The undo token is read from ?undo=. */
 	| { readonly page: "memory" }
 	| { readonly page: "drafts" }
+	| { readonly page: "sources" }
+	| { readonly page: "intel" }
 	| { readonly page: "source"; readonly chatId: number; readonly seq: number };
 
 /** Documents and collections keep the UUIDs of the previous knowledge base. */
@@ -70,6 +76,8 @@ const KB_PAGES = {
 	new: "new",
 	memory: "memory",
 	drafts: "drafts",
+	sources: "sources",
+	intel: "intel",
 } as const;
 const POSITIVE_ID = /^[1-9][0-9]{0,15}$/;
 

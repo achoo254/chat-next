@@ -3,6 +3,8 @@
 // it works with every AI machine off. Wide screens show Knowledge's own
 // column beside the page ("Gần đây" also keeps its list beside the document
 // being read); phones show one page at a time, with "Gần đây" as the first.
+// Knowledge is also where collected data is managed (ADR 0040): «Nguồn dữ
+// liệu» and «Tin tình báo», whose hot items show a banner on every page.
 // Loaded on demand with its styles; nothing of it ships with the chats.
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useServices } from "../messaging/data/services.tsx";
@@ -14,12 +16,14 @@ import { CollectionPage, CollectionsPage, LibraryPage } from "./kb-collections.t
 import { KbContext, KEYS, kbDataFor } from "./kb-data.ts";
 import { noteKbStatus } from "./kb-gate.ts";
 import { HistoryPage } from "./kb-history.tsx";
+import { IntelBanner, IntelPage } from "./kb-intel.tsx";
 import { MemoryPage } from "./kb-memory.tsx";
 import { KbNav } from "./kb-nav.tsx";
 import { Reader } from "./kb-reader.tsx";
 import { PickDocument, PinnedPage, RecentColumn } from "./kb-recent.tsx";
 import { SearchPage } from "./kb-search.tsx";
 import { SourcePage } from "./kb-source.tsx";
+import { SourcesPage } from "./kb-sources.tsx";
 import { ErrorState, LoadingState, ReadOnlyBanner } from "./kb-states.tsx";
 import { TrashPage } from "./kb-trash.tsx";
 import { UnsentPage } from "./kb-unsent.tsx";
@@ -165,6 +169,12 @@ function KbPages({ view }: { view: KbView }) {
 		case "drafts":
 			page = <UnsentPage />;
 			break;
+		case "sources":
+			page = <SourcesPage />;
+			break;
+		case "intel":
+			page = <IntelPage />;
+			break;
 	}
 	return (
 		<KbContext value={{ api, data, selfId: self.id, status }}>
@@ -174,6 +184,7 @@ function KbPages({ view }: { view: KbView }) {
 					{split && <RecentColumn selected={view.page === "doc" ? view.id : ""} />}
 					<div className="kb-pane">
 						<ReadOnlyBanner status={status} />
+						<IntelBanner page={view.page} />
 						{page}
 					</div>
 				</div>

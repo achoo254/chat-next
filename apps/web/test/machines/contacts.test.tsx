@@ -279,6 +279,18 @@ describe("Liên hệ against a machine", () => {
 		expect(await within(lan).findByText("Hết lượt trong giờ · bỏ lỡ 4 tin", {}, LONG)).toBeTruthy();
 	});
 
+	it("leads to Knowledge for the intelligence sources, and asks the machine nothing about them", async () => {
+		const { fixture } = setup();
+		const { machines, received } = await withMachine("3.74.0");
+		renderAt(fixture, machines, "/ai/contacts");
+		await rowOf("Lan");
+		const moved = await screen.findByText(/Nguồn tình báo đã chuyển sang Knowledge/, {}, LONG);
+		expect(within(moved).getByRole("link", { name: "Mở Nguồn dữ liệu" }).getAttribute("href")).toBe("/kb/sources");
+		await waitFor(() => expect(received()).toContain("chatInboxList"), LONG);
+		expect(received()).not.toContain("chatIntelList");
+		expect(screen.queryByRole("region", { name: "Nguồn tình báo" })).toBeNull();
+	});
+
 	it("tells an older machine to update and asks it nothing about subscriptions", async () => {
 		const { fixture } = setup();
 		const { machines, received } = await withMachine("3.27.2");

@@ -7,8 +7,9 @@
 // copied link never shows it again. «Kiểm tra trí nhớ» runs in the AI's
 // session when the user asks it (kb_memory_review, kb_memory_apply): the page
 // says how to start it, and its undo link (?undo=<token>&review=1) takes the
-// whole batch back.
-import { useEffect, useState } from "react";
+// whole batch back. Each topic names where it is true (everywhere, one
+// repository, one machine, one chat, ADR 0040) and the list filters by it.
+import { useEffect, useId, useState } from "react";
 import { useServices } from "../messaging/data/services.tsx";
 import { Link, paths } from "../router.tsx";
 import { KbError, kbErrorKind, newOpId, type KbErrorKind, type KbMemory, type KbMemorySettings, type KbMemoryTopic } from "./kb-api.ts";
@@ -19,6 +20,7 @@ import { PageHead } from "./kb-page-head.tsx";
 import { kbPaths } from "./kb-paths.ts";
 import { nowSeconds, relativeTime, titleOf } from "./kb-model.ts";
 import { ErrorState, LoadingState } from "./kb-states.tsx";
+import { ALL_SCOPES, GENERAL_SCOPE, matchesScope, scopeOf, scopeOptions, shortRepo, type MemoryScope, type ScopeFilter } from "./kb-memory-scope.ts";
 import type { KbCopy } from "./copy-vi.ts";
 import { useKbCopy } from "./use-kb-copy.ts";
 
@@ -38,6 +40,8 @@ export function MemoryPage() {
 	const [load, setLoad] = useState<Load>({ kind: "loading" });
 	const [attempt, setAttempt] = useState(0);
 	const [confirm, setConfirm] = useState<Confirm>(null);
+	const [scope, setScope] = useState<ScopeFilter>(ALL_SCOPES);
+	const scopeId = useId();
 
 	useEffect(() => {
 		if (token === "") return;
@@ -90,6 +94,13 @@ export function MemoryPage() {
 	};
 
 	const writable = status.writable;
+	const onDelete = writable ? (topic: KbMemoryTopic) => setConfirm({ kind: "one", topic }) : null;
+	const topics = memory?.topics ?? [];
+	const options = scopeOptions(topics);
+	// A filter whose repository or machine is gone (its last topic deleted) falls back to every topic.
+	const filter = scope === ALL_SCOPES || scope === GENERAL_SCOPE || options.some((o) => o.value === scope) ? scope : ALL_SCOPES;
+	const shown = topics.filter((t) => matchesScope(t, filter));
+	const picked = options.find((o) => o.value === filter);
 	return (
 		<div className="kb-page kb-memory">
 			<PageHead
@@ -129,8 +140,35 @@ export function MemoryPage() {
 						<p className="muted kb-memory-empty">{copy.memory.empty}</p>
 					) : (
 						<>
-							<TopicGroup title={copy.memory.general} hint={copy.memory.generalHint} topics={memory.topics.filter((t) => t.chatId === 0)} copy={copy} onDelete={writable ? (topic) => setConfirm({ kind: "one", topic }) : null} />
-							<TopicGroup title={copy.memory.chats} hint={copy.memory.chatsHint} topics={memory.topics.filter((t) => t.chatId !== 0)} copy={copy} onDelete={writable ? (topic) => setConfirm({ kind: "one", topic }) : null} />
+							<label className="kb-memory-filter" htmlFor={scopeId}>
+								<span>{copy.memory.scope}</span>
+								<select id={scopeId} className="input" value={filter} onChange={(event) => setScope(event.target.value)}>
+									<option value={ALL_SCOPES}>{copy.memory.scopeAll}</option>
+									<option value={GENERAL_SCOPE}>{copy.memory.general}</option>
+									{options.map((o) => (
+										<option key={o.value} value={o.value}>
+											{scopeLabel(o.scope, copy)}
+										</option>
+									))}
+								</select>
+							</label>
+							{filter === ALL_SCOPES ? (
+								<>
+									<TopicGroup title={copy.memory.general} hint={copy.memory.generalHint} topics={topics.filter((t) => scopeOf(t).kind === "general")} copy={copy} onDelete={onDelete} />
+									{options.length > 0 && (
+										<TopicGroup title={copy.memory.scoped} hint={copy.memory.scopedHint} topics={topics.filter((t) => t.repo !== "" || t.machine !== "")} copy={copy} onDelete={onDelete} />
+									)}
+									<TopicGroup title={copy.memory.chats} hint={copy.memory.chatsHint} topics={topics.filter((t) => scopeOf(t).kind === "chat")} copy={copy} onDelete={onDelete} />
+								</>
+							) : (
+								<TopicGroup
+									title={picked === undefined ? copy.memory.general : scopeLabel(picked.scope, copy)}
+									hint={picked === undefined ? copy.memory.generalHint : copy.memory.scopedHint}
+									topics={shown}
+									copy={copy}
+									onDelete={onDelete}
+								/>
+							)}
 							{writable && (
 								<div className="kb-memory-foot">
 									<button type="button" className="btn btn-danger" onClick={() => setConfirm({ kind: "all" })}>
@@ -187,6 +225,7 @@ function TopicGroup({
 								</Link>
 								{topic.summary !== "" && <p className="kb-memory-summary">{topic.summary}</p>}
 								<span className="muted kb-memory-meta">
+									<span className="kb-tag kb-memory-scope">{scopeLabel(scopeOf(topic), copy)}</span>{" "}
 									{copy.memory.items(topic.items)}
 									{topic.chatId !== 0 && (
 										<>
@@ -209,6 +248,20 @@ function TopicGroup({
 			)}
 		</section>
 	);
+}
+
+/** What a topic's scope reads as: «Chung», «Repo owner/name», «Máy <name>» or «Hội thoại». */
+export function scopeLabel(scope: MemoryScope, copy: KbCopy): string {
+	switch (scope.kind) {
+		case "general":
+			return copy.memory.general;
+		case "repo":
+			return copy.memory.scopeRepo(shortRepo(scope.repo));
+		case "machine":
+			return copy.memory.scopeMachine(scope.machine);
+		case "chat":
+			return copy.memory.scopeChat;
+	}
 }
 
 function undoFailure(kind: KbErrorKind, copy: KbCopy, review: boolean): { text: string; retry: boolean } {

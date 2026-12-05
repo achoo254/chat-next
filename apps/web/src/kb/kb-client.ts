@@ -450,7 +450,7 @@ function createKbClient(transport: Transport): KbApi {
 					topics: r.topics.flatMap((t) =>
 						t.document === undefined
 							? []
-							: [{ document: toDocument(t.document), summary: t.summary, chatId: num(t.chatId), sensitive: t.sensitive, items: t.items }],
+							: [{ document: toDocument(t.document), summary: t.summary, chatId: num(t.chatId), sensitive: t.sensitive, items: t.items, repo: t.repo, machine: t.machine }],
 					),
 				};
 			}),
@@ -465,6 +465,22 @@ function createKbClient(transport: Transport): KbApi {
 				return { documentId: r.documentId, trashed: r.trashed };
 			}),
 		forgetMemory: (opId) => call(async () => (await rpc.forgetKbMemory({ opId })).trashed),
+		memorySyncMachines: () =>
+			call(async () =>
+				(await rpc.listKbMemorySyncMachines({})).machines.map((m) => ({
+					machine: m.machine,
+					tools: m.tools,
+					harvestedAt: num(m.harvestedAt),
+					harvested: m.harvested,
+					renderedAt: num(m.renderedAt),
+					rendered: m.rendered,
+					consolidatedAt: num(m.consolidatedAt),
+					changes: m.changes,
+					error: m.error,
+					seenAt: num(m.seenAt),
+					lease: m.lease,
+				})),
+			),
 		sessionUserId: () =>
 			call(async () => {
 				const r = await users.getSelf({ allowSignedOut: true });

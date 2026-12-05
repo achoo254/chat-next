@@ -4,6 +4,7 @@
 // its sources. A source filter shows one source's own figures. A period
 // still running is compared like for like (to the same day), and says so.
 import { useState, type DragEvent } from "react";
+import { kbPaths } from "../kb/kb-paths.ts";
 import { navigate } from "../router.tsx";
 import type { Alert, BoardMetric, OverviewRow, Source } from "./metrics-api.ts";
 import { MetricsChart } from "./metrics-chart.tsx";
@@ -235,6 +236,7 @@ function ChartFor({ row }: { row: OverviewRow }) {
 
 function Attention({ alerts, rows, sources }: { alerts: readonly Alert[]; rows: readonly OverviewRow[]; sources: readonly Source[] }) {
 	const { copy, board } = useBoard();
+	const open = (tab: "sources" | "points") => navigate(tab === "sources" ? kbPaths.sources() : metricsPaths.board(board.id, tab));
 	const metricName = (id: number) => rows.find((r) => r.metric.id === id)?.metric.settings.name ?? copy.alerts.unknownMetric;
 	const srcName = (id: number) => sourceName(sources, id) || copy.alerts.unknownSource;
 	const conflicts = rows.filter((r) => r.conflict);
@@ -253,7 +255,7 @@ function Attention({ alerts, rows, sources }: { alerts: readonly Alert[]; rows: 
 						<span aria-hidden="true">{mark}</span>
 						<div>
 							<b>{text}</b>
-							<button type="button" className="mb-link" onClick={() => navigate(metricsPaths.board(board.id, tab))}>
+							<button type="button" className="mb-link" onClick={() => open(tab)}>
 								{action}
 							</button>
 						</div>

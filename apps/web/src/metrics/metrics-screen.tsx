@@ -1,13 +1,15 @@
 // Metric boards (ADR 0036): the user's boards of figures read from their
 // chats with fixed templates. The head picks the board and the period; the
-// tabs (a bottom bar on phones) are Tổng quan, Số liệu, Phân tích, Nguồn dữ
-// liệu, Chỉ số and Cài đặt. Loaded on demand with its styles; nothing of it
-// ships with the chats.
+// tabs (a bottom bar on phones) are Tổng quan, Số liệu, Phân tích, Chỉ số and
+// Cài đặt. Sources are managed in Knowledge › Nguồn dữ liệu (ADR 0040): the
+// tab bar links there, and the old address of the sources tab goes there.
+// Loaded on demand with its styles; nothing of it ships with the chats.
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n/i18n.tsx";
 import { useServices } from "../messaging/data/services.tsx";
 import { Modal, DialogHead } from "../messaging/ui/parts.tsx";
-import { navigate, paths } from "../router.tsx";
+import { kbPaths } from "../kb/kb-paths.ts";
+import { Link, navigate, paths } from "../router.tsx";
 import type { Board, ViewPeriod } from "./metrics-api.ts";
 import { metricsClient } from "./metrics-client.ts";
 import { BoardContext, errorText, useLoad, type BoardContextValue, type Period } from "./metrics-data.ts";
@@ -20,7 +22,6 @@ import { CatalogTab } from "./metrics-catalog.tsx";
 import { OverviewTab } from "./metrics-overview.tsx";
 import { PointsTab } from "./metrics-points.tsx";
 import { SettingsTab } from "./metrics-settings.tsx";
-import { SourcesTab } from "./metrics-sources.tsx";
 import { useMetricsCopy } from "./use-metrics-copy.ts";
 import "./metrics.css";
 
@@ -48,7 +49,11 @@ export default function MetricsScreen({ rest }: { rest: readonly string[] }) {
 	useEffect(() => {
 		if (view === null) navigate(paths.metrics(), { replace: true });
 	}, [view]);
-	return view === null ? null : <MetricsPages view={view} />;
+	useEffect(() => {
+		// Sources moved to Knowledge: an old link to the tab opens them there.
+		if (view?.tab === "sources") navigate(kbPaths.sources(), { replace: true });
+	}, [view]);
+	return view === null || view.tab === "sources" ? null : <MetricsPages view={view} />;
 }
 
 function MetricsPages({ view }: { view: MetricsView }) {
@@ -204,7 +209,7 @@ function initialPeriod(): Period {
 	return { view: "month", date: today };
 }
 
-const TAB_ORDER: readonly MetricsTab[] = ["overview", "points", "analyses", "sources", "metrics", "settings"];
+const TAB_ORDER: readonly MetricsTab[] = ["overview", "points", "analyses", "metrics", "settings"];
 
 function BoardPages({ board, boards, tab, reloadBoards }: { board: Board; boards: readonly Board[]; tab: MetricsTab; reloadBoards: () => void }) {
 	const copy = useMetricsCopy();
@@ -305,7 +310,7 @@ function BoardPages({ board, boards, tab, reloadBoards }: { board: Board; boards
 				page = <AnalysesTab />;
 				break;
 			case "sources":
-				page = <SourcesTab />;
+				// Redirected to Knowledge before this renders.
 				break;
 			case "metrics":
 				page = <CatalogTab />;
@@ -379,14 +384,20 @@ function BoardPages({ board, boards, tab, reloadBoards }: { board: Board; boards
 							{tabLabel[t]}
 						</button>
 					))}
+					<Link to={kbPaths.sources()} className="mb-manage-sources" data-id="metrics-manage-sources">
+						{copy.sources.manage}
+					</Link>
 				</div>
 				<div className="mb-body">{page}</div>
 				<nav className="mb-bottom" aria-label={copy.tabs.nav}>
-					{(["overview", "points", "analyses", "sources"] as const).map((t) => (
+					{(["overview", "points", "analyses"] as const).map((t) => (
 						<button key={t} type="button" aria-current={t === tab ? "page" : undefined} onClick={() => go(t)}>
-							{t === "sources" ? copy.tabs.sourcesShort : copy.tabs[t]}
+							{copy.tabs[t]}
 						</button>
 					))}
+					<Link to={kbPaths.sources()} className="mb-bottom-link">
+						{copy.tabs.sourcesShort}
+					</Link>
 					<div className="mb-more">
 						<button type="button" aria-expanded={more} aria-current={tab === "metrics" || tab === "settings" ? "page" : undefined} onClick={() => setMore(!more)}>
 							{copy.tabs.more}

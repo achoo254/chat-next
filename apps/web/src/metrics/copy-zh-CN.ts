@@ -150,6 +150,7 @@ export const zhCNMetrics: MetricsCopy = {
 		dismissedNote: "已忽略的建议在之后的分析中不会再被提起。",
 	},
 	sources: {
+		manage: "在“数据来源”中管理来源",
 		lede: "每个来源有各自的读取模板。添加新来源不需要修改旧来源。",
 		add: "添加来源",
 		addHint: "聊天、文件、Webhook 或手动录入",

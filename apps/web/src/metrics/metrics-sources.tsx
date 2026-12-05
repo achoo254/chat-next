@@ -1,7 +1,9 @@
-// Nguồn dữ liệu: one card per source (its chat, filter, last message read,
-// templates, metrics and messages to check) with «Dạy mẫu», pause or resume
-// and removal; a file source lists its versions, a webhook source shows its
-// URL, a manual source its notes and entry log. The last card adds a source.
+// The sources of one board, as Knowledge › Nguồn dữ liệu manages them (ADR
+// 0040; the metric boards only show figures): one card per source (its chat,
+// filter, status with «Im lặng», last message read, templates, metrics and
+// messages to check) with «Dạy mẫu», pause or resume and removal; a file
+// source lists its versions, a webhook source shows its URL, a manual source
+// its notes and entry log. The last card adds a source.
 import { useId, useState } from "react";
 import { useServices } from "../messaging/data/services.tsx";
 import { DialogHead, Modal } from "../messaging/ui/parts.tsx";
@@ -19,12 +21,13 @@ function lastSeen(ms: number, locale: string): string {
 	);
 }
 
-export function SourcesTab() {
+/** The sources of the board in context, under its name, with «Thêm nguồn» (Knowledge › Nguồn dữ liệu shows one per board). */
+export function BoardSources() {
 	const { copy, sources, openAddSource, board } = useBoard();
 	return (
-		<div className="mb-page">
+		<section className="mb-hub-board" aria-label={board.name}>
 			<div className="mb-filters">
-				<span className="mb-muted mb-small">{copy.sources.lede}</span>
+				<h3>{board.name}</h3>
 				<span className="mb-grow" />
 				<button type="button" className="btn btn-primary btn-sm" onClick={() => openAddSource({ boardId: board.id, chatId: 0, seq: 0, sourceId: 0 })}>
 					{copy.sources.add}
@@ -42,7 +45,7 @@ export function SourcesTab() {
 					<span className="mb-small">{copy.sources.addHint}</span>
 				</button>
 			</div>
-		</div>
+		</section>
 	);
 }
 

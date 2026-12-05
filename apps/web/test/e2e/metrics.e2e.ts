@@ -77,7 +77,7 @@ scenario("A board reads a group's report with a template taught by clicking its 
 	await create.getByRole("button", { name: "Tạo bảng" }).click();
 	await page.getByRole("combobox", { name: "Bảng theo dõi" }).waitFor();
 
-	await page.getByRole("tab", { name: "Nguồn dữ liệu" }).click();
+	await page.getByRole("link", { name: "Quản lý nguồn ở Nguồn dữ liệu" }).click();
 	await page.getByRole("button", { name: "Thêm nguồn" }).first().click();
 	const add = page.getByRole("dialog", { name: "Thêm nguồn" });
 	await add.getByRole("button", { name: /^Nhóm chat/ }).waitFor();
@@ -100,6 +100,7 @@ scenario("A board reads a group's report with a template taught by clicking its 
 	await add.waitFor({ state: "detached" });
 
 	// The source reads the message again with the template: its figure shows.
+	await page.goto(`${WEB_ORIGIN}/metrics`);
 	await page.getByRole("tab", { name: "Số liệu" }).click();
 	const figures = page.locator(".mb-table");
 	for (let i = 0; i < 20 && !(await figures.getByText("120 tr").isVisible().catch(() => false)); i++) {
@@ -125,7 +126,7 @@ scenario("File, webhook and manual sources: taught, read, shown at their origin"
 	const { page } = chi;
 	const shots = process.env.E2E_SHOTS_DIR ?? "/tmp";
 	await page.goto(`${WEB_ORIGIN}/metrics`);
-	await page.getByRole("tab", { name: "Nguồn dữ liệu" }).click();
+	await page.getByRole("link", { name: "Quản lý nguồn ở Nguồn dữ liệu" }).click();
 
 	// A CSV file: upload, click the column header, bind; its figures and «Xem gốc».
 	await page.getByRole("button", { name: "Thêm nguồn" }).first().click();
@@ -148,6 +149,7 @@ scenario("File, webhook and manual sources: taught, read, shown at their origin"
 	await versions.getByRole("button", { name: "Đọc bản này" }).click();
 	await versions.getByText(/Đã đọc/).waitFor();
 	await versions.getByRole("button", { name: "Đóng" }).first().click();
+	await page.goto(`${WEB_ORIGIN}/metrics`);
 	await page.getByRole("tab", { name: "Số liệu" }).click();
 	await page.getByRole("combobox", { name: "Nguồn" }).selectOption({ label: "Tệp thử E2E" });
 	const figures = page.locator(".mb-table");
@@ -159,7 +161,7 @@ scenario("File, webhook and manual sources: taught, read, shown at their origin"
 	await original.getByRole("button", { name: "Đóng" }).first().click();
 
 	// A webhook: keys, a JSON post at its URL, a new URL stops the old one.
-	await page.getByRole("tab", { name: "Nguồn dữ liệu" }).click();
+	await page.goto(`${WEB_ORIGIN}/kb/sources`);
 	await page.getByRole("button", { name: "Thêm nguồn" }).first().click();
 	await add.getByRole("button", { name: /^Webhook/ }).click();
 	await add.getByLabel("Tên nguồn").fill("Webhook thử E2E");
@@ -225,10 +227,11 @@ scenario("On a phone: the bottom bar, and «Thêm nguồn» full screen in one c
 		await page.goto(`${WEB_ORIGIN}/metrics`);
 		const bar = page.getByRole("navigation", { name: "Mục của bảng" });
 		await bar.waitFor();
-		assert.equal(await bar.locator(":scope > button, :scope > .mb-more > button").count(), 5);
+		// Three tabs, «Nguồn» (a link to Knowledge › Nguồn dữ liệu) and «Thêm».
+		assert.equal(await bar.locator(":scope > button, :scope > a, :scope > .mb-more > button").count(), 5);
 		await page.locator(".mb-table").waitFor();
 		await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR ?? "/tmp"}/metrics-phone-overview.png` });
-		await bar.getByRole("button", { name: "Nguồn" }).click();
+		await bar.getByRole("link", { name: "Nguồn" }).click();
 		await page.getByRole("button", { name: "Thêm nguồn" }).first().click();
 		await page.getByRole("dialog", { name: "Thêm nguồn" }).waitFor();
 		const box = await page.evaluate(() => {

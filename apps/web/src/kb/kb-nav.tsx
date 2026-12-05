@@ -1,6 +1,7 @@
 // Knowledge's own column (approved mockup KbNav.dc.html): Tìm kiếm, Gần đây,
 // Đã ghim, Bộ sưu tập with the top-level collections under it, Thư viện,
-// Tải lên, Trí nhớ, Thùng rác, with their counts, and «Bản chưa gửi» while
+// Tải lên, Trí nhớ, Nguồn dữ liệu, Tin tình báo, Thùng rác, with their
+// counts, and «Bản chưa gửi» while
 // edits wait on this device; the + opens a new note, uploading or a new
 // collection. Wide screens only; phones reach the same pages from
 // Knowledge's first page.
@@ -77,6 +78,12 @@ export function KbNav({ view }: { view: KbView }) {
 				</Link>
 				<Link to={kbPaths.memory()} className="kb-nav-item" current={page === "memory"}>
 					<span>{copy.nav.memory}</span>
+				</Link>
+				<Link to={kbPaths.sources()} className="kb-nav-item" current={page === "sources"}>
+					<span>{copy.nav.sources}</span>
+				</Link>
+				<Link to={kbPaths.intel()} className="kb-nav-item kb-nav-sub" current={page === "intel"}>
+					<span>{copy.nav.intel}</span>
 				</Link>
 				{drafts !== null && drafts.length > 0 && (
 					<Link to={kbPaths.drafts()} className="kb-nav-item kb-nav-unsent" current={page === "drafts"}>
