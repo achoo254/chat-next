@@ -5,8 +5,12 @@
  * more groups makes one item that counts its groups instead of a second one.
  * Only items above the digest threshold are ever kept; a message below it
  * leaves nothing behind.
+ *
+ * An item's id is its key in Chat's Knowledge Base, made from its content
+ * (newsKey): two machines that keep the same news hand over the same key, so
+ * Chat updates one entry instead of adding a second.
  */
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { writePrivateFile } from "@tunelo/client";
@@ -64,6 +68,19 @@ function words(text: string): Set<string> {
 			.split(/[^\p{L}\p{N}]+/u)
 			.filter((w) => w.length >= 4),
 	);
+}
+
+/**
+ * The key of a news, from what makes two messages one news here: its CVE set
+ * when it has one (sorted, upper case), else its words (the same words() the
+ * likeness reads, sorted). 42 characters of lower-case hex with a prefix,
+ * within the server's 8 to 64.
+ */
+export function newsKey(text: string, cves: readonly string[]): string {
+	const hash = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 40);
+	if (cves.length > 0) return `c-${hash([...new Set(cves.map((c) => c.toUpperCase()))].sort().join(","))}`;
+	const w = [...words(text)].sort();
+	return `t-${hash(w.length > 0 ? w.join(" ") : text.toLowerCase().replace(/\s+/g, " ").trim())}`;
 }
 
 function jaccard(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
@@ -127,7 +144,7 @@ export class IntelItems {
 		const trust: IntelTrust = input.sourced ? "sourced" : "unverified";
 		const band = bandOf(input.category, input.score, trust);
 		if (!band) return undefined;
-		const item: IntelItem = { id: randomUUID(), firstAt: input.at, lastAt: input.at, category: input.category, band, score: input.score, trust, text: input.text, cves: input.cves, entities: input.entities, linkHosts: input.linkHosts, chatIds: [input.chatId], touched: input.touched };
+		const item: IntelItem = { id: newsKey(input.text, input.cves), firstAt: input.at, lastAt: input.at, category: input.category, band, score: input.score, trust, text: input.text, cves: input.cves, entities: input.entities, linkHosts: input.linkHosts, chatIds: [input.chatId], touched: input.touched };
 		this.commit([...this.items, item].slice(-INTEL_MAX_ITEMS));
 		return { item, merged: false };
 	}

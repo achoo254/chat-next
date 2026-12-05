@@ -161,6 +161,20 @@ describe("the news kept", () => {
 		expect(items.list()).toHaveLength(2);
 	});
 
+	test("two machines that keep the same news give it the same key, so Chat updates one entry instead of adding a second", () => {
+		const pc = new IntelItems(dir());
+		const mac = new IntelItems(dir());
+		const a = pc.add(base({}))?.item;
+		const b = mac.add(base({ chatId: "9", at: NOW + 5_000, text: `  ${readText(ARTEX).text.toUpperCase()}  ` }))?.item;
+		expect(a?.id).toBe(b?.id);
+		expect(a?.id).toMatch(/^[a-z0-9-]{8,64}$/);
+		// With CVE ids the key follows the CVE set, whatever the words or their order.
+		const c = pc.add(base({ text: "Lỗ hổng nghiêm trọng trong một phần mềm sao lưu", cves: ["CVE-2026-1111", "CVE-2026-0002"] }))?.item;
+		const d = mac.add(base({ text: "Bản tin khác hẳn về cùng lỗ hổng này", cves: ["CVE-2026-0002", "CVE-2026-1111"] }))?.item;
+		expect(c?.id).toBe(d?.id);
+		expect(c?.id).not.toBe(a?.id);
+	});
+
 	test("a message below the digest threshold leaves nothing, and a sourced own-names message above 0.9 is hot", () => {
 		const items = new IntelItems(dir());
 		expect(items.add(base({ score: 0.5 }))).toBeUndefined();

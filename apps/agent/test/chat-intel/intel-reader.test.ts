@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { CHAT_INTEL_CONFIG_FILE, DEFAULT_FLAGGED_DIR, flaggedDirOf } from "../../src/chat-intel/intel-config.ts";
 import { IntelItems } from "../../src/chat-intel/intel-items.ts";
-import { INTEL_JEV_PER_MINUTE, IntelReader } from "../../src/chat-intel/intel-reader.ts";
+import { INTEL_JEV_PER_MINUTE, INTEL_PENDING_FILE, IntelReader, type IntelReaderDeps } from "../../src/chat-intel/intel-reader.ts";
 import { NotReader, type IntelReading, type IntelSourceUpdate, type IntelState, type LegacyIntelSource } from "../../src/chat-intel/intel-sources.ts";
 import { CHAT_INTEL_FILE, LegacyIntelStore, MIGRATED_SUFFIX } from "../../src/chat-intel/intel-store.ts";
 import { CHAT_INTEL_WATCHLIST_FILE, Watchlist } from "../../src/chat-intel/intel-watchlist.ts";
@@ -35,6 +35,8 @@ class FakeServer {
 	readonly imports: LegacyIntelSource[][] = [];
 	reads = 0;
 	readerSetBy: boolean | undefined;
+	/** Reports fail (Chat out of reach) while set. */
+	failReports = false;
 
 	async read(): Promise<IntelReading> {
 		this.reads++;
@@ -44,6 +46,7 @@ class FakeServer {
 
 	async report(updates: readonly IntelSourceUpdate[]): Promise<void> {
 		if (!this.reader) throw new NotReader();
+		if (this.failReports) throw new Error("Chat is out of reach");
 		this.reports.push([...updates]);
 		for (const u of updates) {
 			const s = this.sources.get(u.chatId);
@@ -94,7 +97,8 @@ function setup(options: { hidden?: boolean; key?: boolean; account?: string; jev
 	const server = new FakeServer();
 	const items = new IntelItems(dir);
 	const logs: string[] = [];
-	const reader = new IntelReader({
+	const deps: IntelReaderDeps = {
+		dataDir: dir,
 		sources: server,
 		...(options.legacy === true ? { legacy: new LegacyIntelStore(dir) } : {}),
 		enabled: () => options.enabled !== false,
@@ -109,14 +113,17 @@ function setup(options: { hidden?: boolean; key?: boolean; account?: string; jev
 		log: (l) => logs.push(l),
 		jev: { fetch: fetchJev },
 		pollMs: 0,
-	});
+	};
+	const reader = new IntelReader(deps);
+	/** The service started again: a new reader on the same data folder. */
+	const restart = () => new IntelReader(deps);
 	if (options.legacy !== true) server.sources.set(String(CHAT), { title: "CTI", app: "telegram", seenSeq: null, state: "ok" });
 	const post = (text: string, from = ME) => {
 		const list = chats.get(CHAT) ?? [];
 		list.push({ seq: (list.at(-1)?.seq ?? 0) + 1, from_id: from, text });
 		chats.set(CHAT, list);
 	};
-	return { dir, server, items, reader, post, calls, jevBodies, logs, state, flaggedDir: join(dir, DEFAULT_FLAGGED_DIR) };
+	return { dir, server, items, reader, restart, post, calls, jevBodies, logs, state, flaggedDir: join(dir, DEFAULT_FLAGGED_DIR) };
 }
 
 describe("the intel reader", () => {
@@ -177,7 +184,8 @@ describe("the intel reader", () => {
 		t.state.hidden = true;
 		await t.reader.tick();
 		expect(t.server.state()).toBe("hidden");
-		expect(t.server.seen()).toBeNull();
+		// The position never goes back: shown again, the source jumps to its newest message instead.
+		expect(t.server.seen()).toBe(1);
 		t.post("written while hidden");
 		t.state.hidden = false;
 		await t.reader.tick();
@@ -245,6 +253,36 @@ describe("the intel reader", () => {
 		expect(t.calls).toHaveLength(0);
 		expect(t.server.state()).toBe("hidden");
 		expect(t.server.seen()).toBeNull();
+	});
+
+	test("each source goes up to Chat as soon as it is read, one call per source that changed", async () => {
+		const t = setup();
+		t.server.sources.set("6", { title: "Khác", app: "telegram", seenSeq: null, state: "ok" });
+		await t.reader.tick();
+		expect(t.server.reports).toEqual([[{ chatId: String(CHAT), seenSeq: 0, state: "ok" }], [{ chatId: "6", seenSeq: 0, state: "ok" }]]);
+		// Nothing changed: one empty report says the machine is alive.
+		await t.reader.tick();
+		expect(t.server.reports.at(-1)).toEqual([]);
+		expect(t.server.reports).toHaveLength(3);
+	});
+
+	test("a report Chat did not take waits in an owner-only file and goes first at the next look, even after a restart", async () => {
+		const t = setup();
+		t.post("seen before");
+		await t.reader.tick();
+		t.post(ARTEX);
+		t.server.failReports = true;
+		await t.reader.tick();
+		expect(t.jevBodies).toHaveLength(1);
+		const pending = join(t.dir, INTEL_PENDING_FILE);
+		expect(JSON.parse(readFileSync(pending, "utf8")).updates).toEqual([{ chatId: String(CHAT), seenSeq: 2, state: "ok" }]);
+		t.server.failReports = false;
+		const again = t.restart();
+		await again.tick();
+		expect(t.server.seen()).toBe(2);
+		// The message is not read twice.
+		expect(t.jevBodies).toHaveLength(1);
+		expect(existsSync(pending)).toBe(false);
 	});
 
 	test("a list kept on the machine before is handed over once, with its positions, and the file is renamed", async () => {

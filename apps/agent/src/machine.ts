@@ -470,6 +470,7 @@ export class Machine {
     const intelItems = new IntelItems(dataDir, this.log);
     const machineId = () => machineIdOf(this.config.get().machineId);
     this.intelReader = new IntelReader({
+      dataDir,
       sources: new IntelSourcesClient((tool, args) => {
         const kb = toolGroup("kb");
         return kb ? this.chatRemote.callInternal(kb, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "the Knowledge Base tools are unknown" }] });
