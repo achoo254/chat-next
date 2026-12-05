@@ -321,20 +321,28 @@ func (s *Service) intelSourceList(ctx context.Context, tx querier, owner int64) 
 	if err != nil {
 		return IntelSourceList{}, err
 	}
-	out := IntelSourceList{Sources: sources}
+	reader, err := s.chosenReader(ctx, tx, "kb.intel_reader", owner)
+	if err != nil {
+		return IntelSourceList{}, err
+	}
+	return IntelSourceList{Sources: sources, Reader: reader}, nil
+}
+
+// chosenReader is the machine owner chose in table (kb.intel_reader or
+// kb.arch_settings, a constant of this package), nil while none is chosen.
+func (s *Service) chosenReader(ctx context.Context, tx querier, table string, owner int64) (*IntelReaderMachine, error) {
 	var r IntelReaderMachine
-	err = tx.QueryRow(ctx, `SELECT r.machine_id, coalesce(m.name, r.machine_name), m.id IS NULL, r.chosen_at, r.seen_at
-		FROM kb.intel_reader r
+	err := tx.QueryRow(ctx, `SELECT r.machine_id, coalesce(m.name, r.machine_name), m.id IS NULL, r.chosen_at, r.seen_at
+		FROM `+table+` r
 		LEFT JOIN public.machines m ON m.id = r.machine_id AND m.user_id = r.owner_id AND m.tenant_id = $2 AND m.revoked_at IS NULL
-		WHERE r.owner_id = $1`, owner, s.tenantID).Scan(&r.MachineID, &r.Name, &r.Gone, &r.ChosenAt, &r.SeenAt)
+		WHERE r.owner_id = $1 AND r.machine_id IS NOT NULL`, owner, s.tenantID).Scan(&r.MachineID, &r.Name, &r.Gone, &r.ChosenAt, &r.SeenAt)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
+		return nil, nil
 	case err != nil:
-		return IntelSourceList{}, fmt.Errorf("kb: intelligence reader: %w", err)
-	default:
-		out.Reader = &r
+		return nil, fmt.Errorf("kb: reader machine: %w", err)
 	}
-	return out, nil
+	return &r, nil
 }
 
 // SetIntelSource turns a chat of v on as a source (on), or off. Turning on

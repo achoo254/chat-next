@@ -97,6 +97,12 @@ type Service struct {
 	// intel seals the security news texts and pushes hot news
 	// (EnableIntel); nil keeps no news.
 	intel *intelConfig
+	// arch seals the architecture news texts (EnableArch); nil keeps no
+	// architecture news.
+	arch *archConfig
+	// archJoiner joins and leaves the Telegram channels of the architecture
+	// sources (SetArchJoiner); nil does nothing.
+	archJoiner ArchJoiner
 }
 
 // New returns the knowledge base of tenantID, gated by the switch in the

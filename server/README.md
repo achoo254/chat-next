@@ -345,6 +345,12 @@ Gateway chạy trong process `api` (giai đoạn 1, một server, pm2 một inst
   (`kb:write`, máy khác hoặc máy đã gỡ bị `kb_intel_not_reader`; vị trí không lùi), `kb_intel_sources_import` (`kb:write`, chỉ khi danh sách chưa
   từng được quản lý trên máy chủ, dấu ở `kb.intel_sources_settled`, migration KB `0016`). Đổi máy kéo giữ vị trí đã đọc. Xoá tài khoản và khôi phục KB
   xoá cả ba bảng.
+- Kiến trúc ([ADR 0042](../docs/adr/0042-architecture-menu.md), `internal/kb/arch_*.go`, migration KB `0017`): `kb.arch_settings` (máy đọc
+  riêng, từ khoá hạt giống), `kb.arch_sources` (nguồn, ứng viên, quyết định của Cố vấn hoặc chủ; chủ luôn thắng), `kb.arch_items` (một bài gốc
+  một tin theo `item_key`, tiêu đề và tóm tắt niêm `sealbox`), `kb.arch_joins` (tối đa 5 lần vào kênh mỗi ngày; bộ nối `kb.ArchJoiner`). Web:
+  `GetArchSources`, `AddArchSource`, `OverrideArchSource`, `SetArchReader`, `SetArchKeywords`, `ListArchItems`, `MarkArchItemsRead`,
+  `CountArchUnread`. Máy (`internal/chatmcp/tools_kb_arch.go`): `kb_arch_reading` (`kb:read`), `kb_arch_report`, `kb_arch_candidates_add`,
+  `kb_arch_decide`, `kb_arch_items_add` (`kb:write`; máy khác bị `kb_arch_not_reader`). Xoá tài khoản và khôi phục KB xoá cả bốn bảng.
 
 ## Web Push (package `internal/push`, `internal/webpush`)
 

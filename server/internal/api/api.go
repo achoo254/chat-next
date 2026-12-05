@@ -264,6 +264,10 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 			Notifier: intelPush{pushSvc}}); err != nil {
 			return nil, err
 		}
+		// The architecture news lives in the knowledge base too (ADR 0042), its texts sealed with the session key.
+		if err := kbSvc.EnableArch(kb.ArchConfig{SessionKey: cfg.SessionKey, SessionKeyPrevious: cfg.SessionKeyPrevious}); err != nil {
+			return nil, err
+		}
 	}
 	privacySvc, err := newPrivacy(cfg, st, chatSvc, sessions, botAdmin, mediaSvc, kbSvc, logger)
 	if err != nil {

@@ -48,6 +48,9 @@ func reseal(ctx context.Context, cfg config.Config, logger *slog.Logger) (unread
 		{"security news texts", func() (sealbox.Count, error) {
 			return kb.ResealIntelTexts(ctx, st.Pool(), cfg.SessionKey, cfg.SessionKeyPrevious)
 		}},
+		{"architecture news texts", func() (sealbox.Count, error) {
+			return kb.ResealArchTexts(ctx, st.Pool(), cfg.SessionKey, cfg.SessionKeyPrevious)
+		}},
 	} {
 		n, err := part.run()
 		if err != nil {

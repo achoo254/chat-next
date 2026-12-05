@@ -211,6 +211,36 @@ service KbService {
   // someone else or a removed one is kb_not_found. The new machine reads on
   // from where the last one stopped. Answers the list after the change.
   rpc SetKbIntelReader(SetKbIntelReaderRequest) returns (SetKbIntelReaderResponse);
+
+  // «Kiến trúc» (ADR 0042): news about software architecture and solutions
+  // that the user's chosen tunelo machine reads in Telegram channels and open
+  // networks, apart from the security news. The machine's scout finds
+  // candidate sources and its Advisor approves, rejects, keeps or drops them;
+  // the user's own decision always wins and the Advisor never reverses it.
+  // A source of someone else is kb_not_found. The sources with every
+  // decision, the seed keywords, the chosen reader and the machine reading the
+  // intelligence sources (the app suggests it).
+  rpc GetArchSources(GetArchSourcesRequest) returns (GetArchSourcesResponse);
+  // Adds a source by hand: on trial at once, decided by the user (a source
+  // listed already is approved by the user). A Telegram channel waits to be
+  // joined. Answers the list after the change.
+  rpc AddArchSource(AddArchSourceRequest) returns (AddArchSourceResponse);
+  // The user's decision on a source: approve, reject or drop. Answers the
+  // list after the change.
+  rpc OverrideArchSource(OverrideArchSourceRequest) returns (OverrideArchSourceResponse);
+  // Chooses the machine that reads the architecture sources, or none. A
+  // machine of someone else or a removed one is kb_not_found.
+  rpc SetArchReader(SetArchReaderRequest) returns (SetArchReaderResponse);
+  // Replaces the seed keywords of the source scout (at most 30, each at most
+  // 60 characters).
+  rpc SetArchKeywords(SetArchKeywordsRequest) returns (SetArchKeywordsResponse);
+  // The news, the newest first. The title and summary were written from
+  // what strangers wrote: show them as plain text, never as markup.
+  rpc ListArchItems(ListArchItemsRequest) returns (ListArchItemsResponse);
+  // Marks items read: those named, or every unread one.
+  rpc MarkArchItemsRead(MarkArchItemsReadRequest) returns (MarkArchItemsReadResponse);
+  // How many items are unread.
+  rpc CountArchUnread(CountArchUnreadRequest) returns (CountArchUnreadResponse);
 }
 
 // Where the knowledge base moves from the previous app into Chat; it only
@@ -1047,6 +1077,223 @@ message SetKbIntelReaderRequest {
 
 message SetKbIntelReaderResponse {
   KbIntelSourceList list = 1;
+}
+
+enum KbArchSourceKind {
+  KB_ARCH_SOURCE_KIND_UNSPECIFIED = 0;
+  // A public Telegram channel or group; ref is its name without @.
+  KB_ARCH_SOURCE_KIND_TELEGRAM = 1;
+  // ref is the feed URL.
+  KB_ARCH_SOURCE_KIND_RSS = 2;
+  // ref is a Hacker News search query.
+  KB_ARCH_SOURCE_KIND_HN_QUERY = 3;
+  // ref is owner/repository.
+  KB_ARCH_SOURCE_KIND_GITHUB_REPO = 4;
+  // ref is the account's handle.
+  KB_ARCH_SOURCE_KIND_BLUESKY_ACTOR = 5;
+  // ref is the subreddit's name.
+  KB_ARCH_SOURCE_KIND_REDDIT_SUB = 6;
+}
+
+enum KbArchSourceState {
+  KB_ARCH_SOURCE_STATE_UNSPECIFIED = 0;
+  // Found by the scout, waiting for a decision.
+  KB_ARCH_SOURCE_STATE_CANDIDATE = 1;
+  // Approved and read; kept or dropped at the end of its trial.
+  KB_ARCH_SOURCE_STATE_TRIAL = 2;
+  KB_ARCH_SOURCE_STATE_ACTIVE = 3;
+  KB_ARCH_SOURCE_STATE_REJECTED = 4;
+  KB_ARCH_SOURCE_STATE_DROPPED = 5;
+}
+
+// What the reader says of a source it reads.
+enum KbArchReadState {
+  KB_ARCH_READ_STATE_UNSPECIFIED = 0;
+  KB_ARCH_READ_STATE_OK = 1;
+  // Its chat is hidden from AI: not read.
+  KB_ARCH_READ_STATE_HIDDEN = 2;
+  // The reader holds no valid Advisor key.
+  KB_ARCH_READ_STATE_NO_AI = 3;
+  // A short code in error says what failed.
+  KB_ARCH_READ_STATE_ERROR = 4;
+  // A Telegram channel waiting to be joined (join_requested_at 0: held
+  // back by the daily cap of joins).
+  KB_ARCH_READ_STATE_WAITING_JOIN = 5;
+}
+
+enum KbArchDecider {
+  // Nobody decided yet.
+  KB_ARCH_DECIDER_UNSPECIFIED = 0;
+  KB_ARCH_DECIDER_ADVISOR = 1;
+  KB_ARCH_DECIDER_OWNER = 2;
+}
+
+// The user's decisions on a source.
+enum KbArchDecision {
+  KB_ARCH_DECISION_UNSPECIFIED = 0;
+  // On trial (an active source stays active).
+  KB_ARCH_DECISION_APPROVE = 1;
+  KB_ARCH_DECISION_REJECT = 2;
+  KB_ARCH_DECISION_DROP = 3;
+}
+
+message KbArchSource {
+  int64 id = 1 [jstype = JS_NUMBER];
+  KbArchSourceKind kind = 2;
+  string ref = 3;
+  string title = 4;
+  KbArchSourceState state = 5;
+  // The chat in Chat once the channel was joined; 0 before.
+  int64 chat_id = 6 [jstype = JS_NUMBER];
+  bool joined_by_feature = 7;
+  // Read and kept since the trial began.
+  int32 seen = 8;
+  int32 kept = 9;
+  // Unix seconds; 0 when not on trial yet.
+  int64 trial_since = 10 [jstype = JS_NUMBER];
+  // The scout's score on a sample, 0 to 100; has_score false without one.
+  bool has_score = 11;
+  int32 score = 12;
+  string sample_reason = 13;
+  KbArchDecider decided_by = 14;
+  // The Advisor's confidence, 0 to 100; has_decision_p false without one.
+  bool has_decision_p = 15;
+  int32 decision_p = 16;
+  string decision_reason = 17;
+  int64 decided_at = 18 [jstype = JS_NUMBER];
+  // How often the Advisor put it off, and when it is asked again.
+  int32 ask_count = 19;
+  int64 next_ask_at = 20 [jstype = JS_NUMBER];
+  KbArchReadState read_state = 21;
+  string error = 22;
+  int64 join_requested_at = 23 [jstype = JS_NUMBER];
+  // Its chat is hidden from AI now (or left): nothing is read.
+  bool hidden_from_ai = 24;
+  int64 read_at = 25 [jstype = JS_NUMBER];
+  int64 created_at = 26 [jstype = JS_NUMBER];
+  // Added by the user rather than found by the scout.
+  bool added_by_owner = 27;
+}
+
+message KbArchSourceList {
+  // Unset while no machine is chosen.
+  KbIntelReader reader = 1;
+  // The machine reading the intelligence sources, unset while none is:
+  // the app suggests it as the reader.
+  KbIntelReader intel_reader = 2;
+  repeated string keywords = 3;
+  // The first added first.
+  repeated KbArchSource sources = 4;
+  int32 max_keywords = 5;
+}
+
+message GetArchSourcesRequest {}
+
+message GetArchSourcesResponse {
+  KbArchSourceList list = 1;
+}
+
+message AddArchSourceRequest {
+  KbArchSourceKind kind = 1;
+  string ref = 2;
+  string title = 3;
+  string op_id = 4;
+}
+
+message AddArchSourceResponse {
+  KbArchSourceList list = 1;
+}
+
+message OverrideArchSourceRequest {
+  int64 id = 1 [jstype = JS_NUMBER];
+  KbArchDecision decision = 2;
+  string op_id = 3;
+}
+
+message OverrideArchSourceResponse {
+  KbArchSourceList list = 1;
+}
+
+message SetArchReaderRequest {
+  // 0: no machine reads.
+  int64 machine_id = 1 [jstype = JS_NUMBER];
+  string op_id = 2;
+}
+
+message SetArchReaderResponse {
+  KbArchSourceList list = 1;
+}
+
+message SetArchKeywordsRequest {
+  repeated string keywords = 1;
+  string op_id = 2;
+}
+
+message SetArchKeywordsResponse {
+  KbArchSourceList list = 1;
+}
+
+enum KbArchItemKind {
+  KB_ARCH_ITEM_KIND_UNSPECIFIED = 0;
+  KB_ARCH_ITEM_KIND_PATTERN = 1;
+  KB_ARCH_ITEM_KIND_RELEASE = 2;
+  KB_ARCH_ITEM_KIND_CASE_STUDY = 3;
+  KB_ARCH_ITEM_KIND_DISCUSSION = 4;
+}
+
+message KbArchItem {
+  int64 id = 1 [jstype = JS_NUMBER];
+  KbArchItemKind kind = 2;
+  // "" with unreadable when they no longer open.
+  string title = 3;
+  string summary = 4;
+  bool unreadable = 5;
+  // The original article.
+  string primary_url = 6;
+  string primary_host = 7;
+  // The sources that mentioned it (at most 20 kept) and how many did.
+  repeated int64 source_ids = 8 [jstype = JS_NUMBER];
+  int32 source_count = 9;
+  int32 social_score = 10;
+  // 0 to 100.
+  int32 score = 11;
+  // Unix seconds.
+  int64 first_seen_at = 12 [jstype = JS_NUMBER];
+  int64 last_seen_at = 13 [jstype = JS_NUMBER];
+  // 0: unread.
+  int64 read_at = 14 [jstype = JS_NUMBER];
+}
+
+message ListArchItemsRequest {
+  // UNSPECIFIED: any.
+  KbArchItemKind kind = 1;
+  bool unread_only = 2;
+  // Items older than this id; 0 from the newest.
+  int64 before_id = 3 [jstype = JS_NUMBER];
+  // 0: 50; at most 200.
+  int32 limit = 4;
+}
+
+message ListArchItemsResponse {
+  repeated KbArchItem items = 1;
+}
+
+message MarkArchItemsReadRequest {
+  repeated int64 ids = 1 [jstype = JS_NUMBER];
+  // Every unread item; ids is then ignored.
+  bool all = 2;
+  string op_id = 3;
+}
+
+message MarkArchItemsReadResponse {
+  // How many items it marked.
+  int32 marked = 1;
+}
+
+message CountArchUnreadRequest {}
+
+message CountArchUnreadResponse {
+  int32 count = 1;
 }
 
 // How long a new secret link lasts.
