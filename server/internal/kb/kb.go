@@ -94,6 +94,9 @@ type Service struct {
 	// extract is the text extraction of stored files (EnableExtraction);
 	// nil keeps files without their text.
 	extract *extractor
+	// intel seals the security news texts and pushes hot news
+	// (EnableIntel); nil keeps no news.
+	intel *intelConfig
 }
 
 // New returns the knowledge base of tenantID, gated by the switch in the

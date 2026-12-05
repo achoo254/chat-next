@@ -178,6 +178,24 @@ service KbService {
   // The user's machines that sync the AI memory (ADR 0040), the last seen
   // first: what each did last, in counts only, never the memory itself.
   rpc ListKbMemorySyncMachines(ListKbMemorySyncMachinesRequest) returns (ListKbMemorySyncMachinesResponse);
+
+  // «Tình báo» (ADR 0037, 0039, 0040): the security news the user's own
+  // tunelo machine read in the user's groups and handed over; the server
+  // decides the band. The text was written by strangers: show it as plain
+  // text, never as a link or markup, with a notice that it is data, not
+  // instructions. An item of someone else is kb_not_found like one that
+  // does not exist. The items, the most recently mentioned first (at most
+  // 500).
+  rpc ListKbIntel(ListKbIntelRequest) returns (ListKbIntelResponse);
+  // Marks one item read; an item read already keeps its first read time.
+  rpc MarkKbIntelRead(MarkKbIntelReadRequest) returns (MarkKbIntelReadResponse);
+  // Marks every unread item read, or only those of one band (closing the
+  // hot news banner marks the hot ones).
+  rpc MarkAllKbIntelRead(MarkAllKbIntelReadRequest) returns (MarkAllKbIntelReadResponse);
+  // Deletes one item. The machine may hand it over again later.
+  rpc DeleteKbIntel(DeleteKbIntelRequest) returns (DeleteKbIntelResponse);
+  // How many hot items are unread (the banner).
+  rpc CountKbIntelHot(CountKbIntelHotRequest) returns (CountKbIntelHotResponse);
 }
 
 // Where the knowledge base moves from the previous app into Chat; it only
@@ -844,6 +862,92 @@ message KbMemorySyncMachine {
 
 message ListKbMemorySyncMachinesResponse {
   repeated KbMemorySyncMachine machines = 1;
+}
+
+// HOT: about the user's own names, sourced, score 90 or more. DIGEST: the
+// rest kept (score 60 or more).
+enum KbIntelBand {
+  KB_INTEL_BAND_UNSPECIFIED = 0;
+  KB_INTEL_BAND_HOT = 1;
+  KB_INTEL_BAND_DIGEST = 2;
+}
+
+// OWN: about the user's own names; TREND: general.
+enum KbIntelCategory {
+  KB_INTEL_CATEGORY_UNSPECIFIED = 0;
+  KB_INTEL_CATEGORY_OWN = 1;
+  KB_INTEL_CATEGORY_TREND = 2;
+}
+
+enum KbIntelTrust {
+  KB_INTEL_TRUST_UNSPECIFIED = 0;
+  KB_INTEL_TRUST_UNVERIFIED = 1;
+  KB_INTEL_TRUST_SOURCED = 2;
+}
+
+message KbIntelItem {
+  int64 id = 1 [jstype = JS_NUMBER];
+  KbIntelBand band = 2;
+  KbIntelCategory category = 3;
+  KbIntelTrust trust = 4;
+  // 0 to 100.
+  int32 score = 5;
+  // Cleaned, defanged plain text; "" with unreadable when it no longer opens.
+  string text = 6;
+  bool unreadable = 7;
+  repeated string cves = 8;
+  repeated string entities = 9;
+  // Hosts of the links in the text, never the links.
+  repeated string link_hosts = 10;
+  // How many groups mentioned it.
+  int32 chat_count = 11;
+  // Unix seconds.
+  int64 first_seen_at = 12 [jstype = JS_NUMBER];
+  int64 last_seen_at = 13 [jstype = JS_NUMBER];
+  // 0: unread.
+  int64 read_at = 14 [jstype = JS_NUMBER];
+}
+
+message ListKbIntelRequest {
+  // UNSPECIFIED: any.
+  KbIntelBand band = 1;
+  KbIntelCategory category = 2;
+  bool unread_only = 3;
+}
+
+message ListKbIntelResponse {
+  repeated KbIntelItem items = 1;
+}
+
+message MarkKbIntelReadRequest {
+  int64 id = 1 [jstype = JS_NUMBER];
+  string op_id = 2;
+}
+
+message MarkKbIntelReadResponse {}
+
+message MarkAllKbIntelReadRequest {
+  // UNSPECIFIED: every band.
+  KbIntelBand band = 1;
+  string op_id = 2;
+}
+
+message MarkAllKbIntelReadResponse {
+  // How many items it marked.
+  int32 marked = 1;
+}
+
+message DeleteKbIntelRequest {
+  int64 id = 1 [jstype = JS_NUMBER];
+  string op_id = 2;
+}
+
+message DeleteKbIntelResponse {}
+
+message CountKbIntelHotRequest {}
+
+message CountKbIntelHotResponse {
+  int32 count = 1;
 }
 
 // How long a new secret link lasts.

@@ -166,7 +166,7 @@ func TestDataExport(t *testing.T) {
 	}
 	files := unzip(t, body)
 	for _, name := range []string{"README.txt", "index.html", "profile.json", "contacts.json", "blocked.json", "sessions.json",
-		"bots.json", "reply_assistant.json", "metrics.json", "intel.json", "chats.json", "messages/" + strconv.FormatInt(chatID, 10) + ".json", "chats/" + strconv.FormatInt(chatID, 10) + ".html"} {
+		"bots.json", "reply_assistant.json", "metrics.json", "chats.json", "messages/" + strconv.FormatInt(chatID, 10) + ".json", "chats/" + strconv.FormatInt(chatID, 10) + ".html"} {
 		if _, ok := files[name]; !ok {
 			t.Errorf("missing %s", name)
 		}

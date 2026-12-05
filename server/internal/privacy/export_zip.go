@@ -38,7 +38,6 @@ import (
 //	bots.json               bots they own (never a token)
 //	reply_assistant.json    contact profiles, open items, reply analyses
 //	metrics.json            metric boards (ADR 0036), no secrets
-//	intel.json              security news (ADR 0040), texts opened
 //	                        and what they did with the drafts
 //	chats.json              every chat they are or were in
 //	messages/<chat>.json    the messages they sent there (saved chat:
@@ -424,9 +423,6 @@ func (w *exportWriter) write() error {
 	if err := w.writeMetrics(); err != nil {
 		return err
 	}
-	if err := w.writeIntel(); err != nil {
-		return err
-	}
 	for i := range chats {
 		n, err := w.writeMessagesJSON(&chats[i])
 		if err != nil {
@@ -467,14 +463,13 @@ func (w *exportWriter) writeReadme() error {
 		"bots.json: bot của bạn (không có token).",
 		"reply_assistant.json: hồ sơ Danh bạ Telegram/Zalo, việc còn mở, bản phân tích trả lời, nháp bạn đã dùng, cài đặt và lời dặn cho AI của từng chat.",
 		"metrics.json: bảng số liệu của bạn: bảng, nguồn (không có token webhook), mẫu đọc, chỉ số, giá trị và lần sửa, lệch giữa nguồn, cảnh báo, bản phân tích và đề xuất; mục đã đọc chỉ có tham chiếu tới tin, không có nội dung tin.",
-		"intel.json: tin an ninh mà máy tunelo của bạn đọc từ các nhóm của bạn và gửi về: bậc, độ tin, điểm, nội dung đã làm sạch, mã CVE, tên thực thể, tên miền liên kết, số nhóm nhắc tới, thời điểm thấy và đã xem.",
 		"chats.json: các chat bạn đang hoặc đã tham gia.",
 		"messages/<chat>.json và chats/<chat>.html: tin bạn đã gửi trong từng chat.",
 		"media/: file đính kèm tin bạn gửi (file vượt giới hạn dung lượng có included=false).",
 	}
 	// Only when the knowledge base is on: otherwise the export has no kb/.
 	if w.s.kb != nil {
-		lines = append(lines, "kb/: Knowledge Base của bạn: documents.json (thông tin bài, thẻ, liên kết, link chia sẻ, các phiên bản), documents/<bài>/v<số>.md (Markdown từng phiên bản), collections.json, pins.json, reading_progress.json, chat_ai_settings.json, files.json và files/ (tệp gốc, tệp vượt giới hạn dung lượng có included=false).")
+		lines = append(lines, "kb/: Knowledge Base của bạn: documents.json (thông tin bài, thẻ, liên kết, link chia sẻ, các phiên bản), documents/<bài>/v<số>.md (Markdown từng phiên bản), collections.json, pins.json, reading_progress.json, chat_ai_settings.json, intel.json (tin an ninh máy tunelo của bạn gửi về, nội dung đã mở), files.json và files/ (tệp gốc, tệp vượt giới hạn dung lượng có included=false).")
 	}
 	lines = append(lines,
 		"",

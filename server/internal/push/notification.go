@@ -388,12 +388,12 @@ func (s *Service) metricAlertNotification(n MetricAlertNotice, locale string) we
 }
 
 // KindIntelHot is Payload.Kind of the push telling the owner that hot
-// security news waits (ADR 0040, package intel). It is one general line
+// security news waits (ADR 0040, kb.AddIntel). It is one general line
 // and a link to the news page: never the news, a name or an indicator.
 const KindIntelHot = "intel_hot"
 
 // IntelHotPath is the page an intel_hot push opens.
-const IntelHotPath = "/intel"
+const IntelHotPath = "/kb/intel"
 
 // intelHotTTL is how long a push service keeps an intel_hot push: the news
 // stays on its page, a day-old push still helps.

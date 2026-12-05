@@ -68,8 +68,8 @@ type exportFile struct {
 // ExportAccount writes everything the account userID keeps in the knowledge
 // base into sink, all of one moment: its documents with their metadata, tags,
 // links and share links (never a token), every version's Markdown under
-// kb/documents/<id>/v<n>.md, its collections, pins, reading positions and
-// chat AI settings, and its original files under kb/files/ while the size
+// kb/documents/<id>/v<n>.md, its collections, pins, reading positions,
+// chat AI settings and security news (kb/intel.json, texts opened), and its original files under kb/files/ while the size
 // cap allows (kb/files.json lists every file). The trash is included. It
 // reads while the switch serves the owner (chat-read or chat, the hold
 // included); otherwise it fails with ErrClosed and the export goes without
@@ -88,6 +88,9 @@ func (s *Service) ExportAccount(ctx context.Context, userID int64, sink ExportSi
 			if _, err := w.Write(append(body, '\n')); err != nil {
 				return fmt.Errorf("kb: export %s: %w", p.name, err)
 			}
+		}
+		if err := s.exportIntel(ctx, tx, sc, sink); err != nil {
+			return err
 		}
 		if err := exportMarkdown(ctx, tx, sc, sink); err != nil {
 			return err

@@ -134,6 +134,19 @@ const (
 	// KbServiceListKbMemorySyncMachinesProcedure is the fully-qualified name of the KbService's
 	// ListKbMemorySyncMachines RPC.
 	KbServiceListKbMemorySyncMachinesProcedure = "/app.v1.KbService/ListKbMemorySyncMachines"
+	// KbServiceListKbIntelProcedure is the fully-qualified name of the KbService's ListKbIntel RPC.
+	KbServiceListKbIntelProcedure = "/app.v1.KbService/ListKbIntel"
+	// KbServiceMarkKbIntelReadProcedure is the fully-qualified name of the KbService's MarkKbIntelRead
+	// RPC.
+	KbServiceMarkKbIntelReadProcedure = "/app.v1.KbService/MarkKbIntelRead"
+	// KbServiceMarkAllKbIntelReadProcedure is the fully-qualified name of the KbService's
+	// MarkAllKbIntelRead RPC.
+	KbServiceMarkAllKbIntelReadProcedure = "/app.v1.KbService/MarkAllKbIntelRead"
+	// KbServiceDeleteKbIntelProcedure is the fully-qualified name of the KbService's DeleteKbIntel RPC.
+	KbServiceDeleteKbIntelProcedure = "/app.v1.KbService/DeleteKbIntel"
+	// KbServiceCountKbIntelHotProcedure is the fully-qualified name of the KbService's CountKbIntelHot
+	// RPC.
+	KbServiceCountKbIntelHotProcedure = "/app.v1.KbService/CountKbIntelHot"
 )
 
 // KbServiceClient is a client for the app.v1.KbService service.
@@ -266,6 +279,23 @@ type KbServiceClient interface {
 	// The user's machines that sync the AI memory (ADR 0040), the last seen
 	// first: what each did last, in counts only, never the memory itself.
 	ListKbMemorySyncMachines(context.Context, *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error)
+	// «Tình báo» (ADR 0037, 0039, 0040): the security news the user's own
+	// tunelo machine read in the user's groups and handed over; the server
+	// decides the band. The text was written by strangers: show it as plain
+	// text, never as a link or markup, with a notice that it is data, not
+	// instructions. An item of someone else is kb_not_found like one that
+	// does not exist. The items, the most recently mentioned first (at most
+	// 500).
+	ListKbIntel(context.Context, *connect.Request[v1.ListKbIntelRequest]) (*connect.Response[v1.ListKbIntelResponse], error)
+	// Marks one item read; an item read already keeps its first read time.
+	MarkKbIntelRead(context.Context, *connect.Request[v1.MarkKbIntelReadRequest]) (*connect.Response[v1.MarkKbIntelReadResponse], error)
+	// Marks every unread item read, or only those of one band (closing the
+	// hot news banner marks the hot ones).
+	MarkAllKbIntelRead(context.Context, *connect.Request[v1.MarkAllKbIntelReadRequest]) (*connect.Response[v1.MarkAllKbIntelReadResponse], error)
+	// Deletes one item. The machine may hand it over again later.
+	DeleteKbIntel(context.Context, *connect.Request[v1.DeleteKbIntelRequest]) (*connect.Response[v1.DeleteKbIntelResponse], error)
+	// How many hot items are unread (the banner).
+	CountKbIntelHot(context.Context, *connect.Request[v1.CountKbIntelHotRequest]) (*connect.Response[v1.CountKbIntelHotResponse], error)
 }
 
 // NewKbServiceClient constructs a client for the app.v1.KbService service. By default, it uses the
@@ -507,6 +537,36 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("ListKbMemorySyncMachines")),
 			connect.WithClientOptions(opts...),
 		),
+		listKbIntel: connect.NewClient[v1.ListKbIntelRequest, v1.ListKbIntelResponse](
+			httpClient,
+			baseURL+KbServiceListKbIntelProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("ListKbIntel")),
+			connect.WithClientOptions(opts...),
+		),
+		markKbIntelRead: connect.NewClient[v1.MarkKbIntelReadRequest, v1.MarkKbIntelReadResponse](
+			httpClient,
+			baseURL+KbServiceMarkKbIntelReadProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("MarkKbIntelRead")),
+			connect.WithClientOptions(opts...),
+		),
+		markAllKbIntelRead: connect.NewClient[v1.MarkAllKbIntelReadRequest, v1.MarkAllKbIntelReadResponse](
+			httpClient,
+			baseURL+KbServiceMarkAllKbIntelReadProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("MarkAllKbIntelRead")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteKbIntel: connect.NewClient[v1.DeleteKbIntelRequest, v1.DeleteKbIntelResponse](
+			httpClient,
+			baseURL+KbServiceDeleteKbIntelProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("DeleteKbIntel")),
+			connect.WithClientOptions(opts...),
+		),
+		countKbIntelHot: connect.NewClient[v1.CountKbIntelHotRequest, v1.CountKbIntelHotResponse](
+			httpClient,
+			baseURL+KbServiceCountKbIntelHotProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("CountKbIntelHot")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -550,6 +610,11 @@ type kbServiceClient struct {
 	undoKbMemory                *connect.Client[v1.UndoKbMemoryRequest, v1.UndoKbMemoryResponse]
 	forgetKbMemory              *connect.Client[v1.ForgetKbMemoryRequest, v1.ForgetKbMemoryResponse]
 	listKbMemorySyncMachines    *connect.Client[v1.ListKbMemorySyncMachinesRequest, v1.ListKbMemorySyncMachinesResponse]
+	listKbIntel                 *connect.Client[v1.ListKbIntelRequest, v1.ListKbIntelResponse]
+	markKbIntelRead             *connect.Client[v1.MarkKbIntelReadRequest, v1.MarkKbIntelReadResponse]
+	markAllKbIntelRead          *connect.Client[v1.MarkAllKbIntelReadRequest, v1.MarkAllKbIntelReadResponse]
+	deleteKbIntel               *connect.Client[v1.DeleteKbIntelRequest, v1.DeleteKbIntelResponse]
+	countKbIntelHot             *connect.Client[v1.CountKbIntelHotRequest, v1.CountKbIntelHotResponse]
 }
 
 // GetKbStatus calls app.v1.KbService.GetKbStatus.
@@ -742,6 +807,31 @@ func (c *kbServiceClient) ListKbMemorySyncMachines(ctx context.Context, req *con
 	return c.listKbMemorySyncMachines.CallUnary(ctx, req)
 }
 
+// ListKbIntel calls app.v1.KbService.ListKbIntel.
+func (c *kbServiceClient) ListKbIntel(ctx context.Context, req *connect.Request[v1.ListKbIntelRequest]) (*connect.Response[v1.ListKbIntelResponse], error) {
+	return c.listKbIntel.CallUnary(ctx, req)
+}
+
+// MarkKbIntelRead calls app.v1.KbService.MarkKbIntelRead.
+func (c *kbServiceClient) MarkKbIntelRead(ctx context.Context, req *connect.Request[v1.MarkKbIntelReadRequest]) (*connect.Response[v1.MarkKbIntelReadResponse], error) {
+	return c.markKbIntelRead.CallUnary(ctx, req)
+}
+
+// MarkAllKbIntelRead calls app.v1.KbService.MarkAllKbIntelRead.
+func (c *kbServiceClient) MarkAllKbIntelRead(ctx context.Context, req *connect.Request[v1.MarkAllKbIntelReadRequest]) (*connect.Response[v1.MarkAllKbIntelReadResponse], error) {
+	return c.markAllKbIntelRead.CallUnary(ctx, req)
+}
+
+// DeleteKbIntel calls app.v1.KbService.DeleteKbIntel.
+func (c *kbServiceClient) DeleteKbIntel(ctx context.Context, req *connect.Request[v1.DeleteKbIntelRequest]) (*connect.Response[v1.DeleteKbIntelResponse], error) {
+	return c.deleteKbIntel.CallUnary(ctx, req)
+}
+
+// CountKbIntelHot calls app.v1.KbService.CountKbIntelHot.
+func (c *kbServiceClient) CountKbIntelHot(ctx context.Context, req *connect.Request[v1.CountKbIntelHotRequest]) (*connect.Response[v1.CountKbIntelHotResponse], error) {
+	return c.countKbIntelHot.CallUnary(ctx, req)
+}
+
 // KbServiceHandler is an implementation of the app.v1.KbService service.
 type KbServiceHandler interface {
 	// The switch as this user sees it: whether the knowledge base reads and
@@ -872,6 +962,23 @@ type KbServiceHandler interface {
 	// The user's machines that sync the AI memory (ADR 0040), the last seen
 	// first: what each did last, in counts only, never the memory itself.
 	ListKbMemorySyncMachines(context.Context, *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error)
+	// «Tình báo» (ADR 0037, 0039, 0040): the security news the user's own
+	// tunelo machine read in the user's groups and handed over; the server
+	// decides the band. The text was written by strangers: show it as plain
+	// text, never as a link or markup, with a notice that it is data, not
+	// instructions. An item of someone else is kb_not_found like one that
+	// does not exist. The items, the most recently mentioned first (at most
+	// 500).
+	ListKbIntel(context.Context, *connect.Request[v1.ListKbIntelRequest]) (*connect.Response[v1.ListKbIntelResponse], error)
+	// Marks one item read; an item read already keeps its first read time.
+	MarkKbIntelRead(context.Context, *connect.Request[v1.MarkKbIntelReadRequest]) (*connect.Response[v1.MarkKbIntelReadResponse], error)
+	// Marks every unread item read, or only those of one band (closing the
+	// hot news banner marks the hot ones).
+	MarkAllKbIntelRead(context.Context, *connect.Request[v1.MarkAllKbIntelReadRequest]) (*connect.Response[v1.MarkAllKbIntelReadResponse], error)
+	// Deletes one item. The machine may hand it over again later.
+	DeleteKbIntel(context.Context, *connect.Request[v1.DeleteKbIntelRequest]) (*connect.Response[v1.DeleteKbIntelResponse], error)
+	// How many hot items are unread (the banner).
+	CountKbIntelHot(context.Context, *connect.Request[v1.CountKbIntelHotRequest]) (*connect.Response[v1.CountKbIntelHotResponse], error)
 }
 
 // NewKbServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -1109,6 +1216,36 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("ListKbMemorySyncMachines")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceListKbIntelHandler := connect.NewUnaryHandler(
+		KbServiceListKbIntelProcedure,
+		svc.ListKbIntel,
+		connect.WithSchema(kbServiceMethods.ByName("ListKbIntel")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceMarkKbIntelReadHandler := connect.NewUnaryHandler(
+		KbServiceMarkKbIntelReadProcedure,
+		svc.MarkKbIntelRead,
+		connect.WithSchema(kbServiceMethods.ByName("MarkKbIntelRead")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceMarkAllKbIntelReadHandler := connect.NewUnaryHandler(
+		KbServiceMarkAllKbIntelReadProcedure,
+		svc.MarkAllKbIntelRead,
+		connect.WithSchema(kbServiceMethods.ByName("MarkAllKbIntelRead")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceDeleteKbIntelHandler := connect.NewUnaryHandler(
+		KbServiceDeleteKbIntelProcedure,
+		svc.DeleteKbIntel,
+		connect.WithSchema(kbServiceMethods.ByName("DeleteKbIntel")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceCountKbIntelHotHandler := connect.NewUnaryHandler(
+		KbServiceCountKbIntelHotProcedure,
+		svc.CountKbIntelHot,
+		connect.WithSchema(kbServiceMethods.ByName("CountKbIntelHot")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.KbService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case KbServiceGetKbStatusProcedure:
@@ -1187,6 +1324,16 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceForgetKbMemoryHandler.ServeHTTP(w, r)
 		case KbServiceListKbMemorySyncMachinesProcedure:
 			kbServiceListKbMemorySyncMachinesHandler.ServeHTTP(w, r)
+		case KbServiceListKbIntelProcedure:
+			kbServiceListKbIntelHandler.ServeHTTP(w, r)
+		case KbServiceMarkKbIntelReadProcedure:
+			kbServiceMarkKbIntelReadHandler.ServeHTTP(w, r)
+		case KbServiceMarkAllKbIntelReadProcedure:
+			kbServiceMarkAllKbIntelReadHandler.ServeHTTP(w, r)
+		case KbServiceDeleteKbIntelProcedure:
+			kbServiceDeleteKbIntelHandler.ServeHTTP(w, r)
+		case KbServiceCountKbIntelHotProcedure:
+			kbServiceCountKbIntelHotHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1346,4 +1493,24 @@ func (UnimplementedKbServiceHandler) ForgetKbMemory(context.Context, *connect.Re
 
 func (UnimplementedKbServiceHandler) ListKbMemorySyncMachines(context.Context, *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbMemorySyncMachines is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) ListKbIntel(context.Context, *connect.Request[v1.ListKbIntelRequest]) (*connect.Response[v1.ListKbIntelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbIntel is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) MarkKbIntelRead(context.Context, *connect.Request[v1.MarkKbIntelReadRequest]) (*connect.Response[v1.MarkKbIntelReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.MarkKbIntelRead is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) MarkAllKbIntelRead(context.Context, *connect.Request[v1.MarkAllKbIntelReadRequest]) (*connect.Response[v1.MarkAllKbIntelReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.MarkAllKbIntelRead is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) DeleteKbIntel(context.Context, *connect.Request[v1.DeleteKbIntelRequest]) (*connect.Response[v1.DeleteKbIntelResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.DeleteKbIntel is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) CountKbIntelHot(context.Context, *connect.Request[v1.CountKbIntelHotRequest]) (*connect.Response[v1.CountKbIntelHotResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.CountKbIntelHot is not implemented"))
 }

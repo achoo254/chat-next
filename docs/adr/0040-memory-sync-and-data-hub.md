@@ -31,10 +31,18 @@ trí nhớ, nguồn số liệu, nguồn tình báo); các menu như Kinh doanh 
 - **Lọc trước khi rời máy:** máy không gửi mục giống hồ sơ sự cố (tin điều tra tấn công, IOC). Máy chủ vẫn chặn bí mật và số giấy tờ như mọi lần ghi trí nhớ.
 - **Không ghi trí nhớ vào thư mục repo.** Với Codex và Antigravity, máy dựng trí nhớ vào thư mục dữ liệu của tunelo và chỉ thêm một khối có dấu mở, đóng
   vào file hướng dẫn chung của người dùng (`~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`), không đụng phần ngoài khối.
+- **Tin tình báo nằm trong Knowledge** (quyết định của chủ 05/12/2026, thay quyết định trước đó giữ tin tình báo trong một module và bảng riêng của Chat):
+  tin an ninh mà máy tunelo đọc từ nhóm ([ADR 0037](./0037-threat-intel-reader.md), [ADR 0039](./0039-threat-intel-ai-triage.md)) nằm ở bảng
+  `kb.intel_items` (migration KB `0014`), theo luật của Knowledge: ghi qua cổng chuyển trạng thái của KB, đọc theo chủ, `op_id` cho mọi lệnh ghi, xoá cùng
+  tài khoản và khôi phục KB, có trong `kb/intel.json` của bản xuất. Văn bản (của người lạ) niêm phong bằng `sealbox`, gắn chủ và mã tin của máy.
+  Công cụ MCP là `kb_intel_add_items` (`kb:write`, chỉ bộ đọc tin của máy) và `kb_intel_list`, `kb_intel_get`, `kb_intel_triage_guide` (`kb:read`);
+  web đọc qua `KbService` (`ListKbIntel`, `MarkKbIntelRead`, `MarkAllKbIntelRead`, `DeleteKbIntel`, `CountKbIntelHot`) ở trang `/kb/intel`. Không
+  có cờ riêng: tin tình báo bật cùng Knowledge (`KB_ENABLED`). Máy chủ tự quyết bậc như ADR 0037; tin nóng báo một lần bằng Web Push chung, không kèm
+  nội dung.
 
 ## Hệ quả
 
-- Xoá tài khoản và khôi phục KB xoá luôn hai bảng mới. Bản sao lưu KB cũ không có chúng (migration `0013`).
+- Xoá tài khoản và khôi phục KB xoá luôn hai bảng mới. Bản sao lưu KB cũ không có chúng (migration `0013`); tương tự `kb.intel_items` (migration `0014`).
 - Máy tunelo cũ không có đồng bộ trí nhớ; máy chủ cũ không hiểu `repo`, `machine` nên máy mới dừng đồng bộ khi gặp máy chủ cũ.
 - Đổi phạm vi bằng tay trên trang Trí nhớ là đổi nhãn như mọi tài liệu.
 

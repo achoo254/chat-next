@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"app.local/server/internal/auth"
-	"app.local/server/internal/intel"
 	"app.local/server/internal/kb"
 	"app.local/server/internal/metrics"
 	"app.local/server/internal/ratelimit"
@@ -66,10 +65,7 @@ type Config struct {
 	// Metrics are the metric boards (nil while METRICS_ENABLED is off: no
 	// metrics_ tool); their read-only tools need chat:read.
 	Metrics *metrics.Service
-	// Intel is the security news (nil while INTEL_ENABLED is off: no
-	// intel_ tool). Its tools need kb:read or kb:write, like the kb_ ones.
-	Intel  *intel.Service
-	Logger *slog.Logger
+	Logger  *slog.Logger
 }
 
 // Handler serves /mcp and its Protected Resource Metadata.

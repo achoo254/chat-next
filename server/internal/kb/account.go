@@ -127,6 +127,7 @@ func deleteAccountData(ctx context.Context, tx pgx.Tx, tenantID string, userID i
 		`DELETE FROM kb.memory_settings WHERE user_id = $1`,
 		`DELETE FROM kb.memory_sync_machines WHERE user_id = $1`,
 		`DELETE FROM kb.memory_sync_lease WHERE user_id = $1`,
+		`DELETE FROM kb.intel_items WHERE owner_id = $1`,
 		`DELETE FROM kb.operations WHERE user_id = $1`,
 		`DELETE FROM kb.share_links WHERE created_by = $1`,
 	} {
@@ -155,6 +156,7 @@ var voidUserColumns = []struct{ table, column string }{
 	{"chat_ai_snapshots", "user_id"},
 	{"memory_undos", "user_id"},
 	{"memory_settings", "user_id"},
+	{"intel_items", "owner_id"},
 	{"operations", "user_id"},
 	{"share_links", "created_by"},
 }

@@ -25,11 +25,14 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // state of the switch. The memory check (ReviewMemoryForAI,
 // ApplyMemoryReview) reads and changes only topics AI may read.
 // ReportMemorySync records counts of a machine's memory sync and reads
-// nothing back but its lease.
+// nothing back but its lease. AddIntel, ListIntel and GetIntel keep and
+// read the owner's security news, which is not a document and has no
+// hidden from AI rule: the owner's machine hands it over to be read by AI.
 var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices",
 	"ListForAI", "CollectionsForAI", "MemoryForAI", "CreateForAI", "EditForAI", "SetTagsForAI", "MoveForAI",
 	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status", "CreatedForAI", "EditedForAI",
-	"ReviewMemoryForAI", "ApplyMemoryReview", "CandidatesForAI", "PassagesForAI", "MeaningHitsForAI", "ReportMemorySync"}
+	"ReviewMemoryForAI", "ApplyMemoryReview", "CandidatesForAI", "PassagesForAI", "MeaningHitsForAI", "ReportMemorySync",
+	"AddIntel", "ListIntel", "GetIntel"}
 
 // No package on a path to AI reads the knowledge base around the hidden
 // from AI rule: it either does not use package kb, or calls only aiReads.

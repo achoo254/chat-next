@@ -2,9 +2,9 @@ package api_test
 
 import (
 	"testing"
-	"time"
 
 	appv1 "app.local/server/gen/app/v1"
+	"app.local/server/internal/kb"
 	"connectrpc.com/connect"
 )
 
@@ -68,26 +68,30 @@ func TestKBMemorySyncMachines(t *testing.T) {
 	if err != nil || len(empty.Msg.GetMachines()) != 0 {
 		t.Fatalf("no machine yet: %v %v", empty, err)
 	}
-	now := time.Now().Truncate(time.Second)
-	if _, err := ke.store.Pool().Exec(ctx, `
-		INSERT INTO kb.memory_sync_machines (user_id, machine, tools, seen_at, harvested_at, harvested, error)
-		VALUES ($1, 'mac-mini', '{claude,codex}', $2, $2, 4, 'render_failed'), ($1, 'pc', '{claude}', $3, NULL, 0, NULL)`,
-		owner.userID, now.Add(-time.Hour), now); err != nil {
+	// The machines report through package kb, as the MCP tool does.
+	svc, err := kb.New(ke.store.Pool(), tenantID, ke.statePath)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ke.store.Pool().Exec(ctx, `INSERT INTO kb.memory_sync_lease (user_id, machine, until) VALUES ($1, 'pc', $2)`,
-		owner.userID, now.Add(10*time.Minute)); err != nil {
+	me := kb.Viewer{UserID: owner.userID}
+	if _, err := svc.ReportMemorySync(ctx, me, kb.MemorySyncReport{Machine: "mac-mini", Tools: []string{"claude", "codex"}, Stage: kb.SyncHarvest, Count: 4}); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := svc.ReportMemorySync(ctx, me, kb.MemorySyncReport{Machine: "mac-mini", Stage: kb.SyncRender, Error: "render_failed"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := svc.ReportMemorySync(ctx, me, kb.MemorySyncReport{Machine: "pc", Tools: []string{"claude"}, Stage: kb.SyncSeen, WantLease: true}); err != nil || !got.Lease {
+		t.Fatalf("lease %+v %v", got, err)
 	}
 	resp, err := owner.kb.ListKbMemorySyncMachines(ctx, connect.NewRequest(&appv1.ListKbMemorySyncMachinesRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ms := resp.Msg.GetMachines()
-	if len(ms) != 2 || ms[0].GetMachine() != "pc" || !ms[0].GetLease() || ms[0].GetHarvestedAt() != 0 || ms[0].GetSeenAt() != now.Unix() {
+	if len(ms) != 2 || ms[0].GetMachine() != "pc" || !ms[0].GetLease() || ms[0].GetHarvestedAt() != 0 || ms[0].GetSeenAt() == 0 {
 		t.Fatalf("machines %v", ms)
 	}
-	if m := ms[1]; m.GetMachine() != "mac-mini" || m.GetLease() || m.GetHarvested() != 4 || m.GetHarvestedAt() != now.Add(-time.Hour).Unix() ||
+	if m := ms[1]; m.GetMachine() != "mac-mini" || m.GetLease() || m.GetHarvested() != 4 || m.GetHarvestedAt() == 0 || m.GetRenderedAt() == 0 ||
 		m.GetError() != "render_failed" || len(m.GetTools()) != 2 {
 		t.Fatalf("mac-mini %v", m)
 	}

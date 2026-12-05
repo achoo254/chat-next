@@ -16,7 +16,7 @@ const (
 	purgeEvery = 24 * time.Hour
 )
 
-// RunHousekeeping runs PurgeExpired and the privacy log trim once a day, and IndexStale and
+// RunHousekeeping runs PurgeExpired and the privacy log trim once a day, and IndexStale, the security news prune and
 // CollectObjects every ten minutes, until ctx ends. While the switch refuses them (any state but
 // chat, or the hold) it only notes that at debug level and tries again.
 func (s *Service) RunHousekeeping(ctx context.Context, logger *slog.Logger) {
@@ -70,6 +70,7 @@ func (s *Service) housekeep(ctx context.Context, logger *slog.Logger, lastPurge 
 		return now
 	}
 	s.indexStale(ctx, logger)
+	s.pruneIntelRound(ctx, logger)
 	n, err := s.CollectObjects(ctx)
 	switch {
 	case errors.Is(err, ErrClosed):
@@ -82,6 +83,21 @@ func (s *Service) housekeep(ctx context.Context, logger *slog.Logger, lastPurge 
 		logger.Info("knowledge base objects deleted", "objects", n)
 	}
 	return lastPurge
+}
+
+// pruneIntelRound drops the security news past IntelKeepFor.
+func (s *Service) pruneIntelRound(ctx context.Context, logger *slog.Logger) {
+	n, err := s.pruneIntel(ctx)
+	switch {
+	case errors.Is(err, ErrClosed):
+		logger.Debug("knowledge base security news prune skipped: closed", "err", err)
+	case err != nil:
+		if ctx.Err() == nil {
+			logger.Error("knowledge base security news prune failed", "err", err)
+		}
+	case n > 0:
+		logger.Info("knowledge base security news pruned", "items", n)
+	}
 }
 
 // indexStale indexes, batch by batch, the documents whose index is missing

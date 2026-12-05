@@ -9,7 +9,7 @@ import (
 	"app.local/server/internal/botupdates"
 	"app.local/server/internal/bridge"
 	"app.local/server/internal/config"
-	"app.local/server/internal/intel"
+	"app.local/server/internal/kb"
 	"app.local/server/internal/metrics"
 	"app.local/server/internal/sealbox"
 	"app.local/server/internal/store"
@@ -46,7 +46,7 @@ func reseal(ctx context.Context, cfg config.Config, logger *slog.Logger) (unread
 			return metrics.ResealWebhookTokens(ctx, st.Pool(), cfg.SessionKey, cfg.SessionKeyPrevious)
 		}},
 		{"security news texts", func() (sealbox.Count, error) {
-			return intel.ResealTexts(ctx, st.Pool(), cfg.SessionKey, cfg.SessionKeyPrevious)
+			return kb.ResealIntelTexts(ctx, st.Pool(), cfg.SessionKey, cfg.SessionKeyPrevious)
 		}},
 	} {
 		n, err := part.run()

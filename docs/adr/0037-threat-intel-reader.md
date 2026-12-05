@@ -32,4 +32,4 @@ chỗ riêng tư, mà không để người lạ viết chỉ dẫn vào AI củ
 - Chủ không dùng được cùng lúc công cụ Hành Trình cho AI và việc gửi tin trên cùng một máy (hai mức loại trừ nhau); đây là cái giá của việc
   loại cửa tiêm chỉ dẫn.
 - Muốn thêm nền tảng ngoài Telegram phải mở một ADR mới. AI đọc tin ngược lại để đề xuất: [ADR 0039](./0039-threat-intel-ai-triage.md).
-- Từ ADR 0040 / 05/12/2026: tin lưu trong Chat, module `intel` (schema `intel`, tool MCP `intel_add_items` scope `kb:write`, bật bằng `INTEL_ENABLED`); phần Hành Trình ở trên là lịch sử.
+- Từ ADR 0040 / 05/12/2026: tin lưu trong Knowledge của Chat (`kb.intel_items`, tool MCP `kb_intel_add_items` scope `kb:write`, bật cùng `KB_ENABLED`); phần Hành Trình ở trên là lịch sử.

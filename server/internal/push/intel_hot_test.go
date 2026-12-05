@@ -32,7 +32,7 @@ func TestNotifyIntelHot(t *testing.T) {
 			t.Fatalf("%d pushes", len(got))
 		}
 		p := payloadOf(t, got[0], c.target)
-		want := Payload{Kind: KindIntelHot, Title: appName, Body: c.body, Tag: "intel-hot", URL: "/intel", Timestamp: 1000}
+		want := Payload{Kind: KindIntelHot, Title: appName, Body: c.body, Tag: "intel-hot", URL: "/kb/intel", Timestamp: 1000}
 		if p != want {
 			t.Fatalf("payload %+v", p)
 		}

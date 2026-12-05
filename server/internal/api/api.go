@@ -42,7 +42,6 @@ import (
 	"app.local/server/internal/config"
 	"app.local/server/internal/gateway"
 	"app.local/server/internal/hooks"
-	"app.local/server/internal/intel"
 	"app.local/server/internal/kb"
 	"app.local/server/internal/kb/share"
 	"app.local/server/internal/kbmeaning"
@@ -222,13 +221,6 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 			return nil, err
 		}
 	}
-	intelSvc, err := newIntel(cfg, st, logger)
-	if err != nil {
-		return nil, err
-	}
-	if intelSvc != nil {
-		intelSvc.SetHotNotifier(pushSvc)
-	}
 	chatSvc.SetCommitObserver(func() {
 		botUpdates.Kick()
 		pushSvc.Kick()
@@ -266,6 +258,12 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	if kbSvc != nil {
 		chatSvc.SetAIChoiceKeeper(kbSvc)
+		// The security news lives in the knowledge base (ADR 0040): its texts are sealed with the session key, and
+		// hot news is pushed as one general line.
+		if err := kbSvc.EnableIntel(kb.IntelConfig{SessionKey: cfg.SessionKey, SessionKeyPrevious: cfg.SessionKeyPrevious,
+			Notifier: intelPush{pushSvc}}); err != nil {
+			return nil, err
+		}
 	}
 	privacySvc, err := newPrivacy(cfg, st, chatSvc, sessions, botAdmin, mediaSvc, kbSvc, logger)
 	if err != nil {
@@ -311,7 +309,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		Bots: botAdmin, BotUpdates: botUpdates, MiniApp: miniAppSigner, Push: pushSvc, Privacy: privacySvc, Feedback: feedback, Announcer: announcer, TakedownNotifier: takedowns, TenantID: cfg.TenantID,
 		TenantName: cfg.TenantDomain, Logger: logger, KeyProofs: keyProofs, MachineGrants: grants, Bridge: bridgeEngine, Replies: replies,
 		KB: kbSvc, KBMeaning: kbMeaning, KBTransfers: kbTransfers, KBOfficeOrigin: cfg.KBOfficeOrigin, KBShareOrigin: cfg.KBShareOrigin,
-		Metrics: metricsSvc, Intel: intelSvc,
+		Metrics: metricsSvc,
 	}
 	rpcHandler, err := rpc.NewHandler(rpcDeps)
 	if err != nil {
@@ -364,7 +362,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
-	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), kbSvc, metricsSvc, intelSvc, logger)
+	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), kbSvc, metricsSvc, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -475,9 +473,6 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if metricsSvc != nil {
 		loops = append(loops, func(ctx context.Context) { metricsSvc.RunSources(ctx, chatSvc, logger.With("component", "metrics")) })
 	}
-	if intelSvc != nil {
-		loops = append(loops, intelSvc.Run)
-	}
 	if kbSvc != nil {
 		kbLogger := logger.With("component", "kb")
 		loops = append(loops, func(ctx context.Context) { kbSvc.RunHousekeeping(ctx, kbLogger) },
@@ -523,7 +518,7 @@ func newWatcher(cfg config.Config, st *store.Store, chatSvc *chat.Service, hookS
 // CHAT_PUBLIC_URL + /mcp, the audience of the IdP access tokens it takes.
 // kbSvc (nil while KB_ENABLED is off) adds the knowledge base tools.
 func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Origins, limiter ratelimit.Limiter,
-	services *rpc.InProcess, kbSvc *kb.Service, metricsSvc *metrics.Service, intelSvc *intel.Service, logger *slog.Logger,
+	services *rpc.InProcess, kbSvc *kb.Service, metricsSvc *metrics.Service, logger *slog.Logger,
 ) (*chatmcp.Handler, error) {
 	names, err := brand.Load()
 	if err != nil {
@@ -533,7 +528,7 @@ func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Ori
 		Resource: cfg.PublicOrigin() + "/mcp", Issuer: cfg.OIDCIssuer, ResourceName: names.AppName + " MCP",
 		TenantID: cfg.TenantID, IdP: idp, Store: st, Services: services, Limiter: limiter,
 		AllowOrigin: origins.Allowed, SessionKey: cfg.SessionKey, Operators: cfg.OperatorUserIDs,
-		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, KB: kbSvc, Metrics: metricsSvc, Intel: intelSvc, Logger: logger.With("component", "mcp"),
+		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, KB: kbSvc, Metrics: metricsSvc, Logger: logger.With("component", "mcp"),
 	})
 }
 
@@ -603,23 +598,12 @@ func newMetrics(cfg config.Config, st *store.Store, logger *slog.Logger) (*metri
 	return svc, nil
 }
 
-// newIntel sets up the security news when INTEL_ENABLED is set (nil
-// otherwise), open to the accounts of INTEL_OWNER_IDS only.
-func newIntel(cfg config.Config, st *store.Store, logger *slog.Logger) (*intel.Service, error) {
-	if !cfg.IntelEnabled {
-		return nil, nil
-	}
-	svc, err := intel.New(st.Pool(), intel.Config{Owners: cfg.IntelOwnerIDs, SessionKey: cfg.SessionKey, SessionKeyPrevious: cfg.SessionKeyPrevious},
-		logger.With("component", "intel"))
-	if err != nil {
-		return nil, err
-	}
-	if len(cfg.IntelOwnerIDs) == 0 {
-		logger.Warn("security news is on but INTEL_OWNER_IDS is empty: nobody can use it")
-	} else {
-		logger.Info("security news", "owners", len(cfg.IntelOwnerIDs))
-	}
-	return svc, nil
+// intelPush pushes "hot security news waits" for the knowledge base: one general line, never the news.
+type intelPush struct{ push *push.Service }
+
+func (p intelPush) NotifyIntelHot(ctx context.Context, userID int64) error {
+	_, err := p.push.NotifyIntelHot(ctx, userID, push.IntelHotNotice{})
+	return err
 }
 
 // newKB sets up the knowledge base when KB_ENABLED is set (nil otherwise):

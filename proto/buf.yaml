@@ -12,8 +12,11 @@ breaking:
   # Removed on purpose: the per-account Zalo send switch (Zalo is two-way on connect, like Telegram) and
   # People (linking users into one person, ADR 0025); a machine's saved web passwords and
   # whole-screen control (numbers and names reserved in remote.proto). Drop these entries once the release that removes
-  # them is the baseline.
+  # them is the baseline. app/v1/intel.proto (IntelService) never shipped: the security news moved into KbService
+  # before any release (ADR 0040).
   ignore_only:
+    FILE_NO_DELETE:
+      - app/v1/intel.proto
     FIELD_NO_DELETE:
       - app/v1/bridge.proto
       - app/v1/updates.proto

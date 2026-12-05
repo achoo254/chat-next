@@ -15,7 +15,6 @@ import (
 	"app.local/server/internal/bridge/engine"
 	"app.local/server/internal/chat"
 	"app.local/server/internal/hooks"
-	"app.local/server/internal/intel"
 	"app.local/server/internal/kb"
 	"app.local/server/internal/kbmeaning"
 	"app.local/server/internal/keyproof"
@@ -99,10 +98,6 @@ type Deps struct {
 	// Metrics holds the metric boards; nil when METRICS_ENABLED is off
 	// (MetricsService then answers metrics_disabled).
 	Metrics *metrics.Service
-
-	// Intel holds the security news; nil when INTEL_ENABLED is off
-	// (IntelService then answers intel_disabled).
-	Intel *intel.Service
 }
 
 // compressMinBytes: smaller answers go out uncompressed.
@@ -111,7 +106,7 @@ const compressMinBytes = 1024
 // NewHandler returns the Connect handler for AuthService, UsersService,
 // ConfigService, ChatsService, MessagesService, UpdatesService,
 // ModerationService, IntegrationsService, MediaService, SearchService,
-// BotsService, BotAdminService, PushService, FeedbackService, PrivacyService, MachinesService, AgentProjectsService, AdvisorService, BridgeService, ReplyAssistantService, KbService, MetricsService and IntelService. Every call passes the Origin check, the id-contract check
+// BotsService, BotAdminService, PushService, FeedbackService, PrivacyService, MachinesService, AgentProjectsService, AdvisorService, BridgeService, ReplyAssistantService, KbService and MetricsService. Every call passes the Origin check, the id-contract check
 // on request and response, and (except public procedures) the session check.
 func NewHandler(d Deps) (http.Handler, error) {
 	if d.Chat == nil || d.Hooks == nil || d.Bots == nil || d.BotUpdates == nil || d.MiniApp == nil || d.Push == nil || d.Privacy == nil || d.SignIn == nil {
@@ -170,7 +165,6 @@ func NewHandler(d Deps) (http.Handler, error) {
 	mux.Handle(appv1connect.NewBridgeServiceHandler(&bridgeService{engine: d.Bridge, logger: d.Logger}, opts...))
 	mux.Handle(appv1connect.NewKbServiceHandler(&kbService{kb: d.KB, meaning: d.KBMeaning, transfers: d.KBTransfers, officeOrigin: d.KBOfficeOrigin, shareOrigin: d.KBShareOrigin, logger: d.Logger}, opts...))
 	mux.Handle(appv1connect.NewMetricsServiceHandler(&metricsService{metrics: d.Metrics, logger: d.Logger}, opts...))
-	mux.Handle(appv1connect.NewIntelServiceHandler(&intelService{intel: d.Intel, logger: d.Logger}, opts...))
 	if d.Replies != nil {
 		mux.Handle(appv1connect.NewReplyAssistantServiceHandler(&replyAssistantService{replies: d.Replies, logger: d.Logger}, opts...))
 	}
