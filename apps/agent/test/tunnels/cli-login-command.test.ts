@@ -31,7 +31,7 @@ vi.mock("@tunelo/client", async (importOriginal) => ({
 vi.mock("../../src/identity/agent-login.ts", async () => {
 	const { agentAppsFor, appResources: resourcesOf } = await import("../../src/identity/session.ts");
 	return {
-		startAgentAuthorization: async (_e: unknown, issuer: string, _name: string, level: "off" | "on" | "money") => {
+		startAgentAuthorization: async (_e: unknown, issuer: string, _name: string, level: "off" | "on") => {
 			const resources = resourcesOf(issuer);
 			state.resources.push(...agentAppsFor(level).map((app) => resources[app]));
 			return { deviceCode: "dc", verificationUri: "https://idp.test/device", verificationUriComplete: state.complete, userCode: "ABCD", expiresIn: 600, interval: 5 };
@@ -183,12 +183,12 @@ describe("tunelo login --server", () => {
 
 	test("Hành Trình turned on for the machine: the sign-in asks for it and the session covers it", async () => {
 		const { ConfigStore } = await import("../../src/config.ts");
-		new ConfigStore(dir).update((c) => (c.hanhtrinhAccess = "money"));
+		new ConfigStore(dir).update((c) => (c.hanhtrinhAccess = "on"));
 		await login("--force");
 		expect(state.resources).toContain("https://hanhtrinh.hoandat.com/mcp");
 		expect(identitySession(dir).covers("hanhtrinh")).toBe(true);
 		const printed = vi.mocked(console.log).mock.calls.map((c) => String(c[0]));
-		expect(printed).toContain("  Approve this machine in the browser (Tunelo, Chat and its Knowledge Base, Localman, Hành Trình with income and salary):");
+		expect(printed).toContain("  Approve this machine in the browser (Tunelo, Chat and its Knowledge Base, Localman, Hành Trình with income, salary and security news):");
 	});
 
 	test("--force signs in again even for the same server", async () => {

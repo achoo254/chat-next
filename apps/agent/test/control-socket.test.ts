@@ -314,8 +314,8 @@ describe("control socket", () => {
       expect(await call("POST", "/local-forward/blocked", { ports: [8080], blocked: true })).toMatchObject({ blockedPorts: [8080] });
       expect(await call("POST", "/local-forward/blocked", { ports: [70000], blocked: true })).toMatchObject({ error: expect.any(String) });
       expect(await call("GET", "/hanhtrinh-access")).toEqual({ level: "off" });
-      expect(await call("POST", "/hanhtrinh-access", { level: "money" })).toEqual({ level: "money" });
-      expect(await call("GET", "/hanhtrinh-access")).toEqual({ level: "money" });
+      expect(await call("POST", "/hanhtrinh-access", { level: "on" })).toEqual({ level: "on" });
+      expect(await call("GET", "/hanhtrinh-access")).toEqual({ level: "on" });
       expect(await call("POST", "/hanhtrinh-access", { level: "all" })).toMatchObject({ error: expect.any(String) });
       expect(await call("POST", "/hanhtrinh-access", { level: "off" })).toEqual({ level: "off" });
       await call("POST", "/restart");

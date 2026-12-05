@@ -30,3 +30,5 @@ AI Agent đã chạy được trên máy B và mỗi phiên đã có nhóm tool 
 - Không thêm trạng thái AI trên server; dữ liệu phiên vẫn nằm trên máy B và đi mã hoá đầu cuối. Ngoại lệ duy nhất là mức hộp thư của từng chat (chỉ một nhãn, không chữ), do máy của người dùng chọn.
 - Mọi client MCP (không chỉ tunelo) đều chịu cờ «ẩn với AI».
 - Giai đoạn sau (gửi tệp, kb, đẩy tin đến vào phiên) theo plan; tự động trả lời không cần duyệt nằm ngoài phạm vi.
+
+**Cập nhật 05/12/2026:** `tunelo config hanhtrinh` chỉ còn `off|on`. `on` mở mọi thứ của Hành Trình: `ht:read ht:write ht:money` và `ht:intel` (giao tin an ninh, ADR 0037). Giá trị `money` hoặc `intel` còn trong `config.json` của bản cũ được đọc như `on`; đăng nhập cũ thiếu `ht:intel` thì kiểm đăng nhập báo thiếu và xin lại đủ bộ.

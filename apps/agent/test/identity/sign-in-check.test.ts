@@ -25,7 +25,7 @@ describe("checking the sign-in at tunelo login", () => {
     const s = source({});
     expect(await checkSignIn(s, "on")).toEqual({ kind: "complete" });
     expect(s.asked).toEqual(["tunnel", "chat", "localman", "hanhtrinh"]);
-    expect(s.required.hanhtrinh).toEqual(["ht:read", "ht:write", "ht:intel"]);
+    expect(s.required.hanhtrinh).toEqual(["ht:read", "ht:write", "ht:money", "ht:intel"]);
     expect(s.required.chat).toEqual(APP_SCOPES.chat);
   });
 
@@ -35,15 +35,14 @@ describe("checking the sign-in at tunelo login", () => {
     expect(s.asked).toEqual(["tunnel", "chat", "localman"]);
   });
 
-  test("Hành Trình money: ht:money is required, so a grant without it is lacking", async () => {
-    const s = source({ hanhtrinh: ["ht:money"] });
-    expect(await checkSignIn(s, "money")).toEqual({ kind: "lacking", gaps: [{ app: "hanhtrinh", missing: ["ht:money"] }] });
-    expect(s.required.hanhtrinh).toEqual(["ht:read", "ht:write", "ht:money", "ht:intel"]);
+  test("Hành Trình on: a grant without ht:money or ht:intel is lacking", async () => {
+    const s = source({ hanhtrinh: ["ht:money", "ht:intel"] });
+    expect(await checkSignIn(s, "on")).toEqual({ kind: "lacking", gaps: [{ app: "hanhtrinh", missing: ["ht:money", "ht:intel"] }] });
   });
 
-  test("Hành Trình money outside the grant: every scope of the level is missing", async () => {
+  test("Hành Trình on outside the grant: every scope of the level is missing", async () => {
     const s = source({ hanhtrinh: new ResourceNotGrantedError("https://hanhtrinh.example/mcp") });
-    expect(await checkSignIn(s, "money")).toEqual({ kind: "lacking", gaps: [{ app: "hanhtrinh", missing: ["ht:read", "ht:write", "ht:money", "ht:intel"] }] });
+    expect(await checkSignIn(s, "on")).toEqual({ kind: "lacking", gaps: [{ app: "hanhtrinh", missing: ["ht:read", "ht:write", "ht:money", "ht:intel"] }] });
   });
 
   test("Chat lacking the Knowledge Base scopes, and an app outside the grant, are gaps", async () => {
@@ -53,12 +52,12 @@ describe("checking the sign-in at tunelo login", () => {
       kind: "lacking",
       gaps: [
         { app: "chat", missing: ["kb:read", "kb:write"] },
-        { app: "hanhtrinh", missing: ["ht:read", "ht:write", "ht:intel"] },
+        { app: "hanhtrinh", missing: ["ht:read", "ht:write", "ht:money", "ht:intel"] },
       ],
     });
     expect(describeGaps(check.kind === "lacking" ? check.gaps : [])).toEqual([
       "This machine's sign-in lacks for Chat and its Knowledge Base: kb:read kb:write",
-      "This machine's sign-in lacks for Hành Trình: ht:read ht:write ht:intel",
+      "This machine's sign-in lacks for Hành Trình: ht:read ht:write ht:money ht:intel",
     ]);
   });
 

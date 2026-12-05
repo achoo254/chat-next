@@ -52,12 +52,12 @@ describe("tunelo-agent device sign-in", () => {
     expect(start?.form.get("scope")?.split(" ").filter((s) => s.startsWith("ht:"))).toEqual([]);
   });
 
-  test("Hành Trình money: ht:money is asked for with the rest", async () => {
+  test("Hành Trình on: income, salary and news scopes are asked for with the rest", async () => {
     const endpoints = await discover(idp.issuer);
-    await startAgentAuthorization(endpoints, idp.issuer, "Mac mini", "money");
+    await startAgentAuthorization(endpoints, idp.issuer, "Mac mini", "on");
     const start = idp.requests.find((r) => r.path === "/device/auth");
     expect(start?.form.getAll("resource")).toContain(appResources(idp.issuer).hanhtrinh);
-    expect(start?.form.get("scope")?.split(" ")).toEqual(expect.arrayContaining(["kb:read", "ht:read", "ht:write", "ht:money"]));
+    expect(start?.form.get("scope")?.split(" ")).toEqual(expect.arrayContaining(["kb:read", "ht:read", "ht:write", "ht:money", "ht:intel"]));
   });
 
   test("polls every 5 s when the IdP names no interval", async () => {

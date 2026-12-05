@@ -1,9 +1,8 @@
 /**
  * Hands the kept items to the owner's private Tình báo in Hành Trình, with the
- * machine's own sign-in. Every level of `tunelo config hanhtrinh`
- * but off makes the sign-in ask for the scope `ht:intel`; `intel` asks for
- * nothing else, the others add their own scopes, so the machine can hand over
- * news and keep the app's other news and tools as well. `add_intel_items` is
+ * machine's own sign-in. Hành Trình access `on` makes the sign-in
+ * ask for the scope `ht:intel` along with the rest of the app's scopes, so the
+ * machine hands news over and the owner keeps their other tools. `add_intel_items` is
  * in no group's allowedTools, so no AI session on the machine can call it and
  * a message that talks an AI into "adding news" has nothing to call.
  *

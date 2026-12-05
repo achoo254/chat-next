@@ -6,8 +6,6 @@ import { GROUP_NAMES, type GroupName } from "./groups.ts";
 
 export function servedGroups(config: Pick<AgentConfig, "mcpGroups" | "hanhtrinhAccess">): GroupName[] {
 	const listed: readonly GroupName[] = config.mcpGroups ?? GROUP_NAMES;
-	// Intel hands news over from the machine itself: an AI gets none of the app's tools.
-	const level = hanhtrinhAccessOf(config);
-	const hanhtrinhOff = level === "off" || level === "intel";
+	const hanhtrinhOff = hanhtrinhAccessOf(config) === "off";
 	return listed.filter((group) => group !== "hanhtrinh" || !hanhtrinhOff);
 }

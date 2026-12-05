@@ -534,25 +534,20 @@ describe("scopes in the real access token", () => {
 	});
 
 	test("tunelo login asks for every scope any app it signs in for needs, at each Hành Trình level", () => {
-		for (const level of ["off", "intel", "on", "money"] as const) {
+		for (const level of ["off", "on"] as const) {
 			const asked = new Set(agentScopeFor(level).split(" "));
 			for (const app of agentAppsFor(level)) for (const scope of requiredScopesFor(app, level)) expect(asked).toContain(scope);
 		}
 	});
 
 	test("Hành Trình's scopes and resource follow the machine's level", () => {
-		const ht = (level: "off" | "intel" | "on" | "money") => agentScopeFor(level).split(" ").filter((s) => s.startsWith("ht:"));
+		const ht = (level: "off" | "on") => agentScopeFor(level).split(" ").filter((s) => s.startsWith("ht:"));
 		expect(ht("off")).toEqual([]);
-		expect(ht("on")).toEqual(["ht:read", "ht:write", "ht:intel"]);
-		expect(ht("money")).toEqual(["ht:read", "ht:write", "ht:money", "ht:intel"]);
-		expect(ht("intel")).toEqual(["ht:intel"]);
+		expect(ht("on")).toEqual(["ht:read", "ht:write", "ht:money", "ht:intel"]);
 		expect(agentScopeFor("off").split(" ")).toEqual(expect.arrayContaining(["openid", "offline_access", "tunnels:open", "kb:write"]));
 		expect(agentAppsFor("off")).toEqual(["tunnel", "chat", "localman"]);
 		expect(agentAppsFor("on")).toEqual(["tunnel", "chat", "localman", "hanhtrinh"]);
-		expect(agentAppsFor("money")).toEqual(["tunnel", "chat", "localman", "hanhtrinh"]);
-		expect(requiredScopesFor("hanhtrinh", "money")).toEqual(["ht:read", "ht:write", "ht:money", "ht:intel"]);
-		expect(requiredScopesFor("hanhtrinh", "intel")).toEqual(["ht:intel"]);
-		expect(agentAppsFor("intel")).toContain("hanhtrinh");
+		expect(requiredScopesFor("hanhtrinh", "on")).toEqual(["ht:read", "ht:write", "ht:money", "ht:intel"]);
 		expect(requiredScopesFor("hanhtrinh", "off")).toEqual([]);
 		expect(requiredScopesFor("chat", "off")).toEqual(APP_SCOPES.chat);
 	});

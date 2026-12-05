@@ -63,14 +63,13 @@ const AGENT_BASE_SCOPE =
 export const APPS = ["tunnel", "chat", "localman", "hanhtrinh"] as const;
 export type AppName = (typeof APPS)[number];
 
-/** Hành Trình's scopes by the machine's level: `ht:money` lets a token read income and salary. */
+/**
+ * Hành Trình's scopes by the machine's level. On reaches everything: records, income and salary (`ht:money`) and the
+ * hand-over of security news (`ht:intel`; `add_intel_items` is in no group's allowedTools, so no AI can call it).
+ */
 const HANHTRINH_SCOPES: Record<HanhtrinhAccess, readonly string[]> = {
 	off: [],
-	// Only the hand-over of security news the machine read: no tool of an AI is served at this level.
-	intel: ["ht:intel"],
-	// The levels above also hand news over: `add_intel_items` is in no group's allowedTools, so no AI can call it.
-	on: ["ht:read", "ht:write", "ht:intel"],
-	money: ["ht:read", "ht:write", "ht:money", "ht:intel"],
+	on: ["ht:read", "ht:write", "ht:money", "ht:intel"],
 };
 
 /**

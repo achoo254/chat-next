@@ -20,9 +20,9 @@ chỗ riêng tư, mà không để người lạ viết chỉ dẫn vào AI củ
 - **Tin trông như rò rỉ dữ liệu của chủ** không đi tiếp (không tới Jev, không vào mục tin): bản ghi được ghi vào thư mục cờ trên máy, đặt
   bằng cấu hình máy (`chat-intel-config.json`), không ghi đường dẫn vào repo.
 - **Chỉ chữ:** văn bản được làm sạch, vô hiệu hoá liên kết và cắt ngắn trước khi giữ. Không tải tệp, không mở liên kết.
-- **Giao cho Hành Trình bằng scope riêng `ht:intel`:** mức `intel` của `tunelo config hanhtrinh` là mức độc quyền. Đăng nhập chỉ xin `ht:intel`
-  và máy không phục vụ công cụ Hành Trình nào cho AI, nên tin nhắn lạ không thể sai một AI gọi `add_intel_items`. Chuyển từ `intel` lên
-  `on`/`money` là mở rộng quyền và hỏi tại terminal như các mức khác.
+- **Giao cho Hành Trình bằng scope riêng `ht:intel`:** mức `on` của `tunelo config hanhtrinh` đã gồm scope này cùng `ht:read ht:write ht:money`,
+  nên một máy vừa đọc tin vừa giữ các công cụ khác của Hành Trình; không có mức riêng cho tình báo. `add_intel_items` không nằm trong
+  `allowedTools` của nhóm nào, nên tin nhắn lạ không thể sai một AI gọi nó dù máy ở `on`. Bộ đẩy chạy khi mức không phải `off`.
 - **Gửi theo lô và gửi lại khi đổi:** `IntelPusher` gửi tối đa 20 mục mỗi lần; mục đã gửi được đánh dấu theo `lastAt`, mục thay đổi vì nhóm
   khác nhắc tới được gửi lại cùng khoá (mã mục) để cập nhật. Lỗi thì giữ lại và thử ở lượt sau.
 

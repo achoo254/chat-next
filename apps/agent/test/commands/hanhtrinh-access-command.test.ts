@@ -1,4 +1,4 @@
-// `tunelo config hanhtrinh`: widening (on, money) goes through only for a
+// `tunelo config hanhtrinh`: widening (on) goes through only for a
 // person at a terminal who types yes; narrowing and the state always work,
 // and each change says what the sign-in needs next.
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -11,7 +11,7 @@ import {
 	runHanhtrinhAccess,
 } from "../../src/commands/hanhtrinh-access.ts";
 import type { Terminal } from "../../src/commands/mcp-local-writes.ts";
-import { ConfigStore } from "../../src/config.ts";
+import { ConfigStore, hanhtrinhAccessOf } from "../../src/config.ts";
 
 function terminal(interactive: boolean, answer = "yes"): Terminal & { out: string[]; err: string[]; asked: number } {
 	const t = {
@@ -51,12 +51,12 @@ describe("tunelo config hanhtrinh", () => {
 		const t = terminal(false);
 		expect(await run(undefined, t)).toBe(0);
 		expect(t.out.join("\n")).toContain("Hành Trình on this machine: off (default)");
-		expect(t.out.join("\n")).toContain("tunelo config hanhtrinh off|intel|on|money");
+		expect(t.out.join("\n")).toContain("tunelo config hanhtrinh off|on");
 		expect(audit()).toBe("");
 	});
 
-	test("on and money without a terminal are refused before asking, and nothing changes", async () => {
-		for (const action of ["on", "money"]) {
+	test("on without a terminal is refused before asking, and nothing changes", async () => {
+		for (const action of ["on"]) {
 			const t = terminal(false);
 			expect(await run(action, t)).toBe(1);
 			expect(t.asked).toBe(0);
@@ -81,26 +81,18 @@ describe("tunelo config hanhtrinh", () => {
 		expect(t.out.join("\n")).toContain("run `tunelo login`");
 	});
 
-	test("on to money widens again: asked again, and refused without a terminal", async () => {
-		new ConfigStore(dir).update((c) => (c.hanhtrinhAccess = "on"));
-		const refused = terminal(false);
-		expect(await run("money", refused)).toBe(1);
-		expect(level()).toBe("on");
+	test("levels of earlier versions are no longer actions, and config.json holding one reads as on", async () => {
 		const t = terminal(true);
-		expect(await run("money", t)).toBe(0);
-		expect(t.asked).toBe(1);
-		expect(level()).toBe("money");
+		await expect(run("money", t)).rejects.toThrow("use off or on");
+		new ConfigStore(dir).update((c) => (c.hanhtrinhAccess = "money" as never));
+		expect(hanhtrinhAccessOf(new ConfigStore(dir).get())).toBe("on");
 	});
 
 	test("narrowing works without a terminal and says the sign-in keeps the wider access until --force", async () => {
-		new ConfigStore(dir).update((c) => (c.hanhtrinhAccess = "money"));
-		const toOn = terminal(false);
-		expect(await run("on", toOn)).toBe(0);
-		expect(toOn.asked).toBe(0);
-		expect(level()).toBe("on");
-		expect(toOn.out.join("\n")).toContain("tunelo login --force");
+		new ConfigStore(dir).update((c) => (c.hanhtrinhAccess = "on"));
 		const toOff = terminal(false);
 		expect(await run("OFF", toOff)).toBe(0);
+		expect(toOff.asked).toBe(0);
 		expect(level()).toBeUndefined();
 		expect(toOff.out.join("\n")).toContain("tunelo login --force");
 		expect(audit()).toMatch(/"detail":"off"/);
@@ -114,6 +106,6 @@ describe("tunelo config hanhtrinh", () => {
 	});
 
 	test("an unknown level is an error", async () => {
-		await expect(run("all", terminal(true))).rejects.toThrow(/use off, intel, on or money/);
+		await expect(run("all", terminal(true))).rejects.toThrow(/use off or on/);
 	});
 });

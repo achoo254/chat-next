@@ -93,14 +93,17 @@ export type AgentConfig = {
   observatory?: ObservatoryConfig;
 };
 
-/** The levels of Hành Trình access on a machine (AgentConfig.hanhtrinhAccess). */
-export const HANHTRINH_ACCESS_LEVELS = ["off", "intel", "on", "money"] as const;
+/** The levels of Hành Trình access on a machine (AgentConfig.hanhtrinhAccess): on reaches everything of the app. */
+export const HANHTRINH_ACCESS_LEVELS = ["off", "on"] as const;
 export type HanhtrinhAccess = (typeof HANHTRINH_ACCESS_LEVELS)[number];
 
-/** The machine's Hành Trình access: config.json is read as untrusted, so anything but a known level is off. */
+/**
+ * The machine's Hành Trình access: config.json is read as untrusted, so anything but a known level is off.
+ * `money` and `intel`, levels of earlier versions, read as `on`: `on` now holds all they held.
+ */
 export function hanhtrinhAccessOf(config: Pick<AgentConfig, "hanhtrinhAccess">): HanhtrinhAccess {
   const level: unknown = config.hanhtrinhAccess;
-  return level === "intel" || level === "on" || level === "money" ? level : "off";
+  return level === "on" || level === "money" || level === "intel" ? "on" : "off";
 }
 
 export type ObservatoryConfig = {

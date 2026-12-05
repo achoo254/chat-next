@@ -69,7 +69,7 @@ function approvalApps(level: HanhtrinhAccess): string {
 		tunnel: "Tunelo",
 		chat: "Chat and its Knowledge Base",
 		localman: "Localman",
-		hanhtrinh: level === "money" ? "Hành Trình with income and salary" : level === "intel" ? "Hành Trình (security news only)" : "Hành Trình",
+		hanhtrinh: "Hành Trình with income, salary and security news",
 	};
 	return agentAppsFor(level)
 		.map((app) => names[app])

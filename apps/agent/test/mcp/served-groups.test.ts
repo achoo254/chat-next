@@ -14,19 +14,16 @@ describe("the MCP groups a machine serves", () => {
 		expect(servedGroups({ hanhtrinhAccess: "off" })).toEqual(["tunnel", "chat", "localman", "kb"]);
 	});
 
-	test("on and money serve Hành Trình", () => {
+	test("on serves Hành Trình, and so do the levels of earlier versions, which read as on", () => {
 		expect(servedGroups({ hanhtrinhAccess: "on" })).toContain("hanhtrinh");
-		expect(servedGroups({ hanhtrinhAccess: "money" })).toContain("hanhtrinh");
-	});
-
-	test("intel hands news over from the machine: no Hành Trình tool is served to an AI", () => {
-		expect(servedGroups({ hanhtrinhAccess: "intel" })).not.toContain("hanhtrinh");
+		expect(servedGroups({ hanhtrinhAccess: "money" as never })).toContain("hanhtrinh");
+		expect(servedGroups({ hanhtrinhAccess: "intel" as never })).toContain("hanhtrinh");
 	});
 
 	test("mcpGroups still narrows, and access off hides Hành Trình even when listed", () => {
 		expect(servedGroups({ mcpGroups: ["chat", "hanhtrinh"], hanhtrinhAccess: "on" })).toEqual(["chat", "hanhtrinh"]);
 		expect(servedGroups({ mcpGroups: ["chat", "hanhtrinh"] })).toEqual(["chat"]);
-		expect(servedGroups({ mcpGroups: ["chat"], hanhtrinhAccess: "money" })).toEqual(["chat"]);
+		expect(servedGroups({ mcpGroups: ["chat"], hanhtrinhAccess: "on" })).toEqual(["chat"]);
 	});
 
 	test("a level config.json does not know is off", () => {
