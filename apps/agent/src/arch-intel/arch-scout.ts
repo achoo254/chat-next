@@ -1,0 +1,320 @@
+/**
+ * Once a day the machine chosen to read the Architecture sources looks for new
+ * Telegram channels worth reading, and hands the good ones to Chat as
+ * candidates; the Advisor then decides on them (arch-trial.ts). Nothing here
+ * joins a channel or writes anywhere but Chat's candidate list.
+ *
+ * Where candidates come from: Telegram's search for each of the owner's
+ * keywords, channels Telegram calls similar to each active source, and
+ * channels the sources keep naming (`@name`, t.me links) or forwarding from
+ * (ArchMentions, fed by the reader; a forward carries only a display name, so
+ * it is searched and taken only on an exact title match). Sources Chat already
+ * has, in any state, are left out.
+ *
+ * How a candidate is scored: up to ARCH_SAMPLE_POSTS of its posts are read
+ * through Chat (kb_arch_telegram_sample, without joining) and each is weighed
+ * by Jev with the reader's question (arch-score.ts). Then
+ *   score = 100 × kept ratio × original ratio × profile match,
+ * where a post is original when it is the channel's own writing rather than a
+ * link with a line (arch-text.ts isOriginal), and profile match is
+ * 0.5 + 0.5 × the share of posts naming one of the owner's interest names, so
+ * a channel on topic but about other technologies is halved, not zeroed. The
+ * reason is a short numeric summary written by this code, never by Jev. Only
+ * candidates scoring ARCH_SCOUT_MIN_SCORE or more are sent (the server takes
+ * at most 10 a day).
+ *
+ * The scout's questions share the Architecture budget and leave
+ * SCOUT_RESERVE of each minute's questions to the reader.
+ */
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { writePrivateFile } from "@tunelo/client";
+import { JevError, type JevClientOptions } from "../advisor/jev-client.ts";
+import { mentionsInterest } from "./arch-profile.ts";
+import type { ArchCandidateIn, ArchReading, TelegramChannel, TelegramPost } from "./arch-remote.ts";
+import { type ArchJevBudget, archBody, askJev, judgeArch } from "./arch-score.ts";
+import { firstLine, isOriginal } from "./arch-text.ts";
+
+export const ARCH_SCOUT_EVERY_MS = 24 * 60 * 60_000;
+/** How often the scout checks whether a day has passed. */
+const SCOUT_CHECK_MS = 60 * 60_000;
+export const ARCH_SAMPLE_POSTS = 20;
+/** Fewer readable posts than this: the channel is not scored. */
+export const ARCH_SAMPLE_MIN = 5;
+/** Lowest score (0–100) a candidate is sent with. */
+export const ARCH_SCOUT_MIN_SCORE = 30;
+/** Most channels sampled in one run (each costs up to ARCH_SAMPLE_POSTS questions). */
+export const ARCH_SCOUT_MAX_SAMPLED = 8;
+/** Questions of each minute left to the reader. */
+export const SCOUT_RESERVE = 2;
+/** A channel named or forwarded from this many times is a candidate. */
+const MENTION_MIN = 2;
+const MAX_KEYWORDS = 10;
+const MAX_SIMILAR_OF = 10;
+const MAX_ATTEMPTS = 3;
+const WEEK_MS = 7 * 24 * 60 * 60_000;
+
+/** When the scout last ran, in tunelo's data folder (owner-only). */
+export const ARCH_SCOUT_FILE = "arch-scout.json";
+
+/** The channels the sources named or forwarded from since the last run (the reader's MentionSink). */
+export class ArchMentions {
+	private readonly names = new Map<string, number>();
+	private readonly forwards = new Map<string, number>();
+
+	note(usernames: readonly string[]): void {
+		for (const n of usernames) this.names.set(n, (this.names.get(n) ?? 0) + 1);
+	}
+
+	noteForward(name: string): void {
+		this.forwards.set(name, (this.forwards.get(name) ?? 0) + 1);
+	}
+
+	/** Usernames and forward names seen at least `min` times, most seen first. */
+	frequent(min = MENTION_MIN): { usernames: string[]; forwardNames: string[] } {
+		const top = (m: Map<string, number>) =>
+			[...m.entries()]
+				.filter(([, n]) => n >= min)
+				.sort((a, b) => b[1] - a[1])
+				.map(([k]) => k);
+		return { usernames: top(this.names), forwardNames: top(this.forwards) };
+	}
+
+	clear(): void {
+		this.names.clear();
+		this.forwards.clear();
+	}
+}
+
+/** The part of the Architecture tools the scout uses (ArchRemote). */
+export interface ArchScoutRemote {
+	reading(): Promise<ArchReading>;
+	addCandidates(list: readonly ArchCandidateIn[]): Promise<void>;
+	telegramSearch(query: string): Promise<TelegramChannel[]>;
+	telegramSimilar(username: string): Promise<TelegramChannel[]>;
+	telegramSample(username: string, limit: number): Promise<TelegramPost[]>;
+}
+
+export interface ArchScoutDeps {
+	dataDir: string;
+	remote: ArchScoutRemote;
+	enabled: () => boolean;
+	account: () => string;
+	keySet: () => boolean;
+	key: () => Promise<string | undefined>;
+	isSensitive: (path: string) => boolean;
+	interests: (keywords: readonly string[]) => string[];
+	budget: ArchJevBudget;
+	mentions: ArchMentions;
+	log: (line: string) => void;
+	jev?: JevClientOptions;
+	now?: () => number;
+	/** Waits `ms` (or until `signal` aborts); tests pass one that returns at once. */
+	sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+	/** SCOUT_CHECK_MS when unset (tests turn the timer off with 0). */
+	checkMs?: number;
+}
+
+/** A channel's sample, scored. */
+export interface ScoredChannel {
+	/** 0–100. */
+	score: number;
+	reason: string;
+	posts: number;
+}
+
+/** Why a run stopped scoring. */
+class Halt extends Error {}
+
+const realSleep = (ms: number, signal: AbortSignal): Promise<void> =>
+	new Promise((resolve) => {
+		const t = setTimeout(resolve, ms);
+		t.unref?.();
+		signal.addEventListener(
+			"abort",
+			() => {
+				clearTimeout(t);
+				resolve();
+			},
+			{ once: true },
+		);
+	});
+
+/** The numbers of a sample as a short reason, e.g. «kept 12/20, original 15/20, match 8/20, ~9 posts/week». */
+export function sampleReason(n: number, kept: number, original: number, matched: number, perWeek: number | undefined): string {
+	const freq = perWeek === undefined ? "" : `, ~${perWeek < 1 ? perWeek.toFixed(1) : Math.round(perWeek)} posts/week`;
+	return `kept ${kept}/${n}, original ${original}/${n}, match ${matched}/${n}${freq}`;
+}
+
+/** The score of a sample, 0–100. */
+export function channelScore(n: number, kept: number, original: number, matched: number): number {
+	if (n <= 0) return 0;
+	return Math.round(100 * (kept / n) * (original / n) * (0.5 + 0.5 * (matched / n)));
+}
+
+export class ArchScout {
+	private timer: ReturnType<typeof setInterval> | undefined;
+	private running: Promise<void> | undefined;
+	private readonly stopper = new AbortController();
+	private readonly now: () => number;
+	private readonly sleep: (ms: number, signal: AbortSignal) => Promise<void>;
+
+	constructor(private readonly deps: ArchScoutDeps) {
+		this.now = deps.now ?? Date.now;
+		this.sleep = deps.sleep ?? realSleep;
+	}
+
+	start(): void {
+		const every = this.deps.checkMs ?? SCOUT_CHECK_MS;
+		if (this.timer || every <= 0) return;
+		this.timer = setInterval(() => void this.tick(), every);
+		this.timer.unref?.();
+	}
+
+	stop(): void {
+		if (this.timer) clearInterval(this.timer);
+		this.timer = undefined;
+		this.stopper.abort();
+	}
+
+	/** Runs when a day passed since the last run; runs never overlap. */
+	tick(): Promise<void> {
+		if (this.now() - this.lastRun() < ARCH_SCOUT_EVERY_MS) return Promise.resolve();
+		this.running ??= this.run()
+			.then(() => undefined)
+			.catch((err: unknown) => this.deps.log(`architecture: the source scout failed (${(err as Error).message})`))
+			.finally(() => {
+				this.running = undefined;
+			});
+		return this.running;
+	}
+
+	/** One run; returns the candidates sent. Public for tests. */
+	async run(): Promise<ArchCandidateIn[]> {
+		if (!this.deps.enabled() || this.deps.account() === "" || !this.deps.keySet()) return [];
+		const reading = await this.deps.remote.reading();
+		if (!reading.reader) return [];
+		this.saveLastRun();
+		const known = new Set([...reading.sources.map((s) => s.ref.toLowerCase()), ...reading.candidates.map((c) => c.ref.toLowerCase())]);
+		const found = await this.discover(reading, known);
+		const interests = this.deps.interests(reading.keywords);
+		const out: ArchCandidateIn[] = [];
+		for (const ch of found.slice(0, ARCH_SCOUT_MAX_SAMPLED)) {
+			let scored: ScoredChannel | undefined;
+			try {
+				scored = await this.score(ch.username, interests);
+			} catch (err) {
+				if (err instanceof Halt) break;
+				this.deps.log(`architecture: a candidate could not be sampled (${(err as Error).message.slice(0, 120)})`);
+				continue;
+			}
+			if (scored === undefined || scored.score < ARCH_SCOUT_MIN_SCORE) continue;
+			out.push({ kind: "telegram", ref: ch.username, title: ch.title || ch.username, score: scored.score, sampleReason: scored.reason });
+		}
+		this.deps.mentions.clear();
+		if (out.length > 0) await this.deps.remote.addCandidates(out);
+		this.deps.log(`architecture: the source scout sampled ${Math.min(found.length, ARCH_SCOUT_MAX_SAMPLED)} channels and proposed ${out.length}`);
+		return out;
+	}
+
+	/** New channels, in this order: named or forwarded by the sources, similar to an active source, found by keyword. */
+	private async discover(reading: ArchReading, known: Set<string>): Promise<TelegramChannel[]> {
+		const out = new Map<string, TelegramChannel>();
+		const add = (c: TelegramChannel) => {
+			const k = c.username.toLowerCase();
+			if (!known.has(k) && !out.has(k)) out.set(k, c);
+		};
+		const safely = async (what: string, f: () => Promise<TelegramChannel[]>): Promise<TelegramChannel[]> => {
+			try {
+				return await f();
+			} catch (err) {
+				this.deps.log(`architecture: ${what} failed (${(err as Error).message.slice(0, 120)})`);
+				return [];
+			}
+		};
+		const frequent = this.deps.mentions.frequent();
+		for (const username of frequent.usernames) add({ username, title: "", participants: 0 });
+		for (const name of frequent.forwardNames.slice(0, 5)) {
+			const hits = await safely("a Telegram search", () => this.deps.remote.telegramSearch(name));
+			const exact = hits.find((h) => h.title.trim().toLowerCase() === name.toLowerCase());
+			if (exact) add(exact);
+		}
+		const active = reading.sources.filter((s) => s.kind === "telegram" && s.state === "active" && s.ref !== "").slice(0, MAX_SIMILAR_OF);
+		for (const s of active) for (const c of await safely("similar channels", () => this.deps.remote.telegramSimilar(s.ref))) add(c);
+		for (const kw of reading.keywords.slice(0, MAX_KEYWORDS)) for (const c of await safely("a Telegram search", () => this.deps.remote.telegramSearch(kw))) add(c);
+		return [...out.values()];
+	}
+
+	/** Takes a question of the shared budget, leaving the reader its share; waits for one. */
+	private async slot(): Promise<void> {
+		while (!this.deps.budget.take(SCOUT_RESERVE)) {
+			if (this.stopper.signal.aborted) throw new Halt();
+			await this.sleep(Math.max(1_000, this.deps.budget.waitMs()), this.stopper.signal);
+		}
+	}
+
+	/** Samples and scores one channel; undefined when too few posts could be read. Throws Halt when the run must stop. */
+	async score(username: string, interests: readonly string[]): Promise<ScoredChannel | undefined> {
+		const posts = (await this.deps.remote.telegramSample(username, ARCH_SAMPLE_POSTS)).filter((p) => p.text.trim() !== "").slice(0, ARCH_SAMPLE_POSTS);
+		if (posts.length < ARCH_SAMPLE_MIN) return undefined;
+		let n = 0;
+		let kept = 0;
+		let original = 0;
+		let matched = 0;
+		for (const post of posts) {
+			const body = archBody({ title: firstLine(post.text), text: post.text, host: "" }, interests, this.deps.isSensitive);
+			if (body === undefined) continue;
+			const judged = await this.weigh(body);
+			if (judged === undefined) continue;
+			n++;
+			if (judged) kept++;
+			if (isOriginal(post.text)) original++;
+			if (mentionsInterest(post.text, interests)) matched++;
+		}
+		if (n < ARCH_SAMPLE_MIN) return undefined;
+		const dates = posts.map((p) => p.date).filter((d) => d > 0);
+		const span = dates.length >= 2 ? Math.max(...dates) - Math.min(...dates) : 0;
+		const perWeek = span > 0 ? (dates.length - 1) / (span / WEEK_MS) : undefined;
+		return { score: channelScore(n, kept, original, matched), reason: sampleReason(n, kept, original, matched, perWeek), posts: n };
+	}
+
+	/** Whether Jev keeps a post; undefined when it could not say after MAX_ATTEMPTS tries. */
+	private async weigh(body: Parameters<typeof askJev>[0]): Promise<boolean | undefined> {
+		for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+			await this.slot();
+			const key = await this.deps.key();
+			if (key === undefined) throw new Halt();
+			try {
+				return judgeArch(await askJev(body, key, this.stopper.signal, this.deps.jev)).kept;
+			} catch (err) {
+				if (!(err instanceof JevError)) throw err;
+				if (err.kind === "key_invalid" || err.kind === "interrupted") throw new Halt();
+			}
+		}
+		return undefined;
+	}
+
+	private file(): string {
+		return join(this.deps.dataDir, ARCH_SCOUT_FILE);
+	}
+
+	/** When the scout last ran (Unix ms); 0 when never or the file is broken. */
+	lastRun(): number {
+		try {
+			const raw = JSON.parse(readFileSync(this.file(), "utf8")) as unknown;
+			const at = typeof raw === "object" && raw !== null ? (raw as { lastRunAt?: unknown }).lastRunAt : undefined;
+			return typeof at === "number" && Number.isFinite(at) ? at : 0;
+		} catch {
+			return 0;
+		}
+	}
+
+	private saveLastRun(): void {
+		try {
+			mkdirSync(this.deps.dataDir, { recursive: true, mode: 0o700 });
+			writePrivateFile(this.file(), `${JSON.stringify({ version: 1, lastRunAt: this.now() })}\n`);
+		} catch (err) {
+			this.deps.log(`architecture: ${ARCH_SCOUT_FILE} not written (${(err as Error).message})`);
+		}
+	}
+}

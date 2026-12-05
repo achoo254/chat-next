@@ -84,6 +84,13 @@ import { IntelReader } from "./chat-intel/intel-reader.ts";
 import { IntelSourcesClient, machineIdOf } from "./chat-intel/intel-sources.ts";
 import { LegacyIntelStore } from "./chat-intel/intel-store.ts";
 import { Watchlist } from "./chat-intel/intel-watchlist.ts";
+import { fetchArticle } from "./arch-intel/arch-fetch.ts";
+import { ArchProfile } from "./arch-intel/arch-profile.ts";
+import { ArchReader } from "./arch-intel/arch-reader.ts";
+import { ArchRemote } from "./arch-intel/arch-remote.ts";
+import { ArchJevBudget } from "./arch-intel/arch-score.ts";
+import { ArchMentions, ArchScout } from "./arch-intel/arch-scout.ts";
+import { ArchDecisions } from "./arch-intel/arch-trial.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { MemorySync } from "./memory-sync/memory-sync-service.ts";
 import { pacedCall } from "./memory-sync/kb-memory-client.ts";
@@ -184,6 +191,9 @@ export class Machine {
   readonly chatInbox: ChatInbox;
   private readonly intelReader: IntelReader;
   private readonly intelPusher: IntelPusher;
+  private readonly archReader: ArchReader;
+  private readonly archScout: ArchScout;
+  private readonly archDecisions: ArchDecisions;
   private readonly memorySync: MemorySync;
   readonly chatAccess: ChatAccessStore;
   /** Sorts the owner's Telegram and Zalo chats with Jev, from the inbox's own reads (chat-inbox/inbox-triage.ts). */
@@ -497,6 +507,58 @@ export class Machine {
       },
       log: this.log,
     });
+    // Reads the owner's Architecture sources (Chat's Knowledge Base, its own list and chosen machine) beside the security
+    // intelligence, sharing nothing with it; finds new sources once a day and lets the Advisor decide on them.
+    const archRemote = new ArchRemote((tool, args) => {
+      const kb = toolGroup("kb");
+      return kb ? this.chatRemote.callInternal(kb, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "the Knowledge Base tools are unknown" }] });
+    }, machineId);
+    const archBudget = new ArchJevBudget();
+    const archMentions = new ArchMentions();
+    const archProfile = new ArchProfile({
+      folders: () => this.chatAccess.settings().folders,
+      blockedFolders: () => this.chatAccess.settings().blockedFolders,
+      isSensitive: this.isSensitive,
+      log: this.log,
+    });
+    const archEnabled = () => servedGroups(this.config.get()).includes("kb") && machineId() !== undefined;
+    const archInterests = (keywords: readonly string[]) => archProfile.names(keywords);
+    this.archDecisions = new ArchDecisions({
+      remote: archRemote,
+      keySet: () => this.advisorKeys.status().keySet,
+      key: () => this.advisorKeys.key(),
+      isSensitive: this.isSensitive,
+      budget: archBudget,
+      log: this.log,
+    });
+    this.archReader = new ArchReader({
+      remote: archRemote,
+      enabled: archEnabled,
+      account: () => access.account(),
+      callChat: (tool, args) => (chatGroup ? this.chatRemote.call(chatGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "Chat's tools are unknown" }] })),
+      keySet: () => this.advisorKeys.status().keySet,
+      key: () => this.advisorKeys.key(),
+      isSensitive: this.isSensitive,
+      interests: archInterests,
+      budget: archBudget,
+      fetchArticle: (url, opts) => fetchArticle(url, opts),
+      mentions: archMentions,
+      afterLook: (reading) => this.archDecisions.run(reading),
+      log: this.log,
+    });
+    this.archScout = new ArchScout({
+      dataDir,
+      remote: archRemote,
+      enabled: archEnabled,
+      account: () => access.account(),
+      keySet: () => this.advisorKeys.status().keySet,
+      key: () => this.advisorKeys.key(),
+      isSensitive: this.isSensitive,
+      interests: archInterests,
+      budget: archBudget,
+      mentions: archMentions,
+      log: this.log,
+    });
     // Keeps the memory of the machine's AI tools in step with the Knowledge Base, with the machine's own sign-in to Chat.
     const kbGroup = toolGroup("kb");
     this.memorySync = new MemorySync({
@@ -708,6 +770,8 @@ export class Machine {
     this.chatInbox.start();
     this.intelReader.start();
     this.intelPusher.start();
+    this.archReader.start();
+    this.archScout.start();
     this.memorySync.start();
     // Saved values are hidden from every output from the start, not only once used.
     void this.advisorKeys.loadForRedaction().catch((err: unknown) => this.log(`advisor: ${redact((err as Error).message)}`));
@@ -786,6 +850,9 @@ export class Machine {
     this.chatInbox.stop();
     this.intelReader.stop();
     this.intelPusher.stop();
+    this.archReader.stop();
+    this.archScout.stop();
+    this.archDecisions.stop();
     await this.memorySync.stop();
     await this.chatRemote.close();
     await this.browser.close();
