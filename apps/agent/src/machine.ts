@@ -478,10 +478,10 @@ export class Machine {
       flaggedDir: () => flaggedDirOf(dataDir),
       log: this.log,
     });
-    // Hands the kept items to the owner's Tình báo, only at the level `intel` and with the sign-in's Hành Trình token.
+    // Hands the kept items to the owner's Tình báo at every level but off, with the sign-in's Hành Trình token.
     this.intelPusher = new IntelPusher({
       items: intelItems,
-      enabled: () => hanhtrinhAccessOf(this.config.get()) === "intel",
+      enabled: () => hanhtrinhAccessOf(this.config.get()) !== "off",
       target: async () => {
         const session = identitySession(dir);
         const info = session.info();

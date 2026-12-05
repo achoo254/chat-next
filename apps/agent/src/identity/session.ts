@@ -68,8 +68,9 @@ const HANHTRINH_SCOPES: Record<HanhtrinhAccess, readonly string[]> = {
 	off: [],
 	// Only the hand-over of security news the machine read: no tool of an AI is served at this level.
 	intel: ["ht:intel"],
-	on: ["ht:read", "ht:write"],
-	money: ["ht:read", "ht:write", "ht:money"],
+	// The levels above also hand news over: `add_intel_items` is in no group's allowedTools, so no AI can call it.
+	on: ["ht:read", "ht:write", "ht:intel"],
+	money: ["ht:read", "ht:write", "ht:money", "ht:intel"],
 };
 
 /**

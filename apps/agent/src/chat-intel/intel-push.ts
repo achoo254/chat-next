@@ -1,10 +1,11 @@
 /**
  * Hands the kept items to the owner's private Tình báo in Hành Trình, with the
- * machine's own sign-in. The level `intel` of `tunelo config hanhtrinh` makes
- * the sign-in ask for the scope `ht:intel` and nothing else of Hành Trình, and
- * the server accepts only `add_intel_items` from such a token: no AI session
- * on the machine gets a Hành Trình tool, so a message that talks an AI into
- * "adding news" has nothing to call.
+ * machine's own sign-in. Every level of `tunelo config hanhtrinh`
+ * but off makes the sign-in ask for the scope `ht:intel`; `intel` asks for
+ * nothing else, the others add their own scopes, so the machine can hand over
+ * news and keep the app's other news and tools as well. `add_intel_items` is
+ * in no group's allowedTools, so no AI session on the machine can call it and
+ * a message that talks an AI into "adding news" has nothing to call.
  *
  * Items go in batches of at most 20. An item the server took is marked sent
  * (as it was at its `lastAt`); one that changed since, because another group
@@ -21,7 +22,7 @@ export const INTEL_TOOL = "add_intel_items";
 
 export interface IntelPusherDeps {
 	items: IntelItems;
-	/** Whether the machine's level is `intel`. */
+	/** Whether the machine's level is not off. */
 	enabled: () => boolean;
 	/** Hành Trình's MCP address and the machine's token for it; undefined when not signed in. */
 	target: () => Promise<{ url: string; token: string } | undefined>;
