@@ -21,6 +21,8 @@ import { useServices } from "../data/services.tsx";
 const KbNavEntry = lazy(() => import("../../kb/kb-nav-entry.tsx"));
 /** Metric boards' entry, likewise (metrics-nav-entry.tsx). */
 const MetricsNavEntry = lazy(() => import("../../metrics/metrics-nav-entry.tsx"));
+/** «Tình báo»'s entry, likewise (intel-nav-entry.tsx). */
+const IntelNavEntry = lazy(() => import("../../intel/intel-nav-entry.tsx"));
 
 export function TopBar({ self, route }: { self: SelfUser; route: Route }) {
 	"use no memo";
@@ -30,12 +32,13 @@ export function TopBar({ self, route }: { self: SelfUser; route: Route }) {
 	const machines = route.name === "machines";
 	const kb = route.name === "kb";
 	const metrics = route.name === "metrics";
+	const intel = route.name === "intel";
 	const settings = inSettingsFrame(route);
 	const { transport } = useServices();
 	return (
 		<nav className="rail" aria-label={t.shell.nav}>
 			<AccountMenuSlot self={self} />
-			<Link to={paths.home} className="icon-btn" current={!contacts && !machines && !kb && !metrics && !settings} aria-label={t.shell.chats}>
+			<Link to={paths.home} className="icon-btn" current={!contacts && !machines && !kb && !metrics && !intel && !settings} aria-label={t.shell.chats}>
 				<Icon name="message" />
 			</Link>
 			<Link to={paths.contacts()} className="icon-btn" current={contacts} aria-label={copy.folders.contacts}>
@@ -51,6 +54,9 @@ export function TopBar({ self, route }: { self: SelfUser; route: Route }) {
 			</Suspense>
 			<Suspense fallback={null}>
 				<MetricsNavEntry transport={transport} userId={self.id} current={metrics} label={copy.folders.metrics} rail={false} />
+			</Suspense>
+			<Suspense fallback={null}>
+				<IntelNavEntry transport={transport} userId={self.id} current={intel} label={copy.folders.intel} hotLabel={copy.folders.intelHot} rail={false} />
 			</Suspense>
 			<span className="spacer" />
 			<EcosystemAppSwitcher placement="bottom-end" className="rail-switcher" />

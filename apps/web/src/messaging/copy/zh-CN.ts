@@ -37,6 +37,8 @@ export const zhCN: MessagingCopy = {
 		machines: "AI Agent",
 		kb: "Knowledge",
 		metrics: "经营",
+		intel: "情报",
+		intelHot: (n: number) => `${n} 条未读热门安全消息`,
 		agentNeeds: (n: number) => `${n} 个 AI 会话需要你`,
 		unreadChats: (n: number) => `${n} 个未读聊天`,
 		replyNow: (n: number) => `${n} 个聊天需要立即回复`,
