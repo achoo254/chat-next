@@ -277,13 +277,19 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"move_to_collection",
 			"trash",
 			"restore",
+			// Security news read back (mcp-host.ts: only a session that may only read, which then holds strangers' text).
+			"intel_list",
+			"intel_get",
+			// The steps and report shape for comparing the news with repositories and chats; it holds no news, so any session may read it.
+			"intel_triage_guide",
 		],
 		writeTools: KB_WRITE_TOOLS,
 		// The call without confirm_token only previews; the one with it saves.
 		twoStepTools: ["save_note", "update_note"],
-		// The memory sync's report of this machine (memory-sync/): the service calls it itself, no session is offered it.
-		internalTools: ["memory_sync_report"],
-		tokenScopes: { read: ["kb:read"], write: ["kb:write"], writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report"] },
+		// The memory sync's report of this machine (memory-sync/) and the hand-over of the security news (chat-intel/):
+		// the service calls them itself, no session is offered them.
+		internalTools: ["memory_sync_report", "intel_add_items"],
+		tokenScopes: { read: ["kb:read"], write: ["kb:write"], writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report", "intel_add_items"] },
 		writesAlwaysAsk: true,
 		opIdTools: [...KB_WRITE_TOOLS, "remember"],
 	},
@@ -300,11 +306,6 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"get_artwork_status",
 			"get_assessment_context",
 			"get_public_cv_link",
-			// Security news read back (mcp-host.ts: only a session that may only read, which then holds strangers' text).
-			"list_intel",
-			"get_intel",
-			// The steps and report shape for comparing the news with repositories and chats; it holds no news, so any session may read it.
-			"get_intel_triage_guide",
 			"upsert_position",
 			"add_achievement",
 			"set_income_year",

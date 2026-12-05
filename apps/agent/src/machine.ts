@@ -13,8 +13,7 @@ import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import { AdvisorKeySource, type AdvisorStatusSchema, LoginState, MacFolderAccess, type MachineInfo, MachineInfoSchema, ThreadKind, ThreadState, type ThreadSummary, TurnState } from "@achoo254/chat-proto/remote/remote";
 import { type KeyPair, PROTOCOL_VERSION, toBase64Url } from "@achoo254/chat-remote-protocol";
 import { type WebSocket, WebSocketServer } from "ws";
-import { ConfigStore, type TrustedDevice, deviceLabel, hanhtrinhAccessOf, memorySyncOf } from "./config.ts";
-import { appResources, identitySession } from "./identity/session.ts";
+import { ConfigStore, type TrustedDevice, deviceLabel, memorySyncOf } from "./config.ts";
 import { DeviceTrust } from "./device-trust.ts";
 import { AgentCore, chatSessionsDir } from "./core/agent-core.ts";
 import { machineKey } from "./keystore.ts";
@@ -485,12 +484,10 @@ export class Machine {
     // Hands the kept items to the owner's Tình báo at every level but off, with the sign-in's Hành Trình token.
     this.intelPusher = new IntelPusher({
       items: intelItems,
-      enabled: () => hanhtrinhAccessOf(this.config.get()) !== "off",
-      target: async () => {
-        const session = identitySession(dir);
-        const info = session.info();
-        if (!info || !session.covers("hanhtrinh")) return undefined;
-        return { url: appResources(info.issuer).hanhtrinh, token: await session.getAppToken("hanhtrinh") };
+      enabled: () => servedGroups(this.config.get()).includes("kb"),
+      call: (tool, args) => {
+        const kb = toolGroup("kb");
+        return kb ? this.chatRemote.callInternal(kb, tool, args) : Promise.resolve({ isError: true });
       },
       log: this.log,
     });

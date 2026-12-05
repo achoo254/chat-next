@@ -1,4 +1,4 @@
-// The security news is strangers' text: Hành Trình's list_intel and get_intel go only to a chat session whose AI may
+// The security news is strangers' text: the Knowledge Base's intel_list and intel_get go only to a chat session whose AI may
 // only read, and that session holds other people's messages from the first read. Anything else is refused before the
 // call leaves the machine, and a read-only analysis ticket has no such tool.
 import { afterEach, describe, expect, test } from "vitest";
@@ -40,11 +40,13 @@ function setup(action: "read-only" | "ask") {
 const REFUSAL = /only in a chat session whose AI may only read/;
 
 describe("reading the security news", () => {
-	test("the tools are tools of Hành Trình, and no write tool", () => {
-		const group = toolGroup("hanhtrinh");
-		expect(group?.allowedTools).toEqual(expect.arrayContaining(["list_intel", "get_intel", "get_intel_triage_guide"]));
-		expect(group?.allowedTools).not.toContain("add_intel_items");
-		expect(group?.writeTools).not.toContain("list_intel");
+	test("the tools are tools of the Knowledge Base; the hand-over is internal, never offered", () => {
+		const group = toolGroup("kb");
+		expect(group?.allowedTools).toEqual(expect.arrayContaining(["intel_list", "intel_get", "intel_triage_guide"]));
+		expect(group?.allowedTools).not.toContain("intel_add_items");
+		expect(group?.internalTools).toContain("intel_add_items");
+		expect(group?.writeTools).not.toContain("intel_list");
+		expect(toolGroup("hanhtrinh")?.allowedTools.some((t) => t.includes("intel"))).toBe(false);
 	});
 
 	test("a read-only chat session may read, and holds other people's messages from then on", async () => {
@@ -53,7 +55,7 @@ describe("reading the security news", () => {
 		expect(s.core.readsOnly(thread.id)).toBe(true);
 		expect(s.core.memoryNeedsApproval(thread.id)).toBe(false);
 		const id = s.host.open("wss://tunnel.example", s.host.tickets.issue(thread.id));
-		const answer = await s.host.call(id, "hanhtrinh", "list_intel", {});
+		const answer = await s.host.call(id, "kb", "intel_list", {});
 		expect(textOf(answer)).not.toMatch(REFUSAL);
 		expect(s.core.memoryNeedsApproval(thread.id)).toBe(true);
 	});
@@ -63,8 +65,8 @@ describe("reading the security news", () => {
 		const thread = await s.core.create({ provider: "claude", model: "", dir: "", text: "", consent, device: "phone", chat: { chatId: 4n, title: "Nhóm", app: "" } });
 		expect(s.core.readsOnly(thread.id)).toBe(false);
 		const id = s.host.open("wss://tunnel.example", s.host.tickets.issue(thread.id));
-		for (const tool of ["list_intel", "get_intel"]) {
-			const refused = await s.host.call(id, "hanhtrinh", tool, { id: "x" });
+		for (const tool of ["intel_list", "intel_get"]) {
+			const refused = await s.host.call(id, "kb", tool, { id: "x" });
 			expect(refused.isError, tool).toBe(true);
 			expect(textOf(refused)).toMatch(REFUSAL);
 		}
@@ -76,15 +78,15 @@ describe("reading the security news", () => {
 		const plain = await s.core.create({ provider: "claude", model: "", dir: s.work, text: "", consent, device: "phone" });
 		expect(s.core.readsOnly(plain.id)).toBe(false);
 		const inPlain = s.host.open("wss://tunnel.example", s.host.tickets.issue(plain.id));
-		expect(textOf(await s.host.call(inPlain, "hanhtrinh", "list_intel", {}))).toMatch(REFUSAL);
+		expect(textOf(await s.host.call(inPlain, "kb", "intel_list", {}))).toMatch(REFUSAL);
 		const noTicket = s.host.open("wss://tunnel.example");
-		expect(textOf(await s.host.call(noTicket, "hanhtrinh", "list_intel", {}))).toMatch(REFUSAL);
+		expect(textOf(await s.host.call(noTicket, "kb", "intel_list", {}))).toMatch(REFUSAL);
 	});
 
 	test("a read-only analysis ticket does not have them", async () => {
 		const s = setup("read-only");
 		const id = s.host.open("wss://tunnel.example", s.host.issueReadOnly("reply"));
-		const refused = await s.host.call(id, "hanhtrinh", "list_intel", {});
+		const refused = await s.host.call(id, "kb", "intel_list", {});
 		expect(refused.isError).toBe(true);
 		expect(textOf(refused)).toMatch(/may only read/);
 	});

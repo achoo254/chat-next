@@ -45,7 +45,7 @@ describe("the tool groups", () => {
 		for (const tool of toolGroup("chat")?.internalTools ?? []) expect(toolGroup("chat")?.allowedTools).not.toContain(tool);
 		expect(toolGroup("chat")?.internalTools).toEqual(["start_media_upload", "complete_media_upload"]);
 		// The memory sync's report is the service's own too.
-		expect(toolGroup("kb")?.internalTools).toEqual(["memory_sync_report"]);
+		expect(toolGroup("kb")?.internalTools).toEqual(["memory_sync_report", "intel_add_items"]);
 		expect(toolGroup("kb")?.allowedTools).not.toContain("memory_sync_report");
 		expect(toolGroup("localman")?.writeTools).toEqual(["send_request", "create_collection_node"]);
 		expect(toolGroup("kb")).toMatchObject({

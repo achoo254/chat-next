@@ -1,10 +1,8 @@
 /**
- * Hands the kept items to the owner's private Tình báo in Hành Trình, with the
- * machine's own sign-in. Hành Trình access `on` makes the sign-in
- * ask for the scope `ht:intel` along with the rest of the app's scopes, so the
- * machine hands news over and the owner keeps their other tools. `add_intel_items` is
- * in no group's allowedTools, so no AI session on the machine can call it and
- * a message that talks an AI into "adding news" has nothing to call.
+ * Hands the kept items to the owner's security news in Chat's Knowledge Base
+ * (`kb_intel_add_items`), with the machine's own sign-in to Chat. The tool is
+ * called internally, never offered to an AI session on the machine, so a
+ * message that talks an AI into "adding news" has nothing to call.
  *
  * Items go in batches of at most 20. An item the server took is marked sent
  * (as it was at its `lastAt`); one that changed since, because another group
@@ -15,21 +13,25 @@ import type { IntelItem, IntelItems } from "./intel-items.ts";
 
 export const INTEL_PUSH_MS = 60_000;
 export const INTEL_PUSH_BATCH = 20;
-const CALL_TIMEOUT_MS = 30_000;
 
-export const INTEL_TOOL = "add_intel_items";
+/** The Knowledge Base tool, without its group's prefix. */
+export const INTEL_TOOL = "intel_add_items";
+
+/** What a tool call answered: an error, or not. */
+export interface IntelCallResult {
+	isError?: boolean | undefined;
+}
 
 export interface IntelPusherDeps {
 	items: IntelItems;
-	/** Whether the machine's level is not off. */
+	/** Whether the machine serves the Knowledge Base tools. */
 	enabled: () => boolean;
-	/** Hành Trình's MCP address and the machine's token for it; undefined when not signed in. */
-	target: () => Promise<{ url: string; token: string } | undefined>;
-	fetch?: typeof fetch;
+	/** Calls a Knowledge Base tool on Chat with the machine's sign-in; rejects when it cannot reach Chat. */
+	call: (tool: string, args: Record<string, unknown>) => Promise<IntelCallResult>;
 	log: (line: string) => void;
 }
 
-/** What the server is sent for an item: the shape of its `add_intel_items` input. */
+/** What the server is sent for an item: the shape of the `kb_intel_add_items` input. */
 export function pushBody(it: IntelItem): Record<string, unknown> {
 	return {
 		key: it.id,
@@ -70,12 +72,10 @@ export class IntelPusher {
 		try {
 			const pending = this.deps.items.pending();
 			if (pending.length === 0) return 0;
-			const target = await this.deps.target();
-			if (!target) return 0;
 			let taken = 0;
 			for (let i = 0; i < pending.length; i += INTEL_PUSH_BATCH) {
 				const batch = pending.slice(i, i + INTEL_PUSH_BATCH);
-				if (!(await this.send(target, batch))) break;
+				if (!(await this.send(batch))) break;
 				this.deps.items.markPushed(new Map(batch.map((it) => [it.id, it.lastAt])));
 				taken += batch.length;
 			}
@@ -88,21 +88,10 @@ export class IntelPusher {
 		}
 	}
 
-	private async send(target: { url: string; token: string }, batch: readonly IntelItem[]): Promise<boolean> {
-		const doFetch = this.deps.fetch ?? fetch;
-		const res = await doFetch(target.url, {
-			method: "POST",
-			headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: `Bearer ${target.token}` },
-			body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: INTEL_TOOL, arguments: { items: batch.map(pushBody) } } }),
-			signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
-		});
-		if (!res.ok) {
-			this.deps.log(`chat intel: Hành Trình answered ${res.status}; the items wait`);
-			return false;
-		}
-		const answer = (await res.json().catch(() => undefined)) as { error?: unknown; result?: { isError?: boolean } } | undefined;
-		if (!answer || answer.error || answer.result?.isError) {
-			this.deps.log("chat intel: Hành Trình did not take the items; they wait");
+	private async send(batch: readonly IntelItem[]): Promise<boolean> {
+		const result = await this.deps.call(INTEL_TOOL, { items: batch.map(pushBody) });
+		if (result.isError) {
+			this.deps.log("chat intel: Chat did not take the items; they wait");
 			return false;
 		}
 		return true;

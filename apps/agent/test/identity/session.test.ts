@@ -543,11 +543,11 @@ describe("scopes in the real access token", () => {
 	test("Hành Trình's scopes and resource follow the machine's level", () => {
 		const ht = (level: "off" | "on") => agentScopeFor(level).split(" ").filter((s) => s.startsWith("ht:"));
 		expect(ht("off")).toEqual([]);
-		expect(ht("on")).toEqual(["ht:read", "ht:write", "ht:money", "ht:intel"]);
+		expect(ht("on")).toEqual(["ht:read", "ht:write", "ht:money"]);
 		expect(agentScopeFor("off").split(" ")).toEqual(expect.arrayContaining(["openid", "offline_access", "tunnels:open", "kb:write"]));
 		expect(agentAppsFor("off")).toEqual(["tunnel", "chat", "localman"]);
 		expect(agentAppsFor("on")).toEqual(["tunnel", "chat", "localman", "hanhtrinh"]);
-		expect(requiredScopesFor("hanhtrinh", "on")).toEqual(["ht:read", "ht:write", "ht:money", "ht:intel"]);
+		expect(requiredScopesFor("hanhtrinh", "on")).toEqual(["ht:read", "ht:write", "ht:money"]);
 		expect(requiredScopesFor("hanhtrinh", "off")).toEqual([]);
 		expect(requiredScopesFor("chat", "off")).toEqual(APP_SCOPES.chat);
 	});

@@ -57,7 +57,7 @@ describe("tunelo-agent device sign-in", () => {
     await startAgentAuthorization(endpoints, idp.issuer, "Mac mini", "on");
     const start = idp.requests.find((r) => r.path === "/device/auth");
     expect(start?.form.getAll("resource")).toContain(appResources(idp.issuer).hanhtrinh);
-    expect(start?.form.get("scope")?.split(" ")).toEqual(expect.arrayContaining(["kb:read", "ht:read", "ht:write", "ht:money", "ht:intel"]));
+    expect(start?.form.get("scope")?.split(" ")).toEqual(expect.arrayContaining(["kb:read", "ht:read", "ht:write", "ht:money"]));
   });
 
   test("polls every 5 s when the IdP names no interval", async () => {

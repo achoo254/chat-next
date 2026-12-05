@@ -27,16 +27,19 @@ function news(n: number, over: Partial<NewItem> = {}): NewItem {
 	};
 }
 
-function setup(enabled = true, status = 200) {
+function setup(enabled = true, isError = false) {
 	const items = new IntelItems(dir);
-	const calls: { auth: string; items: Record<string, unknown>[] }[] = [];
-	const fetchImpl = (async (_url: string, init: RequestInit) => {
-		const body = JSON.parse(String(init.body)) as { params: { arguments: { items: Record<string, unknown>[] } } };
-		calls.push({ auth: String((init.headers as Record<string, string>).authorization), items: body.params.arguments.items });
-		return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: { content: [] } }), { status });
-	}) as unknown as typeof fetch;
+	const calls: { tool: string; items: Record<string, unknown>[] }[] = [];
 	const logs: string[] = [];
-	const pusher = new IntelPusher({ items, enabled: () => enabled, target: async () => ({ url: "https://hanhtrinh.example/mcp", token: "tok" }), fetch: fetchImpl, log: (l) => logs.push(l) });
+	const pusher = new IntelPusher({
+		items,
+		enabled: () => enabled,
+		call: async (tool, args) => {
+			calls.push({ tool, items: args.items as Record<string, unknown>[] });
+			return { isError };
+		},
+		log: (l) => logs.push(l),
+	});
 	return { items, calls, pusher, logs };
 }
 
@@ -46,7 +49,7 @@ describe("IntelPusher", () => {
 		for (let n = 0; n < INTEL_PUSH_BATCH + 3; n++) items.add(news(n));
 		expect(await pusher.push()).toBe(INTEL_PUSH_BATCH + 3);
 		expect(calls.map((c) => c.items.length)).toEqual([INTEL_PUSH_BATCH, 3]);
-		expect(calls[0]?.auth).toBe("Bearer tok");
+		expect(calls[0]?.tool).toBe("intel_add_items");
 		expect(items.pending()).toHaveLength(0);
 		expect(await pusher.push()).toBe(0);
 	});
@@ -72,14 +75,14 @@ describe("IntelPusher", () => {
 	});
 
 	it("keeps items pending when the server refuses", async () => {
-		const { items, pusher, logs } = setup(true, 403);
+		const { items, pusher, logs } = setup(true, true);
 		items.add(news(1));
 		expect(await pusher.push()).toBe(0);
 		expect(items.pending()).toHaveLength(1);
-		expect(logs.join()).toContain("403");
+		expect(logs.join()).toContain("did not take");
 	});
 
-	it("sends nothing unless the level is intel", async () => {
+	it("sends nothing while the machine does not serve the Knowledge Base tools", async () => {
 		const { items, calls, pusher } = setup(false);
 		items.add(news(1));
 		expect(await pusher.push()).toBe(0);

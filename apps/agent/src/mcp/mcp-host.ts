@@ -107,9 +107,9 @@ function readsPay(group: string, tool: string, args: Record<string, unknown>): b
 	return (tool === "get_profile_summary" || tool === "get_assessment_context") && args.include_income === true;
 }
 
-/** The security news of Hành Trình, written by strangers: read back only in a session that may only read. */
+/** The security news in the Knowledge Base, written by strangers: read back only in a session that may only read. */
 function readsIntel(group: string, tool: string): boolean {
-	return group === "hanhtrinh" && (tool === "list_intel" || tool === "get_intel");
+	return group === "kb" && (tool === "intel_list" || tool === "intel_get");
 }
 const INTEL_READ_ONLY_ONLY =
 	"The security news comes from strangers' messages, so it is read only in a chat session whose AI may only read. Open one with read-only access on this machine and ask again.";

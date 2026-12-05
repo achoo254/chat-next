@@ -64,12 +64,12 @@ export const APPS = ["tunnel", "chat", "localman", "hanhtrinh"] as const;
 export type AppName = (typeof APPS)[number];
 
 /**
- * Hành Trình's scopes by the machine's level. On reaches everything: records, income and salary (`ht:money`) and the
- * hand-over of security news (`ht:intel`; `add_intel_items` is in no group's allowedTools, so no AI can call it).
+ * Hành Trình's scopes by the machine's level. On reaches everything: records, and income and salary (`ht:money`).
+ * The security news went to Chat's Knowledge Base, so `ht:intel` is no longer asked for.
  */
 const HANHTRINH_SCOPES: Record<HanhtrinhAccess, readonly string[]> = {
 	off: [],
-	on: ["ht:read", "ht:write", "ht:money", "ht:intel"],
+	on: ["ht:read", "ht:write", "ht:money"],
 };
 
 /**
