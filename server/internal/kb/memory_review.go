@@ -84,11 +84,11 @@ type MemoryLine struct {
 
 // ReviewTopic is a memory topic as the review reads it, at Version.
 type ReviewTopic struct {
-	ID        string       `json:"id"`
-	Title     string       `json:"title"`
-	Version   int          `json:"version"`
-	ChatID    int64        `json:"chat_id,omitempty"`
-	Sensitive bool         `json:"sensitive"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	Version   int    `json:"version"`
+	ChatID    int64  `json:"chat_id,omitempty"`
+	Sensitive bool   `json:"sensitive"`
 	MemoryScope
 	UpdatedAt time.Time    `json:"updated_at"`
 	Lines     []MemoryLine `json:"lines"`

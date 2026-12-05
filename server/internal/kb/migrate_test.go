@@ -22,7 +22,7 @@ import (
 // aside).
 var kbTables = []string{
 	"article_images", "chat_ai_snapshots", "chat_sources", "collections", "documents", "extractions", "files", "import_runs", "links", "log_mark",
-	"memory_settings", "memory_undos", "operations", "pins", "reading_progress", "search_chunks", "search_parts", "search_state", "share_links",
+	"memory_settings", "memory_sync_lease", "memory_sync_machines", "memory_undos", "operations", "pins", "reading_progress", "search_chunks", "search_parts", "search_state", "share_links",
 	"suggest_words", "tags", "takedowns", "versions",
 }
 

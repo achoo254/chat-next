@@ -368,6 +368,8 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"FileText":            "read",
 		"GetDocument":         "read",
 		"GetMemory":           "read",
+		"MemorySyncMachines":  "read",
+		"ReportMemorySync":    "records counts of a machine's memory sync and its lease; takes nothing from what AI or a share reads",
 		"GetVersion":          "read",
 		"ImportArticleImage":  "adds (the import)",
 		"Import":              "adds into an empty schema (the import); nothing it leaves unshared was ever shared by the chat",
