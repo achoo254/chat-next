@@ -152,6 +152,10 @@ export interface ToolGroup {
  */
 const KB_WRITE_TOOLS = ["save_note", "update_note", "save_message", "set_tags", "move_to_collection", "trash", "restore", "memory_apply"] as const;
 
+/** The Architecture tools the reader and the source scout call themselves (arch-intel/arch-remote.ts): reads, then writes. */
+const ARCH_READ_TOOLS = ["arch_reading", "arch_telegram_search", "arch_telegram_similar", "arch_telegram_sample"] as const;
+const ARCH_WRITE_TOOLS = ["arch_report", "arch_candidates_add", "arch_decide", "arch_items_add"] as const;
+
 export const TOOL_GROUPS: readonly ToolGroup[] = [
 	{
 		name: "tunnel",
@@ -287,12 +291,13 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		// The call without confirm_token only previews; the one with it saves.
 		twoStepTools: ["save_note", "update_note"],
 		// The memory sync's report of this machine (memory-sync/), the hand-over of the security news and the list of its
-		// sources with how far each was read (chat-intel/): the service calls them itself, no session is offered them.
-		internalTools: ["memory_sync_report", "intel_add_items", "intel_sources_read", "intel_sources_report", "intel_sources_import"],
+		// sources with how far each was read (chat-intel/), and the Architecture sources, items, candidates, the Advisor's
+		// decisions on them and Telegram's search and samples (arch-intel/): the service calls them itself, no session is offered them.
+		internalTools: ["memory_sync_report", "intel_add_items", "intel_sources_read", "intel_sources_report", "intel_sources_import", ...ARCH_READ_TOOLS, ...ARCH_WRITE_TOOLS],
 		tokenScopes: {
 			read: ["kb:read"],
 			write: ["kb:write"],
-			writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report", "intel_add_items", "intel_sources_report", "intel_sources_import"],
+			writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report", "intel_add_items", "intel_sources_report", "intel_sources_import", ...ARCH_WRITE_TOOLS],
 		},
 		writesAlwaysAsk: true,
 		opIdTools: [...KB_WRITE_TOOLS, "remember"],

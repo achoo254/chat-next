@@ -1,0 +1,60 @@
+// What the Architecture reader makes of a message's words: canonical links
+// (tracking out, host lower case, no fragment or trailing slash), the primary
+// article off Telegram's hosts, channels named, original posts against bare
+// links, and one key for the same article however it was linked.
+import { describe, expect, test } from "vitest";
+import { canonicalUrl, firstLine, isOriginal, itemKeyOf, linksOf, mentionsOf, primaryLinkOf, readArchText } from "../../src/arch-intel/arch-text.ts";
+
+describe("canonicalUrl", () => {
+	test("drops tracking parameters, the fragment and the trailing slash, and lower-cases the host", () => {
+		expect(canonicalUrl("https://Blog.Example.COM/posts/code-mode/?utm_source=tg&utm_medium=x&fbclid=1&gclid=2&ref=feed#top")).toBe("https://blog.example.com/posts/code-mode");
+		expect(canonicalUrl("https://example.com/")).toBe("https://example.com");
+		expect(canonicalUrl("https://example.com/a?b=2&a=1&utm_campaign=z")).toBe("https://example.com/a?a=1&b=2");
+		expect(canonicalUrl("https://user:pw@example.com:443/x")).toBe("https://example.com/x");
+	});
+
+	test("refuses what is not an http(s) link", () => {
+		expect(canonicalUrl("javascript:alert(1)")).toBeUndefined();
+		expect(canonicalUrl("ftp://example.com/file")).toBeUndefined();
+		expect(canonicalUrl("not a link")).toBeUndefined();
+	});
+
+	test("the same article linked two ways has one key", () => {
+		const a = canonicalUrl("https://blog.example.com/code-mode?utm_source=a");
+		const b = canonicalUrl("https://BLOG.example.com/code-mode/#intro");
+		expect(a).toBe(b);
+		expect(itemKeyOf(a, "one text")).toBe(itemKeyOf(b, "another text"));
+		expect(itemKeyOf(a, "x")).toMatch(/^[0-9a-f]{32}$/);
+	});
+
+	test("without a link, the key comes from the normalised text", () => {
+		expect(itemKeyOf(undefined, "Connection pooling, explained!")).toBe(itemKeyOf(undefined, "connection   POOLING explained"));
+		expect(itemKeyOf(undefined, "rate limiting")).not.toBe(itemKeyOf(undefined, "caching"));
+	});
+});
+
+describe("links and the primary article", () => {
+	test("a Telegram link is never the primary article", () => {
+		const links = linksOf("Đọc tại https://t.me/somechannel/123 và bài gốc https://blog.example.com/code-mode?utm_source=tg.");
+		expect(links).toEqual(["https://t.me/somechannel/123", "https://blog.example.com/code-mode"]);
+		expect(primaryLinkOf(links)).toBe("https://blog.example.com/code-mode");
+		expect(primaryLinkOf(linksOf("only https://t.me/x/1"))).toBeUndefined();
+	});
+
+	test("names the channels a text mentions or links to", () => {
+		expect(mentionsOf("via @arch_digest and https://t.me/cloud_notes/55, not https://t.me/joinchat/abc nor mail@example.com").sort()).toEqual(["arch_digest", "cloud_notes"]);
+	});
+
+	test("a bare link with a line is not original; a long own text is", () => {
+		expect(isOriginal("Code mode https://blog.example.com/code-mode")).toBe(false);
+		expect(isOriginal("Our own notes on caching layers, no link")).toBe(true);
+		expect(isOriginal(`${"Why we moved from per-request connections to a pool. ".repeat(6)} https://blog.example.com/pool`)).toBe(true);
+	});
+
+	test("reads text only, cleaned, with its first line as a title", () => {
+		const t = readArchText("Code​ mode\n\n\n\nhttps://blog.example.com/code-mode");
+		expect(t.text).toBe("Code mode\n\nhttps://blog.example.com/code-mode");
+		expect(t.primaryUrl).toBe("https://blog.example.com/code-mode");
+		expect(firstLine(t.text)).toBe("Code mode");
+	});
+});
