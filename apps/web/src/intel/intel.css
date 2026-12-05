@@ -3,6 +3,12 @@
    phones the ranks and lists fall into one column. */
 .mb.intel { grid-template-rows: auto minmax(0, 1fr); }
 .intel .mb-head .btn { white-space: nowrap; }
+/* The dashboard takes the whole width (Kinh doanh keeps its 1180px page),
+   and the five figures sit in one row on a wide screen. */
+.intel .mb-page { max-width: none; }
+@media (min-width: 1200px) {
+	.intel .mb-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
 .intel-lede { margin: 0; }
 /* The same notice as Knowledge › Tin tình báo (kb.css .kb-intel-stranger). */
 .intel-stranger { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--c-warning) 35%, var(--c-border-subtle)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--c-warning) 8%, var(--c-surface)); color: var(--c-warning-text); }
