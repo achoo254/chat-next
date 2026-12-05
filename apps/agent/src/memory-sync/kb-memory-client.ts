@@ -34,6 +34,11 @@ function rateLimited(err: unknown): boolean {
 	return err instanceof Error && err.message.includes("rate_limited");
 }
 
+/** An answer that says, rather than throws, that Chat turned the call away as too many. */
+function rateLimitedAnswer(result: CallToolResult): boolean {
+	return result.isError === true && result.content.some((c) => c.type === "text" && c.text.includes("rate_limited"));
+}
+
 /** `call`, one at a time and at most one a `gapMs`, trying again (with growing waits) when Chat says too many. */
 export function pacedCall(call: KbMemoryCall, gapMs = SYNC_CALL_GAP_MS, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): KbMemoryCall {
 	let last = 0;
@@ -44,7 +49,8 @@ export function pacedCall(call: KbMemoryCall, gapMs = SYNC_CALL_GAP_MS, sleep = 
 			if (wait > 0) await sleep(wait);
 			last = Date.now();
 			try {
-				return await call(tool, args);
+				const result = await call(tool, args);
+				if (!rateLimitedAnswer(result) || attempt >= RATE_LIMIT_RETRIES) return result;
 			} catch (err) {
 				if (!rateLimited(err) || attempt >= RATE_LIMIT_RETRIES) throw err;
 			}

@@ -20,7 +20,7 @@ import { dirname, join } from "node:path";
 import { writePrivateFile } from "@tunelo/client";
 import { type ConsolidateAsk, consolidate } from "./consolidate.ts";
 import { harvest } from "./harvester.ts";
-import { type KbMemoryCall, readAllTopics, reportSync, type SyncReport, SyncStopped, type SyncTopic } from "./kb-memory-client.ts";
+import { CallFailed, type KbMemoryCall, readAllTopics, reportSync, type SyncReport, SyncStopped, type SyncTopic } from "./kb-memory-client.ts";
 import { errorCode } from "./memory-files.ts";
 import { antigravityEntries, claudeEntries, claudeProjects, codexEntries, type GitRemote, gitOrigin } from "./memory-sources.ts";
 import { renderClaudeProject, renderOtherTools, topicsForMachine } from "./render.ts";
@@ -192,7 +192,9 @@ export class MemorySync {
 		} catch (err) {
 			if (this.stopper.signal.aborted) return;
 			const code = err instanceof SyncStopped ? err.code : `${stage}_failed`;
-			deps.log(`memory sync: the ${stage} stopped (${code})`);
+			// A CallFailed says only the tool and the server's code, never memory text; other errors say their kind.
+			const why = err instanceof CallFailed ? `: ${err.message}` : err instanceof Error ? `: ${err.name}${"code" in err ? ` ${String(err.code)}` : ""}` : "";
+			deps.log(`memory sync: the ${stage} stopped (${code}${why})`);
 			if (!(err instanceof SyncStopped && err.code === "old_server")) await report(stage, { error: code }).catch(() => undefined);
 		}
 	}

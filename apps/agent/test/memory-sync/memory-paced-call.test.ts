@@ -40,6 +40,18 @@ describe("pacedCall", () => {
 		await expect(limited("remember", {})).resolves.toBe(ok);
 		expect(tries).toBe(3);
 
+		let said = 0;
+		const answered = pacedCall(
+			async () => {
+				said++;
+				return said < 2 ? { isError: true, content: [{ type: "text" as const, text: '{"error":{"code":"rate_limited","message":"too many MCP requests"}}' }] } : ok;
+			},
+			0,
+			async () => undefined,
+		);
+		await expect(answered("remember", {})).resolves.toBe(ok);
+		expect(said).toBe(2);
+
 		const always = pacedCall(async () => Promise.reject(new Error("rate_limited")), 0, async () => undefined);
 		await expect(always("remember", {})).rejects.toThrow("rate_limited");
 		const other = pacedCall(async () => Promise.reject(new Error("offline")), 0, async () => undefined);
