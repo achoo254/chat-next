@@ -4,6 +4,7 @@
 // reach a folder through a program it runs, which is why the panel says so.
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
+import { changesSomething } from "../mcp/groups.ts";
 import { canonicalPath, pathsIn } from "../safety/sensitive-paths.ts";
 import { type Action, type Scope, within } from "./effective-access.ts";
 
@@ -77,6 +78,11 @@ export function sessionGateDecision(toolName: string, input: Record<string, unkn
   // Read only closes whatever is not a known read, including a tool this file has not heard of.
   if (gate.action === "read-only" && builtIn && !READ_TOOLS.has(toolName)) {
     return { decision: "deny", reason: "This chat's AI may only read: it cannot change a file, run a command or use the network." };
+  }
+
+  // Read only also closes tunelo's own write tools (send a message, save a note, open a tunnel): they would ask on the device, but this level is for an AI that changes nothing. Remembering stays.
+  if (gate.action === "read-only" && own && changesSomething(toolName.slice(gate.ownMcpPrefix.length))) {
+    return { decision: "deny", reason: "This chat's AI may only read: it cannot send, save or open anything through tunelo." };
   }
 
   const named: string[] = [];

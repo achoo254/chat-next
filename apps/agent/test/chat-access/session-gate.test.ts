@@ -22,6 +22,17 @@ describe("sessionGateDecision", () => {
 		expect(decide("mcp__other__tool", {}, g)).toBe("deny");
 	});
 
+	test("read only closes tunelo's own write tools and keeps its reads, the search of earlier sessions and remembering", () => {
+		const g = { action: "read-only" } as const;
+		for (const tool of ["chat_send_message", "chat_send_file", "kb_save_note", "kb_update_note", "open_http_tunnel", "revoke_linked_machine"]) {
+			expect(decide(`mcp__tunelo__${tool}`, {}, g)).toBe("deny");
+		}
+		for (const tool of ["chat_search_messages", "chat_search_sessions", "kb_search", "kb_remember", "kb_memory_index", "list_local_tunnels"]) {
+			expect(decide(`mcp__tunelo__${tool}`, {}, g)).toBeUndefined();
+		}
+		expect(decide("mcp__tunelo__chat_send_message", {}, { action: "ask" })).toBeUndefined();
+	});
+
 	test("asking is the floor for what changes, runs or reaches out, and for a server outside tunelo", () => {
 		expect(decide("Edit", { file_path: "/work/a/x" })).toBe("ask");
 		expect(decide("Bash", { command: "ls" })).toBe("ask");

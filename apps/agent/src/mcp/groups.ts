@@ -376,6 +376,15 @@ export function isWriteTool(exposed: string): boolean {
 	return found !== undefined && found.group.writeTools.includes(found.tool);
 }
 
+/** A tool of tunelo's MCP that changes something: a write tool, or one that changes data at once (kb remember, the memory the AI keeps for the user, is the one exception). */
+export function changesSomething(exposed: string): boolean {
+	const found = sessionTool(exposed);
+	if (found === undefined) return false;
+	const { group, tool } = found;
+	if (group.writeTools.includes(tool)) return true;
+	return (group.opIdTools?.includes(tool) ?? false) && !(group.name === "kb" && tool === "remember");
+}
+
 /**
  * Whether this call acts for the user (and so needs the user's approval):
  * a write tool, and for a two-step tool only the call that carries the
