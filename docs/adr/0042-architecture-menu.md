@@ -17,14 +17,26 @@ nguồn thay đổi liên tục nên cần một job tự tìm nguồn mới. Ch
 - **Máy đọc riêng.** Chủ chọn máy đọc Kiến trúc tách khỏi máy kéo Tình báo; giao diện gợi ý máy đang đọc Tình báo làm mặc định
   (`GetArchSources` trả cả hai). Chỉ máy đó đọc và ghi qua công cụ MCP nội bộ nhóm `kb` (`kb_arch_reading` `kb:read`; `kb_arch_report`,
   `kb_arch_candidates_add`, `kb_arch_decide`, `kb_arch_items_add` `kb:write`, đều có `op_id`); máy khác nhận `reader: false` hoặc
-  `kb_arch_not_reader`. Máy chủ không gọi Jev và không gọi mạng ngoài cho tính năng này (ADR 0028).
+  `kb_arch_not_reader`. Máy chủ không gọi Jev cho tính năng này (ADR 0028); mạng ngoài duy nhất nó gọi là Telegram, trên tài khoản Bridge của
+  chủ (mục dưới).
 - **Cố vấn tự duyệt nguồn.** Job trên máy tìm ứng viên (tối đa 10 mới mỗi ngày, bỏ qua nguồn đã có ở mọi trạng thái), chấm điểm trên tin mẫu
   rồi hỏi Cố vấn: duyệt (vào thử), từ chối, để sau (hỏi lại sau 7 ngày); hết thời gian thử thì giữ hoặc bỏ. Mỗi quyết định lưu xác suất và lý do.
 - **Chủ luôn thắng.** Chủ thêm nguồn tay (`AddArchSource`, vào thử ngay) hoặc gạt lại (`OverrideArchSource`: duyệt, từ chối, bỏ) bất cứ lúc nào;
   nguồn có `decided_by = owner` thì quyết định sau đó của Cố vấn bị bỏ qua (`applied: false`, `ignored: owner_decided`).
 - **Vào kênh Telegram có trần.** Duyệt một kênh Telegram thì nguồn chờ vào kênh (`waiting_join`) và máy chủ xếp việc vào kênh cho bộ nối
-  (`kb.ArchJoiner`, gọi sau khi commit); tối đa 5 lần vào kênh mỗi ngày cho mỗi chủ, quá trần thì nguồn chờ tới khi được duyệt lại. Bỏ hoặc từ chối
-  một kênh đã vào vì tính năng này thì rời kênh. Không vào kênh khi chưa được duyệt.
+  (`kb.ArchJoiner`, gọi sau khi commit); tối đa 5 lần vào kênh mỗi ngày cho mỗi chủ. Bỏ hoặc từ chối một kênh đã vào vì tính năng này thì rời
+  kênh. Không vào kênh khi chưa được duyệt.
+- **Bộ nối là Chat Bridge** (`internal/archjoin`, chạy khi bật Bridge): vào kênh bằng tài khoản Telegram đầu tiên đang đăng nhập của chủ,
+  chuyển vào thư mục lưu trữ và tắt tiếng vĩnh viễn, rồi tạo ngay chat trong Chat cho kênh (nhập như mọi chat đồng bộ) và ghi `chat_id`. Kênh chủ
+  đã ở trong từ trước thì không lưu trữ, không tắt tiếng, `joined_by_feature = false` và không bao giờ bị rời. Chỉ kênh và siêu nhóm công khai
+  (có tên công khai, không cần duyệt); không bao giờ gửi tin. Lỗi chỉ tạm giữ (`flood_wait`, `no_telegram`, `telegram_sync_off`) để nguồn ở
+  `waiting_join`; vòng dọn dẹp KB (10 phút) tự xếp lại nguồn đang chờ quá 1 giờ hoặc bị trần giữ lại, vẫn trong trần 5 lần mỗi ngày, không cần ai
+  duyệt lại. Lỗi khác (`not_public`, `not_allowed`, `join_failed`) để `read_state = error`. Kênh vào xong mà nguồn đã bị bỏ thì rời ngay nếu do tính
+  năng vào.
+- **Máy dò kênh qua máy chủ:** `kb_arch_telegram_search {machine_id, query}` → `{channels: [{username, title, participants}]}`,
+  `kb_arch_telegram_similar {machine_id, username}` → như trên (kênh Telegram gợi ý), `kb_arch_telegram_sample {machine_id, username, limit ≤ 30}`
+  → `{posts: [{date (RFC 3339), text}]}` đọc không cần vào kênh. Cả ba `kb:read`, chỉ máy đọc Kiến trúc (`kb_arch_not_reader`), chung trần 30
+  lần mỗi giờ mỗi chủ (`rate_limited`); Telegram bắt chờ là `flood_wait`, không có Bridge hoặc tài khoản Telegram là `no_telegram`.
 - **Một bài gốc là một tin.** Máy tạo `item_key` từ URL bài gốc đã chuẩn hoá; cùng khoá từ nguồn khác thì gộp, thêm nguồn và tăng
   `source_count`; cùng nguồn gửi lại không đếm thêm. Tiêu đề và tóm tắt niêm bằng `sealbox` (mục đích `arch item title`, `arch item summary`, gắn
   chủ và khoá tin), role `reseal` niêm lại khi xoay khoá.
@@ -36,5 +48,6 @@ nguồn thay đổi liên tục nên cần một job tự tìm nguồn mới. Ch
 - Tin Kiến trúc và tin an ninh không lẫn nhau; test của Tình báo không đổi.
 - Văn bản từ nguồn là dữ liệu không đáng tin (ADR 0039): web hiện như văn bản thuần.
 - Công cụ nội bộ hiện với mọi client MCP có scope `kb` của chủ, như công cụ nguồn Tình báo; tunelo không đưa chúng cho AI của phiên. Chấp nhận.
-- Khi chưa có bộ nối Telegram, nguồn Telegram được duyệt vẫn chiếm một lượt trong trần ngày và nằm ở `waiting_join`.
+- Khi chưa có bộ nối Telegram (Bridge tắt), nguồn Telegram được duyệt vẫn chiếm một lượt trong trần ngày và nằm ở `waiting_join`; vòng dọn dẹp
+  không xếp lại khi không có bộ nối.
 - Xoá tài khoản và khôi phục KB xoá cả bốn bảng; bản xuất có `kb/arch.json` (văn bản đã mở).

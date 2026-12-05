@@ -350,7 +350,11 @@ Gateway chạy trong process `api` (giai đoạn 1, một server, pm2 một inst
   một tin theo `item_key`, tiêu đề và tóm tắt niêm `sealbox`), `kb.arch_joins` (tối đa 5 lần vào kênh mỗi ngày; bộ nối `kb.ArchJoiner`). Web:
   `GetArchSources`, `AddArchSource`, `OverrideArchSource`, `SetArchReader`, `SetArchKeywords`, `ListArchItems`, `MarkArchItemsRead`,
   `CountArchUnread`. Máy (`internal/chatmcp/tools_kb_arch.go`): `kb_arch_reading` (`kb:read`), `kb_arch_report`, `kb_arch_candidates_add`,
-  `kb_arch_decide`, `kb_arch_items_add` (`kb:write`; máy khác bị `kb_arch_not_reader`). Xoá tài khoản và khôi phục KB xoá cả bốn bảng.
+  `kb_arch_decide`, `kb_arch_items_add` (`kb:write`; máy khác bị `kb_arch_not_reader`); `tools_kb_arch_telegram.go`: `kb_arch_telegram_search`,
+  `kb_arch_telegram_similar`, `kb_arch_telegram_sample` (`kb:read`, chỉ máy đọc, chung 30 lần mỗi giờ mỗi chủ, qua Bridge, không vào kênh). Bộ
+  nối `internal/archjoin` (khi bật Bridge): vào kênh đã duyệt, lưu trữ và tắt tiếng, tạo chat ngay
+  (`internal/bridge/engine/arch_channels.go`, adapter `telegram/discover.go`, `join_archived.go`); vòng dọn dẹp KB xếp lại nguồn đang chờ vào
+  kênh. Xoá tài khoản và khôi phục KB xoá cả bốn bảng.
 
 ## Web Push (package `internal/push`, `internal/webpush`)
 

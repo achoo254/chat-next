@@ -71,6 +71,7 @@ func (s *Service) housekeep(ctx context.Context, logger *slog.Logger, lastPurge 
 	}
 	s.indexStale(ctx, logger)
 	s.pruneIntelRound(ctx, logger)
+	s.retryArchJoinsRound(ctx, logger)
 	n, err := s.CollectObjects(ctx)
 	switch {
 	case errors.Is(err, ErrClosed):

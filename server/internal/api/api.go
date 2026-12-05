@@ -28,6 +28,7 @@ import (
 	"app.local/server/internal/accountdeleted"
 	"app.local/server/internal/accountnotice"
 	"app.local/server/internal/agentgrant"
+	"app.local/server/internal/archjoin"
 	"app.local/server/internal/assistant"
 	"app.local/server/internal/auth"
 	"app.local/server/internal/botadmin"
@@ -300,6 +301,17 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 			bridgeengine.Deps{Pool: st.Pool(), Chat: chatSvc, Box: box, Adapters: adapters, Media: mediaSvc, Limiter: limiter, Logger: logger.With("component", "bridge"),
 				PhoneKey: cfg.BridgePhoneKey})
 	}
+	// The Architecture menu's Telegram channels are joined and left on the owner's account
+	// through the bridge; without it an approved channel waits to be joined (ADR 0042).
+	var archJoiner *archjoin.Joiner
+	var archTelegram chatmcp.ArchTelegram
+	if bridgeEngine != nil {
+		archTelegram = bridgeEngine
+		if kbSvc != nil {
+			archJoiner = archjoin.New(bridgeEngine, kbSvc, logger.With("component", "arch-join"))
+			kbSvc.SetArchJoiner(archJoiner)
+		}
+	}
 	replies, err := replyassist.New(st.Pool(), cfg.TenantID, chatSvc, logger.With("component", "replyassist"))
 	if err != nil {
 		return nil, err
@@ -366,7 +378,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
-	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), kbSvc, metricsSvc, logger)
+	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), kbSvc, archTelegram, metricsSvc, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -474,6 +486,15 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 			bridgeEngine.Run(bridgeCtx)
 		})
 	}
+	if archJoiner != nil {
+		// Stops with the bridge it calls.
+		loops = append(loops, func(loopCtx context.Context) {
+			joinCtx, cancel := context.WithCancel(loopCtx)
+			defer cancel()
+			defer context.AfterFunc(ctx, cancel)()
+			archJoiner.Run(joinCtx)
+		})
+	}
 	if metricsSvc != nil {
 		loops = append(loops, func(ctx context.Context) { metricsSvc.RunSources(ctx, chatSvc, logger.With("component", "metrics")) })
 	}
@@ -522,7 +543,7 @@ func newWatcher(cfg config.Config, st *store.Store, chatSvc *chat.Service, hookS
 // CHAT_PUBLIC_URL + /mcp, the audience of the IdP access tokens it takes.
 // kbSvc (nil while KB_ENABLED is off) adds the knowledge base tools.
 func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Origins, limiter ratelimit.Limiter,
-	services *rpc.InProcess, kbSvc *kb.Service, metricsSvc *metrics.Service, logger *slog.Logger,
+	services *rpc.InProcess, kbSvc *kb.Service, archTelegram chatmcp.ArchTelegram, metricsSvc *metrics.Service, logger *slog.Logger,
 ) (*chatmcp.Handler, error) {
 	names, err := brand.Load()
 	if err != nil {
@@ -532,7 +553,8 @@ func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Ori
 		Resource: cfg.PublicOrigin() + "/mcp", Issuer: cfg.OIDCIssuer, ResourceName: names.AppName + " MCP",
 		TenantID: cfg.TenantID, IdP: idp, Store: st, Services: services, Limiter: limiter,
 		AllowOrigin: origins.Allowed, SessionKey: cfg.SessionKey, Operators: cfg.OperatorUserIDs,
-		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, KB: kbSvc, Metrics: metricsSvc, Logger: logger.With("component", "mcp"),
+		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, KB: kbSvc, ArchTelegram: archTelegram, Metrics: metricsSvc,
+		Logger: logger.With("component", "mcp"),
 	})
 }
 

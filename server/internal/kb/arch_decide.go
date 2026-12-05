@@ -269,8 +269,12 @@ type ArchChannel struct {
 }
 
 // RecordArchChannel records the joiner's result for source sourceID of
-// owner: joined (the source reads from the chat), left, or failed. A source
-// of someone else is ErrNotFound.
+// owner: joined (the source reads from the chat), left, or failed. A failure
+// that only holds the join back (ArchJoinFloodWait, ArchJoinNoTelegram,
+// ArchJoinSyncOff) keeps the source waiting to be joined, and it is asked
+// again later. A join of a source no longer on trial or active is
+// ErrArchNotReading, and the joiner leaves the channel if it joined it. A
+// source of someone else is ErrNotFound.
 func (s *Service) RecordArchChannel(ctx context.Context, owner, sourceID int64, c ArchChannel) error {
 	if c.Error != "" && !intelErrorPattern.MatchString(c.Error) {
 		return invalid("error must be a short code of lower-case letters and _")
@@ -286,11 +290,23 @@ func (s *Service) RecordArchChannel(ctx context.Context, owner, sourceID int64, 
 		var err error
 		switch {
 		case c.Error != "":
-			tag, err = tx.Exec(ctx, `UPDATE kb.arch_sources SET read_state = 'error', error = $3 WHERE owner_id = $1 AND id = $2`, owner, sourceID, c.Error)
+			// A join held back for a while keeps waiting and is asked again (retryArchJoins).
+			tag, err = tx.Exec(ctx, `UPDATE kb.arch_sources SET read_state = CASE WHEN $4 THEN 'waiting_join' ELSE 'error' END, error = $3
+				WHERE owner_id = $1 AND id = $2`, owner, sourceID, c.Error, archJoinRetried(c.Error))
 		case c.ChatID > 0:
 			tag, err = tx.Exec(ctx, `UPDATE kb.arch_sources SET chat_id = $3, joined_by_feature = $4, error = NULL,
 					read_state = CASE WHEN read_state IN ('waiting_join', 'error') THEN 'ok' ELSE read_state END
-				WHERE owner_id = $1 AND id = $2`, owner, sourceID, c.ChatID, c.ByFeature)
+				WHERE owner_id = $1 AND id = $2 AND state IN ('trial', 'active')`, owner, sourceID, c.ChatID, c.ByFeature)
+			if err == nil && tag.RowsAffected() == 0 {
+				// Rejected or dropped while it was being joined: nothing reads it.
+				var exists bool
+				if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.arch_sources WHERE owner_id = $1 AND id = $2)`, owner, sourceID).Scan(&exists); err != nil {
+					return fmt.Errorf("kb: architecture channel: %w", err)
+				}
+				if exists {
+					return ErrArchNotReading
+				}
+			}
 		default:
 			tag, err = tx.Exec(ctx, `UPDATE kb.arch_sources SET chat_id = NULL, joined_by_feature = false, join_requested_at = NULL
 				WHERE owner_id = $1 AND id = $2`, owner, sourceID)
