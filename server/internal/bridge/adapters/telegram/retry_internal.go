@@ -55,11 +55,12 @@ func isInternal(err error) bool {
 
 // onceOnly reports a call that Telegram may have carried out before the fault and that
 // has no key to recognise a repeat: a second invite link, or an error for a person
-// already added or a group already deleted, would follow.
+// already added or a group already deleted, would follow. A repeated join would answer
+// "already a member" and hide that the first one joined.
 func onceOnly(input bin.Encoder) bool {
 	switch input.(type) {
 	case *tg.MessagesExportChatInviteRequest, *tg.ChannelsInviteToChannelRequest, *tg.MessagesAddChatUserRequest,
-		*tg.ChannelsDeleteChannelRequest, *tg.MessagesDeleteChatRequest:
+		*tg.ChannelsDeleteChannelRequest, *tg.MessagesDeleteChatRequest, *tg.ChannelsJoinChannelRequest:
 		return true
 	}
 	return false
