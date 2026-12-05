@@ -1,13 +1,23 @@
 /**
  * Reads the chats the owner marked as intelligence sources and keeps what
- * matters. Every minute each source is asked (get_messages, with the
- * machine's own sign-in to Chat) for messages newer than the last one read; a
- * source read for the first time starts from its newest message and reads
- * nothing older. A chat hidden from AI is never read: Chat refuses it, the
- * source waits (state «hidden») and starts again from its newest message once
- * shown. Text only: a file's name never counts, only the words of a message or
- * caption; the owner's own messages are read too, because the owner shares a
- * post worth keeping by writing it into a chat of their own.
+ * matters. The list, how far each chat was read and which machine reads
+ * live in Chat's Knowledge Base (ADR 0041): every minute the machine asks
+ * for the list with its own id, and only the machine the owner chose reads.
+ * It needs an Advisor key to weigh what it reads; without one it reads
+ * nothing and every source says «no_ai». Each source is asked (get_messages,
+ * with the machine's own sign-in to Chat) for messages newer than the last
+ * one read; a source read for the first time starts from its newest message
+ * and reads nothing older. The positions and states go back to Chat in one
+ * call at the end of each look, carrying the last page read of every source,
+ * so a machine chosen next reads on from there. A chat hidden from AI is
+ * never read: the list says so, Chat refuses it anyway, and the source waits
+ * (state «hidden») and starts again from its newest message once shown. Text
+ * only: a file's name never counts, only the words of a message or caption;
+ * the owner's own messages are read too, because the owner shares a post
+ * worth keeping by writing it into a chat of their own.
+ *
+ * A machine that kept its own list before (chat-intel.json) hands it over
+ * once, when the account has no source yet, then renames the file.
  *
  * A message goes through, in this order: the owner's watchlist (local), a
  * leak check (a message that names the owner's own infrastructure or names and
@@ -25,8 +35,7 @@ import type { InboxChatTool } from "../chat-inbox/chat-inbox.ts";
 import { answerOf, historyOf, isHiddenError } from "../chat-inbox/inbox-messages.ts";
 import type { IntelItems } from "./intel-items.ts";
 import { ask, intelBody, judge } from "./intel-score.ts";
-import type { IntelSources } from "./intel-sources.ts";
-import type { IntelSource } from "./intel-store.ts";
+import { NotReader, type IntelImported, type IntelReading, type IntelSource, type IntelSourceUpdate, type IntelState, type LegacyIntelSource } from "./intel-sources.ts";
 import { looksLikeLeak, pointsAtPrimarySource, readText } from "./intel-text.ts";
 import { matchWatchlist, redactWatchlist, type Watchlist, type WatchKind } from "./intel-watchlist.ts";
 
@@ -42,8 +51,25 @@ const MINUTE_MS = 60_000;
 
 const OWN_KINDS: readonly WatchKind[] = ["domain", "ip", "brand", "product"];
 
+/** The list in Chat (IntelSourcesClient). */
+export interface IntelSourcesRemote {
+	read(): Promise<IntelReading>;
+	report(updates: readonly IntelSourceUpdate[]): Promise<void>;
+	import(list: readonly LegacyIntelSource[], hasAi: boolean): Promise<IntelImported>;
+}
+
+/** The list the machine kept on its own before (LegacyIntelStore). */
+export interface LegacyIntelList {
+	load(): LegacyIntelSource[];
+	retire(): void;
+}
+
 export interface IntelReaderDeps {
-	sources: IntelSources;
+	sources: IntelSourcesRemote;
+	/** The former local list, handed over once; absent in tests that need none. */
+	legacy?: LegacyIntelList;
+	/** The machine serves the Knowledge Base tools and is registered with Chat. */
+	enabled: () => boolean;
 	items: IntelItems;
 	watchlist: Watchlist;
 	/** Calls a tool of Chat's MCP with the machine's sign-in (the chat inbox's). */
@@ -55,8 +81,7 @@ export interface IntelReaderDeps {
 	/** The key, opened only when a message is weighed. */
 	key: () => Promise<string | undefined>;
 	isSensitive: (path: string) => boolean;
-	/** Where a message that looks like the owner's own data leaking is written; the owner moves it to where their incident records live. */
-	/** Where a flagged post goes; asked each time, so a changed setting applies at once. */
+	/** Where a message that looks like the owner's own data leaking is written; asked each time, so a changed setting applies at once. */
 	flaggedDir: () => string;
 	log: (line: string) => void;
 	jev?: JevClientOptions;
@@ -72,6 +97,14 @@ class Stop extends Error {
 	}
 }
 
+/** One source during a look: where it stands now, and whether that changed. */
+interface Working {
+	readonly source: IntelSource;
+	seenSeq: number | null;
+	state: IntelState;
+	error: string | undefined;
+}
+
 export class IntelReader {
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private running: Promise<void> | undefined;
@@ -79,6 +112,8 @@ export class IntelReader {
 	private readonly asked: number[] = [];
 	private readonly attempts = new Map<string, number>();
 	private readonly now: () => number;
+	/** The former local list was handed over (or there was none): it is not looked at again. */
+	private migrated = false;
 	/** Messages written to the flagged folder since the service started. */
 	flagged = 0;
 
@@ -101,76 +136,116 @@ export class IntelReader {
 
 	/** One look at every source; looks never overlap. Public for the timer and tests. */
 	tick(): Promise<void> {
-		this.running ??= this.look().finally(() => {
-			this.running = undefined;
-		});
+		this.running ??= this.look()
+			.catch((err: unknown) => {
+				if (err instanceof NotReader) this.deps.log("chat intel: another machine was chosen to read the sources; this one stops");
+				else this.deps.log(`chat intel: the sources could not be read from Chat (${(err as Error).message})`);
+			})
+			.finally(() => {
+				this.running = undefined;
+			});
 		return this.running;
 	}
 
 	private async look(): Promise<void> {
-		const { sources } = this.deps;
-		const list = sources.entries();
-		if (list.length === 0) return;
-		const state = this.gate();
-		if (state !== undefined) {
-			for (const s of list) sources.setState(s.chatId, state);
+		if (!this.deps.enabled() || this.deps.account() === "") return;
+		await this.migrate();
+		const reading = await this.deps.sources.read();
+		if (!reading.reader) return;
+		const work: Working[] = reading.sources.map((source) => ({ source, seenSeq: source.seenSeq, state: source.state, error: undefined }));
+		if (!this.deps.keySet()) {
+			for (const w of work) w.state = "no_ai";
+		} else {
+			await this.readAll(work);
+		}
+		await this.deps.sources.report(work.map((w) => ({ chatId: w.source.chatId, seenSeq: w.seenSeq, state: w.state, ...(w.error !== undefined ? { error: w.error } : {}) })));
+	}
+
+	/** Hands the former local list over once; the file is renamed when Chat took it or already had a list. */
+	private async migrate(): Promise<void> {
+		const legacy = this.deps.legacy;
+		if (this.migrated || !legacy) return;
+		const list = legacy.load();
+		if (list.length === 0) {
+			this.migrated = true;
 			return;
 		}
-		for (const source of list) {
+		try {
+			const done = await this.deps.sources.import(list, this.deps.keySet());
+			legacy.retire();
+			this.migrated = true;
+			this.deps.log(
+				done.already
+					? "chat intel: the account already had sources in Chat; this machine's former list was set aside"
+					: `chat intel: ${done.imported} sources moved to Chat (${done.skipped} left out)${done.readerSet ? ", and this machine reads them" : ""}`,
+			);
+		} catch (err) {
+			// Tried again at the next look; the file stays where it is.
+			this.deps.log(`chat intel: the former list was not handed over (${(err as Error).message})`);
+		}
+	}
+
+	private async readAll(work: Working[]): Promise<void> {
+		for (const w of work) {
 			try {
-				await this.readSource(source);
+				await this.readSource(w);
 			} catch (err) {
 				if (err instanceof Stop) {
 					if (err.why === "jev") continue;
 					return;
 				}
-				sources.setState(source.chatId, "error");
-				this.deps.log(`chat intel: chat ${source.chatId} not read (${(err as Error).message})`);
+				w.state = "error";
+				w.error = "read_failed";
+				this.deps.log(`chat intel: chat ${w.source.chatId} not read (${(err as Error).message})`);
 			}
 		}
 	}
 
-	/** Why nothing can be read now, or undefined. */
-	private gate(): "signed-out" | "no-key" | undefined {
-		if (this.deps.account() === "") return "signed-out";
-		if (!this.deps.keySet()) return "no-key";
-		return undefined;
-	}
-
-	private async readSource(source: IntelSource): Promise<void> {
-		const { sources, callChat } = this.deps;
-		const id = source.chatId;
+	private async readSource(w: Working): Promise<void> {
+		const { callChat } = this.deps;
+		const id = w.source.chatId;
+		if (w.source.hiddenFromAi) return this.hidden(w);
 		const chat_id = Number(id);
-		if (source.lastSeenSeq === null) {
+		if (w.seenSeq === null) {
 			const probe = answerOf(await callChat("get_messages", { chat_id, limit: 1 }));
-			if (!probe.ok) return this.refused(id, probe.error);
-			sources.setSeen(id, historyOf(probe.value).messages.at(-1)?.seq ?? 0);
-			sources.setState(id, "active");
+			if (!probe.ok) return this.refused(w, probe.error);
+			w.seenSeq = historyOf(probe.value).messages.at(-1)?.seq ?? 0;
+			this.ok(w);
 			return;
 		}
-		const page = answerOf(await callChat("get_messages", { chat_id, offset_seq: source.lastSeenSeq, direction: "newer", limit: PAGE_LIMIT }));
-		if (!page.ok) return this.refused(id, page.error);
-		sources.setState(id, "active");
+		const page = answerOf(await callChat("get_messages", { chat_id, offset_seq: w.seenSeq, direction: "newer", limit: PAGE_LIMIT }));
+		if (!page.ok) return this.refused(w, page.error);
+		this.ok(w);
 		for (const m of historyOf(page.value).messages) {
-			if (m.seq <= (sources.entries().find((s) => s.chatId === id)?.lastSeenSeq ?? 0)) continue;
-			if (!m.skip && m.text.trim() !== "") await this.handle(id, m.seq, m.text, m.date);
-			sources.setSeen(id, m.seq);
+			if (m.seq <= (w.seenSeq ?? 0)) continue;
+			if (!m.skip && m.text.trim() !== "") await this.handle(w, m.seq, m.text, m.date);
+			w.seenSeq = m.seq;
 		}
 	}
 
-	/** Chat refused or failed: a chat hidden from AI waits and starts again from its newest message; any other failure is tried again next look. */
-	private refused(id: string, error: string): void {
-		if (isHiddenError(error)) {
-			this.deps.sources.setSeen(id, null);
-			this.deps.sources.setState(id, "hidden");
-			return;
-		}
-		this.deps.sources.setState(id, "error");
-		this.deps.log(`chat intel: chat ${id} not read (${error.slice(0, 120)})`);
+	private ok(w: Working): void {
+		w.state = "ok";
+		w.error = undefined;
+	}
+
+	/** A chat hidden from AI waits and starts again from its newest message once shown. */
+	private hidden(w: Working): void {
+		w.seenSeq = null;
+		w.state = "hidden";
+		w.error = undefined;
+	}
+
+	/** Chat refused or failed: hidden from AI waits; any other failure is tried again next look. */
+	private refused(w: Working, error: string): void {
+		if (isHiddenError(error)) return this.hidden(w);
+		w.state = "error";
+		w.error = "chat_failed";
+		this.deps.log(`chat intel: chat ${w.source.chatId} not read (${error.slice(0, 120)})`);
 	}
 
 	/** One message through the pipeline. Throws Stop when it must wait (then it is not marked read). */
-	private async handle(chatId: string, seq: number, raw: string, date: number): Promise<void> {
+	private async handle(w: Working, seq: number, raw: string, date: number): Promise<void> {
+		const chatId = w.source.chatId;
 		const at = date > 0 ? date : this.now();
 		const t = readText(raw);
 		const terms = this.deps.watchlist.terms(this.now());
@@ -190,7 +265,7 @@ export class IntelReader {
 		if (this.asked.length >= INTEL_JEV_PER_MINUTE) throw new Stop("budget");
 		const key = await this.deps.key();
 		if (key === undefined) {
-			this.deps.sources.setState(chatId, "no-key");
+			w.state = "no_ai";
 			throw new Stop("jev");
 		}
 		this.asked.push(this.now());
@@ -200,7 +275,7 @@ export class IntelReader {
 		} catch (err) {
 			if (!(err instanceof JevError)) throw err;
 			if (err.kind === "key_invalid") {
-				this.deps.sources.setState(chatId, "no-key");
+				w.state = "no_ai";
 				throw new Stop("jev");
 			}
 			const k = `${chatId}:${seq}`;
@@ -212,7 +287,8 @@ export class IntelReader {
 				return;
 			}
 			this.attempts.set(k, n);
-			this.deps.sources.setState(chatId, "error");
+			w.state = "error";
+			w.error = "jev_failed";
 			throw new Stop("jev");
 		}
 		const j = judge(answer, hits);

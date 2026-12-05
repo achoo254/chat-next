@@ -418,9 +418,10 @@ message Frame {
     ChatAccessSet chat_access_set = 216;
     // B → A: the answer, and unasked to every connected device when the setting changes.
     ChatAccessState chat_access_state = 217;
-    // The chats this machine reads as threat-intelligence sources: see "chat
-    // intel sources" below. An older tunelo answers these with
-    // ERROR_REASON_UNSUPPORTED_REQUEST.
+    // Retired: the chats read as threat-intelligence sources live in Chat's
+    // Knowledge Base since tunelo 3.83 (KbService ListKbIntelSources, ADR
+    // 0041); see "chat intel sources" below. Every tunelo answers these with
+    // ERROR_REASON_UNSUPPORTED_REQUEST but tunelo 3.74 to 3.82.
     // A → B, answered with ChatIntelState
     ChatIntelList chat_intel_list = 218;
     // A → B, answered with ChatIntelState
@@ -660,11 +661,12 @@ message ChatInboxItem {
 
 // --- chat intel sources ----------------------------------------------------
 //
-// The chats (groups, channels and forums the owner reads through Chat Bridge)
-// that this machine reads for threat intelligence. The list lives on the
-// machine only (`chat-intel.json` in tunelo's data folder, owner-only): Chat's
-// server never learns which chats are sources. A source is only read, never
-// written to, and a chat hidden from AI is never read even when listed.
+// Retired (ADR 0041): tunelo 3.74 to 3.82 kept the chats it read for threat
+// intelligence on the machine (`chat-intel.json`) and devices managed them with
+// these frames. The list now lives in Chat's Knowledge Base, one for the
+// account, read by the one machine the owner chose; tunelo hands its former
+// list over once and refuses these frames as unsupported. Kept so the field
+// numbers are never reused.
 
 // Every source of the machine.
 message ChatIntelList {}

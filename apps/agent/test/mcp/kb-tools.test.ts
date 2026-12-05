@@ -389,6 +389,26 @@ describe("the Knowledge Base tools", () => {
 		expect(s.asked.at(-1)).toEqual({ app: "chat", required: ["kb:write"] });
 		await s.stop();
 	});
+
+	test("never offer a session the intelligence sources tools, which only the service reads and reports with Chat's token", async () => {
+		const s = await setup();
+		const offered = (await s.host.remoteTools(s.ticket)).tools.filter((t) => t.group === "kb").map((t) => t.exposed);
+		for (const tool of ["kb_intel_sources_read", "kb_intel_sources_report", "kb_intel_sources_import"]) {
+			expect(offered).not.toContain(tool);
+			expect(sessionTool(tool)).toBeUndefined();
+		}
+		const refused = await s.host.call(s.id, "kb", "intel_sources_read", { machine_id: 1 });
+		expect(refused.isError).toBe(true);
+		expect(kbCalls()).toEqual([]);
+		const read = await s.host.serviceCallInternal("kb", "intel_sources_read", { machine_id: 1 });
+		expect(read.isError).toBeUndefined();
+		expect(textOf(read)).toContain('"reader":true');
+		const report = await s.host.serviceCallInternal("kb", "intel_sources_report", { machine_id: 1, sources: [{ chat_id: 7, seen_seq: 4, state: "ok" }], op_id: "tunelo:look" });
+		expect(textOf(report)).toBe(JSON.stringify({ updated: 1 }));
+		expect(kbCalls().map((c) => c.name)).toEqual(["kb_intel_sources_read", "kb_intel_sources_report"]);
+		expect(s.asked.at(-1)).toEqual({ app: "chat", required: ["kb:write"] });
+		await s.stop();
+	});
 });
 
 describe("the op log", () => {

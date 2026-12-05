@@ -1,44 +1,34 @@
 /**
- * The chats this machine reads as threat-intelligence sources (intel-sources.ts),
- * kept on the machine only: `chat-intel.json` in tunelo's data folder,
- * owner-only. Chat's server never learns which chats are sources.
+ * The list of intelligence sources a machine kept on its own before the
+ * list moved to Chat's Knowledge Base (ADR 0041): `chat-intel.json` in
+ * tunelo's data folder. It is read once, handed over (intel-reader.ts), and
+ * then renamed `chat-intel.json.migrated`: never deleted, never read again.
  */
-import { mkdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { writePrivateFile } from "@tunelo/client";
+import { readFileSync, renameSync } from "node:fs";
+import { join } from "node:path";
+import type { LegacyIntelSource } from "./intel-sources.ts";
 
 export const CHAT_INTEL_FILE = "chat-intel.json";
-
-export interface IntelSource {
-	/** The chat, as a decimal string (Chat's ids fit in 53 bits, kept exact all the same). */
-	chatId: string;
-	title: string;
-	/** "telegram", "zalo", or "" for Chat itself. */
-	app: string;
-	/** The newest message read; null until the chat's newest seq was noted (nothing older is read). */
-	lastSeenSeq: number | null;
-	createdAt: number;
-}
+export const MIGRATED_SUFFIX = ".migrated";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** One saved source, or undefined for an entry a hand edit broke. */
-function parseSource(raw: unknown): IntelSource | undefined {
+function parseSource(raw: unknown): LegacyIntelSource | undefined {
 	if (!isRecord(raw)) return undefined;
-	const { chatId, title, app, lastSeenSeq, createdAt } = raw;
-	if (typeof chatId !== "string" || !/^[1-9]\d{0,18}$/.test(chatId)) return undefined;
+	const { chatId, title, app, lastSeenSeq } = raw;
+	if (typeof chatId !== "string" || !/^[1-9]\d{0,15}$/.test(chatId) || !Number.isSafeInteger(Number(chatId))) return undefined;
 	return {
 		chatId,
 		title: typeof title === "string" ? title : "",
 		app: typeof app === "string" ? app : "",
-		lastSeenSeq: typeof lastSeenSeq === "number" && Number.isSafeInteger(lastSeenSeq) && lastSeenSeq >= 0 ? lastSeenSeq : null,
-		createdAt: typeof createdAt === "number" && Number.isFinite(createdAt) ? createdAt : 0,
+		seenSeq: typeof lastSeenSeq === "number" && Number.isSafeInteger(lastSeenSeq) && lastSeenSeq >= 0 ? lastSeenSeq : null,
 	};
 }
 
-export class IntelStore {
+export class LegacyIntelStore {
 	readonly file: string;
 
 	constructor(
@@ -48,8 +38,8 @@ export class IntelStore {
 		this.file = join(dataDir, CHAT_INTEL_FILE);
 	}
 
-	/** The saved sources; none when the file is missing or cannot be read (said in the log). */
-	load(): IntelSource[] {
+	/** The saved sources; none when the file is missing (already handed over) or cannot be read (said in the log). */
+	load(): LegacyIntelSource[] {
 		let text: string;
 		try {
 			text = readFileSync(this.file, "utf8");
@@ -61,7 +51,7 @@ export class IntelStore {
 			const raw = JSON.parse(text) as unknown;
 			const list = isRecord(raw) && Array.isArray(raw.sources) ? raw.sources : [];
 			const seen = new Set<string>();
-			const out: IntelSource[] = [];
+			const out: LegacyIntelSource[] = [];
 			for (const entry of list) {
 				const source = parseSource(entry);
 				if (!source || seen.has(source.chatId)) continue;
@@ -70,14 +60,13 @@ export class IntelStore {
 			}
 			return out;
 		} catch (err) {
-			this.log(`chat intel: ${CHAT_INTEL_FILE} is not valid JSON, no chat is read (${(err as Error).message})`);
+			this.log(`chat intel: ${CHAT_INTEL_FILE} is not valid JSON, nothing is handed over (${(err as Error).message})`);
 			return [];
 		}
 	}
 
-	/** Writes every source, atomically and owner-only. */
-	save(sources: readonly IntelSource[]): void {
-		mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
-		writePrivateFile(this.file, `${JSON.stringify({ version: 1, sources }, null, 2)}\n`);
+	/** Marks the list handed over: the file is renamed, so it is never read again. */
+	retire(): void {
+		renameSync(this.file, `${this.file}${MIGRATED_SUFFIX}`);
 	}
 }

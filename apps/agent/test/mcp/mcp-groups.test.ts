@@ -44,9 +44,9 @@ describe("the tool groups", () => {
 		// The upload tools are the service's own: never allowed to an agent.
 		for (const tool of toolGroup("chat")?.internalTools ?? []) expect(toolGroup("chat")?.allowedTools).not.toContain(tool);
 		expect(toolGroup("chat")?.internalTools).toEqual(["start_media_upload", "complete_media_upload"]);
-		// The memory sync's report is the service's own too.
-		expect(toolGroup("kb")?.internalTools).toEqual(["memory_sync_report", "intel_add_items"]);
-		expect(toolGroup("kb")?.allowedTools).not.toContain("memory_sync_report");
+		// The memory sync's report and the security news reader's tools are the service's own too.
+		expect(toolGroup("kb")?.internalTools).toEqual(["memory_sync_report", "intel_add_items", "intel_sources_read", "intel_sources_report", "intel_sources_import"]);
+		for (const tool of toolGroup("kb")?.internalTools ?? []) expect(toolGroup("kb")?.allowedTools).not.toContain(tool);
 		expect(toolGroup("localman")?.writeTools).toEqual(["send_request", "create_collection_node"]);
 		expect(toolGroup("kb")).toMatchObject({
 			serverPrefix: "kb_",

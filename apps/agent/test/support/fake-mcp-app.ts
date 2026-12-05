@@ -245,6 +245,17 @@ function buildServer(app: FakeMcpApp, bearer: string): McpServer {
     { description: "Report this machine's memory sync.", inputSchema: z.object({ machine: z.string(), stage: z.string(), tools: z.array(z.string()).optional(), count: z.number().optional(), error: z.string().optional(), want_lease: z.boolean().optional() }) },
     run("kb_memory_sync_report", (args) => ({ lease: args.want_lease === true })),
   );
+  // The intelligence sources: tunelo's reader calls them itself (chat-intel/), no session is offered them.
+  server.registerTool(
+    "kb_intel_sources_read",
+    { description: "The intelligence sources this machine reads.", inputSchema: z.object({ machine_id: z.number() }) },
+    run("kb_intel_sources_read", () => ({ reader: true, sources: [{ chat_id: 7, title: "CTI", app: "telegram", seen_seq: 3, state: "ok", hidden_from_ai: false }] })),
+  );
+  server.registerTool(
+    "kb_intel_sources_report",
+    { description: "Report a look at the intelligence sources.", inputSchema: z.object({ machine_id: z.number(), sources: z.array(z.record(z.string(), z.unknown())).optional(), ...opId }) },
+    run("kb_intel_sources_report", (args) => ({ updated: Array.isArray(args.sources) ? args.sources.length : 0 })),
+  );
   server.registerTool("kb_set_tags", { description: "Set tags.", inputSchema: z.object({ id: z.string(), tags: z.array(z.string()), ...opId }) }, kbWrite("kb_set_tags", (args) => ({ document: { ...doc, tags: args.tags } })));
   server.registerTool("kb_trash", { description: "Trash a document.", inputSchema: z.object({ id: z.string(), ...opId }) }, kbWrite("kb_trash", (args) => ({ trashed: true, document_id: args.id })));
   server.registerTool("delete_messages", { description: "Not offered by tunelo.", inputSchema: z.object({ chat_id: z.number() }) }, run("delete_messages", () => ({ deleted: true })));

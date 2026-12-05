@@ -1,18 +1,21 @@
-// The intel reader end to end against a fake Chat and a fake Jev: the first
-// look reads nothing old, new messages (the owner's own too) are weighed with
-// the owner's names hidden, a chat hidden from AI waits, a message that looks
-// like a leak of the owner's data goes to the flagged folder and nowhere else,
-// and a failing Jev never loses a message.
+// The intel reader end to end against a fake Chat (its messages and its
+// Knowledge Base list of sources) and a fake Jev: only the machine chosen in
+// Chat reads, and only with an Advisor key; the first look reads nothing old,
+// new messages (the owner's own too) are weighed with the owner's names
+// hidden, a chat hidden from AI waits, a message that looks like a leak of the
+// owner's data goes to the flagged folder and nowhere else, a failing Jev
+// never loses a message, the positions go back to Chat once per look, and a
+// list kept on the machine before is handed over once.
 import type { CallToolResult } from "@modelcontextprotocol/server";
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { CHAT_INTEL_CONFIG_FILE, DEFAULT_FLAGGED_DIR, flaggedDirOf } from "../../src/chat-intel/intel-config.ts";
 import { IntelItems } from "../../src/chat-intel/intel-items.ts";
 import { INTEL_JEV_PER_MINUTE, IntelReader } from "../../src/chat-intel/intel-reader.ts";
-import { IntelSources } from "../../src/chat-intel/intel-sources.ts";
-import { IntelStore } from "../../src/chat-intel/intel-store.ts";
+import { NotReader, type IntelReading, type IntelSourceUpdate, type IntelState, type LegacyIntelSource } from "../../src/chat-intel/intel-sources.ts";
+import { CHAT_INTEL_FILE, LegacyIntelStore, MIGRATED_SUFFIX } from "../../src/chat-intel/intel-store.ts";
 import { CHAT_INTEL_WATCHLIST_FILE, Watchlist } from "../../src/chat-intel/intel-watchlist.ts";
 
 const CHAT = 5;
@@ -23,7 +26,49 @@ const ARTEX =
 
 type Msg = { seq: number; from_id: number; text: string };
 
-function setup(options: { hidden?: boolean; key?: boolean; account?: string; jev?: "trend" | "direct" | "none" | "fail" } = {}) {
+/** Chat's list of sources for the account: the chosen machine, and each source's position and state. */
+class FakeServer {
+	reader = true;
+	hiddenFromAi = false;
+	readonly sources = new Map<string, { title: string; app: string; seenSeq: number | null; state: IntelState }>();
+	readonly reports: IntelSourceUpdate[][] = [];
+	readonly imports: LegacyIntelSource[][] = [];
+	reads = 0;
+	readerSetBy: boolean | undefined;
+
+	async read(): Promise<IntelReading> {
+		this.reads++;
+		if (!this.reader) return { reader: false, sources: [] };
+		return { reader: true, sources: [...this.sources].map(([chatId, s]) => ({ chatId, ...s, hiddenFromAi: this.hiddenFromAi })) };
+	}
+
+	async report(updates: readonly IntelSourceUpdate[]): Promise<void> {
+		if (!this.reader) throw new NotReader();
+		this.reports.push([...updates]);
+		for (const u of updates) {
+			const s = this.sources.get(u.chatId);
+			if (s) this.sources.set(u.chatId, { ...s, seenSeq: u.seenSeq, state: u.state });
+		}
+	}
+
+	async import(list: readonly LegacyIntelSource[], hasAi: boolean) {
+		this.imports.push([...list]);
+		if (this.sources.size > 0) return { already: true, imported: 0, skipped: 0, readerSet: false };
+		for (const s of list) this.sources.set(s.chatId, { title: s.title, app: s.app, seenSeq: s.seenSeq, state: "ok" });
+		this.readerSetBy = hasAi;
+		return { already: false, imported: list.length, skipped: 0, readerSet: hasAi };
+	}
+
+	seen(): number | null | undefined {
+		return this.sources.get(String(CHAT))?.seenSeq;
+	}
+
+	state(): IntelState | undefined {
+		return this.sources.get(String(CHAT))?.state;
+	}
+}
+
+function setup(options: { hidden?: boolean; key?: boolean; account?: string; jev?: "trend" | "direct" | "none" | "fail"; legacy?: boolean; enabled?: boolean } = {}) {
 	const dir = mkdtempSync(join(tmpdir(), "intel-reader-"));
 	const chats = new Map<number, Msg[]>();
 	const calls: Record<string, unknown>[] = [];
@@ -46,11 +91,13 @@ function setup(options: { hidden?: boolean; key?: boolean; account?: string; jev
 		const choice = `o${probs.indexOf(Math.max(...probs)) + 1}`;
 		return new Response(JSON.stringify({ answers: { q: { choice, probabilities: { o1: probs[0], o2: probs[1], o3: probs[2] }, confidence: 0.8 } } }), { status: 200, headers: { "content-type": "application/json" } });
 	};
-	const sources = new IntelSources(new IntelStore(dir));
+	const server = new FakeServer();
 	const items = new IntelItems(dir);
 	const logs: string[] = [];
-		const reader = new IntelReader({
-		sources,
+	const reader = new IntelReader({
+		sources: server,
+		...(options.legacy === true ? { legacy: new LegacyIntelStore(dir) } : {}),
+		enabled: () => options.enabled !== false,
 		items,
 		watchlist: new Watchlist(dir),
 		callChat,
@@ -63,13 +110,13 @@ function setup(options: { hidden?: boolean; key?: boolean; account?: string; jev
 		jev: { fetch: fetchJev },
 		pollMs: 0,
 	});
-	sources.set({ chatId: BigInt(CHAT), title: "CTI", app: "telegram" });
+	if (options.legacy !== true) server.sources.set(String(CHAT), { title: "CTI", app: "telegram", seenSeq: null, state: "ok" });
 	const post = (text: string, from = ME) => {
 		const list = chats.get(CHAT) ?? [];
 		list.push({ seq: (list.at(-1)?.seq ?? 0) + 1, from_id: from, text });
 		chats.set(CHAT, list);
 	};
-	return { dir, sources, items, reader, post, calls, jevBodies, logs, state, flaggedDir: join(dir, DEFAULT_FLAGGED_DIR) };
+	return { dir, server, items, reader, post, calls, jevBodies, logs, state, flaggedDir: join(dir, DEFAULT_FLAGGED_DIR) };
 }
 
 describe("the intel reader", () => {
@@ -85,7 +132,7 @@ describe("the intel reader", () => {
 		const [item] = t.items.list();
 		expect(item).toMatchObject({ category: "trend", band: "digest", trust: "unverified", chatIds: [String(CHAT)] });
 		for (const name of ["ARTEX", "Vapor Panda", "Storm-0940", "ConnectWise"]) expect(item?.entities).toContain(name);
-		expect(t.sources.list()[0]?.state).toBe("active");
+		expect(t.server.state()).toBe("ok");
 		// Nothing is read twice.
 		await t.reader.tick();
 		expect(t.jevBodies).toHaveLength(1);
@@ -129,28 +176,99 @@ describe("the intel reader", () => {
 		await t.reader.tick();
 		t.state.hidden = true;
 		await t.reader.tick();
-		expect(t.sources.list()[0]?.state).toBe("hidden");
-		expect(t.sources.entries()[0]?.lastSeenSeq).toBeNull();
+		expect(t.server.state()).toBe("hidden");
+		expect(t.server.seen()).toBeNull();
 		t.post("written while hidden");
 		t.state.hidden = false;
 		await t.reader.tick();
 		// Shown again: noted its newest message, read nothing of what came while hidden.
 		expect(t.jevBodies).toHaveLength(0);
-		expect(t.sources.list()[0]?.state).toBe("active");
+		expect(t.server.state()).toBe("ok");
 		t.post(ARTEX);
 		await t.reader.tick();
 		expect(t.jevBodies).toHaveLength(1);
 	});
 
-	test("without an Advisor key or a Chat sign-in nothing is read and the source says why", async () => {
+	test("without an Advisor key nothing is read and every source says no_ai in Chat; signed out, Chat is not even asked", async () => {
 		const noKey = setup({ key: false });
 		await noKey.reader.tick();
 		expect(noKey.calls).toHaveLength(0);
-		expect(noKey.sources.list()[0]?.state).toBe("no-key");
+		expect(noKey.server.state()).toBe("no_ai");
+		expect(noKey.server.reports).toHaveLength(1);
 		const signedOut = setup({ account: "" });
 		await signedOut.reader.tick();
 		expect(signedOut.calls).toHaveLength(0);
-		expect(signedOut.sources.list()[0]?.state).toBe("signed-out");
+		expect(signedOut.server.reads).toBe(0);
+		const off = setup({ enabled: false });
+		await off.reader.tick();
+		expect(off.server.reads).toBe(0);
+	});
+
+	test("only the machine chosen in Chat reads; one chosen elsewhere meanwhile stops without an error", async () => {
+		const t = setup();
+		t.server.reader = false;
+		t.post(ARTEX);
+		await t.reader.tick();
+		expect(t.calls).toHaveLength(0);
+		expect(t.server.reports).toHaveLength(0);
+		t.server.reader = true;
+		await t.reader.tick();
+		expect(t.calls).toHaveLength(1);
+		// Chosen elsewhere between the read and the report: the look ends, the log says why.
+		const read = t.server.read.bind(t.server);
+		t.server.read = async () => {
+			const r = await read();
+			t.server.reader = false;
+			return r;
+		};
+		await t.reader.tick();
+		expect(t.logs.join("\n")).toContain("another machine was chosen");
+	});
+
+	test("the positions go up to Chat once per look, carrying the page read, so the next machine reads on from there", async () => {
+		const t = setup();
+		t.post("seen before");
+		await t.reader.tick();
+		expect(t.server.reports).toEqual([[{ chatId: String(CHAT), seenSeq: 1, state: "ok" }]]);
+		t.post(ARTEX);
+		t.post("Tuyển dụng lập trình viên, lương hấp dẫn");
+		await t.reader.tick();
+		expect(t.server.reports).toHaveLength(2);
+		expect(t.server.reports[1]).toEqual([{ chatId: String(CHAT), seenSeq: 3, state: "ok" }]);
+		expect(t.jevBodies).toHaveLength(2);
+	});
+
+	test("a chat Chat says is hidden from AI is not asked for at all", async () => {
+		const t = setup();
+		t.server.hiddenFromAi = true;
+		await t.reader.tick();
+		expect(t.calls).toHaveLength(0);
+		expect(t.server.state()).toBe("hidden");
+		expect(t.server.seen()).toBeNull();
+	});
+
+	test("a list kept on the machine before is handed over once, with its positions, and the file is renamed", async () => {
+		const t = setup({ legacy: true });
+		writeFileSync(join(t.dir, CHAT_INTEL_FILE), JSON.stringify({ version: 1, sources: [{ chatId: String(CHAT), title: "CTI", app: "telegram", lastSeenSeq: 0 }] }));
+		t.post(ARTEX);
+		await t.reader.tick();
+		expect(t.server.imports).toEqual([[{ chatId: String(CHAT), title: "CTI", app: "telegram", seenSeq: 0 }]]);
+		expect(t.server.readerSetBy).toBe(true);
+		expect(existsSync(join(t.dir, CHAT_INTEL_FILE))).toBe(false);
+		expect(existsSync(join(t.dir, `${CHAT_INTEL_FILE}${MIGRATED_SUFFIX}`))).toBe(true);
+		// Read on from where the machine stopped: the message after it is weighed.
+		expect(t.jevBodies).toHaveLength(1);
+		await t.reader.tick();
+		expect(t.server.imports).toHaveLength(1);
+	});
+
+	test("a list kept before is set aside when the account already has sources in Chat", async () => {
+		const t = setup({ legacy: true });
+		t.server.sources.set("77", { title: "Khác", app: "telegram", seenSeq: 5, state: "ok" });
+		writeFileSync(join(t.dir, CHAT_INTEL_FILE), JSON.stringify({ sources: [{ chatId: String(CHAT), title: "CTI" }] }));
+		await t.reader.tick();
+		expect(t.server.sources.has(String(CHAT))).toBe(false);
+		expect(existsSync(join(t.dir, `${CHAT_INTEL_FILE}${MIGRATED_SUFFIX}`))).toBe(true);
 	});
 
 	test("a failing Jev loses no message: it is tried again, and left only after three failures", async () => {
@@ -159,8 +277,8 @@ describe("the intel reader", () => {
 		t.post(ARTEX);
 		t.post("Một tin thứ hai về lỗ hổng trong phần mềm máy chủ thư điện tử");
 		await t.reader.tick();
-		expect(t.sources.list()[0]?.state).toBe("error");
-		expect(t.sources.entries()[0]?.lastSeenSeq).toBe(0);
+		expect(t.server.state()).toBe("error");
+		expect(t.server.seen()).toBe(0);
 		await t.reader.tick();
 		await t.reader.tick();
 		// Three failed questions: the first message is left and the next is tried.
@@ -176,7 +294,7 @@ describe("the intel reader", () => {
 		for (let i = 0; i < INTEL_JEV_PER_MINUTE + 2; i++) t.post(`Tin số ${i}: một lỗ hổng khác nhau hoàn toàn trong sản phẩm ${String.fromCharCode(97 + i).repeat(6)} được khai thác ngoài thực tế`);
 		await t.reader.tick();
 		expect(t.jevBodies).toHaveLength(INTEL_JEV_PER_MINUTE);
-		expect(t.sources.entries()[0]?.lastSeenSeq).toBe(INTEL_JEV_PER_MINUTE);
+		expect(t.server.seen()).toBe(INTEL_JEV_PER_MINUTE);
 	});
 });
 

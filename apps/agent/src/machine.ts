@@ -81,9 +81,8 @@ import { IntelItems } from "./chat-intel/intel-items.ts";
 import { IntelPusher } from "./chat-intel/intel-push.ts";
 import { flaggedDirOf } from "./chat-intel/intel-config.ts";
 import { IntelReader } from "./chat-intel/intel-reader.ts";
-import { IntelSources } from "./chat-intel/intel-sources.ts";
-import { IntelStore } from "./chat-intel/intel-store.ts";
-import { chatIntelStateBody } from "./chat-intel/intel-wire.ts";
+import { IntelSourcesClient, machineIdOf } from "./chat-intel/intel-sources.ts";
+import { LegacyIntelStore } from "./chat-intel/intel-store.ts";
 import { Watchlist } from "./chat-intel/intel-watchlist.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { MemorySync } from "./memory-sync/memory-sync-service.ts";
@@ -183,7 +182,6 @@ export class Machine {
   private readonly observatorySwitch: ObservatorySwitch;
   /** Chats whose new messages go into their AI session (chat-inbox/chat-inbox.ts). */
   readonly chatInbox: ChatInbox;
-  readonly chatIntel: IntelSources;
   private readonly intelReader: IntelReader;
   private readonly intelPusher: IntelPusher;
   private readonly memorySync: MemorySync;
@@ -467,11 +465,17 @@ export class Machine {
       log: this.log,
       listener: this.inboxTriage,
     });
-    this.chatIntel = new IntelSources(new IntelStore(dataDir, this.log), Date.now, this.log);
-    // Reads the chats the owner marked as intelligence sources, with the machine's own sign-in to Chat and the owner's own Advisor key.
+    // Reads the chats the owner marked as intelligence sources (the list lives in Chat's Knowledge Base) when the owner chose this
+    // machine to, with the machine's own sign-in to Chat and the owner's own Advisor key.
     const intelItems = new IntelItems(dataDir, this.log);
+    const machineId = () => machineIdOf(this.config.get().machineId);
     this.intelReader = new IntelReader({
-      sources: this.chatIntel,
+      sources: new IntelSourcesClient((tool, args) => {
+        const kb = toolGroup("kb");
+        return kb ? this.chatRemote.callInternal(kb, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "the Knowledge Base tools are unknown" }] });
+      }, machineId),
+      legacy: new LegacyIntelStore(dataDir, this.log),
+      enabled: () => servedGroups(this.config.get()).includes("kb") && machineId() !== undefined,
       items: intelItems,
       watchlist: new Watchlist(dataDir, this.log),
       callChat: (tool, args) => (chatGroup ? this.chatRemote.call(chatGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "Chat's tools are unknown" }] })),
@@ -568,10 +572,6 @@ export class Machine {
       void this.core.applyChatAccess().catch((err: unknown) => this.log(`chat access: ${(err as Error).message}`));
       const value = chatInboxStateBody(items);
       for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatInboxState", value });
-    });
-    this.chatIntel.onChange((items) => {
-      const value = chatIntelStateBody(items);
-      for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatIntelState", value });
     });
     // Only an answer: a question that failed, ran out of time or was stopped is not worth a push.
     this.core.onAdvisorAnswer((threadId, _clientMsgId, state) => {
@@ -989,7 +989,6 @@ export class Machine {
         macFolders: this.macFolders,
         observatory: this.observatory.hub,
         chatInbox: this.chatInbox,
-        chatIntel: this.chatIntel,
         chatAccess: { set: (input) => this.chatAccess.set(input), state: () => this.chatAccessState() },
         ...(this.quickWriter ? { quickWrite: this.quickWriter } : {}),
         ...(this.replyAssistant ? { replyAssistant: this.replyAssistant.assistant } : {}),

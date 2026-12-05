@@ -1,125 +1,172 @@
-// The threat-intelligence sources of this machine: chats the owner marked to be
-// read for news that touches their work. Only the list lives here; reading,
-// scoring and handing on come later and never reach a chat hidden from AI.
-// Sources are only read, never written to.
-import { ErrorCode, ErrorReason } from "@achoo254/chat-proto/remote/remote";
-import { AgentError } from "../core/agent-core.ts";
-import type { IntelSource, IntelStore } from "./intel-store.ts";
+/**
+ * The threat-intelligence sources as Chat's Knowledge Base keeps them (ADR
+ * 0041): one list for the account, how far each chat was read, and the one
+ * machine the owner chose to read them. The reader asks for the list with
+ * this machine's id, reads only when it is the chosen one, and reports the
+ * positions and states back in one call per look. The tools are internal:
+ * no AI session on the machine is offered them.
+ */
+import { randomUUID } from "node:crypto";
+import type { CallToolResult } from "@modelcontextprotocol/server";
 
-/** Most chats a machine reads as sources. */
+/** The Knowledge Base tools, without their group's prefix. */
+export const INTEL_SOURCES_READ_TOOL = "intel_sources_read";
+export const INTEL_SOURCES_REPORT_TOOL = "intel_sources_report";
+export const INTEL_SOURCES_IMPORT_TOOL = "intel_sources_import";
+
+/** Most chats an account reads as sources (the server's IntelSourcesMax). */
 export const MAX_INTEL_SOURCES = 50;
-const TITLE_MAX = 120;
 
-/** What the reader says of a source (the proto's ChatIntelItemState). */
-export type IntelState = "active" | "hidden" | "error" | "no-key" | "signed-out";
+/** What the reader says of a source (the server's states). */
+export type IntelState = "ok" | "hidden" | "no_ai" | "error";
 
-export interface IntelItemView {
+export interface IntelSource {
+	/** The chat, as a decimal string (Chat's ids fit in 53 bits, kept exact all the same). */
 	chatId: string;
 	title: string;
 	app: string;
+	/** The newest message read; null until the chat's newest message was noted (nothing older is read). */
+	seenSeq: number | null;
 	state: IntelState;
+	/** The owner hides the chat from AI now, or left it: it is not read. */
+	hiddenFromAi: boolean;
 }
 
-/** What a device asks for (ChatIntelSet). */
-export interface IntelSetInput {
-	chatId: bigint;
+/** What one look did of a source. */
+export interface IntelSourceUpdate {
+	chatId: string;
+	seenSeq: number | null;
+	state: IntelState;
+	/** A short code of lower-case letters and _ with state error. */
+	error?: string;
+}
+
+/** A source of the list a machine kept on its own before (intel-store.ts). */
+export interface LegacyIntelSource {
+	chatId: string;
 	title: string;
 	app: string;
+	seenSeq: number | null;
 }
 
-function invalid(message: string): AgentError {
-	return new AgentError(ErrorCode.INVALID, message, { reason: ErrorReason.UNSPECIFIED });
+export interface IntelReading {
+	/** This machine is the one the owner chose to read the sources. */
+	reader: boolean;
+	sources: IntelSource[];
 }
 
-export class IntelSources {
-	private sources: IntelSource[];
-	private readonly listeners = new Set<(items: IntelItemView[]) => void>();
-	/** What only the running reader knows: not kept across a restart. */
-	private readonly states = new Map<string, IntelState>();
+export interface IntelImported {
+	already: boolean;
+	imported: number;
+	skipped: number;
+	readerSet: boolean;
+}
 
+/** Calls an internal Knowledge Base tool on Chat with the machine's sign-in. */
+export type IntelSourcesCall = (tool: string, args: Record<string, unknown>) => Promise<CallToolResult>;
+
+/** Chat said this machine is not the chosen reader: it reads nothing until chosen again. */
+export class NotReader extends Error {
+	constructor() {
+		super("this machine is not the chosen reader");
+	}
+}
+
+const STATES: readonly IntelState[] = ["ok", "hidden", "no_ai", "error"];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function textOf(result: CallToolResult): string {
+	return result.content.map((c) => (c.type === "text" ? c.text : "")).join("");
+}
+
+/** The JSON answer of a tool, or an Error with its text (cut short: it may name nothing secret, but stays a log line). */
+function answer(result: CallToolResult): unknown {
+	const text = textOf(result);
+	if (result.isError === true) {
+		if (text.includes("kb_intel_not_reader")) throw new NotReader();
+		throw new Error(text.slice(0, 200) || "Chat did not answer");
+	}
+	return JSON.parse(text) as unknown;
+}
+
+function seqOf(value: unknown): number | null {
+	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function parseSource(raw: unknown): IntelSource | undefined {
+	if (!isRecord(raw)) return undefined;
+	const id = raw.chat_id;
+	if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return undefined;
+	const state = STATES.find((s) => s === raw.state) ?? "ok";
+	return {
+		chatId: String(id),
+		title: typeof raw.title === "string" ? raw.title : "",
+		app: typeof raw.app === "string" ? raw.app : "",
+		seenSeq: seqOf(raw.seen_seq),
+		state,
+		hiddenFromAi: raw.hidden_from_ai === true,
+	};
+}
+
+/** This machine's id in Chat as a number, or undefined before the machine is registered. */
+export function machineIdOf(value: string | undefined): number | undefined {
+	if (value === undefined || !/^[1-9]\d{0,15}$/.test(value)) return undefined;
+	const id = Number(value);
+	return Number.isSafeInteger(id) ? id : undefined;
+}
+
+export class IntelSourcesClient {
 	constructor(
-		private readonly store: IntelStore,
-		private readonly now: () => number = Date.now,
-		private readonly log: (line: string) => void = () => undefined,
-	) {
-		this.sources = store.load();
+		private readonly call: IntelSourcesCall,
+		private readonly machineId: () => number | undefined,
+	) {}
+
+	private id(): number {
+		const id = this.machineId();
+		if (id === undefined) throw new Error("the machine is not registered with Chat");
+		return id;
 	}
 
-	/** Calls `fn` with every item each time the list changes; returns how to stop. */
-	onChange(fn: (items: IntelItemView[]) => void): () => void {
-		this.listeners.add(fn);
-		return () => {
-			this.listeners.delete(fn);
+	/** What to read; no source when this machine is not the reader. */
+	async read(): Promise<IntelReading> {
+		const raw = answer(await this.call(INTEL_SOURCES_READ_TOOL, { machine_id: this.id() }));
+		if (!isRecord(raw)) throw new Error("Chat answered something else than the sources");
+		const list = Array.isArray(raw.sources) ? raw.sources : [];
+		const sources = list.map(parseSource).filter((s): s is IntelSource => s !== undefined);
+		return { reader: raw.reader === true, sources: raw.reader === true ? sources : [] };
+	}
+
+	/** Records one look; throws NotReader when another machine was chosen meanwhile. */
+	async report(updates: readonly IntelSourceUpdate[]): Promise<void> {
+		const sources = updates.slice(0, MAX_INTEL_SOURCES).map((u) => ({
+			chat_id: Number(u.chatId),
+			seen_seq: u.seenSeq,
+			state: u.state,
+			...(u.state === "error" && u.error !== undefined ? { error: u.error } : {}),
+		}));
+		answer(await this.call(INTEL_SOURCES_REPORT_TOOL, { machine_id: this.id(), sources, op_id: `tunelo:intel-look-${randomUUID()}` }));
+	}
+
+	/** Hands over the machine's former local list; taken only while the account has none. */
+	async import(list: readonly LegacyIntelSource[], hasAi: boolean): Promise<IntelImported> {
+		const sources = list.slice(0, MAX_INTEL_SOURCES).map((s) => ({
+			chat_id: Number(s.chatId),
+			title: s.title,
+			app: s.app,
+			...(s.seenSeq !== null ? { seen_seq: s.seenSeq } : {}),
+		}));
+		// A new op id each try: the server takes a list only while the account has none, so a retry after a lost answer says «already».
+		const opId = `tunelo:intel-import-${randomUUID()}`;
+		const raw = answer(await this.call(INTEL_SOURCES_IMPORT_TOOL, { machine_id: this.id(), has_ai: hasAi, sources, op_id: opId }));
+		if (!isRecord(raw)) throw new Error("Chat answered something else than the import");
+		return {
+			already: raw.already === true,
+			imported: typeof raw.imported === "number" ? raw.imported : 0,
+			skipped: typeof raw.skipped === "number" ? raw.skipped : 0,
+			readerSet: raw.reader_set === true,
 		};
-	}
-
-	list(): IntelItemView[] {
-		return this.sources.map((s) => ({ chatId: s.chatId, title: s.title, app: s.app, state: this.states.get(s.chatId) ?? "active" }));
-	}
-
-	/** Adds a chat as a source, or refreshes the title of one (ChatIntelSet); every item after it. */
-	set(input: IntelSetInput): IntelItemView[] {
-		if (input.chatId <= 0n || input.chatId > BigInt(Number.MAX_SAFE_INTEGER)) throw invalid("chat id must be a positive integer");
-		const app = input.app.trim().toLowerCase();
-		if (!/^[a-z0-9_-]{0,32}$/.test(app)) throw invalid("app must be a short lowercase name");
-		const title = input.title.replace(/\p{Cc}+/gu, " ").trim().slice(0, TITLE_MAX);
-		const chatId = String(input.chatId);
-		const found = this.sources.find((s) => s.chatId === chatId);
-		let next: IntelSource[];
-		if (found) {
-			if (title === "" || (found.title === title && found.app === app)) return this.list();
-			next = this.sources.map((s) => (s === found ? { ...s, title, app } : s));
-		} else {
-			if (this.sources.length >= MAX_INTEL_SOURCES) throw invalid(`at most ${MAX_INTEL_SOURCES} chats can be sources`);
-			next = [...this.sources, { chatId, title, app, lastSeenSeq: null, createdAt: this.now() }];
-		}
-		this.commit(next);
-		this.log(`chat intel: chat ${chatId} is a source`);
-		return this.list();
-	}
-
-	/** Stops reading a chat and forgets it (ChatIntelRemove); every item after it. */
-	remove(chatId: bigint): IntelItemView[] {
-		const id = String(chatId);
-		if (this.sources.some((s) => s.chatId === id)) {
-			this.states.delete(id);
-			this.commit(this.sources.filter((s) => s.chatId !== id));
-			this.log(`chat intel: chat ${id} is no longer a source`);
-		}
-		return this.list();
-	}
-
-	/** The saved sources, for the reader. */
-	entries(): readonly IntelSource[] {
-		return this.sources;
-	}
-
-	/** What the reader says of a source; a device hears of a change at once. */
-	setState(chatId: string, state: IntelState): void {
-		if ((this.states.get(chatId) ?? "active") === state) return;
-		if (!this.sources.some((s) => s.chatId === chatId)) return;
-		this.states.set(chatId, state);
-		this.emit();
-	}
-
-	/** Notes the newest message read of a source (null: read from its newest message again); saved, but no device is told. */
-	setSeen(chatId: string, seq: number | null): void {
-		const source = this.sources.find((s) => s.chatId === chatId);
-		if (!source || source.lastSeenSeq === seq) return;
-		const next = this.sources.map((s) => (s === source ? { ...s, lastSeenSeq: seq } : s));
-		this.store.save(next);
-		this.sources = next;
-	}
-
-	/** The list on disk first: a device hears of a change only once it is saved, and a write that fails leaves the list as it was. */
-	private commit(next: IntelSource[]): void {
-		this.store.save(next);
-		this.sources = next;
-		this.emit();
-	}
-
-	private emit(): void {
-		const items = this.list();
-		for (const fn of this.listeners) fn(items);
 	}
 }

@@ -62,8 +62,6 @@ import { CHAT_HOTKEY, type CapturePiece, type CaptureService } from "../capture/
 import { captureLangOf } from "../capture/capture-settings.ts";
 import { chatAccessStateBody, settingsFromWire } from "../chat-access/access-wire.ts";
 import { chatInboxStateBody } from "../chat-inbox/inbox-wire.ts";
-import type { IntelSources } from "../chat-intel/intel-sources.ts";
-import { chatIntelStateBody } from "../chat-intel/intel-wire.ts";
 import { CLAUDE_PROVIDER_ID } from "../providers/claude/accounts/paths.ts";
 import { ReportRangeError } from "../usage/report.ts";
 
@@ -120,8 +118,6 @@ export type LinkContext = {
   observatory?: Pick<ObservatoryHub, "listSessions" | "watch" | "unwatch" | "forget" | "earlier" | "content" | "station">;
   /** Chats whose new messages go into their AI session (ChatInboxList and the requests beside it); absent where the machine has none (tests). */
   chatInbox?: Pick<ChatInbox, "list" | "set" | "remove">;
-  /** Chats read as threat-intelligence sources (ChatIntelList and the requests beside it); absent where the machine has none. */
-  chatIntel?: Pick<IntelSources, "list" | "set" | "remove">;
   /** What the AI sessions of Chat conversations may do on this machine (ChatAccessGet, ChatAccessSet); absent where the machine has none (tests). */
   chatAccess?: {
     set: (input: ReturnType<typeof settingsFromWire>) => unknown;
@@ -1052,23 +1048,8 @@ export class Connection {
                 : inbox.list();
           return this.send(id, { case: "chatInboxState", value: chatInboxStateBody(items) });
         }
-        case "chatIntelList":
-        case "chatIntelSet":
-        case "chatIntelRemove": {
-          const intel = this.ctx.chatIntel;
-          if (!intel) return this.send(id, { case: "error", value: refusal("this machine reads no chat as an intelligence source", ErrorReason.UNSUPPORTED_REQUEST) });
-          try {
-            const items =
-              b.case === "chatIntelSet"
-                ? intel.set({ chatId: b.value.chatId, title: b.value.title, app: b.value.app })
-                : b.case === "chatIntelRemove"
-                  ? intel.remove(b.value.chatId)
-                  : intel.list();
-            return this.send(id, { case: "chatIntelState", value: chatIntelStateBody(items) });
-          } catch (err) {
-            return this.sendError(id, err);
-          }
-        }
+        // The intelligence sources live in Chat's Knowledge Base since tunelo 3.83 (ADR 0041): ChatIntelList, ChatIntelSet and
+        // ChatIntelRemove fall to the default and are refused as unsupported, so a web of before says plainly that nothing changed here.
         case "quickWrite":
         case "quickWriteUndo": {
           const writer = this.ctx.quickWrite;

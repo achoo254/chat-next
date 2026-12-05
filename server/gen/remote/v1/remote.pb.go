@@ -6896,9 +6896,10 @@ type Frame_ChatAccessState struct {
 }
 
 type Frame_ChatIntelList struct {
-	// The chats this machine reads as threat-intelligence sources: see "chat
-	// intel sources" below. An older tunelo answers these with
-	// ERROR_REASON_UNSUPPORTED_REQUEST.
+	// Retired: the chats read as threat-intelligence sources live in Chat's
+	// Knowledge Base since tunelo 3.83 (KbService ListKbIntelSources, ADR
+	// 0041); see "chat intel sources" below. Every tunelo answers these with
+	// ERROR_REASON_UNSUPPORTED_REQUEST but tunelo 3.74 to 3.82.
 	// A → B, answered with ChatIntelState
 	ChatIntelList *ChatIntelList `protobuf:"bytes,218,opt,name=chat_intel_list,json=chatIntelList,proto3,oneof"`
 }
