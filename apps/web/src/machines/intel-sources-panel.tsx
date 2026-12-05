@@ -17,7 +17,7 @@ import { useKbCopy } from "../kb/use-kb-copy.ts";
 import { appName } from "../messaging/data/format.ts";
 import { useDialogOrder, useServices } from "../messaging/data/services.tsx";
 import { ChatAvatar, Switch } from "../messaging/ui/parts.tsx";
-import { intelCandidates, intelProblem, intelRows, intelSourceInput, readerOptions, type IntelCandidate, type ReaderOption } from "./intel-sources-model.ts";
+import { filterIntelRows, intelApps, intelCandidates, intelProblem, intelRows, intelSourceInput, NO_INTEL_FILTER, readerOptions, type IntelCandidate, type IntelRowFilter, type ReaderOption } from "./intel-sources-model.ts";
 import { useHub, useHubPresence, useMachineViews, useNow } from "./use-machines.ts";
 import { useMachinesCopy } from "./use-machines-copy.ts";
 import "./machines.css";
@@ -79,7 +79,11 @@ function IntelSources({ list, candidates, onList }: { list: KbIntelSourceList; c
 			setBusy(false);
 		}
 	};
-	const rows = intelRows(candidates, list.sources);
+	const [filter, setFilter] = useState<IntelRowFilter>(NO_INTEL_FILTER);
+	const queryId = useId();
+	const all = intelRows(candidates, list.sources);
+	const apps = intelApps(all);
+	const rows = filterIntelRows(all, filter);
 	const hasReader = list.reader !== null && !list.reader.gone;
 	const now = nowSeconds();
 	return (
@@ -93,8 +97,43 @@ function IntelSources({ list, candidates, onList }: { list: KbIntelSourceList; c
 					{error}
 				</small>
 			)}
-			{rows.length === 0 ? (
+			{all.length > 0 && (
+				<div className="mx-intel-filter" role="search" aria-label={c.filter.label}>
+					<label htmlFor={queryId} className="sr-only">
+						{c.filter.query}
+					</label>
+					<input
+						id={queryId}
+						className="input"
+						type="search"
+						placeholder={c.filter.query}
+						value={filter.query}
+						onChange={(event) => setFilter({ ...filter, query: event.target.value })}
+					/>
+					<select className="input" aria-label={c.filter.show} value={filter.show} onChange={(event) => setFilter({ ...filter, show: event.target.value as IntelRowFilter["show"] })}>
+						<option value="all">{c.filter.all}</option>
+						<option value="on">{c.filter.on}</option>
+						<option value="off">{c.filter.off}</option>
+					</select>
+					{apps.length > 1 && (
+						<select className="input" aria-label={c.filter.app} value={filter.app} onChange={(event) => setFilter({ ...filter, app: event.target.value })}>
+							<option value="">{c.filter.everyApp}</option>
+							{apps.map((app) => (
+								<option key={app} value={app}>
+									{app === "" ? brand.appName : appName(app)}
+								</option>
+							))}
+						</select>
+					)}
+					<small className="muted" role="status">
+						{c.filter.shown(rows.length, all.length)}
+					</small>
+				</div>
+			)}
+			{all.length === 0 ? (
 				<p className="muted">{c.empty}</p>
+			) : rows.length === 0 ? (
+				<p className="muted">{c.filter.none}</p>
 			) : (
 				<ul className="mx-contact-rows" aria-label={c.title}>
 					{rows.map(({ candidate, source }) => {
@@ -118,7 +157,7 @@ function IntelSources({ list, candidates, onList }: { list: KbIntelSourceList; c
 									)}
 									{source !== undefined && problem === undefined && source.seenSeq !== null && (
 										<small className="muted" data-state="ok">
-											{c.readTo(source.seenSeq, relativeTime(source.readAt, now, kbCopy))}
+											{c.readTo(source.seenSeq, source.readAt === 0 ? "" : relativeTime(source.readAt, now, kbCopy))}
 										</small>
 									)}
 								</div>

@@ -1103,6 +1103,9 @@ dialog.modal.mx-preview .mx-preview-body { display: grid; place-items: center; m
 .mx-intel h3 { margin: 0; font-size: 1rem; }
 .mx-intel-reader { display: grid; gap: var(--space-1); max-width: 32rem; }
 .mx-intel-reader select { max-width: 100%; }
+.mx-intel-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.mx-intel-filter input[type="search"] { flex: 1 1 16rem; min-width: 12rem; }
+.mx-intel-filter select { flex: 0 0 auto; }
 .mx-contact { display: grid; grid-template-columns: auto minmax(200px, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); background: var(--c-surface); }
 .mx-contact-main { display: grid; gap: 2px; min-width: 0; }
 .mx-contact-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
