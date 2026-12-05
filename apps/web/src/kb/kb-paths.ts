@@ -31,8 +31,8 @@ export const kbPaths = {
 	drafts: () => paths.kb("/drafts"),
 	/** «Nguồn dữ liệu»: the sources of the business figures and the security news, and the machines syncing the memory. */
 	sources: () => paths.kb("/sources"),
-	/** «Tin tình báo»; the hot security news push opens it (server push.IntelHotPath). */
-	intel: () => paths.kb("/intel"),
+	/** «Tin tình báo»; the hot security news push opens it (server push.IntelHotPath). `item` scrolls to that piece of news. */
+	intel: (item?: number) => paths.kb(item === undefined ? "/intel" : `/intel?item=${item}`),
 };
 
 /**

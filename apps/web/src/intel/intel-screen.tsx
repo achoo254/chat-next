@@ -175,7 +175,7 @@ function ItemList({ id, title, items, copy }: { id: string; title: string; items
 					{items.map((item) => (
 						<li key={item.id}>
 							{/* A button, not a link: the text inside was written by strangers. */}
-							<button type="button" className="intel-item" title={copy.lists.open} onClick={() => navigate(kbPaths.intel())}>
+							<button type="button" className="intel-item" title={copy.lists.open} onClick={() => navigate(kbPaths.intel(item.id))}>
 								<span className="intel-item-text">{item.text}</span>
 								<span className="mb-muted mb-small">
 									{item.readAt === 0 && <span className="mb-chip bad">{copy.lists.unread}</span>}

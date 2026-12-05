@@ -9,7 +9,7 @@
 // marks them read.
 import { useEffect, useId, useState } from "react";
 import { useServices } from "../messaging/data/services.tsx";
-import { Link } from "../router.tsx";
+import { Link, useSearch } from "../router.tsx";
 import { KbError, kbErrorKind } from "./kb-api.ts";
 import { ConfirmDialog } from "./kb-dialogs.tsx";
 import { errorText } from "./kb-errors.ts";
@@ -49,6 +49,18 @@ export function IntelPage() {
 			live = false;
 		};
 	}, [api, filter, attempt]);
+	// ?item=<id> (from the «Tình báo» dashboard): once the list is in, bring that piece of news into view and mark it.
+	const wanted = new URLSearchParams(useSearch()).get("item") ?? "";
+	useEffect(() => {
+		if (wanted === "" || load.kind !== "ready") return;
+		const row = document.getElementById(intelRowId(wanted));
+		if (!row) return;
+		row.scrollIntoView?.({ block: "center" });
+		row.focus({ preventScroll: true });
+		row.dataset.wanted = "true";
+		const done = window.setTimeout(() => delete row.dataset.wanted, 2400);
+		return () => window.clearTimeout(done);
+	}, [wanted, load]);
 	const reload = () => setAttempt((n) => n + 1);
 	const fail = (err: unknown) => toasts.show(errorText(kbErrorKind(err), copy));
 
@@ -156,12 +168,15 @@ export function IntelPage() {
 	);
 }
 
+/** The element id of one piece of news in the list, for ?item=<id>. */
+export const intelRowId = (id: number | string): string => `kb-intel-${id}`;
+
 function IntelRow({ item, copy, onRead, onRemove }: { item: KbIntelItem; copy: KbCopy; onRead: () => void; onRemove: () => void }) {
 	const t = copy.intel;
 	const now = nowSeconds();
 	const unread = item.readAt === 0;
 	return (
-		<li className="kb-intel-item" data-band={item.band ?? "digest"} data-unread={unread ? "true" : undefined}>
+		<li id={intelRowId(item.id)} tabIndex={-1} className="kb-intel-item" data-band={item.band ?? "digest"} data-unread={unread ? "true" : undefined}>
 			<div className="kb-intel-tags">
 				{item.band !== null && <span className="kb-tag kb-intel-band">{t.band[item.band]}</span>}
 				{item.category !== null && <span className="kb-tag">{t.category[item.category]}</span>}

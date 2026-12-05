@@ -156,6 +156,15 @@ describe("the «Tình báo» dashboard", () => {
 
 		await userEvent.click(within(hot).getAllByRole("button")[0] as HTMLElement);
 		await waitFor(() => expect(window.location.pathname).toBe("/kb/intel"), LONG);
+		// The news list opens at the piece of news clicked, marked for a moment.
+		const id = new URLSearchParams(window.location.search).get("item") ?? "";
+		expect(id).not.toBe("");
+		await waitFor(() => {
+			const row = document.getElementById(`kb-intel-${id}`);
+			expect(row?.dataset.wanted).toBe("true");
+			expect(row?.textContent).toContain(PHISH.slice(0, 12));
+			expect(document.activeElement).toBe(row);
+		}, LONG);
 	});
 
 	it("says how to turn sources on when there is no news", async () => {

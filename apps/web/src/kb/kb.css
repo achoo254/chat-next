@@ -465,6 +465,11 @@ dialog.modal.kb-office-modal[open] {
 .kb-intel-item { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); background: var(--c-surface); }
 .kb-intel-item[data-band="hot"] { border-left: 3px solid var(--c-error); }
 .kb-intel-item[data-unread="true"] { background: var(--c-surface-subtle); }
+/* The piece of news opened from the «Tình báo» dashboard (?item=<id>), marked for a moment. */
+.kb-intel-item { transition: box-shadow 0.6s ease; scroll-margin: var(--space-6); }
+.kb-intel-item[data-wanted="true"] { box-shadow: 0 0 0 2px var(--c-primary-solid); }
+.kb-intel-item:focus { outline: none; }
+.kb-intel-item:focus-visible { box-shadow: 0 0 0 2px var(--c-primary-solid); }
 .kb-intel-tags, .kb-intel-cves { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .kb-intel-item[data-band="hot"] .kb-intel-band { border-color: var(--c-error); color: var(--c-error-text, var(--c-error)); }
 .kb-intel-trust[data-trust="unverified"] { color: var(--c-warning-text); }
