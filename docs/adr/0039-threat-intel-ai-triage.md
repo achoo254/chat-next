@@ -18,6 +18,7 @@ và với những gì chat nhắc tới, rồi **chỉ đề xuất** cách xử
   lương) phải hỏi trên thiết bị. Phiên chỉ-đọc vốn đã không sửa tệp, không chạy lệnh, không dùng mạng.
 - **Thư mục AI được đọc** là danh sách thư mục sẵn có của máy (`folders`, `blockedFolders`), mặc định rỗng. Tệp giữ bí mật theo tên (`.env`,
   khoá riêng, tệp thông tin xác thực) đã bị chặn cho mọi phiên chat bởi `panelGuardRefusal`.
+- **Quy trình đối chiếu** nằm ở Hành Trình, viết một lần, hai cách dùng: prompt MCP `intel-triage` và công cụ `get_intel_triage_guide` (phiên chat của tunelo không có prompt). Công cụ này không chứa tin nên phiên nào cũng đọc được. Báo cáo ở lại trong phiên; tin dính sự cố đang xảy ra thì chủ tự lưu vào thư mục hồ sơ sự cố riêng, không vào repo.
 - **Chủ bấm bắt đầu** bằng cách mở một cuộc chat ở mức chỉ-đọc; chưa có chạy tự động.
 - `add_intel_items` vẫn không nằm trong `allowedTools` của nhóm nào.
 

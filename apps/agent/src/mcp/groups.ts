@@ -301,6 +301,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			// Security news read back (mcp-host.ts: only a session that may only read, which then holds strangers' text).
 			"list_intel",
 			"get_intel",
+			// The steps and report shape for comparing the news with repositories and chats; it holds no news, so any session may read it.
+			"get_intel_triage_guide",
 			"upsert_position",
 			"add_achievement",
 			"set_income_year",

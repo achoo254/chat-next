@@ -42,7 +42,7 @@ const REFUSAL = /only in a chat session whose AI may only read/;
 describe("reading the security news", () => {
 	test("the tools are tools of Hành Trình, and no write tool", () => {
 		const group = toolGroup("hanhtrinh");
-		expect(group?.allowedTools).toEqual(expect.arrayContaining(["list_intel", "get_intel"]));
+		expect(group?.allowedTools).toEqual(expect.arrayContaining(["list_intel", "get_intel", "get_intel_triage_guide"]));
 		expect(group?.allowedTools).not.toContain("add_intel_items");
 		expect(group?.writeTools).not.toContain("list_intel");
 	});
