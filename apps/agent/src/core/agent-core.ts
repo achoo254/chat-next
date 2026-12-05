@@ -2497,6 +2497,13 @@ export class AgentCore {
     return this.threads.get(threadId)?.meta.memoryOff === true;
   }
 
+  /** The thread is a chat conversation whose session may only read, at the access its owner gives it now (and started with). */
+  readsOnly(threadId: string): boolean {
+    const t = this.threads.get(threadId);
+    if (!t || t.meta.chatId === undefined || t.meta.kind === "advisor" || !this.opts.chatAccess || this.accessStale(t)) return false;
+    return this.opts.chatAccess(t.meta.provider, t.meta.chatId).access.action === "read-only";
+  }
+
   /** The chat inbox brings other people's messages into the thread: from now on its kb_remember asks the user first. */
   markFromOthers(threadId: string): void {
     const t = this.threads.get(threadId);

@@ -298,6 +298,9 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"get_artwork_status",
 			"get_assessment_context",
 			"get_public_cv_link",
+			// Security news read back (mcp-host.ts: only a session that may only read, which then holds strangers' text).
+			"list_intel",
+			"get_intel",
 			"upsert_position",
 			"add_achievement",
 			"set_income_year",

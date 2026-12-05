@@ -85,6 +85,8 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   // A chat session the user opened with memory off: its memory tools are refused.
   let memoryOff: (threadId: string) => boolean = () => false;
   let memoryNeedsApproval: (threadId: string) => boolean = () => true;
+  let readsOnly: (threadId: string) => boolean = () => false;
+  let markFromOthers: (threadId: string) => void = () => undefined;
   let isSensitive: (path: string) => boolean = () => true;
   // chat_search_sessions: the machine's other sessions, and the link that opens one in AI Agent.
   let searchSessions: NonNullable<McpHostOptions["searchSessions"]> = () => undefined;
@@ -101,6 +103,8 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
     sessionDir: (threadId) => sessionDir(threadId),
     memoryOff: (threadId) => memoryOff(threadId),
     memoryNeedsApproval: (threadId) => memoryNeedsApproval(threadId),
+    readsOnly: (threadId) => readsOnly(threadId),
+    markFromOthers: (threadId) => markFromOthers(threadId),
     isSensitive: (path) => isSensitive(path),
     searchSessions: (owner, query, opts) => searchSessions(owner, query, opts),
     sessionUrl: (threadId) => sessionUrl(threadId),
@@ -131,6 +135,8 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   sessionDir = (threadId) => machine.core.sessionDir(threadId);
   memoryOff = (threadId) => machine.core.memoryOff(threadId);
   memoryNeedsApproval = (threadId) => machine.core.memoryNeedsApproval(threadId);
+  readsOnly = (threadId) => machine.core.readsOnly(threadId);
+  markFromOthers = (threadId) => machine.core.markFromOthers(threadId);
   isSensitive = (path) => machine.isSensitive(path);
   searchSessions = (owner, query, opts) => (machine.core.sessionDir(owner) === undefined ? undefined : machine.core.searchSessions(owner, query, opts));
   sessionUrl = (threadId) => {

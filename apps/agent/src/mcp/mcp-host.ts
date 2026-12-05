@@ -107,6 +107,13 @@ function readsPay(group: string, tool: string, args: Record<string, unknown>): b
 	return (tool === "get_profile_summary" || tool === "get_assessment_context") && args.include_income === true;
 }
 
+/** The security news of Hành Trình, written by strangers: read back only in a session that may only read. */
+function readsIntel(group: string, tool: string): boolean {
+	return group === "hanhtrinh" && (tool === "list_intel" || tool === "get_intel");
+}
+const INTEL_READ_ONLY_ONLY =
+	"The security news comes from strangers' messages, so it is read only in a chat session whose AI may only read. Open one with read-only access on this machine and ask again.";
+
 /** Not writes, yet asked about on the device in a session holding other people's messages (memoryNeedsApproval). */
 function asksWithOthers(group: string, tool: string, args: Record<string, unknown>): boolean {
 	return (group === "kb" && tool === "remember") || (group === "chat" && tool === "search_sessions") || readsPay(group, tool, args);
@@ -163,6 +170,10 @@ export interface McpHostOptions {
 	memoryOff?: (owner: string) => boolean;
 	/** A session (by the label of its ticket) holding other people's messages (the chat inbox): its kb_remember is asked about on the device. */
 	memoryNeedsApproval?: (owner: string) => boolean;
+	/** A session (by the label of its ticket) whose AI may only read (the access of its chat); false when it is not a chat session. */
+	readsOnly?: (owner: string) => boolean;
+	/** Other people's text came into a session (by the label of its ticket): from now on it is a session holding other people's messages. */
+	markFromOthers?: (owner: string) => void;
 	/** chat_search_sessions of a session (by the label of its ticket): the other sessions' matches; undefined once its thread is gone. */
 	searchSessions?: (owner: string, query: string, opts: { chatId?: string; limit: number }) => SessionHit[] | undefined;
 	/** Where the user opens a session (by thread id) in AI Agent; undefined before the machine is registered. */
@@ -385,6 +396,14 @@ export class McpHost {
 				const why = group.name === "hanhtrinh" ? PAY_NOT_APPROVED : tool === "remember" ? MEMORY_NOT_APPROVED : SEARCH_NOT_APPROVED;
 				return failure(new Error(why));
 			}
+		}
+		// The security news is strangers' text: only a chat session that may only read gets it, and it holds other people's messages from then on.
+		if (readsIntel(group.name, tool)) {
+			if (!entry.ticket || this.options.readsOnly?.(who) !== true) {
+				this.log(`mcp ${who}: ${group.name} ${tool} refused (not a read-only session)`);
+				return failure(new Error(INTEL_READ_ONLY_ONLY));
+			}
+			this.options.markFromOthers?.(who);
 		}
 		// The memory check's card must show the batch as it will be written, or no card is put up.
 		const unshowable = group.name === "kb" && tool === "memory_apply" ? memoryCheckRefusal(args) : undefined;

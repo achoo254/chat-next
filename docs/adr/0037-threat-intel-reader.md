@@ -31,4 +31,4 @@ chỗ riêng tư, mà không để người lạ viết chỉ dẫn vào AI củ
 - Máy tunelo phải mở để tin về; tin chỉ giữ trên máy 30 ngày hoặc tới khi được gửi.
 - Chủ không dùng được cùng lúc công cụ Hành Trình cho AI và việc gửi tin trên cùng một máy (hai mức loại trừ nhau); đây là cái giá của việc
   loại cửa tiêm chỉ dẫn.
-- Muốn thêm nền tảng ngoài Telegram hoặc cho AI đọc tin ngược lại phải mở một ADR mới.
+- Muốn thêm nền tảng ngoài Telegram phải mở một ADR mới. AI đọc tin ngược lại để đề xuất: [ADR 0039](./0039-threat-intel-ai-triage.md).
