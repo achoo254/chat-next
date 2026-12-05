@@ -35,7 +35,7 @@ type intelSourceShown struct {
 
 type intelSourceUpdateArg struct {
 	ChatID  int64  `json:"chat_id" jsonschema:"the chat"`
-	SeenSeq *int64 `json:"seen_seq" jsonschema:"the newest message read; null keeps it (a position never goes back)"`
+	SeenSeq *int64 `json:"seen_seq,omitempty" jsonschema:"the newest message read; null keeps it (a position never goes back)"`
 	State   string `json:"state" jsonschema:"ok, hidden, no_ai or error"`
 	Error   string `json:"error,omitempty" jsonschema:"a short code of lower-case letters and _ with state error"`
 }
