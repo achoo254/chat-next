@@ -61,6 +61,8 @@ type MemoryTopic struct {
 	// ChatID is the chat the topic belongs to; 0 for every chat.
 	ChatID    int64 `json:"chat_id,omitempty"`
 	Sensitive bool  `json:"sensitive"`
+	// MemoryScope is the repository and machine the topic is of.
+	MemoryScope
 	// Items counts the facts (list lines) of the topic.
 	Items int `json:"items"`
 }
@@ -160,7 +162,7 @@ func (s *Service) GetMemory(ctx context.Context, v Viewer) (Memory, error) {
 			facts := memoryFacts(markdown)
 			out.Topics = append(out.Topics, MemoryTopic{
 				Document: d, Summary: memorySummary(facts), ChatID: chatOfTags(d.Tags),
-				Sensitive: containsFold(d.Tags, sensitiveTag), Items: len(facts),
+				Sensitive: containsFold(d.Tags, sensitiveTag), MemoryScope: scopeOfTags(d.Tags), Items: len(facts),
 			})
 		}
 		return rows.Err()

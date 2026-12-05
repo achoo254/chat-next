@@ -79,6 +79,13 @@ DO $$ BEGIN
 END $$;
 DELETE FROM kb.chat_ai_snapshots WHERE user_id IN (SELECT id FROM kb_restore_gone);
 DELETE FROM kb.memory_settings WHERE user_id IN (SELECT id FROM kb_restore_gone);
+-- kb.memory_sync_* came with migration 0013: a dump from before has none.
+DO $$ BEGIN
+	IF to_regclass('kb.memory_sync_machines') IS NOT NULL THEN
+		DELETE FROM kb.memory_sync_machines WHERE user_id IN (SELECT id FROM kb_restore_gone);
+		DELETE FROM kb.memory_sync_lease WHERE user_id IN (SELECT id FROM kb_restore_gone);
+	END IF;
+END $$;
 DELETE FROM kb.operations WHERE user_id IN (SELECT id FROM kb_restore_gone);
 WITH gone AS (
 	DELETE FROM kb.files WHERE owner_id IN (SELECT id FROM kb_restore_gone) OR document_id IN (SELECT id FROM kb_restore_docs)

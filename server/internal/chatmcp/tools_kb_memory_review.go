@@ -23,12 +23,14 @@ const kbReviewRules = `How to check the memory (only because the user asked):
 - Possibly outdated: only with evidence, a later dated line that replaces it (mark_outdated, or remove_line when the user wants it gone). No evidence, no conclusion: never call a fact outdated by its age alone.
 - Lines alike in words but about different things (tea and coffee, two projects) are not duplicates: leave them.
 - Facts true at different times (lived in A in 2025, moved to B in 2026) are history, not contradictions: keep both with their dates, or mark the older outdated citing the later one.
-- merge_topics moves the lines of one topic into another on the same subject (same chat, both sensitive or both not) and puts the emptied topic in the trash.
+- merge_topics moves the lines of one topic into another on the same subject (same chat, same repo and machine, both sensitive or both not) and puts the emptied topic in the trash.
+- set_scope gives a topic its scope: repo (true of one code repository only), machine (true of one machine only), or neither (true everywhere). Only with all_scopes, where topics show their repo and machine.
 - First show the user every proposal (topic, line, date, before and after, why); then send the ones they agree to in one kb_memory_apply, each with the topic id, title and version and the lines exactly as read. If any topic changed since, nothing is applied: read again. Give the user the undo_url it returns.`
 
 type kbMemoryReviewInput struct {
-	ChatID int64 `json:"chat_id,omitempty" jsonschema:"also the topics of this chat (as kb_memory_index)"`
-	Offset int   `json:"offset,omitempty" jsonschema:"next_offset of the previous page; 0 for the first"`
+	ChatID    int64 `json:"chat_id,omitempty" jsonschema:"also the topics of this chat (as kb_memory_index)"`
+	AllScopes bool  `json:"all_scopes,omitempty" jsonschema:"also the topics of one repository or one machine (what a machine syncing the memory of its AI tools reads)"`
+	Offset    int   `json:"offset,omitempty" jsonschema:"next_offset of the previous page; 0 for the first"`
 	Limit  int   `json:"limit,omitempty" jsonschema:"topics per page, 1 to 20; 0 means 10"`
 }
 
@@ -40,7 +42,7 @@ type kbLineRefInput struct {
 }
 
 type kbReviewChangeInput struct {
-	Kind          string           `json:"kind" jsonschema:"remove_line, rewrite_line, merge_lines, mark_outdated or merge_topics"`
+	Kind          string           `json:"kind" jsonschema:"remove_line, rewrite_line, merge_lines, mark_outdated, merge_topics or set_scope"`
 	TopicID       string           `json:"topic_id" jsonschema:"the topic changed (for merge_topics: the one that receives the lines)"`
 	Topic         string           `json:"topic" jsonschema:"its title as read"`
 	Version       int              `json:"version" jsonschema:"its version as read"`
@@ -50,8 +52,14 @@ type kbReviewChangeInput struct {
 	SourceTopicID string           `json:"source_topic_id,omitempty" jsonschema:"merge_topics: the topic whose lines move and that goes to the trash"`
 	SourceTopic   string           `json:"source_topic,omitempty" jsonschema:"merge_topics: its title as read"`
 	SourceVersion int              `json:"source_version,omitempty" jsonschema:"merge_topics: its version as read"`
+	Scope         *kbScopeInput    `json:"scope,omitempty" jsonschema:"set_scope: the topic's new scope"`
 	Reason        string           `json:"reason" jsonschema:"why, in one short line in the user's language"`
 	Evidence      []kbLineRefInput `json:"evidence,omitempty" jsonschema:"the lines this rests on (required for remove_line and mark_outdated: the line that stays, or a later dated line)"`
+}
+
+type kbScopeInput struct {
+	Repo    string `json:"repo,omitempty" jsonschema:"the code repository (host/owner/name) the topic is true of; empty for every repository"`
+	Machine string `json:"machine,omitempty" jsonschema:"the machine the topic is true of; empty for every machine"`
 }
 
 type kbMemoryApplyInput struct {
@@ -69,7 +77,7 @@ func addKBMemoryReview(s *mcp.Server, t *toolset) {
 			if in.Limit < 0 || in.Limit > kb.ReviewPageMax {
 				return nil, invalidArg("invalid_arguments: limit must be 1 to %d", kb.ReviewPageMax)
 			}
-			page, err := t.h.cfg.KB.ReviewMemoryForAI(ctx, v, kb.AIPathMCP, in.ChatID, in.Offset, in.Limit)
+			page, err := t.h.cfg.KB.ReviewMemoryForAI(ctx, v, kb.AIPathMCP, in.ChatID, in.AllScopes, in.Offset, in.Limit)
 			if err != nil {
 				return nil, err
 			}
@@ -79,6 +87,8 @@ func addKBMemoryReview(s *mcp.Server, t *toolset) {
 				Version      int             `json:"version"`
 				ChatID       *int64          `json:"chat_id"`
 				Sensitive    bool            `json:"sensitive"`
+				Repo         string          `json:"repo,omitempty"`
+				Machine      string          `json:"machine,omitempty"`
 				UpdatedAt    string          `json:"updated_at"`
 				URL          string          `json:"url"`
 				Lines        []kb.MemoryLine `json:"lines"`
@@ -86,7 +96,7 @@ func addKBMemoryReview(s *mcp.Server, t *toolset) {
 			}
 			topics := make([]topic, 0, len(page.Topics))
 			for _, tp := range page.Topics {
-				tv := topic{ID: tp.ID, Title: tp.Title, Version: tp.Version, Sensitive: tp.Sensitive,
+				tv := topic{ID: tp.ID, Title: tp.Title, Version: tp.Version, Sensitive: tp.Sensitive, Repo: tp.Repo, Machine: tp.Machine,
 					UpdatedAt: tp.UpdatedAt.UTC().Format(time.RFC3339), URL: t.kbDocURL(tp.ID), Lines: tp.Lines, LinesLeftOut: tp.LinesLeftOut}
 				if tp.ChatID != 0 {
 					tv.ChatID = &tp.ChatID
@@ -110,7 +120,11 @@ func addKBMemoryApply(s *mcp.Server, t *toolset) {
 				for _, e := range c.Evidence {
 					evidence = append(evidence, kb.LineRef(e))
 				}
-				changes = append(changes, kb.ReviewChange{
+				var scope *kb.MemoryScope
+				if c.Scope != nil {
+					scope = &kb.MemoryScope{Repo: c.Scope.Repo, Machine: c.Scope.Machine}
+				}
+				changes = append(changes, kb.ReviewChange{Scope: scope,
 					Kind: c.Kind, TopicID: c.TopicID, Topic: c.Topic, Version: c.Version, Lines: c.Lines, Before: c.Before, After: c.After,
 					SourceTopicID: c.SourceTopicID, SourceTopic: c.SourceTopic, SourceVersion: c.SourceVersion, Reason: c.Reason, Evidence: evidence,
 				})
@@ -148,5 +162,26 @@ func addKBMemoryApply(s *mcp.Server, t *toolset) {
 				out["undo_note"] = "This answers a retry of a call that already applied the changes; its one-click undo link went with the first answer. The user can fix the topics on the memory page."
 			}
 			return out, nil
+		}))
+}
+
+type kbMemorySyncInput struct {
+	Machine   string   `json:"machine" jsonschema:"this machine's name, lower-case letters, digits and hyphens"`
+	Tools     []string `json:"tools,omitempty" jsonschema:"the AI tools this machine syncs: claude, codex, antigravity"`
+	Stage     string   `json:"stage" jsonschema:"seen, harvest, render or consolidate"`
+	Count     int      `json:"count,omitempty" jsonschema:"facts sent (harvest), topics written (render) or changes made (consolidate)"`
+	Error     string   `json:"error,omitempty" jsonschema:"a short code when the stage failed"`
+	WantLease bool     `json:"want_lease,omitempty" jsonschema:"ask for the lease to tidy the memory (or to keep it)"`
+}
+
+// addKBMemorySyncReport is for tunelo's memory sync (ADR 0040), never for a
+// session's AI: tunelo offers it in no group.
+func addKBMemorySyncReport(s *mcp.Server, t *toolset) {
+	addTool(s, t, &mcp.Tool{Name: "kb_memory_sync_report", Title: "Report this machine's memory sync", Annotations: additive,
+		Description: "For tunelo's memory sync only: record what this machine did in one stage (counts only) and, with want_lease, ask for the lease that lets one machine at a time tidy the memory."},
+		kbRun(t, true, func(ctx context.Context, v kb.Viewer, in kbMemorySyncInput) (any, error) {
+			return t.h.cfg.KB.ReportMemorySync(ctx, v, kb.MemorySyncReport{
+				Machine: in.Machine, Tools: in.Tools, Stage: in.Stage, Count: in.Count, Error: in.Error, WantLease: in.WantLease,
+			})
 		}))
 }

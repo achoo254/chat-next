@@ -310,7 +310,9 @@ func (s *Service) CollectionsForAI(ctx context.Context, v Viewer, path AIPath) (
 }
 
 // MemoryForAI returns the memory topics v's AI may read, newest change
-// first: the general ones, and those of chatID when it is set. A paused
+// first: the general ones, and those of chatID when it is set; a topic of
+// one repository or one machine is for the machines that sync it
+// (ReviewMemoryForAI with every scope), not for a chat session. A paused
 // memory returns its settings and no topic; sensitive topics are left out
 // while they are off, and so is any topic hidden from AI.
 func (s *Service) MemoryForAI(ctx context.Context, v Viewer, path AIPath, chatID int64) (Memory, error) {
@@ -340,7 +342,7 @@ func (s *Service) MemoryForAI(ctx context.Context, v Viewer, path AIPath, chatID
 				return fmt.Errorf("kb: memory for AI: %w", err)
 			}
 			tied := chatOfTags(d.Tags)
-			if tied != 0 && tied != chatID {
+			if (tied != 0 && tied != chatID) || !scopeOfTags(d.Tags).broad() {
 				continue
 			}
 			facts := memoryFacts(markdown)

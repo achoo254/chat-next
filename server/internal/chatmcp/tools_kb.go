@@ -126,6 +126,8 @@ type kbRememberInput struct {
 	ChatID    int64  `json:"chat_id,omitempty" jsonschema:"the chat this fact belongs to only; omit for general memory"`
 	Sensitive bool   `json:"sensitive,omitempty" jsonschema:"health, religion, politics, sexuality and similar"`
 	Lang      string `json:"lang,omitempty" jsonschema:"vi (default) or en"`
+	Repo      string `json:"repo,omitempty" jsonschema:"only for a fact true of one code repository: its remote as host/owner/name, lower case"`
+	Machine   string `json:"machine,omitempty" jsonschema:"only for a fact true of one machine: that machine's name"`
 	kbWriteRef
 }
 
@@ -427,6 +429,7 @@ func kbTools() []toolDef {
 		{"kb_update_note", ScopeKBWrite, addKBUpdateNote},
 		{"kb_remember", ScopeKBWrite, addKBRemember},
 		{"kb_memory_apply", ScopeKBWrite, addKBMemoryApply},
+		{"kb_memory_sync_report", ScopeKBWrite, addKBMemorySyncReport},
 		{"kb_save_message", ScopeKBWrite, addKBSaveMessage},
 		{"kb_set_tags", ScopeKBWrite, addKBSetTags},
 		{"kb_move_to_collection", ScopeKBWrite, addKBMove},
@@ -921,7 +924,8 @@ func addKBRemember(s *mcp.Server, t *toolset) {
 			if err != nil {
 				return nil, err
 			}
-			done, err := t.h.cfg.KB.Remember(ctx, v, kb.RememberFact{Topic: in.Topic, Fact: in.Fact, ChatID: in.ChatID, Sensitive: in.Sensitive, Lang: lang}, opID)
+			done, err := t.h.cfg.KB.Remember(ctx, v, kb.RememberFact{Topic: in.Topic, Fact: in.Fact, ChatID: in.ChatID, Sensitive: in.Sensitive, Lang: lang,
+				MemoryScope: kb.MemoryScope{Repo: in.Repo, Machine: in.Machine}}, opID)
 			if err != nil {
 				return nil, err
 			}

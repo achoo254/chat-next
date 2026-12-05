@@ -83,7 +83,7 @@ func TestReviewMemoryReadsPagesWithLines(t *testing.T) {
 	f.exec(`UPDATE kb.documents SET hidden_from_ai = true WHERE id = $1`, hidden.ID)
 	before := f.memoryState()
 
-	page, err := f.svc.ReviewMemoryForAI(ctx, me, AIPathMCP, 0, 0, 2)
+	page, err := f.svc.ReviewMemoryForAI(ctx, me, AIPathMCP, 0, false, 0, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,23 +94,23 @@ func TestReviewMemoryReadsPagesWithLines(t *testing.T) {
 	if first.Version != 1 || len(first.Lines) != 3 || first.Lines[1] != (MemoryLine{Line: 2, Date: "2026-03-10", Text: line(machinesText, 2)}) {
 		t.Fatalf("lines %+v", first)
 	}
-	page, err = f.svc.ReviewMemoryForAI(ctx, me, AIPathMCP, 0, page.NextOffset, 2)
+	page, err = f.svc.ReviewMemoryForAI(ctx, me, AIPathMCP, 0, false, page.NextOffset, 2)
 	if err != nil || len(page.Topics) != 1 || page.Topics[0].ID != address.ID || page.NextOffset != 0 {
 		t.Fatalf("last page %+v %v", page, err)
 	}
 	// A chat's topics come with that chat only; hidden and others' never.
-	page, err = f.svc.ReviewMemoryForAI(ctx, me, AIPathMCP, 42, 0, ReviewPageMax)
+	page, err = f.svc.ReviewMemoryForAI(ctx, me, AIPathMCP, 42, false, 0, ReviewPageMax)
 	if err != nil || len(page.Topics) != 4 || page.Topics[3].ID != tied.ID || page.Topics[3].ChatID != 42 {
 		t.Fatalf("with chat 42: %+v %v", page, err)
 	}
-	if _, err := f.svc.ReviewMemoryForAI(ctx, me, AIPathMCP, 0, 0, ReviewPageMax+1); !errors.Is(err, ErrInvalid) {
+	if _, err := f.svc.ReviewMemoryForAI(ctx, me, AIPathMCP, 0, false, 0, ReviewPageMax+1); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("a page too large: %v", err)
 	}
 	on := true
 	if _, err := f.svc.SetMemorySettings(ctx, me, MemorySettingsChange{Paused: &on}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if page, err := f.svc.ReviewMemoryForAI(ctx, me, AIPathMCP, 0, 0, 0); err != nil || !page.Paused || len(page.Topics) != 0 {
+	if page, err := f.svc.ReviewMemoryForAI(ctx, me, AIPathMCP, 0, false, 0, 0); err != nil || !page.Paused || len(page.Topics) != 0 {
 		t.Fatalf("paused: %+v %v", page, err)
 	}
 	sameState(t, before, f.memoryState(), "reading")

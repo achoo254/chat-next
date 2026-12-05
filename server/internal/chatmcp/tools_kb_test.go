@@ -31,7 +31,7 @@ const (
 
 var (
 	kbReadTools  = []string{"kb_get_document", "kb_list_documents", "kb_list_spaces", "kb_memory_index", "kb_memory_review", "kb_open_original", "kb_recent", "kb_search"}
-	kbWriteTools = []string{"kb_memory_apply", "kb_move_to_collection", "kb_remember", "kb_restore", "kb_save_message", "kb_save_note", "kb_set_tags", "kb_trash", "kb_update_note"}
+	kbWriteTools = []string{"kb_memory_apply", "kb_memory_sync_report", "kb_move_to_collection", "kb_remember", "kb_restore", "kb_save_message", "kb_save_note", "kb_set_tags", "kb_trash", "kb_update_note"}
 )
 
 // kbEnv is a migrated database with the knowledge base in a given state,

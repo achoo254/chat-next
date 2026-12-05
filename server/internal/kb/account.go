@@ -125,6 +125,8 @@ func deleteAccountData(ctx context.Context, tx pgx.Tx, tenantID string, userID i
 		`DELETE FROM kb.chat_ai_snapshots WHERE user_id = $1`,
 		`DELETE FROM kb.memory_undos WHERE user_id = $1`,
 		`DELETE FROM kb.memory_settings WHERE user_id = $1`,
+		`DELETE FROM kb.memory_sync_machines WHERE user_id = $1`,
+		`DELETE FROM kb.memory_sync_lease WHERE user_id = $1`,
 		`DELETE FROM kb.operations WHERE user_id = $1`,
 		`DELETE FROM kb.share_links WHERE created_by = $1`,
 	} {

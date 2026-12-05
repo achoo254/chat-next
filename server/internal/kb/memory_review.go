@@ -60,6 +60,9 @@ const (
 	// ReviewMergeTopics moves the lines of a topic (Source) to the end of
 	// another and puts the emptied topic in the trash.
 	ReviewMergeTopics = "merge_topics"
+	// ReviewSetScope makes a topic one of every repository and machine, of
+	// one repository, or of one machine (Scope); its lines stay as they are.
+	ReviewSetScope = "set_scope"
 )
 
 // memoryLinePattern reads a fact line "- yyyy-mm-dd: text" (the date is
@@ -86,6 +89,7 @@ type ReviewTopic struct {
 	Version   int          `json:"version"`
 	ChatID    int64        `json:"chat_id,omitempty"`
 	Sensitive bool         `json:"sensitive"`
+	MemoryScope
 	UpdatedAt time.Time    `json:"updated_at"`
 	Lines     []MemoryLine `json:"lines"`
 	// LinesLeftOut counts the lines past the page's bound (a very long
@@ -124,9 +128,11 @@ func topicLines(markdown string) []MemoryLine {
 // ReviewMemoryForAI returns one page of the memory topics v's AI may read,
 // the oldest made first so pages stay put while the memory grows: the
 // general topics, and those of chatID when it is set (as MemoryForAI), each
-// with its version and every line numbered. A paused memory returns its
-// settings and no topic.
-func (s *Service) ReviewMemoryForAI(ctx context.Context, v Viewer, path AIPath, chatID int64, offset, limit int) (MemoryReview, error) {
+// with its version and every line numbered. With allScopes the topics of
+// every repository and machine come too (what a machine syncing the memory
+// reads); otherwise they are left out, as from MemoryForAI. A paused memory
+// returns its settings and no topic.
+func (s *Service) ReviewMemoryForAI(ctx context.Context, v Viewer, path AIPath, chatID int64, allScopes bool, offset, limit int) (MemoryReview, error) {
 	if chatID < 0 {
 		return MemoryReview{}, invalid("chat id must be positive")
 	}
@@ -164,7 +170,8 @@ func (s *Service) ReviewMemoryForAI(ctx context.Context, v Viewer, path AIPath, 
 				return fmt.Errorf("kb: memory review: %w", err)
 			}
 			tied := chatOfTags(d.Tags)
-			if tied != 0 && tied != chatID {
+			scope := scopeOfTags(d.Tags)
+			if (tied != 0 && tied != chatID) || (!allScopes && !scope.broad()) {
 				continue
 			}
 			seen++
@@ -181,7 +188,7 @@ func (s *Service) ReviewMemoryForAI(ctx context.Context, v Viewer, path AIPath, 
 				break
 			}
 			t := ReviewTopic{ID: d.ID, Title: d.Title, Version: d.Version, ChatID: tied,
-				Sensitive: containsFold(d.Tags, sensitiveTag), UpdatedAt: d.UpdatedAt, Lines: lines}
+				Sensitive: containsFold(d.Tags, sensitiveTag), MemoryScope: scope, UpdatedAt: d.UpdatedAt, Lines: lines}
 			if size > reviewPageChars {
 				kept, n := 0, 0
 				for _, l := range lines {
@@ -232,6 +239,9 @@ type ReviewChange struct {
 	SourceTopicID string `json:"source_topic_id,omitempty"`
 	SourceTopic   string `json:"source_topic,omitempty"`
 	SourceVersion int    `json:"source_version,omitempty"`
+	// Scope is the scope set_scope gives the topic (both fields "" for
+	// every repository and machine); nil for every other kind.
+	Scope *MemoryScope `json:"scope,omitempty"`
 	// Reason says why, in a line; Evidence cites the lines it rests on.
 	Reason   string    `json:"reason"`
 	Evidence []LineRef `json:"evidence,omitempty"`
@@ -278,15 +288,15 @@ func (c *ReviewChange) check(i int) error {
 		e.Text = strings.TrimRight(e.Text, " \t\r")
 	}
 	lines := map[string]int{
-		ReviewRemoveLine: -1, ReviewRewriteLine: 1, ReviewMergeLines: -2, ReviewMarkOutdated: 1, ReviewMergeTopics: 0,
+		ReviewRemoveLine: -1, ReviewRewriteLine: 1, ReviewMergeLines: -2, ReviewMarkOutdated: 1, ReviewMergeTopics: 0, ReviewSetScope: 0,
 	}
 	want, known := lines[c.Kind]
 	if !known {
-		return at("kind must be remove_line, rewrite_line, merge_lines, mark_outdated or merge_topics")
+		return at("kind must be remove_line, rewrite_line, merge_lines, mark_outdated, merge_topics or set_scope")
 	}
 	switch {
 	case want == 0 && len(c.Lines) != 0:
-		return at("a merge of topics names no lines")
+		return at("%s names no lines", c.Kind)
 	case want > 0 && len(c.Lines) != want:
 		return at("%s names exactly one line", c.Kind)
 	case want == -1 && len(c.Lines) == 0:
@@ -355,6 +365,16 @@ func (c *ReviewChange) check(i int) error {
 	} else if c.SourceTopicID != "" || c.SourceTopic != "" || c.SourceVersion != 0 {
 		return at("only a merge of topics names a source topic")
 	}
+	if c.Kind == ReviewSetScope {
+		if c.Scope == nil {
+			return at("set_scope names the scope (repo and machine, both empty for everywhere)")
+		}
+		if err := c.Scope.check(); err != nil {
+			return at("%v", err)
+		}
+	} else if c.Scope != nil {
+		return at("only set_scope names a scope")
+	}
 	return nil
 }
 
@@ -367,6 +387,7 @@ type reviewTopic struct {
 	edits   map[int]*string // line number → new text, nil to remove
 	source  bool            // it is merged into another and goes to the trash
 	target  []string        // the topics merged into it, in order
+	scope   *MemoryScope    // the scope set_scope gives it; nil to keep it
 }
 
 func (t *reviewTopic) line(n int) (string, bool) {
@@ -622,11 +643,23 @@ func planReview(changes []ReviewChange, topics map[string]*reviewTopic) error {
 			if chatOfTags(src.doc.Tags) != chatOfTags(t.doc.Tags) {
 				return at(i, "the two topics belong to different chats")
 			}
+			if scopeOfTags(src.doc.Tags) != scopeOfTags(t.doc.Tags) || src.scope != nil || t.scope != nil {
+				return at(i, "only topics of the same repository and machine are merged; set the scope in another batch")
+			}
 			if containsFold(src.doc.Tags, sensitiveTag) != containsFold(t.doc.Tags, sensitiveTag) {
 				return at(i, "only topics both sensitive or both not are merged")
 			}
 			src.source = true
 			t.target = append(t.target, c.SourceTopicID)
+		case ReviewSetScope:
+			if t.scope != nil || t.source || len(t.target) > 0 {
+				return at(i, "a topic takes one scope, and not in a batch that merges it")
+			}
+			if chatOfTags(t.doc.Tags) != 0 && !c.Scope.broad() {
+				return at(i, "a topic of one chat has no repo or machine")
+			}
+			sc := *c.Scope
+			t.scope = &sc
 		}
 	}
 	// What stays as evidence must stay.
@@ -655,6 +688,16 @@ func (s *Service) writeReview(ctx context.Context, tx pgx.Tx, v Viewer, rec *rec
 	}
 	slices.Sort(ids)
 	var trash []string
+	written := map[string]bool{}
+	var scoped []string
+	for _, id := range ids {
+		if t := topics[id]; t.scope != nil && !t.source {
+			if err := s.setTopicScope(ctx, tx, t.doc, *t.scope); err != nil {
+				return ReviewApplied{}, err
+			}
+			scoped = append(scoped, id)
+		}
+	}
 	for _, id := range ids {
 		t := topics[id]
 		if t.source || (!t.changed && len(t.target) == 0) {
@@ -688,6 +731,19 @@ func (s *Service) writeReview(ctx context.Context, tx pgx.Tx, v Viewer, rec *rec
 		}
 		undos = append(undos, undo{doc: id, action: "review", previous: t.doc.Version, written: after.Version})
 		out.Written = append(out.Written, after)
+		written[id] = true
+	}
+	// A topic whose scope alone changed is written too (its tags, not a
+	// version; the batch's undo leaves its scope as set).
+	for _, id := range scoped {
+		if written[id] {
+			continue
+		}
+		d, err := s.reload(ctx, tx, id)
+		if err != nil {
+			return ReviewApplied{}, err
+		}
+		out.Written = append(out.Written, d)
 	}
 	for _, id := range ids {
 		if t := topics[id]; t.source {

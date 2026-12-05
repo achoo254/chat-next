@@ -53,6 +53,9 @@ type RememberFact struct {
 	Sensitive bool   `json:"sensitive"`
 	// Lang is the language of a new topic, vi (default) or en.
 	Lang string `json:"lang"`
+	// MemoryScope is the repository and the machine the topic is of
+	// (memory_scope.go); a fact of one chat has neither.
+	MemoryScope
 }
 
 // Remembered is what Remember wrote: Action created (a new topic) or
@@ -81,6 +84,12 @@ func (in *RememberFact) check() error {
 	}
 	if in.ChatID < 0 {
 		return invalid("chat id must be positive")
+	}
+	if err := in.MemoryScope.check(); err != nil {
+		return err
+	}
+	if in.ChatID != 0 && !in.MemoryScope.broad() {
+		return invalid("a fact of one chat has no repo or machine")
 	}
 	if in.Lang == "" {
 		in.Lang = "vi"
@@ -131,7 +140,7 @@ func (s *Service) Remember(ctx context.Context, v Viewer, in RememberFact, opID 
 		}
 		now := s.now()
 		line := "- " + now.In(memoryDay).Format(time.DateOnly) + ": " + in.Fact
-		topic, err := s.findTopic(ctx, tx, v, in.Topic, in.ChatID)
+		topic, err := s.findTopic(ctx, tx, v, in.Topic, in.ChatID, in.MemoryScope)
 		if err != nil {
 			return Remembered{}, err
 		}
@@ -203,9 +212,9 @@ func (s *Service) Remember(ctx context.Context, v Viewer, in RememberFact, opID 
 }
 
 // findTopic returns the id of v's live memory topic AI may read titled
-// title (folded) of chatID (0: of every chat), the latest changed when
-// several; "" when there is none.
-func (s *Service) findTopic(ctx context.Context, tx pgx.Tx, v Viewer, title string, chatID int64) (string, error) {
+// title (folded) of chatID (0: of every chat) and of scope, the latest
+// changed when several; "" when there is none.
+func (s *Service) findTopic(ctx context.Context, tx pgx.Tx, v Viewer, title string, chatID int64, scope MemoryScope) (string, error) {
 	rows, err := tx.Query(ctx, `SELECT d.id::text, d.title, ARRAY(SELECT t.tag FROM kb.tags t WHERE t.document_id = d.id)
 		FROM kb.documents d JOIN kb.collections c ON c.id = d.collection_id AND c.owner_id = $2 AND c.purpose = '`+memoryPurpose+`'
 		WHERE d.tenant_id = $1 AND d.owner_id = $2 AND d.deleted_at IS NULL AND `+aiVisible("d")+`
@@ -221,7 +230,7 @@ func (s *Service) findTopic(ctx context.Context, tx pgx.Tx, v Viewer, title stri
 		if err := rows.Scan(&id, &name, &tags); err != nil {
 			return "", fmt.Errorf("kb: memory topics: %w", err)
 		}
-		if chatOfTags(tags) == chatID && vifold.Fold(name) == want {
+		if chatOfTags(tags) == chatID && scopeOfTags(tags) == scope && vifold.Fold(name) == want {
 			return id, nil
 		}
 	}
@@ -254,6 +263,7 @@ func (s *Service) newTopic(ctx context.Context, tx pgx.Tx, v Viewer, in Remember
 	if in.ChatID != 0 {
 		tags = append(tags, "chat:"+strconv.FormatInt(in.ChatID, 10))
 	}
+	tags = append(tags, in.MemoryScope.tags()...)
 	if in.Sensitive {
 		tags = append(tags, sensitiveTag)
 	}

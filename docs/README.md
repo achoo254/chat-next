@@ -43,6 +43,7 @@ Mỗi ADR trong [`adr/`](./adr/) ghi một quyết định mà sửa về sau ph
 | [0037 Đọc tin an ninh từ các nhóm](./adr/0037-threat-intel-reader.md) | Máy tunelo của chủ đọc nhóm đã bật, hỏi Jev bằng khoá của chủ (không kèm tên của chủ), giữ tin trên máy; giao cho Hành Trình bằng scope `ht:intel` ở mức `intel` độc quyền; chỉ đọc, chỉ chữ. |
 | [0038 Quyền của AI trong phiên chat](./adr/0038-chat-assistant-access.md) | Quyền (phạm vi, hành động, thư mục, MCP, repo) đặt và áp dụng trên máy của chủ, tính một chỗ bằng `effectiveAccess` và chặn bằng hook `PreToolUse`; server không nhận đường dẫn; không có sandbox thì «Không hỏi» chỉ ở Toàn máy. |
 | [0039 AI đọc tin an ninh để đề xuất](./adr/0039-threat-intel-ai-triage.md) | `list_intel`/`get_intel` (Hành Trình, `ht:read`) chỉ chạy trong phiên chat ở mức chỉ-đọc, đọc xong phiên thành phiên giữ tin nhắn người khác; AI chỉ đề xuất, chủ tự làm. |
+| [0040 Trí nhớ AI đồng bộ mọi máy](./adr/0040-memory-sync-and-data-hub.md) | Bộ sưu tập Trí nhớ là bản gốc, phạm vi `repo:`/`machine:`, máy tunelo thu và dựng file trí nhớ của Claude Code, Codex, Antigravity; một máy giữ lease tự dọn trí nhớ không cần duyệt. |
 
 Đổi một quyết định: viết ADR mới mang số kế tiếp, ghi ADR cũ là "Bị thay thế bởi ADR NNNN" trong dòng trạng thái, và làm theo mục "Cách thay đổi" của ADR cũ.
 
