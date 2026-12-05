@@ -75,7 +75,7 @@ describe("the harvest", () => {
 		const s = setup();
 		const mem = join(s.repoProject, "memory");
 		writeFileSync(join(mem, "incident.md"), MEMO("Sự cố", "Điều tra", "Điều tra sự cố đăng nhập lạ."));
-		writeFileSync(join(mem, "ip.md"), MEMO("Chặn", "Chặn IP", "Đã chặn 203.0.113.9."));
+		writeFileSync(join(mem, "ip.md"), MEMO("Chặn", "Chặn IP", "Đã chặn 203.0.113.9 vì tấn công dò mật khẩu."));
 		writeFileSync(join(mem, "key.md"), MEMO("Key", "Khoá", `token ${"gh" + "p_"}${"b".repeat(36)}`)); // secret-approved: fake fixture
 		writeFileSync(join(mem, "known.md"), MEMO("Deploy", "Deploy", "Deploy bằng tools/deploy-prod.sh."));
 		const kb = fakeKb([topic("t1", "Deploy", ["- 2026-12-01: Deploy bằng tools/deploy-prod.sh."], { repo: "github.com/owner/chat" })]);

@@ -89,7 +89,8 @@ describe("facts", () => {
 		expect(looksLikeIncident("Phát hiện truy cập trái phép vào panel")).toBe(true);
 		expect(looksLikeIncident("xử lý sự cố deploy: chạy lại ci-status")).toBe(false);
 		expect(looksLikeIncident("incident runbook: restart the service first")).toBe(false);
-		expect(looksLikeIncident("chặn 203.0.113.7 ở tường lửa")).toBe(true);
+		expect(looksLikeIncident("chặn 203.0.113.7 ở tường lửa vì tấn công")).toBe(true);
+		expect(looksLikeIncident("máy chủ chính ở 203.0.113.65, deploy qua SSH")).toBe(false);
 		expect(looksLikeIncident("máy lab 192.168.1.20 và tailnet 100.101.2.3, localhost 127.0.0.1")).toBe(false);
 		expect(looksLikeIncident("dùng pnpm, không npm; bản 3.81.0")).toBe(false);
 		expect(looksLikeSecret(`token ${"gh" + "p_"}${"a".repeat(36)}`)).toBe(true); // secret-approved: fake fixture

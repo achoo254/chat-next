@@ -135,23 +135,15 @@ const ATTACK_WORDS = /tấn công|xâm nhập|truy cập trái phép|mã độc|
 /** «Incident» counts only beside an investigation or security word: a deploy runbook is no incident record. */
 const INCIDENT_WORDS = /sự cố|\bincidents?\b/iu;
 const SECURITY_CONTEXT = /điều tra|investigat|bảo mật|an ninh|\bsecurity\b|đăng nhập lạ|forensic/iu;
-const IPV4 = /(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?!\.?\d)/g;
-
-/** Outside the private, loopback, link-local and shared (CGNAT, tailnet) ranges. */
-function publicIpv4(a: number, b: number): boolean {
-	if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
-	return !((a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127));
-}
-
-/** Reads like an incident record: attack words, indicators, a public IPv4 address. */
+/**
+ * Reads like an incident record: attack words, or an incident under
+ * investigation. An IP address alone is no sign: the owner's notes name
+ * their own servers, and the memory may hold them (only repositories, plans
+ * and commits may not); an attacker's address comes with attack words.
+ */
 export function looksLikeIncident(text: string): boolean {
 	const t = text.normalize("NFC");
-	if (ATTACK_WORDS.test(t) || (INCIDENT_WORDS.test(t) && SECURITY_CONTEXT.test(t))) return true;
-	for (const m of t.matchAll(IPV4)) {
-		const parts = m.slice(1, 5).map(Number);
-		if (parts.every((p) => p <= 255) && publicIpv4(parts[0] ?? 0, parts[1] ?? 0)) return true;
-	}
-	return false;
+	return ATTACK_WORDS.test(t) || (INCIDENT_WORDS.test(t) && SECURITY_CONTEXT.test(t));
 }
 
 export function looksLikeSecret(text: string): boolean {
