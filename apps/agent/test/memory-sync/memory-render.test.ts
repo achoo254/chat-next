@@ -84,6 +84,20 @@ describe("Claude's memory of a project", () => {
 		expect(global).toContain("## Chung 59");
 		expect(readdirSync(p.memoryDir).filter((n) => n.startsWith("kb-chung"))).toEqual([]);
 	});
+
+	test("keeps MEMORY.md under the size Claude loads: long lines are counted past the room, their files kept", () => {
+		const p = project();
+		const long = "rất dài ".repeat(40);
+		const general = Array.from({ length: 30 }, (_, i) => topic(`g${String(i).padStart(7, "0")}`, `Chung ${i} ${long}`, [`- 2026-12-01: ${long}${i}`]));
+		const scoped = Array.from({ length: 150 }, (_, i) => topic(`r${String(i).padStart(7, "0")}`, `Repo ${i} ${long}`.slice(0, 110), [`- 2026-12-01: ${long}${i}`], { repo: REPO }));
+		renderClaudeProject(p, [...general, ...scoped]);
+		const index = readFileSync(join(p.memoryDir, "MEMORY.md"), "utf8");
+		expect(Buffer.byteLength(index, "utf8")).toBeLessThanOrEqual(20_500);
+		expect(index.split("\n").length).toBeLessThanOrEqual(200);
+		expect(index).toContain(`(${GLOBAL_FILE})`);
+		expect(index).toMatch(/- … còn \d+ chủ đề trong các tệp kb-\*\.md của thư mục này/);
+		expect(readdirSync(p.memoryDir).filter((n) => n.startsWith("kb-repo")).length).toBe(150);
+	});
 });
 
 describe("Codex and Antigravity", () => {

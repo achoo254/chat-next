@@ -111,9 +111,12 @@ export function withBlock(text: string, lines: readonly string[]): string {
 /** Whether the text has tunelo's block (throws block_broken for a broken one). */
 export const hasBlock = (text: string): boolean => blockSpan(text.replace(/\r\n/g, "\n")) !== undefined;
 
+/** `text` without tunelo's block (and its marks). */
+export const outsideBlock = (text: string): string => withBlock(text, []).replace(/\n+$/, "");
+
 /** Lines of `text` outside tunelo's block. */
 export function linesOutsideBlock(text: string): number {
-	const lf = withBlock(text, []).replace(/\n+$/, "");
+	const lf = outsideBlock(text);
 	return lf === "" ? 0 : lf.split("\n").length;
 }
 

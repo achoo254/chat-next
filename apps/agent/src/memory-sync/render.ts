@@ -5,9 +5,10 @@
  *
  * - Claude Code, per synced project: one `kb-<slug>.md` per topic of the
  *   project's repository, of this machine and of everywhere, and one line each
- *   in tunelo's block of MEMORY.md (everything else kept). Claude reads the
- *   first 200 lines of MEMORY.md: past that, the general topics go into one
- *   `kb-global.md` behind one line.
+ *   in tunelo's block of MEMORY.md (everything else kept). Claude loads only
+ *   the first 200 lines and about 24 KB of MEMORY.md: past either, the general
+ *   topics go into one `kb-global.md` behind one line, and the project's own
+ *   topics past the room are counted on one line (their files stay).
  * - Codex and Antigravity: `<data>/memory-sync/render/global.md` and one
  *   `<repo>.md` per repository, named in tunelo's block of `~/.codex/AGENTS.md`
  *   and `~/.gemini/GEMINI.md` (only where the tool's folder exists).
@@ -18,12 +19,15 @@
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { SyncTopic } from "./kb-memory-client.ts";
-import { errorCode, hasBlock, linesOutsideBlock, readTextIfAny, withBlock, writeTextFile } from "./memory-files.ts";
+import { errorCode, hasBlock, linesOutsideBlock, outsideBlock, readTextIfAny, withBlock, writeTextFile } from "./memory-files.ts";
 import type { ClaudeProject } from "./memory-sources.ts";
 import { clip, factOfLine, oneLine, parseMemoryFile, readSyncMark, renderMemoryFile, repoSlug, slugOf, untouchedRendering } from "./memory-text.ts";
 
 export const GLOBAL_FILE = "kb-global.md";
 const MAX_INDEX_LINES = 200;
+/** Below the size Claude loads of MEMORY.md, with room for what the user writes there later. */
+const MAX_INDEX_BYTES = 20_000;
+const bytes = (text: string): number => Buffer.byteLength(text, "utf8");
 
 export interface RenderResult {
 	/** The topics written. */
@@ -41,6 +45,24 @@ export function topicFileName(t: SyncTopic): string {
 }
 
 const summaryOf = (t: SyncTopic): string => clip(factOfLine(t.lines.at(-1)?.text ?? t.title), 150);
+const indexSummaryOf = (t: SyncTopic): string => clip(factOfLine(t.lines.at(-1)?.text ?? t.title), 100);
+
+/** The index lines that fit `lines` and `size` (bytes); the rest counted on one closing line. */
+function fitIndex(entries: readonly string[], lines: number, size: number): string[] {
+	const kept: string[] = [];
+	let used = 0;
+	for (const [i, e] of entries.entries()) {
+		const rest = entries.length - i;
+		const closing = rest > 1 ? 120 : 0;
+		if (kept.length + (rest > 1 ? 2 : 1) > lines || used + bytes(e) + 1 + closing > size) {
+			kept.push(`- … còn ${rest} chủ đề trong các tệp kb-*.md của thư mục này`);
+			return kept;
+		}
+		kept.push(e);
+		used += bytes(e) + 1;
+	}
+	return kept;
+}
 
 /** A topic's lines as a bulleted list, dates kept. */
 const topicBody = (t: SyncTopic): string => t.lines.map((l) => (/^\s*[-*]\s/.test(l.text) ? l.text.trim() : `- ${l.text.trim()}`)).join("\n");
@@ -67,28 +89,31 @@ export function renderClaudeProject(project: ClaudeProject, machineTopics: reado
 	const general = machineTopics.filter((t) => t.repo === "" && t.machine === "");
 	const indexPath = join(project.memoryDir, "MEMORY.md");
 	let room = MAX_INDEX_LINES;
+	let roomBytes = MAX_INDEX_BYTES;
 	let indexOk = true;
 	attempt(out.errors, () => {
 		indexOk = false;
+		const outside = outsideBlock(readTextIfAny(indexPath) ?? "");
 		room = MAX_INDEX_LINES - linesOutsideBlock(readTextIfAny(indexPath) ?? "") - 3;
+		roomBytes = MAX_INDEX_BYTES - Math.min(bytes(outside), MAX_INDEX_BYTES);
 		indexOk = true;
 	});
-	const gather = scoped.length + general.length > room;
 	const files = new Map<string, string>();
-	const entries: string[] = [];
+	let entries: string[] = [];
 	const link = (title: string, file: string, summary: string) => `- [${oneLine(title).replace(/\[/g, "(").replace(/\]/g, ")")}](${file}) — ${summary}`;
-	for (const t of gather ? scoped : [...scoped, ...general]) {
+	const lineOf = (t: SyncTopic) => link(t.title, topicFileName(t), indexSummaryOf(t));
+	const all = [...scoped, ...general];
+	const gather = all.length > room || all.reduce((n, t) => n + bytes(lineOf(t)) + 1, 0) > roomBytes;
+	for (const t of gather ? scoped : all) {
 		files.set(topicFileName(t), renderMemoryFile(t.title, summaryOf(t), { topicId: t.id, version: t.version, repo: t.repo, machine: t.machine }, topicBody(t)));
-		entries.push(link(t.title, topicFileName(t), summaryOf(t)));
+		entries.push(lineOf(t));
 	}
 	if (gather && general.length > 0) {
 		const summary = `${general.length} chủ đề trí nhớ chung`;
 		files.set(GLOBAL_FILE, renderMemoryFile("Trí nhớ chung", summary, { topicId: "global", version: general.length }, general.map(section).join("\n\n")));
-		const kept = Math.max(0, room - 2);
-		if (entries.length > kept) entries.splice(kept, entries.length, `- … còn ${entries.length - kept} chủ đề của dự án trong các tệp kb-*.md của thư mục này`);
 		entries.unshift(link("Trí nhớ chung", GLOBAL_FILE, summary));
-		entries.splice(Math.max(0, room));
 	}
+	if (gather) entries = fitIndex(entries, Math.max(1, room), Math.max(200, roomBytes));
 	for (const [name, text] of files) attempt(out.errors, () => writeRendering(join(project.memoryDir, name), text));
 	for (const t of [...scoped, ...general]) out.written.add(t.id);
 	attempt(out.errors, () => removeStale(project.memoryDir, new Set(files.keys())));
