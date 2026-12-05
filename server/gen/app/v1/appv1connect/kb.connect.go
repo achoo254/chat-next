@@ -147,6 +147,15 @@ const (
 	// KbServiceCountKbIntelHotProcedure is the fully-qualified name of the KbService's CountKbIntelHot
 	// RPC.
 	KbServiceCountKbIntelHotProcedure = "/app.v1.KbService/CountKbIntelHot"
+	// KbServiceListKbIntelSourcesProcedure is the fully-qualified name of the KbService's
+	// ListKbIntelSources RPC.
+	KbServiceListKbIntelSourcesProcedure = "/app.v1.KbService/ListKbIntelSources"
+	// KbServiceSetKbIntelSourceProcedure is the fully-qualified name of the KbService's
+	// SetKbIntelSource RPC.
+	KbServiceSetKbIntelSourceProcedure = "/app.v1.KbService/SetKbIntelSource"
+	// KbServiceSetKbIntelReaderProcedure is the fully-qualified name of the KbService's
+	// SetKbIntelReader RPC.
+	KbServiceSetKbIntelReaderProcedure = "/app.v1.KbService/SetKbIntelReader"
 )
 
 // KbServiceClient is a client for the app.v1.KbService service.
@@ -296,6 +305,20 @@ type KbServiceClient interface {
 	DeleteKbIntel(context.Context, *connect.Request[v1.DeleteKbIntelRequest]) (*connect.Response[v1.DeleteKbIntelResponse], error)
 	// How many hot items are unread (the banner).
 	CountKbIntelHot(context.Context, *connect.Request[v1.CountKbIntelHotRequest]) (*connect.Response[v1.CountKbIntelHotResponse], error)
+	// «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
+	// for the security news, one list for the account, with how far each was
+	// read, and the one machine chosen to read them. Only that machine reads;
+	// the app offers only machines that hold an Advisor key. The list and the
+	// reader.
+	ListKbIntelSources(context.Context, *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error)
+	// Turns a chat on as a source, or off. A chat the user is not in is
+	// kb_not_found; one hidden from AI cannot be turned on (kb_invalid), nor
+	// one past the most sources. Answers the list after the change.
+	SetKbIntelSource(context.Context, *connect.Request[v1.SetKbIntelSourceRequest]) (*connect.Response[v1.SetKbIntelSourceResponse], error)
+	// Chooses the machine that reads the sources, or none. A machine of
+	// someone else or a removed one is kb_not_found. The new machine reads on
+	// from where the last one stopped. Answers the list after the change.
+	SetKbIntelReader(context.Context, *connect.Request[v1.SetKbIntelReaderRequest]) (*connect.Response[v1.SetKbIntelReaderResponse], error)
 }
 
 // NewKbServiceClient constructs a client for the app.v1.KbService service. By default, it uses the
@@ -567,6 +590,24 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("CountKbIntelHot")),
 			connect.WithClientOptions(opts...),
 		),
+		listKbIntelSources: connect.NewClient[v1.ListKbIntelSourcesRequest, v1.ListKbIntelSourcesResponse](
+			httpClient,
+			baseURL+KbServiceListKbIntelSourcesProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("ListKbIntelSources")),
+			connect.WithClientOptions(opts...),
+		),
+		setKbIntelSource: connect.NewClient[v1.SetKbIntelSourceRequest, v1.SetKbIntelSourceResponse](
+			httpClient,
+			baseURL+KbServiceSetKbIntelSourceProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("SetKbIntelSource")),
+			connect.WithClientOptions(opts...),
+		),
+		setKbIntelReader: connect.NewClient[v1.SetKbIntelReaderRequest, v1.SetKbIntelReaderResponse](
+			httpClient,
+			baseURL+KbServiceSetKbIntelReaderProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("SetKbIntelReader")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -615,6 +656,9 @@ type kbServiceClient struct {
 	markAllKbIntelRead          *connect.Client[v1.MarkAllKbIntelReadRequest, v1.MarkAllKbIntelReadResponse]
 	deleteKbIntel               *connect.Client[v1.DeleteKbIntelRequest, v1.DeleteKbIntelResponse]
 	countKbIntelHot             *connect.Client[v1.CountKbIntelHotRequest, v1.CountKbIntelHotResponse]
+	listKbIntelSources          *connect.Client[v1.ListKbIntelSourcesRequest, v1.ListKbIntelSourcesResponse]
+	setKbIntelSource            *connect.Client[v1.SetKbIntelSourceRequest, v1.SetKbIntelSourceResponse]
+	setKbIntelReader            *connect.Client[v1.SetKbIntelReaderRequest, v1.SetKbIntelReaderResponse]
 }
 
 // GetKbStatus calls app.v1.KbService.GetKbStatus.
@@ -832,6 +876,21 @@ func (c *kbServiceClient) CountKbIntelHot(ctx context.Context, req *connect.Requ
 	return c.countKbIntelHot.CallUnary(ctx, req)
 }
 
+// ListKbIntelSources calls app.v1.KbService.ListKbIntelSources.
+func (c *kbServiceClient) ListKbIntelSources(ctx context.Context, req *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error) {
+	return c.listKbIntelSources.CallUnary(ctx, req)
+}
+
+// SetKbIntelSource calls app.v1.KbService.SetKbIntelSource.
+func (c *kbServiceClient) SetKbIntelSource(ctx context.Context, req *connect.Request[v1.SetKbIntelSourceRequest]) (*connect.Response[v1.SetKbIntelSourceResponse], error) {
+	return c.setKbIntelSource.CallUnary(ctx, req)
+}
+
+// SetKbIntelReader calls app.v1.KbService.SetKbIntelReader.
+func (c *kbServiceClient) SetKbIntelReader(ctx context.Context, req *connect.Request[v1.SetKbIntelReaderRequest]) (*connect.Response[v1.SetKbIntelReaderResponse], error) {
+	return c.setKbIntelReader.CallUnary(ctx, req)
+}
+
 // KbServiceHandler is an implementation of the app.v1.KbService service.
 type KbServiceHandler interface {
 	// The switch as this user sees it: whether the knowledge base reads and
@@ -979,6 +1038,20 @@ type KbServiceHandler interface {
 	DeleteKbIntel(context.Context, *connect.Request[v1.DeleteKbIntelRequest]) (*connect.Response[v1.DeleteKbIntelResponse], error)
 	// How many hot items are unread (the banner).
 	CountKbIntelHot(context.Context, *connect.Request[v1.CountKbIntelHotRequest]) (*connect.Response[v1.CountKbIntelHotResponse], error)
+	// «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
+	// for the security news, one list for the account, with how far each was
+	// read, and the one machine chosen to read them. Only that machine reads;
+	// the app offers only machines that hold an Advisor key. The list and the
+	// reader.
+	ListKbIntelSources(context.Context, *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error)
+	// Turns a chat on as a source, or off. A chat the user is not in is
+	// kb_not_found; one hidden from AI cannot be turned on (kb_invalid), nor
+	// one past the most sources. Answers the list after the change.
+	SetKbIntelSource(context.Context, *connect.Request[v1.SetKbIntelSourceRequest]) (*connect.Response[v1.SetKbIntelSourceResponse], error)
+	// Chooses the machine that reads the sources, or none. A machine of
+	// someone else or a removed one is kb_not_found. The new machine reads on
+	// from where the last one stopped. Answers the list after the change.
+	SetKbIntelReader(context.Context, *connect.Request[v1.SetKbIntelReaderRequest]) (*connect.Response[v1.SetKbIntelReaderResponse], error)
 }
 
 // NewKbServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -1246,6 +1319,24 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("CountKbIntelHot")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceListKbIntelSourcesHandler := connect.NewUnaryHandler(
+		KbServiceListKbIntelSourcesProcedure,
+		svc.ListKbIntelSources,
+		connect.WithSchema(kbServiceMethods.ByName("ListKbIntelSources")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceSetKbIntelSourceHandler := connect.NewUnaryHandler(
+		KbServiceSetKbIntelSourceProcedure,
+		svc.SetKbIntelSource,
+		connect.WithSchema(kbServiceMethods.ByName("SetKbIntelSource")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceSetKbIntelReaderHandler := connect.NewUnaryHandler(
+		KbServiceSetKbIntelReaderProcedure,
+		svc.SetKbIntelReader,
+		connect.WithSchema(kbServiceMethods.ByName("SetKbIntelReader")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.KbService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case KbServiceGetKbStatusProcedure:
@@ -1334,6 +1425,12 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceDeleteKbIntelHandler.ServeHTTP(w, r)
 		case KbServiceCountKbIntelHotProcedure:
 			kbServiceCountKbIntelHotHandler.ServeHTTP(w, r)
+		case KbServiceListKbIntelSourcesProcedure:
+			kbServiceListKbIntelSourcesHandler.ServeHTTP(w, r)
+		case KbServiceSetKbIntelSourceProcedure:
+			kbServiceSetKbIntelSourceHandler.ServeHTTP(w, r)
+		case KbServiceSetKbIntelReaderProcedure:
+			kbServiceSetKbIntelReaderHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1513,4 +1610,16 @@ func (UnimplementedKbServiceHandler) DeleteKbIntel(context.Context, *connect.Req
 
 func (UnimplementedKbServiceHandler) CountKbIntelHot(context.Context, *connect.Request[v1.CountKbIntelHotRequest]) (*connect.Response[v1.CountKbIntelHotResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.CountKbIntelHot is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) ListKbIntelSources(context.Context, *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbIntelSources is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) SetKbIntelSource(context.Context, *connect.Request[v1.SetKbIntelSourceRequest]) (*connect.Response[v1.SetKbIntelSourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbIntelSource is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) SetKbIntelReader(context.Context, *connect.Request[v1.SetKbIntelReaderRequest]) (*connect.Response[v1.SetKbIntelReaderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbIntelReader is not implemented"))
 }

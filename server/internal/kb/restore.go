@@ -92,6 +92,13 @@ DO $$ BEGIN
 		DELETE FROM kb.intel_items WHERE owner_id IN (SELECT id FROM kb_restore_gone);
 	END IF;
 END $$;
+-- kb.intel_sources and kb.intel_reader came with migration 0015: a dump from before has none.
+DO $$ BEGIN
+	IF to_regclass('kb.intel_sources') IS NOT NULL THEN
+		DELETE FROM kb.intel_sources WHERE owner_id IN (SELECT id FROM kb_restore_gone);
+		DELETE FROM kb.intel_reader WHERE owner_id IN (SELECT id FROM kb_restore_gone);
+	END IF;
+END $$;
 DELETE FROM kb.operations WHERE user_id IN (SELECT id FROM kb_restore_gone);
 WITH gone AS (
 	DELETE FROM kb.files WHERE owner_id IN (SELECT id FROM kb_restore_gone) OR document_id IN (SELECT id FROM kb_restore_docs)

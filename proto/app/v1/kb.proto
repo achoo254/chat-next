@@ -196,6 +196,21 @@ service KbService {
   rpc DeleteKbIntel(DeleteKbIntelRequest) returns (DeleteKbIntelResponse);
   // How many hot items are unread (the banner).
   rpc CountKbIntelHot(CountKbIntelHotRequest) returns (CountKbIntelHotResponse);
+
+  // «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
+  // for the security news, one list for the account, with how far each was
+  // read, and the one machine chosen to read them. Only that machine reads;
+  // the app offers only machines that hold an Advisor key. The list and the
+  // reader.
+  rpc ListKbIntelSources(ListKbIntelSourcesRequest) returns (ListKbIntelSourcesResponse);
+  // Turns a chat on as a source, or off. A chat the user is not in is
+  // kb_not_found; one hidden from AI cannot be turned on (kb_invalid), nor
+  // one past the most sources. Answers the list after the change.
+  rpc SetKbIntelSource(SetKbIntelSourceRequest) returns (SetKbIntelSourceResponse);
+  // Chooses the machine that reads the sources, or none. A machine of
+  // someone else or a removed one is kb_not_found. The new machine reads on
+  // from where the last one stopped. Answers the list after the change.
+  rpc SetKbIntelReader(SetKbIntelReaderRequest) returns (SetKbIntelReaderResponse);
 }
 
 // Where the knowledge base moves from the previous app into Chat; it only
@@ -948,6 +963,90 @@ message CountKbIntelHotRequest {}
 
 message CountKbIntelHotResponse {
   int32 count = 1;
+}
+
+// What the reader says of a source.
+enum KbIntelSourceState {
+  KB_INTEL_SOURCE_STATE_UNSPECIFIED = 0;
+  // Read as new messages come (or waiting for its first read: read_at 0).
+  KB_INTEL_SOURCE_STATE_OK = 1;
+  // The chat is hidden from AI: not read until shown again, then from its
+  // newest message.
+  KB_INTEL_SOURCE_STATE_HIDDEN = 2;
+  // The reader holds no valid Advisor key: nothing is read.
+  KB_INTEL_SOURCE_STATE_NO_AI = 3;
+  // Chat or Jev could not be reached; tried again on the next look.
+  KB_INTEL_SOURCE_STATE_ERROR = 4;
+}
+
+message KbIntelSource {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  string title = 2;
+  // "telegram", "zalo", or "" for Chat itself.
+  string app = 3;
+  KbIntelSourceState state = 4;
+  // A short code with state ERROR.
+  string error = 5;
+  // The newest message read; started is false before the reader noted the
+  // chat's newest message (nothing older is read).
+  bool started = 6;
+  int64 seen_seq = 7 [jstype = JS_NUMBER];
+  // The user hides the chat from AI now (or left it): nothing is read.
+  bool hidden_from_ai = 8;
+  // Unix seconds; 0 before the first read.
+  int64 read_at = 9 [jstype = JS_NUMBER];
+  int64 created_at = 10 [jstype = JS_NUMBER];
+}
+
+// The machine chosen to read the sources.
+message KbIntelReader {
+  int64 machine_id = 1 [jstype = JS_NUMBER];
+  string name = 2;
+  // The machine was removed from the account since.
+  bool gone = 3;
+  // Unix seconds.
+  int64 chosen_at = 4 [jstype = JS_NUMBER];
+  // When it last reported; 0 until it first did.
+  int64 seen_at = 5 [jstype = JS_NUMBER];
+}
+
+message KbIntelSourceList {
+  // Unset while no machine is chosen.
+  KbIntelReader reader = 1;
+  // The first added first.
+  repeated KbIntelSource sources = 2;
+  // The most sources an account keeps.
+  int32 max_sources = 3;
+}
+
+message ListKbIntelSourcesRequest {}
+
+message ListKbIntelSourcesResponse {
+  KbIntelSourceList list = 1;
+}
+
+message SetKbIntelSourceRequest {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  // The chat's title, for the list (kept when empty).
+  string title = 2;
+  string app = 3;
+  // True turns it on, false off.
+  bool on = 4;
+  string op_id = 5;
+}
+
+message SetKbIntelSourceResponse {
+  KbIntelSourceList list = 1;
+}
+
+message SetKbIntelReaderRequest {
+  // 0: no machine reads.
+  int64 machine_id = 1 [jstype = JS_NUMBER];
+  string op_id = 2;
+}
+
+message SetKbIntelReaderResponse {
+  KbIntelSourceList list = 1;
 }
 
 // How long a new secret link lasts.

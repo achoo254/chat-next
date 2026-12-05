@@ -83,6 +83,7 @@ var kbErrorCodes = []struct {
 	{kb.ErrTopicUnavailable, connect.CodeFailedPrecondition, "kb_topic_unavailable"},
 	{kb.ErrMemoryRememberOnly, connect.CodeFailedPrecondition, "kb_memory_remember_only"},
 	{kb.ErrMemoryChanged, connect.CodeAborted, "kb_memory_changed"},
+	{kb.ErrIntelNotReader, connect.CodeFailedPrecondition, "kb_intel_not_reader"},
 }
 
 // KBError is kbError for the MCP tools, which answer the same code words.

@@ -30,9 +30,9 @@ const (
 )
 
 var (
-	kbReadTools = []string{"kb_get_document", "kb_intel_get", "kb_intel_list", "kb_intel_triage_guide", "kb_list_documents", "kb_list_spaces",
+	kbReadTools = []string{"kb_get_document", "kb_intel_get", "kb_intel_list", "kb_intel_sources_read", "kb_intel_triage_guide", "kb_list_documents", "kb_list_spaces",
 		"kb_memory_index", "kb_memory_review", "kb_open_original", "kb_recent", "kb_search"}
-	kbWriteTools = []string{"kb_intel_add_items", "kb_memory_apply", "kb_memory_sync_report", "kb_move_to_collection", "kb_remember", "kb_restore",
+	kbWriteTools = []string{"kb_intel_add_items", "kb_intel_sources_import", "kb_intel_sources_report", "kb_memory_apply", "kb_memory_sync_report", "kb_move_to_collection", "kb_remember", "kb_restore",
 		"kb_save_message", "kb_save_note", "kb_set_tags", "kb_trash", "kb_update_note"}
 )
 

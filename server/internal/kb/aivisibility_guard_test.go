@@ -28,11 +28,14 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // nothing back but its lease. AddIntel, ListIntel and GetIntel keep and
 // read the owner's security news, which is not a document and has no
 // hidden from AI rule: the owner's machine hands it over to be read by AI.
+// IntelSourcesForReader, ReportIntelSources and ImportIntelSources keep the
+// list of chats the owner's machine reads and how far: ids, titles and
+// positions, never a document; a chat hidden from AI is refused or marked.
 var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices",
 	"ListForAI", "CollectionsForAI", "MemoryForAI", "CreateForAI", "EditForAI", "SetTagsForAI", "MoveForAI",
 	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status", "CreatedForAI", "EditedForAI",
 	"ReviewMemoryForAI", "ApplyMemoryReview", "CandidatesForAI", "PassagesForAI", "MeaningHitsForAI", "ReportMemorySync",
-	"AddIntel", "ListIntel", "GetIntel"}
+	"AddIntel", "ListIntel", "GetIntel", "IntelSourcesForReader", "ReportIntelSources", "ImportIntelSources"}
 
 // No package on a path to AI reads the knowledge base around the hidden
 // from AI rule: it either does not use package kb, or calls only aiReads.
