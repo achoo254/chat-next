@@ -4,7 +4,7 @@
 // links, and one key for the same article however it was linked.
 import { describe, expect, test } from "vitest";
 import { TITLE_MAX, titleOf, UNTITLED } from "../../src/arch-intel/arch-items.ts";
-import { canonicalUrl, firstLine, isOriginal, itemKeyOf, linksOf, mentionsOf, primaryLinkOf, readArchText } from "../../src/arch-intel/arch-text.ts";
+import { canonicalUrl, firstLine, isOriginal, isShortLink, itemKeyOf, linksOf, mentionsOf, postTitleOf, primaryLinkOf, readArchText, withLinksAsOrigins } from "../../src/arch-intel/arch-text.ts";
 
 describe("canonicalUrl", () => {
 	test("drops tracking parameters, the fragment and the trailing slash, and lower-cases the host", () => {
@@ -40,6 +40,34 @@ describe("links and the primary article", () => {
 		expect(links).toEqual(["https://t.me/somechannel/123", "https://blog.example.com/code-mode"]);
 		expect(primaryLinkOf(links)).toBe("https://blog.example.com/code-mode");
 		expect(primaryLinkOf(linksOf("only https://t.me/x/1"))).toBeUndefined();
+	});
+
+	test("two links written with no space between them are two links", () => {
+		const links = linksOf("Watch the full episode https://kube.fmhttps://ku.bz/yg_fkP0LN");
+		expect(links).toEqual(["https://kube.fm", "https://ku.bz/yg_fkP0LN"]);
+		expect(links.some((l) => l.includes("fmhttps"))).toBe(false);
+		expect(linksOf("Episode kube.fmhttps://ku.bz/yg_fkP0LN")).toEqual(["https://ku.bz/yg_fkP0LN"]);
+		expect(postTitleOf("Weekly digest #5\nCode Mode https://kube.fmhttps://ku.bz/x", "https://ku.bz/x")).toBe("Code Mode");
+		expect(withLinksAsOrigins("see https://kube.fmhttps://ku.bz/x")).toBe("see https://kube.fm https://ku.bz");
+		expect(mentionsOf("via kube.fmhttps://t.me/somechannel/5")).toEqual(["somechannel"]);
+	});
+
+	test("a link carried in another's path or query stays one link", () => {
+		for (const url of ["https://www.google.com/url?q=https://example.com/a&sa=D", "https://web.archive.org/web/2024/https://example.com/a", "https://example.com/login?next=https://example.com/b"]) {
+			expect(linksOf(`Read ${url} now`)).toEqual([canonicalUrl(url)]);
+		}
+	});
+
+	test("a link to a page is the primary article before a link to a whole site", () => {
+		expect(primaryLinkOf(["https://kube.fm", "https://ku.bz/yg_fkP0LN"])).toBe("https://ku.bz/yg_fkP0LN");
+		expect(primaryLinkOf(["https://t.me/x/1", "https://kube.fm"])).toBe("https://kube.fm");
+		expect(primaryLinkOf(["https://blog.example.com/a", "https://blog.example.com/b"])).toBe("https://blog.example.com/a");
+	});
+
+	test("knows a link shortener's host", () => {
+		expect(isShortLink("https://ku.bz/yg_fkP0LN")).toBe(true);
+		expect(isShortLink("https://bit.ly/abc")).toBe(true);
+		expect(isShortLink("https://blog.example.com/ku.bz")).toBe(false);
 	});
 
 	test("names the channels a text mentions or links to", () => {
