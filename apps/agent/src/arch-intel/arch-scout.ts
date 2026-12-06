@@ -52,6 +52,8 @@ import { type ArchJevBudget, archBody, askJev, judgeArch } from "./arch-score.ts
 import { firstLine, isOriginal } from "./arch-text.ts";
 
 export const ARCH_SCOUT_EVERY_MS = 24 * 60 * 60_000;
+/** How soon a run whose samples mostly failed is tried again. */
+export const ARCH_SCOUT_RETRY_MS = 60 * 60_000;
 /** How often the scout checks whether a day has passed. */
 const SCOUT_CHECK_MS = 60 * 60_000;
 export const ARCH_SAMPLE_POSTS = 20;
@@ -255,6 +257,7 @@ export class ArchScout {
 		const out: ArchCandidateIn[] = [];
 		const toSample = found.slice(0, ARCH_SCOUT_MAX_SAMPLED);
 		let sampled = 0;
+		let failed = 0;
 		for (const ch of toSample) {
 			if (!calls.take()) break;
 			sampled++;
@@ -264,6 +267,7 @@ export class ArchScout {
 			} catch (err) {
 				if (err instanceof Halt) break;
 				this.deps.log(`architecture: a candidate could not be sampled (${(err as Error).message.slice(0, 120)})`);
+				failed++;
 				continue;
 			}
 			if (scored === undefined || scored.score < ARCH_SCOUT_MIN_SCORE) continue;
@@ -274,6 +278,12 @@ export class ArchScout {
 		out.push(...open.proposed);
 		if (out.length > 0) await this.deps.remote.addCandidates(out);
 		this.deps.log(`architecture: the source scout sampled ${sampled} channels in ${calls.used} Telegram calls and ${open.sampled} other sources, and proposed ${out.length}`);
+		// Most samples failed (Chat unreachable, a deploy): the run did not judge
+		// the channels, so it is tried again in an hour instead of tomorrow.
+		if (sampled > 0 && failed * 2 > sampled) {
+			this.saveLastRun(this.now() - ARCH_SCOUT_EVERY_MS + ARCH_SCOUT_RETRY_MS);
+			this.deps.log("architecture: the source scout will try again within the hour");
+		}
 		return out;
 	}
 
@@ -421,10 +431,10 @@ export class ArchScout {
 		}
 	}
 
-	private saveLastRun(): void {
+	private saveLastRun(at: number = this.now()): void {
 		try {
 			mkdirSync(this.deps.dataDir, { recursive: true, mode: 0o700 });
-			writePrivateFile(this.file(), `${JSON.stringify({ version: 1, lastRunAt: this.now() })}\n`);
+			writePrivateFile(this.file(), `${JSON.stringify({ version: 1, lastRunAt: at })}\n`);
 		} catch (err) {
 			this.deps.log(`architecture: ${ARCH_SCOUT_FILE} not written (${(err as Error).message})`);
 		}

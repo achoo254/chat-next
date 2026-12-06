@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { ArchJevBudget } from "../../src/arch-intel/arch-score.ts";
-import { ARCH_SCOUT_EVERY_MS, ARCH_SCOUT_MAX_SAMPLED, ARCH_SCOUT_MAX_TELEGRAM_CALLS, ArchMentions, ArchScout, channelScore, sampleReason } from "../../src/arch-intel/arch-scout.ts";
+import { ARCH_SCOUT_EVERY_MS, ARCH_SCOUT_RETRY_MS, ARCH_SCOUT_MAX_SAMPLED, ARCH_SCOUT_MAX_TELEGRAM_CALLS, ArchMentions, ArchScout, channelScore, sampleReason } from "../../src/arch-intel/arch-scout.ts";
 import { FakeArchServer, fakeJev, NONE, PATTERN, telegramSource } from "./arch-fakes.ts";
 
 const own = (topic: string) => `${topic}: how we built it, what failed and what we measured. ${"Details on the design and the trade-offs we made. ".repeat(6)}`;
@@ -155,6 +155,30 @@ describe("ArchScout", () => {
 		s.server.keywords = ["system design"];
 		await s.scout.tick();
 		expect(s.server.searches).toEqual(["system design"]);
+	});
+
+	test("a run whose samples mostly failed is tried again within the hour", async () => {
+		const s = setup();
+		s.server.search.set("system design", [
+			{ username: "down_one", title: "Down one", participants: 10 },
+			{ username: "down_two", title: "Down two", participants: 10 },
+			{ username: "fine_one", title: "Fine one", participants: 10 },
+		]);
+		s.server.sampleFails.add("down_one");
+		s.server.sampleFails.add("down_two");
+		await s.scout.tick();
+		expect(s.server.searches).toHaveLength(1);
+		await s.scout.tick();
+		expect(s.server.searches).toHaveLength(1);
+		s.later(ARCH_SCOUT_RETRY_MS);
+		s.server.sampleFails.clear();
+		await s.scout.tick();
+		expect(s.server.searches).toHaveLength(2);
+		// A run whose samples went through waits a full day.
+		await s.scout.tick();
+		s.later(ARCH_SCOUT_RETRY_MS);
+		await s.scout.tick();
+		expect(s.server.searches).toHaveLength(2);
 	});
 
 	test("runs once a day, only on the reader", async () => {

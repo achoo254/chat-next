@@ -118,9 +118,13 @@ export class FakeArchServer {
 		return this.similar.get(username) ?? [];
 	}
 
+	/** Channels whose sample fails as if Chat could not be reached. */
+	readonly sampleFails = new Set<string>();
+
 	async telegramSample(username: string, limit: number): Promise<TelegramPost[]> {
 		this.telegramCalls++;
 		this.samples.push(username);
+		if (this.sampleFails.has(username)) throw new Error("the chat MCP server could not be reached: 502");
 		return (this.posts.get(username) ?? []).slice(0, limit);
 	}
 
