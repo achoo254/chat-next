@@ -5,7 +5,7 @@
 // file in tunelo's data folder (it holds what the sessions were about, so it
 // stays on the machine) and a summary to the terminal.
 import { writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, hostname, userInfo } from "node:os";
 import { join } from "node:path";
 import type { Command } from "commander";
 import { isInside } from "../accounts/paths.ts";
@@ -16,7 +16,7 @@ import { claudeHomesIn, findClaude } from "../providers/claude/index.ts";
 import { claudeWriter } from "../providers/claude/one-shot-writer.ts";
 import { createSensitiveCheck } from "../safety/sensitive-paths.ts";
 import { type Outcome, distillSession, originOf, skipReason } from "../kb/session-distill.ts";
-import { findSessions, readTranscript, type SessionRef } from "../kb/session-transcripts.ts";
+import { findSessions, readTranscript, tuneloKeptSessions, type SessionRef } from "../kb/session-transcripts.ts";
 
 type Exits = <A extends unknown[]>(run: (...args: A) => Promise<number>) => (...args: A) => Promise<void>;
 
@@ -24,24 +24,29 @@ type Exits = <A extends unknown[]>(run: (...args: A) => Promise<number>) => (...
 export const DISTILL_IDLE_MS = 30 * 60_000;
 
 export function previewMarkdown(rows: readonly { session: SessionRef; outcome: Outcome }[], now: Date): string {
-	const lines = [`# Thử chưng cất phiên AI (chỉ in ra, chưa ghi vào Knowledge)`, "", `Lúc chạy: ${now.toISOString()}`, ""];
+	const when = (s: SessionRef) => new Date(s.mtimeMs).toISOString().slice(0, 16).replace("T", " ");
+	const drafts = rows.filter((r) => r.outcome.kind === "draft").length;
+	const lines = [`# Thử chưng cất phiên AI (chỉ in ra, chưa ghi vào Knowledge)`, "", `Lúc chạy: ${now.toISOString()} · ${drafts}/${rows.length} phiên thành bài nháp.`, "", "## Từng phiên", ""];
 	for (const { session, outcome } of rows) {
-		const when = new Date(session.mtimeMs).toISOString().slice(0, 16).replace("T", " ");
-		const ref = originOf(session).originRef;
+		const head = `- ${when(session)} · ${originOf(session).originRef} · `;
 		switch (outcome.kind) {
 			case "skipped":
-				lines.push(`- ${when} · ${ref} · bỏ qua (${outcome.reason})`);
+				lines.push(`${head}bỏ qua (${outcome.reason})`);
 				break;
 			case "not_worth":
-				lines.push(`- ${when} · ${ref} · không đáng thành bài: ${outcome.topic} (${outcome.reason})`);
+				lines.push(`${head}không đáng thành bài: ${outcome.topic} (${outcome.reason})`);
 				break;
 			case "failed":
-				lines.push(`- ${when} · ${ref} · lỗi: ${outcome.error}`);
+				lines.push(`${head}lỗi: ${outcome.error}`);
 				break;
 			case "draft":
-				lines.push("", "---", "", `## ${outcome.draft.title}`, "", `Phiên ${ref} (${when}) · độ tin cậy ${Math.round(outcome.draft.confidence * 100)}% · ${outcome.reason}`, "", outcome.draft.markdown, "");
+				lines.push(`${head}**bài nháp:** ${outcome.draft.title}`);
 				break;
 		}
+	}
+	for (const { session, outcome } of rows) {
+		if (outcome.kind !== "draft") continue;
+		lines.push("", "---", "", `# ${outcome.draft.title}`, "", `_Phiên ${originOf(session).originRef} (${when(session)}) · độ tin cậy ${Math.round(outcome.draft.confidence * 100)}% · ${outcome.reason}_`, "", outcome.draft.markdown);
 	}
 	return `${lines.join("\n")}\n`;
 }
@@ -49,23 +54,32 @@ export function previewMarkdown(rows: readonly { session: SessionRef; outcome: O
 async function runPreview(opts: { limit: string; out?: string }): Promise<number> {
 	const limit = Math.min(Math.max(Number.parseInt(opts.limit, 10) || 20, 1), 100);
 	const dir = configDir();
-	const sessions = findSessions(claudeHomesIn(dir), join(homedir(), ".codex"), { limit, idleMs: DISTILL_IDLE_MS, now: Date.now() });
+	const dataDir = join(dir, "data");
+	const codexHome = process.env.CODEX_HOME ?? join(homedir(), ".codex");
+	const sessions = findSessions(claudeHomesIn(dir), codexHome, { limit, idleMs: DISTILL_IDLE_MS, now: Date.now(), exclude: tuneloKeptSessions(dataDir) });
 	if (sessions.length === 0) {
 		process.stdout.write("Không có phiên AI nào đã nghỉ quá 30 phút.\n");
 		return 0;
 	}
 	const writer = claudeWriter(findClaude, [CLAUDE_TIER_MODEL.light, CLAUDE_TIER_MODEL.standard]);
-	const ai = { judge: writer, judgeModel: CLAUDE_TIER_MODEL.light, write: writer, writeModel: CLAUDE_TIER_MODEL.standard, timeoutMs: 4 * 60_000 };
+	const names = { home: homedir(), user: userInfo().username, host: hostname() };
+	const ai = { judge: writer, judgeModel: CLAUDE_TIER_MODEL.light, write: writer, writeModel: CLAUDE_TIER_MODEL.standard, timeoutMs: 4 * 60_000, names };
 	const isSensitive = createSensitiveCheck({ configDir: dir });
-	const chats = chatSessionsDir(join(dir, "data"));
+	const chats = chatSessionsDir(dataDir);
 	const rows: { session: SessionRef; outcome: Outcome }[] = [];
 	for (const [i, session] of sessions.entries()) {
-		const t = readTranscript(session);
-		const outcome = await distillSession(t, skipReason(t, { isSensitive, chatSessionsDir: chats, inside: isInside }), ai);
+		let outcome: Outcome;
+		try {
+			const t = readTranscript(session);
+			outcome = await distillSession(t, skipReason(t, { isSensitive, chatSessionsDir: chats, inside: isInside }), ai);
+		} catch (err) {
+			// A transcript removed or locked meanwhile: this session fails, the run goes on.
+			outcome = { kind: "failed", error: err instanceof Error ? err.message.slice(0, 200) : "unreadable" };
+		}
 		rows.push({ session, outcome });
 		process.stdout.write(`${i + 1}/${sessions.length} ${originOf(session).originRef}: ${outcome.kind}${outcome.kind === "draft" ? ` «${outcome.draft.title}»` : ""}\n`);
 	}
-	const out = opts.out ?? join(dir, "data", "kb-distill-preview.md");
+	const out = opts.out ?? join(dataDir, "kb-distill-preview.md");
 	writeFileSync(out, previewMarkdown(rows, new Date()), { mode: 0o600 });
 	const drafts = rows.filter((r) => r.outcome.kind === "draft").length;
 	process.stdout.write(`\n${drafts}/${rows.length} phiên thành bài nháp. Xem: ${out}\n`);
