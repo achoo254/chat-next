@@ -3,7 +3,7 @@
 // with its origin and a stable op_id; a session is handled once; when Chat
 // takes no capture for now (the day's cap, «AI ghi» hidden) the session waits;
 // a failure that may pass is tried once more; off means nothing is read.
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -72,7 +72,7 @@ describe("SessionDistiller", () => {
 		s.session("c", 3 * HOUR);
 		s.session("d", 2 * HOUR);
 		s.session("busy", 10 * 60_000);
-		s.session("old", 5 * 24 * HOUR);
+		s.session("old", 20 * 24 * HOUR);
 		expect(await s.distiller.tick()).toBe(3);
 		expect(s.calls.map((c) => c.origin_ref)).toEqual(["claude:a", "claude:b", "claude:c"]);
 		expect(s.calls[0]).toMatchObject({ tool: "capture_note", origin: "ai_session", ai_model: "sonnet", confidence: 0.8, op_id: "distill:claude:a", lang: "vi" });
@@ -107,6 +107,19 @@ describe("SessionDistiller", () => {
 		await s.distiller.tick();
 		await s.distiller.tick();
 		expect(s.judgedCount()).toBe(2);
+	});
+
+	test("looks two weeks back once, then only three days", async () => {
+		const s = setup();
+		s.session("ten-days", 10 * 24 * HOUR);
+		s.session("month", 30 * 24 * HOUR);
+		expect(await s.distiller.tick()).toBe(1);
+		expect(s.calls.map((c) => c.origin_ref)).toEqual(["claude:ten-days"]);
+		expect(await s.distiller.tick()).toBe(0);
+		expect(JSON.parse(readFileSync(join(s.data, "kb-distill-state.json"), "utf8")).backfilled).toBe(true);
+		s.session("eight-days", 8 * 24 * HOUR);
+		expect(await s.distiller.tick()).toBe(0);
+		expect(s.calls).toHaveLength(1);
 	});
 
 	test("off reads nothing", async () => {

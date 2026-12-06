@@ -22,6 +22,11 @@ export const DISTILL_POLL_MS = 10 * 60_000;
 export const DISTILL_IDLE_MS = 30 * 60_000;
 /** Sessions last written longer ago are not looked at: turning the distiller on does not go through the whole history. */
 export const DISTILL_WINDOW_MS = 3 * 86_400_000;
+/**
+ * Once per machine, the first turns look this far back instead (the owner's call, 06/12/2026), so the sessions of the
+ * last two weeks are distilled too; once none is left there, the state records it and the window is back to three days.
+ */
+export const DISTILL_BACKFILL_MS = 14 * 86_400_000;
 /** Sessions distilled per turn at most: the machine's Claude usage stays small. */
 export const DISTILL_PER_TURN = 3;
 /** Session ids remembered as handled at most (the oldest go first). */
@@ -52,7 +57,7 @@ export interface SessionDistillerDeps {
 	now?: () => number;
 }
 
-type State = { done: Record<string, number> };
+type State = { done: Record<string, number>; backfilled?: boolean };
 
 const textOf = (r: CaptureCallResult) => (r.content ?? []).map((c) => c.text ?? "").join(" ");
 
@@ -84,7 +89,7 @@ export class SessionDistiller {
 		try {
 			if (existsSync(this.statePath)) {
 				const v = JSON.parse(readFileSync(this.statePath, "utf8")) as Partial<State>;
-				if (v.done && typeof v.done === "object") return { done: v.done };
+				if (v.done && typeof v.done === "object") return { done: v.done, backfilled: v.backfilled === true };
 			}
 		} catch {
 			// A broken state file starts again: at worst a session is looked at twice, and its op_id keeps it one document.
@@ -95,14 +100,15 @@ export class SessionDistiller {
 	private save(state: State): void {
 		const entries = Object.entries(state.done).sort((a, b) => b[1] - a[1]).slice(0, DONE_KEPT);
 		const tmp = `${this.statePath}.tmp`;
-		writeFileSync(tmp, JSON.stringify({ done: Object.fromEntries(entries) }), { mode: 0o600 });
+		writeFileSync(tmp, JSON.stringify({ done: Object.fromEntries(entries), backfilled: state.backfilled === true }), { mode: 0o600 });
 		renameSync(tmp, this.statePath);
 	}
 
 	/** The sessions due now: quiet, recent, not handled yet; oldest first so a backlog clears in order. */
 	due(state: State, now: number): SessionRef[] {
 		const all = findSessions(this.deps.claudeHomes(), this.deps.codexHome, { limit: 200, idleMs: DISTILL_IDLE_MS, now, exclude: tuneloKeptSessions(this.deps.dataDir) });
-		return all.filter((s) => now - s.mtimeMs <= DISTILL_WINDOW_MS && state.done[`${s.tool}:${s.id}`] === undefined).reverse();
+		const window = state.backfilled === true ? DISTILL_WINDOW_MS : DISTILL_BACKFILL_MS;
+		return all.filter((s) => now - s.mtimeMs <= window && state.done[`${s.tool}:${s.id}`] === undefined).reverse();
 	}
 
 	/** One turn; returns how many documents were saved. */
@@ -114,7 +120,14 @@ export class SessionDistiller {
 			const now = (this.deps.now ?? Date.now)();
 			const state = this.load();
 			const due = this.due(state, now).slice(0, DISTILL_PER_TURN);
-			if (due.length === 0) return 0;
+			if (due.length === 0) {
+				// Nothing left even two weeks back: the look back is done for good on this machine.
+				if (state.backfilled !== true) {
+					state.backfilled = true;
+					this.save(state);
+				}
+				return 0;
+			}
 			const ai = await this.deps.ai();
 			if (ai === undefined) return 0;
 			for (const session of due) {
