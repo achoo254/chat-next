@@ -56,7 +56,23 @@ nguồn thay đổi liên tục nên cần một job tự tìm nguồn mới. Ch
   chỉ gửi bài khớp tên hồ sơ hoặc từ khoá, hoặc có `social_score` đủ ngưỡng (HN điểm + bình luận ≥ 100, Bluesky thích + đăng lại
   ≥ 20). HN, Bluesky, Reddit xem lại bài chưa xử lý khi mạng còn liệt kê (bài lên điểm hoặc lên top muộn), mỗi bài đếm `seen` một
   lần và hỏi Jev một lần. Tin giữ lại mang `social_score` của bài. Rồi đi đúng đường của Telegram: bài gốc, Jev, `kb_arch_items_add`,
-  `kb_arch_report` có `op_id`, chung ngân sách Jev.
+  `kb_arch_report` có `op_id`, chung ngân sách Jev. Trong một lượt, nguồn Telegram đọc trước; nguồn mạng mở chừa cho Telegram 3 trong
+  6 câu Jev mỗi phút.
+- **Vị trí của nguồn mạng mở.** Bài ở đúng thời điểm con trỏ vẫn được xét (`>=`); bài đã xử lý nhận ra bằng mã bài, lưu trên đĩa
+  (`arch-connector-seen.json`, chỉ chủ đọc được, tối đa 500 mã mỗi nguồn, băm), nên khởi động lại không đọc lại. Bài không có ngày
+  được đọc khi mã của nó mới; nguồn chưa từng có bài có ngày giữ con trỏ `1970-01-01T00:00:00.000Z`. Ngày ở tương lai chỉ đẩy con trỏ
+  tới tối đa giờ máy cộng 1 giờ. ETag/Last-Modified của feed chỉ được dùng cho lần hỏi sau khi máy đã xử lý hết bài của lần trước
+  (lượt dừng giữa chừng thì lần sau hỏi đủ); lấy mẫu cho job tìm nguồn và Cố vấn không bao giờ hỏi có điều kiện.
+- **Mạng ngoài không đáng tin.** Bộ đọc XML, HTML và thuộc tính chỉ dùng phép quét tuyến tính hoặc mẫu có cận trong một thẻ (thẻ quá
+  8 KB bỏ thuộc tính, HTML của bài feed cắt ở 64 KB), nên trang hay feed độc không làm treo máy. Chuyển hướng sang site khác bỏ
+  `authorization`, `cookie` và `if-*`; yêu cầu có khoá không bao giờ bị chuyển từ https xuống http. Nội dung đọc theo `charset` của
+  `Content-Type`, không có thì theo khai báo XML, mặc định UTF-8. Repo GitHub tên `.` hay `..` bị máy và web từ chối (máy chủ chưa
+  chặn; máy không bao giờ đọc hay đề xuất repo như vậy).
+- **Câu hỏi gửi Jev của Kiến trúc.** Liên kết trong bài chỉ gửi phần gốc (`https://host`); phép kiểm bí mật vẫn xét user, mật khẩu và
+  query của liên kết, chỉ bỏ đường dẫn (slug dài như của Medium bị đọc nhầm thành khoá ngẫu nhiên). Đường dẫn tệp trong bài là của
+  người đăng, không phải của chủ, nên phép kiểm đường dẫn nhạy cảm của máy không áp cho văn bản bài; mọi dạng bí mật khác vẫn chặn
+  như cũ (bộ lọc dùng chung không đổi). Bài không tải được bài gốc lấy tiêu đề từ chữ ngay trước liên kết, bỏ câu chào và emoji, rồi tới
+  dòng đầu không phải câu chào, cuối cùng là chữ trong đường dẫn liên kết.
 - **Khoá Bluesky chỉ ở trên máy.** App password Bluesky (cùng handle) niêm bằng kho khoá của máy trong `arch-credentials.json`
   (0600) của thư mục cấu hình tunelo, không bao giờ gửi lên máy chủ, không vào log hay lệnh gọi MCP; đặt bằng
   `tunelo arch-credentials set bluesky` (hỏi trong terminal, mật khẩu không hiện; không có terminal thì đọc handle ở dòng 1, app
