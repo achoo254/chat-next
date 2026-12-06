@@ -32,7 +32,7 @@ export type SkipReason = "sensitive_folder" | "chat_session" | "incident" | "too
 /** A whole word or phrase of the list, whatever the script around it (JS's \b knows ASCII only). */
 const words = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, "iu");
 
-/** What an attack investigation talks about, in Vietnamese and English. */
+/** What only an attack investigation talks about, in Vietnamese and English: found in any turn, the session is never read. */
 const INCIDENT = words(
 	[
 		"indicators? of compromise",
@@ -45,32 +45,30 @@ const INCIDENT = words(
 		"điều tra (?:vụ |cuộc )?tấn công",
 		"truy cập trái phép",
 		"bị hack",
-		"webshell",
-		"backdoor",
-		"mã độc",
-		"malware",
-		"ransomware",
-		"ddos",
-		"brute.?force",
 		"rò rỉ dữ liệu",
 		"lộ dữ liệu",
-		"compromised",
 		"data breach",
 		"su-co-he-thong",
 	].join("|"),
 );
 /** "IOC" in capitals only: "IoC container" is dependency injection, not an attack. */
 const IOC = /(?<![\p{L}\p{N}])IOCs?(?![\p{L}\p{N}])/u;
+/**
+ * Words an ordinary engineering session uses too (an AI explaining a firewall says "DDoS"): only the user's own
+ * turns with them mark an investigation.
+ */
+const ATTACK_WORDS = words(["webshell", "backdoor", "mã độc", "malware", "ransomware", "ddos", "brute.?force", "compromised"].join("|"));
 
-export function looksLikeIncident(text: string): boolean {
-	return INCIDENT.test(text) || IOC.test(text);
+/** Whether `text` reads like an attack investigation; `byUser` counts the words any engineer uses too. */
+export function looksLikeIncident(text: string, byUser = true): boolean {
+	return INCIDENT.test(text) || IOC.test(text) || (byUser && ATTACK_WORDS.test(text));
 }
 
 /** Why the session is not read, or undefined when it may be. */
 export function skipReason(t: Transcript, opts: { isSensitive: (path: string) => boolean; chatSessionsDir: string; inside: (path: string, dir: string) => boolean }): SkipReason | undefined {
 	if (t.cwd !== "" && opts.inside(t.cwd, opts.chatSessionsDir)) return "chat_session";
 	if (t.cwd !== "" && opts.isSensitive(t.cwd)) return "sensitive_folder";
-	if (looksLikeIncident(t.cwd) || t.turns.some((turn) => looksLikeIncident(turn.text))) return "incident";
+	if (looksLikeIncident(t.cwd, false) || t.turns.some((turn) => looksLikeIncident(turn.text, turn.role === "user"))) return "incident";
 	if (t.turns.reduce((n, turn) => n + turn.text.length, 0) < DISTILL_MIN_CHARS) return "too_short";
 	return undefined;
 }

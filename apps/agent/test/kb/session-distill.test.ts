@@ -118,6 +118,9 @@ describe("what is never read", () => {
 		expect(skipReason(of("/work", "Điều tra vụ tấn công"), opts)).toBe("incident");
 		expect(skipReason({ cwd: "/work", turns: [{ role: "user", text: "tóm tắt" }, { role: "assistant", text: `${LONG} Đã liệt kê IOC.` }] }, opts)).toBe("incident");
 		expect(skipReason(of("/icloud/su-co-he-thong/onedash", "x"), opts)).toBe("incident");
+		// The AI explaining a firewall's DDoS protection is not an investigation; the user asking about one is.
+		expect(skipReason({ cwd: "/work", turns: [{ role: "user", text: "deploy lại" }, { role: "assistant", text: `${LONG} Cloudflare chặn DDoS.` }] }, opts)).toBeUndefined();
+		expect(skipReason(of("/work", "server đang bị DDoS"), opts)).toBe("incident");
 		expect(skipReason({ cwd: "/work", turns: [{ role: "user", text: "hi" }] }, opts)).toBe("too_short");
 		expect(skipReason(of("/work", "Sửa lỗi pool"), opts)).toBeUndefined();
 	});
