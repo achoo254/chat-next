@@ -70,8 +70,7 @@ describe("one look", () => {
 	test("without the article, or with a page titled only «More», the post's line before its link is the article's own title", async () => {
 		const t = setup({
 			items: [
-				item("item-0002", { primaryUrl: "", summary: "Good morning folks
-Why we moved to a queue" }),
+				item("item-0002", { primaryUrl: "", summary: "Good morning folks\nWhy we moved to a queue" }),
 				item("item-0003", { primaryUrl: "https://ku.bz/abc", summary: "How UiPath replaced mutating webhooks with a Helm library. More: https://ku.bz/abc" }),
 			],
 			fetch: (url) => {
