@@ -108,6 +108,11 @@ export const viKb = {
 		clear: "Bỏ chọn",
 		moved: "Đã chuyển",
 		trashed: (n: number) => (n === 1 ? "Đã bỏ vào thùng rác" : `Đã bỏ ${n} tài liệu vào thùng rác`),
+		delete: "Xoá bộ sưu tập",
+		deleteTitle: (name: string) => `Xoá bộ sưu tập «${name}»?`,
+		deleteBody: "Bộ sưu tập đã rỗng. Xoá rồi thì không lấy lại được; tài liệu trong thùng rác từng nằm ở đây sẽ về cấp gốc khi khôi phục.",
+		deleteKeep: "Giữ lại",
+		deleted: "Đã xoá bộ sưu tập",
 	},
 	library: {
 		title: "Thư viện",
@@ -696,6 +701,7 @@ export const viKb = {
 		noFile: "Tin nhắn không có tệp lưu trong Chat.",
 		network: "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.",
 		conflict: "Tài liệu vừa được sửa ở nơi khác.",
+		notEmpty: "Bộ sưu tập vẫn còn tài liệu hoặc bộ sưu tập con. Chuyển hoặc bỏ chúng vào thùng rác trước.",
 	},
 };
 

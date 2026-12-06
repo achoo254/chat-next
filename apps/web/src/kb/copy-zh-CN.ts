@@ -108,6 +108,11 @@ export const zhCNKb: KbCopy = {
 		clear: "取消选择",
 		moved: "已移动",
 		trashed: (n: number) => (n === 1 ? "已移到回收站" : `已将 ${n} 篇文档移到回收站`),
+		delete: "删除收藏集",
+		deleteTitle: (name: string) => `删除收藏集“${name}”？`,
+		deleteBody: "收藏集已为空。删除后无法恢复；回收站中曾在此处的文档恢复时会回到顶层。",
+		deleteKeep: "保留",
+		deleted: "已删除收藏集",
 	},
 	library: {
 		title: "文库",
@@ -695,5 +700,6 @@ export const zhCNKb: KbCopy = {
 		noFile: "这条消息没有存储在聊天中的文件。",
 		network: "无法连接服务器。请检查网络后重试。",
 		conflict: "文档刚在别处被修改。",
+		notEmpty: "收藏集中仍有文档或子收藏集。请先移走或移到回收站。",
 	},
 };

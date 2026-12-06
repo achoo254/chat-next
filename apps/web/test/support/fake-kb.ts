@@ -424,6 +424,17 @@ export class FakeKb {
 				this.calls.push(`collection:${req.name}:${req.parentId}`);
 				return { collection: this.addCollection(req.name, { parentId: req.parentId }) };
 			},
+			deleteKbCollection: (req) => {
+				this.gate(true);
+				this.calls.push(`delete-collection:${req.id}`);
+				if (!this.collections.has(req.id)) throw new ConnectError("kb_not_found: no such collection", Code.NotFound);
+				const held =
+					[...this.collections.values()].some((c) => c.parentId === req.id) ||
+					[...this.docs.values()].some((d) => d.doc.collectionId === req.id && d.doc.deletedAt === 0n);
+				if (held) throw new ConnectError("kb_collection_not_empty: the collection is not empty", Code.FailedPrecondition);
+				this.collections.delete(req.id);
+				return {};
+			},
 			trashKbDocument: (req) => {
 				this.gate(true);
 				this.calls.push(`trash:${req.id}`);

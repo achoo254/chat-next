@@ -62,6 +62,7 @@ var kbErrorCodes = []struct {
 	{kb.ErrForbidden, connect.CodePermissionDenied, "kb_forbidden"},
 	{kb.ErrOpReused, connect.CodeInvalidArgument, "kb_op_reused"},
 	{kb.ErrInvalid, connect.CodeInvalidArgument, "kb_invalid"},
+	{kb.ErrNotEmpty, connect.CodeFailedPrecondition, "kb_collection_not_empty"},
 	{kb.ErrFilesOff, connect.CodeFailedPrecondition, "kb_files_off"},
 	{kb.ErrTooLarge, connect.CodeInvalidArgument, "kb_too_large"},
 	{kb.ErrUnsupportedType, connect.CodeInvalidArgument, "kb_unsupported_type"},
@@ -454,6 +455,15 @@ func (s *kbService) MoveKbCollection(ctx context.Context, req *connect.Request[a
 			return nil, err
 		}
 		return &appv1.MoveKbCollectionResponse{Collection: kbCollectionMessage(c)}, nil
+	})
+}
+
+func (s *kbService) DeleteKbCollection(ctx context.Context, req *connect.Request[appv1.DeleteKbCollectionRequest]) (*connect.Response[appv1.DeleteKbCollectionResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.DeleteKbCollectionRequest) (*appv1.DeleteKbCollectionResponse, error) {
+		if err := s.kb.DeleteCollection(ctx, v, m.GetId(), m.GetOpId()); err != nil {
+			return nil, err
+		}
+		return &appv1.DeleteKbCollectionResponse{}, nil
 	})
 }
 

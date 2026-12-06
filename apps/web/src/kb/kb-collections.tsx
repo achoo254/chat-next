@@ -2,20 +2,20 @@
 // Collections.dc.html and Library.dc.html). A collection lists its
 // sub-collections and documents; its owner hides the whole of it from AI
 // with one switch, selects documents to move them or put them in the trash,
-// and adds sub-collections. The Library shows the topic collections the
+// adds sub-collections, and deletes it once it is empty. The Library shows the topic collections the
 // public articles moved into, each with its crystal.
 import { kbPaths } from "./kb-paths.ts";
 import { useState } from "react";
 import { Icon } from "../components/screen-icons.tsx";
 import { Switch, useDomId } from "../messaging/ui/parts.tsx";
 import { useServices } from "../messaging/data/services.tsx";
-import { Link } from "../router.tsx";
+import { Link, navigate } from "../router.tsx";
 import { kbErrorKind, newOpId, type KbCollection, type KbDocument } from "./kb-api.ts";
 import { crystalFor } from "./kb-art.ts";
 import { stateLabel } from "./kb-doc-row.tsx";
 import { DocRows } from "./kb-tags.tsx";
 import { KEYS, useCollections, useDocuments, useKb } from "./kb-data.ts";
-import { MoveDialog, NewCollectionDialog } from "./kb-dialogs.tsx";
+import { ConfirmDialog, MoveDialog, NewCollectionDialog } from "./kb-dialogs.tsx";
 import { errorText } from "./kb-errors.ts";
 import { CollectionTree, bySortOrder, kindLabel, libraryRoots, nowSeconds, relativeTime, titleOf } from "./kb-model.ts";
 import { PageHead } from "./kb-page-head.tsx";
@@ -98,7 +98,7 @@ export function CollectionPage({ id }: { id: string }) {
 	const { toasts } = useServices();
 	const { ready, fallback } = useLists();
 	const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-	const [dialog, setDialog] = useState<"child" | "move" | null>(null);
+	const [dialog, setDialog] = useState<"child" | "move" | "delete" | null>(null);
 	const [busy, setBusy] = useState(false);
 	const hintId = useDomId("kb-hide-hint");
 	if (ready === null) return <div className="kb-page">{fallback}</div>;
@@ -166,11 +166,34 @@ export function CollectionPage({ id }: { id: string }) {
 			))}
 		</nav>
 	);
+	// Only an empty collection can go (the server refuses one that still
+	// holds something), and never the memory collection.
+	const deletable = writable && collection.purpose === "" && children.length === 0 && documents.length === 0;
+	const deleteCollection = () =>
+		api.deleteCollection(id, newOpId()).then(
+			() => {
+				data.reload(KEYS.collections);
+				toasts.show(copy.collections.deleted);
+				navigate(collection.parentId === "" ? kbPaths.collections() : kbPaths.collection(collection.parentId), { replace: true });
+			},
+			(err: unknown) => {
+				data.reload(KEYS.collections, KEYS.documents);
+				toasts.show(errorText(kbErrorKind(err), copy));
+				throw err;
+			},
+		);
 	const actions = writable ? (
-		<button type="button" className="btn btn-sm" onClick={() => setDialog("child")}>
-			<Icon name="plus" small />
-			{copy.collections.addChild}
-		</button>
+		<>
+			{deletable && (
+				<button type="button" className="btn btn-sm danger-outline" onClick={() => setDialog("delete")}>
+					{copy.collections.delete}
+				</button>
+			)}
+			<button type="button" className="btn btn-sm" onClick={() => setDialog("child")}>
+				<Icon name="plus" small />
+				{copy.collections.addChild}
+			</button>
+		</>
 	) : undefined;
 	return (
 		<div className="kb-page">
@@ -257,6 +280,16 @@ export function CollectionPage({ id }: { id: string }) {
 				</div>
 			)}
 			{dialog === "child" && <NewCollectionDialog parentId={id} onClose={() => setDialog(null)} />}
+			{dialog === "delete" && (
+				<ConfirmDialog
+					title={copy.collections.deleteTitle(collection.name)}
+					body={copy.collections.deleteBody}
+					confirm={copy.collections.delete}
+					cancel={copy.collections.deleteKeep}
+					onClose={() => setDialog(null)}
+					onConfirm={deleteCollection}
+				/>
+			)}
 			{dialog === "move" && (
 				<MoveDialog
 					documentIds={picked.map((d) => d.id)}

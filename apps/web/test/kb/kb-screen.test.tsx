@@ -137,6 +137,23 @@ describe("pages", () => {
 		expect(tags === null ? [] : within(tags).getAllByRole("listitem").map((li) => li.firstChild?.textContent)).toEqual(["bảo trì", "nhà"]);
 	});
 
+	it("deletes an empty collection after asking, and offers it only once it is empty", async () => {
+		const s = setup();
+		const { home } = seed(s);
+		const empty = s.kb.addCollection("Cũ", { parentId: home.id });
+		open(s, `/kb/c/${home.id}`);
+		await screen.findByRole("heading", { name: "Nhà cửa" }, LONG);
+		expect(screen.queryByRole("button", { name: "Xoá bộ sưu tập" })).toBeNull();
+		await userEvent.click(screen.getByRole("link", { name: "Cũ" }));
+		await screen.findByRole("heading", { name: "Cũ" }, LONG);
+		await userEvent.click(screen.getByRole("button", { name: "Xoá bộ sưu tập" }));
+		const dialog = await screen.findByRole("dialog", { name: "Xoá bộ sưu tập «Cũ»?" }, LONG);
+		await userEvent.click(within(dialog).getByRole("button", { name: "Xoá bộ sưu tập" }));
+		await waitFor(() => expect(window.location.pathname).toBe(`/kb/c/${home.id}`), LONG);
+		expect(s.kb.calls).toContain(`delete-collection:${empty.id}`);
+		expect(s.kb.collections.has(empty.id)).toBe(false);
+	});
+
 	it("says why AI cannot read a document and links to the hidden collection", async () => {
 		const s = setup();
 		const { warranty, papers } = seed(s);
