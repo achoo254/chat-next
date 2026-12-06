@@ -27,8 +27,12 @@ export interface KbArchItem {
 	/** The original article, as the machine normalised it (checked again before it becomes a link). */
 	readonly primaryUrl: string;
 	readonly primaryHost: string;
+	/** The sources that mentioned it (at most 20 kept). */
+	readonly sourceIds: readonly number[];
 	/** How many sources mentioned it. */
 	readonly sourceCount: number;
+	/** The votes, stars or likes it had where it was posted; 0 without any. */
+	readonly socialScore: number;
 	/** 0 to 100. */
 	readonly score: number;
 	/** Unix seconds. */
@@ -105,7 +109,9 @@ export function toArchItem(w: WireItem): KbArchItem {
 		unreadable: w.unreadable,
 		primaryUrl: w.primaryUrl,
 		primaryHost: w.primaryHost,
+		sourceIds: w.sourceIds.map(num),
 		sourceCount: w.sourceCount,
+		socialScore: w.socialScore,
 		score: w.score,
 		firstSeenAt: num(w.firstSeenAt),
 		lastSeenAt: num(w.lastSeenAt),

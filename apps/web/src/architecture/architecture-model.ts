@@ -6,7 +6,7 @@
 // keywords. Pure functions only, so the screens draw what they return and the
 // tests read them directly.
 import type { KbArchItem } from "../kb/kb-arch-api.ts";
-import type { KbArchDecisionName, KbArchReader, KbArchSource, KbArchSourceList } from "../kb/kb-arch-sources-api.ts";
+import type { KbArchDecisionName, KbArchReader, KbArchSource, KbArchSourceKindName, KbArchSourceList } from "../kb/kb-arch-sources-api.ts";
 import type { ArchitectureCopy } from "./copy-vi.ts";
 
 /**
@@ -168,13 +168,45 @@ export function removeKeyword(keywords: readonly string[], index: number): strin
 	return keywords.filter((_, i) => i !== index);
 }
 
-/** A source's name: its title, else its reference (a Telegram channel with its @). */
+/** A source's name: its title, else its reference as people write it (@channel, @handle, r/subreddit). */
 export function sourceName(source: Pick<KbArchSource, "title" | "ref" | "kind">): string {
 	if (source.title !== "") return source.title;
-	return source.kind === "telegram" ? `@${source.ref}` : source.ref;
+	switch (source.kind) {
+		case "telegram":
+		case "blueskyActor":
+			return `@${source.ref}`;
+		case "redditSub":
+			return `r/${source.ref}`;
+		default:
+			return source.ref;
+	}
 }
 
-/** A read or join error code in plain words. */
-export function readErrorText(code: string, copy: ArchitectureCopy): string {
+/** The kinds of the sources an item came from, each once, in the order of its sources; unknown sources are skipped. */
+export function itemSourceKinds(item: Pick<KbArchItem, "sourceIds">, kinds: ReadonlyMap<number, KbArchSourceKindName>): KbArchSourceKindName[] {
+	const out: KbArchSourceKindName[] = [];
+	for (const id of item.sourceIds) {
+		const kind = kinds.get(id);
+		if (kind !== undefined && !out.includes(kind)) out.push(kind);
+	}
+	return out;
+}
+
+/**
+ * The server's own words after its code word ("kb_invalid: kb: invalid: ref is not a valid rss reference" gives "ref
+ * is not a valid rss reference"); "" when it said nothing more.
+ */
+export function serverDetail(message: string): string {
+	const rest = message.trim().replace(/^kb_[a-z_]+:\s*/, "");
+	if (rest === message.trim()) return "";
+	return rest.replace(/^kb:\s*[a-z ]+:\s*/, "").trim();
+}
+
+/**
+ * A read or join error code in plain words. The Bluesky key instructions of no_credentials only go with a Bluesky
+ * source (Reddit reads its public feed without keys), so any other source shows the bare code.
+ */
+export function readErrorText(code: string, copy: ArchitectureCopy, kind: KbArchSourceKindName | null = null): string {
+	if (code === "no_credentials" && kind !== "blueskyActor") return copy.panel.errorOther(code);
 	return copy.panel.errors[code] ?? copy.panel.errorOther(code);
 }

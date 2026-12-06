@@ -2,7 +2,9 @@
 // keeps, read-only apart from marking items read. Tab «Tin» lists the items,
 // newest first, filtered by kind and unread, a page at a time, through the one
 // module holding the news calls (kb/kb-arch-api.ts); each item says its kind,
-// how many sources posted it and when it was first seen. Its original
+// how many sources posted it and of which kinds (Telegram, Reddit…, when the
+// source list loads), its community score when it has one, and when it was
+// first seen. Its original
 // article opens in a new tab and marks it read. Tab «Ghi chú mẫu» says the
 // pattern notes come in a later delivery. Sources are managed in Knowledge ›
 // Nguồn dữ liệu. Knowledge off for this user (kb_disabled): Chat looks as
@@ -14,13 +16,14 @@
 import { useEffect, useId, useState } from "react";
 import { KbError } from "../kb/kb-api.ts";
 import { ARCH_ITEM_KINDS, ARCH_PAGE_SIZE, kbArchClient, type KbArchFilter, type KbArchItem } from "../kb/kb-arch-api.ts";
+import { kbArchSourcesClient, type KbArchSourceKindName } from "../kb/kb-arch-sources-api.ts";
 import { noteKbStatus } from "../kb/kb-gate.ts";
 import { nowSeconds, relativeTime } from "../kb/kb-model.ts";
 import { kbPaths } from "../kb/kb-paths.ts";
 import { useKbCopy } from "../kb/use-kb-copy.ts";
 import { useServices } from "../messaging/data/services.tsx";
 import { Link, navigate, paths } from "../router.tsx";
-import { articleUrl, itemsAfterRead, itemsAllRead } from "./architecture-model.ts";
+import { articleUrl, itemSourceKinds, itemsAfterRead, itemsAllRead } from "./architecture-model.ts";
 import type { ArchitectureCopy } from "./copy-vi.ts";
 import { useArchitectureCopy } from "./use-architecture-copy.ts";
 import "../metrics/metrics.css";
@@ -69,6 +72,7 @@ function News({ copy }: { copy: ArchitectureCopy }) {
 	const [attempt, setAttempt] = useState(0);
 	const [busy, setBusy] = useState(false);
 	const kindId = useId();
+	const sourceKinds = useSourceKinds();
 
 	useEffect(() => {
 		let live = true;
@@ -184,7 +188,7 @@ function News({ copy }: { copy: ArchitectureCopy }) {
 				) : (
 					<ul className="arch-items" aria-label={copy.tabs.news}>
 						{items.map((item) => (
-							<ArchRow key={item.id} item={item} copy={copy} onRead={() => markRead(item)} />
+							<ArchRow key={item.id} item={item} sourceKinds={sourceKinds} copy={copy} onRead={() => markRead(item)} />
 						))}
 					</ul>
 				))}
@@ -197,7 +201,32 @@ function News({ copy }: { copy: ArchitectureCopy }) {
 	);
 }
 
-function ArchRow({ item, copy, onRead }: { item: KbArchItem; copy: ArchitectureCopy; onRead: () => void }) {
+/** The kind of each source by id, to say where an item came from; empty until the list loads or when it cannot. */
+function useSourceKinds(): ReadonlyMap<number, KbArchSourceKindName> {
+	const { transport } = useServices();
+	const [kinds, setKinds] = useState<ReadonlyMap<number, KbArchSourceKindName>>(() => new Map());
+	useEffect(() => {
+		let live = true;
+		kbArchSourcesClient(transport)
+			.list()
+			.then(
+				(list) => {
+					if (!live) return;
+					const next = new Map<number, KbArchSourceKindName>();
+					for (const source of list.sources) if (source.kind !== null) next.set(source.id, source.kind);
+					setKinds(next);
+				},
+				// Only a nicety: the news reads the same without the kinds of its sources.
+				() => undefined,
+			);
+		return () => {
+			live = false;
+		};
+	}, [transport]);
+	return kinds;
+}
+
+function ArchRow({ item, sourceKinds, copy, onRead }: { item: KbArchItem; sourceKinds: ReadonlyMap<number, KbArchSourceKindName>; copy: ArchitectureCopy; onRead: () => void }) {
 	const kbCopy = useKbCopy();
 	const unread = item.readAt === 0;
 	const url = articleUrl(item);
@@ -221,6 +250,16 @@ function ArchRow({ item, copy, onRead }: { item: KbArchItem; copy: ArchitectureC
 				{unread && <span className="mb-chip bad">{copy.unread}</span>}
 				{item.kind !== null && <span className="mb-chip acc">{copy.kind[item.kind]}</span>}
 				<span className="mb-chip">{copy.sources(item.sourceCount)}</span>
+				{itemSourceKinds(item, sourceKinds).map((kind) => (
+					<span key={kind} className="mb-chip arch-item-source-kind" data-kind={kind}>
+						{copy.panel.kind[kind]}
+					</span>
+				))}
+				{item.socialScore > 0 && (
+					<span className="mb-chip arch-item-social" title={copy.socialScoreTitle}>
+						{copy.socialScore(item.socialScore)}
+					</span>
+				)}
 				{item.primaryHost !== "" && <span className="arch-item-host">{item.primaryHost}</span>}
 				<span>{copy.seen(relativeTime(item.firstSeenAt, nowSeconds(), kbCopy))}</span>
 			</p>

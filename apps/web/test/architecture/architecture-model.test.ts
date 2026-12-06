@@ -3,6 +3,7 @@
 // trial's kept ratio, the user's override choices, the Telegram name typed by
 // hand and the seed keywords.
 import { describe, expect, it } from "vitest";
+import { ARCH_CREDENTIALS_COMMAND } from "../../src/architecture/architecture-source-refs.ts";
 import { viArchitecture } from "../../src/architecture/copy-vi.ts";
 import {
 	addKeyword,
@@ -15,7 +16,9 @@ import {
 	overrideChoices,
 	readErrorText,
 	readShown,
+	itemSourceKinds,
 	removeKeyword,
+	serverDetail,
 	sortSources,
 	sourceName,
 	suggestedReader,
@@ -34,7 +37,9 @@ function item(fields: Partial<KbArchItem> & Pick<KbArchItem, "id">): KbArchItem 
 		unreadable: false,
 		primaryUrl: "https://blog.example/post",
 		primaryHost: "blog.example",
+		sourceIds: [],
 		sourceCount: 1,
+		socialScore: 0,
 		score: 70,
 		firstSeenAt: NOW - 3600,
 		lastSeenAt: NOW - 60,
@@ -141,6 +146,11 @@ describe("how a source reads", () => {
 		expect(readErrorText("no_telegram", viArchitecture)).toContain("Telegram");
 		expect(readErrorText("flood_wait", viArchitecture)).toContain("chờ");
 		expect(readErrorText("odd_code", viArchitecture)).toContain("odd_code");
+		const noKeys = readErrorText("no_credentials", viArchitecture, "blueskyActor");
+		expect(noKeys).toBe(`Máy đọc chưa có khoá Bluesky — chạy ${ARCH_CREDENTIALS_COMMAND} trên máy đọc`);
+		// Reddit reads its public feed: no key instructions for it, nor for a source of unknown kind.
+		expect(readErrorText("no_credentials", viArchitecture, "redditSub")).not.toContain(ARCH_CREDENTIALS_COMMAND);
+		expect(readErrorText("no_credentials", viArchitecture)).not.toContain(ARCH_CREDENTIALS_COMMAND);
 	});
 	it("gives the kept ratio once something was seen", () => {
 		expect(keptPercent({ kept: 0, seen: 0 })).toBeNull();
@@ -151,6 +161,9 @@ describe("how a source reads", () => {
 		expect(sourceName(source({ id: 1, title: "Kênh A" }))).toBe("Kênh A");
 		expect(sourceName(source({ id: 1 }))).toBe("@arch_news");
 		expect(sourceName(source({ id: 1, kind: "rss", ref: "https://x.example/feed" }))).toBe("https://x.example/feed");
+		expect(sourceName(source({ id: 1, kind: "blueskyActor", ref: "jay.bsky.team" }))).toBe("@jay.bsky.team");
+		expect(sourceName(source({ id: 1, kind: "redditSub", ref: "golang" }))).toBe("r/golang");
+		expect(sourceName(source({ id: 1, kind: "githubRepo", ref: "cloudflare/workerd" }))).toBe("cloudflare/workerd");
 	});
 	it("lists sources read first, then candidates, then the closed ones", () => {
 		const list = [source({ id: 1, state: "dropped" }), source({ id: 2 }), source({ id: 3, state: "active" }), source({ id: 4, state: "trial" }), source({ id: 5, state: "rejected" })];
@@ -195,5 +208,26 @@ describe("keywords", () => {
 	});
 	it("removes one by its place", () => {
 		expect(removeKeyword(["a", "b", "c"], 1)).toEqual(["a", "c"]);
+	});
+});
+
+describe("itemSourceKinds", () => {
+	it("names each kind of the item's known sources once, in their order", () => {
+		const kinds = new Map([
+			[1, "redditSub" as const],
+			[2, "telegram" as const],
+			[3, "redditSub" as const],
+		]);
+		expect(itemSourceKinds(item({ id: 1, sourceIds: [3, 9, 2, 1] }), kinds)).toEqual(["redditSub", "telegram"]);
+		expect(itemSourceKinds(item({ id: 1, sourceIds: [] }), kinds)).toEqual([]);
+	});
+});
+
+describe("serverDetail", () => {
+	it("keeps the server's words after its code word", () => {
+		expect(serverDetail("kb_invalid: kb: invalid: ref is not a valid rss reference")).toBe("ref is not a valid rss reference");
+		expect(serverDetail("kb_invalid: ref is not valid")).toBe("ref is not valid");
+		expect(serverDetail("kb_invalid")).toBe("");
+		expect(serverDetail("something else")).toBe("");
 	});
 });

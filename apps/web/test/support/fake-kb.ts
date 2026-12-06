@@ -119,6 +119,8 @@ export class FakeKb {
 	archKeywords: string[] = [];
 	archReader: Partial<Omit<KbIntelReader, "$typeName">> | null = null;
 	archIntelReader: Partial<Omit<KbIntelReader, "$typeName">> | null = null;
+	/** Set: AddArchSource refuses every source with these words, as the server does a reference it finds invalid. */
+	archAddRefusal: string | null = null;
 
 	private archList() {
 		return create(KbArchSourceListSchema, {
@@ -585,7 +587,9 @@ export class FakeKb {
 			addArchSource: (req) => {
 				this.gate(true);
 				this.calls.push(`archAdd:${req.kind}:${req.ref}:${req.title}`);
-				if (req.kind !== KbArchSourceKind.TELEGRAM || !/^[a-z][a-z0-9_]{3,31}$/.test(req.ref)) throw new ConnectError("kb_invalid: ref is not a valid telegram reference", Code.InvalidArgument);
+				if (this.archAddRefusal !== null) throw new ConnectError(`kb_invalid: kb: invalid: ${this.archAddRefusal}`, Code.InvalidArgument);
+				if (req.kind === KbArchSourceKind.UNSPECIFIED || (req.kind === KbArchSourceKind.TELEGRAM && !/^[a-z][a-z0-9_]{3,31}$/.test(req.ref)))
+					throw new ConnectError("kb_invalid: kb: invalid: ref is not a valid telegram reference", Code.InvalidArgument);
 				const id = BigInt(this.archSources.length + 100);
 				this.archSources.push({ id, kind: req.kind, ref: req.ref, title: req.title, state: KbArchSourceState.TRIAL, addedByOwner: true, trialSince: BigInt(FAKE_NOW), createdAt: BigInt(FAKE_NOW) });
 				return { list: this.archList() };

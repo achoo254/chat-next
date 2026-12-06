@@ -35,6 +35,8 @@ a.arch-item-title:hover { text-decoration: underline; }
 .arch-source-meta { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); color: var(--c-text-muted); font-size: 0.75rem; }
 .arch-decision { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: 0.8125rem; }
 .arch-decision-reason { color: var(--c-text-muted); overflow-wrap: anywhere; }
+.arch-source-link { color: var(--c-primary); text-decoration: none; overflow-wrap: anywhere; }
+.arch-source-link:hover { text-decoration: underline; }
 .arch-source-warn { color: var(--c-warning-text); font-size: 0.75rem; }
 
 @media (max-width: 760px) {

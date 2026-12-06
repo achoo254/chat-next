@@ -1,15 +1,23 @@
 // «Nguồn kiến trúc» (ADR 0042), shown in Knowledge › Nguồn dữ liệu: the
 // machine that reads the architecture sources (the one reading «Tình báo» is
 // suggested, but nothing is saved until the user picks), the seed keywords
-// of its source scout, a Telegram channel added by hand, and every source
-// with its state, how it reads, its trial's kept ratio and the latest
+// of its source scout, a source of any kind added by hand (checked by the
+// server's rules first), and every source with its kind, a link to it, its
+// state, how it reads, its trial's kept ratio and the latest
 // decision on it: who made it (the Advisor or the user), how sure the
 // Advisor was and why. The Advisor decides by itself; the buttons only
 // override it when the user wants. Loaded with its styles only when the page
 // opens.
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { KbError, kbErrorKind } from "../kb/kb-api.ts";
-import { kbArchSourcesClient, type KbArchDecisionName, type KbArchSource, type KbArchSourceList } from "../kb/kb-arch-sources-api.ts";
+import {
+	kbArchSourcesClient,
+	type KbArchDecisionName,
+	type KbArchSource,
+	type KbArchSourceInput,
+	type KbArchSourceKindName,
+	type KbArchSourceList,
+} from "../kb/kb-arch-sources-api.ts";
 import { errorText } from "../kb/kb-errors.ts";
 import { nowSeconds, relativeTime } from "../kb/kb-model.ts";
 import { useKbCopy } from "../kb/use-kb-copy.ts";
@@ -27,12 +35,13 @@ import {
 	readErrorText,
 	readShown,
 	removeKeyword,
+	serverDetail,
 	sortSources,
 	sourceName,
 	suggestedReader,
-	telegramRef,
 	type KeywordRefusal,
 } from "./architecture-model.ts";
+import { ARCH_ADD_KINDS, sourceRef, sourceUrl } from "./architecture-source-refs.ts";
 import type { ArchitectureCopy } from "./copy-vi.ts";
 import { useArchitectureCopy } from "./use-architecture-copy.ts";
 import "../machines/machines.css";
@@ -84,7 +93,10 @@ export default function ArchitectureSourcesPanel() {
 			setLoad({ kind: "ready", list });
 			return true;
 		} catch (err) {
-			setError(errorText(kbErrorKind(err), kbCopy));
+			const text = errorText(kbErrorKind(err), kbCopy);
+			// A refused value: the server's own words say which rule it broke.
+			const detail = err instanceof KbError && err.kind === "invalid" ? serverDetail(err.message) : "";
+			setError(detail === "" ? text : c.refused(text, detail));
 			return false;
 		} finally {
 			setBusy(false);
@@ -96,7 +108,7 @@ export default function ArchitectureSourcesPanel() {
 			<p className="muted">{c.hint}</p>
 			<ReaderPicker list={list} busy={busy} copy={copy} onPick={(machineId) => void run(() => api.setReader(machineId))} />
 			<Keywords list={list} busy={busy} copy={copy} onSave={(keywords) => run(() => api.setKeywords(keywords))} />
-			<AddSource busy={busy} copy={copy} onAdd={(ref, title) => run(() => api.add({ kind: "telegram", ref, title }))} />
+			<AddSource busy={busy} copy={copy} onAdd={(input) => run(() => api.add(input))} />
 			{error !== "" && (
 				<small className="mx-error" role="alert">
 					{error}
@@ -217,27 +229,28 @@ function Keywords({ list, busy, copy, onSave }: { list: KbArchSourceList; busy: 
 	);
 }
 
-/** «Thêm nguồn»: a public Telegram channel by name or t.me link; other kinds come later. */
-function AddSource({ busy, copy, onAdd }: { busy: boolean; copy: ArchitectureCopy; onAdd: (ref: string, title: string) => Promise<boolean> }) {
+/** «Thêm nguồn»: a source of any kind, by name or by link, checked by the server's rules before it is sent. */
+function AddSource({ busy, copy, onAdd }: { busy: boolean; copy: ArchitectureCopy; onAdd: (input: KbArchSourceInput) => Promise<boolean> }) {
 	const c = copy.panel;
 	const { toasts } = useServices();
 	const id = useId();
+	const [kind, setKind] = useState<KbArchSourceKindName>("telegram");
 	const [ref, setRef] = useState("");
 	const [title, setTitle] = useState("");
 	const [invalid, setInvalid] = useState(false);
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
-		const name = telegramRef(ref);
-		if (name === null) {
+		const normalised = sourceRef(kind, ref);
+		if (normalised === null) {
 			setInvalid(true);
 			return;
 		}
 		setInvalid(false);
-		void onAdd(name, title.trim()).then((ok) => {
+		void onAdd({ kind, ref: normalised, title: title.trim() }).then((ok) => {
 			if (!ok) return;
 			setRef("");
 			setTitle("");
-			toasts.show(c.added);
+			toasts.show(kind === "telegram" ? c.addedTelegram : c.added);
 		});
 	};
 	return (
@@ -245,10 +258,25 @@ function AddSource({ busy, copy, onAdd }: { busy: boolean; copy: ArchitectureCop
 			<h3 id={`${id}-title`}>{c.add}</h3>
 			<p className="muted">{c.addHint}</p>
 			<form onSubmit={submit}>
+				<select
+					className="input"
+					aria-label={c.addKind}
+					value={kind}
+					onChange={(event) => {
+						setKind(ARCH_ADD_KINDS.find((k) => k === event.target.value) ?? "telegram");
+						setInvalid(false);
+					}}
+				>
+					{ARCH_ADD_KINDS.map((k) => (
+						<option key={k} value={k}>
+							{c.addKinds[k]}
+						</option>
+					))}
+				</select>
 				<input
 					className="input"
-					aria-label={c.addInput}
-					placeholder="@ten_kenh"
+					aria-label={c.addInput[kind]}
+					placeholder={c.addPlaceholder[kind]}
 					value={ref}
 					aria-invalid={invalid || undefined}
 					onChange={(event) => {
@@ -263,7 +291,7 @@ function AddSource({ busy, copy, onAdd }: { busy: boolean; copy: ArchitectureCop
 			</form>
 			{invalid && (
 				<small className="mx-error" role="alert">
-					{c.addInvalid}
+					{c.addInvalid[kind]}
 				</small>
 			)}
 		</section>
@@ -289,6 +317,7 @@ function SourceRow({ source, hasReader, busy, copy, onOverride }: { source: KbAr
 	const { locale } = useI18n();
 	const now = nowSeconds();
 	const name = sourceName(source);
+	const url = sourceUrl(source);
 	const read = readShown(source, hasReader);
 	const decision = decisionOf(source);
 	const p = confidenceOf(source);
@@ -298,15 +327,26 @@ function SourceRow({ source, hasReader, busy, copy, onOverride }: { source: KbAr
 		<li className="mx-contact" data-source={source.id}>
 			<div className="mx-contact-main">
 				<div className="mx-contact-name">
-					<b>{name}</b>
-					{source.kind !== null && <span className="mx-tag">{c.kind[source.kind]}</span>}
+					{url === null ? (
+						<b>{name}</b>
+					) : (
+						// The source's own page only, in a new tab that cannot reach back into the app.
+						<a className="arch-source-link" href={url} target="_blank" rel="noopener noreferrer" title={c.openSource(name)}>
+							<b>{name}</b>
+						</a>
+					)}
+					{source.kind !== null && (
+						<span className="mx-tag arch-source-kind" data-kind={source.kind}>
+							{c.kind[source.kind]}
+						</span>
+					)}
 					{source.state !== null && <span className={source.state === "rejected" || source.state === "dropped" ? "mx-tag" : "mx-tag warn"}>{c.state[source.state]}</span>}
 					{source.addedByOwner && <span className="mx-tag">{c.addedByOwner}</span>}
 				</div>
 				{read !== null && (
 					<small className={read === "ok" ? "muted" : "arch-source-warn"} data-read={read}>
 						{c.read[read]}
-						{read !== "ok" && source.error !== "" && `: ${readErrorText(source.error, copy)}`}
+						{read !== "ok" && source.error !== "" && `: ${readErrorText(source.error, copy, source.kind)}`}
 					</small>
 				)}
 				<span className="arch-source-meta">

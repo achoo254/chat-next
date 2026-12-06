@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemorySqlFactory } from "../../../../packages/core/test/support/node-sql.ts";
 import { App } from "../../src/app.tsx";
+import { ARCH_CREDENTIALS_COMMAND } from "../../src/architecture/architecture-source-refs.ts";
 import { ChatFixture, fixtureConnector } from "../support/fake-chat.ts";
 import { FAKE_NOW, FakeKb } from "../support/fake-kb.ts";
 import { routerFetch } from "../support/router-fetch.ts";
@@ -153,6 +154,79 @@ describe("«Nguồn kiến trúc»", () => {
 		await waitFor(() => expect(rowOf(list, "Kênh mới").textContent).toContain("Bạn thêm"), LONG);
 	});
 
+	it("adds a source of every kind with its normalised reference, refused first by the server's rules", async () => {
+		const kb = sampleKb();
+		open(kb);
+		const region = await screen.findByRole("region", { name: "Nguồn kiến trúc" }, LONG);
+		const kind = (await within(region).findByRole("combobox", { name: "Loại nguồn" }, LONG)) as HTMLSelectElement;
+		expect([...kind.options].map((o) => o.textContent)).toEqual(["Kênh Telegram", "Blog/RSS", "Hacker News (từ khoá)", "GitHub (repo)", "Bluesky (tài khoản)", "Reddit (subreddit)"]);
+		const user = userEvent.setup();
+		const cases = [
+			{ option: "GitHub (repo)", label: "Repo GitHub", bad: "https://github.com/only-owner", good: "https://github.com/Cloudflare/workerd", wire: KbArchSourceKind.GITHUB_REPO, ref: "cloudflare/workerd" },
+			{ option: "Bluesky (tài khoản)", label: "Tài khoản Bluesky", bad: "did:plc:x", good: "https://bsky.app/profile/Jay.bsky.team", wire: KbArchSourceKind.BLUESKY_ACTOR, ref: "jay.bsky.team" },
+			{ option: "Reddit (subreddit)", label: "Subreddit", bad: "R/golang", good: "https://www.reddit.com/r/golang", wire: KbArchSourceKind.REDDIT_SUB, ref: "golang" },
+			{ option: "Blog/RSS", label: "Địa chỉ RSS", bad: "https://@blog.example/feed", good: "https://blog.example/feed.xml", wire: KbArchSourceKind.RSS, ref: "https://blog.example/feed.xml" },
+			{ option: "Hacker News (từ khoá)", label: "Từ khoá Hacker News", bad: null, good: "connection pool", wire: KbArchSourceKind.HN_QUERY, ref: "connection pool" },
+		];
+		for (const c of cases) {
+			await user.selectOptions(kind, c.option);
+			const input = within(region).getByRole("textbox", { name: c.label });
+			if (c.bad !== null) {
+				await user.clear(input);
+				await user.type(input, c.bad);
+				await user.click(addButton(region, c.label));
+				expect(await within(region).findByRole("alert", {}, LONG)).toBeTruthy();
+				expect(kb.calls.some((call) => call.startsWith(`archAdd:${c.wire}:`))).toBe(false);
+			}
+			await user.clear(input);
+			await user.type(input, c.good);
+			await user.click(addButton(region, c.label));
+			await waitFor(() => expect(kb.calls).toContain(`archAdd:${c.wire}:${c.ref}:`), LONG);
+		}
+		// Each new source shows its kind and a link to its own page.
+		const list = within(region).getByRole("list", { name: "Nguồn kiến trúc" });
+		const github = rowOf(list, "cloudflare/workerd");
+		expect(within(github).getByText("GitHub")).toBeTruthy();
+		const link = within(github).getByRole("link", { name: "cloudflare/workerd" });
+		expect(link.getAttribute("href")).toBe("https://github.com/cloudflare/workerd");
+		expect(link.getAttribute("target")).toBe("_blank");
+		expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+		expect(within(rowOf(list, "r/golang")).getByRole("link").getAttribute("href")).toBe("https://www.reddit.com/r/golang/");
+	});
+
+	it("shows the server's own words when it still refuses a source", async () => {
+		const kb = sampleKb();
+		kb.archAddRefusal = "ref is not a valid github_repo reference";
+		open(kb);
+		const region = await screen.findByRole("region", { name: "Nguồn kiến trúc" }, LONG);
+		const user = userEvent.setup();
+		await user.selectOptions(await within(region).findByRole("combobox", { name: "Loại nguồn" }, LONG), "GitHub (repo)");
+		await user.type(within(region).getByRole("textbox", { name: "Repo GitHub" }), "owner/name");
+		await user.click(addButton(region, "Repo GitHub"));
+		expect(await within(region).findByText(/Máy chủ báo: ref is not a valid github_repo reference/, {}, LONG)).toBeTruthy();
+	});
+
+	it("says in plain words that the reading machine lacks the Bluesky keys, only for a Bluesky source", async () => {
+		const kb = sampleKb();
+		kb.archSources.push({
+			id: 5n,
+			kind: KbArchSourceKind.BLUESKY_ACTOR,
+			ref: "jay.bsky.team",
+			state: KbArchSourceState.TRIAL,
+			readState: KbArchReadState.ERROR,
+			error: "no_credentials",
+		});
+		kb.archSources.push({ id: 6n, kind: KbArchSourceKind.REDDIT_SUB, ref: "golang", state: KbArchSourceState.TRIAL, readState: KbArchReadState.ERROR, error: "no_credentials" });
+		open(kb);
+		const region = await screen.findByRole("region", { name: "Nguồn kiến trúc" }, LONG);
+		const list = await within(region).findByRole("list", { name: "Nguồn kiến trúc" }, LONG);
+		const row = rowOf(list, "@jay.bsky.team");
+		expect(row.textContent).toContain("Máy đọc chưa có khoá Bluesky — chạy");
+		expect(row.textContent).toContain(ARCH_CREDENTIALS_COMMAND);
+		expect(within(row).getByText("Bluesky")).toBeTruthy();
+		expect(rowOf(list, "r/golang").textContent).not.toContain(ARCH_CREDENTIALS_COMMAND);
+	});
+
 	it("edits the seed keywords up to the limit, saved at each change", async () => {
 		const kb = sampleKb();
 		kb.archKeywords = Array.from({ length: 29 }, (_, i) => `k${i}`);
@@ -192,8 +266,8 @@ describe("«Nguồn kiến trúc»", () => {
 });
 
 /** The «Thêm» button of the form adding a source (the keywords form has one too). */
-function addButton(region: HTMLElement): HTMLElement {
-	const form = within(region).getByRole("textbox", { name: "Kênh Telegram" }).closest("form");
+function addButton(region: HTMLElement, input = "Kênh Telegram"): HTMLElement {
+	const form = within(region).getByRole("textbox", { name: input }).closest("form");
 	if (form === null) throw new Error("no add form");
 	return within(form).getByRole("button", { name: "Thêm" });
 }
