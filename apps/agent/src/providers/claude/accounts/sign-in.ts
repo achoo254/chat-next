@@ -33,7 +33,19 @@ const CSI = /\u001b\[[0-9;?]*[A-Za-z]/g;
 const URL_RE = /https:\/\/[^\s"'<>\u0007\u001b]+/g;
 /* eslint-enable no-control-regex */
 
-/** The first claude sign-in link (https, claude.ai or claude.com, code=true) in claude's output. */
+/**
+ * A sign-in page that ends by showing a code to paste back. Older claude
+ * prints the full authorize link with code=true; newer claude (2.1.3xx)
+ * prints a short `/oauth/authorize?<token>` link with no code parameter.
+ * code=false is the browser-on-this-machine flow, useless from a device.
+ */
+function pasteCodePage(url: URL): boolean {
+  const code = url.searchParams.get("code");
+  if (code !== null) return code === "true";
+  return url.pathname.endsWith("/oauth/authorize");
+}
+
+/** The first claude sign-in link (https, claude.ai or claude.com, a page that shows a code) in claude's output. */
 export function extractSignInUrl(output: string): string | null {
   const text = output.replace(OSC, " ").replace(CSI, "");
   for (const raw of text.match(URL_RE) ?? []) {
@@ -45,7 +57,7 @@ export function extractSignInUrl(output: string): string | null {
     }
     const host = url.hostname;
     const claudeHost = ["claude.ai", "claude.com"].some((h) => host === h || host.endsWith(`.${h}`));
-    if (url.protocol === "https:" && claudeHost && url.searchParams.get("code") === "true") return url.toString();
+    if (url.protocol === "https:" && claudeHost && pasteCodePage(url)) return url.toString();
   }
   return null;
 }

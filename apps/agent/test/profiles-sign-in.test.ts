@@ -56,6 +56,13 @@ describe("sign-in link", () => {
     expect(extractSignInUrl("visit https://claude.ai.evil.example/oauth?code=true")).toBeNull();
     expect(extractSignInUrl("visit https://claude.ai/oauth/authorize?code=false")).toBeNull();
     expect(extractSignInUrl("visit https://claude.ai/oauth/authorize?code=true&x=1")).toBe("https://claude.ai/oauth/authorize?code=true&x=1");
+    expect(extractSignInUrl("visit https://claude.ai/login?token")).toBeNull();
+  });
+
+  it("takes the short link newer claude prints", () => {
+    const url = "https://claude.ai/oauth/authorize?z-AbC123_def";
+    const out = `Opening browser to sign in…\nIf the browser didn't open, visit:\n${url}\nPaste code here if prompted > `;
+    expect(extractSignInUrl(out)).toBe(url);
   });
 
   it("takes codes as the page shows them, nothing with spaces or control characters", () => {
