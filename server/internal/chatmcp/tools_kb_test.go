@@ -32,7 +32,7 @@ const (
 var (
 	kbReadTools = []string{"kb_arch_items_recent", "kb_arch_items_to_translate", "kb_arch_notes_current", "kb_arch_reading", "kb_arch_telegram_sample", "kb_arch_telegram_search", "kb_arch_telegram_similar", "kb_get_document", "kb_intel_get", "kb_intel_list", "kb_intel_sources_read", "kb_intel_triage_guide", "kb_list_documents", "kb_list_spaces",
 		"kb_memory_index", "kb_memory_review", "kb_open_original", "kb_recent", "kb_search"}
-	kbWriteTools = []string{"kb_arch_candidates_add", "kb_arch_decide", "kb_arch_items_add", "kb_arch_items_translate", "kb_arch_notes_save", "kb_arch_report", "kb_capture_note", "kb_intel_add_items", "kb_intel_sources_import", "kb_intel_sources_report", "kb_memory_apply", "kb_memory_sync_report", "kb_move_to_collection", "kb_remember", "kb_restore",
+	kbWriteTools = []string{"kb_arch_candidates_add", "kb_arch_decide", "kb_arch_items_add", "kb_arch_items_translate", "kb_arch_notes_save", "kb_arch_report", "kb_intel_add_items", "kb_intel_sources_import", "kb_intel_sources_report", "kb_memory_apply", "kb_memory_sync_report", "kb_move_to_collection", "kb_remember", "kb_restore",
 		"kb_save_message", "kb_save_note", "kb_set_tags", "kb_trash", "kb_update_note"}
 )
 

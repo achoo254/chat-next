@@ -1156,9 +1156,6 @@ type KbDocument struct {
 	// source the owner's machine captured it from: ai_chat, ai_session,
 	// work_group, intel_digest, arch_digest.
 	Origin string `protobuf:"bytes,21,opt,name=origin,proto3" json:"origin,omitempty"`
-	// An id of that source (a session, a chat and message range, news ids),
-	// never words of it; empty for a person's document.
-	OriginRef string `protobuf:"bytes,22,opt,name=origin_ref,json=originRef,proto3" json:"origin_ref,omitempty"`
 	// The model that wrote a capture; empty when unknown or written by a person.
 	AiModel string `protobuf:"bytes,23,opt,name=ai_model,json=aiModel,proto3" json:"ai_model,omitempty"`
 	// The capture's confidence, 0 to 1; 0 for a person's document.
@@ -1342,13 +1339,6 @@ func (x *KbDocument) GetFile() *KbFile {
 func (x *KbDocument) GetOrigin() string {
 	if x != nil {
 		return x.Origin
-	}
-	return ""
-}
-
-func (x *KbDocument) GetOriginRef() string {
-	if x != nil {
-		return x.OriginRef
 	}
 	return ""
 }
@@ -9327,7 +9317,7 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"KbFileText\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x18\n" +
-	"\amissing\x18\x03 \x03(\tR\amissing\"\xa1\x06\n" +
+	"\amissing\x18\x03 \x03(\tR\amissing\"\x94\x06\n" +
 	"\n" +
 	"KbDocument\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -9356,15 +9346,14 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"deleted_at\x18\x12 \x01(\x03B\x020\x02R\tdeletedAt\x12\x1d\n" +
 	"\bpurge_at\x18\x13 \x01(\x03B\x020\x02R\apurgeAt\x12\"\n" +
 	"\x04file\x18\x14 \x01(\v2\x0e.app.v1.KbFileR\x04file\x12\x16\n" +
-	"\x06origin\x18\x15 \x01(\tR\x06origin\x12\x1d\n" +
-	"\n" +
-	"origin_ref\x18\x16 \x01(\tR\toriginRef\x12\x19\n" +
+	"\x06origin\x18\x15 \x01(\tR\x06origin\x12\x19\n" +
 	"\bai_model\x18\x17 \x01(\tR\aaiModel\x12\x1e\n" +
 	"\n" +
 	"confidence\x18\x18 \x01(\x01R\n" +
 	"confidence\x12#\n" +
 	"\vreviewed_at\x18\x19 \x01(\x03B\x020\x02R\n" +
-	"reviewedAt\"\xf4\x01\n" +
+	"reviewedAtJ\x04\b\x16\x10\x17R\n" +
+	"origin_ref\"\xf4\x01\n" +
 	"\fKbCollection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tparent_id\x18\x02 \x01(\tR\bparentId\x12\x12\n" +

@@ -204,7 +204,7 @@ func kbDocumentMessage(d kb.Document) *appv1.KbDocument {
 		Indexable: d.Indexable, HiddenFromAi: d.HiddenFromAI, AuthorName: d.AuthorName, SortOrder: int32(d.SortOrder),
 		Version: int32(d.Version), Tags: d.Tags, CreatedAt: d.CreatedAt.Unix(), UpdatedAt: d.UpdatedAt.Unix(),
 		DeletedAt: kbUnix(d.DeletedAt), File: kbFileMessage(d.File),
-		Origin: d.Origin, OriginRef: d.OriginRef, AiModel: d.AIModel, ReviewedAt: kbUnix(d.ReviewedAt),
+		Origin: d.Origin, AiModel: d.AIModel, ReviewedAt: kbUnix(d.ReviewedAt),
 	}
 	if d.Confidence != nil {
 		m.Confidence = *d.Confidence

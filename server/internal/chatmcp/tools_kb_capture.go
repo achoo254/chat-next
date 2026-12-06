@@ -29,6 +29,10 @@ type kbCaptureNoteInput struct {
 }
 
 func addKBCaptureNote(s *mcp.Server, t *toolset) {
+	// Only the machine's own token is offered the tool; any other client never sees it.
+	if t.c.token.ClientID != tuneloAgentClientID {
+		return
+	}
 	addTool(s, t, &mcp.Tool{Name: "kb_capture_note", Title: "Capture a document on the owner's behalf", Annotations: additive,
 		Description: "For the owner's tunelo machine only, never for an AI session: saves at once, without asking, a private document the machine's AI distilled from one of its sources into the owner's «AI ghi» collection, with where it came from. At most 50 a day (kb_capture_cap); refused while the owner hides «AI ghi» from AI (kb_capture_off) or when it holds a secret. " + kbCaptureGuide},
 		kbRun(t, true, func(ctx context.Context, v kb.Viewer, in kbCaptureNoteInput) (any, error) {
@@ -39,7 +43,16 @@ func addKBCaptureNote(s *mcp.Server, t *toolset) {
 			if err != nil {
 				return nil, err
 			}
+			// A machine retries on its own: without a fixed op_id a lost answer would write the document twice.
+			if in.OpID == "" {
+				return nil, invalidArg("invalid_arguments: op_id is required; derive it from origin, origin_ref and the text so a retry sends the same one")
+			}
 			opID, err := kbOpID(in.OpID)
+			if err != nil {
+				return nil, err
+			}
+			// Read the collections first: while AI is off this fails before anything is written.
+			colls, err := t.kbCollections(ctx, v)
 			if err != nil {
 				return nil, err
 			}
@@ -50,9 +63,11 @@ func addKBCaptureNote(s *mcp.Server, t *toolset) {
 			if err != nil {
 				return nil, err
 			}
-			colls, err := t.kbCollections(ctx, v)
-			if err != nil {
-				return nil, err
+			if _, ok := colls[d.CollectionID]; !ok {
+				// «AI ghi» was made by this very capture: read the collections again to name it.
+				if colls, err = t.kbCollections(ctx, v); err != nil {
+					return nil, err
+				}
 			}
 			return map[string]any{"saved": true, "document": t.view(d, colls)}, nil
 		}))

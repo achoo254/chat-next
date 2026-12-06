@@ -15,7 +15,8 @@ việc thu tự động hằng ngày, luật đó nghĩa là không thu được
 ## Quyết định
 
 - **Một đường ghi riêng cho máy, không nới `kb_save_note`.** Công cụ MCP `kb_capture_note` (`kb:write`) chỉ nhận lời gọi từ token của
-  client `tunelo-agent` (máy tunelo của chủ); client khác bị từ chối `kb_capture_not_machine` trước khi ghi. Công cụ này không nằm trong
+  client `tunelo-agent` (máy tunelo của chủ): client khác không được thấy công cụ, và nếu vẫn gọi thì bị từ chối `kb_capture_not_machine`
+  trước khi ghi. Mỗi lần gọi bắt buộc có `op_id`, suy ra cố định từ nguồn và nội dung, để máy gửi lại sau khi mất câu trả lời không tạo bài trùng. Công cụ này không nằm trong
   nhóm công cụ nào tunelo đưa cho AI của phiên (chỉ là công cụ nội bộ, như `kb_intel_add_items`), nên một tin nhắn lạ không thể sai AI
   của phiên gọi nó. `kb_save_note`, `kb_update_note` của phiên chat vẫn hai bước, vẫn phải duyệt như ADR 0035.
 - **Bài thu được ghi ngay, không thẻ duyệt, trong một khuôn hẹp:** luôn riêng tư (`scope = personal`, không công khai), luôn vào bộ sưu
@@ -27,7 +28,9 @@ việc thu tự động hằng ngày, luật đó nghĩa là không thu được
 - **Nguồn gốc của mỗi bài** (migration KB `0021`, chỉ thêm cột): `origin` (`human` cho mọi bài người viết và mọi bài có từ trước;
   `ai_chat`, `ai_session`, `work_group`, `intel_digest`, `arch_digest` cho bài thu), `origin_ref` (mã của nguồn: phiên, chat và khoảng
   tin, mã tin; chỉ chữ, số và `: . _ / -`, không bao giờ là chữ của nguồn), `ai_model`, `confidence` (0–1, do bên viết tự chấm),
-  `reviewed_at` (lúc chủ đánh dấu đã xem, `MarkKbDocumentReviewed`). Bản xuất KB có đủ các trường này. Bài tuần và bài mẫu của menu Kiến
+  `reviewed_at` (lúc chủ đánh dấu đã xem, `MarkKbDocumentReviewed`; AI viết phiên bản mới thì bài thành chưa xem lại). Bản xuất KB và
+  công cụ AI của chủ có đủ các trường này; API web không bao giờ gửi `origin_ref`, nên một bài thu chủ tự công khai không lộ mã phiên hay mã
+  chat cho người đọc khác. Bài tuần và bài mẫu của menu Kiến
   trúc (ADR 0042) là `arch_digest`, `origin_ref` là `digest:<tuần>` hay `pattern:<chủ đề>`; bài có từ trước được đánh dấu lại trong
   migration.
 - **Web** hiện nhãn «AI viết» (kèm «chưa xem» khi chủ chưa xem) trong danh sách, và mục «Nguồn gốc» trên trang bài: loại nguồn, model,

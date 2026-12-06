@@ -1,6 +1,7 @@
 package chatmcp
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -8,9 +9,9 @@ import (
 	"app.local/server/internal/store"
 )
 
-// Only the owner's tunelo machine captures: the same call from any other
-// client is refused before anything is written; from the machine it saves at
-// once, without a confirm_token, into «AI ghi» with its origin.
+// Only the owner's tunelo machine captures: any other client is never
+// offered the tool; the machine saves at once, without a confirm_token, into
+// «AI ghi» with its origin, and must name an op_id.
 func TestKBCaptureNote(t *testing.T) {
 	e := newKBEnv(t)
 	args := map[string]any{
@@ -18,9 +19,8 @@ func TestKBCaptureNote(t *testing.T) {
 		"origin_ref": "session:0f1e2d3c", "ai_model": "claude-sonnet-5-5", "confidence": 0.8, "op_id": "op-cap",
 	}
 
-	other := e.client(e.owner, ScopeKBRead, ScopeKBWrite)
-	if _, text, failed := callTool(t, other, "kb_capture_note", args); !failed || !strings.Contains(text, "kb_capture_not_machine") {
-		t.Fatalf("another client: failed=%v %s", failed, text)
+	if slices.Contains(toolNames(t, e.client(e.owner, ScopeKBRead, ScopeKBWrite)), "kb_capture_note") {
+		t.Fatal("another client is offered kb_capture_note")
 	}
 
 	machine := connectClient(t, e.h, caller{
@@ -34,8 +34,15 @@ func TestKBCaptureNote(t *testing.T) {
 		t.Fatalf("capture: %s", text)
 	}
 
-	bad := map[string]any{"title": "Bài", "markdown": "x", "origin": "human", "confidence": 0.5}
+	bad := map[string]any{"title": "Bài", "markdown": "x", "origin": "human", "confidence": 0.5, "op_id": "op-bad"}
 	if _, text, failed := callTool(t, machine, "kb_capture_note", bad); !failed || !strings.Contains(text, "origin") {
 		t.Fatalf("origin human: failed=%v %s", failed, text)
+	}
+	noOp := map[string]any{"title": "Bài", "markdown": "x", "origin": "ai_chat", "confidence": 0.5}
+	if _, text, failed := callTool(t, machine, "kb_capture_note", noOp); !failed || !strings.Contains(text, "op_id is required") {
+		t.Fatalf("no op_id: failed=%v %s", failed, text)
+	}
+	if _, text, failed := callTool(t, machine, "kb_capture_note", map[string]any{"title": "Pool Postgres bị đầy", "markdown": "khác", "origin": "ai_session", "confidence": 0.8, "op_id": "op-cap"}); !failed || !strings.Contains(text, "kb_op_reused") {
+		t.Fatalf("op_id reused with other text: failed=%v %s", failed, text)
 	}
 }

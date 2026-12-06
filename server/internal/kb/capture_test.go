@@ -135,6 +135,11 @@ func TestMarkReviewed(t *testing.T) {
 	if err != nil || got.ReviewedAt == nil {
 		t.Fatalf("reviewed %+v %v", got.ReviewedAt, err)
 	}
+	// A new AI-made version is text the owner has not seen: unreviewed again.
+	edited, err := f.svc.EditForAI(ctx, me, d.ID, Edit{BaseVersion: got.Version, Title: got.Title, Markdown: "> [!TLDR]\n> Đổi pool."}, "")
+	if err != nil || edited.ReviewedAt != nil {
+		t.Fatalf("after an AI edit: reviewed %v, %v", edited.ReviewedAt, err)
+	}
 	if _, err := f.svc.MarkReviewed(ctx, me, "not-an-id", ""); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("bad id: %v, want ErrNotFound", err)
 	}

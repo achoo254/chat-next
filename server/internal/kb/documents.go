@@ -372,7 +372,9 @@ func (s *Service) newVersion(ctx context.Context, tx pgx.Tx, v Viewer, d Documen
 	if err := insertVersion(ctx, tx, d.ID, d.Version+1, title, markdown, v.UserID, via, summary, restoredFrom, now); err != nil {
 		return Document{}, err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE kb.documents SET title = $2, updated_at = $3 WHERE id = $1`, d.ID, title, now); err != nil {
+	// An AI-made version is new text the owner has not looked at: it is unreviewed again.
+	if _, err := tx.Exec(ctx, `UPDATE kb.documents SET title = $2, updated_at = $3, reviewed_at = CASE WHEN $4 THEN NULL ELSE reviewed_at END WHERE id = $1`,
+		d.ID, title, now, via == viaAI); err != nil {
 		return Document{}, fmt.Errorf("kb: update document: %w", err)
 	}
 	if err := s.rebuildLinks(ctx, tx, d.ID, d.OwnerID, d.Lang, markdown); err != nil {

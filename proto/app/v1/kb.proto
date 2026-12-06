@@ -364,9 +364,10 @@ message KbDocument {
   // source the owner's machine captured it from: ai_chat, ai_session,
   // work_group, intel_digest, arch_digest.
   string origin = 21;
-  // An id of that source (a session, a chat and message range, news ids),
-  // never words of it; empty for a person's document.
-  string origin_ref = 22;
+  // 22 was origin_ref: the source's id stays on the server (the export and
+  // the owner's AI tools have it), never sent to whoever reads the document.
+  reserved 22;
+  reserved "origin_ref";
   // The model that wrote a capture; empty when unknown or written by a person.
   string ai_model = 23;
   // The capture's confidence, 0 to 1; 0 for a person's document.
