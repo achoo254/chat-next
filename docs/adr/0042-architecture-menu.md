@@ -46,6 +46,27 @@ nguồn thay đổi liên tục nên cần một job tự tìm nguồn mới. Ch
   theo đúng luật của máy chủ trước khi gửi và bỏ tin máy chủ vẫn báo sai («item N»), để một tin hỏng không giữ nguồn lại mãi. Tiêu đề và tóm tắt
   niêm bằng `sealbox` (mục đích `arch item title`, `arch item summary`, gắn chủ và khoá tin), role `reseal` niêm lại khi xoay khoá; gộp tin cũng
   niêm lại chữ cũ theo khoá hiện tại, hoặc thay bằng chữ vừa gửi khi chữ cũ không mở được bằng khoá nào.
+- **Mạng mở do máy đọc** (`apps/agent/src/arch-intel/connectors/`): RSS/Atom, Hacker News (tìm theo truy vấn qua Algolia, chỉ bài
+  ≥ 50 điểm), GitHub releases (không token, hết lượt theo `X-RateLimit-Remaining` thì chờ tới `X-RateLimit-Reset`), Bluesky (bài của
+  một tài khoản) và Reddit (feed Atom công khai `r/{sub}/top/.rss?t=day`, không khoá, 10 bài đầu mỗi lượt, `social_score` 0; 429 thì
+  bỏ lượt tới `Retry-After`). Mọi yêu cầu đi qua cùng lớp chặn SSRF của `arch-fetch.ts`; feed đọc bằng bộ đọc XML riêng, gặp `DOCTYPE`
+  hay khai báo entity thì từ chối cả tài liệu (không bao giờ mở rộng entity). Con trỏ của các nguồn này là thời điểm bài mới nhất
+  (ISO). Mỗi nguồn được hỏi tối đa 30 phút một lần (RSS, GitHub) hoặc 15 phút (HN, Bluesky, Reddit), lần lượt, tối đa 6 nguồn mỗi
+  lượt đọc; lần đầu chỉ ghi vị trí. Lọc thô trước Jev: RSS, GitHub, Reddit gửi mọi bài mới (10 bài mới nhất mỗi lượt); HN và Bluesky
+  chỉ gửi bài khớp tên hồ sơ hoặc từ khoá, hoặc có `social_score` đủ ngưỡng (HN điểm + bình luận ≥ 100, Bluesky thích + đăng lại
+  ≥ 20). HN, Bluesky, Reddit xem lại bài chưa xử lý khi mạng còn liệt kê (bài lên điểm hoặc lên top muộn), mỗi bài đếm `seen` một
+  lần và hỏi Jev một lần. Tin giữ lại mang `social_score` của bài. Rồi đi đúng đường của Telegram: bài gốc, Jev, `kb_arch_items_add`,
+  `kb_arch_report` có `op_id`, chung ngân sách Jev.
+- **Khoá Bluesky chỉ ở trên máy.** App password Bluesky (cùng handle) niêm bằng kho khoá của máy trong `arch-credentials.json`
+  (0600) của thư mục cấu hình tunelo, không bao giờ gửi lên máy chủ, không vào log hay lệnh gọi MCP; đặt bằng
+  `tunelo arch-credentials set bluesky` (hỏi trong terminal, mật khẩu không hiện; không có terminal thì đọc handle ở dòng 1, app
+  password ở dòng 2 của stdin), xoá bằng `clear bluesky`, xem bằng `status`. Thiếu khoá thì nguồn Bluesky báo `read_state = error`,
+  `error = no_credentials` và máy không hỏi Bluesky; Cố vấn không bỏ nguồn thử vì lý do đó.
+- **Job tìm nguồn trên mạng mở.** Máy đếm (trên đĩa, `arch-scout-refs.json`, cửa sổ 14 ngày) tên miền bài gốc, repo GitHub, tài khoản
+  Bluesky và subreddit mà tin được giữ trỏ tới; đủ 3 lần thì thành ứng viên: tên miền thì tìm `<link rel="alternate">` RSS/Atom ở
+  trang chủ (qua `arch-fetch.ts`), repo thì releases, Bluesky chỉ khi máy có khoá. Truy vấn HN không tự đề xuất. Mỗi lượt lấy mẫu tối
+  đa 8 ứng viên ngoài Telegram qua chính bộ kết nối (≤ 20 bài), chấm như kênh Telegram, `ref` chuẩn hoá đúng như `archRef` của máy
+  chủ, bỏ những gì đã có trong `known`. Cố vấn duyệt mọi loại nguồn như nhau; trần 5 lần duyệt mỗi ngày chỉ tính Telegram.
 - **Web:** `KbService.GetArchSources`, `AddArchSource`, `OverrideArchSource`, `SetArchReader`, `SetArchKeywords`, `ListArchItems`,
   `MarkArchItemsRead`, `CountArchUnread`.
 
