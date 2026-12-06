@@ -9,7 +9,14 @@
  * channels the sources keep naming (`@name`, t.me links) or forwarding from
  * (ArchMentions, fed by the reader; a forward carries only a display name, so
  * it is searched and taken only on an exact title match). Sources Chat already
- * has, in any state, are left out.
+ * has, in any state (rejected, dropped and put off ones too: Chat lists them
+ * as known), are left out before anything is sampled.
+ *
+ * Chat allows 30 Telegram calls an hour; one run makes at most
+ * ARCH_SCOUT_MAX_TELEGRAM_CALLS (searches, similar channels and samples
+ * together, failed ones counted), and keeps ARCH_SCOUT_MAX_SAMPLED of them
+ * for sampling: the search for new channels stops once its share is spent or
+ * enough new channels were found.
  *
  * How a candidate is scored: up to ARCH_SAMPLE_POSTS of its posts are read
  * through Chat (kb_arch_telegram_sample, without joining) and each is weighed
@@ -45,6 +52,8 @@ export const ARCH_SAMPLE_MIN = 5;
 export const ARCH_SCOUT_MIN_SCORE = 30;
 /** Most channels sampled in one run (each costs up to ARCH_SAMPLE_POSTS questions). */
 export const ARCH_SCOUT_MAX_SAMPLED = 8;
+/** Most Telegram calls of one run (Chat allows 30 an hour), sampling's share included. */
+export const ARCH_SCOUT_MAX_TELEGRAM_CALLS = 25;
 /** Questions of each minute left to the reader. */
 export const SCOUT_RESERVE = 2;
 /** A channel named or forwarded from this many times is a candidate. */
@@ -126,6 +135,19 @@ export interface ScoredChannel {
 /** Why a run stopped scoring. */
 class Halt extends Error {}
 
+/** The Telegram calls one run may still make. */
+class CallBudget {
+	used = 0;
+	constructor(private readonly max: number) {}
+
+	/** Takes one call; false when none is left. */
+	take(): boolean {
+		if (this.used >= this.max) return false;
+		this.used++;
+		return true;
+	}
+}
+
 const realSleep = (ms: number, signal: AbortSignal): Promise<void> =>
 	new Promise((resolve) => {
 		const t = setTimeout(resolve, ms);
@@ -195,11 +217,17 @@ export class ArchScout {
 		const reading = await this.deps.remote.reading();
 		if (!reading.reader) return [];
 		this.saveLastRun();
-		const known = new Set([...reading.sources.map((s) => s.ref.toLowerCase()), ...reading.candidates.map((c) => c.ref.toLowerCase())]);
-		const found = await this.discover(reading, known);
+		const telegram = [...reading.known, ...reading.sources, ...reading.candidates].filter((s) => s.kind === "telegram");
+		const known = new Set(telegram.map((s) => s.ref.toLowerCase()));
+		const calls = new CallBudget(ARCH_SCOUT_MAX_TELEGRAM_CALLS);
+		const found = await this.discover(reading, known, calls);
 		const interests = this.deps.interests(reading.keywords);
 		const out: ArchCandidateIn[] = [];
-		for (const ch of found.slice(0, ARCH_SCOUT_MAX_SAMPLED)) {
+		const toSample = found.slice(0, ARCH_SCOUT_MAX_SAMPLED);
+		let sampled = 0;
+		for (const ch of toSample) {
+			if (!calls.take()) break;
+			sampled++;
 			let scored: ScoredChannel | undefined;
 			try {
 				scored = await this.score(ch.username, interests);
@@ -213,18 +241,24 @@ export class ArchScout {
 		}
 		this.deps.mentions.clear();
 		if (out.length > 0) await this.deps.remote.addCandidates(out);
-		this.deps.log(`architecture: the source scout sampled ${Math.min(found.length, ARCH_SCOUT_MAX_SAMPLED)} channels and proposed ${out.length}`);
+		this.deps.log(`architecture: the source scout sampled ${sampled} channels in ${calls.used} Telegram calls and proposed ${out.length}`);
 		return out;
 	}
 
-	/** New channels, in this order: named or forwarded by the sources, similar to an active source, found by keyword. */
-	private async discover(reading: ArchReading, known: Set<string>): Promise<TelegramChannel[]> {
+	/**
+	 * New channels, in this order: named or forwarded by the sources, similar to an active source, found by keyword.
+	 * Stops searching once ARCH_SCOUT_MAX_SAMPLED new ones were found or only sampling's share of `calls` is left.
+	 */
+	private async discover(reading: ArchReading, known: Set<string>, calls: CallBudget): Promise<TelegramChannel[]> {
 		const out = new Map<string, TelegramChannel>();
 		const add = (c: TelegramChannel) => {
 			const k = c.username.toLowerCase();
 			if (!known.has(k) && !out.has(k)) out.set(k, c);
 		};
+		const searchShare = ARCH_SCOUT_MAX_TELEGRAM_CALLS - ARCH_SCOUT_MAX_SAMPLED;
+		const enough = () => out.size >= ARCH_SCOUT_MAX_SAMPLED || calls.used >= searchShare;
 		const safely = async (what: string, f: () => Promise<TelegramChannel[]>): Promise<TelegramChannel[]> => {
+			if (enough() || !calls.take()) return [];
 			try {
 				return await f();
 			} catch (err) {

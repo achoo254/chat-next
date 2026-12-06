@@ -3,6 +3,7 @@
 // article off Telegram's hosts, channels named, original posts against bare
 // links, and one key for the same article however it was linked.
 import { describe, expect, test } from "vitest";
+import { TITLE_MAX, titleOf, UNTITLED } from "../../src/arch-intel/arch-items.ts";
 import { canonicalUrl, firstLine, isOriginal, itemKeyOf, linksOf, mentionsOf, primaryLinkOf, readArchText } from "../../src/arch-intel/arch-text.ts";
 
 describe("canonicalUrl", () => {
@@ -56,5 +57,18 @@ describe("links and the primary article", () => {
 		expect(t.text).toBe("Code mode\n\nhttps://blog.example.com/code-mode");
 		expect(t.primaryUrl).toBe("https://blog.example.com/code-mode");
 		expect(firstLine(t.text)).toBe("Code mode");
+	});
+});
+
+describe("titleOf", () => {
+	test("one line of at most 200 characters, else the text's first words, else a fixed label", () => {
+		expect(titleOf("  Rate\nlimiting\u0007 at the edge ", "x")).toBe("Rate limiting at the edge");
+		const long = titleOf("word ".repeat(100), "");
+		expect([...long].length).toBeLessThanOrEqual(TITLE_MAX);
+		expect(long.endsWith("…")).toBe(true);
+		const fallback = titleOf("", "Connection pools: why ten connections beat a hundred. ".repeat(5));
+		expect(fallback.startsWith("Connection pools")).toBe(true);
+		expect([...fallback].length).toBeLessThanOrEqual(80);
+		expect(titleOf(" ", " ")).toBe(UNTITLED);
 	});
 });

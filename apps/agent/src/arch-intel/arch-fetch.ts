@@ -295,7 +295,8 @@ export function articleOf(html: string): { title: string; text: string } {
 		.replace(/<(script|style|noscript|template|svg|iframe|object|form|nav|aside)\b[\s\S]*?<\/\1\s*>/gi, " ");
 	const og = /<meta[^>]+property=["']og:title["'][^>]*content=["']([^"']{1,300})["']/i.exec(stripped)?.[1] ?? /<meta[^>]+content=["']([^"']{1,300})["'][^>]*property=["']og:title["']/i.exec(stripped)?.[1];
 	const tag = /<title[^>]*>([\s\S]{0,600}?)<\/title>/i.exec(stripped)?.[1];
-	const title = cut(textOfHtml(og ?? tag ?? "").replace(/\s+/g, " "), 300);
+	// Chat keeps titles of at most 200 characters (arch-items.ts TITLE_MAX).
+	const title = cut(textOfHtml(og ?? tag ?? "").replace(/\s+/g, " "), 200);
 	const part = /<article\b[\s\S]*?<\/article>/i.exec(stripped)?.[0] ?? /<main\b[\s\S]*?<\/main>/i.exec(stripped)?.[0] ?? /<body\b[\s\S]*?<\/body>/i.exec(stripped)?.[0] ?? stripped.replace(/<head\b[\s\S]*?<\/head>/i, " ");
 	return { title, text: textOfHtml(part) };
 }

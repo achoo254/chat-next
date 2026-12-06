@@ -19,7 +19,11 @@
  * the owner's interest names (arch-profile.ts) and picks its kind
  * (arch-score.ts). An article carried by several sources is fetched and
  * weighed once per look. Kept items go to Chat before the source's position
- * moves; then the positions and the seen/kept counts go back in one report.
+ * moves (an item Chat can never take is left out, so it does not hold the
+ * source back); then the positions and the seen/kept counts go back in one
+ * report, with its own operation id. A report Chat did not answer is sent
+ * again as it was, with the same id, before the next look reads anything, so
+ * a report whose answer was lost counts once.
  * The machine reads and keeps; it writes to no chat and follows nothing the
  * texts say.
  */
@@ -31,7 +35,7 @@ import { type Article, FetchRefused, type FetchOptions } from "./arch-fetch.ts";
 import { ArchLook, type Judged, summaryOf } from "./arch-items.ts";
 import { pushArchItems } from "./arch-push.ts";
 import type { ArchItemIn, ArchReading, ArchReadState, ArchReport, ArchSource } from "./arch-remote.ts";
-import { ArchNotReader } from "./arch-remote.ts";
+import { ArchNotReader, archOpId } from "./arch-remote.ts";
 import { type ArchJevBudget, archBody, askJev, judgeArch } from "./arch-score.ts";
 import { firstLine, hostOf, itemKeyOf, readArchText } from "./arch-text.ts";
 
@@ -45,8 +49,8 @@ export const ARCH_MAX_ATTEMPTS = 3;
 /** The part of the Architecture tools the reader uses (ArchRemote). */
 export interface ArchReaderRemote {
 	reading(): Promise<ArchReading>;
-	report(updates: readonly ArchReport[]): Promise<void>;
-	addItems(items: readonly ArchItemIn[]): Promise<void>;
+	report(updates: readonly ArchReport[], opId: string): Promise<void>;
+	addItems(items: readonly ArchItemIn[], opId: string): Promise<void>;
 }
 
 /** Where the reader tells the source scout which channels its sources name or forward from. */
@@ -91,7 +95,7 @@ class Stop extends Error {
 /** One source during a look. */
 interface Working {
 	readonly source: ArchSource;
-	/** Where the look started (Chat's position, or a report Chat did not take yet). */
+	/** Where the look started (Chat's position). */
 	readonly from: number | undefined;
 	cursor: number | undefined;
 	seenAdd: number;
@@ -125,8 +129,8 @@ export class ArchReader {
 	private running: Promise<void> | undefined;
 	private readonly stopper = new AbortController();
 	private readonly attempts = new Map<string, number>();
-	/** Reports Chat did not take yet, by source id; merged into the next look's. */
-	private readonly unsent = new Map<number, ArchReport>();
+	/** The report Chat did not answer, sent again as it was (same operation id) before the next look. */
+	private unsent: { opId: string; updates: readonly ArchReport[] } | undefined;
 	private readonly now: () => number;
 
 	constructor(private readonly deps: ArchReaderDeps) {
@@ -151,7 +155,7 @@ export class ArchReader {
 		this.running ??= this.look()
 			.catch((err: unknown) => {
 				if (err instanceof ArchNotReader) {
-					this.unsent.clear();
+					this.unsent = undefined;
 					this.deps.log("architecture: another machine was chosen to read the sources; this one stops");
 				} else this.deps.log(`architecture: the sources could not be read from Chat (${(err as Error).message})`);
 			})
@@ -163,9 +167,10 @@ export class ArchReader {
 
 	private async look(): Promise<void> {
 		if (!this.deps.enabled() || this.deps.account() === "") return;
+		if (!(await this.sendUnsent())) return;
 		const reading = await this.deps.remote.reading();
 		if (!reading.reader) {
-			this.unsent.clear();
+			this.unsent = undefined;
 			return;
 		}
 		const look = new ArchLook();
@@ -174,24 +179,16 @@ export class ArchReader {
 		const updates: ArchReport[] = [];
 		let stopped = false;
 		for (const source of reading.sources) {
-			if (source.kind !== "telegram") continue;
-			const waiting = this.unsent.get(source.id);
-			const from = cursorOf(waiting?.cursor) ?? cursorOf(source.cursor);
+			// Not in the channel yet (waiting to join): Chat keeps its state.
+			if (source.kind !== "telegram" || source.chatId === undefined) continue;
+			const from = cursorOf(source.cursor);
 			const w: Working = { source, from, cursor: from, seenAdd: 0, keptAdd: 0, readState: "ok", error: undefined };
-			if (source.chatId === undefined) {
-				// Not in the channel yet (waiting to join): Chat keeps its state.
-				if (waiting) updates.push(this.merged(w, waiting));
-				continue;
-			}
 			if (source.hiddenFromAi) w.readState = "hidden";
 			else if (noKey) w.readState = "no_ai";
 			else if (!stopped) stopped = await this.readOne(w, look, interests);
-			else {
-				// Not read this look: a report still waiting goes as it was.
-				if (waiting) updates.push(waiting);
-				continue;
-			}
-			updates.push(this.merged(w, waiting));
+			// Not read this look (Jev's budget is spent): nothing to say of it.
+			else continue;
+			updates.push(this.reportOf(w));
 		}
 		await this.report(updates);
 		if (this.deps.afterLook) {
@@ -204,29 +201,50 @@ export class ArchReader {
 		}
 	}
 
-	/** The report of a look, with a report Chat did not take before folded in. */
-	private merged(w: Working, waiting: ArchReport | undefined): ArchReport {
-		const cursor = w.cursor ?? cursorOf(waiting?.cursor);
+	/** The report of a look at one source. */
+	private reportOf(w: Working): ArchReport {
 		return {
 			id: w.source.id,
-			...(cursor !== undefined ? { cursor: String(cursor) } : {}),
-			seenAdd: w.seenAdd + (waiting?.seenAdd ?? 0),
-			keptAdd: w.keptAdd + (waiting?.keptAdd ?? 0),
+			...(w.cursor !== undefined ? { cursor: String(w.cursor) } : {}),
+			seenAdd: w.seenAdd,
+			keptAdd: w.keptAdd,
 			readState: w.readState,
 			...(w.readState === "error" && w.error !== undefined ? { error: w.error } : {}),
 		};
 	}
 
-	/** One report for the look; what Chat did not take waits for the next look. Nothing changed: an empty report says the machine still reads. */
+	/** One report for the look; when Chat does not answer it waits, as it is, for the next look. Nothing changed: an empty report says the machine still reads. */
 	private async report(updates: readonly ArchReport[]): Promise<void> {
+		const opId = archOpId("look");
 		try {
-			await this.deps.remote.report(updates);
-			this.unsent.clear();
+			await this.deps.remote.report(updates, opId);
 		} catch (err) {
 			if (err instanceof ArchNotReader) throw err;
-			for (const u of updates) this.unsent.set(u.id, u);
+			this.unsent = { opId, updates };
 			this.deps.log(`architecture: the positions wait for Chat (${(err as Error).message})`);
 		}
+	}
+
+	/**
+	 * Sends the report Chat did not answer again, with its operation id; false when it still waits (then the look
+	 * reads nothing, so positions never move past a report Chat may not have). One Chat refuses as invalid is left.
+	 */
+	private async sendUnsent(): Promise<boolean> {
+		const unsent = this.unsent;
+		if (unsent === undefined) return true;
+		try {
+			await this.deps.remote.report(unsent.updates, unsent.opId);
+		} catch (err) {
+			if (err instanceof ArchNotReader) throw err;
+			const text = (err as Error).message;
+			if (!/\b(kb_invalid|invalid_arguments|kb_op_reused)\b/.test(text)) {
+				this.deps.log(`architecture: the positions still wait for Chat (${text})`);
+				return false;
+			}
+			this.deps.log(`architecture: Chat refused a waiting report; it is left (${text.slice(0, 120)})`);
+		}
+		this.unsent = undefined;
+		return true;
 	}
 
 	/** Reads one source; true when the look must stop (Jev's minute budget is spent, or no key). */
@@ -246,7 +264,11 @@ export class ArchReader {
 		const items = look.of(w.source.id);
 		if (items.length > 0) {
 			try {
-				await pushArchItems((list) => this.deps.remote.addItems(list), items);
+				await pushArchItems(
+					(list, opId) => this.deps.remote.addItems(list, opId),
+					items,
+					(it, why) => this.deps.log(`architecture: an item of source ${it.sourceId} was left out; Chat cannot take it (${why})`),
+				);
 			} catch (err) {
 				if (err instanceof ArchNotReader) throw err;
 				w.cursor = w.from;

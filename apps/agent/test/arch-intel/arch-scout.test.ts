@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { ArchJevBudget } from "../../src/arch-intel/arch-score.ts";
-import { ARCH_SCOUT_EVERY_MS, ArchMentions, ArchScout, channelScore, sampleReason } from "../../src/arch-intel/arch-scout.ts";
+import { ARCH_SCOUT_EVERY_MS, ARCH_SCOUT_MAX_SAMPLED, ARCH_SCOUT_MAX_TELEGRAM_CALLS, ArchMentions, ArchScout, channelScore, sampleReason } from "../../src/arch-intel/arch-scout.ts";
 import { FakeArchServer, fakeJev, NONE, PATTERN, telegramSource } from "./arch-fakes.ts";
 
 const own = (topic: string) => `${topic}: how we built it, what failed and what we measured. ${"Details on the design and the trade-offs we made. ".repeat(6)}`;
@@ -91,6 +91,52 @@ describe("ArchScout", () => {
 		const sent = await s.scout.run();
 		expect(sent.map((c) => c.ref)).toEqual(["named_twice"]);
 		expect(s.server.samples).toEqual(["named_twice"]);
+	});
+
+	test("sources Chat lists in any state (rejected, dropped, put off) are never sampled again", async () => {
+		const s = setup();
+		s.server.known = [
+			{ kind: "telegram", ref: "Rejected_One" },
+			{ kind: "telegram", ref: "dropped_one" },
+			{ kind: "rss", ref: "fresh_one" },
+		];
+		s.mentions.note(["rejected_one", "rejected_one"]);
+		s.server.search.set("system design", [
+			{ username: "dropped_one", title: "Dropped", participants: 10 },
+			{ username: "fresh_one", title: "Fresh", participants: 10 },
+		]);
+		s.server.posts.set("fresh_one", Array.from({ length: 6 }, (_, i) => ({ date: 0, text: own(`Topic ${i}`) })));
+		const sent = await s.scout.run();
+		expect(s.server.samples).toEqual(["fresh_one"]);
+		expect(sent.map((c) => c.ref)).toEqual(["fresh_one"]);
+	});
+
+	test("one run makes at most 25 Telegram calls and keeps its share for sampling", async () => {
+		const s = setup();
+		s.server.keywords = Array.from({ length: 10 }, (_, i) => `keyword ${i}`);
+		s.server.sources = Array.from({ length: 10 }, (_, i) => telegramSource(i + 1, 100 + i, { ref: `active_${i}`, state: "active" }));
+		for (let i = 0; i < 5; i++) {
+			s.mentions.noteForward(`Forwarded ${i}`);
+			s.mentions.noteForward(`Forwarded ${i}`);
+		}
+		// 5 forward searches and 10 similar lists find nothing; the keywords find one channel each, until the search's share is spent.
+		for (let i = 0; i < 10; i++) s.server.search.set(`keyword ${i}`, [{ username: `found_${i}`, title: `Found ${i}`, participants: 5 }]);
+		await s.scout.run();
+		expect(s.server.telegramCalls).toBeLessThanOrEqual(ARCH_SCOUT_MAX_TELEGRAM_CALLS);
+		expect(s.server.samples.length).toBeGreaterThan(0);
+		expect(s.server.telegramCalls - s.server.samples.length).toBeLessThanOrEqual(ARCH_SCOUT_MAX_TELEGRAM_CALLS - ARCH_SCOUT_MAX_SAMPLED);
+	});
+
+	test("enough new channels found: the search stops and they are sampled", async () => {
+		const s = setup();
+		s.server.keywords = ["first", "second", "third"];
+		s.server.search.set(
+			"first",
+			Array.from({ length: ARCH_SCOUT_MAX_SAMPLED }, (_, i) => ({ username: `new_channel_${i}`, title: `New ${i}`, participants: 5 })),
+		);
+		await s.scout.run();
+		expect(s.server.searches).toEqual(["first"]);
+		expect(s.server.samples).toHaveLength(ARCH_SCOUT_MAX_SAMPLED);
 	});
 
 	test("too few posts to judge: not proposed", async () => {

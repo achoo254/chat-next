@@ -6,6 +6,7 @@
  * posts. No AI session on the machine is offered them. Only the machine the
  * owner chose may call them; any other gets `not_reader` and reads nothing.
  */
+import { randomUUID } from "node:crypto";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 
 /** The Knowledge Base tools, without their group's prefix (`kb_`). */
@@ -64,11 +65,18 @@ export interface ArchCandidate {
 	ownerDecided: boolean;
 }
 
+/** A source Chat lists in any state (rejected and dropped ones too), for the scout to leave out. */
+export interface ArchKnown {
+	kind: ArchSourceKind;
+	ref: string;
+}
+
 export interface ArchReading {
 	reader: boolean;
 	keywords: string[];
 	sources: ArchSource[];
 	candidates: ArchCandidate[];
+	known: ArchKnown[];
 }
 
 /** What one look did of a source. */
@@ -215,6 +223,24 @@ function parseCandidate(raw: unknown): ArchCandidate | undefined {
 	};
 }
 
+function parseKnown(raw: unknown): ArchKnown[] {
+	return (Array.isArray(raw) ? raw : []).flatMap((k) => {
+		if (!isRecord(k)) return [];
+		const kind = pick(KINDS, k.kind);
+		const ref = str(k.ref, 200);
+		return kind !== undefined && ref !== "" ? [{ kind, ref }] : [];
+	});
+}
+
+/**
+ * A new idempotency key of one write. Chat runs a write once per key: a call
+ * sent again with the same key after its answer was lost changes nothing
+ * twice.
+ */
+export function archOpId(what: string): string {
+	return `tunelo:arch-${what}-${randomUUID()}`;
+}
+
 function parseChannels(raw: unknown): TelegramChannel[] {
 	const list = Array.isArray(raw) ? raw : isRecord(raw) && Array.isArray(raw.channels) ? raw.channels : [];
 	return list.flatMap((c) => {
@@ -248,11 +274,11 @@ export class ArchRemote {
 		try {
 			raw = answer(await this.call(ARCH_TOOLS.reading, { machine_id: this.id() }));
 		} catch (err) {
-			if (err instanceof ArchNotReader) return { reader: false, keywords: [], sources: [], candidates: [] };
+			if (err instanceof ArchNotReader) return { reader: false, keywords: [], sources: [], candidates: [], known: [] };
 			throw err;
 		}
 		if (!isRecord(raw)) throw new Error("Chat answered something else than the Architecture sources");
-		if (raw.reader !== true) return { reader: false, keywords: [], sources: [], candidates: [] };
+		if (raw.reader !== true) return { reader: false, keywords: [], sources: [], candidates: [], known: [] };
 		const keywords = (Array.isArray(raw.keywords) ? raw.keywords : []).flatMap((k) => (typeof k === "string" && k.trim() !== "" ? [k.trim().slice(0, 60)] : [])).slice(0, 30);
 		const all = Array.isArray(raw.sources) ? raw.sources : [];
 		const sources: ArchSource[] = [];
@@ -271,11 +297,14 @@ export class ArchRemote {
 			const cand = parseCandidate(c);
 			if (cand && !candidates.some((x) => x.id === cand.id)) candidates.push(cand);
 		}
-		return { reader: true, keywords, sources, candidates };
+		return { reader: true, keywords, sources, candidates, known: parseKnown(raw.known) };
 	}
 
-	/** Records what a look did; throws ArchNotReader when another machine was chosen meanwhile. */
-	async report(updates: readonly ArchReport[]): Promise<void> {
+	/**
+	 * Records what a look did; throws ArchNotReader when another machine was chosen meanwhile. A report sent again
+	 * after a failure must carry the same `opId`, so Chat counts it once.
+	 */
+	async report(updates: readonly ArchReport[], opId: string = archOpId("look")): Promise<void> {
 		const sources = updates.map((u) => ({
 			id: u.id,
 			...(u.cursor !== undefined ? { cursor: u.cursor } : {}),
@@ -284,34 +313,37 @@ export class ArchRemote {
 			read_state: u.readState,
 			...(u.readState === "error" && u.error !== undefined ? { error: u.error } : {}),
 		}));
-		answer(await this.call(ARCH_TOOLS.report, { machine_id: this.id(), sources }));
+		answer(await this.call(ARCH_TOOLS.report, { machine_id: this.id(), sources, op_id: opId }));
 	}
 
 	async addCandidates(list: readonly ArchCandidateIn[]): Promise<void> {
 		if (list.length === 0) return;
 		const candidates = list.map((c) => ({ kind: c.kind, ref: c.ref, title: c.title.slice(0, 120), score: Math.round(Math.min(100, Math.max(0, c.score))), sample_reason: c.sampleReason.slice(0, 200) }));
-		answer(await this.call(ARCH_TOOLS.candidatesAdd, { machine_id: this.id(), candidates }));
+		answer(await this.call(ARCH_TOOLS.candidatesAdd, { machine_id: this.id(), candidates, op_id: archOpId("candidates") }));
 	}
 
 	/** The Advisor's decision on a source; `p` is 0–1, sent as 0–100. */
 	async decide(id: number, decision: ArchDecision, p: number, reason: string): Promise<void> {
-		answer(await this.call(ARCH_TOOLS.decide, { machine_id: this.id(), id, decision, p: Math.round(Math.min(1, Math.max(0, p)) * 100), reason: reason.slice(0, 200) }));
+		answer(
+			await this.call(ARCH_TOOLS.decide, { machine_id: this.id(), id, decision, p: Math.round(Math.min(1, Math.max(0, p)) * 100), reason: reason.slice(0, 200), op_id: archOpId("decide") }),
+		);
 	}
 
-	async addItems(items: readonly ArchItemIn[]): Promise<void> {
+	/** Hands items over; Chat refuses the whole batch when one is invalid, naming it («item N: …»). */
+	async addItems(items: readonly ArchItemIn[], opId: string = archOpId("items")): Promise<void> {
 		if (items.length === 0) return;
 		const body = items.map((it) => ({
 			item_key: it.itemKey,
 			kind: it.kind,
 			title: it.title,
 			summary: it.summary,
-			primary_url: it.primaryUrl,
+			...(it.primaryUrl !== "" ? { primary_url: it.primaryUrl } : {}),
 			source_id: it.sourceId,
 			social_score: it.socialScore,
 			score: Math.round(Math.min(100, Math.max(0, it.score))),
 			seen_at: new Date(it.seenAt).toISOString(),
 		}));
-		answer(await this.call(ARCH_TOOLS.itemsAdd, { machine_id: this.id(), items: body }));
+		answer(await this.call(ARCH_TOOLS.itemsAdd, { machine_id: this.id(), items: body, op_id: opId }));
 	}
 
 	async telegramSearch(query: string): Promise<TelegramChannel[]> {

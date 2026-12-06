@@ -36,7 +36,7 @@ function setup(plan: JevPlan) {
 		jev: { fetch: jev.fetch },
 		now: () => now,
 	});
-	const reading = (over: Partial<ArchReading>): ArchReading => ({ reader: true, keywords: [], sources: [], candidates: [], ...over });
+	const reading = (over: Partial<ArchReading>): ArchReading => ({ reader: true, keywords: [], sources: [], candidates: [], known: [], ...over });
 	return { server, jev, decisions, reading, later: (ms: number) => (now += ms) };
 }
 

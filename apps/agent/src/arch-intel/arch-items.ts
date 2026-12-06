@@ -9,7 +9,12 @@ import { cleanText, cut } from "./arch-text.ts";
 
 /** Longest summary sent: the article's first words. */
 export const SUMMARY_MAX = 400;
-export const TITLE_MAX = 300;
+/** Longest title Chat keeps (kb_arch_items_add). */
+export const TITLE_MAX = 200;
+/** Longest title made of a text's first words, when the item has no title of its own. */
+const FALLBACK_TITLE_WORDS = 80;
+/** The title of an item with neither a title nor words to make one of. */
+export const UNTITLED = "Bài không có tiêu đề";
 
 /** What a look made of one article or post (kept or not), by item key. */
 export interface Judged {
@@ -32,11 +37,27 @@ export interface ArchItem extends Judged {
 
 /** The summary of an article: its first ~SUMMARY_MAX characters, cleaned, cut at a word when one is near. */
 export function summaryOf(text: string): string {
-	const flat = cleanText(text).replace(/\s+/g, " ");
-	if ([...flat].length <= SUMMARY_MAX) return flat;
-	const head = cut(flat, SUMMARY_MAX).slice(0, -1);
+	return cutAtWord(cleanText(text).replace(/\s+/g, " "), SUMMARY_MAX);
+}
+
+/** Cut at a word when one is near the end, with an ellipsis when cut. */
+function cutAtWord(flat: string, max: number): string {
+	if ([...flat].length <= max) return flat;
+	const head = cut(flat, max).slice(0, -1);
 	const space = head.lastIndexOf(" ");
-	return `${space > SUMMARY_MAX * 0.75 ? head.slice(0, space) : head}…`;
+	return `${space > max * 0.75 ? head.slice(0, space) : head}…`;
+}
+
+/**
+ * An item's title as Chat takes it: one line of at most TITLE_MAX characters; when the article or post gave
+ * none (a post of links only, an article that could not be fetched), the first words of `text`, else UNTITLED.
+ */
+export function titleOf(title: string, text: string): string {
+	const line = (v: string) => cleanText(v).replace(/\s+/g, " ").trim();
+	const own = line(title);
+	if (own !== "") return cutAtWord(own, TITLE_MAX);
+	const words = line(text);
+	return words !== "" ? cutAtWord(words, FALLBACK_TITLE_WORDS) : UNTITLED;
 }
 
 export class ArchLook {
@@ -56,7 +77,7 @@ export class ArchLook {
 	add(itemKey: string, sourceId: number, seenAt: number, j: Judged): boolean {
 		const k = `${itemKey}:${sourceId}`;
 		if (this.items.has(k)) return false;
-		this.items.set(k, { ...j, itemKey, sourceId, seenAt, title: cut(j.title, TITLE_MAX), summary: j.summary });
+		this.items.set(k, { ...j, itemKey, sourceId, seenAt, title: titleOf(j.title, j.summary), summary: j.summary });
 		return true;
 	}
 

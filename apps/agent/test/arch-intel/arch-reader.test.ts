@@ -191,16 +191,80 @@ describe("ArchReader", () => {
 		expect(s.server.reports.at(-1)?.[0]?.cursor).toBe("1");
 	});
 
-	test("a report Chat did not take goes with the next look", async () => {
+	test("a report Chat did not take is sent again as it was, with its operation id, before the next look", async () => {
 		const s = setup();
 		s.server.sources = [telegramSource(1, CHAT_A, { cursor: "0" })];
 		s.chats.put(CHAT_A, { seq: 1, text: CODE_MODE_POST });
 		s.server.failReports = true;
 		await s.reader.tick();
 		expect(s.server.reports).toEqual([]);
+		// Still out of reach: nothing is read meanwhile.
+		const reads = s.server.reads;
+		await s.reader.tick();
+		expect(s.server.reads).toBe(reads);
 		s.server.failReports = false;
 		await s.reader.tick();
-		expect(s.server.reports.at(-1)).toEqual([{ id: 1, cursor: "1", seenAdd: 1, keptAdd: 1, readState: "ok" }]);
+		expect(s.server.reports[0]).toEqual([{ id: 1, cursor: "1", seenAdd: 1, keptAdd: 1, readState: "ok" }]);
+		expect(s.server.reportOps[0]).toMatch(/^tunelo:arch-look-/);
+		expect(new Set(s.server.reportOps.slice(0, 3)).size).toBe(1);
+		expect(s.server.reports.at(-1)).toEqual([{ id: 1, cursor: "1", seenAdd: 0, keptAdd: 0, readState: "ok" }]);
 		expect(s.jev.bodies).toHaveLength(1);
+	});
+
+	test("a report whose answer was lost counts once", async () => {
+		const s = setup();
+		s.server.sources = [telegramSource(1, CHAT_A, { cursor: "0" })];
+		s.chats.put(CHAT_A, { seq: 1, text: CODE_MODE_POST }, { seq: 2, text: CODE_MODE_POST.replace("code-mode", "code-mode-2") });
+		s.server.loseReportAnswers = true;
+		await s.reader.tick();
+		s.server.loseReportAnswers = false;
+		await s.reader.tick();
+		expect(s.server.reportOps[1]).toBe(s.server.reportOps[0]);
+		expect(s.server.sources[0]?.seen).toBe(2);
+		expect(s.server.reports).toHaveLength(2);
+	});
+
+	test("posts without an article link are kept; one of links only takes its first words as title", async () => {
+		const s = setup({ jev: () => ({ probs: PATTERN }) });
+		s.server.sources = [telegramSource(1, CHAT_A, { cursor: "0" })];
+		const words = "Connection pool sizing: tại sao 10 kết nối nhanh hơn 100. ".repeat(10);
+		s.chats.put(CHAT_A, { seq: 1, text: words }, { seq: 2, text: "https://t.me/somechannel/12" });
+		await s.reader.tick();
+		const items = s.server.allItems();
+		expect(items.map((i) => i.primaryUrl)).toEqual(["", ""]);
+		expect(items[0]?.title.startsWith("Connection pool sizing")).toBe(true);
+		expect([...(items[0]?.title ?? "")].length).toBeLessThanOrEqual(200);
+		// No line without links: the title is the post's first words.
+		expect(items[1]?.title).toBe("https://t.me/somechannel/12");
+		expect(s.server.reports.at(-1)?.[0]).toMatchObject({ cursor: "2", readState: "ok" });
+	});
+
+	test("a long article title is cut to what Chat keeps", async () => {
+		const s = setup();
+		s.server.sources = [telegramSource(1, CHAT_A, { cursor: "0" })];
+		s.deps.fetchArticle = async () => ({ ...ARTICLE, title: `Code Mode ${"and more words ".repeat(40)}` });
+		s.chats.put(CHAT_A, { seq: 1, text: CODE_MODE_POST });
+		await s.reader.tick();
+		const title = s.server.allItems()[0]?.title ?? "";
+		expect([...title].length).toBeLessThanOrEqual(200);
+		expect(title.endsWith("…")).toBe(true);
+	});
+
+	test("an item Chat refuses is left out and the source moves on", async () => {
+		const s = setup({ jev: () => ({ probs: PATTERN }) });
+		s.server.sources = [telegramSource(1, CHAT_A, { cursor: "0" })];
+		s.chats.put(CHAT_A, { seq: 1, text: "First post about connection pools and their sizing." }, { seq: 2, text: "Second post about rate limits at the edge." });
+		await s.reader.tick();
+		const keys = s.server.allItems().map((i) => i.itemKey);
+		expect(keys).toHaveLength(2);
+		// Read again from the start, the server now refuses the first item: only the second is taken, and the position moves.
+		const s2 = setup({ jev: () => ({ probs: PATTERN }) });
+		s2.server.sources = [telegramSource(1, CHAT_A, { cursor: "0" })];
+		s2.chats.put(CHAT_A, { seq: 1, text: "First post about connection pools and their sizing." }, { seq: 2, text: "Second post about rate limits at the edge." });
+		s2.server.refuseKeys.add(keys[0] as string);
+		await s2.reader.tick();
+		expect(s2.server.allItems().map((i) => i.itemKey)).toEqual([keys[1]]);
+		expect(s2.server.reports.at(-1)?.[0]).toMatchObject({ cursor: "2", readState: "ok" });
+		expect(s2.logs.some((l) => l.includes("left out"))).toBe(true);
 	});
 });
