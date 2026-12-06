@@ -65,7 +65,7 @@ function setup(opts: { capture?: (args: Record<string, unknown>) => CaptureCallR
 }
 
 describe("SessionDistiller", () => {
-	test("captures a few quiet recent sessions a turn, oldest first, each once, with its origin", async () => {
+	test("the look back takes every due session in one turn, oldest first, each once, with its origin; then a few a turn", async () => {
 		const s = setup();
 		s.session("a", 5 * HOUR);
 		s.session("b", 4 * HOUR);
@@ -73,12 +73,13 @@ describe("SessionDistiller", () => {
 		s.session("d", 2 * HOUR);
 		s.session("busy", 10 * 60_000);
 		s.session("old", 20 * 24 * HOUR);
-		expect(await s.distiller.tick()).toBe(3);
-		expect(s.calls.map((c) => c.origin_ref)).toEqual(["claude:a", "claude:b", "claude:c"]);
-		expect(s.calls[0]).toMatchObject({ tool: "capture_note", origin: "ai_session", ai_model: "sonnet", confidence: 0.8, op_id: "distill:claude:a", lang: "vi" });
-		expect(await s.distiller.tick()).toBe(1);
+		expect(await s.distiller.tick()).toBe(4);
 		expect(s.calls.map((c) => c.origin_ref)).toEqual(["claude:a", "claude:b", "claude:c", "claude:d"]);
+		expect(s.calls[0]).toMatchObject({ tool: "capture_note", origin: "ai_session", ai_model: "sonnet", confidence: 0.8, op_id: "distill:claude:a", lang: "vi" });
 		expect(await s.distiller.tick()).toBe(0);
+		for (const id of ["e", "f", "g", "h"]) s.session(id, 2 * HOUR);
+		expect(await s.distiller.tick()).toBe(3);
+		expect(await s.distiller.tick()).toBe(1);
 	});
 
 	test("waits when Chat takes no capture for now, and goes on later", async () => {

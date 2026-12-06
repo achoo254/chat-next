@@ -45,7 +45,7 @@ việc thu tự động hằng ngày, luật đó nghĩa là không thu được
 
 - Máy chủ vẫn không chạy AI: việc đọc nguồn, quyết định có đáng thành bài không và viết bài đều trên máy tunelo (các phase sau của plan).
   Bộ thu đầu tiên là bộ chưng cất phiên (`apps/agent/src/kb/session-distill*.ts`): mỗi 10 phút, mỗi máy đọc tối đa 3 phiên Claude
-  Code/Codex của chính nó đã nghỉ 30 phút và viết trong 3 ngày gần nhất (lần đầu trên mỗi máy xét lùi 14 ngày, chủ chốt 06/12) (chỉ lời người dùng và AI, không kết quả công cụ), bỏ phiên ở
+  Code/Codex của chính nó đã nghỉ 30 phút và viết trong 3 ngày gần nhất (lần đầu trên mỗi máy xét lùi 14 ngày trong một lượt, 1 phút sau khi tunelo khởi động; chủ chốt 06/12) (chỉ lời người dùng và AI, không kết quả công cụ), bỏ phiên ở
   thư mục nhạy cảm hay thư mục home, phiên Chat/Advisor/tắt nhớ/có tin người khác của tunelo, phiên điều tra tấn công; Claude nhẹ chấm, Claude
   chuẩn viết; `op_id` lấy từ mã phiên. `capture_note` là công cụ nội bộ của nhóm `kb`, không bao giờ trong `allowedTools`. Tắt trên một
   máy bằng `kbDistill: false` trong cấu hình máy; tắt cho mọi máy bằng cách ẩn «AI ghi» với AI. Thử trước bằng `tunelo distill-preview`.

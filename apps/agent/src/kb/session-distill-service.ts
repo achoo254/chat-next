@@ -19,6 +19,8 @@ import { type DistillAI, distillSession, originOf, skipReason } from "./session-
 import { findSessions, readTranscript, type SessionRef, tuneloKeptSessions } from "./session-transcripts.ts";
 
 export const DISTILL_POLL_MS = 10 * 60_000;
+/** The first turn after the service starts: soon, not a whole poll later. */
+export const DISTILL_FIRST_MS = 60_000;
 export const DISTILL_IDLE_MS = 30 * 60_000;
 /** Sessions last written longer ago are not looked at: turning the distiller on does not go through the whole history. */
 export const DISTILL_WINDOW_MS = 3 * 86_400_000;
@@ -27,7 +29,7 @@ export const DISTILL_WINDOW_MS = 3 * 86_400_000;
  * last two weeks are distilled too; once none is left there, the state records it and the window is back to three days.
  */
 export const DISTILL_BACKFILL_MS = 14 * 86_400_000;
-/** Sessions distilled per turn at most: the machine's Claude usage stays small. */
+/** Sessions distilled per turn at most once the look back is done: the machine's Claude usage stays small. The look back itself goes through all its sessions in one turn (Chat's daily cap still holds). */
 export const DISTILL_PER_TURN = 3;
 /** Session ids remembered as handled at most (the oldest go first). */
 const DONE_KEPT = 2_000;
@@ -77,6 +79,7 @@ export class SessionDistiller {
 		if (this.timer) return;
 		this.timer = setInterval(() => void this.tick(), DISTILL_POLL_MS);
 		this.timer.unref();
+		setTimeout(() => void this.tick(), DISTILL_FIRST_MS).unref();
 	}
 
 	stop(): void {
@@ -119,7 +122,7 @@ export class SessionDistiller {
 		try {
 			const now = (this.deps.now ?? Date.now)();
 			const state = this.load();
-			const due = this.due(state, now).slice(0, DISTILL_PER_TURN);
+			const due = this.due(state, now).slice(0, state.backfilled === true ? DISTILL_PER_TURN : Number.POSITIVE_INFINITY);
 			if (due.length === 0) {
 				// Nothing left even two weeks back: the look back is done for good on this machine.
 				if (state.backfilled !== true) {
