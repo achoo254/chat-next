@@ -3,7 +3,7 @@
 // message, or that memory is off for it; and the MCP host refuses the
 // memory tools of a session opened with memory off.
 import { afterEach, describe, expect, test } from "vitest";
-import type { MemoryIndex } from "../src/core/chat-memory.ts";
+import { KNOWLEDGE_RULE, type MemoryIndex, withMemory } from "../src/core/chat-memory.ts";
 import type { AppName } from "../src/identity/session.ts";
 import { McpHost } from "../src/mcp/mcp-host.ts";
 import { RemoteProxy } from "../src/mcp/remote-proxy.ts";
@@ -57,12 +57,13 @@ describe("a chat session's memory", () => {
 		expect(s.core.memoryOff(thread.id)).toBe(true);
 	});
 
-	test("goes on without memory when the Knowledge Base cannot answer", async () => {
+	test("goes on without memory when the Knowledge Base cannot answer, keeping the rule of looking things up", async () => {
 		const s = setup(async () => {
 			throw new Error("offline");
 		});
 		await s.open();
-		expect(s.provider.log.sent[0]).toBe(FIRST);
+		expect(s.provider.log.sent[0]).toBe(withMemory(FIRST, KNOWLEDGE_RULE));
+		expect(s.provider.log.sent[0]).not.toContain("<memory_index>");
 	});
 
 	test("turns memory off for good when a device asks for the chat's session again with it off, and reports it", async () => {
