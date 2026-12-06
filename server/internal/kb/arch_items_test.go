@@ -73,6 +73,29 @@ func TestArchItemsMergeOnKey(t *testing.T) {
 	}
 }
 
+// The source that brought an item, read anew, rewrites its title and summary;
+// nothing else changes.
+func TestArchItemsFirstSourceRewritesTexts(t *testing.T) {
+	ctx := context.Background()
+	f, pc, _ := archOpen(t)
+	me := Viewer{f.owner}
+	src := f.archTrialSources(pc, "first_src")
+	first := archItem("retitle-01", src[0], "")
+	first.Title = "Good morning people"
+	if _, err := f.svc.AddArchItems(ctx, me, pc, []ArchItemInput{first}, ""); err != nil {
+		t.Fatal(err)
+	}
+	again := first
+	again.Title, again.Summary = "Why we chose a queue", "Bài viết lại."
+	if _, err := f.svc.AddArchItems(ctx, me, pc, []ArchItemInput{again}, ""); err != nil {
+		t.Fatal(err)
+	}
+	items, err := f.svc.ListArchItems(ctx, me, ArchItemFilter{})
+	if err != nil || len(items) != 1 || items[0].Title != "Why we chose a queue" || items[0].Summary != "Bài viết lại." || items[0].SourceCount != 1 {
+		t.Fatalf("rewritten %+v %v", items, err)
+	}
+}
+
 func TestArchItemsPerOwnerAndRead(t *testing.T) {
 	ctx := context.Background()
 	f, pc, _ := archOpen(t)

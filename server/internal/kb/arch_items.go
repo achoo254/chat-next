@@ -283,8 +283,10 @@ func (s *Service) AddArchItems(ctx context.Context, v Viewer, machineID int64, i
 					source_ids, source_count, social_score, score, first_seen_at, last_seen_at, created_at)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, ARRAY[$8::bigint], 1, $9, $10, $11, $11, $12)
 				ON CONFLICT (owner_id, item_key) DO UPDATE SET
-					title_sealed = coalesce($15, i.title_sealed),
-					summary_sealed = coalesce($16, i.summary_sealed),
+					-- The source that brought the item, sending its post again (read anew),
+					-- rewrites the texts; another source's copy of the same article keeps them.
+					title_sealed = CASE WHEN $8::bigint = i.source_ids[1] THEN excluded.title_sealed ELSE coalesce($15, i.title_sealed) END,
+					summary_sealed = CASE WHEN $8::bigint = i.source_ids[1] THEN excluded.summary_sealed ELSE coalesce($16, i.summary_sealed) END,
 					source_ids = CASE WHEN $8::bigint = ANY(i.source_ids) OR cardinality(i.source_ids) >= $13
 						THEN i.source_ids ELSE i.source_ids || $8::bigint END,
 					source_count = CASE WHEN $8::bigint = ANY(i.source_ids) OR cardinality(i.source_ids) >= $13
