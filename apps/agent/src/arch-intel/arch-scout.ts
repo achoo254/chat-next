@@ -56,6 +56,8 @@ export const ARCH_SCOUT_EVERY_MS = 24 * 60 * 60_000;
 export const ARCH_SCOUT_RETRY_MS = 60 * 60_000;
 /** How often the scout checks whether a day has passed. */
 const SCOUT_CHECK_MS = 60 * 60_000;
+/** How soon after the service starts the scout first looks whether its day's run is due. */
+const SCOUT_FIRST_LOOK_MS = 2 * 60_000;
 export const ARCH_SAMPLE_POSTS = 20;
 /** Fewer readable posts than this: the channel is not scored. */
 export const ARCH_SAMPLE_MIN = 5;
@@ -198,6 +200,7 @@ export function channelScore(n: number, kept: number, original: number, matched:
 
 export class ArchScout {
 	private timer: ReturnType<typeof setInterval> | undefined;
+	private firstLook: ReturnType<typeof setTimeout> | undefined;
 	private running: Promise<void> | undefined;
 	private readonly stopper = new AbortController();
 	private readonly now: () => number;
@@ -213,11 +216,17 @@ export class ArchScout {
 		if (this.timer || every <= 0) return;
 		this.timer = setInterval(() => void this.tick(), every);
 		this.timer.unref?.();
+		// A look soon after the service starts, so restarts (updates) do not keep
+		// pushing the day's run back by a whole check interval.
+		this.firstLook = setTimeout(() => void this.tick(), Math.min(every, SCOUT_FIRST_LOOK_MS));
+		this.firstLook.unref?.();
 	}
 
 	stop(): void {
 		if (this.timer) clearInterval(this.timer);
+		if (this.firstLook) clearTimeout(this.firstLook);
 		this.timer = undefined;
+		this.firstLook = undefined;
 		this.stopper.abort();
 	}
 

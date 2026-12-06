@@ -6,7 +6,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { ArchJevBudget } from "../../src/arch-intel/arch-score.ts";
 import { ARCH_SCOUT_EVERY_MS, ARCH_SCOUT_RETRY_MS, ARCH_SCOUT_MAX_SAMPLED, ARCH_SCOUT_MAX_TELEGRAM_CALLS, ArchMentions, ArchScout, channelScore, sampleReason } from "../../src/arch-intel/arch-scout.ts";
 import { FakeArchServer, fakeJev, NONE, PATTERN, telegramSource } from "./arch-fakes.ts";
@@ -21,7 +21,7 @@ function setup() {
 	let now = Date.UTC(2026, 11, 5);
 	const sleeps: number[] = [];
 	const mentions = new ArchMentions();
-	const scout = new ArchScout({
+	const deps: ConstructorParameters<typeof ArchScout>[0] = {
 		dataDir: mkdtempSync(join(tmpdir(), "arch-scout-")),
 		remote: server,
 		enabled: () => true,
@@ -41,8 +41,9 @@ function setup() {
 			now += ms;
 		},
 		checkMs: 0,
-	});
-	return { server, jev, scout, mentions, sleeps, later: (ms: number) => (now += ms) };
+	};
+	const scout = new ArchScout(deps);
+	return { server, jev, scout, deps, mentions, sleeps, later: (ms: number) => (now += ms) };
 }
 
 describe("score and reason", () => {
@@ -179,6 +180,22 @@ describe("ArchScout", () => {
 		s.later(ARCH_SCOUT_RETRY_MS);
 		await s.scout.tick();
 		expect(s.server.searches).toHaveLength(2);
+	});
+
+	test("looks soon after it starts, not a whole check interval later", async () => {
+		vi.useFakeTimers();
+		try {
+			const s = setup();
+			const scout = new ArchScout({ ...s.deps, checkMs: 60 * 60_000 });
+			scout.start();
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(s.server.searches).toEqual([]);
+			await vi.advanceTimersByTimeAsync(2 * 60_000);
+			expect(s.server.searches).toEqual(["system design"]);
+			scout.stop();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	test("runs once a day, only on the reader", async () => {
