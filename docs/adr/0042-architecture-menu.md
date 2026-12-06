@@ -76,7 +76,9 @@ nguồn thay đổi liên tục nên cần một job tự tìm nguồn mới. Ch
 - **Khoá Bluesky chỉ ở trên máy.** App password Bluesky (cùng handle) niêm bằng kho khoá của máy trong `arch-credentials.json`
   (0600) của thư mục cấu hình tunelo, không bao giờ gửi lên máy chủ, không vào log hay lệnh gọi MCP; đặt bằng
   `tunelo arch-credentials set bluesky` (hỏi trong terminal, mật khẩu không hiện; không có terminal thì đọc handle ở dòng 1, app
-  password ở dòng 2 của stdin), xoá bằng `clear bluesky`, xem bằng `status`. Thiếu khoá thì nguồn Bluesky báo `read_state = error`,
+  password ở dòng 2 của stdin), xoá bằng `clear bluesky`, xem bằng `status`. Khi dịch vụ tunelo đang chạy, lệnh nhờ dịch vụ niêm và
+  ghi qua kênh điều khiển cục bộ (dịch vụ ở trong phiên người dùng nên mở được kho khoá; lệnh qua ssh trên macOS thì không mở được
+  login Keychain), câu trả lời chỉ là thông báo cố định và đã/chưa đặt; không có dịch vụ thì lệnh tự niêm. Thiếu khoá thì nguồn Bluesky báo `read_state = error`,
   `error = no_credentials` và máy không hỏi Bluesky; Cố vấn không bỏ nguồn thử vì lý do đó.
 - **Job tìm nguồn trên mạng mở.** Máy đếm (trên đĩa, `arch-scout-refs.json`, cửa sổ 14 ngày) tên miền bài gốc, repo GitHub, tài khoản
   Bluesky và subreddit mà tin được giữ trỏ tới; đủ 3 lần thì thành ứng viên: tên miền thì tìm `<link rel="alternate">` RSS/Atom ở

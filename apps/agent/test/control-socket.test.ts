@@ -150,6 +150,10 @@ describe("control socket", () => {
         "POST /local-forward/blocked",
         "POST /mcp/call",
         "POST /mcp/tools",
+        // Covered by test/commands/arch-credentials-service.test.ts.
+        "GET /arch-credentials",
+        "POST /arch-credentials/clear",
+        "POST /arch-credentials/set",
         // Covered by test/observatory/observatory-control-routes.test.ts.
         "GET /observatory/status",
         // Covered by test/observatory/observatory-ci-cli.test.ts.

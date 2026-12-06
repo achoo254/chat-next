@@ -16,6 +16,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { type IncomingMessage, type ServerResponse, createServer, request } from "node:http";
 import { join } from "node:path";
 import { z } from "zod";
+import { ARCH_CREDENTIAL_ROUTES } from "./commands/arch-credentials-routes.ts";
 import { applyHanhtrinhAccess, hanhtrinhAccessInput } from "./commands/hanhtrinh-access.ts";
 import { OBSERVATORY_CONTROL_ROUTES } from "./commands/observatory-control-routes.ts";
 import { hanhtrinhAccessOf } from "./config.ts";
@@ -236,6 +237,8 @@ export const CONTROL_ROUTES: Readonly<Record<string, Route>> = {
   ...OBSERVATORY_THRESHOLD_ROUTES,
   /** `tunelo observatory ci <on|off>`: the CI watcher's switch. */
   ...OBSERVATORY_CI_ROUTES,
+  /** `tunelo arch-credentials …`: the service seals the Architecture reader's credentials; answers never hold a value. */
+  ...ARCH_CREDENTIAL_ROUTES,
 };
 
 /** Commands that answer with a stream of JSON lines while the caller stays connected. */

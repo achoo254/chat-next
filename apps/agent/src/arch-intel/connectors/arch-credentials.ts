@@ -7,7 +7,9 @@
  * name). They are never sent to Chat, never logged, and hidden from every
  * output of this process from the moment they are opened (rememberSecret).
  * Only the person at the machine sets them (`tunelo arch-credentials`); the
- * service only reads the file.
+ * command asks the running service to seal and write them when it answers
+ * (commands/arch-credentials-routes.ts), since only a process in the user's
+ * session may reach the key store (the macOS login Keychain over ssh).
  */
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -89,8 +91,16 @@ export class ArchCredentialStore {
 	private read(): StoreFile["entries"] {
 		const file = this.file();
 		if (!existsSync(file)) return {};
-		const raw = JSON.parse(readFileSync(file, "utf8")) as Partial<StoreFile> | null;
-		if (raw?.version !== 1 || typeof raw.entries !== "object" || raw.entries === null) throw new Error(`${ARCH_CREDENTIALS_FILE} is damaged; nothing was changed`);
+		const damaged = new CredentialError(`${ARCH_CREDENTIALS_FILE} is damaged; nothing was changed`);
+		const text = readFileSync(file, "utf8");
+		let raw: Partial<StoreFile> | null;
+		try {
+			raw = JSON.parse(text) as Partial<StoreFile> | null;
+		} catch {
+			// The parser's message may quote the file; the refusal stays fixed.
+			throw damaged;
+		}
+		if (raw?.version !== 1 || typeof raw.entries !== "object" || raw.entries === null) throw damaged;
 		const out: StoreFile["entries"] = {};
 		for (const name of CREDENTIAL_NAMES) {
 			const e = (raw.entries as Record<string, unknown>)[name] as Partial<Entry> | undefined;

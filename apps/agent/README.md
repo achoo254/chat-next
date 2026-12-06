@@ -440,6 +440,10 @@ tunelo arch-credentials clear bluesky
 ```
 
 Giá trị không bao giờ nhận qua tham số dòng lệnh và không được in ra; dịch vụ đọc lại file trước mỗi lượt nên không cần khởi động lại.
+Khi dịch vụ tunelo đang chạy, lệnh gửi `set`/`clear`/`status` qua kênh điều khiển cục bộ (`GET /arch-credentials`,
+`POST /arch-credentials/set|clear`) và dịch vụ niêm, ghi, đọc trạng thái trong cùng file: dịch vụ chạy trong phiên của người dùng
+nên luôn mở được kho khoá, còn lệnh gõ qua ssh trên macOS thì không mở được login Keychain. Dịch vụ chỉ trả thông báo cố định và
+đã/chưa đặt, không bao giờ trả giá trị. Không có dịch vụ thì lệnh tự niêm như trước.
 
 ## Dự án (2.0.7)
 
