@@ -6,6 +6,7 @@
 // module that holds them.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { KbArchSourceKind } from "@achoo254/chat-proto/kb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemorySqlFactory } from "../../../../packages/core/test/support/node-sql.ts";
 import { App } from "../../src/app.tsx";
@@ -61,7 +62,9 @@ function item(fields: Partial<KbArchItem> & Pick<KbArchItem, "id">): KbArchItem 
 		unreadable: false,
 		primaryUrl: `https://blog.example/post-${fields.id}`,
 		primaryHost: "blog.example",
+		sourceIds: [],
 		sourceCount: 1,
+		socialScore: 0,
 		score: 70,
 		firstSeenAt: FAKE_NOW - 7200,
 		lastSeenAt: FAKE_NOW - 3600,
@@ -78,9 +81,10 @@ afterEach(() => {
 	window.localStorage.clear();
 });
 
-function open(path: string): ChatFixture {
+function open(path: string, setup: (kb: FakeKb) => void = () => undefined): ChatFixture {
 	const fixture = new ChatFixture();
 	const kb = new FakeKb();
+	setup(kb);
 	kb.selfId = fixture.selfId;
 	const metrics = new FakeMetrics();
 	window.localStorage.setItem(`kb:access:${fixture.selfId}`, "rw");
@@ -156,6 +160,26 @@ describe("the «Kiến trúc» screen", () => {
 		await userEvent.click(link);
 		await waitFor(() => expect(arch.calls).toContain("read:3"), LONG);
 		await waitFor(() => expect(rows[0]?.textContent).not.toContain("Chưa đọc"), LONG);
+	});
+
+	it("shows the community score only when there is one, and the kinds of the item's sources", async () => {
+		arch.items = [item({ id: 2, title: "Loved", socialScore: 245, sourceIds: [11, 12, 13] }), item({ id: 1, title: "Quiet", socialScore: 0, sourceIds: [99] })];
+		open("/architecture", (kb) => {
+			kb.archSources = [
+				{ id: 11n, kind: KbArchSourceKind.REDDIT_SUB, ref: "golang" },
+				{ id: 12n, kind: KbArchSourceKind.TELEGRAM, ref: "arch_channel" },
+				{ id: 13n, kind: KbArchSourceKind.REDDIT_SUB, ref: "experienceddevs" },
+			];
+		});
+		const list = await screen.findByRole("list", { name: "Tin" }, LONG);
+		const [loved, quiet] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
+		const score = within(loved).getByText("▲ 245");
+		expect(score.getAttribute("title")).toContain("Điểm cộng đồng");
+		expect(quiet.textContent).not.toContain("▲");
+		await waitFor(() => expect(within(loved).getByText("Reddit")).toBeTruthy(), LONG);
+		expect(within(loved).getAllByText("Reddit")).toHaveLength(1);
+		expect(within(loved).getByText("Telegram")).toBeTruthy();
+		expect(within(quiet).queryByText("Reddit")).toBeNull();
 	});
 
 	it("filters by kind and unread, and marks everything read", async () => {
