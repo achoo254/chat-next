@@ -153,8 +153,16 @@ export interface ToolGroup {
 const KB_WRITE_TOOLS = ["save_note", "update_note", "save_message", "set_tags", "move_to_collection", "trash", "restore", "memory_apply"] as const;
 
 /** The Architecture tools the reader and the source scout call themselves (arch-intel/arch-remote.ts): reads, then writes. */
-const ARCH_READ_TOOLS = ["arch_reading", "arch_telegram_search", "arch_telegram_similar", "arch_telegram_sample", "arch_items_to_translate"] as const;
-const ARCH_WRITE_TOOLS = ["arch_report", "arch_candidates_add", "arch_decide", "arch_items_add", "arch_items_translate"] as const;
+const ARCH_READ_TOOLS = [
+	"arch_reading",
+	"arch_telegram_search",
+	"arch_telegram_similar",
+	"arch_telegram_sample",
+	"arch_items_to_translate",
+	"arch_items_recent",
+	"arch_notes_current",
+] as const;
+const ARCH_WRITE_TOOLS = ["arch_report", "arch_candidates_add", "arch_decide", "arch_items_add", "arch_items_translate", "arch_notes_save"] as const;
 
 export const TOOL_GROUPS: readonly ToolGroup[] = [
 	{
