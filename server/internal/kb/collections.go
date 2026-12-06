@@ -2,6 +2,7 @@ package kb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -206,4 +207,50 @@ func (s *Service) ListCollections(ctx context.Context, v Viewer) ([]Collection, 
 		return rows.Err()
 	})
 	return out, err
+}
+
+// ErrNotEmpty: a collection still holds documents or collections, so it
+// cannot be deleted.
+var ErrNotEmpty = errors.New("kb: collection not empty")
+
+// DeleteCollection deletes v's collection once it is empty: no
+// sub-collection and no document outside the trash. Documents in the trash
+// that were in it lose their collection and come back at the top level when
+// restored (the foreign key sets it to null). The memory collection is never
+// deleted.
+func (s *Service) DeleteCollection(ctx context.Context, v Viewer, id string, opID string) error {
+	req := struct {
+		ID string `json:"id"`
+	}{id}
+	_, err := writeOnce(ctx, s, v, opID, "delete_collection", req, func(tx pgx.Tx) (struct{}, error) {
+		cid, err := s.ownCollection(ctx, tx, v, id)
+		if err != nil {
+			return struct{}{}, err
+		}
+		// Runs one at a time with moves of this owner's collections, so a
+		// collection cannot be moved under this one while it goes.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('kb:collections:' || $1::bigint::text, 0))`, v.UserID); err != nil {
+			return struct{}{}, fmt.Errorf("kb: delete collection: %w", err)
+		}
+		var purpose bool
+		var held bool
+		if err := tx.QueryRow(ctx, `
+			SELECT c.purpose IS NOT NULL,
+				EXISTS (SELECT 1 FROM kb.collections k WHERE k.parent_id = c.id)
+				OR EXISTS (SELECT 1 FROM kb.documents d WHERE d.collection_id = c.id AND d.deleted_at IS NULL)
+			FROM kb.collections c WHERE c.id = $1`, cid).Scan(&purpose, &held); err != nil {
+			return struct{}{}, fmt.Errorf("kb: delete collection: %w", err)
+		}
+		if purpose {
+			return struct{}{}, ErrForbidden
+		}
+		if held {
+			return struct{}{}, ErrNotEmpty
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM kb.collections WHERE id = $1`, cid); err != nil {
+			return struct{}{}, fmt.Errorf("kb: delete collection: %w", err)
+		}
+		return struct{}{}, nil
+	})
+	return err
 }

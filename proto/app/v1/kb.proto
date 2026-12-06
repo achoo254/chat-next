@@ -109,6 +109,12 @@ service KbService {
   // Puts a collection under another (empty: the top level) at a sort
   // position; never under itself or one of its own.
   rpc MoveKbCollection(MoveKbCollectionRequest) returns (MoveKbCollectionResponse);
+  // Deletes an empty collection of the user: no sub-collection and no
+  // document outside the trash. Documents in the trash that were in it come
+  // back at the top level when restored. The memory collection is never
+  // deleted. Errors: failed_precondition kb_collection_not_empty,
+  // permission_denied kb_forbidden (the memory collection).
+  rpc DeleteKbCollection(DeleteKbCollectionRequest) returns (DeleteKbCollectionResponse);
 
   // Moves a document to the trash for 30 days; its share links stop for
   // good.
@@ -604,6 +610,13 @@ message MoveKbCollectionRequest {
 message MoveKbCollectionResponse {
   KbCollection collection = 1;
 }
+
+message DeleteKbCollectionRequest {
+  string id = 1;
+  string op_id = 2;
+}
+
+message DeleteKbCollectionResponse {}
 
 message TrashKbDocumentRequest {
   string id = 1;

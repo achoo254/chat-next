@@ -211,6 +211,7 @@ const WORDS: Readonly<Record<string, KbErrorKind>> = {
 	kb_undo_used: "undo_used",
 	kb_undo_stale: "undo_stale",
 	kb_pdf_blocked: "pdf_blocked",
+	kb_collection_not_empty: "not_empty",
 };
 
 function wordKind(message: string): KbErrorKind | null {
@@ -355,6 +356,10 @@ function createKbClient(transport: Transport): KbApi {
 		setDocumentHidden: (id, hidden, opId) => call(async () => toDocument(required((await rpc.setKbDocumentHiddenFromAI({ id, hidden, opId })).document))),
 		setCollectionHidden: (id, hidden, opId) =>
 			call(async () => toCollection(required((await rpc.setKbCollectionHiddenFromAI({ id, hidden, opId })).collection))),
+		deleteCollection: (id, opId) =>
+			call(async () => {
+				await rpc.deleteKbCollection({ id, opId });
+			}),
 		saveFromMessage: (request) =>
 			call(async () =>
 				savedOf(

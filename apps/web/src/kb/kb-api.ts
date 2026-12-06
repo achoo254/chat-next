@@ -310,6 +310,7 @@ export type KbErrorKind =
 	| "undo_used"
 	| "undo_stale"
 	| "pdf_blocked"
+	| "not_empty"
 	| "network"
 	| "canceled"
 	| "other";
@@ -355,6 +356,8 @@ export interface KbApi {
 	purgeDocument(id: string, opId: string): Promise<void>;
 	setDocumentHidden(id: string, hidden: boolean, opId: string): Promise<KbDocument>;
 	setCollectionHidden(id: string, hidden: boolean, opId: string): Promise<KbCollection>;
+	/** Deletes an empty collection (not_empty while it holds documents or collections). */
+	deleteCollection(id: string, opId: string): Promise<void>;
 	saveFromMessage(request: SaveFromMessage): Promise<KbSaved>;
 	upload(request: UploadRequest): Promise<KbSaved>;
 	/** A short-lived URL of a file; `inline`, one the browser shows in place (a PDF checked safe only, pdf_blocked otherwise). */

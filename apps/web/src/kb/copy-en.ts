@@ -108,6 +108,11 @@ export const enKb: KbCopy = {
 		clear: "Clear selection",
 		moved: "Moved",
 		trashed: (n: number) => (n === 1 ? "Moved to trash" : `${n} documents moved to trash`),
+		delete: "Delete collection",
+		deleteTitle: (name: string) => `Delete the collection “${name}”?`,
+		deleteBody: "The collection is empty. It cannot be brought back; documents in the trash that were here return to the top level when restored.",
+		deleteKeep: "Keep",
+		deleted: "Collection deleted",
 	},
 	library: {
 		title: "Library",
@@ -696,5 +701,6 @@ export const enKb: KbCopy = {
 		noFile: "The message has no file stored in the chat.",
 		network: "Cannot reach the server. Check the network and try again.",
 		conflict: "The document was just edited elsewhere.",
+		notEmpty: "The collection still holds documents or sub-collections. Move them or put them in the trash first.",
 	},
 };

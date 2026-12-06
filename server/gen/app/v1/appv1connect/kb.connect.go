@@ -91,6 +91,9 @@ const (
 	// KbServiceMoveKbCollectionProcedure is the fully-qualified name of the KbService's
 	// MoveKbCollection RPC.
 	KbServiceMoveKbCollectionProcedure = "/app.v1.KbService/MoveKbCollection"
+	// KbServiceDeleteKbCollectionProcedure is the fully-qualified name of the KbService's
+	// DeleteKbCollection RPC.
+	KbServiceDeleteKbCollectionProcedure = "/app.v1.KbService/DeleteKbCollection"
 	// KbServiceTrashKbDocumentProcedure is the fully-qualified name of the KbService's TrashKbDocument
 	// RPC.
 	KbServiceTrashKbDocumentProcedure = "/app.v1.KbService/TrashKbDocument"
@@ -245,6 +248,12 @@ type KbServiceClient interface {
 	// Puts a collection under another (empty: the top level) at a sort
 	// position; never under itself or one of its own.
 	MoveKbCollection(context.Context, *connect.Request[v1.MoveKbCollectionRequest]) (*connect.Response[v1.MoveKbCollectionResponse], error)
+	// Deletes an empty collection of the user: no sub-collection and no
+	// document outside the trash. Documents in the trash that were in it come
+	// back at the top level when restored. The memory collection is never
+	// deleted. Errors: failed_precondition kb_collection_not_empty,
+	// permission_denied kb_forbidden (the memory collection).
+	DeleteKbCollection(context.Context, *connect.Request[v1.DeleteKbCollectionRequest]) (*connect.Response[v1.DeleteKbCollectionResponse], error)
 	// Moves a document to the trash for 30 days; its share links stop for
 	// good.
 	TrashKbDocument(context.Context, *connect.Request[v1.TrashKbDocumentRequest]) (*connect.Response[v1.TrashKbDocumentResponse], error)
@@ -514,6 +523,12 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("MoveKbCollection")),
 			connect.WithClientOptions(opts...),
 		),
+		deleteKbCollection: connect.NewClient[v1.DeleteKbCollectionRequest, v1.DeleteKbCollectionResponse](
+			httpClient,
+			baseURL+KbServiceDeleteKbCollectionProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("DeleteKbCollection")),
+			connect.WithClientOptions(opts...),
+		),
 		trashKbDocument: connect.NewClient[v1.TrashKbDocumentRequest, v1.TrashKbDocumentResponse](
 			httpClient,
 			baseURL+KbServiceTrashKbDocumentProcedure,
@@ -733,6 +748,7 @@ type kbServiceClient struct {
 	setKbPinned                 *connect.Client[v1.SetKbPinnedRequest, v1.SetKbPinnedResponse]
 	createKbCollection          *connect.Client[v1.CreateKbCollectionRequest, v1.CreateKbCollectionResponse]
 	moveKbCollection            *connect.Client[v1.MoveKbCollectionRequest, v1.MoveKbCollectionResponse]
+	deleteKbCollection          *connect.Client[v1.DeleteKbCollectionRequest, v1.DeleteKbCollectionResponse]
 	trashKbDocument             *connect.Client[v1.TrashKbDocumentRequest, v1.TrashKbDocumentResponse]
 	restoreKbDocument           *connect.Client[v1.RestoreKbDocumentRequest, v1.RestoreKbDocumentResponse]
 	purgeKbDocument             *connect.Client[v1.PurgeKbDocumentRequest, v1.PurgeKbDocumentResponse]
@@ -875,6 +891,11 @@ func (c *kbServiceClient) CreateKbCollection(ctx context.Context, req *connect.R
 // MoveKbCollection calls app.v1.KbService.MoveKbCollection.
 func (c *kbServiceClient) MoveKbCollection(ctx context.Context, req *connect.Request[v1.MoveKbCollectionRequest]) (*connect.Response[v1.MoveKbCollectionResponse], error) {
 	return c.moveKbCollection.CallUnary(ctx, req)
+}
+
+// DeleteKbCollection calls app.v1.KbService.DeleteKbCollection.
+func (c *kbServiceClient) DeleteKbCollection(ctx context.Context, req *connect.Request[v1.DeleteKbCollectionRequest]) (*connect.Response[v1.DeleteKbCollectionResponse], error) {
+	return c.deleteKbCollection.CallUnary(ctx, req)
 }
 
 // TrashKbDocument calls app.v1.KbService.TrashKbDocument.
@@ -1103,6 +1124,12 @@ type KbServiceHandler interface {
 	// Puts a collection under another (empty: the top level) at a sort
 	// position; never under itself or one of its own.
 	MoveKbCollection(context.Context, *connect.Request[v1.MoveKbCollectionRequest]) (*connect.Response[v1.MoveKbCollectionResponse], error)
+	// Deletes an empty collection of the user: no sub-collection and no
+	// document outside the trash. Documents in the trash that were in it come
+	// back at the top level when restored. The memory collection is never
+	// deleted. Errors: failed_precondition kb_collection_not_empty,
+	// permission_denied kb_forbidden (the memory collection).
+	DeleteKbCollection(context.Context, *connect.Request[v1.DeleteKbCollectionRequest]) (*connect.Response[v1.DeleteKbCollectionResponse], error)
 	// Moves a document to the trash for 30 days; its share links stop for
 	// good.
 	TrashKbDocument(context.Context, *connect.Request[v1.TrashKbDocumentRequest]) (*connect.Response[v1.TrashKbDocumentResponse], error)
@@ -1368,6 +1395,12 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("MoveKbCollection")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceDeleteKbCollectionHandler := connect.NewUnaryHandler(
+		KbServiceDeleteKbCollectionProcedure,
+		svc.DeleteKbCollection,
+		connect.WithSchema(kbServiceMethods.ByName("DeleteKbCollection")),
+		connect.WithHandlerOptions(opts...),
+	)
 	kbServiceTrashKbDocumentHandler := connect.NewUnaryHandler(
 		KbServiceTrashKbDocumentProcedure,
 		svc.TrashKbDocument,
@@ -1606,6 +1639,8 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceCreateKbCollectionHandler.ServeHTTP(w, r)
 		case KbServiceMoveKbCollectionProcedure:
 			kbServiceMoveKbCollectionHandler.ServeHTTP(w, r)
+		case KbServiceDeleteKbCollectionProcedure:
+			kbServiceDeleteKbCollectionHandler.ServeHTTP(w, r)
 		case KbServiceTrashKbDocumentProcedure:
 			kbServiceTrashKbDocumentHandler.ServeHTTP(w, r)
 		case KbServiceRestoreKbDocumentProcedure:
@@ -1765,6 +1800,10 @@ func (UnimplementedKbServiceHandler) CreateKbCollection(context.Context, *connec
 
 func (UnimplementedKbServiceHandler) MoveKbCollection(context.Context, *connect.Request[v1.MoveKbCollectionRequest]) (*connect.Response[v1.MoveKbCollectionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.MoveKbCollection is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) DeleteKbCollection(context.Context, *connect.Request[v1.DeleteKbCollectionRequest]) (*connect.Response[v1.DeleteKbCollectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.DeleteKbCollection is not implemented"))
 }
 
 func (UnimplementedKbServiceHandler) TrashKbDocument(context.Context, *connect.Request[v1.TrashKbDocumentRequest]) (*connect.Response[v1.TrashKbDocumentResponse], error) {
