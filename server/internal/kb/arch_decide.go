@@ -320,6 +320,13 @@ func (s *Service) RecordArchChannel(ctx context.Context, owner, sourceID int64, 
 					joined_by_feature = CASE WHEN chat_id IS NOT NULL THEN joined_by_feature OR $4 ELSE $4 END, error = NULL,
 					read_state = CASE WHEN read_state IN ('waiting_join', 'error') THEN 'ok' ELSE read_state END
 				WHERE owner_id = $1 AND id = $2 AND state IN ('trial', 'active')`, owner, sourceID, c.ChatID, c.ByFeature)
+			if err == nil && tag.RowsAffected() == 0 && c.ByFeature {
+				// Rejected or dropped while it was being joined for this feature:
+				// keep the channel noted so the housekeeping round leaves it, and
+				// asks again until it is left (retryArchLeaves).
+				tag, err = tx.Exec(ctx, `UPDATE kb.arch_sources SET chat_id = $3, joined_by_feature = true, leave_requested_at = NULL
+					WHERE owner_id = $1 AND id = $2 AND state IN ('rejected', 'dropped')`, owner, sourceID, c.ChatID)
+			}
 			if err == nil && tag.RowsAffected() == 0 {
 				// Rejected or dropped while it was being joined: nothing reads it.
 				var exists bool

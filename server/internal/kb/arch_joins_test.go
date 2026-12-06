@@ -26,12 +26,26 @@ func TestArchJoinOnlyOnApprovalAndLeaveOnlyWhatTheFeatureJoined(t *testing.T) {
 	if _, leaves := j.counts(); leaves != 0 {
 		t.Fatalf("left the owner's own channel: %+v", j.leaves)
 	}
-	// A channel joined after its source was dropped is not recorded: the joiner leaves it.
-	if err := f.svc.RecordArchChannel(ctx, f.owner, owners.ID, ArchChannel{ChatID: 7002, ByFeature: true}); err != ErrArchNotReading {
+	// The owner's own channel showing up late for a dropped source changes nothing.
+	if err := f.svc.RecordArchChannel(ctx, f.owner, owners.ID, ArchChannel{ChatID: 7002, ByFeature: false}); err != ErrArchNotReading {
 		t.Fatalf("join of a dropped source: %v", err)
 	}
 	if s := f.archSource(f.owner, "fake_owners"); s.ChatID == nil || *s.ChatID != 7001 {
 		t.Fatalf("dropped source changed %+v", s)
+	}
+	// A channel this feature joined after its source was dropped is noted,
+	// so the housekeeping round leaves it even when the joiner's own leave failed.
+	if err := f.svc.RecordArchChannel(ctx, f.owner, owners.ID, ArchChannel{ChatID: 7003, ByFeature: true}); err != nil {
+		t.Fatalf("late join for the feature: %v", err)
+	}
+	if s := f.archSource(f.owner, "fake_owners"); s.ChatID == nil || *s.ChatID != 7003 {
+		t.Fatalf("late join not noted %+v", s)
+	}
+	if n, err := f.svc.retryArchLeaves(ctx); err != nil || n != 1 {
+		t.Fatalf("late join not left: %d %v", n, err)
+	}
+	if _, leaves := j.counts(); leaves != 1 {
+		t.Fatalf("leaves %+v", j.leaves)
 	}
 }
 
