@@ -5,7 +5,7 @@
 import type { DialogView } from "@achoo254/chat-core";
 import { describe, expect, it } from "vitest";
 import type { KbIntelSource } from "../../src/kb/kb-intel-sources-api.ts";
-import { intelCandidates, intelProblem, intelRows, intelSourceInput, readerOptions } from "../../src/machines/intel-sources-model.ts";
+import { filterIntelRows, intelApps, intelCandidates, intelProblem, intelRows, intelSourceInput, NO_INTEL_FILTER, readerOptions } from "../../src/machines/intel-sources-model.ts";
 import type { MachineView } from "../../src/machines/use-machines.ts";
 
 const view = (fields: { id: number; type: "private" | "group" | "channel"; title?: string; app?: string; peer?: { id: number; name: string }; hidden?: boolean; left?: boolean }): DialogView =>
@@ -66,12 +66,38 @@ describe("the chats of Nguồn tình báo", () => {
 		expect(intelProblem(source({ chatId: 1, state: "noAi" }), true)).toBe("noAi");
 		expect(intelProblem(source({ chatId: 1, state: "error" }), true)).toBe("error");
 		expect(intelProblem(source({ chatId: 1, readAt: 0, seenSeq: null }), true)).toBe("waiting");
+		// Moved up with its position and not read since: no first read to wait for.
+		expect(intelProblem(source({ chatId: 1, readAt: 0, seenSeq: 1013 }), true)).toBeUndefined();
 		expect(intelProblem(source({ chatId: 1 }), true)).toBeUndefined();
 	});
 
 	it("turns a chat on with its title and app", () => {
 		const [channel] = intelCandidates([21], (id) => views.get(id));
 		expect(intelSourceInput(channel as NonNullable<typeof channel>)).toEqual({ chatId: 21, title: "Cyber Threat Intelligence Reports", app: "telegram" });
+	});
+});
+
+describe("filtering the chats of Nguồn tình báo", () => {
+	const candidate = (chatId: number, name: string, app: string) => ({ chatId, name, app, channel: false, hiddenFromAi: false });
+	const rows = [
+		{ candidate: candidate(1, "Cyber Threat Intelligence Reports - VN", "telegram"), source: source({ chatId: 1 }) },
+		{ candidate: candidate(2, "Rà soát dữ liệu an ninh mạng", "telegram"), source: undefined },
+		{ candidate: candidate(3, "Nhóm Phụ Huynh", "zalo"), source: undefined },
+	];
+	const ids = (r: ReturnType<typeof filterIntelRows>) => r.map((x) => x.candidate.chatId);
+
+	it("keeps every row without a filter, and finds names by words with accents aside", () => {
+		expect(ids(filterIntelRows(rows, NO_INTEL_FILTER))).toEqual([1, 2, 3]);
+		expect(ids(filterIntelRows(rows, { ...NO_INTEL_FILTER, query: "an ninh" }))).toEqual([2]);
+		expect(ids(filterIntelRows(rows, { ...NO_INTEL_FILTER, query: "du lieu  ra soat" }))).toEqual([2]);
+		expect(ids(filterIntelRows(rows, { ...NO_INTEL_FILTER, query: "khong co" }))).toEqual([]);
+	});
+
+	it("keeps only sources, only the others, or one app", () => {
+		expect(ids(filterIntelRows(rows, { ...NO_INTEL_FILTER, show: "on" }))).toEqual([1]);
+		expect(ids(filterIntelRows(rows, { ...NO_INTEL_FILTER, show: "off" }))).toEqual([2, 3]);
+		expect(ids(filterIntelRows(rows, { ...NO_INTEL_FILTER, app: "zalo" }))).toEqual([3]);
+		expect(intelApps(rows)).toEqual(["telegram", "zalo"]);
 	});
 });
 

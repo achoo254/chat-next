@@ -47,8 +47,37 @@ export function intelProblem(source: KbIntelSource, hasReader: boolean): IntelPr
 	if (!hasReader) return "noReader";
 	if (source.state === "noAi") return "noAi";
 	if (source.state === "error") return "error";
-	if (source.readAt === 0) return "waiting";
+	// Waiting only while it has no position at all: a source moved up with its position, not read since, is no first read.
+	if (source.readAt === 0 && source.seenSeq === null) return "waiting";
 	return undefined;
+}
+
+/** The filter of the list of chats: words of the name, on or off as a source, one app ("" for every app). */
+export interface IntelRowFilter {
+	readonly query: string;
+	readonly show: "all" | "on" | "off";
+	readonly app: string;
+}
+
+export const NO_INTEL_FILTER: IntelRowFilter = { query: "", show: "all", app: "" };
+
+const folded = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+
+/** The rows the filter keeps, in the same order; every word of the query must be in the name, accents aside. */
+export function filterIntelRows(rows: readonly IntelRow[], filter: IntelRowFilter): IntelRow[] {
+	const words = folded(filter.query).split(/\s+/).filter((w) => w !== "");
+	return rows.filter(({ candidate, source }) => {
+		if (filter.show === "on" && source === undefined) return false;
+		if (filter.show === "off" && source !== undefined) return false;
+		if (filter.app !== "" && candidate.app !== filter.app) return false;
+		const name = folded(candidate.name);
+		return words.every((w) => name.includes(w));
+	});
+}
+
+/** The apps the chats come from, each once, in the order first met. */
+export function intelApps(rows: readonly IntelRow[]): string[] {
+	return [...new Set(rows.map((r) => r.candidate.app))];
 }
 
 export interface IntelRow {
