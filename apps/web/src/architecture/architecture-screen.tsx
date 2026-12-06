@@ -5,7 +5,9 @@
 // source list (kb/kb-arch-sources-api.ts), and sums them on the client
 // (architecture-dashboard-model.ts): the key figures, the news per day by
 // kind, the most cited article sites and the sources that brought the most,
-// the items several sources posted and the latest ones. Reading and marking
+// the items several sources posted and the latest ones. Beside them, the
+// weekly digest and the pattern notes the reader machine's AI writes into
+// Knowledge › Kiến trúc: their titles open those notes. Reading and marking
 // stay in Knowledge › Tin kiến trúc, which every item opens; sources are
 // managed in Knowledge › Nguồn dữ liệu. Knowledge off for this user
 // (kb_disabled): Chat looks as before.
@@ -14,7 +16,7 @@
 // markup. Loaded on demand with its styles.
 import { useEffect, useState } from "react";
 import { KbError } from "../kb/kb-api.ts";
-import { ARCH_ITEM_KINDS, ARCH_PAGE_SIZE, kbArchClient, type KbArchApi, type KbArchItem } from "../kb/kb-arch-api.ts";
+import { ARCH_ITEM_KINDS, ARCH_PAGE_SIZE, kbArchClient, type KbArchApi, type KbArchItem, type KbArchNotes } from "../kb/kb-arch-api.ts";
 import { kbArchSourcesClient, type KbArchSource } from "../kb/kb-arch-sources-api.ts";
 import { noteKbStatus } from "../kb/kb-gate.ts";
 import { kbPaths } from "../kb/kb-paths.ts";
@@ -22,7 +24,7 @@ import { useI18n } from "../i18n/i18n.tsx";
 import { useServices } from "../messaging/data/services.tsx";
 import { StackedDayChart } from "../metrics/stacked-day-chart.tsx";
 import { Link, navigate, paths } from "../router.tsx";
-import { archDashboard, type ArchRank } from "./architecture-dashboard-model.ts";
+import { archDashboard, shownArchNotes, type ArchRank } from "./architecture-dashboard-model.ts";
 import type { ArchitectureCopy } from "./copy-vi.ts";
 import { useArchitectureCopy } from "./use-architecture-copy.ts";
 import "../metrics/metrics.css";
@@ -35,8 +37,8 @@ const MAX_PAGES = 10;
 type Load =
 	| { readonly kind: "loading" }
 	| { readonly kind: "error" }
-	/** `now`: Unix seconds the list arrived at; the chart ends on its day. */
-	| { readonly kind: "ready"; readonly items: readonly KbArchItem[]; readonly sources: readonly KbArchSource[]; readonly now: number };
+	/** `now`: Unix seconds the list arrived at; the chart ends on its day. `notes` null: they could not be loaded. */
+	| { readonly kind: "ready"; readonly items: readonly KbArchItem[]; readonly sources: readonly KbArchSource[]; readonly notes: KbArchNotes | null; readonly now: number };
 
 /** Every item kept, newest first, until a page is not full or MAX_PAGES were read. */
 async function keptItems(api: KbArchApi): Promise<KbArchItem[]> {
@@ -68,8 +70,15 @@ export default function ArchitectureScreen() {
 				(list) => list.sources,
 				() => [],
 			);
-		Promise.all([keptItems(kbArchClient(transport)), sources]).then(
-			([items, list]) => live && setLoad({ kind: "ready", items, sources: list, now }),
+		// The digest and notes too: the news shows without them.
+		const notes = kbArchClient(transport)
+			.notes()
+			.then(
+				(n): KbArchNotes | null => n,
+				() => null,
+			);
+		Promise.all([keptItems(kbArchClient(transport)), sources, notes]).then(
+			([items, list, written]) => live && setLoad({ kind: "ready", items, sources: list, notes: written, now }),
 			(err: unknown) => {
 				if (err instanceof KbError && err.kind === "disabled") {
 					// Knowledge is not served to this user: the entry goes, and so does the page.
@@ -119,13 +128,29 @@ export default function ArchitectureScreen() {
 					</div>
 				)}
 				{load.kind === "ready" &&
-					(load.items.length === 0 ? <p className="mb-state">{copy.empty}</p> : <Dashboard items={load.items} sources={load.sources} now={load.now} copy={copy} />)}
+					(load.items.length === 0 ? (
+						<p className="mb-state">{copy.empty}</p>
+					) : (
+						<Dashboard items={load.items} sources={load.sources} notes={load.notes} now={load.now} copy={copy} />
+					))}
 			</div>
 		</main>
 	);
 }
 
-function Dashboard({ items, sources, now, copy }: { items: readonly KbArchItem[]; sources: readonly KbArchSource[]; now: number; copy: ArchitectureCopy }) {
+function Dashboard({
+	items,
+	sources,
+	notes,
+	now,
+	copy,
+}: {
+	items: readonly KbArchItem[];
+	sources: readonly KbArchSource[];
+	notes: KbArchNotes | null;
+	now: number;
+	copy: ArchitectureCopy;
+}) {
 	const { locale } = useI18n();
 	const d = archDashboard(items, sources, now);
 	const number = (n: number) => n.toLocaleString(locale);
@@ -141,6 +166,7 @@ function Dashboard({ items, sources, now, copy }: { items: readonly KbArchItem[]
 				<Tile label={c.kpis.withArticle} value={number(k.withArticle)} note={c.kpis.withArticleNote(k.withArticle, k.total)} />
 				<Tile label={c.kpis.following} value={number(k.following)} note={c.kpis.followingNote(k.onTrial, k.candidates)} />
 			</section>
+			<WrittenNotes notes={notes} copy={copy} />
 			<section className="mb-card" aria-labelledby="arch-chart-title">
 				<h3 id="arch-chart-title">{c.chart.title}</h3>
 				<StackedDayChart
@@ -161,6 +187,63 @@ function Dashboard({ items, sources, now, copy }: { items: readonly KbArchItem[]
 				<ItemList id="arch-multi" title={c.lists.multi} items={d.multi} copy={copy} />
 				<ItemList id="arch-latest" title={c.lists.latest} items={d.latest} copy={copy} />
 			</div>
+		</div>
+	);
+}
+
+/** The weekly digest and the pattern notes, each opening its Knowledge note; their text is plain. */
+function WrittenNotes({ notes, copy }: { notes: KbArchNotes | null; copy: ArchitectureCopy }) {
+	const { locale } = useI18n();
+	const c = copy.dash.notes;
+	const day = (unix: number) => new Date(unix * 1000).toLocaleDateString(locale);
+	if (notes === null) {
+		return (
+			<p className="mb-muted" role="status">
+				{c.loadFailed}
+			</p>
+		);
+	}
+	const digest = notes.digest;
+	const { shown, more } = shownArchNotes(notes.notes);
+	return (
+		<div className="mb-row2 arch-notes">
+			<section className="mb-card arch-digest" aria-labelledby="arch-digest-title">
+				<h3 id="arch-digest-title">{c.digest}</h3>
+				{digest === null ? (
+					<p className="mb-muted">{c.digestNone}</p>
+				) : (
+					<>
+						<p className="arch-digest-title">{digest.title}</p>
+						<p className="mb-muted mb-small">{c.digestMeta(digest.week, day(digest.updatedAt))}</p>
+						{digest.excerpt !== "" && <p className="arch-digest-excerpt">{digest.excerpt}</p>}
+						<p className="mb-muted mb-small arch-unverified">{c.unverified}</p>
+						<Link to={kbPaths.doc(digest.documentId)} className="btn btn-sm arch-digest-open">
+							{c.openDigest}
+						</Link>
+					</>
+				)}
+			</section>
+			<section className="mb-card" aria-labelledby="arch-patterns-title">
+				<h3 id="arch-patterns-title">{c.patterns}</h3>
+				{shown.length === 0 ? (
+					<p className="mb-muted">{c.patternsNone}</p>
+				) : (
+					<>
+						<ul className="arch-patterns">
+							{shown.map((note) => (
+								<li key={note.documentId}>
+									<Link to={kbPaths.doc(note.documentId)} className="arch-pattern-link">
+										{note.title}
+									</Link>
+									<span className="mb-muted mb-small">{c.updated(day(note.updatedAt))}</span>
+								</li>
+							))}
+						</ul>
+						{more > 0 && <p className="mb-muted mb-small">{c.patternsMore(more)}</p>}
+						<p className="mb-muted mb-small arch-unverified">{c.unverified}</p>
+					</>
+				)}
+			</section>
 		</div>
 	);
 }

@@ -8392,6 +8392,240 @@ func (x *CountArchUnreadResponse) GetCount() int32 {
 	return 0
 }
 
+// The latest weekly digest of the architecture news.
+type KbArchDigest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The Knowledge document.
+	DocumentId string `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	Title      string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// The ISO week, as 2026-W49.
+	Week string `protobuf:"bytes,3,opt,name=week,proto3" json:"week,omitempty"`
+	// Unix seconds.
+	UpdatedAt int64 `protobuf:"varint,4,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// The start of its text, plain, at most 400 characters.
+	Excerpt       string `protobuf:"bytes,5,opt,name=excerpt,proto3" json:"excerpt,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KbArchDigest) Reset() {
+	*x = KbArchDigest{}
+	mi := &file_app_v1_kb_proto_msgTypes[121]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KbArchDigest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KbArchDigest) ProtoMessage() {}
+
+func (x *KbArchDigest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_kb_proto_msgTypes[121]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KbArchDigest.ProtoReflect.Descriptor instead.
+func (*KbArchDigest) Descriptor() ([]byte, []int) {
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{121}
+}
+
+func (x *KbArchDigest) GetDocumentId() string {
+	if x != nil {
+		return x.DocumentId
+	}
+	return ""
+}
+
+func (x *KbArchDigest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *KbArchDigest) GetWeek() string {
+	if x != nil {
+		return x.Week
+	}
+	return ""
+}
+
+func (x *KbArchDigest) GetUpdatedAt() int64 {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return 0
+}
+
+func (x *KbArchDigest) GetExcerpt() string {
+	if x != nil {
+		return x.Excerpt
+	}
+	return ""
+}
+
+// A pattern note: one Knowledge document per topic, rewritten as new
+// versions over the weeks.
+type KbArchNote struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	DocumentId string                 `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	Title      string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// Unix seconds.
+	UpdatedAt     int64 `protobuf:"varint,3,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KbArchNote) Reset() {
+	*x = KbArchNote{}
+	mi := &file_app_v1_kb_proto_msgTypes[122]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KbArchNote) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KbArchNote) ProtoMessage() {}
+
+func (x *KbArchNote) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_kb_proto_msgTypes[122]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KbArchNote.ProtoReflect.Descriptor instead.
+func (*KbArchNote) Descriptor() ([]byte, []int) {
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{122}
+}
+
+func (x *KbArchNote) GetDocumentId() string {
+	if x != nil {
+		return x.DocumentId
+	}
+	return ""
+}
+
+func (x *KbArchNote) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *KbArchNote) GetUpdatedAt() int64 {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return 0
+}
+
+type GetArchNotesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetArchNotesRequest) Reset() {
+	*x = GetArchNotesRequest{}
+	mi := &file_app_v1_kb_proto_msgTypes[123]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetArchNotesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetArchNotesRequest) ProtoMessage() {}
+
+func (x *GetArchNotesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_kb_proto_msgTypes[123]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetArchNotesRequest.ProtoReflect.Descriptor instead.
+func (*GetArchNotesRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{123}
+}
+
+type GetArchNotesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset before the first digest.
+	Digest *KbArchDigest `protobuf:"bytes,1,opt,name=digest,proto3" json:"digest,omitempty"`
+	// The latest changed first, at most 50.
+	Notes         []*KbArchNote `protobuf:"bytes,2,rep,name=notes,proto3" json:"notes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetArchNotesResponse) Reset() {
+	*x = GetArchNotesResponse{}
+	mi := &file_app_v1_kb_proto_msgTypes[124]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetArchNotesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetArchNotesResponse) ProtoMessage() {}
+
+func (x *GetArchNotesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_kb_proto_msgTypes[124]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetArchNotesResponse.ProtoReflect.Descriptor instead.
+func (*GetArchNotesResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{124}
+}
+
+func (x *GetArchNotesResponse) GetDigest() *KbArchDigest {
+	if x != nil {
+		return x.Digest
+	}
+	return nil
+}
+
+func (x *GetArchNotesResponse) GetNotes() []*KbArchNote {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
+}
+
 // The live secret link of a document: never its token.
 type KbShareLink struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -8407,7 +8641,7 @@ type KbShareLink struct {
 
 func (x *KbShareLink) Reset() {
 	*x = KbShareLink{}
-	mi := &file_app_v1_kb_proto_msgTypes[121]
+	mi := &file_app_v1_kb_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8419,7 +8653,7 @@ func (x *KbShareLink) String() string {
 func (*KbShareLink) ProtoMessage() {}
 
 func (x *KbShareLink) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[121]
+	mi := &file_app_v1_kb_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8432,7 +8666,7 @@ func (x *KbShareLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbShareLink.ProtoReflect.Descriptor instead.
 func (*KbShareLink) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{121}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *KbShareLink) GetLast4() string {
@@ -8471,7 +8705,7 @@ type KbShare struct {
 
 func (x *KbShare) Reset() {
 	*x = KbShare{}
-	mi := &file_app_v1_kb_proto_msgTypes[122]
+	mi := &file_app_v1_kb_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8483,7 +8717,7 @@ func (x *KbShare) String() string {
 func (*KbShare) ProtoMessage() {}
 
 func (x *KbShare) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[122]
+	mi := &file_app_v1_kb_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8496,7 +8730,7 @@ func (x *KbShare) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbShare.ProtoReflect.Descriptor instead.
 func (*KbShare) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{122}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *KbShare) GetIsPublic() bool {
@@ -8536,7 +8770,7 @@ type GetKbShareRequest struct {
 
 func (x *GetKbShareRequest) Reset() {
 	*x = GetKbShareRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[123]
+	mi := &file_app_v1_kb_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8548,7 +8782,7 @@ func (x *GetKbShareRequest) String() string {
 func (*GetKbShareRequest) ProtoMessage() {}
 
 func (x *GetKbShareRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[123]
+	mi := &file_app_v1_kb_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8561,7 +8795,7 @@ func (x *GetKbShareRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKbShareRequest.ProtoReflect.Descriptor instead.
 func (*GetKbShareRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{123}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *GetKbShareRequest) GetId() string {
@@ -8580,7 +8814,7 @@ type GetKbShareResponse struct {
 
 func (x *GetKbShareResponse) Reset() {
 	*x = GetKbShareResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[124]
+	mi := &file_app_v1_kb_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8592,7 +8826,7 @@ func (x *GetKbShareResponse) String() string {
 func (*GetKbShareResponse) ProtoMessage() {}
 
 func (x *GetKbShareResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[124]
+	mi := &file_app_v1_kb_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8605,7 +8839,7 @@ func (x *GetKbShareResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKbShareResponse.ProtoReflect.Descriptor instead.
 func (*GetKbShareResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{124}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *GetKbShareResponse) GetShare() *KbShare {
@@ -8627,7 +8861,7 @@ type SetKbPublicationRequest struct {
 
 func (x *SetKbPublicationRequest) Reset() {
 	*x = SetKbPublicationRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[125]
+	mi := &file_app_v1_kb_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8639,7 +8873,7 @@ func (x *SetKbPublicationRequest) String() string {
 func (*SetKbPublicationRequest) ProtoMessage() {}
 
 func (x *SetKbPublicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[125]
+	mi := &file_app_v1_kb_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8652,7 +8886,7 @@ func (x *SetKbPublicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbPublicationRequest.ProtoReflect.Descriptor instead.
 func (*SetKbPublicationRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{125}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *SetKbPublicationRequest) GetId() string {
@@ -8692,7 +8926,7 @@ type SetKbPublicationResponse struct {
 
 func (x *SetKbPublicationResponse) Reset() {
 	*x = SetKbPublicationResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[126]
+	mi := &file_app_v1_kb_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8704,7 +8938,7 @@ func (x *SetKbPublicationResponse) String() string {
 func (*SetKbPublicationResponse) ProtoMessage() {}
 
 func (x *SetKbPublicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[126]
+	mi := &file_app_v1_kb_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8717,7 +8951,7 @@ func (x *SetKbPublicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbPublicationResponse.ProtoReflect.Descriptor instead.
 func (*SetKbPublicationResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{126}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *SetKbPublicationResponse) GetShare() *KbShare {
@@ -8737,7 +8971,7 @@ type CreateKbShareLinkRequest struct {
 
 func (x *CreateKbShareLinkRequest) Reset() {
 	*x = CreateKbShareLinkRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[127]
+	mi := &file_app_v1_kb_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8749,7 +8983,7 @@ func (x *CreateKbShareLinkRequest) String() string {
 func (*CreateKbShareLinkRequest) ProtoMessage() {}
 
 func (x *CreateKbShareLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[127]
+	mi := &file_app_v1_kb_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8762,7 +8996,7 @@ func (x *CreateKbShareLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateKbShareLinkRequest.ProtoReflect.Descriptor instead.
 func (*CreateKbShareLinkRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{127}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *CreateKbShareLinkRequest) GetId() string {
@@ -8790,7 +9024,7 @@ type CreateKbShareLinkResponse struct {
 
 func (x *CreateKbShareLinkResponse) Reset() {
 	*x = CreateKbShareLinkResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[128]
+	mi := &file_app_v1_kb_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8802,7 +9036,7 @@ func (x *CreateKbShareLinkResponse) String() string {
 func (*CreateKbShareLinkResponse) ProtoMessage() {}
 
 func (x *CreateKbShareLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[128]
+	mi := &file_app_v1_kb_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8815,7 +9049,7 @@ func (x *CreateKbShareLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateKbShareLinkResponse.ProtoReflect.Descriptor instead.
 func (*CreateKbShareLinkResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{128}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *CreateKbShareLinkResponse) GetToken() string {
@@ -8842,7 +9076,7 @@ type RevokeKbShareLinkRequest struct {
 
 func (x *RevokeKbShareLinkRequest) Reset() {
 	*x = RevokeKbShareLinkRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[129]
+	mi := &file_app_v1_kb_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8854,7 +9088,7 @@ func (x *RevokeKbShareLinkRequest) String() string {
 func (*RevokeKbShareLinkRequest) ProtoMessage() {}
 
 func (x *RevokeKbShareLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[129]
+	mi := &file_app_v1_kb_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8867,7 +9101,7 @@ func (x *RevokeKbShareLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeKbShareLinkRequest.ProtoReflect.Descriptor instead.
 func (*RevokeKbShareLinkRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{129}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *RevokeKbShareLinkRequest) GetId() string {
@@ -8893,7 +9127,7 @@ type RevokeKbShareLinkResponse struct {
 
 func (x *RevokeKbShareLinkResponse) Reset() {
 	*x = RevokeKbShareLinkResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[130]
+	mi := &file_app_v1_kb_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8905,7 +9139,7 @@ func (x *RevokeKbShareLinkResponse) String() string {
 func (*RevokeKbShareLinkResponse) ProtoMessage() {}
 
 func (x *RevokeKbShareLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[130]
+	mi := &file_app_v1_kb_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8918,7 +9152,7 @@ func (x *RevokeKbShareLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeKbShareLinkResponse.ProtoReflect.Descriptor instead.
 func (*RevokeKbShareLinkResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{130}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *RevokeKbShareLinkResponse) GetShare() *KbShare {
@@ -9492,7 +9726,26 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\x06marked\x18\x01 \x01(\x05R\x06marked\"\x18\n" +
 	"\x16CountArchUnreadRequest\"/\n" +
 	"\x17CountArchUnreadResponse\x12\x14\n" +
-	"\x05count\x18\x01 \x01(\x05R\x05count\"i\n" +
+	"\x05count\x18\x01 \x01(\x05R\x05count\"\x96\x01\n" +
+	"\fKbArchDigest\x12\x1f\n" +
+	"\vdocument_id\x18\x01 \x01(\tR\n" +
+	"documentId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
+	"\x04week\x18\x03 \x01(\tR\x04week\x12!\n" +
+	"\n" +
+	"updated_at\x18\x04 \x01(\x03B\x020\x02R\tupdatedAt\x12\x18\n" +
+	"\aexcerpt\x18\x05 \x01(\tR\aexcerpt\"f\n" +
+	"\n" +
+	"KbArchNote\x12\x1f\n" +
+	"\vdocument_id\x18\x01 \x01(\tR\n" +
+	"documentId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12!\n" +
+	"\n" +
+	"updated_at\x18\x03 \x01(\x03B\x020\x02R\tupdatedAt\"\x15\n" +
+	"\x13GetArchNotesRequest\"n\n" +
+	"\x14GetArchNotesResponse\x12,\n" +
+	"\x06digest\x18\x01 \x01(\v2\x14.app.v1.KbArchDigestR\x06digest\x12(\n" +
+	"\x05notes\x18\x02 \x03(\v2\x12.app.v1.KbArchNoteR\x05notes\"i\n" +
 	"\vKbShareLink\x12\x14\n" +
 	"\x05last4\x18\x01 \x01(\tR\x05last4\x12!\n" +
 	"\n" +
@@ -9616,7 +9869,7 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\x1bKB_SHARE_EXPIRY_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14KB_SHARE_EXPIRY_NONE\x10\x01\x12\x1a\n" +
 	"\x16KB_SHARE_EXPIRY_7_DAYS\x10\x02\x12\x1b\n" +
-	"\x17KB_SHARE_EXPIRY_30_DAYS\x10\x032\xb2$\n" +
+	"\x17KB_SHARE_EXPIRY_30_DAYS\x10\x032\xfd$\n" +
 	"\tKbService\x12F\n" +
 	"\vGetKbStatus\x12\x1a.app.v1.GetKbStatusRequest\x1a\x1b.app.v1.GetKbStatusResponse\x12R\n" +
 	"\x0fListKbDocuments\x12\x1e.app.v1.ListKbDocumentsRequest\x1a\x1f.app.v1.ListKbDocumentsResponse\x12X\n" +
@@ -9674,7 +9927,8 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\x0fSetArchKeywords\x12\x1e.app.v1.SetArchKeywordsRequest\x1a\x1f.app.v1.SetArchKeywordsResponse\x12L\n" +
 	"\rListArchItems\x12\x1c.app.v1.ListArchItemsRequest\x1a\x1d.app.v1.ListArchItemsResponse\x12X\n" +
 	"\x11MarkArchItemsRead\x12 .app.v1.MarkArchItemsReadRequest\x1a!.app.v1.MarkArchItemsReadResponse\x12R\n" +
-	"\x0fCountArchUnread\x12\x1e.app.v1.CountArchUnreadRequest\x1a\x1f.app.v1.CountArchUnreadResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
+	"\x0fCountArchUnread\x12\x1e.app.v1.CountArchUnreadRequest\x1a\x1f.app.v1.CountArchUnreadResponse\x12I\n" +
+	"\fGetArchNotes\x12\x1b.app.v1.GetArchNotesRequest\x1a\x1c.app.v1.GetArchNotesResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
 
 var (
 	file_app_v1_kb_proto_rawDescOnce sync.Once
@@ -9689,7 +9943,7 @@ func file_app_v1_kb_proto_rawDescGZIP() []byte {
 }
 
 var file_app_v1_kb_proto_enumTypes = make([]protoimpl.EnumInfo, 16)
-var file_app_v1_kb_proto_msgTypes = make([]protoimpl.MessageInfo, 132)
+var file_app_v1_kb_proto_msgTypes = make([]protoimpl.MessageInfo, 136)
 var file_app_v1_kb_proto_goTypes = []any{
 	(KbState)(0),                                // 0: app.v1.KbState
 	(KbScope)(0),                                // 1: app.v1.KbScope
@@ -9828,17 +10082,21 @@ var file_app_v1_kb_proto_goTypes = []any{
 	(*MarkArchItemsReadResponse)(nil),           // 134: app.v1.MarkArchItemsReadResponse
 	(*CountArchUnreadRequest)(nil),              // 135: app.v1.CountArchUnreadRequest
 	(*CountArchUnreadResponse)(nil),             // 136: app.v1.CountArchUnreadResponse
-	(*KbShareLink)(nil),                         // 137: app.v1.KbShareLink
-	(*KbShare)(nil),                             // 138: app.v1.KbShare
-	(*GetKbShareRequest)(nil),                   // 139: app.v1.GetKbShareRequest
-	(*GetKbShareResponse)(nil),                  // 140: app.v1.GetKbShareResponse
-	(*SetKbPublicationRequest)(nil),             // 141: app.v1.SetKbPublicationRequest
-	(*SetKbPublicationResponse)(nil),            // 142: app.v1.SetKbPublicationResponse
-	(*CreateKbShareLinkRequest)(nil),            // 143: app.v1.CreateKbShareLinkRequest
-	(*CreateKbShareLinkResponse)(nil),           // 144: app.v1.CreateKbShareLinkResponse
-	(*RevokeKbShareLinkRequest)(nil),            // 145: app.v1.RevokeKbShareLinkRequest
-	(*RevokeKbShareLinkResponse)(nil),           // 146: app.v1.RevokeKbShareLinkResponse
-	nil,                                         // 147: app.v1.GetKbDocumentResponse.ImageUrlsEntry
+	(*KbArchDigest)(nil),                        // 137: app.v1.KbArchDigest
+	(*KbArchNote)(nil),                          // 138: app.v1.KbArchNote
+	(*GetArchNotesRequest)(nil),                 // 139: app.v1.GetArchNotesRequest
+	(*GetArchNotesResponse)(nil),                // 140: app.v1.GetArchNotesResponse
+	(*KbShareLink)(nil),                         // 141: app.v1.KbShareLink
+	(*KbShare)(nil),                             // 142: app.v1.KbShare
+	(*GetKbShareRequest)(nil),                   // 143: app.v1.GetKbShareRequest
+	(*GetKbShareResponse)(nil),                  // 144: app.v1.GetKbShareResponse
+	(*SetKbPublicationRequest)(nil),             // 145: app.v1.SetKbPublicationRequest
+	(*SetKbPublicationResponse)(nil),            // 146: app.v1.SetKbPublicationResponse
+	(*CreateKbShareLinkRequest)(nil),            // 147: app.v1.CreateKbShareLinkRequest
+	(*CreateKbShareLinkResponse)(nil),           // 148: app.v1.CreateKbShareLinkResponse
+	(*RevokeKbShareLinkRequest)(nil),            // 149: app.v1.RevokeKbShareLinkRequest
+	(*RevokeKbShareLinkResponse)(nil),           // 150: app.v1.RevokeKbShareLinkResponse
+	nil,                                         // 151: app.v1.GetKbDocumentResponse.ImageUrlsEntry
 }
 var file_app_v1_kb_proto_depIdxs = []int32{
 	17,  // 0: app.v1.KbFile.text:type_name -> app.v1.KbFileText
@@ -9855,7 +10113,7 @@ var file_app_v1_kb_proto_depIdxs = []int32{
 	20,  // 11: app.v1.GetKbDocumentResponse.outgoing:type_name -> app.v1.KbLinkRef
 	20,  // 12: app.v1.GetKbDocumentResponse.backlinks:type_name -> app.v1.KbLinkRef
 	21,  // 13: app.v1.GetKbDocumentResponse.sources:type_name -> app.v1.KbChatSource
-	147, // 14: app.v1.GetKbDocumentResponse.image_urls:type_name -> app.v1.GetKbDocumentResponse.ImageUrlsEntry
+	151, // 14: app.v1.GetKbDocumentResponse.image_urls:type_name -> app.v1.GetKbDocumentResponse.ImageUrlsEntry
 	22,  // 15: app.v1.ListKbVersionsResponse.versions:type_name -> app.v1.KbVersionInfo
 	22,  // 16: app.v1.GetKbVersionResponse.version:type_name -> app.v1.KbVersionInfo
 	2,   // 17: app.v1.CreateKbDocumentRequest.kind:type_name -> app.v1.KbDocumentKind
@@ -9924,127 +10182,131 @@ var file_app_v1_kb_proto_depIdxs = []int32{
 	14,  // 80: app.v1.KbArchItem.kind:type_name -> app.v1.KbArchItemKind
 	14,  // 81: app.v1.ListArchItemsRequest.kind:type_name -> app.v1.KbArchItemKind
 	130, // 82: app.v1.ListArchItemsResponse.items:type_name -> app.v1.KbArchItem
-	137, // 83: app.v1.KbShare.link:type_name -> app.v1.KbShareLink
-	138, // 84: app.v1.GetKbShareResponse.share:type_name -> app.v1.KbShare
-	138, // 85: app.v1.SetKbPublicationResponse.share:type_name -> app.v1.KbShare
-	15,  // 86: app.v1.CreateKbShareLinkRequest.expiry:type_name -> app.v1.KbShareExpiry
-	138, // 87: app.v1.CreateKbShareLinkResponse.share:type_name -> app.v1.KbShare
-	138, // 88: app.v1.RevokeKbShareLinkResponse.share:type_name -> app.v1.KbShare
-	23,  // 89: app.v1.KbService.GetKbStatus:input_type -> app.v1.GetKbStatusRequest
-	25,  // 90: app.v1.KbService.ListKbDocuments:input_type -> app.v1.ListKbDocumentsRequest
-	27,  // 91: app.v1.KbService.ListKbCollections:input_type -> app.v1.ListKbCollectionsRequest
-	29,  // 92: app.v1.KbService.ListKbPins:input_type -> app.v1.ListKbPinsRequest
-	31,  // 93: app.v1.KbService.ListKbTrash:input_type -> app.v1.ListKbTrashRequest
-	33,  // 94: app.v1.KbService.GetKbDocument:input_type -> app.v1.GetKbDocumentRequest
-	35,  // 95: app.v1.KbService.ListKbVersions:input_type -> app.v1.ListKbVersionsRequest
-	37,  // 96: app.v1.KbService.GetKbVersion:input_type -> app.v1.GetKbVersionRequest
-	39,  // 97: app.v1.KbService.CreateKbDocument:input_type -> app.v1.CreateKbDocumentRequest
-	41,  // 98: app.v1.KbService.EditKbDocument:input_type -> app.v1.EditKbDocumentRequest
-	43,  // 99: app.v1.KbService.RestoreKbVersion:input_type -> app.v1.RestoreKbVersionRequest
-	45,  // 100: app.v1.KbService.MoveKbDocument:input_type -> app.v1.MoveKbDocumentRequest
-	47,  // 101: app.v1.KbService.SetKbDocumentScope:input_type -> app.v1.SetKbDocumentScopeRequest
-	49,  // 102: app.v1.KbService.SetKbDocumentTags:input_type -> app.v1.SetKbDocumentTagsRequest
-	51,  // 103: app.v1.KbService.SuggestKbTags:input_type -> app.v1.SuggestKbTagsRequest
-	139, // 104: app.v1.KbService.GetKbShare:input_type -> app.v1.GetKbShareRequest
-	141, // 105: app.v1.KbService.SetKbPublication:input_type -> app.v1.SetKbPublicationRequest
-	143, // 106: app.v1.KbService.CreateKbShareLink:input_type -> app.v1.CreateKbShareLinkRequest
-	145, // 107: app.v1.KbService.RevokeKbShareLink:input_type -> app.v1.RevokeKbShareLinkRequest
-	53,  // 108: app.v1.KbService.SetKbPinned:input_type -> app.v1.SetKbPinnedRequest
-	55,  // 109: app.v1.KbService.CreateKbCollection:input_type -> app.v1.CreateKbCollectionRequest
-	57,  // 110: app.v1.KbService.MoveKbCollection:input_type -> app.v1.MoveKbCollectionRequest
-	59,  // 111: app.v1.KbService.DeleteKbCollection:input_type -> app.v1.DeleteKbCollectionRequest
-	61,  // 112: app.v1.KbService.TrashKbDocument:input_type -> app.v1.TrashKbDocumentRequest
-	63,  // 113: app.v1.KbService.RestoreKbDocument:input_type -> app.v1.RestoreKbDocumentRequest
-	65,  // 114: app.v1.KbService.PurgeKbDocument:input_type -> app.v1.PurgeKbDocumentRequest
-	67,  // 115: app.v1.KbService.SaveKbFromMessage:input_type -> app.v1.SaveKbFromMessageRequest
-	69,  // 116: app.v1.KbService.CreateKbUpload:input_type -> app.v1.CreateKbUploadRequest
-	72,  // 117: app.v1.KbService.GetKbFileUrl:input_type -> app.v1.GetKbFileUrlRequest
-	74,  // 118: app.v1.KbService.GetKbFileText:input_type -> app.v1.GetKbFileTextRequest
-	76,  // 119: app.v1.KbService.SearchKb:input_type -> app.v1.SearchKbRequest
-	80,  // 120: app.v1.KbService.SearchKbByMeaning:input_type -> app.v1.SearchKbByMeaningRequest
-	82,  // 121: app.v1.KbService.SetKbDocumentHiddenFromAI:input_type -> app.v1.SetKbDocumentHiddenFromAIRequest
-	84,  // 122: app.v1.KbService.SetKbCollectionHiddenFromAI:input_type -> app.v1.SetKbCollectionHiddenFromAIRequest
-	87,  // 123: app.v1.KbService.GetKbMemory:input_type -> app.v1.GetKbMemoryRequest
-	89,  // 124: app.v1.KbService.SetKbMemorySettings:input_type -> app.v1.SetKbMemorySettingsRequest
-	91,  // 125: app.v1.KbService.UndoKbMemory:input_type -> app.v1.UndoKbMemoryRequest
-	93,  // 126: app.v1.KbService.ForgetKbMemory:input_type -> app.v1.ForgetKbMemoryRequest
-	95,  // 127: app.v1.KbService.ListKbMemorySyncMachines:input_type -> app.v1.ListKbMemorySyncMachinesRequest
-	99,  // 128: app.v1.KbService.ListKbIntel:input_type -> app.v1.ListKbIntelRequest
-	101, // 129: app.v1.KbService.MarkKbIntelRead:input_type -> app.v1.MarkKbIntelReadRequest
-	103, // 130: app.v1.KbService.MarkAllKbIntelRead:input_type -> app.v1.MarkAllKbIntelReadRequest
-	105, // 131: app.v1.KbService.DeleteKbIntel:input_type -> app.v1.DeleteKbIntelRequest
-	107, // 132: app.v1.KbService.CountKbIntelHot:input_type -> app.v1.CountKbIntelHotRequest
-	112, // 133: app.v1.KbService.ListKbIntelSources:input_type -> app.v1.ListKbIntelSourcesRequest
-	114, // 134: app.v1.KbService.SetKbIntelSource:input_type -> app.v1.SetKbIntelSourceRequest
-	116, // 135: app.v1.KbService.SetKbIntelReader:input_type -> app.v1.SetKbIntelReaderRequest
-	120, // 136: app.v1.KbService.GetArchSources:input_type -> app.v1.GetArchSourcesRequest
-	122, // 137: app.v1.KbService.AddArchSource:input_type -> app.v1.AddArchSourceRequest
-	124, // 138: app.v1.KbService.OverrideArchSource:input_type -> app.v1.OverrideArchSourceRequest
-	126, // 139: app.v1.KbService.SetArchReader:input_type -> app.v1.SetArchReaderRequest
-	128, // 140: app.v1.KbService.SetArchKeywords:input_type -> app.v1.SetArchKeywordsRequest
-	131, // 141: app.v1.KbService.ListArchItems:input_type -> app.v1.ListArchItemsRequest
-	133, // 142: app.v1.KbService.MarkArchItemsRead:input_type -> app.v1.MarkArchItemsReadRequest
-	135, // 143: app.v1.KbService.CountArchUnread:input_type -> app.v1.CountArchUnreadRequest
-	24,  // 144: app.v1.KbService.GetKbStatus:output_type -> app.v1.GetKbStatusResponse
-	26,  // 145: app.v1.KbService.ListKbDocuments:output_type -> app.v1.ListKbDocumentsResponse
-	28,  // 146: app.v1.KbService.ListKbCollections:output_type -> app.v1.ListKbCollectionsResponse
-	30,  // 147: app.v1.KbService.ListKbPins:output_type -> app.v1.ListKbPinsResponse
-	32,  // 148: app.v1.KbService.ListKbTrash:output_type -> app.v1.ListKbTrashResponse
-	34,  // 149: app.v1.KbService.GetKbDocument:output_type -> app.v1.GetKbDocumentResponse
-	36,  // 150: app.v1.KbService.ListKbVersions:output_type -> app.v1.ListKbVersionsResponse
-	38,  // 151: app.v1.KbService.GetKbVersion:output_type -> app.v1.GetKbVersionResponse
-	40,  // 152: app.v1.KbService.CreateKbDocument:output_type -> app.v1.CreateKbDocumentResponse
-	42,  // 153: app.v1.KbService.EditKbDocument:output_type -> app.v1.EditKbDocumentResponse
-	44,  // 154: app.v1.KbService.RestoreKbVersion:output_type -> app.v1.RestoreKbVersionResponse
-	46,  // 155: app.v1.KbService.MoveKbDocument:output_type -> app.v1.MoveKbDocumentResponse
-	48,  // 156: app.v1.KbService.SetKbDocumentScope:output_type -> app.v1.SetKbDocumentScopeResponse
-	50,  // 157: app.v1.KbService.SetKbDocumentTags:output_type -> app.v1.SetKbDocumentTagsResponse
-	52,  // 158: app.v1.KbService.SuggestKbTags:output_type -> app.v1.SuggestKbTagsResponse
-	140, // 159: app.v1.KbService.GetKbShare:output_type -> app.v1.GetKbShareResponse
-	142, // 160: app.v1.KbService.SetKbPublication:output_type -> app.v1.SetKbPublicationResponse
-	144, // 161: app.v1.KbService.CreateKbShareLink:output_type -> app.v1.CreateKbShareLinkResponse
-	146, // 162: app.v1.KbService.RevokeKbShareLink:output_type -> app.v1.RevokeKbShareLinkResponse
-	54,  // 163: app.v1.KbService.SetKbPinned:output_type -> app.v1.SetKbPinnedResponse
-	56,  // 164: app.v1.KbService.CreateKbCollection:output_type -> app.v1.CreateKbCollectionResponse
-	58,  // 165: app.v1.KbService.MoveKbCollection:output_type -> app.v1.MoveKbCollectionResponse
-	60,  // 166: app.v1.KbService.DeleteKbCollection:output_type -> app.v1.DeleteKbCollectionResponse
-	62,  // 167: app.v1.KbService.TrashKbDocument:output_type -> app.v1.TrashKbDocumentResponse
-	64,  // 168: app.v1.KbService.RestoreKbDocument:output_type -> app.v1.RestoreKbDocumentResponse
-	66,  // 169: app.v1.KbService.PurgeKbDocument:output_type -> app.v1.PurgeKbDocumentResponse
-	68,  // 170: app.v1.KbService.SaveKbFromMessage:output_type -> app.v1.SaveKbFromMessageResponse
-	70,  // 171: app.v1.KbService.CreateKbUpload:output_type -> app.v1.CreateKbUploadResponse
-	73,  // 172: app.v1.KbService.GetKbFileUrl:output_type -> app.v1.GetKbFileUrlResponse
-	75,  // 173: app.v1.KbService.GetKbFileText:output_type -> app.v1.GetKbFileTextResponse
-	79,  // 174: app.v1.KbService.SearchKb:output_type -> app.v1.SearchKbResponse
-	81,  // 175: app.v1.KbService.SearchKbByMeaning:output_type -> app.v1.SearchKbByMeaningResponse
-	83,  // 176: app.v1.KbService.SetKbDocumentHiddenFromAI:output_type -> app.v1.SetKbDocumentHiddenFromAIResponse
-	85,  // 177: app.v1.KbService.SetKbCollectionHiddenFromAI:output_type -> app.v1.SetKbCollectionHiddenFromAIResponse
-	88,  // 178: app.v1.KbService.GetKbMemory:output_type -> app.v1.GetKbMemoryResponse
-	90,  // 179: app.v1.KbService.SetKbMemorySettings:output_type -> app.v1.SetKbMemorySettingsResponse
-	92,  // 180: app.v1.KbService.UndoKbMemory:output_type -> app.v1.UndoKbMemoryResponse
-	94,  // 181: app.v1.KbService.ForgetKbMemory:output_type -> app.v1.ForgetKbMemoryResponse
-	97,  // 182: app.v1.KbService.ListKbMemorySyncMachines:output_type -> app.v1.ListKbMemorySyncMachinesResponse
-	100, // 183: app.v1.KbService.ListKbIntel:output_type -> app.v1.ListKbIntelResponse
-	102, // 184: app.v1.KbService.MarkKbIntelRead:output_type -> app.v1.MarkKbIntelReadResponse
-	104, // 185: app.v1.KbService.MarkAllKbIntelRead:output_type -> app.v1.MarkAllKbIntelReadResponse
-	106, // 186: app.v1.KbService.DeleteKbIntel:output_type -> app.v1.DeleteKbIntelResponse
-	108, // 187: app.v1.KbService.CountKbIntelHot:output_type -> app.v1.CountKbIntelHotResponse
-	113, // 188: app.v1.KbService.ListKbIntelSources:output_type -> app.v1.ListKbIntelSourcesResponse
-	115, // 189: app.v1.KbService.SetKbIntelSource:output_type -> app.v1.SetKbIntelSourceResponse
-	117, // 190: app.v1.KbService.SetKbIntelReader:output_type -> app.v1.SetKbIntelReaderResponse
-	121, // 191: app.v1.KbService.GetArchSources:output_type -> app.v1.GetArchSourcesResponse
-	123, // 192: app.v1.KbService.AddArchSource:output_type -> app.v1.AddArchSourceResponse
-	125, // 193: app.v1.KbService.OverrideArchSource:output_type -> app.v1.OverrideArchSourceResponse
-	127, // 194: app.v1.KbService.SetArchReader:output_type -> app.v1.SetArchReaderResponse
-	129, // 195: app.v1.KbService.SetArchKeywords:output_type -> app.v1.SetArchKeywordsResponse
-	132, // 196: app.v1.KbService.ListArchItems:output_type -> app.v1.ListArchItemsResponse
-	134, // 197: app.v1.KbService.MarkArchItemsRead:output_type -> app.v1.MarkArchItemsReadResponse
-	136, // 198: app.v1.KbService.CountArchUnread:output_type -> app.v1.CountArchUnreadResponse
-	144, // [144:199] is the sub-list for method output_type
-	89,  // [89:144] is the sub-list for method input_type
-	89,  // [89:89] is the sub-list for extension type_name
-	89,  // [89:89] is the sub-list for extension extendee
-	0,   // [0:89] is the sub-list for field type_name
+	137, // 83: app.v1.GetArchNotesResponse.digest:type_name -> app.v1.KbArchDigest
+	138, // 84: app.v1.GetArchNotesResponse.notes:type_name -> app.v1.KbArchNote
+	141, // 85: app.v1.KbShare.link:type_name -> app.v1.KbShareLink
+	142, // 86: app.v1.GetKbShareResponse.share:type_name -> app.v1.KbShare
+	142, // 87: app.v1.SetKbPublicationResponse.share:type_name -> app.v1.KbShare
+	15,  // 88: app.v1.CreateKbShareLinkRequest.expiry:type_name -> app.v1.KbShareExpiry
+	142, // 89: app.v1.CreateKbShareLinkResponse.share:type_name -> app.v1.KbShare
+	142, // 90: app.v1.RevokeKbShareLinkResponse.share:type_name -> app.v1.KbShare
+	23,  // 91: app.v1.KbService.GetKbStatus:input_type -> app.v1.GetKbStatusRequest
+	25,  // 92: app.v1.KbService.ListKbDocuments:input_type -> app.v1.ListKbDocumentsRequest
+	27,  // 93: app.v1.KbService.ListKbCollections:input_type -> app.v1.ListKbCollectionsRequest
+	29,  // 94: app.v1.KbService.ListKbPins:input_type -> app.v1.ListKbPinsRequest
+	31,  // 95: app.v1.KbService.ListKbTrash:input_type -> app.v1.ListKbTrashRequest
+	33,  // 96: app.v1.KbService.GetKbDocument:input_type -> app.v1.GetKbDocumentRequest
+	35,  // 97: app.v1.KbService.ListKbVersions:input_type -> app.v1.ListKbVersionsRequest
+	37,  // 98: app.v1.KbService.GetKbVersion:input_type -> app.v1.GetKbVersionRequest
+	39,  // 99: app.v1.KbService.CreateKbDocument:input_type -> app.v1.CreateKbDocumentRequest
+	41,  // 100: app.v1.KbService.EditKbDocument:input_type -> app.v1.EditKbDocumentRequest
+	43,  // 101: app.v1.KbService.RestoreKbVersion:input_type -> app.v1.RestoreKbVersionRequest
+	45,  // 102: app.v1.KbService.MoveKbDocument:input_type -> app.v1.MoveKbDocumentRequest
+	47,  // 103: app.v1.KbService.SetKbDocumentScope:input_type -> app.v1.SetKbDocumentScopeRequest
+	49,  // 104: app.v1.KbService.SetKbDocumentTags:input_type -> app.v1.SetKbDocumentTagsRequest
+	51,  // 105: app.v1.KbService.SuggestKbTags:input_type -> app.v1.SuggestKbTagsRequest
+	143, // 106: app.v1.KbService.GetKbShare:input_type -> app.v1.GetKbShareRequest
+	145, // 107: app.v1.KbService.SetKbPublication:input_type -> app.v1.SetKbPublicationRequest
+	147, // 108: app.v1.KbService.CreateKbShareLink:input_type -> app.v1.CreateKbShareLinkRequest
+	149, // 109: app.v1.KbService.RevokeKbShareLink:input_type -> app.v1.RevokeKbShareLinkRequest
+	53,  // 110: app.v1.KbService.SetKbPinned:input_type -> app.v1.SetKbPinnedRequest
+	55,  // 111: app.v1.KbService.CreateKbCollection:input_type -> app.v1.CreateKbCollectionRequest
+	57,  // 112: app.v1.KbService.MoveKbCollection:input_type -> app.v1.MoveKbCollectionRequest
+	59,  // 113: app.v1.KbService.DeleteKbCollection:input_type -> app.v1.DeleteKbCollectionRequest
+	61,  // 114: app.v1.KbService.TrashKbDocument:input_type -> app.v1.TrashKbDocumentRequest
+	63,  // 115: app.v1.KbService.RestoreKbDocument:input_type -> app.v1.RestoreKbDocumentRequest
+	65,  // 116: app.v1.KbService.PurgeKbDocument:input_type -> app.v1.PurgeKbDocumentRequest
+	67,  // 117: app.v1.KbService.SaveKbFromMessage:input_type -> app.v1.SaveKbFromMessageRequest
+	69,  // 118: app.v1.KbService.CreateKbUpload:input_type -> app.v1.CreateKbUploadRequest
+	72,  // 119: app.v1.KbService.GetKbFileUrl:input_type -> app.v1.GetKbFileUrlRequest
+	74,  // 120: app.v1.KbService.GetKbFileText:input_type -> app.v1.GetKbFileTextRequest
+	76,  // 121: app.v1.KbService.SearchKb:input_type -> app.v1.SearchKbRequest
+	80,  // 122: app.v1.KbService.SearchKbByMeaning:input_type -> app.v1.SearchKbByMeaningRequest
+	82,  // 123: app.v1.KbService.SetKbDocumentHiddenFromAI:input_type -> app.v1.SetKbDocumentHiddenFromAIRequest
+	84,  // 124: app.v1.KbService.SetKbCollectionHiddenFromAI:input_type -> app.v1.SetKbCollectionHiddenFromAIRequest
+	87,  // 125: app.v1.KbService.GetKbMemory:input_type -> app.v1.GetKbMemoryRequest
+	89,  // 126: app.v1.KbService.SetKbMemorySettings:input_type -> app.v1.SetKbMemorySettingsRequest
+	91,  // 127: app.v1.KbService.UndoKbMemory:input_type -> app.v1.UndoKbMemoryRequest
+	93,  // 128: app.v1.KbService.ForgetKbMemory:input_type -> app.v1.ForgetKbMemoryRequest
+	95,  // 129: app.v1.KbService.ListKbMemorySyncMachines:input_type -> app.v1.ListKbMemorySyncMachinesRequest
+	99,  // 130: app.v1.KbService.ListKbIntel:input_type -> app.v1.ListKbIntelRequest
+	101, // 131: app.v1.KbService.MarkKbIntelRead:input_type -> app.v1.MarkKbIntelReadRequest
+	103, // 132: app.v1.KbService.MarkAllKbIntelRead:input_type -> app.v1.MarkAllKbIntelReadRequest
+	105, // 133: app.v1.KbService.DeleteKbIntel:input_type -> app.v1.DeleteKbIntelRequest
+	107, // 134: app.v1.KbService.CountKbIntelHot:input_type -> app.v1.CountKbIntelHotRequest
+	112, // 135: app.v1.KbService.ListKbIntelSources:input_type -> app.v1.ListKbIntelSourcesRequest
+	114, // 136: app.v1.KbService.SetKbIntelSource:input_type -> app.v1.SetKbIntelSourceRequest
+	116, // 137: app.v1.KbService.SetKbIntelReader:input_type -> app.v1.SetKbIntelReaderRequest
+	120, // 138: app.v1.KbService.GetArchSources:input_type -> app.v1.GetArchSourcesRequest
+	122, // 139: app.v1.KbService.AddArchSource:input_type -> app.v1.AddArchSourceRequest
+	124, // 140: app.v1.KbService.OverrideArchSource:input_type -> app.v1.OverrideArchSourceRequest
+	126, // 141: app.v1.KbService.SetArchReader:input_type -> app.v1.SetArchReaderRequest
+	128, // 142: app.v1.KbService.SetArchKeywords:input_type -> app.v1.SetArchKeywordsRequest
+	131, // 143: app.v1.KbService.ListArchItems:input_type -> app.v1.ListArchItemsRequest
+	133, // 144: app.v1.KbService.MarkArchItemsRead:input_type -> app.v1.MarkArchItemsReadRequest
+	135, // 145: app.v1.KbService.CountArchUnread:input_type -> app.v1.CountArchUnreadRequest
+	139, // 146: app.v1.KbService.GetArchNotes:input_type -> app.v1.GetArchNotesRequest
+	24,  // 147: app.v1.KbService.GetKbStatus:output_type -> app.v1.GetKbStatusResponse
+	26,  // 148: app.v1.KbService.ListKbDocuments:output_type -> app.v1.ListKbDocumentsResponse
+	28,  // 149: app.v1.KbService.ListKbCollections:output_type -> app.v1.ListKbCollectionsResponse
+	30,  // 150: app.v1.KbService.ListKbPins:output_type -> app.v1.ListKbPinsResponse
+	32,  // 151: app.v1.KbService.ListKbTrash:output_type -> app.v1.ListKbTrashResponse
+	34,  // 152: app.v1.KbService.GetKbDocument:output_type -> app.v1.GetKbDocumentResponse
+	36,  // 153: app.v1.KbService.ListKbVersions:output_type -> app.v1.ListKbVersionsResponse
+	38,  // 154: app.v1.KbService.GetKbVersion:output_type -> app.v1.GetKbVersionResponse
+	40,  // 155: app.v1.KbService.CreateKbDocument:output_type -> app.v1.CreateKbDocumentResponse
+	42,  // 156: app.v1.KbService.EditKbDocument:output_type -> app.v1.EditKbDocumentResponse
+	44,  // 157: app.v1.KbService.RestoreKbVersion:output_type -> app.v1.RestoreKbVersionResponse
+	46,  // 158: app.v1.KbService.MoveKbDocument:output_type -> app.v1.MoveKbDocumentResponse
+	48,  // 159: app.v1.KbService.SetKbDocumentScope:output_type -> app.v1.SetKbDocumentScopeResponse
+	50,  // 160: app.v1.KbService.SetKbDocumentTags:output_type -> app.v1.SetKbDocumentTagsResponse
+	52,  // 161: app.v1.KbService.SuggestKbTags:output_type -> app.v1.SuggestKbTagsResponse
+	144, // 162: app.v1.KbService.GetKbShare:output_type -> app.v1.GetKbShareResponse
+	146, // 163: app.v1.KbService.SetKbPublication:output_type -> app.v1.SetKbPublicationResponse
+	148, // 164: app.v1.KbService.CreateKbShareLink:output_type -> app.v1.CreateKbShareLinkResponse
+	150, // 165: app.v1.KbService.RevokeKbShareLink:output_type -> app.v1.RevokeKbShareLinkResponse
+	54,  // 166: app.v1.KbService.SetKbPinned:output_type -> app.v1.SetKbPinnedResponse
+	56,  // 167: app.v1.KbService.CreateKbCollection:output_type -> app.v1.CreateKbCollectionResponse
+	58,  // 168: app.v1.KbService.MoveKbCollection:output_type -> app.v1.MoveKbCollectionResponse
+	60,  // 169: app.v1.KbService.DeleteKbCollection:output_type -> app.v1.DeleteKbCollectionResponse
+	62,  // 170: app.v1.KbService.TrashKbDocument:output_type -> app.v1.TrashKbDocumentResponse
+	64,  // 171: app.v1.KbService.RestoreKbDocument:output_type -> app.v1.RestoreKbDocumentResponse
+	66,  // 172: app.v1.KbService.PurgeKbDocument:output_type -> app.v1.PurgeKbDocumentResponse
+	68,  // 173: app.v1.KbService.SaveKbFromMessage:output_type -> app.v1.SaveKbFromMessageResponse
+	70,  // 174: app.v1.KbService.CreateKbUpload:output_type -> app.v1.CreateKbUploadResponse
+	73,  // 175: app.v1.KbService.GetKbFileUrl:output_type -> app.v1.GetKbFileUrlResponse
+	75,  // 176: app.v1.KbService.GetKbFileText:output_type -> app.v1.GetKbFileTextResponse
+	79,  // 177: app.v1.KbService.SearchKb:output_type -> app.v1.SearchKbResponse
+	81,  // 178: app.v1.KbService.SearchKbByMeaning:output_type -> app.v1.SearchKbByMeaningResponse
+	83,  // 179: app.v1.KbService.SetKbDocumentHiddenFromAI:output_type -> app.v1.SetKbDocumentHiddenFromAIResponse
+	85,  // 180: app.v1.KbService.SetKbCollectionHiddenFromAI:output_type -> app.v1.SetKbCollectionHiddenFromAIResponse
+	88,  // 181: app.v1.KbService.GetKbMemory:output_type -> app.v1.GetKbMemoryResponse
+	90,  // 182: app.v1.KbService.SetKbMemorySettings:output_type -> app.v1.SetKbMemorySettingsResponse
+	92,  // 183: app.v1.KbService.UndoKbMemory:output_type -> app.v1.UndoKbMemoryResponse
+	94,  // 184: app.v1.KbService.ForgetKbMemory:output_type -> app.v1.ForgetKbMemoryResponse
+	97,  // 185: app.v1.KbService.ListKbMemorySyncMachines:output_type -> app.v1.ListKbMemorySyncMachinesResponse
+	100, // 186: app.v1.KbService.ListKbIntel:output_type -> app.v1.ListKbIntelResponse
+	102, // 187: app.v1.KbService.MarkKbIntelRead:output_type -> app.v1.MarkKbIntelReadResponse
+	104, // 188: app.v1.KbService.MarkAllKbIntelRead:output_type -> app.v1.MarkAllKbIntelReadResponse
+	106, // 189: app.v1.KbService.DeleteKbIntel:output_type -> app.v1.DeleteKbIntelResponse
+	108, // 190: app.v1.KbService.CountKbIntelHot:output_type -> app.v1.CountKbIntelHotResponse
+	113, // 191: app.v1.KbService.ListKbIntelSources:output_type -> app.v1.ListKbIntelSourcesResponse
+	115, // 192: app.v1.KbService.SetKbIntelSource:output_type -> app.v1.SetKbIntelSourceResponse
+	117, // 193: app.v1.KbService.SetKbIntelReader:output_type -> app.v1.SetKbIntelReaderResponse
+	121, // 194: app.v1.KbService.GetArchSources:output_type -> app.v1.GetArchSourcesResponse
+	123, // 195: app.v1.KbService.AddArchSource:output_type -> app.v1.AddArchSourceResponse
+	125, // 196: app.v1.KbService.OverrideArchSource:output_type -> app.v1.OverrideArchSourceResponse
+	127, // 197: app.v1.KbService.SetArchReader:output_type -> app.v1.SetArchReaderResponse
+	129, // 198: app.v1.KbService.SetArchKeywords:output_type -> app.v1.SetArchKeywordsResponse
+	132, // 199: app.v1.KbService.ListArchItems:output_type -> app.v1.ListArchItemsResponse
+	134, // 200: app.v1.KbService.MarkArchItemsRead:output_type -> app.v1.MarkArchItemsReadResponse
+	136, // 201: app.v1.KbService.CountArchUnread:output_type -> app.v1.CountArchUnreadResponse
+	140, // 202: app.v1.KbService.GetArchNotes:output_type -> app.v1.GetArchNotesResponse
+	147, // [147:203] is the sub-list for method output_type
+	91,  // [91:147] is the sub-list for method input_type
+	91,  // [91:91] is the sub-list for extension type_name
+	91,  // [91:91] is the sub-list for extension extendee
+	0,   // [0:91] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_kb_proto_init() }
@@ -10059,7 +10321,7 @@ func file_app_v1_kb_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_kb_proto_rawDesc), len(file_app_v1_kb_proto_rawDesc)),
 			NumEnums:      16,
-			NumMessages:   132,
+			NumMessages:   136,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

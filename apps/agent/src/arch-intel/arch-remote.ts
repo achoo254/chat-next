@@ -18,6 +18,8 @@ export const ARCH_TOOLS = {
 	itemsAdd: "arch_items_add",
 	itemsToTranslate: "arch_items_to_translate",
 	itemsTranslate: "arch_items_translate",
+	itemsRecent: "arch_items_recent",
+	notesSave: "arch_notes_save",
 	telegramSearch: "arch_telegram_search",
 	telegramSimilar: "arch_telegram_similar",
 	telegramSample: "arch_telegram_sample",
@@ -288,6 +290,78 @@ function parseToTranslate(raw: unknown): ArchItemToTranslate[] {
 	});
 }
 
+/** An item kept lately, as kb_arch_items_recent gives it to the weekly writer. */
+export interface ArchRecentItem {
+	id: number;
+	kind: string;
+	/** Vietnamese once translated. */
+	title: string;
+	summary: string;
+	/** The article's own title; "" before the item was translated. */
+	originalTitle: string;
+	/** "" for a post without a link to an article. */
+	primaryUrl: string;
+	primaryHost: string;
+	sourceCount: number;
+	socialScore: number;
+	/** 0–100. */
+	score: number;
+	/** Unix ms; 0 when unknown. */
+	firstSeenAt: number;
+}
+
+/** A digest or note to keep, its Markdown rendered. */
+export interface ArchNoteDoc {
+	title: string;
+	bodyMd: string;
+}
+
+/** One week's writing for kb_arch_notes_save. */
+export interface ArchNotesToSave {
+	/** The ISO week, as 2026-W49. */
+	week: string;
+	digest: ArchNoteDoc;
+	notes: (ArchNoteDoc & { key: string })[];
+}
+
+/** What became of one digest or note: created, updated, unchanged or skipped (with its reason). */
+export interface ArchNoteOutcome {
+	key: string;
+	action: string;
+	reason: string;
+}
+
+function parseRecent(raw: unknown): ArchRecentItem[] {
+	const list = isRecord(raw) && Array.isArray(raw.items) ? raw.items : [];
+	return list.flatMap((it) => {
+		if (!isRecord(it)) return [];
+		const id = int(it.id);
+		const title = str(it.title, 200);
+		if (id === undefined || id <= 0 || title === "") return [];
+		return [
+			{
+				id,
+				kind: str(it.kind, 20),
+				title,
+				summary: str(it.summary, 1500),
+				originalTitle: str(it.original_title, 200),
+				primaryUrl: str(it.primary_url),
+				primaryHost: str(it.primary_host, 253),
+				sourceCount: Math.max(1, int(it.source_count) ?? 1),
+				socialScore: Math.max(0, int(it.social_score) ?? 0),
+				score: Math.min(100, Math.max(0, int(it.score) ?? 0)),
+				firstSeenAt: timeOf(it.first_seen_at) ?? 0,
+			},
+		];
+	});
+}
+
+function parseOutcomes(raw: unknown): ArchNoteOutcome[] {
+	if (!isRecord(raw)) return [];
+	const all = [raw.digest, ...(Array.isArray(raw.notes) ? raw.notes : [])];
+	return all.flatMap((o) => (isRecord(o) ? [{ key: str(o.key, 60), action: str(o.action, 20), reason: str(o.reason, 40) }] : []));
+}
+
 export class ArchRemote {
 	constructor(
 		private readonly call: ArchCall,
@@ -315,6 +389,28 @@ export class ArchRemote {
 		if (items.length === 0) return;
 		const sent = items.map((t) => ({ item_key: t.key, title: t.title, summary: t.summary, ...(t.originalTitle !== "" ? { original_title: t.originalTitle } : {}) }));
 		answer(await this.call(ARCH_TOOLS.itemsTranslate, { machine_id: this.id(), items: sent, op_id: opId }));
+	}
+
+	/** The items kept since `since` (Unix ms), the best first, at most `limit`; none when this machine is not the reader. */
+	async itemsRecent(since: number, limit: number): Promise<ArchRecentItem[]> {
+		try {
+			return parseRecent(answer(await this.call(ARCH_TOOLS.itemsRecent, { machine_id: this.id(), since: new Date(since).toISOString(), limit })));
+		} catch (err) {
+			if (err instanceof ArchNotReader) return [];
+			throw err;
+		}
+	}
+
+	/** Keeps the week's digest and notes; the outcome of the digest first, then of each note. Throws ArchNotReader off the reader. */
+	async saveNotes(notes: ArchNotesToSave, opId: string = archOpId("notes")): Promise<ArchNoteOutcome[]> {
+		const body = {
+			machine_id: this.id(),
+			week: notes.week,
+			digest: { title: notes.digest.title, body_md: notes.digest.bodyMd },
+			notes: notes.notes.map((n) => ({ key: n.key, title: n.title, body_md: n.bodyMd })),
+			op_id: opId,
+		};
+		return parseOutcomes(answer(await this.call(ARCH_TOOLS.notesSave, body)));
 	}
 
 	/** What to read and decide; nothing when this machine is not the reader. */

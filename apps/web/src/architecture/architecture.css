@@ -58,3 +58,15 @@ a.arch-item-title:hover { text-decoration: underline; }
 	.arch .mb-body { padding-bottom: 0; }
 	.arch-tabs { padding: 0 var(--space-4); }
 }
+
+/* The weekly digest and the pattern notes the reader's AI writes into Knowledge › Kiến trúc. */
+.arch-digest { display: grid; gap: var(--space-2); align-content: start; }
+.arch-digest p { margin: 0; }
+.arch-digest-title { font-weight: 600; color: var(--c-text); overflow-wrap: anywhere; }
+.arch-digest-excerpt { font-size: 0.875rem; overflow-wrap: anywhere; }
+.arch-digest-open { justify-self: start; }
+.arch-unverified { margin: 0; font-style: italic; }
+.arch-patterns { display: grid; gap: var(--space-2); margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+.arch-patterns li { display: grid; gap: var(--space-1); }
+.arch-pattern-link { color: var(--c-primary); text-decoration: none; overflow-wrap: anywhere; }
+.arch-pattern-link:hover { text-decoration: underline; }

@@ -8,7 +8,7 @@
 // shows them as plain text, never as markup. Only the original article's
 // address is a link, and only when it is http or https.
 import { createClient, type Transport } from "@connectrpc/connect";
-import { KbArchItemKind, KbService, type KbArchItem as WireItem } from "@achoo254/chat-proto/kb";
+import { KbArchItemKind, KbService, type GetArchNotesResponse, type KbArchItem as WireItem } from "@achoo254/chat-proto/kb";
 import { newOpId } from "./kb-api.ts";
 import { kbError } from "./kb-client.ts";
 
@@ -44,6 +44,33 @@ export interface KbArchItem {
 	readonly readAt: number;
 }
 
+/** The latest weekly digest the reader machine's AI wrote, a Knowledge document. */
+export interface KbArchDigest {
+	readonly documentId: string;
+	readonly title: string;
+	/** The ISO week, as 2026-W49. */
+	readonly week: string;
+	/** Unix seconds. */
+	readonly updatedAt: number;
+	/** Plain text, at most 400 characters. */
+	readonly excerpt: string;
+}
+
+/** A pattern note, a Knowledge document rewritten as new versions over the weeks. */
+export interface KbArchNote {
+	readonly documentId: string;
+	readonly title: string;
+	/** Unix seconds. */
+	readonly updatedAt: number;
+}
+
+export interface KbArchNotes {
+	/** null before the first digest. */
+	readonly digest: KbArchDigest | null;
+	/** The latest changed first. */
+	readonly notes: readonly KbArchNote[];
+}
+
 export interface KbArchFilter {
 	/** null: every kind. */
 	readonly kind: KbArchItemKindName | null;
@@ -60,6 +87,8 @@ export interface KbArchApi {
 	markAllRead(): Promise<number>;
 	/** How many items are unread (the menu's badge). */
 	unread(): Promise<number>;
+	/** The latest weekly digest and the pattern notes. */
+	notes(): Promise<KbArchNotes>;
 }
 
 /** How many items one page asks for (the server's default). */
@@ -122,6 +151,14 @@ export function toArchItem(w: WireItem): KbArchItem {
 	};
 }
 
+export function toArchNotes(w: GetArchNotesResponse): KbArchNotes {
+	const d = w.digest;
+	return {
+		digest: d === undefined ? null : { documentId: d.documentId, title: d.title, week: d.week, updatedAt: num(d.updatedAt), excerpt: d.excerpt },
+		notes: w.notes.map((n) => ({ documentId: n.documentId, title: n.title, updatedAt: num(n.updatedAt) })),
+	};
+}
+
 async function call<T>(run: () => Promise<T>): Promise<T> {
 	try {
 		return await run();
@@ -141,6 +178,7 @@ function createKbArchClient(transport: Transport): KbArchApi {
 		markRead: (ids) => call(async () => (await rpc.markArchItemsRead({ ids: ids.map((id) => BigInt(id)), all: false, opId: newOpId() })).marked),
 		markAllRead: () => call(async () => (await rpc.markArchItemsRead({ ids: [], all: true, opId: newOpId() })).marked),
 		unread: () => call(async () => (await rpc.countArchUnread({})).count),
+		notes: () => call(async () => toArchNotes(await rpc.getArchNotes({}))),
 	};
 }
 

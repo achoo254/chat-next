@@ -97,6 +97,21 @@ nguồn thay đổi liên tục nên cần một job tự tìm nguồn mới. Ch
   số liệu chính, số tin theo ngày chia theo loại, trang bài gốc và nguồn mang nhiều tin nhất, tin nhiều nguồn cùng đăng, tin mới nhất). Danh
   sách đầy đủ, lọc và đánh dấu đã đọc nằm ở Knowledge › Tin kiến trúc (`/kb/architecture`); bấm một tin trên dashboard mở đúng tin đó
   (`?item=<id>`). Biểu đồ cột chồng theo ngày dùng chung với «Tình báo» (`metrics/stacked-day-chart.tsx`).
+- **Tóm tắt tuần và ghi chú mẫu** (06/12/2026, chủ chốt): mỗi tuần máy đọc Kiến trúc (`apps/agent/src/arch-intel/arch-notes.ts`) lấy tin
+  giữ trong 7 ngày (`kb_arch_items_recent {machine_id, since, limit ≤ 80}` `kb:read`, xếp theo điểm rồi số nguồn; máy dùng 60 tin đầu), nhờ
+  Claude của máy (bộ viết một lượt, mức `standard` = Sonnet, không công cụ, không MCP; tin nằm giữa dấu như dữ liệu của người lạ) viết một
+  bản tóm tắt tiếng Việt và tối đa 5 ghi chú mẫu (Vấn đề, Giải pháp, Đánh đổi, Khi nào dùng, Công nghệ, Nguồn). Máy chỉ đọc đúng một JSON:
+  nguồn không có trong dữ liệu bị bỏ, khối mã và dòng lệnh shell bị gỡ, `key` chuẩn hoá kebab-case ≤ 60 ký tự; mỗi văn bản mở đầu bằng
+  «Viết tự động từ nguồn ngoài, chưa kiểm chứng.». Chạy khi đã 7 ngày từ lần trước (`arch-notes.json` trong thư mục dữ liệu, chỉ chủ đọc);
+  lần đầu 5 phút sau khi dịch vụ chạy và chỉ khi tuần có ≥ 10 tin; trả lời hỏng thì hỏi lại tối đa 2 lần mỗi tuần; máy chưa đăng nhập
+  Claude thì bỏ lượt, ghi một dòng log. `kb_arch_notes_save {machine_id, op_id, week, digest {title, body_md}, notes [{key, title, body_md}]}`
+  (`kb:write`, chỉ máy đọc) ghi thành ghi chú riêng tư do AI viết trong bộ sưu tập «Kiến trúc» của chủ (tạo khi chưa có, nhớ ở
+  `kb.arch_settings.notes_collection_id`): tóm tắt gắn nhãn `kien-truc-tuan`, một tài liệu mỗi tuần ISO; ghi chú gắn `mau-kien-truc`, một
+  tài liệu mỗi `key`; cùng tuần hay cùng `key` thì thành phiên bản mới của đúng tài liệu đó (`kb.arch_notes`, migration KB `0020`, xoá
+  theo tài khoản, khôi phục và có trong `kb/arch.json` của bản xuất). Tài liệu chủ đã cho vào thùng rác, ẩn với AI hay chia sẻ, và văn bản
+  chứa bí mật, được bỏ qua (`skipped` kèm lý do). Phiên AI tìm thấy chúng bằng `kb_search` như mọi ghi chú. Web: `KbService.GetArchNotes`
+  (bản tóm tắt mới nhất kèm đoạn trích ≤ 400 ký tự văn bản thuần, và danh sách ghi chú); dashboard `/architecture` có thẻ «Tóm tắt tuần» và
+  «Ghi chú mẫu» mở tài liệu trong Knowledge.
 
 ## Hệ quả
 
@@ -105,4 +120,4 @@ nguồn thay đổi liên tục nên cần một job tự tìm nguồn mới. Ch
 - Công cụ nội bộ hiện với mọi client MCP có scope `kb` của chủ, như công cụ nguồn Tình báo; tunelo không đưa chúng cho AI của phiên. Chấp nhận.
 - Khi chưa có bộ nối Telegram (Bridge tắt), nguồn Telegram được duyệt vẫn chiếm một lượt trong trần ngày và nằm ở `waiting_join`; vòng dọn dẹp
   không xếp lại khi không có bộ nối.
-- Xoá tài khoản và khôi phục KB xoá cả bốn bảng; bản xuất có `kb/arch.json` (văn bản đã mở).
+- Xoá tài khoản và khôi phục KB xoá cả năm bảng (thêm `kb.arch_notes`); bản xuất có `kb/arch.json` (văn bản đã mở, kèm tài liệu nào là tóm tắt hay ghi chú mẫu).

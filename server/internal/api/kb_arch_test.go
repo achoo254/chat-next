@@ -118,6 +118,24 @@ func TestKBArch(t *testing.T) {
 	if c, _ = owner.kb.CountArchUnread(ctx, connect.NewRequest(&appv1.CountArchUnreadRequest{})); c.Msg.GetCount() != 0 {
 		t.Fatalf("count after %v", c)
 	}
+
+	// The weekly digest and pattern notes the reader wrote, as the MCP tool keeps them.
+	if n, err := owner.kb.GetArchNotes(ctx, connect.NewRequest(&appv1.GetArchNotesRequest{})); err != nil || n.Msg.GetDigest() != nil || len(n.Msg.GetNotes()) != 0 {
+		t.Fatalf("no notes yet %v %v", n, err)
+	}
+	if _, err := svc.SaveArchNotes(ctx, kb.Viewer{UserID: owner.userID}, mine, kb.ArchNotesInput{Week: "2026-W49",
+		Digest: kb.ArchNoteText{Title: "Tóm tắt tuần", Markdown: "> Viết tự động từ nguồn ngoài, chưa kiểm chứng.\n\n## Điểm chính\n\nHàng đợi."},
+		Notes:  []kb.ArchPatternNote{{Key: "outbox", ArchNoteText: kb.ArchNoteText{Title: "Outbox", Markdown: "## Vấn đề\n\nGửi sự kiện."}}}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	n, err := owner.kb.GetArchNotes(ctx, connect.NewRequest(&appv1.GetArchNotesRequest{}))
+	if err != nil || n.Msg.GetDigest().GetWeek() != "2026-W49" || n.Msg.GetDigest().GetExcerpt() != "Điểm chính Hàng đợi." || n.Msg.GetDigest().GetUpdatedAt() == 0 ||
+		len(n.Msg.GetNotes()) != 1 || n.Msg.GetNotes()[0].GetTitle() != "Outbox" || n.Msg.GetNotes()[0].GetDocumentId() == "" {
+		t.Fatalf("notes %v %v", n, err)
+	}
+	if o, err := other.kb.GetArchNotes(ctx, connect.NewRequest(&appv1.GetArchNotesRequest{})); err != nil || o.Msg.GetDigest() != nil || len(o.Msg.GetNotes()) != 0 {
+		t.Fatalf("other notes %v %v", o, err)
+	}
 }
 
 func TestKBArchDisabled(t *testing.T) {
@@ -127,4 +145,6 @@ func TestKBArchDisabled(t *testing.T) {
 	kbFails(t, err, connect.CodeFailedPrecondition, "kb_disabled", "sources")
 	_, err = u.kb.CountArchUnread(t.Context(), connect.NewRequest(&appv1.CountArchUnreadRequest{}))
 	kbFails(t, err, connect.CodeFailedPrecondition, "kb_disabled", "count")
+	_, err = u.kb.GetArchNotes(t.Context(), connect.NewRequest(&appv1.GetArchNotesRequest{}))
+	kbFails(t, err, connect.CodeFailedPrecondition, "kb_disabled", "notes")
 }

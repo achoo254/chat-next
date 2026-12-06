@@ -38,13 +38,19 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // says whether a machine is the chosen reader; it reads no content.
 // ArchItemsToTranslate and TranslateArchItems hand the owner's own
 // architecture news to their machine's AI for its Vietnamese and keep it.
+// ArchItemsRecent hands the week's architecture news to the reader machine's
+// AI (the owner's own news, never a document), and SaveArchNotes keeps what
+// it wrote as AI-made notes: it creates only notes AI may read and rewrites
+// only ones AI may edit (not hidden from AI, not shared, not in the trash),
+// skipping any other. ArchNotes (the web's list of them) is not here: it
+// reads documents without the hidden-from-AI rule and no AI path calls it.
 var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices",
 	"ListForAI", "CollectionsForAI", "MemoryForAI", "CreateForAI", "EditForAI", "SetTagsForAI", "MoveForAI",
 	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status", "CreatedForAI", "EditedForAI",
 	"ReviewMemoryForAI", "ApplyMemoryReview", "CandidatesForAI", "PassagesForAI", "MeaningHitsForAI", "ReportMemorySync",
 	"AddIntel", "ListIntel", "GetIntel", "IntelSourcesForReader", "ReportIntelSources", "ImportIntelSources",
 	"ArchSourcesForReader", "ReportArchSources", "AddArchCandidates", "DecideArchSource", "AddArchItems", "CheckArchReader",
-	"ArchItemsToTranslate", "TranslateArchItems"}
+	"ArchItemsToTranslate", "TranslateArchItems", "ArchItemsRecent", "SaveArchNotes"}
 
 // No package on a path to AI reads the knowledge base around the hidden
 // from AI rule: it either does not use package kb, or calls only aiReads.

@@ -247,6 +247,11 @@ service KbService {
   rpc MarkArchItemsRead(MarkArchItemsReadRequest) returns (MarkArchItemsReadResponse);
   // How many items are unread.
   rpc CountArchUnread(CountArchUnreadRequest) returns (CountArchUnreadResponse);
+  // The latest weekly digest and the pattern notes the reader machine's AI
+  // wrote from the news, kept as the user's own notes in the collection
+  // «Kiến trúc» (the trash left out). Written from strangers' posts: show
+  // the titles and excerpt as plain text.
+  rpc GetArchNotes(GetArchNotesRequest) returns (GetArchNotesResponse);
 }
 
 // Where the knowledge base moves from the previous app into Chat; it only
@@ -1312,6 +1317,37 @@ message CountArchUnreadRequest {}
 
 message CountArchUnreadResponse {
   int32 count = 1;
+}
+
+// The latest weekly digest of the architecture news.
+message KbArchDigest {
+  // The Knowledge document.
+  string document_id = 1;
+  string title = 2;
+  // The ISO week, as 2026-W49.
+  string week = 3;
+  // Unix seconds.
+  int64 updated_at = 4 [jstype = JS_NUMBER];
+  // The start of its text, plain, at most 400 characters.
+  string excerpt = 5;
+}
+
+// A pattern note: one Knowledge document per topic, rewritten as new
+// versions over the weeks.
+message KbArchNote {
+  string document_id = 1;
+  string title = 2;
+  // Unix seconds.
+  int64 updated_at = 3 [jstype = JS_NUMBER];
+}
+
+message GetArchNotesRequest {}
+
+message GetArchNotesResponse {
+  // Unset before the first digest.
+  KbArchDigest digest = 1;
+  // The latest changed first, at most 50.
+  repeated KbArchNote notes = 2;
 }
 
 // How long a new secret link lasts.

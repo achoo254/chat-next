@@ -69,7 +69,7 @@ type exportFile struct {
 // base into sink, all of one moment: its documents with their metadata, tags,
 // links and share links (never a token), every version's Markdown under
 // kb/documents/<id>/v<n>.md, its collections, pins, reading positions,
-// chat AI settings, security news (kb/intel.json, texts opened), architecture sources and news (kb/arch.json, texts opened), and its original files under kb/files/ while the size
+// chat AI settings, security news (kb/intel.json, texts opened), architecture sources, news and which documents are its weekly digests and pattern notes (kb/arch.json, texts opened), and its original files under kb/files/ while the size
 // cap allows (kb/files.json lists every file). The trash is included. It
 // reads while the switch serves the owner (chat-read or chat, the hold
 // included); otherwise it fails with ErrClosed and the export goes without

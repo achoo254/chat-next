@@ -91,6 +91,7 @@ import { createConnectors } from "./arch-intel/connectors/connector-set.ts";
 import { ArchProfile } from "./arch-intel/arch-profile.ts";
 import { ArchReader } from "./arch-intel/arch-reader.ts";
 import { ArchTranslator } from "./arch-intel/arch-translate.ts";
+import { ArchNotesWriter } from "./arch-intel/arch-notes.ts";
 import { ArchRemote } from "./arch-intel/arch-remote.ts";
 import { ArchJevBudget } from "./arch-intel/arch-score.ts";
 import { ArchMentions, ArchScout } from "./arch-intel/arch-scout.ts";
@@ -197,6 +198,7 @@ export class Machine {
   private readonly intelPusher: IntelPusher;
   private readonly archReader: ArchReader;
   private readonly archTranslator: ArchTranslator;
+  private readonly archNotes: ArchNotesWriter;
   private readonly archScout: ArchScout;
   private readonly archDecisions: ArchDecisions;
   private readonly memorySync: MemorySync;
@@ -578,6 +580,22 @@ export class Machine {
       fetchArticle: (url, opts) => fetchArticle(url, opts),
       log: this.log,
     });
+    // The weekly digest and pattern notes, by the machine's Claude (standard tier, for a longer synthesis): no tool, no
+    // MCP, no setting; kept as the owner's notes in Knowledge › «Kiến trúc».
+    this.archNotes = new ArchNotesWriter({
+      dataDir,
+      remote: archRemote,
+      enabled: archEnabled,
+      ai: async () => {
+        const writer = this.providerById(CLAUDE_PROVIDER_ID)?.writer;
+        if (!writer || !(await this.claudeAccess())) return undefined;
+        const account = this.selectedScope(CLAUDE_PROVIDER_ID);
+        return {
+          ask: (prompt, signal) => writer.write({ prompt, model: CLAUDE_TIER_MODEL.standard, timeoutMs: 10 * 60_000, env: ANALYSIS_ENV, ...(account ? { account } : {}), signal }),
+        };
+      },
+      log: this.log,
+    });
     this.archScout = new ArchScout({
       dataDir,
       remote: archRemote,
@@ -805,6 +823,7 @@ export class Machine {
     this.intelPusher.start();
     this.archReader.start();
     this.archTranslator.start();
+    this.archNotes.start();
     this.archScout.start();
     this.memorySync.start();
     // Saved values are hidden from every output from the start, not only once used.
@@ -886,6 +905,7 @@ export class Machine {
     this.intelPusher.stop();
     this.archReader.stop();
     this.archTranslator.stop();
+    this.archNotes.stop();
     this.archScout.stop();
     this.archDecisions.stop();
     await this.memorySync.stop();

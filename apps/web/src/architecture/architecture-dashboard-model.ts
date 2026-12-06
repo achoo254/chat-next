@@ -5,13 +5,14 @@
 // too; only the chart is limited to the last 30 days):
 // the counts, the items per day by kind in Vietnam's time, the most cited
 // article sites and the sources that brought the most items, and the short
-// lists of items several sources posted and of the latest ones. Pure
+// lists of items several sources posted and of the latest ones, and which
+// pattern notes are listed. Pure
 // functions only, so the dashboard draws what they return and the tests read
 // them directly.
 //
 // An item whose title can no longer be opened (`unreadable`) still counts
 // everywhere; it is only left out of the lists that show text.
-import type { KbArchItem, KbArchItemKindName } from "../kb/kb-arch-api.ts";
+import type { KbArchItem, KbArchItemKindName, KbArchNote } from "../kb/kb-arch-api.ts";
 import { ARCH_ITEM_KINDS } from "../kb/kb-arch-api.ts";
 import type { KbArchSource } from "../kb/kb-arch-sources-api.ts";
 import { saigonDay, topValues, type IntelRank } from "../intel/intel-dashboard-model.ts";
@@ -125,4 +126,12 @@ export function archDashboard(items: readonly KbArchItem[], sources: readonly Kb
 			.sort(recent)
 			.slice(0, ARCH_LIST_COUNT),
 	};
+}
+
+/** Pattern notes the dashboard lists; the rest are in Knowledge › Kiến trúc. */
+export const ARCH_NOTES_SHOWN = 8;
+
+/** The pattern notes listed on the dashboard (the latest changed first, as the server gives them) and how many are left out. */
+export function shownArchNotes(notes: readonly KbArchNote[], max: number = ARCH_NOTES_SHOWN): { readonly shown: readonly KbArchNote[]; readonly more: number } {
+	return { shown: notes.slice(0, max), more: Math.max(0, notes.length - max) };
 }

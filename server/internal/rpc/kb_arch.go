@@ -203,3 +203,20 @@ func (s *kbService) CountArchUnread(ctx context.Context, req *connect.Request[ap
 		return &appv1.CountArchUnreadResponse{Count: int32(n)}, nil
 	})
 }
+
+func (s *kbService) GetArchNotes(ctx context.Context, req *connect.Request[appv1.GetArchNotesRequest]) (*connect.Response[appv1.GetArchNotesResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, _ *appv1.GetArchNotesRequest) (*appv1.GetArchNotesResponse, error) {
+		view, err := s.kb.ArchNotes(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		out := &appv1.GetArchNotesResponse{Notes: make([]*appv1.KbArchNote, 0, len(view.Notes))}
+		if d := view.Digest; d != nil {
+			out.Digest = &appv1.KbArchDigest{DocumentId: d.DocumentID, Title: d.Title, Week: d.Week, UpdatedAt: d.UpdatedAt.Unix(), Excerpt: d.Excerpt}
+		}
+		for _, n := range view.Notes {
+			out.Notes = append(out.Notes, &appv1.KbArchNote{DocumentId: n.DocumentID, Title: n.Title, UpdatedAt: n.UpdatedAt.Unix()})
+		}
+		return out, nil
+	})
+}

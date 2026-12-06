@@ -2,7 +2,7 @@
 // Vietnam's time, the most cited sites and the sources that brought the most,
 // and the short lists, read straight from the pure functions.
 import { describe, expect, it } from "vitest";
-import { ARCH_CHART_DAYS, archDashboard, archDays } from "../../src/architecture/architecture-dashboard-model.ts";
+import { ARCH_CHART_DAYS, archDashboard, archDays, shownArchNotes } from "../../src/architecture/architecture-dashboard-model.ts";
 import type { KbArchItem } from "../../src/kb/kb-arch-api.ts";
 import type { KbArchSource } from "../../src/kb/kb-arch-sources-api.ts";
 
@@ -84,5 +84,15 @@ describe("the «Kiến trúc» dashboard figures", () => {
 		// The unreadable item counts but is never listed.
 		expect(d.multi.map((i) => i.id)).toEqual([5]);
 		expect(d.latest.map((i) => i.id)).toEqual([4]);
+	});
+});
+
+describe("the pattern notes listed", () => {
+	it("keeps the server's order and says how many are left out", () => {
+		const notes = Array.from({ length: 10 }, (_, i) => ({ documentId: `d${i}`, title: `Mẫu ${i}`, updatedAt: NOW - i * DAY }));
+		const { shown, more } = shownArchNotes(notes, 8);
+		expect(shown.map((n) => n.documentId)).toEqual(["d0", "d1", "d2", "d3", "d4", "d5", "d6", "d7"]);
+		expect(more).toBe(2);
+		expect(shownArchNotes([], 8)).toEqual({ shown: [], more: 0 });
 	});
 });

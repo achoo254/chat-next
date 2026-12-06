@@ -487,6 +487,10 @@ func (s *Service) exportArch(ctx context.Context, tx pgx.Tx, sc scope, sink Expo
 	if items == nil {
 		items = []ArchItem{}
 	}
+	notes, err := exportArchNotes(ctx, tx, sc.viewer)
+	if err != nil {
+		return err
+	}
 	w, err := sink.Text("kb/arch.json")
 	if err != nil {
 		return err
@@ -495,7 +499,9 @@ func (s *Service) exportArch(ctx context.Context, tx pgx.Tx, sc scope, sink Expo
 		Keywords []string     `json:"keywords"`
 		Sources  []ArchSource `json:"sources"`
 		Items    []ArchItem   `json:"items"`
-	}{list.Keywords, list.Sources, items}
+		// Notes say which document is which week's digest or topic's note.
+		Notes []archNoteRow `json:"notes"`
+	}{list.Keywords, list.Sources, items, notes}
 	if err := json.NewEncoder(w).Encode(body); err != nil {
 		return fmt.Errorf("kb: export architecture news: %w", err)
 	}

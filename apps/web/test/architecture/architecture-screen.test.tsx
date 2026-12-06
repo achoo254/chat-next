@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemorySqlFactory } from "../../../../packages/core/test/support/node-sql.ts";
 import { App } from "../../src/app.tsx";
 import { KbError } from "../../src/kb/kb-api.ts";
-import type { KbArchApi, KbArchFilter, KbArchItem } from "../../src/kb/kb-arch-api.ts";
+import type { KbArchApi, KbArchFilter, KbArchItem, KbArchNotes } from "../../src/kb/kb-arch-api.ts";
 import { matchRoute, paths } from "../../src/router.tsx";
 import { ChatFixture, fixtureConnector } from "../support/fake-chat.ts";
 import { FAKE_NOW, FakeKb } from "../support/fake-kb.ts";
@@ -40,6 +40,12 @@ class FakeArch implements KbArchApi {
 		const n = this.items.filter((i) => i.readAt === 0).length;
 		this.items = this.items.map((i) => ({ ...i, readAt: i.readAt || FAKE_NOW }));
 		return Promise.resolve(n);
+	}
+	written: KbArchNotes = { digest: null, notes: [] };
+	notesFail = false;
+	notes(): Promise<KbArchNotes> {
+		this.calls.push("notes");
+		return this.notesFail ? Promise.reject(new KbError("network")) : Promise.resolve(this.written);
 	}
 	unread(): Promise<number> {
 		this.calls.push("count");
@@ -171,6 +177,40 @@ describe("the «Kiến trúc» dashboard", () => {
 			return el;
 		}, LONG);
 		await waitFor(() => expect(row.dataset.wanted).toBe("true"), LONG);
+	});
+
+	it("shows the weekly digest and the pattern notes, each opening its Knowledge note, and says when there are none", async () => {
+		arch.items = sample();
+		arch.written = {
+			digest: { documentId: "0b6c8f3e-1111-4c2a-9a55-000000000001", title: "Kiến trúc tuần 2026-W49: Rate limit lên ngôi", week: "2026-W49", updatedAt: FAKE_NOW - 3600, excerpt: "Điểm chính <b>tuần này</b>" },
+			notes: [{ documentId: "0b6c8f3e-1111-4c2a-9a55-000000000002", title: "Giới hạn tốc độ theo tenant", updatedAt: FAKE_NOW - 7200 }],
+		};
+		open("/architecture");
+		const digest = await screen.findByRole("region", { name: "Tóm tắt tuần" }, LONG);
+		expect(digest.textContent).toContain("Kiến trúc tuần 2026-W49: Rate limit lên ngôi");
+		expect(digest.textContent).toContain("Tuần 2026-W49");
+		// The excerpt is plain text, never markup.
+		expect(digest.textContent).toContain("Điểm chính <b>tuần này</b>");
+		expect(digest.querySelector("b")).toBeNull();
+		expect(digest.textContent).toContain("chưa kiểm chứng");
+		expect(within(digest).getByRole("link", { name: "Đọc bản tóm tắt trong Knowledge" }).getAttribute("href")).toBe("/kb/d/0b6c8f3e-1111-4c2a-9a55-000000000001");
+		const patterns = screen.getByRole("region", { name: "Ghi chú mẫu" });
+		expect(within(patterns).getByRole("link", { name: "Giới hạn tốc độ theo tenant" }).getAttribute("href")).toBe("/kb/d/0b6c8f3e-1111-4c2a-9a55-000000000002");
+	});
+
+	it("says there is no digest or pattern note yet", async () => {
+		arch.items = sample();
+		open("/architecture");
+		expect(await screen.findByText(/Chưa có bản tóm tắt tuần/, {}, LONG)).toBeTruthy();
+		expect(screen.getByText(/Chưa có ghi chú mẫu nào/)).toBeTruthy();
+	});
+
+	it("shows the news without the digest when it cannot be loaded", async () => {
+		arch.items = sample();
+		arch.notesFail = true;
+		open("/architecture");
+		expect(await screen.findByText("Không tải được bản tóm tắt và ghi chú mẫu.", {}, LONG)).toBeTruthy();
+		expect(screen.getByRole("region", { name: "Số liệu chính" })).toBeTruthy();
 	});
 
 	it("says how to start when there is no news", async () => {

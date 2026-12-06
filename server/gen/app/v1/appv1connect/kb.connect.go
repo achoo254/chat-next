@@ -180,6 +180,8 @@ const (
 	// KbServiceCountArchUnreadProcedure is the fully-qualified name of the KbService's CountArchUnread
 	// RPC.
 	KbServiceCountArchUnreadProcedure = "/app.v1.KbService/CountArchUnread"
+	// KbServiceGetArchNotesProcedure is the fully-qualified name of the KbService's GetArchNotes RPC.
+	KbServiceGetArchNotesProcedure = "/app.v1.KbService/GetArchNotes"
 )
 
 // KbServiceClient is a client for the app.v1.KbService service.
@@ -378,6 +380,11 @@ type KbServiceClient interface {
 	MarkArchItemsRead(context.Context, *connect.Request[v1.MarkArchItemsReadRequest]) (*connect.Response[v1.MarkArchItemsReadResponse], error)
 	// How many items are unread.
 	CountArchUnread(context.Context, *connect.Request[v1.CountArchUnreadRequest]) (*connect.Response[v1.CountArchUnreadResponse], error)
+	// The latest weekly digest and the pattern notes the reader machine's AI
+	// wrote from the news, kept as the user's own notes in the collection
+	// «Kiến trúc» (the trash left out). Written from strangers' posts: show
+	// the titles and excerpt as plain text.
+	GetArchNotes(context.Context, *connect.Request[v1.GetArchNotesRequest]) (*connect.Response[v1.GetArchNotesResponse], error)
 }
 
 // NewKbServiceClient constructs a client for the app.v1.KbService service. By default, it uses the
@@ -721,6 +728,12 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("CountArchUnread")),
 			connect.WithClientOptions(opts...),
 		),
+		getArchNotes: connect.NewClient[v1.GetArchNotesRequest, v1.GetArchNotesResponse](
+			httpClient,
+			baseURL+KbServiceGetArchNotesProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("GetArchNotes")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -781,6 +794,7 @@ type kbServiceClient struct {
 	listArchItems               *connect.Client[v1.ListArchItemsRequest, v1.ListArchItemsResponse]
 	markArchItemsRead           *connect.Client[v1.MarkArchItemsReadRequest, v1.MarkArchItemsReadResponse]
 	countArchUnread             *connect.Client[v1.CountArchUnreadRequest, v1.CountArchUnreadResponse]
+	getArchNotes                *connect.Client[v1.GetArchNotesRequest, v1.GetArchNotesResponse]
 }
 
 // GetKbStatus calls app.v1.KbService.GetKbStatus.
@@ -1058,6 +1072,11 @@ func (c *kbServiceClient) CountArchUnread(ctx context.Context, req *connect.Requ
 	return c.countArchUnread.CallUnary(ctx, req)
 }
 
+// GetArchNotes calls app.v1.KbService.GetArchNotes.
+func (c *kbServiceClient) GetArchNotes(ctx context.Context, req *connect.Request[v1.GetArchNotesRequest]) (*connect.Response[v1.GetArchNotesResponse], error) {
+	return c.getArchNotes.CallUnary(ctx, req)
+}
+
 // KbServiceHandler is an implementation of the app.v1.KbService service.
 type KbServiceHandler interface {
 	// The switch as this user sees it: whether the knowledge base reads and
@@ -1254,6 +1273,11 @@ type KbServiceHandler interface {
 	MarkArchItemsRead(context.Context, *connect.Request[v1.MarkArchItemsReadRequest]) (*connect.Response[v1.MarkArchItemsReadResponse], error)
 	// How many items are unread.
 	CountArchUnread(context.Context, *connect.Request[v1.CountArchUnreadRequest]) (*connect.Response[v1.CountArchUnreadResponse], error)
+	// The latest weekly digest and the pattern notes the reader machine's AI
+	// wrote from the news, kept as the user's own notes in the collection
+	// «Kiến trúc» (the trash left out). Written from strangers' posts: show
+	// the titles and excerpt as plain text.
+	GetArchNotes(context.Context, *connect.Request[v1.GetArchNotesRequest]) (*connect.Response[v1.GetArchNotesResponse], error)
 }
 
 // NewKbServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -1593,6 +1617,12 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("CountArchUnread")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceGetArchNotesHandler := connect.NewUnaryHandler(
+		KbServiceGetArchNotesProcedure,
+		svc.GetArchNotes,
+		connect.WithSchema(kbServiceMethods.ByName("GetArchNotes")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/app.v1.KbService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case KbServiceGetKbStatusProcedure:
@@ -1705,6 +1735,8 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceMarkArchItemsReadHandler.ServeHTTP(w, r)
 		case KbServiceCountArchUnreadProcedure:
 			kbServiceCountArchUnreadHandler.ServeHTTP(w, r)
+		case KbServiceGetArchNotesProcedure:
+			kbServiceGetArchNotesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1932,4 +1964,8 @@ func (UnimplementedKbServiceHandler) MarkArchItemsRead(context.Context, *connect
 
 func (UnimplementedKbServiceHandler) CountArchUnread(context.Context, *connect.Request[v1.CountArchUnreadRequest]) (*connect.Response[v1.CountArchUnreadResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.CountArchUnread is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) GetArchNotes(context.Context, *connect.Request[v1.GetArchNotesRequest]) (*connect.Response[v1.GetArchNotesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.GetArchNotes is not implemented"))
 }
