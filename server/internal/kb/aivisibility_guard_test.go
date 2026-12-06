@@ -36,12 +36,15 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // its sources, decisions and news are the owner's own, never a document,
 // and a source whose chat is hidden from AI is marked. CheckArchReader only
 // says whether a machine is the chosen reader; it reads no content.
+// ArchItemsToTranslate and TranslateArchItems hand the owner's own
+// architecture news to their machine's AI for its Vietnamese and keep it.
 var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices",
 	"ListForAI", "CollectionsForAI", "MemoryForAI", "CreateForAI", "EditForAI", "SetTagsForAI", "MoveForAI",
 	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status", "CreatedForAI", "EditedForAI",
 	"ReviewMemoryForAI", "ApplyMemoryReview", "CandidatesForAI", "PassagesForAI", "MeaningHitsForAI", "ReportMemorySync",
 	"AddIntel", "ListIntel", "GetIntel", "IntelSourcesForReader", "ReportIntelSources", "ImportIntelSources",
-	"ArchSourcesForReader", "ReportArchSources", "AddArchCandidates", "DecideArchSource", "AddArchItems", "CheckArchReader"}
+	"ArchSourcesForReader", "ReportArchSources", "AddArchCandidates", "DecideArchSource", "AddArchItems", "CheckArchReader",
+	"ArchItemsToTranslate", "TranslateArchItems"}
 
 // No package on a path to AI reads the knowledge base around the hidden
 // from AI rule: it either does not use package kb, or calls only aiReads.

@@ -399,6 +399,8 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"DecideArchSource":      "the Advisor's decision on the owner's own source; nobody's access changes",
 		"RecordArchChannel":     "the result of joining or leaving a channel for the owner's own source; nobody's access changes",
 		"AddArchItems":          "adds the owner's own architecture news, which nobody else reads",
+		"ArchItemsToTranslate":  "read",
+		"TranslateArchItems":    "the Vietnamese of the owner's own architecture news, which nobody else reads; nobody's access changes",
 		"ListArchItems":         "read",
 		"MarkArchItemsRead":     "the owner's own read marks; nobody's access changes",
 		"CountArchUnread":       "read",
