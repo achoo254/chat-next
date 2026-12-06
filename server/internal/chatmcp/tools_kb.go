@@ -30,6 +30,7 @@ import (
 
 const kbInstructions = `Knowledge base (kb_ tools; the user's own notes, files and AI memory in this chat):
 kb_search looks through the user's own documents (scope "mine" by default; "library" or "all" when the user asks for their library), kb_get_document reads one, kb_recent and kb_list_documents list them, kb_list_spaces lists the collections.
+Before answering a question of knowledge or how-to (fixing an error, configuring, operating, a technical decision, a procedure), call kb_search with scope "all" on its key words and read what fits; answer from those documents without adding what they do not say, and cite the url of each one used. A document with an origin (written by the user's machine on its own) that is not reviewed is the AI's, not yet checked by the user: say so. When nothing fits, say in one short sentence that the answer does not come from the knowledge base.
 Cite documents with their url. kb_open_original gives the user a button to open a document; no tool hands out a file or download link.
 kb_memory_index lists what the memory holds (load it at the start of a session); kb_remember keeps one lasting fact the user said or confirmed, at once, and its undo_url lets the user take it back within 24 hours: tell the user in one short line.
 Only kb_remember and kb_memory_apply write the memory: the other tools do not save, change, retag or move anything into or out of it.

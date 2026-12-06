@@ -18,8 +18,27 @@ function asData(text: string): string {
 	return text.replace(/</g, "‹").replace(/>/g, "›");
 }
 
-/** The block the first message carries; "" when nothing is to be said (the index could not be read). */
+/**
+ * The rule that makes the session's AI look in the Knowledge Base before it answers a question of knowledge, and cite
+ * what it used (ADR 0043): the knowledge base is where the owner's know-how grows. It holds with memory off too: a
+ * document is not memory.
+ */
+export const KNOWLEDGE_RULE = [
+	"Luật tra cứu: trước khi trả lời một câu hỏi về kiến thức hay cách làm (sửa lỗi, cấu hình, vận hành, quyết định kỹ thuật, quy trình),",
+	'gọi kb_search với scope "all" bằng vài từ khoá chính của câu hỏi, đọc bài phù hợp bằng kb_get_document khi cần.',
+	"Có bài phù hợp thì dựa vào bài, không bịa thêm điều bài không nói, và ghi link (url) của các bài đã dùng ở cuối câu trả lời.",
+	"Bài có origin (do AI tự ghi) mà chưa reviewed thì nói rõ đó là bài AI ghi, chủ chưa duyệt.",
+	"Không có bài phù hợp thì nói một câu ngắn rằng câu trả lời không dựa trên Knowledge Base.",
+	"Câu chào hỏi, câu chỉ về chính hội thoại này hay việc thao tác trên Chat thì không cần tra.",
+].join(" ");
+
+/** The block the first message carries: the memory (or that it is off or paused) and the rule of looking things up. */
 export function memoryBlock(chatId: string, memoryOff: boolean, index: MemoryIndex | null): string {
+	return [memoryPart(chatId, memoryOff, index), KNOWLEDGE_RULE].filter((part) => part !== "").join("\n");
+}
+
+/** The memory's part of the block; "" when nothing is to be said (the index could not be read). */
+function memoryPart(chatId: string, memoryOff: boolean, index: MemoryIndex | null): string {
 	if (memoryOff) return "Trí nhớ: người dùng tắt trí nhớ cho phiên này. Không gọi kb_remember, không dùng trí nhớ đã lưu và không tìm phiên cũ.";
 	if (index === null) return "";
 	if (index.paused) return "Trí nhớ: người dùng đang tạm dừng trí nhớ. Không gọi kb_remember.";

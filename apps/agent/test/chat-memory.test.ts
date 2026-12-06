@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { memoryBlock, parseMemoryIndex, withMemory } from "../src/core/chat-memory.ts";
+import { KNOWLEDGE_RULE, memoryBlock, parseMemoryIndex, withMemory } from "../src/core/chat-memory.ts";
 
 const first = "<chat_context>\nHội thoại: Nhóm thử\nchat_id: 45\n</chat_context>\nXin chào";
 
@@ -17,7 +17,8 @@ describe("chat memory", () => {
 	it("says memory is off or paused instead of the index, and nothing when it could not be read", () => {
 		expect(memoryBlock("45", true, { paused: false, text: "- x" })).toContain("tắt trí nhớ");
 		expect(memoryBlock("45", false, { paused: true })).toContain("tạm dừng");
-		expect(memoryBlock("45", false, null)).toBe("");
+		expect(memoryBlock("45", false, null)).toBe(KNOWLEDGE_RULE);
+		expect(memoryBlock("45", true, null)).toContain('kb_search với scope "all"');
 		expect(memoryBlock("45", false, { paused: false, text: "" })).toContain("(chưa có gì)");
 	});
 
