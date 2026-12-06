@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,13 +18,16 @@ import (
 // (ArchItemsRecent, through kb_arch_items_recent), has its AI write a digest
 // and up to ArchNotesMax pattern notes, and hands them back
 // (SaveArchNotes, through kb_arch_notes_save). They are ordinary private
-// notes of the owner in a collection «Kiến trúc» (made on first use), so the
-// normal search and AI sessions find them; each is AI-made. The digest of a
-// week and the note of a topic are one document each: written again, they
-// get a new version (the older text stays restorable). A document the owner
-// sent to the trash, hid from AI or shared is left as it is (skipped); a
-// text holding a secret is not kept. The web shows the latest digest and the
-// notes (ArchNotes).
+// notes of the owner in a collection «Kiến trúc» (the owner's own of that
+// name, or made on first use), so the normal search and AI sessions find
+// them; each is AI-made. The digest of a week and the note of a topic are
+// one document each: written again, they get a new version (the older text
+// stays restorable). The machine reads the current text of the AI-made notes
+// (ArchNotesCurrent) so its AI updates a topic instead of starting over. A
+// document the owner sent to the trash, hid from AI, shared or edited
+// themselves (its latest version not AI-made) is never overwritten
+// (skipped); a text holding a secret is not kept. The web shows the latest
+// digest and the notes (ArchNotes).
 
 // Bounds of the digest and notes.
 const (
@@ -41,18 +45,24 @@ const (
 	// ArchNotesCollectionName names the collection made on first use.
 	ArchNotesCollectionName = "Kiến trúc"
 
-	archNotesListMax  = 50
-	archExcerptMax    = 400
-	archNoteDigest    = "digest"
-	archNotePattern   = "pattern"
-	archNoteCreated   = "created"
-	archNoteUpdated   = "updated"
-	archNoteUnchanged = "unchanged"
-	archNoteSkipped   = "skipped"
+	archNotesListMax = 50
+	// ArchNotesCurrentMax is the most notes ArchNotesCurrent returns, and
+	// ArchNotesCurrentBodyMax bounds the text of each.
+	ArchNotesCurrentMax     = 20
+	ArchNotesCurrentBodyMax = 2000
+	archNoteLinksMax        = 20
+	archExcerptMax          = 400
+	archNoteDigest          = "digest"
+	archNotePattern         = "pattern"
+	archNoteCreated         = "created"
+	archNoteUpdated         = "updated"
+	archNoteUnchanged       = "unchanged"
+	archNoteSkipped         = "skipped"
 )
 
 var (
 	archWeekPattern    = regexp.MustCompile(`^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$`)
+	archAutolink       = regexp.MustCompile(`<(https?://[^>\s]+)>`)
 	archNoteKeyPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 )
 
@@ -91,6 +101,17 @@ type ArchNotesInput struct {
 	Notes  []ArchPatternNote `json:"notes"`
 }
 
+// ArchCurrentNote is an AI-made pattern note as it stands, for the machine's
+// AI to update.
+type ArchCurrentNote struct {
+	Key   string `json:"key"`
+	Title string `json:"title"`
+	// Markdown is cut to ArchNotesCurrentBodyMax characters.
+	Markdown string `json:"body_md"`
+	// Links are the autolinks (<https://…>) of the whole text, its sources.
+	Links []string `json:"links"`
+}
+
 // ArchNoteSaved says what became of one digest or note.
 type ArchNoteSaved struct {
 	Key string `json:"key"`
@@ -99,7 +120,7 @@ type ArchNoteSaved struct {
 	// Action is created, updated, unchanged or skipped.
 	Action string `json:"action"`
 	// Reason says why it was skipped: secret, trashed, hidden_from_ai,
-	// shared or not_editable.
+	// shared, edited_by_owner or not_editable.
 	Reason string `json:"reason,omitempty"`
 }
 
@@ -179,11 +200,12 @@ func (in *ArchNotesInput) check() error {
 	return nil
 }
 
-// ArchItemsRecent lists up to limit items of v kept (handed over) since
-// since, the best scored and most posted first, for the reader machineID;
+// ArchItemsRecent lists up to limit items of v kept (handed over) from since
+// up to until (excluded; zero: no end), the best scored and most posted
+// first, for the reader machineID;
 // ErrArchNotReader for any other machine. An item whose texts no longer open
 // is left out.
-func (s *Service) ArchItemsRecent(ctx context.Context, v Viewer, machineID int64, since time.Time, limit int) ([]ArchRecentItem, error) {
+func (s *Service) ArchItemsRecent(ctx context.Context, v Viewer, machineID int64, since, until time.Time, limit int) ([]ArchRecentItem, error) {
 	if v.guest() {
 		return nil, ErrForbidden
 	}
@@ -199,18 +221,21 @@ func (s *Service) ArchItemsRecent(ctx context.Context, v Viewer, machineID int64
 	if since.IsZero() {
 		return nil, invalid("since must be a time")
 	}
+	var end *time.Time
+	if !until.IsZero() {
+		if !until.After(since) {
+			return nil, invalid("until must be after since")
+		}
+		end = &until
+	}
 	out := []ArchRecentItem{}
 	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
-		var reader bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.arch_settings r WHERE `+archReaderCondition+`)`,
-			sc.viewer, machineID, s.tenantID).Scan(&reader); err != nil {
-			return fmt.Errorf("kb: architecture reader: %w", err)
-		}
-		if !reader {
-			return ErrArchNotReader
+		if err := s.archReaderReads(ctx, tx, sc.viewer, machineID); err != nil {
+			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT `+archItemColumns+` FROM kb.arch_items WHERE owner_id = $1 AND created_at >= $2
-			ORDER BY score DESC, source_count DESC, id DESC LIMIT $3`, sc.viewer, since, limit)
+			AND ($4::timestamptz IS NULL OR created_at < $4)
+			ORDER BY score DESC, source_count DESC, id DESC LIMIT $3`, sc.viewer, since, limit, end)
 		if err != nil {
 			return fmt.Errorf("kb: recent architecture news: %w", err)
 		}
@@ -229,6 +254,80 @@ func (s *Service) ArchItemsRecent(ctx context.Context, v Viewer, machineID int64
 		return nil
 	})
 	return out, err
+}
+
+// archReaderReads refuses (ErrArchNotReader) a read of owner's
+// architecture data by any machine but the chosen reader.
+func (s *Service) archReaderReads(ctx context.Context, tx pgx.Tx, owner, machineID int64) error {
+	var reader bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.arch_settings r WHERE `+archReaderCondition+`)`,
+		owner, machineID, s.tenantID).Scan(&reader); err != nil {
+		return fmt.Errorf("kb: architecture reader: %w", err)
+	}
+	if !reader {
+		return ErrArchNotReader
+	}
+	return nil
+}
+
+// ArchNotesCurrent lists up to ArchNotesCurrentMax pattern notes of v that
+// the reader machineID's AI may update, the latest changed first: not in the
+// trash, readable by AI, not shared, and last written by AI (a note the
+// owner edited is theirs). ErrArchNotReader for any other machine.
+func (s *Service) ArchNotesCurrent(ctx context.Context, v Viewer, machineID int64) ([]ArchCurrentNote, error) {
+	if v.guest() {
+		return nil, ErrForbidden
+	}
+	if machineID <= 0 {
+		return nil, invalid("machine id must be a positive integer")
+	}
+	out := []ArchCurrentNote{}
+	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
+		if err := s.archReaderReads(ctx, tx, sc.viewer, machineID); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT n.note_key, d.title, coalesce(ver.markdown, '') FROM kb.arch_notes n
+			JOIN kb.documents d ON d.id = n.document_id
+			JOIN kb.versions ver ON ver.document_id = d.id AND ver.version = (SELECT max(x.version) FROM kb.versions x WHERE x.document_id = d.id)
+			WHERE n.owner_id = $1 AND n.kind = 'pattern' AND d.owner_id = $1 AND d.deleted_at IS NULL AND ver.ai_made
+				AND NOT d.is_public AND NOT EXISTS (SELECT 1 FROM kb.share_links l WHERE l.document_id = d.id AND l.revoked_at IS NULL
+					AND (l.expires_at IS NULL OR l.expires_at > $3))
+				AND `+aiVisible("d")+`
+			ORDER BY d.updated_at DESC, d.id LIMIT $2`, sc.viewer, ArchNotesCurrentMax, s.now())
+		if err != nil {
+			return fmt.Errorf("kb: current architecture notes: %w", err)
+		}
+		list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (ArchCurrentNote, error) {
+			var n ArchCurrentNote
+			err := r.Scan(&n.Key, &n.Title, &n.Markdown)
+			return n, err
+		})
+		if err != nil {
+			return fmt.Errorf("kb: current architecture notes: %w", err)
+		}
+		for _, n := range list {
+			n.Links = archNoteLinks(n.Markdown)
+			n.Markdown = cutRunes(n.Markdown, ArchNotesCurrentBodyMax)
+			out = append(out, n)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// archNoteLinks are the distinct autolinks of markdown, in order, at most
+// archNoteLinksMax.
+func archNoteLinks(markdown string) []string {
+	out := []string{}
+	for _, m := range archAutolink.FindAllStringSubmatch(markdown, -1) {
+		if len(out) == archNoteLinksMax {
+			break
+		}
+		if !slices.Contains(out, m[1]) {
+			out = append(out, m[1])
+		}
+	}
+	return out
 }
 
 // SaveArchNotes keeps the week's digest and pattern notes the reader
@@ -281,7 +380,20 @@ func (s *Service) archNotesCollection(ctx context.Context, tx pgx.Tx, v Viewer) 
 	if id != nil {
 		return *id, nil
 	}
-	made := newUUID()
+	// The owner's own collection of that name (the oldest), else a new one.
+	var made string
+	err := tx.QueryRow(ctx, `SELECT id::text FROM kb.collections WHERE owner_id = $1 AND tenant_id = $2 AND name = $3 AND purpose IS NULL
+		ORDER BY created_at, id LIMIT 1`, v.UserID, s.tenantID, ArchNotesCollectionName).Scan(&made)
+	switch {
+	case err == nil:
+		if _, err := tx.Exec(ctx, `UPDATE kb.arch_settings SET notes_collection_id = $2 WHERE owner_id = $1`, v.UserID, made); err != nil {
+			return "", fmt.Errorf("kb: architecture notes collection: %w", err)
+		}
+		return made, nil
+	case !errors.Is(err, pgx.ErrNoRows):
+		return "", fmt.Errorf("kb: architecture notes collection: %w", err)
+	}
+	made = newUUID()
 	if _, err := tx.Exec(ctx, `INSERT INTO kb.collections (id, tenant_id, owner_id, name, sort_order, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, 0, $5, $5)`, made, s.tenantID, v.UserID, ArchNotesCollectionName, s.now()); err != nil {
 		return "", fmt.Errorf("kb: architecture notes collection: %w", err)
@@ -338,6 +450,14 @@ func (s *Service) saveArchNote(ctx context.Context, tx pgx.Tx, v Viewer, collect
 				return skip("not_editable")
 			}
 			return out, err
+		}
+		// A note whose latest version the owner wrote is theirs: never overwritten.
+		var aiMade bool
+		if err := tx.QueryRow(ctx, `SELECT ai_made FROM kb.versions WHERE document_id = $1 AND version = $2`, d.ID, d.Version).Scan(&aiMade); err != nil {
+			return out, fmt.Errorf("kb: architecture notes: %w", err)
+		}
+		if !aiMade {
+			return skip("edited_by_owner")
 		}
 		after, err := s.newVersion(ctx, tx, v, d, d.Version, text.Title, text.Markdown, viaAI, "", 0)
 		if err != nil {

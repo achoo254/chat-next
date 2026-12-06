@@ -37,6 +37,10 @@ func TestKBArchNotesTools(t *testing.T) {
 	}
 	wantToolError(t, writer, "kb_arch_items_recent", map[string]any{"machine_id": mac, "since": "2000-01-01T00:00:00Z"}, "kb_arch_not_reader")
 	wantToolError(t, writer, "kb_arch_items_recent", map[string]any{"machine_id": pc, "since": "last week"}, "invalid_arguments")
+	// until ends the window.
+	if out, text = mustCall(t, writer, "kb_arch_items_recent", map[string]any{"machine_id": pc, "since": "2000-01-01T00:00:00Z", "until": "2000-01-08T00:00:00Z"}); len(out["items"].([]any)) != 0 {
+		t.Fatalf("recent before until %s", text)
+	}
 
 	save := map[string]any{"machine_id": pc, "week": "2026-W49", "op_id": "tunelo:arch-notes-1",
 		"digest": map[string]any{"title": "Tóm tắt kiến trúc tuần 2026-W49", "body_md": "> Viết tự động từ nguồn ngoài, chưa kiểm chứng.\n\nTuần này về rate limit."},
@@ -52,9 +56,16 @@ func TestKBArchNotesTools(t *testing.T) {
 	wantToolError(t, writer, "kb_arch_notes_save", map[string]any{"machine_id": pc, "week": "W49",
 		"digest": map[string]any{"title": "x", "body_md": "y"}}, "kb_invalid")
 
-	// An AI session recalls the note.
+	// The machine reads the note back to update it; no other machine may.
+	out, text = mustCall(t, writer, "kb_arch_notes_current", map[string]any{"machine_id": pc})
+	if notes, _ := out["notes"].([]any); len(notes) != 1 || !strings.Contains(text, `"key":"rate-limit-per-tenant"`) || !strings.Contains(text, `"links":[]`) {
+		t.Fatalf("current %s", text)
+	}
+	wantToolError(t, writer, "kb_arch_notes_current", map[string]any{"machine_id": mac}, "kb_arch_not_reader")
+
+	// An AI session recalls the note, marked as external data.
 	_, text = mustCall(t, writer, "kb_search", map[string]any{"query": "rate limit API nhiều tenant"})
-	if !strings.Contains(text, "Giới hạn tốc độ theo tenant") {
+	if !strings.Contains(text, "Giới hạn tốc độ theo tenant") || !strings.Contains(text, `"external":true`) {
 		t.Fatalf("search %s", text)
 	}
 }

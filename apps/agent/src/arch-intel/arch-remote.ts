@@ -20,6 +20,7 @@ export const ARCH_TOOLS = {
 	itemsTranslate: "arch_items_translate",
 	itemsRecent: "arch_items_recent",
 	notesSave: "arch_notes_save",
+	notesCurrent: "arch_notes_current",
 	telegramSearch: "arch_telegram_search",
 	telegramSimilar: "arch_telegram_similar",
 	telegramSample: "arch_telegram_sample",
@@ -356,6 +357,27 @@ function parseRecent(raw: unknown): ArchRecentItem[] {
 	});
 }
 
+/** An AI-made pattern note as Chat keeps it, for the weekly writer to update. */
+export interface ArchCurrentNote {
+	key: string;
+	title: string;
+	/** Cut to 2000 characters by Chat. */
+	bodyMd: string;
+	/** The sources linked in the whole note. */
+	links: string[];
+}
+
+function parseCurrent(raw: unknown): ArchCurrentNote[] {
+	const list = isRecord(raw) && Array.isArray(raw.notes) ? raw.notes : [];
+	return list.flatMap((n) => {
+		if (!isRecord(n)) return [];
+		const key = str(n.key, 60);
+		if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(key)) return [];
+		const links = (Array.isArray(n.links) ? n.links : []).flatMap((l) => (typeof l === "string" && /^https?:\/\//.test(l) ? [l.slice(0, 2048)] : [])).slice(0, 20);
+		return [{ key, title: str(n.title, 200), bodyMd: str(n.body_md, 2000), links }];
+	});
+}
+
 function parseOutcomes(raw: unknown): ArchNoteOutcome[] {
 	if (!isRecord(raw)) return [];
 	const all = [raw.digest, ...(Array.isArray(raw.notes) ? raw.notes : [])];
@@ -391,10 +413,19 @@ export class ArchRemote {
 		answer(await this.call(ARCH_TOOLS.itemsTranslate, { machine_id: this.id(), items: sent, op_id: opId }));
 	}
 
-	/** The items kept since `since` (Unix ms), the best first, at most `limit`; none when this machine is not the reader. */
-	async itemsRecent(since: number, limit: number): Promise<ArchRecentItem[]> {
+	/**
+	 * The items kept from `since` up to `until` (Unix ms, excluded), the best first, at most `limit`. Throws ArchNotReader
+	 * off the reader, so a week is never taken as empty because another machine reads.
+	 */
+	async itemsRecent(since: number, until: number, limit: number): Promise<ArchRecentItem[]> {
+		const args = { machine_id: this.id(), since: new Date(since).toISOString(), until: new Date(until).toISOString(), limit };
+		return parseRecent(answer(await this.call(ARCH_TOOLS.itemsRecent, args)));
+	}
+
+	/** The AI-made pattern notes as they stand, for the AI to update; none when this machine is not the reader. */
+	async notesCurrent(): Promise<ArchCurrentNote[]> {
 		try {
-			return parseRecent(answer(await this.call(ARCH_TOOLS.itemsRecent, { machine_id: this.id(), since: new Date(since).toISOString(), limit })));
+			return parseCurrent(answer(await this.call(ARCH_TOOLS.notesCurrent, { machine_id: this.id() })));
 		} catch (err) {
 			if (err instanceof ArchNotReader) return [];
 			throw err;

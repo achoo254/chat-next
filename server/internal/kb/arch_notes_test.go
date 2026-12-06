@@ -32,17 +32,27 @@ func TestArchItemsRecent(t *testing.T) {
 		t.Fatal(err)
 	}
 	since := testClock.Add(-7 * 24 * time.Hour)
-	got, err := f.svc.ArchItemsRecent(ctx, me, pc, since, 80)
+	got, err := f.svc.ArchItemsRecent(ctx, me, pc, since, time.Time{}, 80)
 	if err != nil || len(got) != 2 || got[0].Score != 90 || got[0].PrimaryHost != "blog.example.test" || got[1].Title != "Code mode" {
 		t.Fatalf("recent %+v %v", got, err)
 	}
-	if got, err := f.svc.ArchItemsRecent(ctx, me, pc, testClock.Add(time.Hour), 80); err != nil || len(got) != 0 {
+	if got, err := f.svc.ArchItemsRecent(ctx, me, pc, testClock.Add(time.Hour), time.Time{}, 80); err != nil || len(got) != 0 {
 		t.Fatalf("after since %+v %v", got, err)
 	}
-	if _, err := f.svc.ArchItemsRecent(ctx, me, mac, since, 80); !errors.Is(err, ErrArchNotReader) {
+	// until ends the window (excluded): the week before the items were kept holds none.
+	if got, err := f.svc.ArchItemsRecent(ctx, me, pc, since, testClock, 80); err != nil || len(got) != 0 {
+		t.Fatalf("before until %+v %v", got, err)
+	}
+	if got, err := f.svc.ArchItemsRecent(ctx, me, pc, since, testClock.Add(time.Second), 80); err != nil || len(got) != 2 {
+		t.Fatalf("until %+v %v", got, err)
+	}
+	if _, err := f.svc.ArchItemsRecent(ctx, me, pc, since, since, 80); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("until not after since: %v", err)
+	}
+	if _, err := f.svc.ArchItemsRecent(ctx, me, mac, since, time.Time{}, 80); !errors.Is(err, ErrArchNotReader) {
 		t.Fatalf("another machine listed: %v", err)
 	}
-	if _, err := f.svc.ArchItemsRecent(ctx, me, pc, since, 81); !errors.Is(err, ErrInvalid) {
+	if _, err := f.svc.ArchItemsRecent(ctx, me, pc, since, time.Time{}, 81); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("limit over the bound: %v", err)
 	}
 }
@@ -164,6 +174,59 @@ func TestSaveArchNotes(t *testing.T) {
 	}
 	if n := f.count(`SELECT count(*) FROM kb.arch_notes WHERE owner_id = $1`, f.owner); n != 0 {
 		t.Fatalf("notes left %d", n)
+	}
+}
+
+// The owner's own «Kiến trúc» collection is used; the machine reads back the
+// AI-made notes to update them, and a note the owner edited is never
+// overwritten nor read back.
+func TestArchNotesOwnerEditsAndCurrent(t *testing.T) {
+	ctx := context.Background()
+	f, pc, _ := archOpen(t)
+	me := Viewer{f.owner}
+	mac := f.machine(f.owner, "mac", 2)
+	own, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Kiến trúc"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := archPattern("outbox-pattern", "Outbox", "## Vấn đề\n\nGhi DB và gửi sự kiện.\n\n## Nguồn\n\n- <https://blog.example.test/outbox>")
+	b := archPattern("saga-pattern", "Saga", "## Vấn đề\n\nGiao dịch nhiều dịch vụ.")
+	res, err := f.svc.SaveArchNotes(ctx, me, pc, archNotesInput("2026-W49", a, b), "")
+	if err != nil || res.CollectionID != own.ID {
+		t.Fatalf("own collection %+v %v", res, err)
+	}
+	cur, err := f.svc.ArchNotesCurrent(ctx, me, pc)
+	if err != nil || len(cur) != 2 {
+		t.Fatalf("current %+v %v", cur, err)
+	}
+	var outbox ArchCurrentNote
+	for _, n := range cur {
+		if n.Key == a.Key {
+			outbox = n
+		}
+	}
+	if outbox.Title != "Outbox" || !strings.Contains(outbox.Markdown, "Ghi DB") || len(outbox.Links) != 1 || outbox.Links[0] != "https://blog.example.test/outbox" {
+		t.Fatalf("outbox %+v", outbox)
+	}
+	if _, err := f.svc.ArchNotesCurrent(ctx, me, mac); !errors.Is(err, ErrArchNotReader) {
+		t.Fatalf("another machine read: %v", err)
+	}
+
+	// The owner edits the outbox note: it is theirs from now on.
+	if _, err := f.svc.EditDocument(ctx, me, res.Notes[0].DocumentID, Edit{BaseVersion: 1, Title: "Outbox của tôi", Markdown: "Ghi chú của tôi."}, ""); err != nil {
+		t.Fatal(err)
+	}
+	a.Markdown += "\n\nThêm."
+	b.Markdown += "\n\nThêm."
+	res2, err := f.svc.SaveArchNotes(ctx, me, pc, archNotesInput("2026-W50", a, b), "")
+	if err != nil || res2.Notes[0].Action != archNoteSkipped || res2.Notes[0].Reason != "edited_by_owner" || res2.Notes[1].Action != archNoteUpdated {
+		t.Fatalf("after the owner's edit %+v %v", res2, err)
+	}
+	if d, _ := f.svc.GetDocument(ctx, me, res.Notes[0].DocumentID); d.Markdown != "Ghi chú của tôi." {
+		t.Fatalf("owner's text overwritten: %q", d.Markdown)
+	}
+	if cur, err := f.svc.ArchNotesCurrent(ctx, me, pc); err != nil || len(cur) != 1 || cur[0].Key != b.Key {
+		t.Fatalf("current after the edit %+v %v", cur, err)
 	}
 }
 

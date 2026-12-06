@@ -406,6 +406,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"CountArchUnread":       "read",
 		"ArchItemsRecent":       "read",
 		"ArchNotes":             "read",
+		"ArchNotesCurrent":      "read",
 		"SaveArchNotes":         "AI-made private notes of the owner (new documents and new versions; older text stays restorable), never shared ones, so nobody's access changes",
 		"GetVersion":            "read",
 		"ImportArticleImage":    "adds (the import)",

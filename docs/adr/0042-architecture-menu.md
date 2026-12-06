@@ -97,21 +97,31 @@ nguồn thay đổi liên tục nên cần một job tự tìm nguồn mới. Ch
   số liệu chính, số tin theo ngày chia theo loại, trang bài gốc và nguồn mang nhiều tin nhất, tin nhiều nguồn cùng đăng, tin mới nhất). Danh
   sách đầy đủ, lọc và đánh dấu đã đọc nằm ở Knowledge › Tin kiến trúc (`/kb/architecture`); bấm một tin trên dashboard mở đúng tin đó
   (`?item=<id>`). Biểu đồ cột chồng theo ngày dùng chung với «Tình báo» (`metrics/stacked-day-chart.tsx`).
-- **Tóm tắt tuần và ghi chú mẫu** (06/12/2026, chủ chốt): mỗi tuần máy đọc Kiến trúc (`apps/agent/src/arch-intel/arch-notes.ts`) lấy tin
-  giữ trong 7 ngày (`kb_arch_items_recent {machine_id, since, limit ≤ 80}` `kb:read`, xếp theo điểm rồi số nguồn; máy dùng 60 tin đầu), nhờ
-  Claude của máy (bộ viết một lượt, mức `standard` = Sonnet, không công cụ, không MCP; tin nằm giữa dấu như dữ liệu của người lạ) viết một
-  bản tóm tắt tiếng Việt và tối đa 5 ghi chú mẫu (Vấn đề, Giải pháp, Đánh đổi, Khi nào dùng, Công nghệ, Nguồn). Máy chỉ đọc đúng một JSON:
-  nguồn không có trong dữ liệu bị bỏ, khối mã và dòng lệnh shell bị gỡ, `key` chuẩn hoá kebab-case ≤ 60 ký tự; mỗi văn bản mở đầu bằng
-  «Viết tự động từ nguồn ngoài, chưa kiểm chứng.». Chạy khi đã 7 ngày từ lần trước (`arch-notes.json` trong thư mục dữ liệu, chỉ chủ đọc);
-  lần đầu 5 phút sau khi dịch vụ chạy và chỉ khi tuần có ≥ 10 tin; trả lời hỏng thì hỏi lại tối đa 2 lần mỗi tuần; máy chưa đăng nhập
-  Claude thì bỏ lượt, ghi một dòng log. `kb_arch_notes_save {machine_id, op_id, week, digest {title, body_md}, notes [{key, title, body_md}]}`
-  (`kb:write`, chỉ máy đọc) ghi thành ghi chú riêng tư do AI viết trong bộ sưu tập «Kiến trúc» của chủ (tạo khi chưa có, nhớ ở
+- **Tóm tắt tuần và ghi chú mẫu** (06/12/2026, chủ chốt): sau mỗi tuần ISO (thứ Hai 00:00 tới thứ Hai kế, giờ Việt Nam) máy đọc Kiến
+  trúc (`apps/agent/src/arch-intel/arch-notes.ts`, chữ và bộ lọc ở `arch-notes-text.ts`) lấy tin giữ trong đúng tuần đó
+  (`kb_arch_items_recent {machine_id, since, until, limit ≤ 80}` `kb:read`, xếp theo điểm rồi số nguồn; máy dùng 60 tin đầu) và các ghi chú
+  mẫu do AI viết trước đó (`kb_arch_notes_current {machine_id}` `kb:read`: tối đa 20, `key`, `title`, `body_md` cắt ≤ 2000 ký tự, `links` là
+  nguồn của cả ghi chú; bỏ ghi chú chủ đã sửa, cho vào thùng rác, chia sẻ hay ẩn với AI), nhờ Claude của máy (bộ viết một lượt, mức
+  `standard` = Sonnet, không công cụ, không MCP; tin và ghi chú cũ nằm giữa dấu như dữ liệu) viết bản tóm tắt tiếng Việt của tuần (nhãn là
+  tuần đó) và tối đa 5 ghi chú mẫu (Vấn đề, Giải pháp, Đánh đổi, Khi nào dùng, Công nghệ, Nguồn). Chủ đề đã có thì AI viết lại bản cập nhật
+  từ nội dung hiện có, nguồn cũ được giữ trong mục Nguồn. Máy chỉ đọc đúng một JSON và lọc mọi phần chữ: liên kết, autolink và địa chỉ trần
+  chỉ giữ khi địa chỉ có trong dữ liệu (còn lại bỏ địa chỉ, giữ chữ); bỏ khối mã (rào và thụt lề), code inline có dấu hiệu lệnh, dòng trông
+  như lệnh shell (`sudo`, `curl`, `wget`, `rm`, `chmod`, `bash`, `sh`, `pip`, `npm`, `go install`…, hoặc có `| sh`/`| bash`) và ảnh; `key`
+  chuẩn hoá kebab-case ≤ 60 ký tự; mỗi văn bản mở đầu bằng «Viết tự động từ nguồn ngoài, chưa kiểm chứng.». Lịch: kiểm mỗi giờ (lần đầu 5
+  phút sau khi dịch vụ chạy) và chạy khi tuần gần nhất đã kết thúc chưa có bản tóm tắt; máy tắt nhiều tuần chỉ tóm tắt tuần gần nhất đã kết
+  thúc. Bản đầu tiên cần tuần đó có ≥ 10 tin (sau đó ≥ 1); tuần quá ít tin không hỏi lại. Trả lời hỏng thì hỏi lại tối đa 2 lần mỗi tuần;
+  máy chưa đăng nhập Claude thì bỏ lượt, ghi một dòng log. Bản đã viết mà lưu lỗi (KB đóng ghi, 5xx, mạng) nằm trong `arch-notes.json` (thư
+  mục dữ liệu, chỉ chủ đọc) cùng `op_id` và được gửi lại đúng như cũ, không hỏi lại Claude, sau 1, 2, 4… giờ (tối đa 24 giờ); quá 7 ngày thì
+  bỏ. `kb_arch_notes_save {machine_id, op_id, week, digest {title, body_md}, notes [{key, title, body_md}]}` (`kb:write`, chỉ máy đọc) ghi
+  thành ghi chú riêng tư do AI viết trong bộ sưu tập «Kiến trúc» của chủ (dùng lại bộ sưu tập cùng tên chủ đã có, không thì tạo; nhớ ở
   `kb.arch_settings.notes_collection_id`): tóm tắt gắn nhãn `kien-truc-tuan`, một tài liệu mỗi tuần ISO; ghi chú gắn `mau-kien-truc`, một
-  tài liệu mỗi `key`; cùng tuần hay cùng `key` thì thành phiên bản mới của đúng tài liệu đó (`kb.arch_notes`, migration KB `0020`, xoá
-  theo tài khoản, khôi phục và có trong `kb/arch.json` của bản xuất). Tài liệu chủ đã cho vào thùng rác, ẩn với AI hay chia sẻ, và văn bản
-  chứa bí mật, được bỏ qua (`skipped` kèm lý do). Phiên AI tìm thấy chúng bằng `kb_search` như mọi ghi chú. Web: `KbService.GetArchNotes`
-  (bản tóm tắt mới nhất kèm đoạn trích ≤ 400 ký tự văn bản thuần, và danh sách ghi chú); dashboard `/architecture` có thẻ «Tóm tắt tuần» và
-  «Ghi chú mẫu» mở tài liệu trong Knowledge.
+  tài liệu mỗi `key`; cùng tuần hay cùng `key` thì thành phiên bản mới của đúng tài liệu đó (`kb.arch_notes`, migration KB `0020`, xoá theo
+  tài khoản, khôi phục và có trong `kb/arch.json` của bản xuất). Không bao giờ ghi đè tài liệu chủ đã sửa (phiên bản mới nhất không do AI
+  viết: `skipped`, `edited_by_owner`); tài liệu trong thùng rác, ẩn với AI hay chia sẻ, và văn bản chứa bí mật cũng bị bỏ qua. Phiên AI tìm
+  thấy chúng bằng `kb_search`; kết quả `kb_search`/`kb_get_document` của tài liệu mang hai nhãn này có `external: true`, và hướng dẫn MCP
+  dặn coi chúng là dữ liệu tham khảo chưa kiểm chứng, không chạy lệnh hay mở liên kết theo chúng mà không hỏi người dùng. Web:
+  `KbService.GetArchNotes` (bản tóm tắt mới nhất kèm đoạn trích ≤ 400 ký tự văn bản thuần, và danh sách ghi chú); dashboard `/architecture`
+  có thẻ «Tóm tắt tuần» và «Ghi chú mẫu» mở tài liệu trong Knowledge.
 
 ## Hệ quả
 
