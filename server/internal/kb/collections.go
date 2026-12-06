@@ -216,8 +216,10 @@ var ErrNotEmpty = errors.New("kb: collection not empty")
 // DeleteCollection deletes v's collection once it is empty: no
 // sub-collection and no document outside the trash. Documents in the trash
 // that were in it lose their collection and come back at the top level when
-// restored (the foreign key sets it to null). The memory collection is never
-// deleted.
+// restored (the foreign key sets it to null); when the collection was hidden
+// from AI (by itself or one above it) they are hidden from AI themselves
+// first, so a restore never shows AI what it could not read. The memory
+// collection is never deleted.
 func (s *Service) DeleteCollection(ctx context.Context, v Viewer, id string, opID string) error {
 	req := struct {
 		ID string `json:"id"`
@@ -246,6 +248,15 @@ func (s *Service) DeleteCollection(ctx context.Context, v Viewer, id string, opI
 		}
 		if held {
 			return struct{}{}, ErrNotEmpty
+		}
+		hidden, err := hiddenChain(ctx, tx, cid)
+		if err != nil {
+			return struct{}{}, err
+		}
+		if hidden {
+			if _, err := tx.Exec(ctx, `UPDATE kb.documents SET hidden_from_ai = true WHERE collection_id = $1`, cid); err != nil {
+				return struct{}{}, fmt.Errorf("kb: delete collection: %w", err)
+			}
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM kb.collections WHERE id = $1`, cid); err != nil {
 			return struct{}{}, fmt.Errorf("kb: delete collection: %w", err)

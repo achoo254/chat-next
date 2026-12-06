@@ -348,6 +348,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"SetTagsForAI":          "labels; nobody's access changes",
 		"CollectObjects":        "deletes objects of rows a logged change already deleted",
 		"CreateCollection":      "adds; a collection made under a hidden one is hidden from its start",
+		"DeleteCollection":      "only an empty collection goes; documents in the trash it hid from AI are hidden from AI themselves first",
 		"CreateDocument":        "adds",
 		"DocumentLinks":         "read",
 		"EnableExtraction":      "configuration",

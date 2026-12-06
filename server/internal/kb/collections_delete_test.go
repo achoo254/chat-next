@@ -9,7 +9,8 @@ import (
 // A collection goes only once it is empty: a sub-collection or a document
 // outside the trash keeps it; a document in the trash does not, and comes
 // back at the top level when restored. Nobody deletes another's collection,
-// and the memory collection never goes.
+// and the memory collection never goes. Documents a deleted collection hid
+// from AI stay hidden.
 func TestDeleteCollection(t *testing.T) {
 	ctx := context.Background()
 	f := open(t)
@@ -61,6 +62,33 @@ func TestDeleteCollection(t *testing.T) {
 	}
 	if restored.CollectionID != "" {
 		t.Fatalf("restored into %q, want the top level", restored.CollectionID)
+	}
+
+	// A trashed document of a collection hidden from AI stays hidden from
+	// AI once the collection is gone and it is restored.
+	secret, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Riêng"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.SetCollectionHiddenFromAI(ctx, me, secret.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	kept := f.doc(f.owner, "Kín", "x")
+	if _, err := f.svc.MoveDocument(ctx, me, kept.ID, Placement{CollectionID: secret.ID}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.TrashDocument(ctx, me, kept.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.DeleteCollection(ctx, me, secret.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	back, err := f.svc.RestoreFromTrash(ctx, me, kept.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !back.HiddenFromAI {
+		t.Fatal("a document of a hidden collection came back readable by AI")
 	}
 
 	memory := f.memoryCollection(f.owner)
