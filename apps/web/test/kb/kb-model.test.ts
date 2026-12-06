@@ -36,6 +36,10 @@ function doc(init: Partial<KbDocument>): KbDocument {
 		updatedAt: 0,
 		deletedAt: 0,
 		purgeAt: 0,
+		origin: "human",
+		aiModel: "",
+		confidence: 0,
+		reviewedAt: 0,
 		file: null,
 		...init,
 	};

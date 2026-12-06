@@ -63,6 +63,8 @@ var kbErrorCodes = []struct {
 	{kb.ErrOpReused, connect.CodeInvalidArgument, "kb_op_reused"},
 	{kb.ErrInvalid, connect.CodeInvalidArgument, "kb_invalid"},
 	{kb.ErrNotEmpty, connect.CodeFailedPrecondition, "kb_collection_not_empty"},
+	{kb.ErrCaptureCap, connect.CodeResourceExhausted, "kb_capture_cap"},
+	{kb.ErrCaptureOff, connect.CodeFailedPrecondition, "kb_capture_off"},
 	{kb.ErrFilesOff, connect.CodeFailedPrecondition, "kb_files_off"},
 	{kb.ErrTooLarge, connect.CodeInvalidArgument, "kb_too_large"},
 	{kb.ErrUnsupportedType, connect.CodeInvalidArgument, "kb_unsupported_type"},
@@ -202,6 +204,10 @@ func kbDocumentMessage(d kb.Document) *appv1.KbDocument {
 		Indexable: d.Indexable, HiddenFromAi: d.HiddenFromAI, AuthorName: d.AuthorName, SortOrder: int32(d.SortOrder),
 		Version: int32(d.Version), Tags: d.Tags, CreatedAt: d.CreatedAt.Unix(), UpdatedAt: d.UpdatedAt.Unix(),
 		DeletedAt: kbUnix(d.DeletedAt), File: kbFileMessage(d.File),
+		Origin: d.Origin, OriginRef: d.OriginRef, AiModel: d.AIModel, ReviewedAt: kbUnix(d.ReviewedAt),
+	}
+	if d.Confidence != nil {
+		m.Confidence = *d.Confidence
 	}
 	if d.DeletedAt != nil {
 		m.PurgeAt = d.DeletedAt.Add(kb.TrashDays * 24 * time.Hour).Unix()
@@ -474,6 +480,16 @@ func (s *kbService) TrashKbDocument(ctx context.Context, req *connect.Request[ap
 			return nil, err
 		}
 		return &appv1.TrashKbDocumentResponse{Document: kbDocumentMessage(d)}, nil
+	})
+}
+
+func (s *kbService) MarkKbDocumentReviewed(ctx context.Context, req *connect.Request[appv1.MarkKbDocumentReviewedRequest]) (*connect.Response[appv1.MarkKbDocumentReviewedResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.MarkKbDocumentReviewedRequest) (*appv1.MarkKbDocumentReviewedResponse, error) {
+		d, err := s.kb.MarkReviewed(ctx, v, m.GetId(), m.GetOpId())
+		if err != nil {
+			return nil, err
+		}
+		return &appv1.MarkKbDocumentReviewedResponse{Document: kbDocumentMessage(d)}, nil
 	})
 }
 

@@ -29,6 +29,7 @@ var exportParts = []struct{ name, sql string }{
 		'translation_group_id', d.translation_group_id, 'is_public', d.is_public, 'indexable', d.indexable,
 		'hidden_from_ai', d.hidden_from_ai, 'author_name', d.author_name, 'sort_order', d.sort_order,
 		'created_at', d.created_at, 'updated_at', d.updated_at, 'in_trash_since', d.deleted_at,
+		'origin', d.origin, 'origin_ref', d.origin_ref, 'ai_model', d.ai_model, 'confidence', d.confidence, 'reviewed_at', d.reviewed_at,
 		'tags', ARRAY(SELECT t.tag FROM kb.tags t WHERE t.document_id = d.id ORDER BY t.tag),
 		'versions', (SELECT coalesce(jsonb_agg(jsonb_build_object('version', v.version, 'title', v.title, 'via', v.via,
 			'ai_made', v.ai_made, 'summary', v.summary, 'restored_from', v.restored_from, 'content_hash', v.content_hash,

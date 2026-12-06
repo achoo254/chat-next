@@ -32,6 +32,10 @@ function doc(over: Partial<KbDocument> & { id: string; title: string }): KbDocum
 		updatedAt: 1_000_000,
 		deletedAt: 0,
 		purgeAt: 0,
+		origin: "human",
+		aiModel: "",
+		confidence: 0,
+		reviewedAt: 0,
 		file: null,
 		...over,
 	};

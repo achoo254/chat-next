@@ -336,6 +336,8 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"Sitemap":               "read",
 		"CollectionsForAI":      "read",
 		"CreateForAI":           "adds",
+		"Capture":               "adds a private document of the owner in «AI ghi», like CreateForAI",
+		"MarkReviewed":          "only records when the owner looked at their own document",
 		"CreatedForAI":          "read",
 		"EditedForAI":           "read",
 		"EditForAI":             "refuses a shared document (ErrShared), so it edits only what nobody else reads",

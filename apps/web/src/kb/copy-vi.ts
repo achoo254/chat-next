@@ -69,6 +69,25 @@ export const viKb = {
 		public: "Công khai",
 		hidden: "Ẩn với AI",
 		library: "Thư viện",
+		ai: "AI viết",
+		aiUnreviewed: "AI viết · chưa xem",
+	},
+	origin: {
+		title: "Nguồn gốc",
+		source: (origin: string) =>
+			({
+				ai_chat: "AI viết từ một cuộc trò chuyện với AI.",
+				ai_session: "AI viết từ một phiên Claude Code hoặc Codex.",
+				work_group: "AI viết từ một nhóm công việc.",
+				intel_digest: "AI tổng hợp từ tin Tình báo.",
+				arch_digest: "AI tổng hợp từ tin Kiến trúc.",
+			})[origin] ?? "AI viết bài này.",
+		model: (model: string) => `Model: ${model}`,
+		confidence: (percent: number) => `Độ tin cậy: ${percent}%`,
+		reviewed: (when: string) => `Bạn đã xem ${when}.`,
+		notReviewed: "Bạn chưa xem bài này.",
+		markReviewed: "Đánh dấu đã xem",
+		markedReviewed: "Đã đánh dấu là đã xem.",
 	},
 	recent: {
 		title: "Gần đây",

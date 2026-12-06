@@ -69,6 +69,25 @@ export const zhCNKb: KbCopy = {
 		public: "公开",
 		hidden: "对 AI 隐藏",
 		library: "文库",
+		ai: "AI 撰写",
+		aiUnreviewed: "AI 撰写 · 未查看",
+	},
+	origin: {
+		title: "来源",
+		source: (origin: string) =>
+			({
+				ai_chat: "由 AI 根据一次与 AI 的对话撰写。",
+				ai_session: "由 AI 根据一次 Claude Code 或 Codex 会话撰写。",
+				work_group: "由 AI 根据一个工作群组撰写。",
+				intel_digest: "由 AI 汇总自安全情报。",
+				arch_digest: "由 AI 汇总自架构资讯。",
+			})[origin] ?? "由 AI 撰写。",
+		model: (model: string) => `模型：${model}`,
+		confidence: (percent: number) => `可信度：${percent}%`,
+		reviewed: (when: string) => `你已于${when}查看。`,
+		notReviewed: "你尚未查看此文。",
+		markReviewed: "标记为已查看",
+		markedReviewed: "已标记为已查看。",
 	},
 	recent: {
 		title: "最近",

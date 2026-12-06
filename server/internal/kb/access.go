@@ -46,6 +46,13 @@ type Document struct {
 	// File is the ready file of the latest version (a stored file's
 	// document); nil for a text document.
 	File *FileInfo `json:"file,omitempty"`
+	// Origin is human, or the source the owner's machine captured it from
+	// (ADR 0043); OriginRef, AIModel and Confidence come with a capture.
+	Origin     string     `json:"origin"`
+	OriginRef  string     `json:"origin_ref,omitempty"`
+	AIModel    string     `json:"ai_model,omitempty"`
+	Confidence *float64   `json:"confidence,omitempty"`
+	ReviewedAt *time.Time `json:"reviewed_at,omitempty"`
 }
 
 // documentColumns are the columns scanDocument reads, from the documents
@@ -60,14 +67,16 @@ const documentColumns = `d.id::text, d.owner_id, d.scope, COALESCE(d.collection_
 			'extraction', (SELECT jsonb_build_object('state', e.state, 'status', e.status, 'missing', to_jsonb(e.missing))
 				FROM kb.extractions e WHERE e.file_id = f.id))
 		FROM (SELECT v.file_id FROM kb.versions v WHERE v.document_id = d.id ORDER BY v.version DESC LIMIT 1) lv
-		JOIN kb.files f ON f.id = lv.file_id AND f.state = 'ready')`
+		JOIN kb.files f ON f.id = lv.file_id AND f.state = 'ready'),
+	d.origin, COALESCE(d.origin_ref, ''), COALESCE(d.ai_model, ''), d.confidence::float8, d.reviewed_at`
 
 func scanDocument(row pgx.Row) (Document, error) {
 	var d Document
 	var scope string
 	err := row.Scan(&d.ID, &d.OwnerID, &scope, &d.CollectionID, &d.Title, &d.Kind, &d.Lang,
 		&d.TranslationGroupID, &d.IsPublic, &d.Indexable, &d.HiddenFromAI, &d.AuthorName,
-		&d.SortOrder, &d.Version, &d.Tags, &d.CreatedAt, &d.UpdatedAt, &d.DeletedAt, &d.File)
+		&d.SortOrder, &d.Version, &d.Tags, &d.CreatedAt, &d.UpdatedAt, &d.DeletedAt, &d.File,
+		&d.Origin, &d.OriginRef, &d.AIModel, &d.Confidence, &d.ReviewedAt)
 	d.Scope = Scope(scope)
 	if d.Tags == nil {
 		d.Tags = []string{}

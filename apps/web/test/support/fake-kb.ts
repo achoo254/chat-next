@@ -178,6 +178,8 @@ export class FakeKb {
 			translationGroupId?: string;
 			file?: { name: string; size: number; textState?: string; textStatus?: string; missing?: string[]; pdfCheck?: string };
 			sources?: { chatId: number; seq: number }[];
+			/** An AI capture: where it came from, the model and its confidence. */
+			origin?: { origin: string; aiModel?: string; confidence?: number };
 		} = {},
 	): KbDocument {
 		const id = init.id ?? fakeUuid();
@@ -217,6 +219,9 @@ export class FakeKb {
 			deletedAt: 0n,
 			purgeAt: 0n,
 			file,
+			origin: init.origin?.origin ?? "human",
+			aiModel: init.origin?.aiModel ?? "",
+			confidence: init.origin?.confidence ?? 0,
 		});
 		this.docs.set(id, {
 			doc,
@@ -440,6 +445,12 @@ export class FakeKb {
 				this.calls.push(`trash:${req.id}`);
 				this.stored(req.id);
 				return { document: this.replace(req.id, { deletedAt: BigInt(FAKE_NOW - 60), purgeAt: BigInt(FAKE_NOW + 30 * 86_400) }) };
+			},
+			markKbDocumentReviewed: (req) => {
+				this.gate(true);
+				this.calls.push(`reviewed:${req.id}`);
+				this.stored(req.id);
+				return { document: this.replace(req.id, { reviewedAt: BigInt(FAKE_NOW) }) };
 			},
 			restoreKbDocument: (req) => {
 				this.gate(true);

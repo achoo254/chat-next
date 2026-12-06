@@ -103,6 +103,9 @@ const (
 	// KbServicePurgeKbDocumentProcedure is the fully-qualified name of the KbService's PurgeKbDocument
 	// RPC.
 	KbServicePurgeKbDocumentProcedure = "/app.v1.KbService/PurgeKbDocument"
+	// KbServiceMarkKbDocumentReviewedProcedure is the fully-qualified name of the KbService's
+	// MarkKbDocumentReviewed RPC.
+	KbServiceMarkKbDocumentReviewedProcedure = "/app.v1.KbService/MarkKbDocumentReviewed"
 	// KbServiceSaveKbFromMessageProcedure is the fully-qualified name of the KbService's
 	// SaveKbFromMessage RPC.
 	KbServiceSaveKbFromMessageProcedure = "/app.v1.KbService/SaveKbFromMessage"
@@ -263,6 +266,9 @@ type KbServiceClient interface {
 	RestoreKbDocument(context.Context, *connect.Request[v1.RestoreKbDocumentRequest]) (*connect.Response[v1.RestoreKbDocumentResponse], error)
 	// Deletes a document in the trash for good, with its versions and files.
 	PurgeKbDocument(context.Context, *connect.Request[v1.PurgeKbDocumentRequest]) (*connect.Response[v1.PurgeKbDocumentResponse], error)
+	// Marks one of the user's documents reviewed (now): the owner looked at
+	// what the AI captured. Marking again moves the time.
+	MarkKbDocumentReviewed(context.Context, *connect.Request[v1.MarkKbDocumentReviewedRequest]) (*connect.Response[v1.MarkKbDocumentReviewedResponse], error)
 	// «Lưu vào KB»: copies a chat message the user may read now into a new
 	// private document, on the server, keeping a link to the message. file
 	// false saves its text as a note; file true saves its file (.docx, .xlsx,
@@ -554,6 +560,12 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("PurgeKbDocument")),
 			connect.WithClientOptions(opts...),
 		),
+		markKbDocumentReviewed: connect.NewClient[v1.MarkKbDocumentReviewedRequest, v1.MarkKbDocumentReviewedResponse](
+			httpClient,
+			baseURL+KbServiceMarkKbDocumentReviewedProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("MarkKbDocumentReviewed")),
+			connect.WithClientOptions(opts...),
+		),
 		saveKbFromMessage: connect.NewClient[v1.SaveKbFromMessageRequest, v1.SaveKbFromMessageResponse](
 			httpClient,
 			baseURL+KbServiceSaveKbFromMessageProcedure,
@@ -765,6 +777,7 @@ type kbServiceClient struct {
 	trashKbDocument             *connect.Client[v1.TrashKbDocumentRequest, v1.TrashKbDocumentResponse]
 	restoreKbDocument           *connect.Client[v1.RestoreKbDocumentRequest, v1.RestoreKbDocumentResponse]
 	purgeKbDocument             *connect.Client[v1.PurgeKbDocumentRequest, v1.PurgeKbDocumentResponse]
+	markKbDocumentReviewed      *connect.Client[v1.MarkKbDocumentReviewedRequest, v1.MarkKbDocumentReviewedResponse]
 	saveKbFromMessage           *connect.Client[v1.SaveKbFromMessageRequest, v1.SaveKbFromMessageResponse]
 	createKbUpload              *connect.Client[v1.CreateKbUploadRequest, v1.CreateKbUploadResponse]
 	getKbFileUrl                *connect.Client[v1.GetKbFileUrlRequest, v1.GetKbFileUrlResponse]
@@ -925,6 +938,11 @@ func (c *kbServiceClient) RestoreKbDocument(ctx context.Context, req *connect.Re
 // PurgeKbDocument calls app.v1.KbService.PurgeKbDocument.
 func (c *kbServiceClient) PurgeKbDocument(ctx context.Context, req *connect.Request[v1.PurgeKbDocumentRequest]) (*connect.Response[v1.PurgeKbDocumentResponse], error) {
 	return c.purgeKbDocument.CallUnary(ctx, req)
+}
+
+// MarkKbDocumentReviewed calls app.v1.KbService.MarkKbDocumentReviewed.
+func (c *kbServiceClient) MarkKbDocumentReviewed(ctx context.Context, req *connect.Request[v1.MarkKbDocumentReviewedRequest]) (*connect.Response[v1.MarkKbDocumentReviewedResponse], error) {
+	return c.markKbDocumentReviewed.CallUnary(ctx, req)
 }
 
 // SaveKbFromMessage calls app.v1.KbService.SaveKbFromMessage.
@@ -1156,6 +1174,9 @@ type KbServiceHandler interface {
 	RestoreKbDocument(context.Context, *connect.Request[v1.RestoreKbDocumentRequest]) (*connect.Response[v1.RestoreKbDocumentResponse], error)
 	// Deletes a document in the trash for good, with its versions and files.
 	PurgeKbDocument(context.Context, *connect.Request[v1.PurgeKbDocumentRequest]) (*connect.Response[v1.PurgeKbDocumentResponse], error)
+	// Marks one of the user's documents reviewed (now): the owner looked at
+	// what the AI captured. Marking again moves the time.
+	MarkKbDocumentReviewed(context.Context, *connect.Request[v1.MarkKbDocumentReviewedRequest]) (*connect.Response[v1.MarkKbDocumentReviewedResponse], error)
 	// «Lưu vào KB»: copies a chat message the user may read now into a new
 	// private document, on the server, keeping a link to the message. file
 	// false saves its text as a note; file true saves its file (.docx, .xlsx,
@@ -1443,6 +1464,12 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("PurgeKbDocument")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceMarkKbDocumentReviewedHandler := connect.NewUnaryHandler(
+		KbServiceMarkKbDocumentReviewedProcedure,
+		svc.MarkKbDocumentReviewed,
+		connect.WithSchema(kbServiceMethods.ByName("MarkKbDocumentReviewed")),
+		connect.WithHandlerOptions(opts...),
+	)
 	kbServiceSaveKbFromMessageHandler := connect.NewUnaryHandler(
 		KbServiceSaveKbFromMessageProcedure,
 		svc.SaveKbFromMessage,
@@ -1677,6 +1704,8 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceRestoreKbDocumentHandler.ServeHTTP(w, r)
 		case KbServicePurgeKbDocumentProcedure:
 			kbServicePurgeKbDocumentHandler.ServeHTTP(w, r)
+		case KbServiceMarkKbDocumentReviewedProcedure:
+			kbServiceMarkKbDocumentReviewedHandler.ServeHTTP(w, r)
 		case KbServiceSaveKbFromMessageProcedure:
 			kbServiceSaveKbFromMessageHandler.ServeHTTP(w, r)
 		case KbServiceCreateKbUploadProcedure:
@@ -1848,6 +1877,10 @@ func (UnimplementedKbServiceHandler) RestoreKbDocument(context.Context, *connect
 
 func (UnimplementedKbServiceHandler) PurgeKbDocument(context.Context, *connect.Request[v1.PurgeKbDocumentRequest]) (*connect.Response[v1.PurgeKbDocumentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.PurgeKbDocument is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) MarkKbDocumentReviewed(context.Context, *connect.Request[v1.MarkKbDocumentReviewedRequest]) (*connect.Response[v1.MarkKbDocumentReviewedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.MarkKbDocumentReviewed is not implemented"))
 }
 
 func (UnimplementedKbServiceHandler) SaveKbFromMessage(context.Context, *connect.Request[v1.SaveKbFromMessageRequest]) (*connect.Response[v1.SaveKbFromMessageResponse], error) {

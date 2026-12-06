@@ -89,6 +89,10 @@ func TestSaveArchNotes(t *testing.T) {
 	if err != nil || res.Digest.Action != archNoteCreated || len(res.Notes) != 2 || res.Notes[0].Action != archNoteCreated || res.CollectionID == "" {
 		t.Fatalf("save %+v %v", res, err)
 	}
+	// Each note says it came from the architecture news, and which week or topic.
+	if digest, err := f.svc.GetDocument(ctx, me, res.Digest.DocumentID); err != nil || digest.Origin != OriginArchDigest || digest.OriginRef != "digest:2026-W49" {
+		t.Fatalf("digest origin %q %q %v", digest.Origin, digest.OriginRef, err)
+	}
 	// The same call after a lost answer writes nothing twice.
 	if again, err := f.svc.SaveArchNotes(ctx, me, pc, archNotesInput("2026-W49", tenantRate, queue), "op-notes-1"); err != nil || again.Digest.DocumentID != res.Digest.DocumentID {
 		t.Fatalf("retry %+v %v", again, err)

@@ -273,7 +273,8 @@ func (s *Service) searchDocuments(ctx context.Context, tx pgx.Tx, sc scope, req 
 		d := &h.Document
 		if err := rows.Scan(&d.ID, &d.OwnerID, &scope, &d.CollectionID, &d.Title, &d.Kind, &d.Lang,
 			&d.TranslationGroupID, &d.IsPublic, &d.Indexable, &d.HiddenFromAI, &d.AuthorName,
-			&d.SortOrder, &d.Version, &d.Tags, &d.CreatedAt, &d.UpdatedAt, &d.DeletedAt, &d.File, &h.Exact); err != nil {
+			&d.SortOrder, &d.Version, &d.Tags, &d.CreatedAt, &d.UpdatedAt, &d.DeletedAt, &d.File,
+			&d.Origin, &d.OriginRef, &d.AIModel, &d.Confidence, &d.ReviewedAt, &h.Exact); err != nil {
 			rows.Close()
 			return nil, false, fmt.Errorf("kb: search: %w", err)
 		}

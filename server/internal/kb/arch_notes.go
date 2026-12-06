@@ -484,6 +484,10 @@ func (s *Service) saveArchNote(ctx context.Context, tx pgx.Tx, v Viewer, collect
 	if _, err := tx.Exec(ctx, `INSERT INTO kb.tags (document_id, tag) VALUES ($1, $2)`, d.ID, tag); err != nil {
 		return out, fmt.Errorf("kb: architecture notes tags: %w", err)
 	}
+	// Where it came from (ADR 0043): the Architecture news, this week's digest or this topic's note.
+	if _, err := tx.Exec(ctx, `UPDATE kb.documents SET origin = $2, origin_ref = $3 WHERE id = $1`, d.ID, OriginArchDigest, kind+":"+key); err != nil {
+		return out, fmt.Errorf("kb: architecture notes origin: %w", err)
+	}
 	if err := s.reindex(ctx, tx, d.ID); err != nil {
 		return out, err
 	}

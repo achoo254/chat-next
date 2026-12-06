@@ -154,6 +154,32 @@ describe("pages", () => {
 		expect(s.kb.collections.has(empty.id)).toBe(false);
 	});
 
+	it("labels a document the AI captured, says where it came from, and marks it reviewed", async () => {
+		const s = setup();
+		seed(s);
+		const captured = s.kb.addDocument("Sửa lỗi kết nối Postgres bị đầy", "> [!TLDR]\n> Tăng pool.", {
+			origin: { origin: "ai_session", aiModel: "claude-sonnet-5-5", confidence: 0.8 },
+		});
+		open(s, `/kb/d/${captured.id}`);
+		await screen.findByRole("heading", { name: "Sửa lỗi kết nối Postgres bị đầy", level: 1 }, LONG);
+		expect(screen.getByText("AI viết từ một phiên Claude Code hoặc Codex.")).toBeTruthy();
+		expect(screen.getByText("Model: claude-sonnet-5-5")).toBeTruthy();
+		expect(screen.getByText("Độ tin cậy: 80%")).toBeTruthy();
+		expect(screen.getByText("Bạn chưa xem bài này.")).toBeTruthy();
+		await userEvent.click(screen.getByRole("button", { name: "Đánh dấu đã xem" }));
+		await waitFor(() => expect(s.kb.calls).toContain(`reviewed:${captured.id}`), LONG);
+		expect(await screen.findByText(/^Bạn đã xem /, {}, LONG)).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Đánh dấu đã xem" })).toBeNull();
+	});
+
+	it("shows no origin for a document a person wrote", async () => {
+		const s = setup();
+		const { heater } = seed(s);
+		open(s, `/kb/d/${heater.id}`);
+		await screen.findByRole("heading", { name: "Lịch bảo trì máy nước nóng", level: 1 }, LONG);
+		expect(screen.queryByText("Nguồn gốc")).toBeNull();
+	});
+
 	it("says why AI cannot read a document and links to the hidden collection", async () => {
 		const s = setup();
 		const { warranty, papers } = seed(s);

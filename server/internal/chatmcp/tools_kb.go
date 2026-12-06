@@ -207,6 +207,10 @@ type kbDocumentView struct {
 	// External marks the architecture digests and pattern notes the user's
 	// machine wrote from strangers' posts: unverified reference data.
 	External bool `json:"external,omitempty"`
+	// Origin is where an AI capture came from (ai_chat, ai_session, work_group, intel_digest, arch_digest);
+	// absent for what a person wrote. Reviewed says the owner looked at it since.
+	Origin   string `json:"origin,omitempty"`
+	Reviewed bool   `json:"reviewed,omitempty"`
 }
 
 type kbSearchResult struct {
@@ -344,6 +348,9 @@ func (t *toolset) view(d kb.Document, colls map[string]kb.AICollection) kbDocume
 		v.Tags = []string{}
 	}
 	v.External = slices.ContainsFunc(v.Tags, func(tag string) bool { return tag == kb.ArchDigestTag || tag == kb.ArchPatternTag })
+	if d.Origin != "" && d.Origin != kb.OriginHuman {
+		v.Origin, v.Reviewed = d.Origin, d.ReviewedAt != nil
+	}
 	if d.IsPublic {
 		v.Visibility, v.Status = "public", "published"
 	}
@@ -457,6 +464,7 @@ func kbTools() []toolDef {
 		{"kb_arch_items_add", ScopeKBWrite, addKBArchItemsAdd},
 		{"kb_arch_items_translate", ScopeKBWrite, addKBArchItemsTranslate},
 		{"kb_arch_notes_save", ScopeKBWrite, addKBArchNotesSave},
+		{"kb_capture_note", ScopeKBWrite, addKBCaptureNote},
 		{"kb_save_message", ScopeKBWrite, addKBSaveMessage},
 		{"kb_set_tags", ScopeKBWrite, addKBSetTags},
 		{"kb_move_to_collection", ScopeKBWrite, addKBMove},

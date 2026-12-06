@@ -10,6 +10,7 @@ import { useKbCopy } from "./use-kb-copy.ts";
 /** "Riêng tư · Ẩn với AI", "Công khai": who sees it, and AI when hidden. */
 export function stateLabel(document: KbDocument, tree: CollectionTree, copy: KbCopy): string {
 	const parts = [document.isPublic ? copy.badge.public : copy.badge.private];
+	if (document.origin !== "human") parts.push(document.reviewedAt > 0 ? copy.badge.ai : copy.badge.aiUnreviewed);
 	if (listedHidden(document, tree)) parts.push(copy.badge.hidden);
 	return parts.join(" · ");
 }

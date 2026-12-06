@@ -42,7 +42,7 @@ phải chuyển dữ liệu hoặc làm hỏng client.
 - **Trang chia sẻ** chạy trên host riêng, không cookie, RPC, `/mcp` hay `/ws` của Chat, và không có script. Trình xem Office cho người ngoài nằm ở
   tên miền đăng ký khác (`hoandat.io.vn`), trong khung `sandbox` không `allow-same-origin`. PDF có script hoặc không kiểm được chỉ hiện chữ và nút tải.
 - **Quyền AI:** chỉ `tunelo-agent` xin được `kb:read`, `kb:write` cho resource Chat MCP; không công bố hai quyền này trong metadata. Mọi lần AI ghi KB
-  phải được duyệt trên thiết bị (trừ `remember` hoàn tác được); AI không xoá vĩnh viễn, không chia sẻ, không sửa nội dung đang chia sẻ.
+  phải được duyệt trên thiết bị (trừ `remember` hoàn tác được, và từ [ADR 0043](./0043-kb-ai-knowledge-store.md) trừ bài máy tunelo tự thu vào «AI ghi»); AI không xoá vĩnh viễn, không chia sẻ, không sửa nội dung đang chia sẻ.
 
 ## Hệ quả
 

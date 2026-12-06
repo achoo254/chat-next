@@ -30,6 +30,7 @@ import { FileBox } from "./kb-file-view.tsx";
 import type { KbCopy } from "./copy-vi.ts";
 import { useKbCopy } from "./use-kb-copy.ts";
 import { TagSection } from "./kb-tags.tsx";
+import { OriginSection } from "./kb-origin.tsx";
 
 export function Reader({ id }: { id: string }) {
 	const { data } = useKb();
@@ -215,6 +216,7 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 							</nav>
 						)}
 						<WhoSees document={doc} own={own} />
+						<OriginSection document={doc} own={own} />
 						{own && <AiSection view={view} />}
 						{view.sources.length > 0 && (
 							<section className="kb-side-sec">

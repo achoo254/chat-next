@@ -107,6 +107,14 @@ export interface KbDocument {
 	readonly deletedAt: number;
 	readonly purgeAt: number;
 	readonly file: KbFile | null;
+	/** "human", or the source the owner's machine captured it from (ai_chat, ai_session, work_group, intel_digest, arch_digest). */
+	readonly origin: string;
+	/** The model that wrote a capture; "" when unknown or written by a person. */
+	readonly aiModel: string;
+	/** The capture's confidence, 0 to 1; 0 for a person's document. */
+	readonly confidence: number;
+	/** Unix seconds the owner marked it reviewed; 0 when never. */
+	readonly reviewedAt: number;
 }
 
 export interface KbCollection {
@@ -354,6 +362,8 @@ export interface KbApi {
 	trashDocument(id: string, opId: string): Promise<KbDocument>;
 	restoreDocument(id: string, opId: string): Promise<KbDocument>;
 	purgeDocument(id: string, opId: string): Promise<void>;
+	/** Marks the user's document reviewed now (what the AI captured, looked at). */
+	markReviewed(id: string, opId: string): Promise<KbDocument>;
 	setDocumentHidden(id: string, hidden: boolean, opId: string): Promise<KbDocument>;
 	setCollectionHidden(id: string, hidden: boolean, opId: string): Promise<KbCollection>;
 	/** Deletes an empty collection (not_empty while it holds documents or collections). */

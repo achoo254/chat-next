@@ -46,6 +46,7 @@ Mỗi ADR trong [`adr/`](./adr/) ghi một quyết định mà sửa về sau ph
 | [0040 Trí nhớ AI đồng bộ mọi máy](./adr/0040-memory-sync-and-data-hub.md) | Bộ sưu tập Trí nhớ là bản gốc, phạm vi `repo:`/`machine:`, máy tunelo thu và dựng file trí nhớ của Claude Code, Codex, Antigravity; một máy giữ lease tự dọn trí nhớ không cần duyệt. |
 | [0041 Nguồn tình báo trên máy chủ](./adr/0041-intel-sources-on-server.md) | Một danh sách nhóm nguồn cho tài khoản, kèm vị trí đã đọc, lưu trong Knowledge; chủ chọn một máy kéo tin có khoá Cố vấn, chỉ máy đó đọc; danh sách riêng của máy chuyển lên một lần. |
 | [0042 Menu Kiến trúc](./adr/0042-architecture-menu.md) | Tin kiến trúc và giải pháp ở menu riêng, bảng riêng trong Knowledge, máy đọc riêng; Cố vấn tự duyệt nguồn, quyết định của chủ luôn thắng; vào kênh Telegram tối đa 5 lần mỗi ngày. |
+| [0043 Kho tri thức của AI](./adr/0043-kb-ai-knowledge-store.md) | Máy tunelo tự ghi bài thu được vào «AI ghi», riêng tư, hoàn tác được, tối đa 50 bài mỗi ngày; mỗi bài ghi nguồn gốc, model, độ tin cậy, chủ đã xem chưa. |
 
 Đổi một quyết định: viết ADR mới mang số kế tiếp, ghi ADR cũ là "Bị thay thế bởi ADR NNNN" trong dòng trạng thái, và làm theo mục "Cách thay đổi" của ADR cũ.
 

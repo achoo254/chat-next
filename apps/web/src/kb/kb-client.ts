@@ -155,6 +155,10 @@ export function toDocument(d: WireDocument): KbDocument {
 		deletedAt: num(d.deletedAt),
 		purgeAt: num(d.purgeAt),
 		file: d.file === undefined ? null : toFile(d.file),
+		origin: d.origin === "" ? "human" : d.origin,
+		aiModel: d.aiModel,
+		confidence: d.confidence,
+		reviewedAt: num(d.reviewedAt),
 	};
 }
 
@@ -339,6 +343,7 @@ function createKbClient(transport: Transport): KbApi {
 		createCollection: (name, parentId, opId) =>
 			call(async () => toCollection(required((await rpc.createKbCollection({ name, parentId, sortOrder: 0, opId })).collection))),
 		trashDocument: (id, opId) => call(async () => toDocument(required((await rpc.trashKbDocument({ id, opId })).document))),
+		markReviewed: (id, opId) => call(async () => toDocument(required((await rpc.markKbDocumentReviewed({ id, opId })).document))),
 		restoreDocument: (id, opId) => call(async () => toDocument(required((await rpc.restoreKbDocument({ id, opId })).document))),
 		purgeDocument: (id, opId) =>
 			call(async () => {
