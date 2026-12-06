@@ -1,11 +1,20 @@
 /* «Kiến trúc» on the app's tokens, built on the pieces of «Kinh doanh»
-   (metrics.css: .mb, .mb-card, .mb-chip) and the app's tab row
-   (messaging.css .tabs). Desktop first; on phones the filters wrap. */
-.mb.arch { grid-template-rows: auto auto minmax(0, 1fr); }
+   (metrics.css: .mb, .mb-card, .mb-tile, .mb-chip, .mb-chart) and the ranks
+   and item buttons of «Tình báo» (intel.css .intel-rank, .intel-item). The
+   dashboard takes the whole width like «Tình báo»; desktop first, on phones
+   the ranks and lists fall into one column. Knowledge › Tin kiến trúc uses
+   the item cards below. */
+.mb.arch { grid-template-rows: auto minmax(0, 1fr); }
 .arch .mb-head .btn { white-space: nowrap; }
-.arch-tabs { padding: 0 var(--space-6); }
-.arch-page { max-width: 960px; }
+.arch .mb-page { max-width: none; }
+@media (min-width: 1200px) {
+	.arch .mb-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
 .arch-lede { margin: 0; }
+.arch-ranks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+@media (max-width: 900px) {
+	.arch-ranks { grid-template-columns: minmax(0, 1fr); }
+}
 /* The same notice as «Tình báo» (intel.css .intel-stranger). */
 .arch-stranger { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--c-warning) 35%, var(--c-border-subtle)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--c-warning) 8%, var(--c-surface)); color: var(--c-warning-text); }
 
@@ -16,6 +25,11 @@
 .arch-items { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .arch-item { display: grid; gap: var(--space-2); }
 .arch-item[data-unread="true"] { border-left: 3px solid var(--c-primary-solid); }
+/* The item opened from the dashboard (?item=<id>), marked for a moment. */
+.arch-item { transition: box-shadow 0.6s ease; scroll-margin: var(--space-6); }
+.arch-item[data-wanted="true"] { box-shadow: 0 0 0 2px var(--c-primary-solid); }
+.arch-item:focus { outline: none; }
+.arch-item:focus-visible { box-shadow: 0 0 0 2px var(--c-primary-solid); }
 .arch-item-title { margin: 0; font-weight: 600; color: var(--c-text); overflow-wrap: anywhere; }
 a.arch-item-title { color: var(--c-primary); text-decoration: none; }
 a.arch-item-title:hover { text-decoration: underline; }

@@ -16,6 +16,7 @@ import { CollectionPage, CollectionsPage, LibraryPage } from "./kb-collections.t
 import { KbContext, KEYS, kbDataFor } from "./kb-data.ts";
 import { noteKbStatus } from "./kb-gate.ts";
 import { HistoryPage } from "./kb-history.tsx";
+import { ArchitectureNewsPage } from "./kb-architecture.tsx";
 import { IntelBanner, IntelPage } from "./kb-intel.tsx";
 import { MemoryPage } from "./kb-memory.tsx";
 import { KbNav } from "./kb-nav.tsx";
@@ -174,6 +175,9 @@ function KbPages({ view }: { view: KbView }) {
 			break;
 		case "intel":
 			page = <IntelPage />;
+			break;
+		case "architecture":
+			page = <ArchitectureNewsPage />;
 			break;
 	}
 	return (

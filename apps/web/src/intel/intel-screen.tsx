@@ -15,10 +15,10 @@ import { noteKbStatus } from "../kb/kb-gate.ts";
 import { kbIntelClient, type KbIntelItem } from "../kb/kb-intel-api.ts";
 import { kbPaths } from "../kb/kb-paths.ts";
 import { useI18n } from "../i18n/i18n.tsx";
+import { StackedDayChart } from "../metrics/stacked-day-chart.tsx";
 import { useServices } from "../messaging/data/services.tsx";
 import { Link, navigate, paths } from "../router.tsx";
 import type { IntelCopy } from "./copy-vi.ts";
-import { IntelChart } from "./intel-chart.tsx";
 import { intelDashboard, type IntelRank } from "./intel-dashboard-model.ts";
 import { useIntelCopy } from "./use-intel-copy.ts";
 import "../metrics/metrics.css";
@@ -115,7 +115,12 @@ function Dashboard({ items, now, copy }: { items: readonly KbIntelItem[]; now: n
 			</section>
 			<section className="mb-card" aria-labelledby="intel-chart-title">
 				<h3 id="intel-chart-title">{copy.chart.title}</h3>
-				<IntelChart days={d.days} label={copy.chart.label} ownLabel={copy.kpis.own} trendLabel={copy.kpis.trend} barLabel={copy.chart.bar} />
+				<StackedDayChart
+					days={d.days.map((day) => ({ label: day.label, values: [day.own, day.trend] }))}
+					series={[copy.kpis.own, copy.kpis.trend]}
+					label={copy.chart.label}
+					barLabel={(day, [own = 0, trend = 0]) => copy.chart.bar(day, own, trend)}
+				/>
 			</section>
 			<div className="intel-ranks">
 				<Ranking id="intel-cves" title={copy.ranks.cves} ranks={d.topCves} copy={copy} />
