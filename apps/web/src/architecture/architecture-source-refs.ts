@@ -85,7 +85,8 @@ function githubRef(text: string): string | null {
 		ref = `${owner}/${name.replace(/\.git$/i, "")}`;
 	}
 	ref = ref.toLowerCase();
-	return GITHUB_REF.test(ref) ? ref : null;
+	// "." and ".." are no repository name (the path would step out of the owner).
+	return GITHUB_REF.test(ref) && !/\/\.{1,2}$/.test(ref) ? ref : null;
 }
 
 function blueskyRef(text: string): string | null {
