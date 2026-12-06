@@ -84,7 +84,10 @@ import { IntelReader } from "./chat-intel/intel-reader.ts";
 import { IntelSourcesClient, machineIdOf } from "./chat-intel/intel-sources.ts";
 import { LegacyIntelStore } from "./chat-intel/intel-store.ts";
 import { Watchlist } from "./chat-intel/intel-watchlist.ts";
-import { fetchArticle } from "./arch-intel/arch-fetch.ts";
+import { fetchArticle, guardedRequest } from "./arch-intel/arch-fetch.ts";
+import { ArchSeenRefs } from "./arch-intel/arch-seen-refs.ts";
+import { ArchCredentialStore } from "./arch-intel/connectors/arch-credentials.ts";
+import { createConnectors } from "./arch-intel/connectors/connector-set.ts";
 import { ArchProfile } from "./arch-intel/arch-profile.ts";
 import { ArchReader } from "./arch-intel/arch-reader.ts";
 import { ArchRemote } from "./arch-intel/arch-remote.ts";
@@ -523,12 +526,21 @@ export class Machine {
     });
     const archEnabled = () => servedGroups(this.config.get()).includes("kb") && machineId() !== undefined;
     const archInterests = (keywords: readonly string[]) => archProfile.names(keywords);
+    // The open networks (RSS, Hacker News, GitHub releases, Bluesky, Reddit): every request through the SSRF guard;
+    // the Bluesky app password stays on this machine (`tunelo arch-credentials`).
+    const archConnectors = createConnectors(guardedRequest, new ArchCredentialStore(dir));
+    const archSeenRefs = new ArchSeenRefs(dataDir, Date.now, this.log);
     this.archDecisions = new ArchDecisions({
       remote: archRemote,
       keySet: () => this.advisorKeys.status().keySet,
       key: () => this.advisorKeys.key(),
       isSensitive: this.isSensitive,
       budget: archBudget,
+      sampleTitles: async (kind, ref, signal) => {
+        const conn = archConnectors.get(kind);
+        if (conn === undefined || conn.missingCredentials() || conn.limitedUntil() > 0) return [];
+        return (await conn.poll({ ref }, undefined, signal)).posts.map((p) => p.title ?? p.text);
+      },
       log: this.log,
     });
     this.archReader = new ArchReader({
@@ -543,6 +555,8 @@ export class Machine {
       budget: archBudget,
       fetchArticle: (url, opts) => fetchArticle(url, opts),
       mentions: archMentions,
+      connectors: archConnectors,
+      seenRefs: archSeenRefs,
       afterLook: (reading) => this.archDecisions.run(reading),
       log: this.log,
     });
@@ -557,6 +571,7 @@ export class Machine {
       interests: archInterests,
       budget: archBudget,
       mentions: archMentions,
+      open: { seenRefs: archSeenRefs, connectors: archConnectors, http: guardedRequest },
       log: this.log,
     });
     // Keeps the memory of the machine's AI tools in step with the Knowledge Base, with the machine's own sign-in to Chat.

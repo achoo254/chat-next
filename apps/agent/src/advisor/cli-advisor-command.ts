@@ -249,7 +249,7 @@ export async function runAdvisorCommand(action: string, deps: AdvisorCommandDeps
 }
 
 /** Reads a line from the terminal in raw mode, echoing nothing; Ctrl-C cancels. */
-function readHiddenLine(prompt: string): Promise<string> {
+export function readHiddenLine(prompt: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const input = process.stdin;
     process.stdout.write(prompt);

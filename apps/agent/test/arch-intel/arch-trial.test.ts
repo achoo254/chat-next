@@ -79,6 +79,26 @@ describe("ArchDecisions: candidates", () => {
 		expect(s.server.decisions.filter((d) => d.decision === "approve")).toHaveLength(7);
 	});
 
+	test("candidates of every kind are decided; only Telegram approvals count against the day's cap", async () => {
+		const s = setup(FOLLOW_SURE);
+		const telegram = Array.from({ length: ARCH_APPROVALS_PER_DAY }, (_, i) => candidate(i + 1));
+		const open = [
+			candidate(10, { kind: "rss", ref: "https://blog.example.com/feed.xml", title: "Example Blog" }),
+			candidate(11, { kind: "github_repo", ref: "example/pool", title: "example/pool" }),
+			candidate(12, { kind: "reddit_sub", ref: "example", title: "r/example" }),
+		];
+		await s.decisions.run(s.reading({ candidates: [...telegram, ...open] }));
+		expect(s.server.decisions.filter((d) => d.decision === "approve").map((d) => d.id)).toEqual([1, 2, 3, 4, 5, 10, 11, 12]);
+		const questions = s.jev.bodies.slice(-3).map((b) => (JSON.parse(b) as { questions: { q: { instructions: string } } }).questions.q.instructions);
+		expect(questions[0]).toContain("an RSS or Atom feed");
+		expect(questions[1]).toContain("a GitHub repository's releases");
+		expect(questions[2]).toContain("a subreddit");
+		for (const body of s.jev.bodies.slice(-3)) {
+			expect(body).not.toContain("blog.example.com");
+			expect(body).not.toContain("example/pool");
+		}
+	});
+
 	test("a candidate the owner decided on is never asked about", async () => {
 		const s = setup(FOLLOW_SURE);
 		await s.decisions.run(s.reading({ candidates: [candidate(1, { ownerDecided: true })] }));
@@ -126,6 +146,12 @@ describe("ArchDecisions: trials", () => {
 		expect(unsure.server.decisions).toEqual([]);
 		// Asked once a day at most.
 		expect(unsure.jev.bodies).toHaveLength(1);
+	});
+
+	test("a Bluesky trial that read nothing for want of the app password is not dropped", async () => {
+		const s = setup(FOLLOW_SURE);
+		await s.decisions.run(s.reading({ sources: [trial(1, 0, 0, 20, { kind: "bluesky_actor", ref: "writer.example.com", readState: "error" })] }));
+		expect(s.server.decisions).toEqual([]);
 	});
 
 	test("a young trial, one waiting to join, and one the owner decided on are left", async () => {

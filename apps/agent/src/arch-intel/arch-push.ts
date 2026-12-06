@@ -25,7 +25,7 @@ const HOST_MAX = 253;
 const SOCIAL_MAX = 1_000_000_000;
 const KINDS = new Set(["pattern", "release", "case_study", "discussion"]);
 
-/** What the server is sent for an item. Telegram has no social score of its own: 0. */
+/** What the server is sent for an item (a Telegram post has no social score of its own: 0). */
 export function itemIn(it: ArchItem): ArchItemIn {
 	return {
 		itemKey: it.itemKey,
@@ -34,7 +34,7 @@ export function itemIn(it: ArchItem): ArchItemIn {
 		summary: it.summary,
 		primaryUrl: it.primaryUrl,
 		sourceId: it.sourceId,
-		socialScore: 0,
+		socialScore: it.socialScore,
 		score: Math.round(it.score * 100),
 		seenAt: it.seenAt,
 	};

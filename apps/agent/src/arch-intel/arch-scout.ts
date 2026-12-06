@@ -30,6 +30,11 @@
  * candidates scoring ARCH_SCOUT_MIN_SCORE or more are sent (the server takes
  * at most 10 a day).
  *
+ * Beyond Telegram (arch-scout-open.ts): sites, GitHub repositories, Bluesky
+ * accounts and subreddits the kept items keep pointing at; each is sampled
+ * through its own connector (at most ARCH_SAMPLE_POSTS posts, at most
+ * ARCH_SCOUT_MAX_OPEN_SAMPLES candidates a run) and scored the same way.
+ *
  * The scout's questions share the Architecture budget and leave
  * SCOUT_RESERVE of each minute's questions to the reader.
  */
@@ -37,8 +42,12 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { writePrivateFile } from "@tunelo/client";
 import { JevError, type JevClientOptions } from "../advisor/jev-client.ts";
+import type { ArchHttp } from "./arch-fetch.ts";
 import { mentionsInterest } from "./arch-profile.ts";
 import type { ArchCandidateIn, ArchReading, TelegramChannel, TelegramPost } from "./arch-remote.ts";
+import { discoverOpen, hasOpenLeads, type OpenFound } from "./arch-scout-open.ts";
+import type { ArchSeenRefs } from "./arch-seen-refs.ts";
+import type { ConnectorSet } from "./connectors/connector-set.ts";
 import { type ArchJevBudget, archBody, askJev, judgeArch } from "./arch-score.ts";
 import { firstLine, isOriginal } from "./arch-text.ts";
 
@@ -115,6 +124,8 @@ export interface ArchScoutDeps {
 	interests: (keywords: readonly string[]) => string[];
 	budget: ArchJevBudget;
 	mentions: ArchMentions;
+	/** What kept items point at, the connectors to sample with, and the HTTP to find a site's feed; without them only Telegram is searched. */
+	open?: { seenRefs: ArchSeenRefs; connectors: ConnectorSet; http: ArchHttp };
 	log: (line: string) => void;
 	jev?: JevClientOptions;
 	now?: () => number;
@@ -130,6 +141,15 @@ export interface ScoredChannel {
 	score: number;
 	reason: string;
 	posts: number;
+}
+
+/** One sample post, whatever its network. */
+export interface SamplePost {
+	/** Unix ms; 0 when unknown. */
+	date: number;
+	title?: string;
+	text: string;
+	original: boolean;
 }
 
 /** Why a run stopped scoring. */
@@ -224,7 +244,8 @@ export class ArchScout {
 			reading.keywords.length === 0 &&
 			!reading.sources.some((s) => s.kind === "telegram") &&
 			named.usernames.length === 0 &&
-			named.forwardNames.length === 0;
+			named.forwardNames.length === 0 &&
+			(this.deps.open === undefined || !hasOpenLeads(this.deps.open.seenRefs));
 		if (nothingToSearch) return [];
 		this.saveLastRun();
 		const known = new Set(telegram.map((s) => s.ref.toLowerCase()));
@@ -249,9 +270,46 @@ export class ArchScout {
 			out.push({ kind: "telegram", ref: ch.username, title: ch.title || ch.username, score: scored.score, sampleReason: scored.reason });
 		}
 		this.deps.mentions.clear();
+		const open = await this.runOpen(reading, interests);
+		out.push(...open.proposed);
 		if (out.length > 0) await this.deps.remote.addCandidates(out);
-		this.deps.log(`architecture: the source scout sampled ${sampled} channels in ${calls.used} Telegram calls and proposed ${out.length}`);
+		this.deps.log(`architecture: the source scout sampled ${sampled} channels in ${calls.used} Telegram calls and ${open.sampled} other sources, and proposed ${out.length}`);
 		return out;
+	}
+
+	/** Candidates of the open networks: found, sampled through their connector and scored. */
+	private async runOpen(reading: ArchReading, interests: readonly string[]): Promise<{ proposed: ArchCandidateIn[]; sampled: number }> {
+		const open = this.deps.open;
+		if (open === undefined) return { proposed: [], sampled: 0 };
+		const known = [...reading.known, ...reading.sources, ...reading.candidates].map((s) => ({ kind: s.kind, ref: s.ref }));
+		const found = await discoverOpen({ ...open, log: this.deps.log }, known, this.stopper.signal);
+		const proposed: ArchCandidateIn[] = [];
+		let sampled = 0;
+		for (const f of found) {
+			const conn = open.connectors.get(f.kind);
+			if (conn === undefined || conn.missingCredentials() || conn.limitedUntil() > 0) continue;
+			sampled++;
+			let scored: ScoredChannel | undefined;
+			try {
+				const res = await conn.poll({ ref: f.ref }, undefined, this.stopper.signal);
+				const posts = res.posts.slice(0, ARCH_SAMPLE_POSTS).map((p) => ({ date: p.publishedAt, ...(p.title !== undefined ? { title: p.title } : {}), text: p.text, original: p.original }));
+				scored = await this.scorePosts(posts, interests);
+			} catch (err) {
+				if (err instanceof Halt) break;
+				this.deps.log(`architecture: a ${f.kind} candidate could not be sampled (${(err as Error).message.slice(0, 120)})`);
+				continue;
+			} finally {
+				this.forget(open.seenRefs, f);
+			}
+			if (scored === undefined || scored.score < ARCH_SCOUT_MIN_SCORE) continue;
+			proposed.push({ kind: f.kind, ref: f.ref, title: f.title, score: scored.score, sampleReason: scored.reason });
+		}
+		open.seenRefs.save();
+		return { proposed, sampled };
+	}
+
+	private forget(seen: ArchSeenRefs, f: OpenFound): void {
+		seen.forget(f.seen.kind, f.seen.ref);
 	}
 
 	/**
@@ -298,21 +356,30 @@ export class ArchScout {
 
 	/** Samples and scores one channel; undefined when too few posts could be read. Throws Halt when the run must stop. */
 	async score(username: string, interests: readonly string[]): Promise<ScoredChannel | undefined> {
-		const posts = (await this.deps.remote.telegramSample(username, ARCH_SAMPLE_POSTS)).filter((p) => p.text.trim() !== "").slice(0, ARCH_SAMPLE_POSTS);
+		const posts = await this.deps.remote.telegramSample(username, ARCH_SAMPLE_POSTS);
+		return this.scorePosts(
+			posts.map((p) => ({ date: p.date, text: p.text, original: isOriginal(p.text) })),
+			interests,
+		);
+	}
+
+	/** Scores a sample; undefined when too few posts could be read. Throws Halt when the run must stop. */
+	async scorePosts(sample: readonly SamplePost[], interests: readonly string[]): Promise<ScoredChannel | undefined> {
+		const posts = sample.filter((p) => p.text.trim() !== "").slice(0, ARCH_SAMPLE_POSTS);
 		if (posts.length < ARCH_SAMPLE_MIN) return undefined;
 		let n = 0;
 		let kept = 0;
 		let original = 0;
 		let matched = 0;
 		for (const post of posts) {
-			const body = archBody({ title: firstLine(post.text), text: post.text, host: "" }, interests, this.deps.isSensitive);
+			const body = archBody({ title: post.title ?? firstLine(post.text), text: post.text, host: "" }, interests, this.deps.isSensitive);
 			if (body === undefined) continue;
 			const judged = await this.weigh(body);
 			if (judged === undefined) continue;
 			n++;
 			if (judged) kept++;
-			if (isOriginal(post.text)) original++;
-			if (mentionsInterest(post.text, interests)) matched++;
+			if (post.original) original++;
+			if (mentionsInterest(`${post.title ?? ""}\n${post.text}`, interests)) matched++;
 		}
 		if (n < ARCH_SAMPLE_MIN) return undefined;
 		const dates = posts.map((p) => p.date).filter((d) => d > 0);

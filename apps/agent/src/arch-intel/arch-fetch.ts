@@ -9,6 +9,10 @@
  * rebinding name could change), and again for every redirect (at most 3).
  * Ten seconds and 2 MB at most; only HTML and plain text are read, and only
  * their words are kept: nothing of the page is ever run.
+ *
+ * The connectors of the open networks (connectors/) and the source scout's
+ * look for a site's feed send every request through the same guard
+ * (guardedRequest): API calls, feeds and sign-ins alike.
  */
 import { lookup as dnsLookup } from "node:dns/promises";
 import http from "node:http";
@@ -153,30 +157,50 @@ interface RawResponse {
 	status: number;
 	location: string | undefined;
 	contentType: string;
+	headers: Record<string, string>;
 	body: Buffer;
 }
 
-/** One GET of `url` through the guarded lookup; the body is read up to `maxBytes`. */
-function getOnce(url: URL, lookup: LookupFunction, maxBytes: number, signal: AbortSignal): Promise<RawResponse> {
+/** One request as requestOnce sends it. */
+interface RawRequest {
+	method: "GET" | "POST";
+	headers: Record<string, string>;
+	body: string | undefined;
+	/** Whether a 2xx answer of this content type is read; anything else is left unread. */
+	readable: (contentType: string) => boolean;
+}
+
+/** The answer's headers, lower case, the repeated ones joined. */
+function headersOf(raw: http.IncomingHttpHeaders): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const [name, value] of Object.entries(raw)) {
+		if (value !== undefined) out[name.toLowerCase()] = Array.isArray(value) ? value.join(", ") : value;
+	}
+	return out;
+}
+
+/** One request to `url` through the guarded lookup; a readable body is read up to `maxBytes`. */
+function requestOnce(url: URL, lookup: LookupFunction, req: RawRequest, maxBytes: number, signal: AbortSignal): Promise<RawResponse> {
 	return new Promise((resolve, reject) => {
 		const lib = url.protocol === "https:" ? https : http;
-		const req = lib.request(
+		const r = lib.request(
 			url,
 			{
-				method: "GET",
+				method: req.method,
 				lookup,
 				signal,
 				// No pooled socket: each request resolves (and is checked) again.
 				agent: false,
-				headers: { accept: "text/html,text/plain;q=0.9", "accept-encoding": "identity", "user-agent": "Mozilla/5.0 (compatible; article-reader)" },
+				headers: { "accept-encoding": "identity", ...req.headers },
 			},
 			(res) => {
 				const status = res.statusCode ?? 0;
 				const location = typeof res.headers.location === "string" ? res.headers.location : undefined;
 				const contentType = String(res.headers["content-type"] ?? "").toLowerCase();
-				if ((status >= 300 && status < 400) || status < 200 || status >= 300 || !/^text\/(html|plain)|^application\/xhtml\+xml/.test(contentType)) {
+				const headers = headersOf(res.headers);
+				if (status < 200 || status >= 300 || !req.readable(contentType)) {
 					res.resume();
-					resolve({ status, location, contentType, body: Buffer.alloc(0) });
+					resolve({ status, location, contentType, headers, body: Buffer.alloc(0) });
 					return;
 				}
 				const declared = Number(res.headers["content-length"] ?? "0");
@@ -196,12 +220,12 @@ function getOnce(url: URL, lookup: LookupFunction, maxBytes: number, signal: Abo
 					}
 					chunks.push(chunk);
 				});
-				res.on("end", () => resolve({ status, location, contentType, body: Buffer.concat(chunks) }));
+				res.on("end", () => resolve({ status, location, contentType, headers, body: Buffer.concat(chunks) }));
 				res.on("error", (err) => reject(err));
 			},
 		);
-		req.on("error", (err) => reject(err));
-		req.end();
+		r.on("error", (err) => reject(err));
+		r.end(req.body);
 	});
 }
 
@@ -219,15 +243,46 @@ function fetchable(raw: string, base?: URL): URL | undefined {
 	return url;
 }
 
-/** Fetches the article at `link`; throws FetchRefused with the reason it gave none. */
-export async function fetchArticle(link: string, opts: FetchOptions = {}): Promise<Article> {
+/** One HTTP request of the Architecture code: an API call, a feed, a page. */
+export interface GuardedRequest {
+	url: string;
+	/** GET when unset; a POST never follows a redirect. */
+	method?: "GET" | "POST";
+	headers?: Record<string, string>;
+	body?: string;
+	/** Whether a 2xx answer of this content type is read; every one when unset. */
+	readable?: (contentType: string) => boolean;
+}
+
+/** What came back: the status, the headers (lower case) and the body as text (empty when not read). */
+export interface GuardedResponse {
+	/** The URL answered, after redirects. */
+	url: string;
+	status: number;
+	contentType: string;
+	headers: Record<string, string>;
+	body: string;
+}
+
+/** Sends one request of the Architecture code; the connectors take it as their HTTP (tests pass their own). */
+export type ArchHttp = (req: GuardedRequest, opts?: FetchOptions) => Promise<GuardedResponse>;
+
+/**
+ * Sends `req` to the public internet only, with the same guard as an article: every name resolved and checked
+ * inside the connection's own lookup, literal addresses checked, every redirect (GET only, at most
+ * FETCH_MAX_REDIRECTS) checked again, ten seconds and 2 MB at most. A redirect's answer, a 3xx after the cap
+ * aside, and any status are returned as they are; throws FetchRefused when nothing came back.
+ */
+export const guardedRequest: ArchHttp = async (req, opts = {}) => {
 	const resolve = opts.resolve ?? defaultResolve;
 	const blocked = opts.blocked ?? blockedReason;
 	const maxBytes = opts.maxBytes ?? FETCH_MAX_BYTES;
 	const timeout = AbortSignal.timeout(opts.timeoutMs ?? FETCH_TIMEOUT_MS);
 	const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
 	const lookup = guardedLookup(resolve, blocked);
-	let url = fetchable(link);
+	const method = req.method ?? "GET";
+	const raw: RawRequest = { method, headers: req.headers ?? {}, body: req.body, readable: req.readable ?? (() => true) };
+	let url = fetchable(req.url);
 	if (!url) throw new FetchRefused("bad_url");
 	for (let hop = 0; ; hop++) {
 		// A literal address never goes through a lookup: it is checked here.
@@ -235,26 +290,40 @@ export async function fetchArticle(link: string, opts: FetchOptions = {}): Promi
 		if (isIP(host) !== 0 && blocked(host) !== undefined) throw new FetchRefused("blocked_address");
 		let res: RawResponse;
 		try {
-			res = await getOnce(url, lookup, maxBytes, signal);
+			res = await requestOnce(url, lookup, raw, maxBytes, signal);
 		} catch (err) {
 			if (err instanceof FetchRefused) throw err;
 			const cause = (err as { cause?: unknown }).cause;
 			if (cause instanceof FetchRefused) throw cause;
 			throw new FetchRefused(timeout.aborted ? "timeout" : "failed");
 		}
-		if (res.status >= 300 && res.status < 400 && res.location !== undefined) {
+		if (method === "GET" && res.status >= 300 && res.status < 400 && res.status !== 304 && res.location !== undefined) {
 			if (hop >= FETCH_MAX_REDIRECTS) throw new FetchRefused("too_many_redirects");
 			const next = fetchable(res.location, url);
 			if (!next) throw new FetchRefused("bad_url");
 			url = next;
 			continue;
 		}
-		if (res.status < 200 || res.status >= 300) throw new FetchRefused("http_status");
-		if (!/^text\/(html|plain)|^application\/xhtml\+xml/.test(res.contentType)) throw new FetchRefused("not_text");
-		const body = res.body.toString("utf8");
-		const page = res.contentType.startsWith("text/plain") ? { title: "", text: cleanText(body) } : articleOf(body);
-		return { url: url.toString(), title: page.title, text: cut(page.text, ARTICLE_TEXT_MAX) };
+		return { url: url.toString(), status: res.status, contentType: res.contentType, headers: res.headers, body: res.body.toString("utf8") };
 	}
+};
+
+const ARTICLE_TYPES = /^text\/(html|plain)|^application\/xhtml\+xml/;
+
+/** Fetches the article at `link`; throws FetchRefused with the reason it gave none. */
+export async function fetchArticle(link: string, opts: FetchOptions = {}): Promise<Article> {
+	const res = await guardedRequest(
+		{
+			url: link,
+			headers: { accept: "text/html,text/plain;q=0.9", "user-agent": "Mozilla/5.0 (compatible; article-reader)" },
+			readable: (type) => ARTICLE_TYPES.test(type),
+		},
+		opts,
+	);
+	if (res.status < 200 || res.status >= 300) throw new FetchRefused("http_status");
+	if (!ARTICLE_TYPES.test(res.contentType)) throw new FetchRefused("not_text");
+	const page = res.contentType.startsWith("text/plain") ? { title: "", text: cleanText(res.body) } : articleOf(res.body);
+	return { url: res.url, title: page.title, text: cut(page.text, ARTICLE_TEXT_MAX) };
 }
 
 const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“" };
@@ -271,7 +340,7 @@ export function decodeEntities(text: string): string {
 }
 
 /** Tags into spaces (block tags into line breaks), entities read, whitespace folded. */
-function textOfHtml(html: string): string {
+export function textOfHtml(html: string): string {
 	const text = html
 		.replace(/<br\s*\/?>/gi, "\n")
 		.replace(/<\/(p|div|section|h[1-6]|li|pre|blockquote|tr|article|header|footer)>/gi, "\n")

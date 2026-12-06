@@ -33,6 +33,8 @@ export interface ArchItem extends Judged {
 	sourceId: number;
 	/** Unix ms. */
 	seenAt: number;
+	/** The network's own count for the post that carried it (points, likes…); 0 for Telegram. */
+	socialScore: number;
 }
 
 /** The summary of an article: its first ~SUMMARY_MAX characters, cleaned, cut at a word when one is near. */
@@ -74,10 +76,11 @@ export class ArchLook {
 	}
 
 	/** Keeps an item once per source; false when this source already named it this look. */
-	add(itemKey: string, sourceId: number, seenAt: number, j: Judged): boolean {
+	add(itemKey: string, sourceId: number, seenAt: number, j: Judged, socialScore = 0): boolean {
 		const k = `${itemKey}:${sourceId}`;
 		if (this.items.has(k)) return false;
-		this.items.set(k, { ...j, itemKey, sourceId, seenAt, title: titleOf(j.title, j.summary), summary: j.summary });
+		const social = Number.isFinite(socialScore) ? Math.min(1_000_000_000, Math.max(0, Math.round(socialScore))) : 0;
+		this.items.set(k, { ...j, itemKey, sourceId, seenAt, socialScore: social, title: titleOf(j.title, j.summary), summary: j.summary });
 		return true;
 	}
 

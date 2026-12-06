@@ -87,7 +87,8 @@ Lệnh ẩn khỏi help nhưng vẫn chạy:
 
 - Của dịch vụ: `start`, `stop` (bật, tắt bản chạy nền; nó tự chạy lúc đăng nhập máy), `run` (chạy trong terminal để gỡ lỗi; từ chối
   khi đã có bản chạy nền), `mcp` (server MCP stdio, xem ADR 0013), `mac-folder-access` (3.17.0, thay `disk-access`).
-- Chỉ người ngồi trước máy được đổi, cố ý không có trên web để AI không tự bật: `trust [thư mục]` / `untrust` / `trusted` (thư mục
+- Chỉ người ngồi trước máy được đổi, cố ý không có trên web để AI không tự bật: `arch-credentials` (app password Bluesky của bộ
+  đọc Kiến trúc, mục «Đọc tin Kiến trúc»), `trust [thư mục]` / `untrust` / `trusted` (thư mục
   được nạp cấu hình `.claude` của dự án; thư mục thường cũng bật được từ web, có ghi nhật ký), `config local-forward
   [on|off|block|unblock] [cổng…]` (cho Localman gửi request tới `localhost` của máy, mặc định bật), `config mcp-local-writes
   [on|off]` (cho client MCP ngoài phiên của tunelo dùng tool ghi, mặc định tắt; `on` chỉ chạy trong terminal thật và hỏi xác nhận
@@ -424,6 +425,21 @@ Máy từng giữ danh sách riêng (`<dữ liệu tunelo>/chat-intel.json`, 3.7
 khi danh sách của tài khoản chưa từng được quản lý trên máy chủ (nếu chưa chọn máy kéo mà máy có khoá thì máy thành máy kéo), rồi đổi tên file thành
 `chat-intel.json.migrated`. Khung `ChatIntel*` của kết nối thiết bị trả `UNSUPPORTED_REQUEST`. Thư mục tin nghi rò rỉ vẫn đặt bằng
 `chat-intel-config.json`.
+
+## Đọc tin Kiến trúc từ Telegram và mạng mở
+
+Máy được chủ chọn đọc nguồn Kiến trúc (kênh Telegram, RSS/Atom, Hacker News, GitHub releases, Bluesky, Reddit), chấm bằng Jev rồi
+gửi tin giữ lại lên Knowledge; chi tiết ở [ADR 0042](../../docs/adr/0042-architecture-menu.md). Bluesky cần app password của chủ,
+chỉ nằm trên máy (niêm bằng kho khoá, `arch-credentials.json`):
+
+```sh
+tunelo arch-credentials set bluesky      # trong terminal: hỏi handle, rồi app password (không hiện)
+printf '%s\n%s\n' "$HANDLE" "$APP_PASSWORD" | tunelo arch-credentials set bluesky   # qua ssh/pipe: dòng 1 handle, dòng 2 app password
+tunelo arch-credentials status
+tunelo arch-credentials clear bluesky
+```
+
+Giá trị không bao giờ nhận qua tham số dòng lệnh và không được in ra; dịch vụ đọc lại file trước mỗi lượt nên không cần khởi động lại.
 
 ## Dự án (2.0.7)
 
