@@ -93,6 +93,8 @@ export type AgentConfig = {
   observatory?: ObservatoryConfig;
   /** The AI memory sync with the Knowledge Base (memory-sync/memory-sync-service.ts). */
   memorySync?: MemorySyncConfig;
+  /** The session distiller (kb/session-distill-service.ts): false turns it off on this machine; unset is on. */
+  kbDistill?: boolean;
 };
 
 /** Read as untrusted (the file can be edited by hand): a value of the wrong type is the default. */
@@ -106,6 +108,11 @@ export type MemorySyncConfig = {
 };
 
 /** The memory sync's settings as the service reads them. */
+/** Whether the session distiller runs on this machine (read as untrusted: anything but false is on). */
+export function kbDistillOn(config: Pick<AgentConfig, "kbDistill">): boolean {
+  return config.kbDistill !== false;
+}
+
 export function memorySyncOf(config: Pick<AgentConfig, "memorySync">): { enabled: boolean; machine: string | undefined; consolidate: boolean } {
   const raw: unknown = config.memorySync;
   const c = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};

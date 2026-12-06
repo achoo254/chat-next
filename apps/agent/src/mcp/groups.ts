@@ -301,11 +301,11 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		// The memory sync's report of this machine (memory-sync/), the hand-over of the security news and the list of its
 		// sources with how far each was read (chat-intel/), and the Architecture sources, items, candidates, the Advisor's
 		// decisions on them and Telegram's search and samples (arch-intel/): the service calls them itself, no session is offered them.
-		internalTools: ["memory_sync_report", "intel_add_items", "intel_sources_read", "intel_sources_report", "intel_sources_import", ...ARCH_READ_TOOLS, ...ARCH_WRITE_TOOLS],
+		internalTools: ["memory_sync_report", "intel_add_items", "intel_sources_read", "intel_sources_report", "intel_sources_import", ...ARCH_READ_TOOLS, ...ARCH_WRITE_TOOLS, "capture_note"],
 		tokenScopes: {
 			read: ["kb:read"],
 			write: ["kb:write"],
-			writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report", "intel_add_items", "intel_sources_report", "intel_sources_import", ...ARCH_WRITE_TOOLS],
+			writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report", "intel_add_items", "intel_sources_report", "intel_sources_import", ...ARCH_WRITE_TOOLS, "capture_note"],
 		},
 		writesAlwaysAsk: true,
 		opIdTools: [...KB_WRITE_TOOLS, "remember"],

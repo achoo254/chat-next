@@ -7,13 +7,13 @@
 import { CLAUDE_TIER_MODEL, ROUTER_TIMEOUT_MS, routeTier } from "./core/model-router.ts";
 import { type IncomingMessage, type Server, createServer } from "node:http";
 import type { Duplex } from "node:stream";
-import { arch, homedir, hostname, platform } from "node:os";
+import { arch, homedir, hostname, platform, userInfo } from "node:os";
 import { join } from "node:path";
 import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import { AdvisorKeySource, type AdvisorStatusSchema, LoginState, MacFolderAccess, type MachineInfo, MachineInfoSchema, ThreadKind, ThreadState, type ThreadSummary, TurnState } from "@achoo254/chat-proto/remote/remote";
 import { type KeyPair, PROTOCOL_VERSION, toBase64Url } from "@achoo254/chat-remote-protocol";
 import { type WebSocket, WebSocketServer } from "ws";
-import { ConfigStore, type TrustedDevice, deviceLabel, memorySyncOf } from "./config.ts";
+import { ConfigStore, type TrustedDevice, deviceLabel, kbDistillOn, memorySyncOf } from "./config.ts";
 import { DeviceTrust } from "./device-trust.ts";
 import { AgentCore, chatSessionsDir } from "./core/agent-core.ts";
 import { machineKey } from "./keystore.ts";
@@ -98,6 +98,8 @@ import { ArchMentions, ArchScout } from "./arch-intel/arch-scout.ts";
 import { ArchDecisions } from "./arch-intel/arch-trial.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { MemorySync } from "./memory-sync/memory-sync-service.ts";
+import { SessionDistiller } from "./kb/session-distill-service.ts";
+import { isInside } from "./accounts/paths.ts";
 import { pacedCall } from "./memory-sync/kb-memory-client.ts";
 import { machineNameOf } from "./memory-sync/memory-text.ts";
 import { ANALYSIS_ENV } from "./providers/claude/analysis-runner.ts";
@@ -105,7 +107,7 @@ import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
 import { QuickWriter, groupOrigin } from "./quick-write/quick-write.ts";
 import type { ClaudeAccess } from "./reply-assistant/read-only-turn.ts";
 import { type ReplyAssistantParts, createReplyAssistant } from "./reply-assistant/reply-assistant-service.ts";
-import { findClaude } from "./providers/claude/index.ts";
+import { claudeHomesIn, findClaude } from "./providers/claude/index.ts";
 import { CLAUDE_PROVIDER_ID } from "./providers/claude/accounts/paths.ts";
 import { type MemoryIndex, parseMemoryIndex } from "./core/chat-memory.ts";
 
@@ -202,6 +204,7 @@ export class Machine {
   private readonly archScout: ArchScout;
   private readonly archDecisions: ArchDecisions;
   private readonly memorySync: MemorySync;
+  private readonly sessionDistiller: SessionDistiller;
   readonly chatAccess: ChatAccessStore;
   /** Sorts the owner's Telegram and Zalo chats with Jev, from the inbox's own reads (chat-inbox/inbox-triage.ts). */
   readonly inboxTriage: InboxTriage;
@@ -636,6 +639,34 @@ export class Machine {
       claudeHome: defaultClaudeHome(),
       log: this.log,
     });
+    // Drafts Knowledge Base documents from this machine's quiet AI sessions into «AI ghi» (ADR 0043), with the machine's Claude.
+    this.sessionDistiller = new SessionDistiller({
+      enabled: () => kbDistillOn(this.config.get()) && servedGroups(this.config.get()).includes("kb"),
+      claudeHomes: () => claudeHomesIn(dir),
+      codexHome: process.env.CODEX_HOME ?? join(homedir(), ".codex"),
+      dataDir,
+      chatSessionsDir: chatSessionsDir(dataDir),
+      isSensitive: this.isSensitive,
+      inside: isInside,
+      ai: async () => {
+        const writer = this.providerById(CLAUDE_PROVIDER_ID)?.writer;
+        if (!writer || !(await this.claudeAccess())) return undefined;
+        const account = this.selectedScope(CLAUDE_PROVIDER_ID);
+        const scoped = { write: (req: Parameters<typeof writer.write>[0]) => writer.write({ ...req, env: ANALYSIS_ENV, ...(account ? { account } : {}) }) };
+        return {
+          judge: scoped,
+          judgeModel: CLAUDE_TIER_MODEL.light,
+          write: scoped,
+          writeModel: CLAUDE_TIER_MODEL.standard,
+          timeoutMs: 5 * 60_000,
+          names: { home: homedir(), user: userInfo().username, host: hostname() },
+        };
+      },
+      // At most a few calls a turn: no pacing needed.
+      call: (tool, args) =>
+        kbGroup ? this.chatRemote.callInternal(kbGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "the Knowledge Base tools are unknown" }] }),
+      log: this.log,
+    });
     const mcp = opts.mcp;
     this.quickWriter = mcp
       ? new QuickWriter(
@@ -826,6 +857,7 @@ export class Machine {
     this.archNotes.start();
     this.archScout.start();
     this.memorySync.start();
+    this.sessionDistiller.start();
     // Saved values are hidden from every output from the start, not only once used.
     void this.advisorKeys.loadForRedaction().catch((err: unknown) => this.log(`advisor: ${redact((err as Error).message)}`));
     for (const p of this.providers) void p.accounts?.cleanLeftovers?.();
@@ -909,6 +941,7 @@ export class Machine {
     this.archScout.stop();
     this.archDecisions.stop();
     await this.memorySync.stop();
+    this.sessionDistiller.stop();
     await this.chatRemote.close();
     await this.browser.close();
     this.unwatchCapture?.();

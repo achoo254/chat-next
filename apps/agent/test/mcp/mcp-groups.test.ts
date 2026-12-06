@@ -64,6 +64,7 @@ describe("the tool groups", () => {
 			"arch_items_add",
 			"arch_items_translate",
 			"arch_notes_save",
+			"capture_note",
 		]);
 		for (const tool of toolGroup("kb")?.internalTools ?? []) expect(toolGroup("kb")?.allowedTools).not.toContain(tool);
 		// Chat saves a capture without asking (ADR 0043): no AI session may ever be offered it.

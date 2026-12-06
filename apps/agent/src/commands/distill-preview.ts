@@ -17,11 +17,10 @@ import { claudeWriter } from "../providers/claude/one-shot-writer.ts";
 import { createSensitiveCheck } from "../safety/sensitive-paths.ts";
 import { type Outcome, distillSession, originOf, skipReason } from "../kb/session-distill.ts";
 import { findSessions, readTranscript, tuneloKeptSessions, type SessionRef } from "../kb/session-transcripts.ts";
+import { DISTILL_IDLE_MS } from "../kb/session-distill-service.ts";
 
 type Exits = <A extends unknown[]>(run: (...args: A) => Promise<number>) => (...args: A) => Promise<void>;
 
-/** A session is distilled once it has been quiet this long. */
-export const DISTILL_IDLE_MS = 30 * 60_000;
 
 export function previewMarkdown(rows: readonly { session: SessionRef; outcome: Outcome }[], now: Date): string {
 	const when = (s: SessionRef) => new Date(s.mtimeMs).toISOString().slice(0, 16).replace("T", " ");
