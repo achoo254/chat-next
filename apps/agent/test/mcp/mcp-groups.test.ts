@@ -55,10 +55,12 @@ describe("the tool groups", () => {
 			"arch_telegram_search",
 			"arch_telegram_similar",
 			"arch_telegram_sample",
+			"arch_items_to_translate",
 			"arch_report",
 			"arch_candidates_add",
 			"arch_decide",
 			"arch_items_add",
+			"arch_items_translate",
 		]);
 		for (const tool of toolGroup("kb")?.internalTools ?? []) expect(toolGroup("kb")?.allowedTools).not.toContain(tool);
 		expect(toolGroup("localman")?.writeTools).toEqual(["send_request", "create_collection_node"]);

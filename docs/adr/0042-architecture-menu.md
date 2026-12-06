@@ -85,6 +85,12 @@ nguồn thay đổi liên tục nên cần một job tự tìm nguồn mới. Ch
   chủ, bỏ những gì đã có trong `known`. Cố vấn duyệt mọi loại nguồn như nhau; trần 5 lần duyệt mỗi ngày chỉ tính Telegram.
 - **Web:** `KbService.GetArchSources`, `AddArchSource`, `OverrideArchSource`, `SetArchReader`, `SetArchKeywords`, `ListArchItems`,
   `MarkArchItemsRead`, `CountArchUnread`.
+- **Tin bằng tiếng Việt** (06/12/2026, chủ chốt): máy đọc dịch mỗi tin sang tiếng Việt bằng Claude của máy (bộ viết một lượt, mức nhẹ,
+  không công cụ, không MCP; chữ của người lạ nằm giữa dấu như dữ liệu). Bước dịch chạy tách khỏi bộ đọc, mỗi 3 phút tối đa 5 tin
+  (`kb_arch_items_to_translate` `kb:read`, `kb_arch_items_translate` `kb:write` có `op_id`, chỉ máy đọc), nên tin mới và tin giữ từ trước
+  đều được dịch. Tiêu đề và tóm tắt thành tiếng Việt; tên bài gốc lưu riêng ở `original_title_sealed` (migration KB `0019`, niêm mục đích
+  `arch item original title`), lấy từ tiêu đề trang bài gốc khi tải được, không thì giữ tiêu đề cũ. Một tin dịch một lần; nguồn đầu tiên gửi
+  lại chữ thì cột này về NULL để dịch lại. Web hiện tên bài gốc nhỏ dưới tiêu đề tiếng Việt.
 - **Menu là dashboard, danh sách ở Knowledge** (06/12/2026, chủ sửa): `/architecture` là dashboard phân tích như «Tình báo» (mọi tin đang giữ, vì bài kiến trúc còn giá trị nhiều tháng và ngày của tin là ngày đăng bài, nên bài cũ của kênh đọc hôm nay vẫn tính; chỉ biểu đồ giới hạn 30 ngày:
   số liệu chính, số tin theo ngày chia theo loại, trang bài gốc và nguồn mang nhiều tin nhất, tin nhiều nguồn cùng đăng, tin mới nhất). Danh
   sách đầy đủ, lọc và đánh dấu đã đọc nằm ở Knowledge › Tin kiến trúc (`/kb/architecture`); bấm một tin trên dashboard mở đúng tin đó

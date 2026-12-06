@@ -177,7 +177,7 @@ func (s *kbService) ListArchItems(ctx context.Context, req *connect.Request[appv
 				Id: it.ID, Kind: kbArchItemKinds[it.Kind], Title: it.Title, Summary: it.Summary, Unreadable: it.Unreadable,
 				PrimaryUrl: it.PrimaryURL, PrimaryHost: it.PrimaryHost, SourceIds: it.SourceIDs, SourceCount: int32(it.SourceCount),
 				SocialScore: int32(it.SocialScore), Score: int32(it.Score), FirstSeenAt: it.FirstSeenAt.Unix(), LastSeenAt: it.LastSeenAt.Unix(),
-				ReadAt: archUnix(it.ReadAt),
+				ReadAt: archUnix(it.ReadAt), OriginalTitle: it.OriginalTitle,
 			})
 		}
 		return out, nil

@@ -1277,6 +1277,9 @@ message KbArchItem {
   int64 last_seen_at = 13 [jstype = JS_NUMBER];
   // 0: unread.
   int64 read_at = 14 [jstype = JS_NUMBER];
+  // Once the reader translated the item, title and summary are in
+  // Vietnamese and this is the article's own title; "" until then.
+  string original_title = 15;
 }
 
 message ListArchItemsRequest {

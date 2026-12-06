@@ -41,6 +41,7 @@ export const zhCNArchitecture: ArchitectureCopy = {
 	unreadable: "此条资讯已无法打开。",
 	sources: (n: number) => `${n} 个来源`,
 	seen: (when: string) => `首次发现于${when}`,
+	originalTitle: "原文标题",
 	openArticle: "在新标签页打开原文",
 	noLink: "没有安全的原文链接",
 	markRead: "标为已读",

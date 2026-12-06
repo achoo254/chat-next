@@ -209,6 +209,7 @@ function ItemList({ id, title, items, copy }: { id: string; title: string; items
 							{/* A button, not a link: the title was written from strangers' posts. */}
 							<button type="button" className="intel-item" title={copy.dash.lists.open} onClick={() => navigate(kbPaths.architecture(item.id))}>
 								<span className="intel-item-text">{item.title}</span>
+								{item.originalTitle !== "" && <span className="mb-muted mb-small arch-item-original">{item.originalTitle}</span>}
 								<span className="mb-muted mb-small">
 									{item.readAt === 0 && <span className="mb-chip bad">{copy.unread}</span>}
 									{item.kind !== null && <span className="mb-chip">{copy.kind[item.kind]}</span>}

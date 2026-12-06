@@ -90,6 +90,7 @@ import { ArchCredentialStore } from "./arch-intel/connectors/arch-credentials.ts
 import { createConnectors } from "./arch-intel/connectors/connector-set.ts";
 import { ArchProfile } from "./arch-intel/arch-profile.ts";
 import { ArchReader } from "./arch-intel/arch-reader.ts";
+import { ArchTranslator } from "./arch-intel/arch-translate.ts";
 import { ArchRemote } from "./arch-intel/arch-remote.ts";
 import { ArchJevBudget } from "./arch-intel/arch-score.ts";
 import { ArchMentions, ArchScout } from "./arch-intel/arch-scout.ts";
@@ -195,6 +196,7 @@ export class Machine {
   private readonly intelReader: IntelReader;
   private readonly intelPusher: IntelPusher;
   private readonly archReader: ArchReader;
+  private readonly archTranslator: ArchTranslator;
   private readonly archScout: ArchScout;
   private readonly archDecisions: ArchDecisions;
   private readonly memorySync: MemorySync;
@@ -561,6 +563,21 @@ export class Machine {
       afterLook: (reading) => this.archDecisions.run(reading),
       log: this.log,
     });
+    // The Vietnamese of the Architecture news, by the machine's Claude (light tier): no tool, no MCP, no setting.
+    this.archTranslator = new ArchTranslator({
+      remote: archRemote,
+      enabled: archEnabled,
+      ai: async () => {
+        const writer = this.providerById(CLAUDE_PROVIDER_ID)?.writer;
+        if (!writer || !(await this.claudeAccess())) return undefined;
+        const account = this.selectedScope(CLAUDE_PROVIDER_ID);
+        return {
+          ask: (prompt, signal) => writer.write({ prompt, model: CLAUDE_TIER_MODEL.light, timeoutMs: 2 * 60_000, env: ANALYSIS_ENV, ...(account ? { account } : {}), signal }),
+        };
+      },
+      fetchArticle: (url, opts) => fetchArticle(url, opts),
+      log: this.log,
+    });
     this.archScout = new ArchScout({
       dataDir,
       remote: archRemote,
@@ -787,6 +804,7 @@ export class Machine {
     this.intelReader.start();
     this.intelPusher.start();
     this.archReader.start();
+    this.archTranslator.start();
     this.archScout.start();
     this.memorySync.start();
     // Saved values are hidden from every output from the start, not only once used.
@@ -867,6 +885,7 @@ export class Machine {
     this.intelReader.stop();
     this.intelPusher.stop();
     this.archReader.stop();
+    this.archTranslator.stop();
     this.archScout.stop();
     this.archDecisions.stop();
     await this.memorySync.stop();

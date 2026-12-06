@@ -16,6 +16,8 @@ export const ARCH_TOOLS = {
 	candidatesAdd: "arch_candidates_add",
 	decide: "arch_decide",
 	itemsAdd: "arch_items_add",
+	itemsToTranslate: "arch_items_to_translate",
+	itemsTranslate: "arch_items_translate",
 	telegramSearch: "arch_telegram_search",
 	telegramSimilar: "arch_telegram_similar",
 	telegramSample: "arch_telegram_sample",
@@ -259,6 +261,33 @@ function parsePosts(raw: unknown): TelegramPost[] {
 	return list.flatMap((p) => (isRecord(p) && typeof p.text === "string" ? [{ date: timeOf(p.date) ?? 0, text: p.text }] : []));
 }
 
+/** An item still in its article's own words, as kb_arch_items_to_translate gives it. */
+export interface ArchItemToTranslate {
+	key: string;
+	title: string;
+	summary: string;
+	/** "" for a post without a link to an article. */
+	primaryUrl: string;
+}
+
+/** The Vietnamese of one item; `originalTitle` "" keeps the title Chat kept as the article's own. */
+export interface ArchTranslation {
+	key: string;
+	title: string;
+	summary: string;
+	originalTitle: string;
+}
+
+function parseToTranslate(raw: unknown): ArchItemToTranslate[] {
+	const list = isRecord(raw) && Array.isArray(raw.items) ? raw.items : [];
+	return list.flatMap((it) => {
+		if (!isRecord(it)) return [];
+		const key = str(it.item_key, 64);
+		const title = str(it.title, 200);
+		return key !== "" && title !== "" ? [{ key, title, summary: str(it.summary, 1500), primaryUrl: str(it.primary_url) }] : [];
+	});
+}
+
 export class ArchRemote {
 	constructor(
 		private readonly call: ArchCall,
@@ -269,6 +298,23 @@ export class ArchRemote {
 		const id = this.machineId();
 		if (id === undefined) throw new Error("the machine is not registered with Chat");
 		return id;
+	}
+
+	/** The newest items not translated yet, at most `limit`; none when this machine is not the reader. */
+	async itemsToTranslate(limit: number): Promise<ArchItemToTranslate[]> {
+		try {
+			return parseToTranslate(answer(await this.call(ARCH_TOOLS.itemsToTranslate, { machine_id: this.id(), limit })));
+		} catch (err) {
+			if (err instanceof ArchNotReader) return [];
+			throw err;
+		}
+	}
+
+	/** Hands back the Vietnamese of items; throws ArchNotReader when another machine was chosen meanwhile. */
+	async translate(items: readonly ArchTranslation[], opId: string = archOpId("translate")): Promise<void> {
+		if (items.length === 0) return;
+		const sent = items.map((t) => ({ item_key: t.key, title: t.title, summary: t.summary, ...(t.originalTitle !== "" ? { original_title: t.originalTitle } : {}) }));
+		answer(await this.call(ARCH_TOOLS.itemsTranslate, { machine_id: this.id(), items: sent, op_id: opId }));
 	}
 
 	/** What to read and decide; nothing when this machine is not the reader. */

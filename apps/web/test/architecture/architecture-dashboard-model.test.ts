@@ -15,6 +15,7 @@ function item(fields: Partial<KbArchItem> & Pick<KbArchItem, "id">): KbArchItem 
 		kind: "pattern",
 		title: `Bài ${fields.id}`,
 		summary: "",
+		originalTitle: "",
 		unreadable: false,
 		primaryUrl: "https://blog.example/a",
 		primaryHost: "blog.example",

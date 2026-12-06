@@ -60,6 +60,7 @@ function item(fields: Partial<KbArchItem> & Pick<KbArchItem, "id">): KbArchItem 
 		kind: "pattern",
 		title: `Bài ${fields.id}`,
 		summary: "",
+		originalTitle: "",
 		unreadable: false,
 		primaryUrl: `https://blog.example/post-${fields.id}`,
 		primaryHost: "blog.example",
@@ -227,6 +228,18 @@ describe("Knowledge › Tin kiến trúc", () => {
 		expect(within(loved).getAllByText("Reddit")).toHaveLength(1);
 		expect(within(loved).getByText("Telegram")).toBeTruthy();
 		expect(within(quiet).queryByText("Reddit")).toBeNull();
+	});
+
+	it("shows a translated item in Vietnamese with the article's own title under it, plain text", async () => {
+		arch.items = [item({ id: 2, title: "Giới hạn tốc độ cho nhiều tenant", originalTitle: "Rate limits for many tenants", summary: "Cách chia hạn mức." }), item({ id: 1, title: "Not yet" })];
+		open("/kb/architecture");
+		const list = await screen.findByRole("list", { name: "Tin kiến trúc" }, LONG);
+		const [translated, plain] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
+		expect(within(translated).getByRole("link", { name: "Giới hạn tốc độ cho nhiều tenant" })).toBeTruthy();
+		const original = within(translated).getByText("Rate limits for many tenants");
+		expect(original.tagName).toBe("P");
+		expect(original.getAttribute("title")).toBe("Tên bài gốc");
+		expect(plain.querySelector(".arch-item-original")).toBeNull();
 	});
 
 	it("filters by kind and unread, and marks everything read", async () => {

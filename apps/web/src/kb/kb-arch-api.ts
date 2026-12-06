@@ -23,6 +23,8 @@ export interface KbArchItem {
 	/** "" with unreadable. */
 	readonly title: string;
 	readonly summary: string;
+	/** The article's own title once the reader translated the item (title and summary are then Vietnamese); "" until then. */
+	readonly originalTitle: string;
 	readonly unreadable: boolean;
 	/** The original article, as the machine normalised it (checked again before it becomes a link). */
 	readonly primaryUrl: string;
@@ -106,6 +108,7 @@ export function toArchItem(w: WireItem): KbArchItem {
 		kind: kindOf(w.kind),
 		title: w.title,
 		summary: w.summary,
+		originalTitle: w.originalTitle,
 		unreadable: w.unreadable,
 		primaryUrl: w.primaryUrl,
 		primaryHost: w.primaryHost,

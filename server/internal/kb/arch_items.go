@@ -39,6 +39,7 @@ const (
 	ArchMarkReadMax = 500
 
 	archTitlePurpose     = "arch item title"
+	archOriginalPurpose  = "arch item original title"
 	archSummaryPurpose   = "arch item summary"
 	archItemTitleMax     = 200
 	archItemSummaryMax   = 1500
@@ -70,35 +71,41 @@ type ArchConfig struct {
 	SessionKeyPrevious []byte
 }
 
+// archConfig holds the boxes of the texts: the title and summary shown (in
+// Vietnamese once the reader translated the item) and the article's own title.
 type archConfig struct {
-	title, summary *sealbox.Box
+	title, summary, original *sealbox.Box
 }
 
 // EnableArch sets up the keys of the architecture news texts. Without it
 // nothing can be handed over and kept texts read as unreadable.
 func (s *Service) EnableArch(cfg ArchConfig) error {
-	title, summary, err := archTextBoxes(cfg.SessionKey, cfg.SessionKeyPrevious)
+	boxes, err := archTextBoxes(cfg.SessionKey, cfg.SessionKeyPrevious)
 	if err != nil {
 		return err
 	}
-	s.arch = &archConfig{title: title, summary: summary}
+	s.arch = boxes
 	return nil
 }
 
-func archTextBoxes(sessionKey, previousKey []byte) (*sealbox.Box, *sealbox.Box, error) {
+func archTextBoxes(sessionKey, previousKey []byte) (*archConfig, error) {
 	var previous [][]byte
 	if len(previousKey) > 0 {
 		previous = append(previous, previousKey)
 	}
 	title, err := sealbox.New(sessionKey, archTitlePurpose, previous...)
 	if err != nil {
-		return nil, nil, fmt.Errorf("kb: architecture news title key: %w", err)
+		return nil, fmt.Errorf("kb: architecture news title key: %w", err)
 	}
 	summary, err := sealbox.New(sessionKey, archSummaryPurpose, previous...)
 	if err != nil {
-		return nil, nil, fmt.Errorf("kb: architecture news summary key: %w", err)
+		return nil, fmt.Errorf("kb: architecture news summary key: %w", err)
 	}
-	return title, summary, nil
+	original, err := sealbox.New(sessionKey, archOriginalPurpose, previous...)
+	if err != nil {
+		return nil, fmt.Errorf("kb: architecture news original title key: %w", err)
+	}
+	return &archConfig{title: title, summary: summary, original: original}, nil
 }
 
 // archAAD binds a sealed text to its owner and item key.
@@ -128,19 +135,22 @@ type ArchItem struct {
 	ID   int64  `json:"id"`
 	Kind string `json:"kind"`
 	// Title and Summary are "" with Unreadable when they no longer open.
-	Title       string     `json:"title"`
-	Summary     string     `json:"summary"`
-	Unreadable  bool       `json:"unreadable,omitempty"`
-	PrimaryURL  string     `json:"primary_url"`
-	PrimaryHost string     `json:"primary_host"`
-	SourceIDs   []int64    `json:"source_ids"`
-	SourceCount int        `json:"source_count"`
-	SocialScore int        `json:"social_score"`
-	Score       int        `json:"score"`
-	FirstSeenAt time.Time  `json:"first_seen_at"`
-	LastSeenAt  time.Time  `json:"last_seen_at"`
-	ReadAt      *time.Time `json:"read_at"`
-	CreatedAt   time.Time  `json:"created_at"`
+	// Once the reader translated the item they are in Vietnamese and
+	// OriginalTitle is the article's own title; "" until then.
+	Title         string     `json:"title"`
+	Summary       string     `json:"summary"`
+	OriginalTitle string     `json:"original_title,omitempty"`
+	Unreadable    bool       `json:"unreadable,omitempty"`
+	PrimaryURL    string     `json:"primary_url"`
+	PrimaryHost   string     `json:"primary_host"`
+	SourceIDs     []int64    `json:"source_ids"`
+	SourceCount   int        `json:"source_count"`
+	SocialScore   int        `json:"social_score"`
+	Score         int        `json:"score"`
+	FirstSeenAt   time.Time  `json:"first_seen_at"`
+	LastSeenAt    time.Time  `json:"last_seen_at"`
+	ReadAt        *time.Time `json:"read_at"`
+	CreatedAt     time.Time  `json:"created_at"`
 }
 
 // ArchItemsAdded says what AddArchItems did.
@@ -287,6 +297,8 @@ func (s *Service) AddArchItems(ctx context.Context, v Viewer, machineID int64, i
 					-- rewrites the texts; another source's copy of the same article keeps them.
 					title_sealed = CASE WHEN $8::bigint = i.source_ids[1] THEN excluded.title_sealed ELSE coalesce($15, i.title_sealed) END,
 					summary_sealed = CASE WHEN $8::bigint = i.source_ids[1] THEN excluded.summary_sealed ELSE coalesce($16, i.summary_sealed) END,
+					-- Rewritten texts are the article's own again: the reader translates them anew.
+					original_title_sealed = CASE WHEN $8::bigint = i.source_ids[1] THEN NULL ELSE i.original_title_sealed END,
 					source_ids = CASE WHEN $8::bigint = ANY(i.source_ids) OR cardinality(i.source_ids) >= $13
 						THEN i.source_ids ELSE i.source_ids || $8::bigint END,
 					source_count = CASE WHEN $8::bigint = ANY(i.source_ids) OR cardinality(i.source_ids) >= $13
@@ -351,15 +363,15 @@ type ArchItemFilter struct {
 }
 
 const archItemColumns = `id, item_key, kind, title_sealed, summary_sealed, primary_url, primary_host, source_ids, source_count, social_score,
-	score, first_seen_at, last_seen_at, read_at, created_at`
+	score, first_seen_at, last_seen_at, read_at, created_at, original_title_sealed`
 
 func (s *Service) scanArchItem(owner int64, row pgx.CollectableRow) (ArchItem, error) {
 	var it ArchItem
 	var key string
-	var title, summary []byte
+	var title, summary, original []byte
 	var sources, score int16
 	if err := row.Scan(&it.ID, &key, &it.Kind, &title, &summary, &it.PrimaryURL, &it.PrimaryHost, &it.SourceIDs, &sources, &it.SocialScore,
-		&score, &it.FirstSeenAt, &it.LastSeenAt, &it.ReadAt, &it.CreatedAt); err != nil {
+		&score, &it.FirstSeenAt, &it.LastSeenAt, &it.ReadAt, &it.CreatedAt, &original); err != nil {
 		return ArchItem{}, err
 	}
 	it.SourceCount, it.Score = int(sources), int(score)
@@ -375,6 +387,14 @@ func (s *Service) scanArchItem(owner int64, row pgx.CollectableRow) (ArchItem, e
 		return it, nil
 	}
 	it.Title, it.Summary = string(t), string(m)
+	if original != nil {
+		o, err := s.arch.original.Open(original, aad)
+		if err != nil {
+			it.Title, it.Summary, it.Unreadable = "", "", true
+			return it, nil
+		}
+		it.OriginalTitle = string(o)
+	}
 	return it, nil
 }
 
@@ -482,20 +502,20 @@ func (s *Service) exportArch(ctx context.Context, tx pgx.Tx, sc scope, sink Expo
 	return nil
 }
 
-// ResealArchTexts seals every architecture news title and summary under
+// ResealArchTexts seals every architecture news title, summary and original title under
 // sessionKey, opening them with sessionKey or previousKey (key rotation). A
 // text neither opens is counted as unreadable; its item then shows without
 // text until it is handed over anew.
 func ResealArchTexts(ctx context.Context, pool *pgxpool.Pool, sessionKey, previousKey []byte) (sealbox.Count, error) {
 	var n sealbox.Count
-	title, summary, err := archTextBoxes(sessionKey, previousKey)
+	boxes, err := archTextBoxes(sessionKey, previousKey)
 	if err != nil {
 		return n, err
 	}
 	for _, part := range []struct {
 		column string
 		box    *sealbox.Box
-	}{{"title_sealed", title}, {"summary_sealed", summary}} {
+	}{{"title_sealed", boxes.title}, {"summary_sealed", boxes.summary}, {"original_title_sealed", boxes.original}} {
 		if err := resealArchColumn(ctx, pool, part.column, part.box, &n); err != nil {
 			return n, err
 		}
@@ -510,7 +530,7 @@ func resealArchColumn(ctx context.Context, pool *pgxpool.Pool, column string, bo
 		key       string
 		sealed    []byte
 	}
-	rows, err := pool.Query(ctx, `SELECT id, owner_id, item_key, `+column+` FROM kb.arch_items ORDER BY id`)
+	rows, err := pool.Query(ctx, `SELECT id, owner_id, item_key, `+column+` FROM kb.arch_items WHERE `+column+` IS NOT NULL ORDER BY id`)
 	if err != nil {
 		return fmt.Errorf("kb: reseal architecture news: %w", err)
 	}

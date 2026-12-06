@@ -33,6 +33,7 @@
 .arch-item-title { margin: 0; font-weight: 600; color: var(--c-text); overflow-wrap: anywhere; }
 a.arch-item-title { color: var(--c-primary); text-decoration: none; }
 a.arch-item-title:hover { text-decoration: underline; }
+.arch-item-original { margin: 0; font-style: italic; overflow-wrap: anywhere; }
 .arch-item-summary { margin: 0; font-size: 0.875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .arch-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; }
 .arch-item-meta .mb-chip { margin-left: 0; }

@@ -43,6 +43,7 @@ export const viArchitecture = {
 	sources: (n: number) => `${n} nguồn`,
 	seen: (when: string) => `Thấy lần đầu ${when}`,
 	openArticle: "Mở bài gốc trong thẻ mới",
+	originalTitle: "Tên bài gốc",
 	noLink: "Không có liên kết bài gốc an toàn",
 	markRead: "Đánh dấu đã đọc",
 	markAll: "Đánh dấu đã đọc hết",

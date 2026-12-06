@@ -7948,7 +7948,10 @@ type KbArchItem struct {
 	FirstSeenAt int64 `protobuf:"varint,12,opt,name=first_seen_at,json=firstSeenAt,proto3" json:"first_seen_at,omitempty"`
 	LastSeenAt  int64 `protobuf:"varint,13,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
 	// 0: unread.
-	ReadAt        int64 `protobuf:"varint,14,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
+	ReadAt int64 `protobuf:"varint,14,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
+	// Once the reader translated the item, title and summary are in
+	// Vietnamese and this is the article's own title; "" until then.
+	OriginalTitle string `protobuf:"bytes,15,opt,name=original_title,json=originalTitle,proto3" json:"original_title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8079,6 +8082,13 @@ func (x *KbArchItem) GetReadAt() int64 {
 		return x.ReadAt
 	}
 	return 0
+}
+
+func (x *KbArchItem) GetOriginalTitle() string {
+	if x != nil {
+		return x.OriginalTitle
+	}
+	return ""
 }
 
 type ListArchItemsRequest struct {
@@ -9442,7 +9452,7 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\bkeywords\x18\x01 \x03(\tR\bkeywords\x12\x13\n" +
 	"\x05op_id\x18\x02 \x01(\tR\x04opId\"G\n" +
 	"\x17SetArchKeywordsResponse\x12,\n" +
-	"\x04list\x18\x01 \x01(\v2\x18.app.v1.KbArchSourceListR\x04list\"\xca\x03\n" +
+	"\x04list\x18\x01 \x01(\v2\x18.app.v1.KbArchSourceListR\x04list\"\xf1\x03\n" +
 	"\n" +
 	"KbArchItem\x12\x12\n" +
 	"\x02id\x18\x01 \x01(\x03B\x020\x02R\x02id\x12*\n" +
@@ -9464,7 +9474,8 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\rfirst_seen_at\x18\f \x01(\x03B\x020\x02R\vfirstSeenAt\x12$\n" +
 	"\flast_seen_at\x18\r \x01(\x03B\x020\x02R\n" +
 	"lastSeenAt\x12\x1b\n" +
-	"\aread_at\x18\x0e \x01(\x03B\x020\x02R\x06readAt\"\x9a\x01\n" +
+	"\aread_at\x18\x0e \x01(\x03B\x020\x02R\x06readAt\x12%\n" +
+	"\x0eoriginal_title\x18\x0f \x01(\tR\roriginalTitle\"\x9a\x01\n" +
 	"\x14ListArchItemsRequest\x12*\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x16.app.v1.KbArchItemKindR\x04kind\x12\x1f\n" +
 	"\vunread_only\x18\x02 \x01(\bR\n" +

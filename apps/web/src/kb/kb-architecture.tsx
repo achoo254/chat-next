@@ -233,6 +233,11 @@ function ArchRow({ item, sourceKinds, copy, onRead }: { item: KbArchItem; source
 					{item.title}
 				</p>
 			)}
+			{!item.unreadable && item.originalTitle !== "" && (
+				<p className="mb-muted mb-small arch-item-original" title={copy.originalTitle}>
+					{item.originalTitle}
+				</p>
+			)}
 			{/* Strangers' words: one plain text node, never markup. */}
 			{!item.unreadable && item.summary !== "" && <p className="arch-item-summary">{item.summary}</p>}
 			<p className="mb-muted mb-small arch-item-meta">

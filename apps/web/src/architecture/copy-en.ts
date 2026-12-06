@@ -43,6 +43,7 @@ export const enArchitecture: ArchitectureCopy = {
 	unreadable: "This item can no longer be opened.",
 	sources: (n: number) => plural(n, "source", "sources"),
 	seen: (when: string) => `First seen ${when}`,
+	originalTitle: "The article's own title",
 	openArticle: "Open the original article in a new tab",
 	noLink: "No safe link to the original article",
 	markRead: "Mark as read",
