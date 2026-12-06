@@ -19,6 +19,13 @@ describe("postTitleOf", () => {
 		["Chào cả nhà ☀️\nThiết kế rate limit cho API: https://blog.example.com/rl", "https://blog.example.com/rl", "Thiết kế rate limit cho API"],
 		["🔥🔥🔥\n📌 Connection pooling explained → https://blog.example.com/pool", "https://blog.example.com/pool", "Connection pooling explained"],
 		["Hello world in Rust, the async way\nhttps://blog.example.com/hello", "https://blog.example.com/hello", "Hello world in Rust, the async way"],
+		// A link label is not a title: the words before it are.
+		["Faster pod startup with image streaming\n\nThe team cut cold starts by half.\n\nMore: https://go.example.com/a1", "https://go.example.com/a1", "The team cut cold starts by half."],
+		["Zero-downtime Postgres upgrades. Read more → https://go.example.com/b2", "https://go.example.com/b2", "Zero-downtime Postgres upgrades."],
+		["Шардирование без боли\nПодробнее: https://go.example.com/c3", "https://go.example.com/c3", "Шардирование без боли"],
+		["Thiết kế hàng đợi cho API\nXem thêm https://go.example.com/d4", "https://go.example.com/d4", "Thiết kế hàng đợi cho API"],
+		// A real title that only starts or ends like a label stays.
+		["More than one way to shard\nhttps://go.example.com/e5", "https://go.example.com/e5", "More than one way to shard"],
 	])("%#", (text, url, title) => {
 		expect(postTitleOf(text, url)).toBe(title);
 	});

@@ -179,8 +179,27 @@ export function isChatterLine(line: string): boolean {
 		.replace(/\s+/g, " ")
 		.trim();
 	if (!/[\p{L}\p{N}]/u.test(plain)) return true;
+	// A line that is only a link's label ("More: <link>", "Read more →").
+	if (!/[\p{L}\p{N}]/u.test(withoutLinkLabel(withoutLinks(line)))) return true;
 	const m = GREETING.exec(plain);
 	return m !== null && ADDRESSEE.test(plain.slice(m[0].length).trim());
+}
+
+/**
+ * A label that only points at a link, at the end of the words before it: "More:", "Read more →", "Details",
+ * "Source:", "Xem thêm", "Подробнее". Not a title; the words before it are.
+ */
+const LINK_LABEL =
+	/(?:^|[\s.,;:!?)\]»])(?:(?:read|see|learn|find\s+out)\s+more|more(?:\s+(?:here|info|details))?|details|source|link|full\s+(?:article|post|story|text)|read(?:\s+(?:it|here))?|here|xem\s+thêm|đọc\s+thêm|chi\s+tiết|nguồn|подробнее|читать(?:\s+далее)?|ссылка|источник)[\s:.\-–—>»→|•*]*$/iu;
+
+/** The words before a link with a trailing link label taken off ("Faster pods with X. More:" → "Faster pods with X."). */
+function withoutLinkLabel(before: string): string {
+	const plain = before.replace(EMOJI, " ");
+	const m = LINK_LABEL.exec(plain);
+	if (m === null) return before;
+	// Keep the separator the label followed ("X. More:" keeps "X.").
+	const lead = m[0].length - m[0].replace(/^[\s.,;:!?)\]»]/u, "").length;
+	return plain.slice(0, m.index + lead);
 }
 
 /** A line as a title: links and emoji out, spaces folded, leading and trailing punctuation of a lead-in (":", "→", "-") trimmed. */
@@ -221,7 +240,7 @@ export function postTitleOf(text: string, primaryUrl: string | undefined, max = 
 		if (at >= 0) {
 			const line = lines[at] ?? "";
 			const m = [...line.matchAll(URL_RE)].find((u) => canonicalUrl(u[0]) === primaryUrl);
-			const before = m?.index !== undefined ? line.slice(0, m.index) : "";
+			const before = withoutLinkLabel(m?.index !== undefined ? line.slice(0, m.index) : "");
 			if (!isChatterLine(before) && titleLine(before) !== "") return cut(titleLine(before), max);
 			for (let k = at - 1; k >= 0; k--) {
 				const above = lines[k] ?? "";
