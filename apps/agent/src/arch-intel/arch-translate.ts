@@ -11,8 +11,9 @@
  * against private addresses) for its own words and its page's title; that
  * title becomes the article's own title Chat keeps beside the Vietnamese,
  * rather than a post's first line, which may be a greeting. Without the
- * article the kept title and summary are what is translated, and the kept
- * title stays the article's own.
+ * article (or when its page's title is only a link label) the post's line
+ * that introduces its link stands for the article's own title (postTitleOf),
+ * and the kept title and summary are what is translated.
  *
  * The texts were written by strangers: they go to the AI as data inside
  * markers, with no tool, no MCP and no setting (the machine's one-shot
@@ -21,7 +22,7 @@
  */
 import type { ArchItemToTranslate, ArchRemote, ArchTranslation } from "./arch-remote.ts";
 import { ArchNotReader } from "./arch-remote.ts";
-import { cut } from "./arch-text.ts";
+import { cut, isChatterLine, postTitleOf } from "./arch-text.ts";
 
 /** How often the machine looks for items to translate. */
 export const ARCH_TRANSLATE_EVERY_MS = 3 * 60_000;
@@ -147,12 +148,15 @@ export class ArchTranslator {
 		if (item.primaryUrl !== "") {
 			try {
 				const article = await this.deps.fetchArticle(item.primaryUrl, { signal: this.stopper.signal });
-				originalTitle = cut(article.title, TITLE_MAX);
+				// A page whose title is only a link label (a short link's «More») names nothing.
+				if (!isChatterLine(article.title)) originalTitle = cut(article.title, TITLE_MAX);
 				if (article.text !== "") text = cut(article.text, ARTICLE_CHARS);
 			} catch {
 				// Without the article, the kept title and summary are translated.
 			}
 		}
+		// Without the page's title, the line of the post that introduces its link (never a greeting or a link label).
+		if (originalTitle === "") originalTitle = postTitleOf(item.summary, item.primaryUrl !== "" ? item.primaryUrl : undefined, TITLE_MAX);
 		let answer: string;
 		try {
 			answer = await ask(translatePrompt(originalTitle !== "" ? originalTitle : item.title, text), this.stopper.signal);

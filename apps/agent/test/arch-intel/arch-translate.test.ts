@@ -67,16 +67,21 @@ describe("one look", () => {
 		expect(t.prompts[0]).not.toContain("morning everyone");
 	});
 
-	test("without the article, the kept title and summary are translated and the kept title stays", async () => {
+	test("without the article, or with a page titled only «More», the post's line before its link is the article's own title", async () => {
 		const t = setup({
-			items: [item("item-0002", { primaryUrl: "" }), item("item-0003")],
-			fetch: () => {
+			items: [
+				item("item-0002", { primaryUrl: "", summary: "Good morning folks
+Why we moved to a queue" }),
+				item("item-0003", { primaryUrl: "https://ku.bz/abc", summary: "How UiPath replaced mutating webhooks with a Helm library. More: https://ku.bz/abc" }),
+			],
+			fetch: (url) => {
+				if (url.includes("ku.bz")) return { title: "More", text: "" };
 				throw new Error("refused");
 			},
 		});
 		await t.translator.look();
-		expect(t.sent[0]?.map((d) => d.originalTitle)).toEqual(["", ""]);
-		expect(t.prompts[0]).toContain("Short words of the post.");
+		expect(t.sent[0]?.map((d) => d.originalTitle)).toEqual(["Why we moved to a queue", "How UiPath replaced mutating webhooks with a Helm library."]);
+		expect(t.prompts[0]).toContain("Why we moved to a queue");
 	});
 
 	test(`at most ${ARCH_TRANSLATE_PER_LOOK} items a look; an item the AI fails on is left after three looks`, async () => {
