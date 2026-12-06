@@ -13,7 +13,7 @@ import (
 // offered the tool; the machine saves at once, without a confirm_token, into
 // «AI ghi» with its origin, and must name an op_id.
 func TestKBCaptureNote(t *testing.T) {
-	e := newKBEnv(t)
+	e := newKBEnv(t, toChat...)
 	args := map[string]any{
 		"title": "Pool Postgres bị đầy", "markdown": "> [!TLDR]\n> Tăng pool.", "origin": "ai_session",
 		"origin_ref": "session:0f1e2d3c", "ai_model": "claude-sonnet-5-5", "confidence": 0.8, "op_id": "op-cap",

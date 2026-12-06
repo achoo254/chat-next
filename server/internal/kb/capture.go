@@ -115,7 +115,7 @@ func (s *Service) Capture(ctx context.Context, v Viewer, in Capture, opID string
 	}
 	return writeOnce(ctx, s, v, opID, "capture_document", in, func(tx pgx.Tx) (Document, error) {
 		// One capture of an owner at a time, so two machines cannot both pass the cap.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('kb:capture:' || $1::text))`, v.UserID); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('kb:capture:' || $1::bigint::text))`, v.UserID); err != nil {
 			return Document{}, fmt.Errorf("kb: capture: %w", err)
 		}
 		var today int
@@ -139,6 +139,9 @@ func (s *Service) Capture(ctx context.Context, v Viewer, in Capture, opID string
 			Title: title, Markdown: in.Markdown, Kind: "note", Lang: in.Lang, Scope: ScopePersonal, CollectionID: inbox,
 		}, viaAI)
 		if err != nil {
+			return Document{}, err
+		}
+		if err := s.aiWritten(ctx, tx, d.ID); err != nil {
 			return Document{}, err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET origin = $2, origin_ref = NULLIF($3, ''), ai_model = NULLIF($4, ''), confidence = $5
