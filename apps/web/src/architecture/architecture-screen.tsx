@@ -1,6 +1,6 @@
 // «Kiến trúc» (/architecture, ADR 0040, 0042): a read-only dashboard of the
 // architecture news Knowledge keeps, as «Tình báo» is for the security news.
-// It reads the items last mentioned in the last 30 days, a page at a time
+// It reads every item kept (the chart alone keeps to 30 days), a page at a time
 // through the one module holding the news calls (kb/kb-arch-api.ts), and the
 // source list (kb/kb-arch-sources-api.ts), and sums them on the client
 // (architecture-dashboard-model.ts): the key figures, the news per day by
@@ -22,7 +22,7 @@ import { useI18n } from "../i18n/i18n.tsx";
 import { useServices } from "../messaging/data/services.tsx";
 import { StackedDayChart } from "../metrics/stacked-day-chart.tsx";
 import { Link, navigate, paths } from "../router.tsx";
-import { ARCH_WINDOW_SECONDS, archDashboard, archWindow, type ArchRank } from "./architecture-dashboard-model.ts";
+import { archDashboard, type ArchRank } from "./architecture-dashboard-model.ts";
 import type { ArchitectureCopy } from "./copy-vi.ts";
 import { useArchitectureCopy } from "./use-architecture-copy.ts";
 import "../metrics/metrics.css";
@@ -38,18 +38,18 @@ type Load =
 	/** `now`: Unix seconds the list arrived at; the chart ends on its day. */
 	| { readonly kind: "ready"; readonly items: readonly KbArchItem[]; readonly sources: readonly KbArchSource[]; readonly now: number };
 
-/** The items, newest first, until a page is not full, the pages reach past the window, or MAX_PAGES were read. */
-async function recentItems(api: KbArchApi, now: number): Promise<KbArchItem[]> {
+/** Every item kept, newest first, until a page is not full or MAX_PAGES were read. */
+async function keptItems(api: KbArchApi): Promise<KbArchItem[]> {
 	const out: KbArchItem[] = [];
 	let before = 0;
 	for (let page = 0; page < MAX_PAGES; page++) {
 		const items = await api.list({ kind: null, unreadOnly: false }, before);
 		out.push(...items);
 		const last = items.at(-1);
-		if (items.length < ARCH_PAGE_SIZE || last === undefined || last.lastSeenAt <= now - ARCH_WINDOW_SECONDS) break;
+		if (items.length < ARCH_PAGE_SIZE || last === undefined) break;
 		before = last.id;
 	}
-	return archWindow(out, now);
+	return out;
 }
 
 export default function ArchitectureScreen() {
@@ -68,7 +68,7 @@ export default function ArchitectureScreen() {
 				(list) => list.sources,
 				() => [],
 			);
-		Promise.all([recentItems(kbArchClient(transport), now), sources]).then(
+		Promise.all([keptItems(kbArchClient(transport)), sources]).then(
 			([items, list]) => live && setLoad({ kind: "ready", items, sources: list, now }),
 			(err: unknown) => {
 				if (err instanceof KbError && err.kind === "disabled") {

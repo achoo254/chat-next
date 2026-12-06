@@ -2,7 +2,7 @@
 // Vietnam's time, the most cited sites and the sources that brought the most,
 // and the short lists, read straight from the pure functions.
 import { describe, expect, it } from "vitest";
-import { ARCH_CHART_DAYS, archDashboard, archDays, archWindow } from "../../src/architecture/architecture-dashboard-model.ts";
+import { ARCH_CHART_DAYS, archDashboard, archDays } from "../../src/architecture/architecture-dashboard-model.ts";
 import type { KbArchItem } from "../../src/kb/kb-arch-api.ts";
 import type { KbArchSource } from "../../src/kb/kb-arch-sources-api.ts";
 
@@ -58,11 +58,6 @@ function source(fields: Partial<KbArchSource> & Pick<KbArchSource, "id">): KbArc
 }
 
 describe("the «Kiến trúc» dashboard figures", () => {
-	it("keeps only the items last mentioned in the 30 days", () => {
-		const items = [item({ id: 1 }), item({ id: 2, lastSeenAt: NOW - 30 * DAY }), item({ id: 3, lastSeenAt: NOW - 29 * DAY })];
-		expect(archWindow(items, NOW).map((i) => i.id)).toEqual([1, 3]);
-	});
-
 	it("counts the items per day of Vietnam by kind, an unknown kind with discussion", () => {
 		const days = archDays([item({ id: 1 }), item({ id: 2, kind: "release" }), item({ id: 3, kind: null, lastSeenAt: NOW - DAY })], NOW);
 		expect(days).toHaveLength(ARCH_CHART_DAYS);

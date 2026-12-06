@@ -11,10 +11,10 @@ export const viArchitecture = {
 	manageSources: "Quản lý nguồn kiến trúc",
 	viewAll: "Xem tất cả tin",
 	dash: {
-		lede: "Tổng hợp tin kiến trúc mà máy của bạn lọc từ các nguồn kiến trúc, trong 30 ngày gần nhất.",
+		lede: "Tổng hợp mọi tin kiến trúc mà máy của bạn lọc từ các nguồn kiến trúc và Knowledge đang giữ. Biểu đồ tính 30 ngày gần nhất theo ngày đăng bài.",
 		kpis: {
 			label: "Số liệu chính",
-			total: "Tổng tin 30 ngày",
+			total: "Tổng tin",
 			unread: "Chưa đọc",
 			unreadNote: (n: number) => (n === 0 ? "Đã đọc hết" : `${n} tin chờ đọc`),
 			multiSource: "Nhiều nguồn cùng đăng",

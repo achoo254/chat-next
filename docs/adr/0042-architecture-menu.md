@@ -85,7 +85,7 @@ nguồn thay đổi liên tục nên cần một job tự tìm nguồn mới. Ch
   chủ, bỏ những gì đã có trong `known`. Cố vấn duyệt mọi loại nguồn như nhau; trần 5 lần duyệt mỗi ngày chỉ tính Telegram.
 - **Web:** `KbService.GetArchSources`, `AddArchSource`, `OverrideArchSource`, `SetArchReader`, `SetArchKeywords`, `ListArchItems`,
   `MarkArchItemsRead`, `CountArchUnread`.
-- **Menu là dashboard, danh sách ở Knowledge** (06/12/2026, chủ sửa): `/architecture` là dashboard phân tích như «Tình báo» (tin 30 ngày:
+- **Menu là dashboard, danh sách ở Knowledge** (06/12/2026, chủ sửa): `/architecture` là dashboard phân tích như «Tình báo» (mọi tin đang giữ, vì bài kiến trúc còn giá trị nhiều tháng và ngày của tin là ngày đăng bài, nên bài cũ của kênh đọc hôm nay vẫn tính; chỉ biểu đồ giới hạn 30 ngày:
   số liệu chính, số tin theo ngày chia theo loại, trang bài gốc và nguồn mang nhiều tin nhất, tin nhiều nguồn cùng đăng, tin mới nhất). Danh
   sách đầy đủ, lọc và đánh dấu đã đọc nằm ở Knowledge › Tin kiến trúc (`/kb/architecture`); bấm một tin trên dashboard mở đúng tin đó
   (`?item=<id>`). Biểu đồ cột chồng theo ngày dùng chung với «Tình báo» (`metrics/stacked-day-chart.tsx`).

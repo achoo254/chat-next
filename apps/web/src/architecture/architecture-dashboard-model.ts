@@ -1,5 +1,8 @@
 // The figures of the «Kiến trúc» dashboard (ADR 0042), worked out on the
-// client from the architecture news of the last 30 days and the source list:
+// client from every architecture news item Knowledge keeps and the source
+// list (an architecture article stays worth reading for months, and an item's
+// dates are those of its post, so a channel's older posts read today count
+// too; only the chart is limited to the last 30 days):
 // the counts, the items per day by kind in Vietnam's time, the most cited
 // article sites and the sources that brought the most items, and the short
 // lists of items several sources posted and of the latest ones. Pure
@@ -17,8 +20,6 @@ import { sourceName } from "./architecture-model.ts";
 const DAY_SECONDS = 86_400;
 
 export const ARCH_CHART_DAYS = 30;
-/** The dashboard reads the items last mentioned in this many days. */
-export const ARCH_WINDOW_SECONDS = ARCH_CHART_DAYS * DAY_SECONDS;
 export const ARCH_TOP_COUNT = 10;
 export const ARCH_LIST_COUNT = 8;
 
@@ -55,11 +56,6 @@ export interface ArchDashboard {
 	readonly multi: readonly KbArchItem[];
 	/** The most recently mentioned readable items that are not in `multi`. */
 	readonly latest: readonly KbArchItem[];
-}
-
-/** The items last mentioned within the window that ends at `now` (Unix seconds). */
-export function archWindow(items: readonly KbArchItem[], now: number): KbArchItem[] {
-	return items.filter((item) => item.lastSeenAt > now - ARCH_WINDOW_SECONDS);
 }
 
 export function archKpis(items: readonly KbArchItem[], sources: readonly KbArchSource[]): ArchKpis {

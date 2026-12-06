@@ -12,10 +12,10 @@ export const enArchitecture: ArchitectureCopy = {
 	manageSources: "Manage architecture sources",
 	viewAll: "See all news",
 	dash: {
-		lede: "A summary of the architecture news your machine filtered from your architecture sources over the last 30 days.",
+		lede: "A summary of every architecture news item your machine filtered from your architecture sources and Knowledge keeps. The chart covers the last 30 days by post date.",
 		kpis: {
 			label: "Key figures",
-			total: "News in 30 days",
+			total: "All news",
 			unread: "Unread",
 			unreadNote: (n: number) => (n === 0 ? "All read" : plural(n, "item waiting", "items waiting")),
 			multiSource: "Posted by several sources",

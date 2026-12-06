@@ -133,7 +133,7 @@ describe("the «Kiến trúc» rail entry", () => {
 });
 
 describe("the «Kiến trúc» dashboard", () => {
-	it("sums the news of 30 days with the sources, and an item opens its row in Knowledge › Tin kiến trúc", async () => {
+	it("sums every item kept with the sources, the old posts too, and an item opens its row in Knowledge › Tin kiến trúc", async () => {
 		arch.items = [
 			...sample().map((i) => (i.id === 3 ? { ...i, sourceIds: [11, 12] } : i)),
 			item({ id: 0 + 4, title: "Too old", lastSeenAt: FAKE_NOW - 40 * 86_400, firstSeenAt: FAKE_NOW - 40 * 86_400 }),
@@ -146,16 +146,17 @@ describe("the «Kiến trúc» dashboard", () => {
 			];
 		});
 		const figures = await screen.findByRole("region", { name: "Số liệu chính" }, LONG);
-		expect(figures.textContent).toContain("Tổng tin 30 ngày3");
-		expect(figures.textContent).toContain("2 tin chờ đọc");
-		expect(figures.textContent).toContain("1/3 tin có từ 2 nguồn trở lên");
+		expect(figures.textContent).toContain("Tổng tin4");
+		expect(figures.textContent).toContain("3 tin chờ đọc");
+		expect(figures.textContent).toContain("1/4 tin có từ 2 nguồn trở lên");
 		await waitFor(() => expect(figures.textContent).toContain("1 đang thử · 1 ứng viên chờ Cố vấn"), LONG);
 		expect(screen.getByRole("img", { name: /Số tin kiến trúc mỗi ngày/ })).toBeTruthy();
 		const sources = screen.getByRole("region", { name: "Nguồn mang nhiều tin nhất" });
 		expect(sources.textContent).toContain("Arch channel");
 		expect(sources.textContent).toContain("r/golang");
 		expect(screen.getByRole("region", { name: "Trang bài gốc nhiều nhất" }).textContent).toContain("blog.cloudflare.example");
-		expect(screen.queryByText("Too old")).toBeNull();
+		// A post older than 30 days is counted and listed; only the chart leaves it out.
+		expect(screen.getByText("Too old")).toBeTruthy();
 		// Strangers' titles are buttons, never links.
 		const multi = screen.getByRole("region", { name: "Nhiều nguồn cùng đăng" });
 		expect(within(multi).queryByRole("link")).toBeNull();

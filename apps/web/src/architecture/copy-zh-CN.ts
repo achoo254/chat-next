@@ -10,10 +10,10 @@ export const zhCNArchitecture: ArchitectureCopy = {
 	manageSources: "管理架构来源",
 	viewAll: "查看全部资讯",
 	dash: {
-		lede: "你的电脑在最近 30 天从架构来源筛选出的资讯汇总。",
+		lede: "你的电脑从架构来源筛选并由 Knowledge 保存的全部架构资讯汇总。图表按发布日期显示最近 30 天。",
 		kpis: {
 			label: "主要数据",
-			total: "30 天资讯总数",
+			total: "资讯总数",
 			unread: "未读",
 			unreadNote: (n: number) => (n === 0 ? "已全部读完" : `${n} 条待读`),
 			multiSource: "多个来源转发",
