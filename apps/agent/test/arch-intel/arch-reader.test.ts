@@ -17,6 +17,9 @@ const CHAT_A = 21;
 const CHAT_B = 22;
 const BLOG = "https://blog.example.com/code-mode";
 const CODE_MODE_POST = `Code Mode: the better way to use MCP. Thay vì gọi tool trực tiếp, agent viết code TypeScript gọi API.\n${BLOG}/?utm_source=telegram\nvia https://t.me/somechannel/12`;
+const SHORT = "https://ku.bz/mG7jhf-Q7";
+/** Its first request fails in a way that may pass; the next one leads to the blog. */
+const FLAKY = "https://bit.ly/flaky";
 const ARTICLE: Article = { url: BLOG, title: "Code Mode: the better way to use MCP", text: "We found agents are better at writing code that calls an API than at calling tools directly. ".repeat(20) };
 
 function setup(options: { key?: boolean; jev?: (ctx: string) => JevPlan; now?: () => number } = {}) {
@@ -27,6 +30,7 @@ function setup(options: { key?: boolean; jev?: (ctx: string) => JevPlan; now?: (
 	const logs: string[] = [];
 	const mentions = new ArchMentions();
 	const now = options.now ?? Date.now;
+	const resolved: string[] = [];
 	const deps: ArchReaderDeps = {
 		remote: server,
 		enabled: () => true,
@@ -42,6 +46,11 @@ function setup(options: { key?: boolean; jev?: (ctx: string) => JevPlan; now?: (
 			if (url.startsWith(BLOG)) return ARTICLE;
 			throw new FetchRefused("blocked_address");
 		},
+		resolveLink: async (url) => {
+			resolved.push(url);
+			if (url === FLAKY) return resolved.filter((u) => u === FLAKY).length > 1 ? BLOG : undefined;
+			return url === SHORT ? BLOG : null;
+		},
 		mentions,
 		log: (l) => logs.push(l),
 		jev: { fetch: jev.fetch },
@@ -49,7 +58,7 @@ function setup(options: { key?: boolean; jev?: (ctx: string) => JevPlan; now?: (
 		pollMs: 0,
 	};
 	const reader = new ArchReader(deps);
-	return { server, chats, reader, fetched, jev, logs, mentions, deps };
+	return { server, chats, reader, fetched, jev, logs, mentions, deps, resolved };
 }
 
 describe("ArchReader", () => {
@@ -109,6 +118,49 @@ describe("ArchReader", () => {
 			{ id: 1, cursor: "1", seenAdd: 1, keptAdd: 1, readState: "ok" },
 			{ id: 2, cursor: "2", seenAdd: 2, keptAdd: 1, readState: "ok" },
 		]);
+	});
+
+	test("a short link is followed: the item is the article, one with the same article posted in full", async () => {
+		const s = setup();
+		s.server.sources = [telegramSource(1, CHAT_A, { cursor: "0" }), telegramSource(2, CHAT_B, { cursor: "0" })];
+		s.chats.put(CHAT_A, { seq: 1, text: `Code Mode: the better way to use MCP https://kube.fm${SHORT}` }, { seq: 2, text: `Code Mode again ${SHORT}` });
+		s.chats.put(CHAT_B, { seq: 1, text: CODE_MODE_POST });
+		await s.reader.tick();
+		expect(s.resolved).toEqual([SHORT]);
+		expect(s.fetched).toEqual([BLOG]);
+		const items = s.server.allItems();
+		expect(new Set(items.map((i) => i.itemKey)).size).toBe(1);
+		expect(items.every((i) => i.primaryUrl === BLOG)).toBe(true);
+	});
+
+	test("a short link that leads nowhere else stays the item's link", async () => {
+		const s = setup();
+		s.server.sources = [telegramSource(1, CHAT_A, { cursor: "0" })];
+		s.chats.put(CHAT_A, { seq: 1, text: "Code Mode notes https://bit.ly/unknown" });
+		await s.reader.tick();
+		expect(s.resolved).toEqual(["https://bit.ly/unknown"]);
+		expect(s.fetched).toEqual(["https://bit.ly/unknown"]);
+	});
+
+	test("a short link whose request may pass is asked again, not remembered as leading nowhere", async () => {
+		const s = setup();
+		s.server.sources = [telegramSource(1, CHAT_A, { cursor: "0" })];
+		s.chats.put(CHAT_A, { seq: 1, text: `Code Mode ${FLAKY}` }, { seq: 2, text: `Code Mode again ${FLAKY}` });
+		await s.reader.tick();
+		expect(s.resolved).toEqual([FLAKY, FLAKY]);
+		expect(s.server.allItems().map((i) => i.primaryUrl)).toContain(BLOG);
+	});
+
+	test("a title made of the short link's code is made from the article's link", async () => {
+		const s = setup();
+		s.server.sources = [telegramSource(1, CHAT_A, { cursor: "0" })];
+		s.chats.put(CHAT_A, { seq: 1, text: SHORT });
+		s.deps.fetchArticle = async () => {
+			throw new FetchRefused("http_status");
+		};
+		s.deps.jev = { fetch: fakeJev(() => ({ probs: PATTERN })).fetch };
+		await s.reader.tick();
+		expect(s.server.allItems().map((i) => i.title)).toEqual(["Code mode"]);
 	});
 
 	test("a chat hidden from AI is not read and waits", async () => {

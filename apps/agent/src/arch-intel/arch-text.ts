@@ -11,7 +11,8 @@ import { createHash } from "node:crypto";
 /** Longest text of a message carried further (to Jev, to an item without an article). */
 export const ARCH_TEXT_MAX = 2_000;
 
-const URL_RE = /\bhttps?:\/\/[^\s<>"'`)\]]+/gi;
+/** A link starts at its scheme, even when a word runs into it ("kube.fmhttps://…"). */
+const URL_RE = /https?:\/\/[^\s<>"'`)\]]+/gi;
 /** Telegram's own hosts: a link there is a repost or a channel, never the article itself. */
 const TELEGRAM_HOSTS = ["t.me", "telegram.me", "telegram.org", "telegram.dog", "telesco.pe"];
 /** Query parameters that only track who clicked; dropped from a canonical URL. */
@@ -19,7 +20,7 @@ const TRACKING = new Set(["fbclid", "gclid", "dclid", "msclkid", "yclid", "mc_ci
 /** A Telegram username: 5 to 32 letters, digits and _, starting with a letter. */
 const USERNAME = "[A-Za-z][A-Za-z0-9_]{3,30}[A-Za-z0-9]";
 const MENTION_RE = new RegExp(`(?:^|[^\\w@/.])@(${USERNAME})\\b`, "g");
-const TME_RE = new RegExp(`\\bhttps?://(?:t\\.me|telegram\\.me)/(?:s/)?(${USERNAME})(?=[/?#\\s]|$)`, "gi");
+const TME_RE = new RegExp(`https?://(?:t\\.me|telegram\\.me)/(?:s/)?(${USERNAME})(?=[/?#\\s]|$)`, "gi");
 /** Paths of t.me that are not channels. */
 const TME_RESERVED = new Set(["joinchat", "addstickers", "share", "proxy", "socks", "iv", "login", "setlanguage", "addemoji", "contact", "boost"]);
 
@@ -85,19 +86,53 @@ export function isTelegramHost(host: string): boolean {
 	return TELEGRAM_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
 }
 
-/** Every link of a text in canonical form, once each, in the order written. */
+/**
+ * A link run into the host of the one before it ("https://kube.fmhttps://ku.bz/…": a channel's site label with
+ * the episode's link right after it) up to the second scheme. A link carried in another's path or query
+ * (`/url?q=https://…`, `/web/2024/https://…`) is not matched: it starts after a `/`, `?` or `#`.
+ */
+const GLUED_LINK = /(https?:\/\/[^\s/?#<>"'`)\]]+?)(?=https?:\/\/)/gi;
+
+/** The text with a space between two links run into each other at the first one's host; nothing else moves. */
+export function unglueLinks(text: string): string {
+	return text.replace(GLUED_LINK, "$1 ");
+}
+
+/** Every link of a text in canonical form, once each, in the order written (two glued links are two). */
 export function linksOf(text: string): string[] {
 	const out: string[] = [];
-	for (const m of text.matchAll(URL_RE)) {
+	for (const m of unglueLinks(text).matchAll(URL_RE)) {
 		const url = canonicalUrl(m[0]);
 		if (url !== undefined && !out.includes(url)) out.push(url);
 	}
 	return out;
 }
 
-/** The primary article of a message: its first link to a host other than Telegram's; undefined when it has none. */
+/**
+ * The primary article of a message: its first link to a page (a path, not only a site) on a host other than
+ * Telegram's, else its first link to such a host at all; undefined when it has none. A post that names a site
+ * and then links the episode keeps the episode.
+ */
 export function primaryLinkOf(links: readonly string[]): string | undefined {
-	return links.find((url) => !isTelegramHost(hostOf(url)));
+	const outside = links.filter((url) => !isTelegramHost(hostOf(url)));
+	return outside.find((url) => pathOf(url) !== "/") ?? outside[0];
+}
+
+/** The path of a URL; "/" for a site's root, a root with only a query (`/?p=123`) included: such a link comes after one with a path. */
+function pathOf(url: string): string {
+	try {
+		return new URL(url).pathname;
+	} catch {
+		return "/";
+	}
+}
+
+/** Hosts that only redirect to the article: the item is keyed by where they lead (arch-fetch.ts resolveShortLink). */
+const SHORT_LINK_HOSTS = new Set(["ku.bz", "bit.ly", "buff.ly", "t.co", "lnkd.in", "ow.ly", "tinyurl.com", "dlvr.it", "is.gd", "rebrand.ly", "trib.al", "shorturl.at", "cutt.ly", "tiny.cc", "s.id", "goo.gl"]);
+
+/** The link is on a link shortener's host. */
+export function isShortLink(url: string): boolean {
+	return SHORT_LINK_HOSTS.has(hostOf(url));
 }
 
 /** The text without its links, folded: what the poster wrote around them. */
@@ -234,7 +269,7 @@ export function slugTitle(url: string): string {
  * line that is not chatter; else the words of the link's path. At most `max` characters.
  */
 export function postTitleOf(text: string, primaryUrl: string | undefined, max = 200): string {
-	const lines = text.split("\n");
+	const lines = unglueLinks(text).split("\n");
 	if (primaryUrl !== undefined) {
 		const at = lines.findIndex((l) => linksOf(l).includes(primaryUrl));
 		if (at >= 0) {
@@ -254,7 +289,7 @@ export function postTitleOf(text: string, primaryUrl: string | undefined, max = 
 
 /** A text with every link cut to its origin (`https://host`): paths and queries say nothing Jev needs, and a long slug or id in one reads as a random token. */
 export function withLinksAsOrigins(text: string): string {
-	return text.replace(URL_RE, (raw) => {
+	return unglueLinks(text).replace(URL_RE, (raw) => {
 		try {
 			const u = new URL(raw);
 			return `${u.protocol}//${u.host.toLowerCase()}`;
@@ -292,7 +327,7 @@ export interface ArchText {
 
 /** What one message carries. Text only: the caller never passes a file's name. */
 export function readArchText(raw: string): ArchText {
-	const cleaned = cleanText(raw);
+	const cleaned = unglueLinks(cleanText(raw));
 	const links = linksOf(cleaned);
 	return { text: cut(cleaned, ARCH_TEXT_MAX), links, primaryUrl: primaryLinkOf(links), mentions: mentionsOf(cleaned) };
 }

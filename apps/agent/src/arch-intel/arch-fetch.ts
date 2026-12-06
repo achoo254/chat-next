@@ -18,7 +18,7 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import http from "node:http";
 import https from "node:https";
 import { isIP, type LookupFunction } from "node:net";
-import { cleanText, cut } from "./arch-text.ts";
+import { canonicalUrl, cleanText, cut, hostOf, isTelegramHost } from "./arch-text.ts";
 
 export const FETCH_TIMEOUT_MS = 10_000;
 export const FETCH_MAX_BYTES = 2 * 1024 * 1024;
@@ -342,6 +342,29 @@ export const guardedRequest: ArchHttp = async (req, opts = {}) => {
 		return { url: url.toString(), status: res.status, contentType: res.contentType, headers: res.headers, body: decodeBody(res.body, res.contentType) };
 	}
 };
+
+/** Failures that may pass: the same short link is tried again later. */
+const TRANSIENT_FAILURES: ReadonlySet<FetchFailure> = new Set(["timeout", "failed", "resolve_failed"]);
+
+/**
+ * Where a short link leads: the canonical URL its redirects (each checked by the guard, at most
+ * FETCH_MAX_REDIRECTS) end on, without reading the page. `null` when it surely leads nowhere usable (no
+ * redirect, a refused address, too many redirects, or Telegram's own page, which is never an article);
+ * undefined when the request failed in a way that may pass (timeout, network), so it is worth asking again.
+ * Either way the caller keeps the short link.
+ */
+export async function resolveShortLink(link: string, opts: FetchOptions = {}): Promise<string | null | undefined> {
+	let res: GuardedResponse;
+	try {
+		res = await guardedRequest({ url: link, headers: { "user-agent": "Mozilla/5.0 (compatible; article-reader)" }, readable: () => false }, opts);
+	} catch (err) {
+		if (err instanceof FetchRefused) return TRANSIENT_FAILURES.has(err.code) ? undefined : null;
+		throw err;
+	}
+	const end = canonicalUrl(res.url);
+	if (end === undefined || end === canonicalUrl(link) || isTelegramHost(hostOf(end))) return null;
+	return end;
+}
 
 const ARTICLE_TYPES = /^text\/(html|plain)|^application\/xhtml\+xml/;
 

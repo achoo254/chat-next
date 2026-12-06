@@ -39,14 +39,14 @@ import { JevError, type JevClientOptions } from "../advisor/jev-client.ts";
 import type { InboxChatTool } from "../chat-inbox/chat-inbox.ts";
 import { answerOf, historyOf, isHiddenError, toInt } from "../chat-inbox/inbox-messages.ts";
 import { ARCH_CONNECTOR_POLLS_PER_LOOK, ARCH_FEED_MAX_PER_POLL, ARCH_TELEGRAM_JEV_RESERVE, capsPerPoll, ConnectorPolls, passesPrefilter, revisits, type SourceMemory } from "./arch-connector-poll.ts";
-import { type Article, FetchRefused, type FetchOptions } from "./arch-fetch.ts";
+import { type Article, FetchRefused, type FetchOptions, resolveShortLink } from "./arch-fetch.ts";
 import { ArchLook, type Judged, summaryOf } from "./arch-items.ts";
 import { pushArchItems } from "./arch-push.ts";
 import type { ArchItemIn, ArchReading, ArchReadState, ArchReport, ArchSource } from "./arch-remote.ts";
 import { ArchNotReader, archOpId } from "./arch-remote.ts";
 import { type ArchJevBudget, archBody, askJev, judgeArch } from "./arch-score.ts";
 import type { KeptRef } from "./arch-seen-refs.ts";
-import { canonicalUrl, hostOf, itemKeyOf, postTitleOf, readArchText } from "./arch-text.ts";
+import { canonicalUrl, cut, hostOf, isShortLink, itemKeyOf, postTitleOf, readArchText, slugTitle } from "./arch-text.ts";
 import { type Connector, ConnectorError, type ConnectorPost, cursorTime, isoCursor } from "./connectors/connector.ts";
 import type { ConnectorSet } from "./connectors/connector-set.ts";
 
@@ -92,6 +92,8 @@ export interface ArchReaderDeps {
 	budget: ArchJevBudget;
 	/** Fetches a primary article (arch-fetch.ts fetchArticle). */
 	fetchArticle: (url: string, opts?: FetchOptions) => Promise<Article>;
+	/** Where a short link (ku.bz, bit.ly…) leads (null: nowhere usable; undefined: try again later); arch-fetch.ts resolveShortLink when unset. */
+	resolveLink?: (url: string, opts?: FetchOptions) => Promise<string | null | undefined>;
 	mentions?: MentionSink;
 	/** The open-network connectors by kind; without them only Telegram sources are read. */
 	connectors?: ConnectorSet;
@@ -150,6 +152,9 @@ interface Post {
 	author?: KeptRef["author"];
 }
 
+/** Short links remembered at most; past it the memory starts again. */
+const SHORT_LINKS_KEPT = 2_000;
+
 function cursorOf(value: string | undefined): number | undefined {
 	if (value === undefined || !/^\d{1,16}$/.test(value)) return undefined;
 	const n = Number(value);
@@ -175,6 +180,8 @@ export class ArchReader {
 	private running: Promise<void> | undefined;
 	private readonly stopper = new AbortController();
 	private readonly attempts = new Map<string, number>();
+	/** Short links already followed, to where they lead ("" for nowhere usable); a failure that may pass is not kept. */
+	private readonly shortLinks = new Map<string, string>();
 	/** The report Chat did not answer, sent again as it was (same operation id) before the next look. */
 	private unsent: { opId: string; updates: readonly ArchReport[] } | undefined;
 	private readonly now: () => number;
@@ -420,7 +427,8 @@ export class ArchReader {
 	 * One post through the pipeline: weighed once per look by its item key, kept items added once per source.
 	 * Throws Stop when it must wait. A post left out (it looks like a secret, or Jev kept failing on it) is done with.
 	 */
-	private async pipe(w: Working, look: ArchLook, interests: readonly string[], p: Post): Promise<void> {
+	private async pipe(w: Working, look: ArchLook, interests: readonly string[], post: Post): Promise<void> {
+		const p = await this.followShortLink(post);
 		const key = itemKeyOf(p.primaryUrl, p.text);
 		let judged = look.judgedOf(key);
 		if (judged === undefined) {
@@ -433,6 +441,28 @@ export class ArchReader {
 			w.keptAdd++;
 			this.deps.seenRefs?.noteKept({ itemKey: key, primaryUrl: judged.primaryUrl, links: p.links, ...(p.author !== undefined ? { author: p.author } : {}) });
 		}
+	}
+
+	/**
+	 * The post with its primary link replaced by where a short link leads, so the item is keyed, merged and
+	 * fetched by the article itself; a short link that leads nowhere else stays as it is.
+	 */
+	private async followShortLink(p: Post): Promise<Post> {
+		const short = p.primaryUrl;
+		if (short === undefined || !isShortLink(short)) return p;
+		let end = this.shortLinks.get(short);
+		if (end === undefined) {
+			const resolve = this.deps.resolveLink ?? resolveShortLink;
+			const answer = await resolve(short, { signal: this.stopper.signal });
+			if (answer === undefined) return p;
+			end = answer ?? "";
+			if (this.shortLinks.size >= SHORT_LINKS_KEPT) this.shortLinks.clear();
+			this.shortLinks.set(short, end);
+		}
+		if (end === "") return p;
+		// A title made of the short link's code ("MG7jhf Q7") is made again from the article's link.
+		const title = p.title === cut(slugTitle(short), 200) ? slugTitle(end) || p.title : p.title;
+		return { ...p, title, primaryUrl: end, links: [end, ...p.links.filter((l) => l !== end)] };
 	}
 
 	/**

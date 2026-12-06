@@ -7,7 +7,7 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { articleOf, blockedReason, fetchArticle, FetchRefused, type Resolver } from "../../src/arch-intel/arch-fetch.ts";
+import { articleOf, blockedReason, fetchArticle, FetchRefused, type Resolver, resolveShortLink } from "../../src/arch-intel/arch-fetch.ts";
 
 describe("blockedReason", () => {
 	test.each([
@@ -55,6 +55,12 @@ beforeAll(async () => {
 				`<html><head><title>Code Mode: the better way to use MCP</title><script>alert("x")</script><style>p{}</style></head>` +
 					`<body><nav>Home Blog</nav><article><h1>Code Mode</h1><p>Agents write code &amp; call APIs.</p><script>steal()</script></article></body></html>`,
 			);
+		} else if (path === "/short") {
+			res.writeHead(301, { location: `http://public.test:${port}/landing?utm_source=tg` });
+			res.end();
+		} else if (path === "/to-telegram") {
+			res.writeHead(302, { location: `http://t.me:${port}/somechannel` });
+			res.end();
 		} else if (path === "/to-private") {
 			res.writeHead(302, { location: `http://internal.test:${port}/article` });
 			res.end();
@@ -87,6 +93,7 @@ afterAll(async () => {
 /** Names the tests use: public.test is the local server; internal.test a private address. */
 const resolve: Resolver = async (host) => {
 	if (host === "public.test") return [{ address: "127.0.0.1", family: 4 }];
+	if (host === "t.me") return [{ address: "127.0.0.1", family: 4 }];
 	if (host === "internal.test") return [{ address: "10.0.0.5", family: 4 }];
 	if (host === "mixed.test") return [{ address: "127.0.0.1", family: 4 }, { address: "192.168.0.9", family: 4 }];
 	throw new Error("no such host");
@@ -103,6 +110,24 @@ async function refusal(p: Promise<unknown>): Promise<string> {
 	}
 	throw new Error("the fetch was not refused");
 }
+
+describe("resolveShortLink", () => {
+	test("follows the redirects to the article, in canonical form, without reading it", async () => {
+		expect(await resolveShortLink(`http://public.test:${port}/short`, { resolve, blocked })).toBe(`http://public.test:${port}/landing`);
+	});
+
+	test("a link that surely leads nowhere usable gives null: no redirect, a refused address, a loop, Telegram", async () => {
+		expect(await resolveShortLink(`http://public.test:${port}/binary`, { resolve, blocked })).toBeNull();
+		expect(await resolveShortLink(`http://public.test:${port}/to-private`, { resolve, blocked })).toBeNull();
+		expect(await resolveShortLink(`http://public.test:${port}/loop`, { resolve, blocked })).toBeNull();
+		expect(await resolveShortLink("http://10.0.0.1/x", { resolve })).toBeNull();
+		expect(await resolveShortLink(`http://public.test:${port}/to-telegram`, { resolve, blocked })).toBeNull();
+	});
+
+	test("a failure that may pass gives undefined, so the link is asked again later", async () => {
+		expect(await resolveShortLink("http://nowhere.test/x", { resolve, blocked })).toBeUndefined();
+	});
+});
 
 describe("fetchArticle", () => {
 	test("reads the title and the article's words only", async () => {
