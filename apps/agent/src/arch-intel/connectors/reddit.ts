@@ -11,10 +11,10 @@
  * order, so the reader keeps which ones it handled rather than trusting the
  * cursor (the newest post's time, ISO) alone.
  */
-import { type ArchHttp, textOfHtml } from "../arch-fetch.ts";
+import { type ArchHttp, HTML_TEXT_MAX, textOfHtml } from "../arch-fetch.ts";
 import { canonicalUrl, hostOf } from "../arch-text.ts";
 import { type Connector, ConnectorError, type ConnectorPost, newestIso, type PollResult, type PollTarget, postText, postTitle, resetAt, send, statusError, timeOf } from "./connector.ts";
-import { childOf, childrenOf, parseXml, textOf, type XmlElement, XmlRefused } from "./safe-xml.ts";
+import { attributesOf, childOf, childrenOf, parseXml, textOf, type XmlElement, XmlRefused } from "./safe-xml.ts";
 
 export const REDDIT_FEED = "https://www.reddit.com";
 export const REDDIT_MAX_POSTS = 10;
@@ -26,23 +26,32 @@ function isRedditHost(host: string): boolean {
 	return host === "redd.it" || host.endsWith(".redd.it") || host === "reddit.com" || host.endsWith(".reddit.com") || host.endsWith(".redditmedia.com");
 }
 
-/** The link an entry shares: the href of its content's «[link]» anchor; undefined when there is none. */
+/** The link an entry shares: the href of the anchor right before its content's «[link]»; undefined when there is none. */
 function sharedLink(html: string): string | undefined {
-	const m = /<a\s[^>]*href\s*=\s*"([^"]+)"[^>]*>\s*\[link\]\s*<\/a>/i.exec(html);
-	return m?.[1] !== undefined ? canonicalUrl(m[1].replace(/&amp;/g, "&")) : undefined;
+	const at = html.indexOf(">[link]<");
+	if (at < 0) return undefined;
+	const open = html.lastIndexOf("<a", at);
+	if (open < 0 || at - open > 4096) return undefined;
+	const href = attributesOf(html.slice(open + 2, at)).href;
+	return href !== undefined ? canonicalUrl(href.replace(/&amp;/g, "&")) : undefined;
+}
+
+/** The entry's HTML without its «[link]» and «[comments]» anchors. */
+function withoutFooter(html: string): string {
+	return html.replace(/<a\b[^<>]{0,4096}>\s*\[(?:link|comments)\]\s*<\/a>/gi, " ");
 }
 
 function entryPost(entry: XmlElement): ConnectorPost | undefined {
 	const id = textOf(childOf(entry, "id")).trim();
 	const title = postTitle(textOf(childOf(entry, "title")));
 	const permalink = canonicalUrl(childOf(entry, "link")?.attrs.href ?? "");
-	const html = textOf(childOf(entry, "content"));
+	const html = textOf(childOf(entry, "content")).slice(0, HTML_TEXT_MAX);
 	const published = timeOf(textOf(childOf(entry, "published") ?? childOf(entry, "updated")));
 	if (id === "" || title === "") return undefined;
 	const shared = sharedLink(html);
 	const url = shared !== undefined && !isRedditHost(hostOf(shared)) ? shared : permalink;
 	// The content's own words, without the «submitted by … [link] [comments]» footer.
-	const text = postText(textOfHtml(html.replace(/<span>\s*<a[^>]*>\s*\[(?:link|comments)\]\s*<\/a>\s*<\/span>/gi, " ")).replace(/\bsubmitted by\s+\S+\s*$/i, "").trim()) || title;
+	const text = postText(textOfHtml(withoutFooter(html)).replace(/\bsubmitted by\s+\S+\s*$/i, "").trim()) || title;
 	return {
 		id: id.slice(0, 200),
 		...(url !== undefined ? { url } : {}),
@@ -97,6 +106,6 @@ export class RedditConnector implements Connector {
 			if (err instanceof XmlRefused) throw new ConnectorError("bad_response", err.why);
 			throw err;
 		}
-		return { posts, cursor: newestIso(posts, cursor) };
+		return { posts, cursor: newestIso(posts, cursor, this.now()) };
 	}
 }

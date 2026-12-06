@@ -13,12 +13,13 @@
  * already lists (in any state) is left out; a ref tried is counted again from
  * zero, so a site without a feed is not fetched again every day.
  */
-import { type ArchHttp, textOfHtml } from "./arch-fetch.ts";
+import { type ArchHttp, HTML_TEXT_MAX, textOfHtml } from "./arch-fetch.ts";
 import type { ArchSourceKind } from "./arch-remote.ts";
 import type { ArchSeenRefs, SeenRefKind } from "./arch-seen-refs.ts";
 import { cut, hostOf } from "./arch-text.ts";
 import { archRefOf, refKey } from "./connectors/arch-ref.ts";
 import { CONNECTOR_USER_AGENT } from "./connectors/connector.ts";
+import { attributesOf } from "./connectors/safe-xml.ts";
 import type { ConnectorSet } from "./connectors/connector-set.ts";
 
 /** Most candidates of the open networks sampled in one run. */
@@ -39,29 +40,36 @@ export interface OpenFound {
 
 const FEED_TYPES = /^application\/(rss|atom)\+xml$/i;
 
-/** The feed a home page announces (the first `<link rel="alternate">` of an RSS or Atom type) and the page's title. */
+/** The feed a home page announces (the first `<link rel="alternate">` of an RSS or Atom type) and the page's title. Read in linear passes. */
 export function feedLinkOf(html: string, base: string): { url: string; title: string } | undefined {
-	const head = html.slice(0, 200_000);
-	for (const m of head.matchAll(/<link\b[^>]*>/gi)) {
-		const tag = m[0];
-		const attr = (name: string) => new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag);
-		const val = (name: string) => {
-			const a = attr(name);
-			return (a?.[2] ?? a?.[3] ?? a?.[4] ?? "").trim();
-		};
-		if (!val("rel").toLowerCase().split(/\s+/).includes("alternate") || !FEED_TYPES.test(val("type"))) continue;
-		const href = val("href").replace(/&amp;/g, "&");
+	const head = html.slice(0, HTML_TEXT_MAX * 4);
+	const lower = head.toLowerCase();
+	for (let at = lower.indexOf("<link"); at >= 0; at = lower.indexOf("<link", at + 5)) {
+		const end = lower.indexOf(">", at);
+		if (end < 0) break;
+		const attrs = attributesOf(head.slice(at + 5, end));
+		const rel = (attrs.rel ?? "").toLowerCase().split(/\s+/);
+		if (!rel.includes("alternate") || !FEED_TYPES.test((attrs.type ?? "").trim())) continue;
 		let url: URL;
 		try {
-			url = new URL(href, base);
+			url = new URL((attrs.href ?? "").trim().replace(/&amp;/g, "&"), base);
 		} catch {
 			continue;
 		}
 		if (url.protocol !== "https:" && url.protocol !== "http:") continue;
-		const title = textOfHtml(/<title[^>]*>([\s\S]{0,600}?)<\/title>/i.exec(head)?.[1] ?? "").replace(/\s+/g, " ").trim();
-		return { url: url.toString(), title };
+		return { url: url.toString(), title: pageTitle(head, lower) };
 	}
 	return undefined;
+}
+
+/** The text of a page's first `<title>`, at most 600 characters of it. */
+function pageTitle(head: string, lower: string): string {
+	const open = lower.indexOf("<title");
+	const start = open < 0 ? -1 : lower.indexOf(">", open);
+	if (start < 0) return "";
+	const close = lower.indexOf("</title", start);
+	const raw = head.slice(start + 1, close < 0 ? start + 1 : Math.min(close, start + 601));
+	return textOfHtml(raw).replace(/\s+/g, " ").trim();
 }
 
 export interface OpenScoutDeps {

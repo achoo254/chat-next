@@ -45,6 +45,8 @@ export interface ArchSource {
 	hiddenFromAi: boolean;
 	/** What the last look said of it; undefined when Chat did not say. */
 	readState: ArchReadState | undefined;
+	/** The short code of the last error (with readState error, e.g. no_credentials); undefined otherwise. */
+	error: string | undefined;
 	/** When the trial began, Unix ms; undefined when Chat did not say. */
 	trialSince: number | undefined;
 	seen: number;
@@ -199,6 +201,7 @@ function parseSource(raw: unknown): ArchSource | undefined {
 		cursor: typeof raw.cursor === "string" && raw.cursor !== "" ? raw.cursor.slice(0, 200) : undefined,
 		hiddenFromAi: raw.hidden_from_ai === true,
 		readState: pick(READ_STATES, raw.read_state),
+		error: typeof raw.error === "string" && /^[a-z_]{1,48}$/.test(raw.error) ? raw.error : undefined,
 		trialSince: timeOf(raw.trial_since),
 		seen: Math.max(0, int(raw.seen) ?? 0),
 		kept: Math.max(0, int(raw.kept) ?? 0),

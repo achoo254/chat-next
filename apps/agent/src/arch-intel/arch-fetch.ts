@@ -52,7 +52,7 @@ export interface Article {
 }
 
 /** Why a fetch gave no article: a short code, never the page's own words. */
-export type FetchFailure = "bad_url" | "blocked_address" | "resolve_failed" | "too_many_redirects" | "http_status" | "not_text" | "too_large" | "timeout" | "failed";
+export type FetchFailure = "bad_url" | "insecure_redirect" | "blocked_address" | "resolve_failed" | "too_many_redirects" | "http_status" | "not_text" | "too_large" | "timeout" | "failed";
 
 export class FetchRefused extends Error {
 	constructor(readonly code: FetchFailure) {
@@ -243,6 +243,40 @@ function fetchable(raw: string, base?: URL): URL | undefined {
 	return url;
 }
 
+/** Headers that belong to one site: dropped when a redirect leads to another. */
+const SITE_HEADERS = /^(authorization|proxy-authorization|cookie|if-.*)$/i;
+
+/**
+ * The headers a redirect from `from` to `to` is followed with: another site never gets this one's credentials,
+ * cookies or validators, and a request carrying a credential never goes on in clear (FetchRefused insecure_redirect).
+ */
+export function redirectHeaders(from: URL, to: URL, headers: Record<string, string>): Record<string, string> {
+	const credentialed = Object.keys(headers).some((h) => /^(authorization|proxy-authorization|cookie)$/i.test(h));
+	if (credentialed && from.protocol === "https:" && to.protocol !== "https:") throw new FetchRefused("insecure_redirect");
+	if (to.origin === from.origin) return headers;
+	return Object.fromEntries(Object.entries(headers).filter(([name]) => !SITE_HEADERS.test(name)));
+}
+
+/** The encoding a body declares: the Content-Type's charset, else an XML declaration's encoding; utf-8 otherwise. */
+export function charsetOf(contentType: string, body: Buffer): string {
+	const fromType = /;\s*charset\s*=\s*"?([\w.:-]{1,40})"?/i.exec(contentType)?.[1];
+	if (fromType !== undefined) return fromType.toLowerCase();
+	const start = body.subarray(0, 200).toString("latin1");
+	const fromXml = /^(?:\u00EF\u00BB\u00BF)?<\?xml[^<>?]{0,150}?encoding\s*=\s*["']([\w.:-]{1,40})["']/i.exec(start)?.[1];
+	return (fromXml ?? "utf-8").toLowerCase();
+}
+
+/** A body as text in the encoding it declares (one TextDecoder knows), else as UTF-8. */
+export function decodeBody(body: Buffer, contentType: string): string {
+	let decoder: TextDecoder;
+	try {
+		decoder = new TextDecoder(charsetOf(contentType, body));
+	} catch {
+		decoder = new TextDecoder("utf-8");
+	}
+	return decoder.decode(body);
+}
+
 /** One HTTP request of the Architecture code: an API call, a feed, a page. */
 export interface GuardedRequest {
 	url: string;
@@ -301,10 +335,11 @@ export const guardedRequest: ArchHttp = async (req, opts = {}) => {
 			if (hop >= FETCH_MAX_REDIRECTS) throw new FetchRefused("too_many_redirects");
 			const next = fetchable(res.location, url);
 			if (!next) throw new FetchRefused("bad_url");
+			raw.headers = redirectHeaders(url, next, raw.headers);
 			url = next;
 			continue;
 		}
-		return { url: url.toString(), status: res.status, contentType: res.contentType, headers: res.headers, body: res.body.toString("utf8") };
+		return { url: url.toString(), status: res.status, contentType: res.contentType, headers: res.headers, body: decodeBody(res.body, res.contentType) };
 	}
 };
 
@@ -339,12 +374,18 @@ export function decodeEntities(text: string): string {
 	});
 }
 
-/** Tags into spaces (block tags into line breaks), entities read, whitespace folded. */
+/** Longest HTML a feed entry or a sample passes to textOfHtml (cut before, so a hostile one costs a bounded pass). */
+export const HTML_TEXT_MAX = 64 * 1024;
+
+/**
+ * Tags into spaces (block tags into line breaks), entities read, whitespace folded. A tag never spans a `<`, so
+ * every pattern here stops at the next one and the pass stays linear on any input.
+ */
 export function textOfHtml(html: string): string {
 	const text = html
 		.replace(/<br\s*\/?>/gi, "\n")
 		.replace(/<\/(p|div|section|h[1-6]|li|pre|blockquote|tr|article|header|footer)>/gi, "\n")
-		.replace(/<[^>]*>/g, " ");
+		.replace(/<[^<>]*>/g, " ");
 	return cleanText(
 		decodeEntities(text)
 			.split("\n")
@@ -353,19 +394,72 @@ export function textOfHtml(html: string): string {
 	);
 }
 
+const DROPPED_BLOCKS = ["script", "style", "noscript", "template", "svg", "iframe", "object", "form", "nav", "aside"];
+
+/** Whether `lower[at]` ends a tag name (so `<a` does not match `<abbr`). */
+function nameEnds(lower: string, at: number): boolean {
+	const c = lower[at];
+	return c === undefined || !/[a-z0-9-]/.test(c);
+}
+
+/** The page without the blocks of `name` (`<name …>…</name>`; an unclosed one runs to the end), in one pass. */
+function withoutBlocks(html: string, name: string): string {
+	const lower = html.toLowerCase();
+	let out = "";
+	let from = 0;
+	for (let at = lower.indexOf(`<${name}`); at >= 0; at = lower.indexOf(`<${name}`, at + 1)) {
+		if (at < from || !nameEnds(lower, at + name.length + 1)) continue;
+		out += `${html.slice(from, at)} `;
+		const close = lower.indexOf(`</${name}`, at);
+		if (close < 0) return out;
+		const end = lower.indexOf(">", close);
+		from = end < 0 ? html.length : end + 1;
+	}
+	return out + html.slice(from);
+}
+
+/** The page without its comments (an unclosed one runs to the end), in one pass. */
+function withoutComments(html: string): string {
+	let out = "";
+	let from = 0;
+	for (let at = html.indexOf("<!--"); at >= 0; at = html.indexOf("<!--", from)) {
+		out += `${html.slice(from, at)} `;
+		const end = html.indexOf("-->", at + 4);
+		if (end < 0) return out;
+		from = end + 3;
+	}
+	return out + html.slice(from);
+}
+
+/** The first `<name …>…</name>` of the page; undefined when there is none closed. */
+function firstBlock(html: string, lower: string, name: string): string | undefined {
+	for (let at = lower.indexOf(`<${name}`); at >= 0; at = lower.indexOf(`<${name}`, at + 1)) {
+		if (!nameEnds(lower, at + name.length + 1)) continue;
+		const close = lower.indexOf(`</${name}`, at);
+		if (close < 0) return undefined;
+		const end = lower.indexOf(">", close);
+		return html.slice(at, end < 0 ? html.length : end + 1);
+	}
+	return undefined;
+}
+
 /**
  * A page's title and main text, crudely: scripts, styles, templates, SVG,
  * forms, navigation and comments out; the first <article>, else <main>, else
- * <body>, else the whole page; tags stripped. Nothing is run.
+ * <body>, else the whole page; tags stripped. Nothing is run. Every pass is
+ * linear (indexOf scans, patterns bounded within one tag), so a hostile page
+ * costs at most a few passes over its 2 MB.
  */
 export function articleOf(html: string): { title: string; text: string } {
-	const stripped = html
-		.replace(/<!--[\s\S]*?-->/g, " ")
-		.replace(/<(script|style|noscript|template|svg|iframe|object|form|nav|aside)\b[\s\S]*?<\/\1\s*>/gi, " ");
-	const og = /<meta[^>]+property=["']og:title["'][^>]*content=["']([^"']{1,300})["']/i.exec(stripped)?.[1] ?? /<meta[^>]+content=["']([^"']{1,300})["'][^>]*property=["']og:title["']/i.exec(stripped)?.[1];
-	const tag = /<title[^>]*>([\s\S]{0,600}?)<\/title>/i.exec(stripped)?.[1];
+	const stripped = DROPPED_BLOCKS.reduce(withoutBlocks, withoutComments(html));
+	const lower = stripped.toLowerCase();
+	const og =
+		/<meta\b[^<>]{0,2000}?property=["']og:title["'][^<>]{0,2000}?content=["']([^"'<>]{1,300})["']/i.exec(stripped)?.[1] ??
+		/<meta\b[^<>]{0,2000}?content=["']([^"'<>]{1,300})["'][^<>]{0,2000}?property=["']og:title["']/i.exec(stripped)?.[1];
+	const tag = firstBlock(stripped, lower, "title")?.replace(/^<title\b[^<>]{0,2000}>/i, "").replace(/<\/title[^<>]{0,100}>$/i, "");
 	// Chat keeps titles of at most 200 characters (arch-items.ts TITLE_MAX).
-	const title = cut(textOfHtml(og ?? tag ?? "").replace(/\s+/g, " "), 200);
-	const part = /<article\b[\s\S]*?<\/article>/i.exec(stripped)?.[0] ?? /<main\b[\s\S]*?<\/main>/i.exec(stripped)?.[0] ?? /<body\b[\s\S]*?<\/body>/i.exec(stripped)?.[0] ?? stripped.replace(/<head\b[\s\S]*?<\/head>/i, " ");
+	const title = cut(textOfHtml((og ?? tag ?? "").slice(0, 2000)).replace(/\s+/g, " "), 200);
+	const head = firstBlock(stripped, lower, "head");
+	const part = firstBlock(stripped, lower, "article") ?? firstBlock(stripped, lower, "main") ?? firstBlock(stripped, lower, "body") ?? (head !== undefined ? stripped.replace(head, " ") : stripped);
 	return { title, text: textOfHtml(part) };
 }

@@ -29,7 +29,7 @@ function releases(): string {
 	return JSON.stringify(Array.from({ length: 6 }, (_, i) => ({ id: i + 1, tag_name: `v1.${i}.0`, name: "", body: body(`Release ${i}`), html_url: `https://github.com/example/pool/releases/tag/v1.${i}.0`, published_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString() })));
 }
 
-function setup() {
+function setup(opts: { noKey?: boolean } = {}) {
 	let now = Date.UTC(2026, 11, 5);
 	const dir = mkdtempSync(join(tmpdir(), "arch-scout-open-"));
 	const server = new FakeArchServer();
@@ -48,7 +48,7 @@ function setup() {
 		enabled: () => true,
 		account: () => "https://auth.example alice",
 		keySet: () => true,
-		key: async () => "key",
+		key: async () => (opts.noKey === true ? undefined : "key"),
 		isSensitive: () => false,
 		interests: () => ["pgx"],
 		budget: new ArchJevBudget(() => now, 1000),
@@ -95,6 +95,13 @@ describe("ArchScout on open networks", () => {
 		expect(s.requests.some((r) => r.url.includes("rare.example.org"))).toBe(false);
 		// Tried refs count again from zero: tomorrow's run does not fetch them again.
 		expect(s.seenRefs.frequent("rss_host")).not.toContain("blog.example.com");
+	});
+
+	test("a run that stops before judging a candidate keeps its count for the next run", async () => {
+		const s = setup({ noKey: true });
+		s.keep(3, "https://github.com/example/pool/issues");
+		expect(await s.scout.run()).toEqual([]);
+		expect(s.seenRefs.frequent("github_repo")).toEqual(["example/pool"]);
 	});
 
 	test("sources Chat already lists are left out without a request", async () => {

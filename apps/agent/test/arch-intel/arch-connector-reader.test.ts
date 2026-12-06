@@ -16,7 +16,7 @@ import type { ArchSource } from "../../src/arch-intel/arch-remote.ts";
 import { ArchJevBudget } from "../../src/arch-intel/arch-score.ts";
 import { ArchCredentialStore } from "../../src/arch-intel/connectors/arch-credentials.ts";
 import { createConnectors } from "../../src/arch-intel/connectors/connector-set.ts";
-import { FakeArchServer, fakeJev, NONE, PATTERN, telegramSource } from "./arch-fakes.ts";
+import { FakeArchServer, FakeChats, fakeJev, NONE, PATTERN, telegramSource } from "./arch-fakes.ts";
 import { fakeHttp } from "./connector-fakes.ts";
 
 const MIN = 60_000;
@@ -28,11 +28,12 @@ function source(id: number, kind: ArchSource["kind"], ref: string, cursor?: stri
 }
 
 function rssXml(entries: { id: string; title: string; at: number }[]): string {
-	const items = entries.map((e) => `<item><title>${e.title}</title><link>https://blog.example.com/${e.id}</link><guid>${e.id}</guid><pubDate>${new Date(e.at).toUTCString()}</pubDate><description>${e.title} explained in depth.</description></item>`);
+	// An entry at 0 has no date.
+	const items = entries.map((e) => `<item><title>${e.title}</title><link>https://blog.example.com/${e.id}</link><guid>${e.id}</guid>${e.at > 0 ? `<pubDate>${new Date(e.at).toUTCString()}</pubDate>` : ""}<description>${e.title} explained in depth.</description></item>`);
 	return `<rss version="2.0"><channel><title>Blog</title>${items.join("")}</channel></rss>`;
 }
 
-function setup(route: Parameters<typeof fakeHttp>[0], opts: { http?: ArchHttp; dir?: string } = {}) {
+function setup(route: Parameters<typeof fakeHttp>[0], opts: { http?: ArchHttp; dir?: string; perMinute?: number; chats?: FakeChats } = {}) {
 	let now = Date.UTC(2026, 11, 5, 3);
 	const server = new FakeArchServer();
 	const fake = fakeHttp(route);
@@ -44,12 +45,12 @@ function setup(route: Parameters<typeof fakeHttp>[0], opts: { http?: ArchHttp; d
 		remote: server,
 		enabled: () => true,
 		account: () => "https://auth.example alice",
-		callChat: async () => ({ isError: true, content: [{ type: "text", text: "no chats here" }] }),
+		callChat: opts.chats?.call ?? (async () => ({ isError: true, content: [{ type: "text", text: "no chats here" }] })),
 		keySet: () => true,
 		key: async () => "key",
 		isSensitive: () => false,
 		interests: (kw) => [...kw, "pgx"],
-		budget: new ArchJevBudget(() => now, 100),
+		budget: new ArchJevBudget(() => now, opts.perMinute ?? 100),
 		fetchArticle: async () => {
 			throw new FetchRefused("http_status");
 		},
@@ -181,3 +182,116 @@ describe("ArchReader on open networks", () => {
 		expect(s.server.reports.at(-1)).toEqual([{ id: 1, cursor: "2026-12-01T00:00:00.000Z", seenAdd: 0, keptAdd: 0, readState: "error", error: "blocked_address" }]);
 	});
 });
+
+describe("ArchReader on open networks: positions", () => {
+	const base = Date.UTC(2026, 11, 4);
+
+	test("a look stopped midway keeps the feed's ETag unused: the next look asks in full and reads the rest", async () => {
+		const entries = [1, 2, 3].map((i) => ({ id: `e${i}`, title: `Design note ${i}`, at: base + i * MIN }));
+		const s = setup((req) => (req.headers?.["if-none-match"] === '"v1"' ? { status: 304 } : { body: rssXml(entries), headers: { etag: '"v1"' } }), { perMinute: 4 });
+		s.server.sources = [source(1, "rss", "https://blog.example.com/feed.xml", new Date(base).toISOString())];
+		// 4 questions a minute, 3 of them left to Telegram: one entry a minute.
+		await s.reader.tick();
+		expect(s.jev.bodies).toHaveLength(1);
+		s.later(MIN + 1);
+		await s.reader.tick();
+		s.later(MIN + 1);
+		await s.reader.tick();
+		expect(s.server.allItems().map((i) => i.primaryUrl)).toEqual(["https://blog.example.com/e1", "https://blog.example.com/e2", "https://blog.example.com/e3"]);
+		expect(s.requests.slice(0, 3).map((r) => r.headers?.["if-none-match"])).toEqual([undefined, undefined, undefined]);
+		// All read: the next poll asks with the ETag.
+		s.later(31 * MIN);
+		await s.reader.tick();
+		expect(s.requests[3]?.headers?.["if-none-match"]).toBe('"v1"');
+		expect(s.jev.bodies).toHaveLength(3);
+	});
+
+	test("two posts of the same second across two polls are both read", async () => {
+		const at = base + 5 * MIN;
+		let entries = [{ id: "a", title: "First post", at }];
+		const s = setup(() => ({ body: rssXml(entries) }));
+		s.server.sources = [source(1, "rss", "https://blog.example.com/feed.xml", new Date(base).toISOString())];
+		await s.reader.tick();
+		entries = [...entries, { id: "b", title: "Second post", at }];
+		s.later(31 * MIN);
+		await s.reader.tick();
+		expect(s.server.allItems().map((i) => i.primaryUrl)).toEqual(["https://blog.example.com/a", "https://blog.example.com/b"]);
+		expect(s.jev.bodies).toHaveLength(2);
+	});
+
+	test("a feed without dates: new entries are read by their id", async () => {
+		let entries = [{ id: "old", title: "Old undated post", at: 0 }];
+		const s = setup(() => ({ body: rssXml(entries) }));
+		s.server.sources = [source(1, "rss", "https://blog.example.com/feed.xml")];
+		await s.reader.tick();
+		expect(s.server.reports.at(-1)?.[0]?.cursor).toBe("1970-01-01T00:00:00.000Z");
+		s.server.sources[0] = { ...(s.server.sources[0] as ArchSource), cursor: "1970-01-01T00:00:00.000Z" };
+		entries = [{ id: "new", title: "New undated post", at: 0 }, ...entries];
+		s.later(31 * MIN);
+		await s.reader.tick();
+		expect(s.server.allItems().map((i) => i.primaryUrl)).toEqual(["https://blog.example.com/new"]);
+		expect(s.jev.bodies).toHaveLength(1);
+	});
+
+	test("a post dated in the future moves the cursor no further than an hour ahead", async () => {
+		const s = setup(() => ({ body: rssXml([{ id: "f", title: "From the future", at: Date.UTC(2027, 0, 1) }]) }));
+		s.server.sources = [source(1, "rss", "https://blog.example.com/feed.xml", new Date(base).toISOString())];
+		await s.reader.tick();
+		expect(s.server.reports.at(-1)?.[0]?.cursor).toBe(new Date(s.now() + 60 * MIN).toISOString());
+	});
+
+	test("Telegram is read first, and the open networks leave it 3 of the minute's 6 questions", async () => {
+		const chats = new FakeChats();
+		chats.put(21, { seq: 1, text: "Telegram post on pgx pools, explained in depth for operators" });
+		const entries = Array.from({ length: 10 }, (_, i) => ({ id: `e${i}`, title: `Design note ${i}`, at: base + (i + 1) * MIN }));
+		const s = setup(() => ({ body: rssXml(entries) }), { perMinute: 6, chats });
+		s.server.sources = [source(2, "rss", "https://blog.example.com/feed.xml", new Date(base).toISOString()), telegramSource(1, 21, { cursor: "0" })];
+		await s.reader.tick();
+		expect(s.jev.bodies).toHaveLength(3);
+		expect(s.jev.bodies[0]).toContain("Telegram post");
+		expect(s.server.allItems().filter((i) => i.sourceId === 2)).toHaveLength(2);
+	});
+
+	test("what was handled survives a restart (kept on disk)", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "arch-conn-"));
+		const at = base + 5 * MIN;
+		const route = () => ({ body: rssXml([{ id: "a", title: "First post", at }]) });
+		const first = setupWithData(route, dir);
+		first.server.sources = [source(1, "rss", "https://blog.example.com/feed.xml", new Date(base).toISOString())];
+		await first.reader.tick();
+		expect(first.jev.bodies).toHaveLength(1);
+		const second = setupWithData(route, dir);
+		// The cursor sits on that post's own second: only its id tells it was read.
+		second.server.sources = [source(1, "rss", "https://blog.example.com/feed.xml", new Date(at).toISOString())];
+		await second.reader.tick();
+		expect(second.jev.bodies).toEqual([]);
+	});
+});
+
+function setupWithData(route: Parameters<typeof fakeHttp>[0], dataDir: string) {
+	const now = Date.UTC(2026, 11, 5, 3);
+	const server = new FakeArchServer();
+	const fake = fakeHttp(route);
+	const jev = fakeJev(() => ({ probs: PATTERN }));
+	const reader = new ArchReader({
+		remote: server,
+		enabled: () => true,
+		account: () => "https://auth.example alice",
+		callChat: async () => ({ isError: true, content: [] }),
+		keySet: () => true,
+		key: async () => "key",
+		isSensitive: () => false,
+		interests: () => [],
+		budget: new ArchJevBudget(() => now, 100),
+		fetchArticle: async () => {
+			throw new FetchRefused("http_status");
+		},
+		connectors: createConnectors(fake.http, new ArchCredentialStore(dataDir, () => now), () => now),
+		dataDir,
+		log: () => undefined,
+		jev: { fetch: jev.fetch },
+		now: () => now,
+		pollMs: 0,
+	});
+	return { server, reader, jev };
+}

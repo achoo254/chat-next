@@ -41,7 +41,50 @@ export function xmlUnescape(text: string): string {
 }
 
 const NAME = /^[A-Za-z_][\w.:-]*/;
-const ATTR = /([A-Za-z_][\w.:-]*)\s*=\s*("([^"]*)"|'([^']*)')/g;
+/** Longest inside of a tag whose attributes are read; a longer one keeps its name only. */
+export const XML_MAX_TAG_ATTRS = 8 * 1024;
+
+const isNameStart = (c: string): boolean => /[A-Za-z_]/.test(c);
+const isNameChar = (c: string): boolean => /[\w.:-]/.test(c);
+const isSpace = (c: string): boolean => c === " " || c === "\t" || c === "\n" || c === "\r";
+
+/**
+ * The attributes of a tag's inside (after its name), read in one pass: `name="value"`, `name='value'` and, as
+ * HTML allows, `name=value`; values raw (not unescaped). An inside longer than XML_MAX_TAG_ATTRS gives none.
+ */
+export function attributesOf(inner: string): Record<string, string> {
+	const out: Record<string, string> = {};
+	if (inner.length > XML_MAX_TAG_ATTRS) return out;
+	let i = 0;
+	const n = inner.length;
+	while (i < n) {
+		const c = inner[i] ?? "";
+		if (!isNameStart(c)) {
+			i++;
+			continue;
+		}
+		const start = i;
+		while (i < n && isNameChar(inner[i] ?? "")) i++;
+		const name = inner.slice(start, i);
+		while (i < n && isSpace(inner[i] ?? "")) i++;
+		if (inner[i] !== "=") continue;
+		i++;
+		while (i < n && isSpace(inner[i] ?? "")) i++;
+		const q = inner[i];
+		let value: string;
+		if (q === '"' || q === "'") {
+			const end = inner.indexOf(q, i + 1);
+			value = inner.slice(i + 1, end < 0 ? n : end);
+			i = end < 0 ? n : end + 1;
+		} else {
+			const from = i;
+			while (i < n && !isSpace(inner[i] ?? "") && inner[i] !== ">") i++;
+			value = inner.slice(from, i);
+		}
+		if (!(name in out)) out[name] = value;
+	}
+	return out;
+}
 
 function localOf(name: string): string {
 	return (name.split(":").at(-1) ?? name).toLowerCase();
@@ -49,7 +92,6 @@ function localOf(name: string): string {
 
 /** Parses `text` into its root element; throws XmlRefused for a DOCTYPE, too deep or large a tree, or no root. */
 export function parseXml(text: string): XmlElement {
-	if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new XmlRefused("doctype");
 	const root: XmlElement = { name: "#document", local: "#document", attrs: {}, children: [] };
 	const stack: XmlElement[] = [root];
 	let nodes = 0;
@@ -78,7 +120,7 @@ export function parseXml(text: string): XmlElement {
 			const end = text.indexOf("?>", lt + 2);
 			i = end < 0 ? text.length : end + 2;
 		} else if (text.startsWith("<!", lt)) {
-			// Any other declaration: not one a feed needs.
+			// A document type or entity declaration (or any other): refused, so nothing is ever expanded.
 			throw new XmlRefused("doctype");
 		} else if (text.startsWith("</", lt)) {
 			const end = text.indexOf(">", lt + 2);
@@ -102,10 +144,7 @@ export function parseXml(text: string): XmlElement {
 				continue;
 			}
 			const selfClosing = inner.endsWith("/");
-			const attrs: Record<string, string> = {};
-			for (const m of inner.slice(name.length).matchAll(ATTR)) {
-				if (m[1] !== undefined) attrs[m[1]] = xmlUnescape(m[3] ?? m[4] ?? "");
-			}
+			const attrs = Object.fromEntries(Object.entries(attributesOf(inner.slice(name.length))).map(([k, v]) => [k, xmlUnescape(v)]));
 			if (++nodes > XML_MAX_NODES) throw new XmlRefused("too_large");
 			const el: XmlElement = { name, local: localOf(name), attrs, children: [] };
 			top().children.push(el);

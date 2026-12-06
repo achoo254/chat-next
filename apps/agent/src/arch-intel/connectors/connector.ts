@@ -48,6 +48,15 @@ export interface PollResult {
 	cursor: string | undefined;
 }
 
+/** How a poll reads. */
+export interface PollOptions {
+	/**
+	 * A sample for the scout or the Advisor: the whole of what the network lists, never a conditional request, and
+	 * nothing remembered for the reader's next poll.
+	 */
+	sample?: boolean;
+}
+
 /** The source a poll reads: its ref as Chat normalised it (arch-ref.ts for candidates). */
 export interface PollTarget {
 	ref: string;
@@ -59,11 +68,13 @@ export interface Connector {
 	missingCredentials(): boolean;
 	/** Until when (Unix ms) the network asked to be left alone; 0 when it did not. */
 	limitedUntil(): number;
-	poll(target: PollTarget, cursor: string | undefined, signal: AbortSignal): Promise<PollResult>;
+	poll(target: PollTarget, cursor: string | undefined, signal: AbortSignal, opts?: PollOptions): Promise<PollResult>;
+	/** The reader handled every post of the last poll of `target`: what that poll learnt (a feed's ETag) may be used next time. */
+	commit?(target: PollTarget): void;
 }
 
 /** Why a poll gave nothing: a short code the reader reports as the source's error (lower-case letters and _). */
-export type ConnectorFailure = "no_credentials" | "auth_failed" | "rate_limited" | "http_status" | "not_found" | "bad_response" | "fetch_failed" | "blocked_address";
+export type ConnectorFailure = "no_credentials" | "auth_failed" | "rate_limited" | "http_status" | "not_found" | "bad_response" | "fetch_failed" | "blocked_address" | "bad_ref";
 
 export class ConnectorError extends Error {
 	constructor(
@@ -138,10 +149,18 @@ export function isoCursor(cursor: string | undefined): number | undefined {
 	return Number.isNaN(t) ? undefined : t;
 }
 
-/** The newest time of `posts` as an ISO cursor, or `cursor` when none is newer. */
-export function newestIso(posts: readonly ConnectorPost[], cursor: string | undefined): string | undefined {
+/** How far past the machine's clock a post's date may move a cursor (a feed dated in the future does not hide the posts after it). */
+export const FUTURE_SLACK_MS = 60 * 60_000;
+
+/** A post's time as a cursor may take it: never past now + FUTURE_SLACK_MS. */
+export function cursorTime(publishedAt: number, now: number): number {
+	return Math.min(publishedAt, now + FUTURE_SLACK_MS);
+}
+
+/** The newest time of `posts` (capped by cursorTime) as an ISO cursor, or `cursor` when none is newer. */
+export function newestIso(posts: readonly ConnectorPost[], cursor: string | undefined, now: number): string | undefined {
 	const from = isoCursor(cursor) ?? 0;
-	const newest = Math.max(from, ...posts.map((p) => p.publishedAt));
+	const newest = Math.max(from, ...posts.map((p) => cursorTime(p.publishedAt, now)));
 	return newest > from ? new Date(newest).toISOString() : cursor;
 }
 

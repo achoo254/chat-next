@@ -38,7 +38,7 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 import { JevError, type JevClientOptions } from "../advisor/jev-client.ts";
 import type { InboxChatTool } from "../chat-inbox/chat-inbox.ts";
 import { answerOf, historyOf, isHiddenError, toInt } from "../chat-inbox/inbox-messages.ts";
-import { ARCH_CONNECTOR_POLLS_PER_LOOK, ARCH_FEED_MAX_PER_POLL, capsPerPoll, ConnectorPolls, passesPrefilter, revisits, type SourceMemory } from "./arch-connector-poll.ts";
+import { ARCH_CONNECTOR_POLLS_PER_LOOK, ARCH_FEED_MAX_PER_POLL, ARCH_TELEGRAM_JEV_RESERVE, capsPerPoll, ConnectorPolls, passesPrefilter, revisits, type SourceMemory } from "./arch-connector-poll.ts";
 import { type Article, FetchRefused, type FetchOptions } from "./arch-fetch.ts";
 import { ArchLook, type Judged, summaryOf } from "./arch-items.ts";
 import { pushArchItems } from "./arch-push.ts";
@@ -46,8 +46,8 @@ import type { ArchItemIn, ArchReading, ArchReadState, ArchReport, ArchSource } f
 import { ArchNotReader, archOpId } from "./arch-remote.ts";
 import { type ArchJevBudget, archBody, askJev, judgeArch } from "./arch-score.ts";
 import type { KeptRef } from "./arch-seen-refs.ts";
-import { canonicalUrl, firstLine, hostOf, itemKeyOf, readArchText } from "./arch-text.ts";
-import { type Connector, ConnectorError, type ConnectorPost, isoCursor } from "./connectors/connector.ts";
+import { canonicalUrl, hostOf, itemKeyOf, postTitleOf, readArchText } from "./arch-text.ts";
+import { type Connector, ConnectorError, type ConnectorPost, cursorTime, isoCursor } from "./connectors/connector.ts";
 import type { ConnectorSet } from "./connectors/connector-set.ts";
 
 /** Sources are looked at this often. */
@@ -63,6 +63,9 @@ export interface ArchReaderRemote {
 	report(updates: readonly ArchReport[], opId: string): Promise<void>;
 	addItems(items: readonly ArchItemIn[], opId: string): Promise<void>;
 }
+
+/** The cursor of a source whose posts carry no date. */
+const EPOCH_ISO = new Date(0).toISOString();
 
 /** Hosts whose pages are the network's own (a release, a thread): the post's own words are weighed, not the page. */
 const NETWORK_HOSTS = ["github.com", "reddit.com", "redd.it", "news.ycombinator.com", "bsky.app"];
@@ -92,6 +95,8 @@ export interface ArchReaderDeps {
 	mentions?: MentionSink;
 	/** The open-network connectors by kind; without them only Telegram sources are read. */
 	connectors?: ConnectorSet;
+	/** Where the posts handled per open-network source are kept (arch-connector-seen.json); in memory only when unset. */
+	dataDir?: string;
 	/** Where kept items' hosts, repositories, accounts and subreddits are counted for the scout. */
 	seenRefs?: { noteKept(it: KeptRef): void; save(): void };
 	/** Runs after each look with what Chat listed (the Advisor's decisions on candidates and trials). */
@@ -173,10 +178,11 @@ export class ArchReader {
 	/** The report Chat did not answer, sent again as it was (same operation id) before the next look. */
 	private unsent: { opId: string; updates: readonly ArchReport[] } | undefined;
 	private readonly now: () => number;
-	private readonly polls = new ConnectorPolls();
+	private readonly polls: ConnectorPolls;
 
 	constructor(private readonly deps: ArchReaderDeps) {
 		this.now = deps.now ?? Date.now;
+		this.polls = new ConnectorPolls(deps.dataDir, deps.log);
 	}
 
 	start(): void {
@@ -220,24 +226,9 @@ export class ArchReader {
 		const noKey = !this.deps.keySet();
 		const updates: ArchReport[] = [];
 		let stopped = false;
-		let polled = 0;
+		// Telegram's sources first; the open networks after, with what Jev's minute has left.
 		for (const source of reading.sources) {
-			if (source.kind !== "telegram") {
-				const conn = this.deps.connectors?.get(source.kind);
-				if (conn === undefined || !this.polls.due(source.id, source.kind, this.now()) || conn.limitedUntil() > 0) continue;
-				const w = this.working(source);
-				if (noKey) w.readState = "no_ai";
-				else if (conn.missingCredentials()) {
-					w.readState = "error";
-					w.error = "no_credentials";
-				} else if (!stopped && polled < ARCH_CONNECTOR_POLLS_PER_LOOK) {
-					polled++;
-					stopped = await this.readOne(w, look, interests, () => this.readConnector(w, conn, look, interests));
-				} else continue;
-				if (!w.halted) this.polls.of(source.id).polledAt = this.now();
-				updates.push(this.reportOf(w));
-				continue;
-			}
+			if (source.kind !== "telegram") continue;
 			// Not in the channel yet (waiting to join): Chat keeps its state.
 			if (source.chatId === undefined) continue;
 			const w = this.working(source);
@@ -248,6 +239,26 @@ export class ArchReader {
 			else continue;
 			updates.push(this.reportOf(w));
 		}
+		let polled = 0;
+		for (const source of reading.sources) {
+			if (source.kind === "telegram") continue;
+			const conn = this.deps.connectors?.get(source.kind);
+			if (conn === undefined || !this.polls.due(source.id, source.kind, this.now()) || conn.limitedUntil() > 0) continue;
+			const w = this.working(source);
+			if (noKey) w.readState = "no_ai";
+			else if (conn.missingCredentials()) {
+				w.readState = "error";
+				w.error = "no_credentials";
+			} else if (!stopped && polled < ARCH_CONNECTOR_POLLS_PER_LOOK) {
+				polled++;
+				stopped = await this.readOne(w, look, interests, () => this.readConnector(w, conn, look, interests));
+				// Every post of the poll handled and taken: what the poll learnt (a feed's ETag) may be used next time.
+				if (!w.halted && w.readState === "ok") conn.commit?.({ ref: source.ref });
+			} else continue;
+			if (!w.halted) this.polls.of(source.id).polledAt = this.now();
+			updates.push(this.reportOf(w));
+		}
+		this.polls.save(new Set(reading.sources.filter((x) => x.kind !== "telegram").map((x) => x.id)));
 		this.deps.seenRefs?.save();
 		await this.report(updates);
 		if (this.deps.afterLook) {
@@ -400,7 +411,7 @@ export class ArchReader {
 	/** One Telegram message through the pipeline. Throws Stop when it must wait (then it is not marked read). */
 	private async handle(w: Working, look: ArchLook, interests: readonly string[], seq: number, raw: string, date: number): Promise<void> {
 		const t = readArchText(raw);
-		await this.pipe(w, look, interests, { attemptKey: `${w.source.id}:${seq}`, title: firstLine(t.text), text: t.text, primaryUrl: t.primaryUrl, fetch: true, date, socialScore: 0, links: t.links });
+		await this.pipe(w, look, interests, { attemptKey: `${w.source.id}:${seq}`, title: postTitleOf(t.text, t.primaryUrl), text: t.text, primaryUrl: t.primaryUrl, fetch: true, date, socialScore: 0, links: t.links });
 		this.deps.mentions?.note(t.mentions);
 		w.seenAdd++;
 	}
@@ -439,12 +450,15 @@ export class ArchReader {
 				mem.counted.add(post.id);
 			}
 			mem.warm = true;
-			w.textCursor = res.cursor ?? new Date(this.now()).toISOString();
+			// A feed without dates has no newest time: the start of time, so its next posts (new ids) are read.
+			w.textCursor = res.cursor ?? EPOCH_ISO;
 			return;
 		}
 		const from = isoCursor(w.fromText) ?? 0;
 		const again = revisits(conn.kind) && mem.warm;
-		let posts = res.posts.filter((p) => !mem.handled.has(p.id) && (p.publishedAt > from || again)).sort((a, b) => a.publishedAt - b.publishedAt);
+		// At the cursor's own time too (two posts of one second): the handled ones are known by id. A post without a
+		// date is new when its id is.
+		let posts = res.posts.filter((p) => !mem.handled.has(p.id) && (p.publishedAt === 0 || p.publishedAt >= from || again)).sort((a, b) => a.publishedAt - b.publishedAt);
 		if (capsPerPoll(conn.kind) && posts.length > ARCH_FEED_MAX_PER_POLL) {
 			// A feed that published a lot at once: its newest entries only.
 			for (const old of posts.slice(0, posts.length - ARCH_FEED_MAX_PER_POLL)) this.done(w, mem, old);
@@ -466,11 +480,14 @@ export class ArchReader {
 			this.done(w, mem, post);
 		}
 		// Nothing newer came: the poll's own position (a feed's newest entry may be older than one already read).
-		if (posts.length === 0 && res.cursor !== undefined && (isoCursor(res.cursor) ?? 0) > from) w.textCursor = res.cursor;
+		const polledTo = cursorTime(isoCursor(res.cursor) ?? 0, this.now());
+		if (posts.length === 0 && polledTo > from) w.textCursor = new Date(polledTo).toISOString();
 	}
 
+	/** Moves the cursor to a post's time, never past now + FUTURE_SLACK_MS (a post dated in the future hides nothing). */
 	private moveCursor(w: Working, post: ConnectorPost): void {
-		if (post.publishedAt > (isoCursor(w.textCursor) ?? 0)) w.textCursor = new Date(post.publishedAt).toISOString();
+		const at = cursorTime(post.publishedAt, this.now());
+		if (at > (isoCursor(w.textCursor) ?? 0)) w.textCursor = new Date(at).toISOString();
 	}
 
 	private done(w: Working, mem: SourceMemory, post: ConnectorPost): void {
@@ -487,7 +504,7 @@ export class ArchReader {
 		const text = readArchText(post.title !== undefined && !post.text.startsWith(post.title) ? `${post.title}\n\n${post.text}` : post.text);
 		return {
 			attemptKey: `${w.source.id}:${post.id}`,
-			title: post.title ?? firstLine(text.text),
+			title: post.title ?? postTitleOf(text.text, primaryUrl),
 			text: text.text,
 			primaryUrl,
 			fetch: !own,
@@ -501,7 +518,8 @@ export class ArchReader {
 	/** The article (or the post) and what Jev made of it; undefined when it is left out. */
 	private async weigh(w: Working, p: Post, interests: readonly string[]): Promise<Judged | undefined> {
 		const { text, primaryUrl } = p;
-		if (!this.deps.budget.take()) throw new Stop("budget");
+		// The open networks leave ARCH_TELEGRAM_JEV_RESERVE of each minute's questions to Telegram's sources.
+		if (!this.deps.budget.take(w.source.kind === "telegram" ? 0 : ARCH_TELEGRAM_JEV_RESERVE)) throw new Stop("budget");
 		const key = await this.deps.key();
 		if (key === undefined) {
 			w.readState = "no_ai";
@@ -519,7 +537,7 @@ export class ArchReader {
 				if (!(err instanceof FetchRefused)) throw err;
 			}
 		}
-		const question = archBody({ title, text: body, host: primaryUrl !== undefined ? hostOf(primaryUrl) : "" }, interests, this.deps.isSensitive);
+		const question = archBody({ title, text: body, host: primaryUrl !== undefined ? hostOf(primaryUrl) : "" }, interests);
 		if (question === undefined) {
 			this.deps.log(`architecture: a message of source ${w.source.id} was left out (it looks like a secret)`);
 			return undefined;

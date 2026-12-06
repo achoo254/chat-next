@@ -91,6 +91,8 @@ export function feedPost(item: unknown, actor: string): ConnectorPost | undefine
 export class BlueskyConnector implements Connector {
 	readonly kind = "bluesky_actor" as const;
 	private session: Session | undefined;
+	/** The sign-in or refresh under way: every poll waiting for a session shares it (never two at once). */
+	private signing: Promise<string> | undefined;
 	private limitedTill = 0;
 	private loginRefusedAt = 0;
 
@@ -117,16 +119,17 @@ export class BlueskyConnector implements Connector {
 		if (this.limitedUntil() > 0) throw new ConnectorError("rate_limited", "waiting for the reset");
 		if (this.session?.version !== version) this.session = undefined;
 		const url = `${BLUESKY_SERVICE}/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(target.ref)}&limit=${FEED_LIMIT}&filter=posts_no_replies`;
-		let res = await this.get(url, await this.signedIn(version, signal), signal);
+		const access = await this.signedIn(version, signal);
+		let res = await this.get(url, access, signal);
 		if (this.expired(res)) {
-			res = await this.get(url, await this.renewed(version, signal), signal);
+			res = await this.get(url, await this.renewed(access, version, signal), signal);
 		}
 		this.noteLimit(res);
 		if (res.status < 200 || res.status >= 300) throw statusError(res.status === 400 ? 404 : res.status);
 		const raw = jsonOf(res);
 		if (!isRecord(raw) || !Array.isArray(raw.feed)) throw new ConnectorError("bad_response", "no feed");
 		const posts = raw.feed.map((it) => feedPost(it, target.ref)).filter((p): p is ConnectorPost => p !== undefined);
-		return { posts, cursor: newestIso(posts, cursor) };
+		return { posts, cursor: newestIso(posts, cursor, this.now()) };
 	}
 
 	private get(url: string, access: string, signal: AbortSignal): Promise<GuardedResponse> {
@@ -145,22 +148,36 @@ export class BlueskyConnector implements Connector {
 		throw new ConnectorError("rate_limited", "429");
 	}
 
-	/** The session's access token, signing in when there is none. */
-	private async signedIn(version: number, signal: AbortSignal): Promise<string> {
-		if (this.session !== undefined) return this.session.access;
-		return this.login(version, signal);
+	/** Runs one sign-in or refresh at a time; a poll arriving meanwhile waits for the same one. */
+	private shared(run: () => Promise<string>): Promise<string> {
+		this.signing ??= run().finally(() => {
+			this.signing = undefined;
+		});
+		return this.signing;
 	}
 
-	/** A fresh access token: refreshed, else signed in again. */
-	private async renewed(version: number, signal: AbortSignal): Promise<string> {
-		const refresh = this.session?.refresh;
-		this.session = undefined;
-		if (refresh !== undefined) {
-			const res = await send(this.http, { url: `${BLUESKY_SERVICE}/xrpc/com.atproto.server.refreshSession`, method: "POST", headers: { accept: "application/json", authorization: `Bearer ${refresh}` } }, signal);
-			this.noteLimit(res);
-			if (res.status >= 200 && res.status < 300) return this.keep(res, version);
-		}
-		return this.login(version, signal);
+	/** The session's access token, signing in when there is none. */
+	private async signedIn(version: number, signal: AbortSignal): Promise<string> {
+		if (this.signing !== undefined) return this.signing;
+		if (this.session !== undefined) return this.session.access;
+		return this.shared(() => this.login(version, signal));
+	}
+
+	/** A fresh access token in place of `stale`: refreshed, else signed in again (once, however many polls ask). */
+	private async renewed(stale: string, version: number, signal: AbortSignal): Promise<string> {
+		if (this.signing !== undefined) return this.signing;
+		// Another poll renewed it already.
+		if (this.session !== undefined && this.session.access !== stale) return this.session.access;
+		return this.shared(async () => {
+			const refresh = this.session?.refresh;
+			this.session = undefined;
+			if (refresh !== undefined) {
+				const res = await send(this.http, { url: `${BLUESKY_SERVICE}/xrpc/com.atproto.server.refreshSession`, method: "POST", headers: { accept: "application/json", authorization: `Bearer ${refresh}` } }, signal);
+				this.noteLimit(res);
+				if (res.status >= 200 && res.status < 300) return this.keep(res, version);
+			}
+			return this.login(version, signal);
+		});
 	}
 
 	private async login(version: number, signal: AbortSignal): Promise<string> {

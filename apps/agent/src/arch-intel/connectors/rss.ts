@@ -1,14 +1,15 @@
 /**
  * RSS 2.0 and Atom feeds. The feed is asked for with the ETag and
- * Last-Modified of its last answer (kept in memory: a restart asks once in
- * full), so an unchanged feed costs a 304. The cursor is the publication time
+ * Last-Modified of its last answer whose entries the reader all handled
+ * (commit; kept in memory: a restart asks once in full), so an unchanged feed
+ * costs a 304 and a look stopped midway never hides the rest behind one. The cursor is the publication time
  * of the newest entry (ISO); entries are returned as the feed lists them and
  * the reader keeps the newer ones. Parsed with safe-xml.ts: a feed with a
  * document type declaration is refused, nothing is ever expanded.
  */
-import { type ArchHttp, textOfHtml } from "../arch-fetch.ts";
+import { type ArchHttp, HTML_TEXT_MAX, textOfHtml } from "../arch-fetch.ts";
 import { canonicalUrl } from "../arch-text.ts";
-import { type Connector, ConnectorError, type ConnectorPost, newestIso, type PollResult, type PollTarget, postText, postTitle, send, statusError, timeOf } from "./connector.ts";
+import { type Connector, ConnectorError, type ConnectorPost, newestIso, type PollOptions, type PollResult, type PollTarget, postText, postTitle, send, statusError, timeOf } from "./connector.ts";
 import { childOf, childrenOf, parseXml, textOf, type XmlElement, XmlRefused } from "./safe-xml.ts";
 
 const ACCEPT = "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.5";
@@ -23,8 +24,8 @@ interface Validators {
 
 /** The text of an element that may hold escaped HTML (description, content, summary). */
 function htmlTextOf(el: XmlElement | undefined): string {
-	const raw = textOf(el);
-	return /<[a-z!/][^>]*>/i.test(raw) ? textOfHtml(raw) : raw;
+	const raw = textOf(el).slice(0, HTML_TEXT_MAX);
+	return /<[a-z!/][^<>]{0,2000}>/i.test(raw) ? textOfHtml(raw) : raw;
 }
 
 /** An Atom entry's link: rel alternate (or none), else the first one. */
@@ -81,9 +82,15 @@ export function parseFeed(xml: string, base: string): ConnectorPost[] {
 
 export class RssConnector implements Connector {
 	readonly kind = "rss" as const;
+	/** What the last fully handled poll of each feed answered with. */
 	private readonly validators = new Map<string, Validators>();
+	/** What the last poll answered with, until the reader handled every entry of it (commit). */
+	private readonly pending = new Map<string, Validators>();
 
-	constructor(private readonly http: ArchHttp) {}
+	constructor(
+		private readonly http: ArchHttp,
+		private readonly now: () => number = Date.now,
+	) {}
 
 	missingCredentials(): boolean {
 		return false;
@@ -93,9 +100,17 @@ export class RssConnector implements Connector {
 		return 0;
 	}
 
-	async poll(target: PollTarget, cursor: string | undefined, signal: AbortSignal): Promise<PollResult> {
+	commit(target: PollTarget): void {
+		const next = this.pending.get(target.ref);
+		if (next === undefined) return;
+		this.pending.delete(target.ref);
+		this.validators.set(target.ref, next);
+	}
+
+	async poll(target: PollTarget, cursor: string | undefined, signal: AbortSignal, opts: PollOptions = {}): Promise<PollResult> {
 		const url = target.ref;
-		const known = this.validators.get(url) ?? {};
+		// A sample asks in full; so does a poll whose last answer was not wholly handled (no validator was kept).
+		const known = opts.sample === true ? {} : (this.validators.get(url) ?? {});
 		const headers: Record<string, string> = { accept: ACCEPT };
 		if (known.etag !== undefined) headers["if-none-match"] = known.etag;
 		if (known.lastModified !== undefined) headers["if-modified-since"] = known.lastModified;
@@ -112,7 +127,7 @@ export class RssConnector implements Connector {
 		const next: Validators = {};
 		if (res.headers.etag !== undefined) next.etag = res.headers.etag.slice(0, 200);
 		if (res.headers["last-modified"] !== undefined) next.lastModified = res.headers["last-modified"].slice(0, 100);
-		this.validators.set(url, next);
-		return { posts, cursor: newestIso(posts, cursor) };
+		if (opts.sample !== true) this.pending.set(url, next);
+		return { posts, cursor: newestIso(posts, cursor, this.now()) };
 	}
 }

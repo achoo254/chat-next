@@ -15,7 +15,7 @@
 import { outboundBody } from "../advisor/advisor-outbound.ts";
 import { verdictOf, type Verdict } from "../advisor/advisor-verdict.ts";
 import { type JevAnswer, type JevClientOptions, type WeighBody, weigh } from "../advisor/jev-client.ts";
-import { cut } from "./arch-text.ts";
+import { cut, withLinksAsOrigins, withLinksForSecretCheck } from "./arch-text.ts";
 
 export type ArchKind = "pattern" | "release" | "case_study" | "discussion";
 export const ARCH_KINDS: readonly ArchKind[] = ["pattern", "release", "case_study", "discussion"];
@@ -57,13 +57,26 @@ export interface ArchArticle {
 	host: string;
 }
 
-/** The question for Jev about one article; undefined when the outbound guard refuses it (it looks like it holds a secret). */
-export function archBody(article: ArchArticle, interests: readonly string[], isSensitive: (path: string) => boolean): WeighBody | undefined {
-	const context = JSON.stringify({
-		article: { title: cut(article.title, 300), host: article.host, text: cut(article.text, ARCH_ARTICLE_TO_JEV) },
-		interests: interests.slice(0, ARCH_PROFILE_TO_JEV),
-	});
-	const out = outboundBody({ kind: "decision", question: QUESTION, options: [...OPTIONS], context }, isSensitive);
+/**
+ * Strangers' public posts name their own systems' paths ("/etc/nginx", "CI / CD"), never the owner's: the guard
+ * against naming the owner's sensitive paths does not apply to them. The secret shapes still do, on everything sent.
+ */
+const NOT_THE_OWNERS_PATHS = (): boolean => false;
+
+/**
+ * The question for Jev about one article; undefined when the outbound guard refuses it (it looks like it holds a
+ * secret). Links go as their origin only: a path's slug or id is nothing Jev needs and reads as a random token.
+ */
+export function archBody(article: ArchArticle, interests: readonly string[]): WeighBody | undefined {
+	const contextOf = (links: (text: string) => string) =>
+		JSON.stringify({
+			article: { title: cut(links(article.title), 300), host: article.host, text: cut(links(article.text), ARCH_ARTICLE_TO_JEV) },
+			interests: interests.slice(0, ARCH_PROFILE_TO_JEV),
+		});
+	// Checked with the links' user, password and query kept (a credential there refuses the post), sent with origins only.
+	const checked = outboundBody({ kind: "decision", question: QUESTION, options: [...OPTIONS], context: contextOf(withLinksForSecretCheck) }, NOT_THE_OWNERS_PATHS);
+	if (!checked.ok) return undefined;
+	const out = outboundBody({ kind: "decision", question: QUESTION, options: [...OPTIONS], context: contextOf(withLinksAsOrigins) }, NOT_THE_OWNERS_PATHS);
 	return out.ok ? out.body : undefined;
 }
 
@@ -85,8 +98,8 @@ export function judgeArch(answer: Pick<JevAnswer, "probabilities">): ArchJudgeme
 }
 
 /** A yes/no question about a source, asked by the source scout's Advisor decisions; undefined when the guard refuses it. */
-export function sourceBody(question: string, options: readonly [string, string], context: Record<string, unknown>, isSensitive: (path: string) => boolean): WeighBody | undefined {
-	const out = outboundBody({ kind: "decision", question, options: [...options], context: JSON.stringify(context) }, isSensitive);
+export function sourceBody(question: string, options: readonly [string, string], context: Record<string, unknown>): WeighBody | undefined {
+	const out = outboundBody({ kind: "decision", question, options: [...options], context: JSON.stringify(context) }, NOT_THE_OWNERS_PATHS);
 	return out.ok ? out.body : undefined;
 }
 

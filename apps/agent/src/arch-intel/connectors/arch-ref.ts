@@ -45,7 +45,9 @@ export function archRefOf(kind: ArchSourceKind, raw: string): string | undefined
 			break;
 		case "github_repo":
 			ref = ref.toLowerCase();
-			ok = GITHUB.test(ref);
+			// "." and ".." are no repository name (the API path would step out of the owner). The server's archRef
+			// does not refuse them yet; the machine never proposes or reads one.
+			ok = GITHUB.test(ref) && !/\/\.{1,2}$/.test(ref);
 			break;
 		case "bluesky_actor":
 			ref = ref.replace(/^@/, "").toLowerCase();

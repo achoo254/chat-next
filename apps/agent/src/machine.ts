@@ -539,7 +539,7 @@ export class Machine {
       sampleTitles: async (kind, ref, signal) => {
         const conn = archConnectors.get(kind);
         if (conn === undefined || conn.missingCredentials() || conn.limitedUntil() > 0) return [];
-        return (await conn.poll({ ref }, undefined, signal)).posts.map((p) => p.title ?? p.text);
+        return (await conn.poll({ ref }, undefined, signal, { sample: true })).posts.map((p) => p.title ?? p.text);
       },
       log: this.log,
     });
@@ -556,6 +556,7 @@ export class Machine {
       fetchArticle: (url, opts) => fetchArticle(url, opts),
       mentions: archMentions,
       connectors: archConnectors,
+      dataDir,
       seenRefs: archSeenRefs,
       afterLook: (reading) => this.archDecisions.run(reading),
       log: this.log,

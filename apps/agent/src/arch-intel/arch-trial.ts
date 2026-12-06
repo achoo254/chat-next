@@ -134,7 +134,7 @@ export class ArchDecisions {
 
 	/** Puts one question to Jev; undefined when it cannot be asked now (false: stop the run). */
 	private async ask(id: number, question: string, options: readonly [string, string], context: Record<string, unknown>): Promise<ReturnType<typeof sourceVerdictOf> | false | undefined> {
-		const body = sourceBody(question, options, context, this.deps.isSensitive);
+		const body = sourceBody(question, options, context);
 		if (body === undefined) {
 			this.asked.set(id, this.now());
 			return undefined;
@@ -162,8 +162,8 @@ export class ArchDecisions {
 	/** A trial past its time: dropped when almost nothing was kept, else Jev decides. False: stop the run. */
 	private async trial(s: ArchSource): Promise<boolean> {
 		if (s.state !== "trial" || s.ownerDecided || s.trialSince === undefined || s.readState === "waiting_join") return true;
-		// A Bluesky account that read nothing because the machine has no app password is not judged on that.
-		if (s.kind === "bluesky_actor" && s.seen === 0 && s.readState === "error") return true;
+		// A source that read nothing because the machine has no credential for it is not judged on that.
+		if (s.seen === 0 && s.readState === "error" && s.error === "no_credentials") return true;
 		const days = (this.now() - s.trialSince) / DAY_MS;
 		if (days < ARCH_TRIAL_DAYS || !this.due(s.id, DAY_MS)) return true;
 		const ratio = s.seen > 0 ? s.kept / s.seen : 0;

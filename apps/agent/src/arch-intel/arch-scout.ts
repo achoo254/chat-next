@@ -291,16 +291,18 @@ export class ArchScout {
 			sampled++;
 			let scored: ScoredChannel | undefined;
 			try {
-				const res = await conn.poll({ ref: f.ref }, undefined, this.stopper.signal);
+				const res = await conn.poll({ ref: f.ref }, undefined, this.stopper.signal, { sample: true });
 				const posts = res.posts.slice(0, ARCH_SAMPLE_POSTS).map((p) => ({ date: p.publishedAt, ...(p.title !== undefined ? { title: p.title } : {}), text: p.text, original: p.original }));
 				scored = await this.scorePosts(posts, interests);
 			} catch (err) {
+				// The run stops before this one was judged: it (and the ones after it) keep their count for the next run.
 				if (err instanceof Halt) break;
 				this.deps.log(`architecture: a ${f.kind} candidate could not be sampled (${(err as Error).message.slice(0, 120)})`);
-				continue;
-			} finally {
 				this.forget(open.seenRefs, f);
+				continue;
 			}
+			// Judged (proposed or not): its count starts again.
+			this.forget(open.seenRefs, f);
 			if (scored === undefined || scored.score < ARCH_SCOUT_MIN_SCORE) continue;
 			proposed.push({ kind: f.kind, ref: f.ref, title: f.title, score: scored.score, sampleReason: scored.reason });
 		}
@@ -372,7 +374,7 @@ export class ArchScout {
 		let original = 0;
 		let matched = 0;
 		for (const post of posts) {
-			const body = archBody({ title: post.title ?? firstLine(post.text), text: post.text, host: "" }, interests, this.deps.isSensitive);
+			const body = archBody({ title: post.title ?? firstLine(post.text), text: post.text, host: "" }, interests);
 			if (body === undefined) continue;
 			const judged = await this.weigh(body);
 			if (judged === undefined) continue;

@@ -13,7 +13,7 @@ export type ConnectorSet = ReadonlyMap<ArchSourceKind, Connector>;
 
 export function createConnectors(http: ArchHttp, credentials: CredentialSource, now: () => number = Date.now): ConnectorSet {
 	const list: Connector[] = [
-		new RssConnector(http),
+		new RssConnector(http, now),
 		new HnConnector(http, now),
 		new GitHubReleasesConnector(http, now),
 		new BlueskyConnector(http, credentials, now),

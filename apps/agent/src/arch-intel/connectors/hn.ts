@@ -58,6 +58,6 @@ export class HnConnector implements Connector {
 		const raw = jsonOf(res);
 		if (!isRecord(raw) || !Array.isArray(raw.hits)) throw new ConnectorError("bad_response", "no hits");
 		const posts = raw.hits.map(hitPost).filter((p): p is ConnectorPost => p !== undefined);
-		return { posts, cursor: newestIso(posts, cursor) };
+		return { posts, cursor: newestIso(posts, cursor, this.now()) };
 	}
 }

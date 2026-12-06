@@ -8,6 +8,7 @@
  */
 import type { ArchHttp } from "../arch-fetch.ts";
 import { canonicalUrl } from "../arch-text.ts";
+import { archRefOf } from "./arch-ref.ts";
 import { type Connector, ConnectorError, type ConnectorPost, isRecord, jsonOf, newestIso, num, type PollResult, type PollTarget, postText, postTitle, resetAt, send, statusError, str, timeOf } from "./connector.ts";
 
 export const GITHUB_API = "https://api.github.com";
@@ -47,7 +48,8 @@ export class GitHubReleasesConnector implements Connector {
 
 	async poll(target: PollTarget, cursor: string | undefined, signal: AbortSignal): Promise<PollResult> {
 		if (this.limitedUntil() > 0) throw new ConnectorError("rate_limited", "waiting for the reset");
-		const repo = target.ref;
+		const repo = archRefOf("github_repo", target.ref);
+		if (repo === undefined) throw new ConnectorError("bad_ref");
 		const res = await send(this.http, { url: `${GITHUB_API}/repos/${repo}/releases?per_page=${GITHUB_PER_PAGE}`, headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" } }, signal);
 		const remaining = res.headers["x-ratelimit-remaining"];
 		const reset = resetAt(res.headers["x-ratelimit-reset"], this.now(), false);
@@ -61,6 +63,6 @@ export class GitHubReleasesConnector implements Connector {
 		const raw = jsonOf(res);
 		if (!Array.isArray(raw)) throw new ConnectorError("bad_response", "not a list");
 		const posts = raw.map((r) => releasePost(repo, r)).filter((p): p is ConnectorPost => p !== undefined);
-		return { posts, cursor: newestIso(posts, cursor) };
+		return { posts, cursor: newestIso(posts, cursor, this.now()) };
 	}
 }

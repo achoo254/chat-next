@@ -148,10 +148,17 @@ describe("ArchDecisions: trials", () => {
 		expect(unsure.jev.bodies).toHaveLength(1);
 	});
 
-	test("a Bluesky trial that read nothing for want of the app password is not dropped", async () => {
+	test("a trial that read nothing for want of a credential is not dropped; one that failed otherwise is", async () => {
 		const s = setup(FOLLOW_SURE);
-		await s.decisions.run(s.reading({ sources: [trial(1, 0, 0, 20, { kind: "bluesky_actor", ref: "writer.example.com", readState: "error" })] }));
-		expect(s.server.decisions).toEqual([]);
+		await s.decisions.run(
+			s.reading({
+				sources: [
+					trial(1, 0, 0, 20, { kind: "bluesky_actor", ref: "writer.example.com", readState: "error", error: "no_credentials" }),
+					trial(2, 0, 0, 20, { kind: "rss", ref: "https://gone.example.com/feed", readState: "error", error: "not_found" }),
+				],
+			}),
+		);
+		expect(s.server.decisions.map((d) => [d.id, d.decision])).toEqual([[2, "drop"]]);
 	});
 
 	test("a young trial, one waiting to join, and one the owner decided on are left", async () => {

@@ -130,7 +130,7 @@ export class FakeArchServer {
 }
 
 export function telegramSource(id: number, chatId: number | undefined, over: Partial<ArchSource> = {}): ArchSource {
-	return { id, kind: "telegram", ref: `channel${id}`, title: `Channel ${id}`, state: "active", chatId, cursor: undefined, hiddenFromAi: false, readState: undefined, trialSince: undefined, seen: 0, kept: 0, ownerDecided: false, ...over };
+	return { id, kind: "telegram", ref: `channel${id}`, title: `Channel ${id}`, state: "active", chatId, cursor: undefined, hiddenFromAi: false, readState: undefined, error: undefined, trialSince: undefined, seen: 0, kept: 0, ownerDecided: false, ...over };
 }
 
 type Msg = { seq: number; text: string; forward?: string };

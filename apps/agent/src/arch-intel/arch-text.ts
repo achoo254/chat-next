@@ -160,6 +160,107 @@ export function firstLine(text: string, max = 160): string {
 	return "";
 }
 
+/** Emoji, their joiners and variation selectors. */
+const EMOJI = /\p{Extended_Pictographic}|\u{FE0F}|\u{200D}|\u{20E3}/gu;
+/** A greeting or a wish that opens a line (English or Vietnamese). */
+const GREETING = /^(?:good\s+(?:morning|afternoon|evening|night|day)|morning|hello|hi|hey|gm|greetings|happy\s+(?:new\s+year|lunar\s+new\s+year|holidays|holiday|weekend|friday|monday|birthday|thanksgiving|easter|halloween)|merry\s+christmas|xin\s+chào|chào(?:\s+buổi\s+(?:sáng|chiều|tối))?)(?=\s|$)/iu;
+/** Whom a greeting may be addressed to, and nothing else: "Good morning people", "Chào cả nhà". */
+const ADDRESSEE = /^(?:(?:my\s+)?(?:people|everyone|everybody|all|y'?all|folks|friends|guys|team|devs|engineers|fam|world)|mọi\s+người|cả\s+nhà|anh\s+em|các\s+bạn|ae)?$/iu;
+
+/**
+ * Whether a line is chatter rather than a title: no letters or digits at all (emoji, punctuation), or a greeting
+ * or wish followed by at most whom it greets ("Good morning people 👋", "Happy new year 🥳"; not "Hello world in
+ * Rust", not "Morning standups considered harmful").
+ */
+export function isChatterLine(line: string): boolean {
+	const plain = withoutLinks(line)
+		.replace(EMOJI, " ")
+		.replace(/[^\p{L}\p{N}'\s]/gu, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+	if (!/[\p{L}\p{N}]/u.test(plain)) return true;
+	const m = GREETING.exec(plain);
+	return m !== null && ADDRESSEE.test(plain.slice(m[0].length).trim());
+}
+
+/** A line as a title: links and emoji out, spaces folded, leading and trailing punctuation of a lead-in (":", "→", "-") trimmed. */
+function titleLine(line: string): string {
+	return withoutLinks(line)
+		.replace(EMOJI, " ")
+		.replace(/\s+/g, " ")
+		.replace(/^[\s\-–—:>»→|•*]+|[\s\-–—:>»→|•*]+$/gu, "")
+		.trim();
+}
+
+/** Words of a URL's last path segment (`/how-we-cut-latency-36adddb349cc` → "How we cut latency"); "" when it has none. */
+export function slugTitle(url: string): string {
+	let segment: string;
+	try {
+		segment = decodeURIComponent(new URL(url).pathname.split("/").filter((p) => p !== "").at(-1) ?? "");
+	} catch {
+		return "";
+	}
+	const words = segment
+		.replace(/\.(html?|php|aspx?)$/i, "")
+		.replace(/[-_]+[0-9a-f]{8,}$/i, "")
+		.replace(/[-_+]+/g, " ")
+		.trim();
+	if (words.split(" ").length < 2 || !/\p{L}{2}/u.test(words)) return "";
+	return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
+
+/**
+ * The title of a post whose article gave none (it could not be fetched): with a primary link, the words before
+ * that link on its line, else the nearest line above it that is not chatter (a greeting, emoji); else the first
+ * line that is not chatter; else the words of the link's path. At most `max` characters.
+ */
+export function postTitleOf(text: string, primaryUrl: string | undefined, max = 200): string {
+	const lines = text.split("\n");
+	if (primaryUrl !== undefined) {
+		const at = lines.findIndex((l) => linksOf(l).includes(primaryUrl));
+		if (at >= 0) {
+			const line = lines[at] ?? "";
+			const m = [...line.matchAll(URL_RE)].find((u) => canonicalUrl(u[0]) === primaryUrl);
+			const before = m?.index !== undefined ? line.slice(0, m.index) : "";
+			if (!isChatterLine(before) && titleLine(before) !== "") return cut(titleLine(before), max);
+			for (let k = at - 1; k >= 0; k--) {
+				const above = lines[k] ?? "";
+				if (!isChatterLine(above)) return cut(titleLine(above), max);
+			}
+		}
+	}
+	for (const line of lines) if (!isChatterLine(line)) return cut(titleLine(line), max);
+	return primaryUrl !== undefined ? cut(slugTitle(primaryUrl), max) : "";
+}
+
+/** A text with every link cut to its origin (`https://host`): paths and queries say nothing Jev needs, and a long slug or id in one reads as a random token. */
+export function withLinksAsOrigins(text: string): string {
+	return text.replace(URL_RE, (raw) => {
+		try {
+			const u = new URL(raw);
+			return `${u.protocol}//${u.host.toLowerCase()}`;
+		} catch {
+			return " ";
+		}
+	});
+}
+
+/**
+ * A text with every link cut to what may hold a secret: its user and password, host and query, without its path
+ * (a slug or an id there is no secret, but a long mixed-case one reads as a random token). For the secret check.
+ */
+export function withLinksForSecretCheck(text: string): string {
+	return text.replace(URL_RE, (raw) => {
+		try {
+			const u = new URL(raw);
+			const user = u.username !== "" || u.password !== "" ? `${u.username}:${u.password}@` : "";
+			return `${u.protocol}//${user}${u.host}${u.search}`;
+		} catch {
+			return raw;
+		}
+	});
+}
+
 /** One message as the reader needs it. */
 export interface ArchText {
 	/** Cleaned, cut to ARCH_TEXT_MAX. */

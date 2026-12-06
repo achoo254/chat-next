@@ -62,9 +62,16 @@ describe("RSS and Atom", () => {
 		const first = await rss.poll({ ref: "https://blog.example.com/feed.xml" }, undefined, signal);
 		expect(first.posts).toHaveLength(2);
 		expect(first.cursor).toBe("2026-12-02T10:00:00.000Z");
+		// Not committed yet (the reader had not handled every entry): asked in full again.
+		await rss.poll({ ref: "https://blog.example.com/feed.xml" }, first.cursor, signal);
+		expect(requests[1]?.headers?.["if-none-match"]).toBeUndefined();
+		rss.commit({ ref: "https://blog.example.com/feed.xml" });
 		const again = await rss.poll({ ref: "https://blog.example.com/feed.xml" }, first.cursor, signal);
 		expect(again).toEqual({ posts: [], cursor: first.cursor });
-		expect(requests[1]?.headers).toMatchObject({ "if-none-match": '"v1"', "if-modified-since": "Wed, 02 Dec 2026 10:00:00 GMT" });
+		expect(requests[2]?.headers).toMatchObject({ "if-none-match": '"v1"', "if-modified-since": "Wed, 02 Dec 2026 10:00:00 GMT" });
+		// A sample never asks conditionally.
+		await rss.poll({ ref: "https://blog.example.com/feed.xml" }, undefined, signal, { sample: true });
+		expect(requests[3]?.headers?.["if-none-match"]).toBeUndefined();
 	});
 
 	test("a feed with a DOCTYPE and an HTTP error are short codes", async () => {
@@ -140,6 +147,10 @@ describe("GitHub releases", () => {
 		expect(await codeOf(gh.poll({ ref: "example/other" }, undefined, signal))).toBe("rate_limited");
 		expect(requests).toHaveLength(2);
 		expect(await codeOf(new GitHubReleasesConnector(fakeHttp(() => ({ status: 404 })).http).poll({ ref: "example/gone" }, undefined, signal))).toBe("not_found");
+		// "." and ".." are no repository: nothing is asked.
+		const dots = fakeHttp(() => ({ body: "[]" }));
+		expect(await codeOf(new GitHubReleasesConnector(dots.http).poll({ ref: "example/.." }, undefined, signal))).toBe("bad_ref");
+		expect(dots.requests).toEqual([]);
 	});
 });
 
@@ -244,6 +255,14 @@ describe("Bluesky", () => {
 		expect(refused.requests).toHaveLength(2);
 	});
 
+	test("polls at once share one sign-in", async () => {
+		const { http, requests } = fakeHttp((req) => (req.url.endsWith("createSession") ? { body: JSON.stringify({ accessJwt: "a", refreshJwt: "r" }) } : { body: JSON.stringify({ feed: [] }) }));
+		const bsky = new BlueskyConnector(http, creds(1000));
+		await Promise.all([bsky.poll({ ref: "one.example.com" }, undefined, signal), bsky.poll({ ref: "two.example.com" }, undefined, signal), bsky.poll({ ref: "three.example.com" }, undefined, signal)]);
+		expect(requests.filter((r) => r.url.endsWith("createSession"))).toHaveLength(1);
+		expect(requests.filter((r) => r.url.includes("getAuthorFeed"))).toHaveLength(3);
+	});
+
 	test("429: nothing is asked until Bluesky's reset", async () => {
 		const now = Date.UTC(2026, 11, 5);
 		const { http, requests } = fakeHttp((req) =>
@@ -266,7 +285,7 @@ describe("Reddit (public feed)", () => {
 	test("reads the day's top feed: the shared link when it leaves Reddit, else the permalink; 10 posts at most; social score 0", async () => {
 		const entries = Array.from({ length: 12 }, (_, i) => redditEntry(i, i === 0 ? "https://eng.example.com/cache-stampede" : undefined)).join("");
 		const { http, requests } = fakeHttp(() => ({ body: `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>top</title>${entries}</feed>`, contentType: "application/atom+xml" }));
-		const res = await new RedditConnector(http).poll({ ref: "example" }, undefined, signal);
+		const res = await new RedditConnector(http, () => Date.UTC(2026, 11, 10)).poll({ ref: "example" }, undefined, signal);
 		expect(res.posts).toHaveLength(REDDIT_MAX_POSTS);
 		expect(res.posts[0]).toMatchObject({ id: "t3_abc0", url: "https://eng.example.com/cache-stampede", title: "Post 0", socialScore: 0, links: ["https://www.reddit.com/r/example/comments/abc0/post_0"] });
 		expect(res.posts[0]?.text).toContain("Body 0 about caching");
