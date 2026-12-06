@@ -33,6 +33,8 @@ export const kbPaths = {
 	sources: () => paths.kb("/sources"),
 	/** «Tin tình báo»; the hot security news push opens it (server push.IntelHotPath). `item` scrolls to that piece of news. */
 	intel: (item?: number) => paths.kb(item === undefined ? "/intel" : `/intel?item=${item}`),
+	/** «Tin kiến trúc», the full list behind the «Kiến trúc» dashboard. `item` scrolls to that piece of news. */
+	architecture: (item?: number) => paths.kb(item === undefined ? "/architecture" : `/architecture?item=${item}`),
 };
 
 /**
@@ -62,6 +64,8 @@ export type KbView =
 	| { readonly page: "drafts" }
 	| { readonly page: "sources" }
 	| { readonly page: "intel" }
+	/** The item to bring into view is read from ?item=. */
+	| { readonly page: "architecture" }
 	| { readonly page: "source"; readonly chatId: number; readonly seq: number };
 
 /** Documents and collections keep the UUIDs of the previous knowledge base. */
@@ -78,6 +82,7 @@ const KB_PAGES = {
 	drafts: "drafts",
 	sources: "sources",
 	intel: "intel",
+	architecture: "architecture",
 } as const;
 const POSITIVE_ID = /^[1-9][0-9]{0,15}$/;
 

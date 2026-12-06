@@ -14,13 +14,6 @@
 .intel-stranger { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--c-warning) 35%, var(--c-border-subtle)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--c-warning) 8%, var(--c-surface)); color: var(--c-warning-text); }
 .intel-ranks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 
-.intel-bar-hit { fill: transparent; }
-.intel-bar:hover .intel-bar-hit { fill: var(--c-surface-subtle); }
-.intel-bar-own { fill: var(--c-primary-solid); }
-.intel-bar-trend { fill: var(--c-text-muted); opacity: 0.55; }
-.intel-key { display: inline-block; width: 12px; height: 12px; border-radius: 2px; background: var(--c-primary-solid); }
-.intel-key.trend { margin-left: var(--space-2); background: var(--c-text-muted); opacity: 0.55; }
-
 .intel-rank { display: grid; gap: var(--space-1); margin: 0; padding: 0 0 0 var(--space-5); font-size: 0.875rem; }
 .intel-rank li { display: flex; align-items: baseline; gap: var(--space-2); }
 .intel-rank-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }

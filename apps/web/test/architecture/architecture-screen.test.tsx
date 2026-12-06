@@ -1,12 +1,13 @@
 // «Kiến trúc» on the real app and client core: the rail entry right under
-// «Tình báo» with its unread badge, the news list (plain text, one link to the
-// original article opening a new tab), reading by opening and all at once,
-// the kind and unread filters, the pattern notes tab, and nothing of it while
-// Knowledge is off. The news calls are replaced by a fake behind the one
-// module that holds them.
+// «Tình báo» with its unread badge, the dashboard (figures, chart, ranks, the
+// items several sources posted, an item opening its row in Knowledge), the
+// full list in Knowledge › Tin kiến trúc (plain text, one link to the original
+// article opening a new tab, reading by opening and all at once, the kind and
+// unread filters), and nothing of it while Knowledge is off. The news calls
+// are replaced by a fake behind the one module that holds them.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { KbArchSourceKind } from "@achoo254/chat-proto/kb";
+import { KbArchSourceKind, KbArchSourceState } from "@achoo254/chat-proto/kb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemorySqlFactory } from "../../../../packages/core/test/support/node-sql.ts";
 import { App } from "../../src/app.tsx";
@@ -131,11 +132,56 @@ describe("the «Kiến trúc» rail entry", () => {
 	});
 });
 
-describe("the «Kiến trúc» screen", () => {
+describe("the «Kiến trúc» dashboard", () => {
+	it("sums the news of 30 days with the sources, and an item opens its row in Knowledge › Tin kiến trúc", async () => {
+		arch.items = [
+			...sample().map((i) => (i.id === 3 ? { ...i, sourceIds: [11, 12] } : i)),
+			item({ id: 0 + 4, title: "Too old", lastSeenAt: FAKE_NOW - 40 * 86_400, firstSeenAt: FAKE_NOW - 40 * 86_400 }),
+		].sort((a, b) => b.id - a.id);
+		open("/architecture", (kb) => {
+			kb.archSources = [
+				{ id: 11n, kind: KbArchSourceKind.TELEGRAM, ref: "arch_channel", title: "Arch channel", state: KbArchSourceState.TRIAL },
+				{ id: 12n, kind: KbArchSourceKind.REDDIT_SUB, ref: "golang", state: KbArchSourceState.ACTIVE },
+				{ id: 13n, kind: KbArchSourceKind.TELEGRAM, ref: "maybe", state: KbArchSourceState.CANDIDATE },
+			];
+		});
+		const figures = await screen.findByRole("region", { name: "Số liệu chính" }, LONG);
+		expect(figures.textContent).toContain("Tổng tin 30 ngày3");
+		expect(figures.textContent).toContain("2 tin chờ đọc");
+		expect(figures.textContent).toContain("1/3 tin có từ 2 nguồn trở lên");
+		await waitFor(() => expect(figures.textContent).toContain("1 đang thử · 1 ứng viên chờ Cố vấn"), LONG);
+		expect(screen.getByRole("img", { name: /Số tin kiến trúc mỗi ngày/ })).toBeTruthy();
+		const sources = screen.getByRole("region", { name: "Nguồn mang nhiều tin nhất" });
+		expect(sources.textContent).toContain("Arch channel");
+		expect(sources.textContent).toContain("r/golang");
+		expect(screen.getByRole("region", { name: "Trang bài gốc nhiều nhất" }).textContent).toContain("blog.cloudflare.example");
+		expect(screen.queryByText("Too old")).toBeNull();
+		// Strangers' titles are buttons, never links.
+		const multi = screen.getByRole("region", { name: "Nhiều nguồn cùng đăng" });
+		expect(within(multi).queryByRole("link")).toBeNull();
+		expect(screen.getByRole("link", { name: "Xem tất cả tin" }).getAttribute("href")).toBe("/kb/architecture");
+
+		await userEvent.click(within(multi).getByRole("button", { name: new RegExp(CODE_MODE) }));
+		await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/kb/architecture?item=3"), LONG);
+		const row = await waitFor(() => {
+			const el = document.getElementById("kb-arch-3");
+			if (el === null) throw new Error("no row yet");
+			return el;
+		}, LONG);
+		await waitFor(() => expect(row.dataset.wanted).toBe("true"), LONG);
+	});
+
+	it("says how to start when there is no news", async () => {
+		open("/architecture");
+		expect(await screen.findByText(/Chưa có tin nào\. Chọn máy đọc ở Knowledge › Nguồn dữ liệu › Nguồn kiến trúc/, {}, LONG)).toBeTruthy();
+	});
+});
+
+describe("Knowledge › Tin kiến trúc", () => {
 	it("lists the news as plain text with one safe link to the original article, read on opening", async () => {
 		arch.items = sample();
-		open("/architecture");
-		const list = await screen.findByRole("list", { name: "Tin" }, LONG);
+		open("/kb/architecture");
+		const list = await screen.findByRole("list", { name: "Tin kiến trúc" }, LONG);
 		expect(arch.calls).toContain("list:any:false:0");
 		const rows = within(list).getAllByRole("listitem");
 		expect(rows).toHaveLength(3);
@@ -164,14 +210,14 @@ describe("the «Kiến trúc» screen", () => {
 
 	it("shows the community score only when there is one, and the kinds of the item's sources", async () => {
 		arch.items = [item({ id: 2, title: "Loved", socialScore: 245, sourceIds: [11, 12, 13] }), item({ id: 1, title: "Quiet", socialScore: 0, sourceIds: [99] })];
-		open("/architecture", (kb) => {
+		open("/kb/architecture", (kb) => {
 			kb.archSources = [
 				{ id: 11n, kind: KbArchSourceKind.REDDIT_SUB, ref: "golang" },
 				{ id: 12n, kind: KbArchSourceKind.TELEGRAM, ref: "arch_channel" },
 				{ id: 13n, kind: KbArchSourceKind.REDDIT_SUB, ref: "experienceddevs" },
 			];
 		});
-		const list = await screen.findByRole("list", { name: "Tin" }, LONG);
+		const list = await screen.findByRole("list", { name: "Tin kiến trúc" }, LONG);
 		const [loved, quiet] = within(list).getAllByRole("listitem") as [HTMLElement, HTMLElement];
 		const score = within(loved).getByText("▲ 245");
 		expect(score.getAttribute("title")).toContain("Điểm cộng đồng");
@@ -184,31 +230,26 @@ describe("the «Kiến trúc» screen", () => {
 
 	it("filters by kind and unread, and marks everything read", async () => {
 		arch.items = sample();
-		open("/architecture");
-		await screen.findByRole("list", { name: "Tin" }, LONG);
+		open("/kb/architecture");
+		await screen.findByRole("list", { name: "Tin kiến trúc" }, LONG);
 		const user = userEvent.setup();
 		await user.selectOptions(screen.getByRole("combobox", { name: "Loại tin" }), "release");
 		await waitFor(() => expect(arch.calls).toContain("list:release:false:0"), LONG);
-		await waitFor(() => expect(within(screen.getByRole("list", { name: "Tin" })).getAllByRole("listitem")).toHaveLength(1), LONG);
+		await waitFor(() => expect(within(screen.getByRole("list", { name: "Tin kiến trúc" })).getAllByRole("listitem")).toHaveLength(1), LONG);
 		await user.selectOptions(screen.getByRole("combobox", { name: "Loại tin" }), "");
 		await user.click(screen.getByRole("checkbox", { name: "Chỉ tin chưa đọc" }));
 		await waitFor(() => expect(arch.calls).toContain("list:any:true:0"), LONG);
-		await waitFor(() => expect(within(screen.getByRole("list", { name: "Tin" })).getAllByRole("listitem")).toHaveLength(2), LONG);
+		await waitFor(() => expect(within(screen.getByRole("list", { name: "Tin kiến trúc" })).getAllByRole("listitem")).toHaveLength(2), LONG);
 
 		await user.click(screen.getByRole("button", { name: "Đánh dấu đã đọc hết" }));
 		await waitFor(() => expect(arch.calls).toContain("readAll"), LONG);
 		expect(await screen.findByText("Không có tin nào khớp bộ lọc.", {}, LONG)).toBeTruthy();
 	});
 
-	it("says how to start when there is no news, and that pattern notes come later", async () => {
-		open("/architecture");
-		expect(await screen.findByText(/Chưa có tin nào\. Chọn máy đọc ở Knowledge › Nguồn dữ liệu › Nguồn kiến trúc/, {}, LONG)).toBeTruthy();
-		await userEvent.click(screen.getByRole("tab", { name: "Ghi chú mẫu" }));
-		expect(await screen.findByText(/sẽ có ở đợt giao sau/, {}, LONG)).toBeTruthy();
-		expect(screen.getByRole("tab", { name: "Ghi chú mẫu" }).getAttribute("aria-selected")).toBe("true");
-	});
+});
 
-	it("shows nothing of it while Knowledge is off for the user", async () => {
+describe("«Kiến trúc» while Knowledge is off", () => {
+	it("shows nothing of it", async () => {
 		arch.disabled = true;
 		const fixture = open("/architecture");
 		await waitFor(() => expect(window.location.pathname).toBe("/"), LONG);

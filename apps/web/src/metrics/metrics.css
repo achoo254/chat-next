@@ -201,3 +201,17 @@ dialog.modal.mb-add[open] { display: flex; flex-direction: column; height: min(7
 .mb-hub-state p { margin: 0; }
 .mb-manage-sources { align-self: center; margin-left: auto; padding: 0 var(--space-2); font-size: 0.8125rem; white-space: nowrap; }
 .mb-bottom-link { display: grid; place-items: center; min-height: 52px; color: var(--c-text-muted); font-size: 0.75rem; text-decoration: none; }
+
+/* Stacked bars per day (stacked-day-chart.tsx), for «Tình báo» and «Kiến trúc»: the series take these colours bottom up. */
+.mb-stack-hit { fill: transparent; }
+.mb-stack:hover .mb-stack-hit { fill: var(--c-surface-subtle); }
+.mb-stack-legend { display: inline-flex; align-items: center; gap: var(--space-1); margin-right: var(--space-2); }
+.mb-stack-key { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+.mb-stack-bar.s0 { fill: var(--c-primary-solid); }
+.mb-stack-key.s0 { background: var(--c-primary-solid); }
+.mb-stack-bar.s1 { fill: var(--c-text-muted); opacity: 0.55; }
+.mb-stack-key.s1 { background: var(--c-text-muted); opacity: 0.55; }
+.mb-stack-bar.s2 { fill: var(--c-success); }
+.mb-stack-key.s2 { background: var(--c-success); }
+.mb-stack-bar.s3 { fill: var(--c-warning); }
+.mb-stack-key.s3 { background: var(--c-warning); }
