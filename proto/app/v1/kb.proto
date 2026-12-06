@@ -910,11 +910,13 @@ message ListKbMemorySyncMachinesResponse {
 }
 
 // HOT: about the user's own names, sourced, score 90 or more. DIGEST: the
-// rest kept (score 60 or more).
+// rest of score 60 or more. LOW: below 60, kept because the owner chose the
+// groups.
 enum KbIntelBand {
   KB_INTEL_BAND_UNSPECIFIED = 0;
   KB_INTEL_BAND_HOT = 1;
   KB_INTEL_BAND_DIGEST = 2;
+  KB_INTEL_BAND_LOW = 3;
 }
 
 // OWN: about the user's own names; TREND: general.

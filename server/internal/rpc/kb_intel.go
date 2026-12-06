@@ -13,7 +13,7 @@ import (
 // so another user's item is kb_not_found like one that does not exist.
 
 var (
-	kbIntelBands = map[string]appv1.KbIntelBand{kb.IntelHot: appv1.KbIntelBand_KB_INTEL_BAND_HOT, kb.IntelDigest: appv1.KbIntelBand_KB_INTEL_BAND_DIGEST}
+	kbIntelBands = map[string]appv1.KbIntelBand{kb.IntelHot: appv1.KbIntelBand_KB_INTEL_BAND_HOT, kb.IntelDigest: appv1.KbIntelBand_KB_INTEL_BAND_DIGEST, kb.IntelLow: appv1.KbIntelBand_KB_INTEL_BAND_LOW}
 	kbIntelCats  = map[string]appv1.KbIntelCategory{
 		kb.IntelOwn: appv1.KbIntelCategory_KB_INTEL_CATEGORY_OWN, kb.IntelTrend: appv1.KbIntelCategory_KB_INTEL_CATEGORY_TREND,
 	}
@@ -32,6 +32,8 @@ func kbIntelBand(b appv1.KbIntelBand) (string, error) {
 		return kb.IntelHot, nil
 	case appv1.KbIntelBand_KB_INTEL_BAND_DIGEST:
 		return kb.IntelDigest, nil
+	case appv1.KbIntelBand_KB_INTEL_BAND_LOW:
+		return kb.IntelLow, nil
 	}
 	return "", fmt.Errorf("%w: unknown band", kb.ErrInvalid)
 }

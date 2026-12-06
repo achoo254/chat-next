@@ -72,8 +72,8 @@ func TestIntelBandOf(t *testing.T) {
 		score           float64
 		want            string
 	}{
-		{IntelOwn, IntelSourced, 0.59, ""},
-		{IntelTrend, IntelSourced, 0.59, ""},
+		{IntelOwn, IntelSourced, 0.59, IntelLow},
+		{IntelTrend, IntelSourced, 0, IntelLow},
 		{IntelTrend, IntelSourced, 0.6, IntelDigest},
 		{IntelTrend, IntelSourced, 0.95, IntelDigest},
 		{IntelOwn, IntelUnverified, 0.95, IntelDigest},
@@ -97,21 +97,25 @@ func TestIntelAddBandsAndUpsert(t *testing.T) {
 		f.intelItem("key-unver-1", IntelOwn, IntelUnverified, 0.95, time.Hour),
 		f.intelItem("key-hot-001", IntelOwn, IntelSourced, 0.9, time.Hour),
 	)
-	if res.Kept != 3 || res.Rejected != 1 || res.Hot != 1 {
+	if res.Kept != 4 || res.Rejected != 0 || res.Hot != 1 {
 		t.Fatalf("result %+v", res)
 	}
+	low, err := f.svc.ListIntel(ctx, me, IntelFilter{Band: IntelLow})
+	if err != nil || len(low) != 1 || low[0].Score != 59 {
+		t.Fatalf("low %+v %v", low, err)
+	}
 	items, err := f.svc.ListIntel(ctx, me, IntelFilter{})
-	if err != nil || len(items) != 3 {
+	if err != nil || len(items) != 4 {
 		t.Fatalf("list %+v %v", items, err)
 	}
 	bands := map[string]int{}
 	for _, it := range items {
 		bands[it.Band]++
-		if it.Unreadable || !strings.Contains(it.Text, "Lỗ hổng") || it.Score < 90 {
+		if it.Unreadable || !strings.Contains(it.Text, "Lỗ hổng") || (it.Band != IntelLow && it.Score < 90) {
 			t.Fatalf("item %+v", it)
 		}
 	}
-	if bands[IntelHot] != 1 || bands[IntelDigest] != 2 {
+	if bands[IntelHot] != 1 || bands[IntelDigest] != 2 || bands[IntelLow] != 1 {
 		t.Fatalf("bands %v", bands)
 	}
 	// The text is sealed at rest.
@@ -132,7 +136,7 @@ func TestIntelAddBandsAndUpsert(t *testing.T) {
 	if push.count() != 1 {
 		t.Fatal("an announced hot item was pushed again")
 	}
-	if n := f.count(`SELECT count(*) FROM kb.intel_items WHERE owner_id = $1`, f.owner); n != 3 {
+	if n := f.count(`SELECT count(*) FROM kb.intel_items WHERE owner_id = $1`, f.owner); n != 4 {
 		t.Fatalf("%d rows after the upsert", n)
 	}
 	if n := f.count(`SELECT count(*) FROM kb.intel_items WHERE item_key = 'key-trend-1' AND chat_count = 3 AND score = 70`); n != 1 {

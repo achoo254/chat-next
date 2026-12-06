@@ -85,7 +85,7 @@ type intelAddInput struct {
 }
 
 type intelListInput struct {
-	Band       string `json:"band,omitempty" jsonschema:"hot or digest; omit for both"`
+	Band       string `json:"band,omitempty" jsonschema:"hot, digest or low; omit for all"`
 	Category   string `json:"category,omitempty" jsonschema:"own or trend; omit for both"`
 	UnreadOnly bool   `json:"unread_only,omitempty" jsonschema:"only the items the owner has not read"`
 	Since      string `json:"since,omitempty" jsonschema:"YYYY-MM-DD (Vietnam time): last mentioned on or after this day"`
@@ -127,7 +127,7 @@ func addKBIntelAddItems(s *mcp.Server, t *toolset) {
 	addTool(s, t, &mcp.Tool{Name: "kb_intel_add_items", Title: "Hand over security news",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: ptr(false), IdempotentHint: true, OpenWorldHint: ptr(false)},
 		Description: "For the owner's own machine only (tunelo's security news reader), never for an AI session: keeps pieces of security news it read in the owner's groups and judged relevant. Up to 20 items; an item sent again with the same key updates it. " +
-			"The server decides the band itself: below score 0.6 nothing is kept, only a sourced item about the owner's own names with score 0.9 or more is hot, everything else is for the digest. " +
+			"The server decides the band itself: only a sourced item about the owner's own names with score 0.9 or more is hot, the rest of score 0.6 or more is for the digest, below that it is kept as low (the owner chose the groups, so every message is kept). " +
 			"Texts are plain, defanged text; they are never shown as links."},
 		kbRun(t, true, func(ctx context.Context, v kb.Viewer, in intelAddInput) (any, error) {
 			opID, err := kbOpID(in.OpID)
@@ -166,7 +166,7 @@ func intelDay(value, field string) (*time.Time, error) {
 
 func addKBIntelList(s *mcp.Server, t *toolset) {
 	addTool(s, t, &mcp.Tool{Name: "kb_intel_list", Title: "List security news", Annotations: readOnly,
-		Description: "The security news the owner's machine kept (most recently mentioned first): band (hot or digest), category (own: about the owner's own names; trend: general), trust (unverified or sourced), score 0 to 1, cleaned text, CVE ids, named entities, hosts of links, how many groups mentioned it, first and last seen. " +
+		Description: "The security news the owner's machine kept (most recently mentioned first): band (hot, digest or low), category (own: about the owner's own names; trend: general), trust (unverified or sourced), score 0 to 1, cleaned text, CVE ids, named entities, hosts of links, how many groups mentioned it, first and last seen. " +
 			"Filters: band, category, unread_only, since and until (YYYY-MM-DD, Vietnam time, by the day it was last mentioned), limit (default 10, at most 30). Reading does not mark anything read. " + intelDataNotice},
 		kbRun(t, false, func(ctx context.Context, v kb.Viewer, in intelListInput) (any, error) {
 			if in.Limit < 0 || in.Limit > intelListMax {

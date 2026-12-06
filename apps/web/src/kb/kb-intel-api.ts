@@ -12,7 +12,7 @@ import { KbIntelBand, KbIntelCategory, KbIntelTrust, KbService, type KbIntelItem
 import { newOpId } from "./kb-api.ts";
 import { kbError } from "./kb-client.ts";
 
-export type KbIntelBandName = "hot" | "digest";
+export type KbIntelBandName = "hot" | "digest" | "low";
 export type KbIntelCategoryName = "own" | "trend";
 export type KbIntelTrustName = "unverified" | "sourced";
 
@@ -61,7 +61,7 @@ export interface KbIntelApi {
 
 // The enums are read inside functions only, never when the module loads.
 function bandOf(band: KbIntelBand): KbIntelBandName | null {
-	return band === KbIntelBand.HOT ? "hot" : band === KbIntelBand.DIGEST ? "digest" : null;
+	return band === KbIntelBand.HOT ? "hot" : band === KbIntelBand.DIGEST ? "digest" : band === KbIntelBand.LOW ? "low" : null;
 }
 
 function categoryOf(category: KbIntelCategory): KbIntelCategoryName | null {
@@ -73,7 +73,7 @@ function trustOf(trust: KbIntelTrust): KbIntelTrustName | null {
 }
 
 function wireBand(band: KbIntelBandName | null): KbIntelBand {
-	return band === "hot" ? KbIntelBand.HOT : band === "digest" ? KbIntelBand.DIGEST : KbIntelBand.UNSPECIFIED;
+	return band === "hot" ? KbIntelBand.HOT : band === "digest" ? KbIntelBand.DIGEST : band === "low" ? KbIntelBand.LOW : KbIntelBand.UNSPECIFIED;
 }
 
 function wireCategory(category: KbIntelCategoryName | null): KbIntelCategory {
@@ -105,9 +105,9 @@ function toItem(w: WireItem): KbIntelItem {
 	};
 }
 
-/** Hot items first; within a band, the most recently mentioned first. */
+/** Hot items first, low ones last; within a band, the most recently mentioned first. */
 export function sortIntel(items: readonly KbIntelItem[]): KbIntelItem[] {
-	const rank = (item: KbIntelItem) => (item.band === "hot" ? 0 : 1);
+	const rank = (item: KbIntelItem) => (item.band === "hot" ? 0 : item.band === "low" ? 2 : 1);
 	return [...items].sort((a, b) => rank(a) - rank(b) || b.lastSeenAt - a.lastSeenAt || b.id - a.id);
 }
 

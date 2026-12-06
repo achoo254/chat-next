@@ -100,7 +100,7 @@ function strings(value: unknown): string[] {
 
 function parseItem(raw: unknown): IntelItem | undefined {
 	if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.text !== "string") return undefined;
-	const band = raw.band === "hot" ? "hot" : raw.band === "digest" ? "digest" : undefined;
+	const band = raw.band === "hot" || raw.band === "digest" || raw.band === "low" ? raw.band : undefined;
 	const category = raw.category === "own" ? "own" : raw.category === "trend" ? "trend" : undefined;
 	const trust = raw.trust === "sourced" ? "sourced" : "unverified";
 	if (!band || !category || typeof raw.firstAt !== "number" || typeof raw.lastAt !== "number" || typeof raw.score !== "number") return undefined;
@@ -125,7 +125,7 @@ export class IntelItems {
 	}
 
 	/** Keeps a judged message: it joins the news it repeats, or becomes an item of its own. Returns the item and whether it joined one. */
-	add(input: NewItem): { item: IntelItem; merged: boolean } | undefined {
+	add(input: NewItem): { item: IntelItem; merged: boolean } {
 		this.prune();
 		const mine = words(input.text);
 		const same = this.items.find((it) => (input.cves.length > 0 && it.cves.length > 0 && input.cves.join() === it.cves.join()) || jaccard(mine, words(it.text)) >= SAME_NEWS);
@@ -135,7 +135,7 @@ export class IntelItems {
 			const score = Math.max(same.score, input.score);
 			// Another group, or a link to the primary source, makes it sourced.
 			const trust: IntelTrust = same.trust === "sourced" || input.sourced || chatIds.length >= 2 ? "sourced" : "unverified";
-			const band = bandOf(category, score, trust) ?? same.band;
+			const band = bandOf(category, score, trust);
 			const touched = [...new Set([...same.touched, ...input.touched])];
 			const merged: IntelItem = { ...same, lastAt: input.at, chatIds, category, score, trust, band, touched, linkHosts: [...new Set([...same.linkHosts, ...input.linkHosts])], cves: [...new Set([...same.cves, ...input.cves])].sort(), entities: [...new Set([...same.entities, ...input.entities])].slice(0, 20) };
 			this.commit(this.items.map((it) => (it === same ? merged : it)));
@@ -143,7 +143,6 @@ export class IntelItems {
 		}
 		const trust: IntelTrust = input.sourced ? "sourced" : "unverified";
 		const band = bandOf(input.category, input.score, trust);
-		if (!band) return undefined;
 		const item: IntelItem = { id: newsKey(input.text, input.cves), firstAt: input.at, lastAt: input.at, category: input.category, band, score: input.score, trust, text: input.text, cves: input.cves, entities: input.entities, linkHosts: input.linkHosts, chatIds: [input.chatId], touched: input.touched };
 		this.commit([...this.items, item].slice(-INTEL_MAX_ITEMS));
 		return { item, merged: false };

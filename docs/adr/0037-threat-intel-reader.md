@@ -15,7 +15,7 @@ chỗ riêng tư, mà không để người lạ viết chỉ dẫn vào AI củ
 - **Chạy trên máy tunelo của chủ** (`IntelReader`, mỗi phút một lượt), không chạy trên server. Máy dùng chính khoá Jev của chủ; Jev là dịch
   vụ ngoài duy nhất và không nhận tên miền, IP, thương hiệu, sản phẩm của chủ (danh sách theo dõi nằm trên máy và được thay bằng nhãn trước
   khi hỏi).
-- **Ngưỡng:** từ 0,9 là nóng, từ 0,6 đến dưới 0,9 là tóm tắt, dưới 0,6 bỏ. Tin chưa kiểm chứng không bao giờ nóng. Tin trùng gộp thành một mục,
+- **Ngưỡng:** từ 0,9 là nóng, từ 0,6 đến dưới 0,9 là tóm tắt, dưới 0,6 là «ít liên quan» (06/12/2026: trước đó bị bỏ; chủ chọn nhóm nguồn nên giữ mọi tin, điểm chỉ để xếp, migration KB `0018`). Tin chưa kiểm chứng không bao giờ nóng. Tin trùng gộp thành một mục,
   đếm số nhóm nhắc tới. Server kiểm lại ngưỡng và tự quyết bậc, máy không thể ép một tin thành nóng.
 - **Tin trông như rò rỉ dữ liệu của chủ** không đi tiếp (không tới Jev, không vào mục tin): bản ghi được ghi vào thư mục cờ trên máy, đặt
   bằng cấu hình máy (`chat-intel-config.json`), không ghi đường dẫn vào repo.

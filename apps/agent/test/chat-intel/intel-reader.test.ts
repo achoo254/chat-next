@@ -168,13 +168,13 @@ describe("the intel reader", () => {
 		expect(t.reader.flagged).toBe(1);
 	});
 
-	test("a message Jev says does not matter leaves nothing behind", async () => {
+	test("a message Jev says does not matter is still kept, in the low band", async () => {
 		const t = setup({ jev: "none" });
 		await t.reader.tick();
 		t.post("Tuyển dụng lập trình viên, lương hấp dẫn");
 		await t.reader.tick();
 		expect(t.jevBodies).toHaveLength(1);
-		expect(t.items.list()).toHaveLength(0);
+		expect(t.items.list()).toMatchObject([{ band: "low", category: "trend" }]);
 	});
 
 	test("a chat hidden from AI waits, and starts again from its newest message once shown", async () => {

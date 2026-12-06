@@ -5,19 +5,21 @@
  * is that it touches a hosting and cloud provider's work. The local watchlist
  * decides what Jev must not learn and whether a message names the owner's own
  * infrastructure; Jev decides how much it matters. Thresholds are the owner's:
- * 0.9 hot, 0.6 digest, below that dropped.
+ * 0.9 hot, 0.6 digest, below that low. Nothing is dropped for its score: the
+ * owner chose the groups, so every message of theirs is kept and the score
+ * only ranks it.
  */
 import { outboundBody } from "../advisor/advisor-outbound.ts";
 import { type JevAnswer, type JevClientOptions, type WeighBody, weigh } from "../advisor/jev-client.ts";
 import type { WatchHit } from "./intel-watchlist.ts";
 
 export type IntelCategory = "own" | "trend";
-export type IntelBand = "hot" | "digest";
+export type IntelBand = "hot" | "digest" | "low";
 export type IntelTrust = "sourced" | "unverified";
 
 /** From this score a sourced message about the owner's own work is hot. */
 export const HOT_MIN = 0.9;
-/** From this score a message is kept for the digest; below it is dropped. */
+/** From this score a message is for the digest; below it, low. */
 export const DIGEST_MIN = 0.6;
 /** One message is never weighed longer than this. */
 export const INTEL_JEV_TIMEOUT_MS = 8_000;
@@ -43,8 +45,6 @@ export interface Judgement {
 	category: IntelCategory;
 	/** How likely the message matters at all: 1 minus the chance that Jev says "none". */
 	score: number;
-	/** Jev said it does not matter (or a local hit alone could not carry it). */
-	dropped: boolean;
 }
 
 /**
@@ -56,14 +56,14 @@ export function judge(answer: JevAnswer, hits: readonly WatchHit[]): Judgement {
 	const [direct = 0, trend = 0, none = 0] = answer.probabilities;
 	const score = Math.min(1, Math.max(0, 1 - none));
 	const ownNames = hits.some((h) => h.kind === "domain" || h.kind === "ip" || h.kind === "brand" || h.kind === "product");
-	if (answer.choice === 2 && !(ownNames && score >= DIGEST_MIN)) return { category: "trend", score, dropped: true };
+	if (answer.choice === 2 && !(ownNames && score >= DIGEST_MIN)) return { category: "trend", score };
 	const category: IntelCategory = ownNames || direct >= trend ? "own" : "trend";
-	return { category, score, dropped: score < DIGEST_MIN };
+	return { category, score };
 }
 
-/** Hot only for a message about the owner's own work that points at a primary source (or that several groups carry) and scores high; every trend is digest. */
-export function bandOf(category: IntelCategory, score: number, trust: IntelTrust): IntelBand | undefined {
-	if (score < DIGEST_MIN) return undefined;
+/** Low below the digest threshold; hot only for a message about the owner's own work that points at a primary source (or that several groups carry) and scores high; every other trend is digest. */
+export function bandOf(category: IntelCategory, score: number, trust: IntelTrust): IntelBand {
+	if (score < DIGEST_MIN) return "low";
 	return category === "own" && trust === "sourced" && score >= HOT_MIN ? "hot" : "digest";
 }
 

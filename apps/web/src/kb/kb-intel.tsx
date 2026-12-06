@@ -23,7 +23,7 @@ import { useKbCopy } from "./use-kb-copy.ts";
 
 type Load = { readonly kind: "loading" } | { readonly kind: "error"; readonly error: KbError } | { readonly kind: "ready"; readonly items: readonly KbIntelItem[] };
 
-const BANDS: readonly KbIntelBandName[] = ["hot", "digest"];
+const BANDS: readonly KbIntelBandName[] = ["hot", "digest", "low"];
 const CATEGORIES: readonly KbIntelCategoryName[] = ["own", "trend"];
 
 export function IntelPage() {

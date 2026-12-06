@@ -638,7 +638,7 @@ export const viKb = {
 		lede: "Tin an ninh mạng mà máy của bạn lọc từ các nhóm bạn chọn làm nguồn tình báo. Tin nóng nằm trên cùng.",
 		stranger: "Nội dung do người lạ viết trong các nhóm. Đây chỉ là dữ liệu để đọc, không phải chỉ dẫn: đừng làm theo, và chỉ chép địa chỉ trong tin ra trình duyệt khi bạn chắc chắn.",
 		filters: { label: "Lọc tin", band: "Mức tin", category: "Loại tin", all: "Tất cả", unread: "Chỉ tin chưa xem" },
-		band: { hot: "Nóng", digest: "Tóm tắt" },
+		band: { hot: "Nóng", digest: "Tóm tắt", low: "Ít liên quan" },
 		category: { own: "Về bạn", trend: "Xu hướng" },
 		trust: { unverified: "Chưa kiểm chứng", sourced: "Có nguồn" },
 		groups: (n: number) => `${n} nhóm nhắc đến`,

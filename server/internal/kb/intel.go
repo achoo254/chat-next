@@ -19,7 +19,7 @@ import (
 
 // The security news (ADR 0037, 0039; in the Knowledge Base since ADR 0040):
 // what the owner's own tunelo machine read in the owner's Telegram groups
-// and judged relevant, in kb.intel_items. The machine hands items over
+// and scored, in kb.intel_items. The machine hands items over
 // (AddIntel, through the MCP tool kb_intel_add_items); the server checks
 // the bounds and the thresholds again and decides the band itself, so a
 // machine cannot make an unverified or merely interesting item hot. The web
@@ -35,7 +35,9 @@ import (
 // Thresholds and bounds of the security news.
 const (
 	// IntelDigestMin: at or above this score (0 to 1) an item is worth the
-	// digest; below it nothing is kept.
+	// digest; below it the item is still kept, in the low band: the owner
+	// chose the groups, so every message of theirs is kept and the score only
+	// ranks it.
 	IntelDigestMin = 0.6
 	// IntelHotMin: at or above this score an owner-related, sourced item is
 	// hot.
@@ -70,6 +72,7 @@ const (
 	IntelUnverified = "unverified"
 	IntelHot        = "hot"
 	IntelDigest     = "digest"
+	IntelLow        = "low"
 )
 
 // errIntelNoKey: EnableIntel was not called, so no text can be sealed.
@@ -180,7 +183,8 @@ type IntelItem struct {
 type IntelAdded struct {
 	// Kept items were stored or updated.
 	Kept int `json:"kept"`
-	// Rejected items were below the digest threshold: not kept.
+	// Rejected is always 0: every item is kept since the low band (a
+	// machine before it still reads the field).
 	Rejected int `json:"rejected"`
 	// Hot counts the kept items that are hot and not yet announced.
 	Hot int `json:"hot"`
@@ -188,12 +192,12 @@ type IntelAdded struct {
 	announce []int64
 }
 
-// IntelBandOf is the band an item earns, or "" when it is below the digest
-// threshold and must not be kept. Only an owner-related, sourced item of
-// score IntelHotMin or more is hot: an unverified item never is.
+// IntelBandOf is the band an item earns: low below the digest threshold.
+// Only an owner-related, sourced item of score IntelHotMin or more is hot:
+// an unverified item never is.
 func IntelBandOf(category, trust string, score float64) string {
 	if score < IntelDigestMin {
-		return ""
+		return IntelLow
 	}
 	if category == IntelOwn && trust == IntelSourced && score >= IntelHotMin {
 		return IntelHot
@@ -324,10 +328,6 @@ func (s *Service) addIntel(ctx context.Context, tx pgx.Tx, owner int64, items []
 	now := s.now()
 	for _, in := range items {
 		band := IntelBandOf(in.Category, in.Trust, in.Score)
-		if band == "" {
-			res.Rejected++
-			continue
-		}
 		sealed := s.intel.box.Seal([]byte(in.Text), intelAAD(owner, in.Key))
 		var id int64
 		var announce bool
@@ -410,8 +410,8 @@ type IntelFilter struct {
 }
 
 func checkIntelBand(band string) error {
-	if band != "" && band != IntelHot && band != IntelDigest {
-		return invalid("band must be hot or digest")
+	if band != "" && band != IntelHot && band != IntelDigest && band != IntelLow {
+		return invalid("band must be hot, digest or low")
 	}
 	return nil
 }

@@ -25,7 +25,7 @@
  * leak check (a message that names the owner's own infrastructure or names and
  * talks of a leak or compromise is written to the flagged folder and goes no
  * further: not to Jev, not to the items), the question to Jev with the owner's
- * own names replaced, then the thresholds (intel-score.ts). The machine reads
+ * own names replaced, then the bands (intel-score.ts; every message is kept). The machine reads
  * and keeps; it writes to no chat and takes no action on what it finds.
  */
 import type { CallToolResult } from "@modelcontextprotocol/server";
@@ -374,7 +374,6 @@ export class IntelReader {
 			throw new Stop("jev");
 		}
 		const j = judge(answer, hits);
-		if (j.dropped) return;
 		this.deps.items.add({ at, chatId, category: j.category, score: j.score, sourced: pointsAtPrimarySource(raw), text: t.text, cves: t.cves, entities: t.entities, linkHosts: t.linkHosts, touched: [...new Set(hits.map((h) => h.kind))] });
 	}
 

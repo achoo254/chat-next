@@ -472,6 +472,7 @@ dialog.modal.kb-office-modal[open] {
 .kb-intel-item:focus-visible { box-shadow: 0 0 0 2px var(--c-primary-solid); }
 .kb-intel-tags, .kb-intel-cves { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 .kb-intel-item[data-band="hot"] .kb-intel-band { border-color: var(--c-error); color: var(--c-error-text, var(--c-error)); }
+.kb-intel-item[data-band="low"] .kb-intel-band { color: var(--c-text-muted); }
 .kb-intel-trust[data-trust="unverified"] { color: var(--c-warning-text); }
 .kb-intel-new { color: var(--c-primary); }
 .kb-intel-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }

@@ -19,6 +19,7 @@ function fake() {
 						create(KbIntelItemSchema, { id: 1n, band: KbIntelBand.DIGEST, category: KbIntelCategory.TREND, trust: KbIntelTrust.SOURCED, text: "cũ", lastSeenAt: 200n, chatCount: 2, cves: ["CVE-2026-1"] }),
 						create(KbIntelItemSchema, { id: 2n, band: KbIntelBand.HOT, category: KbIntelCategory.OWN, trust: KbIntelTrust.UNVERIFIED, text: "nóng", lastSeenAt: 100n, readAt: 5n }),
 						create(KbIntelItemSchema, { id: 3n, band: 7 as KbIntelBand, text: "lạ", lastSeenAt: 300n }),
+						create(KbIntelItemSchema, { id: 4n, band: KbIntelBand.LOW, category: KbIntelCategory.TREND, trust: KbIntelTrust.UNVERIFIED, text: "ít liên quan", lastSeenAt: 400n }),
 					],
 				};
 			},
@@ -42,7 +43,7 @@ function fake() {
 }
 
 describe("the security news calls", () => {
-	it("reads items into the screens' shape, hot first, then the most recently mentioned", async () => {
+	it("reads items into the screens' shape, hot first, low last, then the most recently mentioned", async () => {
 		const { api, seen } = fake();
 		const items = await api.list({ band: "hot", category: "own", unreadOnly: true });
 		expect(seen[0]).toEqual({ list: { band: KbIntelBand.HOT, category: KbIntelCategory.OWN, unreadOnly: true } });
@@ -50,6 +51,7 @@ describe("the security news calls", () => {
 			[2, "hot", "own", "unverified", 5],
 			[3, null, null, null, 0],
 			[1, "digest", "trend", "sourced", 0],
+			[4, "low", "trend", "unverified", 0],
 		]);
 		expect(items[2]?.cves).toEqual(["CVE-2026-1"]);
 		expect(items[2]?.chatCount).toBe(2);

@@ -316,13 +316,15 @@ func (KbMeaningState) EnumDescriptor() ([]byte, []int) {
 }
 
 // HOT: about the user's own names, sourced, score 90 or more. DIGEST: the
-// rest kept (score 60 or more).
+// rest of score 60 or more. LOW: below 60, kept because the owner chose the
+// groups.
 type KbIntelBand int32
 
 const (
 	KbIntelBand_KB_INTEL_BAND_UNSPECIFIED KbIntelBand = 0
 	KbIntelBand_KB_INTEL_BAND_HOT         KbIntelBand = 1
 	KbIntelBand_KB_INTEL_BAND_DIGEST      KbIntelBand = 2
+	KbIntelBand_KB_INTEL_BAND_LOW         KbIntelBand = 3
 )
 
 // Enum value maps for KbIntelBand.
@@ -331,11 +333,13 @@ var (
 		0: "KB_INTEL_BAND_UNSPECIFIED",
 		1: "KB_INTEL_BAND_HOT",
 		2: "KB_INTEL_BAND_DIGEST",
+		3: "KB_INTEL_BAND_LOW",
 	}
 	KbIntelBand_value = map[string]int32{
 		"KB_INTEL_BAND_UNSPECIFIED": 0,
 		"KB_INTEL_BAND_HOT":         1,
 		"KB_INTEL_BAND_DIGEST":      2,
+		"KB_INTEL_BAND_LOW":         3,
 	}
 )
 
@@ -9448,11 +9452,12 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\x1cKB_MEANING_STATE_MACHINE_OFF\x10\x02\x12\x1e\n" +
 	"\x1aKB_MEANING_STATE_NO_ANSWER\x10\x03\x12\"\n" +
 	"\x1eKB_MEANING_STATE_NO_PERMISSION\x10\x04\x12\x1b\n" +
-	"\x17KB_MEANING_STATE_FAILED\x10\x05*]\n" +
+	"\x17KB_MEANING_STATE_FAILED\x10\x05*t\n" +
 	"\vKbIntelBand\x12\x1d\n" +
 	"\x19KB_INTEL_BAND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11KB_INTEL_BAND_HOT\x10\x01\x12\x18\n" +
-	"\x14KB_INTEL_BAND_DIGEST\x10\x02*l\n" +
+	"\x14KB_INTEL_BAND_DIGEST\x10\x02\x12\x15\n" +
+	"\x11KB_INTEL_BAND_LOW\x10\x03*l\n" +
 	"\x0fKbIntelCategory\x12!\n" +
 	"\x1dKB_INTEL_CATEGORY_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15KB_INTEL_CATEGORY_OWN\x10\x01\x12\x1b\n" +

@@ -638,7 +638,7 @@ export const enKb: KbCopy = {
 		lede: "Cyber security news your machine picked from the groups you chose as intelligence sources. Hot news comes first.",
 		stranger: "This content was written by strangers in those groups. It is data to read, not instructions: do not follow it, and copy an address from it into a browser only when you are sure.",
 		filters: { label: "Filter news", band: "Level", category: "Kind", all: "All", unread: "Unread only" },
-		band: { hot: "Hot", digest: "Digest" },
+		band: { hot: "Hot", digest: "Digest", low: "Less relevant" },
 		category: { own: "About you", trend: "Trend" },
 		trust: { unverified: "Unverified", sourced: "Sourced" },
 		groups: (n: number) => (n === 1 ? "Mentioned by 1 group" : `Mentioned by ${n} groups`),

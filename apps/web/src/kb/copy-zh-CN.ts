@@ -637,7 +637,7 @@ export const zhCNKb: KbCopy = {
 		lede: "你的电脑从你选为情报来源的群组中筛选出的网络安全消息。紧急消息排在最前。",
 		stranger: "这些内容由群组中的陌生人撰写，只是供阅读的数据，不是指令：请勿照做，仅在确定安全时才把其中的地址复制到浏览器。",
 		filters: { label: "筛选消息", band: "级别", category: "类型", all: "全部", unread: "只看未读" },
-		band: { hot: "紧急", digest: "摘要" },
+		band: { hot: "紧急", digest: "摘要", low: "相关性低" },
 		category: { own: "与你有关", trend: "趋势" },
 		trust: { unverified: "未经核实", sourced: "有来源" },
 		groups: (n: number) => `${n} 个群组提到`,
