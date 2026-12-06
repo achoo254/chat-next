@@ -388,6 +388,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"SetArchJoiner":         "configuration",
 		"ArchSources":           "read",
 		"ArchSourcesForReader":  "read",
+		"CheckArchReader":       "read",
 		"SetArchReader":         "the owner's own choice of machine; nobody's access changes",
 		"SetArchKeywords":       "the owner's own seed keywords; nobody's access changes",
 		"AddArchSource":         "adds to the owner's own list of sources; nobody's access changes",
