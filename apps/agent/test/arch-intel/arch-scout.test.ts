@@ -147,6 +147,16 @@ describe("ArchScout", () => {
 		expect(s.jev.bodies).toEqual([]);
 	});
 
+	test("with nothing to search from, the day's run is kept for later", async () => {
+		const s = setup();
+		s.server.keywords = [];
+		await s.scout.tick();
+		expect(s.server.searches).toEqual([]);
+		s.server.keywords = ["system design"];
+		await s.scout.tick();
+		expect(s.server.searches).toEqual(["system design"]);
+	});
+
 	test("runs once a day, only on the reader", async () => {
 		const s = setup();
 		s.server.reader = false;

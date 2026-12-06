@@ -216,8 +216,17 @@ export class ArchScout {
 		if (!this.deps.enabled() || this.deps.account() === "" || !this.deps.keySet()) return [];
 		const reading = await this.deps.remote.reading();
 		if (!reading.reader) return [];
-		this.saveLastRun();
 		const telegram = [...reading.known, ...reading.sources, ...reading.candidates].filter((s) => s.kind === "telegram");
+		// Nothing to search from yet (no keyword, no source read, no channel named
+		// in one): keep the day's run for when there is, instead of spending it on nothing.
+		const named = this.deps.mentions.frequent();
+		const nothingToSearch =
+			reading.keywords.length === 0 &&
+			!reading.sources.some((s) => s.kind === "telegram") &&
+			named.usernames.length === 0 &&
+			named.forwardNames.length === 0;
+		if (nothingToSearch) return [];
+		this.saveLastRun();
 		const known = new Set(telegram.map((s) => s.ref.toLowerCase()));
 		const calls = new CallBudget(ARCH_SCOUT_MAX_TELEGRAM_CALLS);
 		const found = await this.discover(reading, known, calls);
