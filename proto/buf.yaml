@@ -13,7 +13,8 @@ breaking:
   # People (linking users into one person, ADR 0025); a machine's saved web passwords and
   # whole-screen control (numbers and names reserved in remote.proto). Drop these entries once the release that removes
   # them is the baseline. app/v1/intel.proto (IntelService) never shipped: the security news moved into KbService
-  # before any release (ADR 0040).
+  # before any release (ADR 0040). The screens that listed the security and architecture news are gone (ADR 0044):
+  # their KbService calls were removed with them.
   ignore_only:
     FILE_NO_DELETE:
       - app/v1/intel.proto
@@ -23,13 +24,16 @@ breaking:
       - remote/v1/remote.proto
     MESSAGE_NO_DELETE:
       - app/v1/bridge.proto
+      - app/v1/kb.proto
       - app/v1/updates.proto
       - app/v1/users.proto
       - remote/v1/remote.proto
     RPC_NO_DELETE:
       - app/v1/bridge.proto
+      - app/v1/kb.proto
       - app/v1/users.proto
     ENUM_NO_DELETE:
+      - app/v1/kb.proto
       - app/v1/users.proto
       - remote/v1/remote.proto
     ENUM_VALUE_NO_DELETE:

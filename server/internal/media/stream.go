@@ -155,7 +155,11 @@ func (s *Service) streamParts(ctx context.Context, u *uploadRow, body io.Reader,
 			return fmt.Errorf("media: quota: %w", err)
 		}
 		if used > s.cfg.UserQuotaBytes {
-			return errExhausted("storage quota exceeded")
+			s.noteQuota(u.OwnerID, used, true)
+			return errQuota()
+		}
+		if s.nearQuota(used) {
+			s.noteQuota(u.OwnerID, used, false)
 		}
 		return nil
 	})

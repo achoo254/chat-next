@@ -262,11 +262,11 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if kbSvc != nil {
 		chatSvc.SetAIChoiceKeeper(kbSvc)
 		// The «Tình báo» bot delivers the security and architecture news in a chat; without it (its username
-		// taken) hot news is pushed as one general line, as before.
+		// taken) the news is kept and nobody is told.
 		if intelBot, err = newIntelBot(ctx, chatSvc, botAdmin, botUpdates, botAPI, kbSvc, st, publicOrigin, logger); err != nil {
 			return nil, err
 		}
-		var intelNotifier kb.IntelNotifier = intelPush{pushSvc}
+		var intelNotifier kb.IntelNotifier
 		var archNotifier kb.ArchNotifier
 		if intelBot != nil {
 			intelNotifier, archNotifier = intelBot, intelBot
@@ -301,6 +301,9 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if assistantSvc != nil {
 		feedback, announcer, takedowns = assistantSvc, assistantSvc, assistantSvc
 		chatSvc.SetNotifier(assistantSvc)
+		if mediaSvc != nil {
+			mediaSvc.SetQuotaNotifier(assistantSvc)
+		}
 	}
 	var bridgeEngine *bridgeengine.Engine
 	if cfg.BridgeEnabled {
@@ -643,15 +646,6 @@ func newMetrics(cfg config.Config, st *store.Store, logger *slog.Logger) (*metri
 		logger.Info("metric boards", "owners", len(cfg.MetricsOwnerIDs))
 	}
 	return svc, nil
-}
-
-// intelPush pushes "hot security news waits" for the knowledge base when the «Tình báo» bot is off: one
-// general line, never the news (so the ids are not used).
-type intelPush struct{ push *push.Service }
-
-func (p intelPush) NotifyIntelHot(ctx context.Context, userID int64, _ []int64) error {
-	_, err := p.push.NotifyIntelHot(ctx, userID, push.IntelHotNotice{})
-	return err
 }
 
 // newKB sets up the knowledge base when KB_ENABLED is set (nil otherwise):

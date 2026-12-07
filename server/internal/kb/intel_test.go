@@ -239,15 +239,9 @@ func TestIntelOwnerScope(t *testing.T) {
 		if err := f.svc.MarkIntelRead(ctx, them, x, ""); !errors.Is(err, ErrNotFound) {
 			t.Fatalf("other marks %d: %v", x, err)
 		}
-		if err := f.svc.DeleteIntel(ctx, them, x, ""); !errors.Is(err, ErrNotFound) {
-			t.Fatalf("other deletes %d: %v", x, err)
-		}
 	}
-	if n, err := f.svc.MarkAllIntelRead(ctx, them, "", ""); err != nil || n != 0 {
-		t.Fatalf("other marks all: %d %v", n, err)
-	}
-	if n, err := f.svc.CountIntelHot(ctx, Viewer{f.owner}); err != nil || n != 1 {
-		t.Fatalf("the owner's item changed: %d %v", n, err)
+	if got, err := f.svc.ListIntel(ctx, Viewer{f.owner}, IntelFilter{UnreadOnly: true}); err != nil || len(got) != 1 {
+		t.Fatalf("the owner's item changed: %d %v", len(got), err)
 	}
 	f.addIntel(f.other, f.intelItem("key-of-a-01", IntelTrend, IntelSourced, 0.7, 0))
 	if n := f.count(`SELECT count(*) FROM kb.intel_items`); n != 2 {
@@ -311,34 +305,19 @@ func TestIntelReadDeleteAndFilters(t *testing.T) {
 	if _, err := f.svc.ListIntel(ctx, me, IntelFilter{Band: "warm"}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("bad band: %v", err)
 	}
-	if n, err := f.svc.MarkAllIntelRead(ctx, me, IntelHot, ""); err != nil || n != 1 {
-		t.Fatalf("mark hot: %d %v", n, err)
-	}
-	if n, _ := f.svc.CountIntelHot(ctx, me); n != 0 {
-		t.Fatalf("unread hot %d", n)
-	}
 	unread := list(IntelFilter{UnreadOnly: true})
-	if len(unread) != 2 {
+	if len(unread) != 3 {
 		t.Fatalf("unread %d", len(unread))
 	}
 	if err := f.svc.MarkIntelRead(ctx, me, unread[0].ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := f.svc.MarkAllIntelRead(ctx, me, "", ""); err != nil || n != 1 {
-		t.Fatalf("mark all: %d %v", n, err)
-	}
-	if err := f.svc.DeleteIntel(ctx, me, unread[0].ID, "op-del-1"); err != nil {
+	// Marked again it keeps its first read time.
+	if err := f.svc.MarkIntelRead(ctx, me, unread[0].ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	// Repeated with its operation id it answers as the first time.
-	if err := f.svc.DeleteIntel(ctx, me, unread[0].ID, "op-del-1"); err != nil {
-		t.Fatalf("delete replayed: %v", err)
-	}
-	if err := f.svc.DeleteIntel(ctx, me, unread[0].ID, ""); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("delete again: %v", err)
-	}
-	if n := len(list(IntelFilter{})); n != 2 {
-		t.Fatalf("after delete %d", n)
+	if n := len(list(IntelFilter{UnreadOnly: true})); n != 2 {
+		t.Fatalf("unread after %d", n)
 	}
 }
 

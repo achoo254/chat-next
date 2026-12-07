@@ -26,15 +26,9 @@ export const kbPaths = {
 		const q = query.toString();
 		return paths.kb(q === "" ? "/new" : `/new?${q}`);
 	},
-	/** «Trí nhớ»; `undo` is the token of a memory undo link. */
+	/** «Trí nhớ AI»; `undo` is the token of a memory undo link. */
 	memory: (undo = "") => paths.kb(undo === "" ? "/memory" : `/memory?undo=${encodeURIComponent(undo)}`),
 	drafts: () => paths.kb("/drafts"),
-	/** «Nguồn dữ liệu»: the sources of the business figures and the security news, and the machines syncing the memory. */
-	sources: () => paths.kb("/sources"),
-	/** «Tin tình báo»; the hot security news push opens it (server push.IntelHotPath). `item` scrolls to that piece of news. */
-	intel: (item?: number) => paths.kb(item === undefined ? "/intel" : `/intel?item=${item}`),
-	/** «Tin kiến trúc», the full list behind the «Kiến trúc» dashboard. `item` scrolls to that piece of news. */
-	architecture: (item?: number) => paths.kb(item === undefined ? "/architecture" : `/architecture?item=${item}`),
 };
 
 /**
@@ -62,10 +56,6 @@ export type KbView =
 	/** The undo token is read from ?undo=. */
 	| { readonly page: "memory" }
 	| { readonly page: "drafts" }
-	| { readonly page: "sources" }
-	| { readonly page: "intel" }
-	/** The item to bring into view is read from ?item=. */
-	| { readonly page: "architecture" }
 	| { readonly page: "source"; readonly chatId: number; readonly seq: number };
 
 /** Documents and collections keep the UUIDs of the previous knowledge base. */
@@ -80,9 +70,6 @@ const KB_PAGES = {
 	new: "new",
 	memory: "memory",
 	drafts: "drafts",
-	sources: "sources",
-	intel: "intel",
-	architecture: "architecture",
 } as const;
 const POSITIVE_ID = /^[1-9][0-9]{0,15}$/;
 

@@ -1,7 +1,7 @@
 // A small in-memory MetricsService for tests: whether metric boards are on,
-// the boards and their sources. Enough for the screens that list sources
-// (Knowledge › Nguồn dữ liệu, the boards' redirects). Never imported by
-// production code.
+// the boards, their sources and no metrics. Enough for a board's «Nguồn dữ
+// liệu» tab.
+// Never imported by production code.
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { MetricBoardSchema, MetricSourceKind, MetricSourceSchema, MetricSourceStatus, MetricsService } from "@achoo254/chat-proto/metrics";
@@ -36,6 +36,11 @@ export class FakeMetrics {
 				this.gate();
 				this.calls.push("boards");
 				return { boards: this.boards.map((b) => create(MetricBoardSchema, { id: BigInt(b.id), name: b.name })) };
+			},
+			listBoardMetrics: (req) => {
+				this.gate();
+				this.calls.push(`metrics:${req.boardId}`);
+				return { metrics: [] };
 			},
 			listMetricSources: (req) => {
 				this.gate();

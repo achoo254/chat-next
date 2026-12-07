@@ -50,3 +50,6 @@ sửa tin) để thay.
 ## Đã làm
 
 - 07/12/2026: phase 01a lên prod (bot, tin nóng, tóm tắt, nút, lệnh, thông báo nguồn kiến trúc mới).
+- 07/12/2026: gỡ màn hình Tình báo, Kiến trúc, hai trang tin và mục «Nguồn dữ liệu» của Knowledge; gỡ các lời gọi KbService chỉ để xem tin và
+  Web Push `intel_hot` (không có bot thì tin nóng được giữ, không báo). Máy đồng bộ trí nhớ nằm trong «Trí nhớ AI»; panel thông tin nhóm có nút
+  «Dùng làm nguồn tình báo»; nguồn của bảng Kinh doanh quản lý ở tab «Nguồn» của từng bảng. Các lời gọi quản lý nguồn và máy đọc vẫn giữ.

@@ -139,8 +139,8 @@ func TestArchItemsPerOwnerAndRead(t *testing.T) {
 	if page, _ := f.svc.ListArchItems(ctx, me, ArchItemFilter{BeforeID: items[0].ID, Limit: 1}); len(page) != 1 || page[0].ID != items[1].ID {
 		t.Fatalf("page %+v", page)
 	}
-	if n, err := f.svc.CountArchUnread(ctx, me); err != nil || n != 3 {
-		t.Fatalf("unread %d %v", n, err)
+	if unread, err := f.svc.ListArchItems(ctx, me, ArchItemFilter{UnreadOnly: true}); err != nil || len(unread) != 3 {
+		t.Fatalf("unread %d %v", len(unread), err)
 	}
 	if n, err := f.svc.MarkArchItemsRead(ctx, me, []int64{items[0].ID}, false, ""); err != nil || n != 1 {
 		t.Fatalf("mark %d %v", n, err)
@@ -151,8 +151,8 @@ func TestArchItemsPerOwnerAndRead(t *testing.T) {
 	if n, err := f.svc.MarkArchItemsRead(ctx, me, nil, true, ""); err != nil || n != 2 {
 		t.Fatalf("mark all %d %v", n, err)
 	}
-	if n, _ := f.svc.CountArchUnread(ctx, me); n != 0 {
-		t.Fatalf("unread after %d", n)
+	if unread, _ := f.svc.ListArchItems(ctx, me, ArchItemFilter{UnreadOnly: true}); len(unread) != 0 {
+		t.Fatalf("unread after %d", len(unread))
 	}
 	_, err = f.svc.MarkArchItemsRead(ctx, me, nil, false, "")
 	isErr(t, err, ErrInvalid, "nothing named")

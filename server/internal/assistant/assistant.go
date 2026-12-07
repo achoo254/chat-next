@@ -413,13 +413,40 @@ func (s *Service) NotifyAccount(ctx context.Context, userID int64, text string) 
 // chat, opened for them when they never pressed Start. A user who blocked
 // the assistant or deleted its chat gets nothing, which is not an error.
 func (s *Service) NotifyMetricsAnalysis(ctx context.Context, userID int64, text string) error {
+	return s.notice(ctx, userID, text, "metric analysis")
+}
+
+// NotifyStorageQuota tells userID, in the assistant's chat and their app's
+// language, that their file storage is full (full) or almost full: used of
+// quota bytes. A user who blocked the assistant gets nothing.
+func (s *Service) NotifyStorageQuota(ctx context.Context, userID, used, quota int64, full bool) error {
+	c, err := s.copyFor(ctx, userID)
+	if err != nil {
+		return err
+	}
+	format := c.storageNear
+	if full {
+		format = c.storageFull
+	}
+	return s.notice(ctx, userID, fmt.Sprintf(format, gigabytes(used), gigabytes(quota)), "storage quota notice")
+}
+
+// gigabytes writes n bytes as "9.1 GB".
+func gigabytes(n int64) string {
+	return fmt.Sprintf("%.1f GB", float64(n)/(1<<30))
+}
+
+// notice sends text in the assistant's chat with userID, opened for them when
+// they never pressed Start. A user who blocked the assistant or deleted its
+// chat gets nothing, which is not an error; what names the notice in the log.
+func (s *Service) notice(ctx context.Context, userID int64, text, what string) error {
 	chatID, err := s.chat.SystemBotNoticeChat(ctx, userID)
 	if err != nil || chatID == 0 {
 		return err
 	}
 	_, err = s.api.SendAsSystemBot(ctx, s.botID, botapi.OutgoingMessage{ChatID: chatID, Text: text})
 	if connect.CodeOf(err) == connect.CodePermissionDenied {
-		s.logger.Info("metric analysis not delivered: the user blocked the assistant", "user_id", userID)
+		s.logger.Info(what+" not delivered: the user blocked the assistant", "user_id", userID)
 		return nil
 	}
 	return err

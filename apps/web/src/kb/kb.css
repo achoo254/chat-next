@@ -448,36 +448,9 @@ dialog.modal.kb-office-modal[open] {
 .kb-beside .kb-side { width: auto; position: static; max-height: none; overflow: visible; border-top: 1px solid var(--c-border-subtle); padding-top: var(--space-4); }
 .kb-ask-open { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--c-border-subtle); }
 
-/* ---------- Nguồn dữ liệu, the memory's scopes, Tin tình báo (ADR 0040) ---------- */
-.kb-sources-group { display: grid; gap: var(--space-2); }
-.kb-sources-group > h2 { margin: 0; font-size: 1rem; }
-.kb-sources-group > .muted { margin: 0; }
+/* ---------- The memory's scopes and the machines syncing it (ADR 0040) ---------- */
 .kb-sync-lease { margin-left: var(--space-1); color: var(--c-primary); }
 .kb-sync-error { font-size: 0.8125rem; color: var(--c-warning-text); }
 .kb-memory-filter { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 0.875rem; }
 .kb-memory-filter .input { width: auto; min-height: 36px; max-width: 100%; }
 .kb-memory-scope { min-height: 0; margin-right: var(--space-1); font-size: 0.75rem; }
-.kb-intel-stranger { padding: var(--space-3) var(--space-4); border: 1px solid color-mix(in srgb, var(--c-warning) 35%, var(--c-border-subtle)); border-radius: var(--radius-md); background: color-mix(in srgb, var(--c-warning) 8%, var(--c-surface)); color: var(--c-warning-text); }
-.kb-intel-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: 0.875rem; }
-.kb-intel-filters .input { width: auto; min-height: 36px; }
-.kb-intel-unread { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 36px; }
-.kb-intel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
-.kb-intel-item { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); background: var(--c-surface); }
-.kb-intel-item[data-band="hot"] { border-left: 3px solid var(--c-error); }
-.kb-intel-item[data-unread="true"] { background: var(--c-surface-subtle); }
-/* The piece of news opened from the «Tình báo» dashboard (?item=<id>), marked for a moment. */
-.kb-intel-item { transition: box-shadow 0.6s ease; scroll-margin: var(--space-6); }
-.kb-intel-item[data-wanted="true"] { box-shadow: 0 0 0 2px var(--c-primary-solid); }
-.kb-intel-item:focus { outline: none; }
-.kb-intel-item:focus-visible { box-shadow: 0 0 0 2px var(--c-primary-solid); }
-.kb-intel-tags, .kb-intel-cves { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.kb-intel-item[data-band="hot"] .kb-intel-band { border-color: var(--c-error); color: var(--c-error-text, var(--c-error)); }
-.kb-intel-item[data-band="low"] .kb-intel-band { color: var(--c-text-muted); }
-.kb-intel-trust[data-trust="unverified"] { color: var(--c-warning-text); }
-.kb-intel-new { color: var(--c-primary); }
-.kb-intel-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
-.kb-intel-cves .kb-tag { font-family: var(--font-mono, monospace); }
-.kb-intel-meta { margin: 0; font-size: 0.8125rem; }
-.kb-intel-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.kb-intel-banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: var(--space-3) var(--space-4) 0; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); border: 1px solid color-mix(in srgb, var(--c-error) 35%, var(--c-border-subtle)); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--c-error) 8%, var(--c-surface)); font-size: 0.875rem; }
-.kb-intel-banner b { flex: 1 1 240px; color: var(--c-error-text, var(--c-error)); }

@@ -3,15 +3,13 @@ package api_test
 import (
 	"bytes"
 	"testing"
-	"time"
 
 	appv1 "app.local/server/gen/app/v1"
-	"app.local/server/internal/kb"
 	"connectrpc.com/connect"
 )
 
 // The Architecture menu over KbService: the owner's own sources, decisions,
-// reader, keywords and news only.
+// reader and keywords only.
 func TestKBArch(t *testing.T) {
 	ke := newKBEnv(t, kbToChat...)
 	ctx := t.Context()
@@ -73,69 +71,6 @@ func TestKBArch(t *testing.T) {
 	if o, err := other.kb.GetArchSources(ctx, connect.NewRequest(&appv1.GetArchSourcesRequest{})); err != nil || len(o.Msg.GetList().GetSources()) != 0 {
 		t.Fatalf("other %v %v", o, err)
 	}
-
-	// News handed over by the reader, as the MCP tool does, with a key of the
-	// test's own: the server shows their texts as unreadable.
-	svc, err := kb.New(pool, tenantID, ke.statePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := svc.EnableArch(kb.ArchConfig{SessionKey: []byte("another session key of 32 bytes!")}); err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now()
-	var items []kb.ArchItemInput
-	for _, k := range []string{"rpc-arch-0001", "rpc-arch-0002"} {
-		items = append(items, kb.ArchItemInput{Key: k, Kind: kb.ArchItemRelease, Title: "t", Summary: "s", PrimaryURL: "https://example.test/" + k,
-			SourceID: id, Score: 70, SeenAt: now})
-	}
-	if _, err := svc.AddArchItems(ctx, kb.Viewer{UserID: owner.userID}, mine, items, ""); err != nil {
-		t.Fatal(err)
-	}
-	list, err := owner.kb.ListArchItems(ctx, connect.NewRequest(&appv1.ListArchItemsRequest{Kind: appv1.KbArchItemKind_KB_ARCH_ITEM_KIND_RELEASE}))
-	if err != nil || len(list.Msg.GetItems()) != 2 || !list.Msg.GetItems()[0].GetUnreadable() || list.Msg.GetItems()[0].GetPrimaryHost() != "example.test" ||
-		list.Msg.GetItems()[0].GetSourceCount() != 1 {
-		t.Fatalf("items %v %v", list, err)
-	}
-	if l, _ := owner.kb.ListArchItems(ctx, connect.NewRequest(&appv1.ListArchItemsRequest{Kind: appv1.KbArchItemKind_KB_ARCH_ITEM_KIND_PATTERN})); len(l.Msg.GetItems()) != 0 {
-		t.Fatalf("patterns %v", l)
-	}
-	if l, _ := other.kb.ListArchItems(ctx, connect.NewRequest(&appv1.ListArchItemsRequest{})); len(l.Msg.GetItems()) != 0 {
-		t.Fatalf("other items %v", l)
-	}
-	c, err := owner.kb.CountArchUnread(ctx, connect.NewRequest(&appv1.CountArchUnreadRequest{}))
-	if err != nil || c.Msg.GetCount() != 2 {
-		t.Fatalf("count %v %v", c, err)
-	}
-	m, err := owner.kb.MarkArchItemsRead(ctx, connect.NewRequest(&appv1.MarkArchItemsReadRequest{Ids: []int64{list.Msg.GetItems()[0].GetId()}}))
-	if err != nil || m.Msg.GetMarked() != 1 {
-		t.Fatalf("mark %v %v", m, err)
-	}
-	m, err = owner.kb.MarkArchItemsRead(ctx, connect.NewRequest(&appv1.MarkArchItemsReadRequest{All: true, OpId: "arch-read-all"}))
-	if err != nil || m.Msg.GetMarked() != 1 {
-		t.Fatalf("mark all %v %v", m, err)
-	}
-	if c, _ = owner.kb.CountArchUnread(ctx, connect.NewRequest(&appv1.CountArchUnreadRequest{})); c.Msg.GetCount() != 0 {
-		t.Fatalf("count after %v", c)
-	}
-
-	// The weekly digest and pattern notes the reader wrote, as the MCP tool keeps them.
-	if n, err := owner.kb.GetArchNotes(ctx, connect.NewRequest(&appv1.GetArchNotesRequest{})); err != nil || n.Msg.GetDigest() != nil || len(n.Msg.GetNotes()) != 0 {
-		t.Fatalf("no notes yet %v %v", n, err)
-	}
-	if _, err := svc.SaveArchNotes(ctx, kb.Viewer{UserID: owner.userID}, mine, kb.ArchNotesInput{Week: "2026-W49",
-		Digest: kb.ArchNoteText{Title: "Tóm tắt tuần", Markdown: "> Viết tự động từ nguồn ngoài, chưa kiểm chứng.\n\n## Điểm chính\n\nHàng đợi."},
-		Notes:  []kb.ArchPatternNote{{Key: "outbox", ArchNoteText: kb.ArchNoteText{Title: "Outbox", Markdown: "## Vấn đề\n\nGửi sự kiện."}}}}, ""); err != nil {
-		t.Fatal(err)
-	}
-	n, err := owner.kb.GetArchNotes(ctx, connect.NewRequest(&appv1.GetArchNotesRequest{}))
-	if err != nil || n.Msg.GetDigest().GetWeek() != "2026-W49" || n.Msg.GetDigest().GetExcerpt() != "Điểm chính Hàng đợi." || n.Msg.GetDigest().GetUpdatedAt() == 0 ||
-		len(n.Msg.GetNotes()) != 1 || n.Msg.GetNotes()[0].GetTitle() != "Outbox" || n.Msg.GetNotes()[0].GetDocumentId() == "" {
-		t.Fatalf("notes %v %v", n, err)
-	}
-	if o, err := other.kb.GetArchNotes(ctx, connect.NewRequest(&appv1.GetArchNotesRequest{})); err != nil || o.Msg.GetDigest() != nil || len(o.Msg.GetNotes()) != 0 {
-		t.Fatalf("other notes %v %v", o, err)
-	}
 }
 
 func TestKBArchDisabled(t *testing.T) {
@@ -143,8 +78,4 @@ func TestKBArchDisabled(t *testing.T) {
 	u := e.kbUser(t, "kbarchoff")
 	_, err := u.kb.GetArchSources(t.Context(), connect.NewRequest(&appv1.GetArchSourcesRequest{}))
 	kbFails(t, err, connect.CodeFailedPrecondition, "kb_disabled", "sources")
-	_, err = u.kb.CountArchUnread(t.Context(), connect.NewRequest(&appv1.CountArchUnreadRequest{}))
-	kbFails(t, err, connect.CodeFailedPrecondition, "kb_disabled", "count")
-	_, err = u.kb.GetArchNotes(t.Context(), connect.NewRequest(&appv1.GetArchNotesRequest{}))
-	kbFails(t, err, connect.CodeFailedPrecondition, "kb_disabled", "notes")
 }

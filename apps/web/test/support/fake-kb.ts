@@ -25,12 +25,6 @@ import {
 	KbIntelSourceState,
 	type KbIntelSource,
 	type KbIntelReader,
-	KbArchDecider,
-	KbArchDecision,
-	KbArchSourceKind,
-	KbArchSourceListSchema,
-	KbArchSourceState,
-	type KbArchSource,
 } from "@achoo254/chat-proto/kb";
 
 /** "Now" for the fake's times, so lists read "5 phút trước" and the like. */
@@ -113,24 +107,6 @@ export class FakeKb {
 	intelReader: Partial<Omit<KbIntelReader, "$typeName">> | null = null;
 	/** Chats SetKbIntelSource refuses as hidden from AI. */
 	readonly intelHidden = new Set<bigint>();
-
-	/** The architecture sources, keywords and readers, as GetArchSources answers them. */
-	archSources: Partial<Omit<KbArchSource, "$typeName">>[] = [];
-	archKeywords: string[] = [];
-	archReader: Partial<Omit<KbIntelReader, "$typeName">> | null = null;
-	archIntelReader: Partial<Omit<KbIntelReader, "$typeName">> | null = null;
-	/** Set: AddArchSource refuses every source with these words, as the server does a reference it finds invalid. */
-	archAddRefusal: string | null = null;
-
-	private archList() {
-		return create(KbArchSourceListSchema, {
-			reader: this.archReader ?? undefined,
-			intelReader: this.archIntelReader ?? undefined,
-			keywords: this.archKeywords,
-			sources: this.archSources,
-			maxKeywords: 30,
-		});
-	}
 
 	private intelList() {
 		return create(KbIntelSourceListSchema, { reader: this.intelReader ?? undefined, sources: this.intelSources, maxSources: 50 });
@@ -600,46 +576,6 @@ export class FakeKb {
 				this.calls.push(`intelReader:${req.machineId}`);
 				this.intelReader = req.machineId === 0n ? null : { machineId: req.machineId, name: `m${req.machineId}`, chosenAt: BigInt(FAKE_NOW) };
 				return { list: this.intelList() };
-			},
-			getArchSources: () => {
-				this.gate();
-				this.calls.push("archSources");
-				return { list: this.archList() };
-			},
-			addArchSource: (req) => {
-				this.gate(true);
-				this.calls.push(`archAdd:${req.kind}:${req.ref}:${req.title}`);
-				if (this.archAddRefusal !== null) throw new ConnectError(`kb_invalid: kb: invalid: ${this.archAddRefusal}`, Code.InvalidArgument);
-				if (req.kind === KbArchSourceKind.UNSPECIFIED || (req.kind === KbArchSourceKind.TELEGRAM && !/^[a-z][a-z0-9_]{3,31}$/.test(req.ref)))
-					throw new ConnectError("kb_invalid: kb: invalid: ref is not a valid telegram reference", Code.InvalidArgument);
-				const id = BigInt(this.archSources.length + 100);
-				this.archSources.push({ id, kind: req.kind, ref: req.ref, title: req.title, state: KbArchSourceState.TRIAL, addedByOwner: true, trialSince: BigInt(FAKE_NOW), createdAt: BigInt(FAKE_NOW) });
-				return { list: this.archList() };
-			},
-			overrideArchSource: (req) => {
-				this.gate(true);
-				this.calls.push(`archOverride:${req.id}:${KbArchDecision[req.decision]}`);
-				const source = this.archSources.find((s) => s.id === req.id);
-				if (source === undefined) throw new ConnectError("kb_not_found: no such source", Code.NotFound);
-				source.state = req.decision === KbArchDecision.APPROVE ? KbArchSourceState.TRIAL : req.decision === KbArchDecision.REJECT ? KbArchSourceState.REJECTED : KbArchSourceState.DROPPED;
-				source.decidedBy = KbArchDecider.OWNER;
-				source.hasDecisionP = false;
-				source.decisionReason = "";
-				source.decidedAt = BigInt(FAKE_NOW);
-				return { list: this.archList() };
-			},
-			setArchReader: (req) => {
-				this.gate(true);
-				this.calls.push(`archReader:${req.machineId}`);
-				this.archReader = req.machineId === 0n ? null : { machineId: req.machineId, name: `m${req.machineId}`, chosenAt: BigInt(FAKE_NOW) };
-				return { list: this.archList() };
-			},
-			setArchKeywords: (req) => {
-				this.gate(true);
-				this.calls.push(`archKeywords:${req.keywords.join("|")}`);
-				if (req.keywords.length > 30) throw new ConnectError("kb_invalid: at most 30 keywords", Code.InvalidArgument);
-				this.archKeywords = [...req.keywords];
-				return { list: this.archList() };
 			},
 			listKbMemorySyncMachines: () => {
 				this.gate();

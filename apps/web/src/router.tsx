@@ -79,10 +79,6 @@ export type Route =
 	| { name: "kb"; rest: readonly string[] }
 	/** Metric boards (ADR 0036): the path after /metrics, read by metrics/metrics-paths.ts. */
 	| { name: "metrics"; rest: readonly string[] }
-	/** «Tình báo»: the security news dashboard (intel/intel-screen.tsx), its data in Knowledge (ADR 0040). */
-	| { name: "intel" }
-	/** «Kiến trúc»: the architecture news (architecture/architecture-screen.tsx), its data in Knowledge (ADR 0042). */
-	| { name: "architecture" }
 	/** A bot deep link (/b/<username>?start=<param>); the start parameter is read from the query. */
 	| { name: "bot"; username: string };
 
@@ -133,10 +129,6 @@ export const paths = {
 	kb: (rest = "") => `/kb${rest}`,
 	/** Metric boards; "/<board>" and "/<board>/<tab>" are built by metricsPaths (metrics/metrics-paths.ts). */
 	metrics: (rest = "") => `/metrics${rest}`,
-	/** «Tình báo», the security news dashboard. */
-	intel: () => "/intel",
-	/** «Kiến trúc», the architecture news. */
-	architecture: () => "/architecture",
 	/** The sign-in card alone, for visitors (the header's "Đăng nhập"); signed in, it opens the chats. */
 	login: "/login",
 	privacy: "/privacy",
@@ -230,8 +222,6 @@ function matchMessaging(path: string): Route | null {
 	}
 	if (parts[0] === "kb") return { name: "kb", rest: parts.slice(1) };
 	if (parts[0] === "metrics") return { name: "metrics", rest: parts.slice(1) };
-	if (parts[0] === "intel" && parts.length === 1) return { name: "intel" };
-	if (parts[0] === "architecture" && parts.length === 1) return { name: "architecture" };
 	// AI Agent lives at /ai; /machines is where it was, still opened (and redirected by the screen).
 	if (parts[0] === "ai" || parts[0] === "machines") return matchMachines(parts.slice(1));
 	if (parts[0] === "moderation") {

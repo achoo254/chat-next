@@ -496,21 +496,6 @@ func (s *Service) MarkArchItemsRead(ctx context.Context, v Viewer, ids []int64, 
 	})
 }
 
-// CountArchUnread counts v's unread items.
-func (s *Service) CountArchUnread(ctx context.Context, v Viewer) (int, error) {
-	if v.guest() {
-		return 0, ErrForbidden
-	}
-	var n int
-	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM kb.arch_items WHERE owner_id = $1 AND read_at IS NULL`, sc.viewer).Scan(&n); err != nil {
-			return fmt.Errorf("kb: count architecture news: %w", err)
-		}
-		return nil
-	})
-	return n, err
-}
-
 // exportArch writes the account's architecture sources and news into the
 // export, texts opened (the export is the owner's own copy).
 func (s *Service) exportArch(ctx context.Context, tx pgx.Tx, sc scope, sink ExportSink) error {

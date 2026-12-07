@@ -119,6 +119,10 @@ type Service struct {
 
 	mu        sync.RWMutex
 	refresher Refresher
+	// quotaNotifier tells a user their storage is (almost) full; quotaNoticed
+	// is when each was last told (quota_notice.go).
+	quotaNotifier QuotaNotifier
+	quotaNoticed  map[quotaNoticeKey]time.Time
 	// access caches download authorizations briefly (Range bursts).
 	access *accessCache
 }
@@ -180,6 +184,14 @@ func errExhausted(format string, args ...any) error {
 
 func errUnavailable(err error) error {
 	return connect.NewError(connect.CodeUnavailable, fmt.Errorf("media storage is busy, try again: %w", err))
+}
+
+// ErrQuotaExceeded is what errors.Is finds in an upload refused because the
+// owner's files would pass their storage quota; a client sees resource_exhausted.
+var ErrQuotaExceeded = errors.New("storage quota exceeded")
+
+func errQuota() error {
+	return connect.NewError(connect.CodeResourceExhausted, ErrQuotaExceeded)
 }
 
 // ErrRateLimited is what errors.Is finds in an upload refused for the owner's
@@ -419,7 +431,11 @@ func (s *Service) checkQuota(ctx context.Context, q Querier, me, size int64) err
 		return errExhausted("too many unfinished uploads; finish or cancel some first")
 	}
 	if used+pendingBytes+size > s.cfg.UserQuotaBytes {
-		return errExhausted("storage quota exceeded")
+		s.noteQuota(me, used+pendingBytes, true)
+		return errQuota()
+	}
+	if s.nearQuota(used + pendingBytes + size) {
+		s.noteQuota(me, used+pendingBytes+size, false)
 	}
 	return nil
 }

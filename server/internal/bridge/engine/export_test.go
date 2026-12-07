@@ -42,3 +42,11 @@ func RecordMessageKey(ctx context.Context, q querier, account int64, conv, msg s
 
 // IsMessageKeyTaken reports the error of a key already recorded for another Chat message.
 func IsMessageKeyTaken(err error) bool { return errors.Is(err, errMessageKeyTaken) }
+
+// SetLabelRetryEvery lets a test look for labels again soon after the owner's storage refused a
+// file. Call it before the engine starts and restore after it stopped (register it as the first cleanup).
+func SetLabelRetryEvery(d time.Duration) (restore func()) {
+	old := labelRetryEvery
+	labelRetryEvery = d
+	return func() { labelRetryEvery = old }
+}

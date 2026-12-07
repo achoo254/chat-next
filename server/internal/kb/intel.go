@@ -503,22 +503,6 @@ func (s *Service) GetIntel(ctx context.Context, v Viewer, id int64) (IntelItem, 
 	return it, err
 }
 
-// CountIntelHot counts v's hot items not read yet (the banner).
-func (s *Service) CountIntelHot(ctx context.Context, v Viewer) (int, error) {
-	if v.guest() {
-		return 0, ErrForbidden
-	}
-	var n int
-	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM kb.intel_items WHERE owner_id = $1 AND band = 'hot' AND read_at IS NULL`,
-			sc.viewer).Scan(&n); err != nil {
-			return fmt.Errorf("kb: count security news: %w", err)
-		}
-		return nil
-	})
-	return n, err
-}
-
 // intelWrite runs fn in a write of v, once per operation id.
 func intelWrite[Req, Res any](ctx context.Context, s *Service, v Viewer, opID, kind string, req Req, fn func(tx pgx.Tx) (Res, error)) (Res, error) {
 	var zero, res Res
@@ -546,38 +530,6 @@ func (s *Service) MarkIntelRead(ctx context.Context, v Viewer, id int64, opID st
 		tag, err := tx.Exec(ctx, `UPDATE kb.intel_items SET read_at = coalesce(read_at, $3) WHERE owner_id = $1 AND id = $2`, v.UserID, id, s.now())
 		if err != nil {
 			return false, fmt.Errorf("kb: mark security news read: %w", err)
-		}
-		if tag.RowsAffected() == 0 {
-			return false, ErrNotFound
-		}
-		return true, nil
-	})
-	return err
-}
-
-// MarkAllIntelRead marks every unread item of v read, or only those of band
-// (closing the hot news banner marks the hot ones), and returns how many.
-func (s *Service) MarkAllIntelRead(ctx context.Context, v Viewer, band, opID string) (int, error) {
-	if err := checkIntelBand(band); err != nil {
-		return 0, err
-	}
-	return intelWrite(ctx, s, v, opID, "intel_read_all", band, func(tx pgx.Tx) (int, error) {
-		tag, err := tx.Exec(ctx, `UPDATE kb.intel_items SET read_at = $3 WHERE owner_id = $1 AND read_at IS NULL AND ($2 = '' OR band = $2)`,
-			v.UserID, band, s.now())
-		if err != nil {
-			return 0, fmt.Errorf("kb: mark security news read: %w", err)
-		}
-		return int(tag.RowsAffected()), nil
-	})
-}
-
-// DeleteIntel deletes one item of v; ErrNotFound when it is not theirs.
-// The machine may hand it over again later, which keeps it anew.
-func (s *Service) DeleteIntel(ctx context.Context, v Viewer, id int64, opID string) error {
-	_, err := intelWrite(ctx, s, v, opID, "intel_delete", id, func(tx pgx.Tx) (bool, error) {
-		tag, err := tx.Exec(ctx, `DELETE FROM kb.intel_items WHERE owner_id = $1 AND id = $2`, v.UserID, id)
-		if err != nil {
-			return false, fmt.Errorf("kb: delete security news: %w", err)
 		}
 		if tag.RowsAffected() == 0 {
 			return false, ErrNotFound

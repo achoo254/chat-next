@@ -10,8 +10,8 @@
 .mb-muted { color: var(--c-text-muted); }
 .mb-small { font-size: 0.8125rem; }
 .mb-grow { flex: 1; min-width: 0; }
-:is(.mb, .mb-add, .mb-hub) :is(.bad, .down) { color: var(--c-error-text, var(--c-error)); }
-:is(.mb, .mb-add, .mb-hub) .up { color: var(--c-success-text); }
+:is(.mb, .mb-add) :is(.bad, .down) { color: var(--c-error-text, var(--c-error)); }
+:is(.mb, .mb-add) .up { color: var(--c-success-text); }
 
 /* ---------- Head, period, tabs ---------- */
 .mb-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-4) var(--space-6) var(--space-2); }
@@ -193,14 +193,9 @@ dialog.modal.mb-add[open] { display: flex; flex-direction: column; height: min(7
 	.mb-steps { padding: var(--space-2) var(--space-4); }
 }
 
-/* ---------- Sources in Knowledge › Nguồn dữ liệu, and the link to them ---------- */
-.mb-hub { display: grid; gap: var(--space-3); }
+/* ---------- A board's sources (its «Nguồn dữ liệu» tab) ---------- */
 .mb-hub-board { display: grid; gap: var(--space-2); }
 .mb-hub-board h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
-.mb-hub-state { display: grid; justify-items: start; gap: var(--space-2); }
-.mb-hub-state p { margin: 0; }
-.mb-manage-sources { align-self: center; margin-left: auto; padding: 0 var(--space-2); font-size: 0.8125rem; white-space: nowrap; }
-.mb-bottom-link { display: grid; place-items: center; min-height: 52px; color: var(--c-text-muted); font-size: 0.75rem; text-decoration: none; }
 
 /* Stacked bars per day (stacked-day-chart.tsx), for «Tình báo» and «Kiến trúc»: the series take these colours bottom up. */
 .mb-stack-hit { fill: transparent; }

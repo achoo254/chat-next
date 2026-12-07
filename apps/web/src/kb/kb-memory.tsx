@@ -1,4 +1,4 @@
-// «Trí nhớ» (approved mockup Memory.dc.html): what the user's AI in Chat
+// «Trí nhớ AI» (approved mockup Memory.dc.html): what the user's AI in Chat
 // remembered, one private note per topic, in two groups (every chat, one
 // chat), each with how many facts it holds; pausing the memory, letting AI
 // keep sensitive topics, deleting a topic or all of them. An undo link from
@@ -9,6 +9,8 @@
 // says how to start it, and its undo link (?undo=<token>&review=1) takes the
 // whole batch back. Each topic names where it is true (everywhere, one
 // repository, one machine, one chat, ADR 0040) and the list filters by it.
+// Under the topics, «Máy đồng bộ trí nhớ» lists the machines syncing it
+// (kb-memory-machines.tsx).
 import { useEffect, useId, useState } from "react";
 import { useServices } from "../messaging/data/services.tsx";
 import { Link, paths } from "../router.tsx";
@@ -20,6 +22,7 @@ import { PageHead } from "./kb-page-head.tsx";
 import { kbPaths } from "./kb-paths.ts";
 import { nowSeconds, relativeTime, titleOf } from "./kb-model.ts";
 import { ErrorState, LoadingState } from "./kb-states.tsx";
+import { MemoryMachines } from "./kb-memory-machines.tsx";
 import { ALL_SCOPES, GENERAL_SCOPE, matchesScope, scopeOf, scopeOptions, shortRepo, type MemoryScope, type ScopeFilter } from "./kb-memory-scope.ts";
 import type { KbCopy } from "./copy-vi.ts";
 import { useKbCopy } from "./use-kb-copy.ts";
@@ -180,6 +183,7 @@ export function MemoryPage() {
 					)}
 				</>
 			)}
+			<MemoryMachines />
 			{confirm !== null && (
 				<ConfirmDialog
 					title={confirm.kind === "one" ? copy.memory.deleteTitle(confirm.topic.document.title) : copy.memory.forgetTitle}

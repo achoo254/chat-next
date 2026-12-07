@@ -10,7 +10,7 @@ import (
 )
 
 // The Architecture menu of KbService (ADR 0042): the sources with the
-// Advisor's and the user's decisions, the reader and keywords, and the news,
+// Advisor's and the user's decisions, the reader and keywords,
 // kept by package kb per owner.
 
 var kbArchKinds = map[string]appv1.KbArchSourceKind{
@@ -47,13 +47,6 @@ var kbArchDecisions = map[appv1.KbArchDecision]string{
 	appv1.KbArchDecision_KB_ARCH_DECISION_APPROVE: kb.ArchApprove,
 	appv1.KbArchDecision_KB_ARCH_DECISION_REJECT:  kb.ArchReject,
 	appv1.KbArchDecision_KB_ARCH_DECISION_DROP:    kb.ArchDrop,
-}
-
-var kbArchItemKinds = map[string]appv1.KbArchItemKind{
-	kb.ArchItemPattern:    appv1.KbArchItemKind_KB_ARCH_ITEM_KIND_PATTERN,
-	kb.ArchItemRelease:    appv1.KbArchItemKind_KB_ARCH_ITEM_KIND_RELEASE,
-	kb.ArchItemCaseStudy:  appv1.KbArchItemKind_KB_ARCH_ITEM_KIND_CASE_STUDY,
-	kb.ArchItemDiscussion: appv1.KbArchItemKind_KB_ARCH_ITEM_KIND_DISCUSSION,
 }
 
 // keyOf is the key of m whose value is v; "" (which kb refuses) for none.
@@ -156,67 +149,5 @@ func (s *kbService) SetArchKeywords(ctx context.Context, req *connect.Request[ap
 			return nil, err
 		}
 		return &appv1.SetArchKeywordsResponse{List: kbArchSourceListPB(l)}, nil
-	})
-}
-
-func (s *kbService) ListArchItems(ctx context.Context, req *connect.Request[appv1.ListArchItemsRequest]) (*connect.Response[appv1.ListArchItemsResponse], error) {
-	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.ListArchItemsRequest) (*appv1.ListArchItemsResponse, error) {
-		f := kb.ArchItemFilter{UnreadOnly: m.GetUnreadOnly(), BeforeID: m.GetBeforeId(), Limit: int(m.GetLimit())}
-		if m.GetKind() != appv1.KbArchItemKind_KB_ARCH_ITEM_KIND_UNSPECIFIED {
-			if f.Kind = keyOf(kbArchItemKinds, m.GetKind()); f.Kind == "" {
-				f.Kind = "unknown"
-			}
-		}
-		items, err := s.kb.ListArchItems(ctx, v, f)
-		if err != nil {
-			return nil, err
-		}
-		out := &appv1.ListArchItemsResponse{Items: make([]*appv1.KbArchItem, 0, len(items))}
-		for _, it := range items {
-			out.Items = append(out.Items, &appv1.KbArchItem{
-				Id: it.ID, Kind: kbArchItemKinds[it.Kind], Title: it.Title, Summary: it.Summary, Unreadable: it.Unreadable,
-				PrimaryUrl: it.PrimaryURL, PrimaryHost: it.PrimaryHost, SourceIds: it.SourceIDs, SourceCount: int32(it.SourceCount),
-				SocialScore: int32(it.SocialScore), Score: int32(it.Score), FirstSeenAt: it.FirstSeenAt.Unix(), LastSeenAt: it.LastSeenAt.Unix(),
-				ReadAt: archUnix(it.ReadAt), OriginalTitle: it.OriginalTitle,
-			})
-		}
-		return out, nil
-	})
-}
-
-func (s *kbService) MarkArchItemsRead(ctx context.Context, req *connect.Request[appv1.MarkArchItemsReadRequest]) (*connect.Response[appv1.MarkArchItemsReadResponse], error) {
-	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.MarkArchItemsReadRequest) (*appv1.MarkArchItemsReadResponse, error) {
-		n, err := s.kb.MarkArchItemsRead(ctx, v, m.GetIds(), m.GetAll(), m.GetOpId())
-		if err != nil {
-			return nil, err
-		}
-		return &appv1.MarkArchItemsReadResponse{Marked: int32(n)}, nil
-	})
-}
-
-func (s *kbService) CountArchUnread(ctx context.Context, req *connect.Request[appv1.CountArchUnreadRequest]) (*connect.Response[appv1.CountArchUnreadResponse], error) {
-	return kbCall(ctx, s, req, func(v kb.Viewer, _ *appv1.CountArchUnreadRequest) (*appv1.CountArchUnreadResponse, error) {
-		n, err := s.kb.CountArchUnread(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		return &appv1.CountArchUnreadResponse{Count: int32(n)}, nil
-	})
-}
-
-func (s *kbService) GetArchNotes(ctx context.Context, req *connect.Request[appv1.GetArchNotesRequest]) (*connect.Response[appv1.GetArchNotesResponse], error) {
-	return kbCall(ctx, s, req, func(v kb.Viewer, _ *appv1.GetArchNotesRequest) (*appv1.GetArchNotesResponse, error) {
-		view, err := s.kb.ArchNotes(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		out := &appv1.GetArchNotesResponse{Notes: make([]*appv1.KbArchNote, 0, len(view.Notes))}
-		if d := view.Digest; d != nil {
-			out.Digest = &appv1.KbArchDigest{DocumentId: d.DocumentID, Title: d.Title, Week: d.Week, UpdatedAt: d.UpdatedAt.Unix(), Excerpt: d.Excerpt}
-		}
-		for _, n := range view.Notes {
-			out.Notes = append(out.Notes, &appv1.KbArchNote{DocumentId: n.DocumentID, Title: n.Title, UpdatedAt: n.UpdatedAt.Unix()})
-		}
-		return out, nil
 	})
 }

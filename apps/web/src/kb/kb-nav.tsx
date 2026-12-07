@@ -1,7 +1,6 @@
 // Knowledge's own column (approved mockup KbNav.dc.html): Tìm kiếm, Gần đây,
 // Đã ghim, Bộ sưu tập with the top-level collections under it, Thư viện,
-// Tải lên, Trí nhớ, Nguồn dữ liệu, Tin tình báo, Thùng rác, with their
-// counts, and «Bản chưa gửi» while
+// Tải lên, Trí nhớ AI, Thùng rác, with their counts, and «Bản chưa gửi» while
 // edits wait on this device; the + opens a new note, uploading or a new
 // collection. Wide screens only; phones reach the same pages from
 // Knowledge's first page.
@@ -15,7 +14,6 @@ import { useCollections, useDocuments, useKb, usePins, useTrash } from "./kb-dat
 import { useDrafts } from "./kb-unsent.tsx";
 import { NewCollectionDialog, PopMenu } from "./kb-dialogs.tsx";
 import { useKbCopy } from "./use-kb-copy.ts";
-import { useArchitectureCopy } from "../architecture/use-architecture-copy.ts";
 
 function countOf<T>(query: { status: string; value?: readonly T[] }): string {
 	return query.status === "ready" && query.value !== undefined ? String(query.value.length) : "";
@@ -23,7 +21,6 @@ function countOf<T>(query: { status: string; value?: readonly T[] }): string {
 
 export function KbNav({ view }: { view: KbView }) {
 	const copy = useKbCopy();
-	const archCopy = useArchitectureCopy();
 	const { status, selfId } = useKb();
 	const drafts = useDrafts(selfId);
 	const documents = useDocuments();
@@ -80,15 +77,6 @@ export function KbNav({ view }: { view: KbView }) {
 				</Link>
 				<Link to={kbPaths.memory()} className="kb-nav-item" current={page === "memory"}>
 					<span>{copy.nav.memory}</span>
-				</Link>
-				<Link to={kbPaths.sources()} className="kb-nav-item" current={page === "sources"}>
-					<span>{copy.nav.sources}</span>
-				</Link>
-				<Link to={kbPaths.intel()} className="kb-nav-item kb-nav-sub" current={page === "intel"}>
-					<span>{copy.nav.intel}</span>
-				</Link>
-				<Link to={kbPaths.architecture()} className="kb-nav-item kb-nav-sub" current={page === "architecture"}>
-					<span>{archCopy.list.title}</span>
 				</Link>
 				{drafts !== null && drafts.length > 0 && (
 					<Link to={kbPaths.drafts()} className="kb-nav-item kb-nav-unsent" current={page === "drafts"}>

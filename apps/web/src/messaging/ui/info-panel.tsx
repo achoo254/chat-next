@@ -7,7 +7,9 @@
 // opens (#info-overlay), and below 760px it fills the screen with a back
 // arrow (#narrow). "Ảnh, file, link" lists the kinds of shared media the
 // chat has and opens them in the column, one tab per kind (R3). "Ẩn với AI"
-// keeps the user's AI tools out of the chat.
+// keeps the user's AI tools out of the chat. A group or channel read through
+// another app, or a channel of Chat itself, can be turned on as a source of
+// the «Tình báo» bot (intel-source-row.tsx).
 import { PINNED_DIALOGS_MAX, type Chat, type User } from "@achoo254/chat-core";
 import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import type { SharedTab } from "../media/shared-media.tsx";
@@ -39,6 +41,8 @@ const BotDescriptionSection = lazy(() => import("../bots/bot-chat.tsx").then((m)
 const ChatAiForm = lazy(() => import("./chat-ai-form.tsx"));
 // The group's «Nguồn dữ liệu» (metric boards), only where they show for the user.
 import { ChatSourceSlot } from "../../metrics/chat-metrics.tsx";
+import { useKbAccess } from "../../kb/kb-gate.ts";
+const IntelSourceRow = lazy(() => import("./intel-source-row.tsx"));
 const BridgeChatTools = lazy(() => import("../settings/bridge-chat-tools.tsx").then((m) => ({ default: m.BridgeChatTools })));
 
 /** Members shown in the column; "Xem tất cả" opens the rest. */
@@ -276,6 +280,17 @@ function AiSection({ chat, groupTitle = "" }: { chat: Chat; groupTitle?: string 
 	);
 }
 
+/** «Dùng làm nguồn tình báo», only while Knowledge (which keeps the sources) is writable for the user. */
+function IntelSourceSlot({ chat }: { chat: Chat }) {
+	const { transport, self } = useServices();
+	if (!useKbAccess(transport, self.id).writable) return null;
+	return (
+		<Suspense fallback={null}>
+			<IntelSourceRow chat={chat} />
+		</Suspense>
+	);
+}
+
 function InviteRow({ chat }: { chat: Chat }) {
 	const copy = useScreensCopy();
 	const { locale } = useI18n();
@@ -484,6 +499,7 @@ function GroupInfo({ chat, onShared }: { chat: Chat; onShared: (tab: SharedTab) 
 				</div>
 			)}
 			{!chat.left && !channel && <ChatSourceSlot chatId={chat.id} />}
+			{!chat.left && (channel || chat.externalApp !== undefined) && <IntelSourceSlot chat={chat} />}
 			<div className="info-sec">
 				{!chat.left && (
 					<button type="button" className="row link-row danger" onClick={() => ui.dialog.set({ kind: "leave", chatId: chat.id })}>

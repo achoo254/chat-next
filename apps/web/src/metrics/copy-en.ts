@@ -150,7 +150,6 @@ export const enMetrics: MetricsCopy = {
 		dismissedNote: "A dismissed idea is not raised again by later analyses.",
 	},
 	sources: {
-		manage: "Manage sources in Data sources",
 		lede: "Each source has its own templates. Adding a source never changes the others.",
 		add: "Add source",
 		addHint: "Chats, files, webhooks or manual entry",

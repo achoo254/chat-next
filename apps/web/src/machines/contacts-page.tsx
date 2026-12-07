@@ -5,9 +5,7 @@
 // chat's new messages go into that session («Đẩy tin vào phiên», tunelo
 // 3.28.0+), with a limit of turns an hour and what the machine says of it.
 // Subscriptions live on the machine picked here (the one the AI panel uses
-// by default); its pushed state keeps the counters current. «Nguồn tình
-// báo» lives in Knowledge › Nguồn dữ liệu (intel-sources-panel.tsx); a line
-// here leads there.
+// by default); its pushed state keeps the counters current.
 import { useEffect, useId, useMemo, useState } from "react";
 import type { ChatInboxItem } from "@achoo254/chat-proto/remote/remote";
 import { Icon } from "../components/screen-icons.tsx";
@@ -18,7 +16,6 @@ import { useDialogOrder, useServices } from "../messaging/data/services.tsx";
 import { ChatAvatar, Switch } from "../messaging/ui/parts.tsx";
 import { CONTEXT_ONLY, chatContext, chatThread, createChatThread, pickTarget, rememberMachine, rememberedMachine } from "../messaging/ui/use-chat-ai.ts";
 import { Link, navigate, paths } from "../router.tsx";
-import { kbPaths } from "../kb/kb-paths.ts";
 import { AGENT_CHAT_INBOX, AGENT_CHAT_THREADS, versionAtLeast } from "./agent-version.ts";
 import { aiPaths } from "./ai-paths.ts";
 import { contactRows, DEFAULT_LIMIT, inboxSets, LIMITS, matchRows, rowApps, rowEnabled, rowLimit, rowStatus, type ContactChat, type ContactRow, type RowStatus } from "./contacts-model.ts";
@@ -118,9 +115,6 @@ export default function ContactsPage() {
 						))}
 					</ul>
 				)}
-				<p className="note mx-intel-moved" data-id="intel-sources-moved">
-					{c.intel.moved} <Link to={kbPaths.sources()}>{c.intel.openSources}</Link>
-				</p>
 			</div>
 		</div>
 	);

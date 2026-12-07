@@ -151,7 +151,6 @@ export const viMetrics = {
 		dismissedNote: "Ý đã bỏ qua sẽ không được AI nhắc lại ở bản sau.",
 	},
 	sources: {
-		manage: "Quản lý nguồn ở Nguồn dữ liệu",
 		lede: "Mỗi nguồn có mẫu đọc riêng. Thêm nguồn mới không phải sửa nguồn cũ.",
 		add: "Thêm nguồn",
 		addHint: "Nhóm chat, tệp, webhook hoặc nhập tay",

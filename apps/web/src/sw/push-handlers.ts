@@ -22,9 +22,6 @@
 // - a new alert of a metric board (payload kind "metric_alert", tag
 //   "metric-alert:<board>", one per board): names the kind of alert only,
 //   never a number; a click opens that board's page (/metrics/<board>).
-// - hot security news waits (payload kind "intel_hot", tag "intel-hot", one
-//   for all): one general line in the user's language, never the news
-//   itself; a click opens «Tin tình báo» in Knowledge (/kb/intel).
 // - pushsubscriptionchange: the browser renewed the subscription; register
 //   the new one for the session (the cookie rides along) over Connect JSON.
 //
@@ -138,8 +135,8 @@ export function parsePayload(raw: unknown): PushPayload | null {
 }
 
 /**
- * A machine's "needs you" or usage hint push (kind "machine"), a new device of the account (kind "account_device_added"),
- * a metric board's alert (kind "metric_alert") or hot security news (kind "intel_hot").
+ * A machine's "needs you" or usage hint push (kind "machine"), a new device of the account (kind "account_device_added")
+ * or a metric board's alert (kind "metric_alert").
  */
 export interface MachinePushPayload {
 	/** 0 for a new device of the account. */
@@ -192,31 +189,12 @@ function parseMetricAlertPayload(raw: Record<string, unknown>): MachinePushPaylo
 	};
 }
 
-/** The page an intel_hot push opens (server push.IntelHotPath). */
-export const INTEL_HOT_PATH = "/kb/intel";
-
-/** Reads a hot security news push; null when it is not one. */
-function parseIntelHotPayload(raw: Record<string, unknown>): MachinePushPayload | null {
-	const { title, body, tag, ts } = raw;
-	if (typeof title !== "string" || typeof body !== "string" || tag !== "intel-hot") return null;
-	return {
-		machineId: 0,
-		sessionId: "",
-		title,
-		body,
-		tag,
-		timestamp: typeof ts === "number" && Number.isFinite(ts) ? ts : Date.now(),
-		path: INTEL_HOT_PATH,
-	};
-}
-
 /** Reads a machine payload (or a new device of the account); null when it is not one. */
 export function parseMachinePayload(raw: unknown): MachinePushPayload | null {
 	if (typeof raw !== "object" || raw === null) return null;
 	const { kind, machine_id: machineId, session_id: sessionId, title, body, tag, ts } = raw as Record<string, unknown>;
 	if (kind === "account_device_added") return parseAccountDevicePayload(raw as Record<string, unknown>);
 	if (kind === "metric_alert") return parseMetricAlertPayload(raw as Record<string, unknown>);
-	if (kind === "intel_hot") return parseIntelHotPayload(raw as Record<string, unknown>);
 	if (kind !== "machine") return null;
 	if (typeof machineId !== "number" || !Number.isSafeInteger(machineId) || machineId <= 0) return null;
 	if (typeof title !== "string" || typeof body !== "string") return null;

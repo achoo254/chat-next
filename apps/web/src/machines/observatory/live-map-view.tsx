@@ -5,9 +5,8 @@
 // went quiet. The map itself is the Live Map stage (render/live-map-stage.tsx:
 // the activity card, the scene of the machine's interior, the session's
 // gauges, the detail and the event list); a link's `?event=` opens with that
-// event's detail. A link goes to the repository's "Hiệu quả" page. The first
-// map opened after the update says the Office tab became Observe
-// (office-replaced-notice.tsx). A thread with no recorded session gets its
+// event's detail. A link goes to the repository's "Hiệu quả" page. A thread
+// with no recorded session gets its
 // empty view (observe-empty-state.tsx), which may offer to reopen the session
 // so it is recorded from then on; the thread's sessions are then asked again
 // for a while, so the map opens once the machine records the session.
@@ -24,7 +23,6 @@ import type { ObserveFocus } from "../ai-paths.ts";
 import { coreOf, type LiveMapState } from "./live-map-state.ts";
 import { failureText, type ObservatoryLink } from "./observatory-client.ts";
 import { ObserveEmptyState, type ObserveThread, type RelaunchAction } from "./observe-empty-state.tsx";
-import { OfficeReplacedNotice } from "./office-replaced-notice.tsx";
 import type { RelaunchKind } from "./relaunch-session.ts";
 import type { SidePick } from "./live-map-side.tsx";
 import { LiveMapStage } from "./render/live-map-stage.tsx";
@@ -116,7 +114,6 @@ function MapBody({ link, machine, online, state, disconnected, focus, skewMs }: 
 			data-selected-place={pick?.kind === "place" ? pick.place : undefined}
 			data-selected-event={pick?.kind === "event" ? pick.eventId : undefined}
 		>
-			<OfficeReplacedNotice />
 			{disconnected && (
 				<p className="note mx-group-note" role="status" data-id="observe-disconnected">
 					{t.disconnected}

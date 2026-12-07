@@ -1,5 +1,4 @@
-// The sources of one board, as Knowledge › Nguồn dữ liệu manages them (ADR
-// 0040; the metric boards only show figures): one card per source (its chat,
+// The sources of one board, its «Nguồn dữ liệu» tab: one card per source (its chat,
 // filter, status with «Im lặng», last message read, templates, metrics and
 // messages to check) with «Dạy mẫu», pause or resume and removal; a file
 // source lists its versions, a webhook source shows its URL, a manual source
@@ -21,7 +20,7 @@ function lastSeen(ms: number, locale: string): string {
 	);
 }
 
-/** The sources of the board in context, under its name, with «Thêm nguồn» (Knowledge › Nguồn dữ liệu shows one per board). */
+/** The sources of the board in context, under its name, with «Thêm nguồn». */
 export function BoardSources() {
 	const { copy, sources, openAddSource, board } = useBoard();
 	return (

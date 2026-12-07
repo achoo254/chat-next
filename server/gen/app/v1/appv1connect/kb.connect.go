@@ -140,19 +140,6 @@ const (
 	// KbServiceListKbMemorySyncMachinesProcedure is the fully-qualified name of the KbService's
 	// ListKbMemorySyncMachines RPC.
 	KbServiceListKbMemorySyncMachinesProcedure = "/app.v1.KbService/ListKbMemorySyncMachines"
-	// KbServiceListKbIntelProcedure is the fully-qualified name of the KbService's ListKbIntel RPC.
-	KbServiceListKbIntelProcedure = "/app.v1.KbService/ListKbIntel"
-	// KbServiceMarkKbIntelReadProcedure is the fully-qualified name of the KbService's MarkKbIntelRead
-	// RPC.
-	KbServiceMarkKbIntelReadProcedure = "/app.v1.KbService/MarkKbIntelRead"
-	// KbServiceMarkAllKbIntelReadProcedure is the fully-qualified name of the KbService's
-	// MarkAllKbIntelRead RPC.
-	KbServiceMarkAllKbIntelReadProcedure = "/app.v1.KbService/MarkAllKbIntelRead"
-	// KbServiceDeleteKbIntelProcedure is the fully-qualified name of the KbService's DeleteKbIntel RPC.
-	KbServiceDeleteKbIntelProcedure = "/app.v1.KbService/DeleteKbIntel"
-	// KbServiceCountKbIntelHotProcedure is the fully-qualified name of the KbService's CountKbIntelHot
-	// RPC.
-	KbServiceCountKbIntelHotProcedure = "/app.v1.KbService/CountKbIntelHot"
 	// KbServiceListKbIntelSourcesProcedure is the fully-qualified name of the KbService's
 	// ListKbIntelSources RPC.
 	KbServiceListKbIntelSourcesProcedure = "/app.v1.KbService/ListKbIntelSources"
@@ -175,16 +162,6 @@ const (
 	// KbServiceSetArchKeywordsProcedure is the fully-qualified name of the KbService's SetArchKeywords
 	// RPC.
 	KbServiceSetArchKeywordsProcedure = "/app.v1.KbService/SetArchKeywords"
-	// KbServiceListArchItemsProcedure is the fully-qualified name of the KbService's ListArchItems RPC.
-	KbServiceListArchItemsProcedure = "/app.v1.KbService/ListArchItems"
-	// KbServiceMarkArchItemsReadProcedure is the fully-qualified name of the KbService's
-	// MarkArchItemsRead RPC.
-	KbServiceMarkArchItemsReadProcedure = "/app.v1.KbService/MarkArchItemsRead"
-	// KbServiceCountArchUnreadProcedure is the fully-qualified name of the KbService's CountArchUnread
-	// RPC.
-	KbServiceCountArchUnreadProcedure = "/app.v1.KbService/CountArchUnread"
-	// KbServiceGetArchNotesProcedure is the fully-qualified name of the KbService's GetArchNotes RPC.
-	KbServiceGetArchNotesProcedure = "/app.v1.KbService/GetArchNotes"
 )
 
 // KbServiceClient is a client for the app.v1.KbService service.
@@ -326,23 +303,6 @@ type KbServiceClient interface {
 	// The user's machines that sync the AI memory (ADR 0040), the last seen
 	// first: what each did last, in counts only, never the memory itself.
 	ListKbMemorySyncMachines(context.Context, *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error)
-	// «Tình báo» (ADR 0037, 0039, 0040): the security news the user's own
-	// tunelo machine read in the user's groups and handed over; the server
-	// decides the band. The text was written by strangers: show it as plain
-	// text, never as a link or markup, with a notice that it is data, not
-	// instructions. An item of someone else is kb_not_found like one that
-	// does not exist. The items, the most recently mentioned first (at most
-	// 500).
-	ListKbIntel(context.Context, *connect.Request[v1.ListKbIntelRequest]) (*connect.Response[v1.ListKbIntelResponse], error)
-	// Marks one item read; an item read already keeps its first read time.
-	MarkKbIntelRead(context.Context, *connect.Request[v1.MarkKbIntelReadRequest]) (*connect.Response[v1.MarkKbIntelReadResponse], error)
-	// Marks every unread item read, or only those of one band (closing the
-	// hot news banner marks the hot ones).
-	MarkAllKbIntelRead(context.Context, *connect.Request[v1.MarkAllKbIntelReadRequest]) (*connect.Response[v1.MarkAllKbIntelReadResponse], error)
-	// Deletes one item. The machine may hand it over again later.
-	DeleteKbIntel(context.Context, *connect.Request[v1.DeleteKbIntelRequest]) (*connect.Response[v1.DeleteKbIntelResponse], error)
-	// How many hot items are unread (the banner).
-	CountKbIntelHot(context.Context, *connect.Request[v1.CountKbIntelHotRequest]) (*connect.Response[v1.CountKbIntelHotResponse], error)
 	// «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
 	// for the security news, one list for the account, with how far each was
 	// read, and the one machine chosen to read them. Only that machine reads;
@@ -379,18 +339,6 @@ type KbServiceClient interface {
 	// Replaces the seed keywords of the source scout (at most 30, each at most
 	// 60 characters).
 	SetArchKeywords(context.Context, *connect.Request[v1.SetArchKeywordsRequest]) (*connect.Response[v1.SetArchKeywordsResponse], error)
-	// The news, the newest first. The title and summary were written from
-	// what strangers wrote: show them as plain text, never as markup.
-	ListArchItems(context.Context, *connect.Request[v1.ListArchItemsRequest]) (*connect.Response[v1.ListArchItemsResponse], error)
-	// Marks items read: those named, or every unread one.
-	MarkArchItemsRead(context.Context, *connect.Request[v1.MarkArchItemsReadRequest]) (*connect.Response[v1.MarkArchItemsReadResponse], error)
-	// How many items are unread.
-	CountArchUnread(context.Context, *connect.Request[v1.CountArchUnreadRequest]) (*connect.Response[v1.CountArchUnreadResponse], error)
-	// The latest weekly digest and the pattern notes the reader machine's AI
-	// wrote from the news, kept as the user's own notes in the collection
-	// «Kiến trúc» (the trash left out). Written from strangers' posts: show
-	// the titles and excerpt as plain text.
-	GetArchNotes(context.Context, *connect.Request[v1.GetArchNotesRequest]) (*connect.Response[v1.GetArchNotesResponse], error)
 }
 
 // NewKbServiceClient constructs a client for the app.v1.KbService service. By default, it uses the
@@ -644,36 +592,6 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("ListKbMemorySyncMachines")),
 			connect.WithClientOptions(opts...),
 		),
-		listKbIntel: connect.NewClient[v1.ListKbIntelRequest, v1.ListKbIntelResponse](
-			httpClient,
-			baseURL+KbServiceListKbIntelProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("ListKbIntel")),
-			connect.WithClientOptions(opts...),
-		),
-		markKbIntelRead: connect.NewClient[v1.MarkKbIntelReadRequest, v1.MarkKbIntelReadResponse](
-			httpClient,
-			baseURL+KbServiceMarkKbIntelReadProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("MarkKbIntelRead")),
-			connect.WithClientOptions(opts...),
-		),
-		markAllKbIntelRead: connect.NewClient[v1.MarkAllKbIntelReadRequest, v1.MarkAllKbIntelReadResponse](
-			httpClient,
-			baseURL+KbServiceMarkAllKbIntelReadProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("MarkAllKbIntelRead")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteKbIntel: connect.NewClient[v1.DeleteKbIntelRequest, v1.DeleteKbIntelResponse](
-			httpClient,
-			baseURL+KbServiceDeleteKbIntelProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("DeleteKbIntel")),
-			connect.WithClientOptions(opts...),
-		),
-		countKbIntelHot: connect.NewClient[v1.CountKbIntelHotRequest, v1.CountKbIntelHotResponse](
-			httpClient,
-			baseURL+KbServiceCountKbIntelHotProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("CountKbIntelHot")),
-			connect.WithClientOptions(opts...),
-		),
 		listKbIntelSources: connect.NewClient[v1.ListKbIntelSourcesRequest, v1.ListKbIntelSourcesResponse](
 			httpClient,
 			baseURL+KbServiceListKbIntelSourcesProcedure,
@@ -722,30 +640,6 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("SetArchKeywords")),
 			connect.WithClientOptions(opts...),
 		),
-		listArchItems: connect.NewClient[v1.ListArchItemsRequest, v1.ListArchItemsResponse](
-			httpClient,
-			baseURL+KbServiceListArchItemsProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("ListArchItems")),
-			connect.WithClientOptions(opts...),
-		),
-		markArchItemsRead: connect.NewClient[v1.MarkArchItemsReadRequest, v1.MarkArchItemsReadResponse](
-			httpClient,
-			baseURL+KbServiceMarkArchItemsReadProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("MarkArchItemsRead")),
-			connect.WithClientOptions(opts...),
-		),
-		countArchUnread: connect.NewClient[v1.CountArchUnreadRequest, v1.CountArchUnreadResponse](
-			httpClient,
-			baseURL+KbServiceCountArchUnreadProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("CountArchUnread")),
-			connect.WithClientOptions(opts...),
-		),
-		getArchNotes: connect.NewClient[v1.GetArchNotesRequest, v1.GetArchNotesResponse](
-			httpClient,
-			baseURL+KbServiceGetArchNotesProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("GetArchNotes")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
@@ -791,11 +685,6 @@ type kbServiceClient struct {
 	undoKbMemory                *connect.Client[v1.UndoKbMemoryRequest, v1.UndoKbMemoryResponse]
 	forgetKbMemory              *connect.Client[v1.ForgetKbMemoryRequest, v1.ForgetKbMemoryResponse]
 	listKbMemorySyncMachines    *connect.Client[v1.ListKbMemorySyncMachinesRequest, v1.ListKbMemorySyncMachinesResponse]
-	listKbIntel                 *connect.Client[v1.ListKbIntelRequest, v1.ListKbIntelResponse]
-	markKbIntelRead             *connect.Client[v1.MarkKbIntelReadRequest, v1.MarkKbIntelReadResponse]
-	markAllKbIntelRead          *connect.Client[v1.MarkAllKbIntelReadRequest, v1.MarkAllKbIntelReadResponse]
-	deleteKbIntel               *connect.Client[v1.DeleteKbIntelRequest, v1.DeleteKbIntelResponse]
-	countKbIntelHot             *connect.Client[v1.CountKbIntelHotRequest, v1.CountKbIntelHotResponse]
 	listKbIntelSources          *connect.Client[v1.ListKbIntelSourcesRequest, v1.ListKbIntelSourcesResponse]
 	setKbIntelSource            *connect.Client[v1.SetKbIntelSourceRequest, v1.SetKbIntelSourceResponse]
 	setKbIntelReader            *connect.Client[v1.SetKbIntelReaderRequest, v1.SetKbIntelReaderResponse]
@@ -804,10 +693,6 @@ type kbServiceClient struct {
 	overrideArchSource          *connect.Client[v1.OverrideArchSourceRequest, v1.OverrideArchSourceResponse]
 	setArchReader               *connect.Client[v1.SetArchReaderRequest, v1.SetArchReaderResponse]
 	setArchKeywords             *connect.Client[v1.SetArchKeywordsRequest, v1.SetArchKeywordsResponse]
-	listArchItems               *connect.Client[v1.ListArchItemsRequest, v1.ListArchItemsResponse]
-	markArchItemsRead           *connect.Client[v1.MarkArchItemsReadRequest, v1.MarkArchItemsReadResponse]
-	countArchUnread             *connect.Client[v1.CountArchUnreadRequest, v1.CountArchUnreadResponse]
-	getArchNotes                *connect.Client[v1.GetArchNotesRequest, v1.GetArchNotesResponse]
 }
 
 // GetKbStatus calls app.v1.KbService.GetKbStatus.
@@ -1010,31 +895,6 @@ func (c *kbServiceClient) ListKbMemorySyncMachines(ctx context.Context, req *con
 	return c.listKbMemorySyncMachines.CallUnary(ctx, req)
 }
 
-// ListKbIntel calls app.v1.KbService.ListKbIntel.
-func (c *kbServiceClient) ListKbIntel(ctx context.Context, req *connect.Request[v1.ListKbIntelRequest]) (*connect.Response[v1.ListKbIntelResponse], error) {
-	return c.listKbIntel.CallUnary(ctx, req)
-}
-
-// MarkKbIntelRead calls app.v1.KbService.MarkKbIntelRead.
-func (c *kbServiceClient) MarkKbIntelRead(ctx context.Context, req *connect.Request[v1.MarkKbIntelReadRequest]) (*connect.Response[v1.MarkKbIntelReadResponse], error) {
-	return c.markKbIntelRead.CallUnary(ctx, req)
-}
-
-// MarkAllKbIntelRead calls app.v1.KbService.MarkAllKbIntelRead.
-func (c *kbServiceClient) MarkAllKbIntelRead(ctx context.Context, req *connect.Request[v1.MarkAllKbIntelReadRequest]) (*connect.Response[v1.MarkAllKbIntelReadResponse], error) {
-	return c.markAllKbIntelRead.CallUnary(ctx, req)
-}
-
-// DeleteKbIntel calls app.v1.KbService.DeleteKbIntel.
-func (c *kbServiceClient) DeleteKbIntel(ctx context.Context, req *connect.Request[v1.DeleteKbIntelRequest]) (*connect.Response[v1.DeleteKbIntelResponse], error) {
-	return c.deleteKbIntel.CallUnary(ctx, req)
-}
-
-// CountKbIntelHot calls app.v1.KbService.CountKbIntelHot.
-func (c *kbServiceClient) CountKbIntelHot(ctx context.Context, req *connect.Request[v1.CountKbIntelHotRequest]) (*connect.Response[v1.CountKbIntelHotResponse], error) {
-	return c.countKbIntelHot.CallUnary(ctx, req)
-}
-
 // ListKbIntelSources calls app.v1.KbService.ListKbIntelSources.
 func (c *kbServiceClient) ListKbIntelSources(ctx context.Context, req *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error) {
 	return c.listKbIntelSources.CallUnary(ctx, req)
@@ -1073,26 +933,6 @@ func (c *kbServiceClient) SetArchReader(ctx context.Context, req *connect.Reques
 // SetArchKeywords calls app.v1.KbService.SetArchKeywords.
 func (c *kbServiceClient) SetArchKeywords(ctx context.Context, req *connect.Request[v1.SetArchKeywordsRequest]) (*connect.Response[v1.SetArchKeywordsResponse], error) {
 	return c.setArchKeywords.CallUnary(ctx, req)
-}
-
-// ListArchItems calls app.v1.KbService.ListArchItems.
-func (c *kbServiceClient) ListArchItems(ctx context.Context, req *connect.Request[v1.ListArchItemsRequest]) (*connect.Response[v1.ListArchItemsResponse], error) {
-	return c.listArchItems.CallUnary(ctx, req)
-}
-
-// MarkArchItemsRead calls app.v1.KbService.MarkArchItemsRead.
-func (c *kbServiceClient) MarkArchItemsRead(ctx context.Context, req *connect.Request[v1.MarkArchItemsReadRequest]) (*connect.Response[v1.MarkArchItemsReadResponse], error) {
-	return c.markArchItemsRead.CallUnary(ctx, req)
-}
-
-// CountArchUnread calls app.v1.KbService.CountArchUnread.
-func (c *kbServiceClient) CountArchUnread(ctx context.Context, req *connect.Request[v1.CountArchUnreadRequest]) (*connect.Response[v1.CountArchUnreadResponse], error) {
-	return c.countArchUnread.CallUnary(ctx, req)
-}
-
-// GetArchNotes calls app.v1.KbService.GetArchNotes.
-func (c *kbServiceClient) GetArchNotes(ctx context.Context, req *connect.Request[v1.GetArchNotesRequest]) (*connect.Response[v1.GetArchNotesResponse], error) {
-	return c.getArchNotes.CallUnary(ctx, req)
 }
 
 // KbServiceHandler is an implementation of the app.v1.KbService service.
@@ -1234,23 +1074,6 @@ type KbServiceHandler interface {
 	// The user's machines that sync the AI memory (ADR 0040), the last seen
 	// first: what each did last, in counts only, never the memory itself.
 	ListKbMemorySyncMachines(context.Context, *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error)
-	// «Tình báo» (ADR 0037, 0039, 0040): the security news the user's own
-	// tunelo machine read in the user's groups and handed over; the server
-	// decides the band. The text was written by strangers: show it as plain
-	// text, never as a link or markup, with a notice that it is data, not
-	// instructions. An item of someone else is kb_not_found like one that
-	// does not exist. The items, the most recently mentioned first (at most
-	// 500).
-	ListKbIntel(context.Context, *connect.Request[v1.ListKbIntelRequest]) (*connect.Response[v1.ListKbIntelResponse], error)
-	// Marks one item read; an item read already keeps its first read time.
-	MarkKbIntelRead(context.Context, *connect.Request[v1.MarkKbIntelReadRequest]) (*connect.Response[v1.MarkKbIntelReadResponse], error)
-	// Marks every unread item read, or only those of one band (closing the
-	// hot news banner marks the hot ones).
-	MarkAllKbIntelRead(context.Context, *connect.Request[v1.MarkAllKbIntelReadRequest]) (*connect.Response[v1.MarkAllKbIntelReadResponse], error)
-	// Deletes one item. The machine may hand it over again later.
-	DeleteKbIntel(context.Context, *connect.Request[v1.DeleteKbIntelRequest]) (*connect.Response[v1.DeleteKbIntelResponse], error)
-	// How many hot items are unread (the banner).
-	CountKbIntelHot(context.Context, *connect.Request[v1.CountKbIntelHotRequest]) (*connect.Response[v1.CountKbIntelHotResponse], error)
 	// «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
 	// for the security news, one list for the account, with how far each was
 	// read, and the one machine chosen to read them. Only that machine reads;
@@ -1287,18 +1110,6 @@ type KbServiceHandler interface {
 	// Replaces the seed keywords of the source scout (at most 30, each at most
 	// 60 characters).
 	SetArchKeywords(context.Context, *connect.Request[v1.SetArchKeywordsRequest]) (*connect.Response[v1.SetArchKeywordsResponse], error)
-	// The news, the newest first. The title and summary were written from
-	// what strangers wrote: show them as plain text, never as markup.
-	ListArchItems(context.Context, *connect.Request[v1.ListArchItemsRequest]) (*connect.Response[v1.ListArchItemsResponse], error)
-	// Marks items read: those named, or every unread one.
-	MarkArchItemsRead(context.Context, *connect.Request[v1.MarkArchItemsReadRequest]) (*connect.Response[v1.MarkArchItemsReadResponse], error)
-	// How many items are unread.
-	CountArchUnread(context.Context, *connect.Request[v1.CountArchUnreadRequest]) (*connect.Response[v1.CountArchUnreadResponse], error)
-	// The latest weekly digest and the pattern notes the reader machine's AI
-	// wrote from the news, kept as the user's own notes in the collection
-	// «Kiến trúc» (the trash left out). Written from strangers' posts: show
-	// the titles and excerpt as plain text.
-	GetArchNotes(context.Context, *connect.Request[v1.GetArchNotesRequest]) (*connect.Response[v1.GetArchNotesResponse], error)
 }
 
 // NewKbServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -1548,36 +1359,6 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("ListKbMemorySyncMachines")),
 		connect.WithHandlerOptions(opts...),
 	)
-	kbServiceListKbIntelHandler := connect.NewUnaryHandler(
-		KbServiceListKbIntelProcedure,
-		svc.ListKbIntel,
-		connect.WithSchema(kbServiceMethods.ByName("ListKbIntel")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceMarkKbIntelReadHandler := connect.NewUnaryHandler(
-		KbServiceMarkKbIntelReadProcedure,
-		svc.MarkKbIntelRead,
-		connect.WithSchema(kbServiceMethods.ByName("MarkKbIntelRead")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceMarkAllKbIntelReadHandler := connect.NewUnaryHandler(
-		KbServiceMarkAllKbIntelReadProcedure,
-		svc.MarkAllKbIntelRead,
-		connect.WithSchema(kbServiceMethods.ByName("MarkAllKbIntelRead")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceDeleteKbIntelHandler := connect.NewUnaryHandler(
-		KbServiceDeleteKbIntelProcedure,
-		svc.DeleteKbIntel,
-		connect.WithSchema(kbServiceMethods.ByName("DeleteKbIntel")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceCountKbIntelHotHandler := connect.NewUnaryHandler(
-		KbServiceCountKbIntelHotProcedure,
-		svc.CountKbIntelHot,
-		connect.WithSchema(kbServiceMethods.ByName("CountKbIntelHot")),
-		connect.WithHandlerOptions(opts...),
-	)
 	kbServiceListKbIntelSourcesHandler := connect.NewUnaryHandler(
 		KbServiceListKbIntelSourcesProcedure,
 		svc.ListKbIntelSources,
@@ -1624,30 +1405,6 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		KbServiceSetArchKeywordsProcedure,
 		svc.SetArchKeywords,
 		connect.WithSchema(kbServiceMethods.ByName("SetArchKeywords")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceListArchItemsHandler := connect.NewUnaryHandler(
-		KbServiceListArchItemsProcedure,
-		svc.ListArchItems,
-		connect.WithSchema(kbServiceMethods.ByName("ListArchItems")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceMarkArchItemsReadHandler := connect.NewUnaryHandler(
-		KbServiceMarkArchItemsReadProcedure,
-		svc.MarkArchItemsRead,
-		connect.WithSchema(kbServiceMethods.ByName("MarkArchItemsRead")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceCountArchUnreadHandler := connect.NewUnaryHandler(
-		KbServiceCountArchUnreadProcedure,
-		svc.CountArchUnread,
-		connect.WithSchema(kbServiceMethods.ByName("CountArchUnread")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceGetArchNotesHandler := connect.NewUnaryHandler(
-		KbServiceGetArchNotesProcedure,
-		svc.GetArchNotes,
-		connect.WithSchema(kbServiceMethods.ByName("GetArchNotes")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/app.v1.KbService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1732,16 +1489,6 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceForgetKbMemoryHandler.ServeHTTP(w, r)
 		case KbServiceListKbMemorySyncMachinesProcedure:
 			kbServiceListKbMemorySyncMachinesHandler.ServeHTTP(w, r)
-		case KbServiceListKbIntelProcedure:
-			kbServiceListKbIntelHandler.ServeHTTP(w, r)
-		case KbServiceMarkKbIntelReadProcedure:
-			kbServiceMarkKbIntelReadHandler.ServeHTTP(w, r)
-		case KbServiceMarkAllKbIntelReadProcedure:
-			kbServiceMarkAllKbIntelReadHandler.ServeHTTP(w, r)
-		case KbServiceDeleteKbIntelProcedure:
-			kbServiceDeleteKbIntelHandler.ServeHTTP(w, r)
-		case KbServiceCountKbIntelHotProcedure:
-			kbServiceCountKbIntelHotHandler.ServeHTTP(w, r)
 		case KbServiceListKbIntelSourcesProcedure:
 			kbServiceListKbIntelSourcesHandler.ServeHTTP(w, r)
 		case KbServiceSetKbIntelSourceProcedure:
@@ -1758,14 +1505,6 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceSetArchReaderHandler.ServeHTTP(w, r)
 		case KbServiceSetArchKeywordsProcedure:
 			kbServiceSetArchKeywordsHandler.ServeHTTP(w, r)
-		case KbServiceListArchItemsProcedure:
-			kbServiceListArchItemsHandler.ServeHTTP(w, r)
-		case KbServiceMarkArchItemsReadProcedure:
-			kbServiceMarkArchItemsReadHandler.ServeHTTP(w, r)
-		case KbServiceCountArchUnreadProcedure:
-			kbServiceCountArchUnreadHandler.ServeHTTP(w, r)
-		case KbServiceGetArchNotesProcedure:
-			kbServiceGetArchNotesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1935,26 +1674,6 @@ func (UnimplementedKbServiceHandler) ListKbMemorySyncMachines(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbMemorySyncMachines is not implemented"))
 }
 
-func (UnimplementedKbServiceHandler) ListKbIntel(context.Context, *connect.Request[v1.ListKbIntelRequest]) (*connect.Response[v1.ListKbIntelResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbIntel is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) MarkKbIntelRead(context.Context, *connect.Request[v1.MarkKbIntelReadRequest]) (*connect.Response[v1.MarkKbIntelReadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.MarkKbIntelRead is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) MarkAllKbIntelRead(context.Context, *connect.Request[v1.MarkAllKbIntelReadRequest]) (*connect.Response[v1.MarkAllKbIntelReadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.MarkAllKbIntelRead is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) DeleteKbIntel(context.Context, *connect.Request[v1.DeleteKbIntelRequest]) (*connect.Response[v1.DeleteKbIntelResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.DeleteKbIntel is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) CountKbIntelHot(context.Context, *connect.Request[v1.CountKbIntelHotRequest]) (*connect.Response[v1.CountKbIntelHotResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.CountKbIntelHot is not implemented"))
-}
-
 func (UnimplementedKbServiceHandler) ListKbIntelSources(context.Context, *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbIntelSources is not implemented"))
 }
@@ -1985,20 +1704,4 @@ func (UnimplementedKbServiceHandler) SetArchReader(context.Context, *connect.Req
 
 func (UnimplementedKbServiceHandler) SetArchKeywords(context.Context, *connect.Request[v1.SetArchKeywordsRequest]) (*connect.Response[v1.SetArchKeywordsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetArchKeywords is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) ListArchItems(context.Context, *connect.Request[v1.ListArchItemsRequest]) (*connect.Response[v1.ListArchItemsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListArchItems is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) MarkArchItemsRead(context.Context, *connect.Request[v1.MarkArchItemsReadRequest]) (*connect.Response[v1.MarkArchItemsReadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.MarkArchItemsRead is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) CountArchUnread(context.Context, *connect.Request[v1.CountArchUnreadRequest]) (*connect.Response[v1.CountArchUnreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.CountArchUnread is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) GetArchNotes(context.Context, *connect.Request[v1.GetArchNotesRequest]) (*connect.Response[v1.GetArchNotesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.GetArchNotes is not implemented"))
 }

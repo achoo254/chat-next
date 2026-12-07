@@ -491,46 +491,6 @@ export const viMachines = {
 		/** What the session's composer starts with for «Nhắn nhanh». */
 		quickPrefix: (name: string) => `Nhắn cho ${name}: `,
 		failed: "Không mở được phiên của chat này trên máy. Thử lại sau.",
-		intel: {
-			title: "Nguồn tình báo",
-			hint: "Máy kéo tin đọc tin mới của các nhóm và kênh này để lọc tin an ninh mạng liên quan đến công việc của bạn. Danh sách lưu trên máy chủ, dùng chung cho mọi máy. Chỉ đọc, không gửi gì lên nhóm.",
-			empty: "Chưa có nhóm hoặc kênh nào từ ứng dụng khác.",
-			channel: "Kênh",
-			hidden: "Ẩn với AI: không đọc được",
-			readFor: (name: string) => `Đọc ${name} làm nguồn tình báo`,
-			count: (n: number, max: number) => `${n}/${max} nguồn`,
-			moved: "Nguồn tình báo đã chuyển sang Knowledge.",
-			openSources: "Mở Nguồn dữ liệu",
-			reader: "Máy kéo tin",
-			readerHint: "Chỉ máy này đọc nhóm, chấm điểm bằng Cố vấn (Jev) và đẩy tin. Cần máy có khoá Cố vấn.",
-			noReader: "Chưa chọn máy",
-			blocked: { offline: "máy đang tắt hoặc chưa kết nối", outdated: "tunelo cũ, cần cập nhật lên 3.83.0", noKey: "chưa có khoá Cố vấn" },
-			readerGone: (name: string) => `Máy ${name} đã bị gỡ khỏi tài khoản: chọn máy khác.`,
-			readerSeen: (when: string) => `Máy kéo báo về ${when}.`,
-			readerNever: "Máy kéo chưa báo về lần nào.",
-			loadFailed: "Không tải được danh sách nguồn tình báo.",
-			retry: "Thử lại",
-			problem: {
-				hidden: "Đang ẩn với AI: tạm dừng đọc",
-				noAi: "Máy kéo chưa có AI (khoá Cố vấn): không đọc",
-				error: "Đọc lỗi, máy sẽ thử lại",
-				noReader: "Chưa chọn máy kéo tin: chưa đọc",
-				waiting: "Chờ máy kéo đọc lần đầu",
-			},
-			readTo: (seq: number, when: string) => (when === "" ? `Đã đọc tới tin #${seq}` : `Đã đọc tới tin #${seq} · ${when}`),
-			filter: {
-				label: "Lọc nhóm và kênh",
-				query: "Tìm theo tên nhóm hoặc kênh",
-				show: "Hiện",
-				all: "Tất cả",
-				on: "Đang làm nguồn",
-				off: "Chưa làm nguồn",
-				app: "Ứng dụng",
-				everyApp: "Mọi ứng dụng",
-				shown: (n: number, total: number) => `${n}/${total} nhóm và kênh`,
-				none: "Không có nhóm hay kênh nào khớp bộ lọc.",
-			},
-		},
 	},
 	/** The Chat app's AI panel, before the chat's session exists: whether the AI may remember from it. */
 	chatAiMemory: {
@@ -1734,8 +1694,6 @@ export const viMachines = {
 		retry: "Thử lại",
 		title: "Quan sát",
 		usage: "Hiệu quả của repo",
-		/** The one-time notice of the Observe view (office-replaced-notice.tsx). */
-		replaced: { text: "Tab Văn phòng đã được thay bằng Quan sát", close: "Đóng thông báo" },
 		/** The Live Map scene (render/live-map-stage.tsx). */
 		map: {
 			label: "Bản đồ phiên Claude Code",

@@ -28,10 +28,6 @@ import { useAgentNeeds } from "../../machines/agent-needs.ts";
 const KbNavEntry = lazy(() => import("../../kb/kb-nav-entry.tsx"));
 /** Metric boards' entry, likewise (metrics-nav-entry.tsx). */
 const MetricsNavEntry = lazy(() => import("../../metrics/metrics-nav-entry.tsx"));
-/** «Tình báo»'s entry, likewise (intel-nav-entry.tsx). */
-const IntelNavEntry = lazy(() => import("../../intel/intel-nav-entry.tsx"));
-/** «Kiến trúc»'s entry, likewise (architecture-nav-entry.tsx). */
-const ArchitectureNavEntry = lazy(() => import("../../architecture/architecture-nav-entry.tsx"));
 
 const FOLDER_ICONS: Record<Folder, IconName> = { all: "message", private: "user", group: "users", bot: "robot", unread: "message-dot", reply: "reply" };
 
@@ -55,16 +51,12 @@ interface FolderRailProps {
 	kb?: boolean;
 	/** Metric boards are open: their link shows as current. */
 	metrics?: boolean;
-	/** «Tình báo» is open: its link shows as current. */
-	intel?: boolean;
-	/** «Kiến trúc» is open: its link shows as current. */
-	architecture?: boolean;
 	app: string | null;
 	onFolder: (folder: Folder) => void;
 	onApp: (app: string) => void;
 }
 
-export function FolderRail({ self, folder, settings = false, machines = false, kb = false, metrics = false, intel = false, architecture = false, app, onFolder, onApp }: FolderRailProps) {
+export function FolderRail({ self, folder, settings = false, machines = false, kb = false, metrics = false, app, onFolder, onApp }: FolderRailProps) {
 	"use no memo";
 	const copy = useCopy();
 	const { transport } = useServices();
@@ -112,14 +104,8 @@ export function FolderRail({ self, folder, settings = false, machines = false, k
 			<Suspense fallback={null}>
 				<MetricsNavEntry transport={transport} userId={self.id} current={metrics} label={copy.folders.metrics} rail />
 			</Suspense>
-			<Suspense fallback={null}>
-				<IntelNavEntry transport={transport} userId={self.id} current={intel} label={copy.folders.intel} hotLabel={copy.folders.intelHot} rail />
-			</Suspense>
-			<Suspense fallback={null}>
-				<ArchitectureNavEntry transport={transport} userId={self.id} current={architecture} label={copy.folders.architecture} unreadLabel={copy.folders.architectureUnread} rail />
-			</Suspense>
 			<span className="spacer" />
-			<Link to={paths.contacts()} className="folder" current={folder === null && !settings && !machines && !kb && !metrics && !intel && !architecture}>
+			<Link to={paths.contacts()} className="folder" current={folder === null && !settings && !machines && !kb && !metrics}>
 				<ContactsGlyph />
 				{copy.folders.contacts}
 			</Link>

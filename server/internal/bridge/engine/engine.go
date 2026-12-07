@@ -177,10 +177,13 @@ type runner struct {
 	reactionsTick int
 	// pending are the chats waiting for their first import, oldest queued first.
 	pending []*chatLink
-	// stickerQueue are the chats whose label-only stickers are given their picture
-	// (sticker_restore.go); stickerTried are the ones already tried in this run.
-	stickerQueue []*chatLink
-	stickerTried map[string]bool
+	// labelQueue are the chats whose label-only stickers and photos are given their
+	// file (label_restore.go); labelTried are the ones already tried in this run.
+	labelQueue []*chatLink
+	labelTried map[string]bool
+	// quotaRefusedAt is when the owner's storage last refused a file, zero when it
+	// did not since the labels were last looked for (see requeueLabelsAfterQuota).
+	quotaRefusedAt time.Time
 	// stickerMarksCleared says the edit marks of stickers restored earlier are taken off in this run.
 	stickerMarksCleared bool
 	// syncNow asks the runner to read the account's switch again and list the conversations.
@@ -284,7 +287,7 @@ func (r *runner) run(ctx context.Context) error {
 			return r.settle(runCtx, err)
 		}
 	}
-	r.queueStickerRestore(caughtUp)
+	r.queueLabelRestore(caughtUp)
 	outbox := time.NewTicker(e.cfg.OutboxPoll)
 	defer outbox.Stop()
 	imports := time.NewTicker(e.cfg.OutboxPoll)
@@ -328,7 +331,7 @@ func (r *runner) run(ctx context.Context) error {
 			if err := r.skipBusy(r.importNext(busyCtx), "sync", ""); err != nil {
 				return r.settle(runCtx, err)
 			}
-			if err := r.skipBusy(r.restoreStickersNext(busyCtx), "sync", ""); err != nil {
+			if err := r.skipBusy(r.restoreLabelsNext(busyCtx), "sync", ""); err != nil {
 				return r.settle(runCtx, err)
 			}
 			if err := r.skipBusy(r.copyStickerPicturesNext(busyCtx), "sync", ""); err != nil {

@@ -272,25 +272,9 @@ describe("machine pushes", () => {
 		expect(openPath({ type: OPEN_PATH, path: "/metrics/7/x" })).toBeNull();
 	});
 
-	it("shows hot security news as one general line, never the news, that opens it in Knowledge", async () => {
-		const hot = { kind: "intel_hot", title: "Chat", body: "Có tin an ninh cần xem", tag: "intel-hot", url: "/intel", silent: false, ts: 1_800_000_000_000 };
-		const sw = scope();
-		await sw.fire("push", pushOf(hot));
-		expect(sw.shown).toEqual([
-			{
-				title: "Chat",
-				options: { body: hot.body, tag: "intel-hot", icon: NOTIFICATION_ICON, silent: false, renotify: true, timestamp: hot.ts, data: { chatId: 0, path: "/kb/intel" } },
-			},
-		]);
-		expect(parseMachinePayload({ ...hot, tag: "intel-hot:1" })).toBeNull();
-		const closed = scope();
-		await closed.fire("notificationclick", clickOf({ chatId: 0, path: "/kb/intel" }));
-		expect(closed.opened).toEqual(["/kb/intel"]);
-		const open = new FakeWindow(`${ORIGIN}/c/1`, false, "visible");
-		const clicked = scope([open]);
-		await clicked.fire("notificationclick", clickOf({ chatId: 0, path: "/kb/intel" }));
-		expect(open.messages).toEqual([{ type: OPEN_PATH, path: "/kb/intel" }]);
-		expect(openPath({ type: OPEN_PATH, path: "/kb/intel/x" })).toBeNull();
+	it("no longer reads a hot security news push, nor opens the old security news page", () => {
+		expect(parseMachinePayload({ kind: "intel_hot", title: "Chat", body: "Có tin an ninh cần xem", tag: "intel-hot", ts: 1_800_000_000_000 })).toBeNull();
+		expect(openPath({ type: OPEN_PATH, path: "/kb/intel" })).toBeNull();
 	});
 
 	it("shows a new device of the account apart, one per device, that opens the account's devices", async () => {
