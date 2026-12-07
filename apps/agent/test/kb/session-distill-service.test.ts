@@ -82,7 +82,7 @@ function setup(
 			const answer = opts.tool?.(tool, args);
 			if (answer !== undefined) return answer;
 			if (tool === "search") return ok({ results: [] });
-			if (tool === "capture_list") return ok({ docs: [], next_offset: null });
+			if (tool === "capture_list") return ok({ documents: [], next_offset: null });
 			return opts.capture?.(args) ?? ok({});
 		},
 		...(opts.classify === false ? {} : { classify: async () => LEVEL }),

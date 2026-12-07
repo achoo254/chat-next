@@ -43,7 +43,7 @@ function setup(opts: { old?: boolean; plan?: string } = {}) {
 		call: async (tool, args) => {
 			calls.push({ tool, ...args });
 			if (opts.old && tool === "capture_list") return { isError: true, content: [{ type: "text", text: 'unknown tool "kb_capture_list"' }] };
-			if (tool === "capture_list") return ok({ docs: (args.offset as number) === 0 ? listed : [], next_offset: (args.offset as number) === 0 ? 100 : null });
+			if (tool === "capture_list") return ok({ documents: (args.offset as number) === 0 ? listed : [], next_offset: (args.offset as number) === 0 ? 100 : null });
 			if (tool === "get_document") return ok({ id: args.id, markdown: `> [!TLDR]\n> Bài ${String(args.id)}.` });
 			return ok({ applied: true });
 		},

@@ -48,7 +48,7 @@ export async function similarDocs(call: KbCall, query: string): Promise<Candidat
 /** The top-level branches the Knowledge Base has (kb_capture_list's first page); none on an older Chat. */
 export async function knownBranches(call: KbCall): Promise<string[]> {
 	const answer = jsonOf(await call("capture_list", { offset: 0, limit: 100 }));
-	return answer === undefined ? [] : branchesOf(docRows(answer.docs).map((d) => d.tags));
+	return answer === undefined ? [] : branchesOf(docRows(answer.documents).map((d) => d.tags));
 }
 
 /** Claude's task: skip, update or create, with the topic tags. */

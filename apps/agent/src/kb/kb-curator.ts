@@ -186,7 +186,7 @@ export class KbCurator {
 			if (isOldServer(r) && page === 0) return undefined;
 			const answer = jsonOf(r);
 			if (answer === undefined) throw new Error(`kb_capture_list failed (${textOf(r).slice(0, 160)})`);
-			docs.push(...docRows(answer.docs));
+			docs.push(...docRows(answer.documents));
 			const next = answer.next_offset;
 			if (typeof next !== "number" || !Number.isInteger(next) || next <= offset) break;
 			offset = next;
