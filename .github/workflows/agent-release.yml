@@ -254,7 +254,9 @@ jobs:
   sign-macos:
     needs: [test, build, build-term-host, build-capture]
     if: github.event_name != 'workflow_dispatch'
-    runs-on: macos-15
+    # Intel: GitHub's arm64 macOS runners were too scarce to pick up the job (07/12/2026); signing and notarizing do not
+    # depend on the runner's architecture.
+    runs-on: macos-15-intel
     # The signing secrets live in this environment, which only runs for release tags (tunelo-v*), never for a branch.
     environment: release
     # Apple usually notarizes in minutes, but may hold a submission much longer.
@@ -328,8 +330,9 @@ jobs:
           for f in dist/"$PREFIX"-darwin-*; do check_requirement "$f" tunelo; done
           for f in dist/"$PREFIX"-term-host-darwin-*; do check_requirement "$f" term-host; done
           for f in dist/"$PREFIX"-capture-darwin-*; do check_requirement "$f" capture; done
-          # Runs under the hardened runtime (Bun's JIT needs the entitlements).
-          "dist/$PREFIX-darwin-arm64" --version
+          # Runs under the hardened runtime (Bun's JIT needs the entitlements), as the runner's own architecture.
+          case "$(uname -m)" in arm64) arch=arm64 ;; *) arch=x64 ;; esac
+          "dist/$PREFIX-darwin-$arch" --version
       - name: Notarize
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
