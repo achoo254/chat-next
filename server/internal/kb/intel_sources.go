@@ -281,6 +281,36 @@ func (s *Service) ownMachineName(ctx context.Context, tx pgx.Tx, owner, machineI
 	return name, nil
 }
 
+// OwnMachine is a machine of the owner that can be chosen to read news.
+type OwnMachine struct {
+	ID   int64
+	Name string
+}
+
+// OwnMachines lists v's machines still on the account, by name.
+func (s *Service) OwnMachines(ctx context.Context, v Viewer) ([]OwnMachine, error) {
+	if v.guest() {
+		return nil, ErrForbidden
+	}
+	var out []OwnMachine
+	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
+		rows, err := tx.Query(ctx, `SELECT id, name FROM public.machines WHERE user_id = $1 AND tenant_id = $2 AND revoked_at IS NULL ORDER BY name, id`,
+			sc.viewer, s.tenantID)
+		if err != nil {
+			return fmt.Errorf("kb: machines: %w", err)
+		}
+		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (OwnMachine, error) {
+			var m OwnMachine
+			return m, r.Scan(&m.ID, &m.Name)
+		})
+		if err != nil {
+			return fmt.Errorf("kb: machines: %w", err)
+		}
+		return nil
+	})
+	return out, err
+}
+
 // chatReadableForIntel says whether owner is a current member of a live
 // chat chatID that is not hidden from AI: ErrNotFound when not a member,
 // ErrInvalid when hidden.

@@ -269,3 +269,28 @@ func TestAdvisorSourceNoticeAndDrop(t *testing.T) {
 		}
 	}
 }
+
+// /nguon ends with the machines reading the news; a button chooses the
+// reader of each kind, the message showing the choice in place.
+func TestReaderButtons(t *testing.T) {
+	w := newWorld(t)
+	owner := w.env.User("owner")
+	machine, _ := w.archReader(owner, 1)
+	w.intel(owner, "own-item-0001", "Tin", false, w.base.Add(-time.Hour))
+	chatID := w.botChat(owner)
+	w.say(owner, chatID, "/nguon")
+	m := w.waitBotMessages(owner, chatID, 3)[2]
+	if got := m.GetText(); !strings.Contains(got, "Tin an ninh: chưa chọn") || !strings.Contains(got, "Tin kiến trúc: pc") {
+		t.Fatalf("readers %q", got)
+	}
+	if answer := w.press(owner, m, fmt.Sprintf("v1:mr:i:%d", machine)); answer != "" {
+		t.Fatalf("press %q", answer)
+	}
+	if got := w.message(owner, chatID, m.GetSeq()).GetText(); !strings.Contains(got, "Tin an ninh: pc") {
+		t.Fatalf("edited %q", got)
+	}
+	list, err := w.kb.IntelSources(context.Background(), kb.Viewer{UserID: owner})
+	if err != nil || list.Reader == nil || list.Reader.MachineID != machine {
+		t.Fatalf("reader %+v %v", list.Reader, err)
+	}
+}

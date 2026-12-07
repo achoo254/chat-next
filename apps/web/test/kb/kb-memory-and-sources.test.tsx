@@ -163,6 +163,18 @@ describe("«Dùng làm nguồn tình báo»", () => {
 		expect(within(info).queryByRole("button", { name: "Dùng làm nguồn tình báo" })).toBeNull();
 	});
 
+	it("is offered in a topic's info too, for the whole group", async () => {
+		const s = setup();
+		const other = s.fixture.addUser("Lan");
+		const chatId = s.fixture.createChat(ChatType.GROUP, "Diễn đàn an ninh", [s.fixture.selfId, other], { forum: true, externalApp: "telegram" });
+		s.fixture.topics.set(chatId, [{ id: 1, title: "General", iconColor: 0x8e8e93, creatorId: other, pinned: false, closed: false, hidden: false, unreadCount: 0 }]);
+		open(s, `/c/${chatId}/t/1`);
+		const info = await screen.findByRole("complementary", { name: "Thông tin chủ đề" }, LONG);
+		await userEvent.click(await within(info).findByRole("button", { name: "Dùng làm nguồn tình báo" }, LONG));
+		await waitFor(() => expect(s.kb.calls).toContain(`intelSource:${chatId}:true`), LONG);
+		expect(await within(info).findByText("Đang là nguồn tình báo", {}, LONG)).toBeTruthy();
+	});
+
 	it("is not offered for a group of Chat itself", async () => {
 		const s = setup();
 		const other = s.fixture.addUser("Lan");

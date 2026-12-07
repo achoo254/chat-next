@@ -9,7 +9,8 @@ import (
 	"app.local/server/internal/kb"
 )
 
-// /nguon lists the owner's sources in two messages, sourcesPageSize a page:
+// /nguon lists the owner's sources in two messages, sourcesPageSize a page,
+// then names the machines reading them (readers.go):
 // the intelligence groups, each with a button to turn it off (turning one
 // on is done in the group's info panel), and the architecture sources being
 // read (active or on trial), each with a button to drop it, and a button to
@@ -30,7 +31,11 @@ func (s *Service) sources(ctx context.Context, m msgCtx) error {
 	if err != nil {
 		return err
 	}
-	return s.reply(ctx, m, outMsg{intelText, intelMarkup}, outMsg{archText, archMarkup})
+	readersText, readersMarkup, err := s.readersPage(ctx, v, m.c)
+	if err != nil {
+		return err
+	}
+	return s.reply(ctx, m, outMsg{intelText, intelMarkup}, outMsg{archText, archMarkup}, outMsg{readersText, readersMarkup})
 }
 
 // pageOf bounds page to the pages of n items and returns it with the range

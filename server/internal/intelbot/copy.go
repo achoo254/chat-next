@@ -65,6 +65,8 @@ type copyText struct {
 	stateTrial, stateActive                               string
 	addSourceAsk, addSourceDoneF, addSourceBad            string
 	sourceAddedF, reasonF                                 string
+	readersHead, readerIntelF, readerArchF, readerNone    string
+	readersHint, readersNoMachine                         string
 
 	// Settings.
 	settingsF, on, off string
@@ -132,6 +134,12 @@ func newCopies(b brand.Names) map[string]copyText {
 			searchUsage:          "Cách dùng: /tim <từ khoá>, ví dụ /tim openssl. Không cần gõ dấu.",
 			searchHeadF:          "🔎 «%s» · %d–%d trên %d tin",
 			searchNoneF:          "Không tìm thấy tin nào cho «%s».",
+			readersHead:          "🖥 Máy đọc tin",
+			readerIntelF:         "Tin an ninh: %s",
+			readerArchF:          "Tin kiến trúc: %s",
+			readerNone:           "chưa chọn",
+			readersHint:          "Bấm 📡 để chọn máy đọc tin an ninh, 🏗 cho tin kiến trúc. Máy cần chạy tunelo và có khoá Cố vấn.",
+			readersNoMachine:     "Tài khoản chưa có máy nào. Cài tunelo trên một máy để nó đọc tin.",
 			intelSourcesHeadF:    "📡 Nguồn tình báo · %d nhóm",
 			intelSourcesHint:     "Bật thêm nhóm ở bảng thông tin của nhóm.",
 			intelSourcesNone:     "Chưa có nhóm nào làm nguồn tình báo. Bật một nhóm ở bảng thông tin của nhóm.",
@@ -215,6 +223,12 @@ func newCopies(b brand.Names) map[string]copyText {
 			searchUsage:          "Usage: /tim <words>, for example /tim openssl. Accents are optional.",
 			searchHeadF:          "🔎 “%s” · %d–%d of %d",
 			searchNoneF:          "Nothing found for “%s”.",
+			readersHead:          "🖥 News readers",
+			readerIntelF:         "Security news: %s",
+			readerArchF:          "Architecture news: %s",
+			readerNone:           "none chosen",
+			readersHint:          "Press 📡 to choose the machine reading security news, 🏗 for architecture news. It must run tunelo and hold an Advisor key.",
+			readersNoMachine:     "The account has no machine yet. Install tunelo on one to read news.",
 			intelSourcesHeadF:    "📡 Intelligence sources · %d groups",
 			intelSourcesHint:     "Turn on more groups in a group's info panel.",
 			intelSourcesNone:     "No group is an intelligence source yet. Turn one on in a group's info panel.",
@@ -298,6 +312,12 @@ func newCopies(b brand.Names) map[string]copyText {
 			searchUsage:          "用法：/tim <关键词>，例如 /tim openssl。无需输入声调。",
 			searchHeadF:          "🔎 “%s” · 第 %d–%d 条，共 %d 条",
 			searchNoneF:          "没有找到与“%s”相关的消息。",
+			readersHead:          "🖥 读取消息的设备",
+			readerIntelF:         "安全消息：%s",
+			readerArchF:          "架构消息：%s",
+			readerNone:           "未选择",
+			readersHint:          "按 📡 选择读取安全消息的设备，🏗 选择读取架构消息的设备。设备需运行 tunelo 并持有顾问密钥。",
+			readersNoMachine:     "账号还没有设备。在一台设备上安装 tunelo 即可读取消息。",
 			intelSourcesHeadF:    "📡 情报来源 · %d 个群组",
 			intelSourcesHint:     "在群组的信息面板中开启更多群组。",
 			intelSourcesNone:     "还没有群组作为情报来源。请在群组的信息面板中开启。",

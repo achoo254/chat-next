@@ -705,6 +705,8 @@ function TopicInfo({ chat, topic, groupTitle }: { chat: Chat; topic: Topic; grou
 				</div>
 			</div>
 			{!chat.left && <AiSection chat={chat} groupTitle={groupTitle} />}
+			{/* A source is the whole group, so each of its topics offers it too. */}
+			{!chat.left && (chat.type === "channel" || chat.externalApp !== undefined) && <IntelSourceSlot chat={chat} />}
 		</aside>
 	);
 }

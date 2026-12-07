@@ -379,6 +379,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"GetIntel":              "read",
 		"MarkIntelRead":         "the owner's own read mark; nobody's access changes",
 		"IntelSources":          "read",
+		"OwnMachines":           "read",
 		"IntelSourcesForReader": "read",
 		"SetIntelSource":        "the owner's own list of chats their machine reads; nobody's access changes",
 		"SetIntelReader":        "the owner's own choice of machine; nobody's access changes",
