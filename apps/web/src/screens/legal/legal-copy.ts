@@ -40,7 +40,7 @@ export interface LegalCopy {
 }
 
 /** When the text last changed (shown on every page). */
-export const LEGAL_UPDATED = { vi: "04/12/2026", en: "4 December 2026", "zh-CN": "2026年12月4日" } as const;
+export const LEGAL_UPDATED = { vi: "07/12/2026", en: "7 December 2026", "zh-CN": "2026年12月7日" } as const;
 
 const { appName, domain, webHost, idpHost, deleteAccountUrl } = brand;
 /** Where documents shared from Knowledge open (Chat's share site). */
@@ -143,6 +143,7 @@ const vi: LegalCopy = {
 						"Trợ lý trả lời: khi bạn mở chat Telegram đủ điều kiện hoặc yêu cầu phân tích, tin nhắn AI đọc, hồ sơ Danh bạ liên quan, lời dặn của chat và kết quả tra cứu được gửi tới nhà cung cấp AI mà máy của bạn dùng, có thể ở nước ngoài. Bí mật trong kết quả tra cứu được che trước khi gửi.",
 						"Cố vấn: gửi câu hỏi, các phương án và bối cảnh tóm tắt do AI viết tới dịch vụ TypeSafe, có thể ở nước ngoài, bằng khoá TypeSafe của bạn. Không có khoá thì không gửi gì; bí mật được che trước khi gửi; nội dung đã gửi hiện trên thẻ của Cố vấn.",
 						"Tìm theo nghĩa trong Knowledge: khi bạn tìm và máy có khoá TypeSafe, câu tìm cùng tiêu đề và vài dòng đầu của tối đa 100 tài liệu, rồi tối đa 24 đoạn của 3 tài liệu được chọn, được gửi tới TypeSafe bằng khoá của bạn. Tắt nhóm công cụ Knowledge trên máy thì máy không tìm theo nghĩa.",
+						"Mức mật của tài liệu Knowledge: máy của bạn gửi tới TypeSafe, bằng khoá của bạn, một mô tả ngắn do AI viết về loại thông tin tài liệu chứa (không chép nội dung, tên người, địa chỉ IP); bí mật được che trước khi gửi. Không có khoá thì tài liệu tạm ở mức Bảo mật.",
 						"Xếp hộp thư bằng AI (mặc định tắt): khi bạn bật, mỗi chat Telegram hoặc Zalo có tin mới gửi tới TypeSafe tối đa 5 tin chưa đọc của người khác, mỗi tin tối đa 300 ký tự, tên người thay bằng vai; không gửi tên chat, id hay ảnh.",
 						`Dừng: ẩn chat với AI thì không tính năng AI nào đọc chat đó; tắt chế độ tự động hoặc xoá khoá ở Cài đặt › Cố vấn; thu hồi công cụ AI ở ${idpHost}/account.`,
 					],
@@ -375,6 +376,7 @@ const en: LegalCopy = {
 						"Reply assistant: when you open an eligible Telegram chat or ask for an analysis, the messages the AI reads, the related Contacts profiles, the chat's instructions and lookup results go to the AI provider your machine uses, possibly abroad. Secrets in lookup results are masked before they are sent.",
 						"Advisor: sends a question, the options and a short context written by the AI to the TypeSafe service, possibly abroad, with your TypeSafe key. Without a key nothing is sent; secrets are masked first; what was sent is shown on the Advisor's card.",
 						"Search by meaning in Knowledge: when you search and your machine holds a TypeSafe key, the query with the titles and first lines of up to 100 documents, then up to 24 passages of the 3 documents picked, go to TypeSafe with your key. Turn the Knowledge tool group off on the machine and it does not search by meaning.",
+						"Knowledge sensitivity levels: your machine sends TypeSafe, with your key, a short description written by the AI of the kinds of information a document holds (no content, people's names or IP addresses); secrets are masked first. Without a key the document stays Confidential for now.",
 						"AI inbox sorting (off by default): when you turn it on, each Telegram or Zalo chat with new messages sends TypeSafe up to 5 unread messages from others, each cut to 300 characters, with people's names replaced by roles; no chat names, ids or pictures.",
 						`To stop: hide a chat from AI and no AI feature reads it; turn off auto mode or remove the key in Settings › Advisor; revoke AI tools at ${idpHost}/account.`,
 					],
@@ -602,6 +604,7 @@ const zhCN: LegalCopy = {
 						"回复助手：当你打开符合条件的 Telegram 聊天或要求分析时，AI 读取的消息、相关通讯录资料、该聊天的说明和查询结果会发送给你的机器所用的 AI 提供商（可能位于境外）。查询结果中的机密会在发送前被遮盖。",
 						"顾问：使用你的 TypeSafe 密钥，把 AI 撰写的问题、选项和简短背景发送到 TypeSafe 服务（可能位于境外）。没有密钥则不发送任何内容；机密会先被遮盖；已发送的内容显示在顾问的卡片上。",
 						"Knowledge 按语义搜索：当你搜索且你的机器持有 TypeSafe 密钥时，搜索内容以及最多 100 个文档的标题和开头几行，然后是所选 3 个文档的最多 24 个段落，会使用你的密钥发送到 TypeSafe。在机器上关闭 Knowledge 工具组后，机器不再按语义搜索。",
+						"Knowledge 文档密级：你的机器使用你的密钥，向 TypeSafe 发送一段由 AI 撰写的简短描述，说明文档包含哪些类型的信息（不包含正文、人名或 IP 地址）；机密会先被遮盖。没有密钥时，文档暂按“机密”处理。",
 						"AI 整理收件箱（默认关闭）：开启后，每个有新消息的 Telegram 或 Zalo 聊天最多向 TypeSafe 发送 5 条他人的未读消息，每条截为 300 个字符，人名替换为角色；不发送聊天名称、ID 或图片。",
 						`停止方式：对 AI 隐藏某个聊天，任何 AI 功能都不会读取它；在 设置 › 顾问 中关闭自动模式或删除密钥；在 ${idpHost}/account 撤销 AI 工具。`,
 					],

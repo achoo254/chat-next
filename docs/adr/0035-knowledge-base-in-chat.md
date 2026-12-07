@@ -2,7 +2,8 @@
 
 Trạng thái: **đã chấp nhận** (01/12/2026). Plan: `plans/dattqh/261130-1433-kb-into-chat/` của workspace `hoandat-app`, kết quả thử ở
 `research/` của plan đó. Thay một phần bởi [ADR 0044](./0044-intel-bot-and-lean-knowledge.md) (07/12/2026): người dùng không còn tạo bộ sưu
-tập; tên các bộ cũ thành thẻ, chỉ còn cây «Trí nhớ» và «AI ghi» của hệ thống. Có một ngoại lệ cho [ADR 0001](./0001-id-scheme.md) (UUID) và một quy tắc mới cho việc xoá tệp đã lưu.
+tập; tên các bộ cũ thành thẻ, chỉ còn cây «Trí nhớ» và «AI ghi» của hệ thống. Thay một phần bởi [ADR 0045](./0045-kb-ai-managed.md)
+(07/12/2026): AI ghi Knowledge không cần duyệt. Có một ngoại lệ cho [ADR 0001](./0001-id-scheme.md) (UUID) và một quy tắc mới cho việc xoá tệp đã lưu.
 
 ## Bối cảnh
 

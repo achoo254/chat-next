@@ -3,7 +3,7 @@
 Trạng thái: **đã chấp nhận** (06/12/2026, quyết định của chủ sở hữu: «AI tự ghi, anh xem sau»). Nới một phần luật duyệt của
 [ADR 0035](./0035-knowledge-base-in-chat.md) (dòng «mọi lần AI ghi phải được duyệt trên thiết bị»); dựa trên
 [ADR 0028](./0028-ai-in-conversation.md) (AI chỉ chạy trên máy tunelo của chủ) và [ADR 0040](./0040-memory-sync-and-data-hub.md)
-(Knowledge là kho dữ liệu chung). Plan: `plans/dattqh/261206-1037-kb-llm-store/` của workspace `hoandat-app`. Thay một phần bởi [ADR 0044](./0044-intel-bot-and-lean-knowledge.md) (07/12/2026): xem tin qua bot «Tình báo», Knowledge bỏ Nguồn dữ liệu và Bộ sưu tập.
+(Knowledge là kho dữ liệu chung). Plan: `plans/dattqh/261206-1037-kb-llm-store/` của workspace `hoandat-app`. Thay một phần bởi [ADR 0044](./0044-intel-bot-and-lean-knowledge.md) (07/12/2026): xem tin qua bot «Tình báo», Knowledge bỏ Nguồn dữ liệu và Bộ sưu tập. Thay một phần bởi [ADR 0045](./0045-kb-ai-managed.md) (07/12/2026): AI tự quản cả kho, sửa được bài người viết, phiên chat ghi không duyệt, bỏ «chưa xem», bỏ luật không đọc phiên điều tra sự cố, thêm mức mật do Cố vấn chọn.
 
 ## Bối cảnh
 

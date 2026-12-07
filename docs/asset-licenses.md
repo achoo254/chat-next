@@ -20,3 +20,10 @@ dữ liệu. Quyền với tệp: sở hữu của hoandat, giữ mọi quyền 
 ## Live Map
 
 Không còn tài sản ảnh: từ 26/11/2026 cảnh vẽ bằng code ([ADR 0030](./adr/0030-observatory-machine-interior-v6.md)); tranh AI của ADR 0029 đã gỡ khỏi `apps/web/public/observatory/`.
+
+## Knowledge
+
+Hình minh hoạ trạng thái (`apps/web/src/kb/assets/ill-*.webp`), 16 pha lê chủ đề (`apps/web/src/kb/assets/crystals/`, 480 px kèm bản
+336 px) và 36 hành tinh (`apps/web/src/kb/assets/planets/`, 12 màu × trơn/có vành/đá, thu về 144 px): nền trong suốt, không chữ, không siêu
+dữ liệu, chép từ ảnh của kb cũ (`kb-next`), do chủ dự án vẽ bằng AI trên GPU cục bộ ([ADR 0045](./adr/0045-kb-ai-managed.md)). Quyền với
+tệp: sở hữu của hoandat, giữ mọi quyền (không phải CC0).

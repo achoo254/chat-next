@@ -61,7 +61,7 @@ sửa tin) để thay.
   đánh `reserved`), gói đọc bảng tính và thư viện Excel. Nút «Dùng làm nguồn cho bảng…» ở panel thông tin nhóm mở hộp thoại chọn bảng, bộ lọc
   (bot, người gửi, từ khoá) và số ngày đọc lại; tab «Nguồn» chỉ liệt kê nguồn chat với trạng thái, tạm dừng và gỡ. Sửa tay con số đã đọc
   (`point_edits`) giữ nguyên.
-- 07/12/2026 (phần server, chưa lên prod; giao diện web và agent làm tiếp): bỏ bộ sưu tập người dùng tạo. Migration KB `0022` (bộ migration
+- 07/12/2026 (server và web lên prod cùng ngày, commit `06bd1374`, `bfaac7f6`; phần agent tới máy ở bản tunelo kế tiếp): bỏ bộ sưu tập người dùng tạo. Migration KB `0022` (bộ migration
   riêng của `kb`, không phải `server/migrations`): bộ sưu tập là của người dùng khi nó và mọi bộ cấp trên đều không có `purpose`. Với mỗi bài
   trong một bộ như vậy, tên bộ đó và mọi bộ cấp trên thành thẻ theo cách chuẩn hoá thẻ (gộp khoảng trắng, tối đa 64 ký tự, bỏ thẻ trùng không
   phân biệt hoa thường), bộ gần nhất trước; quá 32 thẻ thì bỏ các tên xa nhất (báo bằng NOTICE). Bộ hoặc bộ cấp trên ẩn với AI thì bài được ẩn.
