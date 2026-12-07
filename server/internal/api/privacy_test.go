@@ -128,7 +128,7 @@ func TestDataExport(t *testing.T) {
 	// A metric board of An with a webhook source whose secret never leaves the server.
 	if _, err := e.store.Pool().Exec(ctx, `
 		WITH b AS (INSERT INTO metrics.boards (owner_id, name) VALUES ($1, 'Sales board') RETURNING id)
-		INSERT INTO metrics.sources (board_id, kind, name, secret_sealed, webhook_id) SELECT id, 'webhook', 'Hook', '\xdeadbeef'::bytea, 'abcdef123456' FROM b`, an.userID); err != nil {
+		INSERT INTO metrics.sources (board_id, kind, name, chat_id) SELECT id, 'chat', 'Reports', 1 FROM b`, an.userID); err != nil {
 		t.Fatal(err)
 	}
 	req, err := p.RequestDataExport(ctx, connect.NewRequest(&appv1.RequestDataExportRequest{}))
@@ -191,9 +191,6 @@ func TestDataExport(t *testing.T) {
 	if err := json.Unmarshal(files["metrics.json"], &boards); err != nil || len(boards.Boards) != 1 || len(boards.Sources) != 1 ||
 		string(boards.Boards[0]["name"]) != `"Sales board"` {
 		t.Fatalf("metrics.json: %s %v", files["metrics.json"], err)
-	}
-	if _, leaked := boards.Sources[0]["secret_sealed"]; leaked || bytes.Contains(files["metrics.json"], []byte("deadbeef")) {
-		t.Fatalf("a source secret in the export: %s", files["metrics.json"])
 	}
 	messages := string(files["messages/"+strconv.FormatInt(chatID, 10)+".json"])
 	if !strings.Contains(messages, "xin chào") || strings.Contains(messages, "tin riêng của Bình") {
@@ -357,7 +354,7 @@ func TestAccountDeletedAtIdP(t *testing.T) {
 	// A metric board of An with a source, made while the feature was on.
 	if _, err := e.store.Pool().Exec(ctx, `
 		WITH b AS (INSERT INTO metrics.boards (owner_id, name) VALUES ($1, 'Revenue') RETURNING id)
-		INSERT INTO metrics.sources (board_id, kind, name) SELECT id, 'manual', 'Typed' FROM b`, an.userID); err != nil {
+		INSERT INTO metrics.sources (board_id, kind, name, chat_id) SELECT id, 'chat', 'Reports', 1 FROM b`, an.userID); err != nil {
 		t.Fatal(err)
 	}
 	revokedBefore := len(e.idp.Revoked())
