@@ -335,6 +335,9 @@ type CaptureListItem struct {
 	ClassificationMeta *ClassificationMeta `json:"classification_meta,omitempty"`
 	Origin             string              `json:"origin"`
 	UpdatedAt          time.Time           `json:"updated_at"`
+	// Shared is true while others can read the document (public or a live
+	// share link): AI does not change it then (kb_shared).
+	Shared bool `json:"shared"`
 	// Excerpt is the start of the latest text, whitespace folded, at most
 	// CaptureExcerptMax characters.
 	Excerpt string `json:"excerpt"`
@@ -362,6 +365,8 @@ func (s *Service) CaptureList(ctx context.Context, v Viewer, path AIPath, offset
 	err := s.readForAI(ctx, v, path, func(tx pgx.Tx, sc scope) error {
 		rows, err := tx.Query(ctx, `SELECT d.id::text, d.title, ARRAY(SELECT t.tag FROM kb.tags t WHERE t.document_id = d.id ORDER BY t.tag),
 				d.classification, COALESCE(d.classification_by, ''), d.classification_meta, d.origin, d.updated_at,
+				(d.is_public OR EXISTS (SELECT 1 FROM kb.share_links l WHERE l.document_id = d.id AND l.revoked_at IS NULL
+					AND (l.expires_at IS NULL OR l.expires_at > $4))),
 				COALESCE((SELECT left(x.markdown, 2000) FROM kb.versions x WHERE x.document_id = d.id ORDER BY x.version DESC LIMIT 1), '')
 			FROM kb.documents d
 			WHERE d.tenant_id = $1 AND d.owner_id = $2 AND d.deleted_at IS NULL AND `+aiVisible("d")+`
@@ -369,14 +374,14 @@ func (s *Service) CaptureList(ctx context.Context, v Viewer, path AIPath, offset
 				AND (NOT $3 OR d.classification_by IS NULL
 					OR (d.classification_by = 'advisor' AND d.classification_meta->>'verdict' = '`+VerdictFallback+`'))
 			ORDER BY d.updated_at DESC, d.id LIMIT `+strconv.Itoa(limit+1)+` OFFSET `+strconv.Itoa(offset),
-			sc.tenantID, sc.viewer, unclassified)
+			sc.tenantID, sc.viewer, unclassified, s.now())
 		if err != nil {
 			return fmt.Errorf("kb: capture list: %w", err)
 		}
 		items, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (CaptureListItem, error) {
 			var it CaptureListItem
 			var text string
-			err := r.Scan(&it.ID, &it.Title, &it.Tags, &it.Classification, &it.ClassificationBy, &it.ClassificationMeta, &it.Origin, &it.UpdatedAt, &text)
+			err := r.Scan(&it.ID, &it.Title, &it.Tags, &it.Classification, &it.ClassificationBy, &it.ClassificationMeta, &it.Origin, &it.UpdatedAt, &it.Shared, &text)
 			it.Excerpt = cutRunes(strings.Join(strings.Fields(text), " "), CaptureExcerptMax)
 			if it.Tags == nil {
 				it.Tags = []string{}

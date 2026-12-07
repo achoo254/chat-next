@@ -206,6 +206,15 @@ func TestCaptureListAndTopicArt(t *testing.T) {
 		t.Fatalf("excerpt %q", ex)
 	}
 	isErr(t, func() error { _, err := f.svc.CaptureList(ctx, me, AIPathMCP, 0, 101, false); return err }(), ErrInvalid, "limit")
+	// A shared document is listed as shared, so the machine leaves it alone.
+	if all, err := f.svc.CaptureList(ctx, me, AIPathMCP, 0, 100, false); err != nil || slices.ContainsFunc(all.Documents, func(it CaptureListItem) bool { return it.Shared }) {
+		t.Fatalf("shared before publishing %+v %v", all, err)
+	}
+	f.publish(a.ID)
+	if all, err := f.svc.CaptureList(ctx, me, AIPathMCP, 0, 100, false); err != nil ||
+		!slices.ContainsFunc(all.Documents, func(it CaptureListItem) bool { return it.ID == a.ID && it.Shared }) {
+		t.Fatalf("published not shared %+v %v", all, err)
+	}
 
 	art, err := f.svc.SetTopicArt(ctx, me, " Hạ  tầng ", "networking")
 	if err != nil || len(art) != 1 || art[0] != (TopicArt{Branch: "Hạ tầng", Crystal: "networking"}) {

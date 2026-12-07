@@ -69,6 +69,8 @@ export interface KbDocRow {
 	classificationVerdict: string;
 	origin: string;
 	updatedAt: string;
+	/** Others can read it (public or a live link): Chat refuses AI changes to it (kb_shared). False when Chat does not say. */
+	shared: boolean;
 }
 
 const str = (v: unknown, max = 500): string => (typeof v === "string" ? v.slice(0, max) : "");
@@ -88,6 +90,7 @@ export function docRow(raw: unknown): KbDocRow | undefined {
 		classificationVerdict: str(meta.verdict, 20),
 		origin: str(raw.origin, 30),
 		updatedAt: str(raw.updated_at, 40),
+		shared: raw.shared === true,
 	};
 }
 

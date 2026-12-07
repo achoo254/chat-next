@@ -22,8 +22,9 @@ const LEVEL: Classification = { level: "confidential", meta: { probabilities: { 
 const listed = [
 	{ id: "a", title: "Ceph đầy", tags: ["Hạ tầng/Ceph"], origin: "ai_session", updated_at: "2026-11-01", excerpt: "Khi OSD đầy thì thêm ổ và cân lại.", classification: "normal", classification_by: "advisor" },
 	{ id: "b", title: "Ceph OSD đầy", tags: ["Ha tang/Ceph"], origin: "ai_session", updated_at: "2026-12-01", excerpt: "OSD đầy: thêm ổ.", classification: "confidential", classification_meta: { verdict: "fallback" } },
-	{ id: "c", title: "Ghi chú", tags: ["Hạ tầng"], origin: "ai_chat", updated_at: "2026-12-02", excerpt: "", classification: "" },
+	{ id: "c", title: "Ghi chú", tags: ["Hạ tầng"], origin: "ai_chat", updated_at: "2026-12-02", excerpt: "", classification: "normal" },
 	{ id: "h", title: "Ceph của tôi", tags: ["Hạ tầng/Ceph"], origin: "human", updated_at: "2026-10-01", excerpt: "Bài người viết về Ceph, đủ dài để không rỗng.", classification: "normal", classification_by: "owner" },
+	{ id: "s", title: "Ceph chia sẻ", tags: ["Hạ tầng/Ceph"], origin: "ai_session", updated_at: "2026-09-01", excerpt: "Bài đang có link chia sẻ.", classification: "public", shared: true },
 ];
 
 const PLAN = JSON.stringify({
@@ -75,6 +76,8 @@ describe("KbCurator", () => {
 		// The person's document is renamed, never trashed; its level is the owner's and is not weighed.
 		expect(report.lines.join("\n")).toContain("đổi chủ đề: «Ceph của tôi» (h) → Lưu trữ/Ceph (pha lê linux)");
 		expect(report.lines.filter((l) => l.startsWith("cân mức"))).toEqual([]);
+		// A shared document cannot be changed: Claude does not see it.
+		expect(s.asked[0]).not.toContain("Ceph chia sẻ");
 		expect(() => readFileSync(join(s.dataDir, CURATE_STATE_FILE))).toThrow();
 		expect(reportText(report)).toContain("chạy khô");
 	});
@@ -85,7 +88,7 @@ describe("KbCurator", () => {
 		expect(s.writes()).toEqual([
 			{ tool: "capture_update", id: "a", op_id: "curate:2026-W50:merge:a", title: "Ceph đầy thì làm gì?", markdown: "> [!TLDR]\n> Gộp a và b.", tags: ["Hạ tầng/Ceph"], ai_model: "sonnet" },
 			{ tool: "capture_trash", id: "b", op_id: "curate:2026-W50:trash:b", reason: "merged", kept_id: "a" },
-			// c has no level yet; b was trashed, so it is not weighed.
+			// c still has the default level nobody chose; b was trashed, and the shared s is the owner's choice, so neither is weighed.
 			{ tool: "capture_classify", id: "c", op_id: "curate:2026-W50:classify-unsure:c", classification: "confidential", classification_meta: LEVEL.meta },
 		]);
 		expect(report).toMatchObject({ changes: 2, classified: 1 });
@@ -126,6 +129,7 @@ describe("parsePlan", () => {
 		classificationVerdict: "",
 		origin,
 		updatedAt: "",
+		shared: false,
 	});
 
 	test("a merge keeps the person's document; two of them are left alone; unknown ids and repeats are dropped", () => {

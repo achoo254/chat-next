@@ -269,11 +269,13 @@ type kbCaptureListItem struct {
 	Origin             string                 `json:"origin"`
 	UpdatedAt          string                 `json:"updated_at"`
 	Excerpt            string                 `json:"excerpt"`
+	// Shared: others can read it (public or a live link), so it cannot be changed (kb_shared).
+	Shared bool `json:"shared"`
 }
 
 func addKBCaptureList(s *mcp.Server, t *toolset) {
 	addMachineTool(s, t, &mcp.Tool{Name: "kb_capture_list", Title: "List the owner's documents for the clean-up", Annotations: readOnly,
-		Description: "For the owner's tunelo machine only, never for an AI session: one page of the owner's documents outside the trash and the memory, the latest changed first: id, title, tags, classification, classification_by, classification_meta (the Advisor's last weighing, with verdict), origin, updated_at and an excerpt of at most 300 characters; next_offset is null on the last page. unclassified_only lists those still to weigh: never classified, or by the Advisor's fallback verdict (never one the owner classified). Documents hidden from AI are left out."},
+		Description: "For the owner's tunelo machine only, never for an AI session: one page of the owner's documents outside the trash and the memory, the latest changed first: id, title, tags, classification, classification_by, classification_meta (the Advisor's last weighing, with verdict), origin, updated_at, shared (others can read it, so it cannot be changed) and an excerpt of at most 300 characters; next_offset is null on the last page. unclassified_only lists those still to weigh: never classified, or by the Advisor's fallback verdict (never one the owner classified). Documents hidden from AI are left out."},
 		false, func(ctx context.Context, v kb.Viewer, in kbCaptureListInput) (any, error) {
 			limit := in.Limit
 			if limit == 0 {
@@ -286,7 +288,7 @@ func addKBCaptureList(s *mcp.Server, t *toolset) {
 			docs := make([]kbCaptureListItem, len(page.Documents))
 			for i, d := range page.Documents {
 				docs[i] = kbCaptureListItem{ID: d.ID, Title: d.Title, Tags: d.Tags, Classification: d.Classification,
-					ClassificationBy: d.ClassificationBy, ClassificationMeta: d.ClassificationMeta, Origin: d.Origin, UpdatedAt: d.UpdatedAt.UTC().Format(time.RFC3339), Excerpt: d.Excerpt}
+					ClassificationBy: d.ClassificationBy, ClassificationMeta: d.ClassificationMeta, Origin: d.Origin, UpdatedAt: d.UpdatedAt.UTC().Format(time.RFC3339), Excerpt: d.Excerpt, Shared: d.Shared}
 			}
 			// next_offset is null on the last page.
 			var next *int

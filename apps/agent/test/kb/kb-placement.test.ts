@@ -39,7 +39,7 @@ describe("parsePlacement", () => {
 	});
 
 	test("the prompt marks excerpt-only documents and lists the branches", () => {
-		const prompt = placementPrompt({ title: "Ceph", markdown: "body", confidence: 0.5 }, [{ doc: { id: "d9", title: "Cũ", tags: [], excerpt: "x", classification: "", classificationBy: "", classificationVerdict: "", origin: "", updatedAt: "" } }], ["Hạ tầng"]);
+		const prompt = placementPrompt({ title: "Ceph", markdown: "body", confidence: 0.5 }, [{ doc: { id: "d9", title: "Cũ", tags: [], excerpt: "x", classification: "", classificationBy: "", classificationVerdict: "", origin: "", updatedAt: "", shared: false } }], ["Hạ tầng"]);
 		expect(prompt).toContain("id: d9 (chỉ có trích đoạn");
 		expect(prompt).toContain("Hạ tầng");
 	});

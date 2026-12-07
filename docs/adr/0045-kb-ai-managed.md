@@ -29,7 +29,8 @@ Chủ cũng bỏ luật «hồ sơ sự cố an ninh không vào Knowledge», th
   `kb_capture_classify`, `kb_capture_list`, `kb_capture_topic_art`, cùng `kb_capture_note` nhận thêm thẻ và mức. Mọi lần ghi có `op_id`.
   Trần: tạo mới 50 bài mỗi 24 giờ; sửa, bỏ, đổi mức chung 200 lần mỗi 24 giờ cho mỗi chủ (`kb_capture_cap`).
 - **Dọn hằng tuần** trên máy tunelo: gộp bài trùng (giữ bài cũ, bài kia vào thùng rác kèm `trash_kept_id`), đổi tên nhánh trùng nghĩa, bỏ bài AI
-  rỗng, tối đa 20 thay đổi mỗi lượt; cân mức cho tối đa 30 bài chưa có mức hoặc đang `fallback`. Bài người viết không bị bỏ vào thùng rác.
+  rỗng, tối đa 20 thay đổi mỗi lượt; cân mức cho tối đa 30 bài mà chưa ai chọn mức (kể cả mức Thường mặc định từ migration) hoặc đang
+  `fallback`. Bài người viết không bị bỏ vào thùng rác. Bài đang chia sẻ (công khai hay có link) không được dọn hay cân lại: việc chia sẻ là chủ chọn.
   Xem trước bằng `tunelo kb-curate --dry-run`; tắt bằng `kbCurate: false` trong cấu hình máy.
 - **Phiên điều tra sự cố** không còn bị bộ thu bỏ qua; mức Bảo mật bảo vệ bài sinh ra.
 - **Mục lục.** Thẻ có `/` dựng thành cây ở menu «Mục lục». Mỗi nhánh gốc có một pha lê (bảng `kb.topic_art`, máy chọn trong 16 pha lê của kb

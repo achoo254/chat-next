@@ -51,11 +51,12 @@ const branchKey = (d: KbDocRow) => topBranch(d.tags[0] ?? "").toLowerCase();
 
 /**
  * The documents worth showing Claude, by group: every branch with at least two documents (duplicates and renames live
- * there), the untagged ones, and the near-empty ones; the largest groups first, at most CURATE_PROMPT_DOCS.
+ * there), the untagged ones, and the near-empty ones; the largest groups first, at most CURATE_PROMPT_DOCS. Shared
+ * documents are left out: Chat refuses AI changes to them.
  */
 export function candidateGroups(docs: readonly KbDocRow[]): { branch: string; docs: KbDocRow[] }[] {
 	const groups = new Map<string, KbDocRow[]>();
-	for (const d of docs) groups.set(branchKey(d), [...(groups.get(branchKey(d)) ?? []), d]);
+	for (const d of docs.filter((x) => !x.shared)) groups.set(branchKey(d), [...(groups.get(branchKey(d)) ?? []), d]);
 	const picked = [...groups.entries()]
 		.map(([branch, list]) => ({ branch, docs: branch === "" || list.length >= 2 ? list : list.filter((d) => d.excerpt.trim().length < EMPTY_EXCERPT_MAX) }))
 		.filter((g) => g.docs.length > 0)
@@ -153,10 +154,13 @@ export function parsePlan(answer: string, docs: readonly KbDocRow[], branches: r
 	return plan;
 }
 
-/** The documents whose level Advisor should weigh: none yet, or only a fallback; never one the owner set. */
+/**
+ * The documents whose level Advisor should weigh: never chosen (the default every document got when levels came), or
+ * only a fallback; never one the owner set, nor a shared one (its sharing is the owner's choice).
+ */
 export function toClassify(docs: readonly KbDocRow[], skip: ReadonlySet<string>): KbDocRow[] {
 	return docs
-		.filter((d) => !skip.has(d.id) && d.classificationBy !== "owner" && (d.classification === "" || d.classificationVerdict === "fallback" || d.classificationBy === "fallback"))
+		.filter((d) => !skip.has(d.id) && !d.shared && (d.classificationBy === "" || (d.classificationBy === "advisor" && d.classificationVerdict === "fallback")))
 		.slice(0, CURATE_MAX_CLASSIFY);
 }
 
@@ -182,7 +186,7 @@ export function renderPlan(plan: CuratorPlan, docs: readonly KbDocRow[], classif
 	for (const m of plan.merges) lines.push(`gộp: giữ ${title(m.keep)} ← ${m.drop.map(title).join(", ")}${m.tags.length > 0 ? ` · chủ đề ${m.tags.join(", ")}` : ""}`);
 	for (const r of plan.retags) lines.push(`đổi chủ đề: ${title(r.id)} → ${r.tags.join(", ")}${r.crystal ? ` (pha lê ${r.crystal})` : ""}`);
 	for (const t of plan.trash) lines.push(`bỏ vào thùng rác: ${title(t.id)} (${t.reason})`);
-	for (const d of classify) lines.push(`cân mức: ${title(d.id)}${d.classification !== "" ? ` (đang ${d.classification}, ${d.classificationVerdict || d.classificationBy || "?"})` : ""}`);
+	for (const d of classify) lines.push(`cân mức: ${title(d.id)}${d.classification !== "" ? ` (đang ${d.classification}, ${d.classificationVerdict || d.classificationBy || "mặc định"})` : ""}`);
 	if (lines.length === 0) lines.push("không có gì cần dọn");
 	return lines;
 }
