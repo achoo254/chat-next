@@ -1,7 +1,7 @@
 # ADR 0041: Nguồn tình báo lưu trên máy chủ, một máy kéo tin có AI
 
 Trạng thái: **đã chấp nhận** (05/12/2026, quyết định của chủ sở hữu lúc 21:49). Thay phần «danh sách nguồn nằm trên máy» của
-[ADR 0037](./0037-threat-intel-reader.md); dựa trên [ADR 0040](./0040-memory-sync-and-data-hub.md) (Knowledge là kho dữ liệu chung).
+[ADR 0037](./0037-threat-intel-reader.md); dựa trên [ADR 0040](./0040-memory-sync-and-data-hub.md) (Knowledge là kho dữ liệu chung). Thay một phần bởi [ADR 0044](./0044-intel-bot-and-lean-knowledge.md) (07/12/2026): xem tin qua bot «Tình báo», Knowledge bỏ Nguồn dữ liệu và Bộ sưu tập.
 
 ## Bối cảnh
 

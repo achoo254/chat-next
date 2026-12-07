@@ -1,0 +1,44 @@
+# ADR 0044: Bot «Tình báo» thay màn hình tin; Knowledge bỏ Nguồn dữ liệu và Bộ sưu tập
+
+Trạng thái: **đã chấp nhận** (07/12/2026, quyết định của chủ sở hữu). Thay một phần [ADR 0037](./0037-threat-intel-reader.md),
+[ADR 0039](./0039-threat-intel-ai-triage.md), [ADR 0040](./0040-memory-sync-and-data-hub.md), [ADR 0041](./0041-intel-sources-on-server.md),
+[ADR 0042](./0042-architecture-menu.md) và [ADR 0043](./0043-kb-ai-knowledge-store.md). Plan: `plans/dattqh/261207-0822-chat-trim-intel-bot/`
+của workspace `hoandat-app`. Các phần sau của ADR này áp dụng theo từng phase của plan; mục «Đã làm» ghi phần đã lên prod.
+
+## Bối cảnh
+
+Chat có hai dashboard chỉ để xem (Tình báo, Kiến trúc), một mục Knowledge › Nguồn dữ liệu gom bốn loại nguồn khác nhau, và cây Bộ sưu tập do người
+dùng tạo. Chủ sở hữu muốn tinh gọn: bỏ phần chỉ để nhìn, và dùng các khả năng chưa dùng của bot trong chat (bàn phím inline, callback, menu lệnh,
+sửa tin) để thay.
+
+## Quyết định
+
+- **Bot hệ thống theo vai.** Một tenant có nhiều bot hệ thống, mỗi vai một bot (`bots.system_role`, migration `0113`): `assistant` (trợ lý, ADR
+  cũ) và `intel` (bot «Tình báo», `@tinh_bao_bot`, gói `internal/intelbot`). Bot hệ thống không có token, chạy trong tiến trình api qua các
+  hàm in-process của Bot API (`SendAsSystemBot`, `EditAsSystemBot`, `AnswerAsSystemBot`), nên consent, quyền riêng tư, chặn và giới hạn tốc độ
+  áp dụng như mọi bot. Mọi chỗ «bot hệ thống» trước đây vẫn có nghĩa là trợ lý.
+- **Bot «Tình báo» là nơi duy nhất để xem tin.** Tin an ninh nóng thành tin bot (thay Web Push `intel_hot`; Web Push chỉ còn dùng khi bot không
+  khởi động được). Tóm tắt an ninh và top tin kiến trúc gửi mỗi ngày từ giờ chủ chọn (mặc định 8:00 giờ Việt Nam), ghi dấu ngày ở
+  `intel_bot_digests` để không gửi trùng. Thứ Hai có link bài tóm tắt tuần. Lệnh: `/hom_nay`, `/tuan`, `/tim`, `/nguon`, `/cai_dat`. Bot chỉ
+  phục vụ chủ có dữ liệu tin hoặc nguồn.
+- **Chữ của người lạ là chữ thuần.** Bot không parse markdown; link, email, @tên và #thẻ trong chữ tin bị làm vô hiệu; link chỉ đi qua nút url
+  (`http`/`https`, chỉ tin kiến trúc vì tin an ninh không giữ link, ADR 0037). Chữ tin không bao giờ vào log.
+- **Thông báo đẩy của tin bot «Tình báo» không mang chữ tin**, kể cả khi người dùng bật xem trước; thân luôn là một dòng chung.
+- **Nút «Nhờ AI đối chiếu»** (phase 01b): server ghi yêu cầu, máy kéo tin (`kb.intel_reader`, ADR 0041) nhận việc ở lượt hỏi kế tiếp như phân tích
+  số liệu, chạy ở mức chỉ đọc theo ADR 0039, gửi kết quả về; bot sửa tin «Đang đối chiếu…» thành kết quả. Server không đẩy việc xuống máy.
+- **Knowledge bỏ «Nguồn dữ liệu», «Bộ sưu tập», «Thư viện» và hai trang tin.** Mọi thứ về trí nhớ và riêng tư của AI (chủ đề trí nhớ, «AI ghi», máy
+  đồng bộ trí nhớ, tạm dừng/kiểm tra/hoàn tác/xoá trí nhớ, bài «Ẩn với AI») nằm ở một menu «Trí nhớ AI». Tên bộ sưu tập cũ thành tag; «Ẩn với
+  AI» chép xuống từng bài. Bảng `kb.collections` chỉ còn làm cấu trúc nội bộ của «Trí nhớ AI».
+- **Kinh doanh chỉ còn nguồn nhóm chat.** Bỏ nguồn tệp, webhook và nhập tay (URL webhook cũ trả `410`); giữ sửa tay con số đã đọc. Nguồn thêm từ
+  panel thông tin nhóm.
+
+## Hệ quả
+
+- Đường thu tin (máy tunelo đọc, chấm điểm, đẩy lên) và dữ liệu `kb.intel_*`, `kb.arch_*` không đổi; hợp đồng MCP với máy không đổi ở 01a.
+- Quay về bản trước migration `0113` khi bot «Tình báo» đã có là không an toàn: bản cũ tìm trợ lý chỉ bằng `is_system` và có thể nhận nhầm bot
+  kia. Migration down từ chối chạy khi còn bot hệ thống khác trợ lý.
+- `intel_bot_settings` và `intel_bot_digests` xoá theo tài khoản; cài đặt có trong bản xuất (xem `docs/privacy/data-inventory.md`).
+
+## Đã làm
+
+- 07/12/2026: phase 01a lên prod (bot, tin nóng, tóm tắt, nút, lệnh, thông báo nguồn kiến trúc mới).

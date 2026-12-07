@@ -1,7 +1,7 @@
 # ADR 0042: Menu Kiến trúc, bảng riêng trong Knowledge, Cố vấn tự duyệt nguồn
 
 Trạng thái: **đã chấp nhận** (05/12/2026, quyết định của chủ sở hữu). Dựa trên [ADR 0040](./0040-memory-sync-and-data-hub.md) (Knowledge là
-kho dữ liệu chung) và [ADR 0041](./0041-intel-sources-on-server.md) (nguồn lưu trên máy chủ, một máy đọc); không đổi đường Tình báo.
+kho dữ liệu chung) và [ADR 0041](./0041-intel-sources-on-server.md) (nguồn lưu trên máy chủ, một máy đọc); không đổi đường Tình báo. Thay một phần bởi [ADR 0044](./0044-intel-bot-and-lean-knowledge.md) (07/12/2026): xem tin qua bot «Tình báo», Knowledge bỏ Nguồn dữ liệu và Bộ sưu tập.
 
 ## Bối cảnh
 

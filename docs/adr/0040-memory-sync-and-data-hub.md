@@ -2,7 +2,7 @@
 
 Trạng thái: **đã chấp nhận** (05/12/2026). Mở rộng [ADR 0035](./0035-knowledge-base-in-chat.md) (Knowledge Base trong Chat), dựa trên
 [ADR 0028](./0028-ai-in-conversation.md) (AI chỉ chạy trên máy tunelo của người dùng). Plan: `plans/dattqh/261205-1700-kb-data-hub-ai-memory-sync/`
-của workspace `hoandat-app`.
+của workspace `hoandat-app`. Thay một phần bởi [ADR 0044](./0044-intel-bot-and-lean-knowledge.md) (07/12/2026): xem tin qua bot «Tình báo», Knowledge bỏ Nguồn dữ liệu và Bộ sưu tập.
 
 ## Bối cảnh
 

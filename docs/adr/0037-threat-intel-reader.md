@@ -1,7 +1,7 @@
 # ADR 0037: Đọc tin an ninh từ các nhóm (tình báo)
 
 Trạng thái: **đã chấp nhận** (04/12/2026). Dựa trên [ADR 0028](./0028-ai-in-conversation.md) (AI chỉ chạy trên máy tunelo của người dùng).
-Phần lưu và hiển thị nằm ở Hành Trình (`hanhtrinh-next`, `docs/intel.md`); ADR này ghi phần của Chat và máy tunelo.
+Phần lưu và hiển thị nằm ở Hành Trình (`hanhtrinh-next`, `docs/intel.md`); ADR này ghi phần của Chat và máy tunelo. Thay một phần bởi [ADR 0044](./0044-intel-bot-and-lean-knowledge.md) (07/12/2026): xem tin qua bot «Tình báo», Knowledge bỏ Nguồn dữ liệu và Bộ sưu tập.
 
 ## Bối cảnh
 
