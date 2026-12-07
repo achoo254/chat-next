@@ -220,13 +220,16 @@ func pickIntel(items []kb.IntelItem, since time.Time, unreadOnly bool, limit int
 	return out[:min(len(out), limit)]
 }
 
-// pickArch chooses the items of an architecture list: last mentioned since
-// since, unread ones only when unreadOnly, readable, the highest score
-// first (the newest breaks ties), at most limit.
+// pickArch chooses the items of an architecture list: kept or mentioned
+// again since since (LastSeenAt is when the source posted it, often long
+// before the reader found it, so CreatedAt counts too), unread ones only
+// when unreadOnly, readable, the highest score first (the newest breaks
+// ties), at most limit.
 func pickArch(items []kb.ArchItem, since time.Time, unreadOnly bool, limit int) []kb.ArchItem {
 	var out []kb.ArchItem
 	for _, it := range items {
-		if it.Unreadable || it.LastSeenAt.Before(since) || (unreadOnly && it.ReadAt != nil) {
+		recent := !it.LastSeenAt.Before(since) || !it.CreatedAt.Before(since)
+		if it.Unreadable || !recent || (unreadOnly && it.ReadAt != nil) {
 			continue
 		}
 		out = append(out, it)

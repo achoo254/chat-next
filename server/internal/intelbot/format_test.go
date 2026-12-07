@@ -105,12 +105,14 @@ func TestPickArch(t *testing.T) {
 		{ID: 3, Score: 99, LastSeenAt: now.Add(-30 * time.Hour)},
 		{ID: 4, Score: 95, LastSeenAt: now.Add(-time.Hour), ReadAt: &read},
 		{ID: 5, Score: 90, LastSeenAt: now.Add(-time.Hour)},
+		// Posted long ago, found by the reader an hour ago.
+		{ID: 6, Score: 97, LastSeenAt: now.Add(-90 * 24 * time.Hour), CreatedAt: now.Add(-time.Hour)},
 	}
 	var got []int64
 	for _, it := range pickArch(items, now.Add(-dayWindow), true, 2) {
 		got = append(got, it.ID)
 	}
-	if !equal(got, []int64{5, 2}) {
+	if !equal(got, []int64{6, 5}) {
 		t.Fatalf("picked %v", got)
 	}
 }
