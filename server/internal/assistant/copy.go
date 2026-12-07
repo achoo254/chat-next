@@ -169,6 +169,7 @@ func newCopies(b brand.Names) map[string]copyText {
 // systemBot is the assistant's account, one for every user (Vietnamese).
 func systemBot(b brand.Names) botadmin.SystemBot {
 	return botadmin.SystemBot{
+		Role:        botadmin.RoleAssistant,
 		Username:    Username,
 		Name:        b.ShortName + " Trợ lý",
 		Description: fmt.Sprintf("Trợ lý chính thức của %s: hướng dẫn nhanh cách dùng app và nhận góp ý, báo lỗi của bạn.", b.AppName),

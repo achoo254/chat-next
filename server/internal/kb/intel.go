@@ -78,10 +78,13 @@ const (
 // errIntelNoKey: EnableIntel was not called, so no text can be sealed.
 var errIntelNoKey = errors.New("kb: security news texts have no key (EnableIntel)")
 
-// IntelNotifier tells the owner that hot news waits: one general line and a
-// link to the news page, never the news itself (package push).
+// IntelNotifier tells the owner about hot items ids, each of them theirs
+// (the «Tình báo» bot sends each item in its chat; without the bot, package
+// push sends one general line, never the news itself). It runs after the
+// commit; an error leaves the items unannounced, so the next hand-over
+// tries again, and the notifier must be idempotent per item.
 type IntelNotifier interface {
-	NotifyIntelHot(ctx context.Context, userID int64) error
+	NotifyIntelHot(ctx context.Context, userID int64, ids []int64) error
 }
 
 // IntelConfig sets up the security news texts and pushes.
@@ -90,7 +93,7 @@ type IntelConfig struct {
 	// still opens texts sealed before a key rotation.
 	SessionKey         []byte
 	SessionKeyPrevious []byte
-	// Notifier pushes "hot news waits"; nil pushes nothing.
+	// Notifier tells the owner about hot items; nil tells nothing.
 	Notifier IntelNotifier
 }
 
@@ -367,15 +370,15 @@ func (s *Service) addIntel(ctx context.Context, tx pgx.Tx, owner int64, items []
 	return res, nil
 }
 
-// announceIntel tells the owner, once, that hot news waits: one push of one
-// general line, never the news itself. The items are then marked
-// announced, so each hot item is pushed at most once. A failed push leaves
-// them unannounced: the next hand-over tries again.
+// announceIntel tells the owner, once, about the hot items ids (see
+// IntelNotifier). The items are then marked announced, so each hot item is
+// announced at most once. A failed notice leaves them unannounced: the next
+// hand-over tries again.
 func (s *Service) announceIntel(ctx context.Context, owner int64, ids []int64) {
 	if len(ids) == 0 || s.intel.notifier == nil {
 		return
 	}
-	if err := s.intel.notifier.NotifyIntelHot(ctx, owner); err != nil {
+	if err := s.intel.notifier.NotifyIntelHot(ctx, owner, ids); err != nil {
 		return
 	}
 	// Best effort: a failure here only means a later hand-over pushes again.
@@ -654,4 +657,42 @@ func ResealIntelTexts(ctx context.Context, pool *pgxpool.Pool, sessionKey, previ
 		}
 	}
 	return n, nil
+}
+
+// NewsOwners lists the active accounts that hold security or architecture
+// news, for the «Tình báo» bot's daily digests. It reads no text.
+func (s *Service) NewsOwners(ctx context.Context) ([]int64, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT o.owner_id FROM (SELECT DISTINCT owner_id FROM kb.intel_items UNION SELECT DISTINCT owner_id FROM kb.arch_items) o
+		JOIN public.users u ON u.id = o.owner_id
+		WHERE u.tenant_id = $1 AND u.deletion_requested_at IS NULL AND u.deleted_at IS NULL
+		ORDER BY o.owner_id`, s.tenantID)
+	if err != nil {
+		return nil, fmt.Errorf("kb: news owners: %w", err)
+	}
+	owners, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, fmt.Errorf("kb: news owners: %w", err)
+	}
+	return owners, nil
+}
+
+// IsNewsOwner reports whether v holds security or architecture news or
+// sources, which is who the «Tình báo» bot serves. It fails like every read
+// while the knowledge base is closed (ErrClosed) or v cannot use it.
+func (s *Service) IsNewsOwner(ctx context.Context, v Viewer) (bool, error) {
+	if v.guest() {
+		return false, ErrForbidden
+	}
+	var owner bool
+	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM kb.intel_items WHERE owner_id = $1)
+			OR EXISTS (SELECT 1 FROM kb.arch_items WHERE owner_id = $1)
+			OR EXISTS (SELECT 1 FROM kb.intel_sources WHERE owner_id = $1)
+			OR EXISTS (SELECT 1 FROM kb.arch_sources WHERE owner_id = $1)`, sc.viewer).Scan(&owner); err != nil {
+			return fmt.Errorf("kb: news owner: %w", err)
+		}
+		return nil
+	})
+	return owner, err
 }

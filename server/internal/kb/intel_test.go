@@ -18,16 +18,18 @@ var intelKey = []byte("test session key of 32 bytes ok!")
 type fakeIntelPush struct {
 	mu    sync.Mutex
 	users []int64
+	ids   [][]int64
 	fail  error
 }
 
-func (n *fakeIntelPush) NotifyIntelHot(_ context.Context, userID int64) error {
+func (n *fakeIntelPush) NotifyIntelHot(_ context.Context, userID int64, ids []int64) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.fail != nil {
 		return n.fail
 	}
 	n.users = append(n.users, userID)
+	n.ids = append(n.ids, ids)
 	return nil
 }
 
@@ -124,6 +126,10 @@ func TestIntelAddBandsAndUpsert(t *testing.T) {
 	}
 	if push.count() != 1 || f.count(`SELECT count(*) FROM kb.intel_items WHERE notified_at IS NOT NULL`) != 1 {
 		t.Fatalf("pushes %d", push.count())
+	}
+	// The notifier is told which items are hot.
+	if ids := push.ids[0]; len(ids) != 1 || f.count(`SELECT count(*) FROM kb.intel_items WHERE id = $1 AND band = 'hot'`, ids[0]) != 1 {
+		t.Fatalf("announced ids %v", ids)
 	}
 
 	// The same key again updates the row; an announced hot item is not

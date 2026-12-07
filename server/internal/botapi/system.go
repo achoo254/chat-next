@@ -10,11 +10,12 @@ import (
 	"app.local/server/internal/botadmin"
 	"app.local/server/internal/botapi/wire"
 	"app.local/server/internal/botupdates"
+	"app.local/server/internal/chat"
 	"connectrpc.com/connect"
 )
 
-// The tenant's assistant bot (botadmin.EnsureSystemBot) has no token: its
-// logic runs inside the api process and calls the Bot API methods below
+// The tenant's system bots (botadmin.EnsureSystemBot: the assistant, the
+// news bot) have no token: their logic runs inside the api process and calls the Bot API methods below
 // directly. They are the HTTP methods without HTTP: the same checks, the
 // same rate limit tier and the same core send path, so consent, privacy
 // and blocks apply to the assistant as to any bot.
@@ -65,6 +66,31 @@ func (s *Service) SendAsSystemBot(ctx context.Context, botID int64, m OutgoingMe
 		return nil, asConnect(err)
 	}
 	return msg, nil
+}
+
+// EditAsSystemBot replaces the text of message seq of chatID, sent by the
+// system bot botID, with plain text (editMessage, link previews off) and its
+// inline keyboard with markup; nil markup removes the keyboard. Writing the
+// same text and keyboard again changes nothing and is not an error. Errors
+// are Connect errors, as SendAsSystemBot's.
+func (s *Service) EditAsSystemBot(ctx context.Context, botID, chatID, seq int64, text string, markup *wire.ReplyMarkup) error {
+	bot, err := s.systemBot(ctx, botID)
+	if err != nil {
+		return err
+	}
+	if err := checkMessage(chatID, seq); err != nil {
+		return asConnect(err)
+	}
+	edit := chat.BotEdit{ChatID: chatID, Seq: seq, Text: &text, NoLinkPreview: true, SetMarkup: true}
+	if markup != nil {
+		if edit.Markup, err = inlineMarkup(markup); err != nil {
+			return asConnect(err)
+		}
+	}
+	if _, err := s.edit(ctx, bot, edit); err != nil {
+		return asConnect(err)
+	}
+	return nil
 }
 
 // AnswerAsSystemBot answers a button press of the assistant

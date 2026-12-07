@@ -15,6 +15,7 @@ import (
 )
 
 var assistantSpec = botadmin.SystemBot{
+	Role:     botadmin.RoleAssistant,
 	Username: "helper_bot", Name: "Helper", Description: "Hi", About: "About",
 	Commands: []botadmin.CommandSet{{Scope: botadmin.ScopeDefault, Commands: []botadmin.Command{{Command: "start", Description: "Start"}}}},
 }
@@ -66,5 +67,52 @@ func TestSystemBotUsernameHeldByAUser(t *testing.T) {
 	env.User("helper_bot")
 	if _, err := env.Admin.EnsureSystemBot(context.Background(), assistantSpec); !errors.Is(err, botadmin.ErrSystemUsernameTaken) {
 		t.Fatalf("ensure = %v", err)
+	}
+}
+
+// Two system bots of different roles live side by side: each start finds
+// its own by role, neither shows among a user's bots, and a role or
+// username clash is refused.
+func TestSystemBotsByRole(t *testing.T) {
+	env := bottest.New(t)
+	ctx := context.Background()
+	assistant, err := env.Admin.EnsureSystemBot(ctx, assistantSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newsSpec := botadmin.SystemBot{Role: botadmin.RoleIntel, Username: "news_bot", Name: "News", Description: "News", About: "News"}
+	news, err := env.Admin.EnsureSystemBot(ctx, newsSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if news.ID == assistant.ID || !news.System || news.Username != "news_bot" {
+		t.Fatalf("news bot = %+v", news)
+	}
+	// Starting again finds each by its role.
+	again, err := env.Admin.EnsureSystemBot(ctx, assistantSpec)
+	if err != nil || again.ID != assistant.ID || again.Name != "Helper" {
+		t.Fatalf("assistant again = %+v, %v", again, err)
+	}
+	newsAgain, err := env.Admin.EnsureSystemBot(ctx, newsSpec)
+	if err != nil || newsAgain.ID != news.ID {
+		t.Fatalf("news again = %+v, %v", newsAgain, err)
+	}
+	// Neither is anyone's bot.
+	for _, id := range []int64{assistant.ID, news.ID} {
+		if mine, err := env.Admin.ListMyBots(ctx, id); err != nil || len(mine) != 0 {
+			t.Fatalf("bots of %d = %v, %v", id, mine, err)
+		}
+	}
+	// A third role cannot take a username held by a system bot.
+	clash := newsSpec
+	clash.Role = "other"
+	if _, err := env.Admin.EnsureSystemBot(ctx, clash); !errors.Is(err, botadmin.ErrSystemUsernameTaken) {
+		t.Fatalf("username clash = %v", err)
+	}
+	// A role is required.
+	noRole := newsSpec
+	noRole.Role = ""
+	if _, err := env.Admin.EnsureSystemBot(ctx, noRole); err == nil {
+		t.Fatal("a system bot without a role was ensured")
 	}
 }

@@ -30,7 +30,12 @@ func (s *Service) SystemBot() int64 {
 // message is sent. A chat the user deleted is not brought back. Bots get
 // none.
 func (s *Service) EnsureSystemBotChat(ctx context.Context, me int64) error {
-	bot := s.SystemBot()
+	return s.ensureBotChat(ctx, me, s.SystemBot())
+}
+
+// ensureBotChat gives me an empty private chat with the system bot bot when
+// they never had one (see EnsureSystemBotChat).
+func (s *Service) ensureBotChat(ctx context.Context, me, bot int64) error {
 	if bot == 0 || bot == me {
 		return nil
 	}
@@ -91,23 +96,32 @@ var errAssistantChatExists = errors.New("chat: assistant chat already exists")
 // the notice as consent (source "notice") so the assistant may write even
 // to a user who never pressed Start. 0 when there is no assistant.
 func (s *Service) SystemBotNoticeChat(ctx context.Context, userID int64) (int64, error) {
-	bot := s.SystemBot()
-	if bot == 0 || bot == userID {
+	return s.BotNoticeChat(ctx, s.SystemBot(), userID)
+}
+
+// BotNoticeChat returns the private chat of the system bot botID with
+// userID for a notice the server sends, creating it when the user never had
+// one, and records the notice as consent (source "notice") so the bot may
+// write even to a user who never pressed Start. botID must be a system bot
+// (botadmin.EnsureSystemBot); only the server calls this. 0 when botID is 0
+// or userID itself, or when the user deleted the chat.
+func (s *Service) BotNoticeChat(ctx context.Context, botID, userID int64) (int64, error) {
+	if botID == 0 || botID == userID {
 		return 0, nil
 	}
-	if err := s.EnsureSystemBotChat(ctx, userID); err != nil {
+	if err := s.ensureBotChat(ctx, userID, botID); err != nil {
 		return 0, err
 	}
 	var chatID int64
 	err := s.pool.QueryRow(ctx, `SELECT chat_id FROM private_chats WHERE tenant_id = $1 AND user_low = $2 AND user_high = $3`,
-		s.cfg.TenantID, min(userID, bot), max(userID, bot)).Scan(&chatID)
+		s.cfg.TenantID, min(userID, botID), max(userID, botID)).Scan(&chatID)
 	if isNoRows(err) {
 		return 0, nil
 	}
 	if err != nil {
-		return 0, fmt.Errorf("chat: find assistant chat: %w", err)
+		return 0, fmt.Errorf("chat: find system bot chat: %w", err)
 	}
-	if err := recordConsent(ctx, s.pool, bot, userID, ConsentNotice); err != nil {
+	if err := recordConsent(ctx, s.pool, botID, userID, ConsentNotice); err != nil {
 		return 0, err
 	}
 	return chatID, nil

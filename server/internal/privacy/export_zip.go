@@ -349,22 +349,24 @@ func (w *exportWriter) write() error {
 		Privacy      json.RawMessage `json:"privacy_settings"`
 		Notification json.RawMessage `json:"notification_settings"`
 		Advisor      json.RawMessage `json:"advisor_profile"`
+		IntelBot     json.RawMessage `json:"intel_bot_settings"`
 		ExportedAt   string          `json:"exported_at"`
 	}
 	var created time.Time
-	var privacy, notification, advisor []byte
+	var privacy, notification, advisor, intelBot []byte
 	if err := q.QueryRow(ctx, `
 		SELECT u.id, u.username, u.name, u.bio, coalesce(u.email, ''), coalesce(u.idp_picture, ''), u.locale, u.created_at,
 			coalesce((SELECT to_jsonb(p) - 'user_id' FROM privacy_settings p WHERE p.user_id = u.id), 'null'),
 			coalesce((SELECT to_jsonb(n) - 'user_id' FROM notification_settings n WHERE n.user_id = u.id), 'null'),
-			coalesce((SELECT to_jsonb(a) - 'user_id' FROM advisor_profiles a WHERE a.user_id = u.id), 'null')
+			coalesce((SELECT to_jsonb(a) - 'user_id' FROM advisor_profiles a WHERE a.user_id = u.id), 'null'),
+			coalesce((SELECT to_jsonb(i) - 'user_id' FROM intel_bot_settings i WHERE i.user_id = u.id), 'null')
 		FROM users u WHERE u.id = $1 AND u.tenant_id = $2`, me, w.s.cfg.TenantID).Scan(
 		&profile.ID, &profile.Username, &profile.Name, &profile.Bio, &profile.Email, &profile.IdPPicture, &profile.Locale, &created,
-		&privacy, &notification, &advisor); err != nil {
+		&privacy, &notification, &advisor, &intelBot); err != nil {
 		return fmt.Errorf("privacy: export profile: %w", err)
 	}
 	profile.CreatedAt, profile.ExportedAt = exportTime(created), exportTime(w.s.now())
-	profile.Privacy, profile.Notification, profile.Advisor = privacy, notification, advisor
+	profile.Privacy, profile.Notification, profile.Advisor, profile.IntelBot = privacy, notification, advisor, intelBot
 
 	chats, err := w.loadChats()
 	if err != nil {

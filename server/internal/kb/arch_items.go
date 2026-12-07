@@ -69,21 +69,36 @@ type ArchConfig struct {
 	// still opens texts sealed before a key rotation.
 	SessionKey         []byte
 	SessionKeyPrevious []byte
+	// Notifier tells the owner of the sources the Advisor added; nil tells
+	// nothing.
+	Notifier ArchNotifier
+}
+
+// ArchNotifier tells the owner that the Advisor approved a new source (it
+// went on trial): the «Tình báo» bot says so in its chat, with a button to
+// drop it. It runs after the commit, best effort, and may run again for the
+// same source when a call is retried, so it must be idempotent per source.
+type ArchNotifier interface {
+	NotifyArchSourceAdded(ctx context.Context, owner int64, src ArchSource) error
 }
 
 // archConfig holds the boxes of the texts: the title and summary shown (in
-// Vietnamese once the reader translated the item) and the article's own title.
+// Vietnamese once the reader translated the item) and the article's own title,
+// and who is told of the sources the Advisor added.
 type archConfig struct {
 	title, summary, original *sealbox.Box
+	notifier                 ArchNotifier
 }
 
-// EnableArch sets up the keys of the architecture news texts. Without it
-// nothing can be handed over and kept texts read as unreadable.
+// EnableArch sets up the keys of the architecture news texts and who is
+// told of new sources. Without it nothing can be handed over and kept texts
+// read as unreadable.
 func (s *Service) EnableArch(cfg ArchConfig) error {
 	boxes, err := archTextBoxes(cfg.SessionKey, cfg.SessionKeyPrevious)
 	if err != nil {
 		return err
 	}
+	boxes.notifier = cfg.Notifier
 	s.arch = boxes
 	return nil
 }
@@ -431,6 +446,33 @@ func (s *Service) ListArchItems(ctx context.Context, v Viewer, f ArchItemFilter)
 		items = []ArchItem{}
 	}
 	return items, err
+}
+
+// GetArchItem returns one item of v; ErrNotFound when it is not theirs.
+// Reading changes nothing.
+func (s *Service) GetArchItem(ctx context.Context, v Viewer, id int64) (ArchItem, error) {
+	if v.guest() {
+		return ArchItem{}, ErrForbidden
+	}
+	if id <= 0 {
+		return ArchItem{}, ErrNotFound
+	}
+	var it ArchItem
+	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
+		rows, err := tx.Query(ctx, `SELECT `+archItemColumns+` FROM kb.arch_items WHERE owner_id = $1 AND id = $2`, sc.viewer, id)
+		if err != nil {
+			return fmt.Errorf("kb: get architecture news: %w", err)
+		}
+		it, err = pgx.CollectExactlyOneRow(rows, func(r pgx.CollectableRow) (ArchItem, error) { return s.scanArchItem(sc.viewer, r) })
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("kb: get architecture news: %w", err)
+		}
+		return nil
+	})
+	return it, err
 }
 
 // MarkArchItemsRead marks items of v read: those of ids, or every unread one

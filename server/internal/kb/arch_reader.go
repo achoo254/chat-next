@@ -299,5 +299,27 @@ func (s *Service) DecideArchSource(ctx context.Context, v Viewer, machineID int6
 		return ArchDecided{}, err
 	}
 	s.runArchChannels(ctx, res)
+	if res.Applied && d.Decision == ArchApprove {
+		s.announceArchSource(ctx, v, d.ID)
+	}
 	return res, nil
+}
+
+// announceArchSource tells the owner of v that the Advisor added source id
+// (ArchNotifier), best effort after the commit.
+func (s *Service) announceArchSource(ctx context.Context, v Viewer, id int64) {
+	if s.arch == nil || s.arch.notifier == nil {
+		return
+	}
+	list, err := s.ArchSources(ctx, v)
+	if err != nil {
+		return
+	}
+	for _, src := range list.Sources {
+		if src.ID == id {
+			// Best effort: the source is on trial whether or not the owner hears of it.
+			_ = s.arch.notifier.NotifyArchSourceAdded(ctx, v.UserID, src)
+			return
+		}
+	}
 }

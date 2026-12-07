@@ -62,6 +62,9 @@ type copyText struct {
 	metricAlert map[string]string
 	// intelHot: hot security news waits; never the news itself.
 	intelHot string
+	// newsBot is the body of every message of the «Tình báo» bot: its
+	// messages carry what strangers wrote, which a lock screen never shows.
+	newsBot string
 }
 
 var copies = map[string]copyText{
@@ -74,7 +77,7 @@ var copies = map[string]copyText{
 		inboxNow:      "Cần trả lời: %s", inboxNowUnnamed: "Có một chat cần bạn trả lời",
 		metricAlert: map[string]string{"silence": "Bảng số liệu: một nguồn đã im lặng lâu hơn thường lệ",
 			"swing": "Bảng số liệu: một chỉ số biến động mạnh", "template_error": "Bảng số liệu: một nguồn không còn khớp mẫu đọc"},
-		intelHot: "Có tin an ninh cần xem"},
+		intelHot: "Có tin an ninh cần xem", newsBot: "Có tin tình báo mới"},
 	LocaleEN: {hidden: "You have a new message", photo: "Photo", video: "Video", audio: "Audio", voice: "Voice message", file: "File",
 		machineApproval: "%s on %s needs your approval", machineQuestion: "%s on %s needs your answer",
 		machinePending: "%s on %s has %d requests waiting for you", anyAI: "AI",
@@ -84,7 +87,7 @@ var copies = map[string]copyText{
 		inboxNow:      "Needs an answer: %s", inboxNowUnnamed: "A chat needs your answer",
 		metricAlert: map[string]string{"silence": "Metric boards: a source has been quiet for longer than usual",
 			"swing": "Metric boards: a metric moved sharply", "template_error": "Metric boards: a source no longer matches its template"},
-		intelHot: "There is security news to look at"},
+		intelHot: "There is security news to look at", newsBot: "There is new intelligence news"},
 	LocaleZhCN: {hidden: "你有一条新消息", photo: "照片", video: "视频", audio: "音频", voice: "语音消息", file: "文件",
 		machineApproval: "%[2]s 上的 %[1]s 需要你批准", machineQuestion: "%[2]s 上的 %[1]s 需要你回答",
 		machinePending: "%[2]s 上的 %[1]s 有 %[3]d 个请求等你处理", anyAI: "AI",
@@ -94,7 +97,7 @@ var copies = map[string]copyText{
 		inboxNow:      "需要回复：%s", inboxNowUnnamed: "有一个聊天需要你回复",
 		metricAlert: map[string]string{"silence": "指标看板：有一个来源比平时安静得更久",
 			"swing": "指标看板：有一个指标大幅波动", "template_error": "指标看板：有一个来源不再匹配读取模板"},
-		intelHot: "有需要查看的安全消息"},
+		intelHot: "有需要查看的安全消息", newsBot: "有新的情报消息"},
 }
 
 // Payload is the JSON the service worker receives (apps/web/src/sw). A
@@ -134,9 +137,16 @@ func (s *Service) notification(m chat.PushMessage, t chat.PushTarget) webpush.Me
 	}
 	id := strconv.FormatInt(m.ChatID, 10)
 	p := Payload{ChatID: m.ChatID, Tag: "chat:" + id, URL: "/c/" + id, Silent: t.Silent, Timestamp: m.At.UnixMilli()}
-	if t.Preview {
+	switch {
+	case m.SenderID != 0 && m.SenderID == s.newsBot.Load():
+		// The news bot's chat title is its own name; its text never shows.
+		p.Title, p.Body = m.SenderName, text.newsBot
+		if !t.Preview {
+			p.Title = s.cfg.AppName
+		}
+	case t.Preview:
 		p.Title, p.Body = shownText(m, text)
-	} else {
+	default:
 		p.Title, p.Body = s.cfg.AppName, text.hidden
 	}
 	// Plain JSON of short strings: Marshal cannot fail, and the texts are

@@ -34,6 +34,7 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"app.local/server/internal/chat"
@@ -95,6 +96,16 @@ type Service struct {
 	pending map[int64]time.Time
 
 	queue *deliveries
+
+	// newsBot is the «Tình báo» bot (SetNewsBot), 0 while there is none.
+	newsBot atomic.Int64
+}
+
+// SetNewsBot names the «Tình báo» bot: the pushes of its messages show one
+// general line instead of their text, whatever the user's preview setting,
+// since the text was written by strangers. 0 turns the rule off.
+func (s *Service) SetNewsBot(botID int64) {
+	s.newsBot.Store(botID)
 }
 
 // New returns the Service; run Run in the background and call Kick after

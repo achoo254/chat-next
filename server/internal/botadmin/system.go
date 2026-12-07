@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/internal/profile"
@@ -12,10 +13,13 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// SystemBot describes the tenant's assistant bot. EnsureSystemBot applies
-// it at every start, so a brand rename or new copy reaches the bot without
-// a migration.
+// SystemBot describes one of the tenant's system bots (the assistant, the
+// news bot). EnsureSystemBot applies it at every start, so a brand rename
+// or new copy reaches the bot without a migration.
 type SystemBot struct {
+	// Role tells the system bots of a tenant apart (one bot per role), as
+	// RoleAssistant.
+	Role        string
 	Username    string
 	Name        string
 	Description string
@@ -23,17 +27,32 @@ type SystemBot struct {
 	Commands    []CommandSet
 }
 
-// ErrSystemUsernameTaken: another account already holds the assistant's
-// username, so the assistant cannot be created in this tenant.
-var ErrSystemUsernameTaken = errors.New("botadmin: the assistant's username belongs to another account")
+// Roles of the system bots.
+const (
+	// RoleAssistant is the tenant's assistant (package assistant).
+	RoleAssistant = "assistant"
+	// RoleIntel is the «Tình báo» bot of the security and architecture news
+	// (package intelbot).
+	RoleIntel = "intel"
+)
 
-// EnsureSystemBot creates the tenant's assistant on the first call and
-// brings its profile up to date on later ones; it returns the bot. The
-// assistant is verified, in the internal tier, has no token (only the api
+// systemRole is the shape of a role: short lowercase words.
+var systemRole = regexp.MustCompile(`^[a-z][a-z_]{1,31}$`)
+
+// ErrSystemUsernameTaken: another account already holds the system bot's
+// username, so the bot cannot be created in this tenant.
+var ErrSystemUsernameTaken = errors.New("botadmin: the system bot's username belongs to another account")
+
+// EnsureSystemBot creates the tenant's system bot of spec.Role on the first
+// call and brings its profile up to date on later ones; it returns the bot.
+// A system bot is verified, in the internal tier, has no token (only the api
 // process drives it), owns itself (no user's bot limit or Developer
-// Console sees it) and cannot be added to groups. Concurrent starts are
-// serialized by a transaction advisory lock.
+// Console sees it) and cannot be added to groups. Concurrent starts of the same role
+// are serialized by a transaction advisory lock.
 func (s *Service) EnsureSystemBot(ctx context.Context, spec SystemBot) (*Bot, error) {
+	if !systemRole.MatchString(spec.Role) {
+		return nil, fmt.Errorf("botadmin: system bot role %q", spec.Role)
+	}
 	username := profile.NormalizeUsername(spec.Username)
 	if !botUsername.MatchString(username) {
 		return nil, fmt.Errorf("botadmin: assistant username %q is not a bot username", spec.Username)
@@ -67,14 +86,16 @@ func (s *Service) EnsureSystemBot(ctx context.Context, spec SystemBot) (*Bot, er
 	}
 	var bot *Bot
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('system-bot:' || $1, 0))`, s.tenantID); err != nil {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('system-bot:' || $1 || ':' || $2, 0))`,
+			s.tenantID, spec.Role); err != nil {
 			return fmt.Errorf("botadmin: lock assistant: %w", err)
 		}
 		var id int64
-		err := tx.QueryRow(ctx, `SELECT user_id FROM bots WHERE tenant_id = $1 AND is_system`, s.tenantID).Scan(&id)
+		err := tx.QueryRow(ctx, `SELECT user_id FROM bots WHERE tenant_id = $1 AND is_system AND system_role = $2`,
+			s.tenantID, spec.Role).Scan(&id)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			if id, err = s.createSystemBot(ctx, tx, username, name); err != nil {
+			if id, err = s.createSystemBot(ctx, tx, spec.Role, username, name); err != nil {
 				return err
 			}
 		case err != nil:
@@ -102,8 +123,9 @@ func (s *Service) EnsureSystemBot(ctx context.Context, spec SystemBot) (*Bot, er
 	return bot, nil
 }
 
-// createSystemBot inserts the assistant's user, bot and privacy rows.
-func (s *Service) createSystemBot(ctx context.Context, tx pgx.Tx, username, name string) (int64, error) {
+// createSystemBot inserts the user, bot and privacy rows of the system bot
+// of role.
+func (s *Service) createSystemBot(ctx context.Context, tx pgx.Tx, role, username, name string) (int64, error) {
 	id, err := store.NextUserID(ctx, tx)
 	if err != nil {
 		return 0, err
@@ -117,8 +139,8 @@ func (s *Service) createSystemBot(ctx context.Context, tx pgx.Tx, username, name
 	if tag.RowsAffected() == 0 {
 		return 0, ErrSystemUsernameTaken
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO bots (user_id, tenant_id, owner_id, is_system) VALUES ($1, $2, $1, true)`,
-		id, s.tenantID); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO bots (user_id, tenant_id, owner_id, is_system, system_role) VALUES ($1, $2, $1, true, $3)`,
+		id, s.tenantID, role); err != nil {
 		return 0, fmt.Errorf("botadmin: insert assistant: %w", err)
 	}
 	// Anyone may write to it; nobody adds it to groups; last seen hidden.
@@ -129,6 +151,6 @@ func (s *Service) createSystemBot(ctx context.Context, tx pgx.Tx, username, name
 		id, nobody, everyone); err != nil {
 		return 0, fmt.Errorf("botadmin: assistant privacy: %w", err)
 	}
-	s.logger.Info("assistant bot created", "bot_id", id, "username", username)
+	s.logger.Info("system bot created", "role", role, "bot_id", id, "username", username)
 	return id, nil
 }

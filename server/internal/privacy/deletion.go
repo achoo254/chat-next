@@ -164,6 +164,8 @@ var personalRows = []string{
 	`DELETE FROM invite_links WHERE creator_id = $1`,
 	`DELETE FROM user_updates WHERE user_id = $1`,
 	`DELETE FROM user_state WHERE user_id = $1`,
+	`DELETE FROM intel_bot_settings WHERE user_id = $1`,
+	`DELETE FROM intel_bot_digests WHERE user_id = $1`,
 }
 
 // Erase removes a deleted account for good (see the comment at the top).

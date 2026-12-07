@@ -43,6 +43,7 @@ import (
 	"app.local/server/internal/config"
 	"app.local/server/internal/gateway"
 	"app.local/server/internal/hooks"
+	"app.local/server/internal/intelbot"
 	"app.local/server/internal/kb"
 	"app.local/server/internal/kb/share"
 	"app.local/server/internal/kbmeaning"
@@ -257,16 +258,28 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
+	var intelBot *intelbot.Service
 	if kbSvc != nil {
 		chatSvc.SetAIChoiceKeeper(kbSvc)
-		// The security news lives in the knowledge base (ADR 0040): its texts are sealed with the session key, and
-		// hot news is pushed as one general line.
+		// The «Tình báo» bot delivers the security and architecture news in a chat; without it (its username
+		// taken) hot news is pushed as one general line, as before.
+		if intelBot, err = newIntelBot(ctx, chatSvc, botAdmin, botUpdates, botAPI, kbSvc, st, publicOrigin, logger); err != nil {
+			return nil, err
+		}
+		var intelNotifier kb.IntelNotifier = intelPush{pushSvc}
+		var archNotifier kb.ArchNotifier
+		if intelBot != nil {
+			intelNotifier, archNotifier = intelBot, intelBot
+			pushSvc.SetNewsBot(intelBot.BotID())
+		}
+		// The security news lives in the knowledge base (ADR 0040): its texts are sealed with the session key.
 		if err := kbSvc.EnableIntel(kb.IntelConfig{SessionKey: cfg.SessionKey, SessionKeyPrevious: cfg.SessionKeyPrevious,
-			Notifier: intelPush{pushSvc}}); err != nil {
+			Notifier: intelNotifier}); err != nil {
 			return nil, err
 		}
 		// The architecture news lives in the knowledge base too (ADR 0042), its texts sealed with the session key.
-		if err := kbSvc.EnableArch(kb.ArchConfig{SessionKey: cfg.SessionKey, SessionKeyPrevious: cfg.SessionKeyPrevious}); err != nil {
+		if err := kbSvc.EnableArch(kb.ArchConfig{SessionKey: cfg.SessionKey, SessionKeyPrevious: cfg.SessionKeyPrevious,
+			Notifier: archNotifier}); err != nil {
 			return nil, err
 		}
 	}
@@ -498,6 +511,9 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if metricsSvc != nil {
 		loops = append(loops, func(ctx context.Context) { metricsSvc.RunSources(ctx, chatSvc, logger.With("component", "metrics")) })
 	}
+	if intelBot != nil {
+		loops = append(loops, intelBot.Run, intelBot.RunDigests)
+	}
 	if kbSvc != nil {
 		kbLogger := logger.With("component", "kb")
 		loops = append(loops, func(ctx context.Context) { kbSvc.RunHousekeeping(ctx, kbLogger) },
@@ -624,10 +640,11 @@ func newMetrics(cfg config.Config, st *store.Store, logger *slog.Logger) (*metri
 	return svc, nil
 }
 
-// intelPush pushes "hot security news waits" for the knowledge base: one general line, never the news.
+// intelPush pushes "hot security news waits" for the knowledge base when the «Tình báo» bot is off: one
+// general line, never the news (so the ids are not used).
 type intelPush struct{ push *push.Service }
 
-func (p intelPush) NotifyIntelHot(ctx context.Context, userID int64) error {
+func (p intelPush) NotifyIntelHot(ctx context.Context, userID int64, _ []int64) error {
 	_, err := p.push.NotifyIntelHot(ctx, userID, push.IntelHotNotice{})
 	return err
 }
@@ -748,6 +765,32 @@ func newAssistant(ctx context.Context, chatSvc *chat.Service, admin *botadmin.Se
 		return nil, fmt.Errorf("api: assistant bot: %w", err)
 	}
 	logger.Info("assistant bot ready", "bot_id", svc.BotID(), "username", assistant.Username)
+	return svc, nil
+}
+
+// newIntelBot sets up the «Tình báo» bot of the knowledge base's news. When another account holds its
+// username the app runs without it (logged as an error for the operators); any other failure stops the start.
+func newIntelBot(ctx context.Context, chatSvc *chat.Service, admin *botadmin.Service, updates *botupdates.Service,
+	botAPI *botapi.Service, kbSvc *kb.Service, st *store.Store, origin string, logger *slog.Logger) (*intelbot.Service, error) {
+	names, err := brand.Load()
+	if err != nil {
+		return nil, err
+	}
+	svc, err := intelbot.New(intelbot.Config{Chat: chatSvc, Admin: admin, Updates: updates, API: botAPI, KB: kbSvc, Pool: st.Pool(),
+		Names: names, Origin: origin, Logger: logger.With("component", "intelbot")})
+	if err != nil {
+		return nil, err
+	}
+	err = svc.Ensure(ctx)
+	if errors.Is(err, botadmin.ErrSystemUsernameTaken) {
+		logger.Error("intel bot is off: another account holds its username; rename that account and restart",
+			"username", intelbot.Username)
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("api: intel bot: %w", err)
+	}
+	logger.Info("intel bot ready", "bot_id", svc.BotID(), "username", intelbot.Username)
 	return svc, nil
 }
 
