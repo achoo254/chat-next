@@ -1,7 +1,7 @@
 // "Gần đây" (approved mockups Main.dc.html and PhoneHome.dc.html): the
-// user's own shelf («Của tôi»), the latest changed first (the Library has its
-// own page, and its hundreds of articles would bury the user's notes), with a search box that looks in
-// «Của tôi». On phones it is Knowledge's first page, with the other pages as
+// user's own shelf («Của tôi»), the latest changed first (the hundreds of
+// Library articles would bury the user's notes: search and tags find them),
+// with a search box that looks in «Của tôi». On phones it is Knowledge's first page, with the other pages as
 // a row of links above the list; "Đã ghim" lists the pinned documents.
 import { kbPaths } from "./kb-paths.ts";
 import { useState, type FormEvent } from "react";
@@ -72,12 +72,6 @@ export function RecentColumn({ selected }: { selected: string }) {
 			<nav className="kb-chips" aria-label={copy.nav.label}>
 				<Link to={kbPaths.pinned()} className="kb-chip">
 					{copy.nav.pinned}
-				</Link>
-				<Link to={kbPaths.collections()} className="kb-chip">
-					{copy.nav.collections}
-				</Link>
-				<Link to={kbPaths.library()} className="kb-chip">
-					{copy.nav.library}
 				</Link>
 				<Link to={kbPaths.uploads()} className="kb-chip">
 					{copy.nav.uploads}

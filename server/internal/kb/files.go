@@ -25,8 +25,6 @@ type NewFile struct {
 	Lang string
 	// Scope defaults to personal.
 	Scope Scope
-	// CollectionID is a collection of the uploader, or empty.
-	CollectionID string
 	// KeepDuplicate stores the file although the uploader already has the
 	// same bytes (the answer to a DuplicateError).
 	KeepDuplicate bool
@@ -43,10 +41,10 @@ type StoredFile struct {
 
 // fileDocument is what the document of a stored file is made of.
 type fileDocument struct {
-	Lang         string `json:"lang"`
-	Scope        Scope  `json:"scope"`
-	CollectionID string `json:"collection_id"`
-	HiddenFromAI bool   `json:"hidden_from_ai,omitempty"`
+	Lang         string   `json:"lang"`
+	Scope        Scope    `json:"scope"`
+	Tags         []string `json:"tags,omitempty"`
+	HiddenFromAI bool     `json:"hidden_from_ai,omitempty"`
 }
 
 func (in *fileDocument) check() error {
@@ -62,6 +60,14 @@ func (in *fileDocument) check() error {
 	if !in.Scope.valid() {
 		return invalid("scope must be personal or library")
 	}
+	tags, err := normalizeTags(in.Tags)
+	if err != nil {
+		return err
+	}
+	if len(tags) == 0 {
+		tags = nil
+	}
+	in.Tags = tags
 	return nil
 }
 
@@ -78,7 +84,7 @@ func (s *Service) UploadFile(ctx context.Context, v Viewer, in NewFile, opID str
 	if kind == "" {
 		return StoredFile{}, fmt.Errorf("%w: only .docx, .xlsx, .pptx, .pdf and .md files", ErrUnsupportedType)
 	}
-	doc := fileDocument{Lang: in.Lang, Scope: in.Scope, CollectionID: in.CollectionID, HiddenFromAI: in.HiddenFromAI}
+	doc := fileDocument{Lang: in.Lang, Scope: in.Scope, HiddenFromAI: in.HiddenFromAI}
 	if err := doc.check(); err != nil {
 		return StoredFile{}, err
 	}
@@ -116,7 +122,7 @@ func CheckUpload(in NewFile, size int64, opID string) (string, error) {
 	if kindOfName(name) == "" {
 		return "", fmt.Errorf("%w: only .docx, .xlsx, .pptx, .pdf and .md files", ErrUnsupportedType)
 	}
-	doc := fileDocument{Lang: in.Lang, Scope: in.Scope, CollectionID: in.CollectionID}
+	doc := fileDocument{Lang: in.Lang, Scope: in.Scope}
 	if err := doc.check(); err != nil {
 		return "", err
 	}
@@ -179,14 +185,6 @@ func checkNewFile[R any](ctx context.Context, s *Service, tx pgx.Tx, v Viewer, o
 // fileDocument makes the private office document of a ready file f of v,
 // with f as its version 1.
 func (s *Service) fileDocument(ctx context.Context, tx pgx.Tx, v Viewer, f FileInfo, in fileDocument, note string) (StoredFile, error) {
-	var collection *string
-	if in.CollectionID != "" {
-		id, err := s.ownCollection(ctx, tx, v, in.CollectionID)
-		if err != nil {
-			return StoredFile{}, err
-		}
-		collection = &id
-	}
 	title, err := checkTitle(f.Name)
 	if err != nil {
 		return StoredFile{}, err
@@ -194,10 +192,13 @@ func (s *Service) fileDocument(ctx context.Context, tx pgx.Tx, v Viewer, f FileI
 	docID := newUUID()
 	now := s.now()
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO kb.documents (id, tenant_id, owner_id, scope, collection_id, title, kind, lang, hidden_from_ai, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, 'office', $7, $8, $9, $9)`,
-		docID, s.tenantID, v.UserID, string(in.Scope), collection, title, in.Lang, in.HiddenFromAI, now); err != nil {
+		INSERT INTO kb.documents (id, tenant_id, owner_id, scope, title, kind, lang, hidden_from_ai, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, 'office', $6, $7, $8, $8)`,
+		docID, s.tenantID, v.UserID, string(in.Scope), title, in.Lang, in.HiddenFromAI, now); err != nil {
 		return StoredFile{}, fmt.Errorf("kb: create document: %w", err)
+	}
+	if err := insertTags(ctx, tx, docID, in.Tags); err != nil {
+		return StoredFile{}, err
 	}
 	// The version's text is the note that goes with the file (a saved
 	// message's caption), or none; its hash stays the file's, the content.

@@ -37,8 +37,7 @@ export interface SaverOptions {
 	/** The text the server holds at baseVersion, to tell a change from the opening text. */
 	readonly serverTitle: string;
 	readonly serverMarkdown: string;
-	/** A new note's collection and language. */
-	readonly collectionId: string;
+	/** A new note's language. */
 	readonly lang: string;
 	/** The draft key the text came from (a new note's), when it came from one. */
 	readonly draftKey?: string | undefined;
@@ -137,7 +136,6 @@ export class DocumentSaver {
 			baseVersion: this.base,
 			title: this.text.title,
 			markdown: this.text.markdown,
-			collectionId: this.o.collectionId,
 			opId: this.opFor(this.text),
 			updatedAt: Date.now(),
 		};
@@ -202,7 +200,7 @@ export class DocumentSaver {
 			if (this.documentId === "") {
 				// An empty note under the draft's own operation id, then the text as an edit:
 				// a retry of the creation is always the same request, whatever was typed since.
-				const created = await this.o.api.createDocument({ title: "", markdown: "", collectionId: this.o.collectionId, lang: this.o.lang, opId: this.createOp });
+				const created = await this.o.api.createDocument({ title: "", markdown: "", lang: this.o.lang, opId: this.createOp });
 				this.documentId = created.id;
 				this.base = created.version;
 				this.server = { title: "", markdown: "" };

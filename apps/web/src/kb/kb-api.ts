@@ -87,7 +87,7 @@ export interface KbDocument {
 	readonly id: string;
 	readonly ownerId: number;
 	readonly scope: KbScope;
-	/** "" at the top level. */
+	/** The system collection it is in (a memory topic or «AI ghi»); "" for every other document. */
 	readonly collectionId: string;
 	readonly title: string;
 	readonly kind: KbKind;
@@ -96,7 +96,7 @@ export interface KbDocument {
 	readonly translationGroupId: string;
 	readonly isPublic: boolean;
 	readonly indexable: boolean;
-	/** Hidden from AI by itself; a collection above it or its source chat may hide it too. */
+	/** Hidden from AI by itself; a hidden system collection above it or its source chat may hide it too. */
 	readonly hiddenFromAi: boolean;
 	readonly authorName: string;
 	readonly sortOrder: number;
@@ -124,7 +124,7 @@ export interface KbCollection {
 	readonly name: string;
 	readonly sortOrder: number;
 	readonly hiddenFromAi: boolean;
-	/** "memory" for the collection of the AI memory's topics; "" otherwise. */
+	/** "memory" for the AI memory (its topics sit under it), "ai_inbox" for «AI ghi»; "" for a collection under one of them. */
 	readonly purpose: string;
 	readonly createdAt: number;
 	readonly updatedAt: number;
@@ -161,7 +161,6 @@ export interface KbVersion {
 export interface KbNewDocument {
 	readonly title: string;
 	readonly markdown: string;
-	readonly collectionId: string;
 	readonly lang: string;
 	readonly opId: string;
 }
@@ -276,14 +275,12 @@ export interface SaveFromMessage {
 	readonly seq: number;
 	readonly file: boolean;
 	readonly title: string;
-	readonly collectionId: string;
 	readonly keepDuplicate: boolean;
 	readonly opId: string;
 }
 
 export interface UploadRequest {
 	readonly file: File;
-	readonly collectionId: string;
 	readonly hiddenFromAi: boolean;
 	readonly keepDuplicate: boolean;
 	readonly opId: string;
@@ -318,7 +315,6 @@ export type KbErrorKind =
 	| "undo_used"
 	| "undo_stale"
 	| "pdf_blocked"
-	| "not_empty"
 	| "network"
 	| "canceled"
 	| "other";
@@ -345,6 +341,7 @@ export function kbErrorKind(err: unknown): KbErrorKind {
 export interface KbApi {
 	status(): Promise<KbStatus>;
 	documents(): Promise<readonly KbDocument[]>;
+	/** The system collections: the memory with its topics, and «AI ghi». */
 	collections(): Promise<readonly KbCollection[]>;
 	pins(): Promise<readonly KbDocument[]>;
 	trash(): Promise<readonly KbDocument[]>;
@@ -357,17 +354,14 @@ export interface KbApi {
 	setTags(id: string, tags: readonly string[], opId: string): Promise<KbDocument>;
 	/** Tags the user uses elsewhere whose words are all in this document; asked by a click, no AI. */
 	suggestTags(id: string): Promise<readonly string[]>;
-	moveDocument(id: string, collectionId: string, opId: string): Promise<KbDocument>;
-	createCollection(name: string, parentId: string, opId: string): Promise<KbCollection>;
 	trashDocument(id: string, opId: string): Promise<KbDocument>;
 	restoreDocument(id: string, opId: string): Promise<KbDocument>;
 	purgeDocument(id: string, opId: string): Promise<void>;
 	/** Marks the user's document reviewed now (what the AI captured, looked at). */
 	markReviewed(id: string, opId: string): Promise<KbDocument>;
 	setDocumentHidden(id: string, hidden: boolean, opId: string): Promise<KbDocument>;
+	/** Hides a system collection and all in it from AI; hiding «AI ghi» also stops AI writing into it. */
 	setCollectionHidden(id: string, hidden: boolean, opId: string): Promise<KbCollection>;
-	/** Deletes an empty collection (not_empty while it holds documents or collections). */
-	deleteCollection(id: string, opId: string): Promise<void>;
 	saveFromMessage(request: SaveFromMessage): Promise<KbSaved>;
 	upload(request: UploadRequest): Promise<KbSaved>;
 	/** A short-lived URL of a file; `inline`, one the browser shows in place (a PDF checked safe only, pdf_blocked otherwise). */

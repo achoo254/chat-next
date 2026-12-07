@@ -2,6 +2,7 @@ package kb
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -19,18 +20,12 @@ func TestSaveMetricsAnalysis(t *testing.T) {
 	}
 	f.to(StateChat)
 	me := Viewer{f.owner}
-	hidden, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Doanh số thử"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.exec(`UPDATE kb.collections SET hidden_from_ai = true WHERE id = $1`, hidden.ID)
-
 	id, err := f.svc.SaveMetricsAnalysis(ctx, f.owner, "Doanh số thử", "Doanh số thử · Tháng 11/2026", "Tăng 12,5% so với tháng trước.", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	doc, err := f.svc.GetDocument(ctx, me, id)
-	if err != nil || doc.CollectionID == "" || doc.CollectionID == hidden.ID || doc.Version != 1 {
+	if err != nil || doc.CollectionID != "" || !slices.Equal(doc.Tags, []string{"Doanh số thử"}) || doc.Version != 1 {
 		t.Fatalf("first: %+v %v", doc.Document, err)
 	}
 	again, err := f.svc.SaveMetricsAnalysis(ctx, f.owner, "Doanh số thử", "Doanh số thử · Tháng 11/2026", "Tăng 13,25% so với tháng trước.", id)
@@ -45,10 +40,10 @@ func TestSaveMetricsAnalysis(t *testing.T) {
 		t.Fatal(err)
 	}
 	second, err := f.svc.GetDocument(ctx, me, other)
-	if err != nil || second.CollectionID != doc.CollectionID {
-		t.Fatalf("same collection: %+v %v", second.Document, err)
+	if err != nil || !slices.Equal(second.Tags, doc.Tags) {
+		t.Fatalf("same tag: %+v %v", second.Document, err)
 	}
-	if n := f.count(`SELECT count(*) FROM kb.collections WHERE owner_id = $1`, f.owner); n != 2 {
+	if n := f.count(`SELECT count(*) FROM kb.collections WHERE owner_id = $1`, f.owner); n != 0 {
 		t.Fatalf("%d collections", n)
 	}
 	// Another account's document id is never written: a new document of the owner.

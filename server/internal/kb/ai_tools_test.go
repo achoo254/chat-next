@@ -29,17 +29,12 @@ func TestAIReadsLeaveOutWhatAIMayNotRead(t *testing.T) {
 	if _, err := f.svc.SetDocumentHiddenFromAI(ctx, me, hidden.ID, true, ""); err != nil {
 		t.Fatal(err)
 	}
-	secretColl, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Riêng"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	secretColl := f.subCollection(f.owner, "Riêng", "")
 	if _, err := f.svc.SetCollectionHiddenFromAI(ctx, me, secretColl.ID, true, ""); err != nil {
 		t.Fatal(err)
 	}
-	inHidden, err := f.svc.CreateDocument(ctx, me, NewDocument{Title: "In hidden zebra", Markdown: "zebra", Kind: "note", Lang: "vi", CollectionID: secretColl.ID}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	inHidden := f.doc(f.owner, "In hidden zebra", "zebra")
+	f.place(inHidden.ID, secretColl.ID)
 	theirs := f.doc(f.other, "Their zebra", "zebra theirs")
 	sensitive := f.topic(f.owner, "Sức khoẻ", "- 2026-11-01: zebra health", "sensitive")
 
@@ -99,16 +94,12 @@ func TestAIListFilters(t *testing.T) {
 	ctx := context.Background()
 	f := open(t)
 	me := Viewer{f.owner}
-	coll, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Dự án"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
 	a := f.doc(f.owner, "A", "a")
 	if _, err := f.svc.SetTags(ctx, me, a.ID, []string{"Việc"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	f.clock = f.clock.Add(time.Hour)
-	b, err := f.svc.CreateDocument(ctx, me, NewDocument{Title: "B", Markdown: "b", Kind: "process", Lang: "vi", Scope: ScopeLibrary, CollectionID: coll.ID}, "")
+	b, err := f.svc.CreateDocument(ctx, me, NewDocument{Title: "B", Markdown: "b", Kind: "process", Lang: "vi", Scope: ScopeLibrary, Tags: []string{"Dự án"}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +112,7 @@ func TestAIListFilters(t *testing.T) {
 		f    AIListFilter
 		want []string
 	}{
-		{"collection", AIListFilter{CollectionID: coll.ID}, []string{b.ID}},
+		{"a tag given at creation", AIListFilter{Tag: "dự án"}, []string{b.ID}},
 		{"tag, case aside", AIListFilter{Tag: "việc"}, []string{a.ID}},
 		{"kind", AIListFilter{Kind: "process"}, []string{b.ID}},
 		{"scope", AIListFilter{Scope: ScopeLibrary}, []string{b.ID}},
@@ -159,25 +150,15 @@ func TestAIWritesTouchOnlyWhatAIMayRead(t *testing.T) {
 	_, err = f.svc.EditForAI(ctx, me, hidden.ID, Edit{BaseVersion: 1, Title: "Hidden", Markdown: "new"}, "")
 	isErr(t, err, ErrNotFound, "edit a hidden document")
 
-	coll, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Kín"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	coll := f.subCollection(f.owner, "Kín", "")
 	if _, err := f.svc.SetCollectionHiddenFromAI(ctx, me, coll.ID, true, ""); err != nil {
 		t.Fatal(err)
 	}
+	inColl := f.doc(f.owner, "In a hidden collection", "p")
+	f.place(inColl.ID, coll.ID)
+	_, err = f.svc.SetTagsForAI(ctx, me, inColl.ID, []string{"x"}, "")
+	isErr(t, err, ErrNotFound, "tags of a document in a hidden collection")
 	plain := f.doc(f.owner, "Plain", "p")
-	_, err = f.svc.MoveForAI(ctx, me, plain.ID, Placement{CollectionID: coll.ID}, "")
-	isErr(t, err, ErrNotFound, "move into a hidden collection")
-	if d := f.reloadDoc(plain.ID); d.CollectionID != "" {
-		t.Fatal("the refused move moved the document")
-	}
-	before := f.count(`SELECT count(*) FROM kb.documents`)
-	_, err = f.svc.CreateForAI(ctx, me, NewDocument{Title: "N", Markdown: "n", Kind: "note", Lang: "vi", CollectionID: coll.ID}, "")
-	isErr(t, err, ErrNotFound, "create in a hidden collection")
-	if f.count(`SELECT count(*) FROM kb.documents`) != before {
-		t.Fatal("the refused create left a document")
-	}
 
 	theirs := f.doc(f.other, "Theirs", "t")
 	_, err = f.svc.EditForAI(ctx, me, theirs.ID, Edit{BaseVersion: 1, Title: "Theirs", Markdown: "mine now"}, "")
@@ -421,10 +402,6 @@ func TestAIChangesRefuseSharedDocuments(t *testing.T) {
 	ctx := context.Background()
 	f := open(t)
 	me := Viewer{f.owner}
-	coll, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Nơi khác"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
 	public := f.doc(f.owner, "Public", "p")
 	f.publish(public.ID)
 	linked := f.doc(f.owner, "Linked", "l")
@@ -435,8 +412,6 @@ func TestAIChangesRefuseSharedDocuments(t *testing.T) {
 		isErr(t, err, ErrShared, "trash of "+d.Title)
 		_, err = f.svc.SetTagsForAI(ctx, me, d.ID, []string{"ai"}, "")
 		isErr(t, err, ErrShared, "tags of "+d.Title)
-		_, err = f.svc.MoveForAI(ctx, me, d.ID, Placement{CollectionID: coll.ID}, "")
-		isErr(t, err, ErrShared, "move of "+d.Title)
 		after := f.reloadDoc(d.ID)
 		if after.CollectionID != "" || len(after.Tags) != 0 {
 			t.Fatalf("%s changed: %+v", d.Title, after)
@@ -452,7 +427,7 @@ func TestAIChangesRefuseSharedDocuments(t *testing.T) {
 	if _, err := f.svc.TrashDocument(ctx, me, public.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	_, err = f.svc.RestoreForAI(ctx, me, public.ID, "")
+	_, err := f.svc.RestoreForAI(ctx, me, public.ID, "")
 	isErr(t, err, ErrShared, "restore of a public document")
 	// A private one is still changed.
 	plain := f.doc(f.owner, "Plain", "x")
@@ -478,16 +453,11 @@ func TestAIWritesMemoryOnlyByRemembering(t *testing.T) {
 	memory := f.memoryCollection(f.owner)
 	plain := f.doc(f.owner, "Plain", "x")
 
-	_, err := f.svc.CreateForAI(ctx, me, NewDocument{Title: "Giấy tờ", Markdown: "Số CCCD là 079123456789", Kind: "note", Lang: "vi", CollectionID: memory}, "")
-	isErr(t, err, ErrMemoryRememberOnly, "a note into the memory")
-	_, err = f.svc.EditForAI(ctx, me, topic.ID, Edit{BaseVersion: 1, Title: "Máy", Markdown: "- 2026-11-01: Dùng Mac mini.\n- stk 0123456789"}, "")
+	_ = plain
+	_, err := f.svc.EditForAI(ctx, me, topic.ID, Edit{BaseVersion: 1, Title: "Máy", Markdown: "- 2026-11-01: Dùng Mac mini.\n- stk 0123456789"}, "")
 	isErr(t, err, ErrMemoryRememberOnly, "an edit of a topic")
 	_, err = f.svc.SetTagsForAI(ctx, me, topic.ID, nil, "")
 	isErr(t, err, ErrMemoryRememberOnly, "tags of a topic")
-	_, err = f.svc.MoveForAI(ctx, me, topic.ID, Placement{}, "")
-	isErr(t, err, ErrMemoryRememberOnly, "a topic moved out")
-	_, err = f.svc.MoveForAI(ctx, me, plain.ID, Placement{CollectionID: memory}, "")
-	isErr(t, err, ErrMemoryRememberOnly, "a note moved in")
 	if n := f.count(`SELECT count(*) FROM kb.documents WHERE collection_id = $1`, memory); n != 1 {
 		t.Fatalf("%d documents in the memory", n)
 	}
@@ -669,5 +639,33 @@ func TestAIWriteLookupsAnswerARetry(t *testing.T) {
 	}
 	if _, done, err := f.svc.EditedForAI(ctx, me, AIPathMCP, made.ID, "op-e"); err != nil || done {
 		t.Fatalf("hidden: done %t %v", done, err)
+	}
+}
+
+// A collection a person made is known only by the tag its name became: AI
+// finds that tag through a document of the viewer's it may read that was in
+// it, and nothing through a hidden one or another person's.
+func TestFormerCollectionTag(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	me := Viewer{f.owner}
+	former, hiddenOnly := newUUID(), newUUID()
+	entry := func(id, tag string) string {
+		return `[{"id":"` + id + `","name":"` + tag + `","tag":"` + tag + `"}]`
+	}
+	mine := f.doc(f.owner, "Mine", "x")
+	f.exec(`UPDATE kb.documents SET former_collections = $2::jsonb WHERE id = $1`, mine.ID, entry(former, "Hạ tầng"))
+	hidden := f.doc(f.owner, "Hidden", "x")
+	f.exec(`UPDATE kb.documents SET former_collections = $2::jsonb WHERE id = $1`, hidden.ID, entry(hiddenOnly, "Bí mật"))
+	if _, err := f.svc.SetDocumentHiddenFromAI(ctx, me, hidden.ID, true, ""); err != nil {
+		t.Fatal(err)
+	}
+	theirs := f.doc(f.other, "Theirs", "x")
+	f.exec(`UPDATE kb.documents SET former_collections = $2::jsonb WHERE id = $1`, theirs.ID, entry(hiddenOnly, "Của họ"))
+	for id, want := range map[string]string{former: "Hạ tầng", strings.ToUpper(former): "Hạ tầng", hiddenOnly: "", newUUID(): "", "not an id": ""} {
+		got, err := f.svc.FormerCollectionTag(ctx, me, AIPathMCP, id)
+		if err != nil || got != want {
+			t.Errorf("tag of %s: %q %v, want %q", id, got, err, want)
+		}
 	}
 }

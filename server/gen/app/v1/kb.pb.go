@@ -84,7 +84,7 @@ func (KbState) EnumDescriptor() ([]byte, []int) {
 }
 
 // The shelf of a document, chosen by its owner alone and apart from whether
-// it is public and from its collection.
+// it is public.
 type KbScope int32
 
 const (
@@ -913,7 +913,8 @@ type KbDocument struct {
 	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	OwnerId int64                  `protobuf:"varint,2,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
 	Scope   KbScope                `protobuf:"varint,3,opt,name=scope,proto3,enum=app.v1.KbScope" json:"scope,omitempty"`
-	// Empty at the top level.
+	// The system collection it is in (a memory topic or «AI ghi»); empty
+	// for every document a person keeps (ADR 0044).
 	CollectionId string         `protobuf:"bytes,4,opt,name=collection_id,json=collectionId,proto3" json:"collection_id,omitempty"`
 	Title        string         `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
 	Kind         KbDocumentKind `protobuf:"varint,6,opt,name=kind,proto3,enum=app.v1.KbDocumentKind" json:"kind,omitempty"`
@@ -924,7 +925,7 @@ type KbDocument struct {
 	IsPublic           bool   `protobuf:"varint,9,opt,name=is_public,json=isPublic,proto3" json:"is_public,omitempty"`
 	// Search engines may list it (only when public).
 	Indexable bool `protobuf:"varint,10,opt,name=indexable,proto3" json:"indexable,omitempty"`
-	// Hidden from AI by itself; a collection above it may hide it too.
+	// Hidden from AI by itself; a system collection above it may hide it too.
 	HiddenFromAi bool `protobuf:"varint,11,opt,name=hidden_from_ai,json=hiddenFromAi,proto3" json:"hidden_from_ai,omitempty"`
 	// The author as the previous app showed them; empty for documents made
 	// in Chat.
@@ -2332,10 +2333,8 @@ type CreateKbDocumentRequest struct {
 	// vi or en.
 	Lang string `protobuf:"bytes,4,opt,name=lang,proto3" json:"lang,omitempty"`
 	// Unspecified: personal.
-	Scope KbScope `protobuf:"varint,5,opt,name=scope,proto3,enum=app.v1.KbScope" json:"scope,omitempty"`
-	// A collection of the user, or empty.
-	CollectionId  string `protobuf:"bytes,6,opt,name=collection_id,json=collectionId,proto3" json:"collection_id,omitempty"`
-	OpId          string `protobuf:"bytes,7,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
+	Scope         KbScope `protobuf:"varint,5,opt,name=scope,proto3,enum=app.v1.KbScope" json:"scope,omitempty"`
+	OpId          string  `protobuf:"bytes,7,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2403,13 +2402,6 @@ func (x *CreateKbDocumentRequest) GetScope() KbScope {
 		return x.Scope
 	}
 	return KbScope_KB_SCOPE_UNSPECIFIED
-}
-
-func (x *CreateKbDocumentRequest) GetCollectionId() string {
-	if x != nil {
-		return x.CollectionId
-	}
-	return ""
 }
 
 func (x *CreateKbDocumentRequest) GetOpId() string {
@@ -2706,119 +2698,6 @@ func (x *RestoreKbVersionResponse) GetDocument() *KbDocument {
 	return nil
 }
 
-type MoveKbDocumentRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Empty: the top level.
-	CollectionId  string `protobuf:"bytes,2,opt,name=collection_id,json=collectionId,proto3" json:"collection_id,omitempty"`
-	SortOrder     int32  `protobuf:"varint,3,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
-	OpId          string `protobuf:"bytes,4,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MoveKbDocumentRequest) Reset() {
-	*x = MoveKbDocumentRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MoveKbDocumentRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MoveKbDocumentRequest) ProtoMessage() {}
-
-func (x *MoveKbDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[29]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MoveKbDocumentRequest.ProtoReflect.Descriptor instead.
-func (*MoveKbDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *MoveKbDocumentRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *MoveKbDocumentRequest) GetCollectionId() string {
-	if x != nil {
-		return x.CollectionId
-	}
-	return ""
-}
-
-func (x *MoveKbDocumentRequest) GetSortOrder() int32 {
-	if x != nil {
-		return x.SortOrder
-	}
-	return 0
-}
-
-func (x *MoveKbDocumentRequest) GetOpId() string {
-	if x != nil {
-		return x.OpId
-	}
-	return ""
-}
-
-type MoveKbDocumentResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Document      *KbDocument            `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MoveKbDocumentResponse) Reset() {
-	*x = MoveKbDocumentResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MoveKbDocumentResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MoveKbDocumentResponse) ProtoMessage() {}
-
-func (x *MoveKbDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MoveKbDocumentResponse.ProtoReflect.Descriptor instead.
-func (*MoveKbDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *MoveKbDocumentResponse) GetDocument() *KbDocument {
-	if x != nil {
-		return x.Document
-	}
-	return nil
-}
-
 type SetKbDocumentScopeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2830,7 +2709,7 @@ type SetKbDocumentScopeRequest struct {
 
 func (x *SetKbDocumentScopeRequest) Reset() {
 	*x = SetKbDocumentScopeRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[31]
+	mi := &file_app_v1_kb_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2842,7 +2721,7 @@ func (x *SetKbDocumentScopeRequest) String() string {
 func (*SetKbDocumentScopeRequest) ProtoMessage() {}
 
 func (x *SetKbDocumentScopeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[31]
+	mi := &file_app_v1_kb_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2855,7 +2734,7 @@ func (x *SetKbDocumentScopeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbDocumentScopeRequest.ProtoReflect.Descriptor instead.
 func (*SetKbDocumentScopeRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{31}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SetKbDocumentScopeRequest) GetId() string {
@@ -2888,7 +2767,7 @@ type SetKbDocumentScopeResponse struct {
 
 func (x *SetKbDocumentScopeResponse) Reset() {
 	*x = SetKbDocumentScopeResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[32]
+	mi := &file_app_v1_kb_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2900,7 +2779,7 @@ func (x *SetKbDocumentScopeResponse) String() string {
 func (*SetKbDocumentScopeResponse) ProtoMessage() {}
 
 func (x *SetKbDocumentScopeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[32]
+	mi := &file_app_v1_kb_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2913,7 +2792,7 @@ func (x *SetKbDocumentScopeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbDocumentScopeResponse.ProtoReflect.Descriptor instead.
 func (*SetKbDocumentScopeResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{32}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SetKbDocumentScopeResponse) GetDocument() *KbDocument {
@@ -2934,7 +2813,7 @@ type SetKbDocumentTagsRequest struct {
 
 func (x *SetKbDocumentTagsRequest) Reset() {
 	*x = SetKbDocumentTagsRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[33]
+	mi := &file_app_v1_kb_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2946,7 +2825,7 @@ func (x *SetKbDocumentTagsRequest) String() string {
 func (*SetKbDocumentTagsRequest) ProtoMessage() {}
 
 func (x *SetKbDocumentTagsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[33]
+	mi := &file_app_v1_kb_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2959,7 +2838,7 @@ func (x *SetKbDocumentTagsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbDocumentTagsRequest.ProtoReflect.Descriptor instead.
 func (*SetKbDocumentTagsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{33}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SetKbDocumentTagsRequest) GetId() string {
@@ -2992,7 +2871,7 @@ type SetKbDocumentTagsResponse struct {
 
 func (x *SetKbDocumentTagsResponse) Reset() {
 	*x = SetKbDocumentTagsResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[34]
+	mi := &file_app_v1_kb_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3004,7 +2883,7 @@ func (x *SetKbDocumentTagsResponse) String() string {
 func (*SetKbDocumentTagsResponse) ProtoMessage() {}
 
 func (x *SetKbDocumentTagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[34]
+	mi := &file_app_v1_kb_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3017,7 +2896,7 @@ func (x *SetKbDocumentTagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbDocumentTagsResponse.ProtoReflect.Descriptor instead.
 func (*SetKbDocumentTagsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{34}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SetKbDocumentTagsResponse) GetDocument() *KbDocument {
@@ -3036,7 +2915,7 @@ type SuggestKbTagsRequest struct {
 
 func (x *SuggestKbTagsRequest) Reset() {
 	*x = SuggestKbTagsRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[35]
+	mi := &file_app_v1_kb_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3048,7 +2927,7 @@ func (x *SuggestKbTagsRequest) String() string {
 func (*SuggestKbTagsRequest) ProtoMessage() {}
 
 func (x *SuggestKbTagsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[35]
+	mi := &file_app_v1_kb_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3061,7 +2940,7 @@ func (x *SuggestKbTagsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestKbTagsRequest.ProtoReflect.Descriptor instead.
 func (*SuggestKbTagsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{35}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SuggestKbTagsRequest) GetId() string {
@@ -3080,7 +2959,7 @@ type SuggestKbTagsResponse struct {
 
 func (x *SuggestKbTagsResponse) Reset() {
 	*x = SuggestKbTagsResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[36]
+	mi := &file_app_v1_kb_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3092,7 +2971,7 @@ func (x *SuggestKbTagsResponse) String() string {
 func (*SuggestKbTagsResponse) ProtoMessage() {}
 
 func (x *SuggestKbTagsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[36]
+	mi := &file_app_v1_kb_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3105,7 +2984,7 @@ func (x *SuggestKbTagsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestKbTagsResponse.ProtoReflect.Descriptor instead.
 func (*SuggestKbTagsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{36}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SuggestKbTagsResponse) GetTags() []string {
@@ -3126,7 +3005,7 @@ type SetKbPinnedRequest struct {
 
 func (x *SetKbPinnedRequest) Reset() {
 	*x = SetKbPinnedRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[37]
+	mi := &file_app_v1_kb_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3138,7 +3017,7 @@ func (x *SetKbPinnedRequest) String() string {
 func (*SetKbPinnedRequest) ProtoMessage() {}
 
 func (x *SetKbPinnedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[37]
+	mi := &file_app_v1_kb_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3151,7 +3030,7 @@ func (x *SetKbPinnedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbPinnedRequest.ProtoReflect.Descriptor instead.
 func (*SetKbPinnedRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{37}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SetKbPinnedRequest) GetId() string {
@@ -3183,7 +3062,7 @@ type SetKbPinnedResponse struct {
 
 func (x *SetKbPinnedResponse) Reset() {
 	*x = SetKbPinnedResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[38]
+	mi := &file_app_v1_kb_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3195,7 +3074,7 @@ func (x *SetKbPinnedResponse) String() string {
 func (*SetKbPinnedResponse) ProtoMessage() {}
 
 func (x *SetKbPinnedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[38]
+	mi := &file_app_v1_kb_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3208,321 +3087,7 @@ func (x *SetKbPinnedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbPinnedResponse.ProtoReflect.Descriptor instead.
 func (*SetKbPinnedResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{38}
-}
-
-type CreateKbCollectionRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// A collection of the user, or empty for the top level.
-	ParentId      string `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
-	SortOrder     int32  `protobuf:"varint,3,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
-	OpId          string `protobuf:"bytes,4,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateKbCollectionRequest) Reset() {
-	*x = CreateKbCollectionRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[39]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateKbCollectionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateKbCollectionRequest) ProtoMessage() {}
-
-func (x *CreateKbCollectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[39]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateKbCollectionRequest.ProtoReflect.Descriptor instead.
-func (*CreateKbCollectionRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{39}
-}
-
-func (x *CreateKbCollectionRequest) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *CreateKbCollectionRequest) GetParentId() string {
-	if x != nil {
-		return x.ParentId
-	}
-	return ""
-}
-
-func (x *CreateKbCollectionRequest) GetSortOrder() int32 {
-	if x != nil {
-		return x.SortOrder
-	}
-	return 0
-}
-
-func (x *CreateKbCollectionRequest) GetOpId() string {
-	if x != nil {
-		return x.OpId
-	}
-	return ""
-}
-
-type CreateKbCollectionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Collection    *KbCollection          `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateKbCollectionResponse) Reset() {
-	*x = CreateKbCollectionResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[40]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateKbCollectionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateKbCollectionResponse) ProtoMessage() {}
-
-func (x *CreateKbCollectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[40]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateKbCollectionResponse.ProtoReflect.Descriptor instead.
-func (*CreateKbCollectionResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{40}
-}
-
-func (x *CreateKbCollectionResponse) GetCollection() *KbCollection {
-	if x != nil {
-		return x.Collection
-	}
-	return nil
-}
-
-type MoveKbCollectionRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Empty: the top level.
-	ParentId      string `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
-	SortOrder     int32  `protobuf:"varint,3,opt,name=sort_order,json=sortOrder,proto3" json:"sort_order,omitempty"`
-	OpId          string `protobuf:"bytes,4,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MoveKbCollectionRequest) Reset() {
-	*x = MoveKbCollectionRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[41]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MoveKbCollectionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MoveKbCollectionRequest) ProtoMessage() {}
-
-func (x *MoveKbCollectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[41]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MoveKbCollectionRequest.ProtoReflect.Descriptor instead.
-func (*MoveKbCollectionRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{41}
-}
-
-func (x *MoveKbCollectionRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *MoveKbCollectionRequest) GetParentId() string {
-	if x != nil {
-		return x.ParentId
-	}
-	return ""
-}
-
-func (x *MoveKbCollectionRequest) GetSortOrder() int32 {
-	if x != nil {
-		return x.SortOrder
-	}
-	return 0
-}
-
-func (x *MoveKbCollectionRequest) GetOpId() string {
-	if x != nil {
-		return x.OpId
-	}
-	return ""
-}
-
-type MoveKbCollectionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Collection    *KbCollection          `protobuf:"bytes,1,opt,name=collection,proto3" json:"collection,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MoveKbCollectionResponse) Reset() {
-	*x = MoveKbCollectionResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[42]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MoveKbCollectionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MoveKbCollectionResponse) ProtoMessage() {}
-
-func (x *MoveKbCollectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[42]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MoveKbCollectionResponse.ProtoReflect.Descriptor instead.
-func (*MoveKbCollectionResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{42}
-}
-
-func (x *MoveKbCollectionResponse) GetCollection() *KbCollection {
-	if x != nil {
-		return x.Collection
-	}
-	return nil
-}
-
-type DeleteKbCollectionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	OpId          string                 `protobuf:"bytes,2,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DeleteKbCollectionRequest) Reset() {
-	*x = DeleteKbCollectionRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[43]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DeleteKbCollectionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DeleteKbCollectionRequest) ProtoMessage() {}
-
-func (x *DeleteKbCollectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[43]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DeleteKbCollectionRequest.ProtoReflect.Descriptor instead.
-func (*DeleteKbCollectionRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{43}
-}
-
-func (x *DeleteKbCollectionRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *DeleteKbCollectionRequest) GetOpId() string {
-	if x != nil {
-		return x.OpId
-	}
-	return ""
-}
-
-type DeleteKbCollectionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DeleteKbCollectionResponse) Reset() {
-	*x = DeleteKbCollectionResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[44]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DeleteKbCollectionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DeleteKbCollectionResponse) ProtoMessage() {}
-
-func (x *DeleteKbCollectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[44]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DeleteKbCollectionResponse.ProtoReflect.Descriptor instead.
-func (*DeleteKbCollectionResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{44}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{36}
 }
 
 type MarkKbDocumentReviewedRequest struct {
@@ -3535,7 +3100,7 @@ type MarkKbDocumentReviewedRequest struct {
 
 func (x *MarkKbDocumentReviewedRequest) Reset() {
 	*x = MarkKbDocumentReviewedRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[45]
+	mi := &file_app_v1_kb_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3547,7 +3112,7 @@ func (x *MarkKbDocumentReviewedRequest) String() string {
 func (*MarkKbDocumentReviewedRequest) ProtoMessage() {}
 
 func (x *MarkKbDocumentReviewedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[45]
+	mi := &file_app_v1_kb_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3560,7 +3125,7 @@ func (x *MarkKbDocumentReviewedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkKbDocumentReviewedRequest.ProtoReflect.Descriptor instead.
 func (*MarkKbDocumentReviewedRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{45}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *MarkKbDocumentReviewedRequest) GetId() string {
@@ -3586,7 +3151,7 @@ type MarkKbDocumentReviewedResponse struct {
 
 func (x *MarkKbDocumentReviewedResponse) Reset() {
 	*x = MarkKbDocumentReviewedResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[46]
+	mi := &file_app_v1_kb_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3598,7 +3163,7 @@ func (x *MarkKbDocumentReviewedResponse) String() string {
 func (*MarkKbDocumentReviewedResponse) ProtoMessage() {}
 
 func (x *MarkKbDocumentReviewedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[46]
+	mi := &file_app_v1_kb_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3611,7 +3176,7 @@ func (x *MarkKbDocumentReviewedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkKbDocumentReviewedResponse.ProtoReflect.Descriptor instead.
 func (*MarkKbDocumentReviewedResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{46}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *MarkKbDocumentReviewedResponse) GetDocument() *KbDocument {
@@ -3631,7 +3196,7 @@ type TrashKbDocumentRequest struct {
 
 func (x *TrashKbDocumentRequest) Reset() {
 	*x = TrashKbDocumentRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[47]
+	mi := &file_app_v1_kb_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3643,7 +3208,7 @@ func (x *TrashKbDocumentRequest) String() string {
 func (*TrashKbDocumentRequest) ProtoMessage() {}
 
 func (x *TrashKbDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[47]
+	mi := &file_app_v1_kb_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3656,7 +3221,7 @@ func (x *TrashKbDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrashKbDocumentRequest.ProtoReflect.Descriptor instead.
 func (*TrashKbDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{47}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *TrashKbDocumentRequest) GetId() string {
@@ -3682,7 +3247,7 @@ type TrashKbDocumentResponse struct {
 
 func (x *TrashKbDocumentResponse) Reset() {
 	*x = TrashKbDocumentResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[48]
+	mi := &file_app_v1_kb_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3694,7 +3259,7 @@ func (x *TrashKbDocumentResponse) String() string {
 func (*TrashKbDocumentResponse) ProtoMessage() {}
 
 func (x *TrashKbDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[48]
+	mi := &file_app_v1_kb_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3707,7 +3272,7 @@ func (x *TrashKbDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrashKbDocumentResponse.ProtoReflect.Descriptor instead.
 func (*TrashKbDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{48}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *TrashKbDocumentResponse) GetDocument() *KbDocument {
@@ -3727,7 +3292,7 @@ type RestoreKbDocumentRequest struct {
 
 func (x *RestoreKbDocumentRequest) Reset() {
 	*x = RestoreKbDocumentRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[49]
+	mi := &file_app_v1_kb_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3739,7 +3304,7 @@ func (x *RestoreKbDocumentRequest) String() string {
 func (*RestoreKbDocumentRequest) ProtoMessage() {}
 
 func (x *RestoreKbDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[49]
+	mi := &file_app_v1_kb_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3752,7 +3317,7 @@ func (x *RestoreKbDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreKbDocumentRequest.ProtoReflect.Descriptor instead.
 func (*RestoreKbDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{49}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *RestoreKbDocumentRequest) GetId() string {
@@ -3778,7 +3343,7 @@ type RestoreKbDocumentResponse struct {
 
 func (x *RestoreKbDocumentResponse) Reset() {
 	*x = RestoreKbDocumentResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[50]
+	mi := &file_app_v1_kb_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3790,7 +3355,7 @@ func (x *RestoreKbDocumentResponse) String() string {
 func (*RestoreKbDocumentResponse) ProtoMessage() {}
 
 func (x *RestoreKbDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[50]
+	mi := &file_app_v1_kb_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3803,7 +3368,7 @@ func (x *RestoreKbDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreKbDocumentResponse.ProtoReflect.Descriptor instead.
 func (*RestoreKbDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{50}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *RestoreKbDocumentResponse) GetDocument() *KbDocument {
@@ -3823,7 +3388,7 @@ type PurgeKbDocumentRequest struct {
 
 func (x *PurgeKbDocumentRequest) Reset() {
 	*x = PurgeKbDocumentRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[51]
+	mi := &file_app_v1_kb_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3835,7 +3400,7 @@ func (x *PurgeKbDocumentRequest) String() string {
 func (*PurgeKbDocumentRequest) ProtoMessage() {}
 
 func (x *PurgeKbDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[51]
+	mi := &file_app_v1_kb_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3848,7 +3413,7 @@ func (x *PurgeKbDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeKbDocumentRequest.ProtoReflect.Descriptor instead.
 func (*PurgeKbDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{51}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *PurgeKbDocumentRequest) GetId() string {
@@ -3873,7 +3438,7 @@ type PurgeKbDocumentResponse struct {
 
 func (x *PurgeKbDocumentResponse) Reset() {
 	*x = PurgeKbDocumentResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[52]
+	mi := &file_app_v1_kb_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3885,7 +3450,7 @@ func (x *PurgeKbDocumentResponse) String() string {
 func (*PurgeKbDocumentResponse) ProtoMessage() {}
 
 func (x *PurgeKbDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[52]
+	mi := &file_app_v1_kb_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3898,7 +3463,7 @@ func (x *PurgeKbDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PurgeKbDocumentResponse.ProtoReflect.Descriptor instead.
 func (*PurgeKbDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{52}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{44}
 }
 
 type SaveKbFromMessageRequest struct {
@@ -3912,8 +3477,7 @@ type SaveKbFromMessageRequest struct {
 	// vi (default) or en.
 	Lang string `protobuf:"bytes,5,opt,name=lang,proto3" json:"lang,omitempty"`
 	// Unspecified: personal.
-	Scope        KbScope `protobuf:"varint,6,opt,name=scope,proto3,enum=app.v1.KbScope" json:"scope,omitempty"`
-	CollectionId string  `protobuf:"bytes,7,opt,name=collection_id,json=collectionId,proto3" json:"collection_id,omitempty"`
+	Scope KbScope `protobuf:"varint,6,opt,name=scope,proto3,enum=app.v1.KbScope" json:"scope,omitempty"`
 	// Store the file although the user already has the same bytes.
 	KeepDuplicate bool   `protobuf:"varint,8,opt,name=keep_duplicate,json=keepDuplicate,proto3" json:"keep_duplicate,omitempty"`
 	OpId          string `protobuf:"bytes,9,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
@@ -3923,7 +3487,7 @@ type SaveKbFromMessageRequest struct {
 
 func (x *SaveKbFromMessageRequest) Reset() {
 	*x = SaveKbFromMessageRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[53]
+	mi := &file_app_v1_kb_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3935,7 +3499,7 @@ func (x *SaveKbFromMessageRequest) String() string {
 func (*SaveKbFromMessageRequest) ProtoMessage() {}
 
 func (x *SaveKbFromMessageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[53]
+	mi := &file_app_v1_kb_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3948,7 +3512,7 @@ func (x *SaveKbFromMessageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveKbFromMessageRequest.ProtoReflect.Descriptor instead.
 func (*SaveKbFromMessageRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{53}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *SaveKbFromMessageRequest) GetChatId() int64 {
@@ -3993,13 +3557,6 @@ func (x *SaveKbFromMessageRequest) GetScope() KbScope {
 	return KbScope_KB_SCOPE_UNSPECIFIED
 }
 
-func (x *SaveKbFromMessageRequest) GetCollectionId() string {
-	if x != nil {
-		return x.CollectionId
-	}
-	return ""
-}
-
 func (x *SaveKbFromMessageRequest) GetKeepDuplicate() bool {
 	if x != nil {
 		return x.KeepDuplicate
@@ -4027,7 +3584,7 @@ type SaveKbFromMessageResponse struct {
 
 func (x *SaveKbFromMessageResponse) Reset() {
 	*x = SaveKbFromMessageResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[54]
+	mi := &file_app_v1_kb_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4039,7 +3596,7 @@ func (x *SaveKbFromMessageResponse) String() string {
 func (*SaveKbFromMessageResponse) ProtoMessage() {}
 
 func (x *SaveKbFromMessageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[54]
+	mi := &file_app_v1_kb_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4052,7 +3609,7 @@ func (x *SaveKbFromMessageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveKbFromMessageResponse.ProtoReflect.Descriptor instead.
 func (*SaveKbFromMessageResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{54}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SaveKbFromMessageResponse) GetDocument() *KbDocument {
@@ -4088,7 +3645,6 @@ type CreateKbUploadRequest struct {
 	Lang string `protobuf:"bytes,3,opt,name=lang,proto3" json:"lang,omitempty"`
 	// Unspecified: personal.
 	Scope         KbScope `protobuf:"varint,4,opt,name=scope,proto3,enum=app.v1.KbScope" json:"scope,omitempty"`
-	CollectionId  string  `protobuf:"bytes,5,opt,name=collection_id,json=collectionId,proto3" json:"collection_id,omitempty"`
 	KeepDuplicate bool    `protobuf:"varint,6,opt,name=keep_duplicate,json=keepDuplicate,proto3" json:"keep_duplicate,omitempty"`
 	// Empty: the server picks one, so a PUT sent again still stores once.
 	OpId string `protobuf:"bytes,7,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
@@ -4098,7 +3654,7 @@ type CreateKbUploadRequest struct {
 	// Set: the PUT stores the next version of this document of the user's,
 	// a stored Word, Excel or PowerPoint file, instead of a new document
 	// (what the Office editor saves). The bytes must be of the kind of its
-	// current file and keep its name; lang, scope, collection_id,
+	// current file and keep its name; lang, scope,
 	// keep_duplicate and hidden_from_ai are not used. The same bytes as the
 	// current file store nothing.
 	DocumentId string `protobuf:"bytes,9,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
@@ -4112,7 +3668,7 @@ type CreateKbUploadRequest struct {
 
 func (x *CreateKbUploadRequest) Reset() {
 	*x = CreateKbUploadRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[55]
+	mi := &file_app_v1_kb_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4124,7 +3680,7 @@ func (x *CreateKbUploadRequest) String() string {
 func (*CreateKbUploadRequest) ProtoMessage() {}
 
 func (x *CreateKbUploadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[55]
+	mi := &file_app_v1_kb_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4137,7 +3693,7 @@ func (x *CreateKbUploadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateKbUploadRequest.ProtoReflect.Descriptor instead.
 func (*CreateKbUploadRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{55}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CreateKbUploadRequest) GetName() string {
@@ -4166,13 +3722,6 @@ func (x *CreateKbUploadRequest) GetScope() KbScope {
 		return x.Scope
 	}
 	return KbScope_KB_SCOPE_UNSPECIFIED
-}
-
-func (x *CreateKbUploadRequest) GetCollectionId() string {
-	if x != nil {
-		return x.CollectionId
-	}
-	return ""
 }
 
 func (x *CreateKbUploadRequest) GetKeepDuplicate() bool {
@@ -4222,7 +3771,7 @@ type CreateKbUploadResponse struct {
 
 func (x *CreateKbUploadResponse) Reset() {
 	*x = CreateKbUploadResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[56]
+	mi := &file_app_v1_kb_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4234,7 +3783,7 @@ func (x *CreateKbUploadResponse) String() string {
 func (*CreateKbUploadResponse) ProtoMessage() {}
 
 func (x *CreateKbUploadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[56]
+	mi := &file_app_v1_kb_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4247,7 +3796,7 @@ func (x *CreateKbUploadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateKbUploadResponse.ProtoReflect.Descriptor instead.
 func (*CreateKbUploadResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{56}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CreateKbUploadResponse) GetUrl() string {
@@ -4278,7 +3827,7 @@ type UploadKbFileResponse struct {
 
 func (x *UploadKbFileResponse) Reset() {
 	*x = UploadKbFileResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[57]
+	mi := &file_app_v1_kb_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4290,7 +3839,7 @@ func (x *UploadKbFileResponse) String() string {
 func (*UploadKbFileResponse) ProtoMessage() {}
 
 func (x *UploadKbFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[57]
+	mi := &file_app_v1_kb_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4303,7 +3852,7 @@ func (x *UploadKbFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadKbFileResponse.ProtoReflect.Descriptor instead.
 func (*UploadKbFileResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{57}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *UploadKbFileResponse) GetDocument() *KbDocument {
@@ -4340,7 +3889,7 @@ type GetKbFileUrlRequest struct {
 
 func (x *GetKbFileUrlRequest) Reset() {
 	*x = GetKbFileUrlRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[58]
+	mi := &file_app_v1_kb_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4352,7 +3901,7 @@ func (x *GetKbFileUrlRequest) String() string {
 func (*GetKbFileUrlRequest) ProtoMessage() {}
 
 func (x *GetKbFileUrlRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[58]
+	mi := &file_app_v1_kb_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4365,7 +3914,7 @@ func (x *GetKbFileUrlRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKbFileUrlRequest.ProtoReflect.Descriptor instead.
 func (*GetKbFileUrlRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{58}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetKbFileUrlRequest) GetFileId() string {
@@ -4394,7 +3943,7 @@ type GetKbFileUrlResponse struct {
 
 func (x *GetKbFileUrlResponse) Reset() {
 	*x = GetKbFileUrlResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[59]
+	mi := &file_app_v1_kb_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4406,7 +3955,7 @@ func (x *GetKbFileUrlResponse) String() string {
 func (*GetKbFileUrlResponse) ProtoMessage() {}
 
 func (x *GetKbFileUrlResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[59]
+	mi := &file_app_v1_kb_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4419,7 +3968,7 @@ func (x *GetKbFileUrlResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKbFileUrlResponse.ProtoReflect.Descriptor instead.
 func (*GetKbFileUrlResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{59}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetKbFileUrlResponse) GetUrl() string {
@@ -4452,7 +4001,7 @@ type GetKbFileTextRequest struct {
 
 func (x *GetKbFileTextRequest) Reset() {
 	*x = GetKbFileTextRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[60]
+	mi := &file_app_v1_kb_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4464,7 +4013,7 @@ func (x *GetKbFileTextRequest) String() string {
 func (*GetKbFileTextRequest) ProtoMessage() {}
 
 func (x *GetKbFileTextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[60]
+	mi := &file_app_v1_kb_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4477,7 +4026,7 @@ func (x *GetKbFileTextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKbFileTextRequest.ProtoReflect.Descriptor instead.
 func (*GetKbFileTextRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{60}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetKbFileTextRequest) GetFileId() string {
@@ -4498,7 +4047,7 @@ type GetKbFileTextResponse struct {
 
 func (x *GetKbFileTextResponse) Reset() {
 	*x = GetKbFileTextResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[61]
+	mi := &file_app_v1_kb_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4510,7 +4059,7 @@ func (x *GetKbFileTextResponse) String() string {
 func (*GetKbFileTextResponse) ProtoMessage() {}
 
 func (x *GetKbFileTextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[61]
+	mi := &file_app_v1_kb_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4523,7 +4072,7 @@ func (x *GetKbFileTextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKbFileTextResponse.ProtoReflect.Descriptor instead.
 func (*GetKbFileTextResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{61}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *GetKbFileTextResponse) GetText() string {
@@ -4555,7 +4104,7 @@ type SearchKbRequest struct {
 
 func (x *SearchKbRequest) Reset() {
 	*x = SearchKbRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[62]
+	mi := &file_app_v1_kb_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4567,7 +4116,7 @@ func (x *SearchKbRequest) String() string {
 func (*SearchKbRequest) ProtoMessage() {}
 
 func (x *SearchKbRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[62]
+	mi := &file_app_v1_kb_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4580,7 +4129,7 @@ func (x *SearchKbRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchKbRequest.ProtoReflect.Descriptor instead.
 func (*SearchKbRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{62}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *SearchKbRequest) GetQuery() string {
@@ -4623,7 +4172,7 @@ type KbSnippetPart struct {
 
 func (x *KbSnippetPart) Reset() {
 	*x = KbSnippetPart{}
-	mi := &file_app_v1_kb_proto_msgTypes[63]
+	mi := &file_app_v1_kb_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4635,7 +4184,7 @@ func (x *KbSnippetPart) String() string {
 func (*KbSnippetPart) ProtoMessage() {}
 
 func (x *KbSnippetPart) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[63]
+	mi := &file_app_v1_kb_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4648,7 +4197,7 @@ func (x *KbSnippetPart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbSnippetPart.ProtoReflect.Descriptor instead.
 func (*KbSnippetPart) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{63}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *KbSnippetPart) GetText() string {
@@ -4680,7 +4229,7 @@ type KbSearchHit struct {
 
 func (x *KbSearchHit) Reset() {
 	*x = KbSearchHit{}
-	mi := &file_app_v1_kb_proto_msgTypes[64]
+	mi := &file_app_v1_kb_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4692,7 +4241,7 @@ func (x *KbSearchHit) String() string {
 func (*KbSearchHit) ProtoMessage() {}
 
 func (x *KbSearchHit) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[64]
+	mi := &file_app_v1_kb_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4705,7 +4254,7 @@ func (x *KbSearchHit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbSearchHit.ProtoReflect.Descriptor instead.
 func (*KbSearchHit) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{64}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *KbSearchHit) GetDocument() *KbDocument {
@@ -4760,7 +4309,7 @@ type SearchKbResponse struct {
 
 func (x *SearchKbResponse) Reset() {
 	*x = SearchKbResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[65]
+	mi := &file_app_v1_kb_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4772,7 +4321,7 @@ func (x *SearchKbResponse) String() string {
 func (*SearchKbResponse) ProtoMessage() {}
 
 func (x *SearchKbResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[65]
+	mi := &file_app_v1_kb_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4785,7 +4334,7 @@ func (x *SearchKbResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchKbResponse.ProtoReflect.Descriptor instead.
 func (*SearchKbResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{65}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *SearchKbResponse) GetHits() []*KbSearchHit {
@@ -4827,7 +4376,7 @@ type SearchKbByMeaningRequest struct {
 
 func (x *SearchKbByMeaningRequest) Reset() {
 	*x = SearchKbByMeaningRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[66]
+	mi := &file_app_v1_kb_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4839,7 +4388,7 @@ func (x *SearchKbByMeaningRequest) String() string {
 func (*SearchKbByMeaningRequest) ProtoMessage() {}
 
 func (x *SearchKbByMeaningRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[66]
+	mi := &file_app_v1_kb_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4852,7 +4401,7 @@ func (x *SearchKbByMeaningRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchKbByMeaningRequest.ProtoReflect.Descriptor instead.
 func (*SearchKbByMeaningRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{66}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *SearchKbByMeaningRequest) GetQuery() string {
@@ -4880,7 +4429,7 @@ type SearchKbByMeaningResponse struct {
 
 func (x *SearchKbByMeaningResponse) Reset() {
 	*x = SearchKbByMeaningResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[67]
+	mi := &file_app_v1_kb_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4892,7 +4441,7 @@ func (x *SearchKbByMeaningResponse) String() string {
 func (*SearchKbByMeaningResponse) ProtoMessage() {}
 
 func (x *SearchKbByMeaningResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[67]
+	mi := &file_app_v1_kb_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4905,7 +4454,7 @@ func (x *SearchKbByMeaningResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchKbByMeaningResponse.ProtoReflect.Descriptor instead.
 func (*SearchKbByMeaningResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{67}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *SearchKbByMeaningResponse) GetState() KbMeaningState {
@@ -4933,7 +4482,7 @@ type SetKbDocumentHiddenFromAIRequest struct {
 
 func (x *SetKbDocumentHiddenFromAIRequest) Reset() {
 	*x = SetKbDocumentHiddenFromAIRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[68]
+	mi := &file_app_v1_kb_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4945,7 +4494,7 @@ func (x *SetKbDocumentHiddenFromAIRequest) String() string {
 func (*SetKbDocumentHiddenFromAIRequest) ProtoMessage() {}
 
 func (x *SetKbDocumentHiddenFromAIRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[68]
+	mi := &file_app_v1_kb_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4958,7 +4507,7 @@ func (x *SetKbDocumentHiddenFromAIRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbDocumentHiddenFromAIRequest.ProtoReflect.Descriptor instead.
 func (*SetKbDocumentHiddenFromAIRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{68}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *SetKbDocumentHiddenFromAIRequest) GetId() string {
@@ -4991,7 +4540,7 @@ type SetKbDocumentHiddenFromAIResponse struct {
 
 func (x *SetKbDocumentHiddenFromAIResponse) Reset() {
 	*x = SetKbDocumentHiddenFromAIResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[69]
+	mi := &file_app_v1_kb_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5003,7 +4552,7 @@ func (x *SetKbDocumentHiddenFromAIResponse) String() string {
 func (*SetKbDocumentHiddenFromAIResponse) ProtoMessage() {}
 
 func (x *SetKbDocumentHiddenFromAIResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[69]
+	mi := &file_app_v1_kb_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5016,7 +4565,7 @@ func (x *SetKbDocumentHiddenFromAIResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use SetKbDocumentHiddenFromAIResponse.ProtoReflect.Descriptor instead.
 func (*SetKbDocumentHiddenFromAIResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{69}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SetKbDocumentHiddenFromAIResponse) GetDocument() *KbDocument {
@@ -5037,7 +4586,7 @@ type SetKbCollectionHiddenFromAIRequest struct {
 
 func (x *SetKbCollectionHiddenFromAIRequest) Reset() {
 	*x = SetKbCollectionHiddenFromAIRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[70]
+	mi := &file_app_v1_kb_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5049,7 +4598,7 @@ func (x *SetKbCollectionHiddenFromAIRequest) String() string {
 func (*SetKbCollectionHiddenFromAIRequest) ProtoMessage() {}
 
 func (x *SetKbCollectionHiddenFromAIRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[70]
+	mi := &file_app_v1_kb_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5062,7 +4611,7 @@ func (x *SetKbCollectionHiddenFromAIRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use SetKbCollectionHiddenFromAIRequest.ProtoReflect.Descriptor instead.
 func (*SetKbCollectionHiddenFromAIRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{70}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *SetKbCollectionHiddenFromAIRequest) GetId() string {
@@ -5095,7 +4644,7 @@ type SetKbCollectionHiddenFromAIResponse struct {
 
 func (x *SetKbCollectionHiddenFromAIResponse) Reset() {
 	*x = SetKbCollectionHiddenFromAIResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[71]
+	mi := &file_app_v1_kb_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5107,7 +4656,7 @@ func (x *SetKbCollectionHiddenFromAIResponse) String() string {
 func (*SetKbCollectionHiddenFromAIResponse) ProtoMessage() {}
 
 func (x *SetKbCollectionHiddenFromAIResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[71]
+	mi := &file_app_v1_kb_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5120,7 +4669,7 @@ func (x *SetKbCollectionHiddenFromAIResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use SetKbCollectionHiddenFromAIResponse.ProtoReflect.Descriptor instead.
 func (*SetKbCollectionHiddenFromAIResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{71}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *SetKbCollectionHiddenFromAIResponse) GetCollection() *KbCollection {
@@ -5152,7 +4701,7 @@ type KbMemoryTopic struct {
 
 func (x *KbMemoryTopic) Reset() {
 	*x = KbMemoryTopic{}
-	mi := &file_app_v1_kb_proto_msgTypes[72]
+	mi := &file_app_v1_kb_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5164,7 +4713,7 @@ func (x *KbMemoryTopic) String() string {
 func (*KbMemoryTopic) ProtoMessage() {}
 
 func (x *KbMemoryTopic) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[72]
+	mi := &file_app_v1_kb_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5177,7 +4726,7 @@ func (x *KbMemoryTopic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbMemoryTopic.ProtoReflect.Descriptor instead.
 func (*KbMemoryTopic) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{72}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *KbMemoryTopic) GetDocument() *KbDocument {
@@ -5237,7 +4786,7 @@ type GetKbMemoryRequest struct {
 
 func (x *GetKbMemoryRequest) Reset() {
 	*x = GetKbMemoryRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[73]
+	mi := &file_app_v1_kb_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5249,7 +4798,7 @@ func (x *GetKbMemoryRequest) String() string {
 func (*GetKbMemoryRequest) ProtoMessage() {}
 
 func (x *GetKbMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[73]
+	mi := &file_app_v1_kb_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5262,7 +4811,7 @@ func (x *GetKbMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKbMemoryRequest.ProtoReflect.Descriptor instead.
 func (*GetKbMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{73}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{65}
 }
 
 type GetKbMemoryResponse struct {
@@ -5278,7 +4827,7 @@ type GetKbMemoryResponse struct {
 
 func (x *GetKbMemoryResponse) Reset() {
 	*x = GetKbMemoryResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[74]
+	mi := &file_app_v1_kb_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5290,7 +4839,7 @@ func (x *GetKbMemoryResponse) String() string {
 func (*GetKbMemoryResponse) ProtoMessage() {}
 
 func (x *GetKbMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[74]
+	mi := &file_app_v1_kb_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5303,7 +4852,7 @@ func (x *GetKbMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKbMemoryResponse.ProtoReflect.Descriptor instead.
 func (*GetKbMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{74}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *GetKbMemoryResponse) GetPaused() bool {
@@ -5338,7 +4887,7 @@ type SetKbMemorySettingsRequest struct {
 
 func (x *SetKbMemorySettingsRequest) Reset() {
 	*x = SetKbMemorySettingsRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[75]
+	mi := &file_app_v1_kb_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5350,7 +4899,7 @@ func (x *SetKbMemorySettingsRequest) String() string {
 func (*SetKbMemorySettingsRequest) ProtoMessage() {}
 
 func (x *SetKbMemorySettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[75]
+	mi := &file_app_v1_kb_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5363,7 +4912,7 @@ func (x *SetKbMemorySettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbMemorySettingsRequest.ProtoReflect.Descriptor instead.
 func (*SetKbMemorySettingsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{75}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *SetKbMemorySettingsRequest) GetPaused() bool {
@@ -5397,7 +4946,7 @@ type SetKbMemorySettingsResponse struct {
 
 func (x *SetKbMemorySettingsResponse) Reset() {
 	*x = SetKbMemorySettingsResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[76]
+	mi := &file_app_v1_kb_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5409,7 +4958,7 @@ func (x *SetKbMemorySettingsResponse) String() string {
 func (*SetKbMemorySettingsResponse) ProtoMessage() {}
 
 func (x *SetKbMemorySettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[76]
+	mi := &file_app_v1_kb_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5422,7 +4971,7 @@ func (x *SetKbMemorySettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbMemorySettingsResponse.ProtoReflect.Descriptor instead.
 func (*SetKbMemorySettingsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{76}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *SetKbMemorySettingsResponse) GetPaused() bool {
@@ -5449,7 +4998,7 @@ type UndoKbMemoryRequest struct {
 
 func (x *UndoKbMemoryRequest) Reset() {
 	*x = UndoKbMemoryRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[77]
+	mi := &file_app_v1_kb_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5461,7 +5010,7 @@ func (x *UndoKbMemoryRequest) String() string {
 func (*UndoKbMemoryRequest) ProtoMessage() {}
 
 func (x *UndoKbMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[77]
+	mi := &file_app_v1_kb_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5474,7 +5023,7 @@ func (x *UndoKbMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoKbMemoryRequest.ProtoReflect.Descriptor instead.
 func (*UndoKbMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{77}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *UndoKbMemoryRequest) GetToken() string {
@@ -5503,7 +5052,7 @@ type UndoKbMemoryResponse struct {
 
 func (x *UndoKbMemoryResponse) Reset() {
 	*x = UndoKbMemoryResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[78]
+	mi := &file_app_v1_kb_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5515,7 +5064,7 @@ func (x *UndoKbMemoryResponse) String() string {
 func (*UndoKbMemoryResponse) ProtoMessage() {}
 
 func (x *UndoKbMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[78]
+	mi := &file_app_v1_kb_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5528,7 +5077,7 @@ func (x *UndoKbMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoKbMemoryResponse.ProtoReflect.Descriptor instead.
 func (*UndoKbMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{78}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *UndoKbMemoryResponse) GetDocumentId() string {
@@ -5554,7 +5103,7 @@ type ForgetKbMemoryRequest struct {
 
 func (x *ForgetKbMemoryRequest) Reset() {
 	*x = ForgetKbMemoryRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[79]
+	mi := &file_app_v1_kb_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5566,7 +5115,7 @@ func (x *ForgetKbMemoryRequest) String() string {
 func (*ForgetKbMemoryRequest) ProtoMessage() {}
 
 func (x *ForgetKbMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[79]
+	mi := &file_app_v1_kb_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5579,7 +5128,7 @@ func (x *ForgetKbMemoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetKbMemoryRequest.ProtoReflect.Descriptor instead.
 func (*ForgetKbMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{79}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ForgetKbMemoryRequest) GetOpId() string {
@@ -5599,7 +5148,7 @@ type ForgetKbMemoryResponse struct {
 
 func (x *ForgetKbMemoryResponse) Reset() {
 	*x = ForgetKbMemoryResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[80]
+	mi := &file_app_v1_kb_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5611,7 +5160,7 @@ func (x *ForgetKbMemoryResponse) String() string {
 func (*ForgetKbMemoryResponse) ProtoMessage() {}
 
 func (x *ForgetKbMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[80]
+	mi := &file_app_v1_kb_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5624,7 +5173,7 @@ func (x *ForgetKbMemoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetKbMemoryResponse.ProtoReflect.Descriptor instead.
 func (*ForgetKbMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{80}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ForgetKbMemoryResponse) GetTrashed() int32 {
@@ -5642,7 +5191,7 @@ type ListKbMemorySyncMachinesRequest struct {
 
 func (x *ListKbMemorySyncMachinesRequest) Reset() {
 	*x = ListKbMemorySyncMachinesRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[81]
+	mi := &file_app_v1_kb_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5654,7 +5203,7 @@ func (x *ListKbMemorySyncMachinesRequest) String() string {
 func (*ListKbMemorySyncMachinesRequest) ProtoMessage() {}
 
 func (x *ListKbMemorySyncMachinesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[81]
+	mi := &file_app_v1_kb_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5667,7 +5216,7 @@ func (x *ListKbMemorySyncMachinesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKbMemorySyncMachinesRequest.ProtoReflect.Descriptor instead.
 func (*ListKbMemorySyncMachinesRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{81}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{73}
 }
 
 // One machine syncing the memory, as the user sees it. Times are Unix
@@ -5697,7 +5246,7 @@ type KbMemorySyncMachine struct {
 
 func (x *KbMemorySyncMachine) Reset() {
 	*x = KbMemorySyncMachine{}
-	mi := &file_app_v1_kb_proto_msgTypes[82]
+	mi := &file_app_v1_kb_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5709,7 +5258,7 @@ func (x *KbMemorySyncMachine) String() string {
 func (*KbMemorySyncMachine) ProtoMessage() {}
 
 func (x *KbMemorySyncMachine) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[82]
+	mi := &file_app_v1_kb_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5722,7 +5271,7 @@ func (x *KbMemorySyncMachine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbMemorySyncMachine.ProtoReflect.Descriptor instead.
 func (*KbMemorySyncMachine) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{82}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *KbMemorySyncMachine) GetMachine() string {
@@ -5811,7 +5360,7 @@ type ListKbMemorySyncMachinesResponse struct {
 
 func (x *ListKbMemorySyncMachinesResponse) Reset() {
 	*x = ListKbMemorySyncMachinesResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[83]
+	mi := &file_app_v1_kb_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5823,7 +5372,7 @@ func (x *ListKbMemorySyncMachinesResponse) String() string {
 func (*ListKbMemorySyncMachinesResponse) ProtoMessage() {}
 
 func (x *ListKbMemorySyncMachinesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[83]
+	mi := &file_app_v1_kb_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5836,7 +5385,7 @@ func (x *ListKbMemorySyncMachinesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKbMemorySyncMachinesResponse.ProtoReflect.Descriptor instead.
 func (*ListKbMemorySyncMachinesResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{83}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *ListKbMemorySyncMachinesResponse) GetMachines() []*KbMemorySyncMachine {
@@ -5870,7 +5419,7 @@ type KbIntelSource struct {
 
 func (x *KbIntelSource) Reset() {
 	*x = KbIntelSource{}
-	mi := &file_app_v1_kb_proto_msgTypes[84]
+	mi := &file_app_v1_kb_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5882,7 +5431,7 @@ func (x *KbIntelSource) String() string {
 func (*KbIntelSource) ProtoMessage() {}
 
 func (x *KbIntelSource) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[84]
+	mi := &file_app_v1_kb_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5895,7 +5444,7 @@ func (x *KbIntelSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbIntelSource.ProtoReflect.Descriptor instead.
 func (*KbIntelSource) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{84}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *KbIntelSource) GetChatId() int64 {
@@ -5985,7 +5534,7 @@ type KbIntelReader struct {
 
 func (x *KbIntelReader) Reset() {
 	*x = KbIntelReader{}
-	mi := &file_app_v1_kb_proto_msgTypes[85]
+	mi := &file_app_v1_kb_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5997,7 +5546,7 @@ func (x *KbIntelReader) String() string {
 func (*KbIntelReader) ProtoMessage() {}
 
 func (x *KbIntelReader) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[85]
+	mi := &file_app_v1_kb_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6010,7 +5559,7 @@ func (x *KbIntelReader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbIntelReader.ProtoReflect.Descriptor instead.
 func (*KbIntelReader) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{85}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *KbIntelReader) GetMachineId() int64 {
@@ -6062,7 +5611,7 @@ type KbIntelSourceList struct {
 
 func (x *KbIntelSourceList) Reset() {
 	*x = KbIntelSourceList{}
-	mi := &file_app_v1_kb_proto_msgTypes[86]
+	mi := &file_app_v1_kb_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6074,7 +5623,7 @@ func (x *KbIntelSourceList) String() string {
 func (*KbIntelSourceList) ProtoMessage() {}
 
 func (x *KbIntelSourceList) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[86]
+	mi := &file_app_v1_kb_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6087,7 +5636,7 @@ func (x *KbIntelSourceList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbIntelSourceList.ProtoReflect.Descriptor instead.
 func (*KbIntelSourceList) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{86}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *KbIntelSourceList) GetReader() *KbIntelReader {
@@ -6119,7 +5668,7 @@ type ListKbIntelSourcesRequest struct {
 
 func (x *ListKbIntelSourcesRequest) Reset() {
 	*x = ListKbIntelSourcesRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[87]
+	mi := &file_app_v1_kb_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6131,7 +5680,7 @@ func (x *ListKbIntelSourcesRequest) String() string {
 func (*ListKbIntelSourcesRequest) ProtoMessage() {}
 
 func (x *ListKbIntelSourcesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[87]
+	mi := &file_app_v1_kb_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6144,7 +5693,7 @@ func (x *ListKbIntelSourcesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKbIntelSourcesRequest.ProtoReflect.Descriptor instead.
 func (*ListKbIntelSourcesRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{87}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{79}
 }
 
 type ListKbIntelSourcesResponse struct {
@@ -6156,7 +5705,7 @@ type ListKbIntelSourcesResponse struct {
 
 func (x *ListKbIntelSourcesResponse) Reset() {
 	*x = ListKbIntelSourcesResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[88]
+	mi := &file_app_v1_kb_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6168,7 +5717,7 @@ func (x *ListKbIntelSourcesResponse) String() string {
 func (*ListKbIntelSourcesResponse) ProtoMessage() {}
 
 func (x *ListKbIntelSourcesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[88]
+	mi := &file_app_v1_kb_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6181,7 +5730,7 @@ func (x *ListKbIntelSourcesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKbIntelSourcesResponse.ProtoReflect.Descriptor instead.
 func (*ListKbIntelSourcesResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{88}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *ListKbIntelSourcesResponse) GetList() *KbIntelSourceList {
@@ -6206,7 +5755,7 @@ type SetKbIntelSourceRequest struct {
 
 func (x *SetKbIntelSourceRequest) Reset() {
 	*x = SetKbIntelSourceRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[89]
+	mi := &file_app_v1_kb_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6218,7 +5767,7 @@ func (x *SetKbIntelSourceRequest) String() string {
 func (*SetKbIntelSourceRequest) ProtoMessage() {}
 
 func (x *SetKbIntelSourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[89]
+	mi := &file_app_v1_kb_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6231,7 +5780,7 @@ func (x *SetKbIntelSourceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbIntelSourceRequest.ProtoReflect.Descriptor instead.
 func (*SetKbIntelSourceRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{89}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *SetKbIntelSourceRequest) GetChatId() int64 {
@@ -6278,7 +5827,7 @@ type SetKbIntelSourceResponse struct {
 
 func (x *SetKbIntelSourceResponse) Reset() {
 	*x = SetKbIntelSourceResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[90]
+	mi := &file_app_v1_kb_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6290,7 +5839,7 @@ func (x *SetKbIntelSourceResponse) String() string {
 func (*SetKbIntelSourceResponse) ProtoMessage() {}
 
 func (x *SetKbIntelSourceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[90]
+	mi := &file_app_v1_kb_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6303,7 +5852,7 @@ func (x *SetKbIntelSourceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbIntelSourceResponse.ProtoReflect.Descriptor instead.
 func (*SetKbIntelSourceResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{90}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *SetKbIntelSourceResponse) GetList() *KbIntelSourceList {
@@ -6324,7 +5873,7 @@ type SetKbIntelReaderRequest struct {
 
 func (x *SetKbIntelReaderRequest) Reset() {
 	*x = SetKbIntelReaderRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[91]
+	mi := &file_app_v1_kb_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6336,7 +5885,7 @@ func (x *SetKbIntelReaderRequest) String() string {
 func (*SetKbIntelReaderRequest) ProtoMessage() {}
 
 func (x *SetKbIntelReaderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[91]
+	mi := &file_app_v1_kb_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6349,7 +5898,7 @@ func (x *SetKbIntelReaderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbIntelReaderRequest.ProtoReflect.Descriptor instead.
 func (*SetKbIntelReaderRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{91}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *SetKbIntelReaderRequest) GetMachineId() int64 {
@@ -6375,7 +5924,7 @@ type SetKbIntelReaderResponse struct {
 
 func (x *SetKbIntelReaderResponse) Reset() {
 	*x = SetKbIntelReaderResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[92]
+	mi := &file_app_v1_kb_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6387,7 +5936,7 @@ func (x *SetKbIntelReaderResponse) String() string {
 func (*SetKbIntelReaderResponse) ProtoMessage() {}
 
 func (x *SetKbIntelReaderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[92]
+	mi := &file_app_v1_kb_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6400,7 +5949,7 @@ func (x *SetKbIntelReaderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbIntelReaderResponse.ProtoReflect.Descriptor instead.
 func (*SetKbIntelReaderResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{92}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *SetKbIntelReaderResponse) GetList() *KbIntelSourceList {
@@ -6453,7 +6002,7 @@ type KbArchSource struct {
 
 func (x *KbArchSource) Reset() {
 	*x = KbArchSource{}
-	mi := &file_app_v1_kb_proto_msgTypes[93]
+	mi := &file_app_v1_kb_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6465,7 +6014,7 @@ func (x *KbArchSource) String() string {
 func (*KbArchSource) ProtoMessage() {}
 
 func (x *KbArchSource) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[93]
+	mi := &file_app_v1_kb_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6478,7 +6027,7 @@ func (x *KbArchSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbArchSource.ProtoReflect.Descriptor instead.
 func (*KbArchSource) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{93}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *KbArchSource) GetId() int64 {
@@ -6687,7 +6236,7 @@ type KbArchSourceList struct {
 
 func (x *KbArchSourceList) Reset() {
 	*x = KbArchSourceList{}
-	mi := &file_app_v1_kb_proto_msgTypes[94]
+	mi := &file_app_v1_kb_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6699,7 +6248,7 @@ func (x *KbArchSourceList) String() string {
 func (*KbArchSourceList) ProtoMessage() {}
 
 func (x *KbArchSourceList) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[94]
+	mi := &file_app_v1_kb_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6712,7 +6261,7 @@ func (x *KbArchSourceList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbArchSourceList.ProtoReflect.Descriptor instead.
 func (*KbArchSourceList) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{94}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *KbArchSourceList) GetReader() *KbIntelReader {
@@ -6758,7 +6307,7 @@ type GetArchSourcesRequest struct {
 
 func (x *GetArchSourcesRequest) Reset() {
 	*x = GetArchSourcesRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[95]
+	mi := &file_app_v1_kb_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6770,7 +6319,7 @@ func (x *GetArchSourcesRequest) String() string {
 func (*GetArchSourcesRequest) ProtoMessage() {}
 
 func (x *GetArchSourcesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[95]
+	mi := &file_app_v1_kb_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6783,7 +6332,7 @@ func (x *GetArchSourcesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArchSourcesRequest.ProtoReflect.Descriptor instead.
 func (*GetArchSourcesRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{95}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{87}
 }
 
 type GetArchSourcesResponse struct {
@@ -6795,7 +6344,7 @@ type GetArchSourcesResponse struct {
 
 func (x *GetArchSourcesResponse) Reset() {
 	*x = GetArchSourcesResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[96]
+	mi := &file_app_v1_kb_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6807,7 +6356,7 @@ func (x *GetArchSourcesResponse) String() string {
 func (*GetArchSourcesResponse) ProtoMessage() {}
 
 func (x *GetArchSourcesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[96]
+	mi := &file_app_v1_kb_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6820,7 +6369,7 @@ func (x *GetArchSourcesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetArchSourcesResponse.ProtoReflect.Descriptor instead.
 func (*GetArchSourcesResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{96}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *GetArchSourcesResponse) GetList() *KbArchSourceList {
@@ -6842,7 +6391,7 @@ type AddArchSourceRequest struct {
 
 func (x *AddArchSourceRequest) Reset() {
 	*x = AddArchSourceRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[97]
+	mi := &file_app_v1_kb_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6854,7 +6403,7 @@ func (x *AddArchSourceRequest) String() string {
 func (*AddArchSourceRequest) ProtoMessage() {}
 
 func (x *AddArchSourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[97]
+	mi := &file_app_v1_kb_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6867,7 +6416,7 @@ func (x *AddArchSourceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddArchSourceRequest.ProtoReflect.Descriptor instead.
 func (*AddArchSourceRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{97}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *AddArchSourceRequest) GetKind() KbArchSourceKind {
@@ -6907,7 +6456,7 @@ type AddArchSourceResponse struct {
 
 func (x *AddArchSourceResponse) Reset() {
 	*x = AddArchSourceResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[98]
+	mi := &file_app_v1_kb_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6919,7 +6468,7 @@ func (x *AddArchSourceResponse) String() string {
 func (*AddArchSourceResponse) ProtoMessage() {}
 
 func (x *AddArchSourceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[98]
+	mi := &file_app_v1_kb_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6932,7 +6481,7 @@ func (x *AddArchSourceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddArchSourceResponse.ProtoReflect.Descriptor instead.
 func (*AddArchSourceResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{98}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *AddArchSourceResponse) GetList() *KbArchSourceList {
@@ -6953,7 +6502,7 @@ type OverrideArchSourceRequest struct {
 
 func (x *OverrideArchSourceRequest) Reset() {
 	*x = OverrideArchSourceRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[99]
+	mi := &file_app_v1_kb_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6965,7 +6514,7 @@ func (x *OverrideArchSourceRequest) String() string {
 func (*OverrideArchSourceRequest) ProtoMessage() {}
 
 func (x *OverrideArchSourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[99]
+	mi := &file_app_v1_kb_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6978,7 +6527,7 @@ func (x *OverrideArchSourceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OverrideArchSourceRequest.ProtoReflect.Descriptor instead.
 func (*OverrideArchSourceRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{99}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *OverrideArchSourceRequest) GetId() int64 {
@@ -7011,7 +6560,7 @@ type OverrideArchSourceResponse struct {
 
 func (x *OverrideArchSourceResponse) Reset() {
 	*x = OverrideArchSourceResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[100]
+	mi := &file_app_v1_kb_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7023,7 +6572,7 @@ func (x *OverrideArchSourceResponse) String() string {
 func (*OverrideArchSourceResponse) ProtoMessage() {}
 
 func (x *OverrideArchSourceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[100]
+	mi := &file_app_v1_kb_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7036,7 +6585,7 @@ func (x *OverrideArchSourceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OverrideArchSourceResponse.ProtoReflect.Descriptor instead.
 func (*OverrideArchSourceResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{100}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *OverrideArchSourceResponse) GetList() *KbArchSourceList {
@@ -7057,7 +6606,7 @@ type SetArchReaderRequest struct {
 
 func (x *SetArchReaderRequest) Reset() {
 	*x = SetArchReaderRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[101]
+	mi := &file_app_v1_kb_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7069,7 +6618,7 @@ func (x *SetArchReaderRequest) String() string {
 func (*SetArchReaderRequest) ProtoMessage() {}
 
 func (x *SetArchReaderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[101]
+	mi := &file_app_v1_kb_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7082,7 +6631,7 @@ func (x *SetArchReaderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetArchReaderRequest.ProtoReflect.Descriptor instead.
 func (*SetArchReaderRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{101}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *SetArchReaderRequest) GetMachineId() int64 {
@@ -7108,7 +6657,7 @@ type SetArchReaderResponse struct {
 
 func (x *SetArchReaderResponse) Reset() {
 	*x = SetArchReaderResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[102]
+	mi := &file_app_v1_kb_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7120,7 +6669,7 @@ func (x *SetArchReaderResponse) String() string {
 func (*SetArchReaderResponse) ProtoMessage() {}
 
 func (x *SetArchReaderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[102]
+	mi := &file_app_v1_kb_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7133,7 +6682,7 @@ func (x *SetArchReaderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetArchReaderResponse.ProtoReflect.Descriptor instead.
 func (*SetArchReaderResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{102}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *SetArchReaderResponse) GetList() *KbArchSourceList {
@@ -7153,7 +6702,7 @@ type SetArchKeywordsRequest struct {
 
 func (x *SetArchKeywordsRequest) Reset() {
 	*x = SetArchKeywordsRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[103]
+	mi := &file_app_v1_kb_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7165,7 +6714,7 @@ func (x *SetArchKeywordsRequest) String() string {
 func (*SetArchKeywordsRequest) ProtoMessage() {}
 
 func (x *SetArchKeywordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[103]
+	mi := &file_app_v1_kb_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7178,7 +6727,7 @@ func (x *SetArchKeywordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetArchKeywordsRequest.ProtoReflect.Descriptor instead.
 func (*SetArchKeywordsRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{103}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *SetArchKeywordsRequest) GetKeywords() []string {
@@ -7204,7 +6753,7 @@ type SetArchKeywordsResponse struct {
 
 func (x *SetArchKeywordsResponse) Reset() {
 	*x = SetArchKeywordsResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[104]
+	mi := &file_app_v1_kb_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7216,7 +6765,7 @@ func (x *SetArchKeywordsResponse) String() string {
 func (*SetArchKeywordsResponse) ProtoMessage() {}
 
 func (x *SetArchKeywordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[104]
+	mi := &file_app_v1_kb_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7229,7 +6778,7 @@ func (x *SetArchKeywordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetArchKeywordsResponse.ProtoReflect.Descriptor instead.
 func (*SetArchKeywordsResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{104}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *SetArchKeywordsResponse) GetList() *KbArchSourceList {
@@ -7254,7 +6803,7 @@ type KbShareLink struct {
 
 func (x *KbShareLink) Reset() {
 	*x = KbShareLink{}
-	mi := &file_app_v1_kb_proto_msgTypes[105]
+	mi := &file_app_v1_kb_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7266,7 +6815,7 @@ func (x *KbShareLink) String() string {
 func (*KbShareLink) ProtoMessage() {}
 
 func (x *KbShareLink) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[105]
+	mi := &file_app_v1_kb_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7279,7 +6828,7 @@ func (x *KbShareLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbShareLink.ProtoReflect.Descriptor instead.
 func (*KbShareLink) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{105}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *KbShareLink) GetLast4() string {
@@ -7318,7 +6867,7 @@ type KbShare struct {
 
 func (x *KbShare) Reset() {
 	*x = KbShare{}
-	mi := &file_app_v1_kb_proto_msgTypes[106]
+	mi := &file_app_v1_kb_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7330,7 +6879,7 @@ func (x *KbShare) String() string {
 func (*KbShare) ProtoMessage() {}
 
 func (x *KbShare) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[106]
+	mi := &file_app_v1_kb_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7343,7 +6892,7 @@ func (x *KbShare) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KbShare.ProtoReflect.Descriptor instead.
 func (*KbShare) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{106}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *KbShare) GetIsPublic() bool {
@@ -7383,7 +6932,7 @@ type GetKbShareRequest struct {
 
 func (x *GetKbShareRequest) Reset() {
 	*x = GetKbShareRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[107]
+	mi := &file_app_v1_kb_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7395,7 +6944,7 @@ func (x *GetKbShareRequest) String() string {
 func (*GetKbShareRequest) ProtoMessage() {}
 
 func (x *GetKbShareRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[107]
+	mi := &file_app_v1_kb_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7408,7 +6957,7 @@ func (x *GetKbShareRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKbShareRequest.ProtoReflect.Descriptor instead.
 func (*GetKbShareRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{107}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *GetKbShareRequest) GetId() string {
@@ -7427,7 +6976,7 @@ type GetKbShareResponse struct {
 
 func (x *GetKbShareResponse) Reset() {
 	*x = GetKbShareResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[108]
+	mi := &file_app_v1_kb_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7439,7 +6988,7 @@ func (x *GetKbShareResponse) String() string {
 func (*GetKbShareResponse) ProtoMessage() {}
 
 func (x *GetKbShareResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[108]
+	mi := &file_app_v1_kb_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7452,7 +7001,7 @@ func (x *GetKbShareResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKbShareResponse.ProtoReflect.Descriptor instead.
 func (*GetKbShareResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{108}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *GetKbShareResponse) GetShare() *KbShare {
@@ -7474,7 +7023,7 @@ type SetKbPublicationRequest struct {
 
 func (x *SetKbPublicationRequest) Reset() {
 	*x = SetKbPublicationRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[109]
+	mi := &file_app_v1_kb_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7486,7 +7035,7 @@ func (x *SetKbPublicationRequest) String() string {
 func (*SetKbPublicationRequest) ProtoMessage() {}
 
 func (x *SetKbPublicationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[109]
+	mi := &file_app_v1_kb_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7499,7 +7048,7 @@ func (x *SetKbPublicationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbPublicationRequest.ProtoReflect.Descriptor instead.
 func (*SetKbPublicationRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{109}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *SetKbPublicationRequest) GetId() string {
@@ -7539,7 +7088,7 @@ type SetKbPublicationResponse struct {
 
 func (x *SetKbPublicationResponse) Reset() {
 	*x = SetKbPublicationResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[110]
+	mi := &file_app_v1_kb_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7551,7 +7100,7 @@ func (x *SetKbPublicationResponse) String() string {
 func (*SetKbPublicationResponse) ProtoMessage() {}
 
 func (x *SetKbPublicationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[110]
+	mi := &file_app_v1_kb_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7564,7 +7113,7 @@ func (x *SetKbPublicationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetKbPublicationResponse.ProtoReflect.Descriptor instead.
 func (*SetKbPublicationResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{110}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *SetKbPublicationResponse) GetShare() *KbShare {
@@ -7584,7 +7133,7 @@ type CreateKbShareLinkRequest struct {
 
 func (x *CreateKbShareLinkRequest) Reset() {
 	*x = CreateKbShareLinkRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[111]
+	mi := &file_app_v1_kb_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7596,7 +7145,7 @@ func (x *CreateKbShareLinkRequest) String() string {
 func (*CreateKbShareLinkRequest) ProtoMessage() {}
 
 func (x *CreateKbShareLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[111]
+	mi := &file_app_v1_kb_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7609,7 +7158,7 @@ func (x *CreateKbShareLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateKbShareLinkRequest.ProtoReflect.Descriptor instead.
 func (*CreateKbShareLinkRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{111}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *CreateKbShareLinkRequest) GetId() string {
@@ -7637,7 +7186,7 @@ type CreateKbShareLinkResponse struct {
 
 func (x *CreateKbShareLinkResponse) Reset() {
 	*x = CreateKbShareLinkResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[112]
+	mi := &file_app_v1_kb_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7649,7 +7198,7 @@ func (x *CreateKbShareLinkResponse) String() string {
 func (*CreateKbShareLinkResponse) ProtoMessage() {}
 
 func (x *CreateKbShareLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[112]
+	mi := &file_app_v1_kb_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7662,7 +7211,7 @@ func (x *CreateKbShareLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateKbShareLinkResponse.ProtoReflect.Descriptor instead.
 func (*CreateKbShareLinkResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{112}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *CreateKbShareLinkResponse) GetToken() string {
@@ -7689,7 +7238,7 @@ type RevokeKbShareLinkRequest struct {
 
 func (x *RevokeKbShareLinkRequest) Reset() {
 	*x = RevokeKbShareLinkRequest{}
-	mi := &file_app_v1_kb_proto_msgTypes[113]
+	mi := &file_app_v1_kb_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7701,7 +7250,7 @@ func (x *RevokeKbShareLinkRequest) String() string {
 func (*RevokeKbShareLinkRequest) ProtoMessage() {}
 
 func (x *RevokeKbShareLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[113]
+	mi := &file_app_v1_kb_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7714,7 +7263,7 @@ func (x *RevokeKbShareLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeKbShareLinkRequest.ProtoReflect.Descriptor instead.
 func (*RevokeKbShareLinkRequest) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{113}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *RevokeKbShareLinkRequest) GetId() string {
@@ -7740,7 +7289,7 @@ type RevokeKbShareLinkResponse struct {
 
 func (x *RevokeKbShareLinkResponse) Reset() {
 	*x = RevokeKbShareLinkResponse{}
-	mi := &file_app_v1_kb_proto_msgTypes[114]
+	mi := &file_app_v1_kb_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7752,7 +7301,7 @@ func (x *RevokeKbShareLinkResponse) String() string {
 func (*RevokeKbShareLinkResponse) ProtoMessage() {}
 
 func (x *RevokeKbShareLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_app_v1_kb_proto_msgTypes[114]
+	mi := &file_app_v1_kb_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7765,7 +7314,7 @@ func (x *RevokeKbShareLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeKbShareLinkResponse.ProtoReflect.Descriptor instead.
 func (*RevokeKbShareLinkResponse) Descriptor() ([]byte, []int) {
-	return file_app_v1_kb_proto_rawDescGZIP(), []int{114}
+	return file_app_v1_kb_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *RevokeKbShareLinkResponse) GetShare() *KbShare {
@@ -7915,15 +7464,14 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\aversion\x18\x02 \x01(\x05R\aversion\"c\n" +
 	"\x14GetKbVersionResponse\x12/\n" +
 	"\aversion\x18\x01 \x01(\v2\x15.app.v1.KbVersionInfoR\aversion\x12\x1a\n" +
-	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown\"\xec\x01\n" +
+	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown\"\xdc\x01\n" +
 	"\x17CreateKbDocumentRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +
 	"\bmarkdown\x18\x02 \x01(\tR\bmarkdown\x12*\n" +
 	"\x04kind\x18\x03 \x01(\x0e2\x16.app.v1.KbDocumentKindR\x04kind\x12\x12\n" +
 	"\x04lang\x18\x04 \x01(\tR\x04lang\x12%\n" +
-	"\x05scope\x18\x05 \x01(\x0e2\x0f.app.v1.KbScopeR\x05scope\x12#\n" +
-	"\rcollection_id\x18\x06 \x01(\tR\fcollectionId\x12\x13\n" +
-	"\x05op_id\x18\a \x01(\tR\x04opId\"J\n" +
+	"\x05scope\x18\x05 \x01(\x0e2\x0f.app.v1.KbScopeR\x05scope\x12\x13\n" +
+	"\x05op_id\x18\a \x01(\tR\x04opIdJ\x04\b\x06\x10\aR\rcollection_id\"J\n" +
 	"\x18CreateKbDocumentResponse\x12.\n" +
 	"\bdocument\x18\x01 \x01(\v2\x12.app.v1.KbDocumentR\bdocument\"\xab\x01\n" +
 	"\x15EditKbDocumentRequest\x12\x0e\n" +
@@ -7941,14 +7489,6 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\fbase_version\x18\x03 \x01(\x05R\vbaseVersion\x12\x13\n" +
 	"\x05op_id\x18\x04 \x01(\tR\x04opId\"J\n" +
 	"\x18RestoreKbVersionResponse\x12.\n" +
-	"\bdocument\x18\x01 \x01(\v2\x12.app.v1.KbDocumentR\bdocument\"\x80\x01\n" +
-	"\x15MoveKbDocumentRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
-	"\rcollection_id\x18\x02 \x01(\tR\fcollectionId\x12\x1d\n" +
-	"\n" +
-	"sort_order\x18\x03 \x01(\x05R\tsortOrder\x12\x13\n" +
-	"\x05op_id\x18\x04 \x01(\tR\x04opId\"H\n" +
-	"\x16MoveKbDocumentResponse\x12.\n" +
 	"\bdocument\x18\x01 \x01(\v2\x12.app.v1.KbDocumentR\bdocument\"g\n" +
 	"\x19SetKbDocumentScopeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
@@ -7970,31 +7510,7 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06pinned\x18\x02 \x01(\bR\x06pinned\x12\x13\n" +
 	"\x05op_id\x18\x03 \x01(\tR\x04opId\"\x15\n" +
-	"\x13SetKbPinnedResponse\"\x80\x01\n" +
-	"\x19CreateKbCollectionRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
-	"\tparent_id\x18\x02 \x01(\tR\bparentId\x12\x1d\n" +
-	"\n" +
-	"sort_order\x18\x03 \x01(\x05R\tsortOrder\x12\x13\n" +
-	"\x05op_id\x18\x04 \x01(\tR\x04opId\"R\n" +
-	"\x1aCreateKbCollectionResponse\x124\n" +
-	"\n" +
-	"collection\x18\x01 \x01(\v2\x14.app.v1.KbCollectionR\n" +
-	"collection\"z\n" +
-	"\x17MoveKbCollectionRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
-	"\tparent_id\x18\x02 \x01(\tR\bparentId\x12\x1d\n" +
-	"\n" +
-	"sort_order\x18\x03 \x01(\x05R\tsortOrder\x12\x13\n" +
-	"\x05op_id\x18\x04 \x01(\tR\x04opId\"P\n" +
-	"\x18MoveKbCollectionResponse\x124\n" +
-	"\n" +
-	"collection\x18\x01 \x01(\v2\x14.app.v1.KbCollectionR\n" +
-	"collection\"@\n" +
-	"\x19DeleteKbCollectionRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x13\n" +
-	"\x05op_id\x18\x02 \x01(\tR\x04opId\"\x1c\n" +
-	"\x1aDeleteKbCollectionResponse\"D\n" +
+	"\x13SetKbPinnedResponse\"D\n" +
 	"\x1dMarkKbDocumentReviewedRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x13\n" +
 	"\x05op_id\x18\x02 \x01(\tR\x04opId\"P\n" +
@@ -8013,36 +7529,34 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\x16PurgeKbDocumentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x13\n" +
 	"\x05op_id\x18\x02 \x01(\tR\x04opId\"\x19\n" +
-	"\x17PurgeKbDocumentResponse\"\x93\x02\n" +
+	"\x17PurgeKbDocumentResponse\"\x83\x02\n" +
 	"\x18SaveKbFromMessageRequest\x12\x1b\n" +
 	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x14\n" +
 	"\x03seq\x18\x02 \x01(\x03B\x020\x02R\x03seq\x12\x12\n" +
 	"\x04file\x18\x03 \x01(\bR\x04file\x12\x14\n" +
 	"\x05title\x18\x04 \x01(\tR\x05title\x12\x12\n" +
 	"\x04lang\x18\x05 \x01(\tR\x04lang\x12%\n" +
-	"\x05scope\x18\x06 \x01(\x0e2\x0f.app.v1.KbScopeR\x05scope\x12#\n" +
-	"\rcollection_id\x18\a \x01(\tR\fcollectionId\x12%\n" +
+	"\x05scope\x18\x06 \x01(\x0e2\x0f.app.v1.KbScopeR\x05scope\x12%\n" +
 	"\x0ekeep_duplicate\x18\b \x01(\bR\rkeepDuplicate\x12\x13\n" +
-	"\x05op_id\x18\t \x01(\tR\x04opId\"\x9f\x01\n" +
+	"\x05op_id\x18\t \x01(\tR\x04opIdJ\x04\b\a\x10\bR\rcollection_id\"\x9f\x01\n" +
 	"\x19SaveKbFromMessageResponse\x12.\n" +
 	"\bdocument\x18\x01 \x01(\v2\x12.app.v1.KbDocumentR\bdocument\x12\"\n" +
 	"\x04file\x18\x02 \x01(\v2\x0e.app.v1.KbFileR\x04file\x12.\n" +
 	"\n" +
 	"duplicates\x18\x03 \x03(\v2\x0e.app.v1.KbFileR\n" +
-	"duplicates\"\xc9\x02\n" +
+	"duplicates\"\xb9\x02\n" +
 	"\x15CreateKbUploadRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x04size\x18\x02 \x01(\x03B\x020\x02R\x04size\x12\x12\n" +
 	"\x04lang\x18\x03 \x01(\tR\x04lang\x12%\n" +
-	"\x05scope\x18\x04 \x01(\x0e2\x0f.app.v1.KbScopeR\x05scope\x12#\n" +
-	"\rcollection_id\x18\x05 \x01(\tR\fcollectionId\x12%\n" +
+	"\x05scope\x18\x04 \x01(\x0e2\x0f.app.v1.KbScopeR\x05scope\x12%\n" +
 	"\x0ekeep_duplicate\x18\x06 \x01(\bR\rkeepDuplicate\x12\x13\n" +
 	"\x05op_id\x18\a \x01(\tR\x04opId\x12$\n" +
 	"\x0ehidden_from_ai\x18\b \x01(\bR\fhiddenFromAi\x12\x1f\n" +
 	"\vdocument_id\x18\t \x01(\tR\n" +
 	"documentId\x12!\n" +
 	"\fbase_version\x18\n" +
-	" \x01(\x05R\vbaseVersion\"M\n" +
+	" \x01(\x05R\vbaseVersionJ\x04\b\x05\x10\x06R\rcollection_id\"M\n" +
 	"\x16CreateKbUploadResponse\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12!\n" +
 	"\n" +
@@ -8373,7 +7887,7 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\x1bKB_SHARE_EXPIRY_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14KB_SHARE_EXPIRY_NONE\x10\x01\x12\x1a\n" +
 	"\x16KB_SHARE_EXPIRY_7_DAYS\x10\x02\x12\x1b\n" +
-	"\x17KB_SHARE_EXPIRY_30_DAYS\x10\x032\x84 \n" +
+	"\x17KB_SHARE_EXPIRY_30_DAYS\x10\x032\xa2\x1d\n" +
 	"\tKbService\x12F\n" +
 	"\vGetKbStatus\x12\x1a.app.v1.GetKbStatusRequest\x1a\x1b.app.v1.GetKbStatusResponse\x12R\n" +
 	"\x0fListKbDocuments\x12\x1e.app.v1.ListKbDocumentsRequest\x1a\x1f.app.v1.ListKbDocumentsResponse\x12X\n" +
@@ -8386,8 +7900,7 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\fGetKbVersion\x12\x1b.app.v1.GetKbVersionRequest\x1a\x1c.app.v1.GetKbVersionResponse\x12U\n" +
 	"\x10CreateKbDocument\x12\x1f.app.v1.CreateKbDocumentRequest\x1a .app.v1.CreateKbDocumentResponse\x12O\n" +
 	"\x0eEditKbDocument\x12\x1d.app.v1.EditKbDocumentRequest\x1a\x1e.app.v1.EditKbDocumentResponse\x12U\n" +
-	"\x10RestoreKbVersion\x12\x1f.app.v1.RestoreKbVersionRequest\x1a .app.v1.RestoreKbVersionResponse\x12O\n" +
-	"\x0eMoveKbDocument\x12\x1d.app.v1.MoveKbDocumentRequest\x1a\x1e.app.v1.MoveKbDocumentResponse\x12[\n" +
+	"\x10RestoreKbVersion\x12\x1f.app.v1.RestoreKbVersionRequest\x1a .app.v1.RestoreKbVersionResponse\x12[\n" +
 	"\x12SetKbDocumentScope\x12!.app.v1.SetKbDocumentScopeRequest\x1a\".app.v1.SetKbDocumentScopeResponse\x12X\n" +
 	"\x11SetKbDocumentTags\x12 .app.v1.SetKbDocumentTagsRequest\x1a!.app.v1.SetKbDocumentTagsResponse\x12L\n" +
 	"\rSuggestKbTags\x12\x1c.app.v1.SuggestKbTagsRequest\x1a\x1d.app.v1.SuggestKbTagsResponse\x12C\n" +
@@ -8396,10 +7909,7 @@ const file_app_v1_kb_proto_rawDesc = "" +
 	"\x10SetKbPublication\x12\x1f.app.v1.SetKbPublicationRequest\x1a .app.v1.SetKbPublicationResponse\x12X\n" +
 	"\x11CreateKbShareLink\x12 .app.v1.CreateKbShareLinkRequest\x1a!.app.v1.CreateKbShareLinkResponse\x12X\n" +
 	"\x11RevokeKbShareLink\x12 .app.v1.RevokeKbShareLinkRequest\x1a!.app.v1.RevokeKbShareLinkResponse\x12F\n" +
-	"\vSetKbPinned\x12\x1a.app.v1.SetKbPinnedRequest\x1a\x1b.app.v1.SetKbPinnedResponse\x12[\n" +
-	"\x12CreateKbCollection\x12!.app.v1.CreateKbCollectionRequest\x1a\".app.v1.CreateKbCollectionResponse\x12U\n" +
-	"\x10MoveKbCollection\x12\x1f.app.v1.MoveKbCollectionRequest\x1a .app.v1.MoveKbCollectionResponse\x12[\n" +
-	"\x12DeleteKbCollection\x12!.app.v1.DeleteKbCollectionRequest\x1a\".app.v1.DeleteKbCollectionResponse\x12R\n" +
+	"\vSetKbPinned\x12\x1a.app.v1.SetKbPinnedRequest\x1a\x1b.app.v1.SetKbPinnedResponse\x12R\n" +
 	"\x0fTrashKbDocument\x12\x1e.app.v1.TrashKbDocumentRequest\x1a\x1f.app.v1.TrashKbDocumentResponse\x12X\n" +
 	"\x11RestoreKbDocument\x12 .app.v1.RestoreKbDocumentRequest\x1a!.app.v1.RestoreKbDocumentResponse\x12R\n" +
 	"\x0fPurgeKbDocument\x12\x1e.app.v1.PurgeKbDocumentRequest\x1a\x1f.app.v1.PurgeKbDocumentResponse\x12g\n" +
@@ -8439,7 +7949,7 @@ func file_app_v1_kb_proto_rawDescGZIP() []byte {
 }
 
 var file_app_v1_kb_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
-var file_app_v1_kb_proto_msgTypes = make([]protoimpl.MessageInfo, 116)
+var file_app_v1_kb_proto_msgTypes = make([]protoimpl.MessageInfo, 108)
 var file_app_v1_kb_proto_goTypes = []any{
 	(KbState)(0),                                // 0: app.v1.KbState
 	(KbScope)(0),                                // 1: app.v1.KbScope
@@ -8482,93 +7992,85 @@ var file_app_v1_kb_proto_goTypes = []any{
 	(*EditKbDocumentResponse)(nil),              // 38: app.v1.EditKbDocumentResponse
 	(*RestoreKbVersionRequest)(nil),             // 39: app.v1.RestoreKbVersionRequest
 	(*RestoreKbVersionResponse)(nil),            // 40: app.v1.RestoreKbVersionResponse
-	(*MoveKbDocumentRequest)(nil),               // 41: app.v1.MoveKbDocumentRequest
-	(*MoveKbDocumentResponse)(nil),              // 42: app.v1.MoveKbDocumentResponse
-	(*SetKbDocumentScopeRequest)(nil),           // 43: app.v1.SetKbDocumentScopeRequest
-	(*SetKbDocumentScopeResponse)(nil),          // 44: app.v1.SetKbDocumentScopeResponse
-	(*SetKbDocumentTagsRequest)(nil),            // 45: app.v1.SetKbDocumentTagsRequest
-	(*SetKbDocumentTagsResponse)(nil),           // 46: app.v1.SetKbDocumentTagsResponse
-	(*SuggestKbTagsRequest)(nil),                // 47: app.v1.SuggestKbTagsRequest
-	(*SuggestKbTagsResponse)(nil),               // 48: app.v1.SuggestKbTagsResponse
-	(*SetKbPinnedRequest)(nil),                  // 49: app.v1.SetKbPinnedRequest
-	(*SetKbPinnedResponse)(nil),                 // 50: app.v1.SetKbPinnedResponse
-	(*CreateKbCollectionRequest)(nil),           // 51: app.v1.CreateKbCollectionRequest
-	(*CreateKbCollectionResponse)(nil),          // 52: app.v1.CreateKbCollectionResponse
-	(*MoveKbCollectionRequest)(nil),             // 53: app.v1.MoveKbCollectionRequest
-	(*MoveKbCollectionResponse)(nil),            // 54: app.v1.MoveKbCollectionResponse
-	(*DeleteKbCollectionRequest)(nil),           // 55: app.v1.DeleteKbCollectionRequest
-	(*DeleteKbCollectionResponse)(nil),          // 56: app.v1.DeleteKbCollectionResponse
-	(*MarkKbDocumentReviewedRequest)(nil),       // 57: app.v1.MarkKbDocumentReviewedRequest
-	(*MarkKbDocumentReviewedResponse)(nil),      // 58: app.v1.MarkKbDocumentReviewedResponse
-	(*TrashKbDocumentRequest)(nil),              // 59: app.v1.TrashKbDocumentRequest
-	(*TrashKbDocumentResponse)(nil),             // 60: app.v1.TrashKbDocumentResponse
-	(*RestoreKbDocumentRequest)(nil),            // 61: app.v1.RestoreKbDocumentRequest
-	(*RestoreKbDocumentResponse)(nil),           // 62: app.v1.RestoreKbDocumentResponse
-	(*PurgeKbDocumentRequest)(nil),              // 63: app.v1.PurgeKbDocumentRequest
-	(*PurgeKbDocumentResponse)(nil),             // 64: app.v1.PurgeKbDocumentResponse
-	(*SaveKbFromMessageRequest)(nil),            // 65: app.v1.SaveKbFromMessageRequest
-	(*SaveKbFromMessageResponse)(nil),           // 66: app.v1.SaveKbFromMessageResponse
-	(*CreateKbUploadRequest)(nil),               // 67: app.v1.CreateKbUploadRequest
-	(*CreateKbUploadResponse)(nil),              // 68: app.v1.CreateKbUploadResponse
-	(*UploadKbFileResponse)(nil),                // 69: app.v1.UploadKbFileResponse
-	(*GetKbFileUrlRequest)(nil),                 // 70: app.v1.GetKbFileUrlRequest
-	(*GetKbFileUrlResponse)(nil),                // 71: app.v1.GetKbFileUrlResponse
-	(*GetKbFileTextRequest)(nil),                // 72: app.v1.GetKbFileTextRequest
-	(*GetKbFileTextResponse)(nil),               // 73: app.v1.GetKbFileTextResponse
-	(*SearchKbRequest)(nil),                     // 74: app.v1.SearchKbRequest
-	(*KbSnippetPart)(nil),                       // 75: app.v1.KbSnippetPart
-	(*KbSearchHit)(nil),                         // 76: app.v1.KbSearchHit
-	(*SearchKbResponse)(nil),                    // 77: app.v1.SearchKbResponse
-	(*SearchKbByMeaningRequest)(nil),            // 78: app.v1.SearchKbByMeaningRequest
-	(*SearchKbByMeaningResponse)(nil),           // 79: app.v1.SearchKbByMeaningResponse
-	(*SetKbDocumentHiddenFromAIRequest)(nil),    // 80: app.v1.SetKbDocumentHiddenFromAIRequest
-	(*SetKbDocumentHiddenFromAIResponse)(nil),   // 81: app.v1.SetKbDocumentHiddenFromAIResponse
-	(*SetKbCollectionHiddenFromAIRequest)(nil),  // 82: app.v1.SetKbCollectionHiddenFromAIRequest
-	(*SetKbCollectionHiddenFromAIResponse)(nil), // 83: app.v1.SetKbCollectionHiddenFromAIResponse
-	(*KbMemoryTopic)(nil),                       // 84: app.v1.KbMemoryTopic
-	(*GetKbMemoryRequest)(nil),                  // 85: app.v1.GetKbMemoryRequest
-	(*GetKbMemoryResponse)(nil),                 // 86: app.v1.GetKbMemoryResponse
-	(*SetKbMemorySettingsRequest)(nil),          // 87: app.v1.SetKbMemorySettingsRequest
-	(*SetKbMemorySettingsResponse)(nil),         // 88: app.v1.SetKbMemorySettingsResponse
-	(*UndoKbMemoryRequest)(nil),                 // 89: app.v1.UndoKbMemoryRequest
-	(*UndoKbMemoryResponse)(nil),                // 90: app.v1.UndoKbMemoryResponse
-	(*ForgetKbMemoryRequest)(nil),               // 91: app.v1.ForgetKbMemoryRequest
-	(*ForgetKbMemoryResponse)(nil),              // 92: app.v1.ForgetKbMemoryResponse
-	(*ListKbMemorySyncMachinesRequest)(nil),     // 93: app.v1.ListKbMemorySyncMachinesRequest
-	(*KbMemorySyncMachine)(nil),                 // 94: app.v1.KbMemorySyncMachine
-	(*ListKbMemorySyncMachinesResponse)(nil),    // 95: app.v1.ListKbMemorySyncMachinesResponse
-	(*KbIntelSource)(nil),                       // 96: app.v1.KbIntelSource
-	(*KbIntelReader)(nil),                       // 97: app.v1.KbIntelReader
-	(*KbIntelSourceList)(nil),                   // 98: app.v1.KbIntelSourceList
-	(*ListKbIntelSourcesRequest)(nil),           // 99: app.v1.ListKbIntelSourcesRequest
-	(*ListKbIntelSourcesResponse)(nil),          // 100: app.v1.ListKbIntelSourcesResponse
-	(*SetKbIntelSourceRequest)(nil),             // 101: app.v1.SetKbIntelSourceRequest
-	(*SetKbIntelSourceResponse)(nil),            // 102: app.v1.SetKbIntelSourceResponse
-	(*SetKbIntelReaderRequest)(nil),             // 103: app.v1.SetKbIntelReaderRequest
-	(*SetKbIntelReaderResponse)(nil),            // 104: app.v1.SetKbIntelReaderResponse
-	(*KbArchSource)(nil),                        // 105: app.v1.KbArchSource
-	(*KbArchSourceList)(nil),                    // 106: app.v1.KbArchSourceList
-	(*GetArchSourcesRequest)(nil),               // 107: app.v1.GetArchSourcesRequest
-	(*GetArchSourcesResponse)(nil),              // 108: app.v1.GetArchSourcesResponse
-	(*AddArchSourceRequest)(nil),                // 109: app.v1.AddArchSourceRequest
-	(*AddArchSourceResponse)(nil),               // 110: app.v1.AddArchSourceResponse
-	(*OverrideArchSourceRequest)(nil),           // 111: app.v1.OverrideArchSourceRequest
-	(*OverrideArchSourceResponse)(nil),          // 112: app.v1.OverrideArchSourceResponse
-	(*SetArchReaderRequest)(nil),                // 113: app.v1.SetArchReaderRequest
-	(*SetArchReaderResponse)(nil),               // 114: app.v1.SetArchReaderResponse
-	(*SetArchKeywordsRequest)(nil),              // 115: app.v1.SetArchKeywordsRequest
-	(*SetArchKeywordsResponse)(nil),             // 116: app.v1.SetArchKeywordsResponse
-	(*KbShareLink)(nil),                         // 117: app.v1.KbShareLink
-	(*KbShare)(nil),                             // 118: app.v1.KbShare
-	(*GetKbShareRequest)(nil),                   // 119: app.v1.GetKbShareRequest
-	(*GetKbShareResponse)(nil),                  // 120: app.v1.GetKbShareResponse
-	(*SetKbPublicationRequest)(nil),             // 121: app.v1.SetKbPublicationRequest
-	(*SetKbPublicationResponse)(nil),            // 122: app.v1.SetKbPublicationResponse
-	(*CreateKbShareLinkRequest)(nil),            // 123: app.v1.CreateKbShareLinkRequest
-	(*CreateKbShareLinkResponse)(nil),           // 124: app.v1.CreateKbShareLinkResponse
-	(*RevokeKbShareLinkRequest)(nil),            // 125: app.v1.RevokeKbShareLinkRequest
-	(*RevokeKbShareLinkResponse)(nil),           // 126: app.v1.RevokeKbShareLinkResponse
-	nil,                                         // 127: app.v1.GetKbDocumentResponse.ImageUrlsEntry
+	(*SetKbDocumentScopeRequest)(nil),           // 41: app.v1.SetKbDocumentScopeRequest
+	(*SetKbDocumentScopeResponse)(nil),          // 42: app.v1.SetKbDocumentScopeResponse
+	(*SetKbDocumentTagsRequest)(nil),            // 43: app.v1.SetKbDocumentTagsRequest
+	(*SetKbDocumentTagsResponse)(nil),           // 44: app.v1.SetKbDocumentTagsResponse
+	(*SuggestKbTagsRequest)(nil),                // 45: app.v1.SuggestKbTagsRequest
+	(*SuggestKbTagsResponse)(nil),               // 46: app.v1.SuggestKbTagsResponse
+	(*SetKbPinnedRequest)(nil),                  // 47: app.v1.SetKbPinnedRequest
+	(*SetKbPinnedResponse)(nil),                 // 48: app.v1.SetKbPinnedResponse
+	(*MarkKbDocumentReviewedRequest)(nil),       // 49: app.v1.MarkKbDocumentReviewedRequest
+	(*MarkKbDocumentReviewedResponse)(nil),      // 50: app.v1.MarkKbDocumentReviewedResponse
+	(*TrashKbDocumentRequest)(nil),              // 51: app.v1.TrashKbDocumentRequest
+	(*TrashKbDocumentResponse)(nil),             // 52: app.v1.TrashKbDocumentResponse
+	(*RestoreKbDocumentRequest)(nil),            // 53: app.v1.RestoreKbDocumentRequest
+	(*RestoreKbDocumentResponse)(nil),           // 54: app.v1.RestoreKbDocumentResponse
+	(*PurgeKbDocumentRequest)(nil),              // 55: app.v1.PurgeKbDocumentRequest
+	(*PurgeKbDocumentResponse)(nil),             // 56: app.v1.PurgeKbDocumentResponse
+	(*SaveKbFromMessageRequest)(nil),            // 57: app.v1.SaveKbFromMessageRequest
+	(*SaveKbFromMessageResponse)(nil),           // 58: app.v1.SaveKbFromMessageResponse
+	(*CreateKbUploadRequest)(nil),               // 59: app.v1.CreateKbUploadRequest
+	(*CreateKbUploadResponse)(nil),              // 60: app.v1.CreateKbUploadResponse
+	(*UploadKbFileResponse)(nil),                // 61: app.v1.UploadKbFileResponse
+	(*GetKbFileUrlRequest)(nil),                 // 62: app.v1.GetKbFileUrlRequest
+	(*GetKbFileUrlResponse)(nil),                // 63: app.v1.GetKbFileUrlResponse
+	(*GetKbFileTextRequest)(nil),                // 64: app.v1.GetKbFileTextRequest
+	(*GetKbFileTextResponse)(nil),               // 65: app.v1.GetKbFileTextResponse
+	(*SearchKbRequest)(nil),                     // 66: app.v1.SearchKbRequest
+	(*KbSnippetPart)(nil),                       // 67: app.v1.KbSnippetPart
+	(*KbSearchHit)(nil),                         // 68: app.v1.KbSearchHit
+	(*SearchKbResponse)(nil),                    // 69: app.v1.SearchKbResponse
+	(*SearchKbByMeaningRequest)(nil),            // 70: app.v1.SearchKbByMeaningRequest
+	(*SearchKbByMeaningResponse)(nil),           // 71: app.v1.SearchKbByMeaningResponse
+	(*SetKbDocumentHiddenFromAIRequest)(nil),    // 72: app.v1.SetKbDocumentHiddenFromAIRequest
+	(*SetKbDocumentHiddenFromAIResponse)(nil),   // 73: app.v1.SetKbDocumentHiddenFromAIResponse
+	(*SetKbCollectionHiddenFromAIRequest)(nil),  // 74: app.v1.SetKbCollectionHiddenFromAIRequest
+	(*SetKbCollectionHiddenFromAIResponse)(nil), // 75: app.v1.SetKbCollectionHiddenFromAIResponse
+	(*KbMemoryTopic)(nil),                       // 76: app.v1.KbMemoryTopic
+	(*GetKbMemoryRequest)(nil),                  // 77: app.v1.GetKbMemoryRequest
+	(*GetKbMemoryResponse)(nil),                 // 78: app.v1.GetKbMemoryResponse
+	(*SetKbMemorySettingsRequest)(nil),          // 79: app.v1.SetKbMemorySettingsRequest
+	(*SetKbMemorySettingsResponse)(nil),         // 80: app.v1.SetKbMemorySettingsResponse
+	(*UndoKbMemoryRequest)(nil),                 // 81: app.v1.UndoKbMemoryRequest
+	(*UndoKbMemoryResponse)(nil),                // 82: app.v1.UndoKbMemoryResponse
+	(*ForgetKbMemoryRequest)(nil),               // 83: app.v1.ForgetKbMemoryRequest
+	(*ForgetKbMemoryResponse)(nil),              // 84: app.v1.ForgetKbMemoryResponse
+	(*ListKbMemorySyncMachinesRequest)(nil),     // 85: app.v1.ListKbMemorySyncMachinesRequest
+	(*KbMemorySyncMachine)(nil),                 // 86: app.v1.KbMemorySyncMachine
+	(*ListKbMemorySyncMachinesResponse)(nil),    // 87: app.v1.ListKbMemorySyncMachinesResponse
+	(*KbIntelSource)(nil),                       // 88: app.v1.KbIntelSource
+	(*KbIntelReader)(nil),                       // 89: app.v1.KbIntelReader
+	(*KbIntelSourceList)(nil),                   // 90: app.v1.KbIntelSourceList
+	(*ListKbIntelSourcesRequest)(nil),           // 91: app.v1.ListKbIntelSourcesRequest
+	(*ListKbIntelSourcesResponse)(nil),          // 92: app.v1.ListKbIntelSourcesResponse
+	(*SetKbIntelSourceRequest)(nil),             // 93: app.v1.SetKbIntelSourceRequest
+	(*SetKbIntelSourceResponse)(nil),            // 94: app.v1.SetKbIntelSourceResponse
+	(*SetKbIntelReaderRequest)(nil),             // 95: app.v1.SetKbIntelReaderRequest
+	(*SetKbIntelReaderResponse)(nil),            // 96: app.v1.SetKbIntelReaderResponse
+	(*KbArchSource)(nil),                        // 97: app.v1.KbArchSource
+	(*KbArchSourceList)(nil),                    // 98: app.v1.KbArchSourceList
+	(*GetArchSourcesRequest)(nil),               // 99: app.v1.GetArchSourcesRequest
+	(*GetArchSourcesResponse)(nil),              // 100: app.v1.GetArchSourcesResponse
+	(*AddArchSourceRequest)(nil),                // 101: app.v1.AddArchSourceRequest
+	(*AddArchSourceResponse)(nil),               // 102: app.v1.AddArchSourceResponse
+	(*OverrideArchSourceRequest)(nil),           // 103: app.v1.OverrideArchSourceRequest
+	(*OverrideArchSourceResponse)(nil),          // 104: app.v1.OverrideArchSourceResponse
+	(*SetArchReaderRequest)(nil),                // 105: app.v1.SetArchReaderRequest
+	(*SetArchReaderResponse)(nil),               // 106: app.v1.SetArchReaderResponse
+	(*SetArchKeywordsRequest)(nil),              // 107: app.v1.SetArchKeywordsRequest
+	(*SetArchKeywordsResponse)(nil),             // 108: app.v1.SetArchKeywordsResponse
+	(*KbShareLink)(nil),                         // 109: app.v1.KbShareLink
+	(*KbShare)(nil),                             // 110: app.v1.KbShare
+	(*GetKbShareRequest)(nil),                   // 111: app.v1.GetKbShareRequest
+	(*GetKbShareResponse)(nil),                  // 112: app.v1.GetKbShareResponse
+	(*SetKbPublicationRequest)(nil),             // 113: app.v1.SetKbPublicationRequest
+	(*SetKbPublicationResponse)(nil),            // 114: app.v1.SetKbPublicationResponse
+	(*CreateKbShareLinkRequest)(nil),            // 115: app.v1.CreateKbShareLinkRequest
+	(*CreateKbShareLinkResponse)(nil),           // 116: app.v1.CreateKbShareLinkResponse
+	(*RevokeKbShareLinkRequest)(nil),            // 117: app.v1.RevokeKbShareLinkRequest
+	(*RevokeKbShareLinkResponse)(nil),           // 118: app.v1.RevokeKbShareLinkResponse
+	nil,                                         // 119: app.v1.GetKbDocumentResponse.ImageUrlsEntry
 }
 var file_app_v1_kb_proto_depIdxs = []int32{
 	13,  // 0: app.v1.KbFile.text:type_name -> app.v1.KbFileText
@@ -8585,7 +8087,7 @@ var file_app_v1_kb_proto_depIdxs = []int32{
 	16,  // 11: app.v1.GetKbDocumentResponse.outgoing:type_name -> app.v1.KbLinkRef
 	16,  // 12: app.v1.GetKbDocumentResponse.backlinks:type_name -> app.v1.KbLinkRef
 	17,  // 13: app.v1.GetKbDocumentResponse.sources:type_name -> app.v1.KbChatSource
-	127, // 14: app.v1.GetKbDocumentResponse.image_urls:type_name -> app.v1.GetKbDocumentResponse.ImageUrlsEntry
+	119, // 14: app.v1.GetKbDocumentResponse.image_urls:type_name -> app.v1.GetKbDocumentResponse.ImageUrlsEntry
 	18,  // 15: app.v1.ListKbVersionsResponse.versions:type_name -> app.v1.KbVersionInfo
 	18,  // 16: app.v1.GetKbVersionResponse.version:type_name -> app.v1.KbVersionInfo
 	2,   // 17: app.v1.CreateKbDocumentRequest.kind:type_name -> app.v1.KbDocumentKind
@@ -8593,165 +8095,154 @@ var file_app_v1_kb_proto_depIdxs = []int32{
 	14,  // 19: app.v1.CreateKbDocumentResponse.document:type_name -> app.v1.KbDocument
 	14,  // 20: app.v1.EditKbDocumentResponse.document:type_name -> app.v1.KbDocument
 	14,  // 21: app.v1.RestoreKbVersionResponse.document:type_name -> app.v1.KbDocument
-	14,  // 22: app.v1.MoveKbDocumentResponse.document:type_name -> app.v1.KbDocument
-	1,   // 23: app.v1.SetKbDocumentScopeRequest.scope:type_name -> app.v1.KbScope
-	14,  // 24: app.v1.SetKbDocumentScopeResponse.document:type_name -> app.v1.KbDocument
-	14,  // 25: app.v1.SetKbDocumentTagsResponse.document:type_name -> app.v1.KbDocument
-	15,  // 26: app.v1.CreateKbCollectionResponse.collection:type_name -> app.v1.KbCollection
-	15,  // 27: app.v1.MoveKbCollectionResponse.collection:type_name -> app.v1.KbCollection
-	14,  // 28: app.v1.MarkKbDocumentReviewedResponse.document:type_name -> app.v1.KbDocument
-	14,  // 29: app.v1.TrashKbDocumentResponse.document:type_name -> app.v1.KbDocument
-	14,  // 30: app.v1.RestoreKbDocumentResponse.document:type_name -> app.v1.KbDocument
-	1,   // 31: app.v1.SaveKbFromMessageRequest.scope:type_name -> app.v1.KbScope
-	14,  // 32: app.v1.SaveKbFromMessageResponse.document:type_name -> app.v1.KbDocument
-	12,  // 33: app.v1.SaveKbFromMessageResponse.file:type_name -> app.v1.KbFile
-	12,  // 34: app.v1.SaveKbFromMessageResponse.duplicates:type_name -> app.v1.KbFile
-	1,   // 35: app.v1.CreateKbUploadRequest.scope:type_name -> app.v1.KbScope
-	14,  // 36: app.v1.UploadKbFileResponse.document:type_name -> app.v1.KbDocument
-	12,  // 37: app.v1.UploadKbFileResponse.file:type_name -> app.v1.KbFile
-	12,  // 38: app.v1.UploadKbFileResponse.duplicates:type_name -> app.v1.KbFile
-	12,  // 39: app.v1.GetKbFileUrlResponse.file:type_name -> app.v1.KbFile
-	13,  // 40: app.v1.GetKbFileTextResponse.state:type_name -> app.v1.KbFileText
-	3,   // 41: app.v1.SearchKbRequest.scope:type_name -> app.v1.KbSearchScope
-	14,  // 42: app.v1.KbSearchHit.document:type_name -> app.v1.KbDocument
-	75,  // 43: app.v1.KbSearchHit.snippet:type_name -> app.v1.KbSnippetPart
-	76,  // 44: app.v1.SearchKbResponse.hits:type_name -> app.v1.KbSearchHit
-	76,  // 45: app.v1.SearchKbResponse.near:type_name -> app.v1.KbSearchHit
-	3,   // 46: app.v1.SearchKbByMeaningRequest.scope:type_name -> app.v1.KbSearchScope
-	4,   // 47: app.v1.SearchKbByMeaningResponse.state:type_name -> app.v1.KbMeaningState
-	76,  // 48: app.v1.SearchKbByMeaningResponse.hits:type_name -> app.v1.KbSearchHit
-	14,  // 49: app.v1.SetKbDocumentHiddenFromAIResponse.document:type_name -> app.v1.KbDocument
-	15,  // 50: app.v1.SetKbCollectionHiddenFromAIResponse.collection:type_name -> app.v1.KbCollection
-	14,  // 51: app.v1.KbMemoryTopic.document:type_name -> app.v1.KbDocument
-	84,  // 52: app.v1.GetKbMemoryResponse.topics:type_name -> app.v1.KbMemoryTopic
-	94,  // 53: app.v1.ListKbMemorySyncMachinesResponse.machines:type_name -> app.v1.KbMemorySyncMachine
-	5,   // 54: app.v1.KbIntelSource.state:type_name -> app.v1.KbIntelSourceState
-	97,  // 55: app.v1.KbIntelSourceList.reader:type_name -> app.v1.KbIntelReader
-	96,  // 56: app.v1.KbIntelSourceList.sources:type_name -> app.v1.KbIntelSource
-	98,  // 57: app.v1.ListKbIntelSourcesResponse.list:type_name -> app.v1.KbIntelSourceList
-	98,  // 58: app.v1.SetKbIntelSourceResponse.list:type_name -> app.v1.KbIntelSourceList
-	98,  // 59: app.v1.SetKbIntelReaderResponse.list:type_name -> app.v1.KbIntelSourceList
-	6,   // 60: app.v1.KbArchSource.kind:type_name -> app.v1.KbArchSourceKind
-	7,   // 61: app.v1.KbArchSource.state:type_name -> app.v1.KbArchSourceState
-	9,   // 62: app.v1.KbArchSource.decided_by:type_name -> app.v1.KbArchDecider
-	8,   // 63: app.v1.KbArchSource.read_state:type_name -> app.v1.KbArchReadState
-	97,  // 64: app.v1.KbArchSourceList.reader:type_name -> app.v1.KbIntelReader
-	97,  // 65: app.v1.KbArchSourceList.intel_reader:type_name -> app.v1.KbIntelReader
-	105, // 66: app.v1.KbArchSourceList.sources:type_name -> app.v1.KbArchSource
-	106, // 67: app.v1.GetArchSourcesResponse.list:type_name -> app.v1.KbArchSourceList
-	6,   // 68: app.v1.AddArchSourceRequest.kind:type_name -> app.v1.KbArchSourceKind
-	106, // 69: app.v1.AddArchSourceResponse.list:type_name -> app.v1.KbArchSourceList
-	10,  // 70: app.v1.OverrideArchSourceRequest.decision:type_name -> app.v1.KbArchDecision
-	106, // 71: app.v1.OverrideArchSourceResponse.list:type_name -> app.v1.KbArchSourceList
-	106, // 72: app.v1.SetArchReaderResponse.list:type_name -> app.v1.KbArchSourceList
-	106, // 73: app.v1.SetArchKeywordsResponse.list:type_name -> app.v1.KbArchSourceList
-	117, // 74: app.v1.KbShare.link:type_name -> app.v1.KbShareLink
-	118, // 75: app.v1.GetKbShareResponse.share:type_name -> app.v1.KbShare
-	118, // 76: app.v1.SetKbPublicationResponse.share:type_name -> app.v1.KbShare
-	11,  // 77: app.v1.CreateKbShareLinkRequest.expiry:type_name -> app.v1.KbShareExpiry
-	118, // 78: app.v1.CreateKbShareLinkResponse.share:type_name -> app.v1.KbShare
-	118, // 79: app.v1.RevokeKbShareLinkResponse.share:type_name -> app.v1.KbShare
-	19,  // 80: app.v1.KbService.GetKbStatus:input_type -> app.v1.GetKbStatusRequest
-	21,  // 81: app.v1.KbService.ListKbDocuments:input_type -> app.v1.ListKbDocumentsRequest
-	23,  // 82: app.v1.KbService.ListKbCollections:input_type -> app.v1.ListKbCollectionsRequest
-	25,  // 83: app.v1.KbService.ListKbPins:input_type -> app.v1.ListKbPinsRequest
-	27,  // 84: app.v1.KbService.ListKbTrash:input_type -> app.v1.ListKbTrashRequest
-	29,  // 85: app.v1.KbService.GetKbDocument:input_type -> app.v1.GetKbDocumentRequest
-	31,  // 86: app.v1.KbService.ListKbVersions:input_type -> app.v1.ListKbVersionsRequest
-	33,  // 87: app.v1.KbService.GetKbVersion:input_type -> app.v1.GetKbVersionRequest
-	35,  // 88: app.v1.KbService.CreateKbDocument:input_type -> app.v1.CreateKbDocumentRequest
-	37,  // 89: app.v1.KbService.EditKbDocument:input_type -> app.v1.EditKbDocumentRequest
-	39,  // 90: app.v1.KbService.RestoreKbVersion:input_type -> app.v1.RestoreKbVersionRequest
-	41,  // 91: app.v1.KbService.MoveKbDocument:input_type -> app.v1.MoveKbDocumentRequest
-	43,  // 92: app.v1.KbService.SetKbDocumentScope:input_type -> app.v1.SetKbDocumentScopeRequest
-	45,  // 93: app.v1.KbService.SetKbDocumentTags:input_type -> app.v1.SetKbDocumentTagsRequest
-	47,  // 94: app.v1.KbService.SuggestKbTags:input_type -> app.v1.SuggestKbTagsRequest
-	119, // 95: app.v1.KbService.GetKbShare:input_type -> app.v1.GetKbShareRequest
-	121, // 96: app.v1.KbService.SetKbPublication:input_type -> app.v1.SetKbPublicationRequest
-	123, // 97: app.v1.KbService.CreateKbShareLink:input_type -> app.v1.CreateKbShareLinkRequest
-	125, // 98: app.v1.KbService.RevokeKbShareLink:input_type -> app.v1.RevokeKbShareLinkRequest
-	49,  // 99: app.v1.KbService.SetKbPinned:input_type -> app.v1.SetKbPinnedRequest
-	51,  // 100: app.v1.KbService.CreateKbCollection:input_type -> app.v1.CreateKbCollectionRequest
-	53,  // 101: app.v1.KbService.MoveKbCollection:input_type -> app.v1.MoveKbCollectionRequest
-	55,  // 102: app.v1.KbService.DeleteKbCollection:input_type -> app.v1.DeleteKbCollectionRequest
-	59,  // 103: app.v1.KbService.TrashKbDocument:input_type -> app.v1.TrashKbDocumentRequest
-	61,  // 104: app.v1.KbService.RestoreKbDocument:input_type -> app.v1.RestoreKbDocumentRequest
-	63,  // 105: app.v1.KbService.PurgeKbDocument:input_type -> app.v1.PurgeKbDocumentRequest
-	57,  // 106: app.v1.KbService.MarkKbDocumentReviewed:input_type -> app.v1.MarkKbDocumentReviewedRequest
-	65,  // 107: app.v1.KbService.SaveKbFromMessage:input_type -> app.v1.SaveKbFromMessageRequest
-	67,  // 108: app.v1.KbService.CreateKbUpload:input_type -> app.v1.CreateKbUploadRequest
-	70,  // 109: app.v1.KbService.GetKbFileUrl:input_type -> app.v1.GetKbFileUrlRequest
-	72,  // 110: app.v1.KbService.GetKbFileText:input_type -> app.v1.GetKbFileTextRequest
-	74,  // 111: app.v1.KbService.SearchKb:input_type -> app.v1.SearchKbRequest
-	78,  // 112: app.v1.KbService.SearchKbByMeaning:input_type -> app.v1.SearchKbByMeaningRequest
-	80,  // 113: app.v1.KbService.SetKbDocumentHiddenFromAI:input_type -> app.v1.SetKbDocumentHiddenFromAIRequest
-	82,  // 114: app.v1.KbService.SetKbCollectionHiddenFromAI:input_type -> app.v1.SetKbCollectionHiddenFromAIRequest
-	85,  // 115: app.v1.KbService.GetKbMemory:input_type -> app.v1.GetKbMemoryRequest
-	87,  // 116: app.v1.KbService.SetKbMemorySettings:input_type -> app.v1.SetKbMemorySettingsRequest
-	89,  // 117: app.v1.KbService.UndoKbMemory:input_type -> app.v1.UndoKbMemoryRequest
-	91,  // 118: app.v1.KbService.ForgetKbMemory:input_type -> app.v1.ForgetKbMemoryRequest
-	93,  // 119: app.v1.KbService.ListKbMemorySyncMachines:input_type -> app.v1.ListKbMemorySyncMachinesRequest
-	99,  // 120: app.v1.KbService.ListKbIntelSources:input_type -> app.v1.ListKbIntelSourcesRequest
-	101, // 121: app.v1.KbService.SetKbIntelSource:input_type -> app.v1.SetKbIntelSourceRequest
-	103, // 122: app.v1.KbService.SetKbIntelReader:input_type -> app.v1.SetKbIntelReaderRequest
-	107, // 123: app.v1.KbService.GetArchSources:input_type -> app.v1.GetArchSourcesRequest
-	109, // 124: app.v1.KbService.AddArchSource:input_type -> app.v1.AddArchSourceRequest
-	111, // 125: app.v1.KbService.OverrideArchSource:input_type -> app.v1.OverrideArchSourceRequest
-	113, // 126: app.v1.KbService.SetArchReader:input_type -> app.v1.SetArchReaderRequest
-	115, // 127: app.v1.KbService.SetArchKeywords:input_type -> app.v1.SetArchKeywordsRequest
-	20,  // 128: app.v1.KbService.GetKbStatus:output_type -> app.v1.GetKbStatusResponse
-	22,  // 129: app.v1.KbService.ListKbDocuments:output_type -> app.v1.ListKbDocumentsResponse
-	24,  // 130: app.v1.KbService.ListKbCollections:output_type -> app.v1.ListKbCollectionsResponse
-	26,  // 131: app.v1.KbService.ListKbPins:output_type -> app.v1.ListKbPinsResponse
-	28,  // 132: app.v1.KbService.ListKbTrash:output_type -> app.v1.ListKbTrashResponse
-	30,  // 133: app.v1.KbService.GetKbDocument:output_type -> app.v1.GetKbDocumentResponse
-	32,  // 134: app.v1.KbService.ListKbVersions:output_type -> app.v1.ListKbVersionsResponse
-	34,  // 135: app.v1.KbService.GetKbVersion:output_type -> app.v1.GetKbVersionResponse
-	36,  // 136: app.v1.KbService.CreateKbDocument:output_type -> app.v1.CreateKbDocumentResponse
-	38,  // 137: app.v1.KbService.EditKbDocument:output_type -> app.v1.EditKbDocumentResponse
-	40,  // 138: app.v1.KbService.RestoreKbVersion:output_type -> app.v1.RestoreKbVersionResponse
-	42,  // 139: app.v1.KbService.MoveKbDocument:output_type -> app.v1.MoveKbDocumentResponse
-	44,  // 140: app.v1.KbService.SetKbDocumentScope:output_type -> app.v1.SetKbDocumentScopeResponse
-	46,  // 141: app.v1.KbService.SetKbDocumentTags:output_type -> app.v1.SetKbDocumentTagsResponse
-	48,  // 142: app.v1.KbService.SuggestKbTags:output_type -> app.v1.SuggestKbTagsResponse
-	120, // 143: app.v1.KbService.GetKbShare:output_type -> app.v1.GetKbShareResponse
-	122, // 144: app.v1.KbService.SetKbPublication:output_type -> app.v1.SetKbPublicationResponse
-	124, // 145: app.v1.KbService.CreateKbShareLink:output_type -> app.v1.CreateKbShareLinkResponse
-	126, // 146: app.v1.KbService.RevokeKbShareLink:output_type -> app.v1.RevokeKbShareLinkResponse
-	50,  // 147: app.v1.KbService.SetKbPinned:output_type -> app.v1.SetKbPinnedResponse
-	52,  // 148: app.v1.KbService.CreateKbCollection:output_type -> app.v1.CreateKbCollectionResponse
-	54,  // 149: app.v1.KbService.MoveKbCollection:output_type -> app.v1.MoveKbCollectionResponse
-	56,  // 150: app.v1.KbService.DeleteKbCollection:output_type -> app.v1.DeleteKbCollectionResponse
-	60,  // 151: app.v1.KbService.TrashKbDocument:output_type -> app.v1.TrashKbDocumentResponse
-	62,  // 152: app.v1.KbService.RestoreKbDocument:output_type -> app.v1.RestoreKbDocumentResponse
-	64,  // 153: app.v1.KbService.PurgeKbDocument:output_type -> app.v1.PurgeKbDocumentResponse
-	58,  // 154: app.v1.KbService.MarkKbDocumentReviewed:output_type -> app.v1.MarkKbDocumentReviewedResponse
-	66,  // 155: app.v1.KbService.SaveKbFromMessage:output_type -> app.v1.SaveKbFromMessageResponse
-	68,  // 156: app.v1.KbService.CreateKbUpload:output_type -> app.v1.CreateKbUploadResponse
-	71,  // 157: app.v1.KbService.GetKbFileUrl:output_type -> app.v1.GetKbFileUrlResponse
-	73,  // 158: app.v1.KbService.GetKbFileText:output_type -> app.v1.GetKbFileTextResponse
-	77,  // 159: app.v1.KbService.SearchKb:output_type -> app.v1.SearchKbResponse
-	79,  // 160: app.v1.KbService.SearchKbByMeaning:output_type -> app.v1.SearchKbByMeaningResponse
-	81,  // 161: app.v1.KbService.SetKbDocumentHiddenFromAI:output_type -> app.v1.SetKbDocumentHiddenFromAIResponse
-	83,  // 162: app.v1.KbService.SetKbCollectionHiddenFromAI:output_type -> app.v1.SetKbCollectionHiddenFromAIResponse
-	86,  // 163: app.v1.KbService.GetKbMemory:output_type -> app.v1.GetKbMemoryResponse
-	88,  // 164: app.v1.KbService.SetKbMemorySettings:output_type -> app.v1.SetKbMemorySettingsResponse
-	90,  // 165: app.v1.KbService.UndoKbMemory:output_type -> app.v1.UndoKbMemoryResponse
-	92,  // 166: app.v1.KbService.ForgetKbMemory:output_type -> app.v1.ForgetKbMemoryResponse
-	95,  // 167: app.v1.KbService.ListKbMemorySyncMachines:output_type -> app.v1.ListKbMemorySyncMachinesResponse
-	100, // 168: app.v1.KbService.ListKbIntelSources:output_type -> app.v1.ListKbIntelSourcesResponse
-	102, // 169: app.v1.KbService.SetKbIntelSource:output_type -> app.v1.SetKbIntelSourceResponse
-	104, // 170: app.v1.KbService.SetKbIntelReader:output_type -> app.v1.SetKbIntelReaderResponse
-	108, // 171: app.v1.KbService.GetArchSources:output_type -> app.v1.GetArchSourcesResponse
-	110, // 172: app.v1.KbService.AddArchSource:output_type -> app.v1.AddArchSourceResponse
-	112, // 173: app.v1.KbService.OverrideArchSource:output_type -> app.v1.OverrideArchSourceResponse
-	114, // 174: app.v1.KbService.SetArchReader:output_type -> app.v1.SetArchReaderResponse
-	116, // 175: app.v1.KbService.SetArchKeywords:output_type -> app.v1.SetArchKeywordsResponse
-	128, // [128:176] is the sub-list for method output_type
-	80,  // [80:128] is the sub-list for method input_type
-	80,  // [80:80] is the sub-list for extension type_name
-	80,  // [80:80] is the sub-list for extension extendee
-	0,   // [0:80] is the sub-list for field type_name
+	1,   // 22: app.v1.SetKbDocumentScopeRequest.scope:type_name -> app.v1.KbScope
+	14,  // 23: app.v1.SetKbDocumentScopeResponse.document:type_name -> app.v1.KbDocument
+	14,  // 24: app.v1.SetKbDocumentTagsResponse.document:type_name -> app.v1.KbDocument
+	14,  // 25: app.v1.MarkKbDocumentReviewedResponse.document:type_name -> app.v1.KbDocument
+	14,  // 26: app.v1.TrashKbDocumentResponse.document:type_name -> app.v1.KbDocument
+	14,  // 27: app.v1.RestoreKbDocumentResponse.document:type_name -> app.v1.KbDocument
+	1,   // 28: app.v1.SaveKbFromMessageRequest.scope:type_name -> app.v1.KbScope
+	14,  // 29: app.v1.SaveKbFromMessageResponse.document:type_name -> app.v1.KbDocument
+	12,  // 30: app.v1.SaveKbFromMessageResponse.file:type_name -> app.v1.KbFile
+	12,  // 31: app.v1.SaveKbFromMessageResponse.duplicates:type_name -> app.v1.KbFile
+	1,   // 32: app.v1.CreateKbUploadRequest.scope:type_name -> app.v1.KbScope
+	14,  // 33: app.v1.UploadKbFileResponse.document:type_name -> app.v1.KbDocument
+	12,  // 34: app.v1.UploadKbFileResponse.file:type_name -> app.v1.KbFile
+	12,  // 35: app.v1.UploadKbFileResponse.duplicates:type_name -> app.v1.KbFile
+	12,  // 36: app.v1.GetKbFileUrlResponse.file:type_name -> app.v1.KbFile
+	13,  // 37: app.v1.GetKbFileTextResponse.state:type_name -> app.v1.KbFileText
+	3,   // 38: app.v1.SearchKbRequest.scope:type_name -> app.v1.KbSearchScope
+	14,  // 39: app.v1.KbSearchHit.document:type_name -> app.v1.KbDocument
+	67,  // 40: app.v1.KbSearchHit.snippet:type_name -> app.v1.KbSnippetPart
+	68,  // 41: app.v1.SearchKbResponse.hits:type_name -> app.v1.KbSearchHit
+	68,  // 42: app.v1.SearchKbResponse.near:type_name -> app.v1.KbSearchHit
+	3,   // 43: app.v1.SearchKbByMeaningRequest.scope:type_name -> app.v1.KbSearchScope
+	4,   // 44: app.v1.SearchKbByMeaningResponse.state:type_name -> app.v1.KbMeaningState
+	68,  // 45: app.v1.SearchKbByMeaningResponse.hits:type_name -> app.v1.KbSearchHit
+	14,  // 46: app.v1.SetKbDocumentHiddenFromAIResponse.document:type_name -> app.v1.KbDocument
+	15,  // 47: app.v1.SetKbCollectionHiddenFromAIResponse.collection:type_name -> app.v1.KbCollection
+	14,  // 48: app.v1.KbMemoryTopic.document:type_name -> app.v1.KbDocument
+	76,  // 49: app.v1.GetKbMemoryResponse.topics:type_name -> app.v1.KbMemoryTopic
+	86,  // 50: app.v1.ListKbMemorySyncMachinesResponse.machines:type_name -> app.v1.KbMemorySyncMachine
+	5,   // 51: app.v1.KbIntelSource.state:type_name -> app.v1.KbIntelSourceState
+	89,  // 52: app.v1.KbIntelSourceList.reader:type_name -> app.v1.KbIntelReader
+	88,  // 53: app.v1.KbIntelSourceList.sources:type_name -> app.v1.KbIntelSource
+	90,  // 54: app.v1.ListKbIntelSourcesResponse.list:type_name -> app.v1.KbIntelSourceList
+	90,  // 55: app.v1.SetKbIntelSourceResponse.list:type_name -> app.v1.KbIntelSourceList
+	90,  // 56: app.v1.SetKbIntelReaderResponse.list:type_name -> app.v1.KbIntelSourceList
+	6,   // 57: app.v1.KbArchSource.kind:type_name -> app.v1.KbArchSourceKind
+	7,   // 58: app.v1.KbArchSource.state:type_name -> app.v1.KbArchSourceState
+	9,   // 59: app.v1.KbArchSource.decided_by:type_name -> app.v1.KbArchDecider
+	8,   // 60: app.v1.KbArchSource.read_state:type_name -> app.v1.KbArchReadState
+	89,  // 61: app.v1.KbArchSourceList.reader:type_name -> app.v1.KbIntelReader
+	89,  // 62: app.v1.KbArchSourceList.intel_reader:type_name -> app.v1.KbIntelReader
+	97,  // 63: app.v1.KbArchSourceList.sources:type_name -> app.v1.KbArchSource
+	98,  // 64: app.v1.GetArchSourcesResponse.list:type_name -> app.v1.KbArchSourceList
+	6,   // 65: app.v1.AddArchSourceRequest.kind:type_name -> app.v1.KbArchSourceKind
+	98,  // 66: app.v1.AddArchSourceResponse.list:type_name -> app.v1.KbArchSourceList
+	10,  // 67: app.v1.OverrideArchSourceRequest.decision:type_name -> app.v1.KbArchDecision
+	98,  // 68: app.v1.OverrideArchSourceResponse.list:type_name -> app.v1.KbArchSourceList
+	98,  // 69: app.v1.SetArchReaderResponse.list:type_name -> app.v1.KbArchSourceList
+	98,  // 70: app.v1.SetArchKeywordsResponse.list:type_name -> app.v1.KbArchSourceList
+	109, // 71: app.v1.KbShare.link:type_name -> app.v1.KbShareLink
+	110, // 72: app.v1.GetKbShareResponse.share:type_name -> app.v1.KbShare
+	110, // 73: app.v1.SetKbPublicationResponse.share:type_name -> app.v1.KbShare
+	11,  // 74: app.v1.CreateKbShareLinkRequest.expiry:type_name -> app.v1.KbShareExpiry
+	110, // 75: app.v1.CreateKbShareLinkResponse.share:type_name -> app.v1.KbShare
+	110, // 76: app.v1.RevokeKbShareLinkResponse.share:type_name -> app.v1.KbShare
+	19,  // 77: app.v1.KbService.GetKbStatus:input_type -> app.v1.GetKbStatusRequest
+	21,  // 78: app.v1.KbService.ListKbDocuments:input_type -> app.v1.ListKbDocumentsRequest
+	23,  // 79: app.v1.KbService.ListKbCollections:input_type -> app.v1.ListKbCollectionsRequest
+	25,  // 80: app.v1.KbService.ListKbPins:input_type -> app.v1.ListKbPinsRequest
+	27,  // 81: app.v1.KbService.ListKbTrash:input_type -> app.v1.ListKbTrashRequest
+	29,  // 82: app.v1.KbService.GetKbDocument:input_type -> app.v1.GetKbDocumentRequest
+	31,  // 83: app.v1.KbService.ListKbVersions:input_type -> app.v1.ListKbVersionsRequest
+	33,  // 84: app.v1.KbService.GetKbVersion:input_type -> app.v1.GetKbVersionRequest
+	35,  // 85: app.v1.KbService.CreateKbDocument:input_type -> app.v1.CreateKbDocumentRequest
+	37,  // 86: app.v1.KbService.EditKbDocument:input_type -> app.v1.EditKbDocumentRequest
+	39,  // 87: app.v1.KbService.RestoreKbVersion:input_type -> app.v1.RestoreKbVersionRequest
+	41,  // 88: app.v1.KbService.SetKbDocumentScope:input_type -> app.v1.SetKbDocumentScopeRequest
+	43,  // 89: app.v1.KbService.SetKbDocumentTags:input_type -> app.v1.SetKbDocumentTagsRequest
+	45,  // 90: app.v1.KbService.SuggestKbTags:input_type -> app.v1.SuggestKbTagsRequest
+	111, // 91: app.v1.KbService.GetKbShare:input_type -> app.v1.GetKbShareRequest
+	113, // 92: app.v1.KbService.SetKbPublication:input_type -> app.v1.SetKbPublicationRequest
+	115, // 93: app.v1.KbService.CreateKbShareLink:input_type -> app.v1.CreateKbShareLinkRequest
+	117, // 94: app.v1.KbService.RevokeKbShareLink:input_type -> app.v1.RevokeKbShareLinkRequest
+	47,  // 95: app.v1.KbService.SetKbPinned:input_type -> app.v1.SetKbPinnedRequest
+	51,  // 96: app.v1.KbService.TrashKbDocument:input_type -> app.v1.TrashKbDocumentRequest
+	53,  // 97: app.v1.KbService.RestoreKbDocument:input_type -> app.v1.RestoreKbDocumentRequest
+	55,  // 98: app.v1.KbService.PurgeKbDocument:input_type -> app.v1.PurgeKbDocumentRequest
+	49,  // 99: app.v1.KbService.MarkKbDocumentReviewed:input_type -> app.v1.MarkKbDocumentReviewedRequest
+	57,  // 100: app.v1.KbService.SaveKbFromMessage:input_type -> app.v1.SaveKbFromMessageRequest
+	59,  // 101: app.v1.KbService.CreateKbUpload:input_type -> app.v1.CreateKbUploadRequest
+	62,  // 102: app.v1.KbService.GetKbFileUrl:input_type -> app.v1.GetKbFileUrlRequest
+	64,  // 103: app.v1.KbService.GetKbFileText:input_type -> app.v1.GetKbFileTextRequest
+	66,  // 104: app.v1.KbService.SearchKb:input_type -> app.v1.SearchKbRequest
+	70,  // 105: app.v1.KbService.SearchKbByMeaning:input_type -> app.v1.SearchKbByMeaningRequest
+	72,  // 106: app.v1.KbService.SetKbDocumentHiddenFromAI:input_type -> app.v1.SetKbDocumentHiddenFromAIRequest
+	74,  // 107: app.v1.KbService.SetKbCollectionHiddenFromAI:input_type -> app.v1.SetKbCollectionHiddenFromAIRequest
+	77,  // 108: app.v1.KbService.GetKbMemory:input_type -> app.v1.GetKbMemoryRequest
+	79,  // 109: app.v1.KbService.SetKbMemorySettings:input_type -> app.v1.SetKbMemorySettingsRequest
+	81,  // 110: app.v1.KbService.UndoKbMemory:input_type -> app.v1.UndoKbMemoryRequest
+	83,  // 111: app.v1.KbService.ForgetKbMemory:input_type -> app.v1.ForgetKbMemoryRequest
+	85,  // 112: app.v1.KbService.ListKbMemorySyncMachines:input_type -> app.v1.ListKbMemorySyncMachinesRequest
+	91,  // 113: app.v1.KbService.ListKbIntelSources:input_type -> app.v1.ListKbIntelSourcesRequest
+	93,  // 114: app.v1.KbService.SetKbIntelSource:input_type -> app.v1.SetKbIntelSourceRequest
+	95,  // 115: app.v1.KbService.SetKbIntelReader:input_type -> app.v1.SetKbIntelReaderRequest
+	99,  // 116: app.v1.KbService.GetArchSources:input_type -> app.v1.GetArchSourcesRequest
+	101, // 117: app.v1.KbService.AddArchSource:input_type -> app.v1.AddArchSourceRequest
+	103, // 118: app.v1.KbService.OverrideArchSource:input_type -> app.v1.OverrideArchSourceRequest
+	105, // 119: app.v1.KbService.SetArchReader:input_type -> app.v1.SetArchReaderRequest
+	107, // 120: app.v1.KbService.SetArchKeywords:input_type -> app.v1.SetArchKeywordsRequest
+	20,  // 121: app.v1.KbService.GetKbStatus:output_type -> app.v1.GetKbStatusResponse
+	22,  // 122: app.v1.KbService.ListKbDocuments:output_type -> app.v1.ListKbDocumentsResponse
+	24,  // 123: app.v1.KbService.ListKbCollections:output_type -> app.v1.ListKbCollectionsResponse
+	26,  // 124: app.v1.KbService.ListKbPins:output_type -> app.v1.ListKbPinsResponse
+	28,  // 125: app.v1.KbService.ListKbTrash:output_type -> app.v1.ListKbTrashResponse
+	30,  // 126: app.v1.KbService.GetKbDocument:output_type -> app.v1.GetKbDocumentResponse
+	32,  // 127: app.v1.KbService.ListKbVersions:output_type -> app.v1.ListKbVersionsResponse
+	34,  // 128: app.v1.KbService.GetKbVersion:output_type -> app.v1.GetKbVersionResponse
+	36,  // 129: app.v1.KbService.CreateKbDocument:output_type -> app.v1.CreateKbDocumentResponse
+	38,  // 130: app.v1.KbService.EditKbDocument:output_type -> app.v1.EditKbDocumentResponse
+	40,  // 131: app.v1.KbService.RestoreKbVersion:output_type -> app.v1.RestoreKbVersionResponse
+	42,  // 132: app.v1.KbService.SetKbDocumentScope:output_type -> app.v1.SetKbDocumentScopeResponse
+	44,  // 133: app.v1.KbService.SetKbDocumentTags:output_type -> app.v1.SetKbDocumentTagsResponse
+	46,  // 134: app.v1.KbService.SuggestKbTags:output_type -> app.v1.SuggestKbTagsResponse
+	112, // 135: app.v1.KbService.GetKbShare:output_type -> app.v1.GetKbShareResponse
+	114, // 136: app.v1.KbService.SetKbPublication:output_type -> app.v1.SetKbPublicationResponse
+	116, // 137: app.v1.KbService.CreateKbShareLink:output_type -> app.v1.CreateKbShareLinkResponse
+	118, // 138: app.v1.KbService.RevokeKbShareLink:output_type -> app.v1.RevokeKbShareLinkResponse
+	48,  // 139: app.v1.KbService.SetKbPinned:output_type -> app.v1.SetKbPinnedResponse
+	52,  // 140: app.v1.KbService.TrashKbDocument:output_type -> app.v1.TrashKbDocumentResponse
+	54,  // 141: app.v1.KbService.RestoreKbDocument:output_type -> app.v1.RestoreKbDocumentResponse
+	56,  // 142: app.v1.KbService.PurgeKbDocument:output_type -> app.v1.PurgeKbDocumentResponse
+	50,  // 143: app.v1.KbService.MarkKbDocumentReviewed:output_type -> app.v1.MarkKbDocumentReviewedResponse
+	58,  // 144: app.v1.KbService.SaveKbFromMessage:output_type -> app.v1.SaveKbFromMessageResponse
+	60,  // 145: app.v1.KbService.CreateKbUpload:output_type -> app.v1.CreateKbUploadResponse
+	63,  // 146: app.v1.KbService.GetKbFileUrl:output_type -> app.v1.GetKbFileUrlResponse
+	65,  // 147: app.v1.KbService.GetKbFileText:output_type -> app.v1.GetKbFileTextResponse
+	69,  // 148: app.v1.KbService.SearchKb:output_type -> app.v1.SearchKbResponse
+	71,  // 149: app.v1.KbService.SearchKbByMeaning:output_type -> app.v1.SearchKbByMeaningResponse
+	73,  // 150: app.v1.KbService.SetKbDocumentHiddenFromAI:output_type -> app.v1.SetKbDocumentHiddenFromAIResponse
+	75,  // 151: app.v1.KbService.SetKbCollectionHiddenFromAI:output_type -> app.v1.SetKbCollectionHiddenFromAIResponse
+	78,  // 152: app.v1.KbService.GetKbMemory:output_type -> app.v1.GetKbMemoryResponse
+	80,  // 153: app.v1.KbService.SetKbMemorySettings:output_type -> app.v1.SetKbMemorySettingsResponse
+	82,  // 154: app.v1.KbService.UndoKbMemory:output_type -> app.v1.UndoKbMemoryResponse
+	84,  // 155: app.v1.KbService.ForgetKbMemory:output_type -> app.v1.ForgetKbMemoryResponse
+	87,  // 156: app.v1.KbService.ListKbMemorySyncMachines:output_type -> app.v1.ListKbMemorySyncMachinesResponse
+	92,  // 157: app.v1.KbService.ListKbIntelSources:output_type -> app.v1.ListKbIntelSourcesResponse
+	94,  // 158: app.v1.KbService.SetKbIntelSource:output_type -> app.v1.SetKbIntelSourceResponse
+	96,  // 159: app.v1.KbService.SetKbIntelReader:output_type -> app.v1.SetKbIntelReaderResponse
+	100, // 160: app.v1.KbService.GetArchSources:output_type -> app.v1.GetArchSourcesResponse
+	102, // 161: app.v1.KbService.AddArchSource:output_type -> app.v1.AddArchSourceResponse
+	104, // 162: app.v1.KbService.OverrideArchSource:output_type -> app.v1.OverrideArchSourceResponse
+	106, // 163: app.v1.KbService.SetArchReader:output_type -> app.v1.SetArchReaderResponse
+	108, // 164: app.v1.KbService.SetArchKeywords:output_type -> app.v1.SetArchKeywordsResponse
+	121, // [121:165] is the sub-list for method output_type
+	77,  // [77:121] is the sub-list for method input_type
+	77,  // [77:77] is the sub-list for extension type_name
+	77,  // [77:77] is the sub-list for extension extendee
+	0,   // [0:77] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_kb_proto_init() }
@@ -8759,14 +8250,14 @@ func file_app_v1_kb_proto_init() {
 	if File_app_v1_kb_proto != nil {
 		return
 	}
-	file_app_v1_kb_proto_msgTypes[75].OneofWrappers = []any{}
+	file_app_v1_kb_proto_msgTypes[67].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_kb_proto_rawDesc), len(file_app_v1_kb_proto_rawDesc)),
 			NumEnums:      12,
-			NumMessages:   116,
+			NumMessages:   108,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

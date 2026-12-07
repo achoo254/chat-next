@@ -107,10 +107,6 @@ func TestWritePermissions(t *testing.T) {
 			_, err := f.svc.EditDocument(ctx, v, id, Edit{BaseVersion: 1, Title: "T", Markdown: "y"}, "")
 			return err
 		},
-		"move": func(v Viewer, id string) error {
-			_, err := f.svc.MoveDocument(ctx, v, id, Placement{SortOrder: 3}, "")
-			return err
-		},
 		"scope": func(v Viewer, id string) error {
 			_, err := f.svc.SetScope(ctx, v, id, ScopeLibrary, "")
 			return err
@@ -168,14 +164,9 @@ func TestWritePermissions(t *testing.T) {
 	isErr(t, err, ErrNotFound, "other restores from trash")
 	isErr(t, f.svc.PurgeFromTrash(ctx, Viewer{f.operator}, public.ID, ""), ErrNotFound, "operator purges")
 	// Collections: only one's own.
-	c, err := f.svc.CreateCollection(ctx, Viewer{f.owner}, NewCollection{Name: "Mine"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = f.svc.MoveDocument(ctx, Viewer{f.other}, f.doc(f.other, "Theirs", "x").ID, Placement{CollectionID: c.ID}, "")
-	isErr(t, err, ErrNotFound, "move into another's collection")
-	_, err = f.svc.CreateCollection(ctx, Viewer{f.other}, NewCollection{Name: "Sub", ParentID: c.ID}, "")
-	isErr(t, err, ErrNotFound, "collection under another's")
+	c := f.inbox(f.owner)
+	_, err = f.svc.SetCollectionHiddenFromAI(ctx, Viewer{f.other}, c.ID, true, "")
+	isErr(t, err, ErrNotFound, "hide another's collection")
 	if cs, err := f.svc.ListCollections(ctx, Viewer{f.other}); err != nil || len(cs) != 0 {
 		t.Fatalf("other's collections: %v %v", cs, err)
 	}

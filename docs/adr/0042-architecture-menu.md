@@ -113,8 +113,8 @@ nguồn thay đổi liên tục nên cần một job tự tìm nguồn mới. Ch
   máy chưa đăng nhập Claude thì bỏ lượt, ghi một dòng log. Bản đã viết mà lưu lỗi (KB đóng ghi, 5xx, mạng) nằm trong `arch-notes.json` (thư
   mục dữ liệu, chỉ chủ đọc) cùng `op_id` và được gửi lại đúng như cũ, không hỏi lại Claude, sau 1, 2, 4… giờ (tối đa 24 giờ); quá 7 ngày thì
   bỏ. `kb_arch_notes_save {machine_id, op_id, week, digest {title, body_md}, notes [{key, title, body_md}]}` (`kb:write`, chỉ máy đọc) ghi
-  thành ghi chú riêng tư do AI viết trong bộ sưu tập «Kiến trúc» của chủ (dùng lại bộ sưu tập cùng tên chủ đã có, không thì tạo; nhớ ở
-  `kb.arch_settings.notes_collection_id`): tóm tắt gắn nhãn `kien-truc-tuan`, một tài liệu mỗi tuần ISO; ghi chú gắn `mau-kien-truc`, một
+  thành ghi chú riêng tư do AI viết của chủ (trước ADR 0044 nằm trong bộ sưu tập «Kiến trúc», nhớ ở
+  `kb.arch_settings.notes_collection_id`; từ ADR 0044 chỉ mang thẻ, cột đó không còn được đọc): tóm tắt gắn nhãn `kien-truc-tuan`, một tài liệu mỗi tuần ISO; ghi chú gắn `mau-kien-truc`, một
   tài liệu mỗi `key`; cùng tuần hay cùng `key` thì thành phiên bản mới của đúng tài liệu đó (`kb.arch_notes`, migration KB `0020`, xoá theo
   tài khoản, khôi phục và có trong `kb/arch.json` của bản xuất). Không bao giờ ghi đè tài liệu chủ đã sửa (phiên bản mới nhất không do AI
   viết: `skipped`, `edited_by_owner`); tài liệu trong thùng rác, ẩn với AI hay chia sẻ, và văn bản chứa bí mật cũng bị bỏ qua. Phiên AI tìm

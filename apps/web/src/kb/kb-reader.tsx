@@ -4,8 +4,8 @@
 // the text, and the place the user stopped kept in this browser. Beside it:
 // who can see it, whether AI may read it and why not, the chat message it was
 // saved from, the documents linking to it and those it links, its tags and
-// its translation. Its owner pins it, moves it, hides it from AI or puts it
-// in the trash; anyone may pin a public document they read. Its owner opens
+// its translation. Its owner pins it, hides it from AI or puts it in the
+// trash; anyone may pin a public document they read. Its owner opens
 // a note or a process in the editor (kb-editor.tsx, loaded only then) and
 // its version history. Anyone who reads a document with text presents it as
 // slides (kb-present.tsx); a stored file is viewed or edited from its card
@@ -16,9 +16,9 @@ import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../components/screen-icons.tsx";
 import { useDialog, useServices } from "../messaging/data/services.tsx";
 import { BackLink, Link, navigate, paths } from "../router.tsx";
-import { kbErrorKind, newOpId, type KbDocument, type KbDocumentView } from "./kb-api.ts";
+import { kbErrorKind, newOpId, type KbCollection, type KbDocument, type KbDocumentView } from "./kb-api.ts";
 import { KEYS, useCollections, useDocument, useDocuments, useKb, usePins } from "./kb-data.ts";
-import { MoveDialog, PopMenu } from "./kb-dialogs.tsx";
+import { PopMenu } from "./kb-dialogs.tsx";
 import { ShareDialog } from "./kb-share-dialog.tsx";
 import { errorText } from "./kb-errors.ts";
 import { KbMarkdown, resolveWikilinks, type MarkdownContext } from "./kb-markdown.tsx";
@@ -240,6 +240,12 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 	);
 }
 
+/** Where a system collection opens: «AI ghi» its section of «Trí nhớ AI», the memory that page. */
+function systemPath(collection: KbCollection): string {
+	return collection.purpose === "ai_inbox" ? kbPaths.aiInbox() : kbPaths.memory();
+}
+
+/** A memory topic or a capture of «AI ghi» shows where it sits; the top of it opens «Trí nhớ AI». */
 function Crumbs({ document: doc }: { document: KbDocument }) {
 	const copy = useKbCopy();
 	const collections = useCollections();
@@ -249,7 +255,7 @@ function Crumbs({ document: doc }: { document: KbDocument }) {
 			{path.map((c, i) => (
 				<span key={c.id}>
 					{i > 0 && " / "}
-					<Link to={kbPaths.collection(c.id)}>{c.name}</Link>
+					{i === 0 ? <Link to={systemPath(c)}>{c.name}</Link> : c.name}
 				</span>
 			))}
 			{path.length > 0 && " / "}
@@ -282,8 +288,8 @@ function reasonText(reason: AiHiddenReason, copy: KbCopy): string {
 	switch (reason.kind) {
 		case "self":
 			return copy.reader.hiddenSelf;
-		case "collection":
-			return copy.reader.hiddenCollection(reason.collection.name);
+		case "system":
+			return copy.reader.hiddenSystem(reason.collection.name);
 		case "chat":
 			return copy.reader.hiddenChat;
 	}
@@ -307,7 +313,7 @@ function AiSection({ view }: { view: KbDocumentView }) {
 				<>
 					<span>{reasonText(reason, copy)}</span>
 					<span className="muted">{copy.reader.hiddenNote}</span>
-					{reason.kind === "collection" && <Link to={kbPaths.collection(reason.collection.id)}>{copy.reader.openCollection(reason.collection.name)}</Link>}
+					{reason.kind === "system" && <Link to={systemPath(reason.collection)}>{copy.reader.openSystem(reason.collection.name)}</Link>}
 				</>
 			)}
 		</section>
@@ -386,7 +392,6 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 	const { api, data } = useKb();
 	const { toasts } = useServices();
 	const pins = usePins();
-	const [moving, setMoving] = useState(false);
 	const doc = view.document;
 	const pinned = pins.status === "ready" && pins.value.some((p) => p.id === doc.id);
 	const failed = (err: unknown) => toasts.show(errorText(kbErrorKind(err), copy));
@@ -435,7 +440,6 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 						<>
 							{item(pinned ? copy.reader.unpin : copy.reader.pin, "pin", () => void pin())}
 							{own && item(copy.editor.history, "refresh", () => navigate(kbPaths.history(doc.id)))}
-							{own && item(copy.reader.move, "forward", () => setMoving(true))}
 							{doc.file === null && item(copy.reader.downloadMd, "arrow-down", () => markdownFile(doc, view.markdown))}
 							{own && item(doc.hiddenFromAi ? copy.reader.show : copy.reader.hide, "eye", () => void hide(!doc.hiddenFromAi))}
 							{own && item(copy.reader.trash, "trash", () => void trash(), true)}
@@ -443,7 +447,6 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 					);
 				}}
 			</PopMenu>
-			{moving && <MoveDialog documentIds={[doc.id]} current={doc.collectionId} onClose={() => setMoving(false)} />}
 		</>
 	);
 }

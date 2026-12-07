@@ -57,8 +57,8 @@ type NewDocument struct {
 	Lang string `json:"lang"`
 	// Scope defaults to personal.
 	Scope Scope `json:"scope"`
-	// CollectionID is a collection of the creator, or empty.
-	CollectionID string `json:"collection_id"`
+	// Tags are kept as SetTags keeps them.
+	Tags []string `json:"tags,omitempty"`
 }
 
 // CreateDocument creates a private document of v with its version 1.
@@ -67,8 +67,7 @@ func (s *Service) CreateDocument(ctx context.Context, v Viewer, in NewDocument, 
 }
 
 // createDocument is CreateDocument; for ai, version 1 is AI-made and the
-// new document must be one AI may read (not in a collection hidden from AI)
-// outside the memory collection.
+// new document must be one AI may read.
 func (s *Service) createDocument(ctx context.Context, v Viewer, in NewDocument, opID string, ai bool) (Document, error) {
 	title, err := checkTitle(in.Title)
 	if err != nil {
@@ -91,6 +90,9 @@ func (s *Service) createDocument(ctx context.Context, v Viewer, in NewDocument, 
 	}
 	checked := in
 	checked.Title = title
+	if checked.Tags, err = normalizeTags(in.Tags); err != nil {
+		return Document{}, err
+	}
 	via := viaEditor
 	if ai {
 		via = viaAI
@@ -99,7 +101,7 @@ func (s *Service) createDocument(ctx context.Context, v Viewer, in NewDocument, 
 		}
 	}
 	return writeOnce(ctx, s, v, opID, "create_document", in, func(tx pgx.Tx) (Document, error) {
-		d, err := s.insertDocument(ctx, tx, v, checked, via)
+		d, err := s.insertDocument(ctx, tx, v, checked, via, "")
 		if err == nil && ai {
 			err = s.aiWritten(ctx, tx, d.ID)
 		}
@@ -114,24 +116,20 @@ const (
 	viaAI = "api"
 )
 
-// insertDocument writes a checked new document of v with its version 1,
-// written via via.
-func (s *Service) insertDocument(ctx context.Context, tx pgx.Tx, v Viewer, in NewDocument, via string) (Document, error) {
-	var collection *string
-	if in.CollectionID != "" {
-		id, err := s.ownCollection(ctx, tx, v, in.CollectionID)
-		if err != nil {
-			return Document{}, err
-		}
-		collection = &id
-	}
+// insertDocument writes a checked new document of v with its version 1 and
+// its normalized tags, written via via, in collection: one of v's system
+// collections (memory, «AI ghi») this package chose, or "" for none.
+func (s *Service) insertDocument(ctx context.Context, tx pgx.Tx, v Viewer, in NewDocument, via, collection string) (Document, error) {
 	id := newUUID()
 	now := s.now()
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO kb.documents (id, tenant_id, owner_id, scope, collection_id, title, kind, lang, created_at, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)`,
-		id, s.tenantID, v.UserID, string(in.Scope), collection, in.Title, in.Kind, in.Lang, now); err != nil {
+		id, s.tenantID, v.UserID, string(in.Scope), nullIfEmpty(collection), in.Title, in.Kind, in.Lang, now); err != nil {
 		return Document{}, fmt.Errorf("kb: create document: %w", err)
+	}
+	if err := insertTags(ctx, tx, id, in.Tags); err != nil {
+		return Document{}, err
 	}
 	if err := insertVersion(ctx, tx, id, 1, in.Title, in.Markdown, v.UserID, via, "", 0, now); err != nil {
 		return Document{}, err
@@ -386,70 +384,6 @@ func (s *Service) newVersion(ctx context.Context, tx pgx.Tx, v Viewer, d Documen
 	return s.reload(ctx, tx, d.ID)
 }
 
-// Placement is where a document or collection goes: into a collection of
-// its owner (empty: the top level) at a sort position.
-type Placement struct {
-	CollectionID string `json:"collection_id"`
-	SortOrder    int    `json:"sort_order"`
-}
-
-// MoveDocument puts v's document into another collection and position. Its
-// scope and whether it is public stay as they are. A move into a collection
-// hidden from AI (by itself or one above it) is logged (EventMoveDocument).
-func (s *Service) MoveDocument(ctx context.Context, v Viewer, id string, p Placement, opID string) (Document, error) {
-	return s.moveDocument(ctx, v, id, p, opID, false)
-}
-
-// moveDocument is MoveDocument; for ai, the document must be one AI may
-// touch and not shared before the move, one AI may touch after it (not
-// into a collection hidden from AI), and outside the memory collection on
-// both sides.
-func (s *Service) moveDocument(ctx context.Context, v Viewer, id string, p Placement, opID string, ai bool) (Document, error) {
-	req := struct {
-		ID string `json:"id"`
-		Placement
-	}{id, p}
-	return writeOnceLogged(ctx, s, v, opID, "move_document", req, func(tx pgx.Tx, rec *recorder) (Document, error) {
-		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
-		if err != nil {
-			return Document{}, err
-		}
-		if ai {
-			if err := s.aiChangeable(ctx, tx, d); err != nil {
-				return Document{}, err
-			}
-			if err := s.aiOutsideMemory(ctx, tx, d.ID); err != nil {
-				return Document{}, err
-			}
-		}
-		var collection *string
-		if p.CollectionID != "" {
-			cid, err := s.ownCollection(ctx, tx, v, p.CollectionID)
-			if err != nil {
-				return Document{}, err
-			}
-			collection = &cid
-			hidden, err := hiddenChain(ctx, tx, cid)
-			if err != nil {
-				return Document{}, err
-			}
-			if hidden {
-				rec.record(Event{Kind: EventMoveDocument, Doc: d.ID, To: cid, At: s.now().Unix()})
-			}
-		}
-		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET collection_id = $2, sort_order = $3, updated_at = $4 WHERE id = $1`,
-			d.ID, collection, p.SortOrder, s.now()); err != nil {
-			return Document{}, fmt.Errorf("kb: move document: %w", err)
-		}
-		if ai {
-			if err := s.aiWritten(ctx, tx, d.ID); err != nil {
-				return Document{}, err
-			}
-		}
-		return s.reload(ctx, tx, d.ID)
-	})
-}
-
 // SetScope moves v's document to the other shelf (personal or library);
 // the only way its scope ever changes.
 func (s *Service) SetScope(ctx context.Context, v Viewer, id string, sc Scope, opID string) (Document, error) {
@@ -499,6 +433,28 @@ func normalizeTags(tags []string) ([]string, error) {
 	return out, nil
 }
 
+// TagOf is name as a tag: whitespace collapsed and cut to MaxTagChars
+// (the rule the removal of collections turned their names into tags by);
+// "" when nothing is left.
+func TagOf(name string) string {
+	t := []rune(strings.Join(strings.Fields(name), " "))
+	if len(t) > MaxTagChars {
+		t = t[:MaxTagChars]
+	}
+	return strings.TrimSpace(string(t))
+}
+
+// insertTags adds the normalized tags of document id.
+func insertTags(ctx context.Context, tx pgx.Tx, id string, tags []string) error {
+	if len(tags) == 0 {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO kb.tags (document_id, tag) SELECT $1, unnest($2::text[])`, id, tags); err != nil {
+		return fmt.Errorf("kb: tags: %w", err)
+	}
+	return nil
+}
+
 // SetTags replaces the tags of v's document.
 func (s *Service) SetTags(ctx context.Context, v Viewer, id string, tags []string, opID string) (Document, error) {
 	return s.setTags(ctx, v, id, tags, opID, false)
@@ -531,8 +487,8 @@ func (s *Service) setTags(ctx context.Context, v Viewer, id string, tags []strin
 		if _, err := tx.Exec(ctx, `DELETE FROM kb.tags WHERE document_id = $1`, d.ID); err != nil {
 			return Document{}, fmt.Errorf("kb: set tags: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO kb.tags (document_id, tag) SELECT $1, unnest($2::text[])`, d.ID, clean); err != nil {
-			return Document{}, fmt.Errorf("kb: set tags: %w", err)
+		if err := insertTags(ctx, tx, d.ID, clean); err != nil {
+			return Document{}, err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET updated_at = $2 WHERE id = $1`, d.ID, s.now()); err != nil {
 			return Document{}, fmt.Errorf("kb: set tags: %w", err)

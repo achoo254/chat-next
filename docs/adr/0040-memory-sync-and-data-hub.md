@@ -13,7 +13,7 @@ trí nhớ, nguồn số liệu, nguồn tình báo); các menu như Kinh doanh 
 
 ## Quyết định
 
-- **Bộ sưu tập Trí nhớ là bản gốc.** File trí nhớ trên máy là bản dựng lại từ nó. Mỗi máy chạy tunelo thu mục mà công cụ AI tự ghi, gửi lên bằng
+- **Bộ sưu tập Trí nhớ là bản gốc** (sau ADR 0044 là cây «Trí nhớ» trong «Trí nhớ AI», vẫn ở bảng `kb.collections`). File trí nhớ trên máy là bản dựng lại từ nó. Mỗi máy chạy tunelo thu mục mà công cụ AI tự ghi, gửi lên bằng
   `kb_remember`, rồi dựng lại file của từng công cụ từ toàn bộ trí nhớ.
 - **Phạm vi chủ đề** bằng nhãn, bên cạnh `chat:N` đã có: `repo:<host/owner/name>` (đúng cho một repo, định danh lấy từ remote của bản clone, chữ
   thường, nên mọi máy gặp nhau) và `machine:<tên>` (đúng cho một máy). Không có nhãn nào là đúng ở mọi nơi. Chủ đề của một chat không có repo hay máy.

@@ -94,7 +94,6 @@ type kbGrant struct {
 	Name    string   `json:"n,omitempty"`
 	Lang    string   `json:"l,omitempty"`
 	Scope   kb.Scope `json:"s,omitempty"`
-	Coll    string   `json:"c,omitempty"`
 	Keep    bool     `json:"d,omitempty"`
 	Hidden  bool     `json:"h,omitempty"`
 	OpID    string   `json:"o,omitempty"`
@@ -191,7 +190,7 @@ func (t *KBTransfers) imageURLs(ctx context.Context, v kb.Viewer, docID string) 
 // an upload URL carrying the request. Without an operation id the server
 // picks one, so a PUT sent again stores the file once.
 func (t *KBTransfers) uploadURL(ctx context.Context, v kb.Viewer, m *appv1.CreateKbUploadRequest) (*appv1.CreateKbUploadResponse, error) {
-	in := kb.NewFile{Name: m.GetName(), Lang: m.GetLang(), Scope: kbScope(m.GetScope()), CollectionID: m.GetCollectionId()}
+	in := kb.NewFile{Name: m.GetName(), Lang: m.GetLang(), Scope: kbScope(m.GetScope())}
 	name, err := kb.CheckUpload(in, m.GetSize(), m.GetOpId())
 	if err != nil {
 		return nil, err
@@ -216,7 +215,7 @@ func (t *KBTransfers) uploadURL(ctx context.Context, v kb.Viewer, m *appv1.Creat
 	expires := t.now().Add(kbUploadTTL).Unix()
 	token := t.sign(kbGrant{
 		Kind: kbGrantUpload, Tenant: t.tenantID, Viewer: v.UserID, Expires: expires,
-		Name: name, Lang: in.Lang, Scope: in.Scope, Coll: in.CollectionID, Keep: m.GetKeepDuplicate(), Hidden: m.GetHiddenFromAi(), OpID: opID,
+		Name: name, Lang: in.Lang, Scope: in.Scope, Keep: m.GetKeepDuplicate(), Hidden: m.GetHiddenFromAi(), OpID: opID,
 		Doc: m.GetDocumentId(), Base: int(m.GetBaseVersion()),
 	})
 	return &appv1.CreateKbUploadResponse{Url: t.origin + KBUploadPrefix + token, ExpiresAt: expires}, nil
@@ -293,7 +292,7 @@ func (t *KBTransfers) serveUpload(w http.ResponseWriter, r *http.Request, token 
 		stored, err = t.kb.UploadVersion(r.Context(), kb.Viewer{UserID: g.Viewer}, kb.FileVersion{DocumentID: g.Doc, BaseVersion: g.Base, Body: r.Body}, g.OpID)
 	} else {
 		stored, err = t.kb.UploadFile(r.Context(), kb.Viewer{UserID: g.Viewer}, kb.NewFile{
-			Name: g.Name, Body: r.Body, Lang: g.Lang, Scope: g.Scope, CollectionID: g.Coll, KeepDuplicate: g.Keep, HiddenFromAI: g.Hidden,
+			Name: g.Name, Body: r.Body, Lang: g.Lang, Scope: g.Scope, KeepDuplicate: g.Keep, HiddenFromAI: g.Hidden,
 		}, g.OpID)
 	}
 	var dup *kb.DuplicateError

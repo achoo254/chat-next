@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // restart is a new process with file storage.
@@ -61,8 +63,8 @@ func (f *fixture) replay(opts ReplayOptions) ReplayReport {
 	return rep
 }
 
-// A restore of schema kb alone brings back what was trashed, purged, moved
-// under a hidden collection, edited while shared and deleted with its
+// A restore of schema kb alone brings back what was trashed, purged, in a
+// collection hidden since, edited while shared and deleted with its
 // account. Until the log is applied the knowledge base serves only owners
 // and takes no write; after it, none of that is open again, the purged
 // file's object is gone again, and the chat's own tables never changed.
@@ -81,7 +83,8 @@ func TestRestoreKnowledgeBaseAloneAndReplay(t *testing.T) {
 	stored := e.mustUpload(me, "purge.md", []byte("# Bỏ hẳn\n"))
 	toPurge := stored.Document
 	e.publish(toPurge.ID)
-	hidden := e.hiddenCollection(e.owner, "Ẩn")
+	hidden := e.subCollection(e.owner, "Ẩn", "")
+	e.place(toHide.ID, hidden.ID)
 	dump := e.dump(tools)
 	objects := e.backupObjects()
 
@@ -99,7 +102,7 @@ func TestRestoreKnowledgeBaseAloneAndReplay(t *testing.T) {
 	if e.count(`SELECT count(*) FROM kb.files WHERE id = $1`, purgedKey) != 0 {
 		t.Fatal("the purged file stayed")
 	}
-	if _, err := e.svc.MoveDocument(ctx, me, toHide.ID, Placement{CollectionID: hidden.ID}, ""); err != nil {
+	if _, err := e.svc.SetCollectionHiddenFromAI(ctx, me, hidden.ID, true, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.svc.EditDocument(ctx, me, edited.ID, Edit{BaseVersion: 1, Title: "Edited", Markdown: "v2 without the secret"}, ""); err != nil {
@@ -165,8 +168,8 @@ func TestRestoreKnowledgeBaseAloneAndReplay(t *testing.T) {
 	if e.count(`SELECT count(*) FROM kb.documents WHERE id = ANY($1::uuid[])`, []string{toPurge.ID, ofGone.ID}) != 0 {
 		t.Fatal("purged or deleted documents came back")
 	}
-	if e.count(`SELECT count(*) FROM kb.documents WHERE id = $1 AND collection_id = $2`, toHide.ID, hidden.ID) != 1 {
-		t.Fatal("the move under the hidden collection was lost")
+	if e.count(`SELECT count(*) FROM kb.documents WHERE id = $1 AND collection_id = $2 AND kb.ai_hidden(id)`, toHide.ID, hidden.ID) != 1 {
+		t.Fatal("hiding the collection was lost")
 	}
 	if _, err := e.svc.CollectObjects(ctx); err != nil {
 		t.Fatal(err)
@@ -458,5 +461,47 @@ func TestDamagedLogAfterRestoreAloneStartsAgain(t *testing.T) {
 	aside, _ := filepath.Glob(filepath.Join(f.logDir, "damaged-*", "*.log"))
 	if len(aside) != 1 {
 		t.Fatalf("the damaged file was not kept: %v", aside)
+	}
+}
+
+// An event about a collection people made, logged before migration 0022
+// removed it, still hides its documents on a replay: the migration kept
+// the collection's id on each of them. A move of a document into a
+// collection that is gone hides the document itself.
+func TestReplayOfAFormerCollection(t *testing.T) {
+	ctx := context.Background()
+	f := open(t)
+	former, other := newUUID(), newUUID()
+	in := f.doc(f.owner, "Was in it", "x")
+	below := f.doc(f.owner, "Was below it", "x")
+	elsewhere := f.doc(f.owner, "Elsewhere", "x")
+	moved := f.doc(f.owner, "Moved", "x")
+	f.exec(`UPDATE kb.documents SET former_collections = jsonb_build_array(jsonb_build_object('id', $2::text, 'name', 'A', 'tag', 'A')) WHERE id = $1`, in.ID, former)
+	f.exec(`UPDATE kb.documents SET former_collections = jsonb_build_array(jsonb_build_object('id', $3::text, 'name', 'B', 'tag', 'B'),
+		jsonb_build_object('id', $2::text, 'name', 'A', 'tag', 'A')) WHERE id = $1`, below.ID, former, other)
+	f.exec(`UPDATE kb.documents SET former_collections = jsonb_build_array(jsonb_build_object('id', $2::text, 'name', 'C', 'tag', 'C')) WHERE id = $1`, elsewhere.ID, newUUID())
+	err := pgx.BeginFunc(ctx, f.st.Pool(), func(tx pgx.Tx) error {
+		rep := ReplayReport{Applied: map[string]int{}}
+		for _, ev := range []Event{
+			{Kind: EventHideCollection, Coll: former, At: testClock.Unix()},
+			{Kind: EventMoveCollection, Coll: other, To: newUUID(), At: testClock.Unix()},
+			{Kind: EventMoveDocument, Doc: moved.ID, To: newUUID(), At: testClock.Unix()},
+		} {
+			if err := applyEvent(ctx, tx, tenant, ev, true, true, &rep); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []Document{in, below, moved} {
+		if f.count(`SELECT count(*) FROM kb.documents WHERE id = $1 AND hidden_from_ai`, d.ID) != 1 {
+			t.Errorf("%s is not hidden", d.Title)
+		}
+	}
+	if f.count(`SELECT count(*) FROM kb.documents WHERE id = $1 AND hidden_from_ai`, elsewhere.ID) != 0 {
+		t.Error("a document of another former collection was hidden")
 	}
 }

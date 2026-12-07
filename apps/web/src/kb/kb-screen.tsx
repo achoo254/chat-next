@@ -1,9 +1,10 @@
-// Knowledge inside Chat (ADR 0035): the user's documents, collections, the
-// Library, uploads and the trash, read and searched on the server, so all of
-// it works with every AI machine off. Wide screens show Knowledge's own
+// Knowledge inside Chat (ADR 0035): the user's documents, found by search
+// and tags, uploads and the trash, read and searched on the server, so all
+// of it works with every AI machine off. Wide screens show Knowledge's own
 // column beside the page ("Gần đây" also keeps its list beside the document
 // being read); phones show one page at a time, with "Gần đây" as the first.
-// «Trí nhớ AI» manages what the AI remembers and the machines syncing it.
+// «Trí nhớ AI» manages what the AI remembers, «AI ghi», what is hidden from
+// AI and the machines syncing the memory.
 // Loaded on demand with its styles; nothing of it ships with the chats.
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useServices } from "../messaging/data/services.tsx";
@@ -11,7 +12,6 @@ import { navigate, paths } from "../router.tsx";
 import { parseKbView, type KbView } from "./kb-paths.ts";
 import { KbError, type KbStatus } from "./kb-api.ts";
 import { kbClient } from "./kb-client.ts";
-import { CollectionPage, CollectionsPage, LibraryPage } from "./kb-collections.tsx";
 import { KbContext, KEYS, kbDataFor } from "./kb-data.ts";
 import { noteKbStatus } from "./kb-gate.ts";
 import { HistoryPage } from "./kb-history.tsx";
@@ -129,15 +129,6 @@ function KbPages({ view }: { view: KbView }) {
 			break;
 		case "pinned":
 			page = <PinnedPage />;
-			break;
-		case "collections":
-			page = <CollectionsPage />;
-			break;
-		case "collection":
-			page = <CollectionPage id={view.id} />;
-			break;
-		case "library":
-			page = <LibraryPage />;
 			break;
 		case "uploads":
 			page = <UploadsPage />;

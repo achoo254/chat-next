@@ -76,7 +76,7 @@ export function UnsentPage() {
 									{copy.drafts.edited(relativeTime(Math.floor(d.updatedAt / 1000), nowSeconds(), copy))}
 								</span>
 							</div>
-							<Link to={d.documentId === "" ? kbPaths.newNote(d.collectionId, d.key) : kbPaths.edit(d.documentId)} className="btn btn-sm btn-primary">
+							<Link to={d.documentId === "" ? kbPaths.newNote(d.key) : kbPaths.edit(d.documentId)} className="btn btn-sm btn-primary">
 								{copy.drafts.open}
 							</Link>
 							<button type="button" className="btn btn-sm" onClick={() => downloadBlob(draftsFile([d], copy.editor.untitled), fileName(d.title, copy.editor.untitled))}>

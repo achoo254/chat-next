@@ -49,7 +49,7 @@ let states: SaveState[];
 function saver(init: Partial<ConstructorParameters<typeof DocumentSaver>[0]> = {}): DocumentSaver {
 	return new DocumentSaver({
 		api: server.api, store, userId: ME, document: doc(1), title: "Tiêu đề", markdown: "a", baseVersion: 1, serverTitle: "Tiêu đề", serverMarkdown: "a",
-		collectionId: "", lang: "vi", onState: (s) => states.push(s), onSaved: () => undefined, draftDelay: 1, sendDelay: 5, retryDelay: 20, ...init,
+		lang: "vi", onState: (s) => states.push(s), onSaved: () => undefined, draftDelay: 1, sendDelay: 5, retryDelay: 20, ...init,
 	});
 }
 

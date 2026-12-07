@@ -40,9 +40,9 @@ interface Opening {
 }
 
 /**
- * The editor of document `id`, or of a new note when id is null (its
- * collection and an unsent draft from the query). It keeps the document it
- * opened: a new note getting its id changes the address, not the editor.
+ * The editor of document `id`, or of a new note when id is null (an unsent
+ * draft from the query). It keeps the document it opened: a new note getting
+ * its id changes the address, not the editor.
  */
 export default function KbEditor({ id }: { id: string | null }) {
 	const [openedId] = useState(id);
@@ -72,7 +72,7 @@ function NewNote() {
 		};
 	}, [selfId, draftKey]);
 	if (opening === null) return <LoadingState />;
-	return <EditorBody opening={opening} collectionId={opening.draft?.collectionId ?? query("c")} />;
+	return <EditorBody opening={opening} />;
 }
 
 function ExistingDocument({ id }: { id: string }) {
@@ -103,7 +103,7 @@ function ExistingDocument({ id }: { id: string }) {
 			</div>
 		);
 	}
-	return <EditorBody opening={{ view: view.value, draft: draft.value }} collectionId={doc.collectionId} />;
+	return <EditorBody opening={{ view: view.value, draft: draft.value }} />;
 }
 
 function statusText(state: SaveState, copy: KbCopy): string {
@@ -124,7 +124,7 @@ function statusText(state: SaveState, copy: KbCopy): string {
 
 type Mode = "rich" | "markdown";
 
-function EditorBody({ opening, collectionId }: { opening: Opening; collectionId: string }) {
+function EditorBody({ opening }: { opening: Opening }) {
 	const copy = useKbCopy();
 	const { api, data, selfId } = useKb();
 	const { toasts } = useServices();
@@ -163,7 +163,6 @@ function EditorBody({ opening, collectionId }: { opening: Opening; collectionId:
 				baseVersion: opening.draft?.baseVersion ?? doc?.version ?? 0,
 				serverTitle: doc?.title ?? "",
 				serverMarkdown: view?.markdown ?? "",
-				collectionId,
 				lang: doc?.lang ?? (copy.locale.startsWith("en") ? "en" : "vi"),
 				draftKey: opening.draft?.key,
 				onState: setSaveState,
@@ -287,7 +286,7 @@ function EditorBody({ opening, collectionId }: { opening: Opening; collectionId:
 		if (theirs === null) return;
 		const mine = text.current;
 		api
-			.createDocument({ title: copy.conflict.copyTitle(mine.title || copy.editor.untitled), markdown: mine.markdown, collectionId, lang: current?.lang ?? "vi", opId: copyOp.current })
+			.createDocument({ title: copy.conflict.copyTitle(mine.title || copy.editor.untitled), markdown: mine.markdown, lang: current?.lang ?? "vi", opId: copyOp.current })
 			.then((made) => {
 				data.reload(KEYS.documents);
 				setCopyId(made.id);

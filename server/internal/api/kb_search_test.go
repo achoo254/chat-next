@@ -51,14 +51,41 @@ func TestKBSearchAndHiddenFromAI(t *testing.T) {
 	}
 	_, err = other.kb.SetKbDocumentHiddenFromAI(ctx, connect.NewRequest(&appv1.SetKbDocumentHiddenFromAIRequest{Id: mine.GetId(), Hidden: false}))
 	kbFails(t, err, connect.CodeNotFound, "kb_not_found", "another user shows a private document")
-	coll, err := owner.kb.CreateKbCollection(ctx, connect.NewRequest(&appv1.CreateKbCollectionRequest{Name: "Riêng"}))
+	// Only the system collections are left (ADR 0044): the owner hides the
+	// memory their AI made from AI.
+	st, err := store.Open(ctx, ke.dbURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	hc, err := owner.kb.SetKbCollectionHiddenFromAI(ctx, connect.NewRequest(&appv1.SetKbCollectionHiddenFromAIRequest{Id: coll.Msg.GetCollection().GetId(), Hidden: true}))
+	defer st.Close()
+	svc, err := kb.New(st.Pool(), tenantID, ke.statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Remember(ctx, kb.Viewer{UserID: owner.userID}, kb.RememberFact{Topic: "Máy", Fact: "Dùng Mac mini."}, ""); err != nil {
+		t.Fatal(err)
+	}
+	colls, err := owner.kb.ListKbCollections(ctx, connect.NewRequest(&appv1.ListKbCollectionsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	memory := ""
+	for _, c := range colls.Msg.GetCollections() {
+		if c.GetPurpose() == kb.MemoryPurpose {
+			memory = c.GetId()
+		} else if c.GetParentId() == "" {
+			t.Errorf("a top-level collection that is not the system's: %v", c)
+		}
+	}
+	if memory == "" {
+		t.Fatalf("collections: %v", colls)
+	}
+	hc, err := owner.kb.SetKbCollectionHiddenFromAI(ctx, connect.NewRequest(&appv1.SetKbCollectionHiddenFromAIRequest{Id: memory, Hidden: true}))
 	if err != nil || !hc.Msg.GetCollection().GetHiddenFromAi() {
 		t.Fatalf("hide collection: %v %v", hc, err)
 	}
+	_, err = other.kb.SetKbCollectionHiddenFromAI(ctx, connect.NewRequest(&appv1.SetKbCollectionHiddenFromAIRequest{Id: memory, Hidden: false}))
+	kbFails(t, err, connect.CodeNotFound, "kb_not_found", "another user shows a collection")
 
 	md := []byte("# Ghi chú\n\nzrpcupload\n")
 	resp, _ := ke.putFile(t, owner, &appv1.CreateKbUploadRequest{Name: "ghi-chu.md", Size: int64(len(md)), HiddenFromAi: true}, md)

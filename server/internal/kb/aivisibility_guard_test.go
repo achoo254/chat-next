@@ -48,7 +48,7 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // it reads nothing back. ArchNotes (the web's list of them) is not here: it
 // reads documents without the hidden-from-AI rule and no AI path calls it.
 var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices",
-	"ListForAI", "CollectionsForAI", "MemoryForAI", "CreateForAI", "EditForAI", "SetTagsForAI", "MoveForAI",
+	"ListForAI", "CollectionsForAI", "MemoryForAI", "CreateForAI", "EditForAI", "SetTagsForAI", "FormerCollectionTag",
 	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status", "CreatedForAI", "EditedForAI",
 	"ReviewMemoryForAI", "ApplyMemoryReview", "CandidatesForAI", "PassagesForAI", "MeaningHitsForAI", "ReportMemorySync",
 	"AddIntel", "ListIntel", "GetIntel", "IntelSourcesForReader", "ReportIntelSources", "ImportIntelSources",

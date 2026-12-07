@@ -81,7 +81,7 @@ const vi: LegalCopy = {
 						"Báo cáo bạn gửi về một tin, một người hoặc một chat.",
 						"Hồ sơ Danh bạ của người bạn nhắn trên Telegram hoặc Zalo (tên, cách xưng hô, vai, ghi chú), bản phân tích của trợ lý trả lời, cài đặt AI và lời dặn cho AI của từng chat.",
 						"Lỗi kỹ thuật của trình duyệt (đã che email), để sửa lỗi; không gắn với tài khoản của bạn.",
-						"Knowledge: tài liệu và mọi phiên bản của chúng, tệp bạn tải lên (cùng chữ trích từ tệp để tìm), bộ sưu tập, thẻ, trí nhớ AI và link chia sẻ bạn tạo.",
+						"Knowledge: tài liệu và mọi phiên bản của chúng, tệp bạn tải lên (cùng chữ trích từ tệp để tìm), thẻ (gồm tên các bộ sưu tập cũ), trí nhớ AI và link chia sẻ bạn tạo.",
 					],
 				},
 				{
@@ -156,7 +156,7 @@ const vi: LegalCopy = {
 						"Máy chủ ghi địa chỉ IP, trình duyệt và thời điểm của mỗi lượt xem; mã trong link được che trước khi ghi.",
 						"Khi bạn mở tệp Office trong Knowledge, trình sửa xử lý tệp ngay trong trình duyệt của bạn; tệp không gửi lên máy chủ của trình sửa.",
 						"Nội dung Knowledge chỉ đi tới AI khi bạn dùng tính năng AI: AI của chính bạn chạy trên máy của bạn, Cố vấn (có thể gửi phần tóm tắt tới dịch vụ AI ở nước ngoài), tìm theo nghĩa (mục AI), trợ lý trả lời, và phân loại tệp khi bạn yêu cầu. Máy chủ không tự chạy AI.",
-						"Tài liệu, bộ sưu tập hay chat bạn ẩn với AI thì không đi tới AI theo đường nào; ẩn không thu hồi được những gì đã gửi trước đó.",
+						"Tài liệu, mục «AI ghi» hay chat bạn ẩn với AI thì không đi tới AI theo đường nào; ẩn không thu hồi được những gì đã gửi trước đó.",
 					],
 				},
 				{
@@ -313,7 +313,7 @@ const en: LegalCopy = {
 						"Reports you send about a message, a person or a chat.",
 						"Contacts profiles of people you message on Telegram or Zalo (name, how to address them, role, notes), the reply assistant's analyses, your AI settings and the AI instructions of each chat.",
 						"Technical errors in the browser (emails masked), to fix bugs; not tied to your account.",
-						"Knowledge: your documents and all their versions, the files you upload (with the text taken from them for search), collections, tags, AI memory and the share links you make.",
+						"Knowledge: your documents and all their versions, the files you upload (with the text taken from them for search), tags (including the names of former collections), AI memory and the share links you make.",
 					],
 				},
 				{
@@ -388,7 +388,7 @@ const en: LegalCopy = {
 						"The server records the IP address, browser and time of each view; the code in the link is masked before it is recorded.",
 						"When you open an Office file in Knowledge, the editor handles the file inside your browser; the file is not sent to the editor's server.",
 						"Knowledge content goes to AI only when you use an AI feature: your own AI running on your machine, the Advisor (which may send a summary to an AI service abroad), search by meaning (see AI), the reply assistant, and file classification when you ask for it. The server does not run AI by itself.",
-						"Documents, collections or chats you hide from AI never reach AI by any path; hiding does not call back what was sent before.",
+						"Documents, the “AI notes” section or chats you hide from AI never reach AI by any path; hiding does not call back what was sent before.",
 					],
 				},
 				{
@@ -540,7 +540,7 @@ const zhCN: LegalCopy = {
 						"你针对某条消息、某个人或某个聊天提交的举报。",
 						"你在 Telegram 或 Zalo 上联系的人的通讯录资料（名称、称呼、角色、备注）、回复助手的分析、你的 AI 设置以及每个聊天给 AI 的说明。",
 						"浏览器中的技术错误（电子邮箱已遮盖），用于修复问题；不与你的账号关联。",
-						"Knowledge：你的文档及其所有版本、你上传的文件（以及为搜索而从文件中提取的文字）、收藏集、标签、AI 记忆和你创建的分享链接。",
+						"Knowledge：你的文档及其所有版本、你上传的文件（以及为搜索而从文件中提取的文字）、标签（包括以前收藏集的名称）、AI 记忆和你创建的分享链接。",
 					],
 				},
 				{
@@ -615,7 +615,7 @@ const zhCN: LegalCopy = {
 						"服务器会记录每次查看的 IP 地址、浏览器和时间；链接中的代码在记录前会被遮盖。",
 						"你在 Knowledge 中打开 Office 文件时，编辑器在你的浏览器内处理该文件；文件不会发送到编辑器的服务器。",
 						"只有在你使用 AI 功能时，Knowledge 内容才会发送给 AI：在你自己机器上运行的你自己的 AI、顾问（可能会把摘要发送到境外的 AI 服务）、按语义搜索（见 AI 一节）、回复助手，以及你要求时的文件分类。服务器不会自行运行 AI。",
-						"你对 AI 隐藏的文档、收藏集或聊天，不会经任何途径发送给 AI；隐藏无法收回此前已发送的内容。",
+						"你对 AI 隐藏的文档、“AI 记录”或聊天，不会经任何途径发送给 AI；隐藏无法收回此前已发送的内容。",
 					],
 				},
 				{

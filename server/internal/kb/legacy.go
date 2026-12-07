@@ -291,8 +291,7 @@ func (s *LegacySnapshot) ID() (string, error) {
 // revokes are revoked.
 type ImportPolicy struct {
 	// OwnerSub is the IdP account that receives the documents of
-	// LegacySystemSub, and the collections of the public Spaces no document
-	// places with another owner.
+	// LegacySystemSub.
 	OwnerSub string `json:"owner_sub"`
 	// KeepPublic are documents the owner approved, one by one, to stay
 	// public although they were hidden.
@@ -673,10 +672,12 @@ func planImport(snap *LegacySnapshot, accounts map[string]int64, pol ImportPolic
 	keepPublic := setOf(pol.KeepPublic)
 	keepLinks := setOf(pol.KeepLinks)
 
-	// Collections: a public Space becomes a collection of each owner who
-	// has a document in it (the owner always), its Collections nested
-	// below; the Collections of a personal Space are its owner's, at the
-	// top level. The first owner keeps the source UUIDs.
+	// Collections: only the memory collections come, at the top level, one
+	// per owner who places documents in its Space (the first owner keeps the
+	// source UUID). People's own collections are no longer made (ADR 0044):
+	// a document in a collection of another kind is tagged with its name,
+	// and a document of a public Space with the Space's name, the nearest
+	// first, as migration 0022 turned existing ones into tags.
 	owners := map[string][]int64{} // Space -> owners placing documents there
 	addOwner := func(space string, o int64) {
 		if !slices.Contains(owners[space], o) {
@@ -703,54 +704,42 @@ func planImport(snap *LegacySnapshot, accounts map[string]int64, pol ImportPolic
 		}
 		addOwner(d.SpaceID, account(d.AuthorID))
 	}
-	spaceCollection := map[[2]string]string{} // (space, owner) -> id
-	collectionOf := map[[2]string]string{}    // (collection, owner) -> id
-	idFor := func(source string, o int64, first int64) string {
-		if o == first {
-			return source
-		}
-		return derivedUUID("collection", source, strconv.FormatInt(o, 10))
-	}
+	spaceTag := map[string]string{} // public Space -> its name as a tag
 	for _, s := range snap.Spaces {
-		os := owners[s.ID]
-		slices.Sort(os)
-		first := os[0]
-		if !s.Personal {
-			first = owner
-		}
 		name, err := collectionName(s.Name, "Space", s.ID)
 		if err != nil {
 			return nil, err
 		}
-		for _, o := range os {
-			key := [2]string{s.ID, strconv.FormatInt(o, 10)}
-			if !s.Personal {
-				id := idFor(s.ID, o, first)
-				spaceCollection[key] = id
-				p.collections = append(p.collections, importCollection{ID: id, Owner: o, Name: name, SortOrder: s.SortOrder, CreatedAt: s.CreatedAt})
-			}
+		if !s.Personal {
+			spaceTag[s.ID] = TagOf(name)
 		}
 	}
+	collectionTag := map[string]string{}   // collection (not memory) -> its name as a tag
+	collectionOf := map[[2]string]string{} // (memory collection, owner) -> id
 	for _, c := range snap.Collections {
 		s := spaces[c.SpaceID]
 		name, err := collectionName(c.Name, "collection", c.ID)
 		if err != nil {
 			return nil, err
 		}
+		if c.Purpose != "memory" {
+			collectionTag[c.ID] = TagOf(name)
+			continue
+		}
 		os := owners[s.ID]
+		slices.Sort(os)
 		first := os[0]
 		if !s.Personal {
 			first = owner
 		}
 		for _, o := range os {
 			ok := strconv.FormatInt(o, 10)
-			id := idFor(c.ID, o, first)
-			collectionOf[[2]string{c.ID, ok}] = id
-			parent := ""
-			if !s.Personal {
-				parent = spaceCollection[[2]string{s.ID, ok}]
+			id := c.ID
+			if o != first {
+				id = derivedUUID("collection", c.ID, ok)
 			}
-			p.collections = append(p.collections, importCollection{ID: id, Owner: o, Name: name, Parent: parent,
+			collectionOf[[2]string{c.ID, ok}] = id
+			p.collections = append(p.collections, importCollection{ID: id, Owner: o, Name: name,
 				Purpose: c.Purpose, SortOrder: c.SortOrder, CreatedAt: c.CreatedAt})
 		}
 	}
@@ -780,14 +769,20 @@ func planImport(snap *LegacySnapshot, accounts map[string]int64, pol ImportPolic
 			return nil, stop("document %s has a title longer than %d characters", d.ID, MaxTitleChars)
 		}
 		collection := ""
+		var placeTags []string
 		if d.CollectionID != "" {
 			c, found := collections[d.CollectionID]
 			if !found || c.SpaceID != d.SpaceID {
 				return nil, stop("document %s is in a collection of another Space", d.ID)
 			}
-			collection = collectionOf[[2]string{d.CollectionID, ok}]
-		} else if !sp.Personal {
-			collection = spaceCollection[[2]string{sp.ID, ok}]
+			if c.Purpose == "memory" {
+				collection = collectionOf[[2]string{d.CollectionID, ok}]
+			} else {
+				placeTags = append(placeTags, collectionTag[d.CollectionID])
+			}
+		}
+		if !sp.Personal && collection == "" {
+			placeTags = append(placeTags, spaceTag[sp.ID])
 		}
 		scope := string(ScopeLibrary)
 		if sp.Personal {
@@ -836,10 +831,19 @@ func planImport(snap *LegacySnapshot, accounts map[string]int64, pol ImportPolic
 			sum.Documents[scope] = map[string]int{}
 		}
 		sum.Documents[scope][state]++
+		seen := map[string]bool{}
 		for _, t := range d.Tags {
 			if t == "" || utf8.RuneCountInString(t) > MaxTagChars {
 				return nil, stop("document %s has a tag out of bounds", d.ID)
 			}
+			seen[strings.ToLower(t)] = true
+			p.tags = append(p.tags, importTag{Document: d.ID, Tag: t})
+		}
+		for _, t := range placeTags {
+			if t == "" || seen[strings.ToLower(t)] || len(seen) >= MaxTags {
+				continue
+			}
+			seen[strings.ToLower(t)] = true
 			p.tags = append(p.tags, importTag{Document: d.ID, Tag: t})
 		}
 	}

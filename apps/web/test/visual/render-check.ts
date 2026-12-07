@@ -137,15 +137,14 @@ export const PAGES: Readonly<Record<string, string>> = {
 	"machine-sidebar-shells": "?at=machine-home&open=sidebar-shells",
 	"machine-sidebar-archived": "?at=machine-home&open=sidebar-archived",
 	"machine-add": "?at=machine-add",
-	// Knowledge: "Gần đây" (phones: its first page), a document, the reason AI cannot read one, search, a
-	// collection, the Library's crystals, uploads, the trash, a document that cannot open, read-only while data
+	// Knowledge: "Gần đây" (phones: its first page), a document, the reason AI cannot read one, search with
+	// its tags, a tag's documents, uploads, the trash, a document that cannot open, read-only while data
 	// moves, and «Lưu vào Knowledge» from a message.
 	kb: "?at=kb",
 	"kb-doc": "?at=kb-doc",
 	"kb-hidden": "?at=kb-hidden",
 	"kb-search": "?at=kb-search&open=kb-search",
-	"kb-collection": "?at=kb-collection",
-	"kb-library": "?at=kb-library",
+	"kb-tag": "?at=kb-tag",
 	"kb-uploads": "?at=kb-uploads",
 	"kb-trash": "?at=kb-trash",
 	"kb-gone": "?at=kb-gone",

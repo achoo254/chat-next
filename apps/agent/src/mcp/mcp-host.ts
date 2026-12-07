@@ -743,8 +743,9 @@ export class McpHost {
 
 	/**
 	 * The card of a Knowledge Base write: what changes, read from the Knowledge Base where the call names only
-	 * ids (the document's title and link, a collection's name, the message saved). Each read waits
-	 * DESCRIBE_WAIT_MS at most; the card then shows the ids. The approval stays bound to the exact call.
+	 * ids (the document's title and link, the message saved), and the tag a new document gets (sent as the
+	 * collection name: people's collections became tags; an old `space` or `collection` value is read as one).
+	 * Each read waits DESCRIBE_WAIT_MS at most; the card then shows the ids. The approval stays bound to the exact call.
 	 */
 	private async describeKbWrite(group: ToolGroup, tool: string, exposed: string, input: Record<string, unknown>): Promise<WriteCard> {
 		const text = (v: unknown) => (typeof v === "string" ? v : "");
@@ -753,16 +754,16 @@ export class McpHost {
 			return { cut, line: body.length > PREVIEW_CHARS ? `${cut}… (${body.length} characters)` : cut };
 		};
 		const quoted = (name: string, fallback: string) => (name !== "" ? `«${name}»` : fallback);
+		const tagged = (tag: string) => (tag !== "" ? `, tagged «${tag}»` : "");
 		switch (tool) {
 			case "save_note": {
 				const title = redact(text(input.title));
-				const slug = text(input.space);
-				const collection = slug === "" ? "" : redact((await this.kbCollectionName(group, slug)) ?? "");
+				const tag = redact(text(input.tag) || text(input.space));
 				const body = excerpt(text(input.markdown));
 				// The note is private, always (kb_save_note in Chat).
 				return {
-					summary: redact(`Save a private note «${title}» to ${slug === "" ? "your Knowledge Base" : `the collection ${quoted(collection, slug)}`}: ${body.line}`),
-					write: { tool: exposed, title, space: slug, collectionId: slug, collectionName: collection, visibility: "private", text: body.cut, textLength: text(input.markdown).length },
+					summary: redact(`Save a private note «${title}» to your Knowledge Base${tagged(tag)}: ${body.line}`),
+					write: { tool: exposed, title, space: "", collectionName: tag, visibility: "private", text: body.cut, textLength: text(input.markdown).length },
 				};
 			}
 			case "update_note": {
@@ -789,22 +790,20 @@ export class McpHost {
 				const seq = typeof input.seq === "number" ? input.seq : Number(input.seq);
 				const chatGroup = toolGroup("chat");
 				const [chat, message] = chatGroup ? await Promise.all([this.chatName(chatGroup, chatId), this.chatMessage(chatGroup, chatId, seq)]) : [undefined, undefined];
-				const slug = text(input.collection);
-				const collection = slug === "" ? "" : redact((await this.kbCollectionName(group, slug)) ?? "");
+				const tag = redact(text(input.tag) || text(input.collection));
 				const body = excerpt(message ?? "");
 				const what = input.file === true ? "the file of a message" : "a message";
 				const from = chat ? `«${chat.title}»` : `chat ${String(input.chat_id)}`;
 				const shelf = text(input.scope) === "library" ? "your Library" : "your Knowledge Base";
 				return {
-					summary: redact(`Save ${what} of ${from} (#${String(input.seq)}) to ${slug === "" ? shelf : `the collection ${quoted(collection, slug)}`}${body.line ? `: ${body.line}` : ""}`),
+					summary: redact(`Save ${what} of ${from} (#${String(input.seq)}) to ${shelf}${tagged(tag)}${body.line ? `: ${body.line}` : ""}`),
 					write: {
 						tool: exposed,
 						chatId: Number.isSafeInteger(chatId) ? BigInt(chatId) : 0n,
 						chatTitle: redact(chat?.title ?? ""),
 						chatMembers: chat?.members ?? 0,
 						title: redact(text(input.title)),
-						collectionId: slug,
-						collectionName: collection,
+						collectionName: tag,
 						visibility: "private",
 						text: body.cut,
 						textLength: (message ?? "").length,
@@ -818,15 +817,6 @@ export class McpHost {
 				return {
 					summary: redact(`Set the tags of ${quoted(doc?.title ?? "", text(input.id))} to ${tags.length === 0 ? "none" : list}${doc ? ` (now: ${doc.tags.join(", ") || "none"})` : ""}`),
 					write: { tool: exposed, title: redact(doc?.title ?? ""), url: doc?.url ?? "", text: list, textLength: tags.length },
-				};
-			}
-			case "move_to_collection": {
-				const doc = await this.kbDocument(group, text(input.id));
-				const slug = text(input.collection);
-				const collection = slug === "" ? "" : redact((await this.kbCollectionName(group, slug)) ?? "");
-				return {
-					summary: redact(`Move ${quoted(doc?.title ?? "", text(input.id))} ${slug === "" ? "out of its collection" : `to the collection ${quoted(collection, slug)}`}`),
-					write: { tool: exposed, title: redact(doc?.title ?? ""), url: doc?.url ?? "", collectionId: slug, collectionName: collection },
 				};
 			}
 			case "memory_apply": {
@@ -855,15 +845,6 @@ export class McpHost {
 		if (typeof answer?.title !== "string") return undefined;
 		const tags = Array.isArray(answer.tags) ? answer.tags.filter((t): t is string => typeof t === "string") : [];
 		return { title: answer.title, url: typeof answer.url === "string" ? answer.url : "", tags };
-	}
-
-	/** The name of a Knowledge Base collection (its slug); undefined when it does not say in time. */
-	private async kbCollectionName(group: ToolGroup, slug: string): Promise<string | undefined> {
-		const answer = (await this.readForCard(group, "list_spaces", {})) as { spaces?: unknown } | undefined;
-		const spaces = Array.isArray(answer?.spaces) ? (answer.spaces as { slug?: unknown; name_vi?: unknown; name_en?: unknown }[]) : [];
-		const space = spaces.find((s) => s.slug === slug);
-		const name = typeof space?.name_vi === "string" && space.name_vi !== "" ? space.name_vi : space?.name_en;
-		return typeof name === "string" && name !== "" ? name : undefined;
 	}
 
 	/** The text of message `seq` of a chat (a file's name when it has no text); undefined when Chat does not say in time. */

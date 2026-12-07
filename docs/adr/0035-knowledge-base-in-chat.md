@@ -1,7 +1,8 @@
 # ADR 0035: Knowledge Base nằm trong Chat
 
 Trạng thái: **đã chấp nhận** (01/12/2026). Plan: `plans/dattqh/261130-1433-kb-into-chat/` của workspace `hoandat-app`, kết quả thử ở
-`research/` của plan đó. Có một ngoại lệ cho [ADR 0001](./0001-id-scheme.md) (UUID) và một quy tắc mới cho việc xoá tệp đã lưu.
+`research/` của plan đó. Thay một phần bởi [ADR 0044](./0044-intel-bot-and-lean-knowledge.md) (07/12/2026): người dùng không còn tạo bộ sưu
+tập; tên các bộ cũ thành thẻ, chỉ còn cây «Trí nhớ» và «AI ghi» của hệ thống. Có một ngoại lệ cho [ADR 0001](./0001-id-scheme.md) (UUID) và một quy tắc mới cho việc xoá tệp đã lưu.
 
 ## Bối cảnh
 
@@ -18,7 +19,7 @@ phải chuyển dữ liệu hoặc làm hỏng client.
   dùng được. ID của Chat không lộ trong địa chỉ KB.
 - **Một lớp kiểm quyền** cho RPC, MCP, tìm kiếm, tệp và trang chia sẻ. Chỉ chủ tài liệu và AI của họ đọc được bài chưa chia sẻ; **người vận hành
   không có ngoại lệ**. Nhóm `personal | library` là trường riêng, độc lập với công khai và bộ sưu tập; chỉ chủ tài liệu đổi được.
-- **«Ẩn với AI»** áp dụng khi bài, bộ sưu tập (kể cả cấp trên) hoặc chat nguồn bị ẩn. Thiếu dữ liệu thì coi là ẩn. Kiểm lại ngay trước mỗi lần gửi
+- **«Ẩn với AI»** áp dụng khi bài, bộ sưu tập (kể cả cấp trên; từ ADR 0044 chỉ còn bộ của hệ thống) hoặc chat nguồn bị ẩn. Thiếu dữ liệu thì coi là ẩn. Kiểm lại ngay trước mỗi lần gửi
   cho AI hoặc Jev. Bình luận, ghi chú, sheet và slide ẩn, và chữ đã xoá trong tệp Office không bao giờ vào chữ đã trích.
 - **Kho tệp:** `media.Objects` với tiền tố `kb/`, ghi dòng `pending` trước khi tạo object rồi mới chuyển `ready`. Bản lưu từ tin nhắn là bản riêng,
   vẫn còn khi tin bị xoá; sao chép giữ khoá `FOR SHARE`. **Mọi việc xoá object đã lưu, của Chat hay KB, phải đi qua `media.WhileRemovalAllowed`**

@@ -197,7 +197,7 @@ describe("Knowledge Base sources", () => {
 	});
 
 	it("shows no chips for another tool or an answer without documents", () => {
-		card(run("mcp__tunelo__kb_list_spaces", "{}", JSON.stringify({ results: [{ title: "A", url: `${ORIGIN}/kb/c/a` }] })));
+		card(run("mcp__tunelo__chat_search", "{}", JSON.stringify({ results: [{ title: "A", url: `${ORIGIN}/kb/d/a` }] })));
 		expect(screen.queryByRole("list", { name: "Nguồn từ Knowledge Base" })).toBeNull();
 	});
 });
@@ -210,17 +210,19 @@ describe("the approval card of a Knowledge Base note", () => {
 		expect(writeWords(viMachines, note(), "").summary).toBe("Lưu ghi chú riêng tư «Deploy .65» vào Knowledge Base của bạn");
 		expect(writeWords(enMachines, note(), "").summary).toBe("Save a private note «Deploy .65» to your Knowledge Base");
 		expect(writeWords(zhCNMachines, note(), "").summary).toBe("将私人笔记「Deploy .65」保存到你的 Knowledge Base");
-		// A collection the machine named.
-		expect(writeWords(viMachines, note({ space: "c-1", collectionId: "c-1", collectionName: "Vận hành" }), "").summary).toBe("Lưu ghi chú riêng tư «Deploy .65» vào Vận hành");
-		expect(writeWords(viMachines, note({ space: "ha-tang" }), "").summary).toBe("Lưu ghi chú riêng tư «Deploy .65» vào ha-tang");
-		expect(writeWords(enMachines, note({ space: "ha-tang", visibility: "" }), "").summary).toBe("Save a note «Deploy .65» to ha-tang");
+		// The tag the note gets (sent as the collection name: collections became tags).
+		expect(writeWords(viMachines, note({ collectionName: "Vận hành" }), "").summary).toBe("Lưu ghi chú riêng tư «Deploy .65» vào Knowledge Base của bạn, gắn thẻ «Vận hành»");
+		expect(writeWords(zhCNMachines, note({ collectionName: "运维" }), "").summary).toBe("将私人笔记「Deploy .65」保存到你的 Knowledge Base，标签「运维」");
+		// An older machine's Space slug reads as the tag it asked for.
+		expect(writeWords(viMachines, note({ space: "ha-tang" }), "").summary).toBe("Lưu ghi chú riêng tư «Deploy .65» vào Knowledge Base của bạn, gắn thẻ «ha-tang»");
+		expect(writeWords(enMachines, note({ space: "ha-tang", visibility: "" }), "").summary).toBe("Save a note «Deploy .65» to your Knowledge Base, tagged «ha-tang»");
 	});
 
-	it("shows title, collection, who reads it and the start of the text with its full length", () => {
+	it("shows title, tag, who reads it and the start of the text with its full length", () => {
 		render(
 			<I18nProvider>
 				<ApprovalCard
-					approval={create(ApprovalItemSchema, { toolId: "t", kind: ToolKind.MCP, name: "mcp__tunelo__kb_save_note", input: "{}", summary: "Save note", reason: "It acts as you", state: PromptState.PENDING, write: note({ text: "Các bước", textLength: 2400 }) })}
+					approval={create(ApprovalItemSchema, { toolId: "t", kind: ToolKind.MCP, name: "mcp__tunelo__kb_save_note", input: "{}", summary: "Save note", reason: "It acts as you", state: PromptState.PENDING, write: note({ text: "Các bước", textLength: 2400, collectionName: "Vận hành" }) })}
 					ai="Claude"
 					sessionAllow={false}
 					onDecide={async () => undefined}
@@ -228,8 +230,9 @@ describe("the approval card of a Knowledge Base note", () => {
 			</I18nProvider>,
 		);
 		expect(screen.getByText("Deploy .65")).toBeTruthy();
-		expect(screen.getByText("Knowledge Base của bạn")).toBeTruthy();
-		expect(screen.getByText("Bộ sưu tập")).toBeTruthy();
+		expect(screen.getByText("Thẻ")).toBeTruthy();
+		expect(screen.getByText("Vận hành")).toBeTruthy();
+		expect(screen.queryByText("Bộ sưu tập")).toBeNull();
 		expect(screen.getByText("Riêng tư — chỉ bạn đọc được")).toBeTruthy();
 		expect(screen.getByText("Các bước… (2400 ký tự)")).toBeTruthy();
 		expect(screen.queryByText("Save note")).toBeNull();
@@ -265,8 +268,6 @@ describe("the approval card of another Knowledge Base change", () => {
 			reason: "Thao tác này thay đổi Knowledge Base của bạn: tunelo hỏi bạn mỗi lần, ở mọi chế độ của phiên.",
 		});
 		expect(writeWords(viMachines, change("kb_set_tags"), "", JSON.stringify({ id: D1, tags: [] })).summary).toBe("Bỏ hết thẻ của «Deploy notes»");
-		expect(writeWords(enMachines, change("kb_move_to_collection", { collectionId: "c-1", collectionName: "Operations" }), "").summary).toBe("Move «Deploy notes» to the collection «Operations»");
-		expect(writeWords(viMachines, change("kb_move_to_collection"), "").summary).toBe("Đưa «Deploy notes» ra khỏi bộ sưu tập");
 		expect(writeWords(viMachines, change("kb_trash"), "").summary).toBe("Bỏ «Deploy notes» vào thùng rác (khôi phục được trong 30 ngày)");
 		expect(writeWords(zhCNMachines, change("kb_restore"), "").summary).toBe("从回收站恢复「Deploy notes」");
 		// A document the machine could not name: the id of the call.
@@ -274,6 +275,8 @@ describe("the approval card of another Knowledge Base change", () => {
 		const message = create(ApprovalWriteSchema, { tool: "kb_save_message", chatId: 7n, chatTitle: "Team", text: "Biên bản họp", textLength: 12 });
 		expect(writeWords(viMachines, message, "", JSON.stringify({ chat_id: 7, seq: 42 })).summary).toBe("Lưu tin #42 trong «Team» vào Knowledge Base của bạn");
 		expect(writeWords(enMachines, message, "", JSON.stringify({ chat_id: 7, seq: 42, file: true, scope: "library" })).summary).toBe("Save the file of message #42 in «Team» to the Library");
+		const tagged = create(ApprovalWriteSchema, { tool: "kb_save_message", chatId: 7n, chatTitle: "Team", collectionName: "Họp" });
+		expect(writeWords(viMachines, tagged, "", JSON.stringify({ chat_id: 7, seq: 42, tag: "Họp" })).summary).toBe("Lưu tin #42 trong «Team» vào Knowledge Base của bạn, gắn thẻ «Họp»");
 	});
 
 	it("shows the document with a link into the app and the new tags, and is never allowed for the session", () => {

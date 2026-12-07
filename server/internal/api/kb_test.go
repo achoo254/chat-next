@@ -216,20 +216,7 @@ func TestKBRights(t *testing.T) {
 		t.Fatalf("guest: %v", err)
 	}
 
-	// The owner's own shelves, collections, tags and trash.
-	coll, err := owner.kb.CreateKbCollection(ctx, connect.NewRequest(&appv1.CreateKbCollectionRequest{Name: "Nhà cửa"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	sub, err := owner.kb.CreateKbCollection(ctx, connect.NewRequest(&appv1.CreateKbCollectionRequest{Name: "Bếp", ParentId: coll.Msg.GetCollection().GetId()}))
-	if err != nil || sub.Msg.GetCollection().GetParentId() != coll.Msg.GetCollection().GetId() {
-		t.Fatalf("nested collection: %v %v", sub, err)
-	}
-	moved, err := owner.kb.MoveKbDocument(ctx, connect.NewRequest(&appv1.MoveKbDocumentRequest{Id: doc.GetId(), CollectionId: sub.Msg.GetCollection().GetId(), SortOrder: 3}))
-	if err != nil || moved.Msg.GetDocument().GetCollectionId() != sub.Msg.GetCollection().GetId() || moved.Msg.GetDocument().GetSortOrder() != 3 ||
-		moved.Msg.GetDocument().GetScope() != appv1.KbScope_KB_SCOPE_PERSONAL {
-		t.Fatalf("move: %v %v", moved, err)
-	}
+	// The owner's own shelves, tags and trash.
 	if _, err := owner.kb.SetKbDocumentScope(ctx, connect.NewRequest(&appv1.SetKbDocumentScopeRequest{Id: doc.GetId(), Scope: appv1.KbScope_KB_SCOPE_LIBRARY})); err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +363,7 @@ func TestKBSwitchRefusesWrites(t *testing.T) {
 		if _, err := owner.kb.ListKbDocuments(ctx, connect.NewRequest(&appv1.ListKbDocumentsRequest{})); err != nil {
 			t.Fatalf("read in chat-read: %v", err)
 		}
-		_, err = owner.kb.CreateKbCollection(ctx, connect.NewRequest(&appv1.CreateKbCollectionRequest{Name: "x"}))
+		_, err = owner.kb.CreateKbDocument(ctx, connect.NewRequest(&appv1.CreateKbDocumentRequest{Title: "x", Kind: appv1.KbDocumentKind_KB_DOCUMENT_KIND_NOTE, Lang: "vi"}))
 		kbFails(t, err, connect.CodeFailedPrecondition, "kb_closed", "write in chat-read")
 	})
 	t.Run("frozen", func(t *testing.T) {

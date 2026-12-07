@@ -62,7 +62,6 @@ var kbErrorCodes = []struct {
 	{kb.ErrForbidden, connect.CodePermissionDenied, "kb_forbidden"},
 	{kb.ErrOpReused, connect.CodeInvalidArgument, "kb_op_reused"},
 	{kb.ErrInvalid, connect.CodeInvalidArgument, "kb_invalid"},
-	{kb.ErrNotEmpty, connect.CodeFailedPrecondition, "kb_collection_not_empty"},
 	{kb.ErrCaptureCap, connect.CodeResourceExhausted, "kb_capture_cap"},
 	{kb.ErrCaptureOff, connect.CodeFailedPrecondition, "kb_capture_off"},
 	{kb.ErrFilesOff, connect.CodeFailedPrecondition, "kb_files_off"},
@@ -364,7 +363,7 @@ func (s *kbService) CreateKbDocument(ctx context.Context, req *connect.Request[a
 	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.CreateKbDocumentRequest) (*appv1.CreateKbDocumentResponse, error) {
 		d, err := s.kb.CreateDocument(ctx, v, kb.NewDocument{
 			Title: m.GetTitle(), Markdown: m.GetMarkdown(), Kind: kbKindName(m.GetKind()), Lang: m.GetLang(),
-			Scope: kbScope(m.GetScope()), CollectionID: m.GetCollectionId(),
+			Scope: kbScope(m.GetScope()),
 		}, m.GetOpId())
 		if err != nil {
 			return nil, err
@@ -392,16 +391,6 @@ func (s *kbService) RestoreKbVersion(ctx context.Context, req *connect.Request[a
 			return nil, err
 		}
 		return &appv1.RestoreKbVersionResponse{Document: kbDocumentMessage(d)}, nil
-	})
-}
-
-func (s *kbService) MoveKbDocument(ctx context.Context, req *connect.Request[appv1.MoveKbDocumentRequest]) (*connect.Response[appv1.MoveKbDocumentResponse], error) {
-	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.MoveKbDocumentRequest) (*appv1.MoveKbDocumentResponse, error) {
-		d, err := s.kb.MoveDocument(ctx, v, m.GetId(), kb.Placement{CollectionID: m.GetCollectionId(), SortOrder: int(m.GetSortOrder())}, m.GetOpId())
-		if err != nil {
-			return nil, err
-		}
-		return &appv1.MoveKbDocumentResponse{Document: kbDocumentMessage(d)}, nil
 	})
 }
 
@@ -441,35 +430,6 @@ func (s *kbService) SetKbPinned(ctx context.Context, req *connect.Request[appv1.
 			return nil, err
 		}
 		return &appv1.SetKbPinnedResponse{}, nil
-	})
-}
-
-func (s *kbService) CreateKbCollection(ctx context.Context, req *connect.Request[appv1.CreateKbCollectionRequest]) (*connect.Response[appv1.CreateKbCollectionResponse], error) {
-	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.CreateKbCollectionRequest) (*appv1.CreateKbCollectionResponse, error) {
-		c, err := s.kb.CreateCollection(ctx, v, kb.NewCollection{Name: m.GetName(), ParentID: m.GetParentId(), SortOrder: int(m.GetSortOrder())}, m.GetOpId())
-		if err != nil {
-			return nil, err
-		}
-		return &appv1.CreateKbCollectionResponse{Collection: kbCollectionMessage(c)}, nil
-	})
-}
-
-func (s *kbService) MoveKbCollection(ctx context.Context, req *connect.Request[appv1.MoveKbCollectionRequest]) (*connect.Response[appv1.MoveKbCollectionResponse], error) {
-	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.MoveKbCollectionRequest) (*appv1.MoveKbCollectionResponse, error) {
-		c, err := s.kb.MoveCollection(ctx, v, m.GetId(), kb.Placement{CollectionID: m.GetParentId(), SortOrder: int(m.GetSortOrder())}, m.GetOpId())
-		if err != nil {
-			return nil, err
-		}
-		return &appv1.MoveKbCollectionResponse{Collection: kbCollectionMessage(c)}, nil
-	})
-}
-
-func (s *kbService) DeleteKbCollection(ctx context.Context, req *connect.Request[appv1.DeleteKbCollectionRequest]) (*connect.Response[appv1.DeleteKbCollectionResponse], error) {
-	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.DeleteKbCollectionRequest) (*appv1.DeleteKbCollectionResponse, error) {
-		if err := s.kb.DeleteCollection(ctx, v, m.GetId(), m.GetOpId()); err != nil {
-			return nil, err
-		}
-		return &appv1.DeleteKbCollectionResponse{}, nil
 	})
 }
 
@@ -516,7 +476,7 @@ func (s *kbService) SaveKbFromMessage(ctx context.Context, req *connect.Request[
 	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.SaveKbFromMessageRequest) (*appv1.SaveKbFromMessageResponse, error) {
 		saved, err := s.kb.SaveFromMessage(ctx, v, kb.SaveMessage{
 			ChatID: m.GetChatId(), Seq: m.GetSeq(), File: m.GetFile(), Title: m.GetTitle(), Lang: m.GetLang(),
-			Scope: kbScope(m.GetScope()), CollectionID: m.GetCollectionId(), KeepDuplicate: m.GetKeepDuplicate(),
+			Scope: kbScope(m.GetScope()), KeepDuplicate: m.GetKeepDuplicate(),
 		}, m.GetOpId())
 		var dup *kb.DuplicateError
 		if errors.As(err, &dup) {

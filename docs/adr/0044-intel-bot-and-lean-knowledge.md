@@ -61,3 +61,16 @@ sửa tin) để thay.
   đánh `reserved`), gói đọc bảng tính và thư viện Excel. Nút «Dùng làm nguồn cho bảng…» ở panel thông tin nhóm mở hộp thoại chọn bảng, bộ lọc
   (bot, người gửi, từ khoá) và số ngày đọc lại; tab «Nguồn» chỉ liệt kê nguồn chat với trạng thái, tạm dừng và gỡ. Sửa tay con số đã đọc
   (`point_edits`) giữ nguyên.
+- 07/12/2026 (phần server, chưa lên prod; giao diện web và agent làm tiếp): bỏ bộ sưu tập người dùng tạo. Migration KB `0022` (bộ migration
+  riêng của `kb`, không phải `server/migrations`): bộ sưu tập là của người dùng khi nó và mọi bộ cấp trên đều không có `purpose`. Với mỗi bài
+  trong một bộ như vậy, tên bộ đó và mọi bộ cấp trên thành thẻ theo cách chuẩn hoá thẻ (gộp khoảng trắng, tối đa 64 ký tự, bỏ thẻ trùng không
+  phân biệt hoa thường), bộ gần nhất trước; quá 32 thẻ thì bỏ các tên xa nhất (báo bằng NOTICE). Bộ hoặc bộ cấp trên ẩn với AI thì bài được ẩn.
+  Cột mới `kb.documents.former_collections` giữ id, tên và thẻ của các bộ đó, để nhật ký riêng tư phát lại sau khi khôi phục vẫn tìm ra bài, và
+  công cụ AI còn gửi id bộ cũ vẫn đổi được ra thẻ. Bài ra khỏi bộ, dòng tìm kiếm đánh dấu cũ để dựng lại; `arch_settings.notes_collection_id`
+  về rỗng; bộ hệ thống nằm dưới bộ người dùng được đưa lên cấp cao nhất; xoá bộ người dùng tạo; thêm ràng buộc bộ cấp cao nhất phải có
+  `purpose`. Migration tự kiểm số bài không đổi, không bài nào trỏ tới bộ đã xoá và số bài ẩn với AI không giảm, sai thì rollback. Down chỉ bỏ
+  ràng buộc, không dựng lại dữ liệu. Gỡ RPC `CreateKbCollection`, `MoveKbCollection`, `DeleteKbCollection`, `MoveKbDocument` và trường
+  `collection_id` của lệnh tạo bài, lưu từ tin nhắn, tải tệp (số hiệu và tên đánh `reserved`); `ListKbCollections` chỉ trả bộ hệ thống;
+  `SetKbCollectionHiddenFromAI` giữ cho bộ hệ thống (công tắc «AI ghi» dừng việc thu). MCP bỏ `kb_list_spaces`, `kb_move_to_collection`;
+  tham số `collection`/`space` cũ vẫn nhận và được đọc như thẻ (id bộ cũ đổi ra thẻ của nó). Ghi chú kiến trúc và bài phân tích số liệu chỉ
+  mang thẻ. Bộ nhập dữ liệu KB cũ chỉ còn tạo bộ «Trí nhớ», tên Space công khai và bộ sưu tập thành thẻ.

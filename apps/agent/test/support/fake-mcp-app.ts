@@ -205,18 +205,17 @@ function buildServer(app: FakeMcpApp, bearer: string): McpServer {
   };
   server.registerTool(
     "kb_search",
-    { description: "Search the knowledge base.", inputSchema: z.object({ query: z.string(), scope: z.string().optional(), space: z.string().optional(), limit: z.number().optional() }) },
+    { description: "Search the knowledge base.", inputSchema: z.object({ query: z.string(), scope: z.string().optional(), tag: z.string().optional(), limit: z.number().optional() }) },
     run("kb_search", (args) => ({ query: args.query, results: [doc] })),
   );
   server.registerTool("kb_get_document", { description: "One document.", inputSchema: z.object({ id: z.string() }) }, run("kb_get_document", () => ({ ...doc, markdown: "# Deploy" })));
-  server.registerTool("kb_list_spaces", { description: "Collections." }, run("kb_list_spaces", () => ({ spaces: [{ slug: "c-ops", name_vi: "Vận hành", name_en: "Operations", url: "https://chat.example/kb/c/c-ops" }] })));
   server.registerTool("kb_recent", { description: "Recent documents.", inputSchema: z.object({ limit: z.number().optional() }) }, run("kb_recent", () => ({ documents: [doc] })));
   server.registerTool("kb_memory_index", { description: "Memory topics.", inputSchema: z.object({ chat_id: z.number().optional() }) }, run("kb_memory_index", () => ({ paused: false, topics: [], text: "" })));
   server.registerTool(
     "kb_save_note",
     {
       description: "Save a private note, in two calls.",
-      inputSchema: z.object({ title: z.string(), markdown: z.string(), space: z.string().optional(), lang: z.string().optional(), confirm_token: z.string().optional(), ...opId }),
+      inputSchema: z.object({ title: z.string(), markdown: z.string(), tag: z.string().optional(), space: z.string().optional(), lang: z.string().optional(), confirm_token: z.string().optional(), ...opId }),
     },
     kbWrite("kb_save_note", (args) =>
       args.confirm_token

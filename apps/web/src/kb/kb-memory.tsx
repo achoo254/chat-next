@@ -9,7 +9,8 @@
 // says how to start it, and its undo link (?undo=<token>&review=1) takes the
 // whole batch back. Each topic names where it is true (everywhere, one
 // repository, one machine, one chat, ADR 0040) and the list filters by it.
-// Under the topics, «Máy đồng bộ trí nhớ» lists the machines syncing it
+// Under the topics: «AI ghi» with its on/off switch and «Tài liệu ẩn với AI»
+// (kb-memory-inbox.tsx), then «Máy đồng bộ trí nhớ», the machines syncing it
 // (kb-memory-machines.tsx).
 import { useEffect, useId, useState } from "react";
 import { useServices } from "../messaging/data/services.tsx";
@@ -22,6 +23,7 @@ import { PageHead } from "./kb-page-head.tsx";
 import { kbPaths } from "./kb-paths.ts";
 import { nowSeconds, relativeTime, titleOf } from "./kb-model.ts";
 import { ErrorState, LoadingState } from "./kb-states.tsx";
+import { AiInbox, HiddenFromAi } from "./kb-memory-inbox.tsx";
 import { MemoryMachines } from "./kb-memory-machines.tsx";
 import { ALL_SCOPES, GENERAL_SCOPE, matchesScope, scopeOf, scopeOptions, shortRepo, type MemoryScope, type ScopeFilter } from "./kb-memory-scope.ts";
 import type { KbCopy } from "./copy-vi.ts";
@@ -183,6 +185,8 @@ export function MemoryPage() {
 					)}
 				</>
 			)}
+			<AiInbox />
+			<HiddenFromAi />
 			<MemoryMachines />
 			{confirm !== null && (
 				<ConfirmDialog

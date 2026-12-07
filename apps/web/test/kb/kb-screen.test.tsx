@@ -1,6 +1,7 @@
 // Knowledge inside Chat on the real app and client core, against a fake
 // KbService: hidden entirely while the server does not serve it, the pages
-// of the sidebar, the reader (passages, hidden-from-AI reason, source
+// of the sidebar (no collections or Library: their old addresses go to
+// /kb), tags opening their documents, «AI ghi» under «Trí nhớ AI», the reader (passages, hidden-from-AI reason, source
 // message), search with its suggestion, the trash, read-only while data
 // moves, and «Lưu vào Knowledge» from a message menu.
 import { ChatType } from "@achoo254/chat-proto/chats";
@@ -52,21 +53,21 @@ function open({ fixture, kb }: Setup, path: string, known = true): void {
 }
 
 function seed(s: Setup) {
-	const home = s.kb.addCollection("Nhà cửa");
-	const papers = s.kb.addCollection("Giấy tờ", { parentId: home.id, hidden: true });
-	const phone = s.kb.addDocument("Số điện thoại thợ sửa", "Gọi anh Tư.", { collectionId: home.id, updatedAgo: 86_400 * 8 });
+	// «AI ghi» turned off for AI: what it holds is hidden from AI too.
+	const inbox = s.kb.addInbox({ hidden: true });
+	const phone = s.kb.addDocument("Số điện thoại thợ sửa", "Gọi anh Tư.", { updatedAgo: 86_400 * 8 });
 	const heater = s.kb.addDocument(
 		"Lịch bảo trì máy nước nóng",
 		"> [!TLDR]\n> Xả cặn 6 tháng một lần.\n\n## Các bước\n\n1. **Tắt nguồn** điện\n2. **Mở van** xả\n\n## Ghi lại\n\nXem [[Số điện thoại thợ sửa]].",
-		{ collectionId: home.id, updatedAgo: 300, tags: ["bảo trì", "nhà"] },
+		{ updatedAgo: 300, tags: ["bảo trì", "nhà"] },
 	);
 	const warranty = s.kb.addDocument("Phiếu bảo hành.pdf", "", {
-		collectionId: papers.id,
+		collectionId: inbox.id,
 		file: { name: "Phiếu bảo hành.pdf", size: 1_200_000 },
 		updatedAgo: 86_400,
 	});
 	s.kb.link(heater.id, phone.id);
-	return { home, papers, phone, heater, warranty };
+	return { inbox, phone, heater, warranty };
 }
 
 describe("when the server does not serve Knowledge", () => {
@@ -113,7 +114,7 @@ describe("pages", () => {
 		const rows = await within(list).findAllByRole("link", { name: /Lịch bảo trì|Phiếu|Số điện/ }, LONG);
 		expect(rows[0]?.textContent).toContain("Lịch bảo trì máy nước nóng");
 		expect(rows[0]?.textContent).toContain("Riêng tư");
-		// The file in the hidden collection says so in the list.
+		// The file in «AI ghi», turned off for AI, says so in the list.
 		expect(rows[1]?.textContent).toContain("Ẩn với AI");
 		await userEvent.click(rows[0] as HTMLElement);
 		expect(window.location.pathname).toBe(`/kb/d/${heater.id}`);
@@ -137,21 +138,64 @@ describe("pages", () => {
 		expect(tags === null ? [] : within(tags).getAllByRole("listitem").map((li) => li.firstChild?.textContent)).toEqual(["bảo trì", "nhà"]);
 	});
 
-	it("deletes an empty collection after asking, and offers it only once it is empty", async () => {
+	it("has no collections or Library in its column, and sends their old addresses to Knowledge's first page", async () => {
 		const s = setup();
-		const { home } = seed(s);
-		const empty = s.kb.addCollection("Cũ", { parentId: home.id });
-		open(s, `/kb/c/${home.id}`);
-		await screen.findByRole("heading", { name: "Nhà cửa" }, LONG);
-		expect(screen.queryByRole("button", { name: "Xoá bộ sưu tập" })).toBeNull();
-		await userEvent.click(screen.getByRole("link", { name: "Cũ" }));
-		await screen.findByRole("heading", { name: "Cũ" }, LONG);
-		await userEvent.click(screen.getByRole("button", { name: "Xoá bộ sưu tập" }));
-		const dialog = await screen.findByRole("dialog", { name: "Xoá bộ sưu tập «Cũ»?" }, LONG);
-		await userEvent.click(within(dialog).getByRole("button", { name: "Xoá bộ sưu tập" }));
-		await waitFor(() => expect(window.location.pathname).toBe(`/kb/c/${home.id}`), LONG);
-		expect(s.kb.calls).toContain(`delete-collection:${empty.id}`);
-		expect(s.kb.collections.has(empty.id)).toBe(false);
+		seed(s);
+		open(s, "/kb/search");
+		const nav = await screen.findByRole("navigation", { name: "Knowledge" }, LONG);
+		const names = within(nav).getAllByRole("link").map((a) => a.textContent);
+		expect(names.some((n) => n?.includes("Bộ sưu tập") === true || n?.includes("Thư viện") === true)).toBe(false);
+		for (const label of ["Tìm kiếm", "Gần đây", "Đã ghim", "Tải lên", "Trí nhớ AI", "Thùng rác"]) expect(within(nav).getByRole("link", { name: new RegExp(label) })).toBeTruthy();
+		await userEvent.click(within(nav).getByRole("button", { name: "Tạo hoặc tải lên" }));
+		expect(screen.queryByRole("button", { name: /bộ sưu tập/i })).toBeNull();
+	});
+
+	it.each(["/kb/collections", "/kb/library", "/kb/c/0f1e2d3c-4b5a-4968-8776-655443322110"])("sends the removed page %s to /kb", async (path) => {
+		const s = setup();
+		seed(s);
+		open(s, path);
+		await waitFor(() => expect(window.location.pathname).toBe("/kb"), LONG);
+		expect(await screen.findByRole("region", { name: "Gần đây" }, LONG)).toBeTruthy();
+	});
+
+	it("lists every tag on the search page and a tag's documents, Library articles included", async () => {
+		const s = setup();
+		seed(s);
+		// Both had the collection «Nhà cửa», which became their tag.
+		const mine = s.kb.addDocument("Hợp đồng thuê nhà", "x", { tags: ["Nhà cửa"] });
+		const article = s.kb.addDocument("Docker cơ bản", "x", { library: true, tags: ["Nhà cửa"] });
+		open(s, "/kb/search");
+		const index = await screen.findByRole("region", { name: "Duyệt theo thẻ" }, LONG);
+		await userEvent.click(within(index).getByRole("link", { name: /^Nhà cửa/ }));
+		expect(window.location.search).toBe("?tag=Nh%C3%A0%20c%E1%BB%ADa");
+		expect(await screen.findByRole("heading", { name: "Thẻ «Nhà cửa»" }, LONG)).toBeTruthy();
+		const rows = screen.getAllByRole("link", { name: /Docker cơ bản|Hợp đồng thuê nhà/ }).map((a) => a.getAttribute("href"));
+		expect(rows).toEqual(expect.arrayContaining([`/kb/d/${article.id}`, `/kb/d/${mine.id}`]));
+	});
+
+	it("opens a tag of a document from the reader", async () => {
+		const s = setup();
+		const { heater } = seed(s);
+		open(s, `/kb/d/${heater.id}`);
+		const tag = await screen.findByRole("link", { name: "bảo trì" }, LONG);
+		expect(tag.getAttribute("href")).toBe("/kb/search?tag=b%E1%BA%A3o%20tr%C3%AC");
+	});
+
+	it("keeps «AI ghi» under «Trí nhớ AI», with its documents and the switch that lets AI write there", async () => {
+		const s = setup();
+		const { inbox, warranty } = seed(s);
+		open(s, "/kb/memory");
+		const section = await screen.findByRole("region", { name: "AI ghi" }, LONG);
+		expect((await within(section).findByRole("link", { name: /Phiếu bảo hành\.pdf/ }, LONG)).getAttribute("href")).toBe(`/kb/d/${warranty.id}`);
+		// What AI cannot read is listed there too: here, because «AI ghi» is off.
+		const hidden = screen.getByRole("region", { name: "Tài liệu ẩn với AI" });
+		expect(await within(hidden).findByRole("link", { name: /Phiếu bảo hành/ }, LONG)).toBeTruthy();
+		const capture = (await within(section).findByRole("switch", { name: /Cho AI ghi vào đây/ }, LONG)) as HTMLInputElement;
+		expect(capture.checked).toBe(false);
+		await userEvent.click(capture);
+		await waitFor(() => expect(s.kb.calls).toContain(`hide-collection:${inbox.id}:false`), LONG);
+		await waitFor(() => expect(capture.checked).toBe(true), LONG);
+		await waitFor(() => expect(within(hidden).queryByRole("link", { name: /Phiếu bảo hành/ })).toBeNull(), LONG);
 	});
 
 	it("labels a document the AI captured, says where it came from, and marks it reviewed", async () => {
@@ -180,13 +224,14 @@ describe("pages", () => {
 		expect(screen.queryByText("Nguồn gốc")).toBeNull();
 	});
 
-	it("says why AI cannot read a document and links to the hidden collection", async () => {
+	it("says why AI cannot read a document in «AI ghi» turned off, and links to it under «Trí nhớ AI»", async () => {
 		const s = setup();
-		const { warranty, papers } = seed(s);
+		const { warranty } = seed(s);
 		open(s, `/kb/d/${warranty.id}`);
-		expect(await screen.findByText("AI không đọc được bài này. Lý do: bộ sưu tập «Giấy tờ» đang bị ẩn.", {}, LONG)).toBeTruthy();
+		expect(await screen.findByText("AI không đọc được bài này. Lý do: «AI ghi» đang tắt với AI.", {}, LONG)).toBeTruthy();
 		expect(screen.getByText("Nội dung đã gửi cho AI trước đó thì không lấy lại được.")).toBeTruthy();
-		expect(screen.getByRole("link", { name: "Mở «Giấy tờ»" }).getAttribute("href")).toBe(`/kb/c/${papers.id}`);
+		expect(screen.getByRole("link", { name: "Mở «AI ghi» trong Trí nhớ AI" }).getAttribute("href")).toBe("/kb/memory#ai-inbox");
+		expect(document.querySelector(".kb-crumbs a")?.getAttribute("href")).toBe("/kb/memory#ai-inbox");
 		expect(document.querySelector(".kb-file strong")?.textContent).toBe("Phiếu bảo hành.pdf");
 	});
 
@@ -398,17 +443,17 @@ describe("«Lưu vào Knowledge»", () => {
 		return { chatId, seq, dialog: await screen.findByRole("dialog", { name: "Lưu vào Knowledge" }, LONG) };
 	}
 
-	it("saves a message's text into the chosen collection, keeping a link back to it", async () => {
+	it("saves a message's text, keeping a link back to it, with no collection to pick", async () => {
 		const s = setup();
-		const { home } = seed(s);
+		seed(s);
 		const { chatId, seq, dialog } = await openMenuOn(s, false);
 		expect(within(dialog).getByText("Bản lưu vẫn còn khi tin gốc bị xoá.")).toBeTruthy();
 		const hide = within(dialog).getByRole("checkbox", { name: /Ẩn với AI/ }) as HTMLInputElement;
 		expect(hide.checked).toBe(false);
-		await userEvent.selectOptions(await within(dialog).findByLabelText("Bộ sưu tập"), home.id);
+		expect(within(dialog).queryByLabelText("Bộ sưu tập")).toBeNull();
 		await userEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
 		expect(await within(dialog).findByText(/Đã lưu vào Knowledge/, {}, LONG)).toBeTruthy();
-		expect(s.kb.calls).toContain(`save:${chatId}:${seq}:text:${home.id}:false`);
+		expect(s.kb.calls).toContain(`save:${chatId}:${seq}:text:false`);
 		expect(s.kb.calls.some((c) => c.startsWith("hide:"))).toBe(false);
 	});
 

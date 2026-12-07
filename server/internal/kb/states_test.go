@@ -39,10 +39,7 @@ func TestEveryStateEveryWrite(t *testing.T) {
 			if _, err := f.svc.TrashDocument(ctx, me, gone.ID, ""); err != nil {
 				t.Fatal(err)
 			}
-			c, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "C"}, "")
-			if err != nil {
-				t.Fatal(err)
-			}
+			c := f.inbox(f.owner)
 			f.clock = f.clock.Add(40 * day)
 			// A database that never saw a switch has no privacy log either.
 			f.exec(`UPDATE kb_anchor SET switch_epoch = 0, switch_state = '', log_seq = 0, log_hash = ''`)
@@ -74,10 +71,6 @@ func TestEveryStateEveryWrite(t *testing.T) {
 					_, err := f.svc.EditDocument(ctx, me, d.ID, Edit{BaseVersion: 1, Title: "Doc", Markdown: "y"}, "")
 					return err
 				}},
-				{"move", func() error {
-					_, err := f.svc.MoveDocument(ctx, me, d.ID, Placement{CollectionID: c.ID}, "")
-					return err
-				}},
 				{"scope", func() error {
 					_, err := f.svc.SetScope(ctx, me, d.ID, ScopeLibrary, "")
 					return err
@@ -91,12 +84,8 @@ func TestEveryStateEveryWrite(t *testing.T) {
 					_, err := f.svc.RestoreVersion(ctx, me, d.ID, 1, 2, "")
 					return err
 				}},
-				{"create collection", func() error {
-					_, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "D"}, "")
-					return err
-				}},
-				{"move collection", func() error {
-					_, err := f.svc.MoveCollection(ctx, me, c.ID, Placement{SortOrder: 4}, "")
+				{"hide a collection", func() error {
+					_, err := f.svc.SetCollectionHiddenFromAI(ctx, me, c.ID, true, "")
 					return err
 				}},
 				{"restore from trash", func() error {

@@ -150,26 +150,39 @@ func TestPlanImport(t *testing.T) {
 	if docs[lgTrash].DeletedAt == nil {
 		t.Error("the trash is kept")
 	}
-	// Collections: the public Space is a collection of each owner placing
-	// documents there; the source UUIDs stay with the owner.
-	byID := map[string]importCollection{}
-	for _, c := range p.collections {
-		byID[c.ID] = c
+	// Collections: only the memory comes over, at the top level; the name of
+	// any other collection and of a public Space becomes a tag (ADR 0044).
+	if len(p.collections) != 1 {
+		t.Fatalf("collections: %+v", p.collections)
 	}
-	if c := byID[lgPublic]; c.Owner != 11 || c.Name != "Mạng" || c.SortOrder != 2 || c.Parent != "" {
-		t.Errorf("public Space: %+v", c)
-	}
-	if c := byID[lgCollPublic]; c.Owner != 11 || c.Parent != lgPublic {
-		t.Errorf("its collection: %+v", c)
-	}
-	if c := byID[lgCollMemory]; c.Owner != 11 || c.Purpose != "memory" || c.Parent != "" {
+	if c := p.collections[0]; c.ID != lgCollMemory || c.Owner != 11 || c.Purpose != "memory" || c.Parent != "" {
 		t.Errorf("memory: %+v", c)
 	}
-	if docs[lgOtherPub].Collection == lgPublic || docs[lgOtherPub].Collection == "" || byID[docs[lgOtherPub].Collection].Owner != 12 {
-		t.Errorf("another owner gets a collection of its own: %+v", docs[lgOtherPub])
+	if docs[lgPrivate].Collection != lgCollMemory {
+		t.Errorf("a memory document stays in the memory: %+v", docs[lgPrivate])
 	}
-	if docs[lgPub].Collection != lgCollPublic || docs[lgHidden].Collection != lgPublic || docs[lgDraft].Collection != "" {
-		t.Error("documents are placed in their collections")
+	tags := map[string][]string{}
+	for _, tg := range p.tags {
+		tags[tg.Document] = append(tags[tg.Document], tg.Tag)
+	}
+	for id, want := range map[string][]string{
+		lgPub:      {"mạng", "DNS"}, // the Space «Mạng» is there already, case aside
+		lgHidden:   {"mạng"},
+		lgOtherPub: {"mạng"},
+		lgDraft:    {"mạng"},
+		lgPrivate:  {"mạng"},
+	} {
+		got := slices.Clone(tags[id])
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("tags of %s: %q, want %q", id, got, want)
+		}
+	}
+	for _, id := range []string{lgPub, lgHidden, lgOtherPub, lgDraft, lgJourney} {
+		if docs[id].Collection != "" {
+			t.Errorf("%s is in a collection: %+v", id, docs[id])
+		}
 	}
 	// What the owner reviews.
 	if p.summary.Demoted != 2 || len(p.review.Demoted) != 2 || p.summary.JourneysAsNotes != 1 {
@@ -531,7 +544,7 @@ func TestImportRefused(t *testing.T) {
 	isErr(t, err, ErrClosed, "hold")
 	f.hold(false)
 	// A schema that holds anything is no target.
-	f.exec(`INSERT INTO kb.collections (id, tenant_id, owner_id, name) VALUES ($1, $2, $3, 'x')`, newUUID(), tenant, f.owner)
+	f.exec(`INSERT INTO kb.collections (id, tenant_id, owner_id, name, purpose) VALUES ($1, $2, $3, 'x', 'memory')`, newUUID(), tenant, f.owner)
 	_, err = e.svc.Import(ctx, e.source(), e.policy(), e.id)
 	isErr(t, err, ErrImportStop, "not empty")
 	f.exec(`DELETE FROM kb.collections`)

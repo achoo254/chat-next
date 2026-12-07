@@ -8,8 +8,8 @@
 // that acts as the user (ApprovalItem.write: a message into a chat, a
 // Localman request, a tunnel) is worded here in the user's language, the
 // chat named as this device knows it; older machines send only English. A
-// change to the Knowledge Base shows exactly what changes (the document, its
-// collection, its new tags, the text) and is never allowed for the session:
+// change to the Knowledge Base shows exactly what changes (the document, the
+// tag it gets, its new tags, the text) and is never allowed for the session:
 // the machine asks for each one.
 import { useCallback, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { PlainTextBox, type PlainTextBoxHandle } from "../../components/plain-text-box.tsx";
@@ -27,7 +27,7 @@ import { kbTarget } from "./kb-answer.ts";
 import { KbAnchor } from "./kb-sources.tsx";
 
 /** The Knowledge Base's tools that change it: the machine asks for every call, so none is allowed for the session. */
-const KB_WRITES = new Set(["kb_save_note", "kb_update_note", "kb_save_message", "kb_set_tags", "kb_move_to_collection", "kb_trash", "kb_restore", "kb_memory_apply"]);
+const KB_WRITES = new Set(["kb_save_note", "kb_update_note", "kb_save_message", "kb_set_tags", "kb_trash", "kb_restore", "kb_memory_apply"]);
 
 /** The tool (as tunelo's MCP serves it, without a client's prefix) changes the Knowledge Base. */
 export function isKbWrite(tool: string): boolean {
@@ -142,7 +142,7 @@ export function writeWords(t: MachinesCopy, write: ApprovalWrite, knownTitle: st
 		case "kb_save_note": {
 			// A machine before these fields sends no title: its own line stays.
 			const note = kbNote(t, write);
-			return { summary: note === null ? null : w.kbSave(note.title, note.space, note.isPrivate), reason: w.kbReason };
+			return { summary: note === null ? null : w.kbSave(note.title, note.tag, note.isPrivate), reason: w.kbReason };
 		}
 		case "kb_update_note": {
 			const note = kbNote(t, write);
@@ -154,13 +154,11 @@ export function writeWords(t: MachinesCopy, write: ApprovalWrite, knownTitle: st
 			return { summary: topic === "" ? null : w.kbRemember(topic, text), reason: w.kbReason };
 		}
 		case "kb_save_message": {
-			const into = writeCollection(write) || (args.scope === "library" ? w.kbTheLibrary : w.kbOwnSpace);
-			return { summary: w.kbSaveMessage(args.file === true, to(), idArg(args.seq) || "?", into), reason: w.kbReason };
+			const into = args.scope === "library" ? w.kbTheLibrary : w.kbOwnSpace;
+			return { summary: w.kbSaveMessage(args.file === true, to(), idArg(args.seq) || "?", into, kbWriteTag(write)), reason: w.kbReason };
 		}
 		case "kb_set_tags":
 			return { summary: w.kbSetTags(kbDocName(write, args), kbTags(args).join(", ")), reason: w.kbReason };
-		case "kb_move_to_collection":
-			return { summary: w.kbMove(kbDocName(write, args), writeCollection(write)), reason: w.kbReason };
 		case "kb_trash":
 			return { summary: w.kbTrash(kbDocName(write, args)), reason: w.kbReason };
 		case "kb_restore":
@@ -179,21 +177,22 @@ export function writeWords(t: MachinesCopy, write: ApprovalWrite, knownTitle: st
 
 /**
  * A note kb_save_note saves or kb_update_note changes, as the card shows it; null from a machine that does not
- * describe it. An update keeps its Space (`space` ""), and its title is the new one, "" when it keeps its own.
+ * describe it. A new note may get a tag (`tag` "" when none); an update keeps its tags, and its title is the new
+ * one, "" when it keeps its own.
  */
-export function kbNote(t: MachinesCopy, write: ApprovalWrite): { title: string; space: string; isPrivate: boolean; excerpt: string } | null {
+export function kbNote(t: MachinesCopy, write: ApprovalWrite): { title: string; tag: string; isPrivate: boolean; excerpt: string } | null {
 	const title = typeof write.title === "string" ? write.title : "";
 	const w = t.approval.write;
-	let space = "";
+	let tag = "";
 	if (write.tool === "kb_save_note") {
 		if (title === "") return null;
-		space = writeCollection(write) || (typeof write.space === "string" && write.space !== "" ? write.space : w.kbOwnSpace);
+		tag = kbWriteTag(write);
 	} else if (write.tool !== "kb_update_note" || (title === "" && write.text === "" && write.visibility !== "private")) {
 		// An update card from a machine before these fields says nothing of the note: its own line stays.
 		return null;
 	}
 	const more = write.textLength > [...write.text].length ? w.more(write.textLength) : "";
-	return { title, space, isPrivate: write.visibility === "private", excerpt: write.text === "" ? "" : `${write.text}${more}` };
+	return { title, tag, isPrivate: write.visibility === "private", excerpt: write.text === "" ? "" : `${write.text}${more}` };
 }
 
 /** The document a Knowledge Base change acts on: its title as the machine read it, else the id of the call. */
@@ -208,15 +207,15 @@ function kbTags(args: Record<string, unknown>): string[] {
 }
 
 /**
- * What a Knowledge Base change other than a note's acts on: the document (opened in the app), the collection it
- * goes to, its new tags, the message saved and the start of its text.
+ * What a Knowledge Base change other than a note's acts on: the document (opened in the app), the tag a saved
+ * message gets, a document's new tags, the message saved and the start of its text.
  */
 function KbChangeDetails({ t, write, input }: { t: MachinesCopy; write: ApprovalWrite; input: string }) {
 	const w = t.approval.write;
 	const args = inputArgs(input);
 	const doc = typeof write.title === "string" ? write.title : "";
 	const link = kbTarget(typeof write.url === "string" ? write.url : "");
-	const collection = writeCollection(write);
+	const tag = kbWriteTag(write);
 	const tags = write.tool === "kb_set_tags" ? kbTags(args) : null;
 	const message = write.tool === "kb_save_message";
 	const excerpt = write.text === "" || tags !== null ? "" : `${write.text}${write.textLength > [...write.text].length ? w.more(write.textLength) : ""}`;
@@ -242,10 +241,10 @@ function KbChangeDetails({ t, write, input }: { t: MachinesCopy; write: Approval
 					<dd>{doc}</dd>
 				</div>
 			)}
-			{(collection !== "" || write.tool === "kb_move_to_collection") && (
+			{tag !== "" && (
 				<div>
-					<dt>{w.kbSpace}</dt>
-					<dd>{collection !== "" ? collection : "—"}</dd>
+					<dt>{w.kbTag}</dt>
+					<dd>{tag}</dd>
 				</div>
 			)}
 			{tags !== null && (
@@ -353,6 +352,14 @@ function MemoryCheckDetails({ t, changes }: { t: MachinesCopy; changes: readonly
 	);
 }
 
+/**
+ * The tag a Knowledge Base write gives the new document: the machine sends it as the collection name (collections
+ * became tags). A machine from before sends the collection's name, its id, or a note's Space slug: shown as given.
+ */
+function kbWriteTag(write: ApprovalWrite): string {
+	return writeCollection(write) || (typeof write.space === "string" ? write.space : "");
+}
+
 /** The collection a saved request or a Knowledge Base change goes to: its name, else its id; "" from a machine that does not say. */
 function writeCollection(write: ApprovalWrite): string {
 	const name = typeof write.collectionName === "string" ? write.collectionName : "";
@@ -416,7 +423,7 @@ function LocalmanDetails({ t, write }: { t: MachinesCopy; write: ApprovalWrite }
 	);
 }
 
-/** The note a kb_save_note card saves (or a kb_update_note card changes): title, Space, who reads it and the start of its text. */
+/** The note a kb_save_note card saves (or a kb_update_note card changes): title, its tag, who reads it and the start of its text. */
 function KbNoteDetails({ t, write }: { t: MachinesCopy; write: ApprovalWrite }) {
 	const note = kbNote(t, write);
 	if (note === null) return null;
@@ -439,10 +446,10 @@ function KbNoteDetails({ t, write }: { t: MachinesCopy; write: ApprovalWrite }) 
 					</dd>
 				</div>
 			)}
-			{note.space !== "" && (
+			{note.tag !== "" && (
 				<div>
-					<dt>{w.kbSpace}</dt>
-					<dd>{note.space}</dd>
+					<dt>{w.kbTag}</dt>
+					<dd>{note.tag}</dd>
 				</div>
 			)}
 			{note.isPrivate && (

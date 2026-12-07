@@ -19,8 +19,6 @@ export interface KbDraft {
 	readonly baseVersion: number;
 	readonly title: string;
 	readonly markdown: string;
-	/** A new note's collection ("" at the top level). */
-	readonly collectionId: string;
 	/** The operation id of sending this text: a retry of the same text reuses it. */
 	readonly opId: string;
 	/** Milliseconds since the epoch. */
@@ -52,7 +50,6 @@ function isDraft(value: unknown): value is KbDraft {
 		typeof v.baseVersion === "number" &&
 		typeof v.title === "string" &&
 		typeof v.markdown === "string" &&
-		typeof v.collectionId === "string" &&
 		typeof v.opId === "string" &&
 		typeof v.updatedAt === "number"
 	);

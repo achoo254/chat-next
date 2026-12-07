@@ -73,7 +73,7 @@ describe("the tool groups", () => {
 		expect(toolGroup("kb")).toMatchObject({
 			serverPrefix: "kb_",
 			writesAlwaysAsk: true,
-			writeTools: ["save_note", "update_note", "save_message", "set_tags", "move_to_collection", "trash", "restore", "memory_apply"],
+			writeTools: ["save_note", "update_note", "save_message", "set_tags", "trash", "restore", "memory_apply"],
 			twoStepTools: ["save_note", "update_note"],
 		});
 		// The AI's memory writes at once (the panel shows it with an undo link): no write tool, no approval card by itself.
@@ -449,7 +449,6 @@ describe("the service's MCP host", () => {
 			"chat_send_message",
 			// A client without a ticket only reads the Knowledge Base, local writes on or not.
 			"kb_get_document",
-			"kb_list_spaces",
 			"kb_memory_index",
 			"kb_memory_review",
 			"kb_recent",

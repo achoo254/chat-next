@@ -136,8 +136,8 @@ func (s *Service) Capture(ctx context.Context, v Viewer, in Capture, opID string
 			return Document{}, ErrCaptureOff
 		}
 		d, err := s.insertDocument(ctx, tx, v, NewDocument{
-			Title: title, Markdown: in.Markdown, Kind: "note", Lang: in.Lang, Scope: ScopePersonal, CollectionID: inbox,
-		}, viaAI)
+			Title: title, Markdown: in.Markdown, Kind: "note", Lang: in.Lang, Scope: ScopePersonal,
+		}, viaAI, inbox)
 		if err != nil {
 			return Document{}, err
 		}

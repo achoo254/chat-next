@@ -144,8 +144,8 @@ là những quyết định mà sửa về sau phải chuyển dữ liệu hoặ
   - `PostMetricsAnalysis` (machine secret, chỉ bảng của chủ máy): một bản cho mỗi bảng, loại và kỳ (chỉ mục duy nhất, migration `0110`); gửi
     lại thì `stored = false`, trừ khi chủ yêu cầu phân tích lại sau khi bản đó được ghi (khi đó thay bản cũ: tài liệu được thêm phiên bản, đề
     xuất «mới» của lần trước bỏ đi, đề xuất đang theo dõi hay đã bỏ qua giữ nguyên). Đề xuất trùng một ý chủ đã bỏ qua (so theo chữ, bỏ hoa
-    thường và dấu câu) không bao giờ được lưu lại. Bài Markdown (tối đa 40.000 byte) thành tài liệu Knowledge do AI viết, trong bộ sưu tập cấp
-    cao nhất mang tên bảng (tạo khi chưa có, không ghi vào bộ sưu tập đã ẩn với AI); Knowledge đang khoá ghi hay bài có bí mật thì bản phân
+    thường và dấu câu) không bao giờ được lưu lại. Bài Markdown (tối đa 40.000 byte) thành tài liệu Knowledge do AI viết, gắn thẻ là tên
+    bảng (trước ADR 0044 là bộ sưu tập cấp cao nhất mang tên bảng); Knowledge đang khoá ghi hay bài có bí mật thì bản phân
     tích vẫn lưu, không kèm tài liệu. Bật `analysis_to_chat` thì Trợ lý gửi chủ một tin trong chat riêng: tiêu đề, tối đa 3.000 ký tự đầu của
     bài, «Cần xem» nếu có.
 

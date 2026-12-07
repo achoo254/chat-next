@@ -254,8 +254,8 @@ func (s *Service) newTopic(ctx context.Context, tx pgx.Tx, v Viewer, in Remember
 		return Document{}, fmt.Errorf("kb: memory collection: %w", err)
 	}
 	d, err := s.insertDocument(ctx, tx, v, NewDocument{
-		Title: in.Topic, Markdown: line, Kind: "note", Lang: in.Lang, Scope: ScopePersonal, CollectionID: collection,
-	}, viaAI)
+		Title: in.Topic, Markdown: line, Kind: "note", Lang: in.Lang, Scope: ScopePersonal,
+	}, viaAI, collection)
 	if err != nil {
 		return Document{}, err
 	}

@@ -143,7 +143,6 @@ export default function KbOffice({ document: doc, file, origin, editable, onClos
 		try {
 			const saved = await api.upload({
 				file: new File([mine], name, { type: file.mime }),
-				collectionId: doc.collectionId,
 				hiddenFromAi: doc.hiddenFromAi,
 				keepDuplicate: true,
 				opId: newOpId(),

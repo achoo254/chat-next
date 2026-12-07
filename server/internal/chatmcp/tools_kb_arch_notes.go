@@ -13,7 +13,7 @@ import (
 // kb_arch_items_recent (kb:read) gives the week's kept news to the machine's
 // writer, kb_arch_notes_current (kb:read) the AI-made pattern notes as they
 // stand so its AI updates them, and kb_arch_notes_save (kb:write) keeps what
-// it wrote as private notes in the owner's collection «Kiến trúc». Any other
+// it wrote as private notes of the owner, found by their tags. Any other
 // machine gets kb_arch_not_reader.
 
 type archRecentInput struct {
@@ -102,7 +102,7 @@ func addKBArchNotesCurrent(s *mcp.Server, t *toolset) {
 
 func addKBArchNotesSave(s *mcp.Server, t *toolset) {
 	addTool(s, t, &mcp.Tool{Name: "kb_arch_notes_save", Title: "Keep the week's architecture digest and pattern notes", Annotations: additive,
-		Description: "For tunelo's architecture reader only: keep the week's digest (one document per ISO week) and up to 5 pattern notes (one document per key) as the owner's private notes in the collection «Kiến trúc». The same week or key again writes a new version of the same document. A document the owner trashed, hid from AI, shared or edited themselves, and a text holding a secret, is skipped (action skipped, reason). The whole call is refused if one part is invalid. Any other machine gets kb_arch_not_reader."},
+		Description: "For tunelo's architecture reader only: keep the week's digest (one document per ISO week) and up to 5 pattern notes (one document per key) as the owner's private notes, tagged kien-truc-tuan or mau-kien-truc. The same week or key again writes a new version of the same document. A document the owner trashed, hid from AI, shared or edited themselves, and a text holding a secret, is skipped (action skipped, reason). The whole call is refused if one part is invalid. Any other machine gets kb_arch_not_reader."},
 		kbRun(t, true, func(ctx context.Context, v kb.Viewer, in archNotesSaveInput) (any, error) {
 			opID, err := kbOpID(in.OpID)
 			if err != nil {

@@ -10,10 +10,9 @@ import { Icon } from "../components/screen-icons.tsx";
 import { useDomId } from "../messaging/ui/parts.tsx";
 import { Link } from "../router.tsx";
 import { kbErrorKind, newOpId, type KbDocument, type KbErrorKind, type KbFile } from "./kb-api.ts";
-import { KEYS, useCollections, useDocuments, useKb } from "./kb-data.ts";
-import { CollectionSelect } from "./kb-dialogs.tsx";
+import { KEYS, useDocuments, useKb } from "./kb-data.ts";
 import { refusalReason } from "./kb-errors.ts";
-import { CollectionTree, byRecent, kindLabel, titleOf } from "./kb-model.ts";
+import { byRecent, kindLabel, titleOf } from "./kb-model.ts";
 import { PageHead } from "./kb-page-head.tsx";
 import { ErrorState, LoadingState, StatePanel } from "./kb-states.tsx";
 import type { KbCopy } from "./copy-vi.ts";
@@ -48,14 +47,11 @@ export function UploadsPage() {
 	const copy = useKbCopy();
 	const { api, data, status } = useKb();
 	const documents = useDocuments();
-	const collections = useCollections();
 	const [uploads, setUploads] = useState<readonly Upload[]>([]);
-	const [collectionId, setCollectionId] = useState("");
 	const [hidden, setHidden] = useState(false);
 	const [over, setOver] = useState(false);
 	const nextKey = useRef(0);
 	const input = useRef<HTMLInputElement>(null);
-	const selectId = useDomId("kb-upload-collection");
 	const hideId = useDomId("kb-upload-hide");
 	const maxMb = Math.max(1, Math.round(status.maxFileBytes / (1024 * 1024)));
 	const canUpload = status.writable && status.filesEnabled;
@@ -72,7 +68,6 @@ export function UploadsPage() {
 		api
 			.upload({
 				file,
-				collectionId,
 				hiddenFromAi: hidden,
 				keepDuplicate,
 				opId: newOpId(),
@@ -106,7 +101,6 @@ export function UploadsPage() {
 		add(event.dataTransfer.files);
 	};
 
-	const tree = new CollectionTree(collections.status === "ready" ? collections.value : []);
 	let stored;
 	if (documents.status === "loading") stored = <LoadingState />;
 	else if (documents.status === "error") stored = <ErrorState error={documents.error} onRetry={() => data.reload(KEYS.documents)} />;
@@ -124,7 +118,7 @@ export function UploadsPage() {
 									<strong>{titleOf(d, copy)}</strong>
 								</Link>
 								<span className="muted">
-									{[d.collectionId === "" ? "" : (tree.get(d.collectionId)?.name ?? ""), kindLabel(d, copy), d.file === null ? "" : fileTextLabel(d.file, copy)]
+									{[kindLabel(d, copy), d.file === null ? "" : fileTextLabel(d.file, copy)]
 										.filter((part) => part !== "")
 										.join(" · ")}
 								</span>
@@ -172,7 +166,6 @@ export function UploadsPage() {
 						/>
 					</div>
 					<div className="kb-drop-options">
-						<CollectionSelect id={selectId} label={copy.uploads.collection} value={collectionId} onChange={setCollectionId} />
 						<label className="kb-check" htmlFor={hideId}>
 							<span>
 								<strong>{copy.uploads.hide}</strong>

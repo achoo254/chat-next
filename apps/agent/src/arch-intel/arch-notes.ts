@@ -5,7 +5,7 @@
  * the pattern notes it wrote before (kb_arch_notes_current), and writes a
  * Vietnamese digest of the week and up to five pattern notes (problem,
  * solution, trade-offs, when to use, technologies, sources), which Chat keeps
- * as the owner's private notes in the Knowledge collection «Kiến trúc»
+ * as the owner's private notes, tagged as architecture digests and patterns
  * (kb_arch_notes_save). A topic written before is updated from its current
  * text, its earlier sources kept, as a new version of the same document; a
  * note the owner edited is theirs and Chat never overwrites it. AI sessions

@@ -10,7 +10,10 @@
 // documents not already listed come below as «Theo nghĩa» when it answers
 // in time; the keyword results never wait for it. A query longer than the
 // keyword search takes (more than 8 words) is searched by meaning only, and
-// the page says so: it never cuts the query to fit.
+// the page says so: it never cuts the query to fit. With nothing typed the
+// page lists the user's tags, and ?tag= lists a tag's documents
+// (kb-tag-browse.tsx): people's former collections and the Library topics
+// are tags now.
 import { kbPaths } from "./kb-paths.ts";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Icon } from "../components/screen-icons.tsx";
@@ -22,6 +25,7 @@ import { CollectionTree, kindLabel, titleOf } from "./kb-model.ts";
 import { PageHead } from "./kb-page-head.tsx";
 import { passageAnchor } from "./kb-sections.ts";
 import { ErrorState, LoadingState } from "./kb-states.tsx";
+import { TagIndex, TagPage } from "./kb-tag-browse.tsx";
 import { useKbCopy } from "./use-kb-copy.ts";
 
 const MAX_CHARS = 200;
@@ -43,11 +47,16 @@ type Results =
 	| { readonly status: "error"; readonly error: KbError }
 	| { readonly status: "ready"; readonly hits: readonly KbSearchHit[]; readonly nextOffset: number; readonly suggestion: string; readonly near: readonly KbSearchHit[]; readonly more: boolean };
 
+/** «Tìm kiếm», or a tag's documents when the address names one (?tag=). */
 export function SearchPage() {
+	const params = new URLSearchParams(useSearch());
+	const tag = (params.get("tag") ?? "").trim();
+	return tag === "" ? <KeywordSearch query={(params.get("q") ?? "").trim()} /> : <TagPage tag={tag} />;
+}
+
+function KeywordSearch({ query }: { query: string }) {
 	const copy = useKbCopy();
 	const { api } = useKb();
-	const search = useSearch();
-	const query = (new URLSearchParams(search).get("q") ?? "").trim();
 	const [scope, setScope] = useState<KbSearchScope>("personal");
 	const [draft, setDraft] = useState({ for: query, text: query });
 	const text = draft.for === query ? draft.text : query;
@@ -109,7 +118,13 @@ export function SearchPage() {
 	};
 
 	let body: ReactNode;
-	if (query === "") body = <p className="muted">{copy.search.start}</p>;
+	if (query === "")
+		body = (
+			<>
+				<p className="muted">{copy.search.start}</p>
+				<TagIndex />
+			</>
+		);
 	else if (!fits)
 		body = (
 			<p className="note warn" role="alert">

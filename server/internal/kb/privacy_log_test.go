@@ -13,14 +13,13 @@ import (
 	"testing"
 )
 
-// hiddenCollection makes a collection of owner that is hidden from AI.
+// hiddenCollection makes a collection of owner under its «AI ghi» that is
+// hidden from AI.
 func (f *fixture) hiddenCollection(owner int64, name string) Collection {
 	f.t.Helper()
-	c, err := f.svc.CreateCollection(context.Background(), Viewer{owner}, NewCollection{Name: name}, "")
-	if err != nil {
-		f.t.Fatal(err)
-	}
+	c := f.subCollection(owner, name, "")
 	f.exec(`UPDATE kb.collections SET hidden_from_ai = true WHERE id = $1`, c.ID)
+	c.HiddenFromAI = true
 	return c
 }
 
@@ -197,11 +196,7 @@ func TestEveryReducingChangeIsLogged(t *testing.T) {
 	ctx := context.Background()
 	f := open(t)
 	me := Viewer{f.owner}
-	hidden := f.hiddenCollection(f.owner, "Riêng")
-	plain, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Thường"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	plain := f.subCollection(f.owner, "Thường", "")
 	shared := f.doc(f.owner, "Shared", "v1")
 	f.publish(shared.ID)
 	private := f.doc(f.owner, "Private", "v1")
@@ -214,16 +209,12 @@ func TestEveryReducingChangeIsLogged(t *testing.T) {
 	}{
 		{"trash", EventTrash, func() error { _, err := f.svc.TrashDocument(ctx, me, private.ID, ""); return err }},
 		{"purge", EventPurge, func() error { return f.svc.PurgeFromTrash(ctx, me, private.ID, "") }},
-		{"move document into a hidden collection", EventMoveDocument, func() error {
-			_, err := f.svc.MoveDocument(ctx, me, shared.ID, Placement{CollectionID: hidden.ID}, "")
+		{"hide a collection", EventHideCollection, func() error {
+			_, err := f.svc.SetCollectionHiddenFromAI(ctx, me, plain.ID, true, "")
 			return err
 		}},
-		{"move document into a plain collection", "", func() error {
-			_, err := f.svc.MoveDocument(ctx, me, shared.ID, Placement{CollectionID: plain.ID}, "")
-			return err
-		}},
-		{"move collection under a hidden one", EventMoveCollection, func() error {
-			_, err := f.svc.MoveCollection(ctx, me, plain.ID, Placement{CollectionID: hidden.ID}, "")
+		{"show it again", "", func() error {
+			_, err := f.svc.SetCollectionHiddenFromAI(ctx, me, plain.ID, false, "")
 			return err
 		}},
 		{"edit a shared document", EventSharedEdit, func() error {
@@ -300,10 +291,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 	logged := map[string]string{
 		"TrashDocument":  EventTrash,
 		"TrashForAI":     EventTrash,
-		"MoveForAI":      EventMoveDocument,
 		"PurgeFromTrash": EventPurge,
-		"MoveDocument":   EventMoveDocument,
-		"MoveCollection": EventMoveCollection,
 		"EditDocument":   EventSharedEdit,
 		"RestoreVersion": EventSharedEdit,
 		"UploadVersion":  EventSharedEdit,
@@ -335,6 +323,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"ShareStateOf":          "read",
 		"Sitemap":               "read",
 		"CollectionsForAI":      "read",
+		"FormerCollectionTag":   "read",
 		"CreateForAI":           "adds",
 		"Capture":               "adds a private document of the owner in «AI ghi», like CreateForAI",
 		"MarkReviewed":          "only records when the owner looked at their own document",
@@ -349,8 +338,6 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"SaveMessageForAI":      "adds",
 		"SetTagsForAI":          "labels; nobody's access changes",
 		"CollectObjects":        "deletes objects of rows a logged change already deleted",
-		"CreateCollection":      "adds; a collection made under a hidden one is hidden from its start",
-		"DeleteCollection":      "only an empty collection goes; documents in the trash it hid from AI are hidden from AI themselves first",
 		"CreateDocument":        "adds",
 		"DocumentLinks":         "read",
 		"EnableExtraction":      "configuration",

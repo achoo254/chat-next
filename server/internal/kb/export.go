@@ -25,7 +25,8 @@ type ExportSink interface {
 // only serve the server (token hashes, request hashes).
 var exportParts = []struct{ name, sql string }{
 	{"kb/documents.json", `SELECT coalesce(jsonb_agg(jsonb_build_object(
-		'id', d.id, 'title', d.title, 'scope', d.scope, 'collection_id', d.collection_id, 'kind', d.kind, 'lang', d.lang,
+		'id', d.id, 'title', d.title, 'scope', d.scope, 'collection_id', d.collection_id,
+		'former_collections', coalesce(d.former_collections, '[]'::jsonb), 'kind', d.kind, 'lang', d.lang,
 		'translation_group_id', d.translation_group_id, 'is_public', d.is_public, 'indexable', d.indexable,
 		'hidden_from_ai', d.hidden_from_ai, 'author_name', d.author_name, 'sort_order', d.sort_order,
 		'created_at', d.created_at, 'updated_at', d.updated_at, 'in_trash_since', d.deleted_at,

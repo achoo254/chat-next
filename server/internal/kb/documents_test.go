@@ -3,6 +3,8 @@ package kb
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -170,31 +172,19 @@ func TestOperationIDs(t *testing.T) {
 	}
 }
 
-func TestMoveOrderScopeAndTags(t *testing.T) {
+func TestCreateScopeAndTags(t *testing.T) {
 	ctx := context.Background()
 	f := open(t)
 	me := Viewer{f.owner}
-	top, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Top"}, "")
-	if err != nil {
-		t.Fatal(err)
+	d, err := f.svc.CreateDocument(ctx, me, NewDocument{Title: "Doc", Markdown: "x", Kind: "note", Lang: "vi", Scope: ScopeLibrary,
+		Tags: []string{" Dự  án ", "dự án", "Mạng"}}, "")
+	if err != nil || d.CollectionID != "" || d.Scope != ScopeLibrary || !slices.Equal(d.Tags, []string{"Dự án", "Mạng"}) {
+		t.Fatalf("create with tags: %+v %v", d, err)
 	}
-	sub, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Sub", ParentID: top.ID}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	d, err := f.svc.CreateDocument(ctx, me, NewDocument{Title: "Doc", Markdown: "x", Kind: "note", Lang: "vi", Scope: ScopeLibrary, CollectionID: top.ID}, "")
-	if err != nil || d.CollectionID != top.ID || d.Scope != ScopeLibrary {
-		t.Fatalf("create in collection: %+v %v", d, err)
-	}
+	_, err = f.svc.CreateDocument(ctx, me, NewDocument{Title: "Long", Markdown: "x", Kind: "note", Lang: "vi",
+		Tags: []string{strings.Repeat("a", MaxTagChars+1)}}, "")
+	isErr(t, err, ErrInvalid, "a tag too long")
 	f.publish(d.ID)
-	m, err := f.svc.MoveDocument(ctx, me, d.ID, Placement{CollectionID: sub.ID, SortOrder: 7}, "")
-	if err != nil || m.CollectionID != sub.ID || m.SortOrder != 7 || m.Scope != ScopeLibrary || !m.IsPublic {
-		t.Fatalf("move: %+v %v", m, err)
-	}
-	m, err = f.svc.MoveDocument(ctx, me, d.ID, Placement{}, "")
-	if err != nil || m.CollectionID != "" || m.Scope != ScopeLibrary {
-		t.Fatalf("move to top: %+v %v", m, err)
-	}
 	// The trash and back keep the scope.
 	if _, err := f.svc.TrashDocument(ctx, me, d.ID, ""); err != nil {
 		t.Fatal(err)
@@ -211,29 +201,6 @@ func TestMoveOrderScopeAndTags(t *testing.T) {
 	if err != nil || len(lib) != 0 {
 		t.Fatalf("library list: %v %v", lib, err)
 	}
-
-	// Collections never go inside themselves.
-	_, err = f.svc.MoveCollection(ctx, me, top.ID, Placement{CollectionID: sub.ID}, "")
-	isErr(t, err, ErrInvalid, "cycle")
-	_, err = f.svc.MoveCollection(ctx, me, top.ID, Placement{CollectionID: top.ID}, "")
-	isErr(t, err, ErrInvalid, "into itself")
-	moved, err := f.svc.MoveCollection(ctx, me, sub.ID, Placement{SortOrder: 2}, "")
-	if err != nil || moved.ParentID != "" || moved.SortOrder != 2 {
-		t.Fatalf("move collection: %+v %v", moved, err)
-	}
-	// Depth is bounded.
-	parent := top.ID
-	for range maxCollectionDepth - 1 {
-		c, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "deep", ParentID: parent}, "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		parent = c.ID
-	}
-	_, err = f.svc.CreateCollection(ctx, me, NewCollection{Name: "too deep", ParentID: parent}, "")
-	isErr(t, err, ErrInvalid, "too deep")
-	_, err = f.svc.MoveCollection(ctx, me, sub.ID, Placement{CollectionID: parent}, "")
-	isErr(t, err, ErrInvalid, "moved too deep")
 
 	tagged, err := f.svc.SetTags(ctx, me, d.ID, []string{" go ", "Go", "", "linux  kernel"}, "")
 	if err != nil || len(tagged.Tags) != 2 || tagged.Tags[0] != "go" || tagged.Tags[1] != "linux kernel" {
@@ -498,6 +465,19 @@ func TestLinkedTitles(t *testing.T) {
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("got %q", got)
+		}
+	}
+}
+
+func TestTagOf(t *testing.T) {
+	for in, want := range map[string]string{
+		"  Hạ  tầng\tmạng ":                    "Hạ tầng mạng",
+		"   ":                                  "",
+		strings.Repeat("ữ", MaxTagChars) + "x": strings.Repeat("ữ", MaxTagChars),
+		strings.Repeat("a", MaxTagChars-1) + " b": strings.Repeat("a", MaxTagChars-1),
+	} {
+		if got := TagOf(in); got != want {
+			t.Errorf("TagOf(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

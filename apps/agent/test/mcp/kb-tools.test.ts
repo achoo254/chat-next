@@ -92,14 +92,14 @@ describe("the Knowledge Base tools", () => {
 		expect(needsApproval("kb_search", { query: "x" })).toBe(false);
 		expect(needsApproval("kb_save_note", NOTE)).toBe(false);
 		expect(needsApproval("kb_save_note", { ...NOTE, confirm_token: "ct-1" })).toBe(true);
-		for (const tool of ["kb_save_message", "kb_set_tags", "kb_move_to_collection", "kb_trash", "kb_restore"]) expect(needsApproval(tool, { id: "d1" }), tool).toBe(true);
+		for (const tool of ["kb_save_message", "kb_set_tags", "kb_trash", "kb_restore"]) expect(needsApproval(tool, { id: "d1" }), tool).toBe(true);
 		expect(needsApproval("kb_remember", { topic: "x", fact: "y" })).toBe(false);
 	});
 
 	test("are listed as kb_* without op_id, and read the Knowledge Base on Chat's server with Chat's token after checking kb:read", async () => {
 		const s = await setup();
 		const offered = (await s.host.remoteTools(s.ticket)).tools.filter((t) => t.group === "kb");
-		expect(offered.map((t) => t.exposed).sort()).toEqual(["kb_get_document", "kb_list_spaces", "kb_memory_apply", "kb_memory_index", "kb_memory_review", "kb_recent", "kb_remember", "kb_save_note", "kb_search", "kb_set_tags", "kb_trash"]);
+		expect(offered.map((t) => t.exposed).sort()).toEqual(["kb_get_document", "kb_memory_apply", "kb_memory_index", "kb_memory_review", "kb_recent", "kb_remember", "kb_save_note", "kb_search", "kb_set_tags", "kb_trash"]);
 		const save = offered.find((t) => t.exposed === "kb_save_note");
 		expect(Object.keys((save?.inputSchema.properties as Record<string, unknown> | undefined) ?? {})).not.toContain("op_id");
 		const found = await s.host.call(s.id, "kb", "search", { query: "deploy" });
@@ -137,22 +137,22 @@ describe("the Knowledge Base tools", () => {
 		await s.stop();
 	});
 
-	test("save_note: the preview runs without a card; the saving call shows the note on a card and saves once allowed, with tunelo's op_id", async () => {
+	test("save_note: the preview runs without a card; the saving call shows the note and its tag on a card and saves once allowed, with tunelo's op_id", async () => {
 		const s = await setup();
-		const preview = await s.host.call(s.id, "kb", "save_note", { ...NOTE, space: "c-ops" });
+		const preview = await s.host.call(s.id, "kb", "save_note", { ...NOTE, tag: "Vận hành" });
 		expect(preview.isError).toBeUndefined();
 		expect(textOf(preview)).toContain("ct-1");
 		expect(s.pending()).toHaveLength(0);
 		expect((kbCalls()[0]?.args as { op_id?: string }).op_id).toBeUndefined();
 
 		// An op_id the AI sends is not the one that goes.
-		const saving = s.host.call(s.id, "kb", "save_note", { ...NOTE, space: "c-ops", confirm_token: "ct-1", op_id: "ai-chosen" });
+		const saving = s.host.call(s.id, "kb", "save_note", { ...NOTE, tag: "Vận hành", confirm_token: "ct-1", op_id: "ai-chosen" });
 		await vi.waitFor(() => expect(s.pending()).toHaveLength(1));
 		const card = s.pending()[0];
 		if (!card) throw new Error("no card");
 		expect(card.body.value.name).toBe("kb_save_note");
-		expect(card.body.value.summary).toBe(`Save a private note «Release checklist» to the collection «Vận hành»: ${NOTE.markdown}`);
-		expect(card.body.value.write).toMatchObject({ tool: "kb_save_note", title: "Release checklist", space: "c-ops", collectionName: "Vận hành", visibility: "private", text: NOTE.markdown });
+		expect(card.body.value.summary).toBe(`Save a private note «Release checklist» to your Knowledge Base, tagged «Vận hành»: ${NOTE.markdown}`);
+		expect(card.body.value.write).toMatchObject({ tool: "kb_save_note", title: "Release checklist", space: "", collectionName: "Vận hành", visibility: "private", text: NOTE.markdown });
 		expect(kbCalls().filter((c) => c.name === "kb_save_note" && (c.args as { confirm_token?: string }).confirm_token)).toHaveLength(0);
 		s.core.respond(s.chatThread.id, card.id, card.revision, { decision: Decision.ALLOW }, "phone");
 		const saved = await saving;
@@ -161,6 +161,20 @@ describe("the Knowledge Base tools", () => {
 		const sent = kbCalls().at(-1)?.args as { op_id?: string };
 		expect(sent.op_id).toMatch(/^tunelo:/);
 		expect(s.ops.list()).toEqual([expect.objectContaining({ opId: sent.op_id, tool: "kb save_note", state: "done" })]);
+		await s.stop();
+	});
+
+	test("save_note: an older agent's space reads as the tag it asked for, with no lookup of collections", async () => {
+		const s = await setup();
+		const saving = s.host.call(s.id, "kb", "save_note", { ...NOTE, space: "Hạ tầng", confirm_token: "ct-1" });
+		await vi.waitFor(() => expect(s.pending()).toHaveLength(1));
+		const card = s.pending()[0];
+		if (!card) throw new Error("no card");
+		expect(card.body.value.summary).toBe(`Save a private note «Release checklist» to your Knowledge Base, tagged «Hạ tầng»: ${NOTE.markdown}`);
+		expect(card.body.value.write).toMatchObject({ space: "", collectionName: "Hạ tầng" });
+		expect(kbCalls().map((c) => c.name)).toEqual([]);
+		s.core.respond(s.chatThread.id, card.id, card.revision, { decision: Decision.DENY }, "phone");
+		expect((await saving).isError).toBe(true);
 		await s.stop();
 	});
 

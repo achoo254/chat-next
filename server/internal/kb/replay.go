@@ -380,7 +380,7 @@ func applyEvent(ctx context.Context, tx pgx.Tx, tenantID string, ev Event, commi
 			if err := run(`UPDATE kb.collections SET parent_id = $2::uuid WHERE id = $1::uuid`, ev.Coll, ev.To); err != nil {
 				return err
 			}
-		} else if err := run(`UPDATE kb.collections SET hidden_from_ai = true WHERE id = $1::uuid`, ev.Coll); err != nil {
+		} else if err := hideCollection(run, ev.Coll); err != nil {
 			return err
 		}
 	case EventSharedEdit:
@@ -417,7 +417,7 @@ func applyEvent(ctx context.Context, tx pgx.Tx, tenantID string, ev Event, commi
 			return err
 		}
 	case EventHideCollection:
-		if err := run(`UPDATE kb.collections SET hidden_from_ai = true WHERE id = $1::uuid`, ev.Coll); err != nil {
+		if err := hideCollection(run, ev.Coll); err != nil {
 			return err
 		}
 	case EventHideChat:
@@ -463,6 +463,18 @@ func applyEvent(ctx context.Context, tx pgx.Tx, tenantID string, ev Event, commi
 	}
 	rep.Applied[ev.Kind]++
 	return nil
+}
+
+// hideCollection hides collection id from AI, and every document that was
+// in it, or under it, before people's collections were removed (migration
+// 0022 keeps them in former_collections): an event logged about a
+// collection that is gone still hides what it held.
+func hideCollection(run func(sql string, args ...any) error, id string) error {
+	if err := run(`UPDATE kb.collections SET hidden_from_ai = true WHERE id = $1::uuid`, id); err != nil {
+		return err
+	}
+	return run(`UPDATE kb.documents SET hidden_from_ai = true
+		WHERE former_collections @> jsonb_build_array(jsonb_build_object('id', $1::text))`, id)
 }
 
 // closedMark is the mark of a replay that left the knowledge base closed at

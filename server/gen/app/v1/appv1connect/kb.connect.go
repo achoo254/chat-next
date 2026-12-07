@@ -61,9 +61,6 @@ const (
 	// KbServiceRestoreKbVersionProcedure is the fully-qualified name of the KbService's
 	// RestoreKbVersion RPC.
 	KbServiceRestoreKbVersionProcedure = "/app.v1.KbService/RestoreKbVersion"
-	// KbServiceMoveKbDocumentProcedure is the fully-qualified name of the KbService's MoveKbDocument
-	// RPC.
-	KbServiceMoveKbDocumentProcedure = "/app.v1.KbService/MoveKbDocument"
 	// KbServiceSetKbDocumentScopeProcedure is the fully-qualified name of the KbService's
 	// SetKbDocumentScope RPC.
 	KbServiceSetKbDocumentScopeProcedure = "/app.v1.KbService/SetKbDocumentScope"
@@ -85,15 +82,6 @@ const (
 	KbServiceRevokeKbShareLinkProcedure = "/app.v1.KbService/RevokeKbShareLink"
 	// KbServiceSetKbPinnedProcedure is the fully-qualified name of the KbService's SetKbPinned RPC.
 	KbServiceSetKbPinnedProcedure = "/app.v1.KbService/SetKbPinned"
-	// KbServiceCreateKbCollectionProcedure is the fully-qualified name of the KbService's
-	// CreateKbCollection RPC.
-	KbServiceCreateKbCollectionProcedure = "/app.v1.KbService/CreateKbCollection"
-	// KbServiceMoveKbCollectionProcedure is the fully-qualified name of the KbService's
-	// MoveKbCollection RPC.
-	KbServiceMoveKbCollectionProcedure = "/app.v1.KbService/MoveKbCollection"
-	// KbServiceDeleteKbCollectionProcedure is the fully-qualified name of the KbService's
-	// DeleteKbCollection RPC.
-	KbServiceDeleteKbCollectionProcedure = "/app.v1.KbService/DeleteKbCollection"
 	// KbServiceTrashKbDocumentProcedure is the fully-qualified name of the KbService's TrashKbDocument
 	// RPC.
 	KbServiceTrashKbDocumentProcedure = "/app.v1.KbService/TrashKbDocument"
@@ -171,9 +159,11 @@ type KbServiceClient interface {
 	// screen (read, search and download still work).
 	GetKbStatus(context.Context, *connect.Request[v1.GetKbStatusRequest]) (*connect.Response[v1.GetKbStatusResponse], error)
 	// The user's own documents outside the trash, of one shelf (unspecified:
-	// both), in collection and sort order.
+	// both), in sort order.
 	ListKbDocuments(context.Context, *connect.Request[v1.ListKbDocumentsRequest]) (*connect.Response[v1.ListKbDocumentsResponse], error)
-	// The user's collections (nested by parent_id), in tree and sort order.
+	// The user's system collections (nested by parent_id), in tree and sort
+	// order: the memory with its topics, and «AI ghi». A person no longer
+	// makes collections (ADR 0044): their names became tags.
 	ListKbCollections(context.Context, *connect.Request[v1.ListKbCollectionsRequest]) (*connect.Response[v1.ListKbCollectionsResponse], error)
 	// The documents the user pinned and may still read, in pin order.
 	ListKbPins(context.Context, *connect.Request[v1.ListKbPinsRequest]) (*connect.Response[v1.ListKbPinsResponse], error)
@@ -196,10 +186,6 @@ type KbServiceClient interface {
 	// Writes an old version again as a new one, made from base_version like
 	// an edit.
 	RestoreKbVersion(context.Context, *connect.Request[v1.RestoreKbVersionRequest]) (*connect.Response[v1.RestoreKbVersionResponse], error)
-	// Puts a document into a collection (empty: the top level) at a sort
-	// position; also how documents are reordered. Its shelf and publication
-	// stay as they are.
-	MoveKbDocument(context.Context, *connect.Request[v1.MoveKbDocumentRequest]) (*connect.Response[v1.MoveKbDocumentResponse], error)
 	// Moves a document to the other shelf: the only way its shelf changes.
 	SetKbDocumentScope(context.Context, *connect.Request[v1.SetKbDocumentScopeRequest]) (*connect.Response[v1.SetKbDocumentScopeResponse], error)
 	// Replaces the tags of a document (at most 32 of 64 characters; repeats
@@ -224,18 +210,6 @@ type KbServiceClient interface {
 	RevokeKbShareLink(context.Context, *connect.Request[v1.RevokeKbShareLinkRequest]) (*connect.Response[v1.RevokeKbShareLinkResponse], error)
 	// Pins a document the user may read, or unpins one.
 	SetKbPinned(context.Context, *connect.Request[v1.SetKbPinnedRequest]) (*connect.Response[v1.SetKbPinnedResponse], error)
-	// Creates a collection, under another of the user's (nested at most 8
-	// deep).
-	CreateKbCollection(context.Context, *connect.Request[v1.CreateKbCollectionRequest]) (*connect.Response[v1.CreateKbCollectionResponse], error)
-	// Puts a collection under another (empty: the top level) at a sort
-	// position; never under itself or one of its own.
-	MoveKbCollection(context.Context, *connect.Request[v1.MoveKbCollectionRequest]) (*connect.Response[v1.MoveKbCollectionResponse], error)
-	// Deletes an empty collection of the user: no sub-collection and no
-	// document outside the trash. Documents in the trash that were in it come
-	// back at the top level when restored. The memory collection is never
-	// deleted. Errors: failed_precondition kb_collection_not_empty,
-	// permission_denied kb_forbidden (the memory collection).
-	DeleteKbCollection(context.Context, *connect.Request[v1.DeleteKbCollectionRequest]) (*connect.Response[v1.DeleteKbCollectionResponse], error)
 	// Moves a document to the trash for 30 days; its share links stop for
 	// good.
 	TrashKbDocument(context.Context, *connect.Request[v1.TrashKbDocumentRequest]) (*connect.Response[v1.TrashKbDocumentResponse], error)
@@ -281,8 +255,9 @@ type KbServiceClient interface {
 	// Hides a document from AI, or shows it again. Hiding does not call back
 	// what AI already read.
 	SetKbDocumentHiddenFromAI(context.Context, *connect.Request[v1.SetKbDocumentHiddenFromAIRequest]) (*connect.Response[v1.SetKbDocumentHiddenFromAIResponse], error)
-	// Hides a collection and everything in it, at any depth, from AI, or
-	// shows it again.
+	// Hides a system collection of the user (the memory, a topic of it, or
+	// «AI ghi») and everything in it from AI, or shows it again. Hiding
+	// «AI ghi» also stops the captures into it (ADR 0043).
 	SetKbCollectionHiddenFromAI(context.Context, *connect.Request[v1.SetKbCollectionHiddenFromAIRequest]) (*connect.Response[v1.SetKbCollectionHiddenFromAIResponse], error)
 	// «Trí nhớ»: what the user's AI remembered, one private document per
 	// topic in the user's memory collection, newest change first, with the
@@ -418,12 +393,6 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("RestoreKbVersion")),
 			connect.WithClientOptions(opts...),
 		),
-		moveKbDocument: connect.NewClient[v1.MoveKbDocumentRequest, v1.MoveKbDocumentResponse](
-			httpClient,
-			baseURL+KbServiceMoveKbDocumentProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("MoveKbDocument")),
-			connect.WithClientOptions(opts...),
-		),
 		setKbDocumentScope: connect.NewClient[v1.SetKbDocumentScopeRequest, v1.SetKbDocumentScopeResponse](
 			httpClient,
 			baseURL+KbServiceSetKbDocumentScopeProcedure,
@@ -470,24 +439,6 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			httpClient,
 			baseURL+KbServiceSetKbPinnedProcedure,
 			connect.WithSchema(kbServiceMethods.ByName("SetKbPinned")),
-			connect.WithClientOptions(opts...),
-		),
-		createKbCollection: connect.NewClient[v1.CreateKbCollectionRequest, v1.CreateKbCollectionResponse](
-			httpClient,
-			baseURL+KbServiceCreateKbCollectionProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("CreateKbCollection")),
-			connect.WithClientOptions(opts...),
-		),
-		moveKbCollection: connect.NewClient[v1.MoveKbCollectionRequest, v1.MoveKbCollectionResponse](
-			httpClient,
-			baseURL+KbServiceMoveKbCollectionProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("MoveKbCollection")),
-			connect.WithClientOptions(opts...),
-		),
-		deleteKbCollection: connect.NewClient[v1.DeleteKbCollectionRequest, v1.DeleteKbCollectionResponse](
-			httpClient,
-			baseURL+KbServiceDeleteKbCollectionProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("DeleteKbCollection")),
 			connect.WithClientOptions(opts...),
 		),
 		trashKbDocument: connect.NewClient[v1.TrashKbDocumentRequest, v1.TrashKbDocumentResponse](
@@ -656,7 +607,6 @@ type kbServiceClient struct {
 	createKbDocument            *connect.Client[v1.CreateKbDocumentRequest, v1.CreateKbDocumentResponse]
 	editKbDocument              *connect.Client[v1.EditKbDocumentRequest, v1.EditKbDocumentResponse]
 	restoreKbVersion            *connect.Client[v1.RestoreKbVersionRequest, v1.RestoreKbVersionResponse]
-	moveKbDocument              *connect.Client[v1.MoveKbDocumentRequest, v1.MoveKbDocumentResponse]
 	setKbDocumentScope          *connect.Client[v1.SetKbDocumentScopeRequest, v1.SetKbDocumentScopeResponse]
 	setKbDocumentTags           *connect.Client[v1.SetKbDocumentTagsRequest, v1.SetKbDocumentTagsResponse]
 	suggestKbTags               *connect.Client[v1.SuggestKbTagsRequest, v1.SuggestKbTagsResponse]
@@ -665,9 +615,6 @@ type kbServiceClient struct {
 	createKbShareLink           *connect.Client[v1.CreateKbShareLinkRequest, v1.CreateKbShareLinkResponse]
 	revokeKbShareLink           *connect.Client[v1.RevokeKbShareLinkRequest, v1.RevokeKbShareLinkResponse]
 	setKbPinned                 *connect.Client[v1.SetKbPinnedRequest, v1.SetKbPinnedResponse]
-	createKbCollection          *connect.Client[v1.CreateKbCollectionRequest, v1.CreateKbCollectionResponse]
-	moveKbCollection            *connect.Client[v1.MoveKbCollectionRequest, v1.MoveKbCollectionResponse]
-	deleteKbCollection          *connect.Client[v1.DeleteKbCollectionRequest, v1.DeleteKbCollectionResponse]
 	trashKbDocument             *connect.Client[v1.TrashKbDocumentRequest, v1.TrashKbDocumentResponse]
 	restoreKbDocument           *connect.Client[v1.RestoreKbDocumentRequest, v1.RestoreKbDocumentResponse]
 	purgeKbDocument             *connect.Client[v1.PurgeKbDocumentRequest, v1.PurgeKbDocumentResponse]
@@ -750,11 +697,6 @@ func (c *kbServiceClient) RestoreKbVersion(ctx context.Context, req *connect.Req
 	return c.restoreKbVersion.CallUnary(ctx, req)
 }
 
-// MoveKbDocument calls app.v1.KbService.MoveKbDocument.
-func (c *kbServiceClient) MoveKbDocument(ctx context.Context, req *connect.Request[v1.MoveKbDocumentRequest]) (*connect.Response[v1.MoveKbDocumentResponse], error) {
-	return c.moveKbDocument.CallUnary(ctx, req)
-}
-
 // SetKbDocumentScope calls app.v1.KbService.SetKbDocumentScope.
 func (c *kbServiceClient) SetKbDocumentScope(ctx context.Context, req *connect.Request[v1.SetKbDocumentScopeRequest]) (*connect.Response[v1.SetKbDocumentScopeResponse], error) {
 	return c.setKbDocumentScope.CallUnary(ctx, req)
@@ -793,21 +735,6 @@ func (c *kbServiceClient) RevokeKbShareLink(ctx context.Context, req *connect.Re
 // SetKbPinned calls app.v1.KbService.SetKbPinned.
 func (c *kbServiceClient) SetKbPinned(ctx context.Context, req *connect.Request[v1.SetKbPinnedRequest]) (*connect.Response[v1.SetKbPinnedResponse], error) {
 	return c.setKbPinned.CallUnary(ctx, req)
-}
-
-// CreateKbCollection calls app.v1.KbService.CreateKbCollection.
-func (c *kbServiceClient) CreateKbCollection(ctx context.Context, req *connect.Request[v1.CreateKbCollectionRequest]) (*connect.Response[v1.CreateKbCollectionResponse], error) {
-	return c.createKbCollection.CallUnary(ctx, req)
-}
-
-// MoveKbCollection calls app.v1.KbService.MoveKbCollection.
-func (c *kbServiceClient) MoveKbCollection(ctx context.Context, req *connect.Request[v1.MoveKbCollectionRequest]) (*connect.Response[v1.MoveKbCollectionResponse], error) {
-	return c.moveKbCollection.CallUnary(ctx, req)
-}
-
-// DeleteKbCollection calls app.v1.KbService.DeleteKbCollection.
-func (c *kbServiceClient) DeleteKbCollection(ctx context.Context, req *connect.Request[v1.DeleteKbCollectionRequest]) (*connect.Response[v1.DeleteKbCollectionResponse], error) {
-	return c.deleteKbCollection.CallUnary(ctx, req)
 }
 
 // TrashKbDocument calls app.v1.KbService.TrashKbDocument.
@@ -942,9 +869,11 @@ type KbServiceHandler interface {
 	// screen (read, search and download still work).
 	GetKbStatus(context.Context, *connect.Request[v1.GetKbStatusRequest]) (*connect.Response[v1.GetKbStatusResponse], error)
 	// The user's own documents outside the trash, of one shelf (unspecified:
-	// both), in collection and sort order.
+	// both), in sort order.
 	ListKbDocuments(context.Context, *connect.Request[v1.ListKbDocumentsRequest]) (*connect.Response[v1.ListKbDocumentsResponse], error)
-	// The user's collections (nested by parent_id), in tree and sort order.
+	// The user's system collections (nested by parent_id), in tree and sort
+	// order: the memory with its topics, and «AI ghi». A person no longer
+	// makes collections (ADR 0044): their names became tags.
 	ListKbCollections(context.Context, *connect.Request[v1.ListKbCollectionsRequest]) (*connect.Response[v1.ListKbCollectionsResponse], error)
 	// The documents the user pinned and may still read, in pin order.
 	ListKbPins(context.Context, *connect.Request[v1.ListKbPinsRequest]) (*connect.Response[v1.ListKbPinsResponse], error)
@@ -967,10 +896,6 @@ type KbServiceHandler interface {
 	// Writes an old version again as a new one, made from base_version like
 	// an edit.
 	RestoreKbVersion(context.Context, *connect.Request[v1.RestoreKbVersionRequest]) (*connect.Response[v1.RestoreKbVersionResponse], error)
-	// Puts a document into a collection (empty: the top level) at a sort
-	// position; also how documents are reordered. Its shelf and publication
-	// stay as they are.
-	MoveKbDocument(context.Context, *connect.Request[v1.MoveKbDocumentRequest]) (*connect.Response[v1.MoveKbDocumentResponse], error)
 	// Moves a document to the other shelf: the only way its shelf changes.
 	SetKbDocumentScope(context.Context, *connect.Request[v1.SetKbDocumentScopeRequest]) (*connect.Response[v1.SetKbDocumentScopeResponse], error)
 	// Replaces the tags of a document (at most 32 of 64 characters; repeats
@@ -995,18 +920,6 @@ type KbServiceHandler interface {
 	RevokeKbShareLink(context.Context, *connect.Request[v1.RevokeKbShareLinkRequest]) (*connect.Response[v1.RevokeKbShareLinkResponse], error)
 	// Pins a document the user may read, or unpins one.
 	SetKbPinned(context.Context, *connect.Request[v1.SetKbPinnedRequest]) (*connect.Response[v1.SetKbPinnedResponse], error)
-	// Creates a collection, under another of the user's (nested at most 8
-	// deep).
-	CreateKbCollection(context.Context, *connect.Request[v1.CreateKbCollectionRequest]) (*connect.Response[v1.CreateKbCollectionResponse], error)
-	// Puts a collection under another (empty: the top level) at a sort
-	// position; never under itself or one of its own.
-	MoveKbCollection(context.Context, *connect.Request[v1.MoveKbCollectionRequest]) (*connect.Response[v1.MoveKbCollectionResponse], error)
-	// Deletes an empty collection of the user: no sub-collection and no
-	// document outside the trash. Documents in the trash that were in it come
-	// back at the top level when restored. The memory collection is never
-	// deleted. Errors: failed_precondition kb_collection_not_empty,
-	// permission_denied kb_forbidden (the memory collection).
-	DeleteKbCollection(context.Context, *connect.Request[v1.DeleteKbCollectionRequest]) (*connect.Response[v1.DeleteKbCollectionResponse], error)
 	// Moves a document to the trash for 30 days; its share links stop for
 	// good.
 	TrashKbDocument(context.Context, *connect.Request[v1.TrashKbDocumentRequest]) (*connect.Response[v1.TrashKbDocumentResponse], error)
@@ -1052,8 +965,9 @@ type KbServiceHandler interface {
 	// Hides a document from AI, or shows it again. Hiding does not call back
 	// what AI already read.
 	SetKbDocumentHiddenFromAI(context.Context, *connect.Request[v1.SetKbDocumentHiddenFromAIRequest]) (*connect.Response[v1.SetKbDocumentHiddenFromAIResponse], error)
-	// Hides a collection and everything in it, at any depth, from AI, or
-	// shows it again.
+	// Hides a system collection of the user (the memory, a topic of it, or
+	// «AI ghi») and everything in it from AI, or shows it again. Hiding
+	// «AI ghi» also stops the captures into it (ADR 0043).
 	SetKbCollectionHiddenFromAI(context.Context, *connect.Request[v1.SetKbCollectionHiddenFromAIRequest]) (*connect.Response[v1.SetKbCollectionHiddenFromAIResponse], error)
 	// «Trí nhớ»: what the user's AI remembered, one private document per
 	// topic in the user's memory collection, newest change first, with the
@@ -1185,12 +1099,6 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("RestoreKbVersion")),
 		connect.WithHandlerOptions(opts...),
 	)
-	kbServiceMoveKbDocumentHandler := connect.NewUnaryHandler(
-		KbServiceMoveKbDocumentProcedure,
-		svc.MoveKbDocument,
-		connect.WithSchema(kbServiceMethods.ByName("MoveKbDocument")),
-		connect.WithHandlerOptions(opts...),
-	)
 	kbServiceSetKbDocumentScopeHandler := connect.NewUnaryHandler(
 		KbServiceSetKbDocumentScopeProcedure,
 		svc.SetKbDocumentScope,
@@ -1237,24 +1145,6 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		KbServiceSetKbPinnedProcedure,
 		svc.SetKbPinned,
 		connect.WithSchema(kbServiceMethods.ByName("SetKbPinned")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceCreateKbCollectionHandler := connect.NewUnaryHandler(
-		KbServiceCreateKbCollectionProcedure,
-		svc.CreateKbCollection,
-		connect.WithSchema(kbServiceMethods.ByName("CreateKbCollection")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceMoveKbCollectionHandler := connect.NewUnaryHandler(
-		KbServiceMoveKbCollectionProcedure,
-		svc.MoveKbCollection,
-		connect.WithSchema(kbServiceMethods.ByName("MoveKbCollection")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceDeleteKbCollectionHandler := connect.NewUnaryHandler(
-		KbServiceDeleteKbCollectionProcedure,
-		svc.DeleteKbCollection,
-		connect.WithSchema(kbServiceMethods.ByName("DeleteKbCollection")),
 		connect.WithHandlerOptions(opts...),
 	)
 	kbServiceTrashKbDocumentHandler := connect.NewUnaryHandler(
@@ -1431,8 +1321,6 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceEditKbDocumentHandler.ServeHTTP(w, r)
 		case KbServiceRestoreKbVersionProcedure:
 			kbServiceRestoreKbVersionHandler.ServeHTTP(w, r)
-		case KbServiceMoveKbDocumentProcedure:
-			kbServiceMoveKbDocumentHandler.ServeHTTP(w, r)
 		case KbServiceSetKbDocumentScopeProcedure:
 			kbServiceSetKbDocumentScopeHandler.ServeHTTP(w, r)
 		case KbServiceSetKbDocumentTagsProcedure:
@@ -1449,12 +1337,6 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceRevokeKbShareLinkHandler.ServeHTTP(w, r)
 		case KbServiceSetKbPinnedProcedure:
 			kbServiceSetKbPinnedHandler.ServeHTTP(w, r)
-		case KbServiceCreateKbCollectionProcedure:
-			kbServiceCreateKbCollectionHandler.ServeHTTP(w, r)
-		case KbServiceMoveKbCollectionProcedure:
-			kbServiceMoveKbCollectionHandler.ServeHTTP(w, r)
-		case KbServiceDeleteKbCollectionProcedure:
-			kbServiceDeleteKbCollectionHandler.ServeHTTP(w, r)
 		case KbServiceTrashKbDocumentProcedure:
 			kbServiceTrashKbDocumentHandler.ServeHTTP(w, r)
 		case KbServiceRestoreKbDocumentProcedure:
@@ -1558,10 +1440,6 @@ func (UnimplementedKbServiceHandler) RestoreKbVersion(context.Context, *connect.
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.RestoreKbVersion is not implemented"))
 }
 
-func (UnimplementedKbServiceHandler) MoveKbDocument(context.Context, *connect.Request[v1.MoveKbDocumentRequest]) (*connect.Response[v1.MoveKbDocumentResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.MoveKbDocument is not implemented"))
-}
-
 func (UnimplementedKbServiceHandler) SetKbDocumentScope(context.Context, *connect.Request[v1.SetKbDocumentScopeRequest]) (*connect.Response[v1.SetKbDocumentScopeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbDocumentScope is not implemented"))
 }
@@ -1592,18 +1470,6 @@ func (UnimplementedKbServiceHandler) RevokeKbShareLink(context.Context, *connect
 
 func (UnimplementedKbServiceHandler) SetKbPinned(context.Context, *connect.Request[v1.SetKbPinnedRequest]) (*connect.Response[v1.SetKbPinnedResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbPinned is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) CreateKbCollection(context.Context, *connect.Request[v1.CreateKbCollectionRequest]) (*connect.Response[v1.CreateKbCollectionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.CreateKbCollection is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) MoveKbCollection(context.Context, *connect.Request[v1.MoveKbCollectionRequest]) (*connect.Response[v1.MoveKbCollectionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.MoveKbCollection is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) DeleteKbCollection(context.Context, *connect.Request[v1.DeleteKbCollectionRequest]) (*connect.Response[v1.DeleteKbCollectionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.DeleteKbCollection is not implemented"))
 }
 
 func (UnimplementedKbServiceHandler) TrashKbDocument(context.Context, *connect.Request[v1.TrashKbDocumentRequest]) (*connect.Response[v1.TrashKbDocumentResponse], error) {

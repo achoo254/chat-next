@@ -19,7 +19,7 @@ import (
 // analysis per board, kind and period: a second one is dropped, unless the
 // owner asked for an analysis now («Phân tích lại ngay») after the stored
 // one was written, which it then replaces. The Markdown becomes a Knowledge
-// document in a collection named after the board; the suggestions go into
+// document tagged with the board's name; the suggestions go into
 // the board, never one the owner dismissed before; when the board's
 // analysis_to_chat is on, the Assistant tells the owner in its chat.
 
@@ -32,11 +32,11 @@ const (
 	analysisChatRunes = 3000
 )
 
-// AnalysisDocs saves an analysis as a Knowledge document of the owner in
-// the collection named collection (made when missing): a new document, or
-// a new version of docID when it is still the owner's; returns its id.
+// AnalysisDocs saves an analysis as a Knowledge document of the owner
+// tagged tag: a new document, or a new version of docID when it is still
+// the owner's; returns its id.
 type AnalysisDocs interface {
-	SaveMetricsAnalysis(ctx context.Context, owner int64, collection, title, markdown, docID string) (string, error)
+	SaveMetricsAnalysis(ctx context.Context, owner int64, tag, title, markdown, docID string) (string, error)
 }
 
 // AnalysisChat sends the owner a message in the Assistant's chat.

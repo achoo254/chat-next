@@ -20,8 +20,8 @@ import (
 )
 
 // The privacy log (ADR 0035) records every change that takes something away
-// from others: a document goes to the trash or for good, a move under a
-// collection hidden from AI, a new text of a shared document, an account
+// from others: a document goes to the trash or for good, a collection
+// hidden from AI, a new text of a shared document, an account
 // deletion. It lives outside the
 // database, in append-only files of frames:
 //
@@ -67,10 +67,12 @@ const (
 	// EventPurge: the document and everything of it was deleted for good.
 	EventPurge = "purge"
 	// EventMoveDocument: the document went into collection To (or the top
-	// level), which is or sits under a collection hidden from AI.
+	// level), which is or sits under a collection hidden from AI. Written
+	// only while people made collections (before ADR 0044); still replayed.
 	EventMoveDocument = "move-document"
 	// EventMoveCollection: the collection went under To, which is or sits
-	// under a collection hidden from AI.
+	// under a collection hidden from AI. Written only while people made
+	// collections (before ADR 0044); still replayed.
 	EventMoveCollection = "move-collection"
 	// EventDeleteAccount: every document, file and collection of the
 	// account was deleted.

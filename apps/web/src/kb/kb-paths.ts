@@ -3,12 +3,14 @@
 // with Knowledge's own code, so the chat's startup bundle carries none of it.
 import { paths } from "../router.tsx";
 
+/** The id of «AI ghi» on the memory page, the end of kbPaths.aiInbox(). */
+export const AI_INBOX_ANCHOR = "ai-inbox";
+
 export const kbPaths = {
 	search: (query = "") => paths.kb(query === "" ? "/search" : `/search?q=${encodeURIComponent(query)}`),
+	/** The documents holding a tag (the names of people's former collections are tags too). */
+	tag: (tag: string) => paths.kb(`/search?tag=${encodeURIComponent(tag)}`),
 	pinned: () => paths.kb("/pinned"),
-	collections: () => paths.kb("/collections"),
-	collection: (id: string) => paths.kb(`/c/${id}`),
-	library: () => paths.kb("/library"),
 	uploads: () => paths.kb("/uploads"),
 	trash: () => paths.kb("/trash"),
 	/** A document; `anchor` jumps to one of its passages. */
@@ -18,16 +20,12 @@ export const kbPaths = {
 	history: (id: string) => paths.kb(`/d/${id}/history`),
 	/** The document as slides; `slide` (from 1) opens on that one. */
 	present: (id: string, slide = 0) => paths.kb(slide > 0 ? `/d/${id}/present#${slide}` : `/d/${id}/present`),
-	/** A new note, in a collection; `draft` reopens an unsent one. */
-	newNote: (collectionId = "", draft = "") => {
-		const query = new URLSearchParams();
-		if (collectionId !== "") query.set("c", collectionId);
-		if (draft !== "") query.set("draft", draft);
-		const q = query.toString();
-		return paths.kb(q === "" ? "/new" : `/new?${q}`);
-	},
+	/** A new note; `draft` reopens an unsent one. */
+	newNote: (draft = "") => paths.kb(draft === "" ? "/new" : `/new?draft=${encodeURIComponent(draft)}`),
 	/** «Trí nhớ AI»; `undo` is the token of a memory undo link. */
 	memory: (undo = "") => paths.kb(undo === "" ? "/memory" : `/memory?undo=${encodeURIComponent(undo)}`),
+	/** «AI ghi», a section of «Trí nhớ AI». */
+	aiInbox: () => paths.kb(`/memory#${AI_INBOX_ANCHOR}`),
 	drafts: () => paths.kb("/drafts"),
 };
 
@@ -39,32 +37,27 @@ export const kbPaths = {
 export type KbView =
 	/** "Gần đây"; phones show it as Knowledge's first page. */
 	| { readonly page: "recent" }
-	/** The query is read from ?q=. */
+	/** The query is read from ?q=, a tag to list from ?tag=. */
 	| { readonly page: "search" }
 	| { readonly page: "pinned" }
-	| { readonly page: "collections" }
-	| { readonly page: "collection"; readonly id: string }
-	| { readonly page: "library" }
 	| { readonly page: "uploads" }
 	| { readonly page: "trash" }
 	| { readonly page: "doc"; readonly id: string }
 	| { readonly page: "edit"; readonly id: string }
 	| { readonly page: "history"; readonly id: string }
 	| { readonly page: "present"; readonly id: string }
-	/** The collection (?c=) and an unsent draft (?draft=) are read from the query. */
+	/** An unsent draft (?draft=) is read from the query. */
 	| { readonly page: "new" }
 	/** The undo token is read from ?undo=. */
 	| { readonly page: "memory" }
 	| { readonly page: "drafts" }
 	| { readonly page: "source"; readonly chatId: number; readonly seq: number };
 
-/** Documents and collections keep the UUIDs of the previous knowledge base. */
+/** Documents keep the UUIDs of the previous knowledge base. */
 const KB_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KB_PAGES = {
 	search: "search",
 	pinned: "pinned",
-	collections: "collections",
-	library: "library",
 	uploads: "uploads",
 	trash: "trash",
 	new: "new",
@@ -79,14 +72,17 @@ function positiveId(value: string | undefined): number | null {
 	return Number.isSafeInteger(id) ? id : null;
 }
 
-/** The page a path after /kb names; null when it is not an address of Knowledge. */
+/**
+ * The page a path after /kb names; null when it is not an address of
+ * Knowledge (the screen then goes to /kb: the removed /kb/collections,
+ * /kb/library and /kb/c/<id> pages land there).
+ */
 export function parseKbView(rest: readonly string[]): KbView | null {
 	if (rest.length === 0) return { page: "recent" };
 	const head = rest[0] ?? "";
 	if (rest.length === 1 && Object.hasOwn(KB_PAGES, head)) return { page: KB_PAGES[head as keyof typeof KB_PAGES] };
 	const id = rest[1] ?? "";
 	if (rest.length === 2 && head === "d" && KB_UUID.test(id)) return { page: "doc", id: id.toLowerCase() };
-	if (rest.length === 2 && head === "c" && KB_UUID.test(id)) return { page: "collection", id: id.toLowerCase() };
 	if (rest.length === 3 && head === "d" && KB_UUID.test(id) && (rest[2] === "edit" || rest[2] === "history" || rest[2] === "present")) return { page: rest[2], id: id.toLowerCase() };
 	if (rest.length === 3 && head === "m") {
 		const chatId = positiveId(rest[1]);

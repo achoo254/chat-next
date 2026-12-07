@@ -18,9 +18,9 @@ import (
 // (ArchItemsRecent, through kb_arch_items_recent), has its AI write a digest
 // and up to ArchNotesMax pattern notes, and hands them back
 // (SaveArchNotes, through kb_arch_notes_save). They are ordinary private
-// notes of the owner in a collection «Kiến trúc» (the owner's own of that
-// name, or made on first use), so the normal search and AI sessions find
-// them; each is AI-made. The digest of a week and the note of a topic are
+// notes of the owner in no collection, tagged ArchDigestTag or
+// ArchPatternTag (the tags tell AI they come from strangers' posts), so the
+// normal search and AI sessions find them; each is AI-made. The digest of a week and the note of a topic are
 // one document each: written again, they get a new version (the older text
 // stays restorable). The machine reads the current text of the AI-made notes
 // (ArchNotesCurrent) so its AI updates a topic instead of starting over. A
@@ -42,8 +42,6 @@ const (
 	// ArchDigestTag and ArchPatternTag tag the digests and the notes.
 	ArchDigestTag  = "kien-truc-tuan"
 	ArchPatternTag = "mau-kien-truc"
-	// ArchNotesCollectionName names the collection made on first use.
-	ArchNotesCollectionName = "Kiến trúc"
 
 	archNotesListMax = 50
 	// ArchNotesCurrentMax is the most notes ArchNotesCurrent returns, and
@@ -126,9 +124,8 @@ type ArchNoteSaved struct {
 
 // ArchNotesSaved is what SaveArchNotes did.
 type ArchNotesSaved struct {
-	CollectionID string          `json:"collection_id"`
-	Digest       ArchNoteSaved   `json:"digest"`
-	Notes        []ArchNoteSaved `json:"notes"`
+	Digest ArchNoteSaved   `json:"digest"`
+	Notes  []ArchNoteSaved `json:"notes"`
 }
 
 // ArchDigestView is the latest digest as the web shows it.
@@ -346,20 +343,13 @@ func (s *Service) SaveArchNotes(ctx context.Context, v Viewer, machineID int64, 
 		Notes     ArchNotesInput
 	}
 	return archMachineWrite(ctx, s, v, machineID, opID, "arch_notes_save", req{machineID, in}, func(tx pgx.Tx) (ArchNotesSaved, error) {
-		collection, err := s.archNotesCollection(ctx, tx, v)
-		if err != nil {
-			return ArchNotesSaved{}, err
-		}
-		hidden, err := hiddenChain(ctx, tx, collection)
-		if err != nil {
-			return ArchNotesSaved{}, err
-		}
-		out := ArchNotesSaved{CollectionID: collection, Notes: make([]ArchNoteSaved, 0, len(in.Notes))}
-		if out.Digest, err = s.saveArchNote(ctx, tx, v, collection, hidden, archNoteDigest, in.Week, in.Digest, ArchDigestTag); err != nil {
+		out := ArchNotesSaved{Notes: make([]ArchNoteSaved, 0, len(in.Notes))}
+		var err error
+		if out.Digest, err = s.saveArchNote(ctx, tx, v, archNoteDigest, in.Week, in.Digest, ArchDigestTag); err != nil {
 			return ArchNotesSaved{}, err
 		}
 		for _, n := range in.Notes {
-			saved, err := s.saveArchNote(ctx, tx, v, collection, hidden, archNotePattern, n.Key, n.ArchNoteText, ArchPatternTag)
+			saved, err := s.saveArchNote(ctx, tx, v, archNotePattern, n.Key, n.ArchNoteText, ArchPatternTag)
 			if err != nil {
 				return ArchNotesSaved{}, err
 			}
@@ -369,45 +359,9 @@ func (s *Service) SaveArchNotes(ctx context.Context, v Viewer, machineID int64, 
 	})
 }
 
-// archNotesCollection is the collection new digests and notes of v go into,
-// made (and remembered in v's architecture settings, which the reader check
-// found) when v has none yet or deleted it.
-func (s *Service) archNotesCollection(ctx context.Context, tx pgx.Tx, v Viewer) (string, error) {
-	var id *string
-	if err := tx.QueryRow(ctx, `SELECT notes_collection_id::text FROM kb.arch_settings WHERE owner_id = $1`, v.UserID).Scan(&id); err != nil {
-		return "", fmt.Errorf("kb: architecture notes collection: %w", err)
-	}
-	if id != nil {
-		return *id, nil
-	}
-	// The owner's own collection of that name (the oldest), else a new one.
-	var made string
-	err := tx.QueryRow(ctx, `SELECT id::text FROM kb.collections WHERE owner_id = $1 AND tenant_id = $2 AND name = $3 AND purpose IS NULL
-		ORDER BY created_at, id LIMIT 1`, v.UserID, s.tenantID, ArchNotesCollectionName).Scan(&made)
-	switch {
-	case err == nil:
-		if _, err := tx.Exec(ctx, `UPDATE kb.arch_settings SET notes_collection_id = $2 WHERE owner_id = $1`, v.UserID, made); err != nil {
-			return "", fmt.Errorf("kb: architecture notes collection: %w", err)
-		}
-		return made, nil
-	case !errors.Is(err, pgx.ErrNoRows):
-		return "", fmt.Errorf("kb: architecture notes collection: %w", err)
-	}
-	made = newUUID()
-	if _, err := tx.Exec(ctx, `INSERT INTO kb.collections (id, tenant_id, owner_id, name, sort_order, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, 0, $5, $5)`, made, s.tenantID, v.UserID, ArchNotesCollectionName, s.now()); err != nil {
-		return "", fmt.Errorf("kb: architecture notes collection: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `UPDATE kb.arch_settings SET notes_collection_id = $2 WHERE owner_id = $1`, v.UserID, made); err != nil {
-		return "", fmt.Errorf("kb: architecture notes collection: %w", err)
-	}
-	return made, nil
-}
-
 // saveArchNote writes one digest or note of v: a new version of the
-// document kept for kind and key, or a new document tagged tag in
-// collection (hidden: the collection is hidden from AI, so none is made).
-func (s *Service) saveArchNote(ctx context.Context, tx pgx.Tx, v Viewer, collection string, hidden bool, kind, key string, text ArchNoteText, tag string) (ArchNoteSaved, error) {
+// document kept for kind and key, or a new document tagged tag.
+func (s *Service) saveArchNote(ctx context.Context, tx pgx.Tx, v Viewer, kind, key string, text ArchNoteText, tag string) (ArchNoteSaved, error) {
 	out := ArchNoteSaved{Key: key}
 	skip := func(reason string) (ArchNoteSaved, error) {
 		out.Action, out.Reason = archNoteSkipped, reason
@@ -473,23 +427,14 @@ func (s *Service) saveArchNote(ctx context.Context, tx pgx.Tx, v Viewer, collect
 		}
 		return out, nil
 	}
-	if hidden {
-		return skip("hidden_from_ai")
-	}
 	d, err := s.insertDocument(ctx, tx, v, NewDocument{Title: text.Title, Markdown: text.Markdown, Kind: "note", Lang: "vi",
-		Scope: ScopePersonal, CollectionID: collection}, viaAI)
+		Scope: ScopePersonal, Tags: []string{tag}}, viaAI, "")
 	if err != nil {
 		return out, err
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO kb.tags (document_id, tag) VALUES ($1, $2)`, d.ID, tag); err != nil {
-		return out, fmt.Errorf("kb: architecture notes tags: %w", err)
 	}
 	// Where it came from (ADR 0043): the Architecture news, this week's digest or this topic's note.
 	if _, err := tx.Exec(ctx, `UPDATE kb.documents SET origin = $2, origin_ref = $3 WHERE id = $1`, d.ID, OriginArchDigest, kind+":"+key); err != nil {
 		return out, fmt.Errorf("kb: architecture notes origin: %w", err)
-	}
-	if err := s.reindex(ctx, tx, d.ID); err != nil {
-		return out, err
 	}
 	if err := s.aiWritten(ctx, tx, d.ID); err != nil {
 		return out, err

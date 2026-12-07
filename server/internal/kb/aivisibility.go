@@ -9,7 +9,8 @@ import (
 )
 
 // Hidden from AI (ADR 0035). A document is hidden from AI when it is hidden
-// itself, when its collection or one above it is, or when its owner hid a
+// itself, when its system collection or one above it is (people's own
+// collections became tags, ADR 0044), or when its owner hid a
 // chat it was saved from; kb.ai_hidden is that rule, and missing data counts
 // as hidden. Its title, text, excerpts, tags, links and counts then never
 // reach AI or Jev, by any path: everything that sends knowledge base
@@ -162,8 +163,9 @@ func (s *Service) SetDocumentHiddenFromAI(ctx context.Context, v Viewer, id stri
 	})
 }
 
-// SetCollectionHiddenFromAI hides v's collection, and everything in it at
-// any depth, from AI or shows it again. Hiding is logged
+// SetCollectionHiddenFromAI hides v's system collection (the memory or «AI
+// ghi»), and everything in it at any depth, from AI or shows it again;
+// hiding «AI ghi» also stops AI captures (ErrCaptureOff). Hiding is logged
 // (EventHideCollection).
 func (s *Service) SetCollectionHiddenFromAI(ctx context.Context, v Viewer, id string, hidden bool, opID string) (Collection, error) {
 	req := struct {

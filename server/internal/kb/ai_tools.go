@@ -26,8 +26,8 @@ var ErrShared = errors.New("kb: the document is shared; only its owner changes i
 const MemoryPurpose = memoryPurpose
 
 // ErrMemoryRememberOnly refuses an AI write into or out of the memory
-// collection other than Remember and ApplyMemoryReview: a note saved or
-// moved there, a memory topic edited, retagged or moved out. The memory's
+// collection other than Remember and ApplyMemoryReview: a memory topic
+// edited or retagged. The memory's
 // own rules (pause, sensitive topics, never-kept numbers, undo) hold only
 // on those paths.
 var ErrMemoryRememberOnly = errors.New("kb: AI writes the memory only by remembering a fact or by a memory check the user approved; save this somewhere else")
@@ -179,10 +179,9 @@ const (
 
 // AIListFilter picks v's own documents for AI; every set field narrows it.
 type AIListFilter struct {
-	CollectionID string
-	Tag          string
-	Kind         string
-	Scope        Scope
+	Tag   string
+	Kind  string
+	Scope Scope
 	// UpdatedAfter and UpdatedBefore bound the last change (zero: open).
 	UpdatedAfter  time.Time
 	UpdatedBefore time.Time
@@ -211,13 +210,6 @@ func (s *Service) ListForAI(ctx context.Context, v Viewer, path AIPath, f AIList
 	if f.Scope != "" && !f.Scope.valid() {
 		return AIList{}, invalid("scope must be personal or library")
 	}
-	if f.CollectionID != "" {
-		id, ok := canonicalUUID(f.CollectionID)
-		if !ok {
-			return AIList{}, invalid("collection must be a collection id")
-		}
-		f.CollectionID = id
-	}
 	out := AIList{Documents: []Document{}}
 	err := s.readForAI(ctx, v, path, func(tx pgx.Tx, sc scope) error {
 		args := []any{sc.tenantID, sc.viewer}
@@ -232,9 +224,6 @@ func (s *Service) ListForAI(ctx context.Context, v Viewer, path AIPath, f AIList
 			order = "d.deleted_at DESC, d.id"
 		} else {
 			where = append(where, "d.deleted_at IS NULL")
-		}
-		if f.CollectionID != "" {
-			where = append(where, "d.collection_id = "+arg(f.CollectionID)+"::uuid")
 		}
 		if f.Tag != "" {
 			where = append(where, "EXISTS (SELECT 1 FROM kb.tags t WHERE t.document_id = d.id AND lower(t.tag) = lower("+arg(f.Tag)+"))")
@@ -278,9 +267,9 @@ type AICollection struct {
 	LatestAt *time.Time `json:"latest_at,omitempty"`
 }
 
-// CollectionsForAI returns v's collections that are not hidden from AI (by
-// themselves or one above), in tree and sort order; the memory collection
-// is left out while the memory is paused.
+// CollectionsForAI returns v's (system) collections that are not hidden
+// from AI (by themselves or one above), in tree and sort order; the memory
+// collection is left out while the memory is paused.
 func (s *Service) CollectionsForAI(ctx context.Context, v Viewer, path AIPath) ([]AICollection, error) {
 	out := []AICollection{}
 	err := s.readForAI(ctx, v, path, func(tx pgx.Tx, sc scope) error {
@@ -356,9 +345,8 @@ func (s *Service) MemoryForAI(ctx context.Context, v Viewer, path AIPath, chatID
 	return out, err
 }
 
-// CreateForAI creates a private note or process of v written by AI, in a
-// collection AI may see (or none) other than the memory collection
-// (ErrMemoryRememberOnly); text holding a secret is refused (ErrSecret).
+// CreateForAI creates a private note or process of v written by AI, in no
+// collection; text holding a secret is refused (ErrSecret).
 func (s *Service) CreateForAI(ctx context.Context, v Viewer, in NewDocument, opID string) (Document, error) {
 	return s.createDocument(ctx, v, in, opID, true)
 }
@@ -379,13 +367,6 @@ func (s *Service) SetTagsForAI(ctx context.Context, v Viewer, id string, tags []
 	return s.setTags(ctx, v, id, tags, opID, true)
 }
 
-// MoveForAI moves v's document AI may read and not shared (ErrShared) into
-// another collection AI may see (empty: the top level); neither collection
-// may be the memory collection (ErrMemoryRememberOnly).
-func (s *Service) MoveForAI(ctx context.Context, v Viewer, id string, p Placement, opID string) (Document, error) {
-	return s.moveDocument(ctx, v, id, p, opID, true)
-}
-
 // TrashForAI moves v's document AI may read to the trash, as TrashDocument;
 // a shared one is refused (ErrShared), since trashing stops its links.
 func (s *Service) TrashForAI(ctx context.Context, v Viewer, id, opID string) (Document, error) {
@@ -399,8 +380,7 @@ func (s *Service) RestoreForAI(ctx context.Context, v Viewer, id, opID string) (
 }
 
 // SaveMessageForAI is SaveFromMessage for v's AI: the copy must be one AI
-// may read (not into a collection hidden from AI, not from a chat v hid
-// from AI, not into the memory collection), or nothing is saved.
+// may read (not from a chat v hid from AI), or nothing is saved.
 func (s *Service) SaveMessageForAI(ctx context.Context, v Viewer, in SaveMessage, opID string) (SavedMessage, error) {
 	return s.saveFromMessage(ctx, v, in, opID, true)
 }
@@ -486,4 +466,29 @@ func (s *Service) stillAIVisible(ctx context.Context, tx pgx.Tx, id string) (boo
 		return false, fmt.Errorf("kb: AI visibility: %w", err)
 	}
 	return visible, nil
+}
+
+// FormerCollectionTag is the tag the name of collection id became when
+// people's collections were removed (migration 0022), read from a document
+// of v's AI may read that was in it; "" when none is known. An AI caller
+// that still names an old collection keeps its grouping through the tag.
+func (s *Service) FormerCollectionTag(ctx context.Context, v Viewer, path AIPath, id string) (string, error) {
+	id, ok := canonicalUUID(id)
+	if !ok {
+		return "", nil
+	}
+	tag := ""
+	err := s.readForAI(ctx, v, path, func(tx pgx.Tx, sc scope) error {
+		err := tx.QueryRow(ctx, `SELECT e->>'tag' FROM kb.documents d, jsonb_array_elements(d.former_collections) e
+			WHERE d.tenant_id = $1 AND d.owner_id = $2 AND d.former_collections IS NOT NULL AND e->>'id' = $3 AND `+aiVisible("d")+`
+			LIMIT 1`, sc.tenantID, sc.viewer, id).Scan(&tag)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("kb: former collection: %w", err)
+		}
+		return nil
+	})
+	return tag, err
 }

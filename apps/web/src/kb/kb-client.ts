@@ -215,7 +215,6 @@ const WORDS: Readonly<Record<string, KbErrorKind>> = {
 	kb_undo_used: "undo_used",
 	kb_undo_stale: "undo_stale",
 	kb_pdf_blocked: "pdf_blocked",
-	kb_collection_not_empty: "not_empty",
 };
 
 function wordKind(message: string): KbErrorKind | null {
@@ -339,9 +338,6 @@ function createKbClient(transport: Transport): KbApi {
 			}),
 		setTags: (id, tags, opId) => call(async () => toDocument(required((await rpc.setKbDocumentTags({ id, tags: [...tags], opId })).document))),
 		suggestTags: (id) => call(async () => (await rpc.suggestKbTags({ id })).tags),
-		moveDocument: (id, collectionId, opId) => call(async () => toDocument(required((await rpc.moveKbDocument({ id, collectionId, sortOrder: 0, opId })).document))),
-		createCollection: (name, parentId, opId) =>
-			call(async () => toCollection(required((await rpc.createKbCollection({ name, parentId, sortOrder: 0, opId })).collection))),
 		trashDocument: (id, opId) => call(async () => toDocument(required((await rpc.trashKbDocument({ id, opId })).document))),
 		markReviewed: (id, opId) => call(async () => toDocument(required((await rpc.markKbDocumentReviewed({ id, opId })).document))),
 		restoreDocument: (id, opId) => call(async () => toDocument(required((await rpc.restoreKbDocument({ id, opId })).document))),
@@ -361,10 +357,6 @@ function createKbClient(transport: Transport): KbApi {
 		setDocumentHidden: (id, hidden, opId) => call(async () => toDocument(required((await rpc.setKbDocumentHiddenFromAI({ id, hidden, opId })).document))),
 		setCollectionHidden: (id, hidden, opId) =>
 			call(async () => toCollection(required((await rpc.setKbCollectionHiddenFromAI({ id, hidden, opId })).collection))),
-		deleteCollection: (id, opId) =>
-			call(async () => {
-				await rpc.deleteKbCollection({ id, opId });
-			}),
 		saveFromMessage: (request) =>
 			call(async () =>
 				savedOf(
@@ -373,7 +365,6 @@ function createKbClient(transport: Transport): KbApi {
 						seq: BigInt(request.seq),
 						file: request.file,
 						title: request.title,
-						collectionId: request.collectionId,
 						keepDuplicate: request.keepDuplicate,
 						opId: request.opId,
 					}),
@@ -384,7 +375,6 @@ function createKbClient(transport: Transport): KbApi {
 				rpc.createKbUpload({
 					name: request.file.name,
 					size: BigInt(request.file.size),
-					collectionId: request.collectionId,
 					hiddenFromAi: request.hiddenFromAi,
 					keepDuplicate: request.keepDuplicate,
 					opId: request.opId,
@@ -426,7 +416,6 @@ function createKbClient(transport: Transport): KbApi {
 								markdown: request.markdown,
 								kind: KbDocumentKind.NOTE,
 								lang: request.lang,
-								collectionId: request.collectionId,
 								opId: request.opId,
 							})
 						).document,

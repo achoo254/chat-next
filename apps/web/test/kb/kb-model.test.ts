@@ -1,14 +1,15 @@
 // The pure parts of Knowledge: passages cut as the server cuts them, why a
-// document is hidden from AI, which collections hold the Library, the
-// lasting addresses, the error words and the access the sidebar follows.
+// document is hidden from AI, the system collections, tags, the lasting
+// addresses (the removed collection and Library pages among them), the
+// error words and the access the sidebar follows.
 import { kbPaths, parseKbView } from "../../src/kb/kb-paths.ts";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import type { KbCollection, KbDocument, KbStatus } from "../../src/kb/kb-api.ts";
-import { crystalFor } from "../../src/kb/kb-art.ts";
 import { kbError } from "../../src/kb/kb-client.ts";
 import { accessOf } from "../../src/kb/kb-gate.ts";
-import { aiHiddenReason, byRecent, CollectionTree, daysLeft, libraryRoots, listedHidden, relativeTime, titleOf } from "../../src/kb/kb-model.ts";
+import { aiHiddenReason, byRecent, CollectionTree, daysLeft, listedHidden, relativeTime, titleOf } from "../../src/kb/kb-model.ts";
+import { documentsWithTag, tagIndex } from "../../src/kb/kb-tag-browse.tsx";
 import { passageAnchor, slugify, splitSections } from "../../src/kb/kb-sections.ts";
 import { viKb } from "../../src/kb/copy-vi.ts";
 import { matchRoute, returnPathFor } from "../../src/router.tsx";
@@ -77,7 +78,7 @@ describe("passages", () => {
 });
 
 describe("hidden from AI", () => {
-	const parent: KbCollection = { ...COLLECTION, id: "p", name: "Giấy tờ", hiddenFromAi: true };
+	const parent: KbCollection = { ...COLLECTION, id: "p", name: "AI ghi", purpose: "ai_inbox", hiddenFromAi: true };
 	const child: KbCollection = { ...COLLECTION, id: "c", parentId: "p", name: "Bảo hành" };
 	const tree = new CollectionTree([parent, child]);
 	const never = () => false;
@@ -86,9 +87,9 @@ describe("hidden from AI", () => {
 		expect(aiHiddenReason(doc({ hiddenFromAi: true, collectionId: "c" }), tree, [], never)).toEqual({ kind: "self" });
 	});
 
-	it("names the hidden collection above it", () => {
+	it("names the system collection above it turned off for AI, as the server hides it", () => {
 		const reason = aiHiddenReason(doc({ collectionId: "c" }), tree, [], never);
-		expect(reason?.kind === "collection" ? reason.collection.name : "").toBe("Giấy tờ");
+		expect(reason?.kind === "system" ? reason.collection.name : "").toBe("AI ghi");
 		expect(listedHidden(doc({ collectionId: "c" }), tree)).toBe(true);
 	});
 
@@ -108,10 +109,17 @@ describe("hidden from AI", () => {
 });
 
 describe("lists", () => {
-	it("never lists the memory's own collection as a shelf", () => {
-		const tree = new CollectionTree([COLLECTION, { ...COLLECTION, id: "m", name: "Trí nhớ", purpose: "memory" }]);
-		expect(tree.children("").map((c) => c.id)).toEqual(["c1"]);
-		expect(tree.get("m")?.name).toBe("Trí nhớ");
+	it("finds the system collections by purpose and what sits under them", () => {
+		const memory: KbCollection = { ...COLLECTION, id: "m", name: "Trí nhớ", purpose: "memory" };
+		const inbox: KbCollection = { ...COLLECTION, id: "i", name: "AI ghi", purpose: "ai_inbox" };
+		const topic: KbCollection = { ...COLLECTION, id: "t", parentId: "m", name: "Công việc", purpose: "" };
+		const tree = new CollectionTree([memory, inbox, topic]);
+		expect(tree.byPurpose("ai_inbox")?.id).toBe("i");
+		expect(tree.byPurpose("memory")?.id).toBe("m");
+		expect(new CollectionTree([topic]).byPurpose("memory")).toBeUndefined();
+		expect(tree.isUnder("t", "m")).toBe(true);
+		expect(tree.isUnder("t", "i")).toBe(false);
+		expect(tree.path("t").map((c) => c.name)).toEqual(["Trí nhớ", "Công việc"]);
 	});
 
 	it("puts the latest change first", () => {
@@ -119,15 +127,19 @@ describe("lists", () => {
 		expect(list.map((d) => d.id)).toEqual(["new", "old"]);
 	});
 
-	it("shows a top-level collection in the Library by the Library documents it holds", () => {
-		const space: KbCollection = { ...COLLECTION, id: "s", name: "Docker" };
-		const sub: KbCollection = { ...COLLECTION, id: "s2", parentId: "s", name: "Nhóm" };
-		const tree = new CollectionTree([space, sub, COLLECTION]);
-		const roots = libraryRoots(tree, [doc({ scope: "library", collectionId: "s2" }), doc({ collectionId: "c1" })]);
-		expect([...roots]).toEqual(["s"]);
-		expect(crystalFor("Docker")).not.toBeNull();
-		expect(crystalFor("Pháp lý & tiêu chuẩn an ninh mạng")).not.toBeNull();
-		expect(crystalFor("Nhà cửa")).toBeNull();
+	it("indexes tags case aside, the most used first, and lists a tag's documents across shelves", () => {
+		const docs = [
+			doc({ id: "a", tags: ["Docker", "Linux"], updatedAt: 1 }),
+			doc({ id: "b", scope: "library", tags: ["docker"], updatedAt: 5 }),
+			doc({ id: "c", tags: ["Nhà cửa"], updatedAt: 3 }),
+		];
+		expect(tagIndex(docs)).toEqual([
+			{ tag: "Docker", count: 2 },
+			{ tag: "Linux", count: 1 },
+			{ tag: "Nhà cửa", count: 1 },
+		]);
+		expect(documentsWithTag(docs, " DOCKER ").map((d) => d.id)).toEqual(["b", "a"]);
+		expect(documentsWithTag(docs, "Cloud")).toEqual([]);
 	});
 
 	it("says times the way the mockup does", () => {
@@ -166,6 +178,10 @@ describe("addresses", () => {
 		expect(parseKbView(["d", "not-a-uuid"])).toBeNull();
 		expect(parseKbView(["m", "0", "1"])).toBeNull();
 		expect(parseKbView(["shares"])).toBeNull();
+		// The collection and Library pages are gone: their old addresses are not pages (the screen goes to /kb).
+		expect(parseKbView(["collections"])).toBeNull();
+		expect(parseKbView(["library"])).toBeNull();
+		expect(parseKbView(["c", "0f1e2d3c-4b5a-4968-8776-655443322110"])).toBeNull();
 		expect(parseKbView(["d", "0f1e2d3c-4b5a-4968-8776-655443322110", "present"])).toEqual({ page: "present", id: "0f1e2d3c-4b5a-4968-8776-655443322110" });
 	});
 
@@ -177,7 +193,9 @@ describe("addresses", () => {
 		expect(parseKbView(["memory"])).toEqual({ page: "memory" });
 		expect(parseKbView(["drafts"])).toEqual({ page: "drafts" });
 		expect(kbPaths.memory("a b")).toBe("/kb/memory?undo=a%20b");
-		expect(kbPaths.newNote("c1", "new:x")).toBe("/kb/new?c=c1&draft=new%3Ax");
+		expect(kbPaths.newNote("new:x")).toBe("/kb/new?draft=new%3Ax");
+		expect(kbPaths.tag("Hạ tầng & mạng")).toBe("/kb/search?tag=H%E1%BA%A1%20t%E1%BA%A7ng%20%26%20m%E1%BA%A1ng");
+		expect(kbPaths.aiInbox()).toBe("/kb/memory#ai-inbox");
 	});
 
 	it("comes back to a search after signing in", () => {

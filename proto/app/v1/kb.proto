@@ -47,9 +47,11 @@ service KbService {
   rpc GetKbStatus(GetKbStatusRequest) returns (GetKbStatusResponse);
 
   // The user's own documents outside the trash, of one shelf (unspecified:
-  // both), in collection and sort order.
+  // both), in sort order.
   rpc ListKbDocuments(ListKbDocumentsRequest) returns (ListKbDocumentsResponse);
-  // The user's collections (nested by parent_id), in tree and sort order.
+  // The user's system collections (nested by parent_id), in tree and sort
+  // order: the memory with its topics, and «AI ghi». A person no longer
+  // makes collections (ADR 0044): their names became tags.
   rpc ListKbCollections(ListKbCollectionsRequest) returns (ListKbCollectionsResponse);
   // The documents the user pinned and may still read, in pin order.
   rpc ListKbPins(ListKbPinsRequest) returns (ListKbPinsResponse);
@@ -74,10 +76,6 @@ service KbService {
   // Writes an old version again as a new one, made from base_version like
   // an edit.
   rpc RestoreKbVersion(RestoreKbVersionRequest) returns (RestoreKbVersionResponse);
-  // Puts a document into a collection (empty: the top level) at a sort
-  // position; also how documents are reordered. Its shelf and publication
-  // stay as they are.
-  rpc MoveKbDocument(MoveKbDocumentRequest) returns (MoveKbDocumentResponse);
   // Moves a document to the other shelf: the only way its shelf changes.
   rpc SetKbDocumentScope(SetKbDocumentScopeRequest) returns (SetKbDocumentScopeResponse);
   // Replaces the tags of a document (at most 32 of 64 characters; repeats
@@ -102,19 +100,6 @@ service KbService {
   rpc RevokeKbShareLink(RevokeKbShareLinkRequest) returns (RevokeKbShareLinkResponse);
   // Pins a document the user may read, or unpins one.
   rpc SetKbPinned(SetKbPinnedRequest) returns (SetKbPinnedResponse);
-
-  // Creates a collection, under another of the user's (nested at most 8
-  // deep).
-  rpc CreateKbCollection(CreateKbCollectionRequest) returns (CreateKbCollectionResponse);
-  // Puts a collection under another (empty: the top level) at a sort
-  // position; never under itself or one of its own.
-  rpc MoveKbCollection(MoveKbCollectionRequest) returns (MoveKbCollectionResponse);
-  // Deletes an empty collection of the user: no sub-collection and no
-  // document outside the trash. Documents in the trash that were in it come
-  // back at the top level when restored. The memory collection is never
-  // deleted. Errors: failed_precondition kb_collection_not_empty,
-  // permission_denied kb_forbidden (the memory collection).
-  rpc DeleteKbCollection(DeleteKbCollectionRequest) returns (DeleteKbCollectionResponse);
 
   // Moves a document to the trash for 30 days; its share links stop for
   // good.
@@ -164,8 +149,9 @@ service KbService {
   // Hides a document from AI, or shows it again. Hiding does not call back
   // what AI already read.
   rpc SetKbDocumentHiddenFromAI(SetKbDocumentHiddenFromAIRequest) returns (SetKbDocumentHiddenFromAIResponse);
-  // Hides a collection and everything in it, at any depth, from AI, or
-  // shows it again.
+  // Hides a system collection of the user (the memory, a topic of it, or
+  // «AI ghi») and everything in it from AI, or shows it again. Hiding
+  // «AI ghi» also stops the captures into it (ADR 0043).
   rpc SetKbCollectionHiddenFromAI(SetKbCollectionHiddenFromAIRequest) returns (SetKbCollectionHiddenFromAIResponse);
 
   // «Trí nhớ»: what the user's AI remembered, one private document per
@@ -244,7 +230,7 @@ enum KbState {
 }
 
 // The shelf of a document, chosen by its owner alone and apart from whether
-// it is public and from its collection.
+// it is public.
 enum KbScope {
   KB_SCOPE_UNSPECIFIED = 0;
   KB_SCOPE_PERSONAL = 1;
@@ -301,7 +287,8 @@ message KbDocument {
   string id = 1;
   int64 owner_id = 2 [jstype = JS_NUMBER];
   KbScope scope = 3;
-  // Empty at the top level.
+  // The system collection it is in (a memory topic or «AI ghi»); empty
+  // for every document a person keeps (ADR 0044).
   string collection_id = 4;
   string title = 5;
   KbDocumentKind kind = 6;
@@ -312,7 +299,7 @@ message KbDocument {
   bool is_public = 9;
   // Search engines may list it (only when public).
   bool indexable = 10;
-  // Hidden from AI by itself; a collection above it may hide it too.
+  // Hidden from AI by itself; a system collection above it may hide it too.
   bool hidden_from_ai = 11;
   // The author as the previous app showed them; empty for documents made
   // in Chat.
@@ -496,8 +483,10 @@ message CreateKbDocumentRequest {
   string lang = 4;
   // Unspecified: personal.
   KbScope scope = 5;
-  // A collection of the user, or empty.
-  string collection_id = 6;
+  // 6 was collection_id: a person no longer puts documents in collections
+  // (ADR 0044); tags do that.
+  reserved 6;
+  reserved "collection_id";
   string op_id = 7;
 }
 
@@ -529,18 +518,6 @@ message RestoreKbVersionRequest {
 }
 
 message RestoreKbVersionResponse {
-  KbDocument document = 1;
-}
-
-message MoveKbDocumentRequest {
-  string id = 1;
-  // Empty: the top level.
-  string collection_id = 2;
-  int32 sort_order = 3;
-  string op_id = 4;
-}
-
-message MoveKbDocumentResponse {
   KbDocument document = 1;
 }
 
@@ -579,37 +556,6 @@ message SetKbPinnedRequest {
 }
 
 message SetKbPinnedResponse {}
-
-message CreateKbCollectionRequest {
-  string name = 1;
-  // A collection of the user, or empty for the top level.
-  string parent_id = 2;
-  int32 sort_order = 3;
-  string op_id = 4;
-}
-
-message CreateKbCollectionResponse {
-  KbCollection collection = 1;
-}
-
-message MoveKbCollectionRequest {
-  string id = 1;
-  // Empty: the top level.
-  string parent_id = 2;
-  int32 sort_order = 3;
-  string op_id = 4;
-}
-
-message MoveKbCollectionResponse {
-  KbCollection collection = 1;
-}
-
-message DeleteKbCollectionRequest {
-  string id = 1;
-  string op_id = 2;
-}
-
-message DeleteKbCollectionResponse {}
 
 message MarkKbDocumentReviewedRequest {
   string id = 1;
@@ -656,7 +602,9 @@ message SaveKbFromMessageRequest {
   string lang = 5;
   // Unspecified: personal.
   KbScope scope = 6;
-  string collection_id = 7;
+  // 7 was collection_id (ADR 0044).
+  reserved 7;
+  reserved "collection_id";
   // Store the file although the user already has the same bytes.
   bool keep_duplicate = 8;
   string op_id = 9;
@@ -681,7 +629,9 @@ message CreateKbUploadRequest {
   string lang = 3;
   // Unspecified: personal.
   KbScope scope = 4;
-  string collection_id = 5;
+  // 5 was collection_id (ADR 0044).
+  reserved 5;
+  reserved "collection_id";
   bool keep_duplicate = 6;
   // Empty: the server picks one, so a PUT sent again still stores once.
   string op_id = 7;
@@ -691,7 +641,7 @@ message CreateKbUploadRequest {
   // Set: the PUT stores the next version of this document of the user's,
   // a stored Word, Excel or PowerPoint file, instead of a new document
   // (what the Office editor saves). The bytes must be of the kind of its
-  // current file and keep its name; lang, scope, collection_id,
+  // current file and keep its name; lang, scope,
   // keep_duplicate and hidden_from_ai are not used. The same bytes as the
   // current file store nothing.
   string document_id = 9;

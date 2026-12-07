@@ -123,46 +123,25 @@ func TestHiddenFromAIOnEveryPath(t *testing.T) {
 		{"collection hidden", true, func(m string) string {
 			c := e.hiddenCollection(e.owner, "Ẩn "+m)
 			d := note(m)
-			if _, err := e.svc.MoveDocument(ctx, me, d.ID, Placement{CollectionID: c.ID}, ""); err != nil {
-				t.Fatal(err)
-			}
+			e.place(d.ID, c.ID)
 			return d.ID
 		}},
 		{"collection above hidden", true, func(m string) string {
-			top, err := e.svc.CreateCollection(ctx, me, NewCollection{Name: "Trên " + m}, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			mid, err := e.svc.CreateCollection(ctx, me, NewCollection{Name: "Giữa", ParentID: top.ID}, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			low, err := e.svc.CreateCollection(ctx, me, NewCollection{Name: "Dưới", ParentID: mid.ID}, "")
-			if err != nil {
-				t.Fatal(err)
-			}
+			top := e.subCollection(e.owner, "Trên "+m, "")
+			mid := e.subCollection(e.owner, "Giữa", top.ID)
+			low := e.subCollection(e.owner, "Dưới", mid.ID)
 			d := note(m)
-			if _, err := e.svc.MoveDocument(ctx, me, d.ID, Placement{CollectionID: low.ID}, ""); err != nil {
-				t.Fatal(err)
-			}
+			e.place(d.ID, low.ID)
 			if _, err := e.svc.SetCollectionHiddenFromAI(ctx, me, top.ID, true, ""); err != nil {
 				t.Fatal(err)
 			}
 			return d.ID
 		}},
 		{"collections in a loop", true, func(m string) string {
-			a, err := e.svc.CreateCollection(ctx, me, NewCollection{Name: "A " + m}, "")
-			if err != nil {
-				t.Fatal(err)
-			}
-			b, err := e.svc.CreateCollection(ctx, me, NewCollection{Name: "B", ParentID: a.ID}, "")
-			if err != nil {
-				t.Fatal(err)
-			}
+			a := e.subCollection(e.owner, "A "+m, "")
+			b := e.subCollection(e.owner, "B", a.ID)
 			d := note(m)
-			if _, err := e.svc.MoveDocument(ctx, me, d.ID, Placement{CollectionID: b.ID}, ""); err != nil {
-				t.Fatal(err)
-			}
+			e.place(d.ID, b.ID)
 			e.exec(`UPDATE kb.collections SET parent_id = $2 WHERE id = $1`, a.ID, b.ID)
 			return d.ID
 		}},
@@ -288,10 +267,7 @@ func TestHidingIsLoggedAndReplayed(t *testing.T) {
 	e := openFiles(t)
 	me := Viewer{e.owner}
 	d := e.doc(e.owner, "A", "x")
-	coll, err := e.svc.CreateCollection(ctx, me, NewCollection{Name: "C"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	coll := e.subCollection(e.owner, "C", "")
 	saved, c := e.savedFromChat("zlogged")
 	before := len(e.events())
 	if _, err := e.svc.SetDocumentHiddenFromAI(ctx, me, d.ID, true, ""); err != nil {
@@ -327,7 +303,7 @@ func TestHidingIsLoggedAndReplayed(t *testing.T) {
 	e.exec(`UPDATE kb.collections SET hidden_from_ai = false`)
 	e.exec(`DELETE FROM kb.chat_ai_snapshots`)
 	e.exec(`UPDATE chat_members SET hidden_from_ai = false`)
-	err = pgx.BeginFunc(ctx, e.st.Pool(), func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, e.st.Pool(), func(tx pgx.Tx) error {
 		rep := ReplayReport{Applied: map[string]int{}}
 		for _, ev := range evs {
 			if err := applyEvent(ctx, tx, tenant, ev, true, true, &rep); err != nil {

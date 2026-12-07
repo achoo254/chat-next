@@ -150,7 +150,7 @@ export interface ToolGroup {
  * The Knowledge Base's tools that change it: each acting call asks the user (but remember, which the user can undo for
  * a day). memory_apply makes the memory check's changes the user agreed to, as one batch on one card.
  */
-const KB_WRITE_TOOLS = ["save_note", "update_note", "save_message", "set_tags", "move_to_collection", "trash", "restore", "memory_apply"] as const;
+const KB_WRITE_TOOLS = ["save_note", "update_note", "save_message", "set_tags", "trash", "restore", "memory_apply"] as const;
 
 /** The Architecture tools the reader and the source scout call themselves (arch-intel/arch-remote.ts): reads, then writes. */
 const ARCH_READ_TOOLS = [
@@ -265,7 +265,7 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 	{
 		// chat-next server/internal/chatmcp/tools_kb.go: the Knowledge Base in Chat, read as the user (search
 		// looks in the user's own documents unless scope says library or all), its private notes, documents'
-		// tags, collections and trash, and the user's AI memory (remember writes at once, by design: the panel
+		// tags (people's former collections are tags) and trash, and the user's AI memory (remember writes at once, by design: the panel
 		// shows it with an undo link). Chat's token carries kb:read and kb:write for the tunelo agent only.
 		name: "kb",
 		app: "chat",
@@ -273,7 +273,6 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		allowedTools: [
 			"search",
 			"get_document",
-			"list_spaces",
 			"recent",
 			"list_documents",
 			"open_original",
@@ -286,7 +285,6 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"remember",
 			"save_message",
 			"set_tags",
-			"move_to_collection",
 			"trash",
 			"restore",
 			// Security news read back (mcp-host.ts: only a session that may only read, which then holds strangers' text).

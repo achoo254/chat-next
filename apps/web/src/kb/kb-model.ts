@@ -1,5 +1,5 @@
-// What the Knowledge screens work out from the lists the server gives:
-// collections as a tree, which collections hold the Library, why a document
+// What the Knowledge screens work out from the lists the server gives: the
+// system collections (memory, «AI ghi») a document sits in, why a document
 // is hidden from AI, and the words for kinds and times. Pure functions only.
 import type { KbChatSource, KbCollection, KbDocument } from "./kb-api.ts";
 import type { KbCopy } from "./copy-vi.ts";
@@ -15,6 +15,11 @@ export function foldName(name: string): string {
 		.trim();
 }
 
+/**
+ * The system collections (the memory with its topics, and «AI ghi»), by id:
+ * where a document of theirs sits and whether one above it is hidden from AI.
+ * People's own collections are gone; their names became tags.
+ */
 export class CollectionTree {
 	private readonly byId: ReadonlyMap<string, KbCollection>;
 
@@ -44,41 +49,20 @@ export class CollectionTree {
 		return this.chain(id).reverse();
 	}
 
-	/** The collections under `parentId`; the memory's own collection is «Trí nhớ», never a shelf. */
-	children(parentId: string): KbCollection[] {
-		return this.collections.filter((c) => c.parentId === parentId && c.purpose !== "memory").sort(bySortThenName);
+	/** The top-level collection of a purpose ("memory", "ai_inbox"), once the server has made it. */
+	byPurpose(purpose: string): KbCollection | undefined {
+		return this.collections.find((c) => c.parentId === "" && c.purpose === purpose);
 	}
 
-	/** The top-level collection a collection sits under (itself at the top level). */
-	root(id: string): KbCollection | undefined {
-		const chain = this.chain(id);
-		return chain[chain.length - 1];
+	/** Whether the collection `id` is `rootId` or sits under it. */
+	isUnder(id: string, rootId: string): boolean {
+		return this.chain(id).some((c) => c.id === rootId);
 	}
 
 	/** The nearest collection, from `id` up, hidden from AI. */
 	hiddenAbove(id: string): KbCollection | undefined {
 		return this.chain(id).find((c) => c.hiddenFromAi);
 	}
-
-	/** Every collection under `id`, at any depth, and itself. */
-	subtree(id: string): Set<string> {
-		const out = new Set<string>([id]);
-		let grew = true;
-		while (grew) {
-			grew = false;
-			for (const c of this.collections) {
-				if (c.parentId !== "" && out.has(c.parentId) && !out.has(c.id)) {
-					out.add(c.id);
-					grew = true;
-				}
-			}
-		}
-		return out;
-	}
-}
-
-function bySortThenName(a: KbCollection, b: KbCollection): number {
-	return a.sortOrder - b.sortOrder || a.name.localeCompare(b.name);
 }
 
 /** The latest first: what "Gần đây" lists. */
@@ -86,35 +70,16 @@ export function byRecent(documents: readonly KbDocument[]): KbDocument[] {
 	return [...documents].sort((a, b) => b.updatedAt - a.updatedAt || a.title.localeCompare(b.title));
 }
 
-export function bySortOrder(documents: readonly KbDocument[]): KbDocument[] {
-	return [...documents].sort((a, b) => a.sortOrder - b.sortOrder || a.title.localeCompare(b.title));
-}
-
-/**
- * The top-level collections of the Library: those holding a Library document
- * at any depth. A collection is not on a shelf itself (only documents are),
- * so the migrated Spaces show in the Library by what they hold, and every
- * other top-level collection under "Bộ sưu tập".
- */
-export function libraryRoots(tree: CollectionTree, documents: readonly KbDocument[]): Set<string> {
-	const roots = new Set<string>();
-	for (const d of documents) {
-		if (d.scope !== "library" || d.collectionId === "") continue;
-		const root = tree.root(d.collectionId);
-		if (root !== undefined) roots.add(root.id);
-	}
-	return roots;
-}
-
 export type AiHiddenReason =
 	| { readonly kind: "self" }
-	| { readonly kind: "collection"; readonly collection: KbCollection }
+	| { readonly kind: "system"; readonly collection: KbCollection }
 	| { readonly kind: "chat" };
 
 /**
  * Why AI cannot read a document, as the server's rule (kb.ai_hidden): the
- * document itself, a collection above it, or a chat it was saved from that
- * its owner hid from AI. null: AI reads it.
+ * document itself, a system collection above it the owner hid (turning
+ * «AI ghi» off hides what it holds), or a chat it was saved from that its
+ * owner hid from AI. null: AI reads it.
  */
 export function aiHiddenReason(
 	document: KbDocument,
@@ -124,12 +89,12 @@ export function aiHiddenReason(
 ): AiHiddenReason | null {
 	if (document.hiddenFromAi) return { kind: "self" };
 	const collection = document.collectionId === "" ? undefined : tree.hiddenAbove(document.collectionId);
-	if (collection !== undefined) return { kind: "collection", collection };
+	if (collection !== undefined) return { kind: "system", collection };
 	if (sources.some((s) => chatHidden(s.chatId))) return { kind: "chat" };
 	return null;
 }
 
-/** Hidden by itself or by a collection: what a list can tell without the document's sources. */
+/** Hidden by itself or by a system collection: what a list can tell without the document's sources. */
 export function listedHidden(document: KbDocument, tree: CollectionTree): boolean {
 	return document.hiddenFromAi || (document.collectionId !== "" && tree.hiddenAbove(document.collectionId) !== undefined);
 }

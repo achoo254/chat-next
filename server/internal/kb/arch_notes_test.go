@@ -86,7 +86,7 @@ func TestSaveArchNotes(t *testing.T) {
 	}
 
 	res, err := f.svc.SaveArchNotes(ctx, me, pc, archNotesInput("2026-W49", tenantRate, queue), "op-notes-1")
-	if err != nil || res.Digest.Action != archNoteCreated || len(res.Notes) != 2 || res.Notes[0].Action != archNoteCreated || res.CollectionID == "" {
+	if err != nil || res.Digest.Action != archNoteCreated || len(res.Notes) != 2 || res.Notes[0].Action != archNoteCreated {
 		t.Fatalf("save %+v %v", res, err)
 	}
 	// Each note says it came from the architecture news, and which week or topic.
@@ -100,11 +100,12 @@ func TestSaveArchNotes(t *testing.T) {
 	if n := f.count(`SELECT count(*) FROM kb.documents WHERE owner_id = $1`, f.owner); n != 3 {
 		t.Fatalf("documents %d", n)
 	}
-	if n := f.count(`SELECT count(*) FROM kb.collections WHERE owner_id = $1 AND name = 'Kiến trúc'`, f.owner); n != 1 {
+	// The notes go into no collection: their tags say what they are.
+	if n := f.count(`SELECT count(*) FROM kb.collections WHERE owner_id = $1`, f.owner); n != 0 {
 		t.Fatalf("collections %d", n)
 	}
 	doc, err := f.svc.GetDocument(ctx, me, res.Notes[0].DocumentID)
-	if err != nil || doc.CollectionID != res.CollectionID || doc.Scope != ScopePersonal || doc.IsPublic || len(doc.Tags) != 1 || doc.Tags[0] != ArchPatternTag {
+	if err != nil || doc.CollectionID != "" || doc.Scope != ScopePersonal || doc.IsPublic || len(doc.Tags) != 1 || doc.Tags[0] != ArchPatternTag {
 		t.Fatalf("note %+v %v", doc, err)
 	}
 	if n := f.count(`SELECT count(*) FROM kb.versions WHERE document_id = $1 AND ai_made`, res.Notes[0].DocumentID); n != 1 {
@@ -162,15 +163,6 @@ func TestSaveArchNotes(t *testing.T) {
 		t.Fatalf("another account sees %+v %v", other, err)
 	}
 
-	// A collection gone (its documents left at the top level) is made again for new documents.
-	if _, err := f.st.Pool().Exec(ctx, `DELETE FROM kb.collections WHERE id = $1`, res.CollectionID); err != nil {
-		t.Fatal(err)
-	}
-	res4, err := f.svc.SaveArchNotes(ctx, me, pc, archNotesInput("2026-W51"), "")
-	if err != nil || res4.CollectionID == res.CollectionID || res4.Digest.Action != archNoteCreated {
-		t.Fatalf("after deleting the collection %+v %v", res4, err)
-	}
-
 	// Deleting the account takes the rows with it.
 	f.deleteAccount(f.owner)
 	if _, err := f.svc.DeleteAccount(ctx, f.owner); err != nil {
@@ -181,23 +173,18 @@ func TestSaveArchNotes(t *testing.T) {
 	}
 }
 
-// The owner's own «Kiến trúc» collection is used; the machine reads back the
-// AI-made notes to update them, and a note the owner edited is never
+// The machine reads back the AI-made notes to update them, and a note the owner edited is never
 // overwritten nor read back.
 func TestArchNotesOwnerEditsAndCurrent(t *testing.T) {
 	ctx := context.Background()
 	f, pc, _ := archOpen(t)
 	me := Viewer{f.owner}
 	mac := f.machine(f.owner, "mac", 2)
-	own, err := f.svc.CreateCollection(ctx, me, NewCollection{Name: "Kiến trúc"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
 	a := archPattern("outbox-pattern", "Outbox", "## Vấn đề\n\nGhi DB và gửi sự kiện.\n\n## Nguồn\n\n- <https://blog.example.test/outbox>")
 	b := archPattern("saga-pattern", "Saga", "## Vấn đề\n\nGiao dịch nhiều dịch vụ.")
 	res, err := f.svc.SaveArchNotes(ctx, me, pc, archNotesInput("2026-W49", a, b), "")
-	if err != nil || res.CollectionID != own.ID {
-		t.Fatalf("own collection %+v %v", res, err)
+	if err != nil {
+		t.Fatalf("save %+v %v", res, err)
 	}
 	cur, err := f.svc.ArchNotesCurrent(ctx, me, pc)
 	if err != nil || len(cur) != 2 {

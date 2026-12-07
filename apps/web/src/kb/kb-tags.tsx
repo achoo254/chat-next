@@ -1,10 +1,11 @@
-// Tags: the reader's «Thẻ» section, where the owner adds and removes a
-// document's tags and, on a click, gets suggestions (tags the user already
+// Tags: the reader's «Thẻ» section, where each tag opens the documents
+// holding it and the owner adds and removes a document's tags and, on a click, gets suggestions (tags the user already
 // uses elsewhere whose words are in this document, found on the server
 // without AI), and lists of documents with a «Chọn» mode that tags several
 // documents at once. Each document is saved with its own request and op id;
 // the server trims, drops repeats and keeps at most MAX_TAGS.
 import { useState, type FormEvent } from "react";
+import { Link } from "../router.tsx";
 import { useServices } from "../messaging/data/services.tsx";
 import { DialogHead, Modal, useDomId } from "../messaging/ui/parts.tsx";
 import { kbErrorKind, newOpId, type KbDocument } from "./kb-api.ts";
@@ -12,6 +13,7 @@ import { DocRow, stateLabel } from "./kb-doc-row.tsx";
 import { KEYS, useKb } from "./kb-data.ts";
 import { errorText } from "./kb-errors.ts";
 import { titleOf, type CollectionTree } from "./kb-model.ts";
+import { kbPaths } from "./kb-paths.ts";
 import { useKbCopy } from "./use-kb-copy.ts";
 
 /** kb.MaxTags and kb.MaxTagChars on the server. */
@@ -105,7 +107,9 @@ export function TagSection({ document: doc, editable }: { document: KbDocument; 
 				<ul className="kb-tags">
 					{doc.tags.map((tag) => (
 						<li key={tag} className="kb-tag">
-							<span>{tag}</span>
+							<Link to={kbPaths.tag(tag)} className="kb-tag-link" title={copy.tags.open(tag)}>
+								{tag}
+							</Link>
 							{editable && (
 								<button type="button" className="kb-tag-x" aria-label={copy.tags.remove(tag)} title={copy.tags.remove(tag)} disabled={busy} onClick={() => save(withTags(doc.tags, [], [tag]))}>
 									×
@@ -307,7 +311,9 @@ export function BulkTagDialog({ documents, onClose, onDone }: { documents: reado
 						held.map((tag) => (
 							<label key={tag} className="kb-check">
 								<input type="checkbox" checked={removing.has(tag)} disabled={running} onChange={() => toggle(tag)} />
-								<span>{tag}</span>
+								<Link to={kbPaths.tag(tag)} className="kb-tag-link" title={copy.tags.open(tag)}>
+								{tag}
+							</Link>
 							</label>
 						))
 					)}

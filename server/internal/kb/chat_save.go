@@ -20,10 +20,11 @@ type SaveMessage struct {
 	File bool `json:"file"`
 	// Title of a saved text (default: its first line); a saved file is
 	// titled by its name.
-	Title        string `json:"title"`
-	Lang         string `json:"lang"`
-	Scope        Scope  `json:"scope"`
-	CollectionID string `json:"collection_id"`
+	Title string `json:"title"`
+	Lang  string `json:"lang"`
+	Scope Scope  `json:"scope"`
+	// Tags are kept on the saved document as SetTags keeps them.
+	Tags []string `json:"tags,omitempty"`
 	// KeepDuplicate stores a file although v already has the same bytes.
 	KeepDuplicate bool `json:"keep_duplicate"`
 }
@@ -116,17 +117,17 @@ func (s *Service) SaveFromMessage(ctx context.Context, v Viewer, in SaveMessage,
 }
 
 // saveFromMessage is SaveFromMessage; for ai, the saved document must be
-// one AI may touch (not in a collection hidden from AI, nor from a chat the
-// saver hid from AI), or nothing is saved.
+// one AI may touch (not from a chat the saver hid from AI), or nothing is
+// saved.
 func (s *Service) saveFromMessage(ctx context.Context, v Viewer, in SaveMessage, opID string, ai bool) (SavedMessage, error) {
 	if v.guest() {
 		return SavedMessage{}, ErrForbidden
 	}
-	doc := fileDocument{Lang: in.Lang, Scope: in.Scope, CollectionID: in.CollectionID}
+	doc := fileDocument{Lang: in.Lang, Scope: in.Scope, Tags: in.Tags}
 	if err := doc.check(); err != nil {
 		return SavedMessage{}, err
 	}
-	in.Lang, in.Scope = doc.Lang, doc.Scope
+	in.Lang, in.Scope, in.Tags = doc.Lang, doc.Scope, doc.Tags
 	if in.File {
 		return s.saveMessageFile(ctx, v, in, doc, opID, ai)
 	}
@@ -153,8 +154,8 @@ func (s *Service) saveFromMessage(ctx context.Context, v Viewer, in SaveMessage,
 			return SavedMessage{}, err
 		}
 		d, err := s.insertDocument(ctx, tx, v, NewDocument{
-			Title: title, Markdown: m.text, Kind: "note", Lang: in.Lang, Scope: in.Scope, CollectionID: in.CollectionID,
-		}, via)
+			Title: title, Markdown: m.text, Kind: "note", Lang: in.Lang, Scope: in.Scope, Tags: in.Tags,
+		}, via, "")
 		if err != nil {
 			return SavedMessage{}, err
 		}

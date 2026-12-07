@@ -471,7 +471,7 @@ func (w *exportWriter) writeReadme() error {
 	}
 	// Only when the knowledge base is on: otherwise the export has no kb/.
 	if w.s.kb != nil {
-		lines = append(lines, "kb/: Knowledge Base của bạn: documents.json (thông tin bài, thẻ, liên kết, link chia sẻ, các phiên bản), documents/<bài>/v<số>.md (Markdown từng phiên bản), collections.json, pins.json, reading_progress.json, chat_ai_settings.json, intel.json (tin an ninh máy tunelo của bạn gửi về, nội dung đã mở), files.json và files/ (tệp gốc, tệp vượt giới hạn dung lượng có included=false).")
+		lines = append(lines, "kb/: Knowledge Base của bạn: documents.json (thông tin bài, thẻ, liên kết, link chia sẻ, các phiên bản, bộ sưu tập cũ mà tên đã thành thẻ), documents/<bài>/v<số>.md (Markdown từng phiên bản), collections.json (Trí nhớ và «AI ghi»), pins.json, reading_progress.json, chat_ai_settings.json, intel.json (tin an ninh máy tunelo của bạn gửi về, nội dung đã mở), files.json và files/ (tệp gốc, tệp vượt giới hạn dung lượng có included=false).")
 	}
 	lines = append(lines,
 		"",

@@ -30,9 +30,9 @@ const (
 )
 
 var (
-	kbReadTools = []string{"kb_arch_items_recent", "kb_arch_items_to_translate", "kb_arch_notes_current", "kb_arch_reading", "kb_arch_telegram_sample", "kb_arch_telegram_search", "kb_arch_telegram_similar", "kb_get_document", "kb_intel_get", "kb_intel_list", "kb_intel_sources_read", "kb_intel_triage_guide", "kb_list_documents", "kb_list_spaces",
+	kbReadTools = []string{"kb_arch_items_recent", "kb_arch_items_to_translate", "kb_arch_notes_current", "kb_arch_reading", "kb_arch_telegram_sample", "kb_arch_telegram_search", "kb_arch_telegram_similar", "kb_get_document", "kb_intel_get", "kb_intel_list", "kb_intel_sources_read", "kb_intel_triage_guide", "kb_list_documents",
 		"kb_memory_index", "kb_memory_review", "kb_open_original", "kb_recent", "kb_search"}
-	kbWriteTools = []string{"kb_arch_candidates_add", "kb_arch_decide", "kb_arch_items_add", "kb_arch_items_translate", "kb_arch_notes_save", "kb_arch_report", "kb_intel_add_items", "kb_intel_sources_import", "kb_intel_sources_report", "kb_memory_apply", "kb_memory_sync_report", "kb_move_to_collection", "kb_remember", "kb_restore",
+	kbWriteTools = []string{"kb_arch_candidates_add", "kb_arch_decide", "kb_arch_items_add", "kb_arch_items_translate", "kb_arch_notes_save", "kb_arch_report", "kb_intel_add_items", "kb_intel_sources_import", "kb_intel_sources_report", "kb_memory_apply", "kb_memory_sync_report", "kb_remember", "kb_restore",
 		"kb_save_message", "kb_save_note", "kb_set_tags", "kb_trash", "kb_update_note"}
 )
 
@@ -324,7 +324,7 @@ func TestKBReadToolsLeaveOutWhatAIMayNotRead(t *testing.T) {
 	if out["document_id"] != shown.ID || strings.Contains(text, "zebra") || strings.Contains(text, "http") {
 		t.Fatalf("open original %s", text)
 	}
-	for _, name := range []string{"kb_recent", "kb_list_documents", "kb_list_spaces", "kb_memory_index"} {
+	for _, name := range []string{"kb_recent", "kb_list_documents", "kb_memory_index"} {
 		_, text := mustCall(t, cs, name, map[string]any{})
 		if strings.Contains(text, hidden.ID) || strings.Contains(text, theirs.ID) {
 			t.Fatalf("%s lists what AI may not read: %s", name, text)
@@ -429,10 +429,9 @@ func TestKBWritesInChat(t *testing.T) {
 		}
 	}
 	topicID, _ := first["memory_id"].(string)
-	wantToolError(t, cs, "kb_save_note", map[string]any{"title": "x", "markdown": "y", "space": memory}, "kb_memory_remember_only")
+	// A system collection's id names no tag: refused, nothing saved into it.
+	wantToolError(t, cs, "kb_save_note", map[string]any{"title": "x", "markdown": "y", "space": memory}, "invalid_arguments")
 	wantToolError(t, cs, "kb_update_note", map[string]any{"id": topicID, "mode": "append", "markdown": "y"}, "kb_memory_remember_only")
-	wantToolError(t, cs, "kb_move_to_collection", map[string]any{"id": topicID, "collection": ""}, "kb_memory_remember_only")
-	wantToolError(t, cs, "kb_move_to_collection", map[string]any{"id": id, "collection": memory}, "kb_memory_remember_only")
 
 	// A chat the user hid from AI is refused before kb sees it.
 	e.exec(`INSERT INTO chats (id, tenant_id, type, creator_id) VALUES (5001, $1, 'group', $2)`, kbTenant, e.owner)
@@ -449,4 +448,69 @@ func TestKBWritesInChat(t *testing.T) {
 		t.Fatalf("save message %s", text)
 	}
 	onlyChatLinks(t, text)
+}
+
+// People's collections are gone (ADR 0044): the deprecated collection and
+// space inputs name a tag, by name or by the id of a former collection.
+func TestKBFormerCollectionsAreTags(t *testing.T) {
+	e := newKBEnv(t, toChat...)
+	cs := e.client(e.owner, ScopeKBRead, ScopeKBWrite)
+
+	args := map[string]any{"title": "Mạng nội bộ", "markdown": "VLAN 10.", "space": "  Hạ  tầng "}
+	preview, text := mustCall(t, cs, "kb_save_note", args)
+	if p, _ := preview["preview"].(map[string]any); !strings.Contains(text, `"tags":["Hạ tầng"]`) || p == nil {
+		t.Fatalf("preview %s", text)
+	}
+	args["confirm_token"] = preview["confirm_token"]
+	saved, text := mustCall(t, cs, "kb_save_note", args)
+	doc, _ := saved["document"].(map[string]any)
+	id, _ := doc["id"].(string)
+	if tags, _ := doc["tags"].([]any); len(tags) != 1 || tags[0] != "Hạ tầng" {
+		t.Fatalf("saved %s", text)
+	}
+
+	for _, in := range []map[string]any{
+		{"collection": "hạ tầng"},
+		{"collection": "Hạ tầng", "tag": "HẠ TẦNG"},
+		{"tag": "Hạ tầng"},
+	} {
+		out, text := mustCall(t, cs, "kb_list_documents", in)
+		if docs, _ := out["documents"].([]any); len(docs) != 1 || !strings.Contains(text, id) {
+			t.Fatalf("list %v: %s", in, text)
+		}
+	}
+	if out, text := mustCall(t, cs, "kb_search", map[string]any{"query": "VLAN", "space": "Hạ tầng"}); !strings.Contains(text, id) || out["results"] == nil {
+		t.Fatalf("search in a former collection by name: %s", text)
+	}
+	if out, text := mustCall(t, cs, "kb_list_documents", map[string]any{"collection": "Khác"}); strings.Contains(text, id) || out["documents"] == nil {
+		t.Fatalf("another tag lists it: %s", text)
+	}
+	wantToolError(t, cs, "kb_list_documents", map[string]any{"collection": "Hạ tầng", "tag": "Khác"}, "invalid_arguments")
+	// An id no former collection of the user's had is refused, never ignored
+	// (the kb package tests how a known one maps to its tag).
+	wantToolError(t, cs, "kb_list_documents", map[string]any{"collection": kbWebOrigin + "/kb/c/00000000-0000-4000-8000-0000000000aa"}, "invalid_arguments")
+}
+
+// TestKBViewLinksOpenLivePages: a document's place links to a page the web
+// still has; the collection and Library pages are gone (ADR 0044), so «AI
+// ghi» opens its section of «Trí nhớ AI», a memory topic that page, and a
+// Library article the search.
+func TestKBViewLinksOpenLivePages(t *testing.T) {
+	ts := &toolset{h: &Handler{webOrigin: kbWebOrigin}}
+	inbox := kb.AICollection{Collection: kb.Collection{ID: "c-inbox", Name: "AI ghi", Purpose: kb.AIInboxPurpose}}
+	topic := kb.AICollection{Collection: kb.Collection{ID: "c-topic", ParentID: "c-memory", Name: "Máy"}}
+	colls := map[string]kb.AICollection{inbox.ID: inbox, topic.ID: topic}
+	for _, tc := range []struct {
+		doc  kb.Document
+		want string
+	}{
+		{kb.Document{ID: "d1", CollectionID: inbox.ID}, kbWebOrigin + "/kb/memory#ai-inbox"},
+		{kb.Document{ID: "d2", CollectionID: topic.ID}, kbWebOrigin + "/kb/memory"},
+		{kb.Document{ID: "d3", Scope: kb.ScopeLibrary}, kbWebOrigin + "/kb/search"},
+		{kb.Document{ID: "d4"}, kbWebOrigin + "/kb"},
+	} {
+		if got := ts.view(tc.doc, colls).Space.URL; got != tc.want {
+			t.Errorf("%s: space url %s, want %s", tc.doc.ID, got, tc.want)
+		}
+	}
 }

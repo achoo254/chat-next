@@ -46,9 +46,6 @@ func TestCapture(t *testing.T) {
 	if err != nil || second.CollectionID != d.CollectionID {
 		t.Fatalf("second capture %+v %v", second, err)
 	}
-	if err := f.svc.DeleteCollection(ctx, me, d.CollectionID, ""); !errors.Is(err, ErrForbidden) {
-		t.Fatalf("delete «AI ghi»: %v", err)
-	}
 	if person := f.doc(f.owner, "Ghi chú tay", "x"); person.Origin != OriginHuman {
 		t.Fatalf("a person's document reads %q", person.Origin)
 	}

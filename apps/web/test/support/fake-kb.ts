@@ -230,6 +230,13 @@ export class FakeKb {
 		d.doc = create(KbDocumentSchema, { ...d.doc, version, title: t, updatedAt: BigInt(FAKE_NOW - ago) });
 	}
 
+	/** The «AI ghi» system collection, as the server makes it on the first capture. */
+	addInbox(init: { hidden?: boolean } = {}): KbCollection {
+		const inbox = create(KbCollectionSchema, { ...this.addCollection("AI ghi", { hidden: init.hidden ?? false }), purpose: "ai_inbox" });
+		this.collections.set(inbox.id, inbox);
+		return inbox;
+	}
+
 	/** A memory topic: a note in the memory collection with its facts. */
 	addTopic(title: string, facts: readonly string[], init: { chatId?: number; sensitive?: boolean; updatedAgo?: number; repo?: string; machine?: string } = {}): KbDocument {
 		let memory = [...this.collections.values()].find((c) => c.purpose === "memory");
@@ -395,27 +402,6 @@ export class FakeKb {
 				const used = [...new Set(this.live().filter((d) => d.id !== req.id).flatMap((d) => d.tags))];
 				return { tags: used.filter((t) => !has.has(t.toLowerCase()) && text.includes(t.toLowerCase())) };
 			},
-			moveKbDocument: (req) => {
-				this.gate(true);
-				this.calls.push(`move:${req.id}:${req.collectionId}`);
-				return { document: this.replace(req.id, { collectionId: req.collectionId }) };
-			},
-			createKbCollection: (req) => {
-				this.gate(true);
-				this.calls.push(`collection:${req.name}:${req.parentId}`);
-				return { collection: this.addCollection(req.name, { parentId: req.parentId }) };
-			},
-			deleteKbCollection: (req) => {
-				this.gate(true);
-				this.calls.push(`delete-collection:${req.id}`);
-				if (!this.collections.has(req.id)) throw new ConnectError("kb_not_found: no such collection", Code.NotFound);
-				const held =
-					[...this.collections.values()].some((c) => c.parentId === req.id) ||
-					[...this.docs.values()].some((d) => d.doc.collectionId === req.id && d.doc.deletedAt === 0n);
-				if (held) throw new ConnectError("kb_collection_not_empty: the collection is not empty", Code.FailedPrecondition);
-				this.collections.delete(req.id);
-				return {};
-			},
 			trashKbDocument: (req) => {
 				this.gate(true);
 				this.calls.push(`trash:${req.id}`);
@@ -486,10 +472,9 @@ export class FakeKb {
 			},
 			saveKbFromMessage: (req) => {
 				this.gate(true);
-				this.calls.push(`save:${req.chatId}:${req.seq}:${req.file ? "file" : "text"}:${req.collectionId}:${req.keepDuplicate}`);
+				this.calls.push(`save:${req.chatId}:${req.seq}:${req.file ? "file" : "text"}:${req.keepDuplicate}`);
 				if (req.file && this.duplicateOnSave.length > 0 && !req.keepDuplicate) return { duplicates: this.duplicateOnSave };
 				const doc = this.addDocument(req.title === "" ? "Tin nhắn đã lưu" : req.title, "Nội dung tin nhắn", {
-					collectionId: req.collectionId,
 					sources: [{ chatId: Number(req.chatId), seq: Number(req.seq) }],
 					updatedAgo: 0,
 				});
@@ -509,7 +494,7 @@ export class FakeKb {
 			createKbDocument: (req) => {
 				this.gate(true);
 				this.calls.push(`create:${req.title}`);
-				return { document: this.addDocument(req.title, req.markdown, { collectionId: req.collectionId, updatedAgo: 0 }) };
+				return { document: this.addDocument(req.title, req.markdown, { updatedAgo: 0 }) };
 			},
 			editKbDocument: (req) => {
 				this.gate(true);

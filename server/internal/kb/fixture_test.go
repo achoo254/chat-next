@@ -164,3 +164,41 @@ func isErr(t *testing.T, err, want error, what string) {
 		t.Fatalf("%s: got %v, want %v", what, err, want)
 	}
 }
+
+// inbox is owner's «AI ghi» collection (a system root, as Capture makes
+// it), made when missing.
+func (f *fixture) inbox(owner int64) Collection {
+	f.t.Helper()
+	f.exec(`INSERT INTO kb.collections (id, tenant_id, owner_id, name, sort_order, purpose)
+		VALUES (gen_random_uuid(), $1, $2, 'AI ghi', -1, 'ai_inbox') ON CONFLICT (owner_id, purpose) WHERE purpose IS NOT NULL DO NOTHING`, tenant, owner)
+	c, err := scanCollection(f.st.Pool().QueryRow(context.Background(),
+		`SELECT `+collectionColumns+` FROM kb.collections WHERE owner_id = $1 AND purpose = 'ai_inbox'`, owner))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return c
+}
+
+// subCollection makes a collection named name under parent (empty: under
+// owner's «AI ghi»): people no longer make collections, so a collection
+// below a system one is what is left of nesting.
+func (f *fixture) subCollection(owner int64, name, parent string) Collection {
+	f.t.Helper()
+	if parent == "" {
+		parent = f.inbox(owner).ID
+	}
+	c, err := scanCollection(f.st.Pool().QueryRow(context.Background(), `
+		INSERT INTO kb.collections (id, tenant_id, owner_id, parent_id, name) VALUES (gen_random_uuid(), $1, $2, $3, $4)
+		RETURNING `+collectionColumns, tenant, owner, parent, name))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return c
+}
+
+// place puts document id into collection coll ("" for none), as the
+// package's own writes into a system collection do.
+func (f *fixture) place(id, coll string) {
+	f.t.Helper()
+	f.exec(`UPDATE kb.documents SET collection_id = $2 WHERE id = $1`, id, nullIfEmpty(coll))
+}

@@ -21,10 +21,7 @@ func TestDeleteAccount(t *testing.T) {
 	e.publish(d.ID)
 	e.exec(`INSERT INTO kb.share_links (id, document_id, token_hash, created_by) VALUES (gen_random_uuid(), $1, repeat('a', 64), $2)`, d.ID, e.gone)
 	f := e.mustUpload(victim, "a.md", []byte("# tệp\n"))
-	c, err := e.svc.CreateCollection(ctx, victim, NewCollection{Name: "C"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
+	c := e.inbox(e.gone)
 	theirs := e.doc(e.other, "Theirs", "x")
 	e.publish(theirs.ID)
 	if err := e.svc.SetPinned(ctx, victim, theirs.ID, true, ""); err != nil {

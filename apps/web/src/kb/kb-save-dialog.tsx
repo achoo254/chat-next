@@ -1,8 +1,7 @@
 // «Lưu vào Knowledge» (approved mockup PhoneSave.dc.html): a message's text
 // or file becomes a private document, copied on the server with a link back
-// to the message, so it stays when the message is deleted. The user picks
-// the collection; a file they already store is not stored twice unless they
-// say so. What is saved from a chat the user hid from AI is hidden from AI
+// to the message, so it stays when the message is deleted. A file the user
+// already stores is not stored twice unless they say so. What is saved from a chat the user hid from AI is hidden from AI
 // too: the switch is on and locked, and the document gets its own hidden
 // mark, so it stays hidden if the chat is shown to AI again later. The user
 // asked for it by hand, so no AI approval card is involved.
@@ -13,11 +12,9 @@ import { useServices } from "../messaging/data/services.tsx";
 import { navigate } from "../router.tsx";
 import { kbErrorKind, newOpId, type KbDocument, type KbErrorKind, type KbFile, type KbStatus } from "./kb-api.ts";
 import { kbClient } from "./kb-client.ts";
-import { KbContext, KEYS, kbDataFor, useCollections, useDocuments, useKb } from "./kb-data.ts";
-import { CollectionSelect } from "./kb-dialogs.tsx";
+import { KbContext, KEYS, kbDataFor, useKb } from "./kb-data.ts";
 import { errorText } from "./kb-errors.ts";
 import { noteKbStatus } from "./kb-gate.ts";
-import { CollectionTree } from "./kb-model.ts";
 import type { KbSaveTarget } from "./kb-save-host.tsx";
 import { useKbCopy } from "./use-kb-copy.ts";
 import "./kb.css";
@@ -61,13 +58,9 @@ export default function KbSaveDialog({ target, onClose }: { target: KbSaveTarget
 function SaveForm({ target, onClose }: { target: KbSaveTarget; onClose: () => void }) {
 	const copy = useKbCopy();
 	const { api, data, status } = useKb();
-	const collections = useCollections();
-	// Where the user's copy of a file sits, when the server reports one.
-	const documents = useDocuments();
 	const id = useDomId("kb-save");
 	const [what, setWhat] = useState<"file" | "text">(target.file !== null ? "file" : "text");
 	const [title, setTitle] = useState("");
-	const [collectionId, setCollectionId] = useState("");
 	const [chosenHidden, setChosenHidden] = useState(false);
 	const [phase, setPhase] = useState<Phase>({ kind: "form" });
 	const [opId, setOpId] = useState(newOpId);
@@ -79,7 +72,7 @@ function SaveForm({ target, onClose }: { target: KbSaveTarget; onClose: () => vo
 		setPhase({ kind: "saving" });
 		const op = keepDuplicate ? `${opId}:keep` : opId;
 		api
-			.saveFromMessage({ chatId: target.chatId, seq: target.seq, file: what === "file", title: what === "text" ? title.trim() : "", collectionId, keepDuplicate, opId: op })
+			.saveFromMessage({ chatId: target.chatId, seq: target.seq, file: what === "file", title: what === "text" ? title.trim() : "", keepDuplicate, opId: op })
 			.then(async (saved) => {
 				if (saved.document === null) {
 					setPhase({ kind: "duplicate", existing: saved.duplicates });
@@ -133,7 +126,6 @@ function SaveForm({ target, onClose }: { target: KbSaveTarget; onClose: () => vo
 		);
 	}
 
-	const tree = new CollectionTree(collections.status === "ready" ? collections.value : []);
 	let failure = "";
 	if (phase.kind === "failed") {
 		if (phase.reason === "no_file") failure = copy.save.noFile;
@@ -142,8 +134,6 @@ function SaveForm({ target, onClose }: { target: KbSaveTarget; onClose: () => vo
 		else failure = errorText(phase.reason, copy);
 	}
 	const firstDuplicate = phase.kind === "duplicate" ? phase.existing[0] : undefined;
-	const duplicateDoc = firstDuplicate === undefined || documents.status !== "ready" ? undefined : documents.value.find((d) => d.id === firstDuplicate.documentId);
-	const duplicateIn = duplicateDoc === undefined || duplicateDoc.collectionId === "" ? "" : (tree.get(duplicateDoc.collectionId)?.name ?? "");
 	return (
 		<Modal labelledBy={id} onClose={onClose}>
 			<form onSubmit={submit}>
@@ -163,7 +153,7 @@ function SaveForm({ target, onClose }: { target: KbSaveTarget; onClose: () => vo
 					)}
 					{phase.kind === "duplicate" && (
 						<section className="note warn kb-save-dup" role="status">
-							<strong>{duplicateIn === "" ? copy.save.duplicateTitle : copy.save.duplicateIn(duplicateIn)}</strong>
+							<strong>{copy.save.duplicateTitle}</strong>
 							<div className="kb-save-dup-actions">
 								{firstDuplicate !== undefined && (
 									<button
@@ -204,7 +194,6 @@ function SaveForm({ target, onClose }: { target: KbSaveTarget; onClose: () => vo
 							<span className="hint">{copy.save.titleHint}</span>
 						</div>
 					)}
-					<CollectionSelect id={`${id}-collection`} label={copy.save.collection} value={collectionId} onChange={setCollectionId} />
 					<label className="kb-check" htmlFor={`${id}-hide`}>
 						<span>
 							<strong>{copy.save.hide}</strong>

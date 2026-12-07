@@ -360,8 +360,7 @@ const SCREENS: Record<string, string> = {
 	"kb-doc": kbPaths.doc(kbDemo.ids.heater),
 	"kb-hidden": kbPaths.doc(kbDemo.ids.warranty),
 	"kb-search": kbPaths.search(),
-	"kb-collection": kbPaths.collection(kbDemo.ids.home),
-	"kb-library": kbPaths.library(),
+	"kb-tag": kbPaths.tag("Docker"),
 	"kb-uploads": kbPaths.uploads(),
 	"kb-trash": kbPaths.trash(),
 	"kb-gone": kbPaths.doc("0f1e2d3c-4b5a-4968-8776-655443322110"),
@@ -406,12 +405,11 @@ if (at === "kb-conflict" || at === "kb-drafts" || at === "kb-signout") {
 		baseVersion: 1,
 		title: heater?.doc.title ?? "",
 		markdown: `${heater?.markdown ?? ""}\n\nChụp ảnh thanh magie trước khi thay.`,
-		collectionId: "",
 		opId: "demo-op",
 		updatedAt: Date.now() - 600_000,
 	});
 	if (at !== "kb-conflict") {
-		void drafts.put({ userId: f.selfId, key: "new:demo", documentId: "", baseVersion: 0, title: "Danh sách mua sắm Tết", markdown: "- Bánh chưng", collectionId: "", opId: "demo-new", updatedAt: Date.now() - 60_000 });
+		void drafts.put({ userId: f.selfId, key: "new:demo", documentId: "", baseVersion: 0, title: "Danh sách mua sắm Tết", markdown: "- Bánh chưng", opId: "demo-new", updatedAt: Date.now() - 60_000 });
 	}
 }
 if (at === "settings-bridge") f.bridge.seedDemo();

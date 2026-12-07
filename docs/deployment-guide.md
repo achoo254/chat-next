@@ -290,7 +290,7 @@ Chỉ chạy khi `KB_ENABLED=true` (ADR 0035). Mã ở `server/internal/kb/priva
 server: mỗi thao tác lấy bớt quyền ──► khung mới trong KB_PRIVACY_LOG_DIR (fsync trước khi báo thành công)
 ```
 
-- **Ghi gì:** bỏ vào thùng rác (kèm thời điểm), xoá vĩnh viễn, chuyển bài hoặc bộ sưu tập vào chỗ ẩn với AI, sửa hay khôi phục phiên bản của bài đang chia sẻ, xoá tài khoản, hoàn tác một lần ghi trí nhớ (bỏ điều vừa nhớ, hoặc chủ đề vừa tạo vào thùng rác), quên toàn bộ trí nhớ, tạm dừng trí nhớ và tắt chủ đề nhạy cảm. Chỉ id, loại và thời điểm; không nội dung. Thao tác nào không ghi đều có lý do trong `TestEveryMethodIsClassified`; thêm hàm mới vào `kb.Service` mà chưa phân loại thì test trượt. Thu hồi link, gỡ công khai, ẩn với AI và ẩn theo chat chưa có lệnh trong package; phase sau thêm lệnh nào thì thêm loại sự kiện đó.
+- **Ghi gì:** bỏ vào thùng rác (kèm thời điểm), xoá vĩnh viễn, chuyển bài hoặc bộ sưu tập vào chỗ ẩn với AI (sự kiện về bộ sưu tập người dùng tạo trước ADR 0044 vẫn phát lại được: bài từng nằm trong bộ đó được tìm qua `kb.documents.former_collections`), sửa hay khôi phục phiên bản của bài đang chia sẻ, xoá tài khoản, hoàn tác một lần ghi trí nhớ (bỏ điều vừa nhớ, hoặc chủ đề vừa tạo vào thùng rác), quên toàn bộ trí nhớ, tạm dừng trí nhớ và tắt chủ đề nhạy cảm. Chỉ id, loại và thời điểm; không nội dung. Thao tác nào không ghi đều có lý do trong `TestEveryMethodIsClassified`; thêm hàm mới vào `kb.Service` mà chưa phân loại thì test trượt. Thu hồi link, gỡ công khai, ẩn với AI và ẩn theo chat chưa có lệnh trong package; phase sau thêm lệnh nào thì thêm loại sự kiện đó.
 - **Khung:** số thứ tự, hash khung trước, hash của chính nó, mốc `base` (sự kiện cuối DB đã commit). Thân sự kiện mã hoá bằng gpg cho khoá công khai `KB_PRIVACY_LOG_RECIPIENT`, đệm đủ 512 byte. Khoá công khai ở `/var/lib/chat-kb/privacy-log-recipient.asc`; khoá bí mật ở iCloud `ENV production/chat-next/offsite-backup-secret-key.asc` (tên cũ, giữ nguyên), chỉ dùng khi khôi phục. `public.kb_anchor` và `kb.log_mark` giữ khung cuối DB đã có, cập nhật trong cùng transaction với thao tác.
 - **Ghi lỗi thì thao tác lỗi:** không ghi bền được (ổ đầy, `fsync` lỗi, gpg lỗi) thì transaction quay lui và người dùng nhận lỗi. Sau một lần `fsync` lỗi, mọi thao tác cần ghi nhật ký bị từ chối tới khi khởi động lại process.
 - **KB tự đóng:** hai mốc khác nhau (vừa khôi phục riêng schema `kb`), DB cũ hơn khung cuối nhật ký đã xác nhận (vừa khôi phục cả DB), hoặc nhật ký hỏng hay thiếu khung DB cần: mọi lần ghi bị từ chối, chỉ chủ tài liệu đọc được bài của mình. Process vẫn chạy, log `knowledge base closed`.
@@ -414,8 +414,8 @@ nên URL nguồn là URL của `kb` thêm `default_transaction_read_only=on`.
   `pending` và lần chạy bị xoá, object vào hàng chờ xoá.
 - **Tài khoản:** khớp theo `sub`. Ngoại lệ duy nhất là `system:hoc-cloud` với đúng 33 bài đã đăng, không ẩn: bài về chủ sở hữu
   (`-owner-sub`), không ghi tên tác giả cũ. Mọi trường hợp khác (tài khoản lạ, khác số bài) dừng với mã thoát `3`.
-- **Quy tắc:** Space cá nhân → `personal`, Space công khai → `library` (thành bộ sưu tập giữ tên và thứ tự, bộ sưu tập con nằm
-  dưới). Bài đã đăng, không ẩn → công khai và cho Google tìm; còn lại không công khai, kể cả bài đã đăng mà bị ẩn hoặc nằm trong
+- **Quy tắc:** Space cá nhân → `personal`, Space công khai → `library`. Chỉ bộ «Trí nhớ» được nhập thành bộ sưu tập; tên Space công
+  khai và tên bộ sưu tập khác thành thẻ của bài (bộ gần nhất trước, tối đa 32 thẻ; ADR 0044). Bài đã đăng, không ẩn → công khai và cho Google tìm; còn lại không công khai, kể cả bài đã đăng mà bị ẩn hoặc nằm trong
   Space ẩn. Link chia sẻ còn hạn mà sau khi chuyển mở được nhiều hơn trước thì bị thu hồi. Lối đi thành ghi chú. Ngoại lệ chỉ theo
   danh sách chủ sở hữu duyệt: `-keep-public <tệp>` (ID bài), `-keep-links <tệp>` (ID link), mỗi dòng một ID. ID không đúng loại
   thì dừng.

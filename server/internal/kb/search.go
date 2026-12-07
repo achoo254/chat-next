@@ -47,11 +47,11 @@ const (
 type SearchRequest struct {
 	Query string
 	Scope SearchScope
-	// CollectionID narrows the search to one collection of the viewer
-	// (empty: anywhere).
-	CollectionID string
-	Limit        int
-	Offset       int
+	// Tag narrows the search to documents with this tag, case aside
+	// (empty: any).
+	Tag    string
+	Limit  int
+	Offset int
 }
 
 // SnippetPart is a run of an excerpt; Match marks the words the query
@@ -172,13 +172,7 @@ func (s *Service) search(ctx context.Context, v Viewer, req SearchRequest, forAI
 	if err != nil {
 		return SearchPage{}, err
 	}
-	if req.CollectionID != "" {
-		id, ok := canonicalUUID(req.CollectionID)
-		if !ok {
-			return SearchPage{}, invalid("collection must be a collection id")
-		}
-		req.CollectionID = id
-	}
+	req.Tag = strings.TrimSpace(req.Tag)
 	page := SearchPage{Hits: []SearchHit{}}
 	if len(q.tokens) == 0 {
 		return page, nil
@@ -230,8 +224,8 @@ func (s *Service) searchDocuments(ctx context.Context, tx pgx.Tx, sc scope, req 
 	case SearchLibrary:
 		where = append(where, "d.scope = 'library'")
 	}
-	if req.CollectionID != "" {
-		where = append(where, "d.collection_id = "+arg(req.CollectionID)+"::uuid")
+	if req.Tag != "" {
+		where = append(where, "EXISTS (SELECT 1 FROM kb.tags t WHERE t.document_id = d.id AND lower(t.tag) = lower("+arg(req.Tag)+"))")
 	}
 	if forAI {
 		where = append(where, aiVisible("d"))

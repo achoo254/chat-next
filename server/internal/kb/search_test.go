@@ -243,9 +243,7 @@ func TestSuggestOnlyFromPublicDocuments(t *testing.T) {
 	coll := f.hiddenCollection(f.other, "Ẩn")
 	inColl := f.doc(f.other, "Trong", "zcollectionword")
 	f.publish(inColl.ID)
-	if _, err := f.svc.MoveDocument(ctx, Viewer{f.other}, inColl.ID, Placement{CollectionID: coll.ID}, ""); err != nil {
-		t.Fatal(err)
-	}
+	f.place(inColl.ID, coll.ID)
 	f.exec(`INSERT INTO kb.collections (id, tenant_id, owner_id, name, purpose) VALUES ($1, $2, $3, 'Trí nhớ', 'memory')`, newUUID(), tenant, f.other)
 	mem := f.doc(f.other, "Nhớ", "zmemoryword")
 	f.publish(mem.ID)
