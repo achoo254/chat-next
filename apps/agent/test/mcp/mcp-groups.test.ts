@@ -65,10 +65,15 @@ describe("the tool groups", () => {
 			"arch_items_translate",
 			"arch_notes_save",
 			"capture_note",
+			"capture_update",
+			"capture_trash",
+			"capture_classify",
+			"capture_topic_art",
+			"capture_list",
 		]);
 		for (const tool of toolGroup("kb")?.internalTools ?? []) expect(toolGroup("kb")?.allowedTools).not.toContain(tool);
 		// Chat saves a capture without asking (ADR 0043): no AI session may ever be offered it.
-		expect(toolGroup("kb")?.allowedTools).not.toContain("capture_note");
+		for (const tool of ["capture_note", "capture_update", "capture_trash", "capture_classify", "capture_list", "capture_topic_art"]) expect(toolGroup("kb")?.allowedTools).not.toContain(tool);
 		expect(toolGroup("localman")?.writeTools).toEqual(["send_request", "create_collection_node"]);
 		expect(toolGroup("kb")).toMatchObject({
 			serverPrefix: "kb_",

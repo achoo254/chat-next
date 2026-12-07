@@ -13,7 +13,7 @@ import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import { AdvisorKeySource, type AdvisorStatusSchema, LoginState, MacFolderAccess, type MachineInfo, MachineInfoSchema, ThreadKind, ThreadState, type ThreadSummary, TurnState } from "@achoo254/chat-proto/remote/remote";
 import { type KeyPair, PROTOCOL_VERSION, toBase64Url } from "@achoo254/chat-remote-protocol";
 import { type WebSocket, WebSocketServer } from "ws";
-import { ConfigStore, type TrustedDevice, deviceLabel, kbDistillOn, memorySyncOf } from "./config.ts";
+import { ConfigStore, type TrustedDevice, deviceLabel, kbCurateOn, kbDistillOn, memorySyncOf } from "./config.ts";
 import { DeviceTrust } from "./device-trust.ts";
 import { AgentCore, chatSessionsDir } from "./core/agent-core.ts";
 import { machineKey } from "./keystore.ts";
@@ -99,6 +99,8 @@ import { ArchMentions, ArchScout } from "./arch-intel/arch-scout.ts";
 import { ArchDecisions } from "./arch-intel/arch-trial.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { MemorySync } from "./memory-sync/memory-sync-service.ts";
+import { type Classification, type CurrentLevel, classifyNote } from "./kb/kb-classify.ts";
+import { KbCurator } from "./kb/kb-curator.ts";
 import { SessionDistiller } from "./kb/session-distill-service.ts";
 import { isInside } from "./accounts/paths.ts";
 import { pacedCall } from "./memory-sync/kb-memory-client.ts";
@@ -206,6 +208,8 @@ export class Machine {
   private readonly archDecisions: ArchDecisions;
   private readonly memorySync: MemorySync;
   private readonly sessionDistiller: SessionDistiller;
+  /** The weekly Knowledge Base curator; `tunelo kb-curate` runs it on demand. */
+  readonly kbCurator: KbCurator;
   readonly chatAccess: ChatAccessStore;
   /** Sorts the owner's Telegram and Zalo chats with Jev, from the inbox's own reads (chat-inbox/inbox-triage.ts). */
   readonly inboxTriage: InboxTriage;
@@ -586,9 +590,26 @@ export class Machine {
       fetchArticle: (url, opts) => fetchArticle(url, opts),
       log: this.log,
     });
+    // The machine's Claude as the account picked here, with no tool, no MCP, no setting and no auto memory.
+    const claudeAsk = async (model: string, timeoutMs: number) => {
+      const writer = this.providerById(CLAUDE_PROVIDER_ID)?.writer;
+      if (!writer || !(await this.claudeAccess())) return undefined;
+      const account = this.selectedScope(CLAUDE_PROVIDER_ID);
+      return (prompt: string, signal?: AbortSignal) =>
+        writer.write({ prompt, model, timeoutMs, env: ANALYSIS_ENV, ...(account ? { account } : {}), ...(signal ? { signal } : {}) });
+    };
+    const machineNames = { home: homedir(), user: userInfo().username, host: hostname() };
+    // Advisor chooses the level of every document the machine writes into the Knowledge Base, from an abstract description.
+    const classifyKb = (note: { title: string; markdown: string }, current?: CurrentLevel): Promise<Classification> =>
+      classifyNote(
+        { ask: () => claudeAsk(CLAUDE_TIER_MODEL.light, 2 * 60_000), key: () => this.advisorKeys.key(), isSensitive: this.isSensitive, names: machineNames, log: this.log },
+        note,
+        current,
+      );
     // The weekly digest and pattern notes, by the machine's Claude (standard tier, for a longer synthesis): no tool, no
     // MCP, no setting; kept as the owner's notes in Knowledge › «Kiến trúc».
     this.archNotes = new ArchNotesWriter({
+      classify: (note) => classifyKb(note),
       dataDir,
       remote: archRemote,
       enabled: archEnabled,
@@ -618,16 +639,19 @@ export class Machine {
     });
     // Keeps the memory of the machine's AI tools in step with the Knowledge Base, with the machine's own sign-in to Chat.
     const kbGroup = toolGroup("kb");
+    // The machine's own calls of the Knowledge Base for the memory sync, the distiller and the curator: its internal tools, and the reads
+    // (search, get_document) every session has; paced, as background work, under Chat's per-account limit.
+    const kbCall = pacedCall((tool: string, args: Record<string, unknown>) => {
+      if (!kbGroup) return Promise.resolve({ isError: true, content: [{ type: "text" as const, text: "the Knowledge Base tools are unknown" }] });
+      return kbGroup.internalTools?.includes(tool) ? this.chatRemote.callInternal(kbGroup, tool, args) : this.chatRemote.call(kbGroup, tool, args);
+    });
     this.memorySync = new MemorySync({
       enabled: () => memorySyncOf(this.config.get()).enabled && servedGroups(this.config.get()).includes("kb"),
       consolidateOn: () => memorySyncOf(this.config.get()).consolidate,
       machine: () => machineNameOf(memorySyncOf(this.config.get()).machine),
       account: () => access.account(),
       // Paced, as background work, under Chat's per-account limit of MCP calls (kb-memory-client.ts).
-      call: pacedCall((tool, args) => {
-        if (!kbGroup) return Promise.resolve({ isError: true, content: [{ type: "text", text: "the Knowledge Base tools are unknown" }] });
-        return tool === "memory_sync_report" ? this.chatRemote.callInternal(kbGroup, tool, args) : this.chatRemote.call(kbGroup, tool, args);
-      }),
+      call: kbCall,
       // The machine's Claude for the tidy-up, as the account picked here: no tool, no MCP, no setting and no auto memory.
       ai: async () => {
         const writer = this.providerById(CLAUDE_PROVIDER_ID)?.writer;
@@ -662,12 +686,24 @@ export class Machine {
           write: scoped,
           writeModel: CLAUDE_TIER_MODEL.standard,
           timeoutMs: 5 * 60_000,
-          names: { home: homedir(), user: userInfo().username, host: hostname() },
+          names: machineNames,
         };
       },
-      // At most a few calls a turn: no pacing needed.
-      call: (tool, args) =>
-        kbGroup ? this.chatRemote.callInternal(kbGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "the Knowledge Base tools are unknown" }] }),
+      call: kbCall,
+      classify: classifyKb,
+      log: this.log,
+    });
+    // Tidies the Knowledge Base once a week (merges, topic branches, empty documents, levels), with the machine's Claude.
+    this.kbCurator = new KbCurator({
+      enabled: () => kbCurateOn(this.config.get()) && servedGroups(this.config.get()).includes("kb"),
+      dataDir,
+      call: kbCall,
+      ai: async () => {
+        const ask = await claudeAsk(CLAUDE_TIER_MODEL.standard, 10 * 60_000);
+        return ask ? { ask, model: CLAUDE_TIER_MODEL.standard } : undefined;
+      },
+      classify: classifyKb,
+      names: machineNames,
       log: this.log,
     });
     const mcp = opts.mcp;
@@ -879,6 +915,7 @@ export class Machine {
     this.archScout.start();
     this.memorySync.start();
     this.sessionDistiller.start();
+    this.kbCurator.start();
     // Saved values are hidden from every output from the start, not only once used.
     void this.advisorKeys.loadForRedaction().catch((err: unknown) => this.log(`advisor: ${redact((err as Error).message)}`));
     for (const p of this.providers) void p.accounts?.cleanLeftovers?.();
@@ -964,6 +1001,7 @@ export class Machine {
     this.archDecisions.stop();
     await this.memorySync.stop();
     this.sessionDistiller.stop();
+    this.kbCurator.stop();
     await this.chatRemote.close();
     await this.browser.close();
     this.unwatchCapture?.();

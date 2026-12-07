@@ -154,6 +154,9 @@ describe("control socket", () => {
         "GET /arch-credentials",
         "POST /arch-credentials/clear",
         "POST /arch-credentials/set",
+        // Covered by test/kb/kb-curator.test.ts.
+        "GET /kb/curate",
+        "POST /kb/curate",
         // Covered by test/observatory/observatory-control-routes.test.ts.
         "GET /observatory/status",
         // Covered by test/observatory/observatory-ci-cli.test.ts.

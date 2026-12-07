@@ -8,6 +8,8 @@
  */
 import { randomUUID } from "node:crypto";
 import type { CallToolResult } from "@modelcontextprotocol/server";
+import { type Classification, classificationArgs } from "../kb/kb-classify.ts";
+import { isOldServer } from "../kb/kb-tools.ts";
 
 /** The Knowledge Base tools, without their group's prefix (`kb_`). */
 export const ARCH_TOOLS = {
@@ -311,10 +313,19 @@ export interface ArchRecentItem {
 	firstSeenAt: number;
 }
 
-/** A digest or note to keep, its Markdown rendered. */
+/** A digest or note to keep, its Markdown rendered, with its topic tags and the level Advisor chose when known. */
 export interface ArchNoteDoc {
 	title: string;
 	bodyMd: string;
+	tags?: string[] | undefined;
+	classification?: Classification | undefined;
+}
+
+/** What kb_arch_notes_save takes of one document; `plain` leaves out what an older Chat does not know. */
+function noteArgs(d: ArchNoteDoc, plain: boolean): Record<string, unknown> {
+	const base = { title: d.title, body_md: d.bodyMd };
+	if (plain) return base;
+	return { ...base, ...(d.tags && d.tags.length > 0 ? { tags: d.tags } : {}), ...(d.classification ? classificationArgs(d.classification) : {}) };
 }
 
 /** One week's writing for kb_arch_notes_save. */
@@ -434,14 +445,17 @@ export class ArchRemote {
 
 	/** Keeps the week's digest and notes; the outcome of the digest first, then of each note. Throws ArchNotReader off the reader. */
 	async saveNotes(notes: ArchNotesToSave, opId: string = archOpId("notes")): Promise<ArchNoteOutcome[]> {
-		const body = {
+		const body = (plain: boolean) => ({
 			machine_id: this.id(),
 			week: notes.week,
-			digest: { title: notes.digest.title, body_md: notes.digest.bodyMd },
-			notes: notes.notes.map((n) => ({ key: n.key, title: n.title, body_md: n.bodyMd })),
+			digest: noteArgs(notes.digest, plain),
+			notes: notes.notes.map((n) => ({ key: n.key, ...noteArgs(n, plain) })),
 			op_id: opId,
-		};
-		return parseOutcomes(answer(await this.call(ARCH_TOOLS.notesSave, body)));
+		});
+		let result = await this.call(ARCH_TOOLS.notesSave, body(false));
+		// An older Chat refuses the topic tags and the level: the notes are kept without them, as before.
+		if (isOldServer(result)) result = await this.call(ARCH_TOOLS.notesSave, body(true));
+		return parseOutcomes(answer(result));
 	}
 
 	/** What to read and decide; nothing when this machine is not the reader. */

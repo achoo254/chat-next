@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { isInside } from "../../src/accounts/paths.ts";
 import type { TextWriter, WriteRequest } from "../../src/providers/types.ts";
-import { cleanDraft, distillSession, fenced, jsonIn, looksLikeIncident, originOf, skipReason, transcriptForAI, writePrompt } from "../../src/kb/session-distill.ts";
+import { cleanDraft, distillSession, fenced, jsonIn, originOf, skipReason, transcriptForAI, writePrompt } from "../../src/kb/session-distill.ts";
 import { findSessions, parseClaudeTranscript, parseCodexTranscript, tuneloKeptSessions, type Transcript } from "../../src/kb/session-transcripts.ts";
 
 const NAMES = { home: "C:\\Users\\dat", user: "dat", host: "dat-pc" };
@@ -99,30 +99,20 @@ describe("transcripts", () => {
 	});
 });
 
-describe("attack investigations", () => {
-	test.each(["Điều tra vụ tấn công hôm qua", "server bị xâm nhập", "tìm webshell", "dọn mã độc", "chống DDoS", "danh sách IOC", "bị hack tài khoản", "rò rỉ dữ liệu khách"])("%s is one", (text) => {
-		expect(looksLikeIncident(text)).toBe(true);
-	});
-	test.each(["IoC container của NestJS", "chiến lược xâm nhập thị trường", "tấn công vào bài toán tối ưu", "sửa lỗi pool"])("%s is not", (text) => {
-		expect(looksLikeIncident(text)).toBe(false);
-	});
-});
-
 describe("what is never read", () => {
 	const opts = { isSensitive: (p: string) => p.startsWith("/home/u/.ssh"), chatSessionsDir: "/data/chat-sessions", inside: isInside };
 	const of = (cwd: string, text: string): Transcript => ({ cwd, turns: [{ role: "user", text }, { role: "assistant", text: LONG }] });
 
-	test("sensitive folders, Chat's own sessions, attack investigations and short sessions", () => {
+	test("sensitive folders, Chat's own sessions and short sessions", () => {
 		expect(skipReason(of("/home/u/.ssh", "x"), opts)).toBe("sensitive_folder");
 		expect(skipReason(of("/data/chat-sessions/12", "x"), opts)).toBe("chat_session");
-		expect(skipReason(of("/work", "Điều tra vụ tấn công"), opts)).toBe("incident");
-		expect(skipReason({ cwd: "/work", turns: [{ role: "user", text: "tóm tắt" }, { role: "assistant", text: `${LONG} Đã liệt kê IOC.` }] }, opts)).toBe("incident");
-		expect(skipReason(of("/icloud/su-co-he-thong/onedash", "x"), opts)).toBe("incident");
-		// The AI explaining a firewall's DDoS protection is not an investigation; the user asking about one is.
-		expect(skipReason({ cwd: "/work", turns: [{ role: "user", text: "deploy lại" }, { role: "assistant", text: `${LONG} Cloudflare chặn DDoS.` }] }, opts)).toBeUndefined();
-		expect(skipReason(of("/work", "server đang bị DDoS"), opts)).toBe("incident");
 		expect(skipReason({ cwd: "/work", turns: [{ role: "user", text: "hi" }] }, opts)).toBe("too_short");
 		expect(skipReason(of("/work", "Sửa lỗi pool"), opts)).toBeUndefined();
+	});
+
+	test("an attack investigation is read like any session: its document's level protects it", () => {
+		expect(skipReason(of("/work", "Điều tra vụ tấn công, danh sách IOC"), opts)).toBeUndefined();
+		expect(skipReason(of("/work", "server đang bị DDoS"), opts)).toBeUndefined();
 	});
 });
 
@@ -168,7 +158,7 @@ describe("distilling", () => {
 
 	test("a skipped session asks no AI; a broken answer is a failure, not a draft", async () => {
 		const { asked, ai } = fakeAI({ haiku: "không biết", sonnet: "{}" });
-		expect(await distillSession(t, "incident", ai)).toEqual({ kind: "skipped", reason: "incident" });
+		expect(await distillSession(t, "too_short", ai)).toEqual({ kind: "skipped", reason: "too_short" });
 		expect(asked).toHaveLength(0);
 		expect((await distillSession(t, undefined, ai)).kind).toBe("failed");
 	});

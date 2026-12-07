@@ -7,10 +7,11 @@
  *
  * Two steps, as the model routing does elsewhere: a light model judges (cheap,
  * on every session), a standard one writes (only for the few worth it).
- * Sessions never read: in a sensitive folder (secrets, tunelo's own data,
- * the security incident records), Chat's own AI sessions and other threads
- * tunelo keeps out (session-transcripts.ts tuneloKeptSessions), and any that
- * looks like the investigation of an attack, whose records belong elsewhere.
+ * Sessions never read: in a sensitive folder (secrets, tunelo's own data),
+ * Chat's own AI sessions and other threads tunelo keeps out
+ * (session-transcripts.ts tuneloKeptSessions). An attack investigation is read
+ * like any session (the owner's call, 07/12/2026): its document is kept at the
+ * level Advisor chooses (kb-classify.ts), confidential when in doubt.
  * The transcript goes to the AI with secrets hidden, inside a fence it cannot
  * close; the draft is cleaned of what may name the machine or a person, and
  * dropped when a secret or a contact is still in it.
@@ -27,48 +28,12 @@ export const DISTILL_TAIL_CHARS = 48_000;
 /** A session with fewer words than this said nothing worth a document. */
 export const DISTILL_MIN_CHARS = 1_500;
 
-export type SkipReason = "sensitive_folder" | "chat_session" | "incident" | "too_short";
-
-/** A whole word or phrase of the list, whatever the script around it (JS's \b knows ASCII only). */
-const words = (list: string) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list})(?![\\p{L}\\p{N}])`, "iu");
-
-/** What only an attack investigation talks about, in Vietnamese and English: found in any turn, the session is never read. */
-const INCIDENT = words(
-	[
-		"indicators? of compromise",
-		"incident response",
-		"xâm nhập (?:hệ thống|máy chủ|server|trái phép)",
-		"bị xâm nhập",
-		"bị tấn công",
-		"cuộc tấn công",
-		"vụ tấn công",
-		"điều tra (?:vụ |cuộc )?tấn công",
-		"truy cập trái phép",
-		"bị hack",
-		"rò rỉ dữ liệu",
-		"lộ dữ liệu",
-		"data breach",
-		"su-co-he-thong",
-	].join("|"),
-);
-/** "IOC" in capitals only: "IoC container" is dependency injection, not an attack. */
-const IOC = /(?<![\p{L}\p{N}])IOCs?(?![\p{L}\p{N}])/u;
-/**
- * Words an ordinary engineering session uses too (an AI explaining a firewall says "DDoS"): only the user's own
- * turns with them mark an investigation.
- */
-const ATTACK_WORDS = words(["webshell", "backdoor", "mã độc", "malware", "ransomware", "ddos", "brute.?force", "compromised"].join("|"));
-
-/** Whether `text` reads like an attack investigation; `byUser` counts the words any engineer uses too. */
-export function looksLikeIncident(text: string, byUser = true): boolean {
-	return INCIDENT.test(text) || IOC.test(text) || (byUser && ATTACK_WORDS.test(text));
-}
+export type SkipReason = "sensitive_folder" | "chat_session" | "too_short";
 
 /** Why the session is not read, or undefined when it may be. */
 export function skipReason(t: Transcript, opts: { isSensitive: (path: string) => boolean; chatSessionsDir: string; inside: (path: string, dir: string) => boolean }): SkipReason | undefined {
 	if (t.cwd !== "" && opts.inside(t.cwd, opts.chatSessionsDir)) return "chat_session";
 	if (t.cwd !== "" && opts.isSensitive(t.cwd)) return "sensitive_folder";
-	if (looksLikeIncident(t.cwd, false) || t.turns.some((turn) => looksLikeIncident(turn.text, turn.role === "user"))) return "incident";
 	if (t.turns.reduce((n, turn) => n + turn.text.length, 0) < DISTILL_MIN_CHARS) return "too_short";
 	return undefined;
 }
@@ -188,7 +153,7 @@ export function cleanDraft(text: string, names: MachineNames): string {
 }
 
 /** A contact or a secret still in a cleaned draft: the draft is dropped, not written. */
-function stillPrivate(text: string): boolean {
+export function stillPrivate(text: string): boolean {
 	return secretShapeIn(text) !== undefined || new RegExp(EMAIL.source, "u").test(text) || new RegExp(PHONE.source).test(text);
 }
 

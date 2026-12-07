@@ -8,7 +8,9 @@
  * as the owner's private notes, tagged as architecture digests and patterns
  * (kb_arch_notes_save). A topic written before is updated from its current
  * text, its earlier sources kept, as a new version of the same document; a
- * note the owner edited is theirs and Chat never overwrites it. AI sessions
+ * note the owner edited is theirs and Chat never overwrites it. Each goes with
+ * its topic tag under «Kiến trúc» and the level Advisor chose
+ * (kb/kb-classify.ts), like every document the machine writes. AI sessions
  * recall the notes through the normal search.
  *
  * The week due is the latest one that ended and has no digest yet: a machine
@@ -28,6 +30,8 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { writePrivateFile } from "@tunelo/client";
+import { type Classification, isLevel } from "../kb/kb-classify.ts";
+import { cleanTags } from "../kb/kb-topics.ts";
 import { type ArchNotesDraft, notesPrompt, parseNotes, pickItems, renderDigest, renderNote } from "./arch-notes-text.ts";
 import { ArchNotReader, type ArchNoteDoc, type ArchNotesToSave, type ArchRemote, archOpId } from "./arch-remote.ts";
 
@@ -60,6 +64,8 @@ export interface ArchNotesDeps {
 	enabled: () => boolean;
 	/** The machine's Claude, or undefined when it has none signed in. */
 	ai: () => Promise<{ ask: (prompt: string, signal: AbortSignal) => Promise<string> } | undefined>;
+	/** Advisor's level for each digest and note (kb/kb-classify.ts); absent: none is sent and Chat keeps its default. */
+	classify?: (note: { title: string; markdown: string }) => Promise<Classification>;
 	log: (line: string) => void;
 	now?: () => number;
 	/** How often it checks; tests set it. */
@@ -128,11 +134,24 @@ function count(value: unknown): number {
 	return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
 }
 
+/** A level kept in the file, whole or not at all. */
+function parseClassification(raw: unknown): Classification | undefined {
+	if (!isRecord(raw) || !isLevel(raw.level) || !isRecord(raw.meta) || !isRecord(raw.meta.probabilities)) return undefined;
+	const p = raw.meta.probabilities;
+	const verdict = raw.meta.verdict;
+	if (verdict !== "confident" && verdict !== "unsure" && verdict !== "fallback") return undefined;
+	const prob = (v: unknown) => (typeof v === "number" && v >= 0 && v <= 1 ? v : 0);
+	return { level: raw.level, meta: { probabilities: { public: prob(p.public), normal: prob(p.normal), confidential: prob(p.confidential) }, verdict } };
+}
+
 function parseDoc(raw: unknown): ArchNoteDoc | undefined {
 	if (!isRecord(raw)) return undefined;
 	const title = text(raw.title);
 	const bodyMd = text(raw.bodyMd);
-	return title !== "" && bodyMd !== "" ? { title, bodyMd } : undefined;
+	if (title === "" || bodyMd === "") return undefined;
+	const tags = cleanTags(raw.tags);
+	const classification = parseClassification(raw.classification);
+	return { title, bodyMd, ...(tags.length > 0 ? { tags } : {}), ...(classification ? { classification } : {}) };
 }
 
 /** A digest waiting to be kept, as written to the file; undefined when the file does not hold one whole. */
@@ -246,12 +265,19 @@ export class ArchNotesWriter {
 		const earlier = new Map(current.map((n) => [n.key, n.links]));
 		const notes: ArchNotesToSave = {
 			week: target.week,
-			digest: renderDigest(target.week, draft.digest),
-			notes: draft.notes.map((n) => renderNote(n, earlier.get(n.key) ?? [])),
+			digest: await this.classified(renderDigest(target.week, draft.digest)),
+			notes: [],
 		};
+		for (const n of draft.notes) notes.notes.push(await this.classified(renderNote(n, earlier.get(n.key) ?? [])));
 		const pending: PendingSave = { week: target.week, opId: archOpId("notes"), notes, createdAt: now, saveFailures: 0, nextTryAt: now };
 		this.save({ ...state, pending });
 		return this.send({ ...state, pending }, pending);
+	}
+
+	/** The document with Advisor's level, when the machine has a classifier. */
+	private async classified<T extends ArchNoteDoc>(doc: T): Promise<T> {
+		if (!this.deps.classify) return doc;
+		return { ...doc, classification: await this.deps.classify({ title: doc.title, markdown: doc.bodyMd }) };
 	}
 
 	/** Sends a written digest with its operation id; on failure it waits 1, 2, 4… hours (at most 24) before the next try. */

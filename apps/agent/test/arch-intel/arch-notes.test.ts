@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { FALLBACK } from "../../src/kb/kb-classify.ts";
 import { ArchNotReader, type ArchCurrentNote, type ArchNotesToSave, type ArchRecentItem } from "../../src/arch-intel/arch-remote.ts";
 import { ARCH_NOTES_FILE, ArchNotesWriter, isoWeek, lastEndedWeek, weekStart } from "../../src/arch-intel/arch-notes.ts";
 import { ARCH_NOTES_NOTICE, cleanText, noteKey, notesPrompt, parseNotes, pickItems, renderNote } from "../../src/arch-intel/arch-notes-text.ts";
@@ -61,6 +62,7 @@ interface SetupOpts {
 	reader?: boolean;
 	saveFails?: () => boolean;
 	dataDir?: string;
+	classify?: boolean;
 	now?: number;
 }
 
@@ -98,6 +100,7 @@ function setup(opts: SetupOpts = {}) {
 							return (opts.answer ?? (() => GOOD))();
 						},
 					},
+		...(opts.classify ? { classify: async () => FALLBACK } : {}),
 		log: (line) => lines.push(line),
 		now: () => now,
 	});
@@ -283,6 +286,19 @@ describe("the week", () => {
 		expect(JSON.parse(readFileSync(join(s.dataDir, ARCH_NOTES_FILE), "utf8"))).toMatchObject({ lastWeek: "2026-W49" });
 		expect(JSON.parse(readFileSync(join(s.dataDir, ARCH_NOTES_FILE), "utf8")).pending).toBeUndefined();
 		expect(s.lines.some((l) => l.includes("sent again in 2 h"))).toBe(true);
+	});
+
+	test("each digest and note goes with its topic tag and Advisor's level, kept as they were when sent again", async () => {
+		let failing = true;
+		const s = setup({ classify: true, saveFails: () => failing });
+		await s.writer.tick();
+		failing = false;
+		const back = setup({ dataDir: s.dataDir, now: MONDAY + 2 * HOUR });
+		await back.writer.tick();
+		const notes = back.saved[0]?.notes;
+		expect(notes?.digest).toMatchObject({ tags: ["Kiến trúc/Bản tin tuần"], classification: FALLBACK });
+		expect(notes?.notes[0]?.tags?.[0]).toMatch(/^Kiến trúc\//);
+		expect(notes?.notes[0]?.classification).toEqual(FALLBACK);
 	});
 
 	test("the wait between tries stops at 24 hours, and a digest never kept is dropped after seven days", async () => {

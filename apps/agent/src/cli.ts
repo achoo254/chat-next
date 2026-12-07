@@ -9,6 +9,7 @@ import { Command } from "commander";
 import { registerAdvisorCommand } from "./advisor/cli-advisor-command.ts";
 import { registerArchCredentialsCommand } from "./commands/arch-credentials.ts";
 import { registerDistillPreviewCommand } from "./commands/distill-preview.ts";
+import { registerKbCurateCommand } from "./commands/kb-curate.ts";
 import { configureGroupedHelp } from "./cli-help.ts";
 import { ConfigStore, configDir } from "./config.ts";
 import { callControl, controlPid, serveControl } from "./control-socket.ts";
@@ -337,6 +338,7 @@ export function buildProgram(): Command {
   registerAdvisorCommand(program, exits);
   registerArchCredentialsCommand(program, exits);
   registerDistillPreviewCommand(program, exits);
+  registerKbCurateCommand(program, exits);
   registerObservatoryCommand(program, exits);
 
   // Tunnels.

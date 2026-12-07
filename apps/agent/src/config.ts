@@ -95,6 +95,8 @@ export type AgentConfig = {
   memorySync?: MemorySyncConfig;
   /** The session distiller (kb/session-distill-service.ts): false turns it off on this machine; unset is on. */
   kbDistill?: boolean;
+  /** The weekly Knowledge Base curator (kb/kb-curator.ts): false turns it off on this machine; unset is on. It also needs kbDistill. */
+  kbCurate?: boolean;
 };
 
 /** Read as untrusted (the file can be edited by hand): a value of the wrong type is the default. */
@@ -111,6 +113,11 @@ export type MemorySyncConfig = {
 /** Whether the session distiller runs on this machine (read as untrusted: anything but false is on). */
 export function kbDistillOn(config: Pick<AgentConfig, "kbDistill">): boolean {
   return config.kbDistill !== false;
+}
+
+/** Whether the weekly curator runs on this machine: the distiller's switch and its own (anything but false is on). */
+export function kbCurateOn(config: Pick<AgentConfig, "kbDistill" | "kbCurate">): boolean {
+  return kbDistillOn(config) && config.kbCurate !== false;
 }
 
 export function memorySyncOf(config: Pick<AgentConfig, "memorySync">): { enabled: boolean; machine: string | undefined; consolidate: boolean } {

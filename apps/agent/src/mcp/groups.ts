@@ -163,6 +163,11 @@ const ARCH_READ_TOOLS = [
 	"arch_notes_current",
 ] as const;
 const ARCH_WRITE_TOOLS = ["arch_report", "arch_candidates_add", "arch_decide", "arch_items_add", "arch_items_translate", "arch_notes_save"] as const;
+/**
+ * The machine's own writes into the Knowledge Base (ADR 0043): the distiller's new documents and merges, the weekly
+ * curator's trash and levels, and a new branch's crystal (kb/). Never offered to an AI session.
+ */
+const CAPTURE_WRITE_TOOLS = ["capture_note", "capture_update", "capture_trash", "capture_classify", "capture_topic_art"] as const;
 
 export const TOOL_GROUPS: readonly ToolGroup[] = [
 	{
@@ -299,11 +304,11 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		// The memory sync's report of this machine (memory-sync/), the hand-over of the security news and the list of its
 		// sources with how far each was read (chat-intel/), and the Architecture sources, items, candidates, the Advisor's
 		// decisions on them and Telegram's search and samples (arch-intel/): the service calls them itself, no session is offered them.
-		internalTools: ["memory_sync_report", "intel_add_items", "intel_sources_read", "intel_sources_report", "intel_sources_import", ...ARCH_READ_TOOLS, ...ARCH_WRITE_TOOLS, "capture_note"],
+		internalTools: ["memory_sync_report", "intel_add_items", "intel_sources_read", "intel_sources_report", "intel_sources_import", ...ARCH_READ_TOOLS, ...ARCH_WRITE_TOOLS, ...CAPTURE_WRITE_TOOLS, "capture_list"],
 		tokenScopes: {
 			read: ["kb:read"],
 			write: ["kb:write"],
-			writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report", "intel_add_items", "intel_sources_report", "intel_sources_import", ...ARCH_WRITE_TOOLS, "capture_note"],
+			writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report", "intel_add_items", "intel_sources_report", "intel_sources_import", ...ARCH_WRITE_TOOLS, ...CAPTURE_WRITE_TOOLS],
 		},
 		writesAlwaysAsk: true,
 		opIdTools: [...KB_WRITE_TOOLS, "remember"],

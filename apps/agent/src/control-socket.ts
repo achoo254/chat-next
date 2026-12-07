@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { ARCH_CREDENTIAL_ROUTES } from "./commands/arch-credentials-routes.ts";
 import { applyHanhtrinhAccess, hanhtrinhAccessInput } from "./commands/hanhtrinh-access.ts";
+import { KB_CURATE_ROUTES } from "./commands/kb-curate.ts";
 import { OBSERVATORY_CONTROL_ROUTES } from "./commands/observatory-control-routes.ts";
 import { hanhtrinhAccessOf } from "./config.ts";
 import { OBSERVATORY_CI_ROUTES } from "./commands/observatory-ci.ts";
@@ -239,6 +240,7 @@ export const CONTROL_ROUTES: Readonly<Record<string, Route>> = {
   ...OBSERVATORY_CI_ROUTES,
   /** `tunelo arch-credentials …`: the service seals the Architecture reader's credentials; answers never hold a value. */
   ...ARCH_CREDENTIAL_ROUTES,
+  ...KB_CURATE_ROUTES,
 };
 
 /** Commands that answer with a stream of JSON lines while the caller stays connected. */

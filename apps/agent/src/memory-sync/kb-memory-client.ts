@@ -40,10 +40,14 @@ function rateLimitedAnswer(result: CallToolResult): boolean {
 }
 
 /** `call`, one at a time and at most one a `gapMs`, trying again (with growing waits) when Chat says too many. */
-export function pacedCall(call: KbMemoryCall, gapMs = SYNC_CALL_GAP_MS, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): KbMemoryCall {
+export function pacedCall<T extends string = KbMemoryTool>(
+	call: (tool: T, args: Record<string, unknown>) => Promise<CallToolResult>,
+	gapMs = SYNC_CALL_GAP_MS,
+	sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+): (tool: T, args: Record<string, unknown>) => Promise<CallToolResult> {
 	let last = 0;
 	let queue: Promise<unknown> = Promise.resolve();
-	const once = async (tool: KbMemoryTool, args: Record<string, unknown>): Promise<CallToolResult> => {
+	const once = async (tool: T, args: Record<string, unknown>): Promise<CallToolResult> => {
 		for (let attempt = 0; ; attempt++) {
 			const wait = last + gapMs * (attempt === 0 ? 1 : 2 ** attempt) - Date.now();
 			if (wait > 0) await sleep(wait);

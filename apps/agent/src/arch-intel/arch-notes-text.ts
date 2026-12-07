@@ -8,9 +8,13 @@
  * command are taken out. Pure functions only.
  */
 import type { ArchCurrentNote, ArchNoteDoc, ArchRecentItem } from "./arch-remote.ts";
+import { cleanTagPath } from "../kb/kb-topics.ts";
 import { cut } from "./arch-text.ts";
 
 export const ARCH_NOTES_MAX = 5;
+/** The branch of the Knowledge Base's table of contents the digests and notes go under. */
+export const ARCH_BRANCH = "Kiến trúc";
+export const ARCH_DIGEST_TAG = `${ARCH_BRANCH}/Bản tin tuần`;
 /** The first line of every digest and note. */
 export const ARCH_NOTES_NOTICE = "Viết tự động từ nguồn ngoài, chưa kiểm chứng.";
 
@@ -28,6 +32,8 @@ const SUMMARY_IN_PROMPT = 500;
 export interface ArchPatternDraft {
 	key: string;
 	title: string;
+	/** The sub-topic under «Kiến trúc» in the Knowledge Base's table of contents; "" when the AI gave none. */
+	topic: string;
 	problem: string;
 	solution: string;
 	tradeoffs: string;
@@ -75,8 +81,9 @@ export function notesPrompt(week: string, items: readonly ArchRecentItem[], curr
 		"Không chép lệnh shell, đoạn mã hay khối mã; mô tả bằng lời. Không chèn liên kết vào phần chữ.",
 		"sources chỉ được là địa chỉ ghi ở dòng «Nguồn:» của các tin.",
 		"key là tên chủ đề tiếng Anh ngắn dạng kebab-case, chữ thường không dấu (ví dụ rate-limit-per-tenant).",
+		"topic là nhóm chủ đề ngắn bằng tiếng Việt để xếp ghi chú vào mục lục (ví dụ «Giới hạn tốc độ», «Hàng đợi», «Cơ sở dữ liệu»); ghi chú cùng nhóm dùng đúng một tên.",
 		"Chỉ trả lời bằng đúng một đối tượng JSON, không lời dẫn, không markdown bao ngoài, theo mẫu:",
-		'{"digest": {"title": "...", "body": "markdown..."}, "notes": [{"key": "...", "title": "...", "problem": "...", "solution": "...", "tradeoffs": "...", "when_to_use": "...", "tech": ["..."], "sources": ["https://..."]}]}',
+		'{"digest": {"title": "...", "body": "markdown..."}, "notes": [{"key": "...", "title": "...", "topic": "...", "problem": "...", "solution": "...", "tradeoffs": "...", "when_to_use": "...", "tech": ["..."], "sources": ["https://..."]}]}',
 		"",
 		"===DỮ LIỆU===",
 		"--- Tin của tuần ---",
@@ -181,6 +188,7 @@ export function parseNotes(answer: string, allowedUrls: ReadonlySet<string>): Ar
 		notes.push({
 			key,
 			title: noteTitle,
+			topic: typeof n.topic === "string" ? cleanTagPath(n.topic.replace(/\//g, " ")) : "",
 			problem,
 			solution,
 			tradeoffs: text(n.tradeoffs, FIELD_MAX),
@@ -194,7 +202,7 @@ export function parseNotes(answer: string, allowedUrls: ReadonlySet<string>): Ar
 
 /** The digest as Chat keeps it: the notice first. */
 export function renderDigest(week: string, digest: ArchNotesDraft["digest"]): ArchNoteDoc {
-	return { title: cut(`Kiến trúc tuần ${week}: ${digest.title}`, TITLE_MAX), bodyMd: `> ${ARCH_NOTES_NOTICE}\n\n${digest.body}\n` };
+	return { title: cut(`Kiến trúc tuần ${week}: ${digest.title}`, TITLE_MAX), bodyMd: `> ${ARCH_NOTES_NOTICE}\n\n${digest.body}\n`, tags: [ARCH_DIGEST_TAG] };
 }
 
 /**
@@ -213,5 +221,5 @@ export function renderNote(note: ArchPatternDraft, earlier: readonly string[] = 
 	section("Khi nào dùng", note.whenToUse);
 	section("Công nghệ", note.tech.map((t) => `- ${t}`).join("\n"));
 	section("Nguồn", sources.map((s) => `- <${s}>`).join("\n"));
-	return { key: note.key, title: note.title, bodyMd: `${parts.join("\n\n")}\n` };
+	return { key: note.key, title: note.title, bodyMd: `${parts.join("\n\n")}\n`, tags: [`${ARCH_BRANCH}/${note.topic || "Mẫu kiến trúc"}`] };
 }
