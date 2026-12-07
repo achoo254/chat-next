@@ -30,7 +30,7 @@ import { useKbCopy } from "./use-kb-copy.ts";
 
 const MAX_CHARS = 200;
 const MAX_WORDS = 8;
-const SCOPES: readonly KbSearchScope[] = ["personal", "library", "all"];
+const SCOPES: readonly KbSearchScope[] = ["all", "personal", "library"];
 
 /** Whether the server searches the query at all (kb.proto bounds; by meaning takes up to 200 characters). */
 export function queryFits(query: string): boolean {
@@ -57,7 +57,7 @@ export function SearchPage() {
 function KeywordSearch({ query }: { query: string }) {
 	const copy = useKbCopy();
 	const { api } = useKb();
-	const [scope, setScope] = useState<KbSearchScope>("personal");
+	const [scope, setScope] = useState<KbSearchScope>("all");
 	const [draft, setDraft] = useState({ for: query, text: query });
 	const text = draft.for === query ? draft.text : query;
 	const [attempt, setAttempt] = useState(0);

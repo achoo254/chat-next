@@ -253,16 +253,16 @@ describe("pages", () => {
 		expect(await screen.findByRole("heading", { name: "Không mở được tài liệu này" }, LONG)).toBeTruthy();
 	});
 
-	it("searches «Của tôi» first and offers the server's suggestion", async () => {
+	it("searches «Tất cả» first and offers the server's suggestion", async () => {
 		const s = setup();
 		seed(s);
 		open(s, "/kb/search?q=may%20nuoc%20nong");
 		expect(await screen.findByText(/Có phải bạn muốn tìm/, {}, LONG)).toBeTruthy();
-		expect(screen.getByRole("button", { name: "Của tôi" }).getAttribute("aria-pressed")).toBe("true");
+		expect(within(screen.getByRole("group", { name: "Tìm ở đâu" })).getByRole("button", { name: "Tất cả" }).getAttribute("aria-pressed")).toBe("true");
 		await userEvent.click(screen.getByRole("link", { name: "máy nước nóng" }));
 		expect(await screen.findByRole("link", { name: /Lịch bảo trì máy nước nóng/ }, LONG)).toBeTruthy();
-		expect(s.kb.calls).toContain("search:1:may nuoc nong");
-		expect(s.kb.calls).toContain("search:1:máy nước nóng");
+		expect(s.kb.calls).toContain("search:3:may nuoc nong");
+		expect(s.kb.calls).toContain("search:3:máy nước nóng");
 	});
 
 	it("lists documents with some of the words apart, as close matches", async () => {
@@ -283,7 +283,7 @@ describe("pages", () => {
 		expect(within(byMeaning).getByRole("link", { name: /Số điện thoại thợ sửa/ })).toBeTruthy();
 		expect(within(byMeaning).queryByRole("link", { name: /Lịch bảo trì máy nước nóng/ })).toBeNull();
 		expect(screen.queryByText(/Tìm theo nghĩa sẽ có khi máy AI bật/)).toBeNull();
-		expect(s.kb.calls).toContain("meaning:1:bảo trì");
+		expect(s.kb.calls).toContain("meaning:3:bảo trì");
 	});
 
 	it("shows keyword results at once and says why there is nothing by meaning", async () => {
@@ -315,7 +315,7 @@ describe("pages", () => {
 		const byMeaning = await screen.findByRole("region", { name: "Theo nghĩa" }, LONG);
 		expect(within(byMeaning).getByRole("link", { name: /Lịch bảo trì máy nước nóng/ })).toBeTruthy();
 		expect(screen.getByText(/chỉ tìm theo nghĩa. Muốn tìm theo từ khoá, rút còn 8 từ/)).toBeTruthy();
-		expect(s.kb.calls).toContain(`meaning:1:${long}`);
+		expect(s.kb.calls).toContain(`meaning:3:${long}`);
 		expect(s.kb.calls.some((c) => c.startsWith("search:"))).toBe(false);
 	});
 
