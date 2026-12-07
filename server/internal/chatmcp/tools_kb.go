@@ -269,14 +269,6 @@ func kbID(value, field string) (string, error) {
 	return strings.ToLower(id), nil
 }
 
-// kbOptionalID is kbID for an optional field ("" stays "").
-func kbOptionalID(value, field string) (string, error) {
-	if strings.TrimSpace(value) == "" {
-		return "", nil
-	}
-	return kbID(value, field)
-}
-
 // kbShelf maps the tools' mine/library to a kb scope ("" stays "").
 func kbShelf(value string) (kb.Scope, error) {
 	switch value {

@@ -470,12 +470,13 @@ func TestLinkedTitles(t *testing.T) {
 }
 
 func TestTagOf(t *testing.T) {
-	for in, want := range map[string]string{
-		"  Hạ  tầng\tmạng ":                    "Hạ tầng mạng",
-		"   ":                                  "",
-		strings.Repeat("ữ", MaxTagChars) + "x": strings.Repeat("ữ", MaxTagChars),
-		strings.Repeat("a", MaxTagChars-1) + " b": strings.Repeat("a", MaxTagChars-1),
+	for _, c := range []struct{ in, want string }{
+		{"  Hạ  tầng\tmạng ", "Hạ tầng mạng"},
+		{"   ", ""},
+		{strings.Repeat("ữ", MaxTagChars) + "x", strings.Repeat("ữ", MaxTagChars)},
+		{strings.Repeat("a", MaxTagChars-1) + " b", strings.Repeat("a", MaxTagChars-1)},
 	} {
+		in, want := c.in, c.want
 		if got := TagOf(in); got != want {
 			t.Errorf("TagOf(%q) = %q, want %q", in, got, want)
 		}
