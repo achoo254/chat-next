@@ -1,10 +1,10 @@
 // The prompt and the answer's shape of the «Tình báo» bot's AI check of one
 // news item (ADR 0039, 0044). The check follows the server's guide
 // (kb_intel_triage_guide) with three changes: the item comes in the prompt,
-// fenced and marked as data from strangers; the AI reads no file, the
-// machine gives it the dependency names of the folders the owner allowed
-// (arch-intel/arch-profile.ts); and the answer is plain text for a chat
-// message.
+// fenced and marked as data from strangers; the AI reads files only in the
+// folders the owner allowed, named here by their absolute paths, starting
+// from their dependency names (arch-intel/arch-profile.ts); and the answer is
+// plain text for a chat message, with file:line references.
 import { z } from "zod";
 import type { TriageJob } from "./intel-triage-machine-api.ts";
 
@@ -33,8 +33,11 @@ export function languageName(code: string): string {
 	return LANGUAGES[code] ?? "Vietnamese";
 }
 
-/** The prompt of one check; `tools` are the names the turn may call, `names` the machine's dependency names. */
-export function triagePrompt(job: TriageJob, tools: readonly string[], names: readonly string[]): string {
+/**
+ * The prompt of one check; `tools` are the names of tunelo's MCP the turn may call, `names` the machine's dependency
+ * names and `folders` the folders it may read (none: it reads no file).
+ */
+export function triagePrompt(job: TriageJob, tools: readonly string[], names: readonly string[], folders: readonly string[]): string {
 	const shown = names.slice(0, NAMES_MAX);
 	const search = tools.length > 0 ? tools.join(", ") : "none";
 	return [
@@ -42,7 +45,12 @@ export function triagePrompt(job: TriageJob, tools: readonly string[], names: re
 		"",
 		"How this check differs from the guide:",
 		"- The item is given at the end of this prompt: do not look for other items (kb_intel_list and kb_intel_get are not available).",
-		"- You cannot read files. Instead, this machine read the dependency manifests (package.json, go.mod) in the folders the owner allowed and lists the package names below. Compare the item with them, and say that lock files, Dockerfiles, CI and configuration were not checked.",
+		...(folders.length > 0
+			? [
+					`- Read files only with Read, Grep and Glob, only inside these folders, always by absolute path: ${folders.join(", ")}. Anything else is refused, and so are files that hold secrets (.env, keys, credentials) and searches from a folder that holds a closed one (search its subfolders instead): do not try them.`,
+					"- Start from the dependency names below, then check lock files, Dockerfiles, compose and CI files and configuration. For every finding give the file as path:line, relative to its folder.",
+				]
+			: ["- You cannot read files: no folder is open to AI on this machine. Compare the item with the dependency names below only, and say that files were not checked."]),
 		`- You may search the owner's chats with these tools only: ${search}.`,
 		...(job.kind === "arch"
 			? ["- This is architecture news, not a security item: say whether it applies to the owner's stack (yes, maybe or no), why, and what they could try; skip the security-only steps."]

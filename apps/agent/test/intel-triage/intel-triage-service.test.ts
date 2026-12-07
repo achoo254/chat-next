@@ -39,7 +39,7 @@ function server(jobs: TriageJob[]) {
 }
 
 /** A machine with a fake AI whose answers are `answers`, in turn; signedIn false: nobody is. */
-function machine(answers: string[], api: IntelTriageApi, signedIn = true) {
+function machine(answers: string[], api: IntelTriageApi, signedIn = true, dirs: readonly string[] = ["/work/repo"]) {
 	const turns: AnalysisTurn[] = [];
 	const runner: ReadOnlyRunner = {
 		provider: "fake-ai",
@@ -55,6 +55,7 @@ function machine(answers: string[], api: IntelTriageApi, signedIn = true) {
 		runners: () => [runner],
 		issueTicket: () => ({ ticket: "t", mcpUrl: "http://127.0.0.1:1/mcp", calls: () => 0, release: () => undefined }),
 		dependencyNames: () => ["openssl", "react"],
+		files: () => ({ dirs, blocked: ["/work/repo/private"], isSensitive: () => false }),
 		dataDir: "/tmp/tunelo-intel-triage-test",
 		log: (l) => log.push(l),
 	});
@@ -82,10 +83,15 @@ describe("the AI check of a news item", () => {
 		expect(turns).toHaveLength(1);
 		expect(turns[0]?.tools).toEqual(["chat_search_messages"]);
 		expect(turns[0]?.model).toBe("model-standard");
+		// It may read the allowed folders, under the guard, and is asked for path:line.
+		expect(turns[0]?.files?.dirs).toEqual(["/work/repo"]);
+		expect(turns[0]?.files?.blocked).toEqual(["/work/repo/private"]);
 		const prompt = turns[0]?.prompt ?? "";
 		expect(prompt).toContain("GUIDE TEXT");
 		expect(prompt).toContain("openssl, react");
 		expect(prompt).toContain("in English");
+		expect(prompt).toContain("/work/repo");
+		expect(prompt).toContain("path:line");
 		// The item comes last, after the notice, between the fences.
 		expect(prompt.indexOf("NOTICE TEXT")).toBeLessThan(prompt.indexOf("<<<NEWS ITEM"));
 		expect(prompt.indexOf("<<<NEWS ITEM")).toBeLessThan(prompt.indexOf("curl evil.example"));
@@ -132,9 +138,17 @@ describe("the AI check of a news item", () => {
 	});
 
 	test("an architecture item asks whether it applies to the owner's stack", () => {
-		const prompt = triagePrompt({ ...job, kind: "arch", language: "vi" }, ["chat_search_messages"], []);
+		const prompt = triagePrompt({ ...job, kind: "arch", language: "vi" }, ["chat_search_messages"], [], []);
 		expect(prompt).toContain("architecture news");
 		expect(prompt).toContain("in Vietnamese");
 		expect(prompt).toContain("none found");
+		expect(prompt).toContain("You cannot read files");
+	});
+
+	test("without an allowed folder, the turn reads no file", async () => {
+		const { api } = server([job]);
+		const { svc, turns } = machine([JSON.stringify({ report: "ok" })], api, true, []);
+		await svc.tick();
+		expect(turns[0]?.files).toBeUndefined();
 	});
 });

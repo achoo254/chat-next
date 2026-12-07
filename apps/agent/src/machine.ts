@@ -720,6 +720,11 @@ export class Machine {
           },
           // The same names the architecture reader weighs news with: manifests of the allowed folders only.
           dependencyNames: () => archProfile.names([]),
+          // The folders the owner lets AI use, read under a read-only chat session's guard (providers/claude/files-turn.ts).
+          files: () => {
+            const settings = this.chatAccess.settings();
+            return { dirs: settings.folders, blocked: settings.blockedFolders, isSensitive: this.isSensitive };
+          },
           dataDir,
           log: this.log,
         })

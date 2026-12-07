@@ -25,7 +25,15 @@ sửa tin) để thay.
   (`http`/`https`, chỉ tin kiến trúc vì tin an ninh không giữ link, ADR 0037). Chữ tin không bao giờ vào log.
 - **Thông báo đẩy của tin bot «Tình báo» không mang chữ tin**, kể cả khi người dùng bật xem trước; thân luôn là một dòng chung.
 - **Nút «Nhờ AI đối chiếu»** (phase 01b): server ghi yêu cầu, máy kéo tin (`kb.intel_reader`, ADR 0041) nhận việc ở lượt hỏi kế tiếp như phân tích
-  số liệu, chạy ở mức chỉ đọc theo ADR 0039, gửi kết quả về; bot sửa tin «Đang đối chiếu…» thành kết quả. Server không đẩy việc xuống máy.
+  số liệu, chạy ở mức chỉ đọc theo ADR 0039, gửi kết quả về; bot sửa tin «Đang đối chiếu…» thành kết quả. Server không đẩy việc xuống máy, không giữ
+  chữ tin hay kết quả. Trên máy (tunelo 3.87.0+), AI đọc tệp chỉ bằng Read, Grep, Glob, chỉ trong thư mục chủ cho AI dùng (`folders` trừ
+  `blockedFolders`); không ghi tệp, không chạy lệnh, không dùng mạng, không công cụ con, của MCP tunelo chỉ được tìm tin chat. Lượt chạy qua Agent SDK với
+  đúng hook PreToolUse của phiên chat chỉ-đọc (`panelGuardRefusal`, `sessionGateDecision` ở mức «thư mục» và «chỉ đọc», ADR 0038): chặn tệp giữ bí
+  mật theo tên (`.env`, khoá riêng, tệp thông tin xác thực, `.git/config`), thư mục nhạy cảm, thư mục chủ đóng và mọi đường dẫn ngoài thư mục được
+  phép; lời gọi còn cần quyền thì bị từ chối vì không có ai để hỏi; kết quả công cụ qua bộ lọc bí mật như phiên chat. Không nạp cài đặt, hook, skill
+  hay trí nhớ; thư mục làm việc là thư mục rỗng ngoài mọi thư mục được phép. Tin nằm trong rào "dữ liệu từ người lạ"; kết quả là chữ thuần, tối đa
+  3500 ký tự, có `đường_dẫn:dòng` khi liên quan; hạn 8 phút trong lease 10 phút. Giới hạn còn lại như ADR 0039: Grep trong thư mục được phép có thể trả
+  dòng của tệp bí mật không theo mẫu tên.
 - **Knowledge bỏ «Nguồn dữ liệu», «Bộ sưu tập», «Thư viện» và hai trang tin.** Mọi thứ về trí nhớ và riêng tư của AI (chủ đề trí nhớ, «AI ghi», máy
   đồng bộ trí nhớ, tạm dừng/kiểm tra/hoàn tác/xoá trí nhớ, bài «Ẩn với AI») nằm ở một menu «Trí nhớ AI». Tên bộ sưu tập cũ thành tag; «Ẩn với
   AI» chép xuống từng bài. Bảng `kb.collections` chỉ còn làm cấu trúc nội bộ của «Trí nhớ AI».

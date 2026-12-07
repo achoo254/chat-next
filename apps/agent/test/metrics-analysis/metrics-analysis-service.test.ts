@@ -83,6 +83,8 @@ describe("the metric board analysis", () => {
 		expect(turns).toHaveLength(1);
 		expect(turns[0]?.tools).toEqual(["chat_metrics_boards", "chat_metrics_series", "chat_metrics_alerts", "chat_metrics_suggestions"]);
 		expect(turns[0]?.model).toBe("model-standard");
+		// A metric analysis reads no file: its turn stays on `claude -p` with tunelo's MCP only.
+		expect(turns[0]?.files).toBeUndefined();
 	});
 
 	test("an unknown number: one more turn; still there: posted for review", async () => {

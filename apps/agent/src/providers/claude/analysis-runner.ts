@@ -18,6 +18,7 @@ import { loopbackNoProxy, sessionMcpHttp } from "../../mcp/session-mcp-launch.ts
 import { SESSION_MCP_SERVER } from "../../mcp/session-mcp-server.ts";
 import { claudeEnv } from "./accounts/account.ts";
 import { killClaude, startClaude } from "./start-claude.ts";
+import type { TurnFiles } from "./files-turn.ts";
 import { TurnFailed } from "./turn-failure.ts";
 
 const MAX_OUTPUT_CHARS = 256 * 1024;
@@ -39,6 +40,11 @@ export interface AnalysisTurn {
 	timeoutMs: number;
 	/** Claude's agentic turns. */
 	maxTurns: number;
+	/**
+	 * Files the turn may also read (files-turn.ts); unset, it reads none, as every turn but the «Tình báo» bot's AI
+	 * check. runAnalysisTurn ignores it: read-only-runners.ts sends such a turn to runFilesTurn.
+	 */
+	files?: TurnFiles;
 }
 
 export interface AnalysisAnswer {

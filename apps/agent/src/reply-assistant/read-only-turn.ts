@@ -6,6 +6,7 @@
 import type { z } from "zod";
 import { READ_ONLY_MAX_CALLS, readOnlyExposedNames } from "../mcp/read-only-scope.ts";
 import type { AnalysisAnswer, AnalysisTurn } from "../providers/claude/analysis-runner.ts";
+import type { TurnFiles } from "../providers/claude/files-turn.ts";
 import { TurnFailed } from "../providers/claude/turn-failure.ts";
 import { retryPrompt } from "./analysis-prompt.ts";
 import { validate } from "./analysis-schema.ts";
@@ -21,6 +22,10 @@ const TURN_MIN_MS = 1_000;
  * one turn).
  */
 export const TURN_MAX_TURNS = READ_ONLY_MAX_CALLS + 2;
+/** One try of a turn that reads files: reading takes longer than a few tool calls. */
+export const FILES_TURN_TIMEOUT_MS = 4 * 60_000;
+/** Claude's agentic turns of a try that reads files: each Read, Grep or Glob is one. */
+export const FILES_TURN_MAX_TURNS = 40;
 /** A second try starts only with at least this much of the deadline left. */
 const RETRY_MIN_MS = 20_000;
 
@@ -70,6 +75,8 @@ export interface TurnRequest<T> {
 	lastSchema?: z.ZodType<T>;
 	/** The tools the turn may call, as tunelo's MCP names them; the reply assistant's by default (its ticket's scope must match). */
 	tools?: readonly string[];
+	/** Files the turn may also read (providers/claude/files-turn.ts); none by default. */
+	files?: TurnFiles;
 }
 
 export interface TurnOutcome<T> {
@@ -125,8 +132,9 @@ export async function runReadOnlyTurn<T>(deps: ReadOnlyTurnDeps, claude: ClaudeA
 				ticket: ticket.ticket,
 				tools,
 				scratchDir: deps.scratchDir,
-				timeoutMs: Math.min(TURN_TIMEOUT_MS, deadline.left()),
-				maxTurns: TURN_MAX_TURNS,
+				timeoutMs: Math.min(req.files ? FILES_TURN_TIMEOUT_MS : TURN_TIMEOUT_MS, deadline.left()),
+				maxTurns: req.files ? FILES_TURN_MAX_TURNS : TURN_MAX_TURNS,
+				...(req.files ? { files: req.files } : {}),
 			});
 		} finally {
 			outcome.toolCalls += ticket.calls();
