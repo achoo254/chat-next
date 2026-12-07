@@ -1,5 +1,5 @@
-// A sample text whose numbers are buttons that mark them, used to teach a
-// text template from a chat message or from a body a webhook would send.
+// A sample message whose numbers are buttons that mark them, used to teach
+// a text template from a chat message.
 import type { ReactNode } from "react";
 import { metricLabel, metricTextNumbers, type MetricMark } from "@achoo254/chat-core";
 

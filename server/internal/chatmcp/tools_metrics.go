@@ -50,7 +50,7 @@ func metricsTools() []toolDef {
 				})
 		}},
 		{"metrics_series", ScopeChatRead, func(s *mcp.Server, t *toolset) {
-			addTool(s, t, &mcp.Tool{Name: "metrics_series", Description: "Numbers of a board's metrics per period between from and to (YYYY-MM-DD, at most 400 days): each period's value and each source's, with the user's notes on those periods.", Annotations: readOnly},
+			addTool(s, t, &mcp.Tool{Name: "metrics_series", Description: "Numbers of a board's metrics per period between from and to (YYYY-MM-DD, at most 400 days): each period's value and each source's.", Annotations: readOnly},
 				func(ctx context.Context, in metricsSeriesInput) (any, error) {
 					return metricsRun(t, func(owner int64) (any, error) {
 						from, err1 := time.ParseInLocation(time.DateOnly, in.From, saigon)

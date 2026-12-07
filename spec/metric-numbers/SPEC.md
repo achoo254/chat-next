@@ -4,6 +4,9 @@
 xem trước khi đánh dấu số ([ADR 0036](../../docs/adr/0036-metric-boards.md)). Hai bản phải cùng pass [`test-vectors.json`](./test-vectors.json);
 đổi quy tắc là đổi cả hai bản và bộ vector trong cùng một thay đổi. Số trong vector đều là số giả.
 
+Từ 07/12/2026 bảng số liệu chỉ đọc tin của nhóm chat ([ADR 0044](../../docs/adr/0044-intel-bot-and-lean-knowledge.md)): mọi văn bản được đọc là
+một tin đã gửi, nên ngày chốt số luôn tính theo ngày gửi. Nguồn tệp, webhook và nhập tay đã bỏ, cùng cách đọc văn bản mẫu chưa gửi của chúng.
+
 ## Số
 
 Một dòng được đọc từ trái sang phải; mỗi số cho giá trị thập phân chuẩn (`-1234.5`: không số 0 thừa ở đầu, không số 0 thừa ở phần lẻ, không `-0`)
@@ -63,9 +66,7 @@ trên), thứ tự của số trong dòng, đơn vị tin mẫu ghi, và tên hi
   (`🗓️ Kỳ: Hôm qua (14/03/2026)` là 14/03/2026). Một khoảng thì số tính đến hôm trước ngày gửi tin (ngày giờ Việt Nam), có thể muộn hơn ngày
   cuối khoảng: lấy ngày muộn hơn giữa ngày cuối khoảng và hôm trước ngày gửi, nhưng không bao giờ sau hôm trước ngày gửi, tức luôn là hôm
   trước ngày gửi. Báo cáo tuần gửi thứ Hai 30/11 với `Kỳ: Tuần qua (22/11/2026 - 28/11/2026)` là 29/11/2026; báo cáo tuần gửi 02/11 với
-  khoảng 25/10–31/10 là 01/11 (số cộng dồn đã sang tháng mới); báo cáo tháng gửi 01/12 với khoảng 01/11–30/11 là 30/11. Văn bản chưa từng
-  được gửi (tin mẫu gõ tay khi xem trước) không có ngày gửi: khoảng lấy ngày cuối khoảng; ngày cuối thiếu năm thì cùng năm với ngày đầu,
-  sang năm sau nếu nó đứng trước ngày đầu trong năm; ngày cuối không hợp lệ thì lấy ngày đầu.
+  khoảng 25/10–31/10 là 01/11 (số cộng dồn đã sang tháng mới); báo cáo tháng gửi 01/12 với khoảng 01/11–30/11 là 30/11.
 - **Kỳ của giá trị**: tiêu đề khối không nêu kỳ thì giá trị lấy ngày chốt số của tin. Tiêu đề khối nêu kỳ (`DT THEO DỊCH VỤ (cộng dồn
   T12/2026)`, `KPI THÁNG 11/2026`) mà kỳ đó (cả khoảng, cả tháng, cả quý) chứa ngày chốt số thì giá trị vẫn lấy ngày chốt số, để báo cáo
   ngày nào ghi điểm của ngày đó. Kỳ của khối chỉ thắng khi tin không có ngày chốt số hoặc ngày đó nằm ngoài kỳ của khối (báo cáo tháng 12 có

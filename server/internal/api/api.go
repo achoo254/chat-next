@@ -213,15 +213,6 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if metricsSvc != nil {
 		chatSvc.SetMetricReads(metricsSvc)
 		metricsSvc.SetAlertNotifier(pushSvc)
-		if mediaSvc != nil {
-			metricsSvc.SetFiles(mediaSvc, cfg.TenantID)
-		}
-		if err := metricsSvc.EnableWebhooks(metrics.WebhookConfig{
-			SessionKey: cfg.SessionKey, SessionKeyPrevious: cfg.SessionKeyPrevious, Limiter: limiter,
-			PublicOrigin: publicOrigin, Logger: logger.With("component", "metrics-webhook"),
-		}); err != nil {
-			return nil, err
-		}
 	}
 	chatSvc.SetCommitObserver(func() {
 		botUpdates.Kick()
@@ -416,13 +407,10 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	for _, route := range hooks.Routes {
 		mux.Handle(route, hookSvc)
 	}
-	if metricsSvc != nil {
-		// Webhook sources of metric boards (ADR 0036): under /hook/ so
-		// the proxy's hook limits apply.
-		for _, route := range metrics.WebhookRoutes {
-			mux.Handle(route, metricsSvc)
-		}
-	}
+	// Metric boards no longer take webhooks (ADR 0044): the URLs they gave
+	// out answer 410 Gone, so a sender learns to stop, instead of falling
+	// through to the chat's hooks.
+	mux.HandleFunc(removedMetricWebhookRoute, removedMetricWebhook)
 	mux.Handle(botapi.Prefix, botAPI)
 	// tunelo sends no Origin and has no user session: its calls are
 	// not under /rpc (ADR 0013).
@@ -945,6 +933,19 @@ func (a *App) Shutdown() {
 
 // healthz answers {"status":"ok","db":"connected"}, or 503 when the
 // database does not answer.
+// removedMetricWebhookRoute is the pattern of the webhook URLs metric
+// boards used to give out.
+const removedMetricWebhookRoute = "POST /hook/m/{id}/{token}"
+
+// removedMetricWebhook answers 410 Gone without reading the body.
+func removedMetricWebhook(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusGone)
+	// A constant body; a failed write only means the caller left.
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "hook_gone", "description": "metric boards no longer take webhooks"})
+}
+
 func healthz(st *store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), healthTimeout)

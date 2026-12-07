@@ -5,7 +5,7 @@
 // board's sources in its own «Nguồn dữ liệu» tab, and «Dùng làm nguồn tình
 // báo» in a synced group's info panel.
 import { ChatType } from "@achoo254/chat-proto/chats";
-import { MetricSourceKind, MetricSourceStatus } from "@achoo254/chat-proto/metrics";
+import { MetricSourceStatus } from "@achoo254/chat-proto/metrics";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
@@ -124,7 +124,7 @@ describe("a board's sources", () => {
 	it("shows them in the board's own «Nguồn dữ liệu» tab", async () => {
 		const metrics = new FakeMetrics();
 		metrics.boards.push({ id: 1, name: "Doanh thu" });
-		metrics.sources.push({ id: 11, boardId: 1, name: "Bán lẻ", kind: MetricSourceKind.MANUAL, status: MetricSourceStatus.SILENT });
+		metrics.sources.push({ id: 11, boardId: 1, name: "Bán lẻ", status: MetricSourceStatus.SILENT });
 		open(setup(metrics), "/metrics/1/sources");
 		const board = await screen.findByRole("region", { name: "Doanh thu" }, LONG);
 		expect(await within(board).findByText("Bán lẻ", {}, LONG)).toBeTruthy();

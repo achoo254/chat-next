@@ -1386,32 +1386,6 @@
             }
           ],
           "missing": []
-        },
-        {
-          "draft": true,
-          "text": "📊 BÁO CÁO KINH DOANH Alpha\n🗓 Kỳ: Tuần qua (22/11/2026 - 28/11/2026)\n\n💰 DOANH THU\n• Tuần qua: 90 tr\n• Cộng dồn tháng: 300 tr\n\n📦 DT THEO DỊCH VỤ (cộng dồn T11/2026)\n• Dịch vụ A: 150 tr\n• Dịch vụ B: 60 tr\n\n🎯 KPI THÁNG 11/2026\n• Đạt: 88 %",
-          "status": "read",
-          "values": [
-            {
-              "key": "rev_mtd",
-              "value": "300",
-              "unit": "tr",
-              "period": "2026-11-28"
-            },
-            {
-              "key": "svc_a",
-              "value": "150",
-              "unit": "tr",
-              "period": "2026-11-28"
-            },
-            {
-              "key": "kpi",
-              "value": "88",
-              "unit": "%",
-              "period": "2026-11-28"
-            }
-          ],
-          "missing": []
         }
       ]
     },

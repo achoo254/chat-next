@@ -1,5 +1,5 @@
 // «Thêm nguồn» opened from anywhere: the metric boards screens, a group's
-// info panel («Dùng chat này làm nguồn dữ liệu») or a message menu («Dạy
+// info panel («Dùng làm nguồn cho bảng…») or a message menu («Dạy
 // mẫu từ tin này»). They ask here; the host (mounted once by the messaging
 // root) opens the dialog, whose code loads only then. Loaded just after the
 // first screen, never with it, so it holds no more than the requests.
@@ -9,11 +9,11 @@ import { lazy, Suspense, useSyncExternalStore } from "react";
 export interface AddSourceStart {
 	/** The board to add to (0: the user picks, the last used first). */
 	readonly boardId: number;
-	/** A chat picked already (step 2 shows it chosen). */
+	/** A chat picked already (step 1 shows it chosen). */
 	readonly chatId: number;
-	/** A message to teach a template from (step 3 with it as the sample). */
+	/** A message to teach a template from (step 2 with it as the sample). */
 	readonly seq: number;
-	/** An existing source to teach (again): step 3 for it. */
+	/** An existing source to teach (again): step 2 for it. */
 	readonly sourceId: number;
 }
 

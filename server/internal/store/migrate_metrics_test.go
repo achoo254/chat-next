@@ -13,7 +13,8 @@ import (
 
 // The metric boards migrations go down and up again cleanly while no board
 // exists, and refuse to go down (dropping nothing) while data exists: any
-// board for the schema, a chat source for the chat source columns.
+// board for the schema, a chat source for the chat source columns. Going to
+// chat sources only deletes the other kinds with what hangs off them.
 func TestMetricsMigration(t *testing.T) {
 	ctx := context.Background()
 	url := testdb.New(t)
@@ -39,9 +40,10 @@ func TestMetricsMigration(t *testing.T) {
 	}
 	// 11 tables up to 0106, 13 with conflicts and alerts (0107), 14 with
 	// file versions (0108), 17 with webhook dead letters, notes and the
-	// entry log (0109); 0112 adds columns and an index only.
-	const all = 17
-	if n := tables(); n != all {
+	// entry log (0109); 0112 adds columns and an index only; 0115 drops the
+	// four tables of the file, webhook and manual sources again.
+	const all, chatOnly = 17, 13
+	if n := tables(); n != chatOnly {
 		t.Fatalf("migrated: %d tables", n)
 	}
 	if _, err := provider.DownTo(ctx, 104); err != nil {
@@ -204,5 +206,54 @@ func TestMetricsMigration(t *testing.T) {
 	}
 	if _, err := provider.DownTo(ctx, 109); err == nil {
 		t.Fatal("went down with an analysis")
+	}
+
+	// Chat sources only (0115): a manual source goes with its values, notes
+	// and entries, a file source with its versions; the chat source stays,
+	// reads again and keeps its value, and a conflict the manual source made
+	// goes with it.
+	if _, err := provider.UpTo(ctx, 114); err != nil {
+		t.Fatalf("up to 114: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO metrics.sources (board_id, kind, name) SELECT id, 'manual', 'Typed' FROM metrics.boards;
+		INSERT INTO metrics.sources (board_id, kind, name) SELECT id, 'file', 'Sheet' FROM metrics.boards;
+		INSERT INTO metrics.points (metric_id, source_id, period_start, value, manual)
+			SELECT m.id, s.id, '2026-11-20', CASE s.kind WHEN 'chat' THEN 100 ELSE 150 END, s.kind = 'manual'
+			FROM metrics.metrics m, metrics.sources s WHERE m.name = 'Daily' AND s.kind IN ('chat', 'manual');
+		INSERT INTO metrics.conflicts (metric_id, period_start, spread, source_ids)
+			SELECT metric_id, period_start, 33, array_agg(source_id) FROM metrics.points GROUP BY metric_id, period_start;
+		INSERT INTO metrics.notes (source_id, period_start, text, created_by) SELECT id, now(), 'A quiet week', 1 FROM metrics.sources WHERE kind = 'manual';
+		INSERT INTO metrics.entry_log (source_id, period_start, kind, value, by_user) SELECT id, now(), 'value', 150, 1 FROM metrics.sources WHERE kind = 'manual';
+		INSERT INTO files (public_id, tenant_id, owner_id, kind, mime_type, size, file_name, file_hash, source_hash, object_key)
+			VALUES ('fileversionfixture0002', 't1', 1, 'document', 'text/csv', 9, 'b.csv', repeat('b', 64), repeat('b', 64), 'k2');
+		INSERT INTO metrics.file_versions (source_id, file_id, file_name, sha256, size)
+			SELECT s.id, f.id, 'b.csv', repeat('b', 64), 9 FROM metrics.sources s, files f WHERE s.kind = 'file' AND f.public_id = 'fileversionfixture0002'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 115); err != nil {
+		t.Fatalf("up to 115: %v", err)
+	}
+	if n := tables(); n != chatOnly {
+		t.Fatalf("tables at 115: %d", n)
+	}
+	var kinds string
+	var reread bool
+	if err := db.QueryRowContext(ctx, `SELECT string_agg(kind, ','), bool_and(reread) FROM metrics.sources`).Scan(&kinds, &reread); err != nil || kinds != "chat" || !reread {
+		t.Fatalf("sources at 115: %q %v %v", kinds, reread, err)
+	}
+	var points, conflicts int
+	if err := db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM metrics.points WHERE value = 100), (SELECT count(*) FROM metrics.conflicts)`).Scan(&points, &conflicts); err != nil ||
+		points != 1 || conflicts != 0 {
+		t.Fatalf("values at 115: %d points, %d conflicts, %v", points, conflicts, err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO metrics.sources (board_id, kind, name) SELECT id, 'manual', 'Typed' FROM metrics.boards`); err == nil {
+		t.Fatal("a manual source at 115")
+	}
+	if _, err := provider.DownTo(ctx, 114); err != nil {
+		t.Fatalf("down to 114: %v", err)
+	}
+	if n := tables(); n != all {
+		t.Fatalf("tables back at 114: %d", n)
 	}
 }

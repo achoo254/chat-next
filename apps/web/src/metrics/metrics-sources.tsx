@@ -1,18 +1,14 @@
-// The sources of one board, its «Nguồn dữ liệu» tab: one card per source (its chat,
-// filter, status with «Im lặng», last message read, templates, metrics and
-// messages to check) with «Dạy mẫu», pause or resume and removal; a file
-// source lists its versions, a webhook source shows its URL, a manual source
-// its notes and entry log. The last card adds a source.
+// The sources of one board, its «Nguồn dữ liệu» tab: one card per chat group
+// the board reads (its filter, status with «Im lặng», last message read,
+// templates, metrics and messages to check) with «Dạy mẫu», «Mở chat», pause
+// or resume and removal. The last card adds a source.
 import { useId, useState } from "react";
 import { useServices } from "../messaging/data/services.tsx";
 import { DialogHead, Modal } from "../messaging/ui/parts.tsx";
 import { navigate, paths } from "../router.tsx";
-import type { Source, SourceKind } from "./metrics-api.ts";
+import type { Source } from "./metrics-api.ts";
 import { useBoard } from "./metrics-data.ts";
-import { NotesDialog, VersionsDialog, WebhookDialog } from "./metrics-feed-dialogs.tsx";
 import { refreshSourceChats } from "./metrics-gate.ts";
-
-const ICONS: Readonly<Record<SourceKind, string>> = { chat: "💬", file: "📄", webhook: "🔗", manual: "✍️" };
 
 function lastSeen(ms: number, locale: string): string {
 	return new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }).format(
@@ -53,7 +49,6 @@ function SourceCard({ source }: { source: Source }) {
 	const { transport, self } = useServices();
 	const [busy, setBusy] = useState(false);
 	const [removing, setRemoving] = useState(false);
-	const [open, setOpen] = useState<"" | "versions" | "webhook" | "notes">("");
 	const filter =
 		source.filter.mode === "keyword" ? copy.sources.filter.keyword(source.filter.keyword) : copy.sources.filter[source.filter.mode];
 	const status = source.paused ? "paused" : source.status;
@@ -76,13 +71,12 @@ function SourceCard({ source }: { source: Source }) {
 		<article className="mb-card mb-src-card">
 			<div className="mb-src-top">
 				<span className="mb-src-icon" aria-hidden="true">
-					{ICONS[source.kind]}
+					💬
 				</span>
 				<div className="mb-grow">
 					<b>{source.name}</b>
 					<div className="mb-muted mb-small">
-						{copy.sources.kinds[source.kind]}
-						{source.kind === "chat" && ` · ${filter}`}
+						{copy.sources.chatKind} · {filter}
 					</div>
 				</div>
 				<span className={`mb-chip ${tone}`}>{copy.sources.status[status]}</span>
@@ -95,31 +89,12 @@ function SourceCard({ source }: { source: Source }) {
 				{source.unmatchedCount > 0 && <span className="bad">{copy.sources.unmatched(source.unmatchedCount)}</span>}
 			</div>
 			<div className="mb-acts">
-				{source.kind !== "manual" && (
-					<button type="button" className="btn btn-sm" onClick={() => openAddSource({ boardId: board.id, chatId: source.chatId, seq: 0, sourceId: source.id })}>
-						{copy.sources.teach}
-					</button>
-				)}
-				{source.kind === "file" && (
-					<button type="button" className="btn btn-sm" onClick={() => setOpen("versions")}>
-						{copy.feeds.versions}
-					</button>
-				)}
-				{source.kind === "webhook" && (
-					<button type="button" className="btn btn-sm" onClick={() => setOpen("webhook")}>
-						{copy.feeds.url}
-					</button>
-				)}
-				{source.kind === "manual" && (
-					<button type="button" className="btn btn-sm" onClick={() => setOpen("notes")}>
-						{copy.feeds.notes}
-					</button>
-				)}
-				{source.kind === "chat" && (
-					<button type="button" className="btn btn-sm" onClick={() => navigate(paths.chat(source.chatId))}>
-						{copy.sources.openChat}
-					</button>
-				)}
+				<button type="button" className="btn btn-sm" onClick={() => openAddSource({ boardId: board.id, chatId: source.chatId, seq: 0, sourceId: source.id })}>
+					{copy.sources.teach}
+				</button>
+				<button type="button" className="btn btn-sm" onClick={() => navigate(paths.chat(source.chatId))}>
+					{copy.sources.openChat}
+				</button>
 				<button type="button" className="btn btn-sm" onClick={togglePause} aria-busy={busy}>
 					{source.paused ? copy.sources.resume : copy.sources.pause}
 				</button>
@@ -128,9 +103,6 @@ function SourceCard({ source }: { source: Source }) {
 				</button>
 			</div>
 			{removing && <RemoveDialog source={source} onClose={() => setRemoving(false)} />}
-			{open === "versions" && <VersionsDialog source={source} onClose={() => setOpen("")} />}
-			{open === "webhook" && <WebhookDialog source={source} onClose={() => setOpen("")} />}
-			{open === "notes" && <NotesDialog source={source} onClose={() => setOpen("")} />}
 		</article>
 	);
 }
@@ -159,7 +131,7 @@ function RemoveDialog({ source, onClose }: { source: Source; onClose: () => void
 		<Modal labelledBy={id} onClose={onClose} className="narrow">
 			<DialogHead id={id} title={copy.sources.removeTitle} onClose={onClose} />
 			<div className="dlg-body stack">
-				<p className="dlg-lede">{source.kind === "webhook" ? copy.feeds.removeWebhookBody : copy.sources.removeBody}</p>
+				<p className="dlg-lede">{copy.sources.removeBody}</p>
 			</div>
 			<div className="dlg-foot">
 				<button type="button" className="btn" onClick={onClose}>

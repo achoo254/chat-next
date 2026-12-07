@@ -4,13 +4,10 @@ import (
 	"context"
 	"errors"
 	"time"
-
-	"app.local/server/internal/metrics/reader"
-	"app.local/server/internal/metrics/sheet"
 )
 
-// An Adapter brings the items of one kind of source (chat now; file,
-// webhook and manual later) to the reading core, which owns templates,
+// An Adapter brings the items of one kind of source (chat, the only kind)
+// to the reading core, which owns templates,
 // raw items and values (ingest.go). Adapters speak their source and know
 // its filter; the core never sees an item a filter dropped. Like the
 // bridge's adapters (ADR 0022, 0023) the contract is a Go interface inside
@@ -54,22 +51,6 @@ type Item struct {
 	EditVersion int
 	Text        string
 	Deleted     bool
-	// Sheet is a file item's workbook (read with the sheet templates);
-	// FileVersionID names its version.
-	Sheet         *sheet.Workbook
-	FileVersionID int64
-	// Digest stands for the item's content (the file's or the request's
-	// SHA-256); nil: the SHA-256 of Text.
-	Digest []byte
-	// Preread holds values already read (a webhook's JSON, by its keys
-	// template); nil: the templates read the item.
-	Preread *Preread
-}
-
-// Preread is an item read before it reached the core.
-type Preread struct {
-	TemplateID int64
-	Result     reader.Result
 }
 
 // Batch is one Fetch.

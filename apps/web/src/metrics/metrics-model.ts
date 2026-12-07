@@ -300,10 +300,3 @@ export function typedDecimal(text: string): string | null {
 	if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) || /^-?\d+,\d+$/.test(t)) return t.replace(/\./g, "").replace(",", ".");
 	return null;
 }
-
-/** The A1 name of a 0-based column and row of a sheet (column 26 is AA). */
-export function cellName(col: number, row: number): string {
-	let name = "";
-	for (let c = col + 1; c > 0; c = Math.floor((c - 1) / 26)) name = String.fromCharCode(65 + ((c - 1) % 26)) + name;
-	return `${name}${row + 1}`;
-}

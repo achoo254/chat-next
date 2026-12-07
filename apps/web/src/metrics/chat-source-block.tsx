@@ -1,8 +1,9 @@
 // «Nguồn dữ liệu» in a group's info panel: when the chat is a source of
 // one of the user's boards, which one, with «Mở nguồn» (the board's «Nguồn
 // dữ liệu» tab, where sources are managed) and pause or
-// resume; otherwise «Dùng chat này làm nguồn dữ liệu», which opens «Thêm
-// nguồn» with this chat picked.
+// resume; otherwise «Dùng làm nguồn cho bảng…», which opens «Thêm nguồn»
+// with this chat picked: the board, the filter (bots, chosen senders or a
+// keyword) and the days of history to read back.
 import { useState } from "react";
 import { useServices } from "../messaging/data/services.tsx";
 import { navigate } from "../router.tsx";

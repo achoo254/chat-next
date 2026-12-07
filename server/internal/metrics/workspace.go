@@ -331,13 +331,12 @@ func (s *Service) RequestAnalysis(ctx context.Context, owner, boardID int64) (Bo
 
 // ExportOwner returns the metric boards of an account for its personal
 // data export (package privacy), one JSON array per part, read in tx: no
-// webhook secret (the sealed token), no operation ids. A file version is
-// listed by name, size and SHA-256; its bytes are not copied. Every part
-// is an empty array when the account has no board.
+// operation ids. Every part is an empty array when the account has no
+// board.
 func ExportOwner(ctx context.Context, tx pgx.Tx, ownerID int64) (map[string]json.RawMessage, error) {
 	parts := []struct{ name, sql string }{
 		{"boards", `SELECT coalesce(jsonb_agg(to_jsonb(b) - 'owner_id' ORDER BY b.id), '[]') FROM metrics.boards b WHERE b.owner_id = $1`},
-		{"sources", `SELECT coalesce(jsonb_agg(to_jsonb(s) - 'secret_sealed' ORDER BY s.id), '[]') FROM metrics.sources s
+		{"sources", `SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.id), '[]') FROM metrics.sources s
 			JOIN metrics.boards b ON b.id = s.board_id WHERE b.owner_id = $1`},
 		{"templates", `SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.id), '[]') FROM metrics.templates t
 			JOIN metrics.sources s ON s.id = t.source_id JOIN metrics.boards b ON b.id = s.board_id WHERE b.owner_id = $1`},
@@ -360,14 +359,6 @@ func ExportOwner(ctx context.Context, tx pgx.Tx, ownerID int64) (map[string]json
 			JOIN metrics.boards b ON b.id = a.board_id WHERE b.owner_id = $1`},
 		{"suggestions", `SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY g.id), '[]') FROM metrics.suggestions g
 			JOIN metrics.analyses a ON a.id = g.analysis_id JOIN metrics.boards b ON b.id = a.board_id WHERE b.owner_id = $1`},
-		{"file_versions", `SELECT coalesce(jsonb_agg(to_jsonb(v) ORDER BY v.id), '[]') FROM metrics.file_versions v
-			JOIN metrics.sources s ON s.id = v.source_id JOIN metrics.boards b ON b.id = s.board_id WHERE b.owner_id = $1`},
-		{"webhook_dead_letters", `SELECT coalesce(jsonb_agg(to_jsonb(d) ORDER BY d.id), '[]') FROM metrics.webhook_dead_letters d
-			JOIN metrics.sources s ON s.id = d.source_id JOIN metrics.boards b ON b.id = s.board_id WHERE b.owner_id = $1`},
-		{"notes", `SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.id), '[]') FROM metrics.notes x
-			JOIN metrics.sources s ON s.id = x.source_id JOIN metrics.boards b ON b.id = s.board_id WHERE b.owner_id = $1`},
-		{"entry_log", `SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY e.id), '[]') FROM metrics.entry_log e
-			JOIN metrics.sources s ON s.id = e.source_id JOIN metrics.boards b ON b.id = s.board_id WHERE b.owner_id = $1`},
 	}
 	out := make(map[string]json.RawMessage, len(parts))
 	for _, p := range parts {

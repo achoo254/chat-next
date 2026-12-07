@@ -10,7 +10,6 @@ import (
 	"app.local/server/internal/bridge"
 	"app.local/server/internal/config"
 	"app.local/server/internal/kb"
-	"app.local/server/internal/metrics"
 	"app.local/server/internal/sealbox"
 	"app.local/server/internal/store"
 )
@@ -41,9 +40,6 @@ func reseal(ctx context.Context, cfg config.Config, logger *slog.Logger) (unread
 		}},
 		{"bridge account secrets", func() (sealbox.Count, error) {
 			return bridge.ResealSecrets(ctx, st.Pool(), cfg.SessionKey, cfg.SessionKeyPrevious)
-		}},
-		{"metric webhook tokens", func() (sealbox.Count, error) {
-			return metrics.ResealWebhookTokens(ctx, st.Pool(), cfg.SessionKey, cfg.SessionKeyPrevious)
 		}},
 		{"security news texts", func() (sealbox.Count, error) {
 			return kb.ResealIntelTexts(ctx, st.Pool(), cfg.SessionKey, cfg.SessionKeyPrevious)

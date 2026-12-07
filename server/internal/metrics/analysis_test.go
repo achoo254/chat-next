@@ -60,16 +60,9 @@ func TestAnalysisToolsHoldNoContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.pass()
-	manual, err := f.svc.CreateSource(f.ctx, f.a, NewSource{BoardID: board.ID, Name: "Gõ tay", Kind: "manual"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.svc.AddNote(f.ctx, f.a, manual.ID, m.ID, day(2026, 11, 20), "Khuyến mãi cuối tháng"); err != nil {
-		t.Fatal(err)
-	}
 
 	boards, err := f.svc.ToolBoards(f.ctx, f.a)
-	if err != nil || len(boards) != 1 || len(boards[0].Sources) != 2 || boards[0].Metrics[0].Name != "Doanh thu" {
+	if err != nil || len(boards) != 1 || len(boards[0].Sources) != 1 || boards[0].Metrics[0].Name != "Doanh thu" {
 		t.Fatalf("boards %+v %v", boards, err)
 	}
 	series, err := f.svc.ToolSeriesOf(f.ctx, f.a, board.ID, 0, day(2026, 10, 1), day(2026, 11, 30))
@@ -77,7 +70,7 @@ func TestAnalysisToolsHoldNoContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(series.Series) != 1 || len(series.Series[0].Points) != 1 || series.Series[0].Points[0].Value != "806.5" ||
-		series.Series[0].Points[0].PeriodStart != "2026-11-01" || len(series.Notes) != 1 || series.Notes[0].Metric != "Doanh thu" {
+		series.Series[0].Points[0].PeriodStart != "2026-11-01" {
 		t.Fatalf("series %+v", series)
 	}
 	alerts, err := f.svc.ToolAlerts(f.ctx, f.a, board.ID)
@@ -131,7 +124,7 @@ func TestPostAnalysis(t *testing.T) {
 		t.Fatal(err)
 	}
 	var source int64
-	if err := f.st.Pool().QueryRow(f.ctx, `INSERT INTO metrics.sources (board_id, kind, name) VALUES ($1, 'manual', 'Gõ tay') RETURNING id`, board.ID).Scan(&source); err != nil {
+	if err := f.st.Pool().QueryRow(f.ctx, `INSERT INTO metrics.sources (board_id, kind, name, chat_id) VALUES ($1, 'chat', 'Nhóm báo số', 1) RETURNING id`, board.ID).Scan(&source); err != nil {
 		t.Fatal(err)
 	}
 	week := day(2026, 11, 23)

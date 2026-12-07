@@ -234,8 +234,7 @@ function MetricDialog({ metric, onClose }: { metric: BoardMetric | null; onClose
 function BindDialog({ metric, onClose }: { metric: BoardMetric; onClose: () => void }) {
 	const { api, copy, sources, reloadMetrics, reloadSources, toast, errorText } = useBoard();
 	const id = useId();
-	const chatSources = sources.filter((s) => s.kind === "chat");
-	const [sourceId, setSourceId] = useState(metric.bindings[0]?.sourceId ?? chatSources[0]?.id ?? 0);
+	const [sourceId, setSourceId] = useState(metric.bindings[0]?.sourceId ?? sources[0]?.id ?? 0);
 	const current = metric.bindings.find((b) => b.sourceId === sourceId);
 	const [choice, setChoice] = useState(current === undefined ? "" : `${current.templateId}:${current.fieldKey}`);
 	const [busy, setBusy] = useState(false);
@@ -268,7 +267,7 @@ function BindDialog({ metric, onClose }: { metric: BoardMetric; onClose: () => v
 							setChoice("");
 						}}
 					>
-						{chatSources.map((s) => (
+						{sources.map((s) => (
 							<option key={s.id} value={s.id}>
 								{s.name}
 							</option>

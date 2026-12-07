@@ -86,7 +86,7 @@ func TestBoardLifecycle(t *testing.T) {
 
 	// Deleting cascades to everything below the board.
 	var src, metric int64
-	if err := f.st.Pool().QueryRow(f.ctx, `INSERT INTO metrics.sources (board_id, kind, name) VALUES ($1, 'manual', 'Typed') RETURNING id`, b.ID).Scan(&src); err != nil {
+	if err := f.st.Pool().QueryRow(f.ctx, `INSERT INTO metrics.sources (board_id, kind, name, chat_id) VALUES ($1, 'chat', 'Report group', 1) RETURNING id`, b.ID).Scan(&src); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.st.Pool().QueryRow(f.ctx, `INSERT INTO metrics.metrics (board_id, name, period) VALUES ($1, 'Revenue', 'week') RETURNING id`, b.ID).Scan(&metric); err != nil {
@@ -96,7 +96,7 @@ func TestBoardLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	sources, err = f.svc.ListSources(f.ctx, f.a, b.ID)
-	if err != nil || len(sources) != 1 || sources[0].Kind != "manual" || sources[0].Status != "ok" {
+	if err != nil || len(sources) != 1 || sources[0].Kind != "chat" || sources[0].Status != "ok" {
 		t.Fatalf("sources after insert: %+v %v", sources, err)
 	}
 	if err := f.svc.DeleteBoard(f.ctx, f.a, b.ID); err != nil {

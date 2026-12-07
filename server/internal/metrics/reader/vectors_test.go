@@ -150,10 +150,9 @@ type templateVector struct {
 	} `json:"fields"`
 	Ref string `json:"ref"`
 	// A read's Ref, when set, is the day its message was sent instead of
-	// the vector's; Draft reads it as a text never sent (ReadDraft).
+	// the vector's.
 	Reads []struct {
 		Ref    string `json:"ref"`
-		Draft  bool   `json:"draft"`
 		Text   string `json:"text"`
 		Status string `json:"status"`
 		Values []struct {
@@ -219,9 +218,6 @@ func TestTemplateVectors(t *testing.T) {
 				ref = r.Ref
 			}
 			res := tpl.Read(r.Text, mustDate(t, ref))
-			if r.Draft {
-				res = tpl.ReadDraft(r.Text, mustDate(t, ref))
-			}
 			if res.Status != r.Status || strings.Join(res.Missing, "|") != strings.Join(r.Missing, "|") || len(res.Values) != len(r.Values) {
 				t.Errorf("%s read %d = %+v", c.Name, i, res)
 				continue

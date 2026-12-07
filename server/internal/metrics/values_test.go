@@ -37,7 +37,7 @@ func newValuesFixture(t *testing.T) *valuesFixture {
 func (f *valuesFixture) source(name string) int64 {
 	f.t.Helper()
 	var id int64
-	if err := f.st.Pool().QueryRow(f.ctx, `INSERT INTO metrics.sources (board_id, kind, name) VALUES ($1, 'manual', $2) RETURNING id`, f.board, name).Scan(&id); err != nil {
+	if err := f.st.Pool().QueryRow(f.ctx, `INSERT INTO metrics.sources (board_id, kind, name, chat_id) VALUES ($1, 'chat', $2, 1) RETURNING id`, f.board, name).Scan(&id); err != nil {
 		f.t.Fatal(err)
 	}
 	return id

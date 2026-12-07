@@ -78,9 +78,8 @@ func (s *Service) RunSources(ctx context.Context, outbox Outbox, logger *slog.Lo
 }
 
 // pass consumes the outbox and reads the sources due: those of the chats
-// that changed, file sources with a version not read yet (when they read
-// new versions at once), those asked to read again, those with more to
-// read, and every source when full.
+// that changed, those asked to read again, those with more to read, and
+// every source when full.
 func (y *syncer) pass(ctx context.Context, full bool) error {
 	chats, err := y.consume(ctx)
 	if err != nil {
@@ -96,10 +95,8 @@ func (y *syncer) pass(ctx context.Context, full bool) error {
 	}
 	rows, err := y.s.pool.Query(ctx, `
 		SELECT s.id, coalesce(s.chat_id, 0), s.reread, b.owner_id, b.id FROM metrics.sources s JOIN metrics.boards b ON b.id = s.board_id
-		WHERE s.kind IN ('chat', 'file') AND NOT s.paused AND NOT b.paused
-			AND (s.reread OR s.chat_id = ANY($1) OR s.id = ANY($2) OR $3
-				OR s.kind = 'file' AND s.config @> '{"read_on_new": true}'
-					AND EXISTS (SELECT 1 FROM metrics.file_versions v WHERE v.source_id = s.id AND v.id > s.read_seq))
+		WHERE s.kind = 'chat' AND NOT s.paused AND NOT b.paused
+			AND (s.reread OR s.chat_id = ANY($1) OR s.id = ANY($2) OR $3)
 		ORDER BY s.id`, chatIDs, pendingIDs, full)
 	if err != nil {
 		return fmt.Errorf("metrics: due sources: %w", err)
@@ -141,11 +138,7 @@ func (y *syncer) pass(ctx context.Context, full bool) error {
 	// Alerts: of the boards just read, and of every board on a full pass
 	// (silence comes with time alone).
 	var check []int64
-	if full {
-		if err := y.s.pruneDeadLetters(ctx); err != nil {
-			y.logger.Error("metric sources: dropping old dead letters failed", "err", err)
-		}
-	} else {
+	if !full {
 		check = make([]int64, 0, len(boards))
 		for id := range boards {
 			check = append(check, id)
@@ -268,9 +261,7 @@ func (s *Service) readSource(ctx context.Context, tx pgx.Tx, adapter Adapter, sr
 	if err != nil {
 		return false, err
 	}
-	// Messages change (edits, deletes); a file version never does, so a
-	// file source looks its items up again only when asked to read again.
-	if src.reread || changes && src.Kind == "chat" {
+	if changes || src.reread {
 		rows, err := tx.Query(ctx, `SELECT external_ref FROM metrics.raw_items WHERE source_id = $1 ORDER BY seq NULLS LAST, id`, src.ID)
 		if err != nil {
 			return false, fmt.Errorf("metrics: raw item refs: %w", err)

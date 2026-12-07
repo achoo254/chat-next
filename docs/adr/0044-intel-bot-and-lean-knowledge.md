@@ -53,3 +53,11 @@ sửa tin) để thay.
 - 07/12/2026: gỡ màn hình Tình báo, Kiến trúc, hai trang tin và mục «Nguồn dữ liệu» của Knowledge; gỡ các lời gọi KbService chỉ để xem tin và
   Web Push `intel_hot` (không có bot thì tin nóng được giữ, không báo). Máy đồng bộ trí nhớ nằm trong «Trí nhớ AI»; panel thông tin nhóm có nút
   «Dùng làm nguồn tình báo»; nguồn của bảng Kinh doanh quản lý ở tab «Nguồn» của từng bảng. Các lời gọi quản lý nguồn và máy đọc vẫn giữ.
+- 07/12/2026: Kinh doanh chỉ còn nguồn nhóm chat. Migration `0115` xoá các nguồn tệp, webhook và nhập tay cùng mọi thứ bên dưới (đã xuất ra
+  ngoài repo trước khi deploy), bỏ bảng `metrics.file_versions`, `webhook_dead_letters`, `notes`, `entry_log` và các cột chỉ chúng dùng, thu hẹp
+  loại nguồn về `chat` và loại mẫu về `text`; nguồn chat của bảng bị ảnh hưởng đọc lại tin để dựng lại ngày điền từ số luỹ kế. Tệp mà phiên
+  bản tệp giữ được bộ dọn media thu như tệp không còn ai dùng (bỏ ngoại lệ `metrics.file_versions`). URL `POST /hook/m/…` cũ trả `410 Gone`
+  mà không đọc thân. Gỡ các lời gọi tạo và quản lý nguồn tệp, webhook, nhập tay, ghi chú và nhật ký nhập khỏi `MetricsService` (số hiệu và tên
+  đánh `reserved`), gói đọc bảng tính và thư viện Excel. Nút «Dùng làm nguồn cho bảng…» ở panel thông tin nhóm mở hộp thoại chọn bảng, bộ lọc
+  (bot, người gửi, từ khoá) và số ngày đọc lại; tab «Nguồn» chỉ liệt kê nguồn chat với trạng thái, tạm dừng và gỡ. Sửa tay con số đã đọc
+  (`point_edits`) giữ nguyên.

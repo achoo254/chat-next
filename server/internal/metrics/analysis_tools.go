@@ -12,9 +12,8 @@ import (
 // What the AI analysis reads (ADR 0036, phase 7), through the chat's
 // read-only metrics_* MCP tools, as the owner: boards with the names of
 // their metrics and sources, number series per metric and period, open
-// alerts, suggestions and the owner's own notes. Never a message, a file, a
-// webhook body or anything that points at one (chat ids, seqs, versions):
-// only names, kinds, periods and numbers.
+// alerts and suggestions. Never a message or anything that points at one
+// (chat ids, seqs): only names, kinds, periods and numbers.
 
 // MaxToolDays bounds the range of one series read.
 const MaxToolDays = 400
@@ -118,34 +117,23 @@ type ToolSeries struct {
 	Points []ToolPoint `json:"points"`
 }
 
-// ToolNote is a note the owner typed on a manual source.
-type ToolNote struct {
-	PeriodStart string `json:"period_start"`
-	// Metric is the metric's name, "" for a note on the period alone.
-	Metric string `json:"metric,omitempty"`
-	Source string `json:"source"`
-	Text   string `json:"text"`
-}
-
 // ToolSeriesResult is what metrics_series answers.
 type ToolSeriesResult struct {
 	Board  string       `json:"board"`
 	From   string       `json:"from"`
 	To     string       `json:"to"`
 	Series []ToolSeries `json:"series"`
-	Notes  []ToolNote   `json:"notes"`
 }
 
 // ToolSeriesOf returns the values of the metrics of a board of the owner
 // (one metric when metricID is not 0) whose periods start in [from, to],
-// days in Asia/Saigon, at most MaxToolDays apart, with the notes of that
-// range.
+// days in Asia/Saigon, at most MaxToolDays apart.
 func (s *Service) ToolSeriesOf(ctx context.Context, owner, boardID, metricID int64, from, to time.Time) (ToolSeriesResult, error) {
 	if from.IsZero() || to.IsZero() || to.Before(from) || to.Sub(from) > MaxToolDays*24*time.Hour {
 		return ToolSeriesResult{}, invalid(fmt.Sprintf("from and to are YYYY-MM-DD, from first, at most %d days apart", MaxToolDays))
 	}
 	end := to.AddDate(0, 0, 1)
-	out := ToolSeriesResult{From: dayText(from), To: dayText(to), Series: []ToolSeries{}, Notes: []ToolNote{}}
+	out := ToolSeriesResult{From: dayText(from), To: dayText(to), Series: []ToolSeries{}}
 	err := s.inBoard(ctx, owner, boardID, false, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT name FROM metrics.boards WHERE id = $1`, boardID).Scan(&out.Board); err != nil {
 			return fmt.Errorf("metrics: board: %w", err)
@@ -155,9 +143,7 @@ func (s *Service) ToolSeriesOf(ctx context.Context, owner, boardID, metricID int
 			return err
 		}
 		found := metricID == 0
-		names := map[int64]string{}
 		for _, m := range list {
-			names[m.ID] = m.Name
 			if metricID != 0 && m.ID != metricID {
 				continue
 			}
@@ -185,24 +171,6 @@ func (s *Service) ToolSeriesOf(ctx context.Context, owner, boardID, metricID int
 		}
 		if !found {
 			return ErrNotFound
-		}
-		rows, err := tx.Query(ctx, `
-			SELECT x.period_start, coalesce(x.metric_id, 0), s.name, x.text FROM metrics.notes x JOIN metrics.sources s ON s.id = x.source_id
-			WHERE s.board_id = $1 AND x.period_start >= $2 AND x.period_start < $3 AND ($4 = 0 OR x.metric_id IS NULL OR x.metric_id = $4)
-			ORDER BY x.period_start, x.id LIMIT 200`, boardID, from, end, metricID)
-		if err != nil {
-			return fmt.Errorf("metrics: notes: %w", err)
-		}
-		out.Notes, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (ToolNote, error) {
-			var n ToolNote
-			var start time.Time
-			var mid int64
-			err := r.Scan(&start, &mid, &n.Source, &n.Text)
-			n.PeriodStart, n.Metric = dayText(start), names[mid]
-			return n, err
-		})
-		if err != nil {
-			return fmt.Errorf("metrics: notes: %w", err)
 		}
 		return nil
 	})

@@ -89,9 +89,6 @@ type Result struct {
 
 var keyPattern = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
 
-// ValidKey reports a field key: 1 to 40 of a-z 0-9 _.
-func ValidKey(key string) bool { return keyPattern.MatchString(key) }
-
 // line is one line of a message with its number tokens and the index of
 // the heading above it (-1 when none).
 type line struct {
@@ -140,9 +137,9 @@ func titleOf(lines []line) string {
 // headerPeriod is the as-of date of the message's header: the lines before
 // the first one holding a number, the first naming a full date (dd/mm/yyyy,
 // or a range with one) and labelled «Kỳ» if there is one, else the first
-// naming a full date. A range gives the day before the message was sent,
-// or its end when the text was not sent (asOf).
-func headerPeriod(lines []line, ref time.Time, sent bool) *Period {
+// naming a full date. A range gives the day before the message was sent
+// (asOf).
+func headerPeriod(lines []line, ref time.Time) *Period {
 	end := len(lines)
 	for i, l := range lines {
 		if len(l.numbers) > 0 {
@@ -155,7 +152,7 @@ func headerPeriod(lines []line, ref time.Time, sent bool) *Period {
 			if labelled && firstWord(l.text) != "kỳ" || !dateRE.MatchString(l.text) {
 				continue
 			}
-			if p, ok := asOf(l.text, ref, sent); ok {
+			if p, ok := asOf(l.text, ref); ok {
 				return &p
 			}
 		}
@@ -268,17 +265,6 @@ func (t Template) Valid() error {
 // (the time a heading without a year is taken against, and whose day
 // before a header range's values are as of).
 func (t Template) Read(text string, sent time.Time) Result {
-	return t.read(text, sent, true)
-}
-
-// ReadDraft reads the template against a text that was never sent (a
-// sample typed in), written on today: a header range's values are as of
-// the range's end.
-func (t Template) ReadDraft(text string, today time.Time) Result {
-	return t.read(text, today, false)
-}
-
-func (t Template) read(text string, ref time.Time, sent bool) Result {
 	if len([]rune(text)) > MaxTextRunes {
 		text = string([]rune(text)[:MaxTextRunes])
 	}
@@ -286,7 +272,7 @@ func (t Template) read(text string, ref time.Time, sent bool) Result {
 	if t.Title != "" && titleOf(lines) != t.Title {
 		return Result{Status: StatusIgnored}
 	}
-	header := headerPeriod(lines, ref, sent)
+	header := headerPeriod(lines, sent)
 	res := Result{}
 	found, required, requiredFound := 0, 0, 0
 	missing := map[string]bool{}
@@ -294,7 +280,7 @@ func (t Template) read(text string, ref time.Time, sent bool) Result {
 		if f.Required {
 			required++
 		}
-		v, ok := readField(lines, f, ref, header)
+		v, ok := readField(lines, f, sent, header)
 		if !ok {
 			if f.Required && !missing[f.Anchor] {
 				missing[f.Anchor] = true

@@ -104,15 +104,15 @@ function titleOf(lines: readonly Line[]): string {
  * The as-of date of the message's header: the lines before the first one
  * holding a number, the first naming a full date and labelled «Kỳ» if there
  * is one, else the first naming a full date. A range gives the day before
- * the message was sent, or its end when the text was not sent (metricAsOf).
+ * the message was sent (metricAsOf).
  */
-function headerPeriod(lines: readonly Line[], ref: MetricDate, sent: boolean): MetricPeriod | undefined {
+function headerPeriod(lines: readonly Line[], ref: MetricDate): MetricPeriod | undefined {
 	const end = lines.findIndex((line) => line.numbers.length > 0);
 	const header = end < 0 ? lines : lines.slice(0, end);
 	for (const labelled of [true, false]) {
 		for (const line of header) {
 			if ((labelled && firstWord(line.text) !== "kỳ") || !hasFullMetricDate(line.text)) continue;
-			const period = metricAsOf(line.text, ref, sent);
+			const period = metricAsOf(line.text, ref);
 			if (period !== undefined) return period;
 		}
 	}
@@ -202,19 +202,10 @@ export function metricTextNumbers(text: string): { readonly start: number; reado
  * undefined.
  */
 export function readMetricTemplate(template: MetricTemplate, text: string, sentOn: MetricDate): MetricReadResult {
-	return read(template, text, sentOn, true);
-}
-
-/** Reads a template against a text that was never sent (a sample typed in) on today: a header range's values are as of the range's end. */
-export function readMetricDraft(template: MetricTemplate, text: string, today: MetricDate): MetricReadResult {
-	return read(template, text, today, false);
-}
-
-function read(template: MetricTemplate, text: string, ref: MetricDate, sent: boolean): MetricReadResult {
 	const chars = Array.from(text);
 	const lines = splitLines(chars.length > MAX_TEXT_CODE_POINTS ? chars.slice(0, MAX_TEXT_CODE_POINTS).join("") : text);
 	if (template.title !== "" && titleOf(lines) !== template.title) return { status: "ignored", values: [], missing: [] };
-	const header = headerPeriod(lines, ref, sent);
+	const header = headerPeriod(lines, sentOn);
 	const values: MetricReadValue[] = [];
 	const missing: string[] = [];
 	let found = 0;
@@ -222,7 +213,7 @@ function read(template: MetricTemplate, text: string, ref: MetricDate, sent: boo
 	let requiredFound = 0;
 	for (const field of template.fields) {
 		if (field.required) required++;
-		const value = readField(lines, field, ref, header);
+		const value = readField(lines, field, sentOn, header);
 		if (value === undefined) {
 			if (field.required && !missing.includes(field.anchor)) missing.push(field.anchor);
 			continue;

@@ -1,12 +1,11 @@
 // «Thêm nguồn» (size L, two columns on a wide screen, full screen and one
-// column on a phone): 1 the kind, 2 the chat and its filter (a file,
-// webhook or manual source: its name and options, add-feed-steps.tsx), 3
-// the template taught from a sample message (click its numbers; the
-// preview reads the 20 latest messages with the same parser as the server,
-// packages/core metric-numbers), or the cells of a file, or the keys of a
-// webhook, 4 each field bound to a metric. A manual source ends at step 2.
-// The source is created at the end of step 2 and the template at the end
-// of step 3, so closing half-way keeps what was done.
+// column on a phone): a board reads chat groups only. 1 the board, the chat
+// and its filter (bots, chosen senders or a keyword) with the days of
+// history to read back, 2 the template taught from a sample message (click
+// its numbers; the preview reads the 20 latest messages with the same
+// parser as the server, packages/core metric-numbers), 3 each field bound
+// to a metric. The source is created at the end of step 1 and the template
+// at the end of step 2, so closing half-way keeps what was done.
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { createClient } from "@connectrpc/connect";
 import { HistoryDirection, MessagesService } from "@achoo254/chat-proto/messages";
@@ -16,8 +15,7 @@ import { useCopy } from "../messaging/copy/use-copy.ts";
 import { dialogTitle } from "../messaging/data/format.ts";
 import { useDialogOrder, useServices } from "../messaging/data/services.tsx";
 import { DialogHead, Modal } from "../messaging/ui/parts.tsx";
-import { FeedStep, HookTeachStep, SheetTeachStep } from "./add-feed-steps.tsx";
-import type { Board, BoardMetric, FilterMode, MetricPeriod, Source, SourceKind, Template } from "./metrics-api.ts";
+import type { Board, BoardMetric, FilterMode, MetricPeriod, Source, Template } from "./metrics-api.ts";
 import { metricsClient } from "./metrics-client.ts";
 import { errorText, useLoad, type Load } from "./metrics-data.ts";
 import { refreshSourceChats } from "./metrics-gate.ts";
@@ -96,59 +94,21 @@ export default function AddSourceModal({ start, onClose, onChanged }: { start: A
 	// No board named: the first one (the user can pick another at step 2).
 	const boardId = pickedBoard !== 0 ? pickedBoard : boards.kind === "ready" ? (boards.data[0]?.id ?? 0) : 0;
 	const [sources, reloadSources] = useLoad(`add:sources:${boardId}`, () => (boardId === 0 ? Promise.resolve<readonly Source[]>([]) : api.sources(boardId)));
-	const [wantedStep, setStep] = useState<1 | 2 | 3 | 4>(start.sourceId !== 0 || start.seq !== 0 ? 3 : start.chatId !== 0 ? 2 : 1);
+	const [wantedStep, setStep] = useState<1 | 2 | 3>(start.sourceId !== 0 || start.seq !== 0 ? 2 : 1);
 	const [chatId, setChatId] = useState(start.chatId);
 	const [sourceId, setSourceId] = useState(start.sourceId);
-	const [pickedKind, setKind] = useState<SourceKind>("chat");
-	const [webhookUrl, setWebhookUrl] = useState("");
 	const [template, setTemplate] = useState<Template | null>(null);
 	const [labels, setLabels] = useState<Readonly<Record<string, string>>>({});
 	const existing =
-		sources.kind === "ready"
-			? sources.data.find((s) => (sourceId !== 0 ? s.id === sourceId : pickedKind === "chat" && s.chatId === chatId && s.kind === "chat"))
-			: undefined;
-	// An existing source teaches by its own kind.
-	const kind: SourceKind = existing?.kind ?? pickedKind;
+		sources.kind === "ready" ? sources.data.find((s) => (sourceId !== 0 ? s.id === sourceId : s.chatId === chatId)) : undefined;
 	// A message to teach from in a chat the board does not read yet: pick and filter first.
-	const step = wantedStep === 3 && sources.kind === "ready" && existing === undefined ? 2 : wantedStep;
-	const onSaved = (t: Template, names: Readonly<Record<string, string>>) => {
-		setTemplate(t);
-		setLabels(names);
-		reloadSources();
-		onChanged();
-		setStep(4);
-	};
+	const step = wantedStep === 2 && sources.kind === "ready" && existing === undefined ? 1 : wantedStep;
 
 	let body: ReactNode;
 	if (boards.kind === "loading" || sources.kind === "loading") body = <p className="mb-state">{copy.loading}</p>;
 	else if (boards.kind === "error" || sources.kind === "error") body = <p className="mb-state" role="alert">{copy.loadFailed}</p>;
 	else if (boards.data.length === 0) body = <p className="mb-state">{copy.board.emptyBody}</p>;
-	else if (step === 1) body = <KindStep kind={pickedKind} onKind={setKind} onClose={onClose} onNext={() => setStep(2)} />;
-	else if (step === 2 && kind !== "chat")
-		body = (
-			<FeedStep
-				kind={kind}
-				boards={boards.data}
-				boardId={boardId}
-				onBoard={setBoardId}
-				onBack={() => setStep(1)}
-				onCreated={(source, url) => {
-					setSourceId(source.id);
-					setWebhookUrl(url);
-					reloadSources();
-					onChanged();
-					if (kind === "manual") {
-						toasts.show(copy.feeds.manualDone);
-						onClose();
-					} else setStep(3);
-				}}
-			/>
-		);
-	else if (step === 3 && existing !== undefined && existing.kind === "file")
-		body = <SheetTeachStep source={existing} onSaved={onSaved} />;
-	else if (step === 3 && existing !== undefined && existing.kind === "webhook")
-		body = <HookTeachStep source={existing} url={webhookUrl} onSaved={onSaved} />;
-	else if (step === 2)
+	else if (step === 1)
 		body = (
 			<PickStep
 				boards={boards.data}
@@ -157,26 +117,32 @@ export default function AddSourceModal({ start, onClose, onChanged }: { start: A
 				chatId={chatId}
 				onChat={setChatId}
 				existing={existing}
-				onBack={() => setStep(1)}
+				onClose={onClose}
 				onCreated={(source) => {
 					setSourceId(source.id);
 					reloadSources();
 					refreshSourceChats(transport, self.id);
 					onChanged();
-					setStep(3);
+					setStep(2);
 				}}
 			/>
 		);
-	else if (step === 3 && existing !== undefined)
+	else if (step === 2 && existing !== undefined)
 		body = (
 			<TeachStep
 				source={existing}
 				seq={start.seq}
-				onBack={() => setStep(2)}
-				onSaved={onSaved}
+				onBack={() => setStep(1)}
+				onSaved={(t, names) => {
+					setTemplate(t);
+					setLabels(names);
+					reloadSources();
+					onChanged();
+					setStep(3);
+				}}
 			/>
 		);
-	else if (step === 4 && existing !== undefined && template !== null)
+	else if (step === 3 && existing !== undefined && template !== null)
 		body = (
 			<BindStep
 				boardId={boardId}
@@ -184,7 +150,7 @@ export default function AddSourceModal({ start, onClose, onChanged }: { start: A
 				template={template}
 				labels={labels}
 				onDone={() => {
-					toasts.show(kind === "chat" ? copy.add.done : copy.saved);
+					toasts.show(copy.add.done);
 					onChanged();
 					onClose();
 				}}
@@ -192,7 +158,7 @@ export default function AddSourceModal({ start, onClose, onChanged }: { start: A
 		);
 	else body = <p className="mb-state">{copy.loading}</p>;
 
-	const steps = kind === "chat" ? copy.add.steps : kind === "manual" ? copy.feeds.steps.slice(0, 2) : copy.feeds.steps;
+	const steps = copy.add.steps;
 	return (
 		<Modal labelledBy={id} onClose={onClose} className="large mb-add">
 			<DialogHead id={id} title={copy.add.title} onClose={onClose} step={copy.add.step(step, steps.length)} />
@@ -212,50 +178,6 @@ function Foot({ children }: { children: ReactNode }) {
 	return <div className="dlg-foot">{children}</div>;
 }
 
-function KindStep({ kind, onKind, onClose, onNext }: { kind: SourceKind; onKind: (k: SourceKind) => void; onClose: () => void; onNext: () => void }) {
-	const copy = useMetricsCopy();
-	const k = copy.add.kinds;
-	const kinds: readonly [SourceKind, string, string][] = [
-		["chat", k.chat, k.chatHint],
-		["file", k.file, k.fileHint],
-		["webhook", k.webhook, k.webhookHint],
-		["manual", k.manual, k.manualHint],
-	];
-	return (
-		<>
-			<div className="mb-add-body one">
-				<div className="mb-add-col">
-					<div className="mb-types">
-						{kinds.map(([value, title, hint]) => (
-							<button
-								key={value}
-								type="button"
-								className="mb-type"
-								aria-pressed={kind === value}
-								onClick={() => {
-									onKind(value);
-									onNext();
-								}}
-							>
-								<b>{title}</b>
-								<span className="mb-small mb-muted">{hint}</span>
-							</button>
-						))}
-					</div>
-				</div>
-			</div>
-			<Foot>
-				<button type="button" className="btn" onClick={onClose}>
-					{copy.cancel}
-				</button>
-				<button type="button" className="btn btn-primary" onClick={onNext}>
-					{copy.next}
-				</button>
-			</Foot>
-		</>
-	);
-}
-
 function PickStep({
 	boards,
 	boardId,
@@ -263,7 +185,7 @@ function PickStep({
 	chatId,
 	onChat,
 	existing,
-	onBack,
+	onClose,
 	onCreated,
 }: {
 	boards: readonly Board[];
@@ -272,7 +194,7 @@ function PickStep({
 	chatId: number;
 	onChat: (id: number) => void;
 	existing: Source | undefined;
-	onBack: () => void;
+	onClose: () => void;
 	onCreated: (source: Source) => void;
 }) {
 	const copy = useMetricsCopy();
@@ -407,8 +329,8 @@ function PickStep({
 				</div>
 			</div>
 			<Foot>
-				<button type="button" className="btn" onClick={onBack}>
-					{copy.back}
+				<button type="button" className="btn" onClick={onClose}>
+					{copy.cancel}
 				</button>
 				<button type="button" className="btn btn-primary" disabled={existing === undefined && !valid} onClick={create} aria-busy={busy}>
 					{existing !== undefined ? copy.next : copy.add.createSource}

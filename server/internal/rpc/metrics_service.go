@@ -129,8 +129,7 @@ func (s *metricsService) DeleteMetricBoard(ctx context.Context, req *connect.Req
 
 var (
 	sourceKinds = map[string]appv1.MetricSourceKind{
-		"chat": appv1.MetricSourceKind_METRIC_SOURCE_KIND_CHAT, "file": appv1.MetricSourceKind_METRIC_SOURCE_KIND_FILE,
-		"webhook": appv1.MetricSourceKind_METRIC_SOURCE_KIND_WEBHOOK, "manual": appv1.MetricSourceKind_METRIC_SOURCE_KIND_MANUAL,
+		"chat": appv1.MetricSourceKind_METRIC_SOURCE_KIND_CHAT,
 	}
 	sourceStatuses = map[string]appv1.MetricSourceStatus{
 		"ok": appv1.MetricSourceStatus_METRIC_SOURCE_STATUS_OK, "error": appv1.MetricSourceStatus_METRIC_SOURCE_STATUS_ERROR,
@@ -158,28 +157,17 @@ func metricSourcePB(src metrics.Source) *appv1.MetricSource {
 		Id: src.ID, BoardId: src.BoardID, Kind: sourceKinds[src.Kind], Name: src.Name, Status: sourceStatuses[src.Status],
 		Error: src.Error, Paused: src.Paused, LastItemAt: unixOrZero(derefTime(src.LastItemAt)),
 	}
-	out.SilenceDays = int32(src.SilenceDays)
-	switch src.Kind {
-	case "chat":
+	if src.Kind == "chat" {
 		out.Config = &appv1.MetricSource_Chat{Chat: &appv1.MetricChatSource{
 			ChatId: src.ChatID, BackfillDays: int32(src.BackfillDays),
 			Filter: &appv1.MetricChatFilter{Mode: filterModes[src.Filter.Mode], SenderIds: src.Filter.SenderIDs, Keyword: src.Filter.Keyword},
 		}}
-	case "file":
-		out.Config = &appv1.MetricSource_File{File: &appv1.MetricFileSource{ReadOnNew: src.ReadOnNew}}
-	case "webhook":
-		out.Config = &appv1.MetricSource_Webhook{Webhook: &appv1.MetricWebhookSource{RotatedAt: unixOrZero(derefTime(src.WebhookRotatedAt))}}
-	case "manual":
-		out.Config = &appv1.MetricSource_Manual{Manual: &appv1.MetricManualSource{}}
 	}
 	return out
 }
 
 func metricTemplatePB(t metrics.TemplateInfo) *appv1.MetricTemplate {
-	out := &appv1.MetricTemplate{Id: t.ID, SourceId: t.SourceID, Version: t.Version, CreatedAt: t.CreatedAt.Unix(), Kind: templateKinds[t.Kind]}
-	if t.Sheet != nil {
-		out.Sheet = sheetTemplatePB(*t.Sheet)
-	}
+	out := &appv1.MetricTemplate{Id: t.ID, SourceId: t.SourceID, Version: t.Version, CreatedAt: t.CreatedAt.Unix()}
 	for _, f := range t.Template.Fields {
 		out.Fields = append(out.Fields, &appv1.MetricTemplateField{
 			Key: f.Key, Anchor: f.Anchor, Block: f.Block, Index: int32(f.Index), Unit: f.Unit, Required: f.Required,
@@ -229,7 +217,7 @@ func (s *metricsService) CreateMetricSource(ctx context.Context, req *connect.Re
 	return metricsCall(ctx, s, req, func(userID int64, msg *appv1.CreateMetricSourceRequest) (*appv1.CreateMetricSourceResponse, error) {
 		chatCfg := msg.GetChat()
 		if chatCfg == nil {
-			return s.createOtherSource(ctx, userID, msg)
+			return nil, fmt.Errorf("%w: a source reads a chat", metrics.ErrInvalid)
 		}
 		mode, ok := chatFilterModes[chatCfg.GetFilter().GetMode()]
 		if !ok {

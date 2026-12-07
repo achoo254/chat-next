@@ -49,12 +49,6 @@ func metricsDisabledEverywhere(t *testing.T, c appv1connect.MetricsServiceClient
 	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": overview")
 	_, err = c.SetMetricPoint(ctx, connect.NewRequest(&appv1.SetMetricPointRequest{MetricId: 1, SourceId: 1, Date: "2026-11-01", Value: "1"}))
 	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": set point")
-	_, err = c.GetMetricWebhook(ctx, connect.NewRequest(&appv1.GetMetricWebhookRequest{SourceId: 1}))
-	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": webhook")
-	_, err = c.AddMetricFileVersion(ctx, connect.NewRequest(&appv1.AddMetricFileVersionRequest{SourceId: 1, FileId: "x"}))
-	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": file version")
-	_, err = c.AddMetricNote(ctx, connect.NewRequest(&appv1.AddMetricNoteRequest{SourceId: 1, Date: "2026-11-01", Text: "x"}))
-	kbFails(t, err, connect.CodeFailedPrecondition, "metrics_disabled", what+": note")
 }
 
 func TestMetricsDisabled(t *testing.T) {
@@ -212,7 +206,7 @@ func TestMetricCatalogRPCOwnerScope(t *testing.T) {
 	}
 	boardID := board.Msg.GetBoard().GetId()
 	var sourceID int64
-	if err := e.store.Pool().QueryRow(ctx, `INSERT INTO metrics.sources (board_id, kind, name) VALUES ($1, 'manual', 'Typed') RETURNING id`, boardID).Scan(&sourceID); err != nil {
+	if err := e.store.Pool().QueryRow(ctx, `INSERT INTO metrics.sources (board_id, kind, name, chat_id) VALUES ($1, 'chat', 'Report group', 1) RETURNING id`, boardID).Scan(&sourceID); err != nil {
 		t.Fatal(err)
 	}
 	created, err := own.CreateBoardMetric(ctx, connect.NewRequest(&appv1.CreateBoardMetricRequest{BoardId: boardID, Settings: &appv1.MetricSettings{
@@ -278,96 +272,34 @@ func TestMetricCatalogRPCOwnerScope(t *testing.T) {
 	}
 }
 
-// A webhook source end to end: created over RPC, its URL served by the
-// app under /hook/m/, a rotation stops the old URL at once; a manual
-// source's notes are the owner's only.
-func TestMetricWebhookAndNotesRPC(t *testing.T) {
-	var owner, other int64
+// Metric boards read chat groups only: a source without a chat is refused,
+// and the webhook URLs boards used to give out answer 410 Gone, whoever
+// calls and whatever they send.
+func TestMetricSourcesChatOnly(t *testing.T) {
+	var owner int64
 	e := newEnvWith(t, func(st *store.Store) {
-		for _, u := range []struct {
-			name string
-			id   *int64
-		}{{"hookowner", &owner}, {"hookother", &other}} {
-			row, err := st.UpsertIdPUser(context.Background(), tenantID, store.IdPProfile{Sub: "acc_" + u.name, PreferredUsername: u.name, Name: u.name})
-			if err != nil {
-				t.Fatal(err)
-			}
-			*u.id = row.ID
-		}
-	}, func(c *config.Config, _ *api.Options) {
-		c.MetricsEnabled = true
-		c.MetricsOwnerIDs = []int64{owner, other}
-	})
-	ctx := t.Context()
-	own, them := e.metricsClient(t, "hookowner"), e.metricsClient(t, "hookother")
-	board, err := own.CreateMetricBoard(ctx, connect.NewRequest(&appv1.CreateMetricBoardRequest{Name: "Sales"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	boardID := board.Msg.GetBoard().GetId()
-	created, err := own.CreateMetricSource(ctx, connect.NewRequest(&appv1.CreateMetricSourceRequest{BoardId: boardID, Name: "Shop",
-		Config: &appv1.CreateMetricSourceRequest_Webhook{Webhook: &appv1.MetricWebhookSource{}}, SilenceDays: 2}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	src, hookURL := created.Msg.GetSource(), created.Msg.GetWebhookUrl()
-	if src.GetKind() != appv1.MetricSourceKind_METRIC_SOURCE_KIND_WEBHOOK || src.GetWebhook() == nil || src.GetSilenceDays() != 2 ||
-		!strings.HasPrefix(hookURL, e.srv.URL+"/hook/m/") {
-		t.Fatalf("created %v %q", src, hookURL)
-	}
-	if _, err := own.CreateMetricKeysTemplate(ctx, connect.NewRequest(&appv1.CreateMetricKeysTemplateRequest{SourceId: src.GetId(),
-		Fields: []*appv1.MetricKeyField{{Key: "orders"}}})); err != nil {
-		t.Fatal(err)
-	}
-	post := func(u string) int {
-		t.Helper()
-		resp, err := e.srv.Client().Post(u, "application/json", strings.NewReader(`{"orders": 23.5, "period": "2026-11-20"}`))
+		row, err := st.UpsertIdPUser(context.Background(), tenantID, store.IdPProfile{Sub: "acc_chatonly", PreferredUsername: "chatonly", Name: "chatonly"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = resp.Body.Close()
-		return resp.StatusCode
-	}
-	if code := post(hookURL); code != http.StatusOK {
-		t.Fatalf("post: %d", code)
-	}
-	rotated, err := own.RotateMetricWebhook(ctx, connect.NewRequest(&appv1.RotateMetricWebhookRequest{SourceId: src.GetId()}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if code := post(hookURL); code != http.StatusNotFound {
-		t.Fatalf("old url: %d", code)
-	}
-	if code := post(rotated.Msg.GetUrl()); code != http.StatusOK {
-		t.Fatalf("new url: %d", code)
-	}
-	got, err := own.GetMetricWebhook(ctx, connect.NewRequest(&appv1.GetMetricWebhookRequest{SourceId: src.GetId()}))
-	if err != nil || got.Msg.GetUrl() != rotated.Msg.GetUrl() || got.Msg.GetRotatedAt() == 0 {
-		t.Fatalf("get webhook: %v %v", got, err)
-	}
-	_, err = them.GetMetricWebhook(ctx, connect.NewRequest(&appv1.GetMetricWebhookRequest{SourceId: src.GetId()}))
-	kbFails(t, err, connect.CodeNotFound, "metrics_not_found", "their webhook")
-	_, err = them.RotateMetricWebhook(ctx, connect.NewRequest(&appv1.RotateMetricWebhookRequest{SourceId: src.GetId()}))
-	kbFails(t, err, connect.CodeNotFound, "metrics_not_found", "their rotation")
+		owner = row.ID
+	}, func(c *config.Config, _ *api.Options) {
+		c.MetricsEnabled = true
+		c.MetricsOwnerIDs = []int64{owner}
+	})
+	ctx := t.Context()
+	own := e.metricsClient(t, "chatonly")
+	board := rpcOK(t, own.CreateMetricBoard, &appv1.CreateMetricBoardRequest{Name: "Sales"}).GetBoard()
+	_, err := own.CreateMetricSource(ctx, connect.NewRequest(&appv1.CreateMetricSourceRequest{BoardId: board.GetId(), Name: "Shop"}))
+	kbFails(t, err, connect.CodeInvalidArgument, "metrics_invalid", "a source without a chat")
 
-	manual, err := own.CreateMetricSource(ctx, connect.NewRequest(&appv1.CreateMetricSourceRequest{BoardId: boardID, Name: "Typed",
-		Config: &appv1.CreateMetricSourceRequest_Manual{Manual: &appv1.MetricManualSource{}}}))
+	resp, err := e.srv.Client().Post(e.srv.URL+"/hook/m/abcdefghijkl/sometoken", "application/json", strings.NewReader(`{"orders": 1}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	note, err := own.AddMetricNote(ctx, connect.NewRequest(&appv1.AddMetricNoteRequest{SourceId: manual.Msg.GetSource().GetId(), Date: "2026-11-21", Text: "Stock ran out"}))
-	if err != nil || note.Msg.GetNote().GetPeriodStart() != "2026-11-21" {
-		t.Fatalf("note: %v %v", note, err)
-	}
-	_, err = them.AddMetricNote(ctx, connect.NewRequest(&appv1.AddMetricNoteRequest{SourceId: manual.Msg.GetSource().GetId(), Date: "2026-11-21", Text: "x"}))
-	kbFails(t, err, connect.CodeNotFound, "metrics_not_found", "their note")
-	_, err = them.DeleteMetricNote(ctx, connect.NewRequest(&appv1.DeleteMetricNoteRequest{NoteId: note.Msg.GetNote().GetId()}))
-	kbFails(t, err, connect.CodeNotFound, "metrics_not_found", "their delete")
-	_, err = them.ListMetricEntries(ctx, connect.NewRequest(&appv1.ListMetricEntriesRequest{BoardId: boardID}))
-	kbFails(t, err, connect.CodeNotFound, "metrics_not_found", "their log")
-	entries, err := own.ListMetricEntries(ctx, connect.NewRequest(&appv1.ListMetricEntriesRequest{BoardId: boardID}))
-	if err != nil || len(entries.Msg.GetEntries()) != 1 || entries.Msg.GetEntries()[0].GetKind() != appv1.MetricEntryKind_METRIC_ENTRY_KIND_NOTE {
-		t.Fatalf("entries: %v %v", entries, err)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusGone {
+		t.Fatalf("old webhook url: %d", resp.StatusCode)
 	}
 }
 
@@ -395,12 +327,15 @@ func TestMetricsAnalysisMachine(t *testing.T) {
 	ctx := t.Context()
 	own := e.metricsClient(t, "anaowner")
 	board := rpcOK(t, own.CreateMetricBoard, &appv1.CreateMetricBoardRequest{Name: "Bảng phân tích"}).GetBoard()
-	manual := rpcOK(t, own.CreateMetricSource, &appv1.CreateMetricSourceRequest{BoardId: board.GetId(), Name: "Gõ tay",
-		Config: &appv1.CreateMetricSourceRequest_Manual{Manual: &appv1.MetricManualSource{}}}).GetSource()
+	var sourceID int64
+	if err := e.store.Pool().QueryRow(ctx, `INSERT INTO metrics.sources (board_id, kind, name, chat_id) VALUES ($1, 'chat', 'Nhóm báo số', 1) RETURNING id`,
+		board.GetId()).Scan(&sourceID); err != nil {
+		t.Fatal(err)
+	}
 	metric := rpcOK(t, own.CreateBoardMetric, &appv1.CreateBoardMetricRequest{BoardId: board.GetId(), Settings: &appv1.MetricSettings{
 		Name: "Đơn hàng", Period: appv1.MetricPeriod_METRIC_PERIOD_DAY,
 	}}).GetMetric()
-	rpcOK(t, own.SetMetricPoint, &appv1.SetMetricPointRequest{MetricId: metric.GetId(), SourceId: manual.GetId(), Date: "2026-11-24", Value: "37.5"})
+	rpcOK(t, own.SetMetricPoint, &appv1.SetMetricPointRequest{MetricId: metric.GetId(), SourceId: sourceID, Date: "2026-11-24", Value: "37.5"})
 
 	sub := func(name string) func(map[string]any) string {
 		return func(c map[string]any) string { c["sub"] = "acc_" + name; return "" }
@@ -438,7 +373,7 @@ func TestMetricsAnalysisMachine(t *testing.T) {
 	post := func(secret string) (*connect.Response[appv1.PostMetricsAnalysisResponse], error) {
 		req := connect.NewRequest(&appv1.PostMetricsAnalysisRequest{
 			BoardId: board.GetId(), Kind: appv1.MetricAnalysisKind_METRIC_ANALYSIS_KIND_WEEK, PeriodStart: "2026-11-23",
-			Markdown: "## Tuần\nĐơn hàng 37.5.", Suggestions: []string{"Giữ nhịp nhập số"}, SourcesUsed: []int64{manual.GetId()},
+			Markdown: "## Tuần\nĐơn hàng 37.5.", Suggestions: []string{"Giữ nhịp nhập số"}, SourcesUsed: []int64{sourceID},
 		})
 		withSecret(secret, req)
 		return agent.PostMetricsAnalysis(ctx, req)

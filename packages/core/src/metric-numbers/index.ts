@@ -347,18 +347,18 @@ function dateOf(ms: number): MetricDate {
 /**
  * The date a header line's values are as of, as a day period
  * (spec/metric-numbers/SPEC.md, «Mẫu»): the date it names; for a range, the
- * day before the message was sent (ref is its send day in Asia/Saigon) when
- * sent, else the range's end. A bot sends a range report the day after its
+ * day before the message was sent (ref is its send day in Asia/Saigon). A
+ * bot sends a range report the day after its
  * figures close, which may be days after the range ends (a weekly sent
  * Monday holds the month-to-date of Sunday): the later of the range end and
  * the day before sending, never after that day, is always the day before
  * sending.
  */
-export function metricAsOf(header: string, ref: MetricDate, sent: boolean): MetricPeriod | undefined {
+export function metricAsOf(header: string, ref: MetricDate): MetricPeriod | undefined {
 	const span = parseMetricSpan(header, ref);
 	if (span === undefined) return undefined;
 	if (span.period.kind !== "day") return span.period;
-	if (sent && parseMetricStart(header, ref)?.rangeEnd !== undefined) {
+	if (parseMetricStart(header, ref)?.rangeEnd !== undefined) {
 		return { kind: "day", ...dateOf(Date.UTC(ref.year, ref.month - 1, ref.day - 1)) };
 	}
 	return { kind: "day", ...span.last };

@@ -486,9 +486,6 @@ func (s *Service) SetPoint(ctx context.Context, owner, metricID, sourceID int64,
 				}
 			}
 		}
-		if err := logValue(ctx, tx, owner, sourceID, metricID, start, value); err != nil {
-			return err
-		}
 		if err := refreshConflicts(ctx, tx, metricID, []time.Time{start}); err != nil {
 			return err
 		}
