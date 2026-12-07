@@ -147,13 +147,13 @@ func urlButton(text, link string) wire.InlineButton {
 const (
 	// rowWidthMax bounds the width of a row: its labels plus buttonPad
 	// for each button.
-	rowWidthMax = 36
+	rowWidthMax = 42
 	buttonPad   = 2
 	// A row of short labels ("✓ 3", "🔇 12") takes up to shortPerRow
 	// buttons; any other row up to normalPerRow.
 	shortLabelMax = 4
 	shortPerRow   = 5
-	normalPerRow  = 3
+	normalPerRow  = 4
 )
 
 // keyboard is an inline keyboard of groups of buttons, each group packed

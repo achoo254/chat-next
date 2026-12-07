@@ -252,11 +252,11 @@ func TestCopies(t *testing.T) {
 	if len(markup.InlineKeyboard) != 1 || *markup.InlineKeyboard[0][1].URL != "https://x.test/a" || *markup.InlineKeyboard[0][2].CallbackData != "v1:so:7" {
 		t.Fatalf("buttons %+v", markup)
 	}
-	// With the AI check, the four buttons of an item take two rows in every language.
+	// With the AI check, the four buttons of an item take at most two rows in every language.
 	for _, l := range []string{locale.VI, locale.EN, locale.ZhCN} {
 		c := copies[l]
 		_, markup = c.archMessage(kb.ArchItem{ID: 4, Title: "T", Summary: "S", PrimaryURL: "https://x.test/a", SourceIDs: []int64{7}}, true)
-		if n := len(markup.InlineKeyboard); n != 2 || *markup.InlineKeyboard[n-1][len(markup.InlineKeyboard[n-1])-1].CallbackData != "v1:ai:a:4" {
+		if n := len(markup.InlineKeyboard); n < 1 || n > 2 || *markup.InlineKeyboard[n-1][len(markup.InlineKeyboard[n-1])-1].CallbackData != "v1:ai:a:4" {
 			t.Fatalf("%s: arch buttons %+v", l, markup.InlineKeyboard)
 		}
 		_, markup = c.hotMessage(kb.IntelItem{ID: 3, Text: "x"}, true)
@@ -305,7 +305,7 @@ func TestPackRows(t *testing.T) {
 		// A long label after short ones ends their row once three are in it.
 		{buttons("✓ 1", "✓ 2", "✓ 3", "✓ 4", "✓ Đọc tất cả"), "✓ 1,✓ 2,✓ 3,✓ 4 | ✓ Đọc tất cả"},
 		{buttons("✓ 1", "✓ 2", "✓ Đọc tất cả"), "✓ 1,✓ 2,✓ Đọc tất cả"},
-		{buttons("✓ Đọc", "↗ Gốc", "🔇 Tắt nguồn", "🤖 Đối chiếu"), "✓ Đọc,↗ Gốc,🔇 Tắt nguồn | 🤖 Đối chiếu"},
+		{buttons("✓ Đọc", "↗ Gốc", "🔇 Tắt nguồn", "🤖 Đối chiếu"), "✓ Đọc,↗ Gốc,🔇 Tắt nguồn,🤖 Đối chiếu"},
 		// Too wide together, each takes its own row.
 		{buttons(strings.Repeat("a", 30), strings.Repeat("b", 30)), strings.Repeat("a", 30) + " | " + strings.Repeat("b", 30)},
 		// CJK counts twice.
