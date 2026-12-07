@@ -23,7 +23,7 @@ import (
 var kbTables = []string{
 	"arch_items", "arch_joins", "arch_notes", "arch_settings", "arch_sources", "article_images", "chat_ai_snapshots", "chat_sources", "collections", "documents", "extractions", "files", "import_runs", "intel_items", "intel_reader", "intel_sources", "intel_sources_settled", "links", "log_mark",
 	"memory_settings", "memory_sync_lease", "memory_sync_machines", "memory_undos", "operations", "pins", "reading_progress", "search_chunks", "search_parts", "search_state", "share_links",
-	"suggest_words", "tags", "takedowns", "versions",
+	"suggest_words", "tags", "takedowns", "topic_art", "versions",
 }
 
 func openSQL(t *testing.T, url string) *sql.DB {
@@ -110,7 +110,7 @@ func TestMigrateEmptyDatabase(t *testing.T) {
 	if err := db.QueryRow(`SELECT max(version_id) FROM kb.goose_db_version WHERE is_applied`).Scan(&kbVersion); err != nil {
 		t.Fatal(err)
 	}
-	if kbVersion != 22 {
+	if kbVersion != 23 {
 		t.Fatalf("kb version %d", kbVersion)
 	}
 	var anchors int

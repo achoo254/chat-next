@@ -94,6 +94,12 @@ const (
 	// KbServiceMarkKbDocumentReviewedProcedure is the fully-qualified name of the KbService's
 	// MarkKbDocumentReviewed RPC.
 	KbServiceMarkKbDocumentReviewedProcedure = "/app.v1.KbService/MarkKbDocumentReviewed"
+	// KbServiceSetKbDocumentClassificationProcedure is the fully-qualified name of the KbService's
+	// SetKbDocumentClassification RPC.
+	KbServiceSetKbDocumentClassificationProcedure = "/app.v1.KbService/SetKbDocumentClassification"
+	// KbServiceListKbTopicArtProcedure is the fully-qualified name of the KbService's ListKbTopicArt
+	// RPC.
+	KbServiceListKbTopicArtProcedure = "/app.v1.KbService/ListKbTopicArt"
 	// KbServiceSaveKbFromMessageProcedure is the fully-qualified name of the KbService's
 	// SaveKbFromMessage RPC.
 	KbServiceSaveKbFromMessageProcedure = "/app.v1.KbService/SaveKbFromMessage"
@@ -220,6 +226,14 @@ type KbServiceClient interface {
 	// Marks one of the user's documents reviewed (now): the owner looked at
 	// what the AI captured. Marking again moves the time.
 	MarkKbDocumentReviewed(context.Context, *connect.Request[v1.MarkKbDocumentReviewedRequest]) (*connect.Response[v1.MarkKbDocumentReviewedResponse], error)
+	// Sets the classification of the user's document by hand (public, normal
+	// or confidential): the Advisor no longer changes it. Raising it to
+	// confidential takes its publication and every share link away; a
+	// confidential document is never published nor shared (kb_confidential).
+	SetKbDocumentClassification(context.Context, *connect.Request[v1.SetKbDocumentClassificationRequest]) (*connect.Response[v1.SetKbDocumentClassificationResponse], error)
+	// The crystal of each root branch of the user's topic tree (tags with
+	// "/"), chosen by the user's machine.
+	ListKbTopicArt(context.Context, *connect.Request[v1.ListKbTopicArtRequest]) (*connect.Response[v1.ListKbTopicArtResponse], error)
 	// «Lưu vào KB»: copies a chat message the user may read now into a new
 	// private document, on the server, keeping a link to the message. file
 	// false saves its text as a note; file true saves its file (.docx, .xlsx,
@@ -465,6 +479,18 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("MarkKbDocumentReviewed")),
 			connect.WithClientOptions(opts...),
 		),
+		setKbDocumentClassification: connect.NewClient[v1.SetKbDocumentClassificationRequest, v1.SetKbDocumentClassificationResponse](
+			httpClient,
+			baseURL+KbServiceSetKbDocumentClassificationProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("SetKbDocumentClassification")),
+			connect.WithClientOptions(opts...),
+		),
+		listKbTopicArt: connect.NewClient[v1.ListKbTopicArtRequest, v1.ListKbTopicArtResponse](
+			httpClient,
+			baseURL+KbServiceListKbTopicArtProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("ListKbTopicArt")),
+			connect.WithClientOptions(opts...),
+		),
 		saveKbFromMessage: connect.NewClient[v1.SaveKbFromMessageRequest, v1.SaveKbFromMessageResponse](
 			httpClient,
 			baseURL+KbServiceSaveKbFromMessageProcedure,
@@ -619,6 +645,8 @@ type kbServiceClient struct {
 	restoreKbDocument           *connect.Client[v1.RestoreKbDocumentRequest, v1.RestoreKbDocumentResponse]
 	purgeKbDocument             *connect.Client[v1.PurgeKbDocumentRequest, v1.PurgeKbDocumentResponse]
 	markKbDocumentReviewed      *connect.Client[v1.MarkKbDocumentReviewedRequest, v1.MarkKbDocumentReviewedResponse]
+	setKbDocumentClassification *connect.Client[v1.SetKbDocumentClassificationRequest, v1.SetKbDocumentClassificationResponse]
+	listKbTopicArt              *connect.Client[v1.ListKbTopicArtRequest, v1.ListKbTopicArtResponse]
 	saveKbFromMessage           *connect.Client[v1.SaveKbFromMessageRequest, v1.SaveKbFromMessageResponse]
 	createKbUpload              *connect.Client[v1.CreateKbUploadRequest, v1.CreateKbUploadResponse]
 	getKbFileUrl                *connect.Client[v1.GetKbFileUrlRequest, v1.GetKbFileUrlResponse]
@@ -755,6 +783,16 @@ func (c *kbServiceClient) PurgeKbDocument(ctx context.Context, req *connect.Requ
 // MarkKbDocumentReviewed calls app.v1.KbService.MarkKbDocumentReviewed.
 func (c *kbServiceClient) MarkKbDocumentReviewed(ctx context.Context, req *connect.Request[v1.MarkKbDocumentReviewedRequest]) (*connect.Response[v1.MarkKbDocumentReviewedResponse], error) {
 	return c.markKbDocumentReviewed.CallUnary(ctx, req)
+}
+
+// SetKbDocumentClassification calls app.v1.KbService.SetKbDocumentClassification.
+func (c *kbServiceClient) SetKbDocumentClassification(ctx context.Context, req *connect.Request[v1.SetKbDocumentClassificationRequest]) (*connect.Response[v1.SetKbDocumentClassificationResponse], error) {
+	return c.setKbDocumentClassification.CallUnary(ctx, req)
+}
+
+// ListKbTopicArt calls app.v1.KbService.ListKbTopicArt.
+func (c *kbServiceClient) ListKbTopicArt(ctx context.Context, req *connect.Request[v1.ListKbTopicArtRequest]) (*connect.Response[v1.ListKbTopicArtResponse], error) {
+	return c.listKbTopicArt.CallUnary(ctx, req)
 }
 
 // SaveKbFromMessage calls app.v1.KbService.SaveKbFromMessage.
@@ -930,6 +968,14 @@ type KbServiceHandler interface {
 	// Marks one of the user's documents reviewed (now): the owner looked at
 	// what the AI captured. Marking again moves the time.
 	MarkKbDocumentReviewed(context.Context, *connect.Request[v1.MarkKbDocumentReviewedRequest]) (*connect.Response[v1.MarkKbDocumentReviewedResponse], error)
+	// Sets the classification of the user's document by hand (public, normal
+	// or confidential): the Advisor no longer changes it. Raising it to
+	// confidential takes its publication and every share link away; a
+	// confidential document is never published nor shared (kb_confidential).
+	SetKbDocumentClassification(context.Context, *connect.Request[v1.SetKbDocumentClassificationRequest]) (*connect.Response[v1.SetKbDocumentClassificationResponse], error)
+	// The crystal of each root branch of the user's topic tree (tags with
+	// "/"), chosen by the user's machine.
+	ListKbTopicArt(context.Context, *connect.Request[v1.ListKbTopicArtRequest]) (*connect.Response[v1.ListKbTopicArtResponse], error)
 	// «Lưu vào KB»: copies a chat message the user may read now into a new
 	// private document, on the server, keeping a link to the message. file
 	// false saves its text as a note; file true saves its file (.docx, .xlsx,
@@ -1171,6 +1217,18 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("MarkKbDocumentReviewed")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceSetKbDocumentClassificationHandler := connect.NewUnaryHandler(
+		KbServiceSetKbDocumentClassificationProcedure,
+		svc.SetKbDocumentClassification,
+		connect.WithSchema(kbServiceMethods.ByName("SetKbDocumentClassification")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceListKbTopicArtHandler := connect.NewUnaryHandler(
+		KbServiceListKbTopicArtProcedure,
+		svc.ListKbTopicArt,
+		connect.WithSchema(kbServiceMethods.ByName("ListKbTopicArt")),
+		connect.WithHandlerOptions(opts...),
+	)
 	kbServiceSaveKbFromMessageHandler := connect.NewUnaryHandler(
 		KbServiceSaveKbFromMessageProcedure,
 		svc.SaveKbFromMessage,
@@ -1345,6 +1403,10 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServicePurgeKbDocumentHandler.ServeHTTP(w, r)
 		case KbServiceMarkKbDocumentReviewedProcedure:
 			kbServiceMarkKbDocumentReviewedHandler.ServeHTTP(w, r)
+		case KbServiceSetKbDocumentClassificationProcedure:
+			kbServiceSetKbDocumentClassificationHandler.ServeHTTP(w, r)
+		case KbServiceListKbTopicArtProcedure:
+			kbServiceListKbTopicArtHandler.ServeHTTP(w, r)
 		case KbServiceSaveKbFromMessageProcedure:
 			kbServiceSaveKbFromMessageHandler.ServeHTTP(w, r)
 		case KbServiceCreateKbUploadProcedure:
@@ -1486,6 +1548,14 @@ func (UnimplementedKbServiceHandler) PurgeKbDocument(context.Context, *connect.R
 
 func (UnimplementedKbServiceHandler) MarkKbDocumentReviewed(context.Context, *connect.Request[v1.MarkKbDocumentReviewedRequest]) (*connect.Response[v1.MarkKbDocumentReviewedResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.MarkKbDocumentReviewed is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) SetKbDocumentClassification(context.Context, *connect.Request[v1.SetKbDocumentClassificationRequest]) (*connect.Response[v1.SetKbDocumentClassificationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbDocumentClassification is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) ListKbTopicArt(context.Context, *connect.Request[v1.ListKbTopicArtRequest]) (*connect.Response[v1.ListKbTopicArtResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbTopicArt is not implemented"))
 }
 
 func (UnimplementedKbServiceHandler) SaveKbFromMessage(context.Context, *connect.Request[v1.SaveKbFromMessageRequest]) (*connect.Response[v1.SaveKbFromMessageResponse], error) {

@@ -407,12 +407,14 @@ func (s *Service) SetScope(ctx context.Context, v Viewer, id string, sc Scope, o
 }
 
 // normalizeTags trims, drops empty and repeated (case aside) tags and
-// checks the bounds.
+// checks the bounds. A topic path keeps its "/" with the spaces around
+// each segment trimmed and empty segments dropped ("Hạ tầng / Ceph/" is
+// "Hạ tầng/Ceph").
 func normalizeTags(tags []string) ([]string, error) {
 	out := []string{}
 	seen := map[string]bool{}
 	for _, t := range tags {
-		t = strings.Join(strings.Fields(t), " ")
+		t = normalizeTagPath(t)
 		if t == "" {
 			continue
 		}
@@ -431,6 +433,18 @@ func normalizeTags(tags []string) ([]string, error) {
 	}
 	slices.Sort(out)
 	return out, nil
+}
+
+// normalizeTagPath collapses whitespace in tag and trims each of its "/"
+// segments, leaving out the empty ones.
+func normalizeTagPath(tag string) string {
+	var segments []string
+	for _, seg := range strings.Split(tag, "/") {
+		if seg = strings.Join(strings.Fields(seg), " "); seg != "" {
+			segments = append(segments, seg)
+		}
+	}
+	return strings.Join(segments, "/")
 }
 
 // TagOf is name as a tag: whitespace collapsed and cut to MaxTagChars

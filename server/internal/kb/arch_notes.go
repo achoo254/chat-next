@@ -22,12 +22,15 @@ import (
 // ArchPatternTag (the tags tell AI they come from strangers' posts), so the
 // normal search and AI sessions find them; each is AI-made. The digest of a week and the note of a topic are
 // one document each: written again, they get a new version (the older text
-// stays restorable). The machine reads the current text of the AI-made notes
-// (ArchNotesCurrent) so its AI updates a topic instead of starting over. A
-// document the owner sent to the trash, hid from AI, shared or edited
-// themselves (its latest version not AI-made) is never overwritten
-// (skipped); a text holding a secret is not kept. The web shows the latest
-// digest and the notes (ArchNotes).
+// stays restorable). The machine reads the current text of the notes
+// (ArchNotesCurrent) so its AI updates a topic instead of starting over. The
+// knowledge base is managed by AI (owner decision 07/12/2026), so a note a
+// person edited last is updated too. A document the owner sent to the trash,
+// hid from AI or shared is never overwritten (skipped); a text holding a
+// secret is not kept. Each digest and note may carry topic tags (kept with
+// the digest or pattern tag) and the classification the Advisor chose,
+// which a classification the owner chose by hand overrides. The web shows
+// the latest digest and the notes (ArchNotes).
 
 // Bounds of the digest and notes.
 const (
@@ -79,10 +82,13 @@ type ArchRecentItem struct {
 	FirstSeenAt   time.Time `json:"first_seen_at"`
 }
 
-// ArchNoteText is the title and Markdown of a digest or a note.
+// ArchNoteText is the title and Markdown of a digest or a note, with its
+// topic tags and the classification the Advisor chose (nil: as it is).
 type ArchNoteText struct {
-	Title    string `json:"title"`
-	Markdown string `json:"markdown"`
+	Title    string        `json:"title"`
+	Markdown string        `json:"markdown"`
+	Tags     []string      `json:"tags,omitempty"`
+	Class    *AdvisorClass `json:"class,omitempty"`
 }
 
 // ArchPatternNote is one pattern note under its topic key.
@@ -99,8 +105,8 @@ type ArchNotesInput struct {
 	Notes  []ArchPatternNote `json:"notes"`
 }
 
-// ArchCurrentNote is an AI-made pattern note as it stands, for the machine's
-// AI to update.
+// ArchCurrentNote is a pattern note as it stands, for the machine's AI to
+// update.
 type ArchCurrentNote struct {
 	Key   string `json:"key"`
 	Title string `json:"title"`
@@ -118,7 +124,7 @@ type ArchNoteSaved struct {
 	// Action is created, updated, unchanged or skipped.
 	Action string `json:"action"`
 	// Reason says why it was skipped: secret, trashed, hidden_from_ai,
-	// shared, edited_by_owner or not_editable.
+	// shared or not_editable.
 	Reason string `json:"reason,omitempty"`
 }
 
@@ -166,6 +172,22 @@ func (t *ArchNoteText) check(what string) error {
 	}
 	if n := utf8.RuneCountInString(t.Markdown); n < 1 || n > ArchNoteBodyMax {
 		return invalid("%s: markdown must be 1 to %d characters", what, ArchNoteBodyMax)
+	}
+	if t.Tags != nil {
+		// One place is kept for the digest or pattern tag.
+		tags, err := normalizeTags(t.Tags)
+		if err != nil {
+			return fmt.Errorf("%s: %w", what, err)
+		}
+		if len(tags) >= MaxTags {
+			return invalid("%s: at most %d tags", what, MaxTags-1)
+		}
+		t.Tags = tags
+	}
+	if t.Class != nil {
+		if err := t.Class.check(); err != nil {
+			return fmt.Errorf("%s: %w", what, err)
+		}
 	}
 	return nil
 }
@@ -269,8 +291,8 @@ func (s *Service) archReaderReads(ctx context.Context, tx pgx.Tx, owner, machine
 
 // ArchNotesCurrent lists up to ArchNotesCurrentMax pattern notes of v that
 // the reader machineID's AI may update, the latest changed first: not in the
-// trash, readable by AI, not shared, and last written by AI (a note the
-// owner edited is theirs). ErrArchNotReader for any other machine.
+// trash, readable by AI and not shared. ErrArchNotReader for any other
+// machine.
 func (s *Service) ArchNotesCurrent(ctx context.Context, v Viewer, machineID int64) ([]ArchCurrentNote, error) {
 	if v.guest() {
 		return nil, ErrForbidden
@@ -286,7 +308,7 @@ func (s *Service) ArchNotesCurrent(ctx context.Context, v Viewer, machineID int6
 		rows, err := tx.Query(ctx, `SELECT n.note_key, d.title, coalesce(ver.markdown, '') FROM kb.arch_notes n
 			JOIN kb.documents d ON d.id = n.document_id
 			JOIN kb.versions ver ON ver.document_id = d.id AND ver.version = (SELECT max(x.version) FROM kb.versions x WHERE x.document_id = d.id)
-			WHERE n.owner_id = $1 AND n.kind = 'pattern' AND d.owner_id = $1 AND d.deleted_at IS NULL AND ver.ai_made
+			WHERE n.owner_id = $1 AND n.kind = 'pattern' AND d.owner_id = $1 AND d.deleted_at IS NULL
 				AND NOT d.is_public AND NOT EXISTS (SELECT 1 FROM kb.share_links l WHERE l.document_id = d.id AND l.revoked_at IS NULL
 					AND (l.expires_at IS NULL OR l.expires_at > $3))
 				AND `+aiVisible("d")+`
@@ -405,20 +427,16 @@ func (s *Service) saveArchNote(ctx context.Context, tx pgx.Tx, v Viewer, kind, k
 			}
 			return out, err
 		}
-		// A note whose latest version the owner wrote is theirs: never overwritten.
-		var aiMade bool
-		if err := tx.QueryRow(ctx, `SELECT ai_made FROM kb.versions WHERE document_id = $1 AND version = $2`, d.ID, d.Version).Scan(&aiMade); err != nil {
-			return out, fmt.Errorf("kb: architecture notes: %w", err)
-		}
-		if !aiMade {
-			return skip("edited_by_owner")
-		}
 		after, err := s.newVersion(ctx, tx, v, d, d.Version, text.Title, text.Markdown, viaAI, "", 0)
 		if err != nil {
 			return out, err
 		}
+		changed, err := s.archNoteLabels(ctx, tx, after, text, tag)
+		if err != nil {
+			return out, err
+		}
 		out.Action = archNoteUnchanged
-		if after.Version > d.Version {
+		if after.Version > d.Version || changed {
 			out.Action = archNoteUpdated
 			if _, err := tx.Exec(ctx, `UPDATE kb.arch_notes SET updated_at = $4 WHERE owner_id = $1 AND kind = $2 AND note_key = $3`,
 				v.UserID, kind, key, now); err != nil {
@@ -428,8 +446,11 @@ func (s *Service) saveArchNote(ctx context.Context, tx pgx.Tx, v Viewer, kind, k
 		return out, nil
 	}
 	d, err := s.insertDocument(ctx, tx, v, NewDocument{Title: text.Title, Markdown: text.Markdown, Kind: "note", Lang: "vi",
-		Scope: ScopePersonal, Tags: []string{tag}}, viaAI, "")
+		Scope: ScopePersonal, Tags: withTag(text.Tags, tag)}, viaAI, "")
 	if err != nil {
+		return out, err
+	}
+	if _, err := s.archNoteLabels(ctx, tx, d, text, tag); err != nil {
 		return out, err
 	}
 	// Where it came from (ADR 0043): the Architecture news, this week's digest or this topic's note.
@@ -445,6 +466,49 @@ func (s *Service) saveArchNote(ctx context.Context, tx pgx.Tx, v Viewer, kind, k
 	}
 	out.DocumentID, out.Action = d.ID, archNoteCreated
 	return out, nil
+}
+
+// withTag is tags with tag added (normalizeTags drops it when it is there).
+func withTag(tags []string, tag string) []string {
+	return append(slices.Clone(tags), tag)
+}
+
+// archNoteLabels gives d (a digest or note AI may edit, not shared) the tags
+// of text with tag, when text has tags, and the Advisor's classification of
+// text, unless the owner chose one by hand. It reports whether either
+// changed.
+func (s *Service) archNoteLabels(ctx context.Context, tx pgx.Tx, d Document, text ArchNoteText, tag string) (bool, error) {
+	changed := false
+	if text.Tags != nil {
+		tags, err := normalizeTags(withTag(text.Tags, tag))
+		if err != nil {
+			return false, err
+		}
+		if !slices.Equal(tags, d.Tags) {
+			if _, err := tx.Exec(ctx, `DELETE FROM kb.tags WHERE document_id = $1`, d.ID); err != nil {
+				return false, fmt.Errorf("kb: architecture notes tags: %w", err)
+			}
+			if err := insertTags(ctx, tx, d.ID, tags); err != nil {
+				return false, err
+			}
+			if err := s.reindex(ctx, tx, d.ID); err != nil {
+				return false, err
+			}
+			changed = true
+		}
+	}
+	if c := text.Class; c != nil && d.ClassificationBy != ClassifiedByOwner {
+		// d is not shared (aiEditable, or new): classifying it takes nothing away.
+		rec := &recorder{}
+		if err := s.classify(ctx, tx, rec, d, c.Classification, ClassifiedByAdvisor, c.Meta); err != nil {
+			return false, err
+		}
+		if len(rec.events) > 0 {
+			return false, fmt.Errorf("kb: architecture notes: classifying a shared note")
+		}
+		changed = changed || d.Classification != c.Classification
+	}
+	return changed, nil
 }
 
 // ArchNotes is v's latest weekly digest and pattern notes, for the web.

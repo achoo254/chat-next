@@ -111,6 +111,14 @@ service KbService {
   // Marks one of the user's documents reviewed (now): the owner looked at
   // what the AI captured. Marking again moves the time.
   rpc MarkKbDocumentReviewed(MarkKbDocumentReviewedRequest) returns (MarkKbDocumentReviewedResponse);
+  // Sets the classification of the user's document by hand (public, normal
+  // or confidential): the Advisor no longer changes it. Raising it to
+  // confidential takes its publication and every share link away; a
+  // confidential document is never published nor shared (kb_confidential).
+  rpc SetKbDocumentClassification(SetKbDocumentClassificationRequest) returns (SetKbDocumentClassificationResponse);
+  // The crystal of each root branch of the user's topic tree (tags with
+  // "/"), chosen by the user's machine.
+  rpc ListKbTopicArt(ListKbTopicArtRequest) returns (ListKbTopicArtResponse);
 
   // «Lưu vào KB»: copies a chat message the user may read now into a new
   // private document, on the server, keeping a link to the message. file
@@ -332,6 +340,10 @@ message KbDocument {
   double confidence = 24;
   // Unix seconds the owner marked it reviewed; 0 when never.
   int64 reviewed_at = 25 [jstype = JS_NUMBER];
+  // public, normal or confidential (only the owner reads it, never shared).
+  string classification = 26;
+  // Who chose it: advisor or owner; empty while it is the default.
+  string classification_by = 27;
 }
 
 message KbCollection {
@@ -564,6 +576,32 @@ message MarkKbDocumentReviewedRequest {
 
 message MarkKbDocumentReviewedResponse {
   KbDocument document = 1;
+}
+
+message SetKbDocumentClassificationRequest {
+  string id = 1;
+  // public, normal or confidential.
+  string classification = 2;
+  string op_id = 3;
+}
+
+message SetKbDocumentClassificationResponse {
+  KbDocument document = 1;
+}
+
+message ListKbTopicArtRequest {}
+
+message KbTopicArt {
+  // A root topic, a tag segment without "/".
+  string branch = 1;
+  // One of the 16 crystals: networking, kubernetes, linux, observability,
+  // docker, weekly, personal, cloud, ai, database, devops, email, legal,
+  // marketing, security, webdev.
+  string crystal = 2;
+}
+
+message ListKbTopicArtResponse {
+  repeated KbTopicArt topic_art = 1;
 }
 
 message TrashKbDocumentRequest {

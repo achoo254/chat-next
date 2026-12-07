@@ -31,6 +31,8 @@ var exportParts = []struct{ name, sql string }{
 		'hidden_from_ai', d.hidden_from_ai, 'author_name', d.author_name, 'sort_order', d.sort_order,
 		'created_at', d.created_at, 'updated_at', d.updated_at, 'in_trash_since', d.deleted_at,
 		'origin', d.origin, 'origin_ref', d.origin_ref, 'ai_model', d.ai_model, 'confidence', d.confidence, 'reviewed_at', d.reviewed_at,
+		'classification', d.classification, 'classification_by', d.classification_by, 'classification_meta', d.classification_meta,
+		'trash_reason', d.trash_reason, 'trash_kept_id', d.trash_kept_id,
 		'tags', ARRAY(SELECT t.tag FROM kb.tags t WHERE t.document_id = d.id ORDER BY t.tag),
 		'versions', (SELECT coalesce(jsonb_agg(jsonb_build_object('version', v.version, 'title', v.title, 'via', v.via,
 			'ai_made', v.ai_made, 'summary', v.summary, 'restored_from', v.restored_from, 'content_hash', v.content_hash,
@@ -53,6 +55,9 @@ var exportParts = []struct{ name, sql string }{
 	{"kb/reading_progress.json", `SELECT coalesce(jsonb_agg(jsonb_build_object('document_id', r.document_id, 'progress', r.progress,
 		'anchor', r.anchor, 'updated_at', r.updated_at) ORDER BY r.updated_at), '[]') FROM kb.reading_progress r
 		JOIN public.users u ON u.id = r.user_id WHERE u.tenant_id = $1 AND r.user_id = $2`},
+	{"kb/topic_art.json", `SELECT coalesce(jsonb_agg(jsonb_build_object('branch', a.branch, 'crystal', a.crystal,
+		'updated_at', a.updated_at) ORDER BY a.branch), '[]') FROM kb.topic_art a
+		JOIN public.users u ON u.id = a.owner_id WHERE u.tenant_id = $1 AND a.owner_id = $2`},
 	{"kb/chat_ai_settings.json", `SELECT coalesce(jsonb_agg(jsonb_build_object('chat_id', a.chat_id, 'hidden_from_ai', a.hidden_from_ai,
 		'updated_at', a.updated_at) ORDER BY a.chat_id), '[]') FROM kb.chat_ai_snapshots a WHERE a.tenant_id = $1 AND a.user_id = $2`},
 }
@@ -70,7 +75,8 @@ type exportFile struct {
 // ExportAccount writes everything the account userID keeps in the knowledge
 // base into sink, all of one moment: its documents with their metadata, tags,
 // links and share links (never a token), every version's Markdown under
-// kb/documents/<id>/v<n>.md, its collections, pins, reading positions,
+// kb/documents/<id>/v<n>.md, its collections, pins, reading positions, the
+// crystals of its topic branches (kb/topic_art.json),
 // chat AI settings, security news (kb/intel.json, texts opened), architecture sources, news and which documents are its weekly digests and pattern notes (kb/arch.json, texts opened), and its original files under kb/files/ while the size
 // cap allows (kb/files.json lists every file). The trash is included. It
 // reads while the switch serves the owner (chat-read or chat, the hold

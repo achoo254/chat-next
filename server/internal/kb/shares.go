@@ -109,7 +109,8 @@ func (s *Service) shareState(ctx context.Context, tx pgx.Tx, d Document) (ShareS
 // list it) or takes it back. Taking it back also revokes its secret link,
 // and is logged (EventUnpublish): a restored copy does not publish it again.
 // Keeping it public but no longer listed is logged too (EventNoIndex).
-// A document in the trash is not published.
+// A document in the trash is not published, nor a confidential one
+// (ErrConfidential).
 func (s *Service) SetPublication(ctx context.Context, v Viewer, id string, public, indexable bool, opID string) (ShareState, error) {
 	if indexable && !public {
 		return ShareState{}, invalid("only a public document can be listed by search engines")
@@ -123,6 +124,11 @@ func (s *Service) SetPublication(ctx context.Context, v Viewer, id string, publi
 		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
 		if err != nil {
 			return ShareState{}, err
+		}
+		if public {
+			if err := refuseConfidential(d); err != nil {
+				return ShareState{}, err
+			}
 		}
 		now := s.now()
 		switch {
@@ -145,7 +151,8 @@ func (s *Service) SetPublication(ctx context.Context, v Viewer, id string, publi
 
 // CreateShareLink makes the secret link of v's document, revoking the one
 // it had (logged, EventRevokeLinks). The token is returned here only; the
-// database keeps its hash. There is no operation id: a stored result would
+// database keeps its hash. A confidential document gets none
+// (ErrConfidential). There is no operation id: a stored result would
 // keep the token, and a lost answer is fixed by making another link.
 func (s *Service) CreateShareLink(ctx context.Context, v Viewer, id string, expiry ShareExpiry) (string, ShareState, error) {
 	days, ok := shareExpiryDays[expiry]
@@ -164,6 +171,9 @@ func (s *Service) CreateShareLink(ctx context.Context, v Viewer, id string, expi
 		}
 		d, err := s.ownDocument(ctx, tx, v, id, notTrashed)
 		if err != nil {
+			return err
+		}
+		if err := refuseConfidential(d); err != nil {
 			return err
 		}
 		now := s.now()

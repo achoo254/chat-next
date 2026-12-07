@@ -78,6 +78,7 @@ var kbErrorCodes = []struct {
 	{kb.ErrUndoStale, connect.CodeFailedPrecondition, "kb_undo_stale"},
 	{kb.ErrPDFBlocked, connect.CodeFailedPrecondition, "kb_pdf_blocked"},
 	{kb.ErrShared, connect.CodePermissionDenied, "kb_shared"},
+	{kb.ErrConfidential, connect.CodeFailedPrecondition, "kb_confidential"},
 	{kb.ErrSecret, connect.CodeInvalidArgument, "kb_secret_detected"},
 	{kb.ErrNeverKept, connect.CodeInvalidArgument, "kb_never_remembered"},
 	{kb.ErrMemoryPaused, connect.CodeFailedPrecondition, "kb_memory_paused"},
@@ -204,6 +205,7 @@ func kbDocumentMessage(d kb.Document) *appv1.KbDocument {
 		Version: int32(d.Version), Tags: d.Tags, CreatedAt: d.CreatedAt.Unix(), UpdatedAt: d.UpdatedAt.Unix(),
 		DeletedAt: kbUnix(d.DeletedAt), File: kbFileMessage(d.File),
 		Origin: d.Origin, AiModel: d.AIModel, ReviewedAt: kbUnix(d.ReviewedAt),
+		Classification: d.Classification, ClassificationBy: d.ClassificationBy,
 	}
 	if d.Confidence != nil {
 		m.Confidence = *d.Confidence
@@ -450,6 +452,30 @@ func (s *kbService) MarkKbDocumentReviewed(ctx context.Context, req *connect.Req
 			return nil, err
 		}
 		return &appv1.MarkKbDocumentReviewedResponse{Document: kbDocumentMessage(d)}, nil
+	})
+}
+
+func (s *kbService) SetKbDocumentClassification(ctx context.Context, req *connect.Request[appv1.SetKbDocumentClassificationRequest]) (*connect.Response[appv1.SetKbDocumentClassificationResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.SetKbDocumentClassificationRequest) (*appv1.SetKbDocumentClassificationResponse, error) {
+		d, err := s.kb.SetClassification(ctx, v, m.GetId(), m.GetClassification(), m.GetOpId())
+		if err != nil {
+			return nil, err
+		}
+		return &appv1.SetKbDocumentClassificationResponse{Document: kbDocumentMessage(d)}, nil
+	})
+}
+
+func (s *kbService) ListKbTopicArt(ctx context.Context, req *connect.Request[appv1.ListKbTopicArtRequest]) (*connect.Response[appv1.ListKbTopicArtResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, _ *appv1.ListKbTopicArtRequest) (*appv1.ListKbTopicArtResponse, error) {
+		list, err := s.kb.ListTopicArt(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]*appv1.KbTopicArt, len(list))
+		for i, a := range list {
+			out[i] = &appv1.KbTopicArt{Branch: a.Branch, Crystal: a.Crystal}
+		}
+		return &appv1.ListKbTopicArtResponse{TopicArt: out}, nil
 	})
 }
 

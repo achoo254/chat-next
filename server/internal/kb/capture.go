@@ -70,6 +70,10 @@ type Capture struct {
 	AIModel string `json:"ai_model"`
 	// Confidence is the writer's own, 0 to 1.
 	Confidence float64 `json:"confidence"`
+	// Tags are kept as SetTags keeps them (topic paths such as Hạ tầng/Ceph).
+	Tags []string `json:"tags,omitempty"`
+	// Class is the classification the Advisor chose; nil leaves the default.
+	Class *AdvisorClass `json:"class,omitempty"`
 }
 
 func (in Capture) check() error {
@@ -85,12 +89,16 @@ func (in Capture) check() error {
 	if in.Confidence < 0 || in.Confidence > 1 {
 		return invalid("confidence must be between 0 and 1")
 	}
+	if in.Class != nil {
+		return in.Class.check()
+	}
 	return nil
 }
 
 // Capture writes a document the owner's machine captured on its own (ADR
 // 0043): private, in the owner's «AI ghi» collection (made on first use),
-// AI-made, never holding a secret, with where it came from; at most
+// AI-made, never holding a secret, with where it came from, its tags and
+// the classification the Advisor chose (when given); at most
 // MaxCapturesPerDay in 24 hours. It goes through the same transition gate
 // as every write, so its version history undoes it and the trash takes it.
 func (s *Service) Capture(ctx context.Context, v Viewer, in Capture, opID string) (Document, error) {
@@ -113,7 +121,11 @@ func (s *Service) Capture(ctx context.Context, v Viewer, in Capture, opID string
 	if err := refuseSecrets(title, in.Markdown); err != nil {
 		return Document{}, err
 	}
-	return writeOnce(ctx, s, v, opID, "capture_document", in, func(tx pgx.Tx) (Document, error) {
+	tags, err := normalizeTags(in.Tags)
+	if err != nil {
+		return Document{}, err
+	}
+	return writeOnceLogged(ctx, s, v, opID, "capture_document", in, func(tx pgx.Tx, rec *recorder) (Document, error) {
 		// One capture of an owner at a time, so two machines cannot both pass the cap.
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('kb:capture:' || $1::bigint::text))`, v.UserID); err != nil {
 			return Document{}, fmt.Errorf("kb: capture: %w", err)
@@ -136,7 +148,7 @@ func (s *Service) Capture(ctx context.Context, v Viewer, in Capture, opID string
 			return Document{}, ErrCaptureOff
 		}
 		d, err := s.insertDocument(ctx, tx, v, NewDocument{
-			Title: title, Markdown: in.Markdown, Kind: "note", Lang: in.Lang, Scope: ScopePersonal,
+			Title: title, Markdown: in.Markdown, Kind: "note", Lang: in.Lang, Scope: ScopePersonal, Tags: tags,
 		}, viaAI, inbox)
 		if err != nil {
 			return Document{}, err
@@ -147,6 +159,11 @@ func (s *Service) Capture(ctx context.Context, v Viewer, in Capture, opID string
 		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET origin = $2, origin_ref = NULLIF($3, ''), ai_model = NULLIF($4, ''), confidence = $5
 			WHERE id = $1`, d.ID, in.Origin, in.OriginRef, in.AIModel, in.Confidence); err != nil {
 			return Document{}, fmt.Errorf("kb: capture: %w", err)
+		}
+		if in.Class != nil {
+			if err := s.classify(ctx, tx, rec, d, in.Class.Classification, ClassifiedByAdvisor, in.Class.Meta); err != nil {
+				return Document{}, err
+			}
 		}
 		return s.reload(ctx, tx, d.ID)
 	})

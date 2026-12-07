@@ -314,6 +314,10 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"CreateShareLink": EventRevokeLinks,
 		"RevokeShareLink": EventRevokeLinks,
 		"TakeDown":        EventUnpublish,
+		// Raising a document to confidential takes its publication and links away.
+		"SetClassification": EventUnpublish,
+		"CaptureClassify":   EventUnpublish,
+		"CaptureTrash":      EventTrash,
 	}
 	why := map[string]string{
 		"ArticleImages":         "read",
@@ -327,6 +331,10 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"CreateForAI":           "adds",
 		"Capture":               "adds a private document of the owner in «AI ghi», like CreateForAI",
 		"MarkReviewed":          "only records when the owner looked at their own document",
+		"CaptureUpdate":         "refuses a shared document (ErrShared), so it edits only what nobody else reads",
+		"CaptureList":           "read",
+		"SetTopicArt":           "the crystal of the owner's own topic branch; nobody's access changes",
+		"ListTopicArt":          "read",
 		"CreatedForAI":          "read",
 		"EditedForAI":           "read",
 		"EditForAI":             "refuses a shared document (ErrShared), so it edits only what nobody else reads",

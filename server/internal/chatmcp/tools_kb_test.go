@@ -236,7 +236,8 @@ func TestKBToolsListedOnlyWithTheirScope(t *testing.T) {
 	}
 	for _, def := range kbTools() {
 		want := ScopeKBWrite
-		if slices.Contains(kbReadTools, def.name) {
+		// kb_capture_list is the machine's only read tool, offered to no other client.
+		if slices.Contains(kbReadTools, def.name) || def.name == "kb_capture_list" {
 			want = ScopeKBRead
 		}
 		if def.scope != want {
@@ -337,8 +338,6 @@ func TestKBWritesRefusedWhileReadOnly(t *testing.T) {
 	e := newKBEnv(t, kb.StateLegacy, kb.StateFrozen, kb.StateChatRead)
 	cs := e.client(e.owner, ScopeKBRead, ScopeKBWrite)
 	args := map[string]any{"title": "Ghi chú", "markdown": "nội dung"}
-	preview, _ := mustCall(t, cs, "kb_save_note", args)
-	args["confirm_token"] = preview["confirm_token"]
 	wantToolError(t, cs, "kb_save_note", args, "kb_read_only")
 	wantToolError(t, cs, "kb_remember", map[string]any{"topic": "Máy", "fact": "Dùng Mac mini."}, "kb_read_only")
 	wantToolError(t, cs, "kb_memory_apply", map[string]any{"changes": []any{map[string]any{
@@ -353,54 +352,49 @@ func TestKBWritesInChat(t *testing.T) {
 	ctx := context.Background()
 	cs := e.client(e.owner, ScopeKBRead, ScopeKBWrite)
 
-	// Two calls; a retry with the same op_id writes nothing more.
-	args := map[string]any{"title": "Quy ước", "markdown": "Commit theo conventional."}
-	preview, text := mustCall(t, cs, "kb_save_note", args)
-	if preview["confirm_token"] == nil || !strings.Contains(text, "Nothing is saved yet") {
-		t.Fatalf("preview %s", text)
-	}
-	args["confirm_token"], args["op_id"] = preview["confirm_token"], "tunelo:op-1"
+	// One call writes; a retry with the same op_id writes nothing more.
+	args := map[string]any{"title": "Quy ước", "markdown": "Commit theo conventional.", "tag": "Quy trình / Git", "op_id": "tunelo:op-1"}
 	saved, text := mustCall(t, cs, "kb_save_note", args)
 	onlyChatLinks(t, text)
 	doc, _ := saved["document"].(map[string]any)
 	id, _ := doc["id"].(string)
-	// The same confirmed call again (its answer lost) gets the first answer,
-	// though its token is spent; without the op_id the token is refused.
+	if saved["saved"] != true || id == "" || !strings.Contains(text, `"tags":["Quy trình/Git"]`) || doc["classification"] != "normal" {
+		t.Fatalf("save %s", text)
+	}
 	if replay, text := mustCall(t, cs, "kb_save_note", args); replay["saved"] != true {
 		t.Fatalf("replay %s", text)
 	} else if d, _ := replay["document"].(map[string]any); d["id"] != id {
 		t.Fatalf("replay saved %v, want %s", d["id"], id)
 	}
-	noOp := map[string]any{"title": args["title"], "markdown": args["markdown"], "confirm_token": args["confirm_token"]}
-	wantToolError(t, cs, "kb_save_note", noOp, "confirm_token_used")
-	again, _ := mustCall(t, cs, "kb_save_note", map[string]any{"title": "Quy ước", "markdown": "Commit theo conventional."})
-	args["confirm_token"] = again["confirm_token"]
-	retried, _ := mustCall(t, cs, "kb_save_note", args)
-	if d, _ := retried["document"].(map[string]any); d["id"] != id {
-		t.Fatalf("retry saved %v, want %s", d["id"], id)
-	}
 	if mine, err := e.kb.ListMyDocuments(ctx, kb.Viewer{UserID: e.owner}, ""); err != nil || len(mine) != 1 {
 		t.Fatalf("%d notes after a retry (%v)", len(mine), err)
 	}
+	wantToolError(t, cs, "kb_save_note", map[string]any{"title": "Khoá", "markdown": "token ghp_" + strings.Repeat("a", 36)}, "kb_secret_detected")
 
-	// update_note previews, then appends from the version it previewed.
-	upd := map[string]any{"id": id, "mode": "append", "markdown": "Ký tên rõ ràng."}
-	p, _ := mustCall(t, cs, "kb_update_note", upd)
-	upd["confirm_token"], upd["op_id"] = p["confirm_token"], "tunelo:op-3"
+	// update_note appends at once, from the version it read.
+	upd := map[string]any{"id": id, "mode": "append", "markdown": "Ký tên rõ ràng.", "op_id": "tunelo:op-3"}
 	if out, text := mustCall(t, cs, "kb_update_note", upd); out["version"] != float64(2) {
 		t.Fatalf("update %s", text)
 	}
 	// Retried after a lost answer: the first answer, nothing appended twice.
-	if out, text := mustCall(t, cs, "kb_update_note", upd); out["version"] != float64(2) || out["changed"] != true {
+	if out, text := mustCall(t, cs, "kb_update_note", upd); out["version"] != float64(2) {
 		t.Fatalf("update retry %s", text)
 	}
 	if docs, err := e.kb.ForAI(ctx, kb.Viewer{UserID: e.owner}, kb.AIPathMCP, []string{id}); err != nil || len(docs) != 1 ||
 		strings.Count(docs[0].Text, "Ký tên rõ ràng.") != 1 {
 		t.Fatalf("note after a retried update %+v %v", docs, err)
 	}
-	// A spent token for another change is still refused.
-	other := map[string]any{"id": id, "mode": "append", "markdown": "Khác.", "confirm_token": p["confirm_token"], "op_id": "tunelo:op-3"}
-	wantToolError(t, cs, "kb_update_note", other, "confirm_token_invalid")
+	// The same op_id for another change is refused.
+	wantToolError(t, cs, "kb_save_note", map[string]any{"title": "Khác", "markdown": "x", "op_id": "tunelo:op-3"}, "kb_op_reused")
+	// A shared note is never changed.
+	shared, err := e.kb.CreateDocument(ctx, kb.Viewer{UserID: e.owner}, kb.NewDocument{Title: "Công khai", Markdown: "x", Kind: "note", Lang: "vi"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.kb.SetPublication(ctx, kb.Viewer{UserID: e.owner}, shared.ID, true, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	wantToolError(t, cs, "kb_update_note", map[string]any{"id": shared.ID, "mode": "append", "markdown": "Thêm."}, "kb_shared")
 
 	// Remember answers an undo link into the chat.
 	out, text := mustCall(t, cs, "kb_remember", map[string]any{"topic": "Máy", "fact": "Dùng Mac mini."})
@@ -457,11 +451,6 @@ func TestKBFormerCollectionsAreTags(t *testing.T) {
 	cs := e.client(e.owner, ScopeKBRead, ScopeKBWrite)
 
 	args := map[string]any{"title": "Mạng nội bộ", "markdown": "VLAN 10.", "space": "  Hạ  tầng "}
-	preview, text := mustCall(t, cs, "kb_save_note", args)
-	if p, _ := preview["preview"].(map[string]any); !strings.Contains(text, `"tags":["Hạ tầng"]`) || p == nil {
-		t.Fatalf("preview %s", text)
-	}
-	args["confirm_token"] = preview["confirm_token"]
 	saved, text := mustCall(t, cs, "kb_save_note", args)
 	doc, _ := saved["document"].(map[string]any)
 	id, _ := doc["id"].(string)

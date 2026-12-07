@@ -263,19 +263,12 @@ func (s *Service) searchDocuments(ctx context.Context, tx pgx.Tx, sc scope, req 
 	hits := []SearchHit{}
 	for rows.Next() {
 		var h SearchHit
-		var scope string
-		d := &h.Document
-		if err := rows.Scan(&d.ID, &d.OwnerID, &scope, &d.CollectionID, &d.Title, &d.Kind, &d.Lang,
-			&d.TranslationGroupID, &d.IsPublic, &d.Indexable, &d.HiddenFromAI, &d.AuthorName,
-			&d.SortOrder, &d.Version, &d.Tags, &d.CreatedAt, &d.UpdatedAt, &d.DeletedAt, &d.File,
-			&d.Origin, &d.OriginRef, &d.AIModel, &d.Confidence, &d.ReviewedAt, &h.Exact); err != nil {
+		d, err := scanDocument(rowWithExtra{rows, &h.Exact})
+		if err != nil {
 			rows.Close()
 			return nil, false, fmt.Errorf("kb: search: %w", err)
 		}
-		d.Scope = Scope(scope)
-		if d.Tags == nil {
-			d.Tags = []string{}
-		}
+		h.Document = d
 		hits = append(hits, h)
 	}
 	if err := rows.Err(); err != nil {

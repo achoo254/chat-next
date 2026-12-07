@@ -53,6 +53,10 @@ type Document struct {
 	AIModel    string     `json:"ai_model,omitempty"`
 	Confidence *float64   `json:"confidence,omitempty"`
 	ReviewedAt *time.Time `json:"reviewed_at,omitempty"`
+	// Classification is public, normal or confidential (classification.go);
+	// ClassificationBy is advisor or owner, "" while it is the default.
+	Classification   string `json:"classification"`
+	ClassificationBy string `json:"classification_by,omitempty"`
 }
 
 // documentColumns are the columns scanDocument reads, from the documents
@@ -68,7 +72,8 @@ const documentColumns = `d.id::text, d.owner_id, d.scope, COALESCE(d.collection_
 				FROM kb.extractions e WHERE e.file_id = f.id))
 		FROM (SELECT v.file_id FROM kb.versions v WHERE v.document_id = d.id ORDER BY v.version DESC LIMIT 1) lv
 		JOIN kb.files f ON f.id = lv.file_id AND f.state = 'ready'),
-	d.origin, COALESCE(d.origin_ref, ''), COALESCE(d.ai_model, ''), d.confidence::float8, d.reviewed_at`
+	d.origin, COALESCE(d.origin_ref, ''), COALESCE(d.ai_model, ''), d.confidence::float8, d.reviewed_at,
+	d.classification, COALESCE(d.classification_by, '')`
 
 func scanDocument(row pgx.Row) (Document, error) {
 	var d Document
@@ -76,7 +81,8 @@ func scanDocument(row pgx.Row) (Document, error) {
 	err := row.Scan(&d.ID, &d.OwnerID, &scope, &d.CollectionID, &d.Title, &d.Kind, &d.Lang,
 		&d.TranslationGroupID, &d.IsPublic, &d.Indexable, &d.HiddenFromAI, &d.AuthorName,
 		&d.SortOrder, &d.Version, &d.Tags, &d.CreatedAt, &d.UpdatedAt, &d.DeletedAt, &d.File,
-		&d.Origin, &d.OriginRef, &d.AIModel, &d.Confidence, &d.ReviewedAt)
+		&d.Origin, &d.OriginRef, &d.AIModel, &d.Confidence, &d.ReviewedAt,
+		&d.Classification, &d.ClassificationBy)
 	d.Scope = Scope(scope)
 	if d.Tags == nil {
 		d.Tags = []string{}

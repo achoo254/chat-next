@@ -412,8 +412,8 @@ func (s *Service) CreatedForAI(ctx context.Context, v Viewer, path AIPath, in Ne
 // EditedForAI returns what EditForAI answered v under opID, when that write
 // already completed on document id (done true). The edit's request is
 // built from the note as it was, which a retry no longer sees, so the
-// caller ties the retry to the first call itself (the MCP confirm token).
-// An opID used for anything else is ErrOpReused.
+// caller asks here before building it again. An opID used for anything
+// else is ErrOpReused.
 func (s *Service) EditedForAI(ctx context.Context, v Viewer, path AIPath, id, opID string) (Document, bool, error) {
 	id, ok := canonicalUUID(id)
 	if !ok || opID == "" {

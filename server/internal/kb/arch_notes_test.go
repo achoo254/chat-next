@@ -3,6 +3,7 @@ package kb
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -173,8 +174,10 @@ func TestSaveArchNotes(t *testing.T) {
 	}
 }
 
-// The machine reads back the AI-made notes to update them, and a note the owner edited is never
-// overwritten nor read back.
+// The machine reads back the notes to update them; the knowledge base is
+// managed by AI, so a note a person edited last is updated and read back
+// too. Topic tags join the pattern tag, and the Advisor's classification is
+// kept unless the owner chose one by hand.
 func TestArchNotesOwnerEditsAndCurrent(t *testing.T) {
 	ctx := context.Background()
 	f, pc, _ := archOpen(t)
@@ -182,9 +185,17 @@ func TestArchNotesOwnerEditsAndCurrent(t *testing.T) {
 	mac := f.machine(f.owner, "mac", 2)
 	a := archPattern("outbox-pattern", "Outbox", "## Vấn đề\n\nGhi DB và gửi sự kiện.\n\n## Nguồn\n\n- <https://blog.example.test/outbox>")
 	b := archPattern("saga-pattern", "Saga", "## Vấn đề\n\nGiao dịch nhiều dịch vụ.")
+	a.Tags = []string{"Kiến trúc / Sự kiện"}
+	a.Class = &AdvisorClass{Classification: ClassNormal, Meta: &ClassificationMeta{Verdict: VerdictConfident,
+		Probabilities: ClassProbabilities{Public: 0.2, Normal: 0.7, Confidential: 0.1}}}
 	res, err := f.svc.SaveArchNotes(ctx, me, pc, archNotesInput("2026-W49", a, b), "")
 	if err != nil {
 		t.Fatalf("save %+v %v", res, err)
+	}
+	got, err := f.svc.GetDocument(ctx, me, res.Notes[0].DocumentID)
+	if err != nil || !slices.Equal(got.Tags, []string{"Kiến trúc/Sự kiện", ArchPatternTag}) ||
+		got.Classification != ClassNormal || got.ClassificationBy != ClassifiedByAdvisor {
+		t.Fatalf("labels %+v %v", got.Document, err)
 	}
 	cur, err := f.svc.ArchNotesCurrent(ctx, me, pc)
 	if err != nil || len(cur) != 2 {
@@ -203,21 +214,26 @@ func TestArchNotesOwnerEditsAndCurrent(t *testing.T) {
 		t.Fatalf("another machine read: %v", err)
 	}
 
-	// The owner edits the outbox note: it is theirs from now on.
+	// The owner edits the outbox note and classifies it by hand.
 	if _, err := f.svc.EditDocument(ctx, me, res.Notes[0].DocumentID, Edit{BaseVersion: 1, Title: "Outbox của tôi", Markdown: "Ghi chú của tôi."}, ""); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := f.svc.SetClassification(ctx, me, res.Notes[0].DocumentID, ClassPublic, ""); err != nil {
+		t.Fatal(err)
+	}
+	if cur, err := f.svc.ArchNotesCurrent(ctx, me, pc); err != nil || len(cur) != 2 {
+		t.Fatalf("current after the edit %+v %v", cur, err)
+	}
 	a.Markdown += "\n\nThêm."
 	b.Markdown += "\n\nThêm."
+	a.Class = &AdvisorClass{Classification: ClassConfidential}
 	res2, err := f.svc.SaveArchNotes(ctx, me, pc, archNotesInput("2026-W50", a, b), "")
-	if err != nil || res2.Notes[0].Action != archNoteSkipped || res2.Notes[0].Reason != "edited_by_owner" || res2.Notes[1].Action != archNoteUpdated {
+	if err != nil || res2.Notes[0].Action != archNoteUpdated || res2.Notes[1].Action != archNoteUpdated {
 		t.Fatalf("after the owner's edit %+v %v", res2, err)
 	}
-	if d, _ := f.svc.GetDocument(ctx, me, res.Notes[0].DocumentID); d.Markdown != "Ghi chú của tôi." {
-		t.Fatalf("owner's text overwritten: %q", d.Markdown)
-	}
-	if cur, err := f.svc.ArchNotesCurrent(ctx, me, pc); err != nil || len(cur) != 1 || cur[0].Key != b.Key {
-		t.Fatalf("current after the edit %+v %v", cur, err)
+	d, _ := f.svc.GetDocument(ctx, me, res.Notes[0].DocumentID)
+	if !strings.Contains(d.Markdown, "Thêm.") || d.Version != 3 || d.Classification != ClassPublic || d.ClassificationBy != ClassifiedByOwner {
+		t.Fatalf("after the machine's update %+v %q", d.Document, d.Markdown)
 	}
 }
 

@@ -91,7 +91,7 @@ func (s *Service) restoreFromTrash(ctx context.Context, v Viewer, id, opID strin
 				return Document{}, err
 			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET deleted_at = NULL WHERE id = $1`, d.ID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE kb.documents SET deleted_at = NULL, trash_reason = NULL, trash_kept_id = NULL WHERE id = $1`, d.ID); err != nil {
 			return Document{}, fmt.Errorf("kb: restore document: %w", err)
 		}
 		return s.reload(ctx, tx, d.ID)
