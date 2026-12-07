@@ -66,14 +66,6 @@ func (c *confirmTokens) issue(subject, tool string, args any) (string, time.Time
 	return "v1." + exp + "." + n + "." + mac, expires, nil
 }
 
-// issuedFor reports whether token was issued for subject calling tool with
-// args, spent or expired alike: it names the call a preview confirmed, so a
-// retry of a write that already ran can be answered from its result.
-func (c *confirmTokens) issuedFor(token, subject, tool string, args any) bool {
-	_, _, err := c.verify(token, subject, tool, args)
-	return err == nil
-}
-
 // verify checks token's signature against the call and returns its
 // expiry and nonce fields.
 func (c *confirmTokens) verify(token, subject, tool string, args any) (exp, nonce string, err error) {
