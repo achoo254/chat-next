@@ -21,6 +21,10 @@ func (s *Service) NotifyIntelHot(ctx context.Context, owner int64, ids []int64) 
 		return err
 	}
 	v := kb.Viewer{UserID: owner}
+	ai, err := s.hasReader(ctx, v, false)
+	if err != nil {
+		return err
+	}
 	var msgs []outMsg
 	var causes [][]any
 	for _, id := range ids {
@@ -34,7 +38,7 @@ func (s *Service) NotifyIntelHot(ctx context.Context, owner int64, ids []int64) 
 		if it.Unreadable {
 			continue
 		}
-		text, markup := c.hotMessage(it)
+		text, markup := c.hotMessage(it, ai)
 		msgs = append(msgs, outMsg{text, markup})
 		causes = append(causes, []any{"hot", owner, it.ID, it.LastSeenAt.UnixNano()})
 	}

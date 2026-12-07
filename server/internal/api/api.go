@@ -364,10 +364,15 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if kbMeaning != nil {
 		kbSearches = kbMeaning
 	}
+	// The «Tình báo» bot's AI checks run on the owner's reader machine, which takes them as it asks (ADR 0044).
+	var intelTriage machineapi.IntelTriager
+	if intelBot != nil {
+		intelTriage = intelBot
+	}
 	machines, err := machineapi.New(machineapi.Config{
 		TenantID: cfg.TenantID, TenantDomain: cfg.TenantDomain, Resource: publicOrigin + "/mcp", AdmitNewUser: routes.AdmitSignup,
 		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc, Inbox: chatSvc, Replies: replies,
-		Metrics: metricsAnalyzer, KBSearches: kbSearches,
+		Metrics: metricsAnalyzer, KBSearches: kbSearches, IntelTriage: intelTriage,
 	},
 		st, idp, pushSvc, limiter, logger.With("component", "machineapi"))
 	if err != nil {
@@ -512,7 +517,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		loops = append(loops, func(ctx context.Context) { metricsSvc.RunSources(ctx, chatSvc, logger.With("component", "metrics")) })
 	}
 	if intelBot != nil {
-		loops = append(loops, intelBot.Run, intelBot.RunDigests)
+		loops = append(loops, intelBot.Run, intelBot.RunDigests, intelBot.RunTriageSweeper)
 	}
 	if kbSvc != nil {
 		kbLogger := logger.With("component", "kb")

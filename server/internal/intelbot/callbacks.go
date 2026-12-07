@@ -37,6 +37,7 @@ const (
 	verbMore           = "pg" // the next search results
 	verbSourcesPage    = "np" // another page of /nguon
 	verbAddSource      = "ad" // read the next message as a source to add
+	verbTriage         = "ai" // ask the reader machine to check an item (triage.go)
 )
 
 // tokenEntry is what a token stands for, for one owner.
@@ -186,6 +187,8 @@ func (s *Service) dispatch(ctx context.Context, p press) (string, error) {
 		return s.pressMore(ctx, p, arg)
 	case verbSourcesPage:
 		return s.pressSourcesPage(ctx, p, arg)
+	case verbTriage:
+		return s.pressTriage(ctx, p, arg)
 	case verbAddSource:
 		s.setPending(p.viewer.UserID, true)
 		_, err := s.send(ctx, p.cb.Message.Chat.ID, randomID("update", p.updateID), p.c.addSourceAsk, nil)

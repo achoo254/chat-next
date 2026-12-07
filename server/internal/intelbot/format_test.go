@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"app.local/server/internal/botapi/wire"
 	"app.local/server/internal/brand"
 	"app.local/server/internal/chat"
 	"app.local/server/internal/entities"
@@ -234,7 +235,7 @@ func TestCopies(t *testing.T) {
 			t.Fatalf("%s: incomplete copy", l)
 		}
 		text, markup := c.hotMessage(kb.IntelItem{ID: 3, Text: "Lỗ hổng ở https://x.example.com", Trust: kb.IntelSourced, ChatCount: 2,
-			CVEs: []string{"CVE-2026-0001"}, LinkHosts: []string{"x.example.com"}})
+			CVEs: []string{"CVE-2026-0001"}, LinkHosts: []string{"x.example.com"}}, false)
 		if !strings.HasPrefix(text, c.hotHead) || len(entities.Detect(text, nil, "", 10)) != 0 {
 			t.Fatalf("%s: hot %q", l, text)
 		}
@@ -243,12 +244,78 @@ func TestCopies(t *testing.T) {
 		}
 	}
 	vi := copies[locale.VI]
-	_, markup := vi.archMessage(kb.ArchItem{ID: 4, Title: "T", Summary: "S", PrimaryURL: "javascript:alert(1)", SourceIDs: []int64{7, 8}})
+	_, markup := vi.archMessage(kb.ArchItem{ID: 4, Title: "T", Summary: "S", PrimaryURL: "javascript:alert(1)", SourceIDs: []int64{7, 8}}, false)
 	if len(markup.InlineKeyboard) != 1 || len(markup.InlineKeyboard[0]) != 1 {
 		t.Fatalf("unsafe link or shared source got a button: %+v", markup)
 	}
-	_, markup = vi.archMessage(kb.ArchItem{ID: 4, Title: "T", Summary: "S", PrimaryURL: "https://x.test/a", SourceIDs: []int64{7}})
-	if len(markup.InlineKeyboard) != 2 || *markup.InlineKeyboard[0][1].URL != "https://x.test/a" || *markup.InlineKeyboard[1][0].CallbackData != "v1:so:7" {
+	_, markup = vi.archMessage(kb.ArchItem{ID: 4, Title: "T", Summary: "S", PrimaryURL: "https://x.test/a", SourceIDs: []int64{7}}, false)
+	if len(markup.InlineKeyboard) != 1 || *markup.InlineKeyboard[0][1].URL != "https://x.test/a" || *markup.InlineKeyboard[0][2].CallbackData != "v1:so:7" {
 		t.Fatalf("buttons %+v", markup)
+	}
+	// With the AI check, the four buttons of an item take two rows in every language.
+	for _, l := range []string{locale.VI, locale.EN, locale.ZhCN} {
+		c := copies[l]
+		_, markup = c.archMessage(kb.ArchItem{ID: 4, Title: "T", Summary: "S", PrimaryURL: "https://x.test/a", SourceIDs: []int64{7}}, true)
+		if n := len(markup.InlineKeyboard); n != 2 || *markup.InlineKeyboard[n-1][len(markup.InlineKeyboard[n-1])-1].CallbackData != "v1:ai:a:4" {
+			t.Fatalf("%s: arch buttons %+v", l, markup.InlineKeyboard)
+		}
+		_, markup = c.hotMessage(kb.IntelItem{ID: 3, Text: "x"}, true)
+		if len(markup.InlineKeyboard) != 1 || len(markup.InlineKeyboard[0]) != 2 {
+			t.Fatalf("%s: hot buttons %+v", l, markup.InlineKeyboard)
+		}
+		_, markup = c.settingsMessage(settings{hour: 8, archTop: 5, intelDigest: true, archDigest: true})
+		if len(markup.InlineKeyboard) != 3 {
+			t.Fatalf("%s: settings rows %+v", l, markup.InlineKeyboard)
+		}
+		for _, row := range markup.InlineKeyboard {
+			if len(row) != 2 {
+				t.Fatalf("%s: settings row %+v", l, row)
+			}
+		}
+	}
+}
+
+// Buttons share rows by the width of their labels: up to five short ones,
+// up to three others, never wider than a row; the order is kept.
+func TestPackRows(t *testing.T) {
+	buttons := func(labels ...string) []wire.InlineButton {
+		var out []wire.InlineButton
+		for _, l := range labels {
+			out = append(out, callbackButton(l, l))
+		}
+		return out
+	}
+	shape := func(rows [][]wire.InlineButton) string {
+		var parts []string
+		for _, r := range rows {
+			var labels []string
+			for _, b := range r {
+				labels = append(labels, b.Text)
+			}
+			parts = append(parts, strings.Join(labels, ","))
+		}
+		return strings.Join(parts, " | ")
+	}
+	for _, c := range []struct {
+		in   []wire.InlineButton
+		want string
+	}{
+		{nil, ""},
+		{buttons("✓ 1", "✓ 2", "✓ 3", "✓ 4", "✓ 5", "✓ 6", "✓ 7"), "✓ 1,✓ 2,✓ 3,✓ 4,✓ 5 | ✓ 6,✓ 7"},
+		// A long label after short ones ends their row once three are in it.
+		{buttons("✓ 1", "✓ 2", "✓ 3", "✓ 4", "✓ Đọc tất cả"), "✓ 1,✓ 2,✓ 3,✓ 4 | ✓ Đọc tất cả"},
+		{buttons("✓ 1", "✓ 2", "✓ Đọc tất cả"), "✓ 1,✓ 2,✓ Đọc tất cả"},
+		{buttons("✓ Đọc", "↗ Gốc", "🔇 Tắt nguồn", "🤖 Đối chiếu"), "✓ Đọc,↗ Gốc,🔇 Tắt nguồn | 🤖 Đối chiếu"},
+		// Too wide together, each takes its own row.
+		{buttons(strings.Repeat("a", 30), strings.Repeat("b", 30)), strings.Repeat("a", 30) + " | " + strings.Repeat("b", 30)},
+		// CJK counts twice.
+		{buttons("一二三四五六七八九十一二三四五", "一二三四五六七八九十"), "一二三四五六七八九十一二三四五 | 一二三四五六七八九十"},
+	} {
+		if got := shape(packRows(c.in)); got != c.want {
+			t.Fatalf("packRows = %q, want %q", got, c.want)
+		}
+	}
+	if keyboard(nil, []wire.InlineButton{}) != nil {
+		t.Fatal("a keyboard without buttons")
 	}
 }

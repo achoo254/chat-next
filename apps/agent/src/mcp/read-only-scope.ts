@@ -29,6 +29,16 @@ export const METRICS_READ_ONLY_TOOLS: Readonly<Partial<Record<GroupName, readonl
 	chat: ["metrics_boards", "metrics_series", "metrics_alerts", "metrics_suggestions"],
 };
 
+/**
+ * The tools of the «Tình báo» bot's AI check (intel-triage/): the chat's
+ * message search only, to see whether the owner's chats already mention
+ * what a news item names. The item and the machine's dependency names come
+ * in the prompt; no file, no write tool.
+ */
+export const INTEL_TRIAGE_READ_ONLY_TOOLS: Readonly<Partial<Record<GroupName, readonly string[]>>> = {
+	chat: ["search_messages"],
+};
+
 /** What a read-only ticket may call, and whether its results are kept for the run to check. */
 export interface ReadOnlyScope {
 	tools: Readonly<Partial<Record<GroupName, readonly string[]>>>;
@@ -44,6 +54,8 @@ export const READ_ONLY_MAX_CALLS = 8;
 export const REPLY_SCOPE: ReadOnlyScope = { tools: READ_ONLY_APP_TOOLS, maxCalls: READ_ONLY_MAX_CALLS, keepResults: false };
 /** A metric board analysis's scope: its results are kept, as every number it writes is checked against them. */
 export const METRICS_SCOPE: ReadOnlyScope = { tools: METRICS_READ_ONLY_TOOLS, maxCalls: READ_ONLY_MAX_CALLS, keepResults: true };
+/** An AI check of a news item's scope. */
+export const INTEL_TRIAGE_SCOPE: ReadOnlyScope = { tools: INTEL_TRIAGE_READ_ONLY_TOOLS, maxCalls: READ_ONLY_MAX_CALLS, keepResults: false };
 /** Characters of one result an AI turn reads; the rest is cut with a note. */
 export const READ_ONLY_RESULT_MAX_CHARS = 16 * 1024;
 

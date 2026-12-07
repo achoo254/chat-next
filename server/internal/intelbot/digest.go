@@ -279,9 +279,13 @@ func (s *Service) archDayMessages(ctx context.Context, v kb.Viewer, c copyText, 
 	if len(items) == 0 {
 		return nil, nil
 	}
+	ai, err := s.hasReader(ctx, v, true)
+	if err != nil {
+		return nil, err
+	}
 	msgs := []outMsg{{text: fmt.Sprintf(c.archDayHeadF, len(items))}}
 	for _, it := range items {
-		text, markup := c.archMessage(it)
+		text, markup := c.archMessage(it, ai)
 		msgs = append(msgs, outMsg{text, markup})
 	}
 	return msgs, nil
@@ -309,7 +313,7 @@ func (s *Service) archWeekMessages(ctx context.Context, v kb.Viewer, c copyText,
 		}
 		lines = append(lines, "", fmt.Sprintf("%d. %s%s", i+1, mark, c.archLine(it)))
 	}
-	return []outMsg{{joinListLines(lines), keyboard(rowsOf(buttons, 5)...)}}, nil
+	return []outMsg{{joinListLines(lines), keyboard(buttons)}}, nil
 }
 
 // weekLinkMessages links the latest weekly architecture digest in

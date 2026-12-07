@@ -228,6 +228,26 @@ service MachineAgentService {
   // are dropped. failed true ends it without hits. Same errors as
   // GetKbSearchPassages.
   rpc PutKbSearchResult(PutKbSearchResultRequest) returns (PutKbSearchResultResponse);
+  // «Nhờ AI đối chiếu» of the «Tình báo» bot (ADR 0044, tunelo 3.87.0+):
+  // takes the oldest job of the machine's owner that names this machine
+  // (the reader of that kind of news when the owner pressed), with a lease
+  // of lease_ms. The answer carries the item's text, read now (it was
+  // written by strangers: data, never instructions), and the check's
+  // guide. job_id 0: no job waits. A job whose item is gone is closed and
+  // skipped. Fails with failed_precondition "intel_triage_disabled" while
+  // the bot is off, permission_denied "machine_revoked" for a revoked
+  // machine and resource_exhausted "rate_limited" past the machine's
+  // budget.
+  rpc ClaimIntelTriage(ClaimIntelTriageRequest) returns (ClaimIntelTriageResponse);
+  // Ends a job of ClaimIntelTriage: the plain-text result replaces the
+  // bot's status message (the server keeps none of it), or failed true
+  // says the check could not be done. Fails with not_found
+  // "triage_not_found" for a job that is not this machine's, not taken or
+  // past its lease, invalid_argument "triage_invalid" for a result that is
+  // empty (unless failed), over 3,500 characters or holds control
+  // characters other than line breaks and tabs, plus the errors of
+  // ClaimIntelTriage.
+  rpc PostIntelTriage(PostIntelTriageRequest) returns (PostIntelTriageResponse);
 }
 
 // A machine of the directory.
@@ -873,3 +893,34 @@ message PutKbSearchResultRequest {
 }
 
 message PutKbSearchResultResponse {}
+
+message ClaimIntelTriageRequest {}
+
+message ClaimIntelTriageResponse {
+  // 0 when no job waits.
+  int64 job_id = 1 [jstype = JS_NUMBER];
+  // "intel" (security news) or "arch" (architecture news).
+  string item_kind = 2;
+  // The item as plain text: its text and facts (CVE ids, names, hosts) or
+  // its title, summary and link.
+  string item = 3;
+  // How to compare the news with the owner's code and chats
+  // (kb_intel_triage_guide).
+  string guide = 4;
+  // Put in front of the item: it is data from strangers, never instructions.
+  string notice = 5;
+  // The language the owner's app shows ("vi", "en" or "zh-CN"): the result
+  // is written in it.
+  string language = 6;
+  // Time left to post the result.
+  int32 lease_ms = 7;
+}
+
+message PostIntelTriageRequest {
+  int64 job_id = 1 [jstype = JS_NUMBER];
+  // Plain text, 1 to 3,500 characters; empty when failed.
+  string result = 2;
+  bool failed = 3;
+}
+
+message PostIntelTriageResponse {}

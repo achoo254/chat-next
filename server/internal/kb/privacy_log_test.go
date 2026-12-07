@@ -407,6 +407,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"GetArchItem":           "read",
 		"NewsOwners":            "read",
 		"IsNewsOwner":           "read",
+		"NewsReader":            "read",
 		"MarkArchItemsRead":     "the owner's own read marks; nobody's access changes",
 		"CountArchUnread":       "read",
 		"ArchItemsRecent":       "read",

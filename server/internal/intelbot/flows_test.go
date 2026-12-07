@@ -147,8 +147,10 @@ func TestDailyDigests(t *testing.T) {
 	if msgs[1].GetText() != "🏗 Kiến trúc hôm nay · 2 tin" || !strings.Contains(msgs[2].GetText(), "Mẫu A") {
 		t.Fatalf("architecture %q / %q", msgs[1].GetText(), msgs[2].GetText())
 	}
-	if got := buttonData(msgs[2]); len(got) != 3 || !strings.HasPrefix(got[0], "v1:ra:") ||
-		got[1] != "url:https://blog.example.test/arch-item-0001" || got[2] != fmt.Sprintf("v1:so:%d", source) {
+	// The reader machine is chosen, so the AI check is offered too.
+	if got := buttonData(msgs[2]); len(got) != 4 || !strings.HasPrefix(got[0], "v1:ra:") ||
+		got[1] != "url:https://blog.example.test/arch-item-0001" || got[2] != fmt.Sprintf("v1:so:%d", source) ||
+		got[3] != "v1:ai:a:"+strings.TrimPrefix(got[0], "v1:ra:") {
 		t.Fatalf("architecture buttons %v", got)
 	}
 	once()

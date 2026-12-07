@@ -74,8 +74,7 @@ func (s *Service) intelSourcesPage(ctx context.Context, v kb.Viewer, c copyText,
 	if pages > 1 {
 		lines = append(lines, "", fmt.Sprintf(c.pageF, page+1, pages))
 	}
-	rows := append(rowsOf(buttons, 5), c.pager(sourcesIntel, page, pages))
-	return joinListLines(lines), keyboard(rows...), nil
+	return joinListLines(lines), keyboard(append(buttons, c.pager(sourcesIntel, page, pages)...)), nil
 }
 
 // archSourcesPage is one page of the architecture sources being read.
@@ -109,8 +108,8 @@ func (s *Service) archSourcesPage(ctx context.Context, v kb.Viewer, c copyText, 
 	if pages > 1 {
 		lines = append(lines, "", fmt.Sprintf(c.pageF, page+1, pages))
 	}
-	rows := append(rowsOf(buttons, 5), c.pager(sourcesArch, page, pages), add)
-	return joinListLines(lines), keyboard(rows...), nil
+	buttons = append(append(buttons, c.pager(sourcesArch, page, pages)...), add...)
+	return joinListLines(lines), keyboard(buttons), nil
 }
 
 // sourceName is a source's title, or its reference when it has none.

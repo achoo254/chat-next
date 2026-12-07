@@ -142,30 +142,72 @@ func urlButton(text, link string) wire.InlineButton {
 	return wire.InlineButton{Text: text, URL: &link}
 }
 
-// keyboard is an inline keyboard of the rows that have buttons; nil when
-// none has.
-func keyboard(rows ...[]wire.InlineButton) *wire.ReplyMarkup {
-	var kept [][]wire.InlineButton
-	for _, r := range rows {
-		if len(r) > 0 {
-			kept = append(kept, r)
-		}
+// Inline keyboards use the width of the chat: buttons share rows, filled
+// in order by the width of their labels.
+const (
+	// rowWidthMax bounds the width of a row: its labels plus buttonPad
+	// for each button.
+	rowWidthMax = 36
+	buttonPad   = 2
+	// A row of short labels ("✓ 3", "🔇 12") takes up to shortPerRow
+	// buttons; any other row up to normalPerRow.
+	shortLabelMax = 4
+	shortPerRow   = 5
+	normalPerRow  = 3
+)
+
+// keyboard is an inline keyboard of groups of buttons, each group packed
+// into rows of its own (packRows); nil when no group has a button.
+func keyboard(groups ...[]wire.InlineButton) *wire.ReplyMarkup {
+	var rows [][]wire.InlineButton
+	for _, g := range groups {
+		rows = append(rows, packRows(g)...)
 	}
-	if len(kept) == 0 {
+	if len(rows) == 0 {
 		return nil
 	}
-	return &wire.ReplyMarkup{InlineKeyboard: kept}
+	return &wire.ReplyMarkup{InlineKeyboard: rows}
 }
 
-// rowsOf lays buttons out perRow a row.
-func rowsOf(buttons []wire.InlineButton, perRow int) [][]wire.InlineButton {
+// packRows lays buttons out in order, as many a row as fit: the labels'
+// width with buttonPad each at most rowWidthMax, and at most shortPerRow
+// buttons when every label of the row is short, normalPerRow otherwise.
+func packRows(buttons []wire.InlineButton) [][]wire.InlineButton {
 	var rows [][]wire.InlineButton
-	for len(buttons) > 0 {
-		n := min(perRow, len(buttons))
-		rows = append(rows, buttons[:n])
-		buttons = buttons[n:]
+	var row []wire.InlineButton
+	width, allShort := 0, true
+	for _, b := range buttons {
+		w := labelWidth(b.Text)
+		short := allShort && w <= shortLabelMax
+		limit := normalPerRow
+		if short {
+			limit = shortPerRow
+		}
+		if len(row) > 0 && (len(row) >= limit || width+w+buttonPad > rowWidthMax) {
+			rows = append(rows, row)
+			row, width, short = nil, 0, w <= shortLabelMax
+		}
+		row = append(row, b)
+		width += w + buttonPad
+		allShort = short
+	}
+	if len(row) > 0 {
+		rows = append(rows, row)
 	}
 	return rows
+}
+
+// labelWidth is how wide a label shows: CJK and full-width characters
+// count twice.
+func labelWidth(label string) int {
+	n := 0
+	for _, r := range label {
+		n++
+		if unicode.Is(unicode.Han, r) || (r >= 0x3000 && r <= 0x303f) || (r >= 0xff00 && r <= 0xffef) {
+			n++
+		}
+	}
+	return n
 }
 
 // intelMeta is the line of facts under a security item: groups, trust and,
@@ -188,8 +230,9 @@ func (c copyText) intelText(it kb.IntelItem, maxRunes int) string {
 	return clean(it.Text, maxRunes)
 }
 
-// hotMessage is the message of one hot security item.
-func (c copyText) hotMessage(it kb.IntelItem) (string, *wire.ReplyMarkup) {
+// hotMessage is the message of one hot security item; ai adds the button
+// asking the owner's reader machine to check it.
+func (c copyText) hotMessage(it kb.IntelItem, ai bool) (string, *wire.ReplyMarkup) {
 	var cves, hosts string
 	if len(it.CVEs) > 0 {
 		cves = fmt.Sprintf(c.cvesF, clean(strings.Join(it.CVEs[:min(len(it.CVEs), cvesShown)], ", "), 200))
@@ -198,7 +241,11 @@ func (c copyText) hotMessage(it kb.IntelItem) (string, *wire.ReplyMarkup) {
 		hosts = fmt.Sprintf(c.hostsF, clean(strings.Join(it.LinkHosts[:min(len(it.LinkHosts), hostsShown)], ", "), 300))
 	}
 	text := paragraphs(c.hotHead, c.intelText(it, hotTextMax), joinLines(c.intelMeta(it), cves, hosts))
-	return text, keyboard([]wire.InlineButton{callbackButton(c.btnRead, dataIntelRead(it.ID))})
+	row := []wire.InlineButton{callbackButton(c.btnRead, dataIntelRead(it.ID))}
+	if ai {
+		row = append(row, callbackButton(c.btnAI, dataTriage(triageIntel, it.ID)))
+	}
+	return text, keyboard(row)
 }
 
 // intelListMessage is a numbered list of security items with a read
@@ -223,11 +270,10 @@ func (c copyText) intelListMessage(head string, items []kb.IntelItem, readAllDat
 			unread = append(unread, it.ID)
 		}
 	}
-	rows := rowsOf(buttons, 5)
 	if len(unread) > 1 {
-		rows = append(rows, []wire.InlineButton{callbackButton(c.btnReadAll, readAllData(unread))})
+		buttons = append(buttons, callbackButton(c.btnReadAll, readAllData(unread)))
 	}
-	return joinListLines(lines), keyboard(rows...)
+	return joinListLines(lines), keyboard(buttons)
 }
 
 // paragraphs joins the non-empty parts with a blank line and cuts the
@@ -248,9 +294,9 @@ func joinListLines(lines []string) string {
 }
 
 // archMessage is the message of one architecture item: read, the original
-// article (http or https only) and, when one source brought it, turning
-// that source off.
-func (c copyText) archMessage(it kb.ArchItem) (string, *wire.ReplyMarkup) {
+// article (http or https only), when one source brought it, turning that
+// source off, and with ai asking the owner's reader machine to check it.
+func (c copyText) archMessage(it kb.ArchItem, ai bool) (string, *wire.ReplyMarkup) {
 	title, summary := c.unreadable, ""
 	if !it.Unreadable {
 		title, summary = clean(it.Title, 200), clean(it.Summary, archSummaryMax)
@@ -268,11 +314,13 @@ func (c copyText) archMessage(it kb.ArchItem) (string, *wire.ReplyMarkup) {
 	if link := webURL(it.PrimaryURL); link != "" {
 		row = append(row, urlButton(c.btnOriginal, link))
 	}
-	var mute []wire.InlineButton
 	if len(it.SourceIDs) == 1 {
-		mute = append(mute, callbackButton(c.btnMute, dataSourceOff(it.SourceIDs[0])))
+		row = append(row, callbackButton(c.btnMute, dataSourceOff(it.SourceIDs[0])))
 	}
-	return text, keyboard(row, mute)
+	if ai {
+		row = append(row, callbackButton(c.btnAI, dataTriage(triageArch, it.ID)))
+	}
+	return text, keyboard(row)
 }
 
 // archLine is one architecture item in a search result.

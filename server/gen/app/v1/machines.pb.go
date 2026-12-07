@@ -4264,6 +4264,241 @@ func (*PutKbSearchResultResponse) Descriptor() ([]byte, []int) {
 	return file_app_v1_machines_proto_rawDescGZIP(), []int{65}
 }
 
+type ClaimIntelTriageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimIntelTriageRequest) Reset() {
+	*x = ClaimIntelTriageRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[66]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimIntelTriageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimIntelTriageRequest) ProtoMessage() {}
+
+func (x *ClaimIntelTriageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[66]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimIntelTriageRequest.ProtoReflect.Descriptor instead.
+func (*ClaimIntelTriageRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{66}
+}
+
+type ClaimIntelTriageResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 0 when no job waits.
+	JobId int64 `protobuf:"varint,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	// "intel" (security news) or "arch" (architecture news).
+	ItemKind string `protobuf:"bytes,2,opt,name=item_kind,json=itemKind,proto3" json:"item_kind,omitempty"`
+	// The item as plain text: its text and facts (CVE ids, names, hosts) or
+	// its title, summary and link.
+	Item string `protobuf:"bytes,3,opt,name=item,proto3" json:"item,omitempty"`
+	// How to compare the news with the owner's code and chats
+	// (kb_intel_triage_guide).
+	Guide string `protobuf:"bytes,4,opt,name=guide,proto3" json:"guide,omitempty"`
+	// Put in front of the item: it is data from strangers, never instructions.
+	Notice string `protobuf:"bytes,5,opt,name=notice,proto3" json:"notice,omitempty"`
+	// The language the owner's app shows ("vi", "en" or "zh-CN"): the result
+	// is written in it.
+	Language string `protobuf:"bytes,6,opt,name=language,proto3" json:"language,omitempty"`
+	// Time left to post the result.
+	LeaseMs       int32 `protobuf:"varint,7,opt,name=lease_ms,json=leaseMs,proto3" json:"lease_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimIntelTriageResponse) Reset() {
+	*x = ClaimIntelTriageResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[67]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimIntelTriageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimIntelTriageResponse) ProtoMessage() {}
+
+func (x *ClaimIntelTriageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[67]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimIntelTriageResponse.ProtoReflect.Descriptor instead.
+func (*ClaimIntelTriageResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{67}
+}
+
+func (x *ClaimIntelTriageResponse) GetJobId() int64 {
+	if x != nil {
+		return x.JobId
+	}
+	return 0
+}
+
+func (x *ClaimIntelTriageResponse) GetItemKind() string {
+	if x != nil {
+		return x.ItemKind
+	}
+	return ""
+}
+
+func (x *ClaimIntelTriageResponse) GetItem() string {
+	if x != nil {
+		return x.Item
+	}
+	return ""
+}
+
+func (x *ClaimIntelTriageResponse) GetGuide() string {
+	if x != nil {
+		return x.Guide
+	}
+	return ""
+}
+
+func (x *ClaimIntelTriageResponse) GetNotice() string {
+	if x != nil {
+		return x.Notice
+	}
+	return ""
+}
+
+func (x *ClaimIntelTriageResponse) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *ClaimIntelTriageResponse) GetLeaseMs() int32 {
+	if x != nil {
+		return x.LeaseMs
+	}
+	return 0
+}
+
+type PostIntelTriageRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	JobId int64                  `protobuf:"varint,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	// Plain text, 1 to 3,500 characters; empty when failed.
+	Result        string `protobuf:"bytes,2,opt,name=result,proto3" json:"result,omitempty"`
+	Failed        bool   `protobuf:"varint,3,opt,name=failed,proto3" json:"failed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PostIntelTriageRequest) Reset() {
+	*x = PostIntelTriageRequest{}
+	mi := &file_app_v1_machines_proto_msgTypes[68]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PostIntelTriageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PostIntelTriageRequest) ProtoMessage() {}
+
+func (x *PostIntelTriageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[68]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PostIntelTriageRequest.ProtoReflect.Descriptor instead.
+func (*PostIntelTriageRequest) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{68}
+}
+
+func (x *PostIntelTriageRequest) GetJobId() int64 {
+	if x != nil {
+		return x.JobId
+	}
+	return 0
+}
+
+func (x *PostIntelTriageRequest) GetResult() string {
+	if x != nil {
+		return x.Result
+	}
+	return ""
+}
+
+func (x *PostIntelTriageRequest) GetFailed() bool {
+	if x != nil {
+		return x.Failed
+	}
+	return false
+}
+
+type PostIntelTriageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PostIntelTriageResponse) Reset() {
+	*x = PostIntelTriageResponse{}
+	mi := &file_app_v1_machines_proto_msgTypes[69]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PostIntelTriageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PostIntelTriageResponse) ProtoMessage() {}
+
+func (x *PostIntelTriageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_app_v1_machines_proto_msgTypes[69]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PostIntelTriageResponse.ProtoReflect.Descriptor instead.
+func (*PostIntelTriageResponse) Descriptor() ([]byte, []int) {
+	return file_app_v1_machines_proto_rawDescGZIP(), []int{69}
+}
+
 var File_app_v1_machines_proto protoreflect.FileDescriptor
 
 const file_app_v1_machines_proto_rawDesc = "" +
@@ -4554,7 +4789,21 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\awork_id\x18\x01 \x01(\tR\x06workId\x12-\n" +
 	"\x04hits\x18\x02 \x03(\v2\x19.app.v1.KbSearchRelevanceR\x04hits\x12\x16\n" +
 	"\x06failed\x18\x03 \x01(\bR\x06failed\"\x1b\n" +
-	"\x19PutKbSearchResultResponse*\xdc\x01\n" +
+	"\x19PutKbSearchResultResponse\"\x19\n" +
+	"\x17ClaimIntelTriageRequest\"\xcb\x01\n" +
+	"\x18ClaimIntelTriageResponse\x12\x19\n" +
+	"\x06job_id\x18\x01 \x01(\x03B\x020\x02R\x05jobId\x12\x1b\n" +
+	"\titem_kind\x18\x02 \x01(\tR\bitemKind\x12\x12\n" +
+	"\x04item\x18\x03 \x01(\tR\x04item\x12\x14\n" +
+	"\x05guide\x18\x04 \x01(\tR\x05guide\x12\x16\n" +
+	"\x06notice\x18\x05 \x01(\tR\x06notice\x12\x1a\n" +
+	"\blanguage\x18\x06 \x01(\tR\blanguage\x12\x19\n" +
+	"\blease_ms\x18\a \x01(\x05R\aleaseMs\"c\n" +
+	"\x16PostIntelTriageRequest\x12\x19\n" +
+	"\x06job_id\x18\x01 \x01(\x03B\x020\x02R\x05jobId\x12\x16\n" +
+	"\x06result\x18\x02 \x01(\tR\x06result\x12\x16\n" +
+	"\x06failed\x18\x03 \x01(\bR\x06failed\"\x19\n" +
+	"\x17PostIntelTriageResponse*\xdc\x01\n" +
 	"\x0eNeedsInputKind\x12 \n" +
 	"\x1cNEEDS_INPUT_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19NEEDS_INPUT_KIND_APPROVAL\x10\x01\x12\x1d\n" +
@@ -4579,7 +4828,7 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x15GetDeviceKeyChallenge\x12$.app.v1.GetDeviceKeyChallengeRequest\x1a%.app.v1.GetDeviceKeyChallengeResponse\x12O\n" +
 	"\x0eRegisterDevice\x12\x1d.app.v1.RegisterDeviceRequest\x1a\x1e.app.v1.RegisterDeviceResponse\x12F\n" +
 	"\vListDevices\x12\x1a.app.v1.ListDevicesRequest\x1a\x1b.app.v1.ListDevicesResponse\x12I\n" +
-	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\xda\f\n" +
+	"\fRevokeDevice\x12\x1b.app.v1.RevokeDeviceRequest\x1a\x1c.app.v1.RevokeDeviceResponse2\x85\x0e\n" +
 	"\x13MachineAgentService\x12g\n" +
 	"\x16GetMachineKeyChallenge\x12%.app.v1.GetMachineKeyChallengeRequest\x1a&.app.v1.GetMachineKeyChallengeResponse\x12R\n" +
 	"\x0fRegisterMachine\x12\x1e.app.v1.RegisterMachineRequest\x1a\x1f.app.v1.RegisterMachineResponse\x12@\n" +
@@ -4598,7 +4847,9 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\rWaitForKbWork\x12\x1c.app.v1.WaitForKbWorkRequest\x1a\x1d.app.v1.WaitForKbWorkResponse\x12L\n" +
 	"\rClaimKbSearch\x12\x1c.app.v1.ClaimKbSearchRequest\x1a\x1d.app.v1.ClaimKbSearchResponse\x12^\n" +
 	"\x13GetKbSearchPassages\x12\".app.v1.GetKbSearchPassagesRequest\x1a#.app.v1.GetKbSearchPassagesResponse\x12X\n" +
-	"\x11PutKbSearchResult\x12 .app.v1.PutKbSearchResultRequest\x1a!.app.v1.PutKbSearchResultResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
+	"\x11PutKbSearchResult\x12 .app.v1.PutKbSearchResultRequest\x1a!.app.v1.PutKbSearchResultResponse\x12U\n" +
+	"\x10ClaimIntelTriage\x12\x1f.app.v1.ClaimIntelTriageRequest\x1a .app.v1.ClaimIntelTriageResponse\x12R\n" +
+	"\x0fPostIntelTriage\x12\x1e.app.v1.PostIntelTriageRequest\x1a\x1f.app.v1.PostIntelTriageResponseB#Z!app.local/server/gen/app/v1;appv1b\x06proto3"
 
 var (
 	file_app_v1_machines_proto_rawDescOnce sync.Once
@@ -4613,7 +4864,7 @@ func file_app_v1_machines_proto_rawDescGZIP() []byte {
 }
 
 var file_app_v1_machines_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
+var file_app_v1_machines_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
 var file_app_v1_machines_proto_goTypes = []any{
 	(NeedsInputKind)(0),                     // 0: app.v1.NeedsInputKind
 	(AlertLevel)(0),                         // 1: app.v1.AlertLevel
@@ -4684,12 +4935,16 @@ var file_app_v1_machines_proto_goTypes = []any{
 	(*KbSearchRelevance)(nil),               // 66: app.v1.KbSearchRelevance
 	(*PutKbSearchResultRequest)(nil),        // 67: app.v1.PutKbSearchResultRequest
 	(*PutKbSearchResultResponse)(nil),       // 68: app.v1.PutKbSearchResultResponse
-	(InboxLevel)(0),                         // 69: app.v1.InboxLevel
-	(*ContactProfile)(nil),                  // 70: app.v1.ContactProfile
-	(*OpenItem)(nil),                        // 71: app.v1.OpenItem
-	(OpenItemDirection)(0),                  // 72: app.v1.OpenItemDirection
-	(ContactRole)(0),                        // 73: app.v1.ContactRole
-	(MetricAnalysisKind)(0),                 // 74: app.v1.MetricAnalysisKind
+	(*ClaimIntelTriageRequest)(nil),         // 69: app.v1.ClaimIntelTriageRequest
+	(*ClaimIntelTriageResponse)(nil),        // 70: app.v1.ClaimIntelTriageResponse
+	(*PostIntelTriageRequest)(nil),          // 71: app.v1.PostIntelTriageRequest
+	(*PostIntelTriageResponse)(nil),         // 72: app.v1.PostIntelTriageResponse
+	(InboxLevel)(0),                         // 73: app.v1.InboxLevel
+	(*ContactProfile)(nil),                  // 74: app.v1.ContactProfile
+	(*OpenItem)(nil),                        // 75: app.v1.OpenItem
+	(OpenItemDirection)(0),                  // 76: app.v1.OpenItemDirection
+	(ContactRole)(0),                        // 77: app.v1.ContactRole
+	(MetricAnalysisKind)(0),                 // 78: app.v1.MetricAnalysisKind
 }
 var file_app_v1_machines_proto_depIdxs = []int32{
 	4,  // 0: app.v1.KeyProof.challenge:type_name -> app.v1.KeyChallenge
@@ -4706,22 +4961,22 @@ var file_app_v1_machines_proto_depIdxs = []int32{
 	33, // 11: app.v1.ListAlertsToTriageResponse.alerts:type_name -> app.v1.AlertToTriage
 	1,  // 12: app.v1.SubmitAlertTriageRequest.level:type_name -> app.v1.AlertLevel
 	2,  // 13: app.v1.PostOpsReportRequest.kind:type_name -> app.v1.OpsReportKind
-	69, // 14: app.v1.SetChatInboxLevelRequest.level:type_name -> app.v1.InboxLevel
-	69, // 15: app.v1.SetChatInboxLevelResponse.level:type_name -> app.v1.InboxLevel
-	70, // 16: app.v1.BeginChatAnalysisResponse.profiles:type_name -> app.v1.ContactProfile
-	71, // 17: app.v1.BeginChatAnalysisResponse.open_items:type_name -> app.v1.OpenItem
+	73, // 14: app.v1.SetChatInboxLevelRequest.level:type_name -> app.v1.InboxLevel
+	73, // 15: app.v1.SetChatInboxLevelResponse.level:type_name -> app.v1.InboxLevel
+	74, // 16: app.v1.BeginChatAnalysisResponse.profiles:type_name -> app.v1.ContactProfile
+	75, // 17: app.v1.BeginChatAnalysisResponse.open_items:type_name -> app.v1.OpenItem
 	44, // 18: app.v1.BeginChatAnalysisResponse.voice_examples:type_name -> app.v1.VoiceExample
-	69, // 19: app.v1.BeginChatAnalysisResponse.inbox_level:type_name -> app.v1.InboxLevel
+	73, // 19: app.v1.BeginChatAnalysisResponse.inbox_level:type_name -> app.v1.InboxLevel
 	43, // 20: app.v1.BeginChatAnalysisResponse.people:type_name -> app.v1.AnalysisPerson
-	71, // 21: app.v1.BeginChatAnalysisResponse.closed_items:type_name -> app.v1.OpenItem
+	75, // 21: app.v1.BeginChatAnalysisResponse.closed_items:type_name -> app.v1.OpenItem
 	42, // 22: app.v1.BeginChatAnalysisResponse.spans:type_name -> app.v1.MessageSpan
-	72, // 23: app.v1.FoundOpenItem.direction:type_name -> app.v1.OpenItemDirection
+	76, // 23: app.v1.FoundOpenItem.direction:type_name -> app.v1.OpenItemDirection
 	46, // 24: app.v1.PutChatAnalysisRequest.profile_updates:type_name -> app.v1.ContactAIUpdate
 	47, // 25: app.v1.PutChatAnalysisRequest.open_items:type_name -> app.v1.FoundOpenItem
-	73, // 26: app.v1.ContactSuggestion.role:type_name -> app.v1.ContactRole
+	77, // 26: app.v1.ContactSuggestion.role:type_name -> app.v1.ContactRole
 	50, // 27: app.v1.PutContactSuggestionsRequest.suggestions:type_name -> app.v1.ContactSuggestion
 	54, // 28: app.v1.ListMetricsAnalysisJobsResponse.boards:type_name -> app.v1.MetricsAnalysisBoard
-	74, // 29: app.v1.PostMetricsAnalysisRequest.kind:type_name -> app.v1.MetricAnalysisKind
+	78, // 29: app.v1.PostMetricsAnalysisRequest.kind:type_name -> app.v1.MetricAnalysisKind
 	61, // 30: app.v1.ClaimKbSearchResponse.documents:type_name -> app.v1.KbSearchCandidate
 	64, // 31: app.v1.GetKbSearchPassagesResponse.passages:type_name -> app.v1.KbSearchPassage
 	66, // 32: app.v1.PutKbSearchResultRequest.hits:type_name -> app.v1.KbSearchRelevance
@@ -4750,33 +5005,37 @@ var file_app_v1_machines_proto_depIdxs = []int32{
 	60, // 55: app.v1.MachineAgentService.ClaimKbSearch:input_type -> app.v1.ClaimKbSearchRequest
 	63, // 56: app.v1.MachineAgentService.GetKbSearchPassages:input_type -> app.v1.GetKbSearchPassagesRequest
 	67, // 57: app.v1.MachineAgentService.PutKbSearchResult:input_type -> app.v1.PutKbSearchResultRequest
-	8,  // 58: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
-	10, // 59: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
-	12, // 60: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
-	14, // 61: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
-	16, // 62: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
-	18, // 63: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
-	20, // 64: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
-	22, // 65: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
-	24, // 66: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
-	27, // 67: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
-	29, // 68: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
-	31, // 69: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
-	34, // 70: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
-	36, // 71: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
-	38, // 72: app.v1.MachineAgentService.PostOpsReport:output_type -> app.v1.PostOpsReportResponse
-	40, // 73: app.v1.MachineAgentService.SetChatInboxLevel:output_type -> app.v1.SetChatInboxLevelResponse
-	45, // 74: app.v1.MachineAgentService.BeginChatAnalysis:output_type -> app.v1.BeginChatAnalysisResponse
-	49, // 75: app.v1.MachineAgentService.PutChatAnalysis:output_type -> app.v1.PutChatAnalysisResponse
-	52, // 76: app.v1.MachineAgentService.PutContactSuggestions:output_type -> app.v1.PutContactSuggestionsResponse
-	55, // 77: app.v1.MachineAgentService.ListMetricsAnalysisJobs:output_type -> app.v1.ListMetricsAnalysisJobsResponse
-	57, // 78: app.v1.MachineAgentService.PostMetricsAnalysis:output_type -> app.v1.PostMetricsAnalysisResponse
-	59, // 79: app.v1.MachineAgentService.WaitForKbWork:output_type -> app.v1.WaitForKbWorkResponse
-	62, // 80: app.v1.MachineAgentService.ClaimKbSearch:output_type -> app.v1.ClaimKbSearchResponse
-	65, // 81: app.v1.MachineAgentService.GetKbSearchPassages:output_type -> app.v1.GetKbSearchPassagesResponse
-	68, // 82: app.v1.MachineAgentService.PutKbSearchResult:output_type -> app.v1.PutKbSearchResultResponse
-	58, // [58:83] is the sub-list for method output_type
-	33, // [33:58] is the sub-list for method input_type
+	69, // 58: app.v1.MachineAgentService.ClaimIntelTriage:input_type -> app.v1.ClaimIntelTriageRequest
+	71, // 59: app.v1.MachineAgentService.PostIntelTriage:input_type -> app.v1.PostIntelTriageRequest
+	8,  // 60: app.v1.MachinesService.ListMachines:output_type -> app.v1.ListMachinesResponse
+	10, // 61: app.v1.MachinesService.RenameMachine:output_type -> app.v1.RenameMachineResponse
+	12, // 62: app.v1.MachinesService.RevokeMachine:output_type -> app.v1.RevokeMachineResponse
+	14, // 63: app.v1.MachinesService.GetDeviceKeyChallenge:output_type -> app.v1.GetDeviceKeyChallengeResponse
+	16, // 64: app.v1.MachinesService.RegisterDevice:output_type -> app.v1.RegisterDeviceResponse
+	18, // 65: app.v1.MachinesService.ListDevices:output_type -> app.v1.ListDevicesResponse
+	20, // 66: app.v1.MachinesService.RevokeDevice:output_type -> app.v1.RevokeDeviceResponse
+	22, // 67: app.v1.MachineAgentService.GetMachineKeyChallenge:output_type -> app.v1.GetMachineKeyChallengeResponse
+	24, // 68: app.v1.MachineAgentService.RegisterMachine:output_type -> app.v1.RegisterMachineResponse
+	27, // 69: app.v1.MachineAgentService.Heartbeat:output_type -> app.v1.HeartbeatResponse
+	29, // 70: app.v1.MachineAgentService.NotifyNeedsInput:output_type -> app.v1.NotifyNeedsInputResponse
+	31, // 71: app.v1.MachineAgentService.UnregisterMachine:output_type -> app.v1.UnregisterMachineResponse
+	34, // 72: app.v1.MachineAgentService.ListAlertsToTriage:output_type -> app.v1.ListAlertsToTriageResponse
+	36, // 73: app.v1.MachineAgentService.SubmitAlertTriage:output_type -> app.v1.SubmitAlertTriageResponse
+	38, // 74: app.v1.MachineAgentService.PostOpsReport:output_type -> app.v1.PostOpsReportResponse
+	40, // 75: app.v1.MachineAgentService.SetChatInboxLevel:output_type -> app.v1.SetChatInboxLevelResponse
+	45, // 76: app.v1.MachineAgentService.BeginChatAnalysis:output_type -> app.v1.BeginChatAnalysisResponse
+	49, // 77: app.v1.MachineAgentService.PutChatAnalysis:output_type -> app.v1.PutChatAnalysisResponse
+	52, // 78: app.v1.MachineAgentService.PutContactSuggestions:output_type -> app.v1.PutContactSuggestionsResponse
+	55, // 79: app.v1.MachineAgentService.ListMetricsAnalysisJobs:output_type -> app.v1.ListMetricsAnalysisJobsResponse
+	57, // 80: app.v1.MachineAgentService.PostMetricsAnalysis:output_type -> app.v1.PostMetricsAnalysisResponse
+	59, // 81: app.v1.MachineAgentService.WaitForKbWork:output_type -> app.v1.WaitForKbWorkResponse
+	62, // 82: app.v1.MachineAgentService.ClaimKbSearch:output_type -> app.v1.ClaimKbSearchResponse
+	65, // 83: app.v1.MachineAgentService.GetKbSearchPassages:output_type -> app.v1.GetKbSearchPassagesResponse
+	68, // 84: app.v1.MachineAgentService.PutKbSearchResult:output_type -> app.v1.PutKbSearchResultResponse
+	70, // 85: app.v1.MachineAgentService.ClaimIntelTriage:output_type -> app.v1.ClaimIntelTriageResponse
+	72, // 86: app.v1.MachineAgentService.PostIntelTriage:output_type -> app.v1.PostIntelTriageResponse
+	60, // [60:87] is the sub-list for method output_type
+	33, // [33:60] is the sub-list for method input_type
 	33, // [33:33] is the sub-list for extension type_name
 	33, // [33:33] is the sub-list for extension extendee
 	0,  // [0:33] is the sub-list for field type_name
@@ -4796,7 +5055,7 @@ func file_app_v1_machines_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_app_v1_machines_proto_rawDesc), len(file_app_v1_machines_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   66,
+			NumMessages:   70,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

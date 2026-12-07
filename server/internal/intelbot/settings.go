@@ -98,7 +98,7 @@ func (c copyText) settingsMessage(st settings) (string, *wire.ReplyMarkup) {
 	return text, keyboard(
 		[]wire.InlineButton{callbackButton(c.btnHourDown, dataSetting(keyHourDown)), callbackButton(c.btnHourUp, dataSetting(keyHourUp))},
 		[]wire.InlineButton{callbackButton(c.btnTopDown, dataSetting(keyTopDown)), callbackButton(c.btnTopUp, dataSetting(keyTopUp))},
-		[]wire.InlineButton{callbackButton(fmt.Sprintf(c.btnIntelDigestF, onOff(st.intelDigest)), dataSetting(keyIntelDigest))},
-		[]wire.InlineButton{callbackButton(fmt.Sprintf(c.btnArchDigestF, onOff(st.archDigest)), dataSetting(keyArchDigest))},
+		[]wire.InlineButton{callbackButton(fmt.Sprintf(c.btnIntelDigestF, onOff(st.intelDigest)), dataSetting(keyIntelDigest)),
+			callbackButton(fmt.Sprintf(c.btnArchDigestF, onOff(st.archDigest)), dataSetting(keyArchDigest))},
 	)
 }

@@ -57,7 +57,8 @@ import { servedGroups } from "./mcp/served-groups.ts";
 import { RemoteBrowser } from "./remote-browser/remote-browser.ts";
 import type { QuotaVia, QuotaWindow } from "./usage/ledger.ts";
 import { MetricsAnalysis } from "./metrics-analysis/metrics-analysis-service.ts";
-import { METRICS_SCOPE } from "./mcp/read-only-scope.ts";
+import { INTEL_TRIAGE_SCOPE, METRICS_SCOPE } from "./mcp/read-only-scope.ts";
+import { IntelTriage } from "./intel-triage/intel-triage-service.ts";
 import { readOnlyRunners } from "./providers/read-only-runners.ts";
 import { OpsReports, opsAccountKey } from "./usage/ops-reports.ts";
 import { UsageScheduler } from "./usage/scheduler.ts";
@@ -220,6 +221,8 @@ export class Machine {
   private readonly replyAssistant: ReplyAssistantParts | undefined;
   /** The AI analyses of the owner's metric boards; undefined without tunelo's MCP. */
   readonly metricsAnalysis: MetricsAnalysis | undefined;
+  /** The «Tình báo» bot's AI checks of news items this machine reads (intel-triage/). */
+  readonly intelTriage: IntelTriage | undefined;
   /** The inbox's client of Chat's MCP, with the machine's sign-in. */
   private readonly chatRemote: RemoteProxy;
   private announcingProjects: ReturnType<typeof setTimeout> | undefined;
@@ -708,6 +711,19 @@ export class Machine {
           log: this.log,
         })
       : undefined;
+    this.intelTriage = mcp
+      ? new IntelTriage({
+          runners: () => readOnlyRunners(this.providers, { claude: () => this.claudeAccess() }),
+          issueTicket: (label) => {
+            const ticket = mcp.issueReadOnly(label, INTEL_TRIAGE_SCOPE);
+            return { ticket, mcpUrl: mcp.httpUrl, calls: () => mcp.readOnly.calls(ticket), release: () => mcp.release(ticket) };
+          },
+          // The same names the architecture reader weighs news with: manifests of the allowed folders only.
+          dependencyNames: () => archProfile.names([]),
+          dataDir,
+          log: this.log,
+        })
+      : undefined;
     this.chatAccess.onChange(() => {
       void this.core.applyChatAccess().catch((err: unknown) => this.log(`chat access: ${(err as Error).message}`));
       const value = this.chatAccessState();
@@ -910,6 +926,7 @@ export class Machine {
     this.usage.start();
     this.opsReports.start();
     this.metricsAnalysis?.start();
+    this.intelTriage?.start();
     // Never rejects: a part of Observatory that cannot start stays off and its status says why.
     await this.observatory.start();
     this.log(`tunelo ${AGENT_VERSION} listening on ws://127.0.0.1:${actual}`);
@@ -957,6 +974,7 @@ export class Machine {
     await new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.opsReports.stop();
     this.metricsAnalysis?.stop();
+    this.intelTriage?.stop();
     await this.usage.stop();
     for (const p of this.providers) await p.accounts?.stop?.();
     clearTimeout(this.announcingProjects);

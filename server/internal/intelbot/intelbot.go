@@ -222,14 +222,22 @@ func (s *Service) copyFor(ctx context.Context, userID int64) (copyText, error) {
 // send posts plain text in chatID once per randomID. A user who blocked
 // the bot meanwhile gets nothing, which is not an error (sent false).
 func (s *Service) send(ctx context.Context, chatID, randomID int64, text string, markup *wire.ReplyMarkup) (bool, error) {
-	_, err := s.cfg.API.SendAsSystemBot(ctx, s.botID, botapi.OutgoingMessage{
-		ChatID: chatID, Text: text, ReplyMarkup: markup, RandomID: randomID,
-	})
+	seq, err := s.post(ctx, botapi.OutgoingMessage{ChatID: chatID, Text: text, ReplyMarkup: markup, RandomID: randomID})
+	return seq != 0, err
+}
+
+// post sends m and returns the message's seq; 0 (and no error) when the
+// user blocked the bot meanwhile.
+func (s *Service) post(ctx context.Context, m botapi.OutgoingMessage) (int64, error) {
+	sent, err := s.cfg.API.SendAsSystemBot(ctx, s.botID, m)
 	if connect.CodeOf(err) == connect.CodePermissionDenied {
-		s.cfg.Logger.Info("intel bot could not write", "chat_id", chatID, "err", err)
-		return false, nil
+		s.cfg.Logger.Info("intel bot could not write", "chat_id", m.ChatID, "err", err)
+		return 0, nil
 	}
-	return err == nil, err
+	if err != nil {
+		return 0, err
+	}
+	return sent.GetSeq(), nil
 }
 
 // edit replaces a message of the bot; a message gone or a chat the user
