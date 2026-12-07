@@ -24,6 +24,8 @@ export function errorText(kind: KbErrorKind, copy: KbCopy): string {
 			return copy.errors.noFile;
 		case "network":
 			return copy.errors.network;
+		case "confidential":
+			return copy.errors.confidential;
 		default:
 			return copy.common.failed;
 	}

@@ -78,6 +78,29 @@
 .kb-row-meta { font-size: 0.8125rem; color: var(--c-text-muted); }
 .kb-row-state { font-size: 0.75rem; color: var(--c-text-muted); }
 .kb-row-state.public { color: var(--c-success-text); }
+/* A document row: its planet beside the title, meta and states. */
+.kb-doc-row { grid-template-columns: 28px minmax(0, 1fr); align-items: start; column-gap: var(--space-3); }
+.kb-row-body { display: grid; gap: 4px; min-width: 0; }
+.kb-row-states { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.kb-planet { display: block; object-fit: contain; flex: none; }
+.kb-doc-row .kb-planet { width: 28px; height: 28px; margin-top: 1px; }
+.kb-article > .kb-planet { width: 72px; height: 72px; margin-bottom: calc(-1 * var(--space-2)); }
+/* Classification: Bảo mật stands out, the other two stay quiet. */
+.kb-class { display: inline-flex; align-items: center; min-height: 18px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--c-border-subtle); font-size: 0.6875rem; font-weight: 600; line-height: 1.4; color: var(--c-text-muted); background: var(--c-surface-subtle); }
+.kb-class-public { color: var(--c-success-text); border-color: var(--c-success); }
+.kb-class-confidential { color: var(--c-error-text); border-color: var(--c-error); background: var(--c-surface); }
+.kb-side-sec > span:has(> .kb-class) { display: flex; }
+/* «Mục lục»: the root branches as crystals. */
+.kb-toc-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: var(--space-3); }
+.kb-toc-root { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--c-border-subtle); color: var(--c-text); text-decoration: none; text-align: center; }
+.kb-toc-root:hover { background: var(--c-hover); }
+.kb-toc-root img { width: 112px; height: 112px; object-fit: contain; }
+.kb-toc-root strong { font-weight: 600; overflow-wrap: anywhere; }
+.kb-toc-root .muted { font-size: 0.8125rem; }
+@media (prefers-reduced-motion: no-preference) {
+	.kb-toc-root img { transition: transform 160ms ease-out; }
+	.kb-toc-root:hover img { transform: translateY(-3px); }
+}
 .kb-trash { list-style: none; margin: 0; padding: 0; display: grid; }
 .kb-trash-row, .kb-upload-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--c-border-subtle); }
 .kb-trash-row > div:first-child, .kb-upload-row > div:first-child { display: grid; gap: 2px; min-width: 0; flex: 1 1 280px; font-size: 0.875rem; }

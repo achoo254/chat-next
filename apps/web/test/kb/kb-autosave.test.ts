@@ -12,7 +12,7 @@ const ID = "0f1e2d3c-4b5a-4968-8776-655443322110";
 function doc(version: number, title = "Tiêu đề"): KbDocument {
 	return {
 		id: ID, ownerId: ME, scope: "personal", collectionId: "", title, kind: "note", lang: "vi", translationGroupId: "", isPublic: false,
-		indexable: false, hiddenFromAi: false, authorName: "", sortOrder: 0, version, tags: [], createdAt: 0, updatedAt: 0, deletedAt: 0, purgeAt: 0, file: null, origin: "human", aiModel: "", confidence: 0, reviewedAt: 0,
+		indexable: false, hiddenFromAi: false, authorName: "", sortOrder: 0, version, tags: [], createdAt: 0, updatedAt: 0, deletedAt: 0, purgeAt: 0, file: null, origin: "human", aiModel: "", confidence: 0, classification: "normal", classificationBy: "",
 	};
 }
 

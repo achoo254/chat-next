@@ -35,7 +35,8 @@ function doc(over: Partial<KbDocument> & { id: string; title: string }): KbDocum
 		origin: "human",
 		aiModel: "",
 		confidence: 0,
-		reviewedAt: 0,
+		classification: "normal",
+		classificationBy: "",
 		file: null,
 		...over,
 	};

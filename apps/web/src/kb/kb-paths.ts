@@ -10,6 +10,8 @@ export const kbPaths = {
 	search: (query = "") => paths.kb(query === "" ? "/search" : `/search?q=${encodeURIComponent(query)}`),
 	/** The documents holding a tag (the names of people's former collections are tags too). */
 	tag: (tag: string) => paths.kb(`/search?tag=${encodeURIComponent(tag)}`),
+	/** «Mục lục», the topic tree; `branch` ("Hạ tầng/Ceph") opens one of its branches. */
+	toc: (branch = "") => paths.kb(branch === "" ? "/toc" : `/toc?b=${encodeURIComponent(branch)}`),
 	pinned: () => paths.kb("/pinned"),
 	uploads: () => paths.kb("/uploads"),
 	trash: () => paths.kb("/trash"),
@@ -39,6 +41,8 @@ export type KbView =
 	| { readonly page: "recent" }
 	/** The query is read from ?q=, a tag to list from ?tag=. */
 	| { readonly page: "search" }
+	/** The branch is read from ?b=. */
+	| { readonly page: "toc" }
 	| { readonly page: "pinned" }
 	| { readonly page: "uploads" }
 	| { readonly page: "trash" }
@@ -57,6 +61,7 @@ export type KbView =
 const KB_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KB_PAGES = {
 	search: "search",
+	toc: "toc",
 	pinned: "pinned",
 	uploads: "uploads",
 	trash: "trash",

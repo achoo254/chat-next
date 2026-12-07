@@ -3,20 +3,21 @@
 // with a table of contents that follows the passage being read, the size of
 // the text, and the place the user stopped kept in this browser. Beside it:
 // who can see it, whether AI may read it and why not, the chat message it was
-// saved from, the documents linking to it and those it links, its tags and
-// its translation. Its owner pins it, hides it from AI or puts it in the
-// trash; anyone may pin a public document they read. Its owner opens
+// saved from, the documents linking to it and those it links, its tags, its
+// translation and its classification. Its owner pins it, hides it from AI,
+// changes its classification or puts it in the trash; anyone may pin a
+// public document they read. Its owner opens
 // a note or a process in the editor (kb-editor.tsx, loaded only then) and
 // its version history. Anyone who reads a document with text presents it as
 // slides (kb-present.tsx); a stored file is viewed or edited from its card
 // (kb-file-view.tsx). Sharing and asking AI come later; their buttons are
 // not shown.
 import { kbPaths } from "./kb-paths.ts";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "../components/screen-icons.tsx";
 import { useDialog, useServices } from "../messaging/data/services.tsx";
 import { BackLink, Link, navigate, paths } from "../router.tsx";
-import { kbErrorKind, newOpId, type KbCollection, type KbDocument, type KbDocumentView } from "./kb-api.ts";
+import { KB_CLASSIFICATIONS, kbErrorKind, newOpId, type KbCollection, type KbDocument, type KbDocumentView } from "./kb-api.ts";
 import { KEYS, useCollections, useDocument, useDocuments, useKb, usePins } from "./kb-data.ts";
 import { PopMenu } from "./kb-dialogs.tsx";
 import { ShareDialog } from "./kb-share-dialog.tsx";
@@ -31,6 +32,8 @@ import type { KbCopy } from "./copy-vi.ts";
 import { useKbCopy } from "./use-kb-copy.ts";
 import { TagSection } from "./kb-tags.tsx";
 import { OriginSection } from "./kb-origin.tsx";
+import { ClassificationSection, useSetClassification } from "./kb-classification.tsx";
+import { Planet } from "./kb-doc-row.tsx";
 
 export function Reader({ id }: { id: string }) {
 	const { data } = useKb();
@@ -170,6 +173,7 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 			<div className="kb-reader-scroll">
 				<div className="kb-reader-body">
 					<article className="kb-article" ref={body}>
+						<Planet document={doc} size={72} />
 						<h1>{titleOf(doc, copy)}</h1>
 						{resumeAt !== null && resumeShown && (
 							<button
@@ -216,7 +220,8 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 							</nav>
 						)}
 						<WhoSees document={doc} own={own} />
-						<OriginSection document={doc} own={own} />
+						{own && <ClassificationSection document={doc} />}
+						<OriginSection document={doc} />
 						{own && <AiSection view={view} />}
 						{view.sources.length > 0 && (
 							<section className="kb-side-sec">
@@ -412,6 +417,7 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 			toasts.show(copy.reader.trashed);
 			navigate(paths.kb(), { replace: true });
 		}, failed);
+	const setClassification = useSetClassification();
 	const editable = own && doc.file === null && (doc.kind === "note" || doc.kind === "process");
 	return (
 		<>
@@ -442,6 +448,10 @@ function DocumentActions({ view, own }: { view: KbDocumentView; own: boolean }) 
 							{own && item(copy.editor.history, "refresh", () => navigate(kbPaths.history(doc.id)))}
 							{doc.file === null && item(copy.reader.downloadMd, "arrow-down", () => markdownFile(doc, view.markdown))}
 							{own && item(doc.hiddenFromAi ? copy.reader.show : copy.reader.hide, "eye", () => void hide(!doc.hiddenFromAi))}
+							{own &&
+								KB_CLASSIFICATIONS.filter((level) => level !== doc.classification).map((level) => (
+									<Fragment key={level}>{item(copy.classification.setTo(copy.classification.levels[level]), "shield", () => void setClassification(doc, level))}</Fragment>
+								))}
 							{own && item(copy.reader.trash, "trash", () => void trash(), true)}
 						</>
 					);

@@ -83,6 +83,21 @@ export interface KbFileVersion {
 	readonly opId: string;
 }
 
+/**
+ * How secret a document is: public may be published or shared by link,
+ * normal is private but may get a link, confidential is read by its owner
+ * only (never published nor shared).
+ */
+export type KbClassification = "public" | "normal" | "confidential";
+
+export const KB_CLASSIFICATIONS: readonly KbClassification[] = ["public", "normal", "confidential"];
+
+/** The crystal the owner's machine chose for a root branch of the topic tree. */
+export interface KbTopicArt {
+	readonly branch: string;
+	readonly crystal: string;
+}
+
 export interface KbDocument {
 	readonly id: string;
 	readonly ownerId: number;
@@ -113,8 +128,10 @@ export interface KbDocument {
 	readonly aiModel: string;
 	/** The capture's confidence, 0 to 1; 0 for a person's document. */
 	readonly confidence: number;
-	/** Unix seconds the owner marked it reviewed; 0 when never. */
-	readonly reviewedAt: number;
+	/** Who may read it: the Advisor chooses, the owner may override. */
+	readonly classification: KbClassification;
+	/** Who chose the classification: "advisor", "owner", or "" while it is the default. */
+	readonly classificationBy: string;
 }
 
 export interface KbCollection {
@@ -315,6 +332,7 @@ export type KbErrorKind =
 	| "undo_used"
 	| "undo_stale"
 	| "pdf_blocked"
+	| "confidential"
 	| "network"
 	| "canceled"
 	| "other";
@@ -357,8 +375,10 @@ export interface KbApi {
 	trashDocument(id: string, opId: string): Promise<KbDocument>;
 	restoreDocument(id: string, opId: string): Promise<KbDocument>;
 	purgeDocument(id: string, opId: string): Promise<void>;
-	/** Marks the user's document reviewed now (what the AI captured, looked at). */
-	markReviewed(id: string, opId: string): Promise<KbDocument>;
+	/** Sets the classification of the user's document by hand; confidential takes its publication and links away. */
+	setClassification(id: string, classification: KbClassification, opId: string): Promise<KbDocument>;
+	/** The crystal of each root branch of the topic tree. */
+	topicArt(): Promise<readonly KbTopicArt[]>;
 	setDocumentHidden(id: string, hidden: boolean, opId: string): Promise<KbDocument>;
 	/** Hides a system collection and all in it from AI; hiding «AI ghi» also stops AI writing into it. */
 	setCollectionHidden(id: string, hidden: boolean, opId: string): Promise<KbCollection>;

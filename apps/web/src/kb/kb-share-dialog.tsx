@@ -3,7 +3,9 @@
 // publication (after a preview and a confirm; search engines only when the
 // owner turns it on). A topic of the AI memory may hold sensitive facts, so
 // sharing one asks again first. «Only me» takes the document back and stops
-// every link. Large dialog: the controls left, what readers see right.
+// every link. A Confidential document is read by its owner only: making a
+// link and publishing are locked, with the reason. Large dialog: the
+// controls left, what readers see right.
 import { useEffect, useState } from "react";
 import { DialogHead, Modal, useDomId } from "../messaging/ui/parts.tsx";
 import { useServices } from "../messaging/data/services.tsx";
@@ -94,6 +96,9 @@ export function ShareDialog({ document: doc, onClose }: { document: KbDocument; 
 		() => undefined,
 	);
 	const off = !writable || busy || share === null;
+	// Taking a share back stays open; giving one out does not.
+	const confidential = doc.classification === "confidential";
+	const giveOff = off || confidential;
 
 	return (
 		<Modal labelledBy={id} onClose={onClose} className={pending === null ? "large" : "narrow"}>
@@ -122,6 +127,11 @@ export function ShareDialog({ document: doc, onClose }: { document: KbDocument; 
 					<div className="dlg-body">
 						{!writable && <p className="note">{copy.share.closed}</p>}
 						{writable && status.shareOrigin === "" && <p className="note">{copy.share.siteOff}</p>}
+						{confidential && (
+							<p className="note" data-id="kb-share-confidential">
+								{copy.share.confidential}
+							</p>
+						)}
 						{error !== "" && (
 							<p className="note warn" role="alert">
 								{error}
@@ -135,12 +145,12 @@ export function ShareDialog({ document: doc, onClose }: { document: KbDocument; 
 											<strong>{copy.share.linkTitle}</strong>
 											<span className="muted">{copy.share.linkNote}</span>
 										</span>
-										<input type="checkbox" role="switch" checked={share?.link != null} disabled={off} onChange={() => (share?.link != null ? revoke() : askLink())} />
+										<input type="checkbox" role="switch" checked={share?.link != null} disabled={share?.link != null ? off : giveOff} onChange={() => (share?.link != null ? revoke() : askLink())} />
 									</label>
 									<div className="kb-share-link-row">
 										<label className="field grow">
 											<span>{copy.share.expiry}</span>
-											<select className="input" value={expiry} disabled={off} onChange={(event) => setExpiry(event.target.value as KbShareExpiry)}>
+											<select className="input" value={expiry} disabled={giveOff} onChange={(event) => setExpiry(event.target.value as KbShareExpiry)}>
 												{(["7d", "30d", "none"] as const).map((e) => (
 													<option key={e} value={e}>
 														{copy.share.expiries[e]}
@@ -150,7 +160,7 @@ export function ShareDialog({ document: doc, onClose }: { document: KbDocument; 
 										</label>
 										{share?.link != null && (
 											<>
-												<button type="button" className="btn" disabled={off} onClick={askLink}>
+												<button type="button" className="btn" disabled={giveOff} onClick={askLink}>
 													{copy.share.newLink}
 												</button>
 												<button type="button" className="btn danger-text" disabled={off} onClick={revoke}>
@@ -179,7 +189,7 @@ export function ShareDialog({ document: doc, onClose }: { document: KbDocument; 
 											<strong>{copy.share.publicTitle}</strong>
 											<span className="muted">{copy.share.publicNote}</span>
 										</span>
-										<input type="checkbox" role="switch" checked={share?.isPublic === true} disabled={off} onChange={() => (share?.isPublic === true ? onlyMe() : setPending("publish"))} />
+										<input type="checkbox" role="switch" checked={share?.isPublic === true} disabled={share?.isPublic === true ? off : giveOff} onChange={() => (share?.isPublic === true ? onlyMe() : setPending("publish"))} />
 									</label>
 									<label className="kb-switch-row">
 										<span className="grow">
@@ -190,7 +200,7 @@ export function ShareDialog({ document: doc, onClose }: { document: KbDocument; 
 											type="checkbox"
 											role="switch"
 											checked={share?.indexable === true}
-											disabled={off || share?.isPublic !== true}
+											disabled={giveOff || share?.isPublic !== true}
 											onChange={() => run(() => api.setPublication(doc.id, true, share?.indexable !== true, newOpId()), copy.share.published)}
 										/>
 									</label>

@@ -70,6 +70,9 @@ export function RecentColumn({ selected }: { selected: string }) {
 				</label>
 			</form>
 			<nav className="kb-chips" aria-label={copy.nav.label}>
+				<Link to={kbPaths.toc()} className="kb-chip">
+					{copy.nav.toc}
+				</Link>
 				<Link to={kbPaths.pinned()} className="kb-chip">
 					{copy.nav.pinned}
 				</Link>

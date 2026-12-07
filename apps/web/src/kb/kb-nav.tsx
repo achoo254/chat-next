@@ -1,5 +1,5 @@
 // Knowledge's own column (approved mockup KbNav.dc.html): Tìm kiếm, Gần đây,
-// Đã ghim, Tải lên, Trí nhớ AI, Thùng rác, with their counts, and «Bản chưa
+// Mục lục, Đã ghim, Tải lên, Trí nhớ AI, Thùng rác, with their counts, and «Bản chưa
 // gửi» while edits wait on this device; the + opens a new note or uploading.
 // There are no collections or Library any more: documents are found by search
 // and tags. Wide screens only; phones reach the same pages from Knowledge's
@@ -38,6 +38,9 @@ export function KbNav({ view }: { view: KbView }) {
 				</Link>
 				<Link to={paths.kb()} className="kb-nav-item" current={(page === "recent")}>
 					<span>{copy.nav.recent}</span>
+				</Link>
+				<Link to={kbPaths.toc()} className="kb-nav-item" current={page === "toc"}>
+					<span>{copy.nav.toc}</span>
 				</Link>
 				<Link to={kbPaths.pinned()} className="kb-nav-item" current={(page === "pinned")}>
 					<span>{copy.nav.pinned}</span>

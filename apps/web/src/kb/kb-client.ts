@@ -24,6 +24,7 @@ import { UsersService } from "@achoo254/chat-proto/users";
 import {
 	KbError,
 	type KbApi,
+	type KbClassification,
 	type KbCollection,
 	type KbDocument,
 	type KbErrorKind,
@@ -133,6 +134,11 @@ function toFile(f: WireFile): KbFile {
 	};
 }
 
+/** The server's classification word; anything else reads as the default, normal. */
+function classificationOf(word: string): KbClassification {
+	return word === "public" || word === "confidential" ? word : "normal";
+}
+
 export function toDocument(d: WireDocument): KbDocument {
 	return {
 		id: d.id,
@@ -158,7 +164,8 @@ export function toDocument(d: WireDocument): KbDocument {
 		origin: d.origin === "" ? "human" : d.origin,
 		aiModel: d.aiModel,
 		confidence: d.confidence,
-		reviewedAt: num(d.reviewedAt),
+		classification: classificationOf(d.classification),
+		classificationBy: d.classificationBy,
 	};
 }
 
@@ -215,6 +222,7 @@ const WORDS: Readonly<Record<string, KbErrorKind>> = {
 	kb_undo_used: "undo_used",
 	kb_undo_stale: "undo_stale",
 	kb_pdf_blocked: "pdf_blocked",
+	kb_confidential: "confidential",
 };
 
 function wordKind(message: string): KbErrorKind | null {
@@ -339,7 +347,9 @@ function createKbClient(transport: Transport): KbApi {
 		setTags: (id, tags, opId) => call(async () => toDocument(required((await rpc.setKbDocumentTags({ id, tags: [...tags], opId })).document))),
 		suggestTags: (id) => call(async () => (await rpc.suggestKbTags({ id })).tags),
 		trashDocument: (id, opId) => call(async () => toDocument(required((await rpc.trashKbDocument({ id, opId })).document))),
-		markReviewed: (id, opId) => call(async () => toDocument(required((await rpc.markKbDocumentReviewed({ id, opId })).document))),
+		setClassification: (id, classification, opId) =>
+			call(async () => toDocument(required((await rpc.setKbDocumentClassification({ id, classification, opId })).document))),
+		topicArt: () => call(async () => (await rpc.listKbTopicArt({})).topicArt.map((a) => ({ branch: a.branch, crystal: a.crystal }))),
 		restoreDocument: (id, opId) => call(async () => toDocument(required((await rpc.restoreKbDocument({ id, opId })).document))),
 		purgeDocument: (id, opId) =>
 			call(async () => {

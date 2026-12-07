@@ -35,7 +35,7 @@ const doc: KbDocument = {
 	origin: "human",
 	aiModel: "",
 	confidence: 0,
-	reviewedAt: 0,
+	classification: "normal", classificationBy: "",
 	file: null,
 };
 
@@ -60,13 +60,13 @@ function fake(initial: Partial<KbShare> = {}) {
 	return { api, setPublication, createShareLink, revokeShareLink };
 }
 
-function show(api: KbApi, override: Partial<KbStatus> = {}) {
+function show(api: KbApi, override: Partial<KbStatus> = {}, document: KbDocument = doc) {
 	const services = { toasts: { show: () => undefined } } as unknown as Services;
 	return render(
 		<I18nProvider>
 			<ServicesContext value={services}>
 				<KbContext value={{ api, data: kbDataFor(api), selfId: SELF, status: { ...status, ...override } }}>
-					<ShareDialog document={doc} onClose={() => undefined} />
+					<ShareDialog document={document} onClose={() => undefined} />
 				</KbContext>
 			</ServicesContext>
 		</I18nProvider>,
@@ -129,6 +129,21 @@ describe("ShareDialog", () => {
 		expect(disabled(toggle(/Link bí mật/))).toBe(true);
 		expect(disabled(toggle(/^Công khai/))).toBe(true);
 		expect(disabled(screen.getByRole("button", { name: "Chỉ mình tôi" }))).toBe(true);
+	});
+
+	it("locks publishing and links of a confidential document and says why, while taking a share back stays open", async () => {
+		const f = fake({ isPublic: true });
+		show(f.api, {}, { ...doc, classification: "confidential" });
+		await waitFor(() => expect(screen.getByText(/mức Bảo mật/)).toBeTruthy());
+		await waitFor(() => expect(disabled(screen.getByRole("button", { name: "Chỉ mình tôi" }))).toBe(false));
+		expect(disabled(toggle(/Link bí mật/))).toBe(true);
+		expect(disabled(toggle(/Cho Google tìm/))).toBe(true);
+		// The public switch still turns publication off.
+		expect(disabled(toggle(/^Công khai/))).toBe(false);
+		fireEvent.click(toggle(/^Công khai/));
+		await waitFor(() => expect(f.setPublication).toHaveBeenCalledWith("d1", false, false, expect.any(String)));
+		await waitFor(() => expect(disabled(toggle(/^Công khai/))).toBe(true));
+		expect(f.createShareLink).not.toHaveBeenCalled();
 	});
 
 	it("shows the path alone while the share site is off", async () => {

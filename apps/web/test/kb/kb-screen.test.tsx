@@ -145,7 +145,11 @@ describe("pages", () => {
 		const nav = await screen.findByRole("navigation", { name: "Knowledge" }, LONG);
 		const names = within(nav).getAllByRole("link").map((a) => a.textContent);
 		expect(names.some((n) => n?.includes("Bộ sưu tập") === true || n?.includes("Thư viện") === true)).toBe(false);
-		for (const label of ["Tìm kiếm", "Gần đây", "Đã ghim", "Tải lên", "Trí nhớ AI", "Thùng rác"]) expect(within(nav).getByRole("link", { name: new RegExp(label) })).toBeTruthy();
+		for (const label of ["Tìm kiếm", "Gần đây", "Mục lục", "Đã ghim", "Tải lên", "Trí nhớ AI", "Thùng rác"]) expect(within(nav).getByRole("link", { name: new RegExp(label) })).toBeTruthy();
+		// «Mục lục» comes right after «Gần đây».
+		const order = names.map((n) => n ?? "");
+		expect(order.findIndex((n) => n.includes("Mục lục"))).toBe(order.findIndex((n) => n.includes("Gần đây")) + 1);
+		expect(within(nav).getByRole("link", { name: "Mục lục" }).getAttribute("href")).toBe("/kb/toc");
 		await userEvent.click(within(nav).getByRole("button", { name: "Tạo hoặc tải lên" }));
 		expect(screen.queryByRole("button", { name: /bộ sưu tập/i })).toBeNull();
 	});
@@ -173,6 +177,39 @@ describe("pages", () => {
 		expect(rows).toEqual(expect.arrayContaining([`/kb/d/${article.id}`, `/kb/d/${mine.id}`]));
 	});
 
+	it("shows the topic tree as crystals, and a branch with its branches and documents", async () => {
+		const s = setup();
+		seed(s);
+		const rgw = s.kb.addDocument("Sửa RGW chậm", "x", { tags: ["Hạ tầng/Ceph/RGW"], updatedAgo: 20 });
+		const ceph = s.kb.addDocument("Thêm OSD", "x", { tags: ["hạ tầng/ceph"], updatedAgo: 10 });
+		s.kb.addDocument("VLAN văn phòng", "x", { tags: ["Hạ tầng/Mạng"] });
+		s.kb.topicArt = [{ branch: "HẠ TẦNG", crystal: "devops" }];
+		open(s, "/kb/toc");
+		const grid = await screen.findByRole("list", { name: "Mục lục" }, LONG);
+		const infra = within(grid).getByRole("link", { name: /Hạ tầng/ });
+		expect(infra.textContent).toContain("3 tài liệu");
+		await waitFor(() => expect(infra.querySelector("img")?.getAttribute("src")).toMatch(/crystal-devops-336/), LONG);
+		expect(infra.querySelector("img")?.getAttribute("srcset")).toMatch(/crystal-devops\.webp 480w/);
+		// A root branch without a chosen crystal gets «personal».
+		expect(within(grid).getByRole("link", { name: /bảo trì/ }).querySelector("img")?.getAttribute("src")).toMatch(/crystal-personal-336/);
+		await userEvent.click(infra);
+		expect(window.location.search).toBe(`?b=${encodeURIComponent("Hạ tầng")}`);
+		expect(await screen.findByRole("heading", { name: "Hạ tầng", level: 2 }, LONG)).toBeTruthy();
+		const branches = screen.getByRole("region", { name: "Nhánh con" });
+		await userEvent.click(within(branches).getByRole("link", { name: /Ceph/ }));
+		expect(await screen.findByRole("heading", { name: "Ceph", level: 2 }, LONG)).toBeTruthy();
+		expect(within(screen.getByRole("navigation", { name: "Vị trí trong Mục lục" })).getAllByRole("link").map((a) => a.textContent)).toEqual(["Mục lục", "Hạ tầng"]);
+		const docs = screen.getByRole("region", { name: "Bài trong nhánh" });
+		expect(within(docs).getAllByRole("link", { name: /Thêm OSD|Sửa RGW|VLAN/ }).map((a) => a.getAttribute("href"))).toEqual([`/kb/d/${ceph.id}`, `/kb/d/${rgw.id}`]);
+	});
+
+	it("says a branch that is gone is gone", async () => {
+		const s = setup();
+		seed(s);
+		open(s, `/kb/toc?b=${encodeURIComponent("Không có/Nhánh này")}`);
+		expect(await screen.findByText("Không có nhánh này", {}, LONG)).toBeTruthy();
+	});
+
 	it("opens a tag of a document from the reader", async () => {
 		const s = setup();
 		const { heater } = seed(s);
@@ -198,22 +235,55 @@ describe("pages", () => {
 		await waitFor(() => expect(within(hidden).queryByRole("link", { name: /Phiếu bảo hành/ })).toBeNull(), LONG);
 	});
 
-	it("labels a document the AI captured, says where it came from, and marks it reviewed", async () => {
+	it("labels a document the AI captured and says where it came from, with nothing to review", async () => {
 		const s = setup();
 		seed(s);
 		const captured = s.kb.addDocument("Sửa lỗi kết nối Postgres bị đầy", "> [!TLDR]\n> Tăng pool.", {
 			origin: { origin: "ai_session", aiModel: "claude-sonnet-5-5", confidence: 0.8 },
+			updatedAgo: 10,
 		});
-		open(s, `/kb/d/${captured.id}`);
+		open(s, "/kb");
+		const list = await screen.findByRole("region", { name: "Gần đây" }, LONG);
+		const row = await within(list).findByRole("link", { name: /Sửa lỗi kết nối Postgres/ }, LONG);
+		expect(row.textContent).toContain("AI viết");
+		expect(row.textContent).not.toContain("chưa xem");
+		await userEvent.click(row);
 		await screen.findByRole("heading", { name: "Sửa lỗi kết nối Postgres bị đầy", level: 1 }, LONG);
+		expect(window.location.pathname).toBe(`/kb/d/${captured.id}`);
 		expect(screen.getByText("AI viết từ một phiên Claude Code hoặc Codex.")).toBeTruthy();
 		expect(screen.getByText("Model: claude-sonnet-5-5")).toBeTruthy();
 		expect(screen.getByText("Độ tin cậy: 80%")).toBeTruthy();
-		expect(screen.getByText("Bạn chưa xem bài này.")).toBeTruthy();
-		await userEvent.click(screen.getByRole("button", { name: "Đánh dấu đã xem" }));
-		await waitFor(() => expect(s.kb.calls).toContain(`reviewed:${captured.id}`), LONG);
-		expect(await screen.findByText(/^Bạn đã xem /, {}, LONG)).toBeTruthy();
+		expect(screen.queryByText(/chưa xem/)).toBeNull();
 		expect(screen.queryByRole("button", { name: "Đánh dấu đã xem" })).toBeNull();
+	});
+
+	it("shows each document's classification and planet, and lets the owner change the level from the menu", async () => {
+		const s = setup();
+		const { heater } = seed(s);
+		s.kb.addDocument("Sổ mật khẩu Wi-Fi", "x", { classification: "confidential", updatedAgo: 10 });
+		open(s, "/kb");
+		const list = await screen.findByRole("region", { name: "Gần đây" }, LONG);
+		const secret = await within(list).findByRole("link", { name: /Sổ mật khẩu Wi-Fi/ }, LONG);
+		expect(secret.querySelector(".kb-class-confidential")?.textContent).toContain("Bảo mật");
+		expect(secret.querySelector("img.kb-planet")?.getAttribute("alt")).toBe("");
+		const heaterRow = within(list).getByRole("link", { name: /Lịch bảo trì/ });
+		expect(heaterRow.querySelector(".kb-class-normal")?.textContent).toContain("Thường");
+		await userEvent.click(heaterRow);
+		await screen.findByRole("heading", { name: "Lịch bảo trì máy nước nóng", level: 1 }, LONG);
+		expect(document.querySelector(".kb-article > img.kb-planet")?.getAttribute("aria-hidden")).toBe("true");
+		const section = screen.getByRole("heading", { name: "Mức bảo mật" }).parentElement as HTMLElement;
+		expect(section.textContent).toContain("Thường");
+		expect(section.textContent).toContain("Cố vấn chọn mức");
+		await userEvent.click(screen.getByRole("button", { name: "Thao tác khác" }));
+		expect(screen.queryByRole("button", { name: "Đổi sang mức Thường" })).toBeNull();
+		await userEvent.click(screen.getByRole("button", { name: "Đổi sang mức Bảo mật" }));
+		await waitFor(() => expect(s.kb.calls).toContain(`classify:${heater.id}:confidential`), LONG);
+		await waitFor(() => expect(section.textContent).toContain("Bảo mật"), LONG);
+		// The share dialog of a confidential document locks publishing and links, and says why.
+		await userEvent.click(screen.getByRole("button", { name: "Chia sẻ" }));
+		expect(await screen.findByText(/Bài ở mức Bảo mật nên không công khai/, {}, LONG)).toBeTruthy();
+		await waitFor(() => expect(screen.getByRole<HTMLInputElement>("switch", { name: /^Công khai/ }).disabled).toBe(true), LONG);
+		expect(screen.getByRole<HTMLInputElement>("switch", { name: /Link bí mật/ }).disabled).toBe(true);
 	});
 
 	it("shows no origin for a document a person wrote", async () => {

@@ -105,6 +105,8 @@ export class FakeKb {
 	/** The intelligence sources and their reader, as ListKbIntelSources answers them. */
 	intelSources: Partial<Omit<KbIntelSource, "$typeName">>[] = [];
 	intelReader: Partial<Omit<KbIntelReader, "$typeName">> | null = null;
+	/** The crystal of each root branch, as ListKbTopicArt answers them. */
+	topicArt: { branch: string; crystal: string }[] = [];
 	/** Chats SetKbIntelSource refuses as hidden from AI. */
 	readonly intelHidden = new Set<bigint>();
 
@@ -156,6 +158,8 @@ export class FakeKb {
 			sources?: { chatId: number; seq: number }[];
 			/** An AI capture: where it came from, the model and its confidence. */
 			origin?: { origin: string; aiModel?: string; confidence?: number };
+			/** public, normal (the default) or confidential, as the Advisor chose it. */
+			classification?: string;
 		} = {},
 	): KbDocument {
 		const id = init.id ?? fakeUuid();
@@ -198,6 +202,8 @@ export class FakeKb {
 			origin: init.origin?.origin ?? "human",
 			aiModel: init.origin?.aiModel ?? "",
 			confidence: init.origin?.confidence ?? 0,
+			classification: init.classification ?? "normal",
+			classificationBy: init.classification === undefined ? "" : "advisor",
 		});
 		this.docs.set(id, {
 			doc,
@@ -408,11 +414,18 @@ export class FakeKb {
 				this.stored(req.id);
 				return { document: this.replace(req.id, { deletedAt: BigInt(FAKE_NOW - 60), purgeAt: BigInt(FAKE_NOW + 30 * 86_400) }) };
 			},
-			markKbDocumentReviewed: (req) => {
+			setKbDocumentClassification: (req) => {
 				this.gate(true);
-				this.calls.push(`reviewed:${req.id}`);
+				this.calls.push(`classify:${req.id}:${req.classification}`);
 				this.stored(req.id);
-				return { document: this.replace(req.id, { reviewedAt: BigInt(FAKE_NOW) }) };
+				if (!["public", "normal", "confidential"].includes(req.classification)) throw new ConnectError("kb_invalid: no such classification", Code.InvalidArgument);
+				if (req.classification === "confidential") this.links.delete(req.id);
+				const unpublish = req.classification === "confidential" ? { isPublic: false, indexable: false } : {};
+				return { document: this.replace(req.id, { classification: req.classification, classificationBy: "owner", ...unpublish }) };
+			},
+			listKbTopicArt: () => {
+				this.gate();
+				return { topicArt: this.topicArt };
 			},
 			restoreKbDocument: (req) => {
 				this.gate(true);
@@ -435,6 +448,7 @@ export class FakeKb {
 				this.calls.push(`publish:${req.id}:${req.public}:${req.indexable}`);
 				this.stored(req.id);
 				if (req.indexable && !req.public) throw new ConnectError("kb_invalid: only a public document can be listed", Code.InvalidArgument);
+				if (req.public && this.stored(req.id).doc.classification === "confidential") throw new ConnectError("kb_confidential: a confidential document is never published", Code.FailedPrecondition);
 				if (!req.public) this.links.delete(req.id);
 				this.replace(req.id, { isPublic: req.public, indexable: req.indexable });
 				return { share: this.share(req.id) };
@@ -442,7 +456,7 @@ export class FakeKb {
 			createKbShareLink: (req) => {
 				this.gate(true);
 				this.calls.push(`link:${req.id}:${KbShareExpiry[req.expiry]}`);
-				this.stored(req.id);
+				if (this.stored(req.id).doc.classification === "confidential") throw new ConnectError("kb_confidential: a confidential document is never shared", Code.FailedPrecondition);
 				const token = `tok${fakeUuid().replace(/-/g, "")}`.slice(0, 43);
 				const days = req.expiry === KbShareExpiry.KB_SHARE_EXPIRY_NONE ? 0 : req.expiry === KbShareExpiry.KB_SHARE_EXPIRY_30_DAYS ? 30 : 7;
 				this.links.set(req.id, { last4: token.slice(-4), createdAt: FAKE_NOW, expiresAt: days === 0 ? 0 : FAKE_NOW + days * 86_400 });

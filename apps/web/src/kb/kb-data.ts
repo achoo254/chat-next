@@ -107,6 +107,7 @@ export const KEYS = {
 	collections: "collections",
 	pins: "pins",
 	trash: "trash",
+	topicArt: "topic-art",
 	document: (id: string) => `document:${id}`,
 	documentPrefix: "document:",
 } as const;
@@ -158,4 +159,8 @@ export function useTrash() {
 
 export function useDocument(id: string) {
 	return useKbQuery(KEYS.document(id), (api) => api.document(id));
+}
+
+export function useTopicArt() {
+	return useKbQuery(KEYS.topicArt, (api) => api.topicArt());
 }

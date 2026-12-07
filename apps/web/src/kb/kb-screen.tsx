@@ -22,6 +22,7 @@ import { PickDocument, PinnedPage, RecentColumn } from "./kb-recent.tsx";
 import { SearchPage } from "./kb-search.tsx";
 import { SourcePage } from "./kb-source.tsx";
 import { ErrorState, LoadingState, ReadOnlyBanner } from "./kb-states.tsx";
+import { TocPage } from "./kb-toc-page.tsx";
 import { TrashPage } from "./kb-trash.tsx";
 import { UnsentPage } from "./kb-unsent.tsx";
 import { UploadsPage } from "./kb-uploads.tsx";
@@ -126,6 +127,9 @@ function KbPages({ view }: { view: KbView }) {
 			break;
 		case "search":
 			page = <SearchPage />;
+			break;
+		case "toc":
+			page = <TocPage />;
 			break;
 		case "pinned":
 			page = <PinnedPage />;

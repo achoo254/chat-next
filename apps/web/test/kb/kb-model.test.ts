@@ -40,7 +40,8 @@ function doc(init: Partial<KbDocument>): KbDocument {
 		origin: "human",
 		aiModel: "",
 		confidence: 0,
-		reviewedAt: 0,
+		classification: "normal",
+		classificationBy: "",
 		file: null,
 		...init,
 	};

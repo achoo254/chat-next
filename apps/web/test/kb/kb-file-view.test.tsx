@@ -42,7 +42,8 @@ function doc(f: KbFile, version = 1): KbDocument {
 		origin: "human",
 		aiModel: "",
 		confidence: 0,
-		reviewedAt: 0,
+		classification: "normal",
+		classificationBy: "",
 		file: f,
 	};
 }
