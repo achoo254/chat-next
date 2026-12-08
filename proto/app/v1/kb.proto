@@ -594,9 +594,9 @@ message ListKbTopicArtRequest {}
 message KbTopicArt {
   // A root topic, a tag segment without "/".
   string branch = 1;
-  // One of the 16 crystals: networking, kubernetes, linux, observability,
+  // One of the 18 crystals: networking, kubernetes, linux, observability,
   // docker, weekly, personal, cloud, ai, database, devops, email, legal,
-  // marketing, security, webdev.
+  // marketing, security, webdev, git, api.
   string crystal = 2;
 }
 

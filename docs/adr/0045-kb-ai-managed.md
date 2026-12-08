@@ -34,7 +34,8 @@ Chủ cũng bỏ luật «hồ sơ sự cố an ninh không vào Knowledge», th
   Xem trước bằng `tunelo kb-curate --dry-run`; tắt bằng `kbCurate: false` trong cấu hình máy.
 - **Phiên điều tra sự cố** không còn bị bộ thu bỏ qua; mức Bảo mật bảo vệ bài sinh ra.
 - **Mục lục.** Thẻ có `/` dựng thành cây ở menu «Mục lục». Mỗi nhánh gốc có một pha lê (bảng `kb.topic_art`, máy chọn trong 16 pha lê của kb
-  cũ, thiếu thì `personal`); mỗi bài có một hành tinh, màu theo nhánh gốc, kiểu cố định theo id bài.
+  cũ cùng `git` và `api` vẽ thêm 08/12/2026; máy chưa chọn hoặc chọn `personal` thì Chat đoán theo tên nhánh, không đoán được thì lấy một
+  pha lê cố định theo tên, để lưới không còn một màu); mỗi bài có một hành tinh, màu theo nhánh gốc, kiểu cố định theo id bài.
 - **Bài Kiến trúc** (bài tuần, bài mẫu) mang chủ đề `Kiến trúc/…` và mức do Cố vấn chọn, như mọi bài máy ghi.
 
 ## Hệ quả

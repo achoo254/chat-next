@@ -190,8 +190,8 @@ describe("pages", () => {
 		expect(infra.textContent).toContain("3 tài liệu");
 		await waitFor(() => expect(infra.querySelector("img")?.getAttribute("src")).toMatch(/crystal-devops-336/), LONG);
 		expect(infra.querySelector("img")?.getAttribute("srcset")).toMatch(/crystal-devops\.webp 480w/);
-		// A root branch without a chosen crystal gets «personal».
-		expect(within(grid).getByRole("link", { name: /bảo trì/ }).querySelector("img")?.getAttribute("src")).toMatch(/crystal-personal-336/);
+		// A root branch without a chosen crystal gets the one its name suggests.
+		expect(within(grid).getByRole("link", { name: /bảo trì/ }).querySelector("img")?.getAttribute("src")).toMatch(/crystal-devops-336/);
 		await userEvent.click(infra);
 		expect(window.location.search).toBe(`?b=${encodeURIComponent("Hạ tầng")}`);
 		expect(await screen.findByRole("heading", { name: "Hạ tầng", level: 2 }, LONG)).toBeTruthy();

@@ -4,7 +4,8 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
 import type { KbDocument } from "../../src/kb/kb-api.ts";
-import { crystalChoices, crystalFor, PLANET_COLOURS, planetFor, planetUrl, stableHash } from "../../src/kb/kb-art.ts";
+import { guessCrystal, plainWords } from "../../src/kb/kb-crystal-guess.ts";
+import { CRYSTAL_KEYS, crystalChoices, crystalFor, crystalKeyFor, PLANET_COLOURS, planetFor, planetUrl, stableHash } from "../../src/kb/kb-art.ts";
 import { kbError } from "../../src/kb/kb-client.ts";
 import { kbPaths, parseKbView } from "../../src/kb/kb-paths.ts";
 import { buildToc, documentsInBranch, findBranch, rootBranchOf, tagSegments, type TocNode } from "../../src/kb/kb-toc.ts";
@@ -132,15 +133,58 @@ describe("the art", () => {
 		expect(stableHash("a")).toBe(0xe40c292c);
 	});
 
-	it("uses the crystal chosen for a branch, case aside, and «personal» otherwise", () => {
+	it("uses the crystal chosen for a branch, case aside, else the one its name suggests", () => {
 		const choices = crystalChoices([
 			{ branch: "Hạ tầng", crystal: "devops" },
 			{ branch: "Bí ẩn", crystal: "not-a-crystal" },
+			{ branch: "Docker", crystal: "personal" },
+			{ branch: "Ghi chú", crystal: "personal" },
 		]);
 		expect(crystalFor("HẠ TẦNG", choices).small).toMatch(/crystal-devops-336\.webp/);
 		expect(crystalFor("HẠ TẦNG", choices).large).toMatch(/crystal-devops\.webp/);
-		expect(crystalFor("Bí ẩn", choices).small).toMatch(/crystal-personal-336\.webp/);
-		expect(crystalFor("Khác", choices).small).toMatch(/crystal-personal-336\.webp/);
+		// «personal» chosen gives way to what the name says, and stays when the name says it too.
+		expect(crystalKeyFor("Docker", choices)).toBe("docker");
+		expect(crystalKeyFor("Ghi chú", choices)).toBe("personal");
+		expect(crystalFor("repo:github.com", choices).small).toMatch(/crystal-git-336\.webp/);
+		expect(crystalFor("API", choices).large).toMatch(/crystal-api\.webp/);
+	});
+
+	it("gives a branch no name matches a crystal fixed by its name", () => {
+		const none = new Map();
+		const a = crystalKeyFor("Bí ẩn", none);
+		expect(CRYSTAL_KEYS).toContain(a);
+		expect(crystalKeyFor("BÍ ẨN", none)).toBe(a);
+		const keys = new Set(["Bí ẩn", "Khác", "Chuyện vặt", "Linh tinh", "Thứ gì đó", "Đâu đó"].map((b) => crystalKeyFor(b, none)));
+		expect(keys.size).toBeGreaterThan(1);
+	});
+});
+
+describe("guessing a crystal from a branch name", () => {
+	it.each([
+		["repo:gitlabs.inet.vn", "git"],
+		["repo:nexus-account.inet.vn", "git"],
+		["ubuntu", "linux"],
+		["Docker từ đầu", "docker"],
+		["Phần 3 · Compose", "docker"],
+		["Networking", "networking"],
+		["dns", "networking"],
+		["Giao thức nền tảng", "networking"],
+		["Bảo mật hạ tầng", "security"],
+		["Pháp lý & tiêu chuẩn an ninh mạng", "legal"],
+		["Marketing kỹ thuật & insight", "marketing"],
+		["Lập trình web & API", "webdev"],
+		["API", "api"],
+		["CI", "devops"],
+		["Observability", "observability"],
+		["Cơ sở dữ liệu", "database"],
+	])("%s wears %s", (branch, crystal) => {
+		expect(guessCrystal(branch)).toBe(crystal);
+	});
+
+	it("guesses nothing for a name with no known word, and reads words whole", () => {
+		expect(guessCrystal("Bí ẩn")).toBeUndefined();
+		expect(guessCrystal("Mailchimp")).toBeUndefined();
+		expect(plainWords("Đường  ĐI/Mạng")).toBe(" duong di mang ");
 	});
 });
 

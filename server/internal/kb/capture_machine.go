@@ -49,7 +49,7 @@ const (
 // Crystals are the crystals of the previous knowledge base a root topic
 // branch may wear.
 var Crystals = []string{"networking", "kubernetes", "linux", "observability", "docker", "weekly", "personal", "cloud",
-	"ai", "database", "devops", "email", "legal", "marketing", "security", "webdev"}
+	"ai", "database", "devops", "email", "legal", "marketing", "security", "webdev", "git", "api"}
 
 // machineChange takes the owner's capture lock (shared with Capture, so two
 // machines cannot both pass a cap) and refuses (ErrCaptureCap) a change

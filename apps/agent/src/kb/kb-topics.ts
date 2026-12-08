@@ -24,6 +24,8 @@ export const CRYSTALS = [
 	"marketing",
 	"security",
 	"webdev",
+	"git",
+	"api",
 ] as const;
 export type Crystal = (typeof CRYSTALS)[number];
 

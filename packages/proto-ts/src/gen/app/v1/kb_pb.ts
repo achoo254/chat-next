@@ -1310,9 +1310,9 @@ export type KbTopicArt = Message<"app.v1.KbTopicArt"> & {
   branch: string;
 
   /**
-   * One of the 16 crystals: networking, kubernetes, linux, observability,
+   * One of the 18 crystals: networking, kubernetes, linux, observability,
    * docker, weekly, personal, cloud, ai, database, devops, email, legal,
-   * marketing, security, webdev.
+   * marketing, security, webdev, git, api.
    *
    * @generated from field: string crystal = 2;
    */

@@ -3349,9 +3349,9 @@ type KbTopicArt struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A root topic, a tag segment without "/".
 	Branch string `protobuf:"bytes,1,opt,name=branch,proto3" json:"branch,omitempty"`
-	// One of the 16 crystals: networking, kubernetes, linux, observability,
+	// One of the 18 crystals: networking, kubernetes, linux, observability,
 	// docker, weekly, personal, cloud, ai, database, devops, email, legal,
-	// marketing, security, webdev.
+	// marketing, security, webdev, git, api.
 	Crystal       string `protobuf:"bytes,2,opt,name=crystal,proto3" json:"crystal,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

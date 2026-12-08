@@ -3,7 +3,9 @@
 // "cannot be opened". The files are copies of kb-next's art, scaled to twice
 // the size they show at. Since 07/12/2026 also its 16 crystals (one for each
 // root branch of «Mục lục», copied as they were with their 336 px copies)
-// and its 36 planets (one for each document, scaled to 144 px). Imported by
+// and its 36 planets (one for each document, scaled to 144 px). Since
+// 08/12/2026 two crystals drawn for topics the old ones did not fit: «git»
+// (source repositories) and «api». Imported by
 // Knowledge's screens only, so the files ship with its lazy chunk.
 import illAiCore from "./assets/ill-ai-core.webp";
 import illBlackhole from "./assets/ill-blackhole.webp";
@@ -12,6 +14,7 @@ import illPlanetOffline from "./assets/ill-planet-offline.webp";
 import illTelescopeEmpty from "./assets/ill-telescope-empty.webp";
 import illVaultLock from "./assets/ill-vault-lock.webp";
 import type { KbDocument } from "./kb-api.ts";
+import { guessCrystal } from "./kb-crystal-guess.ts";
 import { rootBranchOf } from "./kb-toc.ts";
 
 /** The state illustrations, by the state they stand for. */
@@ -52,6 +55,8 @@ export const CRYSTAL_KEYS = [
 	"marketing",
 	"security",
 	"webdev",
+	"git",
+	"api",
 ] as const;
 
 export type CrystalKey = (typeof CRYSTAL_KEYS)[number];
@@ -78,9 +83,24 @@ export function crystalChoices(art: readonly { readonly branch: string; readonly
 	return out;
 }
 
-/** The crystal of a root branch: the one chosen for it, else «personal». */
+/**
+ * The crystal key of a root branch: the one the machine chose for it, unless
+ * that is «personal» and the name says otherwise; else the one its name
+ * suggests; else one picked by the name, the same on every device, so the
+ * grid never shows one crystal for every branch.
+ */
+export function crystalKeyFor(branch: string, choices: ReadonlyMap<string, CrystalKey>): CrystalKey {
+	const chosen = choices.get(branch.trim().toLowerCase());
+	if (chosen !== undefined && chosen !== "personal") return chosen;
+	const guessed = guessCrystal(branch);
+	if (guessed !== undefined) return guessed;
+	if (chosen !== undefined) return chosen;
+	return CRYSTAL_KEYS[stableHash(branch.trim().toLowerCase().normalize("NFC")) % CRYSTAL_KEYS.length] ?? "personal";
+}
+
+/** The crystal art of a root branch (crystalKeyFor). */
 export function crystalFor(branch: string, choices: ReadonlyMap<string, CrystalKey>): CrystalArt {
-	const key = choices.get(branch.trim().toLowerCase()) ?? "personal";
+	const key = crystalKeyFor(branch, choices);
 	return { small: file(CRYSTAL_FILES, `./assets/crystals/crystal-${key}-336.webp`), large: file(CRYSTAL_FILES, `./assets/crystals/crystal-${key}.webp`) };
 }
 

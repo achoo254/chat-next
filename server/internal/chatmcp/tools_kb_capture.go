@@ -301,7 +301,7 @@ func addKBCaptureList(s *mcp.Server, t *toolset) {
 
 type kbCaptureTopicArtInput struct {
 	Branch  string `json:"branch" jsonschema:"a root topic (the part of a tag before the first /), at most 64 characters"`
-	Crystal string `json:"crystal" jsonschema:"networking, kubernetes, linux, observability, docker, weekly, personal, cloud, ai, database, devops, email, legal, marketing, security or webdev; personal when none fits"`
+	Crystal string `json:"crystal" jsonschema:"networking, kubernetes, linux, observability, docker, weekly, personal, cloud, ai, database, devops, email, legal, marketing, security, webdev, git (source repositories) or api; personal when none fits"`
 }
 
 func addKBCaptureTopicArt(s *mcp.Server, t *toolset) {
