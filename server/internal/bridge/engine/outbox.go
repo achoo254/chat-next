@@ -197,6 +197,23 @@ func externalOf(ctx context.Context, q querier, chatID, seq int64) (*messageKey,
 	return &k, nil
 }
 
+// lastTalked is the date of the newest message of a conversation that came from
+// or went to the other app; zero when there is none.
+func lastTalked(ctx context.Context, q querier, accountID int64, externalChat string, chatID int64) (time.Time, error) {
+	var at time.Time
+	err := q.QueryRow(ctx, `SELECT m.date FROM external_messages x
+		JOIN messages m ON m.chat_id = x.chat_id AND m.seq = x.seq
+		WHERE x.chat_id = $1 AND x.account_id = $2 AND x.external_chat_id = $3
+		ORDER BY x.seq DESC LIMIT 1`, chatID, accountID, externalChat).Scan(&at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, fmt.Errorf("bridge: last message with the other app: %w", err)
+	}
+	return at, nil
+}
+
 // participantOf maps a Chat user back to the person of the other app, for
 // mentions.
 func participantOf(ctx context.Context, q querier, accountID, userID int64) (string, bool) {
@@ -441,6 +458,11 @@ func (r *runner) buildOut(ctx context.Context, h *outboxRow, outs []*chat.Outbou
 		// the row was queued.
 		msg.RetrySince = h.Created
 	}
+	talked, err := lastTalked(ctx, r.e.db.pool, r.account.ID, h.ExternalChat, h.ChatID)
+	if err != nil {
+		return msg, err
+	}
+	msg.LastTalked = talked
 	if first.ReplyToSeq > 0 {
 		k, err := externalOf(ctx, r.e.db.pool, h.ChatID, first.ReplyToSeq)
 		if err != nil {

@@ -155,6 +155,12 @@ func (a *Adapter) SendMessage(ctx context.Context, acct bridge.Account, m bridge
 		return bridge.SentRef{}, errNotListening
 	}
 	var page *historyPage
+	// A conversation Chat copied a message of not long ago is one the owner talks in:
+	// the history page alone holds only the newest messages of all 1-1 chats, so a
+	// person last talked with a few days ago is no longer on it.
+	if !m.LastTalked.IsZero() && a.now().Sub(m.LastTalked) <= talkedRecently {
+		st.peers.add(m.Conversation)
+	}
 	if !a.heardFor(acct.ID).knows(m.Conversation) && !st.peers.has(m.Conversation) {
 		p, err := a.readHistory(ctx, side, m.Conversation)
 		if err != nil {

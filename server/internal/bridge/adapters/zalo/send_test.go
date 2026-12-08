@@ -219,6 +219,25 @@ func TestSendOnlyToPeopleTheAccountTalksWith(t *testing.T) {
 	}
 }
 
+// A person last talked with days ago has fallen off the history page of every 1-1
+// chat; the conversation Chat copied is the proof then, while it is recent enough.
+func TestSendToAPersonChatTalkedWithRecentlyButOffTheHistoryPage(t *testing.T) {
+	z := newZaloSim(t)
+	z.seed("700", false, "chào", time.Now().Add(-time.Hour))
+	a, _, _ := simAccount(t, z, false)
+	old := bridge.OutMessage{Conversation: "600", Text: "alo", RandomID: 30, LastTalked: time.Now().Add(-talkedRecently - time.Hour)}
+	if _, err := send(t, a, old); !errors.Is(err, bridge.ErrNotAllowed) {
+		t.Fatalf("talked too long ago: err = %v, want ErrNotAllowed", err)
+	}
+	recent := bridge.OutMessage{Conversation: "600", Text: "alo", RandomID: 31, LastTalked: time.Now().Add(-5 * 24 * time.Hour)}
+	if _, err := send(t, a, recent); err != nil {
+		t.Fatalf("talked 5 days ago: %v", err)
+	}
+	if z.sends() != 1 || z.created("alo") != 1 {
+		t.Fatalf("sends %d, created %d; want 1 and 1", z.sends(), z.created("alo"))
+	}
+}
+
 func TestSendRefusesWhatZaloSendingDoesNotTake(t *testing.T) {
 	a, _ := newTestAdapter(t, &fakeRunner{})
 	media := out(1, "x")

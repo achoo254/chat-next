@@ -20,7 +20,10 @@ const (
 	maxSentAge      = 24 * time.Hour
 	maxTextsPerTry  = 8
 	maxProvenPeers  = 200
-	zaloClockSlack  = time.Minute // Zalo's times against this machine's clock
+	// talkedRecently is how long after its newest message Chat copied a 1-1
+	// conversation still counts as one the owner talks in.
+	talkedRecently = 30 * 24 * time.Hour
+	zaloClockSlack = time.Minute // Zalo's times against this machine's clock
 )
 
 // textHash stands for a text in memory: matching needs equality only.

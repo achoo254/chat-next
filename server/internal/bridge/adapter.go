@@ -521,6 +521,10 @@ type OutMessage struct {
 	// earlier copy only when this is set or the RandomID is one it tried
 	// itself; any other RandomID is new and goes out at once.
 	RetrySince time.Time
+	// LastTalked is the date of the newest message Chat copied from or to the
+	// other app in this conversation; zero when there is none. An adapter that
+	// sends only to people the account talks with may take it as that proof.
+	LastTalked time.Time
 }
 
 // OutMedia is a file attached to an OutMessage. Open returns the bytes anew
