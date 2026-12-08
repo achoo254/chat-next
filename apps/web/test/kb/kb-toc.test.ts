@@ -161,8 +161,8 @@ describe("the art", () => {
 
 describe("guessing a crystal from a branch name", () => {
 	it.each([
-		["repo:gitlabs.inet.vn", "git"],
-		["repo:nexus-account.inet.vn", "git"],
+		["repo:gitlab.example.com", "git"],
+		["repo:github.com", "git"],
 		["ubuntu", "linux"],
 		["Docker từ đầu", "docker"],
 		["Phần 3 · Compose", "docker"],
