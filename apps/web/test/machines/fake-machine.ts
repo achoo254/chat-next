@@ -4,11 +4,21 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { FrameSchema, type Frame } from "@achoo254/chat-proto/remote/remote";
 import { acceptHello, equal, generateKeyPair, type KeyPair, type Session } from "@achoo254/chat-remote-protocol";
+import { afterEach } from "vitest";
 import type { SocketLike } from "../../src/machines/link/socket.ts";
 
 type FrameValue<K> = Extract<Frame["body"], { case: K }> extends { value: infer V } ? V : never;
 
 export type Body = NonNullable<MessageInitShape<typeof FrameSchema>["body"]>;
+
+/**
+ * Sockets still open. Each closes when its test ends: a handshake left running would finish after the file's jsdom is
+ * taken down, when `Uint8Array` is Node's again and tweetnacl refuses the keys made under jsdom's.
+ */
+const open = new Set<FakeSocket>();
+afterEach(() => {
+	for (const socket of open) socket.close();
+});
 
 export class FakeSocket implements SocketLike {
 	binaryType: BinaryType = "blob";
@@ -23,15 +33,23 @@ export class FakeSocket implements SocketLike {
 	constructor(
 		readonly url: string,
 		private readonly machine: FakeMachine,
-	) {}
+	) {
+		open.add(this);
+	}
 
 	send(data: Uint8Array<ArrayBuffer>): void {
 		const copy = new Uint8Array(data);
-		this.chain = this.chain.then(() => this.machine.receive(this, copy));
+		// What a closed socket was still working on fails nobody: the device stopped listening.
+		this.chain = this.chain
+			.then(() => this.machine.receive(this, copy))
+			.catch((error: unknown) => {
+				if (!this.closed) throw error;
+			});
 	}
 
 	close(): void {
 		this.closed = true;
+		open.delete(this);
 	}
 
 	/** The machine side sends raw bytes. */
@@ -44,6 +62,7 @@ export class FakeSocket implements SocketLike {
 	drop(): void {
 		if (this.closed) return;
 		this.closed = true;
+		open.delete(this);
 		this.onclose?.({ code: 1006, reason: "" });
 	}
 }
