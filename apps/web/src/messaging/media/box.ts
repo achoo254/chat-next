@@ -26,6 +26,25 @@ export function mediaBox(width: number, height: number, maxWidth = MEDIA_MAX_W, 
 	};
 }
 
+/** Rough width of one caption character at the message font (15px). */
+const CAPTION_CHAR_PX = 7;
+/** The caption's side margins inside a media bubble (2 × --space-2). */
+const CAPTION_PAD_PX = 16;
+
+/**
+ * The box of a picture with a caption. A narrow picture (a phone screenshot)
+ * sets the bubble's width, so a long caption would wrap into a thin column;
+ * as Telegram does, the box widens towards the caption's longest line, up to
+ * the widest picture, and keeps its height. The picture is then drawn whole
+ * in the middle of the box over a blurred copy of itself (media.css .wide).
+ */
+export function captionedBox(box: Box, caption: string, maxWidth = MEDIA_MAX_W): Box {
+	const longest = caption.split("\n").reduce((most, line) => Math.max(most, line.trim().length), 0);
+	if (longest === 0) return box;
+	const wanted = longest * CAPTION_CHAR_PX + CAPTION_PAD_PX;
+	return { width: Math.max(box.width, Math.min(maxWidth, wanted)), height: box.height };
+}
+
 /** Photos and videos show as a picture; every other kind as a card. */
 export function isVisual(media: Pick<MediaRef, "kind">): boolean {
 	return media.kind === "photo" || media.kind === "video";

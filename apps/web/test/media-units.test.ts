@@ -3,7 +3,7 @@
 // fixed picture boxes, album rows of the message list and shared media.
 import type { StoredMessage } from "@achoo254/chat-core";
 import { describe, expect, it } from "vitest";
-import { albumBox, isGif, isGifImage, isSticker, mediaBox } from "../src/messaging/media/box.ts";
+import { albumBox, captionedBox, isGif, isGifImage, isSticker, mediaBox } from "../src/messaging/media/box.ts";
 import {
 	encodeWaveform,
 	fileExt,
@@ -103,6 +103,15 @@ describe("boxes", () => {
 		expect(albumBox(2)).toEqual({ width: 300, height: 150 });
 		expect(albumBox(4)).toEqual({ width: 300, height: 300 });
 		expect(albumBox(7)).toEqual({ width: 300, height: 300 });
+	});
+
+	it("widens a narrow picture towards a long caption, keeping its height", () => {
+		const tall = mediaBox(900, 1600);
+		expect(captionedBox(tall, "")).toEqual(tall);
+		expect(captionedBox(tall, "ok")).toEqual(tall);
+		expect(captionedBox(tall, "Mình có 8 plug-ins này không em?")).toEqual({ width: 240, height: 360 });
+		expect(captionedBox(tall, "a short line\n" + "a much longer second line ".repeat(4))).toEqual({ width: 300, height: 360 });
+		expect(captionedBox(mediaBox(1200, 900), "x".repeat(200))).toEqual({ width: 300, height: 225 });
 	});
 });
 

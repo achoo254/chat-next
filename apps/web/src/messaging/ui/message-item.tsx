@@ -29,7 +29,7 @@ import { jumboCount } from "./emoji-text.tsx";
 import { useSelection } from "./selection.ts";
 import { MetricChipSlot } from "../../metrics/chat-metrics.tsx";
 import { ChatSearchContext, pointAnchor, useIntent, useUi, type MenuAnchor } from "./ui-context.tsx";
-import { albumBox, boxStyle, isGif, isGifImage, isSticker, isVisual, mediaBox } from "../media/box.ts";
+import { albumBox, boxStyle, captionedBox, isGif, isGifImage, isSticker, isVisual, mediaBox } from "../media/box.ts";
 
 // Photos, files, voice and uploads render with the media chunk, loaded the
 // first time a chat shows one; until then their box is reserved (box.ts).
@@ -82,7 +82,7 @@ interface Shape {
 }
 
 /** The box a message's media will fill, shown while the media chunk loads. */
-function MediaReserve({ shape, count, visual }: { shape: Shape; count: number; visual: boolean }) {
+function MediaReserve({ shape, count, visual, caption = "" }: { shape: Shape; count: number; visual: boolean; caption?: string }) {
 	"use no memo";
 	if (count > 1 && visual) return <span className="media-box" style={boxStyle(albumBox(count))} />;
 	if (count > 1) {
@@ -94,7 +94,7 @@ function MediaReserve({ shape, count, visual }: { shape: Shape; count: number; v
 			</span>
 		);
 	}
-	if (isVisual(shape)) return <span className="media-box" style={boxStyle(mediaBox(shape.width, shape.height))} />;
+	if (isVisual(shape)) return <span className="media-box" style={boxStyle(captionedBox(mediaBox(shape.width, shape.height), caption))} />;
 	return <span className="media-box card" />;
 }
 
@@ -494,7 +494,7 @@ function MediaSlot({ chatId, message, albumKeys }: { chatId: number; message: St
 	const media = message.media;
 	if (media === undefined) return null;
 	return (
-		<Suspense fallback={<MediaReserve shape={media} count={1} visual={isVisual(media)} />}>
+		<Suspense fallback={<MediaReserve shape={media} count={1} visual={isVisual(media)} caption={message.text} />}>
 			<MessageMedia message={message} />
 		</Suspense>
 	);
@@ -851,7 +851,7 @@ function PendingMediaSlot({ chatId, pending, albumKeys }: { chatId: number; pend
 	const media = pending.media;
 	if (media === undefined) return null;
 	return (
-		<Suspense fallback={<MediaReserve shape={media} count={1} visual={isVisual(media)} />}>
+		<Suspense fallback={<MediaReserve shape={media} count={1} visual={isVisual(media)} caption={pending.text} />}>
 			<PendingMediaView pending={pending} />
 		</Suspense>
 	);

@@ -12,7 +12,7 @@ import { useI18n } from "../../i18n/i18n.tsx";
 import { inlineThumbUrl } from "../data/format.ts";
 import { useConnection, useItem, useServices } from "../data/services.tsx";
 import { AnimatedSticker } from "./animated-sticker.tsx";
-import { boxStyle, isGif, isGifImage, isSticker, isVisual, mediaBox } from "./box.ts";
+import { boxStyle, captionedBox, isGif, isGifImage, isSticker, isVisual, mediaBox, type Box } from "./box.ts";
 import { downloadMedia } from "./download.ts";
 import { VideoFrame, FRAME_MAX_BYTES } from "./video-frame.tsx";
 import { fileExt, formatBytes, isAnimatedSticker, isVideoSticker, formatDuration, formatProgress, percent, waveformBars } from "./media-format.ts";
@@ -48,14 +48,25 @@ interface PictureProps {
 	size?: MediaSizeType | undefined;
 	/** In an album the grid sizes the cell; alone the picture has its own fixed box. */
 	cell?: boolean;
+	/** The message's caption: a long one widens a narrow picture's box (box.ts captionedBox). */
+	caption?: string;
 	label: string;
 }
 
+/** The box of a picture alone in its bubble, and whether a caption widened it past the picture's own shape. */
+function pictureBox(media: { width: number; height: number }, caption: string): { box: Box; wide: boolean } {
+	const own = mediaBox(media.width, media.height);
+	const box = captionedBox(own, caption);
+	return { box, wide: box.width > own.width };
+}
+
 /** The image layers of a picture: blurred inline thumb, then the real image in the same place. */
-function PictureLayers({ thumb, url }: { thumb: string; url: string | null }) {
+function PictureLayers({ thumb, url, wide = false }: { thumb: string; url: string | null; wide?: boolean }) {
+	// In a widened box the picture is drawn whole; the blurred layer fills the sides, from the real image when there is no inline thumb.
+	const backdrop = thumb !== "" ? thumb : wide ? url : null;
 	return (
 		<>
-			{thumb !== "" && <img className="pic-thumb" src={thumb} alt="" />}
+			{backdrop !== null && <img className="pic-thumb" src={backdrop} alt="" />}
 			{url !== null && <img className="pic-full" src={url} alt="" decoding="async" />}
 		</>
 	);
@@ -73,7 +84,7 @@ function Gone({ style, compact = false }: { style?: CSSProperties | undefined; c
 }
 
 /** A photo, or a video's poster with a play button; opens the viewer. */
-export function PictureView({ chatId, seq, media, size: wantedSize, cell = false, label }: PictureProps) {
+export function PictureView({ chatId, seq, media, size: wantedSize, cell = false, caption = "", label }: PictureProps) {
 	const copy = useMediaCopy();
 	const { locale } = useI18n();
 	const [ref, near] = useNearViewport();
@@ -82,12 +93,13 @@ export function PictureView({ chatId, seq, media, size: wantedSize, cell = false
 	const size = wantedSize ?? bubbleSize(media);
 	const wanted = video && size === undefined ? null : mediaRequest(chatId, seq, media, size);
 	const { state, retry } = useMediaFile(wanted, near);
-	const style = cell ? undefined : boxStyle(mediaBox(media.width, media.height));
+	const { box, wide } = pictureBox(media, cell ? "" : caption);
+	const style = cell ? undefined : boxStyle(box);
 	if (state.status === "gone") return <Gone style={style} compact={cell} />;
 	const loading = wanted !== null && state.status === "loading" && !video;
 	return (
-		<div ref={ref} className={video ? "media-pic video" : "media-pic"} style={style}>
-			<PictureLayers thumb={inlineThumbUrl(media.inlineThumb)} url={state.status === "ok" ? state.url : null} />
+		<div ref={ref} className={`media-pic${video ? " video" : ""}${wide ? " wide" : ""}`} style={style}>
+			<PictureLayers thumb={inlineThumbUrl(media.inlineThumb)} url={state.status === "ok" ? state.url : null} wide={wide} />
 			{video && size === undefined && media.size <= FRAME_MAX_BYTES && (
 				<VideoFrame chatId={chatId} seq={seq} media={media} enabled={near} loop={false} className="pic-full" />
 			)}
@@ -330,11 +342,11 @@ export function MessageMedia({ message }: { message: StoredMessage }) {
 	switch (media.kind) {
 		case "photo":
 			if (isSticker(media)) return <StillSticker chatId={message.chatId} seq={message.seq} media={media} />;
-			return <PictureView chatId={message.chatId} seq={message.seq} media={media} label={copy.media.open} />;
+			return <PictureView chatId={message.chatId} seq={message.seq} media={media} caption={message.text} label={copy.media.open} />;
 		case "video":
 			if (isVideoSticker(media)) return <VideoSticker chatId={message.chatId} seq={message.seq} media={media} label={copy.media.open} />;
 			if (isGif(media)) return <GifView chatId={message.chatId} seq={message.seq} media={media} label={copy.media.open} />;
-			return <PictureView chatId={message.chatId} seq={message.seq} media={media} label={copy.media.open} />;
+			return <PictureView chatId={message.chatId} seq={message.seq} media={media} caption={message.text} label={copy.media.open} />;
 		case "voice":
 		case "audio":
 			return <VoicePlayer chatId={message.chatId} seq={message.seq} media={media} />;
@@ -464,10 +476,11 @@ function PendingPicture({ pending, media, cell = false }: { pending: PendingMess
 	const copy = useMediaCopy();
 	const view = useUploadView(pending, media);
 	const local = usePendingFileUrl(media.uploadKey, media.kind === "photo");
-	const style = cell ? undefined : boxStyle(mediaBox(media.width, media.height));
+	const { box, wide } = pictureBox(media, cell ? "" : pending.text);
+	const style = cell ? undefined : boxStyle(box);
 	return (
-		<div className={media.kind === "video" ? "media-pic video up" : "media-pic up"} style={style}>
-			<PictureLayers thumb={inlineThumbUrl(media.inlineThumb)} url={local} />
+		<div className={`media-pic up${media.kind === "video" ? " video" : ""}${wide ? " wide" : ""}`} style={style}>
+			<PictureLayers thumb={inlineThumbUrl(media.inlineThumb)} url={local} wide={wide} />
 			<span className="pic-state">
 				{view.failed ? (
 					<UploadActions pending={pending} media={media} view={view} round />
