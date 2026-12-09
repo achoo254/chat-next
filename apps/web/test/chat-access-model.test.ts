@@ -1,6 +1,6 @@
 import { ChatAccessAction, ChatAccessScope, type ChatAccessState } from "@achoo254/chat-proto/remote/remote";
 import { describe, expect, test } from "vitest";
-import { appliedAction, appliedWhilePushing, draftOf, freeAllowed, offered, relativeFolders, settingsOf } from "../src/messaging/settings/chat-access-model.ts";
+import { appliedAction, appliedWhilePushing, chatApplied, chatBody, chatChoices, chatOwnOf, draftOf, freeAllowed, offered, relativeFolders, settingsOf } from "../src/messaging/settings/chat-access-model.ts";
 
 const state = (over: Partial<ChatAccessState> = {}): ChatAccessState =>
 	({
@@ -40,5 +40,36 @@ describe("chat access model", () => {
 		const narrow = state({ providers: [{ provider: "x", scopes: [], actions: [ChatAccessAction.READ_ONLY] }] as never });
 		expect(offered(narrow)).toEqual({ scopes: [], actions: ["read-only"] });
 		expect(offered(state()).actions).toEqual(["read-only", "ask", "free"]);
+	});
+});
+
+describe("a chat's own access", () => {
+	const machine = (scope: ChatAccessScope, action: ChatAccessAction, chats: unknown[] = []) =>
+		state({ settings: { scope, action, folders: ["/work"], mcp: ["jira", "files"], blockedFolders: [] }, chats } as unknown as Partial<ChatAccessState>);
+	const own = (over: Record<string, unknown>) => ({ chatId: 7n, scope: ChatAccessScope.UNSPECIFIED, action: ChatAccessAction.UNSPECIFIED, narrowFolders: false, folders: [], narrowMcp: false, mcp: [], ...over });
+
+	test("a chat with none follows the machine", () => {
+		expect(chatOwnOf(machine(ChatAccessScope.FOLDERS, ChatAccessAction.ASK), 7)).toBeNull();
+		expect(chatApplied(machine(ChatAccessScope.FOLDERS, ChatAccessAction.ASK), 7, false)).toEqual({ scope: "folders", action: "ask", folders: ["/work"], mcp: ["jira", "files"], own: false });
+	});
+
+	test("narrows the machine, and a level wider than the machine's is not taken", () => {
+		const s = machine(ChatAccessScope.FOLDERS, ChatAccessAction.READ_ONLY, [own({ scope: ChatAccessScope.MACHINE, action: ChatAccessAction.FREE, narrowFolders: true, folders: ["/work/a", "/other"] })]);
+		expect(chatApplied(s, 7, false)).toEqual({ scope: "folders", action: "read-only", folders: ["/work/a"], mcp: [], own: true });
+		const t = machine(ChatAccessScope.MACHINE, ChatAccessAction.ASK, [own({ scope: ChatAccessScope.CHAT_ONLY, narrowMcp: true, mcp: ["jira"] })]);
+		expect(chatApplied(t, 7, false)).toMatchObject({ scope: "chat-only", action: "ask", mcp: [] });
+		const u = machine(ChatAccessScope.MACHINE, ChatAccessAction.ASK, [own({ narrowMcp: true, mcp: ["jira", "unknown"] })]);
+		expect(chatApplied(u, 7, false)?.mcp).toEqual(["jira"]);
+	});
+
+	test("offers only levels narrower than the machine's", () => {
+		const choices = chatChoices(machine(ChatAccessScope.FOLDERS, ChatAccessAction.ASK), "folders");
+		expect(choices.scopes).toEqual(["chat-only"]);
+		expect(choices.actions).toEqual(["read-only"]);
+	});
+
+	test("the body sends a list only when it narrows, and nothing narrowed means back to the machine", () => {
+		expect(chatBody(7, {}).chat).toMatchObject({ chatId: 7n, scope: ChatAccessScope.UNSPECIFIED, action: ChatAccessAction.UNSPECIFIED, narrowFolders: false, narrowMcp: false });
+		expect(chatBody(7, { scope: "chat-only", mcp: [] }).chat).toMatchObject({ scope: ChatAccessScope.CHAT_ONLY, narrowMcp: true, mcp: [] });
 	});
 });

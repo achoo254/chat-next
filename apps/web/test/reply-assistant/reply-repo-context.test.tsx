@@ -5,9 +5,10 @@
 // folded under its own heading.
 import { ChatAnalyzeStatus } from "@achoo254/chat-proto/remote/remote";
 import { generateKeyPair, REPLY_ANALYSIS_MAX_CONTEXT, type KeyPair } from "@achoo254/chat-remote-protocol";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { offerContext } from "../../src/messaging/ui/reply-repo-context.tsx";
 import { LONG, renderReply, setup, workMachine } from "./reply-fixture.tsx";
 
 let device: KeyPair;
@@ -76,6 +77,22 @@ describe("the repository prompt", () => {
 		expect(await within(part).findByText("Đã chép")).toBeTruthy();
 		// The paste box shows without asking.
 		expect(within(card).getByRole("textbox", { name: "Dán kết quả từ AI của repo" })).toBeTruthy();
+	});
+
+	it("asks on the machine: the prompt goes in the panel's box, and an answer handed back fills the paste box", async () => {
+		const { card, chatId } = await openCard({ repo: true });
+		const part = within(card).getByRole("region", { name: "Cần hỏi AI của repo" });
+		await userEvent.click(within(part).getByRole("button", { name: "Hỏi trên máy" }));
+		const box = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Hỏi AI về hội thoại này…" }, LONG);
+		expect(box.value).toBe(PROMPT);
+
+		act(() => offerContext(chatId, "MR !12 đã lên prod"));
+		act(() => offerContext(chatId, "lúc 15:00"));
+		// The card folded away for the conversation; the panel's «Dùng cho thẻ gợi ý» opens it again.
+		const paste = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Dán kết quả từ AI của repo", hidden: true }, LONG);
+		expect(paste.value).toBe("MR !12 đã lên prod\n\nlúc 15:00");
+		// What is typed lasts for the tab: leave the box empty for the next test.
+		fireEvent.change(paste, { target: { value: "" } });
 	});
 
 	it("counts and limits what is pasted, then sends it with the chosen depth and empties the box", async () => {

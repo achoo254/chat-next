@@ -12,11 +12,21 @@ import type { ReplyCopy } from "./reply-copy-vi.ts";
 
 /** What was typed in each chat's paste box and not sent yet; lasts until the tab closes. */
 const typed = new Map<number, string>();
+/** Paste boxes shown, told when the panel hands a chat's box an answer. */
+const boxes = new Set<() => void>();
+
+/** The panel's «Dùng cho thẻ gợi ý»: the AI's answer goes in the chat's paste box, after what is there. */
+export function offerContext(chatId: number, text: string): void {
+	const before = typed.get(chatId) ?? "";
+	typed.set(chatId, (before.trim() === "" ? text : `${before.trimEnd()}\n\n${text}`).slice(0, REPLY_ANALYSIS_MAX_CONTEXT));
+	for (const box of boxes) box();
+}
 
 type Copied = "idle" | "copied" | "failed";
 
 /** «Cần hỏi AI của repo»: the project, why, the prompt in a read-only box, and how to use it. */
-export function RepoPromptPart({ t, repo }: { t: ReplyCopy; repo: AnalysisRepoPrompt }) {
+/** `onAsk`: puts the prompt in the panel's box (the user reads and sends it); absent where there is no panel. */
+export function RepoPromptPart({ t, repo, onAsk }: { t: ReplyCopy; repo: AnalysisRepoPrompt; onAsk?: ((prompt: string) => void) | undefined }) {
 	const id = useDomId("reply-repo-prompt");
 	const [copied, setCopied] = useState<Copied>("idle");
 	useEffect(() => {
@@ -34,6 +44,11 @@ export function RepoPromptPart({ t, repo }: { t: ReplyCopy; repo: AnalysisRepoPr
 			{repo.why !== "" && <p className="muted">{repo.why}</p>}
 			<textarea className="input ra-prompt" rows={6} readOnly aria-label={t.reply.repoPromptBox} value={repo.prompt} />
 			<div className="ra-actions">
+				{onAsk !== undefined && (
+					<button type="button" className="btn btn-sm btn-primary" onClick={() => onAsk(repo.prompt)}>
+						{t.reply.askOnMachine}
+					</button>
+				)}
 				<button type="button" className="btn btn-sm" onClick={copy}>
 					{t.reply.copyPrompt}
 				</button>
@@ -41,7 +56,7 @@ export function RepoPromptPart({ t, repo }: { t: ReplyCopy; repo: AnalysisRepoPr
 					{copied === "copied" ? t.reply.promptCopied : copied === "failed" ? t.reply.copyFailed : ""}
 				</span>
 			</div>
-			<p className="muted">{t.reply.repoHint(repo.project)}</p>
+			<p className="muted">{onAsk !== undefined ? t.reply.askOnMachineHint : t.reply.repoHint(repo.project)}</p>
 		</section>
 	);
 }
@@ -79,6 +94,15 @@ export function ContextBox({ t, chatId, offered, canRun, deepLeft, onSend }: Con
 	const [text, setText] = useState(() => typed.get(chatId) ?? "");
 	const [opened, setOpened] = useState(false);
 	const [deep, setDeep] = useState(false);
+	useEffect(() => {
+		const take = () => {
+			const next = typed.get(chatId) ?? "";
+			setText(next);
+			if (next !== "") setOpened(true);
+		};
+		boxes.add(take);
+		return () => void boxes.delete(take);
+	}, [chatId]);
 
 	if (!offered && !opened && text === "") {
 		return (

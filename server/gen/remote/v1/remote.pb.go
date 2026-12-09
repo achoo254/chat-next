@@ -30521,16 +30521,116 @@ func (*ChatAccessGet) Descriptor() ([]byte, []int) {
 	return file_remote_v1_remote_proto_rawDescGZIP(), []int{318}
 }
 
+// One chat's own access on this machine. It can only narrow the machine's
+// setting, and the machine checks that. An unspecified level follows the
+// machine; a list that is not narrowed follows the machine's list.
+type ChatAccessChat struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	ChatId int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
+	Scope  ChatAccessScope        `protobuf:"varint,2,opt,name=scope,proto3,enum=remote.v1.ChatAccessScope" json:"scope,omitempty"`
+	Action ChatAccessAction       `protobuf:"varint,3,opt,name=action,proto3,enum=remote.v1.ChatAccessAction" json:"action,omitempty"`
+	// When true, the chat uses only `folders` among the machine's folders.
+	NarrowFolders bool     `protobuf:"varint,4,opt,name=narrow_folders,json=narrowFolders,proto3" json:"narrow_folders,omitempty"`
+	Folders       []string `protobuf:"bytes,5,rep,name=folders,proto3" json:"folders,omitempty"`
+	// When true, the chat uses only `mcp` among the machine's MCP servers.
+	NarrowMcp     bool     `protobuf:"varint,6,opt,name=narrow_mcp,json=narrowMcp,proto3" json:"narrow_mcp,omitempty"`
+	Mcp           []string `protobuf:"bytes,7,rep,name=mcp,proto3" json:"mcp,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChatAccessChat) Reset() {
+	*x = ChatAccessChat{}
+	mi := &file_remote_v1_remote_proto_msgTypes[319]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChatAccessChat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChatAccessChat) ProtoMessage() {}
+
+func (x *ChatAccessChat) ProtoReflect() protoreflect.Message {
+	mi := &file_remote_v1_remote_proto_msgTypes[319]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChatAccessChat.ProtoReflect.Descriptor instead.
+func (*ChatAccessChat) Descriptor() ([]byte, []int) {
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{319}
+}
+
+func (x *ChatAccessChat) GetChatId() int64 {
+	if x != nil {
+		return x.ChatId
+	}
+	return 0
+}
+
+func (x *ChatAccessChat) GetScope() ChatAccessScope {
+	if x != nil {
+		return x.Scope
+	}
+	return ChatAccessScope_CHAT_ACCESS_SCOPE_UNSPECIFIED
+}
+
+func (x *ChatAccessChat) GetAction() ChatAccessAction {
+	if x != nil {
+		return x.Action
+	}
+	return ChatAccessAction_CHAT_ACCESS_ACTION_UNSPECIFIED
+}
+
+func (x *ChatAccessChat) GetNarrowFolders() bool {
+	if x != nil {
+		return x.NarrowFolders
+	}
+	return false
+}
+
+func (x *ChatAccessChat) GetFolders() []string {
+	if x != nil {
+		return x.Folders
+	}
+	return nil
+}
+
+func (x *ChatAccessChat) GetNarrowMcp() bool {
+	if x != nil {
+		return x.NarrowMcp
+	}
+	return false
+}
+
+func (x *ChatAccessChat) GetMcp() []string {
+	if x != nil {
+		return x.Mcp
+	}
+	return nil
+}
+
 type ChatAccessSet struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Settings      *ChatAccessSettings    `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Settings *ChatAccessSettings    `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	// When present, only this chat's own access changes and `settings` is not
+	// read. A chat that narrows nothing goes back to the machine's setting.
+	Chat          *ChatAccessChat `protobuf:"bytes,2,opt,name=chat,proto3" json:"chat,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ChatAccessSet) Reset() {
 	*x = ChatAccessSet{}
-	mi := &file_remote_v1_remote_proto_msgTypes[319]
+	mi := &file_remote_v1_remote_proto_msgTypes[320]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30542,7 +30642,7 @@ func (x *ChatAccessSet) String() string {
 func (*ChatAccessSet) ProtoMessage() {}
 
 func (x *ChatAccessSet) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[319]
+	mi := &file_remote_v1_remote_proto_msgTypes[320]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30555,12 +30655,19 @@ func (x *ChatAccessSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatAccessSet.ProtoReflect.Descriptor instead.
 func (*ChatAccessSet) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{319}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{320}
 }
 
 func (x *ChatAccessSet) GetSettings() *ChatAccessSettings {
 	if x != nil {
 		return x.Settings
+	}
+	return nil
+}
+
+func (x *ChatAccessSet) GetChat() *ChatAccessChat {
+	if x != nil {
+		return x.Chat
 	}
 	return nil
 }
@@ -30572,14 +30679,16 @@ type ChatAccessState struct {
 	// A command can be fenced in by the system here (macOS sandbox).
 	SandboxAvailable bool `protobuf:"varint,3,opt,name=sandbox_available,json=sandboxAvailable,proto3" json:"sandbox_available,omitempty"`
 	// Node's process.platform of the machine.
-	Platform      string `protobuf:"bytes,4,opt,name=platform,proto3" json:"platform,omitempty"`
+	Platform string `protobuf:"bytes,4,opt,name=platform,proto3" json:"platform,omitempty"`
+	// Chats with access of their own on this machine.
+	Chats         []*ChatAccessChat `protobuf:"bytes,5,rep,name=chats,proto3" json:"chats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ChatAccessState) Reset() {
 	*x = ChatAccessState{}
-	mi := &file_remote_v1_remote_proto_msgTypes[320]
+	mi := &file_remote_v1_remote_proto_msgTypes[321]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30591,7 +30700,7 @@ func (x *ChatAccessState) String() string {
 func (*ChatAccessState) ProtoMessage() {}
 
 func (x *ChatAccessState) ProtoReflect() protoreflect.Message {
-	mi := &file_remote_v1_remote_proto_msgTypes[320]
+	mi := &file_remote_v1_remote_proto_msgTypes[321]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30604,7 +30713,7 @@ func (x *ChatAccessState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChatAccessState.ProtoReflect.Descriptor instead.
 func (*ChatAccessState) Descriptor() ([]byte, []int) {
-	return file_remote_v1_remote_proto_rawDescGZIP(), []int{320}
+	return file_remote_v1_remote_proto_rawDescGZIP(), []int{321}
 }
 
 func (x *ChatAccessState) GetSettings() *ChatAccessSettings {
@@ -30633,6 +30742,13 @@ func (x *ChatAccessState) GetPlatform() string {
 		return x.Platform
 	}
 	return ""
+}
+
+func (x *ChatAccessState) GetChats() []*ChatAccessChat {
+	if x != nil {
+		return x.Chats
+	}
+	return nil
 }
 
 var File_remote_v1_remote_proto protoreflect.FileDescriptor
@@ -32702,14 +32818,25 @@ const file_remote_v1_remote_proto_rawDesc = "" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x122\n" +
 	"\x06scopes\x18\x02 \x03(\x0e2\x1a.remote.v1.ChatAccessScopeR\x06scopes\x125\n" +
 	"\aactions\x18\x03 \x03(\x0e2\x1b.remote.v1.ChatAccessActionR\aactions\"\x0f\n" +
-	"\rChatAccessGet\"J\n" +
+	"\rChatAccessGet\"\x82\x02\n" +
+	"\x0eChatAccessChat\x12\x17\n" +
+	"\achat_id\x18\x01 \x01(\x03R\x06chatId\x120\n" +
+	"\x05scope\x18\x02 \x01(\x0e2\x1a.remote.v1.ChatAccessScopeR\x05scope\x123\n" +
+	"\x06action\x18\x03 \x01(\x0e2\x1b.remote.v1.ChatAccessActionR\x06action\x12%\n" +
+	"\x0enarrow_folders\x18\x04 \x01(\bR\rnarrowFolders\x12\x18\n" +
+	"\afolders\x18\x05 \x03(\tR\afolders\x12\x1d\n" +
+	"\n" +
+	"narrow_mcp\x18\x06 \x01(\bR\tnarrowMcp\x12\x10\n" +
+	"\x03mcp\x18\a \x03(\tR\x03mcp\"y\n" +
 	"\rChatAccessSet\x129\n" +
-	"\bsettings\x18\x01 \x01(\v2\x1d.remote.v1.ChatAccessSettingsR\bsettings\"\xd2\x01\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1d.remote.v1.ChatAccessSettingsR\bsettings\x12-\n" +
+	"\x04chat\x18\x02 \x01(\v2\x19.remote.v1.ChatAccessChatR\x04chat\"\x83\x02\n" +
 	"\x0fChatAccessState\x129\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1d.remote.v1.ChatAccessSettingsR\bsettings\x12;\n" +
 	"\tproviders\x18\x02 \x03(\v2\x1d.remote.v1.ChatAccessProviderR\tproviders\x12+\n" +
 	"\x11sandbox_available\x18\x03 \x01(\bR\x10sandboxAvailable\x12\x1a\n" +
-	"\bplatform\x18\x04 \x01(\tR\bplatform*\xcb\x03\n" +
+	"\bplatform\x18\x04 \x01(\tR\bplatform\x12/\n" +
+	"\x05chats\x18\x05 \x03(\v2\x19.remote.v1.ChatAccessChatR\x05chats*\xcb\x03\n" +
 	"\x12HandshakeErrorCode\x12$\n" +
 	" HANDSHAKE_ERROR_CODE_UNSPECIFIED\x10\x00\x12'\n" +
 	"#HANDSHAKE_ERROR_CODE_UNKNOWN_DEVICE\x10\x01\x12,\n" +
@@ -33174,7 +33301,7 @@ func file_remote_v1_remote_proto_rawDescGZIP() []byte {
 }
 
 var file_remote_v1_remote_proto_enumTypes = make([]protoimpl.EnumInfo, 53)
-var file_remote_v1_remote_proto_msgTypes = make([]protoimpl.MessageInfo, 324)
+var file_remote_v1_remote_proto_msgTypes = make([]protoimpl.MessageInfo, 325)
 var file_remote_v1_remote_proto_goTypes = []any{
 	(HandshakeErrorCode)(0),              // 0: remote.v1.HandshakeErrorCode
 	(ChatAnalyzeStatus)(0),               // 1: remote.v1.ChatAnalyzeStatus
@@ -33548,11 +33675,12 @@ var file_remote_v1_remote_proto_goTypes = []any{
 	(*ChatAccessSettings)(nil),           // 369: remote.v1.ChatAccessSettings
 	(*ChatAccessProvider)(nil),           // 370: remote.v1.ChatAccessProvider
 	(*ChatAccessGet)(nil),                // 371: remote.v1.ChatAccessGet
-	(*ChatAccessSet)(nil),                // 372: remote.v1.ChatAccessSet
-	(*ChatAccessState)(nil),              // 373: remote.v1.ChatAccessState
-	nil,                                  // 374: remote.v1.AdvisorContext.FieldsEntry
-	nil,                                  // 375: remote.v1.AccountListResult.SelectedByProviderEntry
-	nil,                                  // 376: remote.v1.AccountListResult.DamagedEntry
+	(*ChatAccessChat)(nil),               // 372: remote.v1.ChatAccessChat
+	(*ChatAccessSet)(nil),                // 373: remote.v1.ChatAccessSet
+	(*ChatAccessState)(nil),              // 374: remote.v1.ChatAccessState
+	nil,                                  // 375: remote.v1.AdvisorContext.FieldsEntry
+	nil,                                  // 376: remote.v1.AccountListResult.SelectedByProviderEntry
+	nil,                                  // 377: remote.v1.AccountListResult.DamagedEntry
 }
 var file_remote_v1_remote_proto_depIdxs = []int32{
 	54,  // 0: remote.v1.Plain.hello:type_name -> remote.v1.Hello
@@ -33748,8 +33876,8 @@ var file_remote_v1_remote_proto_depIdxs = []int32{
 	61,  // 190: remote.v1.Frame.contact_suggest_state:type_name -> remote.v1.ContactSuggestState
 	203, // 191: remote.v1.Frame.capture_shortcut:type_name -> remote.v1.CaptureShortcut
 	371, // 192: remote.v1.Frame.chat_access_get:type_name -> remote.v1.ChatAccessGet
-	372, // 193: remote.v1.Frame.chat_access_set:type_name -> remote.v1.ChatAccessSet
-	373, // 194: remote.v1.Frame.chat_access_state:type_name -> remote.v1.ChatAccessState
+	373, // 193: remote.v1.Frame.chat_access_set:type_name -> remote.v1.ChatAccessSet
+	374, // 194: remote.v1.Frame.chat_access_state:type_name -> remote.v1.ChatAccessState
 	70,  // 195: remote.v1.Frame.chat_intel_list:type_name -> remote.v1.ChatIntelList
 	71,  // 196: remote.v1.Frame.chat_intel_set:type_name -> remote.v1.ChatIntelSet
 	72,  // 197: remote.v1.Frame.chat_intel_remove:type_name -> remote.v1.ChatIntelRemove
@@ -33769,7 +33897,7 @@ var file_remote_v1_remote_proto_depIdxs = []int32{
 	80,  // 211: remote.v1.ThreadSend.advisor_attachments:type_name -> remote.v1.AdvisorAttachment
 	8,   // 212: remote.v1.ThreadSend.advisor_tone:type_name -> remote.v1.AdvisorTone
 	81,  // 213: remote.v1.AdvisorAttachment.context:type_name -> remote.v1.AdvisorContext
-	374, // 214: remote.v1.AdvisorContext.fields:type_name -> remote.v1.AdvisorContext.FieldsEntry
+	375, // 214: remote.v1.AdvisorContext.fields:type_name -> remote.v1.AdvisorContext.FieldsEntry
 	165, // 215: remote.v1.ThreadSubscribe.cursor:type_name -> remote.v1.Cursor
 	9,   // 216: remote.v1.ThreadRespond.decision:type_name -> remote.v1.Decision
 	84,  // 217: remote.v1.ThreadRespond.answers:type_name -> remote.v1.Answers
@@ -33799,9 +33927,9 @@ var file_remote_v1_remote_proto_depIdxs = []int32{
 	12,  // 241: remote.v1.AiAccount.status:type_name -> remote.v1.AccountStatus
 	154, // 242: remote.v1.AiAccount.usage:type_name -> remote.v1.RateLimits
 	156, // 243: remote.v1.AccountListResult.accounts:type_name -> remote.v1.AiAccount
-	375, // 244: remote.v1.AccountListResult.selected_by_provider:type_name -> remote.v1.AccountListResult.SelectedByProviderEntry
+	376, // 244: remote.v1.AccountListResult.selected_by_provider:type_name -> remote.v1.AccountListResult.SelectedByProviderEntry
 	157, // 245: remote.v1.AccountListResult.actions:type_name -> remote.v1.AccountActions
-	376, // 246: remote.v1.AccountListResult.damaged:type_name -> remote.v1.AccountListResult.DamagedEntry
+	377, // 246: remote.v1.AccountListResult.damaged:type_name -> remote.v1.AccountListResult.DamagedEntry
 	158, // 247: remote.v1.MachineAccounts.accounts:type_name -> remote.v1.AccountListResult
 	160, // 248: remote.v1.MachineAccounts.sessions:type_name -> remote.v1.SessionAccount
 	14,  // 249: remote.v1.Error.code:type_name -> remote.v1.ErrorCode
@@ -33980,14 +34108,18 @@ var file_remote_v1_remote_proto_depIdxs = []int32{
 	52,  // 422: remote.v1.ChatAccessSettings.action:type_name -> remote.v1.ChatAccessAction
 	51,  // 423: remote.v1.ChatAccessProvider.scopes:type_name -> remote.v1.ChatAccessScope
 	52,  // 424: remote.v1.ChatAccessProvider.actions:type_name -> remote.v1.ChatAccessAction
-	369, // 425: remote.v1.ChatAccessSet.settings:type_name -> remote.v1.ChatAccessSettings
-	369, // 426: remote.v1.ChatAccessState.settings:type_name -> remote.v1.ChatAccessSettings
-	370, // 427: remote.v1.ChatAccessState.providers:type_name -> remote.v1.ChatAccessProvider
-	428, // [428:428] is the sub-list for method output_type
-	428, // [428:428] is the sub-list for method input_type
-	428, // [428:428] is the sub-list for extension type_name
-	428, // [428:428] is the sub-list for extension extendee
-	0,   // [0:428] is the sub-list for field type_name
+	51,  // 425: remote.v1.ChatAccessChat.scope:type_name -> remote.v1.ChatAccessScope
+	52,  // 426: remote.v1.ChatAccessChat.action:type_name -> remote.v1.ChatAccessAction
+	369, // 427: remote.v1.ChatAccessSet.settings:type_name -> remote.v1.ChatAccessSettings
+	372, // 428: remote.v1.ChatAccessSet.chat:type_name -> remote.v1.ChatAccessChat
+	369, // 429: remote.v1.ChatAccessState.settings:type_name -> remote.v1.ChatAccessSettings
+	370, // 430: remote.v1.ChatAccessState.providers:type_name -> remote.v1.ChatAccessProvider
+	372, // 431: remote.v1.ChatAccessState.chats:type_name -> remote.v1.ChatAccessChat
+	432, // [432:432] is the sub-list for method output_type
+	432, // [432:432] is the sub-list for method input_type
+	432, // [432:432] is the sub-list for extension type_name
+	432, // [432:432] is the sub-list for extension extendee
+	0,   // [0:432] is the sub-list for field type_name
 }
 
 func init() { file_remote_v1_remote_proto_init() }
@@ -34262,7 +34394,7 @@ func file_remote_v1_remote_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_remote_v1_remote_proto_rawDesc), len(file_remote_v1_remote_proto_rawDesc)),
 			NumEnums:      53,
-			NumMessages:   324,
+			NumMessages:   325,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

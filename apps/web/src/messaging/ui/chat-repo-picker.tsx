@@ -4,15 +4,15 @@
 // is allowed (chat access), this only offers what it would accept.
 import type { Chat } from "@achoo254/chat-core";
 import { useEffect, useState } from "react";
-import { AGENT_CHAT_ACCESS, versionAtLeast } from "../../machines/agent-version.ts";
-import { sessionProvider, useHub, useHubPresence, useMachineViews, useNow } from "../../machines/use-machines.ts";
-import { useCopy } from "../copy/use-copy.ts";
-import { dialogTitle } from "../data/format.ts";
-import { useChat, useDialog, useServices, useUser } from "../data/services.tsx";
+import { AGENT_CHAT_ACCESS } from "../../machines/agent-version.ts";
+import { sessionProvider } from "../../machines/use-machines.ts";
+import { useServices } from "../data/services.tsx";
 import { repoChoices, repoOf } from "./chat-repo-model.ts";
 import { useDomId } from "./parts.tsx";
 import type { ReplyCopy } from "./reply-copy-vi.ts";
-import { chatThread, pickTarget, rememberedMachine } from "./use-chat-ai.ts";
+import { chatThread } from "./use-chat-ai.ts";
+import { useChatMachine } from "./use-chat-machine.ts";
+import { useChatTitle } from "./use-chat-title.ts";
 
 /** A browser keeps the device's key in IndexedDB; without it there is no link to a machine, so nothing to pick from. */
 export function ChatRepoPicker(props: { chat: Pick<Chat, "id" | "externalApp">; t: ReplyCopy }) {
@@ -21,20 +21,9 @@ export function ChatRepoPicker(props: { chat: Pick<Chat, "id" | "externalApp">; 
 
 function RepoSelect({ chat, t }: { chat: Pick<Chat, "id" | "externalApp">; t: ReplyCopy }) {
 	const r = t.repo;
-	const copy = useCopy();
-	const full = useChat(chat.id);
-	const view = useDialog(chat.id);
-	const peer = useUser(full?.type === "private" ? full.peerUserId : 0);
-	const title = full == null ? "" : dialogTitle({ chat: full, peer: view?.peer ?? peer ?? null }, copy);
-	const { self, toasts } = useServices();
-	const hub = useHub();
-	useHubPresence(hub);
-	const views = useMachineViews(hub, useNow());
-	const ref = pickTarget(views, rememberedMachine(self.id));
-	const target = views.find((v) => v.entry.ref === ref) ?? null;
-	const info = target?.state.info ?? null;
-	const supported = info !== null && versionAtLeast(info.agentVersion, AGENT_CHAT_ACCESS);
-	const link = target !== null && target.conn.kind === "on" && supported ? target.link : null;
+	const title = useChatTitle(chat.id) ?? "";
+	const { toasts } = useServices();
+	const { target, info, outdated, link } = useChatMachine(AGENT_CHAT_ACCESS);
 	const [busy, setBusy] = useState(false);
 	const id = useDomId("chat-repo");
 
@@ -45,10 +34,10 @@ function RepoSelect({ chat, t }: { chat: Pick<Chat, "id" | "externalApp">; t: Re
 	}, [link]);
 
 	if (target === null) return null;
-	if (info !== null && !supported) return <p className="ra-status">{r.outdated}</p>;
+	if (outdated) return <p className="ra-status">{r.outdated}</p>;
 	if (link === null) return null;
 	const projects = target.state.projects?.projects ?? [];
-	const choices = repoChoices(projects, target.state.chatAccess);
+	const choices = repoChoices(projects, target.state.chatAccess, chat.id);
 	const thread = chatThread(target.state.threads, chat.id);
 	const current = repoOf(thread, projects);
 	const scopeNone = target.state.chatAccess !== null && choices.length === 0 && projects.length > 0;

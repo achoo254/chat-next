@@ -1,8 +1,15 @@
 // The chat access setting as devices get it and give it (ChatAccessState, ChatAccessSet).
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { ChatAccessAction, ChatAccessScope, type ChatAccessSettings as WireSettings, type ChatAccessStateSchema } from "@achoo254/chat-proto/remote/remote";
-import type { ChatAccessSettings } from "./access-store.ts";
-import type { Action, Scope } from "./effective-access.ts";
+import {
+  ChatAccessAction,
+  type ChatAccessChat as WireChat,
+  type ChatAccessChatSchema,
+  ChatAccessScope,
+  type ChatAccessSettings as WireSettings,
+  type ChatAccessStateSchema,
+} from "@achoo254/chat-proto/remote/remote";
+import type { ChatAccessInput, ChatAccessSettings } from "./access-store.ts";
+import type { Action, ChatAccess, Scope } from "./effective-access.ts";
 import { providerLimits } from "./provider-limits.ts";
 
 const SCOPE_TO_WIRE: Readonly<Record<Scope, ChatAccessScope>> = {
@@ -34,8 +41,32 @@ export function settingsFromWire(wire: WireSettings | undefined): { scope: unkno
   };
 }
 
+/** A chat's own access as the store takes it: a list counts only when the frame says it narrows. */
+export function chatFromWire(wire: WireChat): ChatAccessInput {
+  return {
+    scope: scopeFromWire(wire.scope),
+    action: actionFromWire(wire.action),
+    folders: wire.narrowFolders ? wire.folders : undefined,
+    mcp: wire.narrowMcp ? wire.mcp : undefined,
+  };
+}
+
+function chatToWire(chatId: string, access: ChatAccess): MessageInitShape<typeof ChatAccessChatSchema> {
+  return {
+    chatId: BigInt(chatId),
+    scope: access.scope ? SCOPE_TO_WIRE[access.scope] : ChatAccessScope.UNSPECIFIED,
+    action: access.action ? ACTION_TO_WIRE[access.action] : ChatAccessAction.UNSPECIFIED,
+    narrowFolders: access.folders !== undefined,
+    folders: [...(access.folders ?? [])],
+    narrowMcp: access.mcp !== undefined,
+    mcp: [...(access.mcp ?? [])],
+  };
+}
+
 export interface ChatAccessStateInput {
   settings: ChatAccessSettings;
+  /** Chats with access of their own, by chat id. */
+  chats: readonly [string, ChatAccess][];
   providerIds: readonly string[];
   sandboxAvailable: boolean;
   platform: string;
@@ -56,5 +87,6 @@ export function chatAccessStateBody(input: ChatAccessStateInput): MessageInitSha
     }),
     sandboxAvailable: input.sandboxAvailable,
     platform: input.platform,
+    chats: input.chats.map(([chatId, access]) => chatToWire(chatId, access)),
   };
 }

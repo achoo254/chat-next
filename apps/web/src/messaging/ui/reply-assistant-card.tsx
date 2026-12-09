@@ -36,6 +36,8 @@ interface ReplyAssistantCardProps {
 	readonly panel: ReplyPanel;
 	/** Puts a draft in the composer replying to `replyToSeq` (0: as it is); resolves true once it is there. */
 	readonly onUseDraft: (text: string, replyToSeq: number) => Promise<boolean>;
+	/** «Hỏi trên máy»: the repository prompt goes in the panel's box; absent where there is no panel. */
+	readonly onAskOnMachine?: ((prompt: string) => void) | undefined;
 }
 
 /** "opus" as the status says it: "Opus". */
@@ -71,7 +73,7 @@ function DraftState({ t, sent, inComposer }: { t: ReplyCopy; sent: "sent" | "edi
 	);
 }
 
-export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }: ReplyAssistantCardProps) {
+export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft, onAskOnMachine }: ReplyAssistantCardProps) {
 	const t = useReplyCopy();
 	const { locale } = useI18n();
 	const ui = useUi();
@@ -185,7 +187,7 @@ export default function ReplyAssistantCard({ chat, topicId, panel, onUseDraft }:
 						)}
 					</section>
 				)}
-				{repo !== null && <RepoPromptPart t={t} repo={repo} />}
+				{repo !== null && <RepoPromptPart t={t} repo={repo} onAsk={onAskOnMachine} />}
 				<ContextBox key={chat.id} t={t} chatId={chat.id} offered={repo !== null} canRun={canRun} deepLeft={deepLeft} onSend={assistant.analyze} />
 			</div>
 		</section>

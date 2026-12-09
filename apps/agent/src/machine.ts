@@ -425,7 +425,8 @@ export class Machine {
       chatAccess: (provider, chatId) => {
         const settings = this.chatAccess.settings();
         const pushesMessages = this.chatInbox.list().some((item) => item.chatId === chatId && item.enabled);
-        const access = effectiveAccess({ machine: settings, provider: providerLimits(provider), pushesMessages, sandboxAvailable: false, platform: process.platform });
+        const chat = this.chatAccess.chat(chatId);
+        const access = effectiveAccess({ machine: settings, ...(chat ? { chat } : {}), provider: providerLimits(provider), pushesMessages, sandboxAvailable: false, platform: process.platform });
         return { access, blocked: settings.blockedFolders };
       },
       selectedScope: (provider) => this.accountsOf(provider)?.selectedScope(),
@@ -1066,6 +1067,7 @@ export class Machine {
   private chatAccessState(): ReturnType<typeof chatAccessStateBody> {
     return chatAccessStateBody({
       settings: this.chatAccess.settings(),
+      chats: this.chatAccess.chats(),
       providerIds: this.providers.map((p) => p.id),
       // The system fence for a command is not built yet, so never asking is not offered on macOS.
       sandboxAvailable: false,
@@ -1206,7 +1208,7 @@ export class Machine {
         macFolders: this.macFolders,
         observatory: this.observatory.hub,
         chatInbox: this.chatInbox,
-        chatAccess: { set: (input) => this.chatAccess.set(input), state: () => this.chatAccessState() },
+        chatAccess: { set: (input) => this.chatAccess.set(input), setChat: (chatId, input) => this.chatAccess.setChat(chatId, input), state: () => this.chatAccessState() },
         ...(this.quickWriter ? { quickWrite: this.quickWriter } : {}),
         ...(this.replyAssistant ? { replyAssistant: this.replyAssistant.assistant } : {}),
         onPing: () => (this.lastPing = Date.now()),

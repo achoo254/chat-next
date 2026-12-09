@@ -60,7 +60,7 @@ import type { ReplyAssistant } from "../reply-assistant/analyze-handler.ts";
 import { chatAnalyzeStateBody, contactSuggestStateBody, wireId } from "../reply-assistant/reply-wire.ts";
 import { CHAT_HOTKEY, type CapturePiece, type CaptureService } from "../capture/capture-service.ts";
 import { captureLangOf } from "../capture/capture-settings.ts";
-import { chatAccessStateBody, settingsFromWire } from "../chat-access/access-wire.ts";
+import { chatAccessStateBody, chatFromWire, settingsFromWire } from "../chat-access/access-wire.ts";
 import { chatInboxStateBody } from "../chat-inbox/inbox-wire.ts";
 import { CLAUDE_PROVIDER_ID } from "../providers/claude/accounts/paths.ts";
 import { ReportRangeError } from "../usage/report.ts";
@@ -121,6 +121,7 @@ export type LinkContext = {
   /** What the AI sessions of Chat conversations may do on this machine (ChatAccessGet, ChatAccessSet); absent where the machine has none (tests). */
   chatAccess?: {
     set: (input: ReturnType<typeof settingsFromWire>) => unknown;
+    setChat: (chatId: string, input: ReturnType<typeof chatFromWire>) => unknown;
     state: () => ReturnType<typeof chatAccessStateBody>;
   };
   /** The composer's quick writes to the Knowledge Base and Hành Trình (QuickWrite); absent where the machine has no MCP host (tests). */
@@ -1026,9 +1027,16 @@ export class Connection {
           if (!access) return this.send(id, { case: "error", value: refusal("this machine keeps no chat access setting", ErrorReason.UNSUPPORTED_REQUEST) });
           if (b.case === "chatAccessSet") {
             try {
-              const next = settingsFromWire(b.value.settings);
-              access.set(next);
-              this.ctx.audit.write({ device: this.device, action: "chat_access", path: "", detail: `scope:${next.scope} action:${next.action}` });
+              const chat = b.value.chat;
+              if (chat) {
+                const next = chatFromWire(chat);
+                access.setChat(String(chat.chatId), next);
+                this.ctx.audit.write({ device: this.device, action: "chat_access", path: "", detail: `chat:${chat.chatId} scope:${String(next.scope ?? "machine")} action:${String(next.action ?? "machine")}` });
+              } else {
+                const next = settingsFromWire(b.value.settings);
+                access.set(next);
+                this.ctx.audit.write({ device: this.device, action: "chat_access", path: "", detail: `scope:${next.scope} action:${next.action}` });
+              }
             } catch (err) {
               return this.send(id, { case: "error", value: refusal(err instanceof Error ? err.message : "the setting was refused", ErrorReason.PERMISSION_MODE_NOT_ALLOWED) });
             }

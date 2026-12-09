@@ -2,7 +2,7 @@
 import { ChatAccessAction, ChatAccessScope, ErrorReason } from "@achoo254/chat-proto/remote/remote";
 import { afterEach, describe, expect, test } from "vitest";
 import { ChatAccessStore, type StoredChatAccess } from "../../src/chat-access/access-store.ts";
-import { chatAccessStateBody, settingsFromWire } from "../../src/chat-access/access-wire.ts";
+import { chatAccessStateBody, chatFromWire, settingsFromWire } from "../../src/chat-access/access-wire.ts";
 import { ConfigStore } from "../../src/config.ts";
 import { fakeProvider } from "../fake-provider.ts";
 import { makeCore, tempDir } from "../harness.ts";
@@ -18,8 +18,8 @@ async function device(withAccess = true) {
 	cleanup.push(() => core.stop());
 	let kept: StoredChatAccess | undefined;
 	const store = new ChatAccessStore({ read: () => kept, write: (next) => void (kept = next), projectDirs: () => ["/work/a"] });
-	const state = () => chatAccessStateBody({ settings: store.settings(), providerIds: ["claude"], sandboxAvailable: false, platform: "linux" });
-	const link = await pairedDevice({ core, audit, config: new ConfigStore(tempDir("cfg-")), ...(withAccess ? { chatAccess: { set: (input: ReturnType<typeof settingsFromWire>) => store.set(input), state } } : {}) });
+	const state = () => chatAccessStateBody({ settings: store.settings(), chats: store.chats(), providerIds: ["claude"], sandboxAvailable: false, platform: "linux" });
+	const link = await pairedDevice({ core, audit, config: new ConfigStore(tempDir("cfg-")), ...(withAccess ? { chatAccess: { set: (input: ReturnType<typeof settingsFromWire>) => store.set(input), setChat: (chatId: string, input: ReturnType<typeof chatFromWire>) => store.setChat(chatId, input), state } } : {}) });
 	cleanup.push(() => link.close());
 	return link;
 }
@@ -37,6 +37,21 @@ describe("chat access over the device link", () => {
 		expect(bad.body.case).toBe("error");
 		const again = await link.request("4", { case: "chatAccessGet", value: {} });
 		expect(again.body.case === "chatAccessState" ? again.body.value.settings?.scope : undefined).toBe(ChatAccessScope.MACHINE);
+	});
+
+	test("a device narrows one chat without touching the machine's setting, and a chat that narrows nothing goes back", async () => {
+		const link = await device();
+		const chat = { chatId: 42n, scope: ChatAccessScope.CHAT_ONLY, action: ChatAccessAction.UNSPECIFIED, narrowFolders: false, folders: [], narrowMcp: true, mcp: [] };
+		const set = await link.request("1", { case: "chatAccessSet", value: { chat } });
+		const state = set.body.case === "chatAccessState" ? set.body.value : undefined;
+		expect(state?.settings).toMatchObject({ scope: ChatAccessScope.FOLDERS, action: ChatAccessAction.ASK, folders: ["/work/a"] });
+		expect(state?.chats).toEqual([expect.objectContaining({ chatId: 42n, scope: ChatAccessScope.CHAT_ONLY, action: ChatAccessAction.UNSPECIFIED, narrowFolders: false, narrowMcp: true, mcp: [] })]);
+
+		const back = await link.request("2", { case: "chatAccessSet", value: { chat: { ...chat, scope: ChatAccessScope.UNSPECIFIED, narrowMcp: false } } });
+		expect(back.body.case === "chatAccessState" ? back.body.value.chats : undefined).toEqual([]);
+
+		const bad = await link.request("3", { case: "chatAccessSet", value: { chat: { ...chat, chatId: 0n } } });
+		expect(bad.body.case).toBe("error");
 	});
 
 	test("a machine without the setting says the request is unsupported", async () => {

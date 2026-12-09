@@ -1,8 +1,11 @@
 // Settings › Trợ lý AI › the access of a chat's AI session on a machine: how much of the machine the «Hỏi AI» panel sees
 // and what it may do. The setting is the machine's (it lives in its config, over the sealed link); this form reads it,
 // offers only levels the machine keeps, and sends the whole setting back. The machine decides what really applies.
+import type { ChatAccessState } from "@achoo254/chat-proto/remote/remote";
 import { useEffect, useState } from "react";
-import { versionAtLeast, AGENT_CHAT_ACCESS } from "../../machines/agent-version.ts";
+import { versionAtLeast, AGENT_CHAT_ACCESS, AGENT_CHAT_ACCESS_CHAT } from "../../machines/agent-version.ts";
+import { Link, paths } from "../../router.tsx";
+import { useChatTitle } from "../ui/use-chat-title.ts";
 import { useWorkMachine } from "../ui/use-work-machine.ts";
 import { Choice, useDomId } from "../ui/parts.tsx";
 import type { ReplyCopy } from "../ui/reply-copy-vi.ts";
@@ -11,6 +14,7 @@ import {
 	type AccessAction,
 	type AccessDraft,
 	type AccessScope,
+	chatOwnOf,
 	draftOf,
 	fenceIsAbsolute,
 	freeAllowed,
@@ -134,6 +138,37 @@ export function ChatAccessSection({ t }: { t: ReplyCopy }) {
 				</div>
 			)}
 			{body}
+			{state !== null && versionAtLeast(version, AGENT_CHAT_ACCESS_CHAT) && (
+				<>
+					<h3 className="br-title pad-x">{a.chat.own}</h3>
+					{state.chats.length === 0 ? (
+						<p className="note pad-x as-body">{a.chat.ownNone}</p>
+					) : (
+						state.chats.map((c) => <OwnChatRow key={String(c.chatId)} t={t} chatId={Number(c.chatId)} state={state} />)
+					)}
+				</>
+			)}
 		</section>
+	);
+}
+
+/** One chat with access of its own on the machine, and what it narrows. */
+function OwnChatRow({ t, chatId, state }: { t: ReplyCopy; chatId: number; state: ChatAccessState }) {
+	const a = t.access;
+	const name = useChatTitle(chatId) ?? t.assistant.unnamed;
+	const own = chatOwnOf(state, chatId);
+	const parts = [
+		own?.scope === undefined ? "" : a.scopes[own.scope].label,
+		own?.action === undefined ? "" : a.actions[own.action].label,
+		own?.folders === undefined ? "" : a.folders,
+		own?.mcp === undefined ? "" : a.mcp,
+	];
+	return (
+		<Link to={paths.chat(chatId)} className="row link-row pad-x">
+			<span className="grow">
+				{name}
+				<small>{parts.filter((part) => part !== "").join(" · ")}</small>
+			</span>
+		</Link>
 	);
 }

@@ -2,19 +2,22 @@
 // use. The machine checks again when the session opens (tunelo's assertChatRepo); this only decides what is offered.
 import type { ChatAccessState, Project, ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { inFolder, samePath } from "../../machines/projects-view.ts";
-import { scopeOf } from "../settings/chat-access-model.ts";
+import { chatApplied } from "../settings/chat-access-model.ts";
 
-/** Projects a chat's session may be tied to: present, not sensitive, inside the machine's chat access and not closed. */
-export function repoChoices(projects: readonly Project[], access: ChatAccessState | null): Project[] {
+/**
+ * Projects a chat's session may be tied to: present, not sensitive, inside the access the machine gives this chat
+ * (its own narrowing included) and not closed.
+ */
+export function repoChoices(projects: readonly Project[], access: ChatAccessState | null, chatId: number): Project[] {
 	const settings = access?.settings;
-	if (settings === undefined) return [];
-	const scope = scopeOf(settings.scope);
-	if (scope === "chat-only") return [];
+	if (access === null || settings === undefined) return [];
+	const applied = chatApplied(access, chatId, false);
+	if (applied === null || applied.scope === "chat-only") return [];
 	return projects.filter(
 		(p) =>
 			!p.missing &&
 			!p.sensitive &&
-			(scope === "machine" || settings.folders.some((folder) => inFolder(p.dir, folder))) &&
+			(applied.scope === "machine" || applied.folders.some((folder) => inFolder(p.dir, folder))) &&
 			!settings.blockedFolders.some((folder) => inFolder(p.dir, folder)),
 	);
 }

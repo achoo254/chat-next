@@ -101,6 +101,8 @@ export type { UseText };
 export interface SessionEmbed {
 	/** «Đưa vào ô soạn tin» under each of the AI's replies. */
 	readonly onUseText: UseText;
+	/** «Dùng cho thẻ gợi ý» under each of the AI's replies: the reply card takes it as context; absent without a card. */
+	readonly onUseForCard?: UseText | undefined;
 	/** What the user typed, as the AI reads it: the panel puts the chat's instructions and the message asked about before it. Rejects when it must not be sent. */
 	readonly compose: (text: string) => string | Promise<string>;
 	/** The composed message went: the message asked about is asked already. */
@@ -125,7 +127,7 @@ const USED_MS = 2_000;
  * «Đưa vào ô soạn tin» under a reply: once the text went in, the button itself says so for a moment (a notice
  * elsewhere would cover the composer it went into), then offers it again.
  */
-function UseTextButton({ text, onUseText, t }: { text: string; onUseText: UseText; t: MachinesCopy }) {
+function UseTextButton({ text, onUseText, t, forCard = false }: { text: string; onUseText: UseText; t: MachinesCopy; forCard?: boolean }) {
 	const [used, setUsed] = useState(false);
 	useEffect(() => {
 		if (!used) return;
@@ -144,7 +146,7 @@ function UseTextButton({ text, onUseText, t }: { text: string; onUseText: UseTex
 			}}
 		>
 			<Icon name={used ? "check" : "edit"} small />
-			{used ? t.transcript.usedText : t.transcript.useText}
+			{forCard ? (used ? t.transcript.usedForCard : t.transcript.useForCard) : used ? t.transcript.usedText : t.transcript.useText}
 		</button>
 	);
 }
@@ -155,6 +157,7 @@ function UseTextButton({ text, onUseText, t }: { text: string; onUseText: UseTex
  */
 export function SessionChat({ machine, threadId, mode, embed }: { machine: string; threadId: string; mode: SessionMode; embed?: SessionEmbed }) {
 	const onUseText = embed?.onUseText;
+	const onUseForCard = embed?.onUseForCard;
 	const t = useMachinesCopy();
 	const hub = useHub();
 	const entry = useEntry(hub, machine);
@@ -494,6 +497,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 							sendLocked={!canSend}
 							commands={threadInfo?.commands}
 							onUseText={onUseText}
+							onUseForCard={onUseForCard}
 							embedded={embed !== undefined}
 							cover={embed?.cover}
 							covered={embed?.covered}
@@ -785,6 +789,8 @@ interface TranscriptProps {
 	commands?: readonly SlashCommand[] | undefined;
 	/** Offers each finished text reply of the AI to the caller (a button under it); none when absent. */
 	onUseText?: UseText | undefined;
+	/** Offers each finished text reply to the reply card as context too; none when absent. */
+	onUseForCard?: UseText | undefined;
 	/** In the Chat app's AI panel: the context and quote of a question fold away, tools read as plain steps. */
 	embedded?: boolean | undefined;
 	/** Laid over the messages while `covered`; they keep their size and place under it. */
@@ -835,7 +841,7 @@ const EARLIER_PX = 600;
 /** The messages of the session, then the activity line while a turn runs (its clock ticks there, not here). */
 const NO_COMMANDS: readonly SlashCommand[] = [];
 
-export function Transcript({ blocks, previous = null, state, running, startedAt, waiting, fetchFull, link, threadId, thread, live, older = false, loadOlder, breakId, onSend, sendLocked = false, commands = NO_COMMANDS, onUseText, embedded = false, cover = null, covered = false, followKey = 0 }: TranscriptProps) {
+export function Transcript({ blocks, previous = null, state, running, startedAt, waiting, fetchFull, link, threadId, thread, live, older = false, loadOlder, breakId, onSend, sendLocked = false, commands = NO_COMMANDS, onUseText, onUseForCard, embedded = false, cover = null, covered = false, followKey = 0 }: TranscriptProps) {
 	const t = useMachinesCopy();
 	const scroller = useRef<HTMLDivElement>(null);
 	const stick = useRef(true);
@@ -1016,6 +1022,7 @@ export function Transcript({ blocks, previous = null, state, running, startedAt,
 							sendLocked={sendLocked}
 							commands={commands}
 							onUseText={onUseText}
+							onUseForCard={onUseForCard}
 							embedded={embedded}
 						/>
 					)),
@@ -1114,10 +1121,11 @@ interface BlockViewProps {
 	sendLocked: boolean;
 	commands: readonly SlashCommand[];
 	onUseText: UseText | undefined;
+	onUseForCard?: UseText | undefined;
 	embedded: boolean;
 }
 
-function BlockView({ block, state, running, fetchFull, t, link, threadId, ai, onSend, sendLocked, commands, onUseText, embedded }: BlockViewProps) {
+function BlockView({ block, state, running, fetchFull, t, link, threadId, ai, onSend, sendLocked, commands, onUseText, onUseForCard, embedded }: BlockViewProps) {
 	const { locale } = useI18n();
 	switch (block.kind) {
 		case "user": {
@@ -1145,6 +1153,7 @@ function BlockView({ block, state, running, fetchFull, t, link, threadId, ai, on
 				<div className="mx-reply-use">
 					<AgentText text={block.text} streaming={false} />
 					<UseTextButton text={block.text} onUseText={onUseText} t={t} />
+					{onUseForCard !== undefined && <UseTextButton text={block.text} onUseText={onUseForCard} t={t} forCard />}
 				</div>
 			);
 		case "who":

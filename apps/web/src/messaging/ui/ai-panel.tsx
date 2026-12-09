@@ -24,6 +24,8 @@
 // has two scrolls and an answer is never pushed out of view; a question sent
 // folds them and shows the end of the conversation. Their drafts go into the
 // composer the same way as the AI's replies.
+import { advisorStore } from "../../advisor/advisor-store.ts";
+import { offerContext } from "./reply-repo-context.tsx";
 import { Suspense, lazy, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { Chat } from "@achoo254/chat-core";
 import { Icon } from "../../components/screen-icons.tsx";
@@ -48,7 +50,7 @@ import { useChatAi, withInstructions, type ChatAi } from "./use-chat-ai.ts";
 import { useReplyCopy } from "./use-reply-copy.ts";
 import type { ReplyCopy } from "./reply-copy-vi.ts";
 import { AGENT_CHAT_ACCESS, versionAtLeast } from "../../machines/agent-version.ts";
-import { actionOf, appliedAction, appliedWhilePushing, scopeOf } from "../settings/chat-access-model.ts";
+import { chatApplied } from "../settings/chat-access-model.ts";
 import { useReplyPanel } from "./use-reply-panel.ts";
 import { useMachinesCopy } from "../../machines/use-machines-copy.ts";
 import "./reply-assistant.css";
@@ -186,6 +188,8 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	const [waiting, setWaiting] = useState<{ readonly id: number; readonly text: string } | null>(request !== null && request.ask !== "" ? { id: request.id, text: request.ask } : null);
 	// A question that could not be sent: back in the box, for the user to send again.
 	const [unsent, setUnsent] = useState("");
+	/** Counts «Hỏi trên máy» fills, so the same prompt put in twice fills the box again. */
+	const [seeded, setSeeded] = useState(0);
 	const [seen, setSeen] = useState(request?.id ?? 0);
 	if (request !== null && request.id !== seen) {
 		setSeen(request.id);
@@ -342,11 +346,23 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 		}
 	};
 	const sessionShown = !hidden && ai.status === "ready" && !ai.outdated && threadId !== "";
+	// «Hỏi trên máy» on the card: its repository prompt goes in the panel's box (the user reads and sends it), and the
+	// conversation shows instead of the card. The AI's answer comes back with «Dùng cho thẻ gợi ý» (onUseForCard).
+	const askOnMachine = (prompt: string) => {
+		if (sessionShown) advisorStore.fill(machine, threadId, prompt);
+		else {
+			setUnsent(prompt);
+			setSeeded((n) => n + 1);
+		}
+		if (reply.open) reply.toggle();
+	};
+	// Only where the box can take it: a session's composer, or the start box free of a question waiting and able to ask.
+	const canTakePrompt = sessionShown || (!hidden && canAsk && waiting === null);
 	// Kept mounted while folded: it watches the machine's run and the draft waiting in the composer.
 	const suggestions = reply.available ? (
 		<div id={coverId} className="ra-pane">
 			<Suspense fallback={null}>
-				<ReplyAssistantCard chat={chat} topicId={topicId} panel={reply} onUseDraft={(text, seq) => offerText(text, true, seq === 0 ? replyTo : seq)} />
+				<ReplyAssistantCard chat={chat} topicId={topicId} panel={reply} onUseDraft={(text, seq) => offerText(text, true, seq === 0 ? replyTo : seq)} onAskOnMachine={canTakePrompt ? askOnMachine : undefined} />
 			</Suspense>
 		</div>
 	) : null;
@@ -354,6 +370,15 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 	const asksToRemember = !hidden && canAsk && ai.thread === null;
 	const embed: SessionEmbed = {
 		onUseText: offerText,
+		...(reply.available
+			? {
+					onUseForCard: (text: string) => {
+						offerContext(chat.id, text);
+						if (!reply.open) reply.toggle();
+						return Promise.resolve(true);
+					},
+				}
+			: {}),
 		compose: (text) => told(withAbout(text)),
 		onSending: showConversation,
 		onSent: () => {
@@ -455,7 +480,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 					{asksToRemember && <RememberToggle remember={remember} onChange={setRemember} />}
 					{!sessionShown && !hidden && (
 						<StartComposer
-							key={`${waiting?.id ?? 0}\n${unsent}`}
+							key={`${waiting?.id ?? 0}\n${seeded}\n${unsent}`}
 							copy={copy}
 							initial={waiting?.text ?? unsent}
 							disabled={!canAsk}
@@ -498,15 +523,15 @@ function AccessLabel({ ai, chatId, t }: { ai: ChatAi; chatId: bigint; t: ReplyCo
 		link.request({ case: "chatInboxList", value: {} }).catch(() => undefined);
 	}, [link, supported]);
 	if (!supported || state === null || ai.status !== "ready") return null;
-	const settings = state.settings;
-	if (settings === undefined) return null;
-	const scope = scopeOf(settings.scope);
-	// The machine decides the same way: a chat it pushes messages into never gets "never ask".
+	// The machine decides the same way: the chat's own access only narrows it, and a chat it pushes messages into never
+	// gets "never ask".
 	const pushing = (ai.target?.state.chatInbox ?? []).some((item) => item.chatId === chatId && item.enabled);
-	const action = appliedWhilePushing(appliedAction(state, scope, actionOf(settings.action)), pushing);
+	const applied = chatApplied(state, Number(chatId), pushing);
+	if (applied === null) return null;
 	return (
 		<p className="ai-access" title={t.access.stops}>
-			{t.access.panel(t.access.scopes[scope].label, t.access.actions[action].label)}
+			{t.access.panel(t.access.scopes[applied.scope].label, t.access.actions[applied.action].label)}
+			{applied.own ? ` \u00b7 ${t.access.ownLabel}` : ""}
 			{pushing ? ` \u00b7 ${t.access.pushing}` : ""}
 		</p>
 	);

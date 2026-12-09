@@ -34,7 +34,11 @@ làm tới đâu, mà không phải tin vào lời dặn trong prompt.
 - **Hàng rào thư mục không tuyệt đối khi không có sandbox.** Trên Windows và Linux, và trên macOS cho tới khi có sandbox, hàng rào là kiểm đường dẫn mà lời gọi
   nêu ra; một lệnh vẫn có thể chạm thư mục khác qua chương trình nó chạy. Vì vậy «Không hỏi» bị giới hạn ở Toàn máy và giao diện nói rõ điều này.
 - **Sandbox macOS chưa dựng**; cho tới khi dựng, Mac không có «Không hỏi».
-- **Quyền riêng của từng chat** (hẹp hơn quyền máy) cần đường server → máy chưa có; hiện chỉ có quyền theo máy và repo theo chat.
+- **Quyền riêng của từng chat** (tunelo 3.89.0, 09/12/2026) đi cùng đường mã hoá đầu cuối web → máy (`ChatAccessSet.chat`), không cần server: máy giữ
+  trong `config.json` (`chatAccess.chats`, theo mã chat, tối đa 500 chat), chỉ hẹp hơn quyền máy (phạm vi, hành động, bớt thư mục, bớt MCP) và
+  `effectiveAccess` cắt lại mỗi lần mở phiên. Một chat không thu hẹp gì thì trở về theo máy. Ô repo chỉ liệt kê dự án nằm trong quyền riêng này.
+- **«Hỏi trên máy»** (Q1): thẻ trả lời đưa prompt cho repo vào ô hỏi của panel, chủ đọc rồi gửi; câu trả lời của panel có nút «Dùng cho thẻ gợi ý» đưa
+  về ô bối cảnh của thẻ để phân tích lại. Thẻ tự động vẫn chỉ đọc; chỉ panel chạy trong repo.
 - **Phiên mới mở trong repo chưa mang cờ tắt trí nhớ** của phiên cũ, vì giao diện chưa biết cờ này.
 - **Đường dẫn so theo file system, không theo chuỗi** (symlink được theo, hoa thường bỏ trên macOS và Windows). Một tìm kiếm (Grep, Glob, LS) với gốc chứa thư mục đóng bị từ chối, vì nó sẽ đọc cả thư mục đó. «Chỉ đọc» chỉ cho các tool đã gọi tên là tool đọc; tool chưa biết bị chặn (và bị hỏi ở «Hỏi trước»). Các tool ghi của chính tunelo (gửi tin, gửi file, lưu hoặc sửa ghi chú Knowledge Base, mở tunnel, gỡ máy liên kết, trình duyệt của tunelo) cũng bị chặn hẳn ở «Chỉ đọc», không còn hiện thẻ duyệt; tool đọc, `chat_search_sessions` và `kb_remember` (trí nhớ của AI) vẫn dùng được. Muốn AI ghi thì chọn «Hỏi trước».
 - Repo đã gắn được kiểm lại **mỗi lần mở phiên**, không chỉ lúc gắn: siết quyền rồi gửi tin thì bị từ chối thay vì chạy tiếp trong repo.

@@ -5270,8 +5270,26 @@ message ChatAccessProvider {
 
 message ChatAccessGet {}
 
+// One chat's own access on this machine. It can only narrow the machine's
+// setting, and the machine checks that. An unspecified level follows the
+// machine; a list that is not narrowed follows the machine's list.
+message ChatAccessChat {
+  int64 chat_id = 1;
+  ChatAccessScope scope = 2;
+  ChatAccessAction action = 3;
+  // When true, the chat uses only `folders` among the machine's folders.
+  bool narrow_folders = 4;
+  repeated string folders = 5;
+  // When true, the chat uses only `mcp` among the machine's MCP servers.
+  bool narrow_mcp = 6;
+  repeated string mcp = 7;
+}
+
 message ChatAccessSet {
   ChatAccessSettings settings = 1;
+  // When present, only this chat's own access changes and `settings` is not
+  // read. A chat that narrows nothing goes back to the machine's setting.
+  ChatAccessChat chat = 2;
 }
 
 message ChatAccessState {
@@ -5281,4 +5299,6 @@ message ChatAccessState {
   bool sandbox_available = 3;
   // Node's process.platform of the machine.
   string platform = 4;
+  // Chats with access of their own on this machine.
+  repeated ChatAccessChat chats = 5;
 }

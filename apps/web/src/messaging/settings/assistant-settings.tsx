@@ -6,10 +6,8 @@
 // part sends the others as they are kept.
 import { useCallback, useEffect, useState } from "react";
 import type { ChatAiSettings, ReplyModel, ReplySettings, ReplySettingsState, ReplyTrigger } from "../data/reply-assistant-api.ts";
-import { dialogTitle } from "../data/format.ts";
 import { replyAssistantClient } from "../data/reply-assistant-client.ts";
-import { useCopy } from "../copy/use-copy.ts";
-import { useChat, useDialog, useServices, useUser } from "../data/services.tsx";
+import { useServices } from "../data/services.tsx";
 import { Link, paths } from "../../router.tsx";
 import { MODELS, TRIGGERS } from "../ui/chat-ai-form.tsx";
 import { Choice, useDomId } from "../ui/parts.tsx";
@@ -17,6 +15,7 @@ import type { ReplyCopy } from "../ui/reply-copy-vi.ts";
 import { useReplyCopy } from "../ui/use-reply-copy.ts";
 import { ChatAccessSection } from "./chat-access-section.tsx";
 import { ReplySettingsCard } from "./reply-settings-card.tsx";
+import { useChatTitle } from "../ui/use-chat-title.ts";
 import "./bridge-settings.css";
 import "./assistant-settings.css";
 
@@ -120,11 +119,7 @@ export default function AssistantSettings() {
 
 /** One chat with settings of its own, and what they are. */
 function ChatRow({ t, settings }: { t: ReplyCopy; settings: ChatAiSettings }) {
-	const copy = useCopy();
-	const chat = useChat(settings.chatId);
-	const view = useDialog(settings.chatId);
-	const peer = useUser(chat?.type === "private" ? chat.peerUserId : 0);
-	const name = chat == null ? t.assistant.unnamed : dialogTitle({ chat, peer: view?.peer ?? peer ?? null }, copy);
+	const name = useChatTitle(settings.chatId) ?? t.assistant.unnamed;
 	const parts = [settings.trigger === "" ? "" : t.assistant.triggers[settings.trigger], settings.model === "" ? "" : t.assistant.models[settings.model], settings.instructions === "" ? "" : t.assistant.hasInstructions];
 	return (
 		<Link to={paths.chat(settings.chatId)} className="row link-row pad-x">

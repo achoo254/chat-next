@@ -1,7 +1,8 @@
 // What the owner can set for the AI session of a chat on one machine (Settings › Trợ lý AI), and how it reads in words.
 // The machine decides what really applies (tunelo's chat-access/effective-access.ts); this only decides what is offered,
 // by the same rules, so no level is shown that the machine would not keep.
-import { ChatAccessAction, type ChatAccessSettings, type ChatAccessState, ChatAccessScope } from "@achoo254/chat-proto/remote/remote";
+import { ChatAccessAction, type ChatAccessChat, type ChatAccessSettings, type ChatAccessState, ChatAccessScope } from "@achoo254/chat-proto/remote/remote";
+import { inFolder } from "../../machines/projects-view.ts";
 
 export type AccessScope = "chat-only" | "folders" | "machine";
 export type AccessAction = "read-only" | "ask" | "free";
@@ -83,3 +84,76 @@ export function appliedAction(state: ChatAccessState, scope: AccessScope, action
 export const appliedWhilePushing = (action: AccessAction, pushing: boolean): AccessAction => (pushing && action === "free" ? "ask" : action);
 
 export const unchanged = (a: AccessDraft, b: AccessDraft): boolean => a.scope === b.scope && a.action === b.action && a.folders === b.folders && a.mcp === b.mcp && a.blocked === b.blocked;
+
+/** One chat's own access as the form edits it: an undefined level or list follows the machine. */
+export interface ChatOwn {
+	readonly scope?: AccessScope;
+	readonly action?: AccessAction;
+	readonly folders?: readonly string[];
+	readonly mcp?: readonly string[];
+}
+
+const narrower = <T extends string>(order: readonly T[], a: T, b: T | undefined): T => (b !== undefined && order.indexOf(b) < order.indexOf(a) ? b : a);
+
+/** The chat's own access on the machine; null when it follows the machine. */
+export function chatOwnOf(state: ChatAccessState, chatId: number): ChatOwn | null {
+	const wire = state.chats.find((c) => c.chatId === BigInt(chatId));
+	if (wire === undefined) return null;
+	return {
+		...(wire.scope === ChatAccessScope.UNSPECIFIED ? {} : { scope: scopeOf(wire.scope) }),
+		...(wire.action === ChatAccessAction.UNSPECIFIED ? {} : { action: actionOf(wire.action) }),
+		...(wire.narrowFolders ? { folders: wire.folders } : {}),
+		...(wire.narrowMcp ? { mcp: wire.mcp } : {}),
+	};
+}
+
+/** What one chat's session gets on the machine, by the machine's rules: the chat only ever narrows the machine. */
+export interface ChatApplied {
+	readonly scope: AccessScope;
+	readonly action: AccessAction;
+	/** Folders a session may use when the scope is folders. */
+	readonly folders: readonly string[];
+	readonly mcp: readonly string[];
+	/** The chat has access of its own. */
+	readonly own: boolean;
+}
+
+export function chatApplied(state: ChatAccessState, chatId: number, pushing: boolean): ChatApplied | null {
+	const settings = state.settings;
+	if (settings === undefined) return null;
+	const own = chatOwnOf(state, chatId);
+	const scope = narrower(SCOPE_ORDER, scopeOf(settings.scope), own?.scope);
+	const action = appliedWhilePushing(appliedAction(state, scope, narrower(ACTION_ORDER, actionOf(settings.action), own?.action)), pushing);
+	const folders = scope !== "folders" ? [] : (own?.folders ?? settings.folders).filter((dir) => settings.folders.some((allowed) => inFolder(dir, allowed)));
+	const machineMcp = scope === "chat-only" || action === "read-only" ? [] : settings.mcp;
+	const mcp = own?.mcp === undefined ? [...machineMcp] : machineMcp.filter((name) => own.mcp?.includes(name));
+	return { scope, action, folders, mcp, own: own !== null };
+}
+
+/** Levels a chat can pick: narrower than what the machine gives it, and kept by one of its AI programs. */
+export function chatChoices(state: ChatAccessState, scope: AccessScope): { scopes: AccessScope[]; actions: AccessAction[]; machineScope: AccessScope; machineAction: AccessAction } {
+	const { scopes, actions } = offered(state);
+	const machineScope = scopeOf(state.settings?.scope ?? ChatAccessScope.CHAT_ONLY);
+	const machineAction = appliedAction(state, scope, actionOf(state.settings?.action ?? ChatAccessAction.READ_ONLY));
+	return {
+		scopes: scopes.filter((s) => SCOPE_ORDER.indexOf(s) < SCOPE_ORDER.indexOf(machineScope)),
+		actions: actions.filter((a) => ACTION_ORDER.indexOf(a) < ACTION_ORDER.indexOf(machineAction)),
+		machineScope,
+		machineAction,
+	};
+}
+
+/** The ChatAccessSet body for one chat; one that narrows nothing goes back to the machine's setting. */
+export function chatBody(chatId: number, own: ChatOwn): { chat: Omit<ChatAccessChat, "$typeName"> } {
+	return {
+		chat: {
+			chatId: BigInt(chatId),
+			scope: own.scope === undefined ? ChatAccessScope.UNSPECIFIED : SCOPE_WIRE[own.scope],
+			action: own.action === undefined ? ChatAccessAction.UNSPECIFIED : ACTION_WIRE[own.action],
+			narrowFolders: own.folders !== undefined,
+			folders: [...(own.folders ?? [])],
+			narrowMcp: own.mcp !== undefined,
+			mcp: [...(own.mcp ?? [])],
+		},
+	};
+}

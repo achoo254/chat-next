@@ -532,6 +532,8 @@ export const viMachines = {
 		},
 		/** The same button for a moment once the text went in. */
 		usedText: "Đã đưa vào ô soạn tin",
+		useForCard: "Dùng cho thẻ gợi ý",
+		usedForCard: "Đã đưa vào thẻ gợi ý",
 		earlier: (n: number) => `Xem ${n} mục trước`,
 		/** The machine still holds older items of the session than this device loaded. */
 		older: "Tải nội dung cũ hơn",
