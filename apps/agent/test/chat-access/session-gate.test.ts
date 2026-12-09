@@ -18,6 +18,8 @@ describe("sessionGateDecision", () => {
 		expect(decide("Write", { file_path: "/work/a/x" }, g)).toBe("deny");
 		expect(decide("Bash", { command: "ls" }, g)).toBe("deny");
 		expect(decide("WebFetch", { url: "https://example.test" }, g)).toBe("deny");
+		expect(decide("WebSearch", { query: "example" }, g)).toBe("deny");
+		expect(decide("PowerShell", { command: "Get-ChildItem" }, g)).toBe("deny");
 		expect(decide("Read", { file_path: "/work/a/x" }, g)).toBeUndefined();
 		expect(decide("mcp__other__tool", {}, g)).toBe("deny");
 	});
@@ -36,6 +38,10 @@ describe("sessionGateDecision", () => {
 	test("asking is the floor for what changes, runs or reaches out, and for a server outside tunelo", () => {
 		expect(decide("Edit", { file_path: "/work/a/x" })).toBe("ask");
 		expect(decide("Bash", { command: "ls" })).toBe("ask");
+		expect(decide("PowerShell", { command: "Get-ChildItem" })).toBe("ask");
+		// The network is asked about on the whole machine too, where no path is checked.
+		expect(decide("WebSearch", { query: "example", mode: "standard" }, { scope: "machine" })).toBe("ask");
+		expect(decide("WebFetch", { url: "https://example.test", prompt: "title" }, { scope: "machine" })).toBe("ask");
 		expect(decide("mcp__other__tool", {})).toBe("ask");
 		expect(decide("mcp__tunelo__kb_search", {})).toBeUndefined();
 		expect(decide("Read", { file_path: "/work/a/x" })).toBeUndefined();
