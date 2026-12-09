@@ -181,6 +181,17 @@ describe("write tools in a session", () => {
     });
   }
 
+  it("writes in the machine's log which device answered a card, and how", async () => {
+    for (const [answer, word] of [
+      [Decision.ALLOW, "allowed"],
+      [Decision.DENY, "denied"],
+    ] as const) {
+      const lines: string[] = [];
+      await run("default", [], [SEND], answer, undefined, { log: (line: string) => lines.push(line) });
+      expect(lines.filter((l) => l.startsWith("prompt "))).toEqual([expect.stringMatching(new RegExp(`^prompt [0-9a-f-]{8}: mcp__tunelo__chat_send_message ${word} by test$`))]);
+    }
+  });
+
   it("asks once for a two-step tool: on the call with the confirm token, not the dry run", async () => {
     const r = await run("auto", ["mcp__tunelo__*"], [
       ["mcp__tunelo__revoke_linked_machine", { id: "l1", dry_run: true }],

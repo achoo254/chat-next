@@ -2049,10 +2049,14 @@ export class AgentCore {
       if (p.sensitive && decision !== Decision.DENY && item.body.case === "approval") {
         this.opts.audit.write({ device, action: "approve_sensitive", path: t.meta.dir, detail: `${item.body.value.name} ${item.body.value.summary}` });
       }
+      // Which device answered, in the machine's own log: a card allowed from somewhere else can be traced to it.
+      const tool = item.body.case === "approval" ? item.body.value.name : "";
+      this.opts.log?.(`prompt ${t.meta.id.slice(0, 8)}: ${tool} ${DECISION_WORD[decision] ?? "deny"} by ${device || "an unnamed device"}`);
       if (decision === Decision.ALLOW) p.resolve({ decision: "allow" });
       else if (decision === Decision.ALLOW_SESSION) p.resolve({ decision: "allow-session" });
       else p.resolve(denyMessage ? { decision: "deny", message: denyMessage } : { decision: "deny" });
     } else {
+      this.opts.log?.(`prompt ${t.meta.id.slice(0, 8)}: question answered by ${device || "an unnamed device"}`);
       const values = (answer.answers?.answers ?? []).map((a) => a.values);
       this.update(t, itemId, (b) => {
         if (b.case === "question") {
@@ -4309,6 +4313,9 @@ function repoOutsideGrant(grant: { access: EffectiveAccess; blocked: readonly st
 }
 
 /** The access a session started with, as text: two sessions with the same key were given the same. */
+/** How the machine's log names an approval's answer. */
+const DECISION_WORD: Partial<Record<Decision, string>> = { [Decision.ALLOW]: "allowed", [Decision.ALLOW_SESSION]: "allowed for the session", [Decision.DENY]: "denied" };
+
 function accessKeyOf(grant: { access: EffectiveAccess; blocked: readonly string[] }): string {
   const { runnable, scope, action, folders, mcp, pushesMessages } = grant.access;
   return JSON.stringify([runnable, scope, action, [...folders].sort(), [...mcp].sort(), [...grant.blocked].sort(), pushesMessages]);
