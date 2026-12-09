@@ -28,6 +28,8 @@ import { cut, isChatterLine, postTitleOf } from "./arch-text.ts";
 export const ARCH_TRANSLATE_EVERY_MS = 3 * 60_000;
 /** Items one look translates at most (each is one short question to the AI). */
 export const ARCH_TRANSLATE_PER_LOOK = 5;
+/** The most items Chat gives in one ask (kb.ArchTranslateBatchMax): a larger limit refuses the whole look. */
+export const ARCH_TRANSLATE_ASK_MAX = 10;
 /** The article's words given to the AI at most. */
 const ARTICLE_CHARS = 6_000;
 const TITLE_MAX = 200;
@@ -119,7 +121,11 @@ export class ArchTranslator {
 		try {
 			const ai = await this.deps.ai();
 			if (!ai) return 0;
-			const items = await this.deps.remote.itemsToTranslate(ARCH_TRANSLATE_PER_LOOK + this.attempts.size);
+			// Items it keeps failing on stay in Chat's list, so it asks for that many more, never past what Chat gives.
+			const limit = Math.min(ARCH_TRANSLATE_PER_LOOK + this.attempts.size, ARCH_TRANSLATE_ASK_MAX);
+			const items = await this.deps.remote.itemsToTranslate(limit);
+			// A short list is the whole list: an item tried before that is not in it was translated or is gone.
+			if (items.length < limit) for (const key of [...this.attempts.keys()]) if (!items.some((i) => i.key === key)) this.attempts.delete(key);
 			const done: ArchTranslation[] = [];
 			for (const item of items) {
 				if (done.length >= ARCH_TRANSLATE_PER_LOOK || this.stopper.signal.aborted) break;

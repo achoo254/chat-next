@@ -4,7 +4,7 @@
 // on is tried again a few times then left, and nothing runs off the reader.
 import { describe, expect, test } from "vitest";
 import { ArchNotReader, type ArchItemToTranslate, type ArchTranslation } from "../../src/arch-intel/arch-remote.ts";
-import { ARCH_TRANSLATE_PER_LOOK, ArchTranslator, parseTranslation, translatePrompt } from "../../src/arch-intel/arch-translate.ts";
+import { ARCH_TRANSLATE_ASK_MAX, ARCH_TRANSLATE_PER_LOOK, ArchTranslator, parseTranslation, translatePrompt } from "../../src/arch-intel/arch-translate.ts";
 
 function item(key: string, fields: Partial<ArchItemToTranslate> = {}): ArchItemToTranslate {
 	return { key, title: "morning everyone", summary: "Short words of the post.", primaryUrl: `https://blog.example/${key}`, ...fields };
@@ -14,10 +14,14 @@ function setup(opts: { items?: ArchItemToTranslate[]; answer?: (prompt: string) 
 	const sent: ArchTranslation[][] = [];
 	const prompts: string[] = [];
 	const lines: string[] = [];
+	const asked: number[] = [];
 	let items = opts.items ?? [item("item-0001")];
 	const translator = new ArchTranslator({
 		remote: {
-			itemsToTranslate: async () => (opts.reader === false ? [] : items),
+			itemsToTranslate: async (limit) => {
+				asked.push(limit);
+				return opts.reader === false ? [] : items.slice(0, limit);
+			},
 			translate: async (done) => {
 				if (opts.reader === false) throw new ArchNotReader();
 				if (done.length > 0) sent.push([...done]);
@@ -37,7 +41,10 @@ function setup(opts: { items?: ArchItemToTranslate[]; answer?: (prompt: string) 
 		fetchArticle: async (url) => (opts.fetch ?? (() => ({ title: "Rate limits for many tenants", text: "The article's own words." })))(url),
 		log: (line) => lines.push(line),
 	});
-	return { translator, sent, prompts, lines };
+	const setItems = (next: ArchItemToTranslate[]) => {
+		items = next;
+	};
+	return { translator, sent, prompts, lines, asked, setItems };
 }
 
 describe("the AI's question and answer", () => {
@@ -93,6 +100,23 @@ describe("one look", () => {
 		for (let n = 0; n < 4; n++) await bad.translator.look();
 		expect(bad.prompts).toHaveLength(3);
 		expect(bad.sent).toEqual([]);
+	});
+
+	test(`never asks Chat for more than ${ARCH_TRANSLATE_ASK_MAX} items, however many the AI failed on`, async () => {
+		const many = Array.from({ length: 20 }, (_, i) => item(`item-${String(i).padStart(4, "0")}`));
+		const t = setup({ items: many, answer: () => "only one line" });
+		for (let n = 0; n < 6; n++) await t.translator.look();
+		expect(Math.max(...t.asked)).toBe(ARCH_TRANSLATE_ASK_MAX);
+		expect(t.lines.filter((l) => l.includes("translating failed"))).toEqual([]);
+	});
+
+	test("an item tried before and no longer in Chat's list is forgotten", async () => {
+		const t = setup({ items: [item("item-0001")], answer: () => "only one line" });
+		await t.translator.look();
+		t.setItems([item("item-0002")]);
+		await t.translator.look();
+		await t.translator.look();
+		expect(t.asked).toEqual([ARCH_TRANSLATE_PER_LOOK, ARCH_TRANSLATE_PER_LOOK + 1, ARCH_TRANSLATE_PER_LOOK + 1]);
 	});
 
 	test("nothing runs off the reader or without the machine's Claude", async () => {
