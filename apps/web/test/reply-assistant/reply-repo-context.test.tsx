@@ -1,6 +1,7 @@
 // The reply card's way to a project's repository: the prompt for its AI shows
 // only when the analysis hands one, copies to the clipboard, and what the
-// owner pastes back (counted, at most 8000 characters) goes with a new run,
+// owner pastes back (counted; over 8000 characters it is kept whole and waits
+// for the owner to take some out) goes with a new run,
 // deep or not, and leaves the box empty; what an analysis was given shows
 // folded under its own heading.
 import { ChatAnalyzeStatus } from "@achoo254/chat-proto/remote/remote";
@@ -91,11 +92,15 @@ describe("the repository prompt", () => {
 		// The card folded away for the conversation; the panel's «Dùng cho thẻ gợi ý» opens it again.
 		const paste = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Dán kết quả từ AI của repo", hidden: true }, LONG);
 		expect(paste.value).toBe("MR !12 đã lên prod\n\nlúc 15:00");
+		// A long answer comes whole, never cut at its end.
+		const long = "y".repeat(REPLY_ANALYSIS_MAX_CONTEXT);
+		act(() => offerContext(chatId, long));
+		await waitFor(() => expect(paste.value).toBe(`MR !12 đã lên prod\n\nlúc 15:00\n\n${long}`), LONG);
 		// What is typed lasts for the tab: leave the box empty for the next test.
 		fireEvent.change(paste, { target: { value: "" } });
 	});
 
-	it("counts and limits what is pasted, then sends it with the chosen depth and empties the box", async () => {
+	it("counts what is pasted, keeps a text over the limit whole until some is taken out, then sends it with the chosen depth and empties the box", async () => {
 		const { card, analyses } = await openCard({ repo: true });
 		const paste = within(card).getByRole<HTMLTextAreaElement>("textbox", { name: "Dán kết quả từ AI của repo" });
 		const send = within(card).getByRole<HTMLButtonElement>("button", { name: "Phân tích lại với bối cảnh này" });
@@ -103,8 +108,11 @@ describe("the repository prompt", () => {
 		expect(within(card).getByText(`0/${REPLY_ANALYSIS_MAX_CONTEXT} ký tự`)).toBeTruthy();
 
 		fireEvent.change(paste, { target: { value: "x".repeat(REPLY_ANALYSIS_MAX_CONTEXT + 500) } });
-		expect(paste.value).toHaveLength(REPLY_ANALYSIS_MAX_CONTEXT);
-		expect(within(card).getByText(`${REPLY_ANALYSIS_MAX_CONTEXT}/${REPLY_ANALYSIS_MAX_CONTEXT} ký tự`)).toBeTruthy();
+		// Nothing of its end is cut unseen: the box says it is too long and no run goes.
+		expect(paste.value).toHaveLength(REPLY_ANALYSIS_MAX_CONTEXT + 500);
+		expect(paste.getAttribute("aria-invalid")).toBe("true");
+		expect(within(card).getByText(`${REPLY_ANALYSIS_MAX_CONTEXT + 500}/${REPLY_ANALYSIS_MAX_CONTEXT} ký tự: dài quá giới hạn, xoá bớt phần không cần rồi mới phân tích lại được.`)).toBeTruthy();
+		expect(send.disabled).toBe(true);
 
 		fireEvent.change(paste, { target: { value: "  MR !12 lên prod lúc 15:00  " } });
 		expect(within(card).getByText(`29/${REPLY_ANALYSIS_MAX_CONTEXT} ký tự`)).toBeTruthy();

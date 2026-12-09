@@ -15,10 +15,13 @@ const typed = new Map<number, string>();
 /** Paste boxes shown, told when the panel hands a chat's box an answer. */
 const boxes = new Set<() => void>();
 
-/** The panel's «Dùng cho thẻ gợi ý»: the AI's answer goes in the chat's paste box, after what is there. */
+/**
+ * The panel's «Dùng cho thẻ gợi ý»: the AI's answer goes in the chat's paste box, after what is there, whole: a text
+ * over the limit is shown so, for the owner to pick what to leave out, never cut at its end unseen.
+ */
 export function offerContext(chatId: number, text: string): void {
 	const before = typed.get(chatId) ?? "";
-	typed.set(chatId, (before.trim() === "" ? text : `${before.trimEnd()}\n\n${text}`).slice(0, REPLY_ANALYSIS_MAX_CONTEXT));
+	typed.set(chatId, before.trim() === "" ? text : `${before.trimEnd()}\n\n${text}`);
 	for (const box of boxes) box();
 }
 
@@ -114,14 +117,15 @@ export function ContextBox({ t, chatId, offered, canRun, deepLeft, onSend }: Con
 		);
 	}
 	const change = (value: string) => {
-		const next = value.slice(0, REPLY_ANALYSIS_MAX_CONTEXT);
-		setText(next);
-		if (next === "") typed.delete(chatId);
-		else typed.set(chatId, next);
+		setText(value);
+		if (value === "") typed.delete(chatId);
+		else typed.set(chatId, value);
 	};
 	const context = text.trim();
+	// A pasted or handed text keeps all of itself; the owner takes out what the run does not need.
+	const tooLong = text.length > REPLY_ANALYSIS_MAX_CONTEXT;
 	const send = () => {
-		if (context === "" || !onSend(deep && deepLeft, context)) return;
+		if (context === "" || tooLong || !onSend(deep && deepLeft, context)) return;
 		change("");
 		setOpened(false);
 	};
@@ -134,19 +138,19 @@ export function ContextBox({ t, chatId, offered, canRun, deepLeft, onSend }: Con
 				id={`${id}-text`}
 				className="input ra-paste"
 				rows={5}
-				maxLength={REPLY_ANALYSIS_MAX_CONTEXT}
 				aria-describedby={`${id}-count`}
+				aria-invalid={tooLong}
 				value={text}
 				onChange={(event) => change(event.target.value)}
 			/>
-			<p className="ra-status" id={`${id}-count`}>
-				{t.reply.pasteCount(text.length, REPLY_ANALYSIS_MAX_CONTEXT)}
+			<p className="ra-status" id={`${id}-count`} data-tone={tooLong ? "warn" : undefined}>
+				{tooLong ? t.reply.pasteTooLong(text.length, REPLY_ANALYSIS_MAX_CONTEXT) : t.reply.pasteCount(text.length, REPLY_ANALYSIS_MAX_CONTEXT)}
 			</p>
 			<div className="ra-actions">
 				<label className="ra-check">
 					<input type="checkbox" checked={deep && deepLeft} disabled={!deepLeft} onChange={(event) => setDeep(event.target.checked)} /> {t.reply.pasteDeep}
 				</label>
-				<button type="button" className="btn btn-sm btn-primary" disabled={!canRun || context === ""} onClick={send}>
+				<button type="button" className="btn btn-sm btn-primary" disabled={!canRun || context === "" || tooLong} onClick={send}>
 					{t.reply.againWithContext}
 				</button>
 			</div>

@@ -2730,8 +2730,11 @@ export class AgentCore {
     }
   }
 
-  /** Opens the thread's session (resumed when it had one) on the machine's account of its AI and sends what waits. */
-  private async openSession(t: Thread): Promise<void> {
+  /**
+   * Opens the thread's session (resumed when it had one) on the machine's account of its AI and sends what waits.
+   * `reopens`: how many more times a chat's session may start again because its access narrowed while it was starting.
+   */
+  private async openSession(t: Thread, reopens = 2): Promise<void> {
     const provider = this.provider(t.meta.provider);
     const seg = t.meta.segments.at(-1);
     const askUser = ((req: ApprovalRequest | QuestionRequest, signal: AbortSignal) => this.ask(t, req, signal)) as AskUser;
@@ -2859,6 +2862,22 @@ export class AgentCore {
       throw new AgentError(ErrorCode.PROVIDER_UNAVAILABLE, why, { reason: ErrorReason.AI_START_FAILED, subject: why.slice(0, 300) });
     } finally {
       delete t.starting;
+    }
+    // The access narrowed while the AI was starting (applyChatAccess passes over a session not open yet): this one
+    // never runs, and nothing waiting is lost: the session starts again on what the machine gives now.
+    if (chatGrant && t.meta.chatId !== undefined && t.access !== undefined) {
+      const now = this.opts.chatAccess?.(provider.id, t.meta.chatId);
+      if (now !== undefined && accessKeyOf(now) !== t.accessKey && accessNarrowed(t.access, now.access, t.accessBlocked ?? [], now.blocked)) {
+        const started = t.session;
+        delete t.session;
+        await started.close();
+        lease?.release();
+        if (reopens > 0) return this.openSession(t, reopens - 1);
+        const message = "the chat's access kept changing while its assistant was starting: send the message again";
+        this.put(t, `error:${randomUUID()}`, { case: "error", value: { message } });
+        this.endTurn(t, TurnState.FAILED, 0);
+        throw new AgentError(ErrorCode.PROVIDER_UNAVAILABLE, message, { reason: ErrorReason.AI_START_FAILED, subject: provider.id });
+      }
     }
     void this.consume(t, t.session, account.id).finally(() => lease?.release());
     await this.flushOutbox(t);

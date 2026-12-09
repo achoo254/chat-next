@@ -161,6 +161,7 @@ export const zhCNReply: ReplyCopy = {
 		addContext: "添加背景",
 		pasteBox: "粘贴代码库 AI 的结果",
 		pasteCount: (n, max) => `${n}/${max} 个字符`,
+		pasteTooLong: (n, max) => `${n}/${max} 个字符：超出上限，删去不需要的部分后才能重新分析。`,
 		pasteDeep: "使用深入分析",
 		againWithContext: "结合此背景重新分析",
 		pastedContext: "你粘贴的背景",

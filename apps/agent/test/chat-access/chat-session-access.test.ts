@@ -77,6 +77,30 @@ describe("a chat session's access", () => {
 		expect(s.provider.log.policies?.at(-1)?.chatAccess?.action).toBe("read-only");
 	});
 
+	test("less access while the AI is still starting: that session never runs, the message goes to one opened on the new access", async () => {
+		const s = setup(machine({ action: "ask" }));
+		const start = s.provider.start.bind(s.provider);
+		const release: (() => void)[] = [];
+		const held = new Promise<void>((resolve) => release.push(resolve));
+		let asked = 0;
+		s.provider.start = async (args) => {
+			asked += 1;
+			if (asked === 1) await held;
+			return start(args);
+		};
+		const opening = s.open(1n);
+		while (asked === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+		s.set(machine({ action: "read-only" }));
+		await s.core.applyChatAccess();
+		for (const go of release) go();
+		await opening;
+		expect(s.provider.log.starts).toHaveLength(2);
+		expect(s.provider.log.closed).toBe(1);
+		expect(s.provider.log.policies?.map((p) => p.chatAccess?.action)).toEqual(["ask", "read-only"]);
+		// The first message went only to the session on the narrower access.
+		expect(s.provider.log.sent).toHaveLength(1);
+	});
+
 	test("more access is taken from the next message, the open session is not touched", async () => {
 		const s = setup(machine({ action: "read-only" }));
 		const thread = await s.open(1n);

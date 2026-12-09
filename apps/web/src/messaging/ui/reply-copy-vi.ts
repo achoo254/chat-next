@@ -162,6 +162,7 @@ export const viReply = {
 		addContext: "Thêm bối cảnh",
 		pasteBox: "Dán kết quả từ AI của repo",
 		pasteCount: (n: number, max: number) => `${n}/${max} ký tự`,
+		pasteTooLong: (n: number, max: number) => `${n}/${max} ký tự: dài quá giới hạn, xoá bớt phần không cần rồi mới phân tích lại được.`,
 		pasteDeep: "Dùng phân tích kỹ",
 		againWithContext: "Phân tích lại với bối cảnh này",
 		pastedContext: "Bối cảnh bạn đã dán",

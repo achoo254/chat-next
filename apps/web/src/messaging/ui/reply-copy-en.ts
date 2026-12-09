@@ -162,6 +162,7 @@ export const enReply: ReplyCopy = {
 		addContext: "Add context",
 		pasteBox: "Paste the answer from the repository's AI",
 		pasteCount: (n, max) => `${n}/${max} characters`,
+		pasteTooLong: (n, max) => `${n}/${max} characters: over the limit. Take out what the analysis does not need to run it again.`,
 		pasteDeep: "Use deep analysis",
 		againWithContext: "Analyse again with this context",
 		pastedContext: "Context you pasted",
