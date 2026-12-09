@@ -39,7 +39,7 @@ import { CLAUDE_PROVIDER_ID, defaultClaudeHome, profilesRoot } from "./accounts/
 import { ClaudeProfiles } from "./accounts/service.ts";
 import { panelGuardRefusal } from "../../safety/panel-guard.ts";
 import { mentionsSensitive } from "../../safety/sensitive-paths.ts";
-import { macFolderAfterRestart, macFolderBeforeCall, macFolderRefusedByUser } from "../../safety/mac-folders.ts";
+import { type AiFences, macFolderAfterRestart, macFolderBeforeCall, macFolderRefusedByUser } from "../../safety/mac-folders.ts";
 import { claudeSandboxOn, sandboxedProgram } from "../../safety/mac-sandbox.ts";
 import { Channel } from "../../util/channel.ts";
 import type {
@@ -285,6 +285,18 @@ export function createClaudeProvider(
       },
     },
   };
+}
+
+/**
+ * A chat session's system fence as claude runs under it: what the chat closes, with what claude itself needs reopened
+ * (its sign-in folder, and tunelo's config when tunelo's MCP runs as a child process reading it).
+ */
+function chatFenceLayer(policy: SessionPolicy): AiFences | undefined {
+  const fence = policy.chatAccess?.fence;
+  if (fence === undefined) return undefined;
+  const mcp = policy.sessionMcp;
+  const open = [policy.account?.dir ?? defaultClaudeHome(), ...(mcp && !mcp.url ? [mcp.configDir] : [])];
+  return { deny: [...fence.deny], allow: [...fence.allow, ...open] };
 }
 
 /** The settings files a session loads that may turn on Claude Code's own sandbox. */
@@ -763,9 +775,13 @@ function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askU
   let turnStart = 0;
   let turnOpen = false;
   let closed = false;
-  // macOS: claude runs in tunelo's sandbox, kept out of the protected folders not granted yet (safety/mac-sandbox.ts).
-  const fences = policy.macFolders && !claudeSandboxOn(claudeSettingsFiles(policy)) ? policy.macFolders.aiFences() : { deny: [], allow: [] };
-  const program = policy.macFolders ? sandboxedProgram(fences, bin, policy.macFolders.sandboxDir) : bin;
+  // macOS: claude runs in tunelo's sandbox, kept out of the protected folders not granted yet (safety/mac-sandbox.ts). A chat
+  // session that never asks also runs under its chat fence, with Claude's own sandbox off (one cannot run inside the other).
+  const chatFenced = chatFenceLayer(policy);
+  const fences = policy.macFolders && (chatFenced !== undefined || !claudeSandboxOn(claudeSettingsFiles(policy))) ? policy.macFolders.aiFences() : { deny: [], allow: [] };
+  const program = policy.macFolders ? sandboxedProgram(chatFenced ? [fences, chatFenced] : fences, bin, policy.macFolders.sandboxDir) : bin;
+  // A fence that could not be put up (no sandbox-exec) never leaves a session that never asks: it asks instead.
+  const fenceHolds = chatFenced === undefined || program !== bin;
 
   const canUseTool: CanUseTool = async (toolName, input, opts): Promise<PermissionResult> => {
     // An Advisor session never asks the user: tunelo's read-only list answers.
@@ -909,15 +925,21 @@ function startSession(queryFn: QueryFn, bin: string, policy: SessionPolicy, askU
   // A Chat conversation's session follows the access its owner gave it, never the machine's own mode: asking is the default
   // even where the machine bypasses, and only "never ask" turns bypass on (the hook above still holds its closed folders).
   if (policy.chatAccess && !advisorSession) {
-    options.permissionMode = policy.chatAccess.action === "free" ? "bypassPermissions" : "default";
-    if (policy.chatAccess.action === "free") options.allowDangerouslySkipPermissions = true;
+    const free = policy.chatAccess.action === "free" && fenceHolds;
+    options.permissionMode = free ? "bypassPermissions" : "default";
+    if (free) options.allowDangerouslySkipPermissions = true;
     else delete options.allowDangerouslySkipPermissions;
     if (policy.chatAccess.scope === "folders") options.additionalDirectories = policy.chatAccess.dirs.filter((d) => d !== policy.dir);
   }
   // A Chat conversation's session runs no command written in a skill's text and no hook that runs a command (a skill's own,
   // the user's, the folder's): they run outside the approval card. The SDK's callback hooks above still run.
   if (policy.askEveryWrite === true && !advisorSession) {
-    options.settings = { disableAllHooks: true, disableSkillShellExecution: true, ...(policy.chatAccess?.memoryOff === true ? { autoMemoryEnabled: false } : {}) };
+    options.settings = {
+      disableAllHooks: true,
+      disableSkillShellExecution: true,
+      ...(policy.chatAccess?.memoryOff === true ? { autoMemoryEnabled: false } : {}),
+      ...(chatFenced !== undefined && program !== bin ? { sandbox: { enabled: false } } : {}),
+    };
     if (policy.chatAccess?.memoryOff === true) options.env = { ...(options.env ?? claudeEnv(undefined)), CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
   }
   if (resumeId) options.resume = resumeId;

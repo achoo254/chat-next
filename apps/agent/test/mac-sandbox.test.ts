@@ -61,6 +61,12 @@ describe("the sandbox", () => {
     );
   });
 
+  it("puts layers in order, so a later layer's deny closes what an earlier one opened", () => {
+    const profile = sandboxProfile({ deny: ["/a"], allow: ["/a/open"] }, { deny: ["/a/open/secret"], allow: [] });
+    expect(profile.split("\n").slice(2, 5)).toEqual(['(deny file-read* file-write* (subpath "/a"))', '(allow file-read* file-write* (subpath "/a/open"))', '(deny file-read* file-write* (subpath "/a/open/secret"))']);
+    expect(sandboxApplies([{ deny: [], allow: [] }, { deny: ["/x"], allow: [] }], "darwin", () => true)).toBe(true);
+  });
+
   it("applies only on macOS with something to keep out", () => {
     expect(sandboxApplies(fences, "darwin", () => true)).toBe(true);
     expect(sandboxApplies({ deny: [], allow: [] }, "darwin", () => true)).toBe(false);

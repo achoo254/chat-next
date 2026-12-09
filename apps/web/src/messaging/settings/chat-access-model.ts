@@ -72,7 +72,10 @@ export function freeAllowed(state: ChatAccessState, scope: AccessScope): boolean
 	return scope === "machine" && (state.platform !== "darwin" || state.sandboxAvailable);
 }
 
-/** Whether the system can fence a command to the chosen folders; without it the fence is a check of the paths a call names. */
+/**
+ * Whether the system fences every command of a session that never asks out of the secret and closed folders (macOS
+ * sandbox); the chosen folders are a check of the paths a call names either way.
+ */
 export const fenceIsAbsolute = (state: ChatAccessState): boolean => state.sandboxAvailable;
 
 /** What really applies on the machine for a setting: never asking falls back to asking where it is not allowed. */

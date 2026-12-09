@@ -108,7 +108,7 @@ export function ChatAccessSection({ t }: { t: ReplyCopy }) {
 					</div>
 				)}
 				{relative.length > 0 && <p className="hint" role="status">{a.relative(relative.join(", "))}</p>}
-				{draft.scope !== "chat-only" && !fenceIsAbsolute(state) && <p className="hint">{a.fenceSoft}</p>}
+				{draft.scope !== "chat-only" && <p className="hint">{fenceIsAbsolute(state) ? a.fenceSystem : a.fenceSoft}</p>}
 				<p className="hint">{a.stops}</p>
 				<div className="row">
 					<button type="button" className="btn btn-primary" disabled={busy || unchanged(draft, kept)} onClick={save}>

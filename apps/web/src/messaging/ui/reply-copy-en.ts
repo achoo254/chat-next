@@ -205,6 +205,7 @@ export const enReply: ReplyCopy = {
 		mcpHint: "One name per line. All off by default; a switched-on one still asks at every call. Read only keeps them off.",
 		relative: (list: string) => `Skipped, not full paths: ${list}`,
 		fenceSoft: "This machine has no system fence for commands yet: folders are checked on the paths the assistant names, which is not absolute. Secret folders stay closed.",
+		fenceSystem: "This machine\u2019s system fence closes the secret folders and the ones you block to every command under \u201cnever ask\u201d. The \u201cselected folders\u201d limit is still checked only on the paths the assistant names.",
 		save: "Save access",
 		saved: "The assistant's access is saved",
 		failed: "Could not save the access. Try again.",

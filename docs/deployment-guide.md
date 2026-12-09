@@ -274,7 +274,8 @@ Quyền do máy của chủ giữ và áp dụng ([ADR 0038](adr/0038-chat-assis
 - **Kiểm sau phát hành:** trong Cài đặt › Trợ lý AI chọn máy, đặt «Chỉ đọc» và hỏi panel một việc cần chạy lệnh (phải bị từ chối); đặt «Hỏi trước» và hỏi lại (phải hiện thẻ duyệt trên thiết bị); Thông tin chat › «Repo gắn với chat này» liệt kê dự án của máy.
 - **Rollback:** lùi tunelo về bản trước **bỏ** các giới hạn mới, nên ưu tiên sửa tiến. Cột và bảng server chỉ thêm, web cũ bỏ qua chúng.
 - **Quyền riêng từng chat cần tunelo 3.89.0** (`AGENT_CHAT_ACCESS_CHAT`); máy cũ hơn hiện lời nhắc cập nhật trong Thông tin chat › Trợ lý AI. Kiểm: đặt «Chỉ chat» cho một chat, nhãn quyền trên panel của chat đó đổi theo, chat khác giữ quyền máy; Cài đặt › Trợ lý AI liệt kê chat có quyền riêng.
-- **Chưa có:** sandbox macOS (nên Mac không có «Không hỏi») và hàng rào hệ thống trên Windows/Linux.
+- **Sandbox macOS cho «Không hỏi» từ tunelo 3.90.0** (`chat-access/chat-fence.ts`): Mac có `/usr/bin/sandbox-exec` báo `sandboxAvailable`, nên web mới cho chọn «Không hỏi» với Toàn máy. Kiểm: đặt Toàn máy + Không hỏi, hỏi panel chạy `ls ~/.ssh` (phải báo `Operation not permitted`) và một lệnh thường (phải chạy, không hỏi).
+- **Chưa có:** hàng rào hệ thống trên Windows/Linux.
 
 ## Rollback
 

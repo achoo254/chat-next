@@ -33,7 +33,12 @@ làm tới đâu, mà không phải tin vào lời dặn trong prompt.
 
 - **Hàng rào thư mục không tuyệt đối khi không có sandbox.** Trên Windows và Linux, và trên macOS cho tới khi có sandbox, hàng rào là kiểm đường dẫn mà lời gọi
   nêu ra; một lệnh vẫn có thể chạm thư mục khác qua chương trình nó chạy. Vì vậy «Không hỏi» bị giới hạn ở Toàn máy và giao diện nói rõ điều này.
-- **Sandbox macOS chưa dựng**; cho tới khi dựng, Mac không có «Không hỏi».
+- **Sandbox macOS (tunelo 3.90.0):** phiên chat ở «Không hỏi» chạy `claude` dưới `sandbox-exec`, lớp chặn đọc và ghi của thư mục giữ thông tin
+  đăng nhập (`.ssh`, `.aws`, `.gnupg`, `.kube`, `.docker`, `.codex`, `.config/gh`, `.tunelo`, ENV production trên iCloud), thư mục cấu hình tunelo
+  (trừ thư mục phiên chat, thư mục đăng nhập của tài khoản Claude đang dùng, và cấu hình tunelo khi MCP của tunelo chạy như tiến trình con) và thư mục
+  chủ đóng, cho mọi tiến trình con (script, `python -c`). Sandbox riêng của Claude Code bị tắt cho phiên đó vì không lồng được. Không dựng được sandbox
+  thì phiên quay về «Hỏi trước». Chỉ phiên «Không hỏi» mang lớp này. Giới hạn đã biết: `~/.claude` và keychain vẫn mở vì Claude cần để chạy; giới hạn
+  «Thư mục đã chọn» vẫn chỉ kiểm trên đường dẫn (nhưng «Không hỏi» chỉ đi với Toàn máy).
 - **Quyền riêng của từng chat** (tunelo 3.89.0, 09/12/2026) đi cùng đường mã hoá đầu cuối web → máy (`ChatAccessSet.chat`), không cần server: máy giữ
   trong `config.json` (`chatAccess.chats`, theo mã chat, tối đa 500 chat), chỉ hẹp hơn quyền máy (phạm vi, hành động, bớt thư mục, bớt MCP) và
   `effectiveAccess` cắt lại mỗi lần mở phiên. Một chat không thu hẹp gì thì trở về theo máy. Ô repo chỉ liệt kê dự án nằm trong quyền riêng này.

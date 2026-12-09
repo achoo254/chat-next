@@ -75,6 +75,7 @@ import { InboxTriage, type InboxTriageDeps } from "./chat-inbox/inbox-triage.ts"
 import { InboxStore } from "./chat-inbox/inbox-store.ts";
 import { ChatAccessStore } from "./chat-access/access-store.ts";
 import { chatAccessStateBody } from "./chat-access/access-wire.ts";
+import { chatFence, chatSandboxAvailable } from "./chat-access/chat-fence.ts";
 import { effectiveAccess } from "./chat-access/effective-access.ts";
 import { providerLimits } from "./chat-access/provider-limits.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
@@ -420,14 +421,17 @@ export class Machine {
       idleMs: c.idleMinutes * 60_000,
       onNeedsInput: (t) => this.maybePush(t),
       sessionAccount: (provider) => this.accountsOf(provider)?.sessionAccount() ?? { id: "" },
-      // No system sandbox is built yet, so never asking is not offered on macOS (effective-access.ts); a chat that pushes
-      // its messages into a session never gets it either (the person is not there to answer every card).
+      // Never asking needs a system fence on macOS (chat-access/chat-fence.ts), and a chat that pushes its messages into a
+      // session never gets it (the person is not there to answer every card): effective-access.ts decides both.
       chatAccess: (provider, chatId) => {
         const settings = this.chatAccess.settings();
         const pushesMessages = this.chatInbox.list().some((item) => item.chatId === chatId && item.enabled);
         const chat = this.chatAccess.chat(chatId);
-        const access = effectiveAccess({ machine: settings, ...(chat ? { chat } : {}), provider: providerLimits(provider), pushesMessages, sandboxAvailable: false, platform: process.platform });
-        return { access, blocked: settings.blockedFolders };
+        const sandboxAvailable = chatSandboxAvailable();
+        const access = effectiveAccess({ machine: settings, ...(chat ? { chat } : {}), provider: providerLimits(provider), pushesMessages, sandboxAvailable, platform: process.platform });
+        const fenced = access.action === "free" && sandboxAvailable;
+        const fence = fenced ? chatFence({ home: homedir(), configDir: dir, blocked: settings.blockedFolders, open: [chatSessionsDir(dataDir)] }) : undefined;
+        return { access, blocked: settings.blockedFolders, ...(fence ? { fence } : {}) };
       },
       selectedScope: (provider) => this.accountsOf(provider)?.selectedScope(),
       selectedAccountId: (provider) => this.accountsOf(provider)?.selectedId(),
@@ -1069,8 +1073,7 @@ export class Machine {
       settings: this.chatAccess.settings(),
       chats: this.chatAccess.chats(),
       providerIds: this.providers.map((p) => p.id),
-      // The system fence for a command is not built yet, so never asking is not offered on macOS.
-      sandboxAvailable: false,
+      sandboxAvailable: chatSandboxAvailable(),
       platform: process.platform,
     });
   }

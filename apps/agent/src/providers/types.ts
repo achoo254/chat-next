@@ -297,6 +297,12 @@ export type SessionPolicy = {
     blocked: string[];
     /** The chat turned memory off: the AI's own memory of the folder is off too. */
     memoryOff: boolean;
+    /**
+     * macOS, never asking: what the session's processes are kept out of by the system (chat-access/chat-fence.ts). The
+     * adapter runs the AI under it, adds what the AI itself needs to run, and turns the AI's own sandbox off (it cannot
+     * run inside this one).
+     */
+    fence?: { deny: string[]; allow: string[] };
   };
 };
 

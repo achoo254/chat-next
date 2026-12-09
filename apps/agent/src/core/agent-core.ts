@@ -486,7 +486,7 @@ export type CoreOptions = {
    * the machine setting and the AI worked out into one answer, and the folders the owner closed. Unset: a chat's
    * session keeps the machine's own mode and settings, as before the owner could set anything.
    */
-  chatAccess?: (provider: string, chatId: string) => { access: EffectiveAccess; blocked: readonly string[] };
+  chatAccess?: (provider: string, chatId: string) => { access: EffectiveAccess; blocked: readonly string[]; fence?: { deny: string[]; allow: string[] } };
   /** The picked account of an AI, only looked up (for checking its sign-in). Throws when it cannot tell. */
   selectedScope?: (provider: string) => AccountScopeRef | undefined;
   /**
@@ -2805,6 +2805,7 @@ export class AgentCore {
                   dirs: chatGrant.access.scope === "machine" ? [] : [t.meta.dir, ...chatGrant.access.folders],
                   blocked: [...chatGrant.blocked],
                   memoryOff: t.meta.memoryOff === true,
+                  ...(chatGrant.fence ? { fence: chatGrant.fence } : {}),
                 },
               }
             : {}),

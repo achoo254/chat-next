@@ -215,6 +215,7 @@ export const viReply = {
 		mcpHint: "Mỗi dòng một tên. Mặc định tắt hết; cái được bật vẫn hỏi ở từng lần gọi. Chỉ đọc thì luôn tắt.",
 		relative: (list: string) => `Bỏ qua vì không phải đường dẫn đầy đủ: ${list}`,
 		fenceSoft: "Máy này chưa có hàng rào hệ thống cho lệnh: thư mục chỉ được kiểm trên đường dẫn mà trợ lý nêu ra, chưa tuyệt đối. Thư mục bí mật vẫn đóng.",
+		fenceSystem: "Hàng rào hệ thống của máy này đóng thư mục bí mật và thư mục bạn chặn với mọi lệnh khi ở «Không hỏi». Giới hạn «Thư mục đã chọn» vẫn chỉ kiểm trên đường dẫn trợ lý nêu ra.",
 		save: "Lưu quyền",
 		saved: "Đã lưu quyền của trợ lý",
 		failed: "Chưa lưu được quyền. Thử lại.",
