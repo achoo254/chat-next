@@ -35,11 +35,16 @@ export function isCrystal(value: unknown): value is Crystal {
 
 const SEGMENT_MAX = 40;
 const LEVELS_MAX = 3;
+/** The most characters of a whole tag path Chat keeps (MaxTagChars); a longer one refuses the whole save. */
+const PATH_MAX = 64;
 export const TAGS_MAX = 3;
 
-/** One topic path cleaned to words: at most three levels of at most 40 characters; "" when nothing is left. */
+/**
+ * One topic path cleaned to words: at most three levels of at most 40 characters, the deepest levels dropped while the
+ * path is longer than Chat keeps; "" when nothing is left.
+ */
 export function cleanTagPath(value: string): string {
-	return value
+	const levels = value
 		.split("/")
 		.map((s) =>
 			s
@@ -50,8 +55,9 @@ export function cleanTagPath(value: string): string {
 				.trim(),
 		)
 		.filter((s) => s !== "")
-		.slice(0, LEVELS_MAX)
-		.join("/");
+		.slice(0, LEVELS_MAX);
+	while (levels.length > 1 && [...levels.join("/")].length > PATH_MAX) levels.pop();
+	return levels.join("/");
 }
 
 /** The AI's tags, cleaned, without repeats (case aside), at most three. */

@@ -20,6 +20,21 @@ export const SIMILAR_LIMIT = 5;
 export const SIMILAR_READ_WHOLE = 3;
 /** A document longer than this is shown cut and cannot be updated. */
 export const WHOLE_TEXT_MAX = 16_000;
+/** The most words kb_search takes (Chat's MaxQueryTokens): a longer query is refused, not cut. */
+export const SEARCH_WORDS_MAX = 8;
+
+/** The query's words, without repeats (case aside), cut to what kb_search takes. */
+export function searchQuery(text: string): string {
+	const seen = new Set<string>();
+	const words: string[] = [];
+	for (const word of text.split(/[^\p{L}\p{N}]+/u)) {
+		if (word === "" || seen.has(word.toLowerCase())) continue;
+		seen.add(word.toLowerCase());
+		words.push(word);
+		if (words.length >= SEARCH_WORDS_MAX) break;
+	}
+	return words.join(" ");
+}
 
 export interface Candidate {
 	doc: KbDocRow;
@@ -34,7 +49,9 @@ export type Placement =
 
 /** The owner's documents closest to the draft, the first ones read whole; undefined when the search failed. */
 export async function similarDocs(call: KbCall, query: string): Promise<Candidate[] | undefined> {
-	const answer = jsonOf(await call("search", { query: query.slice(0, 200), scope: "mine", limit: SIMILAR_LIMIT }));
+	const q = searchQuery(query);
+	if (q === "") return [];
+	const answer = jsonOf(await call("search", { query: q, scope: "mine", limit: SIMILAR_LIMIT }));
 	if (answer === undefined) return undefined;
 	const docs = new Map(docRows(answer.results).map((d) => [d.id, d]));
 	const out: Candidate[] = [];

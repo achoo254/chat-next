@@ -2,7 +2,7 @@
 // an update only of a document read whole, texts cleaned, a topic tag always,
 // a crystal only for a new top-level branch, and tags kept to words.
 import { describe, expect, test } from "vitest";
-import { parsePlacement, placementPrompt } from "../../src/kb/kb-placement.ts";
+import { SEARCH_WORDS_MAX, parsePlacement, placementPrompt, searchQuery, similarDocs } from "../../src/kb/kb-placement.ts";
 import { branchesOf, cleanTagPath, cleanTags } from "../../src/kb/kb-topics.ts";
 
 const opts = { editable: new Set(["d1"]), branches: ["Hạ tầng"], topic: "Ceph đầy", names: { home: "/home/u", user: "u", host: "box" } };
@@ -50,5 +50,31 @@ describe("topic tags", () => {
 		expect(cleanTagPath(" Hạ tầng / Ceph <b>/ OSD / x ")).toBe("Hạ tầng/Ceph b/OSD");
 		expect(cleanTags(["A/B", "a/b", "", 3, "C", "D", "E"])).toEqual(["A/B", "C", "D"]);
 		expect(branchesOf([["Hạ tầng/Ceph", "Hạ tầng/DNS"], ["Mạng/DNS"], ["Hạ tầng"]])).toEqual(["Hạ tầng", "Mạng"]);
+	});
+
+	test("a path longer than the 64 characters Chat keeps loses its deepest levels instead of refusing the save", () => {
+		const long = `Hạ tầng/${"Quan sát hệ thống ".repeat(2).trim()}/${"Cảnh báo ".repeat(4).trim()}`;
+		expect(cleanTagPath(long)).toBe(`Hạ tầng/${"Quan sát hệ thống ".repeat(2).trim()}`);
+		expect([...cleanTagPath(`${"a".repeat(40)}/${"b".repeat(40)}`)].length).toBeLessThanOrEqual(64);
+	});
+});
+
+describe("the search before writing", () => {
+	test("asks kb_search at most eight words: Chat refuses a longer query instead of cutting it", () => {
+		expect(searchQuery("Thay headless Chromium bằng HTTP + jsdom khi lấy meta từ domain Thay chromium")).toBe("Thay headless Chromium bằng HTTP jsdom khi lấy");
+		expect(searchQuery("Pool Postgres đầy thì làm gì? Pool đầy").split(" ")).toHaveLength(6);
+		expect(searchQuery("  …  ")).toBe("");
+	});
+
+	test("similarDocs sends the cut query and reads the results", async () => {
+		const queries: unknown[] = [];
+		const call = async (tool: string, args: Record<string, unknown>) => {
+			if (tool === "search") queries.push(args.query);
+			const body = tool === "search" ? { results: [{ id: "d1", title: "Cũ", tags: ["Hạ tầng/Ceph"], excerpt: "x" }] } : { markdown: "toàn văn" };
+			return { content: [{ type: "text" as const, text: JSON.stringify(body) }] };
+		};
+		const found = await similarDocs(call, "một hai ba bốn năm sáu bảy tám chín mười");
+		expect(String(queries[0]).split(" ")).toHaveLength(SEARCH_WORDS_MAX);
+		expect(found?.map((c) => [c.doc.id, c.body])).toEqual([["d1", "toàn văn"]]);
 	});
 });

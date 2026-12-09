@@ -162,7 +162,7 @@ describe("SessionDistiller", () => {
 		const s = setup();
 		s.session("a", 2 * HOUR);
 		expect(await s.distiller.tick()).toBe(1);
-		expect(s.of("search")[0]).toMatchObject({ scope: "mine", limit: 5 });
+		expect(s.of("search")[0]).toMatchObject({ query: "Pool Postgres đầy thì làm gì", scope: "mine", limit: 5 });
 		expect(s.of("capture_note")[0]).toMatchObject({ tags: ["Cơ sở dữ liệu/Postgres"], classification: "normal", classification_meta: LEVEL.meta });
 		expect(s.of("capture_topic_art")).toEqual([{ tool: "capture_topic_art", branch: "Cơ sở dữ liệu", crystal: "database" }]);
 	});

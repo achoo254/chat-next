@@ -188,6 +188,7 @@ export class SessionDistiller {
 		const candidates = await similarDocs(call, `${draft.title} ${outcome.topic}`);
 		let placement: Placement | undefined;
 		if (candidates === undefined) {
+			log(`kb distill: ${key} search failed, saving it as a new document without looking for one on the same subject`);
 			placement = { action: "create", title: draft.title, markdown: draft.markdown, tags: cleanTags([outcome.topic]) };
 		} else {
 			// The branches of the documents found count too: a crystal only ever goes with a branch that is really new.
