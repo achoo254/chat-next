@@ -637,8 +637,12 @@ func planReview(changes []ReviewChange, topics map[string]*reviewTopic) error {
 			if date == "" || later <= date {
 				return at(i, "an outdated line must be dated, and its evidence a line dated later")
 			}
-			t.changed = true
-			set(c.Lines[0], c.Before[0]+outdatedNote(t.doc.Lang, later))
+			// A line already marked by that later line stays as it is: marking it again would
+			// only repeat the note.
+			if note := outdatedNote(t.doc.Lang, later); !strings.Contains(c.Before[0], note) {
+				t.changed = true
+				set(c.Lines[0], c.Before[0]+note)
+			}
 		case ReviewMergeTopics:
 			src := topics[c.SourceTopicID]
 			if src.source || t.source || len(src.target) > 0 {

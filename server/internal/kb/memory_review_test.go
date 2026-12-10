@@ -188,6 +188,22 @@ func TestApplyMemoryReviewAndUndo(t *testing.T) {
 	}
 }
 
+func TestMarkingAMarkedLineAgainChangesNothing(t *testing.T) {
+	f := open(t)
+	text := "- 2026-03-10: Dùng MacBook Pro M1. (có thể đã cũ: xem mục ngày 2026-06-02)\n- 2026-06-02: Máy chính là Mac mini M4."
+	d := f.topic(f.owner, "Máy tính", text)
+	res, err := f.svc.ApplyMemoryReview(context.Background(), Viewer{f.owner}, []ReviewChange{{
+		Kind: ReviewMarkOutdated, TopicID: d.ID, Topic: "Máy tính", Version: 1, Lines: []int{1}, Before: []string{line(text, 1)},
+		Reason: "đã có mục sau", Evidence: []LineRef{ref(d, 2, line(text, 2))},
+	}}, "op-marked-again")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Written) != 0 || f.markdownOf(d.ID) != text {
+		t.Fatalf("marked again: %+v\n%s", res, f.markdownOf(d.ID))
+	}
+}
+
 func TestApplyMemoryReviewAllOrNothing(t *testing.T) {
 	ctx := context.Background()
 	f := open(t)

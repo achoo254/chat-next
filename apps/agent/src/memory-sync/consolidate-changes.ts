@@ -60,6 +60,8 @@ const LEADING_DATE = /^\s*\d{4}-\d{2}-\d{2}\s*:/;
 /** The date a memory line starts with ("" for none), as the server reads it (kb/memory_review.go lineDate). */
 const LINE_DATE = /^\s*[-*]\s+(\d{4}-\d{2}-\d{2}):/;
 const dateOf = (text: string): string => LINE_DATE.exec(text)?.[1] ?? "";
+/** The notes the server adds to a line marked outdated (kb/memory_review.go outdatedNote), by language. */
+const OUTDATED_NOTES = [(date: string) => `(có thể đã cũ: xem mục ngày ${date})`, (date: string) => `(possibly outdated: see the entry of ${date})`];
 /** One line with single spaces and no invisible characters: the server writes `after` as sent or refuses it. */
 const oneLine = (text: string): boolean => text === text.split(/\s+/).filter(Boolean).join(" ") && !/\p{Cf}/u.test(text);
 
@@ -105,6 +107,8 @@ function changeOk(c: ReviewChange, topics: ReadonlyMap<string, SyncTopic>): bool
 		const date = dateOf(before[0] ?? "");
 		const later = (c.evidence ?? []).reduce((m, e) => (dateOf(e.text) > m ? dateOf(e.text) : m), "");
 		if (date === "" || later <= date) return false;
+		// Already marked by that later line: marking it again only repeats the note.
+		if (OUTDATED_NOTES.some((note) => (before[0] ?? "").includes(note(later)))) return false;
 	}
 	if ((c.kind === "remove_line" || c.kind === "mark_outdated") && (c.evidence ?? []).length === 0) return false;
 	if (c.kind === "merge_topics") {

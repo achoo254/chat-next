@@ -102,6 +102,12 @@ describe("what the server refuses a whole batch for is kept out", () => {
 		expect(dropped).toBe(4);
 	});
 
+	test("a line already marked outdated by the same later line is not marked again", () => {
+		const marked = topic("t5", "Máy", ["- 2026-12-01: Dùng Node 22. (có thể đã cũ: xem mục ngày 2026-12-05)", "- 2026-12-05: Dùng Node 24."]);
+		const again = { kind: "mark_outdated", topic_id: "t5", topic: "Máy", version: 1, lines: [1], before: [marked.lines[0]?.text], reason: "r", evidence: [{ topic_id: "t5", version: 1, line: 2, text: marked.lines[1]?.text }] };
+		expect(changesOf(JSON.stringify({ changes: [again] }), [marked])).toEqual({ changes: [], dropped: 1 });
+	});
+
 	test("in one batch: a line changed twice, a cited line removed, a topic merged twice", () => {
 		const removeOne = { ...base, kind: "remove_line", lines: [1], before: [DATED.lines[0]?.text], evidence: [ref(2)] } as ReviewChange;
 		const rewriteOne = { ...base, kind: "rewrite_line", lines: [1], before: [DATED.lines[0]?.text], after: "x" } as ReviewChange;
