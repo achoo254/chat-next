@@ -25,7 +25,7 @@ import { TodoCard } from "./cards/todo.tsx";
 import { DraftReplyCard, runDraft } from "./cards/draft-reply-card.tsx";
 import { ToolRunCard } from "./cards/tool-run.tsx";
 import { UseTextButton } from "./cards/use-text-button.tsx";
-import { quotesDraft } from "../messaging/ui/ai-plain-text.ts";
+import { draftText, quotesDraft } from "../messaging/ui/ai-plain-text.ts";
 import { TurnLine } from "./cards/turn-line.tsx";
 import { AccountMenu, profileName } from "./account-menu.tsx";
 import { limitsOf, type UploadLink } from "./attachments.ts";
@@ -815,6 +815,7 @@ const NO_COMMANDS: readonly SlashCommand[] = [];
 
 export function Transcript({ blocks, previous = null, state, running, startedAt, waiting, fetchFull, link, threadId, thread, live, older = false, loadOlder, breakId, onSend, sendLocked = false, commands = NO_COMMANDS, onUseText, onUseForCard, embedded = false, cover = null, covered = false, followKey = 0 }: TranscriptProps) {
 	const t = useMachinesCopy();
+	const drafted = draftedTexts(blocks);
 	const scroller = useRef<HTMLDivElement>(null);
 	const stick = useRef(true);
 	/** Blocks there were when the user scrolled up; null while following. */
@@ -995,6 +996,7 @@ export function Transcript({ blocks, previous = null, state, running, startedAt,
 							commands={commands}
 							onUseText={onUseText}
 							onUseForCard={onUseForCard}
+							drafted={drafted}
 							embedded={embedded}
 						/>
 					)),
@@ -1094,10 +1096,29 @@ interface BlockViewProps {
 	commands: readonly SlashCommand[];
 	onUseText: UseText | undefined;
 	onUseForCard?: UseText | undefined;
+	/** The drafts the session's AI made with chat_draft_reply, as `sameDraft` keys. */
+	drafted: ReadonlySet<string>;
 	embedded: boolean;
 }
 
-function BlockView({ block, state, running, fetchFull, t, link, threadId, ai, onSend, sendLocked, commands, onUseText, onUseForCard, embedded }: BlockViewProps) {
+/** A draft's text compared without its spacing: the card's text and a quote of it differ only there. */
+function sameDraft(text: string): string {
+	return text.replace(/\s+/g, " ").trim();
+}
+
+function draftedTexts(blocks: readonly Block[]): ReadonlySet<string> {
+	const drafted = new Set<string>();
+	for (const block of blocks) {
+		if (block.kind !== "tools") continue;
+		for (const run of block.runs) {
+			const text = runDraft(run);
+			if (text !== null) drafted.add(sameDraft(text));
+		}
+	}
+	return drafted;
+}
+
+function BlockView({ block, state, running, fetchFull, t, link, threadId, ai, onSend, sendLocked, commands, onUseText, onUseForCard, drafted, embedded }: BlockViewProps) {
 	const { locale } = useI18n();
 	switch (block.kind) {
 		case "user": {
@@ -1124,8 +1145,9 @@ function BlockView({ block, state, running, fetchFull, t, link, threadId, ai, on
 			return (
 				<div className="mx-reply-use">
 					<AgentText text={block.text} streaming={false} />
-					{/* Only a reply that quotes a draft (a tunelo before chat_draft_reply, or a session opened before it) offers it. */}
-					{onUseText !== undefined && quotesDraft(block.text) && <UseTextButton text={block.text} onUseText={onUseText} t={t} />}
+					{/* Only a reply that quotes a draft (a tunelo before chat_draft_reply, or a session opened before it) offers it;
+					    one that only repeats a draft already on a card does not. */}
+					{onUseText !== undefined && quotesDraft(block.text) && !drafted.has(sameDraft(draftText(block.text))) && <UseTextButton text={block.text} onUseText={onUseText} t={t} />}
 					{onUseForCard !== undefined && <UseTextButton text={block.text} onUseText={onUseForCard} t={t} forCard />}
 				</div>
 			);

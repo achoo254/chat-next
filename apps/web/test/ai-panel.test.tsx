@@ -154,10 +154,10 @@ describe("the chat's session on the machine", () => {
 					{ id: "u1", seq: 1n, revision: 1, at: 1n, body: { case: "text", value: { role: Role.USER, text: created[0]?.text ?? "", clientMsgId: "" } } },
 					...(drafted
 						? [
-								// A tunelo with chat_draft_reply: the draft is the call, and the text around it quotes nothing.
+								// A tunelo with chat_draft_reply: the draft is the call; the text after it repeats it as a quote anyway.
 								{ id: "t1", seq: 2n, revision: 1, at: 2n, body: { case: "toolCall" as const, value: { toolId: "d1", kind: ToolKind.MCP, name: "mcp__tunelo__chat_draft_reply", summary: "", input: JSON.stringify({ text: REPLY_PLAIN }), sensitive: false } } },
 								{ id: "r1", seq: 3n, revision: 1, at: 3n, body: { case: "toolResult" as const, value: { toolId: "d1", ok: true, output: "{}", truncated: false } } },
-								{ id: "a1", seq: 4n, revision: 1, at: 4n, body: { case: "text" as const, value: { role: Role.ASSISTANT, text: "Mình đã soạn nháp ở trên.", clientMsgId: "" } } },
+								{ id: "a1", seq: 4n, revision: 1, at: 4n, body: { case: "text" as const, value: { role: Role.ASSISTANT, text: `Nháp đã ở panel:\n\n> ${REPLY_PLAIN}`, clientMsgId: "" } } },
 							]
 						: [{ id: "a1", seq: 2n, revision: 1, at: 2n, body: { case: "text" as const, value: { role: Role.ASSISTANT, text: REPLY, clientMsgId: "" } } }]),
 				],
@@ -253,7 +253,7 @@ describe("the chat's session on the machine", () => {
 		expect(fixture.server.expectedMessages(chatId, fixture.selfId).filter((m) => m.fromId === fixture.selfId)).toHaveLength(0);
 	});
 
-	it("shows a drafted reply as a card that goes into the composer, and offers no text that quotes no draft", async () => {
+	it("shows a drafted reply as a card that goes into the composer, and offers no text that repeats it", async () => {
 		const { fixture, chatId } = lanChat();
 		const { machines, created } = await withMachine({ version: "3.93.0", drafted: true });
 		renderWith(fixture, machines, `/c/${chatId}`);
@@ -268,7 +268,7 @@ describe("the chat's session on the machine", () => {
 
 		const card = await within(shown).findByRole("region", { name: "Nháp trả lời" }, { timeout: 15_000 });
 		expect(within(card).getByText(REPLY_PLAIN)).toBeTruthy();
-		// One button, the card's: the text after it quotes no draft.
+		// One button, the card's: the text after it only repeats the card's draft.
 		expect(within(shown).getAllByRole("button", { name: "Đưa vào ô soạn tin" })).toHaveLength(1);
 		await userEvent.click(within(card).getByRole("button", { name: "Đưa vào ô soạn tin" }));
 		const box = screen.getByRole("textbox", { name: /Tin nhắn tới/ });

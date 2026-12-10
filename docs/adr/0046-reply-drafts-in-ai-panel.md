@@ -17,7 +17,7 @@ Soạn tin trả lời có hai hệ: thẻ «Trợ lý trả lời» do máy t�
   Panel vẽ mỗi lần gọi thành thẻ «Nháp trả lời» có «Đưa vào ô soạn tin»; nội dung lấy từ chính tool call, tunelo gửi nguyên văn (không cắt
   ở 2.000 ký tự như input khác). Lời dặn đầu phiên trên máy có tool bảo AI luôn gọi tool, chưa gọi thì chưa có nháp.
 - **Chữ thường chỉ đưa được khi có khối nháp.** Câu trả lời chữ chỉ còn nút «Đưa vào ô soạn tin» khi nó có khối trích dẫn `> `: máy cũ và
-  phiên mở trước khi máy cập nhật vẫn dùng được, còn câu trả lời không có nháp thì không có nút.
+  phiên mở trước khi máy cập nhật vẫn dùng được, còn câu trả lời không có nháp, hay chỉ chép lại nháp đã có thẻ, thì không có nút.
 - **Panel đọc hồ sơ người qua tool.** `chat_get_contact_profiles {chat_id}` (Chat server, `chat:read`) trả hồ sơ của người trong chat: mọi
   phần chủ viết, phần tóm tắt AI chỉ khi luật đọc của phân tích cho phép (`accessForAI`), tên đã hiện; chat ẩn với AI bị từ chối như mọi tool.
 - **Bỏ chip phụ** của tin đang hỏi (Soạn trả lời, Tóm tắt, Dịch, Giải thích, Chạy/Lưu bằng Localman): người dùng tự hỏi bằng lời.

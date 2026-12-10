@@ -37,7 +37,7 @@ export function chatContext(chat: Pick<Chat, "id" | "externalApp">, title: strin
 		// tin» takes the quoted draft only (ai-plain-text.ts draftText).
 		...(draftTool
 			? [
-					"Khi soạn tin trả lời cho người dùng gửi, luôn gọi chat_draft_reply với đúng nội dung tin đó, mỗi nháp một lần gọi: panel chỉ đưa vào ô soạn tin được những nháp đã gọi tool này. Chưa gọi thì chưa có nháp, đừng nói là đã có. Trước khi soạn, đọc hồ sơ người trong chat bằng chat_get_contact_profiles.",
+					"Khi soạn tin trả lời cho người dùng gửi, luôn gọi chat_draft_reply với đúng nội dung tin đó, mỗi nháp một lần gọi: panel chỉ đưa vào ô soạn tin được những nháp đã gọi tool này. Chưa gọi thì chưa có nháp, đừng nói là đã có. Đã gọi rồi thì đừng chép lại nháp trong câu trả lời: panel đã hiện nó thành thẻ. Trước khi soạn, đọc hồ sơ người trong chat bằng chat_get_contact_profiles.",
 				]
 			: ["Khi soạn tin trả lời cho người dùng gửi, đặt đúng nội dung tin đó trong khối trích dẫn markdown (mỗi dòng bắt đầu bằng \"> \"), và không dùng khối trích dẫn cho việc khác."]),
 		"Tệp trong thư mục của phiên này gửi được vào hội thoại bằng chat_send_file, sau khi người dùng duyệt thẻ.",
