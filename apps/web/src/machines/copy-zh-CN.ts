@@ -764,6 +764,8 @@ export const zhCNMachines: MachinesCopy = {
 			browserTabGone: "此标签页已关闭或无法访问。请选择其他标签页或打开新标签页。",
 			browserInputRefused: "机器没有接受对页面的这个操作。请重试。",
 			browserTextTooLong: (max) => `文字太长。每次最多只能向页面输入 ${max} 个字符。`,
+			machineSshOff: "这台机器还不允许账号的其他机器通过 SSH 连接。请在该机器的终端中运行 tunelo config machine-ssh on。",
+			sshdMissing: "这台机器没有 SSH 服务器。请开启远程登录（macOS）、OpenSSH Server（Windows）或 openssh-server（Linux）后重试。",
 			takeoverGone: "这次浏览器接管已经结束。",
 			browserNotRunning: (ai) => `机器上的浏览器没有运行。${ai} 需要时会打开它。`,
 			updateUnavailable: "这个 tunelo 无法远程更新。请在电脑上运行 `tunelo update`。",

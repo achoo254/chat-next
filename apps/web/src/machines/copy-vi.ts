@@ -809,6 +809,8 @@ export const viMachines = {
 			browserTabGone: "Tab này đã đóng hoặc không với tới được nữa. Chọn tab khác hoặc mở tab mới.",
 			browserInputRefused: "Máy không nhận thao tác này trên trang. Thử lại.",
 			browserTextTooLong: (max: string) => `Đoạn chữ quá dài. Mỗi lần chỉ gõ được tối đa ${max} ký tự vào trang.`,
+			machineSshOff: "Máy này chưa cho máy khác của tài khoản SSH vào. Chạy tunelo config machine-ssh on trong terminal của máy đó.",
+			sshdMissing: "Máy này chưa có SSH server. Bật Remote Login (macOS), OpenSSH Server (Windows) hoặc openssh-server (Linux) rồi thử lại.",
 			takeoverGone: "Phiên điều khiển trình duyệt này đã kết thúc.",
 			browserNotRunning: (ai: string) => `Trình duyệt của máy chưa chạy. Nó mở khi ${ai} cần dùng.`,
 			updateUnavailable: "Bản tunelo trên máy này không tự cập nhật từ xa được. Chạy `tunelo update` trên máy.",

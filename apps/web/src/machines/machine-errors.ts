@@ -216,6 +216,10 @@ function reasonText(r: Reasons, observe: MachinesCopy["observe"], err: RemoteErr
 			return r.browserInputRefused;
 		case ErrorReason.BROWSER_TEXT_TOO_LONG:
 			return r.browserTextTooLong(s);
+		case ErrorReason.MACHINE_SSH_OFF:
+			return r.machineSshOff;
+		case ErrorReason.SSHD_MISSING:
+			return r.sshdMissing;
 		default:
 			return undefined;
 	}

@@ -769,6 +769,8 @@ export const enMachines: MachinesCopy = {
 			browserTabGone: "This tab is closed or can no longer be reached. Pick another tab or open a new one.",
 			browserInputRefused: "The machine did not take this action on the page. Try again.",
 			browserTextTooLong: (max) => `The text is too long. At most ${max} characters can be typed into the page at once.`,
+			machineSshOff: "This machine does not let the account's other machines SSH in. Run tunelo config machine-ssh on in a terminal on it.",
+			sshdMissing: "This machine has no SSH server. Turn on Remote Login (macOS), OpenSSH Server (Windows) or openssh-server (Linux), then try again.",
 			takeoverGone: "This browser takeover has ended.",
 			browserNotRunning: (ai) => `The machine's browser is not running. It opens when ${ai} needs it.`,
 			updateUnavailable: "This tunelo cannot update remotely. Run `tunelo update` on the machine.",
