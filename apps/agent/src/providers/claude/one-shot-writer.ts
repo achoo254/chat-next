@@ -58,10 +58,21 @@ function runOnce(bin: string, args: string[], req: WriteRequest): Promise<string
     child.on("close", (code) => {
       clearTimeout(timer);
       if (code === 0 && out.trim() !== "") return resolve(out.trim());
-      const last = err.trim().split("\n").pop() ?? "";
-      reject(new Error(last !== "" ? last : `claude exited with ${code ?? "a signal"}`));
+      reject(new Error(failureReason(err, code)));
     });
     child.stdin.on("error", () => undefined);
     child.stdin.end(req.prompt);
   });
+}
+
+/**
+ * Why a `claude -p` run failed: the last line of its stderr that is not a
+ * warning. Claude Code warns there about things that did not stop the run
+ * (a sign-in that ends soon), and such a line must not hide the real error.
+ */
+export function failureReason(stderr: string, code: number | null): string {
+  const lines = stderr.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+  const real = lines.filter((l) => !/^warning\b/i.test(l)).pop();
+  if (real !== undefined) return real;
+  return code === 0 ? "claude gave no answer" : `claude exited with ${code ?? "a signal"}`;
 }
