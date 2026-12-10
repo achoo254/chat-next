@@ -10,15 +10,8 @@ import (
 var (
 	// ErrChatNotFound: the owner is not (or no longer) in the chat.
 	ErrChatNotFound = errors.New("replyassist: chat not found")
-	// ErrNotTelegram: the chat is not synced with Telegram by the owner's
-	// own bridge account.
-	ErrNotTelegram = errors.New("replyassist: chat not synced with Telegram")
 	// ErrHidden: the owner hid the chat from AI.
 	ErrHidden = errors.New("replyassist: chat hidden from AI")
-	// ErrCapReached: the day's cap is spent.
-	ErrCapReached = errors.New("replyassist: daily cap reached")
-	// ErrRunNotFound: no open run of this machine and chat.
-	ErrRunNotFound = errors.New("replyassist: run not found")
 	// ErrContactNotFound: the user is no person of the owner's bridge
 	// accounts.
 	ErrContactNotFound = errors.New("replyassist: contact not found")
@@ -27,10 +20,6 @@ var (
 	// ErrProfileChanged: the profile is not the one the change was made
 	// from.
 	ErrProfileChanged = errors.New("replyassist: profile changed")
-	// ErrAnalysisNotFound: no such analysis of the owner.
-	ErrAnalysisNotFound = errors.New("replyassist: analysis not found")
-	// ErrOpenItemNotFound: no such open item of the owner.
-	ErrOpenItemNotFound = errors.New("replyassist: open item not found")
 )
 
 // invalidError is a request field out of its bounds.
@@ -46,15 +35,10 @@ var wire = []struct {
 	msg  string
 }{
 	{ErrChatNotFound, connect.CodeNotFound, "chat not found"},
-	{ErrNotTelegram, connect.CodePermissionDenied, "chat_not_telegram: only chats synced with Telegram by your own account are analysed"},
-	{ErrHidden, connect.CodePermissionDenied, "chat_hidden_from_ai: the owner hid this chat from AI; never analyse it"},
-	{ErrCapReached, connect.CodeResourceExhausted, "reply_cap_reached: the day's analyses are spent"},
-	{ErrRunNotFound, connect.CodeNotFound, "run_not_found: no open run of this machine for the chat; begin a new one"},
+	{ErrHidden, connect.CodePermissionDenied, "chat_hidden_from_ai: the owner hid this chat from AI; never read it"},
 	{ErrContactNotFound, connect.CodeNotFound, "contact_not_found: not a person of your Telegram or Zalo accounts"},
 	{ErrTooManyProfiles, connect.CodeResourceExhausted, "too_many_profiles: remove a profile first"},
 	{ErrProfileChanged, connect.CodeAborted, "profile_changed: the profile changed since it was read; read it again"},
-	{ErrAnalysisNotFound, connect.CodeNotFound, "analysis_not_found: analysis not found"},
-	{ErrOpenItemNotFound, connect.CodeNotFound, "open_item_not_found: open item not found"},
 }
 
 // ConnectError maps an error of this package to its Connect error; ok is

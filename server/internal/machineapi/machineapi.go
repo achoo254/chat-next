@@ -170,10 +170,6 @@ type Config struct {
 	// Inbox serves SetChatInboxLevel (inbox_level.go); nil answers it
 	// unimplemented and no machine is told to level chats.
 	Inbox InboxLeveler
-	// Replies serves BeginChatAnalysis, PutChatAnalysis and
-	// PutContactSuggestions (reply_analysis.go); nil answers them
-	// unimplemented.
-	Replies ReplyAnalyzer
 	// Metrics serves ListMetricsAnalysisJobs and PostMetricsAnalysis
 	// (metrics_analysis.go); nil (metric boards off) answers them
 	// failed_precondition metrics_disabled.

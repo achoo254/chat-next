@@ -109,8 +109,8 @@ import { machineNameOf } from "./memory-sync/memory-text.ts";
 import { ANALYSIS_ENV } from "./providers/claude/analysis-runner.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
 import { QuickWriter, groupOrigin } from "./quick-write/quick-write.ts";
-import type { ClaudeAccess } from "./reply-assistant/read-only-turn.ts";
-import { type ReplyAssistantParts, createReplyAssistant } from "./reply-assistant/reply-assistant-service.ts";
+import type { ClaudeAccess } from "./read-only/read-only-turn.ts";
+import { claudeSignedIn } from "./read-only/claude-signed-in.ts";
 import { claudeHomesIn, findClaude } from "./providers/claude/index.ts";
 import { CLAUDE_PROVIDER_ID } from "./providers/claude/accounts/paths.ts";
 import { type MemoryIndex, parseMemoryIndex } from "./core/chat-memory.ts";
@@ -222,8 +222,8 @@ export class Machine {
   private inboxPoster: InboxTriageDeps["submit"] | undefined;
   /** The composer's quick writes, through the MCP host (quick-write/quick-write.ts); absent without one (tests). */
   private readonly quickWriter: QuickWriter | undefined;
-  /** The reply assistant (reply-assistant/), through the MCP host; absent without one (tests). */
-  private readonly replyAssistant: ReplyAssistantParts | undefined;
+  /** Whether a Claude account is signed in, cached for the heartbeat. */
+  private readonly signedIn = claudeSignedIn(() => this.claudeAccess());
   /** The AI analyses of the owner's metric boards; undefined without tunelo's MCP. */
   readonly metricsAnalysis: MetricsAnalysis | undefined;
   /** The «Tình báo» bot's AI checks of news items this machine reads (intel-triage/). */
@@ -667,6 +667,8 @@ export class Machine {
             writer.write({ prompt, model: CLAUDE_TIER_MODEL.standard, timeoutMs: 5 * 60_000, env: ANALYSIS_ENV, ...(account ? { account } : {}), ...(signal ? { signal } : {}) }),
         };
       },
+      // Jev decides what holds on every machine (a fact of every repository, an AI rule), from the AI's proposal.
+      jevKey: () => this.advisorKeys.key(),
       dataDir,
       claudeHome: defaultClaudeHome(),
       log: this.log,
@@ -723,17 +725,6 @@ export class Machine {
           },
           { log: this.log },
         )
-      : undefined;
-    this.replyAssistant = mcp
-      ? createReplyAssistant({
-          mcp,
-          dataDir,
-          // The machine's own reads of Chat, as the inbox's.
-          chat: (tool, args) => (chatGroup ? this.chatRemote.call(chatGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "Chat's tools are unknown" }] })),
-          claude: () => this.claudeAccess(),
-          secret: () => this.config.get().machineSecret ?? "",
-          log: this.log,
-        })
       : undefined;
     this.metricsAnalysis = mcp
       ? new MetricsAnalysis({
@@ -1213,7 +1204,6 @@ export class Machine {
         chatInbox: this.chatInbox,
         chatAccess: { set: (input) => this.chatAccess.set(input), setChat: (chatId, input) => this.chatAccess.setChat(chatId, input), state: () => this.chatAccessState() },
         ...(this.quickWriter ? { quickWrite: this.quickWriter } : {}),
-        ...(this.replyAssistant ? { replyAssistant: this.replyAssistant.assistant } : {}),
         onPing: () => (this.lastPing = Date.now()),
       },
     );
@@ -1263,15 +1253,14 @@ export class Machine {
   }
 
   /**
-   * The machine can run reply analyses now: it has the MCP host and a Claude
-   * account is signed in. The heartbeat sends it as its work_credentials
-   * flag, which older webs still filter machines on.
+   * A Claude account is signed in on the machine. The heartbeat sends it as
+   * its work_credentials flag, which older webs still filter machines on.
    */
-  canAnalyze(): Promise<boolean> {
-    return this.replyAssistant?.canAnalyze() ?? Promise.resolve(false);
+  claudeSignedIn(): Promise<boolean> {
+    return this.signedIn();
   }
 
-  /** Claude and its account picked on the machine, for a reply analysis; undefined when it is not installed or nobody is signed in. */
+  /** Claude and its account picked on the machine, for a read-only AI turn; undefined when it is not installed or nobody is signed in. */
   private async claudeAccess(): Promise<ClaudeAccess | undefined> {
     const provider = this.providerById(CLAUDE_PROVIDER_ID);
     if (!provider) return undefined;

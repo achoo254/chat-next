@@ -124,10 +124,6 @@ export const enReply: ReplyCopy = {
 		},
 	},
 	assistant: {
-		defaults: "Defaults for Telegram chats",
-		trigger: "When to analyse",
-		model: "Model",
-		models: { auto: "Automatic", sonnet: "Always Sonnet", opus: "Prefer Opus" },
 		own: "Chats with their own instructions",
 		ownNone: "None yet. Set them in the chat's info › AI assistant.",
 		unnamed: "Conversation",
@@ -142,7 +138,6 @@ export const enReply: ReplyCopy = {
 		instructionsSecret: "The instructions hold something like a password, key or token. Remove it, then save again.",
 		saveInstructions: "Save instructions",
 		saved: "Saved",
-		reset: "Back to defaults",
 		open: "AI settings of this chat",
 		instructionsUnread: "The chat's instructions could not be loaded, so the question was not sent. Try again.",
 	},

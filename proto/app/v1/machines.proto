@@ -4,7 +4,6 @@ package app.v1;
 
 import "app/v1/chats.proto";
 import "app/v1/metrics.proto";
-import "app/v1/reply_assistant.proto";
 
 option go_package = "app.local/server/gen/app/v1;appv1";
 
@@ -148,35 +147,6 @@ service MachineAgentService {
   // unknown level or a probability outside 0 to 1, and resource_exhausted
   // "rate_limited" past the machine's budget.
   rpc SetChatInboxLevel(SetChatInboxLevelRequest) returns (SetChatInboxLevelResponse);
-  // Starts one reply analysis of a chat of the machine's owner (the owner
-  // opened it, or asked again): counts the run against the owner's daily
-  // caps and returns what the machine needs to run it. The machine reads
-  // the messages itself, with its own sign-in. Any machine of the owner may
-  // call (work credentials are no longer needed since tunelo 3.46.0). The
-  // chat must be one the owner is in, synced with Telegram by the owner's
-  // own bridge account and not hidden from AI. Fails with permission_denied
-  // "chat_not_telegram" or "chat_hidden_from_ai" for such a chat, not_found
-  // for a chat the owner is not in, resource_exhausted "reply_cap_reached"
-  // once the day's cap is spent, and "rate_limited" past the machine's
-  // budget.
-  rpc BeginChatAnalysis(BeginChatAnalysisRequest) returns (BeginChatAnalysisResponse);
-  // Stores the result of a run of BeginChatAnalysis and tells the owner's
-  // devices (UpdateChatAnalysis). A result is dropped (stored false) when a
-  // stored one read further, or read as far, was stored after this run
-  // began and is at least as deep, or when the owner cleared the history
-  // since the run began. A run asked again with no new message replaces
-  // the stored one. AI fields and open items are written only for people the owner
-  // keeps a profile of; the others, and findings out of their bounds, are
-  // dropped. The same chat rules as
-  // BeginChatAnalysis apply again. Fails with not_found "run_not_found" for
-  // a run that is not this machine's, already finished or older than 15
-  // minutes, and invalid_argument for a malformed result.
-  rpc PutChatAnalysis(PutChatAnalysisRequest) returns (PutChatAnalysisResponse);
-  // The roles a machine guessed for the candidates of
-  // ReplyAssistantService.ListContactCandidates. Guesses for people that
-  // are no candidate of the owner are dropped. Same machine rules as
-  // BeginChatAnalysis.
-  rpc PutContactSuggestions(PutContactSuggestionsRequest) returns (PutContactSuggestionsResponse);
   // The metric boards of the machine's owner the AI analyses (ADR 0036):
   // their cadence, when the owner asked for an analysis now, and the newest
   // analysis of each kind. Only the owner's chosen machine (as for the
@@ -419,8 +389,8 @@ message HeartbeatRequest {
   // Public keys (32 bytes each, at most 50) of the devices connected to the
   // machine now: their last_seen_at moves to now.
   repeated bytes connected_device_keys = 4;
-  // tunelo 3.46.0 and later: true when the machine can run reply analyses,
-  // so webs that still read MachineInfo.work_credentials list it. Before,
+  // tunelo 3.46.0 and later: true when a Claude account is signed in on the
+  // machine, so webs that still read MachineInfo.work_credentials list it. Before,
   // it meant a checked folder of work credentials. The server no longer
   // requires it.
   bool work_credentials = 5;
@@ -601,188 +571,6 @@ message SetChatInboxLevelResponse {
   bool applied = 1;
   // The level the chat has now (LATER for an unsure NOW).
   InboxLevel level = 2;
-}
-
-message BeginChatAnalysisRequest {
-  int64 chat_id = 1 [jstype = JS_NUMBER];
-  // "Phân tích kỹ": the owner asked for the strong model.
-  bool deep = 2;
-  // The machine knows name marks, people and closed_items. The server
-  // decides whether the run uses marks (BeginChatAnalysisResponse
-  // .name_marks).
-  bool name_marks = 3;
-  // The machine reads BeginChatAnalysisResponse.spans. Without it, it reads
-  // the 60 newest messages, and the server counts on that.
-  bool spans = 4;
-}
-
-// Messages one after another, as GetHistory pages them for the owner.
-message MessageSpan {
-  // The oldest and the newest seq: every message of the owner's history
-  // from one to the other, and no other, belongs to it.
-  int64 from_seq = 1 [jstype = JS_NUMBER];
-  int64 to_seq = 2 [jstype = JS_NUMBER];
-  // How many there are now (1 or more), to page them with.
-  int32 messages = 3;
-}
-
-// A person a run may name in what the owner reads. It allows nothing else:
-// profiles and open items are written as before.
-message AnalysisPerson {
-  int64 user_id = 1 [jstype = JS_NUMBER];
-  // The owner's own name for them, else the name of their account; never
-  // empty, up to 64 characters.
-  string name = 2;
-  // A member of the chat now.
-  bool in_chat = 3;
-}
-
-// An earlier draft of the owner and the message they sent from it.
-message VoiceExample {
-  string draft = 1;
-  string sent = 2;
-}
-
-message BeginChatAnalysisResponse {
-  // Names the run for PutChatAnalysis.
-  int64 run_id = 1 [jstype = JS_NUMBER];
-  // The newest message the stored analysis read (0 for none): what came
-  // after it is new.
-  int64 from_seq = 2 [jstype = JS_NUMBER];
-  // The chat's newest message now: analyse up to it and put it back as
-  // PutChatAnalysisRequest.through_seq.
-  int64 through_seq = 3 [jstype = JS_NUMBER];
-  // The messages that wait for an answer (as GetChatAnalysisResponse
-  // .pending_seqs) among those the run reads after from_seq, oldest
-  // first.
-  repeated int64 pending_seqs = 4 [jstype = JS_NUMBER];
-  // A one-to-one chat, and its other person.
-  bool private = 5;
-  int64 peer_user_id = 6 [jstype = JS_NUMBER];
-  // The profiles of the chat's people the owner keeps, and their open
-  // items, as GetChatAnalysis without what comes from chats hidden from
-  // AI: no AI fields an analysis of such a chat wrote, no open items of
-  // such a chat or of one the owner left.
-  repeated ContactProfile profiles = 7;
-  repeated OpenItem open_items = 8;
-  // Up to 10 recent drafts of the owner with what they sent, newest first,
-  // from Telegram chats the owner is in and did not hide from AI.
-  repeated VoiceExample voice_examples = 9;
-  // The chat's level in the owner's inbox.
-  InboxLevel inbox_level = 10;
-  // Run the strong model: deep was asked, the chat's model is OPUS, or it
-  // is AUTO and a person whose message waits is the owner's boss or the
-  // chat is at NOW; and the strong model's cap is not spent. The run is
-  // counted as such.
-  bool opus = 11;
-  // Runs left today after this one.
-  int32 runs_left = 12;
-  int32 opus_runs_left = 13;
-  // What the owner tells the AI about this chat (ChatAiSettings
-  // .instructions); "" for nothing.
-  string instructions = 14;
-  // With name_marks, the texts handed here mark a person as
-  // {{u:<user_id>:<name_marks_key>}}, and the result marks the people of
-  // `people` the same way, in the texts only the owner reads (asker.summary,
-  // intent, context, the text of facts and open items, repo_prompt.why and
-  // ai_summary). The server stores the marks and shows each as the person's
-  // name of now. A mark in a draft or in what is sent to a repository's AI
-  // refuses the result. Without it, texts are handed with the names in them
-  // and nothing is a mark. False from older servers, and unless the request
-  // set name_marks.
-  bool name_marks = 15;
-  // 16 hex digits, of this run only: anything that looks like a mark with
-  // another key, or none, is text. It is no secret, but is never stored in
-  // the result or logged.
-  string name_marks_key = 16;
-  // Who the run may name, when the request set name_marks: people of the
-  // chat and of the texts handed here, and those its recent messages
-  // clearly name.
-  repeated AnalysisPerson people = 17;
-  // Items of the profiles above closed in the last 30 days, newest first
-  // (at most 30), when the request set name_marks, under the same rules as
-  // open_items.
-  repeated OpenItem closed_items = 18;
-  // The messages to read, when the request set spans: all of them and no
-  // others, oldest span first (at most 2 spans and 400 messages). The 60
-  // newest, every one after from_seq with 20 before them, and what fits of
-  // those earlier runs left unread. people are of exactly these messages.
-  // Empty from older servers: read the 60 newest.
-  repeated MessageSpan spans = 19;
-  // Messages after unread_after_seq and before unread_before_seq are not all
-  // read by any analysis, this one included: they did not fit. 0 and 0 for
-  // none (and from older servers). The server keeps it with the result.
-  int64 unread_after_seq = 20 [jstype = JS_NUMBER];
-  int64 unread_before_seq = 21 [jstype = JS_NUMBER];
-  // The same before this run: up to from_seq, every other message was read
-  // by an earlier analysis (or came before the first one).
-  int64 was_unread_after_seq = 22 [jstype = JS_NUMBER];
-  int64 was_unread_before_seq = 23 [jstype = JS_NUMBER];
-  // Those of the messages read that were in that range and waited for an
-  // answer when they came, oldest first. They may have been answered since,
-  // and an analysis may have read some: the newest question is another one.
-  repeated int64 caught_up_seqs = 24 [jstype = JS_NUMBER];
-}
-
-// What an analysis learnt about a person the owner keeps a profile of.
-message ContactAIUpdate {
-  int64 user_id = 1 [jstype = JS_NUMBER];
-  // Up to 2000 characters; empty keeps the stored one.
-  string ai_summary = 2;
-  // At most 20 of up to 64 characters; empty keeps the stored ones.
-  repeated string ai_topics = 3;
-}
-
-// An open item an analysis found.
-message FoundOpenItem {
-  // The person (one the owner keeps a profile of).
-  int64 user_id = 1 [jstype = JS_NUMBER];
-  // 1 to 500 characters. An item of the person with the same text in the
-  // same chat that is open or was closed in the last 30 days is not added
-  // again, unless the new one is due at least a day later.
-  string text = 2;
-  OpenItemDirection direction = 3;
-  // Unix seconds before the year 2100; 0 without one.
-  int64 due_at = 4 [jstype = JS_NUMBER];
-}
-
-message PutChatAnalysisRequest {
-  int64 run_id = 1 [jstype = JS_NUMBER];
-  int64 chat_id = 2 [jstype = JS_NUMBER];
-  // The newest message read: at most the run's through_seq. Below the stored
-  // analysis's: the result is dropped.
-  int64 through_seq = 3 [jstype = JS_NUMBER];
-  // The model run: 1 to 64 characters of a-z, 0-9, ".", "_" and "-".
-  string model = 4;
-  // A JSON object of at most 64 KiB (ChatAnalysis.result_json), also once
-  // its name marks are stored.
-  string result_json = 5;
-  // 0 to one hour.
-  int32 duration_ms = 6;
-  // At most 50 each.
-  repeated ContactAIUpdate profile_updates = 7;
-  repeated FoundOpenItem open_items = 8;
-}
-
-message PutChatAnalysisResponse {
-  // False: a stored analysis read as far already; nothing changed.
-  bool stored = 1;
-  int64 analysis_id = 2 [jstype = JS_NUMBER];
-}
-
-message ContactSuggestion {
-  int64 user_id = 1 [jstype = JS_NUMBER];
-  ContactRole role = 2;
-}
-
-message PutContactSuggestionsRequest {
-  // At most 50.
-  repeated ContactSuggestion suggestions = 1;
-}
-
-message PutContactSuggestionsResponse {
-  // How many were kept.
-  int32 stored = 1;
 }
 
 message ListMetricsAnalysisJobsRequest {}

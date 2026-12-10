@@ -7,8 +7,7 @@
 // usage digests and plan usage warnings there (usage/ops-reports.ts), send
 // the levels Jev gave the owner's Telegram and Zalo chats
 // (chat-inbox/inbox-triage.ts), and remove the machine from the account
-// (`tunelo logout`). The reply assistant's calls are in
-// reply-assistant/reply-machine-api.ts.
+// (`tunelo logout`).
 import { arch, hostname, platform } from "node:os";
 import { type KeyPair, proveKeyPossession, toBase64Url } from "@achoo254/chat-remote-protocol";
 import type { TrustedDevice } from "./config.ts";

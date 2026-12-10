@@ -2,14 +2,17 @@ package replyassist
 
 import (
 	"context"
+	"fmt"
 	"testing"
+
+	appv1 "app.local/server/gen/app/v1"
 
 	"app.local/server/internal/namemarks"
 	"app.local/server/internal/peoplenames"
 	"app.local/server/internal/store"
 )
 
-// otherChat is the chat a run works on in these tests: none of the people
+// otherChat is the chat AI works on in these tests: none of the people
 // but mate is in it.
 const otherChat int64 = 1010
 
@@ -199,4 +202,22 @@ func TestNames(t *testing.T) {
 	if got := load(f.owner).Of(f.mate); got != namemarks.Deleted {
 		t.Errorf("a removed person is called %q", got)
 	}
+}
+
+// mark is the name mark of a person, as stored in an AI summary.
+func mark(id int64) string { return fmt.Sprintf("{{u:%d}}", id) }
+
+func (f *fixture) profile(userID int64) *appv1.ContactProfile {
+	f.t.Helper()
+	p, err := f.svc.UpsertContactProfile(context.Background(), f.owner, &appv1.UpsertContactProfileRequest{
+		UserId: userID, Role: appv1.ContactRole_CONTACT_ROLE_COLLEAGUE})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return p
+}
+
+func (f *fixture) hide(chatID int64, hidden bool) {
+	f.t.Helper()
+	f.exec(`UPDATE chat_members SET hidden_from_ai = $3 WHERE chat_id = $1 AND user_id = $2`, chatID, f.owner, hidden)
 }

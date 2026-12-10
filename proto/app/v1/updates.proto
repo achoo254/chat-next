@@ -240,14 +240,15 @@ message UpdateDialogInboxLevel {
   InboxLevel level = 2;
 }
 
-// A reply analysis of a chat was stored or removed
-// (ReplyAssistantService.GetChatAnalysis has the new state). A hint without
-// content, to the owner's sessions only.
+// The user's AI settings of a chat changed
+// (ReplyAssistantService.GetChatAiSettings has them). A hint without
+// content, to the owner's sessions only. Named for the reply analyses it
+// first told of, removed since (ADR 0046).
 message UpdateChatAnalysis {
   int64 chat_id = 1 [jstype = JS_NUMBER];
 }
 
-// A contact profile of the user, or its open items, changed or went away
+// A contact profile of the user changed or went away
 // (ReplyAssistantService.ListContactProfiles). A hint without content.
 message UpdateContactProfile {
   int64 user_id = 1 [jstype = JS_NUMBER];

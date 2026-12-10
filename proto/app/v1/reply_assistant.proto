@@ -7,32 +7,22 @@ option go_package = "app.local/server/gen/app/v1;appv1";
 // ID convention (ADR 0001): every int64 field marked [jstype = JS_NUMBER]
 // always holds a value < 2^53; the server asserts the bound when serializing.
 
-// The reply assistant and the profiles of the user's Telegram and Zalo
-// contacts (owner, 29/11/2026). When the user opens a Telegram chat that is
-// not hidden from AI, a machine of theirs (tunelo 3.46.0 or later)
-// reads it with its own sign-in (MachineAgentService.BeginChatAnalysis),
-// runs one read-only AI turn and stores the result here
-// (PutChatAnalysis): who asks, what they need, the context, facts with
-// their sources and two or three drafts. The AI never sends anything.
+// The profiles of the user's Telegram and Zalo contacts and the user's AI
+// instructions per chat (owner, 29/11/2026). Reply drafts are made in a
+// chat's AI panel on the user's machine (ADR 0046); the reply analyses,
+// open items, suggested contacts and their settings were removed then.
 //
 // Profiles ("Danh bạ" sections Telegram and Zalo) belong to the user and
 // are kept per user of a bridge account of theirs: nothing links a Telegram
 // person to a Zalo one. They are not the privacy contacts
 // (UsersService.AddContact) and change no audience. The AI part of a
-// profile (summary, topics) and open items are written only for people the
-// user put in the profiles, and only from Telegram chats.
+// profile (summary, topics) was written by the removed analyses and is
+// kept, editable by the user, for Telegram profiles only.
 //
 // Every change reaches the user's sessions as UpdateChatAnalysis or
 // UpdateContactProfile. Served under /rpc with the user's session like
 // every user service; every call is scoped to the caller.
 service ReplyAssistantService {
-  // The newest stored analysis of a chat, the profiles of its people that
-  // the user keeps, their open items, and whether something waits for an
-  // analysis (pending). Fails with not_found for a chat the caller is not
-  // in, permission_denied "chat_not_telegram" for a chat not synced with
-  // Telegram by the caller's own bridge account and "chat_hidden_from_ai"
-  // for a chat the caller hid from AI.
-  rpc GetChatAnalysis(GetChatAnalysisRequest) returns (GetChatAnalysisResponse);
   // The caller's profiles, newest change first (at most 500).
   rpc ListContactProfiles(ListContactProfilesRequest) returns (ListContactProfilesResponse);
   // Adds or changes the profile of a person of one of the caller's
@@ -41,29 +31,8 @@ service ReplyAssistantService {
   // "contact_not_found" for a user that is no such person;
   // resource_exhausted "too_many_profiles" past 500 profiles.
   rpc UpsertContactProfile(UpsertContactProfileRequest) returns (UpsertContactProfileResponse);
-  // Removes a profile with its open items. Succeeds when there is none.
+  // Removes a profile. Succeeds when there is none.
   rpc DeleteContactProfile(DeleteContactProfileRequest) returns (DeleteContactProfileResponse);
-  // Open items of the caller, oldest due first (at most 200).
-  rpc ListOpenItems(ListOpenItemsRequest) returns (ListOpenItemsResponse);
-  // Marks an open item done or dismissed, opens it again, or changes its
-  // text or due time. not_found for an item that is not the caller's.
-  rpc UpdateOpenItem(UpdateOpenItemRequest) returns (UpdateOpenItemResponse);
-  // Up to 20 people of the caller's Telegram and Zalo chats who wrote the
-  // most in the last 30 days and have no profile yet, with the role a
-  // machine guessed (PutContactSuggestions) when there is one.
-  rpc ListContactCandidates(ListContactCandidatesRequest) returns (ListContactCandidatesResponse);
-  // What the user did with a draft of an analysis: sent it as is, sent it
-  // after editing, or dropped it. One outcome per draft; a second call
-  // replaces it. not_found for an analysis that is not the caller's (or
-  // was replaced and removed); invalid_argument for bad fields.
-  rpc RecordDraftOutcome(RecordDraftOutcomeRequest) returns (RecordDraftOutcomeResponse);
-  // How the drafts of the last 7 days were used.
-  rpc GetReplyStats(GetReplyStatsRequest) returns (GetReplyStatsResponse);
-  // The caller's daily caps and today's runs (days in Asia/Saigon).
-  rpc GetReplySettings(GetReplySettingsRequest) returns (GetReplySettingsResponse);
-  // Changes the daily caps and the defaults of every chat. invalid_argument
-  // for daily_cap outside 1 to 500 or opus_cap outside 0 to daily_cap.
-  rpc SetReplySettings(SetReplySettingsRequest) returns (SetReplySettingsResponse);
   // The caller's AI settings of one of their chats, of any app, also while
   // it is hidden from AI. not_found when they are not in it.
   rpc GetChatAiSettings(GetChatAiSettingsRequest) returns (GetChatAiSettingsResponse);
@@ -71,32 +40,9 @@ service ReplyAssistantService {
   // caller gets UpdateChatAnalysis. not_found as above; invalid_argument
   // for instructions over 2000 characters.
   rpc SetChatAiSettings(SetChatAiSettingsRequest) returns (SetChatAiSettingsResponse);
-  // The caller's chats whose settings differ from the defaults, the last
-  // changed first (at most 200).
+  // The caller's chats with settings of their own, the last changed first
+  // (at most 200).
   rpc ListChatAiSettings(ListChatAiSettingsRequest) returns (ListChatAiSettingsResponse);
-}
-
-// When a chat's reply analysis runs.
-enum ReplyTrigger {
-  // Follows the default; in a request for the defaults, keeps the one set.
-  REPLY_TRIGGER_UNSPECIFIED = 0;
-  // Once something waits and the user opens the chat.
-  REPLY_TRIGGER_OPEN = 1;
-  // Only when the user asks.
-  REPLY_TRIGGER_MANUAL = 2;
-}
-
-// The model of a reply analysis. A deep run always asks for the strong one;
-// without a run of it left, the others use the standard one.
-enum ReplyModel {
-  // Follows the default; in a request for the defaults, keeps the one set.
-  REPLY_MODEL_UNSPECIFIED = 0;
-  // The strong model for the boss and chats at NOW, else the standard one.
-  REPLY_MODEL_AUTO = 1;
-  // The standard model.
-  REPLY_MODEL_SONNET = 2;
-  // The strong model.
-  REPLY_MODEL_OPUS = 3;
 }
 
 // The app a profile's person comes from.
@@ -116,32 +62,6 @@ enum ContactRole {
   CONTACT_ROLE_FAMILY = 4;
 }
 
-// Who owes the other an answer or a piece of work.
-enum OpenItemDirection {
-  OPEN_ITEM_DIRECTION_UNSPECIFIED = 0;
-  // The user owes it to the person.
-  OPEN_ITEM_DIRECTION_OWNER_OWES = 1;
-  // The person owes it to the user.
-  OPEN_ITEM_DIRECTION_THEY_OWE = 2;
-}
-
-enum OpenItemStatus {
-  OPEN_ITEM_STATUS_UNSPECIFIED = 0;
-  OPEN_ITEM_STATUS_OPEN = 1;
-  OPEN_ITEM_STATUS_DONE = 2;
-  OPEN_ITEM_STATUS_DISMISSED = 3;
-}
-
-enum DraftOutcome {
-  DRAFT_OUTCOME_UNSPECIFIED = 0;
-  // Sent without a change.
-  DRAFT_OUTCOME_SENT = 1;
-  // Sent after the user edited it.
-  DRAFT_OUTCOME_EDITED = 2;
-  // Dropped: a newer analysis replaced it, or the user threw it away.
-  DRAFT_OUTCOME_DISCARDED = 3;
-}
-
 // A person the user keeps a profile of.
 message ContactProfile {
   // The person's user in Chat (a user of the bridge account).
@@ -158,7 +78,7 @@ message ContactProfile {
   repeated string projects = 7;
   // Up to 2000 characters.
   string notes = 8;
-  // Telegram only, written by the analyses and editable by the user: the
+  // Telegram only, written by the removed analyses and editable by the user: the
   // relationship in a few sentences (up to 2000 characters) and the recent
   // topics (at most 20 of up to 64 characters).
   string ai_summary = 9;
@@ -167,118 +87,12 @@ message ContactProfile {
   int64 ai_updated_at = 11 [jstype = JS_NUMBER];
   int64 created_at = 12 [jstype = JS_NUMBER];
   int64 updated_at = 13 [jstype = JS_NUMBER];
-  // How many of the person's items are open.
-  int32 open_item_count = 14;
+  reserved 14;
+  reserved "open_item_count";
   // Changes with every write of the profile, also an analysis's; send it
   // back as UpsertContactProfileRequest.expected_revision. Unset from older
   // servers.
   optional int64 revision = 15 [jstype = JS_NUMBER];
-}
-
-// Something the user or the person still owes the other.
-message OpenItem {
-  int64 id = 1 [jstype = JS_NUMBER];
-  int64 profile_user_id = 2 [jstype = JS_NUMBER];
-  // The chat the item came from.
-  int64 chat_id = 3 [jstype = JS_NUMBER];
-  // Up to 500 characters.
-  string text = 4;
-  OpenItemDirection direction = 5;
-  // Unix seconds; 0 without a due time.
-  int64 due_at = 6 [jstype = JS_NUMBER];
-  OpenItemStatus status = 7;
-  // The analysis that found it; 0 when that analysis is gone.
-  int64 source_analysis_id = 8 [jstype = JS_NUMBER];
-  // When the overdue reminder went out; 0 before.
-  int64 reminded_at = 9 [jstype = JS_NUMBER];
-  int64 created_at = 10 [jstype = JS_NUMBER];
-  int64 updated_at = 11 [jstype = JS_NUMBER];
-  // When it was closed; 0 while open, for items closed before the server
-  // kept it, and from older servers.
-  int64 closed_at = 12 [jstype = JS_NUMBER];
-}
-
-// One stored analysis of a chat. The server keeps the 5 newest per chat.
-message ChatAnalysis {
-  int64 id = 1 [jstype = JS_NUMBER];
-  int64 chat_id = 2 [jstype = JS_NUMBER];
-  // The newest message the analysis read.
-  int64 through_seq = 3 [jstype = JS_NUMBER];
-  // "Phân tích kỹ" was asked for.
-  bool deep = 4;
-  // The model the machine ran, such as "sonnet" or "opus".
-  string model = 5;
-  // The machine that ran it (it may have been removed since).
-  int64 machine_id = 6 [jstype = JS_NUMBER];
-  // The result as the machine wrote it: a JSON object of at most 64 KiB
-  // whose shape the machine and the clients share (asker, intent, context,
-  // facts, drafts). The server checks only that it is an object.
-  string result_json = 7;
-  int32 duration_ms = 8;
-  int64 created_at = 9 [jstype = JS_NUMBER];
-}
-
-// Messages of the user's history the analyses have not all read: more came
-// than one run reads, and it read the newest. Where several runs left some,
-// what was read between them counts too. The next runs read on as they have
-// room; it makes no run by itself.
-message UnreadMessages {
-  // At most 1001: more than 1000.
-  int32 count = 1;
-  // Unix seconds of the oldest and the newest.
-  int64 first_date = 2 [jstype = JS_NUMBER];
-  int64 last_date = 3 [jstype = JS_NUMBER];
-}
-
-// A draft of an analysis the user sent.
-message SentDraft {
-  // 0 to 2.
-  int32 draft_index = 1;
-  // SENT or EDITED.
-  DraftOutcome outcome = 2;
-}
-
-message GetChatAnalysisRequest {
-  int64 chat_id = 1 [jstype = JS_NUMBER];
-}
-
-message GetChatAnalysisResponse {
-  // Unset when the chat has none.
-  ChatAnalysis analysis = 1;
-  // The profiles of the chat's people the user keeps: the other person of
-  // a private chat, the members of a group (at most 50).
-  repeated ContactProfile profiles = 2;
-  // The open items of those people (at most 50, oldest due first).
-  repeated OpenItem open_items = 3;
-  // Something waits for an analysis: in a private chat a message of the
-  // other person after the newest analysis, in a group a message after it
-  // that mentions or answers the user.
-  bool pending = 4;
-  // The seqs of those messages, oldest first (at most 60, the newest ones).
-  repeated int64 pending_seqs = 5 [jstype = JS_NUMBER];
-  // Runs left today under the caps (Asia/Saigon days).
-  int32 runs_left = 6;
-  int32 opus_runs_left = 7;
-  // When this chat's analysis runs, by its own setting or the default:
-  // OPEN or MANUAL. UNSPECIFIED from older servers: OPEN.
-  ReplyTrigger trigger = 8;
-  // Who sent the newest of pending_seqs; 0 when nothing waits (and from
-  // older servers).
-  int64 newest_pending_from_id = 9 [jstype = JS_NUMBER];
-  // People of profiles whose ai_summary and ai_topics a run of this chat
-  // neither reads nor changes: they come from a chat the user hides from
-  // AI, or name a person AI may not be told of. Who that is, is not said.
-  // Empty from older servers.
-  repeated int64 withheld_summary_user_ids = 10 [jstype = JS_NUMBER];
-  // Unset when every message up to the analysis was read (and from older
-  // servers). None of them counts for pending.
-  UnreadMessages unread = 11;
-  // The user wrote in the chat after the newest message the analysis read.
-  // False without an analysis (and from older servers).
-  bool owner_wrote_since = 12;
-  // The drafts of the analysis the user sent, as is (SENT) or after an
-  // edit (EDITED), from any device. Empty from older servers.
-  repeated SentDraft sent_drafts = 13;
 }
 
 message ListContactProfilesRequest {
@@ -324,98 +138,13 @@ message DeleteContactProfileRequest {
 
 message DeleteContactProfileResponse {}
 
-message ListOpenItemsRequest {
-  // 0 for every person.
-  int64 profile_user_id = 1 [jstype = JS_NUMBER];
-  // Also the items done or dismissed in the last 30 days.
-  bool include_closed = 2;
-}
-
-message ListOpenItemsResponse {
-  repeated OpenItem items = 1;
-}
-
-message UpdateOpenItemRequest {
-  int64 id = 1 [jstype = JS_NUMBER];
-  // UNSPECIFIED keeps the status.
-  OpenItemStatus status = 2;
-  // Unset keeps the text; 1 to 500 characters.
-  optional string text = 3;
-  // Unset keeps the due time; 0 clears it (Unix seconds).
-  optional int64 due_at = 4 [jstype = JS_NUMBER];
-}
-
-message UpdateOpenItemResponse {
-  OpenItem item = 1;
-}
-
-message ListContactCandidatesRequest {}
-
-message ContactCandidate {
-  int64 user_id = 1 [jstype = JS_NUMBER];
-  ContactApp app = 2;
-  // The person's name in Chat.
-  string name = 3;
-  // Their messages in the user's chats of that app in the last 30 days.
-  int32 message_count = 4;
-  // The role a machine guessed; UNSPECIFIED when none did.
-  ContactRole suggested_role = 5;
-}
-
-message ListContactCandidatesResponse {
-  repeated ContactCandidate candidates = 1;
-}
-
-message RecordDraftOutcomeRequest {
-  int64 analysis_id = 1 [jstype = JS_NUMBER];
-  // 0 to 2.
-  int32 draft_index = 2;
-  DraftOutcome outcome = 3;
-  // SENT and EDITED: how much the user changed (edit distance over the
-  // draft's length, 0 to 1), and the message they sent in the analysed
-  // chat.
-  float edit_ratio = 4;
-  int64 sent_seq = 5 [jstype = JS_NUMBER];
-  // SENT and EDITED: the draft as offered, up to 4000 characters; kept with
-  // the sent message as an example of the user's voice for later analyses.
-  string draft_text = 6;
-}
-
-message RecordDraftOutcomeResponse {}
-
-message GetReplyStatsRequest {}
-
-message GetReplyStatsResponse {
-  int32 sent = 1;
-  // EDITED with an edit ratio of at most 0.3, and above it.
-  int32 edited_light = 2;
-  int32 edited_heavy = 3;
-  int32 discarded = 4;
-  // Analyses run in the same days.
-  int32 runs = 5;
-}
-
-message ReplySettings {
-  // Analyses a day, 1 to 500 (60 by default).
-  int32 daily_cap = 1;
-  // Of those, runs on the strong model, 0 to daily_cap (15 by default).
-  int32 opus_cap = 2;
-  // The defaults of one-to-one chats and of groups (both OPEN at first),
-  // and of the model (AUTO at first). Set in every answer; left UNSPECIFIED
-  // in a request, as older apps do, each keeps its value.
-  ReplyTrigger private_trigger = 3;
-  ReplyTrigger group_trigger = 4;
-  ReplyModel model = 5;
-}
-
 // The user's AI settings of one chat.
 message ChatAiSettings {
   int64 chat_id = 1 [jstype = JS_NUMBER];
-  // Reply analyses, so Telegram chats only; UNSPECIFIED follows the default.
-  ReplyTrigger trigger = 2;
-  ReplyModel model = 3;
-  // What the user tells the AI about this chat, for its reply analyses and
-  // its AI panel; up to 2000 characters. Never handed to an AI while the
+  reserved 2, 3;
+  reserved "trigger", "model";
+  // What the user tells the AI about this chat, for its AI panel; up to
+  // 2000 characters. Never handed to an AI while the
   // chat is hidden from AI.
   string instructions = 4;
 }
@@ -440,20 +169,4 @@ message ListChatAiSettingsRequest {}
 
 message ListChatAiSettingsResponse {
   repeated ChatAiSettings settings = 1;
-}
-
-message GetReplySettingsRequest {}
-
-message GetReplySettingsResponse {
-  ReplySettings settings = 1;
-  int32 runs_today = 2;
-  int32 opus_runs_today = 3;
-}
-
-message SetReplySettingsRequest {
-  ReplySettings settings = 1;
-}
-
-message SetReplySettingsResponse {
-  ReplySettings settings = 1;
 }

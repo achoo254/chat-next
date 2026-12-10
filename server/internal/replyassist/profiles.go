@@ -16,8 +16,7 @@ import (
 const MaxProfiles = 500
 
 const profileColumns = `p.user_id, p.app, p.display_name, p.address_form, p.role, p.department, p.projects, p.notes,
-	p.ai_summary, p.ai_topics, p.ai_updated_at, p.created_at, p.updated_at, p.revision, p.incarnation, p.ai_name_marks, p.ai_name_refs,
-	(SELECT count(*) FROM contact_open_items o WHERE o.owner_id = p.owner_id AND o.profile_user_id = p.user_id AND o.status = 'open')`
+	p.ai_summary, p.ai_topics, p.ai_updated_at, p.created_at, p.updated_at, p.revision, p.incarnation, p.ai_name_marks, p.ai_name_refs`
 
 // storedProfile is a profile with what never leaves the server.
 type storedProfile struct {
@@ -36,7 +35,7 @@ func scanStored(row pgx.CollectableRow) (storedProfile, error) {
 	var aiAt *time.Time
 	var created, updated time.Time
 	if err := row.Scan(&p.UserId, &app, &p.DisplayName, &p.AddressForm, &role, &p.Department, &p.Projects, &p.Notes,
-		&p.AiSummary, &p.AiTopics, &aiAt, &created, &updated, &revision, &incarnation, &n.Marks, &n.Refs, &p.OpenItemCount); err != nil {
+		&p.AiSummary, &p.AiTopics, &aiAt, &created, &updated, &revision, &incarnation, &n.Marks, &n.Refs); err != nil {
 		return storedProfile{}, err
 	}
 	p.App, p.Role = reverse(appNames, app), reverse(roleNames, role)
@@ -61,7 +60,7 @@ func (s *Service) ListContactProfiles(ctx context.Context, owner int64, app appv
 		if err != nil {
 			return fmt.Errorf("replyassist: list profiles: %w", err)
 		}
-		if _, err := s.showNames(ctx, tx, owner, stored, nil, nil); err != nil {
+		if err := s.showNames(ctx, tx, owner, stored); err != nil {
 			return err
 		}
 		out = contactProfiles(stored)
@@ -200,8 +199,7 @@ func (s *Service) UpsertContactProfile(ctx context.Context, owner int64, m *appv
 			return fmt.Errorf("replyassist: read profile: %w", err)
 		}
 		out = stored.ContactProfile
-		_, err = s.showNames(ctx, tx, owner, []storedProfile{stored}, nil, nil)
-		return err
+		return s.showNames(ctx, tx, owner, []storedProfile{stored})
 	})
 	if err != nil {
 		return nil, err
@@ -210,23 +208,12 @@ func (s *Service) UpsertContactProfile(ctx context.Context, owner int64, m *appv
 	return out, nil
 }
 
-// DeleteContactProfile removes owner's profile of userID with its open
-// items; nothing when there is none. The name it set in the owner's Telegram
-// contacts stays. It does not take the owner's lock: it
-// may wait for an item whose reminder is being sent, and everything else of
-// the owner would wait with it. A result being stored locks the profile.
+// DeleteContactProfile removes owner's profile of userID; nothing when
+// there is none. The name it set in the owner's Telegram contacts stays.
 func (s *Service) DeleteContactProfile(ctx context.Context, owner, userID int64) error {
 	removed := false
-	err := s.retryDeadlock(ctx, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, owner, func(tx pgx.Tx) error {
 		removed = false
-		for _, sql := range []string{
-			`SELECT 1 FROM contact_profiles WHERE owner_id = $1 AND user_id = $2 FOR UPDATE`,
-			`SELECT 1 FROM contact_open_items WHERE owner_id = $1 AND profile_user_id = $2 ORDER BY id FOR UPDATE`,
-		} {
-			if _, err := tx.Exec(ctx, sql, owner, userID); err != nil {
-				return fmt.Errorf("replyassist: lock profile: %w", err)
-			}
-		}
 		tag, err := tx.Exec(ctx, `DELETE FROM contact_profiles WHERE owner_id = $1 AND user_id = $2`, owner, userID)
 		if err != nil {
 			return fmt.Errorf("replyassist: delete profile: %w", err)
@@ -272,11 +259,6 @@ func chatProfiles(ctx context.Context, q querier, owner, chatID int64) ([]stored
 		return nil, fmt.Errorf("replyassist: chat profiles: %w", err)
 	}
 	return profiles, nil
-}
-
-// profileItems lists the open items of profiles, oldest due first.
-func profileItems(ctx context.Context, q querier, owner int64, profiles []storedProfile, limit int) ([]storedItem, error) {
-	return listItems(ctx, q, `o.owner_id = $1 AND o.profile_user_id = ANY($2) AND o.status = 'open'`, byDue, limit, owner, userIDs(profiles))
 }
 
 // userIDs are the people of profiles.

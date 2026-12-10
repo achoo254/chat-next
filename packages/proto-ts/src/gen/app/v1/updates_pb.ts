@@ -853,9 +853,10 @@ export const UpdateDialogInboxLevelSchema: GenMessage<UpdateDialogInboxLevel> = 
   messageDesc(file_app_v1_updates, 20);
 
 /**
- * A reply analysis of a chat was stored or removed
- * (ReplyAssistantService.GetChatAnalysis has the new state). A hint without
- * content, to the owner's sessions only.
+ * The user's AI settings of a chat changed
+ * (ReplyAssistantService.GetChatAiSettings has them). A hint without
+ * content, to the owner's sessions only. Named for the reply analyses it
+ * first told of, removed since (ADR 0046).
  *
  * @generated from message app.v1.UpdateChatAnalysis
  */
@@ -874,7 +875,7 @@ export const UpdateChatAnalysisSchema: GenMessage<UpdateChatAnalysis> = /*@__PUR
   messageDesc(file_app_v1_updates, 21);
 
 /**
- * A contact profile of the user, or its open items, changed or went away
+ * A contact profile of the user changed or went away
  * (ReplyAssistantService.ListContactProfiles). A hint without content.
  *
  * @generated from message app.v1.UpdateContactProfile

@@ -55,97 +55,17 @@ func TestContactProfiles(t *testing.T) {
 	}
 }
 
-// An analysis writes AI fields and open items only for Telegram people the
-// owner keeps a profile of and who are in the chat; an item is not added
-// twice.
-func TestFindingsOnlyForProfiledPeople(t *testing.T) {
-	f := newFixture(t)
-	ctx := context.Background()
-	if _, err := f.svc.UpsertContactProfile(ctx, f.owner, &appv1.UpsertContactProfileRequest{
-		UserId: f.peer, Role: appv1.ContactRole_CONTACT_ROLE_COLLEAGUE}); err != nil {
-		t.Fatal(err)
-	}
-	f.post(groupChat, f.peer, "gửi báo cáo nhé", 0)
-	store := func(throughSeq int64) {
-		t.Helper()
-		b, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, ChatID: groupChat})
-		if err != nil {
-			t.Fatal(err)
-		}
-		out, err := f.svc.PutChatAnalysis(ctx, f.owner, PutResult{MachineID: 1, Request: &appv1.PutChatAnalysisRequest{
-			RunId: b.GetRunId(), ChatId: groupChat, ThroughSeq: throughSeq, Model: "opus", ResultJson: `{"asker":"peer"}`,
-			ProfileUpdates: []*appv1.ContactAIUpdate{
-				{UserId: f.peer, AiSummary: "Đồng nghiệp hỏi báo cáo", AiTopics: []string{"báo cáo"}},
-				{UserId: f.mate, AiSummary: "không có hồ sơ"},
-			},
-			OpenItems: []*appv1.FoundOpenItem{
-				{UserId: f.peer, Text: "Gửi báo cáo tuần", Direction: appv1.OpenItemDirection_OPEN_ITEM_DIRECTION_OWNER_OWES, DueAt: 1_900_000_000},
-				{UserId: f.mate, Text: "Không ghi", Direction: appv1.OpenItemDirection_OPEN_ITEM_DIRECTION_THEY_OWE},
-			},
-		}})
-		if err != nil || !out.GetStored() {
-			t.Fatalf("store: %v, %v", out, err)
-		}
-	}
-	store(1)
-	f.post(groupChat, f.peer, "nhắc lại", 0)
-	store(2)
-	got, err := f.svc.GetChatAnalysis(ctx, f.owner, groupChat)
-	if err != nil || len(got.GetProfiles()) != 1 || got.GetProfiles()[0].GetAiSummary() != "Đồng nghiệp hỏi báo cáo" ||
-		got.GetProfiles()[0].GetOpenItemCount() != 1 || len(got.GetOpenItems()) != 1 {
-		t.Fatalf("after two analyses: %v, %v", got, err)
-	}
-	if n := f.count(`SELECT count(*) FROM contact_open_items WHERE profile_user_id = $1`, f.mate); n != 0 {
-		t.Fatalf("%d items for a person without a profile", n)
-	}
-	item := got.GetOpenItems()[0]
-	done, err := f.svc.UpdateOpenItem(ctx, f.owner, &appv1.UpdateOpenItemRequest{Id: item.GetId(), Status: appv1.OpenItemStatus_OPEN_ITEM_STATUS_DONE})
-	if err != nil || done.GetStatus() != appv1.OpenItemStatus_OPEN_ITEM_STATUS_DONE || done.GetDueAt() != 1_900_000_000 {
-		t.Fatalf("mark done: %v, %v", done, err)
-	}
-	if _, err := f.svc.UpdateOpenItem(ctx, f.mate, &appv1.UpdateOpenItemRequest{Id: item.GetId()}); !errors.Is(err, ErrOpenItemNotFound) {
-		t.Fatalf("another user's item: %v", err)
-	}
-}
-
-// Hiding a chat from AI, leaving it and erasing the account forget what the
-// reply assistant kept.
+// Erasing the account forgets the owner's profiles.
 func TestDataLifecycle(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	analyse := func(chatID int64) {
-		t.Helper()
-		f.post(chatID, f.peer, "hỏi", 0)
-		b, err := f.svc.BeginChatAnalysis(ctx, f.owner, Begin{MachineID: 1, ChatID: chatID})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := f.svc.PutChatAnalysis(ctx, f.owner, PutResult{MachineID: 1, Request: &appv1.PutChatAnalysisRequest{
-			RunId: b.GetRunId(), ChatId: chatID, ThroughSeq: b.GetThroughSeq(), Model: "sonnet", ResultJson: `{}`}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	analyses := func(chatID int64) int {
-		return f.count(`SELECT count(*) FROM chat_reply_analyses WHERE owner_id = $1 AND chat_id = $2`, f.owner, chatID)
-	}
-	analyse(dmChat)
-	analyse(groupChat)
-	f.exec(`UPDATE chat_members SET hidden_from_ai = true WHERE chat_id = $1 AND user_id = $2`, dmChat, f.owner)
-	if analyses(dmChat) != 0 || analyses(groupChat) != 1 {
-		t.Fatalf("after hiding: %d, %d", analyses(dmChat), analyses(groupChat))
-	}
-	f.exec(`UPDATE chat_members SET left_at = now() WHERE chat_id = $1 AND user_id = $2`, groupChat, f.owner)
-	if analyses(groupChat) != 0 {
-		t.Fatal("analyses kept after leaving")
-	}
 	if _, err := f.svc.UpsertContactProfile(ctx, f.owner, &appv1.UpsertContactProfileRequest{
 		UserId: f.peer, Role: appv1.ContactRole_CONTACT_ROLE_COLLEAGUE}); err != nil {
 		t.Fatal(err)
 	}
 	f.exec(`UPDATE users SET deleted_at = now() WHERE id = $1`, f.owner)
-	if n := f.count(`SELECT count(*) FROM contact_profiles WHERE owner_id = $1`, f.owner) +
-		f.count(`SELECT count(*) FROM reply_analysis_runs WHERE owner_id = $1`, f.owner); n != 0 {
-		t.Fatalf("%d rows kept after erasing the account", n)
+	if n := f.count(`SELECT count(*) FROM contact_profiles WHERE owner_id = $1`, f.owner); n != 0 {
+		t.Fatalf("%d profiles kept after erasing the account", n)
 	}
 }
 

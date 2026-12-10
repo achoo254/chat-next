@@ -6,7 +6,7 @@
 import { create } from "@bufbuild/protobuf";
 import { EventKeys } from "@achoo254/chat-core";
 import { ChatType } from "@achoo254/chat-proto/chats";
-import { ChatAiSettingsSchema, ReplyTrigger } from "@achoo254/chat-proto/reply_assistant";
+import { ChatAiSettingsSchema } from "@achoo254/chat-proto/reply_assistant";
 import { ThreadState, type ThreadCreate, type ThreadSend, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -112,7 +112,7 @@ describe("a chat's own settings", () => {
 		const { chatId, reply, panel, events } = await openChat({ app: "zalo" });
 		await userEvent.click(within(panel).getByRole("button", { name: "Cài đặt AI của chat này" }));
 		const form = await screen.findByRole("group", { name: "Trợ lý AI" }, LONG);
-		// Reply analyses are Telegram's only; the instructions are any chat's.
+		// The instructions are any chat's, Zalo's too, with no other setting.
 		expect(within(form).queryByRole("combobox")).toBeNull();
 		const box = within(form).getByRole<HTMLTextAreaElement>("textbox", { name: "Lời dặn cho AI trong chat này" });
 		const save = within(form).getByRole<HTMLButtonElement>("button", { name: "Lưu lời dặn" });
@@ -192,9 +192,7 @@ describe("Settings › Trợ lý AI", () => {
 	it("lists the chats with instructions of their own, each a link to it", async () => {
 		const chat = setup("telegram");
 		const { machines } = await workMachine(device);
-		chat.reply.chatSettings.set(chat.chatId, create(ChatAiSettingsSchema, { chatId: BigInt(chat.chatId), trigger: ReplyTrigger.MANUAL, instructions: "x" }));
-		// Settings left only by the old analysis, with no instructions: nothing to list.
-		chat.reply.chatSettings.set(chat.chatId + 1000, create(ChatAiSettingsSchema, { chatId: BigInt(chat.chatId + 1000), trigger: ReplyTrigger.MANUAL }));
+		chat.reply.chatSettings.set(chat.chatId, create(ChatAiSettingsSchema, { chatId: BigInt(chat.chatId), instructions: "x" }));
 		renderReply(chat.fixture, machines, chat.reply, "/settings/assistant");
 		const row = await screen.findByRole("link", { name: /Có lời dặn/ }, LONG);
 		expect(row.getAttribute("href")).toBe(`/c/${chat.chatId}`);

@@ -3,7 +3,6 @@ package api_test
 import (
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -12,7 +11,6 @@ import (
 
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/internal/config"
-	"app.local/server/internal/replyassist"
 	"app.local/server/internal/replylock"
 	"connectrpc.com/connect"
 )
@@ -150,84 +148,6 @@ func TestErasingWaitsForTheReplyAssistant(t *testing.T) {
 	var left int
 	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM contact_profiles) + (SELECT count(*) FROM contact_open_items)
 		+ (SELECT count(*) FROM reply_analysis_runs) + (SELECT count(*) FROM reply_run_contexts)`).Scan(&left); err != nil || left != 0 {
-		t.Fatalf("%d rows left, %v", left, err)
-	}
-}
-
-// Erasing an account while one of its results is being stored: both finish
-// and nothing is left.
-func TestErasingWhileAResultIsStored(t *testing.T) {
-	e := newEnv(t)
-	an, binh := e.member(t, "annguyen"), e.member(t, "binhtran")
-	chatID := privateChat(t, an, binh)
-	ctx, pool := t.Context(), e.store.Pool()
-	if _, err := an.messages.SendMessage(ctx, connect.NewRequest(&appv1.SendMessageRequest{ChatId: chatID, Text: "xin chào", RandomId: 1})); err != nil {
-		t.Fatal(err)
-	}
-	for _, sql := range []string{
-		`WITH a AS (INSERT INTO external_accounts (owner_id, source, external_ref, secret) VALUES ($1, 'telegram', 'tg', '\x00') RETURNING id)
-			INSERT INTO external_chats (account_id, external_chat_id, chat_id) SELECT id, 'c', $3 FROM a WHERE $2::bigint > 0`,
-		`INSERT INTO contact_profiles (owner_id, user_id, app, role) SELECT $1, $2, 'telegram', 'colleague' WHERE $3::bigint > 0`,
-	} {
-		if _, err := pool.Exec(ctx, sql, an.userID, binh.userID, chatID); err != nil {
-			t.Fatal(err)
-		}
-	}
-	replies, err := replyassist.New(pool, "primary", e.app.Chat, slog.New(slog.DiscardHandler))
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := replies.BeginChatAnalysis(ctx, an.userID, replyassist.Begin{MachineID: 1, ChatID: chatID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	pin, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = pin.Rollback(ctx) }()
-	if _, err := pin.Exec(ctx, `SELECT 1 FROM contact_profiles FOR UPDATE`); err != nil {
-		t.Fatal(err)
-	}
-	waitBlocked := func(n int) {
-		t.Helper()
-		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-			var got int
-			if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
-				WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`).Scan(&got); err != nil {
-				t.Fatal(err)
-			}
-			if got >= n {
-				return
-			}
-		}
-		t.Fatalf("not %d sessions waiting", n)
-	}
-	stored, erased := make(chan error, 1), make(chan error, 1)
-	go func() {
-		_, err := replies.PutChatAnalysis(ctx, an.userID, replyassist.PutResult{MachineID: 1, Request: &appv1.PutChatAnalysisRequest{
-			RunId: b.GetRunId(), ChatId: chatID, ThroughSeq: b.GetThroughSeq(), Model: "sonnet", ResultJson: `{}`,
-			ProfileUpdates: []*appv1.ContactAIUpdate{{UserId: binh.userID, AiSummary: "AI"}},
-			OpenItems: []*appv1.FoundOpenItem{{UserId: binh.userID, Text: "việc",
-				Direction: appv1.OpenItemDirection_OPEN_ITEM_DIRECTION_OWNER_OWES}},
-		}})
-		stored <- err
-	}()
-	waitBlocked(1)
-	go func() { erased <- e.app.Privacy.Erase(ctx, an.userID) }()
-	waitBlocked(2)
-	if err := pin.Rollback(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := <-stored; err != nil {
-		t.Fatalf("the result: %v", err)
-	}
-	if err := <-erased; err != nil {
-		t.Fatalf("the erasure: %v", err)
-	}
-	var left int
-	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM contact_profiles) + (SELECT count(*) FROM contact_open_items)
-		+ (SELECT count(*) FROM chat_reply_analyses) + (SELECT count(*) FROM reply_run_contexts)`).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("%d rows left, %v", left, err)
 	}
 }

@@ -2,7 +2,7 @@
 // 30 s, while the machine is online, it asks the server for a job naming it
 // (the owner pressed «Nhờ AI đối chiếu» under a news item and this machine
 // reads that kind of news). A job runs as one read-only AI turn, the same
-// way as a metric board analysis (reply-assistant/read-only-turn.ts), with
+// way as a metric board analysis (read-only/read-only-turn.ts), with
 // tunelo's MCP limited to searching the owner's chats, and it may also read
 // files: Read, Grep and Glob in the folders the owner lets AI use, never a
 // closed or sensitive folder or a secret file, under the guard of a Chat
@@ -16,8 +16,8 @@ import { join } from "node:path";
 import { INTEL_TRIAGE_READ_ONLY_TOOLS, readOnlyExposedNames } from "../mcp/read-only-scope.ts";
 import type { TurnFiles } from "../providers/claude/files-turn.ts";
 import type { ReadOnlyRunner } from "../providers/read-only-runners.ts";
-import { type ClaudeAccess, type TurnTicket, runReadOnlyTurn } from "../reply-assistant/read-only-turn.ts";
-import { RunDeadline } from "../reply-assistant/run-deadline.ts";
+import { type ClaudeAccess, type TurnTicket, runReadOnlyTurn } from "../read-only/read-only-turn.ts";
+import { RunDeadline } from "../read-only/run-deadline.ts";
 import type { TriageJob } from "./intel-triage-machine-api.ts";
 import { triageAnswer, triagePrompt } from "./triage-prompt.ts";
 

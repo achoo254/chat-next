@@ -7,7 +7,7 @@ import (
 )
 
 // A chat's AI panel reads the profiles of the chat's members: what the owner
-// wrote always, the AI summary only while an analysis could read it, with
+// wrote always, the AI summary only while AI working on that chat may read it, with
 // the names shown and never a mark.
 func TestChatProfilesForAI(t *testing.T) {
 	ctx := context.Background()

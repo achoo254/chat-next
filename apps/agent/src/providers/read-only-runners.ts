@@ -7,7 +7,7 @@
 // claude/analysis-runner.ts); the caller takes the first one signed in,
 // never one by name.
 import { CLAUDE_TIER_MODEL, type ModelTier } from "../core/model-router.ts";
-import type { ClaudeAccess } from "../reply-assistant/read-only-turn.ts";
+import type { ClaudeAccess } from "../read-only/read-only-turn.ts";
 import { CLAUDE_PROVIDER_ID } from "./claude/accounts/paths.ts";
 import { type AnalysisAnswer, type AnalysisTurn, runAnalysisTurn } from "./claude/analysis-runner.ts";
 import { runFilesTurn } from "./claude/files-turn.ts";

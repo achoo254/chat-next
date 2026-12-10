@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"sync"
 	"testing"
-	"time"
 
 	"app.local/server/internal/store"
 	"app.local/server/internal/store/testdb"
@@ -62,7 +61,6 @@ type fixture struct {
 	st       *store.Store
 	svc      *Service
 	ann      *announcer
-	clock    time.Time
 	owner    int64
 	peer     int64
 	mate     int64
@@ -77,7 +75,7 @@ func newFixture(t *testing.T) *fixture {
 	if err := st.EnsureTenant(ctx, tenant, "hoandat.com", "hoandat.com"); err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{t: t, st: st, ann: &announcer{}, clock: time.Date(2026, 11, 29, 3, 0, 0, 0, time.UTC)}
+	f := &fixture{t: t, st: st, ann: &announcer{}}
 	user := func(sub, name string) int64 {
 		u, err := st.UpsertIdPUser(ctx, tenant, store.IdPProfile{Sub: sub, PreferredUsername: name, Name: name})
 		if err != nil {
@@ -91,7 +89,6 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc.now = func() time.Time { return f.clock }
 	f.svc = svc
 
 	tg := f.account(f.owner, "telegram", "tg-owner")

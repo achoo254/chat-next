@@ -33,9 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ReplyAssistantServiceGetChatAnalysisProcedure is the fully-qualified name of the
-	// ReplyAssistantService's GetChatAnalysis RPC.
-	ReplyAssistantServiceGetChatAnalysisProcedure = "/app.v1.ReplyAssistantService/GetChatAnalysis"
 	// ReplyAssistantServiceListContactProfilesProcedure is the fully-qualified name of the
 	// ReplyAssistantService's ListContactProfiles RPC.
 	ReplyAssistantServiceListContactProfilesProcedure = "/app.v1.ReplyAssistantService/ListContactProfiles"
@@ -45,27 +42,6 @@ const (
 	// ReplyAssistantServiceDeleteContactProfileProcedure is the fully-qualified name of the
 	// ReplyAssistantService's DeleteContactProfile RPC.
 	ReplyAssistantServiceDeleteContactProfileProcedure = "/app.v1.ReplyAssistantService/DeleteContactProfile"
-	// ReplyAssistantServiceListOpenItemsProcedure is the fully-qualified name of the
-	// ReplyAssistantService's ListOpenItems RPC.
-	ReplyAssistantServiceListOpenItemsProcedure = "/app.v1.ReplyAssistantService/ListOpenItems"
-	// ReplyAssistantServiceUpdateOpenItemProcedure is the fully-qualified name of the
-	// ReplyAssistantService's UpdateOpenItem RPC.
-	ReplyAssistantServiceUpdateOpenItemProcedure = "/app.v1.ReplyAssistantService/UpdateOpenItem"
-	// ReplyAssistantServiceListContactCandidatesProcedure is the fully-qualified name of the
-	// ReplyAssistantService's ListContactCandidates RPC.
-	ReplyAssistantServiceListContactCandidatesProcedure = "/app.v1.ReplyAssistantService/ListContactCandidates"
-	// ReplyAssistantServiceRecordDraftOutcomeProcedure is the fully-qualified name of the
-	// ReplyAssistantService's RecordDraftOutcome RPC.
-	ReplyAssistantServiceRecordDraftOutcomeProcedure = "/app.v1.ReplyAssistantService/RecordDraftOutcome"
-	// ReplyAssistantServiceGetReplyStatsProcedure is the fully-qualified name of the
-	// ReplyAssistantService's GetReplyStats RPC.
-	ReplyAssistantServiceGetReplyStatsProcedure = "/app.v1.ReplyAssistantService/GetReplyStats"
-	// ReplyAssistantServiceGetReplySettingsProcedure is the fully-qualified name of the
-	// ReplyAssistantService's GetReplySettings RPC.
-	ReplyAssistantServiceGetReplySettingsProcedure = "/app.v1.ReplyAssistantService/GetReplySettings"
-	// ReplyAssistantServiceSetReplySettingsProcedure is the fully-qualified name of the
-	// ReplyAssistantService's SetReplySettings RPC.
-	ReplyAssistantServiceSetReplySettingsProcedure = "/app.v1.ReplyAssistantService/SetReplySettings"
 	// ReplyAssistantServiceGetChatAiSettingsProcedure is the fully-qualified name of the
 	// ReplyAssistantService's GetChatAiSettings RPC.
 	ReplyAssistantServiceGetChatAiSettingsProcedure = "/app.v1.ReplyAssistantService/GetChatAiSettings"
@@ -79,13 +55,6 @@ const (
 
 // ReplyAssistantServiceClient is a client for the app.v1.ReplyAssistantService service.
 type ReplyAssistantServiceClient interface {
-	// The newest stored analysis of a chat, the profiles of its people that
-	// the user keeps, their open items, and whether something waits for an
-	// analysis (pending). Fails with not_found for a chat the caller is not
-	// in, permission_denied "chat_not_telegram" for a chat not synced with
-	// Telegram by the caller's own bridge account and "chat_hidden_from_ai"
-	// for a chat the caller hid from AI.
-	GetChatAnalysis(context.Context, *connect.Request[v1.GetChatAnalysisRequest]) (*connect.Response[v1.GetChatAnalysisResponse], error)
 	// The caller's profiles, newest change first (at most 500).
 	ListContactProfiles(context.Context, *connect.Request[v1.ListContactProfilesRequest]) (*connect.Response[v1.ListContactProfilesResponse], error)
 	// Adds or changes the profile of a person of one of the caller's
@@ -94,29 +63,8 @@ type ReplyAssistantServiceClient interface {
 	// "contact_not_found" for a user that is no such person;
 	// resource_exhausted "too_many_profiles" past 500 profiles.
 	UpsertContactProfile(context.Context, *connect.Request[v1.UpsertContactProfileRequest]) (*connect.Response[v1.UpsertContactProfileResponse], error)
-	// Removes a profile with its open items. Succeeds when there is none.
+	// Removes a profile. Succeeds when there is none.
 	DeleteContactProfile(context.Context, *connect.Request[v1.DeleteContactProfileRequest]) (*connect.Response[v1.DeleteContactProfileResponse], error)
-	// Open items of the caller, oldest due first (at most 200).
-	ListOpenItems(context.Context, *connect.Request[v1.ListOpenItemsRequest]) (*connect.Response[v1.ListOpenItemsResponse], error)
-	// Marks an open item done or dismissed, opens it again, or changes its
-	// text or due time. not_found for an item that is not the caller's.
-	UpdateOpenItem(context.Context, *connect.Request[v1.UpdateOpenItemRequest]) (*connect.Response[v1.UpdateOpenItemResponse], error)
-	// Up to 20 people of the caller's Telegram and Zalo chats who wrote the
-	// most in the last 30 days and have no profile yet, with the role a
-	// machine guessed (PutContactSuggestions) when there is one.
-	ListContactCandidates(context.Context, *connect.Request[v1.ListContactCandidatesRequest]) (*connect.Response[v1.ListContactCandidatesResponse], error)
-	// What the user did with a draft of an analysis: sent it as is, sent it
-	// after editing, or dropped it. One outcome per draft; a second call
-	// replaces it. not_found for an analysis that is not the caller's (or
-	// was replaced and removed); invalid_argument for bad fields.
-	RecordDraftOutcome(context.Context, *connect.Request[v1.RecordDraftOutcomeRequest]) (*connect.Response[v1.RecordDraftOutcomeResponse], error)
-	// How the drafts of the last 7 days were used.
-	GetReplyStats(context.Context, *connect.Request[v1.GetReplyStatsRequest]) (*connect.Response[v1.GetReplyStatsResponse], error)
-	// The caller's daily caps and today's runs (days in Asia/Saigon).
-	GetReplySettings(context.Context, *connect.Request[v1.GetReplySettingsRequest]) (*connect.Response[v1.GetReplySettingsResponse], error)
-	// Changes the daily caps and the defaults of every chat. invalid_argument
-	// for daily_cap outside 1 to 500 or opus_cap outside 0 to daily_cap.
-	SetReplySettings(context.Context, *connect.Request[v1.SetReplySettingsRequest]) (*connect.Response[v1.SetReplySettingsResponse], error)
 	// The caller's AI settings of one of their chats, of any app, also while
 	// it is hidden from AI. not_found when they are not in it.
 	GetChatAiSettings(context.Context, *connect.Request[v1.GetChatAiSettingsRequest]) (*connect.Response[v1.GetChatAiSettingsResponse], error)
@@ -124,8 +72,8 @@ type ReplyAssistantServiceClient interface {
 	// caller gets UpdateChatAnalysis. not_found as above; invalid_argument
 	// for instructions over 2000 characters.
 	SetChatAiSettings(context.Context, *connect.Request[v1.SetChatAiSettingsRequest]) (*connect.Response[v1.SetChatAiSettingsResponse], error)
-	// The caller's chats whose settings differ from the defaults, the last
-	// changed first (at most 200).
+	// The caller's chats with settings of their own, the last changed first
+	// (at most 200).
 	ListChatAiSettings(context.Context, *connect.Request[v1.ListChatAiSettingsRequest]) (*connect.Response[v1.ListChatAiSettingsResponse], error)
 }
 
@@ -140,12 +88,6 @@ func NewReplyAssistantServiceClient(httpClient connect.HTTPClient, baseURL strin
 	baseURL = strings.TrimRight(baseURL, "/")
 	replyAssistantServiceMethods := v1.File_app_v1_reply_assistant_proto.Services().ByName("ReplyAssistantService").Methods()
 	return &replyAssistantServiceClient{
-		getChatAnalysis: connect.NewClient[v1.GetChatAnalysisRequest, v1.GetChatAnalysisResponse](
-			httpClient,
-			baseURL+ReplyAssistantServiceGetChatAnalysisProcedure,
-			connect.WithSchema(replyAssistantServiceMethods.ByName("GetChatAnalysis")),
-			connect.WithClientOptions(opts...),
-		),
 		listContactProfiles: connect.NewClient[v1.ListContactProfilesRequest, v1.ListContactProfilesResponse](
 			httpClient,
 			baseURL+ReplyAssistantServiceListContactProfilesProcedure,
@@ -162,48 +104,6 @@ func NewReplyAssistantServiceClient(httpClient connect.HTTPClient, baseURL strin
 			httpClient,
 			baseURL+ReplyAssistantServiceDeleteContactProfileProcedure,
 			connect.WithSchema(replyAssistantServiceMethods.ByName("DeleteContactProfile")),
-			connect.WithClientOptions(opts...),
-		),
-		listOpenItems: connect.NewClient[v1.ListOpenItemsRequest, v1.ListOpenItemsResponse](
-			httpClient,
-			baseURL+ReplyAssistantServiceListOpenItemsProcedure,
-			connect.WithSchema(replyAssistantServiceMethods.ByName("ListOpenItems")),
-			connect.WithClientOptions(opts...),
-		),
-		updateOpenItem: connect.NewClient[v1.UpdateOpenItemRequest, v1.UpdateOpenItemResponse](
-			httpClient,
-			baseURL+ReplyAssistantServiceUpdateOpenItemProcedure,
-			connect.WithSchema(replyAssistantServiceMethods.ByName("UpdateOpenItem")),
-			connect.WithClientOptions(opts...),
-		),
-		listContactCandidates: connect.NewClient[v1.ListContactCandidatesRequest, v1.ListContactCandidatesResponse](
-			httpClient,
-			baseURL+ReplyAssistantServiceListContactCandidatesProcedure,
-			connect.WithSchema(replyAssistantServiceMethods.ByName("ListContactCandidates")),
-			connect.WithClientOptions(opts...),
-		),
-		recordDraftOutcome: connect.NewClient[v1.RecordDraftOutcomeRequest, v1.RecordDraftOutcomeResponse](
-			httpClient,
-			baseURL+ReplyAssistantServiceRecordDraftOutcomeProcedure,
-			connect.WithSchema(replyAssistantServiceMethods.ByName("RecordDraftOutcome")),
-			connect.WithClientOptions(opts...),
-		),
-		getReplyStats: connect.NewClient[v1.GetReplyStatsRequest, v1.GetReplyStatsResponse](
-			httpClient,
-			baseURL+ReplyAssistantServiceGetReplyStatsProcedure,
-			connect.WithSchema(replyAssistantServiceMethods.ByName("GetReplyStats")),
-			connect.WithClientOptions(opts...),
-		),
-		getReplySettings: connect.NewClient[v1.GetReplySettingsRequest, v1.GetReplySettingsResponse](
-			httpClient,
-			baseURL+ReplyAssistantServiceGetReplySettingsProcedure,
-			connect.WithSchema(replyAssistantServiceMethods.ByName("GetReplySettings")),
-			connect.WithClientOptions(opts...),
-		),
-		setReplySettings: connect.NewClient[v1.SetReplySettingsRequest, v1.SetReplySettingsResponse](
-			httpClient,
-			baseURL+ReplyAssistantServiceSetReplySettingsProcedure,
-			connect.WithSchema(replyAssistantServiceMethods.ByName("SetReplySettings")),
 			connect.WithClientOptions(opts...),
 		),
 		getChatAiSettings: connect.NewClient[v1.GetChatAiSettingsRequest, v1.GetChatAiSettingsResponse](
@@ -229,25 +129,12 @@ func NewReplyAssistantServiceClient(httpClient connect.HTTPClient, baseURL strin
 
 // replyAssistantServiceClient implements ReplyAssistantServiceClient.
 type replyAssistantServiceClient struct {
-	getChatAnalysis       *connect.Client[v1.GetChatAnalysisRequest, v1.GetChatAnalysisResponse]
-	listContactProfiles   *connect.Client[v1.ListContactProfilesRequest, v1.ListContactProfilesResponse]
-	upsertContactProfile  *connect.Client[v1.UpsertContactProfileRequest, v1.UpsertContactProfileResponse]
-	deleteContactProfile  *connect.Client[v1.DeleteContactProfileRequest, v1.DeleteContactProfileResponse]
-	listOpenItems         *connect.Client[v1.ListOpenItemsRequest, v1.ListOpenItemsResponse]
-	updateOpenItem        *connect.Client[v1.UpdateOpenItemRequest, v1.UpdateOpenItemResponse]
-	listContactCandidates *connect.Client[v1.ListContactCandidatesRequest, v1.ListContactCandidatesResponse]
-	recordDraftOutcome    *connect.Client[v1.RecordDraftOutcomeRequest, v1.RecordDraftOutcomeResponse]
-	getReplyStats         *connect.Client[v1.GetReplyStatsRequest, v1.GetReplyStatsResponse]
-	getReplySettings      *connect.Client[v1.GetReplySettingsRequest, v1.GetReplySettingsResponse]
-	setReplySettings      *connect.Client[v1.SetReplySettingsRequest, v1.SetReplySettingsResponse]
-	getChatAiSettings     *connect.Client[v1.GetChatAiSettingsRequest, v1.GetChatAiSettingsResponse]
-	setChatAiSettings     *connect.Client[v1.SetChatAiSettingsRequest, v1.SetChatAiSettingsResponse]
-	listChatAiSettings    *connect.Client[v1.ListChatAiSettingsRequest, v1.ListChatAiSettingsResponse]
-}
-
-// GetChatAnalysis calls app.v1.ReplyAssistantService.GetChatAnalysis.
-func (c *replyAssistantServiceClient) GetChatAnalysis(ctx context.Context, req *connect.Request[v1.GetChatAnalysisRequest]) (*connect.Response[v1.GetChatAnalysisResponse], error) {
-	return c.getChatAnalysis.CallUnary(ctx, req)
+	listContactProfiles  *connect.Client[v1.ListContactProfilesRequest, v1.ListContactProfilesResponse]
+	upsertContactProfile *connect.Client[v1.UpsertContactProfileRequest, v1.UpsertContactProfileResponse]
+	deleteContactProfile *connect.Client[v1.DeleteContactProfileRequest, v1.DeleteContactProfileResponse]
+	getChatAiSettings    *connect.Client[v1.GetChatAiSettingsRequest, v1.GetChatAiSettingsResponse]
+	setChatAiSettings    *connect.Client[v1.SetChatAiSettingsRequest, v1.SetChatAiSettingsResponse]
+	listChatAiSettings   *connect.Client[v1.ListChatAiSettingsRequest, v1.ListChatAiSettingsResponse]
 }
 
 // ListContactProfiles calls app.v1.ReplyAssistantService.ListContactProfiles.
@@ -263,41 +150,6 @@ func (c *replyAssistantServiceClient) UpsertContactProfile(ctx context.Context, 
 // DeleteContactProfile calls app.v1.ReplyAssistantService.DeleteContactProfile.
 func (c *replyAssistantServiceClient) DeleteContactProfile(ctx context.Context, req *connect.Request[v1.DeleteContactProfileRequest]) (*connect.Response[v1.DeleteContactProfileResponse], error) {
 	return c.deleteContactProfile.CallUnary(ctx, req)
-}
-
-// ListOpenItems calls app.v1.ReplyAssistantService.ListOpenItems.
-func (c *replyAssistantServiceClient) ListOpenItems(ctx context.Context, req *connect.Request[v1.ListOpenItemsRequest]) (*connect.Response[v1.ListOpenItemsResponse], error) {
-	return c.listOpenItems.CallUnary(ctx, req)
-}
-
-// UpdateOpenItem calls app.v1.ReplyAssistantService.UpdateOpenItem.
-func (c *replyAssistantServiceClient) UpdateOpenItem(ctx context.Context, req *connect.Request[v1.UpdateOpenItemRequest]) (*connect.Response[v1.UpdateOpenItemResponse], error) {
-	return c.updateOpenItem.CallUnary(ctx, req)
-}
-
-// ListContactCandidates calls app.v1.ReplyAssistantService.ListContactCandidates.
-func (c *replyAssistantServiceClient) ListContactCandidates(ctx context.Context, req *connect.Request[v1.ListContactCandidatesRequest]) (*connect.Response[v1.ListContactCandidatesResponse], error) {
-	return c.listContactCandidates.CallUnary(ctx, req)
-}
-
-// RecordDraftOutcome calls app.v1.ReplyAssistantService.RecordDraftOutcome.
-func (c *replyAssistantServiceClient) RecordDraftOutcome(ctx context.Context, req *connect.Request[v1.RecordDraftOutcomeRequest]) (*connect.Response[v1.RecordDraftOutcomeResponse], error) {
-	return c.recordDraftOutcome.CallUnary(ctx, req)
-}
-
-// GetReplyStats calls app.v1.ReplyAssistantService.GetReplyStats.
-func (c *replyAssistantServiceClient) GetReplyStats(ctx context.Context, req *connect.Request[v1.GetReplyStatsRequest]) (*connect.Response[v1.GetReplyStatsResponse], error) {
-	return c.getReplyStats.CallUnary(ctx, req)
-}
-
-// GetReplySettings calls app.v1.ReplyAssistantService.GetReplySettings.
-func (c *replyAssistantServiceClient) GetReplySettings(ctx context.Context, req *connect.Request[v1.GetReplySettingsRequest]) (*connect.Response[v1.GetReplySettingsResponse], error) {
-	return c.getReplySettings.CallUnary(ctx, req)
-}
-
-// SetReplySettings calls app.v1.ReplyAssistantService.SetReplySettings.
-func (c *replyAssistantServiceClient) SetReplySettings(ctx context.Context, req *connect.Request[v1.SetReplySettingsRequest]) (*connect.Response[v1.SetReplySettingsResponse], error) {
-	return c.setReplySettings.CallUnary(ctx, req)
 }
 
 // GetChatAiSettings calls app.v1.ReplyAssistantService.GetChatAiSettings.
@@ -317,13 +169,6 @@ func (c *replyAssistantServiceClient) ListChatAiSettings(ctx context.Context, re
 
 // ReplyAssistantServiceHandler is an implementation of the app.v1.ReplyAssistantService service.
 type ReplyAssistantServiceHandler interface {
-	// The newest stored analysis of a chat, the profiles of its people that
-	// the user keeps, their open items, and whether something waits for an
-	// analysis (pending). Fails with not_found for a chat the caller is not
-	// in, permission_denied "chat_not_telegram" for a chat not synced with
-	// Telegram by the caller's own bridge account and "chat_hidden_from_ai"
-	// for a chat the caller hid from AI.
-	GetChatAnalysis(context.Context, *connect.Request[v1.GetChatAnalysisRequest]) (*connect.Response[v1.GetChatAnalysisResponse], error)
 	// The caller's profiles, newest change first (at most 500).
 	ListContactProfiles(context.Context, *connect.Request[v1.ListContactProfilesRequest]) (*connect.Response[v1.ListContactProfilesResponse], error)
 	// Adds or changes the profile of a person of one of the caller's
@@ -332,29 +177,8 @@ type ReplyAssistantServiceHandler interface {
 	// "contact_not_found" for a user that is no such person;
 	// resource_exhausted "too_many_profiles" past 500 profiles.
 	UpsertContactProfile(context.Context, *connect.Request[v1.UpsertContactProfileRequest]) (*connect.Response[v1.UpsertContactProfileResponse], error)
-	// Removes a profile with its open items. Succeeds when there is none.
+	// Removes a profile. Succeeds when there is none.
 	DeleteContactProfile(context.Context, *connect.Request[v1.DeleteContactProfileRequest]) (*connect.Response[v1.DeleteContactProfileResponse], error)
-	// Open items of the caller, oldest due first (at most 200).
-	ListOpenItems(context.Context, *connect.Request[v1.ListOpenItemsRequest]) (*connect.Response[v1.ListOpenItemsResponse], error)
-	// Marks an open item done or dismissed, opens it again, or changes its
-	// text or due time. not_found for an item that is not the caller's.
-	UpdateOpenItem(context.Context, *connect.Request[v1.UpdateOpenItemRequest]) (*connect.Response[v1.UpdateOpenItemResponse], error)
-	// Up to 20 people of the caller's Telegram and Zalo chats who wrote the
-	// most in the last 30 days and have no profile yet, with the role a
-	// machine guessed (PutContactSuggestions) when there is one.
-	ListContactCandidates(context.Context, *connect.Request[v1.ListContactCandidatesRequest]) (*connect.Response[v1.ListContactCandidatesResponse], error)
-	// What the user did with a draft of an analysis: sent it as is, sent it
-	// after editing, or dropped it. One outcome per draft; a second call
-	// replaces it. not_found for an analysis that is not the caller's (or
-	// was replaced and removed); invalid_argument for bad fields.
-	RecordDraftOutcome(context.Context, *connect.Request[v1.RecordDraftOutcomeRequest]) (*connect.Response[v1.RecordDraftOutcomeResponse], error)
-	// How the drafts of the last 7 days were used.
-	GetReplyStats(context.Context, *connect.Request[v1.GetReplyStatsRequest]) (*connect.Response[v1.GetReplyStatsResponse], error)
-	// The caller's daily caps and today's runs (days in Asia/Saigon).
-	GetReplySettings(context.Context, *connect.Request[v1.GetReplySettingsRequest]) (*connect.Response[v1.GetReplySettingsResponse], error)
-	// Changes the daily caps and the defaults of every chat. invalid_argument
-	// for daily_cap outside 1 to 500 or opus_cap outside 0 to daily_cap.
-	SetReplySettings(context.Context, *connect.Request[v1.SetReplySettingsRequest]) (*connect.Response[v1.SetReplySettingsResponse], error)
 	// The caller's AI settings of one of their chats, of any app, also while
 	// it is hidden from AI. not_found when they are not in it.
 	GetChatAiSettings(context.Context, *connect.Request[v1.GetChatAiSettingsRequest]) (*connect.Response[v1.GetChatAiSettingsResponse], error)
@@ -362,8 +186,8 @@ type ReplyAssistantServiceHandler interface {
 	// caller gets UpdateChatAnalysis. not_found as above; invalid_argument
 	// for instructions over 2000 characters.
 	SetChatAiSettings(context.Context, *connect.Request[v1.SetChatAiSettingsRequest]) (*connect.Response[v1.SetChatAiSettingsResponse], error)
-	// The caller's chats whose settings differ from the defaults, the last
-	// changed first (at most 200).
+	// The caller's chats with settings of their own, the last changed first
+	// (at most 200).
 	ListChatAiSettings(context.Context, *connect.Request[v1.ListChatAiSettingsRequest]) (*connect.Response[v1.ListChatAiSettingsResponse], error)
 }
 
@@ -374,12 +198,6 @@ type ReplyAssistantServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewReplyAssistantServiceHandler(svc ReplyAssistantServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	replyAssistantServiceMethods := v1.File_app_v1_reply_assistant_proto.Services().ByName("ReplyAssistantService").Methods()
-	replyAssistantServiceGetChatAnalysisHandler := connect.NewUnaryHandler(
-		ReplyAssistantServiceGetChatAnalysisProcedure,
-		svc.GetChatAnalysis,
-		connect.WithSchema(replyAssistantServiceMethods.ByName("GetChatAnalysis")),
-		connect.WithHandlerOptions(opts...),
-	)
 	replyAssistantServiceListContactProfilesHandler := connect.NewUnaryHandler(
 		ReplyAssistantServiceListContactProfilesProcedure,
 		svc.ListContactProfiles,
@@ -396,48 +214,6 @@ func NewReplyAssistantServiceHandler(svc ReplyAssistantServiceHandler, opts ...c
 		ReplyAssistantServiceDeleteContactProfileProcedure,
 		svc.DeleteContactProfile,
 		connect.WithSchema(replyAssistantServiceMethods.ByName("DeleteContactProfile")),
-		connect.WithHandlerOptions(opts...),
-	)
-	replyAssistantServiceListOpenItemsHandler := connect.NewUnaryHandler(
-		ReplyAssistantServiceListOpenItemsProcedure,
-		svc.ListOpenItems,
-		connect.WithSchema(replyAssistantServiceMethods.ByName("ListOpenItems")),
-		connect.WithHandlerOptions(opts...),
-	)
-	replyAssistantServiceUpdateOpenItemHandler := connect.NewUnaryHandler(
-		ReplyAssistantServiceUpdateOpenItemProcedure,
-		svc.UpdateOpenItem,
-		connect.WithSchema(replyAssistantServiceMethods.ByName("UpdateOpenItem")),
-		connect.WithHandlerOptions(opts...),
-	)
-	replyAssistantServiceListContactCandidatesHandler := connect.NewUnaryHandler(
-		ReplyAssistantServiceListContactCandidatesProcedure,
-		svc.ListContactCandidates,
-		connect.WithSchema(replyAssistantServiceMethods.ByName("ListContactCandidates")),
-		connect.WithHandlerOptions(opts...),
-	)
-	replyAssistantServiceRecordDraftOutcomeHandler := connect.NewUnaryHandler(
-		ReplyAssistantServiceRecordDraftOutcomeProcedure,
-		svc.RecordDraftOutcome,
-		connect.WithSchema(replyAssistantServiceMethods.ByName("RecordDraftOutcome")),
-		connect.WithHandlerOptions(opts...),
-	)
-	replyAssistantServiceGetReplyStatsHandler := connect.NewUnaryHandler(
-		ReplyAssistantServiceGetReplyStatsProcedure,
-		svc.GetReplyStats,
-		connect.WithSchema(replyAssistantServiceMethods.ByName("GetReplyStats")),
-		connect.WithHandlerOptions(opts...),
-	)
-	replyAssistantServiceGetReplySettingsHandler := connect.NewUnaryHandler(
-		ReplyAssistantServiceGetReplySettingsProcedure,
-		svc.GetReplySettings,
-		connect.WithSchema(replyAssistantServiceMethods.ByName("GetReplySettings")),
-		connect.WithHandlerOptions(opts...),
-	)
-	replyAssistantServiceSetReplySettingsHandler := connect.NewUnaryHandler(
-		ReplyAssistantServiceSetReplySettingsProcedure,
-		svc.SetReplySettings,
-		connect.WithSchema(replyAssistantServiceMethods.ByName("SetReplySettings")),
 		connect.WithHandlerOptions(opts...),
 	)
 	replyAssistantServiceGetChatAiSettingsHandler := connect.NewUnaryHandler(
@@ -460,28 +236,12 @@ func NewReplyAssistantServiceHandler(svc ReplyAssistantServiceHandler, opts ...c
 	)
 	return "/app.v1.ReplyAssistantService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case ReplyAssistantServiceGetChatAnalysisProcedure:
-			replyAssistantServiceGetChatAnalysisHandler.ServeHTTP(w, r)
 		case ReplyAssistantServiceListContactProfilesProcedure:
 			replyAssistantServiceListContactProfilesHandler.ServeHTTP(w, r)
 		case ReplyAssistantServiceUpsertContactProfileProcedure:
 			replyAssistantServiceUpsertContactProfileHandler.ServeHTTP(w, r)
 		case ReplyAssistantServiceDeleteContactProfileProcedure:
 			replyAssistantServiceDeleteContactProfileHandler.ServeHTTP(w, r)
-		case ReplyAssistantServiceListOpenItemsProcedure:
-			replyAssistantServiceListOpenItemsHandler.ServeHTTP(w, r)
-		case ReplyAssistantServiceUpdateOpenItemProcedure:
-			replyAssistantServiceUpdateOpenItemHandler.ServeHTTP(w, r)
-		case ReplyAssistantServiceListContactCandidatesProcedure:
-			replyAssistantServiceListContactCandidatesHandler.ServeHTTP(w, r)
-		case ReplyAssistantServiceRecordDraftOutcomeProcedure:
-			replyAssistantServiceRecordDraftOutcomeHandler.ServeHTTP(w, r)
-		case ReplyAssistantServiceGetReplyStatsProcedure:
-			replyAssistantServiceGetReplyStatsHandler.ServeHTTP(w, r)
-		case ReplyAssistantServiceGetReplySettingsProcedure:
-			replyAssistantServiceGetReplySettingsHandler.ServeHTTP(w, r)
-		case ReplyAssistantServiceSetReplySettingsProcedure:
-			replyAssistantServiceSetReplySettingsHandler.ServeHTTP(w, r)
 		case ReplyAssistantServiceGetChatAiSettingsProcedure:
 			replyAssistantServiceGetChatAiSettingsHandler.ServeHTTP(w, r)
 		case ReplyAssistantServiceSetChatAiSettingsProcedure:
@@ -497,10 +257,6 @@ func NewReplyAssistantServiceHandler(svc ReplyAssistantServiceHandler, opts ...c
 // UnimplementedReplyAssistantServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedReplyAssistantServiceHandler struct{}
 
-func (UnimplementedReplyAssistantServiceHandler) GetChatAnalysis(context.Context, *connect.Request[v1.GetChatAnalysisRequest]) (*connect.Response[v1.GetChatAnalysisResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.GetChatAnalysis is not implemented"))
-}
-
 func (UnimplementedReplyAssistantServiceHandler) ListContactProfiles(context.Context, *connect.Request[v1.ListContactProfilesRequest]) (*connect.Response[v1.ListContactProfilesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.ListContactProfiles is not implemented"))
 }
@@ -511,34 +267,6 @@ func (UnimplementedReplyAssistantServiceHandler) UpsertContactProfile(context.Co
 
 func (UnimplementedReplyAssistantServiceHandler) DeleteContactProfile(context.Context, *connect.Request[v1.DeleteContactProfileRequest]) (*connect.Response[v1.DeleteContactProfileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.DeleteContactProfile is not implemented"))
-}
-
-func (UnimplementedReplyAssistantServiceHandler) ListOpenItems(context.Context, *connect.Request[v1.ListOpenItemsRequest]) (*connect.Response[v1.ListOpenItemsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.ListOpenItems is not implemented"))
-}
-
-func (UnimplementedReplyAssistantServiceHandler) UpdateOpenItem(context.Context, *connect.Request[v1.UpdateOpenItemRequest]) (*connect.Response[v1.UpdateOpenItemResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.UpdateOpenItem is not implemented"))
-}
-
-func (UnimplementedReplyAssistantServiceHandler) ListContactCandidates(context.Context, *connect.Request[v1.ListContactCandidatesRequest]) (*connect.Response[v1.ListContactCandidatesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.ListContactCandidates is not implemented"))
-}
-
-func (UnimplementedReplyAssistantServiceHandler) RecordDraftOutcome(context.Context, *connect.Request[v1.RecordDraftOutcomeRequest]) (*connect.Response[v1.RecordDraftOutcomeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.RecordDraftOutcome is not implemented"))
-}
-
-func (UnimplementedReplyAssistantServiceHandler) GetReplyStats(context.Context, *connect.Request[v1.GetReplyStatsRequest]) (*connect.Response[v1.GetReplyStatsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.GetReplyStats is not implemented"))
-}
-
-func (UnimplementedReplyAssistantServiceHandler) GetReplySettings(context.Context, *connect.Request[v1.GetReplySettingsRequest]) (*connect.Response[v1.GetReplySettingsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.GetReplySettings is not implemented"))
-}
-
-func (UnimplementedReplyAssistantServiceHandler) SetReplySettings(context.Context, *connect.Request[v1.SetReplySettingsRequest]) (*connect.Response[v1.SetReplySettingsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.ReplyAssistantService.SetReplySettings is not implemented"))
 }
 
 func (UnimplementedReplyAssistantServiceHandler) GetChatAiSettings(context.Context, *connect.Request[v1.GetChatAiSettingsRequest]) (*connect.Response[v1.GetChatAiSettingsResponse], error) {

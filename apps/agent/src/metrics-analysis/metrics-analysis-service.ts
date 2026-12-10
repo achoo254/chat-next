@@ -2,7 +2,7 @@
 // machine: every few minutes, while the machine is online and the server
 // names it the owner's chosen machine, the boards whose week or month just
 // ended (or that the owner asked about now) are analysed one at a time,
-// each in one read-only AI turn (reply-assistant/read-only-turn.ts) whose
+// each in one read-only AI turn (read-only/read-only-turn.ts) whose
 // ticket may call only the chat's metrics_* tools and keeps what they
 // returned. Every number of the answer is checked against that
 // (numbers-check.ts): a number nothing accounts for makes the turn run once
@@ -14,8 +14,8 @@ import { join } from "node:path";
 import type { ModelTier } from "../core/model-router.ts";
 import { METRICS_READ_ONLY_TOOLS, readOnlyExposedNames } from "../mcp/read-only-scope.ts";
 import type { ReadOnlyRunner } from "../providers/read-only-runners.ts";
-import { type ClaudeAccess, type TurnTicket, runReadOnlyTurn } from "../reply-assistant/read-only-turn.ts";
-import { RunDeadline } from "../reply-assistant/run-deadline.ts";
+import { type ClaudeAccess, type TurnTicket, runReadOnlyTurn } from "../read-only/read-only-turn.ts";
+import { RunDeadline } from "../read-only/run-deadline.ts";
 import { type AnalysisAnswer, analysisAnswer, analysisPrompt, numbersRetryPrompt, suggestionText } from "./analysis-prompt.ts";
 import type { PostAnalysis } from "./metrics-machine-api.ts";
 import { unknownNumbers } from "./numbers-check.ts";

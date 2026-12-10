@@ -365,7 +365,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	}
 	machines, err := machineapi.New(machineapi.Config{
 		TenantID: cfg.TenantID, TenantDomain: cfg.TenantDomain, Resource: publicOrigin + "/mcp", AdmitNewUser: routes.AdmitSignup,
-		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc, Inbox: chatSvc, Replies: replies,
+		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc, Inbox: chatSvc,
 		Metrics: metricsAnalyzer, KBSearches: kbSearches, IntelTriage: intelTriage,
 	},
 		st, idp, pushSvc, limiter, logger.With("component", "machineapi"))
@@ -426,7 +426,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		cancel: cancel}
 	loops := []func(context.Context){
 		ids.Run, chatSvc.RunOutboxSweeper, chatSvc.RunMaintenance, hub.RunActivity, ws.RunSweeps, hookSvc.Run, botUpdates.Run,
-		pushSvc.Run, privacySvc.Run, grants.Run, replies.CleanContexts,
+		pushSvc.Run, privacySvc.Run, grants.Run,
 		func(ctx context.Context) { runEvery(ctx, time.Minute, func() { limiter.Sweep(10 * time.Minute) }) },
 		func(ctx context.Context) {
 			runEvery(ctx, botAbuseRuleEvery, func() {
@@ -444,16 +444,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	digest := watch.NewDigest(watch.DigestConfig{TenantID: cfg.TenantID, Pool: st.Pool(), Group: opsGroup, Logger: logger.With("component", "watch")})
 	loops = append(loops, bulk.Run, newWatcher(cfg, st, chatSvc, hookSvc, opsGroup, logger).Run, digest.Run)
 	if assistantSvc != nil {
-		// Overdue open items and reply cap warnings go out through the
-		// assistant's chat; without the assistant there is nowhere to write.
-		reminders, err := replyassist.NewReminders(replies, replyassist.ReminderDeps{
-			Chats: chatSvc, Bot: botAPI, Push: pushSvc, Origin: publicOrigin,
-		})
-		if err != nil {
-			cancel()
-			return nil, err
-		}
-		loops = append(loops, assistantSvc.Run, reminders.Run)
+		loops = append(loops, assistantSvc.Run)
 	}
 	var hosts []hostRoute
 	if mediaSvc != nil {

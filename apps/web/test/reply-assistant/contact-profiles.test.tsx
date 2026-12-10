@@ -8,11 +8,8 @@ import type { EventBus } from "@achoo254/chat-core";
 import { ChatType } from "@achoo254/chat-proto/chats";
 import {
 	ContactApp,
-	ContactCandidateSchema,
 	ContactProfileSchema,
 	ContactRole,
-	OpenItemSchema,
-	OpenItemStatus,
 	ReplyAssistantService,
 	type ContactProfile,
 	type UpsertContactProfileRequest,
@@ -32,20 +29,16 @@ class FakeReplyAssistant {
 	readonly profiles = new Map<number, ContactProfile>();
 	readonly upserts: UpsertContactProfileRequest[] = [];
 	readonly deleted: number[] = [];
-	candidates: { userId: number; name: string; role: ContactRole }[] = [];
 	/** Listing the profiles waits for this. */
 	listed: Promise<void> = Promise.resolve();
 	/** Saving one waits for this. */
 	saving: Promise<void> = Promise.resolve();
 	lists = 0;
 
-	/** The open items, and what each reading of them waits for. */
-	items: { id: bigint; text: string }[] = [{ id: 1n, text: "Gửi báo cáo tuần" }];
-	readonly itemReads: Promise<void>[] = [];
 	/** Each write of a profile gives it the next one. */
 	private revision = 0n;
 
-	profile(userId: number, app: ContactApp, displayName: string, role: ContactRole, extra: { department?: string; openItemCount?: number; aiSummary?: string; notes?: string } = {}): void {
+	profile(userId: number, app: ContactApp, displayName: string, role: ContactRole, extra: { department?: string; aiSummary?: string; notes?: string } = {}): void {
 		this.profiles.set(userId, create(ContactProfileSchema, { userId: BigInt(userId), app, displayName, role, revision: ++this.revision, ...extra }));
 	}
 
@@ -69,21 +62,6 @@ class FakeReplyAssistant {
 				this.deleted.push(Number(req.userId));
 				this.profiles.delete(Number(req.userId));
 				return {};
-			},
-			listOpenItems: async (req) => {
-				const items = this.items.map((item) => create(OpenItemSchema, { ...item, profileUserId: req.profileUserId, status: OpenItemStatus.OPEN }));
-				await this.itemReads.shift();
-				return { items };
-			},
-			updateOpenItem: (req) => {
-				this.items = this.items.filter((item) => item.id !== req.id);
-				return { item: create(OpenItemSchema, { id: req.id, status: req.status }) };
-			},
-			listContactCandidates: () => ({
-				candidates: this.candidates.map((c) => create(ContactCandidateSchema, { userId: BigInt(c.userId), app: ContactApp.TELEGRAM, name: c.name, messageCount: 12, suggestedRole: c.role })),
-			}),
-			getChatAnalysis: () => {
-				throw new ConnectError("chat_not_telegram: not synced by your own account", Code.PermissionDenied);
 			},
 		});
 	}
@@ -133,14 +111,12 @@ describe("Danh bạ › Telegram and Zalo", () => {
 		const nam = fixture.addUser("Nam TG");
 		const mai = fixture.addUser("Mai Zalo");
 		const fake = new FakeReplyAssistant();
-		fake.profile(nam, ContactApp.TELEGRAM, "Anh Nam", ContactRole.BOSS, { department: "Kỹ thuật", openItemCount: 2 });
+		fake.profile(nam, ContactApp.TELEGRAM, "Anh Nam", ContactRole.BOSS, { department: "Kỹ thuật" });
 		fake.profile(mai, ContactApp.ZALO, "Chị Mai", ContactRole.FAMILY);
 		renderWith(fixture, fake, "/contacts");
 
 		const telegram = await screen.findByRole("list", { name: "Telegram" }, LONG);
 		expect(within(telegram).getByRole("link", { name: /Anh Nam/ }).textContent).toContain("Sếp · Kỹ thuật");
-		// Open items are no longer kept: an old count shows nowhere.
-		expect(telegram.textContent).not.toContain("việc còn mở");
 		const zalo = screen.getByRole("list", { name: "Zalo" });
 		expect(within(zalo).getByRole("link", { name: /Chị Mai/ }).textContent).toContain("Gia đình");
 	});

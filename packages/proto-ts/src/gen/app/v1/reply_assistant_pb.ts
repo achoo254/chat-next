@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file app/v1/reply_assistant.proto.
  */
 export const file_app_v1_reply_assistant: GenFile = /*@__PURE__*/
-  fileDesc("ChxhcHAvdjEvcmVwbHlfYXNzaXN0YW50LnByb3RvEgZhcHAudjEi/QIKDkNvbnRhY3RQcm9maWxlEhMKB3VzZXJfaWQYASABKANCAjACEh8KA2FwcBgCIAEoDjISLmFwcC52MS5Db250YWN0QXBwEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIUCgxhZGRyZXNzX2Zvcm0YBCABKAkSIQoEcm9sZRgFIAEoDjITLmFwcC52MS5Db250YWN0Um9sZRISCgpkZXBhcnRtZW50GAYgASgJEhAKCHByb2plY3RzGAcgAygJEg0KBW5vdGVzGAggASgJEhIKCmFpX3N1bW1hcnkYCSABKAkSEQoJYWlfdG9waWNzGAogAygJEhkKDWFpX3VwZGF0ZWRfYXQYCyABKANCAjACEhYKCmNyZWF0ZWRfYXQYDCABKANCAjACEhYKCnVwZGF0ZWRfYXQYDSABKANCAjACEhcKD29wZW5faXRlbV9jb3VudBgOIAEoBRIZCghyZXZpc2lvbhgPIAEoA0ICMAJIAIgBAUILCglfcmV2aXNpb24ixAIKCE9wZW5JdGVtEg4KAmlkGAEgASgDQgIwAhIbCg9wcm9maWxlX3VzZXJfaWQYAiABKANCAjACEhMKB2NoYXRfaWQYAyABKANCAjACEgwKBHRleHQYBCABKAkSLAoJZGlyZWN0aW9uGAUgASgOMhkuYXBwLnYxLk9wZW5JdGVtRGlyZWN0aW9uEhIKBmR1ZV9hdBgGIAEoA0ICMAISJgoGc3RhdHVzGAcgASgOMhYuYXBwLnYxLk9wZW5JdGVtU3RhdHVzEh4KEnNvdXJjZV9hbmFseXNpc19pZBgIIAEoA0ICMAISFwoLcmVtaW5kZWRfYXQYCSABKANCAjACEhYKCmNyZWF0ZWRfYXQYCiABKANCAjACEhYKCnVwZGF0ZWRfYXQYCyABKANCAjACEhUKCWNsb3NlZF9hdBgMIAEoA0ICMAIiwwEKDENoYXRBbmFseXNpcxIOCgJpZBgBIAEoA0ICMAISEwoHY2hhdF9pZBgCIAEoA0ICMAISFwoLdGhyb3VnaF9zZXEYAyABKANCAjACEgwKBGRlZXAYBCABKAgSDQoFbW9kZWwYBSABKAkSFgoKbWFjaGluZV9pZBgGIAEoA0ICMAISEwoLcmVzdWx0X2pzb24YByABKAkSEwoLZHVyYXRpb25fbXMYCCABKAUSFgoKY3JlYXRlZF9hdBgJIAEoA0ICMAIiTgoOVW5yZWFkTWVzc2FnZXMSDQoFY291bnQYASABKAUSFgoKZmlyc3RfZGF0ZRgCIAEoA0ICMAISFQoJbGFzdF9kYXRlGAMgASgDQgIwAiJHCglTZW50RHJhZnQSEwoLZHJhZnRfaW5kZXgYASABKAUSJQoHb3V0Y29tZRgCIAEoDjIULmFwcC52MS5EcmFmdE91dGNvbWUiLQoWR2V0Q2hhdEFuYWx5c2lzUmVxdWVzdBITCgdjaGF0X2lkGAEgASgDQgIwAiLEAwoXR2V0Q2hhdEFuYWx5c2lzUmVzcG9uc2USJgoIYW5hbHlzaXMYASABKAsyFC5hcHAudjEuQ2hhdEFuYWx5c2lzEigKCHByb2ZpbGVzGAIgAygLMhYuYXBwLnYxLkNvbnRhY3RQcm9maWxlEiQKCm9wZW5faXRlbXMYAyADKAsyEC5hcHAudjEuT3Blbkl0ZW0SDwoHcGVuZGluZxgEIAEoCBIYCgxwZW5kaW5nX3NlcXMYBSADKANCAjACEhEKCXJ1bnNfbGVmdBgGIAEoBRIWCg5vcHVzX3J1bnNfbGVmdBgHIAEoBRIlCgd0cmlnZ2VyGAggASgOMhQuYXBwLnYxLlJlcGx5VHJpZ2dlchIiChZuZXdlc3RfcGVuZGluZ19mcm9tX2lkGAkgASgDQgIwAhIlChl3aXRoaGVsZF9zdW1tYXJ5X3VzZXJfaWRzGAogAygDQgIwAhImCgZ1bnJlYWQYCyABKAsyFi5hcHAudjEuVW5yZWFkTWVzc2FnZXMSGQoRb3duZXJfd3JvdGVfc2luY2UYDCABKAgSJgoLc2VudF9kcmFmdHMYDSADKAsyES5hcHAudjEuU2VudERyYWZ0Ij0KGkxpc3RDb250YWN0UHJvZmlsZXNSZXF1ZXN0Eh8KA2FwcBgBIAEoDjISLmFwcC52MS5Db250YWN0QXBwIkcKG0xpc3RDb250YWN0UHJvZmlsZXNSZXNwb25zZRIoCghwcm9maWxlcxgBIAMoCzIWLmFwcC52MS5Db250YWN0UHJvZmlsZSIfCg1Db250YWN0VG9waWNzEg4KBnRvcGljcxgBIAMoCSLCAgobVXBzZXJ0Q29udGFjdFByb2ZpbGVSZXF1ZXN0EhMKB3VzZXJfaWQYASABKANCAjACEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIUCgxhZGRyZXNzX2Zvcm0YAyABKAkSIQoEcm9sZRgEIAEoDjITLmFwcC52MS5Db250YWN0Um9sZRISCgpkZXBhcnRtZW50GAUgASgJEhAKCHByb2plY3RzGAYgAygJEg0KBW5vdGVzGAcgASgJEhcKCmFpX3N1bW1hcnkYCCABKAlIAIgBARIoCglhaV90b3BpY3MYCSABKAsyFS5hcHAudjEuQ29udGFjdFRvcGljcxIiChFleHBlY3RlZF9yZXZpc2lvbhgKIAEoA0ICMAJIAYgBAUINCgtfYWlfc3VtbWFyeUIUChJfZXhwZWN0ZWRfcmV2aXNpb24iRwocVXBzZXJ0Q29udGFjdFByb2ZpbGVSZXNwb25zZRInCgdwcm9maWxlGAEgASgLMhYuYXBwLnYxLkNvbnRhY3RQcm9maWxlIjIKG0RlbGV0ZUNvbnRhY3RQcm9maWxlUmVxdWVzdBITCgd1c2VyX2lkGAEgASgDQgIwAiIeChxEZWxldGVDb250YWN0UHJvZmlsZVJlc3BvbnNlIksKFExpc3RPcGVuSXRlbXNSZXF1ZXN0EhsKD3Byb2ZpbGVfdXNlcl9pZBgBIAEoA0ICMAISFgoOaW5jbHVkZV9jbG9zZWQYAiABKAgiOAoVTGlzdE9wZW5JdGVtc1Jlc3BvbnNlEh8KBWl0ZW1zGAEgAygLMhAuYXBwLnYxLk9wZW5JdGVtIo8BChVVcGRhdGVPcGVuSXRlbVJlcXVlc3QSDgoCaWQYASABKANCAjACEiYKBnN0YXR1cxgCIAEoDjIWLmFwcC52MS5PcGVuSXRlbVN0YXR1cxIRCgR0ZXh0GAMgASgJSACIAQESFwoGZHVlX2F0GAQgASgDQgIwAkgBiAEBQgcKBV90ZXh0QgkKB19kdWVfYXQiOAoWVXBkYXRlT3Blbkl0ZW1SZXNwb25zZRIeCgRpdGVtGAEgASgLMhAuYXBwLnYxLk9wZW5JdGVtIh4KHExpc3RDb250YWN0Q2FuZGlkYXRlc1JlcXVlc3QimgEKEENvbnRhY3RDYW5kaWRhdGUSEwoHdXNlcl9pZBgBIAEoA0ICMAISHwoDYXBwGAIgASgOMhIuYXBwLnYxLkNvbnRhY3RBcHASDAoEbmFtZRgDIAEoCRIVCg1tZXNzYWdlX2NvdW50GAQgASgFEisKDnN1Z2dlc3RlZF9yb2xlGAUgASgOMhMuYXBwLnYxLkNvbnRhY3RSb2xlIk0KHUxpc3RDb250YWN0Q2FuZGlkYXRlc1Jlc3BvbnNlEiwKCmNhbmRpZGF0ZXMYASADKAsyGC5hcHAudjEuQ29udGFjdENhbmRpZGF0ZSKuAQoZUmVjb3JkRHJhZnRPdXRjb21lUmVxdWVzdBIXCgthbmFseXNpc19pZBgBIAEoA0ICMAISEwoLZHJhZnRfaW5kZXgYAiABKAUSJQoHb3V0Y29tZRgDIAEoDjIULmFwcC52MS5EcmFmdE91dGNvbWUSEgoKZWRpdF9yYXRpbxgEIAEoAhIUCghzZW50X3NlcRgFIAEoA0ICMAISEgoKZHJhZnRfdGV4dBgGIAEoCSIcChpSZWNvcmREcmFmdE91dGNvbWVSZXNwb25zZSIWChRHZXRSZXBseVN0YXRzUmVxdWVzdCJyChVHZXRSZXBseVN0YXRzUmVzcG9uc2USDAoEc2VudBgBIAEoBRIUCgxlZGl0ZWRfbGlnaHQYAiABKAUSFAoMZWRpdGVkX2hlYXZ5GAMgASgFEhEKCWRpc2NhcmRlZBgEIAEoBRIMCgRydW5zGAUgASgFIrMBCg1SZXBseVNldHRpbmdzEhEKCWRhaWx5X2NhcBgBIAEoBRIQCghvcHVzX2NhcBgCIAEoBRItCg9wcml2YXRlX3RyaWdnZXIYAyABKA4yFC5hcHAudjEuUmVwbHlUcmlnZ2VyEisKDWdyb3VwX3RyaWdnZXIYBCABKA4yFC5hcHAudjEuUmVwbHlUcmlnZ2VyEiEKBW1vZGVsGAUgASgOMhIuYXBwLnYxLlJlcGx5TW9kZWwihQEKDkNoYXRBaVNldHRpbmdzEhMKB2NoYXRfaWQYASABKANCAjACEiUKB3RyaWdnZXIYAiABKA4yFC5hcHAudjEuUmVwbHlUcmlnZ2VyEiEKBW1vZGVsGAMgASgOMhIuYXBwLnYxLlJlcGx5TW9kZWwSFAoMaW5zdHJ1Y3Rpb25zGAQgASgJIi8KGEdldENoYXRBaVNldHRpbmdzUmVxdWVzdBITCgdjaGF0X2lkGAEgASgDQgIwAiJFChlHZXRDaGF0QWlTZXR0aW5nc1Jlc3BvbnNlEigKCHNldHRpbmdzGAEgASgLMhYuYXBwLnYxLkNoYXRBaVNldHRpbmdzIkQKGFNldENoYXRBaVNldHRpbmdzUmVxdWVzdBIoCghzZXR0aW5ncxgBIAEoCzIWLmFwcC52MS5DaGF0QWlTZXR0aW5ncyJFChlTZXRDaGF0QWlTZXR0aW5nc1Jlc3BvbnNlEigKCHNldHRpbmdzGAEgASgLMhYuYXBwLnYxLkNoYXRBaVNldHRpbmdzIhsKGUxpc3RDaGF0QWlTZXR0aW5nc1JlcXVlc3QiRgoaTGlzdENoYXRBaVNldHRpbmdzUmVzcG9uc2USKAoIc2V0dGluZ3MYASADKAsyFi5hcHAudjEuQ2hhdEFpU2V0dGluZ3MiGQoXR2V0UmVwbHlTZXR0aW5nc1JlcXVlc3QicAoYR2V0UmVwbHlTZXR0aW5nc1Jlc3BvbnNlEicKCHNldHRpbmdzGAEgASgLMhUuYXBwLnYxLlJlcGx5U2V0dGluZ3MSEgoKcnVuc190b2RheRgCIAEoBRIXCg9vcHVzX3J1bnNfdG9kYXkYAyABKAUiQgoXU2V0UmVwbHlTZXR0aW5nc1JlcXVlc3QSJwoIc2V0dGluZ3MYASABKAsyFS5hcHAudjEuUmVwbHlTZXR0aW5ncyJDChhTZXRSZXBseVNldHRpbmdzUmVzcG9uc2USJwoIc2V0dGluZ3MYASABKAsyFS5hcHAudjEuUmVwbHlTZXR0aW5ncypfCgxSZXBseVRyaWdnZXISHQoZUkVQTFlfVFJJR0dFUl9VTlNQRUNJRklFRBAAEhYKElJFUExZX1RSSUdHRVJfT1BFThABEhgKFFJFUExZX1RSSUdHRVJfTUFOVUFMEAIqbQoKUmVwbHlNb2RlbBIbChdSRVBMWV9NT0RFTF9VTlNQRUNJRklFRBAAEhQKEFJFUExZX01PREVMX0FVVE8QARIWChJSRVBMWV9NT0RFTF9TT05ORVQQAhIUChBSRVBMWV9NT0RFTF9PUFVTEAMqWQoKQ29udGFjdEFwcBIbChdDT05UQUNUX0FQUF9VTlNQRUNJRklFRBAAEhgKFENPTlRBQ1RfQVBQX1RFTEVHUkFNEAESFAoQQ09OVEFDVF9BUFBfWkFMTxACKpQBCgtDb250YWN0Um9sZRIcChhDT05UQUNUX1JPTEVfVU5TUEVDSUZJRUQQABIVChFDT05UQUNUX1JPTEVfQk9TUxABEhoKFkNPTlRBQ1RfUk9MRV9DT0xMRUFHVUUQAhIbChdDT05UQUNUX1JPTEVfT1RIRVJfREVQVBADEhcKE0NPTlRBQ1RfUk9MRV9GQU1JTFkQBCp+ChFPcGVuSXRlbURpcmVjdGlvbhIjCh9PUEVOX0lURU1fRElSRUNUSU9OX1VOU1BFQ0lGSUVEEAASIgoeT1BFTl9JVEVNX0RJUkVDVElPTl9PV05FUl9PV0VTEAESIAocT1BFTl9JVEVNX0RJUkVDVElPTl9USEVZX09XRRACKogBCg5PcGVuSXRlbVN0YXR1cxIgChxPUEVOX0lURU1fU1RBVFVTX1VOU1BFQ0lGSUVEEAASGQoVT1BFTl9JVEVNX1NUQVRVU19PUEVOEAESGQoVT1BFTl9JVEVNX1NUQVRVU19ET05FEAISHgoaT1BFTl9JVEVNX1NUQVRVU19ESVNNSVNTRUQQAyp8CgxEcmFmdE91dGNvbWUSHQoZRFJBRlRfT1VUQ09NRV9VTlNQRUNJRklFRBAAEhYKEkRSQUZUX09VVENPTUVfU0VOVBABEhgKFERSQUZUX09VVENPTUVfRURJVEVEEAISGwoXRFJBRlRfT1VUQ09NRV9ESVNDQVJERUQQAzKACgoVUmVwbHlBc3Npc3RhbnRTZXJ2aWNlElIKD0dldENoYXRBbmFseXNpcxIeLmFwcC52MS5HZXRDaGF0QW5hbHlzaXNSZXF1ZXN0Gh8uYXBwLnYxLkdldENoYXRBbmFseXNpc1Jlc3BvbnNlEl4KE0xpc3RDb250YWN0UHJvZmlsZXMSIi5hcHAudjEuTGlzdENvbnRhY3RQcm9maWxlc1JlcXVlc3QaIy5hcHAudjEuTGlzdENvbnRhY3RQcm9maWxlc1Jlc3BvbnNlEmEKFFVwc2VydENvbnRhY3RQcm9maWxlEiMuYXBwLnYxLlVwc2VydENvbnRhY3RQcm9maWxlUmVxdWVzdBokLmFwcC52MS5VcHNlcnRDb250YWN0UHJvZmlsZVJlc3BvbnNlEmEKFERlbGV0ZUNvbnRhY3RQcm9maWxlEiMuYXBwLnYxLkRlbGV0ZUNvbnRhY3RQcm9maWxlUmVxdWVzdBokLmFwcC52MS5EZWxldGVDb250YWN0UHJvZmlsZVJlc3BvbnNlEkwKDUxpc3RPcGVuSXRlbXMSHC5hcHAudjEuTGlzdE9wZW5JdGVtc1JlcXVlc3QaHS5hcHAudjEuTGlzdE9wZW5JdGVtc1Jlc3BvbnNlEk8KDlVwZGF0ZU9wZW5JdGVtEh0uYXBwLnYxLlVwZGF0ZU9wZW5JdGVtUmVxdWVzdBoeLmFwcC52MS5VcGRhdGVPcGVuSXRlbVJlc3BvbnNlEmQKFUxpc3RDb250YWN0Q2FuZGlkYXRlcxIkLmFwcC52MS5MaXN0Q29udGFjdENhbmRpZGF0ZXNSZXF1ZXN0GiUuYXBwLnYxLkxpc3RDb250YWN0Q2FuZGlkYXRlc1Jlc3BvbnNlElsKElJlY29yZERyYWZ0T3V0Y29tZRIhLmFwcC52MS5SZWNvcmREcmFmdE91dGNvbWVSZXF1ZXN0GiIuYXBwLnYxLlJlY29yZERyYWZ0T3V0Y29tZVJlc3BvbnNlEkwKDUdldFJlcGx5U3RhdHMSHC5hcHAudjEuR2V0UmVwbHlTdGF0c1JlcXVlc3QaHS5hcHAudjEuR2V0UmVwbHlTdGF0c1Jlc3BvbnNlElUKEEdldFJlcGx5U2V0dGluZ3MSHy5hcHAudjEuR2V0UmVwbHlTZXR0aW5nc1JlcXVlc3QaIC5hcHAudjEuR2V0UmVwbHlTZXR0aW5nc1Jlc3BvbnNlElUKEFNldFJlcGx5U2V0dGluZ3MSHy5hcHAudjEuU2V0UmVwbHlTZXR0aW5nc1JlcXVlc3QaIC5hcHAudjEuU2V0UmVwbHlTZXR0aW5nc1Jlc3BvbnNlElgKEUdldENoYXRBaVNldHRpbmdzEiAuYXBwLnYxLkdldENoYXRBaVNldHRpbmdzUmVxdWVzdBohLmFwcC52MS5HZXRDaGF0QWlTZXR0aW5nc1Jlc3BvbnNlElgKEVNldENoYXRBaVNldHRpbmdzEiAuYXBwLnYxLlNldENoYXRBaVNldHRpbmdzUmVxdWVzdBohLmFwcC52MS5TZXRDaGF0QWlTZXR0aW5nc1Jlc3BvbnNlElsKEkxpc3RDaGF0QWlTZXR0aW5ncxIhLmFwcC52MS5MaXN0Q2hhdEFpU2V0dGluZ3NSZXF1ZXN0GiIuYXBwLnYxLkxpc3RDaGF0QWlTZXR0aW5nc1Jlc3BvbnNlQiNaIWFwcC5sb2NhbC9zZXJ2ZXIvZ2VuL2FwcC92MTthcHB2MWIGcHJvdG8z");
+  fileDesc("ChxhcHAvdjEvcmVwbHlfYXNzaXN0YW50LnByb3RvEgZhcHAudjEi+wIKDkNvbnRhY3RQcm9maWxlEhMKB3VzZXJfaWQYASABKANCAjACEh8KA2FwcBgCIAEoDjISLmFwcC52MS5Db250YWN0QXBwEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIUCgxhZGRyZXNzX2Zvcm0YBCABKAkSIQoEcm9sZRgFIAEoDjITLmFwcC52MS5Db250YWN0Um9sZRISCgpkZXBhcnRtZW50GAYgASgJEhAKCHByb2plY3RzGAcgAygJEg0KBW5vdGVzGAggASgJEhIKCmFpX3N1bW1hcnkYCSABKAkSEQoJYWlfdG9waWNzGAogAygJEhkKDWFpX3VwZGF0ZWRfYXQYCyABKANCAjACEhYKCmNyZWF0ZWRfYXQYDCABKANCAjACEhYKCnVwZGF0ZWRfYXQYDSABKANCAjACEhkKCHJldmlzaW9uGA8gASgDQgIwAkgAiAEBQgsKCV9yZXZpc2lvbkoECA4QD1IPb3Blbl9pdGVtX2NvdW50Ij0KGkxpc3RDb250YWN0UHJvZmlsZXNSZXF1ZXN0Eh8KA2FwcBgBIAEoDjISLmFwcC52MS5Db250YWN0QXBwIkcKG0xpc3RDb250YWN0UHJvZmlsZXNSZXNwb25zZRIoCghwcm9maWxlcxgBIAMoCzIWLmFwcC52MS5Db250YWN0UHJvZmlsZSIfCg1Db250YWN0VG9waWNzEg4KBnRvcGljcxgBIAMoCSLCAgobVXBzZXJ0Q29udGFjdFByb2ZpbGVSZXF1ZXN0EhMKB3VzZXJfaWQYASABKANCAjACEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIUCgxhZGRyZXNzX2Zvcm0YAyABKAkSIQoEcm9sZRgEIAEoDjITLmFwcC52MS5Db250YWN0Um9sZRISCgpkZXBhcnRtZW50GAUgASgJEhAKCHByb2plY3RzGAYgAygJEg0KBW5vdGVzGAcgASgJEhcKCmFpX3N1bW1hcnkYCCABKAlIAIgBARIoCglhaV90b3BpY3MYCSABKAsyFS5hcHAudjEuQ29udGFjdFRvcGljcxIiChFleHBlY3RlZF9yZXZpc2lvbhgKIAEoA0ICMAJIAYgBAUINCgtfYWlfc3VtbWFyeUIUChJfZXhwZWN0ZWRfcmV2aXNpb24iRwocVXBzZXJ0Q29udGFjdFByb2ZpbGVSZXNwb25zZRInCgdwcm9maWxlGAEgASgLMhYuYXBwLnYxLkNvbnRhY3RQcm9maWxlIjIKG0RlbGV0ZUNvbnRhY3RQcm9maWxlUmVxdWVzdBITCgd1c2VyX2lkGAEgASgDQgIwAiIeChxEZWxldGVDb250YWN0UHJvZmlsZVJlc3BvbnNlIlcKDkNoYXRBaVNldHRpbmdzEhMKB2NoYXRfaWQYASABKANCAjACEhQKDGluc3RydWN0aW9ucxgEIAEoCUoECAIQA0oECAMQBFIHdHJpZ2dlclIFbW9kZWwiLwoYR2V0Q2hhdEFpU2V0dGluZ3NSZXF1ZXN0EhMKB2NoYXRfaWQYASABKANCAjACIkUKGUdldENoYXRBaVNldHRpbmdzUmVzcG9uc2USKAoIc2V0dGluZ3MYASABKAsyFi5hcHAudjEuQ2hhdEFpU2V0dGluZ3MiRAoYU2V0Q2hhdEFpU2V0dGluZ3NSZXF1ZXN0EigKCHNldHRpbmdzGAEgASgLMhYuYXBwLnYxLkNoYXRBaVNldHRpbmdzIkUKGVNldENoYXRBaVNldHRpbmdzUmVzcG9uc2USKAoIc2V0dGluZ3MYASABKAsyFi5hcHAudjEuQ2hhdEFpU2V0dGluZ3MiGwoZTGlzdENoYXRBaVNldHRpbmdzUmVxdWVzdCJGChpMaXN0Q2hhdEFpU2V0dGluZ3NSZXNwb25zZRIoCghzZXR0aW5ncxgBIAMoCzIWLmFwcC52MS5DaGF0QWlTZXR0aW5ncypZCgpDb250YWN0QXBwEhsKF0NPTlRBQ1RfQVBQX1VOU1BFQ0lGSUVEEAASGAoUQ09OVEFDVF9BUFBfVEVMRUdSQU0QARIUChBDT05UQUNUX0FQUF9aQUxPEAIqlAEKC0NvbnRhY3RSb2xlEhwKGENPTlRBQ1RfUk9MRV9VTlNQRUNJRklFRBAAEhUKEUNPTlRBQ1RfUk9MRV9CT1NTEAESGgoWQ09OVEFDVF9ST0xFX0NPTExFQUdVRRACEhsKF0NPTlRBQ1RfUk9MRV9PVEhFUl9ERVBUEAMSFwoTQ09OVEFDVF9ST0xFX0ZBTUlMWRAEMs4EChVSZXBseUFzc2lzdGFudFNlcnZpY2USXgoTTGlzdENvbnRhY3RQcm9maWxlcxIiLmFwcC52MS5MaXN0Q29udGFjdFByb2ZpbGVzUmVxdWVzdBojLmFwcC52MS5MaXN0Q29udGFjdFByb2ZpbGVzUmVzcG9uc2USYQoUVXBzZXJ0Q29udGFjdFByb2ZpbGUSIy5hcHAudjEuVXBzZXJ0Q29udGFjdFByb2ZpbGVSZXF1ZXN0GiQuYXBwLnYxLlVwc2VydENvbnRhY3RQcm9maWxlUmVzcG9uc2USYQoURGVsZXRlQ29udGFjdFByb2ZpbGUSIy5hcHAudjEuRGVsZXRlQ29udGFjdFByb2ZpbGVSZXF1ZXN0GiQuYXBwLnYxLkRlbGV0ZUNvbnRhY3RQcm9maWxlUmVzcG9uc2USWAoRR2V0Q2hhdEFpU2V0dGluZ3MSIC5hcHAudjEuR2V0Q2hhdEFpU2V0dGluZ3NSZXF1ZXN0GiEuYXBwLnYxLkdldENoYXRBaVNldHRpbmdzUmVzcG9uc2USWAoRU2V0Q2hhdEFpU2V0dGluZ3MSIC5hcHAudjEuU2V0Q2hhdEFpU2V0dGluZ3NSZXF1ZXN0GiEuYXBwLnYxLlNldENoYXRBaVNldHRpbmdzUmVzcG9uc2USWwoSTGlzdENoYXRBaVNldHRpbmdzEiEuYXBwLnYxLkxpc3RDaGF0QWlTZXR0aW5nc1JlcXVlc3QaIi5hcHAudjEuTGlzdENoYXRBaVNldHRpbmdzUmVzcG9uc2VCI1ohYXBwLmxvY2FsL3NlcnZlci9nZW4vYXBwL3YxO2FwcHYxYgZwcm90bzM");
 
 /**
  * A person the user keeps a profile of.
@@ -71,7 +71,7 @@ export type ContactProfile = Message<"app.v1.ContactProfile"> & {
   notes: string;
 
   /**
-   * Telegram only, written by the analyses and editable by the user: the
+   * Telegram only, written by the removed analyses and editable by the user: the
    * relationship in a few sentences (up to 2000 characters) and the recent
    * topics (at most 20 of up to 64 characters).
    *
@@ -102,13 +102,6 @@ export type ContactProfile = Message<"app.v1.ContactProfile"> & {
   updatedAt: bigint;
 
   /**
-   * How many of the person's items are open.
-   *
-   * @generated from field: int32 open_item_count = 14;
-   */
-  openItemCount: number;
-
-  /**
    * Changes with every write of the profile, also an analysis's; send it
    * back as UpsertContactProfileRequest.expected_revision. Unset from older
    * servers.
@@ -124,357 +117,6 @@ export type ContactProfile = Message<"app.v1.ContactProfile"> & {
  */
 export const ContactProfileSchema: GenMessage<ContactProfile> = /*@__PURE__*/
   messageDesc(file_app_v1_reply_assistant, 0);
-
-/**
- * Something the user or the person still owes the other.
- *
- * @generated from message app.v1.OpenItem
- */
-export type OpenItem = Message<"app.v1.OpenItem"> & {
-  /**
-   * @generated from field: int64 id = 1 [jstype = JS_NUMBER];
-   */
-  id: bigint;
-
-  /**
-   * @generated from field: int64 profile_user_id = 2 [jstype = JS_NUMBER];
-   */
-  profileUserId: bigint;
-
-  /**
-   * The chat the item came from.
-   *
-   * @generated from field: int64 chat_id = 3 [jstype = JS_NUMBER];
-   */
-  chatId: bigint;
-
-  /**
-   * Up to 500 characters.
-   *
-   * @generated from field: string text = 4;
-   */
-  text: string;
-
-  /**
-   * @generated from field: app.v1.OpenItemDirection direction = 5;
-   */
-  direction: OpenItemDirection;
-
-  /**
-   * Unix seconds; 0 without a due time.
-   *
-   * @generated from field: int64 due_at = 6 [jstype = JS_NUMBER];
-   */
-  dueAt: bigint;
-
-  /**
-   * @generated from field: app.v1.OpenItemStatus status = 7;
-   */
-  status: OpenItemStatus;
-
-  /**
-   * The analysis that found it; 0 when that analysis is gone.
-   *
-   * @generated from field: int64 source_analysis_id = 8 [jstype = JS_NUMBER];
-   */
-  sourceAnalysisId: bigint;
-
-  /**
-   * When the overdue reminder went out; 0 before.
-   *
-   * @generated from field: int64 reminded_at = 9 [jstype = JS_NUMBER];
-   */
-  remindedAt: bigint;
-
-  /**
-   * @generated from field: int64 created_at = 10 [jstype = JS_NUMBER];
-   */
-  createdAt: bigint;
-
-  /**
-   * @generated from field: int64 updated_at = 11 [jstype = JS_NUMBER];
-   */
-  updatedAt: bigint;
-
-  /**
-   * When it was closed; 0 while open, for items closed before the server
-   * kept it, and from older servers.
-   *
-   * @generated from field: int64 closed_at = 12 [jstype = JS_NUMBER];
-   */
-  closedAt: bigint;
-};
-
-/**
- * Describes the message app.v1.OpenItem.
- * Use `create(OpenItemSchema)` to create a new message.
- */
-export const OpenItemSchema: GenMessage<OpenItem> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 1);
-
-/**
- * One stored analysis of a chat. The server keeps the 5 newest per chat.
- *
- * @generated from message app.v1.ChatAnalysis
- */
-export type ChatAnalysis = Message<"app.v1.ChatAnalysis"> & {
-  /**
-   * @generated from field: int64 id = 1 [jstype = JS_NUMBER];
-   */
-  id: bigint;
-
-  /**
-   * @generated from field: int64 chat_id = 2 [jstype = JS_NUMBER];
-   */
-  chatId: bigint;
-
-  /**
-   * The newest message the analysis read.
-   *
-   * @generated from field: int64 through_seq = 3 [jstype = JS_NUMBER];
-   */
-  throughSeq: bigint;
-
-  /**
-   * "Phân tích kỹ" was asked for.
-   *
-   * @generated from field: bool deep = 4;
-   */
-  deep: boolean;
-
-  /**
-   * The model the machine ran, such as "sonnet" or "opus".
-   *
-   * @generated from field: string model = 5;
-   */
-  model: string;
-
-  /**
-   * The machine that ran it (it may have been removed since).
-   *
-   * @generated from field: int64 machine_id = 6 [jstype = JS_NUMBER];
-   */
-  machineId: bigint;
-
-  /**
-   * The result as the machine wrote it: a JSON object of at most 64 KiB
-   * whose shape the machine and the clients share (asker, intent, context,
-   * facts, drafts). The server checks only that it is an object.
-   *
-   * @generated from field: string result_json = 7;
-   */
-  resultJson: string;
-
-  /**
-   * @generated from field: int32 duration_ms = 8;
-   */
-  durationMs: number;
-
-  /**
-   * @generated from field: int64 created_at = 9 [jstype = JS_NUMBER];
-   */
-  createdAt: bigint;
-};
-
-/**
- * Describes the message app.v1.ChatAnalysis.
- * Use `create(ChatAnalysisSchema)` to create a new message.
- */
-export const ChatAnalysisSchema: GenMessage<ChatAnalysis> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 2);
-
-/**
- * Messages of the user's history the analyses have not all read: more came
- * than one run reads, and it read the newest. Where several runs left some,
- * what was read between them counts too. The next runs read on as they have
- * room; it makes no run by itself.
- *
- * @generated from message app.v1.UnreadMessages
- */
-export type UnreadMessages = Message<"app.v1.UnreadMessages"> & {
-  /**
-   * At most 1001: more than 1000.
-   *
-   * @generated from field: int32 count = 1;
-   */
-  count: number;
-
-  /**
-   * Unix seconds of the oldest and the newest.
-   *
-   * @generated from field: int64 first_date = 2 [jstype = JS_NUMBER];
-   */
-  firstDate: bigint;
-
-  /**
-   * @generated from field: int64 last_date = 3 [jstype = JS_NUMBER];
-   */
-  lastDate: bigint;
-};
-
-/**
- * Describes the message app.v1.UnreadMessages.
- * Use `create(UnreadMessagesSchema)` to create a new message.
- */
-export const UnreadMessagesSchema: GenMessage<UnreadMessages> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 3);
-
-/**
- * A draft of an analysis the user sent.
- *
- * @generated from message app.v1.SentDraft
- */
-export type SentDraft = Message<"app.v1.SentDraft"> & {
-  /**
-   * 0 to 2.
-   *
-   * @generated from field: int32 draft_index = 1;
-   */
-  draftIndex: number;
-
-  /**
-   * SENT or EDITED.
-   *
-   * @generated from field: app.v1.DraftOutcome outcome = 2;
-   */
-  outcome: DraftOutcome;
-};
-
-/**
- * Describes the message app.v1.SentDraft.
- * Use `create(SentDraftSchema)` to create a new message.
- */
-export const SentDraftSchema: GenMessage<SentDraft> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 4);
-
-/**
- * @generated from message app.v1.GetChatAnalysisRequest
- */
-export type GetChatAnalysisRequest = Message<"app.v1.GetChatAnalysisRequest"> & {
-  /**
-   * @generated from field: int64 chat_id = 1 [jstype = JS_NUMBER];
-   */
-  chatId: bigint;
-};
-
-/**
- * Describes the message app.v1.GetChatAnalysisRequest.
- * Use `create(GetChatAnalysisRequestSchema)` to create a new message.
- */
-export const GetChatAnalysisRequestSchema: GenMessage<GetChatAnalysisRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 5);
-
-/**
- * @generated from message app.v1.GetChatAnalysisResponse
- */
-export type GetChatAnalysisResponse = Message<"app.v1.GetChatAnalysisResponse"> & {
-  /**
-   * Unset when the chat has none.
-   *
-   * @generated from field: app.v1.ChatAnalysis analysis = 1;
-   */
-  analysis?: ChatAnalysis | undefined;
-
-  /**
-   * The profiles of the chat's people the user keeps: the other person of
-   * a private chat, the members of a group (at most 50).
-   *
-   * @generated from field: repeated app.v1.ContactProfile profiles = 2;
-   */
-  profiles: ContactProfile[];
-
-  /**
-   * The open items of those people (at most 50, oldest due first).
-   *
-   * @generated from field: repeated app.v1.OpenItem open_items = 3;
-   */
-  openItems: OpenItem[];
-
-  /**
-   * Something waits for an analysis: in a private chat a message of the
-   * other person after the newest analysis, in a group a message after it
-   * that mentions or answers the user.
-   *
-   * @generated from field: bool pending = 4;
-   */
-  pending: boolean;
-
-  /**
-   * The seqs of those messages, oldest first (at most 60, the newest ones).
-   *
-   * @generated from field: repeated int64 pending_seqs = 5 [jstype = JS_NUMBER];
-   */
-  pendingSeqs: bigint[];
-
-  /**
-   * Runs left today under the caps (Asia/Saigon days).
-   *
-   * @generated from field: int32 runs_left = 6;
-   */
-  runsLeft: number;
-
-  /**
-   * @generated from field: int32 opus_runs_left = 7;
-   */
-  opusRunsLeft: number;
-
-  /**
-   * When this chat's analysis runs, by its own setting or the default:
-   * OPEN or MANUAL. UNSPECIFIED from older servers: OPEN.
-   *
-   * @generated from field: app.v1.ReplyTrigger trigger = 8;
-   */
-  trigger: ReplyTrigger;
-
-  /**
-   * Who sent the newest of pending_seqs; 0 when nothing waits (and from
-   * older servers).
-   *
-   * @generated from field: int64 newest_pending_from_id = 9 [jstype = JS_NUMBER];
-   */
-  newestPendingFromId: bigint;
-
-  /**
-   * People of profiles whose ai_summary and ai_topics a run of this chat
-   * neither reads nor changes: they come from a chat the user hides from
-   * AI, or name a person AI may not be told of. Who that is, is not said.
-   * Empty from older servers.
-   *
-   * @generated from field: repeated int64 withheld_summary_user_ids = 10 [jstype = JS_NUMBER];
-   */
-  withheldSummaryUserIds: bigint[];
-
-  /**
-   * Unset when every message up to the analysis was read (and from older
-   * servers). None of them counts for pending.
-   *
-   * @generated from field: app.v1.UnreadMessages unread = 11;
-   */
-  unread?: UnreadMessages | undefined;
-
-  /**
-   * The user wrote in the chat after the newest message the analysis read.
-   * False without an analysis (and from older servers).
-   *
-   * @generated from field: bool owner_wrote_since = 12;
-   */
-  ownerWroteSince: boolean;
-
-  /**
-   * The drafts of the analysis the user sent, as is (SENT) or after an
-   * edit (EDITED), from any device. Empty from older servers.
-   *
-   * @generated from field: repeated app.v1.SentDraft sent_drafts = 13;
-   */
-  sentDrafts: SentDraft[];
-};
-
-/**
- * Describes the message app.v1.GetChatAnalysisResponse.
- * Use `create(GetChatAnalysisResponseSchema)` to create a new message.
- */
-export const GetChatAnalysisResponseSchema: GenMessage<GetChatAnalysisResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 6);
 
 /**
  * @generated from message app.v1.ListContactProfilesRequest
@@ -493,7 +135,7 @@ export type ListContactProfilesRequest = Message<"app.v1.ListContactProfilesRequ
  * Use `create(ListContactProfilesRequestSchema)` to create a new message.
  */
 export const ListContactProfilesRequestSchema: GenMessage<ListContactProfilesRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 7);
+  messageDesc(file_app_v1_reply_assistant, 1);
 
 /**
  * @generated from message app.v1.ListContactProfilesResponse
@@ -510,7 +152,7 @@ export type ListContactProfilesResponse = Message<"app.v1.ListContactProfilesRes
  * Use `create(ListContactProfilesResponseSchema)` to create a new message.
  */
 export const ListContactProfilesResponseSchema: GenMessage<ListContactProfilesResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 8);
+  messageDesc(file_app_v1_reply_assistant, 2);
 
 /**
  * A list of topics, so an update can tell "leave as is" from "clear".
@@ -529,7 +171,7 @@ export type ContactTopics = Message<"app.v1.ContactTopics"> & {
  * Use `create(ContactTopicsSchema)` to create a new message.
  */
 export const ContactTopicsSchema: GenMessage<ContactTopics> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 9);
+  messageDesc(file_app_v1_reply_assistant, 3);
 
 /**
  * @generated from message app.v1.UpsertContactProfileRequest
@@ -600,7 +242,7 @@ export type UpsertContactProfileRequest = Message<"app.v1.UpsertContactProfileRe
  * Use `create(UpsertContactProfileRequestSchema)` to create a new message.
  */
 export const UpsertContactProfileRequestSchema: GenMessage<UpsertContactProfileRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 10);
+  messageDesc(file_app_v1_reply_assistant, 4);
 
 /**
  * @generated from message app.v1.UpsertContactProfileResponse
@@ -617,7 +259,7 @@ export type UpsertContactProfileResponse = Message<"app.v1.UpsertContactProfileR
  * Use `create(UpsertContactProfileResponseSchema)` to create a new message.
  */
 export const UpsertContactProfileResponseSchema: GenMessage<UpsertContactProfileResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 11);
+  messageDesc(file_app_v1_reply_assistant, 5);
 
 /**
  * @generated from message app.v1.DeleteContactProfileRequest
@@ -634,7 +276,7 @@ export type DeleteContactProfileRequest = Message<"app.v1.DeleteContactProfileRe
  * Use `create(DeleteContactProfileRequestSchema)` to create a new message.
  */
 export const DeleteContactProfileRequestSchema: GenMessage<DeleteContactProfileRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 12);
+  messageDesc(file_app_v1_reply_assistant, 6);
 
 /**
  * @generated from message app.v1.DeleteContactProfileResponse
@@ -647,341 +289,7 @@ export type DeleteContactProfileResponse = Message<"app.v1.DeleteContactProfileR
  * Use `create(DeleteContactProfileResponseSchema)` to create a new message.
  */
 export const DeleteContactProfileResponseSchema: GenMessage<DeleteContactProfileResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 13);
-
-/**
- * @generated from message app.v1.ListOpenItemsRequest
- */
-export type ListOpenItemsRequest = Message<"app.v1.ListOpenItemsRequest"> & {
-  /**
-   * 0 for every person.
-   *
-   * @generated from field: int64 profile_user_id = 1 [jstype = JS_NUMBER];
-   */
-  profileUserId: bigint;
-
-  /**
-   * Also the items done or dismissed in the last 30 days.
-   *
-   * @generated from field: bool include_closed = 2;
-   */
-  includeClosed: boolean;
-};
-
-/**
- * Describes the message app.v1.ListOpenItemsRequest.
- * Use `create(ListOpenItemsRequestSchema)` to create a new message.
- */
-export const ListOpenItemsRequestSchema: GenMessage<ListOpenItemsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 14);
-
-/**
- * @generated from message app.v1.ListOpenItemsResponse
- */
-export type ListOpenItemsResponse = Message<"app.v1.ListOpenItemsResponse"> & {
-  /**
-   * @generated from field: repeated app.v1.OpenItem items = 1;
-   */
-  items: OpenItem[];
-};
-
-/**
- * Describes the message app.v1.ListOpenItemsResponse.
- * Use `create(ListOpenItemsResponseSchema)` to create a new message.
- */
-export const ListOpenItemsResponseSchema: GenMessage<ListOpenItemsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 15);
-
-/**
- * @generated from message app.v1.UpdateOpenItemRequest
- */
-export type UpdateOpenItemRequest = Message<"app.v1.UpdateOpenItemRequest"> & {
-  /**
-   * @generated from field: int64 id = 1 [jstype = JS_NUMBER];
-   */
-  id: bigint;
-
-  /**
-   * UNSPECIFIED keeps the status.
-   *
-   * @generated from field: app.v1.OpenItemStatus status = 2;
-   */
-  status: OpenItemStatus;
-
-  /**
-   * Unset keeps the text; 1 to 500 characters.
-   *
-   * @generated from field: optional string text = 3;
-   */
-  text?: string | undefined;
-
-  /**
-   * Unset keeps the due time; 0 clears it (Unix seconds).
-   *
-   * @generated from field: optional int64 due_at = 4 [jstype = JS_NUMBER];
-   */
-  dueAt?: bigint | undefined;
-};
-
-/**
- * Describes the message app.v1.UpdateOpenItemRequest.
- * Use `create(UpdateOpenItemRequestSchema)` to create a new message.
- */
-export const UpdateOpenItemRequestSchema: GenMessage<UpdateOpenItemRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 16);
-
-/**
- * @generated from message app.v1.UpdateOpenItemResponse
- */
-export type UpdateOpenItemResponse = Message<"app.v1.UpdateOpenItemResponse"> & {
-  /**
-   * @generated from field: app.v1.OpenItem item = 1;
-   */
-  item?: OpenItem | undefined;
-};
-
-/**
- * Describes the message app.v1.UpdateOpenItemResponse.
- * Use `create(UpdateOpenItemResponseSchema)` to create a new message.
- */
-export const UpdateOpenItemResponseSchema: GenMessage<UpdateOpenItemResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 17);
-
-/**
- * @generated from message app.v1.ListContactCandidatesRequest
- */
-export type ListContactCandidatesRequest = Message<"app.v1.ListContactCandidatesRequest"> & {
-};
-
-/**
- * Describes the message app.v1.ListContactCandidatesRequest.
- * Use `create(ListContactCandidatesRequestSchema)` to create a new message.
- */
-export const ListContactCandidatesRequestSchema: GenMessage<ListContactCandidatesRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 18);
-
-/**
- * @generated from message app.v1.ContactCandidate
- */
-export type ContactCandidate = Message<"app.v1.ContactCandidate"> & {
-  /**
-   * @generated from field: int64 user_id = 1 [jstype = JS_NUMBER];
-   */
-  userId: bigint;
-
-  /**
-   * @generated from field: app.v1.ContactApp app = 2;
-   */
-  app: ContactApp;
-
-  /**
-   * The person's name in Chat.
-   *
-   * @generated from field: string name = 3;
-   */
-  name: string;
-
-  /**
-   * Their messages in the user's chats of that app in the last 30 days.
-   *
-   * @generated from field: int32 message_count = 4;
-   */
-  messageCount: number;
-
-  /**
-   * The role a machine guessed; UNSPECIFIED when none did.
-   *
-   * @generated from field: app.v1.ContactRole suggested_role = 5;
-   */
-  suggestedRole: ContactRole;
-};
-
-/**
- * Describes the message app.v1.ContactCandidate.
- * Use `create(ContactCandidateSchema)` to create a new message.
- */
-export const ContactCandidateSchema: GenMessage<ContactCandidate> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 19);
-
-/**
- * @generated from message app.v1.ListContactCandidatesResponse
- */
-export type ListContactCandidatesResponse = Message<"app.v1.ListContactCandidatesResponse"> & {
-  /**
-   * @generated from field: repeated app.v1.ContactCandidate candidates = 1;
-   */
-  candidates: ContactCandidate[];
-};
-
-/**
- * Describes the message app.v1.ListContactCandidatesResponse.
- * Use `create(ListContactCandidatesResponseSchema)` to create a new message.
- */
-export const ListContactCandidatesResponseSchema: GenMessage<ListContactCandidatesResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 20);
-
-/**
- * @generated from message app.v1.RecordDraftOutcomeRequest
- */
-export type RecordDraftOutcomeRequest = Message<"app.v1.RecordDraftOutcomeRequest"> & {
-  /**
-   * @generated from field: int64 analysis_id = 1 [jstype = JS_NUMBER];
-   */
-  analysisId: bigint;
-
-  /**
-   * 0 to 2.
-   *
-   * @generated from field: int32 draft_index = 2;
-   */
-  draftIndex: number;
-
-  /**
-   * @generated from field: app.v1.DraftOutcome outcome = 3;
-   */
-  outcome: DraftOutcome;
-
-  /**
-   * SENT and EDITED: how much the user changed (edit distance over the
-   * draft's length, 0 to 1), and the message they sent in the analysed
-   * chat.
-   *
-   * @generated from field: float edit_ratio = 4;
-   */
-  editRatio: number;
-
-  /**
-   * @generated from field: int64 sent_seq = 5 [jstype = JS_NUMBER];
-   */
-  sentSeq: bigint;
-
-  /**
-   * SENT and EDITED: the draft as offered, up to 4000 characters; kept with
-   * the sent message as an example of the user's voice for later analyses.
-   *
-   * @generated from field: string draft_text = 6;
-   */
-  draftText: string;
-};
-
-/**
- * Describes the message app.v1.RecordDraftOutcomeRequest.
- * Use `create(RecordDraftOutcomeRequestSchema)` to create a new message.
- */
-export const RecordDraftOutcomeRequestSchema: GenMessage<RecordDraftOutcomeRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 21);
-
-/**
- * @generated from message app.v1.RecordDraftOutcomeResponse
- */
-export type RecordDraftOutcomeResponse = Message<"app.v1.RecordDraftOutcomeResponse"> & {
-};
-
-/**
- * Describes the message app.v1.RecordDraftOutcomeResponse.
- * Use `create(RecordDraftOutcomeResponseSchema)` to create a new message.
- */
-export const RecordDraftOutcomeResponseSchema: GenMessage<RecordDraftOutcomeResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 22);
-
-/**
- * @generated from message app.v1.GetReplyStatsRequest
- */
-export type GetReplyStatsRequest = Message<"app.v1.GetReplyStatsRequest"> & {
-};
-
-/**
- * Describes the message app.v1.GetReplyStatsRequest.
- * Use `create(GetReplyStatsRequestSchema)` to create a new message.
- */
-export const GetReplyStatsRequestSchema: GenMessage<GetReplyStatsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 23);
-
-/**
- * @generated from message app.v1.GetReplyStatsResponse
- */
-export type GetReplyStatsResponse = Message<"app.v1.GetReplyStatsResponse"> & {
-  /**
-   * @generated from field: int32 sent = 1;
-   */
-  sent: number;
-
-  /**
-   * EDITED with an edit ratio of at most 0.3, and above it.
-   *
-   * @generated from field: int32 edited_light = 2;
-   */
-  editedLight: number;
-
-  /**
-   * @generated from field: int32 edited_heavy = 3;
-   */
-  editedHeavy: number;
-
-  /**
-   * @generated from field: int32 discarded = 4;
-   */
-  discarded: number;
-
-  /**
-   * Analyses run in the same days.
-   *
-   * @generated from field: int32 runs = 5;
-   */
-  runs: number;
-};
-
-/**
- * Describes the message app.v1.GetReplyStatsResponse.
- * Use `create(GetReplyStatsResponseSchema)` to create a new message.
- */
-export const GetReplyStatsResponseSchema: GenMessage<GetReplyStatsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 24);
-
-/**
- * @generated from message app.v1.ReplySettings
- */
-export type ReplySettings = Message<"app.v1.ReplySettings"> & {
-  /**
-   * Analyses a day, 1 to 500 (60 by default).
-   *
-   * @generated from field: int32 daily_cap = 1;
-   */
-  dailyCap: number;
-
-  /**
-   * Of those, runs on the strong model, 0 to daily_cap (15 by default).
-   *
-   * @generated from field: int32 opus_cap = 2;
-   */
-  opusCap: number;
-
-  /**
-   * The defaults of one-to-one chats and of groups (both OPEN at first),
-   * and of the model (AUTO at first). Set in every answer; left UNSPECIFIED
-   * in a request, as older apps do, each keeps its value.
-   *
-   * @generated from field: app.v1.ReplyTrigger private_trigger = 3;
-   */
-  privateTrigger: ReplyTrigger;
-
-  /**
-   * @generated from field: app.v1.ReplyTrigger group_trigger = 4;
-   */
-  groupTrigger: ReplyTrigger;
-
-  /**
-   * @generated from field: app.v1.ReplyModel model = 5;
-   */
-  model: ReplyModel;
-};
-
-/**
- * Describes the message app.v1.ReplySettings.
- * Use `create(ReplySettingsSchema)` to create a new message.
- */
-export const ReplySettingsSchema: GenMessage<ReplySettings> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 25);
+  messageDesc(file_app_v1_reply_assistant, 7);
 
 /**
  * The user's AI settings of one chat.
@@ -995,20 +303,8 @@ export type ChatAiSettings = Message<"app.v1.ChatAiSettings"> & {
   chatId: bigint;
 
   /**
-   * Reply analyses, so Telegram chats only; UNSPECIFIED follows the default.
-   *
-   * @generated from field: app.v1.ReplyTrigger trigger = 2;
-   */
-  trigger: ReplyTrigger;
-
-  /**
-   * @generated from field: app.v1.ReplyModel model = 3;
-   */
-  model: ReplyModel;
-
-  /**
-   * What the user tells the AI about this chat, for its reply analyses and
-   * its AI panel; up to 2000 characters. Never handed to an AI while the
+   * What the user tells the AI about this chat, for its AI panel; up to
+   * 2000 characters. Never handed to an AI while the
    * chat is hidden from AI.
    *
    * @generated from field: string instructions = 4;
@@ -1021,7 +317,7 @@ export type ChatAiSettings = Message<"app.v1.ChatAiSettings"> & {
  * Use `create(ChatAiSettingsSchema)` to create a new message.
  */
 export const ChatAiSettingsSchema: GenMessage<ChatAiSettings> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 26);
+  messageDesc(file_app_v1_reply_assistant, 8);
 
 /**
  * @generated from message app.v1.GetChatAiSettingsRequest
@@ -1038,7 +334,7 @@ export type GetChatAiSettingsRequest = Message<"app.v1.GetChatAiSettingsRequest"
  * Use `create(GetChatAiSettingsRequestSchema)` to create a new message.
  */
 export const GetChatAiSettingsRequestSchema: GenMessage<GetChatAiSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 27);
+  messageDesc(file_app_v1_reply_assistant, 9);
 
 /**
  * @generated from message app.v1.GetChatAiSettingsResponse
@@ -1055,7 +351,7 @@ export type GetChatAiSettingsResponse = Message<"app.v1.GetChatAiSettingsRespons
  * Use `create(GetChatAiSettingsResponseSchema)` to create a new message.
  */
 export const GetChatAiSettingsResponseSchema: GenMessage<GetChatAiSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 28);
+  messageDesc(file_app_v1_reply_assistant, 10);
 
 /**
  * @generated from message app.v1.SetChatAiSettingsRequest
@@ -1072,7 +368,7 @@ export type SetChatAiSettingsRequest = Message<"app.v1.SetChatAiSettingsRequest"
  * Use `create(SetChatAiSettingsRequestSchema)` to create a new message.
  */
 export const SetChatAiSettingsRequestSchema: GenMessage<SetChatAiSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 29);
+  messageDesc(file_app_v1_reply_assistant, 11);
 
 /**
  * @generated from message app.v1.SetChatAiSettingsResponse
@@ -1089,7 +385,7 @@ export type SetChatAiSettingsResponse = Message<"app.v1.SetChatAiSettingsRespons
  * Use `create(SetChatAiSettingsResponseSchema)` to create a new message.
  */
 export const SetChatAiSettingsResponseSchema: GenMessage<SetChatAiSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 30);
+  messageDesc(file_app_v1_reply_assistant, 12);
 
 /**
  * @generated from message app.v1.ListChatAiSettingsRequest
@@ -1102,7 +398,7 @@ export type ListChatAiSettingsRequest = Message<"app.v1.ListChatAiSettingsReques
  * Use `create(ListChatAiSettingsRequestSchema)` to create a new message.
  */
 export const ListChatAiSettingsRequestSchema: GenMessage<ListChatAiSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 31);
+  messageDesc(file_app_v1_reply_assistant, 13);
 
 /**
  * @generated from message app.v1.ListChatAiSettingsResponse
@@ -1119,157 +415,7 @@ export type ListChatAiSettingsResponse = Message<"app.v1.ListChatAiSettingsRespo
  * Use `create(ListChatAiSettingsResponseSchema)` to create a new message.
  */
 export const ListChatAiSettingsResponseSchema: GenMessage<ListChatAiSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 32);
-
-/**
- * @generated from message app.v1.GetReplySettingsRequest
- */
-export type GetReplySettingsRequest = Message<"app.v1.GetReplySettingsRequest"> & {
-};
-
-/**
- * Describes the message app.v1.GetReplySettingsRequest.
- * Use `create(GetReplySettingsRequestSchema)` to create a new message.
- */
-export const GetReplySettingsRequestSchema: GenMessage<GetReplySettingsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 33);
-
-/**
- * @generated from message app.v1.GetReplySettingsResponse
- */
-export type GetReplySettingsResponse = Message<"app.v1.GetReplySettingsResponse"> & {
-  /**
-   * @generated from field: app.v1.ReplySettings settings = 1;
-   */
-  settings?: ReplySettings | undefined;
-
-  /**
-   * @generated from field: int32 runs_today = 2;
-   */
-  runsToday: number;
-
-  /**
-   * @generated from field: int32 opus_runs_today = 3;
-   */
-  opusRunsToday: number;
-};
-
-/**
- * Describes the message app.v1.GetReplySettingsResponse.
- * Use `create(GetReplySettingsResponseSchema)` to create a new message.
- */
-export const GetReplySettingsResponseSchema: GenMessage<GetReplySettingsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 34);
-
-/**
- * @generated from message app.v1.SetReplySettingsRequest
- */
-export type SetReplySettingsRequest = Message<"app.v1.SetReplySettingsRequest"> & {
-  /**
-   * @generated from field: app.v1.ReplySettings settings = 1;
-   */
-  settings?: ReplySettings | undefined;
-};
-
-/**
- * Describes the message app.v1.SetReplySettingsRequest.
- * Use `create(SetReplySettingsRequestSchema)` to create a new message.
- */
-export const SetReplySettingsRequestSchema: GenMessage<SetReplySettingsRequest> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 35);
-
-/**
- * @generated from message app.v1.SetReplySettingsResponse
- */
-export type SetReplySettingsResponse = Message<"app.v1.SetReplySettingsResponse"> & {
-  /**
-   * @generated from field: app.v1.ReplySettings settings = 1;
-   */
-  settings?: ReplySettings | undefined;
-};
-
-/**
- * Describes the message app.v1.SetReplySettingsResponse.
- * Use `create(SetReplySettingsResponseSchema)` to create a new message.
- */
-export const SetReplySettingsResponseSchema: GenMessage<SetReplySettingsResponse> = /*@__PURE__*/
-  messageDesc(file_app_v1_reply_assistant, 36);
-
-/**
- * When a chat's reply analysis runs.
- *
- * @generated from enum app.v1.ReplyTrigger
- */
-export enum ReplyTrigger {
-  /**
-   * Follows the default; in a request for the defaults, keeps the one set.
-   *
-   * @generated from enum value: REPLY_TRIGGER_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * Once something waits and the user opens the chat.
-   *
-   * @generated from enum value: REPLY_TRIGGER_OPEN = 1;
-   */
-  OPEN = 1,
-
-  /**
-   * Only when the user asks.
-   *
-   * @generated from enum value: REPLY_TRIGGER_MANUAL = 2;
-   */
-  MANUAL = 2,
-}
-
-/**
- * Describes the enum app.v1.ReplyTrigger.
- */
-export const ReplyTriggerSchema: GenEnum<ReplyTrigger> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 0);
-
-/**
- * The model of a reply analysis. A deep run always asks for the strong one;
- * without a run of it left, the others use the standard one.
- *
- * @generated from enum app.v1.ReplyModel
- */
-export enum ReplyModel {
-  /**
-   * Follows the default; in a request for the defaults, keeps the one set.
-   *
-   * @generated from enum value: REPLY_MODEL_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * The strong model for the boss and chats at NOW, else the standard one.
-   *
-   * @generated from enum value: REPLY_MODEL_AUTO = 1;
-   */
-  AUTO = 1,
-
-  /**
-   * The standard model.
-   *
-   * @generated from enum value: REPLY_MODEL_SONNET = 2;
-   */
-  SONNET = 2,
-
-  /**
-   * The strong model.
-   *
-   * @generated from enum value: REPLY_MODEL_OPUS = 3;
-   */
-  OPUS = 3,
-}
-
-/**
- * Describes the enum app.v1.ReplyModel.
- */
-export const ReplyModelSchema: GenEnum<ReplyModel> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 1);
+  messageDesc(file_app_v1_reply_assistant, 14);
 
 /**
  * The app a profile's person comes from.
@@ -1297,7 +443,7 @@ export enum ContactApp {
  * Describes the enum app.v1.ContactApp.
  */
 export const ContactAppSchema: GenEnum<ContactApp> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 2);
+  enumDesc(file_app_v1_reply_assistant, 0);
 
 /**
  * Who the person is to the user.
@@ -1337,123 +483,20 @@ export enum ContactRole {
  * Describes the enum app.v1.ContactRole.
  */
 export const ContactRoleSchema: GenEnum<ContactRole> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 3);
+  enumDesc(file_app_v1_reply_assistant, 1);
 
 /**
- * Who owes the other an answer or a piece of work.
- *
- * @generated from enum app.v1.OpenItemDirection
- */
-export enum OpenItemDirection {
-  /**
-   * @generated from enum value: OPEN_ITEM_DIRECTION_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * The user owes it to the person.
-   *
-   * @generated from enum value: OPEN_ITEM_DIRECTION_OWNER_OWES = 1;
-   */
-  OWNER_OWES = 1,
-
-  /**
-   * The person owes it to the user.
-   *
-   * @generated from enum value: OPEN_ITEM_DIRECTION_THEY_OWE = 2;
-   */
-  THEY_OWE = 2,
-}
-
-/**
- * Describes the enum app.v1.OpenItemDirection.
- */
-export const OpenItemDirectionSchema: GenEnum<OpenItemDirection> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 4);
-
-/**
- * @generated from enum app.v1.OpenItemStatus
- */
-export enum OpenItemStatus {
-  /**
-   * @generated from enum value: OPEN_ITEM_STATUS_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * @generated from enum value: OPEN_ITEM_STATUS_OPEN = 1;
-   */
-  OPEN = 1,
-
-  /**
-   * @generated from enum value: OPEN_ITEM_STATUS_DONE = 2;
-   */
-  DONE = 2,
-
-  /**
-   * @generated from enum value: OPEN_ITEM_STATUS_DISMISSED = 3;
-   */
-  DISMISSED = 3,
-}
-
-/**
- * Describes the enum app.v1.OpenItemStatus.
- */
-export const OpenItemStatusSchema: GenEnum<OpenItemStatus> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 5);
-
-/**
- * @generated from enum app.v1.DraftOutcome
- */
-export enum DraftOutcome {
-  /**
-   * @generated from enum value: DRAFT_OUTCOME_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * Sent without a change.
-   *
-   * @generated from enum value: DRAFT_OUTCOME_SENT = 1;
-   */
-  SENT = 1,
-
-  /**
-   * Sent after the user edited it.
-   *
-   * @generated from enum value: DRAFT_OUTCOME_EDITED = 2;
-   */
-  EDITED = 2,
-
-  /**
-   * Dropped: a newer analysis replaced it, or the user threw it away.
-   *
-   * @generated from enum value: DRAFT_OUTCOME_DISCARDED = 3;
-   */
-  DISCARDED = 3,
-}
-
-/**
- * Describes the enum app.v1.DraftOutcome.
- */
-export const DraftOutcomeSchema: GenEnum<DraftOutcome> = /*@__PURE__*/
-  enumDesc(file_app_v1_reply_assistant, 6);
-
-/**
- * The reply assistant and the profiles of the user's Telegram and Zalo
- * contacts (owner, 29/11/2026). When the user opens a Telegram chat that is
- * not hidden from AI, a machine of theirs (tunelo 3.46.0 or later)
- * reads it with its own sign-in (MachineAgentService.BeginChatAnalysis),
- * runs one read-only AI turn and stores the result here
- * (PutChatAnalysis): who asks, what they need, the context, facts with
- * their sources and two or three drafts. The AI never sends anything.
+ * The profiles of the user's Telegram and Zalo contacts and the user's AI
+ * instructions per chat (owner, 29/11/2026). Reply drafts are made in a
+ * chat's AI panel on the user's machine (ADR 0046); the reply analyses,
+ * open items, suggested contacts and their settings were removed then.
  *
  * Profiles ("Danh bạ" sections Telegram and Zalo) belong to the user and
  * are kept per user of a bridge account of theirs: nothing links a Telegram
  * person to a Zalo one. They are not the privacy contacts
  * (UsersService.AddContact) and change no audience. The AI part of a
- * profile (summary, topics) and open items are written only for people the
- * user put in the profiles, and only from Telegram chats.
+ * profile (summary, topics) was written by the removed analyses and is
+ * kept, editable by the user, for Telegram profiles only.
  *
  * Every change reaches the user's sessions as UpdateChatAnalysis or
  * UpdateContactProfile. Served under /rpc with the user's session like
@@ -1462,21 +505,6 @@ export const DraftOutcomeSchema: GenEnum<DraftOutcome> = /*@__PURE__*/
  * @generated from service app.v1.ReplyAssistantService
  */
 export const ReplyAssistantService: GenService<{
-  /**
-   * The newest stored analysis of a chat, the profiles of its people that
-   * the user keeps, their open items, and whether something waits for an
-   * analysis (pending). Fails with not_found for a chat the caller is not
-   * in, permission_denied "chat_not_telegram" for a chat not synced with
-   * Telegram by the caller's own bridge account and "chat_hidden_from_ai"
-   * for a chat the caller hid from AI.
-   *
-   * @generated from rpc app.v1.ReplyAssistantService.GetChatAnalysis
-   */
-  getChatAnalysis: {
-    methodKind: "unary";
-    input: typeof GetChatAnalysisRequestSchema;
-    output: typeof GetChatAnalysisResponseSchema;
-  },
   /**
    * The caller's profiles, newest change first (at most 500).
    *
@@ -1502,7 +530,7 @@ export const ReplyAssistantService: GenService<{
     output: typeof UpsertContactProfileResponseSchema;
   },
   /**
-   * Removes a profile with its open items. Succeeds when there is none.
+   * Removes a profile. Succeeds when there is none.
    *
    * @generated from rpc app.v1.ReplyAssistantService.DeleteContactProfile
    */
@@ -1510,83 +538,6 @@ export const ReplyAssistantService: GenService<{
     methodKind: "unary";
     input: typeof DeleteContactProfileRequestSchema;
     output: typeof DeleteContactProfileResponseSchema;
-  },
-  /**
-   * Open items of the caller, oldest due first (at most 200).
-   *
-   * @generated from rpc app.v1.ReplyAssistantService.ListOpenItems
-   */
-  listOpenItems: {
-    methodKind: "unary";
-    input: typeof ListOpenItemsRequestSchema;
-    output: typeof ListOpenItemsResponseSchema;
-  },
-  /**
-   * Marks an open item done or dismissed, opens it again, or changes its
-   * text or due time. not_found for an item that is not the caller's.
-   *
-   * @generated from rpc app.v1.ReplyAssistantService.UpdateOpenItem
-   */
-  updateOpenItem: {
-    methodKind: "unary";
-    input: typeof UpdateOpenItemRequestSchema;
-    output: typeof UpdateOpenItemResponseSchema;
-  },
-  /**
-   * Up to 20 people of the caller's Telegram and Zalo chats who wrote the
-   * most in the last 30 days and have no profile yet, with the role a
-   * machine guessed (PutContactSuggestions) when there is one.
-   *
-   * @generated from rpc app.v1.ReplyAssistantService.ListContactCandidates
-   */
-  listContactCandidates: {
-    methodKind: "unary";
-    input: typeof ListContactCandidatesRequestSchema;
-    output: typeof ListContactCandidatesResponseSchema;
-  },
-  /**
-   * What the user did with a draft of an analysis: sent it as is, sent it
-   * after editing, or dropped it. One outcome per draft; a second call
-   * replaces it. not_found for an analysis that is not the caller's (or
-   * was replaced and removed); invalid_argument for bad fields.
-   *
-   * @generated from rpc app.v1.ReplyAssistantService.RecordDraftOutcome
-   */
-  recordDraftOutcome: {
-    methodKind: "unary";
-    input: typeof RecordDraftOutcomeRequestSchema;
-    output: typeof RecordDraftOutcomeResponseSchema;
-  },
-  /**
-   * How the drafts of the last 7 days were used.
-   *
-   * @generated from rpc app.v1.ReplyAssistantService.GetReplyStats
-   */
-  getReplyStats: {
-    methodKind: "unary";
-    input: typeof GetReplyStatsRequestSchema;
-    output: typeof GetReplyStatsResponseSchema;
-  },
-  /**
-   * The caller's daily caps and today's runs (days in Asia/Saigon).
-   *
-   * @generated from rpc app.v1.ReplyAssistantService.GetReplySettings
-   */
-  getReplySettings: {
-    methodKind: "unary";
-    input: typeof GetReplySettingsRequestSchema;
-    output: typeof GetReplySettingsResponseSchema;
-  },
-  /**
-   * Changes the daily caps and the defaults of every chat. invalid_argument
-   * for daily_cap outside 1 to 500 or opus_cap outside 0 to daily_cap.
-   *
-   * @generated from rpc app.v1.ReplyAssistantService.SetReplySettings
-   */
-  setReplySettings: {
-    methodKind: "unary";
-    input: typeof SetReplySettingsRequestSchema;
-    output: typeof SetReplySettingsResponseSchema;
   },
   /**
    * The caller's AI settings of one of their chats, of any app, also while
@@ -1612,8 +563,8 @@ export const ReplyAssistantService: GenService<{
     output: typeof SetChatAiSettingsResponseSchema;
   },
   /**
-   * The caller's chats whose settings differ from the defaults, the last
-   * changed first (at most 200).
+   * The caller's chats with settings of their own, the last changed first
+   * (at most 200).
    *
    * @generated from rpc app.v1.ReplyAssistantService.ListChatAiSettings
    */

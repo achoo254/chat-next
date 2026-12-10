@@ -1,6 +1,6 @@
-// The time one run of the reply assistant has, from its start: checking the
-// credentials, reading the chat and both tries of the AI turn all share it,
-// so a source that never answers cannot keep a device waiting.
+// The time one read-only run has, from its start: checking the credentials,
+// reading what it needs and both tries of the AI turn all share it, so a
+// source that never answers cannot keep a device waiting.
 
 /** The whole run's time. */
 export const RUN_DEADLINE_MS = 150_000;

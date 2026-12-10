@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -106,116 +105,6 @@ func TestDisconnectWaitsForTheOwnersReplyAssistant(t *testing.T) {
 	var profiles int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM contact_profiles`).Scan(&profiles); err != nil || profiles != 0 {
 		t.Fatalf("%d profiles left, %v", profiles, err)
-	}
-}
-
-// A result being stored while its account is removed with its chats, with
-// profiles of several people: both finish, neither by a deadlock, and
-// nothing of those people stays.
-func TestDisconnectWhileAResultIsStored(t *testing.T) {
-	e := newEnv(t)
-	ctx := context.Background()
-	pool := e.st.Pool()
-	conv := e.group("g1")
-	e.fake.AddHistory("g1", append(numbered(e, lan, 2), e.msg("3", minh, "tin 3", 2), e.msg("4", minh, "tin 4", 3))...)
-	eng := e.start()
-	chatID, err := eng.EnableChat(ctx, e.account, conv, 100)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var people []int64
-	for deadline := time.Now().Add(10 * time.Second); len(people) < 2 && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		rows, err := pool.Query(ctx, `SELECT x.user_id FROM external_users x JOIN chat_members m ON m.user_id = x.user_id AND m.chat_id = $2
-			WHERE x.account_id = $1 ORDER BY x.user_id`, e.account, chatID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if people, err = pgx.CollectRows(rows, pgx.RowTo[int64]); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if len(people) < 2 {
-		t.Fatalf("%d people imported, want 2", len(people))
-	}
-	if _, err := pool.Exec(ctx, `UPDATE external_accounts SET source = 'telegram' WHERE id = $1`, e.account); err != nil {
-		t.Fatal(err)
-	}
-	var log lockedBuffer
-	replies, err := replyassist.New(pool, "primary", silent{}, slog.New(slog.NewTextHandler(&log, nil)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range people {
-		if _, err := replies.UpsertContactProfile(ctx, e.owner, &appv1.UpsertContactProfileRequest{
-			UserId: id, Role: appv1.ContactRole_CONTACT_ROLE_COLLEAGUE}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	b, err := replies.BeginChatAnalysis(ctx, e.owner, replyassist.Begin{MachineID: 1, ChatID: chatID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	result := &appv1.PutChatAnalysisRequest{RunId: b.GetRunId(), ChatId: chatID, ThroughSeq: b.GetThroughSeq(), Model: "sonnet", ResultJson: `{}`}
-	for _, id := range slices.Backward(people) {
-		result.ProfileUpdates = append(result.ProfileUpdates, &appv1.ContactAIUpdate{UserId: id, AiSummary: "AI"})
-		result.OpenItems = append(result.OpenItems, &appv1.FoundOpenItem{UserId: id, Text: "việc",
-			Direction: appv1.OpenItemDirection_OPEN_ITEM_DIRECTION_OWNER_OWES})
-	}
-
-	// The result holds the owner's lock and the chat, and waits for a profile.
-	pin, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = pin.Rollback(ctx) }()
-	if _, err := pin.Exec(ctx, `SELECT 1 FROM contact_profiles WHERE user_id = $1 FOR UPDATE`, people[0]); err != nil {
-		t.Fatal(err)
-	}
-	waitBlocked := func(n int) {
-		t.Helper()
-		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
-			var got int
-			if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
-				WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`).Scan(&got); err != nil {
-				t.Fatal(err)
-			}
-			if got >= n {
-				return
-			}
-		}
-		t.Fatalf("not %d sessions waiting", n)
-	}
-	stored, removed := make(chan error, 1), make(chan error, 1)
-	go func() {
-		out, err := replies.PutChatAnalysis(ctx, e.owner, replyassist.PutResult{MachineID: 1, Request: result})
-		if err == nil && !out.GetStored() {
-			err = errors.New("not stored")
-		}
-		stored <- err
-	}()
-	waitBlocked(1)
-	go func() { removed <- eng.Disconnect(ctx, e.owner, e.account, true) }()
-	waitBlocked(2)
-	if err := pin.Rollback(ctx); err != nil {
-		t.Fatal(err)
-	}
-	for what, done := range map[string]chan error{"the result": stored, "the removal": removed} {
-		select {
-		case err := <-done:
-			if err != nil {
-				t.Fatalf("%s: %v", what, err)
-			}
-		case <-time.After(15 * time.Second):
-			t.Fatalf("%s did not finish", what)
-		}
-	}
-	var left int
-	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM contact_profiles) + (SELECT count(*) FROM contact_open_items)
-		+ (SELECT count(*) FROM reply_run_contexts)`).Scan(&left); err != nil || left != 0 {
-		t.Fatalf("%d rows left, %v", left, err)
-	}
-	if strings.Contains(log.String(), "deadlock") {
-		t.Fatal("a deadlock was retried")
 	}
 }
 

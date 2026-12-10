@@ -7,12 +7,10 @@ import {
 	ContactApp as WireApp,
 	ContactRole as WireRole,
 	ReplyAssistantService,
-	ReplyModel as WireModel,
-	ReplyTrigger as WireTrigger,
 	type ChatAiSettings as WireChatSettings,
 	type ContactProfile as WireProfile,
 } from "@achoo254/chat-proto/reply_assistant";
-import type { ChatAiSettings, ContactApp, ContactProfile, ContactRole, ReplyAssistantApi, ReplyModel, ReplyTrigger } from "./reply-assistant-api.ts";
+import type { ChatAiSettings, ContactApp, ContactProfile, ContactRole, ReplyAssistantApi } from "./reply-assistant-api.ts";
 
 const APPS: Partial<Record<WireApp, ContactApp>> = { [WireApp.TELEGRAM]: "telegram", [WireApp.ZALO]: "zalo" };
 
@@ -30,20 +28,9 @@ const WIRE_ROLES: Record<Exclude<ContactRole, "">, WireRole> = {
 	family: WireRole.FAMILY,
 };
 
-const WIRE_TRIGGERS: Record<ReplyTrigger | "", WireTrigger> = { "": WireTrigger.UNSPECIFIED, open: WireTrigger.OPEN, manual: WireTrigger.MANUAL };
-const WIRE_MODELS: Record<ReplyModel | "", WireModel> = { "": WireModel.UNSPECIFIED, auto: WireModel.AUTO, sonnet: WireModel.SONNET, opus: WireModel.OPUS };
-
-function toTrigger(trigger: WireTrigger): ReplyTrigger | "" {
-	return trigger === WireTrigger.OPEN ? "open" : trigger === WireTrigger.MANUAL ? "manual" : "";
-}
-
-function toModel(model: WireModel): ReplyModel | "" {
-	return model === WireModel.AUTO ? "auto" : model === WireModel.SONNET ? "sonnet" : model === WireModel.OPUS ? "opus" : "";
-}
-
 function toChatSettings(s: WireChatSettings | undefined): ChatAiSettings {
 	if (s === undefined) throw new Error("the server returned no chat settings");
-	return { chatId: assertSafeId(s.chatId), trigger: toTrigger(s.trigger), model: toModel(s.model), instructions: s.instructions };
+	return { chatId: assertSafeId(s.chatId), instructions: s.instructions };
 }
 
 /** A server before per-chat settings does not know these calls. */
@@ -129,7 +116,7 @@ function createReplyAssistantClient(transport: Transport): ReplyAssistantApi {
 			try {
 				return toChatSettings((await rpc.getChatAiSettings({ chatId: BigInt(chatId) })).settings);
 			} catch (err) {
-				if (unknownCall(err)) return { chatId, trigger: "", model: "", instructions: "" };
+				if (unknownCall(err)) return { chatId, instructions: "" };
 				throw err;
 			}
 		},
@@ -137,7 +124,7 @@ function createReplyAssistantClient(transport: Transport): ReplyAssistantApi {
 			toChatSettings(
 				(
 					await rpc.setChatAiSettings({
-						settings: { chatId: BigInt(settings.chatId), trigger: WIRE_TRIGGERS[settings.trigger], model: WIRE_MODELS[settings.model], instructions: settings.instructions },
+						settings: { chatId: BigInt(settings.chatId), instructions: settings.instructions },
 					})
 				).settings,
 			),

@@ -125,7 +125,7 @@ function fakeMachine(config: ConfigStore): FakeMachine {
 
     connectedDeviceKeys: () => [new Uint8Array(32).fill(9)],
     analyzes: false,
-    canAnalyze: async () => fake.analyzes,
+    claudeSignedIn: async () => fake.analyzes,
     applyTrustedDevices(list: TrustedDevice[]) {
       fake.applied.push(list);
       config.syncTrustedDevices(list);

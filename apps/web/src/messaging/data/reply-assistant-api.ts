@@ -55,16 +55,9 @@ export interface ProfilePrefill {
 	readonly projects?: readonly string[];
 }
 
-/** Once something waits and the user opens the chat, or only when the user asks. */
-export type ReplyTrigger = "open" | "manual";
-/** "auto": the strong model for the boss and urgent chats. */
-export type ReplyModel = "auto" | "sonnet" | "opus";
-
-/** The user's AI settings of one chat; "" follows the default. */
+/** The user's AI settings of one chat. */
 export interface ChatAiSettings {
 	readonly chatId: number;
-	readonly trigger: ReplyTrigger | "";
-	readonly model: ReplyModel | "";
 	/** What the user tells the AI about this chat; at most INSTRUCTIONS_MAX characters. */
 	readonly instructions: string;
 }
@@ -77,7 +70,7 @@ export interface ReplyAssistantApi {
 	upsertProfile(input: ProfileInput): Promise<ContactProfile>;
 	deleteProfile(userId: number): Promise<void>;
 	chatSettings(chatId: number): Promise<ChatAiSettings>;
-	/** Replaces them; all at their defaults removes them. */
+	/** Replaces them; no instructions removes them. */
 	setChatSettings(settings: ChatAiSettings): Promise<ChatAiSettings>;
 	/** The chats with settings of their own, the last changed first. */
 	listChatSettings(): Promise<ChatAiSettings[]>;

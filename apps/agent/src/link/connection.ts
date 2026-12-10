@@ -56,8 +56,6 @@ import { LedgerUnreadable } from "../usage/ledger.ts";
 import type { ObservatoryEventSink, ObservatoryHub } from "../observatory/hub/observatory-hub.ts";
 import type { ChatInbox } from "../chat-inbox/chat-inbox.ts";
 import type { QuickWriter } from "../quick-write/quick-write.ts";
-import type { ReplyAssistant } from "../reply-assistant/analyze-handler.ts";
-import { chatAnalyzeStateBody, contactSuggestStateBody, wireId } from "../reply-assistant/reply-wire.ts";
 import { CHAT_HOTKEY, type CapturePiece, type CaptureService } from "../capture/capture-service.ts";
 import { captureLangOf } from "../capture/capture-settings.ts";
 import { chatAccessStateBody, chatFromWire, settingsFromWire } from "../chat-access/access-wire.ts";
@@ -126,8 +124,6 @@ export type LinkContext = {
   };
   /** The composer's quick writes to the Knowledge Base and Hành Trình (QuickWrite); absent where the machine has no MCP host (tests). */
   quickWrite?: Pick<QuickWriter, "write" | "undo">;
-  /** The reply assistant's analyses and role guesses (ChatAnalyze, ContactSuggest); absent where the machine has no MCP host (tests). */
-  replyAssistant?: Pick<ReplyAssistant, "analyze" | "suggest">;
   /** Screenshots of the machine's screens (tunelo-capture, ADR 0031); absent where the machine has none (tests). */
   capture?: Pick<CaptureService, "request" | "forget" | "hold" | "release">;
 };
@@ -1068,19 +1064,6 @@ export class Connection {
             (value) => this.send(id, { case: "quickWriteResult", value }),
             (err: unknown) => this.sendError(id, err),
           );
-          return;
-        }
-        case "chatAnalyze": {
-          const assistant = this.ctx.replyAssistant;
-          if (!assistant) return this.send(id, { case: "error", value: refusal("this machine runs no reply analyses", ErrorReason.UNSUPPORTED_REQUEST) });
-          // Every state of the run goes back to this device, by id.
-          assistant.analyze(wireId(b.value.chatId), b.value.deep, b.value.context, (state) => this.send(id, { case: "chatAnalyzeState", value: chatAnalyzeStateBody(state) }));
-          return;
-        }
-        case "contactSuggest": {
-          const assistant = this.ctx.replyAssistant;
-          if (!assistant) return this.send(id, { case: "error", value: refusal("this machine runs no reply analyses", ErrorReason.UNSUPPORTED_REQUEST) });
-          assistant.suggest(b.value.userIds.map(wireId), (state) => this.send(id, { case: "contactSuggestState", value: contactSuggestStateBody(state) }));
           return;
         }
         case "projectConfigGet": {

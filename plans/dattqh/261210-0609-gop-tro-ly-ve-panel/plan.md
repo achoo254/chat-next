@@ -41,7 +41,7 @@ Observatory, metric, intel; cách gửi tin có thẻ duyệt (`chat_send_messag
 | 1 | [Tool nháp và tool đọc hồ sơ](./phase-01-tool-nhap-va-ho-so.md) | Done (deploy 10/12) | — |
 | 2 | [Panel gọn: thẻ nháp, bỏ chip](./phase-02-panel-gon-chip.md) | Done (deploy 10/12) | 1 |
 | 3 | [Gỡ thẻ phân tích trên web](./phase-03-go-the-tren-web.md) | Done (deploy 10/12) | 2 |
-| 4 | [Gỡ phân tích ở agent, server, proto, DB](./phase-04-go-phan-tich-agent-server.md) | Pending | 3 |
+| 4 | [Gỡ phân tích ở agent, server, proto, DB](./phase-04-go-phan-tich-agent-server.md) | Done (tunelo 3.94.0; migration xoá bảng dời sang phase 5, sau sao lưu) | 3 |
 | 5 | [Sao lưu, deploy, ADR và docs](./phase-05-sao-luu-deploy-docs.md) | Pending | 4 |
 
 Phase 1–2 tự đứng được: đã sửa lỗi nháp ảo ngay cả khi phase 3–5 chưa làm. Có thể deploy sau phase 2 rồi mới gỡ.

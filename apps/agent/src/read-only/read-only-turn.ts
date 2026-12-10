@@ -1,5 +1,5 @@
-// One read-only AI turn of the reply assistant, shared by the chat analysis
-// and the role guesses: Claude's sign-in checked first, a read-only ticket
+// One read-only AI turn, shared by the metric board analysis and the intel
+// triage: Claude's sign-in checked first, a read-only ticket
 // for tunelo's MCP per try (read-only-scope.ts), the tries under the run's
 // deadline, and the answer checked against the shape with every secret
 // hidden. Each ticket ends with its try, whatever happens.
@@ -8,8 +8,7 @@ import { READ_ONLY_MAX_CALLS, readOnlyExposedNames } from "../mcp/read-only-scop
 import type { AnalysisAnswer, AnalysisTurn } from "../providers/claude/analysis-runner.ts";
 import type { TurnFiles } from "../providers/claude/files-turn.ts";
 import { TurnFailed } from "../providers/claude/turn-failure.ts";
-import { retryPrompt } from "./analysis-prompt.ts";
-import { validate } from "./analysis-schema.ts";
+import { retryPrompt, validate } from "./json-answer.ts";
 import { DeadlinePassed, type RunDeadline } from "./run-deadline.ts";
 
 /** One try's time; the run's deadline bounds it too. */
@@ -73,7 +72,7 @@ export interface TurnRequest<T> {
 	schema: z.ZodType<T>;
 	/** Puts right what an answer can do without: takes it when no try gives one `schema` takes. */
 	lastSchema?: z.ZodType<T>;
-	/** The tools the turn may call, as tunelo's MCP names them; the reply assistant's by default (its ticket's scope must match). */
+	/** The tools the turn may call, as tunelo's MCP names them; the app's read tools by default (its ticket's scope must match). */
 	tools?: readonly string[];
 	/** Files the turn may also read (providers/claude/files-turn.ts); none by default. */
 	files?: TurnFiles;

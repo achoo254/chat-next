@@ -34,7 +34,7 @@ export interface SessionToolOptions {
 	/** The app servers' tools the service offers now, and whether this client may write. */
 	offered: { tools: OfferedTool[]; writes: boolean };
 	forward: ForwardCall;
-	/** A read-only client's own allow list (its ticket's scope); the reply assistant's when unset. */
+	/** A read-only client's own allow list (its ticket's scope); the app's read tools when unset. */
 	readOnlyAllows?: (group: string, tool: string) => boolean;
 }
 

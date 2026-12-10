@@ -124,10 +124,6 @@ export const viReply = {
 		},
 	},
 	assistant: {
-		defaults: "Mặc định cho các chat Telegram",
-		trigger: "Khi nào phân tích",
-		model: "Model",
-		models: { auto: "Tự chọn", sonnet: "Luôn Sonnet", opus: "Ưu tiên Opus" },
 		own: "Chat có lời dặn riêng",
 		ownNone: "Chưa có chat nào. Đặt trong Thông tin chat › Trợ lý AI.",
 		unnamed: "Cuộc trò chuyện",
@@ -142,7 +138,6 @@ export const viReply = {
 		instructionsSecret: "Lời dặn có đoạn giống mật khẩu, khoá hoặc token. Bỏ đoạn đó rồi lưu lại.",
 		saveInstructions: "Lưu lời dặn",
 		saved: "Đã lưu",
-		reset: "Về mặc định",
 		open: "Cài đặt AI của chat này",
 		instructionsUnread: "Không tải được lời dặn của chat nên chưa gửi câu hỏi. Thử lại.",
 	},

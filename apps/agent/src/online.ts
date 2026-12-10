@@ -209,7 +209,7 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
         tunnelUrl,
         agentVersion: AGENT_VERSION,
         connectedDeviceKeys: m.connectedDeviceKeys(),
-        workCredentials: await m.canAnalyze(),
+        workCredentials: await m.claudeSignedIn(),
       });
       if (r.revoked) {
         stop("this machine was removed on the web; tunnel closed");

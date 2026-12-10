@@ -17,17 +17,23 @@ breaking:
   # their KbService calls were removed with them. Metric boards read chat groups only (ADR 0044): the file, webhook and
   # typed-in sources, their calls and messages were removed (numbers and names reserved in metrics.proto). A person no
   # longer makes collections (ADR 0044): the calls that made, moved and deleted them, the move of a document, and the
-  # collection a new document went into were removed (numbers and names reserved in kb.proto).
+  # collection a new document went into were removed (numbers and names reserved in kb.proto). The reply assistant's
+  # analyses, open items, suggested contacts and reply settings were removed (ADR 0046): their calls, messages and
+  # enums in reply_assistant.proto and machines.proto, and the analysis frames in remote.proto (numbers reserved).
   ignore_only:
     FILE_NO_DELETE:
       - app/v1/intel.proto
     FIELD_NO_DELETE:
+      - app/v1/reply_assistant.proto
+      - app/v1/machines.proto
       - app/v1/bridge.proto
       - app/v1/kb.proto
       - app/v1/metrics.proto
       - app/v1/updates.proto
       - remote/v1/remote.proto
     MESSAGE_NO_DELETE:
+      - app/v1/reply_assistant.proto
+      - app/v1/machines.proto
       - app/v1/bridge.proto
       - app/v1/kb.proto
       - app/v1/metrics.proto
@@ -35,11 +41,14 @@ breaking:
       - app/v1/users.proto
       - remote/v1/remote.proto
     RPC_NO_DELETE:
+      - app/v1/reply_assistant.proto
+      - app/v1/machines.proto
       - app/v1/bridge.proto
       - app/v1/kb.proto
       - app/v1/metrics.proto
       - app/v1/users.proto
     ENUM_NO_DELETE:
+      - app/v1/reply_assistant.proto
       - app/v1/kb.proto
       - app/v1/metrics.proto
       - app/v1/users.proto

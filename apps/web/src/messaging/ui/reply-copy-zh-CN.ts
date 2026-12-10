@@ -124,10 +124,6 @@ export const zhCNReply: ReplyCopy = {
 		},
 	},
 	assistant: {
-		defaults: "Telegram 聊天的默认设置",
-		trigger: "何时分析",
-		model: "模型",
-		models: { auto: "自动选择", sonnet: "始终 Sonnet", opus: "优先 Opus" },
 		own: "有单独说明的聊天",
 		ownNone: "暂无。可在 聊天信息 › AI 助手 中设置。",
 		unnamed: "聊天",
@@ -142,7 +138,6 @@ export const zhCNReply: ReplyCopy = {
 		instructionsSecret: "说明中有类似密码、密钥或令牌的内容。请删除后再保存。",
 		saveInstructions: "保存说明",
 		saved: "已保存",
-		reset: "恢复默认",
 		open: "此聊天的 AI 设置",
 		instructionsUnread: "无法加载此聊天的说明，因此未发送问题。请重试。",
 	},

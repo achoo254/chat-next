@@ -1,6 +1,6 @@
 ---
 title: "Phase 4: Gỡ phân tích ở agent, server, proto, DB"
-status: todo
+status: done
 priority: P2
 effort: "L"
 dependencies: [3]
@@ -54,3 +54,10 @@ Server:
 
 - Migration xoá bảng không đảo ngược được: chỉ chạy sau khi sao lưu ở phase 5.
 - Máy chạy tunelo cũ có thể vẫn gọi `PutChatAnalysis`: server trả lỗi rõ ràng (unimplemented), không làm hỏng kết nối máy.
+
+## Kết quả (10/12/2026)
+
+- Agent: `src/reply-assistant/` xoá; `read-only-turn.ts`, `run-deadline.ts` sang `src/read-only/` cùng `json-answer.ts` (kiểm JSON, hỏi lại) và `claude-signed-in.ts` (cờ `work_credentials` của heartbeat). Tunelo 3.94.0.
+- Proto: `ReplyAssistantService` còn 6 RPC; `ChatAiSettings` chỉ còn lời dặn; `machines.proto` bỏ 3 RPC phân tích; `remote.proto` giữ chỗ số 210–213. `UpdateChatAnalysis` giữ làm gợi ý đổi lời dặn. `buf.yaml` thêm các tệp vào `ignore_only`.
+- Server: còn `profiles`, `profile_input`, `chat_settings`, `ai_access` (luật ai được nêu tên), `ai_profiles`, `texts`, `wire`, `errors`, `service`. `mentions.go`, `rules.go`, `open_items.go` cũng xoá vì chỉ phân tích dùng. Bỏ vòng nhắc nhở và dọn ngữ cảnh trong `api.go`.
+- Giữ tới phase 5 (bảng còn dữ liệu): `privacy/export_reply_assistant.go`, `privacy/deletion.go`, `replylock`, location nginx `PutChatAnalysis` (đổi conf nginx là bước root riêng). Migration xoá bảng KHÔNG viết ở phase này: migration tự chạy khi deploy nên phải sau sao lưu.

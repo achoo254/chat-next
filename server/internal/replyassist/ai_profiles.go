@@ -11,8 +11,8 @@ import (
 
 // ChatProfilesForAI are the profiles of the members of chatID that an AI
 // session of that chat may read (the chat's AI panel): everything the owner
-// wrote, and the AI summary and topics only where an analysis of the chat
-// could read them (accessForAI), with the names shown. A chat the owner is
+// wrote, and the AI summary and topics only where AI working on the chat may
+// read them (withheldForAI), with the names shown. A chat the owner is
 // not in answers ErrChatNotFound, one they hid from AI ErrHidden.
 func (s *Service) ChatProfilesForAI(ctx context.Context, owner, chatID int64) ([]*appv1.ContactProfile, error) {
 	var out []*appv1.ContactProfile
@@ -34,18 +34,18 @@ func (s *Service) ChatProfilesForAI(ctx context.Context, owner, chatID int64) ([
 		if err != nil {
 			return err
 		}
-		access, err := s.accessForAI(ctx, tx, owner, chatID, profiles, nil)
+		withheld, err := s.withheldForAI(ctx, tx, owner, chatID, profiles)
 		if err != nil {
 			return err
 		}
 		for i, p := range profiles {
-			if access.withheld[p.GetUserId()] {
+			if withheld[p.GetUserId()] {
 				p.AiSummary, p.AiTopics, p.AiUpdatedAt = "", nil, 0
 				p.naming = naming{}
 				profiles[i] = p
 			}
 		}
-		if _, err := s.showNames(ctx, tx, owner, profiles, nil, nil); err != nil {
+		if err := s.showNames(ctx, tx, owner, profiles); err != nil {
 			return err
 		}
 		out = contactProfiles(profiles)

@@ -7,7 +7,6 @@ import (
 	"unicode/utf8"
 
 	appv1 "app.local/server/gen/app/v1"
-	"app.local/server/internal/namemarks"
 )
 
 // Field bounds, in characters.
@@ -16,8 +15,6 @@ const (
 	maxNotes      = 2000
 	maxSummary    = 2000
 	maxListItems  = 20
-	maxItemText   = 500
-	maxDraftText  = 4000
 )
 
 var (
@@ -30,20 +27,6 @@ var (
 		appv1.ContactRole_CONTACT_ROLE_COLLEAGUE:  "colleague",
 		appv1.ContactRole_CONTACT_ROLE_OTHER_DEPT: "other_dept",
 		appv1.ContactRole_CONTACT_ROLE_FAMILY:     "family",
-	}
-	directionNames = map[appv1.OpenItemDirection]string{
-		appv1.OpenItemDirection_OPEN_ITEM_DIRECTION_OWNER_OWES: "owner_owes",
-		appv1.OpenItemDirection_OPEN_ITEM_DIRECTION_THEY_OWE:   "they_owe",
-	}
-	statusNames = map[appv1.OpenItemStatus]string{
-		appv1.OpenItemStatus_OPEN_ITEM_STATUS_OPEN:      "open",
-		appv1.OpenItemStatus_OPEN_ITEM_STATUS_DONE:      "done",
-		appv1.OpenItemStatus_OPEN_ITEM_STATUS_DISMISSED: "dismissed",
-	}
-	outcomeNames = map[appv1.DraftOutcome]string{
-		appv1.DraftOutcome_DRAFT_OUTCOME_SENT:      "sent",
-		appv1.DraftOutcome_DRAFT_OUTCOME_EDITED:    "edited",
-		appv1.DraftOutcome_DRAFT_OUTCOME_DISCARDED: "discarded",
 	}
 )
 
@@ -67,13 +50,6 @@ func cleanText(s string, limit int, multiline bool) (string, bool) {
 		return "", false
 	}
 	return s, plainText(s, multiline)
-}
-
-// cleanMarked is cleanText of many lines for a text to store with name
-// marks, each counted as the longest name.
-func cleanMarked(s string, limit int) (string, bool) {
-	s = strings.TrimSpace(s)
-	return s, namemarks.Length(s) <= limit && plainText(s, true)
 }
 
 // plainText reports whether s is valid UTF-8 without control characters.
@@ -110,13 +86,4 @@ func unixOrZero(t *time.Time) int64 {
 		return 0
 	}
 	return t.Unix()
-}
-
-// timeOrNil is a stored time of a Unix-seconds field (0: none).
-func timeOrNil(sec int64) *time.Time {
-	if sec <= 0 {
-		return nil
-	}
-	t := time.Unix(sec, 0).UTC()
-	return &t
 }

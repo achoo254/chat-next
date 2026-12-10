@@ -1,4 +1,4 @@
-// One read-only turn of `claude -p` for the reply assistant: no built-in tool
+// One read-only turn of `claude -p` (a metric board analysis, an intel check): no built-in tool
 // (`--tools ""`: no Bash, Read, Write, web or tool search), no setting source
 // (no project settings, hooks or CLAUDE.md), no auto memory, only tunelo's
 // MCP over the service's loopback endpoint with a read-only ticket

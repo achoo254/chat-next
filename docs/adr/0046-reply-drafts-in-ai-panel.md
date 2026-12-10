@@ -19,7 +19,7 @@ Soạn tin trả lời có hai hệ: thẻ «Trợ lý trả lời» do máy t�
 - **Chữ thường chỉ đưa được khi có khối nháp.** Câu trả lời chữ chỉ còn nút «Đưa vào ô soạn tin» khi nó có khối trích dẫn `> `: máy cũ và
   phiên mở trước khi máy cập nhật vẫn dùng được, còn câu trả lời không có nháp, hay chỉ chép lại nháp đã có thẻ, thì không có nút.
 - **Panel đọc hồ sơ người qua tool.** `chat_get_contact_profiles {chat_id}` (Chat server, `chat:read`) trả hồ sơ của người trong chat: mọi
-  phần chủ viết, phần tóm tắt AI chỉ khi luật đọc của phân tích cho phép (`accessForAI`), tên đã hiện; chat ẩn với AI bị từ chối như mọi tool.
+  phần chủ viết, phần tóm tắt AI chỉ khi AI làm việc trên chat đó được đọc (`withheldForAI`), tên đã hiện; chat ẩn với AI bị từ chối như mọi tool.
 - **Bỏ chip phụ** của tin đang hỏi (Soạn trả lời, Tóm tắt, Dịch, Giải thích, Chạy/Lưu bằng Localman): người dùng tự hỏi bằng lời.
 - **Gỡ thẻ phân tích** (theo plan, sau bước trên): thẻ, giới hạn lượt/ngày, phân tích kỹ, «Hỏi trên máy», việc còn mở và nhắc nhở, mẫu
   giọng, gợi ý vai trò; sao lưu rồi xoá bảng của chúng. Phần tóm tắt AI trong hồ sơ thôi được cập nhật, chủ sửa tay khi cần.
@@ -29,3 +29,7 @@ Soạn tin trả lời có hai hệ: thẻ «Trợ lý trả lời» do máy t�
 - Mở chat không còn nháp tự động; muốn có nháp thì hỏi trong panel.
 - Một nháp không thể "có" mà không có thẻ: nút đi theo tool call, không theo lời model.
 - Ít code hơn sau khi gỡ thẻ: server `replyassist` chỉ còn hồ sơ, lời dặn và luật đọc cho AI.
+- Gỡ ở tunelo 3.94.0: máy không còn nhận `ChatAnalyze`/`ContactSuggest` (số trường giữ chỗ trong `remote.proto`), server bỏ
+  `BeginChatAnalysis`, `PutChatAnalysis`, `PutContactSuggestions` và các RPC thẻ, việc còn mở, gợi ý, cài đặt lượt (trả `unimplemented`
+  cho tunelo cũ). `ChatAiSettings` chỉ còn lời dặn. `HeartbeatRequest.work_credentials` giờ báo máy có tài khoản Claude đăng nhập. Bảng dữ
+  liệu cũ còn nguyên tới bước sao lưu rồi xoá; xuất dữ liệu riêng tư vẫn gồm chúng tới lúc đó.

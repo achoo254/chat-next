@@ -87,6 +87,9 @@ enum HandshakeErrorCode {
 // After the handshake: every WebSocket message is one sealed Frame.
 
 message Frame {
+  // The reply assistant's analyses and role guesses, removed with it (ADR 0046).
+  reserved 210 to 213;
+  reserved "chat_analyze", "chat_analyze_state", "contact_suggest", "contact_suggest_state";
   reserved 63 to 65, 81 to 84, 94 to 97, 99 to 104;
   reserved "totp_set", "totp_status_request", "totp_status";
   reserved "secret_prompt", "secret_prompt_ended", "secret_list_result", "secret_provide", "secret_decline", "secret_list", "secret_remove";
@@ -395,17 +398,6 @@ message Frame {
     QuickWriteUndo quick_write_undo = 208;
     // B → A
     QuickWriteResult quick_write_result = 209;
-    // The reply assistant (tunelo with reply analyses): see "reply
-    // analyses" below. An older tunelo answers these with
-    // ERROR_REASON_UNSUPPORTED_REQUEST.
-    // A → B, answered with ChatAnalyzeState
-    ChatAnalyze chat_analyze = 210;
-    // B → A: to the device that asked, as the run moves on.
-    ChatAnalyzeState chat_analyze_state = 211;
-    // A → B, answered with ContactSuggestState
-    ContactSuggest contact_suggest = 212;
-    // B → A: to the device that asked.
-    ContactSuggestState contact_suggest_state = 213;
     // A → B: an open Chat holds (or lets go) its screenshot shortcut on this
     // machine, from any app (CaptureInfo.chat_shortcut). Answered with Ack.
     CaptureShortcut capture_shortcut = 214;
@@ -431,80 +423,6 @@ message Frame {
     // B → A: the answer, and unasked to every connected device when the list changes.
     ChatIntelState chat_intel_state = 221;
   }
-}
-
-// --- reply analyses -----------------------------------------------------------
-//
-// The device asks a machine that keeps the work credentials to analyse a
-// Telegram chat the user opened. The machine starts the run with the server
-// (MachineAgentService.BeginChatAnalysis, which applies the caps and the
-// chat rules), reads the chat with its own sign-in, runs one read-only AI
-// turn and stores the result (PutChatAnalysis); every device then hears
-// UpdateChatAnalysis from the server and reads the result there. Nothing of
-// the result goes through these frames. One run per chat at a time on a
-// machine: a second ChatAnalyze of a running chat only gets its state.
-
-message ChatAnalyze {
-  int64 chat_id = 1;
-  // "Phân tích kỹ": the strong model, if the day's cap allows.
-  bool deep = 2;
-  // What the owner pasted back from the AI of a project's repository, after
-  // the analysis handed it a prompt (ReplyAnalysisJson.repo_prompt): the run
-  // reads it as context and keeps it in its result (pasted_context). At most
-  // 8000 characters; "" for none. Older machines ignore it.
-  string context = 3;
-}
-
-enum ChatAnalyzeStatus {
-  CHAT_ANALYZE_STATUS_UNSPECIFIED = 0;
-  CHAT_ANALYZE_STATUS_RUNNING = 1;
-  // Stored: read it with ReplyAssistantService.GetChatAnalysis.
-  CHAT_ANALYZE_STATUS_DONE = 2;
-  CHAT_ANALYZE_STATUS_FAILED = 3;
-  // The day's cap is spent (reply_cap_reached).
-  CHAT_ANALYZE_STATUS_CAP_REACHED = 4;
-  // Not sent since tunelo 3.46.0, which needs no work credentials.
-  CHAT_ANALYZE_STATUS_NO_CREDENTIALS = 5;
-  // The server refused the chat (not Telegram, hidden from AI, not the
-  // user's).
-  CHAT_ANALYZE_STATUS_NOT_ALLOWED = 6;
-  // No AI account is signed in on the machine.
-  CHAT_ANALYZE_STATUS_SIGNED_OUT = 7;
-}
-
-message ChatAnalyzeState {
-  int64 chat_id = 1;
-  ChatAnalyzeStatus state = 2;
-  // FAILED: a short reason for the user, never message content.
-  string error = 3;
-  // DONE: the stored analysis (0 when a newer one was stored already).
-  int64 analysis_id = 4;
-  // RUNNING: the model run ("sonnet", "opus").
-  string model = 5;
-}
-
-// Guess the roles of the candidates of ReplyAssistantService
-// .ListContactCandidates; the machine stores them with
-// PutContactSuggestions.
-message ContactSuggest {
-  // At most 50.
-  repeated int64 user_ids = 1;
-}
-
-enum ContactSuggestStatus {
-  CONTACT_SUGGEST_STATUS_UNSPECIFIED = 0;
-  CONTACT_SUGGEST_STATUS_RUNNING = 1;
-  // Stored: list the candidates again.
-  CONTACT_SUGGEST_STATUS_DONE = 2;
-  CONTACT_SUGGEST_STATUS_FAILED = 3;
-  // Not sent since tunelo 3.46.0, which needs no work credentials.
-  CONTACT_SUGGEST_STATUS_NO_CREDENTIALS = 4;
-  CONTACT_SUGGEST_STATUS_SIGNED_OUT = 5;
-}
-
-message ContactSuggestState {
-  ContactSuggestStatus state = 1;
-  string error = 2;
 }
 
 // --- quick writes -------------------------------------------------------------

@@ -1805,9 +1805,10 @@ func (x *UpdateDialogInboxLevel) GetLevel() InboxLevel {
 	return InboxLevel_INBOX_LEVEL_UNSPECIFIED
 }
 
-// A reply analysis of a chat was stored or removed
-// (ReplyAssistantService.GetChatAnalysis has the new state). A hint without
-// content, to the owner's sessions only.
+// The user's AI settings of a chat changed
+// (ReplyAssistantService.GetChatAiSettings has them). A hint without
+// content, to the owner's sessions only. Named for the reply analyses it
+// first told of, removed since (ADR 0046).
 type UpdateChatAnalysis struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ChatId        int64                  `protobuf:"varint,1,opt,name=chat_id,json=chatId,proto3" json:"chat_id,omitempty"`
@@ -1852,7 +1853,7 @@ func (x *UpdateChatAnalysis) GetChatId() int64 {
 	return 0
 }
 
-// A contact profile of the user, or its open items, changed or went away
+// A contact profile of the user changed or went away
 // (ReplyAssistantService.ListContactProfiles). A hint without content.
 type UpdateContactProfile struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`

@@ -50,7 +50,7 @@ export interface ReadOnlyScope {
 /** Tool calls one ticket (one turn) may make. */
 export const READ_ONLY_MAX_CALLS = 8;
 
-/** The reply assistant's scope. */
+/** The default scope: the app's read tools. */
 export const REPLY_SCOPE: ReadOnlyScope = { tools: READ_ONLY_APP_TOOLS, maxCalls: READ_ONLY_MAX_CALLS, keepResults: false };
 /** A metric board analysis's scope: its results are kept, as every number it writes is checked against them. */
 export const METRICS_SCOPE: ReadOnlyScope = { tools: METRICS_READ_ONLY_TOOLS, maxCalls: READ_ONLY_MAX_CALLS, keepResults: true };
@@ -62,7 +62,7 @@ export const READ_ONLY_RESULT_MAX_CHARS = 16 * 1024;
 export const CALLS_SPENT = `This analysis has used its ${READ_ONLY_MAX_CALLS} tool calls: answer now with what you have, and name what you could not check.`;
 export const NOT_READ_ONLY = "This analysis may only read: this tool is not one it may call.";
 
-/** Whether a read-only ticket of `tools` (the reply assistant's by default) may call `tool` of `group`. */
+/** Whether a read-only ticket of `tools` (the app's read tools by default) may call `tool` of `group`. */
 export function readOnlyAllows(group: string, tool: string, tools = READ_ONLY_APP_TOOLS): boolean {
 	const names = Object.hasOwn(tools, group) ? tools[group as GroupName] : undefined;
 	return names?.includes(tool) ?? false;
