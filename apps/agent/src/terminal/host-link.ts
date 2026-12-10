@@ -107,7 +107,8 @@ const eventSchema = z.discriminatedUnion("event", [
   z.object({
     event: z.literal("signal"),
     conn: z.number().int(),
-    kind: z.enum(["answer", "candidate", "end"]),
+    // offer: a pipe to another machine offers (control minor 3).
+    kind: z.enum(["offer", "answer", "candidate", "end"]),
     sdp: z.string().optional(),
     candidate: z.string().optional(),
     reason: z.string().max(64).optional(),
@@ -118,6 +119,21 @@ const eventSchema = z.discriminatedUnion("event", [
     state: z.enum(["connecting", "direct", "relay", "closed"]),
     rttMs: z.number().nonnegative().optional(),
     reason: z.string().max(64).optional(),
+  }),
+  // A pipe to another machine (control minor 3): the path it uses now, and its end.
+  z.object({
+    event: z.literal("pipe_state"),
+    conn: z.number().int(),
+    state: z.enum(["direct", "relay"]),
+    rttMs: z.number().nonnegative().optional(),
+  }),
+  z.object({
+    event: z.literal("pipe_closed"),
+    conn: z.number().int(),
+    reason: z.string().max(64),
+    bytesIn: z.number().int().nonnegative(),
+    bytesOut: z.number().int().nonnegative(),
+    direct: z.boolean(),
   }),
   z.object({ event: z.literal("session_exit"), session: z.number().int(), code: z.number().int(), signal: z.number().int() }),
   auditSchema.extend({ event: z.literal("audit") }),

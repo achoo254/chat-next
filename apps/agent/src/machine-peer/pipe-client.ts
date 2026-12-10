@@ -9,10 +9,15 @@
 // pipe's local end. What the other machine sends before (an SSH server
 // speaks first) waits, at most a window's worth since nothing is
 // acknowledged yet.
+//
+// When both machines' terminal processes can hold the pipe, this machine's
+// opens the one-time port instead (framed-pipe.ts), and the bytes never
+// pass through this service once the direct path is open.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { type Server, type Socket, createServer } from "node:net";
 import { ErrorReason, type Frame } from "@achoo254/chat-proto/remote/remote";
 import type { MachineLink } from "./dialer.ts";
+import { FramedPipe, type PipeBody, type PipeTerminal } from "./framed-pipe.ts";
 import { PipeEnd } from "./pipe.ts";
 
 /** How long the opened pipe waits for the command to connect. */
@@ -108,14 +113,20 @@ export class RemotePipe {
   }
 }
 
+/** Takes the frames of one pipe number. */
+type PipeHandler = { frame(body: Frame["body"]): void; linkClosed(): void };
+
+/** A pipe both terminal processes hold: the door is this machine's terminal process's. */
+export type FramedDoor = { kind: "framed"; door: PipeDoor };
+
 /** The pipes of one link: numbers them and hands each the frames of its number. */
 class PipeMux {
   private next = 0;
-  readonly pipes = new Map<number, RemotePipe>();
+  readonly pipes = new Map<number, PipeHandler>();
 
   constructor(private readonly link: MachineLink) {
     link.onUnasked((body) => {
-      if (body.case === "machinePipeData" || body.case === "machinePipeAck" || body.case === "machinePipeClose") {
+      if (body.case === "machinePipeData" || body.case === "machinePipeAck" || body.case === "machinePipeClose" || body.case === "machinePipeSignal") {
         this.pipes.get(body.value.pipe)?.frame(body);
       }
     });
@@ -124,42 +135,95 @@ class PipeMux {
     });
   }
 
-  async open(port: number): Promise<RemotePipe> {
+  /** Opens the pipe on the other machine; `terminal` asks for a framed one. */
+  async open(port: number, terminal?: PipeTerminal): Promise<RemotePipe | FramedDoor> {
     const id = ++this.next;
     const release = this.link.hold();
-    const pipe = new RemotePipe(id, this.link, () => {
+    let released = false;
+    const done = () => {
+      if (released) return;
+      released = true;
       this.pipes.delete(id);
       release();
-    });
+    };
     // Registered first: the other machine's first bytes follow its answer at once.
-    this.pipes.set(id, pipe);
+    const early: Frame["body"][] = [];
+    let linkGone = false;
+    this.pipes.set(id, { frame: (b) => early.push(b), linkClosed: () => (linkGone = true) });
     let answer: Frame["body"];
     try {
-      answer = await this.link.request({ case: "machinePipeOpen", value: { pipe: id, port } });
+      answer = await this.link.request({ case: "machinePipeOpen", value: { pipe: id, port, framed: terminal !== undefined } });
     } catch (err) {
-      pipe.linkClosed();
+      done();
       throw err;
     }
-    if (answer.case === "machinePipeOpened") return pipe;
-    pipe.linkClosed();
+    if (answer.case === "machinePipeOpened" && linkGone) {
+      done();
+      throw new PipeRefused("refused", `${this.link.machine.name}: the link closed`);
+    }
+    if (answer.case === "machinePipeOpened" && answer.value.framed && terminal) return this.framed(id, terminal, early, done);
+    if (answer.case === "machinePipeOpened") {
+      const pipe = new RemotePipe(id, this.link, done);
+      this.pipes.set(id, pipe);
+      for (const b of early) pipe.frame(b);
+      return pipe;
+    }
+    done();
     if (answer.case === "error") {
       const reason = answer.value.reason === ErrorReason.MACHINE_SSH_OFF ? "machine_ssh_off" : answer.value.reason === ErrorReason.SSHD_MISSING ? "sshd_missing" : "refused";
       throw new PipeRefused(reason, `${this.link.machine.name}: ${answer.value.message}`);
     }
     throw new PipeRefused("refused", `${this.link.machine.name} did not open the pipe`);
   }
+
+  private async framed(id: number, terminal: PipeTerminal, early: Frame["body"][], done: () => void): Promise<FramedDoor> {
+    const fp = new FramedPipe(terminal, id, (body) => this.link.post(body), done);
+    const take = (b: Frame["body"]) => {
+      if (isPipeBody(b)) fp.remote(b);
+    };
+    this.pipes.set(id, { frame: take, linkClosed: () => fp.close("link_closed", false) });
+    for (const b of early) take(b);
+    try {
+      const opened = await terminal.openPipe({ role: "offer", direct: true }, fp);
+      fp.attach(opened.conn);
+      return { kind: "framed", door: { port: opened.port, token: opened.token } };
+    } catch (err) {
+      fp.close("error");
+      throw new PipeRefused("refused", `this machine's terminal process did not take the pipe (${(err as Error).message})`);
+    }
+  }
+}
+
+function isPipeBody(b: Frame["body"]): b is Frame["body"] & PipeBody {
+  return b.case === "machinePipeData" || b.case === "machinePipeSignal" || b.case === "machinePipeClose";
 }
 
 const muxes = new WeakMap<MachineLink, PipeMux>();
 
-/** Opens a pipe to port on the other machine of link. */
-export function openRemotePipe(link: MachineLink, port: number): Promise<RemotePipe> {
+function muxOf(link: MachineLink): PipeMux {
   let mux = muxes.get(link);
   if (!mux) {
     mux = new PipeMux(link);
     muxes.set(link, mux);
   }
-  return mux.open(port);
+  return mux;
+}
+
+/** Opens a pipe to port on the other machine of link, carried by this service. */
+export async function openRemotePipe(link: MachineLink, port: number): Promise<RemotePipe> {
+  const pipe = await muxOf(link).open(port);
+  if (pipe instanceof RemotePipe) return pipe;
+  throw new Error("a framed pipe without a terminal process");
+}
+
+/**
+ * Opens a pipe to port on the other machine of link and the door for the
+ * command: the terminal processes hold it when both can (`terminal` given
+ * and the other machine agrees), else this service.
+ */
+export async function openPipeDoor(link: MachineLink, port: number, terminal: PipeTerminal | undefined): Promise<PipeDoor> {
+  const pipe = await muxOf(link).open(port, terminal);
+  return pipe instanceof RemotePipe ? servePipeDoor(pipe) : pipe.door;
 }
 
 /** Where the command connects to take the pipe's local end. */

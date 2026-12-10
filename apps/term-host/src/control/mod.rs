@@ -64,6 +64,12 @@ pub enum ControlMsg {
         peer: u64,
         event: crate::rtc::PeerEvent,
     },
+    /// From the socket threads, door or connector of pipe `pipe` (`conn`).
+    Pipe {
+        conn: u32,
+        pipe: u64,
+        io: crate::pipe::PipeIo,
+    },
     /// A history rebuild finished (`history.rs`), for the job `token`.
     HistoryBuilt {
         token: u64,

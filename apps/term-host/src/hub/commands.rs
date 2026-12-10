@@ -34,6 +34,15 @@ impl Hub {
                 self.exit.get_or_insert(ExitReason::ShutdownCommand);
                 return;
             }
+            Ok(Command::PipeOpen {
+                conn,
+                offer,
+                port,
+                direct,
+            }) => {
+                self.pipe_open(id, conn, offer, port, direct);
+                return;
+            }
             Ok(cmd) => self.exec(cmd),
             Err(e) => Err(e),
         };
@@ -80,7 +89,15 @@ impl Hub {
                 kind,
                 sdp,
                 candidate,
+            } if self.pipes.contains_key(&conn) => self.pipe_signal(conn, kind, sdp, candidate),
+            Command::Signal {
+                conn,
+                kind,
+                sdp,
+                candidate,
             } => self.signal(conn, kind, sdp, candidate),
+            Command::PipeOpen { .. } => Ok(json!({})),
+            Command::PipeClose { conn } => self.pipe_close_cmd(conn),
             Command::RelayOpen { conn } => {
                 let Some(tx) = self.agent.as_ref().map(|a| a.tx.clone()) else {
                     return Err(err(code::INTERNAL, "no agent link"));
@@ -221,6 +238,7 @@ impl Hub {
                     self.end_direct(conn, None);
                 }
             }
+            SignalKind::Answer => return Err(err(code::BAD_REQUEST, "a terminal client offers")),
         }
         Ok(json!({}))
     }
@@ -229,6 +247,9 @@ impl Hub {
         if self.revoked.contains(&key) {
             self.record_audit(AuditKind::Denied, None, Some(conn), Some(key));
             return Err(err(code::REVOKED, "device revoked"));
+        }
+        if self.pipes.contains_key(&conn) {
+            return Err(err(code::BAD_REQUEST, "conn is a pipe"));
         }
         match self.conns.get(&conn) {
             Some(c) if c.is_open() => return Err(err(code::BAD_REQUEST, "conn already open")),

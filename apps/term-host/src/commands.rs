@@ -16,7 +16,9 @@ use crate::wire::{MAX_DIM, MIN_DIM};
 pub const MAJOR: u64 = 1;
 /// 1: `hello` lists the live connections (`connections`).
 /// 2: `open` takes `TUNELO_MCP_HTTP_TICKET` in `env`.
-pub const MINOR: u64 = 2;
+/// 3: byte pipes to another machine (`pipe_open`, `pipe_close`, `signal`
+///    `answer`, events `pipe_state` and `pipe_closed`).
+pub const MINOR: u64 = 3;
 /// Default lifetime of a grant without a transport.
 pub const DEFAULT_GRANT_MS: u64 = 60_000;
 pub const MAX_GRANT_MS: u64 = 600_000;
@@ -55,6 +57,8 @@ fn bad(message: impl Into<String>) -> CmdError {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SignalKind {
     Offer,
+    /// The answer to a pipe's own offer.
+    Answer,
     Candidate,
     End,
 }
@@ -85,6 +89,18 @@ pub enum Command {
         candidate: Option<String>,
     },
     RelayOpen {
+        conn: u32,
+    },
+    /// A byte pipe to another machine: `offer` on the calling machine (a
+    /// door for `tunelo connect`), else connect to `127.0.0.1:port`.
+    PipeOpen {
+        conn: u32,
+        offer: bool,
+        port: u16,
+        /// Try the direct path (calling machine).
+        direct: bool,
+    },
+    PipeClose {
         conn: u32,
     },
     ConnClose {
@@ -230,9 +246,10 @@ pub fn parse(body: &[u8]) -> (Value, Result<Command, CmdError>) {
         "signal" => params::<SignalP>(&v).and_then(|p| {
             let kind = match p.kind.as_str() {
                 "offer" => SignalKind::Offer,
+                "answer" => SignalKind::Answer,
                 "candidate" => SignalKind::Candidate,
                 "end" => SignalKind::End,
-                _ => return Err(bad("kind must be offer, candidate or end")),
+                _ => return Err(bad("kind must be offer, answer, candidate or end")),
             };
             for text in [&p.sdp, &p.candidate].into_iter().flatten() {
                 if text.len() > MAX_SIGNAL_TEXT || text.contains('\0') {
@@ -240,8 +257,10 @@ pub fn parse(body: &[u8]) -> (Value, Result<Command, CmdError>) {
                 }
             }
             match kind {
-                SignalKind::Offer if p.sdp.as_deref().is_none_or(str::is_empty) => {
-                    return Err(bad("offer needs sdp"))
+                SignalKind::Offer | SignalKind::Answer
+                    if p.sdp.as_deref().is_none_or(str::is_empty) =>
+                {
+                    return Err(bad("offer and answer need sdp"))
                 }
                 SignalKind::Candidate if p.candidate.is_none() => {
                     return Err(bad("candidate needs candidate"))
@@ -257,6 +276,24 @@ pub fn parse(body: &[u8]) -> (Value, Result<Command, CmdError>) {
         }),
         "relay_open" => params::<ConnP>(&v).map(|p| Command::RelayOpen { conn: p.conn }),
         "conn_close" => params::<ConnP>(&v).map(|p| Command::ConnClose { conn: p.conn }),
+        "pipe_open" => params::<PipeOpenP>(&v).and_then(|p| {
+            let offer = match p.role.as_str() {
+                "offer" => true,
+                "answer" => false,
+                _ => return Err(bad("role must be offer or answer")),
+            };
+            let port = p.port.unwrap_or(0);
+            if !offer && port == 0 {
+                return Err(bad("answer needs port"));
+            }
+            Ok(Command::PipeOpen {
+                conn: p.conn,
+                offer,
+                port,
+                direct: p.direct.unwrap_or(true),
+            })
+        }),
+        "pipe_close" => params::<ConnP>(&v).map(|p| Command::PipeClose { conn: p.conn }),
         "revoke_device" => params::<KeyP>(&v).and_then(|p| {
             Ok(Command::RevokeDevice {
                 key: device_key(&p.device_key)?,
@@ -440,6 +477,14 @@ struct SignalP {
 #[derive(Deserialize)]
 struct ConnP {
     conn: u32,
+}
+
+#[derive(Deserialize)]
+struct PipeOpenP {
+    conn: u32,
+    role: String,
+    port: Option<u16>,
+    direct: Option<bool>,
 }
 
 #[derive(Deserialize)]

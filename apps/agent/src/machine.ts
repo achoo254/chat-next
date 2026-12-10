@@ -19,7 +19,7 @@ import { type WebSocket, WebSocketServer } from "ws";
 import { ConfigStore, type SiblingMachine, type TrustedDevice, deviceLabel, kbCurateOn, kbDistillOn, memorySyncOf } from "./config.ts";
 import { DeviceTrust } from "./device-trust.ts";
 import { MachineDialer } from "./machine-peer/dialer.ts";
-import { type PipeDoor, openRemotePipe, servePipeDoor } from "./machine-peer/pipe-client.ts";
+import { type PipeDoor, openPipeDoor } from "./machine-peer/pipe-client.ts";
 import { MACHINE_SSH_FILE, PipeHost } from "./machine-peer/pipe-host.ts";
 import { PushCoalescer } from "./machine-peer/push-coalescer.ts";
 import { hasInclude, sshPaths, tuneloSshConfig, writeTuneloSsh } from "./machine-peer/ssh-config.ts";
@@ -438,6 +438,14 @@ export class Machine {
     this.machinePipes = new PipeHost({
       enabled: () => this.machineSsh.enabled(),
       audit: this.audit,
+      // Built later in the constructor; read only when a pipe opens.
+      terminal: {
+        pipesReady: () => this.terminal.pipesReady(),
+        openPipe: (spec, owner) => this.terminal.openPipe(spec, owner),
+        relay: (conn, frame) => this.terminal.relay(conn, frame),
+        pipeSignal: (conn, signal) => this.terminal.pipeSignal(conn, signal),
+        closePipe: (conn) => this.terminal.closePipe(conn),
+      },
       onOpened: (id) => this.sshPushes.hit(id),
       log: (line) => this.log(line),
     });
@@ -1124,8 +1132,8 @@ export class Machine {
    */
   async openMachinePipe(target: string, port: number): Promise<PipeDoor> {
     const link = await this.peers.link(target);
-    const pipe = await openRemotePipe(link, port);
-    return servePipeDoor(pipe);
+    // The terminal processes hold the pipe (and take it direct) when they can.
+    return openPipeDoor(link, port, (await this.terminal.pipesReady()) ? this.terminal : undefined);
   }
 
   /** Hears when links to or from other machines open or close (online.ts beats faster meanwhile). */

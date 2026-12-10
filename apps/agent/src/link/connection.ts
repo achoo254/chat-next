@@ -211,7 +211,7 @@ const refusal = (message: string, reason: ErrorReason) => ({ code: ErrorCode.INV
  * What another machine of the account may ask (ADR 0048): an allowlist, so a
  * request added for devices is never served to a machine by default.
  */
-const SIBLING_REQUESTS: ReadonlySet<Frame["body"]["case"]> = new Set(["ping", "machinePipeOpen", "machinePipeData", "machinePipeAck", "machinePipeClose"]);
+const SIBLING_REQUESTS: ReadonlySet<Frame["body"]["case"]> = new Set(["ping", "machinePipeOpen", "machinePipeData", "machinePipeAck", "machinePipeClose", "machinePipeSignal"]);
 
 /** A thread's uncommitted changes as devices get them (only over the sealed link). */
 export function gitChangesBody(threadId: string, r: GitChangesResult) {

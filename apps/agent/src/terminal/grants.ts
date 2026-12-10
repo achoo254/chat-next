@@ -64,6 +64,11 @@ export class Grants {
     }
   }
 
+  /** A connection id for something that is not a device's grant (a pipe to another machine). */
+  nextId(): number {
+    return this.take();
+  }
+
   /** A grant of `conn` is on its way to the terminal process. */
   isGranting(conn: number): boolean {
     return this.granting.has(conn);

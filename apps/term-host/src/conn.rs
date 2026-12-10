@@ -41,6 +41,16 @@ impl RelaySink {
     pub fn link(&self) -> u64 {
         self.agent.link()
     }
+
+    /// Send one frame that is not a terminal frame (a pipe's). False when
+    /// the agent link is gone.
+    pub fn send_bytes(&self, frame: &[u8]) -> bool {
+        let mut buf = Vec::with_capacity(4 + 1 + 4 + frame.len());
+        crate::control::begin_relay_frame(&mut buf, self.conn);
+        buf.extend_from_slice(frame);
+        crate::control::finish_frame(&mut buf);
+        self.agent.send_raw(buf)
+    }
 }
 
 impl FrameSink for RelaySink {

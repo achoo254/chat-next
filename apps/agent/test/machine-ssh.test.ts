@@ -15,11 +15,14 @@ import { connectCommand, machineSshCommand, sshSetupCommand } from "../src/comma
 import type { Terminal } from "../src/commands/mcp-local-writes.ts";
 import { ConfigStore } from "../src/config.ts";
 import type { MachineLink } from "../src/machine-peer/dialer.ts";
-import { PipeRefused, openRemotePipe, servePipeDoor } from "../src/machine-peer/pipe-client.ts";
+import type { PipeTerminal } from "../src/machine-peer/framed-pipe.ts";
+import { PipeRefused, openPipeDoor, openRemotePipe, servePipeDoor } from "../src/machine-peer/pipe-client.ts";
 import { MACHINE_SSH_FILE, PipeHost } from "../src/machine-peer/pipe-host.ts";
 import { INCLUDE_LINE, addInclude, hasInclude, removeSshSetup, sshPaths, tuneloSshConfig, writeTuneloSsh } from "../src/machine-peer/ssh-config.ts";
 import { OnOffSetting } from "../src/on-off-setting.ts";
 import { AuditLog } from "../src/safety/audit-log.ts";
+import { ControlError } from "../src/terminal/host-link.ts";
+import type { OpenedPipe, PipeOwner, PipeSpec } from "../src/terminal/terminal-service.ts";
 import { tempDir } from "./harness.ts";
 import { dialerOf, machine, sibling, stopPeers } from "./support/machine-peers.ts";
 
@@ -33,7 +36,11 @@ afterEach(async () => {
 
 /** A local server standing in for sshd; resolves with its port. */
 function listen(onSocket: (s: Socket) => void): Promise<number> {
-  const server = createServer({ allowHalfOpen: true }, onSocket);
+  const server = createServer({ allowHalfOpen: true }, (s) => {
+    // A pipe closed from the other end resets the socket: not this test's concern.
+    s.on("error", () => undefined);
+    onSocket(s);
+  });
   servers.push(server);
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port)));
 }
@@ -51,8 +58,8 @@ const hasher = (s: Socket) => {
   s.on("end", () => s.end(h.digest("hex")));
 };
 
-/** Machine B serving pipes to `port`, and A's link to it. */
-async function pair(port: number, enabled = true) {
+/** Machine B serving pipes to `port`, and A's link to it; `terminal` is B's terminal process. */
+async function pair(port: number, enabled = true, terminal?: PipeTerminal) {
   const state = { enabled, opened: [] as string[] };
   const audit = new AuditLog(join(tempDir(), "audit.jsonl"));
   const host = new PipeHost({
@@ -66,6 +73,7 @@ async function pair(port: number, enabled = true) {
         s.once("error", reject);
       }),
     onOpened: (id) => state.opened.push(id),
+    ...(terminal ? { terminal } : {}),
   });
   const b = await machine({ machinePipes: host });
   const target = sibling(b.key, "7", "Mac mini");
@@ -107,7 +115,7 @@ describe("a pipe to another machine's SSH server", () => {
     await vi.waitFor(() =>
       expect(audit.list(10).map((e) => `${e.device.split(" (")[0]} ${e.action} ${e.detail.split(" · ")[0]}`)).toEqual(["machine PC machine_ssh closed :22", "machine PC machine_ssh opened :22"]),
     );
-    expect(audit.list(1)[0]?.detail).toMatch(/^closed :22 · 5 B in · 19 B out · \d+ s$/);
+    expect(audit.list(1)[0]?.detail).toMatch(/^closed :22 · relay · 5 B in · 19 B out · \d+ s$/);
   });
 
   it("moves 8 MiB within the window and gets the answer after the half-close; the link stays held meanwhile", async () => {
@@ -164,6 +172,118 @@ describe("a pipe to another machine's SSH server", () => {
     await closed(socket);
     await vi.waitFor(() => expect(host.openCount).toBe(0));
     await vi.waitFor(() => expect(link.held).toBe(false));
+  });
+});
+
+/** A terminal process as far as the service sees it: what it was asked, and its owners to speak for. */
+class FakeTerminal implements PipeTerminal {
+  ready = true;
+  fail: Error | undefined;
+  /** openPipe answers after this (ms). */
+  delay = 0;
+  readonly specs: PipeSpec[] = [];
+  readonly owners = new Map<number, PipeOwner>();
+  readonly relayed: string[] = [];
+  readonly signals: string[] = [];
+  readonly closed: number[] = [];
+  constructor(private next: number) {}
+  async pipesReady() {
+    return this.ready;
+  }
+  async openPipe(spec: PipeSpec, owner: PipeOwner): Promise<OpenedPipe> {
+    if (this.fail) throw this.fail;
+    await new Promise((r) => setTimeout(r, this.delay));
+    const conn = this.next++;
+    this.specs.push(spec);
+    this.owners.set(conn, owner);
+    return { conn, port: 4242, token: "a".repeat(64) };
+  }
+  relay(conn: number, frame: Uint8Array) {
+    this.relayed.push(`${conn} ${Buffer.from(frame).toString()}`);
+    return true;
+  }
+  async pipeSignal(conn: number, s: { kind: string; sdp?: string; candidate?: string }) {
+    this.signals.push(`${conn} ${s.kind} ${s.sdp ?? s.candidate ?? ""}`);
+  }
+  closePipe(conn: number) {
+    this.closed.push(conn);
+    const owner = this.owners.get(conn);
+    this.owners.delete(conn);
+    owner?.event({ event: "pipe_closed", conn, reason: "closed", bytesIn: 3, bytesOut: 4, direct: false });
+  }
+  owner(conn: number): PipeOwner {
+    const o = this.owners.get(conn);
+    if (!o) throw new Error(`no pipe ${conn}`);
+    return o;
+  }
+}
+
+describe("a pipe both terminal processes hold", () => {
+  it("forwards their frames and signals, keeps what came before the calling side opened, and logs the path", async () => {
+    const termB = new FakeTerminal(100);
+    const termA = new FakeTerminal(500);
+    termA.delay = 30;
+    const { audit, link, state } = await pair(1, true, termB);
+    const opening = openPipeDoor(link, 22, termA);
+    // B's SSH server speaks as soon as B's terminal process holds the pipe.
+    await vi.waitFor(() => expect(termB.owners.size).toBe(1));
+    const b = termB.owner(100);
+    b.frame(new TextEncoder().encode("SSH-2.0-test"));
+    expect(await opening).toEqual({ port: 4242, token: "a".repeat(64) });
+    expect(termB.specs).toEqual([{ role: "answer", port: 22 }]);
+    expect(termA.specs).toEqual([{ role: "offer", direct: true }]);
+    await vi.waitFor(() => expect(termA.relayed).toEqual(["500 SSH-2.0-test"]));
+    const a = termA.owner(500);
+    a.frame(new TextEncoder().encode("hello"));
+    a.event({ event: "signal", conn: 500, kind: "offer", sdp: "v=0 offer" });
+    a.event({ event: "signal", conn: 500, kind: "candidate", candidate: "candidate:1" });
+    b.event({ event: "signal", conn: 100, kind: "answer", sdp: "v=0 answer" });
+    await vi.waitFor(() => expect(termB.relayed).toEqual(["100 hello"]));
+    await vi.waitFor(() => expect(termB.signals).toEqual(["100 offer v=0 offer", "100 candidate candidate:1"]));
+    await vi.waitFor(() => expect(termA.signals).toEqual(["500 answer v=0 answer"]));
+    expect(link.held).toBe(true);
+    expect(state.opened).toEqual(["5"]);
+    // B's terminal process ends the pipe: B logs it with the path, A's closes its end.
+    b.event({ event: "pipe_state", conn: 100, state: "direct" });
+    b.event({ event: "pipe_closed", conn: 100, reason: "done", bytesIn: 5, bytesOut: 12, direct: true });
+    expect(audit.list(1)[0]?.detail).toMatch(/^closed :22 · direct · 5 B in · 12 B out · \d+ s$/);
+    await vi.waitFor(() => expect(termA.closed).toEqual([500]));
+    await vi.waitFor(() => expect(link.held).toBe(false));
+  });
+
+  it("says no SSH server when B's terminal process finds none, and closes at once when the owner turns SSH off", async () => {
+    const termB = new FakeTerminal(100);
+    termB.fail = new ControlError("connect_failed", "connection refused");
+    const { link, host, audit } = await pair(1, true, termB);
+    const err = await openPipeDoor(link, 22, new FakeTerminal(500)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PipeRefused);
+    expect((err as PipeRefused).reason).toBe("sshd_missing");
+
+    termB.fail = undefined;
+    const termA = new FakeTerminal(500);
+    await openPipeDoor(link, 22, termA);
+    expect(host.openCount).toBe(1);
+    host.closeAll("machine_ssh_off");
+    expect(termB.closed).toEqual([100]);
+    expect(host.openCount).toBe(0);
+    expect(audit.list(1)[0]?.detail).toMatch(/^closed :22 · relay · 3 B in · 4 B out · \d+ s · machine_ssh_off$/);
+    // A hears it and closes its end too.
+    await vi.waitFor(() => expect(termA.closed).toEqual([500]));
+  });
+
+  it("is carried by the services when either terminal process cannot hold it", async () => {
+    const termB = new FakeTerminal(100);
+    termB.ready = false;
+    const { link } = await pair(await listen(echo), true, termB);
+    const termA = new FakeTerminal(500);
+    const door = await openPipeDoor(link, 22, termA);
+    expect(termA.specs).toEqual([]);
+    const socket = netConnect({ host: "127.0.0.1", port: door.port, allowHalfOpen: true });
+    await new Promise((r) => socket.once("connect", r));
+    socket.write(`${door.token}\n`);
+    const got = readAll(socket);
+    socket.end("x");
+    expect((await got).toString()).toBe("SSH-2.0-test\r\nx");
   });
 });
 

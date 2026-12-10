@@ -6,6 +6,10 @@
 //! `term-in` (client to daemon) and `term-out` (daemon to client); the hub
 //! sees them exactly like relay frames, so flow control, offsets, Snapshot
 //! and reattach are shared by both paths.
+//!
+//! A byte pipe to another machine (`pipe.rs`) uses the same peer with the
+//! roles turned around on the calling machine: it offers, writes `term-in`
+//! and reads `term-out`, as a browser would.
 
 use std::collections::VecDeque;
 use std::io;
@@ -16,7 +20,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{select_biased, Receiver, Sender};
-use str0m::change::SdpOffer;
+use str0m::change::{SdpAnswer, SdpOffer, SdpPendingOffer};
 use str0m::channel::ChannelId;
 use str0m::config::CryptoProvider;
 use str0m::net::{DatagramRecv, Protocol, Receive};
@@ -83,6 +87,8 @@ pub enum EndReason {
     NoAddress,
     /// The offer was refused by the WebRTC layer.
     BadOffer,
+    /// The answer to our offer was refused by the WebRTC layer.
+    BadAnswer,
     /// Any other failure of the WebRTC layer or the sockets.
     Error,
 }
@@ -97,6 +103,7 @@ impl EndReason {
             EndReason::Timeout => "timeout",
             EndReason::NoAddress => "no_address",
             EndReason::BadOffer => "bad_offer",
+            EndReason::BadAnswer => "bad_answer",
             EndReason::Error => "error",
         }
     }
@@ -104,6 +111,8 @@ impl EndReason {
 
 /// What a peer thread tells the hub (`ControlMsg::Peer`).
 pub enum PeerEvent {
+    /// The SDP offer of an offering peer (host candidates included).
+    Offer { sdp: String },
     /// The SDP answer (host candidates included).
     Answer { sdp: String },
     /// A local candidate found later (server reflexive).
@@ -123,6 +132,8 @@ enum PeerCmd {
     Frame(Vec<u8>),
     /// A remote ICE candidate (`candidate:...`).
     Candidate(String),
+    /// The answer to an offering peer's offer.
+    Answer(String),
     /// Resolved STUN servers.
     StunServers(Vec<SocketAddr>),
     Close,
@@ -138,6 +149,11 @@ impl PeerHandle {
     /// Hand a remote candidate to the peer (trickle ICE).
     pub fn add_candidate(&self, candidate: String) {
         let _ = self.tx.send(PeerCmd::Candidate(candidate));
+    }
+
+    /// Hand the remote answer to an offering peer.
+    pub fn set_answer(&self, sdp: String) {
+        let _ = self.tx.send(PeerCmd::Answer(sdp));
     }
 }
 
@@ -158,19 +174,26 @@ pub struct DirectSink {
     pool: Receiver<Vec<u8>>,
 }
 
-impl FrameSink for DirectSink {
-    fn send(&mut self, frame: &ServerFrame<'_>) -> Result<(), SinkClosed> {
-        let len = server_frame_len(frame);
+impl DirectSink {
+    /// Queue one message built by `encode` (into a recycled buffer).
+    pub fn send_with(&mut self, len: usize, encode: impl FnOnce(&mut Vec<u8>)) {
         let mut buf = self
             .pool
             .try_recv()
             .unwrap_or_else(|_| Vec::with_capacity(len));
         buf.clear();
-        encode_server(frame, &mut buf);
+        encode(&mut buf);
+        let len = buf.len();
         self.queued.fetch_add(len, Ordering::Relaxed);
         if self.tx.send(PeerCmd::Frame(buf)).is_err() {
             self.queued.fetch_sub(len, Ordering::Relaxed);
         }
+    }
+}
+
+impl FrameSink for DirectSink {
+    fn send(&mut self, frame: &ServerFrame<'_>) -> Result<(), SinkClosed> {
+        self.send_with(server_frame_len(frame), |buf| encode_server(frame, buf));
         // A dead peer thread has already queued `Ended` for the hub, which
         // moves the connection to the relay (the client re-attaches there)
         // or closes it. Failing here would close the whole connection.
@@ -216,11 +239,38 @@ pub fn rtc_config() -> RtcConfig {
 
 static NEXT_PEER: AtomicU64 = AtomicU64::new(1);
 
+/// Which side of the SDP exchange a peer takes.
+enum Role {
+    /// Answer this offer; read `term-in`, write `term-out`.
+    Answer(SdpOffer),
+    /// Make the offer; read `term-out`, write `term-in`.
+    Offer,
+}
+
 /// Start a peer thread answering `offer` for connection `conn`. Events go to
 /// the hub as `ControlMsg::Peer`.
 pub fn start(
     conn: u32,
     offer: SdpOffer,
+    settings: &RtcSettings,
+    hub: Sender<ControlMsg>,
+) -> io::Result<PeerHandle> {
+    spawn(conn, Role::Answer(offer), settings, hub)
+}
+
+/// Start a peer thread that offers (`PeerEvent::Offer`) and waits for the
+/// answer (`PeerHandle::set_answer`).
+pub fn start_offer(
+    conn: u32,
+    settings: &RtcSettings,
+    hub: Sender<ControlMsg>,
+) -> io::Result<PeerHandle> {
+    spawn(conn, Role::Offer, settings, hub)
+}
+
+fn spawn(
+    conn: u32,
+    role: Role,
     settings: &RtcSettings,
     hub: Sender<ControlMsg>,
 ) -> io::Result<PeerHandle> {
@@ -233,7 +283,7 @@ pub fn start(
         .spawn(move || {
             let log = settings.log.clone();
             let notify = Notify { conn, id, hub };
-            let reason = match Peer::setup(&notify, offer, &settings, cmd_tx, rx) {
+            let reason = match Peer::setup(&notify, role, &settings, cmd_tx, rx) {
                 Ok(mut peer) => {
                     let reason = peer.run();
                     peer.stop_readers();
@@ -289,6 +339,11 @@ struct Peer<'a> {
     stun: StunProbes,
     stun_out: Vec<StunSend>,
     started: Instant,
+    /// Labels of the channel read and the channel written.
+    read_label: &'static str,
+    write_label: &'static str,
+    /// An offering peer's offer, until the answer comes.
+    offered: Option<SdpPendingOffer>,
     in_id: Option<ChannelId>,
     out_id: Option<ChannelId>,
     open: bool,
@@ -317,7 +372,7 @@ fn classify(e: &RtcError) -> EndReason {
 impl<'a> Peer<'a> {
     fn setup(
         notify: &'a Notify,
-        offer: SdpOffer,
+        role: Role,
         settings: &RtcSettings,
         cmd_tx: Sender<PeerCmd>,
         cmd_rx: Receiver<PeerCmd>,
@@ -346,13 +401,29 @@ impl<'a> Peer<'a> {
         if sockets.is_empty() {
             return Err(EndReason::NoAddress);
         }
-        let answer = rtc
-            .sdp_api()
-            .accept_offer(offer)
-            .map_err(|_| EndReason::BadOffer)?;
-        if !notify.send(PeerEvent::Answer {
-            sdp: answer.to_sdp_string(),
-        }) {
+        let (read_label, write_label, offered, event) = match role {
+            Role::Answer(offer) => {
+                let answer = rtc
+                    .sdp_api()
+                    .accept_offer(offer)
+                    .map_err(|_| EndReason::BadOffer)?;
+                let event = PeerEvent::Answer {
+                    sdp: answer.to_sdp_string(),
+                };
+                (LABEL_IN, LABEL_OUT, None, event)
+            }
+            Role::Offer => {
+                let mut api = rtc.sdp_api();
+                api.add_channel(LABEL_IN.into());
+                api.add_channel(LABEL_OUT.into());
+                let (offer, pending) = api.apply().ok_or(EndReason::Error)?;
+                let event = PeerEvent::Offer {
+                    sdp: offer.to_sdp_string(),
+                };
+                (LABEL_OUT, LABEL_IN, Some(pending), event)
+            }
+        };
+        if !notify.send(event) {
             return Err(EndReason::Closed);
         }
 
@@ -383,8 +454,13 @@ impl<'a> Peer<'a> {
                 });
         }
         settings.log.info(&format!(
-            "connection {}: direct path answering ({} local address(es))",
+            "connection {}: direct path {} ({} local address(es))",
             notify.conn,
+            if offered.is_some() {
+                "offering"
+            } else {
+                "answering"
+            },
             sockets.len()
         ));
         let (sink_pool, sink_pool_rx) = crossbeam_channel::bounded(POOL);
@@ -402,6 +478,9 @@ impl<'a> Peer<'a> {
             stun: StunProbes::default(),
             stun_out: Vec::new(),
             started,
+            read_label,
+            write_label,
+            offered,
             in_id: None,
             out_id: None,
             open: false,
@@ -428,6 +507,11 @@ impl<'a> Peer<'a> {
                 Ok(t) => t,
                 Err(reason) => return reason,
             };
+            // The other end closed (DTLS close_notify): over now, not when
+            // ICE consent runs out.
+            if !self.rtc.is_alive() {
+                return EndReason::ChannelClosed;
+            }
             if let Some(reason) = self.ended.take() {
                 return reason;
             }
@@ -518,10 +602,10 @@ impl<'a> Peer<'a> {
                 _ => {}
             },
             Event::ChannelOpen(id, label) => {
-                match label.as_str() {
-                    LABEL_IN => self.in_id = Some(id),
-                    LABEL_OUT => self.out_id = Some(id),
-                    _ => {}
+                if label == self.read_label {
+                    self.in_id = Some(id);
+                } else if label == self.write_label {
+                    self.out_id = Some(id);
                 }
                 if !self.open && self.in_id.is_some() && self.out_id.is_some() {
                     self.open = true;
@@ -636,6 +720,24 @@ impl<'a> Peer<'a> {
                 // client is still reached through peer-reflexive candidates.
                 if let Ok(c) = Candidate::from_sdp_string(line) {
                     self.rtc.add_remote_candidate(c);
+                }
+            }
+            PeerCmd::Answer(sdp) => {
+                let accepted = match (self.offered.take(), SdpAnswer::from_sdp_string(&sdp)) {
+                    (Some(pending), Ok(answer)) => {
+                        self.rtc.sdp_api().accept_answer(pending, answer)
+                    }
+                    _ => {
+                        self.ended.get_or_insert(EndReason::BadAnswer);
+                        return;
+                    }
+                };
+                if let Err(e) = accepted {
+                    let reason = match classify(&e) {
+                        EndReason::DtlsFailed => EndReason::DtlsFailed,
+                        _ => EndReason::BadAnswer,
+                    };
+                    self.ended.get_or_insert(reason);
                 }
             }
             PeerCmd::StunServers(servers) => {

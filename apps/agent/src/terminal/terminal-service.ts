@@ -99,6 +99,8 @@ export class TokenBucket {
 
 /** The control minor from which the terminal process takes `TUNELO_MCP_HTTP_TICKET` in an open's env. */
 export const HTTP_TICKET_MINOR = 2;
+/** The control minor from which the terminal process holds pipes to other machines. */
+export const PIPES_MINOR = 3;
 
 /**
  * The threads whose AI a device opens in the terminal (the agent core). The
@@ -183,10 +185,26 @@ type ErrorBody = { code: ErrorCode; message: string; reason: ErrorReason; subjec
 
 const DEVICE_KEY = /^[A-Za-z0-9_-]{43}$/;
 
+/** What a pipe to another machine asks of the terminal process. */
+export type PipeSpec = { role: "offer"; direct: boolean } | { role: "answer"; port: number };
+export type OpenedPipe = { conn: number; port: number; token: string };
+export type PipeEvent = Extract<DaemonEvent, { event: "signal" | "pipe_state" | "pipe_closed" }>;
+
+/** Who holds a pipe on the agent's side: its relay frames and events. */
+export type PipeOwner = {
+  /** One frame of the pipe on the relay (a view: copy it to keep it). */
+  frame(frame: Uint8Array): void;
+  event(e: PipeEvent): void;
+  /** The terminal process went away with the pipe. */
+  hostDown(): void;
+};
+
 export class TerminalService {
   private readonly supervisor: HostSupervisor;
   private readonly grants: Grants;
   private readonly routes = new Map<number, Route>();
+  /** Pipes to other machines the terminal process holds, by connection id. */
+  private readonly pipes = new Map<number, PipeOwner>();
   private readonly owners = new Set<TerminalConnection>();
   private readonly budget = new TokenBucket(RELAY_FRAMES_PER_SECOND, RELAY_BURST);
   private readonly backlog = new Set<TerminalConnection>();
@@ -220,6 +238,8 @@ export class TerminalService {
       revoked: () => this.revokedKeys(),
       onEvent: (e) => this.onEvent(e),
       onRelay: (conn, frame) => {
+        const pipe = this.pipes.get(conn);
+        if (pipe) return pipe.frame(frame);
         const r = this.routes.get(conn);
         if (r) r.owner.output(r.link, frame);
       },
@@ -228,6 +248,9 @@ export class TerminalService {
       onDown: () => {
         this.opts.log("terminal: lost the terminal process");
         for (const owner of this.owners) owner.hostDown();
+        const pipes = [...this.pipes.values()];
+        this.pipes.clear();
+        for (const p of pipes) p.hostDown();
       },
       onAvailability: () => opts.onAvailability?.(),
       log: opts.log,
@@ -416,6 +439,54 @@ export class TerminalService {
   async resize(session: number, cols: number, rows: number): Promise<void> {
     await this.ensure();
     await this.call("resize", { session, cols, rows });
+  }
+
+  /** Whether the terminal process can hold pipes to other machines (started if need be). */
+  async pipesReady(): Promise<boolean> {
+    if (this.stopped || this.availability() !== TerminalAvailability.AVAILABLE) return false;
+    try {
+      await this.ensure();
+    } catch {
+      return false;
+    }
+    return this.supervisor.link.isReady && this.hostMinor >= PIPES_MINOR;
+  }
+
+  /**
+   * Opens a pipe to another machine in the terminal process: `offer` on the
+   * calling machine (answers the door's port and token), `answer` on the
+   * machine called (connects to its port first; ControlError
+   * `connect_failed` when nothing listens). Frames and events go to owner.
+   */
+  async openPipe(spec: PipeSpec, owner: PipeOwner): Promise<OpenedPipe> {
+    for (let i = 0; ; i++) {
+      const conn = this.grants.nextId();
+      this.pipes.set(conn, owner);
+      try {
+        const r = (await this.call("pipe_open", { conn, ...spec })) as { port?: unknown; token?: unknown };
+        return { conn, port: typeof r.port === "number" ? r.port : 0, token: typeof r.token === "string" ? r.token : "" };
+      } catch (err) {
+        this.pipes.delete(conn);
+        // bad_request: that id is a connection from before an agent restart.
+        if (!(err instanceof ControlError && err.code === "bad_request") || i >= 3) throw err;
+      }
+    }
+  }
+
+  pipeSignal(conn: number, signal: { kind: string; sdp?: string; candidate?: string }): Promise<unknown> {
+    return this.call("signal", { conn, ...signal });
+  }
+
+  /** Ends a pipe; its owner hears pipe_closed with the numbers, or hostDown. */
+  closePipe(conn: number): void {
+    const owner = this.pipes.get(conn);
+    if (!owner) return;
+    const gone = () => {
+      if (this.pipes.delete(conn)) owner.hostDown();
+    };
+    if (!this.supervisor.link.isReady) return gone();
+    // An error after its pipe_closed finds nothing left to do.
+    this.call("pipe_close", { conn }).catch(gone);
   }
 
   /** Grants a new terminal connection to the device and routes its events to `owner`'s link. */
@@ -716,8 +787,17 @@ export class TerminalService {
         // The attached links get the Exit frame; a thread's AI that exited lets chat write again.
         this.opts.ai?.ended(e.session, this.hostPid, resumeHintOfSession(this.opts.configDir, e.session));
         return;
+      case "pipe_state":
+      case "pipe_closed": {
+        const pipe = this.pipes.get(e.conn);
+        if (e.event === "pipe_closed") this.pipes.delete(e.conn);
+        pipe?.event(e);
+        return;
+      }
       case "signal":
       case "conn_state": {
+        const pipe = e.event === "signal" ? this.pipes.get(e.conn) : undefined;
+        if (pipe && e.event === "signal") return pipe.event(e);
         if (e.event === "signal" && e.kind === "end" && e.reason === "dtls_failed") {
           // A peer whose DTLS fingerprint did not match the signed offer.
           this.write(this.routeKey(e.conn), `dtls_failed conn ${e.conn}`);

@@ -21,6 +21,7 @@ mod home;
 mod hub;
 pub mod nic;
 pub mod output_log;
+pub mod pipe;
 pub mod pty;
 pub mod ring;
 pub mod rtc;

@@ -433,7 +433,18 @@ impl AgentClient {
         })
     }
 
-    fn send_relay(&self, conn: u32, frame: &[u8]) -> io::Result<()> {
+    /// Relay frames of `conn` from now on (a pipe's, which carry no
+    /// terminal frames), as the agent forwards them.
+    pub fn relay_frames(&self, conn: u32) -> Receiver<Vec<u8>> {
+        let (tx, rx) = crossbeam_channel::unbounded();
+        if let Ok(mut t) = self.inner.terms.lock() {
+            t.insert(conn, tx);
+        }
+        rx
+    }
+
+    /// Send one relay frame for `conn` (`kind 1`).
+    pub fn send_relay(&self, conn: u32, frame: &[u8]) -> io::Result<()> {
         let mut payload = Vec::with_capacity(4 + frame.len());
         payload.extend_from_slice(&conn.to_be_bytes());
         payload.extend_from_slice(frame);

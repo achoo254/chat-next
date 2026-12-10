@@ -427,6 +427,7 @@ message Frame {
     MachinePipeData machine_pipe_data = 224;
     MachinePipeAck machine_pipe_ack = 225;
     MachinePipeClose machine_pipe_close = 226;
+    MachinePipeSignal machine_pipe_signal = 227;
   }
 }
 
@@ -3597,10 +3598,19 @@ message TermStatus {
 message MachinePipeOpen {
   uint32 pipe = 1;
   uint32 port = 2;
+  // A's terminal process holds the pipe (tunelo 3.95.0+): B's should too.
+  bool framed = 3;
 }
 
+// framed: B's terminal process holds it as well. The two terminal processes
+// then speak their own frames (offsets, acknowledgements, sent again on a
+// change of path) in MachinePipeData.data, never with eof, and no
+// MachinePipeAck; they try a WebRTC path of their own, signaled with
+// MachinePipeSignal, and leave the relay once it opens. Otherwise both
+// sides carry the bytes themselves as above.
 message MachinePipeOpened {
   uint32 pipe = 1;
+  bool framed = 2;
 }
 
 // Both ways, never answered: the next bytes of a pipe, at most 65536. eof:
@@ -3623,6 +3633,16 @@ message MachinePipeAck {
 message MachinePipeClose {
   uint32 pipe = 1;
   string reason = 2;
+}
+
+// Both ways, never answered, framed pipes only: the WebRTC signals between
+// the two terminal processes. A offers, B answers; kind: offer, answer,
+// candidate (one `candidate:...` line) or end.
+message MachinePipeSignal {
+  uint32 pipe = 1;
+  string kind = 2;
+  string sdp = 3;
+  string candidate = 4;
 }
 
 // --- a workspace's files and git ------------------------------------------------

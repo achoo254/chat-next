@@ -6,6 +6,7 @@ mod commands;
 mod frames;
 mod history;
 mod output;
+mod pipes;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -57,6 +58,8 @@ pub struct Hub {
     sessions: BTreeMap<u32, Session>,
     next_session: u32,
     conns: BTreeMap<u32, Conn>,
+    /// Byte pipes to other machines; their ids share the space of `conns`.
+    pipes: BTreeMap<u32, pipes::PipeConn>,
     revoked: BTreeSet<DeviceKey>,
     audit: AuditLog,
     agent: Option<Agent>,
@@ -86,6 +89,7 @@ impl Hub {
             sessions: BTreeMap::new(),
             next_session: 1,
             conns: BTreeMap::new(),
+            pipes: BTreeMap::new(),
             revoked: BTreeSet::new(),
             audit: AuditLog::default(),
             agent: None,
@@ -157,7 +161,10 @@ impl Hub {
                 }
             }
             ControlMsg::Relay { link, conn, buf } => {
-                if self.is_current(link) {
+                if !self.is_current(link) {
+                } else if self.pipes.contains_key(&conn) {
+                    self.on_pipe_relay(conn, &buf);
+                } else {
                     self.on_relay_frame(conn, buf);
                 }
             }
@@ -172,6 +179,12 @@ impl Hub {
                 }
             }
             ControlMsg::Peer { conn, peer, event } => {
+                if let Some(p) = self.pipes.get(&conn) {
+                    if p.peer_id() == Some(peer) {
+                        self.on_pipe_peer(conn, event);
+                    }
+                    return;
+                }
                 let current = self
                     .conns
                     .get(&conn)
@@ -181,6 +194,7 @@ impl Hub {
                     self.on_peer(conn, event);
                 }
             }
+            ControlMsg::Pipe { conn, pipe, io } => self.on_pipe_io(conn, pipe, io),
             ControlMsg::HistoryBuilt { token, built } => self.on_history_built(token, built),
             ControlMsg::Stop => {
                 self.exit.get_or_insert(ExitReason::Stopped);
@@ -192,6 +206,8 @@ impl Hub {
     fn on_peer(&mut self, conn_id: u32, event: PeerEvent) {
         match event {
             PeerEvent::Frame { buf } => self.on_direct_frame(conn_id, buf),
+            // Only pipes offer.
+            PeerEvent::Offer { .. } => {}
             PeerEvent::Answer { sdp } => {
                 self.emit(
                     json!({ "event": "signal", "conn": conn_id, "kind": "answer", "sdp": sdp }),
@@ -314,7 +330,7 @@ impl Hub {
             self.finalize(id);
         }
         self.rebuilds.expire(now);
-        if self.sessions.is_empty() && self.conns.is_empty() {
+        if self.sessions.is_empty() && self.conns.is_empty() && self.pipes.is_empty() {
             let since = *self.idle_since.get_or_insert(now);
             if now.saturating_duration_since(since) >= self.cfg.idle_timeout {
                 self.exit.get_or_insert(ExitReason::Idle);
@@ -445,6 +461,8 @@ impl Hub {
 
     /// The agent link is gone: connections that only had the relay close.
     fn drop_agent_conns(&mut self, link: u64) {
+        // The agent logs what a pipe carried: without it, no pipe stays.
+        self.close_pipes("agent_gone");
         let mut close = Vec::new();
         for c in self.conns.values_mut() {
             if c.relay.as_ref().is_some_and(|r| r.link() == link) {
@@ -544,6 +562,7 @@ impl Hub {
         for id in conns {
             self.close_conn(id, "shutdown", None);
         }
+        self.close_pipes("shutdown");
         let now = Instant::now();
         for s in self.sessions.values_mut() {
             if s.exit.is_none() {

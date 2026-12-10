@@ -150,7 +150,7 @@ Chi tiết `Snapshot` dựng bởi emulator (chỉ trong chế độ dự phòng
 ### Phiên bản
 
 `hello` mang `{major, minor}`. Cùng `major` thì tương thích; `minor` chỉ thêm trường mới. Daemon cũ còn phiên vẫn phục vụ agent mới cùng `major`.
-Hiện tại: `major` 1, `minor` 2. `minor` 1 thêm trường `connections` vào kết quả `hello`; daemon luôn gửi trường này, agent nói `minor` 0 bỏ qua nó và vẫn chạy như cũ. Agent gặp daemon `minor` 0 (không có `connections`) thì không dọn kết nối mồ côi. `minor` 2 cho `open` nhận `TUNELO_MCP_HTTP_TICKET` trong `env` (daemon thêm `127.0.0.1,localhost` vào `NO_PROXY`); agent gặp daemon dưới `minor` 2 thì mở CLI với MCP qua stdio như cũ, không gửi biến này.
+Hiện tại: `major` 1, `minor` 3. `minor` 1 thêm trường `connections` vào kết quả `hello`; daemon luôn gửi trường này, agent nói `minor` 0 bỏ qua nó và vẫn chạy như cũ. Agent gặp daemon `minor` 0 (không có `connections`) thì không dọn kết nối mồ côi. `minor` 2 cho `open` nhận `TUNELO_MCP_HTTP_TICKET` trong `env` (daemon thêm `127.0.0.1,localhost` vào `NO_PROXY`); agent gặp daemon dưới `minor` 2 thì mở CLI với MCP qua stdio như cũ, không gửi biến này. `minor` 3 thêm ống TCP giữa hai máy (`pipe_open`, `pipe_close`, `signal answer`, sự kiện `pipe_state` và `pipe_closed`, mục "Ống TCP giữa hai máy"); agent gặp daemon dưới `minor` 3 thì tự chở byte SSH như trước.
 
 ### Lệnh (agent → daemon)
 
@@ -164,15 +164,17 @@ Mọi lệnh có `id` (số nguyên) và `cmd`; trả lời `{id, ok: true, resu
 | `resize` | `session, cols, rows` | `{}` |
 | `list` | không | `sessions[]` (`session, title, cols, rows, createdAt, attached, exited?`; `exited` là `{code, signal}` khi tiến trình đã thoát) |
 | `grant` | `conn, deviceKey, expiresMs?` (mặc định 60000, 1–600000) | `{}`; tạo chỗ chờ cho kết nối `conn`, hết hạn nếu không có kết nối nào (`conn_state closed`, `reason` `expired`) |
-| `signal` | `conn, kind` (`offer` \| `candidate` \| `end`), `sdp?` (bắt buộc với `offer`), `candidate?` (bắt buộc với `candidate`) | `{}`; phản hồi đến qua sự kiện `signal` (mục "Đường thẳng") |
+| `signal` | `conn, kind` (`offer` \| `answer` \| `candidate` \| `end`), `sdp?` (bắt buộc với `offer` và `answer`), `candidate?` (bắt buộc với `candidate`) | `{}`; phản hồi đến qua sự kiện `signal` (mục "Đường thẳng"). `answer` chỉ dùng cho ống bên `offer`; với kết nối terminal trả `bad_request` |
 | `relay_open` | `conn` | `{}`; đánh dấu kết nối nhận khung qua socket (`kind 1`) |
 | `conn_close` | `conn` | `{}`; đóng kết nối (client đi, kết nối E2E đứt) |
 | `revoke_device` | `deviceKey` | `{closed: n}`; thêm khoá vào danh sách thu hồi và đóng ngay mọi kết nối của thiết bị (kể cả chỗ chờ `grant`) |
 | `set_revoked` | `deviceKeys[]` | `{closed: n}`; thay danh sách thu hồi, đóng kết nối của các khoá đó, từ chối `grant` mới của chúng |
+| `pipe_open` | `conn, role` (`offer` \| `answer`), `port?` (bắt buộc với `answer`), `direct?` (với `offer`, mặc định `false`) | `offer`: `{port, token}` của cửa một lần; `answer`: `{}` sau khi đã nối tới `127.0.0.1:port` |
+| `pipe_close` | `conn` | `{}`; đóng ống, báo bên kia `CLOSE closed` |
 | `ack_audit` | `upTo` | `{}` |
 | `shutdown` | không | `{}` (trả sau khi xong); đóng mọi kết nối, rồi shell, rồi thoát |
 
-Mã lỗi điều khiển: `bad_request`, `unauthorized`, `session_limit`, `no_such_session`, `no_such_conn`, `revoked`, `version_mismatch`, `internal`.
+Mã lỗi điều khiển: `bad_request`, `unauthorized`, `session_limit`, `no_such_session`, `no_such_conn`, `revoked`, `version_mismatch`, `internal`, `connect_failed` (chỉ `pipe_open answer`: không nối được cổng trong 5 giây).
 
 - Hạn mức **20 phiên** tính các phiên chưa đang đóng. Phiên đã thoát vẫn nằm trong `list` (có `exited`) tới khi `close`; khi đầy, `open` bỏ phiên đã thoát cũ nhất để lấy chỗ, không còn phiên đã thoát thì trả `session_limit`.
 - `id` phiên tăng dần, không dùng lại trong một lần chạy daemon. Lệnh có `id` không phải số nguyên được trả lời với `id` = `null`.
@@ -190,6 +192,8 @@ Mã lỗi điều khiển: `bad_request`, `unauthorized`, `session_limit`, `no_s
 | `signal` | `conn, kind` (`answer` \| `candidate` \| `end`), `sdp?`, `candidate?`, `reason?` (với `end`) |
 | `conn_state` | `conn, state` (`connecting` \| `direct` \| `relay` \| `closed`), `rttMs?` (với `direct`), `reason?` (với `closed`) |
 | `session_exit` | `session, code, signal` |
+| `pipe_state` | `conn, state` (`direct` \| `relay`), `rttMs?` (với `direct`, gửi lại một lần khi đo được) |
+| `pipe_closed` | `conn, reason, bytesIn, bytesOut, direct, state`; `direct` là ống từng đi thẳng, `state` là đường lúc đóng |
 | `audit` | `seq, kind` (`open` \| `close` \| `denied`), `session?, conn?, deviceKey?, at` |
 
 Sự kiện `audit` **không** mang nội dung gõ hay đầu ra. Daemon giữ các `audit` chưa được `ack_audit` và gửi lại trong kết quả `hello` (`pendingAudit`) để không mất sự kiện đóng khi agent tắt.
@@ -225,6 +229,31 @@ Thời hạn và đóng:
 - Đồng thuận ICE: kiểm tra giữ đường mỗi tối đa 1,5 giây; cặp ứng viên không trả lời khoảng 10 giây (và quá 15 giây từ lần client kiểm tra gần nhất) thì ICE báo mất, daemon đóng peer (`ice_disconnected`). Đo trên Mac: client biến mất (không đóng, không gửi gì) thì `conn_state closed` sau khoảng 14 giây.
 - **Daemon không bao giờ tự gỡ một client im lặng mà ICE còn sống** ở tầng ứng dụng (không có hạn chờ `Ping`): peer chết được ICE gỡ. Thoát khi rảnh không đổi.
 - `revoke_device`, `set_revoked`, `conn_close`, `shutdown`: daemon gửi `Error 6` (với thu hồi) trên đường thẳng, chờ tối đa 250 ms cho khung đã gửi được client xác nhận, rồi gửi SCTP shutdown và DTLS close_notify; client thấy channel đóng. Đo trên Mac: dưới 1 giây (0,8 đến 205 ms, phần lớn là SACK trễ của SCTP).
+
+### Ống TCP giữa hai máy (từ `minor` 3)
+
+Byte thô giữa một cổng cục bộ ở máy gọi (A) và `127.0.0.1:<port>` ở máy được gọi (B), không PTY. Dùng cho SSH giữa các máy cùng tài khoản (ADR 0048). Agent chỉ chở tín hiệu và, khi chưa đi thẳng, khung relay; byte không đi qua tiến trình agent khi đường thẳng đã mở.
+
+Mở:
+1. Agent B: `pipe_open {conn, role: answer, port}`. Daemon nối tới `127.0.0.1:port` (tối đa 5 giây) rồi mới trả lời; không nối được thì trả `connect_failed` và gửi `pipe_closed` (`reason` `connect_failed`).
+2. Agent A: `pipe_open {conn, role: offer, direct}`. Daemon mở **cửa một lần** trên `127.0.0.1` (cổng ngẫu nhiên) và trả `{port, token}` (`token` 64 ký tự hex). Chương trình cục bộ (`tunelo connect`) nối vào cửa và gửi `token` rồi `\n` trong 10 giây; sai hoặc quá hạn thì ống đóng (`reason` `door`). Cửa chỉ nhận một kết nối.
+3. `direct: true` thì daemon A làm bên offer WebRTC (hai channel như terminal, nhưng A **ghi** `term-in` và **đọc** `term-out`): sự kiện `signal offer` rồi `signal candidate`. Agent chuyển chúng sang B làm `signal offer`/`candidate`; daemon B trả `signal answer`/`candidate`, agent chuyển về A làm `signal answer`/`candidate`. Tín hiệu đi trong kênh E2E máy ⟷ máy (`MachinePipeSignal`).
+
+Trong lúc chờ (và khi đường thẳng hỏng), khung đi relay: daemon gửi khung ống qua `kind 1` với `conn` của ống; agent chở nguyên khung sang máy kia (`MachinePipeData`) và đưa vào daemon kia qua `kind 1`. Khi hai channel mở: `pipe_state direct`, cả hai đầu gửi lại từ offset đã được xác nhận qua đường thẳng. Đường thẳng mất (`signal end` từ daemon, hoặc `signal end` của agent): `pipe_state relay`, gửi lại từ offset đã xác nhận qua relay. Luồng TCP không đứt khi đổi đường.
+
+Khung ống (mỗi khung một tin trên channel, hoặc một khung `kind 1`), số nguyên big-endian:
+
+| Loại | Thân | Ý nghĩa |
+|---|---|---|
+| `1` DATA | `offset u64`, byte (tối đa 32 KiB) | byte từ `offset` của chiều gửi; bên nhận bỏ phần trùng |
+| `2` ACK | `offset u64`, `eof u8` | đã ghi xong vào socket tới `offset`; `eof` 1 khi đã nhận cả EOF |
+| `3` EOF | `offset u64` | bên gửi đã hết byte (half-close) ở `offset` |
+| `4` CLOSE | `code u8` (1 lỗi, 2 đóng) | ống kết thúc |
+
+- Cửa sổ 1 MiB byte chưa xác nhận cho mỗi chiều; đầy thì daemon ngừng đọc socket. Bên nhận chỉ ACK sau khi đã ghi vào socket cục bộ.
+- Ống xong (`reason` `done`) khi đã nhận EOF của bên kia, đã gửi EOF và được ACK. Half-close của TCP đi qua nguyên vẹn (rsync, scp cần điều này).
+- `pipe_closed.reason`: `done`, `closed` (`pipe_close`), `remote_closed`, `remote_error`, `door`, `connect_failed`, `socket_error`, `transport_closed`, `bad_frame`, `window`, `bad_ack`, `bad_eof`, `agent_gone`, `shutdown`. Tối đa 64 ống; `conn` của ống dùng chung không gian số với kết nối terminal.
+- Ống mất khi kết nối điều khiển của agent mất (`agent_gone`): SSH đang chạy phải nối lại.
 
 ### Windows
 
