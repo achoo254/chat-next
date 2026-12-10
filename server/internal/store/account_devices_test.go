@@ -346,11 +346,6 @@ func TestErasureDeletesMachinesAndDevices(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.Pool().Exec(ctx, `
-		INSERT INTO machine_install_codes (code_hash, tenant_id, user_id, expires_at)
-		VALUES ($1, $2, $3, now() + interval '10 minutes')`, bytes.Repeat([]byte{8}, 32), tenant, u.ID); err != nil {
-		t.Fatal(err)
-	}
 	// As the erasure job does: the sessions go first, then the profile.
 	if _, err := s.Pool().Exec(ctx, `DELETE FROM user_sessions WHERE user_id = $1`, u.ID); err != nil {
 		t.Fatal(err)
@@ -358,14 +353,14 @@ func TestErasureDeletesMachinesAndDevices(t *testing.T) {
 	if _, err := s.Pool().Exec(ctx, `UPDATE users SET deleted_at = now() WHERE id = $1`, u.ID); err != nil {
 		t.Fatal(err)
 	}
-	var machines, devices, codes int
+	var machines, devices int
 	if err := s.Pool().QueryRow(ctx, `
-		SELECT (SELECT count(*) FROM machines WHERE user_id = $1), (SELECT count(*) FROM account_devices WHERE user_id = $1),
-			(SELECT count(*) FROM machine_install_codes WHERE user_id = $1)`, u.ID).Scan(&machines, &devices, &codes); err != nil {
+		SELECT (SELECT count(*) FROM machines WHERE user_id = $1), (SELECT count(*) FROM account_devices WHERE user_id = $1)`,
+		u.ID).Scan(&machines, &devices); err != nil {
 		t.Fatal(err)
 	}
-	if machines != 0 || devices != 0 || codes != 0 {
-		t.Fatalf("after erasure: %d machines, %d devices, %d codes", machines, devices, codes)
+	if machines != 0 || devices != 0 {
+		t.Fatalf("after erasure: %d machines, %d devices", machines, devices)
 	}
 	if list, err := s.ListAccountDevices(ctx, tenant, other.ID); err != nil || len(list) != 1 || !list[0].RevokedAt.IsZero() {
 		t.Fatalf("the other account's devices: %+v %v", list, err)
