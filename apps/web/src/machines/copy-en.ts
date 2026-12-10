@@ -515,8 +515,6 @@ export const enMachines: MachinesCopy = {
 		},
 		usedText: "Added to the message box",
 		draftReply: "Reply draft",
-		useForCard: "Use in the reply card",
-		usedForCard: "Added to the reply card",
 		earlier: (n: number) => (n === 1 ? "Show 1 earlier item" : `Show ${n} earlier items`),
 		older: "Load earlier messages",
 		loadingOlder: "Loading earlier messages…",

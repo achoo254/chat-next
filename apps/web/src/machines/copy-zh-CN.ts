@@ -512,8 +512,6 @@ export const zhCNMachines: MachinesCopy = {
 		},
 		usedText: "已放入消息输入框",
 		draftReply: "回复草稿",
-		useForCard: "用于回复卡片",
-		usedForCard: "已放入回复卡片",
 		earlier: (n: number) => `查看之前的 ${n} 项`,
 		older: "加载更早的内容",
 		loadingOlder: "正在加载更早的内容…",

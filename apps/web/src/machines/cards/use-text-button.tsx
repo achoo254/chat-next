@@ -1,4 +1,4 @@
-// «Đưa vào ô soạn tin» (or «Dùng cho thẻ gợi ý») under a text of the AI in the Chat app's AI panel.
+// «Đưa vào ô soạn tin» under a text of the AI in the Chat app's AI panel.
 import { useEffect, useState } from "react";
 import { Icon } from "../../components/screen-icons.tsx";
 import type { MachinesCopy } from "../copy-vi.ts";
@@ -11,7 +11,7 @@ const USED_MS = 2_000;
  * Once the text went in, the button itself says so for a moment (a notice elsewhere would cover the composer it went
  * into), then offers it again. `plain`: the text is not the AI's markdown (a draft written for the chat).
  */
-export function UseTextButton({ text, onUseText, t, forCard = false, plain = false }: { text: string; onUseText: UseText; t: MachinesCopy; forCard?: boolean; plain?: boolean }) {
+export function UseTextButton({ text, onUseText, t, plain = false }: { text: string; onUseText: UseText; t: MachinesCopy; plain?: boolean }) {
 	const [used, setUsed] = useState(false);
 	useEffect(() => {
 		if (!used) return;
@@ -30,7 +30,7 @@ export function UseTextButton({ text, onUseText, t, forCard = false, plain = fal
 			}}
 		>
 			<Icon name={used ? "check" : "edit"} small />
-			{forCard ? (used ? t.transcript.usedForCard : t.transcript.useForCard) : used ? t.transcript.usedText : t.transcript.useText}
+			{used ? t.transcript.usedText : t.transcript.useText}
 		</button>
 	);
 }

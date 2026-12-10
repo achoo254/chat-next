@@ -5,14 +5,12 @@
 // «Gợi ý danh bạ» lists the people the user writes with most to approve.
 import { fold } from "@achoo254/chat-core";
 import type { ReactNode } from "react";
-import { Icon } from "../../components/screen-icons.tsx";
 import { Link, paths } from "../../router.tsx";
 import { profilesOf, useContactProfiles } from "../data/contact-profiles.ts";
 import type { ContactApp, ContactProfile } from "../data/reply-assistant-api.ts";
 import type { ReplyCopy } from "./reply-copy-vi.ts";
 import { ContactProfileCard } from "./contact-profile-card.tsx";
 import { ChatAvatar } from "./parts.tsx";
-import { useUi } from "./ui-context.tsx";
 import { useReplyCopy } from "./use-reply-copy.ts";
 import "./reply-assistant.css";
 
@@ -21,7 +19,6 @@ const APPS: readonly ContactApp[] = ["telegram", "zalo"];
 /** "Sếp · Kỹ thuật · 2 việc còn mở": what a row says under the name. */
 export function profileLine(t: ReplyCopy, profile: ContactProfile): string {
 	const parts = [profile.role === "" ? "" : t.roles[profile.role], profile.department];
-	if (profile.app === "telegram" && profile.openItemCount > 0) parts.push(t.sections.openItems(profile.openItemCount));
 	return parts.filter((part) => part !== "").join(" · ");
 }
 
@@ -41,7 +38,6 @@ export function ProfileCardOr({ userId, children }: { userId: number; children: 
 
 export function ContactProfilesSection({ needle, userId }: { needle: string; userId: number }) {
 	const t = useReplyCopy();
-	const ui = useUi();
 	const [, snapshot] = useContactProfiles();
 	if (snapshot.status !== "ready") return null;
 	return (
@@ -55,12 +51,6 @@ export function ContactProfilesSection({ needle, userId }: { needle: string; use
 					<section key={app} aria-label={t.apps[app]} data-id={`profiles-${app}`}>
 						<div className="cp-section-head">
 							<span className="grow">{t.apps[app]}</span>
-							{index === 0 && (
-								<button type="button" className="btn btn-sm" onClick={() => ui.dialog.set({ kind: "contactSuggestions" })}>
-									<Icon name="user-plus" small />
-									{t.sections.suggest}
-								</button>
-							)}
 						</div>
 						{index === 0 && <p className="cp-note">{t.sections.note}</p>}
 						{all.length === 0 ? (

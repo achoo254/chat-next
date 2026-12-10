@@ -1,6 +1,6 @@
 ---
 title: "Phase 3: Gỡ thẻ phân tích trên web"
-status: todo
+status: done
 priority: P2
 effort: "M"
 dependencies: [2]

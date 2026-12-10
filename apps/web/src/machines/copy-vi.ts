@@ -534,8 +534,6 @@ export const viMachines = {
 		usedText: "Đã đưa vào ô soạn tin",
 		/** A reply the AI drafted (chat_draft_reply), shown as a card. */
 		draftReply: "Nháp trả lời",
-		useForCard: "Dùng cho thẻ gợi ý",
-		usedForCard: "Đã đưa vào thẻ gợi ý",
 		earlier: (n: number) => `Xem ${n} mục trước`,
 		/** The machine still holds older items of the session than this device loaded. */
 		older: "Tải nội dung cũ hơn",

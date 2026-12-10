@@ -10,7 +10,7 @@ import type { ContactProfile, ProfileInput, ReplyAssistantApi } from "../../src/
 import { baseOf, formOf, mergeForm, profileInput, type FormBase } from "../../src/messaging/ui/contact-profile-form.ts";
 
 function profile(displayName: string, revision: number | undefined, extra: Partial<ContactProfile> = {}): ContactProfile {
-	return { userId: 7, app: "telegram", displayName, addressForm: "", role: "boss", department: "", projects: [], notes: "", aiSummary: "", aiTopics: [], aiUpdatedAt: 0, updatedAt: 0, revision, openItemCount: 0, ...extra };
+	return { userId: 7, app: "telegram", displayName, addressForm: "", role: "boss", department: "", projects: [], notes: "", aiSummary: "", aiTopics: [], aiUpdatedAt: 0, updatedAt: 0, revision, ...extra };
 }
 
 const INPUT: ProfileInput = { userId: 7, displayName: "Mới", addressForm: "", role: "boss", department: "", projects: [], notes: "" };

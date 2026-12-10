@@ -140,7 +140,7 @@ const vi: LegalCopy = {
 					items: [
 						"Máy chủ của app chat không chạy AI. Tính năng AI chạy trên máy của chính bạn (agent tunelo), bằng tài khoản hoặc khoá AI của bạn, và chỉ khi bạn dùng.",
 						`Công cụ AI bạn tự kết nối đọc được tin nhắn, hồ sơ và bot trong các chat của bạn, trong phạm vi quyền bạn duyệt ở ${idpHost}, rồi gửi tới nhà cung cấp AI bạn chọn, có thể ở nước ngoài. App chat không chọn nhà cung cấp và không lưu gì thêm.`,
-						"Trợ lý trả lời: khi bạn mở chat Telegram đủ điều kiện hoặc yêu cầu phân tích, tin nhắn AI đọc, hồ sơ Danh bạ liên quan, lời dặn của chat và kết quả tra cứu được gửi tới nhà cung cấp AI mà máy của bạn dùng, có thể ở nước ngoài. Bí mật trong kết quả tra cứu được che trước khi gửi.",
+						"Khung AI của chat: khi bạn hỏi, tin nhắn AI đọc, hồ sơ Danh bạ của người trong chat và lời dặn của chat được gửi tới nhà cung cấp AI mà máy của bạn dùng, có thể ở nước ngoài.",
 						"Cố vấn: gửi câu hỏi, các phương án và bối cảnh tóm tắt do AI viết tới dịch vụ TypeSafe, có thể ở nước ngoài, bằng khoá TypeSafe của bạn. Không có khoá thì không gửi gì; bí mật được che trước khi gửi; nội dung đã gửi hiện trên thẻ của Cố vấn.",
 						"Tìm theo nghĩa trong Knowledge: khi bạn tìm và máy có khoá TypeSafe, câu tìm cùng tiêu đề và vài dòng đầu của tối đa 100 tài liệu, rồi tối đa 24 đoạn của 3 tài liệu được chọn, được gửi tới TypeSafe bằng khoá của bạn. Tắt nhóm công cụ Knowledge trên máy thì máy không tìm theo nghĩa.",
 						"Mức mật của tài liệu Knowledge: máy của bạn gửi tới TypeSafe, bằng khoá của bạn, một mô tả ngắn do AI viết về loại thông tin tài liệu chứa (không chép nội dung, tên người, địa chỉ IP); bí mật được che trước khi gửi. Không có khoá thì tài liệu tạm ở mức Bảo mật.",
@@ -373,7 +373,7 @@ const en: LegalCopy = {
 					items: [
 						"The chat app's server does not run AI. AI features run on your own machine (the tunelo agent), with your own AI account or key, and only when you use them.",
 						`AI tools you connect yourself can read the messages, profiles and bots in your chats, within the permissions you approve at ${idpHost}, and send them to the AI provider you choose, possibly abroad. The chat app does not pick the provider and stores nothing more.`,
-						"Reply assistant: when you open an eligible Telegram chat or ask for an analysis, the messages the AI reads, the related Contacts profiles, the chat's instructions and lookup results go to the AI provider your machine uses, possibly abroad. Secrets in lookup results are masked before they are sent.",
+						"A chat's AI panel: when you ask, the messages the AI reads, the Contacts profiles of the chat's people and the chat's instructions go to the AI provider your machine uses, possibly abroad.",
 						"Advisor: sends a question, the options and a short context written by the AI to the TypeSafe service, possibly abroad, with your TypeSafe key. Without a key nothing is sent; secrets are masked first; what was sent is shown on the Advisor's card.",
 						"Search by meaning in Knowledge: when you search and your machine holds a TypeSafe key, the query with the titles and first lines of up to 100 documents, then up to 24 passages of the 3 documents picked, go to TypeSafe with your key. Turn the Knowledge tool group off on the machine and it does not search by meaning.",
 						"Knowledge sensitivity levels: your machine sends TypeSafe, with your key, a short description written by the AI of the kinds of information a document holds (no content, people's names or IP addresses); secrets are masked first. Without a key the document stays Confidential for now.",
@@ -601,7 +601,7 @@ const zhCN: LegalCopy = {
 					items: [
 						"聊天应用的服务器不运行 AI。AI 功能在你自己的机器上（tunelo 代理）运行，使用你自己的 AI 账号或密钥，且只在你使用时运行。",
 						`你自行连接的 AI 工具可以在你于 ${idpHost} 批准的权限范围内，读取你聊天中的消息、资料和机器人，并发送给你选择的 AI 提供商（可能位于境外）。聊天应用不选择提供商，也不额外保存任何内容。`,
-						"回复助手：当你打开符合条件的 Telegram 聊天或要求分析时，AI 读取的消息、相关通讯录资料、该聊天的说明和查询结果会发送给你的机器所用的 AI 提供商（可能位于境外）。查询结果中的机密会在发送前被遮盖。",
+						"聊天的 AI 面板：当你提问时，AI 读取的消息、该聊天中人物的通讯录资料和该聊天的说明会发送给你的机器所用的 AI 提供商（可能位于境外）。",
 						"顾问：使用你的 TypeSafe 密钥，把 AI 撰写的问题、选项和简短背景发送到 TypeSafe 服务（可能位于境外）。没有密钥则不发送任何内容；机密会先被遮盖；已发送的内容显示在顾问的卡片上。",
 						"Knowledge 按语义搜索：当你搜索且你的机器持有 TypeSafe 密钥时，搜索内容以及最多 100 个文档的标题和开头几行，然后是所选 3 个文档的最多 24 个段落，会使用你的密钥发送到 TypeSafe。在机器上关闭 Knowledge 工具组后，机器不再按语义搜索。",
 						"Knowledge 文档密级：你的机器使用你的密钥，向 TypeSafe 发送一段由 AI 撰写的简短描述，说明文档包含哪些类型的信息（不包含正文、人名或 IP 地址）；机密会先被遮盖。没有密钥时，文档暂按“机密”处理。",

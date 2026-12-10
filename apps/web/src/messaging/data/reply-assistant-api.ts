@@ -29,21 +29,6 @@ export interface ContactProfile {
 	readonly updatedAt: number;
 	/** Changes with every write; undefined from an older server (never 0: that means no profile). */
 	readonly revision: number | undefined;
-	readonly openItemCount: number;
-}
-
-export type OpenItemStatus = "open" | "done" | "dismissed";
-
-export interface OpenItem {
-	readonly id: number;
-	readonly profileUserId: number;
-	readonly chatId: number;
-	readonly text: string;
-	/** "owner": the user owes it; "they": the person does. */
-	readonly direction: "owner" | "they" | "";
-	/** Unix seconds; 0 without a due time. */
-	readonly dueAt: number;
-	readonly status: OpenItemStatus;
 }
 
 /** What the user enters for a profile (the AI fields only for Telegram). */
@@ -70,87 +55,10 @@ export interface ProfilePrefill {
 	readonly projects?: readonly string[];
 }
 
-export interface ContactCandidate {
-	readonly userId: number;
-	readonly app: ContactApp | "";
-	readonly name: string;
-	readonly messageCount: number;
-	/** The role a machine guessed; "" when none did. */
-	readonly suggestedRole: ContactRole;
-}
-
-export interface StoredAnalysis {
-	readonly id: number;
-	readonly chatId: number;
-	readonly throughSeq: number;
-	readonly deep: boolean;
-	readonly model: string;
-	readonly machineId: number;
-	readonly resultJson: string;
-	readonly durationMs: number;
-	readonly createdAt: number;
-}
-
-/** Messages from one time to another that the analyses have not all read. */
-export interface UnreadMessages {
-	/** How many the time holds; UNREAD_COUNT_MAX + 1 for more. */
-	readonly count: number;
-	/** Unix seconds of the oldest and the newest. */
-	readonly firstDate: number;
-	readonly lastDate: number;
-}
-
-export const UNREAD_COUNT_MAX = 1000;
-
-export interface ChatAnalysisState {
-	readonly analysis: StoredAnalysis | null;
-	readonly profiles: readonly ContactProfile[];
-	readonly openItems: readonly OpenItem[];
-	readonly pending: boolean;
-	readonly pendingSeqs: readonly number[];
-	/** Who sent the newest of them; 0 when nothing waits, or an older server does not say. */
-	readonly newestPendingFromId: number;
-	/** Whose summary and topics an analysis of this chat neither reads nor changes; empty from an older server. */
-	readonly withheldSummaryIds: readonly number[];
-	/** Null when every message up to the analysis was read, or an older server does not say. */
-	readonly unread: UnreadMessages | null;
-	/** The user wrote after the newest message the analysis read; false from an older server. */
-	readonly ownerWroteSince: boolean;
-	/** How the user sent each draft of the analysis they sent, by its index; empty from an older server. */
-	readonly sentDrafts: ReadonlyMap<number, "sent" | "edited">;
-	readonly runsLeft: number;
-	readonly opusRunsLeft: number;
-	/** When this chat's analysis runs, by its own setting or the default. */
-	readonly trigger: ReplyTrigger;
-}
-
-export type DraftOutcome = "sent" | "edited" | "discarded";
-
-export interface DraftOutcomeInput {
-	readonly analysisId: number;
-	readonly draftIndex: number;
-	readonly outcome: DraftOutcome;
-	readonly editRatio: number;
-	readonly sentSeq: number;
-	readonly draftText: string;
-}
-
 /** Once something waits and the user opens the chat, or only when the user asks. */
 export type ReplyTrigger = "open" | "manual";
 /** "auto": the strong model for the boss and urgent chats. */
 export type ReplyModel = "auto" | "sonnet" | "opus";
-
-export interface ReplyCaps {
-	readonly dailyCap: number;
-	readonly opusCap: number;
-}
-
-/** The caps, and what every chat follows until it has a setting of its own. */
-export interface ReplySettings extends ReplyCaps {
-	readonly privateTrigger: ReplyTrigger;
-	readonly groupTrigger: ReplyTrigger;
-	readonly model: ReplyModel;
-}
 
 /** The user's AI settings of one chat; "" follows the default. */
 export interface ChatAiSettings {
@@ -164,26 +72,10 @@ export interface ChatAiSettings {
 /** Characters of a chat's instructions the server keeps (Unicode code points). */
 export const INSTRUCTIONS_MAX = 2000;
 
-export interface ReplySettingsState {
-	readonly settings: ReplySettings;
-	readonly runsToday: number;
-	readonly opusRunsToday: number;
-}
-
-/** Why the server refused a chat (GetChatAnalysis): the card then shows nothing. */
-export type AnalysisRefusal = "not_telegram" | "hidden" | "not_found" | "other";
-
 export interface ReplyAssistantApi {
-	chatAnalysis(chatId: number): Promise<ChatAnalysisState>;
 	profiles(): Promise<ContactProfile[]>;
 	upsertProfile(input: ProfileInput): Promise<ContactProfile>;
 	deleteProfile(userId: number): Promise<void>;
-	openItems(profileUserId: number): Promise<OpenItem[]>;
-	setOpenItemStatus(id: number, status: OpenItemStatus): Promise<OpenItem>;
-	candidates(): Promise<ContactCandidate[]>;
-	recordOutcome(input: DraftOutcomeInput): Promise<void>;
-	settings(): Promise<ReplySettingsState>;
-	setSettings(settings: ReplySettings): Promise<ReplySettings>;
 	chatSettings(chatId: number): Promise<ChatAiSettings>;
 	/** Replaces them; all at their defaults removes them. */
 	setChatSettings(settings: ChatAiSettings): Promise<ChatAiSettings>;

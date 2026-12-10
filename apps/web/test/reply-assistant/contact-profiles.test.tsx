@@ -1,10 +1,10 @@
 // Danh bạ › Telegram and Zalo: the user's contact profiles under the contact
 // list, the profile card (the AI part for Telegram only, removing asks
-// first), adding a person from a synced private chat's info column with the
-// name filled in, and approving suggested people with their roles.
+// first), and adding a person from a synced private chat's info column with
+// the name filled in.
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
-import { EventKeys, type EventBus } from "@achoo254/chat-core";
+import type { EventBus } from "@achoo254/chat-core";
 import { ChatType } from "@achoo254/chat-proto/chats";
 import {
 	ContactApp,
@@ -128,7 +128,7 @@ beforeEach(async () => {
 });
 
 describe("Danh bạ › Telegram and Zalo", () => {
-	it("lists the profiles of each app with role, department and open items", async () => {
+	it("lists the profiles of each app with role and department", async () => {
 		const fixture = new ChatFixture();
 		const nam = fixture.addUser("Nam TG");
 		const mai = fixture.addUser("Mai Zalo");
@@ -138,12 +138,14 @@ describe("Danh bạ › Telegram and Zalo", () => {
 		renderWith(fixture, fake, "/contacts");
 
 		const telegram = await screen.findByRole("list", { name: "Telegram" }, LONG);
-		expect(within(telegram).getByRole("link", { name: /Anh Nam/ }).textContent).toContain("Sếp · Kỹ thuật · 2 việc còn mở");
+		expect(within(telegram).getByRole("link", { name: /Anh Nam/ }).textContent).toContain("Sếp · Kỹ thuật");
+		// Open items are no longer kept: an old count shows nowhere.
+		expect(telegram.textContent).not.toContain("việc còn mở");
 		const zalo = screen.getByRole("list", { name: "Zalo" });
 		expect(within(zalo).getByRole("link", { name: /Chị Mai/ }).textContent).toContain("Gia đình");
 	});
 
-	it("shows the AI part and open items for Telegram only, and removes a profile only after asking", async () => {
+	it("shows the AI part for Telegram only, and removes a profile only after asking", async () => {
 		const fixture = new ChatFixture();
 		const nam = fixture.addUser("Nam TG");
 		const mai = fixture.addUser("Mai Zalo");
@@ -154,7 +156,7 @@ describe("Danh bạ › Telegram and Zalo", () => {
 
 		const card = await screen.findByRole("group", { name: "Anh Nam" }, LONG);
 		expect(within(card).getByText("Trưởng nhóm, hay hỏi tiến độ")).toBeTruthy();
-		expect(await within(card).findByText("Gửi báo cáo tuần", {}, LONG)).toBeTruthy();
+		expect(within(card).queryByText("Việc còn mở")).toBeNull();
 
 		await userEvent.click(within(screen.getByRole("list", { name: "Zalo" })).getByRole("link", { name: /Chị Mai/ }));
 		const zaloCard = await screen.findByRole("group", { name: "Chị Mai" }, LONG);
@@ -242,29 +244,6 @@ describe("Danh bạ › Telegram and Zalo", () => {
 		expect(within(card).queryByText("Chưa có trong danh bạ")).toBeNull();
 		expect(fixture.contacts.has(nam)).toBe(false);
 	});
-
-	it("approves the suggested people with their roles", async () => {
-		const fixture = new ChatFixture();
-		const fake = new FakeReplyAssistant();
-		fake.candidates = [
-			{ userId: fixture.addUser("Lan"), name: "Lan", role: ContactRole.COLLEAGUE },
-			{ userId: fixture.addUser("Hùng"), name: "Hùng", role: ContactRole.OTHER_DEPT },
-			{ userId: fixture.addUser("Tú"), name: "Tú", role: ContactRole.UNSPECIFIED },
-		];
-		renderWith(fixture, fake, "/contacts");
-
-		await userEvent.click(await screen.findByRole("button", { name: "Gợi ý danh bạ" }, LONG));
-		const dialog = await screen.findByRole("dialog", { name: "Gợi ý danh bạ" }, LONG);
-		const approve = await within(dialog).findByRole("button", { name: "Thêm 2 người" }, LONG);
-		expect(within(dialog).getByRole<HTMLInputElement>("checkbox", { name: "Chọn Tú" }).checked).toBe(false);
-		await userEvent.selectOptions(within(dialog).getByRole("combobox", { name: "Vai của Hùng" }), "colleague");
-		await userEvent.click(approve);
-		await waitFor(() => expect(fake.upserts).toHaveLength(2));
-		expect(fake.upserts.map((u) => [u.displayName, u.role])).toEqual([
-			["Lan", ContactRole.COLLEAGUE],
-			["Hùng", ContactRole.COLLEAGUE],
-		]);
-	});
 });
 
 /** The profile card of Nam, with the edit dialog open. */
@@ -347,38 +326,5 @@ describe("a profile changed elsewhere while it is edited", () => {
 		expect(input("Tên hiển thị").value).toBe("Anh Nam");
 		expect(save.disabled).toBe(true);
 		expect(fake.profiles.has(nam)).toBe(false);
-	});
-});
-
-describe("open items of a profile", () => {
-	it("do not come back when an older answer arrives after one is closed", async () => {
-		const fixture = new ChatFixture();
-		const nam = fixture.addUser("Nam TG");
-		const fake = new FakeReplyAssistant();
-		fake.profile(nam, ContactApp.TELEGRAM, "Nam", ContactRole.BOSS);
-		fake.items = [
-			{ id: 1n, text: "Gửi báo cáo tuần" },
-			{ id: 2n, text: "Gọi lại" },
-		];
-		let bus: EventBus | null = null;
-		renderWith(fixture, fake, `/contacts/${nam}`, (events) => (bus = events));
-		const item = await screen.findByText("Gửi báo cáo tuần", {}, LONG);
-		// Asked for before it is closed, answered after.
-		let late = (): void => undefined;
-		fake.itemReads.push(new Promise((resolve) => (late = resolve)));
-		act(() => bus?.emit(EventKeys.contactProfiles));
-		await waitFor(() => expect(fake.itemReads).toHaveLength(0), LONG);
-		await userEvent.click(within(item.closest("li") as HTMLElement).getByRole("button", { name: "Xong" }));
-		await waitFor(() => expect(screen.queryByText("Gửi báo cáo tuần")).toBeNull(), LONG);
-		await act(async () => {
-			late();
-			await new Promise((resolve) => setTimeout(resolve, 100));
-		});
-		expect(screen.queryByText("Gửi báo cáo tuần")).toBeNull();
-		expect(screen.getByText("Gọi lại")).toBeTruthy();
-
-		fake.items = [];
-		act(() => bus?.emit(EventKeys.accountReset));
-		expect(await screen.findByText("Không có việc nào còn mở.", {}, LONG)).toBeTruthy();
 	});
 });

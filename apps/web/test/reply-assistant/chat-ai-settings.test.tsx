@@ -1,13 +1,12 @@
-// The AI settings: a chat set to «Chỉ khi tôi bấm» spends no run by itself;
-// its form (opened from the AI panel too) keeps each choice at once and the
-// instructions when saved, never one that looks like a secret; every question
-// of the AI panel carries the newest instructions, a command of the AI's
-// alone, and no question goes while they were never read. Settings › Trợ lý
-// AI changes one default and keeps the others.
+// A chat's AI instructions: its form (opened from the AI panel too) keeps them
+// when saved, never one that looks like a secret; every question of the AI
+// panel carries the newest instructions, a command of the AI's alone, and no
+// question goes while they were never read. Settings › Trợ lý AI lists the
+// chats that have instructions.
 import { create } from "@bufbuild/protobuf";
 import { EventKeys } from "@achoo254/chat-core";
 import { ChatType } from "@achoo254/chat-proto/chats";
-import { ChatAiSettingsSchema, ReplyModel, ReplyTrigger } from "@achoo254/chat-proto/reply_assistant";
+import { ChatAiSettingsSchema, ReplyTrigger } from "@achoo254/chat-proto/reply_assistant";
 import { ThreadState, type ThreadCreate, type ThreadSend, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -80,37 +79,14 @@ async function sessionBox(panel: HTMLElement): Promise<HTMLElement> {
 
 const told = (chatId: number, instructions: string) => create(ChatAiSettingsSchema, { chatId: BigInt(chatId), instructions });
 
-describe("when an analysis runs", () => {
-	it("«Chỉ khi tôi bấm»: opening the chat and a change ask no machine, the button does", async () => {
-		const { chatId, reply, panel, analyses, events } = await openChat({ before: ({ reply: server }) => void (server.trigger = ReplyTrigger.MANUAL) });
-		const card = await within(panel).findByRole("region", { name: "Trợ lý trả lời" }, LONG);
-		const again = within(card).getByRole<HTMLButtonElement>("button", { name: "Phân tích lại" });
-		await waitFor(() => expect(again.disabled).toBe(false), LONG);
-		events().emit(EventKeys.chatAnalysis(chatId));
-		await new Promise((resolve) => setTimeout(resolve, 400));
-		expect(reply.pending).toBe(true);
-		expect(analyses).toEqual([]);
-		await userEvent.click(again);
-		await waitFor(() => expect(analyses).toHaveLength(1), LONG);
-	});
-});
-
 describe("a chat's own settings", () => {
-	it("open from the AI panel, keep each choice at once and go back to the defaults", async () => {
-		const { chatId, reply, panel } = await openChat({ before: ({ reply: server, chatId: id }) => void server.chatSettings.set(id, told(id, "Ngắn gọn")) });
+	it("open from the AI panel with the focus in them, and no choice of when or how a chat is analysed", async () => {
+		const { panel } = await openChat({ before: ({ reply: server, chatId: id }) => void server.chatSettings.set(id, told(id, "Ngắn gọn")) });
 		await userEvent.click(within(panel).getByRole("button", { name: "Cài đặt AI của chat này" }));
 		const form = await screen.findByRole("group", { name: "Trợ lý AI" }, LONG);
 		await waitFor(() => expect(document.activeElement).toBe(form), LONG);
-		const trigger = within(form).getByRole<HTMLSelectElement>("combobox", { name: "Khi nào phân tích" });
-		expect(trigger.selectedOptions[0]?.textContent).toBe("Theo mặc định (Tự động khi mở chat)");
-
-		await userEvent.selectOptions(trigger, "manual");
-		await waitFor(() => expect(reply.saved).toHaveLength(1), LONG);
-		// Only that choice changed: the instructions went along as they are kept.
-		expect(reply.saved[0]).toMatchObject({ chatId: BigInt(chatId), trigger: ReplyTrigger.MANUAL, model: ReplyModel.UNSPECIFIED, instructions: "Ngắn gọn" });
-		await userEvent.click(await within(form).findByRole("button", { name: "Về mặc định" }, LONG));
-		await waitFor(() => expect(reply.saved).toHaveLength(2), LONG);
-		expect(reply.saved[1]).toMatchObject({ trigger: ReplyTrigger.UNSPECIFIED, instructions: "Ngắn gọn" });
+		expect(within(form).getByRole<HTMLTextAreaElement>("textbox", { name: "Lời dặn cho AI trong chat này" }).value).toBe("Ngắn gọn");
+		expect(within(form).queryByRole("combobox")).toBeNull();
 	});
 
 	it("open from the AI panel in a topic too, as the whole group's", async () => {
@@ -126,9 +102,10 @@ describe("a chat's own settings", () => {
 		const form = await screen.findByRole("group", { name: "Trợ lý AI" }, LONG);
 		await waitFor(() => expect(document.activeElement).toBe(form), LONG);
 		expect(within(form).getByText("Mục này, kể cả «Ẩn với AI», áp dụng cho mọi chủ đề trong Nhóm dự án.")).toBeTruthy();
-		await userEvent.selectOptions(within(form).getByRole("combobox", { name: "Khi nào phân tích" }), "manual");
+		await userEvent.type(within(form).getByRole("textbox", { name: "Lời dặn cho AI trong chat này" }), "Trả lời cả nhóm");
+		await userEvent.click(within(form).getByRole("button", { name: "Lưu lời dặn" }));
 		await waitFor(() => expect(reply.saved).toHaveLength(1), LONG);
-		expect(reply.saved[0]).toMatchObject({ chatId: BigInt(chatId), trigger: ReplyTrigger.MANUAL });
+		expect(reply.saved[0]).toMatchObject({ chatId: BigInt(chatId), instructions: "Trả lời cả nhóm" });
 	});
 
 	it("keep the instructions when saved, never a secret or a text too long, and no typing is lost to another device", async () => {
@@ -212,24 +189,16 @@ describe("the AI panel's questions", () => {
 });
 
 describe("Settings › Trợ lý AI", () => {
-	it("changes one default and keeps the caps and the others; lists the chats with their own", async () => {
+	it("lists the chats with instructions of their own, each a link to it", async () => {
 		const chat = setup("telegram");
 		const { machines } = await workMachine(device);
 		chat.reply.chatSettings.set(chat.chatId, create(ChatAiSettingsSchema, { chatId: BigInt(chat.chatId), trigger: ReplyTrigger.MANUAL, instructions: "x" }));
-		chat.reply.settings.dailyCap = 40;
+		// Settings left only by the old analysis, with no instructions: nothing to list.
+		chat.reply.chatSettings.set(chat.chatId + 1000, create(ChatAiSettingsSchema, { chatId: BigInt(chat.chatId + 1000), trigger: ReplyTrigger.MANUAL }));
 		renderReply(chat.fixture, machines, chat.reply, "/settings/assistant");
-		const groups = await screen.findByRole("group", { name: "Phân tích nhóm" }, LONG);
-		const row = await screen.findByRole("link", { name: /Chỉ khi tôi bấm · Có lời dặn/ }, LONG);
+		const row = await screen.findByRole("link", { name: /Có lời dặn/ }, LONG);
 		expect(row.getAttribute("href")).toBe(`/c/${chat.chatId}`);
-
-		await userEvent.click(within(groups).getByRole("button", { name: "Chỉ khi tôi bấm" }));
-		await waitFor(() => expect(chat.reply.settings.groupTrigger).toBe(ReplyTrigger.MANUAL), LONG);
-		expect(chat.reply.settings).toMatchObject({ dailyCap: 40, opusCap: 15, privateTrigger: ReplyTrigger.OPEN, model: ReplyModel.AUTO });
-
-		const daily = screen.getByRole("spinbutton", { name: "Số lần mỗi ngày" });
-		fireEvent.change(daily, { target: { value: "80" } });
-		await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
-		await waitFor(() => expect(chat.reply.settings.dailyCap).toBe(80), LONG);
-		expect(chat.reply.settings.groupTrigger).toBe(ReplyTrigger.MANUAL);
+		expect(screen.getAllByRole("link", { name: /Có lời dặn/ })).toHaveLength(1);
+		expect(screen.queryByRole("group", { name: "Phân tích nhóm" })).toBeNull();
 	});
 });

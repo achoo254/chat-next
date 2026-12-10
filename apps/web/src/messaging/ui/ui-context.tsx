@@ -57,9 +57,7 @@ export type DialogRequest =
 	/** A bot's answer to a callback button that asked for a dialog (show_alert). */
 	| { readonly kind: "botAlert"; readonly botId: number; readonly text: string }
 	/** Adds or edits the contact profile of a Telegram or Zalo person; `prefill` starts a new one's form. */
-	| { readonly kind: "contactProfile"; readonly userId: number; readonly prefill?: ProfilePrefill }
-	/** The people the user writes with most and has no profile of, to approve as contact profiles. */
-	| { readonly kind: "contactSuggestions" };
+	| { readonly kind: "contactProfile"; readonly userId: number; readonly prefill?: ProfilePrefill };
 
 export type ComposerIntent =
 	| { readonly mode: "reply"; readonly seq: number }
