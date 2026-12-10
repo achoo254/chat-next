@@ -48,13 +48,6 @@ func TestChatInstructions(t *testing.T) {
 		t.Fatalf("listed %v, %v", list, err)
 	}
 
-	// Rows of older apps that kept only a trigger are not listed.
-	f.exec(`INSERT INTO chat_ai_settings (owner_id, chat_id, reply_trigger) VALUES ($1, $2, 'manual')`, f.owner, groupChat)
-	if list, err := f.svc.ListChatAiSettings(ctx, f.owner); err != nil || len(list) != 2 {
-		t.Fatalf("listed with a trigger-only row %v, %v", list, err)
-	}
-	f.exec(`DELETE FROM chat_ai_settings WHERE chat_id = $1`, groupChat)
-
 	f.exec(`UPDATE chat_members SET hidden_from_ai = true WHERE chat_id = $1 AND user_id = $2`, dmChat, f.owner)
 	if got, err := f.svc.GetChatAiSettings(ctx, f.owner, dmChat); err != nil || got.GetInstructions() != "Trả lời ngắn." {
 		t.Fatalf("hidden: %v, %v", got, err)

@@ -1,7 +1,7 @@
 # ADR 0034: Mã người trong chữ AI viết, và ai được nêu tên cho AI
 
 Trạng thái: **đã chấp nhận** (30/11/2026). Bổ sung cho [ADR 0032](./0032-reply-assistant-contact-profiles.md) và
-[ADR 0033](./0033-contact-profile-versions.md). Mã đã **bật trên prod từ 01/12/2026** (`nameMarksEnabled = true`, commit `656130c0`); cần tunelo 3.51.0 trở lên, bản cũ hơn vẫn chạy bằng chữ thường.
+[ADR 0033](./0033-contact-profile-versions.md). **Thay một phần bởi [ADR 0046](./0046-reply-drafts-in-ai-panel.md)** (10/12/2026): bản phân tích, việc còn mở và nhắc việc đã gỡ; mã người trong tóm tắt hồ sơ và luật ai được nêu tên cho AI vẫn áp dụng. Mã đã **bật trên prod từ 01/12/2026** (`nameMarksEnabled = true`, commit `656130c0`); cần tunelo 3.51.0 trở lên, bản cũ hơn vẫn chạy bằng chữ thường.
 
 ## Bối cảnh
 

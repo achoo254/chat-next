@@ -1,6 +1,6 @@
 # ADR 0033: Phiên bản hồ sơ Danh bạ và dữ liệu tạm của lượt phân tích
 
-Trạng thái: **đã chấp nhận** (30/11/2026). Bổ sung cho [ADR 0032](./0032-reply-assistant-contact-profiles.md).
+Trạng thái: **đã chấp nhận** (30/11/2026). Bổ sung cho [ADR 0032](./0032-reply-assistant-contact-profiles.md). **Thay một phần bởi [ADR 0046](./0046-reply-drafts-in-ai-panel.md)** (10/12/2026): không còn lượt phân tích nên dữ liệu tạm của lượt (`reply_run_contexts`) đã xoá; `revision` và `incarnation` của hồ sơ vẫn giữ cho form.
 
 ## Bối cảnh
 

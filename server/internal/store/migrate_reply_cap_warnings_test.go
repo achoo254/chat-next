@@ -27,6 +27,7 @@ func TestReplyCapWarningsMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	beforeReplyAnalysisDrop(ctx, t, provider)
 	present := func() bool {
 		t.Helper()
 		var tables, triggers int

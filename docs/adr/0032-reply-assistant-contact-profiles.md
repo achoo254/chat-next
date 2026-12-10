@@ -1,6 +1,6 @@
 # ADR 0032: Trợ lý trả lời và hồ sơ Danh bạ
 
-Trạng thái: **đã chấp nhận** (29/11/2026). Cách ghi kết quả và hồ sơ mà không đè lên nhau: [ADR 0033](./0033-contact-profile-versions.md). Tên người trong chữ AI viết: [ADR 0034](./0034-name-marks.md).
+Trạng thái: **đã chấp nhận** (29/11/2026). **Thay một phần bởi [ADR 0046](./0046-reply-drafts-in-ai-panel.md)** (10/12/2026): thẻ phân tích, lượt chạy, việc còn mở, nhắc việc, vai đoán, mẫu giọng văn và trần ngày đã gỡ, bảng của chúng đã xoá (migration 0117); còn hồ sơ Danh bạ và lời dặn của chat. Cách ghi kết quả và hồ sơ mà không đè lên nhau: [ADR 0033](./0033-contact-profile-versions.md). Tên người trong chữ AI viết: [ADR 0034](./0034-name-marks.md).
 
 ## Bối cảnh
 

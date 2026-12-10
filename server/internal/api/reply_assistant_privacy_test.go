@@ -15,8 +15,8 @@ import (
 	"connectrpc.com/connect"
 )
 
-// seedReplyAssistant gives owner a profile of person with an open item, and
-// a run with what it was handed.
+// seedReplyAssistant gives owner a profile of person and instructions for
+// the chat.
 func seedReplyAssistant(t *testing.T, e *env, owner, person, chatID int64) {
 	t.Helper()
 	for _, q := range []struct {
@@ -25,12 +25,7 @@ func seedReplyAssistant(t *testing.T, e *env, owner, person, chatID int64) {
 	}{
 		{`INSERT INTO contact_profiles (owner_id, user_id, app, display_name, role, ai_summary) VALUES ($1, $2, 'telegram', 'Tên đặt', 'colleague', 'tóm tắt')`,
 			[]any{owner, person}},
-		{`INSERT INTO contact_open_items (owner_id, profile_user_id, chat_id, text, direction) VALUES ($1, $2, $3, 'việc', 'owner_owes')`,
-			[]any{owner, person, chatID}},
-		{`INSERT INTO reply_analysis_runs (id, owner_id, chat_id, machine_id, day, visible_from_seq, opus, deep, has_context)
-			VALUES (77, $1, $2, 1, now(), 0, false, false, true)`, []any{owner, chatID}},
-		{`INSERT INTO reply_run_contexts (run_id, owner_id, chat_id, expires_at) VALUES (77, $1, $2, now() + interval '15 minutes')`,
-			[]any{owner, chatID}},
+		{`INSERT INTO chat_ai_settings (owner_id, chat_id, instructions) VALUES ($1, $2, 'trả lời ngắn')`, []any{owner, chatID}},
 	} {
 		if _, err := e.store.Pool().Exec(t.Context(), q.sql, q.args...); err != nil {
 			t.Fatal(err)
@@ -38,8 +33,8 @@ func seedReplyAssistant(t *testing.T, e *env, owner, person, chatID int64) {
 	}
 }
 
-// The export holds the user's profiles and items as they see them, not how
-// the server keeps them apart nor what a run was handed.
+// The export holds the user's profiles as they see them, not how the server
+// keeps them apart, and the instructions of their chats.
 func TestReplyAssistantExport(t *testing.T) {
 	e := newMediaEnv(t, config.StorageFilesystem, func(m *config.Media) { m.ExportDir = filepath.Join(m.Root, "exports") })
 	an, binh := e.member(t, "annguyen"), e.member(t, "binhtran")
@@ -53,14 +48,8 @@ func TestReplyAssistantExport(t *testing.T) {
 	}{
 		{`UPDATE contact_profiles SET ai_name_marks = true, ai_name_refs = $1, ai_summary = $2`,
 			[]any{[]int64{binh.userID}, fmt.Sprintf("%s chờ {{u:%d}}", mark, stranger.userID)}},
-		{`UPDATE contact_open_items SET name_marks = true, name_refs = $1, text = 'gửi ' || $2, visible_from_seq = 1, closed_at = now(),
-			remind_batch = 1, remind_claimed_at = now(), remind_due_at = now()`, []any{[]int64{binh.userID}, mark}},
 		// Text that only looks marked.
-		{`INSERT INTO contact_open_items (owner_id, profile_user_id, chat_id, text, direction) VALUES ($1, $2, $3, $4, 'owner_owes')`,
-			[]any{an.userID, binh.userID, chatID, mark}},
-		{`INSERT INTO chat_reply_analyses (owner_id, chat_id, through_seq, deep, model, machine_id, result, duration_ms, name_marks)
-			VALUES ($1, $2, 1, false, 'sonnet', 1, jsonb_build_object('intent', jsonb_build_object('need', $3::text),
-				'drafts', jsonb_build_array(jsonb_build_object('text', $3::text))), 1, true)`, []any{an.userID, chatID, mark}},
+		{`UPDATE chat_ai_settings SET instructions = $1`, []any{mark}},
 	} {
 		if _, err := e.store.Pool().Exec(t.Context(), q.sql, q.args...); err != nil {
 			t.Fatal(err)
@@ -79,23 +68,19 @@ func TestReplyAssistantExport(t *testing.T) {
 	if err := json.Unmarshal(files["reply_assistant.json"], &got); err != nil {
 		t.Fatalf("%s: %v", files["reply_assistant.json"], err)
 	}
-	profiles, items, analyses := got["contact_profiles"], got["open_items"], got["chat_analyses"]
+	profiles, settings := got["contact_profiles"], got["chat_ai_settings"]
 	if len(profiles) != 1 || profiles[0]["display_name"] != "Tên đặt" || profiles[0]["ai_summary"] != "Tên đặt chờ người chưa rõ" ||
-		len(items) != 2 || items[0]["text"] != "gửi Tên đặt" || items[0]["closed_at"] == nil || items[1]["text"] != mark || len(analyses) != 1 {
+		len(settings) != 1 || settings[0]["instructions"] != mark {
 		t.Fatalf("reply_assistant.json: %s", files["reply_assistant.json"])
 	}
-	if result, _ := json.Marshal(analyses[0]["result"]); string(result) != `{"drafts":[{"text":"`+mark+`"}],"intent":{"need":"Tên đặt"}}` {
-		t.Errorf("the analysis is %s", result)
-	}
-	for _, row := range slices.Concat(profiles, items, analyses) {
-		for _, column := range []string{"owner_id", "revision", "incarnation", "ai_name_marks", "ai_name_refs", "name_marks", "name_refs",
-			"visible_from_seq", "remind_batch", "remind_claimed_at", "remind_due_at"} {
+	for _, row := range slices.Concat(profiles, settings) {
+		for _, column := range []string{"owner_id", "revision", "incarnation", "ai_name_marks", "ai_name_refs"} {
 			if _, ok := row[column]; ok {
 				t.Errorf("the export has %s", column)
 			}
 		}
 	}
-	parts := []string{"chat_ai_settings", "chat_analyses", "contact_profiles", "draft_outcomes", "open_items", "role_suggestions"}
+	parts := []string{"chat_ai_settings", "contact_profiles"}
 	for part := range got {
 		if !slices.Contains(parts, part) {
 			t.Errorf("the export has %s", part)
@@ -103,8 +88,8 @@ func TestReplyAssistantExport(t *testing.T) {
 	}
 }
 
-// Erasing an account waits for a result being stored with the owner's lock
-// alone, then removes everything, what their runs were handed included.
+// Erasing an account waits for a profile change holding the owner's lock
+// alone, then removes the profiles and the chats' instructions.
 func TestErasingWaitsForTheReplyAssistant(t *testing.T) {
 	e := newEnv(t)
 	an, binh := e.member(t, "annguyen"), e.member(t, "binhtran")
@@ -130,7 +115,7 @@ func TestErasingWaitsForTheReplyAssistant(t *testing.T) {
 	if !waiting {
 		t.Fatal("erasing did not wait for the owner's lock")
 	}
-	// What storing a result takes next is free.
+	// What the change takes next is free.
 	for _, sql := range []string{
 		`SELECT 1 FROM contact_profiles WHERE owner_id = $1 FOR UPDATE NOWAIT`,
 		`SELECT 1 FROM users WHERE id = $1 FOR KEY SHARE NOWAIT`,
@@ -146,8 +131,7 @@ func TestErasingWaitsForTheReplyAssistant(t *testing.T) {
 		t.Fatal(err)
 	}
 	var left int
-	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM contact_profiles) + (SELECT count(*) FROM contact_open_items)
-		+ (SELECT count(*) FROM reply_analysis_runs) + (SELECT count(*) FROM reply_run_contexts)`).Scan(&left); err != nil || left != 0 {
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM contact_profiles) + (SELECT count(*) FROM chat_ai_settings)`).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("%d rows left, %v", left, err)
 	}
 }

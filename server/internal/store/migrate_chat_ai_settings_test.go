@@ -25,6 +25,7 @@ func TestChatAiSettingsMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	beforeReplyAnalysisDrop(ctx, t, provider)
 	// The table, its three triggers, their two functions and the three columns.
 	expect := func(when string, want int) {
 		t.Helper()

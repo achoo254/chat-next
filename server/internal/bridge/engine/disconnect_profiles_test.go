@@ -5,8 +5,6 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -106,22 +104,4 @@ func TestDisconnectWaitsForTheOwnersReplyAssistant(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM contact_profiles`).Scan(&profiles); err != nil || profiles != 0 {
 		t.Fatalf("%d profiles left, %v", profiles, err)
 	}
-}
-
-// lockedBuffer is a strings.Builder several goroutines may write to.
-type lockedBuffer struct {
-	mu sync.Mutex
-	b  strings.Builder
-}
-
-func (l *lockedBuffer) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.b.Write(p)
-}
-
-func (l *lockedBuffer) String() string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.b.String()
 }

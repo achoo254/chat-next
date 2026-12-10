@@ -27,6 +27,7 @@ func TestContactProfileVersionsMigration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	beforeReplyAnalysisDrop(ctx, t, provider)
 	// Two columns of the profiles, one of the runs, the table, three triggers, three
 	// functions and two sequences.
 	expect := func(when string, want int) {

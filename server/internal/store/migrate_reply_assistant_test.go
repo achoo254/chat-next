@@ -29,6 +29,7 @@ func TestReplyAssistantMigrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	beforeReplyAnalysisDrop(ctx, t, provider)
 
 	type state struct {
 		tables, caps, credentials, triggers, outboxValid, outboxHasKinds bool

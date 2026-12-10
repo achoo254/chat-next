@@ -134,19 +134,6 @@ func (f *fixture) chat(id int64, typ string, account int64, members ...int64) {
 	}
 }
 
-// post adds a message of from to chat and returns its seq.
-func (f *fixture) post(chatID, from int64, text string, replyTo int64) int64 {
-	f.t.Helper()
-	var seq int64
-	if err := f.st.Pool().QueryRow(context.Background(), `UPDATE chats SET last_seq = last_seq + 1 WHERE id = $1 RETURNING last_seq`,
-		chatID).Scan(&seq); err != nil {
-		f.t.Fatal(err)
-	}
-	f.exec(`INSERT INTO messages (chat_id, seq, id, from_id, text, reply_to_seq) VALUES ($1, $2, $3, $4, $5, $6)`,
-		chatID, seq, chatID*10000+seq, from, text, replyTo)
-	return seq
-}
-
 func (f *fixture) count(sql string, args ...any) int {
 	f.t.Helper()
 	var n int

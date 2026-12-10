@@ -96,11 +96,12 @@ func (s *Service) SetChatAiSettings(ctx context.Context, owner int64, in *appv1.
 	return &appv1.ChatAiSettings{ChatId: chatID, Instructions: text}, nil
 }
 
-// ListChatAiSettings lists owner's chats with instructions of their own.
+// ListChatAiSettings lists owner's chats with instructions of their own (a row
+// holds instructions).
 func (s *Service) ListChatAiSettings(ctx context.Context, owner int64) ([]*appv1.ChatAiSettings, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT chat_id, instructions FROM chat_ai_settings
-		WHERE owner_id = $1 AND instructions <> '' ORDER BY updated_at DESC, chat_id LIMIT $2`, owner, maxListedChatSettings)
+		WHERE owner_id = $1 ORDER BY updated_at DESC, chat_id LIMIT $2`, owner, maxListedChatSettings)
 	if err != nil {
 		return nil, fmt.Errorf("replyassist: list chat settings: %w", err)
 	}
