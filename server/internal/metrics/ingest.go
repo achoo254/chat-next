@@ -21,11 +21,14 @@ import (
 //     the source asked to read everything again (a template changed).
 //   - The same content (digest) within duplicateWindow of another item of
 //     the source is a duplicate: no values.
-//   - Every template of the source reads it; the best result wins (read
-//     with the most values, then unmatched with the fewest missing labels,
-//     else ignored). Only a read result gives values, and only for fields a
-//     metric is bound to: a number the user did not bind (a month-on-month
-//     ratio, say) is never stored.
+//   - Every template of the source reads it; the best result is the item's
+//     status (read with the most values, then unmatched with the fewest
+//     missing labels, else ignored). Values come from every template that
+//     read it, each for the metrics bound to that template, so a template
+//     taught later for new lines does not take the values of the metrics
+//     still bound to an older one. Only fields a metric is bound to give
+//     values: a number the user did not bind (a month-on-month ratio, say)
+//     is never stored.
 //   - One value per metric, source and period: a newer message of the same
 //     period overwrites it, an older one does not, and a value typed by hand
 //     is never overwritten. An edited message overwrites its own values and
@@ -108,11 +111,18 @@ func loadSourceState(ctx context.Context, q querier, ref SourceRef) (*sourceStat
 	return st, nil
 }
 
-// readBest reads text with every template and keeps the best result; the
-// template id is 0 when there is none.
-func readBest(templates []storedTemplate, text string, at time.Time) (int64, reader.Result) {
+// templateRead is what one template read from an item.
+type templateRead struct {
+	id  int64
+	res reader.Result
+}
+
+// readAll reads text with every template: the best result (the template id
+// is 0 when there is none) and every template that read it.
+func readAll(templates []storedTemplate, text string, at time.Time) (int64, reader.Result, []templateRead) {
 	bestID := int64(0)
 	best := reader.Result{Status: reader.StatusIgnored}
+	var reads []templateRead
 	rank := func(r reader.Result) (int, int) {
 		switch r.Status {
 		case reader.StatusRead:
@@ -125,13 +135,16 @@ func readBest(templates []storedTemplate, text string, at time.Time) (int64, rea
 	}
 	for _, t := range templates {
 		r := t.tpl.Read(text, at.In(saigon))
+		if r.Status == reader.StatusRead {
+			reads = append(reads, templateRead{id: t.id, res: r})
+		}
 		a, b := rank(r)
 		c, d := rank(best)
 		if a > c || a == c && b > d && a > 0 {
 			bestID, best = t.id, r
 		}
 	}
-	return bestID, best
+	return bestID, best, reads
 }
 
 // canonicalUnit spells a metric's unit the way the reader does.
@@ -233,15 +246,15 @@ func (st *sourceState) ingest(ctx context.Context, tx pgx.Tx, it Item, force boo
 		}
 	}
 
-	tplID, res := readBest(st.templates, it.Text, it.At)
+	_, res, reads := readAll(st.templates, it.Text, it.At)
 	errWord := ""
 	if res.Status == reader.StatusUnmatched {
 		errWord = errMissingAnchors
 	}
 	var points []newPoint
-	if res.Status == reader.StatusRead {
-		var convertible bool
-		points, convertible = st.pointsOf(tplID, res, it.At)
+	for _, r := range reads {
+		got, convertible := st.pointsOf(r.id, r.res, it.At)
+		points = append(points, got...)
 		if !convertible {
 			errWord = errUnitMismatch
 		}

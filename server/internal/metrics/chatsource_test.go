@@ -403,3 +403,64 @@ func TestReadBestAndUnits(t *testing.T) {
 		t.Fatal("a person passes the bots filter")
 	}
 }
+
+// A template taught later for a new line does not take the values of the
+// metrics still bound to the older template: each metric reads with its
+// own template, whichever template reads the message best.
+func TestEveryTemplateGivesItsBoundValues(t *testing.T) {
+	const (
+		oldFormat = "📊 KPI THÁNG 10/2026\n• Doanh thu: 2153 tr\n• VPS: 4 tr"
+		newFormat = "📊 KPI THÁNG 11/2026\n• Doanh thu: 3007 tr\n• Storage: 16 tr"
+	)
+	f := newSourceFixture(t)
+	f.post(1, f.bot, f.base, oldFormat)
+	f.post(2, f.bot, f.base.Add(time.Hour), newFormat)
+	board, err := f.svc.CreateBoard(f.ctx, f.a, "Sales", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := f.svc.CreateChatSource(f.ctx, f.a, NewChatSource{BoardID: board.ID, Name: "Bot", ChatID: reportChat}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	older, err := f.svc.CreateTemplate(f.ctx, f.a, src.ID, 1, []reader.Mark{mark(t, "revenue", oldFormat, "2153 tr"), mark(t, "vps", oldFormat, "4 tr")}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	newer, err := f.svc.CreateTemplate(f.ctx, f.a, src.ID, 2, []reader.Mark{mark(t, "revenue", newFormat, "3007 tr"), mark(t, "storage", newFormat, "16 tr")}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bind := func(name string, tpl int64, field string) int64 {
+		m, err := f.svc.CreateMetric(f.ctx, f.a, board.ID, MetricInput{Name: name, Unit: "tr", Period: "month"}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.SetBinding(f.ctx, f.a, m.ID, Binding{SourceID: src.ID, TemplateID: tpl, FieldKey: field}); err != nil {
+			t.Fatal(err)
+		}
+		return m.ID
+	}
+	revenue := bind("Revenue", newer.ID, "revenue")
+	storage := bind("Storage", newer.ID, "storage")
+	vps := bind("VPS", older.ID, "vps")
+	f.pass()
+	// October: the older template reads more, yet revenue still comes from the newer one.
+	for _, c := range []struct {
+		metric int64
+		month  string
+		want   string
+	}{
+		{revenue, "2026-10-01", "2153"},
+		{vps, "2026-10-01", "4"},
+		{revenue, "2026-11-01", "3007"},
+		{storage, "2026-11-01", "16"},
+	} {
+		if got := f.value(c.metric, c.month); got != c.want {
+			t.Errorf("metric %d %s = %s, want %s", c.metric, c.month, got, c.want)
+		}
+	}
+	if n := f.count(`SELECT count(*) FROM metrics.points`); n != 4 {
+		t.Fatalf("%d values, want 4", n)
+	}
+}
