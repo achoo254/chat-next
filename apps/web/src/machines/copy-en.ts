@@ -742,6 +742,7 @@ export const enMachines: MachinesCopy = {
 			aiCliMissing: (ai) => `${ai} is not installed on this machine.`,
 			noLocalForward: "This machine does not forward to localhost.",
 			unsupportedRequest: "The machine cannot do this yet. Update it on the machine: tunelo update.",
+			chatNotInTerminal: "A chat conversation's session opens only in Chat, so it keeps the access you set for that chat.",
 			accessDenied: "The machine does not allow access to this path.",
 			pathOutsideFolder: "The path is outside the session's folder.",
 			fullDiskAccessNeeded: "macOS blocked this path because tunelo has no Full Disk Access on the machine.",

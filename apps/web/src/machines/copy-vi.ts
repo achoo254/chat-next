@@ -781,6 +781,7 @@ export const viMachines = {
 			aiCliMissing: (ai: string) => `${ai} chưa được cài trên máy này.`,
 			noLocalForward: "Máy này không chuyển tiếp tới localhost.",
 			unsupportedRequest: "Máy chưa hỗ trợ việc này. Cập nhật trên máy: tunelo update.",
+			chatNotInTerminal: "Phiên của cuộc trò chuyện chỉ mở ở Trò chuyện, để giữ đúng quyền bạn đặt cho cuộc trò chuyện này.",
 			accessDenied: "Máy không cho truy cập đường dẫn này.",
 			pathOutsideFolder: "Đường dẫn nằm ngoài thư mục của phiên.",
 			fullDiskAccessNeeded: "macOS chặn đường dẫn này vì tunelo chưa có quyền Full Disk Access trên máy.",

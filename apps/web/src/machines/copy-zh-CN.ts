@@ -738,6 +738,7 @@ export const zhCNMachines: MachinesCopy = {
 			aiCliMissing: (ai) => `这台电脑上没有安装 ${ai}。`,
 			noLocalForward: "这台电脑不转发到 localhost。",
 			unsupportedRequest: "电脑暂不支持此操作。请在电脑上更新：tunelo update。",
+			chatNotInTerminal: "聊天的会话只在“聊天”中打开，以保持你为该聊天设置的权限。",
 			accessDenied: "电脑不允许访问此路径。",
 			pathOutsideFolder: "路径在会话文件夹之外。",
 			fullDiskAccessNeeded: "macOS 阻止了此路径，因为 tunelo 在电脑上没有“完全磁盘访问权限”。",

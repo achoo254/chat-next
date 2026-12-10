@@ -87,7 +87,7 @@ function reasonText(r: Reasons, observe: MachinesCopy["observe"], err: RemoteErr
 		case ErrorReason.NO_LOCAL_FORWARD:
 			return r.noLocalForward;
 		case ErrorReason.UNSUPPORTED_REQUEST:
-			return r.unsupportedRequest;
+			return s === "chat" ? r.chatNotInTerminal : r.unsupportedRequest;
 		case ErrorReason.ACCESS_DENIED:
 			return r.accessDenied;
 		case ErrorReason.PATH_OUTSIDE_FOLDER:

@@ -30,7 +30,7 @@ import { adoptStarted } from "./project-actions.ts";
 import { EMPTY_JOURNAL, orderedItems } from "./transcript/reducer.ts";
 import { brand } from "../brand.ts";
 import { aiName, errorText, folderName, isChatThread, providerOf, timeAgo, useHub, useMachineViews, useNow, useWatch, type MachineView } from "./use-machines.ts";
-import { chatTakesTerminal, observeOffered, sessionPath, terminalOffered } from "./session-mode.tsx";
+import { chatTakesTerminal, observeOffered, sessionPath, threadTerminalOffered } from "./session-mode.tsx";
 import { useMachinesCopy } from "./use-machines-copy.ts";
 import { usagePath } from "./usage/usage-paths.ts";
 
@@ -360,7 +360,7 @@ function Recent({ list, showMachine, now }: { list: readonly Placed[]; showMachi
 					return (
 						<li key={`${machine.entry.ref}/${thread.id}`}>
 							{online ? (
-								<Link to={sessionPath(machine.entry.ref, thread, terminalOffered(machine.state.info, thread.provider), observeOffered(machine.state.info, thread.provider), chatTakesTerminal(machine.state.info, thread.provider))} className="mx-recent-row">
+								<Link to={sessionPath(machine.entry.ref, thread, threadTerminalOffered(machine.state.info, thread), observeOffered(machine.state.info, thread.provider), chatTakesTerminal(machine.state.info, thread.provider))} className="mx-recent-row">
 									{body}
 								</Link>
 							) : (

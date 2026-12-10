@@ -34,6 +34,11 @@ export function terminalOffered(info: MachineInfo | null, provider: string): boo
 	return terminalGate(info) === "available" && providerOf(info, provider)?.capabilities?.terminal === true;
 }
 
+/** This session opens in the machine's terminal: a chat conversation's session never does, the machine keeps it on the access its owner set for the chat. */
+export function threadTerminalOffered(info: MachineInfo | null, thread: Pick<ThreadSummary, "provider" | "chatId">): boolean {
+	return thread.chatId === 0n && terminalOffered(info, thread.provider);
+}
+
 /** Chat may write to a session of this AI that a terminal holds (tunelo takes it back on the first message). */
 export function chatTakesTerminal(info: MachineInfo | null, provider: string): boolean {
 	return providerOf(info, provider)?.capabilities?.chatTakesTerminal === true;

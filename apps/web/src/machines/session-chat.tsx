@@ -56,7 +56,7 @@ import { usePopover } from "./use-popover.ts";
 import { AGENT_LIVE_ACTIVITY, versionAtLeast } from "./agent-version.ts";
 import { ActivityLine, type ActivitySource } from "./activity-line.tsx";
 import { BrowserDock, BrowserViewHost } from "./browser/takeover-card.tsx";
-import { ModeIcon, ModeSwitch, TerminalHeldBar, observeOffered, openSessionIn, rememberSessionMode, sessionModes, terminalOffered, type SessionMode } from "./session-mode.tsx";
+import { ModeIcon, ModeSwitch, TerminalHeldBar, observeOffered, openSessionIn, rememberSessionMode, sessionModes, threadTerminalOffered, type SessionMode } from "./session-mode.tsx";
 import { PanelToggle, useWorkspacePanel, WorkspacePanelHost } from "./workspace/panel-toggle.tsx";
 import { SessionPathPill, TerminalScreen } from "./terminal-screen.ts";
 import { isPhone, useViewportFit } from "./viewport-fit.ts";
@@ -261,7 +261,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 	// approval card, the live activity), and the terminal's pill and "Kết thúc" say when the terminal holds it.
 	const chip = online ? null : "offline";
 	const dir = thread?.dir ?? "";
-	const offered = terminalOffered(state.info, provider);
+	const offered = thread !== null && threadTerminalOffered(state.info, thread);
 	// The views of the session's header: the switch shows once there are two.
 	const modes = sessionModes(offered, observeOffered(state.info, provider), mode);
 	// The workspace panel (Explorer, Source Control) of the machine's project holding the folder.

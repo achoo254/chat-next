@@ -34,6 +34,9 @@ describe("machine errors", () => {
 		expect(machineErrorText(viMachines, refused(ErrorReason.AI_START_FAILED, "boom"), "Claude")).toBe("Claude không khởi động được trên máy: boom");
 		expect(machineErrorText(viMachines, refused(ErrorReason.BROWSER_FILE_NOT_FOUND, "/Users/me/a.pdf"), "Claude")).toBe("Không có file hay thư mục nào ở /Users/me/a.pdf trên máy.");
 		expect(machineErrorText(viMachines, refused(ErrorReason.BROWSER_TEXT_TOO_LONG, "1000"), "Claude")).toContain("1000 ký tự");
+		// A chat conversation's session refused in a terminal is not an old machine: no update is asked for.
+		expect(machineErrorText(viMachines, refused(ErrorReason.UNSUPPORTED_REQUEST, "chat"), "Claude")).toBe(viMachines.errors.reasons.chatNotInTerminal);
+		expect(machineErrorText(viMachines, refused(ErrorReason.UNSUPPORTED_REQUEST), "Claude")).toContain("tunelo update");
 	});
 
 	it("falls back to the error class, then to the machine's words, for older machines and unknown reasons", () => {

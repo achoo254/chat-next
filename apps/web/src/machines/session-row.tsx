@@ -14,7 +14,7 @@ import { StatusGlyph } from "./status-glyph.tsx";
 import { threadStatus } from "./project-tree.ts";
 import { clockText, useNow } from "./transcript/run-time.ts";
 import type { Conn } from "./machine-status.ts";
-import { chatTakesTerminal, ModeIcon, observeOffered, rowMode, sessionPath, terminalOffered } from "./session-mode.tsx";
+import { chatTakesTerminal, ModeIcon, observeOffered, rowMode, sessionPath, threadTerminalOffered } from "./session-mode.tsx";
 import { DeleteThreadDialog, ThreadMenuItems, threadActionsSupported } from "./thread-actions.tsx";
 import { aiName, isRunning, modelName, stateKey, timeAgo, type MachineView } from "./use-machines.ts";
 import { useMachinesCopy } from "./use-machines-copy.ts";
@@ -107,7 +107,7 @@ export function SessionRow({ machine, thread, now, current, done }: { machine: M
 	const [deleting, setDeleting] = useState(false);
 	const online = machine.conn.kind === "on" || current;
 	const ref_ = machine.entry.ref;
-	const inTerminal = terminalOffered(machine.state.info, thread.provider);
+	const inTerminal = threadTerminalOffered(machine.state.info, thread);
 	const status = threadStatus(thread, done);
 	// Finished since this device last looked: a check alone reads as "all fine", so the name turns bold and a dot follows it, as an unread message does.
 	const unread = status === "done";
