@@ -407,8 +407,8 @@ bản dựng lại. Mỗi 10 phút tunelo chạy một lượt (không chồng l
 
 - **Quy tắc AI** (ADR 0047): giữa thu và dựng, tệp `*.md` chữ thường của `<thư mục Claude>/rules/` đồng bộ qua `kb_rules_read`,
   `kb_rules_put`. Tệp đúng y bản AgentKit cài (hash trong `~/.agentkit/adapters/*/*/.agentkit/native-skill-hashes.json`) không gửi;
-  bộ cài ghi đè quy tắc đã sửa thì bản của người dùng được viết lại. Hai máy cùng sửa: bản mới hơn thắng, bản cục bộ bị thay cất ở
-  `<dữ liệu tunelo>/memory-sync/rules-replaced/`. Xoá ở một máy là xoá mọi máy. tunelo viết `tunelo-rules-sync.md` (không đồng bộ) nói
+  bộ cài ghi đè quy tắc đã sửa thì bản của người dùng được viết lại. Hai máy cùng sửa một quy tắc đã đồng bộ: bản sửa sau thắng, bản cục bộ bị thay cất ở
+  `<dữ liệu tunelo>/memory-sync/rules-replaced/`; bản máy chưa từng đồng bộ hay bản kiểm duyệt giữ lại không bị bản máy khác ghi đè. Xoá ở một máy là xoá mọi máy. tunelo viết `tunelo-rules-sync.md` (không đồng bộ) nói
   quy tắc và ghi nhớ của repo luôn ưu tiên; Codex và Antigravity đọc quy tắc ở `<dữ liệu tunelo>/memory-sync/render/rules/`.
 - **Kiểm duyệt mục toàn máy** (ADR 0047): quy tắc thêm hay sửa và dòng trí nhớ chung chỉ gửi khi Claude của máy đề xuất (so với quy tắc
   chung, trí nhớ chung và chủ đề của từng repo) và Jev, từ tóm tắt trừu tượng của đề xuất, chắc chắn chọn đồng bộ. Jev chọn không hay

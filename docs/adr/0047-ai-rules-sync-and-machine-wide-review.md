@@ -19,8 +19,10 @@ AI rồi gửi đề xuất cho Jev quyết định, để không ghi thừa hay
   `kb_rule_changed`. Mỗi lần ghi cần `op_id`.
 - **Máy tunelo đồng bộ** trong lượt đồng bộ trí nhớ, giữa bước thu và bước dựng: tệp `*.md` chữ thường ở `~/.claude/rules/`. Tệp đúng
   y như bản cài AgentKit ghi (hash có trong `~/.agentkit/adapters/*/*/.agentkit/native-skill-hashes.json`) là của bộ cài, không gửi;
-  khi bộ cài ghi đè quy tắc người dùng đã sửa, máy viết lại bản của người dùng. Cả hai máy cùng sửa một quy tắc: bản mới hơn thắng,
-  bản cục bộ bị thay được cất ở `<dữ liệu tunelo>/memory-sync/rules-replaced/`. Xoá tệp ở một máy thì xoá ở mọi máy. Codex và
+  khi bộ cài ghi đè quy tắc người dùng đã sửa, máy viết lại bản của người dùng. Cả hai máy cùng sửa một quy tắc đã đồng bộ: bản sửa
+  sau thắng, bản cục bộ bị thay được cất ở `<dữ liệu tunelo>/memory-sync/rules-replaced/`. Bản máy chưa từng đồng bộ, hay bản
+  kiểm duyệt giữ lại ở máy, không bao giờ bị bản của máy khác ghi đè (giờ trên Chat là lúc máy kia gửi, không phải lúc bản đó được
+  viết): bản của máy đi qua kiểm duyệt. Xoá tệp ở một máy thì xoá ở mọi máy. Codex và
   Antigravity đọc quy tắc qua thư mục dựng của tunelo, được liệt kê trong khối của tunelo ở `AGENTS.md`, `GEMINI.md`.
 - **Mục toàn máy qua kiểm duyệt trước khi rời máy**: một quy tắc thêm hay sửa, và một dòng trí nhớ chung (phạm vi mọi repo, mọi máy).
   Claude của máy đọc mục đó cạnh các quy tắc chung, trí nhớ chung và tên các chủ đề trí nhớ của từng repo, rồi đề xuất: đồng bộ, không

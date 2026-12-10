@@ -169,4 +169,26 @@ describe("a rule changed on two machines", () => {
 		await s.round();
 		expect(s.kb.rules.get("deps.md")).toMatchObject({ body: "local\n", version: 3 });
 	});
+
+	test("a copy this machine never synced is not overwritten by another machine's: it goes to the review", async () => {
+		const s = setup("repo_conflict");
+		// Written here long ago; the other machine sent its older copy just now.
+		s.write("deps.md", "local, newer\n", Date.parse("2026-12-07T01:00:00Z"));
+		s.kb.rules.set("deps.md", serverRule("remote, older\n", 1, "2026-12-10T07:00:00Z"));
+		expect((await s.round()).keptHere).toBe(1);
+		expect(readFileSync(s.file("deps.md"), "utf8")).toBe("local, newer\n");
+		expect(s.asked.map((i) => i.text)).toEqual(["local, newer\n"]);
+	});
+
+	test("a copy kept here by the review stays when another machine shares its own", async () => {
+		const s = setup("repo_conflict");
+		s.write("deps.md", "kept here\n", Date.parse("2026-12-07T01:00:00Z"));
+		await s.round();
+		expect(s.state.keptHere["deps.md"]).toBeDefined();
+		s.kb.rules.set("deps.md", serverRule("from the pc\n", 1, "2026-12-10T07:00:00Z"));
+		await s.round();
+		expect(readFileSync(s.file("deps.md"), "utf8")).toBe("kept here\n");
+		expect(s.kb.of("rules_put")).toHaveLength(0);
+		expect(s.asked).toHaveLength(1);
+	});
 });

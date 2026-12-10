@@ -270,9 +270,12 @@ export async function syncRules(state: RulesState, deps: RulesSyncDeps): Promise
 					mark(s);
 					continue;
 				}
-				// Changed here. When Chat moved on too (or this machine never saw the rule), the newer wins.
-				const elsewhere = s !== undefined && !s.deleted && (st ? s.version !== st.version : true);
-				if (elsewhere && (s.updatedAt >= l.mtime || state.keptHere[name] === l.hash)) write(s, l);
+				// Changed here since this machine last synced it, and in Chat too: the later change wins.
+				// A rule this machine never synced, or one kept here, is never overwritten: Chat's time is
+				// when another machine sent its copy, not when that copy was written, so it says nothing
+				// of which is newer; this machine's copy goes to the review instead.
+				const elsewhere = st !== undefined && s !== undefined && !s.deleted && s.version !== st.version;
+				if (elsewhere && s.updatedAt >= l.mtime && state.keptHere[name] !== l.hash) write(s, l);
 				else await offer(name, l, s);
 				continue;
 			}
