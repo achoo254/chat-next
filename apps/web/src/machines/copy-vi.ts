@@ -943,6 +943,8 @@ export const viMachines = {
 		reload: "Tải lại",
 		newTab: "Tab mới",
 		closeTab: "Đóng tab",
+		newTabHint: "Mở thêm một tab trong trình duyệt của máy",
+		closeTabHint: "Đóng tab đang xem của trình duyệt trên máy. Đóng tab cuối cùng thì trình duyệt tắt.",
 		blankTab: "Trang trống",
 		opening: "Đang mở trình duyệt của máy…",
 		ended: "Trình duyệt của máy đã đóng.",

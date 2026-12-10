@@ -411,11 +411,14 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 							</option>
 						))}
 					</select>
-					<button type="button" className="icon-btn" aria-label={b.newTab} title={b.newTab} onClick={() => navigate(BrowserNavigateAction.NEW_TAB)} data-id="browser-view-new-tab">
+					{/* Worded, not bare + and ×: the dock's own + and × (a dock tab, the whole browser) sit right above. */}
+					<button type="button" className="btn btn-sm mx-browser-tab-btn" title={b.newTabHint} onClick={() => navigate(BrowserNavigateAction.NEW_TAB)} data-id="browser-view-new-tab">
 						<BrowserIcon name="plus" small />
+						<span className="mx-browser-tab-btn-text">{b.newTab}</span>
 					</button>
-					<button type="button" className="icon-btn" aria-label={b.closeTab} title={b.closeTab} onClick={() => navigate(BrowserNavigateAction.CLOSE_TAB)} data-id="browser-view-close-tab">
+					<button type="button" className="btn btn-sm mx-browser-tab-btn" title={b.closeTabHint} onClick={() => navigate(BrowserNavigateAction.CLOSE_TAB)} data-id="browser-view-close-tab">
 						<BrowserIcon name="x" small />
+						<span className="mx-browser-tab-btn-text">{b.closeTab}</span>
 					</button>
 				</form>
 			) : (
@@ -490,7 +493,7 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 			/>
 			<footer className="mx-browser-foot">
 				<div className="mx-browser-tools">
-					<button type="button" className="btn btn-sm" onClick={() => typing.current?.focus()} data-id="browser-view-keyboard">
+					<button type="button" className="btn btn-sm mx-browser-keyboard" onClick={() => typing.current?.focus()} data-id="browser-view-keyboard">
 						<BrowserIcon name="keyboard" small />
 						{b.keyboard}
 					</button>

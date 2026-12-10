@@ -902,6 +902,8 @@ export const enMachines: MachinesCopy = {
 		reload: "Reload",
 		newTab: "New tab",
 		closeTab: "Close tab",
+		newTabHint: "Open another tab in the machine's browser",
+		closeTabHint: "Close the tab shown in the machine's browser. Closing the last tab closes the browser.",
 		blankTab: "Blank page",
 		opening: "Opening the machine's browser…",
 		ended: "The machine's browser closed.",

@@ -895,6 +895,8 @@ export const zhCNMachines: MachinesCopy = {
 		reload: "刷新",
 		newTab: "新标签页",
 		closeTab: "关闭标签页",
+		newTabHint: "在机器的浏览器中再打开一个标签页",
+		closeTabHint: "关闭机器浏览器中当前显示的标签页。关闭最后一个标签页会关闭浏览器。",
 		blankTab: "空白页",
 		opening: "正在打开机器的浏览器…",
 		ended: "机器的浏览器已关闭。",

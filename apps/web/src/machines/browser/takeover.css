@@ -21,6 +21,9 @@
 .mx-browser-typing { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; font-size: 16px; border: 0; padding: 0; }
 .mx-browser-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--c-border-subtle); }
 .mx-browser-tools { display: flex; gap: var(--space-2); }
+/* "Bàn phím" opens a phone's on-screen keyboard; with a mouse and a real keyboard, typing on the picture does it. */
+@media (hover: hover) and (pointer: fine) { .mx-browser-keyboard { display: none; } }
+.mx-browser-tab-btn { flex: none; white-space: nowrap; }
 .mx-browser-note { flex: 1; min-width: 200px; margin: 0; }
 .mx-browser-password { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--c-text); }
 .mx-browser-error { padding: 0 var(--space-3) var(--space-2); }
@@ -28,6 +31,8 @@
 @media (max-width: 760px) {
 	.mx-browser, .mx-browser.in-session { position: fixed; inset: 0; z-index: 40; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 	.mx-browser-tabs { flex-basis: 36%; }
+	/* Too narrow for the words: the icon stays, its name is in the title and read out. */
+	.mx-browser-tab-btn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 	.mx-browser-note { order: 3; flex-basis: 100%; font-size: 0.75rem; }
 	.mx-browser-foot > .btn-primary { margin-left: auto; }
 }
