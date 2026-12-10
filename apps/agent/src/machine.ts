@@ -667,8 +667,6 @@ export class Machine {
             writer.write({ prompt, model: CLAUDE_TIER_MODEL.standard, timeoutMs: 5 * 60_000, env: ANALYSIS_ENV, ...(account ? { account } : {}), ...(signal ? { signal } : {}) }),
         };
       },
-      // Jev decides what holds on every machine (a fact of every repository, an AI rule), from the AI's proposal.
-      jevKey: () => this.advisorKeys.key(),
       dataDir,
       claudeHome: defaultClaudeHome(),
       log: this.log,
