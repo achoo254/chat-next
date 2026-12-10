@@ -4,9 +4,8 @@
 // RegisterMachine (authenticated by an IdP access token of the owner, aud
 // the chat's MCP resource, scope machines:write), Heartbeat,
 // NotifyNeedsInput, UnregisterMachine, ListAlertsToTriage,
-// SubmitAlertTriage, PostOpsReport, SetChatInboxLevel, BeginChatAnalysis,
-// PutChatAnalysis, PutContactSuggestions, ListMetricsAnalysisJobs,
-// PostMetricsAnalysis, the search by meaning of kb_search.go,
+// SubmitAlertTriage, PostOpsReport, SetChatInboxLevel,
+// ListMetricsAnalysisJobs, PostMetricsAnalysis, the search by meaning of kb_search.go,
 // ClaimIntelTriage and PostIntelTriage (by the machine secret in
 // "Authorization: Bearer <secret>").
 //
