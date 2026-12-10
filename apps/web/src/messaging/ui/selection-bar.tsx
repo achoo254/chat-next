@@ -69,7 +69,6 @@ export default function SelectionBar({ selection }: { selection: MessageSelectio
 					sender: senderOf(message),
 					date: message.date,
 					text: quoteText(message),
-					code: message.entities.filter((e) => e.type === "code" || e.type === "pre").map((e) => message.text.slice(e.offset, e.offset + e.length)),
 				}));
 				const first = quotes[0];
 				if (first === undefined) return;
@@ -82,7 +81,6 @@ export default function SelectionBar({ selection }: { selection: MessageSelectio
 									sender: copy.aiPanel.quotedMany(quotes.length),
 									date: first.date,
 									text: quotes.map((q) => `${q.sender}: ${q.text}`).join("\n"),
-									code: quotes.flatMap((q) => q.code ?? []),
 									messages: quotes,
 								},
 				});

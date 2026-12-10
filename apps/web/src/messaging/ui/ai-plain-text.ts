@@ -19,12 +19,21 @@ export function plainText(markdown: string): string {
  * quotes nothing.
  */
 export function draftText(markdown: string): string {
-	const quotes = Lexer.lex(markdown, { gfm: true }).filter((token): token is Tokens.Blockquote => token.type === "blockquote");
+	const quotes = quoteTokens(markdown);
 	if (quotes.length === 0) return plainText(markdown);
 	return quotes
 		.map((quote) => blocks(quote.tokens).join("\n"))
 		.join("\n\n")
 		.trim();
+}
+
+/** Whether a reply sets a draft apart as a quote: only such a reply offers «Đưa vào ô soạn tin». */
+export function quotesDraft(markdown: string): boolean {
+	return quoteTokens(markdown).length > 0;
+}
+
+function quoteTokens(markdown: string): Tokens.Blockquote[] {
+	return Lexer.lex(markdown, { gfm: true }).filter((token): token is Tokens.Blockquote => token.type === "blockquote");
 }
 
 function blocks(tokens: readonly Token[]): string[] {

@@ -15,7 +15,7 @@ import { useState } from "react";
 import type { ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import type { Chat } from "@achoo254/chat-core";
 import { brand } from "../../brand.ts";
-import { AGENT_CHAT_ACCESS, AGENT_CHAT_THREADS, versionAtLeast } from "../../machines/agent-version.ts";
+import { AGENT_CHAT_ACCESS, AGENT_CHAT_DRAFT, AGENT_CHAT_THREADS, versionAtLeast } from "../../machines/agent-version.ts";
 import { wrapChatContext } from "../../machines/chat-question.ts";
 import type { LinkState, MachineLink } from "../../machines/link/machine-link.ts";
 import type { Conn } from "../../machines/machine-status.ts";
@@ -26,15 +26,20 @@ import { sessionProvider, useHub, useHubPresence, useMachineViews, useNow, type 
  * question. Written in Vietnamese for every UI language: the AI reads them,
  * not the user, and answers in the language the user writes in.
  */
-export function chatContext(chat: Pick<Chat, "id" | "externalApp">, title: string, instructions = ""): string {
+export function chatContext(chat: Pick<Chat, "id" | "externalApp">, title: string, instructions = "", draftTool = false): string {
 	// In its own tag: the panel's transcript folds it away and shows the question alone.
 	return wrapChatContext([
 		`Hội thoại: ${title}`,
 		`Ứng dụng: ${chat.externalApp ?? brand.appName}`,
 		`chat_id: ${chat.id}`,
 		"Dùng các tool chat của tunelo (get_messages, search_messages, get_chat…) để đọc hội thoại này. Gợi ý trả lời chỉ là bản nháp. Chỉ gửi tin khi người dùng yêu cầu rõ ràng, và luôn qua tool gửi có thẻ duyệt.",
-		// «Đưa vào ô soạn tin» takes the quoted draft only (ai-plain-text.ts draftText).
-		"Khi soạn tin trả lời cho người dùng gửi, đặt đúng nội dung tin đó trong khối trích dẫn markdown (mỗi dòng bắt đầu bằng \"> \"), và không dùng khối trích dẫn cho việc khác.",
+		// A machine with chat_draft_reply shows each draft as a card (draft-reply-card.tsx); an older one's «Đưa vào ô soạn
+		// tin» takes the quoted draft only (ai-plain-text.ts draftText).
+		...(draftTool
+			? [
+					"Khi soạn tin trả lời cho người dùng gửi, luôn gọi chat_draft_reply với đúng nội dung tin đó, mỗi nháp một lần gọi: panel chỉ đưa vào ô soạn tin được những nháp đã gọi tool này. Chưa gọi thì chưa có nháp, đừng nói là đã có. Trước khi soạn, đọc hồ sơ người trong chat bằng chat_get_contact_profiles.",
+				]
+			: ["Khi soạn tin trả lời cho người dùng gửi, đặt đúng nội dung tin đó trong khối trích dẫn markdown (mỗi dòng bắt đầu bằng \"> \"), và không dùng khối trích dẫn cho việc khác."]),
 		"Tệp trong thư mục của phiên này gửi được vào hội thoại bằng chat_send_file, sau khi người dùng duyệt thẻ.",
 		// Zalo takes only what the user types or attaches in the composer: no tool can post there.
 		...(chat.externalApp === "zalo"
@@ -199,7 +204,7 @@ export function useChatAi(chat: Pick<Chat, "id" | "externalApp">, title: string,
 
 	const start = async (question: string, instructions: string, memoryOff = false): Promise<ThreadSummary | null> => {
 		if (target === null || outdated || target.state.info === null) return null;
-		const opened = await createChatThread(target.link, target.state, chat, title, `${chatContext(chat, title, instructions)}\n\n${question}`, memoryOff);
+		const opened = await createChatThread(target.link, target.state, chat, title, `${chatContext(chat, title, instructions, versionAtLeast(target.state.info.agentVersion, AGENT_CHAT_DRAFT))}\n\n${question}`, memoryOff);
 		if (opened !== null) setCreated({ machine: target.entry.ref, thread: opened });
 		return opened !== null && opened.chatId !== 0n ? opened : null;
 	};

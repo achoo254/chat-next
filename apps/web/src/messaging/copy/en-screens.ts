@@ -713,18 +713,6 @@ export const enScreens: ScreensCopy = {
 		failed: "Could not send to the AI. Try again later.",
 		quote: "Message you are asking about",
 		removeQuote: "Remove the message",
-		chips: "Quick questions",
-		chip: { draft: "Draft a reply", summarize: "Summarize", translate: "Translate", explain: "Explain", localmanRun: "Run with Localman", localmanSave: "Save to a collection" },
-		prompt: {
-			draft: "Draft a reply to this message for me.",
-			summarize: "Summarize this message and the context around it.",
-			translate: "Translate this message into English.",
-			explain: "Explain this message.",
-			localmanRun:
-				"Use the localman_send_request tool to send the request in this message (method, URL, headers and body as in the message). If something is missing, ask me. When it has run, sum up the status code, the time and the first lines of the body.",
-			localmanSave:
-				"Build a request from this message. Call localman_list_workspaces; if there are several workspaces, ASK ME which one with a multiple-choice question. Then call localman_list_collections for that workspace and ASK ME which collection with a multiple-choice question (do not pick one yourself, there is no default). Only then save it with localman_create_collection_node.",
-		},
 		/** The head of a quote of several selected messages. */
 		quotedMany: (count: number) => `${count} selected messages`,
 		quoted: (sender: string, time: string, seq: number, text: string): string => `About message #${seq} from ${sender} at ${time}:\n${text}`,

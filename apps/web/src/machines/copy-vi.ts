@@ -532,6 +532,8 @@ export const viMachines = {
 		},
 		/** The same button for a moment once the text went in. */
 		usedText: "Đã đưa vào ô soạn tin",
+		/** A reply the AI drafted (chat_draft_reply), shown as a card. */
+		draftReply: "Nháp trả lời",
 		useForCard: "Dùng cho thẻ gợi ý",
 		usedForCard: "Đã đưa vào thẻ gợi ý",
 		earlier: (n: number) => `Xem ${n} mục trước`,

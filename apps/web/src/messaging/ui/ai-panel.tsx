@@ -44,7 +44,6 @@ import { useDialog, useServices } from "../data/services.tsx";
 import { DialogHead, Modal, useDomId } from "./parts.tsx";
 import { AI_PHONE_QUERY, settleAiRequest, useUi, type AiPanelRequest, type AiQuote, type Ui } from "./ui-context.tsx";
 import { requestChatAiForm } from "./chat-ai-form-request.ts";
-import { hasLocalmanRequest } from "./ai-localman-hints.ts";
 import { draftText } from "./ai-plain-text.ts";
 import { useChatAi, withInstructions, type ChatAi } from "./use-chat-ai.ts";
 import { useReplyCopy } from "./use-reply-copy.ts";
@@ -68,11 +67,6 @@ export const AI_MIN = 320;
 export const AI_MAX = 640;
 const AI_DEFAULT = 400;
 const STEP = 10;
-
-type Chip = "draft" | "summarize" | "translate" | "explain" | "localmanRun" | "localmanSave";
-const CHIPS: readonly Chip[] = ["draft", "summarize", "translate", "explain"];
-/** Only for a message holding a request (a curl command, a URL or JSON). */
-const LOCALMAN_CHIPS: readonly Chip[] = ["localmanRun", "localmanSave"];
 
 let nextFill = 0;
 
@@ -301,13 +295,6 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 		if (waiting !== null && canAsk && !busy) void sendWaiting(waiting);
 	}, [waiting, canAsk, busy]);
 
-	const chip = (kind: Chip) => {
-		if (quote === null) return;
-		void ask(aboutQuote(copy, quote, locale, copy.aiPanel.prompt[kind])).then((sent) => {
-			if (sent) dropQuote();
-		});
-	};
-
 	const [starting, setStarting] = useState(false);
 	/** «Phiên mới» and "/clear": the session goes to the archive, the next question opens the chat's next one,
 	 *  which remembers again unless the user turns that off for it too. */
@@ -445,7 +432,7 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 						</button>
 					</div>
 				)}
-				{quote !== null && <QuoteCard quote={quote} locale={locale} copy={copy} disabled={!canAsk || busy} onChip={chip} onRemove={dropQuote} />}
+				{quote !== null && <QuoteCard quote={quote} locale={locale} copy={copy} onRemove={dropQuote} />}
 				{kbAccess.visible && !hidden && (
 					<Suspense fallback={null}>
 						<KbAskDocs docs={docs} onChange={setDocs} disabled={!canAsk || busy} />
@@ -603,7 +590,7 @@ function Availability({ ai, copy }: { ai: ChatAi; copy: FullCopy }) {
 	);
 }
 
-function QuoteCard({ quote, locale, copy, disabled, onChip, onRemove }: { quote: AiQuote; locale: string; copy: FullCopy; disabled: boolean; onChip: (kind: Chip) => void; onRemove: () => void }) {
+function QuoteCard({ quote, locale, copy, onRemove }: { quote: AiQuote; locale: string; copy: FullCopy; onRemove: () => void }) {
 	return (
 		<section className="ai-quote" aria-label={copy.aiPanel.quote}>
 			<div className="ai-quote-head">
@@ -618,13 +605,6 @@ function QuoteCard({ quote, locale, copy, disabled, onChip, onRemove }: { quote:
 				</button>
 			</div>
 			<blockquote>{quote.text}</blockquote>
-			<div className="ai-chips" role="group" aria-label={copy.aiPanel.chips}>
-				{(hasLocalmanRequest(quote.text, quote.code) ? [...CHIPS, ...LOCALMAN_CHIPS] : CHIPS).map((kind) => (
-					<button key={kind} type="button" className="chip" disabled={disabled} onClick={() => onChip(kind)}>
-						{copy.aiPanel.chip[kind]}
-					</button>
-				))}
-			</div>
 		</section>
 	);
 }

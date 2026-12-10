@@ -715,21 +715,6 @@ export const viScreens = {
 		failed: "Không gửi được cho AI. Thử lại sau.",
 		quote: "Tin đang hỏi",
 		removeQuote: "Bỏ tin đang hỏi",
-		chips: "Hỏi nhanh",
-		chip: { draft: "Soạn trả lời", summarize: "Tóm tắt", translate: "Dịch", explain: "Giải thích", localmanRun: "Chạy bằng Localman", localmanSave: "Lưu vào collection" },
-		/** What each quick chip asks about the quoted message. */
-		prompt: {
-			draft: "Soạn giúp tôi một câu trả lời cho tin này.",
-			summarize: "Tóm tắt tin này cùng bối cảnh quanh nó.",
-			translate: "Dịch tin này sang tiếng Việt.",
-			explain: "Giải thích tin này.",
-			/** Only for a message with a curl command, a URL or JSON (ai-localman-hints.ts). */
-			localmanRun:
-				"Dùng tool localman_send_request để gọi request trong tin này (method, URL, header, body như trong tin). Nếu thiếu thông tin thì hỏi tôi. Sau khi chạy xong, tóm tắt mã trạng thái, thời gian và vài dòng đầu của body.",
-			/** Never a default collection: the user picks one each time. */
-			localmanSave:
-				"Dựng request từ tin này. Gọi localman_list_workspaces; nếu có nhiều workspace thì HỎI TÔI chọn workspace nào bằng câu hỏi có lựa chọn. Rồi gọi localman_list_collections cho workspace đó và HỎI TÔI chọn collection nào bằng câu hỏi có lựa chọn (không tự chọn, không có mặc định). Chỉ sau đó mới lưu bằng localman_create_collection_node.",
-		},
 		/** The quoted message as the AI reads it, before the question. */
 		/** The head of a quote of several selected messages. */
 		quotedMany: (count: number) => `${count} tin đã chọn`,

@@ -712,18 +712,6 @@ export const zhCNScreens: ScreensCopy = {
 		failed: "无法发送给 AI，请稍后重试。",
 		quote: "正在询问的消息",
 		removeQuote: "移除该消息",
-		chips: "快速提问",
-		chip: { draft: "起草回复", summarize: "总结", translate: "翻译", explain: "解释", localmanRun: "用 Localman 运行", localmanSave: "保存到集合" },
-		prompt: {
-			draft: "帮我起草一条对这条消息的回复。",
-			summarize: "总结这条消息及其上下文。",
-			translate: "把这条消息翻译成中文。",
-			explain: "解释这条消息。",
-			localmanRun:
-				"使用 localman_send_request 工具发送这条消息中的请求（方法、URL、请求头和请求体按消息所写）。缺少信息就问我。运行完后，概括状态码、耗时和响应体的前几行。",
-			localmanSave:
-				"根据这条消息构建请求。调用 localman_list_workspaces；如果有多个工作区，用选择题问我选哪个工作区。然后为该工作区调用 localman_list_collections，并用选择题问我要保存到哪个集合（不要自行选择，没有默认值）。之后才用 localman_create_collection_node 保存。",
-		},
 		/** The head of a quote of several selected messages. */
 		quotedMany: (count: number) => `已选择 ${count} 条消息`,
 		quoted: (sender: string, time: string, seq: number, text: string): string => `关于 ${sender} 在 ${time} 发送的第 ${seq} 条消息：\n${text}`,

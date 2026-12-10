@@ -57,6 +57,9 @@ func (h *Handler) tools() []toolDef {
 	if h.cfg.Metrics != nil {
 		all = append(all, metricsTools()...)
 	}
+	if h.cfg.Profiles != nil {
+		all = append(all, profileTools()...)
+	}
 	return all
 }
 

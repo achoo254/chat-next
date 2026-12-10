@@ -74,6 +74,12 @@ export const AGENT_CHAT_ACCESS_CHAT = [3, 89, 0] as const;
  */
 export const AGENT_REPLY_ASSISTANT = [3, 46, 0] as const;
 
+/**
+ * The first tunelo whose chat sessions have chat_draft_reply: a draft is a tool call the panel shows as a card, so the
+ * AI's texts no longer offer «Đưa vào ô soạn tin». Older ones quote drafts in their text.
+ */
+export const AGENT_CHAT_DRAFT = [3, 93, 0] as const;
+
 /** The first tunelo that refuses ThreadClose while anything goes on in the session, so a device may offer "close session". */
 export const AGENT_SAFE_CLOSE = [3, 3, 5] as const;
 

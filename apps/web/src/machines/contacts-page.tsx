@@ -16,7 +16,7 @@ import { useDialogOrder, useServices } from "../messaging/data/services.tsx";
 import { ChatAvatar, Switch } from "../messaging/ui/parts.tsx";
 import { CONTEXT_ONLY, chatContext, chatThread, createChatThread, pickTarget, rememberMachine, rememberedMachine } from "../messaging/ui/use-chat-ai.ts";
 import { Link, navigate, paths } from "../router.tsx";
-import { AGENT_CHAT_INBOX, AGENT_CHAT_THREADS, versionAtLeast } from "./agent-version.ts";
+import { AGENT_CHAT_DRAFT, AGENT_CHAT_INBOX, AGENT_CHAT_THREADS, versionAtLeast } from "./agent-version.ts";
 import { aiPaths } from "./ai-paths.ts";
 import { contactRows, DEFAULT_LIMIT, inboxSets, LIMITS, matchRows, rowApps, rowEnabled, rowLimit, rowStatus, type ContactChat, type ContactRow, type RowStatus } from "./contacts-model.ts";
 import type { MachinesCopy } from "./copy-vi.ts";
@@ -197,7 +197,7 @@ function ContactItem({ row, items, target, abilities, t }: { row: ContactRow; it
 		try {
 			const chat = first.app === "" ? { id: first.chatId } : { id: first.chatId, externalApp: first.app };
 			const found = row.chats.map((chat) => chatThread(target.state.threads, chat.chatId)).find((thread) => thread !== null) ?? null;
-			const thread = found ?? (await createChatThread(target.link, target.state, chat, first.title, `${chatContext(chat, first.title)}\n\n${CONTEXT_ONLY}`));
+			const thread = found ?? (await createChatThread(target.link, target.state, chat, first.title, `${chatContext(chat, first.title, "", versionAtLeast(target.state.info?.agentVersion ?? "", AGENT_CHAT_DRAFT))}\n\n${CONTEXT_ONLY}`));
 			if (thread === null || thread.chatId === 0n) throw new Error(c.failed);
 			if (quick) advisorStore.fill(target.entry.ref, thread.id, c.quickPrefix(row.name));
 			navigate(paths.machineSession(target.entry.ref, thread.id));

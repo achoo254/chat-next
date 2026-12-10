@@ -22,7 +22,10 @@ import { ApprovalCard } from "./cards/approval.tsx";
 import { DiffCard } from "./cards/diff.tsx";
 import { QuestionCard } from "./cards/question.tsx";
 import { TodoCard } from "./cards/todo.tsx";
+import { DraftReplyCard, runDraft } from "./cards/draft-reply-card.tsx";
 import { ToolRunCard } from "./cards/tool-run.tsx";
+import { UseTextButton } from "./cards/use-text-button.tsx";
+import { quotesDraft } from "../messaging/ui/ai-plain-text.ts";
 import { TurnLine } from "./cards/turn-line.tsx";
 import { AccountMenu, profileName } from "./account-menu.tsx";
 import { limitsOf, type UploadLink } from "./attachments.ts";
@@ -118,37 +121,6 @@ export interface SessionEmbed {
 	readonly covered?: boolean;
 	/** Changes when the panel sends a question: the messages follow their end again, wherever the user was reading. */
 	readonly followKey?: number;
-}
-
-/** How long the reply's button says the text went in. */
-const USED_MS = 2_000;
-
-/**
- * «Đưa vào ô soạn tin» under a reply: once the text went in, the button itself says so for a moment (a notice
- * elsewhere would cover the composer it went into), then offers it again.
- */
-function UseTextButton({ text, onUseText, t, forCard = false }: { text: string; onUseText: UseText; t: MachinesCopy; forCard?: boolean }) {
-	const [used, setUsed] = useState(false);
-	useEffect(() => {
-		if (!used) return;
-		const timer = window.setTimeout(() => setUsed(false), USED_MS);
-		return () => window.clearTimeout(timer);
-	}, [used]);
-	return (
-		<button
-			type="button"
-			className="btn btn-sm"
-			aria-live="polite"
-			onClick={() => {
-				void onUseText(text).then((went) => {
-					if (went) setUsed(true);
-				});
-			}}
-		>
-			<Icon name={used ? "check" : "edit"} small />
-			{forCard ? (used ? t.transcript.usedForCard : t.transcript.useForCard) : used ? t.transcript.usedText : t.transcript.useText}
-		</button>
-	);
 }
 
 /**
@@ -1148,11 +1120,12 @@ function BlockView({ block, state, running, fetchFull, t, link, threadId, ai, on
 			);
 		}
 		case "text":
-			if (onUseText === undefined || block.partial || block.text.trim() === "") return <AgentText text={block.text} streaming={block.partial} />;
+			if ((onUseText === undefined && onUseForCard === undefined) || block.partial || block.text.trim() === "") return <AgentText text={block.text} streaming={block.partial} />;
 			return (
 				<div className="mx-reply-use">
 					<AgentText text={block.text} streaming={false} />
-					<UseTextButton text={block.text} onUseText={onUseText} t={t} />
+					{/* Only a reply that quotes a draft (a tunelo before chat_draft_reply, or a session opened before it) offers it. */}
+					{onUseText !== undefined && quotesDraft(block.text) && <UseTextButton text={block.text} onUseText={onUseText} t={t} />}
 					{onUseForCard !== undefined && <UseTextButton text={block.text} onUseText={onUseForCard} t={t} forCard />}
 				</div>
 			);
@@ -1165,8 +1138,17 @@ function BlockView({ block, state, running, fetchFull, t, link, threadId, ai, on
 					</span>
 				</div>
 			);
-		case "tools":
-			return <ToolRunCard runs={block.runs} full={state.full} onFetchFull={fetchFull} live={running} />;
+		case "tools": {
+			// A drafted reply shows as its own card, never folded among the steps.
+			const drafts = block.runs.map(runDraft);
+			const steps = block.runs.filter((_, i) => drafts[i] === null);
+			return (
+				<>
+					{steps.length > 0 && <ToolRunCard runs={steps} full={state.full} onFetchFull={fetchFull} live={running} />}
+					{drafts.map((text, i) => (text === null ? null : <DraftReplyCard key={block.runs[i]?.id ?? i} text={text} t={t} />))}
+				</>
+			);
+		}
 		case "diff": {
 			const full = state.full.get(block.id);
 			return <DiffCard diff={block.diff} full={full?.body.case === "diff" ? full.body.value : null} onFetchFull={() => fetchFull(block.id)} />;

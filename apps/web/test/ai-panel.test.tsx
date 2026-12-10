@@ -5,7 +5,7 @@
 // context), whose replies go into the chat's composer («Đưa vào ô soạn tin»)
 // replying to the message asked about; "Ẩn với AI" calls the server and
 // follows its update; "qua AI" marks only the user's own messages.
-import { LoginState, Role, ThreadState, type ThreadCreate, type ThreadSend, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
+import { LoginState, Role, ThreadState, ToolKind, type ThreadCreate, type ThreadSend, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { ChatType } from "@achoo254/chat-proto/chats";
 import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -14,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../src/app.tsx";
 import { aiQuestion } from "../src/messaging/ui/composer.tsx";
 import { placeName } from "../src/machines/use-machines.ts";
-import { hasLocalmanRequest } from "../src/messaging/ui/ai-localman-hints.ts";
 import { draftText, plainText } from "../src/messaging/ui/ai-plain-text.ts";
 import { chatContext, chatThread, pickTarget } from "../src/messaging/ui/use-chat-ai.ts";
 import { splitAsked, wrapChatContext, wrapQuotedMessages } from "../src/machines/chat-question.ts";
@@ -30,7 +29,7 @@ import { routerFetch } from "./support/router-fetch.ts";
 
 const LONG = { timeout: 8000 };
 const QUESTION = "mai họp lúc mấy giờ?";
-const REPLY = "Dạ, mai họp lúc **9 giờ** ạ, ở `phòng 2`.";
+const REPLY = "Bản nháp:\n\n> Dạ, mai họp lúc **9 giờ** ạ, ở `phòng 2`.";
 /** The reply as the chat's composer gets it: plain text, no markdown marks. */
 const REPLY_PLAIN = "Dạ, mai họp lúc 9 giờ ạ, ở phòng 2.";
 
@@ -77,7 +76,7 @@ async function panel(): Promise<HTMLElement> {
 }
 
 describe("opening the AI panel", () => {
-	it("«Hỏi AI» opens the panel about the message, with its sender and the quick questions", async () => {
+	it("«Hỏi AI» opens the panel about the message, with its sender", async () => {
 		const { fixture, chatId } = lanChat();
 		renderMessaging(fixture, `/c/${chatId}`);
 		await openMenuOf(QUESTION);
@@ -87,8 +86,8 @@ describe("opening the AI panel", () => {
 		const quote = within(shown).getByRole("region", { name: "Tin đang hỏi" });
 		expect(within(quote).getByText(QUESTION)).toBeTruthy();
 		expect(within(quote).getByText("Lan")).toBeTruthy();
-		const chips = within(quote).getByRole("group", { name: "Hỏi nhanh" });
-		expect(within(chips).getAllByRole("button").map((b) => b.textContent)).toEqual(["Soạn trả lời", "Tóm tắt", "Dịch", "Giải thích"]);
+		// No quick questions: the user asks in their own words.
+		expect(within(quote).queryByRole("group")).toBeNull();
 		// No machine on the account: the panel says so, with the way to AI Agent.
 		expect(await within(shown).findByText("Chưa có máy", {}, LONG)).toBeTruthy();
 		expect(within(shown).getByRole("link", { name: "Mở AI Agent" }).getAttribute("href")).toBe("/ai");
@@ -139,7 +138,7 @@ describe("the chat's session on the machine", () => {
 	 * `knowsChats` false: it answers ThreadCreate with a session naming no chat; `holdCreate`: it answers
 	 * ThreadCreate only when the test releases it.
 	 */
-	async function withMachine({ version = "3.75.0", knowsChats = true, holdCreate = false } = {}) {
+	async function withMachine({ version = "3.75.0", knowsChats = true, holdCreate = false, drafted = false } = {}) {
 		const held: (() => void)[] = [];
 		const machine = await FakeMachine.create();
 		machine.trusted = [device.publicKey];
@@ -153,9 +152,16 @@ describe("the chat's session on the machine", () => {
 				threadId,
 				items: [
 					{ id: "u1", seq: 1n, revision: 1, at: 1n, body: { case: "text", value: { role: Role.USER, text: created[0]?.text ?? "", clientMsgId: "" } } },
-					{ id: "a1", seq: 2n, revision: 1, at: 2n, body: { case: "text", value: { role: Role.ASSISTANT, text: REPLY, clientMsgId: "" } } },
+					...(drafted
+						? [
+								// A tunelo with chat_draft_reply: the draft is the call, and the text around it quotes nothing.
+								{ id: "t1", seq: 2n, revision: 1, at: 2n, body: { case: "toolCall" as const, value: { toolId: "d1", kind: ToolKind.MCP, name: "mcp__tunelo__chat_draft_reply", summary: "", input: JSON.stringify({ text: REPLY_PLAIN }), sensitive: false } } },
+								{ id: "r1", seq: 3n, revision: 1, at: 3n, body: { case: "toolResult" as const, value: { toolId: "d1", ok: true, output: "{}", truncated: false } } },
+								{ id: "a1", seq: 4n, revision: 1, at: 4n, body: { case: "text" as const, value: { role: Role.ASSISTANT, text: "Mình đã soạn nháp ở trên.", clientMsgId: "" } } },
+							]
+						: [{ id: "a1", seq: 2n, revision: 1, at: 2n, body: { case: "text" as const, value: { role: Role.ASSISTANT, text: REPLY, clientMsgId: "" } } }]),
 				],
-				cursor: { epoch: 1n, seq: 2n },
+				cursor: { epoch: 1n, seq: drafted ? 4n : 2n },
 			},
 		});
 		machine.handler = (frame, socket) => {
@@ -216,9 +222,8 @@ describe("the chat's session on the machine", () => {
 		await userEvent.click(await screen.findByRole("menuitem", { name: "Hỏi AI" }, LONG));
 		const shown = await panel();
 
-		const draft = await within(shown).findByRole("button", { name: "Soạn trả lời" }, LONG);
-		await waitFor(() => expect((draft as HTMLButtonElement).disabled).toBe(false), LONG);
-		await userEvent.click(draft);
+		const ask = await within(shown).findByRole("textbox", { name: "Hỏi AI về hội thoại này…" }, LONG);
+		await askOnceReady(shown, ask, "Soạn giúp tôi một câu trả lời cho tin này.");
 
 		await waitFor(() => expect(created).toHaveLength(1), LONG);
 		const request = created[0];
@@ -246,6 +251,28 @@ describe("the chat's session on the machine", () => {
 		// Replying to Lan's message, sent by the user, not by the panel.
 		await waitFor(() => expect(document.querySelector(".compose-bar")?.textContent ?? "").toContain(QUESTION), LONG);
 		expect(fixture.server.expectedMessages(chatId, fixture.selfId).filter((m) => m.fromId === fixture.selfId)).toHaveLength(0);
+	});
+
+	it("shows a drafted reply as a card that goes into the composer, and offers no text that quotes no draft", async () => {
+		const { fixture, chatId } = lanChat();
+		const { machines, created } = await withMachine({ version: "3.93.0", drafted: true });
+		renderWith(fixture, machines, `/c/${chatId}`);
+		await userEvent.click(await screen.findByRole("button", { name: "Hỏi AI" }, LONG));
+		const shown = await panel();
+		const ask = await within(shown).findByRole("textbox", { name: "Hỏi AI về hội thoại này…" }, LONG);
+		await askOnceReady(shown, ask, "soạn câu trả lời");
+		await waitFor(() => expect(created).toHaveLength(1), LONG);
+		// The machine has the tool: the AI is told to call it, not to quote.
+		expect(created[0]?.text).toContain("luôn gọi chat_draft_reply");
+		expect(created[0]?.text).not.toContain("khối trích dẫn markdown");
+
+		const card = await within(shown).findByRole("region", { name: "Nháp trả lời" }, { timeout: 15_000 });
+		expect(within(card).getByText(REPLY_PLAIN)).toBeTruthy();
+		// One button, the card's: the text after it quotes no draft.
+		expect(within(shown).getAllByRole("button", { name: "Đưa vào ô soạn tin" })).toHaveLength(1);
+		await userEvent.click(within(card).getByRole("button", { name: "Đưa vào ô soạn tin" }));
+		const box = screen.getByRole("textbox", { name: /Tin nhắn tới/ });
+		await waitFor(() => expect(boxValue(box)).toBe(REPLY_PLAIN), LONG);
 	});
 
 	it("asks before replacing what the user is typing", async () => {
@@ -413,12 +440,11 @@ describe("the chat's session on the machine", () => {
 	it("does not ask a quote again once it was asked, when the panel is built again", async () => {
 		const { fixture, chatId } = lanChat();
 		const { machines, sends } = await withMachine();
-		const { shown } = await openSession(fixture, chatId, machines);
+		const { shown, sessionBox } = await openSession(fixture, chatId, machines);
 		await openMenuOf(QUESTION);
 		await userEvent.click(await screen.findByRole("menuitem", { name: "Hỏi AI" }, LONG));
-		const summarize = await within(shown).findByRole("button", { name: "Tóm tắt" }, LONG);
-		await waitFor(() => expect((summarize as HTMLButtonElement).disabled).toBe(false), LONG);
-		await userEvent.click(summarize);
+		await within(shown).findByRole("region", { name: "Tin đang hỏi" }, LONG);
+		await userEvent.type(sessionBox, "Tóm tắt tin này{Enter}");
 		await waitFor(() => expect(sends.some((x) => x.text.includes("Tóm tắt tin này"))).toBe(true), LONG);
 		await waitFor(() => expect(within(shown).queryByRole("region", { name: "Tin đang hỏi" })).toBeNull(), LONG);
 
@@ -471,24 +497,6 @@ describe("the chat's session on the machine", () => {
 		await userEvent.click(within(shown).getByRole("button", { name: "Bắt đầu phiên mới, phiên cũ vào lưu trữ" }));
 		const again = await within(shown).findByRole("checkbox", { name: "Ghi nhớ trong phiên này" }, LONG);
 		expect((again as HTMLInputElement).checked).toBe(true);
-	});
-
-	it("offers Localman's quick actions on a message with a request, and asks the session to run it", async () => {
-		const { fixture, chatId, lan } = lanChat();
-		fixture.send(lan, chatId, 'Gọi thử body này: {"user": "lan", "age": 3}');
-		const { machines, created } = await withMachine();
-		renderWith(fixture, machines, `/c/${chatId}`);
-		await openMenuOf('Gọi thử body này: {"user": "lan", "age": 3}');
-		await userEvent.click(await screen.findByRole("menuitem", { name: "Hỏi AI" }, LONG));
-		const shown = await panel();
-		const chips = within(within(shown).getByRole("region", { name: "Tin đang hỏi" })).getByRole("group", { name: "Hỏi nhanh" });
-		expect(within(chips).getAllByRole("button").map((b) => b.textContent)).toEqual(["Soạn trả lời", "Tóm tắt", "Dịch", "Giải thích", "Chạy bằng Localman", "Lưu vào collection"]);
-		const runIt = within(chips).getByRole("button", { name: "Chạy bằng Localman" });
-		await waitFor(() => expect((runIt as HTMLButtonElement).disabled).toBe(false), LONG);
-		await userEvent.click(runIt);
-		await waitFor(() => expect(created).toHaveLength(1), LONG);
-		expect(created[0]?.text).toContain("Dùng tool localman_send_request để gọi request trong tin này");
-		expect(created[0]?.text).toContain('{"user": "lan", "age": 3}');
 	});
 
 	it("asks nothing about a chat hidden from AI until it is shown again", async () => {
@@ -574,33 +582,6 @@ describe("helpers", () => {
 		expect(placeName("C:\\Users\\me\\.tunelo\\chat-sessions\\48\\")).toBe("Chat");
 		expect(placeName("/Users/me/code/48")).toBe("48");
 		expect(placeName("/Users/me/chat-sessions/notes")).toBe("notes");
-	});
-
-	it("asks for the workspace, then the collection, each by a choice, before saving to Localman", async () => {
-		const [{ enScreens }, { zhCNScreens }, { viScreens }] = await Promise.all([import("../src/messaging/copy/en-screens.ts"), import("../src/messaging/copy/zh-CN-screens.ts"), import("../src/messaging/copy/vi-screens.ts")]);
-		for (const screens of [viScreens, enScreens, zhCNScreens]) {
-			const prompt = screens.aiPanel.prompt.localmanSave;
-			const order = ["localman_list_workspaces", "localman_list_collections", "localman_create_collection_node"].map((tool) => prompt.indexOf(tool));
-			expect(order.every((at) => at >= 0)).toBe(true);
-			expect([...order].sort((a, b) => a - b)).toEqual(order);
-		}
-		expect(viScreens.aiPanel.prompt.localmanSave).toContain("nếu có nhiều workspace thì HỎI TÔI chọn workspace nào bằng câu hỏi có lựa chọn");
-	});
-
-	it("finds a request Localman could run in a message: curl, a URL or JSON, not prose", () => {
-		expect(hasLocalmanRequest("chạy thử: curl -s https://x.example/health")).toBe(true);
-		expect(hasLocalmanRequest("$ curl localhost:3000/api")).toBe(true);
-		expect(hasLocalmanRequest("API mới ở https://api.example.com/v2 nhé")).toBe(true);
-		expect(hasLocalmanRequest('{"user": "lan", "age": 3}')).toBe(true);
-		expect(hasLocalmanRequest('Body nè: [{"id": 1}] gửi thử')).toBe(true);
-		expect(hasLocalmanRequest("Payload:\n```json\n{\n  \"ok\": true\n}\n```")).toBe(true);
-		expect(hasLocalmanRequest("đây `{\"k\": 1}` nhé")).toBe(true);
-		// Telegram code entities count like fenced blocks.
-		expect(hasLocalmanRequest("xem đoạn code", ['{"k": 1}'])).toBe(true);
-		expect(hasLocalmanRequest("mai họp lúc mấy giờ? {đã chốt} [ghi chú]")).toBe(false);
-		expect(hasLocalmanRequest("mình curl tóc rồi")).toBe(false);
-		expect(hasLocalmanRequest("{} và []")).toBe(false);
-		expect(hasLocalmanRequest("```\nchỉ là chữ\n```")).toBe(false);
 	});
 
 	it("turns the AI's markdown into plain text for a chat message", () => {

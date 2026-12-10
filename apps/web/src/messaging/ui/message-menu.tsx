@@ -301,7 +301,6 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readO
 						sender,
 						date: message.date,
 						text: quoteText(message),
-						code: message.entities.filter((e) => e.type === "code" || e.type === "pre").map((e) => message.text.slice(e.offset, e.offset + e.length)),
 					},
 				}),
 		});

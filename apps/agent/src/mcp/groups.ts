@@ -32,6 +32,7 @@ import type { McpContext } from "./mcp-context.js";
 import type { LocalTunnels } from "./local-tunnels.js";
 import { type ChatFileSession, registerChatFileTools } from "./chat-file-tools.js";
 import { type SessionSearchSession, registerSessionSearchTools } from "./session-search-tools.js";
+import { registerChatDraftTools } from "./chat-draft-tools.js";
 
 export interface ToolAnnotations {
 	readOnlyHint?: boolean;
@@ -215,6 +216,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"get_users",
 			"list_people",
 			"get_contacts",
+			// The owner's notes on a chat's people, for drafting replies (chatmcp/tools_profiles.go).
+			"get_contact_profiles",
 			"send_message",
 			"send_media",
 			"forward_messages",
@@ -222,6 +225,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"send_file",
 			// Searches the machine's other AI sessions, run in the service (session-search-tools.ts).
 			"search_sessions",
+			// A reply draft shown on the chat's panel, sent by nobody (chat-draft-tools.ts).
+			"draft_reply",
 			// Read-only monitoring of the server (VictoriaMetrics, VictoriaLogs); the Chat server answers its operators only.
 			"infra_status",
 			"query_metrics",
@@ -238,8 +243,9 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			if (!session.ticketed) return;
 			registerChatFileTools(tools, session.chatFiles);
 			registerSessionSearchTools(tools, session.sessionSearch);
+			registerChatDraftTools(tools);
 		},
-		localTools: ["send_file", "search_sessions"],
+		localTools: ["send_file", "search_sessions", "draft_reply"],
 		// Bytes never travel in a tool call: send_file PUTs them to the URLs these answer.
 		internalTools: ["start_media_upload", "complete_media_upload"],
 	},

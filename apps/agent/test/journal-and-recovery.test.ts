@@ -128,4 +128,14 @@ describe("wire", () => {
     const wd = wireItem(diff);
     expect(wd.body.case === "diff" && wd.body.value.unified.split("\n").length).toBe(120);
   });
+
+  it("keeps a reply draft's call whole, other big inputs shortened", () => {
+    const j = new Journal(join(tempDir(), "j.jsonl"));
+    const input = JSON.stringify({ text: "x".repeat(4096) });
+    const call = (name: string) => j.put(name, { case: "toolCall", value: { toolId: name, name, input } }, meta);
+    const draft = wireItem(call("mcp__tunelo__chat_draft_reply"));
+    expect(draft.body.case === "toolCall" && draft.body.value.input).toBe(input);
+    const other = wireItem(call("mcp__tunelo__chat_send_message"));
+    expect(other.body.case === "toolCall" && other.body.value.input.length).toBe(2000);
+  });
 });

@@ -523,6 +523,10 @@ p.mx-group-note { margin: 0 var(--space-2) var(--space-2) calc(var(--space-2) + 
 .mx-run-approval { overflow-wrap: anywhere; }
 .mx-run-clock { color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
 .mx-run-out { min-width: 0; }
+/* A reply the AI drafted for the user to send (draft-reply-card.tsx). */
+.mx-draft { display: grid; justify-items: start; gap: var(--space-2); min-width: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--c-border-subtle); border-left: 3px solid var(--c-primary); border-radius: var(--radius-md); background: var(--c-surface); }
+.mx-draft-label { font-size: 0.75rem; font-weight: 600; color: var(--c-text-muted); }
+.mx-draft-text { justify-self: stretch; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* A Localman request the AI sent (localman-result.tsx): status colored by class, body folded, secret headers masked. */
 .mx-lm { display: grid; gap: var(--space-1); min-width: 0; margin-top: var(--space-1); padding: var(--space-2) var(--space-3); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-md); background: var(--c-surface); font-size: 0.8125rem; color: var(--c-text); }
 .mx-lm-head { display: flex; gap: var(--space-2); min-width: 0; }
