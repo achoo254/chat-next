@@ -394,6 +394,25 @@ message HeartbeatRequest {
   // it meant a checked folder of work credentials. The server no longer
   // requires it.
   bool work_credentials = 5;
+  // tunelo 3.95 and later: the user the tunelo service runs as on the
+  // machine (at most 64 characters), what `ssh <machine>.tunelo` from
+  // another machine of the account logs in as (ADR 0048).
+  string service_user = 6;
+}
+
+// Another machine of the same account, live (not removed): the machine
+// accepts its link and may open one to it (ADR 0048).
+message SiblingMachine {
+  int64 id = 1 [jstype = JS_NUMBER];
+  string name = 2;
+  // As Node's process.platform.
+  string os = 3;
+  // X25519 static public key, 32 bytes.
+  bytes public_key = 4;
+  // wss://<subdomain>.tunnel.<domain>, empty while its tunnel is down.
+  string tunnel_url = 5;
+  // HeartbeatRequest.service_user as it last reported it; empty before.
+  string service_user = 6;
 }
 
 // A device the machine accepts: a live key of the owner's account.
@@ -431,6 +450,10 @@ message HeartbeatResponse {
   // also those that came before the machine heard of the switch; none
   // written before.
   int64 inbox_triage_since = 8 [jstype = JS_NUMBER];
+  // The other live machines of the owner, oldest first. The machine accepts
+  // links from these machines only, for what ADR 0048 lets a machine ask;
+  // a machine missing from the list loses its links.
+  repeated SiblingMachine sibling_machines = 9;
 }
 
 // What the machine tells the user about: a waiting session, or an event of
@@ -455,6 +478,11 @@ enum NeedsInputKind {
   // link), pending_count 1 and no session_id, sent at once, one per machine
   // replacing the previous one.
   NEEDS_INPUT_KIND_ADVISOR_ANSWER = 5;
+  // The machine refused to open a link to another machine of the account
+  // (peer_machine_id) because that machine's key is not the one it saw
+  // before (tunelo 3.95+, ADR 0048). Names both machines only; pending_count
+  // 1 and no session_id, sent at once, one per pair replacing the previous.
+  NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED = 6;
 }
 
 message NotifyNeedsInputRequest {
@@ -471,6 +499,9 @@ message NotifyNeedsInputRequest {
   // notification names the AI from the server's own list, "AI" when the id
   // is empty or unknown, or when merged notices name different AIs.
   string provider_id = 4;
+  // MACHINE_KEY_CHANGED: the other machine, one of the account's live
+  // machines (SiblingMachine.id). 0 for every other kind.
+  int64 peer_machine_id = 5 [jstype = JS_NUMBER];
 }
 
 message NotifyNeedsInputResponse {}

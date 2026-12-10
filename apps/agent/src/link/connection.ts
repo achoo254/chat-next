@@ -1,6 +1,11 @@
 // One WebSocket from one device: the handshake first (only a device key the
 // owner's account lists gets in, device-trust.ts), then sealed frames
 // dispatched to the core.
+//
+// Another machine of the account gets in too (ADR 0048), as a sibling: it
+// hears nothing the machine announces and may ask only what
+// SIBLING_REQUESTS lists; everything else is refused before any handler
+// runs.
 import { resolve } from "node:path";
 import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import {
@@ -78,6 +83,8 @@ export type LinkContext = {
   machineKey: () => KeyPair;
   /** Whether a device key may shake hands; asks Chat about a key it does not know yet (device-trust.ts). */
   trust: { check(key: Uint8Array): Promise<TrustVerdict> };
+  /** Another machine of the account opened a link (ADR 0048): Chat is asked again at once whether it still lists it. */
+  onSiblingOpened?: (machineKey: Uint8Array) => void;
   /** A handshake was refused, for the machine's log. */
   onRefused?: (deviceKey: Uint8Array, verdict: TrustVerdict) => void;
   machineInfo: () => Promise<MachineInfo>;
@@ -196,6 +203,12 @@ const FOLLOW_MS = 1_500;
 
 const refusal = (message: string, reason: ErrorReason) => ({ code: ErrorCode.INVALID, message, reason, subject: "" });
 
+/**
+ * What another machine of the account may ask (ADR 0048): an allowlist, so a
+ * request added for devices is never served to a machine by default.
+ */
+const SIBLING_REQUESTS: ReadonlySet<Frame["body"]["case"]> = new Set(["ping"]);
+
 /** A thread's uncommitted changes as devices get them (only over the sealed link). */
 export function gitChangesBody(threadId: string, r: GitChangesResult) {
   return { threadId, git: r.git, files: r.files.map(gitFileBody), truncated: r.truncated, partial: r.partial };
@@ -255,6 +268,8 @@ export class Connection {
   /** Last time any message arrived, for the idle timeout. */
   lastSeen = Date.now();
   private session: Session | undefined;
+  /** Who is at the other end: a device of the account, or another of its machines (ADR 0048). */
+  private peer: "device" | "sibling" = "device";
   private device = "";
   private subscribed = new Set<string>();
   /**
@@ -294,8 +309,19 @@ export class Connection {
     return this.state === "open";
   }
 
+  /** The key of the device at the other end; undefined for another machine of the account. */
   get deviceKey(): Uint8Array | undefined {
+    return this.peer === "device" ? this.session?.peerStatic : undefined;
+  }
+
+  /** The static key at the other end, device or machine. */
+  get peerKey(): Uint8Array | undefined {
     return this.session?.peerStatic;
+  }
+
+  /** Another machine of the account is at the other end (ADR 0048). */
+  get isSibling(): boolean {
+    return this.peer === "sibling";
   }
 
   /**
@@ -314,7 +340,7 @@ export class Connection {
       } catch {
         return this.close(1008, "protocol error");
       }
-      if (f.body.case === "termData") return this.termData(f.body.value);
+      if (f.body.case === "termData" && this.peer === "device") return this.termData(f.body.value);
       // Advisor's key is hidden from every output from the moment it arrives, before it waits in the queue.
       if (f.body.case === "advisorSetKey") rememberAdvisorKey(f.body.value.key);
       this.queue = this.queue.then(() => (this.state === "closed" ? undefined : this.frame(f))).catch(() => this.close(1008, "protocol error"));
@@ -370,14 +396,20 @@ export class Connection {
       this.socket.send(encodeHandshakeError(HandshakeErrorCode.BUSY));
       return this.close(1000, "this machine has not reached Chat for over 24 hours");
     }
-    const result = await acceptHello(data, { machine: this.ctx.machineKey(), deviceStatus: () => verdict });
+    // A machine of the account shakes hands as a device does; what it may ask is narrowed once open.
+    const result = await acceptHello(data, { machine: this.ctx.machineKey(), deviceStatus: () => (verdict === "sibling" ? "trusted" : verdict) });
     this.socket.send(result.reply);
     if (!result.ok) {
       if (wellFormed) this.ctx.onRefused?.(hello.staticKey, verdict);
       return this.close(1000, "handshake refused");
     }
     this.session = result.session;
-    this.device = deviceLabel(result.deviceKey, this.ctx.config.deviceName(result.deviceKey));
+    if (verdict === "sibling") {
+      this.peer = "sibling";
+      this.device = `machine ${deviceLabel(result.deviceKey, this.ctx.config.siblingByKey(result.deviceKey)?.name)}`;
+    } else {
+      this.device = deviceLabel(result.deviceKey, this.ctx.config.deviceName(result.deviceKey));
+    }
     this.state = "confirming";
   }
 
@@ -389,6 +421,11 @@ export class Connection {
   private confirmed(): void {
     if (!this.session) throw new Error("no session");
     this.state = "open";
+    if (this.peer === "sibling") {
+      // Nothing of the machine's threads, terminal, browser or files reaches another machine.
+      this.ctx.onSiblingOpened?.(this.session.peerStatic);
+      return;
+    }
     this.followTimer = setInterval(() => {
       for (const threadId of this.subscribed) this.ctx.core.followHistory(threadId);
     }, FOLLOW_MS);
@@ -444,6 +481,18 @@ export class Connection {
         buffered: () => this.socket.buffered?.() ?? 0,
         deviceKey: () => this.session?.peerStatic,
       });
+    }
+  }
+
+  /** A request of another machine of the account: only SIBLING_REQUESTS are served. */
+  private siblingFrame(f: Frame): void {
+    const b = f.body;
+    if (!SIBLING_REQUESTS.has(b.case)) {
+      return this.send(f.id, { case: "error", value: refusal("another machine of the account may not ask this", ErrorReason.UNSUPPORTED_REQUEST) });
+    }
+    switch (b.case) {
+      case "ping":
+        return this.send(f.id, { case: "pong", value: {} });
     }
   }
 
@@ -520,6 +569,7 @@ export class Connection {
 
   /** An event every device gets unasked (the machine's profile and where each session stands). */
   announce(body: NonNullable<MessageInitShape<typeof FrameSchema>["body"]>): void {
+    if (this.peer === "sibling") return;
     this.send("", body);
   }
 
@@ -639,6 +689,7 @@ export class Connection {
 
   private async frame(f: Frame | undefined): Promise<void> {
     if (!f) return;
+    if (this.peer === "sibling") return this.siblingFrame(f);
     const { core } = this.ctx;
     const id = f.id;
     const ack = () => this.send(id, { case: "ack", value: {} });

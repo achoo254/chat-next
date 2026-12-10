@@ -235,6 +235,31 @@ describe("machine pushes", () => {
 		expect(openPath({ type: OPEN_PATH, path: "/ai/42/usage/x" })).toBeNull();
 	});
 
+	it("shows a machine key change apart, one per pair of machines, that opens the machine", async () => {
+		const changed = { ...machine, session_id: "", body: "Mac mini không kết nối tới PC vì khoá máy đã đổi.", tag: "machine-key:42-43" };
+		const sw = scope();
+		await sw.fire("push", pushOf(changed));
+		expect(sw.shown).toEqual([
+			{
+				title: "Chat",
+				options: {
+					body: changed.body,
+					tag: "machine-key:42-43",
+					icon: NOTIFICATION_ICON,
+					silent: false,
+					renotify: true,
+					timestamp: changed.ts,
+					data: { chatId: 0, path: "/ai/42" },
+				},
+			},
+		]);
+		// Never a thread; another machine's tag, or a peer that is not an id, is refused.
+		expect(parseMachinePayload({ ...changed, session_id: "t_1" })?.path).toBe("/ai/42");
+		expect(parseMachinePayload({ ...changed, tag: "machine-key:43-42" })).toBeNull();
+		expect(parseMachinePayload({ ...changed, tag: "machine-key:42-x" })).toBeNull();
+		expect(parseMachinePayload({ ...changed, tag: "machine-key:42-" })).toBeNull();
+	});
+
 	it("shows a metric board's alert apart, one per board, with no number, that opens the board", async () => {
 		const alert = {
 			kind: "metric_alert",

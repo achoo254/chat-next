@@ -10,7 +10,7 @@
 // (`tunelo logout`).
 import { arch, hostname, platform } from "node:os";
 import { type KeyPair, proveKeyPossession, toBase64Url } from "@achoo254/chat-remote-protocol";
-import type { TrustedDevice } from "./config.ts";
+import type { SiblingMachine, TrustedDevice } from "./config.ts";
 
 export const CHAT_SERVER = process.env.TUNELO_CHAT_SERVER ?? "https://chat.hoandat.com";
 const BASE = "/machine-api/app.v1.MachineAgentService/";
@@ -109,7 +109,25 @@ export type HeartbeatReply = {
   inboxTriage: boolean;
   /** When the owner turned "Xếp hộp thư bằng AI" on, Unix ms (whole seconds); 0 while it is off, or when the server does not say. */
   inboxTriageSince: number;
+  /** The account's other live machines (ADR 0048); empty from a server that does not list them. Keys that are not 32 bytes are left out. */
+  siblingMachines: SiblingMachine[];
 };
+
+function siblingMachinesOf(value: unknown): SiblingMachine[] {
+  if (!Array.isArray(value)) return [];
+  const out: SiblingMachine[] = [];
+  for (const item of value as unknown[]) {
+    if (typeof item !== "object" || item === null) continue;
+    const m = item as Record<string, unknown>;
+    const key = fromStd64(m.publicKey);
+    // The id stays the decimal text protojson gives (an int64 may pass 2^53).
+    const id = typeof m.id === "string" && /^[1-9][0-9]{0,18}$/.test(m.id) ? m.id : typeof m.id === "number" && Number.isSafeInteger(m.id) && m.id > 0 ? String(m.id) : "";
+    if (key?.length !== KEY_LENGTH || !id) continue;
+    const str = (v: unknown) => (typeof v === "string" ? v : "");
+    out.push({ id: String(id), name: str(m.name), os: str(m.os), key: toBase64Url(key), tunnelUrl: str(m.tunnelUrl), serviceUser: str(m.serviceUser) });
+  }
+  return out;
+}
 
 function trustedDevicesOf(value: unknown): TrustedDevice[] {
   if (!Array.isArray(value)) return [];
@@ -134,7 +152,7 @@ export const MAX_CONNECTED_KEYS = 50;
 
 export async function heartbeat(
   secret: string,
-  body: { tunnelUrl: string; agentVersion: string; connectedDeviceKeys: Uint8Array[]; workCredentials?: boolean },
+  body: { tunnelUrl: string; agentVersion: string; connectedDeviceKeys: Uint8Array[]; workCredentials?: boolean; serviceUser?: string },
 ): Promise<HeartbeatReply> {
   const r = await call<Record<string, unknown>>(
     "Heartbeat",
@@ -144,6 +162,8 @@ export async function heartbeat(
       connectedDeviceKeys: body.connectedDeviceKeys.slice(0, MAX_CONNECTED_KEYS).map(toStd64),
       // The machine can run reply analyses (a Claude account is signed in); older webs list machines by it.
       workCredentials: body.workCredentials === true,
+      // Other machines of the account log in as this user over `ssh <machine>.tunelo` (ADR 0048).
+      serviceUser: body.serviceUser ?? "",
     },
     secret,
   );
@@ -154,6 +174,7 @@ export async function heartbeat(
     trustedDevices: trustedDevicesOf(r.trustedDevices),
     inboxTriage: r.inboxTriage === true,
     inboxTriageSince: Math.max(0, Math.trunc(int64(r.inboxTriageSince))) * 1000,
+    siblingMachines: siblingMachinesOf(r.siblingMachines),
   };
 }
 
@@ -183,6 +204,20 @@ export function notifyNeedsInput(secret: string, body: { kind: "approval" | "que
  */
 export function notifyAdvisorAnswer(secret: string) {
   return call<Record<string, never>>("NotifyNeedsInput", { kind: "NEEDS_INPUT_KIND_ADVISOR_ANSWER", pendingCount: 1, sessionId: "" }, secret);
+}
+
+/**
+ * A "machine key changed" push naming this machine and the machine peerId
+ * of the account (NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED, ADR 0048): this
+ * machine refused to open a link to it. A server without the kind answers
+ * invalid_argument.
+ */
+export function notifyMachineKeyChanged(secret: string, peerId: string) {
+  return call<Record<string, never>>(
+    "NotifyNeedsInput",
+    { kind: "NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED", pendingCount: 1, sessionId: "", peerMachineId: peerId },
+    secret,
+  );
 }
 
 /**

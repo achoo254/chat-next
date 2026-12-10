@@ -864,6 +864,7 @@ export const viMachines = {
 			mac_folder_access: "cho tunelo xin macOS quyền vào",
 			revoke: "bị thu hồi khỏi tài khoản",
 			device_added: "được thêm vào tài khoản",
+			machine_key_trust: "nhận khoá mới của",
 			permission_mode: "đổi chế độ quyền ở",
 			profile_add: "thêm tài khoản AI",
 			profile_select: "chọn tài khoản AI",

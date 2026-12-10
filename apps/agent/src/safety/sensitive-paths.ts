@@ -98,8 +98,9 @@ export function mentionsSensitive(
   // out), uninstalling, starting, stopping or running the service, trusting
   // a folder's settings, and every `tunelo config` (the default server and
   // token with -s/-k, local forwarding, MCP writes from outside tunelo's
-  // sessions), and `tunelo advisor` (Advisor's key).
-  if (/\btunelo(\.exe)?\s+(login|logout|uninstall|trust|untrust|config|start|stop|run|advisor)\b/i.test(text)) return true;
+  // sessions), `tunelo advisor` (Advisor's key), and `tunelo machines trust`
+  // (another machine's new key; listing the machines stays free).
+  if (/\btunelo(\.exe)?\s+(login|logout|uninstall|trust|untrust|config|start|stop|run|advisor|machines\s+trust)\b/i.test(text)) return true;
   // macOS's `security` reading or exporting tunelo's Keychain items (the
   // sealing key behind its saved secrets and Advisor's key), or dumping the
   // whole keychain.

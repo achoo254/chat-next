@@ -7,7 +7,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { ConfigStore, type TrustedDevice } from "../src/config.ts";
+import { userInfo } from "node:os";
+import { ConfigStore, type SiblingMachine, type TrustedDevice } from "../src/config.ts";
 import { DeviceTrust } from "../src/device-trust.ts";
 import type { Machine } from "../src/machine.ts";
 
@@ -16,7 +17,7 @@ const state = vi.hoisted(() => ({
   openedWith: [] as Record<string, unknown>[],
   registerFails: true,
   links: [] as string[],
-  beats: [] as { secret: string; connected: number; workCredentials: boolean | undefined }[],
+  beats: [] as { secret: string; connected: number; workCredentials: boolean | undefined; serviceUser: string | undefined }[],
   reply: undefined as undefined | Record<string, unknown>,
   /** The id Chat answers a registration with. */
   registerId: "12",
@@ -70,8 +71,8 @@ vi.mock("../src/machine-api.ts", async (importOriginal) => {
       if (state.registerFails) throw new real.MachineApiError("failed_precondition", "chat_account_missing: open the chat first");
       return { machineId: state.registerId, machineSecret: "n".repeat(43) };
     },
-    heartbeat: async (secret: string, body: { connectedDeviceKeys: Uint8Array[]; workCredentials?: boolean }) => {
-      state.beats.push({ secret, connected: body.connectedDeviceKeys.length, workCredentials: body.workCredentials });
+    heartbeat: async (secret: string, body: { connectedDeviceKeys: Uint8Array[]; workCredentials?: boolean; serviceUser?: string }) => {
+      state.beats.push({ secret, connected: body.connectedDeviceKeys.length, workCredentials: body.workCredentials, serviceUser: body.serviceUser });
       const before = state.onBeat;
       state.onBeat = undefined;
       before?.();
@@ -103,7 +104,16 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-type FakeMachine = Machine & { applied: TrustedDevice[][]; left: number; inbox: boolean[]; inboxSinces: number[]; analyzes: boolean };
+type FakeMachine = Machine & {
+  applied: TrustedDevice[][];
+  siblings: SiblingMachine[][];
+  left: number;
+  inbox: boolean[];
+  inboxSinces: number[];
+  analyzes: boolean;
+  linksOpen: boolean;
+  linksChanged: (() => void) | undefined;
+};
 
 function fakeMachine(config: ConfigStore): FakeMachine {
   const fake = {
@@ -115,6 +125,19 @@ function fakeMachine(config: ConfigStore): FakeMachine {
     setNotify: () => undefined,
     setNotifyUsage: () => undefined,
     setNotifyAdvisor: () => undefined,
+    setNotifyMachineKeyChanged: () => undefined,
+    // No Advisor key: the timed triage and searches by meaning stay idle while a test moves the clock.
+    advisorKeys: { status: () => ({ keySet: false }), key: async () => undefined },
+    siblings: [] as SiblingMachine[][],
+    applySiblingMachines(list: SiblingMachine[]) {
+      fake.siblings.push(list);
+    },
+    linksOpen: false,
+    machineLinksOpen: () => fake.linksOpen,
+    linksChanged: undefined as (() => void) | undefined,
+    setOnMachineLinks(fn: (() => void) | undefined) {
+      fake.linksChanged = fn;
+    },
     opsReports: { setPoster: () => undefined },
     inbox: [] as boolean[],
     inboxSinces: [] as number[],
@@ -211,12 +234,50 @@ describe("heartbeats", () => {
     const online = goOnline(m, 1234, () => undefined);
     await settle();
     expect(m.applied.at(-1)).toEqual([device]);
-    expect(state.beats.at(-1)).toEqual({ secret: "o".repeat(43), connected: 1, workCredentials: false });
+    expect(state.beats.at(-1)).toEqual({ secret: "o".repeat(43), connected: 1, workCredentials: false, serviceUser: userInfo().username });
     // The heartbeat says whether this machine sorts the inbox; going offline stops it.
     expect(m.inbox.at(-1)).toBe(true);
     expect(m.inboxSinces.at(-1)).toBe(1_795_000_000_000);
     online.stop();
     expect(m.inbox.at(-1)).toBe(false);
+  });
+
+  test("hand the account's other machines to the machine, and beat every 10 s while a link to or from one is open", async () => {
+    vi.useFakeTimers();
+    try {
+      const config = new ConfigStore(dir);
+      config.update((c) => {
+        c.machineId = "5";
+        c.machineSecret = "o".repeat(43);
+      });
+      const pc: SiblingMachine = { id: "6", name: "PC", os: "win32", key: "p".repeat(43), tunnelUrl: "wss://m-6.tunnel.example", serviceUser: "dat" };
+      state.reply = { revoked: false, minAgentVersion: "3.0.0", tunnelRefused: false, trustedDevices: [], siblingMachines: [pc] };
+      const m = fakeMachine(config);
+      const online = goOnline(m, 1234, () => undefined);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(m.siblings.at(-1)).toEqual([pc]);
+      const quiet = state.beats.length;
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(state.beats.length).toBe(quiet);
+      // A link opens: the next beat comes 10 s later, and every 10 s after.
+      m.linksOpen = true;
+      m.linksChanged?.();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(state.beats.length).toBe(quiet + 1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(state.beats.length).toBe(quiet + 2);
+      // It closes: back to once a minute.
+      m.linksOpen = false;
+      m.linksChanged?.();
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(state.beats.length).toBe(quiet + 2);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(state.beats.length).toBe(quiet + 3);
+      online.stop();
+      expect(m.linksChanged).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("say the machine can run reply analyses whenever a Claude account is signed in, as older webs list machines by it", async () => {

@@ -167,6 +167,8 @@ describe("control socket", () => {
         "POST /observatory/rotate-token",
         "POST /observatory/thresholds",
         "POST /observatory/thresholds/rules",
+        // Covered by test/machine-peer.test.ts.
+        "POST /machines/trust",
         "POST /registration/retry",
         "POST /restart",
         "POST /streams/alive",

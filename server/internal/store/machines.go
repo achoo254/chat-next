@@ -54,7 +54,14 @@ type Machine struct {
 	// and checked (HeartbeatRequest.work_credentials); only such a machine
 	// runs reply analyses.
 	WorkCredentials bool
+	// ServiceUser: the user tunelo runs as on the machine, as its heartbeat
+	// last reported it ("" until then); `ssh <machine>.tunelo` logs in as it
+	// (ADR 0048).
+	ServiceUser string
 }
+
+// MaxServiceUserLen is the longest user name a heartbeat may report.
+const MaxServiceUserLen = 64
 
 // AuthenticatedMachine is the machine of a secret with its owner's IdP
 // subject (users.idp_sub), which its tunnel check compares with.
@@ -77,12 +84,12 @@ type NewMachine struct {
 }
 
 const machineColumns = `m.id, m.tenant_id, m.user_id, m.name, m.os, m.arch, m.agent_version,
-	m.public_key, m.tunnel_url, m.created_at, m.last_seen_at, m.revoked_at IS NOT NULL, m.claimed_at IS NOT NULL, m.work_credentials`
+	m.public_key, m.tunnel_url, m.created_at, m.last_seen_at, m.revoked_at IS NOT NULL, m.claimed_at IS NOT NULL, m.work_credentials, m.service_user`
 
 func scanMachine(row pgx.Row) (Machine, error) {
 	var m Machine
 	err := row.Scan(&m.ID, &m.TenantID, &m.UserID, &m.Name, &m.OS, &m.Arch, &m.AgentVersion,
-		&m.PublicKey, &m.TunnelURL, &m.CreatedAt, &m.LastSeenAt, &m.Revoked, &m.Claimed, &m.WorkCredentials)
+		&m.PublicKey, &m.TunnelURL, &m.CreatedAt, &m.LastSeenAt, &m.Revoked, &m.Claimed, &m.WorkCredentials, &m.ServiceUser)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Machine{}, ErrNotFound
 	}
@@ -185,7 +192,7 @@ func (s *Store) AuthenticateMachine(ctx context.Context, tenantID, secret string
 		SELECT `+machineColumns+`, u.idp_sub FROM machines m JOIN users u ON u.id = m.user_id
 		WHERE m.tenant_id = $1 AND m.secret_hash = $2 AND u.deleted_at IS NULL`,
 		tenantID, machineTokenHash(secret)).Scan(&a.ID, &a.TenantID, &a.UserID, &a.Name, &a.OS, &a.Arch, &a.AgentVersion,
-		&a.PublicKey, &a.TunnelURL, &a.CreatedAt, &a.LastSeenAt, &a.Revoked, &a.Claimed, &a.WorkCredentials, &sub)
+		&a.PublicKey, &a.TunnelURL, &a.CreatedAt, &a.LastSeenAt, &a.Revoked, &a.Claimed, &a.WorkCredentials, &a.ServiceUser, &sub)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AuthenticatedMachine{}, ErrNotFound
 	}
@@ -199,20 +206,20 @@ func (s *Store) AuthenticateMachine(ctx context.Context, tenantID, secret string
 }
 
 // MachineHeartbeat records that a machine that is not revoked is alive, with
-// what it reported, moves last_seen_at of the owner's devices connected to it
+// what it reported (serviceUser: at most MaxServiceUserLen characters), moves last_seen_at of the owner's devices connected to it
 // (connected: at most MaxConnectedDeviceKeys keys) and returns the owner's
 // trusted devices: live keys with a usable session, oldest first.
 // ErrNotFound when the machine is revoked (or unknown).
-func (s *Store) MachineHeartbeat(ctx context.Context, tenantID string, machineID int64, tunnelURL, agentVersion string,
+func (s *Store) MachineHeartbeat(ctx context.Context, tenantID string, machineID int64, tunnelURL, agentVersion, serviceUser string,
 	connected [][]byte) ([]AccountDevice, error) {
 	var trusted []AccountDevice
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var userID int64
 		err := tx.QueryRow(ctx, `
-			UPDATE machines SET tunnel_url = $3, agent_version = $4, last_seen_at = now()
+			UPDATE machines SET tunnel_url = $3, agent_version = $4, service_user = $5, last_seen_at = now()
 			WHERE id = $1 AND tenant_id = $2 AND revoked_at IS NULL
 			RETURNING user_id`,
-			machineID, tenantID, tunnelURL, agentVersion).Scan(&userID)
+			machineID, tenantID, tunnelURL, agentVersion, serviceUser).Scan(&userID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -271,6 +278,23 @@ func (s *Store) ListMachines(ctx context.Context, tenantID string, userID int64)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("store: list machines: %w", err)
+	}
+	return out, nil
+}
+
+// SiblingMachines returns the other machines of the user's account that are
+// not revoked, oldest first: the machines machineID may open a link to and
+// accept links from (ADR 0048).
+func (s *Store) SiblingMachines(ctx context.Context, tenantID string, userID, machineID int64) ([]Machine, error) {
+	all, err := s.ListMachines(ctx, tenantID, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := all[:0]
+	for _, m := range all {
+		if m.ID != machineID {
+			out = append(out, m)
+		}
 	}
 	return out, nil
 }

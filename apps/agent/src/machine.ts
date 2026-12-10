@@ -3,7 +3,10 @@
 // `/.tunelo/forward`, tunnels/forward.ts), the account's trusted devices
 // (device-trust.ts; a device dropped from the list loses its links at once),
 // the "needs you" push decision, and the usage hints (usage/notify.ts) to
-// connected devices and as a push.
+// connected devices and as a push. The account's other machines come with
+// the devices: their links in are served as siblings (link/connection.ts),
+// links out go through the dialer (machine-peer/dialer.ts), and a machine
+// dropped from the list loses its links at once (ADR 0048).
 import { CLAUDE_TIER_MODEL, ROUTER_TIMEOUT_MS, routeTier } from "./core/model-router.ts";
 import { type IncomingMessage, type Server, createServer } from "node:http";
 import type { Duplex } from "node:stream";
@@ -13,8 +16,11 @@ import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import { AdvisorKeySource, type AdvisorStatusSchema, LoginState, MacFolderAccess, type MachineInfo, MachineInfoSchema, ThreadKind, ThreadState, type ThreadSummary, TurnState } from "@achoo254/chat-proto/remote/remote";
 import { type KeyPair, PROTOCOL_VERSION, toBase64Url } from "@achoo254/chat-remote-protocol";
 import { type WebSocket, WebSocketServer } from "ws";
-import { ConfigStore, type TrustedDevice, deviceLabel, kbCurateOn, kbDistillOn, memorySyncOf } from "./config.ts";
+import { ConfigStore, type SiblingMachine, type TrustedDevice, deviceLabel, kbCurateOn, kbDistillOn, memorySyncOf } from "./config.ts";
 import { DeviceTrust } from "./device-trust.ts";
+import { MachineDialer } from "./machine-peer/dialer.ts";
+import { PushCoalescer } from "./machine-peer/push-coalescer.ts";
+import { TUNNEL_SERVER } from "./tunnel.ts";
 import { AgentCore, chatSessionsDir } from "./core/agent-core.ts";
 import { machineKey } from "./keystore.ts";
 import { AccountsStore } from "./accounts/store.ts";
@@ -234,8 +240,16 @@ export class Machine {
   /** Localman's requests for localhost on this machine. */
   readonly localForward: LocalForward;
   private key: KeyPair | undefined;
-  /** The account's devices this machine accepts. */
+  /** The account's devices (and other machines) this machine accepts. */
   readonly trust: DeviceTrust;
+  /** Links from this machine to the account's other machines (ADR 0048). */
+  readonly peers: MachineDialer;
+  /** "Machine key changed" pushes, at most one per other machine every 10 minutes. */
+  private readonly keyChangedPushes: PushCoalescer;
+  /** Pushes that this machine refused a link to machine id (wired once the machine is registered). */
+  private notifyKeyChanged: ((machineId: string) => Promise<void>) | undefined;
+  /** Links to or from other machines opened or closed (the heartbeat beats faster while any is open). */
+  private onMachineLinks: (() => void) | undefined;
   private server: Server | undefined;
   private wss: WebSocketServer | undefined;
   private port = 0;
@@ -389,6 +403,20 @@ export class Machine {
     });
     const c = this.config.get();
     this.trust = new DeviceTrust({ config: this.config });
+    this.keyChangedPushes = new PushCoalescer((id) => {
+      this.notifyKeyChanged?.(id).catch((err: Error) => this.log(`push failed: ${err.message}`));
+    });
+    this.peers = new MachineDialer({
+      config: this.config,
+      machineKey: () => this.keyPair,
+      tunnelHost: new URL(TUNNEL_SERVER).host,
+      onKeyChanged: (m) => {
+        this.log(`refused a link to machine ${m.name}: its key is not the one seen before`);
+        this.keyChangedPushes.hit(m.id);
+      },
+      log: (line) => this.log(line),
+      onLinksChanged: () => this.onMachineLinks?.(),
+    });
     const forwardSettings = new ForwardSettings(dir);
     this.localForward = new LocalForward({
       settings: forwardSettings,
@@ -1007,6 +1035,8 @@ export class Machine {
     this.terminal.stop();
     this.stopRotation?.();
     clearTimeout(this.announcing);
+    this.peers.stop();
+    this.keyChangedPushes.stop();
     for (const c of this.connections) c.close(1001, "shutting down");
     await new Promise<void>((r) => (this.wss ? this.wss.close(() => r()) : r()));
     this.server?.closeAllConnections?.();
@@ -1037,6 +1067,21 @@ export class Machine {
   /** Wired once the machine is registered with the chat server. */
   setNotifyAdvisor(fn: () => Promise<void>): void {
     this.opts.notifyAdvisor = fn;
+  }
+
+  /** Wired once the machine is registered with the chat server; unset when it leaves. */
+  setNotifyMachineKeyChanged(fn: ((machineId: string) => Promise<void>) | undefined): void {
+    this.notifyKeyChanged = fn;
+  }
+
+  /** Hears when links to or from other machines open or close (online.ts beats faster meanwhile). */
+  setOnMachineLinks(fn: (() => void) | undefined): void {
+    this.onMachineLinks = fn;
+  }
+
+  /** A link to or from another machine of the account is open now. */
+  machineLinksOpen(): boolean {
+    return this.peers.openCount > 0 || [...this.connections].some((c) => c.isOpen && c.isSibling);
   }
 
   /**
@@ -1142,23 +1187,45 @@ export class Machine {
   }
 
   /**
+   * The account's other machines as Chat just listed them (ADR 0048): stored,
+   * and a machine that left the list loses every link to and from this one
+   * now. Both changes go to the consent log.
+   */
+  applySiblingMachines(list: readonly SiblingMachine[]): void {
+    const { added, removed } = this.config.syncSiblingMachines(list);
+    this.trust.listed(added.map((m) => m.key));
+    for (const m of added) {
+      this.audit.write({ device: `machine ${deviceLabel(m.key, m.name)}`, action: "device_added", path: "", detail: m.os });
+      this.log(`new machine of the account: ${deviceLabel(m.key, m.name)}`);
+    }
+    for (const m of removed) {
+      this.audit.write({ device: `machine ${deviceLabel(m.key, m.name)}`, action: "revoke", path: "", detail: "removed from the account" });
+      this.log(`machine removed from the account: ${deviceLabel(m.key, m.name)}`);
+      this.dropDevice(m.key);
+      this.peers.drop(m.key);
+    }
+  }
+
+  /**
    * The machine left the owner's account (removed on the web, or `tunelo
-   * logout`): it trusts no device until Chat lists them again, and every link
-   * closes now.
+   * logout`): it trusts no device and no other machine until Chat lists them
+   * again, and every link, in or out, closes now.
    */
   leftAccount(): void {
     const keys = this.config.get().trustedDevices?.list.map((d) => d.key) ?? [];
     this.config.update((c) => {
       c.trustedDevices = { list: [], syncedAt: 0, revoked: c.trustedDevices?.revoked ?? [] };
+      c.siblingMachines = { list: [], revoked: c.siblingMachines?.revoked ?? [] };
     });
     for (const c of this.connections) c.close(4001, "the machine left the account");
+    this.peers.closeAll();
     for (const k of keys) this.terminal.revokeDevice(k);
   }
 
-  /** Cuts every live connection of a revoked device (whole base64url key), and its terminal links, direct ones included. */
+  /** Cuts every live connection of a revoked device or machine (whole base64url key), and its terminal links, direct ones included. */
   private dropDevice(key: string): void {
     for (const c of this.connections) {
-      const k = c.deviceKey;
+      const k = c.peerKey;
       if (k && toBase64Url(k) === key) c.close(4001, "revoked");
     }
     this.terminal.revokeDevice(key);
@@ -1179,6 +1246,12 @@ export class Machine {
         machineKey: () => this.keyPair,
         trust: this.trust,
         onRefused: (key, verdict) => this.log(`refused a device (${deviceLabel(key)}): ${refusalReason(verdict)}`),
+        // Another machine got in: Chat is asked at once whether it still lists it (ADR 0048).
+        onSiblingOpened: (key) => {
+          this.log(`linked from machine ${deviceLabel(key, this.config.siblingByKey(key)?.name)}`);
+          void this.trust.refresh();
+          this.onMachineLinks?.();
+        },
         machineInfo: () => this.machineInfo(),
         isSensitive: this.isSensitive,
         providers: this.providers,
@@ -1224,6 +1297,7 @@ export class Machine {
       clearInterval(idle);
       conn.close();
       this.connections.delete(conn);
+      if (conn.isSibling) this.onMachineLinks?.();
     });
     ws.on("error", () => conn.close());
   }

@@ -12,11 +12,12 @@ import { registerDistillPreviewCommand } from "./commands/distill-preview.ts";
 import { registerKbCurateCommand } from "./commands/kb-curate.ts";
 import { configureGroupedHelp } from "./cli-help.ts";
 import { ConfigStore, configDir } from "./config.ts";
-import { callControl, controlPid, serveControl } from "./control-socket.ts";
+import { callControl, controlAnswers, controlPid, serveControl } from "./control-socket.ts";
+import { registerMachinesCommand } from "./commands/machines.ts";
 import { registerLocalForwardCommand } from "./commands/config.ts";
 import { logout } from "./commands/logout.ts";
 import { registerHanhtrinhAccessCommand } from "./commands/hanhtrinh-access.ts";
-import { registerMcpLocalWritesCommand } from "./commands/mcp-local-writes.ts";
+import { processTerminal, registerMcpLocalWritesCommand } from "./commands/mcp-local-writes.ts";
 import { registerObservatoryCommand } from "./commands/observatory-command.ts";
 import { status } from "./commands/status.ts";
 import { uninstall } from "./commands/uninstall.ts";
@@ -340,6 +341,11 @@ export function buildProgram(): Command {
   registerDistillPreviewCommand(program, exits);
   registerKbCurateCommand(program, exits);
   registerObservatoryCommand(program, exits);
+  // The account's other machines (ADR 0048).
+  registerMachinesCommand(program, exits, () => {
+    const dir = configDir();
+    return { dir, call: (method, path, input) => callControl(dir, method, path, input), running: () => controlAnswers(dir), term: processTerminal() };
+  });
 
   // Tunnels.
   registerHttpCommand(program, display);

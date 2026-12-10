@@ -823,6 +823,7 @@ export const enMachines: MachinesCopy = {
 			mac_folder_access: "let tunelo ask macOS for",
 			revoke: "was revoked from the account",
 			device_added: "was added to the account",
+			machine_key_trust: "took the new key of",
 			permission_mode: "changed the permission mode in",
 			profile_add: "added an AI account",
 			profile_select: "picked an AI account",

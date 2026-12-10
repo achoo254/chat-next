@@ -23,6 +23,21 @@ export type TrustedDevice = { key: string; name: string; platform: string; creat
  */
 export type TrustedDevices = { list: TrustedDevice[]; syncedAt: number; revoked?: string[] };
 
+/**
+ * Another live machine of the owner's account, as the last heartbeat listed
+ * it (ADR 0048): its id, name, OS, key (base64url), tunnel address and the
+ * user tunelo runs as there.
+ */
+export type SiblingMachine = { id: string; name: string; os: string; key: string; tunnelUrl: string; serviceUser: string };
+
+/**
+ * The other machines of the account from the last heartbeat. `revoked`
+ * keeps the keys that were listed once and dropped since (newest last,
+ * bounded): their handshakes hear REVOKED. The list's age is the device
+ * list's (one heartbeat brings both).
+ */
+export type SiblingMachines = { list: SiblingMachine[]; revoked?: string[] };
+
 /** How long the stored list may stand in for Chat: older than this, new handshakes are refused. */
 export const TRUST_MAX_AGE_MS = 24 * 60 * 60_000;
 /** Revoked keys kept for REVOKED answers and the terminal process. */
@@ -38,6 +53,14 @@ export type AgentConfig = {
   trustedDirs: string[];
   /** The devices the machine accepts (heartbeat's trusted_devices). */
   trustedDevices?: TrustedDevices;
+  /** The other machines of the account (heartbeat's sibling_machines). */
+  siblingMachines?: SiblingMachines;
+  /**
+   * The key this machine last saw for each other machine it opened a link
+   * to (machine id → base64url key). A different key is refused until
+   * `tunelo machines trust` takes it (ADR 0048).
+   */
+  machineKeyPins?: Record<string, string>;
   machineId?: string;
   machineSecret?: string;
   /**
@@ -244,6 +267,87 @@ export class ConfigStore {
     const t = this.data.trustedDevices;
     if (t?.list.some((d) => d.key === k)) return "trusted";
     return t?.revoked?.includes(k) ? "revoked" : "unknown";
+  }
+
+  /** What the machine knows of another machine's key: listed now, listed once and dropped since, or never. */
+  machineStatus(key: Uint8Array | string): "sibling" | "revoked" | "unknown" {
+    const k = typeof key === "string" ? key : toBase64Url(key);
+    const t = this.data.siblingMachines;
+    if (t?.list.some((m) => m.key === k)) return "sibling";
+    return t?.revoked?.includes(k) ? "revoked" : "unknown";
+  }
+
+  /** The other machines of the account as the last heartbeat listed them, oldest first. */
+  siblingMachines(): SiblingMachine[] {
+    return [...(this.data.siblingMachines?.list ?? [])];
+  }
+
+  /** The listed machine with this key; undefined for any other key. */
+  siblingByKey(key: Uint8Array | string): SiblingMachine | undefined {
+    const k = typeof key === "string" ? key : toBase64Url(key);
+    return this.data.siblingMachines?.list.find((m) => m.key === k);
+  }
+
+  /**
+   * Stores the machines Chat just listed; answers which keys are new and
+   * which were dropped (those join `revoked`). Names come from other
+   * machines: control characters are taken out.
+   */
+  syncSiblingMachines(list: readonly SiblingMachine[]): { added: SiblingMachine[]; removed: SiblingMachine[] } {
+    const clean = new Map<string, SiblingMachine>();
+    for (const m of list) {
+      if (clean.has(m.key)) continue;
+      clean.set(m.key, {
+        id: m.id,
+        name: printable(m.name, 64) || "machine",
+        os: printable(m.os, 16),
+        key: m.key,
+        tunnelUrl: m.tunnelUrl,
+        serviceUser: printable(m.serviceUser, 64),
+      });
+    }
+    const before = this.data.siblingMachines?.list ?? [];
+    const added = [...clean.values()].filter((m) => !before.some((b) => b.key === m.key));
+    const removed = before.filter((b) => !clean.has(b.key));
+    // Most beats bring the same list: the config is written only when it changed.
+    if (JSON.stringify(before) !== JSON.stringify([...clean.values()])) {
+      this.update((c) => {
+        const keep = (c.siblingMachines?.revoked ?? []).filter((k) => !clean.has(k));
+        for (const m of removed) if (!keep.includes(m.key)) keep.push(m.key);
+        c.siblingMachines = { list: [...clean.values()], revoked: keep.slice(-MAX_REVOKED_KEPT) };
+        // A removed machine never comes back under its id (ADR 0013): its pin goes.
+        const gone = new Set(removed.filter((m) => ![...clean.values()].some((o) => o.id === m.id)).map((m) => m.id));
+        c.machineKeyPins = Object.fromEntries(Object.entries(c.machineKeyPins ?? {}).filter(([id]) => !gone.has(id)));
+      });
+    }
+    return { added, removed };
+  }
+
+  /** The listed machine named target (any case) or with that id; undefined when none is. */
+  findSibling(target: string): SiblingMachine | undefined {
+    const list = this.data.siblingMachines?.list ?? [];
+    const t = target.trim();
+    return list.find((m) => m.id === t) ?? list.find((m) => m.name.toLowerCase() === t.toLowerCase());
+  }
+
+  /** Whether m's listed key is new to this machine, the one it saw before, or another one. */
+  machineKeyState(m: SiblingMachine): "new" | "known" | "changed" {
+    const pin = this.data.machineKeyPins?.[m.id];
+    if (pin === undefined) return "new";
+    return pin === m.key ? "known" : "changed";
+  }
+
+  /** The key last seen for machine id (base64url); undefined before the first link. */
+  machineKeyPin(id: string): string | undefined {
+    return this.data.machineKeyPins?.[id];
+  }
+
+  /** Remembers key as the one machine id holds. */
+  pinMachineKey(id: string, key: string): void {
+    if (this.data.machineKeyPins?.[id] === key) return;
+    this.update((c) => {
+      c.machineKeyPins = { ...c.machineKeyPins, [id]: key };
+    });
   }
 
   /** The name the account gave a trusted device; undefined for any other key. */

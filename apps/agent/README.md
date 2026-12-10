@@ -96,6 +96,9 @@ Lệnh ẩn khỏi help nhưng vẫn chạy:
   xin và phục vụ Hành Trình không, `money` thêm thu nhập và lương; mặc định `off`; `on`, `money` chỉ chạy trong terminal thật và hỏi
   gõ `yes`, rồi `tunelo login` lại; hạ mức thì đăng nhập cũ giữ quyền rộng hơn tới `tunelo login --force`). Claude chạy các lệnh này luôn bị hỏi như lệnh
   nhạy cảm ([`src/safety/sensitive-paths.ts`](src/safety/sensitive-paths.ts)).
+- Máy khác của cùng tài khoản (ADR 0048): `machines [--json]` liệt kê tên, hệ điều hành, user SSH, trực tuyến hay không và khoá có
+  như lần trước không; `machines trust <máy>` nhận khoá mới của một máy vừa cài lại (chỉ chạy trong terminal thật, hỏi gõ `yes`,
+  ghi nhật ký đồng ý `machine_key_trust`; Claude chạy nó luôn bị hỏi như lệnh nhạy cảm).
 
 Thiết bị (trình duyệt, app điện thoại) không ghép với máy: mọi thiết bị đã đăng nhập cùng tài khoản tự đăng ký khoá khi vào khu Máy,
 và máy tin các khoá Chat liệt kê. Xem, thu hồi thiết bị: "Thiết bị của tài khoản" ở trang Quản lý máy trong Chat. Mô hình tin cậy,

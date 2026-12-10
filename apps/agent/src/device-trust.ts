@@ -7,10 +7,15 @@
 // and a stranger cannot make the machine call Chat in a loop. A list older
 // than 24 hours (Chat unreachable since) refuses every new handshake; links
 // already open stay.
+//
+// The same list brings the account's other machines (ADR 0048): a key among
+// them gets in as a sibling machine, which may ask far less than a device
+// (link/connection.ts).
 import { toBase64Url } from "@achoo254/chat-remote-protocol";
 import type { ConfigStore } from "./config.ts";
 
-export type TrustVerdict = "trusted" | "revoked" | "unknown" | "stale";
+/** "trusted": a device of the account; "sibling": another machine of the account. */
+export type TrustVerdict = "trusted" | "sibling" | "revoked" | "unknown" | "stale";
 
 /** How long a key Chat did not list is not asked about again. */
 export const UNKNOWN_KEY_RETRY_MS = 30_000;
@@ -41,9 +46,11 @@ export class DeviceTrust {
   /** The verdict from what is stored, without asking Chat. */
   verdict(key: Uint8Array): TrustVerdict {
     const status = this.opts.config.deviceStatus(key);
-    if (status === "revoked") return "revoked";
+    const machine = this.opts.config.machineStatus(key);
+    if (status === "revoked" || machine === "revoked") return "revoked";
     if (this.opts.config.trustStale(this.now())) return "stale";
-    return status;
+    if (status === "trusted") return "trusted";
+    return machine === "sibling" ? "sibling" : "unknown";
   }
 
   /**
@@ -53,13 +60,13 @@ export class DeviceTrust {
    */
   async check(key: Uint8Array): Promise<TrustVerdict> {
     const first = this.verdict(key);
-    if (first === "trusted" || first === "revoked" || !this.refresher) return first;
+    if (first === "trusted" || first === "sibling" || first === "revoked" || !this.refresher) return first;
     const k = toBase64Url(key);
     const now = this.now();
     if ((this.unknownUntil.get(k) ?? 0) > now) return first;
     await this.refresh();
     const after = this.verdict(key);
-    if (after !== "trusted") this.remember(k, this.now() + UNKNOWN_KEY_RETRY_MS);
+    if (after !== "trusted" && after !== "sibling") this.remember(k, this.now() + UNKNOWN_KEY_RETRY_MS);
     else this.unknownUntil.delete(k);
     return after;
   }
@@ -69,7 +76,8 @@ export class DeviceTrust {
     for (const k of keys) this.unknownUntil.delete(k);
   }
 
-  private refresh(): Promise<void> {
+  /** Asks Chat for the lists now (sharing a call already on its way). */
+  refresh(): Promise<void> {
     const fn = this.refresher;
     if (!fn) return Promise.resolve();
     this.refreshing ??= fn()

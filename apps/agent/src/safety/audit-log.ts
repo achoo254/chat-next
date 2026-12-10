@@ -34,6 +34,7 @@ export type AuditAction =
   | "profile_accept"
   | "local_forward"
   | "mcp_local_writes"
+  | "machine_key_trust"
   | "hanhtrinh_access"
   | "browser_control"
   | "browser_clear"

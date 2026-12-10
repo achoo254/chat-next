@@ -540,8 +540,9 @@ func TestAgentCallFields(t *testing.T) {
 	for msg, want := range map[proto.Message][]string{
 		&appv1.RegisterMachineRequest{}: {"name", "os", "arch", "agent_version", "public_key", "proof"},
 		// work_credentials is a yes/no flag: the machine never sends the credentials themselves.
-		&appv1.HeartbeatRequest{}:         {"tunnel_url", "agent_version", "connected_device_keys", "work_credentials"},
-		&appv1.NotifyNeedsInputRequest{}:  {"kind", "pending_count", "session_id", "provider_id"},
+		// service_user is the login name only the owner's other machines hear, for `ssh <machine>.tunelo` (ADR 0048).
+		&appv1.HeartbeatRequest{}:         {"tunnel_url", "agent_version", "connected_device_keys", "work_credentials", "service_user"},
+		&appv1.NotifyNeedsInputRequest{}:  {"kind", "pending_count", "session_id", "provider_id", "peer_machine_id"},
 		&appv1.UnregisterMachineRequest{}: nil,
 	} {
 		fields := msg.ProtoReflect().Descriptor().Fields()
@@ -945,5 +946,109 @@ func TestCheckVersion(t *testing.T) {
 	if err := checkVersion("2.7.1"); err == nil ||
 		!strings.Contains(err.Error(), "agent_update_required: tunelo 3.3.0 or newer is required; run the install command on the chat's Machines page again") {
 		t.Errorf("old agent message: %v", err)
+	}
+}
+
+// Each machine of the account hears the others (ADR 0048): their keys,
+// tunnels and the user tunelo runs as there; never itself, never a removed
+// one.
+func TestHeartbeatSiblingMachines(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	macID, macSecret := e.register()
+	pcKey, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pcReq := e.registerRequestFor(pcKey)
+	pcReq.Name, pcReq.Os = "PC", "win32"
+	pc, err := e.client.RegisterMachine(ctx, withSecret(pcReq, e.token(ownerSub)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pcID, pcSecret := pc.Msg.GetMachineId(), pc.Msg.GetMachineSecret()
+
+	tooLong := strings.Repeat("u", store.MaxServiceUserLen+1)
+	for _, user := range []string{tooLong, "a\nb", "a\tb"} {
+		if _, err := e.client.Heartbeat(ctx, withSecret(&appv1.HeartbeatRequest{AgentVersion: "3.3.1", ServiceUser: user}, pcSecret)); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("service user %q: %v", user, err)
+		}
+	}
+	pcTunnel := machineTunnel(ownerSub, pcID)
+	if _, err := e.client.Heartbeat(ctx, withSecret(&appv1.HeartbeatRequest{TunnelUrl: pcTunnel, AgentVersion: "3.3.1", ServiceUser: "Hoan Dat"}, pcSecret)); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := e.client.Heartbeat(ctx, withSecret(&appv1.HeartbeatRequest{AgentVersion: "3.3.1", ServiceUser: "hoandat"}, macSecret))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := resp.Msg.GetSiblingMachines()
+	if len(got) != 1 || got[0].GetId() != pcID || got[0].GetName() != "PC" || got[0].GetOs() != "win32" ||
+		!bytes.Equal(got[0].GetPublicKey(), pcKey.PublicKey().Bytes()) || got[0].GetTunnelUrl() != pcTunnel || got[0].GetServiceUser() != "Hoan Dat" {
+		t.Fatalf("siblings of the Mac %+v", got)
+	}
+	resp, err = e.client.Heartbeat(ctx, withSecret(&appv1.HeartbeatRequest{AgentVersion: "3.3.1"}, pcSecret))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resp.Msg.GetSiblingMachines(); len(got) != 1 || got[0].GetId() != macID || got[0].GetServiceUser() != "hoandat" {
+		t.Fatalf("siblings of the PC %+v", got)
+	}
+
+	// The PC leaves the account: the Mac no longer lists it.
+	if err := e.store.RevokeMachine(ctx, tenant, e.userID, pcID); err != nil {
+		t.Fatal(err)
+	}
+	resp, err = e.client.Heartbeat(ctx, withSecret(&appv1.HeartbeatRequest{AgentVersion: "3.3.1"}, macSecret))
+	if err != nil || len(resp.Msg.GetSiblingMachines()) != 0 {
+		t.Fatalf("after removing the PC: %+v %v", resp, err)
+	}
+}
+
+// A machine that refused a link to another machine of the account (its key
+// changed) gets a push naming both machines from the directory; a machine
+// outside the account, itself or a removed one is refused (ADR 0048).
+func TestNotifyMachineKeyChanged(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	macID, macSecret := e.register()
+	pcKey, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pcReq := e.registerRequestFor(pcKey)
+	pcReq.Name = "PC"
+	pc, err := e.client.RegisterMachine(ctx, withSecret(pcReq, e.token(ownerSub)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pcID := pc.Msg.GetMachineId()
+	notify := func(peer int64, pending int32) error {
+		_, err := e.client.NotifyNeedsInput(ctx, withSecret(&appv1.NotifyNeedsInputRequest{
+			Kind: appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED, PendingCount: pending, PeerMachineId: peer}, macSecret))
+		return err
+	}
+	for name, err := range map[string]error{
+		"itself":        notify(macID, 1),
+		"unknown":       notify(pcID+100, 1),
+		"none":          notify(0, 1),
+		"pending count": notify(pcID, 2),
+	} {
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := notify(pcID, 1); err != nil {
+		t.Fatal(err)
+	}
+	want := push.MachineNotice{MachineID: macID, MachineName: "Mac mini", Kind: push.MachineKeyChanged, Pending: 1, PeerID: pcID, PeerName: "PC", At: e.now()}
+	if sent := e.notifier.take(); len(sent) != 1 || sent[0] != want {
+		t.Fatalf("push %+v", sent)
+	}
+	if err := e.store.RevokeMachine(ctx, tenant, e.userID, pcID); err != nil {
+		t.Fatal(err)
+	}
+	if err := notify(pcID, 1); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("a removed machine: %v", err)
 	}
 }

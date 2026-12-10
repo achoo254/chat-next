@@ -8,7 +8,10 @@
 // of the owner's Knowledge Base with the same key (kb/meaning-search.ts), the usage digests
 // and plan usage warnings into the operators' group (usage/ops-reports.ts),
 // and whether this machine sorts the owner's inbox, from each heartbeat
-// (chat-inbox/inbox-triage.ts).
+// (chat-inbox/inbox-triage.ts). The heartbeat also brings the account's
+// other machines (ADR 0048); while a link to or from one is open it beats
+// every 10 s, so a machine removed on the web loses its links within about
+// that long.
 //
 // Chat, Localman and the tunnel fail apart: a heartbeat, registration or
 // Localman link that fails only changes that app's state, and the tunnel
@@ -30,6 +33,7 @@ import {
   heartbeat,
   listAlertsToTriage,
   notifyAdvisorAnswer,
+  notifyMachineKeyChanged,
   notifyNeedsInput,
   notifyUsageHint,
   postOpsReport,
@@ -41,8 +45,20 @@ import type { Machine } from "./machine.ts";
 import { Registration } from "./registration-status.ts";
 import { TUNNEL_SERVER, isSignedIn, openTunnel } from "./tunnel.ts";
 import { AGENT_VERSION } from "./version.ts";
+import { userInfo } from "node:os";
 
 const HEARTBEAT_MS = 60_000;
+/** The heartbeat while a link to or from another machine of the account is open. */
+export const MACHINE_LINK_HEARTBEAT_MS = 10_000;
+
+/** The user the service runs as, which other machines log in as over `ssh <machine>.tunelo` ("" when the system does not say). */
+function serviceUser(): string {
+  try {
+    return userInfo().username;
+  } catch {
+    return "";
+  }
+}
 
 export type Online = {
   registration: Registration;
@@ -178,6 +194,9 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     log,
   });
 
+  // A link this machine refused to another of the account's machines, whose key changed (ADR 0048).
+  m.setNotifyMachineKeyChanged((machineId) => notifyMachineKeyChanged(secret(), machineId).then(() => undefined));
+
   // The usage digests and plan usage warnings go into the operators' group with the machine secret.
   m.opsReports.setPoster((body) => postOpsReport(secret(), body));
   // The owner's metric boards are analysed here when the server names this machine (ADR 0036).
@@ -195,9 +214,11 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     m.intelTriage?.setApi(undefined);
     m.setInboxTriage(false, undefined);
     m.trust.setRefresh(undefined);
+    m.setNotifyMachineKeyChanged(undefined);
+    m.setOnMachineLinks(undefined);
     closeTunnel();
     m.localForward.tunnelDisconnected();
-    clearInterval(timer);
+    clearTimeout(timer);
     log(why);
   };
 
@@ -210,6 +231,7 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
         agentVersion: AGENT_VERSION,
         connectedDeviceKeys: m.connectedDeviceKeys(),
         workCredentials: await m.claudeSignedIn(),
+        serviceUser: serviceUser(),
       });
       if (r.revoked) {
         stop("this machine was removed on the web; tunnel closed");
@@ -221,6 +243,7 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
       }
       registration.tunnelListed(!r.tunnelRefused);
       m.applyTrustedDevices(r.trustedDevices);
+      m.applySiblingMachines(r.siblingMachines);
       // Only the machine the server names sorts the owner's inbox; the levels go with the machine secret.
       m.setInboxTriage(r.inboxTriage, (body) => setChatInboxLevel(secret(), body), r.inboxTriageSince);
     } catch (err) {
@@ -260,8 +283,21 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
       log,
     },
   );
-  const timer = setInterval(() => void beat(), HEARTBEAT_MS);
-  timer.unref?.();
+  // The next beat, every minute, or every 10 s while a link to or from another machine is open.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const schedule = () => {
+    clearTimeout(timer);
+    if (stopped) return;
+    timer = setTimeout(
+      () => {
+        void beat().finally(schedule);
+      },
+      m.machineLinksOpen() ? MACHINE_LINK_HEARTBEAT_MS : HEARTBEAT_MS,
+    );
+    timer.unref?.();
+  };
+  m.setOnMachineLinks(schedule);
+  schedule();
   void beat();
   return () => stop("offline");
 }

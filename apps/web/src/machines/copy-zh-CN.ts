@@ -816,6 +816,7 @@ export const zhCNMachines: MachinesCopy = {
 			mac_folder_access: "让 tunelo 向 macOS 请求进入",
 			revoke: "已从账号中撤销",
 			device_added: "已添加到账号",
+			machine_key_trust: "接受了新密钥：",
 			permission_mode: "更改了权限模式于",
 			profile_add: "添加了 AI 账号",
 			profile_select: "选择了 AI 账号",

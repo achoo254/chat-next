@@ -1,6 +1,8 @@
 package push
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -34,6 +36,9 @@ const (
 	// answered" push: the answer waits in the machine's journal, but the
 	// question was asked minutes ago.
 	advisorAnswerTTL = time.Hour
+	// machineKeyChangedTTL is how long a push service keeps a "machine key
+	// changed" push: the owner should hear of it even a day later.
+	machineKeyChangedTTL = 24 * time.Hour
 	// inboxTTL is how long a push service keeps a "needs an answer" push:
 	// the chat still waits for the user a few hours later.
 	inboxTTL = 6 * time.Hour
@@ -51,6 +56,10 @@ type copyText struct {
 	usageHint string
 	// advisorAnswer names the machine only (fmt format).
 	advisorAnswer string
+	// machineKeyChanged: a machine refused to link to another machine of
+	// the account whose key changed (fmt format: the refusing machine, the
+	// other one).
+	machineKeyChanged string
 	// accountDevice: a device key was added to the account (fmt format: the
 	// device's name and platform).
 	accountDevice string
@@ -69,28 +78,31 @@ var copies = map[string]copyText{
 	LocaleVI: {hidden: "Bạn có tin nhắn mới", photo: "Ảnh", video: "Video", audio: "Âm thanh", voice: "Tin nhắn thoại", file: "Tệp",
 		machineApproval: "%s trên %s cần bạn duyệt", machineQuestion: "%s trên %s cần bạn trả lời",
 		machinePending: "%s trên %s có %d việc cần bạn", anyAI: "AI",
-		usageHint:     "Có gợi ý dùng AI tiết kiệm hơn cho một phiên trên %s",
-		advisorAnswer: "Cố vấn đã trả lời trên %s",
-		accountDevice: "Thiết bị mới được thêm vào tài khoản: %s (%s). Không phải bạn? Thu hồi ngay trong AI Agent",
-		inboxNow:      "Cần trả lời: %s", inboxNowUnnamed: "Có một chat cần bạn trả lời",
+		usageHint:         "Có gợi ý dùng AI tiết kiệm hơn cho một phiên trên %s",
+		advisorAnswer:     "Cố vấn đã trả lời trên %s",
+		machineKeyChanged: "%s không kết nối tới %s vì khoá máy đã đổi. Nếu bạn vừa cài lại máy đó, chạy tunelo machines trust",
+		accountDevice:     "Thiết bị mới được thêm vào tài khoản: %s (%s). Không phải bạn? Thu hồi ngay trong AI Agent",
+		inboxNow:          "Cần trả lời: %s", inboxNowUnnamed: "Có một chat cần bạn trả lời",
 		metricAlert: map[string]string{"silence": "Bảng số liệu: một nguồn đã im lặng lâu hơn thường lệ",
 			"swing": "Bảng số liệu: một chỉ số biến động mạnh", "template_error": "Bảng số liệu: một nguồn không còn khớp mẫu đọc"}, newsBot: "Có tin tình báo mới"},
 	LocaleEN: {hidden: "You have a new message", photo: "Photo", video: "Video", audio: "Audio", voice: "Voice message", file: "File",
 		machineApproval: "%s on %s needs your approval", machineQuestion: "%s on %s needs your answer",
 		machinePending: "%s on %s has %d requests waiting for you", anyAI: "AI",
-		usageHint:     "A tip to use the AI more efficiently in a session on %s",
-		advisorAnswer: "Advisor answered on %s",
-		accountDevice: "A new device was added to your account: %s (%s). Not you? Revoke it in AI Agent",
-		inboxNow:      "Needs an answer: %s", inboxNowUnnamed: "A chat needs your answer",
+		usageHint:         "A tip to use the AI more efficiently in a session on %s",
+		advisorAnswer:     "Advisor answered on %s",
+		machineKeyChanged: "%s did not connect to %s: its machine key changed. If you just reinstalled it, run tunelo machines trust",
+		accountDevice:     "A new device was added to your account: %s (%s). Not you? Revoke it in AI Agent",
+		inboxNow:          "Needs an answer: %s", inboxNowUnnamed: "A chat needs your answer",
 		metricAlert: map[string]string{"silence": "Metric boards: a source has been quiet for longer than usual",
 			"swing": "Metric boards: a metric moved sharply", "template_error": "Metric boards: a source no longer matches its template"}, newsBot: "There is new intelligence news"},
 	LocaleZhCN: {hidden: "你有一条新消息", photo: "照片", video: "视频", audio: "音频", voice: "语音消息", file: "文件",
 		machineApproval: "%[2]s 上的 %[1]s 需要你批准", machineQuestion: "%[2]s 上的 %[1]s 需要你回答",
 		machinePending: "%[2]s 上的 %[1]s 有 %[3]d 个请求等你处理", anyAI: "AI",
-		usageHint:     "%s 上的一个会话有更省用量的建议",
-		advisorAnswer: "%s 上的顾问已回答",
-		accountDevice: "你的账号添加了新设备：%s（%s）。不是你？请在 AI Agent 中撤销",
-		inboxNow:      "需要回复：%s", inboxNowUnnamed: "有一个聊天需要你回复",
+		usageHint:         "%s 上的一个会话有更省用量的建议",
+		advisorAnswer:     "%s 上的顾问已回答",
+		machineKeyChanged: "%s 未连接到 %s：机器密钥已更改。如果你刚重装了该机器，请运行 tunelo machines trust",
+		accountDevice:     "你的账号添加了新设备：%s（%s）。不是你？请在 AI Agent 中撤销",
+		inboxNow:          "需要回复：%s", inboxNowUnnamed: "有一个聊天需要你回复",
 		metricAlert: map[string]string{"silence": "指标看板：有一个来源比平时安静得更久",
 			"swing": "指标看板：有一个指标大幅波动", "template_error": "指标看板：有一个来源不再匹配读取模板"}, newsBot: "有新的情报消息"},
 }
@@ -209,6 +221,9 @@ const (
 	// MachineAdvisorAnswer: Advisor answered a question while no device was
 	// looking. The notice names the machine only, never the question.
 	MachineAdvisorAnswer = "advisor_answer"
+	// MachineKeyChanged: the machine refused to link to PeerID, whose key
+	// changed (ADR 0048). Names the two machines only.
+	MachineKeyChanged = "machine_key_changed"
 )
 
 // MachineNotice is what a machine's push says (ADR 0013): the machine's name
@@ -216,9 +231,12 @@ const (
 type MachineNotice struct {
 	MachineID   int64
 	MachineName string
-	// Kind is MachineApproval, MachineQuestion, MachineUsageHint or
-	// MachineAdvisorAnswer.
+	// Kind is MachineApproval, MachineQuestion, MachineUsageHint,
+	// MachineAdvisorAnswer or MachineKeyChanged.
 	Kind string
+	// PeerID and PeerName: the other machine of MachineKeyChanged.
+	PeerID   int64
+	PeerName string
 	// Pending is how many requests wait on the machine; above 1 the push
 	// gives the count instead of the kind.
 	Pending   int
@@ -256,6 +274,17 @@ func (s *Service) machineNotification(n MachineNotice, locale string) webpush.Me
 			Timestamp: n.At.UnixMilli()}
 		payload, _ := json.Marshal(p)
 		return webpush.Message{Payload: payload, TTL: advisorAnswerTTL, Urgency: webpush.UrgencyNormal, Topic: "machineadvisor" + id}
+	}
+	if n.Kind == MachineKeyChanged {
+		pair := id + "-" + strconv.FormatInt(n.PeerID, 10)
+		p := Payload{Kind: KindMachine, MachineID: n.MachineID, Title: s.cfg.AppName,
+			Body: fmt.Sprintf(text.machineKeyChanged, n.MachineName, n.PeerName), Tag: "machine-key:" + pair, URL: "/machines/" + id,
+			Timestamp: n.At.UnixMilli()}
+		payload, _ := json.Marshal(p)
+		// Two ids may pass the topic's 32 characters: the topic is a digest of the pair.
+		sum := sha256.Sum256([]byte(pair))
+		topic := "machinekey" + hex.EncodeToString(sum[:11])
+		return webpush.Message{Payload: payload, TTL: machineKeyChangedTTL, Urgency: webpush.UrgencyNormal, Topic: topic}
 	}
 	ai, known := aiNames[n.Provider]
 	if !known {

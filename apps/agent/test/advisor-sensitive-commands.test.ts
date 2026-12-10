@@ -32,6 +32,11 @@ describe("commands around Advisor's key", () => {
     expect(sensitive("security find-generic-password -gw -l foo")).toBe(true);
   });
 
+  it("taking another machine's new key is sensitive; listing the machines is not", () => {
+    expect(sensitive("tunelo machines trust mac")).toBe(true);
+    expect(sensitive("tunelo machines --json")).toBe(false);
+  });
+
   it("ordinary commands stay ordinary", () => {
     expect(sensitive("tunelo status")).toBe(false);
     expect(sensitive("npm test -- advisor")).toBe(false);

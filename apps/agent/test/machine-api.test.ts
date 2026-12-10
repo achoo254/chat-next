@@ -96,9 +96,39 @@ describe("machine API", () => {
       trustedDevices: [{ key: toBase64Url(good), name: "phone", platform: "ios", createdAt: 1_731_400_000_000 }],
       inboxTriage: false,
       inboxTriageSince: 0,
+      siblingMachines: [],
     });
     expect(calls[0]?.auth).toBe("Bearer secret");
     expect((calls[0]?.body.connectedDeviceKeys as string[]).length).toBe(50);
+  });
+
+  test("the heartbeat says which user tunelo runs as, and reads the account's other machines", async () => {
+    const { heartbeat, notifyMachineKeyChanged } = await api();
+    const key = new Uint8Array(32).fill(6);
+    answer = () => ({
+      status: 200,
+      json: {
+        siblingMachines: [
+          { id: "12", name: "PC", os: "win32", publicKey: b64(key), tunnelUrl: "wss://m-1.tunnel.example", serviceUser: "dat" },
+          { id: 13, name: "number id", publicKey: b64(key) },
+          { id: "0", name: "no id", publicKey: b64(key) },
+          { id: "14", name: "short key", publicKey: b64(new Uint8Array(31)) },
+        ],
+      },
+    });
+    calls.length = 0;
+    const r = await heartbeat("secret", { tunnelUrl: "", agentVersion: "3.95.0", connectedDeviceKeys: [], serviceUser: "hoandat" });
+    expect(calls[0]?.body.serviceUser).toBe("hoandat");
+    expect(r.siblingMachines).toEqual([
+      { id: "12", name: "PC", os: "win32", key: toBase64Url(key), tunnelUrl: "wss://m-1.tunnel.example", serviceUser: "dat" },
+      { id: "13", name: "number id", os: "", key: toBase64Url(key), tunnelUrl: "", serviceUser: "" },
+    ]);
+    answer = () => ({ status: 200, json: {} });
+    calls.length = 0;
+    await notifyMachineKeyChanged("secret", "12");
+    expect(calls).toEqual([
+      { method: "NotifyNeedsInput", auth: "Bearer secret", body: { kind: "NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED", pendingCount: 1, sessionId: "", peerMachineId: "12" } },
+    ]);
   });
 
   test("a needs-you push names the waiting thread's AI, never its content", async () => {

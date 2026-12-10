@@ -764,6 +764,25 @@ func TestNotifyUserMachine(t *testing.T) {
 		}
 	}
 
+	// A machine key changed: both machines' names, kept a day, one topic per pair within 32 characters.
+	for _, c := range []struct{ locale, body string }{
+		{LocaleVI, "Mac mini không kết nối tới PC vì khoá máy đã đổi. Nếu bạn vừa cài lại máy đó, chạy tunelo machines trust"},
+		{LocaleEN, "Mac mini did not connect to PC: its machine key changed. If you just reinstalled it, run tunelo machines trust"},
+		{LocaleZhCN, "Mac mini 未连接到 PC：机器密钥已更改。如果你刚重装了该机器，请运行 tunelo machines trust"},
+	} {
+		changed := e.svc.machineNotification(MachineNotice{MachineID: 4200000000000000042, MachineName: "Mac mini", Kind: MachineKeyChanged,
+			Pending: 1, PeerID: 4200000000000000043, PeerName: "PC", At: time.UnixMilli(1000)}, c.locale)
+		var kp Payload
+		if err := json.Unmarshal(changed.Payload, &kp); err != nil {
+			t.Fatal(err)
+		}
+		wantKey := Payload{Kind: KindMachine, MachineID: 4200000000000000042, Title: appName, Body: c.body,
+			Tag: "machine-key:4200000000000000042-4200000000000000043", URL: "/machines/4200000000000000042", Timestamp: 1000}
+		if kp != wantKey || len(changed.Topic) > 32 || !strings.HasPrefix(changed.Topic, "machinekey") ||
+			changed.TTL != machineKeyChangedTTL || changed.Urgency != webpush.UrgencyNormal {
+			t.Fatalf("machine key push %s %+v %+v", c.locale, kp, changed)
+		}
+	}
 	off, err := New(e.Store.Pool(), e.Chat, e.presence, Config{TenantID: bottest.TenantID, AppName: appName,
 		SessionIdleTimeout: time.Hour, SessionMaxAge: time.Hour}, bottest.Quiet)
 	if err != nil {

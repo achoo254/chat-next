@@ -36,6 +36,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -381,7 +382,11 @@ func (s *Service) Heartbeat(ctx context.Context, req *connect.Request[appv1.Hear
 			return nil, invalid("connected_device_keys must be 32 bytes each")
 		}
 	}
-	devices, err := s.store.MachineHeartbeat(ctx, s.cfg.TenantID, machine.ID, tunnel, m.GetAgentVersion(), connected)
+	serviceUser := m.GetServiceUser()
+	if utf8.RuneCountInString(serviceUser) > store.MaxServiceUserLen || !utf8.ValidString(serviceUser) || strings.IndexFunc(serviceUser, unicode.IsControl) >= 0 {
+		return nil, invalid(fmt.Sprintf("service_user must be at most %d printable characters", store.MaxServiceUserLen))
+	}
+	devices, err := s.store.MachineHeartbeat(ctx, s.cfg.TenantID, machine.ID, tunnel, m.GetAgentVersion(), serviceUser, connected)
 	if errors.Is(err, store.ErrNotFound) {
 		// Revoked between authentication and the update.
 		return connect.NewResponse(&appv1.HeartbeatResponse{Revoked: true, MinAgentVersion: MinAgentVersion}), nil
@@ -398,6 +403,16 @@ func (s *Service) Heartbeat(ctx context.Context, req *connect.Request[appv1.Hear
 	for i, d := range devices {
 		trusted[i] = &appv1.TrustedDevice{PublicKey: d.PublicKey, Name: d.Name, Platform: d.Platform, CreatedAt: d.CreatedAt.Unix()}
 	}
+	// The other machines of the account (ADR 0048). A failed read fails the
+	// beat: the machine keeps the list it stored, never an empty one.
+	siblings, err := s.store.SiblingMachines(ctx, s.cfg.TenantID, machine.UserID, machine.ID)
+	if err != nil {
+		return nil, s.internal(ctx, req.Spec().Procedure, err)
+	}
+	listed := make([]*appv1.SiblingMachine, len(siblings))
+	for i, o := range siblings {
+		listed[i] = &appv1.SiblingMachine{Id: o.ID, Name: o.Name, Os: o.OS, PublicKey: o.PublicKey, TunnelUrl: o.TunnelURL, ServiceUser: o.ServiceUser}
+	}
 	// Whether this machine levels its owner's chats; a failed read only
 	// leaves it off until the next heartbeat.
 	inbox := false
@@ -413,7 +428,7 @@ func (s *Service) Heartbeat(ctx context.Context, req *connect.Request[appv1.Hear
 	}
 	return connect.NewResponse(&appv1.HeartbeatResponse{
 		TrustedDevices: trusted, MinAgentVersion: MinAgentVersion, TunnelRefused: refused, InboxTriage: inbox,
-		InboxTriageSince: inboxSince,
+		InboxTriageSince: inboxSince, SiblingMachines: listed,
 	}), nil
 }
 
@@ -452,8 +467,27 @@ func (s *Service) NotifyNeedsInput(ctx context.Context, req *connect.Request[app
 			MachineID: machine.ID, MachineName: machine.Name, Kind: push.MachineAdvisorAnswer, Pending: 1,
 		})
 		return connect.NewResponse(&appv1.NotifyNeedsInputResponse{}), nil
+	case appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED:
+		if m.GetPendingCount() != 1 || m.GetSessionId() != "" {
+			return nil, invalid("MACHINE_KEY_CHANGED takes pending_count 1 and no session_id")
+		}
+		// The other machine must be one of the owner's live machines: the
+		// push names it from the directory, never from what the machine says.
+		siblings, err := s.store.SiblingMachines(ctx, s.cfg.TenantID, machine.UserID, machine.ID)
+		if err != nil {
+			return nil, s.internal(ctx, req.Spec().Procedure, err)
+		}
+		i := slices.IndexFunc(siblings, func(o store.Machine) bool { return o.ID == m.GetPeerMachineId() })
+		if i < 0 {
+			return nil, invalid("peer_machine_id must be another live machine of the account")
+		}
+		s.notifyNow(machine.UserID, push.MachineNotice{
+			MachineID: machine.ID, MachineName: machine.Name, Kind: push.MachineKeyChanged, Pending: 1,
+			PeerID: siblings[i].ID, PeerName: siblings[i].Name,
+		})
+		return connect.NewResponse(&appv1.NotifyNeedsInputResponse{}), nil
 	default:
-		return nil, invalid("kind must be APPROVAL, QUESTION, USAGE_HINT or ADVISOR_ANSWER")
+		return nil, invalid("kind must be APPROVAL, QUESTION, USAGE_HINT, ADVISOR_ANSWER or MACHINE_KEY_CHANGED")
 	}
 	if m.GetPendingCount() < 1 || m.GetPendingCount() > maxPending {
 		return nil, invalid("pending_count must be 1 to 1000")
