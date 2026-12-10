@@ -129,7 +129,8 @@ func (s *Service) PutAIRule(ctx context.Context, v Viewer, p AIRulePut, opID str
 				return AIRule{}, ErrRuleChanged
 			}
 		} else {
-			if p.BaseVersion != cur.Version && !(p.BaseVersion == 0 && cur.Deleted) {
+			// A machine that never saw a removed rule may add it again.
+			if p.BaseVersion != cur.Version && (p.BaseVersion != 0 || !cur.Deleted) {
 				return AIRule{}, ErrRuleChanged
 			}
 			if p.Delete && cur.Deleted {
