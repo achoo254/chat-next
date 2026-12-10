@@ -1,6 +1,6 @@
 # ADR 0038: Quyền của AI trong phiên chat, đặt và áp dụng trên máy của chủ
 
-Trạng thái: **đã chấp nhận** (04/12/2026). Phần máy và giao diện đã lên prod từ tunelo 3.75.0; review bảo mật độc lập sau đó tìm ra các lỗi đã sửa trong 3.76.0, nên bản này mới là bản nên dùng. Nghiệm thu trên máy thật còn mở. Bổ sung cho
+Trạng thái: **đã chấp nhận** (04/12/2026). Phần máy và giao diện đã lên prod từ tunelo 3.75.0; review bảo mật độc lập sau đó tìm ra các lỗi đã sửa trong 3.76.0, nên bản này mới là bản nên dùng. Đã nghiệm thu trên Mac, PC và điện thoại (10/12/2026). Bổ sung cho
 [ADR 0032](./0032-reply-assistant-contact-profiles.md).
 
 ## Bối cảnh
