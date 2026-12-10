@@ -335,6 +335,8 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"CaptureList":           "read",
 		"SetTopicArt":           "the crystal of the owner's own topic branch; nobody's access changes",
 		"ListTopicArt":          "read",
+		"ListAIRules":           "read",
+		"PutAIRule":             "the owner's own AI rule files, never a document; nobody's access changes",
 		"CreatedForAI":          "read",
 		"EditedForAI":           "read",
 		"EditForAI":             "refuses a shared document (ErrShared), so it edits only what nobody else reads",

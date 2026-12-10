@@ -48,7 +48,9 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // it reads nothing back. CaptureUpdate, CaptureTrash and CaptureClassify
 // change only documents AI may read (and, but for a classification, not
 // shared), CaptureList lists only those, and SetTopicArt keeps the crystal of
-// a topic branch, never content.
+// a topic branch, never content. ListAIRules and PutAIRule read and keep the
+// owner's own AI rule files for the owner's machines (ADR 0047), never a
+// document.
 // ArchNotes (the web's list of them) is not here: it
 // reads documents without the hidden-from-AI rule and no AI path calls it.
 var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices",
@@ -58,7 +60,7 @@ var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice",
 	"AddIntel", "ListIntel", "GetIntel", "IntelSourcesForReader", "ReportIntelSources", "ImportIntelSources",
 	"ArchSourcesForReader", "ReportArchSources", "AddArchCandidates", "DecideArchSource", "AddArchItems", "CheckArchReader",
 	"ArchItemsToTranslate", "TranslateArchItems", "ArchItemsRecent", "SaveArchNotes", "ArchNotesCurrent", "Capture",
-	"CaptureUpdate", "CaptureTrash", "CaptureClassify", "CaptureList", "SetTopicArt"}
+	"CaptureUpdate", "CaptureTrash", "CaptureClassify", "CaptureList", "SetTopicArt", "ListAIRules", "PutAIRule"}
 
 // No package on a path to AI reads the knowledge base around the hidden
 // from AI rule: it either does not use package kb, or calls only aiReads.
