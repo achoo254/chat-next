@@ -1,6 +1,6 @@
 ---
 title: "Phase 5: Sao lưu, deploy, ADR và docs"
-status: todo
+status: done
 priority: P1
 effort: "S"
 dependencies: [4]
@@ -38,3 +38,12 @@ Ghi quyết định bằng ADR mới, cập nhật docs, sao lưu các bảng s�
 
 - Web/server: deploy lại bản trước bằng script deploy.
 - Bảng đã xoá: restore từ bản `pg_dump` (thao tác tay trên prod, phải hỏi chủ sở hữu trước).
+
+## Kết quả (10/12/2026)
+
+- Sao lưu trước khi deploy: bản toàn DB `chat-20261210-084258.dump` và bản riêng 7 bảng cùng `advisor_profiles`, `chat_ai_settings` là `reply-analysis-retired-20261210-084309.dump` (kiểm `pg_restore --list` đủ 9 bảng dữ liệu). Số dòng bỏ đi: 101 bản phân tích, 70 lượt chạy, 43 việc còn mở, 12 vai đoán, 5 kết quả nháp; không ai đổi trần, không chat nào có cách chạy hay model riêng.
+- Migration `0117_drop_reply_analysis.sql` chạy khi deploy `2cb96f0b`: DB ở version 117, 7 bảng đã mất, 53 hồ sơ Danh bạ còn nguyên, `healthz` 200, không có log lỗi.
+- Script cài ghim tunelo 3.94.0 (lần chạy phát hành đầu đỏ vì test term-host chập chờn, chạy lại thì xanh).
+- Kiểm trên site: chat Telegram có panel AI, xin nháp ra thẻ «Nháp trả lời»; «Đưa vào ô soạn tin» điền chữ mà không gửi; hồ sơ Danh bạ mở bình thường, không còn mục việc còn mở; không còn thẻ phân tích; console không có lỗi.
+- CI của `2cb96f0b` đỏ chỉ ở lint staticcheck `QF1001` trong `server/internal/kb/ai_rules.go`, tệp của việc đồng bộ luật AI làm song song; mọi test xanh.
+- Location nginx của `PutChatAnalysis` vẫn còn, vô hại; bỏ ở lần đổi conf nginx kế tiếp.

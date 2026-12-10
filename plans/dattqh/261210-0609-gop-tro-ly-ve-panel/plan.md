@@ -1,7 +1,7 @@
 ---
 title: "Gộp trợ lý trả lời về panel AI"
 description: "Soạn nháp trả lời chỉ còn ở panel AI qua tool; gỡ thẻ tự phân tích, việc còn mở, nhắc nhở, mẫu giọng, gợi ý vai trò và chip phụ"
-status: in-progress
+status: completed
 priority: P1
 effort: "L"
 tags: [chat-next, ai-panel, reply-assistant, cleanup]
@@ -42,7 +42,7 @@ Observatory, metric, intel; cách gửi tin có thẻ duyệt (`chat_send_messag
 | 2 | [Panel gọn: thẻ nháp, bỏ chip](./phase-02-panel-gon-chip.md) | Done (deploy 10/12) | 1 |
 | 3 | [Gỡ thẻ phân tích trên web](./phase-03-go-the-tren-web.md) | Done (deploy 10/12) | 2 |
 | 4 | [Gỡ phân tích ở agent, server, proto, DB](./phase-04-go-phan-tich-agent-server.md) | Done (tunelo 3.94.0; migration xoá bảng dời sang phase 5, sau sao lưu) | 3 |
-| 5 | [Sao lưu, deploy, ADR và docs](./phase-05-sao-luu-deploy-docs.md) | Pending | 4 |
+| 5 | [Sao lưu, deploy, ADR và docs](./phase-05-sao-luu-deploy-docs.md) | Done (deploy 10/12, migration 0117) | 4 |
 
 Phase 1–2 tự đứng được: đã sửa lỗi nháp ảo ngay cả khi phase 3–5 chưa làm. Có thể deploy sau phase 2 rồi mới gỡ.
 
