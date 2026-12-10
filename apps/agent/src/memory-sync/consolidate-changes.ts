@@ -25,15 +25,15 @@ const changeSchema = z.object({
 	topic_id: id,
 	topic: z.string().min(1),
 	version,
-	lines: z.array(z.number().int().positive()).max(50).optional(),
-	before: z.array(z.string()).max(50).optional(),
+	lines: z.array(z.number().int().positive()).max(10).optional(),
+	before: z.array(z.string()).max(10).optional(),
 	after: z.string().optional(),
 	source_topic_id: id.optional(),
 	source_topic: z.string().optional(),
 	source_version: version.optional(),
 	scope: z.object({ repo: z.string().optional(), machine: z.string().optional() }).optional(),
 	reason: z.string().trim().min(1).max(300),
-	evidence: z.array(lineRef).max(10).optional(),
+	evidence: z.array(lineRef).max(5).optional(),
 });
 
 export type ReviewChange = z.infer<typeof changeSchema>;
@@ -57,6 +57,11 @@ export function jsonOf(text: string): unknown {
 }
 
 const LEADING_DATE = /^\s*\d{4}-\d{2}-\d{2}\s*:/;
+/** The date a memory line starts with ("" for none), as the server reads it (kb/memory_review.go lineDate). */
+const LINE_DATE = /^\s*[-*]\s+(\d{4}-\d{2}-\d{2}):/;
+const dateOf = (text: string): string => LINE_DATE.exec(text)?.[1] ?? "";
+/** One line with single spaces and no invisible characters: the server writes `after` as sent or refuses it. */
+const oneLine = (text: string): boolean => text === text.split(/\s+/).filter(Boolean).join(" ") && !/\p{Cf}/u.test(text);
 
 function citesAsRead(topic: SyncTopic, line: number, text: string): boolean {
 	return topic.lines.some((l) => l.line === line && l.text === text);
@@ -88,11 +93,19 @@ function changeOk(c: ReviewChange, topics: ReadonlyMap<string, SyncTopic>): bool
 	if (counts) {
 		if (!counts(lines.length) || before.length !== lines.length || new Set(lines).size !== lines.length) return false;
 		if (!lines.every((n, i) => citesAsRead(t, n, before[i] ?? ""))) return false;
+		// A line is not evidence for a change of itself.
+		if ((c.evidence ?? []).some((e) => e.topic_id === t.id && lines.includes(e.line))) return false;
 	} else if (lines.length > 0 || before.length > 0) return false;
 	if (c.kind === "rewrite_line" || c.kind === "merge_lines") {
-		const after = c.after?.trim() ?? "";
-		if (after === "" || /[\r\n]/.test(after) || LEADING_DATE.test(after) || Array.from(after).length > MAX_FACT_CHARS) return false;
-	} else if (c.after !== undefined && c.after !== "") return false;
+		const after = c.after ?? "";
+		if (after === "" || !oneLine(after) || LEADING_DATE.test(after) || Array.from(after).length > MAX_FACT_CHARS) return false;
+	} else if (c.after !== undefined && c.after.trim() !== "") return false;
+	// Outdated only by a later dated line.
+	if (c.kind === "mark_outdated") {
+		const date = dateOf(before[0] ?? "");
+		const later = (c.evidence ?? []).reduce((m, e) => (dateOf(e.text) > m ? dateOf(e.text) : m), "");
+		if (date === "" || later <= date) return false;
+	}
 	if ((c.kind === "remove_line" || c.kind === "mark_outdated") && (c.evidence ?? []).length === 0) return false;
 	if (c.kind === "merge_topics") {
 		const s = c.source_topic_id === undefined ? undefined : topics.get(c.source_topic_id);
@@ -134,9 +147,58 @@ export function topicsOf(c: ReviewChange): string[] {
 	return [c.topic_id, ...(c.source_topic_id ? [c.source_topic_id] : []), ...(c.evidence ?? []).map((e) => e.topic_id)];
 }
 
-/** Batches the server takes: at most `max` changes each, and a topic in one batch only (a batch applied moves its topics' versions on). */
+/** What one batch already does, to keep out a change the server would refuse the whole batch for. */
+interface BatchUse {
+	/** `topic:line` changed by a change of the batch. */
+	changed: Set<string>;
+	/** `topic:line` removed by the batch. */
+	removed: Set<string>;
+	/** `topic:line` cited as evidence. */
+	cited: Set<string>;
+	/** Topics merged (either side) or given a scope. */
+	reshaped: Set<string>;
+}
+
+const at = (topic: string, line: number) => `${topic}:${line}`;
+
+/** The lines a change removes: every line of remove_line, all but the first of merge_lines. */
+function removedBy(c: ReviewChange): number[] {
+	const lines = c.lines ?? [];
+	if (c.kind === "remove_line") return lines;
+	if (c.kind === "merge_lines") return lines.filter((n) => n !== Math.min(...lines));
+	return [];
+}
+
+/** The change fits a batch that already does `use`: no line changed twice, no cited line removed, a topic merged or scoped once. */
+function fits(c: ReviewChange, use: BatchUse): boolean {
+	if ((c.lines ?? []).some((n) => use.changed.has(at(c.topic_id, n)))) return false;
+	if ((c.evidence ?? []).some((e) => use.removed.has(at(e.topic_id, e.line)))) return false;
+	if (removedBy(c).some((n) => use.cited.has(at(c.topic_id, n)))) return false;
+	if (c.kind === "merge_topics" || c.kind === "set_scope") {
+		if ([c.topic_id, c.source_topic_id].some((id) => id !== undefined && use.reshaped.has(id))) return false;
+	}
+	return true;
+}
+
+function record(c: ReviewChange, use: BatchUse): void {
+	for (const n of c.lines ?? []) use.changed.add(at(c.topic_id, n));
+	for (const n of removedBy(c)) use.removed.add(at(c.topic_id, n));
+	for (const e of c.evidence ?? []) use.cited.add(at(e.topic_id, e.line));
+	if (c.kind === "merge_topics" || c.kind === "set_scope") {
+		use.reshaped.add(c.topic_id);
+		if (c.source_topic_id !== undefined) use.reshaped.add(c.source_topic_id);
+	}
+}
+
+/**
+ * Batches the server takes: at most `max` changes each, a topic in one batch
+ * only (a batch applied moves its topics' versions on), and nothing in a
+ * batch the server refuses the whole batch for. A change that does not fit
+ * waits for the next round, when the memory is read again.
+ */
 export function batchesOf(changes: readonly ReviewChange[], max = 20): ReviewChange[][] {
 	const batches: ReviewChange[][] = [];
+	const uses: BatchUse[] = [];
 	/** The batch each topic went into. */
 	const taken = new Map<string, number>();
 	for (const c of changes) {
@@ -145,16 +207,24 @@ export function batchesOf(changes: readonly ReviewChange[], max = 20): ReviewCha
 		// A change joining two batches waits for the next round, when the memory is read again.
 		if (owners.size > 1) continue;
 		let index = owners.size === 1 ? ([...owners][0] ?? -1) : batches.findIndex((b) => b.length < max);
-		if (index < 0) index = batches.push([]) - 1;
+		if (index < 0) {
+			index = batches.push([]) - 1;
+			uses.push({ changed: new Set(), removed: new Set(), cited: new Set(), reshaped: new Set() });
+		}
 		const batch = batches[index];
-		if (!batch || batch.length >= max) continue;
+		const use = uses[index];
+		if (!batch || !use || batch.length >= max || !fits(c, use)) continue;
 		batch.push(c);
+		record(c, use);
 		for (const t of touched) taken.set(t, index);
 	}
 	return batches.filter((b) => b.length > 0);
 }
 
 const DESTRUCTIVE = new Set<ReviewChange["kind"]>(["remove_line", "rewrite_line", "merge_lines", "merge_topics"]);
+
+/** The change rewrites or removes what was there. */
+export const isDestructive = (c: ReviewChange): boolean => DESTRUCTIVE.has(c.kind);
 
 /** The changes within `budget` destructive ones (the rest dropped and counted); the others always pass. */
 export function withinBudget(changes: readonly ReviewChange[], budget: number): { kept: ReviewChange[]; over: number; destructive: number } {

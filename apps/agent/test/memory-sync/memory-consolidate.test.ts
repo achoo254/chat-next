@@ -71,6 +71,45 @@ describe("the tidy-up", () => {
 		moved.fail.memory_apply = "kb_memory_changed: the memory changed since it was read";
 		const stopped = await consolidate([DUP], async () => JSON.stringify({ changes: [removeDup] }), moved.call, () => undefined, opts);
 		expect(stopped).toMatchObject({ applied: 0, changed: true });
+
+		const refused = fakeKb();
+		refused.fail.memory_apply = "kb_invalid: change 1: something the server refuses";
+		const lines: string[] = [];
+		const goesOn = await consolidate([DUP], async () => JSON.stringify({ changes: [removeDup] }), refused.call, (l) => lines.push(l), opts);
+		expect(goesOn).toMatchObject({ applied: 0, refused: 1, changed: false, destructive: 0 });
+		expect(lines.join("\n")).toContain("refused a batch");
+	});
+});
+
+describe("what the server refuses a whole batch for is kept out", () => {
+	const DATED = topic("t3", "Máy", ["- 2026-12-01: Dùng Node 22.", "- 2026-12-05: Dùng Node 24.", "- 2026-12-06: Dùng pnpm 10."]);
+	const ref = (line: number) => ({ topic_id: "t3", version: 1, line, text: DATED.lines[line - 1]?.text ?? "" });
+	const base = { topic_id: "t3", topic: "Máy", version: 1, reason: "r" };
+
+	test("a change on its own: evidence of itself, an outdated line without later evidence, an after with double spaces, too many lines cited", () => {
+		const outdated = { ...base, kind: "mark_outdated", lines: [1], before: [DATED.lines[0]?.text], evidence: [ref(2)] };
+		const answer = JSON.stringify({
+			changes: [
+				outdated,
+				{ ...outdated, lines: [2], before: [DATED.lines[1]?.text], evidence: [ref(1)] },
+				{ ...base, kind: "remove_line", lines: [1], before: [DATED.lines[0]?.text], evidence: [ref(1)] },
+				{ ...base, kind: "rewrite_line", lines: [3], before: [DATED.lines[2]?.text], after: "Dùng  pnpm 10." },
+				{ ...outdated, evidence: [ref(2), ref(2), ref(2), ref(3), ref(3), ref(3)] },
+			],
+		});
+		const { changes, dropped } = changesOf(answer, [DATED]);
+		expect(changes).toEqual([outdated]);
+		expect(dropped).toBe(4);
+	});
+
+	test("in one batch: a line changed twice, a cited line removed, a topic merged twice", () => {
+		const removeOne = { ...base, kind: "remove_line", lines: [1], before: [DATED.lines[0]?.text], evidence: [ref(2)] } as ReviewChange;
+		const rewriteOne = { ...base, kind: "rewrite_line", lines: [1], before: [DATED.lines[0]?.text], after: "x" } as ReviewChange;
+		const removeCited = { ...base, kind: "remove_line", lines: [2], before: [DATED.lines[1]?.text], evidence: [ref(3)] } as ReviewChange;
+		const merge = (source: string): ReviewChange => ({ kind: "merge_topics", topic_id: "t3", topic: "Máy", version: 1, source_topic_id: source, source_topic: "x", source_version: 1, reason: "r" });
+		const scope: ReviewChange = { kind: "set_scope", topic_id: "t3", topic: "Máy", version: 1, scope: { machine: "pc" }, reason: "r" };
+		const batches = batchesOf([removeOne, rewriteOne, removeCited, merge("t4"), scope]);
+		expect(batches).toEqual([[removeOne, merge("t4")]]);
 	});
 });
 

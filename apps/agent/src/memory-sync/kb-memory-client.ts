@@ -83,6 +83,9 @@ export class CallFailed extends Error {}
 /** One fact refused by the server for itself: the file stays, the round goes on. */
 export class FactRefused extends Error {}
 
+/** One batch of the tidy-up refused by the server for what it holds: that batch is left, the others go on. */
+export class BatchRefused extends Error {}
+
 const SCHEMA_ERROR = /additional propert|unknown (?:field|tool|propert)|unexpected (?:field|propert)|tool .*not found|no such tool/i;
 /** The server's own refusals of one fact (rpc/kb_service.go kbErrorCodes, chatmcp invalid_arguments). */
 const FACT_REFUSALS = new Set(["kb_invalid", "kb_topic_unavailable", "kb_shared", "kb_secret_detected", "kb_sensitive_off", "kb_never_remembered", "kb_memory_remember_only", "kb_too_large", "kb_op_reused", "invalid_arguments"]);
@@ -108,6 +111,7 @@ export function valueOf(tool: KbMemoryTool, result: CallToolResult): unknown {
 	if (code === "kb_memory_changed") throw new MemoryChanged(code);
 	if (code === undefined && SCHEMA_ERROR.test(answer.error)) throw new SyncStopped("old_server");
 	if (tool === "remember" && code !== undefined && FACT_REFUSALS.has(code)) throw new FactRefused(code);
+	if (tool === "memory_apply" && code !== undefined && FACT_REFUSALS.has(code)) throw new BatchRefused(code);
 	throw new CallFailed(`${tool}: ${code ?? "failed"}`);
 }
 

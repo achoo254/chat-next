@@ -11,8 +11,8 @@
  * service gives; the lease is renewed before each question after the first,
  * and a lost lease, a topic changed since it was read or a stop ends it.
  */
-import { batchesOf, changesOf, withinBudget } from "./consolidate-changes.ts";
-import { applyChanges, type KbMemoryCall, MemoryChanged, type SyncTopic } from "./kb-memory-client.ts";
+import { batchesOf, changesOf, isDestructive, withinBudget } from "./consolidate-changes.ts";
+import { applyChanges, BatchRefused, type KbMemoryCall, MemoryChanged, type SyncTopic } from "./kb-memory-client.ts";
 
 /** Asks the machine's AI one question (no tool, no memory); the answer's text. */
 export type ConsolidateAsk = (prompt: string, signal?: AbortSignal) => Promise<string>;
@@ -98,10 +98,12 @@ export interface ConsolidateResult {
 	leaseLost: boolean;
 	/** Questions the AI gave no answer to. */
 	failed: number;
+	/** Batches the server refused for what they held, left for another round. */
+	refused: number;
 }
 
 export async function consolidate(topics: readonly SyncTopic[], ask: ConsolidateAsk, call: KbMemoryCall, log: (line: string) => void, opts: ConsolidateOptions): Promise<ConsolidateResult> {
-	const result: ConsolidateResult = { applied: 0, destructive: 0, dropped: 0, overLimit: 0, changed: false, leaseLost: false, failed: 0 };
+	const result: ConsolidateResult = { applied: 0, destructive: 0, dropped: 0, overLimit: 0, changed: false, leaseLost: false, failed: 0, refused: 0 };
 	const eligible = topics.filter((t) => t.chatId === null && t.linesLeftOut === 0 && t.lines.length > 0);
 	for (const [i, group] of groupsOf(eligible).entries()) {
 		if (opts.signal?.aborted) break;
@@ -118,20 +120,25 @@ export async function consolidate(topics: readonly SyncTopic[], ask: Consolidate
 			continue;
 		}
 		const { changes, dropped } = changesOf(answer, group);
-		const { kept, over, destructive } = withinBudget(changes, opts.budget - result.destructive);
+		const { kept, over } = withinBudget(changes, opts.budget - result.destructive);
 		result.dropped += dropped;
 		result.overLimit += over;
 		for (const batch of batchesOf(kept)) {
 			try {
 				await applyChanges(call, batch);
 			} catch (err) {
+				if (err instanceof BatchRefused) {
+					result.refused++;
+					log(`memory sync: the server refused a batch of ${batch.length} tidy-up changes (${err.message}); the rest go on`);
+					continue;
+				}
 				if (!(err instanceof MemoryChanged)) throw err;
 				result.changed = true;
 				return result;
 			}
 			result.applied += batch.length;
+			result.destructive += batch.filter(isDestructive).length;
 		}
-		result.destructive += destructive;
 	}
 	if (result.overLimit > 0) log(`memory sync: ${result.overLimit} destructive changes past the budget were left`);
 	return result;
