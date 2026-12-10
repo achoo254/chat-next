@@ -1,8 +1,9 @@
 // `tunelo machines`: the account's other machines this machine may link to
 // (ADR 0048), as the last heartbeat listed them.
-// - `machines [--json]` lists them: name, OS, the user `ssh` logs in as,
-//   whether the machine is online, and whether its key is the one seen
-//   before;
+// - `machines [--json]` lists them: name, OS, the `ssh <host>.tunelo` name
+//   and the user it logs in as, whether the machine is online, and whether
+//   its key is the one seen before; and whether this machine lets them SSH
+//   in;
 // - `machines trust <machine>` takes the key the account lists now for a
 //   machine whose key changed (a reinstall), after asking the person at the
 //   terminal. Only a person at a terminal may run it: an AI client's shell
@@ -16,6 +17,9 @@ import { join } from "node:path";
 import type { Command } from "commander";
 import { z } from "zod";
 import { ConfigStore, type SiblingMachine, deviceLabel } from "../config.ts";
+import { MACHINE_SSH_FILE } from "../machine-peer/pipe-host.ts";
+import { sshHostNames } from "../machine-peer/ssh-config.ts";
+import { OnOffSetting } from "../on-off-setting.ts";
 import { AuditLog } from "../safety/audit-log.ts";
 import type { Terminal } from "./mcp-local-writes.ts";
 
@@ -57,25 +61,29 @@ export type MachinesDeps = {
 /** `tunelo machines [--json]`. */
 export async function machinesListCommand(deps: MachinesDeps, json: boolean): Promise<number> {
   const config = new ConfigStore(deps.dir);
+  const hosts = new Map(sshHostNames(config.siblingMachines()).map((h) => [h.machine.id, `${h.host}.tunelo`]));
   const list = config.siblingMachines().map((m) => ({
     id: m.id,
     name: m.name,
     os: m.os,
+    ssh: hosts.get(m.id) ?? "",
     sshUser: m.serviceUser,
     online: m.tunnelUrl !== "",
     key: config.machineKeyState(m),
   }));
+  const machineSsh = new OnOffSetting(deps.dir, MACHINE_SSH_FILE).enabled();
   if (json) {
-    deps.term.print(JSON.stringify({ machines: list }, null, 2));
+    deps.term.print(JSON.stringify({ machineSsh, machines: list }, null, 2));
     return 0;
   }
+  deps.term.print(`SSH into this machine from the others: ${machineSsh ? "on" : "off"} (\`tunelo config machine-ssh\`).`);
   if (list.length === 0) {
     deps.term.print("No other machine of the account is listed yet (the list comes with each heartbeat to Chat).");
     return 0;
   }
   const keyText: Record<ReturnType<ConfigStore["machineKeyState"]>, string> = { new: "not linked yet", known: "key as before", changed: "KEY CHANGED: `tunelo machines trust` if you reinstalled it" };
   for (const m of list) {
-    deps.term.print(`${m.name}  ${m.os || "?"}  ssh user ${m.sshUser || "?"}  ${m.online ? "online" : "offline"}  ${keyText[m.key]}`);
+    deps.term.print(`${m.name}  ${m.os || "?"}  ssh ${m.ssh} as ${m.sshUser || "?"}  ${m.online ? "online" : "offline"}  ${keyText[m.key]}`);
   }
   return 0;
 }

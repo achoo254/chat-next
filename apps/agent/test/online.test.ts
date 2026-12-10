@@ -126,6 +126,7 @@ function fakeMachine(config: ConfigStore): FakeMachine {
     setNotifyUsage: () => undefined,
     setNotifyAdvisor: () => undefined,
     setNotifyMachineKeyChanged: () => undefined,
+    setNotifyMachineSsh: () => undefined,
     // No Advisor key: the timed triage and searches by meaning stay idle while a test moves the clock.
     advisorKeys: { status: () => ({ keySet: false }), key: async () => undefined },
     siblings: [] as SiblingMachine[][],

@@ -17,7 +17,9 @@
 //   its usage screen (/ai/<id>/usage). A machine that refused a link to
 //   another machine of the account whose key changed (ADR 0048) says so
 //   apart, one per pair (tag "machine-key:<id>-<other id>"), naming both
-//   machines only, and opens the machine (/ai/<id>).
+//   machines only, and opens the machine (/ai/<id>); so does another
+//   machine of the account opening SSH into it (tag "machine-ssh:<id>-<other
+//   id>").
 // - a new device of the account (payload kind "account_device_added", tag
 //   "account-device:<id>", one per device key): names the device and its
 //   platform; a click opens the machines settings with the account's
@@ -202,8 +204,8 @@ export function parseMachinePayload(raw: unknown): MachinePushPayload | null {
 	if (typeof machineId !== "number" || !Number.isSafeInteger(machineId) || machineId <= 0) return null;
 	if (typeof title !== "string" || typeof body !== "string") return null;
 	const usage = tag === `machine-usage:${machineId}`;
-	// The machine refused a link to another machine of the account whose key changed (ADR 0048): opens the machine.
-	const keyChanged = typeof tag === "string" && new RegExp(`^machine-key:${machineId}-[1-9][0-9]{0,18}$`).test(tag);
+	// Between two machines of the account (ADR 0048): a link refused because a key changed, or SSH opened; opens the machine.
+	const keyChanged = typeof tag === "string" && new RegExp(`^machine-(key|ssh):${machineId}-[1-9][0-9]{0,18}$`).test(tag);
 	if (tag !== `machine:${machineId}` && !usage && !keyChanged) return null;
 	const session = tag === `machine:${machineId}` && typeof sessionId === "string" && SESSION_ID.test(sessionId) ? sessionId : "";
 	const path = usage ? `/ai/${machineId}/usage` : session === "" ? `/ai/${machineId}` : `/ai/${machineId}/s/${session}`;

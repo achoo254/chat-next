@@ -51,7 +51,9 @@ Hai việc người dùng cần đều dựa trên kênh này:
 - Đường truyền làm hai bước. **Relay:** byte đi trong kênh E2E qua relay. **Đi thẳng:** `tunelo-term-host` có thêm loại kênh "ống TCP
   tới `127.0.0.1:22`", máy gọi làm bên offerer WebRTC (đưa phần offerer ở `apps/term-host/src/client.rs` thành mã chạy thật). Tín hiệu SDP
   và vân tay DTLS đi qua kênh E2E máy ⟷ máy như terminal từ xa. Không đi thẳng được thì rơi về relay.
-- Nhật ký ghi mọi lần mở và đóng kết nối bằng hành động `terminal` sẵn có, kèm tên máy nguồn. Push gửi ngay ở kết nối đầu tiên, sau đó
+- Nhật ký ghi mọi lần mở và đóng kết nối bằng hành động riêng `machine_ssh`, kèm tên máy nguồn, số byte hai chiều và thời lượng;
+  bật/tắt công tắc ghi `machine_ssh_switch`. (Bản đầu của ADR định dùng lại `terminal`, nhưng `terminal` không có nhãn và không hiện
+  chi tiết trên web.) Push gửi ngay ở kết nối đầu tiên, sau đó
   gộp tối đa một push cho mỗi máy nguồn trong 10 phút ("Máy A đang SSH vào máy B, n kết nối").
 - Máy chưa có `sshd` (thường là Windows): `tunelo connect` báo lỗi rõ và in lệnh bật OpenSSH Server, không tự chạy lệnh đó. Trong lúc
   chưa bật, dùng `tunelo term <máy>`: client thứ hai của giao thức terminal (quyết định M của terminal từ xa), chỉ có shell, không có

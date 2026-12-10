@@ -1,0 +1,190 @@
+// The machine's side of pipes another machine of the account opens into it
+// (ADR 0048): only to 127.0.0.1:22, only while the owner lets other
+// machines in (`tunelo config machine-ssh on`, off by default). Turning it
+// off closes every open pipe at once. Each pipe opened and closed goes to
+// the consent log with the machine that opened it, and the owner hears of
+// it by push: the first at once, then one count per machine every 10
+// minutes (push-coalescer.ts).
+import { type Socket, connect as netConnect } from "node:net";
+import { ErrorReason } from "@achoo254/chat-proto/remote/remote";
+import type { AuditLog } from "../safety/audit-log.ts";
+import type { FrameBody } from "./dialer.ts";
+import { PipeEnd, type PipeStats } from "./pipe.ts";
+
+/** The switch file (on-off-setting.ts): whether the account's other machines may SSH in. */
+export const MACHINE_SSH_FILE = "machine-ssh.json";
+/** The only port another machine may open a pipe to. */
+export const SSH_PORT = 22;
+const CONNECT_TIMEOUT_MS = 5_000;
+
+/** How to turn the SSH server on, for the machine's system; tunelo never runs it. */
+export function sshdHint(platform: NodeJS.Platform): string {
+  if (platform === "win32") {
+    return "Nothing listens on port 22 of this machine. Turn on OpenSSH Server in an administrator PowerShell: Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; Start-Service sshd; Set-Service sshd -StartupType Automatic. Until then, `tunelo term` opens its shell.";
+  }
+  if (platform === "darwin") return "Nothing listens on port 22 of this machine. Turn on Remote Login in System Settings > General > Sharing.";
+  return "Nothing listens on port 22 of this machine. Install and start an SSH server (openssh-server).";
+}
+
+export type PipeHostOptions = {
+  /** Whether other machines may open SSH pipes now (`machine-ssh.json`). */
+  enabled: () => boolean;
+  audit: AuditLog;
+  platform?: NodeJS.Platform;
+  /** Opens the local socket; tests point it elsewhere. */
+  connect?: (port: number) => Promise<Socket>;
+  /** A pipe opened from the machine with that id, for the push. */
+  onOpened?: (machineId: string) => void;
+  log?: (line: string) => void;
+};
+
+/** Who opened pipes on a link: the label the consent log shows, and the machine's id. */
+export type PipeSource = { label: string; machineId: string | undefined };
+
+export class PipeHost {
+  private readonly links = new Set<PipeHostLink>();
+
+  constructor(private readonly opts: PipeHostOptions) {}
+
+  /** The pipes of one link from another machine; `send` sends a frame on it. */
+  link(source: PipeSource, send: (id: string, body: FrameBody) => void): PipeHostLink {
+    const l = new PipeHostLink(this.opts, source, send, () => this.links.delete(l));
+    this.links.add(l);
+    return l;
+  }
+
+  /** How many pipes are open now. */
+  get openCount(): number {
+    let n = 0;
+    for (const l of this.links) n += l.openCount;
+    return n;
+  }
+
+  /** Closes every pipe (the owner turned machine-ssh off). */
+  closeAll(reason: string): void {
+    for (const l of this.links) l.closeAll(reason);
+  }
+}
+
+export class PipeHostLink {
+  private readonly pipes = new Map<number, PipeEnd>();
+  private readonly opening = new Set<number>();
+  private gone = false;
+
+  constructor(
+    private readonly opts: PipeHostOptions,
+    private readonly source: PipeSource,
+    private readonly send: (id: string, body: FrameBody) => void,
+    private readonly onGone: () => void,
+  ) {}
+
+  get openCount(): number {
+    return this.pipes.size;
+  }
+
+  /** Handles a pipe frame of the link; false when the frame is not one. */
+  frame(id: string, body: FrameBody): boolean {
+    switch (body.case) {
+      case "machinePipeOpen":
+        void this.open(id, body.value.pipe ?? 0, body.value.port ?? 0);
+        return true;
+      case "machinePipeData": {
+        const pipe = this.pipes.get(body.value.pipe ?? 0);
+        if (pipe) pipe.data(body.value.data ?? new Uint8Array(0), body.value.eof === true);
+        else this.send("", { case: "machinePipeClose", value: { pipe: body.value.pipe ?? 0, reason: "closed" } });
+        return true;
+      }
+      case "machinePipeAck":
+        this.pipes.get(body.value.pipe ?? 0)?.ack(body.value.bytes ?? 0);
+        return true;
+      case "machinePipeClose":
+        this.pipes.get(body.value.pipe ?? 0)?.remoteClosed();
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  closeAll(reason: string): void {
+    for (const p of [...this.pipes.values()]) p.close(reason);
+  }
+
+  /** The link closed: its pipes go without a word (nobody hears it). */
+  linkClosed(): void {
+    this.gone = true;
+    for (const p of [...this.pipes.values()]) p.drop("link_closed");
+    this.onGone();
+  }
+
+  private async open(id: string, pipe: number, port: number): Promise<void> {
+    const refuse = (message: string, reason: ErrorReason) => this.send(id, { case: "error", value: { message, reason } });
+    if (port !== SSH_PORT) return refuse("another machine of the account may open only port 22", ErrorReason.UNSUPPORTED_REQUEST);
+    if (pipe === 0 || this.pipes.has(pipe) || this.opening.has(pipe)) return refuse("that pipe number is in use", ErrorReason.UNSUPPORTED_REQUEST);
+    if (!this.opts.enabled()) {
+      return refuse("this machine does not let the account's other machines in over SSH: run `tunelo config machine-ssh on` on it, in a terminal", ErrorReason.MACHINE_SSH_OFF);
+    }
+    this.opening.add(pipe);
+    let socket: Socket;
+    try {
+      socket = await (this.opts.connect ?? connectLocal)(port);
+    } catch {
+      this.opening.delete(pipe);
+      return refuse(sshdHint(this.opts.platform ?? process.platform), ErrorReason.SSHD_MISSING);
+    }
+    this.opening.delete(pipe);
+    // The link closed, or the owner turned the switch off, while the socket opened.
+    if (this.gone || !this.opts.enabled()) {
+      socket.destroy();
+      if (!this.gone) refuse("this machine does not let the account's other machines in over SSH", ErrorReason.MACHINE_SSH_OFF);
+      return;
+    }
+    const end = new PipeEnd(
+      pipe,
+      socket,
+      {
+        data: (p, data, eof) => this.send("", { case: "machinePipeData", value: { pipe: p, data, eof } }),
+        ack: (p, bytes) => this.send("", { case: "machinePipeAck", value: { pipe: p, bytes } }),
+        close: (p, reason) => this.send("", { case: "machinePipeClose", value: { pipe: p, reason } }),
+      },
+      (stats) => {
+        this.pipes.delete(pipe);
+        this.audit(`closed :${port} · ${describe(stats)}`);
+      },
+    );
+    this.pipes.set(pipe, end);
+    this.send(id, { case: "machinePipeOpened", value: { pipe } });
+    this.audit(`opened :${port}`);
+    this.opts.log?.(`${this.source.label} opened SSH`);
+    if (this.source.machineId) this.opts.onOpened?.(this.source.machineId);
+  }
+
+  private audit(detail: string): void {
+    this.opts.audit.write({ device: this.source.label, action: "machine_ssh", path: "", detail });
+  }
+}
+
+/** A pipe's numbers for the consent log: bytes each way, seconds, and why it closed when not plainly. */
+export function describe(s: PipeStats): string {
+  const why = s.reason === "closed" ? "" : ` · ${s.reason}`;
+  return `${s.bytesIn} B in · ${s.bytesOut} B out · ${Math.round(s.ms / 1000)} s${why}`;
+}
+
+/** A socket to the machine's own port, half-close allowed both ways. */
+function connectLocal(port: number): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const socket = netConnect({ host: "127.0.0.1", port, allowHalfOpen: true });
+    const timer = setTimeout(() => {
+      socket.destroy();
+      reject(new Error("timed out"));
+    }, CONNECT_TIMEOUT_MS);
+    socket.once("connect", () => {
+      clearTimeout(timer);
+      socket.setNoDelay(true);
+      resolve(socket);
+    });
+    socket.once("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
+}

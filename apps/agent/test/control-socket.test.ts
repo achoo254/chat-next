@@ -169,6 +169,9 @@ describe("control socket", () => {
         "POST /observatory/thresholds/rules",
         // Covered by test/machine-peer.test.ts.
         "POST /machines/trust",
+        // Covered by test/machine-ssh.test.ts.
+        "POST /machine-ssh",
+        "POST /machines/pipe",
         "POST /registration/retry",
         "POST /restart",
         "POST /streams/alive",

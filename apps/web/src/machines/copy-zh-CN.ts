@@ -817,6 +817,8 @@ export const zhCNMachines: MachinesCopy = {
 			revoke: "已从账号中撤销",
 			device_added: "已添加到账号",
 			machine_key_trust: "接受了新密钥：",
+			machine_ssh: "通过 SSH 连接本机：",
+			machine_ssh_switch: "更改了来自其他机器的 SSH：",
 			permission_mode: "更改了权限模式于",
 			profile_add: "添加了 AI 账号",
 			profile_select: "选择了 AI 账号",

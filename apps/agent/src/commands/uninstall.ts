@@ -5,8 +5,9 @@
 // config folder, the key store entries (macOS Keychain; DPAPI and plain key
 // files sit in the config folder), the PATH lines the install script added,
 // and the binaries (tunelo, tunelo-term-host and the `.old` copies updates
-// keep). Windows cannot delete a running file: a detached `cmd` deletes
-// both tunelo folders a moment after this process exits.
+// keep), and the `Include ~/.ssh/tunelo_config` line with that file
+// (`tunelo ssh setup`). Windows cannot delete a running file: a detached
+// `cmd` deletes both tunelo folders a moment after this process exits.
 //
 // Only the paths listed by uninstallTargets are touched; a development run
 // (not the installed single file) keeps its binary.
@@ -16,6 +17,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, win32 } from "node:path";
 import { deleteKeyStore } from "../keystore.ts";
 import { isCompiled, uninstallService } from "../service.ts";
+import { removeSshSetup, sshPaths } from "../machine-peer/ssh-config.ts";
 import { logout } from "./logout.ts";
 import { uninstallObservatoryHooks } from "./observatory-command.ts";
 
@@ -157,6 +159,12 @@ export async function uninstall(dir: string, deps: UninstallDeps = defaultUninst
     await deps.removeService(dir).catch((e: unknown) => deps.log(`  Warning: could not remove the background service (${(e as Error).message}).`));
   }
   await deps.deleteKeyStore(dir).catch((err: unknown) => deps.log(`  Warning: could not delete tunelo's key store entries (${(err as Error).message}).`));
+  // `ssh <machine>.tunelo` would run a tunelo that is gone.
+  try {
+    removeSshSetup(sshPaths(e.home));
+  } catch (err) {
+    deps.log(`  Warning: could not take tunelo out of ~/.ssh/config (${(err as Error).message}); remove its \`Include ~/.ssh/tunelo_config\` line.`);
+  }
   const t = uninstallTargets(e);
 
   if (e.platform === "win32") {

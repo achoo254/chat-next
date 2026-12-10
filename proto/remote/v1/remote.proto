@@ -422,6 +422,11 @@ message Frame {
     ChatIntelRemove chat_intel_remove = 220;
     // B → A: the answer, and unasked to every connected device when the list changes.
     ChatIntelState chat_intel_state = 221;
+    MachinePipeOpen machine_pipe_open = 222;
+    MachinePipeOpened machine_pipe_opened = 223;
+    MachinePipeData machine_pipe_data = 224;
+    MachinePipeAck machine_pipe_ack = 225;
+    MachinePipeClose machine_pipe_close = 226;
   }
 }
 
@@ -1970,6 +1975,12 @@ enum ErrorReason {
   // Text typed into a page past what one input carries (subject: the most
   // characters).
   ERROR_REASON_BROWSER_TEXT_TOO_LONG = 100;
+  // MachinePipeOpen: the owner has not let the account's other machines in
+  // over SSH (`tunelo config machine-ssh on` on B).
+  ERROR_REASON_MACHINE_SSH_OFF = 101;
+  // MachinePipeOpen: nothing listens on B's port (no SSH server); message
+  // says how to turn one on for B's system.
+  ERROR_REASON_SSHD_MISSING = 102;
 }
 
 enum ErrorCode {
@@ -3571,6 +3582,47 @@ message TermStatus {
   // CLOSED: expired, closed, revoked, agent_gone, transport_closed,
   // shutdown, bad_frame, overflow or unavailable.
   string reason = 4;
+}
+
+// --- byte pipes between machines of one account ----------------------------------
+// Only another machine of the account (ADR 0048) opens a pipe, and only to
+// B's 127.0.0.1:22, when the owner let it (`tunelo config machine-ssh on`).
+// The bytes go in order over the E2E link; each side may have at most
+// 1 MiB sent and not acknowledged per pipe, and acknowledges what it wrote
+// on. A sends nothing on a pipe before MachinePipeOpened.
+
+// A → B: open pipe `pipe` (A's number, unique on the link) to B's port.
+// Answered with MachinePipeOpened, or an Error: MACHINE_SSH_OFF,
+// SSHD_MISSING, UNSUPPORTED_REQUEST (another port, a number in use).
+message MachinePipeOpen {
+  uint32 pipe = 1;
+  uint32 port = 2;
+}
+
+message MachinePipeOpened {
+  uint32 pipe = 1;
+}
+
+// Both ways, never answered: the next bytes of a pipe, at most 65536. eof:
+// the sender writes no more (half-close); the other way stays open.
+message MachinePipeData {
+  uint32 pipe = 1;
+  bytes data = 2;
+  bool eof = 3;
+}
+
+// Both ways, never answered: the receiver wrote `bytes` more of the pipe on.
+message MachinePipeAck {
+  uint32 pipe = 1;
+  uint32 bytes = 2;
+}
+
+// Both ways, never answered: the pipe is gone; the receiver writes what it
+// holds of it on, then closes its end. reason: closed, refused,
+// machine_ssh_off, overflow, link_closed or error.
+message MachinePipeClose {
+  uint32 pipe = 1;
+  string reason = 2;
 }
 
 // --- a workspace's files and git ------------------------------------------------

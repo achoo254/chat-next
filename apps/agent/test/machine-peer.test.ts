@@ -8,115 +8,24 @@ import { join } from "node:path";
 import { create } from "@bufbuild/protobuf";
 import { ErrorReason, type Frame, FrameSchema, HandshakeErrorCode } from "@achoo254/chat-proto/remote/remote";
 import { type KeyPair, generateKeyPair, startHandshake, toBase64Url } from "@achoo254/chat-remote-protocol";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { machinesListCommand, machinesTrustCommand, MACHINES_ROUTES } from "../src/commands/machines.ts";
 import type { Terminal } from "../src/commands/mcp-local-writes.ts";
-import { ConfigStore, type SiblingMachine } from "../src/config.ts";
-import { DeviceTrust } from "../src/device-trust.ts";
-import { Connection } from "../src/link/connection.ts";
-import { DialError, type FrameBody, MachineDialer, type PeerSocket } from "../src/machine-peer/dialer.ts";
+import { ConfigStore } from "../src/config.ts";
+import { DialError, type FrameBody, MachineDialer } from "../src/machine-peer/dialer.ts";
 import { PushCoalescer } from "../src/machine-peer/push-coalescer.ts";
 import { AuditLog } from "../src/safety/audit-log.ts";
 import { fakeProvider } from "./fake-provider.ts";
-import { makeCore, tempDir } from "./harness.ts";
+import { tempDir } from "./harness.ts";
+import { TUNNEL_HOST, type TestMachine, dialerOf, machine, sibling, stopPeers } from "./support/machine-peers.ts";
 import { trustDevice } from "./support/trusted-devices.ts";
 
 process.env.TUNELO_KEYSTORE = "file";
 
-const TUNNEL_HOST = "tunnel.example";
-
-function sibling(key: KeyPair | Uint8Array, id: string, name: string, tunnelUrl = `wss://m-${id}.${TUNNEL_HOST}`): SiblingMachine {
-  const pub = key instanceof Uint8Array ? key : key.publicKey;
-  return { id, name, os: "darwin", key: toBase64Url(pub), tunnelUrl, serviceUser: "dat" };
-}
-
-/** A machine (the one others link to): its config, key, and the connections it served. */
-async function machine() {
-  const { core, audit } = makeCore([fakeProvider()]);
-  const config = new ConfigStore(join(tempDir(), "cfg"));
-  const key = await generateKeyPair(true);
-  const trust = new DeviceTrust({ config });
-  const opened: string[] = [];
-  const connections: Connection[] = [];
-  // Synced now: a list never synced refuses every handshake.
-  config.syncTrustedDevices([]);
-  /** A socket to this machine, as the dialer of another machine opens it. */
-  const socket = async (): Promise<PeerSocket> => {
-    let onMessage: (d: Uint8Array) => void = () => undefined;
-    const closes: (() => void)[] = [];
-    let closed = false;
-    const close = () => {
-      if (closed) return;
-      closed = true;
-      for (const cb of closes.splice(0)) queueMicrotask(cb);
-    };
-    const conn = new Connection(
-      {
-        // As a WebSocket does, what was sent before the close still arrives.
-        send: (d) => {
-          if (!closed) queueMicrotask(() => onMessage(d));
-        },
-        close,
-      },
-      {
-        core,
-        config,
-        audit,
-        machineKey: () => key,
-        trust,
-        machineInfo: async () => {
-          throw new Error("unused");
-        },
-        isSensitive: () => false,
-        onPing: () => undefined,
-        onSiblingOpened: (k) => opened.push(toBase64Url(k)),
-      },
-    );
-    connections.push(conn);
-    return {
-      send: (d) => queueMicrotask(() => !closed && conn.receive(d)),
-      close: () => {
-        conn.close();
-        close();
-      },
-      onMessage: (cb) => {
-        onMessage = cb;
-      },
-      onClose: (cb) => {
-        if (closed) cb();
-        else closes.push(cb);
-      },
-    };
-  };
-  return { core, config, key, trust, opened, connections, socket };
-}
-
-type TestMachine = Awaited<ReturnType<typeof machine>>;
-
-const stops: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   vi.useRealTimers();
-  for (const s of stops.splice(0)) await s();
+  await stopPeers();
 });
-
-/** Machine A's dialer, reaching the machines of `world` by their tunnel address. */
-async function dialerOf(world: Record<string, TestMachine>, onKeyChanged: (m: SiblingMachine) => void = () => undefined) {
-  const config = new ConfigStore(join(tempDir(), "cfg-a"));
-  const key = await generateKeyPair(true);
-  const dialer = new MachineDialer({
-    config,
-    machineKey: () => key,
-    tunnelHost: TUNNEL_HOST,
-    openSocket: async (url) => {
-      const target = world[url];
-      if (!target) throw new Error("no such tunnel");
-      return target.socket();
-    },
-    onKeyChanged,
-  });
-  stops.push(() => dialer.stop());
-  return { config, key, dialer };
-}
 
 /** A device's link to m, sending requests. */
 async function deviceLink(m: TestMachine, device: KeyPair) {
@@ -181,7 +90,6 @@ describe("the account's other machines in the config", () => {
 describe("a link from another machine of the account", () => {
   it("gets in as a sibling: it may ping, is refused everything a device may ask, and hears nothing announced", async () => {
     const b = await machine();
-    stops.push(() => b.core.stop());
     const { key: aKey } = await dialerOf({});
     b.config.syncSiblingMachines([sibling(aKey, "5", "PC")]);
     const link = await deviceLink(b, aKey);
@@ -206,7 +114,6 @@ describe("a link from another machine of the account", () => {
 
   it("a machine the account dropped hears REVOKED; a device keeps the device's powers", async () => {
     const b = await machine();
-    stops.push(() => b.core.stop());
     const a = await generateKeyPair();
     b.config.syncSiblingMachines([sibling(a, "5", "PC")]);
     b.config.syncSiblingMachines([]);
@@ -224,7 +131,6 @@ describe("a link from another machine of the account", () => {
 describe("the dialer", () => {
   it("links to another machine of the account, shares the link, and remembers the machine's key", async () => {
     const b = await machine();
-    stops.push(() => b.core.stop());
     const target = sibling(b.key, "7", "Mac mini");
     const a = await dialerOf({ [target.tunnelUrl]: b });
     b.config.syncSiblingMachines([sibling(a.key, "5", "PC")]);
@@ -240,7 +146,6 @@ describe("the dialer", () => {
 
   it("refuses a machine whose key changed, with one push a window, until its key is taken", async () => {
     const b = await machine();
-    stops.push(() => b.core.stop());
     const target = sibling(b.key, "7", "Mac mini");
     const changed: string[] = [];
     const a = await dialerOf({ [target.tunnelUrl]: b }, (m) => changed.push(m.name));
@@ -261,7 +166,6 @@ describe("the dialer", () => {
 
   it("refuses a machine that answers with another key than the account lists", async () => {
     const b = await machine();
-    stops.push(() => b.core.stop());
     const other = await generateKeyPair();
     const target = sibling(other, "7", "Mac mini");
     const changed: string[] = [];
@@ -276,7 +180,6 @@ describe("the dialer", () => {
 
   it("names why a link did not open: unknown machine, offline, a tunnel elsewhere, or refused by a machine that does not list this one", async () => {
     const b = await machine();
-    stops.push(() => b.core.stop());
     const target = sibling(b.key, "7", "Mac mini");
     const a = await dialerOf({ [target.tunnelUrl]: b });
     const [off, elsewhere] = await Promise.all([generateKeyPair(), generateKeyPair()]);
@@ -291,7 +194,6 @@ describe("the dialer", () => {
 
   it("closes the links to a machine that left the account", async () => {
     const b = await machine();
-    stops.push(() => b.core.stop());
     const target = sibling(b.key, "7", "Mac mini");
     const a = await dialerOf({ [target.tunnelUrl]: b });
     b.config.syncSiblingMachines([sibling(a.key, "5", "PC")]);
@@ -345,9 +247,10 @@ describe("tunelo machines", () => {
     const deps = { dir, term, call: async () => undefined, running: async () => false };
     expect(await machinesListCommand(deps, true)).toBe(0);
     expect(JSON.parse(out[0] ?? "")).toEqual({
+      machineSsh: false,
       machines: [
-        { id: "6", name: "PC", os: "darwin", sshUser: "dat", online: true, key: "known" },
-        { id: "8", name: "Off", os: "darwin", sshUser: "dat", online: false, key: "new" },
+        { id: "6", name: "PC", os: "darwin", ssh: "pc.tunelo", sshUser: "dat", online: true, key: "known" },
+        { id: "8", name: "Off", os: "darwin", ssh: "off.tunelo", sshUser: "dat", online: false, key: "new" },
       ],
     });
   });
@@ -399,14 +302,14 @@ describe("a running machine and another of the account", () => {
     const { openWebSocket } = await import("../src/machine-peer/dialer.ts");
     const b = new Machine({ config: new ConfigStore(join(tempDir(), "cfg-b")), providers: [fakeProvider()], log: () => undefined });
     const port = await b.start(0);
-    stops.push(() => b.stop());
+    onTestFinished(() => b.stop());
     b.config.syncTrustedDevices([]);
     const target = sibling(b.publicKey, "7", "Mac mini");
     const config = new ConfigStore(join(tempDir(), "cfg-a"));
     const key = await generateKeyPair(true);
     // The tunnel stands in for B's local port here.
     const dialer = new MachineDialer({ config, machineKey: () => key, tunnelHost: TUNNEL_HOST, openSocket: () => openWebSocket(`ws://127.0.0.1:${port}`) });
-    stops.push(() => dialer.stop());
+    onTestFinished(() => dialer.stop());
     config.syncSiblingMachines([target]);
     b.applySiblingMachines([sibling(key, "5", "PC")]);
 

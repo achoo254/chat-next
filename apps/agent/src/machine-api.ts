@@ -221,6 +221,19 @@ export function notifyMachineKeyChanged(secret: string, peerId: string) {
 }
 
 /**
+ * Asks for a push that the account's machine peerId opened SSH into this one
+ * (ADR 0048), count times since the last such push. Names the two machines
+ * only; one per pair replaces the previous on devices.
+ */
+export function notifyMachineSsh(secret: string, peerId: string, count: number) {
+  return call<Record<string, never>>(
+    "NotifyNeedsInput",
+    { kind: "NEEDS_INPUT_KIND_MACHINE_SSH", pendingCount: Math.min(Math.max(count, 1), 1000), sessionId: "", peerMachineId: peerId },
+    secret,
+  );
+}
+
+/**
  * Asks for a "usage hint" push to the account's devices: a running session
  * went past a usage rule. Content-free like the others: the call names no
  * session, rule or number (the details reach devices over the sealed link).

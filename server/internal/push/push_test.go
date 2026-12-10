@@ -783,6 +783,28 @@ func TestNotifyUserMachine(t *testing.T) {
 			t.Fatalf("machine key push %s %+v %+v", c.locale, kp, changed)
 		}
 	}
+
+	// Another machine opened SSH: both names, how to turn it off, the count once merged; its own topic per pair.
+	for _, c := range []struct {
+		locale, body string
+		pending      int
+	}{
+		{LocaleVI, "PC vừa mở SSH vào Mac mini. Không phải bạn? Tắt bằng tunelo config machine-ssh off trên Mac mini", 1},
+		{LocaleEN, "PC opened 3 SSH connections into Mac mini in the last 10 minutes", 3},
+		{LocaleZhCN, "PC 刚通过 SSH 连接到 Mac mini。不是你？请在 Mac mini 上运行 tunelo config machine-ssh off 关闭", 1},
+	} {
+		ssh := e.svc.machineNotification(MachineNotice{MachineID: 4200000000000000042, MachineName: "Mac mini", Kind: MachineSSH,
+			Pending: c.pending, PeerID: 4200000000000000043, PeerName: "PC", At: time.UnixMilli(1000)}, c.locale)
+		var sp Payload
+		if err := json.Unmarshal(ssh.Payload, &sp); err != nil {
+			t.Fatal(err)
+		}
+		wantSSH := Payload{Kind: KindMachine, MachineID: 4200000000000000042, Title: appName, Body: c.body,
+			Tag: "machine-ssh:4200000000000000042-4200000000000000043", URL: "/machines/4200000000000000042", Timestamp: 1000}
+		if sp != wantSSH || len(ssh.Topic) > 32 || !strings.HasPrefix(ssh.Topic, "machinessh") || ssh.TTL != machineSSHTTL {
+			t.Fatalf("machine ssh push %s %+v %+v", c.locale, sp, ssh)
+		}
+	}
 	off, err := New(e.Store.Pool(), e.Chat, e.presence, Config{TenantID: bottest.TenantID, AppName: appName,
 		SessionIdleTimeout: time.Hour, SessionMaxAge: time.Hour}, bottest.Quiet)
 	if err != nil {

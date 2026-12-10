@@ -39,6 +39,10 @@ const (
 	// machineKeyChangedTTL is how long a push service keeps a "machine key
 	// changed" push: the owner should hear of it even a day later.
 	machineKeyChangedTTL = 24 * time.Hour
+	// machineSSHTTL is how long a push service keeps a "machine opened SSH"
+	// push: like a new device on the account, the owner should hear of it
+	// even a day later.
+	machineSSHTTL = 24 * time.Hour
 	// inboxTTL is how long a push service keeps a "needs an answer" push:
 	// the chat still waits for the user a few hours later.
 	inboxTTL = 6 * time.Hour
@@ -60,6 +64,10 @@ type copyText struct {
 	// the account whose key changed (fmt format: the refusing machine, the
 	// other one).
 	machineKeyChanged string
+	// machineSSH: another machine opened SSH into a machine (fmt format: the
+	// machine, the other one); machineSSHMany with the count since the last
+	// push as the third argument.
+	machineSSH, machineSSHMany string
 	// accountDevice: a device key was added to the account (fmt format: the
 	// device's name and platform).
 	accountDevice string
@@ -81,6 +89,8 @@ var copies = map[string]copyText{
 		usageHint:         "Có gợi ý dùng AI tiết kiệm hơn cho một phiên trên %s",
 		advisorAnswer:     "Cố vấn đã trả lời trên %s",
 		machineKeyChanged: "%s không kết nối tới %s vì khoá máy đã đổi. Nếu bạn vừa cài lại máy đó, chạy tunelo machines trust",
+		machineSSH:        "%[2]s vừa mở SSH vào %[1]s. Không phải bạn? Tắt bằng tunelo config machine-ssh off trên %[1]s",
+		machineSSHMany:    "%[2]s đã mở %[3]d kết nối SSH vào %[1]s trong 10 phút qua",
 		accountDevice:     "Thiết bị mới được thêm vào tài khoản: %s (%s). Không phải bạn? Thu hồi ngay trong AI Agent",
 		inboxNow:          "Cần trả lời: %s", inboxNowUnnamed: "Có một chat cần bạn trả lời",
 		metricAlert: map[string]string{"silence": "Bảng số liệu: một nguồn đã im lặng lâu hơn thường lệ",
@@ -91,6 +101,8 @@ var copies = map[string]copyText{
 		usageHint:         "A tip to use the AI more efficiently in a session on %s",
 		advisorAnswer:     "Advisor answered on %s",
 		machineKeyChanged: "%s did not connect to %s: its machine key changed. If you just reinstalled it, run tunelo machines trust",
+		machineSSH:        "%[2]s opened SSH into %[1]s. Not you? Turn it off with tunelo config machine-ssh off on %[1]s",
+		machineSSHMany:    "%[2]s opened %[3]d SSH connections into %[1]s in the last 10 minutes",
 		accountDevice:     "A new device was added to your account: %s (%s). Not you? Revoke it in AI Agent",
 		inboxNow:          "Needs an answer: %s", inboxNowUnnamed: "A chat needs your answer",
 		metricAlert: map[string]string{"silence": "Metric boards: a source has been quiet for longer than usual",
@@ -101,6 +113,8 @@ var copies = map[string]copyText{
 		usageHint:         "%s 上的一个会话有更省用量的建议",
 		advisorAnswer:     "%s 上的顾问已回答",
 		machineKeyChanged: "%s 未连接到 %s：机器密钥已更改。如果你刚重装了该机器，请运行 tunelo machines trust",
+		machineSSH:        "%[2]s 刚通过 SSH 连接到 %[1]s。不是你？请在 %[1]s 上运行 tunelo config machine-ssh off 关闭",
+		machineSSHMany:    "%[2]s 在过去 10 分钟内通过 SSH 连接到 %[1]s %[3]d 次",
 		accountDevice:     "你的账号添加了新设备：%s（%s）。不是你？请在 AI Agent 中撤销",
 		inboxNow:          "需要回复：%s", inboxNowUnnamed: "有一个聊天需要你回复",
 		metricAlert: map[string]string{"silence": "指标看板：有一个来源比平时安静得更久",
@@ -224,6 +238,9 @@ const (
 	// MachineKeyChanged: the machine refused to link to PeerID, whose key
 	// changed (ADR 0048). Names the two machines only.
 	MachineKeyChanged = "machine_key_changed"
+	// MachineSSH: PeerID opened SSH into the machine (ADR 0048); Pending is
+	// how many times since the last such push. Names the two machines only.
+	MachineSSH = "machine_ssh"
 )
 
 // MachineNotice is what a machine's push says (ADR 0013): the machine's name
@@ -234,7 +251,7 @@ type MachineNotice struct {
 	// Kind is MachineApproval, MachineQuestion, MachineUsageHint,
 	// MachineAdvisorAnswer or MachineKeyChanged.
 	Kind string
-	// PeerID and PeerName: the other machine of MachineKeyChanged.
+	// PeerID and PeerName: the other machine of MachineKeyChanged and MachineSSH.
 	PeerID   int64
 	PeerName string
 	// Pending is how many requests wait on the machine; above 1 the push
@@ -275,16 +292,22 @@ func (s *Service) machineNotification(n MachineNotice, locale string) webpush.Me
 		payload, _ := json.Marshal(p)
 		return webpush.Message{Payload: payload, TTL: advisorAnswerTTL, Urgency: webpush.UrgencyNormal, Topic: "machineadvisor" + id}
 	}
-	if n.Kind == MachineKeyChanged {
+	if n.Kind == MachineKeyChanged || n.Kind == MachineSSH {
 		pair := id + "-" + strconv.FormatInt(n.PeerID, 10)
+		body, tag, prefix, ttl := fmt.Sprintf(text.machineKeyChanged, n.MachineName, n.PeerName), "machine-key:", "machinekey", machineKeyChangedTTL
+		if n.Kind == MachineSSH {
+			tag, prefix, ttl = "machine-ssh:", "machinessh", machineSSHTTL
+			body = fmt.Sprintf(text.machineSSH, n.MachineName, n.PeerName)
+			if n.Pending > 1 {
+				body = fmt.Sprintf(text.machineSSHMany, n.MachineName, n.PeerName, n.Pending)
+			}
+		}
 		p := Payload{Kind: KindMachine, MachineID: n.MachineID, Title: s.cfg.AppName,
-			Body: fmt.Sprintf(text.machineKeyChanged, n.MachineName, n.PeerName), Tag: "machine-key:" + pair, URL: "/machines/" + id,
-			Timestamp: n.At.UnixMilli()}
+			Body: body, Tag: tag + pair, URL: "/machines/" + id, Timestamp: n.At.UnixMilli()}
 		payload, _ := json.Marshal(p)
 		// Two ids may pass the topic's 32 characters: the topic is a digest of the pair.
 		sum := sha256.Sum256([]byte(pair))
-		topic := "machinekey" + hex.EncodeToString(sum[:11])
-		return webpush.Message{Payload: payload, TTL: machineKeyChangedTTL, Urgency: webpush.UrgencyNormal, Topic: topic}
+		return webpush.Message{Payload: payload, TTL: ttl, Urgency: webpush.UrgencyNormal, Topic: prefix + hex.EncodeToString(sum[:11])}
 	}
 	ai, known := aiNames[n.Provider]
 	if !known {

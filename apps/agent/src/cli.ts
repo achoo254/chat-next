@@ -5,6 +5,7 @@
 // localhost (http, tcp, kill, watch). `tunelo login` connects the machine,
 // `tunelo logout` takes it out of the account, `tunelo uninstall` removes it.
 import { registerCaptureHotkeyCommand } from "./commands/capture-hotkey.ts";
+import { homedir } from "node:os";
 import { Command } from "commander";
 import { registerAdvisorCommand } from "./advisor/cli-advisor-command.ts";
 import { registerArchCredentialsCommand } from "./commands/arch-credentials.ts";
@@ -13,6 +14,7 @@ import { registerKbCurateCommand } from "./commands/kb-curate.ts";
 import { configureGroupedHelp } from "./cli-help.ts";
 import { ConfigStore, configDir } from "./config.ts";
 import { callControl, controlAnswers, controlPid, serveControl } from "./control-socket.ts";
+import { registerMachineSshCommands } from "./commands/machine-ssh.ts";
 import { registerMachinesCommand } from "./commands/machines.ts";
 import { registerLocalForwardCommand } from "./commands/config.ts";
 import { logout } from "./commands/logout.ts";
@@ -119,7 +121,7 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
     log(`mcp http: not served, sessions start tunelo mcp (${(err as Error).message})`);
     return undefined;
   });
-  const machine = new Machine({ config, mcp });
+  const machine = new Machine({ config, mcp, sshHome: homedir() });
   browser = () => machine.browser;
   // Advisor runs in this service: the key stays in its own store, the core stops a call when the turn ends.
   const advisorHooks: AdvisorHooks = {
@@ -342,10 +344,11 @@ export function buildProgram(): Command {
   registerKbCurateCommand(program, exits);
   registerObservatoryCommand(program, exits);
   // The account's other machines (ADR 0048).
-  registerMachinesCommand(program, exits, () => {
+  const machineDeps = () => {
     const dir = configDir();
-    return { dir, call: (method, path, input) => callControl(dir, method, path, input), running: () => controlAnswers(dir), term: processTerminal() };
-  });
+    return { dir, call: (method: string, path: string, input?: unknown) => callControl(dir, method, path, input), running: () => controlAnswers(dir), term: processTerminal() };
+  };
+  registerMachinesCommand(program, exits, machineDeps);
 
   // Tunnels.
   registerHttpCommand(program, display);
@@ -355,6 +358,7 @@ export function buildProgram(): Command {
   const configCommand = registerConfigCommand(program);
   registerLocalForwardCommand(configCommand, exits);
   registerMcpLocalWritesCommand(configCommand, exits);
+  registerMachineSshCommands(program, configCommand, exits, machineDeps);
   registerHanhtrinhAccessCommand(configCommand, exits);
   registerCaptureHotkeyCommand(configCommand, exits);
   return program;

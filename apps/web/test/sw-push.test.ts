@@ -258,6 +258,10 @@ describe("machine pushes", () => {
 		expect(parseMachinePayload({ ...changed, tag: "machine-key:43-42" })).toBeNull();
 		expect(parseMachinePayload({ ...changed, tag: "machine-key:42-x" })).toBeNull();
 		expect(parseMachinePayload({ ...changed, tag: "machine-key:42-" })).toBeNull();
+		// Another machine opening SSH into it is shown the same way.
+		expect(parseMachinePayload({ ...changed, tag: "machine-ssh:42-43" })?.path).toBe("/ai/42");
+		expect(parseMachinePayload({ ...changed, tag: "machine-ssh:43-42" })).toBeNull();
+		expect(parseMachinePayload({ ...changed, tag: "machine-sshx:42-43" })).toBeNull();
 	});
 
 	it("shows a metric board's alert apart, one per board, with no number, that opens the board", async () => {

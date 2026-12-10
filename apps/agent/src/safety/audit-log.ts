@@ -35,6 +35,8 @@ export type AuditAction =
   | "local_forward"
   | "mcp_local_writes"
   | "machine_key_trust"
+  | "machine_ssh"
+  | "machine_ssh_switch"
   | "hanhtrinh_access"
   | "browser_control"
   | "browser_clear"

@@ -467,8 +467,14 @@ func (s *Service) NotifyNeedsInput(ctx context.Context, req *connect.Request[app
 			MachineID: machine.ID, MachineName: machine.Name, Kind: push.MachineAdvisorAnswer, Pending: 1,
 		})
 		return connect.NewResponse(&appv1.NotifyNeedsInputResponse{}), nil
-	case appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED:
-		if m.GetPendingCount() != 1 || m.GetSessionId() != "" {
+	case appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED, appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_SSH:
+		pushKind := push.MachineKeyChanged
+		if m.GetKind() == appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_SSH {
+			pushKind = push.MachineSSH
+			if m.GetPendingCount() < 1 || m.GetPendingCount() > maxPending || m.GetSessionId() != "" {
+				return nil, invalid("MACHINE_SSH takes pending_count 1 to 1000 and no session_id")
+			}
+		} else if m.GetPendingCount() != 1 || m.GetSessionId() != "" {
 			return nil, invalid("MACHINE_KEY_CHANGED takes pending_count 1 and no session_id")
 		}
 		// The other machine must be one of the owner's live machines: the
@@ -482,12 +488,12 @@ func (s *Service) NotifyNeedsInput(ctx context.Context, req *connect.Request[app
 			return nil, invalid("peer_machine_id must be another live machine of the account")
 		}
 		s.notifyNow(machine.UserID, push.MachineNotice{
-			MachineID: machine.ID, MachineName: machine.Name, Kind: push.MachineKeyChanged, Pending: 1,
+			MachineID: machine.ID, MachineName: machine.Name, Kind: pushKind, Pending: int(m.GetPendingCount()),
 			PeerID: siblings[i].ID, PeerName: siblings[i].Name,
 		})
 		return connect.NewResponse(&appv1.NotifyNeedsInputResponse{}), nil
 	default:
-		return nil, invalid("kind must be APPROVAL, QUESTION, USAGE_HINT, ADVISOR_ANSWER or MACHINE_KEY_CHANGED")
+		return nil, invalid("kind must be APPROVAL, QUESTION, USAGE_HINT, ADVISOR_ANSWER, MACHINE_KEY_CHANGED or MACHINE_SSH")
 	}
 	if m.GetPendingCount() < 1 || m.GetPendingCount() > maxPending {
 		return nil, invalid("pending_count must be 1 to 1000")

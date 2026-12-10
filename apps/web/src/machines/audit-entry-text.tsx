@@ -13,6 +13,8 @@ function showsDetail(action: string): boolean {
 		action === "service_control" ||
 		action === "mcp_local_writes" ||
 		action === "hanhtrinh_access" ||
+		action === "machine_ssh" ||
+		action === "machine_ssh_switch" ||
 		action.startsWith("profile_")
 	);
 }

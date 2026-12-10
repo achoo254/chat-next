@@ -34,6 +34,7 @@ import {
   listAlertsToTriage,
   notifyAdvisorAnswer,
   notifyMachineKeyChanged,
+  notifyMachineSsh,
   notifyNeedsInput,
   notifyUsageHint,
   postOpsReport,
@@ -196,6 +197,8 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
 
   // A link this machine refused to another of the account's machines, whose key changed (ADR 0048).
   m.setNotifyMachineKeyChanged((machineId) => notifyMachineKeyChanged(secret(), machineId).then(() => undefined));
+  // Another machine of the account opened SSH into this one.
+  m.setNotifyMachineSsh((machineId, count) => notifyMachineSsh(secret(), machineId, count).then(() => undefined));
 
   // The usage digests and plan usage warnings go into the operators' group with the machine secret.
   m.opsReports.setPoster((body) => postOpsReport(secret(), body));
@@ -215,6 +218,7 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     m.setInboxTriage(false, undefined);
     m.trust.setRefresh(undefined);
     m.setNotifyMachineKeyChanged(undefined);
+    m.setNotifyMachineSsh(undefined);
     m.setOnMachineLinks(undefined);
     closeTunnel();
     m.localForward.tunnelDisconnected();

@@ -483,6 +483,12 @@ enum NeedsInputKind {
   // before (tunelo 3.95+, ADR 0048). Names both machines only; pending_count
   // 1 and no session_id, sent at once, one per pair replacing the previous.
   NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED = 6;
+  // Another machine of the account (peer_machine_id) opened an SSH pipe into
+  // this machine (tunelo 3.95+, ADR 0048). pending_count is how many it
+  // opened since the last such push (the first is pushed at once, later
+  // ones at most every 10 minutes per machine), no session_id; one per pair
+  // replacing the previous.
+  NEEDS_INPUT_KIND_MACHINE_SSH = 7;
 }
 
 message NotifyNeedsInputRequest {
@@ -499,8 +505,8 @@ message NotifyNeedsInputRequest {
   // notification names the AI from the server's own list, "AI" when the id
   // is empty or unknown, or when merged notices name different AIs.
   string provider_id = 4;
-  // MACHINE_KEY_CHANGED: the other machine, one of the account's live
-  // machines (SiblingMachine.id). 0 for every other kind.
+  // MACHINE_KEY_CHANGED and MACHINE_SSH: the other machine, one of the
+  // account's live machines (SiblingMachine.id). 0 for every other kind.
   int64 peer_machine_id = 5 [jstype = JS_NUMBER];
 }
 

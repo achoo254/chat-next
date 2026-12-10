@@ -824,6 +824,8 @@ export const enMachines: MachinesCopy = {
 			revoke: "was revoked from the account",
 			device_added: "was added to the account",
 			machine_key_trust: "took the new key of",
+			machine_ssh: "SSH into this machine:",
+			machine_ssh_switch: "changed SSH from other machines:",
 			permission_mode: "changed the permission mode in",
 			profile_add: "added an AI account",
 			profile_select: "picked an AI account",

@@ -99,6 +99,12 @@ Lệnh ẩn khỏi help nhưng vẫn chạy:
 - Máy khác của cùng tài khoản (ADR 0048): `machines [--json]` liệt kê tên, hệ điều hành, user SSH, trực tuyến hay không và khoá có
   như lần trước không; `machines trust <máy>` nhận khoá mới của một máy vừa cài lại (chỉ chạy trong terminal thật, hỏi gõ `yes`,
   ghi nhật ký đồng ý `machine_key_trust`; Claude chạy nó luôn bị hỏi như lệnh nhạy cảm).
+- SSH giữa các máy cùng tài khoản (ADR 0048), không cần Tailscale: ở máy đích chạy `config machine-ssh on` (mặc định tắt; chỉ chạy
+  trong terminal thật và hỏi gõ `yes`; `off` chạy mọi lúc và đóng ngay mọi kết nối đang mở). Ở máy gọi chạy `ssh setup` một lần: thêm
+  dòng `Include ~/.ssh/tunelo_config` lên đầu `~/.ssh/config`, tunelo tự viết lại `tunelo_config` khi danh sách máy đổi; `uninstall` gỡ
+  cả hai. Sau đó `ssh <máy>.tunelo`, `scp`, `rsync`, `git` đi qua kênh E2E tới `127.0.0.1:22` của máy đích (`connect <máy> 22` là
+  ProxyCommand, chỉ nhận cổng 22). Máy đích cần `sshd`; thiếu thì lỗi in cách bật (Windows: OpenSSH Server). Mỗi kết nối ghi nhật
+  ký đồng ý `machine_ssh` (máy nguồn, số byte, thời lượng) và gửi push: lần đầu gửi ngay, sau đó gộp mỗi máy nguồn 10 phút một lần.
 
 Thiết bị (trình duyệt, app điện thoại) không ghép với máy: mọi thiết bị đã đăng nhập cùng tài khoản tự đăng ký khoá khi vào khu Máy,
 và máy tin các khoá Chat liệt kê. Xem, thu hồi thiết bị: "Thiết bị của tài khoản" ở trang Quản lý máy trong Chat. Mô hình tin cậy,

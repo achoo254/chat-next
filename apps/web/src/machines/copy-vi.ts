@@ -865,6 +865,8 @@ export const viMachines = {
 			revoke: "bị thu hồi khỏi tài khoản",
 			device_added: "được thêm vào tài khoản",
 			machine_key_trust: "nhận khoá mới của",
+			machine_ssh: "SSH vào máy này:",
+			machine_ssh_switch: "đổi quyền SSH từ máy khác:",
 			permission_mode: "đổi chế độ quyền ở",
 			profile_add: "thêm tài khoản AI",
 			profile_select: "chọn tài khoản AI",

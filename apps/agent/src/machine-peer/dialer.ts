@@ -12,7 +12,8 @@
 // new machine with a new id instead.
 //
 // One link per machine is shared by every caller and closes after 10
-// minutes without a request; it pings every 15 s so the other end keeps it.
+// minutes without a request and without an open pipe (pipe-client.ts); it
+// pings every 15 s so the other end keeps it.
 import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import { type Frame, FrameSchema, HandshakeErrorCode } from "@achoo254/chat-proto/remote/remote";
 import { HandshakeFailure, type KeyPair, type Session, fromBase64Url, startHandshake } from "@achoo254/chat-remote-protocol";
@@ -82,7 +83,9 @@ export class MachineLink {
   private readonly waiting = new Map<string, { resolve: (b: Frame["body"]) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private closed = false;
   private readonly closeHandlers: (() => void)[] = [];
+  private readonly unasked = new Set<(body: Frame["body"]) => void>();
   private readonly pinger: ReturnType<typeof setInterval>;
+  private holds = 0;
   lastUsed = Date.now();
 
   constructor(
@@ -100,6 +103,35 @@ export class MachineLink {
 
   get isOpen(): boolean {
     return !this.closed;
+  }
+
+  /** Whether something (an open pipe) keeps the link from closing when idle. */
+  get held(): boolean {
+    return this.holds > 0;
+  }
+
+  /** Keeps the link open while idle until the returned function is called. */
+  hold(): () => void {
+    this.holds++;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.holds--;
+      this.lastUsed = Date.now();
+    };
+  }
+
+  /** Sends a frame nobody answers (pipe bytes). */
+  post(body: FrameBody): void {
+    if (this.closed) return;
+    this.socket.send(this.session.seal(create(FrameSchema, { id: "", body })));
+  }
+
+  /** Frames the other machine sends unasked (pipe bytes); returns a function that stops them. */
+  onUnasked(cb: (body: Frame["body"]) => void): () => void {
+    this.unasked.add(cb);
+    return () => this.unasked.delete(cb);
   }
 
   /** Sends one request and resolves with the other machine's answer (an `error` body included). */
@@ -143,8 +175,12 @@ export class MachineLink {
     } catch {
       return this.close();
     }
+    if (f.id === "") {
+      for (const cb of this.unasked) cb(f.body);
+      return;
+    }
     const w = this.waiting.get(f.id);
-    if (!w) return; // nothing is announced to a machine; anything unasked is dropped
+    if (!w) return; // an answer nobody waits for any more
     this.waiting.delete(f.id);
     clearTimeout(w.timer);
     w.resolve(f.body);
@@ -158,7 +194,7 @@ export class MachineDialer {
 
   constructor(private readonly opts: DialerOptions) {
     this.idle = setInterval(() => {
-      for (const l of this.open) if (Date.now() - l.lastUsed > LINK_IDLE_MS) l.close();
+      for (const l of this.open) if (!l.held && Date.now() - l.lastUsed > LINK_IDLE_MS) l.close();
     }, 60_000);
     this.idle.unref?.();
   }

@@ -19,7 +19,11 @@ import { type WebSocket, WebSocketServer } from "ws";
 import { ConfigStore, type SiblingMachine, type TrustedDevice, deviceLabel, kbCurateOn, kbDistillOn, memorySyncOf } from "./config.ts";
 import { DeviceTrust } from "./device-trust.ts";
 import { MachineDialer } from "./machine-peer/dialer.ts";
+import { type PipeDoor, openRemotePipe, servePipeDoor } from "./machine-peer/pipe-client.ts";
+import { MACHINE_SSH_FILE, PipeHost } from "./machine-peer/pipe-host.ts";
 import { PushCoalescer } from "./machine-peer/push-coalescer.ts";
+import { hasInclude, sshPaths, tuneloSshConfig, writeTuneloSsh } from "./machine-peer/ssh-config.ts";
+import { OnOffSetting } from "./on-off-setting.ts";
 import { TUNNEL_SERVER } from "./tunnel.ts";
 import { AgentCore, chatSessionsDir } from "./core/agent-core.ts";
 import { machineKey } from "./keystore.ts";
@@ -161,6 +165,8 @@ export type MachineOptions = {
   log?: (line: string) => void;
   /** tunelo's MCP for the sessions this machine opens (its tickets); absent in tests. */
   mcp?: McpHost;
+  /** The home whose ~/.ssh/tunelo_config the machine keeps up to date (`tunelo ssh setup`); absent in tests, which never touch ~/.ssh. */
+  sshHome?: string;
   /** The tunelo browser; built from the config folder when not given. */
   browser?: RemoteBrowser;
   /**
@@ -250,6 +256,14 @@ export class Machine {
   private notifyKeyChanged: ((machineId: string) => Promise<void>) | undefined;
   /** Links to or from other machines opened or closed (the heartbeat beats faster while any is open). */
   private onMachineLinks: (() => void) | undefined;
+  /** Whether the account's other machines may SSH into this one (`tunelo config machine-ssh`, off by default). */
+  readonly machineSsh: OnOffSetting;
+  /** SSH pipes other machines opened into this one. */
+  readonly machinePipes: PipeHost;
+  /** "Machine opened SSH" pushes: the first at once, then a count per machine every 10 minutes. */
+  private readonly sshPushes: PushCoalescer;
+  /** Pushes that machine id opened SSH into this one, count times (wired once the machine is registered). */
+  private notifySsh: ((machineId: string, count: number) => Promise<void>) | undefined;
   private server: Server | undefined;
   private wss: WebSocketServer | undefined;
   private port = 0;
@@ -416,6 +430,16 @@ export class Machine {
       },
       log: (line) => this.log(line),
       onLinksChanged: () => this.onMachineLinks?.(),
+    });
+    this.machineSsh = new OnOffSetting(dir, MACHINE_SSH_FILE);
+    this.sshPushes = new PushCoalescer((id, count) => {
+      this.notifySsh?.(id, count).catch((err: Error) => this.log(`push failed: ${err.message}`));
+    });
+    this.machinePipes = new PipeHost({
+      enabled: () => this.machineSsh.enabled(),
+      audit: this.audit,
+      onOpened: (id) => this.sshPushes.hit(id),
+      log: (line) => this.log(line),
     });
     const forwardSettings = new ForwardSettings(dir);
     this.localForward = new LocalForward({
@@ -1037,6 +1061,8 @@ export class Machine {
     clearTimeout(this.announcing);
     this.peers.stop();
     this.keyChangedPushes.stop();
+    this.sshPushes.stop();
+    this.machinePipes.closeAll("shutdown");
     for (const c of this.connections) c.close(1001, "shutting down");
     await new Promise<void>((r) => (this.wss ? this.wss.close(() => r()) : r()));
     this.server?.closeAllConnections?.();
@@ -1072,6 +1098,34 @@ export class Machine {
   /** Wired once the machine is registered with the chat server; unset when it leaves. */
   setNotifyMachineKeyChanged(fn: ((machineId: string) => Promise<void>) | undefined): void {
     this.notifyKeyChanged = fn;
+  }
+
+  /** Wired once the machine is registered with the chat server; unset when it leaves. */
+  setNotifyMachineSsh(fn: ((machineId: string, count: number) => Promise<void>) | undefined): void {
+    this.notifySsh = fn;
+  }
+
+  /**
+   * Turns SSH from the account's other machines on or off (`tunelo config
+   * machine-ssh`, which asks the person first); off closes every SSH pipe
+   * into this machine now. The consent log says so.
+   */
+  async setMachineSsh(on: boolean): Promise<boolean> {
+    const now = await this.machineSsh.set(on);
+    this.audit.write({ device: "local", action: "machine_ssh_switch", path: "", detail: now ? "on" : "off" });
+    if (!now) this.machinePipes.closeAll("machine_ssh_off");
+    return now;
+  }
+
+  /**
+   * `tunelo connect <machine> <port>`: opens a pipe to port on another
+   * machine of the account and the one-time door the command takes it at.
+   * Rejects with why the link or the pipe did not open.
+   */
+  async openMachinePipe(target: string, port: number): Promise<PipeDoor> {
+    const link = await this.peers.link(target);
+    const pipe = await openRemotePipe(link, port);
+    return servePipeDoor(pipe);
   }
 
   /** Hears when links to or from other machines open or close (online.ts beats faster meanwhile). */
@@ -1193,6 +1247,7 @@ export class Machine {
    */
   applySiblingMachines(list: readonly SiblingMachine[]): void {
     const { added, removed } = this.config.syncSiblingMachines(list);
+    this.refreshSshConfig();
     this.trust.listed(added.map((m) => m.key));
     for (const m of added) {
       this.audit.write({ device: `machine ${deviceLabel(m.key, m.name)}`, action: "device_added", path: "", detail: m.os });
@@ -1203,6 +1258,18 @@ export class Machine {
       this.log(`machine removed from the account: ${deviceLabel(m.key, m.name)}`);
       this.dropDevice(m.key);
       this.peers.drop(m.key);
+    }
+  }
+
+  /** Rewrites ~/.ssh/tunelo_config from the machines listed now, once `tunelo ssh setup` included it. */
+  private refreshSshConfig(): void {
+    try {
+      if (this.opts.sshHome === undefined) return;
+      const paths = sshPaths(this.opts.sshHome);
+      if (!hasInclude(paths)) return;
+      if (writeTuneloSsh(paths, tuneloSshConfig(this.config.siblingMachines(), selfCommand(), process.platform))) this.log("rewrote ~/.ssh/tunelo_config");
+    } catch (err) {
+      this.log(`could not rewrite ~/.ssh/tunelo_config: ${(err as Error).message}`);
     }
   }
 
@@ -1245,6 +1312,7 @@ export class Machine {
         audit: this.audit,
         machineKey: () => this.keyPair,
         trust: this.trust,
+        machinePipes: this.machinePipes,
         onRefused: (key, verdict) => this.log(`refused a device (${deviceLabel(key)}): ${refusalReason(verdict)}`),
         // Another machine got in: Chat is asked at once whether it still lists it (ADR 0048).
         onSiblingOpened: (key) => {

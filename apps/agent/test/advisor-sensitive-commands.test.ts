@@ -34,6 +34,7 @@ describe("commands around Advisor's key", () => {
 
   it("taking another machine's new key is sensitive; listing the machines is not", () => {
     expect(sensitive("tunelo machines trust mac")).toBe(true);
+    expect(sensitive("tunelo config machine-ssh on")).toBe(true);
     expect(sensitive("tunelo machines --json")).toBe(false);
   });
 

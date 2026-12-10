@@ -48,6 +48,12 @@ const (
 	// before (tunelo 3.95+, ADR 0048). Names both machines only; pending_count
 	// 1 and no session_id, sent at once, one per pair replacing the previous.
 	NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED NeedsInputKind = 6
+	// Another machine of the account (peer_machine_id) opened an SSH pipe into
+	// this machine (tunelo 3.95+, ADR 0048). pending_count is how many it
+	// opened since the last such push (the first is pushed at once, later
+	// ones at most every 10 minutes per machine), no session_id; one per pair
+	// replacing the previous.
+	NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_SSH NeedsInputKind = 7
 )
 
 // Enum value maps for NeedsInputKind.
@@ -59,6 +65,7 @@ var (
 		4: "NEEDS_INPUT_KIND_USAGE_HINT",
 		5: "NEEDS_INPUT_KIND_ADVISOR_ANSWER",
 		6: "NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED",
+		7: "NEEDS_INPUT_KIND_MACHINE_SSH",
 	}
 	NeedsInputKind_value = map[string]int32{
 		"NEEDS_INPUT_KIND_UNSPECIFIED":         0,
@@ -67,6 +74,7 @@ var (
 		"NEEDS_INPUT_KIND_USAGE_HINT":          4,
 		"NEEDS_INPUT_KIND_ADVISOR_ANSWER":      5,
 		"NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED": 6,
+		"NEEDS_INPUT_KIND_MACHINE_SSH":         7,
 	}
 )
 
@@ -1778,8 +1786,8 @@ type NotifyNeedsInputRequest struct {
 	// notification names the AI from the server's own list, "AI" when the id
 	// is empty or unknown, or when merged notices name different AIs.
 	ProviderId string `protobuf:"bytes,4,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
-	// MACHINE_KEY_CHANGED: the other machine, one of the account's live
-	// machines (SiblingMachine.id). 0 for every other kind.
+	// MACHINE_KEY_CHANGED and MACHINE_SSH: the other machine, one of the
+	// account's live machines (SiblingMachine.id). 0 for every other kind.
 	PeerMachineId int64 `protobuf:"varint,5,opt,name=peer_machine_id,json=peerMachineId,proto3" json:"peer_machine_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3885,14 +3893,15 @@ const file_app_v1_machines_proto_rawDesc = "" +
 	"\x06job_id\x18\x01 \x01(\x03B\x020\x02R\x05jobId\x12\x16\n" +
 	"\x06result\x18\x02 \x01(\tR\x06result\x12\x16\n" +
 	"\x06failed\x18\x03 \x01(\bR\x06failed\"\x19\n" +
-	"\x17PostIntelTriageResponse*\x86\x02\n" +
+	"\x17PostIntelTriageResponse*\xa8\x02\n" +
 	"\x0eNeedsInputKind\x12 \n" +
 	"\x1cNEEDS_INPUT_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19NEEDS_INPUT_KIND_APPROVAL\x10\x01\x12\x1d\n" +
 	"\x19NEEDS_INPUT_KIND_QUESTION\x10\x02\x12\x1f\n" +
 	"\x1bNEEDS_INPUT_KIND_USAGE_HINT\x10\x04\x12#\n" +
 	"\x1fNEEDS_INPUT_KIND_ADVISOR_ANSWER\x10\x05\x12(\n" +
-	"$NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED\x10\x06\"\x04\b\x03\x10\x03*\x1eNEEDS_INPUT_KIND_DEVICE_PAIRED*o\n" +
+	"$NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED\x10\x06\x12 \n" +
+	"\x1cNEEDS_INPUT_KIND_MACHINE_SSH\x10\a\"\x04\b\x03\x10\x03*\x1eNEEDS_INPUT_KIND_DEVICE_PAIRED*o\n" +
 	"\n" +
 	"AlertLevel\x12\x1b\n" +
 	"\x17ALERT_LEVEL_UNSPECIFIED\x10\x00\x12\x16\n" +

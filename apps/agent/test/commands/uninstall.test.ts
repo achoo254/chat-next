@@ -114,6 +114,16 @@ describe("tunelo uninstall", () => {
     expect(readFileSync(join(home, ".bashrc"), "utf8")).toBe(profile(""));
   });
 
+  test("takes the Include line of `tunelo ssh setup` out of ~/.ssh/config and deletes tunelo's ssh file, the rest kept", async () => {
+    const e = unixMachine();
+    mkdirSync(join(home, ".ssh"));
+    writeFileSync(join(home, ".ssh", "config"), "Include ~/.ssh/tunelo_config\nHost work\n  User me\n");
+    writeFileSync(join(home, ".ssh", "tunelo_config"), "Host pc.tunelo\n");
+    await uninstall(e.configDir, deps(e).d);
+    expect(readFileSync(join(home, ".ssh", "config"), "utf8")).toBe("Host work\n  User me\n");
+    expect(existsSync(join(home, ".ssh", "tunelo_config"))).toBe(false);
+  });
+
   test("Unix: another program in ~/.local/bin keeps the PATH line", async () => {
     const e = unixMachine();
     writeFileSync(join(home, ".local", "bin", "other-tool"), "x");

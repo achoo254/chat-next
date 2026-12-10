@@ -4,8 +4,9 @@
 //
 // Another machine of the account gets in too (ADR 0048), as a sibling: it
 // hears nothing the machine announces and may ask only what
-// SIBLING_REQUESTS lists; everything else is refused before any handler
-// runs.
+// SIBLING_REQUESTS lists (a ping, and the frames of SSH pipes into this
+// machine, machine-peer/pipe-host.ts); everything else is refused before any
+// handler runs. Its frames skip the request queue, like terminal frames.
 import { resolve } from "node:path";
 import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import {
@@ -53,6 +54,7 @@ import { type BrowserFrame, BrowserLink } from "./browser-link.ts";
 import { wireItem } from "./wire.ts";
 import type { TerminalConnection } from "../terminal/terminal-connection.ts";
 import type { TerminalService } from "../terminal/terminal-service.ts";
+import type { PipeHost, PipeHostLink } from "../machine-peer/pipe-host.ts";
 import type { CommitMessageRequest } from "../workspace/commit-message.ts";
 import type { Workspaces } from "../workspace/workspaces.ts";
 import { type WorkspaceFrame, WorkspaceLink, gitFileBody } from "./workspace-link.ts";
@@ -83,6 +85,8 @@ export type LinkContext = {
   machineKey: () => KeyPair;
   /** Whether a device key may shake hands; asks Chat about a key it does not know yet (device-trust.ts). */
   trust: { check(key: Uint8Array): Promise<TrustVerdict> };
+  /** SSH pipes other machines of the account open into this one (ADR 0048); absent where the machine has none (tests). */
+  machinePipes?: PipeHost;
   /** Another machine of the account opened a link (ADR 0048): Chat is asked again at once whether it still lists it. */
   onSiblingOpened?: (machineKey: Uint8Array) => void;
   /** A handshake was refused, for the machine's log. */
@@ -207,7 +211,7 @@ const refusal = (message: string, reason: ErrorReason) => ({ code: ErrorCode.INV
  * What another machine of the account may ask (ADR 0048): an allowlist, so a
  * request added for devices is never served to a machine by default.
  */
-const SIBLING_REQUESTS: ReadonlySet<Frame["body"]["case"]> = new Set(["ping"]);
+const SIBLING_REQUESTS: ReadonlySet<Frame["body"]["case"]> = new Set(["ping", "machinePipeOpen", "machinePipeData", "machinePipeAck", "machinePipeClose"]);
 
 /** A thread's uncommitted changes as devices get them (only over the sealed link). */
 export function gitChangesBody(threadId: string, r: GitChangesResult) {
@@ -270,6 +274,8 @@ export class Connection {
   private session: Session | undefined;
   /** Who is at the other end: a device of the account, or another of its machines (ADR 0048). */
   private peer: "device" | "sibling" = "device";
+  /** The SSH pipes another machine of the account opened on this link. */
+  private pipes: PipeHostLink | undefined;
   private device = "";
   private subscribed = new Set<string>();
   /**
@@ -341,6 +347,7 @@ export class Connection {
         return this.close(1008, "protocol error");
       }
       if (f.body.case === "termData" && this.peer === "device") return this.termData(f.body.value);
+      if (this.peer === "sibling") return this.siblingFrame(f);
       // Advisor's key is hidden from every output from the moment it arrives, before it waits in the queue.
       if (f.body.case === "advisorSetKey") rememberAdvisorKey(f.body.value.key);
       this.queue = this.queue.then(() => (this.state === "closed" ? undefined : this.frame(f))).catch(() => this.close(1008, "protocol error"));
@@ -361,6 +368,7 @@ export class Connection {
     clearInterval(this.followTimer);
     for (const u of this.unsubscribe) u();
     this.browserLink?.close();
+    this.pipes?.linkClosed();
     if (this.terminal) this.ctx.terminal?.forget(this.terminal);
     this.workspaceLink?.close();
     this.ctx.observatory?.forget(this.observatorySink);
@@ -423,6 +431,8 @@ export class Connection {
     this.state = "open";
     if (this.peer === "sibling") {
       // Nothing of the machine's threads, terminal, browser or files reaches another machine.
+      const machineId = this.ctx.config.siblingByKey(this.session.peerStatic)?.id;
+      this.pipes = this.ctx.machinePipes?.link({ label: this.device, machineId }, (id, body) => this.send(id, body));
       this.ctx.onSiblingOpened?.(this.session.peerStatic);
       return;
     }
@@ -490,9 +500,9 @@ export class Connection {
     if (!SIBLING_REQUESTS.has(b.case)) {
       return this.send(f.id, { case: "error", value: refusal("another machine of the account may not ask this", ErrorReason.UNSUPPORTED_REQUEST) });
     }
-    switch (b.case) {
-      case "ping":
-        return this.send(f.id, { case: "pong", value: {} });
+    if (b.case === "ping") return this.send(f.id, { case: "pong", value: {} });
+    if (!this.pipes?.frame(f.id, b)) {
+      this.send(f.id, { case: "error", value: refusal("this machine takes no SSH from other machines", ErrorReason.UNSUPPORTED_REQUEST) });
     }
   }
 
