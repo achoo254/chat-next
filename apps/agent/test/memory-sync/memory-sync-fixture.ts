@@ -34,6 +34,8 @@ export interface FakeKb {
 	topics: SyncTopic[];
 	lease: boolean;
 	paused: boolean;
+	/** The AI rules, by name, as kb_rules_put keeps them. */
+	rules: Map<string, { body: string; version: number; deleted: boolean; updatedAt: string; updatedBy: string }>;
 	/** Answers the next calls of a tool with this error text. */
 	fail: Partial<Record<KbMemoryTool, string>>;
 	/** Answers the next call of a tool with the first error text of its queue (once each). */
@@ -50,6 +52,7 @@ export function fakeKb(topics: SyncTopic[] = []): FakeKb {
 		topics,
 		lease: false,
 		paused: false,
+		rules: new Map(),
 		fail: {},
 		failOnce: {},
 		of: (tool) => kb.calls.filter((c) => c.tool === tool).map((c) => c.args),
@@ -85,6 +88,26 @@ export function fakeKb(topics: SyncTopic[] = []): FakeKb {
 					return json({ applied: true, changes: (args.changes as unknown[]).length });
 				case "memory_sync_report":
 					return json(args.want_lease === true ? { lease: kb.lease } : { lease: false });
+				case "rules_read":
+					return json({
+						rules: [...kb.rules].map(([name, r]) => ({ name, version: r.version, updated_by: r.updatedBy, updated_at: r.updatedAt, ...(r.deleted ? { deleted: true } : { body: r.body }) })),
+					});
+				case "rules_put": {
+					const name = String(args.name);
+					const cur = kb.rules.get(name);
+					const base = Number(args.base_version ?? 0);
+					if (!cur && args.delete === true) return json({ rule: { name, version: 0, deleted: true, updated_by: "", updated_at: new Date(0).toISOString() } });
+					if (cur ? base !== cur.version && !(base === 0 && cur.deleted) : base !== 0) return error('{"error":{"code":"aborted","message":"kb_rule_changed: the rule changed"}}');
+					const next = {
+						body: args.delete === true ? (cur?.body ?? "") : String(args.body),
+						version: (cur?.version ?? 0) + 1,
+						deleted: args.delete === true,
+						updatedAt: new Date().toISOString(),
+						updatedBy: String(args.machine),
+					};
+					kb.rules.set(name, next);
+					return json({ rule: { name, version: next.version, updated_by: next.updatedBy, updated_at: next.updatedAt, ...(next.deleted ? { deleted: true } : { body: next.body }) } });
+				}
 			}
 		},
 	};

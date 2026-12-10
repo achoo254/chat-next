@@ -11,12 +11,20 @@
  * to send, and one that changed while it was sent (the next round takes it).
  * A fact its topic already holds (titles compared as the server folds them)
  * is not sent again.
+ *
+ * A fact of every repository and machine goes through the machine-wide
+ * review first (global-gate.ts, ADR 0047): sent only when Jev confidently
+ * says to share it. One it keeps from the memory (a repeat, one that would
+ * override a repository's own memory, or an unsure answer) is not sent; its
+ * file still goes to the backup folder. With no review possible yet (no AI,
+ * no Jev key) the entry waits, untouched, for a later round.
  */
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { isInside } from "../accounts/paths.ts";
 import { FactRefused, type KbMemoryCall, remember, type SyncTopic } from "./kb-memory-client.ts";
 import { errorCode, moveAside, readTextIfAny, withoutLinksTo, writeTextFile } from "./memory-files.ts";
+import type { GateDecision, GateItem } from "./global-gate.ts";
 import type { HarvestEntry, HarvestPart } from "./memory-sources.ts";
 import { factOfLine, foldTitle, looksLikeIncident, looksLikeSecret, repoSlug, topicOf } from "./memory-text.ts";
 
@@ -26,6 +34,8 @@ export interface HarvestResult {
 	skippedIncident: number;
 	skippedSecret: number;
 	refused: number;
+	/** Facts of every repository and machine the review kept from the memory. */
+	keptByReview: number;
 }
 
 export interface HarvestDeps {
@@ -35,6 +45,8 @@ export interface HarvestDeps {
 	log: (line: string) => void;
 	/** An Antigravity item was sent: it is not sent again with the same content. */
 	markHarvested?: (path: string, hash: string) => void;
+	/** The machine-wide review of a fact of every repository and machine; none sends them as they are. */
+	reviewGeneral?: (item: GateItem) => Promise<GateDecision>;
 }
 
 export const harvestFolder = (dataDir: string): string => join(dataDir, "memory-sync", "harvested");
@@ -72,7 +84,7 @@ class Held {
 
 /** Sends every entry; a stop (paused memory, old server) or a failed call throws and leaves the rest for the next round. */
 export async function harvest(entries: readonly HarvestEntry[], topics: readonly SyncTopic[], deps: HarvestDeps): Promise<HarvestResult> {
-	const result: HarvestResult = { sent: 0, moved: 0, skippedIncident: 0, skippedSecret: 0, refused: 0 };
+	const result: HarvestResult = { sent: 0, moved: 0, skippedIncident: 0, skippedSecret: 0, refused: 0, keptByReview: 0 };
 	const held = new Held(topics);
 	for (const entry of entries) {
 		if (looksLikeIncident(entry.text)) {
@@ -85,6 +97,7 @@ export async function harvest(entries: readonly HarvestEntry[], topics: readonly
 		}
 		const source = createHash("sha256").update(`${entry.path}\n${entry.text}`).digest("hex").slice(0, 16);
 		let facts = 0;
+		let waits = false;
 		try {
 			for (const part of entry.parts) {
 				const asked = topicOf(part.topic);
@@ -92,9 +105,22 @@ export async function harvest(entries: readonly HarvestEntry[], topics: readonly
 				// An existing topic keeps its own title.
 				const title = held.topicOf(part, asked)?.title ?? asked;
 				const salt = `${held.topicOf(part, title)?.version ?? 0}:${source}`;
-				for (const fact of part.facts) {
-					facts++;
-					if (held.has(part, title, fact)) continue;
+				facts += part.facts.length;
+				const fresh = part.facts.filter((fact) => !held.has(part, title, fact));
+				if (fresh.length === 0) continue;
+				if (part.repo === "" && part.machine === "" && deps.reviewGeneral) {
+					const decision = await deps.reviewGeneral({ kind: "memory", title, text: fresh.join("\n") });
+					if (decision === "unavailable") {
+						waits = true;
+						break;
+					}
+					if (decision !== "share") {
+						result.keptByReview += fresh.length;
+						deps.log(`memory sync: the review kept ${fresh.length} machine-wide facts from the memory (${decision})`);
+						continue;
+					}
+				}
+				for (const fact of fresh) {
 					await remember(deps.call, { topic: title, fact, repo: part.repo, machine: part.machine, salt });
 					held.add(part, title, fact);
 					result.sent++;
@@ -106,7 +132,7 @@ export async function harvest(entries: readonly HarvestEntry[], topics: readonly
 			deps.log(`memory sync: a ${entry.tool} memory entry was refused (${err.message})`);
 			continue;
 		}
-		if (facts === 0 && entry.rendering !== true) continue;
+		if (waits || (facts === 0 && entry.rendering !== true)) continue;
 		if (entry.itemHash !== undefined) {
 			deps.markHarvested?.(entry.path, entry.itemHash);
 			continue;

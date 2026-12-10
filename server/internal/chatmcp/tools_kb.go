@@ -488,6 +488,8 @@ func kbTools() []toolDef {
 		{"kb_capture_classify", ScopeKBWrite, addKBCaptureClassify},
 		{"kb_capture_list", ScopeKBRead, addKBCaptureList},
 		{"kb_capture_topic_art", ScopeKBWrite, addKBCaptureTopicArt},
+		{"kb_rules_read", ScopeKBRead, addKBRulesRead},
+		{"kb_rules_put", ScopeKBWrite, addKBRulesPut},
 		{"kb_save_message", ScopeKBWrite, addKBSaveMessage},
 		{"kb_set_tags", ScopeKBWrite, addKBSetTags},
 		{"kb_trash", ScopeKBWrite, addKBTrash},

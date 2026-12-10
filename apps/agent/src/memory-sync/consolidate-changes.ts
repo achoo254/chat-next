@@ -39,7 +39,7 @@ const changeSchema = z.object({
 export type ReviewChange = z.infer<typeof changeSchema>;
 
 /** The JSON of the AI's answer: the whole answer, or what sits in a code fence or between the outer braces. */
-function jsonOf(text: string): unknown {
+export function jsonOf(text: string): unknown {
 	const candidates = [text.trim()];
 	const fence = /```(?:json)?\s*([\s\S]*?)```/.exec(text);
 	if (fence?.[1]) candidates.push(fence[1].trim());

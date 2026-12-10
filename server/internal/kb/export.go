@@ -58,6 +58,9 @@ var exportParts = []struct{ name, sql string }{
 	{"kb/topic_art.json", `SELECT coalesce(jsonb_agg(jsonb_build_object('branch', a.branch, 'crystal', a.crystal,
 		'updated_at', a.updated_at) ORDER BY a.branch), '[]') FROM kb.topic_art a
 		JOIN public.users u ON u.id = a.owner_id WHERE u.tenant_id = $1 AND a.owner_id = $2`},
+	{"kb/ai_rules.json", `SELECT coalesce(jsonb_agg(jsonb_build_object('name', r.name, 'body', r.body, 'version', r.version,
+		'deleted', r.deleted, 'updated_by', r.updated_by, 'updated_at', r.updated_at) ORDER BY r.name), '[]') FROM kb.ai_rules r
+		JOIN public.users u ON u.id = r.owner_id WHERE u.tenant_id = $1 AND r.owner_id = $2`},
 	{"kb/chat_ai_settings.json", `SELECT coalesce(jsonb_agg(jsonb_build_object('chat_id', a.chat_id, 'hidden_from_ai', a.hidden_from_ai,
 		'updated_at', a.updated_at) ORDER BY a.chat_id), '[]') FROM kb.chat_ai_snapshots a WHERE a.tenant_id = $1 AND a.user_id = $2`},
 }
@@ -76,7 +79,7 @@ type exportFile struct {
 // base into sink, all of one moment: its documents with their metadata, tags,
 // links and share links (never a token), every version's Markdown under
 // kb/documents/<id>/v<n>.md, its collections, pins, reading positions, the
-// crystals of its topic branches (kb/topic_art.json),
+// crystals of its topic branches (kb/topic_art.json), its AI rules (kb/ai_rules.json),
 // chat AI settings, security news (kb/intel.json, texts opened), architecture sources, news and which documents are its weekly digests and pattern notes (kb/arch.json, texts opened), and its original files under kb/files/ while the size
 // cap allows (kb/files.json lists every file). The trash is included. It
 // reads while the switch serves the owner (chat-read or chat, the hold

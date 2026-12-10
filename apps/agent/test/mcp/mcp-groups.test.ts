@@ -47,6 +47,8 @@ describe("the tool groups", () => {
 		// The memory sync's report, the security news reader's and the Architecture reader's tools are the service's own too.
 		expect(toolGroup("kb")?.internalTools).toEqual([
 			"memory_sync_report",
+			"rules_read",
+			"rules_put",
 			"intel_add_items",
 			"intel_sources_read",
 			"intel_sources_report",

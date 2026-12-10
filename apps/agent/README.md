@@ -405,6 +405,15 @@ bản dựng lại. Mỗi 10 phút tunelo chạy một lượt (không chồng l
   đã đọc được áp ngay bằng `kb_memory_apply`, mỗi lô tối đa 20; thay đổi phá huỷ tối đa 20 mỗi lượt, 60 mỗi ngày; chủ đề của repo
   hay máy không bị đổi thành chung. Không có Claude đăng nhập: bỏ dọn.
 
+- **Quy tắc AI** (ADR 0047): giữa thu và dựng, tệp `*.md` chữ thường của `<thư mục Claude>/rules/` đồng bộ qua `kb_rules_read`,
+  `kb_rules_put`. Tệp đúng y bản AgentKit cài (hash trong `~/.agentkit/adapters/*/*/.agentkit/native-skill-hashes.json`) không gửi;
+  bộ cài ghi đè quy tắc đã sửa thì bản của người dùng được viết lại. Hai máy cùng sửa: bản mới hơn thắng, bản cục bộ bị thay cất ở
+  `<dữ liệu tunelo>/memory-sync/rules-replaced/`. Xoá ở một máy là xoá mọi máy. tunelo viết `tunelo-rules-sync.md` (không đồng bộ) nói
+  quy tắc và ghi nhớ của repo luôn ưu tiên; Codex và Antigravity đọc quy tắc ở `<dữ liệu tunelo>/memory-sync/render/rules/`.
+- **Kiểm duyệt mục toàn máy** (ADR 0047): quy tắc thêm hay sửa và dòng trí nhớ chung chỉ gửi khi Claude của máy đề xuất (so với quy tắc
+  chung, trí nhớ chung và chủ đề của từng repo) và Jev, từ tóm tắt trừu tượng của đề xuất, chắc chắn chọn đồng bộ. Jev chọn không hay
+  không chắc: quy tắc ở lại máy (không hỏi lại tới khi tệp đổi), dòng trí nhớ không gửi. Không có Claude hay khoá Advisor: chờ lượt sau.
+
 Mỗi bước báo `kb_memory_sync_report` (chỉ số đếm và mã lỗi ngắn); phiên chat không thấy công cụ này. Trạng thái giữa các lượt
 (lần dọn cuối, số thay đổi trong ngày, item Antigravity đã thu) ở `<dữ liệu tunelo>/memory-sync/state.json`. Cấu hình trong
 `config.json`: `"memorySync": { "enabled": false }` tắt hẳn, `"machine": "<tên>"` đặt tên máy (mặc định hostname chữ thường),

@@ -71,6 +71,36 @@ describe("the harvest", () => {
 		expect(readFileSync(join(mem, "MEMORY.md"), "utf8")).toBe("# Index\r\n- [Other](other.md) — khác\r\nghi chú tay\r\n");
 	});
 
+	test("sends a fact of every repository only when the machine-wide review shares it; a repository's fact is never reviewed", async () => {
+		const s = setup();
+		const mem = join(s.repoProject, "memory");
+		writeFileSync(join(mem, "commit-rules.md"), MEMO("Commit rules", "Quy ước commit", "Dùng feat/fix."));
+		writeFileSync(join(s.homeProject, "memory", "pc.md"), MEMO("PC", "", "Làm việc trên PC Windows."));
+		const kb = fakeKb();
+		const projects = await claudeProjects(s.claudeHome, s.home, s.git);
+		const reviewed: string[] = [];
+		const run = (decision: "duplicate" | "unavailable") =>
+			harvest(claudeEntries(projects, []), [], {
+				call: kb.call,
+				dataDir: s.dataDir,
+				now: () => Date.UTC(2026, 11, 5, 18),
+				log: () => undefined,
+				reviewGeneral: async (item) => {
+					reviewed.push(item.title);
+					return decision;
+				},
+			});
+
+		// No review possible yet: the general file waits where it is; the repository's goes.
+		expect(await run("unavailable")).toMatchObject({ sent: 1, keptByReview: 0 });
+		expect(existsSync(join(s.homeProject, "memory", "pc.md"))).toBe(true);
+		// Kept from the memory by the review: not sent, but its file is put aside like a sent one.
+		expect(await run("duplicate")).toMatchObject({ sent: 0, keptByReview: 1, moved: 1 });
+		expect(kb.of("remember").map((a) => a.topic)).toEqual(["Quy ước commit"]);
+		expect(readdirSync(join(harvestFolder(s.dataDir), "global"))).toEqual(["2026-12-06-pc.md"]);
+		expect(reviewed).toEqual(["PC", "PC"]);
+	});
+
 	test("keeps incident records and credentials on the machine, and sends nothing twice", async () => {
 		const s = setup();
 		const mem = join(s.repoProject, "memory");

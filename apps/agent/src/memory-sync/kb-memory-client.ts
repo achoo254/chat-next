@@ -16,7 +16,7 @@ import { answerOf } from "../chat-inbox/inbox-messages.ts";
 import type { ReviewChange } from "./consolidate-changes.ts";
 
 /** The Knowledge Base tools the sync calls, by tunelo's names (Chat serves them as kb_*). */
-export type KbMemoryTool = "remember" | "memory_review" | "memory_apply" | "memory_sync_report";
+export type KbMemoryTool = "remember" | "memory_review" | "memory_apply" | "memory_sync_report" | "rules_read" | "rules_put";
 export type KbMemoryCall = (tool: KbMemoryTool, args: Record<string, unknown>) => Promise<CallToolResult>;
 
 /**
@@ -100,7 +100,7 @@ function codeOf(error: string): string | undefined {
 }
 
 /** The answer as JSON, or the failure as one of the errors above. */
-function valueOf(tool: KbMemoryTool, result: CallToolResult): unknown {
+export function valueOf(tool: KbMemoryTool, result: CallToolResult): unknown {
 	const answer = answerOf(result);
 	if (answer.ok) return answer.value;
 	const code = codeOf(answer.error);

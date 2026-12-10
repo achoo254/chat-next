@@ -9,10 +9,16 @@
  * (counts and a short code, never memory text). It runs while the Knowledge
  * Base tools are served here and someone is signed in to Chat.
  *
+ * Between the harvest and the render, the user's AI rules are synced
+ * (rules-sync.ts, ADR 0047). Everything that would hold on every machine (a
+ * fact of every repository, a rule) first goes through the machine-wide
+ * review: the machine's AI proposes and Jev decides (global-gate.ts).
+ *
  * What the machine keeps between rounds (`<data>/memory-sync/state.json`,
  * owner-only): when it last tidied and the day's destructive changes, the
  * Antigravity items harvested (by content hash), the titles of the topics it
- * rendered (an edited rendering of a topic gone still names it).
+ * rendered (an edited rendering of a topic gone still names it), and the
+ * rules in step with Chat and those the review kept on this machine.
  */
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -20,10 +26,13 @@ import { dirname, join } from "node:path";
 import { writePrivateFile } from "@tunelo/client";
 import { type ConsolidateAsk, consolidate } from "./consolidate.ts";
 import { harvest } from "./harvester.ts";
+import type { JevClientOptions } from "../advisor/jev-client.ts";
+import { type GateContext, type GateDecision, type GateItem, reviewGlobal } from "./global-gate.ts";
 import { CallFailed, type KbMemoryCall, readAllTopics, reportSync, type SyncReport, SyncStopped, type SyncTopic } from "./kb-memory-client.ts";
 import { errorCode } from "./memory-files.ts";
 import { antigravityEntries, claudeEntries, claudeProjects, codexEntries, type GitRemote, gitOrigin } from "./memory-sources.ts";
 import { renderClaudeProject, renderOtherTools, topicsForMachine } from "./render.ts";
+import { readRules, type RuleMark, syncRules } from "./rules-sync.ts";
 
 export const MEMORY_SYNC_POLL_MS = 10 * 60_000;
 const TIDY_MIN_GAP_MS = 60 * 60_000;
@@ -45,6 +54,9 @@ export interface MemorySyncDeps {
 	call: KbMemoryCall;
 	/** The machine's AI for the tidy-up; undefined while none is signed in. */
 	ai: () => Promise<{ ask: ConsolidateAsk } | undefined>;
+	/** The machine's Advisor key, for Jev's decision on what holds on every machine; undefined when none is set. */
+	jevKey?: () => Promise<string | undefined>;
+	jev?: JevClientOptions;
 	dataDir: string;
 	claudeHome: string;
 	home?: string;
@@ -62,11 +74,19 @@ interface SyncState {
 	destructive: number;
 	harvested: Record<string, string>;
 	titles: Record<string, string>;
+	rules: Record<string, RuleMark>;
+	keptHere: Record<string, string>;
 }
 
 const dayOf = (at: number): string => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Saigon" }).format(at);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const strings = (v: unknown): Record<string, string> => (isRecord(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string")) : {});
+const marks = (v: unknown): Record<string, RuleMark> =>
+	isRecord(v)
+		? Object.fromEntries(
+				Object.entries(v).filter((e): e is [string, RuleMark] => isRecord(e[1]) && typeof e[1].version === "number" && typeof e[1].hash === "string"),
+			)
+		: {};
 
 export class MemorySync {
 	private timer: ReturnType<typeof setInterval> | undefined;
@@ -105,7 +125,15 @@ export class MemorySync {
 		}
 		const s = isRecord(raw) ? raw : {};
 		const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
-		return { lastTidy: num(s.lastTidy), day: typeof s.day === "string" ? s.day : "", destructive: num(s.destructive), harvested: strings(s.harvested), titles: strings(s.titles) };
+		return {
+			lastTidy: num(s.lastTidy),
+			day: typeof s.day === "string" ? s.day : "",
+			destructive: num(s.destructive),
+			harvested: strings(s.harvested),
+			titles: strings(s.titles),
+			rules: marks(s.rules),
+			keptHere: strings(s.keptHere),
+		};
 	}
 
 	private save(): void {
@@ -169,15 +197,37 @@ export class MemorySync {
 				...(await codexEntries(this.home, this.git)),
 				...(await antigravityEntries(this.home, this.git, (path, hash) => this.state.harvested[path] === hash)),
 			];
-			const h = await harvest(entries, topics, { call: deps.call, dataDir: deps.dataDir, now: this.now, log: deps.log, markHarvested: (path, hash) => void (this.state.harvested[path] = hash) });
-			if (h.skippedIncident + h.skippedSecret + h.refused > 0) deps.log(`memory sync: kept on the machine skipped_incident=${h.skippedIncident} skipped_secret=${h.skippedSecret} refused=${h.refused}`);
+			const read = topics;
+			let shared: { name: string; body: string }[] | undefined;
+			const review = async (item: GateItem, ctx?: GateContext) => {
+				if (!ctx) {
+					shared ??= await readRules(deps.call).then((rs) => rs.filter((r) => !r.deleted).map((r) => ({ name: r.name, body: r.body })), () => []);
+					ctx = {
+						rules: shared,
+						general: read.filter((t) => t.chatId === null && t.repo === "" && t.machine === "" && !t.sensitive).map((t) => ({ title: t.title, lines: t.lines.map((l) => l.text) })),
+						repos: read.filter((t) => t.chatId === null && t.repo !== "" && !t.sensitive).map((t) => ({ repo: t.repo, title: t.title })),
+					};
+				}
+				return reviewGlobal(item, ctx, { ai: deps.ai, jevKey: deps.jevKey ?? (async () => undefined), ...(deps.jev ? { jev: deps.jev } : {}), signal: this.stopper.signal });
+			};
+			const h = await harvest(entries, topics, {
+				call: deps.call,
+				dataDir: deps.dataDir,
+				now: this.now,
+				log: deps.log,
+				markHarvested: (path, hash) => void (this.state.harvested[path] = hash),
+				reviewGeneral: (item) => review(item),
+			});
+			if (h.skippedIncident + h.skippedSecret + h.refused + h.keptByReview > 0)
+				deps.log(`memory sync: kept on the machine skipped_incident=${h.skippedIncident} skipped_secret=${h.skippedSecret} refused=${h.refused} kept_by_review=${h.keptByReview}`);
 			this.save();
 			await report("harvest", { count: h.sent });
 
 			stage = "render";
 			if (h.sent > 0 || h.moved > 0) topics = await readAllTopics(deps.call);
+			const rules = await this.rules(topics, review);
 			const mine = topicsForMachine(topics, machine);
-			const results = [...projects.map((p) => renderClaudeProject(p, mine)), renderOtherTools(deps.dataDir, this.home, mine)];
+			const results = [...projects.map((p) => renderClaudeProject(p, mine)), renderOtherTools(deps.dataDir, this.home, mine, rules)];
 			const written = new Set(results.flatMap((r) => [...r.written]));
 			const errors = results.flatMap((r) => r.errors);
 			if (errors.length > 0) deps.log(`memory sync: ${errors.length} memory files not written (${[...new Set(errors)].join(", ")})`);
@@ -196,6 +246,37 @@ export class MemorySync {
 			const why = err instanceof CallFailed ? `: ${err.message}` : err instanceof Error ? `: ${err.name}${"code" in err ? ` ${String(err.code)}` : ""}` : "";
 			deps.log(`memory sync: the ${stage} stopped (${code}${why})`);
 			if (!(err instanceof SyncStopped && err.code === "old_server")) await report(stage, { error: code }).catch(() => undefined);
+		}
+	}
+
+	/**
+	 * Syncs the AI rules; the rules every machine has, for the other tools.
+	 * A failure stops the rules alone, never the memory: undefined then, and
+	 * the other tools' rule files are left as they are.
+	 */
+	private async rules(topics: readonly SyncTopic[], review: (item: GateItem, ctx: GateContext) => Promise<GateDecision>): Promise<{ name: string; body: string }[] | undefined> {
+		const { deps } = this;
+		try {
+			const r = await syncRules(this.state, {
+				call: deps.call,
+				machine: deps.machine(),
+				claudeHome: deps.claudeHome,
+				home: this.home,
+				dataDir: deps.dataDir,
+				now: this.now,
+				log: deps.log,
+				review,
+				topics,
+			});
+			if (r.sent + r.written + r.removed + r.keptHere > 0) deps.log(`rules sync: sent=${r.sent} written=${r.written} removed=${r.removed} kept_here=${r.keptHere}`);
+			return r.shared;
+		} catch (err) {
+			if (this.stopper.signal.aborted) return undefined;
+			const why = err instanceof SyncStopped ? err.code : err instanceof CallFailed ? err.message : errorCode(err);
+			deps.log(`rules sync: stopped (${why})`);
+			return undefined;
+		} finally {
+			this.save();
 		}
 	}
 

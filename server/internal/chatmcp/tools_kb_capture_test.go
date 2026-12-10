@@ -60,7 +60,7 @@ func (e *kbEnv) machineClient() *mcp.ClientSession {
 	})
 }
 
-var machineTools = []string{"kb_capture_classify", "kb_capture_list", "kb_capture_note", "kb_capture_topic_art", "kb_capture_trash", "kb_capture_update"}
+var machineTools = []string{"kb_capture_classify", "kb_capture_list", "kb_capture_note", "kb_capture_topic_art", "kb_capture_trash", "kb_capture_update", "kb_rules_put", "kb_rules_read"}
 
 // The machine's tools manage the owner's documents: no other client is
 // offered them or may call them; each write needs an op_id and a retry

@@ -109,7 +109,7 @@ export function renderClaudeProject(project: ClaudeProject, machineTopics: reado
 		entries.push(lineOf(t));
 	}
 	if (gather && general.length > 0) {
-		const summary = `${general.length} chủ đề trí nhớ chung`;
+		const summary = `${general.length} chủ đề trí nhớ chung; ghi nhớ và quy tắc riêng của repo được ưu tiên hơn`;
 		files.set(GLOBAL_FILE, renderMemoryFile("Trí nhớ chung", summary, { topicId: "global", version: general.length }, general.map(section).join("\n\n")));
 		entries.unshift(link("Trí nhớ chung", GLOBAL_FILE, summary));
 	}
@@ -133,7 +133,10 @@ function removeStale(memoryDir: string, keep: ReadonlySet<string>): void {
 
 export const renderFolder = (dataDir: string): string => join(dataDir, "memory-sync", "render");
 
-export function renderOtherTools(dataDir: string, home: string, machineTopics: readonly SyncTopic[]): RenderResult {
+/** The precedence line of every rendering for other tools (ADR 0047). */
+export const REPO_FIRST = "Quy tắc và ghi nhớ của repo đang làm (AGENTS.md, CLAUDE.md, .claude/rules và memory của repo) luôn được ưu tiên cao nhất; khi khác các mục chung dưới đây, làm theo repo.";
+
+export function renderOtherTools(dataDir: string, home: string, machineTopics: readonly SyncTopic[], rules?: readonly { name: string; body: string }[]): RenderResult {
 	const out: RenderResult = { written: new Set(), errors: [] };
 	const targets = [
 		...(existsSync(join(home, ".codex")) ? [join(home, ".codex", "AGENTS.md")] : []),
@@ -152,12 +155,22 @@ export function renderOtherTools(dataDir: string, home: string, machineTopics: r
 	attempt(out.errors, () => {
 		for (const name of readdirSync(folder)) if (name.endsWith(".md") && !files.has(name)) rmSync(join(folder, name), { force: true });
 	});
+	// Rules not read this round (undefined): the files written before stay as they are.
+	const rulesFolder = join(folder, "rules");
+	const ruleNames = new Set(rules ? rules.map((r) => r.name) : existsSync(rulesFolder) ? readdirSync(rulesFolder).filter((n) => n.endsWith(".md")) : []);
+	for (const r of rules ?? []) attempt(out.errors, () => void writeTextFile(join(rulesFolder, r.name), () => r.body));
+	if (rules)
+		attempt(out.errors, () => {
+			if (existsSync(rulesFolder)) for (const name of readdirSync(rulesFolder)) if (name.endsWith(".md") && !ruleNames.has(name)) rmSync(join(rulesFolder, name), { force: true });
+		});
 	const block = [
 		"## Trí nhớ đồng bộ (tunelo)",
 		"",
 		"Trí nhớ của người dùng, đồng bộ từ Knowledge của Chat. Đọc trước khi làm việc; chỉ đọc, không sửa các tệp này.",
+		REPO_FIRST,
 		`- Mọi nơi: ${join(folder, "global.md")}`,
 		...repos.map((repo) => `- Khi làm trong repo có remote origin \`${repo}\`: ${join(folder, `${repoSlug(repo)}.md`)}`),
+		...(ruleNames.size > 0 ? ["", "Quy tắc toàn máy của người dùng (làm theo khi repo không nói khác):", ...[...ruleNames].sort().map((name) => `- ${join(rulesFolder, name)}`)] : []),
 	];
 	for (const path of targets) attempt(out.errors, () => void writeTextFile(path, (old) => withBlock(old ?? "", block)));
 	if (out.errors.length < targets.length + files.size) for (const t of machineTopics) out.written.add(t.id);

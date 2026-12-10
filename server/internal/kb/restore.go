@@ -120,6 +120,12 @@ DO $$ BEGIN
 		DELETE FROM kb.arch_notes WHERE owner_id IN (SELECT id FROM kb_restore_gone) OR document_id IN (SELECT id FROM kb_restore_docs);
 	END IF;
 END $$;
+-- kb.ai_rules came with migration 0024.
+DO $$ BEGIN
+	IF to_regclass('kb.ai_rules') IS NOT NULL THEN
+		DELETE FROM kb.ai_rules WHERE owner_id IN (SELECT id FROM kb_restore_gone);
+	END IF;
+END $$;
 DELETE FROM kb.operations WHERE user_id IN (SELECT id FROM kb_restore_gone);
 WITH gone AS (
 	DELETE FROM kb.files WHERE owner_id IN (SELECT id FROM kb_restore_gone) OR document_id IN (SELECT id FROM kb_restore_docs)

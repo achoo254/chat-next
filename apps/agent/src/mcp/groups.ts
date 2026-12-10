@@ -307,14 +307,14 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		writeTools: KB_WRITE_TOOLS,
 		// The call without confirm_token only previews; the one with it saves.
 		twoStepTools: ["save_note", "update_note"],
-		// The memory sync's report of this machine (memory-sync/), the hand-over of the security news and the list of its
+		// The memory sync's report of this machine and the AI rules it syncs (memory-sync/), the hand-over of the security news and the list of its
 		// sources with how far each was read (chat-intel/), and the Architecture sources, items, candidates, the Advisor's
 		// decisions on them and Telegram's search and samples (arch-intel/): the service calls them itself, no session is offered them.
-		internalTools: ["memory_sync_report", "intel_add_items", "intel_sources_read", "intel_sources_report", "intel_sources_import", ...ARCH_READ_TOOLS, ...ARCH_WRITE_TOOLS, ...CAPTURE_WRITE_TOOLS, "capture_list"],
+		internalTools: ["memory_sync_report", "rules_read", "rules_put", "intel_add_items", "intel_sources_read", "intel_sources_report", "intel_sources_import", ...ARCH_READ_TOOLS, ...ARCH_WRITE_TOOLS, ...CAPTURE_WRITE_TOOLS, "capture_list"],
 		tokenScopes: {
 			read: ["kb:read"],
 			write: ["kb:write"],
-			writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report", "intel_add_items", "intel_sources_report", "intel_sources_import", ...ARCH_WRITE_TOOLS, ...CAPTURE_WRITE_TOOLS],
+			writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report", "rules_put", "intel_add_items", "intel_sources_report", "intel_sources_import", ...ARCH_WRITE_TOOLS, ...CAPTURE_WRITE_TOOLS],
 		},
 		writesAlwaysAsk: true,
 		opIdTools: [...KB_WRITE_TOOLS, "remember"],

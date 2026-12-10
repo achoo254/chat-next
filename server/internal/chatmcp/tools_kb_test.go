@@ -236,8 +236,8 @@ func TestKBToolsListedOnlyWithTheirScope(t *testing.T) {
 	}
 	for _, def := range kbTools() {
 		want := ScopeKBWrite
-		// kb_capture_list is the machine's only read tool, offered to no other client.
-		if slices.Contains(kbReadTools, def.name) || def.name == "kb_capture_list" {
+		// kb_capture_list and kb_rules_read are the machine's read tools, offered to no other client.
+		if slices.Contains(kbReadTools, def.name) || def.name == "kb_capture_list" || def.name == "kb_rules_read" {
 			want = ScopeKBRead
 		}
 		if def.scope != want {
