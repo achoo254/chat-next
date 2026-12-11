@@ -80,6 +80,9 @@ export const AGENT_REPLY_ASSISTANT = [3, 46, 0] as const;
  */
 export const AGENT_CHAT_DRAFT = [3, 93, 0] as const;
 
+/** The first tunelo that takes a text forwarded from a session of another machine (SessionMessageForward). */
+export const AGENT_SESSION_MESSAGES = [3, 96, 0] as const;
+
 /** The first tunelo that refuses ThreadClose while anything goes on in the session, so a device may offer "close session". */
 export const AGENT_SAFE_CLOSE = [3, 3, 5] as const;
 

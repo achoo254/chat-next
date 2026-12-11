@@ -23,7 +23,8 @@ import { SessionMessagesDock } from "../../src/machines/cards/session-message.ts
 import { viMachines } from "../../src/machines/copy-vi.ts";
 import { MachineLink, RemoteError } from "../../src/machines/link/machine-link.ts";
 import { machineErrorText } from "../../src/machines/machine-errors.ts";
-import { ForwardDialog, type ForwardTarget } from "../../src/machines/session-forward.tsx";
+import { ForwardDialog, forwardTargets, type ForwardTarget } from "../../src/machines/session-forward.tsx";
+import type { MachineView } from "../../src/machines/use-machines.ts";
 import { defaultAnswer, FakeMachine, until } from "./fake-machine.ts";
 
 const wrap = (node: ReactNode) => render(<I18nProvider>{node}</I18nProvider>);
@@ -169,6 +170,18 @@ describe("Chuyển sang phiên…", () => {
 	it("says when no machine is online", () => {
 		wrap(<ForwardDialog text="x" source={source} targets={[]} onClose={() => undefined} onForwarded={() => undefined} />);
 		expect(screen.getByText(viMachines.sessionMessages.forwardNoMachine)).toBeTruthy();
+	});
+
+	it("offers only machines online whose tunelo takes a forwarded text", () => {
+		const view = (ref: string, version: string, on = true) =>
+			({
+				entry: { ref, name: ref, agentVersion: version },
+				link: {},
+				state: { info: null, threads: [] },
+				conn: { kind: on ? "on" : "off" },
+			}) as unknown as MachineView;
+		const refs = forwardTargets([view("old", "3.95.0"), view("new", "3.96.0"), view("asleep", "3.96.0", false), view("unknown", "")]).map((x) => x.ref);
+		expect(refs).toEqual(["new"]);
 	});
 });
 

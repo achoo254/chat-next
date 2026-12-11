@@ -47,7 +47,7 @@ import { ProjectConfigHint } from "./project-config.tsx";
 import { AgentText } from "./rich/agent-text.tsx";
 import { leadingCommand } from "./slash-commands.ts";
 import { StatusBar } from "./status-bar.tsx";
-import { ForwardButton, ForwardContext, ForwardHost } from "./session-forward.tsx";
+import { ForwardButton, ForwardContext, ForwardHost, useForwardOffered } from "./session-forward.tsx";
 import { ContextHint } from "./usage/context-hint.tsx";
 import { sessionMeter } from "./usage/session-meter.ts";
 import { EMPTY_JOURNAL, orderedItems } from "./transcript/reducer.ts";
@@ -180,6 +180,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 	useSessionMessages(link, threadId, online);
 	/** The text "Chuyển sang phiên…" opened its dialog for; null while closed. */
 	const [forwarding, setForwarding] = useState<string | null>(null);
+	const forwardOffered = useForwardOffered();
 	const modern = versionAtLeast(state.info?.agentVersion ?? "", AGENT_2_0_1);
 	const profiles = useProfiles(link, state.machineAccounts, online, provider);
 	const profileId = sessionProfileId(state.machineAccounts, threadId, threadInfo, profiles.list);
@@ -447,7 +448,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 					) : (
 						<PlainStepsContext value={embed !== undefined}>
 						<UseTextContext value={onUseText ?? null}>
-						<ForwardContext value={embed === undefined && !advisorThread ? setForwarding : null}>
+						<ForwardContext value={embed === undefined && !advisorThread && forwardOffered ? setForwarding : null}>
 						<Transcript
 							blocks={blocks}
 							previous={previous}

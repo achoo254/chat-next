@@ -1,15 +1,16 @@
 // "Chuyển sang phiên…" under a message of the session: the owner picks one of
 // the account's machines online and one of its sessions, and the text goes
 // straight into that session (SessionMessageForward to that machine's link),
-// labelled as the owner's forward from this session. A tunelo that does not
-// know it answers UNSUPPORTED_REQUEST, said in the dialog.
+// labelled as the owner's forward from this session. Only machines whose
+// tunelo takes it are offered; with none online the button is not shown.
 import { createContext, useContext, useState, type FormEvent } from "react";
 import type { ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { Icon } from "../components/screen-icons.tsx";
 import { DialogHead, Modal, useDomId } from "../messaging/ui/parts.tsx";
 import { useServices } from "../messaging/data/services.tsx";
+import { AGENT_SESSION_MESSAGES, versionAtLeast } from "./agent-version.ts";
 import type { MachineLink } from "./link/machine-link.ts";
-import { errorText, useHub, useMachineViews, useNow } from "./use-machines.ts";
+import { errorText, useHub, useMachineViews, useNow, type MachineView } from "./use-machines.ts";
 import { useMachinesCopy } from "./use-machines-copy.ts";
 
 /** Offers a text of the transcript for forwarding; null where nothing is forwarded (the Chat app's AI panel). */
@@ -51,14 +52,23 @@ export function ForwardButton({ text }: { text: string }) {
 	);
 }
 
-/** The dialog over the account's machines online (this one included), with a toast once the text went. */
-export function ForwardHost({ text, source, onClose }: { text: string; source: ForwardSource; onClose: () => void }) {
-	const hub = useHub();
-	const views = useMachineViews(hub, useNow());
-	const { toasts } = useServices();
-	const targets: ForwardTarget[] = views
-		.filter((v) => v.conn.kind === "on")
+/** The machines online whose tunelo takes a forwarded text (this one included). */
+export function forwardTargets(views: readonly MachineView[]): ForwardTarget[] {
+	return views
+		.filter((v) => v.conn.kind === "on" && versionAtLeast(v.state.info?.agentVersion || v.entry.agentVersion, AGENT_SESSION_MESSAGES))
 		.map((v) => ({ ref: v.entry.ref, name: v.entry.name, link: v.link, threads: v.state.threads }));
+}
+
+/** Whether some machine online takes a forwarded text, so the button is worth showing. */
+export function useForwardOffered(): boolean {
+	return forwardTargets(useMachineViews(useHub(), useNow())).length > 0;
+}
+
+/** The dialog over the account's machines online that take it, with a toast once the text went. */
+export function ForwardHost({ text, source, onClose }: { text: string; source: ForwardSource; onClose: () => void }) {
+	const views = useMachineViews(useHub(), useNow());
+	const { toasts } = useServices();
+	const targets = forwardTargets(views);
 	return <ForwardDialog text={text} source={source} targets={targets} onClose={onClose} onForwarded={(words) => toasts.show(words)} />;
 }
 
