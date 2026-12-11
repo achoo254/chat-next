@@ -4327,7 +4327,9 @@ function accessNarrowed(before: EffectiveAccess, next: EffectiveAccess, blockedB
   if (SCOPES.indexOf(next.scope) < SCOPES.indexOf(before.scope) || ACTIONS.indexOf(next.action) < ACTIONS.indexOf(before.action)) return true;
   if (next.pushesMessages && !before.pushesMessages) return true;
   if (blockedNext.some((dir) => !blockedBefore.includes(dir))) return true;
-  return before.mcp.some((name) => !next.mcp.includes(name)) || before.folders.some((dir) => !next.folders.includes(dir));
+  if (before.mcp.some((name) => !next.mcp.includes(name))) return true;
+  // The whole machine lists no folders: every folder is in it, so leaving a list of folders for it is more, not less.
+  return next.scope === "folders" && before.folders.some((dir) => !next.folders.includes(dir));
 }
 
 function pickServers<T>(all: Record<string, T>, names: readonly string[]): Record<string, T> {

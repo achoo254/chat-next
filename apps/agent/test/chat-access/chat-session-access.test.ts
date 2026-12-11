@@ -112,6 +112,15 @@ describe("a chat session's access", () => {
 		expect(s.provider.log.policies?.at(-1)?.chatAccess?.action).toBe("ask");
 	});
 
+	test("from some folders to the whole machine is more access: the open session is not touched", async () => {
+		const s = setup(machine());
+		const thread = await s.open(1n);
+		await until(s.core, thread.id, (i) => byCase(i, "turn").some((x) => x.body.value.state === TurnState.COMPLETED));
+		s.set(machine({ scope: "machine", action: "free", folders: [] }));
+		await s.core.applyChatAccess();
+		expect(s.provider.log.closed).toBe(0);
+	});
+
 	test("a device cannot pick a permission mode for a chat's session, nor open it in a terminal", async () => {
 		const s = setup(machine());
 		const thread = await s.open(1n);
