@@ -2,7 +2,7 @@
 // #topic-states, #connection-states).
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import type { Chat } from "@achoo254/chat-core";
-import { compactWindow, isPictureInPictureSupported } from "../../compact/compact-window-store.ts";
+import { compactWindow, isPictureInPictureSupported, useCompactPin } from "../../compact/compact-window-store.ts";
 import { useLoader } from "../../components/delayed-loader.tsx";
 import { Icon } from "../../components/icon.tsx";
 import { AiMark } from "../../machines/ai-mark.tsx";
@@ -301,6 +301,25 @@ function LeftBar({ chat }: { chat: Chat }) {
 	);
 }
 
+/** In the compact window: keeps it on this chat whatever the page opens, or lets it follow the page again. */
+function CompactPinButton({ chatId, topicId }: { chatId: number; topicId: number }) {
+	const copy = useCopy();
+	const pinned = useCompactPin() !== null;
+	const label = pinned ? copy.convo.compactUnpin : copy.convo.compactPin;
+	return (
+		<button
+			type="button"
+			className="icon-btn"
+			aria-pressed={pinned}
+			aria-label={label}
+			title={label}
+			onClick={() => (pinned ? compactWindow.unpin() : compactWindow.pinChat({ chatId, topicId }))}
+		>
+			<Icon name="pin" />
+		</button>
+	);
+}
+
 interface ConversationProps {
 	chatId: number;
 	topicId: number;
@@ -481,10 +500,11 @@ export function Conversation({ chatId, topicId, infoOpen, aiOpen = false }: Conv
 						</button>
 					)}
 					{!compact && isPictureInPictureSupported() && (
-						<button type="button" className="icon-btn" aria-label={copy.convo.openCompact} onClick={() => void compactWindow.open()}>
+						<button type="button" className="icon-btn" aria-label={copy.convo.openCompact} onClick={() => void compactWindow.open({ chatId, topicId: effectiveTopic })}>
 							<Icon name="pip" />
 						</button>
 					)}
+					{compact && <CompactPinButton chatId={chatId} topicId={effectiveTopic} />}
 					{!compact && (
 						<button
 							type="button"

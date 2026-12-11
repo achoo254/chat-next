@@ -234,6 +234,17 @@ export interface Ui {
 
 export const UiContext = createContext<Ui | null>(null);
 
+/** What the chat screen shows, for the compact window that lives beside every screen. */
+export interface ChatPage {
+	readonly ui: Ui;
+	/** The chat the page has open (0: none). */
+	readonly chatId: number;
+	readonly topicId: number;
+}
+
+/** The chat screen while it is mounted, else null (settings and other screens). */
+export const chatPage = new Cell<ChatPage | null>(null);
+
 /**
  * Opens the open conversation's in-chat search with a query (a tapped
  * #hashtag). Provided by the conversation; null elsewhere (dialogs, other

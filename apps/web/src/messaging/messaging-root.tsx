@@ -30,7 +30,9 @@ import { accountData, blockedData, myBotsData, notificationSettingsData, privacy
 import { ServicesContext, Toasts, useServices, useUnreadTotals, type Services } from "./data/services.tsx";
 import { ChatStore } from "./data/store.ts";
 import type { ModerationView } from "./moderation/moderation.tsx";
-import { ChatScreen, chatPanePreloads } from "./ui/chat-screen.tsx";
+import { ChatScreen, chatPanePreloads, type ChatRoute } from "./ui/chat-screen.tsx";
+import { CompactWindow } from "./ui/compact-window.tsx";
+import { compactWindow } from "../compact/compact-window-store.ts";
 import { FolderRail } from "./ui/folder-rail.tsx";
 import { TopBar } from "./ui/top-bar.tsx";
 import { MachineLinksProvider } from "../machines/link/connection-provider.tsx";
@@ -187,6 +189,8 @@ export default function MessagingRoot({ self, route, transport, onSelfChange, on
 					const { store, hiddenBody } = notifying;
 					// Until the store exists the settings are unknown: nothing is shown.
 					if (store === null) return null;
+					// The compact window shows its pinned chat: what arrives there is seen, as in the open chat.
+					if (compactWindow.showsPinned(request.chatId)) return null;
 					const settings = store.notificationSettings();
 					const decision = decideNotification(
 						request,
@@ -326,6 +330,8 @@ export default function MessagingRoot({ self, route, transport, onSelfChange, on
 					onSignOut={services.signOut}
 					moderator={self.isOperator}
 				/>
+				{/* Beside every screen: Settings and the other screens leave a pinned compact window as it is. */}
+				<CompactWindow onChatScreen={isChatRoute(route)} />
 				{/* Inside the links' provider: asking reaches the machines from any screen. */}
 				<Suspense fallback={null}>
 					<AfterStart route={route} />
@@ -339,6 +345,11 @@ export default function MessagingRoot({ self, route, transport, onSelfChange, on
 			<AppBadge />
 		</ServicesContext>
 	);
+}
+
+/** The routes the chat screen draws. */
+function isChatRoute(route: Route): route is ChatRoute {
+	return route.name === "home" || route.name === "chat" || route.name === "invite" || route.name === "contacts" || route.name === "bot";
 }
 
 interface ScreenProps {
@@ -356,7 +367,7 @@ function Screen({ self, route, onSelfChange, onSignOut, moderator }: ScreenProps
 	// Picking a built-in folder leaves the app folder; picking an app folder lists its chats of every kind.
 	const pickFolder = (folder: Folder) => setPick({ folder, app: null });
 	const pickApp = (app: string) => setPick({ folder: "all", app });
-	if (route.name === "home" || route.name === "chat" || route.name === "invite" || route.name === "contacts" || route.name === "bot") {
+	if (isChatRoute(route)) {
 		return <ChatScreen self={self} route={route} folder={pick.folder} app={pick.app} onFolder={pickFolder} onApp={pickApp} />;
 	}
 	const openFolder = (next: Folder) => {

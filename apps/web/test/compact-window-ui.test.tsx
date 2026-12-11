@@ -1,11 +1,13 @@
 // The compact window on the real client core: the button shows only where the
-// browser has Document Picture-in-Picture; the window draws the open chat and
-// a strip of unread chats; picking one moves the page's route.
+// browser has Document Picture-in-Picture; the window opens pinned to the open
+// chat, with a strip of unread chats, and keeps that chat while the page goes
+// elsewhere; unpinned, it follows the page and picking a chat moves the page.
 import { ChatType } from "@achoo254/chat-proto/chats";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { compactWindow } from "../src/compact/compact-window-store.ts";
 import { playTone } from "../src/messaging/data/sound.ts";
+import { navigate, paths } from "../src/router.tsx";
 import { ChatFixture } from "./support/fake-chat.ts";
 import { renderMessaging } from "./support/render-messaging.tsx";
 
@@ -13,6 +15,8 @@ vi.mock("../src/messaging/data/sound.ts", () => ({ playTone: vi.fn() }));
 
 const LONG = { timeout: 8000 };
 const OPEN_BUTTON = "Mở cửa sổ nhỏ luôn nổi";
+const PIN = "Ghim chat này: đổi chat hay menu ở trang chính vẫn giữ";
+const UNPIN = "Bỏ ghim: cửa sổ đi theo chat đang mở ở trang chính";
 
 /**
  * A picture-in-picture window with its own document and window: a real iframe
@@ -108,21 +112,88 @@ describe("compact window", () => {
 		expect(body.queryByRole("button", { name: OPEN_BUTTON })).toBeNull();
 	});
 
-	it("moves the page to the chat picked in the strip", async () => {
-		const { fixture, open, other } = twoChats();
-		const pip = installPictureInPicture();
-		renderMessaging(fixture, `/c/${open}`);
-		await pageLog("Tin của Ngân");
-		fireEvent.click(screen.getByRole("button", { name: OPEN_BUTTON }));
-		await waitFor(() => expect(compactWindow.get()).not.toBeNull());
+	describe("pinned", () => {
+		it("opens pinned to the open chat and keeps it when the page opens another chat", async () => {
+			const { fixture, open, other } = twoChats();
+			const pip = installPictureInPicture();
+			renderMessaging(fixture, `/c/${open}`);
+			await pageLog("Tin của Ngân");
+			await openCompact();
+			const body = within(pip.document.body);
+			expect((await body.findByRole("button", { name: UNPIN }, LONG)).getAttribute("aria-pressed")).toBe("true");
 
-		const body = within(pip.document.body);
-		const strip = await body.findByRole("navigation", { name: "Chat chưa đọc" }, LONG);
-		fireEvent.click(within(strip).getByRole("button", { name: /Lan Anh/ }));
+			act(() => navigate(paths.chat(other)));
+			await pageLog("Tin của Lan Anh");
+			const log = body.getByRole("log", { name: "Tin nhắn" });
+			expect(within(log).getByText("Tin của Ngân")).toBeTruthy();
+			expect(within(log).queryByText("Tin của Lan Anh")).toBeNull();
+		});
 
-		await waitFor(() => expect(window.location.pathname).toBe(`/c/${other}`));
-		const log = await body.findByRole("log", { name: "Tin nhắn" }, LONG);
-		await within(log).findByText("Tin của Lan Anh", {}, LONG);
+		it("keeps its chat, with new messages, while the page shows Settings", async () => {
+			const { fixture, open, ngan } = twoChats();
+			const pip = installPictureInPicture();
+			renderMessaging(fixture, `/c/${open}`);
+			await pageLog("Tin của Ngân");
+			await openCompact();
+			const body = within(pip.document.body);
+			await within(await body.findByRole("log", { name: "Tin nhắn" }, LONG)).findByText("Tin của Ngân", {}, LONG);
+
+			act(() => navigate(paths.settings("shortcuts")));
+			await waitFor(() => expect(screen.queryByRole("log", { name: "Tin nhắn" })).toBeNull(), LONG);
+			fixture.send(ngan, open, "Tin mới khi đang ở Cài đặt");
+			const log = body.getByRole("log", { name: "Tin nhắn" });
+			await within(log).findByText("Tin mới khi đang ở Cài đặt", {}, LONG);
+			expect(window.location.pathname).toBe("/settings/shortcuts");
+		});
+
+		it("moves only the window to the chat picked in the strip", async () => {
+			const { fixture, open } = twoChats();
+			const pip = installPictureInPicture();
+			renderMessaging(fixture, `/c/${open}`);
+			await pageLog("Tin của Ngân");
+			await openCompact();
+
+			const body = within(pip.document.body);
+			const strip = await body.findByRole("navigation", { name: "Chat chưa đọc" }, LONG);
+			fireEvent.click(within(strip).getByRole("button", { name: /Lan Anh/ }));
+
+			const log = await body.findByRole("log", { name: "Tin nhắn" }, LONG);
+			await within(log).findByText("Tin của Lan Anh", {}, LONG);
+			expect(window.location.pathname).toBe(`/c/${open}`);
+		});
+	});
+
+	describe("unpinned", () => {
+		it("follows the page's open chat", async () => {
+			const { fixture, open, other } = twoChats();
+			const pip = installPictureInPicture();
+			renderMessaging(fixture, `/c/${open}`);
+			await pageLog("Tin của Ngân");
+			await openCompact();
+			const body = within(pip.document.body);
+			fireEvent.click(await body.findByRole("button", { name: UNPIN }, LONG));
+			expect(body.getByRole("button", { name: PIN }).getAttribute("aria-pressed")).toBe("false");
+
+			act(() => navigate(paths.chat(other)));
+			await waitFor(() => expect(within(body.getByRole("log", { name: "Tin nhắn" })).getByText("Tin của Lan Anh")).toBeTruthy(), LONG);
+		});
+
+		it("moves the page to the chat picked in the strip", async () => {
+			const { fixture, open, other } = twoChats();
+			const pip = installPictureInPicture();
+			renderMessaging(fixture, `/c/${open}`);
+			await pageLog("Tin của Ngân");
+			await openCompact();
+			const body = within(pip.document.body);
+			fireEvent.click(await body.findByRole("button", { name: UNPIN }, LONG));
+
+			const strip = await body.findByRole("navigation", { name: "Chat chưa đọc" }, LONG);
+			fireEvent.click(within(strip).getByRole("button", { name: /Lan Anh/ }));
+
+			await waitFor(() => expect(window.location.pathname).toBe(`/c/${other}`));
+			const log = await body.findByRole("log", { name: "Tin nhắn" }, LONG);
+			await within(log).findByText("Tin của Lan Anh", {}, LONG);
+		});
 	});
 
 	it("draws nothing once the window is closed", async () => {

@@ -108,6 +108,9 @@ export const en: MessagingCopy = {
 		info: "Chat info",
 		openCompact: "Open a small always-on-top window",
 		compactUnread: "Unread chats",
+		/** The compact window's pin button, unpinned and pinned. */
+		compactPin: "Pin this chat: it stays when the page opens another chat or menu",
+		compactUnpin: "Unpin: the window follows the chat open in the page",
 		members: (n: number) => plural(n, "member", "members"),
 		membersOnline: (n: number, online: number) => `${plural(n, "member", "members")} · ${online} online`,
 		/** The online part of the group header, left out on phones. */

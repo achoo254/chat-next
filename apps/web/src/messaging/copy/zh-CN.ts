@@ -105,6 +105,9 @@ export const zhCN: MessagingCopy = {
 		info: "聊天信息",
 		openCompact: "打开置顶小窗口",
 		compactUnread: "未读聊天",
+		/** The compact window's pin button, unpinned and pinned. */
+		compactPin: "固定此聊天：主页面切换聊天或菜单时保持不变",
+		compactUnpin: "取消固定：小窗口跟随主页面打开的聊天",
 		members: (n: number) => `${n} 位成员`,
 		membersOnline: (n: number, online: number) => `${n} 位成员 · ${online} 人在线`,
 		/** The online part of the group header, left out on phones. */

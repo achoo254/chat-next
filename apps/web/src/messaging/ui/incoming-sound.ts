@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { useSoundInChat } from "../data/device-settings.ts";
 import { useNotificationSettings, useServices, useWindow } from "../data/services.tsx";
 import { useSurface, type Surface } from "./surface.ts";
+import { chatPage } from "./ui-context.tsx";
 
 export function useIncomingSound(chatId: number): void {
 	const surface = useSurface();
@@ -30,7 +31,7 @@ export function useIncomingSound(chatId: number): void {
 		// The first look at a chat only notes where it ends.
 		if (previous === null || previous.chatId !== chatId || latest.seq <= previous.seq) return;
 		// Silent messages (webhooks posting without a notification) never play the tone.
-		if (!enabled || latest.fromId === store.selfId || latest.action !== null || latest.silent || silent(surface)) return;
+		if (!enabled || latest.fromId === store.selfId || latest.action !== null || latest.silent || silent(surface, chatId)) return;
 		void import("../data/sound.ts").then((module) => module.playTone(sound));
 	}, [store, chatId, window, enabled, sound, surface]);
 }
@@ -38,10 +39,11 @@ export function useIncomingSound(chatId: number): void {
 /**
  * The page and the compact window can show the same chat at once; only one of
  * them plays the tone: the page when it is shown, the compact window when the
- * page is hidden behind it.
+ * page is hidden behind it or shows another chat (the window is pinned).
  */
-function silent(surface: Surface): boolean {
+function silent(surface: Surface, chatId: number): boolean {
 	if (surface.document.visibilityState === "hidden") return true;
 	const pageHidden = document.visibilityState === "hidden";
-	return surface.compact ? !pageHidden : pageHidden;
+	if (!surface.compact) return pageHidden;
+	return !pageHidden && chatPage.get()?.chatId === chatId;
 }

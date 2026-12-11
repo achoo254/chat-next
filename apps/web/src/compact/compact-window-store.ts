@@ -1,4 +1,5 @@
-// State of the compact window: the open picture-in-picture window, or null.
+// State of the compact window: the open picture-in-picture window (or null)
+// and the chat pinned in it (or null: it shows the chat the page has open).
 // Small external store read with useSyncExternalStore; the picture-in-picture
 // module does the browser work.
 import { useSyncExternalStore } from "react";
@@ -52,8 +53,16 @@ function frameOf(requested: WindowSize, pip: Window): WindowSize {
 
 type Listener = () => void;
 
+/** A chat the compact window keeps showing whatever the page shows. */
+export interface CompactPin {
+	readonly chatId: number;
+	/** The topic of a group with topics; 0 picks the group's default one. */
+	readonly topicId: number;
+}
+
 class CompactWindowStore {
 	private current: Window | null = null;
+	private pinned: CompactPin | null = null;
 	private opening = false;
 	private stopMirroring: (() => void) | null = null;
 	private readonly listeners = new Set<Listener>();
@@ -66,13 +75,39 @@ class CompactWindowStore {
 	/** The open window, or null. */
 	get = (): Window | null => this.current;
 
+	/** The chat pinned in the window, or null while it follows the page. */
+	pin = (): CompactPin | null => this.pinned;
+
+	/** The window is open, on screen, and pinned to this chat. */
+	showsPinned(chatId: number): boolean {
+		return this.current !== null && this.pinned?.chatId === chatId && this.current.document.visibilityState !== "hidden";
+	}
+
+	/** Keeps the window on this chat until unpinned. */
+	pinChat(pin: CompactPin): void {
+		if (this.current === null || (this.pinned?.chatId === pin.chatId && this.pinned.topicId === pin.topicId)) return;
+		this.pinned = pin;
+		this.emit();
+	}
+
+	/** The window follows the page's open chat again. */
+	unpin(): void {
+		if (this.pinned === null) return;
+		this.pinned = null;
+		this.emit();
+	}
+
 	private emit(): void {
 		for (const listener of [...this.listeners]) listener();
 	}
 
-	/** Opens the window, or focuses the one already open. Call from a user gesture. */
-	async open(): Promise<void> {
+	/**
+	 * Opens the window, or focuses the one already open, pinned to `pin` when
+	 * given (the chat the page has open). Call from a user gesture.
+	 */
+	async open(pin?: CompactPin): Promise<void> {
 		if (this.current !== null) {
+			if (pin !== undefined) this.pinChat(pin);
 			this.current.focus();
 			return;
 		}
@@ -97,6 +132,7 @@ class CompactWindowStore {
 				saveSize({ width: pip.innerWidth + frame.width, height: pip.innerHeight + frame.height });
 			});
 			this.current = pip;
+			this.pinned = pin ?? null;
 			this.emit();
 		} finally {
 			this.opening = false;
@@ -112,6 +148,7 @@ class CompactWindowStore {
 		this.stopMirroring?.();
 		this.stopMirroring = null;
 		this.current = null;
+		this.pinned = null;
 		this.emit();
 	}
 }
@@ -121,6 +158,11 @@ export const compactWindow = new CompactWindowStore();
 /** The compact window while it is open, else null. */
 export function useCompactWindow(): Window | null {
 	return useSyncExternalStore(compactWindow.subscribe, compactWindow.get);
+}
+
+/** The chat pinned in the compact window, or null (closed, or following the page). */
+export function useCompactPin(): CompactPin | null {
+	return useSyncExternalStore(compactWindow.subscribe, compactWindow.pin);
 }
 
 export { isPictureInPictureSupported };

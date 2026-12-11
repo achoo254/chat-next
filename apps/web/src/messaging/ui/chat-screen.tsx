@@ -11,14 +11,13 @@ import { LoaderBoundary, LoaderScope, Ready } from "../../components/delayed-loa
 import { loadConnectWeb } from "../../api/client.ts";
 import { preloadable, warm } from "../../components/preload.ts";
 import { loadIntegrationsClient } from "../integrations/api.ts";
-import { compactWindow, isPictureInPictureSupported } from "../../compact/compact-window-store.ts";
+import { compactWindow, isPictureInPictureSupported, useCompactPin } from "../../compact/compact-window-store.ts";
 import { navigate, paths, useSearch, type Route } from "../../router.tsx";
 import { useCopy } from "../copy/use-copy.ts";
 import { dialogTitle, FOLDERS, type Folder } from "../data/format.ts";
 import { hookData, hooksData } from "../data/screen-data.ts";
 import { useAppFolders, useChat, useDialog, useServices, useTopics, useUser } from "../data/services.tsx";
 import { ChatListColumn } from "./chat-list.tsx";
-import { CompactWindow } from "./compact-window.tsx";
 import { Conversation, EmptyConversation, preloadComposer } from "./conversation.tsx";
 import { DialogHost, dialogPreload } from "./dialog-host.tsx";
 import { FolderRail } from "./folder-rail.tsx";
@@ -27,6 +26,7 @@ import { ListResizer } from "./list-resizer.tsx";
 import { MiniAppChipSlot, MiniAppLayer } from "./mini-app-slot.tsx";
 import {
 	Cell,
+	chatPage,
 	ComposerIntents,
 	UiContext,
 	AI_PHONE_QUERY,
@@ -74,7 +74,7 @@ function initialInfoOpen(): boolean {
 	return typeof window.matchMedia !== "function" || window.matchMedia(WIDE_QUERY).matches;
 }
 
-type ChatRoute = Extract<Route, { name: "home" } | { name: "chat" } | { name: "invite" } | { name: "contacts" } | { name: "bot" }>;
+export type ChatRoute = Extract<Route, { name: "home" } | { name: "chat" } | { name: "invite" } | { name: "contacts" } | { name: "bot" }>;
 
 interface ChatScreenProps {
 	self: SelfUser;
@@ -135,7 +135,7 @@ export function ChatScreen({ self, route, folder, app: pickedApp, onFolder: setF
 			// The physical key: on macOS ⌥P types a different character. A key press is the user gesture the window needs.
 			if (event.code === "KeyP" && event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.repeat && isPictureInPictureSupported()) {
 				event.preventDefault();
-				if (compactWindow.get() === null) void compactWindow.open();
+				if (compactWindow.get() === null) void compactWindow.open(route.name === "chat" ? { chatId: route.chatId, topicId: route.topicId } : undefined);
 				else compactWindow.close();
 				return;
 			}
@@ -179,13 +179,25 @@ export function ChatScreen({ self, route, folder, app: pickedApp, onFolder: setF
 	const topic =
 		topics === null ? null : (topics.find((t) => t.id === requestedTopic) ?? topics.find((t) => t.general) ?? topics[0] ?? null);
 	const title = chat == null ? "" : dialogTitle({ chat, peer: view?.peer ?? peer ?? null }, copy);
-
-	// The core follows the open chat and the large chats visible in the list.
-	const visibleKey = visible.join(",");
+	// The compact window, beside every screen, shows this page's chat while it is not pinned.
+	const topicId = topic?.id ?? 0;
 	useEffect(() => {
-		const large = visibleKey === "" ? [] : visibleKey.split(",").map(Number).filter((id) => store.dialog(id)?.chat?.syncMode === "large");
-		source.openChat(chatId, 0, large).catch(() => undefined);
-	}, [source, store, chatId, visibleKey]);
+		chatPage.set({ ui, chatId, topicId });
+	}, [ui, chatId, topicId]);
+	useEffect(() => () => chatPage.set(null), []);
+
+	// The core follows the open chat (the compact window's pinned chat when none is) and the
+	// large chats visible in the list or pinned in the compact window.
+	const visibleKey = visible.join(",");
+	const pinnedChatId = useCompactPin()?.chatId ?? 0;
+	useEffect(() => {
+		const openId = chatId !== 0 ? chatId : pinnedChatId;
+		const shown = visibleKey === "" ? [] : visibleKey.split(",").map(Number);
+		// First: the gateway keeps only so many visible chats.
+		if (pinnedChatId !== 0 && pinnedChatId !== openId) shown.unshift(pinnedChatId);
+		const large = shown.filter((id) => store.dialog(id)?.chat?.syncMode === "large");
+		source.openChat(openId, 0, large).catch(() => undefined);
+	}, [source, store, chatId, pinnedChatId, visibleKey]);
 	useEffect(() => () => void source.openChat(0).catch(() => undefined), [source]);
 
 	const onVisibleChats = useCallback((ids: readonly number[]) => setVisible(ids), []);
@@ -301,7 +313,6 @@ export function ChatScreen({ self, route, folder, app: pickedApp, onFolder: setF
 			</div>
 			{(chatId === 0 || adminMode) && <MiniAppChipSlot place="screen" />}
 			<DialogHost />
-			<CompactWindow chatId={chatId} topicId={topic?.id ?? 0} />
 			<RowMenu ui={ui} />
 			{route.name === "invite" && (
 				<Suspense fallback={null}>

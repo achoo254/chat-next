@@ -218,3 +218,50 @@ describe("the store", () => {
 		vi.restoreAllMocks();
 	});
 });
+
+describe("the pin", () => {
+	it("opens pinned to the chat given, or following the page without one", async () => {
+		const first = fakePip();
+		installPictureInPicture(first);
+		await compactWindow.open({ chatId: 7, topicId: 2 });
+		expect(compactWindow.pin()).toEqual({ chatId: 7, topicId: 2 });
+		first.closed();
+
+		installPictureInPicture(fakePip());
+		await compactWindow.open();
+		expect(compactWindow.pin()).toBeNull();
+	});
+
+	it("pins and unpins while open, telling subscribers, and is dropped when the window closes", async () => {
+		const pip = fakePip();
+		installPictureInPicture(pip);
+		await compactWindow.open();
+		const changed = vi.fn();
+		const stop = compactWindow.subscribe(changed);
+
+		compactWindow.pinChat({ chatId: 5, topicId: 0 });
+		compactWindow.pinChat({ chatId: 5, topicId: 0 });
+		expect(compactWindow.pin()).toEqual({ chatId: 5, topicId: 0 });
+		expect(changed).toHaveBeenCalledTimes(1);
+		compactWindow.unpin();
+		expect(compactWindow.pin()).toBeNull();
+		expect(changed).toHaveBeenCalledTimes(2);
+
+		compactWindow.pinChat({ chatId: 5, topicId: 0 });
+		pip.closed();
+		expect(compactWindow.pin()).toBeNull();
+		stop();
+	});
+
+	it("moves the pin to the chat given when asked to open the window already open", async () => {
+		installPictureInPicture(fakePip());
+		await compactWindow.open({ chatId: 1, topicId: 0 });
+		await compactWindow.open({ chatId: 2, topicId: 0 });
+		expect(compactWindow.pin()).toEqual({ chatId: 2, topicId: 0 });
+	});
+
+	it("pins nothing while the window is closed", () => {
+		compactWindow.pinChat({ chatId: 3, topicId: 0 });
+		expect(compactWindow.pin()).toBeNull();
+	});
+});
