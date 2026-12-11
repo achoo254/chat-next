@@ -12,7 +12,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { ThreadState, type RemoteSession } from "@achoo254/chat-proto/remote/remote";
 import { z } from "zod";
-import { MAX_MESSAGE_BYTES } from "../machine-peer/session-messages.ts";
+import { MAX_MESSAGE_BYTES } from "../machine-peer/session-message-limits.ts";
 import type { ToolRegistrar } from "./groups.js";
 import { failure, ok } from "./mcp-result.js";
 

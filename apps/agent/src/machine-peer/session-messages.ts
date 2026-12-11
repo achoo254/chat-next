@@ -27,11 +27,13 @@ import { writePrivateFile } from "@tunelo/client";
 import { ErrorCode, ErrorReason, ThreadKind, ThreadState, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { AgentError } from "../core/agent-core.ts";
 import type { AuditLog } from "../safety/audit-log.ts";
+import { MAX_MESSAGE_BYTES } from "./session-message-limits.ts";
+
+export { MAX_MESSAGE_BYTES };
 
 export const SESSION_MESSAGES_FILE = "session-messages.json";
 /** The switch `tunelo config session-messages` writes; on unless it says off. */
 export const SESSION_MESSAGES_SWITCH_FILE = "session-messages-switch.json";
-export const MAX_MESSAGE_BYTES = 32_768;
 export const MAX_WAITING = 100;
 export const PAIR_PER_HOUR = 30;
 export const MESSAGE_TTL_MS = 24 * 60 * 60_000;
