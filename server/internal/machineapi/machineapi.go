@@ -467,9 +467,17 @@ func (s *Service) NotifyNeedsInput(ctx context.Context, req *connect.Request[app
 			MachineID: machine.ID, MachineName: machine.Name, Kind: push.MachineAdvisorAnswer, Pending: 1,
 		})
 		return connect.NewResponse(&appv1.NotifyNeedsInputResponse{}), nil
-	case appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED, appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_SSH:
+	case appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_KEY_CHANGED, appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_SSH,
+		appv1.NeedsInputKind_NEEDS_INPUT_KIND_SESSION_MESSAGE:
 		pushKind := push.MachineKeyChanged
-		if m.GetKind() == appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_SSH {
+		session := ""
+		if m.GetKind() == appv1.NeedsInputKind_NEEDS_INPUT_KIND_SESSION_MESSAGE {
+			pushKind = push.MachineSessionMessage
+			if m.GetPendingCount() < 1 || m.GetPendingCount() > maxPending || !sessionIDRE.MatchString(m.GetSessionId()) {
+				return nil, invalid("SESSION_MESSAGE takes pending_count 1 to 1000 and a session_id of up to 64 characters of A-Z, a-z, 0-9, _ and -")
+			}
+			session = m.GetSessionId()
+		} else if m.GetKind() == appv1.NeedsInputKind_NEEDS_INPUT_KIND_MACHINE_SSH {
 			pushKind = push.MachineSSH
 			if m.GetPendingCount() < 1 || m.GetPendingCount() > maxPending || m.GetSessionId() != "" {
 				return nil, invalid("MACHINE_SSH takes pending_count 1 to 1000 and no session_id")
@@ -489,11 +497,11 @@ func (s *Service) NotifyNeedsInput(ctx context.Context, req *connect.Request[app
 		}
 		s.notifyNow(machine.UserID, push.MachineNotice{
 			MachineID: machine.ID, MachineName: machine.Name, Kind: pushKind, Pending: int(m.GetPendingCount()),
-			PeerID: siblings[i].ID, PeerName: siblings[i].Name,
+			PeerID: siblings[i].ID, PeerName: siblings[i].Name, SessionID: session,
 		})
 		return connect.NewResponse(&appv1.NotifyNeedsInputResponse{}), nil
 	default:
-		return nil, invalid("kind must be APPROVAL, QUESTION, USAGE_HINT, ADVISOR_ANSWER, MACHINE_KEY_CHANGED or MACHINE_SSH")
+		return nil, invalid("kind must be APPROVAL, QUESTION, USAGE_HINT, ADVISOR_ANSWER, MACHINE_KEY_CHANGED, MACHINE_SSH or SESSION_MESSAGE")
 	}
 	if m.GetPendingCount() < 1 || m.GetPendingCount() > maxPending {
 		return nil, invalid("pending_count must be 1 to 1000")

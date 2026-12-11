@@ -111,6 +111,14 @@ Lệnh ẩn khỏi help nhưng vẫn chạy:
   Server; `connect` gặp máy không có `sshd` thì gợi ý lệnh này). Cùng công tắc `machine-ssh` ở máy đích, nhưng **không hỏi khoá SSH**:
   công tắc là cổng duy nhất. Chỉ shell ở thư mục home (không `scp`/`rsync`), đổi kích thước theo cửa sổ, thoát với mã của shell; đóng
   lệnh là treo máy shell. Nhật ký `machine_ssh` ghi `opened shell` / `closed shell` và gửi push như SSH.
+- Tin giữa phiên AI của hai máy (ADR 0048): trong phiên tunelo mở, AI gọi `chat_list_remote_sessions(machine)` rồi
+  `chat_send_to_session(machine, thread, text)` (tối đa 32 KB). Mỗi tin hỏi thẻ duyệt trên thiết bị ở máy gửi, ở mọi chế độ, trừ cặp phiên
+  chủ đã cho "cả phiên"; phiên chat chỉ đọc không gửi được. Máy nhận giữ tin chờ trên đĩa (`session-messages.json`, tối đa 100 tin, bỏ sau
+  24 giờ), gửi push không kèm nội dung, và thiết bị đang mở phiên đích thấy thẻ [Đưa vào phiên] / [Bỏ] với "chỉ tin này" hoặc "cả phiên".
+  Tin đã duyệt mở một lượt mới khi phiên rảnh, bọc trong khối `<tunelo-message>` do tunelo ghi nguồn ("do AI … viết, không phải chủ").
+  "Cả phiên" cho cặp phiên nói thẳng hai chiều tới khi một phiên kết thúc hoặc chủ thu hồi, mỗi cặp tối đa 30 tin một giờ rồi phải duyệt
+  lại. Nút "Chuyển sang phiên…" trên web gửi thẳng một tin sang phiên của máy khác, coi như chủ đã duyệt. `config session-messages
+  [on|off]` ở máy nhận (mặc định bật). Nhật ký `session_message` ghi gửi, nhận, duyệt, bỏ, hết hạn, không ghi nội dung.
 
 Thiết bị (trình duyệt, app điện thoại) không ghép với máy: mọi thiết bị đã đăng nhập cùng tài khoản tự đăng ký khoá khi vào khu Máy,
 và máy tin các khoá Chat liệt kê. Xem, thu hồi thiết bị: "Thiết bị của tài khoản" ở trang Quản lý máy trong Chat. Mô hình tin cậy,

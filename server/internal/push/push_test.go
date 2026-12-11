@@ -805,6 +805,25 @@ func TestNotifyUserMachine(t *testing.T) {
 			t.Fatalf("machine ssh push %s %+v %+v", c.locale, sp, ssh)
 		}
 	}
+	for _, c := range []struct {
+		locale, body string
+		pending      int
+	}{
+		{LocaleVI, "Có tin từ phiên AI trên PC chờ bạn duyệt trên Mac mini", 1},
+		{LocaleEN, "3 messages from other machines' AI sessions wait for you on Mac mini", 3},
+	} {
+		msg := e.svc.machineNotification(MachineNotice{MachineID: 42, MachineName: "Mac mini", Kind: MachineSessionMessage,
+			Pending: c.pending, PeerID: 43, PeerName: "PC", SessionID: "t_1", At: time.UnixMilli(1000)}, c.locale)
+		var mp Payload
+		if err := json.Unmarshal(msg.Payload, &mp); err != nil {
+			t.Fatal(err)
+		}
+		want := Payload{Kind: KindMachine, MachineID: 42, SessionID: "t_1", Title: appName, Body: c.body,
+			Tag: "session-message:42", URL: "/machines/42?session=t_1", Timestamp: 1000}
+		if mp != want || msg.Topic != "sessionmessage42" || msg.TTL != sessionMessageTTL {
+			t.Fatalf("session message push %s %+v %+v", c.locale, mp, msg)
+		}
+	}
 	off, err := New(e.Store.Pool(), e.Chat, e.presence, Config{TenantID: bottest.TenantID, AppName: appName,
 		SessionIdleTimeout: time.Hour, SessionMaxAge: time.Hour}, bottest.Quiet)
 	if err != nil {

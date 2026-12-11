@@ -26,10 +26,10 @@ describe("sessionGateDecision", () => {
 
 	test("read only closes tunelo's own write tools and keeps its reads, the search of earlier sessions and remembering", () => {
 		const g = { action: "read-only" } as const;
-		for (const tool of ["chat_send_message", "chat_send_file", "kb_save_note", "kb_update_note", "open_http_tunnel", "revoke_linked_machine", "open_browser", "request_takeover", "virtual_authenticator"]) {
+		for (const tool of ["chat_send_message", "chat_send_file", "chat_send_to_session", "kb_save_note", "kb_update_note", "open_http_tunnel", "revoke_linked_machine", "open_browser", "request_takeover", "virtual_authenticator"]) {
 			expect(decide(`mcp__tunelo__${tool}`, {}, g)).toBe("deny");
 		}
-		for (const tool of ["chat_search_messages", "chat_search_sessions", "kb_search", "kb_remember", "kb_memory_index", "list_local_tunnels", "advisor_weigh"]) {
+		for (const tool of ["chat_search_messages", "chat_search_sessions", "chat_list_remote_sessions", "kb_search", "kb_remember", "kb_memory_index", "list_local_tunnels", "advisor_weigh"]) {
 			expect(decide(`mcp__tunelo__${tool}`, {}, g)).toBeUndefined();
 		}
 		expect(decide("mcp__tunelo__chat_send_message", {}, { action: "ask" })).toBeUndefined();

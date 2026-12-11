@@ -15,6 +15,8 @@ function showsDetail(action: string): boolean {
 		action === "hanhtrinh_access" ||
 		action === "machine_ssh" ||
 		action === "machine_ssh_switch" ||
+		action === "session_message" ||
+		action === "session_messages_switch" ||
 		action.startsWith("profile_")
 	);
 }

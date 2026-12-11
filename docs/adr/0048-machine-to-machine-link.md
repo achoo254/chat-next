@@ -84,6 +84,13 @@ Hai việc người dùng cần đều dựa trên kênh này:
 - Nút "Chuyển sang phiên…" trong Chat: thiết bị gửi thẳng tới máy đích qua kênh thiết bị ⟷ máy sẵn có. Chính chủ bấm nên coi như đã
   duyệt. Khối nhãn ghi "chủ chuyển từ phiên X trên máy A".
 - Nội dung chỉ đi trong kênh E2E. Server Chat không thấy nội dung.
+- Khi làm: tool tên `chat_list_remote_sessions` và `chat_send_to_session` (nhóm `chat`, như `chat_search_sessions`). Thẻ duyệt do dịch vụ
+  tunelo hỏi chứ không do quyền của AI: `chat_send_to_session` không nằm trong `writeTools`, nên chế độ bypass cũng không bỏ qua thẻ,
+  và phiên chat chỉ đọc bị chặn. Máy nhận giữ tối đa 100 tin chờ. Mỗi cặp phiên tối đa 30 tin một giờ (cả hai chiều), quá thì cặp "cả phiên"
+  quay về duyệt từng tin tới khi giờ đó qua. Máy nhận quyền "cả phiên" từ máy kia (`SessionPairSet`) chỉ cho cặp đã từng nói với nhau, để
+  một máy bị chiếm không tự cấp đường vào phiên bất kỳ. Phiên kết thúc nghĩa là phiên bị lưu trữ hoặc bị xoá. Công tắc
+  `tunelo config session-messages on|off` không cần terminal thật vì bật chỉ cho tin vào hàng chờ. Push loại `SESSION_MESSAGE` mở đúng
+  phiên đích, chỉ nêu tên hai máy.
 
 ## Không làm
 

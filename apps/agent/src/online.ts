@@ -35,6 +35,7 @@ import {
   notifyAdvisorAnswer,
   notifyMachineKeyChanged,
   notifyMachineSsh,
+  notifySessionMessage,
   notifyNeedsInput,
   notifyUsageHint,
   postOpsReport,
@@ -199,6 +200,8 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
   m.setNotifyMachineKeyChanged((machineId) => notifyMachineKeyChanged(secret(), machineId).then(() => undefined));
   // Another machine of the account opened SSH into this one.
   m.setNotifyMachineSsh((machineId, count) => notifyMachineSsh(secret(), machineId, count).then(() => undefined));
+  // A session of another machine sent a message that waits for the owner here.
+  m.setNotifySessionMessage((machineId, threadId, waiting) => notifySessionMessage(secret(), machineId, threadId, waiting).then(() => undefined));
 
   // The usage digests and plan usage warnings go into the operators' group with the machine secret.
   m.opsReports.setPoster((body) => postOpsReport(secret(), body));
@@ -219,6 +222,7 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     m.trust.setRefresh(undefined);
     m.setNotifyMachineKeyChanged(undefined);
     m.setNotifyMachineSsh(undefined);
+    m.setNotifySessionMessage(undefined);
     m.setOnMachineLinks(undefined);
     closeTunnel();
     m.localForward.tunnelDisconnected();

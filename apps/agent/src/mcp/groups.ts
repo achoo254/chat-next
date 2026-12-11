@@ -33,6 +33,7 @@ import type { LocalTunnels } from "./local-tunnels.js";
 import { type ChatFileSession, registerChatFileTools } from "./chat-file-tools.js";
 import { type SessionSearchSession, registerSessionSearchTools } from "./session-search-tools.js";
 import { registerChatDraftTools } from "./chat-draft-tools.js";
+import { type RemoteSessionsSession, registerRemoteSessionTools } from "./remote-session-tools.js";
 
 export interface ToolAnnotations {
 	readOnlyHint?: boolean;
@@ -108,6 +109,8 @@ export interface McpSession {
 	chatFiles?: ChatFileSession;
 	/** Runs chat_search_sessions (the machine's other AI sessions); absent where the tools are only listed. */
 	sessionSearch?: SessionSearchSession;
+	/** Runs chat_list_remote_sessions and chat_send_to_session; absent where the tools are only listed. */
+	remoteSessions?: RemoteSessionsSession;
 }
 
 export const GROUP_NAMES = ["tunnel", "chat", "localman", "kb", "hanhtrinh"] as const;
@@ -227,6 +230,9 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"search_sessions",
 			// A reply draft shown on the chat's panel, sent by nobody (chat-draft-tools.ts).
 			"draft_reply",
+			// The AI sessions of the account's other machines (remote-session-tools.ts): a send asks the user itself (mcp-host.ts).
+			"list_remote_sessions",
+			"send_to_session",
 			// Read-only monitoring of the server (VictoriaMetrics, VictoriaLogs); the Chat server answers its operators only.
 			"infra_status",
 			"query_metrics",
@@ -244,8 +250,9 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			registerChatFileTools(tools, session.chatFiles);
 			registerSessionSearchTools(tools, session.sessionSearch);
 			registerChatDraftTools(tools);
+			registerRemoteSessionTools(tools, session.remoteSessions);
 		},
-		localTools: ["send_file", "search_sessions", "draft_reply"],
+		localTools: ["send_file", "search_sessions", "draft_reply", "list_remote_sessions", "send_to_session"],
 		// Bytes never travel in a tool call: send_file PUTs them to the URLs these answer.
 		internalTools: ["start_media_upload", "complete_media_upload"],
 	},
@@ -416,6 +423,8 @@ export function changesSomething(exposed: string): boolean {
 	if (found === undefined) return false;
 	const { group, tool } = found;
 	if (group.writeTools.includes(tool)) return true;
+	// A message to another machine's session asks the user itself (mcp-host.ts), yet it reaches out all the same.
+	if (group.name === "chat" && tool === "send_to_session") return true;
 	return (group.opIdTools?.includes(tool) ?? false) && !(group.name === "kb" && tool === "remember");
 }
 

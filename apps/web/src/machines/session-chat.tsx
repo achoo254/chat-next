@@ -10,7 +10,7 @@
 // "Chat | Terminal" in the header opens the same session in its AI's own CLI
 // instead, and "Quan sát" shows its Claude Code session on the Live Map
 // (session-mode.tsx); while the CLI holds it, the chat is read-only.
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "@bufbuild/protobuf";
 import { AnswersSchema, Decision, PromptState, ThreadState, type MachineInfo, type SlashCommand, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
 import { Icon } from "../components/screen-icons.tsx";
@@ -21,6 +21,7 @@ import { AdvisorVerdictCard } from "./cards/advisor-verdict.tsx";
 import { ApprovalCard } from "./cards/approval.tsx";
 import { DiffCard } from "./cards/diff.tsx";
 import { QuestionCard } from "./cards/question.tsx";
+import { SessionMessagesDock, useSessionMessages } from "./cards/session-message.tsx";
 import { TodoCard } from "./cards/todo.tsx";
 import { DraftReplyCard, runDraft } from "./cards/draft-reply-card.tsx";
 import { ToolRunCard } from "./cards/tool-run.tsx";
@@ -46,6 +47,7 @@ import { ProjectConfigHint } from "./project-config.tsx";
 import { AgentText } from "./rich/agent-text.tsx";
 import { leadingCommand } from "./slash-commands.ts";
 import { StatusBar } from "./status-bar.tsx";
+import { ForwardButton, ForwardContext, ForwardHost } from "./session-forward.tsx";
 import { ContextHint } from "./usage/context-hint.tsx";
 import { sessionMeter } from "./usage/session-meter.ts";
 import { EMPTY_JOURNAL, orderedItems } from "./transcript/reducer.ts";
@@ -175,6 +177,9 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 	const model = currentModel(items, thread?.model ?? "");
 	const machineName = entry?.name ?? "";
 	const missing = online && state.listed && thread === null && items.length === 0;
+	useSessionMessages(link, threadId, online);
+	/** The text "Chuyển sang phiên…" opened its dialog for; null while closed. */
+	const [forwarding, setForwarding] = useState<string | null>(null);
 	const modern = versionAtLeast(state.info?.agentVersion ?? "", AGENT_2_0_1);
 	const profiles = useProfiles(link, state.machineAccounts, online, provider);
 	const profileId = sessionProfileId(state.machineAccounts, threadId, threadInfo, profiles.list);
@@ -442,6 +447,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 					) : (
 						<PlainStepsContext value={embed !== undefined}>
 						<UseTextContext value={onUseText ?? null}>
+						<ForwardContext value={embed === undefined && !advisorThread ? setForwarding : null}>
 						<Transcript
 							blocks={blocks}
 							previous={previous}
@@ -464,6 +470,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 							embedded={embed !== undefined}
 							followKey={embed?.followKey}
 						/>
+						</ForwardContext>
 						</UseTextContext>
 						</PlainStepsContext>
 					)}
@@ -477,6 +484,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 						/>
 					)}
 					{(takeovers.length > 0 || passkeys.length > 0) && <BrowserDock link={link} takeovers={takeovers} notices={passkeys} ai={ai} onView={setViewing} />}
+					{!missing && <SessionMessagesDock link={link} threadId={threadId} state={state.sessionMessages.get(threadId)} ai={ai} />}
 					{prompts.length > 0 && (
 						<Dock prompts={prompts} ai={ai} sessionAllow={caps?.sessionAllow ?? false} decide={decide} answer={answer} />
 					)}
@@ -535,6 +543,13 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 					)}
 					</div>
 				</div>
+				{forwarding !== null && (
+					<ForwardHost
+						text={forwarding}
+						source={{ machineRef: machine, machine: machineName, threadId, title: thread?.title || t.agent.newSession }}
+						onClose={() => setForwarding(null)}
+					/>
+				)}
 				{viewed !== undefined && <BrowserViewHost link={link} takeover={viewed} ai={ai} online={online} inSession onMinimize={() => setViewing(null)} />}
 				{workspacePanel}
 			</div>
@@ -1096,6 +1111,7 @@ function draftedTexts(blocks: readonly Block[]): ReadonlySet<string> {
 
 function BlockView({ block, state, running, fetchFull, t, link, threadId, ai, onSend, sendLocked, commands, onUseText, drafted, embedded }: BlockViewProps) {
 	const { locale } = useI18n();
+	const forwards = useContext(ForwardContext) !== null;
 	switch (block.kind) {
 		case "user": {
 			// The AI panel's question: its chat context and the messages asked about fold away above the question.
@@ -1112,12 +1128,20 @@ function BlockView({ block, state, running, fetchFull, t, link, threadId, ai, on
 							{block.text.slice(command)}
 						</div>
 					)}
-					{block.pending && <span className="sr-only">{t.chat.sending}</span>}
+					{block.pending ? <span className="sr-only">{t.chat.sending}</span> : <ForwardButton text={block.text} />}
 				</div>
 			);
 		}
 		case "text":
-			if (onUseText === undefined || block.partial || block.text.trim() === "") return <AgentText text={block.text} streaming={block.partial} />;
+			if (block.partial || block.text.trim() === "") return <AgentText text={block.text} streaming={block.partial} />;
+			if (onUseText === undefined && !forwards) return <AgentText text={block.text} streaming={false} />;
+			if (onUseText === undefined)
+				return (
+					<div className="mx-reply-use">
+						<AgentText text={block.text} streaming={false} />
+						<ForwardButton text={block.text} />
+					</div>
+				);
 			return (
 				<div className="mx-reply-use">
 					<AgentText text={block.text} streaming={false} />

@@ -234,6 +234,19 @@ export function notifyMachineSsh(secret: string, peerId: string, count: number) 
 }
 
 /**
+ * Asks for a push that a session of the account's machine peerId sent a
+ * message to this machine's session threadId, which waits for the owner;
+ * `waiting` in all (ADR 0048). Never the text.
+ */
+export function notifySessionMessage(secret: string, peerId: string, threadId: string, waiting: number) {
+  return call<Record<string, never>>(
+    "NotifyNeedsInput",
+    { kind: "NEEDS_INPUT_KIND_SESSION_MESSAGE", pendingCount: Math.min(Math.max(waiting, 1), 1000), sessionId: threadId, peerMachineId: peerId },
+    secret,
+  );
+}
+
+/**
  * Asks for a "usage hint" push to the account's devices: a running session
  * went past a usage rule. Content-free like the others: the call names no
  * session, rule or number (the details reach devices over the sealed link).

@@ -35,6 +35,8 @@ import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { WriteCard } from "../providers/types.ts";
 import { type ChatFileSession, type FileStamp, describeFiles } from "./chat-file-tools.js";
 import type { SessionSearchSession } from "./session-search-tools.js";
+import { type RemoteSessionsSession, SEND_TO_SESSION, sendSchema } from "./remote-session-tools.js";
+import type { RemoteSession } from "@achoo254/chat-proto/remote/remote";
 import type { SessionHit } from "../core/session-search.ts";
 import { bodyExcerpt, cardHeaders, reachesLocal } from "./localman-cards.js";
 import {
@@ -132,6 +134,16 @@ export const WRITE_ASK_MS = 10 * 60_000;
 /** How long a card waits for the name of the chat a message goes to. */
 const DESCRIBE_WAIT_MS = 3_000;
 const PREVIEW_CHARS = 300;
+const SESSION_MESSAGE_NOT_APPROVED = "The user did not approve this message to the other machine's session: nothing was sent.";
+
+/** The card of a message to another machine's session: where it goes, and its start. */
+function sessionMessageCard(exposed: string, input: Record<string, unknown>): WriteCard {
+	const text = typeof input.text === "string" ? input.text : "";
+	const cut = redact(text.slice(0, PREVIEW_CHARS));
+	const preview = text.length > PREVIEW_CHARS ? `${cut}… (${text.length} characters)` : cut;
+	const where = `session ${String(input.thread ?? "")} on ${String(input.machine ?? "")}`;
+	return { summary: redact(`Send to the AI ${where}: ${preview}`), write: { tool: exposed, text: cut, textLength: text.length } };
+}
 
 export interface McpHostOptions {
 	remote?: RemoteProxy;
@@ -178,6 +190,13 @@ export interface McpHostOptions {
 	searchSessions?: (owner: string, query: string, opts: { chatId?: string; limit: number }) => SessionHit[] | undefined;
 	/** Where the user opens a session (by thread id) in AI Agent; undefined before the machine is registered. */
 	sessionUrl?: (threadId: string) => string | undefined;
+	/** The AI sessions of the account's other machines, for a session (by the label of its ticket): chat_list_remote_sessions and chat_send_to_session. */
+	remoteSessions?: {
+		list(machine: string): Promise<{ machine: string; sessions: RemoteSession[] }>;
+		send(owner: string, machine: string, thread: string, text: string): Promise<{ machine: string; delivered: boolean }>;
+		/** The owner let the two sessions talk without asking, and their hourly limit is not reached. */
+		mayAutoSend(owner: string, machine: string, thread: string): boolean;
+	};
 	/** Paths a session may never send from (tunelo's own folders, the user's secrets). */
 	isSensitive?: (path: string) => boolean;
 	/** The ids of writes sent with an op_id; mcp-write-ops.json in the config folder when unset. */
@@ -269,7 +288,11 @@ export class McpHost {
 		if (ticket !== undefined && !this.tickets.owner(ticket)) throw new Error(TICKET_ENDED);
 		const id = randomUUID();
 		const context = createMcpContext(serverUrl, this.dir);
-		const session: McpSession = { context, tunnels: new LocalTunnels(context), ...(ticket ? { ticketed: true, chatFiles: this.chatFiles(ticket), sessionSearch: this.sessionSearch(ticket) } : {}) };
+		const session: McpSession = {
+			context,
+			tunnels: new LocalTunnels(context),
+			...(ticket ? { ticketed: true, chatFiles: this.chatFiles(ticket), sessionSearch: this.sessionSearch(ticket), remoteSessions: this.remoteSessions(ticket) } : {}),
+		};
 		this.sessions.set(id, { session, tables: toolTables(session), ...(ticket ? { ticket, ticketTools: this.ticketTools(ticket) } : {}) });
 		return id;
 	}
@@ -307,6 +330,35 @@ export class McpHost {
 			url: (threadId) => this.options.sessionUrl?.(threadId),
 			callApp: (tool, args) => (chat ? this.remote.call(chat, tool, args) : Promise.resolve(failure(new Error("The chat tools are not available")))),
 		};
+	}
+
+	/** What chat_list_remote_sessions and chat_send_to_session need of the session with `ticket`. */
+	private remoteSessions(ticket: string): RemoteSessionsSession {
+		const host = () => {
+			const remote = this.options.remoteSessions;
+			if (!remote) throw new Error("this machine sends no messages to other machines");
+			return remote;
+		};
+		return {
+			list: (machine) => host().list(machine),
+			send: (machine, thread, text) => {
+				const owner = this.tickets.owner(ticket);
+				if (owner === undefined) return Promise.reject(new Error(TICKET_ENDED));
+				return host().send(owner, machine, thread, text);
+			},
+		};
+	}
+
+	/**
+	 * chat_send_to_session asks the user on a device for each message, in every
+	 * mode, unless the owner let the two sessions talk without asking.
+	 */
+	private async sessionMessageRefusal(ticket: string | undefined, who: string, group: ToolGroup, args: Record<string, unknown>): Promise<string | undefined> {
+		if (!ticket) return "chat_send_to_session works only in a session tunelo opened";
+		const parsed = sendSchema.safeParse(args);
+		if (parsed.success && this.options.remoteSessions?.mayAutoSend(who, parsed.data.machine, parsed.data.thread) === true) return undefined;
+		const approved = this.approvals.consume(ticket, group.name, SEND_TO_SESSION, args) || (await this.askOnDevice(ticket, who, group, SEND_TO_SESSION, args));
+		return approved ? undefined : SESSION_MESSAGE_NOT_APPROVED;
 	}
 
 	private ticketTools(ticket: string): Map<string, ToolTable> {
@@ -410,6 +462,13 @@ export class McpHost {
 		if (unshowable) {
 			this.log(`mcp ${who}: kb memory_apply refused (cannot be shown as it is)`);
 			return failure(new Error(unshowable));
+		}
+		if (group.name === "chat" && tool === SEND_TO_SESSION) {
+			const refused = await this.sessionMessageRefusal(entry.ticket, who, group, args);
+			if (refused) {
+				this.log(`mcp ${who}: chat ${tool} refused (not approved)`);
+				return failure(new Error(refused));
+			}
 		}
 		const refusal = await this.writeRefusal(entry.ticket, who, group, tool, args);
 		if (refusal) {
@@ -652,6 +711,7 @@ export class McpHost {
 	async describeWrite(exposed: string, input: Record<string, unknown>, ticket?: string): Promise<WriteCard | undefined> {
 		const found = sessionTool(exposed);
 		// kb_remember, chat_search_sessions and the pay reads of Hành Trình are no write tools, yet a session holding other people's messages asks about them (memoryNeedsApproval).
+		if (found?.group.name === "chat" && found.tool === SEND_TO_SESSION) return sessionMessageCard(exposed, input);
 		if (!found || (!found.group.writeTools.includes(found.tool) && !asksWithOthers(found.group.name, found.tool, input))) return undefined;
 		const text = (v: unknown) => (typeof v === "string" ? v : "");
 		if (readsPay(found.group.name, found.tool, input)) {

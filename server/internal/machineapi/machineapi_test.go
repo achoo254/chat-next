@@ -1093,3 +1093,43 @@ func TestNotifyMachineSSH(t *testing.T) {
 		t.Fatalf("push %+v", sent)
 	}
 }
+
+func TestNotifySessionMessage(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	macID, macSecret := e.register()
+	pcKey, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pcReq := e.registerRequestFor(pcKey)
+	pcReq.Name = "PC"
+	pc, err := e.client.RegisterMachine(ctx, withSecret(pcReq, e.token(ownerSub)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pcID := pc.Msg.GetMachineId()
+	notify := func(peer int64, pending int32, session string) error {
+		_, err := e.client.NotifyNeedsInput(ctx, withSecret(&appv1.NotifyNeedsInputRequest{
+			Kind: appv1.NeedsInputKind_NEEDS_INPUT_KIND_SESSION_MESSAGE, PendingCount: pending, PeerMachineId: peer, SessionId: session}, macSecret))
+		return err
+	}
+	for name, err := range map[string]error{
+		"itself":      notify(macID, 1, "t_1"),
+		"unknown":     notify(pcID+100, 1, "t_1"),
+		"no count":    notify(pcID, 0, "t_1"),
+		"bad session": notify(pcID, 1, "t 1"),
+	} {
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// The push opens the waiting session and names the two machines only.
+	if err := notify(pcID, 2, "t_1"); err != nil {
+		t.Fatal(err)
+	}
+	want := push.MachineNotice{MachineID: macID, MachineName: "Mac mini", Kind: push.MachineSessionMessage, Pending: 2, PeerID: pcID, PeerName: "PC", SessionID: "t_1", At: e.now()}
+	if sent := e.notifier.take(); len(sent) != 1 || sent[0] != want {
+		t.Fatalf("push %+v", sent)
+	}
+}

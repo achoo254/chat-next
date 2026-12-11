@@ -32,6 +32,7 @@ import {
 	type AgentUpdateProgress,
 	type ProjectCloneProgress,
 	type ProjectListResult,
+	type SessionMessagesState,
 	type ThreadActivity,
 	ThreadKind,
 	type ThreadInfo,
@@ -127,6 +128,12 @@ export interface LinkState {
 	readonly chatInbox: readonly ChatInboxItem[] | null;
 	/** What the owner lets a chat's AI session do on this machine (tunelo 3.74.0+); null until the machine says. */
 	readonly chatAccess: ChatAccessState | null;
+	/**
+	 * Per thread: the messages other machines' sessions sent it that wait for the owner, and the sessions allowed to
+	 * write to it without asking. In answer to SessionMessagesList/Decide/PairRevoke and unasked whenever they change;
+	 * absent for a thread until the machine says (never, from a tunelo that does not know them).
+	 */
+	readonly sessionMessages: ReadonlyMap<string, SessionMessagesState>;
 	/** Clones this device started, by clone id, as their progress last said. */
 	readonly clones: ReadonlyMap<string, ProjectCloneProgress>;
 	/** The newest step of an update of tunelo the machine reported (tunelo 2.3.0+); null before any. */
@@ -241,6 +248,7 @@ const INITIAL: LinkState = {
 	projects: null,
 	chatInbox: null,
 	chatAccess: null,
+	sessionMessages: new Map(),
 	clones: new Map(),
 	agentUpdate: null,
 	takeovers: new Map(),
@@ -861,6 +869,12 @@ export class MachineLink {
 			case "chatAccessState":
 				this.set({ chatAccess: b.value });
 				break;
+			case "sessionMessagesState": {
+				const sessionMessages = new Map(this.current.sessionMessages);
+				sessionMessages.set(b.value.threadId, b.value);
+				this.set({ sessionMessages });
+				break;
+			}
 			case "projectCloneProgress": {
 				const clones = new Map(this.current.clones);
 				clones.set(b.value.cloneId, b.value);
@@ -956,6 +970,7 @@ export class MachineLink {
 			journals: without(this.current.journals),
 			pending: without(this.current.pending),
 			threadInfo: without(this.current.threadInfo),
+			sessionMessages: without(this.current.sessionMessages),
 		});
 	}
 

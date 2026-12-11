@@ -174,6 +174,8 @@ describe("control socket", () => {
         "POST /machines/pipe",
         // Covered by test/machine-term.test.ts.
         "POST /machines/shell",
+        // Covered by test/session-messages.test.ts.
+        "POST /session-messages",
         "POST /registration/retry",
         "POST /restart",
         "POST /streams/alive",

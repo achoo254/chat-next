@@ -696,6 +696,17 @@ p.mx-group-note { margin: 0 var(--space-2) var(--space-2) calc(var(--space-2) + 
 .mx-dock .mx-pre { max-height: 120px; }
 .mx-origin strong { font-weight: 700; color: var(--c-text); }
 .mx-takeover-expires { margin-left: auto; align-self: center; font-size: 0.75rem; }
+/* A message another machine's AI session sent here, waiting for the owner: its text as it came, scrolling when long. */
+.mx-session-msg-text { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--c-surface-subtle); border: 1px solid var(--c-border-subtle); font-size: 0.875rem; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 200px; overflow-y: auto; }
+.mx-session-msg-scope { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.mx-session-msg-scope .mx-opt { flex: 1 1 200px; }
+/* A session allowed to write here without asking, with "Thu hồi". */
+.mx-session-pair { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--radius-md); border: 1px solid var(--c-border); background: var(--c-surface); font-size: 0.8125rem; }
+.mx-session-pair > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* "Chuyển sang phiên…" under a message: shown on hover or focus, always on touch screens. */
+.mx-msg-acts { display: flex; opacity: 0; transition: opacity 0.15s; }
+.mx-msg:hover .mx-msg-acts, .mx-reply-use:hover .mx-msg-acts, .mx-msg-acts:focus-within { opacity: 1; }
+@media (hover: none) { .mx-msg-acts { opacity: 1; } }
 .mx-kbd { display: inline-grid; place-items: center; min-width: 20px; height: 18px; padding: 0 4px; margin-right: var(--space-1); border-radius: var(--radius-xs); border: 1px solid currentColor; font-family: var(--font-mono); font-size: 0.6875rem; opacity: 0.7; }
 .mx-tell { display: grid; gap: var(--space-2); }
 .mx-tell .mx-field { min-height: 64px; }

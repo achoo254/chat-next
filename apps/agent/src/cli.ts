@@ -15,6 +15,7 @@ import { configureGroupedHelp } from "./cli-help.ts";
 import { ConfigStore, configDir } from "./config.ts";
 import { callControl, controlAnswers, controlPid, serveControl } from "./control-socket.ts";
 import { registerMachineSshCommands } from "./commands/machine-ssh.ts";
+import { registerSessionMessagesCommand } from "./commands/session-messages.ts";
 import { registerMachinesCommand } from "./commands/machines.ts";
 import { registerLocalForwardCommand } from "./commands/config.ts";
 import { logout } from "./commands/logout.ts";
@@ -97,6 +98,8 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   // chat_search_sessions: the machine's other sessions, and the link that opens one in AI Agent.
   let searchSessions: NonNullable<McpHostOptions["searchSessions"]> = () => undefined;
   let sessionUrl: (threadId: string) => string | undefined = () => undefined;
+  // chat_list_remote_sessions and chat_send_to_session: the AI sessions of the account's other machines.
+  let remoteSessions: McpHostOptions["remoteSessions"] = undefined;
   const mcp = new McpHost(dir, {
     log,
     enabledGroups: () => servedGroups(config.get()),
@@ -114,6 +117,11 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
     isSensitive: (path) => isSensitive(path),
     searchSessions: (owner, query, opts) => searchSessions(owner, query, opts),
     sessionUrl: (threadId) => sessionUrl(threadId),
+    remoteSessions: {
+      list: (target) => (remoteSessions ? remoteSessions.list(target) : Promise.reject(new Error("tunelo is starting"))),
+      send: (owner, target, thread, text) => (remoteSessions ? remoteSessions.send(owner, target, thread, text) : Promise.reject(new Error("tunelo is starting"))),
+      mayAutoSend: (owner, target, thread) => remoteSessions?.mayAutoSend(owner, target, thread) ?? false,
+    },
   });
   // tunelo's MCP for the sessions this service opens, served here: no `tunelo mcp` process per session.
   // Without it (the port could not be opened) the sessions fall back to `tunelo mcp` over stdio.
@@ -145,6 +153,17 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   markFromOthers = (threadId) => machine.core.markFromOthers(threadId);
   isSensitive = (path) => machine.isSensitive(path);
   searchSessions = (owner, query, opts) => (machine.core.sessionDir(owner) === undefined ? undefined : machine.core.searchSessions(owner, query, opts));
+  remoteSessions = {
+    list: async (target) => {
+      const found = await machine.remoteSessions(target);
+      return { machine: found.machine.name, sessions: found.sessions };
+    },
+    send: async (owner, target, thread, text) => {
+      const sent = await machine.sendToSession(owner, target, thread, text);
+      return { machine: sent.machine.name, delivered: sent.delivered };
+    },
+    mayAutoSend: (owner, target, thread) => machine.mayAutoSend(owner, target, thread),
+  };
   sessionUrl = (threadId) => {
     const machineId = config.get().machineId;
     return machineId ? `${CHAT_SERVER}/ai/${machineId}/s/${threadId}` : undefined;
@@ -359,6 +378,7 @@ export function buildProgram(): Command {
   registerLocalForwardCommand(configCommand, exits);
   registerMcpLocalWritesCommand(configCommand, exits);
   registerMachineSshCommands(program, configCommand, exits, machineDeps);
+  registerSessionMessagesCommand(configCommand, exits, machineDeps);
   registerHanhtrinhAccessCommand(configCommand, exits);
   registerCaptureHotkeyCommand(configCommand, exits);
   return program;

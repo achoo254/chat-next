@@ -5,7 +5,8 @@
 // Another machine of the account gets in too (ADR 0048), as a sibling: it
 // hears nothing the machine announces and may ask only what
 // SIBLING_REQUESTS lists (a ping, the frames of SSH pipes into this machine,
-// and a shell of its terminal: machine-peer/pipe-host.ts); everything else is
+// a shell of its terminal: machine-peer/pipe-host.ts, and messages to its AI
+// sessions: machine-peer/session-messages.ts); everything else is
 // refused before any handler runs. Its frames skip the request queue, like terminal frames.
 import { resolve } from "node:path";
 import { type MessageInitShape, create } from "@bufbuild/protobuf";
@@ -67,6 +68,8 @@ import { CHAT_HOTKEY, type CapturePiece, type CaptureService } from "../capture/
 import { captureLangOf } from "../capture/capture-settings.ts";
 import { chatAccessStateBody, chatFromWire, settingsFromWire } from "../chat-access/access-wire.ts";
 import { chatInboxStateBody } from "../chat-inbox/inbox-wire.ts";
+import type { SessionMessages } from "../machine-peer/session-messages.ts";
+import { sessionMessagesStateBody } from "../machine-peer/session-messages-wire.ts";
 import { CLAUDE_PROVIDER_ID } from "../providers/claude/accounts/paths.ts";
 import { ReportRangeError } from "../usage/report.ts";
 
@@ -127,6 +130,8 @@ export type LinkContext = {
   observatory?: Pick<ObservatoryHub, "listSessions" | "watch" | "unwatch" | "forget" | "earlier" | "content" | "station">;
   /** Chats whose new messages go into their AI session (ChatInboxList and the requests beside it); absent where the machine has none (tests). */
   chatInbox?: Pick<ChatInbox, "list" | "set" | "remove">;
+  /** Messages between the AI sessions of the account's machines (ADR 0048); absent where the machine has none (tests). */
+  sessionMessages?: Pick<SessionMessages, "listSessions" | "receive" | "pairSet" | "view" | "decide" | "revoke" | "forward">;
   /** What the AI sessions of Chat conversations may do on this machine (ChatAccessGet, ChatAccessSet); absent where the machine has none (tests). */
   chatAccess?: {
     set: (input: ReturnType<typeof settingsFromWire>) => unknown;
@@ -211,7 +216,21 @@ const refusal = (message: string, reason: ErrorReason) => ({ code: ErrorCode.INV
  * What another machine of the account may ask (ADR 0048): an allowlist, so a
  * request added for devices is never served to a machine by default.
  */
-const SIBLING_REQUESTS: ReadonlySet<Frame["body"]["case"]> = new Set(["ping", "machinePipeOpen", "machinePipeData", "machinePipeAck", "machinePipeClose", "machinePipeSignal", "termOpen", "termClose", "termResize", "termData"]);
+const SIBLING_REQUESTS: ReadonlySet<Frame["body"]["case"]> = new Set([
+  "ping",
+  "machinePipeOpen",
+  "machinePipeData",
+  "machinePipeAck",
+  "machinePipeClose",
+  "machinePipeSignal",
+  "termOpen",
+  "termClose",
+  "termResize",
+  "termData",
+  "remoteSessionList",
+  "sessionMessageSend",
+  "sessionPairSet",
+]);
 
 /** A thread's uncommitted changes as devices get them (only over the sealed link). */
 export function gitChangesBody(threadId: string, r: GitChangesResult) {
@@ -505,11 +524,34 @@ export class Connection {
       return this.send(f.id, { case: "error", value: refusal("another machine of the account may not ask this", ErrorReason.UNSUPPORTED_REQUEST) });
     }
     if (b.case === "ping") return this.send(f.id, { case: "pong", value: {} });
+    if (b.case === "remoteSessionList" || b.case === "sessionMessageSend" || b.case === "sessionPairSet") return this.siblingMessage(f.id, b);
     // `tunelo term`: a shell of this machine's terminal, under the same switch as SSH.
     if (b.case === "termData" && this.pipes) return this.pipes.shellData(b.value);
     if ((b.case === "termOpen" || b.case === "termClose" || b.case === "termResize") && this.pipes) return this.pipes.shellRequest(f.id, b);
     if (!this.pipes?.frame(f.id, b)) {
       this.send(f.id, { case: "error", value: refusal("this machine takes no SSH from other machines", ErrorReason.UNSUPPORTED_REQUEST) });
+    }
+  }
+
+  /** Another machine's AI session lists this machine's sessions, sends one a message, or grants or revokes a pair. */
+  private siblingMessage(id: string, b: Extract<Frame["body"], { case: "remoteSessionList" | "sessionMessageSend" | "sessionPairSet" }>): void {
+    const messages = this.ctx.sessionMessages;
+    const machine = this.session ? this.ctx.config.siblingByKey(this.session.peerStatic) : undefined;
+    if (!messages || !machine) return this.send(id, { case: "error", value: refusal("this machine takes no session messages", ErrorReason.UNSUPPORTED_REQUEST) });
+    const from = { machineId: machine.id, machine: machine.name };
+    try {
+      if (b.case === "remoteSessionList") {
+        const sessions = messages.listSessions().map((t) => ({ threadId: t.id, title: t.title, dir: t.dir, state: t.state, updatedAt: t.updatedAt }));
+        return this.send(id, { case: "remoteSessionListResult", value: { sessions } });
+      }
+      if (b.case === "sessionPairSet") {
+        messages.pairSet(from, b.value);
+        return this.send(id, { case: "ack", value: {} });
+      }
+      const queued = messages.receive(from, b.value);
+      this.send(id, { case: "sessionMessageQueued", value: queued });
+    } catch (err) {
+      this.send(id, { case: "error", value: errorBody(err) });
     }
   }
 
@@ -1119,6 +1161,26 @@ export class Connection {
                 ? inbox.remove(b.value.chatId)
                 : inbox.list();
           return this.send(id, { case: "chatInboxState", value: chatInboxStateBody(items) });
+        }
+        case "sessionMessagesList":
+        case "sessionMessageDecide":
+        case "sessionPairRevoke": {
+          const messages = this.ctx.sessionMessages;
+          if (!messages) return this.send(id, { case: "error", value: refusal("this machine takes no session messages", ErrorReason.UNSUPPORTED_REQUEST) });
+          let threadId: string;
+          if (b.case === "sessionMessageDecide") {
+            threadId = await messages.decide(this.device, b.value.id, b.value.accept, b.value.wholeSession);
+          } else {
+            threadId = b.value.threadId;
+            if (b.case === "sessionPairRevoke") messages.revoke(this.device, threadId, b.value.peerMachineId.toString(), b.value.peerThread);
+          }
+          return this.send(id, { case: "sessionMessagesState", value: sessionMessagesStateBody(messages.view(threadId)) });
+        }
+        case "sessionMessageForward": {
+          const messages = this.ctx.sessionMessages;
+          if (!messages) return this.send(id, { case: "error", value: refusal("this machine takes no session messages", ErrorReason.UNSUPPORTED_REQUEST) });
+          messages.forward(this.device, b.value);
+          return ack();
         }
         // The intelligence sources live in Chat's Knowledge Base since tunelo 3.83 (ADR 0041): ChatIntelList, ChatIntelSet and
         // ChatIntelRemove fall to the default and are refused as unsupported, so a web of before says plainly that nothing changed here.

@@ -428,7 +428,156 @@ message Frame {
     MachinePipeAck machine_pipe_ack = 225;
     MachinePipeClose machine_pipe_close = 226;
     MachinePipeSignal machine_pipe_signal = 227;
+    // Messages between the AI sessions of the account's machines (tunelo
+    // 3.96.0+, ADR 0048); see "session messages" below. An older tunelo
+    // answers these with ERROR_REASON_UNSUPPORTED_REQUEST.
+    // Another machine A → B, answered with RemoteSessionListResult
+    RemoteSessionList remote_session_list = 228;
+    // B → A
+    RemoteSessionListResult remote_session_list_result = 229;
+    // Another machine A → B, answered with SessionMessageQueued
+    SessionMessageSend session_message_send = 230;
+    // B → A
+    SessionMessageQueued session_message_queued = 231;
+    // Between two machines of the account, either way, answered with Ack
+    SessionPairSet session_pair_set = 232;
+    // A device → B, answered with SessionMessagesState
+    SessionMessagesList session_messages_list = 233;
+    // B → a device: the answer, and unasked to every connected device when a
+    // thread's waiting messages or pairs change.
+    SessionMessagesState session_messages_state = 234;
+    // A device → B, answered with SessionMessagesState
+    SessionMessageDecide session_message_decide = 235;
+    // A device → B, answered with SessionMessagesState
+    SessionPairRevoke session_pair_revoke = 236;
+    // A device → B, answered with Ack
+    SessionMessageForward session_message_forward = 237;
   }
+}
+
+// --- session messages -------------------------------------------------------------
+//
+// The AI of a session on machine A writes to a session on machine B of the
+// same account (the MCP tools list_remote_sessions and send_to_session), or
+// the owner forwards a text from a device. The text goes only over the E2E
+// links; Chat's server never sees it. B keeps what it receives waiting, on
+// disk, for 24 hours: the owner puts it into the session or drops it from a
+// device. A message put in opens one new turn of the session once the turn
+// running ends, wrapped in a block tunelo writes (which machine and session
+// it came from, written by an AI and not the owner): the session reads it as
+// data. B takes them while `tunelo config session-messages` is on (the
+// default); off: ERROR_REASON_SESSION_MESSAGES_OFF.
+//
+// "Whole session": the owner lets a pair of sessions (one on A, one on B)
+// talk both ways without asking, until one of them ends or the owner revokes
+// it; B tells A with SessionPairSet. Each machine still asks once more than
+// 30 messages of a pair went through within an hour.
+
+// Another machine → B: B's sessions the AIs may write to (not archived, not
+// Advisor's), newest first, at most 50.
+message RemoteSessionList {}
+
+message RemoteSession {
+  string thread_id = 1;
+  string title = 2;
+  // The session's folder.
+  string dir = 3;
+  ThreadState state = 4;
+  // Unix milliseconds.
+  int64 updated_at = 5;
+}
+
+message RemoteSessionListResult {
+  repeated RemoteSession sessions = 1;
+}
+
+// Another machine A → B: a message of A's session `from_thread` to B's
+// session `to_thread`. text: 1 to 32768 bytes of UTF-8. Errors:
+// SESSION_MESSAGES_OFF, THREAD_NOT_FOUND, SESSION_MESSAGE_LIMIT (more than
+// 100 waiting on B).
+message SessionMessageSend {
+  string from_thread = 1;
+  // A's session's title, at most 200 characters.
+  string from_title = 2;
+  string to_thread = 3;
+  string text = 4;
+}
+
+// delivered: the pair is allowed for the whole session, so the message goes
+// into the session without asking; otherwise it waits for the owner.
+message SessionMessageQueued {
+  string id = 1;
+  bool delivered = 2;
+}
+
+// Between two machines of the account: the owner let (granted) or no longer
+// lets the pair of `your_thread` (a session of the receiver) and `my_thread`
+// (a session of the sender) talk without asking. The receiver takes a grant
+// only for a pair one of whose messages it sent or received before.
+message SessionPairSet {
+  string your_thread = 1;
+  string my_thread = 2;
+  bool granted = 3;
+}
+
+// A device → B: the messages waiting for the owner in a thread, and its
+// allowed pairs.
+message SessionMessagesList {
+  string thread_id = 1;
+}
+
+message PendingSessionMessage {
+  string id = 1;
+  // The sending machine (SiblingMachine.id, its name when it was received).
+  int64 from_machine_id = 2;
+  string from_machine = 3;
+  string from_thread = 4;
+  string from_title = 5;
+  string text = 6;
+  // Unix milliseconds: received, and when it is dropped unless decided.
+  int64 at = 7;
+  int64 expires_at = 8;
+}
+
+message SessionPair {
+  int64 peer_machine_id = 1;
+  string peer_machine = 2;
+  string peer_thread = 3;
+  string peer_title = 4;
+}
+
+message SessionMessagesState {
+  string thread_id = 1;
+  repeated PendingSessionMessage messages = 2;
+  repeated SessionPair pairs = 3;
+}
+
+// A device → B: put a waiting message into its session (accept) or drop it.
+// whole_session (with accept): the pair talks without asking from now on.
+message SessionMessageDecide {
+  string id = 1;
+  bool accept = 2;
+  bool whole_session = 3;
+}
+
+// A device → B: the pair of `thread_id` (B's) and the other machine's
+// session no longer talks without asking; B tells the other machine.
+message SessionPairRevoke {
+  string thread_id = 1;
+  int64 peer_machine_id = 2;
+  string peer_thread = 3;
+}
+
+// A device → B: the owner forwards a text into B's session `to_thread`
+// ("Forward to session…"): it goes in without asking, labelled as the
+// owner's forward from `from_thread` of `from_machine` (names as the device
+// shows them, at most 200 characters each). text: 1 to 32768 bytes.
+message SessionMessageForward {
+  string to_thread = 1;
+  string text = 2;
+  string from_machine = 3;
+  string from_thread = 4;
+  string from_title = 5;
 }
 
 // --- quick writes -------------------------------------------------------------
@@ -1982,6 +2131,11 @@ enum ErrorReason {
   // MachinePipeOpen: nothing listens on B's port (no SSH server); message
   // says how to turn one on for B's system.
   ERROR_REASON_SSHD_MISSING = 102;
+  // SessionMessageSend: the owner turned messages from other machines off
+  // (`tunelo config session-messages off` on B).
+  ERROR_REASON_SESSION_MESSAGES_OFF = 103;
+  // SessionMessageSend: too many messages wait on B (subject: the most).
+  ERROR_REASON_SESSION_MESSAGE_LIMIT = 104;
 }
 
 enum ErrorCode {

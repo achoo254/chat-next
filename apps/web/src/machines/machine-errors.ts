@@ -220,6 +220,10 @@ function reasonText(r: Reasons, observe: MachinesCopy["observe"], err: RemoteErr
 			return r.machineSshOff;
 		case ErrorReason.SSHD_MISSING:
 			return r.sshdMissing;
+		case ErrorReason.SESSION_MESSAGES_OFF:
+			return r.sessionMessagesOff;
+		case ErrorReason.SESSION_MESSAGE_LIMIT:
+			return r.sessionMessageLimit;
 		default:
 			return undefined;
 	}

@@ -37,6 +37,8 @@ export type AuditAction =
   | "machine_key_trust"
   | "machine_ssh"
   | "machine_ssh_switch"
+  | "session_message"
+  | "session_messages_switch"
   | "hanhtrinh_access"
   | "browser_control"
   | "browser_clear"

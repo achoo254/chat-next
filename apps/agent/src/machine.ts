@@ -13,7 +13,7 @@ import type { Duplex } from "node:stream";
 import { arch, homedir, hostname, platform, userInfo } from "node:os";
 import { join } from "node:path";
 import { type MessageInitShape, create } from "@bufbuild/protobuf";
-import { AdvisorKeySource, type AdvisorStatusSchema, LoginState, MacFolderAccess, type MachineInfo, MachineInfoSchema, ThreadKind, ThreadState, type ThreadSummary, TurnState } from "@achoo254/chat-proto/remote/remote";
+import { AdvisorKeySource, type AdvisorStatusSchema, LoginState, MacFolderAccess, type MachineInfo, MachineInfoSchema, type RemoteSession, ThreadKind, ThreadState, type ThreadSummary, TurnState } from "@achoo254/chat-proto/remote/remote";
 import { type KeyPair, PROTOCOL_VERSION, toBase64Url } from "@achoo254/chat-remote-protocol";
 import { type WebSocket, WebSocketServer } from "ws";
 import { ConfigStore, type SiblingMachine, type TrustedDevice, deviceLabel, kbCurateOn, kbDistillOn, memorySyncOf } from "./config.ts";
@@ -22,6 +22,8 @@ import { MachineDialer } from "./machine-peer/dialer.ts";
 import { type PipeDoor, openPipeDoor } from "./machine-peer/pipe-client.ts";
 import { type ShellDoor, openShellDoor } from "./machine-peer/shell-client.ts";
 import { MACHINE_SSH_FILE, PipeHost } from "./machine-peer/pipe-host.ts";
+import { MAX_TITLE, SESSION_MESSAGES_SWITCH_FILE, SessionMessages } from "./machine-peer/session-messages.ts";
+import { sessionMessagesStateBody } from "./machine-peer/session-messages-wire.ts";
 import { PushCoalescer } from "./machine-peer/push-coalescer.ts";
 import { hasInclude, sshPaths, tuneloSshConfig, writeTuneloSsh } from "./machine-peer/ssh-config.ts";
 import { OnOffSetting } from "./on-off-setting.ts";
@@ -265,6 +267,12 @@ export class Machine {
   private readonly sshPushes: PushCoalescer;
   /** Pushes that machine id opened SSH into this one, count times (wired once the machine is registered). */
   private notifySsh: ((machineId: string, count: number) => Promise<void>) | undefined;
+  /** Whether the account's other machines' sessions may send messages here (`tunelo config session-messages`, on by default). */
+  readonly sessionMessagesSwitch: OnOffSetting;
+  /** Messages between the AI sessions of the account's machines. */
+  readonly sessionMessages: SessionMessages;
+  /** Pushes that a message of machine id waits in thread (wired once the machine is registered). */
+  private notifySessionMessage: ((machineId: string, threadId: string, waiting: number) => Promise<void>) | undefined;
   private server: Server | undefined;
   private wss: WebSocketServer | undefined;
   private port = 0;
@@ -436,6 +444,7 @@ export class Machine {
     this.sshPushes = new PushCoalescer((id, count) => {
       this.notifySsh?.(id, count).catch((err: Error) => this.log(`push failed: ${err.message}`));
     });
+    this.sessionMessagesSwitch = new OnOffSetting(dir, SESSION_MESSAGES_SWITCH_FILE, true);
     this.machinePipes = new PipeHost({
       enabled: () => this.machineSsh.enabled(),
       audit: this.audit,
@@ -831,6 +840,26 @@ export class Machine {
       const value = this.chatAccessState();
       for (const c of this.connections) if (c.isOpen) c.announce({ case: "chatAccessState", value });
     });
+    this.sessionMessages = new SessionMessages({
+      dataDir,
+      enabled: () => this.sessionMessagesSwitch.enabled(),
+      audit: this.audit,
+      threads: this.core,
+      markFromOthers: (threadId) => this.core.markFromOthers(threadId),
+      notify: (machineId, threadId, waiting) => {
+        this.notifySessionMessage?.(machineId, threadId, waiting).catch((err: Error) => this.log(`push failed: ${err.message}`));
+      },
+      tellPeer: async (machineId, yourThread, myThread, granted) => {
+        const link = await this.peers.link(machineId);
+        const r = await link.request({ case: "sessionPairSet", value: { yourThread, myThread, granted } });
+        if (r.case === "error") throw new Error(r.value.message);
+      },
+      onChange: (threadId) => {
+        const value = sessionMessagesStateBody(this.sessionMessages.view(threadId));
+        for (const c of this.connections) if (c.isOpen) c.announce({ case: "sessionMessagesState", value });
+      },
+      log: this.log,
+    });
     this.chatInbox.onChange((items) => {
       void this.core.applyChatAccess().catch((err: unknown) => this.log(`chat access: ${(err as Error).message}`));
       const value = chatInboxStateBody(items);
@@ -898,6 +927,7 @@ export class Machine {
     // A turn that ends may have changed files: the project's git status is read again.
     this.core.onStatus((s) => {
       if (s.state === ThreadState.IDLE && this.projects.invalidate(s.dir)) this.announceProjects();
+      this.sessionMessages.threadChanged(s);
     });
   }
 
@@ -1053,6 +1083,7 @@ export class Machine {
   async stop(): Promise<void> {
     this.inboxTriage.stop();
     this.chatInbox.stop();
+    this.sessionMessages.stop();
     this.intelReader.stop();
     this.intelPusher.stop();
     this.archReader.stop();
@@ -1144,6 +1175,49 @@ export class Machine {
   /** `tunelo term`: a shell on another machine of the account and the one-time door to take it at. */
   async openMachineShell(target: string, cols: number, rows: number): Promise<ShellDoor> {
     return openShellDoor(await this.peers.link(target), cols, rows);
+  }
+
+  /** Wired once the machine is registered with the chat server; unset when it leaves. */
+  setNotifySessionMessage(fn: ((machineId: string, threadId: string, waiting: number) => Promise<void>) | undefined): void {
+    this.notifySessionMessage = fn;
+  }
+
+  /**
+   * Turns messages from the account's other machines' sessions on or off
+   * (`tunelo config session-messages`); what waits stays until decided or
+   * expired. The consent log says so.
+   */
+  async setSessionMessages(on: boolean): Promise<boolean> {
+    const now = await this.sessionMessagesSwitch.set(on);
+    this.audit.write({ device: "local", action: "session_messages_switch", path: "", detail: now ? "on" : "off" });
+    return now;
+  }
+
+  /** The sessions of another machine of the account its AIs may write to (chat_list_remote_sessions). */
+  async remoteSessions(target: string): Promise<{ machine: SiblingMachine; sessions: RemoteSession[] }> {
+    const link = await this.peers.link(target);
+    const r = await link.request({ case: "remoteSessionList", value: {} });
+    if (r.case === "remoteSessionListResult") return { machine: link.machine, sessions: r.value.sessions };
+    throw new Error(`${link.machine.name}: ${r.case === "error" ? r.value.message : "an answer tunelo does not know"}`);
+  }
+
+  /**
+   * A message of this machine's session fromThread to a session of another
+   * machine (chat_send_to_session, after its card or as an allowed pair).
+   */
+  async sendToSession(fromThread: string, target: string, toThread: string, text: string): Promise<{ machine: SiblingMachine; delivered: boolean }> {
+    const link = await this.peers.link(target);
+    const fromTitle = this.core.list().find((t) => t.id === fromThread)?.title ?? "";
+    const r = await link.request({ case: "sessionMessageSend", value: { fromThread, fromTitle: fromTitle.slice(0, MAX_TITLE), toThread, text } });
+    if (r.case !== "sessionMessageQueued") throw new Error(`${link.machine.name}: ${r.case === "error" ? r.value.message : "an answer tunelo does not know"}`);
+    this.sessionMessages.sent(fromThread, { machineId: link.machine.id, machine: link.machine.name, thread: toThread }, r.value.delivered);
+    return { machine: link.machine, delivered: r.value.delivered };
+  }
+
+  /** This machine's session may send to toThread of target without a card (an allowed pair under its hourly limit). */
+  mayAutoSend(fromThread: string, target: string, toThread: string): boolean {
+    const machine = this.config.findSibling(target);
+    return machine !== undefined && this.sessionMessages.mayAutoSend(fromThread, machine.id, toThread);
   }
 
   /** Hears when links to or from other machines open or close (online.ts beats faster meanwhile). */
@@ -1361,6 +1435,7 @@ export class Machine {
         macFolders: this.macFolders,
         observatory: this.observatory.hub,
         chatInbox: this.chatInbox,
+        sessionMessages: this.sessionMessages,
         chatAccess: { set: (input) => this.chatAccess.set(input), setChat: (chatId, input) => this.chatAccess.setChat(chatId, input), state: () => this.chatAccessState() },
         ...(this.quickWriter ? { quickWrite: this.quickWriter } : {}),
         onPing: () => (this.lastPing = Date.now()),
