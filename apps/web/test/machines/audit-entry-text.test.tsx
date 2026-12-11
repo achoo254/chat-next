@@ -54,4 +54,19 @@ describe("a consent log line", () => {
 		expect(msg("received 9f3a from PC a1 · 812 B · something new")).toBe("Máy PC tin giữa phiên: b1 · received 9f3a from PC a1 · 812 B · something new");
 		expect(msg("a future form")).toBe("Máy PC tin giữa phiên: b1 · a future form");
 	});
+
+	it("says the detail of SSH between the account's machines in the user's language", () => {
+		const ssh = (detail: string, copy = viMachines.detail) => line("machine_ssh", detail, copy, "", "machine PC (a1b2c3d4)");
+		expect(ssh("opened shell s1")).toBe("Máy PC (a1b2c3d4) SSH vào máy này: · mở shell s1");
+		expect(ssh("closed shell s1 · 185 s · link_closed")).toBe("Máy PC (a1b2c3d4) SSH vào máy này: · đóng shell s1 · 3 phút 5 giây · kênh giữa hai máy đã đóng");
+		expect(ssh("opened :22")).toBe("Máy PC (a1b2c3d4) SSH vào máy này: · mở kết nối tới cổng 22");
+		expect(ssh("closed :22 · direct · 2048 B in · 512 B out · 3720 s")).toBe(
+			"Máy PC (a1b2c3d4) SSH vào máy này: · đóng kết nối tới cổng 22 · đi thẳng · vào 2 KB · ra 512 B · 1 giờ 2 phút",
+		);
+		expect(ssh("closed :22 · relay · 0 B in · 0 B out · 4 s · something_new", enMachines.detail)).toBe(
+			"Machine PC (a1b2c3d4) SSH into this machine: · closed the connection to port 22 · through the relay · in 0 B · out 0 B · 4 s · something_new",
+		);
+		expect(ssh("opened shell s1", zhCNMachines.detail)).toBe("机器 PC (a1b2c3d4) 通过 SSH 连接本机： · 打开了 shell s1");
+		expect(ssh("a future form")).toBe("Máy PC (a1b2c3d4) SSH vào máy này: · a future form");
+	});
 });

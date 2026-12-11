@@ -1,5 +1,6 @@
 // English copy of the AI Agent screens; keys mirror copy-vi.ts.
 import { formatBytes } from "../messaging/media/media-format.ts";
+import { durationText } from "./audit-duration.ts";
 import type { MachinesCopy } from "./copy-vi.ts";
 
 export const enMachines: MachinesCopy = {
@@ -862,6 +863,22 @@ export const enMachines: MachinesCopy = {
 				`sent to session ${thread} on ${machine} · ${waiting ? "waiting for approval there" : "put in (whole session)"}`,
 			pairThere: (granted: boolean, thread: string) => `${granted ? "allowed" : "revoked"} the whole session with session ${thread} there`,
 			pairRevoked: (thread: string, machine: string) => `revoked the whole session with session ${thread} on ${machine}`,
+			sshShellOpened: (session: string) => `opened shell ${session}`,
+			sshShellClosed: (session: string) => `closed shell ${session}`,
+			sshPortOpened: (port: string) => `opened a connection to port ${port}`,
+			sshPortClosed: (port: string) => `closed the connection to port ${port}`,
+			sshPaths: { direct: "direct", relay: "through the relay" },
+			sshTraffic: (inSize: string, outSize: string) => `in ${inSize} · out ${outSize}`,
+			sshReasons: {
+				error: "error",
+				link_closed: "the link between the machines closed",
+				machine_ssh_off: "SSH from other machines was turned off",
+				overflow: "buffer overflow",
+				remote_closed: "the other machine closed it",
+				shutdown: "tunelo stopped",
+				terminal_gone: "the terminal process stopped",
+			},
+			duration: (seconds: number) => durationText(seconds, "h", "min", "s"),
 		},
 		auditDeviceLocal: "This machine",
 		auditDeviceMachine: (name: string) => `Machine ${name}`,

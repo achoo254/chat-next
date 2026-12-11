@@ -1,5 +1,6 @@
 // Simplified Chinese copy of AI Agent; keys mirror copy-vi.ts.
 import { formatBytes } from "../messaging/media/media-format.ts";
+import { durationText } from "./audit-duration.ts";
 import type { MachinesCopy } from "./copy-vi.ts";
 
 export const zhCNMachines: MachinesCopy = {
@@ -855,6 +856,22 @@ export const zhCNMachines: MachinesCopy = {
 				`已发送到机器 ${machine} 上的会话 ${thread} · ${waiting ? "等待对方批准" : "已放入（整个会话）"}`,
 			pairThere: (granted: boolean, thread: string) => `${granted ? "允许" : "撤销"}与对方会话 ${thread} 的整个会话`,
 			pairRevoked: (thread: string, machine: string) => `撤销与机器 ${machine} 上会话 ${thread} 的整个会话`,
+			sshShellOpened: (session: string) => `打开了 shell ${session}`,
+			sshShellClosed: (session: string) => `关闭了 shell ${session}`,
+			sshPortOpened: (port: string) => `打开了到端口 ${port} 的连接`,
+			sshPortClosed: (port: string) => `关闭了到端口 ${port} 的连接`,
+			sshPaths: { direct: "直连", relay: "经由中继" },
+			sshTraffic: (inSize: string, outSize: string) => `入 ${inSize} · 出 ${outSize}`,
+			sshReasons: {
+				error: "出错",
+				link_closed: "两台机器之间的通道已关闭",
+				machine_ssh_off: "已关闭来自其他机器的 SSH",
+				overflow: "缓冲区溢出",
+				remote_closed: "对方机器已关闭",
+				shutdown: "tunelo 已停止",
+				terminal_gone: "终端进程已停止",
+			},
+			duration: (seconds: number) => durationText(seconds, "小时", "分钟", "秒"),
 		},
 		auditDeviceLocal: "本机",
 		auditDeviceMachine: (name: string) => `机器 ${name}`,

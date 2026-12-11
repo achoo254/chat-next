@@ -4,6 +4,7 @@
 // the app's name comes from the brand. copy-en.ts and copy-zh-CN.ts provide
 // the same keys.
 import { formatBytes } from "../messaging/media/media-format.ts";
+import { durationText } from "./audit-duration.ts";
 
 export const viMachines = {
 	title: "AI Agent",
@@ -904,6 +905,22 @@ export const viMachines = {
 				`gửi tới phiên ${thread} trên máy ${machine} · ${waiting ? "chờ duyệt bên đó" : "đã đưa vào (cả phiên)"}`,
 			pairThere: (granted: boolean, thread: string) => `${granted ? "cho phép" : "thu hồi"} cả phiên với phiên ${thread} bên đó`,
 			pairRevoked: (thread: string, machine: string) => `thu hồi cả phiên với phiên ${thread} trên máy ${machine}`,
+			sshShellOpened: (session: string) => `mở shell ${session}`,
+			sshShellClosed: (session: string) => `đóng shell ${session}`,
+			sshPortOpened: (port: string) => `mở kết nối tới cổng ${port}`,
+			sshPortClosed: (port: string) => `đóng kết nối tới cổng ${port}`,
+			sshPaths: { direct: "đi thẳng", relay: "qua relay" },
+			sshTraffic: (inSize: string, outSize: string) => `vào ${inSize} · ra ${outSize}`,
+			sshReasons: {
+				error: "lỗi",
+				link_closed: "kênh giữa hai máy đã đóng",
+				machine_ssh_off: "đã tắt SSH từ máy khác",
+				overflow: "tràn bộ đệm",
+				remote_closed: "máy kia đã đóng",
+				shutdown: "tunelo dừng",
+				terminal_gone: "tiến trình terminal đã dừng",
+			},
+			duration: (seconds: number) => durationText(seconds, "giờ", "phút", "giây"),
 		},
 		auditDeviceLocal: "Máy này",
 		auditDeviceMachine: (name: string) => `Máy ${name}`,
