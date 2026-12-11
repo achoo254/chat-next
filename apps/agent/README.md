@@ -284,6 +284,14 @@ Phiên tunelo mở có thêm 3 tool MCP. Không tool nào trả hình của tran
   Thanh địa chỉ và các nút tab đi qua `BrowserNavigate` (đi tới địa chỉ, quay lại, đi tiếp, tải lại, tab mới, đóng tab; tab cuối chỉ bị làm trống). Chỉ nhận
   địa chỉ http/https. Đóng tab trong dock chỉ dừng việc xem, trình duyệt và các trang vẫn ở máy; nhiều thiết bị dùng chung một trình duyệt.
   Chrome, Chromium, Edge và Brave đều chạy được (Chrome và Edge đã thử thật trên macOS); Edge tự mở hộp thoại đồng bộ lần đầu, agent đóng nó.
+- Sao chép và tải file (tunelo 3.97.0+, `RemoteBrowserInfo.transfer`): nút **Sao chép** hoặc Ctrl/⌘+C trên hình gửi `BrowserCopy`, agent
+  đọc chữ đang bôi đen của tab (vùng chọn trong ô chữ, không bao giờ đọc ô mật khẩu, rồi tới vùng chọn của trang và khung cùng origin đang
+  focus; tối đa 262 144 ký tự) và trả `BrowserCopied`; web ghi vào clipboard của thiết bị. Ctrl+C vẫn được gửi tới trang. File trang tải
+  về được lưu vào `browser-downloads/` trong thư mục cấu hình (0700, tên file là id của trình duyệt, không vào Downloads của người dùng)
+  qua `Browser.setDownloadBehavior`. Lệnh này được đặt lại mỗi khi thiết bị bắt đầu xem, vì Playwright của Claude ghi đè lệnh khi nối vào
+  (trong lúc đó Claude không nhận được file tải). `BrowserState.downloads` liệt kê file đang tải và đã tải, web hiện 3 file mới nhất kèm
+  nút **Lưu**. `BrowserDownloadRead` đọc từng khúc tối đa 512 KiB. Agent chỉ giữ 20 file mới nhất, mỗi file tối đa một giờ, và xoá hết
+  khi trình duyệt nối lại, khi xoá hồ sơ hay khi tunelo dừng. Chữ chép và nội dung file không ghi log.
 - `virtual_authenticator(enable)`: passkey ảo (CDP WebAuthn, CTAP2, có xác minh người dùng) cho mọi tab kể cả tab mở sau, dùng cho
   test E2E app của người dùng; passkey tạo ra chỉ ở trong bộ nhớ, mọi tab dùng chung, mất khi tắt hoặc đóng trình duyệt.
 - Phát hiện passkey thật: mỗi trang được tiêm script bọc `navigator.credentials.create/get` (bỏ qua passkey autofill

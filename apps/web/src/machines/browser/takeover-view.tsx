@@ -13,14 +13,20 @@
 // Embedded (a tab of the dock, browser-pane.tsx) it has no title bar and no
 // "give back": the address is editable, with back, forward, reload, new tab
 // and close tab, and the picture streams only while its tab is the one shown.
-import { useEffect, useRef, useState, type FormEvent, type ClipboardEvent, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
+//
+// From tunelo 3.97.0 (RemoteBrowserInfo.transfer) text selected on the page
+// comes to this device's clipboard ("Sao chép", or Ctrl/⌘+C on the picture),
+// and the browser's downloads are listed with "Lưu" (browser-downloads.tsx).
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ClipboardEvent, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { BrowserMouseType, BrowserNavigateAction, type BrowserInputSchema, type BrowserTab, type BrowserTakeover } from "@achoo254/chat-proto/remote/remote";
+import { BrowserMouseType, BrowserNavigateAction, type BrowserDownload, type BrowserInputSchema, type BrowserTab, type BrowserTakeover } from "@achoo254/chat-proto/remote/remote";
 import { Icon } from "../../components/screen-icons.tsx";
 import { useDomId } from "../../messaging/ui/parts.tsx";
 import type { MachineLink } from "../link/machine-link.ts";
 import { addressToUrl, urlToAddress } from "./address.ts";
 import { BrowserIcon } from "./browser-icons.tsx";
+import { BrowserDownloads } from "./browser-downloads.tsx";
+import { copyArriving, type CopyOutcome } from "./browser-transfer.ts";
 import { errorText } from "../use-machines.ts";
 import { useMachinesCopy } from "../use-machines-copy.ts";
 import { keyPress, modifiersOf, NO_ZOOM, pagePoint, pageScale, phoneKey, pinch, TAP_MS, TAP_SLOP, wheelPixels, type KeyPress, type PageSize, type Point, type Zoom } from "./input-map.ts";
@@ -32,6 +38,8 @@ type Action = NonNullable<MessageInitShape<typeof BrowserInputSchema>["action"]>
 const MOVE_MS = 50;
 const PING_MS = 3_000;
 const MAX_TEXT = 1000;
+/** How long "Đã chép" (or why not) shows. */
+const COPIED_MS = 2_000;
 
 interface TakeoverViewProps {
 	link: MachineLink;
@@ -65,6 +73,9 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 	const takeoverId = takeover.takeoverId;
 	const [picture, setPicture] = useState<Picture | null>(null);
 	const [tabs, setTabs] = useState<readonly BrowserTab[]>([]);
+	const [downloads, setDownloads] = useState<readonly BrowserDownload[]>([]);
+	const [copied, setCopied] = useState<CopyOutcome | null>(null);
+	const transfer = useSyncExternalStore(link.subscribe, () => link.snapshot().info?.browser?.transfer === true);
 	const [shown, setShown] = useState("");
 	const [password, setPassword] = useState(false);
 	const [rtt, setRtt] = useState<number | null>(null);
@@ -87,6 +98,7 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 				setTabs(body.value.tabs);
 				setShown(body.value.targetId);
 				setPassword(body.value.passwordFocused);
+				setDownloads(body.value.downloads);
 				return;
 			}
 			if (body.case !== "browserFrame") return;
@@ -275,6 +287,20 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 		return () => el.removeEventListener("wheel", stop);
 	}, []);
 
+	// --- copying -----------------------------------------------------------------
+
+	useEffect(() => {
+		if (copied === null) return;
+		const timer = window.setTimeout(() => setCopied(null), COPIED_MS);
+		return () => window.clearTimeout(timer);
+	}, [copied]);
+
+	/** The page's selected text to this device's clipboard; runs within the click or key press. */
+	const copySelection = () => {
+		const text = link.request({ case: "browserCopy", value: { takeoverId, targetId: shown } }).then((f) => (f.body.case === "browserCopied" ? f.body.value.text : ""));
+		copyArriving(text).then(setCopied, (err: unknown) => setError(errorText(t, err, ai)));
+	};
+
 	// --- keys ------------------------------------------------------------------
 
 	const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -282,6 +308,8 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 		const k = keyPress(e);
 		if (k === null) return;
 		e.preventDefault();
+		// Ctrl/⌘+C copies to this device; the page still gets the keys (a web terminal's Ctrl+C).
+		if (transfer && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "c") copySelection();
 		sendKey(k);
 	};
 
@@ -492,11 +520,23 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 				data-id="browser-view-typing"
 			/>
 			<footer className="mx-browser-foot">
+				{transfer && <BrowserDownloads link={link} downloads={downloads} ai={ai} />}
 				<div className="mx-browser-tools">
 					<button type="button" className="btn btn-sm mx-browser-keyboard" onClick={() => typing.current?.focus()} data-id="browser-view-keyboard">
 						<BrowserIcon name="keyboard" small />
 						{b.keyboard}
 					</button>
+					{transfer && (
+						<button type="button" className="btn btn-sm" title={b.copyHint} onClick={copySelection} data-id="browser-view-copy">
+							<BrowserIcon name="copy" small />
+							{b.copy}
+						</button>
+					)}
+					{copied !== null && (
+						<span className={copied === "copied" ? "muted mx-browser-copied" : "mx-error mx-browser-copied"} role="status" data-id="browser-view-copied">
+							{copied === "copied" ? b.copied : copied === "empty" ? b.copyEmpty : b.copyFailed}
+						</span>
+					)}
 					{zoom.scale > 1 && (
 						<button type="button" className="btn btn-sm" onClick={() => setZoom(NO_ZOOM)}>
 							<BrowserIcon name="zoom-out" small />

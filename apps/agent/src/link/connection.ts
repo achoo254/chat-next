@@ -162,6 +162,7 @@ const BROWSER_REFUSALS: Record<BrowserRefused["kind"], ErrorReason> = {
   "pdf-too-large": ErrorReason.BROWSER_PDF_TOO_LARGE,
   address: ErrorReason.BROWSER_ADDRESS_REFUSED,
   "tab-gone": ErrorReason.BROWSER_TAB_GONE,
+  "download-gone": ErrorReason.BROWSER_DOWNLOAD_GONE,
 };
 
 export function errorBody(err: unknown): { code: ErrorCode; message: string; reason: ErrorReason; subject: string; failureId?: string } {
@@ -1065,6 +1066,8 @@ export class Connection {
         case "browserClear":
         case "browserOpen":
         case "browserNavigate":
+        case "browserCopy":
+        case "browserDownloadRead":
           return this.browserFrame(id, b);
         case "projectList":
         case "projectAdd":

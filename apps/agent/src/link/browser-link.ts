@@ -4,12 +4,13 @@
 // here end-to-end encrypted and are never logged. Input of one device is
 // applied strictly in order, apart from its other requests.
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { BrowserMouseType, BrowserNavigateAction, type BrowserInput, type Frame, type FrameSchema, type MachineInfo } from "@achoo254/chat-proto/remote/remote";
+import { BrowserDownloadState, BrowserMouseType, BrowserNavigateAction, type BrowserInput, type Frame, type FrameSchema, type MachineInfo } from "@achoo254/chat-proto/remote/remote";
+import type { DownloadInfo, DownloadState } from "../remote-browser/browser-downloads.ts";
 import { InputError, type InputAction, type MouseKind } from "../remote-browser/browser-input.ts";
 import type { BrowserEvent, BrowserViewer, NavigateAction, RemoteBrowser, TakeoverInfo } from "../remote-browser/remote-browser.ts";
 
 type Body = NonNullable<MessageInitShape<typeof FrameSchema>["body"]>;
-export type BrowserFrame = Extract<Frame["body"], { case: "browserControl" | "browserView" | "browserInput" | "browserTakeoverEnd" | "browserClear" | "browserOpen" | "browserNavigate" }>;
+export type BrowserFrame = Extract<Frame["body"], { case: "browserControl" | "browserView" | "browserInput" | "browserTakeoverEnd" | "browserClear" | "browserOpen" | "browserNavigate" | "browserCopy" | "browserDownloadRead" }>;
 
 /** More than this unsent on the device's socket: pictures are skipped until it drains. */
 const BUSY_BYTES = 512 * 1024;
@@ -49,6 +50,16 @@ const NAVIGATE: Partial<Record<BrowserNavigateAction, NavigateAction>> = {
 	[BrowserNavigateAction.CLOSE_TAB]: "close-tab",
 };
 
+const DOWNLOAD_STATE: Record<DownloadState, BrowserDownloadState> = {
+	"in-progress": BrowserDownloadState.IN_PROGRESS,
+	done: BrowserDownloadState.DONE,
+	failed: BrowserDownloadState.FAILED,
+};
+
+function downloadBody(d: DownloadInfo) {
+	return { downloadId: d.id, name: d.name, totalBytes: BigInt(d.totalBytes), receivedBytes: BigInt(d.receivedBytes), state: DOWNLOAD_STATE[d.state], startedAt: BigInt(d.startedAt) };
+}
+
 export function takeoverBody(t: TakeoverInfo) {
 	return { takeoverId: t.takeoverId, threadId: t.threadId, reason: t.reason, url: t.url, expiresAt: BigInt(t.expiresAt) };
 }
@@ -67,7 +78,7 @@ export class BrowserLink {
 	) {
 		this.viewer = {
 			frame: (f) => this.send("", { case: "browserFrame", value: f }),
-			state: (s) => this.send("", { case: "browserState", value: s }),
+			state: (s) => this.send("", { case: "browserState", value: { ...s, downloads: s.downloads.map(downloadBody) } }),
 			busy: () => buffered() > BUSY_BYTES,
 		};
 	}
@@ -130,6 +141,20 @@ export class BrowserLink {
 				this.inputs = this.inputs
 					.then(() => this.browser.input(v.takeoverId, v.targetId, inputAction(v)))
 					.then(ack, (err: unknown) => this.fail(id, err));
+				return;
+			}
+			case "browserCopy":
+				void this.browser.copySelection(b.value.takeoverId, b.value.targetId).then(
+					(text) => this.send(id, { case: "browserCopied", value: { text } }),
+					(err: unknown) => this.fail(id, err),
+				);
+				return;
+			case "browserDownloadRead": {
+				const v = b.value;
+				void this.browser.readDownload(v.downloadId, Number(v.offset), v.length).then(
+					({ data, size }) => this.send(id, { case: "browserDownloadData", value: { downloadId: v.downloadId, offset: v.offset, data, size: BigInt(size) } }),
+					(err: unknown) => this.fail(id, err),
+				);
 				return;
 			}
 			case "browserClear":

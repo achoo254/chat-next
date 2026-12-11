@@ -7,7 +7,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { create } from "@bufbuild/protobuf";
-import { BrowserTakeoverSchema, PasskeyNoticeSchema } from "@achoo254/chat-proto/remote/remote";
+import { BrowserDownloadState, BrowserTakeoverSchema, PasskeyNoticeSchema } from "@achoo254/chat-proto/remote/remote";
 import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
 import { beforeEach, describe, expect, it } from "vitest";
 import { I18nProvider } from "../../src/i18n/i18n.tsx";
@@ -149,6 +149,70 @@ describe("the live view", () => {
 		await waitFor(() => expect(closed).toEqual(["min"]));
 		view.unmount();
 		await until(() => sent("browserView").filter((f) => f.body.case === "browserView" && !f.body.value.on).length === 2, "view off on close");
+		l.stop();
+	});
+});
+
+describe("copying and downloads", () => {
+	it("copies the page's selection to this device and saves the browser's downloads piece by piece", async () => {
+		const file = new Uint8Array(700 * 1024).fill(7);
+		machine.handler = (frame) => {
+			switch (frame.body.case) {
+				case "machineInfoRequest":
+					return [{ case: "machineInfo", value: { name: "Mac mini", os: "darwin", maxSessions: 3, browser: { available: true, running: true, tabs: true, transfer: true } } }];
+				case "browserCopy":
+					return [{ case: "browserCopied", value: { text: "Mã đơn: 12345" } }];
+				case "browserDownloadRead": {
+					const { downloadId, offset, length } = frame.body.value;
+					const start = Number(offset);
+					return [{ case: "browserDownloadData", value: { downloadId, offset, data: file.slice(start, start + length), size: BigInt(file.length) } }];
+				}
+				case "browserView":
+				case "browserInput":
+					return [{ case: "ack", value: {} }];
+				default:
+					return defaultAnswer(frame);
+			}
+		};
+		const written: string[] = [];
+		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (text: string) => Promise.resolve(void written.push(text)) } });
+		const saved: string[] = [];
+		const click = HTMLAnchorElement.prototype.click;
+		HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+			saved.push(this.download);
+		};
+		URL.createObjectURL = () => "blob:file";
+		URL.revokeObjectURL = () => undefined;
+
+		const l = await openLink();
+		await until(() => l.snapshot().info?.browser?.transfer === true, "machine info");
+		const view = render(
+			<I18nProvider>
+				<TakeoverView link={l} takeover={takeover} ai="Claude Code" online inSession onMinimize={() => undefined} />
+			</I18nProvider>,
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Sao chép" }));
+		await waitFor(() => expect(written).toEqual(["Mã đơn: 12345"]));
+		expect(screen.getByText("Đã chép")).toBeTruthy();
+
+		// Ctrl+C on the picture copies too, and the page still gets the keys.
+		const surface = view.container.querySelector<HTMLElement>(".mx-browser-surface");
+		surface?.focus();
+		await userEvent.keyboard("{Control>}c{/Control}");
+		await until(() => sent("browserCopy").length === 2, "copy by keys");
+		expect(sent("browserInput").some((f) => f.body.case === "browserInput" && f.body.value.action.case === "key" && f.body.value.action.value.key === "c")).toBe(true);
+
+		const download = (state: BrowserDownloadState, received: number) => ({ downloadId: "g1", name: "bao-cao.pdf", totalBytes: BigInt(file.length), receivedBytes: BigInt(received), state, startedAt: 1n });
+		act(() => machine.send(machine.socket, { case: "browserState", value: { takeoverId: "k1", tabs: [], targetId: "T1", passwordFocused: false, downloads: [download(BrowserDownloadState.IN_PROGRESS, file.length / 2)] } }));
+		await waitFor(() => expect(screen.getByText("Đang tải trên máy 50%")).toBeTruthy());
+		expect(screen.queryByRole("button", { name: "Lưu bao-cao.pdf về thiết bị này" })).toBeNull();
+		act(() => machine.send(machine.socket, { case: "browserState", value: { takeoverId: "k1", tabs: [], targetId: "T1", passwordFocused: false, downloads: [download(BrowserDownloadState.DONE, file.length)] } }));
+		await userEvent.click(await screen.findByRole("button", { name: "Lưu bao-cao.pdf về thiết bị này" }));
+		await waitFor(() => expect(saved).toEqual(["bao-cao.pdf"]));
+		expect(sent("browserDownloadRead").map((f) => (f.body.case === "browserDownloadRead" ? Number(f.body.value.offset) : -1))).toEqual([0, 512 * 1024]);
+
+		HTMLAnchorElement.prototype.click = click;
+		view.unmount();
 		l.stop();
 	});
 });

@@ -17,6 +17,13 @@ const PATHS = {
 	forward: <path d="M9 6l6 6-6 6" />,
 	reload: <path d="M20 11A8.1 8.1 0 0 0 4.5 9M4 5v4h4M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" />,
 	plus: <path d="M12 5v14M5 12h14" />,
+	copy: (
+		<>
+			<rect x="9" y="9" width="11" height="11" rx="2" />
+			<path d="M5 15V6a2 2 0 0 1 2-2h8" />
+		</>
+	),
+	download: <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />,
 } satisfies Record<string, ReactElement>;
 
 /** Decorative icon; the surrounding control carries the accessible name. */

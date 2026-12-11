@@ -1569,7 +1569,7 @@ export class Machine {
       macFolders: this.macFolders.list().map((f) => ({ path: f.path, access: MAC_ACCESS[f.access] })),
       attachments: attachmentLimitsBody(this.core.attachmentLimits),
       gitChanges: true,
-      browser: { available: this.browser.available(), running: this.browser.running(), clearable: true, tabs: true },
+      browser: { available: this.browser.available(), running: this.browser.running(), clearable: true, tabs: true, transfer: true },
       capture: this.capture.info(),
       agentUpdate: this.updater.info(),
       terminal: this.terminal.availability(),

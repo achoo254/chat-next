@@ -2,7 +2,9 @@
 // tabs, a screencast that sends one picture when it starts, input and
 // WebAuthn commands recorded as they come, and events the test fires (a
 // page asking for a passkey, a test passkey made).
+import { writeFileSync } from "node:fs";
 import { type Server, createServer } from "node:http";
+import { join } from "node:path";
 import { type WebSocket, WebSocketServer } from "ws";
 import type { BrowserLauncher } from "../../src/remote-browser/remote-browser.ts";
 
@@ -25,6 +27,8 @@ export class FakeChrome {
 	readonly calls: Call[] = [];
 	readonly tabs = new Map<string, Tab>();
 	passwordFocused = false;
+	/** What the selection script finds in the page. */
+	selection = "";
 	launched = 0;
 	cleared = 0;
 	stopped = 0;
@@ -111,6 +115,14 @@ export class FakeChrome {
 		this.event("Fetch.requestPaused", { requestId, request: { url, method: "GET", headers: {} }, frameId: targetId, resourceType: "Document" }, `S${targetId}`);
 	}
 
+	/** A page downloads a file: it lands where Browser.setDownloadBehavior said last, under its id. */
+	download(guid: string, name: string, bytes: Buffer, state: "completed" | "canceled" = "completed"): void {
+		const dir = String(this.called("Browser.setDownloadBehavior").at(-1)?.params.downloadPath ?? "");
+		this.event("Browser.downloadWillBegin", { frameId: "f", guid, url: "https://example.com/f", suggestedFilename: name });
+		if (state === "completed") writeFileSync(join(dir, guid), bytes);
+		this.event("Browser.downloadProgress", { guid, totalBytes: bytes.length, receivedBytes: bytes.length, state });
+	}
+
 	private event(method: string, params: object, sessionId?: string): void {
 		this.socket?.send(JSON.stringify({ method, params, ...(sessionId ? { sessionId } : {}) }));
 	}
@@ -160,6 +172,7 @@ export class FakeChrome {
 					reply({});
 					return this.event("Page.screencastFrame", { data: PICTURE.toString("base64"), metadata: { deviceWidth: 1200, deviceHeight: 800 }, sessionId: 1 }, msg.sessionId);
 				case "Runtime.evaluate":
+					if (String(msg.params.expression).includes("getSelection")) return reply({ result: { type: "string", value: this.selection } });
 					return reply({ result: { type: "boolean", value: this.passwordFocused } });
 				case "WebAuthn.addVirtualAuthenticator":
 					return reply({ authenticatorId: `A${String(msg.sessionId).slice(1)}` });

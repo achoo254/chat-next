@@ -452,6 +452,12 @@ message Frame {
     SessionPairRevoke session_pair_revoke = 236;
     // A device → B, answered with Ack
     SessionMessageForward session_message_forward = 237;
+    // A device → B, answered with BrowserCopied
+    BrowserCopy browser_copy = 238;
+    BrowserCopied browser_copied = 239;
+    // A device → B, answered with BrowserDownloadData
+    BrowserDownloadRead browser_download_read = 240;
+    BrowserDownloadData browser_download_data = 241;
   }
 }
 
@@ -2136,6 +2142,9 @@ enum ErrorReason {
   ERROR_REASON_SESSION_MESSAGES_OFF = 103;
   // SessionMessageSend: too many messages wait on B (subject: the most).
   ERROR_REASON_SESSION_MESSAGE_LIMIT = 104;
+  // BrowserDownloadRead names a download B no longer keeps (deleted, not
+  // finished, or the browser's profile was deleted).
+  ERROR_REASON_BROWSER_DOWNLOAD_GONE = 105;
 }
 
 enum ErrorCode {
@@ -2996,6 +3005,10 @@ message RemoteBrowserInfo {
   // A device may open the browser as a tab (BrowserOpen, BrowserNavigate);
   // false before tunelo 3.27.0.
   bool tabs = 4;
+  // A device may copy a tab's selected text (BrowserCopy) and save the
+  // browser's downloads (BrowserState.downloads, BrowserDownloadRead); false
+  // before tunelo 3.97.0.
+  bool transfer = 5;
 }
 
 message MachineSettings {
@@ -3460,6 +3473,64 @@ message BrowserState {
   // The field the user types into is a password field: A should not let its
   // keyboard learn or suggest what is typed.
   bool password_focused = 4;
+  // Files the browser downloaded or downloads now, newest first (tunelo
+  // 3.97.0+). Sent again when one starts, ends or moves on by a few percent.
+  repeated BrowserDownload downloads = 5;
+}
+
+enum BrowserDownloadState {
+  BROWSER_DOWNLOAD_STATE_UNSPECIFIED = 0;
+  BROWSER_DOWNLOAD_STATE_IN_PROGRESS = 1;
+  // Whole on the machine: a device may read it (BrowserDownloadRead).
+  BROWSER_DOWNLOAD_STATE_DONE = 2;
+  // Cancelled or failed; nothing to read.
+  BROWSER_DOWNLOAD_STATE_FAILED = 3;
+}
+
+// A file a page of the tunelo browser downloaded. B keeps it in a folder of
+// its own (never the user's Downloads) for a device to save, at most the 20
+// newest for an hour; it is deleted after, and when the browser's profile is.
+message BrowserDownload {
+  string download_id = 1;
+  // The name the page gave it.
+  string name = 2;
+  // 0 when the page did not say.
+  uint64 total_bytes = 3;
+  uint64 received_bytes = 4;
+  BrowserDownloadState state = 5;
+  // Unix milliseconds it started.
+  int64 started_at = 6;
+}
+
+// A → B: the text selected in a tab (a field's selection, else the page's),
+// for the device to put on its own clipboard. Only while the takeover is
+// open. Answered with BrowserCopied; B never logs the text.
+message BrowserCopy {
+  string takeover_id = 1;
+  // The tab; empty: the one shown last.
+  string target_id = 2;
+}
+
+message BrowserCopied {
+  // Empty when nothing is selected; at most 1 MiB of UTF-8.
+  string text = 1;
+}
+
+// A → B: a piece of a finished download (BrowserDownload.state DONE).
+// Answered with BrowserDownloadData, or ERROR_REASON_BROWSER_DOWNLOAD_GONE.
+message BrowserDownloadRead {
+  string download_id = 1;
+  uint64 offset = 2;
+  // At most 512 KiB; B sends less at the end of the file.
+  uint32 length = 3;
+}
+
+message BrowserDownloadData {
+  string download_id = 1;
+  uint64 offset = 2;
+  bytes data = 3;
+  // The whole file's size.
+  uint64 size = 4;
 }
 
 message BrowserTab {

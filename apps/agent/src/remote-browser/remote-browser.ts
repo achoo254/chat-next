@@ -23,12 +23,14 @@
  * their own connections meanwhile.
  */
 import { randomBytes } from "node:crypto";
+import { join } from "node:path";
 import type { AuditLog } from "../safety/audit-log.ts";
 import { checkLocalFile, isPdfPath, LocalFileError } from "./local-file.ts";
 import { originOf } from "./page-origin.ts";
 import { type InputAction, inputCommands } from "./browser-input.ts";
 import { type BrowserEndpoint, BrowserUnavailable, clearProfile, findBrowser, launchBrowser, profileDir, runningBrowser, stopBrowser } from "./browser-profile.ts";
 import { CdpConnection, type CdpEvent } from "./cdp-connection.ts";
+import { BrowserDownloads, DownloadGone, type DownloadInfo } from "./browser-downloads.ts";
 import { MAX_PDF_BYTES, PDF_PATTERN, type PdfAssets, PdfViewer } from "./pdf-viewer.ts";
 import { NoticeQueues, PASSKEY_BINDING, PASSKEY_SCRIPT, type PasskeyNoticeInfo, PasskeyThrottle, passkeyNoticeText } from "./passkey-watch.ts";
 
@@ -45,6 +47,31 @@ const MAX_URL_CHARS = 2000;
 /** A takeover whose expiry moved by this much is announced again. */
 const ANNOUNCE_MOVE_MS = 60_000;
 const STATE_DELAY_MS = 150;
+/** A copied selection: at most this many characters (1 MiB of UTF-8 at most). */
+const MAX_COPY_CHARS = 262_144;
+
+/**
+ * The text selected in a page: a text field's selection (never a password field's), else the page's,
+ * looking into the focused same-origin frame first.
+ */
+const SELECTION_SCRIPT = `(() => {
+	const TEXT = /^(text|search|url|tel|email|number)$/i;
+	const pick = (doc) => {
+		const e = doc.activeElement;
+		if (e && e.tagName === "IFRAME") {
+			try {
+				const inner = e.contentDocument && pick(e.contentDocument);
+				if (inner) return inner;
+			} catch {}
+		}
+		if (e && (e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && TEXT.test(e.type))) && typeof e.selectionStart === "number" && e.selectionEnd > e.selectionStart) {
+			return e.value.slice(e.selectionStart, e.selectionEnd);
+		}
+		const s = doc.getSelection && doc.getSelection();
+		return s ? String(s) : "";
+	};
+	return pick(document);
+})()`;
 
 const VIRTUAL_AUTHENTICATOR = {
 	protocol: "ctap2",
@@ -65,7 +92,7 @@ export class BrowserToolError extends Error {}
 /** A browser request refused, with why for a device to say in its language (Claude reads the message). */
 export class BrowserRefused extends BrowserToolError {
 	constructor(
-		readonly kind: "not-found" | "not-local" | "pdf-too-large" | "address" | "tab-gone",
+		readonly kind: "not-found" | "not-local" | "pdf-too-large" | "address" | "tab-gone" | "download-gone",
 		readonly subject: string,
 		message: string,
 	) {
@@ -108,6 +135,7 @@ export interface StateOut {
 	tabs: TabInfo[];
 	targetId: string;
 	passwordFocused: boolean;
+	downloads: DownloadInfo[];
 }
 
 /** One device's view: where its pictures and tab lists go. */
@@ -290,6 +318,7 @@ export class RemoteBrowser {
 	private readonly throttle: PasskeyThrottle;
 	private readonly notices = new NoticeQueues();
 	private stateTimer: ReturnType<typeof setTimeout> | undefined;
+	private readonly downloads: BrowserDownloads;
 
 	constructor(private readonly opts: RemoteBrowserOptions) {
 		this.launcher = opts.launcher ?? profileLauncher(opts.configDir);
@@ -298,6 +327,7 @@ export class RemoteBrowser {
 		this.idleMs = opts.idleMs ?? TAKEOVER_IDLE_MS;
 		this.throttle = new PasskeyThrottle(this.now);
 		this.pdf = new PdfViewer(opts.pdfAssets ?? (() => import("./pdf-assets.ts").then((m) => m.loadPdfAssets())));
+		this.downloads = new BrowserDownloads(join(opts.configDir, "browser-downloads"), this.now, () => this.tabsChanged());
 	}
 
 	/**
@@ -379,6 +409,8 @@ export class RemoteBrowser {
 				if (isPage(info)) this.addPage(ctl, info);
 				else this.dismissPrompt(ctl, info);
 			}
+			await this.downloads.prepare();
+			await this.saveDownloads(ctl);
 		} catch (err) {
 			conn.close();
 			throw err;
@@ -457,6 +489,10 @@ export class RemoteBrowser {
 				return this.credentialMade(ctl, e);
 			case "Fetch.requestPaused":
 				return void this.answerPdf(ctl, e);
+			case "Browser.downloadWillBegin":
+				return this.downloads.begin(String(e.params.guid ?? ""), String(e.params.suggestedFilename ?? ""));
+			case "Browser.downloadProgress":
+				return this.downloads.progress(String(e.params.guid ?? ""), Number(e.params.totalBytes ?? 0), Number(e.params.receivedBytes ?? 0), e.params.state);
 			default:
 				return;
 		}
@@ -834,6 +870,8 @@ export class RemoteBrowser {
 		if (before?.targetId !== page.targetId) this.detach(viewer);
 		this.views.set(viewer, { takeoverId: t.takeoverId, targetId: page.targetId, maxWidth: req.maxWidth ?? 0, maxHeight: req.maxHeight ?? 0 });
 		await ctl.conn.send("Target.activateTarget", { targetId: page.targetId }).catch(() => undefined);
+		// Playwright (Claude) sets where downloads go when it connects: the user's view takes them back.
+		await this.saveDownloads(ctl).catch(() => undefined);
 		const size = (n: number | undefined) => Math.min(Math.max(n || DEFAULT_SIZE, 200), MAX_SIZE);
 		await this.cast(ctl, page, viewer, size(req.maxWidth), size(req.maxHeight));
 		this.sendState(viewer);
@@ -978,6 +1016,37 @@ export class RemoteBrowser {
 		if (focusMayMove) void this.checkPasswordFocus(ctl, page, t).catch(() => undefined);
 	}
 
+	/**
+	 * The browser saves every download into tunelo's folder under its own id and reports it
+	 * (Browser.downloadWillBegin, Browser.downloadProgress).
+	 */
+	private async saveDownloads(ctl: Controller): Promise<void> {
+		await ctl.conn.send("Browser.setDownloadBehavior", { behavior: "allowAndName", downloadPath: this.downloads.dir, eventsEnabled: true });
+	}
+
+	/** The text selected in a takeover's tab, for the device's clipboard. Never logged. */
+	async copySelection(takeoverId: string, targetId: string): Promise<string> {
+		const t = this.takeover(takeoverId);
+		const ctl = this.ctl;
+		if (!ctl?.conn.isOpen) throw new BrowserNotRunning("the tunelo browser is not running");
+		const page = ctl.pages.get(targetId || t.targetId);
+		if (!page?.sessionId) throw new BrowserRefused("tab-gone", "", "that tab is closed");
+		this.touch(t);
+		const answer = await ctl.conn.send<{ result?: { value?: unknown } }>("Runtime.evaluate", { expression: SELECTION_SCRIPT, returnByValue: true, silent: true }, page.sessionId);
+		const text = answer.result?.value;
+		return typeof text === "string" ? text.slice(0, MAX_COPY_CHARS) : "";
+	}
+
+	/** A piece of a finished download, for a device to save. */
+	async readDownload(id: string, offset: number, length: number): Promise<{ data: Uint8Array; size: number }> {
+		try {
+			return await this.downloads.read(id, offset, length);
+		} catch (err) {
+			if (err instanceof DownloadGone) throw new BrowserRefused("download-gone", "", err.message);
+			throw err;
+		}
+	}
+
 	/** Whether the user now types into a password field (the device keeps its keyboard from learning it). */
 	private async checkPasswordFocus(ctl: Controller, page: Page, t: Takeover): Promise<void> {
 		if (!page.sessionId) return;
@@ -996,7 +1065,13 @@ export class RemoteBrowser {
 		const view = this.views.get(viewer);
 		const ctl = this.ctl;
 		if (!view || !ctl) return;
-		viewer.state({ takeoverId: view.takeoverId, tabs: this.tabs(ctl), targetId: view.targetId, passwordFocused: ctl.pages.get(view.targetId)?.passwordFocused ?? false });
+		viewer.state({
+			takeoverId: view.takeoverId,
+			tabs: this.tabs(ctl),
+			targetId: view.targetId,
+			passwordFocused: ctl.pages.get(view.targetId)?.passwordFocused ?? false,
+			downloads: this.downloads.list(),
+		});
 	}
 
 	/** Tabs opened, closed, renamed or navigated: viewers get the list again, changes close together as one. */
@@ -1032,6 +1107,7 @@ export class RemoteBrowser {
 		}
 		this.credentials.clear();
 		this.virtualOn = false;
+		await this.downloads.clear();
 		await this.launcher.clear();
 		this.opts.audit.write({ device, action: "browser_clear", path: "", detail: "" });
 		this.log("browser: profile deleted");
@@ -1042,6 +1118,8 @@ export class RemoteBrowser {
 		for (const t of [...this.takeovers.values()]) this.finish(t, new BrowserToolError("tunelo stopped"));
 		clearTimeout(this.stateTimer);
 		this.ctl?.conn.close();
+		this.downloads.close();
+		await this.downloads.clear();
 		await this.launcher.stop();
 	}
 }

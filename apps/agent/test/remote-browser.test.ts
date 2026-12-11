@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { toBinary } from "@bufbuild/protobuf";
-import { BrowserMouseType, BrowserNavigateAction, ErrorReason, type Frame, FrameSchema } from "@achoo254/chat-proto/remote/remote";
+import { BrowserDownloadState, BrowserMouseType, BrowserNavigateAction, ErrorReason, type Frame, FrameSchema } from "@achoo254/chat-proto/remote/remote";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ConfigStore } from "../src/config.ts";
 import { McpHost } from "../src/mcp/mcp-host.ts";
@@ -241,6 +241,67 @@ describe("taking over the browser from a device", () => {
 		chrome.quit();
 		await expect(waiting).rejects.toThrow(/browser was closed/);
 		expect(browser.running()).toBe(false);
+	});
+});
+
+describe("copying and downloads", () => {
+	const takeoverIdOf = (frame: Frame) => (frame.body.case === "browserTakeover" ? frame.body.value.takeoverId : "");
+
+	it("gives a device the selected text of the tab, only while the takeover is open", async () => {
+		const { browser } = makeBrowser();
+		const link = await device(browser);
+		const takeoverId = takeoverIdOf(await link.request("o1", { case: "browserOpen", value: { url: "https://example.com/" } }));
+		chrome.selection = "Xin chào thế giới";
+		const copied = await link.request("c1", { case: "browserCopy", value: { takeoverId, targetId: "" } });
+		expect(copied.body.case === "browserCopied" && copied.body.value.text).toBe("Xin chào thế giới");
+		const script = chrome.called("Runtime.evaluate").find((c) => String(c.params.expression).includes("getSelection"));
+		// A password field's text is never copied.
+		expect(String(script?.params.expression)).not.toMatch(/password/);
+		expect(logs.join("\n")).not.toContain("Xin chào");
+
+		await link.request("e1", { case: "browserTakeoverEnd", value: { takeoverId } });
+		const refused = await link.request("c2", { case: "browserCopy", value: { takeoverId, targetId: "" } });
+		expect(refused.body.case === "error" && refused.body.value.reason).toBe(ErrorReason.TAKEOVER_GONE);
+	});
+
+	it("keeps the browser's downloads in its own folder for a device to read in pieces", async () => {
+		const { browser } = makeBrowser();
+		const link = await device(browser);
+		const takeoverId = takeoverIdOf(await link.request("o1", { case: "browserOpen", value: { url: "https://example.com/" } }));
+		await link.request("v1", { case: "browserView", value: { takeoverId, targetId: "", on: true, maxWidth: 0, maxHeight: 0 } });
+		const behavior = chrome.called("Browser.setDownloadBehavior").at(-1)?.params;
+		expect(behavior).toMatchObject({ behavior: "allowAndName", downloadPath: join(dir, "browser-downloads"), eventsEnabled: true });
+
+		const bytes = Buffer.alloc(700 * 1024, 7);
+		chrome.download("g-1", "bao-cao.pdf", bytes);
+		chrome.download("g-2", "huy.zip", Buffer.from("x"), "canceled");
+		const listed = () => {
+			const state = of(link, "browserState").at(-1);
+			return state?.body.case === "browserState" ? state.body.value.downloads : [];
+		};
+		await until(() => listed().length === 2 && listed()[1]?.state === BrowserDownloadState.DONE);
+		expect(listed().map((d) => [d.name, d.state])).toEqual([
+			["huy.zip", BrowserDownloadState.FAILED],
+			["bao-cao.pdf", BrowserDownloadState.DONE],
+		]);
+
+		const first = await link.request("r1", { case: "browserDownloadRead", value: { downloadId: "g-1", offset: 0n, length: 4 << 20 } });
+		if (first.body.case !== "browserDownloadData") throw new Error("no data");
+		expect(first.body.value.data.byteLength).toBe(512 * 1024);
+		expect(first.body.value.size).toBe(BigInt(bytes.length));
+		const rest = await link.request("r2", { case: "browserDownloadRead", value: { downloadId: "g-1", offset: 512n * 1024n, length: 512 * 1024 } });
+		if (rest.body.case !== "browserDownloadData") throw new Error("no data");
+		expect(Buffer.concat([first.body.value.data, rest.body.value.data]).equals(bytes)).toBe(true);
+
+		for (const downloadId of ["g-2", "../audit.jsonl", "nope"]) {
+			const gone = await link.request(`x-${downloadId}`, { case: "browserDownloadRead", value: { downloadId, offset: 0n, length: 10 } });
+			expect(gone.body.case === "error" && gone.body.value.reason).toBe(ErrorReason.BROWSER_DOWNLOAD_GONE);
+		}
+
+		// Deleting the profile deletes the downloads too.
+		await browser.clear("device-a");
+		const after = await link.request("r3", { case: "browserDownloadRead", value: { downloadId: "g-1", offset: 0n, length: 10 } });
+		expect(after.body.case === "error" && after.body.value.reason).toBe(ErrorReason.BROWSER_DOWNLOAD_GONE);
 	});
 });
 

@@ -212,6 +212,8 @@ function reasonText(r: Reasons, observe: MachinesCopy["observe"], err: RemoteErr
 			return r.browserAddressRefused(s);
 		case ErrorReason.BROWSER_TAB_GONE:
 			return r.browserTabGone;
+		case ErrorReason.BROWSER_DOWNLOAD_GONE:
+			return r.browserDownloadGone;
 		case ErrorReason.BROWSER_INPUT_REFUSED:
 			return r.browserInputRefused;
 		case ErrorReason.BROWSER_TEXT_TOO_LONG:
