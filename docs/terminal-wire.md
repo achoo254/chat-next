@@ -269,7 +269,7 @@ Vân tay không khớp thì peer kết thúc với `signal {kind: end, reason: d
 
 ## 8. Kênh E2E thiết bị ⟷ agent (`remote.proto`)
 
-Thiết bị (web, PWA, `tunelo term` sau này) nói với agent bằng các thân `Frame` dưới đây, niêm phong E2E như mọi khung khác. Agent chuyển chúng sang giao thức điều khiển ở mục 6.
+Thiết bị (web, PWA) nói với agent bằng các thân `Frame` dưới đây, niêm phong E2E như mọi khung khác. Agent chuyển chúng sang giao thức điều khiển ở mục 6.
 Các thân này chỉ thêm, không đổi gì cũ: tính năng có từ `AGENT_VERSION` **2.4.0** mà không đổi số giao thức, và chỉ dùng khi `MachineInfo.terminal` là `AVAILABLE`. Giao thức hiện là 3 (`PROTOCOL_VERSION` = `MIN_PROTOCOL_VERSION` = 3, [`handshake.ts`](../packages/remote-protocol/src/crypto/handshake.ts)), tức mọi agent nối được đều đã có các thân này.
 Agent cũ gặp các thân này trả `Error` với `ERROR_REASON_UNSUPPORTED_REQUEST` như mọi khung lạ.
 
@@ -386,4 +386,4 @@ Sự kiện `audit` của daemon được ghi một lần theo `seq` (đặt l�
 
 ## 9. Kiểm tra tuân thủ
 
-Daemon đi kèm **client không đầu** (không trình duyệt) cài đặt đúng file này; bộ kiểm thử tích hợp và bộ đo độ trễ của phase nghiệm thu dùng client đó. `tunelo term` sau này chỉ là client thứ hai trên cùng đặc tả.
+Daemon đi kèm **client không đầu** (không trình duyệt) cài đặt đúng file này; bộ kiểm thử tích hợp và bộ đo độ trễ của phase nghiệm thu dùng client đó. `tunelo term` là client thứ hai trên cùng đặc tả: một máy khác của tài khoản, chỉ đi relay, không `LIVE_HISTORY` (ADR 0048). Lệnh nói khung với dịch vụ tunelo của máy mình qua một cổng dùng một lần trên `127.0.0.1` (token như `tunelo connect`); trên socket đó mỗi khung đi sau độ dài của nó (`u32` big-endian), dịch vụ chuyển nguyên khung thành `TermData`.

@@ -172,6 +172,8 @@ describe("control socket", () => {
         // Covered by test/machine-ssh.test.ts.
         "POST /machine-ssh",
         "POST /machines/pipe",
+        // Covered by test/machine-term.test.ts.
+        "POST /machines/shell",
         "POST /registration/retry",
         "POST /restart",
         "POST /streams/alive",

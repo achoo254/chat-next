@@ -9,10 +9,16 @@
 // When both machines' terminal processes can hold the pipe, they do
 // (framed-pipe.ts): the bytes then take a direct WebRTC path once it opens.
 // Otherwise this service holds the socket and carries the bytes itself.
+//
+// The same switch lets the other machine open a shell of this machine's
+// terminal (`tunelo term <machine>`, for a machine without an SSH server):
+// terminal-connection.ts serves it, this file logs it, pushes it and closes
+// it with the pipes.
 import { type Socket, connect as netConnect } from "node:net";
-import { ErrorReason } from "@achoo254/chat-proto/remote/remote";
+import { ErrorReason, type Frame, TermPath } from "@achoo254/chat-proto/remote/remote";
 import type { AuditLog } from "../safety/audit-log.ts";
 import { ControlError } from "../terminal/host-link.ts";
+import type { SiblingShell, TermRequest, TerminalConnection, TerminalPeer } from "../terminal/terminal-connection.ts";
 import type { FrameBody } from "./dialer.ts";
 import { FramedPipe, type PipeTerminal } from "./framed-pipe.ts";
 import { PipeEnd, type PipeStats } from "./pipe.ts";
@@ -23,13 +29,16 @@ export const MACHINE_SSH_FILE = "machine-ssh.json";
 export const SSH_PORT = 22;
 const CONNECT_TIMEOUT_MS = 5_000;
 
+/** The start of every refusal for want of an SSH server (`tunelo connect` then offers `tunelo term`). */
+export const NO_SSH_SERVER = "Nothing listens on port 22 of this machine.";
+
 /** How to turn the SSH server on, for the machine's system; tunelo never runs it. */
 export function sshdHint(platform: NodeJS.Platform): string {
   if (platform === "win32") {
-    return "Nothing listens on port 22 of this machine. Turn on OpenSSH Server in an administrator PowerShell: Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; Start-Service sshd; Set-Service sshd -StartupType Automatic. Until then, `tunelo term` opens its shell.";
+    return `${NO_SSH_SERVER} Turn on OpenSSH Server in an administrator PowerShell: Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0; Start-Service sshd; Set-Service sshd -StartupType Automatic.`;
   }
-  if (platform === "darwin") return "Nothing listens on port 22 of this machine. Turn on Remote Login in System Settings > General > Sharing.";
-  return "Nothing listens on port 22 of this machine. Install and start an SSH server (openssh-server).";
+  if (platform === "darwin") return `${NO_SSH_SERVER} Turn on Remote Login in System Settings > General > Sharing.`;
+  return `${NO_SSH_SERVER} Install and start an SSH server (openssh-server).`;
 }
 
 export type PipeHostOptions = {
@@ -43,11 +52,24 @@ export type PipeHostOptions = {
   onOpened?: (machineId: string) => void;
   /** The terminal process, which holds pipes when both machines' can. */
   terminal?: PipeTerminal;
+  /** The machine's terminal, for shells another machine opens. */
+  shell?: ShellHost;
   log?: (line: string) => void;
 };
 
 /** Who opened pipes on a link: the label the consent log shows, and the machine's id. */
 export type PipeSource = { label: string; machineId: string | undefined };
+
+/** What shells of other machines use of the machine's terminal (terminal-service.ts). */
+export type ShellHost = {
+  connection(peer: TerminalPeer, sibling: SiblingShell): TerminalConnection;
+  forget(owner: TerminalConnection): void;
+};
+
+/** The link's socket and key, as the terminal needs them for a shell. */
+export type ShellPeer = Omit<TerminalPeer, "send">;
+
+type TermDataBody = Extract<Frame["body"], { case: "termData" }>["value"];
 
 export class PipeHost {
   private readonly links = new Set<PipeHostLink>();
@@ -55,8 +77,8 @@ export class PipeHost {
   constructor(private readonly opts: PipeHostOptions) {}
 
   /** The pipes of one link from another machine; `send` sends a frame on it. */
-  link(source: PipeSource, send: (id: string, body: FrameBody) => void): PipeHostLink {
-    const l = new PipeHostLink(this.opts, source, send, () => this.links.delete(l));
+  link(source: PipeSource, send: (id: string, body: FrameBody) => void, peer?: ShellPeer): PipeHostLink {
+    const l = new PipeHostLink(this.opts, source, send, () => this.links.delete(l), peer);
     this.links.add(l);
     return l;
   }
@@ -79,16 +101,61 @@ export class PipeHostLink {
   private readonly framed = new Map<number, FramedPipe>();
   private readonly opening = new Set<number>();
   private gone = false;
+  private shell: TerminalConnection | undefined;
 
   constructor(
     private readonly opts: PipeHostOptions,
     private readonly source: PipeSource,
     private readonly send: (id: string, body: FrameBody) => void,
     private readonly onGone: () => void,
+    private readonly peer?: ShellPeer,
   ) {}
 
   get openCount(): number {
-    return this.pipes.size + this.framed.size;
+    return this.pipes.size + this.framed.size + (this.shell?.shellCount ?? 0);
+  }
+
+  /** A shell request of the other machine (`tunelo term`); answered by id. */
+  shellRequest(id: string, b: TermRequest): void {
+    const shell = this.shellConnection();
+    if (!shell) return this.send(id, { case: "error", value: { message: "this machine has no terminal", reason: ErrorReason.UNSUPPORTED_REQUEST } });
+    shell.handle(id, b);
+  }
+
+  /** A terminal frame of the other machine's shell (relay path). */
+  shellData(v: TermDataBody): void {
+    const shell = this.shellConnection();
+    if (shell) shell.data(v);
+    else this.send("", { case: "termStatus", value: { link: v.link, path: TermPath.CLOSED, reason: "unavailable" } });
+  }
+
+  private shellConnection(): TerminalConnection | undefined {
+    if (this.shell || this.gone || !this.opts.shell || !this.peer) return this.shell;
+    this.shell = this.opts.shell.connection(
+      { ...this.peer, send: (id, body) => this.send(id, body) },
+      {
+        enabled: this.opts.enabled,
+        opened: (session) => {
+          this.audit(`opened shell ${session}`);
+          this.opts.log?.(`${this.source.label} opened a shell`);
+          if (this.source.machineId) this.opts.onOpened?.(this.source.machineId);
+        },
+        closed: (session, ms, reason) => {
+          const why = reason === "closed" ? "" : ` · ${reason}`;
+          this.audit(`closed shell ${session} · ${Math.round(ms / 1000)} s${why}`);
+        },
+      },
+    );
+    return this.shell;
+  }
+
+  /** Hangs up the other machine's shells. */
+  private endShell(reason: string): void {
+    const shell = this.shell;
+    if (!shell) return;
+    this.shell = undefined;
+    shell.close(reason);
+    this.opts.shell?.forget(shell);
   }
 
   /** Handles a pipe frame of the link; false when the frame is not one. */
@@ -126,6 +193,7 @@ export class PipeHostLink {
   closeAll(reason: string): void {
     for (const p of [...this.pipes.values()]) p.close(reason);
     for (const p of [...this.framed.values()]) p.close(reason);
+    this.endShell(reason);
   }
 
   /** The link closed: its pipes go without a word (nobody hears it). */
@@ -133,6 +201,7 @@ export class PipeHostLink {
     this.gone = true;
     for (const p of [...this.pipes.values()]) p.drop("link_closed");
     for (const p of [...this.framed.values()]) p.close("link_closed", false);
+    this.endShell("link_closed");
     this.onGone();
   }
 

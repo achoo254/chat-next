@@ -4,9 +4,9 @@
 //
 // Another machine of the account gets in too (ADR 0048), as a sibling: it
 // hears nothing the machine announces and may ask only what
-// SIBLING_REQUESTS lists (a ping, and the frames of SSH pipes into this
-// machine, machine-peer/pipe-host.ts); everything else is refused before any
-// handler runs. Its frames skip the request queue, like terminal frames.
+// SIBLING_REQUESTS lists (a ping, the frames of SSH pipes into this machine,
+// and a shell of its terminal: machine-peer/pipe-host.ts); everything else is
+// refused before any handler runs. Its frames skip the request queue, like terminal frames.
 import { resolve } from "node:path";
 import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import {
@@ -211,7 +211,7 @@ const refusal = (message: string, reason: ErrorReason) => ({ code: ErrorCode.INV
  * What another machine of the account may ask (ADR 0048): an allowlist, so a
  * request added for devices is never served to a machine by default.
  */
-const SIBLING_REQUESTS: ReadonlySet<Frame["body"]["case"]> = new Set(["ping", "machinePipeOpen", "machinePipeData", "machinePipeAck", "machinePipeClose", "machinePipeSignal"]);
+const SIBLING_REQUESTS: ReadonlySet<Frame["body"]["case"]> = new Set(["ping", "machinePipeOpen", "machinePipeData", "machinePipeAck", "machinePipeClose", "machinePipeSignal", "termOpen", "termClose", "termResize", "termData"]);
 
 /** A thread's uncommitted changes as devices get them (only over the sealed link). */
 export function gitChangesBody(threadId: string, r: GitChangesResult) {
@@ -432,7 +432,11 @@ export class Connection {
     if (this.peer === "sibling") {
       // Nothing of the machine's threads, terminal, browser or files reaches another machine.
       const machineId = this.ctx.config.siblingByKey(this.session.peerStatic)?.id;
-      this.pipes = this.ctx.machinePipes?.link({ label: this.device, machineId }, (id, body) => this.send(id, body));
+      this.pipes = this.ctx.machinePipes?.link(
+        { label: this.device, machineId },
+        (id, body) => this.send(id, body),
+        { buffered: () => this.socket.buffered?.() ?? 0, deviceKey: () => this.session?.peerStatic },
+      );
       this.ctx.onSiblingOpened?.(this.session.peerStatic);
       return;
     }
@@ -501,6 +505,9 @@ export class Connection {
       return this.send(f.id, { case: "error", value: refusal("another machine of the account may not ask this", ErrorReason.UNSUPPORTED_REQUEST) });
     }
     if (b.case === "ping") return this.send(f.id, { case: "pong", value: {} });
+    // `tunelo term`: a shell of this machine's terminal, under the same switch as SSH.
+    if (b.case === "termData" && this.pipes) return this.pipes.shellData(b.value);
+    if ((b.case === "termOpen" || b.case === "termClose" || b.case === "termResize") && this.pipes) return this.pipes.shellRequest(f.id, b);
     if (!this.pipes?.frame(f.id, b)) {
       this.send(f.id, { case: "error", value: refusal("this machine takes no SSH from other machines", ErrorReason.UNSUPPORTED_REQUEST) });
     }

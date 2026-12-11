@@ -24,8 +24,9 @@ Hai việc người dùng cần đều dựa trên kênh này:
 - `acceptHello` phân loại khoá tĩnh của bên gọi thành **thiết bị** hoặc **máy anh em**. Khoá có trong danh sách máy thì được tin như máy
   anh em. Khoá máy từng có mà nay bị bỏ khỏi danh sách thì trả `REVOKED`. Khoá lạ thì làm như với thiết bị: hỏi Chat ngay, tối đa
   một lần mỗi 30 giây cho mỗi khoá.
-- **Máy anh em không có quyền của thiết bị.** Kết nối từ máy anh em chỉ được làm ba việc: mở ống tới `127.0.0.1:22` (khi công tắc
-  `machine-ssh` bật), trao đổi tín hiệu WebRTC cho chính ống đó, và gửi hoặc liệt kê tin giữa phiên (khi công tắc nhận tin bật).
+- **Máy anh em không có quyền của thiết bị.** Kết nối từ máy anh em chỉ được làm ba việc: mở ống tới `127.0.0.1:22` hoặc một shell
+  của chính nó (khi công tắc `machine-ssh` bật), trao đổi tín hiệu WebRTC cho chính ống đó, và gửi hoặc liệt kê tin giữa phiên (khi
+  công tắc nhận tin bật).
   Mọi yêu cầu khác (chạy lượt AI, terminal, tệp, dự án…) bị từ chối ngay ở tầng định tuyến.
 - Máy A lấy khoá mong đợi của máy B từ danh sách máy. **Khoá máy B khác khoá A đã thấy lần trước thì A từ chối mở kênh** và bắn push.
   Người dùng nhận khoá mới bằng `tunelo machines trust <máy>`, lệnh này chỉ chạy ở terminal thật (theo mẫu `config mcp-local-writes`).
@@ -62,6 +63,11 @@ Hai việc người dùng cần đều dựa trên kênh này:
 - Máy chưa có `sshd` (thường là Windows): `tunelo connect` báo lỗi rõ và in lệnh bật OpenSSH Server, không tự chạy lệnh đó. Trong lúc
   chưa bật, dùng `tunelo term <máy>`: client thứ hai của giao thức terminal (quyết định M của terminal từ xa), chỉ có shell, không có
   `scp`/`rsync`/chuyển tiếp cổng.
+  Khi làm: `tunelo term` đi chung công tắc `machine-ssh`. Máy anh em được `TermOpen` (chỉ shell ở thư mục home, không phiên AI của luồng,
+  không chọn thư mục), `TermResize`/`TermClose` cho shell của chính nó, và `TermData` trên đường relay; không `TermList`, không tín hiệu
+  WebRTC. Tối đa 8 shell mỗi máy nguồn. Shell bị treo máy khi lệnh thoát, khi kênh đóng hoặc khi công tắc tắt. Nhật ký `machine_ssh` ghi
+  `opened shell N` / `closed shell N · S s`, push như ống SSH. **Shell không qua `sshd` nên không có khoá SSH làm lớp thứ hai: công tắc là
+  cổng duy nhất.** Câu hỏi khi bật công tắc nói rõ điều này.
 
 ### Việc 2: chuyển tin giữa phiên AI
 
@@ -92,7 +98,7 @@ Hai việc người dùng cần đều dựa trên kênh này:
 
 - **Chiếm một máy, hoặc một AI ở `bypassPermissions` bị prompt injection, là vào được shell của mọi máy đã bật `machine-ssh`.** Mức này
   ngang Tailscale SSH đang dùng. Biện pháp giảm: công tắc mặc định tắt và chỉ bật ở terminal thật, chỉ cổng 22, `sshd` và khoá SSH của
-  người dùng vẫn là lớp xác thực thứ hai, nhật ký đủ mọi kết nối, push mỗi máy nguồn, `machine-ssh off` dùng được mọi lúc, xoá máy là
+  người dùng vẫn là lớp xác thực thứ hai cho SSH (riêng `tunelo term` không có lớp này), nhật ký đủ mọi kết nối, push mỗi máy nguồn, `machine-ssh off` dùng được mọi lúc, xoá máy là
   đóng kênh trong khoảng 10 giây.
 - **Server Chat bị chiếm** có thể thêm khoá máy giả vào danh sách. Máy giả đó vẫn phải qua `sshd` và `authorized_keys` mới vào được shell,
   và đổi khoá của một máy đã biết thì bị chặn (cần `tunelo machines trust`).

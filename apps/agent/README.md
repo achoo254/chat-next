@@ -107,6 +107,10 @@ Lệnh ẩn khỏi help nhưng vẫn chạy:
   ký đồng ý `machine_ssh` (máy nguồn, đường đã đi `direct`/`relay`, số byte, thời lượng) và gửi push: lần đầu gửi ngay, sau đó gộp
   mỗi máy nguồn 10 phút một lần. Khi cả hai máy có tiến trình terminal đủ mới, byte do tiến trình đó chở: bắt đầu qua relay, chuyển
   sang đường thẳng WebRTC khi mở được (không đứt SSH), về relay khi đường thẳng mất; không thì dịch vụ tự chở qua relay.
+- `term <máy>`: shell của máy khác cùng tài khoản ngay trong terminal này, không cần `sshd` (thường là Windows chưa bật OpenSSH
+  Server; `connect` gặp máy không có `sshd` thì gợi ý lệnh này). Cùng công tắc `machine-ssh` ở máy đích, nhưng **không hỏi khoá SSH**:
+  công tắc là cổng duy nhất. Chỉ shell ở thư mục home (không `scp`/`rsync`), đổi kích thước theo cửa sổ, thoát với mã của shell; đóng
+  lệnh là treo máy shell. Nhật ký `machine_ssh` ghi `opened shell` / `closed shell` và gửi push như SSH.
 
 Thiết bị (trình duyệt, app điện thoại) không ghép với máy: mọi thiết bị đã đăng nhập cùng tài khoản tự đăng ký khoá khi vào khu Máy,
 và máy tin các khoá Chat liệt kê. Xem, thu hồi thiết bị: "Thiết bị của tài khoản" ở trang Quản lý máy trong Chat. Mô hình tin cậy,

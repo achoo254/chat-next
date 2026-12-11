@@ -36,7 +36,7 @@ import { Grants, TerminalDenied } from "./grants.ts";
 import { ControlError, type DaemonAudit, type DaemonEvent, type DaemonSession, type HelloResult, sessionListSchema } from "./host-link.ts";
 import { resumeHintOfSession } from "./exit-resume-hint.ts";
 import { HostSupervisor, type TermHostUnit, type TerminalAvailabilityState, TerminalUnavailable } from "./host-supervisor.ts";
-import { type TerminalPeer, TerminalConnection } from "./terminal-connection.ts";
+import { type SiblingShell, type TerminalPeer, TerminalConnection } from "./terminal-connection.ts";
 import { TerminalError } from "./terminal-error.ts";
 
 /** Terminal frames the machine sends over the relay per second, all links together (the relay carries chat too). */
@@ -289,9 +289,9 @@ export class TerminalService {
         : TerminalAvailability.INCOMPATIBLE;
   }
 
-  /** The terminal part of one device connection. */
-  connection(peer: TerminalPeer): TerminalConnection {
-    const owner = new TerminalConnection(this, peer);
+  /** The terminal part of one device connection, or of another machine's (`sibling`). */
+  connection(peer: TerminalPeer, sibling?: SiblingShell): TerminalConnection {
+    const owner = new TerminalConnection(this, peer, sibling);
     this.owners.add(owner);
     return owner;
   }
@@ -490,9 +490,9 @@ export class TerminalService {
   }
 
   /** Grants a new terminal connection to the device and routes its events to `owner`'s link. */
-  async grant(deviceKey: Uint8Array | undefined, owner: TerminalConnection, link: number): Promise<number> {
+  async grant(deviceKey: Uint8Array | undefined, owner: TerminalConnection, link: number, sibling = false): Promise<number> {
     if (!deviceKey) throw new TerminalDenied("the device's link is not open");
-    const conn = await this.grants.grant(deviceKey);
+    const conn = await this.grants.grant(deviceKey, sibling);
     this.routes.set(conn, { owner, link });
     return conn;
   }

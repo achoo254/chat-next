@@ -20,6 +20,7 @@ import { ARCH_CREDENTIAL_ROUTES } from "./commands/arch-credentials-routes.ts";
 import { applyHanhtrinhAccess, hanhtrinhAccessInput } from "./commands/hanhtrinh-access.ts";
 import { KB_CURATE_ROUTES } from "./commands/kb-curate.ts";
 import { MACHINE_SSH_ROUTES } from "./commands/machine-ssh.ts";
+import { MACHINE_TERM_ROUTES } from "./commands/term.ts";
 import { MACHINES_ROUTES } from "./commands/machines.ts";
 import { OBSERVATORY_CONTROL_ROUTES } from "./commands/observatory-control-routes.ts";
 import { hanhtrinhAccessOf } from "./config.ts";
@@ -247,6 +248,8 @@ export const CONTROL_ROUTES: Readonly<Record<string, Route>> = {
   ...MACHINES_ROUTES,
   /** `tunelo config machine-ssh` and `tunelo connect`: SSH between the account's machines. */
   ...MACHINE_SSH_ROUTES,
+  /** `tunelo term`: a shell of another machine of the account. */
+  ...MACHINE_TERM_ROUTES,
 };
 
 /** Commands that answer with a stream of JSON lines while the caller stays connected. */

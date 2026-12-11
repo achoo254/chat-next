@@ -35,6 +35,12 @@ export class PipeRefused extends Error {
   }
 }
 
+/** The other machine's refusal, as the command prints it. */
+export function refusedBy(machine: string, error: { reason: ErrorReason; message: string }): PipeRefused {
+  const reason = error.reason === ErrorReason.MACHINE_SSH_OFF ? "machine_ssh_off" : error.reason === ErrorReason.SSHD_MISSING ? "sshd_missing" : "refused";
+  return new PipeRefused(reason, `${machine}: ${error.message}`);
+}
+
 type Early = { kind: "data"; data: Uint8Array; eof: boolean } | { kind: "close" };
 
 /** A pipe open on the other machine, before or after its local end is attached. */
@@ -169,10 +175,7 @@ class PipeMux {
       return pipe;
     }
     done();
-    if (answer.case === "error") {
-      const reason = answer.value.reason === ErrorReason.MACHINE_SSH_OFF ? "machine_ssh_off" : answer.value.reason === ErrorReason.SSHD_MISSING ? "sshd_missing" : "refused";
-      throw new PipeRefused(reason, `${this.link.machine.name}: ${answer.value.message}`);
-    }
+    if (answer.case === "error") throw refusedBy(this.link.machine.name, answer.value);
     throw new PipeRefused("refused", `${this.link.machine.name} did not open the pipe`);
   }
 
@@ -229,12 +232,15 @@ export async function openPipeDoor(link: MachineLink, port: number, terminal: Pi
 /** Where the command connects to take the pipe's local end. */
 export type PipeDoor = { port: number; token: string };
 
+/** What takes the command's socket at a door (a pipe, or a shell: shell-client.ts). */
+export type DoorEnd = { attach(socket: Socket): void; abandon(): void };
+
 /**
  * Waits on a one-time port of 127.0.0.1 for the command holding the token;
  * its socket (past the token line) becomes the pipe's local end. Nothing
  * connecting in time, or a wrong token, abandons the pipe.
  */
-export function servePipeDoor(pipe: RemotePipe): Promise<PipeDoor> {
+export function servePipeDoor(pipe: DoorEnd): Promise<PipeDoor> {
   const token = randomBytes(TOKEN_BYTES).toString("hex");
   const expected = Buffer.from(`${token}\n`);
   return new Promise((resolve, reject) => {

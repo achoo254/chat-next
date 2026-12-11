@@ -20,6 +20,7 @@ import { ConfigStore, type SiblingMachine, type TrustedDevice, deviceLabel, kbCu
 import { DeviceTrust } from "./device-trust.ts";
 import { MachineDialer } from "./machine-peer/dialer.ts";
 import { type PipeDoor, openPipeDoor } from "./machine-peer/pipe-client.ts";
+import { type ShellDoor, openShellDoor } from "./machine-peer/shell-client.ts";
 import { MACHINE_SSH_FILE, PipeHost } from "./machine-peer/pipe-host.ts";
 import { PushCoalescer } from "./machine-peer/push-coalescer.ts";
 import { hasInclude, sshPaths, tuneloSshConfig, writeTuneloSsh } from "./machine-peer/ssh-config.ts";
@@ -445,6 +446,10 @@ export class Machine {
         relay: (conn, frame) => this.terminal.relay(conn, frame),
         pipeSignal: (conn, signal) => this.terminal.pipeSignal(conn, signal),
         closePipe: (conn) => this.terminal.closePipe(conn),
+      },
+      shell: {
+        connection: (peer, sibling) => this.terminal.connection(peer, sibling),
+        forget: (owner) => this.terminal.forget(owner),
       },
       onOpened: (id) => this.sshPushes.hit(id),
       log: (line) => this.log(line),
@@ -1134,6 +1139,11 @@ export class Machine {
     const link = await this.peers.link(target);
     // The terminal processes hold the pipe (and take it direct) when they can.
     return openPipeDoor(link, port, (await this.terminal.pipesReady()) ? this.terminal : undefined);
+  }
+
+  /** `tunelo term`: a shell on another machine of the account and the one-time door to take it at. */
+  async openMachineShell(target: string, cols: number, rows: number): Promise<ShellDoor> {
+    return openShellDoor(await this.peers.link(target), cols, rows);
   }
 
   /** Hears when links to or from other machines open or close (online.ts beats faster meanwhile). */

@@ -95,6 +95,13 @@ export function outputFrame(session: number, offset: bigint, data: Uint8Array): 
   return buf;
 }
 
+/** An Exit frame as the terminal process writes it (for the fake one). */
+export function exitFrame(session: number, code: number): Uint8Array {
+  const { buf, view } = header(T.EXIT, session, 5);
+  view.setInt32(5, code);
+  return buf;
+}
+
 export function serverHelloFrame(): Uint8Array {
   const { buf, view } = header(T.S_HELLO, 0, 5);
   buf[5] = 1;

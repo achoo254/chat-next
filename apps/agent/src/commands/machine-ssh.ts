@@ -16,13 +16,14 @@ import { join } from "node:path";
 import type { Command } from "commander";
 import { z } from "zod";
 import { ConfigStore } from "../config.ts";
-import { MACHINE_SSH_FILE, SSH_PORT } from "../machine-peer/pipe-host.ts";
+import { MACHINE_SSH_FILE, NO_SSH_SERVER, SSH_PORT } from "../machine-peer/pipe-host.ts";
 import type { PipeDoor } from "../machine-peer/pipe-client.ts";
 import { addInclude, sshHostNames, sshPaths, tuneloSshConfig, writeTuneloSsh } from "../machine-peer/ssh-config.ts";
 import { OnOffSetting } from "../on-off-setting.ts";
 import { selfCommand } from "../service.ts";
 import { AuditLog } from "../safety/audit-log.ts";
 import type { Terminal } from "./mcp-local-writes.ts";
+import { termCommand } from "./term.ts";
 
 type Exits = <A extends unknown[]>(run: (...args: A) => Promise<number>) => (...args: A) => Promise<void>;
 
@@ -30,13 +31,13 @@ export const MACHINE_SSH_NEEDS_TERMINAL =
   "tunelo: letting other machines SSH in needs a person at a terminal. Run `tunelo config machine-ssh on` yourself in a terminal window (not from an AI client, a script or a pipe) and type yes when asked.";
 
 const CONFIRM_QUESTION =
-  'Every machine of your account, and an AI running on one of them, could then open SSH into this machine (your SSH keys still decide who logs in). Type "yes" to turn it on: ';
+  'Every machine of your account, and an AI running on one of them, could then open SSH into this machine (your SSH keys still decide who logs in) and a shell with `tunelo term`, which asks for no key: this switch is its only gate. Type "yes" to turn it on: ';
 
 export function describeMachineSsh(enabled: boolean): string[] {
   return enabled
     ? [
         "SSH from the account's other machines: on.",
-        "They reach port 22 of this machine through tunelo (`ssh <this machine>.tunelo` once `tunelo ssh setup` ran there); your SSH server and keys still decide who logs in. Every connection goes to the consent log and to your devices as a push.",
+        "They reach port 22 of this machine through tunelo (`ssh <this machine>.tunelo` once `tunelo ssh setup` ran there); your SSH server and keys still decide who logs in. They also open a shell with `tunelo term <this machine>`, without an SSH key. Every connection goes to the consent log and to your devices as a push.",
         "Turn it off with `tunelo config machine-ssh off`.",
       ]
     : ["SSH from the account's other machines: off (default).", "Turn it on with `tunelo config machine-ssh on` in a terminal."];
@@ -131,7 +132,9 @@ export async function connectCommand(dir: string, target: string, portText: stri
   try {
     door = doorSchema.parse(await call("POST", "/machines/pipe", { machine: target, port: SSH_PORT }));
   } catch (err) {
-    io.printError(`tunelo: ${(err as Error).message}`);
+    const message = (err as Error).message;
+    io.printError(`tunelo: ${message}`);
+    if (message.includes(NO_SSH_SERVER)) io.printError(`tunelo: a shell without SSH meanwhile: tunelo term ${target}`);
     return 255;
   }
   return new Promise((resolve) => {
@@ -149,7 +152,7 @@ export async function connectCommand(dir: string, target: string, portText: stri
   });
 }
 
-/** Adds `tunelo config machine-ssh`, `tunelo ssh setup` and `tunelo connect`. */
+/** Adds `tunelo config machine-ssh`, `tunelo ssh setup`, `tunelo connect` and `tunelo term`. */
 export function registerMachineSshCommands(program: Command, config: Command, exits: Exits, deps: () => MachineSshDeps): void {
   config
     .command("machine-ssh [action]", { hidden: true })
@@ -175,4 +178,8 @@ export function registerMachineSshCommands(program: Command, config: Command, ex
         return connectCommand(d.dir, target, port, { stdin: process.stdin, stdout: process.stdout, printError: (line) => console.error(line) }, d.call);
       }),
     );
+  program
+    .command("term <machine>")
+    .description("a shell of another machine of the account in this terminal, without SSH (it needs `tunelo config machine-ssh on` there)")
+    .action(exits((target: string) => termCommand(target, { stdin: process.stdin, stdout: process.stdout, printError: (line) => console.error(line) }, deps().call)));
 }

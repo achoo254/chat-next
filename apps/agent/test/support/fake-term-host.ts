@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { type Server, type Socket, createServer } from "node:net";
 import { join } from "node:path";
-import { T, outputFrame, serverHelloFrame } from "./terminal-frames.ts";
+import { T, exitFrame, outputFrame, serverHelloFrame } from "./terminal-frames.ts";
 
 export type Command = { cmd: string; [k: string]: unknown };
 type Conn = { key: string; relay: boolean; offset: Map<number, bigint> };
@@ -241,6 +241,19 @@ export class FakeTermHost {
       default:
         return this.refuse(s, m.id, "bad_request", "unknown cmd");
     }
+  }
+
+  /** The program in `session` exits and every relay connection attached to it hears its Exit frame. */
+  exitOnRelay(session: number, code: number): void {
+    for (const [conn, c] of this.conns) {
+      if (!c.relay || !c.offset.has(session) || !this.agent) continue;
+      const f = exitFrame(session, code);
+      const payload = Buffer.alloc(4 + f.length);
+      payload.writeUInt32BE(conn, 0);
+      payload.set(f, 4);
+      this.write(this.agent, 1, payload);
+    }
+    this.exit(session, code);
   }
 
   /** The program in `session` exits (it stays listed until closed, as the real one does). */

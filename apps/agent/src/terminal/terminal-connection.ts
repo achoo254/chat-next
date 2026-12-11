@@ -6,6 +6,12 @@
 // A link is named by the device (TermSignal.link / TermData.link), scoped to
 // this connection, and maps to one connection id of the terminal process,
 // unique on the machine, so two devices (or two pages) never collide.
+//
+// Another machine of the account (`tunelo term <machine>`, ADR 0048) gets a
+// narrower terminal: only while the owner's machine-ssh switch is on, only
+// a plain shell in the home folder (no thread's AI, no folder, no listing),
+// only on the relay path, and only closing or resizing the shells it opened.
+// Its shells close with it, as an SSH session's do.
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
@@ -29,6 +35,19 @@ const MAX_QUEUED_BYTES = 64 * 1024 * 1024;
 /** The device's socket holds this much unsent: output waits (only TermData; signaling goes on). */
 export const SOCKET_HIGH_WATER = 512 * 1024;
 const MAX_DIM = 1000;
+/** Shells one other machine may hold open at once. */
+export const MAX_SIBLING_SHELLS = 8;
+
+/** The owner's say over shells another machine of the account opens, and the record of them. */
+export type SiblingShell = {
+  /** The machine-ssh switch, read at each request. */
+  enabled(): boolean;
+  opened(session: number): void;
+  closed(session: number, ms: number, reason: string): void;
+};
+
+export const SIBLING_SHELL_OFF =
+  "this machine does not let the account's other machines in: run `tunelo config machine-ssh on` on it, in a terminal";
 
 /** What the terminal needs of the device's connection. */
 export type TerminalPeer = {
@@ -58,14 +77,22 @@ export class TerminalConnection {
   private readonly queue: { link: number; data: Uint8Array }[] = [];
   private queuedBytes = 0;
   private closed = false;
+  /** Shells another machine opened on this connection, with when. */
+  private readonly own = new Map<number, number>();
 
   constructor(
     private readonly service: TerminalService,
     private readonly peer: TerminalPeer,
+    private readonly sibling?: SiblingShell,
   ) {}
 
   deviceKey(): Uint8Array | undefined {
     return this.peer.deviceKey();
+  }
+
+  /** Shells another machine opened here and has not closed. */
+  get shellCount(): number {
+    return this.own.size;
   }
 
   /** A Term* request; answered by id (or an error by id). */
@@ -73,6 +100,7 @@ export class TerminalConnection {
     const ack = () => this.peer.send(id, { case: "ack", value: {} });
     const fail = (err: unknown) => this.peer.send(id, { case: "error", value: this.service.errorBody(err) });
     const run = async (): Promise<void> => {
+      if (this.sibling) return this.siblingRequest(id, b, this.sibling);
       this.service.assertPaired(this.peer.deviceKey());
       switch (b.case) {
         case "termListRequest":
@@ -103,6 +131,53 @@ export class TerminalConnection {
       }
     };
     run().catch(fail);
+  }
+
+  /** A request of another machine of the account: a shell of its own, nothing else. */
+  private async siblingRequest(id: string, b: TermRequest, sibling: SiblingShell): Promise<void> {
+    if (!sibling.enabled()) throw new TerminalError(ErrorCode.INVALID, ErrorReason.MACHINE_SSH_OFF, SIBLING_SHELL_OFF);
+    switch (b.case) {
+      case "termOpen": {
+        const { cols, rows } = b.value;
+        if (!validDim(cols) || !validDim(rows)) throw new TerminalError(ErrorCode.INVALID, ErrorReason.UNSPECIFIED, "cols and rows must be 1 to 1000");
+        if (b.value.aiSession !== undefined) throw new TerminalError(ErrorCode.INVALID, ErrorReason.UNSUPPORTED_REQUEST, "another machine opens a shell only");
+        if (this.own.size >= MAX_SIBLING_SHELLS) throw new TerminalError(ErrorCode.INVALID, ErrorReason.TERMINAL_SESSION_LIMIT, `at most ${MAX_SIBLING_SHELLS} shells from one machine`);
+        const session = await this.service.open(cols, rows, homedir());
+        if (this.closed) {
+          await this.service.close(session).catch(() => undefined);
+          throw new TerminalError(ErrorCode.NOT_FOUND, ErrorReason.UNSPECIFIED, "the link closed");
+        }
+        this.own.set(session, Date.now());
+        sibling.opened(session);
+        return this.peer.send(id, { case: "termOpened", value: { session } });
+      }
+      case "termClose":
+        this.assertOwn(b.value.session);
+        await this.closeOwn(b.value.session, "closed");
+        return this.peer.send(id, { case: "termClosed", value: { session: b.value.session } });
+      case "termResize": {
+        const { session, cols, rows } = b.value;
+        this.assertOwn(session);
+        if (!validDim(cols) || !validDim(rows)) throw new TerminalError(ErrorCode.INVALID, ErrorReason.UNSPECIFIED, "cols and rows must be 1 to 1000");
+        await this.service.resize(session, cols, rows);
+        return this.peer.send(id, { case: "ack", value: {} });
+      }
+      default:
+        throw new TerminalError(ErrorCode.INVALID, ErrorReason.UNSUPPORTED_REQUEST, "another machine opens, resizes and closes its own shell only");
+    }
+  }
+
+  private assertOwn(session: number): void {
+    if (!this.own.has(session)) throw new TerminalError(ErrorCode.NOT_FOUND, ErrorReason.TERMINAL_SESSION_NOT_FOUND, "no such session");
+  }
+
+  /** Hangs up a shell another machine opened, and records it. */
+  private async closeOwn(session: number, reason: string): Promise<void> {
+    const since = this.own.get(session);
+    if (since === undefined) return;
+    this.own.delete(session);
+    this.sibling?.closed(session, Date.now() - since, reason);
+    await this.service.close(session);
   }
 
   private async signal(linkId: number, kind: TermSignalKind, sdp: string, candidate: string): Promise<void> {
@@ -178,8 +253,9 @@ export class TerminalConnection {
   private async ensureConn(link: Link): Promise<number> {
     if (link.closed) throw new TerminalError(ErrorCode.NOT_FOUND, ErrorReason.UNSPECIFIED, "the link closed");
     if (link.conn !== undefined) return link.conn;
+    if (this.sibling && !this.sibling.enabled()) throw new TerminalError(ErrorCode.INVALID, ErrorReason.MACHINE_SSH_OFF, SIBLING_SHELL_OFF);
     await this.service.ensure();
-    const conn = await this.service.grant(this.peer.deviceKey(), this, link.id);
+    const conn = await this.service.grant(this.peer.deviceKey(), this, link.id, this.sibling !== undefined);
     if (link.closed || this.closed) {
       this.service.release(conn, true);
       throw new TerminalError(ErrorCode.NOT_FOUND, ErrorReason.UNSPECIFIED, "the link closed");
@@ -263,16 +339,21 @@ export class TerminalConnection {
     link.pending = [];
     if (this.links.get(link.id) === link) this.links.delete(link.id);
     if (link.conn !== undefined) this.service.release(link.conn, tellHost);
-    if (!this.closed) this.status(link.id, TermPath.CLOSED, 0, reason);
+    // Another machine's link outlives its shells (the switch went off): it hears why.
+    if (!this.closed || this.sibling) this.status(link.id, TermPath.CLOSED, 0, reason);
   }
 
-  /** The device's connection closed: its links close in the terminal process too. */
-  close(): void {
+  /**
+   * The device's connection closed: its links close in the terminal process
+   * too. Another machine's shells hang up with it (`reason` goes to the log).
+   */
+  close(reason = "closed"): void {
     if (this.closed) return;
     this.closed = true;
-    for (const link of [...this.links.values()]) this.end(link, "closed", true);
+    for (const link of [...this.links.values()]) this.end(link, reason, true);
     this.queue.length = 0;
     this.queuedBytes = 0;
+    for (const session of [...this.own.keys()]) this.closeOwn(session, reason).catch(() => undefined); // the shell went already
   }
 }
 

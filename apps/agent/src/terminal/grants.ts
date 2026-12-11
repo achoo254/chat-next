@@ -42,9 +42,13 @@ export class Grants {
     return id;
   }
 
-  /** Grants a new connection to the device; resolves with its id in the terminal process. */
-  async grant(deviceKey: Uint8Array): Promise<number> {
-    if (!this.opts.isPaired(deviceKey)) {
+  /**
+   * Grants a new connection to the device; resolves with its id in the
+   * terminal process. `sibling`: the key is another machine of the account,
+   * let in by the owner's machine-ssh switch, not a paired device.
+   */
+  async grant(deviceKey: Uint8Array, sibling = false): Promise<number> {
+    if (!sibling && !this.opts.isPaired(deviceKey)) {
       this.opts.denied(deviceKey, "not paired");
       throw new TerminalDenied("this device is not paired with the machine");
     }
