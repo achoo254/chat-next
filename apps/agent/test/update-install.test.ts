@@ -34,7 +34,13 @@ const text = (path: string) => readFileSync(path, "utf8");
 const sha256 = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 
 /** What the fake server answers for a file: its bytes, a body that breaks halfway, or 404. */
-type Served = Uint8Array<ArrayBuffer> | "breaks-halfway" | "missing";
+/**
+ * `slow` arrives in small chunks with pauses shorter than the stall limit;
+ * `stalls` stops after its first chunk until the download is given up, on the
+ * public link only (`everywhere: false`) or on the API link too.
+ */
+type Paced = { pace: "slow" | "stalls"; bytes: Uint8Array; everywhere?: boolean };
+type Served = Uint8Array<ArrayBuffer> | Paced | "breaks-halfway" | "missing";
 
 type FakeRelease = { version: string; files: Map<string, Served> };
 
@@ -86,12 +92,34 @@ function release(signer: TestSigner, version: string, opts: { platform?: Platfor
   };
 }
 
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function pacedResponse(paced: Paced, viaApi: boolean, signal: AbortSignal | null | undefined): Response {
+  const stalls = paced.pace === "stalls" && (paced.everywhere || !viaApi);
+  const chunk = Math.ceil(paced.bytes.length / 5);
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      for (let at = 0; at < paced.bytes.length; at += chunk) {
+        controller.enqueue(paced.bytes.slice(at, at + chunk));
+        if (stalls) {
+          // Like fetch: the body fails when the request is aborted.
+          signal?.addEventListener("abort", () => controller.error(signal.reason), { once: true });
+          return;
+        }
+        await pause(30);
+      }
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200 });
+}
+
 function fakeGitHub(releases: FakeRelease[]): typeof fetch {
   const served = (url: string): Served | undefined => {
     const m = /^https:\/\/(?:dl|api)\.test\/([^/]+)\/(.+)$/.exec(url);
     return m ? releases.find((r) => r.version === m[1])?.files.get(m[2] ?? "") : undefined;
   };
-  const get = async (input: string | URL | Request): Promise<Response> => {
+  const get = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (url === RELEASES_URL) {
       return Response.json(
@@ -105,7 +133,7 @@ function fakeGitHub(releases: FakeRelease[]): typeof fetch {
               name,
               url: `https://api.test/${r.version}/${name}`,
               browser_download_url: `https://dl.test/${r.version}/${name}`,
-              size: content instanceof Uint8Array ? content.length : 1000,
+              size: content instanceof Uint8Array ? content.length : typeof content === "object" ? content.bytes.length : 1000,
             })),
         })),
       );
@@ -121,6 +149,7 @@ function fakeGitHub(releases: FakeRelease[]): typeof fetch {
       return new Response(body, { status: 200 });
     }
     if (content instanceof Uint8Array) return new Response(content, { status: 200 });
+    if (typeof content === "object") return pacedResponse(content, url.startsWith("https://api.test/"), init?.signal);
     return new Response("not found", { status: 404 });
   };
   return get as typeof fetch;
@@ -252,6 +281,29 @@ describe("tunelo update", () => {
 
     expect(await update(quiet, undefined, undefined, env([release(signer, "3.0.1")]))).toBe("3.0.1");
     expect(text(exe())).toBe("tunelo agent 3.0.1");
+  });
+
+  it("finishes a slow download that keeps moving, however long it takes in all", async () => {
+    const next = release(signer, "3.0.1");
+    next.files.set(MAC.archive, { pace: "slow", bytes: fileOf(next, MAC.archive) });
+    // Five chunks 30 ms apart: longer than the stall limit in all, never that long between two.
+    expect(await update(quiet, undefined, undefined, env([next], { stallMs: 100 }))).toBe("3.0.1");
+    expect(text(exe())).toBe("tunelo agent 3.0.1");
+  });
+
+  it("gives up a stalled download link and fetches the file through the API", async () => {
+    const next = release(signer, "3.0.1");
+    next.files.set(MAC.archive, { pace: "stalls", bytes: fileOf(next, MAC.archive) });
+    expect(await update(quiet, undefined, undefined, env([next], { stallMs: 50 }))).toBe("3.0.1");
+    expect(text(exe())).toBe("tunelo agent 3.0.1");
+  });
+
+  it("says the download stalled and changes nothing when every link stalls", async () => {
+    const next = release(signer, "3.0.1");
+    next.files.set(MAC.archive, { pace: "stalls", bytes: fileOf(next, MAC.archive), everywhere: true });
+    await expect(update(quiet, undefined, undefined, env([next], { stallMs: 50 }))).rejects.toThrow(/stalled/);
+    expect(text(exe())).toBe("tunelo agent 3.0.0");
+    expect(existsSync(`${exe()}.new`)).toBe(false);
   });
 
   it("refuses an archive that is missing, unsigned by the key, signed for another version, or not the one in SHA256SUMS", async () => {

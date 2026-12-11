@@ -246,6 +246,8 @@ export type UpdateEnv = {
   cpu?: NodeJS.Architecture;
   pubkey?: string;
   fetch?: typeof fetch;
+  /** How long a download may go without a byte before it is given up (default STALL_MS). */
+  stallMs?: number;
   /** Where TUNELO_TERM_HOST_BIN is read from. */
   processEnv?: NodeJS.ProcessEnv;
 };
@@ -268,6 +270,7 @@ type Resolved = {
   versionsDir: string;
   pubkey: string;
   fetch: typeof fetch;
+  stallMs: number;
 };
 
 async function resolveEnv(env: UpdateEnv): Promise<Resolved> {
@@ -292,12 +295,20 @@ async function resolveEnv(env: UpdateEnv): Promise<Resolved> {
     versionsDir: join(termHostDir(dir), "versions"),
     pubkey: env.pubkey ?? MINISIGN_PUBKEY,
     fetch: env.fetch ?? fetch,
+    stallMs: env.stallMs ?? STALL_MS,
   };
 }
 
-/** Reads a response body, reporting progress as the chunks arrive. */
-async function readBody(res: Response, onProgress?: DownloadProgress): Promise<Uint8Array> {
-  if (!onProgress || !res.body) return new Uint8Array(await res.arrayBuffer());
+/**
+ * A download is given up when no byte arrives for this long. There is no cap
+ * on the whole download: a slow link that keeps moving finishes, however long
+ * the archive takes.
+ */
+export const STALL_MS = 60_000;
+
+/** Reads a response body, reporting progress and calling `onChunk` as the chunks arrive. */
+async function readBody(res: Response, onChunk: () => void, onProgress?: DownloadProgress): Promise<Uint8Array> {
+  if (!res.body) return new Uint8Array(await res.arrayBuffer());
   const total = Number(res.headers.get("content-length")) || 0;
   const chunks: Uint8Array[] = [];
   let received = 0;
@@ -305,9 +316,10 @@ async function readBody(res: Response, onProgress?: DownloadProgress): Promise<U
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
+    onChunk();
     chunks.push(value);
     received += value.length;
-    onProgress(received, total);
+    onProgress?.(received, total);
   }
   const bytes = new Uint8Array(received);
   let at = 0;
@@ -319,22 +331,56 @@ async function readBody(res: Response, onProgress?: DownloadProgress): Promise<U
 }
 
 /**
- * Downloads a release file. GitHub's public download link sometimes answers
- * 5xx for a while; those are retried, then the same file is fetched through
- * the API. Either way the signature check decides what gets installed.
+ * One download attempt: the file's bytes, or the HTTP status when the answer
+ * is not OK. Throws when the connection fails or stalls for `stallMs`.
  */
-async function fetchBytes(get: typeof fetch, asset: Asset, onProgress?: DownloadProgress, tries = 3): Promise<Uint8Array> {
-  let status = 0;
+async function attempt(get: typeof fetch, url: string, headers: Record<string, string>, stallMs: number, onProgress?: DownloadProgress): Promise<Uint8Array | number> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const touch = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => abort.abort(new Error(`the download stalled: nothing arrived for ${Math.round(stallMs / 1000)} s`)), stallMs);
+  };
+  touch();
+  try {
+    const res = await get(url, { headers, signal: abort.signal });
+    if (!res.ok) return res.status;
+    touch();
+    return await readBody(res, touch, onProgress);
+  } catch (err) {
+    throw abort.signal.aborted ? abort.signal.reason : err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Downloads a release file. GitHub's public download link sometimes answers
+ * 5xx or drops the connection for a while; those are retried, then the same
+ * file is fetched through the API. Either way the signature check decides
+ * what gets installed.
+ */
+async function fetchBytes(get: typeof fetch, asset: Asset, onProgress?: DownloadProgress, tries = 3, stallMs = STALL_MS): Promise<Uint8Array> {
+  let failure = "";
   for (let i = 1; i <= tries; i++) {
-    const res = await get(asset.browser_download_url, { signal: AbortSignal.timeout(300_000) });
-    if (res.ok) return readBody(res, onProgress);
-    status = res.status;
-    if (status < 500) break;
+    try {
+      const got = await attempt(get, asset.browser_download_url, {}, stallMs, onProgress);
+      if (typeof got !== "number") return got;
+      failure = String(got);
+      if (got < 500) break;
+    } catch (err) {
+      failure = (err as Error).message;
+    }
     if (i < tries) await new Promise((r) => setTimeout(r, i * 2000));
   }
-  const api = await get(asset.url, { headers: { accept: "application/octet-stream" }, signal: AbortSignal.timeout(300_000) });
-  if (api.ok) return readBody(api, onProgress);
-  throw new Error(`download failed (${status}, then ${api.status}): ${asset.browser_download_url}`);
+  let api: Uint8Array | number;
+  try {
+    api = await attempt(get, asset.url, { accept: "application/octet-stream" }, stallMs, onProgress);
+  } catch (err) {
+    throw new Error(`download failed (${failure}, then ${(err as Error).message}): ${asset.browser_download_url}`, { cause: err });
+  }
+  if (typeof api !== "number") return api;
+  throw new Error(`download failed (${failure}, then ${api}): ${asset.browser_download_url}`);
 }
 
 async function listReleases(get: typeof fetch): Promise<Release[]> {
@@ -608,11 +654,11 @@ async function downloadVerified(
   onPhase?: (phase: "verifying" | "installing") => void,
 ): Promise<Verified> {
   const archive = findAsset(release, version, r.archive);
-  const text = (name: string) => fetchBytes(r.fetch, findAsset(release, version, name)).then(decode);
+  const text = (name: string) => fetchBytes(r.fetch, findAsset(release, version, name), undefined, 3, r.stallMs).then(decode);
   const [archiveSig, sumsSig, sums] = await Promise.all([text(`${r.archive}.minisig`), text(`${SUMS_FILE}.minisig`), text(SUMS_FILE)]);
 
   log(`downloading tunelo ${version}…`);
-  const bytes = await fetchBytes(r.fetch, archive, onProgress && ((received, total) => onProgress(received, archive.size ?? total)));
+  const bytes = await fetchBytes(r.fetch, archive, onProgress && ((received, total) => onProgress(received, archive.size ?? total)), 3, r.stallMs);
 
   onPhase?.("verifying");
   checkSignature(new TextEncoder().encode(sums), sumsSig, version, SUMS_FILE, r.pubkey);
