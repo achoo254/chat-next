@@ -9,8 +9,8 @@ import { enMachines } from "../../src/machines/copy-en.ts";
 import { viMachines } from "../../src/machines/copy-vi.ts";
 import { zhCNMachines } from "../../src/machines/copy-zh-CN.ts";
 
-const line = (action: string, detail: string, copy = viMachines.detail, path = "") =>
-	render(<AuditEntryText entry={create(AuditEntrySchema, { at: 1n, device: "Pixel", action, path, detail })} copy={copy} />).container.textContent;
+const line = (action: string, detail: string, copy = viMachines.detail, path = "", device = "Pixel") =>
+	render(<AuditEntryText entry={create(AuditEntrySchema, { at: 1n, device, action, path, detail })} copy={copy} />).container.textContent;
 
 describe("a consent log line", () => {
 	it("says which device the account added or revoked", () => {
@@ -25,5 +25,13 @@ describe("a consent log line", () => {
 	it("keeps the other actions as they were, and an unknown one by its name", () => {
 		expect(line("approve_sensitive", "Bash", viMachines.detail, "/etc")).toBe("Pixel cho phép /etc · Bash");
 		expect(line("some_new_action", "detail")).toBe("Pixel some_new_action");
+	});
+
+	it("names this machine and the account's other machines in the user's language", () => {
+		expect(line("session_message", "sent", viMachines.detail, "t1", "local")).toBe("Máy này tin giữa phiên: t1 · sent");
+		expect(line("session_message", "", viMachines.detail, "t1", "machine PC (a1b2c3d4)")).toBe("Máy PC (a1b2c3d4) tin giữa phiên: t1");
+		expect(line("device_added", "", enMachines.detail, "", "local")).toBe("This machine was added to the account");
+		expect(line("device_added", "", zhCNMachines.detail, "", "machine PC")).toBe("机器 PC 已添加到账号");
+		expect(line("terminal", "", viMachines.detail, "", "machinery")).toContain("machinery");
 	});
 });

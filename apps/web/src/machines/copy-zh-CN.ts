@@ -835,6 +835,8 @@ export const zhCNMachines: MachinesCopy = {
 		more: "更多",
 		audit: "同意记录",
 		auditNote: (machine) => `保存在 ${machine} 上。在敏感文件夹中打开会话、加载项目配置、批准涉及敏感文件夹的操作、账号添加或撤销设备、添加、选择或移除 AI 账号、开启或关闭 localhost 转发或控制机器的浏览器（从不记录按键）时记录。`,
+		auditDeviceLocal: "本机",
+		auditDeviceMachine: (name: string) => `机器 ${name}`,
 		auditEmpty: "暂无记录。",
 		auditAll: "查看全部",
 		auditActions: {

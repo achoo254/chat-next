@@ -21,10 +21,17 @@ function showsDetail(action: string): boolean {
 	);
 }
 
+/** The machine itself ("local") and another machine of the account ("machine <name>"), as the machine writes them, said in the user's language. */
+function deviceName(device: string, copy: MachinesCopy["detail"]): string {
+	if (device === "local") return copy.auditDeviceLocal;
+	const machine = /^machine (.+)$/.exec(device);
+	return machine?.[1] !== undefined ? copy.auditDeviceMachine(machine[1]) : device;
+}
+
 export function AuditEntryText({ entry, copy }: { entry: AuditEntry; copy: MachinesCopy["detail"] }) {
 	return (
 		<>
-			{entry.device} {copy.auditActions[entry.action] ?? entry.action}
+			{deviceName(entry.device, copy)} {copy.auditActions[entry.action] ?? entry.action}
 			{entry.path !== "" && (
 				<>
 					{" "}

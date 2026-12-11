@@ -842,6 +842,8 @@ export const enMachines: MachinesCopy = {
 		audit: "Consent log",
 		auditNote: (machine) =>
 			`Kept on ${machine}. Written when a session opens in a sensitive folder, project settings load, a tool touching a sensitive folder is approved, the account adds or revokes a device, an AI account is added, picked or removed, forwarding to localhost is turned on or off or the machine's browser is controlled (never the keys typed).`,
+		auditDeviceLocal: "This machine",
+		auditDeviceMachine: (name: string) => `Machine ${name}`,
 		auditEmpty: "Nothing yet.",
 		auditAll: "Show all",
 		auditActions: {

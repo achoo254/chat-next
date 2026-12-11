@@ -883,6 +883,8 @@ export const viMachines = {
 		audit: "Nhật ký đồng ý",
 		auditNote: (machine: string) =>
 			`Lưu trên ${machine}. Ghi khi mở phiên ở thư mục nhạy cảm, nạp cấu hình dự án, duyệt việc chạm thư mục nhạy cảm, tài khoản thêm hay thu hồi thiết bị, thêm, chọn hay xoá tài khoản AI, bật hay tắt chuyển tiếp localhost hay điều khiển trình duyệt của máy (không ghi phím gõ).`,
+		auditDeviceLocal: "Máy này",
+		auditDeviceMachine: (name: string) => `Máy ${name}`,
 		auditEmpty: "Chưa có mục nào.",
 		auditAll: "Xem tất cả",
 		auditActions: {
