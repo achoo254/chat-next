@@ -1,4 +1,5 @@
 // Simplified Chinese copy of AI Agent; keys mirror copy-vi.ts.
+import { formatBytes } from "../messaging/media/media-format.ts";
 import type { MachinesCopy } from "./copy-vi.ts";
 
 export const zhCNMachines: MachinesCopy = {
@@ -835,6 +836,26 @@ export const zhCNMachines: MachinesCopy = {
 		more: "更多",
 		audit: "同意记录",
 		auditNote: (machine) => `保存在 ${machine} 上。在敏感文件夹中打开会话、加载项目配置、批准涉及敏感文件夹的操作、账号添加或撤销设备、添加、选择或移除 AI 账号、开启或关闭 localhost 转发或控制机器的浏览器（从不记录按键）时记录。`,
+		auditDetail: {
+			on: "开启",
+			off: "关闭",
+			messageEvents: { received: "收到消息", accepted: "消息已放入会话", dropped: "消息已丢弃", forwarded: "主人转发的消息已放入会话", expired: "消息已过期" },
+			messageNotes: {
+				waiting: "等待批准",
+				"put in (whole session)": "已放入（整个会话）",
+				"whole session": "整个会话",
+				"this message": "仅此消息",
+				"by the owner": "",
+				"not decided within 24 hours": "24 小时内无人处理",
+			},
+			fromSession: (thread: string, machine: string) => `来自机器 ${machine} 上的会话 ${thread}`,
+			forwardedFromSession: (thread: string, machine: string) => `主人从机器 ${machine} 上的会话 ${thread} 转发`,
+			size: (bytes: number) => formatBytes(bytes, "zh-CN"),
+			sentTo: (thread: string, machine: string, waiting: boolean) =>
+				`已发送到机器 ${machine} 上的会话 ${thread} · ${waiting ? "等待对方批准" : "已放入（整个会话）"}`,
+			pairThere: (granted: boolean, thread: string) => `${granted ? "允许" : "撤销"}与对方会话 ${thread} 的整个会话`,
+			pairRevoked: (thread: string, machine: string) => `撤销与机器 ${machine} 上会话 ${thread} 的整个会话`,
+		},
 		auditDeviceLocal: "本机",
 		auditDeviceMachine: (name: string) => `机器 ${name}`,
 		auditEmpty: "暂无记录。",

@@ -34,4 +34,24 @@ describe("a consent log line", () => {
 		expect(line("device_added", "", zhCNMachines.detail, "", "machine PC")).toBe("机器 PC 已添加到账号");
 		expect(line("terminal", "", viMachines.detail, "", "machinery")).toContain("machinery");
 	});
+
+	it("says the detail of a message between sessions in the user's language, and an unknown one as written", () => {
+		const msg = (detail: string, copy = viMachines.detail, device = "machine PC") => line("session_message", detail, copy, "b1", device);
+		expect(msg("received 9f3a from PC a1 · 812 B · waiting")).toBe("Máy PC tin giữa phiên: b1 · nhận tin · từ phiên a1 trên máy PC · 812 B · chờ duyệt");
+		expect(msg("accepted 9f3a from My Mac a1 · 2048 B · whole session", viMachines.detail, "Edge · macOS (x)")).toBe(
+			"Edge · macOS (x) tin giữa phiên: b1 · đưa tin vào phiên · từ phiên a1 trên máy My Mac · 2 KB · cho cả phiên",
+		);
+		expect(msg("forwarded 9f3a forwarded from PC a1 · 10 B · by the owner", viMachines.detail, "local")).toBe(
+			"Máy này tin giữa phiên: b1 · đưa tin chủ chuyển vào phiên · chủ chuyển từ phiên a1 trên máy PC · 10 B",
+		);
+		expect(msg("expired 9f3a from PC a1 · 10 B · not decided within 24 hours", enMachines.detail)).toBe(
+			"Machine PC message between sessions: b1 · message expired · from session a1 on PC · 10 B · not decided within 24 hours",
+		);
+		expect(msg("sent to PC a1 (waiting there)", viMachines.detail, "local")).toBe("Máy này tin giữa phiên: b1 · gửi tới phiên a1 trên máy PC · chờ duyệt bên đó");
+		expect(msg("granted the whole-session pair with a1 there")).toBe("Máy PC tin giữa phiên: b1 · cho phép cả phiên với phiên a1 bên đó");
+		expect(msg("revoked the whole-session pair with PC a1", zhCNMachines.detail, "local")).toBe("本机 会话间消息： b1 · 撤销与机器 PC 上会话 a1 的整个会话");
+		expect(line("session_messages_switch", "off", viMachines.detail, "", "local")).toBe("Máy này đổi quyền nhận tin từ máy khác: · tắt");
+		expect(msg("received 9f3a from PC a1 · 812 B · something new")).toBe("Máy PC tin giữa phiên: b1 · received 9f3a from PC a1 · 812 B · something new");
+		expect(msg("a future form")).toBe("Máy PC tin giữa phiên: b1 · a future form");
+	});
 });

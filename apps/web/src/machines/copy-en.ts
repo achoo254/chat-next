@@ -1,4 +1,5 @@
 // English copy of the AI Agent screens; keys mirror copy-vi.ts.
+import { formatBytes } from "../messaging/media/media-format.ts";
 import type { MachinesCopy } from "./copy-vi.ts";
 
 export const enMachines: MachinesCopy = {
@@ -842,6 +843,26 @@ export const enMachines: MachinesCopy = {
 		audit: "Consent log",
 		auditNote: (machine) =>
 			`Kept on ${machine}. Written when a session opens in a sensitive folder, project settings load, a tool touching a sensitive folder is approved, the account adds or revokes a device, an AI account is added, picked or removed, forwarding to localhost is turned on or off or the machine's browser is controlled (never the keys typed).`,
+		auditDetail: {
+			on: "on",
+			off: "off",
+			messageEvents: { received: "message received", accepted: "message put into the session", dropped: "message dropped", forwarded: "owner's forward put into the session", expired: "message expired" },
+			messageNotes: {
+				waiting: "waiting for approval",
+				"put in (whole session)": "put in (whole session)",
+				"whole session": "for the whole session",
+				"this message": "this message only",
+				"by the owner": "",
+				"not decided within 24 hours": "not decided within 24 hours",
+			},
+			fromSession: (thread: string, machine: string) => `from session ${thread} on ${machine}`,
+			forwardedFromSession: (thread: string, machine: string) => `forwarded by the owner from session ${thread} on ${machine}`,
+			size: (bytes: number) => formatBytes(bytes, "en"),
+			sentTo: (thread: string, machine: string, waiting: boolean) =>
+				`sent to session ${thread} on ${machine} · ${waiting ? "waiting for approval there" : "put in (whole session)"}`,
+			pairThere: (granted: boolean, thread: string) => `${granted ? "allowed" : "revoked"} the whole session with session ${thread} there`,
+			pairRevoked: (thread: string, machine: string) => `revoked the whole session with session ${thread} on ${machine}`,
+		},
 		auditDeviceLocal: "This machine",
 		auditDeviceMachine: (name: string) => `Machine ${name}`,
 		auditEmpty: "Nothing yet.",

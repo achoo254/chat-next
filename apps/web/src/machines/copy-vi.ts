@@ -3,6 +3,8 @@
 // is named from what the machine reports (`ai` below), never hard-coded, and
 // the app's name comes from the brand. copy-en.ts and copy-zh-CN.ts provide
 // the same keys.
+import { formatBytes } from "../messaging/media/media-format.ts";
+
 export const viMachines = {
 	title: "AI Agent",
 	about: "Chạy AI lập trình (Claude Code, Antigravity) trên máy của bạn và điều khiển nó từ điện thoại hoặc máy khác.",
@@ -883,6 +885,26 @@ export const viMachines = {
 		audit: "Nhật ký đồng ý",
 		auditNote: (machine: string) =>
 			`Lưu trên ${machine}. Ghi khi mở phiên ở thư mục nhạy cảm, nạp cấu hình dự án, duyệt việc chạm thư mục nhạy cảm, tài khoản thêm hay thu hồi thiết bị, thêm, chọn hay xoá tài khoản AI, bật hay tắt chuyển tiếp localhost hay điều khiển trình duyệt của máy (không ghi phím gõ).`,
+		auditDetail: {
+			on: "bật",
+			off: "tắt",
+			messageEvents: { received: "nhận tin", accepted: "đưa tin vào phiên", dropped: "bỏ tin", forwarded: "đưa tin chủ chuyển vào phiên", expired: "tin hết hạn" },
+			messageNotes: {
+				waiting: "chờ duyệt",
+				"put in (whole session)": "đã đưa vào (cả phiên)",
+				"whole session": "cho cả phiên",
+				"this message": "chỉ tin này",
+				"by the owner": "",
+				"not decided within 24 hours": "không ai duyệt trong 24 giờ",
+			},
+			fromSession: (thread: string, machine: string) => `từ phiên ${thread} trên máy ${machine}`,
+			forwardedFromSession: (thread: string, machine: string) => `chủ chuyển từ phiên ${thread} trên máy ${machine}`,
+			size: (bytes: number) => formatBytes(bytes, "vi"),
+			sentTo: (thread: string, machine: string, waiting: boolean) =>
+				`gửi tới phiên ${thread} trên máy ${machine} · ${waiting ? "chờ duyệt bên đó" : "đã đưa vào (cả phiên)"}`,
+			pairThere: (granted: boolean, thread: string) => `${granted ? "cho phép" : "thu hồi"} cả phiên với phiên ${thread} bên đó`,
+			pairRevoked: (thread: string, machine: string) => `thu hồi cả phiên với phiên ${thread} trên máy ${machine}`,
+		},
 		auditDeviceLocal: "Máy này",
 		auditDeviceMachine: (name: string) => `Máy ${name}`,
 		auditEmpty: "Chưa có mục nào.",

@@ -2,6 +2,7 @@
 // devices, which device was added or revoked), the path, and the detail of
 // the actions that have a readable one.
 import type { AuditEntry } from "@achoo254/chat-proto/remote/remote";
+import { sessionAuditDetail } from "./audit-detail.ts";
 import type { MachinesCopy } from "./copy-vi.ts";
 
 /** Actions whose detail is shown as is after the line. */
@@ -38,7 +39,12 @@ export function AuditEntryText({ entry, copy }: { entry: AuditEntry; copy: Machi
 					<span className="mono">{entry.path}</span>
 				</>
 			)}
-			{showsDetail(entry.action) && entry.detail !== "" && <span className="mono"> · {entry.detail}</span>}
+			{showsDetail(entry.action) && entry.detail !== "" && <Detail entry={entry} copy={copy} />}
 		</>
 	);
+}
+
+function Detail({ entry, copy }: { entry: AuditEntry; copy: MachinesCopy["detail"] }) {
+	const said = sessionAuditDetail(entry.action, entry.detail, copy.auditDetail);
+	return said === null ? <span className="mono"> · {entry.detail}</span> : <span> · {said}</span>;
 }
