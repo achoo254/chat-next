@@ -227,6 +227,30 @@ describe("compact window", () => {
 			await waitFor(() => expect(compactWindow.get()).toBeNull());
 		});
 
+		it("with Shift pins or unpins the chat shown, from the page, the window, or Settings", async () => {
+			const { fixture, open } = twoChats();
+			const pip = installPictureInPicture();
+			renderMessaging(fixture, `/c/${open}`);
+			await pageLog("Tin của Ngân");
+			await openCompact();
+			const body = within(pip.document.body);
+			await body.findByRole("button", { name: UNPIN }, LONG);
+			const altShiftP = (target: Document): void => {
+				fireEvent.keyDown(target, { code: "KeyP", key: "∏", altKey: true, shiftKey: true });
+			};
+
+			altShiftP(document);
+			await body.findByRole("button", { name: PIN }, LONG);
+			expect(compactWindow.get()).not.toBeNull();
+			altShiftP(pip.document);
+			await body.findByRole("button", { name: UNPIN }, LONG);
+
+			act(() => navigate(paths.settings("shortcuts")));
+			await screen.findByText("Ghim hoặc bỏ ghim chat trong cửa sổ nhỏ", {}, LONG);
+			altShiftP(document);
+			expect(compactWindow.pin()).toBeNull();
+		});
+
 		it("does nothing where the browser lacks Document Picture-in-Picture", async () => {
 			const { fixture, open } = twoChats();
 			renderMessaging(fixture, `/c/${open}`);

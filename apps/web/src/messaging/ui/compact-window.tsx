@@ -54,6 +54,22 @@ function CompactContent({ pip, onChatScreen }: CompactWindowProps & { pip: Windo
 		return () => void source.openChat(0).catch(() => undefined);
 	}, [source, onChatScreen, pinnedChatId]);
 
+	// ⌥⇧P (Alt+Shift+P) pins the chat shown or unpins it, from the page or the window, on any screen.
+	useEffect(() => {
+		const onKey = (event: KeyboardEvent) => {
+			// The physical key: on macOS ⌥⇧P types a different character.
+			if (event.code !== "KeyP" || !event.altKey || !event.shiftKey || event.metaKey || event.ctrlKey || event.repeat) return;
+			event.preventDefault();
+			if (pin !== null) compactWindow.unpin();
+			else if (chatId !== 0) compactWindow.pinChat({ chatId, topicId });
+		};
+		const documents = [document, pip.document];
+		for (const target of documents) target.addEventListener("keydown", onKey);
+		return () => {
+			for (const target of documents) target.removeEventListener("keydown", onKey);
+		};
+	}, [pip, pin, chatId, topicId]);
+
 	const surface = useMemo<Surface>(() => ({ document: pip.document, compact: true }), [pip]);
 	// The AI panel shows in the chat screen: "/ai …" and «Đưa vào ô soạn tin» go through its cells, own ones elsewhere.
 	const [own] = useState(() => ({ ai: new Cell<AiPanelRequest | null>(null), composerFill: new Cell<ComposerFill | null>(null) }));

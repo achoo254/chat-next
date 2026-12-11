@@ -431,6 +431,7 @@ export const enScreens: ScreensCopy = {
 		folders: "Filters All, Personal, Groups, Bots, Unread, Needs reply",
 		list: "Keyboard shortcuts",
 		compactWindow: "Open or close the compact always-on-top window",
+		compactPin: "Pin or unpin the chat in the compact window",
 		screenshot: "Take a screenshot into the tray",
 		recordScreen: "Record the screen",
 		compose: "Write and reply",

@@ -606,7 +606,12 @@ function ShortcutSettings() {
 						{ label: t.upDown, keys: [["alt", "↑"], ["alt", "↓"]], joiner: "/" },
 						{ label: t.folders, keys: [["mod", "1"], ["6"]], joiner: "…" },
 						{ label: t.list, keys: [["mod", "/"]] },
-						...(isPictureInPictureSupported() ? [{ label: t.compactWindow, keys: [["alt", "P"]] }] : []),
+						...(isPictureInPictureSupported()
+							? [
+									{ label: t.compactWindow, keys: [["alt", "P"]] },
+									{ label: t.compactPin, keys: [["alt", "Shift", "P"]] },
+								]
+							: []),
 					])}
 				</dl>
 			</div>

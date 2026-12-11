@@ -433,6 +433,7 @@ export const viScreens = {
 		folders: "Bộ lọc Tất cả, Cá nhân, Nhóm, Bot, Chưa đọc, Cần trả lời",
 		list: "Danh sách phím tắt",
 		compactWindow: "Mở hoặc đóng cửa sổ nhỏ luôn nổi",
+		compactPin: "Ghim hoặc bỏ ghim chat trong cửa sổ nhỏ",
 		screenshot: "Chụp màn hình vào khay gửi",
 		recordScreen: "Quay màn hình",
 		compose: "Soạn và trả lời",
