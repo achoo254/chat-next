@@ -74,7 +74,7 @@ describe("tunelo CLI", () => {
 			.split("\n")
 			.filter((l) => /^ {2}[a-z]/.test(l))
 			.map((l) => l.trim().split(/\s+/)[0]);
-		expect(listed).toEqual(["login", "logout", "status", "update", "uninstall", "logs", "machines", "ssh", "observatory", "http", "tcp", "kill", "watch", "config"]);
+		expect(listed).toEqual(["login", "logout", "status", "update", "uninstall", "logs", "machines", "ssh", "term", "observatory", "http", "tcp", "kill", "watch", "config"]);
 		for (const gone of ["install", "devices", "audit", "authenticator", "profiles", "claude", "secrets", "browser", "usage", "link", "links", "whoami", "version", "start", "stop", "run", "mcp", "trust", "disk-access"]) {
 			expect(listed).not.toContain(gone);
 		}
