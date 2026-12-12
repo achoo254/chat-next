@@ -82,6 +82,20 @@ describe("a rule added or changed on this machine", () => {
 		expect(s.kb.rules.get("deps.md")?.body).toBe("# Dependency v2\n");
 	});
 
+	test("is forgotten once its file is deleted here, and asked about again if it comes back", async () => {
+		const s = setup("repo_conflict");
+		s.write("deps.md", "# Dependency\n");
+		await s.round();
+		expect(s.state.keptHere["deps.md"]).toBeDefined();
+		rmSync(s.file("deps.md"));
+		await s.round();
+		expect(s.state.keptHere).toEqual({});
+		expect(s.kb.of("rules_put")).toHaveLength(0);
+		s.write("deps.md", "# Dependency\n");
+		await s.round();
+		expect(s.asked).toHaveLength(2);
+	});
+
 	test("waits, unsent and unmarked, while the review cannot decide (no AI, no Jev key)", async () => {
 		const s = setup("unavailable");
 		s.write("deps.md", "# Dependency\n");

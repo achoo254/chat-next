@@ -211,6 +211,8 @@ export async function syncRules(state: RulesState, deps: RulesSyncDeps): Promise
 	const server = new Map((await readRules(deps.call)).map((r) => [r.name, r]));
 	const local = existsSync(rulesDir) ? localRules(rulesDir, installerHashes(deps.home, rulesDir), deps.log) : new Map<string, LocalRule>();
 	const names = [...new Set([...server.keys(), ...local.keys(), ...Object.keys(state.rules)])].sort();
+	// A rule kept here and then deleted from this machine leaves nothing to keep.
+	for (const name of Object.keys(state.keptHere)) if (!local.has(name)) state.keptHere = without(state.keptHere, name);
 
 	const mark = (r: ServerRule) => {
 		if (r.deleted) state.rules = without(state.rules, r.name);
