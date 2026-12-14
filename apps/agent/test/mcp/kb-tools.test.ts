@@ -36,6 +36,7 @@ describe("the Knowledge Base tools", () => {
 		chat.calls.length = 0;
 		chat.seen.length = 0;
 		chat.kbFails = 0;
+		delete chat.kbMarkdown;
 	});
 
 	const kbCalls = () => chat.calls.filter((c) => c.name.startsWith("kb_"));
@@ -407,6 +408,49 @@ describe("the Knowledge Base tools", () => {
 		const plain = s.host.open("wss://tunnel.example");
 		expect(textOf(await s.host.call(plain, "kb", "memory_apply", CHECK))).toMatch(/only from a session tunelo opened/);
 		expect(kbCalls().filter((c) => c.name === "kb_memory_apply")).toHaveLength(1);
+		await s.stop();
+	});
+
+	test("the memory check sends Chat each line the AI read masked as stored, while its card shows it masked; a quote it never read stays as sent", async () => {
+		const s = await setup();
+		// A Bearer value, which redact() hides: built here so no secret-shaped literal sits in the source.
+		const secret = ["Bearer", "abc123".repeat(3)].join(" ");
+		const line = `- 2026-12-05: Gọi BFF với ${secret} từ máy 174.`;
+		chat.kbMarkdown = [line, line, "- 2026-12-06: Đã đổi khoá."].join("\n");
+		const masked = "- 2026-12-05: Gọi BFF với Bearer [hidden] từ máy 174.";
+		const check = (before: string) => ({
+			changes: [
+				{
+					kind: "remove_line",
+					topic_id: "t9",
+					topic: "Gọi BFF",
+					version: 2,
+					lines: [2],
+					before: [before],
+					reason: "lặp nguyên văn",
+					evidence: [{ topic_id: "t9", version: 2, line: 1, text: masked }],
+				},
+			],
+		});
+		const allow = async (input: Record<string, unknown>) => {
+			const applying = s.host.call(s.id, "kb", "memory_apply", input);
+			await vi.waitFor(() => expect(s.pending()).toHaveLength(1));
+			const card = s.pending()[0];
+			if (!card) throw new Error("no card");
+			expect(card.body.value.write?.text ?? "").not.toContain("abc123");
+			s.core.respond(s.chatThread.id, card.id, card.revision, { decision: Decision.ALLOW }, "phone");
+			await applying;
+			return kbCalls().filter((c) => c.name === "kb_memory_apply").at(-1)?.args as { changes: { before: string[]; evidence: { text: string }[] }[] };
+		};
+
+		const sent = await allow(check(masked));
+		expect(sent.changes[0]?.before).toEqual([line]);
+		expect(sent.changes[0]?.evidence[0]?.text).toBe(line);
+
+		// Masking the stored line does not give this quote: it goes as the AI sent it, and Chat refuses it.
+		const other = "- 2026-12-05: Gọi BFF với Bearer [hidden] từ máy khác.";
+		const kept = await allow(check(other));
+		expect(kept.changes[0]?.before).toEqual([other]);
 		await s.stop();
 	});
 

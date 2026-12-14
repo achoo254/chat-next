@@ -68,7 +68,7 @@ import { SessionTickets } from "./session-tickets.js";
 import { CALLS_SPENT, NOT_READ_ONLY, REPLY_SCOPE, ReadOnlyRuns, type ReadOnlyScope, limitResult } from "./read-only-scope.ts";
 import type { ToolMode } from "./session-tool-registry.ts";
 import { WriteApprovals, approvalKey } from "./write-approvals.js";
-import { memoryCheckCard, memoryCheckRefusal, memoryCheckSummary } from "./kb-memory-card.js";
+import { maskedTopicIds, memoryCheckCard, memoryCheckRefusal, memoryCheckSummary, storedLines, unmaskMemoryCheck } from "./kb-memory-card.js";
 import { BROWSER_GROUP, BROWSER_TOOLS, registerBrowserTools } from "../remote-browser/browser-tools.ts";
 import type { RemoteBrowser } from "../remote-browser/remote-browser.ts";
 import { ADVISOR_GROUP, ADVISOR_TOOLS, type AdvisorHooks, registerAdvisorTools } from "../advisor/advisor-tools.ts";
@@ -476,13 +476,34 @@ export class McpHost {
 			return failure(new Error(refusal));
 		}
 		const table = entry.tables.get(group.name);
+		const sent = group.name === "kb" && tool === "memory_apply" ? await this.unmaskedMemoryCheck(group, args) : args;
 		const result = !runsInService(group, tool)
-			? await this.remoteCall(group, tool, args)
+			? await this.remoteCall(group, tool, sent)
 			: table
 				? await table.call(tool, args)
 				: failure(new Error(`${exposedToolName(group.name, tool)} works only in a session tunelo opened`));
 		this.log(redactMessage(`mcp ${who}: ${group.name} ${tool} ${result.isError ? "failed" : "ok"}`));
 		return this.clean(group, tool, result);
+	}
+
+	/**
+	 * The approved memory check as Chat must get it: the lines the AI quoted masked, put back as stored. A topic that
+	 * cannot be read now keeps its quotes, and Chat refuses the batch as before.
+	 */
+	private async unmaskedMemoryCheck(group: ToolGroup, args: Record<string, unknown>): Promise<Record<string, unknown>> {
+		const stored = new Map<string, string[]>();
+		for (const id of maskedTopicIds(args)) {
+			try {
+				const result = await this.remote.readUnredacted(group, "get_document", { id });
+				const first = result.content[0];
+				if (result.isError || first?.type !== "text") continue;
+				const doc = JSON.parse(first.text) as { markdown?: unknown };
+				if (typeof doc.markdown === "string") stored.set(id, storedLines(doc.markdown));
+			} catch {
+				// Kept as quoted.
+			}
+		}
+		return stored.size === 0 ? args : unmaskMemoryCheck(args, stored, (text) => this.remote.redact(text));
 	}
 
 	/** The owner left a group's tools on on this machine. */

@@ -19,7 +19,8 @@ export { hideNamedSecrets } from "./credential-shapes.ts";
 /** A JWT, whole or cut: base64url JSON (`eyJ` is `{"`) and up to two more segments. */
 const JWT = /eyJ[\w-]{8,}(?:\.[\w-]*){0,2}/g;
 const BEARER = /\b(Bearer)\s+[^\s"'\\,;]+/gi;
-const HIDDEN = "[hidden]";
+/** What a hidden value is replaced by. */
+export const HIDDEN = "[hidden]";
 
 /** Error and log text is cut to this many characters. */
 export const MAX_MESSAGE_CHARS = 500;

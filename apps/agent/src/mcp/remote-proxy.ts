@@ -234,6 +234,15 @@ export class RemoteProxy {
 	}
 
 	/**
+	 * Runs a read of the group as the server answers it, unredacted, for the service itself: the memory check puts
+	 * back the lines an agent read masked (kb-memory-card.ts). Its answer must never reach an agent or a log.
+	 */
+	async readUnredacted(group: ToolGroup, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
+		if (!group.allowedTools.includes(tool)) return failure(new Error(`${tool} is not a tool tunelo offers`));
+		return this.run(group, tool, args, (text) => text);
+	}
+
+	/**
 	 * Runs one of the group's internal tools (ToolGroup.internalTools) for the
 	 * service itself. Its answer is not redacted (an upload's signed URLs
 	 * carry their token): it must never reach an agent or a log.
