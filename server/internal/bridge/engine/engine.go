@@ -287,6 +287,14 @@ func (r *runner) run(ctx context.Context) error {
 			return r.settle(runCtx, err)
 		}
 	}
+	// Members of every group are read at the first look too, as pins are above: a
+	// change of roles made while no runner was here, or one Chat now reads
+	// differently, reaches Chat without waiting for the round.
+	for _, l := range caughtUp {
+		if !l.Private {
+			r.markMembersDue(l.ExternalChat)
+		}
+	}
 	r.queueLabelRestore(caughtUp)
 	outbox := time.NewTicker(e.cfg.OutboxPoll)
 	defer outbox.Stop()
