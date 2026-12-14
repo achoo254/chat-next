@@ -21,6 +21,8 @@ export type FakeMcpApp = {
   kbFails?: number;
   /** Set: the text kb_get_document answers ("# Deploy" when unset). */
   kbMarkdown?: string;
+  /** Set: the title kb_get_document answers (the document's own when unset). */
+  kbTitle?: string;
   /** Set: every request fails with this status and a body echoing its Authorization header (a careless proxy). */
   failWith?: number;
   /** Chat's media host: the part size it hands out, the files it stores (by media id), the PUTs it took. */
@@ -210,7 +212,7 @@ function buildServer(app: FakeMcpApp, bearer: string): McpServer {
     { description: "Search the knowledge base.", inputSchema: z.object({ query: z.string(), scope: z.string().optional(), tag: z.string().optional(), limit: z.number().optional() }) },
     run("kb_search", (args) => ({ query: args.query, results: [doc] })),
   );
-  server.registerTool("kb_get_document", { description: "One document.", inputSchema: z.object({ id: z.string() }) }, run("kb_get_document", () => ({ ...doc, markdown: app.kbMarkdown ?? "# Deploy" })));
+  server.registerTool("kb_get_document", { description: "One document.", inputSchema: z.object({ id: z.string() }) }, run("kb_get_document", () => ({ ...doc, title: app.kbTitle ?? doc.title, markdown: app.kbMarkdown ?? "# Deploy" })));
   server.registerTool("kb_recent", { description: "Recent documents.", inputSchema: z.object({ limit: z.number().optional() }) }, run("kb_recent", () => ({ documents: [doc] })));
   server.registerTool("kb_memory_index", { description: "Memory topics.", inputSchema: z.object({ chat_id: z.number().optional() }) }, run("kb_memory_index", () => ({ paused: false, topics: [], text: "" })));
   server.registerTool(

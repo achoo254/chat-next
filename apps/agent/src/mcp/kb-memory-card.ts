@@ -12,9 +12,10 @@
  * (memoryCheckRefusal), and so is a change of a kind the card cannot name.
  *
  * The AI reads the memory through redact(), so a line holding a value shaped like a secret reaches it with that part
- * as "[hidden]", and it quotes the line so. Chat matches quoted lines against the stored text, so before sending the
- * batch the service puts back each such quote as stored (unmaskMemoryCheck): only where hiding the stored line gives
- * exactly the quote, so the AI can only name a line it read. The card keeps the masked text.
+ * as "[hidden]", and it quotes the line (or the topic's title) so. Chat matches quoted lines and titles against the
+ * stored text, so before sending the batch the service puts back each such quote as stored (unmaskMemoryCheck): only
+ * where hiding the stored text gives exactly the quote, so the AI can only name what it read. The card keeps the
+ * masked text.
  */
 import { HIDDEN, redact } from "./redact.js";
 
@@ -94,9 +95,16 @@ export function memoryCheckRefusal(input: Record<string, unknown>): string | und
 	return undefined;
 }
 
-/** A topic's stored lines, as Chat numbers them from 1 (its text split at "\n", right-trimmed). */
-export function storedLines(markdown: string): string[] {
-	return markdown.split("\n").map((line) => line.trimEnd());
+/** A topic as stored: its title, and its lines as Chat numbers them from 1 (its text split at "\n", right-trimmed). */
+export interface StoredTopic {
+	readonly title: string;
+	readonly lines: readonly string[];
+}
+
+/** The stored topic of a kb_get_document answer; undefined when it is not one. */
+export function storedTopic(doc: { title?: unknown; markdown?: unknown }): StoredTopic | undefined {
+	if (typeof doc.title !== "string" || typeof doc.markdown !== "string") return undefined;
+	return { title: doc.title, lines: doc.markdown.split("\n").map((line) => line.trimEnd()) };
 }
 
 /**
@@ -114,11 +122,12 @@ export function maskedAsRead(text: string, redactText: (text: string) => string)
 	}
 }
 
-/** The topics whose lines the batch quotes with a hidden part (before, evidence), to read as stored. */
+/** The topics the batch quotes with a hidden part (a title, a line before, a cited line), to read as stored. */
 export function maskedTopicIds(input: Record<string, unknown>): string[] {
 	const ids = new Set<string>();
 	for (const c of list(input.changes).map(record)) {
-		if (list(c.before).some((text) => str(text).includes(HIDDEN))) ids.add(str(c.topic_id));
+		if (str(c.topic).includes(HIDDEN) || list(c.before).some((text) => str(text).includes(HIDDEN))) ids.add(str(c.topic_id));
+		if (str(c.source_topic).includes(HIDDEN)) ids.add(str(c.source_topic_id));
 		for (const e of list(c.evidence).map(record)) if (str(e.text).includes(HIDDEN)) ids.add(str(e.topic_id));
 	}
 	ids.delete("");
@@ -126,25 +135,26 @@ export function maskedTopicIds(input: Record<string, unknown>): string[] {
 }
 
 /**
- * The batch with every quoted line the AI read masked put back as stored (`stored`: topic id → storedLines), where
- * `mask` (the redaction its reads went through) of the stored line is the quote; any other quote is sent as it is,
- * and Chat refuses the batch when it does not match.
+ * The batch with every title and line the AI quoted masked put back as stored (`stored`: topic id → its stored
+ * topic), where `mask` (the redaction its reads went through) of the stored text is the quote; any other quote is
+ * sent as it is, and Chat refuses the batch when it does not match.
  */
 export function unmaskMemoryCheck(
 	input: Record<string, unknown>,
-	stored: ReadonlyMap<string, readonly string[]>,
+	stored: ReadonlyMap<string, StoredTopic>,
 	mask: (text: string) => string,
 ): Record<string, unknown> {
-	const restore = (topicId: string, line: unknown, quote: string): string => {
-		if (!quote.includes(HIDDEN)) return quote;
-		const text = stored.get(topicId)?.[num(line) - 1];
-		return text !== undefined && text !== quote && mask(text) === quote.trimEnd() ? text : quote;
-	};
+	const back = (text: string | undefined, quote: string): string =>
+		quote.includes(HIDDEN) && text !== undefined && text !== quote && mask(text) === quote.trimEnd() ? text : quote;
+	const restore = (topicId: string, line: unknown, quote: string): string => back(stored.get(topicId)?.lines[num(line) - 1], quote);
+	const title = (topicId: string, quote: unknown): unknown => (typeof quote === "string" ? back(stored.get(topicId)?.title, quote) : quote);
 	const changes = list(input.changes).map((value) => {
 		const c = record(value);
 		const topicId = str(c.topic_id);
 		const lines = list(c.lines);
 		const out: Record<string, unknown> = { ...c };
+		if ("topic" in c) out.topic = title(topicId, c.topic);
+		if ("source_topic" in c) out.source_topic = title(str(c.source_topic_id), c.source_topic);
 		if (Array.isArray(c.before)) out.before = c.before.map((text, j) => (typeof text === "string" ? restore(topicId, lines[j], text) : text));
 		if (Array.isArray(c.evidence)) {
 			out.evidence = c.evidence.map((value) => {

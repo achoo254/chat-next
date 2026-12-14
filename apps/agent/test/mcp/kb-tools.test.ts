@@ -39,6 +39,7 @@ describe("the Knowledge Base tools", () => {
 		chat.seen.length = 0;
 		chat.kbFails = 0;
 		delete chat.kbMarkdown;
+		delete chat.kbTitle;
 	});
 
 	const kbCalls = () => chat.calls.filter((c) => c.name.startsWith("kb_"));
@@ -419,13 +420,15 @@ describe("the Knowledge Base tools", () => {
 		const secret = ["Bearer", "abc123".repeat(3)].join(" ");
 		const line = `- 2026-12-05: Gọi BFF với ${secret} từ máy 174.`;
 		chat.kbMarkdown = [line, line, "- 2026-12-06: Đã đổi khoá."].join("\n");
+		// Chat matches the title too, which the AI read masked as well.
+		chat.kbTitle = `${secret} của BFF`;
 		const masked = "- 2026-12-05: Gọi BFF với Bearer [hidden] từ máy 174.";
 		const check = (before: string) => ({
 			changes: [
 				{
 					kind: "remove_line",
 					topic_id: "t9",
-					topic: "Gọi BFF",
+					topic: "Bearer [hidden] của BFF",
 					version: 2,
 					lines: [2],
 					before: [before],
@@ -442,12 +445,13 @@ describe("the Knowledge Base tools", () => {
 			expect(card.body.value.write?.text ?? "").not.toContain("abc123");
 			s.core.respond(s.chatThread.id, card.id, card.revision, { decision: Decision.ALLOW }, "phone");
 			await applying;
-			return kbCalls().filter((c) => c.name === "kb_memory_apply").at(-1)?.args as { changes: { before: string[]; evidence: { text: string }[] }[] };
+			return kbCalls().filter((c) => c.name === "kb_memory_apply").at(-1)?.args as { changes: { topic: string; before: string[]; evidence: { text: string }[] }[] };
 		};
 
 		const sent = await allow(check(masked));
 		expect(sent.changes[0]?.before).toEqual([line]);
 		expect(sent.changes[0]?.evidence[0]?.text).toBe(line);
+		expect(sent.changes[0]?.topic).toBe(`${secret} của BFF`);
 
 		// Masking the stored line does not give this quote: it goes as the AI sent it, and Chat refuses it.
 		const other = "- 2026-12-05: Gọi BFF với Bearer [hidden] từ máy khác.";

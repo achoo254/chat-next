@@ -68,7 +68,7 @@ import { SessionTickets } from "./session-tickets.js";
 import { CALLS_SPENT, NOT_READ_ONLY, REPLY_SCOPE, ReadOnlyRuns, type ReadOnlyScope, limitResult } from "./read-only-scope.ts";
 import type { ToolMode } from "./session-tool-registry.ts";
 import { WriteApprovals, approvalKey } from "./write-approvals.js";
-import { maskedAsRead, maskedTopicIds, memoryCheckCard, memoryCheckRefusal, memoryCheckSummary, storedLines, unmaskMemoryCheck } from "./kb-memory-card.js";
+import { maskedAsRead, maskedTopicIds, memoryCheckCard, memoryCheckRefusal, memoryCheckSummary, storedTopic, type StoredTopic, unmaskMemoryCheck } from "./kb-memory-card.js";
 import { BROWSER_GROUP, BROWSER_TOOLS, registerBrowserTools } from "../remote-browser/browser-tools.ts";
 import type { RemoteBrowser } from "../remote-browser/remote-browser.ts";
 import { ADVISOR_GROUP, ADVISOR_TOOLS, type AdvisorHooks, registerAdvisorTools } from "../advisor/advisor-tools.ts";
@@ -487,18 +487,18 @@ export class McpHost {
 	}
 
 	/**
-	 * The approved memory check as Chat must get it: the lines the AI quoted masked, put back as stored. A topic that
+	 * The approved memory check as Chat must get it: the titles and lines the AI quoted masked, put back as stored. A topic that
 	 * cannot be read now keeps its quotes, and Chat refuses the batch as before.
 	 */
 	private async unmaskedMemoryCheck(group: ToolGroup, args: Record<string, unknown>): Promise<Record<string, unknown>> {
-		const stored = new Map<string, string[]>();
+		const stored = new Map<string, StoredTopic>();
 		for (const id of maskedTopicIds(args)) {
 			try {
 				const result = await this.remote.readUnredacted(group, "get_document", { id });
 				const first = result.content[0];
 				if (result.isError || first?.type !== "text") continue;
-				const doc = JSON.parse(first.text) as { markdown?: unknown };
-				if (typeof doc.markdown === "string") stored.set(id, storedLines(doc.markdown));
+				const topic = storedTopic(JSON.parse(first.text) as { title?: unknown; markdown?: unknown });
+				if (topic) stored.set(id, topic);
 			} catch {
 				// Kept as quoted.
 			}
