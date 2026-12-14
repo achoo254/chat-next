@@ -673,9 +673,13 @@ export const enMachines: MachinesCopy = {
 				merge_lines: "Merge lines",
 				mark_outdated: "Mark as possibly outdated",
 				merge_topics: "Merge topics",
+				set_scope: "Change the scope",
 			} as Record<string, string>,
 			kbMemoryTopic: "Topic",
 			kbMemoryMergeFrom: (from: string, into: string): string => `Move the lines of «${from}» into «${into}», then put «${from}» in the trash`,
+			kbMemoryScope: "New scope",
+			kbMemoryScopeOf: (repo: string, machine: string): string =>
+				repo !== "" && machine !== "" ? `Repository ${repo} on the machine ${machine}` : repo !== "" ? `Repository ${repo}` : machine !== "" ? `Machine ${machine}` : "General (everywhere)",
 			kbMemoryBefore: "Before",
 			kbMemoryAfter: "After",
 			kbMemoryRemoved: "(removed)",

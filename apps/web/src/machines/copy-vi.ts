@@ -710,9 +710,14 @@ export const viMachines = {
 				merge_lines: "Gộp dòng",
 				mark_outdated: "Đánh dấu có thể đã cũ",
 				merge_topics: "Gộp chủ đề",
+				set_scope: "Đổi phạm vi",
 			} as Record<string, string>,
 			kbMemoryTopic: "Chủ đề",
 			kbMemoryMergeFrom: (from: string, into: string): string => `Chuyển các dòng của «${from}» vào «${into}», rồi bỏ «${from}» vào thùng rác`,
+			/** set_scope: where the topic is true from now on. */
+			kbMemoryScope: "Phạm vi mới",
+			kbMemoryScopeOf: (repo: string, machine: string): string =>
+				repo !== "" && machine !== "" ? `Repo ${repo} trên máy ${machine}` : repo !== "" ? `Repo ${repo}` : machine !== "" ? `Máy ${machine}` : "Chung (mọi nơi)",
 			kbMemoryBefore: "Trước",
 			kbMemoryAfter: "Sau",
 			kbMemoryRemoved: "(bỏ)",

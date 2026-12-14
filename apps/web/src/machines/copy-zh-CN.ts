@@ -669,9 +669,13 @@ export const zhCNMachines: MachinesCopy = {
 				merge_lines: "合并多行",
 				mark_outdated: "标记为可能已过时",
 				merge_topics: "合并主题",
+				set_scope: "更改范围",
 			} as Record<string, string>,
 			kbMemoryTopic: "主题",
 			kbMemoryMergeFrom: (from: string, into: string): string => `将「${from}」的各行移到「${into}」，再把「${from}」移到回收站`,
+			kbMemoryScope: "新范围",
+			kbMemoryScopeOf: (repo: string, machine: string): string =>
+				repo !== "" && machine !== "" ? `机器 ${machine} 上的仓库 ${repo}` : repo !== "" ? `仓库 ${repo}` : machine !== "" ? `机器 ${machine}` : "通用（所有地方）",
 			kbMemoryBefore: "之前",
 			kbMemoryAfter: "之后",
 			kbMemoryRemoved: "（删除）",

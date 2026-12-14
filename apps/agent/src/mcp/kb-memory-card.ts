@@ -14,7 +14,7 @@
 import { redact } from "./redact.js";
 
 /** The kinds of change the server applies (server/internal/kb/memory_review.go). */
-export const MEMORY_CHECK_KINDS: readonly string[] = ["remove_line", "rewrite_line", "merge_lines", "mark_outdated", "merge_topics"];
+export const MEMORY_CHECK_KINDS: readonly string[] = ["remove_line", "rewrite_line", "merge_lines", "mark_outdated", "merge_topics", "set_scope"];
 /** As many changes as the server takes in one batch. */
 const MAX_CHANGES = 20;
 /** Unicode format characters (bidi controls, zero-width): a text holding one shows otherwise than it is. */
@@ -33,8 +33,16 @@ export interface MemoryCheckChange {
 	readonly after: string;
 	/** merge_topics: the topic whose lines move and which goes to the trash. */
 	readonly sourceTopic: string;
+	/** set_scope only: the topic's new scope; both "" when it becomes true everywhere. */
+	readonly scope?: MemoryCheckScope;
 	readonly reason: string;
 	readonly evidence: readonly (MemoryCheckLine & { readonly topic: string })[];
+}
+
+/** Where a topic is true: one repository (host/owner/name), one machine, or everywhere (both ""). */
+export interface MemoryCheckScope {
+	readonly repo: string;
+	readonly machine: string;
 }
 
 export interface MemoryCheckCard {
@@ -47,6 +55,7 @@ const SUMMARY_KIND: Readonly<Record<string, string>> = {
 	merge_lines: "merge lines",
 	mark_outdated: "mark as possibly outdated",
 	merge_topics: "merge topics",
+	set_scope: "set the scope of",
 };
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -70,6 +79,12 @@ export function memoryCheckRefusal(input: Record<string, unknown>): string | und
 		if (FORMAT_CHAR.test(after) || redact(after) !== after) {
 			return `Change ${i + 1}: after holds what the approval card cannot show as it is (a hidden character or a value shaped like a secret), so it is not written: nothing was applied.`;
 		}
+		const scope = record(c.scope);
+		for (const name of [str(scope.repo), str(scope.machine)]) {
+			if (FORMAT_CHAR.test(name) || redact(name) !== name) {
+				return `Change ${i + 1}: scope holds what the approval card cannot show as it is (a hidden character or a value shaped like a secret), so it is not written: nothing was applied.`;
+			}
+		}
 	}
 	return undefined;
 }
@@ -92,6 +107,7 @@ export function memoryCheckCard(input: Record<string, unknown>): MemoryCheckCard
 				lines: list(c.lines).map((n, i) => ({ line: num(n), text: shown(str(before[i])) })),
 				after: shown(str(c.after)),
 				sourceTopic: shown(str(c.source_topic)),
+				...(str(c.kind) === "set_scope" ? { scope: { repo: str(record(c.scope).repo), machine: str(record(c.scope).machine) } } : {}),
 				reason: shown(str(c.reason)),
 				evidence: list(c.evidence)
 					.map(record)
@@ -101,12 +117,25 @@ export function memoryCheckCard(input: Record<string, unknown>): MemoryCheckCard
 	};
 }
 
+/** A scope in English: "the repository …", "the machine …", or "everywhere". */
+function scopeWords(scope: MemoryCheckScope): string {
+	if (scope.repo !== "" && scope.machine !== "") return `the repository ${scope.repo} on the machine ${scope.machine}`;
+	if (scope.repo !== "") return `the repository ${scope.repo}`;
+	if (scope.machine !== "") return `the machine ${scope.machine}`;
+	return "everywhere";
+}
+
 /** One English line per change, for devices that do not know kb_memory_apply. */
 export function memoryCheckSummary(card: MemoryCheckCard): string {
 	const n = card.changes.length;
 	const items = card.changes.map((c, i) => {
 		const kind = SUMMARY_KIND[c.kind] ?? c.kind;
-		const where = c.kind === "merge_topics" ? `«${c.sourceTopic}» into «${c.topic}»` : `«${c.topic}» ${c.lines.map((l) => `line ${l.line} (${l.text})`).join(", ")}`;
+		const where =
+			c.kind === "merge_topics"
+				? `«${c.sourceTopic}» into «${c.topic}»`
+				: c.kind === "set_scope"
+					? `«${c.topic}» to ${scopeWords(c.scope ?? { repo: "", machine: "" })}`
+					: `«${c.topic}» ${c.lines.map((l) => `line ${l.line} (${l.text})`).join(", ")}`;
 		const after = c.after !== "" ? ` → ${c.after}` : "";
 		const cites = c.evidence.length > 0 ? `; evidence: ${c.evidence.map((e) => e.text).join(" | ")}` : "";
 		return `${i + 1}. ${kind} ${where}${after} (${c.reason}${cites})`;

@@ -114,4 +114,34 @@ describe("the approval card of a memory check", () => {
 		expect(within(proto).getByText("__proto__")).toBeTruthy();
 		expect(within(inherited).getByText("toString")).toBeTruthy();
 	});
+	it("names a topic's new scope: a machine, a repository, or everywhere, with no line before or after", () => {
+		const scoped = (scope: { repo: string; machine: string }) => ({ kind: "set_scope", topic: "Xcode trên Mac", lines: [], after: "", sourceTopic: "", scope, reason: "chỉ đúng cho máy Mac", evidence: [] });
+		render(
+			<I18nProvider>
+				<ApprovalCard
+					approval={create(ApprovalItemSchema, {
+						toolId: "t",
+						kind: ToolKind.MCP,
+						name: "mcp__tunelo__kb_memory_apply",
+						input: "{}",
+						summary: "Change your AI memory (3 changes)",
+						reason: "It changes your Knowledge Base",
+						state: PromptState.PENDING,
+						write: write(JSON.stringify({ changes: [scoped({ repo: "", machine: "mac-mini" }), scoped({ repo: "github.com/a/b", machine: "" }), scoped({ repo: "", machine: "" })] })),
+					})}
+					ai="Claude"
+					sessionAllow={false}
+					onDecide={async () => undefined}
+				/>
+			</I18nProvider>,
+		);
+		const [machine, repo, everywhere] = screen.getAllByRole("listitem");
+		if (!machine || !repo || !everywhere) throw new Error("missing items");
+		expect(within(machine).getByText("Đổi phạm vi")).toBeTruthy();
+		expect(within(machine).getByText("Phạm vi mới")).toBeTruthy();
+		expect(within(machine).getByText("Máy mac-mini")).toBeTruthy();
+		expect(within(machine).queryByText("Sau")).toBeNull();
+		expect(within(repo).getByText("Repo github.com/a/b")).toBeTruthy();
+		expect(within(everywhere).getByText("Chung (mọi nơi)")).toBeTruthy();
+	});
 });

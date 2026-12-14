@@ -276,6 +276,8 @@ export interface MemoryCheckChange {
 	readonly lines: readonly MemoryCheckLine[];
 	readonly after: string;
 	readonly sourceTopic: string;
+	/** set_scope: the topic's new scope; both "" when it becomes true everywhere. */
+	readonly scope: { readonly repo: string; readonly machine: string };
 	readonly reason: string;
 	readonly evidence: readonly (MemoryCheckLine & { readonly topic: string })[];
 }
@@ -284,6 +286,11 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const lineOf = (v: unknown): MemoryCheckLine & { topic: string } => {
 	const o = typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
 	return { line: typeof o.line === "number" ? o.line : 0, text: str(o.text), topic: str(o.topic) };
+};
+
+const scopeOf = (v: unknown): MemoryCheckChange["scope"] => {
+	const o = typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
+	return { repo: str(o.repo), machine: str(o.machine) };
 };
 
 /** The changes a kb_memory_apply card lists (JSON in `text`); null when the machine sent none or another shape. */
@@ -305,6 +312,7 @@ export function memoryCheck(write: ApprovalWrite): MemoryCheckChange[] | null {
 			lines: Array.isArray(o.lines) ? o.lines.map(lineOf) : [],
 			after: str(o.after),
 			sourceTopic: str(o.sourceTopic),
+			scope: scopeOf(o.scope),
 			reason: str(o.reason),
 			evidence: Array.isArray(o.evidence) ? o.evidence.map(lineOf) : [],
 		};
@@ -329,7 +337,13 @@ function MemoryCheckDetails({ t, changes }: { t: MachinesCopy; changes: readonly
 								<dd className="mx-pre">{c.lines.map((l) => `${w.kbMemoryLine(l.line)}: ${l.text}`).join("\n")}</dd>
 							</div>
 						)}
-						{c.kind !== "merge_topics" && c.kind !== "mark_outdated" && (
+						{c.kind === "set_scope" && (
+							<div>
+								<dt>{w.kbMemoryScope}</dt>
+								<dd>{w.kbMemoryScopeOf(c.scope.repo, c.scope.machine)}</dd>
+							</div>
+						)}
+						{c.kind !== "merge_topics" && c.kind !== "mark_outdated" && c.kind !== "set_scope" && (
 							<div>
 								<dt>{w.kbMemoryAfter}</dt>
 								<dd className="mx-pre">{c.after !== "" ? c.after : w.kbMemoryRemoved}</dd>

@@ -333,6 +333,28 @@ describe("the Knowledge Base tools", () => {
 		await s.stop();
 	});
 
+	test("the memory check's card names a topic's new scope, and a scope it could not show as it is never reaches the user", async () => {
+		const askWrite = vi.fn(async () => false);
+		const s = await setup({ host: { askWrite } });
+		const id = s.host.open("wss://tunnel.example", s.host.tickets.issue(s.plain.id));
+		const scoped = (scope: { repo?: string; machine?: string }) => ({
+			changes: [{ kind: "set_scope", topic_id: "t1", topic: "Xcode trên Mac", version: 2, scope, reason: "chỉ đúng cho máy Mac" }],
+		});
+		const refused = await s.host.call(id, "kb", "memory_apply", scoped({ machine: "mac\u200bmini" }));
+		expect(textOf(refused)).toContain("nothing was applied");
+		expect(askWrite).not.toHaveBeenCalled();
+
+		await s.host.call(id, "kb", "memory_apply", scoped({ machine: "mac-mini" }));
+		expect(askWrite).toHaveBeenCalledTimes(1);
+		const call = (askWrite.mock.calls[0] as unknown as [string, { card?: { summary: string; write: { text?: string } } }])[1];
+		expect(call.card?.summary).toBe("Change your AI memory (1 change, undoable for 24 hours): 1. set the scope of «Xcode trên Mac» to the machine mac-mini (chỉ đúng cho máy Mac)");
+		expect(JSON.parse(call.card?.write.text ?? "")).toEqual({
+			changes: [{ kind: "set_scope", topic: "Xcode trên Mac", lines: [], after: "", sourceTopic: "", scope: { repo: "", machine: "mac-mini" }, reason: "chỉ đúng cho máy Mac", evidence: [] }],
+		});
+		expect(kbCalls()).toEqual([]);
+		await s.stop();
+	});
+
 	test("the memory check's card shows every text whole, and a batch it could not show as it is never reaches the user or Chat", async () => {
 		const askWrite = vi.fn(async () => false);
 		const s = await setup({ host: { askWrite } });
