@@ -6,8 +6,10 @@ import "context"
 type Member struct {
 	Participant Participant
 	Admin       bool
-	// Owner says they created the group (they are an admin too); the other app may not say.
-	Owner bool
+	// Owner says they created the group (they are an admin too). It counts only when
+	// OwnerKnown: the other app said who created the group, or whether this person did.
+	Owner      bool
+	OwnerKnown bool
 	// Perms is the restriction the group put on them; nil when it did not.
 	Perms *Perms
 	// Rank is the tag the group shows beside their name (a custom title); "" for none.

@@ -7,6 +7,7 @@ import (
 
 	"app.local/server/internal/bridge"
 	"github.com/gotd/td/tg"
+	"github.com/gotd/td/tgerr"
 )
 
 var (
@@ -47,7 +48,7 @@ func membersOf(users []tg.UserClass, admins map[int64]bool, creator int64, ranks
 		if u == nil || u.Deleted {
 			continue
 		}
-		out = append(out, bridge.Member{Participant: participantUser(u, self), Admin: admins[id], Owner: creator != 0 && id == creator, Rank: ranks[id]})
+		out = append(out, bridge.Member{Participant: participantUser(u, self), Admin: admins[id], Owner: creator != 0 && id == creator, OwnerKnown: creator != 0, Rank: ranks[id]})
 	}
 	return out
 }
@@ -82,6 +83,9 @@ func (c *conn) listMembers(ctx context.Context, peer tg.InputPeerClass) ([]bridg
 		for page := 0; page < memberPagesMax; page++ {
 			res, err := c.live.api().ChannelsGetParticipants(ctx, &tg.ChannelsGetParticipantsRequest{
 				Channel: in, Filter: &tg.ChannelParticipantsRecent{}, Offset: len(ids), Limit: memberPage})
+			if rpc, ok := tgerr.As(err); ok && rpc.Type == "CHAT_ADMIN_REQUIRED" && page == 0 {
+				return c.selfIn(ctx, in) // a channel shows its members to its admins only
+			}
 			if err != nil {
 				return nil, false, translate(err)
 			}
@@ -158,6 +162,26 @@ func (c *conn) listMembers(ctx context.Context, peer tg.InputPeerClass) ([]bridg
 		}
 		c.rememberUsers(full.Users)
 		return membersOf(full.Users, admins, creator, nil, ids, self), true, nil
+	}
+	return nil, false, nil
+}
+
+// selfIn is the account owner's own place in a channel that does not list its members to
+// them: the channel itself says whether they created it or are one of its admins. The
+// list is not complete, so nobody else is touched.
+func (c *conn) selfIn(ctx context.Context, in *tg.InputChannel) ([]bridge.Member, bool, error) {
+	res, err := c.live.api().ChannelsGetChannels(ctx, []tg.InputChannelClass{in})
+	if err != nil {
+		return nil, false, translate(err)
+	}
+	for _, raw := range res.GetChats() {
+		ch, ok := raw.(*tg.Channel)
+		if !ok || ch.ID != in.ChannelID {
+			continue
+		}
+		_, admin := ch.GetAdminRights()
+		self := bridge.Participant{ID: strconv.FormatInt(c.live.self, 10), IsSelf: true}
+		return []bridge.Member{{Participant: self, Admin: ch.Creator || admin, Owner: ch.Creator, OwnerKnown: true}}, false, nil
 	}
 	return nil, false, nil
 }
