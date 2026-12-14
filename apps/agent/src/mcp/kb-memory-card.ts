@@ -99,6 +99,21 @@ export function storedLines(markdown: string): string[] {
 	return markdown.split("\n").map((line) => line.trimEnd());
 }
 
+/**
+ * `text` as an agent reads it in Chat's answer: the answer is JSON from Go, which writes <, > and & as \u003c, \u003e
+ * and \u0026, and it is redacted as a whole before it is decoded, so a value after "Bearer" that starts with "<" is
+ * not hidden there while it is in the plain text.
+ */
+export function maskedAsRead(text: string, redactText: (text: string) => string): string {
+	const json = JSON.stringify(text).replace(/[<>&]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+	try {
+		const read: unknown = JSON.parse(redactText(json));
+		return typeof read === "string" ? read : redactText(text);
+	} catch {
+		return redactText(text);
+	}
+}
+
 /** The topics whose lines the batch quotes with a hidden part (before, evidence), to read as stored. */
 export function maskedTopicIds(input: Record<string, unknown>): string[] {
 	const ids = new Set<string>();

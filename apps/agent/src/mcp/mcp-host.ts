@@ -68,7 +68,7 @@ import { SessionTickets } from "./session-tickets.js";
 import { CALLS_SPENT, NOT_READ_ONLY, REPLY_SCOPE, ReadOnlyRuns, type ReadOnlyScope, limitResult } from "./read-only-scope.ts";
 import type { ToolMode } from "./session-tool-registry.ts";
 import { WriteApprovals, approvalKey } from "./write-approvals.js";
-import { maskedTopicIds, memoryCheckCard, memoryCheckRefusal, memoryCheckSummary, storedLines, unmaskMemoryCheck } from "./kb-memory-card.js";
+import { maskedAsRead, maskedTopicIds, memoryCheckCard, memoryCheckRefusal, memoryCheckSummary, storedLines, unmaskMemoryCheck } from "./kb-memory-card.js";
 import { BROWSER_GROUP, BROWSER_TOOLS, registerBrowserTools } from "../remote-browser/browser-tools.ts";
 import type { RemoteBrowser } from "../remote-browser/remote-browser.ts";
 import { ADVISOR_GROUP, ADVISOR_TOOLS, type AdvisorHooks, registerAdvisorTools } from "../advisor/advisor-tools.ts";
@@ -503,7 +503,7 @@ export class McpHost {
 				// Kept as quoted.
 			}
 		}
-		return stored.size === 0 ? args : unmaskMemoryCheck(args, stored, (text) => this.remote.redact(text));
+		return stored.size === 0 ? args : unmaskMemoryCheck(args, stored, (text) => maskedAsRead(text, (json) => this.remote.redact(json)));
 	}
 
 	/** The owner left a group's tools on on this machine. */

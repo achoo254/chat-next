@@ -12,6 +12,8 @@ import { Decision, PromptState } from "@achoo254/chat-proto/remote/remote";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import type { AppName } from "../../src/identity/session.ts";
 import { needsApproval, sessionTool, toolGroup } from "../../src/mcp/groups.ts";
+import { maskedAsRead } from "../../src/mcp/kb-memory-card.ts";
+import { redact } from "../../src/mcp/redact.ts";
 import { McpHost, type McpHostOptions } from "../../src/mcp/mcp-host.ts";
 import { OpLog } from "../../src/mcp/op-log.ts";
 import { RemoteProxy } from "../../src/mcp/remote-proxy.ts";
@@ -452,6 +454,12 @@ describe("the Knowledge Base tools", () => {
 		const kept = await allow(check(other));
 		expect(kept.changes[0]?.before).toEqual([other]);
 		await s.stop();
+	});
+
+	test("a line is masked as the AI read it in Chat's JSON, where Go writes < as \\u003c and the value after Bearer is then not hidden", () => {
+		const value = "abc123".repeat(3);
+		expect(maskedAsRead(`Header Bearer <odsk_> then Bearer ${value} end`, (json) => redact(json))).toBe("Header Bearer <odsk_> then Bearer [hidden] end");
+		expect(redact(`Header Bearer <odsk_> then Bearer ${value} end`)).toBe("Header Bearer [hidden] then Bearer [hidden] end");
 	});
 
 	test("never offer a session the memory sync's report, which only the service calls, with Chat's token", async () => {
