@@ -114,15 +114,15 @@ func (r *runner) syncMembersOf(ctx context.Context, reader bridge.MemberReader, 
 	var members []chat.ImportedMember
 	for _, m := range list {
 		if m.Participant.IsSelf {
-			// Only the owner's rank: their membership is Chat's own.
-			members = append(members, chat.ImportedMember{UserID: r.account.OwnerID, Rank: m.Rank})
+			// Their membership is Chat's own; their role and rank follow the other app.
+			members = append(members, chat.ImportedMember{UserID: r.account.OwnerID, Admin: m.Admin, Owner: m.Owner, Rank: m.Rank})
 			continue
 		}
 		id, err := r.e.db.ensurePuppet(ctx, r.account, m.Participant)
 		if err != nil {
 			return err
 		}
-		im := chat.ImportedMember{UserID: id, Admin: m.Admin, Rank: m.Rank}
+		im := chat.ImportedMember{UserID: id, Admin: m.Admin, Owner: m.Owner, Rank: m.Rank}
 		if m.Perms != nil {
 			bits := bitsOfPerms(*m.Perms)
 			im.Perms = &bits

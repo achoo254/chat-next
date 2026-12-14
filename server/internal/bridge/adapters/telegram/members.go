@@ -34,7 +34,7 @@ func (c *conn) rememberUsers(users []tg.UserClass) {
 	}
 }
 
-func membersOf(users []tg.UserClass, admins map[int64]bool, ranks map[int64]string, ids []int64, self int64) []bridge.Member {
+func membersOf(users []tg.UserClass, admins map[int64]bool, creator int64, ranks map[int64]string, ids []int64, self int64) []bridge.Member {
 	byID := map[int64]*tg.User{}
 	for _, raw := range users {
 		if u, ok := raw.(*tg.User); ok {
@@ -47,7 +47,7 @@ func membersOf(users []tg.UserClass, admins map[int64]bool, ranks map[int64]stri
 		if u == nil || u.Deleted {
 			continue
 		}
-		out = append(out, bridge.Member{Participant: participantUser(u, self), Admin: admins[id], Rank: ranks[id]})
+		out = append(out, bridge.Member{Participant: participantUser(u, self), Admin: admins[id], Owner: creator != 0 && id == creator, Rank: ranks[id]})
 	}
 	return out
 }
@@ -74,6 +74,7 @@ func (c *conn) listMembers(ctx context.Context, peer tg.InputPeerClass) ([]bridg
 		in := &tg.InputChannel{ChannelID: p.ChannelID, AccessHash: p.AccessHash}
 		var users []tg.UserClass
 		admins := map[int64]bool{}
+		var creator int64
 		ranks := map[int64]string{}
 		restricted := map[int64]bridge.Perms{}
 		var ids []int64
@@ -98,7 +99,7 @@ func (c *conn) listMembers(ctx context.Context, peer tg.InputPeerClass) ([]bridg
 				case *tg.ChannelParticipantSelf:
 					uid, ranks[v.UserID] = v.UserID, v.Rank
 				case *tg.ChannelParticipantCreator:
-					uid, admins[v.UserID], ranks[v.UserID] = v.UserID, true, v.Rank
+					uid, admins[v.UserID], ranks[v.UserID], creator = v.UserID, true, v.Rank, v.UserID
 				case *tg.ChannelParticipantAdmin:
 					uid, admins[v.UserID], ranks[v.UserID] = v.UserID, true, v.Rank
 				case *tg.ChannelParticipantBanned:
@@ -120,7 +121,7 @@ func (c *conn) listMembers(ctx context.Context, peer tg.InputPeerClass) ([]bridg
 			}
 		}
 		c.rememberUsers(users)
-		members := membersOf(users, admins, ranks, ids, self)
+		members := membersOf(users, admins, creator, ranks, ids, self)
 		for i := range members {
 			if id, err := strconv.ParseInt(members[i].Participant.ID, 10, 64); err == nil {
 				if p, ok := restricted[id]; ok {
@@ -143,19 +144,20 @@ func (c *conn) listMembers(ctx context.Context, peer tg.InputPeerClass) ([]bridg
 			return nil, false, nil
 		}
 		admins := map[int64]bool{}
+		var creator int64
 		var ids []int64
 		for _, part := range parts.Participants {
 			switch v := part.(type) {
 			case *tg.ChatParticipant:
 				ids = append(ids, v.UserID)
 			case *tg.ChatParticipantCreator:
-				ids, admins[v.UserID] = append(ids, v.UserID), true
+				ids, admins[v.UserID], creator = append(ids, v.UserID), true, v.UserID
 			case *tg.ChatParticipantAdmin:
 				ids, admins[v.UserID] = append(ids, v.UserID), true
 			}
 		}
 		c.rememberUsers(full.Users)
-		return membersOf(full.Users, admins, nil, ids, self), true, nil
+		return membersOf(full.Users, admins, creator, nil, ids, self), true, nil
 	}
 	return nil, false, nil
 }

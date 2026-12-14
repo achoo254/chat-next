@@ -10,6 +10,8 @@ import (
 type ImportedMember struct {
 	UserID int64
 	Admin  bool
+	// Owner says they created the group there: they own the chat in Chat too.
+	Owner bool
 	// Perms is the restriction of the member as ChatPermission bits; nil for none.
 	Perms *uint32
 	// Rank is the tag the other app shows beside the member's name; "" for none.
@@ -19,9 +21,13 @@ type ImportedMember struct {
 // SyncMembers makes the puppets that are members of the chat match who the other
 // app says is in the group: the ones listed join (or rejoin) and take the role they
 // have there, the ones not listed leave. complete says the list is the whole group;
-// without it nobody is removed. The owner and every user who is not a puppet are
-// never touched: Chat-only members stay members, and the owner is not demoted by
-// the other app. It reports whether anything changed.
+// without it nobody is removed. Users who are not puppets are never added or
+// removed: Chat-only members stay, and the account owner's membership is Chat's own.
+//
+// When the list names who created the group, that person owns the chat in Chat and
+// the account owner takes the role they have in the other app (owner, admin or
+// member). When it does not, nobody's ownership changes. It reports whether
+// anything changed.
 //
 // It asks for no right and posts no system line: who joined, left or was removed is
 // said by the other app's own system lines, imported with its messages.
@@ -30,10 +36,44 @@ func (it *ImportTx) SyncMembers(ctx context.Context, members []ImportedMember, c
 		return false, nil
 	}
 	changed := false
+	var creator int64
+	for _, m := range members {
+		if m.Owner {
+			creator = m.UserID
+			break
+		}
+	}
+	if creator != 0 {
+		// Whoever owns the chat and did not create the group gives it up; the loop
+		// below then gives each listed person the role they have there.
+		tag, err := it.t.tx.Exec(ctx, `
+			UPDATE chat_members SET role = 'admin' WHERE chat_id = $1 AND role = 'owner' AND user_id <> $2`, it.c.ID, creator)
+		if err != nil {
+			return false, fmt.Errorf("chat: hand over imported ownership: %w", err)
+		}
+		changed = tag.RowsAffected() > 0
+	}
 	want := make(map[int64]bool, len(members))
 	for _, m := range members {
+		role := roleMember
+		switch {
+		case m.Owner:
+			role = roleOwner
+		case m.Admin:
+			role = roleAdmin
+		}
 		if m.UserID == it.owner {
-			// The owner's membership is Chat's own; only their rank follows the other app.
+			// The account owner's membership is Chat's own; their role follows the
+			// other app only when it said who created the group.
+			if creator != 0 {
+				tag, err := it.t.tx.Exec(ctx, `
+					UPDATE chat_members SET role = $3, permissions = NULL
+					WHERE chat_id = $1 AND user_id = $2 AND left_at IS NULL AND role <> $3`, it.c.ID, m.UserID, role)
+				if err != nil {
+					return false, fmt.Errorf("chat: sync the owner's imported role: %w", err)
+				}
+				changed = changed || tag.RowsAffected() > 0
+			}
 			ranked, err := it.setRank(ctx, m)
 			if err != nil {
 				return false, err
@@ -42,17 +82,13 @@ func (it *ImportTx) SyncMembers(ctx context.Context, members []ImportedMember, c
 			continue
 		}
 		want[m.UserID] = m.Admin
-		role := roleMember
-		if m.Admin {
-			role = roleAdmin
-		}
 		tag, err := it.t.tx.Exec(ctx, `
 			INSERT INTO chat_members (chat_id, user_id, role, inviter_id) VALUES ($1, $2, $3, $4)
 			ON CONFLICT (chat_id, user_id) DO UPDATE
 				SET left_at = NULL, left_seq = NULL, banned_at = NULL, banned_by = NULL, role = EXCLUDED.role, permissions = NULL
-				WHERE chat_members.role <> 'owner' AND (chat_members.left_at IS NOT NULL OR chat_members.role <> EXCLUDED.role)
+				WHERE (chat_members.role <> 'owner' OR $5) AND (chat_members.left_at IS NOT NULL OR chat_members.role <> EXCLUDED.role)
 				AND EXISTS (SELECT 1 FROM external_users x WHERE x.user_id = chat_members.user_id)`,
-			it.c.ID, m.UserID, role, it.owner)
+			it.c.ID, m.UserID, role, it.owner, creator != 0)
 		if err != nil {
 			return false, fmt.Errorf("chat: sync imported member: %w", err)
 		}
@@ -64,7 +100,7 @@ func (it *ImportTx) SyncMembers(ctx context.Context, members []ImportedMember, c
 			return false, err
 		}
 		changed = changed || ranked
-		if !m.Admin {
+		if !m.Admin && !m.Owner {
 			var want any
 			if m.Perms != nil {
 				want = int32(*m.Perms & allPerms)

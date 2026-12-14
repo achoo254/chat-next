@@ -112,3 +112,52 @@ func TestSyncMembersTakesTheRestrictionOfAMemberAndLiftsIt(t *testing.T) {
 		t.Fatalf("restriction = %v after the other app lifted it", *got)
 	}
 }
+
+func TestSyncMembersGivesTheChatToWhoeverCreatedTheGroup(t *testing.T) {
+	h := newHarness(t, nil)
+	ctx := context.Background()
+	owner := h.user("owner")
+	chatID := h.group(owner)
+	h.linkChat(owner, chatID, DirectionIn)
+	an := h.externalPuppet(owner, chatID, "an")
+	binh := h.externalPuppet(owner, chatID, "binh")
+	sync := func(members ...ImportedMember) {
+		if err := h.importInto(chatID, owner, func(it *ImportTx) error {
+			_, err := it.SyncMembers(ctx, members, true)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	role := func(user int64) string {
+		var r string
+		if err := h.st.Pool().QueryRow(ctx, `SELECT role FROM chat_members WHERE chat_id = $1 AND user_id = $2 AND left_at IS NULL`, chatID, user).Scan(&r); err != nil {
+			return "none"
+		}
+		return r
+	}
+	// No creator named: the account owner keeps the chat.
+	sync(ImportedMember{UserID: owner}, ImportedMember{UserID: an, Admin: true}, ImportedMember{UserID: binh})
+	if role(owner) != "owner" || role(an) != "admin" {
+		t.Fatalf("without a creator: owner %s, an %s", role(owner), role(an))
+	}
+	// An created the group and the account owner is a plain member there.
+	sync(ImportedMember{UserID: owner}, ImportedMember{UserID: an, Admin: true, Owner: true}, ImportedMember{UserID: binh, Admin: true})
+	if role(an) != "owner" || role(owner) != "member" || role(binh) != "admin" {
+		t.Fatalf("An created it: an %s, owner %s, binh %s", role(an), role(owner), role(binh))
+	}
+	// The account owner made admin there.
+	sync(ImportedMember{UserID: owner, Admin: true}, ImportedMember{UserID: an, Admin: true, Owner: true}, ImportedMember{UserID: binh})
+	if role(owner) != "admin" || role(an) != "owner" || role(binh) != "member" {
+		t.Fatalf("owner made admin: owner %s, an %s, binh %s", role(owner), role(an), role(binh))
+	}
+	// The group passed to the account owner: An gives the chat back.
+	sync(ImportedMember{UserID: owner, Admin: true, Owner: true}, ImportedMember{UserID: an, Admin: true}, ImportedMember{UserID: binh})
+	if role(owner) != "owner" || role(an) != "admin" {
+		t.Fatalf("handed to the account owner: owner %s, an %s", role(owner), role(an))
+	}
+	var owners int
+	if err := h.st.Pool().QueryRow(ctx, `SELECT count(*) FROM chat_members WHERE chat_id = $1 AND role = 'owner' AND left_at IS NULL`, chatID).Scan(&owners); err != nil || owners != 1 {
+		t.Fatalf("owners = %d (%v), want 1", owners, err)
+	}
+}
