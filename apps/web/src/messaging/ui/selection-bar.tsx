@@ -158,7 +158,7 @@ export default function SelectionBar({ selection }: { selection: MessageSelectio
 				void import("../media/download.ts").then(async ({ downloadMedia }) => {
 					for (const message of media) {
 						if (message.media === undefined) continue;
-						const ok = await downloadMedia(source, chatId, message.seq, message.media).catch(() => false);
+						const ok = await downloadMedia(source, chatId, message.seq, message.media, true).catch(() => false);
 						if (!ok) toasts.show(copy.menu.mediaGone);
 					}
 				}, failure);

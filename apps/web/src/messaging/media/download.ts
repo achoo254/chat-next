@@ -63,10 +63,21 @@ export function downloadName(media: Pick<MediaRef, "fileName" | "kind" | "mimeTy
 /**
  * Downloads the file of message (chatId, seq). Resolves false when the
  * message is gone (deleted for everyone, no longer visible).
+ *
+ * `several`: one of many saved in a row (the selection bar). Only the first
+ * new tab of a click survives the popup blocker, so every file that fits in
+ * memory is then fetched and saved in place under its name instead.
  */
-export async function downloadMedia(source: ChatSource, chatId: number, seq: number, media: MediaRef): Promise<boolean> {
+export async function downloadMedia(
+	source: ChatSource,
+	chatId: number,
+	seq: number,
+	media: MediaRef,
+	several = false,
+): Promise<boolean> {
 	const request = { chatId, seq, fileId: media.fileId, kind: media.kind };
-	if (media.kind === "photo" || (isUnnamed(media.fileName) && media.size <= NAMED_FETCH_MAX)) {
+	const fits = media.size <= NAMED_FETCH_MAX;
+	if (media.kind === "photo" || (fits && (several || isUnnamed(media.fileName)))) {
 		const file = await source.mediaFile(request);
 		if (file.status === "unavailable") return false;
 		const url = URL.createObjectURL(file.blob);

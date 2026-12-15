@@ -38,7 +38,7 @@ describe("downloadMedia", () => {
 	});
 
 	/** Saves a file of message 7/4; returns the link clicked and which way the file was fetched. */
-	async function save(file: Pick<MediaRef, "fileName" | "kind" | "mimeType" | "size">): Promise<{ download: string; href: string }> {
+	async function save(file: Pick<MediaRef, "fileName" | "kind" | "mimeType" | "size">, several = false): Promise<{ download: string; href: string }> {
 		vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:file", revokeObjectURL: () => undefined }));
 		const clicked = { download: "", href: "" };
 		vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
@@ -49,7 +49,7 @@ describe("downloadMedia", () => {
 			mediaFile: () => Promise.resolve({ status: "ok", blob: new Blob(["x"]), size: "original" }),
 			mediaUrl: () => Promise.resolve({ url: "https://media.example.com/f", expiresAt: 0, size: "original" }),
 		} as unknown as ChatSource;
-		expect(await downloadMedia(source, 7, 4, { fileId: "f", ...file } as MediaRef)).toBe(true);
+		expect(await downloadMedia(source, 7, 4, { fileId: "f", ...file } as MediaRef, several)).toBe(true);
 		return clicked;
 	}
 
@@ -61,5 +61,16 @@ describe("downloadMedia", () => {
 		const link = { download: "", href: "https://media.example.com/f" };
 		expect(await save({ fileName: "hop-dong.pdf", kind: "document", mimeType: "application/pdf", size: 1000 })).toEqual(link);
 		expect(await save({ fileName: "video.mp4", kind: "video", mimeType: "video/mp4", size: 51 << 20 })).toEqual(link);
+	});
+
+	it("saves each of several named files in place under its name, so the popup blocker does not stop all but the first", async () => {
+		expect(await save({ fileName: "onedash.key", kind: "document", mimeType: "application/octet-stream", size: 1600 }, true)).toEqual({
+			download: "onedash.key",
+			href: "blob:file",
+		});
+		expect(await save({ fileName: "video.mp4", kind: "video", mimeType: "video/mp4", size: 51 << 20 }, true)).toEqual({
+			download: "",
+			href: "https://media.example.com/f",
+		});
 	});
 });
