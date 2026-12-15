@@ -1,0 +1,55 @@
+# ADR 0050: Bộ AI trong Knowledge, kho skill, plugin và agent có phiên bản cho Claude Code
+
+Trạng thái: **đã chấp nhận** (15/12/2026). Mở rộng [ADR 0040](./0040-memory-sync-and-data-hub.md) (trí nhớ AI đồng bộ mọi máy) và
+[ADR 0047](./0047-ai-rules-sync-and-machine-wide-review.md) (quy tắc AI đồng bộ, mục toàn máy qua Jev).
+
+## Bối cảnh
+
+Knowledge đã giữ trí nhớ và quy tắc AI của chủ sở hữu, và tunelo đồng bộ chúng xuống mọi máy. Skill, agent và plugin thì chưa có ai
+quản: skill riêng nằm ở `~/.claude/skills` của từng máy, skill vận hành của từng repo nằm ở `.claude/skills` (repo bỏ qua `.claude/`,
+bản dùng chung chép tay trong một repo private), không có phiên bản, không biết máy nào đang chạy bản nào, và một lần AI sửa hỏng một
+skill thì không có đường quay lại. Chủ sở hữu chốt thiết kế ngày 15/12/2026, qua một buổi hỏi đáp: Knowledge thành nguồn sự thật duy
+nhất, có phiên bản, cho cả những thứ đó.
+
+## Quyết định
+
+- **Chỉ phục vụ chủ sở hữu**, nhưng mỗi mục mang `user_id` và phạm vi, để sau mở cho người khác mà không phải chuyển dữ liệu.
+- **Quản lý skill và agent do chủ sở hữu viết**, đóng thành plugin theo định dạng plugin của Claude Code. Không chép, không sửa hàng bên
+  thứ ba (AgentKit, marketplace của người khác): máy chỉ báo về danh sách tên, nguồn, phiên bản. Không quản `CLAUDE.md`, `AGENTS.md`
+  (đã nằm trong git của repo), hook và `settings.json` (đường dẫn riêng từng máy); muốn phân phối hook thì đóng vào plugin.
+- **Đơn vị là plugin, gom theo mảng**: vài plugin chung (phạm vi mọi repo) và một plugin vận hành cho mỗi repo (phạm vi một repo). Mỗi
+  plugin có các phiên bản; mỗi phiên bản là trọn bộ tệp của plugin, không sửa được sau khi tạo.
+- **Đường sửa**: phiên AI sửa plugin trong một bản làm việc trên máy và chạy thử, rồi gửi trọn bộ tệp làm **đề xuất** qua công cụ MCP.
+  Máy chủ từ chối ngay chữ giống bí mật (như trí nhớ). Sau đó một máy tunelo kiểm đề xuất: `claude plugin validate`, quét bí mật, IP,
+  tên máy và nội dung sự cố, kiểm cú pháp script, chạy bộ eval nếu plugin có; trượt một bước là đề xuất bị từ chối, kèm lý do. Qua
+  hết thì Claude của máy tóm tắt trừu tượng thay đổi và Jev quyết định như ADR 0047: chỉ khi Jev chắc chắn chọn phát hành thì phiên
+  bản mới được duyệt; không chắc thì đề xuất chờ chủ sở hữu duyệt tay trên web.
+- **Số phiên bản**: bản được duyệt tự tăng patch; đề xuất có thể xin minor hay major khi đổi hành vi. Rollback là phát hành lại nội
+  dung một bản cũ thành số phiên bản mới; không xoá lịch sử. Bản cũ đã qua duyệt nên rollback không qua Jev lần nữa.
+- **Phân phối qua marketplace plugin của Claude Code**: bản đã duyệt được đẩy vào một repo GitHub private của chủ sở hữu làm marketplace,
+  và Claude Code mỗi máy cài, cập nhật từ đó. Máy chủ Chat **không giữ khoá GitHub**: việc đẩy do một máy tunelo của chủ sở hữu làm
+  (giữ lease, như lượt gộp trí nhớ), bằng đăng nhập GitHub sẵn có của máy. Repo marketplace chỉ là bản phát hành; sửa trực tiếp ở đó sẽ
+  bị lần đẩy sau ghi đè.
+- **Máy tunelo cài đặt**: thêm marketplace, cài plugin chung ở phạm vi người dùng, bật plugin của repo nào chỉ ở repo đó bằng khoá
+  `enabledPlugins` trong `.claude/settings.local.json` của repo (chỉ đụng khoá này, giữ nguyên phần còn lại). Phụ thuộc Python của
+  script cài vào venv dùng chung của skill theo `requirements.txt` của plugin. Skill cũ trùng tên chỉ được chuyển vào thư mục sao lưu
+  của tunelo sau khi plugin thay nó đã cài và nạp được; không xoá.
+- **Không có bí mật trong plugin**: script đọc bí mật lúc chạy, từ nơi giữ env của chủ sở hữu hay vault. Repo marketplace private nhưng
+  vẫn coi như có thể lộ.
+- **Web**: mục «Bộ AI» trong Knowledge: danh sách plugin kèm phiên bản, lịch sử có diff, hàng đề xuất với kết quả kiểm và quyết định
+  của Jev (duyệt, từ chối tay), nút rollback, bảng mỗi máy đang chạy bản nào và cài hàng bên thứ ba gì. Không sửa code plugin trên web.
+- Trí nhớ và quy tắc giữ nguyên đường đồng bộ của ADR 0040 và 0047.
+- Xoá tài khoản và khôi phục KB xoá luôn các bảng của Bộ AI; bản xuất có thư mục `kb/ai_kit/`.
+
+## Hệ quả
+
+- Máy chưa đăng nhập GitHub không cài được plugin; trí nhớ và quy tắc vẫn chạy.
+- Không có máy tunelo nào bật thì đề xuất nằm chờ, không có gì được phát hành.
+- Claude Code tự cập nhật marketplace private ở nền chỉ khi có token GitHub trong môi trường; thiếu thì máy cập nhật khi tunelo chạy
+  lượt cài đặt.
+- Skill trên máy đổi đường dẫn: script gọi tệp của mình qua `${CLAUDE_PLUGIN_ROOT}`, tên gọi thành `plugin:skill`.
+
+## Cách thay đổi
+
+Cho máy chủ giữ khoá GitHub, cho phiên bản qua mà không qua bộ kiểm và Jev (trừ rollback), hay quản cả hàng bên thứ ba, cần ADR mới.
+Bảng chỉ thêm migration mới.
