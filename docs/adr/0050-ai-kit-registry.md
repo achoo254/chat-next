@@ -41,6 +41,18 @@ nhất, có phiên bản, cho cả những thứ đó.
 - Trí nhớ và quy tắc giữ nguyên đường đồng bộ của ADR 0040 và 0047.
 - Xoá tài khoản và khôi phục KB xoá luôn các bảng của Bộ AI; bản xuất có thư mục `kb/ai_kit/`.
 
+## Cài đặt phía máy chủ
+
+- Bảng `kb.ai_kit_plugins`, `kb.ai_kit_versions` (bộ tệp tar.gz do máy chủ đóng, cùng tệp thì cùng byte), `kb.ai_kit_machines`,
+  `kb.ai_kit_publish_lease` (migration KB `0025`). Giới hạn: 50 plugin, 300 tệp và 2 MiB nén mỗi bản, 20 đề xuất chờ cùng lúc; một
+  lần gọi MCP tối đa 1 MiB.
+- Bản duyệt đầu tiên của một plugin luôn là `1.0.0`; sau đó tăng theo `bump` của đề xuất. Khi duyệt, máy chủ ghi số vào `version` của
+  `.claude-plugin/plugin.json` và lấy `description` ở đó làm mô tả plugin.
+- Công cụ phiên AI: `kb_kit_list`, `kb_kit_get`, `kb_kit_propose`, `kb_kit_rollback` (ghi kèm `op_id`). Công cụ chỉ máy tunelo (client
+  `tunelo-agent`): `kb_kit_review_queue`, `kb_kit_review_put` (`approve`, `reject`, `wait`), `kb_kit_publish_claim`,
+  `kb_kit_publish_done`, `kb_kit_machine_report`. Chủ sở hữu chỉ duyệt tay được đề xuất đã qua bộ kiểm của máy (`wait`).
+- Mã lỗi: `kb_kit_changed` (bản gốc không còn là bản mới nhất), `kb_kit_not_pending`, `kb_kit_not_publisher`.
+
 ## Hệ quả
 
 - Máy chưa đăng nhập GitHub không cài được plugin; trí nhớ và quy tắc vẫn chạy.

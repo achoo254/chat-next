@@ -50,6 +50,10 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // shared), CaptureList lists only those, and SetTopicArt keeps the crystal of
 // a topic branch, never content. ListAIRules and PutAIRule read and keep the
 // owner's own AI rule files for the owner's machines (ADR 0047), never a
+// document. ListAIKit, AIKitHistory, GetAIKitVersion, ProposeAIKit,
+// RollbackAIKit, AIKitReviewQueue, ReviewAIKit, ClaimAIKitPublish,
+// AIKitPublished and ReportAIKitMachine read and keep the owner's own
+// Claude Code plugins and what each machine runs (ADR 0050), never a
 // document.
 // ArchNotes (the web's list of them) is not here: it
 // reads documents without the hidden-from-AI rule and no AI path calls it.
@@ -60,7 +64,9 @@ var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice",
 	"AddIntel", "ListIntel", "GetIntel", "IntelSourcesForReader", "ReportIntelSources", "ImportIntelSources",
 	"ArchSourcesForReader", "ReportArchSources", "AddArchCandidates", "DecideArchSource", "AddArchItems", "CheckArchReader",
 	"ArchItemsToTranslate", "TranslateArchItems", "ArchItemsRecent", "SaveArchNotes", "ArchNotesCurrent", "Capture",
-	"CaptureUpdate", "CaptureTrash", "CaptureClassify", "CaptureList", "SetTopicArt", "ListAIRules", "PutAIRule"}
+	"CaptureUpdate", "CaptureTrash", "CaptureClassify", "CaptureList", "SetTopicArt", "ListAIRules", "PutAIRule",
+	"ListAIKit", "AIKitHistory", "GetAIKitVersion", "ProposeAIKit", "RollbackAIKit", "AIKitReviewQueue", "ReviewAIKit",
+	"ClaimAIKitPublish", "AIKitPublished", "ReportAIKitMachine"}
 
 // No package on a path to AI reads the knowledge base around the hidden
 // from AI rule: it either does not use package kb, or calls only aiReads.

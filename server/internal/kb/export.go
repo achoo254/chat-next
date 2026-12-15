@@ -80,6 +80,7 @@ type exportFile struct {
 // links and share links (never a token), every version's Markdown under
 // kb/documents/<id>/v<n>.md, its collections, pins, reading positions, the
 // crystals of its topic branches (kb/topic_art.json), its AI rules (kb/ai_rules.json),
+// its AI kit plugins (kb/ai_kit/index.json, each version's bundle under kb/ai_kit/<plugin>/ while the size cap allows),
 // chat AI settings, security news (kb/intel.json, texts opened), architecture sources, news and which documents are its weekly digests and pattern notes (kb/arch.json, texts opened), and its original files under kb/files/ while the size
 // cap allows (kb/files.json lists every file). The trash is included. It
 // reads while the switch serves the owner (chat-read or chat, the hold
@@ -104,6 +105,9 @@ func (s *Service) ExportAccount(ctx context.Context, userID int64, sink ExportSi
 			return err
 		}
 		if err := s.exportArch(ctx, tx, sc, sink); err != nil {
+			return err
+		}
+		if err := exportAIKit(ctx, tx, sc, sink); err != nil {
 			return err
 		}
 		if err := exportMarkdown(ctx, tx, sc, sink); err != nil {
@@ -193,6 +197,84 @@ func (s *Service) exportFiles(ctx context.Context, tx pgx.Tx, sc scope, sink Exp
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(files); err != nil {
 		return fmt.Errorf("kb: export files: %w", err)
+	}
+	return nil
+}
+
+// exportKitVersion is a version of an AI kit plugin in the export.
+type exportKitVersion struct {
+	AIKitVersion
+	// BundleFile is the tar.gz of its files in the ZIP; empty with Included
+	// false when the size cap left it out.
+	BundleFile string `json:"bundle_file,omitempty"`
+	Included   bool   `json:"included"`
+}
+
+// exportKitPlugin is an AI kit plugin in the export.
+type exportKitPlugin struct {
+	AIKitPlugin
+	Versions []exportKitVersion `json:"versions"`
+}
+
+// exportAIKit writes the bundle of every version and proposal of the
+// account's AI kit plugins, as stored (a tar.gz), under
+// kb/ai_kit/<plugin>/<version>.tar.gz (a proposal, which has no version
+// yet, as proposal-<id>.tar.gz), and lists them all in kb/ai_kit/index.json.
+func exportAIKit(ctx context.Context, tx pgx.Tx, sc scope, sink ExportSink) error {
+	plugins, err := listAIKit(ctx, tx, sc.viewer)
+	if err != nil {
+		return err
+	}
+	index := make([]exportKitPlugin, len(plugins))
+	at := make(map[string]int, len(plugins))
+	for i, p := range plugins {
+		index[i] = exportKitPlugin{AIKitPlugin: p, Versions: []exportKitVersion{}}
+		at[p.Name] = i
+	}
+	rows, err := tx.Query(ctx, `SELECT `+aiKitVersionColumns+`, v.bundle FROM kb.ai_kit_versions v WHERE v.owner_id = $1 ORDER BY v.name, v.id`, sc.viewer)
+	if err != nil {
+		return fmt.Errorf("kb: export ai kit: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var bundle []byte
+		ver, err := scanAIKitVersion(rows, &bundle)
+		if err != nil {
+			return fmt.Errorf("kb: export ai kit: %w", err)
+		}
+		i, ok := at[ver.Name]
+		if !ok {
+			continue
+		}
+		file := ver.Version
+		if file == "" {
+			file = "proposal-" + strconv.FormatInt(ver.ID, 10)
+		}
+		e := exportKitVersion{AIKitVersion: ver}
+		path := "kb/ai_kit/" + ver.Name + "/" + file + ".tar.gz"
+		w, ok, err := sink.File(path, int64(len(bundle)))
+		if err != nil {
+			return err
+		}
+		if ok {
+			if _, err := w.Write(bundle); err != nil {
+				return fmt.Errorf("kb: export ai kit: %w", err)
+			}
+			e.BundleFile, e.Included = path, true
+		}
+		index[i].Versions = append(index[i].Versions, e)
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("kb: export ai kit: %w", err)
+	}
+	w, err := sink.Text("kb/ai_kit/index.json")
+	if err != nil {
+		return err
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(index); err != nil {
+		return fmt.Errorf("kb: export ai kit: %w", err)
 	}
 	return nil
 }

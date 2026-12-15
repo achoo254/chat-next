@@ -87,6 +87,9 @@ var kbErrorCodes = []struct {
 	{kb.ErrMemoryRememberOnly, connect.CodeFailedPrecondition, "kb_memory_remember_only"},
 	{kb.ErrMemoryChanged, connect.CodeAborted, "kb_memory_changed"},
 	{kb.ErrRuleChanged, connect.CodeAborted, "kb_rule_changed"},
+	{kb.ErrKitChanged, connect.CodeAborted, "kb_kit_changed"},
+	{kb.ErrKitNotPending, connect.CodeFailedPrecondition, "kb_kit_not_pending"},
+	{kb.ErrKitNotPublisher, connect.CodeFailedPrecondition, "kb_kit_not_publisher"},
 	{kb.ErrIntelNotReader, connect.CodeFailedPrecondition, "kb_intel_not_reader"},
 	{kb.ErrArchNotReader, connect.CodeFailedPrecondition, "kb_arch_not_reader"},
 }
