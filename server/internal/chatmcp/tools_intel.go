@@ -128,6 +128,9 @@ func msTime(ms int64) time.Time {
 	return time.UnixMilli(ms)
 }
 
+// saigon is Vietnam time, the day the intel tools read and write.
+var saigon = time.FixedZone("ICT", 7*60*60)
+
 // intelDay parses a YYYY-MM-DD day in Vietnam time.
 func intelDay(value, field string) (*time.Time, error) {
 	if value == "" {

@@ -81,9 +81,6 @@ type copyText struct {
 	// inboxNow: a chat needs an answer (fmt format: the chat's name);
 	// inboxNowUnnamed when the chat has no name.
 	inboxNow, inboxNowUnnamed string
-	// metricAlert: a metric board has a new alert, by kind; never a
-	// number or a name.
-	metricAlert map[string]string
 	// newsBot is the body of every message of the «Tình báo» bot: its
 	// messages carry what strangers wrote, which a lock screen never shows.
 	newsBot string
@@ -101,9 +98,7 @@ var copies = map[string]copyText{
 		sessionMessage:     "Có tin từ phiên AI trên %[2]s chờ bạn duyệt trên %[1]s",
 		sessionMessageMany: "%[3]d tin từ phiên AI của máy khác chờ bạn duyệt trên %[1]s",
 		accountDevice:      "Thiết bị mới được thêm vào tài khoản: %s (%s). Không phải bạn? Thu hồi ngay trong AI Agent",
-		inboxNow:           "Cần trả lời: %s", inboxNowUnnamed: "Có một chat cần bạn trả lời",
-		metricAlert: map[string]string{"silence": "Bảng số liệu: một nguồn đã im lặng lâu hơn thường lệ",
-			"swing": "Bảng số liệu: một chỉ số biến động mạnh", "template_error": "Bảng số liệu: một nguồn không còn khớp mẫu đọc"}, newsBot: "Có tin tình báo mới"},
+		inboxNow:           "Cần trả lời: %s", inboxNowUnnamed: "Có một chat cần bạn trả lời", newsBot: "Có tin tình báo mới"},
 	LocaleEN: {hidden: "You have a new message", photo: "Photo", video: "Video", audio: "Audio", voice: "Voice message", file: "File",
 		machineApproval: "%s on %s needs your approval", machineQuestion: "%s on %s needs your answer",
 		machinePending: "%s on %s has %d requests waiting for you", anyAI: "AI",
@@ -115,9 +110,7 @@ var copies = map[string]copyText{
 		sessionMessage:     "A message from an AI session on %[2]s waits for you on %[1]s",
 		sessionMessageMany: "%[3]d messages from other machines' AI sessions wait for you on %[1]s",
 		accountDevice:      "A new device was added to your account: %s (%s). Not you? Revoke it in AI Agent",
-		inboxNow:           "Needs an answer: %s", inboxNowUnnamed: "A chat needs your answer",
-		metricAlert: map[string]string{"silence": "Metric boards: a source has been quiet for longer than usual",
-			"swing": "Metric boards: a metric moved sharply", "template_error": "Metric boards: a source no longer matches its template"}, newsBot: "There is new intelligence news"},
+		inboxNow:           "Needs an answer: %s", inboxNowUnnamed: "A chat needs your answer", newsBot: "There is new intelligence news"},
 	LocaleZhCN: {hidden: "你有一条新消息", photo: "照片", video: "视频", audio: "音频", voice: "语音消息", file: "文件",
 		machineApproval: "%[2]s 上的 %[1]s 需要你批准", machineQuestion: "%[2]s 上的 %[1]s 需要你回答",
 		machinePending: "%[2]s 上的 %[1]s 有 %[3]d 个请求等你处理", anyAI: "AI",
@@ -129,9 +122,7 @@ var copies = map[string]copyText{
 		sessionMessage:     "%[2]s 上的 AI 会话发来一条消息，正在 %[1]s 上等待你批准",
 		sessionMessageMany: "%[1]s 上有 %[3]d 条来自其他机器 AI 会话的消息等待你批准",
 		accountDevice:      "你的账号添加了新设备：%s（%s）。不是你？请在 AI Agent 中撤销",
-		inboxNow:           "需要回复：%s", inboxNowUnnamed: "有一个聊天需要你回复",
-		metricAlert: map[string]string{"silence": "指标看板：有一个来源比平时安静得更久",
-			"swing": "指标看板：有一个指标大幅波动", "template_error": "指标看板：有一个来源不再匹配读取模板"}, newsBot: "有新的情报消息"},
+		inboxNow:           "需要回复：%s", inboxNowUnnamed: "有一个聊天需要你回复", newsBot: "有新的情报消息"},
 }
 
 // Payload is the JSON the service worker receives (apps/web/src/sw). A
@@ -439,39 +430,4 @@ func cutName(name string) string {
 		return name
 	}
 	return string(runes[:inboxTitleMax-1]) + "…"
-}
-
-// KindMetricAlert is Payload.Kind of the push telling the owner of a metric
-// board that it has a new alert (ADR 0036). It names the kind of alert
-// only: never a metric, a source, a board name or a number.
-const KindMetricAlert = "metric_alert"
-
-// metricAlertTTL is how long a push service keeps a metric alert push: the
-// alert stays open on the board, a day-old push still helps.
-const metricAlertTTL = 24 * time.Hour
-
-// MetricAlertNotice is what a metric alert push says.
-type MetricAlertNotice struct {
-	// BoardID keeps each board's notification apart.
-	BoardID int64
-	// Kind is silence, swing or template_error.
-	Kind string
-	At   time.Time
-}
-
-// metricAlertNotification is the push message of n in locale.
-func (s *Service) metricAlertNotification(n MetricAlertNotice, locale string) webpush.Message {
-	text, ok := copies[locale]
-	if !ok {
-		text = copies[LocaleVI]
-	}
-	body, ok := text.metricAlert[n.Kind]
-	if !ok {
-		body = text.metricAlert["swing"]
-	}
-	id := strconv.FormatInt(n.BoardID, 10)
-	p := Payload{Kind: KindMetricAlert, Title: s.cfg.AppName, Body: body, Tag: "metric-alert:" + id, Timestamp: n.At.UnixMilli()}
-	// Fixed short strings: Marshal cannot fail.
-	payload, _ := json.Marshal(p)
-	return webpush.Message{Payload: payload, TTL: metricAlertTTL, Urgency: webpush.UrgencyNormal, Topic: "metricalert" + id}
 }

@@ -1,11 +1,9 @@
 // Knowledge's «Trí nhớ AI» and where the collected data went, on the real
 // app and client core: the column has no data sources or security news (their
 // old addresses fall back to Knowledge's first page), the machines syncing the
-// memory show under the topics, the memory's scopes and their filter, a
-// board's sources in its own «Nguồn dữ liệu» tab, and «Dùng làm nguồn tình
-// báo» in a synced group's info panel.
+// memory show under the topics, the memory's scopes and their filter, and
+// «Dùng làm nguồn tình báo» in a synced group's info panel.
 import { ChatType } from "@achoo254/chat-proto/chats";
-import { MetricSourceStatus } from "@achoo254/chat-proto/metrics";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
@@ -13,7 +11,6 @@ import { MemorySqlFactory } from "../../../../packages/core/test/support/node-sq
 import { App } from "../../src/app.tsx";
 import { ChatFixture, fixtureConnector } from "../support/fake-chat.ts";
 import { FAKE_NOW, FakeKb } from "../support/fake-kb.ts";
-import { FakeMetrics } from "../support/fake-metrics.ts";
 import { routerFetch } from "../support/router-fetch.ts";
 
 const LONG = { timeout: 8000 };
@@ -25,23 +22,21 @@ afterEach(() => {
 interface Setup {
 	readonly fixture: ChatFixture;
 	readonly kb: FakeKb;
-	readonly metrics: FakeMetrics | null;
 }
 
-function setup(metrics: FakeMetrics | null = null): Setup {
+function setup(): Setup {
 	const fixture = new ChatFixture();
 	const kb = new FakeKb();
 	kb.selfId = fixture.selfId;
-	return { fixture, kb, metrics };
+	return { fixture, kb };
 }
 
-function open({ fixture, kb, metrics }: Setup, path: string): void {
+function open({ fixture, kb }: Setup, path: string): void {
 	window.localStorage.setItem(`kb:access:${fixture.selfId}`, "rw");
 	window.history.replaceState(null, "", path);
 	const rpcFetch = routerFetch((router) => {
 		fixture.routes(router);
 		kb.routes(router);
-		metrics?.routes(router);
 	});
 	render(<App rpcFetch={rpcFetch} messagingConnector={fixtureConnector(fixture, async () => new MemorySqlFactory())} />);
 }
@@ -117,22 +112,6 @@ describe("the memory's scopes", () => {
 		expect(screen.getByRole("link", { name: "Cách xưng hô" })).toBeTruthy();
 		expect(screen.queryByRole("link", { name: "Quy ước repo" })).toBeNull();
 		expect(screen.queryByRole("link", { name: "Nhóm dự án" })).toBeNull();
-	});
-});
-
-describe("a board's sources", () => {
-	it("shows them in the board's own «Nguồn dữ liệu» tab", async () => {
-		const metrics = new FakeMetrics();
-		metrics.boards.push({ id: 1, name: "Doanh thu" });
-		metrics.sources.push({ id: 11, boardId: 1, name: "Bán lẻ", status: MetricSourceStatus.SILENT });
-		open(setup(metrics), "/metrics/1/sources");
-		const board = await screen.findByRole("region", { name: "Doanh thu" }, LONG);
-		expect(await within(board).findByText("Bán lẻ", {}, LONG)).toBeTruthy();
-		// The source's silence shows on its card.
-		expect(within(board).getByText("Im lặng")).toBeTruthy();
-		expect(within(board).getAllByRole("button", { name: /Thêm nguồn/ }).length).toBeGreaterThan(0);
-		expect(window.location.pathname).toBe("/metrics/1/sources");
-		expect(screen.getByRole("tab", { name: "Nguồn dữ liệu" }).getAttribute("aria-selected")).toBe("true");
 	});
 });
 

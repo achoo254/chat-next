@@ -69,8 +69,7 @@ import { redact } from "./mcp/redact.ts";
 import { servedGroups } from "./mcp/served-groups.ts";
 import { RemoteBrowser } from "./remote-browser/remote-browser.ts";
 import type { QuotaVia, QuotaWindow } from "./usage/ledger.ts";
-import { MetricsAnalysis } from "./metrics-analysis/metrics-analysis-service.ts";
-import { INTEL_TRIAGE_SCOPE, METRICS_SCOPE } from "./mcp/read-only-scope.ts";
+import { INTEL_TRIAGE_SCOPE } from "./mcp/read-only-scope.ts";
 import { IntelTriage } from "./intel-triage/intel-triage-service.ts";
 import { readOnlyRunners } from "./providers/read-only-runners.ts";
 import { OpsReports, opsAccountKey } from "./usage/ops-reports.ts";
@@ -239,8 +238,6 @@ export class Machine {
   private readonly quickWriter: QuickWriter | undefined;
   /** Whether a Claude account is signed in, cached for the heartbeat. */
   private readonly signedIn = claudeSignedIn(() => this.claudeAccess());
-  /** The AI analyses of the owner's metric boards; undefined without tunelo's MCP. */
-  readonly metricsAnalysis: MetricsAnalysis | undefined;
   /** The «Tình báo» bot's AI checks of news items this machine reads (intel-triage/). */
   readonly intelTriage: IntelTriage | undefined;
   /** The inbox's client of Chat's MCP, with the machine's sign-in. */
@@ -800,23 +797,6 @@ export class Machine {
           { log: this.log },
         )
       : undefined;
-    this.metricsAnalysis = mcp
-      ? new MetricsAnalysis({
-          runners: () => readOnlyRunners(this.providers, { claude: () => this.claudeAccess() }),
-          issueTicket: (label) => {
-            const ticket = mcp.issueReadOnly(label, METRICS_SCOPE);
-            return {
-              ticket,
-              mcpUrl: mcp.httpUrl,
-              calls: () => mcp.readOnly.calls(ticket),
-              texts: () => mcp.readOnly.texts(ticket),
-              release: () => mcp.release(ticket),
-            };
-          },
-          dataDir,
-          log: this.log,
-        })
-      : undefined;
     this.intelTriage = mcp
       ? new IntelTriage({
           runners: () => readOnlyRunners(this.providers, { claude: () => this.claudeAccess() }),
@@ -1058,7 +1038,6 @@ export class Machine {
     for (const s of this.core.sessionIds()) this.usage.launched.add(s.provider, s.sessionId);
     this.usage.start();
     this.opsReports.start();
-    this.metricsAnalysis?.start();
     this.intelTriage?.start();
     // Never rejects: a part of Observatory that cannot start stays off and its status says why.
     await this.observatory.start();
@@ -1112,7 +1091,6 @@ export class Machine {
     this.server?.closeAllConnections?.();
     await new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.opsReports.stop();
-    this.metricsAnalysis?.stop();
     this.intelTriage?.stop();
     await this.usage.stop();
     for (const p of this.providers) await p.accounts?.stop?.();

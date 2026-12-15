@@ -39,7 +39,7 @@ Mỗi ADR trong [`adr/`](./adr/) ghi một quyết định mà sửa về sau ph
 | [0026 MCP của phiên qua HTTP loopback](./adr/0026-session-mcp-over-loopback-http.md) | Dịch vụ tunelo tự phục vụ MCP cho phiên nó mở trên `127.0.0.1`, xác thực bằng vé phiên nằm trong biến môi trường (không argv); bỏ tiến trình `tunelo mcp` khoảng 45 MB mỗi phiên, stdio còn làm dự phòng và cho ACP. |
 | [0022 Chat Bridge](./adr/0022-chat-bridge.md) | Đưa chat của ứng dụng khác (Telegram trước) vào Chat, và gửi từ Chat sang đó theo từng chat: adapter Go, người dùng ảo, đường ghi nội bộ `ImportTx`, khoá chống trùng, không tải thêm lịch sử cũ. |
 | [0035 Knowledge Base trong Chat](./adr/0035-knowledge-base-in-chat.md) | Module `kb`, UUID là ngoại lệ, một lớp kiểm quyền, kho tệp `kb/`, trạng thái chuyển ngoài DB, nhật ký riêng tư, tìm kiếm PostgreSQL, trang chia sẻ không script. |
-| [0036 Bảng số liệu](./adr/0036-metric-boards.md) | Module `metrics`, phạm vi theo chủ bảng; máy chủ đọc số bằng mẫu cố định, không AI; chỉ tin của bot thành số; mục thô chỉ giữ tham chiếu; AI chỉ trên máy tunelo và chỉ nhận số đã tổng hợp; bật bằng `METRICS_ENABLED` cùng danh sách chủ. |
+| [0036 Bảng số liệu](./adr/0036-metric-boards.md) (đã thay bởi 0049) | Module `metrics`, phạm vi theo chủ bảng; máy chủ đọc số bằng mẫu cố định, không AI; chỉ tin của bot thành số; mục thô chỉ giữ tham chiếu; AI chỉ trên máy tunelo và chỉ nhận số đã tổng hợp; bật bằng `METRICS_ENABLED` cùng danh sách chủ. |
 | [0037 Đọc tin an ninh từ các nhóm](./adr/0037-threat-intel-reader.md) | Máy tunelo của chủ đọc nhóm đã bật, hỏi Jev bằng khoá của chủ (không kèm tên của chủ), giữ tin trên máy; giao cho Hành Trình bằng scope `ht:intel` ở mức `intel` độc quyền; chỉ đọc, chỉ chữ. |
 | [0038 Quyền của AI trong phiên chat](./adr/0038-chat-assistant-access.md) | Quyền (phạm vi, hành động, thư mục, MCP, repo) đặt và áp dụng trên máy của chủ, tính một chỗ bằng `effectiveAccess` và chặn bằng hook `PreToolUse`; server không nhận đường dẫn; không có sandbox thì «Không hỏi» chỉ ở Toàn máy. |
 | [0039 AI đọc tin an ninh để đề xuất](./adr/0039-threat-intel-ai-triage.md) | `list_intel`/`get_intel` (Hành Trình, `ht:read`) chỉ chạy trong phiên chat ở mức chỉ-đọc, đọc xong phiên thành phiên giữ tin nhắn người khác; AI chỉ đề xuất, chủ tự làm. |
@@ -51,6 +51,7 @@ Mỗi ADR trong [`adr/`](./adr/) ghi một quyết định mà sửa về sau ph
 | [0046 Nháp trả lời ở panel AI](./adr/0046-reply-drafts-in-ai-panel.md) | Nháp là tool call `chat_draft_reply` vẽ thành thẻ «Nháp trả lời»; chữ thường chỉ đưa vào ô soạn tin khi có khối nháp; panel đọc hồ sơ người bằng `chat_get_contact_profiles`; bỏ chip phụ; gỡ thẻ «Trợ lý trả lời». |
 | [0047 Quy tắc AI đồng bộ, mục toàn máy qua Jev](./adr/0047-ai-rules-sync-and-machine-wide-review.md) | Bảng `kb.ai_rules` (migration KB `0024`), máy tunelo đồng bộ `~/.claude/rules/` (bỏ tệp của bộ cài), quy tắc và dòng trí nhớ chung chỉ gửi khi Claude của máy đề xuất và Jev chắc chắn chọn đồng bộ; quy tắc của repo luôn ưu tiên. |
 | [0048 Kênh E2E máy ⟷ máy](./adr/0048-machine-to-machine-link.md) | Máy cùng tài khoản là bên gọi được tin (danh sách máy trong heartbeat, chỉ ống cổng 22 và tin giữa phiên, xoá máy là đóng kênh); `ssh <máy>.tunelo` qua `tunelo connect` (công tắc `machine-ssh` mặc định tắt); tool `send_to_session` có thẻ duyệt, tin vào phiên đích như dữ liệu có nhãn nguồn. Chưa cài đặt. |
+| [0049 Gỡ bảng số liệu](./adr/0049-remove-metric-boards.md) | Bỏ «Kinh doanh» ở web, server, agent và proto; migration `0119` xoá schema `metrics` sau khi dump riêng; bài phân tích đã ở Knowledge giữ nguyên; URL webhook cũ vẫn `410`. |
 | [0044 Bot Tình báo, Knowledge tinh gọn](./adr/0044-intel-bot-and-lean-knowledge.md) | Nhiều bot hệ thống theo vai; bot «Tình báo» là nơi xem tin (tin nóng, tóm tắt, nút, lệnh), chữ người lạ là chữ thuần, push không mang chữ tin; Knowledge bỏ Nguồn dữ liệu và Bộ sưu tập (tên bộ cũ thành thẻ, migration KB `0022`), gom trí nhớ vào «Trí nhớ AI»; Kinh doanh chỉ nguồn nhóm chat. |
 
 Đổi một quyết định: viết ADR mới mang số kế tiếp, ghi ADR cũ là "Bị thay thế bởi ADR NNNN" trong dòng trạng thái, và làm theo mục "Cách thay đổi" của ADR cũ.
@@ -58,7 +59,6 @@ Mỗi ADR trong [`adr/`](./adr/) ghi một quyết định mà sửa về sau ph
 ## Đặc tả
 
 - [Fold tiếng Việt](../spec/vi-fold/SPEC.md): đặc tả và bộ test vector mà bản TypeScript và Go cùng phải pass.
-- [Đọc số trong tin báo cáo](../spec/metric-numbers/SPEC.md): số kiểu Việt Nam, đơn vị, nhãn, tiêu đề, kỳ và quy đổi của bảng số liệu; bộ vector chung cho bản Go và TypeScript.
 - [Bot API](../spec/bot-api/openapi.yaml) (OpenAPI 3.1, kèm [`format.md`](../spec/bot-api/format.md)); bắt đầu nhanh cho người viết bot: [`bot-api/`](./bot-api/README.md) (token, long poll, webhook, kiểm chữ ký HMAC).
 - [Menu Cài đặt](./settings-menu.md): mọi mục mở trong khung Cài đặt (menu luôn còn), mục có trang con dùng tab ngang, biểu mẫu là trang chứ không phải hộp thoại; quy tắc cho mục thêm sau này.
 

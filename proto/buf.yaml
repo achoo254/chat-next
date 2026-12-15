@@ -14,21 +14,23 @@ breaking:
   # whole-screen control (numbers and names reserved in remote.proto). Drop these entries once the release that removes
   # them is the baseline. app/v1/intel.proto (IntelService) never shipped: the security news moved into KbService
   # before any release (ADR 0040). The screens that listed the security and architecture news are gone (ADR 0044):
-  # their KbService calls were removed with them. Metric boards read chat groups only (ADR 0044): the file, webhook and
-  # typed-in sources, their calls and messages were removed (numbers and names reserved in metrics.proto). A person no
+  # their KbService calls were removed with them. A person no
   # longer makes collections (ADR 0044): the calls that made, moved and deleted them, the move of a document, and the
   # collection a new document went into were removed (numbers and names reserved in kb.proto). The reply assistant's
   # analyses, open items, suggested contacts and reply settings were removed (ADR 0046): their calls, messages and
   # enums in reply_assistant.proto and machines.proto, and the analysis frames in remote.proto (numbers reserved).
+  # Metric boards were removed (ADR 0049): metrics.proto with MetricsService, the analysis calls and messages of
+  # machines.proto, and a message's metric_read with its message and enum (number and name reserved in messages.proto).
   ignore_only:
     FILE_NO_DELETE:
       - app/v1/intel.proto
+      - app/v1/metrics.proto
     FIELD_NO_DELETE:
       - app/v1/reply_assistant.proto
       - app/v1/machines.proto
       - app/v1/bridge.proto
       - app/v1/kb.proto
-      - app/v1/metrics.proto
+      - app/v1/messages.proto
       - app/v1/updates.proto
       - remote/v1/remote.proto
     MESSAGE_NO_DELETE:
@@ -36,7 +38,7 @@ breaking:
       - app/v1/machines.proto
       - app/v1/bridge.proto
       - app/v1/kb.proto
-      - app/v1/metrics.proto
+      - app/v1/messages.proto
       - app/v1/updates.proto
       - app/v1/users.proto
       - remote/v1/remote.proto
@@ -45,14 +47,12 @@ breaking:
       - app/v1/machines.proto
       - app/v1/bridge.proto
       - app/v1/kb.proto
-      - app/v1/metrics.proto
       - app/v1/users.proto
     ENUM_NO_DELETE:
       - app/v1/reply_assistant.proto
       - app/v1/kb.proto
-      - app/v1/metrics.proto
+      - app/v1/messages.proto
       - app/v1/users.proto
       - remote/v1/remote.proto
     ENUM_VALUE_NO_DELETE:
-      - app/v1/metrics.proto
       - remote/v1/remote.proto

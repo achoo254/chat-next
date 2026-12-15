@@ -1,4 +1,4 @@
-// One read-only AI turn, shared by the metric board analysis and the intel
+// One read-only AI turn of the intel
 // triage: Claude's sign-in checked first, a read-only ticket
 // for tunelo's MCP per try (read-only-scope.ts), the tries under the run's
 // deadline, and the answer checked against the shape with every secret

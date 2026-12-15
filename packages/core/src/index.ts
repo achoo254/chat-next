@@ -2,33 +2,6 @@ export * from "./entities/index.ts";
 export { detectEntities, type DetectedEntity, type DetectedEntityType, type ExistingEntity } from "./entities/detect-entities.ts";
 export * from "./ids/index.ts";
 export * from "./vifold/index.ts";
-export {
-	alignMetricPeriod,
-	convertMetricUnit,
-	isMetricHeading,
-	metricLabel,
-	metricNumbers,
-	parseMetricPeriod,
-	type MetricAlignPeriod,
-	type MetricDate,
-	type MetricNumber,
-	type MetricPeriod,
-	type MetricPeriodKind,
-} from "./metric-numbers/index.ts";
-export {
-	learnMetricTemplate,
-	metricTextNumbers,
-	readMetricTemplate,
-	MetricMarkError,
-	METRIC_TEMPLATE_MAX_FIELDS,
-	type MetricMark,
-	type MetricMarkProblem,
-	type MetricReadResult,
-	type MetricReadStatus,
-	type MetricReadValue,
-	type MetricTemplate,
-	type MetricTemplateField,
-} from "./metric-numbers/template.ts";
 export * from "./model/types.ts";
 export { EventBus, EventKeys, type BatchListener, type KeyListener } from "./events/bus.ts";
 export { createRemoteApi, classifyFailure, SessionEndedError, type FailureKind, type RemoteApi } from "./protocol/api.ts";

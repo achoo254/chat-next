@@ -1,6 +1,6 @@
 // The turn of the «Tình báo» bot's AI check that may read files: Read, Grep and Glob only, inside the allowed
 // folders, never a closed or sensitive folder or a secret file, under the PreToolUse guard of a Chat conversation's
-// read-only session; nothing to write, run or fetch; nobody to ask. A metric analysis's turn keeps `claude -p`.
+// read-only session; nothing to write, run or fetch; nobody to ask. A turn without files keeps `claude -p`.
 import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -125,8 +125,8 @@ describe("a turn that reads files", () => {
 		await expect(runFilesTurn({ ...turn, mcpUrl: "" }, files, reply([result]))).rejects.toEqual(new TurnFailed("mcp-off"));
 	});
 
-	test("a metric analysis's turn is unchanged: `claude -p` with no built-in tool", () => {
-		const args = analysisArgs("sonnet", "/tmp/mcp.json", ["chat_metrics_series"], 10);
+	test("a read-only turn without files is unchanged: `claude -p` with no built-in tool", () => {
+		const args = analysisArgs("sonnet", "/tmp/mcp.json", ["chat_search_messages"], 10);
 		expect(args[args.indexOf("--tools") + 1]).toBe("");
 		expect(args).not.toContain("--add-dir");
 	});

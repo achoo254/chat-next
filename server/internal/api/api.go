@@ -51,7 +51,6 @@ import (
 	"app.local/server/internal/linkpreview"
 	"app.local/server/internal/machineapi"
 	"app.local/server/internal/media"
-	"app.local/server/internal/metrics"
 	"app.local/server/internal/miniapp"
 	"app.local/server/internal/privacy"
 	"app.local/server/internal/push"
@@ -206,18 +205,9 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
-	metricsSvc, err := newMetrics(cfg, st, logger)
-	if err != nil {
-		return nil, err
-	}
-	if metricsSvc != nil {
-		chatSvc.SetMetricReads(metricsSvc)
-		metricsSvc.SetAlertNotifier(pushSvc)
-	}
 	chatSvc.SetCommitObserver(func() {
 		botUpdates.Kick()
 		pushSvc.Kick()
-		metricsSvc.Kick()
 	})
 	botAPI, err := botapi.New(botapi.Config{TenantID: cfg.TenantID, PublicOrigin: publicOrigin, AppScheme: cfg.AppURLScheme,
 		MiniAppKey: miniAppSigner.PublicKey()},
@@ -332,26 +322,10 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		Bots: botAdmin, BotUpdates: botUpdates, MiniApp: miniAppSigner, Push: pushSvc, Privacy: privacySvc, Feedback: feedback, Announcer: announcer, TakedownNotifier: takedowns, TenantID: cfg.TenantID,
 		TenantName: cfg.TenantDomain, Logger: logger, KeyProofs: keyProofs, MachineGrants: grants, Bridge: bridgeEngine, Replies: replies,
 		KB: kbSvc, KBMeaning: kbMeaning, KBTransfers: kbTransfers, KBOfficeOrigin: cfg.KBOfficeOrigin, KBShareOrigin: cfg.KBShareOrigin,
-		Metrics: metricsSvc,
 	}
 	rpcHandler, err := rpc.NewHandler(rpcDeps)
 	if err != nil {
 		return nil, err
-	}
-	// The AI analyses of metric boards: written by the owner's machine, kept as Knowledge documents and told
-	// in the Assistant's chat (ADR 0036).
-	var metricsAnalyzer machineapi.MetricsAnalyzer
-	if metricsSvc != nil {
-		var docs metrics.AnalysisDocs
-		if kbSvc != nil {
-			docs = kbSvc
-		}
-		var chatOut metrics.AnalysisChat
-		if assistantSvc != nil {
-			chatOut = assistantSvc
-		}
-		metricsSvc.SetAnalysisOutputs(docs, chatOut, logger.With("component", "metrics-analysis"))
-		metricsAnalyzer = metricsSvc
 	}
 	// Search by meaning runs on the owner's tunelo machine (ADR 0035); the web asks it beside the keyword search.
 	var kbSearches machineapi.KBSearches
@@ -366,7 +340,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	machines, err := machineapi.New(machineapi.Config{
 		TenantID: cfg.TenantID, TenantDomain: cfg.TenantDomain, Resource: publicOrigin + "/mcp", AdmitNewUser: routes.AdmitSignup,
 		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc, Inbox: chatSvc,
-		Metrics: metricsAnalyzer, KBSearches: kbSearches, IntelTriage: intelTriage,
+		KBSearches: kbSearches, IntelTriage: intelTriage,
 	},
 		st, idp, pushSvc, limiter, logger.With("component", "machineapi"))
 	if err != nil {
@@ -390,7 +364,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
-	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), kbSvc, archTelegram, metricsSvc, replies, logger)
+	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), kbSvc, archTelegram, replies, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -407,8 +381,8 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	for _, route := range hooks.Routes {
 		mux.Handle(route, hookSvc)
 	}
-	// Metric boards no longer take webhooks (ADR 0044): the URLs they gave
-	// out answer 410 Gone, so a sender learns to stop, instead of falling
+	// Metric boards no longer take webhooks (ADR 0044) and are gone (ADR
+	// 0049): the URLs they gave out answer 410 Gone, so a sender learns to stop, instead of falling
 	// through to the chat's hooks.
 	mux.HandleFunc(removedMetricWebhookRoute, removedMetricWebhook)
 	mux.Handle(botapi.Prefix, botAPI)
@@ -495,9 +469,6 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 			archJoiner.Run(joinCtx)
 		})
 	}
-	if metricsSvc != nil {
-		loops = append(loops, func(ctx context.Context) { metricsSvc.RunSources(ctx, chatSvc, logger.With("component", "metrics")) })
-	}
 	if intelBot != nil {
 		loops = append(loops, intelBot.Run, intelBot.RunDigests, intelBot.RunTriageSweeper)
 	}
@@ -546,7 +517,7 @@ func newWatcher(cfg config.Config, st *store.Store, chatSvc *chat.Service, hookS
 // CHAT_PUBLIC_URL + /mcp, the audience of the IdP access tokens it takes.
 // kbSvc (nil while KB_ENABLED is off) adds the knowledge base tools.
 func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Origins, limiter ratelimit.Limiter,
-	services *rpc.InProcess, kbSvc *kb.Service, archTelegram chatmcp.ArchTelegram, metricsSvc *metrics.Service, replies *replyassist.Service, logger *slog.Logger,
+	services *rpc.InProcess, kbSvc *kb.Service, archTelegram chatmcp.ArchTelegram, replies *replyassist.Service, logger *slog.Logger,
 ) (*chatmcp.Handler, error) {
 	names, err := brand.Load()
 	if err != nil {
@@ -556,7 +527,7 @@ func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Ori
 		Resource: cfg.PublicOrigin() + "/mcp", Issuer: cfg.OIDCIssuer, ResourceName: names.AppName + " MCP",
 		TenantID: cfg.TenantID, IdP: idp, Store: st, Services: services, Limiter: limiter,
 		AllowOrigin: origins.Allowed, SessionKey: cfg.SessionKey, Operators: cfg.OperatorUserIDs,
-		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, KB: kbSvc, ArchTelegram: archTelegram, Metrics: metricsSvc, Profiles: replies,
+		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, KB: kbSvc, ArchTelegram: archTelegram, Profiles: replies,
 		Logger: logger.With("component", "mcp"),
 	})
 }
@@ -607,24 +578,6 @@ func newPush(cfg config.Config, st *store.Store, chatSvc *chat.Service, hub *gat
 		TenantID: cfg.TenantID, AppName: names.PushSenderName, Sender: sender,
 		SessionIdleTimeout: store.SessionIdleTimeout, SessionMaxAge: store.SessionMaxAge,
 	}, logger.With("component", "push"))
-}
-
-// newMetrics sets up the metric boards when METRICS_ENABLED is set (nil
-// otherwise), open to the accounts of METRICS_OWNER_IDS only.
-func newMetrics(cfg config.Config, st *store.Store, logger *slog.Logger) (*metrics.Service, error) {
-	if !cfg.MetricsEnabled {
-		return nil, nil
-	}
-	svc, err := metrics.New(st.Pool(), metrics.Config{Owners: cfg.MetricsOwnerIDs})
-	if err != nil {
-		return nil, err
-	}
-	if len(cfg.MetricsOwnerIDs) == 0 {
-		logger.Warn("metric boards are on but METRICS_OWNER_IDS is empty: nobody can use them")
-	} else {
-		logger.Info("metric boards", "owners", len(cfg.MetricsOwnerIDs))
-	}
-	return svc, nil
 }
 
 // newKB sets up the knowledge base when KB_ENABLED is set (nil otherwise):

@@ -1,6 +1,6 @@
 # ADR 0036: Bảng số liệu (metric boards)
 
-Trạng thái: **đã chấp nhận** (03/12/2026). Thay một phần bởi [ADR 0044](./0044-intel-bot-and-lean-knowledge.md): từ 07/12/2026 bảng chỉ còn
+Trạng thái: **bị thay thế bởi [ADR 0049](./0049-remove-metric-boards.md)** (15/12/2026: module đã gỡ hẳn). Đã chấp nhận 03/12/2026. Thay một phần bởi [ADR 0044](./0044-intel-bot-and-lean-knowledge.md): từ 07/12/2026 bảng chỉ còn
 nguồn nhóm chat; các phần về nguồn tệp, webhook và nhập tay (phase 5, 6) dưới đây chỉ còn là lịch sử. Dựa trên [ADR 0028](./0028-ai-in-conversation.md) (AI chỉ chạy trên máy tunelo của người dùng),
 [ADR 0035](./0035-knowledge-base-in-chat.md) (Knowledge Base trong Chat) và [ADR 0016](./0016-account-deletion-at-idp.md) (xoá tài khoản ở IdP).
 Phase 1 chỉ có nền: schema, cờ bật, quản lý bảng; đọc số, giao diện và phân tích AI đến ở các phase sau.

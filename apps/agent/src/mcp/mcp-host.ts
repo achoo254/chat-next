@@ -561,7 +561,6 @@ export class McpHost {
 		if (!group || !this.enabled(group.name)) return failure(new Error(`The ${groupName} tools are off on this machine`));
 		const result = limitResult(this.clean(group, tool, await this.remote.call(group, tool, args)));
 		this.log(redactMessage(`mcp ${who}: ${groupName} ${tool} ${result.isError ? "failed" : "ok"}`));
-		this.readOnly.keep(ticket, result);
 		return result;
 	}
 

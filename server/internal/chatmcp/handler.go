@@ -20,7 +20,6 @@ import (
 
 	"app.local/server/internal/auth"
 	"app.local/server/internal/kb"
-	"app.local/server/internal/metrics"
 	"app.local/server/internal/ratelimit"
 	"app.local/server/internal/replyassist"
 	"app.local/server/internal/rpc"
@@ -67,9 +66,6 @@ type Config struct {
 	// scout (the Chat Bridge; nil while it is off: those tools answer
 	// no_telegram).
 	ArchTelegram ArchTelegram
-	// Metrics are the metric boards (nil while METRICS_ENABLED is off: no
-	// metrics_ tool); their read-only tools need chat:read.
-	Metrics *metrics.Service
 	// Profiles are the contact profiles (nil leaves get_contact_profiles
 	// unlisted); the tool needs chat:read.
 	Profiles *replyassist.Service

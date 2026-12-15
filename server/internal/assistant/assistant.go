@@ -408,14 +408,6 @@ func (s *Service) NotifyAccount(ctx context.Context, userID int64, text string) 
 	return err
 }
 
-// NotifyMetricsAnalysis sends the owner of a metric board the message of a
-// new AI analysis of it (written by package metrics) in the assistant's
-// chat, opened for them when they never pressed Start. A user who blocked
-// the assistant or deleted its chat gets nothing, which is not an error.
-func (s *Service) NotifyMetricsAnalysis(ctx context.Context, userID int64, text string) error {
-	return s.notice(ctx, userID, text, "metric analysis")
-}
-
 // NotifyStorageQuota tells userID, in the assistant's chat and their app's
 // language, that their file storage is full (full) or almost full: used of
 // quota bytes. A user who blocked the assistant gets nothing.

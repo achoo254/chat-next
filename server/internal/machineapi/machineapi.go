@@ -4,8 +4,7 @@
 // RegisterMachine (authenticated by an IdP access token of the owner, aud
 // the chat's MCP resource, scope machines:write), Heartbeat,
 // NotifyNeedsInput, UnregisterMachine, ListAlertsToTriage,
-// SubmitAlertTriage, PostOpsReport, SetChatInboxLevel,
-// ListMetricsAnalysisJobs, PostMetricsAnalysis, the search by meaning of kb_search.go,
+// SubmitAlertTriage, PostOpsReport, SetChatInboxLevel, the search by meaning of kb_search.go,
 // ClaimIntelTriage and PostIntelTriage (by the machine secret in
 // "Authorization: Bearer <secret>").
 //
@@ -73,9 +72,8 @@ const MachinesScope = "machines:write"
 
 // Limits and timings.
 const (
-	// maxRequestBytes fits a reply analysis (a 64 KiB result and its
-	// findings) and a metric board analysis (40,000 bytes of Markdown and
-	// 10 suggestions); nginx keeps every other path at 16 KiB.
+	// maxRequestBytes is the app's own cap on a call's body; nginx keeps
+	// every path at 16 KiB.
 	maxRequestBytes = 96 << 10
 	// notifyWindow: at most one push per machine in this time.
 	notifyWindow = 30 * time.Second
@@ -170,10 +168,6 @@ type Config struct {
 	// Inbox serves SetChatInboxLevel (inbox_level.go); nil answers it
 	// unimplemented and no machine is told to level chats.
 	Inbox InboxLeveler
-	// Metrics serves ListMetricsAnalysisJobs and PostMetricsAnalysis
-	// (metrics_analysis.go); nil (metric boards off) answers them
-	// failed_precondition metrics_disabled.
-	Metrics MetricsAnalyzer
 	// KBSearches serves WaitForKbWork, ClaimKbSearch, GetKbSearchPassages
 	// and PutKbSearchResult (search by meaning); nil while the knowledge
 	// base is off.

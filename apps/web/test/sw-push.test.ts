@@ -264,41 +264,9 @@ describe("machine pushes", () => {
 		expect(parseMachinePayload({ ...changed, tag: "machine-sshx:42-43" })).toBeNull();
 	});
 
-	it("shows a metric board's alert apart, one per board, with no number, that opens the board", async () => {
-		const alert = {
-			kind: "metric_alert",
-			title: "Chat",
-			body: "Bảng số liệu: một chỉ số biến động mạnh",
-			tag: "metric-alert:7",
-			silent: false,
-			ts: 1_800_000_000_000,
-		};
-		const sw = scope();
-		await sw.fire("push", pushOf(alert));
-		expect(sw.shown).toEqual([
-			{
-				title: "Chat",
-				options: {
-					body: alert.body,
-					tag: "metric-alert:7",
-					icon: NOTIFICATION_ICON,
-					silent: false,
-					renotify: true,
-					timestamp: alert.ts,
-					data: { chatId: 0, path: "/metrics/7" },
-				},
-			},
-		]);
-		expect(parseMachinePayload({ ...alert, tag: "metric-alert:x" })).toBeNull();
-		expect(parseMachinePayload({ ...alert, tag: "machine:7" })).toBeNull();
-		const closed = scope();
-		await closed.fire("notificationclick", clickOf({ chatId: 0, path: "/metrics/7" }));
-		expect(closed.opened).toEqual(["/metrics/7"]);
-		const open = new FakeWindow(`${ORIGIN}/c/1`, false, "visible");
-		const clicked = scope([open]);
-		await clicked.fire("notificationclick", clickOf({ chatId: 0, path: "/metrics/7" }));
-		expect(open.messages).toEqual([{ type: OPEN_PATH, path: "/metrics/7" }]);
-		expect(openPath({ type: OPEN_PATH, path: "/metrics/7/x" })).toBeNull();
+	it("no longer reads a metric board's alert push, nor opens a metric board page", () => {
+		expect(parseMachinePayload({ kind: "metric_alert", title: "Chat", body: "Bảng số liệu", tag: "metric-alert:7", ts: 1_800_000_000_000 })).toBeNull();
+		expect(openPath({ type: OPEN_PATH, path: "/metrics/7" })).toBeNull();
 	});
 
 	it("no longer reads a hot security news push, nor opens the old security news page", () => {

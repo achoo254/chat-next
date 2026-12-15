@@ -21,7 +21,6 @@
 // The service also renews the sign-in about once a day
 // (identity/session-renewal.ts): a tunnel that stays connected asks for no
 // token, and the IdP ends a grant unused for 30 days.
-import { listMetricsAnalysisJobs, postMetricsAnalysis } from "./metrics-analysis/metrics-machine-api.ts";
 import { claimIntelTriage, postIntelTriage } from "./intel-triage/intel-triage-machine-api.ts";
 import { startAlertTriage } from "./core/alert-triage.ts";
 import { startKbMeaningSearch } from "./kb/meaning-search.ts";
@@ -205,8 +204,6 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
 
   // The usage digests and plan usage warnings go into the operators' group with the machine secret.
   m.opsReports.setPoster((body) => postOpsReport(secret(), body));
-  // The owner's metric boards are analysed here when the server names this machine (ADR 0036).
-  m.metricsAnalysis?.setApi({ list: () => listMetricsAnalysisJobs(secret()), post: (a) => postMetricsAnalysis(secret(), a) });
   // The «Tình báo» bot's AI checks of the news this machine reads (ADR 0044).
   m.intelTriage?.setApi({ claim: () => claimIntelTriage(secret()), post: (jobId, outcome) => postIntelTriage(secret(), jobId, outcome) });
 
@@ -216,7 +213,6 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     stopTriage();
     stopKbSearch();
     m.opsReports.setPoster(undefined);
-    m.metricsAnalysis?.setApi(undefined);
     m.intelTriage?.setApi(undefined);
     m.setInboxTriage(false, undefined);
     m.trust.setRefresh(undefined);

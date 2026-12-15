@@ -16,7 +16,7 @@ import (
 )
 
 // «Nhờ AI đối chiếu» (ADR 0039, 0044). The server never runs the AI and
-// cannot push work to a machine, so, as for the metric board analyses, the
+// cannot push work to a machine, so the
 // press records a job and the owner's reader machine takes it when it next
 // asks (ClaimTriage, through the machine API), runs the check read-only and
 // posts the result (FinishTriage), which replaces the bot's status message.

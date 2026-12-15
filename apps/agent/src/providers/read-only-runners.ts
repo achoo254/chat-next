@@ -1,5 +1,5 @@
 // The AIs of this machine that can run one read-only turn for tunelo's own
-// work (a metric board analysis): no built-in tool, only tunelo's MCP with
+// work: no built-in tool, only tunelo's MCP with
 // a read-only ticket, a hard timeout, the answer as text. A turn that names
 // files (the «Tình báo» bot's AI check) also reads the allowed folders,
 // under the guard of claude/files-turn.ts. An AI is listed

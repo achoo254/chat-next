@@ -54,9 +54,6 @@ func (h *Handler) tools() []toolDef {
 	if h.cfg.KB != nil {
 		all = append(all, kbTools()...)
 	}
-	if h.cfg.Metrics != nil {
-		all = append(all, metricsTools()...)
-	}
 	if h.cfg.Profiles != nil {
 		all = append(all, profileTools()...)
 	}
@@ -78,9 +75,6 @@ func (h *Handler) newServer(c caller) *mcp.Server {
 	text := instructions
 	if h.cfg.KB != nil && slices.ContainsFunc(kbScopes, c.token.HasScope) {
 		text += "\n" + kbInstructions
-	}
-	if h.cfg.Metrics != nil {
-		text += "\n" + metricsInstructions
 	}
 	s := mcp.NewServer(&mcp.Implementation{Name: "chat", Title: h.cfg.ResourceName, Version: "1.0.0"}, &mcp.ServerOptions{
 		Instructions: text,

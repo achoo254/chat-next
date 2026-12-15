@@ -1,8 +1,8 @@
 // The «Tình báo» bot's AI checks (ADR 0039, 0044) on this machine: every
 // 30 s, while the machine is online, it asks the server for a job naming it
 // (the owner pressed «Nhờ AI đối chiếu» under a news item and this machine
-// reads that kind of news). A job runs as one read-only AI turn, the same
-// way as a metric board analysis (read-only/read-only-turn.ts), with
+// reads that kind of news). A job runs as one read-only AI turn
+// (read-only/read-only-turn.ts), with
 // tunelo's MCP limited to searching the owner's chats, and it may also read
 // files: Read, Grep and Glob in the folders the owner lets AI use, never a
 // closed or sensitive folder or a secret file, under the guard of a Chat

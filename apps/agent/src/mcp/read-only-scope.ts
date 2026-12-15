@@ -21,15 +21,6 @@ export const READ_ONLY_APP_TOOLS: Readonly<Partial<Record<GroupName, readonly st
 };
 
 /**
- * The tools of a metric board analysis's ticket (metrics-analysis/): the
- * chat's read-only metrics_* tools only, which answer numbers and names and
- * never a message or a file.
- */
-export const METRICS_READ_ONLY_TOOLS: Readonly<Partial<Record<GroupName, readonly string[]>>> = {
-	chat: ["metrics_boards", "metrics_series", "metrics_alerts", "metrics_suggestions"],
-};
-
-/**
  * The tools of the «Tình báo» bot's AI check (intel-triage/): the chat's
  * message search only, to see whether the owner's chats already mention
  * what a news item names. The item and the machine's dependency names come
@@ -39,23 +30,19 @@ export const INTEL_TRIAGE_READ_ONLY_TOOLS: Readonly<Partial<Record<GroupName, re
 	chat: ["search_messages"],
 };
 
-/** What a read-only ticket may call, and whether its results are kept for the run to check. */
+/** What a read-only ticket may call. */
 export interface ReadOnlyScope {
 	tools: Readonly<Partial<Record<GroupName, readonly string[]>>>;
 	maxCalls: number;
-	/** The text of each result the turn read is kept (ReadOnlyRuns.texts). */
-	keepResults: boolean;
 }
 
 /** Tool calls one ticket (one turn) may make. */
 export const READ_ONLY_MAX_CALLS = 8;
 
 /** The default scope: the app's read tools. */
-export const REPLY_SCOPE: ReadOnlyScope = { tools: READ_ONLY_APP_TOOLS, maxCalls: READ_ONLY_MAX_CALLS, keepResults: false };
-/** A metric board analysis's scope: its results are kept, as every number it writes is checked against them. */
-export const METRICS_SCOPE: ReadOnlyScope = { tools: METRICS_READ_ONLY_TOOLS, maxCalls: READ_ONLY_MAX_CALLS, keepResults: true };
+export const REPLY_SCOPE: ReadOnlyScope = { tools: READ_ONLY_APP_TOOLS, maxCalls: READ_ONLY_MAX_CALLS };
 /** An AI check of a news item's scope. */
-export const INTEL_TRIAGE_SCOPE: ReadOnlyScope = { tools: INTEL_TRIAGE_READ_ONLY_TOOLS, maxCalls: READ_ONLY_MAX_CALLS, keepResults: false };
+export const INTEL_TRIAGE_SCOPE: ReadOnlyScope = { tools: INTEL_TRIAGE_READ_ONLY_TOOLS, maxCalls: READ_ONLY_MAX_CALLS };
 /** Characters of one result an AI turn reads; the rest is cut with a note. */
 export const READ_ONLY_RESULT_MAX_CHARS = 16 * 1024;
 
@@ -91,30 +78,18 @@ export function limitResult(result: CallToolResult): CallToolResult {
 	return { ...result, content };
 }
 
-/** The live read-only tickets, what each may call, the tool calls each has made and, when kept, what they read. */
+/** The live read-only tickets, what each may call and the tool calls each has made. */
 export class ReadOnlyRuns {
-	private readonly runs = new Map<string, { calls: number; scope: ReadOnlyScope; texts: string[] }>();
+	private readonly runs = new Map<string, { calls: number; scope: ReadOnlyScope }>();
 
 	start(ticket: string, scope: ReadOnlyScope = REPLY_SCOPE): void {
-		this.runs.set(ticket, { calls: 0, scope, texts: [] });
+		this.runs.set(ticket, { calls: 0, scope });
 	}
 
 	/** Whether the ticket's run may call `tool` of `group` (false for no run). */
 	allows(ticket: string, group: string, tool: string): boolean {
 		const run = this.runs.get(ticket);
 		return run !== undefined && readOnlyAllows(group, tool, run.scope.tools);
-	}
-
-	/** Keeps the text a call of the run read, when its scope keeps results. */
-	keep(ticket: string, result: CallToolResult): void {
-		const run = this.runs.get(ticket);
-		if (!run?.scope.keepResults) return;
-		for (const item of result.content) if (item.type === "text") run.texts.push(item.text);
-	}
-
-	/** The texts the run's calls read (kept ones only). */
-	texts(ticket: string): readonly string[] {
-		return this.runs.get(ticket)?.texts ?? [];
 	}
 
 	/**

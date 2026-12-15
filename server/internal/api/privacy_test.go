@@ -125,12 +125,6 @@ func TestDataExport(t *testing.T) {
 	if err != nil || !state.Msg.GetAvailable() || state.Msg.GetExport() != nil || state.Msg.GetNextRequestAt() != 0 {
 		t.Fatalf("initial state: %v %v", state, err)
 	}
-	// A metric board of An with a webhook source whose secret never leaves the server.
-	if _, err := e.store.Pool().Exec(ctx, `
-		WITH b AS (INSERT INTO metrics.boards (owner_id, name) VALUES ($1, 'Sales board') RETURNING id)
-		INSERT INTO metrics.sources (board_id, kind, name, chat_id) SELECT id, 'chat', 'Reports', 1 FROM b`, an.userID); err != nil {
-		t.Fatal(err)
-	}
 	req, err := p.RequestDataExport(ctx, connect.NewRequest(&appv1.RequestDataExportRequest{}))
 	if err != nil {
 		t.Fatal(err)
@@ -166,7 +160,7 @@ func TestDataExport(t *testing.T) {
 	}
 	files := unzip(t, body)
 	for _, name := range []string{"README.txt", "index.html", "profile.json", "contacts.json", "blocked.json", "sessions.json",
-		"bots.json", "reply_assistant.json", "metrics.json", "chats.json", "messages/" + strconv.FormatInt(chatID, 10) + ".json", "chats/" + strconv.FormatInt(chatID, 10) + ".html"} {
+		"bots.json", "reply_assistant.json", "chats.json", "messages/" + strconv.FormatInt(chatID, 10) + ".json", "chats/" + strconv.FormatInt(chatID, 10) + ".html"} {
 		if _, ok := files[name]; !ok {
 			t.Errorf("missing %s", name)
 		}
@@ -183,14 +177,6 @@ func TestDataExport(t *testing.T) {
 	if err := json.Unmarshal(files["profile.json"], &profile); err != nil || profile.Username != "annguyen" || profile.Locale != "zh-CN" ||
 		profile.Advisor.Name != advisorName || profile.Advisor.LookID != "owl" || profile.Advisor.UserID != nil {
 		t.Fatalf("profile.json: %s %v", files["profile.json"], err)
-	}
-	var boards struct {
-		Boards  []map[string]json.RawMessage `json:"boards"`
-		Sources []map[string]json.RawMessage `json:"sources"`
-	}
-	if err := json.Unmarshal(files["metrics.json"], &boards); err != nil || len(boards.Boards) != 1 || len(boards.Sources) != 1 ||
-		string(boards.Boards[0]["name"]) != `"Sales board"` {
-		t.Fatalf("metrics.json: %s %v", files["metrics.json"], err)
 	}
 	messages := string(files["messages/"+strconv.FormatInt(chatID, 10)+".json"])
 	if !strings.Contains(messages, "xin chào") || strings.Contains(messages, "tin riêng của Bình") {
@@ -351,12 +337,6 @@ func TestAccountDeletedAtIdP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A metric board of An with a source, made while the feature was on.
-	if _, err := e.store.Pool().Exec(ctx, `
-		WITH b AS (INSERT INTO metrics.boards (owner_id, name) VALUES ($1, 'Revenue') RETURNING id)
-		INSERT INTO metrics.sources (board_id, kind, name, chat_id) SELECT id, 'chat', 'Reports', 1 FROM b`, an.userID); err != nil {
-		t.Fatal(err)
-	}
 	revokedBefore := len(e.idp.Revoked())
 	if status := e.deletedAtIdP(t, "acc_annguyen", nil); status != http.StatusAccepted {
 		t.Fatalf("event: %d", status)
@@ -382,11 +362,6 @@ func TestAccountDeletedAtIdP(t *testing.T) {
 		SELECT (SELECT count(*) FROM user_sessions WHERE user_id = $1), (SELECT count(*) FROM contacts WHERE contact_id = $1 OR owner_id = $1)`,
 		an.userID).Scan(&sessions, &contacts); err != nil || sessions != 0 || contacts != 0 {
 		t.Fatalf("sessions %d contacts %d %v", sessions, contacts, err)
-	}
-	var boards, sources int
-	if err := e.store.Pool().QueryRow(ctx, `SELECT (SELECT count(*) FROM metrics.boards WHERE owner_id = $1), (SELECT count(*) FROM metrics.sources)`,
-		an.userID).Scan(&boards, &sources); err != nil || boards != 0 || sources != 0 {
-		t.Fatalf("metric boards %d sources %d %v", boards, sources, err)
 	}
 
 	// The groups changed hands; the one nobody else was in is gone.

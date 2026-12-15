@@ -735,7 +735,6 @@ export const enScreens: ScreensCopy = {
 		reply: "Reply",
 		forward: "Forward",
 		saveToCloud: "Save to My Cloud",
-		teachMetricTemplate: "Teach a template from this message",
 		saveToKb: "Save to Knowledge",
 		savedToCloud: "Saved to My Cloud",
 		/** Copies only the part of the message's text selected with the mouse. */
