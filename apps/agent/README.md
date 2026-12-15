@@ -461,7 +461,19 @@ chối; không chắc: chờ chủ duyệt tay). Không có Claude hay khoá C�
 "<owner>/<repo>" }` trong `config.json` còn giữ lease phát hành: bản sao repo ở `<dữ liệu tunelo>/ai-kit/marketplace` (clone bằng
 `gh`, thiếu `gh` thì git qua https), chỉ ghi lại `plugins/<tên>/` của bản mới duyệt, gỡ plugin đã xoá bằng `git rm`, dựng lại
 `.claude-plugin/marketplace.json`, một commit mỗi lượt rồi push (bị từ chối thì lấy lại và thử một lần), sau đó `kb_kit_publish_done`.
-Không đặt `marketplace` thì máy không phát hành. Phiên AI có `kb_kit_list`, `kb_kit_get`, `kb_kit_propose` (không thẻ duyệt, trừ
+Không đặt `marketplace` thì máy không phát hành và không cài; `"publish": false` thì chỉ cài, không phát hành.
+Máy có `marketplace` cài plugin của chủ mỗi lượt: chưa có marketplace thì `claude plugin marketplace add`, có rồi thì `update` (tên
+marketplace lấy từ `claude plugin marketplace list --json`); plugin `global` cài và bật ở phạm vi người dùng; plugin `repo` cài nhưng
+tắt ở phạm vi người dùng, bật bằng `enabledPlugins` trong `.claude/settings.local.json` của từng thư mục dự án cùng repo (giữ mọi
+khoá khác, ghi qua tệp tạm; JSON hỏng hoặc git không bỏ qua tệp đó thì không ghi, báo lỗi; không đụng `settings.json`); bản khác
+marketplace thì `update`; plugin bị xoá trên máy chủ thì gỡ và bỏ khoá `enabledPlugins`. `requirements.txt` của plugin đổi nội dung
+thì chạy pip của venv skill dùng chung (`~/.claude/skills/.venv`), mã băm giữ ở `<dữ liệu tunelo>/ai-kit/install-state.json`.
+Plugin của marketplace khác không bao giờ bị đụng. `"replaceSkills": true` (mặc định tắt, chủ bật từng máy): plugin đã bật mà có
+skill trùng tên thư mục ở `~/.claude/skills/` hay `.claude/skills/` của dự án (thư mục git không theo dõi) thì chuyển thư mục cũ vào
+`<dữ liệu tunelo>/ai-kit/replaced/<ngày>/`, không xoá; bỏ qua thư mục của AgentKit, `synced`, `.venv` và liên kết. Mọi máy gửi
+`kb_kit_machine_report` khi danh sách đổi, không đổi thì mỗi giờ: plugin của chủ, marketplace và kết quả cập nhật, plugin bên thứ
+ba (tên, marketplace, phiên bản), số skill và phiên bản bộ AgentKit, phiên bản tunelo, mã lỗi gần nhất của kiểm, phát hành, cài;
+không có đường dẫn hay tên máy, người dùng. Phiên AI có `kb_kit_list`, `kb_kit_get`, `kb_kit_propose` (không thẻ duyệt, trừ
 phiên có tin nhắn của người khác) và `kb_kit_rollback` (luôn hỏi trên thiết bị).
 
 ## Đọc tin an ninh từ các nhóm (máy kéo tin, 3.83.0)

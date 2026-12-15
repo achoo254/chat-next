@@ -127,9 +127,18 @@ async function putRule(call: KbMemoryCall, machine: string, name: string, change
 	}
 }
 
-/** The hashes AgentKit's installs recorded for the files of `rulesDir`, by file name. */
-export function installerHashes(home: string, rulesDir: string): Map<string, Set<string>> {
-	const out = new Map<string, Set<string>>();
+/** One AgentKit install (ADR 0047): its runtime and kit, and the hash of every file it wrote, by the file's absolute path. */
+export interface AgentKitInstall {
+	runtime: string;
+	kit: string;
+	/** The kit's version from its install manifest; "" when it says none. */
+	version: string;
+	hashes: Record<string, string>;
+}
+
+/** The AgentKit installs of this machine, read from `<home>/.agentkit/adapters/<runtime>/<kit>/.agentkit/`; unreadable ones left out. */
+export function agentKitInstalls(home: string): AgentKitInstall[] {
+	const out: AgentKitInstall[] = [];
 	const adapters = join(home, ".agentkit", "adapters");
 	let runtimes: string[];
 	try {
@@ -145,18 +154,37 @@ export function installerHashes(home: string, rulesDir: string): Map<string, Set
 			continue;
 		}
 		for (const kit of kits) {
+			const meta = join(adapters, runtime, kit, ".agentkit");
 			let manifest: unknown;
 			try {
-				manifest = JSON.parse(readFileSync(join(adapters, runtime, kit, ".agentkit", "native-skill-hashes.json"), "utf8"));
+				manifest = JSON.parse(readFileSync(join(meta, "native-skill-hashes.json"), "utf8"));
 			} catch {
 				continue;
 			}
 			if (!isRecord(manifest)) continue;
-			for (const [path, hash] of Object.entries(manifest)) {
-				if (typeof hash !== "string" || !samePath(dirname(path), rulesDir)) continue;
-				const name = path.split(/[\\/]/).pop() ?? "";
-				out.set(name, (out.get(name) ?? new Set()).add(hash.toLowerCase()));
+			const hashes: Record<string, string> = {};
+			for (const [path, hash] of Object.entries(manifest)) if (typeof hash === "string") hashes[path] = hash;
+			let version = "";
+			try {
+				const install: unknown = JSON.parse(readFileSync(join(meta, "install-manifest.json"), "utf8"));
+				if (isRecord(install) && typeof install.kit_version === "string") version = install.kit_version;
+			} catch {
+				// An install without its manifest still names its files.
 			}
+			out.push({ runtime, kit, version, hashes });
+		}
+	}
+	return out;
+}
+
+/** The hashes AgentKit's installs recorded for the files of `rulesDir`, by file name. */
+export function installerHashes(home: string, rulesDir: string): Map<string, Set<string>> {
+	const out = new Map<string, Set<string>>();
+	for (const install of agentKitInstalls(home)) {
+		for (const [path, hash] of Object.entries(install.hashes)) {
+			if (!samePath(dirname(path), rulesDir)) continue;
+			const name = path.split(/[\\/]/).pop() ?? "";
+			out.set(name, (out.get(name) ?? new Set()).add(hash.toLowerCase()));
 		}
 	}
 	return out;

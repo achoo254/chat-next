@@ -746,7 +746,7 @@ export class Machine {
       // The AI kit (ADR 0050): proposals checked by this machine and Jev; approved plugins pushed by the machine naming the marketplace.
       aiKit: new AiKit({
         enabled: () => servedGroups(this.config.get()).includes("kb"),
-        marketplace: () => aiKitOf(this.config.get()).marketplace,
+        settings: () => aiKitOf(this.config.get()),
         machine: () => machineNameOf(memorySyncOf(this.config.get()).machine),
         call: kbCall,
         dataDir,
@@ -758,6 +758,9 @@ export class Machine {
           return ask ? { ask } : undefined;
         },
         jevKey: () => this.advisorKeys.key(),
+        claudeHome: defaultClaudeHome(),
+        home: homedir(),
+        version: AGENT_VERSION,
         log: this.log,
       }),
       log: this.log,

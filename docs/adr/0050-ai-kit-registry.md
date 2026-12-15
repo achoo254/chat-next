@@ -58,6 +58,17 @@ nhất, có phiên bản, cho cả những thứ đó.
 - Kiểm đề xuất và phát hành chạy cuối lượt 10 phút của đồng bộ trí nhớ (`apps/agent/src/ai-kit/`), cần nhóm `kb` và đăng nhập Chat.
   `claude plugin eval` không chạy trong bộ kiểm tự động vì nó chạy code của đề xuất trên máy; báo cáo ghi bỏ qua.
 - Máy phát hành là máy có `aiKit.marketplace` (`owner/name`) trong `config.json` của tunelo; tên repo không ghi trong repo này.
+  `aiKit.publish: false` để máy chỉ cài, không phát hành (không đặt: vẫn phát hành như nghĩa ban đầu của khoá).
+- Máy có `aiKit.marketplace` cài plugin của chủ mỗi lượt (`ai-kit-install.ts`): marketplace thêm hoặc cập nhật bằng
+  `claude plugin marketplace`, tên lấy từ `marketplace list --json`; plugin `global` cài và bật ở phạm vi người dùng; plugin `repo` cài,
+  tắt ở phạm vi người dùng và bật bằng `enabledPlugins` trong `.claude/settings.local.json` của thư mục dự án cùng repo (chỉ khi git
+  bỏ qua tệp đó; JSON hỏng thì không ghi). Plugin xoá trên máy chủ: gỡ và bỏ khoá. `requirements.txt` đổi: pip của venv skill dùng
+  chung. Không đụng plugin hay marketplace khác.
+- Thay skill cũ chỉ khi chủ bật `aiKit.replaceSkills: true` cho máy: thư mục skill trùng tên chuyển vào
+  `<dữ liệu tunelo>/ai-kit/replaced/<ngày>/` sau khi plugin đã bật, không xoá, bỏ qua thư mục AgentKit, `synced`, `.venv`, liên kết và
+  thư mục repo đang theo dõi.
+- Mọi máy gửi `kb_kit_machine_report` khi danh sách đổi, không đổi thì mỗi giờ: tên, phiên bản và mã lỗi (kiểm, phát hành, cài),
+  không đường dẫn hay tên máy, người dùng; dưới 64 KiB (cắt danh sách).
 - `kb_kit_propose` không cần thẻ duyệt (giống `kb_remember`, trừ phiên đã có tin nhắn của người khác); `kb_kit_rollback` luôn hỏi.
 
 ## Hệ quả

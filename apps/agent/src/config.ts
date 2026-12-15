@@ -137,18 +137,36 @@ export type MemorySyncConfig = {
 /** Read as untrusted (the file can be edited by hand). */
 export type AiKitConfig = {
   /**
-   * The GitHub repository ("owner/name") this machine pushes the approved
-   * plugin versions into, with its own gh/git sign-in. Unset: the machine
-   * checks proposals but never publishes.
+   * The owner's marketplace repository on GitHub ("owner/name"). Set: the
+   * machine installs the owner's plugins from it each round and, unless
+   * `publish` is false, also pushes the approved plugin versions into it with
+   * its own gh/git sign-in. Unset: the machine checks proposals and reports
+   * what it runs, nothing more.
    */
   marketplace?: string;
+  /** false: install from the marketplace without publishing into it; unset is true (the key's first meaning). */
+  publish?: boolean;
+  /**
+   * true: once a plugin is installed and enabled, an older skill folder of the
+   * same name is moved aside (never deleted) under tunelo's data. Unset is off:
+   * the owner turns it on per machine.
+   */
+  replaceSkills?: boolean;
 };
 
+export interface AiKitSettings {
+  marketplace: string | undefined;
+  /** The machine publishes into the marketplace (only with one). */
+  publish: boolean;
+  replaceSkills: boolean;
+}
+
 /** The AI kit's settings: the marketplace repository when it is a string at all (ai-kit-publish.ts checks its shape). */
-export function aiKitOf(config: Pick<AgentConfig, "aiKit">): { marketplace: string | undefined } {
+export function aiKitOf(config: Pick<AgentConfig, "aiKit">): AiKitSettings {
   const raw: unknown = config.aiKit;
   const c = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
-  return { marketplace: typeof c.marketplace === "string" && c.marketplace.trim() !== "" ? c.marketplace.trim() : undefined };
+  const marketplace = typeof c.marketplace === "string" && c.marketplace.trim() !== "" ? c.marketplace.trim() : undefined;
+  return { marketplace, publish: marketplace !== undefined && c.publish !== false, replaceSkills: c.replaceSkills === true };
 }
 
 /** The memory sync's settings as the service reads them. */

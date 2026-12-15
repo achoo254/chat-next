@@ -82,7 +82,8 @@ function cwdOfClaudeProject(projectDir: string): string | undefined {
 	return undefined;
 }
 
-export async function claudeProjects(claudeHome: string, home: string, git: GitRemote): Promise<ClaudeProject[]> {
+/** Each Claude project of `claudeHome` with the working folder its transcripts record and that folder's repository ("" for home). */
+async function projectsWithCwd(claudeHome: string, home: string, git: GitRemote): Promise<{ dir: string; cwd: string; repo: string }[]> {
 	const root = join(claudeHome, "projects");
 	let keys: string[];
 	try {
@@ -90,12 +91,32 @@ export async function claudeProjects(claudeHome: string, home: string, git: GitR
 	} catch {
 		return [];
 	}
-	const out: ClaudeProject[] = [];
+	const out: { dir: string; cwd: string; repo: string }[] = [];
 	for (const key of keys) {
 		const dir = join(root, key);
 		const cwd = cwdOfClaudeProject(dir);
 		const repo = cwd === undefined ? undefined : await repoOfDir(cwd, home, git);
-		if (repo !== undefined) out.push({ dir, memoryDir: join(dir, "memory"), target: repo === "" ? { kind: "global" } : { kind: "repo", repo } });
+		if (cwd !== undefined && repo !== undefined) out.push({ dir, cwd, repo });
+	}
+	return out;
+}
+
+export async function claudeProjects(claudeHome: string, home: string, git: GitRemote): Promise<ClaudeProject[]> {
+	return (await projectsWithCwd(claudeHome, home, git)).map(({ dir, repo }) => ({ dir, memoryDir: join(dir, "memory"), target: repo === "" ? { kind: "global" } : { kind: "repo", repo } }));
+}
+
+/** A repository's working folder on this machine, as Claude Code ran in it. */
+export interface RepoFolder {
+	dir: string;
+	/** host/owner/name, lower case. */
+	repo: string;
+}
+
+/** The working folders of repositories Claude Code ran in on this machine (the home folder left out), each once. */
+export async function claudeRepoFolders(claudeHome: string, home: string, git: GitRemote): Promise<RepoFolder[]> {
+	const out: RepoFolder[] = [];
+	for (const p of await projectsWithCwd(claudeHome, home, git)) {
+		if (p.repo !== "" && !out.some((f) => samePath(f.dir, p.cwd))) out.push({ dir: p.cwd, repo: p.repo });
 	}
 	return out;
 }

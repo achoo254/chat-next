@@ -2,7 +2,7 @@
  * The AI kit's machine calls to the Knowledge Base on Chat (ADR 0050), made
  * by the service itself with the machine's sign-in (never through a
  * session): the proposals to check and their outcome, a version's files, and
- * the publish lease. Also the plugin files as the tools carry them, and
+ * the publish lease, the plugins to install and the machine's report. Also the plugin files as the tools carry them, and
  * writing them into a folder: a path that would leave the folder is refused.
  */
 import { createHash } from "node:crypto";
@@ -13,7 +13,7 @@ import { isInside } from "../accounts/paths.ts";
 import { CallFailed, valueOf } from "../memory-sync/kb-memory-client.ts";
 
 /** The kit tools the service calls, by tunelo's names (Chat serves them as kb_*). */
-export type KitTool = "kit_review_queue" | "kit_review_put" | "kit_publish_claim" | "kit_publish_done" | "kit_get";
+export type KitTool = "kit_review_queue" | "kit_review_put" | "kit_publish_claim" | "kit_publish_done" | "kit_get" | "kit_list" | "kit_machine_report";
 export type KitCall = (tool: KitTool, args: Record<string, unknown>) => Promise<CallToolResult>;
 
 /** A plugin's name as the server takes it: also the one folder name it gets in the marketplace. */
@@ -158,6 +158,33 @@ export async function publishClaim(call: KitCall, machine: string): Promise<KitC
 export async function publishDone(call: KitCall, machine: string, commit: string, versions: readonly { name: string; version: string }[]): Promise<void> {
 	const op_id = kitOpId("publish", { commit, versions });
 	valueOf("kit_publish_done", await call("kit_publish_done", { machine, commit, versions, op_id }));
+}
+
+/** One of the owner's plugins as kb_kit_list gives it. */
+export interface KitListed {
+	name: string;
+	scope: "global" | "repo";
+	/** For scope repo: host/owner/name, lower case; "" otherwise. */
+	repo: string;
+	deleted: boolean;
+}
+
+/** Every plugin of the owner, deleted ones included; one of an unknown name or scope is left out. */
+export async function kitList(call: KitCall): Promise<KitListed[]> {
+	const value = valueOf("kit_list", await call("kit_list", {}));
+	if (!isRecord(value) || !Array.isArray(value.plugins)) throw new CallFailed("kit_list: not a list");
+	return value.plugins.flatMap((p): KitListed[] => {
+		if (!isRecord(p) || typeof p.name !== "string" || !PLUGIN_NAME.test(p.name)) return [];
+		if (p.scope !== "global" && p.scope !== "repo") return [];
+		const repo = p.scope === "repo" ? str(p.repo).toLowerCase() : "";
+		if (p.scope === "repo" && repo === "") return [];
+		return [{ name: p.name, scope: p.scope, repo, deleted: p.deleted === true }];
+	});
+}
+
+/** Replaces this machine's last report of what it runs. */
+export async function machineReport(call: KitCall, machine: string, report: Record<string, unknown>): Promise<void> {
+	valueOf("kit_machine_report", await call("kit_machine_report", { machine, report }));
 }
 
 /** A file path of a plugin as parts, or undefined when it would leave the plugin's folder (absolute, `..`, a drive, a backslash). */
