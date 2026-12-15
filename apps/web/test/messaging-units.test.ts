@@ -54,16 +54,14 @@ describe("format", () => {
 		expect(dayLabel(at(2025, 11, 31), NOW, "zh-CN", zhCN)).toBe("2025年12月31日 星期三");
 	});
 
-	it("maps chats to folders; channels only show under All and, when unread, Unread", () => {
+	it("maps chats to folders; channels only show under All", () => {
 		const bot = { id: 1, username: "b", name: "Bot", bio: "", isBot: true, isSelf: false, isBlocked: false };
 		expect(chatKind(null, bot, false)).toBe("bot");
-		expect(inFolder("bot", "bot", false)).toBe(true);
-		expect(inFolder("bot", "private", false)).toBe(false);
-		expect(inFolder("forum", "group", false)).toBe(true);
-		expect(inFolder("channel", "group", true)).toBe(false);
-		expect(inFolder("channel", "all", false)).toBe(true);
-		expect(inFolder("channel", "unread", true)).toBe(true);
-		expect(inFolder("private", "unread", false)).toBe(false);
+		expect(inFolder("bot", "bot")).toBe(true);
+		expect(inFolder("bot", "private")).toBe(false);
+		expect(inFolder("forum", "group")).toBe(true);
+		expect(inFolder("channel", "group")).toBe(false);
+		expect(inFolder("channel", "all")).toBe(true);
 	});
 
 	it("says presence the way Zalo users know it", () => {

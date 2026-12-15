@@ -230,7 +230,7 @@ export class ChatStore {
 	private order: readonly number[] = [];
 	private entries: readonly ListEntry[] = [];
 	private readonly entryById = new Map<number, ListEntry>();
-	private folderUnread: Readonly<Record<Folder, number>> = { all: 0, private: 0, group: 0, bot: 0, unread: 0, reply: 0 };
+	private folderUnread: Readonly<Record<Folder, number>> = { all: 0, private: 0, group: 0, bot: 0 };
 	private appUnread: ReadonlyMap<string, number> = withKnownApps(new Map());
 	private settings: NotificationSettings = DEFAULT_NOTIFICATION_SETTINGS;
 	private totals: UnreadTotals = { messages: 0, chats: 0 };
@@ -649,7 +649,7 @@ export class ChatStore {
 		const now = Math.floor(Date.now() / 1000);
 		let nextMuteEnd = 0;
 		const entries: ListEntry[] = [];
-		const counts: Record<Folder, number> = { all: 0, private: 0, group: 0, bot: 0, unread: 0, reply: 0 };
+		const counts: Record<Folder, number> = { all: 0, private: 0, group: 0, bot: 0 };
 		const appCounts = new Map<string, number>();
 		const changed: number[] = [];
 		const seen = new Set<number>();
@@ -692,8 +692,7 @@ export class ChatStore {
 			entries.push(entry);
 			if (entry.app !== "" && !appCounts.has(entry.app)) appCounts.set(entry.app, 0);
 			if (!entry.unread || (muted && !this.settings.badgeMuted)) continue;
-			// "Cần trả lời" counts the chats that need an answer now; "later" ones are listed, not counted.
-			for (const folder of FOLDERS) if (folder === "reply" ? entry.inbox === "now" : inFolder(entry.kind, folder, true)) counts[folder]++;
+			for (const folder of FOLDERS) if (inFolder(entry.kind, folder)) counts[folder]++;
 			if (entry.app !== "") appCounts.set(entry.app, (appCounts.get(entry.app) ?? 0) + 1);
 		}
 		for (const chatId of [...this.entryById.keys()]) {

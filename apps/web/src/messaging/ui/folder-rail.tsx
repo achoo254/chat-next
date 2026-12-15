@@ -1,13 +1,13 @@
-// The account menu, then the built-in folders (R1): Tất cả, Cá nhân, Nhóm,
-// Bot filtered on the client by chat kind, and Chưa đọc by read state, with
+// The account menu, then the built-in folders (R1): Tất cả, Cá nhân, Nhóm and
+// Bot, filtered on the client by chat kind, with
 // AI Agent (chats with the AI on the user's machines, its badge counting the
 // sessions that need the user) beside them; then Danh bạ, the app switcher
 // and Cài đặt. Wide screens show the labelled rail, the same one on Settings and
 // the admin pages so the frame does not change under the user; narrow screens
 // the top bar (top-bar.tsx) with the folders as a tab row inside the list
 // (mockups/chat.html#app, #contacts, #narrow). Badges count
-// chats with unread messages, muted chats left out (Cần trả lời counts the chats that need an answer now). ⌘/Ctrl+1…6 pick a folder.
-// Each app chats are synced with (Chat Bridge) has a folder after Chưa đọc, with its
+// chats with unread messages, muted chats left out. ⌘/Ctrl+1…4 pick a folder.
+// Each app chats are synced with (Chat Bridge) has a folder after Bot, with its
 // logo, holding that app's chats; Telegram and Zalo are always there, empty or not,
 // and the shortcuts keep their positions.
 import { lazy, Suspense, useEffect, useRef } from "react";
@@ -27,7 +27,7 @@ import { useAgentNeeds } from "../../machines/agent-needs.ts";
 /** Knowledge's entry loads after the first screen (kb-nav-entry.tsx). */
 const KbNavEntry = lazy(() => import("../../kb/kb-nav-entry.tsx"));
 
-const FOLDER_ICONS: Record<Folder, IconName> = { all: "message", private: "user", group: "users", bot: "robot", unread: "message-dot", reply: "reply" };
+const FOLDER_ICONS: Record<Folder, IconName> = { all: "message", private: "user", group: "users", bot: "robot" };
 
 interface FolderProps {
 	folder: Folder;
@@ -71,8 +71,8 @@ export function FolderRail({ self, folder, settings = false, machines = false, k
 				>
 					<Icon name={FOLDER_ICONS[item]} />
 					{copy.folders[item]}
-					{item !== "unread" && counts[item] > 0 && (
-						<span className="badge" aria-label={item === "reply" ? copy.folders.replyNow(counts[item]) : copy.folders.unreadChats(counts[item])}>
+					{counts[item] > 0 && (
+						<span className="badge" aria-label={copy.folders.unreadChats(counts[item])}>
 							{countLabel(counts[item])}
 						</span>
 					)}

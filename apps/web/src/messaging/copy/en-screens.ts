@@ -428,7 +428,7 @@ export const enScreens: ScreensCopy = {
 		search: "Search",
 		or: "or",
 		upDown: "Chat above / below in the list",
-		folders: "Filters All, Personal, Groups, Bots, Unread, Needs reply",
+		folders: "Filters All, Personal, Groups, Bots",
 		list: "Keyboard shortcuts",
 		compactWindow: "Open or close the compact always-on-top window",
 		compactPin: "Pin or unpin the chat in the compact window",

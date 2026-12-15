@@ -21,15 +21,6 @@ const OVERSCAN_PX = 320;
 
 const SearchResults = lazy(() => import("./search-results.tsx"));
 
-/** The folders that keep a chat read (or answered) there until the folder changes. */
-const KEEPING: ReadonlySet<Folder> = new Set<Folder>(["unread", "reply"]);
-
-/** Chats kept in the "Chưa đọc" or "Cần trả lời" filter after they were read, until the filter changes. */
-interface Kept {
-	readonly folder: Folder;
-	readonly ids: ReadonlySet<number>;
-}
-
 interface ChatListProps {
 	folder: Folder;
 	/** The app folder picked (Chat Bridge), or null when a built-in folder is. */
@@ -158,8 +149,6 @@ function Dialogs({ folder, app, onFolder, currentChatId, onVisibleChats }: Dialo
 		const list = scroller.current?.closest(".list");
 		return () => list?.classList.remove("scrolled");
 	}, []);
-	const [kept, setKept] = useState<Kept>({ folder, ids: new Set() });
-	if (kept.folder !== folder) setKept({ folder, ids: new Set() });
 	// Forums whose topics are loaded show a second line (the topics), so their rows are taller.
 	const twoLine = useBackendValue((backend) =>
 		entries
@@ -174,21 +163,13 @@ function Dialogs({ folder, app, onFolder, currentChatId, onVisibleChats }: Dialo
 		const offsets: number[] = [];
 		let total = 0;
 		for (const entry of entries) {
-			// A chat read (or answered) here stays in "Chưa đọc" or "Cần trả lời" until the folder changes.
-			const keep = (kept.folder === folder && kept.ids.has(entry.chatId)) || (KEEPING.has(folder) && entry.chatId === currentChatId);
-			const unread = entry.unread || keep;
-			if (!(inFolder(entry.kind, folder, unread, entry.inbox) || (folder === "reply" && keep)) || (app !== null && entry.app !== app)) continue;
+			if (!inFolder(entry.kind, folder) || (app !== null && entry.app !== app)) continue;
 			ids.push(entry.chatId);
 			offsets.push(total);
 			total += tall.has(entry.chatId) ? TWO_LINE_ROW_HEIGHT : ROW_HEIGHT;
 		}
 		return { ids, offsets, total };
-	}, [entries, folder, app, kept, currentChatId, twoLine]);
-
-	// Remember what the "Chưa đọc" filter showed, so reading a chat does not drop it.
-	if (KEEPING.has(folder) && kept.folder === folder && rows.ids.some((id) => !kept.ids.has(id))) {
-		setKept({ folder, ids: new Set([...kept.ids, ...rows.ids]) });
-	}
+	}, [entries, folder, app, twoLine]);
 
 	// Alt+↑/↓: the chat above or below the open one in this list.
 	useEffect(() => {
@@ -234,7 +215,7 @@ function Dialogs({ folder, app, onFolder, currentChatId, onVisibleChats }: Dialo
 		return (
 			<div className="empty">
 				<Icon name="checks" />
-				<strong>{folder === "unread" ? copy.folders.emptyTitleUnread : folder === "reply" ? copy.folders.emptyTitleReply : copy.folders.emptyTitle}</strong>
+				<strong>{copy.folders.emptyTitle}</strong>
 				<span>{copy.folders.emptyBody[folder]}</span>
 				{(folder !== "all" || app !== null) && (
 					<button type="button" className="btn btn-sm" onClick={() => onFolder("all")}>

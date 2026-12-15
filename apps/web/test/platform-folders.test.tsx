@@ -36,7 +36,7 @@ describe("platform folders", () => {
 			.getAllByRole("button")
 			.map((button) => button.textContent ?? "");
 		const telegram = labels.findIndex((text) => text.startsWith("Telegram"));
-		expect(telegram).toBeGreaterThan(labels.findIndex((text) => text.startsWith("Chưa đọc")));
+		expect(telegram).toBeGreaterThan(labels.findIndex((text) => text.startsWith("Bot")));
 
 		await userEvent.click(within(rail).getByRole("button", { name: /^Telegram/ }));
 		expect(await screen.findByText("tin hai chiều", {}, LONG)).toBeTruthy();
@@ -96,7 +96,7 @@ describe("platform folders", () => {
 			.map((button) => button.textContent ?? "");
 		const telegram = labels.findIndex((text) => text.startsWith("Telegram"));
 		const zalo = labels.findIndex((text) => text.startsWith("Zalo"));
-		expect(telegram).toBeGreaterThan(labels.findIndex((text) => text.startsWith("Chưa đọc")));
+		expect(telegram).toBeGreaterThan(labels.findIndex((text) => text.startsWith("Bot")));
 		expect(zalo).toBe(telegram + 1);
 		// Each carries its logo (drawn, hidden from the reader) and no unread badge.
 		for (const name of [/^Telegram/, /^Zalo/]) {

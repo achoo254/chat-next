@@ -428,7 +428,7 @@ export const zhCNScreens: ScreensCopy = {
 		search: "搜索",
 		or: "或",
 		upDown: "列表中的上一个 / 下一个聊天",
-		folders: "筛选：全部、个人、群组、机器人、未读、待回复",
+		folders: "筛选：全部、个人、群组、机器人",
 		list: "键盘快捷键",
 		compactWindow: "打开或关闭置顶小窗口",
 		compactPin: "在小窗口中固定或取消固定聊天",

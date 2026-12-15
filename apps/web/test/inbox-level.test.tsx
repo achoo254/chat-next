@@ -1,12 +1,8 @@
-// "Cần trả lời": the folder right after Chưa đọc that lists the chats the
-// user's machine levelled as needing an answer (now or later), counts the
-// ones that need it now, and labels their rows; reading a chat drops the
-// label.
+// The level the user's machine gave a chat (Dialog.inboxLevel) labels its row:
+// Cần trả lời, Để sau or Thông báo; reading the chat drops the label.
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { ChatType, InboxLevel } from "@achoo254/chat-proto/chats";
-import { inFolder } from "../src/messaging/data/format.ts";
 import { ChatFixture } from "./support/fake-chat.ts";
 import { renderMessaging } from "./support/render-messaging.tsx";
 
@@ -14,18 +10,8 @@ const LONG = { timeout: 8000 };
 
 afterEach(cleanup);
 
-describe("the reply folder filter", () => {
-	it("holds the chats that wait for an answer now or later, whatever their kind", () => {
-		expect(inFolder("group", "reply", true, "now")).toBe(true);
-		expect(inFolder("private", "reply", true, "later")).toBe(true);
-		expect(inFolder("private", "reply", true, "info")).toBe(false);
-		expect(inFolder("private", "reply", true, "none")).toBe(false);
-		expect(inFolder("private", "reply", true)).toBe(false);
-	});
-});
-
-describe("the reply folder", () => {
-	it("comes after Chưa đọc, counts the chats that need an answer now and labels the rows", async () => {
+describe("the inbox level label", () => {
+	it("labels the rows by the level the machine gave", async () => {
 		const fixture = new ChatFixture();
 		const lan = fixture.addUser("Lan");
 		const minh = fixture.addUser("Minh");
@@ -41,26 +27,12 @@ describe("the reply folder", () => {
 		fixture.setInboxLevel(notice, InboxLevel.INFO);
 		renderMessaging(fixture, "/");
 
-		const rail = await screen.findByRole("navigation", { name: "Thư mục chat" }, LONG);
-		const reply = await within(rail).findByRole("button", { name: /^Cần trả lời/ }, LONG);
-		const labels = within(rail)
-			.getAllByRole("button")
-			.map((button) => button.textContent ?? "");
-		expect(labels.findIndex((text) => text.startsWith("Cần trả lời"))).toBe(labels.findIndex((text) => text.startsWith("Chưa đọc")) + 1);
-		// Only the chat that needs an answer now is counted.
-		expect(await within(reply).findByLabelText("1 chat cần trả lời ngay", {}, LONG)).toBeTruthy();
-
 		const urgentRow = (await screen.findByText("tin gấp", {}, LONG)).closest("a") as HTMLElement;
 		expect(within(urgentRow).getByText("Cần trả lời")).toBeTruthy();
 		const laterRow = screen.getByText("tin để sau").closest("a") as HTMLElement;
 		expect(within(laterRow).getByText("Để sau")).toBeTruthy();
 		const noticeRow = screen.getByText("tin thông báo").closest("a") as HTMLElement;
 		expect(within(noticeRow).getByText("Thông báo")).toBeTruthy();
-
-		await userEvent.click(reply);
-		expect(await screen.findByText("tin gấp", {}, LONG)).toBeTruthy();
-		expect(screen.getByText("tin để sau")).toBeTruthy();
-		expect(screen.queryByText("tin thông báo")).toBeNull();
 	});
 
 	it("drops the label once the level goes away", async () => {

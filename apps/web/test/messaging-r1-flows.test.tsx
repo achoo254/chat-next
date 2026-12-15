@@ -402,7 +402,7 @@ describe("chat list row menu", () => {
 		await waitFor(() => expect(within(slot).queryByRole("img", { name: "Đã tắt thông báo" })).toBeNull(), LONG);
 	});
 
-	it("marks a read chat unread on this device and keeps it in the Unread filter after reading", async () => {
+	it("marks a read chat unread on this device", async () => {
 		const demo = seedDemo();
 		renderMessaging(demo.fixture);
 		const list = await screen.findByRole("list", { name: "Danh sách chat" }, LONG);
@@ -413,22 +413,10 @@ describe("chat list row menu", () => {
 		const menu = await screen.findByRole("menu", { name: "Thao tác với chat Deploy Bot" }, LONG);
 		await userEvent.click(within(menu).getByRole("menuitem", { name: "Đánh dấu chưa đọc" }));
 		expect(await within(slot).findByRole("img", { name: "Đánh dấu chưa đọc" }, LONG)).toBeTruthy();
-
-		const rail = screen.getByRole("navigation", { name: "Thư mục chat" });
-		await userEvent.click(within(rail).getByRole("button", { name: /^Chưa đọc/ }));
-		await waitFor(() => expect(within(chatListOf()).queryByText("Thông báo hoandat")).toBeNull(), LONG);
-		expect(within(chatListOf()).getByText("Deploy Bot")).toBeTruthy();
-		// Opening it clears the mark; the row stays until the filter changes, so the list does not jump.
+		// Opening it clears the mark.
 		await userEvent.click(within(chatListOf()).getByText("Deploy Bot"));
 		await screen.findByRole("log", { name: "Tin nhắn" }, LONG);
 		await waitFor(() => expect(within(chatListOf()).queryByRole("img", { name: "Đánh dấu chưa đọc" })).toBeNull(), LONG);
-		expect(within(chatListOf()).getByText("Deploy Bot")).toBeTruthy();
-		// After another filter and another chat, the read chat is gone from Unread (the open chat stays while open).
-		await userEvent.click(within(rail).getByRole("button", { name: /^Tất cả/ }));
-		await userEvent.click(within(chatListOf()).getByText("Team Mobile"));
-		await userEvent.click(within(rail).getByRole("button", { name: /^Chưa đọc/ }));
-		await waitFor(() => expect(within(chatListOf()).queryByText("Deploy Bot")).toBeNull(), LONG);
-		expect(within(chatListOf()).getByText("Team Mobile")).toBeTruthy();
 	});
 
 	it("refuses a sixth pinned chat with the limit message", async () => {
