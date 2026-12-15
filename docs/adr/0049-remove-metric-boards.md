@@ -21,17 +21,16 @@ và chọn gỡ hẳn thay vì chỉ tắt cờ. Không app nào khác đọc b�
   mỗi 10 phút; lỗi được bắt và chỉ ghi log cho tới khi máy lên bản mới.
 - **Proto:** xoá `metrics.proto`, các RPC và message phân tích trong `machines.proto`, trường `Message.metric_read` (số 28 và tên giữ ở
   `reserved`) cùng message và enum của nó. `buf.yaml` ghi các ngoại lệ breaking này.
-- **Dữ liệu:** migration `0119` xoá schema `metrics` và con trỏ outbox `metrics`. Trước khi deploy, schema được dump riêng trên server
-  (`metrics-retired-*.dump`) cùng bản sao lưu DB thường lệ; không chép vào repo. Các bài phân tích đã lưu trong Knowledge giữ nguyên: đó là
-  ghi chú của chủ.
+- **Dữ liệu:** migration `0119` xoá schema `metrics` và con trỏ outbox `metrics`. Chủ sở hữu chọn xoá sạch, không giữ bản nào: sau deploy,
+  hai bài phân tích tuần trong Knowledge bị xoá vĩnh viễn, mọi bản dump trên server có số liệu (dump riêng của schema và các bản sao lưu DB
+  thường lệ trước đó) bị xoá, rồi tạo một bản sao lưu DB mới không còn số liệu nào. Biến `METRICS_*` bỏ khỏi `/opt/chat/.env`.
 - Gói đọc số trong `packages/core` và đặc tả `spec/metric-numbers` bỏ theo, vì chỉ bảng số liệu dùng.
 
 ## Hệ quả
 
 - Binary trước `0119` không chạy được module bảng số liệu trên schema mới; quay code về bản trước thì phải chạy migration xuống trước.
-- Migration xuống chạy lại phần Up của `0105` tới `0112` rồi `0115`, cho lại schema rỗng; dữ liệu chỉ lấy lại được từ bản dump (thao tác tay
-  trên prod, phải hỏi chủ sở hữu).
-- Location nginx `PostMetricsAnalysis` bỏ khỏi conf trong repo; trên server nó mất ở lần cài conf nginx kế tiếp, để lại thì vô hại.
+- Migration xuống chạy lại phần Up của `0105` tới `0112` rồi `0115`, cho lại schema rỗng; số liệu cũ không còn ở đâu để lấy lại.
+- Location nginx `PostMetricsAnalysis` bỏ khỏi conf trong repo và khỏi server ngày 15/12/2026 (thao tác root như lần bỏ `PutChatAnalysis`).
 
 ## Thay đổi an toàn
 
