@@ -426,7 +426,6 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"RestoreFromTrash":      "gives back to the owner; only taking away is logged",
 		"RunHousekeeping":       "runs PurgeExpired and CollectObjects, classified on their own",
 		"SaveFromMessage":       "adds",
-		"SaveMetricsAnalysis":   "adds a note, or a version of the owner's own note; nothing is taken away",
 		"SetPinned":             "the viewer's own list; nothing of others changes",
 		"SetScope":              "the shelf is the owner's own grouping, apart from who reads",
 		"SetTags":               "labels; nobody's access changes",
