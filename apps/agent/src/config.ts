@@ -116,6 +116,8 @@ export type AgentConfig = {
   observatory?: ObservatoryConfig;
   /** The AI memory sync with the Knowledge Base (memory-sync/memory-sync-service.ts). */
   memorySync?: MemorySyncConfig;
+  /** The AI kit (ai-kit/ai-kit-round.ts, ADR 0050). */
+  aiKit?: AiKitConfig;
   /** The session distiller (kb/session-distill-service.ts): false turns it off on this machine; unset is on. */
   kbDistill?: boolean;
   /** The weekly Knowledge Base curator (kb/kb-curator.ts): false turns it off on this machine; unset is on. It also needs kbDistill. */
@@ -131,6 +133,23 @@ export type MemorySyncConfig = {
   /** The machine's AI tidies the memory while it holds the lease; unset is on. */
   consolidate?: boolean;
 };
+
+/** Read as untrusted (the file can be edited by hand). */
+export type AiKitConfig = {
+  /**
+   * The GitHub repository ("owner/name") this machine pushes the approved
+   * plugin versions into, with its own gh/git sign-in. Unset: the machine
+   * checks proposals but never publishes.
+   */
+  marketplace?: string;
+};
+
+/** The AI kit's settings: the marketplace repository when it is a string at all (ai-kit-publish.ts checks its shape). */
+export function aiKitOf(config: Pick<AgentConfig, "aiKit">): { marketplace: string | undefined } {
+  const raw: unknown = config.aiKit;
+  const c = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  return { marketplace: typeof c.marketplace === "string" && c.marketplace.trim() !== "" ? c.marketplace.trim() : undefined };
+}
 
 /** The memory sync's settings as the service reads them. */
 /** Whether the session distiller runs on this machine (read as untrusted: anything but false is on). */

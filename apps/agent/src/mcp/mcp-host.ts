@@ -118,9 +118,11 @@ const INTEL_READ_ONLY_ONLY =
 
 /** Not writes, yet asked about on the device in a session holding other people's messages (memoryNeedsApproval). */
 function asksWithOthers(group: string, tool: string, args: Record<string, unknown>): boolean {
-	return (group === "kb" && tool === "remember") || (group === "chat" && tool === "search_sessions") || readsPay(group, tool, args);
+	// A plugin proposal too: a message could talk the AI into proposing a skill every machine would then run.
+	return (group === "kb" && (tool === "remember" || tool === "kit_propose")) || (group === "chat" && tool === "search_sessions") || readsPay(group, tool, args);
 }
 const MEMORY_NOT_APPROVED = "Other people's messages came into this session, so remembering needs the user's approval, and they did not approve it: nothing was remembered.";
+const KIT_NOT_APPROVED = "Other people's messages came into this session, so proposing a plugin needs the user's approval, and they did not approve it: nothing was proposed.";
 const PAY_NOT_APPROVED = "Other people's messages came into this session, so reading the user's income or salary needs their approval, and they did not approve it.";
 const MEMORY_OFF = "The user turned the AI's memory off for this session: nothing is remembered here, no memory index is loaded and earlier sessions are not searched.";
 const ADVISOR_ONLY = "Advisor's session only has advisor_weigh, advisor_git and advisor_grep.";
@@ -445,7 +447,7 @@ export class McpHost {
 			const approved = this.approvals.consume(ticket, group.name, tool, args) || (await this.askOnDevice(ticket, who, group, tool, args));
 			if (!approved) {
 				this.log(`mcp ${who}: ${group.name} ${tool} refused (not approved)`);
-				const why = group.name === "hanhtrinh" ? PAY_NOT_APPROVED : tool === "remember" ? MEMORY_NOT_APPROVED : SEARCH_NOT_APPROVED;
+				const why = group.name === "hanhtrinh" ? PAY_NOT_APPROVED : tool === "remember" ? MEMORY_NOT_APPROVED : tool === "kit_propose" ? KIT_NOT_APPROVED : SEARCH_NOT_APPROVED;
 				return failure(new Error(why));
 			}
 		}
@@ -863,6 +865,23 @@ export class McpHost {
 				return {
 					summary: redact(`Remember under «${topic}» in your private memory: ${fact}`),
 					write: { tool: exposed, title: topic, space: "", visibility: "private", text: fact, textLength: text(input.fact).length },
+				};
+			}
+			case "kit_propose": {
+				const name = redact(text(input.name));
+				const files = Array.isArray(input.files) ? input.files.length : 0;
+				const summary = excerpt(text(input.summary));
+				return {
+					summary: redact(`Propose a new version of the AI kit plugin «${name}» (${files} files), checked by a machine and Jev before it ships: ${summary.line}`),
+					write: { tool: exposed, title: name, space: "", visibility: "private", text: summary.cut, textLength: text(input.summary).length },
+				};
+			}
+			case "kit_rollback": {
+				const name = redact(text(input.name));
+				const to = redact(text(input.to_version));
+				return {
+					summary: redact(`Roll the AI kit plugin «${name}» back to version ${to}: every machine installs that version's files after the next publish`),
+					write: { tool: exposed, title: name, space: "", visibility: "private", text: to, textLength: to.length },
 				};
 			}
 			case "save_message": {

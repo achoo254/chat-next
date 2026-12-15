@@ -78,7 +78,15 @@ export class SyncStopped extends Error {
 export class MemoryChanged extends Error {}
 
 /** A call that failed otherwise (the network, the server); the message is a code, never memory text. */
-export class CallFailed extends Error {}
+export class CallFailed extends Error {
+	/** The server's code word (`kb_…`), when it gave one. */
+	constructor(
+		message: string,
+		readonly code?: string,
+	) {
+		super(message);
+	}
+}
 
 /** One fact refused by the server for itself: the file stays, the round goes on. */
 export class FactRefused extends Error {}
@@ -102,8 +110,8 @@ function codeOf(error: string): string | undefined {
 	return /^\s*(kb_[a-z_]+|invalid_arguments)\b/.exec(message)?.[1];
 }
 
-/** The answer as JSON, or the failure as one of the errors above. */
-export function valueOf(tool: KbMemoryTool, result: CallToolResult): unknown {
+/** The answer as JSON, or the failure as one of the errors above (the AI kit's tools read their answers here too). */
+export function valueOf(tool: string, result: CallToolResult): unknown {
 	const answer = answerOf(result);
 	if (answer.ok) return answer.value;
 	const code = codeOf(answer.error);
@@ -112,7 +120,7 @@ export function valueOf(tool: KbMemoryTool, result: CallToolResult): unknown {
 	if (code === undefined && SCHEMA_ERROR.test(answer.error)) throw new SyncStopped("old_server");
 	if (tool === "remember" && code !== undefined && FACT_REFUSALS.has(code)) throw new FactRefused(code);
 	if (tool === "memory_apply" && code !== undefined && FACT_REFUSALS.has(code)) throw new BatchRefused(code);
-	throw new CallFailed(`${tool}: ${code ?? "failed"}`);
+	throw new CallFailed(`${tool}: ${code ?? "failed"}`, code);
 }
 
 /** The idempotency key of a sync write: the same content gives the same key, so a retry is not written twice. */

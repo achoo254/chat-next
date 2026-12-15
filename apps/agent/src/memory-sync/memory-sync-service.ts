@@ -9,6 +9,10 @@
  * (counts and a short code, never memory text). It runs while the Knowledge
  * Base tools are served here and someone is signed in to Chat.
  *
+ * After the memory, the AI kit's part runs (ai-kit/ai-kit-round.ts, ADR
+ * 0050): proposals checked, approved plugins published. It runs whether or
+ * not the memory sync is on, and its failure never stops the memory's round.
+ *
  * Between the harvest and the render, the user's AI rules are synced
  * (rules-sync.ts, ADR 0047). Everything that would hold on every machine (a
  * fact of every repository, a rule) first goes through the machine-wide
@@ -62,6 +66,8 @@ export interface MemorySyncDeps {
 	home?: string;
 	git?: GitRemote;
 	now?: () => number;
+	/** The AI kit's part of the round (it checks its own switch); none when unset. */
+	aiKit?: { round: (signal: AbortSignal) => Promise<void> };
 	/** MEMORY_SYNC_POLL_MS when unset; 0 turns the timer off (tests). */
 	pollMs?: number;
 	log: (line: string) => void;
@@ -184,7 +190,13 @@ export class MemorySync {
 
 	private async round(): Promise<void> {
 		const { deps } = this;
-		if (!deps.enabled() || deps.account() === "") return;
+		if (deps.account() === "") return;
+		if (deps.enabled()) await this.memory();
+		if (!this.stopper.signal.aborted) await deps.aiKit?.round(this.stopper.signal);
+	}
+
+	private async memory(): Promise<void> {
+		const { deps } = this;
 		const machine = deps.machine();
 		const tools = this.tools();
 		const report = (stage: SyncReport["stage"], extra: Partial<SyncReport> = {}) => reportSync(deps.call, { machine, tools, stage, ...extra });

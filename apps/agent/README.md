@@ -450,6 +450,20 @@ Mỗi bước báo `kb_memory_sync_report` (chỉ số đếm và mã lỗi ng�
 `config.json`: `"memorySync": { "enabled": false }` tắt hẳn, `"machine": "<tên>"` đặt tên máy (mặc định hostname chữ thường),
 `"consolidate": false` tắt phần dọn.
 
+**Bộ AI** ([ADR 0050](../../docs/adr/0050-ai-kit-registry.md)): cuối mỗi lượt (kể cả khi tắt đồng bộ trí nhớ; cần nhóm `kb` và đã đăng
+nhập Chat), máy kiểm tối đa 3 đề xuất plugin của `kb_kit_review_queue` trong `<dữ liệu tunelo>/ai-kit/review/` (xoá sau mỗi đề xuất):
+đường dẫn không ra ngoài thư mục plugin, `claude plugin validate` (thiếu lệnh thì kiểm `plugin.json` và front matter của skill bằng
+code), bộ lọc bí mật và hồ sơ sự cố của đồng bộ trí nhớ, IP, tên mạng riêng, tên máy, người dùng và thư mục nhà, cú pháp script
+(`bash -n`, `python3 -m py_compile` với cache ngoài thư mục plugin, `node --check`; thiếu trình kiểm thì ghi bỏ qua). `claude plugin
+eval` không chạy (nó chạy prompt và script của plugin dưới tên chủ), báo cáo ghi bỏ qua. Trượt một bước: từ chối kèm lý do. Qua hết:
+Claude của máy đọc thay đổi so với bản gốc, Jev quyết định từ tóm tắt trừu tượng (chắc chắn phát hành: duyệt; chắc chắn không: từ
+chối; không chắc: chờ chủ duyệt tay). Không có Claude hay khoá Cố vấn: không kiểm, chờ lượt sau. Máy có `"aiKit": { "marketplace":
+"<owner>/<repo>" }` trong `config.json` còn giữ lease phát hành: bản sao repo ở `<dữ liệu tunelo>/ai-kit/marketplace` (clone bằng
+`gh`, thiếu `gh` thì git qua https), chỉ ghi lại `plugins/<tên>/` của bản mới duyệt, gỡ plugin đã xoá bằng `git rm`, dựng lại
+`.claude-plugin/marketplace.json`, một commit mỗi lượt rồi push (bị từ chối thì lấy lại và thử một lần), sau đó `kb_kit_publish_done`.
+Không đặt `marketplace` thì máy không phát hành. Phiên AI có `kb_kit_list`, `kb_kit_get`, `kb_kit_propose` (không thẻ duyệt, trừ
+phiên có tin nhắn của người khác) và `kb_kit_rollback` (luôn hỏi trên thiết bị).
+
 ## Đọc tin an ninh từ các nhóm (máy kéo tin, 3.83.0)
 
 Danh sách nhóm nguồn tình báo và vị trí đã đọc của từng nhóm nằm trong Knowledge của Chat, một danh sách cho tài khoản

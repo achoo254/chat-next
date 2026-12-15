@@ -152,9 +152,10 @@ export interface ToolGroup {
 
 /**
  * The Knowledge Base's tools that change it: each acting call asks the user (but remember, which the user can undo for
- * a day). memory_apply makes the memory check's changes the user agreed to, as one batch on one card.
+ * a day, and kit_propose, which ships nothing before a machine's checks and Jev or the owner decide). memory_apply makes
+ * the memory check's changes the user agreed to, as one batch on one card; kit_rollback ships an older plugin version.
  */
-const KB_WRITE_TOOLS = ["save_note", "update_note", "save_message", "set_tags", "trash", "restore", "memory_apply"] as const;
+const KB_WRITE_TOOLS = ["save_note", "update_note", "save_message", "set_tags", "trash", "restore", "memory_apply", "kit_rollback"] as const;
 
 /** The Architecture tools the reader and the source scout call themselves (arch-intel/arch-remote.ts): reads, then writes. */
 const ARCH_READ_TOOLS = [
@@ -172,6 +173,12 @@ const ARCH_WRITE_TOOLS = ["arch_report", "arch_candidates_add", "arch_decide", "
  * curator's trash and levels, and a new branch's crystal (kb/). Never offered to an AI session.
  */
 const CAPTURE_WRITE_TOOLS = ["capture_note", "capture_update", "capture_trash", "capture_classify", "capture_topic_art"] as const;
+/**
+ * The AI kit's machine tools (ADR 0050, ai-kit/): the proposals to check and their outcome, the publish lease and what the
+ * machine runs. Chat offers them to tunelo's own token only; never offered to an AI session.
+ */
+const KIT_MACHINE_READ_TOOLS = ["kit_review_queue"] as const;
+const KIT_MACHINE_WRITE_TOOLS = ["kit_review_put", "kit_publish_claim", "kit_publish_done", "kit_machine_report"] as const;
 
 export const TOOL_GROUPS: readonly ToolGroup[] = [
 	{
@@ -305,6 +312,12 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"intel_get",
 			// The steps and report shape for comparing the news with repositories and chats; it holds no news, so any session may read it.
 			"intel_triage_guide",
+			// The owner's Claude Code plugins (ADR 0050). A proposal writes at once, like remember: a machine's checks and Jev (or
+			// the owner) decide before anything ships. A rollback ships at once, so it is a write tool and asks.
+			"kit_list",
+			"kit_get",
+			"kit_propose",
+			"kit_rollback",
 		],
 		writeTools: KB_WRITE_TOOLS,
 		// The call without confirm_token only previews; the one with it saves.
@@ -312,14 +325,40 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		// The memory sync's report of this machine and the AI rules it syncs (memory-sync/), the hand-over of the security news and the list of its
 		// sources with how far each was read (chat-intel/), and the Architecture sources, items, candidates, the Advisor's
 		// decisions on them and Telegram's search and samples (arch-intel/): the service calls them itself, no session is offered them.
-		internalTools: ["memory_sync_report", "rules_read", "rules_put", "intel_add_items", "intel_sources_read", "intel_sources_report", "intel_sources_import", ...ARCH_READ_TOOLS, ...ARCH_WRITE_TOOLS, ...CAPTURE_WRITE_TOOLS, "capture_list"],
+		internalTools: [
+			"memory_sync_report",
+			"rules_read",
+			"rules_put",
+			"intel_add_items",
+			"intel_sources_read",
+			"intel_sources_report",
+			"intel_sources_import",
+			...ARCH_READ_TOOLS,
+			...ARCH_WRITE_TOOLS,
+			...CAPTURE_WRITE_TOOLS,
+			"capture_list",
+			...KIT_MACHINE_READ_TOOLS,
+			...KIT_MACHINE_WRITE_TOOLS,
+		],
 		tokenScopes: {
 			read: ["kb:read"],
 			write: ["kb:write"],
-			writeScoped: [...KB_WRITE_TOOLS, "remember", "memory_sync_report", "rules_put", "intel_add_items", "intel_sources_report", "intel_sources_import", ...ARCH_WRITE_TOOLS, ...CAPTURE_WRITE_TOOLS],
+			writeScoped: [
+				...KB_WRITE_TOOLS,
+				"remember",
+				"kit_propose",
+				"memory_sync_report",
+				"rules_put",
+				"intel_add_items",
+				"intel_sources_report",
+				"intel_sources_import",
+				...ARCH_WRITE_TOOLS,
+				...CAPTURE_WRITE_TOOLS,
+				...KIT_MACHINE_WRITE_TOOLS,
+			],
 		},
 		writesAlwaysAsk: true,
-		opIdTools: [...KB_WRITE_TOOLS, "remember"],
+		opIdTools: [...KB_WRITE_TOOLS, "remember", "kit_propose"],
 	},
 	{
 		// hanhtrinh-next apps/server/src/mcp: the user's career journey (jobs, income, skills, goals, journal).

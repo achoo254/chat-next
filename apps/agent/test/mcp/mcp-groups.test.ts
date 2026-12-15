@@ -72,6 +72,11 @@ describe("the tool groups", () => {
 			"capture_classify",
 			"capture_topic_art",
 			"capture_list",
+			"kit_review_queue",
+			"kit_review_put",
+			"kit_publish_claim",
+			"kit_publish_done",
+			"kit_machine_report",
 		]);
 		for (const tool of toolGroup("kb")?.internalTools ?? []) expect(toolGroup("kb")?.allowedTools).not.toContain(tool);
 		// Chat saves a capture without asking (ADR 0043): no AI session may ever be offered it.
@@ -80,12 +85,21 @@ describe("the tool groups", () => {
 		expect(toolGroup("kb")).toMatchObject({
 			serverPrefix: "kb_",
 			writesAlwaysAsk: true,
-			writeTools: ["save_note", "update_note", "save_message", "set_tags", "trash", "restore", "memory_apply"],
+			writeTools: ["save_note", "update_note", "save_message", "set_tags", "trash", "restore", "memory_apply", "kit_rollback"],
 			twoStepTools: ["save_note", "update_note"],
 		});
 		// The AI's memory writes at once (the panel shows it with an undo link): no write tool, no approval card by itself.
 		expect(toolGroup("kb")?.allowedTools).toContain("remember");
 		expect(toolGroup("kb")?.writeTools).not.toContain("remember");
+		// A plugin proposal ships nothing before a machine's checks and Jev (or the owner) decide: no card by itself, an op_id
+		// all the same. A rollback ships an older version at once: it asks.
+		expect(toolGroup("kb")?.allowedTools).toEqual(expect.arrayContaining(["kit_list", "kit_get", "kit_propose", "kit_rollback"]));
+		expect(toolGroup("kb")?.writeTools).not.toContain("kit_propose");
+		expect(toolGroup("kb")?.opIdTools).toEqual(expect.arrayContaining(["kit_propose", "kit_rollback"]));
+		expect(toolGroup("kb")?.tokenScopes?.writeScoped).toEqual(
+			expect.arrayContaining(["kit_propose", "kit_rollback", "kit_review_put", "kit_publish_claim", "kit_publish_done", "kit_machine_report"]),
+		);
+		expect(toolGroup("kb")?.tokenScopes?.writeScoped).not.toContain("kit_review_queue");
 	});
 
 	test("the tunnel group allows exactly the tools the service runs", () => {

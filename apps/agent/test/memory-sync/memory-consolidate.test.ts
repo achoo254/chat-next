@@ -143,6 +143,25 @@ describe("a round of the sync", () => {
 
 	const stages = (kb: ReturnType<typeof fakeKb>) => kb.of("memory_sync_report").map((r) => [r.stage, r.count ?? null, r.error ?? null, r.want_lease ?? false]);
 
+	test("runs the AI kit's part after the memory, with the memory off too, never without an account", async () => {
+		const order: string[] = [];
+		const aiKit = { round: async () => void order.push("kit") };
+		const kb = fakeKb([DUP, LONE] as SyncTopic[]);
+		kb.before = (tool) => void (tool === "memory_sync_report" && order.push("memory"));
+		await service(kb, { aiKit }).sync.tick();
+		expect(order.at(-1)).toBe("kit");
+		expect(order).toContain("memory");
+		order.length = 0;
+		await service(fakeKb(), { aiKit, enabled: () => false }).sync.tick();
+		expect(order).toEqual(["kit"]);
+		order.length = 0;
+		await service(fakeKb(), { aiKit, account: () => "" }).sync.tick();
+		expect(order).toEqual([]);
+		// The kit's failure never surfaces as the memory's.
+		const failing = { round: async () => Promise.reject(new Error("boom")) };
+		await expect(service(fakeKb(), { aiKit: failing }).sync.tick()).resolves.toBeUndefined();
+	});
+
 	test("without the lease reports harvest and render and tidies nothing", async () => {
 		const kb = fakeKb([DUP, LONE] as SyncTopic[]);
 		const { sync, asked } = service(kb);

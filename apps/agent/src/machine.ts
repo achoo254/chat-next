@@ -16,7 +16,7 @@ import { type MessageInitShape, create } from "@bufbuild/protobuf";
 import { AdvisorKeySource, type AdvisorStatusSchema, LoginState, MacFolderAccess, type MachineInfo, MachineInfoSchema, type RemoteSession, ThreadKind, ThreadState, type ThreadSummary, TurnState } from "@achoo254/chat-proto/remote/remote";
 import { type KeyPair, PROTOCOL_VERSION, toBase64Url } from "@achoo254/chat-remote-protocol";
 import { type WebSocket, WebSocketServer } from "ws";
-import { ConfigStore, type SiblingMachine, type TrustedDevice, deviceLabel, kbCurateOn, kbDistillOn, memorySyncOf } from "./config.ts";
+import { ConfigStore, type SiblingMachine, type TrustedDevice, aiKitOf, deviceLabel, kbCurateOn, kbDistillOn, memorySyncOf } from "./config.ts";
 import { DeviceTrust } from "./device-trust.ts";
 import { MachineDialer } from "./machine-peer/dialer.ts";
 import { type PipeDoor, openPipeDoor } from "./machine-peer/pipe-client.ts";
@@ -112,6 +112,7 @@ import { ArchMentions, ArchScout } from "./arch-intel/arch-scout.ts";
 import { ArchDecisions } from "./arch-intel/arch-trial.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { MemorySync } from "./memory-sync/memory-sync-service.ts";
+import { AiKit } from "./ai-kit/ai-kit-round.ts";
 import { type Classification, type CurrentLevel, classifyNote } from "./kb/kb-classify.ts";
 import { KbCurator } from "./kb/kb-curator.ts";
 import { SessionDistiller } from "./kb/session-distill-service.ts";
@@ -742,6 +743,23 @@ export class Machine {
       jevKey: () => this.advisorKeys.key(),
       dataDir,
       claudeHome: defaultClaudeHome(),
+      // The AI kit (ADR 0050): proposals checked by this machine and Jev; approved plugins pushed by the machine naming the marketplace.
+      aiKit: new AiKit({
+        enabled: () => servedGroups(this.config.get()).includes("kb"),
+        marketplace: () => aiKitOf(this.config.get()).marketplace,
+        machine: () => machineNameOf(memorySyncOf(this.config.get()).machine),
+        call: kbCall,
+        dataDir,
+        names: machineNames,
+        findClaude,
+        // The machine's Claude reads the change: no tool, no MCP, no setting and no auto memory.
+        ai: async () => {
+          const ask = await claudeAsk(CLAUDE_TIER_MODEL.standard, 5 * 60_000);
+          return ask ? { ask } : undefined;
+        },
+        jevKey: () => this.advisorKeys.key(),
+        log: this.log,
+      }),
       log: this.log,
     });
     // Drafts Knowledge Base documents from this machine's quiet AI sessions into «AI ghi» (ADR 0043), with the machine's Claude.

@@ -136,6 +136,17 @@ const SSH_PORT = /(\bssh\b[^\n]*?\s-p\s*)\d{2,5}/gi;
 const ASSIGNED_SECRET = /\b([A-Za-z0-9_]*(?:pass(?:word)?|passwd|secret|token|api[_-]?key|private[_-]?key))(\s*[=:]\s*)["']?[^\s"'`]{4,}/gi;
 const TAILNET = /\b[\w-]+\.ts\.net\b/gi;
 
+/** The machine's home folder, with either slash, in any case; undefined when too short to tell. */
+function homePattern(names: MachineNames): RegExp | undefined {
+	const home = names.home.replace(/[\\/]+$/, "");
+	return home.length >= 3 ? new RegExp(escapeRe(home).replace(/\\\\|\//g, "[\\\\/]"), "gi") : undefined;
+}
+
+/** The machine's host and user names as whole words, in any case. */
+function namePatterns(names: MachineNames): RegExp[] {
+	return [names.host, names.user].filter((name) => name.length >= 3).map((name) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(name)}(?![\\p{L}\\p{N}])`, "giu"));
+}
+
 /** A draft's text with secrets, addresses, contacts and the machine's own names hidden. */
 export function cleanDraft(text: string, names: MachineNames): string {
 	let out = redact(text)
@@ -146,10 +157,27 @@ export function cleanDraft(text: string, names: MachineNames): string {
 		.replace(SSH_PORT, "$1[cổng]")
 		.replace(ASSIGNED_SECRET, "$1$2[ẩn]")
 		.replace(TAILNET, "[máy]");
-	const home = names.home.replace(/[\\/]+$/, "");
-	if (home.length >= 3) out = out.replace(new RegExp(escapeRe(home).replace(/\\\\|\//g, "[\\\\/]"), "gi"), "~");
-	for (const name of [names.host, names.user]) if (name.length >= 3) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(name)}(?![\\p{L}\\p{N}])`, "giu"), "[máy]");
+	const home = homePattern(names);
+	if (home) out = out.replace(home, "~");
+	for (const name of namePatterns(names)) out = out.replace(name, "[máy]");
 	return out;
+}
+
+/** Addresses any file may name: loopback and "every address". */
+const harmlessAddress = (ip: string): boolean => ip.startsWith("127.") || ip === "0.0.0.0" || ip === "::" || ip === "::1";
+
+/**
+ * What in a text names a machine, as cleanDraft would hide it: an IP address (loopback and "every address" aside), a
+ * tailnet name, or this machine's host name, user or home folder; undefined when nothing does. For text that leaves the
+ * machine as it is, such as a plugin's files.
+ */
+export function machineDetailIn(text: string, names: MachineNames): "ip" | "tailnet" | "machine_name" | undefined {
+	const ips = [...(text.match(IPV4) ?? []), ...(text.match(IPV6) ?? [])];
+	if (ips.some((ip) => !harmlessAddress(ip.toLowerCase()))) return "ip";
+	if (new RegExp(TAILNET.source, "i").test(text)) return "tailnet";
+	const home = homePattern(names);
+	if (home?.test(text) === true || namePatterns(names).some((name) => name.test(text))) return "machine_name";
+	return undefined;
 }
 
 /** A contact or a secret still in a cleaned draft: the draft is dropped, not written. */

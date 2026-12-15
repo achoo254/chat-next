@@ -242,6 +242,17 @@ function buildServer(app: FakeMcpApp, bearer: string): McpServer {
     { description: "Apply the memory check the user agreed to.", inputSchema: z.object({ changes: z.array(z.record(z.string(), z.unknown())), ...opId }) },
     kbWrite("kb_memory_apply", (args) => ({ applied: true, changes: (args.changes as unknown[]).length, undo_url: "https://chat.example/kb/memory?undo=b1&review=1" })),
   );
+  // The AI kit's session writes (ADR 0050).
+  server.registerTool(
+    "kb_kit_propose",
+    { description: "Propose a plugin's next version.", inputSchema: z.object({ name: z.string(), summary: z.string(), files: z.array(z.record(z.string(), z.unknown())), ...opId }) },
+    kbWrite("kb_kit_propose", (args) => ({ proposal: { id: 1, name: args.name, status: "proposed" } })),
+  );
+  server.registerTool(
+    "kb_kit_rollback",
+    { description: "Roll a plugin back.", inputSchema: z.object({ name: z.string(), to_version: z.string(), ...opId }) },
+    kbWrite("kb_kit_rollback", (args) => ({ version: { name: args.name, version: "1.0.3", status: "approved" } })),
+  );
   // The memory sync's report: tunelo calls it itself (memory-sync/), no session is offered it.
   server.registerTool(
     "kb_memory_sync_report",

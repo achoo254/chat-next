@@ -103,9 +103,11 @@ describe("the Knowledge Base tools", () => {
 	test("are listed as kb_* without op_id, and read the Knowledge Base on Chat's server with Chat's token after checking kb:read", async () => {
 		const s = await setup();
 		const offered = (await s.host.remoteTools(s.ticket)).tools.filter((t) => t.group === "kb");
-		expect(offered.map((t) => t.exposed).sort()).toEqual(["kb_get_document", "kb_memory_apply", "kb_memory_index", "kb_memory_review", "kb_recent", "kb_remember", "kb_save_note", "kb_search", "kb_set_tags", "kb_trash"]);
+		expect(offered.map((t) => t.exposed).sort()).toEqual(["kb_get_document", "kb_kit_propose", "kb_kit_rollback", "kb_memory_apply", "kb_memory_index", "kb_memory_review", "kb_recent", "kb_remember", "kb_save_note", "kb_search", "kb_set_tags", "kb_trash"]);
 		const save = offered.find((t) => t.exposed === "kb_save_note");
 		expect(Object.keys((save?.inputSchema.properties as Record<string, unknown> | undefined) ?? {})).not.toContain("op_id");
+		const propose = offered.find((t) => t.exposed === "kb_kit_propose");
+		expect(Object.keys((propose?.inputSchema.properties as Record<string, unknown> | undefined) ?? {})).not.toContain("op_id");
 		const found = await s.host.call(s.id, "kb", "search", { query: "deploy" });
 		expect(found.isError).toBeUndefined();
 		expect(textOf(found)).toContain("https://chat.example/kb/d/d1");
@@ -261,6 +263,25 @@ describe("the Knowledge Base tools", () => {
 		expect(textOf(refused)).toContain("did not approve");
 		expect(askWrite).toHaveBeenCalledTimes(1);
 		expect(kbCalls().filter((c) => c.name === "kb_remember")).toHaveLength(1);
+		await s.stop();
+	});
+
+	test("a plugin proposal runs without a card with tunelo's op_id, but asks once other people's messages came in; a rollback always asks", async () => {
+		let others = false;
+		const askWrite = vi.fn(async () => false);
+		const s = await setup({ host: { askWrite, memoryNeedsApproval: () => others } });
+		const proposal = { name: "sample-kit", summary: "Adds a step", files: [{ path: ".claude-plugin/plugin.json", content: "{}" }] };
+		expect((await s.host.call(s.id, "kb", "kit_propose", proposal)).isError).toBeUndefined();
+		expect(askWrite).not.toHaveBeenCalled();
+		const sent = kbCalls().filter((c) => c.name === "kb_kit_propose");
+		expect(sent).toHaveLength(1);
+		expect((sent[0]?.args as { op_id?: string } | undefined)?.op_id).toMatch(/^tunelo:/);
+		others = true;
+		expect(textOf(await s.host.call(s.id, "kb", "kit_propose", { ...proposal, summary: "Another step" }))).toContain("did not approve");
+		others = false;
+		expect(textOf(await s.host.call(s.id, "kb", "kit_rollback", { name: "sample-kit", to_version: "1.0.1" }))).toMatch(/not approved/);
+		expect(askWrite).toHaveBeenCalledTimes(2);
+		expect(kbCalls().filter((c) => c.name === "kb_kit_rollback")).toEqual([]);
 		await s.stop();
 	});
 

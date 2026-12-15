@@ -53,6 +53,13 @@ nhất, có phiên bản, cho cả những thứ đó.
   `kb_kit_publish_done`, `kb_kit_machine_report`. Chủ sở hữu chỉ duyệt tay được đề xuất đã qua bộ kiểm của máy (`wait`).
 - Mã lỗi: `kb_kit_changed` (bản gốc không còn là bản mới nhất), `kb_kit_not_pending`, `kb_kit_not_publisher`.
 
+## Cài đặt phía máy tunelo
+
+- Kiểm đề xuất và phát hành chạy cuối lượt 10 phút của đồng bộ trí nhớ (`apps/agent/src/ai-kit/`), cần nhóm `kb` và đăng nhập Chat.
+  `claude plugin eval` không chạy trong bộ kiểm tự động vì nó chạy code của đề xuất trên máy; báo cáo ghi bỏ qua.
+- Máy phát hành là máy có `aiKit.marketplace` (`owner/name`) trong `config.json` của tunelo; tên repo không ghi trong repo này.
+- `kb_kit_propose` không cần thẻ duyệt (giống `kb_remember`, trừ phiên đã có tin nhắn của người khác); `kb_kit_rollback` luôn hỏi.
+
 ## Hệ quả
 
 - Máy chưa đăng nhập GitHub không cài được plugin; trí nhớ và quy tắc vẫn chạy.
