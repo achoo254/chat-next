@@ -340,6 +340,7 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"ListAIKit":             "read",
 		"AIKitHistory":          "read",
 		"GetAIKitVersion":       "read",
+		"GetAIKitVersionByID":   "read",
 		"AIKitReviewQueue":      "read",
 		"AIKitMachines":         "read",
 		"ProposeAIKit":          "the owner's own plugins, never a document; nobody's access changes",
