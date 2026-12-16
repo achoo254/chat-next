@@ -46,6 +46,7 @@ type Fake struct {
 	dialogs                                    map[string]bridge.DialogState
 	mentions                                   map[string][]string // conv -> unread mentions of the owner
 	dialogCalls                                []string
+	dialogReads                                []int
 	dialogsWait                                time.Duration
 	dialogsUntil                               time.Time
 	infos                                      map[string]bridge.GroupInfo
@@ -662,10 +663,18 @@ func (f *Fake) DialogCalls() []string {
 	return append([]string(nil), f.dialogCalls...)
 }
 
+// DialogReads is how many conversations each DialogStates call asked about, in order.
+func (f *Fake) DialogReads() []int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]int(nil), f.dialogReads...)
+}
+
 // DialogStates implements bridge.DialogReader.
 func (f *Fake) DialogStates(_ context.Context, _ bridge.Account, convs []string) (map[string]bridge.DialogState, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.dialogReads = append(f.dialogReads, len(convs))
 	if f.dialogsWait > 0 {
 		f.dialogsUntil = time.Now().Add(f.dialogsWait)
 		return nil, &bridge.RateLimitError{RetryAfter: f.dialogsWait}

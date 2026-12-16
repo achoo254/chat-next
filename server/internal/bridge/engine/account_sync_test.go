@@ -108,6 +108,34 @@ func TestANewConversationJoinsWhileTheLookAtEveryChatKeepsBeingThrottled(t *test
 	e.waitTexts(e.chatOf("g3"), []string{"nhóm mới"})
 }
 
+func TestTheStateOfTheChatsIsReadABudgetAtATimeAndReachesEveryChat(t *testing.T) {
+	t.Cleanup(engine.SetPollBudget(3))
+	e := newEnv(t)
+	ctx := context.Background()
+	convs := []string{"g1", "g2", "g3", "g4", "g5", "g6", "g7"}
+	for i, c := range convs {
+		e.group(c)
+		e.fake.AddHistory(c, e.msg("m"+c, lan, "tin "+c, i+1))
+	}
+	eng := e.start()
+	if err := eng.StartSync(ctx, e.owner, e.account); err != nil {
+		t.Fatal(err)
+	}
+	e.eventually(func() bool { return e.syncState() == engine.SyncLive }, func() string { return "state " + e.syncState() })
+	until := time.Now().Add(time.Hour).Unix()
+	for _, c := range convs {
+		e.fake.SetDialogState(c, bridge.DialogState{MuteUntil: until})
+	}
+	for _, c := range convs {
+		e.waitOwner(e.chatOf(c), func(s ownerState) bool { return s.mute == until }, "the mute of "+c+" did not come in")
+	}
+	for i, n := range e.fake.DialogReads() {
+		if n > 3 {
+			t.Fatalf("read %d asked about %d chats at once, want at most the budget of 3", i, n)
+		}
+	}
+}
+
 func TestAConversationTheOtherAppRefusesDoesNotStopTheSyncOfTheOthers(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

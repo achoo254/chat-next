@@ -41,10 +41,10 @@ func (r *runner) pollDialogs(ctx context.Context) error {
 	}
 	sup := bridge.FeaturesOf(r.adapter)
 	var convs []string
-	for conv, l := range r.links {
-		if !l.BackfillDone {
-			continue
-		}
+	// At most pollBudget chats a look, in turn (inTurn): asking about every chat each look
+	// made the other app ask to wait nearly every time, and the rest of the look never ran.
+	for _, conv := range r.inTurn("dialogs") {
+		l := r.links[conv]
 		for _, f := range []feature.Feature{feature.Notify, feature.Dialog} {
 			if !sup[f].In {
 				continue
