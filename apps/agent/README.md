@@ -475,6 +475,11 @@ skill trùng tên thư mục ở `~/.claude/skills/` hay `.claude/skills/` của
 ba (tên, marketplace, phiên bản), số skill và phiên bản bộ AgentKit, phiên bản tunelo, mã lỗi gần nhất của kiểm, phát hành, cài;
 không có đường dẫn hay tên máy, người dùng. Phiên AI có `kb_kit_list`, `kb_kit_get`, `kb_kit_propose` (không thẻ duyệt, trừ
 phiên có tin nhắn của người khác) và `kb_kit_rollback` (luôn hỏi trên thiết bị).
+Thay vì chép từng tệp, phiên đưa `dir` (đường dẫn tuyệt đối): `kb_kit_propose` đọc cả thư mục plugin rồi gửi `files` (bỏ `.git`,
+`__pycache__`, `*.pyc`, `.DS_Store`, `node_modules`; từ chối liên kết, tệp đặc biệt, tệp `.env*`, quá 300 tệp hay quá 900 KiB sau mã
+hoá), `kb_kit_get` ghi bản vào thư mục mới hoặc rỗng và chỉ trả danh sách đường dẫn; `dir` phải nằm trong thư mục làm việc của
+phiên, thư mục trusted/pinned của máy, `~/.claude/skills` hoặc `<dữ liệu tunelo>/ai-kit/` (không phải đường dẫn nhạy cảm, không bao
+giờ trong `ENV production`), ngoài đó thì từ chối.
 
 ## Đọc tin an ninh từ các nhóm (máy kéo tin, 3.83.0)
 

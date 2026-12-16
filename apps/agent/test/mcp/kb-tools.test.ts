@@ -5,7 +5,7 @@
 // user on the device in every mode (bypass included), needs a session ticket
 // and carries an op_id tunelo keeps on disk; kb_remember alone runs without a
 // card, unless other people's messages came into the session.
-import { mkdtempSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Decision, PromptState } from "@achoo254/chat-proto/remote/remote";
@@ -74,6 +74,7 @@ describe("the Knowledge Base tools", () => {
 			ops,
 			asksEveryWrite: (who) => core.asksEveryWrite(who),
 			askWrite: (who, call, signal) => core.askWrite(who, call, signal),
+			sessionDir: (who) => core.sessionDir(who),
 			...opts.host,
 		});
 		const consent = { sensitive: false, projectSettings: false };
@@ -103,11 +104,17 @@ describe("the Knowledge Base tools", () => {
 	test("are listed as kb_* without op_id, and read the Knowledge Base on Chat's server with Chat's token after checking kb:read", async () => {
 		const s = await setup();
 		const offered = (await s.host.remoteTools(s.ticket)).tools.filter((t) => t.group === "kb");
-		expect(offered.map((t) => t.exposed).sort()).toEqual(["kb_get_document", "kb_kit_propose", "kb_kit_rollback", "kb_memory_apply", "kb_memory_index", "kb_memory_review", "kb_recent", "kb_remember", "kb_save_note", "kb_search", "kb_set_tags", "kb_trash"]);
+		expect(offered.map((t) => t.exposed).sort()).toEqual(["kb_get_document", "kb_kit_get", "kb_kit_propose", "kb_kit_rollback", "kb_memory_apply", "kb_memory_index", "kb_memory_review", "kb_recent", "kb_remember", "kb_save_note", "kb_search", "kb_set_tags", "kb_trash"]);
 		const save = offered.find((t) => t.exposed === "kb_save_note");
 		expect(Object.keys((save?.inputSchema.properties as Record<string, unknown> | undefined) ?? {})).not.toContain("op_id");
 		const propose = offered.find((t) => t.exposed === "kb_kit_propose");
 		expect(Object.keys((propose?.inputSchema.properties as Record<string, unknown> | undefined) ?? {})).not.toContain("op_id");
+		// A session names the plugin's folder instead of copying its files: dir offered, files no longer required.
+		expect(Object.keys((propose?.inputSchema.properties as Record<string, unknown> | undefined) ?? {})).toContain("dir");
+		expect(propose?.inputSchema.required).not.toContain("files");
+		expect(propose?.description).toContain("Prefer dir");
+		const get = offered.find((t) => t.exposed === "kb_kit_get");
+		expect(Object.keys((get?.inputSchema.properties as Record<string, unknown> | undefined) ?? {})).toContain("dir");
 		const found = await s.host.call(s.id, "kb", "search", { query: "deploy" });
 		expect(found.isError).toBeUndefined();
 		expect(textOf(found)).toContain("https://chat.example/kb/d/d1");
@@ -283,6 +290,98 @@ describe("the Knowledge Base tools", () => {
 		expect(askWrite).toHaveBeenCalledTimes(2);
 		expect(kbCalls().filter((c) => c.name === "kb_kit_rollback")).toEqual([]);
 		await s.stop();
+	});
+
+	describe("a plugin named by its folder", () => {
+		/** The host with a session working in `work`, nothing sensitive, and a home of its own. */
+		const folderSetup = (host: Partial<McpHostOptions> = {}) =>
+			setup({ host: { isSensitive: () => false, home: mkdtempSync(join(tmpdir(), "tunelo-kit-home-")), memoryNeedsApproval: () => false, ...host } }).then((s) => {
+				const sessionDir = s.core.sessionDir(s.chatThread.id) ?? "";
+				return { ...s, sessionDir };
+			});
+
+		/** A plugin folder `sample-kit` inside `root`, with a script. */
+		const pluginIn = (root: string): string => {
+			const dir = join(root, `sample-kit-${Math.random().toString(36).slice(2, 8)}`);
+			mkdirSync(join(dir, ".claude-plugin"), { recursive: true });
+			mkdirSync(join(dir, "scripts"));
+			writeFileSync(join(dir, ".claude-plugin", "plugin.json"), '{"name":"sample-kit"}');
+			writeFileSync(join(dir, "scripts", "run.sh"), "#!/bin/sh\n");
+			chmodSync(join(dir, "scripts", "run.sh"), 0o755);
+			return dir;
+		};
+
+		test("kb_kit_propose reads the folder and sends its files without dir", async () => {
+			const s = await folderSetup();
+			const dir = pluginIn(s.sessionDir);
+			const answer = await s.host.call(s.id, "kb", "kit_propose", { name: "sample-kit", summary: "Adds a step", dir });
+			expect(answer.isError).toBeUndefined();
+			const sent = kbCalls().filter((c) => c.name === "kb_kit_propose");
+			expect(sent).toHaveLength(1);
+			const args = sent[0]?.args as Record<string, unknown>;
+			expect(args).not.toHaveProperty("dir");
+			expect(args.files).toEqual([
+				{ path: ".claude-plugin/plugin.json", content: '{"name":"sample-kit"}', encoding: "utf8", executable: false },
+				{ path: "scripts/run.sh", content: "#!/bin/sh\n", encoding: "utf8", executable: process.platform !== "win32" },
+			]);
+			await s.stop();
+		});
+
+		test("kb_kit_propose sends nothing for a folder outside the allowed ones, with both dir and files, or without a session ticket", async () => {
+			const s = await folderSetup();
+			const outside = pluginIn(mkdtempSync(join(tmpdir(), "tunelo-kit-outside-")));
+			expect(textOf(await s.host.call(s.id, "kb", "kit_propose", { name: "sample-kit", summary: "x", dir: outside }))).toContain("outside");
+			const inside = pluginIn(s.sessionDir);
+			expect(textOf(await s.host.call(s.id, "kb", "kit_propose", { name: "sample-kit", summary: "x", dir: inside, files: [] }))).toContain("not both");
+			writeFileSync(join(inside, ".env"), "TOKEN=x");
+			expect(textOf(await s.host.call(s.id, "kb", "kit_propose", { name: "sample-kit", summary: "x", dir: inside }))).toContain("env file");
+			const local = s.host.open("wss://tunnel.example");
+			expect((await s.host.call(local, "kb", "kit_get", { name: "sample-kit", dir: join(s.sessionDir, "fresh") })).isError).toBe(true);
+			expect(kbCalls()).toEqual([]);
+			await s.stop();
+		});
+
+		test("a folder in a trusted or pinned folder of the machine is allowed", async () => {
+			const pinned = mkdtempSync(join(tmpdir(), "tunelo-kit-pinned-"));
+			const s = await folderSetup({ machineDirs: () => [pinned] });
+			expect((await s.host.call(s.id, "kb", "kit_propose", { name: "sample-kit", summary: "x", dir: pluginIn(pinned) })).isError).toBeUndefined();
+			await s.stop();
+		});
+
+		test("kb_kit_get writes the version into a new folder and answers the paths, not the content", async () => {
+			const s = await folderSetup();
+			const dir = join(s.sessionDir, "fresh-kit");
+			const answer = await s.host.call(s.id, "kb", "kit_get", { name: "sample-kit", dir });
+			expect(answer.isError).toBeUndefined();
+			expect((kbCalls().find((c) => c.name === "kb_kit_get")?.args as Record<string, unknown>) ?? {}).not.toHaveProperty("dir");
+			const out = JSON.parse(textOf(answer)) as Record<string, unknown>;
+			expect(out).toMatchObject({ dir, written: [".claude-plugin/plugin.json", "scripts/run.sh", "assets/icon.bin"], scope: "global" });
+			expect(out).not.toHaveProperty("files");
+			expect(readFileSync(join(dir, "assets", "icon.bin"))).toEqual(Buffer.from([0, 1, 2, 255]));
+			if (process.platform !== "win32") expect(statSync(join(dir, "scripts", "run.sh")).mode & 0o100).not.toBe(0);
+			await s.stop();
+		});
+
+		test("kb_kit_get refuses a folder holding files and calls nothing", async () => {
+			const s = await folderSetup();
+			const used = pluginIn(s.sessionDir);
+			expect(textOf(await s.host.call(s.id, "kb", "kit_get", { name: "sample-kit", dir: used }))).toContain("not empty");
+			expect(kbCalls()).toEqual([]);
+			await s.stop();
+		});
+
+		test("in a session holding other people's messages, kb_kit_get into a folder asks the user first", async () => {
+			const askWrite = vi.fn(async () => false);
+			const s = await folderSetup({ askWrite, memoryNeedsApproval: () => true });
+			const dir = join(s.sessionDir, "asked-kit");
+			expect(textOf(await s.host.call(s.id, "kb", "kit_get", { name: "sample-kit", dir }))).toContain("nothing was written");
+			expect(askWrite).toHaveBeenCalledTimes(1);
+			expect(existsSync(dir)).toBe(false);
+			// Without dir it is a plain read, never asked about.
+			expect((await s.host.call(s.id, "kb", "kit_get", { name: "sample-kit" })).isError).toBeUndefined();
+			expect(askWrite).toHaveBeenCalledTimes(1);
+			await s.stop();
+		});
 	});
 
 	test("a write whose answer was lost goes again with the same op_id, after a restart too; a write done is new next time", async () => {

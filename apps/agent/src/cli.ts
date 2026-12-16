@@ -115,6 +115,10 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
     readsOnly: (threadId) => readsOnly(threadId),
     markFromOthers: (threadId) => markFromOthers(threadId),
     isSensitive: (path) => isSensitive(path),
+    machineDirs: () => {
+      const c = config.get();
+      return [...c.trustedDirs, ...c.pinnedDirs];
+    },
     searchSessions: (owner, query, opts) => searchSessions(owner, query, opts),
     sessionUrl: (threadId) => sessionUrl(threadId),
     remoteSessions: {

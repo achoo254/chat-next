@@ -249,6 +249,19 @@ function buildServer(app: FakeMcpApp, bearer: string): McpServer {
     kbWrite("kb_kit_propose", (args) => ({ proposal: { id: 1, name: args.name, status: "proposed" } })),
   );
   server.registerTool(
+    "kb_kit_get",
+    { description: "One version of a plugin.", inputSchema: z.object({ name: z.string(), version: z.string().optional() }) },
+    async (args) => {
+      app.calls.push({ name: "kb_kit_get", args });
+      const files = [
+        { path: ".claude-plugin/plugin.json", content: JSON.stringify({ name: args.name }), encoding: "utf8" },
+        { path: "scripts/run.sh", content: "#!/bin/sh\necho ok\n", encoding: "utf8", executable: true },
+        { path: "assets/icon.bin", content: Buffer.from([0, 1, 2, 255]).toString("base64"), encoding: "base64" },
+      ];
+      return { content: [{ type: "text" as const, text: JSON.stringify({ version: { name: args.name, version: args.version ?? "1.0.2", status: "approved" }, scope: "global", repo: "", files }) }] };
+    },
+  );
+  server.registerTool(
     "kb_kit_rollback",
     { description: "Roll a plugin back.", inputSchema: z.object({ name: z.string(), to_version: z.string(), ...opId }) },
     kbWrite("kb_kit_rollback", (args) => ({ version: { name: args.name, version: "1.0.3", status: "approved" } })),

@@ -31,6 +31,7 @@
  * advisor/advisor-tools.ts), bound to that ticket and its thread.
  */
 import { randomUUID } from "node:crypto";
+import { homedir } from "node:os";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { WriteCard } from "../providers/types.ts";
 import { type ChatFileSession, type FileStamp, describeFiles } from "./chat-file-tools.js";
@@ -72,6 +73,8 @@ import { maskedAsRead, maskedTopicIds, memoryCheckCard, memoryCheckRefusal, memo
 import { BROWSER_GROUP, BROWSER_TOOLS, registerBrowserTools } from "../remote-browser/browser-tools.ts";
 import type { RemoteBrowser } from "../remote-browser/remote-browser.ts";
 import { ADVISOR_GROUP, ADVISOR_TOOLS, type AdvisorHooks, registerAdvisorTools } from "../advisor/advisor-tools.ts";
+import { filesOf } from "../ai-kit/kit-client.ts";
+import { DIR_HINT, KitDirRefused, checkFreshDir, folderRefusal, readPluginDir, withDirArgument, writePluginDir } from "../ai-kit/kit-dir.ts";
 
 interface Entry {
 	session: McpSession;
@@ -119,10 +122,24 @@ const INTEL_READ_ONLY_ONLY =
 /** Not writes, yet asked about on the device in a session holding other people's messages (memoryNeedsApproval). */
 function asksWithOthers(group: string, tool: string, args: Record<string, unknown>): boolean {
 	// A plugin proposal too: a message could talk the AI into proposing a skill every machine would then run.
-	return (group === "kb" && (tool === "remember" || tool === "kit_propose")) || (group === "chat" && tool === "search_sessions") || readsPay(group, tool, args);
+	// So is a version written into a folder of the machine, where a session could load it as a skill.
+	return (
+		(group === "kb" && (tool === "remember" || tool === "kit_propose" || (tool === "kit_get" && args.dir !== undefined))) ||
+		(group === "chat" && tool === "search_sessions") ||
+		readsPay(group, tool, args)
+	);
 }
+
+/** The AI kit's tools that take a folder of the machine (`dir`) instead of the files themselves. */
+const KIT_DIR_TOOLS: readonly string[] = ["kit_propose", "kit_get"];
+/**
+ * A kit call naming a folder, made ready: kb_kit_propose's arguments with the folder's files in place of `dir`,
+ * or kb_kit_get's without `dir` and the folder its files go to.
+ */
+type KitDirCall = { send: Record<string, unknown>; writeTo?: string };
 const MEMORY_NOT_APPROVED = "Other people's messages came into this session, so remembering needs the user's approval, and they did not approve it: nothing was remembered.";
 const KIT_NOT_APPROVED = "Other people's messages came into this session, so proposing a plugin needs the user's approval, and they did not approve it: nothing was proposed.";
+const KIT_WRITE_NOT_APPROVED = "Other people's messages came into this session, so writing a plugin into a folder needs the user's approval, and they did not approve it: nothing was written.";
 const PAY_NOT_APPROVED = "Other people's messages came into this session, so reading the user's income or salary needs their approval, and they did not approve it.";
 const MEMORY_OFF = "The user turned the AI's memory off for this session: nothing is remembered here, no memory index is loaded and earlier sessions are not searched.";
 const ADVISOR_ONLY = "Advisor's session only has advisor_weigh, advisor_git and advisor_grep.";
@@ -201,6 +218,10 @@ export interface McpHostOptions {
 	};
 	/** Paths a session may never send from (tunelo's own folders, the user's secrets). */
 	isSensitive?: (path: string) => boolean;
+	/** The machine's trusted and pinned folders: a session may name a plugin folder inside them (kb_kit_propose, kb_kit_get). */
+	machineDirs?: () => readonly string[];
+	/** The user's home folder (~/.claude/skills, iCloud's «ENV production»); os.homedir() when unset (tests). */
+	home?: string;
 	/** The ids of writes sent with an op_id; mcp-write-ops.json in the config folder when unset. */
 	ops?: OpLog;
 	log?: (line: string) => void;
@@ -440,6 +461,16 @@ export class McpHost {
 			this.log(`mcp ${who}: ${group.name} ${tool} refused (memory off for this session)`);
 			return failure(new Error(MEMORY_OFF));
 		}
+		// A kit call naming a folder: the folder is checked (and read) before anyone is asked; the approval stays bound to the call as the AI made it.
+		let kitDir: KitDirCall | undefined;
+		if (group.name === "kb" && KIT_DIR_TOOLS.includes(tool) && args.dir !== undefined) {
+			const prepared = this.kitDirCall(entry.ticket ? who : undefined, tool, args);
+			if (typeof prepared === "string") {
+				this.log(`mcp ${who}: kb ${tool} refused (folder)`);
+				return failure(new Error(prepared));
+			}
+			kitDir = prepared;
+		}
 		// Other people's messages came into this session: a message could talk its AI into remembering something, or into
 		// reading the user's other sessions, so the user decides.
 		if (asksWithOthers(group.name, tool, args) && entry.ticket && this.options.memoryNeedsApproval?.(who) === true) {
@@ -447,7 +478,16 @@ export class McpHost {
 			const approved = this.approvals.consume(ticket, group.name, tool, args) || (await this.askOnDevice(ticket, who, group, tool, args));
 			if (!approved) {
 				this.log(`mcp ${who}: ${group.name} ${tool} refused (not approved)`);
-				const why = group.name === "hanhtrinh" ? PAY_NOT_APPROVED : tool === "remember" ? MEMORY_NOT_APPROVED : tool === "kit_propose" ? KIT_NOT_APPROVED : SEARCH_NOT_APPROVED;
+				const why =
+					group.name === "hanhtrinh"
+						? PAY_NOT_APPROVED
+						: tool === "remember"
+							? MEMORY_NOT_APPROVED
+							: tool === "kit_propose"
+								? KIT_NOT_APPROVED
+								: tool === "kit_get"
+									? KIT_WRITE_NOT_APPROVED
+									: SEARCH_NOT_APPROVED;
 				return failure(new Error(why));
 			}
 		}
@@ -478,14 +518,62 @@ export class McpHost {
 			return failure(new Error(refusal));
 		}
 		const table = entry.tables.get(group.name);
-		const sent = group.name === "kb" && tool === "memory_apply" ? await this.unmaskedMemoryCheck(group, args) : args;
-		const result = !runsInService(group, tool)
+		const sent = kitDir ? kitDir.send : group.name === "kb" && tool === "memory_apply" ? await this.unmaskedMemoryCheck(group, args) : args;
+		const result = kitDir?.writeTo !== undefined
+			? await this.kitGetInto(group, sent, kitDir.writeTo)
+			: !runsInService(group, tool)
 			? await this.remoteCall(group, tool, sent)
 			: table
 				? await table.call(tool, args)
 				: failure(new Error(`${exposedToolName(group.name, tool)} works only in a session tunelo opened`));
 		this.log(redactMessage(`mcp ${who}: ${group.name} ${tool} ${result.isError ? "failed" : "ok"}`));
 		return this.clean(group, tool, result);
+	}
+
+	/**
+	 * A kit call naming a folder (`dir`) made ready, or why it is refused: only a session tunelo opened (`owner`) names
+	 * one, inside the folders folderRefusal allows. kb_kit_propose gets the folder's files in place of `dir`; kb_kit_get
+	 * a folder that is new or empty, written once the server answers.
+	 */
+	private kitDirCall(owner: string | undefined, tool: string, args: Record<string, unknown>): KitDirCall | string {
+		const { dir, ...rest } = args;
+		if (owner === undefined) return "dir works only in a session tunelo opened: send files instead";
+		if (typeof dir !== "string" || dir === "") return "dir must be an absolute path to a folder on this machine";
+		if (tool === "kit_propose" && rest.files !== undefined) return "send either dir or files, not both";
+		const refused = folderRefusal(dir, {
+			home: this.options.home ?? homedir(),
+			configDir: this.dir,
+			sessionDir: this.options.sessionDir?.(owner),
+			machineDirs: this.options.machineDirs?.() ?? [],
+			isSensitive: (path) => this.options.isSensitive?.(path) ?? true,
+		});
+		if (refused) return refused;
+		try {
+			if (tool === "kit_propose") return { send: { ...rest, files: readPluginDir(dir) } };
+			checkFreshDir(dir);
+			return { send: rest, writeTo: dir };
+		} catch (err) {
+			if (err instanceof KitDirRefused) return err.message;
+			return `the folder ${dir} could not be read: ${err instanceof Error ? err.message : String(err)}`;
+		}
+	}
+
+	/**
+	 * kb_kit_get into a folder: the version's files as stored (not redacted: the server refuses a plugin holding a
+	 * secret) written there, and the answer without their content, with the paths written instead.
+	 */
+	private async kitGetInto(group: ToolGroup, args: Record<string, unknown>, dir: string): Promise<CallToolResult> {
+		const result = await this.remote.readUnredacted(group, "kit_get", args);
+		const first = result.content[0];
+		if (result.isError || first?.type !== "text") return result;
+		try {
+			const { files, ...meta } = JSON.parse(first.text) as Record<string, unknown>;
+			const written = writePluginDir(dir, filesOf(files));
+			return { content: [{ type: "text", text: JSON.stringify({ ...meta, dir, written }, null, 2) }] };
+		} catch (err) {
+			const why = err instanceof Error ? err.message : String(err);
+			return failure(new Error(`the version could not be written into ${dir} (${why}); files written before the problem stay there`));
+		}
 	}
 
 	/**
@@ -869,11 +957,20 @@ export class McpHost {
 			}
 			case "kit_propose": {
 				const name = redact(text(input.name));
-				const files = Array.isArray(input.files) ? input.files.length : 0;
+				const files = typeof input.dir === "string" ? `the files of the folder ${input.dir}` : `${Array.isArray(input.files) ? input.files.length : 0} files`;
 				const summary = excerpt(text(input.summary));
 				return {
-					summary: redact(`Propose a new version of the AI kit plugin «${name}» (${files} files), checked by a machine and Jev before it ships: ${summary.line}`),
+					summary: redact(`Propose a new version of the AI kit plugin «${name}» (${files}), checked by a machine and Jev before it ships: ${summary.line}`),
 					write: { tool: exposed, title: name, space: "", visibility: "private", text: summary.cut, textLength: text(input.summary).length },
+				};
+			}
+			case "kit_get": {
+				const name = redact(text(input.name));
+				const version = text(input.version) || "latest";
+				const dir = redact(text(input.dir));
+				return {
+					summary: redact(`Write the files of the AI kit plugin «${name}» (version ${version}) into the folder ${dir}`),
+					write: { tool: exposed, title: name, space: "", visibility: "private", text: dir, textLength: dir.length },
 				};
 			}
 			case "kit_rollback": {
@@ -1011,7 +1108,7 @@ export class McpHost {
 			if (outcome.status === "fulfilled") {
 				for (const tool of outcome.value) {
 					if (hidden(group, tool.name)) continue;
-					tools.push({ ...tool, group: group.name, exposed: exposedToolName(group.name, tool.name) });
+					tools.push({ ...withKitDir(group, tool), group: group.name, exposed: exposedToolName(group.name, tool.name) });
 				}
 			} else if (outcome.reason instanceof AppNotGrantedError) {
 				for (const name of group.allowedTools) {
@@ -1064,6 +1161,12 @@ export class McpHost {
 		}
 		return false;
 	}
+}
+
+/** kb_kit_propose and kb_kit_get as a session sees them: they also take a folder of the machine (`dir`). */
+function withKitDir(group: ToolGroup, tool: RemoteTool): RemoteTool {
+	if (group.name !== "kb" || (tool.name !== "kit_propose" && tool.name !== "kit_get")) return tool;
+	return { ...tool, description: `${tool.description}${DIR_HINT}`, inputSchema: withDirArgument(tool.name, tool.inputSchema) };
 }
 
 /** `{name, value}` pairs from a request's headers, the name under `nameKey` (`name` for a send, `key` for a saved request's rows). */

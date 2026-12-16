@@ -59,7 +59,8 @@ export class KitUnreadable extends Error {}
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
-function filesOf(raw: unknown): KitFile[] {
+/** Plugin files as the kit tools carry them; KitUnreadable when they cannot be read. */
+export function filesOf(raw: unknown): KitFile[] {
 	if (!Array.isArray(raw)) throw new KitUnreadable("files is not a list");
 	return raw.map((f) => {
 		if (!isRecord(f) || typeof f.path !== "string" || typeof f.content !== "string") throw new KitUnreadable("a file without path or content");

@@ -70,6 +70,9 @@ nhất, có phiên bản, cho cả những thứ đó.
 - Mọi máy gửi `kb_kit_machine_report` khi danh sách đổi, không đổi thì mỗi giờ: tên, phiên bản và mã lỗi (kiểm, phát hành, cài),
   không đường dẫn hay tên máy, người dùng; dưới 64 KiB (cắt danh sách).
 - `kb_kit_propose` không cần thẻ duyệt (giống `kb_remember`, trừ phiên đã có tin nhắn của người khác); `kb_kit_rollback` luôn hỏi.
+- `kb_kit_propose` và `kb_kit_get` nhận `dir` (thư mục trên máy, trong thư mục làm việc của phiên, thư mục trusted/pinned,
+  `~/.claude/skills` hoặc `<dữ liệu tunelo>/ai-kit/`; ngoài đó từ chối): tunelo tự đọc thư mục thành `files` hoặc ghi bản vào thư
+  mục mới/rỗng, máy chủ không đổi; `kb_kit_get` có `dir` ở phiên có tin nhắn của người khác thì hỏi trên thiết bị.
 
 ## Hệ quả
 

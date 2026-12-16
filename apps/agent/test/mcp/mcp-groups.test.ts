@@ -470,6 +470,7 @@ describe("the service's MCP host", () => {
 			"chat_send_message",
 			// A client without a ticket only reads the Knowledge Base, local writes on or not.
 			"kb_get_document",
+			"kb_kit_get",
 			"kb_memory_index",
 			"kb_memory_review",
 			"kb_recent",
