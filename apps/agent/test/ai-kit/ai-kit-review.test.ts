@@ -137,6 +137,11 @@ describe("the AI kit review's checks", () => {
 		expect(await rejectReason([manifest("sample-kit"), skill("Files live in /home/kit-tester/notes.")])).toContain("tên máy");
 	});
 
+	test("lets the account's user name through where it names a domain or project", async () => {
+		const kit = fakeKit([wireProposal(9, [manifest("sample-kit"), skill("Deploy to kit-tester.example and open the kit-tester-app repo.")])]);
+		expect(await reviewProposals(depsOf(kit))).toMatchObject({ approved: 1 });
+	});
+
 	test("lets loopback addresses through", async () => {
 		const kit = fakeKit([wireProposal(8, [manifest("sample-kit"), skill("Open http://127.0.0.1:3000 or bind 0.0.0.0.")])]);
 		expect(await reviewProposals(depsOf(kit))).toMatchObject({ approved: 1 });

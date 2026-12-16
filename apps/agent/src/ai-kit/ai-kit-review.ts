@@ -137,11 +137,14 @@ export function codeValidate(files: readonly KitFile[], name: string): string[] 
 function scan(files: readonly KitFile[], names: MachineNames): NonNullable<CheckReport["scan"]> {
 	const findings: Finding[] = [];
 	let binaryFiles = 0;
+	// The account's user name is left out: a person's own plugins name their own domains and projects, which often
+	// carry it. The home folder (which holds it) and the host name still count.
+	const plugin: MachineNames = { ...names, user: "" };
 	for (const file of files) {
 		const text = textOf(file);
 		if (text === undefined) binaryFiles++;
 		const whole = `${file.path}\n${text ?? ""}`;
-		const kind: Finding["kind"] | undefined = looksLikeSecret(whole) ? "secret" : looksLikeIncident(whole) ? "incident" : machineDetailIn(whole, names);
+		const kind: Finding["kind"] | undefined = looksLikeSecret(whole) ? "secret" : looksLikeIncident(whole) ? "incident" : machineDetailIn(whole, plugin);
 		if (kind && findings.length < MAX_FINDINGS) findings.push({ path: file.path, kind });
 	}
 	return { ok: findings.length === 0, findings, binaryFiles };
