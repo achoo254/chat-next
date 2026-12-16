@@ -1,5 +1,6 @@
 // Which folders the AI kit enables a repository's plugin in: the clones
-// Claude Code ran in, and a workspace folder for the clones directly inside it.
+// Claude Code ran in (and the top folder of the clone holding them), and a
+// workspace folder for the clones directly inside it.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -42,6 +43,22 @@ describe("the folders a repository's plugin is enabled in", () => {
 			]),
 		);
 		expect(folders).toHaveLength(4);
+	});
+
+	test("a folder inside a clone brings the clone's top folder too", async () => {
+		const root = tempDir();
+		const home = join(root, "home");
+		const claudeHome = join(home, ".claude");
+		const clone = join(root, "work", "example-app");
+		const sub = join(clone, "apps", "agent");
+		mkdirSync(join(clone, ".git"), { recursive: true });
+		mkdirSync(sub, { recursive: true });
+		claudeProject(claudeHome, "work-example-app-apps-agent", sub);
+		const folders = await claudeRepoFolders(claudeHome, home, gitOf({ [sub]: "https://example.com/owner/example-app.git" }));
+		expect(folders).toEqual([
+			{ dir: sub, repo: "example.com/owner/example-app" },
+			{ dir: clone, repo: "example.com/owner/example-app" },
+		]);
 	});
 
 	test("a folder that is no clone gives nothing, nor do the clones inside it", async () => {

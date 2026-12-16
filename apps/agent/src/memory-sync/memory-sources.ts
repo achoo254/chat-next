@@ -140,10 +140,20 @@ async function childClones(dir: string, git: GitRemote): Promise<{ dir: string; 
 	return out;
 }
 
+/** The top folder of the clone holding `dir`: the nearest folder upward with a `.git` entry; undefined when there is none. */
+function cloneRoot(dir: string): string | undefined {
+	for (let d = dir; ; d = dirname(d)) {
+		if (existsSync(join(d, ".git"))) return d;
+		if (dirname(d) === d) return undefined;
+	}
+}
+
 /**
  * The folders Claude Code ran in on this machine (the home folder left out)
  * with the repositories worked on there, each pair once: a clone's own
  * repository, and those of the clones directly inside it (a workspace).
+ * A folder inside a clone brings the clone's top folder too: Claude Code
+ * started below it still reads the skills of the top folder's `.claude`.
  */
 export async function claudeRepoFolders(claudeHome: string, home: string, git: GitRemote): Promise<RepoFolder[]> {
 	const out: RepoFolder[] = [];
@@ -153,6 +163,8 @@ export async function claudeRepoFolders(claudeHome: string, home: string, git: G
 	for (const p of await projectsWithCwd(claudeHome, home, git)) {
 		if (p.repo === "") continue;
 		add({ dir: p.cwd, repo: p.repo });
+		const top = cloneRoot(p.cwd);
+		if (top !== undefined && !samePath(top, p.cwd)) add({ dir: top, repo: p.repo });
 		for (const c of await childClones(p.cwd, git)) if (c.repo !== p.repo) add({ dir: p.cwd, repo: c.repo, workspace: true });
 	}
 	return out;

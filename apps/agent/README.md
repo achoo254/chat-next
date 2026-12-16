@@ -464,7 +464,7 @@ chối; không chắc: chờ chủ duyệt tay). Không có Claude hay khoá C�
 Không đặt `marketplace` thì máy không phát hành và không cài; `"publish": false` thì chỉ cài, không phát hành.
 Máy có `marketplace` cài plugin của chủ mỗi lượt: chưa có marketplace thì `claude plugin marketplace add`, có rồi thì `update` (tên
 marketplace lấy từ `claude plugin marketplace list --json`); plugin `global` cài và bật ở phạm vi người dùng; plugin `repo` cài nhưng
-tắt ở phạm vi người dùng, bật bằng `enabledPlugins` trong `.claude/settings.local.json` của từng thư mục dự án cùng repo, và của thư mục workspace chứa
+tắt ở phạm vi người dùng, bật bằng `enabledPlugins` trong `.claude/settings.local.json` của từng thư mục dự án cùng repo (và thư mục gốc của bản clone chứa nó), và của thư mục workspace chứa
 bản clone của repo ngay bên trong (giữ mọi
 khoá khác, ghi qua tệp tạm; JSON hỏng hoặc git không bỏ qua tệp đó thì không ghi, báo lỗi; không đụng `settings.json`); bản khác
 marketplace thì `update`; plugin bị xoá trên máy chủ thì gỡ và bỏ khoá `enabledPlugins`. `requirements.txt` của plugin đổi nội dung
