@@ -42,7 +42,7 @@ func (a *Adapter) startLive(sess []byte, handler telegram.UpdateHandler, require
 	if requireAuth {
 		// Only a signed-in account's calls are repeated: a login step sent twice could send a
 		// second code or leave a session behind that nobody holds.
-		opts.Middlewares = []telegram.Middleware{retryInternal()}
+		opts.Middlewares = []telegram.Middleware{retryInternal(), tagFloodMethod()}
 	}
 	if handler != nil {
 		opts.UpdateHandler = handler

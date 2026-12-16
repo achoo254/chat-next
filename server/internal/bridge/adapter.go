@@ -463,8 +463,12 @@ type MediaStream interface {
 
 // RateLimitError is returned by an adapter call the other app throttled
 // (Telegram FloodWait). The engine waits RetryAfter and tries again from the
-// same state instead of treating it as a failure.
-type RateLimitError struct{ RetryAfter time.Duration }
+// same state instead of treating it as a failure. Method names the call the
+// other app throttled when the adapter knows it ("" otherwise), for the log.
+type RateLimitError struct {
+	RetryAfter time.Duration
+	Method     string
+}
 
 func (e *RateLimitError) Error() string {
 	return fmt.Sprintf("bridge: rate limited, retry after %v", e.RetryAfter)

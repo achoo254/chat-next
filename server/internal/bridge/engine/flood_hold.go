@@ -37,7 +37,7 @@ func (r *runner) holdFlood(limit *bridge.RateLimitError, what string) {
 		r.floodUntil = until
 	}
 	r.logger.Warn("the other app asked to wait; the work is deferred, live events go on",
-		"what", what, "wait", limit.RetryAfter.String(), "until", until.Format(time.TimeOnly))
+		"what", what, "method", limit.Method, "wait", limit.RetryAfter.String(), "until", until.Format(time.TimeOnly))
 }
 
 // isWait reports a wait the other app asked for that came back instead of being slept.

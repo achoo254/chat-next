@@ -22,7 +22,7 @@ func translate(err error) error {
 		return nil
 	}
 	if d, ok := tgerr.AsFloodWait(err); ok {
-		return &bridge.RateLimitError{RetryAfter: d}
+		return &bridge.RateLimitError{RetryAfter: d, Method: floodMethod(err)}
 	}
 	if rpc, ok := tgerr.As(err); ok && sessionErrors[rpc.Type] {
 		return fmt.Errorf("%w: %s", bridge.ErrSessionRevoked, rpc.Type)
