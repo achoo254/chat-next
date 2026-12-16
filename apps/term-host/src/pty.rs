@@ -502,6 +502,7 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_sandboxed_program_enters_its_folder_inside_the_sandbox() {
         let spec = OpenSpec {

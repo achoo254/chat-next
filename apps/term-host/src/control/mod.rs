@@ -235,6 +235,21 @@ fn serve_link(stream: Stream, token: &str, hub: Sender<ControlMsg>, log: &Logger
             return;
         }
     };
+    match reader.confirm_owner() {
+        Ok(true) => {}
+        Ok(false) => {
+            log.warn("control: refused a client of another user");
+            reader.shutdown();
+            return;
+        }
+        Err(e) => {
+            log.warn(&format!(
+                "control: refused a client whose user could not be checked: {e}"
+            ));
+            reader.shutdown();
+            return;
+        }
+    }
     let (writer, closer) = match (reader.try_clone(), reader.try_clone()) {
         (Ok(w), Ok(c)) => (w, c),
         _ => {

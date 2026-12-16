@@ -26,8 +26,8 @@ use windows_sys::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
 };
 use windows_sys::Win32::Security::{
-    EqualSid, GetTokenInformation, TokenUser, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES,
-    TOKEN_QUERY, TOKEN_USER,
+    EqualSid, GetTokenInformation, RevertToSelf, TokenUser, PSECURITY_DESCRIPTOR,
+    SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, FlushFileBuffers, ReadFile, WriteFile, FILE_FLAG_FIRST_PIPE_INSTANCE,
@@ -35,12 +35,12 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 use windows_sys::Win32::System::Pipes::{
     ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeClientProcessId,
-    PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES,
-    PIPE_WAIT,
+    ImpersonateNamedPipeClient, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE,
+    PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
 };
 use windows_sys::Win32::System::Threading::{
-    CreateEventW, GetCurrentProcess, OpenProcess, OpenProcessToken, WaitForSingleObject, INFINITE,
-    PROCESS_QUERY_LIMITED_INFORMATION,
+    CreateEventW, GetCurrentProcess, GetCurrentThread, OpenProcess, OpenProcessToken,
+    OpenThreadToken, WaitForSingleObject, INFINITE, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows_sys::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
 
@@ -86,6 +86,9 @@ pub struct Stream {
     /// Milliseconds; 0 = no timeout.
     read_timeout: AtomicU32,
     write_timeout: AtomicU32,
+    /// The daemon's SID, while the client's own still has to be compared
+    /// with it (see `confirm_owner`); `None` once known to match.
+    unconfirmed: Option<Vec<u8>>,
 }
 
 impl Stream {
@@ -95,11 +98,26 @@ impl Stream {
             event: new_event()?,
             read_timeout: AtomicU32::new(0),
             write_timeout: AtomicU32::new(0),
+            unconfirmed: None,
         })
     }
 
     pub fn try_clone(&self) -> io::Result<Stream> {
         Stream::from_handle(self.pipe.clone())
+    }
+
+    /// Whether the client runs as the daemon's user. Settled at accept for
+    /// most clients; one whose process this daemon may not open (same user,
+    /// another logon session) is impersonated here, which Windows allows only
+    /// once data has been read from the pipe: call it after the first frame.
+    /// An error says why the client could not be checked (then it is refused).
+    pub fn confirm_owner(&mut self) -> io::Result<bool> {
+        let Some(own) = self.unconfirmed.take() else {
+            return Ok(true);
+        };
+        let sid = impersonated_sid(self.pipe.0)?;
+        // SAFETY: both hold SIDs copied from tokens.
+        Ok(unsafe { EqualSid(sid.as_ptr() as *mut c_void, own.as_ptr() as *mut c_void) != 0 })
     }
 
     /// Close the pipe like `shutdown(Both)` on a socket: blocked readers and
@@ -243,14 +261,21 @@ impl Drop for Descriptor {
 
 /// The user SID of a process token, as owned bytes.
 fn token_user_sid(process: HANDLE) -> io::Result<Vec<u8>> {
-    // SAFETY: standard two-call pattern for GetTokenInformation; the buffer
-    // outlives every pointer into it and the token handle is closed by Handle.
+    // SAFETY: the token handle is closed by Handle.
     unsafe {
         let mut token: HANDLE = null_mut();
         if OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 {
             return Err(io::Error::last_os_error());
         }
-        let token = Handle(token);
+        sid_of_token(&Handle(token))
+    }
+}
+
+/// The user SID held by an open token, as owned bytes.
+fn sid_of_token(token: &Handle) -> io::Result<Vec<u8>> {
+    // SAFETY: standard two-call pattern for GetTokenInformation; the buffer
+    // outlives every pointer into it.
+    unsafe {
         let mut len = 0u32;
         GetTokenInformation(token.0, TokenUser, null_mut(), 0, &mut len);
         if len == 0 {
@@ -361,23 +386,62 @@ pub(crate) fn restrict_to_owner(path: &Path, inherit: bool) -> io::Result<()> {
     Ok(())
 }
 
+/// What accept knows of the client's user.
+#[derive(Debug, PartialEq)]
+enum Owner {
+    Same,
+    Other,
+    /// Its process cannot be opened here: a process of the same user in
+    /// another logon session (started over SSH, or by a scheduled task) has a
+    /// default DACL naming that logon session, not the user. Settled by
+    /// impersonating it once it has written (`Stream::confirm_owner`).
+    Unknown,
+}
+
 /// Whether the process at the other end of `pipe` runs as `own`.
-fn client_is_owner(pipe: HANDLE, own: &[u8]) -> bool {
+fn client_owner(pipe: HANDLE, own: &[u8]) -> Owner {
     // SAFETY: valid pipe handle; the process handle is closed by Handle.
     unsafe {
         let mut pid = 0u32;
         if GetNamedPipeClientProcessId(pipe, &mut pid) == 0 {
-            return false;
+            return Owner::Other;
         }
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
         if process.is_null() {
-            return false;
+            return Owner::Unknown;
         }
         let process = Handle(process);
         match token_user_sid(process.0) {
-            Ok(sid) => EqualSid(sid.as_ptr() as *mut c_void, own.as_ptr() as *mut c_void) != 0,
-            Err(_) => false,
+            Ok(sid) if EqualSid(sid.as_ptr() as *mut c_void, own.as_ptr() as *mut c_void) != 0 => {
+                Owner::Same
+            }
+            Ok(_) => Owner::Other,
+            Err(_) => Owner::Unknown,
         }
+    }
+}
+
+/// The user SID of the client of `pipe`, read from its token while this
+/// thread impersonates it; the thread is always reverted before returning.
+fn impersonated_sid(pipe: HANDLE) -> io::Result<Vec<u8>> {
+    // SAFETY: valid pipe handle; the thread token is closed by Handle before
+    // RevertToSelf, and RevertToSelf runs on every path after impersonation.
+    unsafe {
+        if ImpersonateNamedPipeClient(pipe) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut token: HANDLE = null_mut();
+        // Opened with this process's own rights: the client's identity may not open its own thread token here.
+        let sid = if OpenThreadToken(GetCurrentThread(), TOKEN_QUERY, 1, &mut token) == 0 {
+            Err(io::Error::last_os_error())
+        } else {
+            sid_of_token(&Handle(token))
+        };
+        if RevertToSelf() == 0 {
+            // Still impersonating: never go on as the client.
+            std::process::abort();
+        }
+        sid
     }
 }
 
@@ -470,11 +534,18 @@ impl Listener {
                 }
             }
         }
-        if client_is_owner(pipe.0, &self.own) {
-            Ok(Some(stream))
-        } else {
-            stream.shutdown();
-            Ok(None)
+        match client_owner(pipe.0, &self.own) {
+            Owner::Same => Ok(Some(stream)),
+            Owner::Unknown => {
+                // The pipe's DACL already admits only this user; the SID is compared after the first frame.
+                let mut stream = stream;
+                stream.unconfirmed = Some(self.own.clone());
+                Ok(Some(stream))
+            }
+            Owner::Other => {
+                stream.shutdown();
+                Ok(None)
+            }
         }
     }
 }
@@ -498,4 +569,42 @@ pub fn connect(path: &Path) -> io::Result<Stream> {
         return Err(io::Error::last_os_error());
     }
     Stream::from_handle(Arc::new(Handle(h)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A client whose process cannot be opened is settled by impersonating
+    /// it after its first write (Windows refuses before any data was read).
+    #[test]
+    fn a_client_is_confirmed_by_impersonation_after_its_first_write() {
+        let name = format!("tunelo-term-host-test-{}", std::process::id());
+        let mut listener = Listener::bind_pipe(&name).expect("bind the pipe");
+        let path = format!(r"\\.\pipe\{name}");
+        let client = thread::spawn(move || connect(Path::new(&path)).expect("connect"));
+        let pipe = listener.next.clone().expect("a pipe instance");
+        // SAFETY: valid pipe handle; waits for the client opened above.
+        let connected = unsafe { ConnectNamedPipe(pipe.0, null_mut()) } != 0
+            || unsafe { GetLastError() } == ERROR_PIPE_CONNECTED;
+        assert!(connected, "the client connects");
+        assert_eq!(client_owner(pipe.0, &listener.own), Owner::Same);
+        let mut client = client.join().expect("client thread");
+        client.write_all(b"x").expect("the client writes");
+        let mut server = Stream::from_handle(pipe.clone()).expect("server stream");
+        let mut byte = [0u8; 1];
+        server.read_exact(&mut byte).expect("the first byte");
+        server.unconfirmed = Some(listener.own.clone());
+        assert!(
+            server.confirm_owner().expect("checked"),
+            "a client of this user is this user"
+        );
+        assert!(server.confirm_owner().expect("checked"), "settled once");
+        server.unconfirmed = Some(vec![1, 1, 0, 0, 0, 0, 0, 5, 18, 0, 0, 0]); // S-1-5-18, LocalSystem
+        assert!(
+            !server.confirm_owner().expect("checked"),
+            "another SID is refused"
+        );
+        drop(listener.next.take());
+    }
 }

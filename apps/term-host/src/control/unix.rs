@@ -16,6 +16,11 @@ impl Stream {
         self.0.try_clone().map(Stream)
     }
 
+    /// Always settled at accept on Unix (the peer's uid); see the Windows twin.
+    pub fn confirm_owner(&mut self) -> io::Result<bool> {
+        Ok(true)
+    }
+
     pub fn shutdown(&self) {
         let _ = self.0.shutdown(Shutdown::Both);
     }
