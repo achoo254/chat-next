@@ -77,6 +77,55 @@ export const aiKitCopy = {
 	} as Readonly<Record<string, string>>,
 	decidedBy: (who: string) => `quyết định: ${who}`,
 	noVersion: "không số",
+	// The files of a version, and two versions side by side.
+	viewFiles: "Xem tệp",
+	compare: "So với bản trước",
+	viewChanges: "Xem thay đổi",
+	filesTitle: (name: string, version: string) => `${name} ${version}`,
+	compareTitle: (name: string, before: string, after: string) => `${name}: ${before} → ${after}`,
+	proposalLabel: "đề xuất",
+	fileList: "Tệp",
+	change: {
+		added: "thêm",
+		removed: "bỏ",
+		changed: "sửa",
+		same: "",
+	} as Readonly<Record<string, string>>,
+	changeCounts: (added: number, changed: number, removed: number) => `${added} thêm · ${changed} sửa · ${removed} bỏ`,
+	noChange: "Hai bản giống nhau.",
+	binary: (size: number) => `Tệp nhị phân, ${size} byte: không hiện nội dung.`,
+	executable: "chạy được",
+	emptyFile: "Tệp rỗng.",
+	sameLines: (n: number) => `${n} dòng không đổi`,
+	// Rollback.
+	rollback: "Quay lại bản này",
+	rollbackTitle: (name: string, version: string) => `Quay lại ${name} ${version}?`,
+	rollbackLede: (version: string, latest: string) =>
+		`Tệp của bản ${version} được phát hành lại thành bản mới sau ${latest}, không qua kiểm lại vì đã được duyệt một lần. Mọi máy cài bản đó ở lượt chạy kế tiếp.`,
+	rolledBack: (version: string) => `Đã tạo bản ${version}; máy sẽ cài ở lượt chạy kế tiếp.`,
+	// What each machine runs.
+	machines: "Máy",
+	machinesEmpty: "Chưa máy nào báo. Máy có tunelo báo sau lượt chạy đầu tiên.",
+	machineReported: (when: string) => `báo ${when}`,
+	publisher: "máy phát hành",
+	tunelo: (version: string) => `tunelo ${version}`,
+	noMarketplace: "không cài plugin",
+	plugin: "Plugin",
+	pluginState: {
+		missing: "chưa cài",
+		off: "tắt",
+		behind: "lệch bản",
+		ok: "",
+	} as Readonly<Record<string, string>>,
+	machineErrors: "Lỗi gần nhất",
+	errorStage: {
+		review: "kiểm",
+		publish: "phát hành",
+		install: "cài",
+	} as Readonly<Record<string, string>>,
+	thirdParty: (n: number) => `Plugin bên thứ ba (${n})`,
+	agentKit: (n: number) => `${n} skill AgentKit`,
+	truncated: "Báo cáo bị cắt bớt vì quá dài.",
 };
 
 export type AiKitCopy = typeof aiKitCopy;

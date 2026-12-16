@@ -37,8 +37,31 @@ export function markdownBlocks(markdown: string): string[] {
 
 /** The blocks of `after` against `before`, in reading order (a removed block where it stood). */
 export function diffBlocks(before: string, after: string): DiffBlock[] {
-	const a = markdownBlocks(before);
-	const b = markdownBlocks(after);
+	return diffParts(markdownBlocks(before), markdownBlocks(after));
+}
+
+/** The lines of `after` against `before` (a file of code or text), in reading order. */
+export function diffLines(before: string, after: string): DiffBlock[] {
+	const lines = (text: string): string[] => (text === "" ? [] : text.replace(/\r\n?/g, "\n").replace(/\n$/, "").split("\n"));
+	// Within each run of changes the old lines come first, as a line diff reads.
+	const out: DiffBlock[] = [];
+	let run: DiffBlock[] = [];
+	const flush = () => {
+		out.push(...run.filter((l) => l.op === "removed"), ...run.filter((l) => l.op === "added"));
+		run = [];
+	};
+	for (const line of diffParts(lines(before), lines(after))) {
+		if (line.op === "same") {
+			flush();
+			out.push(line);
+		} else run.push(line);
+	}
+	flush();
+	return out;
+}
+
+/** Parts `b` against parts `a` by their longest common subsequence. */
+function diffParts(a: readonly string[], b: readonly string[]): DiffBlock[] {
 	if (a.length * b.length > MAX_CELLS) return [...a.map((text) => ({ op: "removed" as const, text })), ...b.map((text) => ({ op: "added" as const, text }))];
 	// Longest common subsequence, table from the end.
 	const width = b.length + 1;

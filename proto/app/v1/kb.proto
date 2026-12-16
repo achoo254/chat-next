@@ -196,6 +196,18 @@ service KbService {
   // (decided already, or not checked yet), aborted kb_kit_changed (another
   // version was approved since it was proposed), invalid_argument kb_invalid.
   rpc DecideKbAIKit(DecideKbAIKitRequest) returns (DecideKbAIKitResponse);
+  // One version or proposal of a plugin, whatever its state, with its files
+  // (text files with their text; a binary file by its size only). An
+  // unknown id is kb_not_found.
+  rpc GetKbAIKitFiles(GetKbAIKitFilesRequest) returns (GetKbAIKitFilesResponse);
+  // Brings back the files of an older approved version under a new number,
+  // one patch after the latest, without new checks (they were approved
+  // once); every machine installs it at its next round. invalid_argument
+  // kb_invalid when to_version is the latest already, kb_not_found when the
+  // plugin has no such version.
+  rpc RollbackKbAIKit(RollbackKbAIKitRequest) returns (RollbackKbAIKitResponse);
+  // What each of the user's machines last said it runs, the latest first.
+  rpc ListKbAIKitMachines(ListKbAIKitMachinesRequest) returns (ListKbAIKitMachinesResponse);
 
 
   // «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
@@ -1009,6 +1021,55 @@ message DecideKbAIKitRequest {
 
 message DecideKbAIKitResponse {
   KbAIKitVersion version = 1;
+}
+
+// A file of a plugin version.
+message KbAIKitFile {
+  // Relative to the plugin's root, with / between parts.
+  string path = 1;
+  bool executable = 2;
+  // Bytes.
+  int32 size = 3;
+  // Not UTF-8 text (an image, a font): text is "".
+  bool binary = 4;
+  string text = 5;
+}
+
+message GetKbAIKitFilesRequest {
+  int64 id = 1 [jstype = JS_NUMBER];
+}
+
+message GetKbAIKitFilesResponse {
+  KbAIKitVersion version = 1;
+  repeated KbAIKitFile files = 2;
+}
+
+message RollbackKbAIKitRequest {
+  string name = 1;
+  // The approved version whose files come back.
+  string to_version = 2;
+  string op_id = 3;
+}
+
+message RollbackKbAIKitResponse {
+  KbAIKitVersion version = 1;
+}
+
+message ListKbAIKitMachinesRequest {}
+
+// What one machine last said it runs.
+message KbAIKitMachine {
+  string machine = 1;
+  // The machine's own JSON object (its plugins and their versions, the
+  // marketplace, third-party plugins, the last failures as codes).
+  string report_json = 2;
+  int64 reported_at = 3 [jstype = JS_NUMBER];
+  // The machine holds a live publish lease.
+  bool publisher = 4;
+}
+
+message ListKbAIKitMachinesResponse {
+  repeated KbAIKitMachine machines = 1;
 }
 
 // What the reader says of a source.

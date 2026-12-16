@@ -277,14 +277,28 @@ func (s *Service) GetAIKitVersion(ctx context.Context, v Viewer, name, version s
 	if version != "" && !semverPattern.MatchString(version) {
 		return AIKitBundle{}, invalid("version must be x.y.z")
 	}
+	return s.aiKitBundle(ctx, v, `p.name = $2 AND v.version = CASE WHEN $3 = '' THEN p.latest_version ELSE $3 END`, name, version)
+}
+
+// GetAIKitVersionByID returns version or proposal id of v, whatever its
+// state, with its files; ErrNotFound when v has none of that id.
+func (s *Service) GetAIKitVersionByID(ctx context.Context, v Viewer, id int64) (AIKitBundle, error) {
+	if v.guest() {
+		return AIKitBundle{}, ErrForbidden
+	}
+	return s.aiKitBundle(ctx, v, `v.id = $2`, id)
+}
+
+// aiKitBundle reads the one version of v's plugins matching where (its
+// parameters from $2) with its plugin's scope and its files.
+func (s *Service) aiKitBundle(ctx context.Context, v Viewer, where string, args ...any) (AIKitBundle, error) {
 	var out AIKitBundle
 	err := s.read(ctx, v, func(tx pgx.Tx, sc scope) error {
 		var bundle []byte
 		var err error
 		out.AIKitVersion, err = scanAIKitVersion(tx.QueryRow(ctx, `SELECT `+aiKitVersionColumns+`, p.scope, coalesce(p.repo, ''), v.bundle
 			FROM kb.ai_kit_plugins p JOIN kb.ai_kit_versions v ON v.owner_id = p.owner_id AND v.name = p.name
-			WHERE p.owner_id = $1 AND p.name = $2 AND v.version = CASE WHEN $3 = '' THEN p.latest_version ELSE $3 END`,
-			sc.viewer, name, version), &out.Scope, &out.Repo, &bundle)
+			WHERE p.owner_id = $1 AND `+where, append([]any{sc.viewer}, args...)...), &out.Scope, &out.Repo, &bundle)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}

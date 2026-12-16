@@ -545,6 +545,24 @@ function createKbClient(transport: Transport): KbApi {
 		aiKitHistory: (name) => call(async () => (await rpc.getKbAIKitHistory({ name })).versions.map(toAiKitVersion)),
 		decideAiKit: (id, approve, reason, opId) =>
 			call(async () => toAiKitVersion(required((await rpc.decideKbAIKit({ id: BigInt(id), approve, reason, opId })).version))),
+		aiKitFiles: (id) =>
+			call(async () => {
+				const r = await rpc.getKbAIKitFiles({ id: BigInt(id) });
+				return {
+					version: toAiKitVersion(required(r.version)),
+					files: r.files.map((f) => ({ path: f.path, executable: f.executable, size: f.size, binary: f.binary, text: f.text })),
+				};
+			}),
+		rollbackAiKit: (name, toVersion, opId) => call(async () => toAiKitVersion(required((await rpc.rollbackKbAIKit({ name, toVersion, opId })).version))),
+		aiKitMachines: () =>
+			call(async () =>
+				(await rpc.listKbAIKitMachines({})).machines.map((m) => ({
+					machine: m.machine,
+					report: jsonObject(m.reportJson),
+					reportedAt: num(m.reportedAt),
+					publisher: m.publisher,
+				})),
+			),
 		sessionUserId: () =>
 			call(async () => {
 				const r = await users.getSelf({ allowSignedOut: true });

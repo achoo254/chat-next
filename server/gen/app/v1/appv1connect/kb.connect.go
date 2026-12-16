@@ -141,6 +141,15 @@ const (
 	KbServiceGetKbAIKitHistoryProcedure = "/app.v1.KbService/GetKbAIKitHistory"
 	// KbServiceDecideKbAIKitProcedure is the fully-qualified name of the KbService's DecideKbAIKit RPC.
 	KbServiceDecideKbAIKitProcedure = "/app.v1.KbService/DecideKbAIKit"
+	// KbServiceGetKbAIKitFilesProcedure is the fully-qualified name of the KbService's GetKbAIKitFiles
+	// RPC.
+	KbServiceGetKbAIKitFilesProcedure = "/app.v1.KbService/GetKbAIKitFiles"
+	// KbServiceRollbackKbAIKitProcedure is the fully-qualified name of the KbService's RollbackKbAIKit
+	// RPC.
+	KbServiceRollbackKbAIKitProcedure = "/app.v1.KbService/RollbackKbAIKit"
+	// KbServiceListKbAIKitMachinesProcedure is the fully-qualified name of the KbService's
+	// ListKbAIKitMachines RPC.
+	KbServiceListKbAIKitMachinesProcedure = "/app.v1.KbService/ListKbAIKitMachines"
 	// KbServiceListKbIntelSourcesProcedure is the fully-qualified name of the KbService's
 	// ListKbIntelSources RPC.
 	KbServiceListKbIntelSourcesProcedure = "/app.v1.KbService/ListKbIntelSources"
@@ -313,6 +322,18 @@ type KbServiceClient interface {
 	// (decided already, or not checked yet), aborted kb_kit_changed (another
 	// version was approved since it was proposed), invalid_argument kb_invalid.
 	DecideKbAIKit(context.Context, *connect.Request[v1.DecideKbAIKitRequest]) (*connect.Response[v1.DecideKbAIKitResponse], error)
+	// One version or proposal of a plugin, whatever its state, with its files
+	// (text files with their text; a binary file by its size only). An
+	// unknown id is kb_not_found.
+	GetKbAIKitFiles(context.Context, *connect.Request[v1.GetKbAIKitFilesRequest]) (*connect.Response[v1.GetKbAIKitFilesResponse], error)
+	// Brings back the files of an older approved version under a new number,
+	// one patch after the latest, without new checks (they were approved
+	// once); every machine installs it at its next round. invalid_argument
+	// kb_invalid when to_version is the latest already, kb_not_found when the
+	// plugin has no such version.
+	RollbackKbAIKit(context.Context, *connect.Request[v1.RollbackKbAIKitRequest]) (*connect.Response[v1.RollbackKbAIKitResponse], error)
+	// What each of the user's machines last said it runs, the latest first.
+	ListKbAIKitMachines(context.Context, *connect.Request[v1.ListKbAIKitMachinesRequest]) (*connect.Response[v1.ListKbAIKitMachinesResponse], error)
 	// «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
 	// for the security news, one list for the account, with how far each was
 	// read, and the one machine chosen to read them. Only that machine reads;
@@ -608,6 +629,24 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("DecideKbAIKit")),
 			connect.WithClientOptions(opts...),
 		),
+		getKbAIKitFiles: connect.NewClient[v1.GetKbAIKitFilesRequest, v1.GetKbAIKitFilesResponse](
+			httpClient,
+			baseURL+KbServiceGetKbAIKitFilesProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("GetKbAIKitFiles")),
+			connect.WithClientOptions(opts...),
+		),
+		rollbackKbAIKit: connect.NewClient[v1.RollbackKbAIKitRequest, v1.RollbackKbAIKitResponse](
+			httpClient,
+			baseURL+KbServiceRollbackKbAIKitProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("RollbackKbAIKit")),
+			connect.WithClientOptions(opts...),
+		),
+		listKbAIKitMachines: connect.NewClient[v1.ListKbAIKitMachinesRequest, v1.ListKbAIKitMachinesResponse](
+			httpClient,
+			baseURL+KbServiceListKbAIKitMachinesProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("ListKbAIKitMachines")),
+			connect.WithClientOptions(opts...),
+		),
 		listKbIntelSources: connect.NewClient[v1.ListKbIntelSourcesRequest, v1.ListKbIntelSourcesResponse](
 			httpClient,
 			baseURL+KbServiceListKbIntelSourcesProcedure,
@@ -702,6 +741,9 @@ type kbServiceClient struct {
 	listKbAIKit                 *connect.Client[v1.ListKbAIKitRequest, v1.ListKbAIKitResponse]
 	getKbAIKitHistory           *connect.Client[v1.GetKbAIKitHistoryRequest, v1.GetKbAIKitHistoryResponse]
 	decideKbAIKit               *connect.Client[v1.DecideKbAIKitRequest, v1.DecideKbAIKitResponse]
+	getKbAIKitFiles             *connect.Client[v1.GetKbAIKitFilesRequest, v1.GetKbAIKitFilesResponse]
+	rollbackKbAIKit             *connect.Client[v1.RollbackKbAIKitRequest, v1.RollbackKbAIKitResponse]
+	listKbAIKitMachines         *connect.Client[v1.ListKbAIKitMachinesRequest, v1.ListKbAIKitMachinesResponse]
 	listKbIntelSources          *connect.Client[v1.ListKbIntelSourcesRequest, v1.ListKbIntelSourcesResponse]
 	setKbIntelSource            *connect.Client[v1.SetKbIntelSourceRequest, v1.SetKbIntelSourceResponse]
 	setKbIntelReader            *connect.Client[v1.SetKbIntelReaderRequest, v1.SetKbIntelReaderResponse]
@@ -917,6 +959,21 @@ func (c *kbServiceClient) DecideKbAIKit(ctx context.Context, req *connect.Reques
 	return c.decideKbAIKit.CallUnary(ctx, req)
 }
 
+// GetKbAIKitFiles calls app.v1.KbService.GetKbAIKitFiles.
+func (c *kbServiceClient) GetKbAIKitFiles(ctx context.Context, req *connect.Request[v1.GetKbAIKitFilesRequest]) (*connect.Response[v1.GetKbAIKitFilesResponse], error) {
+	return c.getKbAIKitFiles.CallUnary(ctx, req)
+}
+
+// RollbackKbAIKit calls app.v1.KbService.RollbackKbAIKit.
+func (c *kbServiceClient) RollbackKbAIKit(ctx context.Context, req *connect.Request[v1.RollbackKbAIKitRequest]) (*connect.Response[v1.RollbackKbAIKitResponse], error) {
+	return c.rollbackKbAIKit.CallUnary(ctx, req)
+}
+
+// ListKbAIKitMachines calls app.v1.KbService.ListKbAIKitMachines.
+func (c *kbServiceClient) ListKbAIKitMachines(ctx context.Context, req *connect.Request[v1.ListKbAIKitMachinesRequest]) (*connect.Response[v1.ListKbAIKitMachinesResponse], error) {
+	return c.listKbAIKitMachines.CallUnary(ctx, req)
+}
+
 // ListKbIntelSources calls app.v1.KbService.ListKbIntelSources.
 func (c *kbServiceClient) ListKbIntelSources(ctx context.Context, req *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error) {
 	return c.listKbIntelSources.CallUnary(ctx, req)
@@ -1105,6 +1162,18 @@ type KbServiceHandler interface {
 	// (decided already, or not checked yet), aborted kb_kit_changed (another
 	// version was approved since it was proposed), invalid_argument kb_invalid.
 	DecideKbAIKit(context.Context, *connect.Request[v1.DecideKbAIKitRequest]) (*connect.Response[v1.DecideKbAIKitResponse], error)
+	// One version or proposal of a plugin, whatever its state, with its files
+	// (text files with their text; a binary file by its size only). An
+	// unknown id is kb_not_found.
+	GetKbAIKitFiles(context.Context, *connect.Request[v1.GetKbAIKitFilesRequest]) (*connect.Response[v1.GetKbAIKitFilesResponse], error)
+	// Brings back the files of an older approved version under a new number,
+	// one patch after the latest, without new checks (they were approved
+	// once); every machine installs it at its next round. invalid_argument
+	// kb_invalid when to_version is the latest already, kb_not_found when the
+	// plugin has no such version.
+	RollbackKbAIKit(context.Context, *connect.Request[v1.RollbackKbAIKitRequest]) (*connect.Response[v1.RollbackKbAIKitResponse], error)
+	// What each of the user's machines last said it runs, the latest first.
+	ListKbAIKitMachines(context.Context, *connect.Request[v1.ListKbAIKitMachinesRequest]) (*connect.Response[v1.ListKbAIKitMachinesResponse], error)
 	// «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
 	// for the security news, one list for the account, with how far each was
 	// read, and the one machine chosen to read them. Only that machine reads;
@@ -1396,6 +1465,24 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("DecideKbAIKit")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceGetKbAIKitFilesHandler := connect.NewUnaryHandler(
+		KbServiceGetKbAIKitFilesProcedure,
+		svc.GetKbAIKitFiles,
+		connect.WithSchema(kbServiceMethods.ByName("GetKbAIKitFiles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceRollbackKbAIKitHandler := connect.NewUnaryHandler(
+		KbServiceRollbackKbAIKitProcedure,
+		svc.RollbackKbAIKit,
+		connect.WithSchema(kbServiceMethods.ByName("RollbackKbAIKit")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceListKbAIKitMachinesHandler := connect.NewUnaryHandler(
+		KbServiceListKbAIKitMachinesProcedure,
+		svc.ListKbAIKitMachines,
+		connect.WithSchema(kbServiceMethods.ByName("ListKbAIKitMachines")),
+		connect.WithHandlerOptions(opts...),
+	)
 	kbServiceListKbIntelSourcesHandler := connect.NewUnaryHandler(
 		KbServiceListKbIntelSourcesProcedure,
 		svc.ListKbIntelSources,
@@ -1528,6 +1615,12 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceGetKbAIKitHistoryHandler.ServeHTTP(w, r)
 		case KbServiceDecideKbAIKitProcedure:
 			kbServiceDecideKbAIKitHandler.ServeHTTP(w, r)
+		case KbServiceGetKbAIKitFilesProcedure:
+			kbServiceGetKbAIKitFilesHandler.ServeHTTP(w, r)
+		case KbServiceRollbackKbAIKitProcedure:
+			kbServiceRollbackKbAIKitHandler.ServeHTTP(w, r)
+		case KbServiceListKbAIKitMachinesProcedure:
+			kbServiceListKbAIKitMachinesHandler.ServeHTTP(w, r)
 		case KbServiceListKbIntelSourcesProcedure:
 			kbServiceListKbIntelSourcesHandler.ServeHTTP(w, r)
 		case KbServiceSetKbIntelSourceProcedure:
@@ -1715,6 +1808,18 @@ func (UnimplementedKbServiceHandler) GetKbAIKitHistory(context.Context, *connect
 
 func (UnimplementedKbServiceHandler) DecideKbAIKit(context.Context, *connect.Request[v1.DecideKbAIKitRequest]) (*connect.Response[v1.DecideKbAIKitResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.DecideKbAIKit is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) GetKbAIKitFiles(context.Context, *connect.Request[v1.GetKbAIKitFilesRequest]) (*connect.Response[v1.GetKbAIKitFilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.GetKbAIKitFiles is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) RollbackKbAIKit(context.Context, *connect.Request[v1.RollbackKbAIKitRequest]) (*connect.Response[v1.RollbackKbAIKitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.RollbackKbAIKit is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) ListKbAIKitMachines(context.Context, *connect.Request[v1.ListKbAIKitMachinesRequest]) (*connect.Response[v1.ListKbAIKitMachinesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbAIKitMachines is not implemented"))
 }
 
 func (UnimplementedKbServiceHandler) ListKbIntelSources(context.Context, *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error) {

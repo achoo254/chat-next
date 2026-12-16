@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	appv1 "app.local/server/gen/app/v1"
 	"app.local/server/internal/kb"
@@ -77,5 +78,59 @@ func (s *kbService) DecideKbAIKit(ctx context.Context, req *connect.Request[appv
 			return nil, err
 		}
 		return &appv1.DecideKbAIKitResponse{Version: kbAIKitVersionPB(ver)}, nil
+	})
+}
+
+// rollbackProposer names the web page as the proposer of a rollback the
+// user asked for there.
+const rollbackProposer = "web"
+
+// kbAIKitFilePB gives a text file its text and a binary one (not UTF-8, or
+// holding a NUL) its size only.
+func kbAIKitFilePB(f kb.AIKitFile) *appv1.KbAIKitFile {
+	out := &appv1.KbAIKitFile{Path: f.Path, Executable: f.Executable, Size: int32(len(f.Content))}
+	if utf8.Valid(f.Content) && !strings.ContainsRune(string(f.Content), 0) {
+		out.Text = string(f.Content)
+	} else {
+		out.Binary = true
+	}
+	return out
+}
+
+func (s *kbService) GetKbAIKitFiles(ctx context.Context, req *connect.Request[appv1.GetKbAIKitFilesRequest]) (*connect.Response[appv1.GetKbAIKitFilesResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.GetKbAIKitFilesRequest) (*appv1.GetKbAIKitFilesResponse, error) {
+		b, err := s.kb.GetAIKitVersionByID(ctx, v, m.GetId())
+		if err != nil {
+			return nil, err
+		}
+		out := &appv1.GetKbAIKitFilesResponse{Version: kbAIKitVersionPB(b.AIKitVersion), Files: make([]*appv1.KbAIKitFile, 0, len(b.FileList))}
+		for _, f := range b.FileList {
+			out.Files = append(out.Files, kbAIKitFilePB(f))
+		}
+		return out, nil
+	})
+}
+
+func (s *kbService) RollbackKbAIKit(ctx context.Context, req *connect.Request[appv1.RollbackKbAIKitRequest]) (*connect.Response[appv1.RollbackKbAIKitResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, m *appv1.RollbackKbAIKitRequest) (*appv1.RollbackKbAIKitResponse, error) {
+		ver, err := s.kb.RollbackAIKit(ctx, v, kb.AIKitRollback{ProposedBy: rollbackProposer, Name: m.GetName(), ToVersion: m.GetToVersion()}, m.GetOpId())
+		if err != nil {
+			return nil, err
+		}
+		return &appv1.RollbackKbAIKitResponse{Version: kbAIKitVersionPB(ver)}, nil
+	})
+}
+
+func (s *kbService) ListKbAIKitMachines(ctx context.Context, req *connect.Request[appv1.ListKbAIKitMachinesRequest]) (*connect.Response[appv1.ListKbAIKitMachinesResponse], error) {
+	return kbCall(ctx, s, req, func(v kb.Viewer, _ *appv1.ListKbAIKitMachinesRequest) (*appv1.ListKbAIKitMachinesResponse, error) {
+		list, err := s.kb.AIKitMachines(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		out := &appv1.ListKbAIKitMachinesResponse{Machines: make([]*appv1.KbAIKitMachine, 0, len(list))}
+		for _, m := range list {
+			out.Machines = append(out.Machines, &appv1.KbAIKitMachine{Machine: m.Machine, ReportJson: string(m.Report), ReportedAt: m.ReportedAt.Unix(), Publisher: m.Publisher})
+		}
+		return out, nil
 	})
 }

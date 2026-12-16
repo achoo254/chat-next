@@ -351,6 +351,32 @@ export interface KbAiKitVersion {
 	readonly publishedAt: number;
 }
 
+/** A file of a plugin version: a text file with its text, a binary one by its size only. */
+export interface KbAiKitFile {
+	/** Relative to the plugin's root, with / between parts. */
+	readonly path: string;
+	readonly executable: boolean;
+	readonly size: number;
+	readonly binary: boolean;
+	readonly text: string;
+}
+
+/** A version or a proposal with its files. */
+export interface KbAiKitFiles {
+	readonly version: KbAiKitVersion;
+	readonly files: readonly KbAiKitFile[];
+}
+
+/** What one machine last said it runs. */
+export interface KbAiKitMachine {
+	readonly machine: string;
+	/** The machine's report, parsed; null when it is not an object. */
+	readonly report: Readonly<Record<string, unknown>> | null;
+	readonly reportedAt: number;
+	/** The machine holds a live publish lease. */
+	readonly publisher: boolean;
+}
+
 /**
  * Why a call failed: the code word of a refusal (kb.proto), "network" when
  * the server could not be reached, "canceled" when the user stopped it,
@@ -460,6 +486,12 @@ export interface KbApi {
 	aiKitHistory(name: string): Promise<readonly KbAiKitVersion[]>;
 	/** Approves a proposal a machine checked and left waiting, or rejects it (a reason is required). */
 	decideAiKit(id: number, approve: boolean, reason: string, opId: string): Promise<KbAiKitVersion>;
+	/** A version or a proposal, whatever its state, with its files. */
+	aiKitFiles(id: number): Promise<KbAiKitFiles>;
+	/** Brings back an older approved version's files under a new number. */
+	rollbackAiKit(name: string, toVersion: string, opId: string): Promise<KbAiKitVersion>;
+	/** What each machine last said it runs, the latest first. */
+	aiKitMachines(): Promise<readonly KbAiKitMachine[]>;
 	/** The account the session belongs to now (0 when signed out): drafts are never sent for another. */
 	sessionUserId(): Promise<number>;
 }

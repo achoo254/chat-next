@@ -76,7 +76,7 @@ nhất, có phiên bản, cho cả những thứ đó.
 
 ## Cài đặt phía web
 
-- Knowledge › «Bộ AI» (`/kb/ai-kit`, `apps/web/src/kb/kb-ai-kit.tsx`) qua `ListKbAIKit`, `GetKbAIKitHistory`, `DecideKbAIKit` của `KbService`: danh sách plugin (phạm vi, bản mới nhất, số đề xuất chờ, lịch sử gập lại), hàng đề xuất với từng bước kiểm của máy và câu trả lời của Jev; chủ duyệt hay từ chối (bắt buộc lý do) đề xuất máy đã kiểm, đề xuất chưa kiểm chỉ hiện «Đang chờ máy kiểm». Cây tệp, diff, rollback và bảng máy chưa có trên web.
+- Knowledge › «Bộ AI» (`/kb/ai-kit`, `apps/web/src/kb/kb-ai-kit.tsx`) qua `ListKbAIKit`, `GetKbAIKitHistory`, `DecideKbAIKit`, `GetKbAIKitFiles`, `RollbackKbAIKit`, `ListKbAIKitMachines` của `KbService`: danh sách plugin (phạm vi, bản mới nhất, số đề xuất chờ, lịch sử gập lại), hàng đề xuất với từng bước kiểm của máy và câu trả lời của Jev; chủ duyệt hay từ chối (bắt buộc lý do) đề xuất máy đã kiểm, đề xuất chưa kiểm chỉ hiện «Đang chờ máy kiểm». Mỗi bản trong lịch sử mở được tệp của nó (hộp cỡ L: danh sách tệp bên trái, nội dung bên phải; tệp nhị phân chỉ hiện cỡ), so với bản nó được làm từ (tệp thêm, sửa, bỏ và các dòng đổi, dòng không đổi gập lại), và quay lại bản đó (hộp xác nhận; rollback từ web ghi người đề xuất là `web`); đề xuất đang chờ mở được thay đổi so với bản gốc. Bảng máy: mỗi plugin một hàng, mỗi máy một cột, bản đã cài (lệch bản, tắt, chưa cài được tô), dưới bảng là bản tunelo, lỗi gần nhất và plugin bên thứ ba của từng máy.
 
 ## Hệ quả
 

@@ -2,13 +2,18 @@
 // version and how many proposals wait, the proposals still open (those a
 // tunelo machine checked and left for the user, with each check step and
 // Jev's answer, and those no machine checked yet), and each plugin's past
-// versions, folded. Approving needs a machine's checks first; rejecting
-// asks for a reason in a small dialog. After a decision the page reloads.
+// versions, folded, each with its files, the change from the version it was
+// made from, and a rollback to it; then what each machine runs. Approving
+// needs a machine's checks first; rejecting asks for a reason and a rollback
+// for a confirmation in a small dialog. After either the page reloads.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useServices } from "../messaging/data/services.tsx";
 import { DialogHead, Modal, useDomId } from "../messaging/ui/parts.tsx";
 import { KbError, kbErrorKind, newOpId, type KbAiKitPlugin, type KbAiKitVersion, type KbErrorKind } from "./kb-api.ts";
 import { aiKitCopy as k } from "./kb-ai-kit-copy.ts";
+import { KitFilesDialog } from "./kb-ai-kit-files-dialog.tsx";
+import { KitMachineTable } from "./kb-ai-kit-machine-table.tsx";
+import { machineView, type MachineView } from "./kb-ai-kit-machines.ts";
 import { checkRows, decidedVersions, jevView, openProposals, percent, proposalState, scanFindings } from "./kb-ai-kit-model.ts";
 import { useKb } from "./kb-data.ts";
 import { errorText } from "./kb-errors.ts";
@@ -21,7 +26,22 @@ import { useKbCopy } from "./use-kb-copy.ts";
 /** At most this many past versions show under a plugin. */
 const HISTORY_SHOWN = 10;
 
-type Ready = { readonly plugins: readonly KbAiKitPlugin[]; readonly open: readonly KbAiKitVersion[] };
+type Ready = {
+	readonly plugins: readonly KbAiKitPlugin[];
+	readonly open: readonly KbAiKitVersion[];
+	/** Every version of the plugins with proposals, to find the version a proposal was made from. */
+	readonly known: readonly KbAiKitVersion[];
+	readonly machines: readonly MachineView[];
+};
+
+/** Which files to show: one version alone, or against an older one. */
+type Shown = { readonly id: number; readonly againstId: number | null };
+
+/** The id of `name`'s approved `version` among `versions`; null when it is not there (a new plugin's proposal). */
+function versionId(versions: readonly KbAiKitVersion[], name: string, version: string): number | null {
+	if (version === "") return null;
+	return versions.find((v) => v.name === name && v.version === version)?.id ?? null;
+}
 type Load = { readonly kind: "loading" } | { readonly kind: "error"; readonly error: KbError } | { readonly kind: "ready"; readonly value: Ready };
 
 function asKbError(err: unknown): KbError {
@@ -42,10 +62,11 @@ export function AiKitPage() {
 	useEffect(() => {
 		let live = true;
 		(async (): Promise<Ready> => {
-			const plugins = await api.aiKit();
+			const [plugins, machines] = await Promise.all([api.aiKit(), api.aiKitMachines()]);
 			// Only plugins with something waiting are asked for their proposals.
 			const histories = await Promise.all(plugins.filter((p) => p.pending > 0).map((p) => api.aiKitHistory(p.name)));
-			return { plugins, open: openProposals(histories.flat()) };
+			const known = histories.flat();
+			return { plugins, open: openProposals(known), known, machines: machines.map((m) => machineView(m, plugins)) };
 		})().then(
 			(value) => live && setLoad({ kind: "ready", value }),
 			(err: unknown) => live && setLoad((now) => (now.kind === "ready" ? now : { kind: "error", error: asKbError(err) })),
@@ -74,7 +95,7 @@ export function AiKitPage() {
 							) : (
 								<ul className="kb-kit-queue" aria-label={k.queue}>
 									{load.value.open.map((v) => (
-										<Proposal key={v.id} version={v} onDecided={reload} />
+										<Proposal key={v.id} version={v} baseId={versionId(load.value.known, v.name, v.baseVersion)} onDecided={reload} />
 									))}
 								</ul>
 							)}
@@ -84,9 +105,13 @@ export function AiKitPage() {
 							<ul className="kb-memory-list" aria-label={k.plugins}>
 								{/* Keyed by the load too: a folded history read before a decision is asked again after it. */}
 								{load.value.plugins.map((p) => (
-									<PluginRow key={`${p.name}:${attempt}`} plugin={p} />
+									<PluginRow key={`${p.name}:${attempt}`} plugin={p} onRolledBack={reload} />
 								))}
 							</ul>
+						</section>
+						<section className="kb-memory-group" aria-labelledby="kb-ai-kit-machines">
+							<h2 id="kb-ai-kit-machines">{k.machines}</h2>
+							<KitMachineTable machines={load.value.machines} plugins={load.value.plugins} />
 						</section>
 					</>
 				))}
@@ -94,7 +119,7 @@ export function AiKitPage() {
 	);
 }
 
-function PluginRow({ plugin: p }: { plugin: KbAiKitPlugin }) {
+function PluginRow({ plugin: p, onRolledBack }: { plugin: KbAiKitPlugin; onRolledBack: () => void }) {
 	const copy = useKbCopy();
 	const latest = p.latestVersion === "" ? k.neverApproved : k.latest(p.latestVersion, p.latestStatus === "published");
 	return (
@@ -109,7 +134,7 @@ function PluginRow({ plugin: p }: { plugin: KbAiKitPlugin }) {
 				<span className="muted kb-memory-meta">
 					{latest} · {relativeTime(p.updatedAt, nowSeconds(), copy)}
 				</span>
-				<PluginHistory name={p.name} />
+				<PluginHistory plugin={p} onRolledBack={onRolledBack} />
 			</div>
 		</li>
 	);
@@ -119,17 +144,20 @@ type HistoryLoad =
 	| { readonly kind: "idle" }
 	| { readonly kind: "loading" }
 	| { readonly kind: "error"; readonly error: KbError }
-	| { readonly kind: "done"; readonly versions: readonly KbAiKitVersion[] };
+	| { readonly kind: "done"; readonly versions: readonly KbAiKitVersion[]; readonly all: readonly KbAiKitVersion[] };
 
-/** The plugin's decided versions, asked for the first time the fold opens. */
-function PluginHistory({ name }: { name: string }) {
+/** The plugin's decided versions, asked for the first time the fold opens; each opens its files, its change, or a rollback to it. */
+function PluginHistory({ plugin, onRolledBack }: { plugin: KbAiKitPlugin; onRolledBack: () => void }) {
 	const copy = useKbCopy();
-	const { api } = useKb();
+	const { api, status } = useKb();
+	const name = plugin.name;
 	const [load, setLoad] = useState<HistoryLoad>({ kind: "idle" });
+	const [shown, setShown] = useState<Shown | null>(null);
+	const [rollbackTo, setRollbackTo] = useState("");
 	const fetchHistory = () => {
 		setLoad({ kind: "loading" });
 		api.aiKitHistory(name).then(
-			(versions) => setLoad({ kind: "done", versions: decidedVersions(versions) }),
+			(versions) => setLoad({ kind: "done", versions: decidedVersions(versions), all: versions }),
 			(err: unknown) => setLoad({ kind: "error", error: asKbError(err) }),
 		);
 	};
@@ -155,20 +183,81 @@ function PluginHistory({ name }: { name: string }) {
 								{v.decision !== "" && ` · ${k.decidedBy(k.decision[v.decision] ?? v.decision)}`} · {relativeTime(v.decidedAt || v.proposedAt, now, copy)}
 								{v.summary !== "" && <span className="muted"> · {v.summary}</span>}
 								{v.status === "rejected" && v.reason !== "" && <span className="kb-sync-error"> · {v.reason}</span>}
+								<span className="kb-kit-row-actions">
+									<button type="button" className="btn btn-sm" onClick={() => setShown({ id: v.id, againstId: null })}>
+										{k.viewFiles}
+									</button>
+									{versionId(load.all, name, v.baseVersion) !== null && (
+										<button type="button" className="btn btn-sm" onClick={() => setShown({ id: v.id, againstId: versionId(load.all, name, v.baseVersion) })}>
+											{k.compare}
+										</button>
+									)}
+									{status.writable && !plugin.deleted && (v.status === "approved" || v.status === "published") && v.version !== plugin.latestVersion && (
+										<button type="button" className="btn btn-sm" onClick={() => setRollbackTo(v.version)}>
+											{k.rollback}
+										</button>
+									)}
+								</span>
 							</li>
 						))}
 					</ul>
 				))}
+			{shown !== null && <KitFilesDialog id={shown.id} againstId={shown.againstId} onClose={() => setShown(null)} />}
+			{rollbackTo !== "" && (
+				<RollbackDialog name={name} version={rollbackTo} latest={plugin.latestVersion} onDone={onRolledBack} onClose={() => setRollbackTo("")} />
+			)}
 		</details>
 	);
 }
 
-function Proposal({ version: v, onDecided }: { version: KbAiKitVersion; onDecided: () => void }) {
+/** Size S: one sentence and a confirmation. One op id for the dialog, so a retry is the same rollback. */
+function RollbackDialog({ name, version, latest, onDone, onClose }: { name: string; version: string; latest: string; onDone: () => void; onClose: () => void }) {
+	const copy = useKbCopy();
+	const { api } = useKb();
+	const { toasts } = useServices();
+	const id = useDomId("kb-kit-rollback");
+	const [busy, setBusy] = useState(false);
+	const [opId] = useState(newOpId);
+	const confirm = () => {
+		if (busy) return;
+		setBusy(true);
+		api.rollbackAiKit(name, version, opId).then(
+			(done) => {
+				toasts.show(k.rolledBack(done.version));
+				onClose();
+				onDone();
+			},
+			(err: unknown) => {
+				setBusy(false);
+				toasts.show(errorText(kbErrorKind(err), copy));
+			},
+		);
+	};
+	return (
+		<Modal labelledBy={id} onClose={onClose} className="narrow">
+			<DialogHead id={id} title={k.rollbackTitle(name, version)} onClose={onClose} />
+			<div className="dlg-body stack">
+				<p className="dlg-lede">{k.rollbackLede(version, latest)}</p>
+			</div>
+			<div className="dlg-foot">
+				<button type="button" className="btn" onClick={onClose}>
+					{copy.common.cancel}
+				</button>
+				<button type="button" className="btn btn-primary" aria-busy={busy} disabled={busy} onClick={confirm}>
+					{k.rollback}
+				</button>
+			</div>
+		</Modal>
+	);
+}
+
+function Proposal({ version: v, baseId, onDecided }: { version: KbAiKitVersion; baseId: number | null; onDecided: () => void }) {
 	const copy = useKbCopy();
 	const { api, status } = useKb();
 	const { toasts } = useServices();
 	const [busy, setBusy] = useState(false);
 	const [rejecting, setRejecting] = useState(false);
+	const [viewing, setViewing] = useState(false);
 	const waiting = proposalState(v) === "waiting_owner";
 	const failed = (err: unknown) => {
 		const kind = kbErrorKind(err);
@@ -202,7 +291,11 @@ function Proposal({ version: v, onDecided }: { version: KbAiKitVersion; onDecide
 			<span className="muted kb-memory-meta">
 				{k.proposedBy(v.proposedBy, relativeTime(v.proposedAt, nowSeconds(), copy))} · {k.files(v.files)}
 				{v.reviewedBy !== "" && ` · ${k.checkedBy(v.reviewedBy)}`}
+				<button type="button" className="btn btn-sm kb-kit-inline" onClick={() => setViewing(true)}>
+					{baseId === null ? k.viewFiles : k.viewChanges}
+				</button>
 			</span>
+			{viewing && <KitFilesDialog id={v.id} againstId={baseId} onClose={() => setViewing(false)} />}
 			{waiting && (
 				<>
 					<Checks report={v.checkReport} />
