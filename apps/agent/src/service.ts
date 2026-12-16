@@ -27,6 +27,7 @@ import {
 } from "./systemd-service.ts";
 import { type TermHostUnit, shutdownTermHost } from "./terminal/host-supervisor.ts";
 import { AGENT_VERSION } from "./version.ts";
+import { detachedLaunchScript } from "./windows-detached-launch.ts";
 
 const run = promisify(execFile);
 const LABEL = "com.hoandat.tunelo";
@@ -122,15 +123,14 @@ function writeWindowsLoop(configDir: string, cmd: string[]): string {
 }
 
 /**
- * Starts the loop through WMI, so its parent is the WMI service rather than
- * this terminal: a terminal that closes (and the job object it kills) no
- * longer takes the agent with it. Same user, same environment.
+ * Starts the loop detached from this terminal (WMI, or from an SSH session a
+ * one-off task in the owner's desktop session: windows-detached-launch.ts), so
+ * a terminal that closes (and the job object it kills) no longer takes the
+ * agent with it. Same user, same environment.
  */
 async function launchDetached(vbs: string): Promise<void> {
-  const line = `wscript.exe "${vbs}"`.replace(/'/g, "''");
-  const ps = `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '${line}' }; exit $r.ReturnValue`;
   try {
-    await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { windowsHide: true });
+    await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", detachedLaunchScript(vbs)], { windowsHide: true });
   } catch {
     // WMI unavailable: start it directly (stops with this terminal on some hosts).
     spawn("wscript.exe", [vbs], { detached: true, stdio: "ignore", windowsHide: true }).unref();
