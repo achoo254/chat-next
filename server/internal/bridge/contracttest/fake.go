@@ -46,6 +46,8 @@ type Fake struct {
 	dialogs                                    map[string]bridge.DialogState
 	mentions                                   map[string][]string // conv -> unread mentions of the owner
 	dialogCalls                                []string
+	dialogsWait                                time.Duration
+	dialogsUntil                               time.Time
 	infos                                      map[string]bridge.GroupInfo
 	infoCalls                                  []string
 	topicEdits                                 []string
@@ -222,10 +224,22 @@ func (f *Fake) Logout(context.Context, bridge.Account) error {
 	return nil
 }
 
+// ThrottleDialogReads makes every DialogStates call answer "wait d", and ListConversations
+// answer the same while that wait runs, as Telegram throttles the dialog reads of an
+// account that asks about all its chats too often.
+func (f *Fake) ThrottleDialogReads(d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.dialogsWait = d
+}
+
 // ListConversations implements bridge.Adapter.
 func (f *Fake) ListConversations(context.Context, bridge.Account) ([]bridge.Conversation, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if left := time.Until(f.dialogsUntil); left > 0 {
+		return nil, &bridge.RateLimitError{RetryAfter: left}
+	}
 	return append([]bridge.Conversation(nil), f.convs...), nil
 }
 
@@ -652,6 +666,10 @@ func (f *Fake) DialogCalls() []string {
 func (f *Fake) DialogStates(_ context.Context, _ bridge.Account, convs []string) (map[string]bridge.DialogState, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.dialogsWait > 0 {
+		f.dialogsUntil = time.Now().Add(f.dialogsWait)
+		return nil, &bridge.RateLimitError{RetryAfter: f.dialogsWait}
+	}
 	if err := f.refusedOne(convs); err != nil {
 		return nil, err
 	}

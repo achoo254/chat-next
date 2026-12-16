@@ -86,6 +86,28 @@ func TestAConversationThatAppearsLaterJoinsOnItsOwnWithItsMessage(t *testing.T) 
 	e.waitTexts(e.chatOf("g3"), []string{"nhóm mới"})
 }
 
+func TestANewConversationJoinsWhileTheLookAtEveryChatKeepsBeingThrottled(t *testing.T) {
+	t.Cleanup(engine.SetMaxInlineWait(time.Millisecond))
+	e := newEnv(t)
+	ctx := context.Background()
+	e.group("g1")
+	e.fake.AddHistory("g1", e.msg("m1", lan, "nhóm một", 1))
+	eng := e.start()
+	if err := eng.StartSync(ctx, e.owner, e.account); err != nil {
+		t.Fatal(err)
+	}
+	e.eventually(func() bool { return e.syncState() == engine.SyncLive }, func() string { return "state " + e.syncState() })
+
+	// the app throttles the state of all chats every round, and the listing for a while after
+	e.fake.ThrottleDialogReads(15 * time.Millisecond)
+	e.group("g3")
+	first := e.msg("x1", minh, "nhóm mới", 5)
+	first.Conversation = "g3"
+	e.fake.Push(bridge.Event{Message: &first})
+	e.eventually(func() bool { return e.chatOf("g3") != 0 }, func() string { return "the new conversation got no chat" })
+	e.waitTexts(e.chatOf("g3"), []string{"nhóm mới"})
+}
+
 func TestAConversationTheOtherAppRefusesDoesNotStopTheSyncOfTheOthers(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()

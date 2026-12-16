@@ -319,18 +319,25 @@ func (r *runner) run(ctx context.Context) error {
 			if r.floodHeld() {
 				continue
 			}
+			// The listing goes before the poll: the poll asks about every chat and is often
+			// throttled, and a listing right after it was throttled too, so a new conversation
+			// waited for the next restart. A throttled listing is asked for again next round.
+			r.conversationsTick++
+			if r.conversationsTick%conversationsEvery == 0 || r.relist {
+				r.relist = false
+				err := r.syncConversations(busyCtx)
+				if isWait(err) {
+					r.relist = true
+				}
+				if err := r.skipBusy(err, "sync", ""); err != nil {
+					return r.settle(runCtx, err)
+				}
+			}
 			if err := r.skipBusy(r.pollAll(busyCtx), "sync", ""); err != nil {
 				return r.settle(runCtx, err)
 			}
 			if err := r.skipBusy(r.syncStickerPacks(busyCtx), "sync", ""); err != nil {
 				return r.settle(runCtx, err)
-			}
-			r.conversationsTick++
-			if r.conversationsTick%conversationsEvery == 0 || r.relist {
-				r.relist = false
-				if err := r.skipBusy(r.syncConversations(busyCtx), "sync", ""); err != nil {
-					return r.settle(runCtx, err)
-				}
 			}
 		case <-imports.C:
 			if r.floodHeld() {
