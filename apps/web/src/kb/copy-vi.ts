@@ -16,6 +16,7 @@ export const viKb = {
 		createUpload: "Tải tệp lên",
 		createNote: "Ghi chú mới",
 		memory: "Trí nhớ AI",
+		aiKit: "Bộ AI",
 		drafts: "Bản chưa gửi",
 		offlineNote: "Bạn vẫn đọc, tìm và tải tệp được khi các máy AI tắt.",
 		back: "Quay lại Knowledge",

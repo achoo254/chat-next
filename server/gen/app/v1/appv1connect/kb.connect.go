@@ -134,6 +134,13 @@ const (
 	// KbServiceListKbMemorySyncMachinesProcedure is the fully-qualified name of the KbService's
 	// ListKbMemorySyncMachines RPC.
 	KbServiceListKbMemorySyncMachinesProcedure = "/app.v1.KbService/ListKbMemorySyncMachines"
+	// KbServiceListKbAIKitProcedure is the fully-qualified name of the KbService's ListKbAIKit RPC.
+	KbServiceListKbAIKitProcedure = "/app.v1.KbService/ListKbAIKit"
+	// KbServiceGetKbAIKitHistoryProcedure is the fully-qualified name of the KbService's
+	// GetKbAIKitHistory RPC.
+	KbServiceGetKbAIKitHistoryProcedure = "/app.v1.KbService/GetKbAIKitHistory"
+	// KbServiceDecideKbAIKitProcedure is the fully-qualified name of the KbService's DecideKbAIKit RPC.
+	KbServiceDecideKbAIKitProcedure = "/app.v1.KbService/DecideKbAIKit"
 	// KbServiceListKbIntelSourcesProcedure is the fully-qualified name of the KbService's
 	// ListKbIntelSources RPC.
 	KbServiceListKbIntelSourcesProcedure = "/app.v1.KbService/ListKbIntelSources"
@@ -292,6 +299,20 @@ type KbServiceClient interface {
 	// The user's machines that sync the AI memory (ADR 0040), the last seen
 	// first: what each did last, in counts only, never the memory itself.
 	ListKbMemorySyncMachines(context.Context, *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error)
+	// «Bộ AI» (ADR 0050): the user's Claude Code plugins, every version kept.
+	// AI sessions propose new versions over MCP and the user's tunelo machine
+	// checks them; a proposal Jev was unsure of waits for the user here. The
+	// plugins, by name, deleted ones included.
+	ListKbAIKit(context.Context, *connect.Request[v1.ListKbAIKitRequest]) (*connect.Response[v1.ListKbAIKitResponse], error)
+	// One plugin's versions and proposals, the newest first, without files.
+	// An unknown plugin is kb_not_found.
+	GetKbAIKitHistory(context.Context, *connect.Request[v1.GetKbAIKitHistoryRequest]) (*connect.Response[v1.GetKbAIKitHistoryResponse], error)
+	// The user's decision on a proposal: approve only one a machine checked
+	// and left waiting (approval numbers it and makes it the plugin's latest);
+	// reject needs a reason. Errors: failed_precondition kb_kit_not_pending
+	// (decided already, or not checked yet), aborted kb_kit_changed (another
+	// version was approved since it was proposed), invalid_argument kb_invalid.
+	DecideKbAIKit(context.Context, *connect.Request[v1.DecideKbAIKitRequest]) (*connect.Response[v1.DecideKbAIKitResponse], error)
 	// «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
 	// for the security news, one list for the account, with how far each was
 	// read, and the one machine chosen to read them. Only that machine reads;
@@ -569,6 +590,24 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("ListKbMemorySyncMachines")),
 			connect.WithClientOptions(opts...),
 		),
+		listKbAIKit: connect.NewClient[v1.ListKbAIKitRequest, v1.ListKbAIKitResponse](
+			httpClient,
+			baseURL+KbServiceListKbAIKitProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("ListKbAIKit")),
+			connect.WithClientOptions(opts...),
+		),
+		getKbAIKitHistory: connect.NewClient[v1.GetKbAIKitHistoryRequest, v1.GetKbAIKitHistoryResponse](
+			httpClient,
+			baseURL+KbServiceGetKbAIKitHistoryProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("GetKbAIKitHistory")),
+			connect.WithClientOptions(opts...),
+		),
+		decideKbAIKit: connect.NewClient[v1.DecideKbAIKitRequest, v1.DecideKbAIKitResponse](
+			httpClient,
+			baseURL+KbServiceDecideKbAIKitProcedure,
+			connect.WithSchema(kbServiceMethods.ByName("DecideKbAIKit")),
+			connect.WithClientOptions(opts...),
+		),
 		listKbIntelSources: connect.NewClient[v1.ListKbIntelSourcesRequest, v1.ListKbIntelSourcesResponse](
 			httpClient,
 			baseURL+KbServiceListKbIntelSourcesProcedure,
@@ -660,6 +699,9 @@ type kbServiceClient struct {
 	undoKbMemory                *connect.Client[v1.UndoKbMemoryRequest, v1.UndoKbMemoryResponse]
 	forgetKbMemory              *connect.Client[v1.ForgetKbMemoryRequest, v1.ForgetKbMemoryResponse]
 	listKbMemorySyncMachines    *connect.Client[v1.ListKbMemorySyncMachinesRequest, v1.ListKbMemorySyncMachinesResponse]
+	listKbAIKit                 *connect.Client[v1.ListKbAIKitRequest, v1.ListKbAIKitResponse]
+	getKbAIKitHistory           *connect.Client[v1.GetKbAIKitHistoryRequest, v1.GetKbAIKitHistoryResponse]
+	decideKbAIKit               *connect.Client[v1.DecideKbAIKitRequest, v1.DecideKbAIKitResponse]
 	listKbIntelSources          *connect.Client[v1.ListKbIntelSourcesRequest, v1.ListKbIntelSourcesResponse]
 	setKbIntelSource            *connect.Client[v1.SetKbIntelSourceRequest, v1.SetKbIntelSourceResponse]
 	setKbIntelReader            *connect.Client[v1.SetKbIntelReaderRequest, v1.SetKbIntelReaderResponse]
@@ -860,6 +902,21 @@ func (c *kbServiceClient) ListKbMemorySyncMachines(ctx context.Context, req *con
 	return c.listKbMemorySyncMachines.CallUnary(ctx, req)
 }
 
+// ListKbAIKit calls app.v1.KbService.ListKbAIKit.
+func (c *kbServiceClient) ListKbAIKit(ctx context.Context, req *connect.Request[v1.ListKbAIKitRequest]) (*connect.Response[v1.ListKbAIKitResponse], error) {
+	return c.listKbAIKit.CallUnary(ctx, req)
+}
+
+// GetKbAIKitHistory calls app.v1.KbService.GetKbAIKitHistory.
+func (c *kbServiceClient) GetKbAIKitHistory(ctx context.Context, req *connect.Request[v1.GetKbAIKitHistoryRequest]) (*connect.Response[v1.GetKbAIKitHistoryResponse], error) {
+	return c.getKbAIKitHistory.CallUnary(ctx, req)
+}
+
+// DecideKbAIKit calls app.v1.KbService.DecideKbAIKit.
+func (c *kbServiceClient) DecideKbAIKit(ctx context.Context, req *connect.Request[v1.DecideKbAIKitRequest]) (*connect.Response[v1.DecideKbAIKitResponse], error) {
+	return c.decideKbAIKit.CallUnary(ctx, req)
+}
+
 // ListKbIntelSources calls app.v1.KbService.ListKbIntelSources.
 func (c *kbServiceClient) ListKbIntelSources(ctx context.Context, req *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error) {
 	return c.listKbIntelSources.CallUnary(ctx, req)
@@ -1034,6 +1091,20 @@ type KbServiceHandler interface {
 	// The user's machines that sync the AI memory (ADR 0040), the last seen
 	// first: what each did last, in counts only, never the memory itself.
 	ListKbMemorySyncMachines(context.Context, *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error)
+	// «Bộ AI» (ADR 0050): the user's Claude Code plugins, every version kept.
+	// AI sessions propose new versions over MCP and the user's tunelo machine
+	// checks them; a proposal Jev was unsure of waits for the user here. The
+	// plugins, by name, deleted ones included.
+	ListKbAIKit(context.Context, *connect.Request[v1.ListKbAIKitRequest]) (*connect.Response[v1.ListKbAIKitResponse], error)
+	// One plugin's versions and proposals, the newest first, without files.
+	// An unknown plugin is kb_not_found.
+	GetKbAIKitHistory(context.Context, *connect.Request[v1.GetKbAIKitHistoryRequest]) (*connect.Response[v1.GetKbAIKitHistoryResponse], error)
+	// The user's decision on a proposal: approve only one a machine checked
+	// and left waiting (approval numbers it and makes it the plugin's latest);
+	// reject needs a reason. Errors: failed_precondition kb_kit_not_pending
+	// (decided already, or not checked yet), aborted kb_kit_changed (another
+	// version was approved since it was proposed), invalid_argument kb_invalid.
+	DecideKbAIKit(context.Context, *connect.Request[v1.DecideKbAIKitRequest]) (*connect.Response[v1.DecideKbAIKitResponse], error)
 	// «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
 	// for the security news, one list for the account, with how far each was
 	// read, and the one machine chosen to read them. Only that machine reads;
@@ -1307,6 +1378,24 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("ListKbMemorySyncMachines")),
 		connect.WithHandlerOptions(opts...),
 	)
+	kbServiceListKbAIKitHandler := connect.NewUnaryHandler(
+		KbServiceListKbAIKitProcedure,
+		svc.ListKbAIKit,
+		connect.WithSchema(kbServiceMethods.ByName("ListKbAIKit")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceGetKbAIKitHistoryHandler := connect.NewUnaryHandler(
+		KbServiceGetKbAIKitHistoryProcedure,
+		svc.GetKbAIKitHistory,
+		connect.WithSchema(kbServiceMethods.ByName("GetKbAIKitHistory")),
+		connect.WithHandlerOptions(opts...),
+	)
+	kbServiceDecideKbAIKitHandler := connect.NewUnaryHandler(
+		KbServiceDecideKbAIKitProcedure,
+		svc.DecideKbAIKit,
+		connect.WithSchema(kbServiceMethods.ByName("DecideKbAIKit")),
+		connect.WithHandlerOptions(opts...),
+	)
 	kbServiceListKbIntelSourcesHandler := connect.NewUnaryHandler(
 		KbServiceListKbIntelSourcesProcedure,
 		svc.ListKbIntelSources,
@@ -1433,6 +1522,12 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceForgetKbMemoryHandler.ServeHTTP(w, r)
 		case KbServiceListKbMemorySyncMachinesProcedure:
 			kbServiceListKbMemorySyncMachinesHandler.ServeHTTP(w, r)
+		case KbServiceListKbAIKitProcedure:
+			kbServiceListKbAIKitHandler.ServeHTTP(w, r)
+		case KbServiceGetKbAIKitHistoryProcedure:
+			kbServiceGetKbAIKitHistoryHandler.ServeHTTP(w, r)
+		case KbServiceDecideKbAIKitProcedure:
+			kbServiceDecideKbAIKitHandler.ServeHTTP(w, r)
 		case KbServiceListKbIntelSourcesProcedure:
 			kbServiceListKbIntelSourcesHandler.ServeHTTP(w, r)
 		case KbServiceSetKbIntelSourceProcedure:
@@ -1608,6 +1703,18 @@ func (UnimplementedKbServiceHandler) ForgetKbMemory(context.Context, *connect.Re
 
 func (UnimplementedKbServiceHandler) ListKbMemorySyncMachines(context.Context, *connect.Request[v1.ListKbMemorySyncMachinesRequest]) (*connect.Response[v1.ListKbMemorySyncMachinesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbMemorySyncMachines is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) ListKbAIKit(context.Context, *connect.Request[v1.ListKbAIKitRequest]) (*connect.Response[v1.ListKbAIKitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbAIKit is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) GetKbAIKitHistory(context.Context, *connect.Request[v1.GetKbAIKitHistoryRequest]) (*connect.Response[v1.GetKbAIKitHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.GetKbAIKitHistory is not implemented"))
+}
+
+func (UnimplementedKbServiceHandler) DecideKbAIKit(context.Context, *connect.Request[v1.DecideKbAIKitRequest]) (*connect.Response[v1.DecideKbAIKitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.DecideKbAIKit is not implemented"))
 }
 
 func (UnimplementedKbServiceHandler) ListKbIntelSources(context.Context, *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error) {

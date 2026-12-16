@@ -456,3 +456,21 @@ dialog.modal.kb-office-modal[open] {
 .kb-memory-filter { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 0.875rem; }
 .kb-memory-filter .input { width: auto; min-height: 36px; max-width: 100%; }
 .kb-memory-scope { min-height: 0; margin-right: var(--space-1); font-size: 0.75rem; }
+
+/* «Bộ AI»: the open proposals, each check step and Jev's answer. */
+.kb-kit-queue { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.kb-kit-card { display: grid; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--c-border-subtle); border-radius: var(--radius-lg); }
+.kb-kit-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.kb-kit-summary { margin: 0; overflow-wrap: anywhere; }
+.kb-kit-checks h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-1); font-size: 0.875rem; }
+.kb-kit-checks ul, .kb-kit-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.kb-kit-checks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); font-size: 0.875rem; overflow-wrap: anywhere; }
+.kb-kit-step { min-width: 14ch; }
+.kb-kit-state { font-weight: 600; }
+.kb-kit-passed { color: var(--c-success-text); }
+.kb-kit-failed { color: var(--c-error-text); }
+.kb-kit-skipped, .kb-kit-absent { color: var(--c-text-muted); }
+.kb-kit-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.kb-kit-actions .btn { min-height: 44px; }
+.kb-kit-history summary { cursor: pointer; font-size: 0.8125rem; color: var(--c-text-muted); min-height: 32px; display: flex; align-items: center; }
+.kb-kit-versions li { overflow-wrap: anywhere; }

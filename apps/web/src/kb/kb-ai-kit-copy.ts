@@ -1,0 +1,82 @@
+// Copy of «Bộ AI», Vietnamese only: the AI kit serves its owner alone, and
+// new Knowledge screens ship in Vietnamese (the nav label is in every copy
+// file, as copy.nav.aiKit).
+import type { CheckState, CheckStep } from "./kb-ai-kit-model.ts";
+
+export const aiKitCopy = {
+	title: "Bộ AI",
+	lede: "Plugin Claude Code của bạn, mỗi bản đều được giữ. Máy tunelo kiểm từng đề xuất; đề xuất Cố vấn chưa chắc thì chờ bạn duyệt ở đây.",
+	empty: "Chưa có plugin nào. Phiên AI gửi đề xuất qua công cụ kb_kit_propose.",
+	plugins: "Plugin",
+	scopeGlobal: "chung",
+	scopeRepo: (repo: string) => `repo ${repo}`,
+	deleted: "đã xoá",
+	neverApproved: "chưa có bản duyệt",
+	latest: (version: string, published: boolean) => `bản ${version}${published ? " · đã phát hành" : " · chờ phát hành"}`,
+	pending: (n: number) => `${n} đề xuất chờ`,
+	queue: "Đề xuất đang chờ",
+	queueEmpty: "Không có đề xuất nào đang chờ.",
+	waitingMachine: "Đang chờ máy kiểm",
+	waitingOwner: "Chờ bạn quyết định",
+	proposal: (base: string, bump: string) => (base === "" ? "Plugin mới" : `Từ bản ${base}, tăng ${bump}`),
+	proposedBy: (who: string, when: string) => `${who === "session" ? "Phiên AI" : who} đề xuất ${when}`,
+	checkedBy: (machine: string) => `Máy ${machine} đã kiểm`,
+	files: (n: number) => `${n} tệp`,
+	checks: "Kết quả kiểm",
+	steps: {
+		paths: "Đường dẫn tệp",
+		validate: "Cấu trúc plugin",
+		scan: "Bí mật, IP, tên máy, sự cố",
+		scripts: "Cú pháp script",
+		eval: "Bộ eval",
+	} satisfies Record<CheckStep, string>,
+	states: {
+		passed: "đạt",
+		failed: "không đạt",
+		skipped: "bỏ qua",
+		absent: "chưa chạy",
+	} satisfies Record<CheckState, string>,
+	scriptsChecked: (n: number) => `đã kiểm ${n} script`,
+	binaryFiles: (n: number) => `${n} tệp nhị phân không đọc được`,
+	/** What a file the scan flagged holds, by the machine's finding kind. */
+	findings: {
+		secret: "chữ giống bí mật",
+		incident: "nội dung sự cố",
+		ip: "địa chỉ IP",
+		tailnet: "tên mạng nội bộ",
+		machine_name: "tên máy",
+	} as Readonly<Record<string, string>>,
+	jev: "Cố vấn",
+	jevNotAsked: "Không hỏi Cố vấn: bản tóm tắt bị chặn vì có thể lộ thông tin riêng.",
+	jevVerdict: (verdict: string) => (verdict === "confident" ? "chắc chắn" : verdict === "unsure" ? "chưa chắc" : verdict),
+	jevProposal: (proposal: string) => (proposal === "publish" ? "AI của máy đề xuất phát hành" : proposal === "hold" ? "AI của máy đề xuất không phát hành" : ""),
+	jevConfidence: (p: string) => `độ tự tin ${p}`,
+	jevChosen: "Cố vấn chọn",
+	noJev: "Chưa có ý kiến của Cố vấn.",
+	approve: "Duyệt",
+	reject: "Từ chối",
+	approved: (version: string) => `Đã duyệt bản ${version}.`,
+	rejected: "Đã từ chối đề xuất.",
+	rejectTitle: "Từ chối đề xuất",
+	rejectLede: "Lý do được lưu cùng đề xuất; phiên AI đọc nó trước khi đề xuất lại.",
+	rejectReason: "Lý do",
+	notPending: "Đề xuất này đã được quyết định, hoặc chưa được máy kiểm. Danh sách đã tải lại.",
+	changed: "Plugin vừa có bản mới hơn bản đề xuất này dựa vào; cần đề xuất lại từ bản mới nhất.",
+	history: "Lịch sử",
+	historyEmpty: "Chưa có bản nào được quyết định.",
+	status: {
+		proposed: "đề xuất",
+		rejected: "từ chối",
+		approved: "đã duyệt",
+		published: "đã phát hành",
+	} as Readonly<Record<string, string>>,
+	decision: {
+		jev: "Cố vấn",
+		owner: "bạn",
+		rollback: "quay lại bản cũ",
+	} as Readonly<Record<string, string>>,
+	decidedBy: (who: string) => `quyết định: ${who}`,
+	noVersion: "không số",
+};
+
+export type AiKitCopy = typeof aiKitCopy;

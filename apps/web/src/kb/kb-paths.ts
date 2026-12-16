@@ -29,6 +29,8 @@ export const kbPaths = {
 	/** «AI ghi», a section of «Trí nhớ AI». */
 	aiInbox: () => paths.kb(`/memory#${AI_INBOX_ANCHOR}`),
 	drafts: () => paths.kb("/drafts"),
+	/** «Bộ AI», the user's Claude Code plugins and the proposals waiting for them. */
+	aiKit: () => paths.kb("/ai-kit"),
 };
 
 /**
@@ -55,6 +57,7 @@ export type KbView =
 	/** The undo token is read from ?undo=. */
 	| { readonly page: "memory" }
 	| { readonly page: "drafts" }
+	| { readonly page: "aiKit" }
 	| { readonly page: "source"; readonly chatId: number; readonly seq: number };
 
 /** Documents keep the UUIDs of the previous knowledge base. */
@@ -68,6 +71,7 @@ const KB_PAGES = {
 	new: "new",
 	memory: "memory",
 	drafts: "drafts",
+	"ai-kit": "aiKit",
 } as const;
 const POSITIVE_ID = /^[1-9][0-9]{0,15}$/;
 

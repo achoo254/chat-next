@@ -4,7 +4,8 @@
 // column beside the page ("Gần đây" also keeps its list beside the document
 // being read); phones show one page at a time, with "Gần đây" as the first.
 // «Trí nhớ AI» manages what the AI remembers, «AI ghi», what is hidden from
-// AI and the machines syncing the memory.
+// AI and the machines syncing the memory; «Bộ AI» lists the user's Claude
+// Code plugins and the proposals waiting for their decision.
 // Loaded on demand with its styles; nothing of it ships with the chats.
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { useServices } from "../messaging/data/services.tsx";
@@ -14,6 +15,7 @@ import { KbError, type KbStatus } from "./kb-api.ts";
 import { kbClient } from "./kb-client.ts";
 import { KbContext, KEYS, kbDataFor } from "./kb-data.ts";
 import { noteKbStatus } from "./kb-gate.ts";
+import { AiKitPage } from "./kb-ai-kit.tsx";
 import { HistoryPage } from "./kb-history.tsx";
 import { MemoryPage } from "./kb-memory.tsx";
 import { KbNav } from "./kb-nav.tsx";
@@ -160,6 +162,9 @@ function KbPages({ view }: { view: KbView }) {
 			break;
 		case "drafts":
 			page = <UnsentPage />;
+			break;
+		case "aiKit":
+			page = <AiKitPage />;
 			break;
 	}
 	return (

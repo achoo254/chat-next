@@ -15,6 +15,7 @@ import {
 	type GetKbStatusResponse,
 	type KbCollection as WireCollection,
 	type KbDocument as WireDocument,
+	type KbAIKitVersion as WireAiKitVersion,
 	type KbFile as WireFile,
 	type KbSearchHit as WireSearchHit,
 	type KbShare as WireShare,
@@ -23,6 +24,7 @@ import {
 import { UsersService } from "@achoo254/chat-proto/users";
 import {
 	KbError,
+	type KbAiKitVersion,
 	type KbApi,
 	type KbClassification,
 	type KbCollection,
@@ -86,6 +88,40 @@ const SEARCH_SCOPES: Readonly<Record<KbSearchScope, WireSearchScope>> = {
 	library: WireSearchScope.LIBRARY,
 	all: WireSearchScope.ALL,
 };
+
+/** A JSON object the server passes as text (a machine's report, Jev's answer); null when empty or not an object. */
+export function jsonObject(text: string): Readonly<Record<string, unknown>> | null {
+	if (text === "") return null;
+	try {
+		const value: unknown = JSON.parse(text);
+		return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+	} catch {
+		return null;
+	}
+}
+
+function toAiKitVersion(v: WireAiKitVersion): KbAiKitVersion {
+	return {
+		id: num(v.id),
+		name: v.name,
+		version: v.version,
+		status: v.status,
+		files: v.files,
+		baseVersion: v.baseVersion,
+		bump: v.bump,
+		summary: v.summary,
+		proposedBy: v.proposedBy,
+		checkReport: jsonObject(v.checkReportJson),
+		reviewedBy: v.reviewedBy,
+		decision: v.decision,
+		jev: jsonObject(v.jevJson),
+		reason: v.reason,
+		rollbackOf: v.rollbackOf,
+		proposedAt: num(v.proposedAt),
+		decidedAt: num(v.decidedAt),
+		publishedAt: num(v.publishedAt),
+	};
+}
 
 export function toStatus(r: GetKbStatusResponse): KbStatus {
 	return {
@@ -223,6 +259,8 @@ const WORDS: Readonly<Record<string, KbErrorKind>> = {
 	kb_undo_stale: "undo_stale",
 	kb_pdf_blocked: "pdf_blocked",
 	kb_confidential: "confidential",
+	kb_kit_changed: "kit_changed",
+	kb_kit_not_pending: "kit_not_pending",
 };
 
 function wordKind(message: string): KbErrorKind | null {
@@ -490,6 +528,23 @@ function createKbClient(transport: Transport): KbApi {
 					lease: m.lease,
 				})),
 			),
+		aiKit: () =>
+			call(async () =>
+				(await rpc.listKbAIKit({})).plugins.map((p) => ({
+					name: p.name,
+					scope: p.scope,
+					repo: p.repo,
+					description: p.description,
+					latestVersion: p.latestVersion,
+					latestStatus: p.latestStatus,
+					pending: p.pending,
+					deleted: p.deleted,
+					updatedAt: num(p.updatedAt),
+				})),
+			),
+		aiKitHistory: (name) => call(async () => (await rpc.getKbAIKitHistory({ name })).versions.map(toAiKitVersion)),
+		decideAiKit: (id, approve, reason, opId) =>
+			call(async () => toAiKitVersion(required((await rpc.decideKbAIKit({ id: BigInt(id), approve, reason, opId })).version))),
 		sessionUserId: () =>
 			call(async () => {
 				const r = await users.getSelf({ allowSignedOut: true });

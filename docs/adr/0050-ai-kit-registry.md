@@ -74,6 +74,10 @@ nhất, có phiên bản, cho cả những thứ đó.
   `~/.claude/skills` hoặc `<dữ liệu tunelo>/ai-kit/`; ngoài đó từ chối): tunelo tự đọc thư mục thành `files` hoặc ghi bản vào thư
   mục mới/rỗng, máy chủ không đổi; `kb_kit_get` có `dir` ở phiên có tin nhắn của người khác thì hỏi trên thiết bị.
 
+## Cài đặt phía web
+
+- Knowledge › «Bộ AI» (`/kb/ai-kit`, `apps/web/src/kb/kb-ai-kit.tsx`) qua `ListKbAIKit`, `GetKbAIKitHistory`, `DecideKbAIKit` của `KbService`: danh sách plugin (phạm vi, bản mới nhất, số đề xuất chờ, lịch sử gập lại), hàng đề xuất với từng bước kiểm của máy và câu trả lời của Jev; chủ duyệt hay từ chối (bắt buộc lý do) đề xuất máy đã kiểm, đề xuất chưa kiểm chỉ hiện «Đang chờ máy kiểm». Cây tệp, diff, rollback và bảng máy chưa có trên web.
+
 ## Hệ quả
 
 - Máy chưa đăng nhập GitHub không cài được plugin; trí nhớ và quy tắc vẫn chạy.

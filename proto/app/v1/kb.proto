@@ -182,6 +182,21 @@ service KbService {
   // first: what each did last, in counts only, never the memory itself.
   rpc ListKbMemorySyncMachines(ListKbMemorySyncMachinesRequest) returns (ListKbMemorySyncMachinesResponse);
 
+  // «Bộ AI» (ADR 0050): the user's Claude Code plugins, every version kept.
+  // AI sessions propose new versions over MCP and the user's tunelo machine
+  // checks them; a proposal Jev was unsure of waits for the user here. The
+  // plugins, by name, deleted ones included.
+  rpc ListKbAIKit(ListKbAIKitRequest) returns (ListKbAIKitResponse);
+  // One plugin's versions and proposals, the newest first, without files.
+  // An unknown plugin is kb_not_found.
+  rpc GetKbAIKitHistory(GetKbAIKitHistoryRequest) returns (GetKbAIKitHistoryResponse);
+  // The user's decision on a proposal: approve only one a machine checked
+  // and left waiting (approval numbers it and makes it the plugin's latest);
+  // reject needs a reason. Errors: failed_precondition kb_kit_not_pending
+  // (decided already, or not checked yet), aborted kb_kit_changed (another
+  // version was approved since it was proposed), invalid_argument kb_invalid.
+  rpc DecideKbAIKit(DecideKbAIKitRequest) returns (DecideKbAIKitResponse);
+
 
   // «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
   // for the security news, one list for the account, with how far each was
@@ -910,6 +925,90 @@ message KbMemorySyncMachine {
 
 message ListKbMemorySyncMachinesResponse {
   repeated KbMemorySyncMachine machines = 1;
+}
+
+// A plugin of the user's AI kit. Times are Unix seconds.
+message KbAIKitPlugin {
+  string name = 1;
+  // global (every repository) or repo (one repository, named in repo).
+  string scope = 2;
+  // host/owner/name of the repository of a repo plugin; "" for global.
+  string repo = 3;
+  string description = 4;
+  // The latest approved version; "" for a plugin never approved.
+  string latest_version = 5;
+  // approved or published; "" with no latest version.
+  string latest_status = 6;
+  // Proposals waiting (for a machine's checks or for the user).
+  int32 pending = 7;
+  bool deleted = 8;
+  int64 created_at = 9 [jstype = JS_NUMBER];
+  int64 updated_at = 10 [jstype = JS_NUMBER];
+}
+
+// A version or a proposal of a plugin. Times are Unix seconds, 0 when not
+// reached yet.
+message KbAIKitVersion {
+  int64 id = 1 [jstype = JS_NUMBER];
+  string name = 2;
+  // x.y.z once approved; "" for a proposal and a rejected one.
+  string version = 3;
+  // proposed, rejected, approved or published.
+  string status = 4;
+  // Files in the version.
+  int32 files = 5;
+  // The version it was proposed from; "" for a new plugin.
+  string base_version = 6;
+  // patch, minor or major.
+  string bump = 7;
+  string summary = 8;
+  // The machine of the session that proposed it ("session" when unsaid).
+  string proposed_by = 9;
+  // The machine's check report, a JSON object whose shape belongs to the
+  // machine; "" while no machine checked it.
+  string check_report_json = 10;
+  // The machine that checked it; "" while none did.
+  string reviewed_by = 11;
+  // Who decided: jev, owner or rollback; "" when undecided, or rejected by
+  // a failed check.
+  string decision = 12;
+  // Jev's answer as the machine recorded it, a JSON object; "" when Jev was
+  // not asked.
+  string jev_json = 13;
+  // Why it was rejected (or the note of an approval).
+  string reason = 14;
+  // The version a rollback brought back.
+  string rollback_of = 15;
+  int64 proposed_at = 16 [jstype = JS_NUMBER];
+  int64 decided_at = 17 [jstype = JS_NUMBER];
+  int64 published_at = 18 [jstype = JS_NUMBER];
+}
+
+message ListKbAIKitRequest {}
+
+message ListKbAIKitResponse {
+  repeated KbAIKitPlugin plugins = 1;
+}
+
+message GetKbAIKitHistoryRequest {
+  string name = 1;
+}
+
+message GetKbAIKitHistoryResponse {
+  repeated KbAIKitVersion versions = 1;
+}
+
+message DecideKbAIKitRequest {
+  // The proposal's id.
+  int64 id = 1 [jstype = JS_NUMBER];
+  bool approve = 2;
+  // Required to reject; an approval may add a note.
+  string reason = 3;
+  string op_id = 4;
+}
+
+message DecideKbAIKitResponse {
+  KbAIKitVersion version = 1;
 }
 
 // What the reader says of a source.

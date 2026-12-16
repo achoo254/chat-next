@@ -306,6 +306,51 @@ export interface UploadRequest {
 	readonly signal: AbortSignal;
 }
 
+/** A plugin of the user's AI kit («Bộ AI», ADR 0050). Times are Unix seconds. */
+export interface KbAiKitPlugin {
+	readonly name: string;
+	/** global (every repository) or repo (the one in `repo`). */
+	readonly scope: string;
+	readonly repo: string;
+	readonly description: string;
+	/** The latest approved version; "" for a plugin never approved. */
+	readonly latestVersion: string;
+	/** approved or published; "" with no latest version. */
+	readonly latestStatus: string;
+	/** Proposals waiting, for a machine's checks or for the user. */
+	readonly pending: number;
+	readonly deleted: boolean;
+	readonly updatedAt: number;
+}
+
+/** A version or a proposal of a plugin. Times are Unix seconds, 0 when not reached. */
+export interface KbAiKitVersion {
+	readonly id: number;
+	readonly name: string;
+	/** x.y.z once approved; "" for a proposal or a rejected one. */
+	readonly version: string;
+	/** proposed, rejected, approved or published. */
+	readonly status: string;
+	readonly files: number;
+	readonly baseVersion: string;
+	/** patch, minor or major. */
+	readonly bump: string;
+	readonly summary: string;
+	readonly proposedBy: string;
+	/** The checking machine's report, parsed; null while no machine checked it (or it is not an object). */
+	readonly checkReport: Readonly<Record<string, unknown>> | null;
+	readonly reviewedBy: string;
+	/** jev, owner or rollback; "" when undecided or rejected by a failed check. */
+	readonly decision: string;
+	/** Jev's answer as the machine recorded it; null when Jev was not asked. */
+	readonly jev: Readonly<Record<string, unknown>> | null;
+	readonly reason: string;
+	readonly rollbackOf: string;
+	readonly proposedAt: number;
+	readonly decidedAt: number;
+	readonly publishedAt: number;
+}
+
 /**
  * Why a call failed: the code word of a refusal (kb.proto), "network" when
  * the server could not be reached, "canceled" when the user stopped it,
@@ -333,6 +378,8 @@ export type KbErrorKind =
 	| "undo_stale"
 	| "pdf_blocked"
 	| "confidential"
+	| "kit_changed"
+	| "kit_not_pending"
 	| "network"
 	| "canceled"
 	| "other";
@@ -407,6 +454,12 @@ export interface KbApi {
 	forgetMemory(opId: string): Promise<number>;
 	/** The machines syncing the memory, as they last reported. */
 	memorySyncMachines(): Promise<readonly KbMemorySyncMachine[]>;
+	/** The plugins of the user's AI kit, by name. */
+	aiKit(): Promise<readonly KbAiKitPlugin[]>;
+	/** One plugin's versions and proposals, the newest first. */
+	aiKitHistory(name: string): Promise<readonly KbAiKitVersion[]>;
+	/** Approves a proposal a machine checked and left waiting, or rejects it (a reason is required). */
+	decideAiKit(id: number, approve: boolean, reason: string, opId: string): Promise<KbAiKitVersion>;
 	/** The account the session belongs to now (0 when signed out): drafts are never sent for another. */
 	sessionUserId(): Promise<number>;
 }

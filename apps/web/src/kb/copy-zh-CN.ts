@@ -16,6 +16,7 @@ export const zhCNKb: KbCopy = {
 		createUpload: "上传文件",
 		createNote: "新笔记",
 		memory: "AI 记忆",
+		aiKit: "AI 工具包",
 		drafts: "未发送的修改",
 		offlineNote: "AI 机器关闭时，你仍可阅读、搜索和下载文件。",
 		back: "返回 Knowledge",

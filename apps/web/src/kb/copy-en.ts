@@ -16,6 +16,7 @@ export const enKb: KbCopy = {
 		createUpload: "Upload files",
 		createNote: "New note",
 		memory: "AI memory",
+		aiKit: "AI kit",
 		drafts: "Unsent edits",
 		offlineNote: "You can still read, search and download files while your AI machines are off.",
 		back: "Back to Knowledge",

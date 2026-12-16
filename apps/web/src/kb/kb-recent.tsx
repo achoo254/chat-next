@@ -82,6 +82,9 @@ export function RecentColumn({ selected }: { selected: string }) {
 				<Link to={kbPaths.memory()} className="kb-chip">
 					{copy.nav.memory}
 				</Link>
+				<Link to={kbPaths.aiKit()} className="kb-chip">
+					{copy.nav.aiKit}
+				</Link>
 				<Link to={kbPaths.trash()} className="kb-chip">
 					{copy.nav.trash}
 				</Link>
