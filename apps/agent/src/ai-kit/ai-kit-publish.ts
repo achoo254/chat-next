@@ -23,7 +23,7 @@ import { CallFailed } from "../memory-sync/kb-memory-client.ts";
 import { ghEnv } from "../observatory/ci/gh-runner.ts";
 import { gitEnv, safeGitArgs } from "../projects/git.ts";
 import { type KitCall, type KitPublishPlugin, PLUGIN_NAME, publishClaim, publishDone, writeFiles } from "./kit-client.ts";
-import type { KitRunner, RunResult } from "./kit-run.ts";
+import { failureDetail, type KitRunner, type RunResult } from "./kit-run.ts";
 
 /** A GitHub repository as "owner/name". */
 export const MARKETPLACE_REPO = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/;
@@ -60,7 +60,11 @@ export interface KitPublishResult {
 
 /** A publish step that failed; `code` is what the machine reports. */
 export class PublishFailed extends Error {
-	constructor(readonly code: string) {
+	/** The command's last lines, cleaned for the log (failureDetail); "" when none. */
+	constructor(
+		readonly code: string,
+		readonly detail = "",
+	) {
 		super(code);
 	}
 }
@@ -80,15 +84,15 @@ export function cloneWithGh(run: KitRunner, repo: string, clone: string): () => 
 		const parent = dirname(clone);
 		const gh = await run("gh", ["repo", "clone", repo, clone, "--", "--quiet", "--template="], { cwd: parent, env: { ...gitEnv(), ...ghEnv() }, timeoutMs: GIT_TIMEOUT_MS });
 		if (gh.code === 0) return;
-		if (!gh.missing) throw new PublishFailed("clone_failed");
+		if (!gh.missing) throw new PublishFailed("clone_failed", failureDetail(gh));
 		const git = await run("git", [...safeGitArgs(), "clone", "--quiet", "--template=", "--", `https://github.com/${repo}.git`, clone], { cwd: parent, env: gitEnv(), timeoutMs: GIT_TIMEOUT_MS });
-		if (git.code !== 0) throw new PublishFailed(git.missing ? "git_missing" : "clone_failed");
+		if (git.code !== 0) throw new PublishFailed(git.missing ? "git_missing" : "clone_failed", git.missing ? "" : failureDetail(git));
 	};
 }
 
 async function must(git: KitGit, args: readonly string[], code: string): Promise<RunResult> {
 	const r = await git(args);
-	if (r.code !== 0) throw new PublishFailed(r.missing ? "git_missing" : code);
+	if (r.code !== 0) throw new PublishFailed(r.missing ? "git_missing" : code, r.missing ? "" : failureDetail(r));
 	return r;
 }
 
@@ -199,12 +203,12 @@ export function commitMessage(built: Pick<Built, "released" | "removed">): strin
 }
 
 /** Rebuilds, commits and pushes; the versions released and whether a commit went out. */
-async function buildAndPush(deps: KitPublishDeps, plugins: readonly KitPublishPlugin[], branch: string): Promise<{ built: Built; pushed: boolean }> {
+async function buildAndPush(deps: KitPublishDeps, plugins: readonly KitPublishPlugin[], branch: string): Promise<{ built: Built; pushed: boolean; detail: string }> {
 	const built = await rebuild(deps, plugins);
-	if (!built.changed) return { built, pushed: true };
+	if (!built.changed) return { built, pushed: true, detail: "" };
 	await must(deps.git, ["commit", "--quiet", "--no-verify", "-m", commitMessage(built)], "commit_failed");
 	const push = await deps.git(["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
-	return { built, pushed: push.code === 0 };
+	return { built, pushed: push.code === 0, detail: push.code === 0 ? "" : failureDetail(push) };
 }
 
 /** One publish round: claim, rebuild, push, mark published. Never throws: a failure is the result's error code. */
@@ -224,7 +228,7 @@ export async function publishApproved(deps: KitPublishDeps): Promise<KitPublishR
 			deps.log("ai kit: the marketplace push was turned away; fetching and trying once more");
 			await toRemote(deps.git, branch);
 			round = await buildAndPush(deps, claim.plugins, branch);
-			if (!round.pushed) throw new PublishFailed("push_failed");
+			if (!round.pushed) throw new PublishFailed("push_failed", round.detail);
 		}
 		if (round.built.released.length === 0) return { claimed, published: 0 };
 		const commit = (await must(deps.git, ["rev-parse", "HEAD"], "no_commit")).stdout.trim();
@@ -233,7 +237,8 @@ export async function publishApproved(deps: KitPublishDeps): Promise<KitPublishR
 		return { claimed, commit, published: round.built.released.length };
 	} catch (err) {
 		const error = err instanceof PublishFailed ? err.code : err instanceof CallFailed ? (err.code ?? "call_failed") : "publish_failed";
-		deps.log(`ai kit: publishing stopped (${error})`);
+		const detail = err instanceof PublishFailed ? err.detail : "";
+		deps.log(`ai kit: publishing stopped (${error})${detail ? `: ${detail}` : ""}`);
 		return { claimed, published: 0, error };
 	}
 }

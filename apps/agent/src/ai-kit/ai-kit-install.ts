@@ -35,7 +35,7 @@ import { changeEnabledPlugins, pluginOnIn } from "./ai-kit-settings.ts";
 import { agentKitSkillNames, pluginSkillNames, replacedRoot, replaceSkill, repoOrigin } from "./ai-kit-skills.ts";
 import { type InstalledPlugin, type KnownMarketplace, PluginCliFailed, type PluginManager } from "./claude-plugin-cli.ts";
 import { type KitCall, type KitListed, kitList } from "./kit-client.ts";
-import type { KitRunner } from "./kit-run.ts";
+import { failureDetail, type KitRunner } from "./kit-run.ts";
 
 export interface KitInstallDeps {
 	call: KitCall;
@@ -146,24 +146,33 @@ function offeredPlugins(market: KnownMarketplace): Map<string, string> | undefin
 	}
 }
 
+/** What the failed command printed, cleaned for the log; "" for other failures. */
+const detailOf = (err: unknown): string => (err instanceof PluginCliFailed ? err.detail : "");
+
 const codeOf = (err: unknown): string => (err instanceof PluginCliFailed ? err.code : err instanceof SyncStopped ? err.code : err instanceof CallFailed ? (err.code ?? "call_failed") : errorCode(err));
+
+type Fail = (code: string, plugin?: string, detail?: string) => void;
 
 /** One install round. Never throws: what failed is in the result's errors. */
 export async function installKit(deps: KitInstallDeps): Promise<KitInstallResult> {
 	const result: KitInstallResult = { enabledIn: {}, replaced: 0, errors: [] };
-	const fail = (code: string, plugin?: string): void => {
+	// Only the log gets what a command printed: the machine's report keeps codes.
+	const details: string[] = [];
+	const fail: Fail = (code, plugin, detail) => {
 		if (result.errors.length < MAX_ERRORS) result.errors.push(plugin ? { code, plugin } : { code });
+		if (detail && details.length < MAX_ERRORS) details.push(`ai kit: ${code}${plugin ? ` (${plugin})` : ""}: ${detail}`);
 	};
 	try {
 		await installRound(deps, result, fail);
 	} catch (err) {
-		fail(codeOf(err));
+		fail(codeOf(err), undefined, detailOf(err));
 	}
 	if (result.errors.length > 0) deps.log(`ai kit: install round with errors ${[...new Set(result.errors.map((e) => e.code))].join(", ")}`);
+	for (const line of details) deps.log(line);
 	return result;
 }
 
-async function installRound(deps: KitInstallDeps, result: KitInstallResult, fail: (code: string, plugin?: string) => void): Promise<void> {
+async function installRound(deps: KitInstallDeps, result: KitInstallResult, fail: Fail): Promise<void> {
 	const { cli } = deps;
 	const ready = await cli.ready();
 	if (ready !== "ok") return fail(ready);
@@ -174,24 +183,27 @@ async function installRound(deps: KitInstallDeps, result: KitInstallResult, fail
 	const find = async () => (await cli.marketplaces()).find((m) => m.repo === repo);
 	let market = await find();
 	let update = "ok";
+	let updateDetail = "";
 	if (!market) {
 		try {
 			await cli.addMarketplace(deps.marketplace);
 		} catch (err) {
 			update = codeOf(err);
+			updateDetail = detailOf(err);
 		}
 		market = await find();
-		if (!market) return fail(update === "ok" ? "marketplace_unknown" : update);
+		if (!market) return fail(update === "ok" ? "marketplace_unknown" : update, undefined, updateDetail);
 	} else {
 		try {
 			await cli.updateMarketplace(market.name);
 		} catch (err) {
 			// Claude Code's copy stays usable: the round goes on with it.
 			update = codeOf(err);
+			updateDetail = detailOf(err);
 		}
 	}
 	result.marketplace = { name: market.name, update };
-	if (update !== "ok") fail(update);
+	if (update !== "ok") fail(update, undefined, updateDetail);
 	const offered = offeredPlugins(market);
 	if (!offered) return fail("marketplace_unreadable");
 
@@ -225,7 +237,7 @@ async function installRound(deps: KitInstallDeps, result: KitInstallResult, fail
 			await what();
 			return true;
 		} catch (err) {
-			fail(codeOf(err), plugin);
+			fail(codeOf(err), plugin, detailOf(err));
 			return false;
 		}
 	};
@@ -291,7 +303,7 @@ async function installRound(deps: KitInstallDeps, result: KitInstallResult, fail
 			if (state.requirements[key] === hash) continue;
 			const r = await deps.run(python, ["-m", "pip", "install", "--disable-pip-version-check", "--no-input", "--quiet", "-r", file], { cwd: have.installPath, timeoutMs: PIP_TIMEOUT_MS });
 			if (r.code !== 0) {
-				fail(r.missing ? "venv_missing" : "pip_failed", p.name);
+				fail(r.missing ? "venv_missing" : "pip_failed", p.name, r.missing ? "" : failureDetail(r));
 				continue;
 			}
 			state.requirements[key] = hash;

@@ -167,6 +167,7 @@ describe("publishing the AI kit", () => {
 		const kit = fakeKit({ lease: true, plugins: CLAIM_PLUGINS });
 		const deps = depsOf(remote, kit, () => "fail");
 		expect(await publishApproved(deps)).toEqual({ claimed: true, published: 0, error: "push_failed" });
+		expect(deps.lines).toContain("ai kit: publishing stopped (push_failed): rejected");
 		expect(git(remote.bare, "rev-parse", "main")).toBe(remote.seed);
 		expect(kit.done()).toEqual([]);
 	});

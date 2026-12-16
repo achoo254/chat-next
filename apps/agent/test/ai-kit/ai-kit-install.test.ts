@@ -6,7 +6,7 @@
 // content, older skills are moved aside only when the switch is on and the
 // plugin is enabled, and the machine's report holds no path.
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/server";
 import { describe, expect, test } from "vitest";
@@ -17,7 +17,7 @@ import { AiKit } from "../../src/ai-kit/ai-kit-round.ts";
 import { changeEnabledPlugins } from "../../src/ai-kit/ai-kit-settings.ts";
 import { claudePluginManager, githubRepoOf } from "../../src/ai-kit/claude-plugin-cli.ts";
 import type { KitTool } from "../../src/ai-kit/kit-client.ts";
-import type { KitRunner, RunResult } from "../../src/ai-kit/kit-run.ts";
+import { failureDetail, type KitRunner, type RunResult } from "../../src/ai-kit/kit-run.ts";
 import type { AgentKitInstall } from "../../src/memory-sync/rules-sync.ts";
 
 const MARKET_REPO = "Example-Owner/example-market";
@@ -388,5 +388,34 @@ describe("settings", () => {
 		expect(githubRepoOf("https://github.com/example-owner/market.git")).toBe("example-owner/market");
 		expect(githubRepoOf("git@github.com:example-owner/market.git")).toBe("example-owner/market");
 		expect(githubRepoOf("https://gitlab.example/a/b")).toBe("");
+	});
+});
+
+describe("what a failed command leaves in the log", () => {
+	test("a failed marketplace add logs its last lines, cleaned, and the report keeps only the code", async () => {
+		const m = machine([{ name: "alpha-kit", scope: "global", version: "1.0.0" }]);
+		const lines: string[] = [];
+		// A made-up password in the clone URL: the log must not keep it.
+		const stderr = "Adding marketplace…\nCloning https://user:pa55word@github.com/example-owner/example-market.git\nfatal: Authentication failed\n"; // secret-approved
+		const run: KitRunner = async (file, args, opts) => (args.includes("add") ? { code: 1, stdout: "", stderr, missing: false } : m.run(file, args, opts));
+		const result = await installKit(m.deps({ cli: claudePluginManager(async () => "claude", run, m.root), log: (l) => lines.push(l) }));
+		expect(result.errors).toEqual([{ code: "marketplace_add_failed" }]);
+		expect(lines).toEqual([
+			"ai kit: install round with errors marketplace_add_failed",
+			"ai kit: marketplace_add_failed: Adding marketplace… | Cloning https://github.com/example-owner/example-market.git | fatal: Authentication failed",
+		]);
+	});
+
+	test("the detail hides secrets and the home folder, keeps the last lines and stays short", () => {
+		const home = homedir();
+		const token = `ghp_${"a1B2c3D4e5".repeat(4)}`;
+		const detail = failureDetail({ stdout: "", stderr: `one\ntwo\nthree\nfour in ${home}/work\n${token}\n${"x".repeat(900)}` });
+		expect(detail).not.toContain("one");
+		expect(detail).not.toContain(token);
+		expect(detail).not.toContain(home);
+		expect(detail).toContain("four in ~/work");
+		expect(Buffer.byteLength(detail, "utf8")).toBeLessThanOrEqual(400);
+		expect(failureDetail({ stdout: "only output", stderr: "  " })).toBe("only output");
+		expect(failureDetail({ stdout: "", stderr: "" })).toBe("");
 	});
 });

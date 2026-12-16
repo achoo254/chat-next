@@ -9,7 +9,7 @@
  * updates, enables, disables and removes plugins, always at user scope and
  * never accepting a command a marketplace declares (no `-y`).
  */
-import type { KitRunner } from "./kit-run.ts";
+import { failureDetail, type KitRunner } from "./kit-run.ts";
 
 export interface PluginValidation {
 	ok: boolean;
@@ -68,7 +68,11 @@ export function claudePluginCli(findBinary: () => Promise<string | null>, run: K
 
 /** A plugin command that failed; `code` is what the machine reports. */
 export class PluginCliFailed extends Error {
-	constructor(readonly code: string) {
+	/** The command's last lines, cleaned for the log (failureDetail); "" when none. */
+	constructor(
+		readonly code: string,
+		readonly detail = "",
+	) {
 		super(code);
 	}
 }
@@ -132,7 +136,7 @@ export function claudePluginManager(findBinary: () => Promise<string | null>, ru
 		bin ??= await findBinary();
 		if (!bin) throw new PluginCliFailed("claude_missing");
 		const r = await run(bin, ["plugin", ...args], { cwd, timeoutMs });
-		if (r.code !== 0) throw new PluginCliFailed(r.missing ? "claude_missing" : code);
+		if (r.code !== 0) throw new PluginCliFailed(r.missing ? "claude_missing" : code, r.missing ? "" : failureDetail(r));
 		return r.stdout;
 	};
 	return {
