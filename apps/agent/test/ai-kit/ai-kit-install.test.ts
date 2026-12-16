@@ -275,6 +275,21 @@ describe("replacing older skills", () => {
 		expect(existsSync(join(m.projects.other, ".claude", "skills", "deploy"))).toBe(true);
 		expect(existsSync(join(m.claudeHome, "skills", "deploy"))).toBe(true);
 	});
+
+	test("a repository plugin is enabled in a workspace holding its clone, and the workspace's own skills stay", async () => {
+		const m = machine([{ name: "app-kit", scope: "repo", repo: REPO, version: "1.0.0", skills: ["deploy"] }]);
+		const workspace = join(m.root, "work");
+		skill(join(workspace, ".claude", "skills"), "deploy");
+		const folders = async () => [
+			{ dir: m.projects.app, repo: REPO },
+			{ dir: workspace, repo: "github.com/example-owner/workspace" },
+			{ dir: workspace, repo: REPO, workspace: true as const },
+		];
+		const r = await installKit(m.deps({ folders, replaceSkills: true }));
+		expect(r.enabledIn["app-kit"]).toBe(2);
+		expect(m.settingsOf(workspace)).toEqual({ enabledPlugins: { [`app-kit@${MARKET}`]: true } });
+		expect(existsSync(join(workspace, ".claude", "skills", "deploy"))).toBe(true);
+	});
 });
 
 describe("local settings", () => {

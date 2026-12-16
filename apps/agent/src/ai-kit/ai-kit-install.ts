@@ -345,7 +345,9 @@ async function replaceOldSkills(
 		const names = pluginSkillNames(have.installPath);
 		if (names.length === 0) continue;
 		const id = `${p.name}@${mp}`;
-		const inFolders = p.scope === "global" ? (have.enabled ? folders : []) : folders.filter((f) => f.repo === p.repo && pluginOnIn(f.dir, id));
+		// A workspace's own skills are not its clones': a repository plugin moves only its clone's.
+		const own = folders.filter((f) => f.workspace !== true);
+		const inFolders = p.scope === "global" ? (have.enabled ? own : []) : own.filter((f) => f.repo === p.repo && pluginOnIn(f.dir, id));
 		if (p.scope === "global" && have.enabled) for (const name of names) move(userSkills, name, userAgentKit, "user", p.name);
 		for (const f of inFolders) {
 			const skillsDir = join(f.dir, ".claude", "skills");

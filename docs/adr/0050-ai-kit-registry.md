@@ -61,8 +61,8 @@ nhất, có phiên bản, cho cả những thứ đó.
   `aiKit.publish: false` để máy chỉ cài, không phát hành (không đặt: vẫn phát hành như nghĩa ban đầu của khoá).
 - Máy có `aiKit.marketplace` cài plugin của chủ mỗi lượt (`ai-kit-install.ts`): marketplace thêm hoặc cập nhật bằng
   `claude plugin marketplace`, tên lấy từ `marketplace list --json`; plugin `global` cài và bật ở phạm vi người dùng; plugin `repo` cài,
-  tắt ở phạm vi người dùng và bật bằng `enabledPlugins` trong `.claude/settings.local.json` của thư mục dự án cùng repo (chỉ khi git
-  bỏ qua tệp đó; JSON hỏng thì không ghi). Plugin xoá trên máy chủ: gỡ và bỏ khoá. `requirements.txt` đổi: pip của venv skill dùng
+  tắt ở phạm vi người dùng và bật bằng `enabledPlugins` trong `.claude/settings.local.json` của thư mục dự án cùng repo, và của thư mục
+  workspace chứa bản clone của repo ngay bên trong, nơi Claude Code thường mở (chỉ khi git bỏ qua tệp đó; JSON hỏng thì không ghi). Plugin xoá trên máy chủ: gỡ và bỏ khoá. `requirements.txt` đổi: pip của venv skill dùng
   chung. Không đụng plugin hay marketplace khác.
 - Thay skill cũ chỉ khi chủ bật `aiKit.replaceSkills: true` cho máy: thư mục skill trùng tên chuyển vào
   `<dữ liệu tunelo>/ai-kit/replaced/<ngày>/` sau khi plugin đã bật, không xoá, bỏ qua thư mục AgentKit, `synced`, `.venv`, liên kết và

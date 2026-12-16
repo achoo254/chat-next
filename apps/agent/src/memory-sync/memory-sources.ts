@@ -105,18 +105,55 @@ export async function claudeProjects(claudeHome: string, home: string, git: GitR
 	return (await projectsWithCwd(claudeHome, home, git)).map(({ dir, repo }) => ({ dir, memoryDir: join(dir, "memory"), target: repo === "" ? { kind: "global" } : { kind: "repo", repo } }));
 }
 
-/** A repository's working folder on this machine, as Claude Code ran in it. */
+/** A folder Claude Code ran in on this machine, with a repository it works on there. */
 export interface RepoFolder {
 	dir: string;
 	/** host/owner/name, lower case. */
 	repo: string;
+	/**
+	 * The repository is a clone directly inside `dir` (a workspace folder
+	 * holding several clones), not `dir`'s own: Claude Code started in the
+	 * workspace works in it too.
+	 */
+	workspace?: true;
 }
 
-/** The working folders of repositories Claude Code ran in on this machine (the home folder left out), each once. */
+/** The clones directly inside `dir` (no hidden folder, no link), each with its repository. */
+async function childClones(dir: string, git: GitRemote): Promise<{ dir: string; repo: string }[]> {
+	let names: string[];
+	try {
+		names = readdirSync(dir, { withFileTypes: true })
+			.filter((e) => e.isDirectory() && !e.name.startsWith("."))
+			.map((e) => e.name)
+			.sort();
+	} catch {
+		return [];
+	}
+	const out: { dir: string; repo: string }[] = [];
+	for (const name of names) {
+		const child = join(dir, name);
+		if (!existsSync(join(child, ".git"))) continue;
+		const remote = await git(child);
+		const repo = remote === undefined ? undefined : repoOfRemote(remote);
+		if (repo !== undefined && repo !== "") out.push({ dir: child, repo });
+	}
+	return out;
+}
+
+/**
+ * The folders Claude Code ran in on this machine (the home folder left out)
+ * with the repositories worked on there, each pair once: a clone's own
+ * repository, and those of the clones directly inside it (a workspace).
+ */
 export async function claudeRepoFolders(claudeHome: string, home: string, git: GitRemote): Promise<RepoFolder[]> {
 	const out: RepoFolder[] = [];
+	const add = (f: RepoFolder): void => {
+		if (!out.some((o) => samePath(o.dir, f.dir) && o.repo === f.repo)) out.push(f);
+	};
 	for (const p of await projectsWithCwd(claudeHome, home, git)) {
-		if (p.repo !== "" && !out.some((f) => samePath(f.dir, p.cwd))) out.push({ dir: p.cwd, repo: p.repo });
+		if (p.repo === "") continue;
+		add({ dir: p.cwd, repo: p.repo });
+		for (const c of await childClones(p.cwd, git)) if (c.repo !== p.repo) add({ dir: p.cwd, repo: c.repo, workspace: true });
 	}
 	return out;
 }
