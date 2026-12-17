@@ -331,7 +331,7 @@ describe("voice, files and link previews", () => {
 	it("shows the picture of a contact card beside the name", async () => {
 		const { f, lan, chat, server } = setup(true);
 		const ref = f.addFile(0, photo(7));
-		f.send(lan, chat, "", { contact: { name: "Minh Tuyến", phone: "+84 98 1234567", photo: ref } });
+		f.server.sendMessage(lan, chat, "", 0, { contact: { name: "Minh Tuyến", phone: "+84 98 1234567", photo: ref } });
 		const log = await open(f, chat);
 		const card = (await within(log).findByText("Minh Tuyến", {}, LONG)).closest(".share-card");
 		expect(card?.classList.contains("has-thumb")).toBe(true);
