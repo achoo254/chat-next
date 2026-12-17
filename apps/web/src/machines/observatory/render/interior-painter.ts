@@ -790,7 +790,8 @@ export class InteriorPainter {
 		c.textBaseline = "top";
 		c.font = `600 ${12 * this.ts}px ${MONO}`;
 		c.fillStyle = INK.fg;
-		c.fillText(copy.portal, cx, p.y + p.h + 4);
+		// Right under the portal's ring (radius 60), not under the module's box: the box is larger than what is drawn.
+		c.fillText(copy.portal, cx, cy + 62);
 		c.textAlign = "left";
 		if (contentZone === "external") {
 			c.fillStyle = "rgba(12,18,26,.9)";

@@ -9,9 +9,9 @@
 // earlier calls of the same kind (and when this run is longer than it) and how
 // many calls of that kind. Right: "Xem chi tiết" at the top corner (always the
 // first thing there, hidden when there is no event) and the turn's journey
-// through the modules on two rows: each module a chip with what it went
-// through and its time (a click opens the module), the model's turns between
-// them a small stop with its time, the newest last and lit, a running one
+// through the modules on one line: each module a chip with what it went
+// through and its time (a click opens the module), joined by a line carrying
+// the model's time between them, the newest last and lit, a running one
 // pulsing, the oldest dropping out behind "…" when they do not fit. Description and output are
 // content: asked by id only when the project stores content and "Ẩn chi tiết"
 // is off; otherwise a short reason. "Ẩn chi tiết" hides targets, content and
@@ -119,19 +119,38 @@ function stepDetail(c: ObservatoryCopy, step: JourneyStep, hide: boolean): strin
 	return more > 0 ? `${words.join(", ")} +${more}` : words.join(", ");
 }
 
-/** The model's (and a permission's) turn between two modules: a small stop with its time, not a chip. */
-function Pause({ step, names, c }: { step: JourneyStep; names: Readonly<Record<PlaceId, string>>; c: ObservatoryCopy }) {
+/** A module the turn went through, with the model's turn just before it (null: none, or the first step). */
+interface Leg {
+	readonly pause: JourneyStep | null;
+	/** null: the model's turn after the last module (it works now, or the turn ended there). */
+	readonly step: JourneyStep | null;
+}
+
+/** The steps as legs: each module chip with the model's turn that led to it. */
+function legsOf(steps: readonly JourneyStep[]): Leg[] {
+	const legs: Leg[] = [];
+	let pause: JourneyStep | null = null;
+	for (const step of steps) {
+		if (step.place === "core") pause = step;
+		else {
+			legs.push({ pause, step });
+			pause = null;
+		}
+	}
+	if (pause !== null) legs.push({ pause, step: null });
+	return legs;
+}
+
+/** The line between two modules, with the model's time on it when it thought there. */
+function Link({ pause, names, c, end }: { pause: JourneyStep | null; names: Readonly<Record<PlaceId, string>>; c: ObservatoryCopy; end: boolean }) {
 	return (
-		<span
-			className={`lm-trail-pause${step.running ? " is-run" : ""}`}
-			data-place={step.place}
-			title={`${names[step.place]} · ${duration(c, step.durationMs)}`}
-			style={{ "--sc": PLACE_COLOR[step.place] } as CSSProperties}
-		>
-			<span className="lm-trail-ic" aria-hidden="true">
-				{STEP_GLYPH[step.place]}
-			</span>
-			{duration(c, step.durationMs)}
+		<span className={`lm-trail-link${end ? " is-end" : ""}`} aria-hidden="true">
+			{pause !== null && (
+				<span className={`lm-trail-pause${pause.running ? " is-run" : ""}`} data-place="core" title={`${names.core} · ${duration(c, pause.durationMs)}`} style={{ "--sc": PLACE_COLOR.core } as CSSProperties}>
+					<span className="lm-trail-ic">{STEP_GLYPH.core}</span>
+					{duration(c, pause.durationMs)}
+				</span>
+			)}
 		</span>
 	);
 }
@@ -162,16 +181,16 @@ function Chip({ step, names, c, hide, current, onPlace }: { step: JourneyStep; n
 }
 
 /**
- * The journey on at most two rows (the box has the height of two): each module
- * a chip with what it went through and its time, the model's turns between
- * them a small stop. It lays out the newest steps and drops the oldest one at
- * a time until what is laid out fits; a new step or a new width starts again
- * from all of them.
+ * The journey on one line, read left to right: each module a chip with what
+ * it went through and its time, joined by a line that carries the model's
+ * time between them. It lays out the newest legs and drops the oldest one at
+ * a time until they fit the width, behind "…"; a new step or a new width
+ * starts again from all of them.
  */
 function Trail({ steps, names, c, hide, onPlace }: { steps: readonly JourneyStep[]; names: Readonly<Record<PlaceId, string>>; c: ObservatoryCopy; hide: boolean; onPlace: (place: PlaceId) => void }) {
 	const box = useRef<HTMLDivElement>(null);
-	const all = steps.slice(-TRAIL_CAP);
-	const last = all[all.length - 1];
+	const all = legsOf(steps.slice(-TRAIL_CAP));
+	const last = steps[steps.length - 1];
 	// The time is left out: a running step's time ticks without changing what fits much.
 	const signature = `${steps.length}|${last?.count ?? 0}|${last?.failed === true}|${last?.labels.length ?? 0}|${last?.running === true}`;
 	const [skip, setSkip] = useState(0);
@@ -180,10 +199,10 @@ function Trail({ steps, names, c, hide, onPlace }: { steps: readonly JourneyStep
 		setSeen(signature);
 		setSkip(0);
 	}
-	// Runs again after each step dropped, and when the steps or the words (their widths) change.
+	// Runs again after each leg dropped, and when the steps or the words (their widths) change.
 	useLayoutEffect(() => {
 		const el = box.current;
-		if (el !== null && el.scrollHeight > el.clientHeight + 1 && skip < all.length - 1) setSkip(skip + 1);
+		if (el !== null && el.scrollWidth > el.clientWidth + 1 && skip < all.length - 1) setSkip(skip + 1);
 	}, [skip, all.length, signature, names, hide]);
 	useEffect(() => {
 		const el = box.current;
@@ -198,20 +217,17 @@ function Trail({ steps, names, c, hide, onPlace }: { steps: readonly JourneyStep
 		return () => watch.disconnect();
 	}, []);
 	const shown = all.slice(skip);
-	const cut = skip > 0 || steps.length > all.length;
+	const cut = skip > 0 || steps.length > TRAIL_CAP;
+	const lastChip = shown.findLastIndex((leg) => leg.step !== null);
 	return (
 		<div className="lm-trail" ref={box} data-id="observe-card-journey">
 			{steps.length === 0 && <span className="lm-trail-empty">{c.card.journeyEmpty}</span>}
 			{cut && <span className="lm-trail-more">…</span>}
-			{shown.map((step, i) => (
-				// Steps are positional (the same module can come back later): the index is part of their identity.
-				<Fragment key={`${skip + i}-${step.place}`}>
-					{(i > 0 || cut) && (
-						<span className="lm-trail-arrow" aria-hidden="true">
-							→
-						</span>
-					)}
-					{step.place === "core" ? <Pause step={step} names={names} c={c} /> : <Chip step={step} names={names} c={c} hide={hide} current={i === shown.length - 1} onPlace={onPlace} />}
+			{shown.map((leg, i) => (
+				// Legs are positional (the same module can come back later): the index is part of their identity.
+				<Fragment key={`${skip + i}-${leg.step?.place ?? "end"}`}>
+					{(i > 0 || cut || leg.pause !== null) && <Link pause={leg.pause} names={names} c={c} end={leg.step === null} />}
+					{leg.step !== null && <Chip step={leg.step} names={names} c={c} hide={hide} current={i === lastChip} onPlace={onPlace} />}
 				</Fragment>
 			))}
 		</div>
