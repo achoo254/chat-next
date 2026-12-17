@@ -1,6 +1,10 @@
 package bridge
 
-import "context"
+import (
+	"context"
+	"errors"
+	"time"
+)
 
 // Seen tells that the account owner read a conversation of the other app up to MaxID, on
 // another device: Chat then counts those messages as read too (the feature "read"). Message
@@ -33,3 +37,21 @@ type TopicReadWriter interface {
 type ReadWriter interface {
 	MarkRead(ctx context.Context, acct Account, conv, upToID string) error
 }
+
+// MessageReader is a person who read one of the owner's messages in a group, and when.
+type MessageReader struct {
+	Participant Participant
+	At          time.Time
+}
+
+// ReadersReader is implemented by an adapter that can say who in a group read one of the
+// owner's messages. The app may refuse (Telegram tells only for small groups and recent
+// messages): MessageReaders then returns ErrReadersHidden. People who hide when they read
+// are left out of the list.
+type ReadersReader interface {
+	MessageReaders(ctx context.Context, acct Account, conv, msgID string) ([]MessageReader, error)
+}
+
+// ErrReadersHidden is returned by ReadersReader when the app does not tell who read that
+// message (a group too big, a message too old, or not a group).
+var ErrReadersHidden = errors.New("bridge: the other app does not tell who read this message")

@@ -2006,14 +2006,12 @@ func (s *Service) SetReaction(ctx context.Context, me, chatID, seq int64, emoji 
 // --------------------------------------------------------- read receipts
 
 // GetMessageReaders lists members who read a message, in small groups and
-// for recent messages only.
+// for recent messages only. In a chat synced with another app, who read my
+// message is what that app tells, under its own limits.
 func (s *Service) GetMessageReaders(ctx context.Context, me, chatID, seq int64) (*appv1.GetMessageReadersResponse, error) {
 	c, mem, err := s.activeChatFor(ctx, s.pool, chatID, me, false)
 	if err != nil {
 		return nil, err
-	}
-	if c.Type == typeChannel || int(c.MemberCount) > s.cfg.ReadReceiptsMemberMax {
-		return nil, errPrecondition("read receipts are only kept for groups up to %d members", s.cfg.ReadReceiptsMemberMax)
 	}
 	m, err := s.liveMessage(ctx, s.pool, chatID, seq)
 	if err != nil {
@@ -2025,6 +2023,25 @@ func (s *Service) GetMessageReaders(ctx context.Context, me, chatID, seq int64) 
 	}
 	if !mem.sees(m) || hidden[hiddenKey{me, msgKey{chatID, seq}}] {
 		return nil, errNotFound("message")
+	}
+	if ir := s.importedReadersOf(); ir != nil && m.FromID == me {
+		readers, untold, ok, err := ir.ImportedMessageReaders(ctx, me, chatID, seq)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			if untold {
+				return nil, errPrecondition("the other app does not tell who read this message")
+			}
+			list := make([]*appv1.MessageReader, len(readers))
+			for i, r := range readers {
+				list[i] = &appv1.MessageReader{UserId: r.UserID, ReadAt: r.At.Unix()}
+			}
+			return s.readersResponse(ctx, me, list)
+		}
+	}
+	if c.Type == typeChannel || int(c.MemberCount) > s.cfg.ReadReceiptsMemberMax {
+		return nil, errPrecondition("read receipts are only kept for groups up to %d members", s.cfg.ReadReceiptsMemberMax)
 	}
 	if time.Since(m.Date) > s.cfg.ReadReceiptsMaxAge {
 		return nil, errPrecondition("read receipts are only kept for recent messages")
@@ -2055,6 +2072,11 @@ func (s *Service) GetMessageReaders(ctx context.Context, me, chatID, seq int64) 
 	if err != nil {
 		return nil, fmt.Errorf("chat: readers: %w", err)
 	}
+	return s.readersResponse(ctx, me, list)
+}
+
+// readersResponse is GetMessageReaders' answer for readers, with the users I see.
+func (s *Service) readersResponse(ctx context.Context, me int64, list []*appv1.MessageReader) (*appv1.GetMessageReadersResponse, error) {
 	readers := make([]int64, len(list))
 	for i, x := range list {
 		readers[i] = x.GetUserId()

@@ -151,7 +151,10 @@ type Service struct {
 	// aiChoices keeps the knowledge base's copy of hidden-from-AI choices
 	// (SetAIChoiceKeeper); nil while the knowledge base is off.
 	aiChoices AIChoiceKeeper
-	epoch     int64
+	// importedReaders tells who read a message of a chat synced with another
+	// app (SetImportedReaders); nil while the Chat Bridge is off.
+	importedReaders ImportedReaders
+	epoch           int64
 	// previewSlots bounds the link preview fetches running after sends.
 	previewSlots chan struct{}
 

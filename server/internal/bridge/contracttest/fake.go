@@ -60,7 +60,8 @@ type Fake struct {
 	contactNames                               []string
 	lifecycle                                  []string
 	pinCalls                                   []PinCall
-	reactions                                  map[string]map[string]string // conv/msg -> participant -> emoji
+	reactions                                  map[string]map[string]string      // conv/msg -> participant -> emoji
+	readers                                    map[string][]bridge.MessageReader // conv/msg -> who read it (SetReaders)
 	reactionCalls                              []string
 	polls                                      map[string]*bridge.PollResults // conv/msg -> state
 	pollCalls                                  []string
@@ -1086,6 +1087,28 @@ func (f *Fake) MarkTopicRead(_ context.Context, _ bridge.Account, conv, topic, u
 	}
 	f.reads = append(f.reads, conv+"/"+topic+":"+upToID)
 	return nil
+}
+
+// SetReaders makes MessageReaders tell who read message msg of conv; a message never set
+// is one the app does not tell about.
+func (f *Fake) SetReaders(conv, msg string, readers ...bridge.MessageReader) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.readers == nil {
+		f.readers = map[string][]bridge.MessageReader{}
+	}
+	f.readers[conv+"/"+msg] = readers
+}
+
+// MessageReaders implements bridge.ReadersReader.
+func (f *Fake) MessageReaders(_ context.Context, _ bridge.Account, conv, msgID string) ([]bridge.MessageReader, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	readers, ok := f.readers[conv+"/"+msgID]
+	if !ok {
+		return nil, bridge.ErrReadersHidden
+	}
+	return slices.Clone(readers), nil
 }
 
 // MarkRead implements bridge.ReadWriter.

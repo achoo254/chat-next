@@ -12,8 +12,8 @@ import (
 )
 
 // Subscribe implements bridge.Adapter: the account's live updates (new,
-// edited and deleted messages of every conversation, and the other person of
-// a private chat reading what the owner sent), until ctx ends.
+// edited and deleted messages of every conversation, and others reading what
+// the owner sent), until ctx ends.
 //
 // Telegram's update manager keeps the common box (pts, qts, seq, date) and
 // the pts of each channel, fetching what was missed with getDifference. That
@@ -99,15 +99,18 @@ func (a *Adapter) Subscribe(ctx context.Context, acct bridge.Account, out chan<-
 	registerUserStatus(d, emit)
 	registerReactions(d, self, emit)
 	registerPolls(d, c, emit)
+	// Someone read the owner's messages: the other person of a private chat, or in a
+	// group anybody (Telegram does not say who; MessageReaders asks for one message).
 	d.OnReadHistoryOutbox(func(ctx context.Context, _ tg.Entities, u *tg.UpdateReadHistoryOutbox) error {
-		// Only a private chat tells that the other person read: a group
-		// does not say who did.
-		peer, ok := u.Peer.(*tg.PeerUser)
+		conv, ok := convOfPeer(u.Peer)
 		if !ok {
 			return nil
 		}
+		return emit(ctx, bridge.Event{Read: &bridge.Read{Conversation: conv, MaxID: strconv.Itoa(u.MaxID)}})
+	})
+	d.OnReadChannelOutbox(func(ctx context.Context, _ tg.Entities, u *tg.UpdateReadChannelOutbox) error {
 		return emit(ctx, bridge.Event{Read: &bridge.Read{
-			Conversation: prefixUser + strconv.FormatInt(peer.UserID, 10), MaxID: strconv.Itoa(u.MaxID)}})
+			Conversation: prefixChannel + strconv.FormatInt(u.ChannelID, 10), MaxID: strconv.Itoa(u.MaxID)}})
 	})
 	d.OnDeleteMessages(func(ctx context.Context, _ tg.Entities, u *tg.UpdateDeleteMessages) error {
 		// A delete in a private chat or basic group names no chat: the core

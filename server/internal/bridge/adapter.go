@@ -382,7 +382,8 @@ type Delete struct {
 }
 
 // Read tells that the other side of a conversation read the owner's
-// messages up to MaxID. Message ids of an adapter that sends it are decimal
+// messages up to MaxID: the other person of a private chat, or anybody in a
+// group (who is asked per message, ReadersReader). Message ids of an adapter that sends it are decimal
 // integers that grow with time, so the engine can tell which messages that
 // covers without having imported MaxID itself.
 type Read struct {

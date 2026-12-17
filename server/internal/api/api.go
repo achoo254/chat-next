@@ -297,6 +297,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 		bridgeEngine = bridgeengine.New(bridgeengine.Config{TenantID: cfg.TenantID},
 			bridgeengine.Deps{Pool: st.Pool(), Chat: chatSvc, Box: box, Adapters: adapters, Media: mediaSvc, Limiter: limiter, Logger: logger.With("component", "bridge"),
 				PhoneKey: cfg.BridgePhoneKey})
+		chatSvc.SetImportedReaders(bridgeEngine)
 	}
 	// The Architecture menu's Telegram channels are joined and left on the owner's account
 	// through the bridge; without it an approved channel waits to be joined (ADR 0042).
