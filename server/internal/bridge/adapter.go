@@ -251,6 +251,9 @@ type Location struct {
 type Contact struct {
 	Name  string
 	Phone string
+	// PhotoRef is the ref of the person's picture on the card, fetched with
+	// FetchMedia like a file; empty when the card has none.
+	PhotoRef string
 }
 
 // LinkPreview is the other app's preview of a link in a message: the page's name,

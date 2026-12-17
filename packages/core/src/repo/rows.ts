@@ -170,7 +170,8 @@ function parseLocation(json: string | null): { location?: SharedLocation } {
 function parseContact(json: string | null): { contact?: SharedContact } {
 	const value = parseJson(json);
 	if (!isRecord(value)) return {};
-	return { contact: { name: text(value, "name"), phone: text(value, "phone") } };
+	const photo = decodeMediaRef(value.photo);
+	return { contact: { name: text(value, "name"), phone: text(value, "phone"), ...(photo === null ? {} : { photo }) } };
 }
 
 function parseForward(json: string | null): ForwardHeader | null {

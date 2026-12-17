@@ -216,6 +216,10 @@ message Location {
 message SharedContact {
   string name = 1;
   string phone = 2;
+  // The person's picture as the other app shows it on the card, copied as a
+  // server-owned photo; unset when the card has none or it could not be
+  // copied. Download it with GetFileUrl in the message's context.
+  MediaRef photo = 3;
 }
 
 message ForwardHeader {

@@ -1018,9 +1018,13 @@ func (x *Location) GetAddress() string {
 
 // A contact card a message shares, imported from another app.
 type SharedContact struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Phone         string                 `protobuf:"bytes,2,opt,name=phone,proto3" json:"phone,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Phone string                 `protobuf:"bytes,2,opt,name=phone,proto3" json:"phone,omitempty"`
+	// The person's picture as the other app shows it on the card, copied as a
+	// server-owned photo; unset when the card has none or it could not be
+	// copied. Download it with GetFileUrl in the message's context.
+	Photo         *MediaRef `protobuf:"bytes,3,opt,name=photo,proto3" json:"photo,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1067,6 +1071,13 @@ func (x *SharedContact) GetPhone() string {
 		return x.Phone
 	}
 	return ""
+}
+
+func (x *SharedContact) GetPhoto() *MediaRef {
+	if x != nil {
+		return x.Photo
+	}
+	return nil
 }
 
 type ForwardHeader struct {
@@ -6505,10 +6516,11 @@ const file_app_v1_messages_proto_rawDesc = "" +
 	"\blatitude\x18\x01 \x01(\x01R\blatitude\x12\x1c\n" +
 	"\tlongitude\x18\x02 \x01(\x01R\tlongitude\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12\x18\n" +
-	"\aaddress\x18\x04 \x01(\tR\aaddress\"9\n" +
+	"\aaddress\x18\x04 \x01(\tR\aaddress\"a\n" +
 	"\rSharedContact\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05phone\x18\x02 \x01(\tR\x05phone\"\xaf\x01\n" +
+	"\x05phone\x18\x02 \x01(\tR\x05phone\x12&\n" +
+	"\x05photo\x18\x03 \x01(\v2\x10.app.v1.MediaRefR\x05photo\"\xaf\x01\n" +
 	"\rForwardHeader\x12$\n" +
 	"\ffrom_user_id\x18\x01 \x01(\x03B\x020\x02R\n" +
 	"fromUserId\x12$\n" +
@@ -7083,143 +7095,144 @@ var file_app_v1_messages_proto_depIdxs = []int32{
 	9,   // 6: app.v1.ReplyMarkup.inline_keyboard:type_name -> app.v1.InlineKeyboard
 	10,  // 7: app.v1.ReplyMarkup.remove:type_name -> app.v1.ReplyKeyboardRemove
 	96,  // 8: app.v1.LinkPreview.photo:type_name -> app.v1.MediaRef
-	18,  // 9: app.v1.Poll.recent_voters:type_name -> app.v1.PollVoterIds
-	96,  // 10: app.v1.ActionPhotoChanged.photo:type_name -> app.v1.MediaRef
-	1,   // 11: app.v1.ActionIncomingHookStopped.reason:type_name -> app.v1.IncomingHookStopReason
-	19,  // 12: app.v1.MessageAction.chat_created:type_name -> app.v1.ActionChatCreated
-	20,  // 13: app.v1.MessageAction.members_added:type_name -> app.v1.ActionMembersAdded
-	21,  // 14: app.v1.MessageAction.member_left:type_name -> app.v1.ActionMemberLeft
-	22,  // 15: app.v1.MessageAction.member_removed:type_name -> app.v1.ActionMemberRemoved
-	23,  // 16: app.v1.MessageAction.title_changed:type_name -> app.v1.ActionTitleChanged
-	24,  // 17: app.v1.MessageAction.photo_changed:type_name -> app.v1.ActionPhotoChanged
-	25,  // 18: app.v1.MessageAction.photo_removed:type_name -> app.v1.ActionPhotoRemoved
-	26,  // 19: app.v1.MessageAction.message_pinned:type_name -> app.v1.ActionMessagePinned
-	27,  // 20: app.v1.MessageAction.history_visibility_changed:type_name -> app.v1.ActionHistoryVisibilityChanged
-	28,  // 21: app.v1.MessageAction.chat_mode_changed:type_name -> app.v1.ActionChatModeChanged
-	29,  // 22: app.v1.MessageAction.joined_by_invite:type_name -> app.v1.ActionJoinedByInvite
-	31,  // 23: app.v1.MessageAction.incoming_hook_stopped:type_name -> app.v1.ActionIncomingHookStopped
-	30,  // 24: app.v1.MessageAction.mini_app_data:type_name -> app.v1.ActionMiniAppData
-	3,   // 25: app.v1.Message.entities:type_name -> app.v1.MessageEntity
-	96,  // 26: app.v1.Message.media:type_name -> app.v1.MediaRef
-	15,  // 27: app.v1.Message.forward_from:type_name -> app.v1.ForwardHeader
-	11,  // 28: app.v1.Message.reply_markup:type_name -> app.v1.ReplyMarkup
-	16,  // 29: app.v1.Message.reactions:type_name -> app.v1.ReactionCount
-	32,  // 30: app.v1.Message.action:type_name -> app.v1.MessageAction
-	12,  // 31: app.v1.Message.link_preview:type_name -> app.v1.LinkPreview
-	17,  // 32: app.v1.Message.poll:type_name -> app.v1.Poll
-	34,  // 33: app.v1.Message.sticker:type_name -> app.v1.StickerRef
-	13,  // 34: app.v1.Message.location:type_name -> app.v1.Location
-	14,  // 35: app.v1.Message.contact:type_name -> app.v1.SharedContact
-	3,   // 36: app.v1.SendMessageRequest.entities:type_name -> app.v1.MessageEntity
-	33,  // 37: app.v1.SendMessageResponse.message:type_name -> app.v1.Message
-	35,  // 38: app.v1.SendMessageResponse.ack:type_name -> app.v1.SyncAck
-	3,   // 39: app.v1.SendMediaRequest.entities:type_name -> app.v1.MessageEntity
-	33,  // 40: app.v1.SendMediaResponse.message:type_name -> app.v1.Message
-	35,  // 41: app.v1.SendMediaResponse.ack:type_name -> app.v1.SyncAck
-	3,   // 42: app.v1.AlbumItem.entities:type_name -> app.v1.MessageEntity
-	40,  // 43: app.v1.SendAlbumRequest.items:type_name -> app.v1.AlbumItem
-	33,  // 44: app.v1.SendAlbumResponse.messages:type_name -> app.v1.Message
-	35,  // 45: app.v1.SendAlbumResponse.ack:type_name -> app.v1.SyncAck
-	33,  // 46: app.v1.ForwardMessagesResponse.messages:type_name -> app.v1.Message
-	35,  // 47: app.v1.ForwardMessagesResponse.ack:type_name -> app.v1.SyncAck
-	3,   // 48: app.v1.CopyMessageRequest.entities:type_name -> app.v1.MessageEntity
-	33,  // 49: app.v1.CopyMessageResponse.message:type_name -> app.v1.Message
-	35,  // 50: app.v1.CopyMessageResponse.ack:type_name -> app.v1.SyncAck
-	3,   // 51: app.v1.EditMessageRequest.entities:type_name -> app.v1.MessageEntity
-	33,  // 52: app.v1.EditMessageResponse.message:type_name -> app.v1.Message
-	35,  // 53: app.v1.EditMessageResponse.ack:type_name -> app.v1.SyncAck
-	35,  // 54: app.v1.DeleteMessagesResponse.ack:type_name -> app.v1.SyncAck
-	35,  // 55: app.v1.ReadHistoryResponse.ack:type_name -> app.v1.SyncAck
-	35,  // 56: app.v1.ReadMentionsResponse.ack:type_name -> app.v1.SyncAck
-	35,  // 57: app.v1.PinMessageResponse.ack:type_name -> app.v1.SyncAck
-	35,  // 58: app.v1.UnpinMessageResponse.ack:type_name -> app.v1.SyncAck
-	35,  // 59: app.v1.UnpinAllMessagesResponse.ack:type_name -> app.v1.SyncAck
-	33,  // 60: app.v1.GetPinnedMessagesResponse.messages:type_name -> app.v1.Message
-	97,  // 61: app.v1.GetPinnedMessagesResponse.users:type_name -> app.v1.User
-	33,  // 62: app.v1.SendPollResponse.message:type_name -> app.v1.Message
-	35,  // 63: app.v1.SendPollResponse.ack:type_name -> app.v1.SyncAck
-	17,  // 64: app.v1.ClosePollResponse.poll:type_name -> app.v1.Poll
-	35,  // 65: app.v1.ClosePollResponse.ack:type_name -> app.v1.SyncAck
-	71,  // 66: app.v1.GetPollVotersResponse.answers:type_name -> app.v1.PollAnswerVoters
-	97,  // 67: app.v1.GetPollVotersResponse.users:type_name -> app.v1.User
-	17,  // 68: app.v1.VotePollResponse.poll:type_name -> app.v1.Poll
-	35,  // 69: app.v1.VotePollResponse.ack:type_name -> app.v1.SyncAck
-	16,  // 70: app.v1.SetReactionResponse.reactions:type_name -> app.v1.ReactionCount
-	35,  // 71: app.v1.SetReactionResponse.ack:type_name -> app.v1.SyncAck
-	2,   // 72: app.v1.GetHistoryRequest.direction:type_name -> app.v1.HistoryDirection
-	33,  // 73: app.v1.GetHistoryResponse.messages:type_name -> app.v1.Message
-	97,  // 74: app.v1.GetHistoryResponse.users:type_name -> app.v1.User
-	33,  // 75: app.v1.SendInlineResultResponse.message:type_name -> app.v1.Message
-	35,  // 76: app.v1.SendInlineResultResponse.ack:type_name -> app.v1.SyncAck
-	12,  // 77: app.v1.GetLinkPreviewResponse.preview:type_name -> app.v1.LinkPreview
-	97,  // 78: app.v1.GetMessageReadersResponse.users:type_name -> app.v1.User
-	86,  // 79: app.v1.GetMessageReadersResponse.readers:type_name -> app.v1.MessageReader
-	88,  // 80: app.v1.GetMessageReactionsResponse.reactors:type_name -> app.v1.MessageReactor
-	97,  // 81: app.v1.GetMessageReactionsResponse.users:type_name -> app.v1.User
-	92,  // 82: app.v1.StickerPack.stickers:type_name -> app.v1.PackSticker
-	96,  // 83: app.v1.PackSticker.media:type_name -> app.v1.MediaRef
-	91,  // 84: app.v1.ListStickerPacksResponse.packs:type_name -> app.v1.StickerPack
-	33,  // 85: app.v1.SendStickerResponse.message:type_name -> app.v1.Message
-	35,  // 86: app.v1.SendStickerResponse.ack:type_name -> app.v1.SyncAck
-	36,  // 87: app.v1.MessagesService.SendMessage:input_type -> app.v1.SendMessageRequest
-	38,  // 88: app.v1.MessagesService.SendMedia:input_type -> app.v1.SendMediaRequest
-	41,  // 89: app.v1.MessagesService.SendAlbum:input_type -> app.v1.SendAlbumRequest
-	43,  // 90: app.v1.MessagesService.ForwardMessages:input_type -> app.v1.ForwardMessagesRequest
-	45,  // 91: app.v1.MessagesService.CopyMessage:input_type -> app.v1.CopyMessageRequest
-	47,  // 92: app.v1.MessagesService.EditMessage:input_type -> app.v1.EditMessageRequest
-	49,  // 93: app.v1.MessagesService.DeleteMessages:input_type -> app.v1.DeleteMessagesRequest
-	51,  // 94: app.v1.MessagesService.ReadHistory:input_type -> app.v1.ReadHistoryRequest
-	53,  // 95: app.v1.MessagesService.GetUnreadMentions:input_type -> app.v1.GetUnreadMentionsRequest
-	55,  // 96: app.v1.MessagesService.ReadMentions:input_type -> app.v1.ReadMentionsRequest
-	57,  // 97: app.v1.MessagesService.PinMessage:input_type -> app.v1.PinMessageRequest
-	59,  // 98: app.v1.MessagesService.UnpinMessage:input_type -> app.v1.UnpinMessageRequest
-	61,  // 99: app.v1.MessagesService.UnpinAllMessages:input_type -> app.v1.UnpinAllMessagesRequest
-	63,  // 100: app.v1.MessagesService.GetPinnedMessages:input_type -> app.v1.GetPinnedMessagesRequest
-	74,  // 101: app.v1.MessagesService.SetReaction:input_type -> app.v1.SetReactionRequest
-	76,  // 102: app.v1.MessagesService.GetHistory:input_type -> app.v1.GetHistoryRequest
-	78,  // 103: app.v1.MessagesService.PressInlineButton:input_type -> app.v1.PressInlineButtonRequest
-	79,  // 104: app.v1.MessagesService.SendInlineResult:input_type -> app.v1.SendInlineResultRequest
-	82,  // 105: app.v1.MessagesService.GetLinkPreview:input_type -> app.v1.GetLinkPreviewRequest
-	84,  // 106: app.v1.MessagesService.GetMessageReaders:input_type -> app.v1.GetMessageReadersRequest
-	87,  // 107: app.v1.MessagesService.GetMessageReactions:input_type -> app.v1.GetMessageReactionsRequest
-	65,  // 108: app.v1.MessagesService.SendPoll:input_type -> app.v1.SendPollRequest
-	66,  // 109: app.v1.MessagesService.VotePoll:input_type -> app.v1.VotePollRequest
-	67,  // 110: app.v1.MessagesService.ClosePoll:input_type -> app.v1.ClosePollRequest
-	70,  // 111: app.v1.MessagesService.GetPollVoters:input_type -> app.v1.GetPollVotersRequest
-	90,  // 112: app.v1.MessagesService.ListStickerPacks:input_type -> app.v1.ListStickerPacksRequest
-	94,  // 113: app.v1.MessagesService.SendSticker:input_type -> app.v1.SendStickerRequest
-	37,  // 114: app.v1.MessagesService.SendMessage:output_type -> app.v1.SendMessageResponse
-	39,  // 115: app.v1.MessagesService.SendMedia:output_type -> app.v1.SendMediaResponse
-	42,  // 116: app.v1.MessagesService.SendAlbum:output_type -> app.v1.SendAlbumResponse
-	44,  // 117: app.v1.MessagesService.ForwardMessages:output_type -> app.v1.ForwardMessagesResponse
-	46,  // 118: app.v1.MessagesService.CopyMessage:output_type -> app.v1.CopyMessageResponse
-	48,  // 119: app.v1.MessagesService.EditMessage:output_type -> app.v1.EditMessageResponse
-	50,  // 120: app.v1.MessagesService.DeleteMessages:output_type -> app.v1.DeleteMessagesResponse
-	52,  // 121: app.v1.MessagesService.ReadHistory:output_type -> app.v1.ReadHistoryResponse
-	54,  // 122: app.v1.MessagesService.GetUnreadMentions:output_type -> app.v1.GetUnreadMentionsResponse
-	56,  // 123: app.v1.MessagesService.ReadMentions:output_type -> app.v1.ReadMentionsResponse
-	58,  // 124: app.v1.MessagesService.PinMessage:output_type -> app.v1.PinMessageResponse
-	60,  // 125: app.v1.MessagesService.UnpinMessage:output_type -> app.v1.UnpinMessageResponse
-	62,  // 126: app.v1.MessagesService.UnpinAllMessages:output_type -> app.v1.UnpinAllMessagesResponse
-	64,  // 127: app.v1.MessagesService.GetPinnedMessages:output_type -> app.v1.GetPinnedMessagesResponse
-	75,  // 128: app.v1.MessagesService.SetReaction:output_type -> app.v1.SetReactionResponse
-	77,  // 129: app.v1.MessagesService.GetHistory:output_type -> app.v1.GetHistoryResponse
-	81,  // 130: app.v1.MessagesService.PressInlineButton:output_type -> app.v1.PressInlineButtonResponse
-	80,  // 131: app.v1.MessagesService.SendInlineResult:output_type -> app.v1.SendInlineResultResponse
-	83,  // 132: app.v1.MessagesService.GetLinkPreview:output_type -> app.v1.GetLinkPreviewResponse
-	85,  // 133: app.v1.MessagesService.GetMessageReaders:output_type -> app.v1.GetMessageReadersResponse
-	89,  // 134: app.v1.MessagesService.GetMessageReactions:output_type -> app.v1.GetMessageReactionsResponse
-	68,  // 135: app.v1.MessagesService.SendPoll:output_type -> app.v1.SendPollResponse
-	73,  // 136: app.v1.MessagesService.VotePoll:output_type -> app.v1.VotePollResponse
-	69,  // 137: app.v1.MessagesService.ClosePoll:output_type -> app.v1.ClosePollResponse
-	72,  // 138: app.v1.MessagesService.GetPollVoters:output_type -> app.v1.GetPollVotersResponse
-	93,  // 139: app.v1.MessagesService.ListStickerPacks:output_type -> app.v1.ListStickerPacksResponse
-	95,  // 140: app.v1.MessagesService.SendSticker:output_type -> app.v1.SendStickerResponse
-	114, // [114:141] is the sub-list for method output_type
-	87,  // [87:114] is the sub-list for method input_type
-	87,  // [87:87] is the sub-list for extension type_name
-	87,  // [87:87] is the sub-list for extension extendee
-	0,   // [0:87] is the sub-list for field type_name
+	96,  // 9: app.v1.SharedContact.photo:type_name -> app.v1.MediaRef
+	18,  // 10: app.v1.Poll.recent_voters:type_name -> app.v1.PollVoterIds
+	96,  // 11: app.v1.ActionPhotoChanged.photo:type_name -> app.v1.MediaRef
+	1,   // 12: app.v1.ActionIncomingHookStopped.reason:type_name -> app.v1.IncomingHookStopReason
+	19,  // 13: app.v1.MessageAction.chat_created:type_name -> app.v1.ActionChatCreated
+	20,  // 14: app.v1.MessageAction.members_added:type_name -> app.v1.ActionMembersAdded
+	21,  // 15: app.v1.MessageAction.member_left:type_name -> app.v1.ActionMemberLeft
+	22,  // 16: app.v1.MessageAction.member_removed:type_name -> app.v1.ActionMemberRemoved
+	23,  // 17: app.v1.MessageAction.title_changed:type_name -> app.v1.ActionTitleChanged
+	24,  // 18: app.v1.MessageAction.photo_changed:type_name -> app.v1.ActionPhotoChanged
+	25,  // 19: app.v1.MessageAction.photo_removed:type_name -> app.v1.ActionPhotoRemoved
+	26,  // 20: app.v1.MessageAction.message_pinned:type_name -> app.v1.ActionMessagePinned
+	27,  // 21: app.v1.MessageAction.history_visibility_changed:type_name -> app.v1.ActionHistoryVisibilityChanged
+	28,  // 22: app.v1.MessageAction.chat_mode_changed:type_name -> app.v1.ActionChatModeChanged
+	29,  // 23: app.v1.MessageAction.joined_by_invite:type_name -> app.v1.ActionJoinedByInvite
+	31,  // 24: app.v1.MessageAction.incoming_hook_stopped:type_name -> app.v1.ActionIncomingHookStopped
+	30,  // 25: app.v1.MessageAction.mini_app_data:type_name -> app.v1.ActionMiniAppData
+	3,   // 26: app.v1.Message.entities:type_name -> app.v1.MessageEntity
+	96,  // 27: app.v1.Message.media:type_name -> app.v1.MediaRef
+	15,  // 28: app.v1.Message.forward_from:type_name -> app.v1.ForwardHeader
+	11,  // 29: app.v1.Message.reply_markup:type_name -> app.v1.ReplyMarkup
+	16,  // 30: app.v1.Message.reactions:type_name -> app.v1.ReactionCount
+	32,  // 31: app.v1.Message.action:type_name -> app.v1.MessageAction
+	12,  // 32: app.v1.Message.link_preview:type_name -> app.v1.LinkPreview
+	17,  // 33: app.v1.Message.poll:type_name -> app.v1.Poll
+	34,  // 34: app.v1.Message.sticker:type_name -> app.v1.StickerRef
+	13,  // 35: app.v1.Message.location:type_name -> app.v1.Location
+	14,  // 36: app.v1.Message.contact:type_name -> app.v1.SharedContact
+	3,   // 37: app.v1.SendMessageRequest.entities:type_name -> app.v1.MessageEntity
+	33,  // 38: app.v1.SendMessageResponse.message:type_name -> app.v1.Message
+	35,  // 39: app.v1.SendMessageResponse.ack:type_name -> app.v1.SyncAck
+	3,   // 40: app.v1.SendMediaRequest.entities:type_name -> app.v1.MessageEntity
+	33,  // 41: app.v1.SendMediaResponse.message:type_name -> app.v1.Message
+	35,  // 42: app.v1.SendMediaResponse.ack:type_name -> app.v1.SyncAck
+	3,   // 43: app.v1.AlbumItem.entities:type_name -> app.v1.MessageEntity
+	40,  // 44: app.v1.SendAlbumRequest.items:type_name -> app.v1.AlbumItem
+	33,  // 45: app.v1.SendAlbumResponse.messages:type_name -> app.v1.Message
+	35,  // 46: app.v1.SendAlbumResponse.ack:type_name -> app.v1.SyncAck
+	33,  // 47: app.v1.ForwardMessagesResponse.messages:type_name -> app.v1.Message
+	35,  // 48: app.v1.ForwardMessagesResponse.ack:type_name -> app.v1.SyncAck
+	3,   // 49: app.v1.CopyMessageRequest.entities:type_name -> app.v1.MessageEntity
+	33,  // 50: app.v1.CopyMessageResponse.message:type_name -> app.v1.Message
+	35,  // 51: app.v1.CopyMessageResponse.ack:type_name -> app.v1.SyncAck
+	3,   // 52: app.v1.EditMessageRequest.entities:type_name -> app.v1.MessageEntity
+	33,  // 53: app.v1.EditMessageResponse.message:type_name -> app.v1.Message
+	35,  // 54: app.v1.EditMessageResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 55: app.v1.DeleteMessagesResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 56: app.v1.ReadHistoryResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 57: app.v1.ReadMentionsResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 58: app.v1.PinMessageResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 59: app.v1.UnpinMessageResponse.ack:type_name -> app.v1.SyncAck
+	35,  // 60: app.v1.UnpinAllMessagesResponse.ack:type_name -> app.v1.SyncAck
+	33,  // 61: app.v1.GetPinnedMessagesResponse.messages:type_name -> app.v1.Message
+	97,  // 62: app.v1.GetPinnedMessagesResponse.users:type_name -> app.v1.User
+	33,  // 63: app.v1.SendPollResponse.message:type_name -> app.v1.Message
+	35,  // 64: app.v1.SendPollResponse.ack:type_name -> app.v1.SyncAck
+	17,  // 65: app.v1.ClosePollResponse.poll:type_name -> app.v1.Poll
+	35,  // 66: app.v1.ClosePollResponse.ack:type_name -> app.v1.SyncAck
+	71,  // 67: app.v1.GetPollVotersResponse.answers:type_name -> app.v1.PollAnswerVoters
+	97,  // 68: app.v1.GetPollVotersResponse.users:type_name -> app.v1.User
+	17,  // 69: app.v1.VotePollResponse.poll:type_name -> app.v1.Poll
+	35,  // 70: app.v1.VotePollResponse.ack:type_name -> app.v1.SyncAck
+	16,  // 71: app.v1.SetReactionResponse.reactions:type_name -> app.v1.ReactionCount
+	35,  // 72: app.v1.SetReactionResponse.ack:type_name -> app.v1.SyncAck
+	2,   // 73: app.v1.GetHistoryRequest.direction:type_name -> app.v1.HistoryDirection
+	33,  // 74: app.v1.GetHistoryResponse.messages:type_name -> app.v1.Message
+	97,  // 75: app.v1.GetHistoryResponse.users:type_name -> app.v1.User
+	33,  // 76: app.v1.SendInlineResultResponse.message:type_name -> app.v1.Message
+	35,  // 77: app.v1.SendInlineResultResponse.ack:type_name -> app.v1.SyncAck
+	12,  // 78: app.v1.GetLinkPreviewResponse.preview:type_name -> app.v1.LinkPreview
+	97,  // 79: app.v1.GetMessageReadersResponse.users:type_name -> app.v1.User
+	86,  // 80: app.v1.GetMessageReadersResponse.readers:type_name -> app.v1.MessageReader
+	88,  // 81: app.v1.GetMessageReactionsResponse.reactors:type_name -> app.v1.MessageReactor
+	97,  // 82: app.v1.GetMessageReactionsResponse.users:type_name -> app.v1.User
+	92,  // 83: app.v1.StickerPack.stickers:type_name -> app.v1.PackSticker
+	96,  // 84: app.v1.PackSticker.media:type_name -> app.v1.MediaRef
+	91,  // 85: app.v1.ListStickerPacksResponse.packs:type_name -> app.v1.StickerPack
+	33,  // 86: app.v1.SendStickerResponse.message:type_name -> app.v1.Message
+	35,  // 87: app.v1.SendStickerResponse.ack:type_name -> app.v1.SyncAck
+	36,  // 88: app.v1.MessagesService.SendMessage:input_type -> app.v1.SendMessageRequest
+	38,  // 89: app.v1.MessagesService.SendMedia:input_type -> app.v1.SendMediaRequest
+	41,  // 90: app.v1.MessagesService.SendAlbum:input_type -> app.v1.SendAlbumRequest
+	43,  // 91: app.v1.MessagesService.ForwardMessages:input_type -> app.v1.ForwardMessagesRequest
+	45,  // 92: app.v1.MessagesService.CopyMessage:input_type -> app.v1.CopyMessageRequest
+	47,  // 93: app.v1.MessagesService.EditMessage:input_type -> app.v1.EditMessageRequest
+	49,  // 94: app.v1.MessagesService.DeleteMessages:input_type -> app.v1.DeleteMessagesRequest
+	51,  // 95: app.v1.MessagesService.ReadHistory:input_type -> app.v1.ReadHistoryRequest
+	53,  // 96: app.v1.MessagesService.GetUnreadMentions:input_type -> app.v1.GetUnreadMentionsRequest
+	55,  // 97: app.v1.MessagesService.ReadMentions:input_type -> app.v1.ReadMentionsRequest
+	57,  // 98: app.v1.MessagesService.PinMessage:input_type -> app.v1.PinMessageRequest
+	59,  // 99: app.v1.MessagesService.UnpinMessage:input_type -> app.v1.UnpinMessageRequest
+	61,  // 100: app.v1.MessagesService.UnpinAllMessages:input_type -> app.v1.UnpinAllMessagesRequest
+	63,  // 101: app.v1.MessagesService.GetPinnedMessages:input_type -> app.v1.GetPinnedMessagesRequest
+	74,  // 102: app.v1.MessagesService.SetReaction:input_type -> app.v1.SetReactionRequest
+	76,  // 103: app.v1.MessagesService.GetHistory:input_type -> app.v1.GetHistoryRequest
+	78,  // 104: app.v1.MessagesService.PressInlineButton:input_type -> app.v1.PressInlineButtonRequest
+	79,  // 105: app.v1.MessagesService.SendInlineResult:input_type -> app.v1.SendInlineResultRequest
+	82,  // 106: app.v1.MessagesService.GetLinkPreview:input_type -> app.v1.GetLinkPreviewRequest
+	84,  // 107: app.v1.MessagesService.GetMessageReaders:input_type -> app.v1.GetMessageReadersRequest
+	87,  // 108: app.v1.MessagesService.GetMessageReactions:input_type -> app.v1.GetMessageReactionsRequest
+	65,  // 109: app.v1.MessagesService.SendPoll:input_type -> app.v1.SendPollRequest
+	66,  // 110: app.v1.MessagesService.VotePoll:input_type -> app.v1.VotePollRequest
+	67,  // 111: app.v1.MessagesService.ClosePoll:input_type -> app.v1.ClosePollRequest
+	70,  // 112: app.v1.MessagesService.GetPollVoters:input_type -> app.v1.GetPollVotersRequest
+	90,  // 113: app.v1.MessagesService.ListStickerPacks:input_type -> app.v1.ListStickerPacksRequest
+	94,  // 114: app.v1.MessagesService.SendSticker:input_type -> app.v1.SendStickerRequest
+	37,  // 115: app.v1.MessagesService.SendMessage:output_type -> app.v1.SendMessageResponse
+	39,  // 116: app.v1.MessagesService.SendMedia:output_type -> app.v1.SendMediaResponse
+	42,  // 117: app.v1.MessagesService.SendAlbum:output_type -> app.v1.SendAlbumResponse
+	44,  // 118: app.v1.MessagesService.ForwardMessages:output_type -> app.v1.ForwardMessagesResponse
+	46,  // 119: app.v1.MessagesService.CopyMessage:output_type -> app.v1.CopyMessageResponse
+	48,  // 120: app.v1.MessagesService.EditMessage:output_type -> app.v1.EditMessageResponse
+	50,  // 121: app.v1.MessagesService.DeleteMessages:output_type -> app.v1.DeleteMessagesResponse
+	52,  // 122: app.v1.MessagesService.ReadHistory:output_type -> app.v1.ReadHistoryResponse
+	54,  // 123: app.v1.MessagesService.GetUnreadMentions:output_type -> app.v1.GetUnreadMentionsResponse
+	56,  // 124: app.v1.MessagesService.ReadMentions:output_type -> app.v1.ReadMentionsResponse
+	58,  // 125: app.v1.MessagesService.PinMessage:output_type -> app.v1.PinMessageResponse
+	60,  // 126: app.v1.MessagesService.UnpinMessage:output_type -> app.v1.UnpinMessageResponse
+	62,  // 127: app.v1.MessagesService.UnpinAllMessages:output_type -> app.v1.UnpinAllMessagesResponse
+	64,  // 128: app.v1.MessagesService.GetPinnedMessages:output_type -> app.v1.GetPinnedMessagesResponse
+	75,  // 129: app.v1.MessagesService.SetReaction:output_type -> app.v1.SetReactionResponse
+	77,  // 130: app.v1.MessagesService.GetHistory:output_type -> app.v1.GetHistoryResponse
+	81,  // 131: app.v1.MessagesService.PressInlineButton:output_type -> app.v1.PressInlineButtonResponse
+	80,  // 132: app.v1.MessagesService.SendInlineResult:output_type -> app.v1.SendInlineResultResponse
+	83,  // 133: app.v1.MessagesService.GetLinkPreview:output_type -> app.v1.GetLinkPreviewResponse
+	85,  // 134: app.v1.MessagesService.GetMessageReaders:output_type -> app.v1.GetMessageReadersResponse
+	89,  // 135: app.v1.MessagesService.GetMessageReactions:output_type -> app.v1.GetMessageReactionsResponse
+	68,  // 136: app.v1.MessagesService.SendPoll:output_type -> app.v1.SendPollResponse
+	73,  // 137: app.v1.MessagesService.VotePoll:output_type -> app.v1.VotePollResponse
+	69,  // 138: app.v1.MessagesService.ClosePoll:output_type -> app.v1.ClosePollResponse
+	72,  // 139: app.v1.MessagesService.GetPollVoters:output_type -> app.v1.GetPollVotersResponse
+	93,  // 140: app.v1.MessagesService.ListStickerPacks:output_type -> app.v1.ListStickerPacksResponse
+	95,  // 141: app.v1.MessagesService.SendSticker:output_type -> app.v1.SendStickerResponse
+	115, // [115:142] is the sub-list for method output_type
+	88,  // [88:115] is the sub-list for method input_type
+	88,  // [88:88] is the sub-list for extension type_name
+	88,  // [88:88] is the sub-list for extension extendee
+	0,   // [0:88] is the sub-list for field type_name
 }
 
 func init() { file_app_v1_messages_proto_init() }

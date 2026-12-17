@@ -225,8 +225,9 @@ func MessageFiles(content *appv1.Message) map[string]string {
 	if id := content.GetMedia().GetFileId(); id != "" {
 		out[id] = RoleMedia
 	}
-	if id := content.GetLinkPreview().GetPhoto().GetFileId(); id != "" {
-		if _, ok := out[id]; !ok {
+	// The picture of a link preview or a contact card is not a file of the message's own.
+	for _, id := range []string{content.GetLinkPreview().GetPhoto().GetFileId(), content.GetContact().GetPhoto().GetFileId()} {
+		if _, ok := out[id]; id != "" && !ok {
 			out[id] = RolePreview
 		}
 	}

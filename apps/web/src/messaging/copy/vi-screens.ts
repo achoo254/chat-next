@@ -1060,6 +1060,7 @@ export const viScreens = {
 	sharedCard: {
 		location: "Vị trí",
 		contact: "Danh bạ",
+		contactPhoto: "Ảnh đại diện",
 		openMap: "Mở bản đồ",
 		call: (phone: string) => `Gọi ${phone}`,
 		copyNumber: "Sao chép số",

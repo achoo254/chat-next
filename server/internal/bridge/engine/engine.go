@@ -832,7 +832,11 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 			if content == nil {
 				content = &appv1.Message{}
 			}
+			photo := content.GetContact().GetPhoto()
 			content.Location, content.Contact = locationContent(m.Location), contactContent(m.Contact)
+			if content.Contact != nil {
+				content.Contact.Photo = photo
+			}
 		}
 		if label == "" && m.Text == "" && files[m.ID] == nil && m.Poll == nil && m.Location == nil && m.Contact == nil {
 			label = "[Tin nhắn không hỗ trợ]" // an empty message cannot be stored
@@ -1143,7 +1147,7 @@ func (r *runner) onDelete(ctx context.Context, ev bridge.Event, d bridge.Delete)
 func (r *runner) copyFiles(ctx context.Context, l *chatLink, batch []bridge.Message) (files map[string]*appv1.Message, waitsAt int, err error) {
 	var withMedia []bridge.Message
 	for _, m := range batch {
-		if len(m.Media) > 0 {
+		if len(m.Media) > 0 || hasContactPhoto(m) {
 			withMedia = append(withMedia, m)
 		}
 	}
@@ -1164,6 +1168,9 @@ func (r *runner) copyFiles(ctx context.Context, l *chatLink, batch []bridge.Mess
 			continue
 		}
 		content, err := r.copyFile(ctx, m)
+		if err == nil && hasContactPhoto(m) {
+			content, err = r.copyContactPhoto(ctx, m.Contact)
+		}
 		if err != nil {
 			return files, slices.IndexFunc(batch, func(b bridge.Message) bool { return b.ID == m.ID }), err
 		}

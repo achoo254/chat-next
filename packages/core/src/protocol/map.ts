@@ -33,6 +33,7 @@ import type {
 	Poll as WirePoll,
 	ReactionCount as WireReaction,
 	ReplyMarkup as WireReplyMarkup,
+	SharedContact as WireSharedContact,
 	SyncAck as WireSyncAck,
 } from "@achoo254/chat-proto/messages";
 import { EntityType as WireEntityType, IncomingHookStopReason } from "@achoo254/chat-proto/messages";
@@ -71,6 +72,7 @@ import type {
 	HookStopReason,
 	LargeChatState,
 	LinkPreview,
+	SharedContact,
 	MediaKind,
 	MediaRef,
 	MediaSize,
@@ -325,6 +327,14 @@ function toKeyboard(markup: WireReplyMarkup | undefined): ReplyKeyboard | undefi
 	const rows = kind.value.rows.map((row) => row.buttons.map((button) => button.text).filter((text) => text !== "")).filter((row) => row.length > 0);
 	if (rows.length === 0) return undefined;
 	return { kind: "keyboard", rows, oneTime: kind.value.oneTime, placeholder: kind.value.placeholder, selective: kind.value.selective, hidden: false };
+}
+
+function toSharedContact(contact: WireSharedContact): SharedContact {
+	return {
+		name: contact.name,
+		phone: contact.phone,
+		...(contact.photo === undefined ? {} : { photo: toMediaRef(contact.photo) }),
+	};
 }
 
 function toLinkPreview(preview: WireLinkPreview | undefined): LinkPreview | null {
@@ -582,7 +592,7 @@ export function toMessage(message: WireMessage): Message {
 						address: message.location.address,
 					},
 				}),
-		...(message.contact === undefined ? {} : { contact: { name: message.contact.name, phone: message.contact.phone } }),
+		...(message.contact === undefined ? {} : { contact: toSharedContact(message.contact) }),
 		...(message.media === undefined ? {} : { media: toMediaRef(message.media) }),
 		...keyboardOf(message.replyMarkup),
 	};

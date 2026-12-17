@@ -91,6 +91,22 @@ func contactContent(c *bridge.Contact) *appv1.SharedContact {
 	return &appv1.SharedContact{Name: c.Name, Phone: c.Phone}
 }
 
+// copyContactPhoto stores the picture of a shared contact card as a file of the
+// account's owner and returns the content that carries it on the card. A picture
+// that cannot be copied leaves the card without one (nil, nil); a wait the other
+// app asks for comes back as the error, like a file's.
+func (r *runner) copyContactPhoto(ctx context.Context, c *bridge.Contact) (*appv1.Message, error) {
+	file, err := r.copyPersonPhoto(ctx, c.PhotoRef)
+	if err != nil {
+		if isWait(err) {
+			return nil, err
+		}
+		r.logger.Warn("copying a contact card's picture failed; the card is imported without it", "reason", err.Error())
+		return nil, nil
+	}
+	return &appv1.Message{Contact: &appv1.SharedContact{Photo: file.Ref()}}, nil
+}
+
 // labelFor is the line that tells a reader what was in a message but is not
 // shown: empty when the file was copied, or there was none.
 func labelFor(m bridge.Message, copied bool) string {
@@ -317,3 +333,8 @@ func watched(ctx context.Context, stream bridge.MediaStream) (io.Reader, func())
 type readerFunc func([]byte) (int, error)
 
 func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
+
+// hasContactPhoto reports that a message shares a contact card with a picture.
+func hasContactPhoto(m bridge.Message) bool {
+	return m.Contact != nil && m.Contact.PhotoRef != ""
+}

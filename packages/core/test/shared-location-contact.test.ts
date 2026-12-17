@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { LocationSchema, MessageSchema, SharedContactSchema } from "@achoo254/chat-proto/messages";
+import { MediaKind, MediaRefSchema } from "@achoo254/chat-proto/media";
 import { ChatType } from "@achoo254/chat-proto/chats";
 import { toMessage } from "../src/protocol/map.ts";
 import { putMessage, WriteBatch } from "../src/repo/writes.ts";
@@ -30,6 +31,34 @@ describe("shared places and contacts", () => {
 		const card = toMessage(create(MessageSchema, { chatId: big(5), seq: big(3), contact: create(SharedContactSchema, contact) }));
 		expect(card.contact).toEqual(contact);
 		expect(toMessage(create(MessageSchema, { chatId: big(5), seq: big(4), text: "hi" })).location).toBeUndefined();
+	});
+
+	it("carries a contact card's picture through the wire and the local database", async () => {
+		const photo = create(MediaRefSchema, { fileId: "f-avatar", kind: MediaKind.PHOTO, mimeType: "image/jpeg", size: big(2048), width: 120, height: 120 });
+		const card = toMessage(create(MessageSchema, { chatId: big(5), seq: big(3), contact: create(SharedContactSchema, { ...contact, photo }) }));
+		expect(card.contact?.name).toBe(contact.name);
+		expect(card.contact?.photo?.fileId).toBe("f-avatar");
+
+		const server = new FakeServer();
+		const self = server.addUser("Tôi");
+		const a = server.addUser("An");
+		const chat = server.createChat(ChatType.GROUP, "Nhóm", [self, a]);
+		const sql = new MemorySqlFactory();
+		const { core } = await startTestApp(server, self, sql);
+		await settle(core);
+		const seq = server.sendMessage(a, chat, "").seq;
+		await settle(core);
+		const stored = server.expectedMessages(chat, self).find((m) => m.seq === seq);
+		if (stored === undefined || card.contact === undefined) throw new Error("message missing");
+		const db = sql.db(dbName(self));
+		const batch = new WriteBatch();
+		putMessage(batch, { ...stored, contact: card.contact });
+		for (const statement of batch.statements) db.prepare(statement.sql).run(...(statement.params ?? []));
+		const row = db.prepare("SELECT * FROM messages WHERE chat_id = ? AND seq = ?").get(chat, seq);
+		if (row === undefined) throw new Error("row missing");
+		const values = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === "bigint" ? Number(v) : v]));
+		expect(rowToMessage(values).contact).toEqual(card.contact);
+		await core.close();
 	});
 
 	it("keeps them in the local database", async () => {

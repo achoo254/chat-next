@@ -1047,6 +1047,7 @@ export const enScreens: ScreensCopy = {
 	sharedCard: {
 		location: "Location",
 		contact: "Contact",
+		contactPhoto: "Profile picture",
 		openMap: "Open map",
 		call: (phone: string) => `Call ${phone}`,
 		copyNumber: "Copy number",

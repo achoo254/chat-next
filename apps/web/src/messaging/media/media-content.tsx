@@ -558,14 +558,19 @@ export function PendingAlbumMedia({ chatId, keys, visual }: { chatId: number; ke
 /** The page's image in a link preview card (a server-owned photo fetched in the message's context). */
 export function LinkPhoto({ message }: { message: StoredMessage }): ReactNode {
 	const copy = useMediaCopy();
-	const photo = message.linkPreview?.photo;
+	return <CardPhoto message={message} photo={message.linkPreview?.photo} label={copy.media.linkPhoto} />;
+}
+
+/** The picture of a card a message carries (a link preview's page image, a contact card's
+ * avatar): a server-owned photo fetched in the message's context. Nothing when it cannot load. */
+export function CardPhoto({ message, photo, label }: { message: StoredMessage; photo: MediaRef | undefined; label: string }): ReactNode {
 	const [ref, near] = useNearViewport();
 	const size = photo?.sizes.some((s) => s.type === "s") === true ? "s" : undefined;
 	const { state } = useMediaFile(photo === undefined ? null : mediaRequest(message.chatId, message.seq, photo, size), near);
 	if (photo === undefined || state.status === "gone" || state.status === "failed") return null;
 	const thumb = inlineThumbUrl(photo.inlineThumb);
 	return (
-		<span ref={ref} className="thumb" role="img" aria-label={copy.media.linkPhoto}>
+		<span ref={ref} className="thumb" role="img" aria-label={label}>
 			<PictureLayers thumb={thumb} url={state.status === "ok" ? state.url : null} />
 		</span>
 	);

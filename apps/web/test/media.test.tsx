@@ -327,6 +327,18 @@ describe("voice, files and link previews", () => {
 		await waitFor(() => expect(thumb.querySelector("img.pic-full")).not.toBeNull(), LONG);
 		expect(server?.gets.some((get) => get.includes(`/f/${ref.fileId}/`))).toBe(true);
 	});
+
+	it("shows the picture of a contact card beside the name", async () => {
+		const { f, lan, chat, server } = setup(true);
+		const ref = f.addFile(0, photo(7));
+		f.send(lan, chat, "", { contact: { name: "Minh Tuyến", phone: "+84 98 1234567", photo: ref } });
+		const log = await open(f, chat);
+		const card = (await within(log).findByText("Minh Tuyến", {}, LONG)).closest(".share-card");
+		expect(card?.classList.contains("has-thumb")).toBe(true);
+		const avatar = await within(card as HTMLElement).findByRole("img", { name: "Ảnh đại diện" }, LONG);
+		await waitFor(() => expect(avatar.querySelector("img.pic-full")).not.toBeNull(), LONG);
+		expect(server?.gets.some((get) => get.includes(`/f/${ref.fileId}/`))).toBe(true);
+	});
 });
 
 describe("shared media and forwarding", () => {

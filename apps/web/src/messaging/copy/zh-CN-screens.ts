@@ -1044,6 +1044,7 @@ export const zhCNScreens: ScreensCopy = {
 	sharedCard: {
 		location: "位置",
 		contact: "联系人",
+		contactPhoto: "头像",
 		openMap: "打开地图",
 		call: (phone: string) => `拨打${phone}`,
 		copyNumber: "复制号码",

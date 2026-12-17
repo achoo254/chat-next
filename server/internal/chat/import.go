@@ -388,6 +388,9 @@ func (it *ImportTx) Edit(ctx context.Context, seq int64, msg ImportMessage) (boo
 	}
 	if msg.Content.GetContact() == nil {
 		content.Contact = old.GetContact()
+	} else if content.Contact != nil && content.Contact.Photo == nil {
+		// An edit of a card whose picture was not copied again keeps the one it has.
+		content.Contact.Photo = old.GetContact().GetPhoto()
 	}
 	content.Silent = old.GetSilent()
 	if m.Text == text && sameContent(m.Content, content) {

@@ -14,7 +14,8 @@ const actionContactSuffix = ".user"
 // contactCard is the contact card a "chat.recommended" message shares, nil when it
 // is not one. Zalo writes the person's name in the title and their phone number in
 // the description as a JSON object ({"phone":"+84 …"}, seen on a real account
-// 17/12/2026); a card whose number is hidden keeps only the name.
+// 17/12/2026); a card whose number is hidden keeps only the name. The picture on
+// the card (thumb) is the person's avatar, copied when it is on Zalo's CDN (the avatar host first).
 func contactCard(ev wireEvent) *bridge.Contact {
 	if string(ev.MsgType) != msgTypeRecommended {
 		return nil
@@ -36,6 +37,12 @@ func contactCard(ev wireEvent) *bridge.Contact {
 	}
 	if c.Name == "" && c.Phone == "" {
 		return nil
+	}
+	switch thumb := strings.TrimSpace(card.Thumb); {
+	case avatarAllowed(thumb):
+		c.PhotoRef = avatarRef + thumb
+	case mediaAllowed(thumb):
+		c.PhotoRef = mediaRef + thumb
 	}
 	return c
 }

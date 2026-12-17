@@ -409,6 +409,8 @@ export interface SharedLocation {
 export interface SharedContact {
 	readonly name: string;
 	readonly phone: string;
+	/** The person's picture on the card, a server-owned photo fetched in the message's context. */
+	readonly photo?: MediaRef;
 }
 
 /** A poll as the viewer sees it: what was asked, and the results now. */

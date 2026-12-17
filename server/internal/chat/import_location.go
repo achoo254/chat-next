@@ -40,7 +40,7 @@ func importedLocation(l *appv1.Location) *appv1.Location {
 
 // importedContact checks a contact card another app shared: the name is
 // cleaned and cut, and the phone keeps only what a number is written with.
-// It is nil when neither is left.
+// It is nil when neither is left. The card's picture, a file the bridge stored, is kept.
 func importedContact(c *appv1.SharedContact) *appv1.SharedContact {
 	if c == nil {
 		return nil
@@ -50,7 +50,7 @@ func importedContact(c *appv1.SharedContact) *appv1.SharedContact {
 	if name == "" && phone == "" {
 		return nil
 	}
-	return &appv1.SharedContact{Name: name, Phone: phone}
+	return &appv1.SharedContact{Name: name, Phone: phone, Photo: c.GetPhoto()}
 }
 
 // cleanPhone keeps the characters a phone number is written with (+, digits,

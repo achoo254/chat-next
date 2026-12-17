@@ -3,3 +3,6 @@
 .share-card .share-coords { font-size: 0.75rem; color: var(--c-text-muted); font-variant-numeric: tabular-nums; }
 .share-card .share-phone { display: flex; align-items: center; gap: var(--space-1); }
 .share-card a.share-action { justify-self: start; font-size: 0.875rem; font-weight: 600; color: var(--c-primary); }
+/* A contact card with the person's picture: the picture beside the name, round like an avatar. */
+.share-card.has-thumb { grid-template-columns: minmax(0, 1fr) auto; }
+.share-card .thumb { width: 48px; height: 48px; border-radius: 50%; }

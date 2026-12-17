@@ -757,7 +757,7 @@ export function MessageBubble({
 					)}
 					{message.contact !== undefined && (
 						<Suspense fallback={<div className="lp share-card" />}>
-							<ContactCard contact={message.contact} />
+							<ContactCard contact={message.contact} message={message} />
 						</Suspense>
 					)}
 					{message.poll !== undefined ? (

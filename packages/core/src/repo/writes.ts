@@ -19,7 +19,7 @@ import type {
 	User,
 } from "../model/types.ts";
 import { searchText } from "../vifold/index.ts";
-import { encodeLinkPreview, encodeMediaRef } from "../media/codec.ts";
+import { encodeLinkPreview, encodeMediaRef, encodeSharedContact } from "../media/codec.ts";
 import { flag, LEFT_REMOVED } from "./rows.ts";
 
 export class WriteBatch {
@@ -189,7 +189,7 @@ export function putMessage(w: WriteBatch, message: Message): void {
 			flag(message.sentViaAi === true),
 			message.poll === undefined ? null : JSON.stringify(message.poll),
 			message.location === undefined ? null : JSON.stringify(message.location),
-			message.contact === undefined ? null : JSON.stringify(message.contact),
+			message.contact === undefined ? null : encodeSharedContact(message.contact),
 		],
 	);
 	w.emit(EventKeys.history(message.chatId), EventKeys.message(message.chatId, message.seq));

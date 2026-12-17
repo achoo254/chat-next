@@ -1,7 +1,7 @@
 // Local storage form of media: MediaRef as JSON, bytes (inline thumb,
 // waveform) as base64. Rows are written only by this package but decoded
 // defensively, like the other JSON columns.
-import type { LinkPreview, MediaKind, MediaRef, MediaSize, MediaSizeType } from "../model/types.ts";
+import type { LinkPreview, MediaKind, MediaRef, MediaSize, MediaSizeType, SharedContact } from "../model/types.ts";
 
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const B64_INDEX = new Map<string, number>([...B64].map((c, i) => [c, i]));
@@ -87,6 +87,11 @@ export function encodeMediaRef(media: MediaRef): string {
 
 export function encodeLinkPreview(preview: LinkPreview): string {
 	const { photo, ...rest } = preview;
+	return JSON.stringify(photo === undefined ? rest : { ...rest, photo: mediaRefJson(photo) });
+}
+
+export function encodeSharedContact(contact: SharedContact): string {
+	const { photo, ...rest } = contact;
 	return JSON.stringify(photo === undefined ? rest : { ...rest, photo: mediaRefJson(photo) });
 }
 
