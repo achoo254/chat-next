@@ -15,12 +15,49 @@ import (
 )
 
 // Labels a restore replaces with the file: a sticker imported before stickers
-// were copied, and a photo whose copy failed (the owner's storage was full). A
-// photo label may start a caption ("[Ảnh]\ncaption"); a sticker has none.
-var (
-	stickerLabel = "[" + mediaLabels["sticker"] + "]"
-	photoLabel   = "[" + mediaLabels["photo"] + "]"
-)
+// were copied, and a photo, a video, a GIF or a document whose copy failed (the
+// owner's storage was full). Any but a sticker's may start a caption
+// ("[Ảnh]\ncaption"); a document's may name the file ("[Tệp: a.pdf]").
+//
+// namedDocument starts the label of a document that has a name.
+var namedDocument = "[" + mediaLabels["document"] + ": "
+
+// restoredKinds are the kinds whose label a restore looks for.
+var restoredKinds = []string{"sticker", "photo", "video", "gif", "document"}
+
+// restoreLabels are the labels of restoredKinds as a whole message, and
+// restorePrefixes how a message starts when its label comes before a caption,
+// or names a document.
+var restoreLabels, restorePrefixes = func() (labels, prefixes []string) {
+	for _, k := range restoredKinds {
+		label := "[" + mediaLabels[k] + "]"
+		labels = append(labels, label)
+		if k != "sticker" {
+			prefixes = append(prefixes, label+"\n")
+		}
+	}
+	return labels, append(prefixes, namedDocument)
+}()
+
+// labelOf reads the label at the start of text: the kind of the file it stands
+// for, the label itself (its whole first line) and a document's name. ok is
+// false for a text that starts with no label a restore replaces.
+func labelOf(text string) (kind, label, name string, ok bool) {
+	label, _, _ = strings.Cut(text, "\n")
+	if rest, named := strings.CutPrefix(label, namedDocument); named {
+		name, closed := strings.CutSuffix(rest, "]")
+		if !closed || strings.TrimSpace(name) == "" {
+			return "", "", "", false
+		}
+		return "document", label, name, true
+	}
+	for _, k := range restoredKinds {
+		if label == "["+mediaLabels[k]+"]" && (k != "sticker" || label == text) {
+			return k, label, "", true
+		}
+	}
+	return "", "", "", false
+}
 
 // labelsPerTick bounds the files restored in one turn of the run loop, so
 // live messages and the outbox are not held up behind a long restore.
@@ -34,8 +71,8 @@ var labelRetryEvery = 30 * time.Minute
 // which is all the restore needs to fetch a file again.
 const telegramAdapter = "telegram"
 
-// queueLabelRestore lists the chats already imported, so their stickers and
-// photos that were imported as a label get their file. Only an adapter whose
+// queueLabelRestore lists the chats already imported, so their stickers,
+// photos, videos, GIFs and documents that were imported as a label get their file. Only an adapter whose
 // media ref can be built from the message key takes part.
 func (r *runner) queueLabelRestore(caughtUp []*chatLink) {
 	if r.adapter.Name() != telegramAdapter || r.e.mediaSvc == nil {
@@ -64,10 +101,10 @@ func (r *runner) requeueLabelsAfterQuota() {
 	r.queueLabelRestore(caughtUp)
 }
 
-// restoreLabelsNext gives up to labelsPerTick label-only stickers and photos of
+// restoreLabelsNext gives up to labelsPerTick label-only files of
 // the first queued chat their file, and drops the chat from the queue when
-// none is left. A file Chat cannot show (animated Lottie) or one that failed
-// is tried once per run and keeps its label; one the owner's storage refused
+// none is left. A file Chat cannot show (animated Lottie), one over the copy
+// limit or one that failed is tried once per run and keeps its label; one the owner's storage refused
 // stops the restore until requeueLabelsAfterQuota.
 func (r *runner) restoreLabelsNext(ctx context.Context) error {
 	r.requeueLabelsAfterQuota()
@@ -116,8 +153,8 @@ type labelRow struct {
 
 func labelKey(l *chatLink, msg string) string { return l.ExternalChat + "/" + msg }
 
-// labelOnly reads the newest messages of l whose file is only a label, a
-// sticker's or a photo's, that were not tried in this run.
+// labelOnly reads the newest messages of l whose file is only a label of
+// restoredKinds, that were not tried in this run.
 func (r *runner) labelOnly(ctx context.Context, l *chatLink) ([]labelRow, error) {
 	tried := make([]string, 0, len(r.labelTried))
 	prefix := labelKey(l, "")
@@ -132,10 +169,10 @@ func (r *runner) labelOnly(ctx context.Context, l *chatLink) ([]labelRow, error)
 		JOIN messages m ON m.chat_id = em.chat_id AND m.seq = em.seq
 		WHERE em.account_id = $1 AND em.external_chat_id = $2
 			AND m.deleted_at IS NULL AND m.media_kind = 0
-			AND (m.text = ANY($3) OR starts_with(m.text, $4))
+			AND (m.text = ANY($3) OR EXISTS (SELECT 1 FROM unnest($4::text[]) p WHERE starts_with(m.text, p)))
 			AND NOT (em.external_msg_id = ANY($5))
 		ORDER BY em.seq DESC LIMIT $6`,
-		r.account.ID, l.ExternalChat, []string{stickerLabel, photoLabel}, photoLabel+"\n", tried, labelsPerTick)
+		r.account.ID, l.ExternalChat, restoreLabels, restorePrefixes, tried, labelsPerTick)
 	if err != nil {
 		return nil, fmt.Errorf("bridge: label-only files: %w", err)
 	}
@@ -152,12 +189,14 @@ func (r *runner) labelOnly(ctx context.Context, l *chatLink) ([]labelRow, error)
 }
 
 // restoreLabel fetches the file again, stores it and replaces the label with
-// it, keeping a photo's caption. A file that cannot be shown or fetched is
-// left as it is; refused says the owner's storage had no room for it.
+// it, keeping the caption and a document's name. A file that cannot be shown or
+// fetched is left as it is; refused says the owner's storage had no room for it,
+// or the file would take it past the share of the quota the owner is warned
+// about: a restore leaves that last part for new files.
 func (r *runner) restoreLabel(ctx context.Context, l *chatLink, s labelRow) (refused bool, err error) {
-	kind, label := "photo", photoLabel
-	if s.text == stickerLabel {
-		kind, label = "sticker", stickerLabel
+	kind, label, name, ok := labelOf(s.text)
+	if !ok {
+		return false, nil
 	}
 	stream, err := retryRateLimit(ctx, func() (bridge.MediaStream, error) {
 		return r.adapter.FetchMedia(ctx, r.acct, l.ExternalChat+"/"+s.msg)
@@ -170,7 +209,22 @@ func (r *runner) restoreLabel(ctx context.Context, l *chatLink, s labelRow) (ref
 		r.logger.Warn("restoring a file failed; it keeps its label", "kind", kind, "reason", err.Error())
 		return false, nil
 	}
-	med := bridge.Media{Kind: kind, MimeType: stream.MimeType()}
+	// A file over the copy limit is left to storeStream, which keeps its label.
+	room := true
+	if size := stream.Size(); size <= r.e.cfg.MediaMaxBytes {
+		room, err = r.e.mediaSvc.RoomBelowNotice(ctx, r.account.OwnerID, size)
+	}
+	if err != nil || !room {
+		_ = stream.Close()
+		if err != nil {
+			return false, err
+		}
+		// Looked at again labelRetryEvery later, like a file the storage refused.
+		r.quotaRefusedAt = time.Now()
+		r.logger.Info("restoring files waits: the owner's storage is almost full", "kind", kind)
+		return true, nil
+	}
+	med := bridge.Media{Kind: kind, MimeType: stream.MimeType(), Name: name}
 	upload, ok := uploadKind(med)
 	if !ok {
 		_ = stream.Close()

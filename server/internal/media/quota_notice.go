@@ -2,6 +2,7 @@ package media
 
 import (
 	"context"
+	"fmt"
 	"time"
 )
 
@@ -62,4 +63,19 @@ func (s *Service) noteQuota(owner, used int64, full bool) {
 // nearQuota says used bytes reach the share of the quota a user is told about.
 func (s *Service) nearQuota(used int64) bool {
 	return used*100 >= s.cfg.UserQuotaBytes*quotaNearPercent
+}
+
+// RoomBelowNotice says owner can store size more bytes and still stay under
+// the share of the quota they are told about: what a background copy of old
+// files may use, leaving the rest for new ones.
+func (s *Service) RoomBelowNotice(ctx context.Context, owner, size int64) (bool, error) {
+	var used int64
+	if err := s.pool.QueryRow(ctx, `
+		SELECT (SELECT coalesce(sum(size), 0) FROM files WHERE tenant_id = $1 AND owner_id = $2)
+			+ (SELECT coalesce(sum(size), 0) FROM uploads
+				WHERE tenant_id = $1 AND owner_id = $2 AND completed_at IS NULL AND expires_at > now())`,
+		s.cfg.TenantID, owner).Scan(&used); err != nil {
+		return false, fmt.Errorf("media: storage used: %w", err)
+	}
+	return !s.nearQuota(used + size), nil
 }

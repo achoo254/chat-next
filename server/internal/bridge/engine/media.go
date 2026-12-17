@@ -62,7 +62,8 @@ func uploadKind(m bridge.Media) (appv1.MediaKind, bool) {
 
 // mediaLabels are the words that stand in for a file the bridge did not
 // copy (kinds Chat cannot show, files over the size cap, a failed copy).
-// Stickers and photos whose copy failed get their file later (label_restore.go).
+// Telegram stickers, photos, videos, GIFs and documents whose copy failed get
+// their file later (label_restore.go).
 var mediaLabels = map[string]string{
 	"photo": "Ảnh", "video": "Video", "voice": "Tin nhắn thoại", "audio": "Âm thanh", "sticker": "Nhãn dán",
 	"gif": "GIF", "document": "Tệp", "location": "Vị trí", "contact": "Danh bạ", "poll": "Bình chọn",
