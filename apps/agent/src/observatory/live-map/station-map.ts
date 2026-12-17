@@ -5,9 +5,12 @@
 // whatever the project's content setting. A source that never had the raw
 // call (OpenTelemetry, a spool line from an older hook) places it by the
 // filtered target instead (stationOfTarget), flagged `estimated`.
+// A call its input does not decide is placed by its name (stationOfToolName,
+// shared with the web); a tool that table does not name stays at CORE.
+import { type ObservatoryStation, stationOfToolName } from "@achoo254/chat-remote-protocol";
 import { type CommandClass, commandClasses } from "../../activity/command-class.ts";
 
-export type Station = "CORE" | "FILES" | "MEMORY" | "TESTING" | "GIT" | "SANDBOX" | "MCP" | "EXTERNAL" | "SKILLS" | "ORCHESTRATOR";
+export type Station = ObservatoryStation;
 
 /** What a call did besides its station, as bits of `station_flags`. */
 export const StationFlag = {
@@ -28,11 +31,8 @@ export const StationFlag = {
 
 export type StationPlace = { station: Station; flags: number };
 
-const READ_TOOLS = new Set(["Read", "NotebookRead", "Grep", "Glob", "LS"]);
 const WRITE_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 const SHELL_TOOLS = new Set(["Bash", "PowerShell", "BashOutput", "KillShell"]);
-const WEB_TOOLS = new Set(["WebFetch", "WebSearch"]);
-const ORCHESTRATION_TOOLS = new Set(["Task", "Agent", "TodoWrite", "EnterPlanMode", "ExitPlanMode"]);
 
 /** Instruction files by name, any case (`CLAUDE.md`, `claude.local.md`, `MEMORY.md`). */
 const MEMORY_NAMES = new Set(["claude.md", "claude.local.md", "memory.md"]);
@@ -71,7 +71,6 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "");
 /** The station of a call of `toolName` with its raw `tool_input`. */
 export function stationOf(toolName: string, input: unknown): StationPlace {
   const args = typeof input === "object" && input !== null && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
-  if (READ_TOOLS.has(toolName)) return { station: "FILES", flags: 0 };
   if (WRITE_TOOLS.has(toolName)) {
     const path = text(args.file_path) || text(args.notebook_path);
     return isMemoryPath(path) ? { station: "MEMORY", flags: StationFlag.write | StationFlag.memory } : { station: "FILES", flags: StationFlag.write };
@@ -81,11 +80,7 @@ export function stationOf(toolName: string, input: unknown): StationPlace {
     const starts = (toolName === "Bash" || toolName === "PowerShell") && args.run_in_background === true;
     return starts ? { ...place, flags: place.flags | StationFlag.background } : place;
   }
-  if (toolName.startsWith("mcp__")) return { station: "MCP", flags: 0 };
-  if (WEB_TOOLS.has(toolName)) return { station: "EXTERNAL", flags: 0 };
-  if (toolName === "Skill") return { station: "SKILLS", flags: 0 };
-  if (ORCHESTRATION_TOOLS.has(toolName)) return { station: "ORCHESTRATOR", flags: 0 };
-  return { station: "CORE", flags: 0 };
+  return { station: stationOfToolName(toolName) ?? "CORE", flags: 0 };
 }
 
 /**

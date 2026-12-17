@@ -4,6 +4,7 @@
 // it on in the record (`station`, `station_flags`); a record without it (a
 // spool line an older hook wrote, OpenTelemetry) is placed by the filtered
 // target, flagged `estimated`.
+import { isObservatoryStation } from "@achoo254/chat-remote-protocol";
 import { type Station, type StationPlace, stationOfTarget } from "../live-map/station-map.ts";
 import { toolKind } from "../../providers/claude/tool-map.ts";
 
@@ -16,9 +17,6 @@ export type ToolClass = {
 
 const MCP = /^mcp__(.+?)__.+$/;
 
-const STATIONS: ReadonlySet<string> = new Set<Station>(["CORE", "FILES", "MEMORY", "TESTING", "GIT", "SANDBOX", "MCP", "EXTERNAL", "SKILLS", "ORCHESTRATOR"]);
-
-const isStation = (v: string | undefined): v is Station => v !== undefined && STATIONS.has(v);
 
 /**
  * The class of a call of `toolName`: the filter's station and flags when the
@@ -27,7 +25,7 @@ const isStation = (v: string | undefined): v is Station => v !== undefined && ST
  */
 export function classifyTool(toolName: string, target: string | undefined, filtered?: { station: string | undefined; flags: number | undefined }): ToolClass {
   let place: StationPlace;
-  if (filtered?.station !== undefined) place = { station: isStation(filtered.station) ? filtered.station : "CORE", flags: filtered.flags ?? 0 };
+  if (filtered?.station !== undefined) place = { station: isObservatoryStation(filtered.station) ? filtered.station : "CORE", flags: filtered.flags ?? 0 };
   else place = stationOfTarget(toolName, target);
   const server = MCP.exec(toolName)?.[1];
   return { station: place.station, stationFlags: place.flags, ...(server ? { mcpServer: server } : {}) };
