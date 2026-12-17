@@ -75,7 +75,7 @@
 /* The journey: chips on two rows (the box is two rows high); the newest is last and lit, the oldest drop out behind "…" (activity-card.tsx Trail). */
 .lm-trail { display: flex; flex-wrap: nowrap; align-items: center; height: 126px; overflow: hidden; }
 /* A module the turn went through: name and ×n, what it went through, its time. Every chip has the same width so the line reads as a track. */
-.lm-trail-step { flex: none; display: grid; gap: 3px; width: 132px; padding: 8px 10px; border: 1px solid var(--lm-line); border-top: 2px solid var(--sc, var(--lm-muted)); border-radius: 8px; background: #141b25; font: inherit; font-size: 12px; line-height: 1.25; text-align: left; color: var(--lm-fg); cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
+.lm-trail-step { flex: none; display: grid; gap: 3px; width: 112px; padding: 7px 9px; border: 1px solid var(--lm-line); border-top: 2px solid var(--sc, var(--lm-muted)); border-radius: 8px; background: #141b25; font: inherit; font-size: 12px; line-height: 1.25; text-align: left; color: var(--lm-fg); cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
 .lm-trail-step:hover { background: #1b2432; }
 .lm-trail-step:focus-visible { outline: 2px solid var(--sc); outline-offset: 2px; }
 .lm-trail-head { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 500; }
@@ -88,10 +88,10 @@
 .lm-trail-step.is-failed { border-color: var(--lm-err); }
 .lm-trail-step.is-failed .lm-trail-name, .lm-trail-step.is-failed .lm-trail-ic { color: var(--lm-err); }
 /* The line between two modules, carrying the model's time between them. */
-.lm-trail-link { position: relative; flex: 1 0 36px; max-width: 88px; display: flex; justify-content: center; align-items: center; height: 24px; }
+.lm-trail-link { position: relative; flex: 1 0 22px; max-width: 72px; display: flex; justify-content: center; align-items: center; height: 24px; }
 .lm-trail-link::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed var(--lm-line); }
-.lm-trail-link.is-end { flex: 0 0 auto; max-width: none; padding-left: 14px; justify-content: flex-start; }
-.lm-trail-link.is-end::before { right: auto; width: 14px; }
+.lm-trail-link.is-end { flex: 0 0 auto; max-width: none; padding-left: 10px; justify-content: flex-start; }
+.lm-trail-link.is-end::before { right: auto; width: 10px; }
 .lm-trail-pause { position: relative; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border: 1px solid var(--lm-line); border-radius: 999px; background: var(--lm-panel); font-family: var(--lm-mono); font-size: 10.5px; white-space: nowrap; color: var(--lm-muted); }
 .lm-trail-pause .lm-trail-ic { font-size: 10px; }
 .lm-trail-pause.is-run { color: var(--sc); border-color: var(--sc); animation: lm-trail-pulse 1.4s ease-in-out infinite; }
