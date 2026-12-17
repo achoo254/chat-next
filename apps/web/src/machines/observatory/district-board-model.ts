@@ -6,7 +6,7 @@
 // subagents; for the context reservoir, the context's fill; for the
 // permission lock, what waits; for the input port, the prompt count.
 import { agentTypeOf } from "./activity-card-model.ts";
-import { coreStateOf, runningCalls, toolCalls, type ToolCall } from "./call-history.ts";
+import { coreStateOf, runningCalls, waitPlaceOf, toolCalls, type ToolCall } from "./call-history.ts";
 import type { LiveMapState } from "./live-map-state.ts";
 import { STATION_PLACE, type PlaceId } from "./render/scene-table.ts";
 import { STATION_CODES } from "./station-catalog.ts";
@@ -65,7 +65,7 @@ export function districtBoardOf(state: LiveMapState, place: PlaceId, now: number
 		case "monitoring":
 			return { kind: "context", percent: state.live?.contextPercent ?? null, tokens: state.live?.contextTokens ?? 0, window: state.live?.contextWindow ?? 0 };
 		case "security": {
-			const waiting = coreStateOf(state) === "waiting_permission";
+			const waiting = coreStateOf(state) === "waiting_permission" && waitPlaceOf(state) === "security";
 			const request = [...state.log].reverse().find((e) => e.kind === "lifecycle" && e.name === "permission_request");
 			return { kind: "permission", waiting, what: waiting && request?.kind === "lifecycle" ? request.label : "" };
 		}

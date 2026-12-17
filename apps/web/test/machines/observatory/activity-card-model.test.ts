@@ -28,6 +28,18 @@ describe("the card's subject", () => {
 		expect(card.ticking).toBe(true);
 	});
 
+	it("reads the permission prompt Claude Code puts a question through as waiting for an answer, not a permission, and keeps it off the journey", () => {
+		const { state } = played([
+			prompt(1, 0),
+			tool("q", 500, { toolName: "AskUserQuestion", station: "USER" }),
+			lifecycle("permission_request", "p", 510, { station: "USER", label: "AskUserQuestion" }),
+		]);
+		const card = activityCardOf(state, T0 + 3_510);
+		expect(card.subject).toMatchObject({ kind: "wait", reason: "question", waitingMs: 3_000 });
+		expect(card.journey.map((s) => s.place)).toEqual(["core", "user-desk"]);
+		expect(districtBoardOf(state, "security", T0 + 3_510)).toMatchObject({ kind: "permission", waiting: false });
+	});
+
 	it("is the newest running call, with its runtime so far", () => {
 		const { state } = played([prompt(1, 0), read("r1", 10), tool("b1", 500, { toolName: "Bash", station: "SANDBOX", target: "pnpm" })]);
 		const card = activityCardOf(state, T0 + 1_500);

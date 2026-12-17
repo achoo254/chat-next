@@ -6,6 +6,7 @@
 // caller passes the moment ("now", in the machine's Unix milliseconds, or the
 // replayed moment).
 import { coreOf, type LiveMapState } from "./live-map-state.ts";
+import { stationOfToolName } from "@achoo254/chat-remote-protocol";
 import type { CoreState, LiveMapEvent } from "./live-map-types.ts";
 import { stationOf, type StationCode } from "./station-catalog.ts";
 
@@ -95,6 +96,35 @@ export function historyBefore(calls: readonly ToolCall[], key: string, call: { r
 
 /** What the AI is doing: waiting for the person's permission, running tools, thinking, or nothing. */
 export type ActivityMode = "wait" | "exec" | "think" | "idle";
+
+type Lifecycle = Extract<LiveMapEvent, { kind: "lifecycle" }>;
+
+/**
+ * A permission event of a tool that asks the person (AskUserQuestion, station
+ * USER): Claude Code puts its question through the permission prompt, so it
+ * reads as waiting for an answer at the input port, not for a permission at
+ * the lock.
+ */
+export function isQuestionAsk(e: LiveMapEvent): boolean {
+	return e.kind === "lifecycle" && e.name.startsWith("permission_") && stationOfToolName(e.label) === "USER";
+}
+
+/** The newest permission request still open, if the core waits for one. */
+export function openPermission(state: Pick<LiveMapState, "log">): Lifecycle | null {
+	for (let i = state.log.length - 1; i >= 0; i--) {
+		const e = state.log[i];
+		if (e?.kind !== "lifecycle") continue;
+		if (e.name === "permission_request") return e;
+		if (e.name === "permission_decision" || e.name === "permission_denied" || e.name === "hook_block" || e.name === "stop") return null;
+	}
+	return null;
+}
+
+/** Where the AI waits for the person: the input port for a question, else the permission lock. */
+export function waitPlaceOf(state: Pick<LiveMapState, "log">): "user-desk" | "security" {
+	const request = openPermission(state);
+	return request !== null && isQuestionAsk(request) ? "user-desk" : "security";
+}
 
 export function coreStateOf(state: LiveMapState): CoreState {
 	return state.live?.core ?? coreOf(state);

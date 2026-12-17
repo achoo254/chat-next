@@ -1798,7 +1798,7 @@ export const viMachines = {
 			still: "Trình duyệt không vẽ được cảnh. Vẫn xem được thẻ hoạt động, chi tiết và sự kiện.",
 			hideDetails: "Ẩn chi tiết",
 			hideDetailsHint: "Giấu tên tệp, tên miền, lệnh, tên tool MCP và nội dung trên cảnh",
-			userDesk: "Prompt",
+			userDesk: "Nhập",
 			gateway: "Quyền",
 			monitoring: "Context",
 			contextApproxHint: "Cửa sổ ngữ cảnh được giả định theo model nên phần trăm là gần đúng",

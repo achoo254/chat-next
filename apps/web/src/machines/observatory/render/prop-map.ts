@@ -16,7 +16,7 @@
 //
 // Geometry the renderer shares also lives here: a point along a trace, the
 // part of a trace to a fraction of its length.
-import { FLAG, historyBefore, modeOf, percentile, runningCalls, toolCalls, type ActivityMode, type ToolCall } from "../call-history.ts";
+import { FLAG, historyBefore, isQuestionAsk, modeOf, percentile, runningCalls, toolCalls, waitPlaceOf, type ActivityMode, type ToolCall } from "../call-history.ts";
 import type { Animation, LiveMapState } from "../live-map-state.ts";
 import { isMainRequest, type LiveMapEvent } from "../live-map-types.ts";
 import { pipelineOf, type Pipeline } from "../pipeline-model.ts";
@@ -126,10 +126,10 @@ export function movesOf(anim: Animation, event: LiveMapEvent | undefined, scene:
 			if (event.kind !== "lifecycle") break;
 			switch (event.name) {
 				case "permission_request":
-					out("security", "warn");
+					out(isQuestionAsk(event) ? "user-desk" : "security", "warn");
 					return moves;
 				case "permission_decision":
-					back("security", "success");
+					back(isQuestionAsk(event) ? "user-desk" : "security", "success");
 					return moves;
 				case "permission_denied":
 				case "hook_block":
@@ -247,9 +247,9 @@ const INVOLVED: Partial<Record<PlaceId, readonly PlaceId[]>> = { testing: ["test
 
 const stationAt = (place: PlaceId): StationCode | undefined => STATION_CODES.find((code) => STATION_PLACE[code] === place);
 
-function roadsOf(state: LiveMapState, scene: SceneTable, calls: readonly ToolCall[], running: readonly ToolCall[], waiting: boolean): RoadLook[] {
+function roadsOf(state: LiveMapState, scene: SceneTable, calls: readonly ToolCall[], running: readonly ToolCall[], waitingAt: PlaceId | null): RoadLook[] {
 	const prompts = state.log.filter((e) => e.kind === "prompt").length;
-	const asks = state.log.filter((e) => e.kind === "lifecycle" && e.name === "permission_request").length;
+	const asks = state.log.filter((e) => e.kind === "lifecycle" && e.name === "permission_request" && !isQuestionAsk(e)).length;
 	const out: RoadLook[] = [];
 	for (const id of PLACE_IDS) {
 		const place = scene.places[id];
@@ -270,7 +270,7 @@ function roadsOf(state: LiveMapState, scene: SceneTable, calls: readonly ToolCal
 			failures: ended.filter((c) => c.ok === false).length,
 			p95Ms: percentile(durations, 0.95),
 			running: jobs,
-			waiting: id === "security" && waiting,
+			waiting: id === waitingAt,
 			bottleneck: station === undefined ? "none" : state.scene.stations[station].bottleneck,
 		});
 	}
@@ -282,9 +282,10 @@ export function lookOf(state: LiveMapState, scene: SceneTable, now?: number, dim
 	const mode = modeOf(state);
 	const calls = toolCalls(state);
 	const running = runningCalls(state);
-	const roads = roadsOf(state, scene, calls, running, mode === "wait");
+	const waitingAt = mode === "wait" ? waitPlaceOf(state) : null;
+	const roads = roadsOf(state, scene, calls, running, waitingAt);
 	const activity = activityOf(state);
-	const zone = activity.mode === "wait" ? "security" : activity.mode === "think" ? "core" : activity.testing ? "testing" : activity.newestPlace;
+	const zone = waitingAt ?? (activity.mode === "think" ? "core" : activity.testing ? "testing" : activity.newestPlace);
 	const involved = new Set<PlaceId>(zone === null ? [] : (INVOLVED[zone] ?? [zone]));
 	for (const c of running) involved.add(STATION_PLACE[c.station]);
 	const places = {} as Record<PlaceId, PlaceLook>;
@@ -293,7 +294,7 @@ export function lookOf(state: LiveMapState, scene: SceneTable, now?: number, dim
 		const station = stationAt(id);
 		const st = station === undefined ? undefined : state.scene.stations[station];
 		const used = (st?.calls ?? 0) > 0 || (st?.running.length ?? 0) > 0 || roads.some((r) => r.place === id && r.calls > 0);
-		const active = (st?.running.length ?? 0) > 0 || (id === "security" && mode === "wait");
+		const active = (st?.running.length ?? 0) > 0 || id === waitingAt;
 		let presence: number = TIER_ALPHA[p.tier];
 		if (p.tier === 3 && !used && !active) presence *= 0.75;
 		if (dimOthers && mode !== "idle" && !involved.has(id) && !active) presence *= 0.45;

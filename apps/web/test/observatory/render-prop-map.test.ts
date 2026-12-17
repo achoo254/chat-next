@@ -60,6 +60,16 @@ describe("moves", () => {
 		expect(all.find((m) => m.eventId === "bottleneck:b")).toMatchObject({ kind: "alarm", place: "files", tone: "warn" });
 	});
 
+	it("a question Claude Code puts through the permission prompt waits at the input port, not at the lock", () => {
+		const events = [prompt(1, 0), tool("q", 10, { toolName: "AskUserQuestion", station: "USER" }), lifecycle("permission_request", "p", 20, { station: "USER", label: "AskUserQuestion" })];
+		expect(moves(events).find((m) => m.eventId === "event:p")).toMatchObject({ kind: "packet-out", place: "user-desk", tone: "warn" });
+		const look = lookOf(played(events).state, scene);
+		expect(look.places["user-desk"]).toMatchObject({ active: true, involved: true });
+		expect(look.places.security.active).toBe(false);
+		expect(look.roads.find((r) => r.place === "user-desk")?.waiting).toBe(true);
+		expect(look.roads.find((r) => r.place === "security")?.waiting).toBe(false);
+	});
+
 	it("CI followed after a push pulses the Git district, green or red by its result", () => {
 		const m = moves([prompt(1, 0), lifecycle("ci_started", "a", 10, { station: "GIT", label: "web" }), lifecycle("ci_finished", "b", 20, { station: "GIT", label: "web", flag: false })]);
 		expect(m.find((x) => x.eventId === "event:a")).toMatchObject({ kind: "pulse", place: "git", tone: "normal" });

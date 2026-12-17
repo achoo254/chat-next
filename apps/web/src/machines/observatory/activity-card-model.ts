@@ -20,7 +20,7 @@
 //
 // The call's description and output are content: the card asks them by id
 // (the same path as the event detail) and reads them with parseToolContent.
-import { FLAG, historyBefore, modeOf, runningCalls, stepsOf, toolCalls, type History, type ReleaseStep, type ToolCall } from "./call-history.ts";
+import { FLAG, historyBefore, isQuestionAsk, modeOf, openPermission, runningCalls, stepsOf, toolCalls, type History, type ReleaseStep, type ToolCall } from "./call-history.ts";
 import type { LiveMapState } from "./live-map-state.ts";
 import { isMainRequest, type LiveMapEvent } from "./live-map-types.ts";
 import { STATION_PLACE, type PlaceId } from "./render/scene-table.ts";
@@ -122,17 +122,6 @@ function cardCall(state: LiveMapState, calls: readonly ToolCall[], c: ToolCall, 
 	};
 }
 
-/** The newest permission request still open, if the core waits for one. */
-function openPermission(state: LiveMapState): Extract<LiveMapEvent, { kind: "lifecycle" }> | null {
-	for (let i = state.log.length - 1; i >= 0; i--) {
-		const e = state.log[i];
-		if (e?.kind !== "lifecycle") continue;
-		if (e.name === "permission_request") return e;
-		if (e.name === "permission_decision" || e.name === "permission_denied" || e.name === "hook_block" || e.name === "stop") return null;
-	}
-	return null;
-}
-
 /** When the model last had something to do: the newest event, a finished call counted at its end. */
 function lastActivityAt(state: LiveMapState): number {
 	let at = 0;
@@ -147,7 +136,7 @@ function subjectOf(state: LiveMapState, calls: readonly ToolCall[], now: number)
 	const mode = modeOf(state);
 	if (mode === "wait") {
 		const request = openPermission(state);
-		if (request !== null) return { kind: "wait", reason: "permission", eventId: request.id, what: request.label, station: stationOf(request.station), waitingMs: Math.max(0, now - request.at) };
+		if (request !== null) return { kind: "wait", reason: isQuestionAsk(request) ? "question" : "permission", eventId: request.id, what: request.label, station: stationOf(request.station), waitingMs: Math.max(0, now - request.at) };
 	}
 	const running = runningCalls(state);
 	// Claude asked the person (AskUserQuestion): it waits for an answer, not for a tool.
@@ -258,7 +247,8 @@ export function journeyOf(state: LiveMapState, now: number): JourneyStep[] {
 				break;
 			}
 			case "lifecycle":
-				if (e.name === "permission_request") {
+				// A question's permission prompt is the question itself: its call is the step.
+				if (e.name === "permission_request" && !isQuestionAsk(e)) {
 					visit("security", e.at).eventId = e.id;
 				}
 				break;

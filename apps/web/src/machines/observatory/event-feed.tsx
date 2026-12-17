@@ -19,6 +19,7 @@ import { useObservatoryCopy, type ObservatoryCopy } from "./observatory-copy.ts"
 import { PLACE_COLOR } from "./render/interior-painter.ts";
 import { STATION_PLACE, type PlaceId } from "./render/scene-table.ts";
 import { stationOf } from "./station-catalog.ts";
+import { isQuestionAsk } from "./call-history.ts";
 
 /** Rows the list keeps (the design's 80). */
 export const FEED_MAX = 80;
@@ -52,8 +53,11 @@ function lifecycleRow(c: ObservatoryCopy, e: Extract<LiveMapEvent, { kind: "life
 	const plain = { status: "" as const, durationMs: null, opens: false };
 	switch (e.name) {
 		case "permission_request":
+			if (isQuestionAsk(e)) return { ...plain, place: "user-desk", text: c.card.askWhat, opens: true };
 			return { ...plain, place: "security", text: c.feed.permAsk(label), opens: true };
 		case "permission_decision":
+			// The question's answer: its call's row says it ended.
+			if (isQuestionAsk(e)) return null;
 			return { ...plain, place: "security", text: c.feed.permOk(label) };
 		case "permission_denied":
 		case "hook_block":

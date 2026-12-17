@@ -1748,7 +1748,7 @@ export const enMachines: MachinesCopy = {
 			still: "This browser cannot draw the scene. The activity card, the detail and the events still show.",
 			hideDetails: "Hide details",
 			hideDetailsHint: "Hide file names, domains, commands, MCP tool names and content on the scene",
-			userDesk: "Prompt",
+			userDesk: "Input",
 			gateway: "Permission",
 			monitoring: "Context",
 			contextApproxHint: "The context window is assumed from the model, so the percentage is approximate",
