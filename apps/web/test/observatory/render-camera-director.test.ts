@@ -11,10 +11,10 @@ import type { PlaceId } from "../../src/machines/observatory/render/scene-table.
 import { fixtureScene } from "./render-fixtures.ts";
 
 const scene = fixtureScene();
-const exec = (place: PlaceId, testing = false): Activity => ({ mode: "exec", newestPlace: place, testing });
-const THINK: Activity = { mode: "think", newestPlace: null, testing: false };
-const IDLE: Activity = { mode: "idle", newestPlace: null, testing: false };
-const WAIT: Activity = { mode: "wait", newestPlace: null, testing: false };
+const exec = (place: PlaceId, testing = false): Activity => ({ mode: "exec", newestPlace: place, testing, asking: false });
+const THINK: Activity = { mode: "think", newestPlace: null, testing: false, asking: false };
+const IDLE: Activity = { mode: "idle", newestPlace: null, testing: false, asking: false };
+const WAIT: Activity = { mode: "wait", newestPlace: null, testing: false, asking: false };
 
 /** Steps the camera every 16 ms over [from, to). */
 function run(cam: CameraDirector, activity: Activity, from: number, to: number, reduce = false): number {
@@ -26,6 +26,7 @@ function run(cam: CameraDirector, activity: Activity, from: number, to: number, 
 describe("the activity zone", () => {
 	it("is the lock while waiting, the newest call's district (tests with the terminal), the core while thinking, none while idle", () => {
 		expect(activityZone(WAIT)).toBe("security");
+		expect(activityZone({ ...WAIT, asking: true })).toBe("user-desk");
 		expect(activityZone(exec("files"))).toBe("files");
 		expect(activityZone(exec("files", true))).toBe("testing");
 		expect(activityZone(THINK)).toBe("core");

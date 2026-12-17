@@ -60,6 +60,8 @@ export interface Activity {
 	readonly mode: ActivityMode;
 	/** The place of the newest running call (exec). */
 	readonly newestPlace: PlaceId | null;
+	/** It waits for an answer to a question, at the input port, not for a permission (wait). */
+	readonly asking: boolean;
 	/** A test run is among the running calls. */
 	readonly testing: boolean;
 }
@@ -68,7 +70,7 @@ export interface Activity {
 export function activityZone(a: Activity): PlaceId | null {
 	switch (a.mode) {
 		case "wait":
-			return "security";
+			return a.asking ? "user-desk" : "security";
 		case "exec":
 			return a.testing ? "testing" : a.newestPlace;
 		case "think":

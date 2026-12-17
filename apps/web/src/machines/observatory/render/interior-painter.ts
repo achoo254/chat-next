@@ -360,7 +360,8 @@ export class InteriorPainter {
 		const focus = pl.involved || selected === place;
 		const alarm = pl.bottleneck;
 		const runs = this.running(place) > 0;
-		const waiting = place === "security" && look.mode === "wait";
+		// The place the AI waits at (prop-map.ts): the lock for a permission, the input port for a question.
+		const waiting = look.mode === "wait" && pl.active && (place === "security" || place === "user-desk");
 		const g = Math.max(this.glowOf(place), runs ? 0.55 + 0.3 * Math.sin(wall / 180) : 0, waiting ? 0.6 + 0.4 * Math.sin(wall / 150) : 0);
 		if (g > 0) {
 			c.save();
@@ -1049,7 +1050,7 @@ export class InteriorPainter {
 		c.globalAlpha = this.presence("security");
 		this.box("security", INK.warn, false, { iconW: 38 });
 		const r = this.scene.places.security.rect;
-		paintPermissionShield(c, r.x + r.w - 42, r.y + (r.h - 24 * SHIELD_SCALE) / 2, look.mode === "wait", wall, SHIELD_SCALE);
+		paintPermissionShield(c, r.x + r.w - 42, r.y + (r.h - 24 * SHIELD_SCALE) / 2, look.mode === "wait" && look.places.security.active, wall, SHIELD_SCALE);
 		c.globalAlpha = 1;
 	}
 }

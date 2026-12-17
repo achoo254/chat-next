@@ -68,6 +68,7 @@ describe("moves", () => {
 		expect(look.places.security.active).toBe(false);
 		expect(look.roads.find((r) => r.place === "user-desk")?.waiting).toBe(true);
 		expect(look.roads.find((r) => r.place === "security")?.waiting).toBe(false);
+		expect(activityOf(played(events).state)).toMatchObject({ mode: "wait", asking: true });
 	});
 
 	it("CI followed after a push pulses the Git district, green or red by its result", () => {
@@ -79,7 +80,7 @@ describe("moves", () => {
 
 describe("the activity and the look", () => {
 	it("follows the newest running call, a test run, thinking and waiting", () => {
-		expect(activityOf(played([prompt(1, 0), tool("a", 10), tool("b", 20, { station: "MCP" })]).state)).toEqual({ mode: "exec", newestPlace: "mcp", testing: false });
+		expect(activityOf(played([prompt(1, 0), tool("a", 10), tool("b", 20, { station: "MCP" })]).state)).toEqual({ mode: "exec", newestPlace: "mcp", testing: false, asking: false });
 		expect(activityOf(played([prompt(1, 0), tool("t", 10, { station: "TESTING" }), tool("b", 20, { station: "SANDBOX" })]).state).testing).toBe(true);
 		expect(activityOf(played([prompt(1, 0)]).state).mode).toBe("think");
 		expect(activityOf(played([prompt(1, 0), lifecycle("permission_request", "q", 10)]).state).mode).toBe("wait");

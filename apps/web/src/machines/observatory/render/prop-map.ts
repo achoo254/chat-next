@@ -178,7 +178,7 @@ export function activityOf(state: LiveMapState): Activity {
 	const running = runningCalls(state);
 	let newest: ToolCall | null = null;
 	for (const c of running) if (newest === null || c.event.at >= newest.event.at) newest = c;
-	return { mode, newestPlace: newest === null ? null : STATION_PLACE[newest.station], testing: running.some((c) => c.station === "TESTING") };
+	return { mode, newestPlace: newest === null ? null : STATION_PLACE[newest.station], testing: running.some((c) => c.station === "TESTING"), asking: mode === "wait" && waitPlaceOf(state) === "user-desk" };
 }
 
 /** A call running on a road: who runs it and when it passes its kind's p95 of the session (null: no history yet). */
