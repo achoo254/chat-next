@@ -95,7 +95,7 @@
 .lm-trail-pause { position: relative; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border: 1px solid var(--lm-line); border-radius: 999px; background: var(--lm-panel); font-family: var(--lm-mono); font-size: 10.5px; white-space: nowrap; color: var(--lm-muted); }
 .lm-trail-pause .lm-trail-ic { font-size: 10px; }
 .lm-trail-pause.is-run { color: var(--sc); border-color: var(--sc); animation: lm-trail-pulse 1.4s ease-in-out infinite; }
-.lm-trail-more { flex: none; margin-right: 4px; font-family: var(--lm-mono); color: var(--lm-muted); }
+.lm-trail-more { flex: none; margin-right: 8px; font-family: var(--lm-mono); color: var(--lm-muted); }
 @keyframes lm-trail-pulse { 50% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc) 35%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .lm-trail-step.is-run, .lm-trail-pause.is-run { animation: none; } }
 .lm-trail-empty { font-size: 12.5px; color: var(--lm-muted); }

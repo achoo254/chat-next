@@ -226,7 +226,8 @@ function Trail({ steps, names, c, hide, onPlace }: { steps: readonly JourneyStep
 			{shown.map((leg, i) => (
 				// Legs are positional (the same module can come back later): the index is part of their identity.
 				<Fragment key={`${skip + i}-${leg.step?.place ?? "end"}`}>
-					{(i > 0 || cut || leg.pause !== null) && <Link pause={leg.pause} names={names} c={c} end={leg.step === null} />}
+					{/* Behind "…" the first leg starts with its chip: the model's time before it would only take a chip's room. */}
+					{(i > 0 || (!cut && leg.pause !== null)) && <Link pause={leg.pause} names={names} c={c} end={leg.step === null} />}
 					{leg.step !== null && <Chip step={leg.step} names={names} c={c} hide={hide} current={i === lastChip} onPlace={onPlace} />}
 				</Fragment>
 			))}
