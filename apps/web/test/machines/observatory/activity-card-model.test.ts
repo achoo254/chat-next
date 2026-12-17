@@ -94,7 +94,7 @@ describe("the p95 history", () => {
 describe("the journey", () => {
 	it("goes through the turn's districts, folding repeats and marking failures, the last 12", () => {
 		const { state } = played([prompt(1, 0), read("a", 10, 10), read("b", 30, 10), read("c", 50, 10, false), api("x", 70), tool("t", 90, { station: "TESTING" }), lifecycle("permission_request", "q", 100, { station: "SANDBOX" })]);
-		expect(journeyOf(state.log)).toEqual([
+		expect(journeyOf(state, T0 + 200).map(({ place, count, failed }) => ({ place, count, failed }))).toEqual([
 			{ place: "core", count: 1, failed: false },
 			{ place: "files", count: 3, failed: true },
 			{ place: "core", count: 1, failed: false },
@@ -102,12 +102,51 @@ describe("the journey", () => {
 			{ place: "security", count: 1, failed: false },
 		]);
 		const many = played([prompt(1, 0), ...Array.from({ length: 30 }, (_, i) => tool(`t${i}`, 10 + i, { station: i % 2 === 0 ? "FILES" : "SANDBOX" }))]).state;
-		expect(journeyOf(many.log)).toHaveLength(12);
+		expect(journeyOf(many, T0 + 100)).toHaveLength(12);
 	});
 
 	it("starts again at a new prompt", () => {
 		const { state } = played([prompt(1, 0), read("a", 10, 10), prompt(2, 100), tool("t", 110, { station: "TESTING" })]);
-		expect(journeyOf(state.log).map((s) => s.place)).toEqual(["core", "testing"]);
+		expect(journeyOf(state, T0 + 200).map((s) => s.place)).toEqual(["core", "testing"]);
+	});
+
+	it("times each step: its calls added up, a running one so far, the model until the next step", () => {
+		const { state } = played([
+			prompt(1, 0),
+			api("x", 100),
+			tool("m1", 1_000, { toolName: "mcp__hanhtrinh__add_follow_up", mcpServer: "hanhtrinh", station: "MCP", success: true, durationMs: 170 }),
+			tool("m2", 1_200, { toolName: "mcp__tunelo-advisor__advisor_weigh", mcpServer: "tunelo-advisor", station: "MCP", success: true, durationMs: 300 }),
+			tool("m3", 1_600, { toolName: "mcp__hanhtrinh__list_work_items", mcpServer: "hanhtrinh", station: "MCP" }),
+		]);
+		const steps = journeyOf(state, T0 + 2_000);
+		expect(steps.map((s) => [s.place, s.durationMs, s.running])).toEqual([
+			["core", 1_000, false],
+			["mcp", 170 + 300 + 400, true],
+		]);
+		expect(steps[1]?.labels).toEqual([
+			{ kind: "server", text: "hanhtrinh" },
+			{ kind: "server", text: "tunelo-advisor" },
+		]);
+		expect(steps[1]?.eventId).toBe("tool:m3");
+	});
+
+	it("counts reads and writes of files, and names programs, release steps and tools", () => {
+		const { state } = played([
+			prompt(1, 0),
+			read("a", 10, 5),
+			tool("e", 20, { toolName: "Edit", stationFlags: 8, success: true, durationMs: 5 }),
+			tool("g", 30, { toolName: "Bash", station: "GIT", stationFlags: 1 | 2, target: "git", success: true, durationMs: 5 }),
+			tool("s", 40, { toolName: "SendMessage", station: "ORCHESTRATOR", success: true, durationMs: 5 }),
+			tool("q", 50, { toolName: "AskUserQuestion", station: "USER" }),
+		]);
+		const [, files, git, orchestrator, user] = journeyOf(state, T0 + 100);
+		expect(files).toMatchObject({ place: "files", reads: 1, writes: 1, labels: [] });
+		expect(git?.labels).toEqual([
+			{ kind: "step", text: "commit" },
+			{ kind: "step", text: "push" },
+		]);
+		expect(orchestrator?.labels).toEqual([{ kind: "tool", text: "SendMessage" }]);
+		expect(user).toMatchObject({ place: "user-desk", running: true });
 	});
 });
 

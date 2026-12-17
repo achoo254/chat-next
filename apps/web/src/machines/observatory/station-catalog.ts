@@ -4,11 +4,12 @@
 // later profile that renames stations (Git + CI/CD as "Publishing" for
 // marketing work) changes this table and the copy, nothing else. A code this
 // app does not know (a newer machine adds stations) is read as CORE.
+import { OBSERVATORY_STATIONS, type ObservatoryStation } from "@achoo254/chat-remote-protocol";
 import type { MachineIconName } from "../machine-icons.tsx";
 
-export const STATION_CODES = ["CORE", "ORCHESTRATOR", "FILES", "MEMORY", "SKILLS", "MCP", "EXTERNAL", "SANDBOX", "TESTING", "GIT"] as const;
+export const STATION_CODES = OBSERVATORY_STATIONS;
 
-export type StationCode = (typeof STATION_CODES)[number];
+export type StationCode = ObservatoryStation;
 
 export interface StationEntry {
 	readonly code: StationCode;
@@ -23,6 +24,7 @@ const entry = (code: StationCode, icon: MachineIconName): StationEntry => ({ cod
 
 export const STATION_CATALOG: Readonly<Record<StationCode, StationEntry>> = {
 	CORE: entry("CORE", "cpu"),
+	USER: entry("USER", "user"),
 	ORCHESTRATOR: entry("ORCHESTRATOR", "ai-board"),
 	FILES: entry("FILES", "folder"),
 	MEMORY: entry("MEMORY", "repo"),

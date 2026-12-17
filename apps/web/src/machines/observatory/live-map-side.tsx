@@ -201,8 +201,6 @@ function PlaceDetail({ state, place, now, hide }: { state: LiveMapState; place: 
 			const waiting = coreStateOf(state) === "waiting_permission";
 			return <Row k={c.side.waitingFor} v={waiting && board.kind === "permission" ? (hide || board.what === "" ? c.card.status.wait : board.what) : c.side.none} />;
 		}
-		case "user-desk":
-			return <Row k={c.side.prompts} v={state.log.filter((e) => e.kind === "prompt").length} />;
 		default:
 			break;
 	}
@@ -217,6 +215,8 @@ function PlaceDetail({ state, place, now, hide }: { state: LiveMapState; place: 
 	const pipe = place === "git" ? pipelineOf(state.log, now) : null;
 	return (
 		<>
+			{/* The input port counts the prompts, then the calls that asked the person (station USER). */}
+			{place === "user-desk" && <Row k={c.side.prompts} v={state.log.filter((e) => e.kind === "prompt").length} />}
 			{run[0] !== undefined && <div className="lm-live">▶ {`${callRow(c, state, run[0], hide)} · ${c.scene.runtime(duration(c, Math.max(0, now - run[0].event.at)))}`}</div>}
 			{open.map((b) => (
 				<div key={b.id} className="lm-live">

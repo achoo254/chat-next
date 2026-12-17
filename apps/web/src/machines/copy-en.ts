@@ -1755,6 +1755,7 @@ export const enMachines: MachinesCopy = {
 		},
 		stations: {
 			CORE: "Model",
+			USER: "Asks you",
 			ORCHESTRATOR: "Subagents",
 			FILES: "File System",
 			MEMORY: "Memory",

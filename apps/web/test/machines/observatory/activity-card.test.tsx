@@ -5,10 +5,11 @@
 // ended (and not asked at all with "Ẩn chi tiết", the reason said instead),
 // "content off" for a project that stores none, MCP names hidden with "Ẩn chi
 // tiết", a status for screen readers that changes only with the subject, the
-// journey and "Xem chi tiết".
+// journey (modules as chips that open them, the model as a stop) and "Xem chi
+// tiết".
 import { create } from "@bufbuild/protobuf";
 import { ObservatoryContentResultSchema, ObservatoryContentState } from "@achoo254/chat-proto/remote/remote";
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../../../src/i18n/i18n.tsx";
@@ -27,14 +28,15 @@ const names = placeNames(viMachines.observe);
 
 function show(state: LiveMapState, now: number, { hide = false, fake = null as FakeLink | null } = {}) {
 	const onDetail = vi.fn();
+	const onPlace = vi.fn();
 	const source = fake === null ? null : { link: fake.link, sessionId: "s1", online: true };
 	const view = render(
 		<I18nProvider>
-			<ActivityCard card={activityCardOf(state, now)} names={names} hide={hide} source={source} onDetail={onDetail} />
+			<ActivityCard card={activityCardOf(state, now)} names={names} hide={hide} source={source} onDetail={onDetail} onPlace={onPlace} />
 		</I18nProvider>,
 	);
 	const text = (id: string): string => view.container.querySelector(`[data-id=${id}]`)?.textContent ?? "";
-	return { ...view, onDetail, text };
+	return { ...view, onDetail, onPlace, text };
 }
 
 const flush = async (): Promise<void> => {
@@ -171,7 +173,7 @@ describe("the activity card", () => {
 		// The runtime ticks; the spoken status does not.
 		rerender(
 			<I18nProvider>
-				<ActivityCard card={activityCardOf(sub.state, T0 + 5_000)} names={names} hide={false} source={null} onDetail={() => undefined} />
+				<ActivityCard card={activityCardOf(sub.state, T0 + 5_000)} names={names} hide={false} source={null} onDetail={() => undefined} onPlace={() => undefined} />
 			</I18nProvider>,
 		);
 		expect(text("observe-card-runtime")).toBe("5 s");
@@ -179,12 +181,22 @@ describe("the activity card", () => {
 		expect(spoken).not.toContain("5 s");
 	});
 
-	it("shows the journey and opens the event's detail", async () => {
-		const { text, onDetail } = show(played([prompt(1, 0), tool("r", 5, { success: true, durationMs: 1 }), bash(10)]).state, T0 + 100);
-		expect(text("observe-card-journey")).toContain(names.core);
+	it("shows the journey, the model as a stop and each module as a chip that opens it, and opens the event's detail", async () => {
+		const { text, container, onDetail, onPlace } = show(played([prompt(1, 0), tool("r", 5, { success: true, durationMs: 1 }), bash(10)]).state, T0 + 100);
+		expect(container.querySelector(".lm-trail-pause[data-place=core]")).not.toBeNull();
 		expect(text("observe-card-journey")).toContain(names.files);
+		expect(text("observe-card-journey")).toContain(c.card.journeyFiles(1, 0));
 		expect(text("observe-card-journey")).toContain(names.testing);
+		await userEvent.click(container.querySelector(".lm-trail-step[data-place=files]") as HTMLElement);
+		expect(onPlace).toHaveBeenCalledWith("files");
 		await userEvent.click(screen.getByRole("button", { name: c.card.more }));
 		expect(onDetail).toHaveBeenCalledWith("tool:b1");
+	});
+
+	it("leaves MCP servers and targets off the chips under \"Ẩn chi tiết\"", () => {
+		const state = played([prompt(1, 0), tool("m", 5, { toolName: "mcp__hanhtrinh__x", mcpServer: "hanhtrinh", station: "MCP", success: true, durationMs: 1 })]).state;
+		expect(show(state, T0 + 100).text("observe-card-journey")).toContain("hanhtrinh");
+		cleanup();
+		expect(show(state, T0 + 100, { hide: true }).text("observe-card-journey")).not.toContain("hanhtrinh");
 	});
 });

@@ -110,7 +110,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("the Live Map", () => {
-	it("shows the card, the session's gauges, the detail hint, the events and the legend; no drawer, no replay bar", async () => {
+	it("shows the card, the session's gauges, the detail hint, the events and the legend behind its \"?\"; no drawer, no replay bar", async () => {
 		const { state } = played([prompt(1, 0), tool("b1", 20, { toolName: "Bash", target: "pnpm", station: "SANDBOX" })]);
 		const { container } = setup({ ...state, live: live({ core: "idle" }) });
 		await flush();
@@ -124,7 +124,11 @@ describe("the Live Map", () => {
 		const rows = [...container.querySelectorAll(".lm-feed li")].map((li) => li.querySelector(".x")?.textContent);
 		expect(rows).toEqual(["Bash pnpm", c.feed.prompt]);
 		expect(container.querySelector(".lm-feed li .d")?.textContent).toBe(c.feed.running);
+		expect(container.querySelector(".lm-legend")).toBeNull();
+		await userEvent.click(screen.getByRole("button", { name: c.camera.help }));
 		expect(container.querySelectorAll(".lm-legend > div")).toHaveLength(c.legend.length);
+		await userEvent.keyboard("{Escape}");
+		expect(container.querySelector(".lm-legend")).toBeNull();
 		expect(container.querySelector("[data-id=lmd-drawer], [data-id=lmd-replay]")).toBeNull();
 	});
 

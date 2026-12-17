@@ -196,6 +196,7 @@ export function placeAt(scene: SceneTable, p: Point): PlaceId | null {
 /** The place a station's things happen at; the three places without a station (input port, permission lock, context reservoir) take what the scene sends them. */
 export const STATION_PLACE: Readonly<Record<StationCode, PlaceId>> = {
 	CORE: "core",
+	USER: "user-desk",
 	ORCHESTRATOR: "orchestrator",
 	FILES: "files",
 	MEMORY: "memory",

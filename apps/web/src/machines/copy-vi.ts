@@ -1806,6 +1806,7 @@ export const viMachines = {
 		/** The station names of the Live Map, by the code the machine sends (station-catalog.ts). */
 		stations: {
 			CORE: "Model",
+			USER: "Hỏi bạn",
 			ORCHESTRATOR: "Subagent",
 			FILES: "Kho tệp",
 			MEMORY: "Bộ nhớ",

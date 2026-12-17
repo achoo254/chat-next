@@ -1747,6 +1747,7 @@ export const zhCNMachines: MachinesCopy = {
 		},
 		stations: {
 			CORE: "模型",
+			USER: "询问你",
 			ORCHESTRATOR: "子代理",
 			FILES: "文件系统",
 			MEMORY: "记忆",

@@ -137,6 +137,7 @@ function emptyStation(): StationState {
 function perStation<T>(make: (code: StationCode) => T): Record<StationCode, T> {
 	return {
 		CORE: make("CORE"),
+		USER: make("USER"),
 		ORCHESTRATOR: make("ORCHESTRATOR"),
 		FILES: make("FILES"),
 		MEMORY: make("MEMORY"),

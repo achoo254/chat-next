@@ -113,6 +113,15 @@ describe("Observatory's requests", () => {
 		expect(eventFromWire(create(ObservatoryEventSchema, { id: "session", kind: { case: "session", value: { live: { core: newer } } } }))).toMatchObject({ live: { core: "idle" } });
 	});
 
+	it("places by its name a call an older machine left at CORE, and keeps every other station the machine sent", () => {
+		const call = (toolName: string, station: string) => eventFromWire(create(ObservatoryEventSchema, { at: 5n, id: `tool:${toolName}`, kind: { case: "toolCall", value: { toolUseId: toolName, toolName, station } } }));
+		expect(call("SendMessage", "CORE")).toMatchObject({ station: "ORCHESTRATOR" });
+		expect(call("AskUserQuestion", "CORE")).toMatchObject({ station: "USER" });
+		expect(call("Monitor", "")).toMatchObject({ station: "SANDBOX" });
+		expect(call("ToolSearch", "CORE")).toMatchObject({ station: "CORE" });
+		expect(call("Read", "MEMORY")).toMatchObject({ station: "MEMORY" });
+	});
+
 	it("lists a thread's sessions by the machine's own list, newest first", async () => {
 		const fake = new FakeLink();
 		const listed = threadSessions(fake.link, "t1");

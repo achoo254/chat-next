@@ -16,6 +16,7 @@ import {
 	type ObservatoryStationNumbers,
 	type ObservatoryStationResult,
 } from "@achoo254/chat-proto/remote/remote";
+import { stationOfToolName } from "@achoo254/chat-remote-protocol";
 
 /** How the session runs: through tunelo's Agent SDK, in tunelo's terminal, or as a Claude Code CLI with Observatory's hooks. */
 export type SessionSource = "sdk" | "terminal" | "cli" | "unknown";
@@ -293,6 +294,15 @@ export function bottleneckFromWire(b: ObservatoryBottleneck): LiveMapBottleneck 
 	};
 }
 
+/**
+ * The station of a call: the machine's, except a call an older machine left at
+ * CORE (or sent none for) because it did not know the tool yet, which the
+ * shared table places by its name.
+ */
+function stationOfCall(sent: string, toolName: string): string {
+	return sent === "" || sent === "CORE" ? (stationOfToolName(toolName) ?? sent) : sent;
+}
+
 function bodyFromWire(kind: ObservatoryEvent["kind"]): LiveMapEventBody {
 	switch (kind.case) {
 		case "prompt":
@@ -306,7 +316,7 @@ function bodyFromWire(kind: ObservatoryEvent["kind"]): LiveMapEventBody {
 				toolName: v.toolName,
 				mcpServer: v.mcpServer,
 				target: v.target,
-				station: v.station,
+				station: stationOfCall(v.station, v.toolName),
 				stationFlags: v.stationFlags,
 				...(v.success === undefined ? {} : { success: v.success }),
 				...(v.durationMs === undefined ? {} : { durationMs: v.durationMs }),

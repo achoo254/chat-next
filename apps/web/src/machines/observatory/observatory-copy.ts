@@ -69,6 +69,12 @@ export interface ObservatoryCopy {
 		readonly journey: string;
 		/** The journey's box before the turn went through any module. */
 		readonly journeyEmpty: string;
+		/** A file module's step: its reads and writes. */
+		readonly journeyFiles: (reads: number, writes: number) => string;
+		/** The input port's step while a call asks the person. */
+		readonly journeyWaiting: string;
+		/** A step's chip, for screen readers and its tooltip: open its module. */
+		readonly journeyOpen: (name: string) => string;
 		readonly more: string;
 	};
 	/** The camera's modes and the note under them. */
@@ -79,6 +85,8 @@ export interface ObservatoryCopy {
 		readonly focus: string;
 		readonly whole: string;
 		readonly note: (where: string, n: number, events: number) => string;
+		/** The "?" button that opens the legend. */
+		readonly help: string;
 	};
 	/** The words drawn inside the machine's scene (render/interior-painter.ts). */
 	readonly scene: {
@@ -260,6 +268,9 @@ const vi: ObservatoryCopy = {
 		outputUnavailable: "chưa xem được ở đây",
 		journey: "Hành trình",
 		journeyEmpty: "chưa đi qua khối nào",
+		journeyFiles: (reads, writes) => [reads > 0 ? `đọc ${reads}` : "", writes > 0 ? `sửa ${writes}` : ""].filter((x) => x !== "").join(" · "),
+		journeyWaiting: "chờ bạn",
+		journeyOpen: (name) => `Mở khối ${name}`,
 		more: "Xem chi tiết",
 	},
 	camera: {
@@ -269,6 +280,7 @@ const vi: ObservatoryCopy = {
 		focus: "Tập trung",
 		whole: "toàn cảnh",
 		note: (where, n, events) => `góc: ${where} · đổi ${n} lần / ${events} sự kiện`,
+		help: "Cách đọc màn hình",
 	},
 	scene: {
 		tags: {
@@ -416,7 +428,7 @@ const vi: ObservatoryCopy = {
 		["Runtime", " là thời gian của lần chạy hiện tại. ", "p95 lịch sử", " là thống kê các lần chạy trước của cùng khối. ", "Lần gọi", " là số lần gọi tool. Ba số này luôn có nhãn riêng."],
 		["Tiến độ.", " Claude Code không báo phần trăm cho một lệnh, nên thanh chạy kiểu không xác định; chỉ hiện phần trăm khi có số thật."],
 		["Output.", " Claude Code gửi output khi lệnh xong, nên thẻ hiện output ngay khi lệnh kết thúc; lúc đang chạy ghi rõ là chưa có."],
-		["Đường dẫn", " nối đúng tác nhân (agent chính ở model, hoặc subagent đang bay quanh) tới khối nó dùng; dòng \"Hành trình\" ghi chuỗi các khối đã đi qua."],
+		["Đường dẫn", " nối đúng tác nhân (agent chính ở model, hoặc subagent đang bay quanh) tới khối nó dùng; dòng \"Hành trình\" ghi chuỗi các khối đã đi qua, mỗi chặng kèm thời gian và tool, máy chủ MCP, lệnh hay tệp đã dùng; bấm một chặng để mở khối đó."],
 		["Khối được lấy nét", " hiện nội dung thật: kho tệp liệt kê tệp vừa đọc/sửa, terminal hiện các lệnh, kiểm thử hiện các lần chạy, cổng MCP hiện tool vừa gọi, internet hiện tên miền."],
 		["Độ dày đường dẫn", " = số lần gọi trong phiên; phần đỏ = tỷ lệ lỗi. ", "Cấp độ", ": khối chính to và rõ, khối nền nhỏ và mờ khi chưa dùng."],
 	],
@@ -474,6 +486,9 @@ const en: ObservatoryCopy = {
 		outputUnavailable: "not available here",
 		journey: "Journey",
 		journeyEmpty: "no module visited yet",
+		journeyFiles: (reads, writes) => [reads > 0 ? `read ${reads}` : "", writes > 0 ? `edited ${writes}` : ""].filter((x) => x !== "").join(" · "),
+		journeyWaiting: "waiting for you",
+		journeyOpen: (name) => `Open ${name}`,
 		more: "View details",
 	},
 	camera: {
@@ -483,6 +498,7 @@ const en: ObservatoryCopy = {
 		focus: "Focus",
 		whole: "whole scene",
 		note: (where, n, events) => `view: ${where} · moved ${n} times / ${events} events`,
+		help: "How to read this screen",
 	},
 	scene: {
 		tags: {
@@ -630,7 +646,7 @@ const en: ObservatoryCopy = {
 		["Runtime", " is this run's time. ", "p95 history", " is over the module's earlier runs. ", "Calls", " counts tool calls. Each number has its own label."],
 		["Progress.", " Claude Code reports no percentage for a call, so the bar is indeterminate; a percentage shows only when a real one is known."],
 		["Output.", " Claude Code sends the output when the call ends, so the card shows it then; while it runs it says there is none yet."],
-		["Traces", " join the right agent (the main one at the model, or a subagent circling it) to the module it uses; the \"Journey\" line lists the modules passed."],
+		["Traces", " join the right agent (the main one at the model, or a subagent circling it) to the module it uses; the \"Journey\" line lists the modules passed, each step with its time and the tools, MCP servers, commands or files it used; click a step to open its module."],
 		["The module in focus", " shows real content: files read or edited, terminal commands, test runs, MCP tools called, internet domains."],
 		["Trace width", " = calls in the session; the red share = the failure rate. ", "Tiers", ": main modules large and clear, background ones small and dim until used."],
 	],
@@ -688,6 +704,9 @@ const zhCN: ObservatoryCopy = {
 		outputUnavailable: "此处无法查看",
 		journey: "路径",
 		journeyEmpty: "尚未经过任何模块",
+		journeyFiles: (reads, writes) => [reads > 0 ? `读 ${reads}` : "", writes > 0 ? `改 ${writes}` : ""].filter((x) => x !== "").join(" · "),
+		journeyWaiting: "等你回复",
+		journeyOpen: (name) => `打开${name}`,
 		more: "查看详情",
 	},
 	camera: {
@@ -697,6 +716,7 @@ const zhCN: ObservatoryCopy = {
 		focus: "聚焦",
 		whole: "全景",
 		note: (where, n, events) => `视角：${where} · 切换 ${n} 次 / ${events} 个事件`,
+		help: "如何阅读此画面",
 	},
 	scene: {
 		tags: {
@@ -844,7 +864,7 @@ const zhCN: ObservatoryCopy = {
 		["运行时间", " 是本次运行的时间。", "历史 p95", " 统计同一模块之前的运行。", "调用次数", " 是工具调用次数。三个数字各有标签。"],
 		["进度。", " Claude Code 不报告单次调用的百分比，所以进度条是不确定式的；只有真实数字时才显示百分比。"],
 		["输出。", " Claude Code 在调用结束后发送输出，所以卡片在结束时显示；运行中会注明暂无。"],
-		["连线", " 把正确的执行者（模型处的主代理，或绕行的子代理）连到它使用的模块；「路径」一行列出经过的模块。"],
+		["连线", " 把正确的执行者（模型处的主代理，或绕行的子代理）连到它使用的模块；「路径」一行列出经过的模块，每一段附带耗时以及所用的工具、MCP 服务器、命令或文件；点击一段可打开该模块。"],
 		["聚焦的模块", " 显示真实内容：读取或修改的文件、终端命令、测试运行、调用的 MCP 工具、互联网域名。"],
 		["连线粗细", " = 本会话调用次数；红色部分 = 失败率。", "层级", "：主模块大而清晰，背景模块小，未使用时变暗。"],
 	],

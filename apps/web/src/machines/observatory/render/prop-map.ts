@@ -266,7 +266,7 @@ function roadsOf(state: LiveMapState, scene: SceneTable, calls: readonly ToolCal
 		out.push({
 			place: id,
 			path: place.road,
-			calls: id === "user-desk" ? prompts : id === "security" ? asks : ended.length,
+			calls: id === "user-desk" ? prompts + ended.length : id === "security" ? asks : ended.length,
 			failures: ended.filter((c) => c.ok === false).length,
 			p95Ms: percentile(durations, 0.95),
 			running: jobs,

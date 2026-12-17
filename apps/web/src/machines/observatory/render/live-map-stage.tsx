@@ -3,7 +3,8 @@
 // (a 2D canvas drawn by live-map-app.ts, mounted when the frame mounts and
 // dropped when it unmounts) with the camera's modes; on the right the
 // session's gauges, the detail of what was picked and the event list
-// (live-map-side.tsx, event-feed.tsx); under them how to read the scene.
+// (live-map-side.tsx, event-feed.tsx). How to read the scene opens from the
+// "?" beside the camera's modes.
 // "Ẩn chi tiết" (remembered on this device) hides file names, domains,
 // commands, MCP tool names and content.
 //
@@ -30,6 +31,7 @@ import { useObservatoryCopy } from "../observatory-copy.ts";
 import { placeNames } from "../place-names.ts";
 import { useTickingNow, type ContentSource } from "../use-tool-content.ts";
 import { useMachinesCopy } from "../../use-machines-copy.ts";
+import { usePopover } from "../../use-popover.ts";
 import "../live-map.css";
 import type { CameraMode } from "./camera-director.ts";
 import type { CameraState, LiveMapHandle, LiveMapMountOptions, PaintWords, RootPlacement } from "./live-map-app.ts";
@@ -120,6 +122,26 @@ function applyView(world: HTMLElement | null, p: RootPlacement): void {
 }
 
 const AUTO: CameraState = { mode: "auto", zone: null, contentZone: null, switches: 0 };
+
+/** How to read the scene, behind a "?" beside the camera's controls so the scene keeps the room under it. */
+function LegendButton({ legend, label }: { legend: readonly (readonly string[])[]; label: string }) {
+	const { open, setOpen, ref } = usePopover();
+	return (
+		<div className="lm-help" ref={ref}>
+			<button type="button" className="lm-help-btn" aria-label={label} title={label} aria-expanded={open} data-id="observe-legend-toggle" onClick={() => setOpen(!open)}>
+				?
+			</button>
+			{open && (
+				<div className="lm-legend" role="dialog" aria-label={label} data-id="observe-legend">
+					{legend.map((parts, i) => (
+						// The paragraphs never move: their index is their identity.
+						<LegendParagraph key={i} parts={parts} />
+					))}
+				</div>
+			)}
+		</div>
+	);
+}
 
 /** The legend's paragraph: bold and plain parts, bold first. */
 function LegendParagraph({ parts }: { parts: readonly string[] }) {
@@ -406,7 +428,7 @@ export function LiveMapStage({ state, initialEvent, onPick, clockSkewMs = 0, con
 	return (
 		<section className={`lm-stage${hide ? " is-hidden-details" : ""}`} aria-label={t.label} data-id="observe-stage" data-status={status} data-camera={camera.mode}>
 			<div className="lm-top">
-				<ActivityCard card={card} names={names} hide={hide} source={contentSource ?? null} onDetail={(id) => setPick({ kind: "event", eventId: id })} />
+				<ActivityCard card={card} names={names} hide={hide} source={contentSource ?? null} onDetail={(id) => setPick({ kind: "event", eventId: id })} onPlace={pickPlace} />
 				<SessionBox state={state} hide={hide} hideLabel={t.hideDetails} hideHint={t.hideDetailsHint} approxHint={t.contextApproxHint} onHide={toggleHide} />
 			</div>
 			<div className="lm-main">
@@ -467,6 +489,7 @@ export function LiveMapStage({ state, initialEvent, onPick, clockSkewMs = 0, con
 							<span className="lm-camnote" data-id="observe-camera-note">
 								{c.camera.note(where, camera.switches, feed.total)}
 							</span>
+							<LegendButton legend={c.legend} label={c.camera.help} />
 						</div>
 					)}
 				</div>
@@ -475,12 +498,6 @@ export function LiveMapStage({ state, initialEvent, onPick, clockSkewMs = 0, con
 					<BackgroundTasks log={state.log} now={now} hide={hide} picked={pick?.kind === "event" ? pick.eventId : null} onEvent={(eventId) => setPick({ kind: "event", eventId })} />
 					<EventFeed feed={feed} onEvent={(eventId) => setPick({ kind: "event", eventId })} onPlace={pickPlace} />
 				</div>
-			</div>
-			<div className="lm-legend">
-				{c.legend.map((parts, i) => (
-					// The paragraphs never move: their index is their identity.
-					<LegendParagraph key={i} parts={parts} />
-				))}
 			</div>
 		</section>
 	);

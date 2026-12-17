@@ -9,8 +9,10 @@
 // earlier calls of the same kind (and when this run is longer than it) and how
 // many calls of that kind. Right: "Xem chi tiết" at the top corner (always the
 // first thing there, hidden when there is no event) and the turn's journey
-// through the modules as chips on two rows, the newest last and lit, the oldest
-// dropping out behind "…" when they do not fit. Description and output are
+// through the modules on two rows: each module a chip with what it went
+// through and its time (a click opens the module), the model's turns between
+// them a small stop with its time, the newest last and lit, a running one
+// pulsing, the oldest dropping out behind "…" when they do not fit. Description and output are
 // content: asked by id only when the project stores content and "Ẩn chi tiết"
 // is off; otherwise a short reason. "Ẩn chi tiết" hides targets, content and
 // MCP tool names (drill-format.ts toolName). Screen readers hear a short status
@@ -32,6 +34,8 @@ export interface ActivityCardProps {
 	/** Where content can be asked; null: nowhere (the card says so). */
 	readonly source: ContentSource | null;
 	readonly onDetail: (eventId: string) => void;
+	/** A journey step clicked: its module. */
+	readonly onPlace: (place: PlaceId) => void;
 }
 
 function callWhat(c: ObservatoryCopy, call: CardCall, hide: boolean): string {
@@ -102,17 +106,74 @@ const STEP_GLYPH: Readonly<Record<PlaceId, string>> = {
 };
 /** Steps laid out at most; older ones are never measured. */
 const TRAIL_CAP = 40;
+/** Labels named on a chip before "+N". */
+const CHIP_LABELS = 2;
+
+/** A step's second line: reads and writes of files, "waiting for you" at the input port, else what it went through (targets and MCP servers left out under "Ẩn chi tiết"). */
+function stepDetail(c: ObservatoryCopy, step: JourneyStep, hide: boolean): string {
+	if (step.place === "files" || step.place === "memory") return c.card.journeyFiles(step.reads, step.writes);
+	if (step.place === "user-desk" && step.running) return c.card.journeyWaiting;
+	const labels = step.labels.filter((l) => !hide || (l.kind !== "server" && l.kind !== "target"));
+	const words = labels.slice(0, CHIP_LABELS).map((l) => (l.kind === "step" ? c.card.steps[l.text as keyof typeof c.card.steps] : l.text));
+	const more = labels.length - CHIP_LABELS;
+	return more > 0 ? `${words.join(", ")} +${more}` : words.join(", ");
+}
+
+/** The model's (and a permission's) turn between two modules: a small stop with its time, not a chip. */
+function Pause({ step, names, c }: { step: JourneyStep; names: Readonly<Record<PlaceId, string>>; c: ObservatoryCopy }) {
+	return (
+		<span
+			className={`lm-trail-pause${step.running ? " is-run" : ""}`}
+			data-place={step.place}
+			title={`${names[step.place]} · ${duration(c, step.durationMs)}`}
+			style={{ "--sc": PLACE_COLOR[step.place] } as CSSProperties}
+		>
+			<span className="lm-trail-ic" aria-hidden="true">
+				{STEP_GLYPH[step.place]}
+			</span>
+			{duration(c, step.durationMs)}
+		</span>
+	);
+}
+
+function Chip({ step, names, c, hide, current, onPlace }: { step: JourneyStep; names: Readonly<Record<PlaceId, string>>; c: ObservatoryCopy; hide: boolean; current: boolean; onPlace: (place: PlaceId) => void }) {
+	const detail = stepDetail(c, step, hide);
+	const name = `${names[step.place]}${step.count > 1 ? ` ×${step.count}` : ""}${step.failed ? " ✗" : ""}`;
+	return (
+		<button
+			type="button"
+			className={`lm-trail-step${step.failed ? " is-failed" : ""}${current ? " is-cur" : ""}${step.running ? " is-run" : ""}`}
+			data-place={step.place}
+			aria-label={`${c.card.journeyOpen(names[step.place])}: ${[name, detail, duration(c, step.durationMs)].filter((x) => x !== "").join(" · ")}`}
+			title={detail === "" ? name : `${name} · ${detail}`}
+			style={{ "--sc": PLACE_COLOR[step.place] } as CSSProperties}
+			onClick={() => onPlace(step.place)}
+		>
+			<span className="lm-trail-head">
+				<span className="lm-trail-ic" aria-hidden="true">
+					{STEP_GLYPH[step.place]}
+				</span>
+				<span className="lm-trail-name">{name}</span>
+			</span>
+			<span className="lm-trail-detail">{detail}</span>
+			<span className="lm-trail-time">{duration(c, step.durationMs)}</span>
+		</button>
+	);
+}
 
 /**
- * The journey as chips on at most two rows (the box has the height of two). It
- * lays out the newest steps and drops the oldest one at a time until what is
- * laid out fits; a new step or a new width starts again from all of them.
+ * The journey on at most two rows (the box has the height of two): each module
+ * a chip with what it went through and its time, the model's turns between
+ * them a small stop. It lays out the newest steps and drops the oldest one at
+ * a time until what is laid out fits; a new step or a new width starts again
+ * from all of them.
  */
-function Trail({ steps, names, c }: { steps: readonly JourneyStep[]; names: Readonly<Record<PlaceId, string>>; c: ObservatoryCopy }) {
+function Trail({ steps, names, c, hide, onPlace }: { steps: readonly JourneyStep[]; names: Readonly<Record<PlaceId, string>>; c: ObservatoryCopy; hide: boolean; onPlace: (place: PlaceId) => void }) {
 	const box = useRef<HTMLDivElement>(null);
 	const all = steps.slice(-TRAIL_CAP);
 	const last = all[all.length - 1];
-	const signature = `${steps.length}|${last?.count ?? 0}|${last?.failed === true}`;
+	// The time is left out: a running step's time ticks without changing what fits much.
+	const signature = `${steps.length}|${last?.count ?? 0}|${last?.failed === true}|${last?.labels.length ?? 0}|${last?.running === true}`;
 	const [skip, setSkip] = useState(0);
 	const [seen, setSeen] = useState(signature);
 	if (seen !== signature) {
@@ -123,7 +184,7 @@ function Trail({ steps, names, c }: { steps: readonly JourneyStep[]; names: Read
 	useLayoutEffect(() => {
 		const el = box.current;
 		if (el !== null && el.scrollHeight > el.clientHeight + 1 && skip < all.length - 1) setSkip(skip + 1);
-	}, [skip, all.length, signature, names]);
+	}, [skip, all.length, signature, names, hide]);
 	useEffect(() => {
 		const el = box.current;
 		if (el === null || typeof ResizeObserver === "undefined") return;
@@ -150,16 +211,7 @@ function Trail({ steps, names, c }: { steps: readonly JourneyStep[]; names: Read
 							→
 						</span>
 					)}
-					<span className={`lm-trail-step${step.failed ? " is-failed" : ""}${i === shown.length - 1 ? " is-cur" : ""}`} data-place={step.place} style={{ "--sc": PLACE_COLOR[step.place] } as CSSProperties}>
-						<span className="lm-trail-ic" aria-hidden="true">
-							{STEP_GLYPH[step.place]}
-						</span>
-						<span>
-							{names[step.place]}
-							{step.count > 1 ? ` ×${step.count}` : ""}
-							{step.failed ? " ✗" : ""}
-						</span>
-					</span>
+					{step.place === "core" ? <Pause step={step} names={names} c={c} /> : <Chip step={step} names={names} c={c} hide={hide} current={i === shown.length - 1} onPlace={onPlace} />}
 				</Fragment>
 			))}
 		</div>
@@ -194,7 +246,7 @@ function colourOf(card: Card, call: CardCall | null): string {
 	}
 }
 
-export function ActivityCard({ card, names, hide, source, onDetail }: ActivityCardProps) {
+export function ActivityCard({ card, names, hide, source, onDetail, onPlace }: ActivityCardProps) {
 	const c = useObservatoryCopy();
 	const s = card.subject;
 	const call = s.kind === "run" || s.kind === "done" ? s.call : null;
@@ -283,7 +335,7 @@ export function ActivityCard({ card, names, hide, source, onDetail }: ActivityCa
 						{c.card.more}
 					</button>
 				</div>
-				<Trail steps={card.journey} names={names} c={c} />
+				<Trail steps={card.journey} names={names} c={c} hide={hide} onPlace={onPlace} />
 			</div>
 		</section>
 	);

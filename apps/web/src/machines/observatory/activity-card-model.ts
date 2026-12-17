@@ -9,14 +9,16 @@
 //   release step) that ended before this one: the current call never counts
 //   in its own history;
 // - the journey of the current turn: the districts it went through in order,
-//   consecutive visits folded (×n), a failure marked, the last JOURNEY_MAX;
+//   consecutive visits folded (×n), each with its time, what it went through
+//   (MCP servers, programs, domains, tools, release steps; reads and writes of
+//   files), a failure and a running call marked, the last JOURNEY_MAX;
 // - when it must be worked out again (`ticking`): while something runs or a
 //   finished call is still held, nothing otherwise, so an idle card needs no
 //   timer.
 //
 // The call's description and output are content: the card asks them by id
 // (the same path as the event detail) and reads them with parseToolContent.
-import { historyBefore, modeOf, runningCalls, toolCalls, type History, type ReleaseStep, type ToolCall } from "./call-history.ts";
+import { FLAG, historyBefore, modeOf, runningCalls, stepsOf, toolCalls, type History, type ReleaseStep, type ToolCall } from "./call-history.ts";
 import type { LiveMapState } from "./live-map-state.ts";
 import { isMainRequest, type LiveMapEvent } from "./live-map-types.ts";
 import { STATION_PLACE, type PlaceId } from "./render/scene-table.ts";
@@ -60,8 +62,20 @@ export type CardSubject =
 
 export interface JourneyStep {
 	readonly place: PlaceId;
+	/** Calls at a module; model requests (and the prompt) at the core. */
 	readonly count: number;
 	readonly failed: boolean;
+	/** A call of it runs now; at the core, the model works now. */
+	readonly running: boolean;
+	/** Its calls' time added up (a running one so far); at the core, until the next step. */
+	readonly durationMs: number;
+	/** Calls that wrote (station flag `write`) and the others: what the file modules show. */
+	readonly writes: number;
+	readonly reads: number;
+	/** What it went through, each once, oldest first. */
+	readonly labels: readonly JourneyLabel[];
+	/** Its newest call (or permission request): what a click opens; null at the core. */
+	readonly eventId: string | null;
 }
 
 export interface ActivityCard {
@@ -153,8 +167,41 @@ function statusOf(s: CardSubject): CardStatus {
 	}
 }
 
+/** What names a step: an MCP server, a filtered target (a program, a domain, a skill), a tool, or a release step. */
+export type JourneyLabelKind = "server" | "target" | "tool" | "step";
+
+export interface JourneyLabel {
+	readonly kind: JourneyLabelKind;
+	readonly text: string;
+}
+
+/** The labels of a call at its place, oldest first (several for a shell line that commits and pushes). */
+function labelsOf(place: PlaceId, e: Extract<LiveMapEvent, { kind: "tool" }>): JourneyLabel[] {
+	const target = (): JourneyLabel[] => [e.target === "" ? { kind: "tool", text: e.toolName } : { kind: "target", text: e.target }];
+	switch (place) {
+		case "mcp":
+			return e.mcpServer === "" ? [{ kind: "tool", text: e.toolName }] : [{ kind: "server", text: e.mcpServer }];
+		case "files":
+		case "memory":
+			// Counted as reads and writes instead.
+			return [];
+		case "git": {
+			const steps = stepsOf(e.stationFlags);
+			return steps.length > 0 ? steps.map((text) => ({ kind: "step", text })) : target();
+		}
+		case "sandbox":
+		case "testing":
+		case "external":
+		case "skills":
+			return target();
+		default:
+			return [{ kind: "tool", text: e.toolName }];
+	}
+}
+
 /** The districts the current turn (since its prompt) went through. */
-export function journeyOf(log: readonly LiveMapEvent[]): JourneyStep[] {
+export function journeyOf(state: LiveMapState, now: number): JourneyStep[] {
+	const log = state.log;
 	let start = 0;
 	for (let i = log.length - 1; i >= 0; i--) {
 		if (log[i]?.kind === "prompt") {
@@ -162,36 +209,59 @@ export function journeyOf(log: readonly LiveMapEvent[]): JourneyStep[] {
 			break;
 		}
 	}
-	const steps: { place: PlaceId; count: number; failed: boolean }[] = [];
-	const visit = (place: PlaceId, failed = false): void => {
+	const runningIds = new Set(runningCalls(state).map((c) => c.event.id));
+	type Draft = { place: PlaceId; count: number; failed: boolean; running: boolean; at: number; durationMs: number; reads: number; writes: number; labels: JourneyLabel[]; eventId: string | null };
+	const steps: Draft[] = [];
+	const visit = (place: PlaceId, at: number): Draft => {
 		const last = steps[steps.length - 1];
 		if (last !== undefined && last.place === place) {
 			last.count += 1;
-			last.failed ||= failed;
-		} else steps.push({ place, count: 1, failed });
+			return last;
+		}
+		const step: Draft = { place, count: 1, failed: false, running: false, at, durationMs: 0, reads: 0, writes: 0, labels: [], eventId: null };
+		steps.push(step);
+		return step;
 	};
 	for (const e of log.slice(start)) {
 		switch (e.kind) {
 			case "prompt":
-				visit("core");
+				visit("core", e.at);
 				break;
 			case "api":
-				if (isMainRequest(e)) visit("core");
+				if (isMainRequest(e)) visit("core", e.at);
 				break;
 			case "tool": {
 				const place = STATION_PLACE[stationOf(e.station)];
 				// A call is stored once (its end replaces its start): one visit, failed when it failed.
-				visit(place, e.success === false);
+				const step = visit(place, e.at);
+				const running = runningIds.has(e.id);
+				step.failed ||= e.success === false;
+				step.running ||= running;
+				step.durationMs += e.durationMs ?? (running ? Math.max(0, now - e.at) : 0);
+				if ((e.stationFlags & FLAG.write) !== 0) step.writes += 1;
+				else step.reads += 1;
+				for (const label of labelsOf(place, e)) if (!step.labels.some((l) => l.kind === label.kind && l.text === label.text)) step.labels.push(label);
+				step.eventId = e.id;
 				break;
 			}
 			case "lifecycle":
-				if (e.name === "permission_request") visit("security");
+				if (e.name === "permission_request") {
+					visit("security", e.at).eventId = e.id;
+				}
 				break;
 			default:
 				break;
 		}
 	}
-	return steps.slice(-JOURNEY_MAX);
+	// The model's (and a permission's) time is the gap until the next step; the last one runs until now in a turn, else until the last activity.
+	const end = state.scene.inTurn ? now : lastActivityAt(state);
+	steps.forEach((step, i) => {
+		if (step.place !== "core" && step.place !== "security") return;
+		const next = steps[i + 1];
+		step.durationMs = Math.max(0, (next?.at ?? end) - step.at);
+		step.running = next === undefined && state.scene.inTurn;
+	});
+	return steps.slice(-JOURNEY_MAX).map(({ at: _at, ...step }) => step);
 }
 
 /** The card at `now` (machine ms; the replayed moment while replaying). */
@@ -203,7 +273,7 @@ export function activityCardOf(state: LiveMapState, now: number): ActivityCard {
 	return {
 		subject,
 		status: statusOf(subject),
-		journey: journeyOf(state.log),
+		journey: journeyOf(state, now),
 		calls: key === null ? null : calls.filter((c) => c.key === key).length,
 		ticking: subject.kind === "run" || subject.kind === "done" || subject.kind === "wait" || subject.kind === "think",
 	};
