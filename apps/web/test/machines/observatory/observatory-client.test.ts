@@ -118,6 +118,7 @@ describe("Observatory's requests", () => {
 		expect(call("SendMessage", "CORE")).toMatchObject({ station: "ORCHESTRATOR" });
 		expect(call("AskUserQuestion", "CORE")).toMatchObject({ station: "USER" });
 		expect(call("Monitor", "")).toMatchObject({ station: "SANDBOX" });
+		expect(call("mcp_tool", "CORE")).toMatchObject({ station: "MCP" });
 		expect(call("ToolSearch", "CORE")).toMatchObject({ station: "CORE" });
 		expect(call("Read", "MEMORY")).toMatchObject({ station: "MEMORY" });
 	});

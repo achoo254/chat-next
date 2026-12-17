@@ -26,7 +26,8 @@ const BY_NAME: ReadonlyMap<string, ObservatoryStation> = new Map(
       // Following what a background shell or task prints.
       ["SANDBOX", ["TaskOutput", "Monitor"]],
       ["GIT", ["EnterWorktree", "ExitWorktree"]],
-      ["MCP", ["ListMcpResourcesTool", "ReadMcpResourceTool"]],
+      // `mcp_tool`: an MCP call as Claude Code's OpenTelemetry names it when it leaves the tool's name out.
+      ["MCP", ["ListMcpResourcesTool", "ReadMcpResourceTool", "mcp_tool"]],
       ["EXTERNAL", ["WebFetch", "WebSearch"]],
       ["SKILLS", ["Skill"]],
     ] as const

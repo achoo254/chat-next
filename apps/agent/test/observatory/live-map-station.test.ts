@@ -65,6 +65,7 @@ describe("stationOf", () => {
       ["NotebookRead", {}, "FILES", 0],
       ["ListMcpResourcesTool", {}, "MCP", 0],
       ["ReadMcpResourceTool", {}, "MCP", 0],
+      ["mcp_tool", {}, "MCP", 0],
       ["ToolSearch", { query: "x" }, "CORE", 0],
       ["SomethingNew", {}, "CORE", 0],
       ["Edit", "not an object", "FILES", write],
