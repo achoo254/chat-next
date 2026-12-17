@@ -224,7 +224,7 @@ func (a *Adapter) deliver(ctx context.Context, heard *heardAccount, own *sentLog
 	if m.Text == labelUnsupported {
 		fields, params, action := contentShape(ev.Content)
 		a.logger.Info("zalo message type not supported", "msg_type", safeCode(strings.ReplaceAll(string(ev.MsgType), ".", "_")),
-			"action", action, "fields", fields, "params", params)
+			"action", action, "fields", fields, "params", params, "param_paths", paramPaths(ev.Content))
 	}
 	pin := a.withNotice(&m, ev, heard)
 	if host, refused := refusedFileHost(ev); refused {
