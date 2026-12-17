@@ -111,9 +111,10 @@ cache_write_tokens=9, cost_usd_estimate=10, has_cost=11, git_ops=12, session_eve
 | 12 | `bottleneck` | `bottleneck:<quy tắc>:<khoá con>` | phát hiện điểm nghẽn (mục 6.4) |
 
 - Trường số kiểu `optional` không đặt nghĩa là DB không có giá trị (khác 0).
-- `station` là trạm Live Map (`CORE`, `FILES`, `MEMORY`, `TESTING`, `GIT`, `SANDBOX`, `MCP`, `EXTERNAL`, `SKILLS`, `ORCHESTRATOR`); `station_flags` là các bit
+- `station` là trạm Live Map (`CORE`, `USER` từ tunelo 3.102.0, `FILES`, `MEMORY`, `TESTING`, `GIT`, `SANDBOX`, `MCP`, `EXTERNAL`, `SKILLS`, `ORCHESTRATOR`); tool không cần
+  xem input thì xếp theo tên ở `packages/remote-protocol/src/observatory-stations.ts`, tool lạ là `CORE`; web gặp trạm lạ đọc là `CORE`, gặp `CORE` thì xếp lại theo tên tool; `station_flags` là các bit
   `commit` 1, `push` 2, `deploy` 4, `write` 8, `memory` 16, `estimated` 32 (đặt theo nhãn đã lọc, có thể sai), `background` 64 (lệnh Bash/PowerShell chạy với `run_in_background`, hoặc bị Claude Code chuyển sang chạy nền khi hết thời gian chờ: `tool_response` có `backgroundTaskId`, đặt ở `PostToolUse`), `ci` 128 (lệnh theo dõi CI: `gh run watch|view|list|rerun`, `gh pr checks`,
-  `glab ci …`, `glab pipeline …`; trạm vẫn `GIT`). Nguồn: `apps/agent/src/observatory/live-map/station-map.ts`.
+  `glab ci …`, `glab pipeline …`; trạm vẫn `GIT`). Nguồn: `apps/agent/src/observatory/live-map/station-map.ts` và bảng theo tên ở trên.
 - `session_event.kind`: `permission_request`, `permission_decision`, `permission_denied`, `hook_block`, `compact_start`, `compact_end`, `stop`, `stop_failure`,
   `notification`, `model_change`, `permission_mode`, `todo_counts`, `api_error`, `mcp_connection`, `ci_started`, `ci_finished`, `ci_cancelled`, `shell_finished` (`SESSION_EVENT_KINDS` trong
   `apps/agent/src/observatory/store/observatory-rows.ts`). Loại lạ: thiết bị bỏ qua.

@@ -30,6 +30,12 @@ Bản mẫu v6 (`hoandat-app/plans/dattqh/261125-2211-observatory-machine-interi
   (main, HEAD, nhánh phụ từ 5 commit) cạnh đường ống phát hành, cổng MCP là các cổng kết nối có biểu tượng dịch vụ; khối nhỏ có biểu tượng riêng. Ở chế độ camera **Tự do**,
   mọi khối và đường dẫn sáng bình thường (không làm mờ khối ngoài vùng AI đang làm); Tự động và Tập trung vẫn làm mờ.
   Số ngữ cảnh (% và token) và tốc độ (tok/s) chỉ ghi ở hộp Phiên: bể Context và khung sóng token vẫn vẽ làm hình nhưng không còn dòng số, và dòng lượt API dưới tên model đã bỏ.
+- **Chỉnh giao diện 17/12/2026**: chú giải cách đọc cảnh không còn nằm dưới trang mà mở từ nút "?" cạnh các nút camera, để cảnh rộng chỗ hơn.
+  Hành trình đổi thành chip theo khối: mỗi chip ghi tên khối và ×n, thứ nó đã đi qua (máy chủ MCP, chương trình, tên miền, kỹ năng, tool, bước
+  phát hành; "đọc N · sửa M" với tệp; "chờ bạn" khi đang hỏi người dùng) và tổng thời gian các lần gọi. "Ẩn chi tiết" bỏ máy chủ MCP và nhãn đã lọc
+  khỏi chip. Bấm chip mở khối đó như bấm trên cảnh. Lượt model giữa hai khối thu lại thành một điểm nhỏ ghi thời gian, chặng đang chạy nhấp nháy.
+  Trạm mới `USER` (tool hỏi hay báo người dùng: `AskUserQuestion`, `PushNotification`) vẽ ở cổng nhập. Bảng tool → trạm theo tên dùng chung
+  (`packages/remote-protocol/src/observatory-stations.ts`): tunelo đặt trạm theo bảng này, còn web xếp lại theo tên những lần gọi mà tunelo cũ để ở `CORE`.
 - **Vẽ bằng Canvas 2D trong code**, không PixiJS, không tài sản ảnh: bỏ `pixi.js`, `public/observatory/`, bộ đệm tranh của service worker (cache
   `observatory-assets-v1` bị xoá khi worker kích hoạt) và location `/observatory/` của nginx. Chữ trên cảnh vẽ trên canvas như bản mẫu; mỗi khối vẫn
   là một nút DOM trong suốt để dùng bàn phím và để test bấm.
