@@ -52,7 +52,7 @@ function kindLine(c: ObservatoryCopy, card: Card, names: Readonly<Record<PlaceId
 	const s = card.subject;
 	switch (s.kind) {
 		case "wait":
-			return c.card.waitKind;
+			return s.reason === "question" ? c.card.askKind : c.card.waitKind;
 		case "think":
 			return c.card.thinkKind(Math.max(1, s.apiTurns));
 		case "idle":
@@ -258,8 +258,8 @@ export function ActivityCard({ card, names, hide, source, onDetail, onPlace }: A
 	let runtime = "–";
 	switch (s.kind) {
 		case "wait":
-			what = hide || s.what === "" ? c.card.waitWhat("") : s.what;
-			desc = c.card.waitDesc;
+			what = s.reason === "question" ? c.card.askWhat : hide || s.what === "" ? c.card.waitWhat("") : s.what;
+			desc = s.reason === "question" ? c.card.askDesc : c.card.waitDesc;
 			runtimeLabel = c.card.waited;
 			runtime = duration(c, s.waitingMs);
 			break;

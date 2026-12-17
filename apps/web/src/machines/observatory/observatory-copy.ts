@@ -54,6 +54,10 @@ export interface ObservatoryCopy {
 		readonly thinking: string;
 		readonly waitWhat: (what: string) => string;
 		readonly waitDesc: string;
+		/** Claude asked the person a question and waits for the answer. */
+		readonly askKind: string;
+		readonly askWhat: string;
+		readonly askDesc: string;
 		readonly idleWhat: string;
 		readonly lastJob: (what: string, ok: boolean, runtime: string) => string;
 		readonly output: string;
@@ -254,6 +258,9 @@ const vi: ObservatoryCopy = {
 		thinking: "Claude đang suy nghĩ",
 		waitWhat: (what) => (what === "" ? "Claude xin quyền" : `Claude xin quyền: ${what}`),
 		waitDesc: "Claude dừng lại cho tới khi bạn cho phép.",
+		askKind: "Chờ bạn trả lời",
+		askWhat: "Claude đang hỏi bạn",
+		askDesc: "Claude dừng lại cho tới khi bạn trả lời câu hỏi trong phiên.",
 		idleWhat: "chờ prompt tiếp theo",
 		lastJob: (what, ok, runtime) => `Việc cuối: ${what} · ${ok ? "thành công" : "lỗi"} · runtime ${runtime}`,
 		output: "Output",
@@ -472,6 +479,9 @@ const en: ObservatoryCopy = {
 		thinking: "Claude is thinking",
 		waitWhat: (what) => (what === "" ? "Claude asks for permission" : `Claude asks for permission: ${what}`),
 		waitDesc: "Claude waits until you allow it.",
+		askKind: "Waiting for your answer",
+		askWhat: "Claude is asking you",
+		askDesc: "Claude waits until you answer its question in the session.",
 		idleWhat: "waiting for the next prompt",
 		lastJob: (what, ok, runtime) => `Last job: ${what} · ${ok ? "succeeded" : "failed"} · runtime ${runtime}`,
 		output: "Output",
@@ -690,6 +700,9 @@ const zhCN: ObservatoryCopy = {
 		thinking: "Claude 正在思考",
 		waitWhat: (what) => (what === "" ? "Claude 请求权限" : `Claude 请求权限：${what}`),
 		waitDesc: "Claude 会等到你允许为止。",
+		askKind: "等你回答",
+		askWhat: "Claude 正在问你",
+		askDesc: "Claude 会等到你在会话中回答它的问题为止。",
 		idleWhat: "等待下一个提示",
 		lastJob: (what, ok, runtime) => `最后的任务：${what} · ${ok ? "成功" : "失败"} · 运行时间 ${runtime}`,
 		output: "输出",

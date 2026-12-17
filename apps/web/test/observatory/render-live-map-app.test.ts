@@ -185,14 +185,14 @@ describe("mounting the Live Map", () => {
 		handle.destroy();
 	});
 
-	it("drops to the ambient rate when a turn stalls while thinking, even with a token rate (the wave settles too)", () => {
+	it("drops to the ambient rate when a turn stalls while thinking, even with a token rate", () => {
 		reduce = false;
 		const handle = mountLiveMap(options());
 		frames.run(100);
 		const thinking = played([prompt(1, 0), api("a1", 10, { outputTokens: 900, durationMs: 3_000 })]);
 		expect(thinking.state.scene.tokensPerSecond).toBeGreaterThan(0);
 		handle.update({ ...thinking.state, live: null }, thinking.animations);
-		// The spin stops after CORE_SPIN_IDLE_MS; the token wave then fades out (about 10 s from 300 tok/s).
+		// The spin stops after CORE_SPIN_IDLE_MS.
 		frames.run(CORE_SPIN_IDLE_MS + 15_000);
 		const stale = handle.frames();
 		frames.run(1_000);

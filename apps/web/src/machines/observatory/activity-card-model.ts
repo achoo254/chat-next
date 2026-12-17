@@ -1,7 +1,9 @@
 // What the Live Map's activity card shows (activity-card.tsx), worked out from
 // the state and a moment (pure, so it is tested without a DOM):
 //
-// - its subject: a permission request first; else the newest running call;
+// - its subject: a permission request first; else a call asking the person
+//   (station USER) still running, read as waiting for an answer; else the
+//   newest running call;
 //   else the call that just ended, held DONE_HOLD_MS after its end; else the
 //   model thinking; else idle with the last call;
 // - the call's runtime this time and, apart from it, the p95 of the
@@ -55,7 +57,15 @@ export interface CardCall {
 }
 
 export type CardSubject =
-	| { readonly kind: "wait"; readonly eventId: string; readonly what: string; readonly station: StationCode; readonly waitingMs: number }
+	| {
+			readonly kind: "wait";
+			/** A permission request, or a call that asks the person (station USER) still running. */
+			readonly reason: "permission" | "question";
+			readonly eventId: string;
+			readonly what: string;
+			readonly station: StationCode;
+			readonly waitingMs: number;
+	  }
 	| { readonly kind: "run" | "done"; readonly call: CardCall }
 	| { readonly kind: "think"; readonly apiTurns: number; readonly sinceMs: number }
 	| { readonly kind: "idle"; readonly last: CardCall | null };
@@ -137,9 +147,12 @@ function subjectOf(state: LiveMapState, calls: readonly ToolCall[], now: number)
 	const mode = modeOf(state);
 	if (mode === "wait") {
 		const request = openPermission(state);
-		if (request !== null) return { kind: "wait", eventId: request.id, what: request.label, station: stationOf(request.station), waitingMs: Math.max(0, now - request.at) };
+		if (request !== null) return { kind: "wait", reason: "permission", eventId: request.id, what: request.label, station: stationOf(request.station), waitingMs: Math.max(0, now - request.at) };
 	}
 	const running = runningCalls(state);
+	// Claude asked the person (AskUserQuestion): it waits for an answer, not for a tool.
+	const asking = running.find((c) => c.station === "USER");
+	if (asking !== undefined) return { kind: "wait", reason: "question", eventId: asking.event.id, what: asking.event.toolName, station: "USER", waitingMs: Math.max(0, now - asking.event.at) };
 	const newest = running.reduce<ToolCall | null>((best, c) => (best === null || c.event.at >= best.event.at ? c : best), null);
 	if (newest !== null) return { kind: "run", call: cardCall(state, calls, newest, now) };
 	const ended = calls.filter((c) => c.endAt !== undefined);

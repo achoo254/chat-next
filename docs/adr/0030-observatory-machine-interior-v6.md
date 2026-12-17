@@ -36,6 +36,8 @@ Bản mẫu v6 (`hoandat-app/plans/dattqh/261125-2211-observatory-machine-interi
   khỏi chip. Bấm chip mở khối đó như bấm trên cảnh. Lượt model giữa hai khối thu lại thành một điểm nhỏ ghi thời gian, chặng đang chạy nhấp nháy.
   Trạm mới `USER` (tool hỏi hay báo người dùng: `AskUserQuestion`, `PushNotification`) vẽ ở cổng nhập. Bảng tool → trạm theo tên dùng chung
   (`packages/remote-protocol/src/observatory-stations.ts`): tunelo đặt trạm theo bảng này, còn web xếp lại theo tên những lần gọi mà tunelo cũ để ở `CORE`.
+  Khung sóng token cạnh bể Context bị bỏ (chỉ còn là hình, tốc độ đã ghi ở hộp Phiên). Khi Claude hỏi người dùng (lần gọi trạm `USER` đang chạy),
+  thẻ hoạt động ở trạng thái chờ: "Chờ bạn trả lời", đếm thời gian đã chờ, như khi chờ cấp quyền.
 - **Vẽ bằng Canvas 2D trong code**, không PixiJS, không tài sản ảnh: bỏ `pixi.js`, `public/observatory/`, bộ đệm tranh của service worker (cache
   `observatory-assets-v1` bị xoá khi worker kích hoạt) và location `/observatory/` của nginx. Chữ trên cảnh vẽ trên canvas như bản mẫu; mỗi khối vẫn
   là một nút DOM trong suốt để dùng bàn phím và để test bấm.

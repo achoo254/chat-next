@@ -8,12 +8,12 @@
 // kind), its label the runtime or the calls, p95 and failures; the modules
 // (files, terminal, testing, Git · CI/CD pipeline, MCP slots, the space
 // portal of the internet, memory, skills, the permission lock, the input
-// port), the context reservoir and the token wave; and the packets of
+// port), the context reservoir; and the packets of
 // arriving events. The module the camera is on shows its live
 // content (its last calls). "Ẩn chi tiết" leaves out every target and MCP
 // name. Everything comes from the scene's look (prop-map.ts) and the state;
 // nothing here keeps data, only the motion between frames (sparks, stars,
-// the wave's phase, how long ago a module was touched).
+// how long ago a module was touched).
 import { districtBoardOf, type BoardRow, type DistrictBoard } from "../district-board-model.ts";
 import { callLabel } from "../drill-format.ts";
 import type { LiveMapState } from "../live-map-state.ts";
@@ -164,9 +164,6 @@ export class InteriorPainter {
 	private readonly background: HTMLCanvasElement | null;
 	private sparks: Spark[] = [];
 	private readonly stars: Star[];
-	private wavePhase = 0;
-	/** The token rate the wave shows: it follows the model while it thinks and fades after. */
-	private waveRate = 0;
 	private readonly touched = new Map<PlaceId, number>();
 	/** When the context's compaction began (animation clock); null when none runs. */
 	private compactSince: number | null = null;
@@ -236,10 +233,10 @@ export class InteriorPainter {
 		return at === undefined ? 0 : Math.max(0, 1 - (t - at) / GLOW_MS);
 	}
 
-	/** Something on the scene still moves by itself (a glow fading, sparks flying, the wave settling). */
+	/** Something on the scene still moves by itself (a glow fading, sparks flying). */
 	get animating(): boolean {
 		for (const id of PLACE_IDS) if (this.glowOf(id) > 0) return true;
-		return this.sparks.length > 0 || this.waveRate > 0.5;
+		return this.sparks.length > 0;
 	}
 
 	/** Paints the scene in scene pixels (the caller set the camera's transform). */
@@ -251,18 +248,12 @@ export class InteriorPainter {
 			const before = this.touched.get(place);
 			if (before === undefined || m.active.start > before) this.touched.set(place, m.active.start);
 		}
-		const target = input.look.mode === "think" && input.thinking ? (input.look.tokensPerSecond ?? 0) : 0;
-		this.waveRate = target >= this.waveRate ? target : Math.max(target, this.waveRate - input.dt * 0.03);
 		if (this.background !== null) ctx.drawImage(this.background, 0, 0, this.scene.space.width, this.scene.space.height);
 		else {
 			ctx.fillStyle = INK.board;
 			ctx.fillRect(0, 0, this.scene.space.width, this.scene.space.height);
 		}
 		this.drawTraces();
-		// The token wave is a background module of the design: dim, dimmer still while the AI works elsewhere.
-		this.c.globalAlpha = TIER[3].alpha * 0.75 * (input.look.mode === "idle" || !input.look.dimOthers ? 1 : 0.45);
-		this.drawWave();
-		this.c.globalAlpha = 1;
 		this.withAlpha("monitoring", () => this.drawReservoir());
 		this.withAlpha("files", () => this.drawFiles());
 		this.withAlpha("sandbox", () => this.drawTerminal());
@@ -743,31 +734,6 @@ export class InteriorPainter {
 		c.textBaseline = "top";
 		c.textAlign = "left";
 		c.fillText(copy.tags.monitoring, p.x, p.y + p.h + 10);
-	}
-
-	/** The token wave: its height and frequency follow the model's output rate. */
-	private drawWave(): void {
-		const c = this.c;
-		const { dt, motion } = this.i;
-		const p = this.scene.wave;
-		const amp = Math.min(1, this.waveRate / 140);
-		if (motion) this.wavePhase += dt * (this.waveRate / 130) * 0.012;
-		this.rr(p.x, p.y, p.w, p.h, 4);
-		c.fillStyle = "#0e141c";
-		c.fill();
-		c.strokeStyle = INK.edge;
-		c.stroke();
-		c.beginPath();
-		for (let k = 0; k <= p.w - 12; k += 2) {
-			const u = k / (p.w - 12);
-			const v = Math.sin(u * (6 + 14 * amp) * Math.PI - this.wavePhase * 6) * Math.sin(u * Math.PI) * (p.h / 2 - 10) * (0.06 + 0.94 * amp);
-			if (k === 0) c.moveTo(p.x + 6 + k, p.y + p.h / 2 + v);
-			else c.lineTo(p.x + 6 + k, p.y + p.h / 2 + v);
-		}
-		c.strokeStyle = rgba(INK.think, 0.3 + 0.65 * amp);
-		c.lineWidth = 1.5;
-		c.stroke();
-		c.lineWidth = 1;
 	}
 
 	/** The internet: a space portal whose stars fall in faster while a fetch runs. */

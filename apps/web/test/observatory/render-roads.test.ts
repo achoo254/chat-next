@@ -177,7 +177,7 @@ describe("the layout of the roads", () => {
 					}
 	});
 
-	it("no road runs through a module other than its own, the token wave, or the model's title", () => {
+	it("no road runs through a module other than its own or the model's title", () => {
 		const [cx, cy] = INTERIOR.core.centre;
 		const k = INTERIOR.core.radius / 120;
 		const title: Rect = { x: cx - MODEL_TITLE_WIDTH / 2, y: cy + 124 * k, w: MODEL_TITLE_WIDTH, h: 40 };
@@ -190,7 +190,6 @@ describe("the layout of the roads", () => {
 				for (const s of legs) expect(through(s, INTERIOR.places[other].rect), `${id} runs through ${other}`).toBe(false);
 			}
 			for (const s of legs) {
-				expect(through(s, INTERIOR.wave), `${id} runs through the token wave`).toBe(false);
 				expect(through(s, title, 8), `${id} runs through the model's title`).toBe(false);
 			}
 		}

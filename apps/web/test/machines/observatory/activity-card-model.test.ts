@@ -16,8 +16,16 @@ describe("the card's subject", () => {
 	it("is a permission request first, even while a call runs", () => {
 		const { state } = played([prompt(1, 0), read("r1", 10), lifecycle("permission_request", "q", 20, { station: "SANDBOX", label: "Bash" })]);
 		const card = activityCardOf(state, T0 + 2_020);
-		expect(card.subject).toMatchObject({ kind: "wait", what: "Bash", waitingMs: 2_000, eventId: "event:q" });
+		expect(card.subject).toMatchObject({ kind: "wait", reason: "permission", what: "Bash", waitingMs: 2_000, eventId: "event:q" });
 		expect(card.status).toBe("wait");
+	});
+
+	it("waits for the person while a question to them runs, before any other running call", () => {
+		const { state } = played([prompt(1, 0), tool("b1", 10, { toolName: "Bash", station: "SANDBOX" }), tool("q", 500, { toolName: "AskUserQuestion", station: "USER" })]);
+		const card = activityCardOf(state, T0 + 3_500);
+		expect(card.subject).toMatchObject({ kind: "wait", reason: "question", eventId: "tool:q", station: "USER", waitingMs: 3_000 });
+		expect(card.status).toBe("wait");
+		expect(card.ticking).toBe(true);
 	});
 
 	it("is the newest running call, with its runtime so far", () => {

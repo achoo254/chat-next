@@ -1,8 +1,8 @@
 // Where everything sits inside the machine (the Live Map's scene), in scene
 // pixels of a 1500 × 900 board, as the approved design lays it out (given room)
 // (hoandat-app/plans/dattqh/261125-2211-observatory-machine-interior/reports/prototype-v6.html):
-// the model's neural lattice in the middle, the context reservoir and the
-// token wave beside it, the main modules (files, terminal, testing, Git ·
+// the model's neural lattice in the middle, the context reservoir beside
+// it, the main modules (files, terminal, testing, Git ·
 // CI/CD) below, the secondary ones (MCP, internet) on the right, the
 // background ones (memory, skills, permission lock, input port) small at the
 // edges. Each module has its rect, tier and the trace from the model to it
@@ -65,8 +65,6 @@ export interface SceneCore {
 export interface SceneTable {
 	readonly space: SceneSpace;
 	readonly core: SceneCore;
-	/** The token wave's box. */
-	readonly wave: Rect;
 	/** How much larger than the design's the text is drawn (the board grew more, so the traces run longer). */
 	readonly text: number;
 	readonly places: Readonly<Record<PlaceId, ScenePlace>>;
@@ -95,7 +93,6 @@ const at = (x: number, y: number, align: TraceLabel["align"] = "left"): TraceLab
 export const INTERIOR: SceneTable = {
 	space: { width: 1500, height: 900 },
 	core: { centre: [775, 438], radius: 150, orbit: [188, 148] },
-	wave: { x: 375, y: 10, w: 238, h: 62 },
 	text: 1.15,
 	places: {
 		core: place("core", MODEL, 1),

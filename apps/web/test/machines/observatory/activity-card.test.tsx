@@ -181,6 +181,15 @@ describe("the activity card", () => {
 		expect(spoken).not.toContain("5 s");
 	});
 
+	it("says Claude waits for your answer while it asks you", () => {
+		const { text, container } = show(played([prompt(1, 0), tool("q", 10, { toolName: "AskUserQuestion", station: "USER" })]).state, T0 + 2_010);
+		expect(container.querySelector("[data-id=observe-card]")?.getAttribute("data-status")).toBe("wait");
+		expect(text("observe-card-kind")).toBe(c.card.askKind);
+		expect(text("observe-card-what")).toBe(c.card.askWhat);
+		expect(text("observe-card-runtime")).toBe("2 s");
+		expect(text("observe-card-journey")).toContain(c.card.journeyWaiting);
+	});
+
 	it("shows the journey, the model as a stop and each module as a chip that opens it, and opens the event's detail", async () => {
 		const { text, container, onDetail, onPlace } = show(played([prompt(1, 0), tool("r", 5, { success: true, durationMs: 1 }), bash(10)]).state, T0 + 100);
 		expect(container.querySelector(".lm-trail-pause[data-place=core]")).not.toBeNull();
