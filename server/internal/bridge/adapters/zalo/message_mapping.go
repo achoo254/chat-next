@@ -68,7 +68,7 @@ func mapMessage(ev wireEvent, now time.Time) (bridge.Message, bridge.Conversatio
 	}
 	conv := bridge.Conversation{ID: peerID, Kind: bridge.ConvPrivate, Title: peer.Name, Peer: &peer}
 	m := bridge.Message{Conversation: peerID, ID: id, From: sender, Date: parseTimestamp(ev.TS, now)}
-	m.Text, m.Media, m.Entities = messageContent(ev)
+	setContent(&m, ev)
 	if ev.Self && (!peer.NameUnknown || peer.PhotoKnown || peer.SeenKnown) {
 		m.Peer = &peer
 	}
