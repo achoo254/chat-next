@@ -127,6 +127,9 @@ func messageContent(ev wireEvent) (string, []bridge.Media, []bridge.Entity) {
 	if text, media, ents, ok := linkContent(string(ev.MsgType), ev.Content); ok {
 		return text, media, ents
 	}
+	if text, ents, ok := richTextContent(ev); ok {
+		return text, nil, ents
+	}
 	text, media := plainContent(ev)
 	// a text whose content is not a string is not a card
 	if text == labelUnsupported && string(ev.MsgType) != msgTypeText {
