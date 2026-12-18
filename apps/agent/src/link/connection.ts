@@ -1185,8 +1185,8 @@ export class Connection {
           messages.forward(this.device, b.value);
           return ack();
         }
-        // The intelligence sources live in Chat's Knowledge Base since tunelo 3.83 (ADR 0041): ChatIntelList, ChatIntelSet and
-        // ChatIntelRemove fall to the default and are refused as unsupported, so a web of before says plainly that nothing changed here.
+        // A request this version does not know (a field the protocol has since reserved, or a newer web's) decodes with no case
+        // and falls to the default: refused as unsupported, so the web says plainly that nothing changed here.
         case "quickWrite":
         case "quickWriteUndo": {
           const writer = this.ctx.quickWrite;

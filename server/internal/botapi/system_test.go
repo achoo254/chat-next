@@ -20,7 +20,7 @@ func systemSpec(role, username string) botadmin.SystemBot {
 func TestEditAsSystemBot(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
-	sys, err := h.Admin.EnsureSystemBot(ctx, systemSpec(botadmin.RoleIntel, "news_bot"))
+	sys, err := h.Admin.EnsureSystemBot(ctx, systemSpec("news", "news_bot"))
 	if err != nil {
 		t.Fatal(err)
 	}

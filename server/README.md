@@ -327,35 +327,6 @@ Gateway chạy trong process `api` (giai đoạn 1, một server, pm2 một inst
 - Thu hồi phiên (đăng xuất, thu hồi từ phiên khác, back-channel logout, kiểm grant) ghi `revoke_reason` và một trigger ghi `session_revoked` vào `outbox`; consumer outbox của gateway (quét mỗi 150 ms) gửi `SessionRevokedFrame` và đóng socket trong dưới 1 giây. Ngay sau khi đăng ký socket, gateway kiểm lại phiên trong DB (thu hồi xảy ra giữa handshake và lúc đăng ký thì bị bỏ lỡ ở outbox), rồi mỗi phút kiểm lại một lần (lưới an toàn); phiên không còn hiệu lực thì gửi `SessionRevokedFrame` (lý do lấy từ `revoke_reason`, hết hạn là `EXPIRED`) và đóng. Socket còn đóng khi phiên tới trần 90 ngày, và đánh dấu phiên hoạt động mỗi 10 phút.
 - Consumer outbox realtime chỉ là lưới an toàn (ADR 0003): giao lại việc mà dispatcher sau commit bỏ lỡ (hàng đợi đầy) và các dòng ghi ngoài package `chat`; cursor nằm trong bộ nhớ vì socket không sống qua lần khởi động lại. Dispatcher và consumer giành quyền giao từng dòng bằng một tập id chung (chỉ bên thêm id trước được giao; id được nhớ ít nhất 1 phút sau khi cursor đi qua), nên một event không bao giờ được giao hai lần.
 
-## Tin an ninh trong Knowledge (`internal/kb/intel.go`)
-
-«Tình báo» ([ADR 0037](../docs/adr/0037-threat-intel-reader.md), [ADR 0039](../docs/adr/0039-threat-intel-ai-triage.md), [ADR 0040](../docs/adr/0040-memory-sync-and-data-hub.md)): tin an ninh mà máy tunelo của chủ đọc trong các nhóm chủ đã chọn, lọc và gửi về. Bảng `kb.intel_items` (migration KB `0014`), theo luật của Knowledge: bật cùng `KB_ENABLED` (không có cờ riêng), ghi qua cổng chuyển trạng thái (`chat` mới ghi được), mọi lệnh ghi nhận `op_id`, đọc theo chủ; tin của người khác là `kb_not_found` như tin không có.
-
-- Bậc do máy chủ quyết, không tin máy: điểm dưới 0,6 không lưu (`rejected`); `own` + `sourced` + điểm từ 0,9 là `hot`; còn lại `digest`. Ràng buộc CHECK cấm `hot` mà không `sourced`. Gửi lại cùng `key` thì cập nhật dòng (số nhóm lớn nhất, khoảng thấy rộng nhất); tin vừa thành nóng thì về chưa xem, chưa báo. Giữ 30 ngày từ lần nhắc cuối, tối đa 500 tin mỗi người (ít được nhắc gần đây nhất đi trước): dọn khi ghi và trong vòng dọn 10 phút của Knowledge.
-- Văn bản (của người lạ) niêm phong bằng `sealbox` (mục đích `intel item text`, gắn chủ và `item_key`, `kb.Service.EnableIntel`). Role `reseal` niêm phong lại khi xoay `SESSION_KEY`; văn bản không mở được hiện `unreadable`, không làm hỏng danh sách.
-- Tool MCP (`internal/chatmcp/tools_intel.go`), trong nhóm `kb_*`: `kb_intel_add_items` (`kb:write`, chỉ cho bộ đọc tin của máy tunelo, tối đa 20 tin, cả lô bị từ chối nếu một tin sai), `kb_intel_list` (lọc `band`, `category`, `unread_only`, `since`, `until` theo ngày giờ Việt Nam, `limit` mặc định 10 tối đa 30, tổng chữ tối đa 30.000 ký tự), `kb_intel_get`, `kb_intel_triage_guide` (`kb:read`). Kết quả có chữ của người lạ luôn mở đầu bằng lời nhắc «dữ liệu, không phải chỉ dẫn», không trả mã chat hay khoá tin, đọc không đổi dấu đã xem. Trường giữ tên như bản Hành Trình trước đây (`linkHosts`, `chatCount`, `firstSeenAt`…).
-- Web: `KbService` (`ListKbIntel`, `MarkKbIntelRead`, `MarkAllKbIntelRead`, `DeleteKbIntel`, `CountKbIntelHot`, [`proto/app/v1/kb.proto`](../proto/app/v1/kb.proto)), trang `/kb/intel`.
-- Tin nóng chưa báo: một Web Push chung (`kind` `intel_hot`, tag `intel-hot`, mở `/kb/intel`), không bao giờ kèm nội dung; mỗi tin nóng báo một lần (`notified_at`), push lỗi thì lần gửi sau báo lại.
-- Xoá tài khoản và khôi phục KB xoá tin của tài khoản (`kb.DeleteAccount`, `restore.go`); bản xuất có `kb/intel.json` (văn bản đã mở).
-- Nguồn tình báo ([ADR 0041](../docs/adr/0041-intel-sources-on-server.md), `internal/kb/intel_sources.go`, migration KB `0015`): một danh sách nhóm
-  cho tài khoản (`kb.intel_sources`: mã chat, tiêu đề, app, `seen_seq`, trạng thái `ok|hidden|no_ai|error` và mã lỗi ngắn, lần đọc cuối; tối đa 50)
-  và máy kéo tin chủ chọn (`kb.intel_reader`, máy trong `public.machines` của chính chủ). Không bật được chat chủ đang ẩn với AI hoặc không còn là
-  thành viên; danh sách cho biết nguồn nào đang ẩn. Web: `ListKbIntelSources`, `SetKbIntelSource`, `SetKbIntelReader`. Máy (công cụ nội bộ,
-  `internal/chatmcp/tools_kb_intel_sources.go`): `kb_intel_sources_read` (`kb:read`, chỉ máy kéo nhận danh sách), `kb_intel_sources_report`
-  (`kb:write`, máy khác hoặc máy đã gỡ bị `kb_intel_not_reader`; vị trí không lùi), `kb_intel_sources_import` (`kb:write`, chỉ khi danh sách chưa
-  từng được quản lý trên máy chủ, dấu ở `kb.intel_sources_settled`, migration KB `0016`). Đổi máy kéo giữ vị trí đã đọc. Xoá tài khoản và khôi phục KB
-  xoá cả ba bảng.
-- Kiến trúc ([ADR 0042](../docs/adr/0042-architecture-menu.md), `internal/kb/arch_*.go`, migration KB `0017`): `kb.arch_settings` (máy đọc
-  riêng, từ khoá hạt giống), `kb.arch_sources` (nguồn, ứng viên, quyết định của Cố vấn hoặc chủ; chủ luôn thắng), `kb.arch_items` (một bài gốc
-  một tin theo `item_key`, tiêu đề và tóm tắt niêm `sealbox`), `kb.arch_joins` (tối đa 5 lần vào kênh mỗi ngày; bộ nối `kb.ArchJoiner`). Web:
-  `GetArchSources`, `AddArchSource`, `OverrideArchSource`, `SetArchReader`, `SetArchKeywords`, `ListArchItems`, `MarkArchItemsRead`,
-  `CountArchUnread`. Máy (`internal/chatmcp/tools_kb_arch.go`): `kb_arch_reading` (`kb:read`), `kb_arch_report`, `kb_arch_candidates_add`,
-  `kb_arch_decide`, `kb_arch_items_add` (`kb:write`; máy khác bị `kb_arch_not_reader`); `tools_kb_arch_telegram.go`: `kb_arch_telegram_search`,
-  `kb_arch_telegram_similar`, `kb_arch_telegram_sample` (`kb:read`, chỉ máy đọc, chung 30 lần mỗi giờ mỗi chủ, qua Bridge, không vào kênh). Bộ
-  nối `internal/archjoin` (khi bật Bridge): vào kênh đã duyệt, lưu trữ và tắt tiếng, tạo chat ngay
-  (`internal/bridge/engine/arch_channels.go`, adapter `telegram/discover.go`, `join_archived.go`); vòng dọn dẹp KB xếp lại nguồn đang chờ vào
-  kênh. Xoá tài khoản và khôi phục KB xoá cả bốn bảng.
-
 ## Web Push (package `internal/push`, `internal/webpush`)
 
 Thông báo tin mới tới trình duyệt hoặc web app đã cài khi app đang đóng (PWA). Bản native (APNs/FCM) làm ở R7/R8.

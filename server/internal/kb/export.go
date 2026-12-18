@@ -81,7 +81,7 @@ type exportFile struct {
 // kb/documents/<id>/v<n>.md, its collections, pins, reading positions, the
 // crystals of its topic branches (kb/topic_art.json), its AI rules (kb/ai_rules.json),
 // its AI kit plugins (kb/ai_kit/index.json, each version's bundle under kb/ai_kit/<plugin>/ while the size cap allows),
-// chat AI settings, security news (kb/intel.json, texts opened), architecture sources, news and which documents are its weekly digests and pattern notes (kb/arch.json, texts opened), and its original files under kb/files/ while the size
+// chat AI settings and its original files under kb/files/ while the size
 // cap allows (kb/files.json lists every file). The trash is included. It
 // reads while the switch serves the owner (chat-read or chat, the hold
 // included); otherwise it fails with ErrClosed and the export goes without
@@ -100,12 +100,6 @@ func (s *Service) ExportAccount(ctx context.Context, userID int64, sink ExportSi
 			if _, err := w.Write(append(body, '\n')); err != nil {
 				return fmt.Errorf("kb: export %s: %w", p.name, err)
 			}
-		}
-		if err := s.exportIntel(ctx, tx, sc, sink); err != nil {
-			return err
-		}
-		if err := s.exportArch(ctx, tx, sc, sink); err != nil {
-			return err
 		}
 		if err := exportAIKit(ctx, tx, sc, sink); err != nil {
 			return err

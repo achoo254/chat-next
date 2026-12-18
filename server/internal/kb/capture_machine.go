@@ -455,3 +455,11 @@ func topicArt(ctx context.Context, tx pgx.Tx, owner int64) ([]TopicArt, error) {
 	}
 	return list, nil
 }
+
+// cutRunes is v cut to at most maxRunes characters, trimmed.
+func cutRunes(v string, maxRunes int) string {
+	if utf8.RuneCountInString(v) <= maxRunes {
+		return v
+	}
+	return strings.TrimSpace(string([]rune(v)[:maxRunes]))
+}

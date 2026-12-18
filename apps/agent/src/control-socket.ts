@@ -16,7 +16,6 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { type IncomingMessage, type ServerResponse, createServer, request } from "node:http";
 import { join } from "node:path";
 import { z } from "zod";
-import { ARCH_CREDENTIAL_ROUTES } from "./commands/arch-credentials-routes.ts";
 import { applyHanhtrinhAccess, hanhtrinhAccessInput } from "./commands/hanhtrinh-access.ts";
 import { KB_CURATE_ROUTES } from "./commands/kb-curate.ts";
 import { MACHINE_SSH_ROUTES } from "./commands/machine-ssh.ts";
@@ -242,8 +241,6 @@ export const CONTROL_ROUTES: Readonly<Record<string, Route>> = {
   ...OBSERVATORY_THRESHOLD_ROUTES,
   /** `tunelo observatory ci <on|off>`: the CI watcher's switch. */
   ...OBSERVATORY_CI_ROUTES,
-  /** `tunelo arch-credentials …`: the service seals the Architecture reader's credentials; answers never hold a value. */
-  ...ARCH_CREDENTIAL_ROUTES,
   ...KB_CURATE_ROUTES,
   /** `tunelo machines trust`: takes another machine's new key (the command asks the person first). */
   ...MACHINES_ROUTES,

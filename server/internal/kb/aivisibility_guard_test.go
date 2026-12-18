@@ -25,25 +25,7 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // state of the switch. The memory check (ReviewMemoryForAI,
 // ApplyMemoryReview) reads and changes only topics AI may read.
 // ReportMemorySync records counts of a machine's memory sync and reads
-// nothing back but its lease. AddIntel, ListIntel and GetIntel keep and
-// read the owner's security news, which is not a document and has no
-// hidden from AI rule: the owner's machine hands it over to be read by AI.
-// IntelSourcesForReader, ReportIntelSources and ImportIntelSources keep the
-// list of chats the owner's machine reads and how far: ids, titles and
-// positions, never a document; a chat hidden from AI is refused or marked.
-// ArchSourcesForReader, ReportArchSources, AddArchCandidates,
-// DecideArchSource and AddArchItems do the same for the Architecture menu:
-// its sources, decisions and news are the owner's own, never a document,
-// and a source whose chat is hidden from AI is marked. CheckArchReader only
-// says whether a machine is the chosen reader; it reads no content.
-// ArchItemsToTranslate and TranslateArchItems hand the owner's own
-// architecture news to their machine's AI for its Vietnamese and keep it.
-// ArchItemsRecent hands the week's architecture news to the reader machine's
-// AI (the owner's own news, never a document), and SaveArchNotes keeps what
-// it wrote as AI-made notes: it creates only notes AI may read and rewrites
-// only ones AI may edit (not hidden from AI, not shared, not in the trash),
-// skipping any other. ArchNotesCurrent reads back only
-// those notes AI may read, for the machine's AI to update them. Capture keeps what the owner's machine's AI
+// nothing back but its lease. Capture keeps what the owner's machine's AI
 // distilled as a new private AI-made document in «AI ghi», refused while that collection is hidden from AI (ADR 0043);
 // it reads nothing back. CaptureUpdate, CaptureTrash and CaptureClassify
 // change only documents AI may read (and, but for a classification, not
@@ -55,15 +37,11 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // AIKitPublished and ReportAIKitMachine read and keep the owner's own
 // Claude Code plugins and what each machine runs (ADR 0050), never a
 // document.
-// ArchNotes (the web's list of them) is not here: it
-// reads documents without the hidden-from-AI rule and no AI path calls it.
 var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices",
 	"ListForAI", "CollectionsForAI", "MemoryForAI", "CreateForAI", "EditForAI", "SetTagsForAI", "FormerCollectionTag",
 	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status", "CreatedForAI", "EditedForAI",
 	"ReviewMemoryForAI", "ApplyMemoryReview", "CandidatesForAI", "PassagesForAI", "MeaningHitsForAI", "ReportMemorySync",
-	"AddIntel", "ListIntel", "GetIntel", "IntelSourcesForReader", "ReportIntelSources", "ImportIntelSources",
-	"ArchSourcesForReader", "ReportArchSources", "AddArchCandidates", "DecideArchSource", "AddArchItems", "CheckArchReader",
-	"ArchItemsToTranslate", "TranslateArchItems", "ArchItemsRecent", "SaveArchNotes", "ArchNotesCurrent", "Capture",
+	"Capture",
 	"CaptureUpdate", "CaptureTrash", "CaptureClassify", "CaptureList", "SetTopicArt", "ListAIRules", "PutAIRule",
 	"ListAIKit", "AIKitHistory", "GetAIKitVersion", "ProposeAIKit", "RollbackAIKit", "AIKitReviewQueue", "ReviewAIKit",
 	"ClaimAIKitPublish", "AIKitPublished", "ReportAIKitMachine"}

@@ -30,9 +30,9 @@ const (
 )
 
 var (
-	kbReadTools = []string{"kb_arch_items_recent", "kb_arch_items_to_translate", "kb_arch_notes_current", "kb_arch_reading", "kb_arch_telegram_sample", "kb_arch_telegram_search", "kb_arch_telegram_similar", "kb_get_document", "kb_intel_get", "kb_intel_list", "kb_intel_sources_read", "kb_intel_triage_guide", "kb_kit_get", "kb_kit_list", "kb_list_documents",
+	kbReadTools = []string{"kb_get_document", "kb_kit_get", "kb_kit_list", "kb_list_documents",
 		"kb_memory_index", "kb_memory_review", "kb_open_original", "kb_recent", "kb_search"}
-	kbWriteTools = []string{"kb_arch_candidates_add", "kb_arch_decide", "kb_arch_items_add", "kb_arch_items_translate", "kb_arch_notes_save", "kb_arch_report", "kb_intel_add_items", "kb_intel_sources_import", "kb_intel_sources_report", "kb_kit_propose", "kb_kit_rollback", "kb_memory_apply", "kb_memory_sync_report", "kb_remember", "kb_restore",
+	kbWriteTools = []string{"kb_kit_propose", "kb_kit_rollback", "kb_memory_apply", "kb_memory_sync_report", "kb_remember", "kb_restore",
 		"kb_save_message", "kb_save_note", "kb_set_tags", "kb_trash", "kb_update_note"}
 )
 
@@ -248,6 +248,19 @@ func TestKBToolsListedOnlyWithTheirScope(t *testing.T) {
 	off := &Handler{cfg: Config{}, toolScopes: map[string]string{}, schemas: mcp.NewSchemaCache()}
 	if got := toolNames(t, connectClient(t, off, caller{token: auth.AccessToken{Scopes: kbScopes}})); len(got) != 0 {
 		t.Fatalf("knowledge base off: %v", got)
+	}
+}
+
+// An older tunelo still calls the tools of the removed news collection:
+// each is an unknown tool, answered with the SDK's error and no tool run.
+func TestRemovedNewsToolsAreUnknown(t *testing.T) {
+	e := newKBEnv(t, toChat...)
+	cs := e.client(e.owner, ScopeKBRead, ScopeKBWrite)
+	for _, name := range []string{"kb_intel_list", "kb_intel_add_items", "kb_intel_sources_read", "kb_arch_reading", "kb_arch_items_add", "kb_arch_notes_save"} {
+		_, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: map[string]any{}})
+		if err == nil || !strings.Contains(err.Error(), "unknown tool") {
+			t.Fatalf("%s: %v, want unknown tool", name, err)
+		}
 	}
 }
 

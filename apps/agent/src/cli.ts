@@ -8,7 +8,6 @@ import { registerCaptureHotkeyCommand } from "./commands/capture-hotkey.ts";
 import { homedir } from "node:os";
 import { Command } from "commander";
 import { registerAdvisorCommand } from "./advisor/cli-advisor-command.ts";
-import { registerArchCredentialsCommand } from "./commands/arch-credentials.ts";
 import { registerDistillPreviewCommand } from "./commands/distill-preview.ts";
 import { registerKbCurateCommand } from "./commands/kb-curate.ts";
 import { configureGroupedHelp } from "./cli-help.ts";
@@ -92,7 +91,6 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   // A chat session the user opened with memory off: its memory tools are refused.
   let memoryOff: (threadId: string) => boolean = () => false;
   let memoryNeedsApproval: (threadId: string) => boolean = () => true;
-  let readsOnly: (threadId: string) => boolean = () => false;
   let markFromOthers: (threadId: string) => void = () => undefined;
   let isSensitive: (path: string) => boolean = () => true;
   // chat_search_sessions: the machine's other sessions, and the link that opens one in AI Agent.
@@ -112,7 +110,6 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
     sessionDir: (threadId) => sessionDir(threadId),
     memoryOff: (threadId) => memoryOff(threadId),
     memoryNeedsApproval: (threadId) => memoryNeedsApproval(threadId),
-    readsOnly: (threadId) => readsOnly(threadId),
     markFromOthers: (threadId) => markFromOthers(threadId),
     isSensitive: (path) => isSensitive(path),
     machineDirs: () => {
@@ -153,7 +150,6 @@ async function runAgent(dir: string, args: string[]): Promise<number> {
   sessionDir = (threadId) => machine.core.sessionDir(threadId);
   memoryOff = (threadId) => machine.core.memoryOff(threadId);
   memoryNeedsApproval = (threadId) => machine.core.memoryNeedsApproval(threadId);
-  readsOnly = (threadId) => machine.core.readsOnly(threadId);
   markFromOthers = (threadId) => machine.core.markFromOthers(threadId);
   isSensitive = (path) => machine.isSensitive(path);
   searchSessions = (owner, query, opts) => (machine.core.sessionDir(owner) === undefined ? undefined : machine.core.searchSessions(owner, query, opts));
@@ -362,7 +358,6 @@ export function buildProgram(): Command {
     .action((path: string) => console.log(probeHere(path)));
   registerMcpCommand(program);
   registerAdvisorCommand(program, exits);
-  registerArchCredentialsCommand(program, exits);
   registerDistillPreviewCommand(program, exits);
   registerKbCurateCommand(program, exits);
   registerObservatoryCommand(program, exits);

@@ -65,10 +65,9 @@ export const ADVISOR_WEIGH_MCP_ENV = "TUNELO_MCP_ADVISOR_WEIGH";
 /**
  * What a ticket offers: every tool of a session tunelo opened ("session"),
  * advisor_weigh alone ("advisor-weigh": the AI's own CLI in a terminal,
- * which gets no browser, Chat or Localman tools), or the read tools
- * of a reply analysis and nothing else ("read-only", read-only-scope.ts).
+ * which gets no browser, Chat or Localman tools).
  */
-export type TicketScope = "session" | "advisor-weigh" | "read-only";
+export type TicketScope = "session" | "advisor-weigh";
 
 /** How a ticket is known on disk and in memory: its SHA-256, hex. */
 export function ticketHash(ticket: string): string {

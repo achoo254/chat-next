@@ -127,15 +127,6 @@ func deleteAccountData(ctx context.Context, tx pgx.Tx, tenantID string, userID i
 		`DELETE FROM kb.memory_settings WHERE user_id = $1`,
 		`DELETE FROM kb.memory_sync_machines WHERE user_id = $1`,
 		`DELETE FROM kb.memory_sync_lease WHERE user_id = $1`,
-		`DELETE FROM kb.intel_items WHERE owner_id = $1`,
-		`DELETE FROM kb.intel_sources WHERE owner_id = $1`,
-		`DELETE FROM kb.intel_reader WHERE owner_id = $1`,
-		`DELETE FROM kb.intel_sources_settled WHERE owner_id = $1`,
-		`DELETE FROM kb.arch_items WHERE owner_id = $1`,
-		`DELETE FROM kb.arch_sources WHERE owner_id = $1`,
-		`DELETE FROM kb.arch_settings WHERE owner_id = $1`,
-		`DELETE FROM kb.arch_joins WHERE owner_id = $1`,
-		`DELETE FROM kb.arch_notes WHERE owner_id = $1`,
 		`DELETE FROM kb.topic_art WHERE owner_id = $1`,
 		`DELETE FROM kb.ai_rules WHERE owner_id = $1`,
 		`DELETE FROM kb.ai_kit_versions WHERE owner_id = $1`,
@@ -159,6 +150,9 @@ func deleteAccountData(ctx context.Context, tx pgx.Tx, tenantID string, userID i
 // and the column that names it, in an order the foreign keys allow:
 // documents first (their versions, tags, links and the rest cascade), then
 // files, collections and the rows of the account on documents of others.
+// A schema set aside before the news collection was removed (ADR 0051) may
+// still hold its tables (intel_* and arch_*): they are listed so an erased
+// account leaves nothing there either; a schema without them skips them.
 var voidUserColumns = []struct{ table, column string }{
 	{"documents", "owner_id"},
 	{"files", "owner_id"},

@@ -69,7 +69,7 @@ export function levelOf(answer: Pick<JevAnswer, "probabilities" | "confidence"> 
 	return { level, meta: { probabilities, verdict } };
 }
 
-/** The arguments Chat takes for a level (capture_note, capture_classify, the architecture notes). */
+/** The arguments Chat takes for a level (capture_note, capture_classify). */
 export function classificationArgs(c: Classification): { classification: Level; classification_meta: Classification["meta"] } {
 	return { classification: c.level, classification_meta: c.meta };
 }

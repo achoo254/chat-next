@@ -52,7 +52,7 @@ describe("tunelo-agent device sign-in", () => {
     expect(start?.form.get("scope")?.split(" ").filter((s) => s.startsWith("ht:"))).toEqual([]);
   });
 
-  test("Hành Trình on: income, salary and news scopes are asked for with the rest", async () => {
+  test("Hành Trình on: record, income and salary scopes are asked for with the rest", async () => {
     const endpoints = await discover(idp.issuer);
     await startAgentAuthorization(endpoints, idp.issuer, "Mac mini", "on");
     const start = idp.requests.find((r) => r.path === "/device/auth");

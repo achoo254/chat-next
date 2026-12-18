@@ -62,13 +62,13 @@ func TestSystemBotRolesMigration(t *testing.T) {
 	}
 
 	systemBot(9002, "news_bot")
-	if _, err := db.ExecContext(ctx, `INSERT INTO bots (user_id, tenant_id, owner_id, is_system, system_role) VALUES (9002, $1, 9002, true, 'intel')`,
+	if _, err := db.ExecContext(ctx, `INSERT INTO bots (user_id, tenant_id, owner_id, is_system, system_role) VALUES (9002, $1, 9002, true, 'news')`,
 		tenant); err != nil {
 		t.Fatalf("second system bot: %v", err)
 	}
 	systemBot(9003, "third_bot")
 	for _, bad := range []string{
-		`INSERT INTO bots (user_id, tenant_id, owner_id, is_system, system_role) VALUES (9003, $1, 9003, true, 'intel')`,
+		`INSERT INTO bots (user_id, tenant_id, owner_id, is_system, system_role) VALUES (9003, $1, 9003, true, 'news')`,
 		`INSERT INTO bots (user_id, tenant_id, owner_id, is_system) VALUES (9003, $1, 9003, true)`,
 		`INSERT INTO bots (user_id, tenant_id, owner_id, is_system, system_role) VALUES (9003, $1, 9003, false, 'other')`,
 	} {

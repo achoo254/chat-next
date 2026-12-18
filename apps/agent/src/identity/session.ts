@@ -65,7 +65,6 @@ export type AppName = (typeof APPS)[number];
 
 /**
  * Hành Trình's scopes by the machine's level. On reaches everything: records, and income and salary (`ht:money`).
- * The security news went to Chat's Knowledge Base, so `ht:intel` is no longer asked for.
  */
 const HANHTRINH_SCOPES: Record<HanhtrinhAccess, readonly string[]> = {
 	off: [],

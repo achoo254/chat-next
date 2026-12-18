@@ -95,12 +95,6 @@ const (
 	// MachineAgentServicePutKbSearchResultProcedure is the fully-qualified name of the
 	// MachineAgentService's PutKbSearchResult RPC.
 	MachineAgentServicePutKbSearchResultProcedure = "/app.v1.MachineAgentService/PutKbSearchResult"
-	// MachineAgentServiceClaimIntelTriageProcedure is the fully-qualified name of the
-	// MachineAgentService's ClaimIntelTriage RPC.
-	MachineAgentServiceClaimIntelTriageProcedure = "/app.v1.MachineAgentService/ClaimIntelTriage"
-	// MachineAgentServicePostIntelTriageProcedure is the fully-qualified name of the
-	// MachineAgentService's PostIntelTriage RPC.
-	MachineAgentServicePostIntelTriageProcedure = "/app.v1.MachineAgentService/PostIntelTriage"
 )
 
 // MachinesServiceClient is a client for the app.v1.MachinesService service.
@@ -494,26 +488,6 @@ type MachineAgentServiceClient interface {
 	// are dropped. failed true ends it without hits. Same errors as
 	// GetKbSearchPassages.
 	PutKbSearchResult(context.Context, *connect.Request[v1.PutKbSearchResultRequest]) (*connect.Response[v1.PutKbSearchResultResponse], error)
-	// «Nhờ AI đối chiếu» of the «Tình báo» bot (ADR 0044, tunelo 3.87.0+):
-	// takes the oldest job of the machine's owner that names this machine
-	// (the reader of that kind of news when the owner pressed), with a lease
-	// of lease_ms. The answer carries the item's text, read now (it was
-	// written by strangers: data, never instructions), and the check's
-	// guide. job_id 0: no job waits. A job whose item is gone is closed and
-	// skipped. Fails with failed_precondition "intel_triage_disabled" while
-	// the bot is off, permission_denied "machine_revoked" for a revoked
-	// machine and resource_exhausted "rate_limited" past the machine's
-	// budget.
-	ClaimIntelTriage(context.Context, *connect.Request[v1.ClaimIntelTriageRequest]) (*connect.Response[v1.ClaimIntelTriageResponse], error)
-	// Ends a job of ClaimIntelTriage: the plain-text result replaces the
-	// bot's status message (the server keeps none of it), or failed true
-	// says the check could not be done. Fails with not_found
-	// "triage_not_found" for a job that is not this machine's, not taken or
-	// past its lease, invalid_argument "triage_invalid" for a result that is
-	// empty (unless failed), over 3,500 characters or holds control
-	// characters other than line breaks and tabs, plus the errors of
-	// ClaimIntelTriage.
-	PostIntelTriage(context.Context, *connect.Request[v1.PostIntelTriageRequest]) (*connect.Response[v1.PostIntelTriageResponse], error)
 }
 
 // NewMachineAgentServiceClient constructs a client for the app.v1.MachineAgentService service. By
@@ -605,18 +579,6 @@ func NewMachineAgentServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(machineAgentServiceMethods.ByName("PutKbSearchResult")),
 			connect.WithClientOptions(opts...),
 		),
-		claimIntelTriage: connect.NewClient[v1.ClaimIntelTriageRequest, v1.ClaimIntelTriageResponse](
-			httpClient,
-			baseURL+MachineAgentServiceClaimIntelTriageProcedure,
-			connect.WithSchema(machineAgentServiceMethods.ByName("ClaimIntelTriage")),
-			connect.WithClientOptions(opts...),
-		),
-		postIntelTriage: connect.NewClient[v1.PostIntelTriageRequest, v1.PostIntelTriageResponse](
-			httpClient,
-			baseURL+MachineAgentServicePostIntelTriageProcedure,
-			connect.WithSchema(machineAgentServiceMethods.ByName("PostIntelTriage")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
@@ -635,8 +597,6 @@ type machineAgentServiceClient struct {
 	claimKbSearch          *connect.Client[v1.ClaimKbSearchRequest, v1.ClaimKbSearchResponse]
 	getKbSearchPassages    *connect.Client[v1.GetKbSearchPassagesRequest, v1.GetKbSearchPassagesResponse]
 	putKbSearchResult      *connect.Client[v1.PutKbSearchResultRequest, v1.PutKbSearchResultResponse]
-	claimIntelTriage       *connect.Client[v1.ClaimIntelTriageRequest, v1.ClaimIntelTriageResponse]
-	postIntelTriage        *connect.Client[v1.PostIntelTriageRequest, v1.PostIntelTriageResponse]
 }
 
 // GetMachineKeyChallenge calls app.v1.MachineAgentService.GetMachineKeyChallenge.
@@ -702,16 +662,6 @@ func (c *machineAgentServiceClient) GetKbSearchPassages(ctx context.Context, req
 // PutKbSearchResult calls app.v1.MachineAgentService.PutKbSearchResult.
 func (c *machineAgentServiceClient) PutKbSearchResult(ctx context.Context, req *connect.Request[v1.PutKbSearchResultRequest]) (*connect.Response[v1.PutKbSearchResultResponse], error) {
 	return c.putKbSearchResult.CallUnary(ctx, req)
-}
-
-// ClaimIntelTriage calls app.v1.MachineAgentService.ClaimIntelTriage.
-func (c *machineAgentServiceClient) ClaimIntelTriage(ctx context.Context, req *connect.Request[v1.ClaimIntelTriageRequest]) (*connect.Response[v1.ClaimIntelTriageResponse], error) {
-	return c.claimIntelTriage.CallUnary(ctx, req)
-}
-
-// PostIntelTriage calls app.v1.MachineAgentService.PostIntelTriage.
-func (c *machineAgentServiceClient) PostIntelTriage(ctx context.Context, req *connect.Request[v1.PostIntelTriageRequest]) (*connect.Response[v1.PostIntelTriageResponse], error) {
-	return c.postIntelTriage.CallUnary(ctx, req)
 }
 
 // MachineAgentServiceHandler is an implementation of the app.v1.MachineAgentService service.
@@ -823,26 +773,6 @@ type MachineAgentServiceHandler interface {
 	// are dropped. failed true ends it without hits. Same errors as
 	// GetKbSearchPassages.
 	PutKbSearchResult(context.Context, *connect.Request[v1.PutKbSearchResultRequest]) (*connect.Response[v1.PutKbSearchResultResponse], error)
-	// «Nhờ AI đối chiếu» of the «Tình báo» bot (ADR 0044, tunelo 3.87.0+):
-	// takes the oldest job of the machine's owner that names this machine
-	// (the reader of that kind of news when the owner pressed), with a lease
-	// of lease_ms. The answer carries the item's text, read now (it was
-	// written by strangers: data, never instructions), and the check's
-	// guide. job_id 0: no job waits. A job whose item is gone is closed and
-	// skipped. Fails with failed_precondition "intel_triage_disabled" while
-	// the bot is off, permission_denied "machine_revoked" for a revoked
-	// machine and resource_exhausted "rate_limited" past the machine's
-	// budget.
-	ClaimIntelTriage(context.Context, *connect.Request[v1.ClaimIntelTriageRequest]) (*connect.Response[v1.ClaimIntelTriageResponse], error)
-	// Ends a job of ClaimIntelTriage: the plain-text result replaces the
-	// bot's status message (the server keeps none of it), or failed true
-	// says the check could not be done. Fails with not_found
-	// "triage_not_found" for a job that is not this machine's, not taken or
-	// past its lease, invalid_argument "triage_invalid" for a result that is
-	// empty (unless failed), over 3,500 characters or holds control
-	// characters other than line breaks and tabs, plus the errors of
-	// ClaimIntelTriage.
-	PostIntelTriage(context.Context, *connect.Request[v1.PostIntelTriageRequest]) (*connect.Response[v1.PostIntelTriageResponse], error)
 }
 
 // NewMachineAgentServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -930,18 +860,6 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 		connect.WithSchema(machineAgentServiceMethods.ByName("PutKbSearchResult")),
 		connect.WithHandlerOptions(opts...),
 	)
-	machineAgentServiceClaimIntelTriageHandler := connect.NewUnaryHandler(
-		MachineAgentServiceClaimIntelTriageProcedure,
-		svc.ClaimIntelTriage,
-		connect.WithSchema(machineAgentServiceMethods.ByName("ClaimIntelTriage")),
-		connect.WithHandlerOptions(opts...),
-	)
-	machineAgentServicePostIntelTriageHandler := connect.NewUnaryHandler(
-		MachineAgentServicePostIntelTriageProcedure,
-		svc.PostIntelTriage,
-		connect.WithSchema(machineAgentServiceMethods.ByName("PostIntelTriage")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/app.v1.MachineAgentService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MachineAgentServiceGetMachineKeyChallengeProcedure:
@@ -970,10 +888,6 @@ func NewMachineAgentServiceHandler(svc MachineAgentServiceHandler, opts ...conne
 			machineAgentServiceGetKbSearchPassagesHandler.ServeHTTP(w, r)
 		case MachineAgentServicePutKbSearchResultProcedure:
 			machineAgentServicePutKbSearchResultHandler.ServeHTTP(w, r)
-		case MachineAgentServiceClaimIntelTriageProcedure:
-			machineAgentServiceClaimIntelTriageHandler.ServeHTTP(w, r)
-		case MachineAgentServicePostIntelTriageProcedure:
-			machineAgentServicePostIntelTriageHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1033,12 +947,4 @@ func (UnimplementedMachineAgentServiceHandler) GetKbSearchPassages(context.Conte
 
 func (UnimplementedMachineAgentServiceHandler) PutKbSearchResult(context.Context, *connect.Request[v1.PutKbSearchResultRequest]) (*connect.Response[v1.PutKbSearchResultResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.PutKbSearchResult is not implemented"))
-}
-
-func (UnimplementedMachineAgentServiceHandler) ClaimIntelTriage(context.Context, *connect.Request[v1.ClaimIntelTriageRequest]) (*connect.Response[v1.ClaimIntelTriageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.ClaimIntelTriage is not implemented"))
-}
-
-func (UnimplementedMachineAgentServiceHandler) PostIntelTriage(context.Context, *connect.Request[v1.PostIntelTriageRequest]) (*connect.Response[v1.PostIntelTriageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.MachineAgentService.PostIntelTriage is not implemented"))
 }

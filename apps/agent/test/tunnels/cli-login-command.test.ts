@@ -188,7 +188,7 @@ describe("tunelo login --server", () => {
 		expect(state.resources).toContain("https://hanhtrinh.hoandat.com/mcp");
 		expect(identitySession(dir).covers("hanhtrinh")).toBe(true);
 		const printed = vi.mocked(console.log).mock.calls.map((c) => String(c[0]));
-		expect(printed).toContain("  Approve this machine in the browser (Tunelo, Chat and its Knowledge Base, Localman, Hành Trình with income, salary and security news):");
+		expect(printed).toContain("  Approve this machine in the browser (Tunelo, Chat and its Knowledge Base, Localman, Hành Trình with income and salary):");
 	});
 
 	test("--force signs in again even for the same server", async () => {

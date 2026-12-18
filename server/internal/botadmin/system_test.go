@@ -80,7 +80,7 @@ func TestSystemBotsByRole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	newsSpec := botadmin.SystemBot{Role: botadmin.RoleIntel, Username: "news_bot", Name: "News", Description: "News", About: "News"}
+	newsSpec := botadmin.SystemBot{Role: "news", Username: "news_bot", Name: "News", Description: "News", About: "News"}
 	news, err := env.Admin.EnsureSystemBot(ctx, newsSpec)
 	if err != nil {
 		t.Fatal(err)
@@ -114,5 +114,56 @@ func TestSystemBotsByRole(t *testing.T) {
 	noRole.Role = ""
 	if _, err := env.Admin.EnsureSystemBot(ctx, noRole); err == nil {
 		t.Fatal("a system bot without a role was ensured")
+	}
+}
+
+// A live system bot whose role the server no longer runs is listed as
+// retired; deleting it with its private chats leaves the assistant alone,
+// releases its username, and the next start finds nothing to do.
+func TestRetiredSystemBot(t *testing.T) {
+	env := bottest.New(t)
+	ctx := context.Background()
+	assistant, err := env.Admin.EnsureSystemBot(ctx, assistantSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := env.Admin.EnsureSystemBot(ctx, botadmin.SystemBot{Role: "news", Username: "news_bot", Name: "News", Description: "News", About: "News"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	person := env.User("reader")
+	created, _, err := env.Chat.CreatePrivate(ctx, person, old.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chatID := created.GetId()
+	ids, err := env.Admin.LiveRetiredSystemBots(ctx)
+	if err != nil || len(ids) != 1 || ids[0] != old.ID {
+		t.Fatalf("retired = %v, %v", ids, err)
+	}
+	if n, err := env.Chat.DeleteBotChats(ctx, old.ID); err != nil || n != 1 {
+		t.Fatalf("chats deleted = %d, %v", n, err)
+	}
+	if err := env.Admin.DeleteSystemBot(ctx, old.ID); err != nil {
+		t.Fatal(err)
+	}
+	// The assistant is a role the server runs: left as it is.
+	if err := env.Admin.DeleteSystemBot(ctx, assistant.ID); err != nil {
+		t.Fatal(err)
+	}
+	var chatGone, botGone, assistantLive bool
+	var username string
+	if err := env.Store.Pool().QueryRow(ctx, `
+		SELECT (SELECT deleted_at IS NOT NULL FROM chats WHERE id = $1),
+			(SELECT deleted_at IS NOT NULL FROM bots WHERE user_id = $2),
+			(SELECT deleted_at IS NULL FROM bots WHERE user_id = $3),
+			(SELECT username FROM users WHERE id = $2)`, chatID, old.ID, assistant.ID).Scan(&chatGone, &botGone, &assistantLive, &username); err != nil {
+		t.Fatal(err)
+	}
+	if !chatGone || !botGone || !assistantLive || username == "news_bot" {
+		t.Fatalf("chat gone %v, bot gone %v, assistant live %v, username %q", chatGone, botGone, assistantLive, username)
+	}
+	if ids, err := env.Admin.LiveRetiredSystemBots(ctx); err != nil || len(ids) != 0 {
+		t.Fatalf("retired again = %v, %v", ids, err)
 	}
 }

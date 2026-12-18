@@ -21,7 +21,6 @@
 // The service also renews the sign-in about once a day
 // (identity/session-renewal.ts): a tunnel that stays connected asks for no
 // token, and the IdP ends a grant unused for 30 days.
-import { claimIntelTriage, postIntelTriage } from "./intel-triage/intel-triage-machine-api.ts";
 import { startAlertTriage } from "./core/alert-triage.ts";
 import { startKbMeaningSearch } from "./kb/meaning-search.ts";
 import { SessionRenewal } from "./identity/session-renewal.ts";
@@ -204,8 +203,6 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
 
   // The usage digests and plan usage warnings go into the operators' group with the machine secret.
   m.opsReports.setPoster((body) => postOpsReport(secret(), body));
-  // The «Tình báo» bot's AI checks of the news this machine reads (ADR 0044).
-  m.intelTriage?.setApi({ claim: () => claimIntelTriage(secret()), post: (jobId, outcome) => postIntelTriage(secret(), jobId, outcome) });
 
   const stop = (why: string) => {
     if (stopped) return;
@@ -213,7 +210,6 @@ function machineOnline(m: Machine, localPort: number, registration: Registration
     stopTriage();
     stopKbSearch();
     m.opsReports.setPoster(undefined);
-    m.intelTriage?.setApi(undefined);
     m.setInboxTriage(false, undefined);
     m.trust.setRefresh(undefined);
     m.setNotifyMachineKeyChanged(undefined);

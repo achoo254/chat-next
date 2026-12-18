@@ -157,17 +157,6 @@ export interface ToolGroup {
  */
 const KB_WRITE_TOOLS = ["save_note", "update_note", "save_message", "set_tags", "trash", "restore", "memory_apply", "kit_rollback"] as const;
 
-/** The Architecture tools the reader and the source scout call themselves (arch-intel/arch-remote.ts): reads, then writes. */
-const ARCH_READ_TOOLS = [
-	"arch_reading",
-	"arch_telegram_search",
-	"arch_telegram_similar",
-	"arch_telegram_sample",
-	"arch_items_to_translate",
-	"arch_items_recent",
-	"arch_notes_current",
-] as const;
-const ARCH_WRITE_TOOLS = ["arch_report", "arch_candidates_add", "arch_decide", "arch_items_add", "arch_items_translate", "arch_notes_save"] as const;
 /**
  * The machine's own writes into the Knowledge Base (ADR 0043): the distiller's new documents and merges, the weekly
  * curator's trash and levels, and a new branch's crystal (kb/). Never offered to an AI session.
@@ -307,11 +296,6 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"set_tags",
 			"trash",
 			"restore",
-			// Security news read back (mcp-host.ts: only a session that may only read, which then holds strangers' text).
-			"intel_list",
-			"intel_get",
-			// The steps and report shape for comparing the news with repositories and chats; it holds no news, so any session may read it.
-			"intel_triage_guide",
 			// The owner's Claude Code plugins (ADR 0050). A proposal writes at once, like remember: a machine's checks and Jev (or
 			// the owner) decide before anything ships. A rollback ships at once, so it is a write tool and asks.
 			"kit_list",
@@ -322,19 +306,12 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 		writeTools: KB_WRITE_TOOLS,
 		// The call without confirm_token only previews; the one with it saves.
 		twoStepTools: ["save_note", "update_note"],
-		// The memory sync's report of this machine and the AI rules it syncs (memory-sync/), the hand-over of the security news and the list of its
-		// sources with how far each was read (chat-intel/), and the Architecture sources, items, candidates, the Advisor's
-		// decisions on them and Telegram's search and samples (arch-intel/): the service calls them itself, no session is offered them.
+		// The memory sync's report of this machine and the AI rules it syncs (memory-sync/), the machine's own Knowledge Base
+		// writes (kb/) and the AI kit's machine tools: the service calls them itself, no session is offered them.
 		internalTools: [
 			"memory_sync_report",
 			"rules_read",
 			"rules_put",
-			"intel_add_items",
-			"intel_sources_read",
-			"intel_sources_report",
-			"intel_sources_import",
-			...ARCH_READ_TOOLS,
-			...ARCH_WRITE_TOOLS,
 			...CAPTURE_WRITE_TOOLS,
 			"capture_list",
 			...KIT_MACHINE_READ_TOOLS,
@@ -349,10 +326,6 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 				"kit_propose",
 				"memory_sync_report",
 				"rules_put",
-				"intel_add_items",
-				"intel_sources_report",
-				"intel_sources_import",
-				...ARCH_WRITE_TOOLS,
 				...CAPTURE_WRITE_TOOLS,
 				...KIT_MACHINE_WRITE_TOOLS,
 			],

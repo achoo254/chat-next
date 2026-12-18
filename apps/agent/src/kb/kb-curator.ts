@@ -16,7 +16,7 @@
  */
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isoWeek } from "../arch-intel/arch-notes.ts";
+import { isoWeek } from "./iso-week.ts";
 import { type Classification, type CurrentLevel, classificationArgs, currentLevelOf } from "./kb-classify.ts";
 import { type CuratorPlan, EMPTY_PLAN, candidateGroups, curatePrompt, mergePrompt, parsePlan, renderPlan, toClassify } from "./kb-curator-plan.ts";
 import { type KbCall, type KbCallResult, type KbDocRow, docRows, documentText, isOldServer, isPaused, jsonOf, textOf } from "./kb-tools.ts";

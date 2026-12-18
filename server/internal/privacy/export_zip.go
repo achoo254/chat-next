@@ -348,24 +348,22 @@ func (w *exportWriter) write() error {
 		Privacy      json.RawMessage `json:"privacy_settings"`
 		Notification json.RawMessage `json:"notification_settings"`
 		Advisor      json.RawMessage `json:"advisor_profile"`
-		IntelBot     json.RawMessage `json:"intel_bot_settings"`
 		ExportedAt   string          `json:"exported_at"`
 	}
 	var created time.Time
-	var privacy, notification, advisor, intelBot []byte
+	var privacy, notification, advisor []byte
 	if err := q.QueryRow(ctx, `
 		SELECT u.id, u.username, u.name, u.bio, coalesce(u.email, ''), coalesce(u.idp_picture, ''), u.locale, u.created_at,
 			coalesce((SELECT to_jsonb(p) - 'user_id' FROM privacy_settings p WHERE p.user_id = u.id), 'null'),
 			coalesce((SELECT to_jsonb(n) - 'user_id' FROM notification_settings n WHERE n.user_id = u.id), 'null'),
-			coalesce((SELECT to_jsonb(a) - 'user_id' FROM advisor_profiles a WHERE a.user_id = u.id), 'null'),
-			coalesce((SELECT to_jsonb(i) - 'user_id' FROM intel_bot_settings i WHERE i.user_id = u.id), 'null')
+			coalesce((SELECT to_jsonb(a) - 'user_id' FROM advisor_profiles a WHERE a.user_id = u.id), 'null')
 		FROM users u WHERE u.id = $1 AND u.tenant_id = $2`, me, w.s.cfg.TenantID).Scan(
 		&profile.ID, &profile.Username, &profile.Name, &profile.Bio, &profile.Email, &profile.IdPPicture, &profile.Locale, &created,
-		&privacy, &notification, &advisor, &intelBot); err != nil {
+		&privacy, &notification, &advisor); err != nil {
 		return fmt.Errorf("privacy: export profile: %w", err)
 	}
 	profile.CreatedAt, profile.ExportedAt = exportTime(created), exportTime(w.s.now())
-	profile.Privacy, profile.Notification, profile.Advisor, profile.IntelBot = privacy, notification, advisor, intelBot
+	profile.Privacy, profile.Notification, profile.Advisor = privacy, notification, advisor
 
 	chats, err := w.loadChats()
 	if err != nil {
@@ -466,7 +464,7 @@ func (w *exportWriter) writeReadme() error {
 	}
 	// Only when the knowledge base is on: otherwise the export has no kb/.
 	if w.s.kb != nil {
-		lines = append(lines, "kb/: Knowledge Base của bạn: documents.json (thông tin bài, thẻ, liên kết, link chia sẻ, các phiên bản, bộ sưu tập cũ mà tên đã thành thẻ), documents/<bài>/v<số>.md (Markdown từng phiên bản), collections.json (Trí nhớ và «AI ghi»), pins.json, reading_progress.json, chat_ai_settings.json, intel.json (tin an ninh máy tunelo của bạn gửi về, nội dung đã mở), ai_kit/ (plugin Bộ AI: index.json và tệp tar.gz của từng phiên bản), files.json và files/ (tệp gốc, tệp vượt giới hạn dung lượng có included=false).")
+		lines = append(lines, "kb/: Knowledge Base của bạn: documents.json (thông tin bài, thẻ, liên kết, link chia sẻ, các phiên bản, bộ sưu tập cũ mà tên đã thành thẻ), documents/<bài>/v<số>.md (Markdown từng phiên bản), collections.json (Trí nhớ và «AI ghi»), pins.json, reading_progress.json, chat_ai_settings.json, ai_kit/ (plugin Bộ AI: index.json và tệp tar.gz của từng phiên bản), files.json và files/ (tệp gốc, tệp vượt giới hạn dung lượng có included=false).")
 	}
 	lines = append(lines,
 		"",

@@ -9,6 +9,8 @@ import type { TextWriter, WriteRequest } from "../types.ts";
 
 /** Claude's pick for short writing: quick, and light on the plan's usage. */
 export const WRITER_MODEL = "haiku";
+/** The environment the service's own background writing adds (Knowledge Base, memory sync): no memory of earlier sessions. */
+export const ANALYSIS_ENV: Readonly<Record<string, string>> = { CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" };
 /** Longest answer kept; a commit message is far shorter. */
 const MAX_OUTPUT_CHARS = 64 * 1024;
 

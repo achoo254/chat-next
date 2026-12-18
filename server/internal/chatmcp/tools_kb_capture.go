@@ -96,7 +96,7 @@ type kbCaptureNoteInput struct {
 	Title      string   `json:"title" jsonschema:"1 to 200 characters: a clear question or subject"`
 	Markdown   string   `json:"markdown" jsonschema:"the document in Markdown, in the standard shape"`
 	Lang       string   `json:"lang,omitempty" jsonschema:"vi (default) or en"`
-	Origin     string   `json:"origin" jsonschema:"ai_chat, ai_session, work_group, intel_digest or arch_digest"`
+	Origin     string   `json:"origin" jsonschema:"ai_chat, ai_session or work_group"`
 	OriginRef  string   `json:"origin_ref,omitempty" jsonschema:"an id of the source (session id, chat id and message range, news ids): letters, digits and : . _ / - only, never words of the source"`
 	AIModel    string   `json:"ai_model,omitempty" jsonschema:"the model that wrote it"`
 	Confidence float64  `json:"confidence" jsonschema:"how sure the writer is that it is right and worth keeping, 0 to 1"`

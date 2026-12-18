@@ -122,7 +122,7 @@ export interface KbDocument {
 	readonly deletedAt: number;
 	readonly purgeAt: number;
 	readonly file: KbFile | null;
-	/** "human", or the source the owner's machine captured it from (ai_chat, ai_session, work_group, intel_digest, arch_digest). */
+	/** "human", or the source the owner's machine captured it from (ai_chat, ai_session, work_group, intel_digest). */
 	readonly origin: string;
 	/** The model that wrote a capture; "" when unknown or written by a person. */
 	readonly aiModel: string;

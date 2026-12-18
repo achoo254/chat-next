@@ -62,10 +62,6 @@ type Config struct {
 	// Its tools need kb:read or kb:write, which only the tunelo agent can
 	// get and which are not published in the metadata.
 	KB *kb.Service
-	// ArchTelegram reads public Telegram channels for the Architecture menu's
-	// scout (the Chat Bridge; nil while it is off: those tools answer
-	// no_telegram).
-	ArchTelegram ArchTelegram
 	// Profiles are the contact profiles (nil leaves get_contact_profiles
 	// unlisted); the tool needs chat:read.
 	Profiles *replyassist.Service

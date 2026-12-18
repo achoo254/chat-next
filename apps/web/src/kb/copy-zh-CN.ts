@@ -75,7 +75,6 @@ export const zhCNKb: KbCopy = {
 				ai_session: "由 AI 根据一次 Claude Code 或 Codex 会话撰写。",
 				work_group: "由 AI 根据一个工作群组撰写。",
 				intel_digest: "由 AI 汇总自安全情报。",
-				arch_digest: "由 AI 汇总自架构资讯。",
 			})[origin] ?? "由 AI 撰写。",
 		model: (model: string) => `模型：${model}`,
 		confidence: (percent: number) => `可信度：${percent}%`,

@@ -192,6 +192,26 @@ func (t *txn) leaveForErasure(ctx context.Context, chatID, userID int64) error {
 	return t.removeMember(ctx, c, 0, userID, false)
 }
 
+// DeleteBotChats deletes every private chat of the bot botID for both
+// participants, as when an account is erased: the members get
+// chat_deleted and the messages are purged later (purgeDeletedChats). It
+// returns how many chats it deleted; each is its own transaction, so a
+// failure part-way is resumed by the next call.
+func (s *Service) DeleteBotChats(ctx context.Context, botID int64) (int, error) {
+	peers, err := s.privatePeers(ctx, s.pool, botID)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for chatID := range peers {
+		if err := s.deleteChatForErasure(ctx, chatID, botID); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
 // deleteChatForErasure deletes a private or saved chat of an erased
 // account for both participants.
 func (s *Service) deleteChatForErasure(ctx context.Context, chatID, userID int64) error {

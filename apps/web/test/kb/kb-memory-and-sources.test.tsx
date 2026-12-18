@@ -1,9 +1,7 @@
 // Knowledge's «Trí nhớ AI» and where the collected data went, on the real
 // app and client core: the column has no data sources or security news (their
 // old addresses fall back to Knowledge's first page), the machines syncing the
-// memory show under the topics, the memory's scopes and their filter, and
-// «Dùng làm nguồn tình báo» in a synced group's info panel.
-import { ChatType } from "@achoo254/chat-proto/chats";
+// memory show under the topics, and the memory's scopes and their filter.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
@@ -112,56 +110,5 @@ describe("the memory's scopes", () => {
 		expect(screen.getByRole("link", { name: "Cách xưng hô" })).toBeTruthy();
 		expect(screen.queryByRole("link", { name: "Quy ước repo" })).toBeNull();
 		expect(screen.queryByRole("link", { name: "Nhóm dự án" })).toBeNull();
-	});
-});
-
-describe("«Dùng làm nguồn tình báo»", () => {
-	function syncedGroup(s: Setup): number {
-		const other = s.fixture.addUser("Lan");
-		return s.fixture.createChat(ChatType.GROUP, "Tin an ninh", [s.fixture.selfId, other], { externalApp: "telegram" });
-	}
-
-	it("turns a synced group on as a source of the intelligence bot, then says it is one", async () => {
-		const s = setup();
-		const chatId = syncedGroup(s);
-		open(s, `/c/${chatId}`);
-		const info = await screen.findByRole("complementary", { name: "Thông tin nhóm" }, LONG);
-		await userEvent.click(await within(info).findByRole("button", { name: "Dùng làm nguồn tình báo" }, LONG));
-		await waitFor(() => expect(s.kb.calls).toContain(`intelSource:${chatId}:true`), LONG);
-		expect(await within(info).findByText("Đang là nguồn tình báo", {}, LONG)).toBeTruthy();
-		expect(s.kb.intelSources.map((x) => [Number(x.chatId), x.title, x.app])).toEqual([[chatId, "Tin an ninh", "telegram"]]);
-	});
-
-	it("says a group that already is a source is one, without the button", async () => {
-		const s = setup();
-		const chatId = syncedGroup(s);
-		s.kb.intelSources = [{ chatId: BigInt(chatId), title: "Tin an ninh", app: "telegram" }];
-		open(s, `/c/${chatId}`);
-		const info = await screen.findByRole("complementary", { name: "Thông tin nhóm" }, LONG);
-		expect(await within(info).findByText("Đang là nguồn tình báo", {}, LONG)).toBeTruthy();
-		expect(within(info).queryByRole("button", { name: "Dùng làm nguồn tình báo" })).toBeNull();
-	});
-
-	it("is offered in a topic's info too, for the whole group", async () => {
-		const s = setup();
-		const other = s.fixture.addUser("Lan");
-		const chatId = s.fixture.createChat(ChatType.GROUP, "Diễn đàn an ninh", [s.fixture.selfId, other], { forum: true, externalApp: "telegram" });
-		s.fixture.topics.set(chatId, [{ id: 1, title: "General", iconColor: 0x8e8e93, creatorId: other, pinned: false, closed: false, hidden: false, unreadCount: 0 }]);
-		open(s, `/c/${chatId}/t/1`);
-		const info = await screen.findByRole("complementary", { name: "Thông tin chủ đề" }, LONG);
-		await userEvent.click(await within(info).findByRole("button", { name: "Dùng làm nguồn tình báo" }, LONG));
-		await waitFor(() => expect(s.kb.calls).toContain(`intelSource:${chatId}:true`), LONG);
-		expect(await within(info).findByText("Đang là nguồn tình báo", {}, LONG)).toBeTruthy();
-	});
-
-	it("is not offered for a group of Chat itself", async () => {
-		const s = setup();
-		const other = s.fixture.addUser("Lan");
-		const chatId = s.fixture.createChat(ChatType.GROUP, "Nhóm nhà", [s.fixture.selfId, other]);
-		open(s, `/c/${chatId}`);
-		const info = await screen.findByRole("complementary", { name: "Thông tin nhóm" }, LONG);
-		await within(info).findByText("Ẩn với AI", {}, LONG);
-		expect(s.kb.calls).not.toContain("intelSources");
-		expect(within(info).queryByRole("button", { name: "Dùng làm nguồn tình báo" })).toBeNull();
 	});
 });

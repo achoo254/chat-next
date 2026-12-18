@@ -44,28 +44,11 @@ describe("the tool groups", () => {
 		// The upload tools are the service's own: never allowed to an agent.
 		for (const tool of toolGroup("chat")?.internalTools ?? []) expect(toolGroup("chat")?.allowedTools).not.toContain(tool);
 		expect(toolGroup("chat")?.internalTools).toEqual(["start_media_upload", "complete_media_upload"]);
-		// The memory sync's report, the security news reader's and the Architecture reader's tools are the service's own too.
+		// The memory sync's report, the machine's own Knowledge Base writes and the AI kit's machine tools are the service's own too.
 		expect(toolGroup("kb")?.internalTools).toEqual([
 			"memory_sync_report",
 			"rules_read",
 			"rules_put",
-			"intel_add_items",
-			"intel_sources_read",
-			"intel_sources_report",
-			"intel_sources_import",
-			"arch_reading",
-			"arch_telegram_search",
-			"arch_telegram_similar",
-			"arch_telegram_sample",
-			"arch_items_to_translate",
-			"arch_items_recent",
-			"arch_notes_current",
-			"arch_report",
-			"arch_candidates_add",
-			"arch_decide",
-			"arch_items_add",
-			"arch_items_translate",
-			"arch_notes_save",
 			"capture_note",
 			"capture_update",
 			"capture_trash",

@@ -150,28 +150,6 @@ const (
 	// KbServiceListKbAIKitMachinesProcedure is the fully-qualified name of the KbService's
 	// ListKbAIKitMachines RPC.
 	KbServiceListKbAIKitMachinesProcedure = "/app.v1.KbService/ListKbAIKitMachines"
-	// KbServiceListKbIntelSourcesProcedure is the fully-qualified name of the KbService's
-	// ListKbIntelSources RPC.
-	KbServiceListKbIntelSourcesProcedure = "/app.v1.KbService/ListKbIntelSources"
-	// KbServiceSetKbIntelSourceProcedure is the fully-qualified name of the KbService's
-	// SetKbIntelSource RPC.
-	KbServiceSetKbIntelSourceProcedure = "/app.v1.KbService/SetKbIntelSource"
-	// KbServiceSetKbIntelReaderProcedure is the fully-qualified name of the KbService's
-	// SetKbIntelReader RPC.
-	KbServiceSetKbIntelReaderProcedure = "/app.v1.KbService/SetKbIntelReader"
-	// KbServiceGetArchSourcesProcedure is the fully-qualified name of the KbService's GetArchSources
-	// RPC.
-	KbServiceGetArchSourcesProcedure = "/app.v1.KbService/GetArchSources"
-	// KbServiceAddArchSourceProcedure is the fully-qualified name of the KbService's AddArchSource RPC.
-	KbServiceAddArchSourceProcedure = "/app.v1.KbService/AddArchSource"
-	// KbServiceOverrideArchSourceProcedure is the fully-qualified name of the KbService's
-	// OverrideArchSource RPC.
-	KbServiceOverrideArchSourceProcedure = "/app.v1.KbService/OverrideArchSource"
-	// KbServiceSetArchReaderProcedure is the fully-qualified name of the KbService's SetArchReader RPC.
-	KbServiceSetArchReaderProcedure = "/app.v1.KbService/SetArchReader"
-	// KbServiceSetArchKeywordsProcedure is the fully-qualified name of the KbService's SetArchKeywords
-	// RPC.
-	KbServiceSetArchKeywordsProcedure = "/app.v1.KbService/SetArchKeywords"
 )
 
 // KbServiceClient is a client for the app.v1.KbService service.
@@ -334,42 +312,6 @@ type KbServiceClient interface {
 	RollbackKbAIKit(context.Context, *connect.Request[v1.RollbackKbAIKitRequest]) (*connect.Response[v1.RollbackKbAIKitResponse], error)
 	// What each of the user's machines last said it runs, the latest first.
 	ListKbAIKitMachines(context.Context, *connect.Request[v1.ListKbAIKitMachinesRequest]) (*connect.Response[v1.ListKbAIKitMachinesResponse], error)
-	// «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
-	// for the security news, one list for the account, with how far each was
-	// read, and the one machine chosen to read them. Only that machine reads;
-	// the app offers only machines that hold an Advisor key. The list and the
-	// reader.
-	ListKbIntelSources(context.Context, *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error)
-	// Turns a chat on as a source, or off. A chat the user is not in is
-	// kb_not_found; one hidden from AI cannot be turned on (kb_invalid), nor
-	// one past the most sources. Answers the list after the change.
-	SetKbIntelSource(context.Context, *connect.Request[v1.SetKbIntelSourceRequest]) (*connect.Response[v1.SetKbIntelSourceResponse], error)
-	// Chooses the machine that reads the sources, or none. A machine of
-	// someone else or a removed one is kb_not_found. The new machine reads on
-	// from where the last one stopped. Answers the list after the change.
-	SetKbIntelReader(context.Context, *connect.Request[v1.SetKbIntelReaderRequest]) (*connect.Response[v1.SetKbIntelReaderResponse], error)
-	// «Kiến trúc» (ADR 0042): news about software architecture and solutions
-	// that the user's chosen tunelo machine reads in Telegram channels and open
-	// networks, apart from the security news. The machine's scout finds
-	// candidate sources and its Advisor approves, rejects, keeps or drops them;
-	// the user's own decision always wins and the Advisor never reverses it.
-	// A source of someone else is kb_not_found. The sources with every
-	// decision, the seed keywords, the chosen reader and the machine reading the
-	// intelligence sources (the app suggests it).
-	GetArchSources(context.Context, *connect.Request[v1.GetArchSourcesRequest]) (*connect.Response[v1.GetArchSourcesResponse], error)
-	// Adds a source by hand: on trial at once, decided by the user (a source
-	// listed already is approved by the user). A Telegram channel waits to be
-	// joined. Answers the list after the change.
-	AddArchSource(context.Context, *connect.Request[v1.AddArchSourceRequest]) (*connect.Response[v1.AddArchSourceResponse], error)
-	// The user's decision on a source: approve, reject or drop. Answers the
-	// list after the change.
-	OverrideArchSource(context.Context, *connect.Request[v1.OverrideArchSourceRequest]) (*connect.Response[v1.OverrideArchSourceResponse], error)
-	// Chooses the machine that reads the architecture sources, or none. A
-	// machine of someone else or a removed one is kb_not_found.
-	SetArchReader(context.Context, *connect.Request[v1.SetArchReaderRequest]) (*connect.Response[v1.SetArchReaderResponse], error)
-	// Replaces the seed keywords of the source scout (at most 30, each at most
-	// 60 characters).
-	SetArchKeywords(context.Context, *connect.Request[v1.SetArchKeywordsRequest]) (*connect.Response[v1.SetArchKeywordsResponse], error)
 }
 
 // NewKbServiceClient constructs a client for the app.v1.KbService service. By default, it uses the
@@ -647,54 +589,6 @@ func NewKbServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(kbServiceMethods.ByName("ListKbAIKitMachines")),
 			connect.WithClientOptions(opts...),
 		),
-		listKbIntelSources: connect.NewClient[v1.ListKbIntelSourcesRequest, v1.ListKbIntelSourcesResponse](
-			httpClient,
-			baseURL+KbServiceListKbIntelSourcesProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("ListKbIntelSources")),
-			connect.WithClientOptions(opts...),
-		),
-		setKbIntelSource: connect.NewClient[v1.SetKbIntelSourceRequest, v1.SetKbIntelSourceResponse](
-			httpClient,
-			baseURL+KbServiceSetKbIntelSourceProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("SetKbIntelSource")),
-			connect.WithClientOptions(opts...),
-		),
-		setKbIntelReader: connect.NewClient[v1.SetKbIntelReaderRequest, v1.SetKbIntelReaderResponse](
-			httpClient,
-			baseURL+KbServiceSetKbIntelReaderProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("SetKbIntelReader")),
-			connect.WithClientOptions(opts...),
-		),
-		getArchSources: connect.NewClient[v1.GetArchSourcesRequest, v1.GetArchSourcesResponse](
-			httpClient,
-			baseURL+KbServiceGetArchSourcesProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("GetArchSources")),
-			connect.WithClientOptions(opts...),
-		),
-		addArchSource: connect.NewClient[v1.AddArchSourceRequest, v1.AddArchSourceResponse](
-			httpClient,
-			baseURL+KbServiceAddArchSourceProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("AddArchSource")),
-			connect.WithClientOptions(opts...),
-		),
-		overrideArchSource: connect.NewClient[v1.OverrideArchSourceRequest, v1.OverrideArchSourceResponse](
-			httpClient,
-			baseURL+KbServiceOverrideArchSourceProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("OverrideArchSource")),
-			connect.WithClientOptions(opts...),
-		),
-		setArchReader: connect.NewClient[v1.SetArchReaderRequest, v1.SetArchReaderResponse](
-			httpClient,
-			baseURL+KbServiceSetArchReaderProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("SetArchReader")),
-			connect.WithClientOptions(opts...),
-		),
-		setArchKeywords: connect.NewClient[v1.SetArchKeywordsRequest, v1.SetArchKeywordsResponse](
-			httpClient,
-			baseURL+KbServiceSetArchKeywordsProcedure,
-			connect.WithSchema(kbServiceMethods.ByName("SetArchKeywords")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
@@ -744,14 +638,6 @@ type kbServiceClient struct {
 	getKbAIKitFiles             *connect.Client[v1.GetKbAIKitFilesRequest, v1.GetKbAIKitFilesResponse]
 	rollbackKbAIKit             *connect.Client[v1.RollbackKbAIKitRequest, v1.RollbackKbAIKitResponse]
 	listKbAIKitMachines         *connect.Client[v1.ListKbAIKitMachinesRequest, v1.ListKbAIKitMachinesResponse]
-	listKbIntelSources          *connect.Client[v1.ListKbIntelSourcesRequest, v1.ListKbIntelSourcesResponse]
-	setKbIntelSource            *connect.Client[v1.SetKbIntelSourceRequest, v1.SetKbIntelSourceResponse]
-	setKbIntelReader            *connect.Client[v1.SetKbIntelReaderRequest, v1.SetKbIntelReaderResponse]
-	getArchSources              *connect.Client[v1.GetArchSourcesRequest, v1.GetArchSourcesResponse]
-	addArchSource               *connect.Client[v1.AddArchSourceRequest, v1.AddArchSourceResponse]
-	overrideArchSource          *connect.Client[v1.OverrideArchSourceRequest, v1.OverrideArchSourceResponse]
-	setArchReader               *connect.Client[v1.SetArchReaderRequest, v1.SetArchReaderResponse]
-	setArchKeywords             *connect.Client[v1.SetArchKeywordsRequest, v1.SetArchKeywordsResponse]
 }
 
 // GetKbStatus calls app.v1.KbService.GetKbStatus.
@@ -974,46 +860,6 @@ func (c *kbServiceClient) ListKbAIKitMachines(ctx context.Context, req *connect.
 	return c.listKbAIKitMachines.CallUnary(ctx, req)
 }
 
-// ListKbIntelSources calls app.v1.KbService.ListKbIntelSources.
-func (c *kbServiceClient) ListKbIntelSources(ctx context.Context, req *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error) {
-	return c.listKbIntelSources.CallUnary(ctx, req)
-}
-
-// SetKbIntelSource calls app.v1.KbService.SetKbIntelSource.
-func (c *kbServiceClient) SetKbIntelSource(ctx context.Context, req *connect.Request[v1.SetKbIntelSourceRequest]) (*connect.Response[v1.SetKbIntelSourceResponse], error) {
-	return c.setKbIntelSource.CallUnary(ctx, req)
-}
-
-// SetKbIntelReader calls app.v1.KbService.SetKbIntelReader.
-func (c *kbServiceClient) SetKbIntelReader(ctx context.Context, req *connect.Request[v1.SetKbIntelReaderRequest]) (*connect.Response[v1.SetKbIntelReaderResponse], error) {
-	return c.setKbIntelReader.CallUnary(ctx, req)
-}
-
-// GetArchSources calls app.v1.KbService.GetArchSources.
-func (c *kbServiceClient) GetArchSources(ctx context.Context, req *connect.Request[v1.GetArchSourcesRequest]) (*connect.Response[v1.GetArchSourcesResponse], error) {
-	return c.getArchSources.CallUnary(ctx, req)
-}
-
-// AddArchSource calls app.v1.KbService.AddArchSource.
-func (c *kbServiceClient) AddArchSource(ctx context.Context, req *connect.Request[v1.AddArchSourceRequest]) (*connect.Response[v1.AddArchSourceResponse], error) {
-	return c.addArchSource.CallUnary(ctx, req)
-}
-
-// OverrideArchSource calls app.v1.KbService.OverrideArchSource.
-func (c *kbServiceClient) OverrideArchSource(ctx context.Context, req *connect.Request[v1.OverrideArchSourceRequest]) (*connect.Response[v1.OverrideArchSourceResponse], error) {
-	return c.overrideArchSource.CallUnary(ctx, req)
-}
-
-// SetArchReader calls app.v1.KbService.SetArchReader.
-func (c *kbServiceClient) SetArchReader(ctx context.Context, req *connect.Request[v1.SetArchReaderRequest]) (*connect.Response[v1.SetArchReaderResponse], error) {
-	return c.setArchReader.CallUnary(ctx, req)
-}
-
-// SetArchKeywords calls app.v1.KbService.SetArchKeywords.
-func (c *kbServiceClient) SetArchKeywords(ctx context.Context, req *connect.Request[v1.SetArchKeywordsRequest]) (*connect.Response[v1.SetArchKeywordsResponse], error) {
-	return c.setArchKeywords.CallUnary(ctx, req)
-}
-
 // KbServiceHandler is an implementation of the app.v1.KbService service.
 type KbServiceHandler interface {
 	// The switch as this user sees it: whether the knowledge base reads and
@@ -1174,42 +1020,6 @@ type KbServiceHandler interface {
 	RollbackKbAIKit(context.Context, *connect.Request[v1.RollbackKbAIKitRequest]) (*connect.Response[v1.RollbackKbAIKitResponse], error)
 	// What each of the user's machines last said it runs, the latest first.
 	ListKbAIKitMachines(context.Context, *connect.Request[v1.ListKbAIKitMachinesRequest]) (*connect.Response[v1.ListKbAIKitMachinesResponse], error)
-	// «Nguồn tình báo» (ADR 0041): the chats the user's tunelo machine reads
-	// for the security news, one list for the account, with how far each was
-	// read, and the one machine chosen to read them. Only that machine reads;
-	// the app offers only machines that hold an Advisor key. The list and the
-	// reader.
-	ListKbIntelSources(context.Context, *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error)
-	// Turns a chat on as a source, or off. A chat the user is not in is
-	// kb_not_found; one hidden from AI cannot be turned on (kb_invalid), nor
-	// one past the most sources. Answers the list after the change.
-	SetKbIntelSource(context.Context, *connect.Request[v1.SetKbIntelSourceRequest]) (*connect.Response[v1.SetKbIntelSourceResponse], error)
-	// Chooses the machine that reads the sources, or none. A machine of
-	// someone else or a removed one is kb_not_found. The new machine reads on
-	// from where the last one stopped. Answers the list after the change.
-	SetKbIntelReader(context.Context, *connect.Request[v1.SetKbIntelReaderRequest]) (*connect.Response[v1.SetKbIntelReaderResponse], error)
-	// «Kiến trúc» (ADR 0042): news about software architecture and solutions
-	// that the user's chosen tunelo machine reads in Telegram channels and open
-	// networks, apart from the security news. The machine's scout finds
-	// candidate sources and its Advisor approves, rejects, keeps or drops them;
-	// the user's own decision always wins and the Advisor never reverses it.
-	// A source of someone else is kb_not_found. The sources with every
-	// decision, the seed keywords, the chosen reader and the machine reading the
-	// intelligence sources (the app suggests it).
-	GetArchSources(context.Context, *connect.Request[v1.GetArchSourcesRequest]) (*connect.Response[v1.GetArchSourcesResponse], error)
-	// Adds a source by hand: on trial at once, decided by the user (a source
-	// listed already is approved by the user). A Telegram channel waits to be
-	// joined. Answers the list after the change.
-	AddArchSource(context.Context, *connect.Request[v1.AddArchSourceRequest]) (*connect.Response[v1.AddArchSourceResponse], error)
-	// The user's decision on a source: approve, reject or drop. Answers the
-	// list after the change.
-	OverrideArchSource(context.Context, *connect.Request[v1.OverrideArchSourceRequest]) (*connect.Response[v1.OverrideArchSourceResponse], error)
-	// Chooses the machine that reads the architecture sources, or none. A
-	// machine of someone else or a removed one is kb_not_found.
-	SetArchReader(context.Context, *connect.Request[v1.SetArchReaderRequest]) (*connect.Response[v1.SetArchReaderResponse], error)
-	// Replaces the seed keywords of the source scout (at most 30, each at most
-	// 60 characters).
-	SetArchKeywords(context.Context, *connect.Request[v1.SetArchKeywordsRequest]) (*connect.Response[v1.SetArchKeywordsResponse], error)
 }
 
 // NewKbServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -1483,54 +1293,6 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(kbServiceMethods.ByName("ListKbAIKitMachines")),
 		connect.WithHandlerOptions(opts...),
 	)
-	kbServiceListKbIntelSourcesHandler := connect.NewUnaryHandler(
-		KbServiceListKbIntelSourcesProcedure,
-		svc.ListKbIntelSources,
-		connect.WithSchema(kbServiceMethods.ByName("ListKbIntelSources")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceSetKbIntelSourceHandler := connect.NewUnaryHandler(
-		KbServiceSetKbIntelSourceProcedure,
-		svc.SetKbIntelSource,
-		connect.WithSchema(kbServiceMethods.ByName("SetKbIntelSource")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceSetKbIntelReaderHandler := connect.NewUnaryHandler(
-		KbServiceSetKbIntelReaderProcedure,
-		svc.SetKbIntelReader,
-		connect.WithSchema(kbServiceMethods.ByName("SetKbIntelReader")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceGetArchSourcesHandler := connect.NewUnaryHandler(
-		KbServiceGetArchSourcesProcedure,
-		svc.GetArchSources,
-		connect.WithSchema(kbServiceMethods.ByName("GetArchSources")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceAddArchSourceHandler := connect.NewUnaryHandler(
-		KbServiceAddArchSourceProcedure,
-		svc.AddArchSource,
-		connect.WithSchema(kbServiceMethods.ByName("AddArchSource")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceOverrideArchSourceHandler := connect.NewUnaryHandler(
-		KbServiceOverrideArchSourceProcedure,
-		svc.OverrideArchSource,
-		connect.WithSchema(kbServiceMethods.ByName("OverrideArchSource")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceSetArchReaderHandler := connect.NewUnaryHandler(
-		KbServiceSetArchReaderProcedure,
-		svc.SetArchReader,
-		connect.WithSchema(kbServiceMethods.ByName("SetArchReader")),
-		connect.WithHandlerOptions(opts...),
-	)
-	kbServiceSetArchKeywordsHandler := connect.NewUnaryHandler(
-		KbServiceSetArchKeywordsProcedure,
-		svc.SetArchKeywords,
-		connect.WithSchema(kbServiceMethods.ByName("SetArchKeywords")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/app.v1.KbService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case KbServiceGetKbStatusProcedure:
@@ -1621,22 +1383,6 @@ func NewKbServiceHandler(svc KbServiceHandler, opts ...connect.HandlerOption) (s
 			kbServiceRollbackKbAIKitHandler.ServeHTTP(w, r)
 		case KbServiceListKbAIKitMachinesProcedure:
 			kbServiceListKbAIKitMachinesHandler.ServeHTTP(w, r)
-		case KbServiceListKbIntelSourcesProcedure:
-			kbServiceListKbIntelSourcesHandler.ServeHTTP(w, r)
-		case KbServiceSetKbIntelSourceProcedure:
-			kbServiceSetKbIntelSourceHandler.ServeHTTP(w, r)
-		case KbServiceSetKbIntelReaderProcedure:
-			kbServiceSetKbIntelReaderHandler.ServeHTTP(w, r)
-		case KbServiceGetArchSourcesProcedure:
-			kbServiceGetArchSourcesHandler.ServeHTTP(w, r)
-		case KbServiceAddArchSourceProcedure:
-			kbServiceAddArchSourceHandler.ServeHTTP(w, r)
-		case KbServiceOverrideArchSourceProcedure:
-			kbServiceOverrideArchSourceHandler.ServeHTTP(w, r)
-		case KbServiceSetArchReaderProcedure:
-			kbServiceSetArchReaderHandler.ServeHTTP(w, r)
-		case KbServiceSetArchKeywordsProcedure:
-			kbServiceSetArchKeywordsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1820,36 +1566,4 @@ func (UnimplementedKbServiceHandler) RollbackKbAIKit(context.Context, *connect.R
 
 func (UnimplementedKbServiceHandler) ListKbAIKitMachines(context.Context, *connect.Request[v1.ListKbAIKitMachinesRequest]) (*connect.Response[v1.ListKbAIKitMachinesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbAIKitMachines is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) ListKbIntelSources(context.Context, *connect.Request[v1.ListKbIntelSourcesRequest]) (*connect.Response[v1.ListKbIntelSourcesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.ListKbIntelSources is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) SetKbIntelSource(context.Context, *connect.Request[v1.SetKbIntelSourceRequest]) (*connect.Response[v1.SetKbIntelSourceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbIntelSource is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) SetKbIntelReader(context.Context, *connect.Request[v1.SetKbIntelReaderRequest]) (*connect.Response[v1.SetKbIntelReaderResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetKbIntelReader is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) GetArchSources(context.Context, *connect.Request[v1.GetArchSourcesRequest]) (*connect.Response[v1.GetArchSourcesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.GetArchSources is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) AddArchSource(context.Context, *connect.Request[v1.AddArchSourceRequest]) (*connect.Response[v1.AddArchSourceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.AddArchSource is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) OverrideArchSource(context.Context, *connect.Request[v1.OverrideArchSourceRequest]) (*connect.Response[v1.OverrideArchSourceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.OverrideArchSource is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) SetArchReader(context.Context, *connect.Request[v1.SetArchReaderRequest]) (*connect.Response[v1.SetArchReaderResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetArchReader is not implemented"))
-}
-
-func (UnimplementedKbServiceHandler) SetArchKeywords(context.Context, *connect.Request[v1.SetArchKeywordsRequest]) (*connect.Response[v1.SetArchKeywordsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.KbService.SetArchKeywords is not implemented"))
 }

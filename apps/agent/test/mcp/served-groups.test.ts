@@ -53,10 +53,3 @@ describe("the MCP groups a machine serves", () => {
 		});
 	});
 });
-
-describe("the hand-over of security news", () => {
-	test("is no tool of any group, so an AI at no level can call it", async () => {
-		const { TOOL_GROUPS } = await import("../../src/mcp/groups.ts");
-		for (const group of TOOL_GROUPS) expect(group.allowedTools).not.toContain("intel_add_items");
-	});
-});

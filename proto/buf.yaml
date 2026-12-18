@@ -21,6 +21,9 @@ breaking:
   # enums in reply_assistant.proto and machines.proto, and the analysis frames in remote.proto (numbers reserved).
   # Metric boards were removed (ADR 0049): metrics.proto with MetricsService, the analysis calls and messages of
   # machines.proto, and a message's metric_read with its message and enum (number and name reserved in messages.proto).
+  # The news collection and the «Tình báo» bot were removed (ADR 0051): the security news sources and the Architecture
+  # calls, messages and enums of kb.proto, the AI check calls and messages of machines.proto, and the retired chat intel
+  # frames of remote.proto (numbers and names reserved).
   ignore_only:
     FILE_NO_DELETE:
       - app/v1/intel.proto

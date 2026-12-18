@@ -75,7 +75,6 @@ export const viKb = {
 				ai_session: "AI viết từ một phiên Claude Code hoặc Codex.",
 				work_group: "AI viết từ một nhóm công việc.",
 				intel_digest: "AI tổng hợp từ tin Tình báo.",
-				arch_digest: "AI tổng hợp từ tin Kiến trúc.",
 			})[origin] ?? "AI viết bài này.",
 		model: (model: string) => `Model: ${model}`,
 		confidence: (percent: number) => `Độ tin cậy: ${percent}%`,

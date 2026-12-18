@@ -28,7 +28,6 @@ import (
 	"app.local/server/internal/accountdeleted"
 	"app.local/server/internal/accountnotice"
 	"app.local/server/internal/agentgrant"
-	"app.local/server/internal/archjoin"
 	"app.local/server/internal/assistant"
 	"app.local/server/internal/auth"
 	"app.local/server/internal/botadmin"
@@ -43,7 +42,6 @@ import (
 	"app.local/server/internal/config"
 	"app.local/server/internal/gateway"
 	"app.local/server/internal/hooks"
-	"app.local/server/internal/intelbot"
 	"app.local/server/internal/kb"
 	"app.local/server/internal/kb/share"
 	"app.local/server/internal/kbmeaning"
@@ -239,30 +237,11 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
-	var intelBot *intelbot.Service
 	if kbSvc != nil {
 		chatSvc.SetAIChoiceKeeper(kbSvc)
-		// The «Tình báo» bot delivers the security and architecture news in a chat; without it (its username
-		// taken) the news is kept and nobody is told.
-		if intelBot, err = newIntelBot(ctx, chatSvc, botAdmin, botUpdates, botAPI, kbSvc, st, publicOrigin, logger); err != nil {
-			return nil, err
-		}
-		var intelNotifier kb.IntelNotifier
-		var archNotifier kb.ArchNotifier
-		if intelBot != nil {
-			intelNotifier, archNotifier = intelBot, intelBot
-			pushSvc.SetNewsBot(intelBot.BotID())
-		}
-		// The security news lives in the knowledge base (ADR 0040): its texts are sealed with the session key.
-		if err := kbSvc.EnableIntel(kb.IntelConfig{SessionKey: cfg.SessionKey, SessionKeyPrevious: cfg.SessionKeyPrevious,
-			Notifier: intelNotifier}); err != nil {
-			return nil, err
-		}
-		// The architecture news lives in the knowledge base too (ADR 0042), its texts sealed with the session key.
-		if err := kbSvc.EnableArch(kb.ArchConfig{SessionKey: cfg.SessionKey, SessionKeyPrevious: cfg.SessionKeyPrevious,
-			Notifier: archNotifier}); err != nil {
-			return nil, err
-		}
+	}
+	if err := retireSystemBots(ctx, botAdmin, chatSvc); err != nil {
+		return nil, err
 	}
 	privacySvc, err := newPrivacy(cfg, st, chatSvc, sessions, botAdmin, mediaSvc, kbSvc, logger)
 	if err != nil {
@@ -299,17 +278,6 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 				PhoneKey: cfg.BridgePhoneKey})
 		chatSvc.SetImportedReaders(bridgeEngine)
 	}
-	// The Architecture menu's Telegram channels are joined and left on the owner's account
-	// through the bridge; without it an approved channel waits to be joined (ADR 0042).
-	var archJoiner *archjoin.Joiner
-	var archTelegram chatmcp.ArchTelegram
-	if bridgeEngine != nil {
-		archTelegram = bridgeEngine
-		if kbSvc != nil {
-			archJoiner = archjoin.New(bridgeEngine, kbSvc, logger.With("component", "arch-join"))
-			kbSvc.SetArchJoiner(archJoiner)
-		}
-	}
 	replies, err := replyassist.New(st.Pool(), cfg.TenantID, chatSvc, logger.With("component", "replyassist"))
 	if err != nil {
 		return nil, err
@@ -333,15 +301,10 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if kbMeaning != nil {
 		kbSearches = kbMeaning
 	}
-	// The «Tình báo» bot's AI checks run on the owner's reader machine, which takes them as it asks (ADR 0044).
-	var intelTriage machineapi.IntelTriager
-	if intelBot != nil {
-		intelTriage = intelBot
-	}
 	machines, err := machineapi.New(machineapi.Config{
 		TenantID: cfg.TenantID, TenantDomain: cfg.TenantDomain, Resource: publicOrigin + "/mcp", AdmitNewUser: routes.AdmitSignup,
 		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc, Inbox: chatSvc,
-		KBSearches: kbSearches, IntelTriage: intelTriage,
+		KBSearches: kbSearches,
 	},
 		st, idp, pushSvc, limiter, logger.With("component", "machineapi"))
 	if err != nil {
@@ -365,7 +328,7 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if err != nil {
 		return nil, err
 	}
-	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), kbSvc, archTelegram, replies, logger)
+	mcpHandler, err := newMCP(cfg, st, idp, origins, limiter, rpc.NewInProcess(rpcDeps), kbSvc, replies, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -461,18 +424,6 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 			bridgeEngine.Run(bridgeCtx)
 		})
 	}
-	if archJoiner != nil {
-		// Stops with the bridge it calls.
-		loops = append(loops, func(loopCtx context.Context) {
-			joinCtx, cancel := context.WithCancel(loopCtx)
-			defer cancel()
-			defer context.AfterFunc(ctx, cancel)()
-			archJoiner.Run(joinCtx)
-		})
-	}
-	if intelBot != nil {
-		loops = append(loops, intelBot.Run, intelBot.RunDigests, intelBot.RunTriageSweeper)
-	}
 	if kbSvc != nil {
 		kbLogger := logger.With("component", "kb")
 		loops = append(loops, func(ctx context.Context) { kbSvc.RunHousekeeping(ctx, kbLogger) },
@@ -518,7 +469,7 @@ func newWatcher(cfg config.Config, st *store.Store, chatSvc *chat.Service, hookS
 // CHAT_PUBLIC_URL + /mcp, the audience of the IdP access tokens it takes.
 // kbSvc (nil while KB_ENABLED is off) adds the knowledge base tools.
 func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Origins, limiter ratelimit.Limiter,
-	services *rpc.InProcess, kbSvc *kb.Service, archTelegram chatmcp.ArchTelegram, replies *replyassist.Service, logger *slog.Logger,
+	services *rpc.InProcess, kbSvc *kb.Service, replies *replyassist.Service, logger *slog.Logger,
 ) (*chatmcp.Handler, error) {
 	names, err := brand.Load()
 	if err != nil {
@@ -528,7 +479,7 @@ func newMCP(cfg config.Config, st *store.Store, idp *auth.IdP, origins *auth.Ori
 		Resource: cfg.PublicOrigin() + "/mcp", Issuer: cfg.OIDCIssuer, ResourceName: names.AppName + " MCP",
 		TenantID: cfg.TenantID, IdP: idp, Store: st, Services: services, Limiter: limiter,
 		AllowOrigin: origins.Allowed, SessionKey: cfg.SessionKey, Operators: cfg.OperatorUserIDs,
-		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, KB: kbSvc, ArchTelegram: archTelegram, Profiles: replies,
+		VictoriaMetricsURL: cfg.VictoriaMetricsURL, VictoriaLogsURL: cfg.VictoriaLogsURL, KB: kbSvc, Profiles: replies,
 		Logger: logger.With("component", "mcp"),
 	})
 }
@@ -700,30 +651,24 @@ func newAssistant(ctx context.Context, chatSvc *chat.Service, admin *botadmin.Se
 	return svc, nil
 }
 
-// newIntelBot sets up the «Tình báo» bot of the knowledge base's news. When another account holds its
-// username the app runs without it (logged as an error for the operators); any other failure stops the start.
-func newIntelBot(ctx context.Context, chatSvc *chat.Service, admin *botadmin.Service, updates *botupdates.Service,
-	botAPI *botapi.Service, kbSvc *kb.Service, st *store.Store, origin string, logger *slog.Logger) (*intelbot.Service, error) {
-	names, err := brand.Load()
+// retireSystemBots deletes the system bots whose feature was removed (the
+// «Tình báo» bot of the news, ADR 0051) with their private chats, at every
+// start until none is left. The chats go first, so a failure part-way is
+// resumed by the next start.
+func retireSystemBots(ctx context.Context, admin *botadmin.Service, chatSvc *chat.Service) error {
+	ids, err := admin.LiveRetiredSystemBots(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	svc, err := intelbot.New(intelbot.Config{Chat: chatSvc, Admin: admin, Updates: updates, API: botAPI, KB: kbSvc, Pool: st.Pool(),
-		Names: names, Origin: origin, Logger: logger.With("component", "intelbot")})
-	if err != nil {
-		return nil, err
+	for _, id := range ids {
+		if _, err := chatSvc.DeleteBotChats(ctx, id); err != nil {
+			return fmt.Errorf("api: retire system bot %d: %w", id, err)
+		}
+		if err := admin.DeleteSystemBot(ctx, id); err != nil {
+			return fmt.Errorf("api: retire system bot %d: %w", id, err)
+		}
 	}
-	err = svc.Ensure(ctx)
-	if errors.Is(err, botadmin.ErrSystemUsernameTaken) {
-		logger.Error("intel bot is off: another account holds its username; rename that account and restart",
-			"username", intelbot.Username)
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("api: intel bot: %w", err)
-	}
-	logger.Info("intel bot ready", "bot_id", svc.BotID(), "username", intelbot.Username)
-	return svc, nil
+	return nil
 }
 
 // outboundDeny is what URLs chosen by users and bots (webhooks, link

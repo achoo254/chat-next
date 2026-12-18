@@ -13,8 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// SystemBot describes one of the tenant's system bots (the assistant, the
-// news bot). EnsureSystemBot applies it at every start, so a brand rename
+// SystemBot describes one of the tenant's system bots (the assistant). EnsureSystemBot applies it at every start, so a brand rename
 // or new copy reaches the bot without a migration.
 type SystemBot struct {
 	// Role tells the system bots of a tenant apart (one bot per role), as
@@ -31,10 +30,12 @@ type SystemBot struct {
 const (
 	// RoleAssistant is the tenant's assistant (package assistant).
 	RoleAssistant = "assistant"
-	// RoleIntel is the «Tình báo» bot of the security and architecture news
-	// (package intelbot).
-	RoleIntel = "intel"
 )
+
+// SystemRoles are the roles of the system bots the server runs. A live
+// system bot of any other role was retired with its feature and is deleted
+// at the next start (RetireSystemBots).
+var SystemRoles = []string{RoleAssistant}
 
 // systemRole is the shape of a role: short lowercase words.
 var systemRole = regexp.MustCompile(`^[a-z][a-z_]{1,31}$`)
@@ -153,4 +154,51 @@ func (s *Service) createSystemBot(ctx context.Context, tx pgx.Tx, role, username
 	}
 	s.logger.Info("system bot created", "role", role, "bot_id", id, "username", username)
 	return id, nil
+}
+
+// LiveRetiredSystemBots lists the tenant's live system bots whose role is not
+// in SystemRoles, the oldest first.
+func (s *Service) LiveRetiredSystemBots(ctx context.Context) ([]int64, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT user_id FROM bots WHERE tenant_id = $1 AND is_system AND deleted_at IS NULL AND NOT (system_role = ANY($2::text[]))
+		ORDER BY user_id`, s.tenantID, SystemRoles)
+	if err != nil {
+		return nil, fmt.Errorf("botadmin: retired system bots: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, fmt.Errorf("botadmin: retired system bots: %w", err)
+	}
+	return ids, nil
+}
+
+// DeleteSystemBot deletes a live system bot whose role is not in
+// SystemRoles, as DeleteBot deletes a user's bot: no token, no pending
+// updates or button presses, its username released and its profile hidden;
+// its user row stays. It keeps its role, so nothing makes it again. A bot
+// deleted already, or of a role the server runs, is left as it is.
+func (s *Service) DeleteSystemBot(ctx context.Context, botID int64) error {
+	deleted := false
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var id int64
+		err := tx.QueryRow(ctx, `
+			SELECT user_id FROM bots WHERE user_id = $1 AND tenant_id = $2 AND is_system AND deleted_at IS NULL
+				AND NOT (system_role = ANY($3::text[]))
+			FOR UPDATE`, botID, s.tenantID, SystemRoles).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("botadmin: load retired system bot: %w", err)
+		}
+		deleted = true
+		return s.deleteBot(ctx, tx, id)
+	})
+	if err != nil {
+		return err
+	}
+	if deleted {
+		s.logger.Info("retired system bot deleted", "bot_id", botID)
+	}
+	return nil
 }

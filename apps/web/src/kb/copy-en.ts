@@ -75,7 +75,6 @@ export const enKb: KbCopy = {
 				ai_session: "Written by AI from a Claude Code or Codex session.",
 				work_group: "Written by AI from a work group.",
 				intel_digest: "Summed up by AI from the security news.",
-				arch_digest: "Summed up by AI from the architecture news.",
 			})[origin] ?? "Written by AI.",
 		model: (model: string) => `Model: ${model}`,
 		confidence: (percent: number) => `Confidence: ${percent}%`,

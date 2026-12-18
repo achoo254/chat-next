@@ -196,7 +196,7 @@ export type HanhtrinhAccess = (typeof HANHTRINH_ACCESS_LEVELS)[number];
 
 /**
  * The machine's Hành Trình access: config.json is read as untrusted, so anything but a known level is off.
- * `money` and `intel`, levels of earlier versions, read as `on`: `on` now holds all they held.
+ * `money` and `intel`, levels an older config.json may still hold, read as `on`; only `off` and `on` exist now.
  */
 export function hanhtrinhAccessOf(config: Pick<AgentConfig, "hanhtrinhAccess">): HanhtrinhAccess {
   const level: unknown = config.hanhtrinhAccess;

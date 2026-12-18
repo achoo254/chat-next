@@ -1,8 +1,7 @@
 // `tunelo config hanhtrinh [off|on]`: how far an AI on this machine
 // reaches into the owner's Hành Trình (AgentConfig.hanhtrinhAccess). Off (the
 // default): `tunelo login` does not ask for it and its tools are not served.
-// On: everything: records read and write, income and salary, and the security
-// news the machine hands over to the private Tình báo.
+// On: everything: records read and write, income and salary included.
 //
 // Widening (to on) asks the person at the keyboard, as
 // `mcp-local-writes on` does: only when stdin and stdout are a terminal and
@@ -36,7 +35,7 @@ const RANK: Record<HanhtrinhAccess, number> = { off: 0, on: 1 };
 
 const CONFIRM_QUESTION: Record<HanhtrinhAccess, string> = {
 	off: "",
-	on: 'AI sessions on this machine could then read and change your Hành Trình records, income and salary included, and the machine sends security news to your Tình báo. Type "yes" to turn it on: ',
+	on: 'AI sessions on this machine could then read and change your Hành Trình records, income and salary included. Type "yes" to turn it on: ',
 };
 
 /** The control channel's body for a change. */
@@ -56,7 +55,7 @@ export function applyHanhtrinhAccess(config: ConfigStore, audit: AuditLog, level
 export function describeHanhtrinhAccess(level: HanhtrinhAccess): string[] {
 	const state =
 		level === "on"
-			? "Hành Trình on this machine: on. AI sessions here may read and change your records, income and salary included; security news read here goes to your Tình báo."
+			? "Hành Trình on this machine: on. AI sessions here may read and change your records, income and salary included."
 			: "Hành Trình on this machine: off (default). Its tools are not served here and `tunelo login` does not ask for it.";
 	return [state, "Change it with `tunelo config hanhtrinh off|on` (turning it on asks in a terminal)."];
 }
@@ -120,7 +119,7 @@ export function registerHanhtrinhAccessCommand(config: Command, exits: Exits): v
 	config
 		.command("hanhtrinh [level]", { hidden: true })
 		.description(
-			"how far AI on this machine reaches into Hành Trình: off (default) or on (everything: records, income and salary, and the hand-over of security news to your Tình báo); on asks in a terminal; no level shows it",
+			"how far AI on this machine reaches into Hành Trình: off (default) or on (everything: records, income and salary); on asks in a terminal; no level shows it",
 		)
 		.action(exits((level: string | undefined) => runHanhtrinhAccess(level, defaultHanhtrinhAccessStore(configDir()), processTerminal())));
 }

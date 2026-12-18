@@ -14,16 +14,16 @@ import (
 // What a document's origin says (ADR 0043): a person wrote it, or the
 // owner's machine captured it on its own from one of its sources.
 const (
-	OriginHuman       = "human"
-	OriginAIChat      = "ai_chat"
-	OriginAISession   = "ai_session"
-	OriginWorkGroup   = "work_group"
-	OriginIntelDigest = "intel_digest"
-	OriginArchDigest  = "arch_digest"
+	OriginHuman     = "human"
+	OriginAIChat    = "ai_chat"
+	OriginAISession = "ai_session"
+	OriginWorkGroup = "work_group"
 )
 
 // CaptureOrigins are the origins a capture may name: every one but human.
-var CaptureOrigins = []string{OriginAIChat, OriginAISession, OriginWorkGroup, OriginIntelDigest, OriginArchDigest}
+// Older captures may also say intel_digest (the security news, removed by
+// ADR 0051); nothing captures from it any more.
+var CaptureOrigins = []string{OriginAIChat, OriginAISession, OriginWorkGroup}
 
 // aiInboxPurpose is the purpose of the «AI ghi» collection, where every
 // capture lands until it is sorted; like the memory, it cannot be deleted.
@@ -78,7 +78,7 @@ type Capture struct {
 
 func (in Capture) check() error {
 	if !slices.Contains(CaptureOrigins, in.Origin) {
-		return invalid("origin must be one of ai_chat, ai_session, work_group, intel_digest, arch_digest")
+		return invalid("origin must be one of ai_chat, ai_session, work_group")
 	}
 	if in.OriginRef != "" && !originRefPattern.MatchString(in.OriginRef) {
 		return invalid("origin_ref must be an id: letters, digits and : . _ / - only, at most 200 characters")

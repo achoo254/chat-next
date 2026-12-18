@@ -2,7 +2,12 @@
 // reports it (HeartbeatRequest.work_credentials). The heartbeat asks every
 // minute: it gets the last known answer at once, checked again at most every
 // SIGNED_IN_TTL_MS in the background, as finding out runs claude twice.
-import type { ClaudeAccess } from "./read-only-turn.ts";
+
+/** The machine's claude binary and the account picked for it (its config folder; unset for claude's own sign-in). */
+export interface ClaudeAccess {
+	bin: string;
+	accountDir?: string;
+}
 
 /** How long an answer is kept. */
 export const SIGNED_IN_TTL_MS = 10 * 60_000;

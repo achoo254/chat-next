@@ -66,7 +66,6 @@ import { OpLog } from "./op-log.js";
 import { AppNotGrantedError, RemoteProxy, type RemoteTool, identityAccess } from "./remote-proxy.js";
 import { hideSensitiveHeaders, redact, redactMessage } from "./redact.js";
 import { SessionTickets } from "./session-tickets.js";
-import { CALLS_SPENT, NOT_READ_ONLY, REPLY_SCOPE, ReadOnlyRuns, type ReadOnlyScope, limitResult } from "./read-only-scope.ts";
 import type { ToolMode } from "./session-tool-registry.ts";
 import { WriteApprovals, approvalKey } from "./write-approvals.js";
 import { maskedAsRead, maskedTopicIds, memoryCheckCard, memoryCheckRefusal, memoryCheckSummary, storedTopic, type StoredTopic, unmaskMemoryCheck } from "./kb-memory-card.js";
@@ -111,13 +110,6 @@ function readsPay(group: string, tool: string, args: Record<string, unknown>): b
 	if (tool === "compare_income_years" || tool === "get_plan_progress") return true;
 	return (tool === "get_profile_summary" || tool === "get_assessment_context") && args.include_income === true;
 }
-
-/** The security news in the Knowledge Base, written by strangers: read back only in a session that may only read. */
-function readsIntel(group: string, tool: string): boolean {
-	return group === "kb" && (tool === "intel_list" || tool === "intel_get");
-}
-const INTEL_READ_ONLY_ONLY =
-	"The security news comes from strangers' messages, so it is read only in a chat session whose AI may only read. Open one with read-only access on this machine and ask again.";
 
 /** Not writes, yet asked about on the device in a session holding other people's messages (memoryNeedsApproval). */
 function asksWithOthers(group: string, tool: string, args: Record<string, unknown>): boolean {
@@ -201,8 +193,6 @@ export interface McpHostOptions {
 	memoryOff?: (owner: string) => boolean;
 	/** A session (by the label of its ticket) holding other people's messages (the chat inbox): its kb_remember is asked about on the device. */
 	memoryNeedsApproval?: (owner: string) => boolean;
-	/** A session (by the label of its ticket) whose AI may only read (the access of its chat); false when it is not a chat session. */
-	readsOnly?: (owner: string) => boolean;
 	/** Other people's text came into a session (by the label of its ticket): from now on it is a session holding other people's messages. */
 	markFromOthers?: (owner: string) => void;
 	/** chat_search_sessions of a session (by the label of its ticket): the other sessions' matches; undefined once its thread is gone. */
@@ -246,8 +236,6 @@ export class McpHost {
 	private readonly sessions = new Map<string, Entry>();
 	readonly tickets: SessionTickets;
 	readonly approvals: WriteApprovals;
-	/** The read-only tickets of reply analyses: their call budget. */
-	readonly readOnly = new ReadOnlyRuns();
 	private readonly remote: RemoteProxy;
 	private readonly ops: OpLog;
 	private readonly localWrites: () => boolean;
@@ -294,7 +282,7 @@ export class McpHost {
 	/** Whether a client presenting `ticket` (or none) may run write tools at all. */
 	maySeeWrites(ticket?: string): boolean {
 		const scope = ticket === undefined ? undefined : this.tickets.scope(ticket);
-		if (scope === "advisor-weigh" || scope === "read-only") return false;
+		if (scope === "advisor-weigh") return false;
 		return (ticket !== undefined && this.tickets.owner(ticket) !== undefined) || this.localWrites();
 	}
 
@@ -387,8 +375,7 @@ export class McpHost {
 	private ticketTools(ticket: string): Map<string, ToolTable> {
 		const tables = new Map<string, ToolTable>();
 		const threadId = this.tickets.owner(ticket);
-		// A reply analysis reads only: no browser or Advisor.
-		if (!threadId || this.tickets.scope(ticket) === "read-only") return tables;
+		if (!threadId) return tables;
 		const session = { key: ticket, threadId };
 		const advisor = this.options.advisor?.();
 		// The AI's own CLI in a terminal asks Advisor and nothing else: no browser.
@@ -433,7 +420,6 @@ export class McpHost {
 		if (!entry) return failure(new Error(NO_SESSION));
 		const who = entry.ticket ? this.tickets.owner(entry.ticket) : "local";
 		if (!who) return failure(new Error(TICKET_ENDED));
-		if (entry.ticket && this.tickets.scope(entry.ticket) === "read-only") return this.callReadOnly(entry.ticket, who, groupName, tool, args);
 		// Advisor's own session reads only: none of Chat's, Localman's, the tunnels' or the browser's tools.
 		if (entry.ticket && groupName !== ADVISOR_GROUP && this.advisorThread(who)) {
 			this.log(`mcp ${who}: ${groupName} ${tool} refused (Advisor's session)`);
@@ -490,14 +476,6 @@ export class McpHost {
 									: SEARCH_NOT_APPROVED;
 				return failure(new Error(why));
 			}
-		}
-		// The security news is strangers' text: only a chat session that may only read gets it, and it holds other people's messages from then on.
-		if (readsIntel(group.name, tool)) {
-			if (!entry.ticket || this.options.readsOnly?.(who) !== true) {
-				this.log(`mcp ${who}: ${group.name} ${tool} refused (not a read-only session)`);
-				return failure(new Error(INTEL_READ_ONLY_ONLY));
-			}
-			this.options.markFromOthers?.(who);
 		}
 		// The memory check's card must show the batch as it will be written, or no card is put up.
 		const unshowable = group.name === "kb" && tool === "memory_apply" ? memoryCheckRefusal(args) : undefined;
@@ -625,35 +603,6 @@ export class McpHost {
 		return result;
 	}
 
-	/**
-	 * A ticket for one read-only AI turn (`label` names it in the log): it may
-	 * call only the tools of `scope` (read-only-scope.ts; the reply
-	 * assistant's by default). Released like any ticket.
-	 */
-	issueReadOnly(label: string, scope: ReadOnlyScope = REPLY_SCOPE): string {
-		const ticket = this.tickets.issue(label, "read-only");
-		this.readOnly.start(ticket, scope);
-		return ticket;
-	}
-
-	/**
-	 * A call of a read-only ticket: an allowed read within the run's budget,
-	 * its result cleaned as any session's (secrets hidden, Localman's request
-	 * headers masked) and cut.
-	 */
-	private async callReadOnly(ticket: string, who: string, groupName: string, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
-		if (!this.readOnly.allows(ticket, groupName, tool)) {
-			this.log(`mcp ${who}: ${groupName} ${tool} refused (read-only analysis)`);
-			return failure(new Error(NOT_READ_ONLY));
-		}
-		if (!this.readOnly.take(ticket)) return failure(new Error(CALLS_SPENT));
-		const group = toolGroup(groupName);
-		if (!group || !this.enabled(group.name)) return failure(new Error(`The ${groupName} tools are off on this machine`));
-		const result = limitResult(this.clean(group, tool, await this.remote.call(group, tool, args)));
-		this.log(redactMessage(`mcp ${who}: ${groupName} ${tool} ${result.isError ? "failed" : "ok"}`));
-		return result;
-	}
-
 	/** A browser or Advisor tool: only for a session tunelo opened; its result never holds a secret value (redact). */
 	private async callTicketTool(entry: Entry, who: string, group: string, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
 		if (!TICKET_GROUPS[group]?.includes(tool)) return failure(new Error(`${tool} is not a tool tunelo offers`));
@@ -773,7 +722,6 @@ export class McpHost {
 		const threadId = this.tickets.owner(ticket);
 		if (threadId === undefined) return undefined;
 		if (this.tickets.scope(ticket) === "advisor-weigh") return "weigh";
-		if (this.tickets.scope(ticket) === "read-only") return "readonly";
 		return this.advisorThread(threadId) ? "advisor" : "session";
 	}
 
@@ -799,7 +747,6 @@ export class McpHost {
 	/** Ends a session's ticket and its approvals not spent. */
 	release(ticket: string): void {
 		this.tickets.revoke(ticket);
-		this.readOnly.end(ticket);
 		for (const controller of this.asking.get(ticket) ?? []) controller.abort();
 		this.asking.delete(ticket);
 		for (const files of [this.shownFiles, this.approvedFiles]) {

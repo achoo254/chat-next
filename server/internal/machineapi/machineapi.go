@@ -4,8 +4,8 @@
 // RegisterMachine (authenticated by an IdP access token of the owner, aud
 // the chat's MCP resource, scope machines:write), Heartbeat,
 // NotifyNeedsInput, UnregisterMachine, ListAlertsToTriage,
-// SubmitAlertTriage, PostOpsReport, SetChatInboxLevel, the search by meaning of kb_search.go,
-// ClaimIntelTriage and PostIntelTriage (by the machine secret in
+// SubmitAlertTriage, PostOpsReport, SetChatInboxLevel and the search by
+// meaning of kb_search.go (by the machine secret in
 // "Authorization: Bearer <secret>").
 //
 // It is mounted beside /rpc, not inside it: the agent sends no Origin and
@@ -172,10 +172,6 @@ type Config struct {
 	// and PutKbSearchResult (search by meaning); nil while the knowledge
 	// base is off.
 	KBSearches KBSearches
-	// IntelTriage serves ClaimIntelTriage and PostIntelTriage (the
-	// «Tình báo» bot's AI checks, intel_triage.go); nil while the bot is
-	// off answers them failed_precondition intel_triage_disabled.
-	IntelTriage IntelTriager
 }
 
 // Service is the handler of MachineAgentService.

@@ -69,9 +69,6 @@ import { redact } from "./mcp/redact.ts";
 import { servedGroups } from "./mcp/served-groups.ts";
 import { RemoteBrowser } from "./remote-browser/remote-browser.ts";
 import type { QuotaVia, QuotaWindow } from "./usage/ledger.ts";
-import { INTEL_TRIAGE_SCOPE } from "./mcp/read-only-scope.ts";
-import { IntelTriage } from "./intel-triage/intel-triage-service.ts";
-import { readOnlyRunners } from "./providers/read-only-runners.ts";
 import { OpsReports, opsAccountKey } from "./usage/ops-reports.ts";
 import { UsageScheduler } from "./usage/scheduler.ts";
 import { type UsageHint, UsageNotifier } from "./usage/notify.ts";
@@ -91,25 +88,6 @@ import { chatFence, chatSandboxAvailable } from "./chat-access/chat-fence.ts";
 import { effectiveAccess } from "./chat-access/effective-access.ts";
 import { providerLimits } from "./chat-access/provider-limits.ts";
 import { chatInboxStateBody } from "./chat-inbox/inbox-wire.ts";
-import { IntelItems } from "./chat-intel/intel-items.ts";
-import { IntelPusher } from "./chat-intel/intel-push.ts";
-import { flaggedDirOf } from "./chat-intel/intel-config.ts";
-import { IntelReader } from "./chat-intel/intel-reader.ts";
-import { IntelSourcesClient, machineIdOf } from "./chat-intel/intel-sources.ts";
-import { LegacyIntelStore } from "./chat-intel/intel-store.ts";
-import { Watchlist } from "./chat-intel/intel-watchlist.ts";
-import { fetchArticle, guardedRequest } from "./arch-intel/arch-fetch.ts";
-import { ArchSeenRefs } from "./arch-intel/arch-seen-refs.ts";
-import { ArchCredentialStore } from "./arch-intel/connectors/arch-credentials.ts";
-import { createConnectors } from "./arch-intel/connectors/connector-set.ts";
-import { ArchProfile } from "./arch-intel/arch-profile.ts";
-import { ArchReader } from "./arch-intel/arch-reader.ts";
-import { ArchTranslator } from "./arch-intel/arch-translate.ts";
-import { ArchNotesWriter } from "./arch-intel/arch-notes.ts";
-import { ArchRemote } from "./arch-intel/arch-remote.ts";
-import { ArchJevBudget } from "./arch-intel/arch-score.ts";
-import { ArchMentions, ArchScout } from "./arch-intel/arch-scout.ts";
-import { ArchDecisions } from "./arch-intel/arch-trial.ts";
 import { toolGroup } from "./mcp/groups.ts";
 import { MemorySync } from "./memory-sync/memory-sync-service.ts";
 import { AiKit } from "./ai-kit/ai-kit-round.ts";
@@ -119,11 +97,10 @@ import { SessionDistiller } from "./kb/session-distill-service.ts";
 import { isInside } from "./accounts/paths.ts";
 import { pacedCall } from "./memory-sync/kb-memory-client.ts";
 import { machineNameOf } from "./memory-sync/memory-text.ts";
-import { ANALYSIS_ENV } from "./providers/claude/analysis-runner.ts";
+import { ANALYSIS_ENV } from "./providers/claude/one-shot-writer.ts";
 import { RemoteProxy, identityAccess } from "./mcp/remote-proxy.ts";
 import { QuickWriter, groupOrigin } from "./quick-write/quick-write.ts";
-import type { ClaudeAccess } from "./read-only/read-only-turn.ts";
-import { claudeSignedIn } from "./read-only/claude-signed-in.ts";
+import { type ClaudeAccess, claudeSignedIn } from "./read-only/claude-signed-in.ts";
 import { claudeHomesIn, findClaude } from "./providers/claude/index.ts";
 import { CLAUDE_PROVIDER_ID } from "./providers/claude/accounts/paths.ts";
 import { type MemoryIndex, parseMemoryIndex } from "./core/chat-memory.ts";
@@ -215,13 +192,6 @@ export class Machine {
   private readonly observatorySwitch: ObservatorySwitch;
   /** Chats whose new messages go into their AI session (chat-inbox/chat-inbox.ts). */
   readonly chatInbox: ChatInbox;
-  private readonly intelReader: IntelReader;
-  private readonly intelPusher: IntelPusher;
-  private readonly archReader: ArchReader;
-  private readonly archTranslator: ArchTranslator;
-  private readonly archNotes: ArchNotesWriter;
-  private readonly archScout: ArchScout;
-  private readonly archDecisions: ArchDecisions;
   private readonly memorySync: MemorySync;
   private readonly sessionDistiller: SessionDistiller;
   /** The weekly Knowledge Base curator; `tunelo kb-curate` runs it on demand. */
@@ -239,8 +209,6 @@ export class Machine {
   private readonly quickWriter: QuickWriter | undefined;
   /** Whether a Claude account is signed in, cached for the heartbeat. */
   private readonly signedIn = claudeSignedIn(() => this.claudeAccess());
-  /** The «Tình báo» bot's AI checks of news items this machine reads (intel-triage/). */
-  readonly intelTriage: IntelTriage | undefined;
   /** The inbox's client of Chat's MCP, with the machine's sign-in. */
   private readonly chatRemote: RemoteProxy;
   private announcingProjects: ReturnType<typeof setTimeout> | undefined;
@@ -569,104 +537,6 @@ export class Machine {
       log: this.log,
       listener: this.inboxTriage,
     });
-    // Reads the chats the owner marked as intelligence sources (the list lives in Chat's Knowledge Base) when the owner chose this
-    // machine to, with the machine's own sign-in to Chat and the owner's own Advisor key.
-    const intelItems = new IntelItems(dataDir, this.log);
-    const machineId = () => machineIdOf(this.config.get().machineId);
-    this.intelReader = new IntelReader({
-      dataDir,
-      sources: new IntelSourcesClient((tool, args) => {
-        const kb = toolGroup("kb");
-        return kb ? this.chatRemote.callInternal(kb, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "the Knowledge Base tools are unknown" }] });
-      }, machineId),
-      legacy: new LegacyIntelStore(dataDir, this.log),
-      enabled: () => servedGroups(this.config.get()).includes("kb") && machineId() !== undefined,
-      items: intelItems,
-      watchlist: new Watchlist(dataDir, this.log),
-      callChat: (tool, args) => (chatGroup ? this.chatRemote.call(chatGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "Chat's tools are unknown" }] })),
-      account: () => access.account(),
-      keySet: () => this.advisorKeys.status().keySet,
-      key: () => this.advisorKeys.key(),
-      isSensitive: this.isSensitive,
-      flaggedDir: () => flaggedDirOf(dataDir),
-      log: this.log,
-    });
-    // Hands the kept items to the owner's Tình báo at every level but off, with the sign-in's Hành Trình token.
-    this.intelPusher = new IntelPusher({
-      items: intelItems,
-      enabled: () => servedGroups(this.config.get()).includes("kb"),
-      call: (tool, args) => {
-        const kb = toolGroup("kb");
-        return kb ? this.chatRemote.callInternal(kb, tool, args) : Promise.resolve({ isError: true });
-      },
-      log: this.log,
-    });
-    // Reads the owner's Architecture sources (Chat's Knowledge Base, its own list and chosen machine) beside the security
-    // intelligence, sharing nothing with it; finds new sources once a day and lets the Advisor decide on them.
-    const archRemote = new ArchRemote((tool, args) => {
-      const kb = toolGroup("kb");
-      return kb ? this.chatRemote.callInternal(kb, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "the Knowledge Base tools are unknown" }] });
-    }, machineId);
-    const archBudget = new ArchJevBudget();
-    const archMentions = new ArchMentions();
-    const archProfile = new ArchProfile({
-      folders: () => this.chatAccess.settings().folders,
-      blockedFolders: () => this.chatAccess.settings().blockedFolders,
-      isSensitive: this.isSensitive,
-      log: this.log,
-    });
-    const archEnabled = () => servedGroups(this.config.get()).includes("kb") && machineId() !== undefined;
-    const archInterests = (keywords: readonly string[]) => archProfile.names(keywords);
-    // The open networks (RSS, Hacker News, GitHub releases, Bluesky, Reddit): every request through the SSRF guard;
-    // the Bluesky app password stays on this machine (`tunelo arch-credentials`).
-    const archConnectors = createConnectors(guardedRequest, new ArchCredentialStore(dir));
-    const archSeenRefs = new ArchSeenRefs(dataDir, Date.now, this.log);
-    this.archDecisions = new ArchDecisions({
-      remote: archRemote,
-      keySet: () => this.advisorKeys.status().keySet,
-      key: () => this.advisorKeys.key(),
-      isSensitive: this.isSensitive,
-      budget: archBudget,
-      sampleTitles: async (kind, ref, signal) => {
-        const conn = archConnectors.get(kind);
-        if (conn === undefined || conn.missingCredentials() || conn.limitedUntil() > 0) return [];
-        return (await conn.poll({ ref }, undefined, signal, { sample: true })).posts.map((p) => p.title ?? p.text);
-      },
-      log: this.log,
-    });
-    this.archReader = new ArchReader({
-      remote: archRemote,
-      enabled: archEnabled,
-      account: () => access.account(),
-      callChat: (tool, args) => (chatGroup ? this.chatRemote.call(chatGroup, tool, args) : Promise.resolve({ isError: true, content: [{ type: "text", text: "Chat's tools are unknown" }] })),
-      keySet: () => this.advisorKeys.status().keySet,
-      key: () => this.advisorKeys.key(),
-      isSensitive: this.isSensitive,
-      interests: archInterests,
-      budget: archBudget,
-      fetchArticle: (url, opts) => fetchArticle(url, opts),
-      mentions: archMentions,
-      connectors: archConnectors,
-      dataDir,
-      seenRefs: archSeenRefs,
-      afterLook: (reading) => this.archDecisions.run(reading),
-      log: this.log,
-    });
-    // The Vietnamese of the Architecture news, by the machine's Claude (light tier): no tool, no MCP, no setting.
-    this.archTranslator = new ArchTranslator({
-      remote: archRemote,
-      enabled: archEnabled,
-      ai: async () => {
-        const writer = this.providerById(CLAUDE_PROVIDER_ID)?.writer;
-        if (!writer || !(await this.claudeAccess())) return undefined;
-        const account = this.selectedScope(CLAUDE_PROVIDER_ID);
-        return {
-          ask: (prompt, signal) => writer.write({ prompt, model: CLAUDE_TIER_MODEL.light, timeoutMs: 2 * 60_000, env: ANALYSIS_ENV, ...(account ? { account } : {}), signal }),
-        };
-      },
-      fetchArticle: (url, opts) => fetchArticle(url, opts),
-      log: this.log,
-    });
     // The machine's Claude as the account picked here, with no tool, no MCP, no setting and no auto memory.
     const claudeAsk = async (model: string, timeoutMs: number) => {
       const writer = this.providerById(CLAUDE_PROVIDER_ID)?.writer;
@@ -683,37 +553,6 @@ export class Machine {
         note,
         current,
       );
-    // The weekly digest and pattern notes, by the machine's Claude (standard tier, for a longer synthesis): no tool, no
-    // MCP, no setting; kept as the owner's notes in Knowledge › «Kiến trúc».
-    this.archNotes = new ArchNotesWriter({
-      classify: (note) => classifyKb(note),
-      dataDir,
-      remote: archRemote,
-      enabled: archEnabled,
-      ai: async () => {
-        const writer = this.providerById(CLAUDE_PROVIDER_ID)?.writer;
-        if (!writer || !(await this.claudeAccess())) return undefined;
-        const account = this.selectedScope(CLAUDE_PROVIDER_ID);
-        return {
-          ask: (prompt, signal) => writer.write({ prompt, model: CLAUDE_TIER_MODEL.standard, timeoutMs: 10 * 60_000, env: ANALYSIS_ENV, ...(account ? { account } : {}), signal }),
-        };
-      },
-      log: this.log,
-    });
-    this.archScout = new ArchScout({
-      dataDir,
-      remote: archRemote,
-      enabled: archEnabled,
-      account: () => access.account(),
-      keySet: () => this.advisorKeys.status().keySet,
-      key: () => this.advisorKeys.key(),
-      isSensitive: this.isSensitive,
-      interests: archInterests,
-      budget: archBudget,
-      mentions: archMentions,
-      open: { seenRefs: archSeenRefs, connectors: archConnectors, http: guardedRequest },
-      log: this.log,
-    });
     // Keeps the memory of the machine's AI tools in step with the Knowledge Base, with the machine's own sign-in to Chat.
     const kbGroup = toolGroup("kb");
     // The machine's own calls of the Knowledge Base for the memory sync, the distiller and the curator: its internal tools, and the reads
@@ -817,24 +656,6 @@ export class Machine {
           },
           { log: this.log },
         )
-      : undefined;
-    this.intelTriage = mcp
-      ? new IntelTriage({
-          runners: () => readOnlyRunners(this.providers, { claude: () => this.claudeAccess() }),
-          issueTicket: (label) => {
-            const ticket = mcp.issueReadOnly(label, INTEL_TRIAGE_SCOPE);
-            return { ticket, mcpUrl: mcp.httpUrl, calls: () => mcp.readOnly.calls(ticket), release: () => mcp.release(ticket) };
-          },
-          // The same names the architecture reader weighs news with: manifests of the allowed folders only.
-          dependencyNames: () => archProfile.names([]),
-          // The folders the owner lets AI use, read under a read-only chat session's guard (providers/claude/files-turn.ts).
-          files: () => {
-            const settings = this.chatAccess.settings();
-            return { dirs: settings.folders, blocked: settings.blockedFolders, isSensitive: this.isSensitive };
-          },
-          dataDir,
-          log: this.log,
-        })
       : undefined;
     this.chatAccess.onChange(() => {
       void this.core.applyChatAccess().catch((err: unknown) => this.log(`chat access: ${(err as Error).message}`));
@@ -999,12 +820,6 @@ export class Machine {
     this.key = await machineKey(this.config.dir);
     this.core.start();
     this.chatInbox.start();
-    this.intelReader.start();
-    this.intelPusher.start();
-    this.archReader.start();
-    this.archTranslator.start();
-    this.archNotes.start();
-    this.archScout.start();
     this.memorySync.start();
     this.sessionDistiller.start();
     this.kbCurator.start();
@@ -1059,7 +874,6 @@ export class Machine {
     for (const s of this.core.sessionIds()) this.usage.launched.add(s.provider, s.sessionId);
     this.usage.start();
     this.opsReports.start();
-    this.intelTriage?.start();
     // Never rejects: a part of Observatory that cannot start stays off and its status says why.
     await this.observatory.start();
     this.log(`tunelo ${AGENT_VERSION} listening on ws://127.0.0.1:${actual}`);
@@ -1084,13 +898,6 @@ export class Machine {
     this.inboxTriage.stop();
     this.chatInbox.stop();
     this.sessionMessages.stop();
-    this.intelReader.stop();
-    this.intelPusher.stop();
-    this.archReader.stop();
-    this.archTranslator.stop();
-    this.archNotes.stop();
-    this.archScout.stop();
-    this.archDecisions.stop();
     await this.memorySync.stop();
     this.sessionDistiller.stop();
     this.kbCurator.stop();
@@ -1112,7 +919,6 @@ export class Machine {
     this.server?.closeAllConnections?.();
     await new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.opsReports.stop();
-    this.intelTriage?.stop();
     await this.usage.stop();
     for (const p of this.providers) await p.accounts?.stop?.();
     clearTimeout(this.announcingProjects);
@@ -1494,7 +1300,7 @@ export class Machine {
     return this.signedIn();
   }
 
-  /** Claude and its account picked on the machine, for a read-only AI turn; undefined when it is not installed or nobody is signed in. */
+  /** Claude and its account picked on the machine, for the service's own background writing; undefined when it is not installed or nobody is signed in. */
   private async claudeAccess(): Promise<ClaudeAccess | undefined> {
     const provider = this.providerById(CLAUDE_PROVIDER_ID);
     if (!provider) return undefined;

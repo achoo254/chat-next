@@ -90,8 +90,6 @@ var kbErrorCodes = []struct {
 	{kb.ErrKitChanged, connect.CodeAborted, "kb_kit_changed"},
 	{kb.ErrKitNotPending, connect.CodeFailedPrecondition, "kb_kit_not_pending"},
 	{kb.ErrKitNotPublisher, connect.CodeFailedPrecondition, "kb_kit_not_publisher"},
-	{kb.ErrIntelNotReader, connect.CodeFailedPrecondition, "kb_intel_not_reader"},
-	{kb.ErrArchNotReader, connect.CodeFailedPrecondition, "kb_arch_not_reader"},
 }
 
 // KBError is kbError for the MCP tools, which answer the same code words.
