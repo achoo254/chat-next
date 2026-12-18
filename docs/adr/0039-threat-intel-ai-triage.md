@@ -1,6 +1,6 @@
 # ADR 0039: AI đọc tin an ninh để đề xuất (tình báo)
 
-Trạng thái: **đã chấp nhận** (05/12/2026). Mở rộng [ADR 0037](./0037-threat-intel-reader.md), dựa trên [ADR 0038](./0038-chat-assistant-access.md)
+Trạng thái: **bị thay thế bởi [ADR 0051](./0051-remove-news-collection.md)** (18/12/2026: thu thập tin đã gỡ hẳn). Đã chấp nhận (05/12/2026). Mở rộng [ADR 0037](./0037-threat-intel-reader.md), dựa trên [ADR 0038](./0038-chat-assistant-access.md)
 (mức truy cập của phiên chat) và [ADR 0028](./0028-ai-in-conversation.md). Phần lưu tin nằm ở Hành Trình (`hanhtrinh-next`, `docs/intel.md`). Thay một phần bởi [ADR 0044](./0044-intel-bot-and-lean-knowledge.md) (07/12/2026): xem tin qua bot «Tình báo», Knowledge bỏ Nguồn dữ liệu và Bộ sưu tập.
 
 ## Bối cảnh

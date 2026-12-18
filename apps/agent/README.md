@@ -87,8 +87,7 @@ Lệnh ẩn khỏi help nhưng vẫn chạy:
 
 - Của dịch vụ: `start`, `stop` (bật, tắt bản chạy nền; nó tự chạy lúc đăng nhập máy), `run` (chạy trong terminal để gỡ lỗi; từ chối
   khi đã có bản chạy nền), `mcp` (server MCP stdio, xem ADR 0013), `mac-folder-access` (3.17.0, thay `disk-access`).
-- Chỉ người ngồi trước máy được đổi, cố ý không có trên web để AI không tự bật: `arch-credentials` (app password Bluesky của bộ
-  đọc Kiến trúc, mục «Đọc tin Kiến trúc»), `trust [thư mục]` / `untrust` / `trusted` (thư mục
+- Chỉ người ngồi trước máy được đổi, cố ý không có trên web để AI không tự bật: `trust [thư mục]` / `untrust` / `trusted` (thư mục
   được nạp cấu hình `.claude` của dự án; thư mục thường cũng bật được từ web, có ghi nhật ký), `config local-forward
   [on|off|block|unblock] [cổng…]` (cho Localman gửi request tới `localhost` của máy, mặc định bật), `config mcp-local-writes
   [on|off]` (cho client MCP ngoài phiên của tunelo dùng tool ghi, mặc định tắt; `on` chỉ chạy trong terminal thật và hỏi xác nhận
@@ -482,40 +481,11 @@ hoá), `kb_kit_get` ghi bản vào thư mục mới hoặc rỗng và chỉ tr�
 phiên, thư mục trusted/pinned của máy, `~/.claude/skills` hoặc `<dữ liệu tunelo>/ai-kit/` (không phải đường dẫn nhạy cảm, không bao
 giờ trong `ENV production`), ngoài đó thì từ chối.
 
-## Đọc tin an ninh từ các nhóm (máy kéo tin, 3.83.0)
+## Đọc tin tự động: đã gỡ
 
-Danh sách nhóm nguồn tình báo và vị trí đã đọc của từng nhóm nằm trong Knowledge của Chat, một danh sách cho tài khoản
-([ADR 0041](../../docs/adr/0041-intel-sources-on-server.md)); chủ bật nhóm và chọn «Máy kéo tin» ở Knowledge › Nguồn dữ liệu. Mỗi
-phút máy hỏi `kb_intel_sources_read` bằng mã máy của nó (`machineId` trong `config.json`); chỉ máy được chọn mới đọc, và chỉ khi có
-khoá Cố vấn (không có thì báo mọi nguồn `no_ai`, không đọc). Máy đọc tin mới của từng nhóm, chấm điểm bằng Jev (tối đa 6 câu một
-phút), gửi tin giữ lại bằng `kb_intel_add_items` (mã tin là băm của bộ CVE hoặc các từ, nên hai máy đẩy cùng tin thì cập nhật
-một dòng), và báo vị trí, trạng thái của từng nguồn bằng `kb_intel_sources_report` ngay khi đọc xong nguồn đó; báo không gửi được
-thì chờ trong `<dữ liệu tunelo>/chat-intel-pending.json` và đi đầu lượt sau. Máy khác bị từ chối `kb_intel_not_reader` và dừng. Cả ba công cụ là công cụ nội bộ, phiên chat
-không thấy. Cần nhóm `kb` được phục vụ (`tunelo config kb`) và máy đã đăng ký với Chat.
-
-Máy từng giữ danh sách riêng (`<dữ liệu tunelo>/chat-intel.json`, 3.74 đến 3.82) đẩy nó lên một lần bằng `kb_intel_sources_import`
-khi danh sách của tài khoản chưa từng được quản lý trên máy chủ (nếu chưa chọn máy kéo mà máy có khoá thì máy thành máy kéo), rồi đổi tên file thành
-`chat-intel.json.migrated`. Khung `ChatIntel*` của kết nối thiết bị trả `UNSUPPORTED_REQUEST`. Thư mục tin nghi rò rỉ vẫn đặt bằng
-`chat-intel-config.json`.
-
-## Đọc tin Kiến trúc từ Telegram và mạng mở
-
-Máy được chủ chọn đọc nguồn Kiến trúc (kênh Telegram, RSS/Atom, Hacker News, GitHub releases, Bluesky, Reddit), chấm bằng Jev rồi
-gửi tin giữ lại lên Knowledge; chi tiết ở [ADR 0042](../../docs/adr/0042-architecture-menu.md). Bluesky cần app password của chủ,
-chỉ nằm trên máy (niêm bằng kho khoá, `arch-credentials.json`):
-
-```sh
-tunelo arch-credentials set bluesky      # trong terminal: hỏi handle, rồi app password (không hiện)
-printf '%s\n%s\n' "$HANDLE" "$APP_PASSWORD" | tunelo arch-credentials set bluesky   # qua ssh/pipe: dòng 1 handle, dòng 2 app password
-tunelo arch-credentials status
-tunelo arch-credentials clear bluesky
-```
-
-Giá trị không bao giờ nhận qua tham số dòng lệnh và không được in ra; dịch vụ đọc lại file trước mỗi lượt nên không cần khởi động lại.
-Khi dịch vụ tunelo đang chạy, lệnh gửi `set`/`clear`/`status` qua kênh điều khiển cục bộ (`GET /arch-credentials`,
-`POST /arch-credentials/set|clear`) và dịch vụ niêm, ghi, đọc trạng thái trong cùng file: dịch vụ chạy trong phiên của người dùng
-nên luôn mở được kho khoá, còn lệnh gõ qua ssh trên macOS thì không mở được login Keychain. Dịch vụ chỉ trả thông báo cố định và
-đã/chưa đặt, không bao giờ trả giá trị. Không có dịch vụ thì lệnh tự niêm như trước.
+Từ ngày 18/12/2026 tunelo không còn đọc tin tự động (tin an ninh từ các nhóm, tin Kiến trúc từ Telegram và mạng mở), không còn
+chấm tin bằng AI cho Chat, và các lệnh, công cụ MCP đi kèm cũng đã bỏ. Khung yêu cầu cũ của web về nguồn tin nhận
+`UNSUPPORTED_REQUEST`. File dữ liệu cũ của các phần này trên máy không bị tự xoá.
 
 ## Dự án (2.0.7)
 

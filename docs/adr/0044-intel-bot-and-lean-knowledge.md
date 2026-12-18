@@ -1,6 +1,6 @@
 # ADR 0044: Bot «Tình báo» thay màn hình tin; Knowledge bỏ Nguồn dữ liệu và Bộ sưu tập
 
-Trạng thái: **đã chấp nhận** (07/12/2026, quyết định của chủ sở hữu). Phần «Kinh doanh chỉ còn nguồn nhóm chat» bị thay bởi [ADR 0049](./0049-remove-metric-boards.md) (module đã gỡ). Thay một phần [ADR 0037](./0037-threat-intel-reader.md),
+Trạng thái: **đã chấp nhận** (07/12/2026, quyết định của chủ sở hữu). Phần «Kinh doanh chỉ còn nguồn nhóm chat» bị thay bởi [ADR 0049](./0049-remove-metric-boards.md) (module đã gỡ). Phần bot «Tình báo» và tin (bot hệ thống theo vai vẫn giữ) bị thay bởi [ADR 0051](./0051-remove-news-collection.md) (18/12/2026: đã gỡ hẳn). Thay một phần [ADR 0037](./0037-threat-intel-reader.md),
 [ADR 0039](./0039-threat-intel-ai-triage.md), [ADR 0040](./0040-memory-sync-and-data-hub.md), [ADR 0041](./0041-intel-sources-on-server.md),
 [ADR 0042](./0042-architecture-menu.md) và [ADR 0043](./0043-kb-ai-knowledge-store.md). Plan: `plans/dattqh/261207-0822-chat-trim-intel-bot/`
 của workspace `hoandat-app`. Các phần sau của ADR này áp dụng theo từng phase của plan; mục «Đã làm» ghi phần đã lên prod.
