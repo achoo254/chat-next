@@ -584,6 +584,8 @@ export const enMachines: MachinesCopy = {
 			elsewhere: "Open outside the app",
 			lastActive: (time) => `active ${time} ago`,
 			tokens: (n) => `↓ ${n} tokens`,
+			background: (n) => `Running in the background · ${n} ${n === 1 ? "task" : "tasks"}`,
+			backgroundObserve: "View in Observe",
 		},
 		failed: "failed",
 		truncated: "Shortened",

@@ -581,6 +581,8 @@ export const zhCNMachines: MachinesCopy = {
 			elsewhere: "在应用外打开",
 			lastActive: (time) => `${time}前有活动`,
 			tokens: (n) => `↓ ${n} tokens`,
+			background: (n) => `后台运行中 · ${n} 项`,
+			backgroundObserve: "在观察中查看",
 		},
 		failed: "失败",
 		truncated: "已截短",

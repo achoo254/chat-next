@@ -610,6 +610,9 @@ export const viMachines = {
 			elsewhere: "Đang mở ngoài app",
 			lastActive: (time: string) => `hoạt động ${time} trước`,
 			tokens: (n: string) => `↓ ${n} token`,
+			/** The turn is over; shells or subagents it started still run. */
+			background: (n: number) => `Đang chạy nền · ${n} việc`,
+			backgroundObserve: "Xem trong Quan sát",
 		},
 		failed: "lỗi",
 		truncated: "Đã rút gọn",

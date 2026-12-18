@@ -623,6 +623,7 @@ p.mx-group-note { margin: 0 var(--space-2) var(--space-2) calc(var(--space-2) + 
 .mx-done-line .mono { min-width: 0; overflow-wrap: anywhere; }
 .mx-typing { display: flex; align-items: center; gap: 4px; padding: var(--space-2) 0; }
 .mx-typing-time { margin-inline-start: var(--space-2); color: var(--c-text-muted); font-size: var(--text-sm, 0.875rem); font-variant-numeric: tabular-nums; }
+.mx-typing-link { margin-inline-start: var(--space-2); font-size: var(--text-sm, 0.875rem); color: var(--c-primary); }
 .mx-typing i { width: 6px; height: 6px; border-radius: var(--radius-full); background: var(--c-text-muted); animation: mx-dot 1.2s infinite ease-in-out; }
 .mx-typing i:nth-child(2) { animation-delay: 0.15s; }
 .mx-typing i:nth-child(3) { animation-delay: 0.3s; }

@@ -470,6 +470,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 							onUseText={onUseText}
 							embedded={embed !== undefined}
 							followKey={embed?.followKey}
+							observeHref={embed === undefined && modes.includes("observe") ? aiPaths.sessionObserve(machine, threadId) : undefined}
 						/>
 						</ForwardContext>
 						</UseTextContext>
@@ -770,6 +771,8 @@ interface TranscriptProps {
 	embedded?: boolean | undefined;
 	/** A change takes the messages to their end and follows it. */
 	followKey?: number | undefined;
+	/** The session's Observe, linked from the line of its background tasks; none where it is not offered. */
+	observeHref?: string | undefined;
 }
 
 /**
@@ -813,7 +816,7 @@ const EARLIER_PX = 600;
 /** The messages of the session, then the activity line while a turn runs (its clock ticks there, not here). */
 const NO_COMMANDS: readonly SlashCommand[] = [];
 
-export function Transcript({ blocks, previous = null, state, running, startedAt, waiting, fetchFull, link, threadId, thread, live, older = false, loadOlder, breakId, onSend, sendLocked = false, commands = NO_COMMANDS, onUseText, embedded = false, followKey = 0 }: TranscriptProps) {
+export function Transcript({ blocks, previous = null, state, running, startedAt, waiting, fetchFull, link, threadId, thread, live, older = false, loadOlder, breakId, onSend, sendLocked = false, commands = NO_COMMANDS, onUseText, embedded = false, followKey = 0, observeHref }: TranscriptProps) {
 	const t = useMachinesCopy();
 	const drafted = draftedTexts(blocks);
 	const scroller = useRef<HTMLDivElement>(null);
@@ -1014,6 +1017,7 @@ export function Transcript({ blocks, previous = null, state, running, startedAt,
 					waiting={waiting}
 					streaming={last?.kind === "text" && last.partial}
 					ai={aiName(state.info, thread?.provider ?? "")}
+					observeHref={observeHref}
 				/>
 			</div>
 			{seenAt !== null && (

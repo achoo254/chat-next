@@ -165,6 +165,22 @@ describe("the activity line", () => {
 		expect(screen.queryByRole("status")).toBeNull();
 	});
 
+	it("keeps a quiet line, with a link to Observe, while background tasks of an ended turn still run", () => {
+		const { unmount } = line({ source: manualSource(), running: false, startedAt: null, thread: summary({ backgroundTasks: 2 }), observeHref: "/ai/m1/s/t1/observe" });
+		const status = screen.getByRole("status");
+		expect(status.dataset.activity).toBe("background");
+		expect(status.textContent).toBe("Đang chạy nền · 2 việcXem trong Quan sát");
+		expect(screen.getByRole("link", { name: "Xem trong Quan sát" }).getAttribute("href")).toBe("/ai/m1/s/t1/observe");
+		unmount();
+		// No link where Observe is not offered; a running turn shows its own line instead.
+		const { unmount: gone } = line({ source: manualSource(), running: false, startedAt: null, thread: summary({ backgroundTasks: 1 }) });
+		expect(screen.getByRole("status").textContent).toBe("Đang chạy nền · 1 việc");
+		expect(screen.queryByRole("link")).toBeNull();
+		gone();
+		line({ source: manualSource(), live: false, startedAt: NOW - 4_000, thread: summary({ state: ThreadState.RUNNING, backgroundTasks: 1 }) });
+		expect(screen.getByRole("status").dataset.activity).toBe("plain");
+	});
+
 	it("shows nothing when nothing runs here or elsewhere", () => {
 		line({ source: manualSource(), running: false, thread: summary() });
 		expect(screen.queryByRole("status")).toBeNull();
