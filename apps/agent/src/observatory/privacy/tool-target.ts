@@ -16,7 +16,8 @@ export type ToolTarget = {
 
 const FILE_TOOLS = new Set(["Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "NotebookRead"]);
 const SEARCH_TOOLS = new Set(["Glob", "Grep", "LS"]);
-const SHELL_TOOLS = new Set(["Bash", "PowerShell", "BashOutput"]);
+/** Tools that run a shell command: labelled by its program. A Monitor watches what its command prints. */
+const SHELL_TOOLS = new Set(["Bash", "PowerShell", "BashOutput", "Monitor"]);
 const SUBAGENT_TOOLS = new Set(["Agent", "Task"]);
 
 const record = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});

@@ -1,6 +1,7 @@
 // The session's background tasks (pure): every shell call Claude Code moved
-// to the background (started with `run_in_background`, or past its timeout:
-// station flag `background`), with how it ended. Its end is the machine's
+// to the background (started with `run_in_background`, or past its timeout)
+// and every Monitor watch (station flag `background`), with how it ended.
+// A Monitor's stream that ended tells no exit code: it reads as done. Its end is the machine's
 // `shell_finished` for that call (Claude Code's notice that the shell ended,
 // docs/observatory-wire.md section 3): `label` its status (`completed`,
 // `failed`, `killed`, `stopped`…), `number` its exit code, `flag` true for exit code 0,
@@ -36,8 +37,9 @@ const NOT_RUN = new Set(["permission_denied", "hook_block"]);
 /** The statuses Claude Code gives a shell that did not run to its end: killed, or stopped (TaskStop, a timeout, the session closing). */
 const STOPPED = new Set(["killed", "stopped"]);
 
-function endStatus(e: Extract<LiveMapEvent, { kind: "lifecycle" }>): BackgroundStatus {
+function endStatus(e: Extract<LiveMapEvent, { kind: "lifecycle" }>, toolName: string): BackgroundStatus {
 	if (STOPPED.has(e.label)) return "stopped";
+	if (e.flag === undefined && toolName === "Monitor" && e.label === "completed") return "ok";
 	return e.flag === undefined ? "unknown" : e.flag ? "ok" : "err";
 }
 
@@ -68,7 +70,7 @@ export function backgroundTasksOf(log: readonly LiveMapEvent[], now?: number): B
 			target: e.target,
 			agentId: e.agentId,
 			startedAt: e.at,
-			status: end !== undefined ? endStatus(end) : stale ? "unknown" : "run",
+			status: end !== undefined ? endStatus(end, e.toolName) : stale ? "unknown" : "run",
 			endedAt: end?.at ?? null,
 			exitCode: end?.number ?? null,
 		});

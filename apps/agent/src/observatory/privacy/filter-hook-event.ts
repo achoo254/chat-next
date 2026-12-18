@@ -77,12 +77,16 @@ function toolInputFields(toolName: string, toolInput: unknown, path: PathContext
 const SHELL_TOOLS = new Set(["Bash", "PowerShell"]);
 
 /**
- * A shell call Claude Code moved to the background (started with
- * `run_in_background`, or past its timeout): its response names the
- * background task. The call returned; its shell still runs.
+ * The background task a call left running, an id only: a shell Claude Code
+ * moved to the background (started with `run_in_background`, or past its
+ * timeout), whose response names it `backgroundTaskId`, or a Monitor's
+ * watch, whose response names it `taskId`. The call returned; its task
+ * still runs. Undefined for any other call.
  */
-function movedToBackground(toolName: string, response: unknown): boolean {
-  return SHELL_TOOLS.has(toolName) && typeof record(response).backgroundTaskId === "string";
+function backgroundTaskOf(toolName: string, response: unknown): string | undefined {
+  const r = record(response);
+  if (SHELL_TOOLS.has(toolName)) return typeof r.backgroundTaskId === "string" ? idValue(r.backgroundTaskId) : undefined;
+  return toolName === "Monitor" && typeof r.taskId === "string" ? idValue(r.taskId) : undefined;
 }
 
 /** Tools that stop a background task, and the input field naming it (TaskStop: `task_id`; the older KillShell: `shell_id`). */
@@ -97,16 +101,23 @@ function stoppedTaskId(toolName: string, toolInput: unknown): string | undefined
 /** Claude Code's notice that a background task ended, sent as a prompt; the prompt is read this far for it. */
 const TASK_NOTICE_CHARS = 4096;
 
+/** The notice of a Monitor whose watch ran out: an event naming only its task, no call and no status. */
+const MONITOR_EXPIRED = "[Monitor expired after ";
+
 /**
  * What the notice of an ended background task tells without content: the
  * call that started it, its status (`completed`, `failed`, `killed`) and the
- * exit code its summary names. Nothing for any other prompt.
+ * exit code its summary names; for a Monitor that expired, only its task.
+ * Nothing for any other prompt.
  */
 function taskNoticeFields(prompt: string): Record<string, HookFieldValue> {
   const head = prompt.slice(0, TASK_NOTICE_CHARS);
   if (!head.trimStart().startsWith("<task-notification>")) return {};
   const id = idValue(/<tool-use-id>([^<]*)<\/tool-use-id>/.exec(head)?.[1]);
-  if (!id) return {};
+  if (!id) {
+    const task = head.includes(MONITOR_EXPIRED) ? idValue(/<task-id>([^<]*)<\/task-id>/.exec(head)?.[1]) : undefined;
+    return task ? { expired_task_id: task } : {};
+  }
   const f: Record<string, HookFieldValue> = { task_tool_use_id: id };
   const status = /<status>([a-z_]{1,32})<\/status>/.exec(head)?.[1];
   if (status) f.task_status = status;
@@ -190,11 +201,11 @@ export function filterHookEvent(event: string, payload: unknown, ctx: HookFilter
   if (event === "PostToolUse" && input.tool_response !== undefined) {
     f.output_bytes = approxJsonBytes(input.tool_response);
     Object.assign(f, gitFields(input.tool_response, known, ctx.home));
-    if (typeof input.tool_name === "string" && movedToBackground(input.tool_name, input.tool_response)) {
+    const task = typeof input.tool_name === "string" ? backgroundTaskOf(input.tool_name, input.tool_response) : undefined;
+    if (task) {
       f.station_flags = (typeof f.station_flags === "number" ? f.station_flags : 0) | StationFlag.background;
-      // Its task id: a stop call names the task by it, not by this call (ingest-joins.ts pairs them).
-      const task = idValue(record(input.tool_response).backgroundTaskId);
-      if (task) f.background_task_id = task;
+      // Its task id: a stop call (or a Monitor's expiry) names the task by it, not by this call (ingest-joins.ts pairs them).
+      f.background_task_id = task;
     }
     const stopped = typeof input.tool_name === "string" ? stoppedTaskId(input.tool_name, input.tool_input) : undefined;
     if (stopped) f.stopped_task_id = stopped;

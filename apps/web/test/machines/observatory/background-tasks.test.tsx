@@ -47,6 +47,16 @@ describe("the background tasks of a session", () => {
 		expect(tasks.find((t) => t.target === "pnpm")).toMatchObject({ startedAt: T0 + 100, endedAt: T0 + 9_000, eventId: "tool:a" });
 	});
 
+	it("lists a Monitor watch too: its stream's end, which tells no exit code, reads done; its expiry reads stopped", () => {
+		const watch = (use: string, ms: number) => tool(use, ms, { toolName: "Monitor", station: "SANDBOX", target: "gh", stationFlags: 64, success: true, durationMs: 5 });
+		const log = [watch("m1", 100), watch("m2", 200), watch("m3", 300), ended("m1", 9_000), ended("m2", 9_100, { flag: false, label: "stopped" })];
+		expect(backgroundTasksOf(log, T0 + 10_000).map((t) => [t.eventId, t.status])).toEqual([
+			["tool:m3", "run"],
+			["tool:m2", "stopped"],
+			["tool:m1", "ok"],
+		]);
+	});
+
 	it("leaves out a call that failed or never ran, and reads one with no end after STALE_MS as unknown", () => {
 		const log = [shell("x", 0, "a", { success: false }), shell("y", 10, "b"), lifecycle("permission_denied", "deny", 20, { toolUseId: "y" }), shell("z", 30, "c")];
 		expect(backgroundTasksOf(log, T0 + 1_000).map((t) => t.target)).toEqual(["c"]);

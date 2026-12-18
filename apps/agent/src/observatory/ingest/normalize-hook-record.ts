@@ -152,6 +152,9 @@ export function normalizeHookRecord(record: FilteredHookRecord, origin: RecordOr
         const flag = code !== undefined ? status !== "failed" && status !== "killed" && code === 0 : status === "failed" || status === "killed" ? false : undefined;
         push(sessionEventOp("shell_finished", { sessionId, at, toolUseId: ended, label: status, number: code, flag }, [ended]));
       }
+      // A Monitor that ran out ends like a stopped task: its notice names the task, not the call that started it.
+      const expired = r.text("expired_task_id");
+      if (expired) out.taskStopped = { sessionId, taskId: expired, at };
       break;
     }
     case "PreToolUse": {

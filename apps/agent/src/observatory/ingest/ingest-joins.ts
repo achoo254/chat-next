@@ -16,8 +16,9 @@
 //   Claude Code sends no notice for it, and the stop call names the task by
 //   its id, not by the call that started it, so each shell moved to the
 //   background is remembered by its task id and the stop is written as that
-//   call's `shell_finished` (status `stopped`, not passed). A stop after a
-//   restart, of a task started before it, writes nothing;
+//   call's `shell_finished` (status `stopped`, not passed). A Monitor whose
+//   watch ran out ends the same way: its notice names only the task. A stop
+//   after a restart, of a task started before it, writes nothing;
 // - a tool call's measures (duration, sizes): OpenTelemetry's are exact, the
 //   hooks' sizes estimates, so once OpenTelemetry measured a call the hooks'
 //   values for it are left out, whichever source came first;

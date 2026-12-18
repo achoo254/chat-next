@@ -135,6 +135,10 @@ cache_write_tokens=9, cost_usd_estimate=10, has_cost=11, git_ops=12, session_eve
   (`task_id`/`shell_id`, trường dẫn xuất `stopped_task_id`), ghép hai cái rồi ghi `shell_finished` của lời gọi chạy nền với `label` `stopped`, `flag` `false`,
   không có `number`. Việc ghép chỉ nằm trong bộ nhớ: agent khởi động lại giữa lúc chạy nền và lúc dừng thì không ghi được. Đường ống Git · CI/CD hiện bước của lời gọi chạy nền là "chạy nền" (không ✓) tới khi có
   `shell_finished` của nó, quá 45 phút không có thì "không rõ".
+  Lời gọi `Monitor` cũng mang cờ `background` (id tác vụ ở `tool_response.taskId`, cũng ghi vào `background_task_id`). Khi nguồn theo dõi kết thúc, Claude Code
+  gửi thông báo có `tool-use-id` và `status` `completed`, không có mã thoát; thiết bị đọc đó là "xong". Khi hết hạn, thông báo chỉ là một sự kiện nêu
+  `task-id` («Monitor expired after…», không có `tool-use-id` hay `status`): bộ lọc giữ id đó ở trường dẫn xuất `expired_task_id`, agent ghép như lời gọi
+  dừng và ghi `shell_finished` với `label` `stopped`.
 - Một dòng được ghi lại y hệt (đọc lại spool, nguồn thứ hai) không gửi sự kiện mới. Agent nhớ bản gửi cuối của 2 000 dòng gần nhất mỗi phiên; dòng cũ hơn ghi lại
   thì gửi lại cùng `id`, vô hại.
 

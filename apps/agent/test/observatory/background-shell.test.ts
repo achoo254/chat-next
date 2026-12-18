@@ -74,6 +74,49 @@ describe("a shell call moved to the background", () => {
       store.close();
     }
   });
+  it("counts a Monitor's watch as a background task, ended by its stream's notice or, stopped, by its expiry notice", async () => {
+    const store = await ObservatoryStore.open({ path: join(obsTempDir("background-monitor"), "observatory.db") });
+    try {
+      const ops: WriteOp[] = [];
+      const ingest = new ObservatoryIngest({ push: (op) => ops.push(op), home: "/home/nobody", log: () => undefined });
+      const watch = (id: string, task: string, at: number): FilteredRecord =>
+        filtered("PostToolUse", { prompt_id: "p1", tool_name: "Monitor", tool_use_id: id, tool_input: { command: "gh run watch 42", description: "CI" }, tool_response: { taskId: task, timeoutMs: 1_800_000, persistent: false }, duration_ms: 5 }, at);
+      const started = watch("toolu_m1", "bm1", 100_000);
+      expect(started.f).toMatchObject({ station_flags: StationFlag.background, background_task_id: "bm1", target: "gh" });
+      const streamEnded = promptOf(`<task-notification>
+<task-id>bm1</task-id>
+<tool-use-id>toolu_m1</tool-use-id>
+<status>completed</status>
+<summary>Monitor "CI" stream ended</summary>
+<event>success</event>
+</task-notification>`, 200_000);
+      const event = promptOf(`<task-notification>
+<task-id>bm2</task-id>
+<summary>Monitor event: "CI"</summary>
+<event>job build success</event>
+</task-notification>`, 250_000);
+      const expired = promptOf(`<task-notification>
+<task-id>bm2</task-id>
+<summary>Monitor event: "CI"</summary>
+<event>[Monitor expired after 30m with no events delivered. Re-arm it if you still need the watch.]</event>
+</task-notification>`, 300_000);
+      expect(event.f.expired_task_id).toBeUndefined();
+      expect(expired.f).toMatchObject({ expired_task_id: "bm2" });
+      for (const r of [started, watch("toolu_m2", "bm2", 110_000), streamEnded, event, expired]) await ingest.accept(r, "spool");
+      store.write(ops.splice(0));
+      const ended = store
+        .sessionTimeline("s1")
+        .sessionEvents.filter((e) => e.kind === "shell_finished")
+        .map((e) => [e.toolUseId, e.label, e.flag]);
+      expect(ended).toEqual([
+        ["toolu_m1", "completed", null],
+        ["toolu_m2", "stopped", false],
+      ]);
+    } finally {
+      store.close();
+    }
+  });
+
   it("ends stopped when a TaskStop or KillShell call stops it, since Claude Code sends no notice then", async () => {
     const store = await ObservatoryStore.open({ path: join(obsTempDir("background-shell-stop"), "observatory.db") });
     try {

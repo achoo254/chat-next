@@ -75,6 +75,8 @@ export const DERIVED_HOOK_FIELDS: Readonly<Record<string, "label" | "number" | "
   background_task_id: "id",
   /** A call that stopped a background task (TaskStop, KillShell): the task's id. Claude Code sends no notice for such a task. */
   stopped_task_id: "id",
+  /** A prompt that is the notice of a Monitor whose watch ran out: its task's id (the notice names no call). */
+  expired_task_id: "id",
   project_key: "label",
   station: "label",
   station_flags: "number",
