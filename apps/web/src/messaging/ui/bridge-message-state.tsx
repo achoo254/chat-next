@@ -2,8 +2,9 @@
 // says about its way there: the mark on its time line, the row under a failed one,
 // and a notice when the app refuses a pin or a change (the composer's placeholder names the app). Loaded on demand (only a connected chat needs
 // it), with its own copy, so none of it weighs on the startup chunk.
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { BridgeOutboxItem } from "../settings/bridge-api.ts";
+import { bridgeClient } from "../settings/bridge-delivery.ts";
 import { useBridgeCopy } from "../settings/use-bridge-copy.ts";
 import { useCopy } from "../copy/use-copy.ts";
 import { useServices } from "../data/services.tsx";
@@ -79,6 +80,42 @@ export function BridgeFailedRow({ chatId, seq }: { chatId: number; seq: number }
 			) : (
 				<button type="button" className="btn btn-sm btn-quiet" onClick={() => delivery.dismiss(seq)}>
 					{t.dismiss}
+				</button>
+			)}
+		</div>
+	);
+}
+
+/** How long the row says the file is on its way before it offers to ask again (the message changes by itself once the file is back). */
+const RESTORE_WAIT_MS = 60_000;
+
+/** The row under a synced message whose file Chat dropped after 7 days: says so, and asks the app for the file again. */
+export function BridgeRestoreRow({ chatId, seq, app }: { chatId: number; seq: number; app: string }) {
+	"use no memo";
+	const t = useBridgeCopy().delivery;
+	const { transport, toasts } = useServices();
+	const [asked, setAsked] = useState(false);
+	useEffect(() => {
+		if (!asked) return;
+		const timer = setTimeout(() => setAsked(false), RESTORE_WAIT_MS);
+		return () => clearTimeout(timer);
+	}, [asked]);
+	const name = bridgeAppName(app);
+	const restore = () => {
+		setAsked(true);
+		bridgeClient(transport)
+			.restoreFile(chatId, seq)
+			.catch(() => {
+				setAsked(false);
+				toasts.show(t.restoreFailed);
+			});
+	};
+	return (
+		<div className="failed-row" role="status">
+			<span>{asked ? t.restoring(name) : t.fileExpired(name)}</span>
+			{!asked && (
+				<button type="button" className="btn btn-sm" onClick={restore}>
+					{t.restoreFile}
 				</button>
 			)}
 		</div>

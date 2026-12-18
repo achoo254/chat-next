@@ -393,6 +393,8 @@ func (it *ImportTx) Edit(ctx context.Context, seq int64, msg ImportMessage) (boo
 		content.Contact.Photo = old.GetContact().GetPhoto()
 	}
 	content.Silent = old.GetSilent()
+	// A file dropped for its age can still be fetched again after an edit of its caption.
+	content.FileRestorable = old.GetFileRestorable() && content.Media == nil
 	if m.Text == text && sameContent(m.Content, content) {
 		return false, nil
 	}
@@ -517,7 +519,55 @@ func (it *ImportTx) Attach(ctx context.Context, seq int64, msg ImportMessage) (b
 	}
 	content.ForwardFrom = old.GetForwardFrom()
 	content.Silent = old.GetSilent()
+	if content.ReplyMarkup == nil {
+		// The buttons under the message came with it and stay with its file.
+		content.ReplyMarkup = old.GetReplyMarkup()
+	}
 	if err := it.t.rewriteMessage(ctx, it.c, 0, m, text, content, false, false); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// DropFile takes the file fileID off the message at seq, a message the other
+// app sent whose copy Chat no longer keeps, and gives it text and ents instead
+// (the label that stands for the file, then the caption). Everything else the
+// message carries stays, and it is not marked edited. restorable sets
+// Message.file_restorable: the file can be fetched again. It reports false,
+// changing nothing, when the message is gone or no longer carries that file.
+func (it *ImportTx) DropFile(ctx context.Context, seq int64, fileID, text string, ents []*appv1.MessageEntity, restorable bool) (bool, error) {
+	m, err := it.t.s.liveMessage(ctx, it.t.tx, it.c.ID, seq)
+	if isNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	content := &appv1.Message{}
+	if len(m.Content) > 0 {
+		if err := proto.Unmarshal(m.Content, content); err != nil {
+			return false, fmt.Errorf("chat: decode message: %w", err)
+		}
+	}
+	if fileID == "" || content.GetMedia().GetFileId() != fileID {
+		return false, nil
+	}
+	// The spans were valid on the caption and only move with the label; a
+	// text that no longer fits keeps the label alone, so the file still goes.
+	clean, cleanEnts, err := it.t.s.validateEntities(text, ents, false)
+	if err != nil {
+		clean, cleanEnts, err = it.t.s.validateEntities(text, nil, false)
+	}
+	if err != nil {
+		label, _, _ := strings.Cut(text, "\n")
+		if clean, cleanEnts, err = it.t.s.validateEntities(label, nil, false); err != nil {
+			return false, err
+		}
+	}
+	content.Media, content.Sticker = nil, nil
+	content.Entities = cleanEnts
+	content.FileRestorable = restorable
+	if err := it.t.rewriteMessage(ctx, it.c, 0, m, clean, content, false, false); err != nil {
 		return false, err
 	}
 	return true, nil

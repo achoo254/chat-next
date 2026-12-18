@@ -395,6 +395,8 @@ export interface Message {
 	readonly location?: SharedLocation;
 	/** A shared contact card (imported from another app); absent otherwise. */
 	readonly contact?: SharedContact;
+	/** A synced Telegram message whose file Chat dropped after keeping it 7 days; the text starts with its label, and the account's owner can fetch it again. */
+	readonly fileRestorable?: boolean;
 }
 
 /** A point on the map a message shares; title and address are empty for a bare point. */

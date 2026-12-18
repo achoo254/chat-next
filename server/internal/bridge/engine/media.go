@@ -239,6 +239,12 @@ func (r *runner) storeStream(ctx context.Context, med bridge.Media, kind appv1.M
 		r.logger.Warn("storing a file failed; the message is imported with a label", "kind", med.Kind, "reason", err.Error())
 		return nil, nil
 	}
+	// A file the owner had already comes back as the same row: the days Chat keeps
+	// it (fileRetention) start again with this message.
+	if _, err := r.e.db.pool.Exec(ctx, `UPDATE files SET created_at = now() WHERE id = $1 AND created_at < now() - interval '1 minute'`,
+		file.ID); err != nil {
+		return nil, fmt.Errorf("bridge: keep a copied file: %w", err)
+	}
 	return &appv1.Message{Media: file.Ref()}, nil
 }
 

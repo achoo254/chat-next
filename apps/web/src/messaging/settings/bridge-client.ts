@@ -255,6 +255,10 @@ function createBridgeClient(transport: Transport): BridgeApi {
 			call(async () => {
 				await rpc.dismissBridgeMessage({ chatId: BigInt(chatId), seq: BigInt(seq) });
 			}),
+		restoreFile: (chatId, seq) =>
+			call(async () => {
+				await rpc.restoreBridgeFile({ chatId: BigInt(chatId), seq: BigInt(seq) });
+			}),
 		startSync: (accountId) =>
 			call(async () => {
 				await rpc.startBridgeSync({ accountId: BigInt(accountId) });

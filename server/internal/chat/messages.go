@@ -1239,6 +1239,8 @@ func (s *Service) repost(ctx context.Context, me, fromChat int64, seqs []int64, 
 			if content.GetAction() != nil {
 				return errInvalid("service messages cannot be forwarded")
 			}
+			// Only the synced message itself can fetch its file again.
+			content.FileRestorable = false
 			text, replyTo := src0.Text, int64(0)
 			if forward {
 				if content.GetForwardFrom() == nil {

@@ -319,6 +319,7 @@ export function rowToMessage(row: SqlRow): Message {
 		recalled: bool(row, "recalled"),
 		silent: bool(row, "silent"),
 		...(bool(row, "sent_via_ai") ? { sentViaAi: true } : {}),
+		...(bool(row, "file_restorable") ? { fileRestorable: true } : {}),
 		...parsePoll(optionalStr(row, "poll")),
 		...parseLocation(optionalStr(row, "location")),
 		...parseContact(optionalStr(row, "contact")),

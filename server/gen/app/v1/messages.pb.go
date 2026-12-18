@@ -2330,9 +2330,14 @@ type Message struct {
 	// A shared place or point on the map; text may be empty then.
 	Location *Location `protobuf:"bytes,26,opt,name=location,proto3" json:"location,omitempty"`
 	// A shared contact card; text may be empty then.
-	Contact       *SharedContact `protobuf:"bytes,27,opt,name=contact,proto3" json:"contact,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Contact *SharedContact `protobuf:"bytes,27,opt,name=contact,proto3" json:"contact,omitempty"`
+	// A message of a synced Telegram chat whose copied file Chat dropped after
+	// keeping it for the retention period (ADR 0052): the text starts with the
+	// label that stands for the file, and media is empty. The owner of the
+	// synced account can fetch the file again (BridgeService.RestoreBridgeFile).
+	FileRestorable bool `protobuf:"varint,29,opt,name=file_restorable,json=fileRestorable,proto3" json:"file_restorable,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Message) Reset() {
@@ -2552,6 +2557,13 @@ func (x *Message) GetContact() *SharedContact {
 		return x.Contact
 	}
 	return nil
+}
+
+func (x *Message) GetFileRestorable() bool {
+	if x != nil {
+		return x.FileRestorable
+	}
+	return false
 }
 
 // A sticker of a pack, as a message carries it.
@@ -6593,7 +6605,7 @@ const file_app_v1_messages_proto_rawDesc = "" +
 	"\x10joined_by_invite\x18\v \x01(\v2\x1c.app.v1.ActionJoinedByInviteH\x00R\x0ejoinedByInvite\x12W\n" +
 	"\x15incoming_hook_stopped\x18\f \x01(\v2!.app.v1.ActionIncomingHookStoppedH\x00R\x13incomingHookStopped\x12?\n" +
 	"\rmini_app_data\x18\r \x01(\v2\x19.app.v1.ActionMiniAppDataH\x00R\vminiAppDataB\x06\n" +
-	"\x04kind\"\xa0\b\n" +
+	"\x04kind\"\xc9\b\n" +
 	"\aMessage\x12\x1b\n" +
 	"\achat_id\x18\x01 \x01(\x03B\x020\x02R\x06chatId\x12\x14\n" +
 	"\x03seq\x18\x02 \x01(\x03B\x020\x02R\x03seq\x12\x1b\n" +
@@ -6625,7 +6637,8 @@ const file_app_v1_messages_proto_rawDesc = "" +
 	"\x04poll\x18\x18 \x01(\v2\f.app.v1.PollR\x04poll\x12,\n" +
 	"\asticker\x18\x19 \x01(\v2\x12.app.v1.StickerRefR\asticker\x12,\n" +
 	"\blocation\x18\x1a \x01(\v2\x10.app.v1.LocationR\blocation\x12/\n" +
-	"\acontact\x18\x1b \x01(\v2\x15.app.v1.SharedContactR\acontactJ\x04\b\x1c\x10\x1dR\vmetric_read\"z\n" +
+	"\acontact\x18\x1b \x01(\v2\x15.app.v1.SharedContactR\acontact\x12'\n" +
+	"\x0ffile_restorable\x18\x1d \x01(\bR\x0efileRestorableJ\x04\b\x1c\x10\x1dR\vmetric_read\"z\n" +
 	"\n" +
 	"StickerRef\x12\x19\n" +
 	"\bset_name\x18\x01 \x01(\tR\asetName\x12\x1f\n" +

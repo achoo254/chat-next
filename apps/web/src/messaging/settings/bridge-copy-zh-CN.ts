@@ -120,6 +120,10 @@ export const zhCNBridge: BridgeCopy = {
 		resend: "重新发送",
 		discard: "删除消息",
 		dismiss: "忽略",
+		fileExpired: (app) => `Chat 只保留来自 ${app} 的文件 7 天`,
+		restoreFile: "重新下载",
+		restoring: (app) => `正在从 ${app} 重新下载…`,
+		restoreFailed: "无法重新下载此文件",
 	},
 	features: {
 		name: {

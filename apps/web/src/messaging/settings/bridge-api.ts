@@ -201,6 +201,8 @@ export interface BridgeApi {
 	retry(chatId: number, seq: number): Promise<void>;
 	/** Gives up a failed edit or delete (a failed send is given up by deleting the message). */
 	dismiss(chatId: number, seq: number): Promise<void>;
+	/** Asks for the file Chat dropped after its 7 days (Message.fileRestorable) to be fetched from the app again; the message gets it back by itself. */
+	restoreFile(chatId: number, seq: number): Promise<void>;
 	/** Signs out of the app; with `deleteChats` the copies go too, otherwise they stay read-only. */
 	disconnect(accountId: number, deleteChats: boolean): Promise<void>;
 }

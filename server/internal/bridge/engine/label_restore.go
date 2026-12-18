@@ -171,6 +171,8 @@ func (r *runner) labelOnly(ctx context.Context, l *chatLink) ([]labelRow, error)
 			AND m.deleted_at IS NULL AND m.media_kind = 0
 			AND (m.text = ANY($3) OR EXISTS (SELECT 1 FROM unnest($4::text[]) p WHERE starts_with(m.text, p)))
 			AND NOT (em.external_msg_id = ANY($5))
+			-- A file dropped for its age comes back only when its owner asks (file_expiry.go).
+			AND NOT EXISTS (SELECT 1 FROM external_expired_files x WHERE x.chat_id = em.chat_id AND x.seq = em.seq)
 		ORDER BY em.seq DESC LIMIT $6`,
 		r.account.ID, l.ExternalChat, restoreLabels, restorePrefixes, tried, labelsPerTick)
 	if err != nil {
@@ -198,6 +200,13 @@ func (r *runner) restoreLabel(ctx context.Context, l *chatLink, s labelRow) (ref
 	if !ok {
 		return false, nil
 	}
+	return r.restoreFile(ctx, l, s, kind, label, name, nil)
+}
+
+// restoreFile fetches the file of kind (named name) of the message s again,
+// stores it and gives it to the message in place of label, as restoreLabel
+// tells; attached runs in the transaction that gave the message its file.
+func (r *runner) restoreFile(ctx context.Context, l *chatLink, s labelRow, kind, label, name string, attached func(*chat.ImportTx) error) (refused bool, err error) {
 	stream, err := retryRateLimit(ctx, func() (bridge.MediaStream, error) {
 		return r.adapter.FetchMedia(ctx, r.acct, l.ExternalChat+"/"+s.msg)
 	})
@@ -243,9 +252,12 @@ func (r *runner) restoreLabel(ctx context.Context, l *chatLink, s labelRow) (ref
 	}
 	text, ents := withoutLabel(label, s.text, old.GetEntities())
 	return false, r.withLink(ctx, l, func(it *chat.ImportTx) error {
-		_, err := it.Attach(ctx, s.seq, chat.ImportMessage{Text: text, Entities: ents,
+		ok, err := it.Attach(ctx, s.seq, chat.ImportMessage{Text: text, Entities: ents,
 			Content: &appv1.Message{Media: stored.Media, LinkPreview: old.GetLinkPreview()}})
-		return err
+		if err != nil || !ok || attached == nil {
+			return err
+		}
+		return attached(it)
 	})
 }
 

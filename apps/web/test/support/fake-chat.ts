@@ -67,6 +67,7 @@ type MessageExtras = Pick<
 	| "date"
 	| "silent"
 	| "sentViaAi"
+	| "fileRestorable"
 >;
 type UserExtras = { isBot?: boolean; username?: string; bio?: string; name?: string; deleted?: boolean; botInlinePlaceholder?: string; externalSource?: string };
 type ChatExtras = {

@@ -581,6 +581,7 @@ export function toMessage(message: WireMessage): Message {
 		recalled: message.recalled,
 		silent: message.silent,
 		...(message.sentViaAi ? { sentViaAi: true } : {}),
+		...(message.fileRestorable ? { fileRestorable: true } : {}),
 		...(message.poll === undefined ? {} : { poll: toPoll(message.poll) }),
 		...(message.location === undefined
 			? {}

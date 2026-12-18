@@ -79,6 +79,11 @@ func New(cfg Config, d Deps) *Engine {
 // Run connects the active accounts and keeps them connected until ctx ends,
 // then waits for them to stop.
 func (e *Engine) Run(ctx context.Context) {
+	expired := make(chan struct{})
+	go func() {
+		defer close(expired)
+		e.runExpiry(ctx)
+	}()
 	t := time.NewTicker(e.cfg.ReconcileEvery)
 	defer t.Stop()
 	for {
@@ -86,8 +91,30 @@ func (e *Engine) Run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			e.waitStopped()
+			<-expired
 			return
 		case <-t.C:
+		}
+	}
+}
+
+// runExpiry drops the copied files past the retention every expireEvery
+// (file_expiry.go), beside the accounts' syncs, until ctx ends.
+func (e *Engine) runExpiry(ctx context.Context) {
+	t := time.NewTicker(expireEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			n, err := e.ExpireFiles(ctx)
+			switch {
+			case err != nil && ctx.Err() == nil:
+				e.logger.Error("dropping old copied files failed", "err", err)
+			case n > 0:
+				e.logger.Info("old copied files dropped", "messages", n)
+			}
 		}
 	}
 }

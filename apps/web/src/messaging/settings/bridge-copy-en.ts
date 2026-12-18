@@ -125,6 +125,10 @@ export const enBridge: BridgeCopy = {
 		resend: "Resend",
 		discard: "Delete message",
 		dismiss: "Dismiss",
+		fileExpired: (app) => `Chat keeps files from ${app} for 7 days`,
+		restoreFile: "Download again",
+		restoring: (app) => `Downloading again from ${app}…`,
+		restoreFailed: "This file could not be downloaded again",
 	},
 	features: {
 		name: {

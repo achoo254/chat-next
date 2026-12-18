@@ -66,6 +66,8 @@ export class FakeBridge {
 	private tokens = new Set<string>();
 	/** The next call that sends on (switching to both, retrying) fails with send_unsupported. */
 	sendUnsupported = false;
+	/** RestoreBridgeFile answers not_found (the message has no file to fetch again). */
+	restoreRefused = false;
 	/** The calls, in order, with the arguments that matter. */
 	readonly calls: string[] = [];
 	private nextChat = 900n;
@@ -403,6 +405,12 @@ export class FakeBridge {
 				this.calls.push(`dismiss:${String(req.chatId)}:${String(req.seq)}`);
 				const chatId = Number(req.chatId);
 				this.outbox.set(chatId, (this.outbox.get(chatId) ?? []).filter((item) => item.seq !== req.seq));
+				return {};
+			},
+			restoreBridgeFile: (req) => {
+				this.guard(false);
+				this.calls.push(`restore:${String(req.chatId)}:${String(req.seq)}`);
+				if (this.restoreRefused) throw new ConnectError("not found", Code.NotFound);
 				return {};
 			},
 			disconnectBridgeAccount: (req) => {

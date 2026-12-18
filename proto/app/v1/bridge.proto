@@ -122,6 +122,13 @@ service BridgeService {
   // the app keeps its older version. (A failed send is given up by deleting
   // the message.)
   rpc DismissBridgeMessage(DismissBridgeMessageRequest) returns (DismissBridgeMessageResponse);
+  // Asks for the file of a synced message that Chat dropped after the retention
+  // period (Message.file_restorable) to be fetched from the app again. The
+  // request is queued: the message gets its file back, not marked edited, when
+  // the account's sync takes it (within seconds while it is connected), and
+  // keeps its label when the app no longer has the file. Only the owner of the
+  // account may ask; not_found when the message has no file to fetch again.
+  rpc RestoreBridgeFile(RestoreBridgeFileRequest) returns (RestoreBridgeFileResponse);
   // Signs out of the app (the session ends there too). With delete_chats
   // the synced chats and the contacts imported with them are deleted;
   // without it they stay as read-only copies.
@@ -379,6 +386,13 @@ message DismissBridgeMessageRequest {
 }
 
 message DismissBridgeMessageResponse {}
+
+message RestoreBridgeFileRequest {
+  int64 chat_id = 1 [jstype = JS_NUMBER];
+  int64 seq = 2 [jstype = JS_NUMBER];
+}
+
+message RestoreBridgeFileResponse {}
 
 message ListBridgeFeaturesRequest {
   int64 account_id = 1 [jstype = JS_NUMBER];

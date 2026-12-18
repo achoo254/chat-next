@@ -133,6 +133,11 @@ export const viBridge = {
 		resend: "Gửi lại",
 		discard: "Xoá tin",
 		dismiss: "Bỏ qua",
+		/** A synced file Chat no longer keeps (it keeps one for 7 days), and fetching it from the app again. */
+		fileExpired: (app: string): string => `Chat chỉ giữ tệp từ ${app} 7 ngày`,
+		restoreFile: "Tải lại",
+		restoring: (app: string): string => `Đang tải lại từ ${app}…`,
+		restoreFailed: "Không tải lại được tệp này",
 	},
 	/** What is synced for one chat, feature by feature (ADR 0023). A feature the app has and this list does not name shows by its id. */
 	features: {

@@ -331,6 +331,15 @@ func (s *bridgeService) DismissBridgeMessage(ctx context.Context, req *connect.R
 	})
 }
 
+func (s *bridgeService) RestoreBridgeFile(ctx context.Context, req *connect.Request[appv1.RestoreBridgeFileRequest]) (*connect.Response[appv1.RestoreBridgeFileResponse], error) {
+	return bridgeCall(ctx, s, req, false, func(me int64, m *appv1.RestoreBridgeFileRequest) (*appv1.RestoreBridgeFileResponse, error) {
+		if err := s.engine.RestoreFile(ctx, me, m.GetChatId(), m.GetSeq()); err != nil {
+			return nil, err
+		}
+		return &appv1.RestoreBridgeFileResponse{}, nil
+	})
+}
+
 func (s *bridgeService) DisconnectBridgeAccount(ctx context.Context, req *connect.Request[appv1.DisconnectBridgeAccountRequest]) (*connect.Response[appv1.DisconnectBridgeAccountResponse], error) {
 	return bridgeCall(ctx, s, req, false, func(me int64, m *appv1.DisconnectBridgeAccountRequest) (*appv1.DisconnectBridgeAccountResponse, error) {
 		if err := s.engine.Disconnect(ctx, me, m.GetAccountId(), m.GetDeleteChats()); err != nil {

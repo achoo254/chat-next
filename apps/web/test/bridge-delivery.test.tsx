@@ -149,3 +149,51 @@ describe("a chat that sends on to another app", () => {
 		expect(screen.queryByRole("button", { name: "Gửi lại" })).toBeNull();
 	});
 });
+
+describe("a synced file Chat no longer keeps", () => {
+	/** A read-only copy of a Telegram chat with a photo whose file was dropped after 7 days, and a message whose file never was. */
+	function expired(): { fixture: ChatFixture; chatId: number; seq: number } {
+		const fixture = new ChatFixture();
+		const partner = fixture.addUser("Anh Bảo");
+		const chatId = fixture.createChat(ChatType.PRIVATE, "", [fixture.selfId, partner], { externalSource: "telegram" });
+		const seq = fixture.send(partner, chatId, "[Ảnh]\nảnh cũ", { fileRestorable: true });
+		fixture.send(partner, chatId, "[Ảnh]\nảnh quá cỡ");
+		return { fixture, chatId, seq };
+	}
+
+	/** The bubble of the message whose text has `caption`. */
+	async function bubbleOf(caption: string): Promise<HTMLElement> {
+		return waitFor(() => {
+			const el = screen
+				.getAllByText((_, node) => node?.tagName === "P" && (node.textContent ?? "").includes(caption))
+				.map((node) => node.closest<HTMLElement>(".bubble"))
+				.find((node) => node !== null);
+			if (el === undefined || el === null) throw new Error(`no bubble with ${caption}`);
+			return el;
+		}, LONG);
+	}
+
+	it("says so under the message and asks Telegram for it again", async () => {
+		const { fixture, chatId, seq } = expired();
+		renderMessaging(fixture, `/c/${chatId}`);
+		const bubble = await bubbleOf("ảnh cũ");
+		expect(await within(bubble).findByText("Chat chỉ giữ tệp từ Telegram 7 ngày", {}, LONG)).toBeTruthy();
+		await userEvent.click(within(bubble).getByRole("button", { name: "Tải lại" }));
+		await waitFor(() => expect(fixture.bridge.calls).toContain(`restore:${chatId}:${seq}`));
+		expect(await within(bubble).findByText("Đang tải lại từ Telegram…", {}, LONG)).toBeTruthy();
+		expect(within(bubble).queryByRole("button", { name: "Tải lại" })).toBeNull();
+		// A label for a file that was never copied offers nothing.
+		const other = await bubbleOf("ảnh quá cỡ");
+		expect(within(other).queryByRole("button", { name: "Tải lại" })).toBeNull();
+	});
+
+	it("tells when the file cannot be fetched again and offers to ask once more", async () => {
+		const { fixture, chatId } = expired();
+		fixture.bridge.restoreRefused = true;
+		renderMessaging(fixture, `/c/${chatId}`);
+		const bubble = await bubbleOf("ảnh cũ");
+		await userEvent.click(await within(bubble).findByRole("button", { name: "Tải lại" }, LONG));
+		await waitFor(() => expect(document.querySelector(".toast")?.textContent ?? "").toContain("Không tải lại được tệp này"), LONG);
+		expect(await within(bubble).findByRole("button", { name: "Tải lại" }, LONG)).toBeTruthy();
+	});
+});

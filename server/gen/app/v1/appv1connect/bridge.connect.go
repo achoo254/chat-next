@@ -117,6 +117,9 @@ const (
 	// BridgeServiceDismissBridgeMessageProcedure is the fully-qualified name of the BridgeService's
 	// DismissBridgeMessage RPC.
 	BridgeServiceDismissBridgeMessageProcedure = "/app.v1.BridgeService/DismissBridgeMessage"
+	// BridgeServiceRestoreBridgeFileProcedure is the fully-qualified name of the BridgeService's
+	// RestoreBridgeFile RPC.
+	BridgeServiceRestoreBridgeFileProcedure = "/app.v1.BridgeService/RestoreBridgeFile"
 	// BridgeServiceDisconnectBridgeAccountProcedure is the fully-qualified name of the BridgeService's
 	// DisconnectBridgeAccount RPC.
 	BridgeServiceDisconnectBridgeAccountProcedure = "/app.v1.BridgeService/DisconnectBridgeAccount"
@@ -230,6 +233,13 @@ type BridgeServiceClient interface {
 	// the app keeps its older version. (A failed send is given up by deleting
 	// the message.)
 	DismissBridgeMessage(context.Context, *connect.Request[v1.DismissBridgeMessageRequest]) (*connect.Response[v1.DismissBridgeMessageResponse], error)
+	// Asks for the file of a synced message that Chat dropped after the retention
+	// period (Message.file_restorable) to be fetched from the app again. The
+	// request is queued: the message gets its file back, not marked edited, when
+	// the account's sync takes it (within seconds while it is connected), and
+	// keeps its label when the app no longer has the file. Only the owner of the
+	// account may ask; not_found when the message has no file to fetch again.
+	RestoreBridgeFile(context.Context, *connect.Request[v1.RestoreBridgeFileRequest]) (*connect.Response[v1.RestoreBridgeFileResponse], error)
 	// Signs out of the app (the session ends there too). With delete_chats
 	// the synced chats and the contacts imported with them are deleted;
 	// without it they stay as read-only copies.
@@ -415,6 +425,12 @@ func NewBridgeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(bridgeServiceMethods.ByName("DismissBridgeMessage")),
 			connect.WithClientOptions(opts...),
 		),
+		restoreBridgeFile: connect.NewClient[v1.RestoreBridgeFileRequest, v1.RestoreBridgeFileResponse](
+			httpClient,
+			baseURL+BridgeServiceRestoreBridgeFileProcedure,
+			connect.WithSchema(bridgeServiceMethods.ByName("RestoreBridgeFile")),
+			connect.WithClientOptions(opts...),
+		),
 		disconnectBridgeAccount: connect.NewClient[v1.DisconnectBridgeAccountRequest, v1.DisconnectBridgeAccountResponse](
 			httpClient,
 			baseURL+BridgeServiceDisconnectBridgeAccountProcedure,
@@ -454,6 +470,7 @@ type bridgeServiceClient struct {
 	listBridgeOutbox          *connect.Client[v1.ListBridgeOutboxRequest, v1.ListBridgeOutboxResponse]
 	retryBridgeMessage        *connect.Client[v1.RetryBridgeMessageRequest, v1.RetryBridgeMessageResponse]
 	dismissBridgeMessage      *connect.Client[v1.DismissBridgeMessageRequest, v1.DismissBridgeMessageResponse]
+	restoreBridgeFile         *connect.Client[v1.RestoreBridgeFileRequest, v1.RestoreBridgeFileResponse]
 	disconnectBridgeAccount   *connect.Client[v1.DisconnectBridgeAccountRequest, v1.DisconnectBridgeAccountResponse]
 }
 
@@ -611,6 +628,11 @@ func (c *bridgeServiceClient) DismissBridgeMessage(ctx context.Context, req *con
 	return c.dismissBridgeMessage.CallUnary(ctx, req)
 }
 
+// RestoreBridgeFile calls app.v1.BridgeService.RestoreBridgeFile.
+func (c *bridgeServiceClient) RestoreBridgeFile(ctx context.Context, req *connect.Request[v1.RestoreBridgeFileRequest]) (*connect.Response[v1.RestoreBridgeFileResponse], error) {
+	return c.restoreBridgeFile.CallUnary(ctx, req)
+}
+
 // DisconnectBridgeAccount calls app.v1.BridgeService.DisconnectBridgeAccount.
 func (c *bridgeServiceClient) DisconnectBridgeAccount(ctx context.Context, req *connect.Request[v1.DisconnectBridgeAccountRequest]) (*connect.Response[v1.DisconnectBridgeAccountResponse], error) {
 	return c.disconnectBridgeAccount.CallUnary(ctx, req)
@@ -724,6 +746,13 @@ type BridgeServiceHandler interface {
 	// the app keeps its older version. (A failed send is given up by deleting
 	// the message.)
 	DismissBridgeMessage(context.Context, *connect.Request[v1.DismissBridgeMessageRequest]) (*connect.Response[v1.DismissBridgeMessageResponse], error)
+	// Asks for the file of a synced message that Chat dropped after the retention
+	// period (Message.file_restorable) to be fetched from the app again. The
+	// request is queued: the message gets its file back, not marked edited, when
+	// the account's sync takes it (within seconds while it is connected), and
+	// keeps its label when the app no longer has the file. Only the owner of the
+	// account may ask; not_found when the message has no file to fetch again.
+	RestoreBridgeFile(context.Context, *connect.Request[v1.RestoreBridgeFileRequest]) (*connect.Response[v1.RestoreBridgeFileResponse], error)
 	// Signs out of the app (the session ends there too). With delete_chats
 	// the synced chats and the contacts imported with them are deleted;
 	// without it they stay as read-only copies.
@@ -905,6 +934,12 @@ func NewBridgeServiceHandler(svc BridgeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(bridgeServiceMethods.ByName("DismissBridgeMessage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	bridgeServiceRestoreBridgeFileHandler := connect.NewUnaryHandler(
+		BridgeServiceRestoreBridgeFileProcedure,
+		svc.RestoreBridgeFile,
+		connect.WithSchema(bridgeServiceMethods.ByName("RestoreBridgeFile")),
+		connect.WithHandlerOptions(opts...),
+	)
 	bridgeServiceDisconnectBridgeAccountHandler := connect.NewUnaryHandler(
 		BridgeServiceDisconnectBridgeAccountProcedure,
 		svc.DisconnectBridgeAccount,
@@ -969,6 +1004,8 @@ func NewBridgeServiceHandler(svc BridgeServiceHandler, opts ...connect.HandlerOp
 			bridgeServiceRetryBridgeMessageHandler.ServeHTTP(w, r)
 		case BridgeServiceDismissBridgeMessageProcedure:
 			bridgeServiceDismissBridgeMessageHandler.ServeHTTP(w, r)
+		case BridgeServiceRestoreBridgeFileProcedure:
+			bridgeServiceRestoreBridgeFileHandler.ServeHTTP(w, r)
 		case BridgeServiceDisconnectBridgeAccountProcedure:
 			bridgeServiceDisconnectBridgeAccountHandler.ServeHTTP(w, r)
 		default:
@@ -1090,6 +1127,10 @@ func (UnimplementedBridgeServiceHandler) RetryBridgeMessage(context.Context, *co
 
 func (UnimplementedBridgeServiceHandler) DismissBridgeMessage(context.Context, *connect.Request[v1.DismissBridgeMessageRequest]) (*connect.Response[v1.DismissBridgeMessageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.BridgeService.DismissBridgeMessage is not implemented"))
+}
+
+func (UnimplementedBridgeServiceHandler) RestoreBridgeFile(context.Context, *connect.Request[v1.RestoreBridgeFileRequest]) (*connect.Response[v1.RestoreBridgeFileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("app.v1.BridgeService.RestoreBridgeFile is not implemented"))
 }
 
 func (UnimplementedBridgeServiceHandler) DisconnectBridgeAccount(context.Context, *connect.Request[v1.DisconnectBridgeAccountRequest]) (*connect.Response[v1.DisconnectBridgeAccountResponse], error) {

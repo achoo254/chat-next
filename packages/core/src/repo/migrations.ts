@@ -400,6 +400,14 @@ export const MIGRATIONS: readonly Migration[] = [
 			"ALTER TABLE messages ADD COLUMN contact TEXT",
 		],
 	},
+	{
+		version: 22,
+		statements: [
+			// A synced message whose file Chat dropped after 7 days (Message.file_restorable).
+			// The server changes such a message after this build, so the change brings it.
+			"ALTER TABLE messages ADD COLUMN file_restorable INTEGER NOT NULL DEFAULT 0",
+		],
+	},
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.reduce((max, migration) => Math.max(max, migration.version), 0);

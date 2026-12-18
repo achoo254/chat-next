@@ -441,6 +441,11 @@ message Message {
   // How the viewer's own metric boards read it, until metric boards were removed (ADR 0049).
   reserved 28;
   reserved "metric_read";
+  // A message of a synced Telegram chat whose copied file Chat dropped after
+  // keeping it for the retention period (ADR 0052): the text starts with the
+  // label that stands for the file, and media is empty. The owner of the
+  // synced account can fetch the file again (BridgeService.RestoreBridgeFile).
+  bool file_restorable = 29;
 }
 
 // A sticker of a pack, as a message carries it.

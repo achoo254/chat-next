@@ -38,6 +38,7 @@ const MessageButtons = lazy(() => import("./message-buttons.tsx"));
 // What a message of a chat that sends on to another app says about its way there (Chat Bridge): loaded only for such chats.
 const BridgeStamp = lazy(() => bridgeChunk().then((m) => ({ default: m.BridgeStamp })));
 const BridgeFailedRow = lazy(() => bridgeChunk().then((m) => ({ default: m.BridgeFailedRow })));
+const BridgeRestoreRow = lazy(() => bridgeChunk().then((m) => ({ default: m.BridgeRestoreRow })));
 const ReactionBar = lazy(() => import("./message-menu.tsx").then((m) => ({ default: m.ReactionBar })));
 // A poll and its voting: loaded with the first poll a chat shows.
 const PollView = lazy(() => import("./poll-view.tsx"));
@@ -808,6 +809,11 @@ export function MessageBubble({
 					{mine && !inert && delivery !== null && onItsWay !== null && (onItsWay.status === "failed" || onItsWay.status === "unknown") && (
 						<Suspense fallback={null}>
 							<BridgeFailedRow chatId={chatId} seq={message.seq} />
+						</Suspense>
+					)}
+					{message.fileRestorable === true && !inert && chat?.externalApp !== undefined && (
+						<Suspense fallback={null}>
+							<BridgeRestoreRow chatId={chatId} seq={message.seq} app={chat.externalApp} />
 						</Suspense>
 					)}
 				</div>

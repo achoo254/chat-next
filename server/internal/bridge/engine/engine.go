@@ -349,6 +349,9 @@ func (r *runner) run(ctx context.Context) error {
 			if err := r.skipBusy(r.restoreLabelsNext(busyCtx), "sync", ""); err != nil {
 				return r.settle(runCtx, err)
 			}
+			if err := r.skipBusy(r.restoreRequestedNext(busyCtx), "sync", ""); err != nil {
+				return r.settle(runCtx, err)
+			}
 			if err := r.skipBusy(r.copyStickerPicturesNext(busyCtx), "sync", ""); err != nil {
 				return r.settle(runCtx, err)
 			}
