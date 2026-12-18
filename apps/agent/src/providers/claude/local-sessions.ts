@@ -54,6 +54,8 @@ const BACKGROUND_TAIL_BYTES = 4 * 1024 * 1024;
 const BACKGROUND_KEEP = COUNT_KEEP;
 const TASK_ID = /<task-id>([A-Za-z0-9_-]+)<\/task-id>/;
 const TASK_STATUS = /<status>([a-z_]+)<\/status>/;
+/** The notice a Monitor sends when its watch runs out: an event, with no status, that ends it. */
+const MONITOR_EXPIRED = "[Monitor expired after ";
 const TITLE_MAX = 120;
 const DIRS_MAX = 50;
 export const PAGE_DEFAULT = 30;
@@ -339,7 +341,7 @@ export class LocalSessions implements SessionHistory {
   }
 
   /**
-   * Background shells and subagents started in the session with no finish
+   * Background shells, subagents and Monitor watches started in the session with no finish
    * reported (a task-notification of theirs), from the transcript: read once
    * from its end, then only what was appended. Whether claude still runs to
    * finish them is holds(). Never fails.
@@ -812,7 +814,7 @@ export function noteBackground(running: Set<string>, line: string, whole: boolea
   if (line.includes("<task-notification>")) {
     const id = TASK_ID.exec(line)?.[1];
     const status = TASK_STATUS.exec(line)?.[1];
-    if (id !== undefined && status !== undefined && status !== "running") running.delete(id);
+    if (id !== undefined && ((status !== undefined && status !== "running") || (status === undefined && line.includes(MONITOR_EXPIRED)))) running.delete(id);
     return;
   }
   if (whole && line.includes('"toolUseResult"') && (line.includes("Successfully stopped task") || line.includes("Successfully killed shell"))) {
@@ -820,10 +822,14 @@ export function noteBackground(running: Set<string>, line: string, whole: boolea
     if (stopped !== undefined) running.delete(stopped);
     return;
   }
-  if (!whole || !line.includes('"toolUseResult"') || !(line.includes('"backgroundTaskId"') || line.includes('"async_launched"'))) return;
-  const result = parseRecord(line)?.toolUseResult as { backgroundTaskId?: unknown; isAsync?: unknown; status?: unknown; agentId?: unknown } | undefined;
+  if (!whole || !line.includes('"toolUseResult"') || !(line.includes('"backgroundTaskId"') || line.includes('"async_launched"') || line.includes('"timeoutMs"'))) return;
+  const result = parseRecord(line)?.toolUseResult as
+    | { backgroundTaskId?: unknown; isAsync?: unknown; status?: unknown; agentId?: unknown; taskId?: unknown; timeoutMs?: unknown; persistent?: unknown }
+    | undefined;
   if (typeof result?.backgroundTaskId === "string") running.add(result.backgroundTaskId);
   else if (result?.isAsync === true && result.status === "async_launched" && typeof result.agentId === "string") running.add(result.agentId);
+  // A Monitor's watch: it ends with its stream's notification, its expiry notice, or a stop.
+  else if (typeof result?.taskId === "string" && typeof result.timeoutMs === "number" && typeof result.persistent === "boolean") running.add(result.taskId);
 }
 
 /** The task a stop tool's structured result names: TaskStop's `task_id`, or the older KillShell's `shell_id`. */

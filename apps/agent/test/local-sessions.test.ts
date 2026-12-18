@@ -446,6 +446,33 @@ describe("background shells and subagents", () => {
     expect(s.backgroundTasks(id)).toBe(1);
   });
 
+  test("a Monitor watch counts until its stream ends, it expires or it is stopped; its events end nothing", () => {
+    const home = tempDir("claude-home-");
+    const id = randomUUID();
+    const t = new Transcript(id, "/w/x").opening();
+    const monitor = (task: string) =>
+      t.user([{ tool_use_id: "toolu_m", type: "tool_result", content: `Monitor started (task ${task}, expires in 30m unless the source ends first).` }], {
+        toolUseResult: { taskId: task, timeoutMs: 1_800_000, persistent: false },
+      });
+    const event = (task: string, text: string) =>
+      t.user(`<task-notification>\n<task-id>${task}</task-id>\n<summary>Monitor event: "CI"</summary>\n<event>${text}</event>\n</task-notification>`, { origin: { kind: "task-notification" } });
+    monitor("bm1");
+    monitor("bm2");
+    monitor("bm3");
+    t.write(home);
+    const s = sessions([home]);
+    expect(s.backgroundTasks(id)).toBe(3);
+    event("bm1", "job build success");
+    t.write(home);
+    expect(s.backgroundTasks(id)).toBe(3);
+    finished(t, "bm1");
+    event("bm2", "[Monitor expired after 30m with no events delivered. Re-arm it if you still need the watch.]");
+    const message = "Successfully stopped task: bm3 (watch)";
+    t.user([{ tool_use_id: "toolu_k", type: "tool_result", content: message }], { toolUseResult: { message, task_id: "bm3", task_type: "monitor" } });
+    t.write(home);
+    expect(s.backgroundTasks(id)).toBe(0);
+  });
+
   test("a notification that arrived during a turn is a queued command and an attachment, and ends the task as well", () => {
     const home = tempDir("claude-home-");
     const id = randomUUID();
