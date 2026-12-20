@@ -34,6 +34,8 @@
 .kb-split { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-width: 0; min-height: 0; }
 .kb-single { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; }
 .kb-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; }
+/* Positioned, so the hidden labels inside (.sr-only) scroll with their pane: placed against the frame they made the whole page scroll. */
+.kb-nav-scroll, .kb-pane, .kb-column, .kb-reader-scroll, .kb-editor, .kb-history { position: relative; }
 .kb-split > .kb-pane { overflow: hidden; }
 .kb-page { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; max-width: 1040px; padding: var(--space-6) var(--space-7, 32px); box-sizing: border-box; }
 .kb-page-head { display: flex; align-items: flex-start; gap: var(--space-3); }
@@ -185,8 +187,8 @@
 .kb-file { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); border: 1px solid var(--c-border-subtle); background: var(--c-surface-subtle); }
 .kb-file > div { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 0.875rem; }
 .kb-file strong { overflow-wrap: anywhere; }
-/* Sticky beside the article, and scrolling on its own when taller than the view: its last sections stay reachable. */
-.kb-side { width: 288px; flex: none; display: flex; flex-direction: column; padding-left: var(--space-5); border-left: 1px solid var(--c-border-subtle); font-size: 0.875rem; line-height: 1.5; position: sticky; top: 0; align-self: flex-start; max-height: calc(100dvh - var(--topbar-h, 56px) - var(--space-5)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+/* Beside the article and scrolling with it, one scrollbar for the whole reading area; only the contents, last in the column, stays in view (sticky) to light the passage being read. */
+.kb-side { width: 288px; flex: none; display: flex; flex-direction: column; padding-left: var(--space-5); border-left: 1px solid var(--c-border-subtle); font-size: 0.875rem; line-height: 1.5; min-width: 0; }
 /* Each fact is a quiet label over its value, the facts parted by a hairline. */
 .kb-side-sec { display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-4) 0; border-top: 1px solid var(--c-border-subtle); }
 .kb-side-sec:first-child { border-top: 0; padding-top: 0; }
@@ -197,6 +199,7 @@
 .kb-side-sec ul, .kb-side-sec ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
 .kb-side-sec a { color: var(--c-primary); overflow-wrap: anywhere; }
 .kb-side-line { display: grid; gap: 2px; }
+.kb-side .kb-toc { position: sticky; top: 0; max-height: calc(100dvh - var(--topbar-h, 56px)); overflow-y: auto; overscroll-behavior: contain; }
 .kb-toc li.sub { padding-left: var(--space-3); }
 .kb-toc a { color: var(--c-text-muted); text-decoration: none; }
 .kb-toc a[aria-current="location"] { color: var(--c-primary); font-weight: 600; }
@@ -222,7 +225,6 @@
 	.kb-article { max-width: none; }
 	.kb-side { width: auto; position: static; max-height: none; overflow: visible; padding-left: 0; border-left: 0; border-top: 1px solid var(--c-border-subtle); padding-top: var(--space-2); }
 	.kb-side .kb-toc { display: none; }
-	.kb-side .kb-toc + .kb-side-sec { border-top: 0; }
 	.kb[data-page="doc"] .kb-split { grid-template-columns: minmax(0, 1fr); }
 	.kb[data-page="doc"] .kb-column { display: none; }
 	.kb[data-page="doc"] .kb-back { display: inline-grid; }
@@ -475,7 +477,6 @@ dialog.modal.kb-office-modal[open] {
 .kb-beside .kb-reader-body { flex-direction: column; padding: var(--space-4); gap: var(--space-5); }
 .kb-beside .kb-article { max-width: none; }
 .kb-beside .kb-side { width: auto; position: static; max-height: none; overflow: visible; padding-left: 0; border-left: 0; border-top: 1px solid var(--c-border-subtle); padding-top: var(--space-2); }
-.kb-beside .kb-side .kb-toc + .kb-side-sec { border-top: 0; }
 .kb-ask-open { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--c-border-subtle); }
 
 /* ---------- The memory's scopes and the machines syncing it (ADR 0040) ---------- */

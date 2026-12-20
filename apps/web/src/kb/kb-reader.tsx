@@ -198,6 +198,25 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 						))}
 					</article>
 					<aside className="kb-side" aria-label={titleOf(doc, copy)}>
+						<WhoSees document={doc} own={own} />
+						{own && <ClassificationSection document={doc} />}
+						<OriginSection document={doc} />
+						{own && <AiSection view={view} />}
+						{view.sources.length > 0 && (
+							<section className="kb-side-sec">
+								<h3>{copy.reader.source}</h3>
+								{view.sources.map((s) => (
+									<div key={`${s.chatId}:${s.seq}`} className="kb-side-line">
+										<span className="muted">{copy.reader.sourceSaved(relativeTime(s.savedAt, nowSeconds(), copy))}</span>
+										<Link to={kbPaths.source(s.chatId, s.seq)}>{copy.reader.openSource}</Link>
+									</div>
+								))}
+							</section>
+						)}
+						<LinkList title={copy.reader.backlinks} links={view.backlinks} copy={copy} />
+						<LinkList title={copy.reader.links} links={view.outgoing} copy={copy} />
+						<TagSection document={doc} editable={own && status.writable} />
+						<Translation document={doc} />
 						{titled.length > 1 && (
 							<nav className="kb-side-sec kb-toc" aria-label={copy.reader.toc}>
 								<h3>{copy.reader.toc}</h3>
@@ -219,25 +238,6 @@ function DocumentReader({ view }: { view: KbDocumentView }) {
 								</ol>
 							</nav>
 						)}
-						<WhoSees document={doc} own={own} />
-						{own && <ClassificationSection document={doc} />}
-						<OriginSection document={doc} />
-						{own && <AiSection view={view} />}
-						{view.sources.length > 0 && (
-							<section className="kb-side-sec">
-								<h3>{copy.reader.source}</h3>
-								{view.sources.map((s) => (
-									<div key={`${s.chatId}:${s.seq}`} className="kb-side-line">
-										<span className="muted">{copy.reader.sourceSaved(relativeTime(s.savedAt, nowSeconds(), copy))}</span>
-										<Link to={kbPaths.source(s.chatId, s.seq)}>{copy.reader.openSource}</Link>
-									</div>
-								))}
-							</section>
-						)}
-						<LinkList title={copy.reader.backlinks} links={view.backlinks} copy={copy} />
-						<LinkList title={copy.reader.links} links={view.outgoing} copy={copy} />
-						<TagSection document={doc} editable={own && status.writable} />
-						<Translation document={doc} />
 					</aside>
 				</div>
 			</div>
