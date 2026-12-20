@@ -137,10 +137,11 @@
 .kb-reader { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .kb-reader-bar { display: flex; align-items: center; gap: var(--space-2); min-height: var(--topbar-h, 56px); padding: var(--space-2) var(--space-5); border-bottom: 1px solid var(--c-border-subtle); }
 .kb-reader-scroll { flex: 1; min-height: 0; overflow-y: auto; }
-.kb-reader-body { display: flex; gap: var(--space-7, 32px); padding: var(--space-7, 32px) var(--space-5) var(--space-8, 48px) var(--space-7, 40px); }
-.kb-article { flex: 1; min-width: 0; max-width: 720px; display: flex; flex-direction: column; gap: var(--space-4); font-size: 1rem; line-height: 1.6; }
-.kb-reader[data-size="small"] .kb-article { font-size: 0.9375rem; }
-.kb-reader[data-size="large"] .kb-article { font-size: 1.125rem; }
+/* The text and the facts beside it sit together in the middle of a wide screen, the text at a comfortable reading measure. */
+.kb-reader-body { display: flex; justify-content: center; gap: var(--space-7); padding: var(--space-6) var(--space-6) var(--space-8); }
+.kb-article { flex: 1; min-width: 0; max-width: 44em; display: flex; flex-direction: column; gap: var(--space-4); font-size: 1.125rem; line-height: 1.7; }
+.kb-reader[data-size="small"] .kb-article { font-size: 1rem; }
+.kb-reader[data-size="large"] .kb-article { font-size: 1.25rem; }
 .kb-article h1 { margin: 0; font-size: 1.875em; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .kb-passage { display: flex; flex-direction: column; gap: var(--space-3); scroll-margin-top: var(--space-4); }
 .kb-passage h2 { margin: var(--space-3) 0 0; font-size: 1.25em; }
@@ -185,9 +186,14 @@
 .kb-file > div { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 0.875rem; }
 .kb-file strong { overflow-wrap: anywhere; }
 /* Sticky beside the article, and scrolling on its own when taller than the view: its last sections stay reachable. */
-.kb-side { width: 220px; flex: none; display: flex; flex-direction: column; gap: var(--space-5); font-size: 0.8125rem; position: sticky; top: 0; align-self: flex-start; max-height: calc(100dvh - var(--topbar-h, 56px) - var(--space-5)); overflow-y: auto; overscroll-behavior: contain; }
-.kb-side-sec { display: grid; gap: var(--space-2); }
-.kb-side-sec h3 { margin: 0; font-size: 0.8125rem; }
+.kb-side { width: 288px; flex: none; display: flex; flex-direction: column; padding-left: var(--space-5); border-left: 1px solid var(--c-border-subtle); font-size: 0.875rem; line-height: 1.5; position: sticky; top: 0; align-self: flex-start; max-height: calc(100dvh - var(--topbar-h, 56px) - var(--space-5)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+/* Each fact is a quiet label over its value, the facts parted by a hairline. */
+.kb-side-sec { display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-4) 0; border-top: 1px solid var(--c-border-subtle); }
+.kb-side-sec:first-child { border-top: 0; padding-top: 0; }
+.kb-side-sec h3 { margin: 0 0 2px; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; color: var(--c-text-muted); }
+.kb-side-sec > span:not(.muted) { color: var(--c-text); font-weight: 500; }
+.kb-side-sec .muted { font-size: 0.8125rem; }
+.kb-side-sec .btn { justify-self: start; }
 .kb-side-sec ul, .kb-side-sec ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
 .kb-side-sec a { color: var(--c-primary); overflow-wrap: anywhere; }
 .kb-side-line { display: grid; gap: 2px; }
@@ -213,8 +219,10 @@
    only beside it), and an open document takes the list's place. */
 @media (max-width: 1100px) {
 	.kb-reader-body { flex-direction: column; }
-	.kb-side { width: auto; position: static; max-height: none; overflow: visible; border-top: 1px solid var(--c-border-subtle); padding-top: var(--space-4); }
+	.kb-article { max-width: none; }
+	.kb-side { width: auto; position: static; max-height: none; overflow: visible; padding-left: 0; border-left: 0; border-top: 1px solid var(--c-border-subtle); padding-top: var(--space-2); }
 	.kb-side .kb-toc { display: none; }
+	.kb-side .kb-toc + .kb-side-sec { border-top: 0; }
 	.kb[data-page="doc"] .kb-split { grid-template-columns: minmax(0, 1fr); }
 	.kb[data-page="doc"] .kb-column { display: none; }
 	.kb[data-page="doc"] .kb-back { display: inline-grid; }
@@ -416,11 +424,11 @@ dialog.modal.kb-office-modal[open] {
 
 /* Tags (kb-tags.tsx): chips in the reader, the «Chọn» mode of lists and the bulk dialog. */
 .kb-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.kb-tag { display: inline-flex; align-items: center; gap: 2px; min-height: 28px; padding: 0 var(--space-2); border-radius: 999px; border: 1px solid var(--c-border-subtle); background: var(--c-surface-subtle); font-size: 0.8125rem; color: var(--c-text); }
+.kb-tag { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-width: 0; min-height: 28px; padding: 2px var(--space-2); border-radius: 14px; border: 1px solid var(--c-border-subtle); background: var(--c-surface-subtle); font-size: 0.8125rem; color: var(--c-text); }
 .kb-tag-x { border: 0; background: none; color: var(--c-text-muted); cursor: pointer; padding: 0 2px; min-width: 24px; min-height: 24px; font-size: 1rem; line-height: 1; }
 .kb-tag-x:hover { color: var(--c-text); }
 .kb-tag-offer { cursor: pointer; border-style: dashed; }
-.kb-tag-link { color: inherit; text-decoration: none; }
+.kb-tag-link { min-width: 0; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .kb-tag-link:hover { color: var(--c-primary); }
 .kb-tag-index .kb-tags { margin-top: var(--space-2); }
 .kb-tag-offer:hover { background: var(--c-hover); }
@@ -447,7 +455,9 @@ dialog.modal.kb-office-modal[open] {
 .kb-beside .kb-back, .kb-beside .kb-size { display: none; }
 .kb-beside .kb-reader-bar { flex-wrap: wrap; padding: var(--space-2) var(--space-3); }
 .kb-beside .kb-reader-body { flex-direction: column; padding: var(--space-4); gap: var(--space-5); }
-.kb-beside .kb-side { width: auto; position: static; max-height: none; overflow: visible; border-top: 1px solid var(--c-border-subtle); padding-top: var(--space-4); }
+.kb-beside .kb-article { max-width: none; }
+.kb-beside .kb-side { width: auto; position: static; max-height: none; overflow: visible; padding-left: 0; border-left: 0; border-top: 1px solid var(--c-border-subtle); padding-top: var(--space-2); }
+.kb-beside .kb-side .kb-toc + .kb-side-sec { border-top: 0; }
 .kb-ask-open { border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--c-border-subtle); }
 
 /* ---------- The memory's scopes and the machines syncing it (ADR 0040) ---------- */
