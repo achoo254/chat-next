@@ -6,6 +6,7 @@
 // the server trims, drops repeats and keeps at most MAX_TAGS.
 import { useState, type FormEvent } from "react";
 import { Link } from "../router.tsx";
+import { Icon } from "../components/screen-icons.tsx";
 import { useServices } from "../messaging/data/services.tsx";
 import { DialogHead, Modal, useDomId } from "../messaging/ui/parts.tsx";
 import { kbErrorKind, newOpId, type KbDocument } from "./kb-api.ts";
@@ -112,7 +113,7 @@ export function TagSection({ document: doc, editable }: { document: KbDocument; 
 							</Link>
 							{editable && (
 								<button type="button" className="kb-tag-x" aria-label={copy.tags.remove(tag)} title={copy.tags.remove(tag)} disabled={busy} onClick={() => save(withTags(doc.tags, [], [tag]))}>
-									×
+									<Icon name="x" small />
 								</button>
 							)}
 						</li>
@@ -126,8 +127,8 @@ export function TagSection({ document: doc, editable }: { document: KbDocument; 
 							{copy.tags.add}
 						</label>
 						<input id={inputId} value={draft} placeholder={copy.tags.addPlaceholder} maxLength={MAX_TAG_CHARS * 4} enterKeyHint="done" onChange={(event) => setDraft(event.target.value)} />
-						<button type="submit" className="btn btn-sm" disabled={busy || cleanTag(draft) === ""}>
-							{copy.tags.add}
+						<button type="submit" className="kb-tag-add" aria-label={copy.tags.add} title={copy.tags.add} disabled={busy || cleanTag(draft) === ""}>
+							<Icon name="plus" small />
 						</button>
 					</form>
 					{note !== "" && (
@@ -135,7 +136,8 @@ export function TagSection({ document: doc, editable }: { document: KbDocument; 
 							{note}
 						</p>
 					)}
-					<button type="button" className="btn btn-sm kb-tag-suggest" onClick={suggest} disabled={suggestions.kind === "loading"}>
+					<button type="button" className="kb-tag-suggest" onClick={suggest} disabled={suggestions.kind === "loading"}>
+						<Icon name="bulb" small />
 						{suggestions.kind === "loading" ? copy.tags.suggesting : copy.tags.suggest}
 					</button>
 					{suggestions.kind === "ready" &&
@@ -147,7 +149,8 @@ export function TagSection({ document: doc, editable }: { document: KbDocument; 
 									{offered.map((tag) => (
 										<li key={tag}>
 											<button type="button" className="kb-tag kb-tag-offer" aria-label={copy.tags.addSuggested(tag)} disabled={busy} onClick={() => save(withTags(doc.tags, [tag], []))}>
-												+ {tag}
+												<Icon name="plus" small />
+												{tag}
 											</button>
 										</li>
 									))}
