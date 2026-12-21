@@ -192,7 +192,7 @@ type Service struct {
 	tunnelRE  *regexp.Regexp
 	// tunnelDomains are the domains a machine tunnel may be under.
 	tunnelDomains []string
-	now       func() time.Time
+	now           func() time.Time
 	// after runs f after d (time.AfterFunc; tests run it by hand).
 	after func(d time.Duration, f func()) stopper
 
