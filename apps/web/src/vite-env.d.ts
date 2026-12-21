@@ -13,7 +13,7 @@ interface ImportMetaEnv {
 	readonly VITE_API_ORIGIN?: string;
 	/** Version of the native app, shown in the session list (ExchangeNativeCode). */
 	readonly VITE_APP_VERSION?: string;
-	/** STUN servers of the terminal's direct path, "host:port,host:port" ("" for none); unset: the relay's host. */
+	/** STUN servers of the terminal's direct path, "host:port,host:port" ("" for none); unset: a public STUN server. */
 	readonly VITE_TERMINAL_STUN?: string;
 	/** When the bundle was built, Unix milliseconds as text (vite.config.ts sets it). */
 	readonly VITE_BUILD_TIME?: string;

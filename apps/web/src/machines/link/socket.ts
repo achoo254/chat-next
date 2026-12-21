@@ -22,8 +22,8 @@ function escapeRegExp(text: string): string {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** A machine's tunnel: wss://<subdomain>.tunnel.<domain>, nothing else. */
-const TUNNEL = new RegExp(`^wss://[a-z0-9-]+\\.tunnel\\.${escapeRegExp(brand.domain)}/?$`);
+/** A machine's tunnel: wss://<subdomain>.<one of the brand's tunnel domains>, nothing else. */
+const TUNNEL = new RegExp(`^wss://[a-z0-9-]+\\.(?:${brand.tunnelDomains.map(escapeRegExp).join("|")})/?$`);
 /** The agent on this computer, for development only (`tunelo run --port N`). */
 const LOCAL = /^ws:\/\/127\.0\.0\.1:([0-9]{1,5})\/?$/;
 

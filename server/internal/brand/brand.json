@@ -1,5 +1,6 @@
 {
   "appName": "Chat",
   "shortName": "Chat",
-  "pushSenderName": "Chat"
+  "pushSenderName": "Chat",
+  "tunnelDomain": "hoandat.io.vn"
 }

@@ -1,6 +1,7 @@
 package brand
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,6 +22,15 @@ func TestEmbeddedNamesMatchTheBrandConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var shared struct {
+		SharedDomains struct {
+			Tunnel string `json:"tunnel"`
+		} `json:"sharedDomains"`
+	}
+	if err := json.Unmarshal(source, &shared); err != nil {
+		t.Fatal(err)
+	}
+	want.TunnelDomain = shared.SharedDomains.Tunnel
 	if embedded != want {
 		t.Fatalf("server/internal/brand/brand.json is %+v, brand.config.json says %+v: run pnpm brand:gen", embedded, want)
 	}

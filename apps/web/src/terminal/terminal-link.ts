@@ -73,9 +73,11 @@ const IDLE_MS = 60_000;
 /** The round trip shown changes at most this often. */
 const RTT_EMIT_MS = 1_000;
 
-/** The default STUN server: the relay's host (docs/terminal-wire.md, "Đường thẳng"). */
-export function defaultIceServers(domain: string): { urls: string }[] {
-	return [{ urls: `stun:tunnel.${domain}:3478` }];
+/** The default STUN server: a public one, so the direct path needs no server of ours (docs/terminal-wire.md, "Đường thẳng"). */
+export const DEFAULT_STUN = "stun.cloudflare.com:3478";
+
+export function defaultIceServers(): { urls: string }[] {
+	return [{ urls: `stun:${DEFAULT_STUN}` }];
 }
 
 // --- what the link needs of the world ----------------------------------------

@@ -25,6 +25,9 @@ type Names struct {
 	ShortName string `json:"shortName"`
 	// PushSenderName titles push notifications that hide the message.
 	PushSenderName string `json:"pushSenderName"`
+	// TunnelDomain is the domain of machine tunnels (sharedDomains.tunnel);
+	// empty: they live under tunnel.<tenant domain> only.
+	TunnelDomain string `json:"tunnelDomain,omitempty"`
 }
 
 // Load returns the embedded names.
@@ -39,6 +42,7 @@ func parse(b []byte) (Names, error) {
 	}
 	n.AppName, n.ShortName = strings.TrimSpace(n.AppName), strings.TrimSpace(n.ShortName)
 	n.PushSenderName = strings.TrimSpace(n.PushSenderName)
+	n.TunnelDomain = strings.ToLower(strings.TrimSpace(n.TunnelDomain))
 	if n.AppName == "" || n.ShortName == "" || n.PushSenderName == "" {
 		return Names{}, fmt.Errorf("brand: brand.json needs appName, shortName and pushSenderName")
 	}

@@ -24,7 +24,8 @@
   },
   "sharedDomains": {
     "media": "media.chat-media.invalid",
-    "miniApp": "chat-apps.invalid"
+    "miniApp": "chat-apps.invalid",
+    "tunnel": "hoandat.io.vn"
   },
   "devOrigins": ["http://localhost:5173"],
   "pushSenderName": "Chat"

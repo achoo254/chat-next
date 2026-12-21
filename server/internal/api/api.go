@@ -301,8 +301,12 @@ func New(ctx context.Context, cfg config.Config, st *store.Store, httpClient *ht
 	if kbMeaning != nil {
 		kbSearches = kbMeaning
 	}
+	brandNames, err := brand.Load()
+	if err != nil {
+		return nil, err
+	}
 	machines, err := machineapi.New(machineapi.Config{
-		TenantID: cfg.TenantID, TenantDomain: cfg.TenantDomain, Resource: publicOrigin + "/mcp", AdmitNewUser: routes.AdmitSignup,
+		TenantID: cfg.TenantID, TenantDomain: cfg.TenantDomain, TunnelDomain: brandNames.TunnelDomain, Resource: publicOrigin + "/mcp", AdmitNewUser: routes.AdmitSignup,
 		KeyProofs: keyProofs, Grants: grants, Alerts: hookSvc, Reports: hookSvc, Inbox: chatSvc,
 		KBSearches: kbSearches,
 	},

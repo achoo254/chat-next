@@ -7,7 +7,7 @@
 //!
 //! `--stun host:port[,host:port]` (or `TUNELO_TERM_STUN`) sets the STUN
 //! servers for the direct path; an empty list disables STUN. Default:
-//! `tunnel.hoandat.com:3478`.
+//! `stun.cloudflare.com:3478`.
 
 use std::path::PathBuf;
 use std::process::ExitCode;

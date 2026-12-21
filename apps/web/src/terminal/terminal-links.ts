@@ -1,16 +1,15 @@
 // One terminal link per machine for the hub's lifetime, shared by the dock
 // and the path pill of the session header. Kept apart from the dock so the
 // pill can show on every view without loading xterm.
-import { brand } from "../brand.ts";
 import type { LinkHub } from "../machines/link/link-hub.ts";
 import { browserPeers, defaultIceServers, TerminalLink } from "./terminal-link.ts";
 
 const linksOfHub = new WeakMap<LinkHub, Map<string, TerminalLink>>();
 
-/** STUN servers: VITE_TERMINAL_STUN ("host:port,host:port", "" for none) or the relay's own. */
+/** STUN servers: VITE_TERMINAL_STUN ("host:port,host:port", "" for none) or the public default. */
 function iceServers(): { urls: string }[] {
 	const configured = import.meta.env.VITE_TERMINAL_STUN;
-	if (configured === undefined) return defaultIceServers(brand.domain);
+	if (configured === undefined) return defaultIceServers();
 	return configured
 		.split(",")
 		.map((s) => s.trim())

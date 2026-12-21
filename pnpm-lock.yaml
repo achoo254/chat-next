@@ -12,8 +12,8 @@ importers:
   .:
     devDependencies:
       '@achoo254/brand':
-        specifier: github:achoo254/shared-next#v0.14.0&path:/packages/brand
-        version: https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand
+        specifier: github:achoo254/shared-next#v0.27.0&path:/packages/brand
+        version: https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand
       '@bufbuild/buf':
         specifier: 1.73.0
         version: 1.73.0
@@ -132,13 +132,13 @@ importers:
     dependencies:
       '@achoo254/app-shell':
         specifier: github:achoo254/shared-next#v0.14.0&path:/packages/app-shell
-        version: https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/app-shell(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand)(react@19.3.0)
+        version: https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/app-shell(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand)(react@19.3.0)
       '@achoo254/app-switcher':
         specifier: github:achoo254/shared-next#v0.26.0&path:/packages/app-switcher
-        version: https://codeload.github.com/achoo254/shared-next/tar.gz/f1e57205f107c48605f15c947c09c082fd85eebd#path:/packages/app-switcher(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand)(react@19.3.0)
+        version: https://codeload.github.com/achoo254/shared-next/tar.gz/f1e57205f107c48605f15c947c09c082fd85eebd#path:/packages/app-switcher(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand)(react@19.3.0)
       '@achoo254/brand':
-        specifier: github:achoo254/shared-next#v0.14.0&path:/packages/brand
-        version: https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand
+        specifier: github:achoo254/shared-next#v0.27.0&path:/packages/brand
+        version: https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand
       '@achoo254/capacitor-system-auth':
         specifier: github:achoo254/shared-next#v0.14.0&path:/packages/capacitor-system-auth
         version: https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/capacitor-system-auth(@capacitor/core@8.5.3)
@@ -159,7 +159,7 @@ importers:
         version: link:../../packages/remote-protocol
       '@achoo254/support-card':
         specifier: github:achoo254/shared-next#v0.25.0&path:/packages/support-card
-        version: https://codeload.github.com/achoo254/shared-next/tar.gz/701070babd77177078ddf882d377942133fe4390#path:/packages/support-card(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand)(react@19.3.0)
+        version: https://codeload.github.com/achoo254/shared-next/tar.gz/701070babd77177078ddf882d377942133fe4390#path:/packages/support-card(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand)(react@19.3.0)
       '@aparajita/capacitor-secure-storage':
         specifier: 8.0.1
         version: 8.0.1
@@ -384,9 +384,9 @@ packages:
       '@achoo254/brand': '>=0.3.0 <1'
       react: ^19.0.0
 
-  '@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand':
-    resolution: {gitHosted: true, integrity: sha512-mfyKOHCYnUtJ74/VHlOCGKnweWtWIXU0NRSWVccTE2ykQdKtmHPxPq4GNy/3Z5NS2yk51isfa65F9zxBMrfeAw==, path: /packages/brand, tarball: https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16}
-    version: 0.3.0
+  '@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand':
+    resolution: {gitHosted: true, integrity: sha512-+FZ63+xGIBL0U2t2P9dzYCdrO6FyBNepcF9nkTSoVZWO5iccno6RFFy2jTPxSFvSMywpeipk70iWwr8+2MHI+g==, path: /packages/brand, tarball: https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898}
+    version: 0.4.0
     engines: {node: '>=22.12'}
     hasBin: true
 
@@ -2142,6 +2142,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   globalthis@1.0.4:
     resolution: {integrity: sha512-DpLKbNU4WylpxJykQujfCcwYWiV/Jhm50Goo0wrVILAv5jOr9d+H+UR3PhSCD2rCCEIg0uc+G+muBTwD54JhDQ==}
@@ -3344,17 +3345,17 @@ packages:
 
 snapshots:
 
-  '@achoo254/app-shell@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/app-shell(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand)(react@19.3.0)':
+  '@achoo254/app-shell@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/app-shell(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand)(react@19.3.0)':
     dependencies:
-      '@achoo254/brand': https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand
+      '@achoo254/brand': https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand
       react: 19.3.0
 
-  '@achoo254/app-switcher@https://codeload.github.com/achoo254/shared-next/tar.gz/f1e57205f107c48605f15c947c09c082fd85eebd#path:/packages/app-switcher(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand)(react@19.3.0)':
+  '@achoo254/app-switcher@https://codeload.github.com/achoo254/shared-next/tar.gz/f1e57205f107c48605f15c947c09c082fd85eebd#path:/packages/app-switcher(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand)(react@19.3.0)':
     dependencies:
-      '@achoo254/brand': https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand
+      '@achoo254/brand': https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand
       react: 19.3.0
 
-  '@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand':
+  '@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand':
     dependencies:
       ajv: 8.20.0
 
@@ -3362,9 +3363,9 @@ snapshots:
     dependencies:
       '@capacitor/core': 8.5.3
 
-  '@achoo254/support-card@https://codeload.github.com/achoo254/shared-next/tar.gz/701070babd77177078ddf882d377942133fe4390#path:/packages/support-card(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand)(react@19.3.0)':
+  '@achoo254/support-card@https://codeload.github.com/achoo254/shared-next/tar.gz/701070babd77177078ddf882d377942133fe4390#path:/packages/support-card(@achoo254/brand@https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand)(react@19.3.0)':
     dependencies:
-      '@achoo254/brand': https://codeload.github.com/achoo254/shared-next/tar.gz/543c6b3281765182c962d75defe9e837b5687a16#path:/packages/brand
+      '@achoo254/brand': https://codeload.github.com/achoo254/shared-next/tar.gz/a26cc35b783fddca4541a74e78a7b36d0af89898#path:/packages/brand
     optionalDependencies:
       react: 19.3.0
 

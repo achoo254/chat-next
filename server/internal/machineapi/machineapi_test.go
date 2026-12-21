@@ -175,7 +175,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{t: t, store: st, notifier: &notifier{}, idp: provider, userID: u.ID, clock: time.Unix(1_800_000_000, 0),
 		grants: &kicker{}, machineKey: newKey(t)}
 	e.alerts = &triager{operator: u.ID}
-	e.svc, err = New(Config{TenantID: tenant, TenantDomain: "hoandat.com", Resource: resource, KeyProofs: proofs, Grants: e.grants,
+	e.svc, err = New(Config{TenantID: tenant, TenantDomain: "hoandat.com", TunnelDomain: "Tunnels.test", Resource: resource, KeyProofs: proofs, Grants: e.grants,
 		Alerts: e.alerts, Reports: e.alerts},
 		st, verifier, e.notifier, ratelimit.NewMemory(), quiet)
 	if err != nil {
@@ -532,6 +532,19 @@ func TestRegisteredMachineTunnelIsChecked(t *testing.T) {
 	if list, _ := e.store.ListMachines(ctx, tenant, e.userID); list[0].TunnelURL != machineTunnel(ownerSub, id) {
 		t.Fatalf("own tunnel recorded %q", list[0].TunnelURL)
 	}
+	// The same subdomain under the brand's tunnel domain is the machine's
+	// too; another account's is still refused there.
+	own := "wss://" + MachineSubdomain(ownerSub, "tunelo."+strconv.FormatInt(id, 10)) + ".tunnels.test"
+	if refused, err := beat(own); err != nil || refused {
+		t.Fatalf("own tunnel on the brand domain: %v %v", refused, err)
+	}
+	if list, _ := e.store.ListMachines(ctx, tenant, e.userID); list[0].TunnelURL != own {
+		t.Fatalf("own tunnel on the brand domain recorded %q", list[0].TunnelURL)
+	}
+	other := "wss://" + MachineSubdomain("acc_2", "tunelo."+strconv.FormatInt(id, 10)) + ".tunnels.test"
+	if refused, err := beat(other); err != nil || !refused {
+		t.Fatalf("another account's tunnel on the brand domain: %v %v", refused, err)
+	}
 }
 
 // What the agent sends stays metadata: no session content, no secret of the
@@ -589,7 +602,7 @@ func TestHeartbeat(t *testing.T) {
 		}
 	}
 	for _, url := range []string{
-		"https://dat.tunnel.hoandat.com", "wss://dat.tunnel.evil.com", "wss://a.b.tunnel.hoandat.com",
+		"wss://a.b.tunnels.test", "wss://dat.tunnels.test.evil.com", "https://dat.tunnel.hoandat.com", "wss://dat.tunnel.evil.com", "wss://a.b.tunnel.hoandat.com",
 		"wss://DAT.tunnel.hoandat.com", "wss://dat.tunnel.hoandat.com/x", "wss://dat.tunnel.hoandat.com.evil.com",
 	} {
 		if _, err := e.client.Heartbeat(ctx, withSecret(&appv1.HeartbeatRequest{TunnelUrl: url, AgentVersion: "3.3.0"}, secret)); connect.CodeOf(err) != connect.CodeInvalidArgument {

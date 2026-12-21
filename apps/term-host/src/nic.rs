@@ -8,7 +8,7 @@ use std::net::{IpAddr, SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
 
 /// STUN server used when nothing else is configured (phase 1, S5).
-pub const DEFAULT_STUN: &str = "tunnel.hoandat.com:3478";
+pub const DEFAULT_STUN: &str = "stun.cloudflare.com:3478";
 /// Overrides the STUN server list: comma separated `host:port`, empty for none.
 pub const STUN_ENV: &str = "TUNELO_TERM_STUN";
 /// At most this many local sockets per peer connection.

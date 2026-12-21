@@ -146,9 +146,12 @@ type GrantRevoker interface {
 // Config holds the tenant settings.
 type Config struct {
 	TenantID string
-	// TenantDomain is the tenant's domain: tunnel addresses must be
+	// TenantDomain is the tenant's domain: tunnel addresses may be
 	// wss://<subdomain>.tunnel.<TenantDomain>.
 	TenantDomain string
+	// TunnelDomain (optional) is the brand's own tunnel domain: tunnel
+	// addresses may also be wss://<subdomain>.<TunnelDomain>.
+	TunnelDomain string
 	// Resource is the audience the owner's access tokens must carry: the
 	// chat's MCP resource, CHAT_PUBLIC_URL + "/mcp" (tunelo's one sign-in
 	// asks the IdP for it).
@@ -187,6 +190,8 @@ type Service struct {
 	limiter   ratelimit.Limiter
 	logger    *slog.Logger
 	tunnelRE  *regexp.Regexp
+	// tunnelDomains are the domains a machine tunnel may be under.
+	tunnelDomains []string
 	now       func() time.Time
 	// after runs f after d (time.AfterFunc; tests run it by hand).
 	after func(d time.Duration, f func()) stopper
@@ -217,13 +222,21 @@ func New(cfg Config, st *store.Store, tokens TokenVerifier, notifier Notifier, l
 	if cfg.TenantID == "" || cfg.TenantDomain == "" || cfg.Resource == "" || cfg.KeyProofs == nil || cfg.Grants == nil {
 		return nil, errors.New("machineapi: incomplete configuration")
 	}
-	tunnelRE, err := regexp.Compile(`^wss://[a-z0-9-]+\.tunnel\.` + regexp.QuoteMeta(strings.ToLower(cfg.TenantDomain)) + `/?$`)
+	domains := []string{"tunnel." + strings.ToLower(cfg.TenantDomain)}
+	if d := strings.ToLower(cfg.TunnelDomain); d != "" && d != domains[0] {
+		domains = append(domains, d)
+	}
+	quoted := make([]string, len(domains))
+	for i, d := range domains {
+		quoted[i] = regexp.QuoteMeta(d)
+	}
+	tunnelRE, err := regexp.Compile(`^wss://[a-z0-9-]+\.(?:` + strings.Join(quoted, "|") + `)/?$`)
 	if err != nil {
 		return nil, fmt.Errorf("machineapi: tunnel pattern: %w", err)
 	}
 	inboxPush, _ := notifier.(InboxNotifier)
 	return &Service{
-		cfg: cfg, store: st, tokens: tokens, notifier: notifier, inboxPush: inboxPush, limiter: limiter, logger: logger, tunnelRE: tunnelRE, now: time.Now,
+		cfg: cfg, store: st, tokens: tokens, notifier: notifier, inboxPush: inboxPush, limiter: limiter, logger: logger, tunnelRE: tunnelRE, tunnelDomains: domains, now: time.Now,
 		after:   func(d time.Duration, f func()) stopper { return time.AfterFunc(d, f) },
 		notices: map[int64]*noticeState{},
 	}, nil
@@ -353,12 +366,12 @@ func (s *Service) Heartbeat(ctx context.Context, req *connect.Request[appv1.Hear
 	}
 	tunnel := m.GetTunnelUrl()
 	if tunnel != "" && (len(tunnel) > maxTunnelLen || !s.tunnelRE.MatchString(tunnel)) {
-		return nil, invalid("tunnel_url must be wss://<subdomain>.tunnel." + strings.ToLower(s.cfg.TenantDomain))
+		return nil, invalid("tunnel_url must be wss://<subdomain>." + strings.Join(s.tunnelDomains, " or wss://<subdomain>."))
 	}
 	tunnel = strings.TrimSuffix(tunnel, "/")
 	// A tunnel of another account is never listed, but the machine stays
 	// alive and still learns its trusted devices.
-	refused := tunnel != "" && machine.Claimed && tunnel != s.machineTunnel(machine)
+	refused := tunnel != "" && machine.Claimed && !s.isMachineTunnel(machine, tunnel)
 	if refused {
 		s.logger.Warn("heartbeat with a tunnel of another account", "machine_id", machine.ID)
 		tunnel = ""
@@ -785,9 +798,16 @@ func (s *Service) owner(ctx context.Context, req connect.AnyRequest) (auth.Acces
 	return tok, nil
 }
 
-// machineTunnel is the only tunnel address a machine may report.
-func (s *Service) machineTunnel(m store.AuthenticatedMachine) string {
-	return "wss://" + MachineSubdomain(m.OwnerSub, machineDeviceID(m.ID)) + ".tunnel." + strings.ToLower(s.cfg.TenantDomain)
+// isMachineTunnel reports whether tunnel is the machine's own: its one
+// subdomain, under any of the tunnel domains.
+func (s *Service) isMachineTunnel(m store.AuthenticatedMachine, tunnel string) bool {
+	sub := MachineSubdomain(m.OwnerSub, machineDeviceID(m.ID))
+	for _, d := range s.tunnelDomains {
+		if tunnel == "wss://"+sub+"."+d {
+			return true
+		}
+	}
+	return false
 }
 
 func errNoChatAccount() error {

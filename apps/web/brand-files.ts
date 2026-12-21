@@ -55,7 +55,14 @@ export const MANIFEST_OPTIONS: GenerateManifestsOptions = {
 	capacitor: true,
 };
 
-/** The names the Go server shows users; pushSenderName titles notifications that hide the message. */
-export function serverBrandNames(brand: ChatBrand): { appName: string; shortName: string; pushSenderName: string } {
-	return { appName: brand.appName, shortName: brand.shortName, pushSenderName: brand.pushSenderName };
+/** The server's copy of the brand: the names it shows users and the domain of machine tunnels. */
+export function serverBrandNames(brand: ChatBrand): {
+	appName: string;
+	shortName: string;
+	pushSenderName: string;
+	tunnelDomain?: string;
+} {
+	const names = { appName: brand.appName, shortName: brand.shortName, pushSenderName: brand.pushSenderName };
+	const tunnel = brand.sharedDomains.tunnel;
+	return tunnel === undefined ? names : { ...names, tunnelDomain: tunnel };
 }

@@ -3,6 +3,7 @@
 import brandConfig from "../../../brand.config.json";
 
 const { domain, issuer } = brandConfig.primaryTenant;
+const sharedDomains: { readonly tunnel?: string } = brandConfig.sharedDomains;
 const idp = new URL(issuer);
 const webHost = brandConfig.hostTemplates.web.replace("{domain}", domain);
 
@@ -28,6 +29,8 @@ export const brand = {
 	sessionsUrl: new URL("/account#account-sessions", idp).toString(),
 	/** Where an account is deleted: the IdP account page's deletion card (the app has no deletion of its own). */
 	deleteAccountUrl: new URL("/account#account-delete", idp).toString(),
+	/** Domains a machine tunnel may be under: tunnel.<domain> and the brand's own tunnel domain, if any. */
+	tunnelDomains: [`tunnel.${domain}`, ...(sharedDomains.tunnel === undefined ? [] : [sharedDomains.tunnel])],
 	/** App URL scheme; links with it pass the allowlist (ADR 0004). */
 	urlScheme: brandConfig.urlScheme,
 } as const;

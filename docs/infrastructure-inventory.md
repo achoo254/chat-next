@@ -53,7 +53,8 @@ Chỉ có một process `chat-api` (`ecosystem.config.cjs`). Ngày 24/10/2026 b�
 ### STUN cho terminal từ xa (systemd, cài ngày 2026-11-11)
 
 Dịch vụ `stun-responder` ([`apps/stun`](../apps/stun), script và hướng dẫn ở [`infra/stun/`](../infra/stun/README.md)) trả lời STUN Binding để trình duyệt và
-`tunelo-term-host` lấy ứng viên địa chỉ công khai. Client dùng `stun:tunnel.hoandat.com:3478` (mặc định của term-host).
+`tunelo-term-host` lấy ứng viên địa chỉ công khai. Từ 21/12/2026 web và term-host mới mặc định dùng STUN công khai
+`stun.cloudflare.com:3478`; dịch vụ này chỉ còn phục vụ term-host đời cũ và được gỡ khi trả máy.
 
 | Thứ | Chi tiết |
 |---|---|
