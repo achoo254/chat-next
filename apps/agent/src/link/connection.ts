@@ -31,6 +31,7 @@ import { AgentError, type AgentCore } from "../core/agent-core.ts";
 import { type AgentUpdater, UpdateBusy, UpdateUnavailable } from "../agent-updater.ts";
 import { type AgentServices, controlService, serviceAuditDetail } from "../agent-services.ts";
 import { AttachmentError } from "../attachments/uploads.ts";
+import { locateFolder, spotlightFolders } from "../attachments/folder-locate.ts";
 import { AdvisorKeyError, type AdvisorKeyStore, rememberAdvisorKey } from "../advisor/advisor-key-store.ts";
 import { AdvisorKeyShareError } from "../advisor/advisor-key-share.ts";
 import type { AdvisorAttachmentInput, AdvisorToneInput } from "../advisor/advisor-thread.ts";
@@ -913,6 +914,14 @@ export class Connection {
         case "attachmentSave": {
           const { threadId, uploadId } = b.value;
           return this.send(id, { case: "attachmentSaved", value: { uploadId, path: core.saveUpload(threadId, uploadId) } });
+        }
+        case "folderLocate": {
+          const folders = this.ctx.macFolders;
+          const path = await locateFolder(b.value.name, b.value.entries, {
+            mayEnter: (p: string) => !this.ctx.isSensitive(p) && (folders?.allows(p) ?? true),
+            ...(process.platform === "darwin" ? { spotlight: spotlightFolders } : {}),
+          });
+          return this.send(id, { case: "folderLocated", value: { path } });
         }
         case "attachmentFetch": {
           const { threadId, attachmentId } = b.value;

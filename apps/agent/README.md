@@ -128,6 +128,12 @@ mật đã lưu, trình duyệt của máy, tài khoản AI và số liệu sử
 
 `tunelo update` đọc các release `tunelo-v*` của repo.
 
+Có gì ở 3.105.0: kéo một thư mục từ Finder (hay trình quản lý tệp) thả vào terminal của phiên thì đường dẫn của thư mục được gõ vào
+terminal. Trình duyệt không cho trang biết thư mục nằm ở đâu, chỉ cho tên và các mục bên trong, nên `FolderLocate` nhờ máy tìm:
+Spotlight trên macOS, rồi duyệt thư mục home (sâu tối đa 5 tầng, bỏ thư mục ẩn, `node_modules`, `Library`). Máy chọn thư mục cùng
+tên chứa đủ các mục thiết bị gửi, không mở thư mục nhạy cảm hay thư mục macOS chưa cho tunelo vào. Chỉ đúng khi thư mục nằm trên
+chính máy của phiên; tunelo cũ hơn thì terminal báo cần cập nhật.
+
 Có gì ở 3.5.1: mở lại một phiên bằng `claude --resume` (kể cả từ terminal của app) mà chưa gõ gì không còn hiện là đang chạy.
 Claude chỉ ghi thêm vài dòng sổ sách (tệp đính kèm, chi phí, chế độ) lúc mở và lúc thoát; tunelo chỉ coi là đang chạy khi một
 lượt thật ghi vào transcript trong phút vừa qua.

@@ -449,6 +449,12 @@ message Frame {
     // A device → B, answered with BrowserDownloadData
     BrowserDownloadRead browser_download_read = 240;
     BrowserDownloadData browser_download_data = 241;
+    // A folder dropped onto a session's terminal (tunelo 3.105.0+); see
+    // FolderLocate. An older tunelo answers with
+    // ERROR_REASON_UNSUPPORTED_REQUEST.
+    // A device → B, answered with FolderLocated
+    FolderLocate folder_locate = 242;
+    FolderLocated folder_located = 243;
   }
 }
 
@@ -1215,6 +1221,27 @@ message AttachmentSaved {
   string upload_id = 1;
   // Absolute, in the machine's own form.
   string path = 2;
+}
+
+// A folder dragged from the device's file manager onto a session's
+// terminal. A browser never tells a page where a dropped folder is, only its
+// name and what it holds, so B looks for a folder of that name on its own
+// disks (Spotlight on macOS, its user's home folder otherwise) holding those
+// entries, and the device types the path it answers into the terminal. Only
+// right when the folder is on this machine (the device is the machine
+// itself); B never opens a folder macOS has not let tunelo into, nor a
+// sensitive one. Answered with FolderLocated.
+message FolderLocate {
+  // The folder's own name, no separator.
+  string name = 1;
+  // Names of some of its direct entries (at most 32), to tell folders of
+  // the same name apart; empty for an empty folder.
+  repeated string entries = 2;
+}
+
+message FolderLocated {
+  // Absolute, in the machine's own form; empty when B found no such folder.
+  string path = 1;
 }
 
 // A file that went with a user message (TextItem.attachments).

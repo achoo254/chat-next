@@ -35,6 +35,7 @@ import { formatBytes } from "../messaging/media/media-format.ts";
 import { DropZone, useFileDrop } from "../machines/attachment-tray.tsx";
 import { useDictation } from "./dictation.ts";
 import { ImageTooLarge, imageIntoMachine, pastedFiles, pathInput } from "./terminal-image.ts";
+import { FolderUnsupported, folderEntryNames, locateOnMachine } from "./terminal-folder.ts";
 import { KeySheet } from "./key-sheet.tsx";
 import { loadPrefs, rowOf, savePrefs, type KeyPrefs } from "./key-prefs.ts";
 import { afterKey, keySequence, LiveInput, MobileKeyBar, NO_MODIFIERS, tapLatch, withModifiers, type BarKey, type Modifier, type Modifiers } from "./mobile-key-bar.tsx";
@@ -758,13 +759,43 @@ export function TerminalDock({
 		for (const file of files) uploads.current = uploads.current.then(() => (leaving.current ? undefined : sendFile(file)));
 	};
 	const pickImage = (file: File) => sendFiles([file]);
+	/** A folder dropped from this computer: the machine finds where it is, and its path is typed into the focused pane. */
+	const typeFolderPath = async (folder: FileSystemDirectoryEntry): Promise<void> => {
+		if (focused === null) return setImageError(tt.keys.folderNotFound(folder.name));
+		const pane = focused;
+		setImageError(tt.keys.folderLooking(folder.name));
+		try {
+			const path = await locateOnMachine(link, folder.name, await folderEntryNames(folder));
+			if (leaving.current) return;
+			if (path === "") return setImageError(tt.keys.folderNotFound(folder.name));
+			const bracketed = handles.current.get(pane.id)?.bracketedPaste() ?? false;
+			terminal.input(pane.session, encoder.encode(pathInput(path, bracketed)));
+			setImageError("");
+		} catch (err) {
+			if (leaving.current) return;
+			setImageError(err instanceof FolderUnsupported ? tt.keys.folderNeedsUpdate : tt.keys.folderNotFound(folder.name));
+		}
+	};
+	/** Folders go after any files still going, one at a time, so their paths are typed in the order dropped. */
+	const sendFolders = (folders: readonly FileSystemDirectoryEntry[]) => {
+		setImageError("");
+		setTooLargeAlert("");
+		for (const folder of folders) uploads.current = uploads.current.then(() => (leaving.current ? undefined : typeFolderPath(folder)));
+	};
 	// Files dragged onto a session's terminal go the same way (the chat's composer is not on screen here). The dock
 	// takes every drop over a session, even one it cannot send now, so the browser never opens the file instead.
-	const drop = useFileDrop(thread !== undefined, (files) => {
-		if (imageLimits === null) return setImageError(t.agent.attach.needsUpdate);
-		if (!online) return setImageError(tt.keys.imageFailed);
-		sendFiles(files);
-	});
+	const drop = useFileDrop(
+		thread !== undefined,
+		(files) => {
+			if (imageLimits === null) return setImageError(t.agent.attach.needsUpdate);
+			if (!online) return setImageError(tt.keys.imageFailed);
+			sendFiles(files);
+		},
+		(folders) => {
+			if (!online) return setImageError(tt.keys.folderNotFound(folders[0]?.name ?? ""));
+			sendFolders(folders);
+		},
+	);
 	// An image pasted with Ctrl+V / ⌘V goes the same way. xterm stops a paste at its own input, so this listens on the
 	// capture phase; a paste of text (or of nothing) is left to xterm.
 	const pasteFiles = (event: ClipboardEvent<HTMLElement>) => {

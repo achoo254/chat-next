@@ -48,10 +48,24 @@ export function dragHasFiles(types: readonly string[]): boolean {
 }
 
 /**
- * Drag handlers for an area that takes dropped files: `dragging` is true
- * while files are over it (children entering and leaving included).
+ * The folders among dropped items. A folder must be asked for while the drop
+ * event runs: the browser empties the items once it returns.
  */
-export function useFileDrop(enabled: boolean, onFiles: (files: File[]) => void) {
+export function droppedFolders(items: DataTransferItemList | null): FileSystemDirectoryEntry[] {
+	const folders: FileSystemDirectoryEntry[] = [];
+	for (const item of items ?? []) {
+		const entry = item.kind === "file" ? item.webkitGetAsEntry?.() : null;
+		if (entry?.isDirectory) folders.push(entry as FileSystemDirectoryEntry);
+	}
+	return folders;
+}
+
+/**
+ * Drag handlers for an area that takes dropped files: `dragging` is true
+ * while files are over it (children entering and leaving included). With
+ * `onFolders`, dropped folders go there and only the other files to `onFiles`.
+ */
+export function useFileDrop(enabled: boolean, onFiles: (files: File[]) => void, onFolders?: (folders: FileSystemDirectoryEntry[]) => void) {
 	const [dragging, setDragging] = useState(false);
 	const depth = useRef(0);
 	const files = (event: DragEvent<HTMLElement>) => dragHasFiles([...event.dataTransfer.types]);
@@ -77,7 +91,11 @@ export function useFileDrop(enabled: boolean, onFiles: (files: File[]) => void) 
 					event.preventDefault();
 					depth.current = 0;
 					setDragging(false);
-					onFiles([...event.dataTransfer.files]);
+					const folders = onFolders ? droppedFolders(event.dataTransfer.items) : [];
+					const names = new Set(folders.map((f) => f.name));
+					const plain = [...event.dataTransfer.files].filter((f) => !names.has(f.name));
+					if (folders.length > 0) onFolders?.(folders);
+					if (plain.length > 0 || folders.length === 0) onFiles(plain);
 				},
 			}
 		: {};
