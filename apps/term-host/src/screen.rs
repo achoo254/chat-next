@@ -161,6 +161,9 @@ struct Hooks {
     /// ED 3 (`CSI 3 J`, `CSI ? 3 J` in any spelling) was parsed; vt100
     /// itself ignores it.
     erase_history: bool,
+    /// REP (`CSI n b`) was parsed: how often to print the character before
+    /// it again; vt100 itself ignores it ([`Feeder::repeat`]).
+    repeat: u16,
 }
 
 impl vt100::Callbacks for Hooks {
@@ -182,6 +185,10 @@ impl vt100::Callbacks for Hooks {
             && params.first().and_then(|p| p.first()) == Some(&3)
         {
             self.erase_history = true;
+        }
+        if c == 'b' && i1.is_none() {
+            let n = params.first().and_then(|p| p.first()).copied();
+            self.repeat = n.unwrap_or(1).max(1);
         }
     }
 }
@@ -224,6 +231,9 @@ pub struct Feeder {
     keep: usize,
     /// Sequence state across calls, for the cut points.
     scan: ScanState,
+    /// The last thing fed was a printed character, not a control or a
+    /// sequence: only then does REP repeat it, as in the clients' xterm.js.
+    printed: bool,
     /// Rows scrolled off the normal screen in this epoch.
     lines: u64,
     /// `lines` counts every row (no saturated piece in this epoch).
@@ -247,7 +257,7 @@ impl Feeder {
             keep,
             Hooks {
                 title,
-                erase_history: false,
+                ..Hooks::default()
             },
         );
         parser.process(&start.state);
@@ -259,6 +269,7 @@ impl Feeder {
             parser,
             keep,
             scan: ScanState::Ground,
+            printed: false,
             lines: 0,
             exact: true,
             epoch: start.epoch,
@@ -334,6 +345,16 @@ impl Feeder {
                     start = i + 1;
                 }
             }
+            if self.scan == ScanState::Ground {
+                let text = matches!(prev, ScanState::Ground | ScanState::Utf8(_));
+                if (prev, b) == (ScanState::Csi, b'b') {
+                    // The character to repeat is on the screen once all before is fed.
+                    self.piece(&data[start..=i], Cut::Plain, on_rows);
+                    start = i + 1;
+                    self.repeat(on_rows);
+                }
+                self.printed = text && b >= 0x20 && b != 0x7f;
+            }
             if i + 1 - start >= PIECE {
                 self.piece(&data[start..=i], Cut::Plain, on_rows);
                 start = i + 1;
@@ -342,6 +363,36 @@ impl Feeder {
         if start < data.len() {
             self.piece(&data[start..], Cut::Plain, on_rows);
         }
+    }
+
+    /// Carries out the REP just parsed: prints the character left of the
+    /// cursor again, in the current attributes, in pieces that keep the row
+    /// count exact. The copies are not in the stream, so `offset` stays.
+    fn repeat(&mut self, on_rows: &mut dyn FnMut(&mut Feeder, u64, u64)) {
+        let times = usize::from(std::mem::take(&mut self.parser.callbacks_mut().repeat));
+        if times == 0 || !self.printed {
+            return;
+        }
+        let screen = self.parser.screen();
+        let (row, col) = screen.cursor_position();
+        let left = |n: u16| col.checked_sub(n).and_then(|c| screen.cell(row, c));
+        let cell = match left(1) {
+            Some(c) if c.is_wide_continuation() => left(2),
+            c => c,
+        };
+        let text = match cell {
+            Some(c) if c.has_contents() => c.contents().to_owned(),
+            _ => " ".to_owned(),
+        };
+        let per_piece = (PIECE / text.len()).max(1);
+        let offset = self.offset;
+        let mut rest = times;
+        while rest > 0 {
+            let n = rest.min(per_piece);
+            self.piece(text.repeat(n).as_bytes(), Cut::Plain, on_rows);
+            rest -= n;
+        }
+        self.offset = offset;
     }
 
     fn piece(&mut self, bytes: &[u8], cut: Cut, on_rows: &mut dyn FnMut(&mut Feeder, u64, u64)) {
@@ -793,6 +844,70 @@ mod tests {
         p.process(stream);
         let s = p.screen();
         (s.contents(), s.cursor_position(), s.alternate_screen())
+    }
+
+    /// REP (`CSI n b`) leaves the screen, the history and the numbering as
+    /// the characters written out do, however the reads split it.
+    #[test]
+    fn a_repeated_character_reads_as_written_out() {
+        let bar = "─".repeat(20);
+        let cases = [
+            (
+                "old text\r┌─\x1b[4b┬─\x1b[4b┐".to_owned(),
+                "old text\r┌─────┬─────┐".to_owned(),
+            ),
+            (
+                "\x1b[31mx\x1b[b\x1b[0b|".to_owned(),
+                "\x1b[31mxx|".to_owned(),
+            ),
+            ("a\x1b[2b\x1b[2b".to_owned(), "aaa".to_owned()),
+            // A wide character, a combining one, a blank over old text.
+            ("世\x1b[3b".to_owned(), "世世世世".to_owned()),
+            (
+                "e\u{301}\x1b[2b".to_owned(),
+                "e\u{301}e\u{301}e\u{301}".to_owned(),
+            ),
+            ("abcdef\r \x1b[3b".to_owned(), "abcdef\r    ".to_owned()),
+            // A full row, then on into the next one.
+            ("─\x1b[19b".to_owned(), bar.clone()),
+            ("─\x1b[29b".to_owned(), "─".repeat(30)),
+            // Nothing printed right before: nothing to repeat.
+            ("ab\r\x1b[5b".to_owned(), "ab\r".to_owned()),
+            ("ab\x1b[1;1H\x1b[5bc".to_owned(), "ab\rc".to_owned()),
+            // Long enough to scroll rows into the history.
+            (
+                format!("1\r\n2\r\n{}\x1b[2000b\r\nend", "x"),
+                format!("1\r\n2\r\n{}\r\nend", "x".repeat(2001)),
+            ),
+        ];
+        for (rep, plain) in &cases {
+            for size in [1, 3, usize::MAX] {
+                let mut got = Screen::new(5, 20);
+                for c in rep.as_bytes().chunks(size.min(rep.len())) {
+                    got.process(c);
+                }
+                let mut want = Screen::new(5, 20);
+                want.process(plain.as_bytes());
+                assert_eq!(
+                    got.feeder.screen().contents(),
+                    want.feeder.screen().contents(),
+                    "{rep:?} by {size}"
+                );
+                assert_eq!(
+                    got.feeder.screen().cursor_position(),
+                    want.feeder.screen().cursor_position(),
+                    "{rep:?} by {size}"
+                );
+                assert_eq!(got.lines(), want.lines(), "{rep:?} by {size}");
+                assert_eq!(got.feeder.offset(), rep.len() as u64, "{rep:?} by {size}");
+                let (from, to) = (got.oldest_held(), got.lines());
+                assert_eq!(
+                    got.history_rows(from, to),
+                    want.history_rows(from, to),
+                    "{rep:?} by {size}"
+                );
+            }
+        }
     }
 
     #[test]
