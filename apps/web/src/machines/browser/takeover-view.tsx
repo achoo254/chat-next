@@ -16,6 +16,7 @@
 //
 // From tunelo 3.97.0 (RemoteBrowserInfo.transfer) text selected on the page
 // comes to this device's clipboard ("Sao chép", or Ctrl/⌘+C on the picture),
+// the file of the machine a tab shows is saved with "Tải xuống" (3.108.0),
 // and the browser's downloads are listed with "Lưu" (browser-downloads.tsx).
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ClipboardEvent, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 import type { MessageInitShape } from "@bufbuild/protobuf";
@@ -26,7 +27,7 @@ import type { MachineLink } from "../link/machine-link.ts";
 import { addressToUrl, urlToAddress } from "./address.ts";
 import { BrowserIcon } from "./browser-icons.tsx";
 import { BrowserDownloads } from "./browser-downloads.tsx";
-import { copyArriving, type CopyOutcome } from "./browser-transfer.ts";
+import { copyArriving, saveShownFile, type CopyOutcome } from "./browser-transfer.ts";
 import { errorText } from "../use-machines.ts";
 import { useMachinesCopy } from "../use-machines-copy.ts";
 import { keyPress, modifiersOf, NO_ZOOM, pagePoint, pageScale, phoneKey, pinch, TAP_MS, TAP_SLOP, wheelPixels, type KeyPress, type PageSize, type Point, type Zoom } from "./input-map.ts";
@@ -76,6 +77,9 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 	const [downloads, setDownloads] = useState<readonly BrowserDownload[]>([]);
 	const [copied, setCopied] = useState<CopyOutcome | null>(null);
 	const transfer = useSyncExternalStore(link.subscribe, () => link.snapshot().info?.browser?.transfer === true);
+	const canSaveFile = useSyncExternalStore(link.subscribe, () => link.snapshot().info?.browser?.saveFile === true);
+	/** How much of the shown file came, in percent; null: none is being saved. */
+	const [savingFile, setSavingFile] = useState<number | null>(null);
 	const [shown, setShown] = useState("");
 	const [password, setPassword] = useState(false);
 	const [rtt, setRtt] = useState<number | null>(null);
@@ -301,6 +305,14 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 		copyArriving(text).then(setCopied, (err: unknown) => setError(errorText(t, err, ai)));
 	};
 
+	const downloadFile = () => {
+		setSavingFile(0);
+		setError("");
+		saveShownFile(link, takeoverId, shown, (share) => setSavingFile(Math.round(share * 100)))
+			.catch((err: unknown) => setError(errorText(t, err, ai)))
+			.finally(() => setSavingFile(null));
+	};
+
 	// --- keys ------------------------------------------------------------------
 
 	const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -370,6 +382,8 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 
 	const current = tabs.find((x) => x.targetId === shown);
 	const url = urlToAddress(current?.url ?? takeover.url);
+	// A folder's address ends with a slash.
+	const showsFile = /^file:.*[^/]$/i.test(current?.url ?? "");
 	const expires = new Date(Number(takeover.expiresAt)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 	const forSession = takeover.threadId !== "";
 	return (
@@ -530,6 +544,12 @@ export default function TakeoverView({ link, takeover, ai, online, inSession, on
 						<button type="button" className="btn btn-sm" title={b.copyHint} onClick={copySelection} data-id="browser-view-copy">
 							<BrowserIcon name="copy" small />
 							{b.copy}
+						</button>
+					)}
+					{canSaveFile && showsFile && (
+						<button type="button" className="btn btn-sm" title={b.downloadFileHint} disabled={savingFile !== null} onClick={downloadFile} data-id="browser-view-download">
+							<BrowserIcon name="download" small />
+							{savingFile === null ? b.downloadFile : b.saving(savingFile)}
 						</button>
 					)}
 					{copied !== null && (

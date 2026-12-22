@@ -304,6 +304,8 @@ Phiên tunelo mở có thêm 3 tool MCP. Không tool nào trả hình của tran
   (trong lúc đó Claude không nhận được file tải). `BrowserState.downloads` liệt kê file đang tải và đã tải, web hiện 3 file mới nhất kèm
   nút **Lưu**. `BrowserDownloadRead` đọc từng khúc tối đa 512 KiB. Agent chỉ giữ 20 file mới nhất, mỗi file tối đa một giờ, và xoá hết
   khi trình duyệt nối lại, khi xoá hồ sơ hay khi tunelo dừng. Chữ chép và nội dung file không ghi log.
+- Tải file đang mở (tunelo 3.108.0+, `RemoteBrowserInfo.save_file`): khi tab đang hiện một file của máy (ảnh, video, văn bản, PDF), nút **Tải xuống**
+  gửi `BrowserFileKeep`; agent chép file đó vào `browser-downloads/` rồi web đọc bằng `BrowserDownloadRead` như file trang tải về. Không áp cho thư mục.
 - `virtual_authenticator(enable)`: passkey ảo (CDP WebAuthn, CTAP2, có xác minh người dùng) cho mọi tab kể cả tab mở sau, dùng cho
   test E2E app của người dùng; passkey tạo ra chỉ ở trong bộ nhớ, mọi tab dùng chung, mất khi tắt hoặc đóng trình duyệt.
 - Phát hiện passkey thật: mỗi trang được tiêm script bọc `navigator.credentials.create/get` (bỏ qua passkey autofill

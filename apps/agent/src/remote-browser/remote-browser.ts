@@ -1038,6 +1038,20 @@ export class RemoteBrowser {
 		return typeof text === "string" ? text.slice(0, MAX_COPY_CHARS) : "";
 	}
 
+	/** The file of the machine a takeover's tab shows, copied among the downloads for the device to save. */
+	async keepFile(takeoverId: string, targetId: string): Promise<{ id: string; name: string }> {
+		const t = this.takeover(takeoverId);
+		const ctl = this.ctl;
+		if (!ctl?.conn.isOpen) throw new BrowserNotRunning("the tunelo browser is not running");
+		const tab = this.tabs(ctl).find((x) => x.targetId === (targetId || t.targetId));
+		if (!tab) throw new BrowserRefused("tab-gone", "", "that tab is closed");
+		this.touch(t);
+		if (!/^file:/i.test(tab.url)) throw new BrowserRefused("not-found", "", "the tab shows no file of this machine");
+		const file = await deviceFile(tab.url);
+		if (file.folder) throw new BrowserRefused("not-found", file.path, `${file.path} is a folder`);
+		return this.downloads.keep(file.path);
+	}
+
 	/** A piece of a finished download, for a device to save. */
 	async readDownload(id: string, offset: number, length: number): Promise<{ data: Uint8Array; size: number }> {
 		try {

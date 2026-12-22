@@ -972,6 +972,8 @@ export const enMachines: MachinesCopy = {
 	},
 	browser: {
 		copy: "Copy",
+		downloadFile: "Download",
+		downloadFileHint: "Download the open file to this device",
 		copyHint: "Copy the text selected on the page to this device's clipboard (Ctrl/⌘+C on the picture works too)",
 		copied: "Copied",
 		copyEmpty: "No text is selected on the page",

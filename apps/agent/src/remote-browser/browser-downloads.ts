@@ -1,5 +1,6 @@
 /**
- * Files the tunelo browser downloads, kept for a paired device to save.
+ * Files the tunelo browser downloads, and files of the machine a device saves
+ * from the tab showing them, kept for a paired device to save.
  *
  * The browser saves every download into a folder of tunelo's own, named by
  * the browser's id for it (never the user's Downloads, never a name a page
@@ -9,8 +10,10 @@
  * DOWNLOAD_TTL_MS; the folder is emptied when the browser connects again,
  * when its profile is deleted and when tunelo stops. Nothing is logged.
  */
-import { mkdir, open, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { constants } from "node:fs";
+import { copyFile, mkdir, open, rm, stat } from "node:fs/promises";
+import { basename, join } from "node:path";
 
 export const DOWNLOAD_KEEP = 20;
 export const DOWNLOAD_TTL_MS = 60 * 60_000;
@@ -94,6 +97,20 @@ export class BrowserDownloads {
 		item.announcedBytes = item.receivedBytes;
 		item.announcedAt = now;
 		this.changed();
+	}
+
+	/** Copies a file of the machine among the downloads (no second copy of its bytes where the disk can share them). */
+	async keep(path: string): Promise<{ id: string; name: string }> {
+		const id = randomUUID();
+		const kept = join(this.dir, id);
+		await copyFile(path, kept, constants.COPYFILE_FICLONE);
+		const { size } = await stat(kept);
+		const name = basename(path);
+		const at = this.now();
+		this.items.set(id, { id, name, totalBytes: size, receivedBytes: size, state: "done", startedAt: at, announcedBytes: size, announcedAt: at });
+		this.sweep();
+		this.changed();
+		return { id, name };
 	}
 
 	/** Downloads kept, newest first. */

@@ -965,6 +965,8 @@ export const zhCNMachines: MachinesCopy = {
 	},
 	browser: {
 		copy: "复制",
+		downloadFile: "下载",
+		downloadFileHint: "将打开的文件下载到此设备",
 		copyHint: "将页面上选中的文字复制到此设备的剪贴板（在画面上按 Ctrl/⌘+C 也可以）",
 		copied: "已复制",
 		copyEmpty: "页面上没有选中文字",

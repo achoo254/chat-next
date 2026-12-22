@@ -10,7 +10,7 @@ import { InputError, type InputAction, type MouseKind } from "../remote-browser/
 import type { BrowserEvent, BrowserViewer, NavigateAction, RemoteBrowser, TakeoverInfo } from "../remote-browser/remote-browser.ts";
 
 type Body = NonNullable<MessageInitShape<typeof FrameSchema>["body"]>;
-export type BrowserFrame = Extract<Frame["body"], { case: "browserControl" | "browserView" | "browserInput" | "browserTakeoverEnd" | "browserClear" | "browserOpen" | "browserNavigate" | "browserCopy" | "browserDownloadRead" }>;
+export type BrowserFrame = Extract<Frame["body"], { case: "browserControl" | "browserView" | "browserInput" | "browserTakeoverEnd" | "browserClear" | "browserOpen" | "browserNavigate" | "browserCopy" | "browserFileKeep" | "browserDownloadRead" }>;
 
 /** More than this unsent on the device's socket: pictures are skipped until it drains. */
 const BUSY_BYTES = 512 * 1024;
@@ -146,6 +146,12 @@ export class BrowserLink {
 			case "browserCopy":
 				void this.browser.copySelection(b.value.takeoverId, b.value.targetId).then(
 					(text) => this.send(id, { case: "browserCopied", value: { text } }),
+					(err: unknown) => this.fail(id, err),
+				);
+				return;
+			case "browserFileKeep":
+				void this.browser.keepFile(b.value.takeoverId, b.value.targetId).then(
+					(kept) => this.send(id, { case: "browserFileKept", value: { downloadId: kept.id, name: kept.name } }),
 					(err: unknown) => this.fail(id, err),
 				);
 				return;

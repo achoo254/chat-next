@@ -455,6 +455,9 @@ message Frame {
     // A device → B, answered with FolderLocated
     FolderLocate folder_locate = 242;
     FolderLocated folder_located = 243;
+    // A device → B, answered with BrowserFileKept (tunelo 3.108.0+)
+    BrowserFileKeep browser_file_keep = 244;
+    BrowserFileKept browser_file_kept = 245;
   }
 }
 
@@ -2972,6 +2975,9 @@ message RemoteBrowserInfo {
   // browser's downloads (BrowserState.downloads, BrowserDownloadRead); false
   // before tunelo 3.97.0.
   bool transfer = 5;
+  // A device may save the file of the machine a tab shows (BrowserFileKeep);
+  // false before tunelo 3.108.0.
+  bool save_file = 6;
 }
 
 message MachineSettings {
@@ -3486,6 +3492,22 @@ message BrowserDownloadRead {
   uint64 offset = 2;
   // At most 512 KiB; B sends less at the end of the file.
   uint32 length = 3;
+}
+
+// A → B: the file of the machine a tab shows (a file: address, a PDF in B's
+// viewer included) is copied among the browser's downloads, for the device
+// to read (BrowserDownloadRead). Only while the takeover is open. Answered
+// with BrowserFileKept; ERROR_REASON_BROWSER_FILE_NOT_FOUND when the tab
+// shows no file, or it is gone.
+message BrowserFileKeep {
+  string takeover_id = 1;
+  // The tab; empty: the one shown last.
+  string target_id = 2;
+}
+
+message BrowserFileKept {
+  string download_id = 1;
+  string name = 2;
 }
 
 message BrowserDownloadData {

@@ -305,6 +305,31 @@ describe("copying and downloads", () => {
 	});
 });
 
+describe("saving the file a tab shows", () => {
+	it("copies a file of the machine for the device to read; a page, a folder or a closed takeover gives none", async () => {
+		const { browser } = makeBrowser();
+		const link = await device(browser);
+		const path = join(dir, "sơ đồ #1.png");
+		writeFileSync(path, "picture");
+		const open = await link.request("o1", { case: "browserOpen", value: { url: pathToFileURL(path).href } });
+		const takeoverId = open.body.case === "browserTakeover" ? open.body.value.takeoverId : "";
+		const kept = await link.request("k1", { case: "browserFileKeep", value: { takeoverId, targetId: "" } });
+		if (kept.body.case !== "browserFileKept") throw new Error("not kept");
+		expect(kept.body.value.name).toBe("sơ đồ #1.png");
+		const read = await link.request("r1", { case: "browserDownloadRead", value: { downloadId: kept.body.value.downloadId, offset: 0n, length: 100 } });
+		expect(read.body.case === "browserDownloadData" && Buffer.from(read.body.value.data).toString()).toBe("picture");
+
+		for (const url of ["https://example.com/", pathToFileURL(dir).href]) {
+			await link.request(`n-${url}`, { case: "browserNavigate", value: { takeoverId, targetId: "", action: BrowserNavigateAction.GOTO, url } });
+			const refused = await link.request(`k-${url}`, { case: "browserFileKeep", value: { takeoverId, targetId: "" } });
+			expect(refused.body.case === "error" && refused.body.value.reason).toBe(ErrorReason.BROWSER_FILE_NOT_FOUND);
+		}
+		await link.request("e1", { case: "browserTakeoverEnd", value: { takeoverId } });
+		const gone = await link.request("k2", { case: "browserFileKeep", value: { takeoverId, targetId: "" } });
+		expect(gone.body.case === "error" && gone.body.value.reason).toBe(ErrorReason.TAKEOVER_GONE);
+	});
+});
+
 describe("the browser as a tab of the dock", () => {
 	const takeoverOf = (frame: Frame) => (frame.body.case === "browserTakeover" ? frame.body.value : undefined);
 

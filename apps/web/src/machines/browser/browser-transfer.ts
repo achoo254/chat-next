@@ -55,6 +55,14 @@ export async function readDownload(link: MachineLink, downloadId: string, progre
 	}
 }
 
+/** Saves the file of the machine a tab shows (tunelo 3.108.0+) to this device; `progress` as readDownload's. */
+export async function saveShownFile(link: MachineLink, takeoverId: string, targetId: string, progress: (share: number) => void): Promise<void> {
+	const answer = await link.request({ case: "browserFileKeep", value: { takeoverId, targetId } });
+	if (answer.body.case !== "browserFileKept") throw new Error("unexpected answer");
+	const { downloadId, name } = answer.body.value;
+	saveFile(await readDownload(link, downloadId, progress), name);
+}
+
 /** Hands a file to the device's own download. */
 export function saveFile(blob: Blob, name: string): void {
 	const url = URL.createObjectURL(blob);

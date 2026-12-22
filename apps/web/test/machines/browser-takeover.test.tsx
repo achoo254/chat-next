@@ -159,9 +159,11 @@ describe("copying and downloads", () => {
 		machine.handler = (frame) => {
 			switch (frame.body.case) {
 				case "machineInfoRequest":
-					return [{ case: "machineInfo", value: { name: "Mac mini", os: "darwin", maxSessions: 3, browser: { available: true, running: true, tabs: true, transfer: true } } }];
+					return [{ case: "machineInfo", value: { name: "Mac mini", os: "darwin", maxSessions: 3, browser: { available: true, running: true, tabs: true, transfer: true, saveFile: true } } }];
 				case "browserCopy":
 					return [{ case: "browserCopied", value: { text: "Mã đơn: 12345" } }];
+				case "browserFileKeep":
+					return [{ case: "browserFileKept", value: { downloadId: "f1", name: "so-do.png" } }];
 				case "browserDownloadRead": {
 					const { downloadId, offset, length } = frame.body.value;
 					const start = Number(offset);
@@ -210,6 +212,14 @@ describe("copying and downloads", () => {
 		await userEvent.click(await screen.findByRole("button", { name: "Lưu bao-cao.pdf về thiết bị này" }));
 		await waitFor(() => expect(saved).toEqual(["bao-cao.pdf"]));
 		expect(sent("browserDownloadRead").map((f) => (f.body.case === "browserDownloadRead" ? Number(f.body.value.offset) : -1))).toEqual([0, 512 * 1024]);
+
+		// The file a tab shows is saved at once; a page or a folder offers no such button.
+		const showing = (url: string) => act(() => machine.send(machine.socket, { case: "browserState", value: { takeoverId: "k1", tabs: [{ targetId: "T1", url, title: "" }], targetId: "T1", passwordFocused: false, downloads: [] } }));
+		showing("file:///Users/me/plans/");
+		expect(screen.queryByRole("button", { name: "Tải xuống" })).toBeNull();
+		showing("file:///Users/me/plans/so-do.png");
+		await userEvent.click(await screen.findByRole("button", { name: "Tải xuống" }));
+		await waitFor(() => expect(saved).toEqual(["bao-cao.pdf", "so-do.png"]));
 
 		HTMLAnchorElement.prototype.click = click;
 		view.unmount();

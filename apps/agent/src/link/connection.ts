@@ -1076,6 +1076,7 @@ export class Connection {
         case "browserOpen":
         case "browserNavigate":
         case "browserCopy":
+        case "browserFileKeep":
         case "browserDownloadRead":
           return this.browserFrame(id, b);
         case "projectList":

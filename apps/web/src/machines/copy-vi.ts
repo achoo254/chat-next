@@ -1017,6 +1017,8 @@ export const viMachines = {
 	},
 	browser: {
 		copy: "Sao chép",
+		downloadFile: "Tải xuống",
+		downloadFileHint: "Tải file đang mở về thiết bị này",
 		copyHint: "Chép chữ đang bôi đen trên trang vào bộ nhớ tạm của thiết bị này (Ctrl/⌘+C trên hình cũng được)",
 		copied: "Đã chép",
 		copyEmpty: "Chưa bôi đen chữ nào trên trang",
