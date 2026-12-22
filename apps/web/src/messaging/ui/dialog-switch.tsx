@@ -92,6 +92,6 @@ export default function Dialog({ request, close }: { request: DialogRequest; clo
 		case "botAlert":
 			return <BotAlertDialog botId={request.botId} text={request.text} onClose={close} />;
 		case "contactProfile":
-			return <ContactProfileDialog userId={request.userId} prefill={request.prefill} onClose={close} />;
+			return <ContactProfileDialog userId={request.userId} prefill={request.prefill} proposal={request.proposal} onClose={close} />;
 	}
 }

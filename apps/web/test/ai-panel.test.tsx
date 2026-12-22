@@ -6,7 +6,10 @@
 // replying to the message asked about; "Ẩn với AI" calls the server and
 // follows its update; "qua AI" marks only the user's own messages.
 import { LoginState, Role, ThreadState, ToolKind, type ThreadCreate, type ThreadSend, type ThreadSummary } from "@achoo254/chat-proto/remote/remote";
+import { create } from "@bufbuild/protobuf";
+import type { ConnectRouter } from "@connectrpc/connect";
 import { ChatType } from "@achoo254/chat-proto/chats";
+import { ContactApp, ContactProfileSchema, ContactRole, ReplyAssistantService, type UpsertContactProfileRequest } from "@achoo254/chat-proto/reply_assistant";
 import { generateKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -138,7 +141,7 @@ describe("the chat's session on the machine", () => {
 	 * `knowsChats` false: it answers ThreadCreate with a session naming no chat; `holdCreate`: it answers
 	 * ThreadCreate only when the test releases it.
 	 */
-	async function withMachine({ version = "3.75.0", knowsChats = true, holdCreate = false, drafted = false } = {}) {
+	async function withMachine({ version = "3.75.0", knowsChats = true, holdCreate = false, drafted = false, proposed = undefined as { summary: string; topics: string[] } | undefined } = {}) {
 		const held: (() => void)[] = [];
 		const machine = await FakeMachine.create();
 		machine.trusted = [device.publicKey];
@@ -152,7 +155,12 @@ describe("the chat's session on the machine", () => {
 				threadId,
 				items: [
 					{ id: "u1", seq: 1n, revision: 1, at: 1n, body: { case: "text", value: { role: Role.USER, text: created[0]?.text ?? "", clientMsgId: "" } } },
-					...(drafted
+					...(proposed !== undefined
+						? [
+								{ id: "t1", seq: 2n, revision: 1, at: 2n, body: { case: "toolCall" as const, value: { toolId: "d1", kind: ToolKind.MCP, name: "mcp__tunelo__chat_draft_contact_profile", summary: "", input: JSON.stringify(proposed), sensitive: false } } },
+								{ id: "r1", seq: 3n, revision: 1, at: 3n, body: { case: "toolResult" as const, value: { toolId: "d1", ok: true, output: "{}", truncated: false } } },
+							]
+						: drafted
 						? [
 								// A tunelo with chat_draft_reply: the draft is the call; the text after it repeats it as a quote anyway.
 								{ id: "t1", seq: 2n, revision: 1, at: 2n, body: { case: "toolCall" as const, value: { toolId: "d1", kind: ToolKind.MCP, name: "mcp__tunelo__chat_draft_reply", summary: "", input: JSON.stringify({ text: REPLY_PLAIN }), sensitive: false } } },
@@ -161,7 +169,7 @@ describe("the chat's session on the machine", () => {
 							]
 						: [{ id: "a1", seq: 2n, revision: 1, at: 2n, body: { case: "text" as const, value: { role: Role.ASSISTANT, text: REPLY, clientMsgId: "" } } }]),
 				],
-				cursor: { epoch: 1n, seq: drafted ? 4n : 2n },
+				cursor: { epoch: 1n, seq: proposed !== undefined ? 3n : drafted ? 4n : 2n },
 			},
 		});
 		machine.handler = (frame, socket) => {
@@ -204,12 +212,13 @@ describe("the chat's session on the machine", () => {
 		return { machine, machines, created, sends, archived, release };
 	}
 
-	function renderWith(fixture: ChatFixture, machines: FakeMachines, path: string) {
+	function renderWith(fixture: ChatFixture, machines: FakeMachines, path: string, more: (router: ConnectRouter) => void = () => undefined) {
 		window.history.replaceState(null, "", path);
 		const sql = new MemorySqlFactory();
 		const rpcFetch = routerFetch((router) => {
 			fixture.routes(router);
 			machines.routes(router);
+			more(router);
 		});
 		return render(<App rpcFetch={rpcFetch} messagingConnector={fixtureConnector(fixture, async () => sql)} />);
 	}
@@ -273,6 +282,44 @@ describe("the chat's session on the machine", () => {
 		await userEvent.click(within(card).getByRole("button", { name: "Đưa vào ô soạn tin" }));
 		const box = screen.getByRole("textbox", { name: /Tin nhắn tới/ });
 		await waitFor(() => expect(boxValue(box)).toBe(REPLY_PLAIN), LONG);
+	});
+
+	it("updates a contact profile: the card asks the private chat's AI, whose proposal is saved only from the form", async () => {
+		const fixture = new ChatFixture();
+		const lan = fixture.addUser("Lan");
+		const chatId = fixture.createChat(ChatType.PRIVATE, "", [fixture.selfId, lan], { externalApp: "telegram" });
+		fixture.send(lan, chatId, QUESTION);
+		const { machines, created } = await withMachine({ version: "3.107.0", proposed: { summary: "Sếp, đang duyệt OKR tháng 12.", topics: ["OKR tháng 12", "lịch họp"] } });
+		const upserts: UpsertContactProfileRequest[] = [];
+		const stored = create(ContactProfileSchema, { userId: BigInt(lan), app: ContactApp.TELEGRAM, displayName: "Chị Lan", role: ContactRole.BOSS, notes: "ghi chú", aiSummary: "Bản cũ", aiTopics: ["OKR tháng 11"], revision: 4n });
+		renderWith(fixture, machines, `/contacts/${lan}`, (router) => {
+			router.service(ReplyAssistantService, {
+				listContactProfiles: () => ({ profiles: [stored] }),
+				getChatAiSettings: () => ({ settings: { chatId: BigInt(chatId), instructions: "" } }),
+				upsertContactProfile: (req) => {
+					upserts.push(req);
+					return { profile: stored };
+				},
+			});
+		});
+		const contact = await screen.findByRole("group", { name: "Chị Lan" }, LONG);
+		await userEvent.click(await within(contact).findByRole("button", { name: "Cập nhật bằng AI" }, LONG));
+
+		const shown = await panel();
+		await waitFor(() => expect(created).toHaveLength(1), { timeout: 15_000 });
+		expect(created[0]?.chat?.chatId).toBe(BigInt(chatId));
+		expect(created[0]?.text).toContain("Cập nhật hồ sơ của Chị Lan");
+		const card = await within(shown).findByRole("region", { name: "Đề xuất cập nhật hồ sơ" }, { timeout: 15_000 });
+		expect(upserts).toHaveLength(0);
+		await userEvent.click(within(card).getByRole("button", { name: "Xem và lưu" }));
+
+		const dialog = await screen.findByRole("dialog", { name: "Sửa hồ sơ" }, LONG);
+		expect(within(dialog).getByLabelText<HTMLTextAreaElement>("Tóm tắt quan hệ (AI)").value).toBe("Sếp, đang duyệt OKR tháng 12.");
+		expect(within(dialog).getByLabelText<HTMLInputElement>("Chủ đề gần đây (AI)").value).toBe("OKR tháng 12, lịch họp");
+		await userEvent.click(within(dialog).getByRole("button", { name: "Lưu" }));
+		await waitFor(() => expect(upserts).toHaveLength(1), LONG);
+		expect(upserts[0]).toMatchObject({ notes: "ghi chú", aiSummary: "Sếp, đang duyệt OKR tháng 12.", aiSourceChatId: BigInt(chatId), expectedRevision: 4n });
+		expect(upserts[0]?.aiTopics?.topics).toEqual(["OKR tháng 12", "lịch họp"]);
 	});
 
 	it("asks before replacing what the user is typing", async () => {

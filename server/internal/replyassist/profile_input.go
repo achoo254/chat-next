@@ -12,6 +12,8 @@ type profileInput struct {
 	setSummary, setTopics bool
 	summary               string
 	topics                []string
+	// sourceChat is the chat an AI wrote the AI fields from; 0: the owner did.
+	sourceChat int64
 }
 
 // summaryArg is the SQL value of ai_summary: nil keeps the stored one.
@@ -66,6 +68,9 @@ func cleanProfile(m *appv1.UpsertContactProfileRequest) (profileInput, error) {
 		if in.topics, ok = cleanList(m.GetAiTopics().GetTopics()); !ok {
 			return in, invalid("ai_topics holds at most 20 topics of up to 64 characters")
 		}
+	}
+	if in.sourceChat = m.GetAiSourceChatId(); in.sourceChat < 0 || in.sourceChat != 0 && !in.setSummary && !in.setTopics {
+		return in, invalid("ai_source_chat_id goes with ai_summary or ai_topics")
 	}
 	return in, nil
 }

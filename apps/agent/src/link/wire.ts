@@ -6,11 +6,12 @@ import { type Item, ItemSchema } from "@achoo254/chat-proto/remote/remote";
 export const MAX_OUTPUT = 4000;
 export const MAX_INPUT = 2000;
 export const MAX_DIFF_LINES = 120;
-/** A reply draft's call goes whole: the chat's panel shows the draft from it (mcp/chat-draft-tools.ts). */
+/** A draft's call (a reply, a contact profile) goes whole: the chat's panel shows the draft from it (mcp/chat-draft-tools.ts). */
 export const MAX_DRAFT_INPUT = 16_000;
+const DRAFT_TOOLS = ["chat_draft_reply", "chat_draft_contact_profile"];
 
 function inputMax(b: Item["body"]): number {
-  return b.case === "toolCall" && b.value.name.endsWith("chat_draft_reply") ? MAX_DRAFT_INPUT : MAX_INPUT;
+  return b.case === "toolCall" && DRAFT_TOOLS.some((tool) => b.value.name.endsWith(tool)) ? MAX_DRAFT_INPUT : MAX_INPUT;
 }
 
 function cut(s: string, n: number): [string, boolean] {

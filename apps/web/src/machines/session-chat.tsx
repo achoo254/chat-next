@@ -23,6 +23,7 @@ import { DiffCard } from "./cards/diff.tsx";
 import { QuestionCard } from "./cards/question.tsx";
 import { SessionMessagesDock, useSessionMessages } from "./cards/session-message.tsx";
 import { TodoCard } from "./cards/todo.tsx";
+import { DraftProfileCard, runProfileDraft } from "./cards/draft-profile-card.tsx";
 import { DraftReplyCard, runDraft } from "./cards/draft-reply-card.tsx";
 import { ToolRunCard } from "./cards/tool-run.tsx";
 import { UseTextButton } from "./cards/use-text-button.tsx";
@@ -1165,13 +1166,15 @@ function BlockView({ block, state, running, fetchFull, t, link, threadId, ai, on
 				</div>
 			);
 		case "tools": {
-			// A drafted reply shows as its own card, never folded among the steps.
+			// A drafted reply or contact profile shows as its own card, never folded among the steps.
 			const drafts = block.runs.map(runDraft);
-			const steps = block.runs.filter((_, i) => drafts[i] === null);
+			const profiles = block.runs.map(runProfileDraft);
+			const steps = block.runs.filter((_, i) => drafts[i] === null && profiles[i] === null);
 			return (
 				<>
 					{steps.length > 0 && <ToolRunCard runs={steps} full={state.full} onFetchFull={fetchFull} live={running} />}
 					{drafts.map((text, i) => (text === null ? null : <DraftReplyCard key={block.runs[i]?.id ?? i} text={text} t={t} />))}
+					{profiles.map((draft, i) => (draft === null ? null : <DraftProfileCard key={block.runs[i]?.id ?? i} draft={draft} t={t} />))}
 				</>
 			);
 		}

@@ -16,8 +16,9 @@ option go_package = "app.local/server/gen/app/v1;appv1";
 // are kept per user of a bridge account of theirs: nothing links a Telegram
 // person to a Zalo one. They are not the privacy contacts
 // (UsersService.AddContact) and change no audience. The AI part of a
-// profile (summary, topics) was written by the removed analyses and is
-// kept, editable by the user, for Telegram profiles only.
+// profile (summary, topics) is kept for Telegram profiles only: the AI of a
+// private chat's panel proposes it when the user asks, and the user saves it
+// (UpsertContactProfileRequest.ai_source_chat_id) or edits it.
 //
 // Every change reaches the user's sessions as UpdateChatAnalysis or
 // UpdateContactProfile. Served under /rpc with the user's session like
@@ -78,7 +79,7 @@ message ContactProfile {
   repeated string projects = 7;
   // Up to 2000 characters.
   string notes = 8;
-  // Telegram only, written by the removed analyses and editable by the user: the
+  // Telegram only, proposed by the AI and saved or edited by the user: the
   // relationship in a few sentences (up to 2000 characters) and the recent
   // topics (at most 20 of up to 64 characters).
   string ai_summary = 9;
@@ -126,6 +127,11 @@ message UpsertContactProfileRequest {
   // after all: aborted "profile_changed", nothing is written. Unset (older
   // clients) writes over any.
   optional int64 expected_revision = 10 [jstype = JS_NUMBER];
+  // The chat whose messages an AI wrote these AI fields from; 0 when the
+  // user wrote them. The profile keeps it: while the user hides that chat
+  // from AI, no AI reads the fields. not_found "chat not found" when the
+  // caller is not in it; invalid_argument without an AI field.
+  int64 ai_source_chat_id = 11 [jstype = JS_NUMBER];
 }
 
 message UpsertContactProfileResponse {

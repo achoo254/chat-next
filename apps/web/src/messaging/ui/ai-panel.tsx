@@ -25,6 +25,7 @@ import { AiMark } from "../../machines/ai-mark.tsx";
 import { useI18n } from "../../i18n/i18n.tsx";
 import { wrapKbDocuments, wrapQuotedMessages, type AskedDoc } from "../../machines/chat-question.ts";
 import { useKbAccess } from "../../kb/kb-gate.ts";
+import { ReviewProfileContext, type ProfileDraft } from "../../machines/cards/draft-profile-context.ts";
 import type { SessionEmbed } from "../../machines/session-chat.tsx";
 import { Link, paths } from "../../router.tsx";
 import { useScreensCopy, type FullCopy } from "../copy/use-screens-copy.ts";
@@ -308,6 +309,12 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 			ui.toggleInfo(false);
 		}
 	};
+	// A contact profile the AI proposed is about the person of this private chat; only Telegram profiles hold an AI part.
+	const reviewProfile = (draft: ProfileDraft) => {
+		if (phone) onClose();
+		ui.dialog.set({ kind: "contactProfile", userId: chat.peerUserId, prefill: { displayName: title }, proposal: { chatId: chat.id, ...draft } });
+	};
+	const profiled = chat.type === "private" && chat.externalApp === "telegram" && chat.peerUserId !== 0;
 	const sessionShown = !hidden && ai.status === "ready" && !ai.outdated && threadId !== "";
 	// Asked before the first question only, beside its box: it must be seen whatever shows above.
 	const asksToRemember = !hidden && canAsk && ai.thread === null;
@@ -388,7 +395,9 @@ function PanelBody({ chat, title, topicId, request, phone, titleId, onClose }: P
 							<Availability ai={ai} copy={copy} />
 							{ai.memoryOff && <MemoryOffNote />}
 							<Suspense fallback={<div className="ai-loading" aria-busy="true" />}>
-								<AiPanelSession key={`${machine}:${threadId}`} machine={machine} threadId={threadId} embed={embed} />
+								<ReviewProfileContext value={profiled ? reviewProfile : null}>
+									<AiPanelSession key={`${machine}:${threadId}`} machine={machine} threadId={threadId} embed={embed} />
+								</ReviewProfileContext>
 							</Suspense>
 						</>
 					) : (

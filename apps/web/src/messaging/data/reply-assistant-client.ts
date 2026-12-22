@@ -104,6 +104,7 @@ function createReplyAssistantClient(transport: Transport): ReplyAssistantApi {
 				notes: input.notes,
 				...(input.aiSummary === undefined ? {} : { aiSummary: input.aiSummary }),
 				...(input.aiTopics === undefined ? {} : { aiTopics: { topics: [...input.aiTopics] } }),
+				...(input.aiSourceChatId === undefined ? {} : { aiSourceChatId: BigInt(input.aiSourceChatId) }),
 				...(input.expectedRevision === undefined ? {} : { expectedRevision: BigInt(input.expectedRevision) }),
 			});
 			if (profile === undefined) throw new Error("the server returned no profile");

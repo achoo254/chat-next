@@ -22,7 +22,7 @@ Soạn tin trả lời có hai hệ: thẻ «Trợ lý trả lời» do máy t�
   phần chủ viết, phần tóm tắt AI chỉ khi AI làm việc trên chat đó được đọc (`withheldForAI`), tên đã hiện; chat ẩn với AI bị từ chối như mọi tool.
 - **Bỏ chip phụ** của tin đang hỏi (Soạn trả lời, Tóm tắt, Dịch, Giải thích, Chạy/Lưu bằng Localman): người dùng tự hỏi bằng lời.
 - **Gỡ thẻ phân tích** (theo plan, sau bước trên): thẻ, giới hạn lượt/ngày, phân tích kỹ, «Hỏi trên máy», việc còn mở và nhắc nhở, mẫu
-  giọng, gợi ý vai trò; sao lưu rồi xoá bảng của chúng. Phần tóm tắt AI trong hồ sơ thôi được cập nhật, chủ sửa tay khi cần.
+  giọng, gợi ý vai trò; sao lưu rồi xoá bảng của chúng. Phần tóm tắt AI trong hồ sơ thôi được tự cập nhật (xem bổ sung 22/12/2026).
 
 ## Hệ quả
 
@@ -33,3 +33,13 @@ Soạn tin trả lời có hai hệ: thẻ «Trợ lý trả lời» do máy t�
   `BeginChatAnalysis`, `PutChatAnalysis`, `PutContactSuggestions` và các RPC thẻ, việc còn mở, gợi ý, cài đặt lượt (trả `unimplemented`
   cho tunelo cũ). `ChatAiSettings` chỉ còn lời dặn. `HeartbeatRequest.work_credentials` giờ báo máy có tài khoản Claude đăng nhập. Bảng dữ
   liệu cũ còn nguyên tới bước sao lưu rồi xoá; xuất dữ liệu riêng tư vẫn gồm chúng tới lúc đó.
+
+## Bổ sung 22/12/2026: «Cập nhật bằng AI» trong hồ sơ
+
+- Thẻ hồ sơ Telegram có nút «Cập nhật bằng AI». Nút mở panel AI của chat riêng với người đó và gửi một câu hỏi; AI đọc hồ sơ cùng tin gần
+  đây rồi gọi `chat_draft_contact_profile {summary, topics}` (tunelo 3.107.0+, tool cục bộ, không duyệt, không lưu gì). Không có lượt chạy nền.
+- Panel vẽ lời gọi thành thẻ «Đề xuất cập nhật hồ sơ»; «Xem và lưu» mở form Sửa đã điền sẵn. Chỉ chủ bấm Lưu mới ghi, theo đúng luật phiên bản
+  của [ADR 0033](./0033-contact-profile-versions.md).
+- Bản lưu từ đề xuất gửi kèm `ai_source_chat_id`: server thêm chat đó vào `ai_source_chats` và đặt `ai_updated_at`. Ẩn chat đó với AI thì phần
+  tóm tắt không còn được đưa cho AI ở chat nào; chủ tự viết tay thì không gắn chat nguồn.
+- Người không có chat riêng thì không có nút. Tunelo cũ hơn không có tool: AI nhắc chủ cập nhật tunelo và mở phiên mới.

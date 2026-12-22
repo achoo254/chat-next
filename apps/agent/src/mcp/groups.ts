@@ -226,6 +226,8 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			"search_sessions",
 			// A reply draft shown on the chat's panel, sent by nobody (chat-draft-tools.ts).
 			"draft_reply",
+			// A contact profile's AI part proposed on the panel, saved by the user only (chat-draft-tools.ts).
+			"draft_contact_profile",
 			// The AI sessions of the account's other machines (remote-session-tools.ts): a send asks the user itself (mcp-host.ts).
 			"list_remote_sessions",
 			"send_to_session",
@@ -243,7 +245,7 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
 			registerChatDraftTools(tools);
 			registerRemoteSessionTools(tools, session.remoteSessions);
 		},
-		localTools: ["send_file", "search_sessions", "draft_reply", "list_remote_sessions", "send_to_session"],
+		localTools: ["send_file", "search_sessions", "draft_reply", "draft_contact_profile", "list_remote_sessions", "send_to_session"],
 		// Bytes never travel in a tool call: send_file PUTs them to the URLs these answer.
 		internalTools: ["start_media_upload", "complete_media_upload"],
 	},

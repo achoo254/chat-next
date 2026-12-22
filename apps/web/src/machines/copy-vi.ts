@@ -563,6 +563,8 @@ export const viMachines = {
 		usedText: "Đã đưa vào ô soạn tin",
 		/** A reply the AI drafted (chat_draft_reply), shown as a card. */
 		draftReply: "Nháp trả lời",
+		/** A contact profile's AI part the AI proposed (chat_draft_contact_profile), shown as a card. */
+		draftProfile: { label: "Đề xuất cập nhật hồ sơ", topics: "Chủ đề gần đây", review: "Xem và lưu" },
 		earlier: (n: number) => `Xem ${n} mục trước`,
 		/** The machine still holds older items of the session than this device loaded. */
 		older: "Tải nội dung cũ hơn",

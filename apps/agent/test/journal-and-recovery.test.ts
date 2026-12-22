@@ -135,6 +135,8 @@ describe("wire", () => {
     const call = (name: string) => j.put(name, { case: "toolCall", value: { toolId: name, name, input } }, meta);
     const draft = wireItem(call("mcp__tunelo__chat_draft_reply"));
     expect(draft.body.case === "toolCall" && draft.body.value.input).toBe(input);
+    const profile = wireItem(call("mcp__tunelo__chat_draft_contact_profile"));
+    expect(profile.body.case === "toolCall" && profile.body.value.input).toBe(input);
     const other = wireItem(call("mcp__tunelo__chat_send_message"));
     expect(other.body.case === "toolCall" && other.body.value.input.length).toBe(2000);
   });

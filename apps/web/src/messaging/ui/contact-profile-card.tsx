@@ -1,7 +1,8 @@
 // The card of a contact profile (Danh bạ › Telegram, Zalo), on the right of
-// the list like a contact's card: what the user entered, what earlier
-// analyses noted (Telegram only, editable through «Sửa»), and the linked chats
-// (the private chat and the groups shared with the person). «Xoá» asks first;
+// the list like a contact's card: what the user entered, what the AI
+// noted (Telegram only, editable through «Sửa»), and the linked chats (the
+// private chat and the groups shared with the person). «Cập nhật bằng AI» asks
+// the private chat's AI panel for a new AI part, which the user saves there. «Xoá» asks first;
 // it removes the profile, never a message or a contact.
 import { useState } from "react";
 import { Icon } from "../../components/screen-icons.tsx";
@@ -9,10 +10,12 @@ import { Link, navigate, paths } from "../../router.tsx";
 import { useContactProfiles } from "../data/contact-profiles.ts";
 import type { ContactProfile } from "../data/reply-assistant-api.ts";
 import { useServices } from "../data/services.tsx";
+import { fullDate } from "../data/format.ts";
+import { useI18n } from "../../i18n/i18n.tsx";
 import { CommonChatsSection } from "./common-chats.tsx";
 import { privateChatWith } from "./mention-menu.tsx";
 import { ChatAvatar, DialogHead, Modal, useDomId } from "./parts.tsx";
-import { useUi } from "./ui-context.tsx";
+import { openAiPanel, useUi } from "./ui-context.tsx";
 import { useReplyCopy } from "./use-reply-copy.ts";
 import "./reply-assistant.css";
 
@@ -20,6 +23,7 @@ export function ContactProfileCard({ profile }: { profile: ContactProfile }) {
 	const t = useReplyCopy();
 	const services = useServices();
 	const ui = useUi();
+	const { locale } = useI18n();
 	const [store] = useContactProfiles();
 	const [confirming, setConfirming] = useState(false);
 	const id = useDomId("profile");
@@ -35,6 +39,10 @@ export function ContactProfileCard({ profile }: { profile: ContactProfile }) {
 			},
 			() => services.toasts.show(t.failed),
 		);
+	};
+	const refresh = () => {
+		openAiPanel(ui, chatId, { ask: t.card.aiAsk(profile.displayName) });
+		navigate(paths.chat(chatId));
 	};
 	const fields: readonly (readonly [string, string])[] = [
 		[t.card.addressForm, profile.addressForm],
@@ -84,7 +92,7 @@ export function ContactProfileCard({ profile }: { profile: ContactProfile }) {
 			{telegram && (
 				<div className="info-sec" data-id="profile-ai">
 					<h3>{t.card.aiPart}</h3>
-					<p className="note">{t.card.aiHint}</p>
+					<p className="note">{chatId === 0 ? t.card.aiNoChat : t.card.aiHint}</p>
 					<dl className="cp-fields">
 						<div>
 							<dt>{t.card.aiSummary}</dt>
@@ -95,6 +103,13 @@ export function ContactProfileCard({ profile }: { profile: ContactProfile }) {
 							<dd>{profile.aiTopics.length === 0 ? "—" : profile.aiTopics.join(", ")}</dd>
 						</div>
 					</dl>
+					{profile.aiUpdatedAt !== 0 && <p className="note">{t.card.aiUpdated(fullDate(profile.aiUpdatedAt, locale))}</p>}
+					{chatId !== 0 && (
+						<button type="button" className="btn btn-sm" onClick={refresh}>
+							<Icon name="refresh" small />
+							{t.card.aiRefresh}
+						</button>
+					)}
 				</div>
 			)}
 			<CommonChatsSection userId={profile.userId} />

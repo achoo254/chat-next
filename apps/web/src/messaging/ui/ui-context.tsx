@@ -5,7 +5,7 @@
 import { createContext, useCallback, useContext, useSyncExternalStore } from "react";
 import type { ReportTarget } from "../data/pending-backend.ts";
 import type { AddFailure } from "../data/remote.ts";
-import type { ProfilePrefill } from "../data/reply-assistant-api.ts";
+import type { ProfilePrefill, ProfileProposal } from "../data/reply-assistant-api.ts";
 
 export type DialogRequest =
 	| { readonly kind: "newChat" }
@@ -56,8 +56,8 @@ export type DialogRequest =
 	| { readonly kind: "addContact" }
 	/** A bot's answer to a callback button that asked for a dialog (show_alert). */
 	| { readonly kind: "botAlert"; readonly botId: number; readonly text: string }
-	/** Adds or edits the contact profile of a Telegram or Zalo person; `prefill` starts a new one's form. */
-	| { readonly kind: "contactProfile"; readonly userId: number; readonly prefill?: ProfilePrefill };
+	/** Adds or edits the contact profile of a Telegram or Zalo person; `prefill` starts a new one's form, `proposal` fills its AI part. */
+	| { readonly kind: "contactProfile"; readonly userId: number; readonly prefill?: ProfilePrefill; readonly proposal?: ProfileProposal };
 
 export type ComposerIntent =
 	| { readonly mode: "reply"; readonly seq: number }

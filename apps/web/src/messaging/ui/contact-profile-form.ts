@@ -2,7 +2,7 @@
 // the form, the profile it started from, and what becomes of both when the
 // profile was changed elsewhere meanwhile: a field changed on one side only
 // takes that change, one changed differently on both is the user's to pick.
-import type { ContactProfile, ContactRole, ProfileInput } from "../data/reply-assistant-api.ts";
+import type { ContactProfile, ContactRole, ProfileInput, ProfileProposal } from "../data/reply-assistant-api.ts";
 
 export const NAME_MAX = 64;
 const LIST_MAX = 20;
@@ -27,7 +27,7 @@ export interface FormBase {
 	readonly form: ProfileForm;
 	/** The profile's revision: 0 for a new one, undefined when the server does not tell. */
 	readonly revision: number | undefined;
-	/** An existing Telegram profile, whose AI fields may be edited. */
+	/** A Telegram profile, existing or with a proposal, whose AI fields may be edited. */
 	readonly withAi: boolean;
 }
 
@@ -65,11 +65,13 @@ function differs(a: ProfileForm, b: ProfileForm, field: ProfileField): boolean {
 
 /**
  * The request for the form; null while the name or the role is missing. The AI fields go only when changed here: the
- * stored ones stay whatever an analysis writes meanwhile.
+ * stored ones stay whatever is written meanwhile. Those of a `proposal` name the chat they come from, edited or not.
  */
-export function profileInput(userId: number, form: ProfileForm, base: FormBase): ProfileInput | null {
+export function profileInput(userId: number, form: ProfileForm, base: FormBase, proposal?: ProfileProposal): ProfileInput | null {
 	const displayName = form.displayName.trim();
 	if (displayName === "" || form.role === "") return null;
+	const summary = base.withAi && differs(form, base.form, "aiSummary");
+	const topics = base.withAi && differs(form, base.form, "aiTopics");
 	return {
 		userId,
 		displayName,
@@ -78,10 +80,16 @@ export function profileInput(userId: number, form: ProfileForm, base: FormBase):
 		department: form.department.trim(),
 		projects: splitList(form.projects),
 		notes: form.notes.trim(),
-		...(base.withAi && differs(form, base.form, "aiSummary") ? { aiSummary: form.aiSummary.trim() } : {}),
-		...(base.withAi && differs(form, base.form, "aiTopics") ? { aiTopics: splitList(form.aiTopics) } : {}),
+		...(summary ? { aiSummary: form.aiSummary.trim() } : {}),
+		...(topics ? { aiTopics: splitList(form.aiTopics) } : {}),
+		...(proposal !== undefined && (summary || topics) ? { aiSourceChatId: proposal.chatId } : {}),
 		...(base.revision === undefined ? {} : { expectedRevision: base.revision }),
 	};
+}
+
+/** The form with the AI part an AI proposed, for the user to check and save. */
+export function withProposal(form: ProfileForm, proposal: ProfileProposal | undefined): ProfileForm {
+	return proposal === undefined ? form : { ...form, aiSummary: proposal.summary, aiTopics: proposal.topics.join(", ") };
 }
 
 export interface MergedForm {

@@ -108,6 +108,15 @@ func (s *Service) UpsertContactProfile(ctx context.Context, owner int64, m *appv
 		if app != "telegram" && (in.setSummary && in.summary != "" || in.setTopics && len(in.topics) > 0) {
 			return invalid("ai_summary and ai_topics are kept for Telegram people only")
 		}
+		if in.sourceChat != 0 {
+			// Leaving the chat clears what was written from it: the member row stays until this commits.
+			if err := lockChat(ctx, tx, in.sourceChat); err != nil {
+				return err
+			}
+			if err := s.inChat(ctx, tx, owner, in.sourceChat, ` FOR SHARE OF m`); err != nil {
+				return err
+			}
+		}
 		in := in // as this try changes it
 		var revision int64
 		var old naming
@@ -163,8 +172,9 @@ func (s *Service) UpsertContactProfile(ctx context.Context, owner int64, m *appv
 		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO contact_profiles (owner_id, user_id, app, display_name, address_form, role, department, projects, notes,
-				ai_summary, ai_topics, ai_name_marks, ai_name_refs)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10, ''), coalesce($11, '{}'::text[]), $12, $13)
+				ai_summary, ai_topics, ai_name_marks, ai_name_refs, ai_source_chats, ai_updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, coalesce($10, ''), coalesce($11, '{}'::text[]), $12, $13,
+				CASE WHEN $14::bigint = 0 THEN '{}' ELSE ARRAY[$14::bigint] END, CASE WHEN $14::bigint <> 0 THEN now() END)
 			ON CONFLICT (owner_id, user_id) DO UPDATE SET app = excluded.app, display_name = excluded.display_name,
 				address_form = excluded.address_form, role = excluded.role, department = excluded.department,
 				projects = excluded.projects, notes = excluded.notes,
@@ -172,12 +182,15 @@ func (s *Service) UpsertContactProfile(ctx context.Context, owner int64, m *appv
 				ai_name_marks = excluded.ai_name_marks, ai_name_refs = excluded.ai_name_refs,
 				-- Emptied AI fields come from no chat any more.
 				ai_source_chats = CASE WHEN coalesce($10, contact_profiles.ai_summary) = ''
-					AND cardinality(coalesce($11, contact_profiles.ai_topics)) = 0 THEN '{}' ELSE contact_profiles.ai_source_chats END,
+					AND cardinality(coalesce($11, contact_profiles.ai_topics)) = 0 THEN '{}'
+					WHEN $14::bigint = 0 OR $14::bigint = ANY (contact_profiles.ai_source_chats) THEN contact_profiles.ai_source_chats
+					ELSE contact_profiles.ai_source_chats || $14::bigint END,
+				ai_updated_at = coalesce(excluded.ai_updated_at, contact_profiles.ai_updated_at),
 				ai_withheld = contact_profiles.ai_withheld AND (coalesce($10, contact_profiles.ai_summary) <> ''
 					OR cardinality(coalesce($11, contact_profiles.ai_topics)) > 0),
 				updated_at = now()`,
 			owner, m.GetUserId(), app, in.displayName, in.addressForm, in.role, in.department, in.projects, in.notes,
-			in.summaryArg(), in.topicsArg(), named.Marks, named.Refs); err != nil {
+			in.summaryArg(), in.topicsArg(), named.Marks, named.Refs, in.sourceChat); err != nil {
 			return fmt.Errorf("replyassist: upsert profile: %w", err)
 		}
 		// The owner's own Telegram contact list takes the name too (Zalo has no such call).

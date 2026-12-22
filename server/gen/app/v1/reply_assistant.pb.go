@@ -145,7 +145,7 @@ type ContactProfile struct {
 	Projects []string `protobuf:"bytes,7,rep,name=projects,proto3" json:"projects,omitempty"`
 	// Up to 2000 characters.
 	Notes string `protobuf:"bytes,8,opt,name=notes,proto3" json:"notes,omitempty"`
-	// Telegram only, written by the removed analyses and editable by the user: the
+	// Telegram only, proposed by the AI and saved or edited by the user: the
 	// relationship in a few sentences (up to 2000 characters) and the recent
 	// topics (at most 20 of up to 64 characters).
 	AiSummary string   `protobuf:"bytes,9,opt,name=ai_summary,json=aiSummary,proto3" json:"ai_summary,omitempty"`
@@ -442,8 +442,13 @@ type UpsertContactProfileRequest struct {
 	// after all: aborted "profile_changed", nothing is written. Unset (older
 	// clients) writes over any.
 	ExpectedRevision *int64 `protobuf:"varint,10,opt,name=expected_revision,json=expectedRevision,proto3,oneof" json:"expected_revision,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The chat whose messages an AI wrote these AI fields from; 0 when the
+	// user wrote them. The profile keeps it: while the user hides that chat
+	// from AI, no AI reads the fields. not_found "chat not found" when the
+	// caller is not in it; invalid_argument without an AI field.
+	AiSourceChatId int64 `protobuf:"varint,11,opt,name=ai_source_chat_id,json=aiSourceChatId,proto3" json:"ai_source_chat_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *UpsertContactProfileRequest) Reset() {
@@ -542,6 +547,13 @@ func (x *UpsertContactProfileRequest) GetAiTopics() *ContactTopics {
 func (x *UpsertContactProfileRequest) GetExpectedRevision() int64 {
 	if x != nil && x.ExpectedRevision != nil {
 		return *x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *UpsertContactProfileRequest) GetAiSourceChatId() int64 {
+	if x != nil {
+		return x.AiSourceChatId
 	}
 	return 0
 }
@@ -1014,7 +1026,7 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"\x1bListContactProfilesResponse\x122\n" +
 	"\bprofiles\x18\x01 \x03(\v2\x16.app.v1.ContactProfileR\bprofiles\"'\n" +
 	"\rContactTopics\x12\x16\n" +
-	"\x06topics\x18\x01 \x03(\tR\x06topics\"\xae\x03\n" +
+	"\x06topics\x18\x01 \x03(\tR\x06topics\"\xdd\x03\n" +
 	"\x1bUpsertContactProfileRequest\x12\x1b\n" +
 	"\auser_id\x18\x01 \x01(\x03B\x020\x02R\x06userId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12!\n" +
@@ -1029,7 +1041,8 @@ const file_app_v1_reply_assistant_proto_rawDesc = "" +
 	"ai_summary\x18\b \x01(\tH\x00R\taiSummary\x88\x01\x01\x122\n" +
 	"\tai_topics\x18\t \x01(\v2\x15.app.v1.ContactTopicsR\baiTopics\x124\n" +
 	"\x11expected_revision\x18\n" +
-	" \x01(\x03B\x020\x02H\x01R\x10expectedRevision\x88\x01\x01B\r\n" +
+	" \x01(\x03B\x020\x02H\x01R\x10expectedRevision\x88\x01\x01\x12-\n" +
+	"\x11ai_source_chat_id\x18\v \x01(\x03B\x020\x02R\x0eaiSourceChatIdB\r\n" +
 	"\v_ai_summaryB\x14\n" +
 	"\x12_expected_revision\"P\n" +
 	"\x1cUpsertContactProfileResponse\x120\n" +

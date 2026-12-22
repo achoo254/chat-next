@@ -1,9 +1,9 @@
 // Adding or editing the contact profile of a Telegram or Zalo person (Danh bạ
 // › Telegram, Zalo): what the user enters (display name, form of address,
 // role, department, projects, notes) and, for an existing Telegram profile,
-// what the analyses wrote (relationship summary, recent topics), editable
-// here. Opened from the profile card, the person card, the info column and
-// the AI box (with values filled in). Which app the person is on is the
+// what the AI wrote (relationship summary, recent topics), editable here.
+// Opened from the profile card, the person card, the info column and the AI
+// panel's proposal (its AI part filled in; nothing is kept until saved). Which app the person is on is the
 // server's to say: someone of no connected account is refused. A profile
 // changed elsewhere since the dialog opened is never written over: what was
 // entered stays, the change is brought in, and the user saves again
@@ -11,9 +11,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useServices, useUser } from "../data/services.tsx";
 import { useContactProfiles } from "../data/contact-profiles.ts";
-import { CONTACT_ROLES, type ProfilePrefill } from "../data/reply-assistant-api.ts";
+import { CONTACT_ROLES, type ProfilePrefill, type ProfileProposal } from "../data/reply-assistant-api.ts";
 import { isNotBridgePerson, isProfileChanged, isProfilesFull } from "../data/reply-assistant-client.ts";
-import { baseOf, mergeForm, NAME_MAX, profileInput, type Draft, type ProfileField, type ProfileForm } from "./contact-profile-form.ts";
+import { baseOf, mergeForm, NAME_MAX, profileInput, withProposal, type Draft, type ProfileField, type ProfileForm } from "./contact-profile-form.ts";
 import { DialogHead, Modal, useDomId } from "./parts.tsx";
 import { useReplyCopy } from "./use-reply-copy.ts";
 import "./reply-assistant.css";
@@ -23,6 +23,7 @@ const NOTES_MAX = 2000;
 interface DialogProps {
 	readonly userId: number;
 	readonly prefill?: ProfilePrefill | undefined;
+	readonly proposal?: ProfileProposal | undefined;
 	readonly onClose: () => void;
 }
 
@@ -44,7 +45,7 @@ export default function ContactProfileDialog(props: DialogProps) {
 	);
 }
 
-function ProfileFormDialog({ userId, prefill, onClose }: DialogProps) {
+function ProfileFormDialog({ userId, prefill, proposal, onClose }: DialogProps) {
 	const t = useReplyCopy();
 	const { toasts } = useServices();
 	const user = useUser(userId);
@@ -54,7 +55,7 @@ function ProfileFormDialog({ userId, prefill, onClose }: DialogProps) {
 		const existing = profiles.byId.get(userId);
 		if (existing !== undefined) {
 			const base = baseOf(existing);
-			return { base, form: base.form, conflicts: [] };
+			return { base, form: withProposal(base.form, proposal), conflicts: [] };
 		}
 		const form: ProfileForm = {
 			displayName: prefill?.displayName ?? user?.name ?? "",
@@ -66,7 +67,7 @@ function ProfileFormDialog({ userId, prefill, onClose }: DialogProps) {
 			aiSummary: "",
 			aiTopics: "",
 		};
-		return { base: { form, revision: 0, withAi: false }, form, conflicts: [] };
+		return { base: { form, revision: 0, withAi: proposal !== undefined }, form: withProposal(form, proposal), conflicts: [] };
 	});
 	/** `conflicts`: changed elsewhere and here, waiting for the user to pick. */
 	const { base, form, conflicts } = draft;
@@ -103,7 +104,7 @@ function ProfileFormDialog({ userId, prefill, onClose }: DialogProps) {
 	const save = async (event?: FormEvent) => {
 		event?.preventDefault();
 		setTried(true);
-		const input = profileInput(userId, form, base);
+		const input = profileInput(userId, form, base, proposal);
 		if (input === null || busy || gone || conflicts.length > 0) return;
 		setBusy(true);
 		setError("");
@@ -215,6 +216,7 @@ function ProfileFormDialog({ userId, prefill, onClose }: DialogProps) {
 				</div>
 				{base.withAi && (
 					<>
+						{proposal !== undefined && <p className="note">{t.dialog.proposed}</p>}
 						<div className="field">
 							<label htmlFor={`${id}-summary`}>{t.dialog.aiSummary}</label>
 							<textarea id={`${id}-summary`} className="input" rows={3} maxLength={NOTES_MAX} value={form.aiSummary} onChange={field("aiSummary")} />

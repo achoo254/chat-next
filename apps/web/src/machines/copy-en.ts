@@ -543,6 +543,7 @@ export const enMachines: MachinesCopy = {
 		},
 		usedText: "Added to the message box",
 		draftReply: "Reply draft",
+		draftProfile: { label: "Proposed profile update", topics: "Recent topics", review: "Review and save" },
 		earlier: (n: number) => (n === 1 ? "Show 1 earlier item" : `Show ${n} earlier items`),
 		older: "Load earlier messages",
 		loadingOlder: "Loading earlier messages…",
