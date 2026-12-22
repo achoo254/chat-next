@@ -571,6 +571,21 @@ describe("the activity of a turn the machine runs", () => {
     expect(tokens(sent.at(-1))).toBeGreaterThanOrEqual(100n + 95n);
   });
 
+  test("names the oldest call still without a result when the AI asked for several", async () => {
+    const { core, ai, thread, flush } = await running();
+    ai.push({ type: "tool-start", toolId: "x1", kind: "shell", name: "Bash", summary: "make", input: "{}" });
+    ai.push({ type: "tool-start", toolId: "x2", kind: "other", name: "mcp__a__b", summary: "", input: "{}" });
+    await flush();
+    expect(core.activity(thread.id)).toMatchObject({ phase: ActivityPhase.TOOL, tool: "Bash" });
+    expect(summaryOf(core, thread.id)?.previewTool).toBe("Bash");
+    ai.push({ type: "tool-end", toolId: "x1", ok: true, output: "done" });
+    await flush();
+    expect(core.activity(thread.id)).toMatchObject({ phase: ActivityPhase.TOOL, tool: "mcp__a__b" });
+    ai.push({ type: "tool-end", toolId: "x2", ok: true, output: "done" });
+    await flush();
+    expect(core.activity(thread.id)).toMatchObject({ phase: ActivityPhase.THINKING, tool: "" });
+  });
+
   test("sends nothing once the turn ended, and nothing for a thread that runs nothing", async () => {
     const { core, ai, sent, thread, flush } = await running();
     ai.push({ type: "output-tokens", messageId: "m1", tokens: 5 });

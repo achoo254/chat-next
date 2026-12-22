@@ -283,7 +283,7 @@ cache_read_tokens=10, cache_write_tokens=11, cost_usd_estimate=12, has_cost=13, 
 ### 6.7 Trạm
 
 `station` là một trong: `CORE` (lõi AI), `FILES` (đọc, ghi, tìm tệp), `MEMORY` (ghi tệp hướng dẫn/bộ nhớ), `TESTING` (kiểm thử, lint, typecheck), `GIT` (git,
-commit, push, deploy), `SANDBOX` (lệnh shell khác), `MCP`, `EXTERNAL` (web, API Anthropic), `SKILLS`, `ORCHESTRATOR` (subagent, TodoWrite, plan mode).
+commit, push, deploy; dòng lệnh ghép chỉ có git đọc như `git status` thì vào `GIT` khi git là lệnh chính của dòng), `SANDBOX` (lệnh shell khác), `MCP`, `EXTERNAL` (web, API Anthropic), `SKILLS`, `ORCHESTRATOR` (subagent, TodoWrite, plan mode).
 Nguồn: `apps/agent/src/observatory/live-map/station-map.ts`. Trạm thiết bị không biết vẽ ở `CORE`; yêu cầu khoan sâu cho trạm hợp lệ về tên nhưng không có dòng
 trả số rỗng.
 

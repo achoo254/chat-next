@@ -24,6 +24,7 @@ describe("shell subject", () => {
     ['$env:APP_MODE="x"; gh pr list', "gh"],
     ['$env:APP_MODE = "x y"; gh pr list', "gh"],
     ['cd "/w/x dir" && MODE=x make', "make"],
+    ["cd x; T=$(cat /tmp/dir)\nperl -pi -e 's/a/b/' x.html", "perl"],
     ["", ""],
     ["cd x", "cd"],
   ])("%s → %s", (command, subject) => {

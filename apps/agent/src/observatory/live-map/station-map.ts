@@ -8,7 +8,7 @@
 // A call its input does not decide is placed by its name (stationOfToolName,
 // shared with the web); a tool that table does not name stays at CORE.
 import { type ObservatoryStation, stationOfToolName } from "@achoo254/chat-remote-protocol";
-import { type CommandClass, commandClasses } from "../../activity/command-class.ts";
+import { type CommandClass, commandClass, commandClasses } from "../../activity/command-class.ts";
 
 export type Station = ObservatoryStation;
 
@@ -55,15 +55,21 @@ export function isMemoryPath(path: string): boolean {
 const MAX_SHELL_CHARS = 64 * 1024;
 
 const SHELL_FLAGS: Partial<Record<CommandClass, number>> = { commit: StationFlag.commit, push: StationFlag.push, ci: StationFlag.ci, deploy: StationFlag.deploy };
-const GIT_CLASSES: ReadonlySet<CommandClass> = new Set(["commit", "push", "ci", "git", "deploy"]);
 
-/** The station of a shell line from the classes of the commands it chains: GIT (flags of all) when any ships, else TESTING when any checks, else SANDBOX. */
+/**
+ * The station of a shell line from the classes of the commands it chains: GIT
+ * (flags of all) when any commits, pushes, follows CI or deploys, else TESTING
+ * when any checks. A git call that ships nothing (`git status`) makes the line
+ * GIT only as its main command, the one the call is labelled by: a build that
+ * ends with `git status` is a shell call. Anything else is SANDBOX.
+ */
 function shellPlace(command: string): StationPlace {
-  const classes = commandClasses(command.slice(0, MAX_SHELL_CHARS));
+  const line = command.slice(0, MAX_SHELL_CHARS);
+  const classes = commandClasses(line);
   const flags = classes.reduce((bits, c) => bits | (SHELL_FLAGS[c] ?? 0), 0);
-  if (classes.some((c) => GIT_CLASSES.has(c))) return { station: "GIT", flags };
+  if (flags !== 0) return { station: "GIT", flags };
   if (classes.includes("check")) return { station: "TESTING", flags: 0 };
-  return { station: "SANDBOX", flags: 0 };
+  return { station: commandClass(line) === "git" ? "GIT" : "SANDBOX", flags: 0 };
 }
 
 const text = (v: unknown): string => (typeof v === "string" ? v : "");

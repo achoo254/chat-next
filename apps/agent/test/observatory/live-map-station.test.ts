@@ -131,6 +131,18 @@ describe("a chained shell line", () => {
     expect(stationOf("Bash", { command: "cat a.log | grep error" })).toEqual({ station: "SANDBOX", flags: 0 });
   });
 
+  it("is a git call only when git is what it runs, not a check at its end", () => {
+    const cases: [string, string][] = [
+      ["cd repo; T=$(cat /tmp/dir)\nperl -0pi -e 's#a#b#' x.html\nnode $T/s.mjs $T | grep -E 'x|y'\nkill $(cat $T/pid); rm -rf $T; git status --short .", "SANDBOX"],
+      ["pnpm build && git status", "SANDBOX"],
+      ["git diff --stat && pnpm test", "TESTING"],
+      ["cd repo && git status --short . ; wc -l a.md", "GIT"],
+      ["git log --oneline | head -5", "GIT"],
+    ];
+    for (const [command, station] of cases) expect(stationOf("Bash", { command }), command).toEqual({ station, flags: 0 });
+    expect(stationOf("Bash", { command: "node build.mjs; git commit -am x; git status" })).toEqual({ station: "GIT", flags: commit });
+  });
+
   it("knows the common deploy tools", () => {
     for (const command of ["wrangler deploy", "fly deploy", "vercel --prod", "kubectl apply -f k8s.yaml", "docker push img:1", "helm upgrade app ./chart"]) {
       expect(stationOf("Bash", { command }), command).toEqual({ station: "GIT", flags: deploy });

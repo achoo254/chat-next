@@ -284,8 +284,12 @@ type Thread = {
   suggestion?: AccountSuggestion;
   /** One line of the last user or AI text (ThreadSummary.preview). */
   preview: string;
-  /** The tool call running now, for "Running: <tool>". */
-  runningTool?: { toolId: string; name: string };
+  /**
+   * The names of the calls without a result yet, by call id, oldest first. The
+   * AI may ask for several at once: a later one often waits for the first to
+   * end, so the oldest is the one named in "Running: <tool>" (runningToolName).
+   */
+  openTools: Map<string, string>;
   /** Deleted (ThreadDelete): its folder is gone and nothing writes to it again. */
   deleted?: boolean;
   /**
@@ -1018,13 +1022,13 @@ export class AgentCore {
     const a = t.activity;
     if (!a || !t.running) return undefined;
     const waiting = t.pending.size + t.reasks.size + (t.outsidePrompts ?? 0) > 0;
-    const phase = waiting ? ActivityPhase.WAITING : t.runningTool ? ActivityPhase.TOOL : a.phase === "writing" ? ActivityPhase.WRITING : ActivityPhase.THINKING;
+    const phase = waiting ? ActivityPhase.WAITING : t.openTools.size > 0 ? ActivityPhase.TOOL : a.phase === "writing" ? ActivityPhase.WRITING : ActivityPhase.THINKING;
     let tokens = 0;
     for (const n of a.tokens.values()) tokens += n;
     return create(ThreadActivitySchema, {
       threadId: t.meta.id,
       phase,
-      tool: phase === ActivityPhase.TOOL ? (t.runningTool?.name ?? "") : "",
+      tool: phase === ActivityPhase.TOOL ? runningToolName(t) : "",
       turnStartedAt: BigInt(a.startedAt),
       ...(a.tokens.size > 0 ? { outputTokens: BigInt(Math.round(tokens)) } : {}),
     });
@@ -3268,7 +3272,7 @@ export class AgentCore {
     }
     t.running = false;
     delete t.turnItem;
-    delete t.runningTool;
+    t.openTools.clear();
     this.endActivity(t);
     this.markHistory(t);
     // A turn that went through: the account has room again.
@@ -3443,6 +3447,7 @@ export class AgentCore {
       clientMsgIds: new Set(),
       modeUnseen: false,
       limitSeen: false,
+      openTools: new Map(),
       preview: "",
       info: (meta.info ??= {}),
       reasks: new Map(),
@@ -3496,12 +3501,11 @@ export class AgentCore {
       if (line !== undefined) t.preview = line;
       if (!b.value.partial && b.value.role === Role.ASSISTANT) this.announce(t);
     } else if (b.case === "toolCall" && t.running) {
-      t.runningTool = { toolId: b.value.toolId, name: b.value.name };
+      t.openTools.set(b.value.toolId, b.value.name);
       this.announce(t);
       this.markActivity(t);
-    } else if (b.case === "toolResult" && t.runningTool?.toolId === b.value.toolId) {
-      delete t.runningTool;
-      // The AI reads the result next.
+    } else if (b.case === "toolResult" && t.openTools.delete(b.value.toolId)) {
+      // The AI reads the result next, once no other call is left.
       if (t.activity) t.activity.phase = "thinking";
       this.announce(t);
       this.markActivity(t);
@@ -3550,7 +3554,7 @@ export class AgentCore {
       updatedAt: BigInt(t.meta.updatedAt),
       open: this.isOpen(t),
       preview: t.preview,
-      previewTool: t.running ? (t.runningTool?.name ?? "") : elsewhere ? (t.elsewhere?.tool ?? "") : "",
+      previewTool: t.running ? runningToolName(t) : elsewhere ? (t.elsewhere?.tool ?? "") : "",
       archived: Boolean(t.meta.archived),
       busyElsewhere: elsewhere,
       elsewhereActiveAt: elsewhere ? BigInt(t.elsewhere?.since ?? 0) : 0n,
@@ -4286,6 +4290,11 @@ function historyItem(e: HistoryEntry | Extract<ProviderEvent, { type: "tool-star
     case "compaction":
       return { id: `compact:at:${e.at}`, body: { case: "compaction", value: { tokensBefore: BigInt(e.tokensBefore) } } };
   }
+}
+
+/** The tool a running turn is at: its oldest call without a result; "" when none. */
+function runningToolName(t: Pick<Thread, "openTools">): string {
+  return t.openTools.values().next().value ?? "";
 }
 
 /** The kind of an advisor_weigh call from its input as the AI reported it; "" when it cannot be read. */

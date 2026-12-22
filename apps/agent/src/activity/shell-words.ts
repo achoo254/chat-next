@@ -25,7 +25,7 @@ export const SUBJECT_COMMANDS: ReadonlySet<string> = new Set([
   // Python
   "python", "python3", "py", "pip", "pip3", "pipx", "uv", "poetry", "pytest", "ruff", "mypy",
   // other languages and builds
-  "go", "cargo", "rustc", "rustup", "make", "cmake", "just", "java", "javac", "gradle", "mvn", "dotnet", "swift", "xcodebuild", "flutter", "dart", "ruby", "bundle", "php", "composer",
+  "go", "cargo", "rustc", "rustup", "make", "cmake", "just", "java", "javac", "gradle", "mvn", "dotnet", "swift", "xcodebuild", "flutter", "dart", "ruby", "bundle", "php", "composer", "perl",
   // containers, cloud, infrastructure
   "docker", "docker-compose", "podman", "kubectl", "helm", "terraform", "ansible", "aws", "gcloud", "az", "wrangler", "vercel", "firebase",
   // data
