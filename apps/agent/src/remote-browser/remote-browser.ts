@@ -28,6 +28,7 @@ import type { AuditLog } from "../safety/audit-log.ts";
 import { checkLocalFile, isPdfPath, LocalFileError } from "./local-file.ts";
 import { originOf } from "./page-origin.ts";
 import { type InputAction, inputCommands } from "./browser-input.ts";
+import { BrowserHosts } from "./browser-hosts.ts";
 import { type BrowserEndpoint, BrowserUnavailable, clearProfile, findBrowser, launchBrowser, profileDir, runningBrowser, stopBrowser } from "./browser-profile.ts";
 import { CdpConnection, type CdpEvent } from "./cdp-connection.ts";
 import { BrowserDownloads, DownloadGone, type DownloadInfo } from "./browser-downloads.ts";
@@ -179,7 +180,7 @@ export function profileLauncher(configDir: string): BrowserLauncher {
 		launch: () => {
 			const exe = findBrowser();
 			if (!exe) throw new BrowserUnavailable("no Chrome, Chromium, Edge or Brave is installed on this machine (or set TUNELO_BROWSER to one)");
-			return launchBrowser(dir, exe);
+			return launchBrowser(dir, exe, new BrowserHosts(configDir).list());
 		},
 		stop: () => stopBrowser(dir),
 		clear: async () => {

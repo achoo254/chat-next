@@ -895,6 +895,7 @@ export const zhCNMachines: MachinesCopy = {
 			device_added: "已添加到账号",
 			machine_key_trust: "接受了新密钥：",
 			machine_ssh: "通过 SSH 连接本机：",
+			browser_hosts: "更改了 tunelo 浏览器使用的地址：",
 			machine_ssh_switch: "更改了来自其他机器的 SSH：",
 			session_message: "会话间消息：",
 			session_messages_switch: "更改了接收其他机器消息的权限：",

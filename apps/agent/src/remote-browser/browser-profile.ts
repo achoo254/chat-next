@@ -12,6 +12,7 @@
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, readlinkSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { type BrowserHost, browserHostArgs } from "./browser-hosts.ts";
 import { CdpConnection } from "./cdp-connection.ts";
 
 const START_TIMEOUT_MS = 20_000;
@@ -66,7 +67,7 @@ export function findBrowser(env: NodeJS.ProcessEnv = process.env, exists: (p: st
 }
 
 /** The command line of the profile browser. */
-export function browserArgs(dir: string, headless: boolean, platform: NodeJS.Platform = process.platform): string[] {
+export function browserArgs(dir: string, headless: boolean, platform: NodeJS.Platform = process.platform, hosts: readonly BrowserHost[] = []): string[] {
 	return [
 		`--user-data-dir=${dir}`,
 		"--remote-debugging-port=0",
@@ -80,6 +81,7 @@ export function browserArgs(dir: string, headless: boolean, platform: NodeJS.Pla
 		...(platform === "darwin" ? ["--use-mock-keychain"] : []),
 		...(platform === "linux" ? ["--password-store=basic"] : []),
 		...(headless ? ["--headless=new", "--window-size=1280,800"] : []),
+		...browserHostArgs(hosts),
 		"about:blank",
 	];
 }
@@ -166,13 +168,14 @@ function waitForPort(dir: string, child: ChildProcess, ms: number): Promise<Brow
  * headless by default: the page is shown inside the app, so no window opens
  * on the machine. `TUNELO_BROWSER_HEADLESS=0` tries a window first and falls
  * back to headless when that fails (no one is signed in to the desktop).
+ * `hosts` are the domains the owner sent to another address.
  */
-export async function launchBrowser(dir: string, exe: string): Promise<BrowserEndpoint> {
+export async function launchBrowser(dir: string, exe: string, hosts: readonly BrowserHost[] = []): Promise<BrowserEndpoint> {
 	mkdirSync(dir, { recursive: true, mode: 0o700 });
 	if (process.platform !== "win32") chmodSync(dir, 0o700);
 	for (const headless of process.env.TUNELO_BROWSER_HEADLESS === "0" ? [false, true] : [true]) {
 		rmSync(join(dir, "DevToolsActivePort"), { force: true });
-		const child = spawn(exe, browserArgs(dir, headless), { stdio: "ignore", detached: process.platform !== "win32", windowsHide: true });
+		const child = spawn(exe, browserArgs(dir, headless, process.platform, hosts), { stdio: "ignore", detached: process.platform !== "win32", windowsHide: true });
 		child.on("error", () => undefined);
 		child.unref();
 		const endpoint = await waitForPort(dir, child, START_TIMEOUT_MS);

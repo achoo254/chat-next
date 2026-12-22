@@ -10,6 +10,7 @@ function showsDetail(action: string): boolean {
 	return (
 		action === "approve_sensitive" ||
 		action === "browser_control" ||
+		action === "browser_hosts" ||
 		action === "local_forward" ||
 		action === "service_control" ||
 		action === "mcp_local_writes" ||

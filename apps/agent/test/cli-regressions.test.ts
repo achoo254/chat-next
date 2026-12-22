@@ -83,7 +83,7 @@ describe("tunelo CLI", () => {
 	});
 
 	test("hidden commands still run; removed ones are unknown", async () => {
-		for (const hidden of [["start"], ["stop"], ["run"], ["mcp"], ["trust"], ["untrust"], ["trusted"], ["config", "local-forward"], ["config", "mcp-local-writes"], ["observatory", "hook"]]) {
+		for (const hidden of [["start"], ["stop"], ["run"], ["mcp"], ["trust"], ["untrust"], ["trusted"], ["config", "local-forward"], ["config", "mcp-local-writes"], ["config", "hosts"], ["observatory", "hook"]]) {
 			const { code, stdout } = await tunelo([...hidden, "--help"]);
 			expect(code).toBe(0);
 			expect(stdout).toContain(`Usage: tunelo ${hidden.join(" ")}`);

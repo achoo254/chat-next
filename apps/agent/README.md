@@ -275,6 +275,13 @@ Phiên tunelo mở có thêm 3 tool MCP. Không tool nào trả hình của tran
   (hoặc `TUNELO_BROWSER`). Không có màn hình (không ai đăng nhập desktop) thì chạy headless. macOS: hồ sơ dùng keychain giả
   (`--use-mock-keychain`) để Chrome không bao giờ hỏi Keychain trên máy không người; cookie vì vậy chỉ được bảo vệ bằng quyền thư mục.
   Cửa sổ bị che hay ẩn vẫn vẽ và nhận thao tác (`--disable-backgrounding-occluded-windows`…). tunelo dừng thì Chrome đóng theo.
+- Tên miền trỏ về IP tự chọn (tunelo 3.106.0+), để mở site chưa có DNS: `tunelo config hosts add <tên miền> <ip>`, `config hosts remove
+  <tên miền>`, `config hosts` (xem danh sách). Chỉ trình duyệt của tunelo dùng danh sách này (`--host-resolver-rules`); DNS và tệp hosts của
+  máy không đổi. `add` chỉ chạy trong terminal thật và hỏi gõ `yes`, vì tên miền trỏ sai máy chủ thì mật khẩu gõ vào đó bị lộ. Chứng chỉ ở
+  cổng 443 không được tin thì lệnh in chủ thể, bên cấp và khoá rồi hỏi riêng; đồng ý thì trình duyệt chấp nhận **đúng khoá đó**
+  (`--ignore-certificate-errors-spki-list`, áp cho mọi site trình ra khoá này), các chứng chỉ khác vẫn kiểm như thường. Danh sách ở
+  `browser-hosts.json` trong thư mục cấu hình, đọc lúc trình duyệt khởi động; trình duyệt đang chạy thì lệnh hỏi có đóng ngay không. Nhật ký
+  đồng ý ghi `browser_hosts`.
 - `request_takeover(reason, url?)`: Claude dừng; mọi thiết bị hiện thẻ "Cần bạn thao tác trên trình duyệt của máy" (ngoài transcript,
   phiên hiện "Cần bạn"). "Mở trình duyệt" hiện tab trực tiếp: máy chỉ bật screencast (`Page.startScreencast`, JPEG chất lượng 60,
   tối đa 1600 px, tối đa 10 hình/giây, bỏ hình khi kết nối của thiết bị đang nghẽn) **khi có thiết bị đang xem** và trang web đang

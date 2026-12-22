@@ -39,6 +39,7 @@ describe("sensitive paths", () => {
     expect(mentionsSensitive("tunelo.exe login", check, { home })).toBe(true);
     expect(mentionsSensitive("tunelo config local-forward off", check, { home })).toBe(true);
     expect(mentionsSensitive("tunelo config mcp-local-writes on", check, { home })).toBe(true);
+    expect(mentionsSensitive("tunelo config hosts add mail.example.com 192.0.2.1", check, { home })).toBe(true);
     expect(mentionsSensitive("tunelo config -s https://evil.example", check, { home })).toBe(true);
     expect(mentionsSensitive("tunelo config -k tunelo_anon", check, { home })).toBe(true);
     expect(mentionsSensitive("tunelo logout --force", check, { home })).toBe(true);

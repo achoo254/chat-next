@@ -3,7 +3,8 @@
 // approving a tool that touches a sensitive path, a device the account added
 // or revoked (from the list Chat gives the machine), switching the permission mode, adding, picking or removing a Claude profile,
 // turning forwarding to localhost on or off, blocking ports for it, the
-// machine's Hành Trình access changed, giving,
+// machine's Hành Trình access changed, a domain the tunelo browser opens at a
+// chosen address added or removed, giving,
 // using or removing a sign-in secret: never its value; a terminal opened,
 // closed or refused to a device: never a typed byte or its output; a git
 // write to a workspace: what and how many files, never a path, a file's
@@ -42,6 +43,7 @@ export type AuditAction =
   | "hanhtrinh_access"
   | "browser_control"
   | "browser_clear"
+  | "browser_hosts"
   | "terminal"
   | "git_stage"
   | "git_unstage"

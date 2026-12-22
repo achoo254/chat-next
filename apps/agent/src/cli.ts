@@ -4,6 +4,7 @@
 // coding CLI installed here, end-to-end encrypted; it also opens tunnels to
 // localhost (http, tcp, kill, watch). `tunelo login` connects the machine,
 // `tunelo logout` takes it out of the account, `tunelo uninstall` removes it.
+import { registerBrowserHostsCommand } from "./commands/browser-hosts.ts";
 import { registerCaptureHotkeyCommand } from "./commands/capture-hotkey.ts";
 import { homedir } from "node:os";
 import { Command } from "commander";
@@ -379,6 +380,7 @@ export function buildProgram(): Command {
   registerMachineSshCommands(program, configCommand, exits, machineDeps);
   registerSessionMessagesCommand(configCommand, exits, machineDeps);
   registerHanhtrinhAccessCommand(configCommand, exits);
+  registerBrowserHostsCommand(configCommand, exits);
   registerCaptureHotkeyCommand(configCommand, exits);
   return program;
 }

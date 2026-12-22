@@ -902,6 +902,7 @@ export const enMachines: MachinesCopy = {
 			device_added: "was added to the account",
 			machine_key_trust: "took the new key of",
 			machine_ssh: "SSH into this machine:",
+			browser_hosts: "changed the address the tunelo browser uses for",
 			machine_ssh_switch: "changed SSH from other machines:",
 			session_message: "message between sessions:",
 			session_messages_switch: "changed messages from other machines:",

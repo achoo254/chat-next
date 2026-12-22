@@ -946,6 +946,7 @@ export const viMachines = {
 			device_added: "được thêm vào tài khoản",
 			machine_key_trust: "nhận khoá mới của",
 			machine_ssh: "SSH vào máy này:",
+			browser_hosts: "đổi địa chỉ trình duyệt tunelo dùng cho",
 			machine_ssh_switch: "đổi quyền SSH từ máy khác:",
 			session_message: "tin giữa phiên:",
 			session_messages_switch: "đổi quyền nhận tin từ máy khác:",
