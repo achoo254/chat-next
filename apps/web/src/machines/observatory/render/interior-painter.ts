@@ -1014,7 +1014,10 @@ export class InteriorPainter {
 		c.font = `400 ${10 * this.ts}px ${MONO}`;
 		c.fillStyle = INK.muted;
 		c.textBaseline = "top";
-		c.fillText(copy.prod, dx, y + h + 3);
+		// Under its light and against the module's right padding: the room right of the last step is narrower than the word at the scene's text size.
+		c.textAlign = "right";
+		c.fillText(copy.prod, p.x + p.w - 6, my + 10);
+		c.textAlign = "left";
 		if (contentZone === "git") {
 			const board = this.board("git");
 			const r = board.kind === "calls" ? board.rows[0] : undefined;
