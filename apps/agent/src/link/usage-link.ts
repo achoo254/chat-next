@@ -18,7 +18,8 @@ import { RULE_CODES, type RuleCode, type RuleSwitches, USAGE_RULES, ruleSwitches
 
 /** What the machine offers the link for usage. */
 export type UsageApi = {
-  report(q: ReportQuery): Promise<UsageReportData>;
+  /** `freshCi`: waits for GitHub's current answer about each repository's CI instead of using the last one. */
+  report(q: ReportQuery, opts?: { freshCi?: boolean }): Promise<UsageReportData>;
   rules(): RuleSwitches;
   setRules(changes: Partial<RuleSwitches>, device: string): RuleSwitches;
   /** The digests into the operators' group; undefined where the machine sends none. */
@@ -53,10 +54,10 @@ export function usageApiOf(o: {
 }): UsageApi {
   const rules = () => ruleSwitches(o.config.get().usageRules);
   return {
-    report: async (q) => {
+    report: async (q, opts) => {
       const r = await usageReport(o.ledger, q, rules(), (o.now ?? Date.now)(), o.hiddenSessions?.(), o.catalogs);
-      const found = o.outcomes ? await o.outcomes.read(r.sessions) : undefined;
-      const work = o.work ? (await o.work.read(r.spans, rangeOf(q).from)).filter((w) => w.day >= q.from && w.day <= q.to) : undefined;
+      const [found, allWork] = await Promise.all([o.outcomes?.read(r.sessions), o.work?.read(r.spans, rangeOf(q).from, opts?.freshCi)]);
+      const work = allWork?.filter((w) => w.day >= q.from && w.day <= q.to);
       return {
         ...r,
         sessions: found

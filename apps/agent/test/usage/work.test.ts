@@ -60,7 +60,10 @@ describe("useful work", () => {
     const reader = new WorkReader(git, gh, () => T0);
     const rows = await reader.read([span, { ...span, repoKey: "local:scratch" }], T0 - 7 * 24 * 60 * min);
     expect(rows).toEqual([expect.objectContaining({ repoKey: REPO, aiCommits: 2, useful: 1, ciChecked: true })]);
-    expect(calls.find((c) => c[0] === "log")?.[1]).toBe("origin/main");
+    const log = calls.find((c) => c[0] === "log");
+    expect(log?.[1]).toBe("origin/main");
+    // Finding renames takes longer than the time limit on a large repository, which then shows no work at all.
+    expect(log).toContain("--no-renames");
     await reader.read([span], T0);
     expect(ghCalls).toBe(1);
     // A key is the origin remote as written: an https URL with ".git" and an ssh one name the same GitHub repository.
@@ -72,5 +75,56 @@ describe("useful work", () => {
     expect((await noGh.read([span], T0))[0]).toMatchObject({ useful: 2, ciChecked: false });
     // Not a git repository: nothing.
     expect(await new WorkReader(async () => undefined, gh, () => T0).read([span], T0)).toEqual([]);
+  });
+
+  it("gives GitHub's last answer at once when it is old and asks again behind it, unless a fresh one is wanted", async () => {
+    const git = async (_dir: string, args: readonly string[]) => {
+      if (args[0] === "rev-parse") return `${H(7)}\n`;
+      if (args[0] === "log") return logOf([commit(1, T0 + 5 * min), commit(2, T0 + 6 * min)]);
+      // H(8) is green with the first commit, H(9) with both.
+      return args[1] === H(9) ? `${H(1)}\n${H(2)}\n` : `${H(1)}\n`;
+    };
+    let now = T0;
+    let calls = 0;
+    let answer: (sha: string) => void = () => undefined;
+    const gh = () => {
+      calls++;
+      return new Promise<string>((resolve) => (answer = (sha) => resolve(JSON.stringify([{ headSha: sha }]))));
+    };
+    const reader = new WorkReader(git, gh, () => now);
+    const useful = async (fresh?: boolean) => (await reader.read([span], T0, fresh))[0]?.useful;
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Two readers before the first answer share one question.
+    const first = Promise.all([useful(), useful()]);
+    await tick();
+    answer(H(8));
+    expect(await first).toEqual([1, 1]);
+    expect(calls).toBe(1);
+
+    now += 11 * min;
+    expect(await useful()).toBe(1); // GitHub has not answered yet
+    expect(calls).toBe(2);
+    const fresh = useful(true);
+    await tick();
+    answer(H(9));
+    expect(await fresh).toBe(2);
+    expect(calls).toBe(2);
+    expect(await useful()).toBe(2);
+  });
+
+  it("reads several repositories at a time and keeps their order", async () => {
+    let running = 0;
+    let most = 0;
+    const git = async (_dir: string, args: readonly string[]) => {
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      running--;
+      return args[0] === "log" ? logOf([commit(1, T0 + 5 * min)]) : `${H(7)}\n`;
+    };
+    const keys = Array.from({ length: 9 }, (_, i) => `gitlab.example/team/r${i}`);
+    const rows = await new WorkReader(git, async () => "[]", () => T0).read(keys.map((repoKey) => ({ ...span, repoKey })), T0);
+    expect(rows.map((r) => r.repoKey)).toEqual(keys);
+    expect(most).toBe(4);
   });
 });

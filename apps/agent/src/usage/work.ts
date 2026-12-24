@@ -9,7 +9,9 @@
 // newest successful `ci` run on main through the `gh` the machine has
 // (`gh run list`). A commit is in a green run when it is an ancestor of that
 // run's head. Without `gh`, a `ci` workflow or a GitHub repository, the CI
-// condition is left out and the day says so (ciChecked false).
+// condition is left out and the day says so (ciChecked false). GitHub is slow
+// to answer, so a reader that does not ask for a fresh answer gets the last one
+// at once, and an old one is asked again behind it.
 //
 // Only counts leave the machine: never a hash, a message or a path. A
 // commit of the last REVERT_WINDOW_MS can still be reverted, so its day may
@@ -18,6 +20,7 @@ import { gitRead } from "../projects/git.ts";
 import { type GhRunner, execGh } from "../observatory/ci/gh-runner.ts";
 import { githubRepoOf } from "../observatory/ci/github-repo.ts";
 import { localDay } from "./ledger.ts";
+import { mapLimit } from "./map-limit.ts";
 import { OUTCOME_GRACE_MS } from "./outcomes.ts";
 
 /** A later `fix` commit changing a file of an AI commit within this time is rework. */
@@ -54,6 +57,8 @@ const TIMEOUT_MS = 5_000;
 const LOG_MAX = 8 * 1024 * 1024;
 const MAIN_REFS = ["origin/HEAD", "origin/main", "origin/master"] as const;
 const CI_TTL_MS = 10 * 60_000;
+/** Repositories read at the same time. */
+const CONCURRENCY = 4;
 
 /** The format of LOG_ARGS: one record per commit, then its files (`--name-only`). */
 export const LOG_FORMAT = `--format=${RS}%H${US}%ct${US}%s${US}%b${US}`;
@@ -108,6 +113,8 @@ const defaultGit: GitRun = (dir, args) => gitRead(dir, args, TIMEOUT_MS, LOG_MAX
 
 export class WorkReader {
   private readonly ci = new Map<string, { at: number; head: string | undefined }>();
+  /** The questions to GitHub under way, by repository key. */
+  private readonly asking = new Map<string, Promise<string | undefined>>();
 
   constructor(
     private readonly git: GitRun = defaultGit,
@@ -115,8 +122,12 @@ export class WorkReader {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** The work of every repository with a span, from `since` (Unix ms) on; a repository git cannot read gives nothing. */
-  async read(spans: readonly WorkSpan[], since: number): Promise<WorkDay[]> {
+  /**
+   * The work of every repository with a span, from `since` (Unix ms) on; a
+   * repository git cannot read gives nothing. With `freshCi` it waits for
+   * GitHub where the last answer is older than CI_TTL_MS.
+   */
+  async read(spans: readonly WorkSpan[], since: number, freshCi = false): Promise<WorkDay[]> {
     const byRepo = new Map<string, WorkSpan[]>();
     for (const s of spans) {
       if (s.cwd === "" || s.repoKey.startsWith("local:")) continue;
@@ -124,19 +135,18 @@ export class WorkReader {
       if (list) list.push(s);
       else byRepo.set(s.repoKey, [s]);
     }
-    const out: WorkDay[] = [];
-    for (const [repoKey, list] of byRepo) out.push(...(await this.repo(repoKey, list, since)));
-    return out;
+    return (await mapLimit([...byRepo], CONCURRENCY, ([repoKey, list]) => this.repo(repoKey, list, since, freshCi))).flat();
   }
 
-  private async repo(repoKey: string, spans: WorkSpan[], since: number): Promise<WorkDay[]> {
+  private async repo(repoKey: string, spans: WorkSpan[], since: number, freshCi: boolean): Promise<WorkDay[]> {
     const dir = spans[spans.length - 1]?.cwd ?? "";
     const main = await this.mainRef(dir);
     if (!main) return [];
     const after = `--since=${new Date(since).toISOString()}`;
-    const log = await this.git(dir, ["log", main, "--no-merges", after, LOG_FORMAT, "--name-only"]);
+    // Without --no-renames git compares file contents to find renames: 40 times slower on a large repository, past the time limit.
+    const log = await this.git(dir, ["log", main, "--no-merges", "--no-renames", after, LOG_FORMAT, "--name-only"]);
     if (log === undefined) return [];
-    const head = await this.greenHead(repoKey);
+    const head = await this.greenHead(repoKey, freshCi);
     let green: Set<string> | undefined;
     if (head !== undefined) {
       const list = await this.git(dir, ["rev-list", head, after]);
@@ -154,11 +164,21 @@ export class WorkReader {
   }
 
   /** The head of the newest successful `ci` run on main of a GitHub repository; undefined when unknown. */
-  private async greenHead(repoKey: string): Promise<string | undefined> {
+  private async greenHead(repoKey: string, fresh: boolean): Promise<string | undefined> {
     const repo = githubRepoOf(repoKey);
     if (!repo) return undefined;
     const cached = this.ci.get(repoKey);
     if (cached && this.now() - cached.at < CI_TTL_MS) return cached.head;
+    let asked = this.asking.get(repoKey);
+    if (!asked) {
+      asked = this.askGreenHead(repoKey, repo).finally(() => this.asking.delete(repoKey));
+      this.asking.set(repoKey, asked);
+    }
+    return cached && !fresh ? cached.head : asked;
+  }
+
+  /** Asks GitHub for it and keeps the answer; never rejects. */
+  private async askGreenHead(repoKey: string, repo: string): Promise<string | undefined> {
     let head: string | undefined;
     try {
       const out = await this.gh(["run", "list", "-R", repo, "--branch", "main", "--workflow", "ci", "--status", "success", "--limit", "1", "--json", "headSha"]);

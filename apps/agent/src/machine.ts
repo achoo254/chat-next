@@ -75,6 +75,7 @@ import { type UsageHint, UsageNotifier } from "./usage/notify.ts";
 import { OutcomeReader } from "./usage/outcomes.ts";
 import { WorkReader } from "./usage/work.ts";
 import { type RuleSwitches, ruleSwitches } from "./usage/rules.ts";
+import { recentRange } from "./usage/report.ts";
 import { type UsageApi, usageApiOf, usageSuggestionBody } from "./link/usage-link.ts";
 import { ObservatoryService, type ObservatoryServiceOptions } from "./observatory/observatory-service.ts";
 import { observatoryDataDirFor } from "./observatory/spool/observatory-data-dir.ts";
@@ -347,6 +348,8 @@ export class Machine {
       refreshQuota: () => this.refreshAccountUsage(),
       afterScan: async (scan) => {
         await this.usageNotifier.check(scan.read > 0);
+        // What the "Hiệu quả" page shows, read ahead: git's and GitHub's answers are then in memory when it opens.
+        if (scan.read > 0) void this.usageApi.report(recentRange(Date.now())).catch((err: Error) => this.log(`usage: report not read ahead (${err.message})`));
       },
       log: this.log,
     });
@@ -373,7 +376,7 @@ export class Machine {
     this.opsReports = new OpsReports({
       config: this.config,
       // The report the "Hiệu quả" page shows, built once usageApi is.
-      report: (q) => this.usageApi.report(q),
+      report: (q) => this.usageApi.report(q, { freshCi: true }),
       refresh: () => this.usage.run(),
       quotaPoints: () => this.usage.ledger.snapshot().quota,
       log: this.log,

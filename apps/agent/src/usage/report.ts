@@ -145,6 +145,12 @@ export function rangeOf(q: ReportQuery): { from: number; to: number } {
   return { from, to };
 }
 
+/** The days the "Hiệu quả" page asks for (REPORT_DAYS in the web's usage-summary.ts), ending today. */
+export function recentRange(now: number): ReportQuery {
+  const d = new Date(now);
+  return { from: localDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 89).getTime()), to: localDay(now) };
+}
+
 /** The repository key of a call's working directory, as the ledger first told it. */
 export function repoOf(index: Pick<LedgerIndex, "dirs">, cwd: string): string {
   return (cwd ? index.dirs[cwd]?.repo : undefined) ?? SCRATCH_KEY;

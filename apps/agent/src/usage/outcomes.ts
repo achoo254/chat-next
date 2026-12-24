@@ -9,6 +9,7 @@
 // no outcome. Results are kept in memory by folder and time span, so asking
 // the same report again runs no git.
 import { gitRead } from "../projects/git.ts";
+import { mapLimit } from "./map-limit.ts";
 import type { ReportSession } from "./report.ts";
 
 export type Outcome = { commits: number; filesChanged: number };
@@ -52,14 +53,14 @@ export class OutcomeReader {
   /** The outcome of each session it could read, by outcomeKey. */
   async read(sessions: readonly ReportSession[]): Promise<Map<string, Outcome>> {
     const out = new Map<string, Outcome>();
-    const queue = sessions.filter((s) => s.cwd !== "");
-    const worker = async () => {
-      for (let s = queue.shift(); s; s = queue.shift()) {
+    await mapLimit(
+      sessions.filter((s) => s.cwd !== ""),
+      CONCURRENCY,
+      async (s) => {
         const o = await this.one(s);
         if (o) out.set(outcomeKey(s), o);
-      }
-    };
-    await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+      },
+    );
     return out;
   }
 
