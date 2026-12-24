@@ -9,7 +9,7 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { isInside } from "../accounts/paths.ts";
-import { canonicalPath } from "../safety/sensitive-paths.ts";
+import { canonicalPath, SECRET_VOLUMES } from "../safety/sensitive-paths.ts";
 import { type KitFile, pathParts, writeFiles } from "./kit-client.ts";
 
 /** The server takes at most 300 files a plugin. */
@@ -146,14 +146,14 @@ export interface KitDirRoots {
  * the session's working folder or one of the machine's trusted or pinned
  * folders (not a sensitive path), or inside ~/.claude/skills or tunelo's
  * `data/ai-kit` (both inside sensitive folders, named on purpose). Never
- * inside iCloud's «ENV production». Links are resolved before comparing.
+ * inside iCloud's «ENV production» or the encrypted env volumes. Links are resolved before comparing.
  */
 export function folderRefusal(dir: string, roots: KitDirRoots): string | undefined {
 	if (!isAbsolute(dir)) return "dir must be an absolute path";
 	const real = canonicalPath(dir);
 	const within = (root: string): boolean => isInside(real, canonicalPath(root));
-	const envProduction = [join(roots.home, "Library", "Mobile Documents", "com~apple~CloudDocs", "ENV production"), join(roots.home, "iCloudDrive", "ENV production")];
-	if (envProduction.some(within)) return `${dir} is inside «ENV production», which holds secrets: never a plugin`;
+	const envProduction = [join(roots.home, "Library", "Mobile Documents", "com~apple~CloudDocs", "ENV production"), join(roots.home, "iCloudDrive", "ENV production"), ...SECRET_VOLUMES];
+	if (envProduction.some(within)) return `${dir} is inside «ENV production» or an encrypted env volume, which holds secrets: never a plugin`;
 	const kitDirs = [join(roots.home, ".claude", "skills"), join(roots.configDir, "data", "ai-kit")];
 	if (kitDirs.some(within)) return undefined;
 	const userDirs = [...(roots.sessionDir ? [roots.sessionDir] : []), ...roots.machineDirs];

@@ -494,7 +494,7 @@ Thay vì chép từng tệp, phiên đưa `dir` (đường dẫn tuyệt đối)
 `__pycache__`, `*.pyc`, `.DS_Store`, `node_modules`; từ chối liên kết, tệp đặc biệt, tệp `.env*`, quá 300 tệp hay quá 900 KiB sau mã
 hoá), `kb_kit_get` ghi bản vào thư mục mới hoặc rỗng và chỉ trả danh sách đường dẫn; `dir` phải nằm trong thư mục làm việc của
 phiên, thư mục trusted/pinned của máy, `~/.claude/skills` hoặc `<dữ liệu tunelo>/ai-kit/` (không phải đường dẫn nhạy cảm, không bao
-giờ trong `ENV production`), ngoài đó thì từ chối.
+giờ trong `ENV production` hay ổ mã hoá `/Volumes/ENV-*`), ngoài đó thì từ chối.
 
 ## Đọc tin tự động: đã gỡ
 

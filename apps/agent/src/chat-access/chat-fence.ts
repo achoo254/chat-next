@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { SANDBOX_EXEC } from "../safety/mac-sandbox.ts";
 import type { AiFences } from "../safety/mac-folders.ts";
+import { SECRET_VOLUMES } from "../safety/sensitive-paths.ts";
 
 /** Folders of the home that hold credentials of other programs. Claude's own (~/.claude, the keychain) stay open: it needs them to run. */
 const SECRET_DIRS = [
@@ -33,7 +34,7 @@ export interface ChatFenceInput {
 
 export function chatFence(input: ChatFenceInput): AiFences {
   return {
-    deny: [...SECRET_DIRS.map((parts) => join(input.home, ...parts)), input.configDir, ...input.blocked],
+    deny: [...SECRET_DIRS.map((parts) => join(input.home, ...parts)), ...SECRET_VOLUMES, input.configDir, ...input.blocked],
     allow: [...input.open],
   };
 }

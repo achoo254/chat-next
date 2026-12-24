@@ -105,6 +105,7 @@ describe("where a session may name a folder", () => {
 		expect(folderRefusal(join(session, "sample-kit"), { ...roots, isSensitive: () => true })).toContain("sensitive");
 		const env = join(home, "Library", "Mobile Documents", "com~apple~CloudDocs", "ENV production", "sample");
 		expect(folderRefusal(env, { ...roots, machineDirs: [home] })).toContain("ENV production");
+		expect(folderRefusal("/Volumes/ENV-PROD/sample", { ...roots, machineDirs: ["/Volumes"] })).toContain("encrypted env volume");
 		expect(folderRefusal("sample-kit", roots)).toContain("absolute");
 	});
 

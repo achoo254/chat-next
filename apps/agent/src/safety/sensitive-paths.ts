@@ -5,6 +5,9 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, parse, resolve, sep } from "node:path";
 
+/** Encrypted volumes that hold the owner's env files and keys while they are mounted (macOS). Absolute: not under the home. */
+export const SECRET_VOLUMES: readonly string[] = ["/Volumes/ENV-PROD", "/Volumes/ENV-WORK"];
+
 export type SensitiveOptions = {
   home?: string;
   configDir?: string;
@@ -70,7 +73,7 @@ export function createSensitiveCheck(opts: SensitiveOptions = {}) {
     if (process.env.APPDATA) inside.push(join(process.env.APPDATA, "tunelo"));
   } else {
     inside.push("/etc", "/System", "/usr", "/bin", "/sbin", "/var", "/private/etc", "/Library");
-    inside.push(join(home, ".config", "tunelo"));
+    inside.push(join(home, ".config", "tunelo"), ...SECRET_VOLUMES);
   }
   inside.push(...(opts.extra ?? []));
   const dirs = inside.map(norm);

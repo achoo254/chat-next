@@ -20,6 +20,13 @@ describe("sensitive paths", () => {
     expect(check(join(home, "code", "app"))).toBe(false);
   });
 
+  it.skipIf(process.platform === "win32")("flags the encrypted env volumes, not other volumes", () => {
+    expect(check("/Volumes/ENV-PROD/app/.env.production")).toBe(true);
+    expect(check("/Volumes/ENV-WORK")).toBe(true);
+    expect(check("/Volumes/Backup/app")).toBe(false);
+    expect(mentionsSensitive("cat /Volumes/ENV-PROD/app/.env.production", check, { home })).toBe(true);
+  });
+
   it("sees through .. and links", () => {
     expect(check(join(home, "code", "..", ".ssh"))).toBe(true);
     const link = join(home, "code", "keys");

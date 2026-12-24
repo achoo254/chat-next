@@ -12,4 +12,4 @@ Không có môi trường dev hay staging: xong việc, push hết lên `main`, 
 
 ## Repo công khai
 
-Không commit IP, cổng SSH, user máy chủ, secret hay file env. Env production nằm ngoài repo ở iCloud `ENV production/<tên dự án>/`. Tên sản phẩm chỉ khai ở `brand.config.json`; `pnpm check:brand` chặn viết cứng.
+Không commit IP, cổng SSH, user máy chủ, secret hay file env. Env production nằm ngoài repo trên ổ mã hoá `/Volumes/ENV-PROD/<tên dự án>/`. Tên sản phẩm chỉ khai ở `brand.config.json`; `pnpm check:brand` chặn viết cứng.
