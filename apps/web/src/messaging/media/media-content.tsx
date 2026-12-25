@@ -10,7 +10,8 @@ import { useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEve
 import { Icon } from "../../components/screen-icons.tsx";
 import { useI18n } from "../../i18n/i18n.tsx";
 import { inlineThumbUrl } from "../data/format.ts";
-import { useConnection, useItem, useServices } from "../data/services.tsx";
+import { useTelegramGifsShown } from "../data/device-settings.ts";
+import { useChat, useConnection, useItem, useServices } from "../data/services.tsx";
 import { AnimatedSticker } from "./animated-sticker.tsx";
 import { boxStyle, captionedBox, isGif, isGifImage, isSticker, isVisual, mediaBox, type Box } from "./box.ts";
 import { downloadMedia } from "./download.ts";
@@ -334,8 +335,26 @@ function GifView({ chatId, seq, media, label }: { chatId: number; seq: number; m
 	);
 }
 
-/** The file of one message, by kind. */
+/** The file of one message. With GIFs of Telegram chats turned off (TelegramGifsRow) a GIF there is a small button, its file not fetched, until a click shows that one. */
 export function MessageMedia({ message }: { message: StoredMessage }) {
+	const copy = useMediaCopy();
+	const { self } = useServices();
+	const shown = useTelegramGifsShown(self.id);
+	const telegram = useChat(message.chatId)?.externalApp === "telegram";
+	const [revealed, setRevealed] = useState(false);
+	const media = message.media;
+	if (!shown && telegram && !revealed && media !== undefined && (isGif(media) || isGifImage(media))) {
+		return (
+			<button type="button" className="gif-hidden" onClick={() => setRevealed(true)}>
+				<Icon name="eye-off" small />
+				{copy.media.gifHidden}
+			</button>
+		);
+	}
+	return <MediaByKind message={message} />;
+}
+
+function MediaByKind({ message }: { message: StoredMessage }) {
 	const copy = useMediaCopy();
 	const media = message.media;
 	if (media === undefined) return null;

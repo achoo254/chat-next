@@ -48,6 +48,7 @@ export const viMedia = {
 		sticker: "Nhãn dán động",
 		stillSticker: "Nhãn dán",
 		gif: "Ảnh GIF, bấm để xem lớn",
+		gifHidden: "GIF đã ẩn, bấm để xem",
 		video: "Video",
 		playVideo: (ms: number) => (ms > 0 ? `Phát video, ${words(ms)}` : "Phát video"),
 		album: (n: number) => `Album ${n} ảnh và video`,

@@ -933,6 +933,8 @@ export const zhCNScreens: ScreensCopy = {
 		add: (n: number) => (n > 0 ? `添加 ${n} 人` : "选择要添加的人"),
 		added: (n: number) => `已添加 ${n} 人`,
 		pinnedBar: "置顶栏",
+		telegramGifs: "显示 GIF 动图",
+		telegramGifsHint: "适用于此设备上的所有 Telegram 聊天",
 	},
 	pinned: {
 		label: "置顶消息",

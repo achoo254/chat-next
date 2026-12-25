@@ -10,6 +10,7 @@ import { initials } from "../../components/avatar.tsx";
 import { Icon } from "../../components/screen-icons.tsx";
 import { useI18n } from "../../i18n/i18n.tsx";
 import { useServices } from "../data/services.tsx";
+import { TelegramGifsRow } from "../ui/telegram-gifs-row.tsx";
 import type { BridgeAccount, BridgeApi, BridgeError, BridgeLoginProps, BridgeStatus } from "./bridge-api.ts";
 import { bridgeClient, bridgeError } from "./bridge-client.ts";
 import { BridgeFieldsLogin } from "./bridge-fields-login.tsx";
@@ -223,6 +224,11 @@ function AccountCard({
 				</div>
 			)}
 			<SyncPanel account={account} api={api} appName={appName} onChange={onChange} />
+			{account.source === "telegram" && (
+				<div className="br-gifs">
+					<TelegramGifsRow />
+				</div>
+			)}
 			<Suspense fallback={null}>
 				<BridgeAccountTools accountId={account.id} api={api} onChange={onChange} onError={onError} />
 			</Suspense>

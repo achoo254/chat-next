@@ -100,6 +100,7 @@ label.br-conv-main:hover { background: var(--c-hover); }
 
 /* The account's one switch: the question, the progress of the first import, the live state. */
 .br-sync { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--c-border-subtle); }
+.br-gifs { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--c-border-subtle); }
 .br-sync.callout { margin: 0; border-radius: 0; }
 .br-sync p { margin: 0; }
 .br-sync .row { display: flex; flex-wrap: wrap; gap: var(--space-2); }

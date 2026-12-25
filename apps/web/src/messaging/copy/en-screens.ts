@@ -936,6 +936,8 @@ export const enScreens: ScreensCopy = {
 		add: (n: number) => (n > 0 ? `Add ${plural(n, "person", "people")}` : "Pick people to add"),
 		added: (n: number) => `${plural(n, "person", "people")} added`,
 		pinnedBar: "Pinned bar",
+		telegramGifs: "Show GIFs",
+		telegramGifsHint: "Applies to every Telegram chat on this device",
 	},
 	pinned: {
 		label: "Pinned message",

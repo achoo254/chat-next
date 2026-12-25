@@ -277,6 +277,52 @@ describe("a GIF copied from another app as an image", () => {
 	});
 });
 
+describe("GIFs of Telegram chats turned off", () => {
+	afterEach(() => window.localStorage.clear());
+
+	function telegramChat(app: string) {
+		const f = new ChatFixture();
+		const lan = f.addUser("Lan Anh", { username: "lananh" });
+		const chat = f.createChat(ChatType.PRIVATE, "", [f.selfId, lan], { externalApp: app });
+		const server = f.enableMedia();
+		f.send(lan, chat, "Gửi mình ảnh nhé");
+		f.sendFile(lan, chat, { ...photo(5), name: "gif.gif", mimeType: "image/gif" });
+		f.sendFile(lan, chat, { ...photo(6), name: "photo.jpg" });
+		return { f, chat, server };
+	}
+
+	it("folds them from the info column, shows one on a click, and brings all back", async () => {
+		const { f, chat } = telegramChat("telegram");
+		const log = await open(f, chat);
+		await waitFor(() => expect(log.querySelectorAll(".pic-full")).toHaveLength(2), LONG);
+		const toggle = await screen.findByRole("switch", { name: "Hiện ảnh GIF" }, LONG);
+		await userEvent.click(toggle);
+		const hidden = within(log).getByRole("button", { name: "GIF đã ẩn, bấm để xem" });
+		expect(log.querySelectorAll(".media-pic")).toHaveLength(1);
+		await userEvent.click(hidden);
+		await waitFor(() => expect(log.querySelectorAll(".media-pic")).toHaveLength(2), LONG);
+		await userEvent.click(toggle);
+		expect(window.localStorage.getItem(`chat:hide-telegram-gifs:${f.selfId}`)).toBeNull();
+	});
+
+	it("keeps the choice after a reload, without fetching the GIF", async () => {
+		const { f, chat, server } = telegramChat("telegram");
+		window.localStorage.setItem(`chat:hide-telegram-gifs:${f.selfId}`, "1");
+		const log = await open(f, chat);
+		await within(log).findByRole("button", { name: "GIF đã ẩn, bấm để xem" }, LONG);
+		await waitFor(() => expect(log.querySelectorAll(".pic-full")).toHaveLength(1), LONG);
+		expect(new Set((server.gets).map((url) => url.split("/")[4])).size).toBe(1);
+	});
+
+	it("leaves the GIFs of other apps alone", async () => {
+		const { f, chat } = telegramChat("zalo");
+		window.localStorage.setItem(`chat:hide-telegram-gifs:${f.selfId}`, "1");
+		const log = await open(f, chat);
+		await waitFor(() => expect(log.querySelectorAll(".pic-full")).toHaveLength(2), LONG);
+		expect(screen.queryByRole("switch", { name: "Hiện ảnh GIF" })).toBeNull();
+	});
+});
+
 describe("voice, files and link previews", () => {
 	it("plays a voice message with its waveform and length", async () => {
 		const { f, lan, chat } = setup(true);

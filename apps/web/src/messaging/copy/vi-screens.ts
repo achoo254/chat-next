@@ -944,6 +944,8 @@ export const viScreens = {
 		add: (n: number) => (n > 0 ? `Thêm ${n} người` : "Chọn người để thêm"),
 		added: (n: number) => `Đã thêm ${n} người`,
 		pinnedBar: "Thanh tin ghim",
+		telegramGifs: "Hiện ảnh GIF",
+		telegramGifsHint: "Áp dụng cho mọi chat Telegram trên thiết bị này",
 	},
 	pinned: {
 		label: "Tin ghim",
