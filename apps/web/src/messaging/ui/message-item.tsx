@@ -274,7 +274,7 @@ function ReplyQuote({ chatId, seq, quote }: { chatId: number; seq: number; quote
 		<button
 			type="button"
 			className={`reply s-${toneOf(target.fromId)}`}
-			onClick={() => store.openWindow(chatId, seq)}
+			onClick={() => store.openWindow(chatId, seq, quote ?? null)}
 		>
 			<b>{name}</b>
 			{quote !== undefined && !target.recalled ? (

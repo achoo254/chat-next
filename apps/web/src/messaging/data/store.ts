@@ -20,6 +20,7 @@ import {
 	type NotificationSettings,
 	type AdvisorProfile,
 	type PendingMessage,
+	type ReplyQuote,
 	type ScreenSnapshot,
 	type StoredMessage,
 	type User,
@@ -48,6 +49,8 @@ export interface ChatWindow {
 	readonly unreadFromSeq: number;
 	/** Message to scroll to (jump from search or the pinned bar); 0 when none. */
 	readonly focusSeq: number;
+	/** The part of that message to highlight (a jump from a reply that quotes it); null for the whole message. */
+	readonly focusQuote: ReplyQuote | null;
 	/** Bumps on every jump so the list scrolls even to the same seq. */
 	readonly focusToken: number;
 	/** Bumps on every opening of the chat, so the list goes to the unread divider again. */
@@ -907,7 +910,7 @@ export class ChatStore {
 	 * Opens (or reuses) the message window of a chat. `focusSeq` jumps to a
 	 * message: the window is loaded around it instead of at the newest one.
 	 */
-	openWindow(chatId: number, focusSeq = 0): void {
+	openWindow(chatId: number, focusSeq = 0, focusQuote: ReplyQuote | null = null): void {
 		const existing = this.windows.get(chatId);
 		// A jump focuses its message once. Opening the chat again without one has nothing to focus: the list
 		// restores where the reader left it, and does not return to that message or flash it again.
@@ -954,6 +957,7 @@ export class ChatStore {
 				loadingOlder: false,
 				unreadFromSeq: 0,
 				focusSeq: 0,
+				focusQuote: null,
 				focusToken: 0,
 				openings: 0,
 				newestToken: 0,
@@ -981,7 +985,7 @@ export class ChatStore {
 			state.window = { ...state.window, unreadFromSeq, openings: state.window.openings + 1 };
 			const anchor = focusSeq !== 0 ? focusSeq : keptSeq !== 0 ? keptSeq : unreadFromSeq;
 			if (anchor !== 0) {
-				void this.load(chatId, { direction: "around", offsetSeq: anchor, limit: FIRST_PAGE }, "replace", focusSeq);
+				void this.load(chatId, { direction: "around", offsetSeq: anchor, limit: FIRST_PAGE }, "replace", focusSeq, focusQuote);
 			} else {
 				void this.load(chatId, { direction: "older", offsetSeq: 0, limit: FIRST_PAGE }, "replace", 0);
 			}
@@ -1077,6 +1081,7 @@ export class ChatStore {
 		request: HistoryRequest,
 		mode: "replace" | "prepend" | "append" | "keep",
 		focusSeq: number,
+		focusQuote: ReplyQuote | null = null,
 	): Promise<void> {
 		const state = this.windows.get(chatId);
 		if (state === undefined) return;
@@ -1156,6 +1161,7 @@ export class ChatStore {
 			live: !hasNewer,
 			loadingOlder: mode === "prepend" ? false : state.window.loadingOlder,
 			focusSeq: mode === "replace" && focusSeq !== 0 ? focusSeq : state.window.focusSeq,
+			focusQuote: mode === "replace" && focusSeq !== 0 ? focusQuote : state.window.focusQuote,
 			focusToken: mode === "replace" && focusSeq !== 0 ? state.window.focusToken + 1 : state.window.focusToken,
 			pendingCount: view.pending.length,
 		};

@@ -1,6 +1,6 @@
 // How long the band of .msg.flash lasts (messaging.css, msg-focus) plus a beat; the timer
 // clears the mark where no animation runs (animations off, a page in the background).
-const FLASH_MS = 2600;
+export const FLASH_MS = 2600;
 
 const timers = new WeakMap<HTMLElement, number>();
 

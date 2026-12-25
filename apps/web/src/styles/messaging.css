@@ -329,6 +329,8 @@ mark { background: var(--c-mark); color: inherit; border-radius: 2px; padding: 0
 	10%, 62% { opacity: 1; }
 	100% { opacity: 0; }
 }
+/* The quoted part a jump from a reply lands on, over that band (quote-flash.ts). Background only: a hidden spoiler stays hidden. */
+::highlight(quoted-part) { background-color: color-mix(in srgb, var(--c-warning) 45%, transparent); }
 /* Sender names: the tone darkened towards the text colour (light: 5.0–6.4:1 on --c-theirs; dark: 8.7:1 and up). */
 .bubble .who { display: block; font-size: 0.8125rem; font-weight: 600; color: color-mix(in srgb, var(--c-viz-blue) 80%, var(--c-text)); margin-bottom: 2px; }
 .bubble .who[class*="s-"] { color: color-mix(in srgb, var(--who) 80%, var(--c-text)); }

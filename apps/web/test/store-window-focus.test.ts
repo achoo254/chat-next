@@ -65,4 +65,16 @@ describe("the focus of a message window", () => {
 		await until(() => (store.window(ops)?.focusToken ?? 0) > token);
 		expect(store.window(ops)?.focusSeq).toBe(target);
 	});
+
+	it("a jump from a quoting reply carries the part, and the next jump without one drops it", async () => {
+		const { store, ops, target } = await openedStore();
+		const quote = { text: "x", offset: 0 };
+		store.openWindow(ops, target, quote);
+		await until(() => store.window(ops)?.focusSeq === target);
+		expect(store.window(ops)?.focusQuote).toEqual(quote);
+		const token = store.window(ops)?.focusToken ?? 0;
+		store.openWindow(ops, target);
+		await until(() => (store.window(ops)?.focusToken ?? 0) > token);
+		expect(store.window(ops)?.focusQuote).toBeNull();
+	});
 });

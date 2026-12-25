@@ -25,7 +25,7 @@ export function ComposeBar({ chatId, onCancel }: { chatId: number; onCancel: () 
 	return (
 		<div className="compose-bar">
 			<Icon name={editing ? "edit" : "reply"} />
-			<button type="button" className="cb-text" onClick={() => store.openWindow(chatId, intent.seq)}>
+			<button type="button" className="cb-text" onClick={() => store.openWindow(chatId, intent.seq, quote ?? null)}>
 				<b>{editing ? copy.composerBars.editing : copy.composerBars.replyTo(name)}</b>
 				<span>{quote !== undefined ? oneLine(quote.text) : target == null ? "…" : messagePreview(target, nameOf, copy, channel)}</span>
 			</button>

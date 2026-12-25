@@ -15,6 +15,7 @@ import { useBackendValue, useServices, useWindow } from "../data/services.tsx";
 import type { Topic } from "../data/pending-backend.ts";
 import type { ChatStore, WindowItem } from "../data/store.ts";
 import { flashRow } from "./focus-flash.ts";
+import { clearQuoteFlash, flashQuote } from "./quote-flash.ts";
 import { MessageItem } from "./message-item.tsx";
 import { itemDate, joinsRun, RUN_GAP_S } from "./message-runs.ts";
 import { pendingTopics } from "../media/media-state.ts";
@@ -154,6 +155,13 @@ function place(element: HTMLElement, focusSeq: number, kept: { seq: number; offs
 	return null;
 }
 
+/** Scrolls on to the quoted part when the message is so tall that placing its top leaves the part out of view. */
+function showPart(element: HTMLElement, part: Range): void {
+	const view = element.getBoundingClientRect();
+	const rect = part.getBoundingClientRect();
+	if (rect.bottom > view.bottom) element.scrollTop += rect.top - view.top - element.clientHeight / 3;
+}
+
 export function MessageList({ chatId, topicId, topic, chat, dialog, empty }: MessageListProps) {
 	const copy = useCopy();
 	const { locale } = useI18n();
@@ -209,7 +217,14 @@ export function MessageList({ chatId, topicId, topic, chat, dialog, empty }: Mes
 		if (positioned.current !== placement) {
 			positioned.current = placement;
 			const target = place(element, window_.focusSeq, store.position(chatId, topicId));
-			if (target !== null && window_.focusSeq !== 0) flashRow(target);
+			clearQuoteFlash();
+			if (target !== null && window_.focusSeq !== 0) {
+				flashRow(target);
+				const quote = window_.focusQuote;
+				const original = quote === null ? null : store.message(chatId, window_.focusSeq);
+				const part = quote === null || original == null ? null : flashQuote(target, original.text, quote);
+				if (part !== null) showPart(element, part);
+			}
 			pinned.current = true;
 			placedTop.current = element.scrollTop;
 			// Whether the newest message is on screen decides marking as read.
