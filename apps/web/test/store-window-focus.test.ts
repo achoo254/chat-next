@@ -92,7 +92,9 @@ describe("the focus of a message window", () => {
 				...source,
 				history: async (chatId, request) => {
 					asked.push(request?.direction ?? "older");
-					const view = await source.history(chatId, request);
+					const all = await source.history(chatId, request);
+					// The newest page leaves the target out, so the jump has to load it.
+					const view = request?.direction === "around" ? all : { ...all, messages: all.messages.filter((message) => message.seq > target), hasOlder: true };
 					if (request?.direction === "around" && hold !== null) await hold;
 					return view;
 				},
@@ -115,5 +117,15 @@ describe("the focus of a message window", () => {
 		await until(() => store.window(ops)?.focusSeq === target);
 		// The refresh still happens, after the jump.
 		await until(() => asked.length > 1);
+	});
+
+	it("a jump to a message already in the window lands at once, without a load", async () => {
+		const { store, ops, target } = await openedStore();
+		store.openWindow(ops);
+		await until(() => store.window(ops)?.status === "ready");
+		const token = store.window(ops)?.focusToken ?? 0;
+		const quote = { text: "x", offset: 0 };
+		store.openWindow(ops, target, quote);
+		expect(store.window(ops)).toMatchObject({ focusSeq: target, focusQuote: quote, focusToken: token + 1 });
 	});
 });

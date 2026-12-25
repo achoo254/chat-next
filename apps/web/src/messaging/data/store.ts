@@ -910,7 +910,8 @@ export class ChatStore {
 
 	/**
 	 * Opens (or reuses) the message window of a chat. `focusSeq` jumps to a
-	 * message: the window is loaded around it instead of at the newest one.
+	 * message: at once when the window holds it, else the window is loaded
+	 * around it instead of at the newest one.
 	 */
 	openWindow(chatId: number, focusSeq = 0, focusQuote: ReplyQuote | null = null): void {
 		const existing = this.windows.get(chatId);
@@ -919,13 +920,22 @@ export class ChatStore {
 		if (existing !== undefined && focusSeq === 0 && existing.window.focusSeq !== 0) existing.window = { ...existing.window, focusSeq: 0 };
 		// Where the reader left the chat scrolled up (rememberPosition): it opens there again, as Telegram does.
 		const keptSeq = focusSeq === 0 ? (this.positions.get(positionKey(chatId, 0))?.seq ?? 0) : 0;
-		if (existing !== undefined && keptSeq !== 0 && this.holds(existing, keptSeq)) {
+		// A jump to a message the window holds needs no load: it lands at once, however busy the source is (a sync just after start).
+		const heldSeq = focusSeq !== 0 ? focusSeq : keptSeq;
+		if (existing !== undefined && heldSeq !== 0 && existing.window.status === "ready" && this.holds(existing, heldSeq)) {
 			this.windows.delete(chatId);
 			this.windows.set(chatId, existing);
 			const view = this.sourceViews.get(chatId);
 			this.unreadTracking.add(chatId);
 			this.ownReads.delete(chatId);
-			this.setWindow(existing, { ...existing.window, unreadFromSeq: view === undefined ? 0 : unreadFrom(view), openings: existing.window.openings + 1 });
+			// An earlier jump still loading would take the view away from this one.
+			if (existing.jump !== null) existing.generation++;
+			this.setWindow(existing, {
+				...existing.window,
+				unreadFromSeq: view === undefined ? 0 : unreadFrom(view),
+				openings: existing.window.openings + 1,
+				...(focusSeq !== 0 && { focusSeq, focusQuote, focusToken: existing.window.focusToken + 1 }),
+			});
 			if (existing.window.live) existing.refresh.run();
 			return;
 		}
