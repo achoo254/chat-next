@@ -411,9 +411,17 @@ export const MIGRATIONS: readonly Migration[] = [
 	{
 		version: 23,
 		statements: [
-			// The part of the message answered (Message.reply_quote) as JSON. No message
-			// stored before carries one, so nothing needs fetching again.
+			// The part of the message answered (Message.reply_quote) as JSON.
 			"ALTER TABLE messages ADD COLUMN reply_quote TEXT",
+		],
+	},
+	{
+		version: 24,
+		statements: [
+			// A tab still running the build before quotes stored the replies it received
+			// without theirs. Replies since the server keeps quotes (2026-12-25, UTC) are
+			// marked stale: opening their chat fetches them again.
+			"UPDATE messages SET stale = 1 WHERE reply_to_seq <> 0 AND date >= 1798156800",
 		],
 	},
 ];
