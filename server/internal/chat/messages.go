@@ -411,8 +411,10 @@ func peerBlockedMe(ctx context.Context, q querier, c *chatRow, me int64) (bool, 
 // result or a service message): only that kind may go into a chat linked to
 // another app, and only when the link sends on (see linkedSendRule); an app that
 // takes only what the owner types or attaches in the composer (SetComposerOnlyApps)
-// also needs ctx FromComposer.
-func (s *Service) postable(ctx context.Context, q querier, c *chatRow, m *memberRow, me, topicID int64, plain bool) (int64, error) {
+// also needs ctx FromComposer. In a forum a reply goes into the topic of the
+// message at replyTo (0 for none), whatever topicID says, as Telegram does: the
+// two sides of a linked forum would otherwise show it in different topics.
+func (s *Service) postable(ctx context.Context, q querier, c *chatRow, m *memberRow, me, topicID, replyTo int64, plain bool) (int64, error) {
 	if !c.can(m, permSend) {
 		if c.ExternalSource != "" && m.active() {
 			return 0, errImportedReadOnly()
@@ -433,6 +435,13 @@ func (s *Service) postable(ctx context.Context, q querier, c *chatRow, m *member
 			return 0, errInvalid("this chat has no topics")
 		}
 		return 0, nil
+	}
+	if replyTo != 0 && replyTo >= m.VisibleFrom {
+		// A message that is gone is refused by checkReply.
+		err := q.QueryRow(ctx, `SELECT topic_id FROM messages WHERE chat_id = $1 AND seq = $2 AND deleted_at IS NULL`, c.ID, replyTo).Scan(&topicID)
+		if err != nil && !isNoRows(err) {
+			return 0, fmt.Errorf("chat: topic of the message answered: %w", err)
+		}
 	}
 	if topicID == 0 {
 		topicID = generalTopicID
@@ -533,7 +542,7 @@ func (s *Service) postText(ctx context.Context, me int64, p textPost) (*appv1.Se
 				return err
 			}
 		}
-		topicID, err := s.postable(ctx, t.tx, c, m, me, p.topicID, p.viaBot == 0 && p.action == nil && p.markup == nil)
+		topicID, err := s.postable(ctx, t.tx, c, m, me, p.topicID, p.replyTo, p.viaBot == 0 && p.action == nil && p.markup == nil)
 		if err != nil {
 			return err
 		}
@@ -1214,7 +1223,11 @@ func (s *Service) repost(ctx context.Context, me, fromChat int64, seqs []int64, 
 		}
 		// The owner's forward or copy goes on to a linked chat's app: natively when the
 		// app has the original, else as a copy (see queueForward).
-		topicID, err := s.postable(ctx, t.tx, c, m, me, toTopic, true)
+		var answered int64
+		if !forward && override != nil {
+			answered = override.replyTo
+		}
+		topicID, err := s.postable(ctx, t.tx, c, m, me, toTopic, answered, true)
 		if err != nil {
 			return err
 		}

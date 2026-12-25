@@ -179,7 +179,7 @@ func (t *txn) mediaTarget(ctx context.Context, me, chatID, topic, replyTo int64,
 	if err != nil {
 		return nil, nil, 0, err
 	}
-	topicID, err := t.s.postable(ctx, t.tx, c, m, me, topic, plain)
+	topicID, err := t.s.postable(ctx, t.tx, c, m, me, topic, replyTo, plain)
 	if err != nil {
 		return nil, nil, 0, err
 	}

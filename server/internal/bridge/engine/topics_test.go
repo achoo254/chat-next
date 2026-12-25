@@ -223,6 +223,35 @@ func TestAMessageWrittenInATopicGoesIntoThatTopicOfTheOtherApp(t *testing.T) {
 	}
 }
 
+func TestAReplyWithNoTopicStaysInTheTopicOfTheMessageAnsweredOnBothSides(t *testing.T) {
+	e := newEnv(t)
+	conv := e.forumConv()
+	e.fake.AddHistory("g1", e.inTopic("m1", lan, "chốt lịch họp", "7", 3))
+	chatID := e.enable(conv, 100)
+	e.waitTexts(chatID, []string{"chốt lịch họp"})
+	ctx := context.Background()
+	if err := e.chat.SetImportedDirection(ctx, e.owner, chatID, chat.DirectionBoth); err != nil {
+		t.Fatal(err)
+	}
+	var asked int64
+	if err := e.st.Pool().QueryRow(ctx, `SELECT seq FROM messages WHERE chat_id = $1 AND text = 'chốt lịch họp'`, chatID).Scan(&asked); err != nil {
+		t.Fatal(err)
+	}
+	// An AI tool or the inbox answers without naming the topic.
+	r, err := e.chat.SendMessage(ctx, e.owner, &appv1.SendMessageRequest{ChatId: chatID, Text: "9 giờ nhé", ReplyToSeq: asked})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitOutbox(chatID, r.GetMessage().GetSeq(), "send", "sent")
+	sent := e.fake.Sent()
+	if len(sent) != 1 || sent[0].Topic != "7" || sent[0].ReplyTo != "m1" {
+		t.Fatalf("sent = %+v, want a reply to m1 in topic 7", sent)
+	}
+	if got, want := e.topicOfText(chatID, "9 giờ nhé"), e.topicOfText(chatID, "chốt lịch họp"); got != want {
+		t.Fatalf("the reply is in topic %d of Chat, the message answered in %d", got, want)
+	}
+}
+
 func TestTheConversationListSaysWhichForumsAreSplitIntoTopics(t *testing.T) {
 	ctx := context.Background()
 	split := newEnv(t)
