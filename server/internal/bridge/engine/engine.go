@@ -831,6 +831,13 @@ func (r *runner) appendMessages(ctx context.Context, it *chat.ImportTx, l *chatL
 			}
 			content.LinkPreview = previewContent(m.Preview)
 		}
+		if m.Quote != nil {
+			if content == nil {
+				content = &appv1.Message{}
+			}
+			quoted, styles := mapContent(m.Quote.Text, m.Quote.Entities, r.e.chat.MessageLengthMax(), r.userOf)
+			content.ReplyQuote = &appv1.ReplyQuote{Text: quoted, Offset: int32(m.Quote.Offset), Entities: styles} //nolint:gosec // within a message
+		}
 		if m.Location != nil || m.Contact != nil {
 			if content == nil {
 				content = &appv1.Message{}

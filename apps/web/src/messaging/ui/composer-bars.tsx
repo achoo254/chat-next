@@ -4,7 +4,7 @@
 // time one shows.
 import { Icon } from "../../components/screen-icons.tsx";
 import { useScreensCopy } from "../copy/use-screens-copy.ts";
-import { messagePreview, namedUserIds } from "../data/format.ts";
+import { messagePreview, namedUserIds, oneLine } from "../data/format.ts";
 import type { LinkPreview } from "../data/pending-backend.ts";
 import { useChat, useHeldMessage, useServices } from "../data/services.tsx";
 import { useNameOf } from "./chat-row.tsx";
@@ -21,12 +21,13 @@ export function ComposeBar({ chatId, onCancel }: { chatId: number; onCancel: () 
 	if (intent === null) return null;
 	const name = target == null ? "" : nameOf(target.fromId);
 	const editing = intent.mode === "edit";
+	const quote = intent.mode === "reply" ? intent.quote : undefined;
 	return (
 		<div className="compose-bar">
 			<Icon name={editing ? "edit" : "reply"} />
 			<button type="button" className="cb-text" onClick={() => store.openWindow(chatId, intent.seq)}>
 				<b>{editing ? copy.composerBars.editing : copy.composerBars.replyTo(name)}</b>
-				<span>{target == null ? "…" : messagePreview(target, nameOf, copy, channel)}</span>
+				<span>{quote !== undefined ? oneLine(quote.text) : target == null ? "…" : messagePreview(target, nameOf, copy, channel)}</span>
 			</button>
 			<span className="kbd" aria-hidden="true">
 				Esc

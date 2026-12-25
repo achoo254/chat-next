@@ -248,3 +248,23 @@ func TestTheAdapterReadsTopics(t *testing.T) {
 		t.Fatal("the adapter implements TopicReader and must declare topics in")
 	}
 }
+
+func TestAReplyToPartOfAMessageCarriesThatPart(t *testing.T) {
+	c := &conn{}
+	header, err := topicReplyTo("55", "7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := bridge.OutMessage{ReplyTo: "55", Topic: "7", Quote: &bridge.Quote{Text: "phát triển", Offset: 12, Entities: []bridge.Entity{{Kind: "bold", Length: 4}}}}
+	got, ok := c.withQuote(header, m).(*tg.InputReplyToMessage)
+	if !ok || got.ReplyToMsgID != 55 || got.TopMsgID != 7 || got.QuoteText != "phát triển" || got.QuoteOffset != 12 || len(got.QuoteEntities) != 1 {
+		t.Fatalf("header = %+v", got)
+	}
+	// The header without the quote is what a refused quote falls back to.
+	if plain, ok := header.(*tg.InputReplyToMessage); !ok || plain.QuoteText != "" {
+		t.Fatalf("the plain header changed: %+v", header)
+	}
+	if c.withQuote(nil, m) != nil {
+		t.Fatal("a message that answers nothing got a header")
+	}
+}

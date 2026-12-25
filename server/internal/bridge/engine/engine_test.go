@@ -437,7 +437,7 @@ func TestReplyBeforeOriginalIsWiredWhenItArrives(t *testing.T) {
 	chatID := e.enable(conv, 100)
 	e.eventually(func() bool { return e.backfillDone(chatID) }, func() string { return "no backfill" })
 	reply := e.msg("2", minh, "trả lời", 2)
-	reply.ReplyTo = "1"
+	reply.ReplyTo, reply.Quote = "1", &bridge.Quote{Text: "gố", Entities: []bridge.Entity{{Kind: "bold", Length: 2}}}
 	e.fake.Push(bridge.Event{Message: &reply})
 	e.fake.Push(bridge.Event{Message: ptr(e.msg("1", lan, "gốc", 1))})
 	e.waitTexts(chatID, []string{"trả lời", "gốc"})
@@ -448,6 +448,15 @@ func TestReplyBeforeOriginalIsWiredWhenItArrives(t *testing.T) {
 				(SELECT seq FROM messages WHERE chat_id = $1 AND text = 'gốc')`, chatID).Scan(&replyTo, &original)
 		return err == nil && replyTo != 0 && replyTo == original
 	}, func() string { return "the reply never pointed at the original" })
+	history, err := e.chat.GetHistory(context.Background(), e.owner, &appv1.GetHistoryRequest{ChatId: chatID, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range history.GetMessages() {
+		if m.GetText() == "trả lời" && (m.GetReplyQuote().GetText() != "gố" || len(m.GetReplyQuote().GetEntities()) != 1) {
+			t.Fatalf("quote = %v", m.GetReplyQuote())
+		}
+	}
 }
 
 func TestParticipantsBecomeMembersAndOwnMessagesAreTheOwners(t *testing.T) {

@@ -739,6 +739,7 @@ export const enScreens: ScreensCopy = {
 		savedToCloud: "Saved to My Cloud",
 		/** Copies only the part of the message's text selected with the mouse. */
 		copySelected: "Copy selected text",
+		replySelected: "Reply to selected text",
 		copy: "Copy",
 		copiedText: "Text copied",
 		hideGifs: (name: string) => `Hide GIFs and stickers from ${name}`,

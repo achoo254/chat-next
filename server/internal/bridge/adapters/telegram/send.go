@@ -76,7 +76,12 @@ func (a *Adapter) SendMessage(ctx context.Context, acct bridge.Account, m bridge
 			Peer: peer, Message: m.Text, Entities: ents, RandomID: m.RandomID, ReplyTo: reply})
 		return u, []int64{m.RandomID}, err
 	}
-	u, randoms, err := send(reply)
+	u, randoms, err := send(c.withQuote(reply, m))
+	if tgerr.Is(err, "QUOTE_TEXT_INVALID") {
+		// Telegram's copy no longer holds that text (it was edited, or Chat
+		// shows it with a label): the reply answers the whole message.
+		u, randoms, err = send(reply)
+	}
 	if tgerr.Is(err, "REPLY_MESSAGE_ID_INVALID", "MESSAGE_ID_INVALID") && m.ReplyTo != "" {
 		// The message answered is gone over there: the answer is sent as a
 		// plain message (still in its topic) rather than not at all.

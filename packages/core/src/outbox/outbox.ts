@@ -10,14 +10,14 @@
 import type { Timers } from "@achoo254/chat-platform";
 import { codePointLength, validateEntities } from "../entities/index.ts";
 import { EventKeys } from "../events/bus.ts";
-import type { MediaKind, MediaRef, Message, MessageEntity, SyncAck } from "../model/types.ts";
+import type { MediaKind, MediaRef, Message, MessageEntity, ReplyQuote, SyncAck } from "../model/types.ts";
 import { fromBase64, toBase64 } from "../media/codec.ts";
 import type { UploadQueue, UploadSpec } from "../media/upload-queue.ts";
 import { purgeMessages, recallMessages } from "../purge/index.ts";
 import { classifyFailure, type RemoteApi } from "../protocol/api.ts";
 import { toMessage, toSyncAck, toWireEntity, toWireId } from "../protocol/map.ts";
 import type { OutboxRow, Repository } from "../repo/repository.ts";
-import { decodeEntities } from "../repo/rows.ts";
+import { decodeEntities, replyQuoteOf } from "../repo/rows.ts";
 import {
 	messageSearchText,
 	putLocalRead,
@@ -36,6 +36,7 @@ export type OutboxOperation =
 			readonly text: string;
 			readonly entities: readonly MessageEntity[];
 			readonly replyToSeq: number;
+			readonly replyQuote?: ReplyQuote;
 			readonly date: number;
 			/** The sender dropped the link preview of the message. */
 			readonly noLinkPreview: boolean;
@@ -48,6 +49,7 @@ export type OutboxOperation =
 			readonly text: string;
 			readonly entities: readonly MessageEntity[];
 			readonly replyToSeq: number;
+			readonly replyQuote?: ReplyQuote;
 			readonly date: number;
 			readonly topicId: number;
 			readonly silent: boolean;
@@ -56,6 +58,7 @@ export type OutboxOperation =
 	| {
 			readonly kind: "send_album";
 			readonly replyToSeq: number;
+			readonly replyQuote?: ReplyQuote;
 			readonly date: number;
 			readonly topicId: number;
 			readonly silent: boolean;
@@ -106,6 +109,8 @@ export interface SendMediaOptions {
 	readonly text?: string;
 	readonly entities?: readonly MessageEntity[];
 	readonly replyToSeq?: number;
+	/** The part of that message answered; absent for all of it. */
+	readonly replyQuote?: ReplyQuote;
 	readonly randomId?: number;
 	/** Forum groups: the topic (0 = General). */
 	readonly topicId?: number;
@@ -124,6 +129,8 @@ export interface AlbumItemInput {
 /** Options of {@link Outbox.sendAlbum}. */
 export interface SendAlbumOptions {
 	readonly replyToSeq?: number;
+	/** The part of that message answered; absent for all of it. */
+	readonly replyQuote?: ReplyQuote;
 	readonly topicId?: number;
 	readonly silent?: boolean;
 }
@@ -136,6 +143,8 @@ export const WAVEFORM_MAX = 256;
 export interface SendTextOptions {
 	readonly entities?: readonly MessageEntity[];
 	readonly replyToSeq?: number;
+	/** The part of that message answered; absent for all of it. */
+	readonly replyQuote?: ReplyQuote;
 	/** Idempotency key for a caller that may repeat the request. */
 	readonly randomId?: number;
 	/** Send without a link preview (the sender dismissed it). */
@@ -151,6 +160,7 @@ export interface PendingMessage {
 	readonly text: string;
 	readonly entities: readonly MessageEntity[];
 	readonly replyToSeq: number;
+	readonly replyQuote?: ReplyQuote;
 	readonly date: number;
 	/** Set when the server refused the message; it waits for retry or discard. */
 	readonly failure: string | null;
@@ -221,6 +231,7 @@ export function parseOperation(kind: string, payload: string): OutboxOperation |
 				text: value.text,
 				entities,
 				replyToSeq: value.replyToSeq,
+				...replyQuoteOf(value.replyQuote),
 				date: value.date,
 				noLinkPreview: value.noLinkPreview === true,
 			};
@@ -247,6 +258,7 @@ export function parseOperation(kind: string, payload: string): OutboxOperation |
 				text: value.text,
 				entities,
 				replyToSeq: value.replyToSeq,
+				...replyQuoteOf(value.replyQuote),
 				date: value.date,
 				topicId: value.topicId,
 				silent: value.silent === true,
@@ -265,7 +277,7 @@ export function parseOperation(kind: string, payload: string): OutboxOperation |
 				if (!isNumber(raw.randomId) || typeof raw.text !== "string" || entities === null || media === null) return null;
 				items.push({ randomId: raw.randomId, text: raw.text, entities, media });
 			}
-			return { kind, replyToSeq: value.replyToSeq, date: value.date, topicId: value.topicId, silent: value.silent === true, items };
+			return { kind, replyToSeq: value.replyToSeq, ...replyQuoteOf(value.replyQuote), date: value.date, topicId: value.topicId, silent: value.silent === true, items };
 		}
 		default:
 			return null;
@@ -392,6 +404,7 @@ export class Outbox {
 			text,
 			entities,
 			replyToSeq,
+			...replyQuoteOf(options.replyQuote),
 			date,
 			noLinkPreview: options.noLinkPreview === true,
 		};
@@ -439,6 +452,7 @@ export class Outbox {
 			text,
 			entities,
 			replyToSeq: assertSafeId(options.replyToSeq ?? 0),
+			...replyQuoteOf(options.replyQuote),
 			date: Math.floor(this.options.timers.now() / 1000),
 			topicId: assertSafeId(options.topicId ?? 0),
 			silent: options.silent === true,
@@ -489,6 +503,7 @@ export class Outbox {
 		const operation: OutboxOperation = {
 			kind: "send_album",
 			replyToSeq: assertSafeId(options.replyToSeq ?? 0),
+			...replyQuoteOf(options.replyQuote),
 			date: Math.floor(this.options.timers.now() / 1000),
 			topicId: assertSafeId(options.topicId ?? 0),
 			silent: options.silent === true,
@@ -675,6 +690,7 @@ export class Outbox {
 						text: operation.text,
 						entities: operation.entities,
 						replyToSeq: operation.replyToSeq,
+						...replyQuoteOf(operation.replyQuote),
 						date: operation.date,
 					});
 					break;
@@ -685,6 +701,7 @@ export class Outbox {
 						text: operation.text,
 						entities: operation.entities,
 						replyToSeq: operation.replyToSeq,
+						...replyQuoteOf(operation.replyQuote),
 						date: operation.date,
 						media: operation.media,
 					});
@@ -697,6 +714,7 @@ export class Outbox {
 							text: item.text,
 							entities: item.entities,
 							replyToSeq: operation.replyToSeq,
+							...replyQuoteOf(operation.replyQuote),
 							date: operation.date,
 							media: item.media,
 							albumId: row.id,
@@ -835,6 +853,7 @@ export class Outbox {
 					text: operation.text,
 					entities: operation.entities.flatMap((e) => toWireEntity(e) ?? []),
 					replyToSeq: toWireId(operation.replyToSeq),
+					...replyQuoteOf(operation.replyQuote),
 					randomId: toWireId(row.randomId),
 					silent: false,
 					noLinkPreview: operation.noLinkPreview,
@@ -895,6 +914,7 @@ export class Outbox {
 					text: operation.text,
 					entities: operation.entities.flatMap((e) => toWireEntity(e) ?? []),
 					replyToSeq: toWireId(operation.replyToSeq),
+					...replyQuoteOf(operation.replyQuote),
 					randomId: toWireId(row.randomId),
 					silent: operation.silent,
 					topicId: toWireId(operation.topicId),
@@ -927,6 +947,7 @@ export class Outbox {
 						randomId: toWireId(item.randomId),
 					})),
 					replyToSeq: toWireId(operation.replyToSeq),
+					...replyQuoteOf(operation.replyQuote),
 					silent: operation.silent,
 					topicId: toWireId(operation.topicId),
 				});

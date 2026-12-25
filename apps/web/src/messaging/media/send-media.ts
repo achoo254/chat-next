@@ -5,7 +5,7 @@
 // poster only when it has ffmpeg), and each send goes to the outbox with a
 // random_id chosen here, so a topic view can show it while it uploads.
 // Photos are measured by the core (off the main thread).
-import type { MediaInput, MediaLimits, MessageEntity } from "@achoo254/chat-core";
+import type { MediaInput, MediaLimits, MessageEntity, ReplyQuote } from "@achoo254/chat-core";
 import { cryptoRandomId } from "@achoo254/chat-platform";
 import type { ChatSource } from "../data/source.ts";
 import { encodeWaveform, mediaInput, planSends, type FileProblem, type PlannedItem } from "./media-format.ts";
@@ -22,6 +22,8 @@ export interface SendTarget {
 	/** Forum topic; 0 elsewhere. */
 	readonly topicId: number;
 	readonly replyToSeq: number;
+	/** The part of that message answered; absent for all of it. */
+	readonly replyQuote?: ReplyQuote;
 }
 
 export interface SendOutcome {
@@ -127,6 +129,12 @@ async function inputOf(item: PlannedItem): Promise<MediaInput> {
 }
 
 /** A random_id for a send, registered with its topic first so the topic view shows the pending message at once. */
+/** The reply of a send, as the outbox takes it. */
+function replyOptions(target: SendTarget): { replyToSeq?: number; replyQuote?: ReplyQuote } {
+	if (target.replyToSeq === 0) return {};
+	return { replyToSeq: target.replyToSeq, ...(target.replyQuote === undefined ? {} : { replyQuote: target.replyQuote }) };
+}
+
 function newRandomId(target: SendTarget): number {
 	const randomId = cryptoRandomId();
 	if (target.topicId !== 0) pendingTopics.set(randomId, target.topicId);
@@ -155,17 +163,17 @@ export async function sendFiles(
 	const plan = planSends(files, limits, asFiles);
 	let text = caption;
 	const entities = captionEntities.length === 0 ? {} : { entities: captionEntities };
-	let replyToSeq = target.replyToSeq;
+	let reply = replyOptions(target);
 	let sent = 0;
 	const opening = plan.groups[0]?.[0];
 	if (captionOnPhotoOnly && text !== "" && opening !== undefined && opening.kind !== "photo") {
-		await source.sendText(target.chatId, text, { randomId: newRandomId(target), ...entities, ...(replyToSeq === 0 ? {} : { replyToSeq }) });
+		await source.sendText(target.chatId, text, { randomId: newRandomId(target), ...entities, ...reply });
 		text = "";
-		replyToSeq = 0;
+		reply = {};
 	}
 	for (const group of plan.groups) {
 		const common = {
-			...(replyToSeq === 0 ? {} : { replyToSeq }),
+			...reply,
 			...(target.topicId === 0 ? {} : { topicId: target.topicId }),
 		};
 		const first = group[0];
@@ -186,7 +194,7 @@ export async function sendFiles(
 		sent++;
 		// The caption and the reply go with the first send only.
 		text = "";
-		replyToSeq = 0;
+		reply = {};
 	}
 	return { refused: plan.refused, sent };
 }
@@ -207,7 +215,7 @@ export async function sendVoice(source: ChatSource, target: SendTarget, blob: Bl
 		{ kind: "voice", fileName: voiceName(type), mimeType: type, duration: Math.round(durationMs), waveform: encodeWaveform(levels) },
 		{
 			randomId: newRandomId(target),
-			...(target.replyToSeq === 0 ? {} : { replyToSeq: target.replyToSeq }),
+			...replyOptions(target),
 			...(target.topicId === 0 ? {} : { topicId: target.topicId }),
 		},
 	);

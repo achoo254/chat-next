@@ -374,6 +374,8 @@ mark { background: var(--c-mark); color: inherit; border-radius: 2px; padding: 0
 .reply[class*="s-"] { border-left-color: var(--who); background: color-mix(in srgb, var(--who) 9%, transparent); }
 .reply[class*="s-"] b { color: var(--who-text); }
 .reply .q { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The part of the message a reply picked: up to three lines of it. */
+.reply .q.part { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: pre-line; overflow-wrap: anywhere; }
 .via { font-size: 0.75rem; color: var(--c-text-muted); }
 /* Reactions, Telegram placement: the bubble's last line, inside it, with the time at its end
    (message-item.tsx Reactions), so the bubble grows a line and a reaction never covers the text.

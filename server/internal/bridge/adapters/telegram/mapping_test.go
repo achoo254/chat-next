@@ -51,6 +51,17 @@ func TestMapMessageGroupChannelAndReply(t *testing.T) {
 	if g.Conversation != "chat:3" || g.From.Name != "onlyname" || g.ReplyTo != "4" {
 		t.Fatalf("group = %+v", g)
 	}
+	if g.Quote != nil {
+		t.Fatalf("a reply to the whole message has a quote: %+v", g.Quote)
+	}
+	part := &tg.MessageReplyHeader{Quote: true, ReplyToMsgID: 4}
+	part.SetQuoteText("phát triển")
+	part.SetQuoteOffset(12)
+	part.SetQuoteEntities([]tg.MessageEntityClass{&tg.MessageEntityBold{Length: 4}})
+	quoting, _ := b.mapMessage(withFrom(&tg.Message{ID: 9, PeerID: &tg.PeerChat{ChatID: 3}, Message: "x"}, 8, part), selfID)
+	if q := quoting.Quote; q == nil || q.Text != "phát triển" || q.Offset != 12 || len(q.Entities) != 1 || q.Entities[0].Kind != "bold" {
+		t.Fatalf("quote = %+v", quoting.Quote)
+	}
 	other, _ := b.mapMessage(withFrom(&tg.Message{ID: 10, PeerID: &tg.PeerChat{ChatID: 3}, Message: "x"}, 8,
 		&tg.MessageReplyHeader{ReplyToMsgID: 4, ReplyToPeerID: &tg.PeerChat{ChatID: 99}}), selfID)
 	if other.ReplyTo != "" {

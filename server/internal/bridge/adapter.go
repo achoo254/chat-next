@@ -162,6 +162,13 @@ type Entity struct {
 	Mention string
 }
 
+// Quote is the part of a message that a reply answers.
+type Quote struct {
+	Text     string
+	Offset   int      // in the message answered, UTF-16 code units
+	Entities []Entity // offsets within Text
+}
+
 // KindMentionAll is the Entity kind of a mention of every member of a group
 // over its text ("@all"); it points at no one in particular.
 const KindMentionAll = "mention_all"
@@ -202,6 +209,8 @@ type Message struct {
 	// Buttons are the link buttons under the message, one slice per row.
 	Buttons [][]Button
 	ReplyTo string // Message.ID in the same conversation
+	// Quote is the part of the message at ReplyTo answered; nil for all of it.
+	Quote *Quote
 	// Topic is the topic the message is in, an opaque id; empty outside a
 	// forum. A message of a forum that belongs to no topic is in the general
 	// topic, which the adapter names like any other.
@@ -503,6 +512,9 @@ type OutMessage struct {
 	// ReplyTo is the Message.ID of the message answered, in the same
 	// conversation; empty for a plain message.
 	ReplyTo string
+	// Quote is the part of that message answered; nil for all of it. An app
+	// that has no quotes, or refuses this one, gets the reply without it.
+	Quote *Quote
 	// Topic is the topic to post in (a Topic.ID of a forum conversation);
 	// empty for a conversation without topics.
 	Topic string

@@ -362,6 +362,8 @@ export interface Message {
 	/** The attached file (photo, video, file, voice); absent for text. */
 	readonly media?: MediaRef;
 	readonly replyToSeq: number;
+	/** The part of the message at replyToSeq this one answers; absent when it answers all of it. */
+	readonly replyQuote?: ReplyQuote;
 	readonly forward: ForwardHeader | null;
 	readonly editDate: number;
 	readonly editVersion: number;
@@ -398,6 +400,15 @@ export interface Message {
 	/** A synced Telegram message whose file Chat dropped after keeping it 7 days; the text starts with its label, and the account's owner can fetch it again. */
 	readonly fileRestorable?: boolean;
 }
+
+/** A part of a message picked for a reply: its text, and where it starts there (UTF-16 units). */
+export interface ReplyQuote {
+	readonly text: string;
+	readonly offset: number;
+}
+
+/** Most UTF-16 units a quoted part holds (server/internal/chat quoteUnitsMax). */
+export const REPLY_QUOTE_MAX = 1024;
 
 /** A point on the map a message shares; title and address are empty for a bare point. */
 export interface SharedLocation {

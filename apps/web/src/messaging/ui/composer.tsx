@@ -45,7 +45,7 @@ import { canRecordScreen, canShareScreen, requestScreen, screenKey } from "../me
 import type { CaptureTarget } from "../../machines/native-capture.ts";
 import { useHubSlot } from "../../machines/link/connection-provider.tsx";
 import { sizeLimitLabel } from "../media/size-limit-label.ts";
-import { openAiPanel, useCell, useIntent, useUi } from "./ui-context.tsx";
+import { openAiPanel, replyTargetOf, useCell, useIntent, useUi } from "./ui-context.tsx";
 import { draftFormats, keepDraftFormats } from "./draft-formats.ts";
 import { MENTION_ALL_TEXT, mentionEntities, mentionsAllOf, mentionsOf, type PickedMention } from "./mention-entities.ts";
 import { keepQuickChip, parseQuickCommand, quickChipOf, quickRequestId, settleQuickRequest, type QuickChip, type QuickParse } from "./quick-commands.ts";
@@ -434,7 +434,6 @@ export function Composer({
 	const sendAttached = async (caption: FormattedText) => {
 		if (limits === null) return;
 		const current = intent;
-		const replyToSeq = current?.mode === "reply" ? current.seq : 0;
 		const picked = files;
 		const cell = attachments(chatId, topicId);
 		const asFiles = sendAsFiles(chatId, topicId);
@@ -443,7 +442,7 @@ export function Composer({
 		keepDraft(EMPTY, caption.text);
 		try {
 			const [{ sendFiles }, { releasePreviews }] = await Promise.all([import("../media/send-media.ts"), import("../media/attach-tray.tsx")]);
-			const outcome = await sendFiles(source, { chatId, topicId, replyToSeq }, picked, caption.text, limits, asFiles.get(), captionOnPhotoOnly, caption.entities);
+			const outcome = await sendFiles(source, { chatId, topicId, ...replyTargetOf(current) }, picked, caption.text, limits, asFiles.get(), captionOnPhotoOnly, caption.entities);
 			releasePreviews(picked);
 			asFiles.set(false);
 			// Refused files stay in the tray with their reason.
@@ -499,13 +498,14 @@ export function Composer({
 				setDraft(savedDraft());
 				return;
 			}
-			const replyToSeq = current?.mode === "reply" ? current.seq : 0;
+			const { replyToSeq, replyQuote } = replyTargetOf(current);
 			setText("");
 			keepDraft(EMPTY, value);
-			if (topicId !== 0) await backend.sendToTopic(chatId, topicId, value, replyToSeq, noLinkPreview, entities);
+			if (topicId !== 0) await backend.sendToTopic(chatId, topicId, value, replyToSeq, noLinkPreview, entities, replyQuote);
 			else
 				await source.sendText(chatId, value, {
 					...(replyToSeq === 0 ? {} : { replyToSeq }),
+					...(replyQuote === undefined ? {} : { replyQuote }),
 					...(noLinkPreview ? { noLinkPreview } : {}),
 					...(entities.length > 0 ? { entities } : {}),
 				});
@@ -741,7 +741,7 @@ export function Composer({
 			<div className="composer-wrap">
 				<Suspense fallback={null}>
 					<VoiceRecorder
-						target={{ chatId, topicId, replyToSeq: intent?.mode === "reply" ? intent.seq : 0 }}
+						target={{ chatId, topicId, ...replyTargetOf(intent) }}
 						onClose={() => {
 							setRecording(false);
 							cancelIntent();
@@ -948,7 +948,7 @@ export function Composer({
 							<ExpressionPicker
 								onEmoji={insertEmoji}
 								stickers={
-									mediaOn && !editing ? { chatId, topicId, replyToSeq: intent?.mode === "reply" ? intent.seq : 0, onSent: cancelIntent } : null
+									mediaOn && !editing ? { chatId, topicId, ...replyTargetOf(intent), onSent: cancelIntent } : null
 								}
 								onClose={closePicker}
 							/>

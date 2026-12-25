@@ -510,7 +510,7 @@ export function createRemoteClient(transport: Transport, onUnauthenticated: () =
 					})),
 				};
 			}),
-		sendSticker: (chatId, topicId, sticker, replyToSeq, randomId) =>
+		sendSticker: (chatId, topicId, sticker, replyToSeq, randomId, replyQuote) =>
 			call(async () => {
 				await messages.sendSticker({
 					chatId: BigInt(chatId),
@@ -519,6 +519,7 @@ export function createRemoteClient(transport: Transport, onUnauthenticated: () =
 					position: sticker.position,
 					documentId: sticker.documentId,
 					replyToSeq: BigInt(replyToSeq),
+					...(replyQuote === undefined ? {} : { replyQuote }),
 					randomId: BigInt(randomId),
 				});
 			}),
@@ -731,12 +732,13 @@ export function createRemoteClient(transport: Transport, onUnauthenticated: () =
 			call(async () => {
 				await chats.hideForumTopic({ chatId: BigInt(chatId), topicId: BigInt(topicId), hidden });
 			}),
-		sendToTopic: (chatId, topicId, text, replyToSeq, noLinkPreview = false, entities = []) =>
+		sendToTopic: (chatId, topicId, text, replyToSeq, noLinkPreview = false, entities = [], replyQuote) =>
 			call(async () => {
 				await messages.sendMessage({
 					chatId: BigInt(chatId),
 					text,
 					replyToSeq: BigInt(replyToSeq),
+					...(replyQuote === undefined ? {} : { replyQuote }),
 					topicId: BigInt(topicId),
 					randomId: BigInt(cryptoRandomId()),
 					noLinkPreview,

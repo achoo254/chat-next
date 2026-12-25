@@ -738,6 +738,7 @@ export const zhCNScreens: ScreensCopy = {
 		savedToCloud: "已保存到我的云端",
 		/** Copies only the part of the message's text selected with the mouse. */
 		copySelected: "复制所选文字",
+		replySelected: "回复所选文字",
 		copy: "复制",
 		copiedText: "文字已复制",
 		hideGifs: (name: string) => `隐藏 ${name} 的 GIF 和贴纸`,

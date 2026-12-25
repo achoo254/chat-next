@@ -258,6 +258,7 @@ func (s *Service) SendSticker(ctx context.Context, me int64, req *appv1.SendStic
 	}
 	resp, err := s.postMedia(ctx, me, mediaPost{
 		chatID: req.GetChatId(), topicID: req.GetTopicId(), replyTo: req.GetReplyToSeq(), randomID: req.GetRandomId(),
+		quote:   req.GetReplyQuote(),
 		sticker: ref,
 		file:    func(t *txn) (*media.File, error) { return t.sendableFile(ctx, me, req.GetChatId(), file.PublicID) },
 	})

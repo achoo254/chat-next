@@ -218,3 +218,19 @@ func topicReplyTo(reply, topic string) (tg.InputReplyToClass, error) {
 	}
 	return &tg.InputReplyToMessage{ReplyToMsgID: replyID, TopMsgID: topicID}, nil
 }
+
+// withQuote adds the part of the message answered to its reply header; a
+// header that answers no message, or a reply to all of it, stays as it is.
+func (c *conn) withQuote(reply tg.InputReplyToClass, m bridge.OutMessage) tg.InputReplyToClass {
+	h, ok := reply.(*tg.InputReplyToMessage)
+	if !ok || m.ReplyTo == "" || m.Quote == nil {
+		return reply
+	}
+	quoted := *h
+	quoted.SetQuoteText(m.Quote.Text)
+	quoted.SetQuoteOffset(m.Quote.Offset)
+	if ents := c.outEntities(m.Quote.Entities); len(ents) > 0 {
+		quoted.SetQuoteEntities(ents)
+	}
+	return &quoted
+}

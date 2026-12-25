@@ -125,7 +125,8 @@ func (it *ImportTx) content(ctx context.Context, msg ImportMessage) (string, *ap
 	}
 	content := &appv1.Message{}
 	if msg.Content != nil {
-		content = &appv1.Message{Media: msg.Content.GetMedia(), ForwardFrom: msg.Content.GetForwardFrom(), Poll: pollDefinition(msg.Content.GetPoll())}
+		content = &appv1.Message{Media: msg.Content.GetMedia(), ForwardFrom: msg.Content.GetForwardFrom(), Poll: pollDefinition(msg.Content.GetPoll()),
+			ReplyQuote: importedQuote(msg.Content.GetReplyQuote())}
 		if lp := msg.Content.GetLinkPreview(); lp != nil {
 			// The other app's preview of the link, checked like a page Chat fetched; no image.
 			if p, ok := linkpreview.FromApp(lp.GetUrl(), lp.GetSiteName(), lp.GetTitle(), lp.GetDescription()); ok {
@@ -377,6 +378,8 @@ func (it *ImportTx) Edit(ctx context.Context, seq int64, msg ImportMessage) (boo
 	if content.Poll == nil {
 		content.Poll = old.GetPoll()
 	}
+	// What the message answers does not change with an edit.
+	content.ReplyQuote = old.GetReplyQuote()
 	// A live location moves with each edit; an edit that does not carry the
 	// place or contact keeps the one the message has. A card Chat sent out as
 	// text comes back in the edit's text: that part is the card, not text.
@@ -518,6 +521,7 @@ func (it *ImportTx) Attach(ctx context.Context, seq int64, msg ImportMessage) (b
 		}
 	}
 	content.ForwardFrom = old.GetForwardFrom()
+	content.ReplyQuote = old.GetReplyQuote()
 	content.Silent = old.GetSilent()
 	if content.ReplyMarkup == nil {
 		// The buttons under the message came with it and stay with its file.

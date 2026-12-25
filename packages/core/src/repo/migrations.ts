@@ -408,6 +408,14 @@ export const MIGRATIONS: readonly Migration[] = [
 			"ALTER TABLE messages ADD COLUMN file_restorable INTEGER NOT NULL DEFAULT 0",
 		],
 	},
+	{
+		version: 23,
+		statements: [
+			// The part of the message answered (Message.reply_quote) as JSON. No message
+			// stored before carries one, so nothing needs fetching again.
+			"ALTER TABLE messages ADD COLUMN reply_quote TEXT",
+		],
+	},
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.reduce((max, migration) => Math.max(max, migration.version), 0);

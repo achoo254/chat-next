@@ -22,6 +22,7 @@ import type {
 	NotificationSettings,
 	Poll,
 	ReactionCount,
+	ReplyQuote,
 	ReplyKeyboard,
 	SharedContact,
 	SharedLocation,
@@ -174,6 +175,16 @@ function parseContact(json: string | null): { contact?: SharedContact } {
 	return { contact: { name: text(value, "name"), phone: text(value, "phone"), ...(photo === null ? {} : { photo }) } };
 }
 
+/** The quoted part of a reply as stored; an object to spread, empty when there is none. */
+export function replyQuoteOf(value: unknown): { replyQuote?: ReplyQuote } {
+	if (!isRecord(value) || typeof value.text !== "string" || value.text === "" || typeof value.offset !== "number") return {};
+	return { replyQuote: { text: value.text, offset: value.offset } };
+}
+
+function parseReplyQuote(json: string | null): { replyQuote?: ReplyQuote } {
+	return replyQuoteOf(parseJson(json));
+}
+
 function parseForward(json: string | null): ForwardHeader | null {
 	const value = parseJson(json);
 	if (!isRecord(value)) return null;
@@ -319,6 +330,7 @@ export function rowToMessage(row: SqlRow): Message {
 		recalled: bool(row, "recalled"),
 		silent: bool(row, "silent"),
 		...(bool(row, "sent_via_ai") ? { sentViaAi: true } : {}),
+		...parseReplyQuote(optionalStr(row, "reply_quote")),
 		...(bool(row, "file_restorable") ? { fileRestorable: true } : {}),
 		...parsePoll(optionalStr(row, "poll")),
 		...parseLocation(optionalStr(row, "location")),

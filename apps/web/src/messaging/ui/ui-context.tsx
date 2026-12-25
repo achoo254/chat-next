@@ -2,6 +2,7 @@
 // open, what the composer is doing (reply or edit) and the message menu.
 // The context value is created once per screen and never changes; the
 // changing parts are small external stores read with useSyncExternalStore.
+import type { ReplyQuote } from "@achoo254/chat-core";
 import { createContext, useCallback, useContext, useSyncExternalStore } from "react";
 import type { ReportTarget } from "../data/pending-backend.ts";
 import type { AddFailure } from "../data/remote.ts";
@@ -60,7 +61,8 @@ export type DialogRequest =
 	| { readonly kind: "contactProfile"; readonly userId: number; readonly prefill?: ProfilePrefill; readonly proposal?: ProfileProposal };
 
 export type ComposerIntent =
-	| { readonly mode: "reply"; readonly seq: number }
+	/** `quote`: the selected part of the message answered; absent for all of it. */
+	| { readonly mode: "reply"; readonly seq: number; readonly quote?: ReplyQuote }
 	| { readonly mode: "edit"; readonly seq: number };
 
 export interface MenuTarget {
@@ -206,6 +208,17 @@ export class ComposerIntents {
 		}
 		return cell;
 	}
+}
+
+/** What the message being written answers, as every kind of send takes it: seq 0 and no quote when nothing. */
+export interface ReplyTarget {
+	readonly replyToSeq: number;
+	readonly replyQuote?: ReplyQuote;
+}
+
+export function replyTargetOf(intent: ComposerIntent | null): ReplyTarget {
+	if (intent?.mode !== "reply") return { replyToSeq: 0 };
+	return { replyToSeq: intent.seq, ...(intent.quote === undefined ? {} : { replyQuote: intent.quote }) };
 }
 
 /** Messages selected in a chat (the selection mode), oldest first; `anchor` is where a Shift-click range starts. */

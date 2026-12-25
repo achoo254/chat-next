@@ -42,6 +42,7 @@ import {
 	ReadHistoryResponseSchema,
 	ReactionCountSchema,
 	ReplyMarkupSchema,
+	ReplyQuoteSchema,
 	SendAlbumResponseSchema,
 	SendMediaResponseSchema,
 	SendMessageResponseSchema,
@@ -632,6 +633,7 @@ export class FakeServer {
 			readonly media?: WireMediaRef;
 			readonly groupedId?: bigint;
 			readonly replyToSeq?: bigint;
+			readonly replyQuote?: MessageInitShape<typeof ReplyQuoteSchema>;
 			readonly entities?: MessageInitShape<typeof MessageEntitySchema>[];
 			/** Bot messages: an inline keyboard, a reply keyboard or its removal. */
 			readonly replyMarkup?: MessageInitShape<typeof ReplyMarkupSchema>;
@@ -1488,6 +1490,8 @@ export class FakeServer {
 						const chatId = num(request.chatId ?? 0n);
 						const { seq, ack } = this.sendMessage(userId, chatId, request.text ?? "", num(request.randomId ?? 0n), {
 							...(request.entities === undefined || request.entities.length === 0 ? {} : { entities: [...request.entities] }),
+							...(request.replyToSeq === undefined ? {} : { replyToSeq: request.replyToSeq }),
+							...(request.replyQuote === undefined ? {} : { replyQuote: request.replyQuote }),
 						});
 						return create(SendMessageResponseSchema, {
 							message: this.view(this.record(chatId, seq), userId),

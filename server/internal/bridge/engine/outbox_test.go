@@ -206,13 +206,22 @@ func TestAReplyPointsAtTheMessageAnsweredInTheOtherApp(t *testing.T) {
 	if err := e.st.Pool().QueryRow(context.Background(), `SELECT seq FROM external_messages WHERE chat_id = $1 AND external_msg_id = 'm1'`, chatID).Scan(&target); err != nil {
 		t.Fatal(err)
 	}
-	r, err := e.chat.SendMessage(context.Background(), e.owner, &appv1.SendMessageRequest{ChatId: chatID, Text: "re", ReplyToSeq: target})
+	var original string
+	if err := e.st.Pool().QueryRow(context.Background(), `SELECT text FROM messages WHERE chat_id = $1 AND seq = $2`, chatID, target).Scan(&original); err != nil || original == "" {
+		t.Fatalf("original = %q, %v", original, err)
+	}
+	r, err := e.chat.SendMessage(context.Background(), e.owner, &appv1.SendMessageRequest{ChatId: chatID, Text: "re", ReplyToSeq: target,
+		ReplyQuote: &appv1.ReplyQuote{Text: original[:1]}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.waitOutbox(chatID, r.GetMessage().GetSeq(), "send", "sent")
-	if got := e.fake.Sent()[0].ReplyTo; got != "m1" {
-		t.Fatalf("reply_to = %q, want m1", got)
+	got := e.fake.Sent()[0]
+	if got.ReplyTo != "m1" {
+		t.Fatalf("reply_to = %q, want m1", got.ReplyTo)
+	}
+	if got.Quote == nil || got.Quote.Text != original[:1] || got.Quote.Offset != 0 {
+		t.Fatalf("quote = %+v, want %q at 0", got.Quote, original[:1])
 	}
 }
 

@@ -3,7 +3,7 @@
 // privacy, per-chat settings (mute, pinned chats, delete) and the moderation
 // queue. Their results reach the local database through the core's update
 // stream; these calls only return what the UI needs right away.
-import type { MediaRef, MessageEntity } from "@achoo254/chat-core";
+import type { MediaRef, MessageEntity, ReplyQuote } from "@achoo254/chat-core";
 import type { Transport } from "@connectrpc/connect";
 import type { Locale } from "../../i18n/i18n.tsx";
 import type { ReportReason, ReportTarget } from "./pending-backend.ts";
@@ -505,7 +505,7 @@ export interface Remote {
 	/** The packs of the user's picker: the built-in ones, then their own from synced apps. `openSet` has that pack's pictures copied next. */
 	stickerPacks(openSet: string, version: string): Promise<StickerPacks>;
 	/** Posts a sticker (answering `replyToSeq`, 0 for none); it arrives with the realtime update. The same `randomId` on a retry never posts it twice. */
-	sendSticker(chatId: number, topicId: number, sticker: StickerToSend, replyToSeq: number, randomId: number): Promise<void>;
+	sendSticker(chatId: number, topicId: number, sticker: StickerToSend, replyToSeq: number, randomId: number, replyQuote?: ReplyQuote): Promise<void>;
 	setReaction(chatId: number, seq: number, emoji: string): Promise<void>;
 	/** Posts a poll; it arrives in the history with the realtime update. The same `randomId` on a retry never posts it twice. */
 	sendPoll(chatId: number, topicId: number, draft: PollDraft, randomId: number): Promise<void>;
@@ -564,7 +564,7 @@ export interface Remote {
 	pinTopic(chatId: number, topicId: number, pinned: boolean): Promise<void>;
 	closeTopic(chatId: number, topicId: number, closed: boolean): Promise<void>;
 	hideTopic(chatId: number, topicId: number, hidden: boolean): Promise<void>;
-	sendToTopic(chatId: number, topicId: number, text: string, replyToSeq: number, noLinkPreview?: boolean, entities?: readonly MessageEntity[]): Promise<void>;
+	sendToTopic(chatId: number, topicId: number, text: string, replyToSeq: number, noLinkPreview?: boolean, entities?: readonly MessageEntity[], replyQuote?: ReplyQuote): Promise<void>;
 	readTopic(chatId: number, topicId: number, maxSeq: number): Promise<void>;
 	/** Messages that mention you and that you have not seen, oldest first (the "@" button). */
 	unreadMentions(chatId: number, topicId: number): Promise<number[]>;

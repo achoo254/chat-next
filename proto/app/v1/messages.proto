@@ -446,6 +446,21 @@ message Message {
   // label that stands for the file, and media is empty. The owner of the
   // synced account can fetch the file again (BridgeService.RestoreBridgeFile).
   bool file_restorable = 29;
+  // The part of the message at reply_to_seq that this one answers; unset when
+  // it answers the whole message, or none.
+  ReplyQuote reply_quote = 30;
+}
+
+// A part of a message picked for a reply. On a send the server keeps it only
+// when the message answered holds that text; else the reply goes without it.
+message ReplyQuote {
+  // At most 1024 UTF-16 code units, exactly as in the message.
+  string text = 1;
+  // Where the text starts in the message, in UTF-16 code units.
+  int32 offset = 2;
+  // Styling of the text (bold, italic, underline, strike, spoiler), offsets
+  // within it. Set by the server; ignored in requests.
+  repeated MessageEntity entities = 3;
 }
 
 // A sticker of a pack, as a message carries it.
@@ -486,6 +501,8 @@ message SendMessageRequest {
   int64 topic_id = 7 [jstype = JS_NUMBER];
   // The sender dropped the link preview.
   bool no_link_preview = 8;
+  // The part of the message at reply_to_seq answered; unset for all of it.
+  ReplyQuote reply_quote = 9;
 }
 
 message SendMessageResponse {
@@ -505,6 +522,8 @@ message SendMediaRequest {
   bool silent = 7;
   // Forum groups: topic to post in; 0 = General.
   int64 topic_id = 8 [jstype = JS_NUMBER];
+  // The part of the message at reply_to_seq answered; unset for all of it.
+  ReplyQuote reply_quote = 9;
 }
 
 message SendMediaResponse {
@@ -528,6 +547,8 @@ message SendAlbumRequest {
   bool silent = 4;
   // Forum groups: topic to post in; 0 = General.
   int64 topic_id = 5 [jstype = JS_NUMBER];
+  // The part of the message at reply_to_seq answered; unset for all of it.
+  ReplyQuote reply_quote = 6;
 }
 
 message SendAlbumResponse {
@@ -922,6 +943,8 @@ message SendStickerRequest {
   string document_id = 6;
   // Forum groups: topic to post in; 0 = General.
   int64 topic_id = 7 [jstype = JS_NUMBER];
+  // The part of the message at reply_to_seq answered; unset for all of it.
+  ReplyQuote reply_quote = 8;
 }
 
 message SendStickerResponse {

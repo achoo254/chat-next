@@ -481,7 +481,7 @@ func (s *Service) sendMessage(ctx context.Context, me int64, req *appv1.SendMess
 	}
 	return s.postText(ctx, me, textPost{
 		chatID: req.GetChatId(), topicID: req.GetTopicId(), randomID: req.GetRandomId(), replyTo: req.GetReplyToSeq(),
-		text: text, ents: ents, noPreview: req.GetNoLinkPreview(), consent: consent,
+		quote: req.GetReplyQuote(), text: text, ents: ents, noPreview: req.GetNoLinkPreview(), consent: consent,
 	})
 }
 
@@ -491,6 +491,8 @@ type textPost struct {
 	text                               string
 	ents                               []*appv1.MessageEntity
 	noPreview                          bool
+	// quote: the part of the message at replyTo the sender picked.
+	quote *appv1.ReplyQuote
 	// markup: keyboards of bot messages (and of inline results).
 	markup *appv1.ReplyMarkup
 	// viaBot: the bot whose inline result this is (Message.via_bot_id).
@@ -538,6 +540,10 @@ func (s *Service) postText(ctx context.Context, me int64, p textPost) (*appv1.Se
 		if err := s.checkReply(ctx, t.tx, chatID, p.replyTo); err != nil {
 			return err
 		}
+		quote, err := s.replyQuote(ctx, t.tx, m, chatID, p.replyTo, p.quote)
+		if err != nil {
+			return err
+		}
 		members, err := t.fanoutMembers(ctx, c)
 		if err != nil {
 			return err
@@ -545,7 +551,7 @@ func (s *Service) postText(ctx context.Context, me int64, p textPost) (*appv1.Se
 		ev := t.event(kindMessageNew, chatID, me)
 		posted, err = t.postMessage(ctx, ev, c, members, newMessage{
 			fromID: me, topicID: topicID, randomID: p.randomID, replyTo: p.replyTo, text: p.text,
-			content: &appv1.Message{Entities: p.ents, LinkPreview: preview, ReplyMarkup: p.markup, ViaBotId: p.viaBot, Action: p.action, Poll: p.poll},
+			content: &appv1.Message{Entities: p.ents, LinkPreview: preview, ReplyMarkup: p.markup, ViaBotId: p.viaBot, Action: p.action, Poll: p.poll, ReplyQuote: quote},
 			viaAI:   sentViaAI(ctx),
 		})
 		if err != nil {
@@ -1241,6 +1247,8 @@ func (s *Service) repost(ctx context.Context, me, fromChat int64, seqs []int64, 
 			}
 			// Only the synced message itself can fetch its file again.
 			content.FileRestorable = false
+			// The quote is of a message of the source chat.
+			content.ReplyQuote = nil
 			text, replyTo := src0.Text, int64(0)
 			if forward {
 				if content.GetForwardFrom() == nil {

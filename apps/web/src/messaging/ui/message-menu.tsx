@@ -29,6 +29,7 @@ import { EmojiPicker } from "./emoji-picker.tsx";
 import { isGifOrSticker } from "../media/box.ts";
 import { MessageBubble, PendingBubble } from "./message-item.tsx";
 import { copyText } from "./parts.tsx";
+import { quoteFrom, selectedTextIn } from "./selected-quote.ts";
 import { albumSeqs, startSelection } from "./selection-actions.ts";
 import { openAiPanel, useUi, type MenuAnchor } from "./ui-context.tsx";
 import { putQuickCommand } from "./quick-commands.ts";
@@ -147,15 +148,6 @@ function placeLifted(stack: HTMLElement, from: DOMRect, mine: boolean): void {
 	stack.style.setProperty("--lift", `${floating - top}px`);
 }
 
-/** The text selected with the mouse inside one message, "" when none (or it runs outside it). */
-function selectedTextIn(itemKey: string): string {
-	const selection = window.getSelection();
-	if (selection === null || selection.isCollapsed) return "";
-	const row = document.querySelector(`.messages [data-key="${itemKey}"]`);
-	if (row === null || !row.contains(selection.anchorNode) || !row.contains(selection.focusNode)) return "";
-	return selection.toString().trim();
-}
-
 export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readOutboxMaxSeq }: MenuLayerProps) {
 	const copy = useScreensCopy();
 	const ui = useUi();
@@ -238,7 +230,7 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readO
 	};
 
 	if (item === undefined) return null;
-	const pickedText = picked;
+	const pickedText = picked.text;
 	const mine = item.kind === "pending" || item.message.fromId === store.selfId;
 	const failure = (err: unknown) => {
 		void err;
@@ -280,7 +272,15 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readO
 		const channel = chat?.type === "channel";
 		const admin = chat?.myRole === "admin" || chat?.myRole === "owner";
 		const canWrite = !channel || admin;
-		if (canWrite) entries.push({ label: copy.menu.reply, icon: "reply", run: () => ui.intents.cell(chatId).set({ mode: "reply", seq: message.seq }) });
+		// With part of the text selected, the reply answers that part.
+		const quote = quoteFrom(message.text, picked);
+		if (canWrite) {
+			entries.push({
+				label: quote === null ? copy.menu.reply : copy.menu.replySelected,
+				icon: "reply",
+				run: () => ui.intents.cell(chatId).set({ mode: "reply", seq: message.seq, ...(quote === null ? {} : { quote }) }),
+			});
+		}
 		// The chat's AI panel opens about this message: who sent it, when, what it says and its seq.
 		const sender =
 			message.integrationLabel !== ""

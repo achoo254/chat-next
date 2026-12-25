@@ -10,7 +10,7 @@
 // messages carry callback buttons too (mockups/bots.html#inline-keyboard):
 // the pressed one waits for the bot's answer while the others stay usable.
 import { Suspense, lazy, memo, useContext, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import type { Chat, MediaKind, PendingMessage, ReactionCount, StoredMessage } from "@achoo254/chat-core";
+import type { Chat, MediaKind, PendingMessage, ReactionCount, ReplyQuote as ReplyPart, StoredMessage } from "@achoo254/chat-core";
 import { Icon } from "../../components/icon.tsx";
 import { preloadable } from "../../components/preload.ts";
 import { useI18n } from "../../i18n/i18n.tsx";
@@ -258,7 +258,7 @@ function Stamp({
 	);
 }
 
-function ReplyQuote({ chatId, seq }: { chatId: number; seq: number }) {
+function ReplyQuote({ chatId, seq, quote }: { chatId: number; seq: number; quote: ReplyPart | undefined }) {
 	"use no memo";
 	const copy = useCopy();
 	const { store } = useServices();
@@ -277,7 +277,11 @@ function ReplyQuote({ chatId, seq }: { chatId: number; seq: number }) {
 			onClick={() => store.openWindow(chatId, seq)}
 		>
 			<b>{name}</b>
-			<span className="q">{messagePreview(target, nameOf, copy, channel)}</span>
+			{quote !== undefined && !target.recalled ? (
+				<span className="q part">{quote.text}</span>
+			) : (
+				<span className="q">{messagePreview(target, nameOf, copy, channel)}</span>
+			)}
 		</button>
 	);
 }
@@ -748,7 +752,7 @@ export function MessageBubble({
 							<ViaLine botId={message.viaBotId} />
 						</Suspense>
 					)}
-					{message.replyToSeq !== 0 && <ReplyQuote chatId={chatId} seq={message.replyToSeq} />}
+					{message.replyToSeq !== 0 && <ReplyQuote chatId={chatId} seq={message.replyToSeq} quote={message.replyQuote} />}
 					{message.mediaKind !== null && !hasMedia && <p className="via">{copy.message.media}</p>}
 					{hasMedia && <MediaSlot chatId={chatId} message={message} albumKeys={albumKeys} />}
 					{message.location !== undefined && (
@@ -894,7 +898,7 @@ export function PendingBubble({
 	const bubble = (
 		<div className={hasMedia ? "bubble media" : "bubble"}>
 			{channel && (runPrev ? <span className="sr-only">{chat.title}</span> : <span className="who">{chat.title}</span>)}
-			{pending.replyToSeq !== 0 && <ReplyQuote chatId={chatId} seq={pending.replyToSeq} />}
+			{pending.replyToSeq !== 0 && <ReplyQuote chatId={chatId} seq={pending.replyToSeq} quote={pending.replyQuote} />}
 			{hasMedia && <PendingMediaSlot chatId={chatId} pending={pending} albumKeys={albumKeys} />}
 			<RichText text={pending.text} entities={pending.entities} ctx={ctx} tail={stamp} />
 		</div>

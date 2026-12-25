@@ -745,6 +745,7 @@ export const viScreens = {
 		savedToCloud: "Đã lưu vào Cloud của tôi",
 		/** Copies only the part of the message's text selected with the mouse. */
 		copySelected: "Sao chép đoạn đã chọn",
+		replySelected: "Trả lời đoạn đã chọn",
 		copy: "Sao chép",
 		copiedText: "Đã sao chép nội dung",
 		hideGifs: (name: string) => `Ẩn GIF, nhãn dán của ${name}`,

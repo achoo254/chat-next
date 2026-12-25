@@ -472,6 +472,10 @@ func (r *runner) buildOut(ctx context.Context, h *outboxRow, outs []*chat.Outbou
 		// plain message rather than not at all.
 		if k != nil && k.chat == h.ExternalChat {
 			msg.ReplyTo = k.msg
+			if q := first.ReplyQuote; q != nil {
+				quoted, styles := outContent(ctx, r.e.db.pool, r.account.ID, q.GetText(), q.GetEntities())
+				msg.Quote = &bridge.Quote{Text: quoted, Offset: int(q.GetOffset()), Entities: styles}
+			}
 		}
 	}
 	// In a forum the message goes into the topic it was written in.

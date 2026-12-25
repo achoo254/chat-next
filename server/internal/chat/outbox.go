@@ -333,6 +333,8 @@ type Outbound struct {
 	FileID string
 	// ReplyToSeq is the message answered; 0 for none.
 	ReplyToSeq int64
+	// ReplyQuote is the part of that message answered; nil for all of it.
+	ReplyQuote *appv1.ReplyQuote
 	// GroupedID is shared by the items of one album; 0 for none.
 	GroupedID int64
 	// TopicID is the topic of the message in a forum chat; 0 outside forums.
@@ -374,6 +376,7 @@ func (s *Service) OutboundMessage(ctx context.Context, chatID, seq int64) (*Outb
 		o.Text = withCardText(o.Text, &c)
 		o.FileID = c.GetMedia().GetFileId()
 		o.Sticker = c.GetSticker()
+		o.ReplyQuote = c.GetReplyQuote()
 		if p := c.GetPoll(); p != nil {
 			st, err := readPoll(ctx, s.pool, chatID, seq, "")
 			if err != nil {

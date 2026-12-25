@@ -10,6 +10,7 @@ import { useScreensCopy } from "../copy/use-screens-copy.ts";
 import { useServices } from "../data/services.tsx";
 import type { PackSticker, StickerPack } from "../data/remote.ts";
 import { useMediaFile, useNearViewport } from "../media/use-media.ts";
+import type { ReplyTarget } from "./ui-context.tsx";
 import "../../styles/sticker-picker.css";
 
 type Packs = { readonly status: "loading" } | { readonly status: "failed" } | { readonly status: "ok"; readonly packs: readonly StickerPack[] };
@@ -18,11 +19,9 @@ type Packs = { readonly status: "loading" } | { readonly status: "failed" } | { 
 const PENDING_POLL_MS = 3000;
 
 /** Where a picked sticker goes. */
-export interface StickerTarget {
+export interface StickerTarget extends ReplyTarget {
 	chatId: number;
 	topicId: number;
-	/** The message being answered; 0 for none. */
-	replyToSeq: number;
 	/** The sticker was sent. */
 	onSent: () => void;
 }
@@ -77,7 +76,7 @@ function StickerCell({ setName, sticker, disabled, onPick }: { setName: string; 
 	);
 }
 
-export function StickerPicker({ chatId, topicId, replyToSeq, onSent, onClose }: StickerPickerProps) {
+export function StickerPicker({ chatId, topicId, replyToSeq, replyQuote, onSent, onClose }: StickerPickerProps) {
 	const copy = useScreensCopy().composer;
 	const { remote, toasts } = useServices();
 	const [packs, setPacks] = useState<Packs>({ status: "loading" });
@@ -125,12 +124,12 @@ export function StickerPicker({ chatId, topicId, replyToSeq, onSent, onClose }: 
 	};
 
 	const send = (pack: StickerPack, sticker: PackSticker) => {
-		const key = `${chatId}:${pack.setName}:${sticker.position}:${replyToSeq}`;
+		const key = `${chatId}:${pack.setName}:${sticker.position}:${replyToSeq}:${replyQuote?.offset ?? ""}:${replyQuote?.text ?? ""}`;
 		const randomId = retryIds.current.get(key) ?? cryptoRandomId();
 		retryIds.current.set(key, randomId);
 		setSending(true);
 		remote
-			.sendSticker(chatId, topicId, { setName: pack.setName, position: sticker.position, documentId: sticker.documentId }, replyToSeq, randomId)
+			.sendSticker(chatId, topicId, { setName: pack.setName, position: sticker.position, documentId: sticker.documentId }, replyToSeq, randomId, replyQuote)
 			.then(() => {
 				retryIds.current.delete(key);
 				onSent();

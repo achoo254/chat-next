@@ -94,7 +94,7 @@ func (s *Service) SendMedia(ctx context.Context, me int64, req *appv1.SendMediaR
 	}
 	return s.postMedia(ctx, me, mediaPost{
 		chatID: req.GetChatId(), topicID: req.GetTopicId(), replyTo: req.GetReplyToSeq(), randomID: req.GetRandomId(),
-		text: text, ents: ents,
+		quote: req.GetReplyQuote(), text: text, ents: ents,
 		file: func(t *txn) (*media.File, error) { return t.sendableFile(ctx, me, req.GetChatId(), req.GetFileId()) },
 	})
 }
@@ -108,6 +108,8 @@ type mediaPost struct {
 	file                               func(t *txn) (*media.File, error)
 	markup                             *appv1.ReplyMarkup
 	viaBot                             int64
+	// quote: the part of the message at replyTo the sender picked.
+	quote *appv1.ReplyQuote
 	// sticker: the file pictures this pack sticker (SendSticker).
 	sticker *appv1.StickerRef
 }
@@ -122,7 +124,7 @@ func (s *Service) postMedia(ctx context.Context, me int64, p mediaPost) (*appv1.
 	)
 	t, err := s.inTx(ctx, func(t *txn) error {
 		posted, duplicate = nil, nil
-		c, _, topicID, err := t.mediaTarget(ctx, me, chatID, p.topicID, p.replyTo, p.viaBot == 0 && p.markup == nil)
+		c, m, topicID, err := t.mediaTarget(ctx, me, chatID, p.topicID, p.replyTo, p.viaBot == 0 && p.markup == nil)
 		if err != nil {
 			return err
 		}
@@ -133,6 +135,10 @@ func (s *Service) postMedia(ctx context.Context, me int64, p mediaPost) (*appv1.
 		if err != nil {
 			return err
 		}
+		quote, err := s.replyQuote(ctx, t.tx, m, chatID, p.replyTo, p.quote)
+		if err != nil {
+			return err
+		}
 		members, err := t.fanoutMembers(ctx, c)
 		if err != nil {
 			return err
@@ -140,7 +146,7 @@ func (s *Service) postMedia(ctx context.Context, me int64, p mediaPost) (*appv1.
 		ev := t.event(kindMessageNew, chatID, me)
 		posted, err = t.postMessage(ctx, ev, c, members, newMessage{
 			fromID: me, topicID: topicID, randomID: p.randomID, replyTo: p.replyTo, text: p.text,
-			content: &appv1.Message{Entities: p.ents, Media: f.Ref(), ReplyMarkup: p.markup, ViaBotId: p.viaBot, Sticker: p.sticker},
+			content: &appv1.Message{Entities: p.ents, Media: f.Ref(), ReplyMarkup: p.markup, ViaBotId: p.viaBot, Sticker: p.sticker, ReplyQuote: quote},
 			viaAI:   sentViaAI(ctx),
 		})
 		if err != nil {
@@ -254,7 +260,11 @@ func (s *Service) SendAlbum(ctx context.Context, me int64, req *appv1.SendAlbumR
 	var dup []*sendDedupe
 	t, err := s.inTx(ctx, func(t *txn) error {
 		posted, dup = nil, nil
-		c, _, topicID, err := t.mediaTarget(ctx, me, chatID, req.GetTopicId(), req.GetReplyToSeq(), true)
+		c, m, topicID, err := t.mediaTarget(ctx, me, chatID, req.GetTopicId(), req.GetReplyToSeq(), true)
+		if err != nil {
+			return err
+		}
+		quote, err := s.replyQuote(ctx, t.tx, m, chatID, req.GetReplyToSeq(), req.GetReplyQuote())
 		if err != nil {
 			return err
 		}
@@ -286,11 +296,13 @@ func (s *Service) SendAlbum(ctx context.Context, me int64, req *appv1.SendAlbumR
 			replyTo := int64(0)
 			if i == 0 {
 				replyTo = req.GetReplyToSeq()
+			} else {
+				quote = nil
 			}
 			ev := t.event(kindMessageNew, chatID, me)
 			p, err := t.postMessage(ctx, ev, c, members, newMessage{
 				fromID: me, topicID: topicID, randomID: it.randomID, replyTo: replyTo, groupedID: groupedID, text: it.text,
-				content: &appv1.Message{Entities: it.ents, Media: files[i].Ref()},
+				content: &appv1.Message{Entities: it.ents, Media: files[i].Ref(), ReplyQuote: quote},
 				viaAI:   sentViaAI(ctx),
 			})
 			if err != nil {

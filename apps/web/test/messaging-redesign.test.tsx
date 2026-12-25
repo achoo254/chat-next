@@ -201,6 +201,30 @@ describe("messages", () => {
 		await waitFor(() => expect(written).toEqual(["trả lỗi 403"]));
 	});
 
+	it("answers only the part of a message selected with the mouse", async () => {
+		const demo = seedDemo();
+		const said = "Nhóm Vận hành lo phần cứng; nhóm phát triển lo hệ điều hành.";
+		demo.fixture.send(demo.ids.users.huy, demo.ids.ops, said);
+		const { log } = await openChat(`/c/${demo.ids.ops}`, said, demo);
+		const text = within(messageOf(log, said)).getByText(said);
+		const node = text.firstChild;
+		if (node === null) throw new Error("no text node");
+		const part = "nhóm phát triển";
+		const offset = said.indexOf(part);
+		const range = document.createRange();
+		range.setStart(node, offset);
+		range.setEnd(node, offset + part.length);
+		window.getSelection()?.removeAllRanges();
+		window.getSelection()?.addRange(range);
+		fireEvent.contextMenu(text);
+		await userEvent.click(within(await screen.findByRole("menu", { name: "Thao tác với tin" })).getByRole("menuitem", { name: "Trả lời đoạn đã chọn" }));
+		// The bar over the composer shows the part, then so does the reply.
+		expect(await screen.findByText(part, { selector: ".cb-text span" }, LONG)).toBeTruthy();
+		await userEvent.type(screen.getByRole("textbox", { name: /^Tin nhắn tới/ }), "Đồng ý{Enter}");
+		await waitFor(() => expect(demo.fixture.quotesSent).toEqual([{ text: part, offset }]), LONG);
+		expect(await within(log).findByText(part, { selector: ".reply .q" }, LONG)).toBeTruthy();
+	});
+
 	it("pins the selected messages with the choice to tell everyone, and unpins them when all are pinned", async () => {
 		const demo = seedDemo();
 		const first = demo.fixture.send(demo.ids.users.huy, demo.ids.ops, "Ghim 1.");
