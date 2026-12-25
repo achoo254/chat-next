@@ -48,6 +48,7 @@ export const enMedia: MediaCopy = {
 		stillSticker: "Sticker",
 		gif: "GIF, open to view large",
 		gifHidden: "GIF hidden, click to show",
+		stickerHidden: "Sticker hidden, click to show",
 		video: "Video",
 		playVideo: (ms) => (ms > 0 ? `Play video, ${words(ms)}` : "Play video"),
 		album: (n) => `Album of ${n} photos and videos`,

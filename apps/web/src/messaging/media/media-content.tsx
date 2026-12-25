@@ -13,7 +13,7 @@ import { inlineThumbUrl } from "../data/format.ts";
 import { useGifsHiddenFrom } from "../data/device-settings.ts";
 import { useChat, useConnection, useItem, useServices } from "../data/services.tsx";
 import { AnimatedSticker } from "./animated-sticker.tsx";
-import { boxStyle, captionedBox, isGif, isGifImage, isSticker, isVisual, mediaBox, type Box } from "./box.ts";
+import { boxStyle, captionedBox, isGif, isGifImage, isGifOrSticker, isSticker, isVisual, mediaBox, type Box } from "./box.ts";
 import { downloadMedia } from "./download.ts";
 import { VideoFrame, FRAME_MAX_BYTES } from "./video-frame.tsx";
 import { fileExt, formatBytes, isAnimatedSticker, isVideoSticker, formatDuration, formatProgress, percent, waveformBars } from "./media-format.ts";
@@ -335,7 +335,7 @@ function GifView({ chatId, seq, media, label }: { chatId: number; seq: number; m
 	);
 }
 
-/** The file of one message. A GIF in a Telegram chat from someone whose GIFs the user hid is a small button, its file not fetched, until a click shows that one. */
+/** The file of one message. A GIF or sticker in a Telegram chat from someone whose GIFs the user hid is a small button, its file not fetched, until a click shows that one. */
 export function MessageMedia({ message }: { message: StoredMessage }) {
 	const copy = useMediaCopy();
 	const { store } = useServices();
@@ -343,11 +343,11 @@ export function MessageMedia({ message }: { message: StoredMessage }) {
 	const telegram = useChat(message.chatId)?.externalApp === "telegram";
 	const [revealed, setRevealed] = useState(false);
 	const media = message.media;
-	if (hidden && telegram && !revealed && media !== undefined && (isGif(media) || isGifImage(media))) {
+	if (hidden && telegram && !revealed && media !== undefined && isGifOrSticker(media)) {
 		return (
 			<button type="button" className="gif-hidden" onClick={() => setRevealed(true)}>
 				<Icon name="eye-off" small />
-				{copy.media.gifHidden}
+				{isSticker(media) ? copy.media.stickerHidden : copy.media.gifHidden}
 			</button>
 		);
 	}

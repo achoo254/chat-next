@@ -302,7 +302,7 @@ describe("hiding the GIFs of one person in Telegram chats", () => {
 		const log = await open(f, chat);
 		await waitFor(() => expect(log.querySelectorAll(".pic-full")).toHaveLength(2), LONG);
 		fireEvent.contextMenu(row(log, 2));
-		await userEvent.click(await screen.findByRole("menuitem", { name: "Ẩn GIF của Lan Anh" }, LONG));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Ẩn GIF, nhãn dán của Lan Anh" }, LONG));
 		const hidden = within(row(log, 2)).getByRole("button", { name: HIDDEN });
 		expect(row(log, 3).querySelector(".media-pic")).toBeTruthy();
 		// A click shows that one only; the choice stays.
@@ -310,8 +310,22 @@ describe("hiding the GIFs of one person in Telegram chats", () => {
 		await waitFor(() => expect(row(log, 2).querySelector(".media-pic")).toBeTruthy(), LONG);
 		// Any message of theirs undoes it, not just a GIF.
 		fireEvent.contextMenu(row(log, 1));
-		await userEvent.click(await screen.findByRole("menuitem", { name: "Hiện lại GIF của Lan Anh" }, LONG));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Hiện lại GIF, nhãn dán của Lan Anh" }, LONG));
 		expect(window.localStorage.getItem(`chat:hidden-gif-senders:${f.selfId}`)).toBeNull();
+	});
+
+	it.each([
+		["still", { kind: "photo", name: "sticker.webp", mimeType: "image/webp" }],
+		["video", { kind: "video", name: "sticker.webm", mimeType: "video/webm" }],
+		["animated", { kind: "document", name: "sticker.tgs", mimeType: "application/x-tgsticker" }],
+	] as const)("hides a %s sticker the same way", async (_kind, shape) => {
+		const { f, lan, chat } = group("telegram");
+		f.sendFile(lan, chat, { ...photo(7), ...shape });
+		const log = await open(f, chat);
+		await waitFor(() => expect(row(log, 4)).not.toBe(log), LONG);
+		fireEvent.contextMenu(row(log, 4));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Ẩn GIF, nhãn dán của Lan Anh" }, LONG));
+		expect(await within(row(log, 4)).findByRole("button", { name: "Nhãn dán đã ẩn, bấm để xem" }, LONG)).toBeTruthy();
 	});
 
 	it("keeps several people hidden after a reload, without fetching their GIFs", async () => {
@@ -337,7 +351,7 @@ describe("hiding the GIFs of one person in Telegram chats", () => {
 		f.send(lan, chat, "Gửi mình ảnh nhé");
 		f.sendFile(lan, chat, gif(5));
 		const log = await open(f, chat);
-		const toggle = await screen.findByRole("switch", { name: "Hiện ảnh GIF" }, LONG);
+		const toggle = await screen.findByRole("switch", { name: "Hiện GIF và nhãn dán" }, LONG);
 		await userEvent.click(toggle);
 		await within(log).findByRole("button", { name: HIDDEN }, LONG);
 		await userEvent.click(toggle);

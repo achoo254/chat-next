@@ -45,12 +45,12 @@ export function useSoundInChat(selfId: number): boolean {
 	return useSyncExternalStore(subscribe, () => soundInChat(selfId));
 }
 
-/** Ids of the people whose GIFs are hidden, joined by ",". */
+/** Ids of the people whose GIFs and stickers are hidden, joined by ",". */
 function hiddenGifSenders(selfId: number): string[] {
 	return (read(hiddenGifsKey(selfId)) ?? "").split(",").filter((id) => id !== "");
 }
 
-/** Whether the GIFs `userId` sends in Telegram chats are hidden: only for people the user chose. */
+/** Whether the GIFs and stickers `userId` sends in Telegram chats are hidden: only for people the user chose. */
 export function gifsHiddenFrom(selfId: number, userId: number): boolean {
 	return hiddenGifSenders(selfId).includes(String(userId));
 }

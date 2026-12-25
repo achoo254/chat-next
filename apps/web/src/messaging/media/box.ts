@@ -80,6 +80,11 @@ export function isGifImage(media: Pick<MediaRef, "kind" | "fileName">): boolean 
 	return media.kind === "photo" && /^gif\.(gif|webp)$/i.test(media.fileName);
 }
 
+/** A GIF or a sticker: drawn bare when alone, and hidden for the people the user chose (data/device-settings.ts). */
+export function isGifOrSticker(media: Pick<MediaRef, "kind" | "mimeType" | "fileName">): boolean {
+	return isSticker(media) || isGif(media) || isGifImage(media);
+}
+
 /**
  * Inline style of a picture box: a fixed width that shrinks with the
  * bubble on narrow screens, the height following the aspect ratio.

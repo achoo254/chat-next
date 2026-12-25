@@ -26,7 +26,7 @@ import { useItem, useServices, useUser } from "../data/services.tsx";
 import { quickReactions, reactionTaken } from "./bridge-reactions.ts";
 import { isReactionRefused } from "./reaction-refused.ts";
 import { EmojiPicker } from "./emoji-picker.tsx";
-import { isGif, isGifImage } from "../media/box.ts";
+import { isGifOrSticker } from "../media/box.ts";
 import { MessageBubble, PendingBubble } from "./message-item.tsx";
 import { copyText } from "./parts.tsx";
 import { albumSeqs, startSelection } from "./selection-actions.ts";
@@ -363,9 +363,9 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readO
 				},
 			});
 		}
-		// Hiding the GIFs of one person in Telegram chats: offered on a GIF, and undone from any message of theirs.
+		// Hiding the GIFs and stickers of one person in Telegram chats: offered on one of those, and undone from any message of theirs.
 		const gifsHidden = gifsHiddenFrom(store.selfId, message.fromId);
-		if (!mine && chat?.externalApp === "telegram" && (gifsHidden || (media !== undefined && (isGif(media) || isGifImage(media))))) {
+		if (!mine && chat?.externalApp === "telegram" && (gifsHidden || (media !== undefined && isGifOrSticker(media)))) {
 			entries.push({
 				label: gifsHidden ? copy.menu.showGifs(sender) : copy.menu.hideGifs(sender),
 				icon: gifsHidden ? "eye" : "eye-off",
