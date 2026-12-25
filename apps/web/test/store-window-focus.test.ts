@@ -4,6 +4,7 @@
 // instead of going back to the message the jump landed on and flashing it again.
 import { afterEach, describe, expect, it } from "vitest";
 import { MemorySqlFactory } from "../../../packages/core/test/support/node-sql.ts";
+import { EventKeys } from "@achoo254/chat-core";
 import { ChatStore } from "../src/messaging/data/store.ts";
 import { seedDemo } from "./support/demo-data.ts";
 import { toSource } from "./support/fake-chat.ts";
@@ -76,5 +77,43 @@ describe("the focus of a message window", () => {
 		store.openWindow(ops, target);
 		await until(() => (store.window(ops)?.focusToken ?? 0) > token);
 		expect(store.window(ops)?.focusQuote).toBeNull();
+	});
+
+	it("a refresh of the list while the jump is loading does not drop the jump", async () => {
+		const demo = seedDemo();
+		const core = await demo.fixture.startCore(new MemorySqlFactory());
+		cleanup.push(() => void core.close());
+		const source = toSource(core);
+		const { ops, codeSeq: target } = demo.ids;
+		let hold: Promise<void> | null = null;
+		const asked: string[] = [];
+		const store = new ChatStore(
+			{
+				...source,
+				history: async (chatId, request) => {
+					asked.push(request?.direction ?? "older");
+					const view = await source.history(chatId, request);
+					if (request?.direction === "around" && hold !== null) await hold;
+					return view;
+				},
+			},
+			{ selfId: demo.fixture.selfId },
+		);
+		cleanup.push(() => store.dispose());
+		store.openWindow(ops);
+		await until(() => store.window(ops)?.status === "ready");
+		let release = (): void => undefined;
+		hold = new Promise((resolve) => (release = resolve));
+		asked.length = 0;
+		store.openWindow(ops, target);
+		await until(() => asked.includes("around"));
+		source.events.emit(EventKeys.history(ops));
+		source.events.flush();
+		// Longer than the gap between two refreshes, so this one comes due while the jump loads.
+		await new Promise((resolve) => setTimeout(resolve, 900));
+		release();
+		await until(() => store.window(ops)?.focusSeq === target);
+		// The refresh still happens, after the jump.
+		await until(() => asked.length > 1);
 	});
 });

@@ -207,6 +207,8 @@ interface WindowState {
 	items: Map<string, WindowItem>;
 	signatures: Map<string, string>;
 	generation: number;
+	/** The load of a jump still under way; a refresh waits for it instead of superseding it. */
+	jump: Promise<void> | null;
 	refresh: Coalescer;
 }
 
@@ -966,6 +968,7 @@ export class ChatStore {
 			items: new Map(),
 			signatures: new Map(),
 			generation: 0,
+			jump: null,
 			refresh: new Coalescer(() => this.reloadWindow(chatId), REFRESH_MIN_GAP_MS),
 		};
 		this.windows.set(chatId, state);
@@ -985,7 +988,13 @@ export class ChatStore {
 			state.window = { ...state.window, unreadFromSeq, openings: state.window.openings + 1 };
 			const anchor = focusSeq !== 0 ? focusSeq : keptSeq !== 0 ? keptSeq : unreadFromSeq;
 			if (anchor !== 0) {
-				void this.load(chatId, { direction: "around", offsetSeq: anchor, limit: FIRST_PAGE }, "replace", focusSeq, focusQuote);
+				const load = this.load(chatId, { direction: "around", offsetSeq: anchor, limit: FIRST_PAGE }, "replace", focusSeq, focusQuote);
+				if (focusSeq !== 0) {
+					state.jump = load;
+					void load.finally(() => {
+						if (state.jump === load) state.jump = null;
+					});
+				}
 			} else {
 				void this.load(chatId, { direction: "older", offsetSeq: 0, limit: FIRST_PAGE }, "replace", 0);
 			}
@@ -1064,7 +1073,9 @@ export class ChatStore {
 
 	private async reloadWindow(chatId: number): Promise<void> {
 		const state = this.windows.get(chatId);
-		if (state === undefined || state.window.status === "loading") return;
+		// A jump the reader asked for goes first: superseded by this load, it would do nothing.
+		while (state !== undefined && state.jump !== null) await state.jump;
+		if (state === undefined || this.windows.get(chatId) !== state || state.window.status === "loading") return;
 		if (state.window.live) {
 			const count = state.window.keys.length;
 			const limit = Math.min(MAX_WINDOW, Math.max(FIRST_PAGE, count + 1));
