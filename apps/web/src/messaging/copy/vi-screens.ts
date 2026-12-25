@@ -747,6 +747,8 @@ export const viScreens = {
 		copySelected: "Sao chép đoạn đã chọn",
 		copy: "Sao chép",
 		copiedText: "Đã sao chép nội dung",
+		hideGifs: (name: string) => `Ẩn GIF của ${name}`,
+		showGifs: (name: string) => `Hiện lại GIF của ${name}`,
 		download: "Tải xuống",
 		downloading: "Đang tải xuống",
 		mediaGone: "Media này không còn",
@@ -945,7 +947,7 @@ export const viScreens = {
 		added: (n: number) => `Đã thêm ${n} người`,
 		pinnedBar: "Thanh tin ghim",
 		telegramGifs: "Hiện ảnh GIF",
-		telegramGifsHint: "Áp dụng cho mọi chat Telegram trên thiết bị này",
+		telegramGifsHint: "GIF người này gửi trong mọi chat Telegram, trên thiết bị này",
 	},
 	pinned: {
 		label: "Tin ghim",

@@ -741,6 +741,8 @@ export const enScreens: ScreensCopy = {
 		copySelected: "Copy selected text",
 		copy: "Copy",
 		copiedText: "Text copied",
+		hideGifs: (name: string) => `Hide GIFs from ${name}`,
+		showGifs: (name: string) => `Show GIFs from ${name}`,
 		download: "Download",
 		downloading: "Downloading",
 		mediaGone: "This media is no longer available",
@@ -937,7 +939,7 @@ export const enScreens: ScreensCopy = {
 		added: (n: number) => `${plural(n, "person", "people")} added`,
 		pinnedBar: "Pinned bar",
 		telegramGifs: "Show GIFs",
-		telegramGifsHint: "Applies to every Telegram chat on this device",
+		telegramGifsHint: "GIFs this person sends in any Telegram chat, on this device",
 	},
 	pinned: {
 		label: "Pinned message",

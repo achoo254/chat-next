@@ -277,49 +277,71 @@ describe("a GIF copied from another app as an image", () => {
 	});
 });
 
-describe("GIFs of Telegram chats turned off", () => {
+describe("hiding the GIFs of one person in Telegram chats", () => {
 	afterEach(() => window.localStorage.clear());
 
-	function telegramChat(app: string) {
+	const HIDDEN = "GIF đã ẩn, bấm để xem";
+	const gif = (seed: number): FixtureFile => ({ ...photo(seed), name: "gif.gif", mimeType: "image/gif" });
+
+	function group(app: string) {
 		const f = new ChatFixture();
 		const lan = f.addUser("Lan Anh", { username: "lananh" });
-		const chat = f.createChat(ChatType.PRIVATE, "", [f.selfId, lan], { externalApp: app });
+		const minh = f.addUser("Minh");
+		const chat = f.createChat(ChatType.GROUP, "Nhóm Telegram", [f.selfId, lan, minh], { externalApp: app });
 		const server = f.enableMedia();
 		f.send(lan, chat, "Gửi mình ảnh nhé");
-		f.sendFile(lan, chat, { ...photo(5), name: "gif.gif", mimeType: "image/gif" });
-		f.sendFile(lan, chat, { ...photo(6), name: "photo.jpg" });
-		return { f, chat, server };
+		f.sendFile(lan, chat, gif(5));
+		f.sendFile(minh, chat, gif(6));
+		return { f, lan, minh, chat, server };
 	}
 
-	it("folds them from the info column, shows one on a click, and brings all back", async () => {
-		const { f, chat } = telegramChat("telegram");
+	const row = (log: HTMLElement, seq: number): HTMLElement => log.querySelector<HTMLElement>(`[data-seq="${seq}"]`) ?? log;
+
+	it("in a group, hides and shows again only that person's GIFs from the message menu", async () => {
+		const { f, chat } = group("telegram");
 		const log = await open(f, chat);
 		await waitFor(() => expect(log.querySelectorAll(".pic-full")).toHaveLength(2), LONG);
+		fireEvent.contextMenu(row(log, 2));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Ẩn GIF của Lan Anh" }, LONG));
+		const hidden = within(row(log, 2)).getByRole("button", { name: HIDDEN });
+		expect(row(log, 3).querySelector(".media-pic")).toBeTruthy();
+		// A click shows that one only; the choice stays.
+		await userEvent.click(hidden);
+		await waitFor(() => expect(row(log, 2).querySelector(".media-pic")).toBeTruthy(), LONG);
+		// Any message of theirs undoes it, not just a GIF.
+		fireEvent.contextMenu(row(log, 1));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Hiện lại GIF của Lan Anh" }, LONG));
+		expect(window.localStorage.getItem(`chat:hidden-gif-senders:${f.selfId}`)).toBeNull();
+	});
+
+	it("keeps several people hidden after a reload, without fetching their GIFs", async () => {
+		const { f, lan, minh, chat, server } = group("telegram");
+		window.localStorage.setItem(`chat:hidden-gif-senders:${f.selfId}`, `${lan},${minh}`);
+		const log = await open(f, chat);
+		await waitFor(() => expect(within(log).getAllByRole("button", { name: HIDDEN })).toHaveLength(2), LONG);
+		expect(server.gets).toHaveLength(0);
+	});
+
+	it("leaves other apps alone", async () => {
+		const { f, lan, chat } = group("zalo");
+		window.localStorage.setItem(`chat:hidden-gif-senders:${f.selfId}`, String(lan));
+		const log = await open(f, chat);
+		await waitFor(() => expect(log.querySelectorAll(".pic-full")).toHaveLength(2), LONG);
+	});
+
+	it("in a private chat, has a switch in the info column", async () => {
+		const f = new ChatFixture();
+		const lan = f.addUser("Lan Anh");
+		const chat = f.createChat(ChatType.PRIVATE, "", [f.selfId, lan], { externalApp: "telegram" });
+		f.enableMedia();
+		f.send(lan, chat, "Gửi mình ảnh nhé");
+		f.sendFile(lan, chat, gif(5));
+		const log = await open(f, chat);
 		const toggle = await screen.findByRole("switch", { name: "Hiện ảnh GIF" }, LONG);
 		await userEvent.click(toggle);
-		const hidden = within(log).getByRole("button", { name: "GIF đã ẩn, bấm để xem" });
-		expect(log.querySelectorAll(".media-pic")).toHaveLength(1);
-		await userEvent.click(hidden);
-		await waitFor(() => expect(log.querySelectorAll(".media-pic")).toHaveLength(2), LONG);
+		await within(log).findByRole("button", { name: HIDDEN }, LONG);
 		await userEvent.click(toggle);
-		expect(window.localStorage.getItem(`chat:hide-telegram-gifs:${f.selfId}`)).toBeNull();
-	});
-
-	it("keeps the choice after a reload, without fetching the GIF", async () => {
-		const { f, chat, server } = telegramChat("telegram");
-		window.localStorage.setItem(`chat:hide-telegram-gifs:${f.selfId}`, "1");
-		const log = await open(f, chat);
-		await within(log).findByRole("button", { name: "GIF đã ẩn, bấm để xem" }, LONG);
-		await waitFor(() => expect(log.querySelectorAll(".pic-full")).toHaveLength(1), LONG);
-		expect(new Set((server.gets).map((url) => url.split("/")[4])).size).toBe(1);
-	});
-
-	it("leaves the GIFs of other apps alone", async () => {
-		const { f, chat } = telegramChat("zalo");
-		window.localStorage.setItem(`chat:hide-telegram-gifs:${f.selfId}`, "1");
-		const log = await open(f, chat);
-		await waitFor(() => expect(log.querySelectorAll(".pic-full")).toHaveLength(2), LONG);
-		expect(screen.queryByRole("switch", { name: "Hiện ảnh GIF" })).toBeNull();
+		expect(within(log).queryByRole("button", { name: HIDDEN })).toBeNull();
 	});
 });
 

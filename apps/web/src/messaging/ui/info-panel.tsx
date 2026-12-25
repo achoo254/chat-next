@@ -27,7 +27,7 @@ import { MuteDurations, pinLimitReached, useMute } from "./dialog-settings.tsx";
 import { displayLink, inviteLinks, isActiveInvite, useInviteLinks, useMembers, useOnlineCount } from "./members.ts";
 import { ChatAvatar, chatPhoto, CopyButton, Switch } from "./parts.tsx";
 import { usePresence, usePresenceText } from "./presence.tsx";
-import { TelegramGifsRow } from "./telegram-gifs-row.tsx";
+import { SenderGifsRow } from "./sender-gifs-row.tsx";
 import { TopicIco } from "./topic-ico.tsx";
 import { useUi, type Ui } from "./ui-context.tsx";
 
@@ -226,16 +226,6 @@ function PinnedBarRow({ chat }: { chat: Chat }) {
 				<span className="grow">{copy.info.pinnedBar}</span>
 				<Switch checked={false} label={copy.pinned.show} onChange={() => hiddenPins.set(chat.id, 0)} />
 			</div>
-		</div>
-	);
-}
-
-/** Telegram chats: whether their GIFs show, a choice for all of them on this device. */
-function GifSection({ chat }: { chat: Chat }) {
-	if (chat.externalApp !== "telegram") return null;
-	return (
-		<div className="info-sec">
-			<TelegramGifsRow />
 		</div>
 	);
 }
@@ -472,7 +462,6 @@ function GroupInfo({ chat, onShared }: { chat: Chat; onShared: (tab: SharedTab) 
 			)}
 			{!chat.left && <SharedRows chatId={chat.id} onShared={onShared} />}
 			{!chat.left && <PinnedBarRow chat={chat} />}
-			{!chat.left && <GifSection chat={chat} />}
 			{!chat.left && <AiSection chat={chat} />}
 			{chat.externalApp !== undefined && !chat.left && (
 				<Suspense fallback={null}>
@@ -619,7 +608,11 @@ function UserInfo({ chat, peer, onShared }: { chat: Chat; peer: User | undefined
 				</Suspense>
 			)}
 			<PinnedBarRow chat={chat} />
-			<GifSection chat={chat} />
+			{chat.externalApp === "telegram" && (
+				<div className="info-sec">
+					<SenderGifsRow userId={chat.peerUserId} />
+				</div>
+			)}
 			<AiSection chat={chat} />
 			<div className="info-sec">
 				<button type="button" className="row link-row danger" onClick={toggleBlock}>
@@ -698,7 +691,6 @@ function TopicInfo({ chat, topic, groupTitle }: { chat: Chat; topic: Topic; grou
 					</span>
 				</div>
 			</div>
-			{!chat.left && <GifSection chat={chat} />}
 			{!chat.left && <AiSection chat={chat} groupTitle={groupTitle} />}
 		</aside>
 	);

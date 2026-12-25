@@ -18,6 +18,7 @@ import type { Chat, StoredMessage } from "@achoo254/chat-core";
 import { Icon, type IconName } from "../../components/screen-icons.tsx";
 import { Glyph, type GlyphName } from "./glyphs.tsx";
 import { useScreensCopy } from "../copy/use-screens-copy.ts";
+import { gifsHiddenFrom, setGifsHiddenFrom } from "../data/device-settings.ts";
 import { dialogTitle, isSavedChat, quoteText } from "../data/format.ts";
 import { pinnedLists } from "../data/pinned.ts";
 import { Permission, type Limits } from "../data/remote.ts";
@@ -25,6 +26,7 @@ import { useItem, useServices, useUser } from "../data/services.tsx";
 import { quickReactions, reactionTaken } from "./bridge-reactions.ts";
 import { isReactionRefused } from "./reaction-refused.ts";
 import { EmojiPicker } from "./emoji-picker.tsx";
+import { isGif, isGifImage } from "../media/box.ts";
 import { MessageBubble, PendingBubble } from "./message-item.tsx";
 import { copyText } from "./parts.tsx";
 import { albumSeqs, startSelection } from "./selection-actions.ts";
@@ -359,6 +361,15 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readO
 							failure,
 						);
 				},
+			});
+		}
+		// Hiding the GIFs of one person in Telegram chats: offered on a GIF, and undone from any message of theirs.
+		const gifsHidden = gifsHiddenFrom(store.selfId, message.fromId);
+		if (!mine && chat?.externalApp === "telegram" && (gifsHidden || (media !== undefined && (isGif(media) || isGifImage(media))))) {
+			entries.push({
+				label: gifsHidden ? copy.menu.showGifs(sender) : copy.menu.hideGifs(sender),
+				icon: gifsHidden ? "eye" : "eye-off",
+				run: () => setGifsHiddenFrom(store.selfId, message.fromId, !gifsHidden),
 			});
 		}
 		if (canEdit(message, store.selfId, limits)) {

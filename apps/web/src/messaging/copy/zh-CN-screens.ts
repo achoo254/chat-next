@@ -740,6 +740,8 @@ export const zhCNScreens: ScreensCopy = {
 		copySelected: "复制所选文字",
 		copy: "复制",
 		copiedText: "文字已复制",
+		hideGifs: (name: string) => `隐藏 ${name} 的 GIF`,
+		showGifs: (name: string) => `重新显示 ${name} 的 GIF`,
 		download: "下载",
 		downloading: "正在下载",
 		mediaGone: "此媒体已不可用",
@@ -934,7 +936,7 @@ export const zhCNScreens: ScreensCopy = {
 		added: (n: number) => `已添加 ${n} 人`,
 		pinnedBar: "置顶栏",
 		telegramGifs: "显示 GIF 动图",
-		telegramGifsHint: "适用于此设备上的所有 Telegram 聊天",
+		telegramGifsHint: "此人在所有 Telegram 聊天中发送的 GIF，仅限此设备",
 	},
 	pinned: {
 		label: "置顶消息",
