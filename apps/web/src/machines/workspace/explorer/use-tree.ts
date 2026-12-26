@@ -25,6 +25,10 @@ export interface Tree {
 	readonly loadMore: (dir: string) => void;
 	/** Reads every open folder again. */
 	readonly refresh: () => void;
+	/** Reads a folder again if it was read before (this device changed what it holds). */
+	readonly reload: (dir: string) => void;
+	/** An entry has another name or is gone: what was read below it no longer counts. */
+	readonly forget: (path: string) => void;
 	readonly onChange: (change: WsChanged) => void;
 }
 
@@ -90,6 +94,18 @@ export function useTree(link: WsLink, workspaceId: string, online: boolean, opti
 	const refresh = useCallback(() => {
 		for (const dir of loadedOpenDirs(dirsRef.current, expandedRef.current)) load(dir, false);
 	}, [load]);
+	const reload = useCallback(
+		(dir: string) => {
+			if (dirsRef.current.has(dir)) load(dir, false);
+		},
+		[load],
+	);
+	const forget = useCallback((path: string) => {
+		const keep = (dir: string) => dir !== path && !dir.startsWith(`${path}/`);
+		for (const [dir, n] of serial.current) if (!keep(dir)) serial.current.set(dir, n + 1);
+		setDirs((d) => new Map([...d].filter(([dir]) => keep(dir))));
+		setExpanded((e) => new Set([...e].filter(keep)));
+	}, []);
 	const onChange = useCallback(
 		(change: WsChanged) => {
 			const open = loadedOpenDirs(dirsRef.current, expandedRef.current);
@@ -103,5 +119,5 @@ export function useTree(link: WsLink, workspaceId: string, online: boolean, opti
 		},
 		[load],
 	);
-	return { dirs, expanded, expand, collapse, collapseAll, loadMore, refresh, onChange };
+	return { dirs, expanded, expand, collapse, collapseAll, loadMore, refresh, reload, forget, onChange };
 }

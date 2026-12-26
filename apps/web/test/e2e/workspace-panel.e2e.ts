@@ -6,10 +6,12 @@
 // to Source Control, a file is staged and the staged files committed with
 // the keyboard; dragging the edge widens the panel and the width and open
 // state come back after a reload; on a phone the panel is a full-height
-// sheet. Starts its own Vite dev server of the harness, so it needs no backend:
+// sheet; a file is made, written and saved with the keyboard, taken down, and
+// one is sent up through the file picker. Starts its own Vite dev server of the harness, so it needs no backend:
 //
 //   node --test test/e2e/workspace-panel.e2e.ts
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
@@ -81,7 +83,7 @@ test("open with the keyboard, browse, preview, stage and commit; the width and o
 
 	// Drag the panel's edge 120 px to the left: it widens, and the width is kept.
 	const before = (await panel.boundingBox())?.width ?? 0;
-	const handle = page.getByRole("separator");
+	const handle = page.getByRole("separator", { name: "Kéo để đổi độ rộng bảng" });
 	const h = await handle.boundingBox();
 	assert.ok(h !== null);
 	await page.mouse.move(h.x + h.width / 2, h.y + 200);
@@ -99,6 +101,36 @@ test("open with the keyboard, browse, preview, stage and commit; the width and o
 	await toggle.click();
 	await panel.waitFor({ state: "detached" });
 	await until(page, "watching off", () => !(window as unknown as { __fakeWorkspace: Fake }).__fakeWorkspace.watching);
+	assert.deepEqual(errors, []);
+	await context.close();
+});
+
+test("make a file, write and save it, take it down, send one up", async () => {
+	const context = await browser.newContext({ locale: "vi-VN", viewport: { width: 1333, height: 800 } });
+	const page = await context.newPage();
+	const errors: string[] = [];
+	page.on("pageerror", (err) => errors.push(String(err)));
+	await page.goto(`http://localhost:${PORT}/?at=machine-chat`);
+	await page.locator("[data-id=session-panel-toggle]").waitFor({ timeout: 30_000 });
+	await page.keyboard.press("Alt+Shift+KeyE");
+	const tree = page.getByRole("tree");
+	await tree.getByRole("treeitem", { name: /^docs/ }).click({ button: "right" });
+	await page.getByRole("menuitem", { name: "Tệp mới" }).click();
+	await page.getByRole("dialog").getByRole("textbox").fill("todo.txt");
+	await page.keyboard.press("Enter");
+	const box = page.locator("[data-id=workspace-editor]");
+	await box.fill("xin chào");
+	const mac = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.userAgent));
+	await box.press(mac ? "Meta+s" : "Control+s");
+	await until(page, "the text on the machine", () => (window as unknown as { __fakeWorkspace: { files: Map<string, { text?: string }> } }).__fakeWorkspace.files.get("docs/todo.txt")?.text === "xin chào");
+	await page.getByRole("button", { name: "Xong" }).click();
+
+	const [download] = await Promise.all([page.waitForEvent("download"), page.locator("[data-id=workspace-download]").click()]);
+	assert.equal(download.suggestedFilename(), "todo.txt");
+	assert.equal(await readFile(await download.path(), "utf8"), "xin chào");
+
+	await page.locator("[data-id=workspace-upload-input]").setInputFiles({ name: "len.txt", mimeType: "text/plain", buffer: Buffer.from("từ thiết bị") });
+	await tree.getByRole("treeitem", { name: /^len\.txt/ }).waitFor();
 	assert.deepEqual(errors, []);
 	await context.close();
 });

@@ -100,6 +100,7 @@ describe("Source Control", () => {
 				online
 				ai="Claude Code"
 				writer={undefined}
+				writable={false}
 				prefs={prefs}
 				onPrefs={(change) => setPrefs((x) => ({ ...x, ...change }))}
 				onTerminal={undefined}

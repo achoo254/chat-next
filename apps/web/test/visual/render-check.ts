@@ -112,6 +112,11 @@ export const PAGES: Readonly<Record<string, string>> = {
 	"machine-workspace-branch-menu": "?at=machine-chat&open=workspace-branch-menu",
 	"machine-workspace-diff": "?at=machine-chat&open=workspace-diff",
 	"machine-workspace-confirm": "?at=machine-chat&open=workspace-confirm",
+	// Changing files: an entry's actions, an edit refused because the file changed, deleting, an upload whose name is taken.
+	"machine-workspace-entry-menu": "?at=machine-chat&open=workspace-entry-menu",
+	"machine-workspace-edit": "?at=machine-chat&open=workspace-edit",
+	"machine-workspace-delete": "?at=machine-chat&open=workspace-delete",
+	"machine-workspace-upload": "?at=machine-chat&open=workspace-upload",
 	"machine-mention": "?at=machine-chat&open=mention",
 	"machine-slash": "?at=machine-chat&open=slash",
 	// Attachments: the drop zone while files are dragged, the tray with an image and a document, an upload in progress.

@@ -3,13 +3,23 @@
 // pointing outside the workspace), a "load more" row after a long folder.
 // A single row takes Tab (roving tabindex); the keys of tree-model.ts move
 // and open; a click on a folder opens or closes it, on a file previews it.
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+// Where files can be changed, a row also has its actions: a button, a right
+// click or the menu key, F2 to rename and Delete to delete.
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { MachineIcon } from "../../machine-icons.tsx";
 import { gitMark } from "../git-marks.ts";
 import { PanelIcon } from "../panel-icons.tsx";
 import { usePanelCopy } from "../use-panel-copy.ts";
+import type { MenuPlace } from "./entry-menu.tsx";
 import { EntryIcon } from "./file-icon.tsx";
 import { treeKey, type Row } from "./tree-model.ts";
+import type { EntryRow } from "./use-entry-actions.tsx";
+
+export interface RowActions {
+	readonly menu: (row: EntryRow, place: MenuPlace) => void;
+	readonly rename: (row: EntryRow) => void;
+	readonly remove: (row: EntryRow) => void;
+}
 
 interface TreeViewProps {
 	rows: readonly Row[];
@@ -17,6 +27,14 @@ interface TreeViewProps {
 	/** The file the preview shows; null when none. */
 	selected: string | null;
 	label: string;
+	/** Files with unsaved edits here. */
+	unsaved: ReadonlySet<string>;
+	/** The folder files dragged over the tree would go to; null when none are. */
+	dropDir: string | null;
+	/** What can be done to an entry; undefined on a machine that takes no changes. */
+	actions: RowActions | undefined;
+	/** The row the keyboard or a click is on. */
+	onFocusRow: (row: Row) => void;
 	onExpand: (path: string) => void;
 	onCollapse: (path: string) => void;
 	onOpen: (path: string) => void;
@@ -25,7 +43,7 @@ interface TreeViewProps {
 	errorText: (err: unknown) => string;
 }
 
-export function TreeView({ rows, expanded, selected, label, onExpand, onCollapse, onOpen, onMore, onRetry, errorText }: TreeViewProps) {
+export function TreeView({ rows, expanded, selected, label, unsaved, dropDir, actions, onFocusRow, onExpand, onCollapse, onOpen, onMore, onRetry, errorText }: TreeViewProps) {
 	const p = usePanelCopy();
 	const [focus, setFocus] = useState(0);
 	const tree = useRef<HTMLDivElement>(null);
@@ -36,13 +54,38 @@ export function TreeView({ rows, expanded, selected, label, onExpand, onCollapse
 		if (root === null || !root.contains(document.activeElement)) return;
 		root.querySelector<HTMLElement>(`[data-row="${at}"]`)?.focus();
 	}, [at]);
-	const act = (index: number, key: string, event: KeyboardEvent) => {
+	const moveTo = (index: number) => {
+		setFocus(index);
+		const row = rows[index];
+		if (row !== undefined) onFocusRow(row);
+	};
+	/** The row's own actions by key; true when it had one. */
+	const rowKey = (row: Row | undefined, event: KeyboardEvent<HTMLElement>): boolean => {
+		if (actions === undefined || row?.kind !== "entry") return false;
+		if (event.key === "F2") actions.rename(row);
+		else if (event.key === "Delete" || (event.key === "Backspace" && event.metaKey)) actions.remove(row);
+		else if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+			const box = event.currentTarget.getBoundingClientRect();
+			actions.menu(row, { x: box.left + box.width / 3, y: box.bottom, opener: event.currentTarget });
+		} else return false;
+		return true;
+	};
+	const contextMenu = (row: Row, index: number, event: MouseEvent<HTMLElement>) => {
+		if (actions === undefined || row.kind !== "entry") return;
+		event.preventDefault();
+		moveTo(index);
+		actions.menu(row, { x: event.clientX, y: event.clientY, opener: event.currentTarget });
+	};
+	const act = (index: number, key: string, event: KeyboardEvent<HTMLElement>) => {
+		// The row's button has its own keys.
+		if (event.target !== event.currentTarget) return;
+		if (rowKey(rows[index], event)) return event.preventDefault();
 		const action = treeKey(rows, index, key, expanded);
 		if (action === null) return;
 		event.preventDefault();
 		switch (action.kind) {
 			case "focus":
-				return setFocus(action.index);
+				return moveTo(action.index);
 			case "expand":
 				return onExpand(action.path);
 			case "collapse":
@@ -54,7 +97,7 @@ export function TreeView({ rows, expanded, selected, label, onExpand, onCollapse
 		}
 	};
 	const click = (row: Row, index: number) => {
-		setFocus(index);
+		moveTo(index);
 		if (row.kind === "more") return onMore(row.parent);
 		if (row.kind === "error") return onRetry(row.parent);
 		if (row.kind !== "entry") return;
@@ -69,15 +112,16 @@ export function TreeView({ rows, expanded, selected, label, onExpand, onCollapse
 				const common = {
 					"data-row": index,
 					tabIndex: index === at ? 0 : -1,
-					onKeyDown: (event: KeyboardEvent) => act(index, event.key, event),
+					onKeyDown: (event: KeyboardEvent<HTMLElement>) => act(index, event.key, event),
 					onClick: () => click(row, index),
+					onContextMenu: (event: MouseEvent<HTMLElement>) => contextMenu(row, index, event),
 					style: indent,
 				};
 				if (row.kind === "entry") {
 					const { entry } = row;
 					const mark = gitMark(entry.git, p.explorer.git);
 					const open = entry.dir && expanded.has(row.path);
-					const cls = ["ws-row", entry.ignored ? "ignored" : "", selected === row.path ? "selected" : "", mark === null ? "" : `ws-git-${mark.tone}`].filter(Boolean).join(" ");
+					const cls = ["ws-row", entry.ignored ? "ignored" : "", selected === row.path ? "selected" : "", dropDir !== null && dropDir === row.path ? "drop" : "", mark === null ? "" : `ws-git-${mark.tone}`].filter(Boolean).join(" ");
 					return (
 						<div key={row.path} role="treeitem" aria-level={row.depth + 1} aria-expanded={entry.dir ? open : undefined} aria-selected={selected === row.path} className={cls} title={row.path} {...common}>
 							<span className="ws-chev" aria-hidden="true">
@@ -90,6 +134,29 @@ export function TreeView({ rows, expanded, selected, label, onExpand, onCollapse
 									<PanelIcon name="link" small />
 									<span className="sr-only">{entry.outside ? p.explorer.outside : p.explorer.symlink}</span>
 								</span>
+							)}
+							{unsaved.has(row.path) && (
+								<span className="ws-unsaved" title={p.files.unsaved}>
+									<span className="sr-only">{p.files.unsaved}</span>
+								</span>
+							)}
+							{actions !== undefined && (
+								<button
+									type="button"
+									className="ws-row-more"
+									tabIndex={-1}
+									aria-label={p.files.actions(entry.name)}
+									title={p.files.actions(entry.name)}
+									aria-haspopup="menu"
+									onClick={(event) => {
+										event.stopPropagation();
+										moveTo(index);
+										const box = event.currentTarget.getBoundingClientRect();
+										actions.menu(row, { x: box.right - 200, y: box.bottom + 2, opener: event.currentTarget.closest<HTMLElement>("[data-row]") });
+									}}
+								>
+									<PanelIcon name="more" small />
+								</button>
 							)}
 							{entry.ignored && <span className="sr-only">{p.explorer.ignored}</span>}
 							{mark !== null && (

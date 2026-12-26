@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { MachineIcon } from "../../machine-icons.tsx";
 import { usePopover } from "../../use-popover.ts";
 import { PanelIcon } from "../panel-icons.tsx";
+import { MAC } from "../mac.ts";
 import { usePanelCopy } from "../use-panel-copy.ts";
 import type { ScmOp } from "./use-scm.ts";
 
@@ -32,7 +33,6 @@ export function isCommitKey(event: Pick<KeyboardEvent, "key" | "metaKey" | "ctrl
 	return event.key === "Enter" && !event.altKey && !event.shiftKey && (mac ? event.metaKey : event.ctrlKey);
 }
 
-const MAC = typeof navigator !== "undefined" && /Macintosh|Mac OS X|iPhone|iPad/.test(navigator.userAgent);
 
 export function CommitBox({ staged, unstaged, discardable, busy, online, onCommit, onStageAll, onUnstageAll, onDiscardAll, ai, onWriteMessage, errorText }: CommitBoxProps) {
 	const p = usePanelCopy();

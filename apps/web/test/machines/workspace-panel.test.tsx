@@ -58,7 +58,7 @@ beforeEach(async () => {
 
 afterEach(() => link.stop());
 
-function Panel({ initial, online = true, onTerminal, writer }: { initial: PanelPrefs; online?: boolean; onTerminal?: () => void; writer?: string }) {
+function Panel({ initial, online = true, writable = true, onTerminal, writer }: { initial: PanelPrefs; online?: boolean; writable?: boolean; onTerminal?: () => void; writer?: string }) {
 	const [prefs, setPrefs] = useState(initial);
 	return (
 		<WorkspacePanel
@@ -67,6 +67,7 @@ function Panel({ initial, online = true, onTerminal, writer }: { initial: PanelP
 			online={online}
 			ai="Claude Code"
 			writer={writer}
+			writable={writable}
 			prefs={prefs}
 			onPrefs={(change) => setPrefs((x) => ({ ...x, ...change }))}
 			onTerminal={onTerminal}
@@ -76,7 +77,7 @@ function Panel({ initial, online = true, onTerminal, writer }: { initial: PanelP
 
 /** The diff card's copy button tells through the app's toasts. */
 const services = { toasts: { show: () => undefined } } as unknown as Services;
-const open = (tab: PanelPrefs["tab"], extra: { online?: boolean; onTerminal?: () => void; writer?: string } = {}) =>
+const open = (tab: PanelPrefs["tab"], extra: { online?: boolean; writable?: boolean; onTerminal?: () => void; writer?: string } = {}) =>
 	render(
 		<I18nProvider>
 			<ServicesContext value={services}>

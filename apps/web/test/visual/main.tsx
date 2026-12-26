@@ -876,6 +876,44 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
 		await clickRow("README.md");
 		await find(() => document.querySelector(".ws-viewer .mx-agent"));
 	},
+	// An entry's actions, from a right click (a sheet at the bottom on a phone).
+	"workspace-entry-menu": async () => {
+		await openWorkspacePanel();
+		const row = await find(() => rowNamed("docs"));
+		const box = row.getBoundingClientRect();
+		row.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: box.left + 60, clientY: box.bottom }));
+		await find(() => document.querySelector(".ws-entry-menu"));
+	},
+	// A file being edited with a save refused (it changed on the machine): both ways out, the row marked unsaved.
+	"workspace-edit": async () => {
+		await openWorkspacePanel();
+		await clickRow("package.json");
+		(await find(() => document.querySelector<HTMLElement>("[data-id=workspace-edit]"))).click();
+		const box = await find(() => document.querySelector<HTMLTextAreaElement>("[data-id=workspace-editor]"));
+		Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(box, box.value.replace("demo-app", "demo-app-2"));
+		box.dispatchEvent(new Event("input", { bubbles: true }));
+		(window as unknown as { __fakeWorkspace: { files: Map<string, { text: string }> } }).__fakeWorkspace.files.set("package.json", { text: "{}\n" });
+		(await find(() => document.querySelector<HTMLElement>("[data-id=workspace-save]:not(:disabled)"))).click();
+		await find(() => document.querySelector("[data-id=workspace-conflict]"));
+	},
+	// Deleting asks first and says where the file goes.
+	"workspace-delete": async () => {
+		await openWorkspacePanel();
+		const row = await find(() => rowNamed("README.md"));
+		row.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
+		await find(() => document.querySelector("[data-id=workspace-delete]"));
+	},
+	// An upload whose name is taken waits for the user's choice; another is refused as too large.
+	"workspace-upload": async () => {
+		await openWorkspacePanel();
+		const input = await find(() => document.querySelector<HTMLInputElement>("[data-id=workspace-upload-input]"));
+		const data = new DataTransfer();
+		data.items.add(new File(["new"], "README.md"));
+		data.items.add(new File([new Uint8Array(101 * 1024 * 1024)], "a-rather-long-name-of-a-video-recording-2026-12-26.mov"));
+		input.files = data.files;
+		input.dispatchEvent(new Event("change", { bubbles: true }));
+		await find(() => document.querySelector(".ws-transfer.taken"));
+	},
 	// Source Control: branch with upstream, Create PR, the commit box, CHANGES by folder, committed on branch, commits.
 	"workspace-scm": async () => {
 		await openWorkspacePanel();

@@ -20,6 +20,7 @@ import { AccountStatus, Decision, GitFileState, ItemSchema, LoginState, ProjectC
 import { brand } from "../../src/brand.ts";
 import { AgentWorkspaceKind } from "../../src/machines/agent-projects-client.ts";
 import { deviceKeyStore } from "../../src/machines/link/device-keys.ts";
+import { generateKeyPair, importKeyPair, type KeyPair } from "@achoo254/chat-remote-protocol";
 import { defaultAnswer, FakeMachine, type Body as FrameBody } from "../machines/fake-machine.ts";
 import { FakeTerminalHost } from "../machines/fake-terminal.ts";
 import { FakeAdvisor } from "./fake-advisor.ts";
@@ -263,10 +264,20 @@ function gitFiles() {
 	];
 }
 
+/** The machine's keys, the same after a reload of the tab: the app refuses a machine whose key changed. */
+async function machineKeys(): Promise<KeyPair> {
+	const kept = window.sessionStorage.getItem("demo:machine-key");
+	if (kept !== null) return importKeyPair(Uint8Array.from(JSON.parse(kept) as number[]));
+	const keys = await generateKeyPair(true);
+	const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", keys.privateKey));
+	window.sessionStorage.setItem("demo:machine-key", JSON.stringify([...pkcs8]));
+	return keys;
+}
+
 /** Adds the machine (with its key) to `machines`, trusts this browser's key on it and answers its link; resolves with its ref. */
 export async function installRemoteMachineDemo(machines: FakeMachines): Promise<string> {
 	const now = Date.now();
-	const machine = await FakeMachine.create();
+	const machine = await FakeMachine.create(await machineKeys());
 	const keys = deviceKeyStore();
 	const device = await keys.device();
 	machine.trusted = [device.publicKey];
@@ -408,7 +419,7 @@ export async function installRemoteMachineDemo(machines: FakeMachines): Promise<
 						value: {
 							name: "DIEUVY-LAPTOP",
 							os: "win32",
-							agentVersion: "2.0.11",
+							agentVersion: "3.109.0",
 							gitChanges: true,
 							browser: { available: true, running: true, clearable: true },
 							advisor: { available: true, keySet: true, keyFingerprint: "a1b2c3", setByDevice: "Chrome · Windows", setAt: BigInt(now - 86_400_000) },

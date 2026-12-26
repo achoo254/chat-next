@@ -1,6 +1,6 @@
 // What to tell the user about a refused workspace request: as the AI Agent
 // screens word every reason (machine-errors.ts, the panel's git and secret
-// file reasons included), but for the two the panel words for a workspace.
+// file reasons included), but for the ones the panel words for a workspace.
 import { ErrorReason } from "@achoo254/chat-proto/remote/remote";
 import type { MachinesCopy } from "../copy-vi.ts";
 import { RemoteError } from "../link/machine-link.ts";
@@ -9,7 +9,8 @@ import type { PanelCopy } from "./panel-copy-vi.ts";
 
 /**
  * The panel's own sentence where the shared one fits the session view, not a
- * workspace: an outside path, and an older machine (it needs tunelo 2.7.0).
+ * workspace: an outside path, an older machine (it needs tunelo 2.7.0), and
+ * the refusals of a change to a file.
  */
 function panelReason(p: PanelCopy["errors"], err: RemoteError): string | undefined {
 	switch (err.reason) {
@@ -17,6 +18,14 @@ function panelReason(p: PanelCopy["errors"], err: RemoteError): string | undefin
 			return p.pathOutside;
 		case ErrorReason.UNSUPPORTED_REQUEST:
 			return p.needsUpdate;
+		case ErrorReason.NAME_INVALID:
+			return p.nameInvalid;
+		case ErrorReason.SECRET_FILE:
+			return p.secretFile;
+		case ErrorReason.ATTACHMENT_TOO_LARGE:
+			return p.fileTooLarge(err.subject);
+		case ErrorReason.ATTACHMENT_NOT_FOUND:
+			return p.uploadLost;
 		default:
 			return undefined;
 	}

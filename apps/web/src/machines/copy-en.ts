@@ -817,6 +817,8 @@ export const enMachines: MachinesCopy = {
 			terminalSessionLimit: "The machine already runs 20 terminal sessions. Close some and try again.",
 			terminalSessionNotFound: "This terminal session is no longer on the machine.",
 			secretFile: "This is a secret file (dotenv, a key, credentials), so it cannot be viewed from another device.",
+			fileChanged: "The file changed on the machine since it was read. Open it again and retry.",
+			fileExists: (name) => `“${name}” is in this folder already. Choose another name.`,
 			gitUnsafeConfig: (key) => `The repository's own config names a program git would run (${key}). Run this command in a terminal instead.`,
 			gitNeedsCredentials: "The machine has no git sign-in for this remote. Push from a terminal once to store the credentials.",
 			gitFailed: (line) => (line === "" ? "git failed." : `git failed: ${line}`),

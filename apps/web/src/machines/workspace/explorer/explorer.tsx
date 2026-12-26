@@ -1,16 +1,23 @@
-// The Explorer tab (read-only): the workspace's name with collapse all,
-// refresh and a menu (hidden files, git-ignored files), "Names | Contents",
+// The Explorer tab: the workspace's name with a new file, a new folder and
+// uploading (into the folder the keyboard or the last click is in), collapse
+// all, refresh and a menu (hidden files, git-ignored files), "Names | Contents",
 // the "Find files" box, then the tree or what the search found. Secret files
-// never show: the machine leaves them out even with hidden files on.
-import { useEffect, useState } from "react";
+// never show: the machine leaves them out even with hidden files on. Files
+// dropped on the tree go to the folder under the pointer.
+import { useCallback, useEffect, useState, useSyncExternalStore, type DragEvent } from "react";
 import type { WsChanged } from "@achoo254/chat-proto/remote/remote";
 import { usePopover } from "../../use-popover.ts";
+import { draftsOf, isDirty } from "../drafts.ts";
 import { PanelIcon, type PanelIconName } from "../panel-icons.tsx";
+import { TransferList } from "../transfer-list.tsx";
+import { transfersOf } from "../transfers.ts";
 import { usePanelCopy } from "../use-panel-copy.ts";
 import type { WsLink } from "../ws-client.ts";
+import { EntryMenu, type MenuPlace } from "./entry-menu.tsx";
 import { FindResults } from "./find-results.tsx";
 import { TreeView } from "./tree-view.tsx";
 import { visibleRows } from "./tree-model.ts";
+import { useEntryActions, type EntryRow } from "./use-entry-actions.tsx";
 import { useFind, type ContentOptions, type FindMode } from "./use-find.ts";
 import { useTree } from "./use-tree.ts";
 
@@ -22,13 +29,17 @@ interface ExplorerProps {
 	/** The machine looks at git every 10 s instead of watching files (WsChanged.polling). */
 	polling: boolean;
 	selected: string | null;
-	onOpen: (path: string, line?: number) => void;
+	/** The machine takes changes to files (tunelo 3.109.0+). */
+	writable: boolean;
+	onOpen: (path: string, how?: { line?: number; edit?: boolean }) => void;
+	/** An entry has another path, or none any more. */
+	onMoved: (from: string, to: string | null) => void;
 	/** Registers the tree's handler of WsChanged; returns the unregister. */
 	subscribe: (listener: (change: WsChanged) => void) => () => void;
 	errorText: (err: unknown) => string;
 }
 
-export function Explorer({ link, workspaceId, name, online, polling, selected, onOpen, subscribe, errorText }: ExplorerProps) {
+export function Explorer({ link, workspaceId, name, online, polling, selected, writable, onOpen, onMoved, subscribe, errorText }: ExplorerProps) {
 	const p = usePanelCopy();
 	const e = p.explorer;
 	const [showHidden, setShowHidden] = useState(false);
@@ -42,6 +53,55 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, o
 	const { open: menuOpen, setOpen: setMenuOpen, ref: menuRef } = usePopover();
 	const rows = visibleRows(tree.dirs, tree.expanded);
 	const searching = query.trim() !== "";
+	/** The folder the header's buttons work in: the focused row's. */
+	const [place, setPlace] = useState("");
+	const [menu, setMenu] = useState<{ row: EntryRow; place: MenuPlace } | null>(null);
+	const closeMenu = useCallback(() => setMenu(null), []);
+	const [dropDir, setDropDir] = useState<string | null>(null);
+	const [skippedFolders, setSkippedFolders] = useState(false);
+	const { subscribe: subscribeDrafts, get: getDrafts } = draftsOf(link, workspaceId).all;
+	const drafts = useSyncExternalStore(subscribeDrafts, getDrafts);
+	const unsaved = new Set([...drafts].filter(([, draft]) => isDirty(draft)).map(([path]) => path));
+	const actions = useEntryActions({
+		link,
+		workspaceId,
+		name,
+		tree,
+		onOpen,
+		onMoved: (from, to) => {
+			setPlace("");
+			onMoved(from, to);
+		},
+		onHiddenMade: () => setShowHidden(true),
+		errorText,
+	});
+	const canWrite = writable && online;
+	const act = (icon: PanelIconName, label: string, run: () => void) => {
+		const full = place === "" ? label : p.files.inFolder(label, place);
+		return (
+			<button type="button" className="icon-btn ws-act" aria-label={full} title={full} disabled={!online} onClick={run}>
+				<PanelIcon name={icon} small />
+			</button>
+		);
+	};
+	/** The folder under the pointer: the row's own, or the one that holds it. */
+	const folderAt = (target: EventTarget): string => {
+		const at = target instanceof Element ? target.closest<HTMLElement>("[data-row]")?.dataset.row : undefined;
+		const row = at === undefined ? undefined : rows[Number(at)];
+		if (row === undefined) return "";
+		return row.kind === "entry" && row.entry.dir && !row.entry.outside ? row.path : row.parent;
+	};
+	const dragging = (event: DragEvent) => canWrite && event.dataTransfer.types.includes("Files");
+	const drop = (event: DragEvent) => {
+		if (!dragging(event)) return;
+		event.preventDefault();
+		event.stopPropagation();
+		setDropDir(null);
+		const items = [...event.dataTransfer.items].filter((item) => item.kind === "file");
+		const files = items.filter((item) => item.webkitGetAsEntry?.()?.isDirectory !== true).flatMap((item) => item.getAsFile() ?? []);
+		setSkippedFolders(files.length < items.length);
+		actions.upload(folderAt(event.target), files);
+	};
 	const flag = (key: keyof ContentOptions, icon: PanelIconName, label: string) => (
 		<button type="button" className="ws-flag" aria-pressed={options[key]} aria-label={label} title={label} onClick={() => setOptions((o) => ({ ...o, [key]: !o[key] }))}>
 			<PanelIcon name={icon} small />
@@ -53,6 +113,13 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, o
 				<h2 className="ws-view-title" title={name}>
 					{name}
 				</h2>
+				{writable && (
+					<>
+						{act("file-plus", p.files.newFile, () => actions.create(place, false))}
+						{act("folder-plus", p.files.newFolder, () => actions.create(place, true))}
+						{act("upload", p.files.upload, () => actions.pickFiles(place))}
+					</>
+				)}
 				<button type="button" className="icon-btn ws-act" aria-label={e.collapseAll} title={e.collapseAll} onClick={tree.collapseAll}>
 					<PanelIcon name="collapse" small />
 				</button>
@@ -74,6 +141,7 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, o
 								{e.hideIgnored}
 							</button>
 							<p className="mx-menu-note">{e.showHiddenNote}</p>
+							{!writable && <p className="mx-menu-note">{p.files.needsUpdate}</p>}
 						</div>
 					)}
 				</div>
@@ -113,14 +181,27 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, o
 					)}
 				</div>
 			</div>
-			<div className="ws-scroll">
+			<div
+				className={dropDir === "" ? "ws-scroll drop" : "ws-scroll"}
+				onDragOver={(event) => {
+					if (!dragging(event)) return;
+					event.preventDefault();
+					event.stopPropagation();
+					event.dataTransfer.dropEffect = "copy";
+					setDropDir(folderAt(event.target));
+				}}
+				onDragLeave={(event) => {
+					if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setDropDir(null);
+				}}
+				onDrop={drop}
+			>
 				{searching ? (
 					<FindResults
 						result={found}
 						mark={mode === "contents" && !options.regex ? query.trim() : ""}
 						caseSensitive={options.caseSensitive}
 						selected={selected}
-						onOpen={onOpen}
+						onOpen={(path, line) => onOpen(path, line === undefined ? {} : { line })}
 						errorText={errorText}
 					/>
 				) : (
@@ -129,6 +210,10 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, o
 						expanded={tree.expanded}
 						selected={selected}
 						label={e.tree}
+						unsaved={unsaved}
+						dropDir={dropDir}
+						actions={canWrite ? { menu: (row, at) => setMenu({ row, place: at }), rename: actions.rename, remove: actions.remove } : undefined}
+						onFocusRow={(row) => setPlace(row.kind === "entry" && row.entry.dir && !row.entry.outside ? row.path : row.parent)}
 						onExpand={tree.expand}
 						onCollapse={tree.collapse}
 						onOpen={(path) => onOpen(path)}
@@ -138,6 +223,19 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, o
 					/>
 				)}
 			</div>
+			{dropDir !== null && (
+				<p className="ws-foot ws-drop-note" role="status">
+					{p.files.drop(dropDir === "" ? name : dropDir)}
+				</p>
+			)}
+			{skippedFolders && (
+				<p className="ws-foot note" role="alert">
+					{p.files.noFolders}
+				</p>
+			)}
+			<TransferList transfers={transfersOf(link, workspaceId)} errorText={errorText} />
+			{menu !== null && <EntryMenu name={menu.row.entry.name} place={menu.place} items={actions.menuOf(menu.row)} onClose={closeMenu} />}
+			{actions.element}
 			{polling && <p className="ws-foot note">{e.polling}</p>}
 		</section>
 	);

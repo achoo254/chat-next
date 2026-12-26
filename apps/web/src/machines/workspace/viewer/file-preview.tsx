@@ -4,53 +4,30 @@
 // show (binary, too large, a secret file). A line from a content search is
 // scrolled to and marked.
 import { useEffect, useRef, useState } from "react";
-import { WsFileKind, type WsFileReadResult } from "@achoo254/chat-proto/remote/remote";
+import { WsFileKind } from "@achoo254/chat-proto/remote/remote";
 import { AgentText } from "../../rich/agent-text.tsx";
 import { CodeText } from "../../rich/code-text.tsx";
 import { languageOfPath } from "../../rich/highlight.ts";
 import { isMarkdown } from "../explorer/file-icon.tsx";
 import { usePanelCopy } from "../use-panel-copy.ts";
-import { ask, type WsLink } from "../ws-client.ts";
 import { formatSize } from "./format.ts";
+import type { Loaded } from "./use-file.ts";
 
 /** Lines drawn at first; a longer file draws the rest on "show all". */
 const FIRST_LINES = 2000;
 
-const RASTER = /^image\/(png|jpeg|gif|webp|bmp|avif|x-icon|vnd\.microsoft\.icon)$/;
-
-/** What arrived for `path`; a picture comes with its object URL (revoked when the preview moves on). */
-type Loaded = { readonly path: string; readonly file: WsFileReadResult; readonly url: string } | { readonly path: string; readonly error: unknown };
-
 interface FilePreviewProps {
-	link: WsLink;
-	workspaceId: string;
+	/** What the machine sent; null while it is asked. */
+	loaded: Loaded | null;
 	path: string;
 	/** 1-based line to show; 0 for none. */
 	line: number;
 	errorText: (err: unknown) => string;
 }
 
-export function FilePreview({ link, workspaceId, path, line, errorText }: FilePreviewProps) {
+export function FilePreview({ loaded, path, line, errorText }: FilePreviewProps) {
 	const p = usePanelCopy();
-	const [loaded, setLoaded] = useState<Loaded | null>(null);
-	useEffect(() => {
-		let live = true;
-		let url = "";
-		ask(link, { case: "wsFileRead", value: { workspaceId, path } }, "wsFileReadResult").then(
-			(file) => {
-				if (!live) return;
-				// Only the raster kinds the machine sends; anything else (SVG comes as text) is not drawn from bytes.
-				if (file.kind === WsFileKind.IMAGE && RASTER.test(file.mime)) url = URL.createObjectURL(new Blob([new Uint8Array(file.data)], { type: file.mime }));
-				setLoaded({ path, file, url });
-			},
-			(error: unknown) => live && setLoaded({ path, error }),
-		);
-		return () => {
-			live = false;
-			if (url !== "") URL.revokeObjectURL(url);
-		};
-	}, [link, workspaceId, path]);
-	if (loaded === null || loaded.path !== path) {
+	if (loaded === null) {
 		return (
 			<p className="ws-msg" role="status" aria-busy="true">
 				{p.loading}

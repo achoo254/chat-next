@@ -81,6 +81,36 @@
 .ws-git-renamed .ws-mark, .ws-git-renamed .ws-name { color: var(--c-viz-blue-text); }
 .ws-git-conflicted .ws-mark, .ws-git-conflicted .ws-name { color: var(--c-error-text); font-weight: 600; }
 
+.ws-unsaved { flex: none; width: 8px; height: 8px; border-radius: var(--radius-full); background: var(--c-warning); }
+.ws-row-more { display: none; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-xs, 4px); background: none; color: var(--c-icon-muted); cursor: pointer; }
+.ws-row:hover .ws-row-more, .ws-row:focus-visible .ws-row-more { display: inline-grid; }
+.ws-row-more:hover { background: var(--c-hover); color: var(--c-text); }
+.ws-row.drop, .ws-scroll.drop { background: var(--c-selected); box-shadow: inset 0 0 0 1px var(--c-primary); }
+.ws-foot { margin: 0; }
+.ws-drop-note { font-size: 0.8125rem; color: var(--c-primary); }
+
+/* An entry's actions: at the pointer (the script keeps it inside the window); on a phone the sheet of machines.css. */
+.ws-entry-menu-name { margin: 0; padding: var(--space-1) var(--space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: var(--c-text-muted); }
+.ws-menu button.danger { color: var(--c-error-text); }
+@media (min-width: 761px) {
+	.ws-entry-menu { position: fixed; top: var(--ws-y, 0); left: var(--ws-x, 0); right: auto; width: 200px; z-index: 40; }
+}
+@media (max-width: 760px) {
+	.ws-entry-menu { width: auto; z-index: 40; }
+}
+
+/* Files on their way */
+.ws-transfers { flex: none; max-height: 40%; margin: 0; padding: var(--space-1) 0; overflow-y: auto; list-style: none; border-top: 1px solid var(--c-border-subtle); }
+.ws-transfer { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); font-size: 0.75rem; color: var(--c-text); }
+.ws-transfer > .icon { flex: none; color: var(--c-icon-muted); }
+.ws-transfer.done > .icon { color: var(--c-success-text); }
+.ws-transfer-text { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.ws-transfer-name { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 0.8125rem; }
+.ws-transfer progress { width: 100%; height: 4px; accent-color: var(--c-primary); }
+.ws-transfer .btn-sm { flex: none; }
+.ws-viewer > .ws-transfers { border-top: 0; border-bottom: 1px solid var(--c-border-subtle); }
+.ws-path { margin: 0; overflow-wrap: anywhere; font-size: 0.8125rem; color: var(--c-text-muted); }
+
 .ws-list { list-style: none; margin: 0; padding: 0; }
 .ws-hit { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 28px; padding: 2px var(--space-3); border: 0; background: none; color: var(--c-text); font: inherit; font-size: 0.8125rem; text-align: left; cursor: pointer; }
 .ws-hit:hover { background: var(--c-hover); }
@@ -180,12 +210,16 @@
 	.ws-row, .ws-hit, .ws-menu button, .ws-sec-head button { min-height: 44px; }
 	.ws-act, .ws-change-acts .ws-act, .ws-ai .icon-btn, .ws-tab { width: 44px; height: 44px; }
 	.ws-flag { width: 36px; height: 36px; }
+	.ws-row-more { display: inline-grid; width: 44px; height: 44px; margin-right: calc(-1 * var(--space-2)); }
+	.ws-viewer-head .btn-sm, .ws-viewer-head .icon-btn, .ws-conflict .btn-sm, .ws-transfer .btn-sm { min-width: 44px; min-height: 44px; }
+	/* Below 16px iOS zooms the page in when the box takes the focus. */
+	.ws-editor textarea { font-size: 1rem; }
 	.ws-branchbar .btn-sm, .ws-commit-actions .btn-sm, .ws-seg { min-height: 44px; height: auto; }
 }
 
 /* ---------- The drawer over the main area ---------- */
 .ws-viewer-wrap { position: absolute; top: 0; bottom: 0; left: 0; right: min(var(--ws-w, 340px), 60%); z-index: 6; display: flex; }
-.ws-viewer { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; background: var(--c-bg); border-right: 1px solid var(--c-border-subtle); box-shadow: var(--shadow-md); }
+.ws-viewer { container: ws-viewer / inline-size; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; background: var(--c-bg); border-right: 1px solid var(--c-border-subtle); box-shadow: var(--shadow-md); }
 .ws-viewer-head { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border-bottom: 1px solid var(--c-border-subtle); background: var(--c-surface); }
 .ws-viewer-head .title { display: grid; flex: 1; min-width: 0; }
 .ws-viewer-head .title strong, .ws-viewer-head .title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -204,10 +238,32 @@
 .ws-code-body .code { width: 100%; padding: 0 var(--space-3) 0 var(--space-2); }
 .ws-code-body tr.hit .code, .ws-code-body tr.hit .no { background: color-mix(in srgb, var(--c-warning) 22%, transparent); }
 .ws-code-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--c-border-subtle); font-size: 0.75rem; color: var(--c-text-muted); }
+.ws-viewer-head .btn-sm { flex: none; gap: 6px; white-space: nowrap; }
+.ws-viewer-head .btn-sm:disabled { opacity: 0.55; cursor: not-allowed; }
+.ws-viewer-tag { flex: none; }
+.ws-conflict { display: grid; gap: var(--space-2); padding: var(--space-3); border-bottom: 1px solid var(--c-border-subtle); background: color-mix(in srgb, var(--c-warning) 12%, var(--c-surface)); font-size: 0.8125rem; }
+.ws-conflict p { margin: 0; }
+.ws-conflict div { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ws-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ws-editor textarea { flex: 1; min-height: 0; width: 100%; padding: var(--space-3); border: 0; background: var(--c-bg); color: var(--c-text); font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.55; tab-size: 4; resize: none; overflow: auto; overscroll-behavior: contain; }
+.ws-editor textarea:focus { outline: none; }
+.ws-editor textarea:focus-visible { box-shadow: inset 0 0 0 1px var(--c-primary); }
 .ws-md { display: grid; align-content: start; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
 .ws-md > .ws-code { margin: 0 calc(-1 * var(--space-4)); }
 .ws-img { display: grid; place-items: center; flex: 1; padding: var(--space-4); background: repeating-conic-gradient(var(--c-surface-subtle) 0 25%, var(--c-surface) 0 50%) 0 0 / 16px 16px; }
 .ws-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* Beside the panel the drawer can be narrow on a wide screen: its buttons keep their icons, then the tag is only read out (the tree's dot still marks an unsaved file). */
+@container ws-viewer (max-width: 520px) {
+	.ws-viewer-head .hide-narrow { display: none; }
+}
+@container ws-viewer (max-width: 340px) {
+	.ws-viewer-tag { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* No room for both: the drawer covers the panel until it is closed. */
+@media (min-width: 761px) and (max-width: 900px) {
+	.ws-viewer-wrap { right: 0; }
+}
 
 /* ---------- Phones: a full-height sheet, the drawer over it ---------- */
 @media (max-width: 760px) {

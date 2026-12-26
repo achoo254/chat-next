@@ -31,6 +31,8 @@ export interface WorkspacePanelProps {
 	ai: string;
 	/** The session's AI (its id) when it writes commit messages (ProviderCapabilities.commit_message); undefined when it cannot. */
 	writer: string | undefined;
+	/** The machine takes changes to files (tunelo 3.109.0+). */
+	writable: boolean;
 	prefs: PanelPrefs;
 	onPrefs: (change: Partial<PanelPrefs>) => void;
 	/** Switches the session to its terminal; undefined when it has none or shows it already. */
@@ -39,7 +41,7 @@ export interface WorkspacePanelProps {
 
 const TABS: readonly PanelTab[] = ["explorer", "scm"];
 
-export default function WorkspacePanel({ link, workspace, online, ai, writer, prefs, onPrefs, onTerminal }: WorkspacePanelProps) {
+export default function WorkspacePanel({ link, workspace, online, ai, writer, writable, prefs, onPrefs, onTerminal }: WorkspacePanelProps) {
 	const p = usePanelCopy();
 	const t = useMachinesCopy();
 	const ws = workspace.id;
@@ -61,6 +63,14 @@ export default function WorkspacePanel({ link, workspace, online, ai, writer, pr
 	if (!visited.has(tab)) setVisited(new Set(visited).add(tab));
 	const close = () => onPrefs({ open: false });
 	const closeViewer = useCallback(() => setViewing(null), []);
+	const onMoved = useCallback((from: string, to: string | null) => {
+		setViewing((now) => {
+			if (now === null || now.view.kind !== "file" || (now.view.path !== from && !now.view.path.startsWith(`${from}/`))) return now;
+			if (to === null) return null;
+			const path = to + now.view.path.slice(from.length);
+			return { view: { ...now.view, path, edit: false }, key: path };
+		});
+	}, []);
 	const outdated = needsAgentUpdate(scm.statusError);
 	const changes = scm.status?.git === true ? scm.status.entries.length : 0;
 	const tabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -84,6 +94,7 @@ export default function WorkspacePanel({ link, workspace, online, ai, writer, pr
 					link={link}
 					workspaceId={ws}
 					viewing={viewing.view}
+					writable={writable}
 					onClose={closeViewer}
 					onTerminal={
 						onTerminal === undefined
@@ -151,7 +162,9 @@ export default function WorkspacePanel({ link, workspace, online, ai, writer, pr
 										online={online}
 										polling={watch.polling}
 										selected={viewing?.view.kind === "file" ? viewing.view.path : null}
-										onOpen={(path, line) => setViewing({ view: { kind: "file", path, line: line ?? 0 }, key: path })}
+										writable={writable}
+										onOpen={(path, how) => setViewing({ view: { kind: "file", path, line: how?.line ?? 0, edit: how?.edit ?? false }, key: path })}
+										onMoved={onMoved}
 										subscribe={subscribe}
 										errorText={errorText}
 									/>

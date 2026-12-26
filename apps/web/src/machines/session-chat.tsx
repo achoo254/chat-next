@@ -59,7 +59,7 @@ import { aiName, errorText, folderName, isChatThread, modelName, providerOf, use
 import { useAttachments } from "./use-attachments.ts";
 import { useMachinesCopy } from "./use-machines-copy.ts";
 import { usePopover } from "./use-popover.ts";
-import { AGENT_LIVE_ACTIVITY, versionAtLeast } from "./agent-version.ts";
+import { AGENT_LIVE_ACTIVITY, AGENT_WORKSPACE_FILES, versionAtLeast } from "./agent-version.ts";
 import { ActivityLine, type ActivitySource } from "./activity-line.tsx";
 import { BrowserDock, BrowserViewHost } from "./browser/takeover-card.tsx";
 import { ModeIcon, ModeSwitch, TerminalHeldBar, observeOffered, openSessionIn, rememberSessionMode, sessionModes, threadTerminalOffered, type SessionMode } from "./session-mode.tsx";
@@ -249,6 +249,7 @@ export function SessionChat({ machine, threadId, mode, embed }: { machine: strin
 			workspace={{ id: panel.workspace.id, name: panel.workspace.name || folderName(panel.workspace.dir), dir: panel.workspace.dir }}
 			online={online}
 			ai={ai}
+			writable={versionAtLeast(state.info?.agentVersion ?? "", AGENT_WORKSPACE_FILES)}
 			writer={caps?.commitMessage === true ? provider : undefined}
 			prefs={panel.prefs}
 			onPrefs={panel.update}

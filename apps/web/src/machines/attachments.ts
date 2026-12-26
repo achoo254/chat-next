@@ -96,15 +96,20 @@ export class UploadCancelled extends Error {
 }
 
 /**
- * Uploads `file` as `uploadId` for `threadId`, in pieces; `onProgress` gets
- * the bytes the machine acknowledged. Aborting stops sending and drops what
- * the machine got (AttachmentCancel). Rejects with the machine's error.
+ * Sends `file` in pieces, in order; `onProgress` gets the bytes the machine
+ * acknowledged. `send` puts one piece on the wire when called. Aborting stops
+ * sending and calls `cancel`, which drops what the machine got. Rejects with
+ * the machine's error, or UploadCancelled.
  */
-export async function uploadFile(
-	link: UploadLink,
-	opts: { threadId: string; uploadId: string; file: Blob & { readonly name: string }; pieceBytes: number; signal: AbortSignal; onProgress: (sent: number) => void },
-): Promise<void> {
-	const { file, uploadId, threadId, signal } = opts;
+export async function sendPieces(opts: {
+	file: Blob;
+	pieceBytes: number;
+	signal: AbortSignal;
+	onProgress: (sent: number) => void;
+	send: (offset: number, data: Uint8Array<ArrayBuffer>) => Promise<unknown>;
+	cancel: () => Promise<unknown>;
+}): Promise<void> {
+	const { file, signal } = opts;
 	const size = file.size;
 	const piece = Math.max(1, opts.pieceBytes);
 	const offsets: number[] = [];
@@ -116,29 +121,15 @@ export async function uploadFile(
 		for (const offset of offsets) {
 			const data = new Uint8Array(await file.slice(offset, Math.min(size, offset + piece)).arrayBuffer());
 			if (signal.aborted) throw new UploadCancelled();
-			const first = offset === 0;
 			// Requests go on the wire in the order they are made: pieces arrive in order.
-			const answer = link
-				.request({
-					case: "attachmentUpload",
-					value: {
-						uploadId,
-						threadId: first ? threadId : "",
-						name: first ? file.name : "",
-						mimeType: first ? file.type : "",
-						size: first ? BigInt(size) : 0n,
-						offset: BigInt(offset),
-						data,
-					},
-				})
-				.then(() => {
-					sent += data.length;
-					if (!signal.aborted) opts.onProgress(sent);
-				});
+			const answer = opts.send(offset, data).then(() => {
+				sent += data.length;
+				if (!signal.aborted) opts.onProgress(sent);
+			});
 			// A failure is seen where it is awaited; never left unhandled meanwhile.
 			answer.catch(() => undefined);
 			// The first piece opens the upload on the machine before any other goes.
-			if (first) {
+			if (offset === 0) {
 				await answer;
 				continue;
 			}
@@ -150,11 +141,41 @@ export async function uploadFile(
 		if (signal.aborted) throw new UploadCancelled();
 	} catch (err) {
 		if (signal.aborted) {
-			link.request({ case: "attachmentCancel", value: { uploadId } }).catch(() => undefined);
+			opts.cancel().catch(() => undefined);
 			throw new UploadCancelled();
 		}
 		throw err;
 	}
+}
+
+/** Uploads `file` as `uploadId` for `threadId`, in pieces (sendPieces). */
+export function uploadFile(
+	link: UploadLink,
+	opts: { threadId: string; uploadId: string; file: Blob & { readonly name: string }; pieceBytes: number; signal: AbortSignal; onProgress: (sent: number) => void },
+): Promise<void> {
+	const { file, uploadId, threadId, pieceBytes, signal, onProgress } = opts;
+	return sendPieces({
+		file,
+		pieceBytes,
+		signal,
+		onProgress,
+		send: (offset, data) => {
+			const first = offset === 0;
+			return link.request({
+				case: "attachmentUpload",
+				value: {
+					uploadId,
+					threadId: first ? threadId : "",
+					name: first ? file.name : "",
+					mimeType: first ? file.type : "",
+					size: first ? BigInt(file.size) : 0n,
+					offset: BigInt(offset),
+					data,
+				},
+			});
+		},
+		cancel: () => link.request({ case: "attachmentCancel", value: { uploadId } }),
+	});
 }
 
 /** Previews of images by thread and attachment id: local ones from the upload, others fetched from the machine. */

@@ -812,6 +812,8 @@ export const zhCNMachines: MachinesCopy = {
 			terminalSessionLimit: "机器已运行 20 个终端会话。请关闭一些后再试。",
 			terminalSessionNotFound: "此终端会话已不在机器上。",
 			secretFile: "这是机密文件（dotenv、密钥、凭据），不能从其他设备查看。",
+			fileChanged: "读取之后，机器上的文件已更改。请重新打开后再试。",
+			fileExists: (name) => `此文件夹中已有“${name}”。请换一个名称。`,
 			gitUnsafeConfig: (key) => `仓库自身的配置指定了 git 会运行的程序（${key}）。请在终端中运行此命令。`,
 			gitNeedsCredentials: "机器上没有此远程的 git 登录凭据。请先在终端中推送一次以保存凭据。",
 			gitFailed: (line) => (line === "" ? "git 出错。" : `git 出错：${line}`),

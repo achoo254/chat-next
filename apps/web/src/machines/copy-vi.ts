@@ -862,6 +862,8 @@ export const viMachines = {
 			terminalSessionNotFound: "Phiên terminal này không còn trên máy.",
 			// The workspace panel (Explorer, Source Control; tunelo 2.7.0+).
 			secretFile: "Đây là tệp bí mật (dotenv, khoá, thông tin đăng nhập) nên không được xem từ thiết bị khác.",
+			fileChanged: "Tệp đã đổi trên máy từ lúc đọc. Mở lại rồi thử lần nữa.",
+			fileExists: (name: string) => `“${name}” đã có trong thư mục này. Chọn tên khác.`,
 			gitUnsafeConfig: (key: string) => `Cấu hình riêng của repo đặt chương trình git sẽ chạy (${key}). Hãy chạy lệnh này trong terminal.`,
 			gitNeedsCredentials: "Máy chưa có thông tin đăng nhập git cho remote này. Hãy push từ terminal một lần để lưu thông tin đăng nhập.",
 			gitFailed: (line: string) => (line === "" ? "git báo lỗi." : `git báo lỗi: ${line}`),

@@ -144,7 +144,9 @@ describe("refusals in the user's words", () => {
 
 	it("words every reason of the panel", () => {
 		const r = enMachines.errors.reasons;
-		expect(say(refused(ErrorReason.SECRET_FILE))).toBe(r.secretFile);
+		expect(say(refused(ErrorReason.SECRET_FILE))).toBe(enPanel.errors.secretFile);
+		expect(say(refused(ErrorReason.NAME_INVALID))).toBe(enPanel.errors.nameInvalid);
+		expect(say(refused(ErrorReason.WORKSPACE_FILE_CHANGED))).toBe(r.fileChanged);
 		expect(say(refused(ErrorReason.PATH_OUTSIDE_FOLDER))).toBe(enPanel.errors.pathOutside);
 		expect(say(refused(ErrorReason.FOLDER_TOO_LARGE))).toBe(r.folderTooLarge);
 		expect(say(refused(ErrorReason.UNSUPPORTED_REQUEST))).toContain("Update tunelo to 2.7.0");
@@ -162,7 +164,7 @@ describe("refusals in the user's words", () => {
 		expect(say(refused(ErrorReason.SENSITIVE_FILE_NOT_CONFIRMED))).toBe(r.sensitiveFileNotConfirmed);
 		expect(say(refused(ErrorReason.DISCARD_NOT_CONFIRMED))).toBe(r.discardNotConfirmed);
 		// Others as the AI Agent screens word them; offline too.
-		expect(say(refused(ErrorReason.NAME_INVALID))).toBe(r.nameInvalid);
+		expect(say(refused(ErrorReason.TRASH_UNAVAILABLE))).toBe(r.trashUnavailable(""));
 		expect(say(new OfflineError())).toBe(enMachines.errors.offline);
 	});
 

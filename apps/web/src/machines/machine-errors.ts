@@ -146,6 +146,10 @@ function reasonText(r: Reasons, observe: MachinesCopy["observe"], err: RemoteErr
 			return r.gitUnsafeConfig(s);
 		case ErrorReason.GIT_NEEDS_CREDENTIALS:
 			return r.gitNeedsCredentials;
+		case ErrorReason.WORKSPACE_FILE_CHANGED:
+			return r.fileChanged;
+		case ErrorReason.WORKSPACE_FILE_EXISTS:
+			return r.fileExists(err.subject);
 		case ErrorReason.GIT_FAILED:
 			return r.gitFailed(s);
 		case ErrorReason.GIT_BUSY:

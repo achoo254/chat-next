@@ -3,7 +3,7 @@
 // untracked and secret entries, branches and commits. It answers as tunelo
 // 2.7.0 does (folders first, pages after a name, consent for discarding and
 // for secret files, a detached HEAD refused without consent) and changes its
-// state on writes. Shared by the unit tests, the visual harness and the e2e.
+// state on writes, the changes to files of tunelo 3.109.0 included. Shared by the unit tests, the visual harness and the e2e.
 import { ErrorCode, ErrorReason, GitFileState, WsFileKind, WsGitArea, type Frame } from "@achoo254/chat-proto/remote/remote";
 import type { Body } from "../machines/fake-machine.ts";
 
@@ -74,6 +74,8 @@ export function demoStatus(): FakeEntry[] {
 type Value<K> = Extract<Frame["body"], { case: K }> extends { value: infer V } ? V : never;
 
 const fail = (reason: ErrorReason, subject = "", code = ErrorCode.INVALID, failureId = ""): Body[] => [{ case: "error", value: { code, message: `refused (${reason})`, reason, subject, failureId } }];
+
+const ack: Body[] = [{ case: "ack", value: {} }];
 
 /** Natural order ("case-9" before "case-10"). */
 const natural = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
@@ -148,7 +150,63 @@ export class FakeWorkspace {
 		if (file.image !== undefined) return [{ case: "wsFileReadResult", value: { ...base, kind: WsFileKind.IMAGE, size: BigInt(file.image.length), mime: "image/png", data: file.image } }];
 		if (file.binary === true) return [{ case: "wsFileReadResult", value: { ...base, kind: WsFileKind.BINARY, size: BigInt(file.size ?? 0) } }];
 		if ((file.size ?? 0) > 1024 * 1024) return [{ case: "wsFileReadResult", value: { ...base, kind: WsFileKind.TOO_LARGE, size: BigInt(file.size ?? 0) } }];
-		return [{ case: "wsFileReadResult", value: { ...base, kind: WsFileKind.TEXT, size: BigInt(file.text?.length ?? 0), text: file.text ?? "" } }];
+		return [{ case: "wsFileReadResult", value: { ...base, kind: WsFileKind.TEXT, size: BigInt(file.text?.length ?? 0), text: file.text ?? "", revision: this.revision(v.path) } }];
+	}
+
+	/** A file's revision: its text itself, so any change makes another one. */
+	private revision(path: string): string {
+		return `r:${this.files.get(path)?.text ?? ""}`;
+	}
+
+	/** The files at `path` or below it. */
+	private under(path: string): string[] {
+		return [...this.files.keys()].filter((p) => p === path || p.startsWith(`${path}/`));
+	}
+
+	private write(v: Value<"wsFileWrite">): Body[] {
+		const file = this.files.get(v.path);
+		if (file === undefined) return fail(ErrorReason.UNSPECIFIED, "", ErrorCode.NOT_FOUND);
+		if (!v.overwrite && v.baseRevision !== this.revision(v.path)) return fail(ErrorReason.WORKSPACE_FILE_CHANGED);
+		this.files.set(v.path, { ...file, text: v.text });
+		return [{ case: "wsFileWritten", value: { workspaceId: this.id, path: v.path, size: BigInt(v.text.length), mtime: 0n, revision: this.revision(v.path) } }];
+	}
+
+	private rename(v: Value<"wsEntryRename">): Body[] {
+		const to = v.path.slice(0, v.path.lastIndexOf("/") + 1) + v.name;
+		if (v.name.includes("/")) return fail(ErrorReason.NAME_INVALID);
+		if (this.under(to).length > 0) return fail(ErrorReason.WORKSPACE_FILE_EXISTS, v.name);
+		for (const path of this.under(v.path)) {
+			const file = this.files.get(path);
+			this.files.delete(path);
+			if (file !== undefined) this.files.set(to + path.slice(v.path.length), file);
+		}
+		return ack;
+	}
+
+	private readonly uploads = new Map<string, { path: string; size: number; pieces: Uint8Array[] }>();
+
+	private upload(v: Value<"wsFileUpload">): Body[] {
+		if (v.offset === 0n) {
+			if (!v.overwrite && this.under(v.path).length > 0) return fail(ErrorReason.WORKSPACE_FILE_EXISTS, v.path.slice(v.path.lastIndexOf("/") + 1));
+			this.uploads.set(v.uploadId, { path: v.path, size: Number(v.size), pieces: [] });
+		}
+		const up = this.uploads.get(v.uploadId);
+		const have = up?.pieces.reduce((n, piece) => n + piece.length, 0);
+		if (up === undefined || have !== Number(v.offset)) return fail(ErrorReason.ATTACHMENT_NOT_FOUND);
+		up.pieces.push(v.data);
+		if (have + v.data.length === up.size) {
+			this.uploads.delete(v.uploadId);
+			this.files.set(up.path, { text: new TextDecoder().decode(Uint8Array.from(up.pieces.flatMap((piece) => [...piece]))) });
+		}
+		return ack;
+	}
+
+	private download(v: Value<"wsFileDownload">): Body[] {
+		const file = this.files.get(v.path);
+		if (file === undefined) return fail(ErrorReason.UNSPECIFIED, "", ErrorCode.NOT_FOUND);
+		const all = file.image ?? new TextEncoder().encode(file.text ?? "");
+		const at = Number(v.offset);
+		return [{ case: "wsFileData", value: { workspaceId: this.id, path: v.path, offset: v.offset, data: all.slice(at, at + v.length), size: BigInt(all.length), revision: this.revision(v.path) } }];
 	}
 
 	private filePaths(): string[] {
@@ -221,6 +279,22 @@ export class FakeWorkspace {
 				return this.list(b.value);
 			case "wsFileRead":
 				return this.read(b.value);
+			case "wsFileWrite":
+				return this.write(b.value);
+			case "wsEntryCreate":
+				if (this.under(b.value.path).length > 0) return fail(ErrorReason.WORKSPACE_FILE_EXISTS, b.value.path.slice(b.value.path.lastIndexOf("/") + 1));
+				// A folder is only known by what it holds: a hidden file stands for an empty one.
+				this.files.set(b.value.dir ? `${b.value.path}/.keep` : b.value.path, { text: "" });
+				return ack;
+			case "wsEntryRename":
+				return this.rename(b.value);
+			case "wsEntryDelete":
+				for (const path of this.under(b.value.path)) this.files.delete(path);
+				return ack;
+			case "wsFileUpload":
+				return this.upload(b.value);
+			case "wsFileDownload":
+				return this.download(b.value);
 			case "wsFindNames": {
 				const words = b.value.query.toLowerCase().split(/\s+/).filter(Boolean);
 				const paths = words.length === 0 ? [] : this.filePaths().filter((p) => words.every((w) => p.toLowerCase().includes(w)));
