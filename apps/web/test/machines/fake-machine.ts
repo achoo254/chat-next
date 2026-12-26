@@ -4,21 +4,12 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { FrameSchema, type Frame } from "@achoo254/chat-proto/remote/remote";
 import { acceptHello, equal, generateKeyPair, type KeyPair, type Session } from "@achoo254/chat-remote-protocol";
-import { afterEach } from "vitest";
+import { openSockets as open } from "../support/open-sockets.ts";
 import type { SocketLike } from "../../src/machines/link/socket.ts";
 
 type FrameValue<K> = Extract<Frame["body"], { case: K }> extends { value: infer V } ? V : never;
 
 export type Body = NonNullable<MessageInitShape<typeof FrameSchema>["body"]>;
-
-/**
- * Sockets still open. Each closes when its test ends: a handshake left running would finish after the file's jsdom is
- * taken down, when `Uint8Array` is Node's again and tweetnacl refuses the keys made under jsdom's.
- */
-const open = new Set<FakeSocket>();
-afterEach(() => {
-	for (const socket of open) socket.close();
-});
 
 export class FakeSocket implements SocketLike {
 	binaryType: BinaryType = "blob";
@@ -81,8 +72,8 @@ export class FakeMachine {
 
 	private constructor(readonly keys: KeyPair) {}
 
-	static async create(): Promise<FakeMachine> {
-		return new FakeMachine(await generateKeyPair());
+	static async create(keys?: KeyPair): Promise<FakeMachine> {
+		return new FakeMachine(keys ?? (await generateKeyPair()));
 	}
 
 	get socket(): FakeSocket {
