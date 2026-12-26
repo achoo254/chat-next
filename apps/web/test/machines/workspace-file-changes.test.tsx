@@ -299,7 +299,7 @@ describe("putting an entry into another folder", () => {
 		fireEvent.dragStart(el("README.md"), { dataTransfer });
 		fireEvent.dragOver(el("docs"), { dataTransfer });
 		fireEvent.drop(el("docs"), { dataTransfer });
-		expect((await screen.findByRole("alert")).textContent).toBe(reasons.fileExists("README.md"));
+		expect((await screen.findByRole("alert")).textContent).toBe(p.files.moveTaken("README.md", "docs"));
 		expect(ws.files.get("docs/README.md")?.text).toBe("other");
 		expect(ws.files.has("README.md")).toBe(true);
 	});

@@ -79,6 +79,7 @@ export const viPanel = {
 		isCut: (name: string) => `Đã cắt ${name}. Mở menu của thư mục đích để chuyển vào đó.`,
 		moving: (name: string) => `Đang chuyển ${name}…`,
 		moved: (name: string, dir: string) => `Đã chuyển ${name} vào ${dir}.`,
+		moveTaken: (name: string, dir: string) => `${dir} đã có “${name}” nên không chuyển. Đổi tên một trong hai rồi chuyển lại.`,
 		undo: "Hoàn tác",
 		close: "Đóng thông báo",
 		noFolders: "Chỉ tải lên được từng tệp, chưa tải được cả thư mục.",

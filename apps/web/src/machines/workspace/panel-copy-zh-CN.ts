@@ -78,6 +78,7 @@ export const zhCNPanel: PanelCopy = {
 		isCut: (name) => `已剪切 ${name}。请打开目标文件夹的菜单，将其移到那里。`,
 		moving: (name) => `正在移动 ${name}…`,
 		moved: (name, dir) => `已将 ${name} 移到 ${dir}。`,
+		moveTaken: (name, dir) => `${dir} 中已有“${name}”，因此未移动。请重命名其中一个后再试。`,
 		undo: "撤销",
 		close: "关闭提示",
 		noFolders: "只能上传文件，暂不支持上传整个文件夹。",

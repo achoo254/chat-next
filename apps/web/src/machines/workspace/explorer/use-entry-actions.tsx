@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { DialogHead, Modal, useDomId } from "../../../messaging/ui/parts.tsx";
 import { draftsOf } from "../drafts.ts";
-import { createEntry, deleteEntry, moveEntry, renameEntry } from "../file-ops.ts";
+import { createEntry, deleteEntry, isNameTaken, moveEntry, renameEntry } from "../file-ops.ts";
 import { NameDialog } from "../name-dialog.tsx";
 import { transfersOf } from "../transfers.ts";
 import { PanelIcon } from "../panel-icons.tsx";
@@ -113,6 +113,7 @@ export function useEntryActions({ link, workspaceId, name, tree, movable, onOpen
 		setMoveState(null);
 		setCutPath(row.path);
 	};
+	const place = (dir: string) => (dir === "" ? name : dir);
 	/** Drafts, the open file and the tree follow an entry to its new path; null: it is gone. */
 	const settle = (from: string, to: string | null) => {
 		draftsOf(link, workspaceId).moved(from, to);
@@ -128,7 +129,7 @@ export function useEntryActions({ link, workspaceId, name, tree, movable, onOpen
 		try {
 			await moveEntry(link, workspaceId, path, dir);
 		} catch (err) {
-			return setMoveState({ kind: "failed", text: errorText(err) });
+			return setMoveState({ kind: "failed", text: isNameTaken(err) ? f.moveTaken(baseName(path), place(dir)) : errorText(err) });
 		}
 		const to = childPath(dir, baseName(path));
 		settle(path, to);
@@ -229,7 +230,6 @@ export function useEntryActions({ link, workspaceId, name, tree, movable, onOpen
 			)}
 		</>
 	);
-	const place = (dir: string) => (dir === "" ? name : dir);
 	const dismiss = (run: () => void) => (
 		<button type="button" className="icon-btn ws-act" aria-label={f.close} title={f.close} onClick={run}>
 			<PanelIcon name="x" small />

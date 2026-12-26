@@ -78,6 +78,7 @@ export const enPanel: PanelCopy = {
 		isCut: (name) => `${name} is cut. Open the menu of the folder it should go to.`,
 		moving: (name) => `Moving ${name}…`,
 		moved: (name, dir) => `Moved ${name} to ${dir}.`,
+		moveTaken: (name, dir) => `${dir} already has “${name}”, so nothing moved. Rename one of them and try again.`,
 		undo: "Undo",
 		close: "Close this message",
 		noFolders: "Only files can be uploaded, not whole folders.",
