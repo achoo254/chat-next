@@ -16,6 +16,9 @@ export function versionAtLeast(version: string, min: readonly number[]): boolean
 /** The first tunelo that changes a workspace's files from a device: save, create, rename, delete, upload, download (WsFileWrite and friends). */
 export const AGENT_WORKSPACE_FILES = [3, 109, 0] as const;
 
+/** The first tunelo that puts an entry of a workspace into another folder (WsEntryMove). */
+export const AGENT_WORKSPACE_MOVE = [3, 110, 0] as const;
+
 /** The first tunelo that deletes and archives sessions (ThreadDelete, ThreadSetArchived). */
 export const AGENT_THREAD_ACTIONS = [2, 0, 6] as const;
 

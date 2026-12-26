@@ -1,6 +1,6 @@
 // Changing a workspace's files from the panel, against the fake machine over
 // the real end-to-end link: making, editing, renaming and deleting, a save
-// onto a file that changed meanwhile, drafts that outlive the drawer, files
+// onto a file that changed meanwhile, moving to another folder, drafts that outlive the drawer, files
 // up and down with progress, a taken name; and a machine that is too old.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -49,7 +49,7 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function Panel({ writable }: { writable: boolean }) {
+function Panel({ writable, movable }: { writable: boolean; movable: boolean }) {
 	const [prefs, setPrefs] = useState<PanelPrefs>({ ...DEFAULT_PREFS, open: true, tab: "explorer" });
 	return (
 		<WorkspacePanel
@@ -59,6 +59,7 @@ function Panel({ writable }: { writable: boolean }) {
 			ai="Claude Code"
 			writer={undefined}
 			writable={writable}
+			movable={movable}
 			prefs={prefs}
 			onPrefs={(change) => setPrefs((x) => ({ ...x, ...change }))}
 			onTerminal={undefined}
@@ -66,10 +67,10 @@ function Panel({ writable }: { writable: boolean }) {
 	);
 }
 
-async function open(writable = true) {
+async function open(writable = true, movable = writable) {
 	const view = render(
 		<I18nProvider>
-			<Panel writable={writable} />
+			<Panel writable={writable} movable={movable} />
 		</I18nProvider>,
 	);
 	await waitFor(() => expect(row("README.md")).toBeTruthy());
@@ -159,7 +160,7 @@ describe("making, renaming and deleting", () => {
 		await screen.findByRole("region", { name: "README.md" });
 		fireEvent.contextMenu(row("docs") as HTMLElement);
 		const items = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
-		expect(items).toEqual([p.files.newFile, p.files.newFolder, p.files.uploadHere, p.files.rename, p.files.remove]);
+		expect(items).toEqual([p.files.newFile, p.files.newFolder, p.files.uploadHere, p.files.cut, p.files.rename, p.files.remove]);
 		await userEvent.keyboard("{Escape}");
 		expect(screen.queryByRole("menu")).toBeNull();
 		expect(document.activeElement).toBe(row("docs"));
@@ -217,6 +218,114 @@ describe("editing", () => {
 
 	it("indents as the file does", () => {
 		expect([indentOf("a:\n  b: 1\n"), indentOf("f(\n\tx"), indentOf("plain")]).toEqual(["  ", "\t", "\t"]);
+	});
+});
+
+describe("putting an entry into another folder", () => {
+	/** A drag's data as a browser hands it on: the types are there to read, the values only on a drop. */
+	const newDrag = () => {
+		const data = new Map<string, string>();
+		return {
+			setData: (type: string, value: string) => data.set(type, value),
+			getData: (type: string) => data.get(type) ?? "",
+			get types() {
+				return [...data.keys()];
+			},
+			items: [],
+			effectAllowed: "",
+			dropEffect: "none",
+		};
+	};
+	const el = (name: string) => row(name) as HTMLElement;
+	const space = () => tree().parentElement as HTMLElement;
+	const moves = () => sent("wsEntryMove").map((b) => (b.case === "wsEntryMove" ? [b.value.path, b.value.toDir] : []));
+
+	it("moves a file dropped on a folder; the open file and its unsaved text follow, and it can be undone", async () => {
+		await open();
+		await choose("package.json", p.files.edit);
+		await typeAtStart("package.json", "x");
+		const dataTransfer = newDrag();
+		fireEvent.dragStart(el("package.json"), { dataTransfer });
+		fireEvent.dragOver(el("docs"), { dataTransfer });
+		expect(dataTransfer.dropEffect).toBe("move");
+		expect(screen.getByText(p.files.dropMove("package.json", "docs"))).toBeTruthy();
+		expect(el("docs").className).toContain("drop");
+		fireEvent.drop(el("docs"), { dataTransfer });
+		await waitFor(() => expect(el("package.json").getAttribute("aria-level")).toBe("2"));
+		expect(moves()).toEqual([["package.json", "docs"]]);
+		expect((await editor("package.json")).value.startsWith("x{")).toBe(true);
+		expect(screen.getByText("docs/package.json")).toBeTruthy();
+		expect(screen.getByText(p.files.moved("package.json", "docs"))).toBeTruthy();
+		await userEvent.click(button(p.files.undo));
+		await waitFor(() => expect(row("package.json")?.getAttribute("aria-level")).toBe("1"));
+		expect(ws.files.has("package.json")).toBe(true);
+		expect(screen.queryByRole("button", { name: p.files.undo })).toBeNull();
+	});
+
+	it("opens a closed folder held under the pointer, and takes an entry back to the workspace's own folder", async () => {
+		await open();
+		const dataTransfer = newDrag();
+		fireEvent.dragStart(el("README.md"), { dataTransfer });
+		fireEvent.dragOver(el("docs"), { dataTransfer });
+		await waitFor(() => expect(row("guide.md")).toBeTruthy(), { timeout: 2000 });
+		fireEvent.dragEnd(el("README.md"), { dataTransfer });
+		expect(moves()).toEqual([]);
+		const back = newDrag();
+		fireEvent.dragStart(el("guide.md"), { dataTransfer: back });
+		fireEvent.dragOver(space(), { dataTransfer: back });
+		expect(screen.getByText(p.files.dropMove("guide.md", "demo-app"))).toBeTruthy();
+		fireEvent.drop(space(), { dataTransfer: back });
+		await waitFor(() => expect(row("guide.md")?.getAttribute("aria-level")).toBe("1"));
+		expect(moves()).toEqual([["docs/guide.md", ""]]);
+	});
+
+	it("takes no drop where the entry is already, nor a folder into itself", async () => {
+		await open();
+		await userEvent.click(el("docs"));
+		await waitFor(() => expect(row("guide.md")).toBeTruthy());
+		for (const [from, to] of [["guide.md", "docs"], ["docs", "guide.md"], ["docs", "docs"], ["docs", "README.md"]] as const) {
+			const dataTransfer = newDrag();
+			fireEvent.dragStart(el(from), { dataTransfer });
+			expect(fireEvent.dragOver(el(to), { dataTransfer }), `${from} → ${to}`).toBe(true);
+			fireEvent.drop(el(to), { dataTransfer });
+		}
+		expect(moves()).toEqual([]);
+	});
+
+	it("moves nothing onto a taken name, and says why", async () => {
+		ws.files.set("docs/README.md", { text: "other" });
+		await open();
+		const dataTransfer = newDrag();
+		fireEvent.dragStart(el("README.md"), { dataTransfer });
+		fireEvent.dragOver(el("docs"), { dataTransfer });
+		fireEvent.drop(el("docs"), { dataTransfer });
+		expect((await screen.findByRole("alert")).textContent).toBe(reasons.fileExists("README.md"));
+		expect(ws.files.get("docs/README.md")?.text).toBe("other");
+		expect(ws.files.has("README.md")).toBe(true);
+	});
+
+	it("cuts and pastes with the keys, and from the menu", async () => {
+		await open();
+		act(() => el("README.md").focus());
+		await userEvent.keyboard("{Control>}x{/Control}");
+		expect(screen.getByText(p.files.isCut("README.md"))).toBeTruthy();
+		expect(el("README.md").className).toContain("leaving");
+		await userEvent.keyboard("{Escape}");
+		expect(screen.queryByText(p.files.isCut("README.md"))).toBeNull();
+		await choose("README.md", p.files.cut);
+		await choose("docs", p.files.moveHere("README.md"));
+		await waitFor(() => expect(row("README.md")?.getAttribute("aria-level")).toBe("2"));
+		expect(moves()).toEqual([["README.md", "docs"]]);
+	});
+
+	it("offers none of it on a machine whose tunelo cannot, and says what to do", async () => {
+		await open(true, false);
+		expect(el("README.md").getAttribute("draggable")).toBe("false");
+		fireEvent.contextMenu(el("README.md"));
+		expect(within(await screen.findByRole("menu")).queryByRole("menuitem", { name: p.files.cut })).toBeNull();
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(button(p.explorer.more));
+		expect(screen.getByText(p.files.moveNeedsUpdate)).toBeTruthy();
 	});
 });
 

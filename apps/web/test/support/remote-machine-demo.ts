@@ -419,7 +419,7 @@ export async function installRemoteMachineDemo(machines: FakeMachines): Promise<
 						value: {
 							name: "DIEUVY-LAPTOP",
 							os: "win32",
-							agentVersion: "3.109.0",
+							agentVersion: "3.110.0",
 							gitChanges: true,
 							browser: { available: true, running: true, clearable: true },
 							advisor: { available: true, keySet: true, keyFingerprint: "a1b2c3", setByDevice: "Chrome · Windows", setAt: BigInt(now - 86_400_000) },

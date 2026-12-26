@@ -20,6 +20,11 @@ export async function renameEntry(link: WsLink, workspaceId: string, path: strin
 	await ask(link, { case: "wsEntryRename", value: { workspaceId, path, name } }, "ack");
 }
 
+/** Puts an entry into folder `toDir` ("" is the workspace's own); tunelo 3.110.0+. */
+export async function moveEntry(link: WsLink, workspaceId: string, path: string, toDir: string): Promise<void> {
+	await ask(link, { case: "wsEntryMove", value: { workspaceId, path, toDir } }, "ack");
+}
+
 export async function deleteEntry(link: WsLink, workspaceId: string, path: string): Promise<void> {
 	await ask(link, { case: "wsEntryDelete", value: { workspaceId, path } }, "ack", SLOW_MS);
 }

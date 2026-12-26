@@ -3,7 +3,7 @@
 // untracked and secret entries, branches and commits. It answers as tunelo
 // 2.7.0 does (folders first, pages after a name, consent for discarding and
 // for secret files, a detached HEAD refused without consent) and changes its
-// state on writes, the changes to files of tunelo 3.109.0 included. Shared by the unit tests, the visual harness and the e2e.
+// state on writes, the changes to files of tunelo 3.110.0 included. Shared by the unit tests, the visual harness and the e2e.
 import { ErrorCode, ErrorReason, GitFileState, WsFileKind, WsGitArea, type Frame } from "@achoo254/chat-proto/remote/remote";
 import type { Body } from "../machines/fake-machine.ts";
 
@@ -171,14 +171,24 @@ export class FakeWorkspace {
 		return [{ case: "wsFileWritten", value: { workspaceId: this.id, path: v.path, size: BigInt(v.text.length), mtime: 0n, revision: this.revision(v.path) } }];
 	}
 
+	private move(v: Value<"wsEntryMove">): Body[] {
+		const name = v.path.slice(v.path.lastIndexOf("/") + 1);
+		if (`${v.toDir}/`.startsWith(`${v.path}/`)) return fail(ErrorReason.UNSPECIFIED);
+		return this.relocate(v.path, v.toDir === "" ? name : `${v.toDir}/${name}`, name);
+	}
+
 	private rename(v: Value<"wsEntryRename">): Body[] {
 		const to = v.path.slice(0, v.path.lastIndexOf("/") + 1) + v.name;
 		if (v.name.includes("/")) return fail(ErrorReason.NAME_INVALID);
-		if (this.under(to).length > 0) return fail(ErrorReason.WORKSPACE_FILE_EXISTS, v.name);
-		for (const path of this.under(v.path)) {
+		return this.relocate(v.path, to, v.name);
+	}
+
+	private relocate(from: string, to: string, name: string): Body[] {
+		if (this.under(to).length > 0) return fail(ErrorReason.WORKSPACE_FILE_EXISTS, name);
+		for (const path of this.under(from)) {
 			const file = this.files.get(path);
 			this.files.delete(path);
-			if (file !== undefined) this.files.set(to + path.slice(v.path.length), file);
+			if (file !== undefined) this.files.set(to + path.slice(from.length), file);
 		}
 		return ack;
 	}
@@ -288,6 +298,8 @@ export class FakeWorkspace {
 				return ack;
 			case "wsEntryRename":
 				return this.rename(b.value);
+			case "wsEntryMove":
+				return this.move(b.value);
 			case "wsEntryDelete":
 				for (const path of this.under(b.value.path)) this.files.delete(path);
 				return ack;

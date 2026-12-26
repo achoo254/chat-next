@@ -117,6 +117,8 @@ export const PAGES: Readonly<Record<string, string>> = {
 	"machine-workspace-edit": "?at=machine-chat&open=workspace-edit",
 	"machine-workspace-delete": "?at=machine-chat&open=workspace-delete",
 	"machine-workspace-upload": "?at=machine-chat&open=workspace-upload",
+	"machine-workspace-drag": "?at=machine-chat&open=workspace-drag",
+	"machine-workspace-moved": "?at=machine-chat&open=workspace-moved",
 	"machine-mention": "?at=machine-chat&open=mention",
 	"machine-slash": "?at=machine-chat&open=slash",
 	// Attachments: the drop zone while files are dragged, the tray with an image and a document, an upload in progress.

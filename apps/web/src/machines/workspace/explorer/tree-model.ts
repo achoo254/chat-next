@@ -38,6 +38,11 @@ export function baseName(path: string): string {
 	return path.slice(path.lastIndexOf("/") + 1);
 }
 
+/** `path` is `top` or below it. */
+export function isUnder(path: string, top: string): boolean {
+	return path === top || path.startsWith(`${top}/`);
+}
+
 /** A folder whose first page is being asked for (keeps what it had, so a refresh does not flicker). */
 export function startLoading(dirs: Dirs, dir: string): Dirs {
 	const next = new Map(dirs);

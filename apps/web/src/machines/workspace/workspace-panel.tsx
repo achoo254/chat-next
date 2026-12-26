@@ -33,6 +33,8 @@ export interface WorkspacePanelProps {
 	writer: string | undefined;
 	/** The machine takes changes to files (tunelo 3.109.0+). */
 	writable: boolean;
+	/** The machine puts entries into other folders (tunelo 3.110.0+). */
+	movable: boolean;
 	prefs: PanelPrefs;
 	onPrefs: (change: Partial<PanelPrefs>) => void;
 	/** Switches the session to its terminal; undefined when it has none or shows it already. */
@@ -41,7 +43,7 @@ export interface WorkspacePanelProps {
 
 const TABS: readonly PanelTab[] = ["explorer", "scm"];
 
-export default function WorkspacePanel({ link, workspace, online, ai, writer, writable, prefs, onPrefs, onTerminal }: WorkspacePanelProps) {
+export default function WorkspacePanel({ link, workspace, online, ai, writer, writable, movable, prefs, onPrefs, onTerminal }: WorkspacePanelProps) {
 	const p = usePanelCopy();
 	const t = useMachinesCopy();
 	const ws = workspace.id;
@@ -163,6 +165,7 @@ export default function WorkspacePanel({ link, workspace, online, ai, writer, wr
 										polling={watch.polling}
 										selected={viewing?.view.kind === "file" ? viewing.view.path : null}
 										writable={writable}
+										movable={movable}
 										onOpen={(path, how) => setViewing({ view: { kind: "file", path, line: how?.line ?? 0, edit: how?.edit ?? false }, key: path })}
 										onMoved={onMoved}
 										subscribe={subscribe}

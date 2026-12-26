@@ -4,10 +4,12 @@
 // A single row takes Tab (roving tabindex); the keys of tree-model.ts move
 // and open; a click on a folder opens or closes it, on a file previews it.
 // Where files can be changed, a row also has its actions: a button, a right
-// click or the menu key, F2 to rename and Delete to delete.
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+// click or the menu key, F2 to rename and Delete to delete. Where entries can
+// go into other folders, a row can be dragged, or cut and pasted with the keys.
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { MachineIcon } from "../../machine-icons.tsx";
 import { gitMark } from "../git-marks.ts";
+import { MAC } from "../mac.ts";
 import { PanelIcon } from "../panel-icons.tsx";
 import { usePanelCopy } from "../use-panel-copy.ts";
 import type { MenuPlace } from "./entry-menu.tsx";
@@ -19,6 +21,18 @@ export interface RowActions {
 	readonly menu: (row: EntryRow, place: MenuPlace) => void;
 	readonly rename: (row: EntryRow) => void;
 	readonly remove: (row: EntryRow) => void;
+	/** Undefined where entries stay in their folder. */
+	readonly move: RowMoves | undefined;
+}
+
+export interface RowMoves {
+	/** The row a drag or a cut is about to take elsewhere. */
+	readonly leaving: string | null;
+	readonly drag: (row: EntryRow, event: DragEvent) => void;
+	readonly cut: (row: EntryRow) => void;
+	/** Esc; false when nothing was cut. */
+	readonly uncut: () => boolean;
+	readonly paste: (row: Row) => void;
 }
 
 interface TreeViewProps {
@@ -29,7 +43,7 @@ interface TreeViewProps {
 	label: string;
 	/** Files with unsaved edits here. */
 	unsaved: ReadonlySet<string>;
-	/** The folder files dragged over the tree would go to; null when none are. */
+	/** The folder what is dragged over the tree would go to; null when nothing is. */
 	dropDir: string | null;
 	/** What can be done to an entry; undefined on a machine that takes no changes. */
 	actions: RowActions | undefined;
@@ -61,6 +75,13 @@ export function TreeView({ rows, expanded, selected, label, unsaved, dropDir, ac
 	};
 	/** The row's own actions by key; true when it had one. */
 	const rowKey = (row: Row | undefined, event: KeyboardEvent<HTMLElement>): boolean => {
+		const move = actions?.move;
+		if (move !== undefined && row !== undefined) {
+			const mod = (MAC ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey;
+			if (mod && event.key.toLowerCase() === "x" && row.kind === "entry") return move.cut(row), true;
+			if (mod && event.key.toLowerCase() === "v") return move.paste(row), true;
+			if (event.key === "Escape") return move.uncut();
+		}
 		if (actions === undefined || row?.kind !== "entry") return false;
 		if (event.key === "F2") actions.rename(row);
 		else if (event.key === "Delete" || (event.key === "Backspace" && event.metaKey)) actions.remove(row);
@@ -121,9 +142,10 @@ export function TreeView({ rows, expanded, selected, label, unsaved, dropDir, ac
 					const { entry } = row;
 					const mark = gitMark(entry.git, p.explorer.git);
 					const open = entry.dir && expanded.has(row.path);
-					const cls = ["ws-row", entry.ignored ? "ignored" : "", selected === row.path ? "selected" : "", dropDir !== null && dropDir === row.path ? "drop" : "", mark === null ? "" : `ws-git-${mark.tone}`].filter(Boolean).join(" ");
+					const drag = { draggable: actions?.move !== undefined, onDragStart: (event: DragEvent) => actions?.move?.drag(row, event) };
+					const cls = ["ws-row", entry.ignored ? "ignored" : "", selected === row.path ? "selected" : "", dropDir !== null && dropDir === row.path ? "drop" : "", actions?.move?.leaving === row.path ? "leaving" : "", mark === null ? "" : `ws-git-${mark.tone}`].filter(Boolean).join(" ");
 					return (
-						<div key={row.path} role="treeitem" aria-level={row.depth + 1} aria-expanded={entry.dir ? open : undefined} aria-selected={selected === row.path} className={cls} title={row.path} {...common}>
+						<div key={row.path} role="treeitem" aria-level={row.depth + 1} aria-expanded={entry.dir ? open : undefined} aria-selected={selected === row.path} className={cls} title={row.path} {...common} {...drag}>
 							<span className="ws-chev" aria-hidden="true">
 								{entry.dir && <MachineIcon name={open ? "chevron-down" : "chevron-right"} small />}
 							</span>

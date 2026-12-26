@@ -903,6 +903,26 @@ const SCENARIOS: Record<string, () => Promise<void>> = {
 		row.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
 		await find(() => document.querySelector("[data-id=workspace-delete]"));
 	},
+	// A file dragged over a folder: the folder marked, the row leaving dimmed, where it goes said below.
+	"workspace-drag": async () => {
+		await openWorkspacePanel();
+		const row = await find(() => rowNamed("package.json"));
+		const dataTransfer = new DataTransfer();
+		row.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer }));
+		await find(() => document.querySelector(".ws-row.leaving"));
+		(await find(() => rowNamed("docs"))).dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer }));
+		await find(() => document.querySelector(".ws-drop-note"));
+	},
+	// A file just moved, with the way back.
+	"workspace-moved": async () => {
+		await openWorkspacePanel();
+		const row = await find(() => rowNamed("package.json"));
+		const dataTransfer = new DataTransfer();
+		row.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer }));
+		await find(() => document.querySelector(".ws-row.leaving"));
+		(await find(() => rowNamed("docs"))).dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+		await find(() => document.querySelector("[data-id=workspace-move-note] .btn"));
+	},
 	// An upload whose name is taken waits for the user's choice; another is refused as too large.
 	"workspace-upload": async () => {
 		await openWorkspacePanel();

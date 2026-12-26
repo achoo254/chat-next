@@ -68,6 +68,7 @@ function Panel({ initial, online = true, writable = true, onTerminal, writer }: 
 			ai="Claude Code"
 			writer={writer}
 			writable={writable}
+			movable={writable}
 			prefs={prefs}
 			onPrefs={(change) => setPrefs((x) => ({ ...x, ...change }))}
 			onTerminal={onTerminal}

@@ -2,6 +2,7 @@
 // opening another file never loses what was typed; it goes once saved and
 // left, or when the user drops it. While one holds unsaved changes the
 // browser asks before the page goes.
+import { isUnder } from "./explorer/tree-model.ts";
 import { Held, perWorkspace } from "./per-workspace.ts";
 
 export interface Draft {
@@ -29,8 +30,6 @@ export function draftOf(text: string, revision: string): Draft {
 /** The text to write to the machine. */
 export const fileText = (draft: Pick<Draft, "text" | "eol">): string => (draft.eol === "\n" ? draft.text : draft.text.replaceAll("\n", draft.eol));
 
-const under = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
-
 const unsaved = new Set<Drafts>();
 const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
 
@@ -55,10 +54,10 @@ export class Drafts {
 
 	/** `from` (a file, or a folder of drafts) has another path now; null: it is gone. */
 	moved(from: string, to: string | null): void {
-		if (![...this.all.get().keys()].some((path) => under(path, from))) return;
+		if (![...this.all.get().keys()].some((path) => isUnder(path, from))) return;
 		const next = new Map<string, Draft>();
 		for (const [path, draft] of this.all.get()) {
-			if (!under(path, from)) next.set(path, draft);
+			if (!isUnder(path, from)) next.set(path, draft);
 			else if (to !== null) next.set(to + path.slice(from.length), draft);
 		}
 		this.put(next);
@@ -66,7 +65,7 @@ export class Drafts {
 
 	/** Something typed below `path` is not saved. */
 	unsavedUnder(path: string): boolean {
-		return [...this.all.get()].some(([p, draft]) => under(p, path) && isDirty(draft));
+		return [...this.all.get()].some(([p, draft]) => isUnder(p, path) && isDirty(draft));
 	}
 
 	private put(next: ReadonlyMap<string, Draft>): void {

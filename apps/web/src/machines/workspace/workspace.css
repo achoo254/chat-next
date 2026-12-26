@@ -86,7 +86,10 @@
 .ws-row:hover .ws-row-more, .ws-row:focus-visible .ws-row-more { display: inline-grid; }
 .ws-row-more:hover { background: var(--c-hover); color: var(--c-text); }
 .ws-row.drop, .ws-scroll.drop { background: var(--c-selected); box-shadow: inset 0 0 0 1px var(--c-primary); }
+.ws-row.leaving { opacity: 0.5; }
 .ws-foot { margin: 0; }
+.ws-move-note { display: flex; align-items: center; gap: var(--space-2); font-size: 0.8125rem; color: var(--c-text); }
+.ws-move-note p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .ws-drop-note { font-size: 0.8125rem; color: var(--c-primary); }
 
 /* An entry's actions: at the pointer (the script keeps it inside the window); on a phone the sheet of machines.css. */

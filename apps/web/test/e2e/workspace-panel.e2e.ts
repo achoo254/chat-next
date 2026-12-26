@@ -130,7 +130,19 @@ test("make a file, write and save it, take it down, send one up", async () => {
 	assert.equal(await readFile(await download.path(), "utf8"), "xin chào");
 
 	await page.locator("[data-id=workspace-upload-input]").setInputFiles({ name: "len.txt", mimeType: "text/plain", buffer: Buffer.from("từ thiết bị") });
-	await tree.getByRole("treeitem", { name: /^len\.txt/ }).waitFor();
+	const uploaded = tree.getByRole("treeitem", { name: /^len\.txt/ });
+	await uploaded.waitFor();
+
+	// A real drag: into a folder, then back with «Hoàn tác».
+	const holds = (path: string) =>
+		page
+			.waitForFunction((p) => (window as unknown as { __fakeWorkspace: { files: Map<string, unknown> } }).__fakeWorkspace.files.has(p), path, { timeout: 15_000 })
+			.catch(() => assert.fail(`timed out waiting for ${path} on the machine`));
+	const folder = tree.getByRole("treeitem", { name: /^apps/ });
+	await uploaded.dragTo(folder);
+	await holds("apps/len.txt");
+	await page.getByRole("button", { name: "Hoàn tác" }).click();
+	await holds("len.txt");
 	assert.deepEqual(errors, []);
 	await context.close();
 });

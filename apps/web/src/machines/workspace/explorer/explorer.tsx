@@ -3,8 +3,9 @@
 // all, refresh and a menu (hidden files, git-ignored files), "Names | Contents",
 // the "Find files" box, then the tree or what the search found. Secret files
 // never show: the machine leaves them out even with hidden files on. Files
-// dropped on the tree go to the folder under the pointer.
-import { useCallback, useEffect, useState, useSyncExternalStore, type DragEvent } from "react";
+// dropped on the tree go to the folder under the pointer, and so does an
+// entry dragged there from another folder.
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { WsChanged } from "@achoo254/chat-proto/remote/remote";
 import { usePopover } from "../../use-popover.ts";
 import { draftsOf, isDirty } from "../drafts.ts";
@@ -15,9 +16,10 @@ import { usePanelCopy } from "../use-panel-copy.ts";
 import type { WsLink } from "../ws-client.ts";
 import { EntryMenu, type MenuPlace } from "./entry-menu.tsx";
 import { FindResults } from "./find-results.tsx";
-import { TreeView } from "./tree-view.tsx";
-import { visibleRows } from "./tree-model.ts";
+import { TreeView, type RowMoves } from "./tree-view.tsx";
+import { baseName, visibleRows } from "./tree-model.ts";
 import { useEntryActions, type EntryRow } from "./use-entry-actions.tsx";
+import { folderOf, useTreeDrag } from "./use-tree-drag.ts";
 import { useFind, type ContentOptions, type FindMode } from "./use-find.ts";
 import { useTree } from "./use-tree.ts";
 
@@ -31,6 +33,8 @@ interface ExplorerProps {
 	selected: string | null;
 	/** The machine takes changes to files (tunelo 3.109.0+). */
 	writable: boolean;
+	/** The machine puts entries into other folders (tunelo 3.110.0+). */
+	movable: boolean;
 	onOpen: (path: string, how?: { line?: number; edit?: boolean }) => void;
 	/** An entry has another path, or none any more. */
 	onMoved: (from: string, to: string | null) => void;
@@ -39,7 +43,7 @@ interface ExplorerProps {
 	errorText: (err: unknown) => string;
 }
 
-export function Explorer({ link, workspaceId, name, online, polling, selected, writable, onOpen, onMoved, subscribe, errorText }: ExplorerProps) {
+export function Explorer({ link, workspaceId, name, online, polling, selected, writable, movable, onOpen, onMoved, subscribe, errorText }: ExplorerProps) {
 	const p = usePanelCopy();
 	const e = p.explorer;
 	const [showHidden, setShowHidden] = useState(false);
@@ -57,7 +61,6 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, w
 	const [place, setPlace] = useState("");
 	const [menu, setMenu] = useState<{ row: EntryRow; place: MenuPlace } | null>(null);
 	const closeMenu = useCallback(() => setMenu(null), []);
-	const [dropDir, setDropDir] = useState<string | null>(null);
 	const [skippedFolders, setSkippedFolders] = useState(false);
 	const { subscribe: subscribeDrafts, get: getDrafts } = draftsOf(link, workspaceId).all;
 	const drafts = useSyncExternalStore(subscribeDrafts, getDrafts);
@@ -67,6 +70,7 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, w
 		workspaceId,
 		name,
 		tree,
+		movable,
 		onOpen,
 		onMoved: (from, to) => {
 			setPlace("");
@@ -76,6 +80,33 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, w
 		errorText,
 	});
 	const canWrite = writable && online;
+	const canMove = canWrite && movable;
+	const drag = useTreeDrag({
+		rows,
+		expanded: tree.expanded,
+		canUpload: canWrite,
+		canMove,
+		onExpand: tree.expand,
+		onFiles: (dir, list) => {
+			const items = [...list].filter((item) => item.kind === "file");
+			const files = items.filter((item) => item.webkitGetAsEntry?.()?.isDirectory !== true).flatMap((item) => item.getAsFile() ?? []);
+			setSkippedFolders(files.length < items.length);
+			actions.upload(dir, files);
+		},
+		onMove: actions.move,
+	});
+	const dropDir = drag.over?.dir ?? null;
+	const moves: RowMoves = {
+		leaving: drag.dragged ?? actions.cutPath,
+		drag: drag.start,
+		cut: actions.cut,
+		uncut: () => {
+			if (actions.cutPath === null) return false;
+			actions.uncut();
+			return true;
+		},
+		paste: actions.paste,
+	};
 	const act = (icon: PanelIconName, label: string, run: () => void) => {
 		const full = place === "" ? label : p.files.inFolder(label, place);
 		return (
@@ -83,24 +114,6 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, w
 				<PanelIcon name={icon} small />
 			</button>
 		);
-	};
-	/** The folder under the pointer: the row's own, or the one that holds it. */
-	const folderAt = (target: EventTarget): string => {
-		const at = target instanceof Element ? target.closest<HTMLElement>("[data-row]")?.dataset.row : undefined;
-		const row = at === undefined ? undefined : rows[Number(at)];
-		if (row === undefined) return "";
-		return row.kind === "entry" && row.entry.dir && !row.entry.outside ? row.path : row.parent;
-	};
-	const dragging = (event: DragEvent) => canWrite && event.dataTransfer.types.includes("Files");
-	const drop = (event: DragEvent) => {
-		if (!dragging(event)) return;
-		event.preventDefault();
-		event.stopPropagation();
-		setDropDir(null);
-		const items = [...event.dataTransfer.items].filter((item) => item.kind === "file");
-		const files = items.filter((item) => item.webkitGetAsEntry?.()?.isDirectory !== true).flatMap((item) => item.getAsFile() ?? []);
-		setSkippedFolders(files.length < items.length);
-		actions.upload(folderAt(event.target), files);
 	};
 	const flag = (key: keyof ContentOptions, icon: PanelIconName, label: string) => (
 		<button type="button" className="ws-flag" aria-pressed={options[key]} aria-label={label} title={label} onClick={() => setOptions((o) => ({ ...o, [key]: !o[key] }))}>
@@ -141,7 +154,7 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, w
 								{e.hideIgnored}
 							</button>
 							<p className="mx-menu-note">{e.showHiddenNote}</p>
-							{!writable && <p className="mx-menu-note">{p.files.needsUpdate}</p>}
+							{!writable ? <p className="mx-menu-note">{p.files.needsUpdate}</p> : !movable && <p className="mx-menu-note">{p.files.moveNeedsUpdate}</p>}
 						</div>
 					)}
 				</div>
@@ -183,17 +196,7 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, w
 			</div>
 			<div
 				className={dropDir === "" ? "ws-scroll drop" : "ws-scroll"}
-				onDragOver={(event) => {
-					if (!dragging(event)) return;
-					event.preventDefault();
-					event.stopPropagation();
-					event.dataTransfer.dropEffect = "copy";
-					setDropDir(folderAt(event.target));
-				}}
-				onDragLeave={(event) => {
-					if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setDropDir(null);
-				}}
-				onDrop={drop}
+				{...drag.handlers}
 			>
 				{searching ? (
 					<FindResults
@@ -212,8 +215,8 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, w
 						label={e.tree}
 						unsaved={unsaved}
 						dropDir={dropDir}
-						actions={canWrite ? { menu: (row, at) => setMenu({ row, place: at }), rename: actions.rename, remove: actions.remove } : undefined}
-						onFocusRow={(row) => setPlace(row.kind === "entry" && row.entry.dir && !row.entry.outside ? row.path : row.parent)}
+						actions={canWrite ? { menu: (row, at) => setMenu({ row, place: at }), rename: actions.rename, remove: actions.remove, move: canMove ? moves : undefined } : undefined}
+						onFocusRow={(row) => setPlace(folderOf(row))}
 						onExpand={tree.expand}
 						onCollapse={tree.collapse}
 						onOpen={(path) => onOpen(path)}
@@ -225,7 +228,7 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, w
 			</div>
 			{dropDir !== null && (
 				<p className="ws-foot ws-drop-note" role="status">
-					{p.files.drop(dropDir === "" ? name : dropDir)}
+					{drag.over?.path == null ? p.files.drop(dropDir === "" ? name : dropDir) : p.files.dropMove(baseName(drag.over.path), dropDir === "" ? name : dropDir)}
 				</p>
 			)}
 			{skippedFolders && (
@@ -233,6 +236,7 @@ export function Explorer({ link, workspaceId, name, online, polling, selected, w
 					{p.files.noFolders}
 				</p>
 			)}
+			{drag.over === null && actions.notice}
 			<TransferList transfers={transfersOf(link, workspaceId)} errorText={errorText} />
 			{menu !== null && <EntryMenu name={menu.row.entry.name} place={menu.place} items={actions.menuOf(menu.row)} onClose={closeMenu} />}
 			{actions.element}
