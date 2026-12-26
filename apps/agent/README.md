@@ -350,11 +350,19 @@ Thiết bị xem tệp và git của một workspace (một dự án của máy)
   một hard link không được xem. Stage hoặc commit tệp bí mật cần thiết bị nêu đúng tên tệp đó (`confirm_sensitive`).
 - **Chỉ ở thư mục gốc của repo**: git chỉ chạy khi workspace là thư mục gốc của repo (`ERROR_REASON_WORKSPACE_NOT_REPOSITORY_ROOT`
   nếu là thư mục con của repo lớn hơn; Explorer vẫn xem được, không có dấu git); repo đặt `core.worktree` bị từ chối.
-- **Explorer (chỉ đọc)**: trang thư mục tối đa 2000 mục (mặc định 500), con trỏ theo tên, thư mục trước rồi tên tự nhiên; thư
+- **Explorer (xem)**: trang thư mục tối đa 2000 mục (mặc định 500), con trỏ theo tên, thư mục trước rồi tên tự nhiên; thư
   mục quá 100 000 mục thì từ chối. Cờ gitignore lấy bằng `git check-ignore` cho đúng các mục đang trả; dấu U/A/M từ
   `git status`. Xem tệp: văn bản ≤ 1 MiB, ảnh ≤ 5 MiB (SVG coi là văn bản), còn lại chỉ kích thước. Tìm tên: `git ls-files`
   (ngoài git thì đi cây tối đa 100 000 mục, bỏ `node_modules`), mọi từ phải khớp, tối đa 500. Tìm nội dung: `git grep`
   (không cần ripgrep), tối đa 2000 kết quả, 15 giây, bỏ tệp nhị phân và tệp > 5 MiB.
+- **Explorer (thay đổi, 3.109.0)**: lưu tệp văn bản (`WsFileWrite`, ≤ 1 MiB), tạo tệp hoặc thư mục (`WsEntryCreate`), đổi tên tại
+  chỗ (`WsEntryRename`), xoá (`WsEntryDelete`, luôn vào Thùng rác của hệ điều hành; Thùng rác không nhận thì không xoá gì), tải
+  lên (`WsFileUpload`) và tải về (`WsFileDownload`) từng phần 512 KiB, tối đa 100 MiB một tệp. Lưu phải kèm `revision` của bản
+  đã mở: tệp đã đổi trên máy (vd AI vừa sửa) thì từ chối `ERROR_REASON_WORKSPACE_FILE_CHANGED`, chỉ ghi đè khi thiết bị gửi
+  `overwrite`. Tên đã có thì từ chối `ERROR_REASON_WORKSPACE_FILE_EXISTS`; tải lên chỉ thay một tệp thường, và chỉ khi có
+  `overwrite`. Tệp được thay nguyên cả tệp (ghi tệp tạm cạnh đó rồi đổi tên), giữ quyền và BOM. Đường dẫn qua cùng bộ chặn với phần
+  xem: ngoài workspace, tên bí mật, nơi nhạy cảm, tệp nhiều hard link đều bị từ chối; thư mục chứa nơi nhạy cảm không đổi tên,
+  không xoá được. Agent cũ trả `ERROR_REASON_UNSUPPORTED_REQUEST`; web chỉ hiện các nút này từ 3.109.0.
 - **Theo dõi thay đổi** chỉ khi có thiết bị đang xem (`WsWatch`): `fs.watch` đệ quy, gom 125 ms (tối đa 1 giây), bỏ
   `node_modules`, `dist`, `build`…; đọc lại `git status` sau thay đổi, cách nhau ít nhất 3 giây, và 60 giây một lần dù không
   có sự kiện; chỉ báo `git` khi trạng thái thật sự khác. Trên Linux (watch đệ quy sẽ giữ watch cho mọi thư mục, kể cả
@@ -401,7 +409,7 @@ Thiết bị xem tệp và git của một workspace (một dự án của máy)
   đường dẫn tuyệt đối của máy.
 - **Nhật ký đồng ý**: `git_stage`, `git_unstage`, `git_discard` (số tệp khôi phục và số tệp vào Thùng rác), `git_commit`,
   `git_checkout`, `git_branch_create`, `git_pull`, `git_push`, `git_rebase` (ghi ngay khi nhánh đã dời, push sau đó ghi thêm
-  `git_push`) ghi thư mục workspace,
+  `git_push`), `file_write`, `file_create`, `file_rename`, `file_delete`, `file_upload` ghi thư mục workspace,
   mã workspace và số tệp; không bao giờ ghi
   đường dẫn tệp, nội dung, tên nhánh hay thông điệp commit. Mỗi workspace chỉ một lệnh git ghi tại một thời điểm
   (`ERROR_REASON_GIT_BUSY`).

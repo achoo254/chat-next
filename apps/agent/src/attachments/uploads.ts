@@ -83,9 +83,9 @@ export class Uploads {
   /**
    * Takes one piece. The first (offset 0) opens the upload for `threadId`
    * (the caller checked the thread exists); the others continue it in order.
-   * Any refusal drops the upload.
+   * Any refusal drops the upload. True once the upload is whole.
    */
-  put(p: UploadPiece): void {
+  put(p: UploadPiece): boolean {
     this.sweep();
     if (!UPLOAD_ID.test(p.uploadId)) throw new AttachmentError("bad upload id", ErrorReason.ATTACHMENT_NOT_FOUND);
     if (p.data.length > this.limits.pieceMaxBytes) {
@@ -98,7 +98,7 @@ export class Uploads {
       this.drop(p.uploadId);
       throw new AttachmentError("no upload continues there", ErrorReason.ATTACHMENT_NOT_FOUND);
     }
-    if (p.data.length === 0) return;
+    if (p.data.length === 0) return true;
     let fd: number | undefined;
     try {
       fd = openSync(u.file, "a", 0o600);
@@ -110,6 +110,7 @@ export class Uploads {
       if (fd !== undefined) closeSync(fd);
     }
     u.received += p.data.length;
+    return u.received === u.size;
   }
 
   cancel(uploadId: string): void {

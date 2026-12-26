@@ -1105,6 +1105,13 @@ export class Connection {
         case "wsDirList":
         case "wsFileRead":
         case "wsFindNames":
+        case "wsFileWrite":
+        case "wsEntryCreate":
+        case "wsEntryRename":
+        case "wsEntryDelete":
+        case "wsFileUpload":
+        case "wsFileUploadCancel":
+        case "wsFileDownload":
         case "wsFindContents":
         case "wsWatch":
         case "wsGitStatus":

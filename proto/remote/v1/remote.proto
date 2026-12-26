@@ -458,6 +458,20 @@ message Frame {
     // A device → B, answered with BrowserFileKept (tunelo 3.108.0+)
     BrowserFileKeep browser_file_keep = 244;
     BrowserFileKept browser_file_kept = 245;
+    // Changing a workspace's files (tunelo 3.109.0+); see "changing a
+    // workspace's files" below. An older tunelo answers with
+    // ERROR_REASON_UNSUPPORTED_REQUEST.
+    // A → B
+    WsFileWrite ws_file_write = 246;
+    WsEntryCreate ws_entry_create = 247;
+    WsEntryRename ws_entry_rename = 248;
+    WsEntryDelete ws_entry_delete = 249;
+    WsFileUpload ws_file_upload = 250;
+    WsFileUploadCancel ws_file_upload_cancel = 251;
+    WsFileDownload ws_file_download = 252;
+    // B → A
+    WsFileWritten ws_file_written = 253;
+    WsFileData ws_file_data = 254;
   }
 }
 
@@ -2111,6 +2125,12 @@ enum ErrorReason {
   // BrowserDownloadRead names a download B no longer keeps (deleted, not
   // finished, or the browser's profile was deleted).
   ERROR_REASON_BROWSER_DOWNLOAD_GONE = 105;
+  // WsFileWrite or WsFileDownload: the file is no longer the one the device
+  // read (its revision differs): nothing was written.
+  ERROR_REASON_WORKSPACE_FILE_CHANGED = 106;
+  // WsEntryCreate, WsEntryRename or WsFileUpload onto a name that is taken
+  // (subject: the name).
+  ERROR_REASON_WORKSPACE_FILE_EXISTS = 107;
 }
 
 enum ErrorCode {
@@ -3045,6 +3065,9 @@ message AuditEntry {
   // unstage and discard, how many files ("restored N, trashed M" for
   // discard); never a file's content, a file's path, a branch or a commit
   // message),
+  // file_write, file_create, file_rename, file_delete, file_upload (a device
+  // changed a workspace's file; path: the workspace folder; detail:
+  // "workspace <id>"; never the file's path or content),
   // advisor_key_set, advisor_key_remove, advisor_key_promote (own key made
   // the account's), advisor_key_share_sent (this machine sealed the
   // account's key for another), advisor_key_share_received (detail: the
@@ -3954,6 +3977,113 @@ message WsFileReadResult {
   string mime = 6;
   string text = 7;
   bytes data = 8;
+  // TEXT only (tunelo 3.109.0+): what WsFileWrite.base_revision takes. It
+  // changes with the file's bytes.
+  string revision = 9;
+}
+
+// --- changing a workspace's files (tunelo 3.109.0+) ---
+// Paths follow the rules above. A name that would be a secret file is refused
+// with ERROR_REASON_SECRET_FILE (it would never show in the Explorer), one no
+// file system takes with ERROR_REASON_NAME_INVALID. The workspace's own folder
+// is never renamed or deleted, nor is a folder holding one the machine keeps
+// sensitive. Each change is written to the consent log (file_write,
+// file_create, file_rename, file_delete, file_upload), never with a path or a
+// file's content.
+
+// A → B: replaces the text of an existing text file, whole or not at all.
+// Its permissions and a byte order mark stay. Answered with WsFileWritten.
+message WsFileWrite {
+  string workspace_id = 1;
+  string path = 2;
+  // At most 1 MiB of UTF-8, else ERROR_REASON_ATTACHMENT_TOO_LARGE.
+  string text = 3;
+  // The revision the text was edited from; another one on disk is refused
+  // with ERROR_REASON_WORKSPACE_FILE_CHANGED. Required unless overwrite.
+  string base_revision = 4;
+  // The user chose to replace what the file holds now.
+  bool overwrite = 5;
+}
+
+message WsFileWritten {
+  string workspace_id = 1;
+  string path = 2;
+  uint64 size = 3;
+  int64 mtime = 4;
+  string revision = 5;
+}
+
+// A → B: an empty file, or a folder, in an existing folder. Answered with Ack.
+message WsEntryCreate {
+  string workspace_id = 1;
+  string path = 2;
+  bool dir = 3;
+}
+
+// A → B: another name in the same folder; never replaces anything. A link is
+// renamed itself. Answered with Ack.
+message WsEntryRename {
+  string workspace_id = 1;
+  string path = 2;
+  // One path part.
+  string name = 3;
+}
+
+// A → B: moves a file, a link (itself) or a folder with all it holds to the
+// operating system's trash; ERROR_REASON_TRASH_UNAVAILABLE when it does not
+// take it, and nothing is deleted. Answered with Ack.
+message WsEntryDelete {
+  string workspace_id = 1;
+  string path = 2;
+}
+
+// A → B: a piece of a file for the workspace, in order, as AttachmentUpload:
+// the first one (offset 0) names the target and is answered before the
+// others go. B keeps the pieces in its own folder and puts the file in place
+// with the last one, whose Ack says it is there. After an Error the upload is
+// gone.
+message WsFileUpload {
+  // Chosen by A: 8-64 characters, letters, digits, "-" and "_".
+  string upload_id = 1;
+  string workspace_id = 2;
+  // First piece only: the file to make, in an existing folder.
+  string path = 3;
+  // First piece only: the whole size, at most 100 MiB.
+  uint64 size = 4;
+  // First piece only: replace a file of that name (never a folder or link).
+  bool overwrite = 5;
+  uint64 offset = 6;
+  // At most 512 KiB; empty only for an empty file.
+  bytes data = 7;
+}
+
+// Drops an upload that is not whole. Answered with Ack, also for an unknown id.
+message WsFileUploadCancel {
+  string upload_id = 1;
+}
+
+// A → B: a piece of any regular file of at most 100 MiB. Answered with
+// WsFileData.
+message WsFileDownload {
+  string workspace_id = 1;
+  string path = 2;
+  uint64 offset = 3;
+  // At most 512 KiB (0 means that); B sends less at the end of the file.
+  uint32 length = 4;
+  // From the first piece's answer; a file changed since is refused with
+  // ERROR_REASON_WORKSPACE_FILE_CHANGED. Empty for the first piece.
+  string revision = 5;
+}
+
+message WsFileData {
+  string workspace_id = 1;
+  string path = 2;
+  uint64 offset = 3;
+  bytes data = 4;
+  // The whole file's size.
+  uint64 size = 5;
+  // For the next pieces only (not a WsFileWrite.base_revision).
+  string revision = 6;
 }
 
 // A → B: files whose path holds every word of the query (split at spaces,

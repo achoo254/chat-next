@@ -263,7 +263,8 @@ export class Machine {
     const dir = this.config.dir;
     const dataDir = join(dir, "data");
     // The chats' AI sessions work in folders of tunelo's own data: not sensitive, unlike the rest of it.
-    this.isSensitive = createSensitiveCheck({ configDir: dir, except: [chatSessionsDir(dataDir)] });
+    const sensitive = createSensitiveCheck({ configDir: dir, except: [chatSessionsDir(dataDir)] });
+    this.isSensitive = sensitive;
     this.macFolders = new MacFolders({
       platform: process.platform,
       home: homedir(),
@@ -738,6 +739,8 @@ export class Machine {
       folderOf: (id) => this.projects.folderOf(id),
       audit: this.audit,
       isSensitive: this.isSensitive,
+      holdsSensitive: sensitive.holds,
+      uploadsDir: join(dataDir, "workspace-uploads"),
       // git's hooks folder for the right panel: absolute, the agent's own, always empty.
       hooksDir: join(dir, "git-empty-hooks"),
     });

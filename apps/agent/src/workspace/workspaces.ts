@@ -10,6 +10,7 @@ import { mkdirSync } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { ErrorCode, ErrorReason } from "@achoo254/chat-proto/remote/remote";
+import { Uploads } from "../attachments/uploads.ts";
 import { AgentError } from "../core/agent-core.ts";
 import type { AuditAction, AuditLog } from "../safety/audit-log.ts";
 import { type Trash, systemTrash } from "../safety/trash.ts";
@@ -20,6 +21,7 @@ import { GitFailureMemory } from "../advisor/git-failure-memory.ts";
 import * as ops from "./git-ops.ts";
 import { type WorkspaceStatus, readStatus, statusFingerprint } from "./git-status.ts";
 import { type IsSensitive, isSecretPath } from "./paths.ts";
+import { type FileData, type FileWritten, TRANSFER_LIMITS, type WriteGuards, createEntry, deleteEntry, placeUpload, readFilePiece, renameEntry, uploadTarget, writeText } from "./file-writes.ts";
 import { type FileWatch, type WatchTimings, type WorkspaceChange, WorkspaceWatcher } from "./watch.ts";
 
 export type WorkspacesOptions = {
@@ -27,6 +29,10 @@ export type WorkspacesOptions = {
   folderOf: (id: string) => string | undefined;
   audit: AuditLog;
   isSensitive: IsSensitive;
+  /** A sensitive folder lies in this one (or is it): it is never renamed or deleted. */
+  holdsSensitive?: IsSensitive;
+  /** A folder of the agent's own for files on their way up from a device; without it uploads are refused. */
+  uploadsDir?: string;
   /** An absolute folder of the agent's own that stays empty: git's hooks folder (made when missing). */
   hooksDir: string;
   trash?: Trash;
@@ -58,11 +64,17 @@ export class Workspaces {
   private readonly trash: Trash;
   private readonly writing = new Set<string>();
   private readonly watching = new Map<string, Watching>();
+  private readonly uploads: Uploads | undefined;
+  /** Uploads on their way: where each goes. */
+  private readonly targets = new Map<string, { path: string; overwrite: boolean }>();
 
   constructor(private readonly opts: WorkspacesOptions) {
     mkdirSync(opts.hooksDir, { recursive: true, mode: 0o700 });
     this.run = gitRunner({ hooksDir: opts.hooksDir, ...(opts.extraGitConfig ? { extraConfig: opts.extraGitConfig } : {}) });
     this.trash = opts.trash ?? systemTrash();
+    if (opts.uploadsDir !== undefined) {
+      this.uploads = new Uploads(opts.uploadsDir, { limits: { fileMaxBytes: TRANSFER_LIMITS.fileBytes, messageMaxBytes: TRANSFER_LIMITS.fileBytes, pieceMaxBytes: TRANSFER_LIMITS.pieceBytes } });
+    }
     this.failures = new GitFailureMemory(opts.now ? { now: opts.now } : {});
   }
 
@@ -106,6 +118,83 @@ export class Workspaces {
 
   async findContents(id: string, q: ContentQuery): Promise<ContentResult> {
     return findContents(this.run, await this.root(id), q, this.opts.isSensitive);
+  }
+
+  // --- Explorer (changes) ---
+
+  private get guards(): WriteGuards {
+    return { isSensitive: this.opts.isSensitive, holdsSensitive: this.opts.holdsSensitive ?? (() => false) };
+  }
+
+  async fileWrite(id: string, req: { path: string; text: string; baseRevision: string; overwrite: boolean }, device: string): Promise<FileWritten> {
+    const root = await this.root(id);
+    const done = await writeText(root, req, this.guards);
+    this.audit(device, "file_write", root, id, "");
+    return done;
+  }
+
+  async entryCreate(id: string, path: string, dir: boolean, device: string): Promise<void> {
+    const root = await this.root(id);
+    await createEntry(root, path, dir, this.guards);
+    this.audit(device, "file_create", root, id, "");
+  }
+
+  async entryRename(id: string, path: string, name: string, device: string): Promise<void> {
+    const root = await this.root(id);
+    await renameEntry(root, path, name, this.guards);
+    this.audit(device, "file_rename", root, id, "");
+  }
+
+  async entryDelete(id: string, path: string, device: string): Promise<void> {
+    const root = await this.root(id);
+    await deleteEntry(root, path, this.trash, this.guards);
+    this.audit(device, "file_delete", root, id, "");
+  }
+
+  async fileDownload(id: string, req: { path: string; offset: number; length: number; revision: string }): Promise<FileData> {
+    return readFilePiece(await this.root(id), req, this.opts.isSensitive);
+  }
+
+  /**
+   * One piece of a file for the workspace. The piece is kept before anything
+   * is awaited, so pieces that arrive one after another stay in order; the
+   * last one puts the file in place.
+   */
+  async fileUpload(id: string, p: { uploadId: string; path: string; size: number; overwrite: boolean; offset: number; data: Uint8Array }, device: string): Promise<void> {
+    const uploads = this.uploads;
+    if (!uploads) throw new AgentError(ErrorCode.INVALID, "this machine takes no uploads", { reason: ErrorReason.UNSUPPORTED_REQUEST });
+    let whole: boolean;
+    try {
+      whole = uploads.put({ uploadId: p.uploadId, threadId: id, name: p.path.split("/").at(-1) ?? "", mimeType: "", size: p.size, offset: p.offset, data: p.data });
+    } catch (err) {
+      this.targets.delete(p.uploadId);
+      throw err;
+    }
+    if (p.offset === 0) this.targets.set(p.uploadId, { path: p.path, overwrite: p.overwrite });
+    const target = this.targets.get(p.uploadId);
+    try {
+      const root = await this.root(id);
+      // Refused at the first piece, before the rest of the file travels.
+      if (p.offset === 0 && target) await uploadTarget(root, target.path, target.overwrite, this.guards);
+      if (!whole || !target) return;
+      const [upload] = uploads.take(id, [p.uploadId]);
+      if (!upload) return;
+      try {
+        await placeUpload(root, upload.file, target.path, target.overwrite, this.guards);
+      } finally {
+        uploads.discard(upload);
+        this.targets.delete(p.uploadId);
+      }
+      this.audit(device, "file_upload", root, id, "");
+    } catch (err) {
+      this.fileUploadCancel(p.uploadId);
+      throw err;
+    }
+  }
+
+  fileUploadCancel(uploadId: string): void {
+    this.uploads?.cancel(uploadId);
+    this.targets.delete(uploadId);
   }
 
   /**

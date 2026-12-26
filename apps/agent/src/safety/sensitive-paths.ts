@@ -80,13 +80,19 @@ export function createSensitiveCheck(opts: SensitiveOptions = {}) {
   const allowed = (opts.except ?? []).map(norm);
   const within = (p: string, d: string): boolean => p === d || p.startsWith(d.endsWith(sep) ? d : d + sep);
 
-  return (path: string): boolean => {
+  const check = (path: string): boolean => {
     if (!path) return false;
     const p = norm(path);
     if (exact.includes(p)) return true;
     if (allowed.some((d) => within(p, d))) return false;
     return dirs.some((d) => within(p, d));
   };
+  /** A sensitive folder lies in `path` (or is it): moving `path` would take it along, out of this check's sight. */
+  const holds = (path: string): boolean => {
+    const p = norm(path);
+    return [...exact, ...dirs].some((d) => within(d, p));
+  };
+  return Object.assign(check, { holds });
 }
 
 /** True when a command line or tool input mentions a sensitive path. */

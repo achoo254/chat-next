@@ -1,9 +1,10 @@
 // The Explorer's reads of a workspace: a folder by pages (with what git
 // ignores and what changed), a file for a preview, file names and file
-// contents to find. Read only. Every path goes through resolveInside, a
+// contents to find. Changes are in file-writes.ts. Every path goes through resolveInside, a
 // symbolic link is followed only when it stays inside the workspace, secret
 // files are never listed, read or searched, and every walk, read and git
 // call has a cap.
+import { createHash } from "node:crypto";
 import { constants, type Dirent } from "node:fs";
 import { open, opendir, realpath, stat } from "node:fs/promises";
 import { join } from "node:path";
@@ -189,7 +190,10 @@ export async function listDirPage(run: GitRunner, root: string, rel: string, req
 }
 
 export type FileKind = "text" | "image" | "binary" | "tooLarge";
-export type FilePreview = { kind: FileKind; size: number; mtime: number; mime: string; text: string; data: Uint8Array };
+export type FilePreview = { kind: FileKind; size: number; mtime: number; mime: string; text: string; data: Uint8Array; /** Text only, "" otherwise. */ revision: string };
+
+/** What a text file's bytes are known by: a device edits from one, and saves only onto the same. */
+export const revisionOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
 const IMAGE_MIME: Record<string, string> = {
   png: "image/png",
@@ -215,7 +219,7 @@ export async function readFilePreview(root: string, rel: string, isSensitive: Is
     if (!info.isFile()) throw new AgentError(ErrorCode.INVALID, "not a regular file", { reason: ErrorReason.UNSPECIFIED });
     // A second name of a file may be a secret file elsewhere under an innocent name.
     if (info.nlink > 1) throw secretFileError();
-    const base = { size: info.size, mtime: Math.floor(info.mtimeMs), mime: "", text: "", data: new Uint8Array() };
+    const base = { size: info.size, mtime: Math.floor(info.mtimeMs), mime: "", text: "", data: new Uint8Array(), revision: "" };
     const ext = real.slice(real.lastIndexOf(".") + 1).toLowerCase();
     const mime = IMAGE_MIME[ext];
     if (mime) {
@@ -229,7 +233,7 @@ export async function readFilePreview(root: string, rel: string, isSensitive: Is
     const bytes = await readAll(fh, info.size);
     if (bytes.includes(0)) return { ...base, kind: "binary" };
     try {
-      return { ...base, kind: "text", text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+      return { ...base, kind: "text", text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), revision: revisionOf(bytes) };
     } catch {
       return { ...base, kind: "binary" };
     }
@@ -238,7 +242,7 @@ export async function readFilePreview(root: string, rel: string, isSensitive: Is
   }
 }
 
-async function readAll(fh: Awaited<ReturnType<typeof open>>, size: number): Promise<Uint8Array> {
+export async function readAll(fh: Awaited<ReturnType<typeof open>>, size: number): Promise<Uint8Array> {
   const buf = Buffer.alloc(size);
   let at = 0;
   while (at < size) {

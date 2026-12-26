@@ -8,7 +8,8 @@
 // using or removing a sign-in secret: never its value; a terminal opened,
 // closed or refused to a device: never a typed byte or its output; a git
 // write to a workspace: what and how many files, never a path, a file's
-// content or a commit message; the usage rules switched, the usage ledger
+// content or a commit message; a workspace's file written, made, renamed,
+// deleted or uploaded: never its path or content; the usage rules switched, the usage ledger
 // deleted; Advisor's key set or removed (its fingerprint, never the key), and
 // a session's automatic Advisor turned on or off; a folder macOS protects the
 // user let tunelo ask macOS for; Observatory's content kept or not for a
@@ -54,6 +55,11 @@ export type AuditAction =
   | "git_pull"
   | "git_push"
   | "git_rebase"
+  | "file_write"
+  | "file_create"
+  | "file_rename"
+  | "file_delete"
+  | "file_upload"
   | "usage_rules"
   | "usage_ops_digest"
   | "usage_delete"

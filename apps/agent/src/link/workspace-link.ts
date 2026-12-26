@@ -4,6 +4,7 @@
 // whose changes it hears until it stops or its connection closes.
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { ErrorCode, ErrorReason, type Frame, type FrameSchema, GitFileState, WsFileKind, WsGitArea, WsGitDiffSource } from "@achoo254/chat-proto/remote/remote";
+import { AttachmentError } from "../attachments/uploads.ts";
 import { AgentError } from "../core/agent-core.ts";
 import type { FileKind } from "../workspace/files.ts";
 import type { DiffSource, LogEntry } from "../workspace/git-ops.ts";
@@ -22,6 +23,13 @@ export type WorkspaceFrame = Extract<
       | "wsDirList"
       | "wsFileRead"
       | "wsFindNames"
+      | "wsFileWrite"
+      | "wsEntryCreate"
+      | "wsEntryRename"
+      | "wsEntryDelete"
+      | "wsFileUpload"
+      | "wsFileUploadCancel"
+      | "wsFileDownload"
       | "wsFindContents"
       | "wsWatch"
       | "wsGitStatus"
@@ -154,8 +162,35 @@ export class WorkspaceLink {
         const f = await w.fileRead(v.workspaceId, v.path);
         return this.send(id, {
           case: "wsFileReadResult",
-          value: { workspaceId: v.workspaceId, path: v.path, kind: KIND[f.kind], size: BigInt(f.size), mtime: BigInt(f.mtime), mime: f.mime, text: f.text, data: f.data },
+          value: { workspaceId: v.workspaceId, path: v.path, kind: KIND[f.kind], size: BigInt(f.size), mtime: BigInt(f.mtime), mime: f.mime, text: f.text, data: f.data, revision: f.revision },
         });
+      }
+      case "wsFileWrite": {
+        const v = b.value;
+        const f = await w.fileWrite(v.workspaceId, { path: v.path, text: v.text, baseRevision: v.baseRevision, overwrite: v.overwrite }, device);
+        return this.send(id, { case: "wsFileWritten", value: { workspaceId: v.workspaceId, path: v.path, size: BigInt(f.size), mtime: BigInt(f.mtime), revision: f.revision } });
+      }
+      case "wsEntryCreate":
+        await w.entryCreate(b.value.workspaceId, b.value.path, b.value.dir, device);
+        return this.send(id, { case: "ack", value: {} });
+      case "wsEntryRename":
+        await w.entryRename(b.value.workspaceId, b.value.path, b.value.name, device);
+        return this.send(id, { case: "ack", value: {} });
+      case "wsEntryDelete":
+        await w.entryDelete(b.value.workspaceId, b.value.path, device);
+        return this.send(id, { case: "ack", value: {} });
+      case "wsFileUpload": {
+        const v = b.value;
+        await w.fileUpload(v.workspaceId, { uploadId: v.uploadId, path: v.path, size: Number(v.size), overwrite: v.overwrite, offset: Number(v.offset), data: v.data }, device);
+        return this.send(id, { case: "ack", value: {} });
+      }
+      case "wsFileUploadCancel":
+        w.fileUploadCancel(b.value.uploadId);
+        return this.send(id, { case: "ack", value: {} });
+      case "wsFileDownload": {
+        const v = b.value;
+        const f = await w.fileDownload(v.workspaceId, { path: v.path, offset: Number(v.offset), length: v.length, revision: v.revision });
+        return this.send(id, { case: "wsFileData", value: { workspaceId: v.workspaceId, path: v.path, offset: v.offset, data: f.data, size: BigInt(f.size), revision: f.revision } });
       }
       case "wsFindNames": {
         const v = b.value;
@@ -262,7 +297,7 @@ export class WorkspaceLink {
  * never the absolute path the system put in its message.
  */
 export function publicError(err: unknown, rel: string): unknown {
-  if (err instanceof AgentError || err instanceof OutsideFolderError) return err;
+  if (err instanceof AgentError || err instanceof OutsideFolderError || err instanceof AttachmentError) return err;
   const code = (err as { code?: unknown } | null)?.code;
   if (typeof code !== "string") return new AgentError(ErrorCode.INTERNAL, "the workspace request failed", { reason: ErrorReason.UNSPECIFIED });
   if (code === "ENOENT") return new AgentError(ErrorCode.INVALID, "no such file or folder", { reason: ErrorReason.FOLDER_NOT_FOUND, subject: rel });
