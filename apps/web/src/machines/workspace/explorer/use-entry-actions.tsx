@@ -244,12 +244,16 @@ export function useEntryActions({ link, workspaceId, name, tree, movable, onOpen
 		) : moveState !== null || cutPath !== null ? (
 			<div className="ws-foot ws-move-note" role="status" data-id="workspace-move-note">
 				<p>{moveState === null ? f.isCut(baseName(cutPath ?? "")) : moveState.kind === "moving" ? f.moving(baseName(moveState.path)) : f.moved(baseName(moveState.path), place(parentOf(moveState.path)))}</p>
-				{moveState?.kind === "done" && (
-					<button type="button" className="btn btn-sm" onClick={() => void move(moveState.path, moveState.from, true)}>
-						{f.undo}
-					</button>
+				{moveState?.kind !== "moving" && (
+					<div className="ws-move-acts">
+						{moveState?.kind === "done" && (
+							<button type="button" className="btn btn-sm" onClick={() => void move(moveState.path, moveState.from, true)}>
+								{f.undo}
+							</button>
+						)}
+						{dismiss(() => (moveState === null ? setCutPath(null) : setMoveState(null)))}
+					</div>
 				)}
-				{moveState?.kind !== "moving" && dismiss(() => (moveState === null ? setCutPath(null) : setMoveState(null)))}
 			</div>
 		) : null;
 	return { create, pickFiles, upload, rename, remove, move: (path, dir) => void move(path, dir), cutPath, cut, uncut: () => setCutPath(null), paste, menuOf, element, notice };
