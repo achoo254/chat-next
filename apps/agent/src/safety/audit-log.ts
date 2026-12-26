@@ -58,6 +58,7 @@ export type AuditAction =
   | "file_write"
   | "file_create"
   | "file_rename"
+  | "file_move"
   | "file_delete"
   | "file_upload"
   | "usage_rules"

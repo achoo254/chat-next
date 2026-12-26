@@ -21,7 +21,7 @@ import { GitFailureMemory } from "../advisor/git-failure-memory.ts";
 import * as ops from "./git-ops.ts";
 import { type WorkspaceStatus, readStatus, statusFingerprint } from "./git-status.ts";
 import { type IsSensitive, isSecretPath } from "./paths.ts";
-import { type FileData, type FileWritten, TRANSFER_LIMITS, type WriteGuards, createEntry, deleteEntry, placeUpload, readFilePiece, renameEntry, uploadTarget, writeText } from "./file-writes.ts";
+import { type FileData, type FileWritten, TRANSFER_LIMITS, type WriteGuards, createEntry, deleteEntry, moveEntry, placeUpload, readFilePiece, renameEntry, uploadTarget, writeText } from "./file-writes.ts";
 import { type FileWatch, type WatchTimings, type WorkspaceChange, WorkspaceWatcher } from "./watch.ts";
 
 export type WorkspacesOptions = {
@@ -143,6 +143,12 @@ export class Workspaces {
     const root = await this.root(id);
     await renameEntry(root, path, name, this.guards);
     this.audit(device, "file_rename", root, id, "");
+  }
+
+  async entryMove(id: string, path: string, toDir: string, device: string): Promise<void> {
+    const root = await this.root(id);
+    await moveEntry(root, path, toDir, this.guards);
+    this.audit(device, "file_move", root, id, "");
   }
 
   async entryDelete(id: string, path: string, device: string): Promise<void> {

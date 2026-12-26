@@ -363,6 +363,9 @@ Thiết bị xem tệp và git của một workspace (một dự án của máy)
   `overwrite`. Tệp được thay nguyên cả tệp (ghi tệp tạm cạnh đó rồi đổi tên), giữ quyền và BOM. Đường dẫn qua cùng bộ chặn với phần
   xem: ngoài workspace, tên bí mật, nơi nhạy cảm, tệp nhiều hard link đều bị từ chối; thư mục chứa nơi nhạy cảm không đổi tên,
   không xoá được. Agent cũ trả `ERROR_REASON_UNSUPPORTED_REQUEST`; web chỉ hiện các nút này từ 3.109.0.
+- **Explorer (chuyển thư mục, 3.110.0)**: `WsEntryMove` đưa tệp, liên kết (chính nó) hay cả thư mục vào một thư mục khác của
+  workspace, giữ tên cũ. Không ghi đè (`ERROR_REASON_WORKSPACE_FILE_EXISTS`), không đưa thư mục vào chính nó hay thư mục con (so
+  bằng dev và inode, nên đi qua liên kết cũng bị chặn), cùng bộ chặn với đổi tên. Web chỉ cho kéo thả từ 3.110.0.
 - **Theo dõi thay đổi** chỉ khi có thiết bị đang xem (`WsWatch`): `fs.watch` đệ quy, gom 125 ms (tối đa 1 giây), bỏ
   `node_modules`, `dist`, `build`…; đọc lại `git status` sau thay đổi, cách nhau ít nhất 3 giây, và 60 giây một lần dù không
   có sự kiện; chỉ báo `git` khi trạng thái thật sự khác. Trên Linux (watch đệ quy sẽ giữ watch cho mọi thư mục, kể cả

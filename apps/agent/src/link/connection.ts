@@ -1108,6 +1108,7 @@ export class Connection {
         case "wsFileWrite":
         case "wsEntryCreate":
         case "wsEntryRename":
+        case "wsEntryMove":
         case "wsEntryDelete":
         case "wsFileUpload":
         case "wsFileUploadCancel":

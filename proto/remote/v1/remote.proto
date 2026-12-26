@@ -472,6 +472,8 @@ message Frame {
     // B → A
     WsFileWritten ws_file_written = 253;
     WsFileData ws_file_data = 254;
+    // A → B, answered with Ack (tunelo 3.110.0+)
+    WsEntryMove ws_entry_move = 255;
   }
 }
 
@@ -2128,7 +2130,7 @@ enum ErrorReason {
   // WsFileWrite or WsFileDownload: the file is no longer the one the device
   // read (its revision differs): nothing was written.
   ERROR_REASON_WORKSPACE_FILE_CHANGED = 106;
-  // WsEntryCreate, WsEntryRename or WsFileUpload onto a name that is taken
+  // WsEntryCreate, WsEntryRename, WsEntryMove or WsFileUpload onto a name that is taken
   // (subject: the name).
   ERROR_REASON_WORKSPACE_FILE_EXISTS = 107;
 }
@@ -3986,9 +3988,9 @@ message WsFileReadResult {
 // Paths follow the rules above. A name that would be a secret file is refused
 // with ERROR_REASON_SECRET_FILE (it would never show in the Explorer), one no
 // file system takes with ERROR_REASON_NAME_INVALID. The workspace's own folder
-// is never renamed or deleted, nor is a folder holding one the machine keeps
+// is never renamed, moved or deleted, nor is a folder holding one the machine keeps
 // sensitive. Each change is written to the consent log (file_write,
-// file_create, file_rename, file_delete, file_upload), never with a path or a
+// file_create, file_rename, file_move, file_delete, file_upload), never with a path or a
 // file's content.
 
 // A → B: replaces the text of an existing text file, whole or not at all.
@@ -4027,6 +4029,17 @@ message WsEntryRename {
   string path = 2;
   // One path part.
   string name = 3;
+}
+
+// A → B (tunelo 3.110.0+): puts a file, a link (itself) or a folder with all
+// it holds into another existing folder of the workspace, under the name it
+// has; never replaces anything. A folder never goes into itself or a folder
+// it holds. Answered with Ack.
+message WsEntryMove {
+  string workspace_id = 1;
+  string path = 2;
+  // The folder it goes to; "" is the workspace's own.
+  string to_dir = 3;
 }
 
 // A → B: moves a file, a link (itself) or a folder with all it holds to the

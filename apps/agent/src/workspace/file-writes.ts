@@ -1,14 +1,14 @@
 // A device's changes to a workspace's files from the Explorer: a text file
-// saved, a file or folder made, renamed or moved to the trash, a file taken
-// up or sent down in pieces. A path's folder is resolved inside the
-// workspace first (paths.ts), then the entry itself is looked at with lstat,
-// so a link is renamed or trashed as the link it is. Nothing is replaced
+// saved, a file or folder made, renamed, put into another folder or moved to
+// the trash, a file taken up or sent down in pieces. A path's folder is
+// resolved inside the workspace first (paths.ts), then the entry itself is
+// looked at with lstat, so a link is renamed or trashed as the link it is. Nothing is replaced
 // unless the user said so, a file is replaced whole or not at all, and
 // nothing is ever deleted for good.
 import { randomBytes } from "node:crypto";
 import { type BigIntStats, constants } from "node:fs";
 import { chmod, copyFile, lstat, mkdir, open, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { ErrorCode, ErrorReason } from "@achoo254/chat-proto/remote/remote";
 import { AgentError } from "../core/agent-core.ts";
 import { OutsideFolderError } from "../safety/session-files.ts";
@@ -145,13 +145,32 @@ export async function createEntry(root: string, rel: string, dir: boolean, guard
 export async function renameEntry(root: string, rel: string, name: string, guards: WriteGuards): Promise<void> {
   assertNewName(name);
   const from = await placeOf(root, rel, guards);
+  await relocate(from, from.parent, name, guards);
+}
+
+/** Puts the entry `rel` into the folder `toDir` ("" is the workspace's own) under the name it has. */
+export async function moveEntry(root: string, rel: string, toDir: string, guards: WriteGuards): Promise<void> {
+  const from = await placeOf(root, rel, guards);
+  const { real: parent } = await resolveInside(root, toDir, guards.isSensitive);
+  const source = await lstat(from.full, { bigint: true });
+  // By identity, not by path: a link or another spelling may lead into the entry too.
+  for (let dir = parent; ; dir = dirname(dir)) {
+    const at = await lstat(dir, { bigint: true });
+    if (at.dev === source.dev && at.ino === source.ino) throw invalid("a folder cannot go into itself", ErrorReason.UNSPECIFIED);
+    if (dir === root || dir === dirname(dir)) break;
+  }
+  await relocate(from, parent, from.name, guards);
+}
+
+/** Gives the entry at `from` the place `parent`/`name`, never over another one. */
+async function relocate(from: Place, parent: string, name: string, guards: WriteGuards): Promise<void> {
   if (guards.holdsSensitive(from.full)) throw secretFileError();
   const source = await lstat(from.full, { bigint: true });
-  const to = join(from.parent, name);
+  const to = join(parent, name);
   if (guards.isSensitive(to)) throw secretFileError();
   const taken = await entryAt(to);
   // The same entry under another spelling (File.ts → file.ts where the file system ignores case) is free to take.
-  const respelled = taken !== undefined && taken.dev === source.dev && taken.ino === source.ino && from.name.normalize("NFC").toLowerCase() === name.normalize("NFC").toLowerCase();
+  const respelled = parent === from.parent && taken !== undefined && taken.dev === source.dev && taken.ino === source.ino && from.name.normalize("NFC").toLowerCase() === name.normalize("NFC").toLowerCase();
   if (taken && !respelled) throw exists(name);
   await rename(from.full, to);
 }

@@ -85,6 +85,46 @@ describe("making, renaming and deleting", () => {
     expect((await reasonOf(ws.entryRename("w", "A.txt", "../x", DEVICE))).reason).toBe(ErrorReason.NAME_INVALID);
   });
 
+  it("puts a file or a whole folder into another folder and back, never over something", async () => {
+    const { ws, dir, audit } = setup();
+    mkdirSync(join(dir, "docs"));
+    writeFileSync(join(dir, "src", "b.ts"), "b");
+    await ws.entryMove("w", "a.txt", "docs", DEVICE);
+    await ws.entryMove("w", "src", "docs", DEVICE);
+    expect(readdirSync(dir)).toEqual(["docs"]);
+    expect(readFileSync(join(dir, "docs/a.txt"), "utf8")).toBe("one\n");
+    expect(readFileSync(join(dir, "docs/src/b.ts"), "utf8")).toBe("b");
+    expect(audit.list().map((e) => e.action)).toContain("file_move");
+    await ws.entryMove("w", "docs/a.txt", "", DEVICE);
+    writeFileSync(join(dir, "docs", "a.txt"), "other");
+    expect(await reasonOf(ws.entryMove("w", "a.txt", "docs", DEVICE))).toMatchObject({ reason: ErrorReason.WORKSPACE_FILE_EXISTS, subject: "a.txt" });
+    expect(readFileSync(join(dir, "a.txt"), "utf8")).toBe("one\n");
+    expect(readFileSync(join(dir, "docs/a.txt"), "utf8")).toBe("other");
+    // Where it is already changes nothing; onto a file, and into a folder that is not there.
+    await ws.entryMove("w", "a.txt", "", DEVICE);
+    await expect(ws.entryMove("w", "docs/src/b.ts", "a.txt", DEVICE)).rejects.toThrow();
+    await expect(ws.entryMove("w", "a.txt", "gone", DEVICE)).rejects.toThrow();
+    expect(readdirSync(dir).sort()).toEqual(["a.txt", "docs"]);
+  });
+
+  it("never puts a folder into itself or a folder it holds, through a link either", async () => {
+    const { ws, dir } = setup();
+    mkdirSync(join(dir, "src", "deep"));
+    if (posix) symlinkSync(join(dir, "src", "deep"), join(dir, "way-in"));
+    for (const to of ["src", "src/deep", ...(posix ? ["way-in"] : [])]) await expect(ws.entryMove("w", "src", to, DEVICE), to).rejects.toThrow("into itself");
+    expect(existsSync(join(dir, "src", "deep"))).toBe(true);
+  });
+
+  it.skipIf(!posix)("moves a link itself, never what it points to, and nothing out through one", async () => {
+    const { ws, dir, outside } = setup();
+    symlinkSync(outside, join(dir, "link"));
+    expect((await reasonOf(ws.entryMove("w", "a.txt", "link", DEVICE))).reason).toBe(ErrorReason.PATH_OUTSIDE_FOLDER);
+    expect((await reasonOf(ws.entryMove("w", "a.txt", "../outside", DEVICE))).reason).toBe(ErrorReason.PATH_OUTSIDE_FOLDER);
+    await ws.entryMove("w", "link", "src", DEVICE);
+    expect(lstatSync(join(dir, "src", "link")).isSymbolicLink()).toBe(true);
+    expect(readdirSync(outside)).toEqual(["secret.txt"]);
+  });
+
   it("moves to the trash, and deletes nothing when the trash refuses", async () => {
     const { ws, dir, trashed } = setup();
     await ws.entryDelete("w", "src", DEVICE);
@@ -116,6 +156,7 @@ describe("what no change may touch", () => {
     () => ws.fileWrite("w", save(path, "x", "", true), DEVICE),
     () => ws.entryCreate("w", path, false, DEVICE),
     () => ws.entryRename("w", path, "renamed", DEVICE),
+    () => ws.entryMove("w", path, "src", DEVICE),
     () => ws.entryDelete("w", path, DEVICE),
     () => ws.fileDownload("w", { path, offset: 0, length: 0, revision: "" }),
     () => ws.fileUpload("w", { uploadId: "upload-0001", path, size: 1, overwrite: true, offset: 0, data: new Uint8Array(1) }, DEVICE),
@@ -128,6 +169,7 @@ describe("what no change may touch", () => {
     writeFileSync(join(dir, ".git", "config"), "");
     for (const path of [".env", ".git/config"]) for (const p of changes(ws, path)) expect((await reasonOf(p())).reason, path).toBe(ErrorReason.SECRET_FILE);
     expect((await reasonOf(ws.entryRename("w", "a.txt", ".env.local", DEVICE))).reason).toBe(ErrorReason.SECRET_FILE);
+    expect((await reasonOf(ws.entryMove("w", "a.txt", ".git", DEVICE))).reason).toBe(ErrorReason.SECRET_FILE);
     expect(readFileSync(join(dir, ".env"), "utf8")).toBe("TOKEN=1");
   });
 
@@ -137,6 +179,7 @@ describe("what no change may touch", () => {
     for (const path of ["../outside/secret.txt", ...(posix ? ["out/secret.txt"] : [])]) for (const p of changes(ws, path)) expect((await reasonOf(p())).reason, path).toBe(ErrorReason.PATH_OUTSIDE_FOLDER);
     expect((await reasonOf(ws.entryDelete("w", "", DEVICE))).reason).toBe(ErrorReason.PATH_OUTSIDE_FOLDER);
     expect((await reasonOf(ws.entryRename("w", "", "x", DEVICE))).reason).toBe(ErrorReason.PATH_OUTSIDE_FOLDER);
+    expect((await reasonOf(ws.entryMove("w", "", "src", DEVICE))).reason).toBe(ErrorReason.PATH_OUTSIDE_FOLDER);
     expect(readFileSync(join(outside, "secret.txt"), "utf8")).toBe("OUTSIDE");
   });
 
@@ -144,10 +187,12 @@ describe("what no change may touch", () => {
     const base = tempDir("ws-sensitive-");
     const dir = join(base, "work");
     mkdirSync(join(dir, "conf", "keys"), { recursive: true });
+    mkdirSync(join(dir, "src"));
     const check = createSensitiveCheck({ home: base, extra: [join(dir, "conf", "keys")] });
     const { ws } = workspaces({ w: dir }, { isSensitive: check, holdsSensitive: check.holds });
     for (const path of ["conf", "conf/keys"]) {
       expect((await reasonOf(ws.entryRename("w", path, "moved", DEVICE))).reason, path).toBe(ErrorReason.SECRET_FILE);
+      expect((await reasonOf(ws.entryMove("w", path, "src", DEVICE))).reason, path).toBe(ErrorReason.SECRET_FILE);
       expect((await reasonOf(ws.entryDelete("w", path, DEVICE))).reason, path).toBe(ErrorReason.SECRET_FILE);
     }
     expect(existsSync(join(dir, "conf", "keys"))).toBe(true);

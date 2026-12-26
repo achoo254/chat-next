@@ -26,6 +26,7 @@ export type WorkspaceFrame = Extract<
       | "wsFileWrite"
       | "wsEntryCreate"
       | "wsEntryRename"
+      | "wsEntryMove"
       | "wsEntryDelete"
       | "wsFileUpload"
       | "wsFileUploadCancel"
@@ -175,6 +176,9 @@ export class WorkspaceLink {
         return this.send(id, { case: "ack", value: {} });
       case "wsEntryRename":
         await w.entryRename(b.value.workspaceId, b.value.path, b.value.name, device);
+        return this.send(id, { case: "ack", value: {} });
+      case "wsEntryMove":
+        await w.entryMove(b.value.workspaceId, b.value.path, b.value.toDir, device);
         return this.send(id, { case: "ack", value: {} });
       case "wsEntryDelete":
         await w.entryDelete(b.value.workspaceId, b.value.path, device);
