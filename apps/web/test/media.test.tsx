@@ -568,6 +568,23 @@ describe("copying a picture from the message menu", () => {
 	});
 });
 
+describe("downloading from an album's message menu", () => {
+	it("saves the picture that was pressed, not the first", async () => {
+		const { f, lan, chat } = setup(true);
+		const seqs = [1, 2].map((seed) => f.sendFile(lan, chat, photo(seed), "", 31));
+		const log = await open(f, chat);
+		const names: string[] = [];
+		URL.createObjectURL ??= () => "blob:x";
+		vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+			names.push(this.download);
+		});
+		fireEvent.contextMenu(await within(log).findByRole("button", { name: "Ảnh 2" }, LONG));
+		const menu = await screen.findByRole("menu", {}, LONG);
+		fireEvent.click(within(menu).getByRole("menuitem", { name: "Tải xuống" }));
+		await waitFor(() => expect(names).toEqual([`anh-${chat}-${seqs[1]}.jpg`]), LONG);
+	});
+});
+
 describe("voice recording", () => {
 	/** MediaRecorder and a microphone stream, enough for the recorder to run in jsdom. */
 	function stubRecording(getUserMedia: () => Promise<MediaStream>) {

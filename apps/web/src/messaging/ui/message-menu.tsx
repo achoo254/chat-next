@@ -348,17 +348,16 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, mediaSeq, anc
 			});
 		}
 		if (message.text !== "") entries.push(copyEntry);
-		const media = message.media;
-		// In an album, the picture under the pointer rather than the one carrying the menu.
+		// In an album, the picture or file under the pointer rather than the one carrying the menu.
 		const pressed = store.items(chatId).find((other) => other.kind === "message" && other.message.seq === mediaSeq);
-		const pictured = pressed?.kind === "message" ? pressed.message : message;
-		const picture = pictured.media;
-		if (picture !== undefined && canCopyImage(picture)) {
+		const holder = pressed?.kind === "message" ? pressed.message : message;
+		const media = holder.media;
+		if (media !== undefined && canCopyImage(media)) {
 			entries.push({
 				label: copy.menu.copyImage,
 				icon: "copy",
 				run: () => {
-					void copyImage(source, chatId, pictured.seq, picture).then((result) =>
+					void copyImage(source, chatId, holder.seq, media).then((result) =>
 						toasts.show(result === "copied" ? copy.menu.copiedImage : result === "gone" ? copy.menu.mediaGone : copy.common.failed),
 					);
 				},
@@ -371,7 +370,7 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, mediaSeq, anc
 				run: () => {
 					toasts.show(copy.menu.downloading);
 					void import("../media/download.ts")
-						.then(({ downloadMedia }) => downloadMedia(source, chatId, message.seq, media))
+						.then(({ downloadMedia }) => downloadMedia(source, chatId, holder.seq, media))
 						.then(
 							(ok) => {
 								if (!ok) toasts.show(copy.menu.mediaGone);
