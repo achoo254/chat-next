@@ -741,6 +741,8 @@ export const zhCNScreens: ScreensCopy = {
 		replySelected: "回复所选文字",
 		copy: "复制",
 		copiedText: "文字已复制",
+		copyImage: "复制图片",
+		copiedImage: "图片已复制",
 		hideGifs: (name: string) => `隐藏 ${name} 的 GIF 和贴纸`,
 		showGifs: (name: string) => `重新显示 ${name} 的 GIF 和贴纸`,
 		download: "下载",

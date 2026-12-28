@@ -748,6 +748,8 @@ export const viScreens = {
 		replySelected: "Trả lời đoạn đã chọn",
 		copy: "Sao chép",
 		copiedText: "Đã sao chép nội dung",
+		copyImage: "Sao chép ảnh",
+		copiedImage: "Đã sao chép ảnh",
 		hideGifs: (name: string) => `Ẩn GIF, nhãn dán của ${name}`,
 		showGifs: (name: string) => `Hiện lại GIF, nhãn dán của ${name}`,
 		download: "Tải xuống",

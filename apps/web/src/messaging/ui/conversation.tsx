@@ -162,6 +162,7 @@ function MessageMenu({ chat, readOutboxMaxSeq }: { chat: Chat; readOutboxMaxSeq:
 				itemKey={target.key}
 				chat={chat}
 				picker={target.picker === true}
+				mediaSeq={target.mediaSeq ?? 0}
 				anchor={target.anchor}
 				readOutboxMaxSeq={readOutboxMaxSeq}
 			/>

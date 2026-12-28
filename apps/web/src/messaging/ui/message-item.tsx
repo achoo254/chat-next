@@ -196,7 +196,11 @@ function SenderName({ name, tone, hidden, children }: { name: string; tone: stri
 /** Context menu on right click, long press or the keyboard (Enter, Shift+F10, Menu key). */
 function useMenuTrigger(chatId: number, itemKey: string) {
 	const ui = useUi();
-	return useContextTrigger((x, y) => ui.menu.set({ chatId, key: itemKey, anchor: pointAnchor(x, y) }), true);
+	return useContextTrigger((x, y, pressed) => {
+		const media = pressed instanceof Element ? pressed.closest<HTMLElement>("[data-media-seq]") : null;
+		const mediaSeq = Number(media?.dataset.mediaSeq ?? 0);
+		ui.menu.set({ chatId, key: itemKey, anchor: pointAnchor(x, y), ...(mediaSeq === 0 ? {} : { mediaSeq }) });
+	}, true);
 }
 
 /**

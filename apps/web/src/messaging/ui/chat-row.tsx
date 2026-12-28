@@ -51,30 +51,32 @@ function kindLabel(kind: ChatKind, copy: MessagingCopy): string {
 /**
  * Context menu on right click, long press or the menu keys (Menu, Shift+F10;
  * `own` also Enter, and only for keys pressed on the element itself, as on a
- * message). The tap that ends a long press does not also click.
+ * message). The tap that ends a long press does not also click. `pressed`: the
+ * element under the pointer or finger; null when opened from the keyboard.
  */
-export function useContextTrigger(open: (x: number, y: number) => void, own = false) {
+export function useContextTrigger(open: (x: number, y: number, pressed: EventTarget | null) => void, own = false) {
 	const press = useRef<{ timer: ReturnType<typeof setTimeout> | undefined; opened: boolean }>({ timer: undefined, opened: false });
 	const cancel = () => clearTimeout(press.current.timer);
 	return {
 		onContextMenu: (event: MouseEvent<HTMLElement>) => {
 			event.preventDefault();
-			open(event.clientX, event.clientY);
+			open(event.clientX, event.clientY, event.target);
 		},
 		onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
 			if (own && event.target !== event.currentTarget) return;
 			if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey) && !(own && event.key === "Enter")) return;
 			event.preventDefault();
 			const rect = event.currentTarget.getBoundingClientRect();
-			open(rect.left + rect.width / 2, rect.bottom);
+			open(rect.left + rect.width / 2, rect.bottom, null);
 		},
 		onTouchStart: (event: TouchEvent<HTMLElement>) => {
 			const touch = event.touches[0];
+			const pressed = event.target;
 			cancel();
 			press.current.opened = false;
 			press.current.timer = setTimeout(() => {
 				press.current.opened = true;
-				open(touch?.clientX ?? 0, touch?.clientY ?? 0);
+				open(touch?.clientX ?? 0, touch?.clientY ?? 0, pressed);
 			}, LONG_PRESS_MS);
 		},
 		onTouchEnd: cancel,

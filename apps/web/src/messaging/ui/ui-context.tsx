@@ -70,6 +70,8 @@ export interface MenuTarget {
 	readonly key: string;
 	/** Opened from the message's "Thả cảm xúc" button: straight to the emoji panel. */
 	readonly picker?: boolean;
+	/** The picture or file it was opened on: an album has one menu, on the message with its caption. */
+	readonly mediaSeq?: number;
 	/** Where it opened (viewport pixels): the pointer, or the button that opened it. The menu appears right there. */
 	readonly anchor: MenuAnchor;
 }

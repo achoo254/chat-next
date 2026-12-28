@@ -99,7 +99,7 @@ export function PictureView({ chatId, seq, media, size: wantedSize, cell = false
 	if (state.status === "gone") return <Gone style={style} compact={cell} />;
 	const loading = wanted !== null && state.status === "loading" && !video;
 	return (
-		<div ref={ref} className={`media-pic${video ? " video" : ""}${wide ? " wide" : ""}`} style={style}>
+		<div ref={ref} data-media-seq={seq} className={`media-pic${video ? " video" : ""}${wide ? " wide" : ""}`} style={style}>
 			<PictureLayers thumb={inlineThumbUrl(media.inlineThumb)} url={state.status === "ok" ? state.url : null} wide={wide} />
 			{video && size === undefined && media.size <= FRAME_MAX_BYTES && (
 				<VideoFrame chatId={chatId} seq={seq} media={media} enabled={near} loop={false} className="pic-full" />
@@ -162,7 +162,7 @@ export function FileCard({ chatId, seq, media }: { chatId: number; seq: number; 
 			.finally(() => setBusy(false));
 	};
 	return (
-		<div className="file-card">
+		<div className="file-card" data-media-seq={seq}>
 			<span className={gone ? "file-ext grey" : "file-ext"} aria-hidden="true">
 				{ext}
 			</span>

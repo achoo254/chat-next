@@ -488,6 +488,86 @@ describe("shared media and forwarding", () => {
 	});
 });
 
+describe("copying a picture from the message menu", () => {
+	/** A clipboard that takes pictures (jsdom has none): resolves what is written, as a browser does. */
+	function stubClipboard() {
+		const written: Blob[] = [];
+		class FakeItem {
+			constructor(readonly items: Record<string, Promise<Blob>>) {}
+		}
+		vi.stubGlobal("ClipboardItem", FakeItem);
+		const write = async (items: FakeItem[]) => {
+			for (const item of items) for (const value of Object.values(item.items)) written.push(await value);
+		};
+		Object.defineProperty(navigator, "clipboard", { configurable: true, value: { write } });
+		return written;
+	}
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		Reflect.deleteProperty(navigator, "clipboard");
+	});
+
+	const openMenu = async (log: HTMLElement, seq: number) => {
+		const row = await waitFor(() => {
+			const found = log.querySelector<HTMLElement>(`[data-seq="${seq}"]`);
+			if (found === null) throw new Error("no message");
+			return found;
+		}, LONG);
+		fireEvent.contextMenu(row);
+		return screen.findByRole("menu", {}, LONG);
+	};
+
+	it("puts the original on the clipboard and says so", async () => {
+		const { f, lan, chat } = setup(true);
+		const png = { ...photo(3), mimeType: "image/png" };
+		const seq = f.sendFile(lan, chat, png);
+		const log = await open(f, chat);
+		const written = stubClipboard();
+		const menu = await openMenu(log, seq);
+		fireEvent.click(within(menu).getByRole("menuitem", { name: "Sao chép ảnh" }));
+		expect(await screen.findByText("Đã sao chép ảnh", {}, LONG)).toBeTruthy();
+		expect(written.map((blob) => [blob.type, blob.size])).toEqual([["image/png", png.bytes.length]]);
+	});
+
+	it("copies the picture of an album that was pressed, not its first", async () => {
+		const { f, lan, chat } = setup(true);
+		for (const size of [1000, 1500]) f.sendFile(lan, chat, { ...photo(size), mimeType: "image/png", bytes: bytes(size) }, "", 31);
+		const log = await open(f, chat);
+		const written = stubClipboard();
+		fireEvent.contextMenu(await within(log).findByRole("button", { name: "Ảnh 2" }, LONG));
+		const menu = await screen.findByRole("menu", {}, LONG);
+		fireEvent.click(within(menu).getByRole("menuitem", { name: "Sao chép ảnh" }));
+		await waitFor(() => expect(written.map((blob) => blob.size)).toEqual([1500]), LONG);
+	});
+
+	it("says when the picture is gone", async () => {
+		const { f, lan, chat, server } = setup(true);
+		const seq = f.sendFile(lan, chat, { ...photo(4), kind: "document", name: "so-do.png", mimeType: "image/png" });
+		const log = await open(f, chat);
+		const written = stubClipboard();
+		const menu = await openMenu(log, seq);
+		server?.revoked.add(`${chat}:${seq}`);
+		fireEvent.click(within(menu).getByRole("menuitem", { name: "Sao chép ảnh" }));
+		expect(await screen.findByText("Media này không còn", {}, LONG)).toBeTruthy();
+		expect(written).toEqual([]);
+	});
+
+	it("is not offered on other files, nor where the browser cannot copy pictures", async () => {
+		const { f, lan, chat } = setup(true);
+		const pdf = f.sendFile(lan, chat, { kind: "document", name: "bao-cao.pdf", mimeType: "application/pdf", bytes: bytes(500) });
+		const picture = f.sendFile(lan, chat, photo(5));
+		const log = await open(f, chat);
+		const unsupported = await openMenu(log, picture);
+		expect(within(unsupported).queryByRole("menuitem", { name: "Sao chép ảnh" })).toBeNull();
+		fireEvent.keyDown(unsupported, { key: "Escape" });
+		stubClipboard();
+		const menu = await openMenu(log, pdf);
+		expect(within(menu).getByRole("menuitem", { name: "Tải xuống" })).toBeTruthy();
+		expect(within(menu).queryByRole("menuitem", { name: "Sao chép ảnh" })).toBeNull();
+	});
+});
+
 describe("voice recording", () => {
 	/** MediaRecorder and a microphone stream, enough for the recorder to run in jsdom. */
 	function stubRecording(getUserMedia: () => Promise<MediaStream>) {

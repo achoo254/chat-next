@@ -742,6 +742,8 @@ export const enScreens: ScreensCopy = {
 		replySelected: "Reply to selected text",
 		copy: "Copy",
 		copiedText: "Text copied",
+		copyImage: "Copy image",
+		copiedImage: "Image copied",
 		hideGifs: (name: string) => `Hide GIFs and stickers from ${name}`,
 		showGifs: (name: string) => `Show GIFs and stickers from ${name}`,
 		download: "Download",

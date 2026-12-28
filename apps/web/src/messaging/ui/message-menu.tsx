@@ -27,6 +27,7 @@ import { quickReactions, reactionTaken } from "./bridge-reactions.ts";
 import { isReactionRefused } from "./reaction-refused.ts";
 import { EmojiPicker } from "./emoji-picker.tsx";
 import { isGifOrSticker } from "../media/box.ts";
+import { canCopyImage, copyImage } from "../media/copy-image.ts";
 import { MessageBubble, PendingBubble } from "./message-item.tsx";
 import { copyText } from "./parts.tsx";
 import { quoteFrom, selectedTextIn } from "./selected-quote.ts";
@@ -78,6 +79,8 @@ interface MenuLayerProps {
 	chat: Chat | null;
 	/** Open on the emoji panel instead of the menu. */
 	picker: boolean;
+	/** The picture or file it was opened on, which in an album may be another message than `itemKey`; 0 for none. */
+	mediaSeq: number;
 	anchor: MenuAnchor;
 	readOutboxMaxSeq: number;
 }
@@ -148,7 +151,7 @@ function placeLifted(stack: HTMLElement, from: DOMRect, mine: boolean): void {
 	stack.style.setProperty("--lift", `${floating - top}px`);
 }
 
-export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readOutboxMaxSeq }: MenuLayerProps) {
+export default function MenuLayer({ chatId, itemKey, chat, picker, mediaSeq, anchor, readOutboxMaxSeq }: MenuLayerProps) {
 	const copy = useScreensCopy();
 	const ui = useUi();
 	const { store, source, remote, backend, toasts, self, drafts, transport } = useServices();
@@ -346,6 +349,21 @@ export default function MenuLayer({ chatId, itemKey, chat, picker, anchor, readO
 		}
 		if (message.text !== "") entries.push(copyEntry);
 		const media = message.media;
+		// In an album, the picture under the pointer rather than the one carrying the menu.
+		const pressed = store.items(chatId).find((other) => other.kind === "message" && other.message.seq === mediaSeq);
+		const pictured = pressed?.kind === "message" ? pressed.message : message;
+		const picture = pictured.media;
+		if (picture !== undefined && canCopyImage(picture)) {
+			entries.push({
+				label: copy.menu.copyImage,
+				icon: "copy",
+				run: () => {
+					void copyImage(source, chatId, pictured.seq, picture).then((result) =>
+						toasts.show(result === "copied" ? copy.menu.copiedImage : result === "gone" ? copy.menu.mediaGone : copy.common.failed),
+					);
+				},
+			});
+		}
 		if (media !== undefined) {
 			entries.push({
 				label: copy.menu.download,
