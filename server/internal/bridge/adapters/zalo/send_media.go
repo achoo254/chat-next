@@ -17,8 +17,8 @@ import (
 // Photos and files go to one person the owner talks with, like text (send.go),
 // one Zalo message per file: an album of Chat is sent item by item, in order, each
 // at least sendGap after the last, item i under RandomID+i. Zalo puts a caption only
-// on a single photo, so the caption of a message rides on its first item when that
-// is a photo and is refused otherwise (Chat's composer sends it as its own text).
+// on a single photo, so a caption rides on its own item when that is a photo and
+// is refused otherwise (Chat's composer sends it as its own text).
 // Videos, voice messages and stickers are not sent; a GIF or an MP4 file neither,
 // since zca-js would send those as an animation or a video.
 //
@@ -68,6 +68,7 @@ type outFile struct {
 	name          string // cleaned; never logged
 	size          int64
 	width, height int
+	caption       string // photos only; never logged
 	open          func() (io.ReadCloser, error)
 }
 
@@ -80,15 +81,21 @@ func planFiles(m bridge.OutMessage) ([]outFile, error) {
 		return nil, fmt.Errorf("%w: %s: at most %d files go to Zalo in one message", bridge.ErrNotAllowed, errFileNotSendable, maxFilesPerMessage)
 	}
 	files := make([]outFile, 0, len(m.Media))
-	for _, item := range m.Media {
+	for i, item := range m.Media {
 		f, err := planFile(item)
 		if err != nil {
 			return nil, err
 		}
+		if f.caption = item.Caption; i == 0 {
+			f.caption = m.Text
+		}
+		if err := checkText(f.caption); err != nil {
+			return nil, err
+		}
+		if f.caption != "" && f.kind != "photo" {
+			return nil, fmt.Errorf("%w: %s: Zalo takes a caption only on a photo; send the text as its own message", bridge.ErrNotAllowed, errFileCaption)
+		}
 		files = append(files, f)
-	}
-	if m.Text != "" && files[0].kind != "photo" {
-		return nil, fmt.Errorf("%w: %s: Zalo takes a caption only on a photo; send the text as its own message", bridge.ErrNotAllowed, errFileCaption)
 	}
 	return files, nil
 }
@@ -164,11 +171,7 @@ func cleanFileName(name string) string {
 func (a *Adapter) sendFiles(ctx context.Context, st *sendState, side *sidecar, m bridge.OutMessage, files []outFile, page *historyPage) (bridge.SentRef, error) {
 	var ref bridge.SentRef
 	for i, f := range files {
-		caption := ""
-		if i == 0 {
-			caption = m.Text
-		}
-		one, err := a.sendFile(ctx, st, side, m, m.RandomID+int64(i), f, caption, &page)
+		one, err := a.sendFile(ctx, st, side, m, m.RandomID+int64(i), f, f.caption, &page)
 		if err != nil {
 			return bridge.SentRef{}, err
 		}

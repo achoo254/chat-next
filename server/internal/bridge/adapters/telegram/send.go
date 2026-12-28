@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 	"unicode/utf16"
@@ -21,8 +22,17 @@ const (
 
 var _ bridge.Sender = (*Adapter)(nil)
 
+// checkTextLengths refuses a text, or the caption of any item of an album, over limit.
+func checkTextLengths(m bridge.OutMessage, limit int) error {
+	over := func(text string) bool { return len(utf16.Encode([]rune(text))) > limit }
+	if over(m.Text) || slices.ContainsFunc(m.Media, func(f bridge.OutMedia) bool { return over(f.Caption) }) {
+		return fmt.Errorf("%w: the text is over %d characters", bridge.ErrTooLarge, limit)
+	}
+	return nil
+}
+
 // SendMessage implements bridge.Sender: a text message, or the file(s) of
-// OutMessage.Media with Text as the caption of the first. The same RandomID
+// OutMessage.Media with Text as the caption of the first (the others carry theirs). The same RandomID
 // gives the same message (Telegram answers a repeat with the one it took,
 // checked on 2026-11-18); an album derives item i's id as RandomID+i.
 func (a *Adapter) SendMessage(ctx context.Context, acct bridge.Account, m bridge.OutMessage) (bridge.SentRef, error) {
@@ -30,8 +40,8 @@ func (a *Adapter) SendMessage(ctx context.Context, acct bridge.Account, m bridge
 	if len(m.Media) > 0 {
 		limit = captionMax
 	}
-	if len(utf16.Encode([]rune(m.Text))) > limit {
-		return bridge.SentRef{}, fmt.Errorf("%w: the text is over %d characters", bridge.ErrTooLarge, limit)
+	if err := checkTextLengths(m, limit); err != nil {
+		return bridge.SentRef{}, err
 	}
 	c, release, err := a.acquire(ctx, acct)
 	if err != nil {

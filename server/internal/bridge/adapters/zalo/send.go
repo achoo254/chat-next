@@ -195,9 +195,16 @@ func checkOutgoing(m bridge.OutMessage) error {
 		return fmt.Errorf("%w: not a Zalo 1-1 chat or group", bridge.ErrNotAllowed)
 	case m.Text == "" && len(m.Media) == 0:
 		return fmt.Errorf("%w: an empty message cannot be sent to Zalo", bridge.ErrNotAllowed)
-	case !utf8.ValidString(m.Text):
+	}
+	return checkText(m.Text)
+}
+
+// checkText refuses a text or a caption Zalo does not take.
+func checkText(text string) error {
+	switch {
+	case !utf8.ValidString(text):
 		return fmt.Errorf("%w: the text is not valid UTF-8", bridge.ErrNotAllowed)
-	case utf8.RuneCountInString(m.Text) > maxTextRunes:
+	case utf8.RuneCountInString(text) > maxTextRunes:
 		return fmt.Errorf("%w: a Zalo message is limited to %d characters here", bridge.ErrNotAllowed, maxTextRunes)
 	}
 	return nil

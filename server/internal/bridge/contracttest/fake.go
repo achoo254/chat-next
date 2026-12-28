@@ -407,6 +407,8 @@ func (f *Fake) SendMessage(_ context.Context, _ bridge.Account, m bridge.OutMess
 			Date: ref.Date, ReplyTo: m.ReplyTo}
 		if i == 0 {
 			msg.Text, msg.Entities = m.Text, m.Entities
+		} else {
+			msg.Text, msg.Entities = m.Media[i].Caption, m.Media[i].Entities
 		}
 		if p := m.Poll; p != nil {
 			// The app keeps the poll Chat sent: PollResults and votes find it.

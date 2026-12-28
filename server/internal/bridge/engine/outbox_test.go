@@ -300,6 +300,37 @@ func TestAnAlbumGoesOutAsOneSendAndEachItemGetsItsKey(t *testing.T) {
 	}
 }
 
+// A caption on a later item of an album goes out on that item, with its styling.
+func TestACaptionOnALaterAlbumItemGoesOutOnThatItem(t *testing.T) {
+	e := newEnvWithMedia(t, true)
+	chatID := e.twoWay()
+	ctx := context.Background()
+	var files []string
+	for _, body := range []string{"first file", "second file"} {
+		f, err := e.media.UploadStream(ctx, e.owner, media.StreamUpload{Kind: appv1.MediaKind_MEDIA_KIND_DOCUMENT, FileName: "f.txt",
+			Body: strings.NewReader(body), MaxBytes: 1 << 20})
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, f.PublicID)
+	}
+	r, err := e.chat.SendAlbum(ctx, e.owner, &appv1.SendAlbumRequest{ChatId: chatID, Items: []*appv1.AlbumItem{
+		{FileId: files[0]},
+		{FileId: files[1], Text: "bold end", Entities: []*appv1.MessageEntity{{Type: appv1.EntityType_ENTITY_TYPE_BOLD, Offset: 0, Length: 4}}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.waitOutbox(chatID, r.GetMessages()[1].GetSeq(), "send", "sent")
+	sent := e.fake.Sent()
+	if len(sent) != 1 || len(sent[0].Media) != 2 || sent[0].Text != "" || sent[0].Media[0].Caption != "" {
+		t.Fatalf("sent = %+v, want one album whose first item has no text", sent)
+	}
+	if last := sent[0].Media[1]; last.Caption != "bold end" || len(last.Entities) != 1 || last.Entities[0].Kind != "bold" {
+		t.Fatalf("second item = %q %+v, want its own caption in bold", last.Caption, last.Entities)
+	}
+}
+
 // readOnlyApp is an app that cannot be written to and reads neither topics nor
 // pins: messages only come in, the rest is what the fake it wraps supports.
 type readOnlyApp struct{ *contracttest.Fake }

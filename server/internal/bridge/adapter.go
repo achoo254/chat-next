@@ -558,6 +558,10 @@ type OutMedia struct {
 	Height   int
 	Duration time.Duration
 	Open     func() (io.ReadCloser, error)
+	// Caption is the text of an album's item after the first, with its Entities;
+	// the first item's is OutMessage.Text.
+	Caption  string
+	Entities []Entity
 }
 
 // SentRef says what the other app created for one OutMessage: one id for a

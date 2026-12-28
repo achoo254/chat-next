@@ -53,6 +53,8 @@ func (c *conn) sendFiles(ctx context.Context, peer tg.InputPeerClass, m bridge.O
 		singles[i] = tg.InputSingleMedia{Media: in, RandomID: randoms[i]}
 		if i == 0 {
 			singles[i].Message, singles[i].Entities = m.Text, ents
+		} else {
+			singles[i].Message, singles[i].Entities = f.Caption, c.outEntities(f.Entities)
 		}
 	}
 	u, err := c.live.api().MessagesSendMultiMedia(ctx, &tg.MessagesSendMultiMediaRequest{Peer: peer, MultiMedia: singles, ReplyTo: reply})

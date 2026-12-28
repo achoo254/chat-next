@@ -124,6 +124,18 @@ func TestTranslateSendSortsErrorsByWhatTheEngineDoes(t *testing.T) {
 	}
 }
 
+func TestTheCaptionOfEveryAlbumItemHasALengthLimit(t *testing.T) {
+	album := func(caption string) bridge.OutMessage {
+		return bridge.OutMessage{Media: []bridge.OutMedia{{}, {Caption: caption}}}
+	}
+	if err := checkTextLengths(album(strings.Repeat("ê", captionMax)), captionMax); err != nil {
+		t.Errorf("a caption at the limit = %v, want it taken", err)
+	}
+	if err := checkTextLengths(album(strings.Repeat("ê", captionMax+1)), captionMax); !errors.Is(err, bridge.ErrTooLarge) {
+		t.Errorf("a caption over the limit = %v, want it refused", err)
+	}
+}
+
 func TestSentRefReadsTheIDsOfEveryShapeOfAnswer(t *testing.T) {
 	// A private chat is answered with a short update.
 	ref, err := sentRef(&tg.UpdateShortSentMessage{ID: 55, Date: 1700000000}, []int64{9})

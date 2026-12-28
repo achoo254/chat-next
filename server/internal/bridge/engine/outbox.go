@@ -491,9 +491,11 @@ func (r *runner) buildOut(ctx context.Context, h *outboxRow, outs []*chat.Outbou
 		return msg, nil
 	}
 	var fileIDs []string
+	var withFile []*chat.Outbound
 	for _, o := range outs {
 		if o.FileID != "" {
 			fileIDs = append(fileIDs, o.FileID)
+			withFile = append(withFile, o)
 		}
 	}
 	if len(fileIDs) == 0 {
@@ -506,12 +508,19 @@ func (r *runner) buildOut(ctx context.Context, h *outboxRow, outs []*chat.Outbou
 	if err != nil {
 		return msg, fmt.Errorf("files_unavailable: %w", err)
 	}
-	for _, id := range fileIDs {
+	for i, id := range fileIDs {
 		f := files[id]
 		if f == nil {
 			return msg, errors.New("files_unavailable: a file of the message is gone")
 		}
+		// Any item of an album may carry text, not only the first.
+		var caption string
+		var captionEnts []bridge.Entity
+		if o := withFile[i]; o != first {
+			caption, captionEnts = outContent(ctx, r.e.db.pool, r.account.ID, o.Text, o.Entities)
+		}
 		msg.Media = append(msg.Media, bridge.OutMedia{
+			Caption: caption, Entities: captionEnts,
 			Kind: outMediaKind(f.Kind), MimeType: f.MIME, Name: f.Name, Size: f.Size, Width: int(f.Width), Height: int(f.Height),
 			Duration: time.Duration(f.DurationMS) * time.Millisecond,
 			Open:     func() (io.ReadCloser, error) { return r.e.mediaSvc.ReadOriginal(ctx, f) },

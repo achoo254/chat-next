@@ -79,6 +79,26 @@ func TestSendAlbumItemByItem(t *testing.T) {
 	}
 }
 
+// Each photo of an album goes with its own caption; a file takes none.
+func TestPlanFilesKeepsTheCaptionOfEachItem(t *testing.T) {
+	photo := func(caption string) bridge.OutMedia {
+		f := fileOf("photo", "image/png", "a.png", []byte("x"), 1, 1)
+		f.Caption = caption
+		return f
+	}
+	files, err := planFiles(withFiles(1, "", photo(""), photo("chú thích")))
+	if err != nil || len(files) != 2 || files[0].caption != "" || files[1].caption != "chú thích" {
+		t.Fatalf("files = %+v, %v; want the caption on the second photo", files, err)
+	}
+	pdf := fileOf("document", "application/pdf", "a.pdf", []byte("x"), 0, 0)
+	pdf.Caption = "đọc nhé"
+	for name, bad := range map[string]bridge.OutMedia{"on a file": pdf, "too long": photo(strings.Repeat("ê", maxTextRunes+1))} {
+		if _, err := planFiles(withFiles(1, "", photo(""), bad)); !errors.Is(err, bridge.ErrNotAllowed) {
+			t.Errorf("a caption %s = %v, want it refused", name, err)
+		}
+	}
+}
+
 // A file that fails stops the album; the retry does not send the items that went.
 func TestSendAlbumRetrySkipsTheItemsThatWent(t *testing.T) {
 	z := newZaloSim(t)
