@@ -1,5 +1,5 @@
 // Composer: text, emoji, reply, edit, and (R3) files and voice messages.
-// Enter sends, Shift+Enter breaks the line, Esc cancels reply or edit, ↑ in
+// Enter sends, Shift+Enter or Ctrl+Enter breaks the line, Esc cancels reply or edit, ↑ in
 // an empty composer edits your last message (mockups/chat.html#composer-states,
 // settings.html#shortcuts). The placeholder says where the message goes; the
 // send button's tooltip names the keys.

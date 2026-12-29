@@ -355,9 +355,9 @@ describe("composer", () => {
 		const box = screen.getByRole("textbox", { name: "Tin nhắn tới Lan Anh" });
 		expect(boxPlaceholder(box)).toBe("Nhập tin nhắn tới Lan Anh");
 		// No line of key hints under the field: the keys are the send button's tooltip.
-		expect(screen.queryByText("Enter gửi · Shift+Enter xuống dòng")).toBeNull();
+		expect(screen.queryByText("Enter gửi · Shift+Enter hoặc Ctrl+Enter xuống dòng")).toBeNull();
 		await userEvent.type(box, "Mình");
-		expect(screen.getByRole("button", { name: "Gửi" }).getAttribute("title")).toBe("Enter gửi · Shift+Enter xuống dòng");
+		expect(screen.getByRole("button", { name: "Gửi" }).getAttribute("title")).toBe("Enter gửi · Shift+Enter hoặc Ctrl+Enter xuống dòng");
 		await userEvent.type(box, " nhận rồi{Enter}");
 		expect(await within(log).findByText("Mình nhận rồi", {}, LONG)).toBeTruthy();
 

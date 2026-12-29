@@ -1528,7 +1528,7 @@ export const zhCNMachines: MachinesCopy = {
 		jump: { newer: "新内容", needYou: "需要你批准" },
 		composer: {
 			/** The keys, as the send button\'s tooltip. */
-			keys: "Enter 发送 · Shift+Enter 换行 · Esc 停止",
+			keys: "Enter 发送 · Shift+Enter 或 Ctrl+Enter 换行 · Esc 停止",
 		},
 		projects: {
 			looseHint: "在设备上找到、但尚未归入任何项目的会话。",

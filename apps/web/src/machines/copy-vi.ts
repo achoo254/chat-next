@@ -1585,7 +1585,7 @@ export const viMachines = {
 		jump: { newer: "Mới", needYou: "Cần bạn duyệt" },
 		composer: {
 			/** The keys, as the send button\'s tooltip. */
-			keys: "Enter gửi · Shift+Enter xuống dòng · Esc dừng",
+			keys: "Enter gửi · Shift+Enter hoặc Ctrl+Enter xuống dòng · Esc dừng",
 		},
 		projects: {
 			looseHint: "Phiên tìm thấy trên máy nhưng chưa thuộc dự án nào.",

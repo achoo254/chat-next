@@ -374,14 +374,14 @@ describe("slash commands", () => {
 		expect(onSend).toHaveBeenCalledWith("/help", []);
 	});
 
-	it("breaks the line on Shift+Enter, sends the lines on Enter and empties the box", async () => {
+	it("breaks the line on Shift+Enter and Ctrl+Enter, sends the lines on Enter and empties the box", async () => {
 		const user = userEvent.setup();
 		const { onSend, field } = composer();
-		await user.type(field, "dòng một{Shift>}{Enter}{/Shift}dòng hai");
+		await user.type(field, "dòng một{Shift>}{Enter}{/Shift}dòng hai{Control>}{Enter}{/Control}dòng ba");
 		expect(onSend).not.toHaveBeenCalled();
-		expect(boxValue(field)).toBe("dòng một\ndòng hai");
+		expect(boxValue(field)).toBe("dòng một\ndòng hai\ndòng ba");
 		await user.keyboard("{Enter}");
-		expect(onSend).toHaveBeenCalledWith("dòng một\ndòng hai", []);
+		expect(onSend).toHaveBeenCalledWith("dòng một\ndòng hai\ndòng ba", []);
 		expect(boxValue(field)).toBe("");
 		expect(document.activeElement).toBe(field);
 	});

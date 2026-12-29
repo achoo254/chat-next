@@ -95,7 +95,7 @@ const OUTSIDE = "plainTextOutside";
 /** One paragraph only: the value has line breaks, not blocks. */
 const OneParagraph = Document.extend({ content: "paragraph" });
 
-/** Enter, when the composer leaves it alone, breaks the line as in a textarea; a break inside a formatted part is part of it. */
+/** Enter, when the composer leaves it alone, breaks the line as in a textarea, and Ctrl+Enter always does; a break inside a formatted part is part of it. */
 const EnterBreaks = Extension.create({
 	name: "plainTextEnter",
 	// Before the core keymap, whose Enter splits the paragraph.
@@ -108,7 +108,7 @@ const EnterBreaks = Extension.create({
 			view.dispatch(view.state.tr.replaceSelectionWith(hardBreak.create()).scrollIntoView());
 			return true;
 		};
-		return { Enter: breakLine, "Shift-Enter": breakLine };
+		return { Enter: breakLine, "Shift-Enter": breakLine, "Ctrl-Enter": breakLine };
 	},
 });
 
@@ -429,6 +429,8 @@ export function createEditor(element: HTMLDivElement, live: Live): Editor {
 				const imeEnter = event.key === "Enter" && event.timeStamp - live.composedAt < AFTER_COMPOSITION_MS;
 				// Keys typed into an IME belong to it: the lists and the composers never see them.
 				if (live.composing || view.composing || event.isComposing || event.keyCode === 229 || imeEnter) return false;
+				// Ctrl+Enter only breaks the line (EnterBreaks): neither a list's pick nor the composer's send.
+				if (event.key === "Enter" && event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) return false;
 				if (tokenKeyDown(editor, live, view, event)) return true;
 				live.props.onKeyDown?.(event);
 				return event.defaultPrevented;

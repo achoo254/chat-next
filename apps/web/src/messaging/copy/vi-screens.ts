@@ -965,7 +965,7 @@ export const viScreens = {
 	/** The composer's own words (its placeholder and drop zone stay with the first screen's copy). */
 	composer: {
 		/** The keys, as the send button\'s tooltip. */
-		keys: "Enter gửi · Shift+Enter xuống dòng",
+		keys: "Enter gửi · Shift+Enter hoặc Ctrl+Enter xuống dòng",
 		placeholderOffline: "Tin sẽ gửi khi có mạng",
 		send: "Gửi",
 		post: "Đăng",

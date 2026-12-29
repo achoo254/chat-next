@@ -1536,7 +1536,7 @@ export const enMachines: MachinesCopy = {
 		jump: { newer: "New", needYou: "Needs your approval" },
 		composer: {
 			/** The keys, as the send button\'s tooltip. */
-			keys: "Enter to send · Shift+Enter for a new line · Esc to stop",
+			keys: "Enter to send · Shift+Enter or Ctrl+Enter for a new line · Esc to stop",
 		},
 		projects: {
 			looseHint: "Sessions found on the machine that belong to no project yet.",

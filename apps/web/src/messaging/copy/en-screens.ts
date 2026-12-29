@@ -957,7 +957,7 @@ export const enScreens: ScreensCopy = {
 	/** The composer's own words (its placeholder and drop zone stay with the first screen's copy). */
 	composer: {
 		/** The keys, as the send button\'s tooltip. */
-		keys: "Enter to send · Shift+Enter for a new line",
+		keys: "Enter to send · Shift+Enter or Ctrl+Enter for a new line",
 		placeholderOffline: "Messages send when you are back online",
 		send: "Send",
 		post: "Post",

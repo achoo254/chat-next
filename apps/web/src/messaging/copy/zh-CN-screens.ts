@@ -954,7 +954,7 @@ export const zhCNScreens: ScreensCopy = {
 	/** The composer's own words (its placeholder and drop zone stay with the first screen's copy). */
 	composer: {
 		/** The keys, as the send button\'s tooltip. */
-		keys: "Enter 发送 · Shift+Enter 换行",
+		keys: "Enter 发送 · Shift+Enter 或 Ctrl+Enter 换行",
 		placeholderOffline: "消息将在恢复联网后发送",
 		send: "发送",
 		post: "发布",

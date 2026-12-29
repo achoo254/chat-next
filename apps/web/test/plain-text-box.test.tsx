@@ -110,6 +110,17 @@ describe("the plain text message box", () => {
 		expect(onKeyDown).toHaveBeenCalledWith(expect.objectContaining({ key: "Enter" }));
 	});
 
+	it("breaks the line on Ctrl+Enter without asking the composer", async () => {
+		const onKeyDown = vi.fn((event: KeyboardEvent) => {
+			if (event.key === "Enter") event.preventDefault();
+		});
+		const user = userEvent.setup();
+		render(<Host onKeyDown={onKeyDown} />);
+		await user.type(field(), "a{Control>}{Enter}{/Control}b");
+		expect(state()).toBe("a\nb");
+		expect(onKeyDown).not.toHaveBeenCalledWith(expect.objectContaining({ key: "Enter" }));
+	});
+
 	it("takes only the plain text of a paste, never its HTML", async () => {
 		const user = userEvent.setup();
 		render(<Host />);

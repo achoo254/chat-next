@@ -327,14 +327,14 @@ describe("topics", () => {
 		await waitFor(() => expect(screen.queryByRole("list", { name: "Chủ đề" })).toBeNull(), LONG);
 	});
 
-	it("breaks the line on Shift+Enter, sends both lines on Enter and empties the box", async () => {
+	it("breaks the line on Shift+Enter and Ctrl+Enter, sends both lines on Enter and empties the box", async () => {
 		const demo = seedDemo();
 		renderMessaging(demo.fixture, `/c/${demo.ids.forum}/t/4`);
 		const box = await waitFor(() => getBoxByPlaceholder("Nhập @ để nhắc tên, tin nhắn tới Backend API"), LONG);
-		await userEvent.type(box, "dòng một{Shift>}{Enter}{/Shift}dòng hai");
+		await userEvent.type(box, "dòng một{Shift>}{Enter}{/Shift}dòng hai{Control>}{Enter}{/Control}dòng ba");
 		expect(demo.fixture.sent).toEqual([]);
 		await userEvent.keyboard("{Enter}");
-		await waitFor(() => expect(demo.fixture.sent).toContainEqual({ chatId: demo.ids.forum, topicId: 4, text: "dòng một\ndòng hai", replyToSeq: 0, all: false }));
+		await waitFor(() => expect(demo.fixture.sent).toContainEqual({ chatId: demo.ids.forum, topicId: 4, text: "dòng một\ndòng hai\ndòng ba", replyToSeq: 0, all: false }));
 		expect(boxValue(box)).toBe("");
 	});
 
