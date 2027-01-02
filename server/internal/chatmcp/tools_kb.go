@@ -521,7 +521,9 @@ func addKBSearch(s *mcp.Server, t *toolset) {
 				return nil, err
 			}
 			results := make([]kbSearchResult, 0, len(page.Hits))
+			found := make([]string, 0, len(page.Hits))
 			for _, h := range page.Hits {
+				found = append(found, h.Document.ID)
 				var text strings.Builder
 				for _, p := range h.Snippet {
 					text.WriteString(p.Text)
@@ -536,6 +538,9 @@ func addKBSearch(s *mcp.Server, t *toolset) {
 				}
 				results = append(results, r)
 			}
+			t.countAI(ctx, func(ctx context.Context, caller kb.AICaller) error {
+				return t.h.cfg.KB.CountAISearch(ctx, v, caller, found)
+			})
 			return map[string]any{"query": in.Query, "scope": scope, "keyword": "ok", "meaning": "skipped", "results": results}, nil
 		}))
 }
@@ -556,6 +561,9 @@ func addKBGetDocument(s *mcp.Server, t *toolset) {
 			if err != nil {
 				return nil, err
 			}
+			t.countAI(ctx, func(ctx context.Context, caller kb.AICaller) error {
+				return t.h.cfg.KB.CountAIOpen(ctx, v, caller, d.ID)
+			})
 			return struct {
 				kbDocumentView
 				SourceURL    *string  `json:"source_url"`

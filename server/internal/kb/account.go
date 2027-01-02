@@ -133,6 +133,8 @@ func deleteAccountData(ctx context.Context, tx pgx.Tx, tenantID string, userID i
 		`DELETE FROM kb.ai_kit_plugins WHERE owner_id = $1`,
 		`DELETE FROM kb.ai_kit_machines WHERE owner_id = $1`,
 		`DELETE FROM kb.ai_kit_publish_lease WHERE owner_id = $1`,
+		`DELETE FROM kb.ai_reads WHERE user_id = $1`,
+		`DELETE FROM kb.ai_searches WHERE user_id = $1`,
 		`DELETE FROM kb.operations WHERE user_id = $1`,
 		`DELETE FROM kb.share_links WHERE created_by = $1`,
 	} {
@@ -179,6 +181,8 @@ var voidUserColumns = []struct{ table, column string }{
 	{"ai_kit_plugins", "owner_id"},
 	{"ai_kit_machines", "owner_id"},
 	{"ai_kit_publish_lease", "owner_id"},
+	{"ai_reads", "user_id"},
+	{"ai_searches", "user_id"},
 	{"operations", "user_id"},
 	{"share_links", "created_by"},
 }

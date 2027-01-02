@@ -36,7 +36,8 @@ var aiPackages = []string{"chatmcp", "machineapi", "replyassist", "assistant", "
 // RollbackAIKit, AIKitReviewQueue, ReviewAIKit, ClaimAIKitPublish,
 // AIKitPublished and ReportAIKitMachine read and keep the owner's own
 // Claude Code plugins and what each machine runs (ADR 0050), never a
-// document.
+// document. CountAISearch and CountAIOpen add to the counts of AI reads
+// (ADR 0053) after such a read and answer nothing.
 var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice", "KeepChatAIChoices",
 	"ListForAI", "CollectionsForAI", "MemoryForAI", "CreateForAI", "EditForAI", "SetTagsForAI", "FormerCollectionTag",
 	"TrashForAI", "RestoreForAI", "SaveMessageForAI", "Remember", "Status", "CreatedForAI", "EditedForAI",
@@ -44,7 +45,8 @@ var aiReads = []string{"ForAI", "SendToAI", "SearchForAI", "RecordChatAIChoice",
 	"Capture",
 	"CaptureUpdate", "CaptureTrash", "CaptureClassify", "CaptureList", "SetTopicArt", "ListAIRules", "PutAIRule",
 	"ListAIKit", "AIKitHistory", "GetAIKitVersion", "ProposeAIKit", "RollbackAIKit", "AIKitReviewQueue", "ReviewAIKit",
-	"ClaimAIKitPublish", "AIKitPublished", "ReportAIKitMachine"}
+	"ClaimAIKitPublish", "AIKitPublished", "ReportAIKitMachine",
+	"CountAISearch", "CountAIOpen"}
 
 // No package on a path to AI reads the knowledge base around the hidden
 // from AI rule: it either does not use package kb, or calls only aiReads.

@@ -61,6 +61,12 @@ var exportParts = []struct{ name, sql string }{
 	{"kb/ai_rules.json", `SELECT coalesce(jsonb_agg(jsonb_build_object('name', r.name, 'body', r.body, 'version', r.version,
 		'deleted', r.deleted, 'updated_by', r.updated_by, 'updated_at', r.updated_at) ORDER BY r.name), '[]') FROM kb.ai_rules r
 		JOIN public.users u ON u.id = r.owner_id WHERE u.tenant_id = $1 AND r.owner_id = $2`},
+	{"kb/ai_reads.json", `SELECT coalesce(jsonb_agg(jsonb_build_object('document_id', a.document_id, 'day', a.day, 'caller', a.caller,
+		'found', a.found, 'opened', a.opened) ORDER BY a.day, a.document_id, a.caller), '[]') FROM kb.ai_reads a
+		JOIN public.users u ON u.id = a.user_id WHERE u.tenant_id = $1 AND a.user_id = $2`},
+	{"kb/ai_searches.json", `SELECT coalesce(jsonb_agg(jsonb_build_object('day', a.day, 'caller', a.caller,
+		'searches', a.searches, 'empty', a.empty) ORDER BY a.day, a.caller), '[]') FROM kb.ai_searches a
+		JOIN public.users u ON u.id = a.user_id WHERE u.tenant_id = $1 AND a.user_id = $2`},
 	{"kb/chat_ai_settings.json", `SELECT coalesce(jsonb_agg(jsonb_build_object('chat_id', a.chat_id, 'hidden_from_ai', a.hidden_from_ai,
 		'updated_at', a.updated_at) ORDER BY a.chat_id), '[]') FROM kb.chat_ai_snapshots a WHERE a.tenant_id = $1 AND a.user_id = $2`},
 }
@@ -80,6 +86,7 @@ type exportFile struct {
 // links and share links (never a token), every version's Markdown under
 // kb/documents/<id>/v<n>.md, its collections, pins, reading positions, the
 // crystals of its topic branches (kb/topic_art.json), its AI rules (kb/ai_rules.json),
+// how often AI found and read its documents (kb/ai_reads.json, kb/ai_searches.json),
 // its AI kit plugins (kb/ai_kit/index.json, each version's bundle under kb/ai_kit/<plugin>/ while the size cap allows),
 // chat AI settings and its original files under kb/files/ while the size
 // cap allows (kb/files.json lists every file). The trash is included. It

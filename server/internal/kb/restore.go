@@ -135,6 +135,13 @@ DO $$ BEGIN
 		DELETE FROM kb.ai_kit_publish_lease WHERE owner_id IN (SELECT id FROM kb_restore_gone);
 	END IF;
 END $$;
+-- kb.ai_reads and kb.ai_searches came with migration 0028.
+DO $$ BEGIN
+	IF to_regclass('kb.ai_reads') IS NOT NULL THEN
+		DELETE FROM kb.ai_reads WHERE user_id IN (SELECT id FROM kb_restore_gone) OR document_id IN (SELECT id FROM kb_restore_docs);
+		DELETE FROM kb.ai_searches WHERE user_id IN (SELECT id FROM kb_restore_gone);
+	END IF;
+END $$;
 DELETE FROM kb.operations WHERE user_id IN (SELECT id FROM kb_restore_gone);
 WITH gone AS (
 	DELETE FROM kb.files WHERE owner_id IN (SELECT id FROM kb_restore_gone) OR document_id IN (SELECT id FROM kb_restore_docs)

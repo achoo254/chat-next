@@ -383,6 +383,8 @@ func TestEveryMethodIsClassified(t *testing.T) {
 		"GetDocument":         "read",
 		"GetMemory":           "read",
 		"MemorySyncMachines":  "read",
+		"CountAISearch":       "counts a search; nobody's access changes",
+		"CountAIOpen":         "counts a read; nobody's access changes",
 		"ReportMemorySync":    "records counts of a machine's memory sync and its lease; takes nothing from what AI or a share reads",
 		"GetVersion":          "read",
 		"ImportArticleImage":  "adds (the import)",

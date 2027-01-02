@@ -192,8 +192,8 @@ var purgeHook = func(int) error { return nil }
 
 // PurgeExpired is the daily housekeeping: it deletes for good the documents
 // in the trash for TrashDays or more, in batches of their own transactions,
-// then the memory undo tokens past their time and the operation ids past
-// theirs. It logs nothing: a document leaves the trash here only once the
+// then the memory undo tokens, the operation ids and the counts of AI reads
+// past their time. It logs nothing: a document leaves the trash here only once the
 // time of its logged EventTrash is TrashDays old, which a restored copy
 // keeps, so the same run deletes it there too. It also deletes the data a
 // deleted account left (sweepDeletedAccounts) and drops set-aside schemas
@@ -262,7 +262,7 @@ func (s *Service) PurgeExpired(ctx context.Context) (PurgeResult, error) {
 			return fmt.Errorf("kb: purge operations: %w", err)
 		}
 		res.Operations = int(tag.RowsAffected())
-		return nil
+		return purgeAIReads(ctx, tx, s.tenantID, now)
 	})
 	if err != nil {
 		return res, err

@@ -137,7 +137,7 @@ func callSelf(ctx context.Context, t *toolset) (*appv1.GetSelfResponse, error) {
 // hid from AI are refused and left out here too (hidden_from_ai.go).
 func addTool[In any](s *mcp.Server, t *toolset, tool *mcp.Tool, run func(context.Context, In) (any, error)) {
 	scope, known := t.h.toolScopes[tool.Name]
-	mcp.AddTool(s, tool, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
+	mcp.AddTool(s, tool, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, any, error) {
 		if !known || !t.c.token.HasScope(scope) {
 			return t.errorResult(ctx, tool.Name, connect.NewError(connect.CodePermissionDenied,
 				fmt.Errorf("insufficient_scope: tool %s needs the %s scope", tool.Name, scope))), nil, nil
@@ -149,7 +149,7 @@ func addTool[In any](s *mcp.Server, t *toolset, tool *mcp.Tool, run func(context
 		if err != nil {
 			return t.errorResult(ctx, tool.Name, err), nil, nil
 		}
-		out, err := run(ctx, in)
+		out, err := run(withAICaller(ctx, req), in)
 		if err == nil {
 			err = refuseHiddenResult(hidden, out)
 		}
