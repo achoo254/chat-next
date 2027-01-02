@@ -17,6 +17,8 @@ export type FakeMcpApp = {
   seen: string[];
   /** Tool calls the server ran: name and arguments. */
   calls: { name: string; args: unknown }[];
+  /** The _meta of every kb_search the server ran, in order. */
+  searchMeta: unknown[];
   /** Set: this many Knowledge Base writes fail after the server saw them (their answer lost). */
   kbFails?: number;
   /** Set: the text kb_get_document answers ("# Deploy" when unset). */
@@ -210,7 +212,10 @@ function buildServer(app: FakeMcpApp, bearer: string): McpServer {
   server.registerTool(
     "kb_search",
     { description: "Search the knowledge base.", inputSchema: z.object({ query: z.string(), scope: z.string().optional(), tag: z.string().optional(), limit: z.number().optional() }) },
-    run("kb_search", (args) => ({ query: args.query, results: [doc] })),
+    async (args, ctx) => {
+      app.searchMeta.push(ctx.mcpReq._meta);
+      return run("kb_search", (input) => ({ query: input.query, results: [doc] }))(args);
+    },
   );
   server.registerTool("kb_get_document", { description: "One document.", inputSchema: z.object({ id: z.string() }) }, run("kb_get_document", () => ({ ...doc, title: app.kbTitle ?? doc.title, markdown: app.kbMarkdown ?? "# Deploy" })));
   server.registerTool("kb_recent", { description: "Recent documents.", inputSchema: z.object({ limit: z.number().optional() }) }, run("kb_recent", () => ({ documents: [doc] })));
@@ -287,6 +292,7 @@ export async function startFakeMcpApp(): Promise<FakeMcpApp> {
     seen: [],
     urls: [],
     calls: [],
+    searchMeta: [],
     media: { partSize: 5, stored: new Map(), puts: 0, uploads: new Map() },
     close: () =>
       new Promise((r) => {

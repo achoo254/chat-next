@@ -70,6 +70,16 @@ function connectClient(): ReturnType<typeof mcpClient> {
 }
 
 describe("tunelo mcp over stdio", () => {
+	test("with --knowledge lists no tunnel tool, says when to search, and ignores an inherited ticket", async () => {
+		const { client, transport } = mcpClient(bundle, tunnelServer.wsUrl, home, { TUNELO_MCP_TICKET: "inherited" }, ["--knowledge"]);
+		await client.connect(transport);
+		expect(client.getInstructions()).toContain("kb_search");
+		// This test machine is not signed in to Chat, so the service offers none of the Knowledge Base's tools.
+		const listed = client.getServerCapabilities()?.tools ? (await client.listTools()).tools : [];
+		for (const tool of listed) expect(tool.name).toMatch(/^kb_/);
+		await client.close();
+	});
+
 	test("opens a tunnel that serves the local app, lists and closes it", async () => {
 		const { client, transport } = connectClient();
 		await client.connect(transport);

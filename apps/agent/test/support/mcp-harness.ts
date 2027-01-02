@@ -59,10 +59,10 @@ export async function startService(bundle: string, home: string, extraEnv: Recor
 }
 
 /** `tunelo mcp` over stdio, not yet connected. */
-export function mcpClient(bundle: string, wsUrl: string, home: string, extraEnv: Record<string, string> = {}): { client: Client; transport: StdioClientTransport } {
+export function mcpClient(bundle: string, wsUrl: string, home: string, extraEnv: Record<string, string> = {}, flags: readonly string[] = []): { client: Client; transport: StdioClientTransport } {
 	const transport = new StdioClientTransport({
 		command: process.execPath,
-		args: [bundle, "mcp", "--server", wsUrl],
+		args: [bundle, "mcp", "--server", wsUrl, ...flags],
 		env: machineEnv(home, extraEnv),
 		stderr: "ignore",
 	});

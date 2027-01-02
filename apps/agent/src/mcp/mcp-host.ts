@@ -63,7 +63,7 @@ import { createMcpContext } from "./mcp-context.js";
 import { LOCAL_WRITES_OFF, LocalWritesSetting } from "./local-writes.js";
 import { failure } from "./mcp-result.js";
 import { OpLog } from "./op-log.js";
-import { AppNotGrantedError, RemoteProxy, type RemoteTool, identityAccess } from "./remote-proxy.js";
+import { AppNotGrantedError, type KbCaller, RemoteProxy, type RemoteTool, identityAccess } from "./remote-proxy.js";
 import { hideSensitiveHeaders, redact, redactMessage } from "./redact.js";
 import { SessionTickets } from "./session-tickets.js";
 import type { ToolMode } from "./session-tool-registry.ts";
@@ -500,7 +500,7 @@ export class McpHost {
 		const result = kitDir?.writeTo !== undefined
 			? await this.kitGetInto(group, sent, kitDir.writeTo)
 			: !runsInService(group, tool)
-			? await this.remoteCall(group, tool, sent)
+			? await this.remoteCall(group, tool, sent, entry.ticket ? "session" : "terminal")
 			: table
 				? await table.call(tool, args)
 				: failure(new Error(`${exposedToolName(group.name, tool)} works only in a session tunelo opened`));
@@ -589,7 +589,7 @@ export class McpHost {
 		const group = toolGroup(groupName);
 		if (!group || !this.enabled(group.name)) return failure(new Error(`The ${groupName} tools are off on this machine`));
 		if (!group.allowedTools.includes(tool) || runsInService(group, tool)) return failure(new Error(`${tool} is not a tool of ${groupName}'s server`));
-		const result = await this.remoteCall(group, tool, args);
+		const result = await this.remoteCall(group, tool, args, "machine");
 		this.log(redactMessage(`mcp service: ${group.name} ${tool} ${result.isError ? "failed" : "ok"}`));
 		return this.clean(group, tool, result);
 	}
@@ -625,8 +625,8 @@ export class McpHost {
 	 * A call of an app's server. A write of a group that takes op_ids (changesData) goes with the op_id op-log.ts
 	 * gives it, never one an agent sent: the same as an earlier write whose answer was lost, so it is not written twice.
 	 */
-	private async remoteCall(group: ToolGroup, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
-		if (!changesData(group, tool, args)) return this.remote.call(group, tool, args);
+	private async remoteCall(group: ToolGroup, tool: string, args: Record<string, unknown>, caller: KbCaller): Promise<CallToolResult> {
+		if (!changesData(group, tool, args)) return this.remote.call(group, tool, args, caller);
 		const { op_id: _ignored, ...rest } = args;
 		let opId: string;
 		try {
@@ -635,7 +635,7 @@ export class McpHost {
 			this.log(redactMessage(`mcp: ${group.name} ${tool} not sent: its op id could not be recorded (${err instanceof Error ? err.message : String(err)})`));
 			return failure(new Error("tunelo could not record this write's id on the machine, so nothing was sent: try again."));
 		}
-		const result = await this.remote.call(group, tool, { ...rest, op_id: opId });
+		const result = await this.remote.call(group, tool, { ...rest, op_id: opId }, caller);
 		try {
 			this.ops.finish(opId, result.isError !== true);
 		} catch {

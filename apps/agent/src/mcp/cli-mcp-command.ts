@@ -15,6 +15,7 @@ import {
 import { AGENT_VERSION } from "../version.ts";
 import { type McpContext, createMcpContext } from "./mcp-context.js";
 import type { OfferedTool } from "./mcp-host.ts";
+import { KNOWLEDGE_INSTRUCTIONS, knowledgeTools } from "./knowledge-client.ts";
 import { failure } from "./mcp-result.js";
 import { LOCAL_WRITES_OFF, LocalWritesSetting } from "./local-writes.js";
 import { redactMessage } from "./redact.js";
@@ -131,19 +132,28 @@ async function offeredTools(dir: string, context: McpContext, ticket: string | u
  * service, which holds the sign-in; without the service a call says to
  * start it. Tunnels it opened close when this process ends. Started by a
  * claude session of tunelo, it carries that session's ticket.
+ *
+ * `tunelo mcp --knowledge` lists the Knowledge Base's reading tools and
+ * nothing else, for an AI in a terminal (knowledge-client.ts). It never uses
+ * a ticket, not even one it inherited.
  */
 export function registerMcpCommand(program: Command): void {
 	program
 		.command("mcp", { hidden: true })
 		.description("Run an MCP server (stdio) with tunelo's tools: tunnels, Chat, Localman")
 		.option("--server <url>", "Tunnel server URL")
-		.action(async (options: { server?: string }) => {
+		.option("--knowledge", "Only the Knowledge Base's reading tools")
+		.action(async (options: { server?: string; knowledge?: boolean }) => {
+			const knowledge = options.knowledge === true;
 			const dir = configDir();
 			const serverUrl = resolveServerUrl(options.server, printServerMigration);
 			const context = createMcpContext(serverUrl, dir);
-			const ticket = process.env[TICKET_ENV] || undefined;
+			const ticket = knowledge ? undefined : process.env[TICKET_ENV] || undefined;
 			const session = new ServiceSession(dir, serverUrl, ticket);
-			const server = new McpServer({ name: "tunelo", version: AGENT_VERSION });
+			const server = new McpServer(
+				{ name: "tunelo", version: AGENT_VERSION },
+				knowledge ? { instructions: KNOWLEDGE_INSTRUCTIONS } : {},
+			);
 
 			const forward = async (
 				group: string,
@@ -172,11 +182,11 @@ export function registerMcpCommand(program: Command): void {
 
 			// Advisor's own session lists Advisor's tools and nothing else; the AI's CLI in a terminal lists advisor_weigh
 			// alone (the service refuses the rest anyway).
-			const mode = toolModeFromEnv(ticket);
+			const mode = knowledge ? "knowledge" : toolModeFromEnv(ticket);
 			const advisorOnly = mode === "advisor" || mode === "weigh";
 			const offered = advisorOnly ? { tools: [], writes: false } : await offeredTools(dir, context, ticket);
-			if (!offered.writes && !advisorOnly) context.log(LOCAL_WRITES_OFF);
-			registerSessionTools(server, { mode, context, offered, forward });
+			if (!offered.writes && !advisorOnly && !knowledge) context.log(LOCAL_WRITES_OFF);
+			registerSessionTools(server, { mode, context, offered: knowledge ? knowledgeTools(offered.tools) : offered, forward });
 
 			let exiting = false;
 			const shutdown = (): void => {

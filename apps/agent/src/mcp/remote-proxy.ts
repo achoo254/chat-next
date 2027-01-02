@@ -142,6 +142,14 @@ function explain(app: AppName, err: unknown): string {
 	return `${server} could not be reached: ${message}`;
 }
 
+/**
+ * Who a Knowledge Base call is for: an AI session tunelo opened, an AI in a
+ * terminal (no ticket), or the machine's own work. Chat only sorts its read
+ * counts by it (server/internal/chatmcp/kb_read_counts.go).
+ */
+export type KbCaller = "session" | "terminal" | "machine";
+const KB_CALLER_META = "tunelo/caller";
+
 /** One connected client per app. */
 interface Connection {
 	client: Client;
@@ -227,10 +235,10 @@ export class RemoteProxy {
 		return tracked;
 	}
 
-	/** Runs `tool` of `group` on its server; a failure comes back as a tool error. */
-	async call(group: ToolGroup, tool: string, args: Record<string, unknown>): Promise<CallToolResult> {
+	/** Runs `tool` of `group` on its server for `caller`; a failure comes back as a tool error. */
+	async call(group: ToolGroup, tool: string, args: Record<string, unknown>, caller: KbCaller = "machine"): Promise<CallToolResult> {
 		if (!group.allowedTools.includes(tool)) return failure(new Error(`${tool} is not a tool tunelo offers`));
-		return this.run(group, tool, args, (text) => this.redact(text));
+		return this.run(group, tool, args, (text) => this.redact(text), caller);
 	}
 
 	/**
@@ -253,11 +261,14 @@ export class RemoteProxy {
 	}
 
 	/** Calls `tool` on the group's server: its text answers through `clean`, a failure as a tool error. */
-	private async run(group: ToolGroup, tool: string, args: Record<string, unknown>, clean: (text: string) => string): Promise<CallToolResult> {
+	private async run(group: ToolGroup, tool: string, args: Record<string, unknown>, clean: (text: string) => string, caller: KbCaller = "machine"): Promise<CallToolResult> {
 		try {
 			await this.checkScopes(group, tool);
 			const result = await this.withClient(group, this.callTimeoutMs, (client) =>
-				client.callTool({ name: serverToolName(group, tool), arguments: args }, { timeout: this.callTimeoutMs }),
+				client.callTool(
+					{ name: serverToolName(group, tool), arguments: args, ...(group.name === "kb" ? { _meta: { [KB_CALLER_META]: caller } } : {}) },
+					{ timeout: this.callTimeoutMs },
+				),
 			);
 			const content = Array.isArray(result.content) ? result.content : [];
 			const texts = content.flatMap((item) =>

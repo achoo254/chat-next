@@ -436,6 +436,17 @@ trong front matter, có hiệu lực khi skill chạy kể cả khi chỉ nạp 
 Terminal của phiên (mở phiên trong terminal) chạy `claude` với nguồn cài đặt mặc định của CLI (người dùng, dự án, local; không
 `--setting-sources`): skill và lệnh của dự án hiện như ở mọi terminal, sau hộp thoại tin thư mục của chính CLI.
 
+## Knowledge cho AI ở terminal
+
+`tunelo mcp --knowledge` (từ 3.111.0, ADR 0053) là MCP chỉ đọc cho Claude Code mở ngoài tunelo: tìm, đọc, xem bài mới và liệt kê bài trong
+Knowledge, không có công cụ nào khác. Đăng ký một lần trên mỗi máy, rồi mở phiên mới:
+
+```bash
+claude mcp add --scope user tunelo-knowledge -- tunelo mcp --knowledge
+```
+
+Cần tunelo đang chạy nền và đã đăng nhập. Phiên do tunelo mở không dùng MCP này (đã có `tunelo`).
+
 ## Đồng bộ trí nhớ AI với Knowledge
 
 Bộ sưu tập Trí nhớ trong Knowledge của Chat là bản gốc (ADR 0040); file trí nhớ của Claude Code, Codex và Antigravity trên máy là

@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { Decision, PromptState } from "@achoo254/chat-proto/remote/remote";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import type { AppName } from "../../src/identity/session.ts";
+import { KNOWLEDGE_INSTRUCTIONS, knowledgeTools } from "../../src/mcp/knowledge-client.ts";
 import { needsApproval, sessionTool, toolGroup } from "../../src/mcp/groups.ts";
 import { maskedAsRead } from "../../src/mcp/kb-memory-card.ts";
 import { redact } from "../../src/mcp/redact.ts";
@@ -36,6 +37,7 @@ describe("the Knowledge Base tools", () => {
 	});
 	beforeEach(() => {
 		chat.calls.length = 0;
+		chat.searchMeta.length = 0;
 		chat.seen.length = 0;
 		chat.kbFails = 0;
 		delete chat.kbMarkdown;
@@ -122,6 +124,25 @@ describe("the Knowledge Base tools", () => {
 		expect(new Set(chat.seen)).toEqual(new Set([CHAT_TOKEN]));
 		expect(s.endpoints).not.toContain("kb");
 		expect(s.asked).toContainEqual({ app: "chat", required: ["kb:read"] });
+		await s.stop();
+	});
+
+	test("tell Chat who searches: a session, an AI in a terminal, or the machine itself", async () => {
+		const s = await setup();
+		await s.host.call(s.id, "kb", "search", { query: "deploy" });
+		await s.host.call(s.host.open("wss://tunnel.example"), "kb", "search", { query: "deploy" });
+		await s.host.serviceCall("kb", "search", { query: "deploy" });
+		expect(chat.searchMeta.map((meta) => (meta as Record<string, unknown>)["tunelo/caller"])).toEqual(["session", "terminal", "machine"]);
+		await s.stop();
+	});
+
+	test("give an AI in a terminal the reading tools of the Knowledge Base only", async () => {
+		const s = await setup();
+		const { tools, writes } = knowledgeTools((await s.host.remoteTools()).tools);
+		expect(writes).toBe(false);
+		// The fake Chat has no kb_list_documents.
+		expect(tools.map((t) => t.exposed).sort()).toEqual(["kb_get_document", "kb_recent", "kb_search"]);
+		for (const name of ["kb_search", "kb_get_document"]) expect(KNOWLEDGE_INSTRUCTIONS).toContain(name);
 		await s.stop();
 	});
 

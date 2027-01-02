@@ -19,11 +19,12 @@ export type ForwardCall = (group: string, tool: string, args: ToolArgs) => Promi
 /**
  * Which tools a client sees: "local" without a ticket (tunnels and the app
  * servers' tools), "session" for a session tunelo opened (also the
- * browser and Advisor), "advisor" for an Advisor thread's session (Advisor's
+ * browser and Advisor), "knowledge" for `tunelo mcp --knowledge` (the offered
+ * tools as given, no tunnels), "advisor" for an Advisor thread's session (Advisor's
  * tools only) and "weigh" for the AI's CLI in a terminal (advisor_weigh only).
  * The service refuses anything else whatever is listed.
  */
-export type ToolMode = "local" | "session" | "advisor" | "weigh";
+export type ToolMode = "local" | "session" | "knowledge" | "advisor" | "weigh";
 
 export interface SessionToolOptions {
 	mode: ToolMode;
@@ -78,7 +79,7 @@ function registerTable(
 export function registerSessionTools(server: McpServer, opts: SessionToolOptions): void {
 	const { mode, context, offered, forward } = opts;
 	const advisorOnly = mode === "advisor" || mode === "weigh";
-	if (!advisorOnly) {
+	if (!advisorOnly && mode !== "knowledge") {
 		// The tunnel tools come from the same table the service runs; a client that may not write does not see write tools.
 		for (const group of TOOL_GROUPS) {
 			if (!group.register) continue;
@@ -91,7 +92,7 @@ export function registerSessionTools(server: McpServer, opts: SessionToolOptions
 	}
 
 	// The tunelo browser and Advisor: only a session tunelo opened has a device to ask and a thread.
-	if (mode !== "local") {
+	if (mode !== "local" && mode !== "knowledge") {
 		const all: [string, (t: ToolTable) => void][] = [
 			[BROWSER_GROUP, (t) => registerBrowserTools(t)],
 			[ADVISOR_GROUP, (t) => registerAdvisorTools(t, undefined, mode === "advisor" ? "advisor-session" : "work-session")],
